@@ -1,4 +1,4 @@
-> Historical reference: the active workflow is now [byte matching](workflow.md). Old behavioral completion commands and port instructions below are superseded.
+> Historical reference. For the current Windows pure C port, follow the [build and verification workflow](workflow.md).
 
 # Working on the Windows decomp from Linux
 

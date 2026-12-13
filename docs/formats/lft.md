@@ -5,6 +5,10 @@ Ignition employs two bitmap font systems:
 1. **`IGNITION.FNT` (`geputget.c` / `0x004133d0`)**: The primary proportional text font used for all in-game menus, HUD prompts, lap counters, race positions, and vehicle/circuit selection screens.
 2. **`.LFT` Fonts (`lisa3d.c` / `0x00456270`)**: Specialized UI tile fonts, button border graphics, and alternate styling fonts (`MINI.LFT`, `SMALL.LFT`, `RED_DARK.LFT`, `RED_LITE.LFT`).
 
+### Windows race HUD
+
+When a track loads, the recovered Windows HUD routine (RVA `0x1AC40`) reads `IGNITION.FNT` into memory. It then calls `Font_Load` for three sets of `.lft` assets: first `yellow_s`, `pos_s`, and `speed_s`, then the unsuffixed names, then the `_h` variants. The loader stores the returned handles in the HUD asset table. A native fixture exercises real file and parser calls with absent glyphs. Drawing glyphs remains outside that test. [Windows loader source](../../decomp/src/race_hud_load.c) · [Verified HUD font behavior](../ports/hud-font-loader.md)
+
 ---
 
 ## 2. Authentic `IGNITION.FNT` Binary Structure (5,400 bytes)

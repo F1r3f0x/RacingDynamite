@@ -35,3 +35,15 @@ unmapped/faulting graphs, cycles, output capacity exhaustion, stack/code aliasin
 and whole-game display/gameplay acceptance. Those cases and native runs of the
 historical game caller remain unverified. The original instruction reference stays
 available in Git history and the private freeze. No previous byte match is waived.
+
+## Replay the depth bucket contract
+
+From the original Linux workspace, set `PRODUCTION_LINK_REPORT` to the verified `vendor-runtime/result.json` and run:
+
+```sh
+python ../run-build-scratch.py -- uv run --frozen \
+  python tools/run_pinned_renderer.py -- uv run --frozen \
+  python tests/lisa_depth/run.py --production-link "$PRODUCTION_LINK_REPORT"
+```
+
+A standalone replay builds the full owner. During staged qualification this contract shares a fresh positive owner build with the textured batch contract. Its mutation changes only the link reload inside `Lisa_FlattenDepthBuckets`. The runner retains its own differential and native results under `build/lisa-depth-contract/`. [Reviewed depth bucket verdict](../../tracking/behavior/0x4b570.json)

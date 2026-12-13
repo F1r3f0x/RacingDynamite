@@ -1,6 +1,6 @@
 # Textured polygon batch C port
 
-`Lisa_EmitTexturedPolygonBatch` at RVA `0x4BB90` has an accepted assembly-free C implementation for the contract below. Its base is production commit `c182eb784da521022e39cf70233f2f19c2ed8b9c`. The selected partial owner from legacy tree `1044f80a6bd1a997f5a2646245f85d306a139742` supplied the initial C depth expressions. The candidate names the per-vertex depth-delta calculation, preserves the single-precision blend-factor publication, and converts the scaled delta toward zero before the wrapped addition. The original loop advances differently after a visible and a fully clipped polygon. Both continuations are preserved.
+`Lisa_EmitTexturedPolygonBatch` at RVA `0x4BB90` has an accepted assembly-free C implementation for the contract below. Its base is production commit `c182eb784da521022e39cf70233f2f19c2ed8b9c`. The selected partial owner from legacy tree `1044f80a6bd1a997f5a2646245f85d306a139742` supplied the initial C depth expressions. The C implementation names the per-vertex depth-delta calculation, preserves the single-precision blend-factor publication, and converts the scaled delta toward zero before the wrapped addition. The original loop advances differently after a visible and a fully clipped polygon. Both continuations are preserved.
 
 ## Observations
 
@@ -16,11 +16,11 @@ The fixtures cover visible, partially clipped, wholly culled, reversed and mixed
 
 ## Replay
 
-Use a checkout containing the port with the authenticated executable at the path in `decomp/target.json`, the locked VC4.2 toolchain, Wine and the workspace renderer runtime. Supply the verified private `vendor-runtime/result.json` from a production link, including its referenced files. The replay builds both full owners and checks the hashes of reused support objects. It runs the original executable's callback and float conversion code in Unicorn. The caller smoke runs a separate linked executable on the host x86 CPU under Wine.
+Use a checkout containing the port with the authenticated executable at the path in `decomp/target.json`, the locked VC4.2 toolchain, Wine and the workspace renderer runtime. Supply the verified private `vendor-runtime/result.json` from a production link, including its referenced files. The standalone replay compiles the complete positive owner and a negative control that changes the third-depth expression inside this function. During staged qualification, the batch and depth bucket contracts share one freshly compiled positive owner. Each contract builds its own mutation and native caller and checks the hashes of reused support objects. It runs the original executable's callback and float conversion code in Unicorn. The caller smoke runs a separate linked executable on the host x86 CPU under Wine.
 
 ```sh
-python ../run-build-scratch.py -- uv run --frozen --with unicorn==2.1.4 \
-  python tools/run_pinned_renderer.py -- uv run --frozen --with unicorn==2.1.4 \
+python ../run-build-scratch.py -- uv run --frozen \
+  python tools/run_pinned_renderer.py -- uv run --frozen \
   python tests/lisa_batch/run.py --production-link "$PRODUCTION_LINK_REPORT"
 ```
 

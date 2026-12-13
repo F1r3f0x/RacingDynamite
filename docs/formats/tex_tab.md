@@ -77,7 +77,7 @@ Ignition relies on fixed-size 64KB and 1MB binary tables to optimize 8-bit softw
 ## 4. `.PAN` (Panorama Skybox / Background)
 * Size: exactly **65,536 bytes** (`256 * 256` = 64 KB).
 * Cylindrical 360-degree background horizon image drawn behind distant track geometry.
-* See [`docs/formats/pan.md`](file:///c:/Stuff/Proyects/RacingDynamite/docs/formats/pan.md) for the full specification.
+* See [`docs/formats/pan.md`](pan.md) for the full specification.
 
 ---
 

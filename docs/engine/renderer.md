@@ -1,5 +1,13 @@
 # Lisa3D Software Rasterizer Architecture
 
+## Verified Windows packet ordering
+
+The Windows renderer groups draw commands by depth. `Lisa_EmitTexturedPolygonBatch` (RVA `0x4BB90`) emits packet words for visible polygons and links the packets into depth buckets. In the native caller test, two visible polygons separated by a culled one produce two packets. The bucket links put the later packet first. [Textured batch observations and fixtures](../lisa_batch_port.md)
+
+`Lisa_FlattenDepthBuckets` (RVA `0x4B570`) walks those buckets from 5999 down to zero, emits the packet words and appends a final zero. A zero packet word in a list is valid. A null link ends the list. The output can also overlap a list node: writing a packet can redirect the link that the traversal reads next. The fixture tests this case on readable, finite lists. Fault order on unreadable memory and final display output remain outside its coverage. [Depth bucket observations and fixtures](../ports/lisa_depth_buckets.md)
+
+The sections below describe the broader engine from earlier reconstruction work. The Windows tests above cover packet production and ordering.
+
 ## 1. Overview
 
 Ignition (1997) utilizes an in-house proprietary software rasterization engine named **"Lisa 2 Development System"** (referenced in source strings and decompiled symbols as `Lisa_Init` at `0x0043e2a0` and `Lisa_PrintVersion` at `0x0045b4f0`).

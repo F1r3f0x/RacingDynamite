@@ -104,7 +104,7 @@ for (int i = 0; i < 200; ++i) {
 }
 ```
 
-All 11 vehicle `ENGINE.INF` files are exactly 800 bytes and use `uint8_t` values in the range `[0, 100]`. See [`docs/formats/inf.md`](file:///c:/Stuff/Proyects/RacingDynamite/docs/formats/inf.md) for the authoritative format spec and empirical curve samples.
+All 11 vehicle `ENGINE.INF` files are exactly 800 bytes and use `uint8_t` values in the range `[0, 100]`. See [`docs/formats/inf.md`](../formats/inf.md) for the authoritative format spec and empirical curve samples.
 
 ### 3.2 Real-Time RPM Pitch Synthesis (`FUN_004452c0`)
 During every physics tick, the vehicle powertrain speed is mapped to the `ENGINE.INF` tables:

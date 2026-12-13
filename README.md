@@ -1,17 +1,28 @@
 # Racing Dynamite
 
-A pure C port of the Windows version of Ignition (1997). The import preserves the existing recovered source, assembly, annotations and authenticated VC4.2 comparison results. Existing C++ owners are migration targets. The first accepted C port is the LISA textured-polygon batch at RVA `0x4BB90`. It passes differential and native caller checks and still differs from the original in machine code. See the [tested behavior and coverage limits](docs/lisa_batch_port.md).
+Racing Dynamite is a work-in-progress pure C port of the Windows version of *Ignition* (1997). The target is the original `IGN_WIN.EXE`, built for 32-bit x86. The recovered source includes assembly and C++ functions that still need porting. End-to-end gameplay verification remains open.
 
-## Getting started
+Verified Windows routines include the Lisa3D functions that emit textured polygons and flatten depth buckets into a draw list, and the loader that reads the race HUD fonts. Each has tests against the original executable and a native caller test. [Textured polygon batch](docs/lisa_batch_port.md) · [Depth buckets](docs/ports/lisa_depth_buckets.md) · [HUD font loading](docs/ports/hud-font-loader.md)
 
-With Python 3.13 or later and Git, run:
+For the game's engine, file formats and Windows reverse-engineering notes, see the [Ignition technical documentation](docs/README.md).
+
+## Check the project
+
+From the repository root, use Python 3.13 or later and Git to check the public records and inspect the frozen import:
 
 ```sh
-python tools/port_records.py bootstrap
 python tools/port_check.py
-python tools/port_status.py --rva 0x4bb90
+python tools/port_status.py --baseline
 ```
 
-The bootstrap builds a local SQLite database from the versioned records. Public checks use only repository inputs. To reproduce game comparisons, supply your own authenticated Windows executable at the path in `decomp/target.json` and the toolchain in `decomp/toolchain.lock.json`. Install locked Python dependencies with `uv sync --frozen`. See [the workflow](docs/workflow.md) and [the import record](docs/migration.md).
+In a qualified checkout, use the following commands to see how many pure C functions are verified at the current commit, list the remaining functions, or inspect one port:
+
+```sh
+python tools/port_status.py
+python tools/port_status.py --remaining
+python tools/port_status.py --rva 0x4b570
+```
+
+Current counts come from a private qualification receipt for the committed tree. A fresh public clone can read the [reviewed behavioral verdicts](tracking/behavior/) and import history. To reproduce a qualification, supply the authenticated Windows executable and pinned VC4.2 toolchain, install dependencies with `uv sync --frozen`, and generate the local SQLite database with `python tools/port_records.py bootstrap`. [Build and verification workflow](docs/workflow.md) · [Import record](docs/migration.md)
 
 The recovered source and tools retain their existing license and attribution. See [LICENSE](LICENSE) and [AUTHORS](AUTHORS).
