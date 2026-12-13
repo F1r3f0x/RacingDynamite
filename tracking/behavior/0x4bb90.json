@@ -1,0 +1,39 @@
+{
+  "rva": 310160,
+  "symbol": "Lisa_EmitTexturedPolygonBatch",
+  "owner": "decomp/src/lisa3d.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "lisa-textured-batch-v1",
+  "scope": "Initialized textured polygon batches through renderer dispatch slot 17, both packet layouts and loop continuations, cursor termination, ordered writes and caller ABI.",
+  "exclusions": [
+    "Overlapping or faulting buffers",
+    "Concurrent state changes",
+    "Exceptional arithmetic",
+    "Display presentation and end-to-end gameplay"
+  ],
+  "fixtures": {
+    "tests/lisa_batch/run.py": "10047503c1e616cab9a2750bfaf357d7ff847a08787e86205f2905a78b17e888",
+    "tests/lisa_batch/contract.py": "40dbc4ab3b8bcb1638ba22a404c7aaf173c3fea90dc559084a6b29129c9eb05b",
+    "tests/lisa_batch/caller.c": "91240f422e0cfc12be37bab2d989504452575ff42109496e03535ac003c15aca"
+  },
+  "review": {
+    "commit": "04d9861a936ff3183da4e7dab3338add2a6ad71c",
+    "result": "build/lisa-batch-contract/c193db19711f4ed9a08aa643630dc57c/result.json",
+    "result_sha256": "fba7145575959555c4faccbb04b58219dd681841013fd443189db328f267be99",
+    "owner_sha256": "66eeb0b5c9e8395a09b82c9d4e7fe935d06fa81f6d8608842d4c05b85bd3c34d",
+    "link_report_sha256": "cc8a7cb465535eb1a1fa3be2d71f47803ec1f21a38db5cad8e6262778d7a52f6",
+    "cases_sha256": "6ad0ca15bc12a3db371009c5b3ca2a761da145d5e526a46f634bd8d327e5c6e4",
+    "cases": 43,
+    "mutation_detections": 23,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 42
+    },
+    "comparison": {
+      "state": "different",
+      "original_bytes": 1625,
+      "rebuilt_bytes": 1704
+    }
+  }
+}

@@ -15,6 +15,10 @@ def staged(root):
     tree = subprocess.check_output([*git,'write-tree']).decode().strip()
     parent = subprocess.run([*git,'rev-parse','--verify','-q','HEAD'],capture_output=True)
     if parent.returncode == 0:
+        removed = subprocess.check_output([*git,'diff','--no-renames','--name-only','--diff-filter=D',
+                                           'HEAD',tree,'--','tracking/behavior/'])
+        if removed:
+            raise ValueError('Previously accepted behavioral verdict removed')
         for name in ('tracking/import.json','tracking/baseline.jsonl','decomp/target.json'):
             if subprocess.run([*git,'diff','--quiet','HEAD',tree,'--',name]).returncode:
                 raise ValueError('Immutable import record changed: ' + name)
@@ -56,6 +60,7 @@ def staged(root):
 
 
 def verify(tree, mode, repo):
+    from port_behavior import pending_ports, records, replay as replay_contract, require_promotion, verify_review
     from port_check import check
     from workflow import (check_imports, check_production_report, enforce, protected)
     from windows_tracking import inventory, record_matching, export, audit
@@ -67,7 +72,7 @@ def verify(tree, mode, repo):
     from build_directinput_imports import build as directinput
     from link_production import link
     check(ROOT,(ROOT/'staged-paths').read_bytes().decode().split('\0')[:-1])
-    subprocess.run([sys.executable,'-m','unittest','discover','-s','tests','-p','test_port_migration.py'],
+    subprocess.run([sys.executable,'-m','unittest','discover','-s','tests','-p','test_port_*.py'],
                    cwd=ROOT,check=True)
     bootstrap(ROOT)
     funcs = inventory(ROOT)
@@ -117,9 +122,22 @@ def verify(tree, mode, repo):
         raise ValueError('Production link failed: ' + linked['state'])
     if mode == 'import' and linked['image_sha256'] != meta['linked_image_sha256']:
         raise ValueError('Imported production image differs: ' + linked['image_sha256'])
+    accepted = records(ROOT)
+    for rva, record in accepted.items():
+        path = f'tracking/behavior/{rva:#x}.json'
+        if mode == 'import' or subprocess.run(
+                ['git','diff','--quiet','HEAD',tree,'--',path], cwd=repo).returncode:
+            verify_review(repo, record, meta['original_sha256'])
+    proofs = [replay_contract(ROOT, record, manifest, result) for record in accepted.values()]
+    pending = pending_ports(read_rows(ROOT/'tracking/baseline.jsonl'), report['functions'], accepted)
     receipt = dict(tree=tree,proof=str(ROOT),production_link=str(result),states=data['summary']['matching_states'],snapshot=data['snapshot_id'],
                    byte_union=data['summary']['matched_code_bytes'],linked=linked['image_sha256'],
-                   original=meta['original_sha256'],behavioral_acceptances=0)
+                   original=meta['original_sha256'],behavioral_acceptances=len(proofs),
+                   behavioral_proofs=proofs,pending_behavioral_rvas=pending)
+    branch = subprocess.run(['git','symbolic-ref','-q','--short','HEAD'],cwd=repo,
+                            capture_output=True,text=True)
+    if branch.stdout.strip() == 'master':
+        require_promotion(receipt, tree, accepted)
     if mode == 'import':
         from port_control import replay
         receipt['lisa_control'] = replay()

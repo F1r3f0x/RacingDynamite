@@ -7,6 +7,7 @@ from contextlib import closing
 import subprocess
 from port_records import ROOT, populate, read_rows, validate
 from port_handoff import recover
+from port_behavior import records
 
 MAX_FILE = 2_000_000
 MAX_TOTAL = 25_000_000
@@ -42,6 +43,7 @@ def check_files(root, names):
 
 def check(root, names):
     total = check_files(root, names)
+    records(root)
     with closing(sqlite3.connect(':memory:')) as conn, conn:
         populate(root, conn)
         validate(root, conn)

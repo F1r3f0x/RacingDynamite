@@ -14,4 +14,4 @@ jobs:
           python-version: '3.13'
       - run: python tools/port_records.py bootstrap
       - run: python tools/port_check.py
-      - run: python -m unittest discover -s tests -p test_port_migration.py
+      - run: python -m unittest discover -s tests -p 'test_port_*.py'
