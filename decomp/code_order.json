@@ -4228,7 +4228,7 @@
       "byte_size": 75
     },
     {
-      "source": "decomp/src/graphics_resources.c",
+      "source": "decomp/src/graphics_id_list.c",
       "symbol": "_Gfx_AppendResourceId",
       "rva": 407216,
       "byte_size": 112

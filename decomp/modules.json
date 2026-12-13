@@ -1050,7 +1050,6 @@
         "Gfx_InitSpriteHandles",
         "Gfx_LoadFileBuffer",
         "Gfx_FreeNamedPrimitiveDescriptor",
-        "Gfx_AppendResourceId",
         "Gfx_CopyNamedPrimitiveDefault",
         "Gfx_CopyNamedPrimitiveDescriptor",
         "Gfx_CopyPrimitiveParameters",
@@ -2065,6 +2064,24 @@
         "Existing geputget.h declaration of the font-owned error line"
       ],
       "placement_reason": "Authenticated menu/dispatcher callers use the contiguous5A140..5A3B5 packet family. Four complete C definitions share the real network.h ABI. This semantic ownership is a reconstruction choice, not an assertion of original compiland boundaries.",
+      "build_mode": "direct",
+      "original_source": null
+    },
+    "graphics_id_list": {
+      "source": "decomp/src/graphics_id_list.c",
+      "header": "decomp/include/graphics_id_list.h",
+      "symbol_prefixes": [
+        "Gfx_AppendResourceId"
+      ],
+      "responsibility": "Grow caller-owned arrays of graphics resource ID words",
+      "state": [
+        "No module-owned storage; captures old allocation and observes caller-owned count/pointer cells."
+      ],
+      "dependencies": [
+        "Gfx_AllocBytes",
+        "Gfx_FreeBytes"
+      ],
+      "placement_reason": "State-free caller-owned ID-array helper separated from graphics resource storage and loaders. Selected reconstruction boundary; original translation unit unknown.",
       "build_mode": "direct",
       "original_source": null
     }

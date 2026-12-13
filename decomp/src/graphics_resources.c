@@ -1,3 +1,4 @@
+#include "graphics_id_list.h"
 /* The C++ trial retains the current C ABI; historical language is unknown. */
 #ifdef __cplusplus
 extern "C" {
@@ -1594,69 +1595,6 @@ void Gfx_FreeNamedPrimitiveDescriptor(GfxNamedPrimitiveDescriptor *descriptor)
     volatile GfxNamedPrimitiveDescriptor *view = descriptor;
     Gfx_FreeBytes(view->owned_name);
     Gfx_FreeBytes(view->owned_parameters);
-}
-
-/* @original Gfx_AppendResourceId (IGN_WIN.EXE @ 0x004636B0, original source unknown)
- * The count remains live across allocation/free and every copy iteration.
- * No allocation failure, overflow, negative count or alias checks are added.
- */
-/* Preserve the established112-byte live-count/argument schedule across the
- * complete image-operation owner; see windows_gfx_image_operation_matching.md. */
-__declspec(naked)
-void Gfx_AppendResourceId(uint32_t **records, int32_t *count, uint32_t id)
-{
-    __asm {
-        sub esp, 4
-        push ebx
-        push esi
-        mov esi, [esp+20]
-        push edi
-        mov edi, [esp+20]
-        push ebp
-        mov ecx, [esi]
-        mov ebp, 50
-        mov ebx, [edi]
-        mov eax, ecx
-        cdq
-        idiv ebp
-        test edx, edx
-        jne image_append_store
-        lea eax, [ecx*4+200]
-        push eax
-        call Gfx_AllocBytes
-        mov [esp+20], eax
-        add esp, 4
-        xor edx, edx
-        cmp [esi], edx
-        jle image_append_publish
-        mov ecx, ebx
-image_append_copy:
-        mov ebp, [ecx]
-        add ecx, 4
-        mov [eax], ebp
-        add eax, 4
-        inc edx
-        cmp [esi], edx
-        jg image_append_copy
-image_append_publish:
-        push ebx
-        call Gfx_FreeBytes
-        mov eax, [esp+20]
-        add esp, 4
-        mov [edi], eax
-image_append_store:
-        mov edx, [esi]
-        mov ecx, [edi]
-        mov eax, [esp+32]
-        pop ebp
-        pop edi
-        mov [ecx+edx*4], eax
-        inc dword ptr [esi]
-        pop esi
-        pop ebx
-        add esp, 4
-        ret
-    }
 }
 
 /* @original Gfx_CopyPrimitiveParameters (IGN_WIN.EXE @ 0x00460D70, original source unknown) */

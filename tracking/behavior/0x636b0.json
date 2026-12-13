@@ -1,0 +1,42 @@
+{
+  "rva": 407216,
+  "symbol": "Gfx_AppendResourceId",
+  "owner": "decomp/src/graphics_id_list.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "gfx-id-list-v1",
+  "scope": "Caller-owned ID-array growth, capture and free of old storage, live signed count during forward copy, post-free publication, raw-ID store followed by increment of the current count word, tested wrap, aliasing, output/copy fault effects and cdecl ABI. Native real allocation/free and repeated list growth.",
+  "exclusions": [
+    "Unreadable incoming argument or records/count cells: the compiler reorders the final ID and records-pointer reads",
+    "MMIO, concurrency, arbitrary private-frame/argument/code aliases and exception register context",
+    "Actual resource exhaustion and native fault paths; overlap and service callbacks are differential model fixtures",
+    "Full image/mesh loading, display output and end-to-end gameplay"
+  ],
+  "assumptions": [
+    "Initialized ordinary 32-bit x86 RAM and stack arguments, apart from explicit source/output/readonly fault fixtures",
+    "Pinned VC4.2 /TC complete production owner with ordinary three-word cdecl ABI and no consumed return value",
+    "Deterministic allocation/free model services leave mapped fixtures accessible; native smoke uses production wrappers and CRT"
+  ],
+  "fixtures": {
+    "tests/gfx_id_list/run.py": "6e508598c01434097c359186beb4e1f098306f62c8f7e41e21459f828b08c223",
+    "tests/gfx_id_list/contract.py": "1e55fd057801fac5d0706c1bf5499810fbc9e42d8e6584697f2056330452880d",
+    "tests/gfx_id_list/caller.c": "e7ad0ea48c5cb66fe69153f7266a73482e5e28622684f2cce43304691b973a97",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
+  },
+  "review": {
+    "commit": "244087c91665763f670f7bc32f038979e0b2b834",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-gfx-append-20261213/behavior-source",
+    "result": "build/gfx-id-list-contract/5aa97de25677449ca48fcd6b471c3aa9/result.json",
+    "result_sha256": "52b9590f1657a37abf302b4f9c714b28098dbc0f516cda586a56abc501094274",
+    "owner_sha256": "4c1d3a2f301856e1b0e9a43a704875249020843aa779808207cd3f15455b6a90",
+    "link_report_sha256": "5da7dc9bb0fff4fbc8ef6b62e13403dde85c4aeaa7fbbde36def7362fdb730b9",
+    "cases_sha256": "d418b35c35bf041ab51f572269e1cd1f9bee6e7bf486e7ea66933d58c6779163",
+    "cases": 49,
+    "mutation_detections": 42,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 42
+    }
+  }
+}

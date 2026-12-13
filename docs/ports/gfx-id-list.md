@@ -1,0 +1,17 @@
+# Windows graphics resource ID arrays
+
+`Gfx_AppendResourceId` (RVA `0x636B0`) appends a raw 32-bit resource ID to a caller-owned array. Image and geometry loaders use the same helper. The recovered implementation is [graphics_id_list.c](../../decomp/src/graphics_id_list.c); the selected file boundary makes no claim about the original translation unit.
+
+The ordinary cdecl interface takes `uint32_t **records`, `int32_t *count` and `uint32_t id`, with no consumed return value. Inspection found 21 original call sites; they pass three stack words and release 12 argument bytes, sometimes after other address calculations. They do not consume the helper's EAX value or arithmetic flags. The contract checks stack balance, EBX/ESI/EDI/EBP and the x87 control/tag state. No assembly bridge is required.
+
+When the signed count is divisible by 50, the helper allocates `(count * 4 + 200)` bytes with 32-bit arithmetic. It copies the existing words forward, frees the captured old pointer, then publishes the new pointer. The copy loop reads the caller's count again each iteration. It finally reloads count and pointer, writes the ID and increments the current count word. Zero and `0xFFFFFFFF` are ordinary ID values.
+
+These details preserve unusual original behavior. Overlapping source and destination copy forward rather than behaving like `memmove`. If an output word aliases count, the increment reads the word just written: appending `0xFFFFFFFF` into that cell leaves zero. Negative counts, address wrap and allocation failures have no added guard. A failed allocation can fault during copying or after the old pointer is freed and null is published.
+
+The [differential contract](../../tests/gfx_id_list/contract.py) executes the authenticated original body and the complete-owner C object with identical fixture state. Its 49 cases compare calls, ordered committed writes, final memory, tested memory-fault addresses and preserved cdecl state. They include growth boundaries, live count changes, forward overlap, count/pointer aliases, unaligned storage and raw word wrap. Allocation/free callbacks in that model are explicit services; they leave mapped fixture memory accessible.
+
+The [native caller](../../tests/gfx_id_list/caller.c) uses the production allocation/free wrappers and CRT. It repeatedly grows a list through 161 entries, verifies all retained words, and checks non-growth aliases, negative indices and counter wrap. The [runner](../../tests/gfx_id_list/run.py) also compiles an increment-by-two mutation; both differential execution and the native caller must reject it.
+
+The contract assumes readable ordinary RAM for incoming arguments and pointer/count cells. The C compiler reorders the final ID and records-pointer reads. Their fault order on unreadable inputs is outside coverage, as are MMIO, concurrent modification, private-stack aliases, exception register context and actual resource exhaustion. Output/copy fault fixtures compare the fault address and prior committed effects. Native null-allocation crashes and artificial overlapping allocator returns are model-only checks. The tests do not establish full mesh/image loading, rendered output or gameplay.
+
+This is a behavioral port. Generated instruction choices and code sizes do not certify recovery of the historical C source or byte equality of the game image. Current qualification is reported by `python tools/port_status.py --rva 0x636b0`.

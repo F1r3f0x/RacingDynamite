@@ -24,6 +24,10 @@ class Contract:
 
 # A review selects a known contract. Only the registry supplies executable paths.
 CONTRACTS = {
+    'gfx-id-list-v1': Contract(
+        0x636B0, '_Gfx_AppendResourceId', 'tests/gfx_id_list/run.py',
+        ('tests/gfx_id_list/contract.py', 'tests/gfx_id_list/caller.c', 'tools/lisa_port_contract.py'),
+        Path('build/gfx-id-list-contract'), 42),
     'hud-font-loader-v1': Contract(
         0x1AC40, '_sub_0041AC40', 'tests/hud_fonts/run.py',
         ('tests/hud_fonts/contract.py', 'tests/hud_fonts/caller.c', 'tools/lisa_port_contract.py'),

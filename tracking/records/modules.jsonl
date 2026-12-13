@@ -67,3 +67,4 @@
 {"id":126,"name":"vector_math.c","source_path":"decomp/src/vector_math.c"}
 {"id":127,"name":"graphics_table_walk.cpp","source_path":"decomp/src/graphics_table_walk.cpp"}
 {"id":128,"name":"network_transport.c","source_path":"decomp/src/network_transport.c"}
+{"id":129,"name":"graphics_id_list.c","source_path":"decomp/src/graphics_id_list.c"}
