@@ -10,7 +10,8 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/'tools'))
-from port_behavior import check_result, compiled_language, pending_ports, records, require_promotion, sha
+from port_behavior import check_result, compiled_language, records, require_promotion, sha
+from port_inventory import pending_reviews
 from port_records import encode
 from matching_build import windows_path
 
@@ -61,11 +62,14 @@ class BehavioralGateTests(unittest.TestCase):
             self.check()
 
     def test_pending_conversion_and_stale_receipt(self):
-        baseline = [dict(rva=1, form='hybrid', owner='test.c'), dict(rva=2, form='c', owner='old.cpp')]
-        rows = [dict(rva=i, implementation=dict(form='c'), state='different') for i in (1, 2)]
-        self.assertEqual(pending_ports(baseline, rows, {}, {2}), [1])
-        self.assertEqual(pending_ports(baseline, rows, {1}, {2}), [])
-        self.assertEqual(pending_ports(baseline, rows, {1}, {}), [2])
+        baseline = [dict(rva=1, form='assembly', owner='a.c', state='relocation_match'),
+                    dict(rva=2, form='c', owner='old.cpp', state='relocation_match'),
+                    dict(rva=3, form='c', owner='b.c', state='relocation_match'),
+                    dict(rva=4, form='c', owner='a.c', state='different')]
+        rows = [dict(rva=r['rva'], form='c', owner='port.c') for r in baseline]
+        self.assertEqual(pending_reviews(baseline, rows, {3}, {}), [1, 2])
+        self.assertEqual(pending_reviews(baseline, rows, {3}, {1, 2}), [])
+        self.assertEqual(pending_reviews(baseline, rows, set(), {1, 2}), [3])
         receipt = dict(tree='tree', pending_behavioral_rvas=[1], behavioral_acceptances=0, behavioral_proofs=[])
         with self.assertRaises(ValueError):
             require_promotion(receipt, 'tree', {})

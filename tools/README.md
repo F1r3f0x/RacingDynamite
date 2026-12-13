@@ -1,7 +1,7 @@
 # Active tools
 
 - `build_decomp.py`: pinned VC4.2 candidate, complete production modules.
-- `verify_matching.py`: strict full-function comparison; `--image` is diagnostic.
+- `port_status.py`: current qualified C inventory and remaining ports.
 - `workflow.py`: preflight, completion, staged regression gate and hooks.
 - `db.py`: authoritative inventory editing, audit and generated exports.
 - `verify_fidelity.py`: authenticated inventory/matching audit.
@@ -13,7 +13,9 @@ from `migration/bytematching-baseline-20261106`.
 The standalone pedestal, terrain and road rendering prototypes are also retired;
 asset inspectors and previously generated images remain available.
 
-## Dashboard
+## Historical byte-matching dashboard
+
+The offline atlas describes machine-code comparisons on `archive/byte-matching`. Use `python tools/port_status.py` for current counts and the generated C progress dashboard path.
 
 Run `uv run python tools/db.py update` and open `dashboard.html` (or the identical
 `docs/dashboard.html`) in a browser. Both are self-contained offline snapshots.

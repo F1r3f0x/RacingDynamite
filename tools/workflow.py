@@ -1,4 +1,4 @@
-"""Byte-matching workflow. Partial progress is explicit; existing matches cannot regress."""
+"""Pure C qualification CLI and historical comparison helpers used by legacy analysis tools."""
 import argparse
 from contextlib import closing
 import json
@@ -711,29 +711,7 @@ def check_production_report(root, report):
     check_lisa_line_tables(root, report)
 
 
-def complete(root=ROOT, rvas=None):
-    # Conservative full comparison protects header/global/compiler consumers.
-    from module_ownership import validate
-    from source_audit import definitions
-    validate(root,inventory(root),lambda text:{d['symbol']:d for d in definitions(text)})
-    check_imports(root)
-    report=run(root,record=False)
-    required, previous_forms = protected(root, source_forms=True)
-    enforce(report,required,runtime_provided={f['rva'] for f in inventory(root) if supplied_by_runtime(f)})
-    from source_forms import enforce_c_first, implementation_forms
-    enforce_c_first(previous_forms, implementation_forms(root, inventory(root)))
-    check_production_report(root, report)
-    if rvas and set(rvas)-{r['rva'] for r in report['functions']}:
-        raise ValueError('Requested functions require reconstructed source before completion')
-    from windows_tracking import record_matching
-    record_matching(report,root)
-    data=export(root)
-    export(root,check=True)
-    print('Progress recorded; unmatched/blocked functions remain incomplete. Snapshot:',data['snapshot_id'])
-    return data
-
-
-def staged_check(root=ROOT):
+def legacy_staged_check(root=ROOT):
     names=git(root,'diff','--cached','--name-only','-z','--no-renames').decode().split('\0')
     if any(n.startswith('Ignition/') for n in names if n):
         raise ValueError('Original binaries/assets must not change')
@@ -931,134 +909,49 @@ def staged_check(root=ROOT):
     staged(root)
 
 
-def validate_snapshot(root, baseline):
-    from module_ownership import validate
-    from source_audit import definitions
-    validate(root,inventory(root),lambda text:{d['symbol']:d for d in definitions(text)})
-    check_imports(root)
-    data=audit(root)
-    export(root,check=True)
-    required, previous_forms=protected(baseline, source_forms=True)
-    from source_forms import enforce_c_first, implementation_forms
-    enforce_c_first(previous_forms, implementation_forms(root, inventory(root)))
-    claims={f['rva'] for f in data['functions'] if f['matching']['state'] in MATCHED}
-    report=run(root)
-    enforce(report,required|claims,runtime_provided={f['rva'] for f in inventory(root) if supplied_by_runtime(f)})
-    check_production_report(root, report)
-    # Every reconstructed function needs a current, honest result before commit.
-    latest={f['rva']:f['matching']['state'] for f in data['functions']}
-    for result in report['functions']:
-        if latest[result['rva']] != result['state']:
-            raise ValueError('Staged progress differs from fresh comparison; run workflow complete')
+def staged_check(root=ROOT):
+    from port_private import staged
+    staged(root)
 
 
 def main():
-    parser=argparse.ArgumentParser(description=__doc__)
-    sub=parser.add_subparsers(dest='command',required=True)
-    targets=sub.add_parser('targets',help='List unfinished recovery from smallest original function to largest')
-    targets.add_argument('--nonmatching-only',action='store_true',help='Diagnostic subset excluding current relocation matches')
-    targets.add_argument('--limit',type=int,help='Maximum ranked targets; zero shows all. Default: all for differing-target JSON, otherwise 20')
-    targets.add_argument('--blocker-plan', action='append', default=[], type=Path,
-                         help='Also read a retained experiment plan with a custom output path (repeatable)')
-    targets.add_argument('--json',action='store_true',help='Print machine-readable results')
-    pre=sub.add_parser('preflight')
-    pre.add_argument('--rva',action='append',type=lambda s:int(s,0),default=[])
-    pre.add_argument('--file',action='append',default=[])
-    pre.add_argument('--module',action='append',default=[])
-    pre.add_argument('--placement-reason',default='')
-    plan=sub.add_parser('experiment-plan',help='Freeze an evidence-backed prediction before changing source')
-    plan.add_argument('--all-targets', action='store_true', help='Record the full high-level backlog after the differing-function milestone')
-    plan.add_argument('--blocker-plan', action='append', default=[], type=Path, help='Also read this retained blocker plan (repeatable)')
-    plan.add_argument('--spec',type=Path,required=True)
-    plan.add_argument('--parent-control',type=Path,help='Unchanged frozen parent rebuilt with current background inputs')
-    plan.add_argument('--baseline',type=Path,required=True)
-    plan.add_argument('--source-ref',required=True)
-    plan.add_argument('--output',type=Path,required=True)
-    continuation=sub.add_parser('experiment-continue',help='Select a verified partial review as the default parent for its RVA')
-    continuation.add_argument('--review',type=Path,required=True)
-    trial=sub.add_parser('experiment-build',help='Build complete planned owners and diagnose regressions without recording matches')
-    trial.add_argument('--plan',type=Path,required=True)
-    trial.add_argument('--source-ref',required=True)
-    trial.add_argument('--output',type=Path,required=True)
-    summary=sub.add_parser('experiment-summary',help='Summarize shared owner blockers from retained experiment reviews')
-    summary.add_argument('--review',type=Path,action='append',required=True)
-    summary.add_argument('--output',type=Path,required=True)
-    done=sub.add_parser('complete')
-    done.add_argument('--rva',action='append',type=lambda s:int(s,0))
-    check=sub.add_parser('check')
-    check.add_argument('--staged',action='store_true')
-    validate=sub.add_parser('validate-snapshot',help=argparse.SUPPRESS)
-    validate.add_argument('--baseline',type=Path,required=True)
+    parser = argparse.ArgumentParser(description='Qualify and plan pure C ports. Historical byte experiments are on archive/byte-matching.')
+    sub = parser.add_subparsers(dest='command', required=True)
+    targets = sub.add_parser('targets', help='List remaining pure C ports from committed HEAD')
+    targets.add_argument('--json', action='store_true')
+    targets.add_argument('--limit', type=int)
+    check = sub.add_parser('check', help='Qualify the actual staged tree')
+    check.add_argument('--staged', action='store_true', required=True)
+    sub.add_parser('complete', help='Qualify the complete staged tree')
     sub.add_parser('install-hooks')
-    msg=sub.add_parser('commit-message'); msg.add_argument('path',type=Path)
-    args=parser.parse_args()
+    args = parser.parse_args()
     try:
-        if args.command=='targets':
-            show_targets(nonmatching_only=args.nonmatching_only, limit=args.limit, as_json=args.json,
-                         blocker_plans=args.blocker_plan)
-        elif args.command=='experiment-plan':
-            from experiment_review import prepare
-            prepare(ROOT,args.spec,args.baseline,args.source_ref,args.output,
-                    nonmatching_only=not args.all_targets, blocker_plans=args.blocker_plan, parent_control=args.parent_control)
-            print('Prediction frozen:',args.output,'; no acceptance or scheduling change')
-        elif args.command=='experiment-continue':
-            from integration_handoff import select_continuation
-            print(json.dumps(select_continuation(ROOT,args.review),indent=2))
-        elif args.command=='experiment-build':
-            from experiment_review import execute
-            result=execute(ROOT,args.plan,args.source_ref,args.output)
-            print('Experiment review:',args.output)
-            print('Prediction:',json.dumps(result['prediction']))
-            if result['parent_comparison']:
-                print('Parent candidate:',result['parent_comparison']['snapshot']['ref'])
-            regression = result['production_regression']
-            print('Production regressions among', regression['protected_count'], 'protected matches:',
-                  ','.join(hex(n) for n in regression['regressed_rvas']) or 'none')
-            for conflict in result['numeric_binding_conflicts']:
-                users = ', '.join(hex(n) for n in conflict['consumer_rvas']) or 'unmapped'
-                print(f"Numeric binding conflict: {conflict['owner']} {conflict['symbol']} at {conflict['mapped_va']:#x}, consumer RVAs {users}")
-            print('No accepted progress; independent review and normal qualification gates remain required')
-        elif args.command=='experiment-summary':
-            from experiment_review import summarize
-            result=summarize(ROOT,args.review,args.output)
-            print(json.dumps(result,indent=2))
-        elif args.command=='preflight':
-            audit()
-            known={f['rva'] for f in inventory()}
-            if set(args.rva)-known:
-                raise ValueError('Unknown RVA')
-            for name in args.file:
-                inside(ROOT,name)
-            modules=json.loads((ROOT/'decomp/modules.json').read_text(encoding='utf-8'))['modules']
-            if set(args.module)-set(modules):
-                raise ValueError('Unknown owner module')
-            if args.rva and (not args.module or not args.placement_reason or not args.file):
-                raise ValueError('Reconstruction preflight requires modules, source files and placement reason')
-            from module_ownership import placement
-            placement(ROOT,inventory(),args.rva,args.file,args.module,args.placement_reason)
-            print('PASS: target, inventory and declared scope; no matching claim')
-        elif args.command=='complete':
-            complete(rvas=args.rva)
-        elif args.command=='check':
+        if args.command == 'targets':
+            from port_status import status
+            result = status(ROOT, remaining=True)
+            if result['qualification'] != 'verified':
+                raise ValueError(result['reason'])
+            targets = result['remaining_functions']
+            if args.limit is not None:
+                targets = targets[:args.limit]
+            if args.json:
+                print(json.dumps(targets, indent=2))
+            else:
+                for row in targets:
+                    print(hex(row['rva']), row['symbol'], row['category'])
+        elif args.command in ('complete', 'check'):
             staged_check()
-        elif args.command=='validate-snapshot':
-            validate_snapshot(ROOT,args.baseline)
-        elif args.command=='install-hooks':
-            existing=subprocess.run(['git','-C',str(ROOT),'config','--get','core.hooksPath'],capture_output=True,text=True).stdout.strip()
-            if existing and existing!='.githooks':
+        elif args.command == 'install-hooks':
+            existing = subprocess.run(['git','config','--get','core.hooksPath'], cwd=ROOT,
+                                      capture_output=True, text=True).stdout.strip()
+            if existing and existing != '.githooks':
                 raise ValueError('Different hook path already configured')
-            subprocess.run(['git','-C',str(ROOT),'config','core.hooksPath','.githooks'],check=True)
-        elif args.command=='commit-message':
-            text=args.path.read_text(encoding='utf-8')
-            if not re.match(r'(feat|fix|re|port|docs|test|refactor|chore)(\([^\n]+\))?: .+',text):
-                raise ValueError('Conventional Commit message required')
-            names=git(ROOT,'diff','--cached','--name-only').decode().splitlines()
-            if any(n.startswith('decomp/src/') for n in names) and not re.search(r'(?m)^RVA: 0x[0-9a-fA-F]+$',text):
-                raise ValueError('Source reconstruction commits require RVA trailers')
+            subprocess.run(['git','config','core.hooksPath','.githooks'], cwd=ROOT, check=True)
         return 0
-    except (ValueError,OSError,KeyError,sqlite3.Error,subprocess.CalledProcessError) as exc:
-        print('[FAIL]',exc,file=sys.stderr)
+    except (ValueError, OSError, KeyError, sqlite3.Error, subprocess.CalledProcessError) as exc:
+        print('[FAIL]', exc, file=sys.stderr)
         return 1
 
-if __name__=='__main__':
+
+if __name__ == '__main__':
     sys.exit(main())

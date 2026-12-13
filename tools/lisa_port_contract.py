@@ -12,10 +12,10 @@ import tempfile
 import uuid
 
 from build_link_host import verified_host
-from matching_build import input_hashes, toolchain, windows_path
+from matching_build import toolchain, windows_path
 from matching_core import Coff
 from port_records import ROOT, bootstrap
-from port_behavior import CONTRACTS, build_contract_owner
+from port_behavior import CONTRACTS, build_contract_owner, owner_evidence
 from source_audit import definitions
 
 OWNER = "decomp/src/lisa3d.c"
@@ -57,27 +57,6 @@ def mutate_statement(source, symbol, statement, old, new):
         a, b = start+t.start(), start+t.end()
         source = source[:a] + (new.encode("ascii") if j == 0 else b"") + source[b:]
     return source
-
-
-def owner_comparison(manifest_path, rva):
-    from workflow import protected
-    from port_behavior import tracked_functions
-
-    manifest = read(manifest_path)
-    report = read(manifest_path.with_name("comparison.json"))
-    path = manifest_path.relative_to(ROOT).as_posix()
-    if (manifest["inputs"] != input_hashes(ROOT) or report["inputs"] != manifest["inputs"]
-            or report["artifacts"].get(path) != digest(manifest_path.read_bytes())
-            or set(manifest["objects"]) != {OWNER}):
-        raise ValueError("Stale or unrelated owner comparison")
-    owner_rvas = {n for n, row in tracked_functions(ROOT).items() if row["source_path"] == OWNER}
-    rows = {row["rva"]: row for row in report["functions"]}
-    if set(rows) != owner_rvas or rows[rva]["implementation"]["form"] != "c":
-        raise ValueError("Missing complete owner or assembly-free target")
-    required = owner_rvas & protected(ROOT, None)
-    if any(rows[n]["state"] not in ("relocation_match", "exact_function") for n in required):
-        raise ValueError("Complete-owner regression")
-    return dict(manifest=path, root=rows[rva], protected=len(required), compared=len(rows))
 
 
 def compiler_environment(compiler):
@@ -236,7 +215,7 @@ def run_contract(name, fixture, caller, statement, old, new, prepare_caller=None
     candidate = (ROOT / OWNER).read_bytes()
     wrong = mutate_statement(candidate, contract.coff_symbol.removeprefix("_"), statement, old, new)
     owner_manifest = args.owner_manifest.resolve() if args.owner_manifest else build_contract_owner(ROOT, OWNER)
-    receipt = owner_comparison(owner_manifest, contract.rva)
+    receipt = owner_evidence(ROOT, owner_manifest, OWNER, contract.rva)
     (output / "candidate.json").write_text(json.dumps(receipt, indent=2) + "\n")
     manifest = read(ROOT / receipt["manifest"])
     if manifest["inputs"][OWNER] != digest(candidate):

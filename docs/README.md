@@ -27,7 +27,7 @@ This guide covers the engine and asset formats of *Ignition* (1997). The port ta
 | [Depth bucket flattening, RVA `0x4B570`](ports/lisa_depth_buckets.md) | The function emits packets from bucket 5999 down to zero, clears the buckets it visits and follows a link changed by a write to overlapping output. |
 | [Race HUD font loader, RVA `0x1AC40`](ports/hud-font-loader.md) | The loader reads font data, publishes handles to HUD slots and takes the observed error paths. The native fixture exercises file loading and parsing with absent glyphs. |
 
-The port tracks pure C verification and machine-code matches separately. Run `python tools/port_status.py` from the repository root for the qualified commit's counts. [All reviewed verdicts](../tracking/behavior/) · [Current workflow](workflow.md) · [Porting goal](goal_prompt.md)
+The port tracks inherited pure C implementations and reviewed behavioral acceptances. Run `python tools/port_status.py` from the repository root for the qualified commit's counts. [All reviewed verdicts](../tracking/behavior/) · [Current workflow](workflow.md) · [Porting goal](goal_prompt.md)
 
 Earlier milestones and tooling decisions are documented in the [historical roadmap](roadmap.md) and [Windows tooling audit](tooling_audit.md).
 

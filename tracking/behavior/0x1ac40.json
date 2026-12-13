@@ -18,10 +18,10 @@
     "Ten explicit deterministic API boundaries for differential execution; native smoke uses real production callees"
   ],
   "fixtures": {
-    "tests/hud_fonts/run.py": "e4e275fe8952db8449157bacd72405bd18dfb04793976baf3158dc22670fb995",
+    "tests/hud_fonts/run.py": "676885d2b7d50f448a35b9355b44976672be28f01be347c75a2ca2dddb023af8",
     "tests/hud_fonts/contract.py": "f14f6295b2b4caf260461feb795fc6f673a31064b5401d2f18dd147cc589296c",
     "tests/hud_fonts/caller.c": "47683a3cfa9ca1c8bfe4dd72575a2590ed3eda0cfac831b2b246949abf25778e",
-    "tools/lisa_port_contract.py": "1bbc71fd0ecb297536e5cfcddc3a461384e563c0924f27e7cf099c3c15661685"
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
   },
   "review": {
     "commit": "b16769fd4f0ebd76f5f72dea4435fb2582e9a599",

@@ -16,7 +16,7 @@
     "tests/lisa_batch/run.py": "ae3b96a8f50551497d2f7b9f2c742a303f1f1cc4ec7e3170368b81fd22e01cf0",
     "tests/lisa_batch/contract.py": "40dbc4ab3b8bcb1638ba22a404c7aaf173c3fea90dc559084a6b29129c9eb05b",
     "tests/lisa_batch/caller.c": "91240f422e0cfc12be37bab2d989504452575ff42109496e03535ac003c15aca",
-    "tools/lisa_port_contract.py": "1bbc71fd0ecb297536e5cfcddc3a461384e563c0924f27e7cf099c3c15661685"
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
   },
   "review": {
     "commit": "04d9861a936ff3183da4e7dab3338add2a6ad71c",

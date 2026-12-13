@@ -15,7 +15,7 @@ from matching_fixture import fixture
 from matching_build import toolchain
 from matching_core import sha
 from windows_tracking import migrate
-from workflow import staged_check
+from workflow import legacy_staged_check as staged_check
 
 class MatchingGateTests(unittest.TestCase):
     def test_toolchain_modified_file_rejected(self):

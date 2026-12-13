@@ -34,11 +34,11 @@ identical fault order on unreadable memory. It excludes concurrent mutation,
 unmapped/faulting graphs, cycles, output capacity exhaustion, stack/code aliasing,
 and whole-game display/gameplay acceptance. Those cases and native runs of the
 historical game caller remain unverified. The original instruction reference stays
-available in Git history and the private freeze. No previous byte match is waived.
+available in Git history and the private freeze.
 
 ## Replay the depth bucket contract
 
-From the original Linux workspace, set `PRODUCTION_LINK_REPORT` to the verified `vendor-runtime/result.json` and run:
+From the original Linux workspace, set `PRODUCTION_LINK_REPORT` to the `production_link` path in the qualified receipt and run:
 
 ```sh
 python ../run-build-scratch.py -- uv run --frozen \

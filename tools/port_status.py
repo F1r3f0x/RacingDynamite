@@ -2,6 +2,7 @@
 import argparse
 from collections import Counter
 import hashlib
+from html import escape
 import json
 from pathlib import Path
 import subprocess
@@ -61,6 +62,55 @@ def progress(rows, owners, receipt, accepted):
     return summary, sorted(result, key=lambda r: (r['original_bytes'], r['rva']))
 
 
+def port_progress(rows, owners, receipt, accepted):
+    inherited = set(receipt['inherited_c_rvas'])
+    cpp = set(receipt['cpp_migration_rvas'])
+    rvas = {row['rva'] for row in rows}
+    if (len(rvas) != len(rows) or rvas != set(owners)
+            or not (inherited | set(accepted) | cpp) <= rvas):
+        raise ValueError('Source inventory differs from qualified receipt or commit')
+    functions = []
+    counts = Counter()
+    for row in rows:
+        rva = row['rva']
+        owner = row['owner']
+        if owners[rva] != owner or (rva in cpp) != (Path(owner).suffix == '.cpp'):
+            raise ValueError('Qualified C compiler ownership differs')
+        pure = row['form'] == 'c' and rva not in cpp
+        verified = rva in inherited or rva in accepted
+        if verified and not pure:
+            raise ValueError('Qualified function lacks a pure C implementation')
+        category = 'verified_c' if verified else 'cpp' if rva in cpp else 'unreviewed_c' if pure else row['form']
+        counts[category] += 1
+        functions.append(dict(rva=rva, owner=owner, symbol=row['symbol'], original_bytes=row['original_bytes'],
+                              source_form=row['form'], frontend='C++' if rva in cpp else 'C', category=category,
+                              inherited_c=rva in inherited, behavioral_verdict='accepted' if rva in accepted else 'unreviewed'))
+    summary = dict(total_functions=len(rows), verified_pure_c=counts['verified_c'],
+                   inherited_pure_c=len(inherited), behavioral_acceptances=len(accepted),
+                   remaining=len(rows)-counts['verified_c'],
+                   remaining_by_form={k: counts[k] for k in ('assembly','hybrid','cpp','unreviewed_c','unknown')})
+    return summary, sorted(functions, key=lambda r: (r['original_bytes'], r['rva']))
+
+
+def write_dashboard(path, tree, counts, functions):
+    """Publish an offline per-tree view from the same qualified rows as the CLI."""
+    rows = ''.join(
+        f'<tr><td>0x{r["rva"]:X}</td><td>{escape(r["symbol"])}</td><td>{escape(r["owner"])}</td>'
+        f'<td>{escape(r["category"].replace("_", " "))}</td>'
+        f'<td>{"Behavior reviewed" if r["behavioral_verdict"] == "accepted" else "Inherited C" if r["inherited_c"] else ""}</td></tr>'
+        for r in functions)
+    html = f"""<!doctype html><html lang="en"><meta charset="utf-8">
+<title>Ignition Windows C port progress</title>
+<style>body{{font:16px system-ui;max-width:80em;margin:2em auto;padding:0 1em}}
+table{{border-collapse:collapse}}th,td{{padding:.3em .7em;text-align:left;border-bottom:1px solid #999}}</style>
+<h1>Ignition Windows C port</h1><p>{counts['verified_pure_c']} of {counts['total_functions']} functions
+verified as pure C. {counts['remaining']} remaining.</p><p>{counts['inherited_pure_c']} inherited C definitions,
+{counts['behavioral_acceptances']} reviewed behavioral acceptances.</p><p>Qualified tree <code>{escape(tree)}</code></p>
+<table><thead><tr><th>RVA</th><th>Function</th><th>Owner</th><th>Status</th><th>Evidence</th></tr></thead>
+<tbody>{rows}</tbody></table></html>"""
+    path.write_text(html, encoding='utf-8')
+
+
 def git(root, *args):
     return subprocess.check_output(['git', *args], cwd=root, text=True).strip()
 
@@ -81,7 +131,12 @@ def status(root, number=None, *, baseline=False, remaining=False):
     receipt = json.loads(receipt_path.read_bytes())
     if receipt['tree'] != tree:
         raise ValueError('Qualification receipt belongs to another tree')
-    if 'comparison' in receipt:
+    if receipt.get('port_policy') == 'behavior-v1':
+        inventory = Path(receipt['proof'])/receipt['inventory']
+        if sha(inventory) != receipt['snapshot']:
+            raise ValueError('Qualified source inventory changed')
+        rows = json.loads(inventory.read_bytes())
+    elif 'comparison' in receipt:
         comparison = Path(receipt['proof'])/receipt['comparison']['path']
         if sha(comparison) != receipt['comparison']['sha256']:
             raise ValueError('Qualified production comparison changed')
@@ -112,7 +167,8 @@ def status(root, number=None, *, baseline=False, remaining=False):
     verify_behavioral_proofs(receipt, accepted)
     raw = git(root, 'grep', '-h', '-F', '"analysis_stage":"reconstructed"', commit, '--', 'tracking/records/functions')
     owners = {r['rva']: r['source_path'] for r in map(json.loads, raw.splitlines())}
-    summary, rows = progress(rows, owners, receipt, accepted)
+    summarize = port_progress if receipt.get('port_policy') == 'behavior-v1' else progress
+    summary, rows = summarize(rows, owners, receipt, accepted)
     result.update(qualification='verified', snapshot=receipt['snapshot'],
                   pending_behavioral_rvas=receipt['pending_behavioral_rvas'])
     if number is not None:
@@ -120,6 +176,9 @@ def status(root, number=None, *, baseline=False, remaining=False):
             if row['rva'] == number:
                 return dict(result, function=row, behavioral_record=accepted.get(number))
         raise ValueError(f'RVA outside the qualified comparison: {number:#x}')
+    dashboard = receipt_path.with_suffix('.html')
+    if receipt.get('port_policy') == 'behavior-v1' and dashboard.is_file():
+        result['dashboard'] = str(dashboard)
     result.update(summary, cpp_migration_targets=[r for r in rows if r['category'] == 'cpp'])
     if remaining:
         result['remaining_functions'] = [r for r in rows if r['category'] != 'verified_c']

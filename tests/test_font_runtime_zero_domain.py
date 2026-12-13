@@ -64,7 +64,7 @@ class FontRuntimeDomainTests(unittest.TestCase):
                 zero.authenticate(root)
 
     def test_staged_adopted_checker_and_recipe_cannot_disappear(self):
-        from workflow import staged_check
+        from workflow import legacy_staged_check as staged_check
         for fault in ('checker', 'recipe'):
             with self.subTest(fault=fault), tempfile.TemporaryDirectory() as directory:
                 root = Path(directory)

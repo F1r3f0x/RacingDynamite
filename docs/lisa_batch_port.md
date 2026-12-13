@@ -16,7 +16,7 @@ The fixtures cover visible, partially clipped, wholly culled, reversed and mixed
 
 ## Replay
 
-Use a checkout containing the port with the authenticated executable at the path in `decomp/target.json`, the locked VC4.2 toolchain, Wine and the workspace renderer runtime. Supply the verified private `vendor-runtime/result.json` from a production link, including its referenced files. The standalone replay compiles the complete positive owner and a negative control that changes the third-depth expression inside this function. During staged qualification, the batch and depth bucket contracts share one freshly compiled positive owner. Each contract builds its own mutation and native caller and checks the hashes of reused support objects. It runs the original executable's callback and float conversion code in Unicorn. The caller smoke runs a separate linked executable on the host x86 CPU under Wine.
+Use a checkout containing the port with the authenticated executable at the path in `decomp/target.json`, the locked VC4.2 toolchain, Wine and the workspace renderer runtime. Supply the private `result.json` named by the qualified receipt’s `production_link` field, including its referenced files. The standalone replay compiles the complete positive owner and a negative control that changes the third-depth expression inside this function. During staged qualification, the batch and depth bucket contracts share one freshly compiled positive owner. Each contract builds its own mutation and native caller and checks the hashes of reused support objects. It runs the original executable's callback and float conversion code in Unicorn. The caller smoke runs a separate linked executable on the host x86 CPU under Wine.
 
 ```sh
 python ../run-build-scratch.py -- uv run --frozen \
@@ -24,4 +24,4 @@ python ../run-build-scratch.py -- uv run --frozen \
   python tests/lisa_batch/run.py --production-link "$PRODUCTION_LINK_REPORT"
 ```
 
-The command prints the new evidence directory under `build/lisa-batch-contract/`. It retains the input bindings, complete-owner comparisons, per-case verdicts, native linker maps and return codes. The [reviewed verdict](../tracking/behavior/0x4bb90.json) contributes one behavioral acceptance and zero new byte matches.
+The command prints the new evidence directory under `build/lisa-batch-contract/`. It retains the input bindings, complete-owner compiler evidence, per-case verdicts, native linker maps and return codes. The [reviewed verdict](../tracking/behavior/0x4bb90.json) contributes one behavioral acceptance.

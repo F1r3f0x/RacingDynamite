@@ -1,6 +1,7 @@
 """Check distributable files and portable metadata using only Python and Git."""
 from collections import Counter
 import json
+import re
 from pathlib import Path
 import sqlite3
 from contextlib import closing
@@ -51,6 +52,12 @@ def check(root, names):
     meta = json.loads((root/'tracking/import.json').read_bytes())
     if Counter(r['state'] for r in data) != BASELINE or meta['states'] != BASELINE:
         raise ValueError('Imported results differ')
+    inherited = read_rows(root/'tracking/inherited_c.jsonl')
+    previous_c = {r['rva'] for r in data if r['state'] in ('relocation_match','exact_function')
+                  and r['form'] == 'c' and Path(r['owner']).suffix == '.c'}
+    if ([r['rva'] for r in inherited] != sorted(previous_c)
+            or any(not re.fullmatch('[0-9a-f]{64}', r['definition_sha256']) for r in inherited)):
+        raise ValueError('Invalid inherited C cutover inventory')
     for row in read_rows(root/'tracking/handoffs/lisa.jsonl'):
         recover(root,row['name'])
     print(f'Checked {len(names)} files, {total:,} bytes, {len(data)} dispositions and three LISA source blobs.')

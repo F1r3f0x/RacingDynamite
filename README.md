@@ -1,6 +1,6 @@
 # Racing Dynamite
 
-Racing Dynamite is a work-in-progress pure C port of the Windows version of *Ignition* (1997). The target is the original `IGN_WIN.EXE`, built for 32-bit x86. The recovered source includes assembly and C++ functions that still need porting. End-to-end gameplay verification remains open.
+Racing Dynamite is a work-in-progress pure C port of the Windows version of *Ignition* (1997). The target is the original `IGN_WIN.EXE`, built for 32-bit x86. The recovered source includes assembly and C++ functions that still need porting. New ports qualify by reproducing observable behavior with pinned VC4.2. Compiler instruction choices and code sizes may differ. End-to-end gameplay verification remains open.
 
 Verified Windows routines include the Lisa3D functions that emit textured polygons and flatten depth buckets into a draw list, and the loader that reads the race HUD fonts. Each has tests against the original executable and a native caller test. [Textured polygon batch](docs/lisa_batch_port.md) · [Depth buckets](docs/ports/lisa_depth_buckets.md) · [HUD font loading](docs/ports/hud-font-loader.md)
 
@@ -23,6 +23,6 @@ python tools/port_status.py --remaining
 python tools/port_status.py --rva 0x4b570
 ```
 
-Current counts come from a private qualification receipt for the committed tree. A fresh public clone can read the [reviewed behavioral verdicts](tracking/behavior/) and import history. To reproduce a qualification, supply the authenticated Windows executable and pinned VC4.2 toolchain, install dependencies with `uv sync --frozen`, and generate the local SQLite database with `python tools/port_records.py bootstrap`. [Build and verification workflow](docs/workflow.md) · [Import record](docs/migration.md)
+The former byte-matching workflow is preserved on the local branch `archive/byte-matching` at `ea68b28`. Current counts come from a private qualification receipt for the committed tree. The status output includes the path to its offline C progress dashboard. A fresh public clone can read the [reviewed behavioral verdicts](tracking/behavior/) and import history. To reproduce a qualification, supply the authenticated Windows executable and pinned VC4.2 toolchain, install dependencies with `uv sync --frozen`, and generate the local SQLite database with `python tools/port_records.py bootstrap`. [Build and verification workflow](docs/workflow.md) · [Import record](docs/migration.md)
 
 The recovered source and tools retain their existing license and attribution. See [LICENSE](LICENSE) and [AUTHORS](AUTHORS).

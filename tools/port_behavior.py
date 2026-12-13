@@ -118,10 +118,6 @@ def verify_review(repo, record, target):
         raise ValueError('Reviewed source differs from candidate commit')
     data = json.loads(path.read_bytes())
     check_result(record, data, target.lower(), review['owner_sha256'], review['link_report_sha256'])
-    row = data['candidate_comparison']['root']
-    if review['comparison'] != dict(state=row['state'], original_bytes=row['original_size'],
-                                    rebuilt_bytes=row['rebuilt_size']):
-        raise ValueError('Reviewed byte comparison differs')
 
 
 def compiled_language(root, owner, manifest_path, manifest, compiler, config):
@@ -155,18 +151,27 @@ def compiled_language(root, owner, manifest_path, manifest, compiler, config):
 
 
 def build_contract_owner(root, owner):
-    """Build and compare the entire owner once in this qualification's fresh checkout."""
+    """Compile the independent complete owner once in this qualification."""
     from matching_build import build
-    from verify_matching import run
-    from workflow import enforce, protected
+    return build(root, [owner])
 
-    rvas = {r for r, row in tracked_functions(root).items() if row['source_path'] == owner}
-    if not rvas:
-        raise ValueError('No reconstructed functions in ' + owner)
-    manifest = build(root, [owner])
-    report = run(root, sorted(rvas), manifest, False)
-    enforce(report, rvas & protected(root, None))
-    return manifest
+
+def owner_evidence(root, manifest_path, owner, rva):
+    from matching_build import input_hashes, toolchain
+    from source_forms import implementation_forms
+
+    manifest = json.loads(manifest_path.read_bytes())
+    if set(manifest['objects']) != {owner} or manifest['inputs'] != input_hashes(root):
+        raise ValueError('Stale or unrelated complete owner')
+    config = json.loads((root/'decomp/matching.json').read_bytes())
+    if compiled_language(root, owner, manifest_path, manifest, toolchain(root), config) != 'C':
+        raise ValueError('Expected a measured /TC owner')
+    fn = tracked_functions(root)[rva]
+    form = implementation_forms(root, [fn])[rva]
+    if fn['source_path'] != owner or form['form'] != 'c':
+        raise ValueError('Behavioral target requires an assembly-free C definition in its owner')
+    return dict(manifest=manifest_path.relative_to(root).as_posix(),
+                root=dict(rva=rva, symbol=fn['symbol_name'], implementation=form))
 
 
 def replay_contracts(root, accepted, production_manifest, link_report):
@@ -215,14 +220,6 @@ def replay(root, record, manifest, link_report, owner_manifest):
                 compiler_manifests={p.relative_to(root).as_posix(): sha(p) for p in (manifest, candidate)})
 
 
-def pending_ports(baseline, functions, accepted, remaining_cpp):
-    converted = {r['rva'] for r in baseline if r['form'] in ('assembly', 'hybrid')
-                 or Path(r['owner']).suffix == '.cpp'} - set(remaining_cpp)
-    return sorted(row['rva'] for row in functions if row['rva'] not in accepted
-                  and row['rva'] in converted
-                  and row['implementation']['form'] == 'c' and row['state'] == 'different')
-
-
 def require_promotion(receipt, tree, accepted):
     if receipt['tree'] != tree or receipt['pending_behavioral_rvas']:
         raise ValueError('Tree lacks complete behavioral qualification')
@@ -230,6 +227,12 @@ def require_promotion(receipt, tree, accepted):
 
 
 def verify_behavioral_proofs(receipt, accepted):
+    if receipt.get('port_policy') == 'behavior-v1':
+        if sha(Path(receipt['proof'])/receipt['inventory']) != receipt['snapshot']:
+            raise ValueError('Qualified source inventory changed')
+        link = json.loads(Path(receipt['production_link']).read_bytes())
+        if link['image_sha256'] != receipt['linked'] or sha(Path(link['image'])) != receipt['linked']:
+            raise ValueError('Qualified production image changed')
     proofs = receipt['behavioral_proofs']
     if (sorted(p['rva'] for p in proofs) != sorted(accepted)
             or receipt['behavioral_acceptances'] != len(accepted)):

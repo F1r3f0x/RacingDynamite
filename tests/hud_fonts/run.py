@@ -14,10 +14,10 @@ import uuid
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools"))
 from build_link_host import verified_host
-from matching_build import input_hashes, toolchain, windows_path
+from matching_build import toolchain, windows_path
 from matching_core import Coff
 from port_records import bootstrap
-from port_behavior import build_contract_owner, compiled_language, tracked_functions
+from port_behavior import build_contract_owner, owner_evidence
 from lisa_port_contract import mutate_statement
 from vendor_runtime import rename_imports
 
@@ -32,27 +32,6 @@ def read(path):
 
 def digest(data):
     return hashlib.sha256(data).hexdigest()
-
-
-def owner_comparison(manifest_path):
-    from workflow import protected
-
-    manifest=read(manifest_path)
-    report=read(manifest_path.with_name('comparison.json'))
-    relative=manifest_path.relative_to(ROOT).as_posix()
-    if (set(manifest['objects'])!={OWNER} or manifest['inputs']!=input_hashes(ROOT)
-            or report['inputs']!=manifest['inputs']
-            or report['artifacts'].get(relative)!=digest(manifest_path.read_bytes())):
-        raise ValueError('Stale or unrelated complete-owner comparison')
-    rows={r['rva']:r for r in report['functions']}
-    expected={r for r,row in tracked_functions(ROOT).items() if row['source_path']==OWNER}
-    required=expected & protected(ROOT,None)
-    if (set(rows)!=expected or rows[RVA]['implementation']['form']!='c'
-            or any(rows[r]['state']not in ('relocation_match','exact_function')for r in required)):
-        raise ValueError('Missing complete owner, assembly-bearing target or protected regression')
-    if compiled_language(ROOT,OWNER,manifest_path,manifest,toolchain(ROOT),read(ROOT/'decomp/matching.json'))!='C':
-        raise ValueError('Expected a measured /TC owner')
-    return dict(manifest=relative,root=rows[RVA],protected=len(required),compared=len(rows))
 
 
 def compiler_environment(compiler):
@@ -225,7 +204,7 @@ def main():
     wrong=mutate_statement(candidate,SYMBOL.removeprefix('_'),
         'g_raceHudAssetHandles[17] = (GfxSpriteHandle *)(uintptr_t)(uint32_t)handle;', '17', '16')
     manifest_path=args.owner_manifest.resolve()if args.owner_manifest else build_contract_owner(ROOT,OWNER)
-    receipt=owner_comparison(manifest_path)
+    receipt=owner_evidence(ROOT, manifest_path, OWNER, RVA)
     (output/'candidate.json').write_text(json.dumps(receipt,indent=2)+'\n')
     manifest=read(manifest_path)
     if manifest['inputs'][OWNER]!=digest(candidate):raise ValueError('Owner changed during compilation')

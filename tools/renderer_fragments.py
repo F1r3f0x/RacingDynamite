@@ -97,12 +97,12 @@ def contributions(raw, ordered=False):
         s = coff.sections[i]
         public = next(s for s in publics if s['name'] == row['symbol'])
         if (public['section'] != i + 1 or public['value'] or public['type'] or public['aux'] or
-                s['size'] != row['byte_size'] or len(s['data']) != s['size'] or s['relocations'] or
+                not s['size'] or len(s['data']) != s['size'] or s['relocations'] or
                 s['flags'] != (0x60101020 if ordered else 0x60100020)):
             raise ValueError('Renderer fragment complete extent, backing or flags differ')
         if ordered:
             definitions = [e for e in coff.symbols.values() if e['storage'] == 3 and e['section'] == i + 1]
-            expected_aux = struct.pack('<IHHIhB3x', row['byte_size'], 0, 0, 0, 0, 1)
+            expected_aux = struct.pack('<IHHIhB3x', s['size'], 0, 0, 0, 0, 1)
             if (len(definitions) != 1 or definitions[0] != dict(
                     name='.text', value=0, section=i + 1, type=0, storage=3, aux=expected_aux)):
                 raise ValueError('Renderer fragment COMDAT metadata differs')
@@ -122,12 +122,12 @@ def orderable_object(raw):
     coff = Coff(raw)
     public_indices = {s['name']: index for index, s in coff.symbols.items()}
     extra = bytearray()
-    for i, (row, _) in enumerate(parts, 3):
+    for i, (row, payload) in enumerate(parts, 3):
         header = 20 + 40 * i
         result[header:header + 8] = b'.text\0\0\0'
         struct.pack_into('<I', result, header + 36, 0x60101020)
         extra.extend(b'.text\0\0\0' + struct.pack('<IhHBB', 0, i + 1, 0, 3, 1))
-        extra.extend(struct.pack('<IHHIhB3x', row['byte_size'], 0, 0, 0, 0, 1))
+        extra.extend(struct.pack('<IHHIhB3x', len(payload), 0, 0, 0, 0, 1))
         at = pointer + 18 * public_indices[row['symbol']]
         extra.extend(raw[at:at + 18])
     result[pointer:pointer + 18 * count] = extra
@@ -159,14 +159,13 @@ def authenticate(parts, original):
                 exact_executable_equality=False)
 
 
-def build(root=ROOT):
+def assemble(root, folder):
+    """Assemble the source and publish its COFF symbols for the production linker."""
     if any(not inside(root, name).is_file() for name in INPUTS):
         raise ValueError('Incomplete renderer fragment source/toolchain/evidence component')
     source = inside(root, SOURCE)
     validate_source(source.read_text())
     tools = locked_tools(root)
-    before = input_hashes(root)
-    folder = root / 'build/matching' / uuid.uuid4().hex
     folder.mkdir(parents=True)
     elf, raw_obj, obj = (folder / n for n in ('renderer-fragments.elf', 'renderer-fragments-raw.obj', OBJECT))
     commands = [[str(tools['as']), *AS_FLAGS, '-o', str(elf), str(source)],
@@ -185,8 +184,16 @@ def build(root=ROOT):
             raise ValueError('Pinned renderer assembler/converter failed: ' + str(log))
     raw = raw_obj.read_bytes()
     obj.write_bytes(orderable_object(raw))
+    return obj, commands, tools, [*artifacts, elf, raw_obj, obj]
+
+
+def build(root=ROOT):
+    before = input_hashes(root)
+    folder = root / 'build/matching' / uuid.uuid4().hex
+    obj, commands, tools, artifacts = assemble(root, folder)
+    elf, raw_obj, _ = artifacts[-3:]
+    source = inside(root, SOURCE)
     proof = authenticate(contributions(obj.read_bytes(), ordered=True), load_target(root)[1])
-    artifacts += [elf, raw_obj, obj]
     if input_hashes(root) != before:
         raise ValueError('Renderer fragment inputs changed during assembly')
     path = folder / 'renderer-fragments.json'
