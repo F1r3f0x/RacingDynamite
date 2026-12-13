@@ -1,12 +1,14 @@
 import copy
 import hashlib
+import json
 from pathlib import Path
 import sys
+import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/'tools'))
-from port_behavior import check_result, pending_ports, records, require_promotion
+from port_behavior import check_result, pending_ports, records, require_promotion, sha
 from port_records import encode
 
 
@@ -68,3 +70,21 @@ class BehavioralGateTests(unittest.TestCase):
             require_promotion(receipt, 'another tree', {})
         with self.assertRaises(ValueError):
             require_promotion(receipt, 'tree', {1})
+
+    def test_promotion_rechecks_link_and_replay_files(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            link = root/'link.json'
+            link.write_text('{}')
+            result = root/'result.json'
+            result.write_text(json.dumps(dict(production_link_sha256=sha(link))))
+            proof = dict(rva=1, result=result.name, sha256=sha(result))
+            receipt = dict(tree='tree', proof=str(root), production_link=str(link),
+                           pending_behavioral_rvas=[], behavioral_acceptances=1, behavioral_proofs=[proof])
+            require_promotion(receipt, 'tree', {1})
+            link.write_text('changed')
+            with self.assertRaisesRegex(ValueError, 'link evidence'):
+                require_promotion(receipt, 'tree', {1})
+            result.write_text('{}')
+            with self.assertRaisesRegex(ValueError, 'replay evidence'):
+                require_promotion(receipt, 'tree', {1})

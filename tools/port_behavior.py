@@ -1,5 +1,6 @@
 """Validate portable behavioral verdicts and replay their contracts on staged production code."""
 import argparse
+from dataclasses import dataclass
 import hashlib
 import json
 from pathlib import Path
@@ -9,10 +10,22 @@ import sys
 
 from port_records import ROOT, encode, read_rows
 
-# Explicit dispatch keeps review records declarative. Add a runner for each new contract.
+@dataclass(frozen=True)
+class Contract:
+    rva: int
+    coff_symbol: str
+    runner: str
+    fixtures: tuple[str, ...]
+    evidence_dir: Path
+    negative_exit: int
+
+
+# A review selects a known contract. Only the registry supplies executable paths.
 CONTRACTS = {
-    'lisa-textured-batch-v1': (0x4BB90, 'tests/lisa_batch/run.py',
-                              'tests/lisa_batch/contract.py', 'tests/lisa_batch/caller.c'),
+    'lisa-textured-batch-v1': Contract(
+        0x4BB90, '_Lisa_EmitTexturedPolygonBatch', 'tests/lisa_batch/run.py',
+        ('tests/lisa_batch/contract.py', 'tests/lisa_batch/caller.c'),
+        Path('build/lisa-batch-contract'), 42),
 }
 
 
@@ -27,13 +40,13 @@ def records(root):
         record = json.loads(path.read_bytes())
         rva = record['rva']
         spec = CONTRACTS.get(record['contract'])
-        if (not spec or spec[0] != rva or path.stem != hex(rva) or rva in result
+        if (not spec or spec.rva != rva or path.stem != hex(rva) or rva in result
                 or record['verdict'] != 'accepted' or record['form'] != 'c'
                 or (record['owner'], record['symbol']) !=
                 (baseline[rva]['owner'], baseline[rva]['symbol'])
                 or not record['scope'] or not record['exclusions']):
             raise ValueError(f'Invalid behavioral verdict in {path.name}')
-        if record['fixtures'] != {name: sha(root/name) for name in spec[1:]}:
+        if record['fixtures'] != {name: sha(root/name) for name in (spec.runner, *spec.fixtures)}:
             raise ValueError(f'Contract changed since review for {rva:#x}')
         review = record['review']
         for field in ('result_sha256', 'owner_sha256', 'cases_sha256', 'link_report_sha256'):
@@ -64,15 +77,16 @@ def check_result(record, evidence, target, owner_hash, link_hash):
             or hashlib.sha256(encode(cases).encode()).hexdigest() != review['cases_sha256']):
         raise ValueError(f'Differential cases, oracle, or mutation control differ: {failures}')
     codes = {name: outcome['exit_code'] for name, outcome in evidence['native'].items()}
-    if codes != {'candidate': 0, 'negative': 42} or codes != review['native_exit_codes']:
-        raise ValueError('Native caller or wrong-depth control failed')
+    expected = {'candidate': 0, 'negative': CONTRACTS[record['contract']].negative_exit}
+    if codes != expected or codes != review['native_exit_codes']:
+        raise ValueError('Native caller or mutation control failed')
 
 
 def verify_review(repo, record, target):
     review = record['review']
     relative = Path(review['result'])
-    if (relative.is_absolute() or '..' in relative.parts or relative.parent.parent != Path('build/lisa-batch-contract')
-            or relative.name != 'result.json'):
+    if (relative.is_absolute() or '..' in relative.parts or relative.name != 'result.json'
+            or relative.parent.parent != CONTRACTS[record['contract']].evidence_dir):
         raise ValueError('Invalid private review path')
     path = repo/relative
     if sha(path) != review['result_sha256']:
@@ -91,10 +105,10 @@ def verify_review(repo, record, target):
 def replay(root, record, manifest, link_report):
     from matching_core import Coff
 
-    directory = root/'build/lisa-batch-contract'
+    contract = CONTRACTS[record['contract']]
+    directory = root/contract.evidence_dir
     previous = set(directory.glob('*/result.json'))
-    runner = CONTRACTS[record['contract']][1]
-    subprocess.run([sys.executable, runner, '--production-link', str(link_report)], cwd=root, check=True)
+    subprocess.run([sys.executable, contract.runner, '--production-link', str(link_report)], cwd=root, check=True)
     evidence_path, = set(directory.glob('*/result.json')) - previous
     evidence = json.loads(evidence_path.read_bytes())
     target = json.loads((root/'decomp/target.json').read_bytes())['sha256'].lower()
@@ -105,7 +119,7 @@ def replay(root, record, manifest, link_report):
         obj = root/item['object']
         if sha(obj) != item['sha256']:
             raise ValueError('Owner object differs from build manifest')
-        return Coff(obj.read_bytes()).function('_' + record['symbol'])
+        return Coff(obj.read_bytes()).function(contract.coff_symbol)
     if body(manifest) != body(root/evidence['candidate_comparison']['manifest']):
         raise ValueError('Production instructions or relocations differ from the tested callback')
     return dict(rva=record['rva'], result=evidence_path.relative_to(root).as_posix(),
@@ -127,8 +141,11 @@ def require_promotion(receipt, tree, accepted):
             or receipt['behavioral_acceptances'] != len(accepted)):
         raise ValueError('Receipt does not cover the behavioral ledger')
     for p in proofs:
-        if sha(Path(receipt['proof'])/p['result']) != p['sha256']:
+        result = Path(receipt['proof'])/p['result']
+        if sha(result) != p['sha256']:
             raise ValueError('Qualified replay evidence changed')
+        if json.loads(result.read_bytes())['production_link_sha256'] != sha(Path(receipt['production_link'])):
+            raise ValueError('Qualified production link evidence changed')
 
 
 def promotion(topic, master=None):
