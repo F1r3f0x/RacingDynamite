@@ -10572,6 +10572,14 @@ extern volatile uint32_t *volatile g_lisaSceneActivePacket; /* VA0050DDF8 */
 /* Original binary32 depth interpolation operand at VA0047AEA0. */
 const float g_lisaSceneDepthBlendStep = 0.004166666883975267f;
 
+/* Scale the displacement from the mean after the renderer has published
+ * its single-precision blend factor. Conversion truncates toward zero. */
+static __inline int32_t Lisa_ScaleSceneDepthDelta(int32_t vertex_depth, int32_t mean)
+{
+    int32_t delta = LISA_SCENE_SUB(vertex_depth, mean);
+    return (int32_t)((double)delta * g_lisaSceneDepthBlend);
+}
+
 /* @original Lisa_EmitTexturedPolygonBatch (IGN_WIN.EXE @ 0x0044BB90, original source unknown)
  * @fidelity EXACT
  */
@@ -10584,7 +10592,7 @@ void Lisa_EmitTexturedPolygonBatch(void)
     int32_t x0, y0, z0, x1, y1, z1, x2, y2, z2, cross, sum, screen_area, uv_area;
     int32_t material, depth, mean, mip, following;
     int32_t mode;
-    int32_t blend_steps, blend_delta;
+    int32_t blend_steps;
     volatile LisaSpatialObject *active_object;
     int32_t a, b, c, d, e, f, clip_right, clip_bottom, clip_top, clip_left, mask, next_count;
     uint32_t first_word, second_word, third_word;
@@ -10752,33 +10760,15 @@ batch_visible:
                 mean = g_lisaSceneMeanDepth;
                 z0 = ((volatile int32_t *)v)[first_word + 2u];
                 blend_steps = LISA_SCENE_SUB(720, depth);
-                __asm fild blend_steps
-                blend_delta = LISA_SCENE_SUB(z0, mean);
-                __asm {
-                    fmul g_lisaSceneDepthBlendStep
-                    fild blend_delta
-                    fxch st(1)
-                    fstp g_lisaSceneDepthBlend
-                    fmul g_lisaSceneDepthBlend
-                }
-                a = (int32_t)_ftol();
+                g_lisaSceneDepthBlend = (float)((double)blend_steps * g_lisaSceneDepthBlendStep);
+                a = Lisa_ScaleSceneDepthDelta(z0, mean);
                 mean = g_lisaSceneMeanDepth;
                 packet[4] = (uint32_t)LISA_SCENE_ADD(a, mean);
-                blend_delta = LISA_SCENE_SUB(z1, mean);
-                __asm {
-                    fild blend_delta
-                    fmul g_lisaSceneDepthBlend
-                }
-                a = (int32_t)_ftol();
+                a = Lisa_ScaleSceneDepthDelta(z1, mean);
                 mean = g_lisaSceneMeanDepth;
                 packet[7] = (uint32_t)LISA_SCENE_ADD(a, mean);
                 g_lisaSceneThirdDepth = z2;
-                blend_delta = LISA_SCENE_SUB(z2, mean);
-                __asm {
-                    fild blend_delta
-                    fmul g_lisaSceneDepthBlend
-                }
-                a = (int32_t)_ftol();
+                a = Lisa_ScaleSceneDepthDelta(z2, mean);
                 mean = g_lisaSceneMeanDepth;
                 packet[10] = (uint32_t)LISA_SCENE_ADD(a, mean);
             }
