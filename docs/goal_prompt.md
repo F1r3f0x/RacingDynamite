@@ -8,6 +8,8 @@ The imported graphics_table_walk.cpp owner contains Gfx_FreeTrackedBytes (0x5F5F
 
 For each target, inspect the original instructions, callers, data and ABI. Implement it in its complete C owner and preserve original values, side effects and evidenced bugs. Update ownership, declarations, build inputs and tracking together when moving a function out of C++. Exercise the original and candidate with identical inputs, compare observable effects and ordering, include a deliberately failing control and run a native caller check. Record assumptions and coverage gaps.
 
+When a port establishes or corrects a fact about game behavior, update the relevant game documentation under `docs/` in the same commit. Link to the supporting evidence in the repository and describe the limits of what it verifies. Update `README.md` when project scope, setup, commands or verification instructions change. Refer readers to `python tools/port_status.py` for live progress counts.
+
 Follow the staged preservation and behavioral gates in docs/workflow.md. Preserve each existing byte match. A previously differing root can earn behavioral acceptance through a reviewed contract. Commit explicit files through the normal actual-index hook and promote the qualified commit to local master. Record a blocked target's first difference, evidence and revisit trigger, then continue with an independent target.
 
 Report accepted pure C ports, remaining C++ functions, assembly and hybrid functions, and byte matches separately. Completion requires verified pure C on master for every in-scope function.
