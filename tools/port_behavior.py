@@ -3,6 +3,8 @@ import argparse
 from dataclasses import dataclass
 import hashlib
 import json
+import os
+import shutil
 from pathlib import Path
 import re
 import subprocess
@@ -33,8 +35,19 @@ def sha(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def tracked_functions(root):
+    return {r['rva']: r for path in sorted((root/'tracking/records/functions').glob('*.jsonl'))
+            for r in read_rows(path) if r['analysis_stage'] == 'reconstructed'}
+
+
+def cpp_owners(functions):
+    return {rva: row['source_path'] for rva, row in functions.items()
+            if Path(row['source_path']).suffix == '.cpp'}
+
+
 def records(root):
     baseline = {r['rva']: r for r in read_rows(root/'tracking/baseline.jsonl')}
+    current = tracked_functions(root)
     result = {}
     for path in sorted((root/'tracking/behavior').glob('*.json')):
         record = json.loads(path.read_bytes())
@@ -43,7 +56,8 @@ def records(root):
         if (not spec or spec.rva != rva or path.stem != hex(rva) or rva in result
                 or record['verdict'] != 'accepted' or record['form'] != 'c'
                 or (record['owner'], record['symbol']) !=
-                (baseline[rva]['owner'], baseline[rva]['symbol'])
+                (current[rva]['source_path'], baseline[rva]['symbol'])
+                or current[rva]['symbol_name'] != record['symbol'] or Path(record['owner']).suffix != '.c'
                 or not record['scope'] or not record['exclusions']):
             raise ValueError(f'Invalid behavioral verdict in {path.name}')
         if record['fixtures'] != {name: sha(root/name) for name in (spec.runner, *spec.fixtures)}:
@@ -102,8 +116,39 @@ def verify_review(repo, record, target):
         raise ValueError('Reviewed byte comparison differs')
 
 
+def compiled_language(root, owner, manifest_path, manifest, compiler, config):
+    """Check the executed VC4.2 argv, including its sole input and named output."""
+    from matching_build import windows_path
+
+    item = manifest['objects'][owner]
+    mode = {'.c': '/TC', '.cpp': '/TP'}.get(Path(owner).suffix)
+    flags = config['flags']
+    # VC switches are case-sensitive. A global mode and a per-file override can coexist.
+    switches = [flag.lstrip('/-').lower() for flag in flags]
+    if (not mode or [flag for flag in flags if flag.lstrip('/-').lower().startswith(('tc','tp'))] != ['/TC']
+            or any(not flag.startswith(('/', '-')) for flag in flags)
+            or any('@' in flag for flag in flags)
+            or any(flag.startswith(('b1','b2','bx','link')) for flag in switches)):
+        raise ValueError('Ambiguous compiler frontend in production flags')
+    expected = [str(compiler/'bin/CL.EXE'), *(mode if flag == '/TC' else flag for flag in flags)]
+    processor = config.get('translation_units', {}).get(owner, {}).get('processor')
+    if processor:
+        expected.append(processor)
+    obj = manifest_path.parent/(Path(owner).stem + '.obj')
+    expected += ['/I' + windows_path(root/'decomp/include'), '/Fo' + windows_path(obj), windows_path(root/owner)]
+    if os.name != 'nt':
+        expected.insert(0, shutil.which('wine'))
+    if (item['command'] != expected or item['exit_code'] != 0 or item.get('producer_kind') == 'vendor_archive'
+            or root/item['object'] != obj or manifest.get('implicit_compiler_options') != {}
+            or manifest['inputs'].get(owner) != sha(root/owner)
+            or manifest['toolchain_lock'] != sha(root/'decomp/toolchain.lock.json')):
+        raise ValueError('Unverified production compiler invocation for ' + owner)
+    return 'C' if mode == '/TC' else 'C++'
+
+
 def replay(root, record, manifest, link_report):
     from matching_core import Coff
+    from matching_build import toolchain
 
     contract = CONTRACTS[record['contract']]
     directory = root/contract.evidence_dir
@@ -114,22 +159,30 @@ def replay(root, record, manifest, link_report):
     target = json.loads((root/'decomp/target.json').read_bytes())['sha256'].lower()
     owner = record['owner']
     check_result(record, evidence, target, sha(root/owner), sha(link_report))
+    compiler = toolchain(root)
+    config = json.loads((root/'decomp/matching.json').read_bytes())
     def body(build_manifest):
-        item = json.loads(build_manifest.read_bytes())['objects'][owner]
+        build = json.loads(build_manifest.read_bytes())
+        if compiled_language(root, owner, build_manifest, build, compiler, config) != 'C':
+            raise ValueError('Behavioral acceptance requires the C frontend')
+        item = build['objects'][owner]
         obj = root/item['object']
         if sha(obj) != item['sha256']:
             raise ValueError('Owner object differs from build manifest')
         return Coff(obj.read_bytes()).function(contract.coff_symbol)
-    if body(manifest) != body(root/evidence['candidate_comparison']['manifest']):
+    candidate = root/evidence['candidate_comparison']['manifest']
+    if body(manifest) != body(candidate):
         raise ValueError('Production instructions or relocations differ from the tested callback')
     return dict(rva=record['rva'], result=evidence_path.relative_to(root).as_posix(),
-                sha256=sha(evidence_path))
+                sha256=sha(evidence_path), frontend='C', owner=owner,
+                compiler_manifests={p.relative_to(root).as_posix(): sha(p) for p in (manifest, candidate)})
 
 
-def pending_ports(baseline, functions, accepted):
-    imported = {r['rva']: r['form'] for r in baseline}
+def pending_ports(baseline, functions, accepted, remaining_cpp):
+    converted = {r['rva'] for r in baseline if r['form'] in ('assembly', 'hybrid')
+                 or Path(r['owner']).suffix == '.cpp'} - set(remaining_cpp)
     return sorted(row['rva'] for row in functions if row['rva'] not in accepted
-                  and imported[row['rva']] in ('assembly', 'hybrid')
+                  and row['rva'] in converted
                   and row['implementation']['form'] == 'c' and row['state'] == 'different')
 
 
@@ -141,6 +194,12 @@ def require_promotion(receipt, tree, accepted):
             or receipt['behavioral_acceptances'] != len(accepted)):
         raise ValueError('Receipt does not cover the behavioral ledger')
     for p in proofs:
+        if p.get('frontend') != 'C' or p.get('owner') != accepted[p['rva']]['owner']:
+            raise ValueError('Missing pure C compiler proof; rerun the staged gate')
+        manifests = p.get('compiler_manifests', {})
+        if len(manifests) != 2 or any(sha(Path(receipt['proof'])/name) != digest
+                                      for name, digest in manifests.items()):
+            raise ValueError('Missing or changed C compiler manifests')
         result = Path(receipt['proof'])/p['result']
         if sha(result) != p['sha256']:
             raise ValueError('Qualified replay evidence changed')

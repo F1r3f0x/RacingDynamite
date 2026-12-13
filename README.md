@@ -1,6 +1,6 @@
 # Racing Dynamite
 
-A C/C++ port of the Windows version of Ignition (1997). The import preserves the existing recovered source, assembly, annotations and authenticated VC4.2 comparison results. The first accepted C port is the LISA textured-polygon batch at RVA `0x4BB90`. It passes differential and native caller checks and still differs from the original in machine code. See the [tested behavior and coverage limits](docs/lisa_batch_port.md).
+A pure C port of the Windows version of Ignition (1997). The import preserves the existing recovered source, assembly, annotations and authenticated VC4.2 comparison results. Existing C++ owners are migration targets. The first accepted C port is the LISA textured-polygon batch at RVA `0x4BB90`. It passes differential and native caller checks and still differs from the original in machine code. See the [tested behavior and coverage limits](docs/lisa_batch_port.md).
 
 ## Getting started
 

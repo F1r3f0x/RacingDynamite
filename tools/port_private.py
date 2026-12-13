@@ -60,7 +60,9 @@ def staged(root):
 
 
 def verify(tree, mode, repo):
-    from port_behavior import pending_ports, records, replay as replay_contract, require_promotion, verify_review
+    from port_behavior import (compiled_language, cpp_owners, pending_ports, records, replay as replay_contract,
+                               require_promotion, verify_review)
+    from matching_build import toolchain
     from port_check import check
     from workflow import (check_imports, check_production_report, enforce, protected)
     from windows_tracking import inventory, record_matching, export, audit
@@ -115,6 +117,24 @@ def verify(tree, mode, repo):
         return ROOT/name
     builds = [name for name in report['artifacts'] if name.endswith('/build.json')]
     manifest, = [ROOT/p for p in builds if len(json.loads((ROOT/p).read_bytes()).get('objects',{})) >= 60]
+    baseline = read_rows(ROOT/'tracking/baseline.jsonl')
+    build = json.loads(manifest.read_bytes())
+    compiler = toolchain(ROOT)
+    config = json.loads((ROOT/'decomp/matching.json').read_bytes())
+    languages = {source: compiled_language(ROOT, source, manifest, build, compiler, config)
+                 for source in build['objects']}
+    current_cpp = {f['rva']: f['source_path'] for f in funcs if f['rva'] in by_rva
+                   and languages[f['source_path']] == 'C++'}
+    allowed_cpp = {r['rva'] for r in baseline if Path(r['owner']).suffix == '.cpp'}
+    if mode != 'import' and current_cpp:
+        parent = subprocess.run(['git','grep','-h','-F','.cpp"', 'HEAD','--','tracking/records/functions'],
+                                cwd=repo,capture_output=True,check=False)
+        if parent.returncode not in (0, 1):
+            parent.check_returncode()
+        rows = [json.loads(line) for line in parent.stdout.splitlines()]
+        allowed_cpp &= cpp_owners({r['rva']: r for r in rows}).keys()
+    if set(current_cpp) - allowed_cpp:
+        raise ValueError('New or previously migrated functions compiled as C++')
     result = link(manifest,directplay(),directinput(),ROOT,artifact('zero-fill.json'),
                   artifact('renderer-state.json'),artifact('cdp-dispatch.json'))
     linked = json.loads(result.read_bytes())
@@ -129,11 +149,11 @@ def verify(tree, mode, repo):
                 ['git','diff','--quiet','HEAD',tree,'--',path], cwd=repo).returncode:
             verify_review(repo, record, meta['original_sha256'])
     proofs = [replay_contract(ROOT, record, manifest, result) for record in accepted.values()]
-    pending = pending_ports(read_rows(ROOT/'tracking/baseline.jsonl'), report['functions'], accepted)
+    pending = pending_ports(baseline, report['functions'], accepted, current_cpp)
     receipt = dict(tree=tree,proof=str(ROOT),production_link=str(result),states=data['summary']['matching_states'],snapshot=data['snapshot_id'],
                    byte_union=data['summary']['matched_code_bytes'],linked=linked['image_sha256'],
                    original=meta['original_sha256'],behavioral_acceptances=len(proofs),
-                   behavioral_proofs=proofs,pending_behavioral_rvas=pending)
+                   behavioral_proofs=proofs,pending_behavioral_rvas=pending,cpp_migration_rvas=sorted(current_cpp))
     branch = subprocess.run(['git','symbolic-ref','-q','--short','HEAD'],cwd=repo,
                             capture_output=True,text=True)
     if branch.stdout.strip() == 'master':

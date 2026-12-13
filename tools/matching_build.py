@@ -116,8 +116,9 @@ def build(root=ROOT, sources=None):
     directory = root/'build/matching'/uuid.uuid4().hex
     directory.mkdir(parents=True)
     env = os.environ.copy()
-    for key in ('CL', '_CL_', 'INCLUDE', 'LIB'):
-        env.pop(key, None)
+    for key in list(env):
+        if key.upper() in ('CL', '_CL_', 'INCLUDE', 'LIB'):
+            del env[key]
     env['INCLUDE'] = windows_path(compiler/'include')
     env['LIB'] = windows_path(compiler/'lib')
     prefix = []
@@ -130,6 +131,7 @@ def build(root=ROOT, sources=None):
     manifest = dict(schema_version=1, profile=config['profile'], qualified=config['qualified'],
                     inputs=input_hashes(root), toolchain_lock=sha((root/'decomp/toolchain.lock.json').read_bytes()),
                     host=dict(os=os.name, wine=subprocess.check_output(prefix+['--version'],text=True).strip() if prefix else None),
+                    implicit_compiler_options={k: v for k, v in env.items() if k.upper() in ('CL', '_CL_')},
                     objects={})
     for source in sources:
         output = directory/(Path(source).stem+'.obj')
