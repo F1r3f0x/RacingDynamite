@@ -24,6 +24,10 @@ class Contract:
 
 # A review selects a known contract. Only the registry supplies executable paths.
 CONTRACTS = {
+    'hud-font-loader-v1': Contract(
+        0x1AC40, '_sub_0041AC40', 'tests/hud_fonts/run.py',
+        ('tests/hud_fonts/contract.py', 'tests/hud_fonts/caller.c', 'tools/lisa_port_contract.py'),
+        Path('build/hud-font-contract'), 42),
     'lisa-depth-buckets-v1': Contract(
         0x4B570, '_Lisa_FlattenDepthBuckets', 'tests/lisa_depth/run.py',
         ('tests/lisa_depth/contract.py', 'tests/lisa_depth/caller.c', 'tools/lisa_port_contract.py'),

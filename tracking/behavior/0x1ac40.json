@@ -1,0 +1,45 @@
+{
+  "rva": 109632,
+  "symbol": "sub_0041AC40",
+  "owner": "decomp/src/race_hud_load.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "hud-font-loader-v1",
+  "scope": "Complete HUD font-loader API calls and order, raw file lengths and allocation accounting, pointer/handle publication, every font failure and tested caller ABI. Native real CRT, memory pools and font parsing with generated blank-glyph LFT files.",
+  "exclusions": [
+    "Path overflow, unreadable/faulting memory and arbitrary data aliasing",
+    "Concurrent state changes and actual resource exhaustion",
+    "Native return from fatal/exit services: returning cases are model-only",
+    "Present-glyph graphics allocation/drawing, display presentation and end-to-end gameplay"
+  ],
+  "assumptions": [
+    "Initialized 32-bit x86 state and readable nonoverlapping storage; unchanged original doubled separators, unchecked results and -1-only font error predicate",
+    "Pinned VC4.2 /TC complete production owner; protected overlay remains in its owner",
+    "Ten explicit deterministic API boundaries for differential execution; native smoke uses real production callees"
+  ],
+  "fixtures": {
+    "tests/hud_fonts/run.py": "e4e275fe8952db8449157bacd72405bd18dfb04793976baf3158dc22670fb995",
+    "tests/hud_fonts/contract.py": "f14f6295b2b4caf260461feb795fc6f673a31064b5401d2f18dd147cc589296c",
+    "tests/hud_fonts/caller.c": "47683a3cfa9ca1c8bfe4dd72575a2590ed3eda0cfac831b2b246949abf25778e",
+    "tools/lisa_port_contract.py": "1bbc71fd0ecb297536e5cfcddc3a461384e563c0924f27e7cf099c3c15661685"
+  },
+  "review": {
+    "commit": "b16769fd4f0ebd76f5f72dea4435fb2582e9a599",
+    "result": "build/hud-font-contract/41022c93c1b342a19faab6aad128cbf5/result.json",
+    "result_sha256": "20ce8ea974cd5395c1ce9ea4ea2d46cf09d59758b3b61d65c71eed7feb7f47d0",
+    "owner_sha256": "97ba0236104a8377ddf1dc7161e0c3a1410da4de1272daf796d746ecee961cea",
+    "link_report_sha256": "48a58e83169c36c0782881b9cf8dd72fcc6a2d12c96f3d75679f51d3c1423183",
+    "cases_sha256": "ac2ddaf0de805719740ea8290226f2903dc14d299a18ed49652bab9c3cb86edb",
+    "cases": 48,
+    "mutation_detections": 43,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 42
+    },
+    "comparison": {
+      "state": "different",
+      "original_bytes": 802,
+      "rebuilt_bytes": 801
+    }
+  }
+}
