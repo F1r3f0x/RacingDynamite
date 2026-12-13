@@ -18776,57 +18776,34 @@ int32_t sub_0044B470(void)
 }
 
 /* @original Lisa_FlattenDepthBuckets (IGN_WIN.EXE @ 0x0044B570, original source unknown)
- * VC4.2 schedules the head's next-link load before its packet load in C.
- * Preserve fault order and the second link read after the aliased output store.
- * See windows_lisa_depth_bucket_list.md.
+ * Output can overlap a node, a bucket or either global pointer cell. Keep the
+ * original snapshots and accesses: test a link before publishing the packet,
+ * then reload it because that publication may have changed the link.
  */
-__declspec(naked)
 int32_t Lisa_FlattenDepthBuckets(void)
 {
-    __asm {
-        sub esp, 4
-        mov ecx, g_lisaDepthBuckets
-        add ecx, 5999 * 4
-        mov edx, g_lisaDrawCommands
-        mov dword ptr [esp], 5999
-        push ebx
-        push esi
-        push edi
-        xor esi, esi
-        push ebp
-        xor ebx, ebx
-    depth_bucket:
-        mov edi, [ecx]
-        test edi, edi
-        jz clear_bucket
-        mov eax, [edi]LisaDepthCommand.packet
-        inc esi
-        mov ebp, [edi]LisaDepthCommand.next
-        test ebp, ebp
-        mov [edx + esi*4 - 4], eax
-        jz clear_bucket
-        lea eax, [edx + esi*4]
-    depth_link:
-        mov edi, [edi]LisaDepthCommand.next
-        add eax, 4
-        inc esi
-        mov ebp, [edi]LisaDepthCommand.packet
-        mov [eax - 4], ebp
-        mov ebp, [edi]LisaDepthCommand.next
-        test ebp, ebp
-        jnz depth_link
-    clear_bucket:
-        mov [ecx], ebx
-        sub ecx, 4
-        dec dword ptr [esp + 16]
-        jns depth_bucket
-        xor eax, eax
-        pop ebp
-        pop edi
-        mov dword ptr [edx + esi*4], 0
-        pop esi
-        pop ebx
-        add esp, 4
-        ret
+    LisaDepthCommand *volatile *buckets = g_lisaDepthBuckets;
+    volatile uint32_t *output = g_lisaDrawCommands;
+    uint32_t count = 0;
+    int32_t bucket;
+
+    for (bucket = 5999; bucket >= 0; --bucket) {
+        volatile LisaDepthCommand *command = buckets[bucket];
+        if (command != 0) {
+            void *packet = command->packet;
+            LisaDepthCommand *next = command->next;
+            output[count++] = (uint32_t)packet;
+            if (next != 0) {
+                do {
+                    command = command->next;
+                    packet = command->packet;
+                    output[count++] = (uint32_t)packet;
+                    next = command->next;
+                } while (next != 0);
+            }
+        }
+        buckets[bucket] = 0;
     }
+    output[count] = 0;
+    return 0;
 }

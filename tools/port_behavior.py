@@ -24,6 +24,10 @@ class Contract:
 
 # A review selects a known contract. Only the registry supplies executable paths.
 CONTRACTS = {
+    'lisa-depth-buckets-v1': Contract(
+        0x4B570, '_Lisa_FlattenDepthBuckets', 'tests/lisa_depth/run.py',
+        ('tests/lisa_depth/contract.py', 'tests/lisa_depth/caller.c'),
+        Path('build/lisa-depth-contract'), 42),
     'lisa-textured-batch-v1': Contract(
         0x4BB90, '_Lisa_EmitTexturedPolygonBatch', 'tests/lisa_batch/run.py',
         ('tests/lisa_batch/contract.py', 'tests/lisa_batch/caller.c'),

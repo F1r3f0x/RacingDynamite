@@ -1,0 +1,46 @@
+{
+  "rva": 308592,
+  "symbol": "Lisa_FlattenDepthBuckets",
+  "owner": "decomp/src/lisa3d.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "lisa-depth-buckets-v1",
+  "scope": "Initialized finite depth lists across 6000 descending buckets, zero packet words, shared tails, head/inner link and bucket/global-pointer output aliases, ordered writes, termination and the tested caller ABI.",
+  "exclusions": [
+    "Unmapped or faulting graphs: VC4.2 still reads the head link before the packet, so identical fault order is not claimed",
+    "Concurrent mutation",
+    "Cycles or nonterminating graphs",
+    "Output capacity exhaustion",
+    "Stack or code aliasing",
+    "Display presentation and end-to-end gameplay; no historical direct caller has been identified"
+  ],
+  "assumptions": [
+    "Pinned VC4.2 /TC /O2 on 32-bit x86; pointer words and raw uint32_t output have the tested representation and alias behavior",
+    "Readable fixture graphs and initialized storage with sufficient space; no new capacity checks or packet-null termination",
+    "Caller fixture and emulated callee-saved registers/stack/x87 state, rather than a historical game caller"
+  ],
+  "fixtures": {
+    "tests/lisa_depth/run.py": "b094f1ccf4b00afbdec992b869a49ff52b2e8700e6be70828098413dee20a7cf",
+    "tests/lisa_depth/contract.py": "3c306e47fac696780322c4725b97d2cbff4c1257869c3bf17952a285903920be",
+    "tests/lisa_depth/caller.c": "7836552b733ca89f45427831340b32e985480d40c75959fe61e2e0b552d41db6"
+  },
+  "review": {
+    "commit": "b870c6e590750656b6c3821d7e0e2f11b1cb510f",
+    "result": "build/lisa-depth-contract/b549e2bee3024c56a9f53a62e5089c77/result.json",
+    "result_sha256": "230528c7b32809cdfba1722583c791d3976489a7329911d61831bb773f9a7f40",
+    "owner_sha256": "ac2d0f1bcf49dc4647ffc0e80d99ca914a856d38bd0bfbafd95231dbfcf7bd98",
+    "link_report_sha256": "5d4fdf818c85da954196505ff3933e1b75f72a2b6ecd390c2754f54a6c39019d",
+    "cases_sha256": "6715c0ecec3e1fd8f5877a626990c00ea5012a29dbd5a612d94a02fbe35be2ff",
+    "cases": 33,
+    "mutation_detections": 1,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 42
+    },
+    "comparison": {
+      "state": "different",
+      "original_bytes": 107,
+      "rebuilt_bytes": 96
+    }
+  }
+}
