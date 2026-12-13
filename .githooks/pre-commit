@@ -1,0 +1,12 @@
+#!/bin/sh
+set -eu
+set -- uv run --frozen python tools/workflow.py check --staged
+if [ -f ../run-build-scratch.py ]; then
+    if [ -d ../runtime/renderer-binutils-2.47 ] && [ -z "${IGNITION_PINNED_RENDERER:-}" ]; then
+        set -- uv run --frozen python tools/run_pinned_renderer.py -- "$@"
+    fi
+    if [ -z "${RACING_BUILD_SCRATCH:-}" ]; then
+        set -- python ../run-build-scratch.py -- "$@"
+    fi
+fi
+exec "$@"

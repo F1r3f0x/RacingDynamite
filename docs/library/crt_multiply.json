@@ -1,0 +1,19 @@
+{
+  "schema_version": 2,
+  "library": "lib/LIBC.LIB",
+  "library_sha256": "2605dee35360600b9794f14138d44d2a89aab5d7346d7694a6dac3ecde574370",
+  "member_sha256": "e7d326d75a30de41279408e5781707ea6af792b720bd33bceef874bed32edc2c",
+  "source_file": "intel\\llmul.asm",
+  "functions": [
+    {
+      "symbol": "_allmul",
+      "coff_symbol": "__allmul",
+      "rva": 431920,
+      "byte_size": 52,
+      "abi": "compiler-private four-DWORD arguments; EDX:EAX result; RET16; undecorated name"
+    }
+  ],
+  "data": [],
+  "evidence": "docs/ghidra/windows_vendor_arithmetic_ownership.md",
+  "abi_check": "decomp/metadata/windows_runtime_abi.c"
+}

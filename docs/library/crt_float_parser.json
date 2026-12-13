@@ -1,0 +1,45 @@
+{
+  "schema_version": 8,
+  "library": "lib/LIBC.LIB",
+  "library_sha256": "2605dee35360600b9794f14138d44d2a89aab5d7346d7694a6dac3ecde574370",
+  "member_sha256": "309562586a47b92737a8d60e154b730dfc9a457042197d7424a8757b40376755",
+  "source_file": "strgtold.c",
+  "functions": [
+    {
+      "symbol": "Crt_StringToExtended",
+      "coff_symbol": "___strgtold12",
+      "rva": 475184,
+      "byte_size": 1867,
+      "abi": "cdecl"
+    },
+    {
+      "symbol": "Crt_StringToLongDouble",
+      "coff_symbol": "___STRINGTOLD",
+      "rva": 477056,
+      "byte_size": 73,
+      "abi": "int __cdecl (CrtLongDouble80*,char**,const char*,int)"
+    }
+  ],
+  "data": [],
+  "evidence": "docs/ghidra/windows_vendor_float_parser_ownership.md",
+  "abi_check": "decomp/metadata/windows_runtime_abi.c",
+  "bindings": [
+    "___multtenpow12",
+    "___mtold12",
+    "__pctype",
+    "__isctype",
+    "___mb_cur_max",
+    "___decimal_point",
+    "__ld12told"
+  ],
+  "code_aliases": [
+    {
+      "coff_symbol": "_Crt_StringToExtended",
+      "target": "___strgtold12"
+    },
+    {
+      "coff_symbol": "_Crt_StringToLongDouble",
+      "target": "___STRINGTOLD"
+    }
+  ]
+}

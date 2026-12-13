@@ -1,0 +1,13 @@
+# Windows port workflow
+
+Use Python 3.13+, Git and the committed records. Run `python tools/port_records.py bootstrap` to materialize SQLite and `python tools/port_check.py` to check the public import. Edit authored JSONL or export reviewed changes from a local database to an empty directory with `tools/port_records.py export --from-db DB --to DIR`. Review the diff. To rebuild a stale local cache, retain it under a different local name first. It may contain new private comparison history.
+
+The immutable baseline contains each imported RVA, source form and original ranges. Reports from current private builds go into the local DB and generated dashboards. For fresh comparisons run `uv run python tools/workflow.py complete` with the authenticated executable and pinned compiler installed. Use the workspace storage launcher and pinned renderer in the original workspace. See [the historical build reference](legacy_byte_workflow.md) for dependency setup, calibration and experiment commands.
+
+Install the local staged hook with `git config core.hooksPath .githooks`. The maintainer gate builds the staged source with private inputs. Public CI checks the import, allowed files, staged size and handoff reconstruction. The legacy SQL database, original executable, compiler and old commits are available to maintainers through the private freeze.
+
+Prioritize observable remaining assembly in playable subsystems. For each replacement record the original RVA, parent, affected callers, assumptions, exact contract, identical differential inputs, first observable difference, and coverage gaps. Compare results, memory, external calls and their ordering. Run both positive and deliberately failing controls, integration and native smoke checks. Keep unrelated protected functions passing. An intentional byte difference needs separately reviewed behavioral evidence and an explicit per-RVA disposition before promotion. Until that gate exists, keep such work as a candidate and retain the production implementation. Keep port acceptance and whole-image equality distinct.
+
+Start with [the current LISA handoff](goal_prompt.md). The historical experiment queue remains available for byte work after a fresh private comparison.
+
+Run `python tools/port_status.py --rva 0x4bb90` for the imported disposition, selected parent and recorded revisit conditions. The archive retained one stale-ranking warning from the previous planner. A newly verified byte match must be recorded in `tracking/qualified.jsonl` with its numeric RVA and verified source form. The maintainer hook checks the ledger against the staged build and its parent. Entries do not confer behavioral acceptance.

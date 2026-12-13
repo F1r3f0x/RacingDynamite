@@ -1,0 +1,79 @@
+{
+  "schema_version": 6,
+  "library": "lib/LIBC.LIB",
+  "library_sha256": "2605dee35360600b9794f14138d44d2a89aab5d7346d7694a6dac3ecde574370",
+  "member_sha256": "8fc8a691c229ab9f8a0e0dbd675842a19f0903a594ab641d45d04796133dcd48",
+  "source_file": "input.c",
+  "functions": [
+    {
+      "symbol": "_input",
+      "coff_symbol": "__input",
+      "rva": 457680,
+      "byte_size": 3225,
+      "abi": "int __cdecl _input(FILE*,const unsigned char*,va_list)"
+    },
+    {
+      "symbol": "_hextodec",
+      "coff_symbol": "__hextodec",
+      "rva": 460912,
+      "byte_size": 62,
+      "abi": "unsigned int __cdecl (unsigned int)"
+    },
+    {
+      "symbol": "_inc",
+      "coff_symbol": "__inc",
+      "rva": 460976,
+      "byte_size": 35,
+      "abi": "int __cdecl (FILE*)"
+    },
+    {
+      "symbol": "_un_inc",
+      "coff_symbol": "__un_inc",
+      "rva": 461024,
+      "byte_size": 24,
+      "abi": "void __cdecl (int,FILE*)"
+    },
+    {
+      "symbol": "_whiteout",
+      "coff_symbol": "__whiteout",
+      "rva": 461056,
+      "byte_size": 43,
+      "abi": "int __cdecl (int*,FILE*)"
+    }
+  ],
+  "data": [
+    {
+      "rva": 771472,
+      "byte_size": 10,
+      "strings": [
+        {
+          "offset": 0,
+          "text": " \t-\r]"
+        },
+        {
+          "offset": 8,
+          "text": "]"
+        }
+      ],
+      "zero_padding": [
+        6,
+        7
+      ]
+    }
+  ],
+  "evidence": "docs/ghidra/windows_vendor_scan_runtime_ownership.md",
+  "abi_check": "decomp/metadata/windows_runtime_abi.c",
+  "runtime_profile": "scan_input",
+  "bindings": [
+    "__pctype",
+    "__isctype",
+    "___mb_cur_max",
+    "__allmul",
+    "_mbtowc",
+    "__cfltcvt_tab",
+    "___decimal_point",
+    "_isspace",
+    "__filbuf",
+    "_ungetc"
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "target_sha256": "7665e4e736bfd6c90790cedbb27e2de7e98a167374eb77933533c54ef0dc8782",
+  "section": ".data",
+  "alignment": 4,
+  "region_rva": 765724,
+  "end_rva": 765840,
+  "region_bytes": 116,
+  "anchor": "_Ignition_TransformedSpriteScratch",
+  "aliases": {
+    "_g_transformedSpriteScratch": {
+      "rva": 765724,
+      "bytes": 116,
+      "operand_rva": 429244,
+      "evidence": "docs/ghidra/windows_renderer_sprite_native_matching.md",
+      "declaration": {
+        "source": "decomp/src/renderer.c",
+        "text": "extern volatile GfxTransformedSpriteScratch g_transformedSpriteScratch;"
+      }
+    }
+  }
+}

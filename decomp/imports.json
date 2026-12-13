@@ -1,0 +1,1024 @@
+{
+  "schema_version": 1,
+  "target_sha256": "7665e4e736bfd6c90790cedbb27e2de7e98a167374eb77933533c54ef0dc8782",
+  "image_base": 4194304,
+  "import_directory": {
+    "rva": 2408448,
+    "size": 180
+  },
+  "iat_directory": {
+    "rva": 2409116,
+    "size": 488
+  },
+  "section": {
+    "name": ".idata",
+    "rva": 2408448,
+    "virtual_size": 3156,
+    "raw_offset": 766976,
+    "raw_size": 3584,
+    "characteristics": 3221225536,
+    "sha256": "c37d27486eda33ace9879d2e599000943d7c3e9bfc917ad6fb34c34b5a70e23d"
+  },
+  "descriptors": [
+    {
+      "rva": 2408448,
+      "lookup_rva": 2408676,
+      "timestamp": 0,
+      "forwarder_chain": 0,
+      "name_rva": 2409658,
+      "iat_rva": 2409164,
+      "dll": "KERNEL32.dll",
+      "imports": [
+        {
+          "name": "QueryPerformanceFrequency",
+          "ordinal": null,
+          "hint": 452,
+          "name_rva": 2409630,
+          "lookup_rva": 2408676,
+          "iat_rva": 2409164
+        },
+        {
+          "name": "FreeEnvironmentStringsW",
+          "ordinal": null,
+          "hint": 150,
+          "name_rva": 2410624,
+          "lookup_rva": 2408680,
+          "iat_rva": 2409168
+        },
+        {
+          "name": "GetFileType",
+          "ordinal": null,
+          "hint": 238,
+          "name_rva": 2410750,
+          "lookup_rva": 2408684,
+          "iat_rva": 2409172
+        },
+        {
+          "name": "GetStdHandle",
+          "ordinal": null,
+          "hint": 297,
+          "name_rva": 2410764,
+          "lookup_rva": 2408688,
+          "iat_rva": 2409176
+        },
+        {
+          "name": "ReadFile",
+          "ordinal": null,
+          "hint": 466,
+          "name_rva": 2410402,
+          "lookup_rva": 2408692,
+          "iat_rva": 2409180
+        },
+        {
+          "name": "HeapDestroy",
+          "ordinal": null,
+          "hint": 363,
+          "name_rva": 2410414,
+          "lookup_rva": 2408696,
+          "iat_rva": 2409184
+        },
+        {
+          "name": "RaiseException",
+          "ordinal": null,
+          "hint": 455,
+          "name_rva": 2410986,
+          "lookup_rva": 2408700,
+          "iat_rva": 2409188
+        },
+        {
+          "name": "LCMapStringW",
+          "ordinal": null,
+          "hint": 396,
+          "name_rva": 2410970,
+          "lookup_rva": 2408704,
+          "iat_rva": 2409192
+        },
+        {
+          "name": "LCMapStringA",
+          "ordinal": null,
+          "hint": 395,
+          "name_rva": 2410954,
+          "lookup_rva": 2408708,
+          "iat_rva": 2409196
+        },
+        {
+          "name": "HeapReAlloc",
+          "ordinal": null,
+          "hint": 368,
+          "name_rva": 2411066,
+          "lookup_rva": 2408712,
+          "iat_rva": 2409200
+        },
+        {
+          "name": "SetEnvironmentVariableA",
+          "ordinal": null,
+          "hint": 524,
+          "name_rva": 2411040,
+          "lookup_rva": 2408716,
+          "iat_rva": 2409204
+        },
+        {
+          "name": "CompareStringW",
+          "ordinal": null,
+          "hint": 30,
+          "name_rva": 2411022,
+          "lookup_rva": 2408720,
+          "iat_rva": 2409208
+        },
+        {
+          "name": "CompareStringA",
+          "ordinal": null,
+          "hint": 29,
+          "name_rva": 2411004,
+          "lookup_rva": 2408724,
+          "iat_rva": 2409212
+        },
+        {
+          "name": "GlobalFree",
+          "ordinal": null,
+          "hint": 347,
+          "name_rva": 2410028,
+          "lookup_rva": 2408728,
+          "iat_rva": 2409216
+        },
+        {
+          "name": "GlobalUnlock",
+          "ordinal": null,
+          "hint": 357,
+          "name_rva": 2410042,
+          "lookup_rva": 2408732,
+          "iat_rva": 2409220
+        },
+        {
+          "name": "GlobalHandle",
+          "ordinal": null,
+          "hint": 350,
+          "name_rva": 2410058,
+          "lookup_rva": 2408736,
+          "iat_rva": 2409224
+        },
+        {
+          "name": "GlobalLock",
+          "ordinal": null,
+          "hint": 351,
+          "name_rva": 2410074,
+          "lookup_rva": 2408740,
+          "iat_rva": 2409228
+        },
+        {
+          "name": "GlobalAlloc",
+          "ordinal": null,
+          "hint": 340,
+          "name_rva": 2410088,
+          "lookup_rva": 2408744,
+          "iat_rva": 2409232
+        },
+        {
+          "name": "HeapAlloc",
+          "ordinal": null,
+          "hint": 359,
+          "name_rva": 2410102,
+          "lookup_rva": 2408748,
+          "iat_rva": 2409236
+        },
+        {
+          "name": "HeapFree",
+          "ordinal": null,
+          "hint": 365,
+          "name_rva": 2410114,
+          "lookup_rva": 2408752,
+          "iat_rva": 2409240
+        },
+        {
+          "name": "ExitProcess",
+          "ordinal": null,
+          "hint": 106,
+          "name_rva": 2410126,
+          "lookup_rva": 2408756,
+          "iat_rva": 2409244
+        },
+        {
+          "name": "TerminateProcess",
+          "ordinal": null,
+          "hint": 577,
+          "name_rva": 2410140,
+          "lookup_rva": 2408760,
+          "iat_rva": 2409248
+        },
+        {
+          "name": "GetCurrentProcess",
+          "ordinal": null,
+          "hint": 210,
+          "name_rva": 2410160,
+          "lookup_rva": 2408764,
+          "iat_rva": 2409252
+        },
+        {
+          "name": "GetModuleHandleA",
+          "ordinal": null,
+          "hint": 253,
+          "name_rva": 2410180,
+          "lookup_rva": 2408768,
+          "iat_rva": 2409256
+        },
+        {
+          "name": "GetStartupInfoA",
+          "ordinal": null,
+          "hint": 295,
+          "name_rva": 2410200,
+          "lookup_rva": 2408772,
+          "iat_rva": 2409260
+        },
+        {
+          "name": "GetCommandLineA",
+          "ordinal": null,
+          "hint": 169,
+          "name_rva": 2410218,
+          "lookup_rva": 2408776,
+          "iat_rva": 2409264
+        },
+        {
+          "name": "GetVersion",
+          "ordinal": null,
+          "hint": 331,
+          "name_rva": 2410236,
+          "lookup_rva": 2408780,
+          "iat_rva": 2409268
+        },
+        {
+          "name": "GetLastError",
+          "ordinal": null,
+          "hint": 243,
+          "name_rva": 2410250,
+          "lookup_rva": 2408784,
+          "iat_rva": 2409272
+        },
+        {
+          "name": "DeleteFileA",
+          "ordinal": null,
+          "hint": 77,
+          "name_rva": 2410266,
+          "lookup_rva": 2408788,
+          "iat_rva": 2409276
+        },
+        {
+          "name": "MoveFileA",
+          "ordinal": null,
+          "hint": 420,
+          "name_rva": 2410280,
+          "lookup_rva": 2408792,
+          "iat_rva": 2409280
+        },
+        {
+          "name": "FindFirstFileA",
+          "ordinal": null,
+          "hint": 129,
+          "name_rva": 2410292,
+          "lookup_rva": 2408796,
+          "iat_rva": 2409284
+        },
+        {
+          "name": "FindNextFileA",
+          "ordinal": null,
+          "hint": 134,
+          "name_rva": 2410310,
+          "lookup_rva": 2408800,
+          "iat_rva": 2409288
+        },
+        {
+          "name": "FindClose",
+          "ordinal": null,
+          "hint": 125,
+          "name_rva": 2410326,
+          "lookup_rva": 2408804,
+          "iat_rva": 2409292
+        },
+        {
+          "name": "FileTimeToSystemTime",
+          "ordinal": null,
+          "hint": 119,
+          "name_rva": 2410338,
+          "lookup_rva": 2408808,
+          "iat_rva": 2409296
+        },
+        {
+          "name": "FileTimeToLocalFileTime",
+          "ordinal": null,
+          "hint": 118,
+          "name_rva": 2410362,
+          "lookup_rva": 2408812,
+          "iat_rva": 2409300
+        },
+        {
+          "name": "CloseHandle",
+          "ordinal": null,
+          "hint": 23,
+          "name_rva": 2410388,
+          "lookup_rva": 2408816,
+          "iat_rva": 2409304
+        },
+        {
+          "name": "GetTimeZoneInformation",
+          "ordinal": null,
+          "hint": 327,
+          "name_rva": 2410912,
+          "lookup_rva": 2408820,
+          "iat_rva": 2409308
+        },
+        {
+          "name": "SetEndOfFile",
+          "ordinal": null,
+          "hint": 523,
+          "name_rva": 2410938,
+          "lookup_rva": 2408824,
+          "iat_rva": 2409312
+        },
+        {
+          "name": "HeapCreate",
+          "ordinal": null,
+          "hint": 361,
+          "name_rva": 2410428,
+          "lookup_rva": 2408828,
+          "iat_rva": 2409316
+        },
+        {
+          "name": "VirtualFree",
+          "ordinal": null,
+          "hint": 601,
+          "name_rva": 2410442,
+          "lookup_rva": 2408832,
+          "iat_rva": 2409320
+        },
+        {
+          "name": "VirtualAlloc",
+          "ordinal": null,
+          "hint": 598,
+          "name_rva": 2410456,
+          "lookup_rva": 2408836,
+          "iat_rva": 2409324
+        },
+        {
+          "name": "GetProcAddress",
+          "ordinal": null,
+          "hint": 277,
+          "name_rva": 2410472,
+          "lookup_rva": 2408840,
+          "iat_rva": 2409328
+        },
+        {
+          "name": "RtlUnwind",
+          "ordinal": null,
+          "hint": 481,
+          "name_rva": 2410490,
+          "lookup_rva": 2408844,
+          "iat_rva": 2409332
+        },
+        {
+          "name": "UnhandledExceptionFilter",
+          "ordinal": null,
+          "hint": 587,
+          "name_rva": 2410502,
+          "lookup_rva": 2408848,
+          "iat_rva": 2409336
+        },
+        {
+          "name": "GetModuleFileNameA",
+          "ordinal": null,
+          "hint": 251,
+          "name_rva": 2410530,
+          "lookup_rva": 2408852,
+          "iat_rva": 2409340
+        },
+        {
+          "name": "FreeEnvironmentStringsA",
+          "ordinal": null,
+          "hint": 149,
+          "name_rva": 2410552,
+          "lookup_rva": 2408856,
+          "iat_rva": 2409344
+        },
+        {
+          "name": "MultiByteToWideChar",
+          "ordinal": null,
+          "hint": 425,
+          "name_rva": 2410578,
+          "lookup_rva": 2408860,
+          "iat_rva": 2409348
+        },
+        {
+          "name": "GetEnvironmentStrings",
+          "ordinal": null,
+          "hint": 224,
+          "name_rva": 2410600,
+          "lookup_rva": 2408864,
+          "iat_rva": 2409352
+        },
+        {
+          "name": "QueryPerformanceCounter",
+          "ordinal": null,
+          "hint": 451,
+          "name_rva": 2409604,
+          "lookup_rva": 2408868,
+          "iat_rva": 2409356
+        },
+        {
+          "name": "GetEnvironmentStringsW",
+          "ordinal": null,
+          "hint": 226,
+          "name_rva": 2410650,
+          "lookup_rva": 2408872,
+          "iat_rva": 2409360
+        },
+        {
+          "name": "WideCharToMultiByte",
+          "ordinal": null,
+          "hint": 617,
+          "name_rva": 2410676,
+          "lookup_rva": 2408876,
+          "iat_rva": 2409364
+        },
+        {
+          "name": "GetCPInfo",
+          "ordinal": null,
+          "hint": 162,
+          "name_rva": 2410698,
+          "lookup_rva": 2408880,
+          "iat_rva": 2409368
+        },
+        {
+          "name": "GetACP",
+          "ordinal": null,
+          "hint": 156,
+          "name_rva": 2410710,
+          "lookup_rva": 2408884,
+          "iat_rva": 2409372
+        },
+        {
+          "name": "GetOEMCP",
+          "ordinal": null,
+          "hint": 264,
+          "name_rva": 2410720,
+          "lookup_rva": 2408888,
+          "iat_rva": 2409376
+        },
+        {
+          "name": "SetHandleCount",
+          "ordinal": null,
+          "hint": 534,
+          "name_rva": 2410732,
+          "lookup_rva": 2408892,
+          "iat_rva": 2409380
+        },
+        {
+          "name": "SetStdHandle",
+          "ordinal": null,
+          "hint": 548,
+          "name_rva": 2410830,
+          "lookup_rva": 2408896,
+          "iat_rva": 2409384
+        },
+        {
+          "name": "WriteFile",
+          "ordinal": null,
+          "hint": 630,
+          "name_rva": 2410780,
+          "lookup_rva": 2408900,
+          "iat_rva": 2409388
+        },
+        {
+          "name": "SetFilePointer",
+          "ordinal": null,
+          "hint": 532,
+          "name_rva": 2410792,
+          "lookup_rva": 2408904,
+          "iat_rva": 2409392
+        },
+        {
+          "name": "FlushFileBuffers",
+          "ordinal": null,
+          "hint": 141,
+          "name_rva": 2410810,
+          "lookup_rva": 2408908,
+          "iat_rva": 2409396
+        },
+        {
+          "name": "GetStringTypeA",
+          "ordinal": null,
+          "hint": 298,
+          "name_rva": 2410876,
+          "lookup_rva": 2408912,
+          "iat_rva": 2409400
+        },
+        {
+          "name": "CreateFileA",
+          "ordinal": null,
+          "hint": 48,
+          "name_rva": 2410846,
+          "lookup_rva": 2408916,
+          "iat_rva": 2409404
+        },
+        {
+          "name": "LoadLibraryA",
+          "ordinal": null,
+          "hint": 398,
+          "name_rva": 2410860,
+          "lookup_rva": 2408920,
+          "iat_rva": 2409408
+        },
+        {
+          "name": "GetStringTypeW",
+          "ordinal": null,
+          "hint": 301,
+          "name_rva": 2410894,
+          "lookup_rva": 2408924,
+          "iat_rva": 2409412
+        }
+      ]
+    },
+    {
+      "rva": 2408468,
+      "lookup_rva": 2408932,
+      "timestamp": 0,
+      "forwarder_chain": 0,
+      "name_rva": 2409930,
+      "iat_rva": 2409420,
+      "dll": "USER32.dll",
+      "imports": [
+        {
+          "name": "PostQuitMessage",
+          "ordinal": null,
+          "hint": 435,
+          "name_rva": 2409896,
+          "lookup_rva": 2408932,
+          "iat_rva": 2409420
+        },
+        {
+          "name": "SetRect",
+          "ordinal": null,
+          "hint": 519,
+          "name_rva": 2409866,
+          "lookup_rva": 2408936,
+          "iat_rva": 2409424
+        },
+        {
+          "name": "ClientToScreen",
+          "ordinal": null,
+          "hint": 54,
+          "name_rva": 2409832,
+          "lookup_rva": 2408940,
+          "iat_rva": 2409428
+        },
+        {
+          "name": "GetClientRect",
+          "ordinal": null,
+          "hint": 228,
+          "name_rva": 2409850,
+          "lookup_rva": 2408944,
+          "iat_rva": 2409432
+        },
+        {
+          "name": "PostMessageA",
+          "ordinal": null,
+          "hint": 433,
+          "name_rva": 2409914,
+          "lookup_rva": 2408948,
+          "iat_rva": 2409436
+        },
+        {
+          "name": "GetSystemMetrics",
+          "ordinal": null,
+          "hint": 300,
+          "name_rva": 2409876,
+          "lookup_rva": 2408952,
+          "iat_rva": 2409440
+        },
+        {
+          "name": "ReleaseDC",
+          "ordinal": null,
+          "hint": 460,
+          "name_rva": 2411332,
+          "lookup_rva": 2408956,
+          "iat_rva": 2409444
+        },
+        {
+          "name": "GetDC",
+          "ordinal": null,
+          "hint": 238,
+          "name_rva": 2411344,
+          "lookup_rva": 2408960,
+          "iat_rva": 2409448
+        },
+        {
+          "name": "TranslateMessage",
+          "ordinal": null,
+          "hint": 579,
+          "name_rva": 2409688,
+          "lookup_rva": 2408964,
+          "iat_rva": 2409452
+        },
+        {
+          "name": "DispatchMessageA",
+          "ordinal": null,
+          "hint": 144,
+          "name_rva": 2409708,
+          "lookup_rva": 2408968,
+          "iat_rva": 2409456
+        },
+        {
+          "name": "DialogBoxParamA",
+          "ordinal": null,
+          "hint": 142,
+          "name_rva": 2411080,
+          "lookup_rva": 2408972,
+          "iat_rva": 2409460
+        },
+        {
+          "name": "EndDialog",
+          "ordinal": null,
+          "hint": 180,
+          "name_rva": 2411098,
+          "lookup_rva": 2408976,
+          "iat_rva": 2409464
+        },
+        {
+          "name": "SendDlgItemMessageA",
+          "ordinal": null,
+          "hint": 471,
+          "name_rva": 2411110,
+          "lookup_rva": 2408980,
+          "iat_rva": 2409468
+        },
+        {
+          "name": "EnableWindow",
+          "ordinal": null,
+          "hint": 178,
+          "name_rva": 2411132,
+          "lookup_rva": 2408984,
+          "iat_rva": 2409472
+        },
+        {
+          "name": "GetDlgItem",
+          "ordinal": null,
+          "hint": 243,
+          "name_rva": 2411148,
+          "lookup_rva": 2408988,
+          "iat_rva": 2409476
+        },
+        {
+          "name": "GetDlgItemTextA",
+          "ordinal": null,
+          "hint": 245,
+          "name_rva": 2411162,
+          "lookup_rva": 2408992,
+          "iat_rva": 2409480
+        },
+        {
+          "name": "ShowWindow",
+          "ordinal": null,
+          "hint": 556,
+          "name_rva": 2411180,
+          "lookup_rva": 2408996,
+          "iat_rva": 2409484
+        },
+        {
+          "name": "MessageBoxA",
+          "ordinal": null,
+          "hint": 405,
+          "name_rva": 2411194,
+          "lookup_rva": 2409000,
+          "iat_rva": 2409488
+        },
+        {
+          "name": "GetWindowRect",
+          "ordinal": null,
+          "hint": 317,
+          "name_rva": 2411208,
+          "lookup_rva": 2409004,
+          "iat_rva": 2409492
+        },
+        {
+          "name": "SystemParametersInfoA",
+          "ordinal": null,
+          "hint": 563,
+          "name_rva": 2411224,
+          "lookup_rva": 2409008,
+          "iat_rva": 2409496
+        },
+        {
+          "name": "SetWindowPos",
+          "ordinal": null,
+          "hint": 541,
+          "name_rva": 2411248,
+          "lookup_rva": 2409012,
+          "iat_rva": 2409500
+        },
+        {
+          "name": "AdjustWindowRectEx",
+          "ordinal": null,
+          "hint": 2,
+          "name_rva": 2411264,
+          "lookup_rva": 2409016,
+          "iat_rva": 2409504
+        },
+        {
+          "name": "GetMenu",
+          "ordinal": null,
+          "hint": 265,
+          "name_rva": 2411286,
+          "lookup_rva": 2409020,
+          "iat_rva": 2409508
+        },
+        {
+          "name": "SetWindowLongA",
+          "ordinal": null,
+          "hint": 538,
+          "name_rva": 2411296,
+          "lookup_rva": 2409024,
+          "iat_rva": 2409512
+        },
+        {
+          "name": "GetWindowLongA",
+          "ordinal": null,
+          "hint": 314,
+          "name_rva": 2411314,
+          "lookup_rva": 2409028,
+          "iat_rva": 2409516
+        },
+        {
+          "name": "LoadCursorA",
+          "ordinal": null,
+          "hint": 370,
+          "name_rva": 2409788,
+          "lookup_rva": 2409032,
+          "iat_rva": 2409520
+        },
+        {
+          "name": "DestroyWindow",
+          "ordinal": null,
+          "hint": 138,
+          "name_rva": 2409672,
+          "lookup_rva": 2409036,
+          "iat_rva": 2409524
+        },
+        {
+          "name": "SetFocus",
+          "ordinal": null,
+          "hint": 500,
+          "name_rva": 2411352,
+          "lookup_rva": 2409040,
+          "iat_rva": 2409528
+        },
+        {
+          "name": "UpdateWindow",
+          "ordinal": null,
+          "hint": 591,
+          "name_rva": 2411364,
+          "lookup_rva": 2409044,
+          "iat_rva": 2409532
+        },
+        {
+          "name": "CreateWindowExA",
+          "ordinal": null,
+          "hint": 85,
+          "name_rva": 2411380,
+          "lookup_rva": 2409048,
+          "iat_rva": 2409536
+        },
+        {
+          "name": "SetCursor",
+          "ordinal": null,
+          "hint": 491,
+          "name_rva": 2409820,
+          "lookup_rva": 2409052,
+          "iat_rva": 2409540
+        },
+        {
+          "name": "DefWindowProcA",
+          "ordinal": null,
+          "hint": 128,
+          "name_rva": 2409802,
+          "lookup_rva": 2409056,
+          "iat_rva": 2409544
+        },
+        {
+          "name": "PeekMessageA",
+          "ordinal": null,
+          "hint": 431,
+          "name_rva": 2409742,
+          "lookup_rva": 2409060,
+          "iat_rva": 2409548
+        },
+        {
+          "name": "GetMessageA",
+          "ordinal": null,
+          "hint": 277,
+          "name_rva": 2409728,
+          "lookup_rva": 2409064,
+          "iat_rva": 2409552
+        },
+        {
+          "name": "LoadIconA",
+          "ordinal": null,
+          "hint": 374,
+          "name_rva": 2409776,
+          "lookup_rva": 2409068,
+          "iat_rva": 2409556
+        },
+        {
+          "name": "RegisterClassA",
+          "ordinal": null,
+          "hint": 445,
+          "name_rva": 2409758,
+          "lookup_rva": 2409072,
+          "iat_rva": 2409560
+        }
+      ]
+    },
+    {
+      "rva": 2408488,
+      "lookup_rva": 2408664,
+      "timestamp": 0,
+      "forwarder_chain": 0,
+      "name_rva": 2409960,
+      "iat_rva": 2409152,
+      "dll": "GDI32.dll",
+      "imports": [
+        {
+          "name": "GetDeviceCaps",
+          "ordinal": null,
+          "hint": 200,
+          "name_rva": 2411398,
+          "lookup_rva": 2408664,
+          "iat_rva": 2409152
+        },
+        {
+          "name": "GetStockObject",
+          "ordinal": null,
+          "hint": 251,
+          "name_rva": 2409942,
+          "lookup_rva": 2408668,
+          "iat_rva": 2409156
+        }
+      ]
+    },
+    {
+      "rva": 2408508,
+      "lookup_rva": 2409080,
+      "timestamp": 0,
+      "forwarder_chain": 0,
+      "name_rva": 2410018,
+      "iat_rva": 2409568,
+      "dll": "WINMM.dll",
+      "imports": [
+        {
+          "name": "joyGetPosEx",
+          "ordinal": null,
+          "hint": 30,
+          "name_rva": 2411516,
+          "lookup_rva": 2409080,
+          "iat_rva": 2409568
+        },
+        {
+          "name": "joyGetDevCapsA",
+          "ordinal": null,
+          "hint": 26,
+          "name_rva": 2411498,
+          "lookup_rva": 2409084,
+          "iat_rva": 2409572
+        },
+        {
+          "name": "mciSendStringA",
+          "ordinal": null,
+          "hint": 52,
+          "name_rva": 2411480,
+          "lookup_rva": 2409088,
+          "iat_rva": 2409576
+        },
+        {
+          "name": "timeKillEvent",
+          "ordinal": null,
+          "hint": 152,
+          "name_rva": 2411464,
+          "lookup_rva": 2409092,
+          "iat_rva": 2409580
+        },
+        {
+          "name": "timeBeginPeriod",
+          "ordinal": null,
+          "hint": 147,
+          "name_rva": 2409970,
+          "lookup_rva": 2409096,
+          "iat_rva": 2409584
+        },
+        {
+          "name": "timeSetEvent",
+          "ordinal": null,
+          "hint": 153,
+          "name_rva": 2411448,
+          "lookup_rva": 2409100,
+          "iat_rva": 2409588
+        },
+        {
+          "name": "timeEndPeriod",
+          "ordinal": null,
+          "hint": 148,
+          "name_rva": 2409988,
+          "lookup_rva": 2409104,
+          "iat_rva": 2409592
+        },
+        {
+          "name": "timeGetTime",
+          "ordinal": null,
+          "hint": 151,
+          "name_rva": 2410004,
+          "lookup_rva": 2409108,
+          "iat_rva": 2409596
+        }
+      ]
+    },
+    {
+      "rva": 2408528,
+      "lookup_rva": 2408636,
+      "timestamp": 0,
+      "forwarder_chain": 0,
+      "name_rva": 2411436,
+      "iat_rva": 2409124,
+      "dll": "DINPUT.dll",
+      "imports": [
+        {
+          "name": "DirectInputCreateA",
+          "ordinal": null,
+          "hint": 0,
+          "name_rva": 2411414,
+          "lookup_rva": 2408636,
+          "iat_rva": 2409124
+        }
+      ]
+    },
+    {
+      "rva": 2408548,
+      "lookup_rva": 2408628,
+      "timestamp": 0,
+      "forwarder_chain": 0,
+      "name_rva": 2411550,
+      "iat_rva": 2409116,
+      "dll": "DDRAW.dll",
+      "imports": [
+        {
+          "name": "DirectDrawCreate",
+          "ordinal": null,
+          "hint": 5,
+          "name_rva": 2411530,
+          "lookup_rva": 2408628,
+          "iat_rva": 2409116
+        }
+      ]
+    },
+    {
+      "rva": 2408568,
+      "lookup_rva": 2408656,
+      "timestamp": 0,
+      "forwarder_chain": 0,
+      "name_rva": 2411580,
+      "iat_rva": 2409144,
+      "dll": "DSOUND.dll",
+      "imports": [
+        {
+          "name": "DirectSoundCreate",
+          "ordinal": null,
+          "hint": 0,
+          "name_rva": 2411560,
+          "lookup_rva": 2408656,
+          "iat_rva": 2409144
+        }
+      ]
+    },
+    {
+      "rva": 2408588,
+      "lookup_rva": 2408644,
+      "timestamp": 0,
+      "forwarder_chain": 0,
+      "name_rva": 2411592,
+      "iat_rva": 2409132,
+      "dll": "DPLAYX.dll",
+      "imports": [
+        {
+          "name": null,
+          "ordinal": 2,
+          "hint": null,
+          "name_rva": null,
+          "lookup_rva": 2408644,
+          "iat_rva": 2409132
+        },
+        {
+          "name": null,
+          "ordinal": 1,
+          "hint": null,
+          "name_rva": null,
+          "lookup_rva": 2408648,
+          "iat_rva": 2409136
+        }
+      ]
+    }
+  ]
+}

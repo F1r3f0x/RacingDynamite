@@ -1,0 +1,196 @@
+{
+  "schema_version": 10,
+  "library": "lib/LIBC.LIB",
+  "library_sha256": "2605dee35360600b9794f14138d44d2a89aab5d7346d7694a6dac3ecde574370",
+  "member_sha256": "1a20d668ecb55c20569b1b85553716ffde8029db7e09cbc06c4bdbf6f253d16d",
+  "source_file": "output.c",
+  "functions": [
+    {
+      "symbol": "_output",
+      "coff_symbol": "__output",
+      "rva": 443120,
+      "byte_size": 2466,
+      "abi": "int __cdecl (FILE *, const char *, va_list)"
+    },
+    {
+      "symbol": "write_char",
+      "coff_symbol": "_write_char",
+      "rva": 445600,
+      "byte_size": 65,
+      "abi": "void __cdecl (int, FILE *, int *)"
+    },
+    {
+      "symbol": "write_multi_char",
+      "coff_symbol": "_write_multi_char",
+      "rva": 445680,
+      "byte_size": 49,
+      "abi": "void __cdecl (int, int, FILE *, int *)"
+    },
+    {
+      "symbol": "write_string",
+      "coff_symbol": "_write_string",
+      "rva": 445744,
+      "byte_size": 55,
+      "abi": "void __cdecl (const char *, int, FILE *, int *)"
+    },
+    {
+      "symbol": "get_int_arg",
+      "coff_symbol": "_get_int_arg",
+      "rva": 445808,
+      "byte_size": 15,
+      "abi": "int __cdecl (va_list *)"
+    },
+    {
+      "symbol": "get_int64_arg",
+      "coff_symbol": "_get_int64_arg",
+      "rva": 445824,
+      "byte_size": 21,
+      "abi": "__int64 __cdecl (va_list *); EDX:EAX return"
+    },
+    {
+      "symbol": "get_short_arg",
+      "coff_symbol": "_get_short_arg",
+      "rva": 445856,
+      "byte_size": 16,
+      "abi": "short __cdecl (va_list *); AX return, four-byte cursor advance"
+    }
+  ],
+  "data": [
+    {
+      "kind": "wide_null",
+      "rva": 503872,
+      "text": "(null)"
+    },
+    {
+      "kind": "narrow_null",
+      "rva": 503888,
+      "text": "(null)"
+    },
+    {
+      "kind": "format_lookup",
+      "rva": 503896,
+      "first_ascii": 32,
+      "last_ascii": 120,
+      "state_transitions": [
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          1
+        ],
+        [
+          0,
+          4,
+          4,
+          4,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          3,
+          3,
+          0,
+          5,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          2,
+          2,
+          3,
+          5,
+          5,
+          0,
+          0
+        ],
+        [
+          0,
+          3,
+          3,
+          3,
+          5,
+          5,
+          0,
+          0
+        ],
+        [
+          0,
+          2,
+          2,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          6,
+          6,
+          6,
+          6,
+          6,
+          6,
+          0
+        ],
+        [
+          0,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          0
+        ]
+      ],
+      "character_classes": {
+        "percent": "%",
+        "dot": ".",
+        "star": "*",
+        "zero": "0",
+        "digit": "123456789",
+        "flag": " #+-",
+        "size": "FILNhlw",
+        "type": "BCEGSXZcdefginopsux"
+      }
+    },
+    {
+      "kind": "mutable_null_pointers",
+      "rva": 769100,
+      "targets": [
+        "narrow_null",
+        "wide_null"
+      ]
+    }
+  ],
+  "evidence": "docs/ghidra/windows_vendor_output_ownership.md",
+  "abi_check": "decomp/metadata/windows_runtime_abi.c",
+  "bindings": [
+    "_wctomb",
+    "__cfltcvt_tab",
+    "__aulldiv",
+    "__aullrem",
+    "__pctype",
+    "__flsbuf"
+  ]
+}

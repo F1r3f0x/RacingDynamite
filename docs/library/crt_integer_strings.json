@@ -1,0 +1,71 @@
+{
+  "schema_version": 4,
+  "library": "lib/LIBC.LIB",
+  "library_sha256": "2605dee35360600b9794f14138d44d2a89aab5d7346d7694a6dac3ecde574370",
+  "member_sha256": "6924d3da81b93a084db19ac3fdae1041bd23af34825f6d3c4e255bd2f8b329ce",
+  "source_file": "xtoa.c",
+  "functions": [
+    {
+      "symbol": "_itoa",
+      "coff_symbol": "__itoa",
+      "rva": 493648,
+      "byte_size": 60,
+      "abi": "cdecl; 32-bit int/long; caller buffer, unchecked radix; wrappers return buffer"
+    },
+    {
+      "symbol": "xtoa",
+      "coff_symbol": "_xtoa",
+      "rva": 493712,
+      "byte_size": 96,
+      "abi": "cdecl; 32-bit int/long; caller buffer, unchecked radix; wrappers return buffer"
+    },
+    {
+      "symbol": "_ltoa",
+      "coff_symbol": "__ltoa",
+      "rva": 493808,
+      "byte_size": 47,
+      "abi": "cdecl; 32-bit int/long; caller buffer, unchecked radix; wrappers return buffer"
+    },
+    {
+      "symbol": "_ultoa",
+      "coff_symbol": "__ultoa",
+      "rva": 493856,
+      "byte_size": 30,
+      "abi": "cdecl; 32-bit int/long; caller buffer, unchecked radix; wrappers return buffer"
+    },
+    {
+      "symbol": "_i64toa",
+      "coff_symbol": "__i64toa",
+      "rva": 493888,
+      "byte_size": 61,
+      "abi": "Wrappers cdecl; x64toa stdcall20; unsigned64 value and radix; native prefix does not negate"
+    },
+    {
+      "symbol": "x64toa",
+      "coff_symbol": "_x64toa@20",
+      "rva": 493952,
+      "byte_size": 160,
+      "abi": "Wrappers cdecl; x64toa stdcall20; unsigned64 value and radix; native prefix does not negate"
+    },
+    {
+      "symbol": "_ui64toa",
+      "coff_symbol": "__ui64toa",
+      "rva": 494112,
+      "byte_size": 32,
+      "abi": "Wrappers cdecl; x64toa stdcall20; unsigned64 value and radix; native prefix does not negate"
+    }
+  ],
+  "data": [],
+  "evidence": "docs/ghidra/windows_vendor_integer_strings_ownership.md",
+  "abi_check": "decomp/metadata/windows_runtime_abi.c",
+  "callees": [
+    {
+      "coff_symbol": "__aulldiv",
+      "source": "docs/library/crt_unsigned_divide.json"
+    },
+    {
+      "coff_symbol": "__aullrem",
+      "source": "docs/library/crt_unsigned_remainder.json"
+    }
+  ]
+}

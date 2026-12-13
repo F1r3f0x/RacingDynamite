@@ -1,0 +1,70 @@
+{
+  "schema_version": 1,
+  "target_sha256": "7665e4e736bfd6c90790cedbb27e2de7e98a167374eb77933533c54ef0dc8782",
+  "source": "decomp/src/graphics_resources.c",
+  "entries": [
+    {
+      "symbol": "_Gfx_ResourceZero61510",
+      "rva": 398608,
+      "byte_size": 3,
+      "routine_sha256": "4bc724f3b1d0caf4fe369c18cba3102e6c4ea057f63fe1587e3973134a7f755e",
+      "compiler_fpo": [
+        0,
+        3,
+        0,
+        0,
+        0
+      ],
+      "original_fpo": [
+        398608,
+        3,
+        0,
+        2,
+        0
+      ],
+      "evidence": "docs/ghidra/windows_graphics_fpo_parameters.md"
+    },
+    {
+      "symbol": "_Gfx_ResourceNoop61520",
+      "rva": 398624,
+      "byte_size": 1,
+      "routine_sha256": "ae3f4619b0413d70d3004b9131c3752153074e45725be13b9a148978895e359e",
+      "compiler_fpo": [
+        0,
+        1,
+        0,
+        0,
+        0
+      ],
+      "original_fpo": [
+        398624,
+        1,
+        0,
+        2,
+        0
+      ],
+      "evidence": "docs/ghidra/windows_graphics_fpo_parameters.md"
+    },
+    {
+      "symbol": "_sub_00463730",
+      "rva": 407344,
+      "byte_size": 45,
+      "routine_sha256": "758c4bb1ca564cfaec6a0e4ac11e88e306727afce4a3049e94d4862b3cfefff4",
+      "compiler_fpo": [
+        0,
+        45,
+        0,
+        3,
+        261
+      ],
+      "original_fpo": [
+        407344,
+        45,
+        0,
+        4,
+        261
+      ],
+      "evidence": "docs/ghidra/windows_graphics_fpo_parameters.md"
+    }
+  ]
+}

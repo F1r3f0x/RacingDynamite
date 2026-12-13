@@ -1,0 +1,7 @@
+{
+  "snapshot": "171deec4e1a9c2d87cd41eb08a9c5ff7ab83e2f0280fa70ab368b9d8baa2dc90",
+  "source_sha256": "641fd808a0c19f680e8051dc6e372928c22b8fbf2cdc74faac18e4a309c18a3f",
+  "warnings": [
+    "build/clearance-signed-magnitude-20261210/ranking.json: Changed evidence: build/clearance-signed-magnitude-20261210/ranking.json"
+  ]
+}

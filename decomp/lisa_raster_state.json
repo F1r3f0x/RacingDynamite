@@ -1,0 +1,101 @@
+{
+  "schema_version": 1,
+  "target_sha256": "7665e4e736bfd6c90790cedbb27e2de7e98a167374eb77933533c54ef0dc8782",
+  "section": ".data",
+  "region_rva": 763264,
+  "end_rva": 763468,
+  "region_bytes": 204,
+  "anchor": "_Ignition_LisaRasterState",
+  "aliases": {
+    "_g_lisaCompositingPage": {
+      "rva": 763264,
+      "bytes": 4,
+      "operand_rva": 327818,
+      "evidence": "docs/ghidra/windows_lisa_edge_geometry.md",
+      "declaration": {
+        "source": "decomp/include/lisa3d.h",
+        "text": "extern uint8_t * volatile g_lisaCompositingPage;"
+      }
+    },
+    "_g_lisaRasterTriangle": {
+      "rva": 763268,
+      "bytes": 48,
+      "operand_rva": 327824,
+      "evidence": "docs/ghidra/windows_lisa_edge_geometry.md",
+      "declaration": {
+        "source": "decomp/include/lisa3d.h",
+        "text": "extern LisaRasterTriangle volatile g_lisaRasterTriangle;"
+      }
+    },
+    "_g_lisaOpaqueColumnStep": {
+      "rva": 763316,
+      "bytes": 1,
+      "operand_rva": 350417,
+      "evidence": "docs/ghidra/windows_lisa_opaque_native_matching.md",
+      "declaration": {
+        "source": "decomp/include/lisa3d.h",
+        "text": "extern uint8_t volatile g_lisaOpaqueColumnStep;"
+      }
+    },
+    "_g_lisaOpaqueFractionStep": {
+      "rva": 763320,
+      "bytes": 4,
+      "operand_rva": 350423,
+      "evidence": "docs/ghidra/windows_lisa_opaque_native_matching.md",
+      "declaration": {
+        "source": "decomp/include/lisa3d.h",
+        "text": "extern uint32_t volatile g_lisaOpaqueFractionStep;"
+      }
+    },
+    "_g_lisaOpaqueTexturePage": {
+      "rva": 763324,
+      "bytes": 4,
+      "operand_rva": 327809,
+      "evidence": "docs/ghidra/windows_lisa_opaque_native_matching.md",
+      "declaration": {
+        "source": "decomp/include/lisa3d.h",
+        "text": "extern uint8_t * volatile g_lisaOpaqueTexturePage;"
+      }
+    },
+    "_g_lisaRasterGradientState": {
+      "rva": 763328,
+      "bytes": 20,
+      "operand_rva": 2416843,
+      "evidence": "docs/ghidra/windows_lisa_edge_geometry.md",
+      "declaration": {
+        "source": "decomp/include/lisa3d.h",
+        "text": "extern LisaRasterGradientState volatile g_lisaRasterGradientState;"
+      }
+    },
+    "_g_lisaRasterEdgeState": {
+      "rva": 763348,
+      "bytes": 96,
+      "operand_rva": 2417896,
+      "evidence": "docs/ghidra/windows_lisa_edge_geometry.md",
+      "declaration": {
+        "source": "decomp/include/lisa3d.h",
+        "text": "extern LisaRasterEdgeState volatile g_lisaRasterEdgeState;"
+      }
+    },
+    "_g_lisaRasterClipContinuation": {
+      "rva": 763444,
+      "bytes": 20,
+      "operand_rva": 2417390,
+      "evidence": "docs/ghidra/windows_lisa_edge_geometry.md",
+      "declaration": {
+        "source": "decomp/include/lisa3d.h",
+        "text": "extern LisaRasterClipContinuation volatile g_lisaRasterClipContinuation;"
+      }
+    },
+    "_g_lisaRasterClipContinuationRows": {
+      "rva": 763464,
+      "bytes": 4,
+      "operand_rva": 2417479,
+      "evidence": "docs/ghidra/windows_lisa_edge_geometry.md",
+      "declaration": {
+        "source": "decomp/include/lisa3d.h",
+        "text": "extern uint32_t volatile g_lisaRasterClipContinuationRows;"
+      }
+    }
+  }
+}

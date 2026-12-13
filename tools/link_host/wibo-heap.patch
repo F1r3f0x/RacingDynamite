@@ -1,0 +1,9 @@
+diff --git a/src/heap.cpp b/src/heap.cpp
+--- a/src/heap.cpp
++++ b/src/heap.cpp
+@@ -564,0 +565,2 @@
++	// Initialize unspecified guest bytes deterministically, including reused blocks.
++	zero = true;
+@@ -579,0 +582,2 @@
++	// Preserve existing payloads and initialize newly exposed guest storage.
++	zero = true;

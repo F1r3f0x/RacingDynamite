@@ -1,0 +1,52 @@
+{
+  "schema_version": 1,
+  "target_sha256": "7665e4e736bfd6c90790cedbb27e2de7e98a167374eb77933533c54ef0dc8782",
+  "section": ".data",
+  "alignment": 4,
+  "region_rva": 762908,
+  "end_rva": 763048,
+  "region_bytes": 140,
+  "anchor": "_Ignition_LisaQuadState",
+  "aliases": {
+    "_g_lisaWidthStepsB": {
+      "rva": 762908,
+      "bytes": 8,
+      "operand_rva": 346512,
+      "evidence": "docs/ghidra/windows_lisa_initializer_native_matching.md",
+      "declaration": {
+        "source": "decomp/include/lisa3d.h",
+        "text": "extern LisaRasterizerWidthSteps volatile g_lisaWidthStepsB;"
+      }
+    },
+    "_g_lisaShadedLineSteps": {
+      "rva": 762916,
+      "bytes": 12,
+      "operand_rva": 346756,
+      "evidence": "docs/ghidra/windows_lisa_attribute_lines.md",
+      "declaration": {
+        "source": "decomp/include/lisa3d.h",
+        "text": "extern volatile LisaRasterAttributeLineSteps g_lisaShadedLineSteps;"
+      }
+    },
+    "_g_lisaRasterQuadWork": {
+      "rva": 762928,
+      "bytes": 56,
+      "operand_rva": 349838,
+      "evidence": "docs/ghidra/windows_lisa_quad.md",
+      "declaration": {
+        "source": "decomp/include/lisa3d.h",
+        "text": "extern volatile LisaRasterQuadWork g_lisaRasterQuadWork;"
+      }
+    },
+    "_g_lisaRasterQuadTemporary": {
+      "rva": 762984,
+      "bytes": 64,
+      "operand_rva": 350153,
+      "evidence": "docs/ghidra/windows_lisa_quad.md",
+      "declaration": {
+        "source": "decomp/include/lisa3d.h",
+        "text": "extern volatile LisaRasterQuadTemporary g_lisaRasterQuadTemporary;"
+      }
+    }
+  }
+}

@@ -1,0 +1,124 @@
+{
+  "schema_version": 9,
+  "library": "lib/LIBC.LIB",
+  "library_sha256": "2605dee35360600b9794f14138d44d2a89aab5d7346d7694a6dac3ecde574370",
+  "member_sha256": "55bdec3a58e440be651ff922671d01ed6aea2e2079f02d6e28f05a81348dd754",
+  "source_file": "sbheap.c",
+  "functions": [
+    {
+      "symbol": "Crt_GetSmallBlockThreshold",
+      "coff_symbol": "__get_sbh_threshold",
+      "rva": 438032,
+      "byte_size": 6,
+      "abi": "uint32_t __cdecl (void)"
+    },
+    {
+      "symbol": "Crt_SetSmallBlockThreshold",
+      "coff_symbol": "__set_sbh_threshold",
+      "rva": 438048,
+      "byte_size": 31,
+      "abi": "int32_t __cdecl (uint32_t)"
+    },
+    {
+      "symbol": "__sbh_new_region",
+      "coff_symbol": "___sbh_new_region",
+      "rva": 438080,
+      "byte_size": 368,
+      "abi": "cdecl"
+    },
+    {
+      "symbol": "__sbh_release_region",
+      "coff_symbol": "___sbh_release_region",
+      "rva": 438448,
+      "byte_size": 94,
+      "abi": "cdecl"
+    },
+    {
+      "symbol": "__sbh_decommit_pages",
+      "coff_symbol": "___sbh_decommit_pages",
+      "rva": 438544,
+      "byte_size": 215,
+      "abi": "cdecl"
+    },
+    {
+      "symbol": "__sbh_find_block",
+      "coff_symbol": "___sbh_find_block",
+      "rva": 438768,
+      "byte_size": 81,
+      "abi": "cdecl"
+    },
+    {
+      "symbol": "__sbh_free_block",
+      "coff_symbol": "___sbh_free_block",
+      "rva": 438864,
+      "byte_size": 70,
+      "abi": "cdecl"
+    },
+    {
+      "symbol": "__sbh_alloc_block",
+      "coff_symbol": "___sbh_alloc_block",
+      "rva": 438944,
+      "byte_size": 635,
+      "abi": "cdecl"
+    },
+    {
+      "symbol": "__sbh_alloc_block_from_page",
+      "coff_symbol": "___sbh_alloc_block_from_page",
+      "rva": 439584,
+      "byte_size": 380,
+      "abi": "cdecl"
+    },
+    {
+      "symbol": "__sbh_resize_block",
+      "coff_symbol": "___sbh_resize_block",
+      "rva": 439968,
+      "byte_size": 200,
+      "abi": "cdecl"
+    },
+    {
+      "symbol": "__sbh_heap_check",
+      "coff_symbol": "___sbh_heap_check",
+      "rva": 440176,
+      "byte_size": 460,
+      "abi": "cdecl; int32_t(void); COFF ___sbh_heap_check authenticated by pinned LIBC.LIB member134 and original 460-byte body"
+    }
+  ],
+  "data": [
+    {
+      "rva": 766984,
+      "byte_size": 2080,
+      "self_pointers": [
+        0,
+        4,
+        2068
+      ],
+      "sentinels": [
+        16,
+        1040
+      ],
+      "threshold": {
+        "offset": 2076,
+        "value": 480
+      }
+    }
+  ],
+  "evidence": "docs/ghidra/windows_vendor_small_block_ownership.md",
+  "abi_check": "decomp/metadata/windows_runtime_abi.c",
+  "bindings": [
+    "__imp__HeapFree@12",
+    "__crtheap",
+    "__imp__VirtualFree@12",
+    "__imp__HeapAlloc@12",
+    "__imp__VirtualAlloc@16"
+  ],
+  "code_aliases": [
+    {
+      "coff_symbol": "_Crt_GetSmallBlockThreshold",
+      "target": "__get_sbh_threshold"
+    },
+    {
+      "coff_symbol": "_Crt_SetSmallBlockThreshold",
+      "target": "__set_sbh_threshold"
+    }
+  ]
+}

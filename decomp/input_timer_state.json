@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "target_sha256": "7665e4e736bfd6c90790cedbb27e2de7e98a167374eb77933533c54ef0dc8782",
+  "section": ".data",
+  "alignment": 4,
+  "region_rva": 763480,
+  "end_rva": 763488,
+  "region_bytes": 8,
+  "anchor": "_Ignition_InputTimerState",
+  "aliases": {
+    "_g_nativeInputTimerId": {
+      "rva": 763480,
+      "bytes": 4,
+      "operand_rva": 351307,
+      "evidence": "docs/ghidra/windows_input_vc42_abi.md",
+      "declaration": {
+        "source": "decomp/src/input.c",
+        "text": "extern volatile UINT g_nativeInputTimerId;"
+      }
+    },
+    "_g_nativeInputTimerActive": {
+      "rva": 763484,
+      "bytes": 4,
+      "operand_rva": 351302,
+      "evidence": "docs/ghidra/windows_input_vc42_abi.md",
+      "declaration": {
+        "source": "decomp/src/input.c",
+        "text": "extern volatile uint32_t g_nativeInputTimerActive;"
+      }
+    }
+  }
+}

@@ -1,0 +1,52 @@
+{
+  "schema_version": 1,
+  "target_sha256": "7665e4e736bfd6c90790cedbb27e2de7e98a167374eb77933533c54ef0dc8782",
+  "section": ".data",
+  "alignment": 4,
+  "region_rva": 608716,
+  "end_rva": 608732,
+  "region_bytes": 16,
+  "anchor": "_Ignition_InputAxisState",
+  "aliases": {
+    "_g_inputJoystickAxisX": {
+      "rva": 608716,
+      "bytes": 4,
+      "operand_rva": 269052,
+      "evidence": "docs/ghidra/windows_joystick_vehicle_controls.md",
+      "declaration": {
+        "source": "decomp/src/input.c",
+        "text": "extern volatile int32_t g_inputJoystickAxisX;"
+      }
+    },
+    "_g_inputJoystickAxisY": {
+      "rva": 608720,
+      "bytes": 4,
+      "operand_rva": 269149,
+      "evidence": "docs/ghidra/windows_joystick_vehicle_controls.md",
+      "declaration": {
+        "source": "decomp/src/input.c",
+        "text": "extern volatile int32_t g_inputJoystickAxisY;"
+      }
+    },
+    "_g_inputJoystickPreviousX": {
+      "rva": 608724,
+      "bytes": 4,
+      "operand_rva": 269043,
+      "evidence": "docs/ghidra/windows_joystick_vehicle_controls.md",
+      "declaration": {
+        "source": "decomp/src/input.c",
+        "text": "extern volatile int32_t g_inputJoystickPreviousX;"
+      }
+    },
+    "_g_inputJoystickPreviousY": {
+      "rva": 608728,
+      "bytes": 4,
+      "operand_rva": 269140,
+      "evidence": "docs/ghidra/windows_joystick_vehicle_controls.md",
+      "declaration": {
+        "source": "decomp/src/input.c",
+        "text": "extern volatile int32_t g_inputJoystickPreviousY;"
+      }
+    }
+  }
+}

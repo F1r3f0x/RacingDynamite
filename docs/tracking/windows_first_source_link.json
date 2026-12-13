@@ -1,0 +1,189 @@
+{
+  "state": "linked_unverified",
+  "link_report": "build/production-link/e1789d48441d4861832abb61688b33b6/result.json",
+  "link_report_sha256": "d7b49563c844e5e83448252eafbb9094a78ab32d6ccf8322ca8411abf70dad10",
+  "source_manifest": "build/matching/d92bf021b9834400be6d43d4127c67b8/build.json",
+  "source_manifest_sha256": "f7e58dd44426544da3d9011a09ad70a4334eb7633b817439374f2ce81bfe4955",
+  "candidate": "build/production-link/e1789d48441d4861832abb61688b33b6/IGN_WIN_DIAGNOSTIC.EXE",
+  "candidate_sha256": "ca4c1b90b4068a887c26d51b7f5e30fa62ac1903089f7984e37736a50686c2ee",
+  "map_sha256": "b3e74796ae9a6b68a2381cd82345d2ad8251f31b29de3e926c14ac63bbb02511",
+  "production_code_owners": 119,
+  "compiled_translation_units": 120,
+  "unresolved": 0,
+  "duplicates": 0,
+  "root_full_compiled_extent_matches_linked_image": true,
+  "root_linked_va": "0x453280",
+  "root_bytes": 3989,
+  "root_references": 210,
+  "root_linked_code_sha256": "1e23d60f1e2319131e381f330133e0b9ee47fbb107e327169eb6351f682a7496",
+  "all651_zero_labels_have_verified_linked_relative_placement": true,
+  "zero_linked_base": "0x4c9280",
+  "new168_semantic_numeric_bytes_equal_in_linked_image": true,
+  "original_headers": {
+    "image_base": "0x400000",
+    "entry_rva": "0x69950",
+    "image_bytes": 2547712,
+    "file_alignment": 512,
+    "section_alignment": 4096,
+    "stack_reserve": 1048576,
+    "heap_reserve": 1048576,
+    "timestamp": 872789585
+  },
+  "candidate_headers": {
+    "image_base": "0x400000",
+    "entry_rva": "0xb060",
+    "image_bytes": 2871296,
+    "file_alignment": 512,
+    "section_alignment": 4096,
+    "stack_reserve": 1048576,
+    "heap_reserve": 1048576,
+    "timestamp": 1794568512
+  },
+  "original_sections": [
+    {
+      "name": ".text",
+      "rva": "0x1000",
+      "virtual_size": 490380,
+      "raw_size": 490496,
+      "raw_offset": 1024,
+      "flags": "0x60000020"
+    },
+    {
+      "name": ".rdata",
+      "rva": "0x79000",
+      "virtual_size": 9632,
+      "raw_size": 9728,
+      "raw_offset": 491520,
+      "flags": "0x40000040"
+    },
+    {
+      "name": ".data",
+      "rva": "0x7c000",
+      "virtual_size": 1900416,
+      "raw_size": 265728,
+      "raw_offset": 501248,
+      "flags": "0xc0000040"
+    },
+    {
+      "name": ".idata",
+      "rva": "0x24c000",
+      "virtual_size": 3156,
+      "raw_size": 3584,
+      "raw_offset": 766976,
+      "flags": "0xc0000040"
+    },
+    {
+      "name": "STACK",
+      "rva": "0x24d000",
+      "virtual_size": 512,
+      "raw_size": 512,
+      "raw_offset": 770560,
+      "flags": "0xc0000040"
+    },
+    {
+      "name": "code",
+      "rva": "0x24e000",
+      "virtual_size": 5527,
+      "raw_size": 5632,
+      "raw_offset": 771072,
+      "flags": "0xc0000040"
+    },
+    {
+      "name": ".rsrc",
+      "rva": "0x250000",
+      "virtual_size": 28076,
+      "raw_size": 28160,
+      "raw_offset": 776704,
+      "flags": "0x40000040"
+    },
+    {
+      "name": ".reloc",
+      "rva": "0x257000",
+      "virtual_size": 94164,
+      "raw_size": 94208,
+      "raw_offset": 804864,
+      "flags": "0x42000040"
+    }
+  ],
+  "candidate_sections": [
+    {
+      "name": ".text",
+      "rva": "0x1000",
+      "virtual_size": 461994,
+      "raw_size": 462336,
+      "raw_offset": 1024,
+      "flags": "0x60000020"
+    },
+    {
+      "name": ".rdata",
+      "rva": "0x72000",
+      "virtual_size": 29160,
+      "raw_size": 29184,
+      "raw_offset": 463360,
+      "flags": "0x40000040"
+    },
+    {
+      "name": ".data",
+      "rva": "0x7a000",
+      "virtual_size": 2237288,
+      "raw_size": 324608,
+      "raw_offset": 492544,
+      "flags": "0xc0000040"
+    },
+    {
+      "name": ".idata",
+      "rva": "0x29d000",
+      "virtual_size": 3136,
+      "raw_size": 3584,
+      "raw_offset": 817152,
+      "flags": "0xc0000040"
+    },
+    {
+      "name": ".CRT",
+      "rva": "0x29e000",
+      "virtual_size": 44,
+      "raw_size": 512,
+      "raw_offset": 820736,
+      "flags": "0xc0000040"
+    },
+    {
+      "name": ".mntxt",
+      "rva": "0x29f000",
+      "virtual_size": 56025,
+      "raw_size": 56320,
+      "raw_offset": 821248,
+      "flags": "0xc0000040"
+    },
+    {
+      "name": ".reloc",
+      "rva": "0x2ad000",
+      "virtual_size": 65320,
+      "raw_size": 65536,
+      "raw_offset": 877568,
+      "flags": "0x42000040"
+    }
+  ],
+  "original_imports": 114,
+  "candidate_imports": 113,
+  "missing_original_imports": [
+    [
+      "kernel32.dll",
+      "MoveFileA"
+    ]
+  ],
+  "extra_candidate_imports": [],
+  "whole_file_diagnostic": {
+    "state": "different",
+    "original_size": 915968,
+    "rebuilt_size": 943104,
+    "original_sha256": "7665e4e736bfd6c90790cedbb27e2de7e98a167374eb77933533c54ef0dc8782",
+    "rebuilt_sha256": "ca4c1b90b4068a887c26d51b7f5e30fa62ac1903089f7984e37736a50686c2ee",
+    "differing_bytes": 777421
+  },
+  "original_layout_recovered": false,
+  "all_linked_instructions_proven_from_objects": false,
+  "two_clean_identical_builds": false,
+  "native_game_execution": false,
+  "exact_executable_equality": false,
+  "evidence_kind": "Historical first successful link of the reconstructed production closure; not a current matching receipt or release certification."
+}

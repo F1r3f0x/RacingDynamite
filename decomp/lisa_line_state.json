@@ -1,0 +1,73 @@
+{
+  "schema_version": 1,
+  "target_sha256": "7665e4e736bfd6c90790cedbb27e2de7e98a167374eb77933533c54ef0dc8782",
+  "section": ".data",
+  "alignment": 32,
+  "element_bytes": 2,
+  "region_rva": 720256,
+  "end_rva": 720390,
+  "region_bytes": 134,
+  "anchor": "_Ignition_LisaLineState",
+  "aliases": {
+    "_g_lisaWidthStepsC": {
+      "rva": 720256,
+      "bytes": 8,
+      "operand_rva": 324072,
+      "evidence": "docs/ghidra/windows_lisa_initializer_native_matching.md",
+      "declaration": {
+        "source": "decomp/include/lisa3d.h",
+        "text": "extern LisaRasterizerWidthSteps volatile g_lisaWidthStepsC;"
+      }
+    },
+    "_g_lisaLookupLineSteps": {
+      "rva": 720264,
+      "bytes": 12,
+      "operand_rva": 324310,
+      "evidence": "docs/ghidra/windows_lisa_attribute_lines.md",
+      "declaration": {
+        "source": "decomp/include/lisa3d.h",
+        "text": "extern volatile LisaRasterAttributeLineSteps g_lisaLookupLineSteps;"
+      }
+    },
+    "_g_lisaFlatTriangleWork": {
+      "rva": 720276,
+      "bytes": 88,
+      "operand_rva": 329419,
+      "evidence": "docs/ghidra/windows_lisa_attribute_lines.md",
+      "declaration": {
+        "source": "decomp/include/lisa3d.h",
+        "text": "extern volatile LisaRasterFlatTriangleWork g_lisaFlatTriangleWork;"
+      }
+    },
+    "_g_lisaReciprocalTableAddressA": {
+      "rva": 720364,
+      "bytes": 4,
+      "operand_rva": 329356,
+      "evidence": "docs/ghidra/windows_lisa_initializer_native_matching.md",
+      "declaration": {
+        "source": "decomp/include/lisa3d.h",
+        "text": "extern uint32_t volatile g_lisaReciprocalTableAddressA;"
+      }
+    },
+    "_g_lisaFlatLineClipWork": {
+      "rva": 720368,
+      "bytes": 20,
+      "operand_rva": 334052,
+      "evidence": "docs/ghidra/windows_lisa_attribute_lines.md",
+      "declaration": {
+        "source": "decomp/include/lisa3d.h",
+        "text": "extern volatile LisaRasterFlatLineClipWork g_lisaFlatLineClipWork;"
+      }
+    },
+    "_g_lisaFlatLineColor": {
+      "rva": 720388,
+      "bytes": 1,
+      "operand_rva": 333655,
+      "evidence": "docs/ghidra/windows_lisa_attribute_lines.md",
+      "declaration": {
+        "source": "decomp/include/lisa3d.h",
+        "text": "extern volatile uint8_t g_lisaFlatLineColor;"
+      }
+    }
+  }
+}

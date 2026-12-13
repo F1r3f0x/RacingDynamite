@@ -1,0 +1,24 @@
+[project]
+name = "racing-dynamite"
+version = "0.1.0"
+description = "Byte-matching Windows reconstruction tools for Ignition (1997)"
+readme = "README.md"
+license = { text = "GPL-3.0-or-later" }
+authors = [
+    { name = "Patricio Labin Correa (@F1r3f0x)", email = "plabin@outlook.cl" }
+]
+requires-python = ">=3.13"
+dependencies = [
+    "mcp<2",
+    "pefile==2024.8.26",
+    "capstone==5.0.7",
+    "requests>=2.34.2",
+]
+
+[build-system]
+requires = ["uv_build>=0.12.9,<0.13.0"]
+build-backend = "uv_build"
+
+[tool.uv]
+# This repository contains analysis scripts and C sources, not a Python package.
+package = false

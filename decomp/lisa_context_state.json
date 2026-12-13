@@ -1,0 +1,202 @@
+{
+  "schema_version": 1,
+  "target_sha256": "7665e4e736bfd6c90790cedbb27e2de7e98a167374eb77933533c54ef0dc8782",
+  "section": ".data",
+  "alignment": 4,
+  "region_rva": 641508,
+  "end_rva": 704016,
+  "region_bytes": 62508,
+  "anchor": "_Ignition_LisaRasterContextState",
+  "aliases": {
+    "_g_lisaRasterActiveContext": {
+      "rva": 641508,
+      "bytes": 4,
+      "operand_rva": 323818,
+      "evidence": "docs/ghidra/windows_lisa_dispatch.md",
+      "declaration": {
+        "source": "decomp/include/lisa3d.h",
+        "text": "extern const volatile MenuRasterContext * volatile g_lisaRasterActiveContext;"
+      }
+    },
+    "_g_lisaRasterInitialList": {
+      "rva": 641512,
+      "bytes": 4,
+      "operand_rva": 323826,
+      "evidence": "docs/ghidra/windows_lisa_dispatch.md",
+      "declaration": {
+        "source": "decomp/include/lisa3d.h",
+        "text": "extern const void * const * volatile g_lisaRasterInitialList;"
+      }
+    },
+    "_g_lisaRasterActiveCommand": {
+      "rva": 641516,
+      "bytes": 4,
+      "operand_rva": 323967,
+      "evidence": "docs/ghidra/windows_lisa_dispatch.md",
+      "declaration": {
+        "source": "decomp/include/lisa3d.h",
+        "text": "extern const void * volatile g_lisaRasterActiveCommand;"
+      }
+    },
+    "_g_lisaRasterCommandFrame": {
+      "rva": 641520,
+      "bytes": 4,
+      "operand_rva": 323838,
+      "evidence": "docs/ghidra/windows_lisa_perspective_native_matching.md",
+      "declaration": {
+        "source": "decomp/include/lisa3d.h",
+        "text": "extern uint8_t * volatile g_lisaRasterCommandFrame;"
+      }
+    },
+    "_g_lisaRasterCommandLookup": {
+      "rva": 641528,
+      "bytes": 4,
+      "operand_rva": 323843,
+      "evidence": "docs/ghidra/windows_lisa_high_word_matching.md",
+      "declaration": {
+        "source": "decomp/include/lisa3d.h",
+        "text": "extern const uint8_t * volatile g_lisaRasterCommandLookup;"
+      }
+    },
+    "_g_lisaRasterCommandClip": {
+      "rva": 641532,
+      "bytes": 16,
+      "operand_rva": 323855,
+      "evidence": "docs/ghidra/windows_lisa_lookup_triangle.md",
+      "declaration": {
+        "source": "decomp/include/lisa3d.h",
+        "text": "extern LisaRasterCommandRect volatile g_lisaRasterCommandClip;"
+      }
+    },
+    "_g_lisaRasterClipLeftBound": {
+      "rva": 641548,
+      "bytes": 4,
+      "operand_rva": 323866,
+      "evidence": "docs/ghidra/windows_lisa_edge_geometry.md",
+      "declaration": {
+        "source": "decomp/include/lisa3d.h",
+        "text": "extern int32_t volatile g_lisaRasterClipLeftBound;"
+      }
+    },
+    "_g_lisaRasterClipTopRow": {
+      "rva": 641552,
+      "bytes": 4,
+      "operand_rva": 323874,
+      "evidence": "docs/ghidra/windows_lisa_edge_geometry.md",
+      "declaration": {
+        "source": "decomp/include/lisa3d.h",
+        "text": "extern int32_t volatile g_lisaRasterClipTopRow;"
+      }
+    },
+    "_g_lisaRasterClipRightEnd": {
+      "rva": 641556,
+      "bytes": 4,
+      "operand_rva": 323924,
+      "evidence": "docs/ghidra/windows_lisa_lookup_triangle.md",
+      "declaration": {
+        "source": "decomp/include/lisa3d.h",
+        "text": "extern volatile int32_t g_lisaRasterClipRightEnd;"
+      }
+    },
+    "_g_lisaRasterClipBottomRow": {
+      "rva": 641560,
+      "bytes": 4,
+      "operand_rva": 323932,
+      "evidence": "docs/ghidra/windows_lisa_edge_geometry.md",
+      "declaration": {
+        "source": "decomp/include/lisa3d.h",
+        "text": "extern int32_t volatile g_lisaRasterClipBottomRow;"
+      }
+    },
+    "_g_lisaRasterPointClip": {
+      "rva": 641564,
+      "bytes": 16,
+      "operand_rva": 323883,
+      "evidence": "docs/ghidra/windows_lisa_dispatch.md",
+      "declaration": {
+        "source": "decomp/include/lisa3d.h",
+        "text": "extern volatile LisaRasterPointClip g_lisaRasterPointClip;"
+      }
+    },
+    "_g_lisaRasterClipLeftFixed": {
+      "rva": 641580,
+      "bytes": 4,
+      "operand_rva": 288475,
+      "evidence": "docs/ghidra/windows_lisa_dispatch_correspondences.md",
+      "declaration": {
+        "source": "decomp/include/lisa3d.h",
+        "text": "extern volatile int32_t g_lisaRasterClipLeftFixed;"
+      }
+    },
+    "_g_lisaRasterClipTopBound": {
+      "rva": 641584,
+      "bytes": 4,
+      "operand_rva": 288489,
+      "evidence": "docs/ghidra/windows_lisa_dispatch_correspondences.md",
+      "declaration": {
+        "source": "decomp/include/lisa3d.h",
+        "text": "extern int32_t volatile g_lisaRasterClipTopBound;"
+      }
+    },
+    "_g_lisaRasterClipRightBound": {
+      "rva": 641588,
+      "bytes": 4,
+      "operand_rva": 288503,
+      "evidence": "docs/ghidra/windows_lisa_dispatch_correspondences.md",
+      "declaration": {
+        "source": "decomp/include/lisa3d.h",
+        "text": "extern int32_t volatile g_lisaRasterClipRightBound;"
+      }
+    },
+    "_g_lisaRasterClipBottomBound": {
+      "rva": 641592,
+      "bytes": 4,
+      "operand_rva": 288517,
+      "evidence": "docs/ghidra/windows_lisa_dispatch_correspondences.md",
+      "declaration": {
+        "source": "decomp/include/lisa3d.h",
+        "text": "extern int32_t volatile g_lisaRasterClipBottomBound;"
+      }
+    },
+    "_g_lisaRasterizerWidth": {
+      "rva": 641596,
+      "bytes": 4,
+      "operand_rva": 323712,
+      "evidence": "docs/ghidra/windows_lisa_initializer_native_matching.md",
+      "declaration": {
+        "source": "decomp/include/lisa3d.h",
+        "text": "extern int32_t volatile g_lisaRasterizerWidth;"
+      }
+    },
+    "_g_lisaRasterizerHeight": {
+      "rva": 641600,
+      "bytes": 4,
+      "operand_rva": 323717,
+      "evidence": "docs/ghidra/windows_lisa_initializer_native_matching.md",
+      "declaration": {
+        "source": "decomp/include/lisa3d.h",
+        "text": "extern int32_t volatile g_lisaRasterizerHeight;"
+      }
+    },
+    "_g_lisaRowOffsets": {
+      "rva": 641604,
+      "bytes": 2400,
+      "operand_rva": 323784,
+      "evidence": "docs/ghidra/windows_lisa_initializer_native_matching.md",
+      "declaration": {
+        "source": "decomp/include/lisa3d.h",
+        "text": "extern int32_t volatile g_lisaRowOffsets[600];"
+      }
+    },
+    "_g_lisaReciprocalTable": {
+      "rva": 644008,
+      "bytes": 60008,
+      "operand_rva": 323724,
+      "evidence": "docs/ghidra/windows_lisa_initializer_native_matching.md",
+      "declaration": {
+        "source": "decomp/include/lisa3d.h",
+        "text": "extern uint32_t volatile g_lisaReciprocalTable[15002];"
+      }
+    }
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "schema_version": 11,
+  "library": "lib/LIBC.LIB",
+  "library_sha256": "2605dee35360600b9794f14138d44d2a89aab5d7346d7694a6dac3ecde574370",
+  "member_sha256": "5d4af355270f45ebf6a53fd280b9ec6a9d06408c38c92ff76c4fa039cbb3f3d2",
+  "source_file": "intel\\strstr.asm",
+  "functions": [
+    {
+      "symbol": "strstr",
+      "coff_symbol": "_strstr",
+      "rva": 433312,
+      "byte_size": 128,
+      "abi": "x86 cdecl; haystack and needle pointers; EAX pointer or NULL; one-byte branch shares strchr+6"
+    }
+  ],
+  "data": [],
+  "evidence": "docs/ghidra/windows_vendor_search_ownership.md",
+  "abi_check": "decomp/metadata/windows_runtime_abi.c",
+  "runtime_profile": "substring",
+  "bindings": [
+    "___from_strstr_to_strchr"
+  ]
+}

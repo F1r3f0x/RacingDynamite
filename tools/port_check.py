@@ -1,0 +1,58 @@
+"""Check distributable files and portable metadata using only Python and Git."""
+from collections import Counter
+import json
+from pathlib import Path
+import sqlite3
+import subprocess
+from port_records import ROOT, populate, read_rows, validate
+from port_handoff import recover
+
+MAX_FILE = 2_000_000
+MAX_TOTAL = 25_000_000
+BASELINE = {'relocation_match': 733, 'different': 70}
+ROOT_FILES = {'.gitattributes','.gitignore','.python-version','AGENTS.md','AUTHORS','README.md',
+              'CHANGELOG.md','LICENSE','pyproject.toml','uv.lock'}
+SUFFIXES = {'.py','.md','.c','.cpp','.h','.asm','.json','.jsonl','.sql','.html','.patch',
+            '.wibo','.txt','.sh','.fish','.yml'}
+ROOT_DIRS = {'tools','tests','docs','tracking','decomp','database','.githooks','.github'}
+GENERATED = {'docs/dashboard.html','docs/ghidra/functions.md','docs/tracking/windows_inventory.json'}
+
+
+def check_files(root, names):
+    total = 0
+    for name in names:
+        path = Path(name)
+        if (path.is_absolute() or '..' in path.parts or name in GENERATED or
+            name not in ROOT_FILES and not (path.parts[0] in ROOT_DIRS and
+                (path.suffix in SUFFIXES or name == '.githooks/pre-commit')) or
+            path.parts[0] == 'database' and name != 'database/schema.sql'):
+            raise ValueError('Unexpected tracked file: ' + name)
+        source = root / path
+        if source.is_symlink() or source.stat().st_size > MAX_FILE:
+            raise ValueError('Symlink or oversized file: ' + name)
+        raw = source.read_bytes()
+        if b'\0' in raw or raw.startswith((b'MZ',b'\x7fELF',b'PK\x03\x04',b'SQLite format')):
+            raise ValueError('Binary payload: ' + name)
+        total += len(raw)
+    if total > MAX_TOTAL:
+        raise ValueError(f'Review import size budget: {total} bytes')
+    return total
+
+
+def check(root, names):
+    total = check_files(root, names)
+    with sqlite3.connect(':memory:') as conn:
+        populate(root, conn)
+        validate(root, conn)
+    data = read_rows(root/'tracking/baseline.jsonl')
+    meta = json.loads((root/'tracking/import.json').read_bytes())
+    if Counter(r['state'] for r in data) != BASELINE or meta['states'] != BASELINE:
+        raise ValueError('Imported results differ')
+    for row in read_rows(root/'tracking/handoffs/lisa.jsonl'):
+        recover(root,row['name'])
+    print(f'Checked {len(names)} files, {total:,} bytes, {len(data)} dispositions and three LISA source blobs.')
+
+
+if __name__ == '__main__':
+    names = subprocess.check_output(['git','ls-files','-z'],cwd=ROOT).decode().split('\0')[:-1]
+    check(ROOT,names)

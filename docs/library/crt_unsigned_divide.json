@@ -1,0 +1,19 @@
+{
+  "schema_version": 2,
+  "library": "lib/LIBC.LIB",
+  "library_sha256": "2605dee35360600b9794f14138d44d2a89aab5d7346d7694a6dac3ecde574370",
+  "member_sha256": "c00dac47efe9271e02aeb11a014ecb047233cd78d4249ffa592a5b36ab941aae",
+  "source_file": "intel\\ulldiv.asm",
+  "functions": [
+    {
+      "symbol": "_aulldiv",
+      "coff_symbol": "__aulldiv",
+      "rva": 466960,
+      "byte_size": 104,
+      "abi": "Compiler-private four-DWORD stack operands; unsigned EDX:EAX return; RET16 cleanup; undecorated COFF name; naked assembly exception"
+    }
+  ],
+  "data": [],
+  "evidence": "docs/ghidra/windows_vendor_arithmetic_ownership.md",
+  "abi_check": "decomp/metadata/windows_runtime_abi.c"
+}

@@ -1,0 +1,11 @@
+{"key":"image_base","value":"4194304"}
+{"key":"inventory_basis","value":"Authentic FPO extents; includes unclassified runtime/library candidates"}
+{"key":"inventory_complete","value":"false"}
+{"key":"legacy_validation_policy","value":"historical only; never matching evidence"}
+{"key":"matching_schema_version","value":"1"}
+{"key":"migrated_at","value":"2026-10-07T11:34:15+00:00"}
+{"key":"schema_version","value":"3"}
+{"key":"sections_json","value":"[{\"executable\":true,\"name\":\".text\",\"raw_offset\":1024,\"raw_size\":490496,\"rva\":4096,\"virtual_size\":490380},{\"executable\":false,\"name\":\".rdata\",\"raw_offset\":491520,\"raw_size\":9728,\"rva\":495616,\"virtual_size\":9632},{\"executable\":false,\"name\":\".data\",\"raw_offset\":501248,\"raw_size\":265728,\"rva\":507904,\"virtual_size\":1900416},{\"executable\":false,\"name\":\".idata\",\"raw_offset\":766976,\"raw_size\":3584,\"rva\":2408448,\"virtual_size\":3156},{\"executable\":false,\"name\":\"STACK\",\"raw_offset\":770560,\"raw_size\":512,\"rva\":2412544,\"virtual_size\":512},{\"executable\":false,\"name\":\"code\",\"raw_offset\":771072,\"raw_size\":5632,\"rva\":2416640,\"virtual_size\":5527},{\"executable\":false,\"name\":\".rsrc\",\"raw_offset\":776704,\"raw_size\":28160,\"rva\":2424832,\"virtual_size\":28076},{\"executable\":false,\"name\":\".reloc\",\"raw_offset\":804864,\"raw_size\":94208,\"rva\":2453504,\"virtual_size\":94164}]"}
+{"key":"target_exe","value":"IGN_WIN.EXE"}
+{"key":"target_sha256","value":"7665e4e736bfd6c90790cedbb27e2de7e98a167374eb77933533c54ef0dc8782"}
+{"key":"validation_contract_manifest","value":"{\"path\":\"build/workflow/runs/c904eeb5552b40cb9ffb1dea9d054241/contract-manifest.json\",\"sha256\":\"7ef1b56a166ca2c7cd3371a66240c27015eb219c13d34ee731c63bcf68f8a887\"}"}

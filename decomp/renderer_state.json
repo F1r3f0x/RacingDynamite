@@ -1,0 +1,201 @@
+{
+  "schema_version": 1,
+  "target_sha256": "7665e4e736bfd6c90790cedbb27e2de7e98a167374eb77933533c54ef0dc8782",
+  "section": ".data",
+  "region_rva": 765280,
+  "end_rva": 765712,
+  "region_bytes": 432,
+  "anchor": "_Ignition_RendererInitializedState",
+  "aliases": {
+    "_g_triangleSpanByteStepStorage": {
+      "rva": 765280,
+      "bytes": 4,
+      "evidence": "docs/ghidra/windows_renderer_span_native_matching.md",
+      "declaration": {
+        "source": "decomp/src/renderer.c",
+        "text": "extern volatile unsigned int g_triangleSpanByteStepStorage;"
+      },
+      "operand_rva": 425778
+    },
+    "_g_triangleSpanPackedStep": {
+      "rva": 765284,
+      "bytes": 4,
+      "evidence": "docs/ghidra/windows_renderer_span_native_matching.md",
+      "declaration": {
+        "source": "decomp/src/renderer.c",
+        "text": "extern volatile unsigned int g_triangleSpanPackedStep;"
+      },
+      "operand_rva": 425787
+    },
+    "_g_triangleSpanTextureWord": {
+      "rva": 765288,
+      "bytes": 4,
+      "evidence": "docs/ghidra/windows_renderer_span_native_matching.md",
+      "declaration": {
+        "source": "decomp/src/renderer.c",
+        "text": "extern volatile unsigned int g_triangleSpanTextureWord;"
+      },
+      "operand_rva": 425769
+    },
+    "_g_triangleSpanLookupWord": {
+      "rva": 765292,
+      "bytes": 4,
+      "evidence": "docs/ghidra/windows_renderer_span_native_matching.md",
+      "declaration": {
+        "source": "decomp/src/renderer.c",
+        "text": "extern volatile unsigned int g_triangleSpanLookupWord;"
+      },
+      "operand_rva": 425756
+    },
+    "_g_triangleSpanLeftSampleStorage": {
+      "rva": 765296,
+      "bytes": 4,
+      "evidence": "docs/ghidra/windows_renderer_span_native_matching.md",
+      "declaration": {
+        "source": "decomp/src/renderer.c",
+        "text": "extern volatile unsigned int g_triangleSpanLeftSampleStorage;"
+      },
+      "operand_rva": 425810
+    },
+    "_g_triangleVertices": {
+      "rva": 765300,
+      "bytes": 48,
+      "evidence": "docs/ghidra/windows_renderer_initialized_state.md",
+      "declaration": {
+        "source": "decomp/src/renderer.c",
+        "text": "extern volatile GfxTriangleVertexState g_triangleVertices;"
+      },
+      "operand_rva": 379483
+    },
+    "_g_triangleTextureGradients": {
+      "rva": 765348,
+      "bytes": 8,
+      "evidence": "docs/ghidra/windows_renderer_initialized_state.md",
+      "declaration": {
+        "source": "decomp/src/renderer.c",
+        "text": "extern volatile GfxTriangleTextureGradients g_triangleTextureGradients;"
+      },
+      "operand_rva": 380115
+    },
+    "_g_triangleEdgeUCorrections": {
+      "rva": 765364,
+      "bytes": 32,
+      "evidence": "docs/ghidra/windows_renderer_initialized_state.md",
+      "declaration": {
+        "source": "decomp/src/renderer.c",
+        "text": "extern volatile unsigned int g_triangleEdgeUCorrections[8];"
+      },
+      "operand_rva": 2419542
+    },
+    "_g_triangleEdgeVCorrections": {
+      "rva": 765396,
+      "bytes": 32,
+      "evidence": "docs/ghidra/windows_renderer_initialized_state.md",
+      "declaration": {
+        "source": "decomp/src/renderer.c",
+        "text": "extern volatile unsigned int g_triangleEdgeVCorrections[8];"
+      },
+      "operand_rva": 2419643
+    },
+    "_g_triangleGradientScratch": {
+      "rva": 765428,
+      "bytes": 32,
+      "evidence": "docs/ghidra/windows_renderer_initialized_state.md",
+      "declaration": {
+        "source": "decomp/src/renderer.c",
+        "text": "extern volatile GfxTriangleGradientScratch g_triangleGradientScratch;"
+      },
+      "operand_rva": 2419339
+    },
+    "_g_triangleEdgeSteps": {
+      "rva": 765604,
+      "bytes": 32,
+      "evidence": "docs/ghidra/windows_renderer_initialized_state.md",
+      "declaration": {
+        "source": "decomp/src/renderer.c",
+        "text": "extern volatile GfxTriangleEdgeStepState g_triangleEdgeSteps;"
+      },
+      "operand_rva": 2419755
+    },
+    "_g_triangleEdgeSplit": {
+      "rva": 765640,
+      "bytes": 20,
+      "evidence": "docs/ghidra/windows_renderer_initialized_state.md",
+      "declaration": {
+        "source": "decomp/src/renderer.c",
+        "text": "extern volatile GfxTriangleEdgeSplitState g_triangleEdgeSplit;"
+      },
+      "operand_rva": 2420782
+    },
+    "_g_triangleEdgeContinuation": {
+      "rva": 765660,
+      "bytes": 16,
+      "evidence": "docs/ghidra/windows_renderer_initialized_state.md",
+      "declaration": {
+        "source": "decomp/src/renderer.c",
+        "text": "extern volatile GfxTriangleEdgeContinuationState g_triangleEdgeContinuation;"
+      },
+      "operand_rva": 2420869
+    },
+    "_g_triangleSpanWorkspaceAByteStep": {
+      "rva": 765692,
+      "bytes": 4,
+      "evidence": "docs/ghidra/windows_renderer_span_native_matching.md",
+      "declaration": {
+        "source": "decomp/src/renderer.c",
+        "text": "extern volatile unsigned int g_triangleSpanWorkspaceAByteStep;"
+      },
+      "operand_rva": 426048
+    },
+    "_g_triangleSpanWorkspaceAPackedStep": {
+      "rva": 765696,
+      "bytes": 4,
+      "evidence": "docs/ghidra/windows_renderer_span_native_matching.md",
+      "declaration": {
+        "source": "decomp/src/renderer.c",
+        "text": "extern volatile unsigned int g_triangleSpanWorkspaceAPackedStep;"
+      },
+      "operand_rva": 426057
+    },
+    "_g_triangleSpanWorkspaceATextureWord": {
+      "rva": 765700,
+      "bytes": 4,
+      "evidence": "docs/ghidra/windows_renderer_span_native_matching.md",
+      "declaration": {
+        "source": "decomp/src/renderer.c",
+        "text": "extern volatile unsigned int g_triangleSpanWorkspaceATextureWord;"
+      },
+      "operand_rva": 426039
+    },
+    "_g_triangleSpanWorkspaceALeftSample": {
+      "rva": 765708,
+      "bytes": 4,
+      "evidence": "docs/ghidra/windows_renderer_span_native_matching.md",
+      "declaration": {
+        "source": "decomp/src/renderer.c",
+        "text": "extern volatile unsigned int g_triangleSpanWorkspaceALeftSample;"
+      },
+      "operand_rva": 426080
+    },
+    "_g_triangleIntegerEdge": {
+      "rva": 765532,
+      "bytes": 28,
+      "evidence": "docs/ghidra/windows_renderer_integer_edges.md",
+      "declaration": {
+        "source": "decomp/include/renderer_integer_edges.h",
+        "text": "extern volatile GfxIntegerEdgeState g_triangleIntegerEdge;"
+      },
+      "operand_rva": 2419995
+    },
+    "_g_triangleClippedIntegerEdge": {
+      "rva": 765568,
+      "bytes": 28,
+      "evidence": "docs/ghidra/windows_renderer_integer_edges.md",
+      "declaration": {
+        "source": "decomp/include/renderer_integer_edges.h",
+        "text": "extern volatile GfxIntegerEdgeState g_triangleClippedIntegerEdge;"
+      },
+      "operand_rva": 2420498
+    }
+  }
+}

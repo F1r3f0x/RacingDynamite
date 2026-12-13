@@ -1,0 +1,175 @@
+{
+  "schema_version": 2,
+  "target_sha256": "7665e4e736bfd6c90790cedbb27e2de7e98a167374eb77933533c54ef0dc8782",
+  "source": "decomp/src/lisa3d.c",
+  "entries": [
+    {
+      "symbol": "_Lisa_InitRasterizerTables",
+      "rva": 323696,
+      "byte_size": 121,
+      "routine_sha256": "c7271e8c8013c7f263c67bfbfa4962bcceb32942cf41a1a7d3d5c66065963941",
+      "compiler_fpo": [
+        0,
+        121,
+        0,
+        3,
+        0
+      ],
+      "original_fpo": "absent",
+      "evidence": "docs/ghidra/windows_lisa_initializer_debug_absence.md"
+    },
+    {
+      "symbol": "_Lisa_InitRasterizerWidthStepsC",
+      "rva": 324068,
+      "byte_size": 23,
+      "routine_sha256": "0c24794c06df84664444295c4dd53ee93c9e3dfe0acdc1bcc90bad444e8750f4",
+      "compiler_fpo": [
+        0,
+        23,
+        0,
+        3,
+        0
+      ],
+      "original_fpo": "absent",
+      "evidence": "docs/ghidra/windows_lisa_initializer_debug_absence.md"
+    },
+    {
+      "symbol": "_Lisa_InitRasterizerWorkspaceA",
+      "rva": 327456,
+      "byte_size": 56,
+      "routine_sha256": "b3907b76c374cd99b39d2348368744697eb7a43ee49ad266f8f29fc127fc0443",
+      "compiler_fpo": [
+        0,
+        56,
+        0,
+        3,
+        0
+      ],
+      "original_fpo": [
+        327456,
+        56,
+        0,
+        0,
+        0
+      ],
+      "evidence": "docs/ghidra/windows_lisa_initializer_debug_absence.md"
+    },
+    {
+      "symbol": "_Lisa_InitRasterizerReciprocalAddressA",
+      "rva": 329348,
+      "byte_size": 15,
+      "routine_sha256": "8f7cfd0868763c30930a16d0551f1018f47d27651b1d78f037fba7e0d276ff5d",
+      "compiler_fpo": [
+        0,
+        15,
+        0,
+        3,
+        0
+      ],
+      "original_fpo": "absent",
+      "evidence": "docs/ghidra/windows_lisa_initializer_debug_absence.md"
+    },
+    {
+      "symbol": "_Lisa_InitRasterizerWidthStepsA",
+      "rva": 333616,
+      "byte_size": 23,
+      "routine_sha256": "dafc1a2512e89e3bbea7b96ce6e8262ffc91603e1ae306e079fcc4ad55860c57",
+      "compiler_fpo": [
+        0,
+        23,
+        0,
+        3,
+        0
+      ],
+      "original_fpo": "absent",
+      "evidence": "docs/ghidra/windows_lisa_initializer_debug_absence.md"
+    },
+    {
+      "symbol": "_Lisa_InitRasterizerWorkspaceB",
+      "rva": 335888,
+      "byte_size": 56,
+      "routine_sha256": "bb1db25b8e6241f248ba828b20c8fab1f042f23f54ccc616bae85c7ed5ee5e9c",
+      "compiler_fpo": [
+        0,
+        56,
+        0,
+        3,
+        0
+      ],
+      "original_fpo": [
+        335888,
+        56,
+        0,
+        0,
+        0
+      ],
+      "evidence": "docs/ghidra/windows_lisa_initializer_debug_absence.md"
+    },
+    {
+      "symbol": "_Lisa_InitRasterizerDispatch",
+      "rva": 337776,
+      "byte_size": 136,
+      "routine_sha256": "599ba4ca933573ab0bee330c4223d963755be35819db434119eb12a52d116142",
+      "compiler_fpo": [
+        0,
+        136,
+        0,
+        3,
+        0
+      ],
+      "original_fpo": [
+        337776,
+        136,
+        0,
+        0,
+        0
+      ],
+      "evidence": "docs/ghidra/windows_lisa_initializer_debug_absence.md"
+    },
+    {
+      "symbol": "_Lisa_InitRasterizerReciprocalAddressB",
+      "rva": 339644,
+      "byte_size": 15,
+      "routine_sha256": "5d5d5c74146b451d0441d0462184a20629cd1669e57b3d3ac79e8d26188769c0",
+      "compiler_fpo": [
+        0,
+        15,
+        0,
+        3,
+        0
+      ],
+      "original_fpo": "absent",
+      "evidence": "docs/ghidra/windows_lisa_initializer_debug_absence.md"
+    },
+    {
+      "symbol": "_Lisa_InitRasterizerPerspectiveTables",
+      "rva": 343091,
+      "byte_size": 149,
+      "routine_sha256": "39bf3f4da500dc1d262f4e48a98823156e422532425920a18ac2a6ca8f0abe7f",
+      "compiler_fpo": [
+        0,
+        149,
+        0,
+        3,
+        0
+      ],
+      "original_fpo": "absent",
+      "evidence": "docs/ghidra/windows_lisa_initializer_debug_absence.md"
+    },
+    {
+      "symbol": "_Lisa_InitRasterizerWidthStepsB",
+      "rva": 346508,
+      "byte_size": 23,
+      "routine_sha256": "3dcdd025743bac6f595dea7caa74aa9366a17c128a73a1560b1b9deb0a45b638",
+      "compiler_fpo": [
+        0,
+        23,
+        0,
+        3,
+        0
+      ],
+      "original_fpo": "absent",
+      "evidence": "docs/ghidra/windows_lisa_initializer_debug_absence.md"
+    }
+  ]
+}

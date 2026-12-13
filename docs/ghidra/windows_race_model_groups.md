@@ -1,0 +1,9 @@
+# Windows track-model group initialization
+
+The standard Windows target SHA-256 is `7665e4e736bfd6c90790cedbb27e2de7e98a167374eb77933533c54ef0dc8782`, image base `0x00400000`. RVA `0x20090` / VA `0x00420090` has 78 bytes, FPO `(78, 0, 0, 771)`, and SHA-256 `0346b5b342372ab089b9c201b7a959500a4c41c8d2d64cf8bea2b4f799c4283e`. Identity, decompilation and original instructions were inspected with the local Ghidra workflow. The existing Ghidra name is not adopted: the Windows calls and arguments establish the behavior below.
+
+Stage-three initialization first calls the actual `Menu_ClearItemGroups` at RVA `0x1850`. It scans the signed count of the PLC buffer at VA `0x0054F9CC`, whose entries have a `0x14`-byte stride after the count. For each entry whose type DWORD is 250 it calls the actual `Menu_AddItemGroup` at RVA `0x1A50`, passing the MSH base at VA `0x00525E60` plus four times the entry's model index, and a zero filter. The PLC pointer and count are reread after every call. Pointer arithmetic wraps to 32 bits. The active MSH pointer has one Windows owner; its loader remains unmigrated.
+
+The component contract compares 64 original/C cases, including child-driven changes to the count and input pointers. Three further cases run the actual root, clear, add and count routines on empty meshes with a modeled allocator. The component contracts do not prove arbitrary memory aliases, fault contexts, nonempty model geometry, the real resource-loader composition, native execution or a playable race. VA `0x00525E60` is adjacent to weather audio and must be bound with those neighboring globals when the weather initializer is migrated.
+
+The staged policy parser recognizes a removed null pointer declaration as an unrelated global only when no affected function references it; regression tests retain the rejection for referenced pointers. This removes the old nonproduction placeholder without exempting changed legacy code.

@@ -1,0 +1,222 @@
+{
+  "schema_version": 1,
+  "target_sha256": "7665e4e736bfd6c90790cedbb27e2de7e98a167374eb77933533c54ef0dc8782",
+  "section": ".data",
+  "alignment": 4,
+  "region_rva": 746252,
+  "end_rva": 746560,
+  "region_bytes": 308,
+  "anchor": "_Ignition_LisaPerspectiveState",
+  "aliases": {
+    "_g_lisaSavedControlWord": {
+      "rva": 746292,
+      "bytes": 2,
+      "operand_rva": 341984,
+      "evidence": "docs/ghidra/windows_lisa_vc42_rows.md",
+      "declaration": {
+        "source": "decomp/src/lisa3d.c",
+        "text": "extern uint16_t volatile g_lisaSavedControlWord;"
+      }
+    },
+    "_g_lisaPrecisionControlWord": {
+      "rva": 746294,
+      "bytes": 2,
+      "operand_rva": 342000,
+      "evidence": "docs/ghidra/windows_lisa_vc42_rows.md",
+      "declaration": {
+        "source": "decomp/src/lisa3d.c",
+        "text": "extern uint16_t volatile g_lisaPrecisionControlWord;"
+      }
+    },
+    "_g_lisaPerspectiveLongEdgeScale": {
+      "rva": 746340,
+      "bytes": 4,
+      "operand_rva": 332322,
+      "evidence": "docs/ghidra/windows_lisa_vc42_rows.md",
+      "declaration": {
+        "source": "decomp/src/lisa3d.c",
+        "text": "extern volatile float g_lisaPerspectiveLongEdgeScale;"
+      }
+    },
+    "_g_lisaPerspectiveShortY": {
+      "rva": 746344,
+      "bytes": 4,
+      "operand_rva": 333064,
+      "evidence": "docs/ghidra/windows_lisa_vc42_rows.md",
+      "declaration": {
+        "source": "decomp/src/lisa3d.c",
+        "text": "extern volatile uint32_t g_lisaPerspectiveShortY;"
+      }
+    },
+    "_g_lisaPerspectiveShortFraction": {
+      "rva": 746348,
+      "bytes": 4,
+      "operand_rva": 333105,
+      "evidence": "docs/ghidra/windows_lisa_vc42_rows.md",
+      "declaration": {
+        "source": "decomp/src/lisa3d.c",
+        "text": "extern volatile float g_lisaPerspectiveShortFraction;"
+      }
+    },
+    "_g_lisaPerspectiveUpperEdgeScale": {
+      "rva": 746352,
+      "bytes": 4,
+      "operand_rva": 332375,
+      "evidence": "docs/ghidra/windows_lisa_vc42_rows.md",
+      "declaration": {
+        "source": "decomp/src/lisa3d.c",
+        "text": "extern volatile LisaRasterFloatWord g_lisaPerspectiveUpperEdgeScale;"
+      }
+    },
+    "_g_lisaPerspectiveScratch": {
+      "rva": 746280,
+      "bytes": 4,
+      "operand_rva": 342337,
+      "evidence": "docs/ghidra/windows_lisa_vc42_rows.md",
+      "declaration": {
+        "source": "decomp/src/lisa3d.c",
+        "text": "extern LisaRasterPerspectiveScratch volatile g_lisaPerspectiveScratch;"
+      }
+    },
+    "_g_lisaPerspectiveRoundingBias": {
+      "rva": 746288,
+      "bytes": 4,
+      "operand_rva": 343283,
+      "evidence": "docs/ghidra/windows_lisa_vc42_rows.md",
+      "declaration": {
+        "source": "decomp/src/lisa3d.c",
+        "text": "extern const volatile int32_t g_lisaPerspectiveRoundingBias;"
+      }
+    },
+    "_g_lisaPerspectiveScale": {
+      "rva": 746264,
+      "bytes": 4,
+      "operand_rva": 343319,
+      "evidence": "docs/ghidra/windows_lisa_vc42_rows.md",
+      "declaration": {
+        "source": "decomp/src/lisa3d.c",
+        "text": "extern float volatile g_lisaPerspectiveScale;"
+      }
+    },
+    "_g_lisaPerspectiveBlockRemainder": {
+      "rva": 746256,
+      "bytes": 4,
+      "operand_rva": 343425,
+      "evidence": "docs/ghidra/windows_lisa_vc42_rows.md",
+      "declaration": {
+        "source": "decomp/src/lisa3d.c",
+        "text": "extern volatile uint32_t g_lisaPerspectiveBlockRemainder;"
+      }
+    },
+    "_g_lisaPerspectiveBlocks": {
+      "rva": 746260,
+      "bytes": 4,
+      "operand_rva": 343362,
+      "evidence": "docs/ghidra/windows_lisa_vc42_rows.md",
+      "declaration": {
+        "source": "decomp/src/lisa3d.c",
+        "text": "extern volatile uint32_t g_lisaPerspectiveBlocks;"
+      }
+    },
+    "_g_lisaPerspectiveNextPackedUv": {
+      "rva": 746268,
+      "bytes": 4,
+      "operand_rva": 343475,
+      "evidence": "docs/ghidra/windows_lisa_vc42_rows.md",
+      "declaration": {
+        "source": "decomp/src/lisa3d.c",
+        "text": "extern volatile uint32_t g_lisaPerspectiveNextPackedUv;"
+      }
+    },
+    "_g_lisaPerspectiveRowWork": {
+      "rva": 746468,
+      "bytes": 92,
+      "operand_rva": 342421,
+      "evidence": "docs/ghidra/windows_lisa_vc42_rows.md",
+      "declaration": {
+        "source": "decomp/src/lisa3d.c",
+        "text": "extern volatile LisaRasterPerspectiveRowWork g_lisaPerspectiveRowWork;"
+      }
+    },
+    "_g_lisaPerspectiveRowProgress": {
+      "rva": 746316,
+      "bytes": 24,
+      "operand_rva": 343356,
+      "evidence": "docs/ghidra/windows_lisa_vc42_rows.md",
+      "declaration": {
+        "source": "decomp/src/lisa3d.c",
+        "text": "extern volatile LisaRasterPerspectiveRowProgress g_lisaPerspectiveRowProgress;"
+      }
+    },
+    "_g_lisaPerspectiveGradientWork": {
+      "rva": 746384,
+      "bytes": 52,
+      "operand_rva": 332036,
+      "evidence": "docs/ghidra/windows_lisa_vc42_rows.md",
+      "declaration": {
+        "source": "decomp/src/lisa3d.c",
+        "text": "extern volatile LisaRasterPerspectiveGradientWork g_lisaPerspectiveGradientWork;"
+      }
+    },
+    "_g_lisaPerspectiveCurrentVertex": {
+      "rva": 746448,
+      "bytes": 20,
+      "operand_rva": 332851,
+      "evidence": "docs/ghidra/windows_lisa_vc42_rows.md",
+      "declaration": {
+        "source": "decomp/src/lisa3d.c",
+        "text": "extern volatile LisaRasterPerspectiveVertexWork g_lisaPerspectiveCurrentVertex;"
+      }
+    },
+    "_g_lisaPerspectiveShortEdge": {
+      "rva": 746356,
+      "bytes": 20,
+      "operand_rva": 333117,
+      "evidence": "docs/ghidra/windows_lisa_vc42_rows.md",
+      "declaration": {
+        "source": "decomp/src/lisa3d.c",
+        "text": "extern volatile LisaRasterPerspectiveShortEdge g_lisaPerspectiveShortEdge;"
+      }
+    },
+    "_g_lisaPerspectiveStartUv": {
+      "rva": 746272,
+      "bytes": 8,
+      "operand_rva": 342317,
+      "evidence": "docs/ghidra/windows_lisa_vc42_rows.md",
+      "declaration": {
+        "source": "decomp/src/lisa3d.c",
+        "text": "extern volatile LisaRasterPerspectiveUvWork g_lisaPerspectiveStartUv;"
+      }
+    },
+    "_g_lisaPerspectiveBaseUv": {
+      "rva": 746376,
+      "bytes": 8,
+      "operand_rva": 342670,
+      "evidence": "docs/ghidra/windows_lisa_vc42_rows.md",
+      "declaration": {
+        "source": "decomp/src/lisa3d.c",
+        "text": "extern volatile LisaRasterPerspectiveUvWork g_lisaPerspectiveBaseUv;"
+      }
+    },
+    "_g_lisaPerspectiveTextureContext": {
+      "rva": 746436,
+      "bytes": 12,
+      "operand_rva": 333593,
+      "evidence": "docs/ghidra/windows_lisa_vc42_rows.md",
+      "declaration": {
+        "source": "decomp/src/lisa3d.c",
+        "text": "extern volatile LisaRasterPerspectiveTextureContext g_lisaPerspectiveTextureContext;"
+      }
+    },
+    "_g_lisaReciprocalTableAddressB": {
+      "rva": 746252,
+      "bytes": 4,
+      "operand_rva": 339652,
+      "evidence": "docs/ghidra/windows_lisa_initializer_native_matching.md",
+      "declaration": {
+        "source": "decomp/src/lisa3d.c",
+        "text": "extern uint32_t volatile g_lisaReciprocalTableAddressB;"
+      }
+    }
+  }
+}

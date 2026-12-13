@@ -1,0 +1,13 @@
+# Windows application entry and message-loop imports
+
+The authenticated original calls WinMain at VA `0x4120A0` from CRT startup at `0x469A96`. The complete stdcall routine occupies 390 bytes and ends with `ret 16`. Its original code SHA-256 is `3460e40b77123335ede23ae49d122053a852b6398f037253ce07ca5520b2a88c`.
+
+At `0x4120A7` the entry publishes the GUID at `0x479558` through the shared application GUID pointer. The sixteen bytes are `A4 FD 29 1D 5E 95 D0 11 98 33 00 40 05 23 DF FD`. The existing C GUID initializer emits those bytes in readonly data. WinMain saves the result of LoadCursorA in the pointer at `0x4C5360` at instruction `0x4120C8`, then uses it for the window class. The window procedure reads the pointer at `0x4123B9`. Its rectangle occupies the preceding sixteen bytes at `0x4C5350`. Instructions at `0x412354`, `0x412368` and `0x412374` pass its base; `0x412382` passes the second POINT at offset eight. The zero-fill recipe places both labels at those relative offsets.
+
+RegisterClassA returns an ATOM. The test at `0x41212D` masks EAX with `0xFFFF`. Capturing the result in a DWORD before testing it reproduces that form. WinMain normalizes the BOOL returned by QueryPerformanceFrequency to zero or one, publishes it once and branches on the saved result.
+
+After successful subsystem startup, WinMain loads four import addresses before entering the message loop. They are PeekMessageA from `0x64C44C` into ESI, GetMessageA from `0x64C450` into EDI, DispatchMessageA from `0x64C3F0` into EBX and TranslateMessage from `0x64C3EC` into EBP. The C routine binds the four typed function pointers at that point. On either message path it calls TranslateMessage before DispatchMessageA. The active path can run the frame dispatcher when the queue is empty. The inactive path blocks in GetMessageA.
+
+A paired emulator fixture runs the complete entry with the Win32 APIs and game subsystem calls observed at their boundaries. Its 288 cases cover class registration failure with nonzero high return bits, timer availability including a negative BOOL, subsystem initialization failure, both activity states, the idle close path, WM_QUIT and negative GetMessageA results. The fixture checks the WNDCLASSA fields, published state, API and subsystem call order, return value and stdcall stack cleanup. The disc-backed Wine race exercise runs the linked game with its real startup dependencies.
+
+Compiling the entry changes scheduling in the already-different view-gradient generator at RVA `0x200E0`. A separate trace executes its complete code with a bounded allocator. It compares all 324,000 output bytes, the untouched bytes after the allocation and the first byte write on allocation failure. The gradient generator remains an open byte comparison.

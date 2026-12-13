@@ -1,0 +1,19 @@
+{
+  "schema_version": 2,
+  "library": "lib/LIBC.LIB",
+  "library_sha256": "2605dee35360600b9794f14138d44d2a89aab5d7346d7694a6dac3ecde574370",
+  "member_sha256": "d2b9ce46232ee3b8da020bbdeeaea67fae71669a38a9ba2746591f45387fb767",
+  "source_file": "intel\\lldiv.asm",
+  "functions": [
+    {
+      "symbol": "_alldiv",
+      "coff_symbol": "__alldiv",
+      "rva": 431744,
+      "byte_size": 170,
+      "abi": "compiler-private four-DWORD arguments; EDX:EAX result; RET16; undecorated name"
+    }
+  ],
+  "data": [],
+  "evidence": "docs/ghidra/windows_vendor_arithmetic_ownership.md",
+  "abi_check": "decomp/metadata/windows_runtime_abi.c"
+}

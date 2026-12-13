@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "target_sha256": "7665e4e736bfd6c90790cedbb27e2de7e98a167374eb77933533c54ef0dc8782",
+  "section": ".data",
+  "alignment": 4,
+  "region_rva": 608668,
+  "end_rva": 608672,
+  "region_bytes": 4,
+  "anchor": "_Ignition_InputGearState",
+  "aliases": {
+    "_g_inputJoystickGearLatch": {
+      "rva": 608668,
+      "bytes": 4,
+      "operand_rva": 268385,
+      "evidence": "docs/ghidra/windows_joystick_vehicle_controls.md",
+      "declaration": {
+        "source": "decomp/src/input.c",
+        "text": "extern volatile int32_t g_inputJoystickGearLatch;"
+      }
+    }
+  }
+}

@@ -1,0 +1,42 @@
+diff --git a/src/files.cpp b/src/files.cpp
+index c2f3d01..14ef924 100644
+--- a/src/files.cpp
++++ b/src/files.cpp
+@@ -12,0 +13,2 @@
++#include <cstdlib>
++#include <cctype>
+@@ -117,0 +120,14 @@ static std::string stripTrailingDots(const std::string &s) {
++// Optional guest drive mapping for hosts with a separate Windows project volume.
++static std::optional<std::pair<char, std::filesystem::path>> mappedDrive() {
++	const char *drive = std::getenv("WIBO_MAPPED_DRIVE");
++	const char *root = std::getenv("WIBO_MAPPED_ROOT");
++	if (!drive || !root || !drive[0] || drive[1] || !std::isalpha(static_cast<unsigned char>(drive[0]))) {
++		return std::nullopt;
++	}
++	std::filesystem::path path(root);
++	if (!path.is_absolute()) {
++		return std::nullopt;
++	}
++	return std::make_pair(drive[0], path.lexically_normal());
++}
++
+@@ -127,0 +144,6 @@ std::filesystem::path pathFromWindows(const char *inStr) {
++	if (auto mapping = mappedDrive()) {
++		if (str.size() >= 3 && std::tolower(static_cast<unsigned char>(str[0])) ==
++				std::tolower(static_cast<unsigned char>(mapping->first)) && str[1] == ':' && str[2] == '/') {
++			str = (mapping->second / str.substr(3)).string();
++		}
++	}
+@@ -175,0 +198,12 @@ std::string pathToWindows(const std::filesystem::path &path) {
++	if (auto mapping = mappedDrive(); mapping && path.is_absolute()) {
++		auto relative = path.lexically_normal().lexically_relative(mapping->second);
++		if (!relative.empty() && *relative.begin() != "..") {
++			std::string mapped(1, mapping->first);
++			mapped += ":/";
++			if (relative != ".") {
++				mapped += relative.generic_string();
++			}
++			std::replace(mapped.begin(), mapped.end(), '/', '\\');
++			return mapped;
++		}
++	}

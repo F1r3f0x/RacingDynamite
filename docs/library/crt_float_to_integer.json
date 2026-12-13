@@ -1,0 +1,19 @@
+{
+  "schema_version": 2,
+  "library": "lib/LIBC.LIB",
+  "library_sha256": "2605dee35360600b9794f14138d44d2a89aab5d7346d7694a6dac3ecde574370",
+  "member_sha256": "5e43e666d1768c3996c9d8464bbf217819a8f34fc9e47e3d100da2192b65ad06",
+  "source_file": "i386\\ftol.asm",
+  "functions": [
+    {
+      "symbol": "_ftol",
+      "coff_symbol": "__ftol",
+      "rva": 431372,
+      "byte_size": 39,
+      "abi": "Compiler-private ST0 input, signed64 EDX:EAX output; ordinary RET; preserves incoming control word on successful conversion, lower x87 stack and callee-saved registers"
+    }
+  ],
+  "data": [],
+  "evidence": "docs/ghidra/windows_vendor_arithmetic_ownership.md",
+  "abi_check": "decomp/metadata/windows_runtime_abi.c"
+}

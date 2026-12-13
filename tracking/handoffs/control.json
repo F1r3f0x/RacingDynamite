@@ -1,0 +1,10 @@
+{
+  "owner": "decomp/src/lisa3d.c",
+  "symbol": "_Lisa_EmitTexturedPolygonBatch",
+  "tree": "1044f80a6bd1a997f5a2646245f85d306a139742",
+  "signature": {
+    "code_sha256": "112ab10d4650066290e3c6e633335d33d6ba63e503ef45f41c6fdeb6586b5545",
+    "references_sha256": "98a3b9095517e902665ad226a1a222a599f3579c9c8a6600f1f47479c9cd58cc",
+    "bytes": 1706
+  }
+}

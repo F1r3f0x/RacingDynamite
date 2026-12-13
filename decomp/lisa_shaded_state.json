@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "target_sha256": "7665e4e736bfd6c90790cedbb27e2de7e98a167374eb77933533c54ef0dc8782",
+  "section": ".data",
+  "alignment": 8,
+  "region_rva": 736488,
+  "end_rva": 746252,
+  "region_bytes": 9764,
+  "anchor": "_Ignition_LisaShadedState",
+  "aliases": {
+    "_g_lisaShadedTrianglePacket": {
+      "rva": 736488,
+      "bytes": 56,
+      "operand_rva": 339761,
+      "evidence": "docs/ghidra/windows_lisa_high_word_matching.md",
+      "declaration": {
+        "source": "decomp/include/lisa3d.h",
+        "text": "extern volatile LisaRasterShadedTriangleWorkPacket g_lisaShadedTrianglePacket;"
+      }
+    },
+    "_g_lisaShadedTriangleWork": {
+      "rva": 736544,
+      "bytes": 108,
+      "operand_rva": 339885,
+      "evidence": "docs/ghidra/windows_lisa_high_word_matching.md",
+      "declaration": {
+        "source": "decomp/include/lisa3d.h",
+        "text": "extern volatile LisaRasterShadedTriangleWork g_lisaShadedTriangleWork;"
+      }
+    },
+    "_g_lisaShadedTriangleRows": {
+      "rva": 736652,
+      "bytes": 9600,
+      "operand_rva": 341607,
+      "evidence": "docs/ghidra/windows_lisa_high_word_matching.md",
+      "declaration": {
+        "source": "decomp/include/lisa3d.h",
+        "text": "extern volatile LisaRasterShadedTriangleRow g_lisaShadedTriangleRows[600];"
+      }
+    }
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "schema_version": 12,
+  "library": "lib/LIBC.LIB",
+  "library_sha256": "2605dee35360600b9794f14138d44d2a89aab5d7346d7694a6dac3ecde574370",
+  "member_sha256": "e034a40008e66736c60f36861e8b1c70dfc075b9de159c6a535c9b5ccceb2c8c",
+  "source_file": "intel\\strcat.asm",
+  "functions": [
+    {
+      "symbol": "strcpy",
+      "coff_symbol": "_strcpy",
+      "rva": 488576,
+      "byte_size": 240,
+      "abi": "cdecl"
+    }
+  ],
+  "data": [],
+  "evidence": "docs/ghidra/windows_vendor_byte_string_ownership.md",
+  "abi_check": "decomp/metadata/windows_runtime_abi.c",
+  "runtime_profile": "copy",
+  "bindings": []
+}

@@ -1,0 +1,23 @@
+{
+  "schema_version": 5,
+  "library": "lib/LIBC.LIB",
+  "library_sha256": "2605dee35360600b9794f14138d44d2a89aab5d7346d7694a6dac3ecde574370",
+  "member_sha256": "f2edec7861dc8544259ccdba9cb732a232b292950b108a8762a5bee33d4836fa",
+  "source_file": "ungetc.c",
+  "functions": [
+    {
+      "symbol": "ungetc",
+      "coff_symbol": "_ungetc",
+      "rva": 472224,
+      "byte_size": 136,
+      "abi": "int __cdecl ungetc(int,FILE*)"
+    }
+  ],
+  "data": [],
+  "evidence": "docs/ghidra/windows_vendor_file_runtime_ownership.md",
+  "abi_check": "decomp/metadata/windows_runtime_abi.c",
+  "runtime_profile": "pushback",
+  "bindings": [
+    "__getbuf"
+  ]
+}

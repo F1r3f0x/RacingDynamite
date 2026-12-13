@@ -1,0 +1,37 @@
+{
+  "commit": "934046066e8e435618405af8a829a2d3d161494d",
+  "tree": "74e2c3870b7b54e83addfea0bb00fa91f4efdaa6",
+  "snapshot": "171deec4e1a9c2d87cd41eb08a9c5ff7ab83e2f0280fa70ab368b9d8baa2dc90",
+  "tests": 996,
+  "calibration_cases": 25,
+  "calibration_experiments": 105,
+  "states": {
+    "relocation_match": 733,
+    "different": 70
+  },
+  "source_forms": {
+    "c": {
+      "functions": 358,
+      "byte_union": 34296
+    },
+    "hybrid": {
+      "functions": 30,
+      "byte_union": 2755
+    },
+    "assembly": {
+      "functions": 345,
+      "byte_union": 232053
+    },
+    "unknown": {
+      "functions": 0,
+      "byte_union": 0
+    }
+  },
+  "accepted_byte_union": 269104,
+  "new_matches": 0,
+  "linked_image_sha256": "5f9aef5b1a037a41a05125c557867a8f86d66b2ebcba25bb4ba3253c9e3310f5",
+  "original_sha256": "7665e4e736bfd6c90790cedbb27e2de7e98a167374eb77933533c54ef0dc8782",
+  "whole_image_equal": false,
+  "baseline_sha256": "194bc45df4d0b6986157b2d956e15d96c2cb97b25b5bd33a02f308f9ef7bc3af",
+  "database_sha256": "8e253dd4d3d4411abce417b3c84e7820a6e5cd77317e803b09b8182b72e7f68e"
+}

@@ -1,0 +1,21 @@
+{
+  "schema_version": 12,
+  "library": "lib/LIBC.LIB",
+  "library_sha256": "2605dee35360600b9794f14138d44d2a89aab5d7346d7694a6dac3ecde574370",
+  "member_sha256": "f4d29d4098e3b1add5faa9cf84b3e8f954eb0e17621be7dd927705f6d6b5c978",
+  "source_file": "intel\\strncat.asm",
+  "functions": [
+    {
+      "symbol": "strncat",
+      "coff_symbol": "_strncat",
+      "rva": 436304,
+      "byte_size": 291,
+      "abi": "char * __cdecl(char *destination,const char *source,size_t count); EAX destination; preserves EBX/ESI/EDI/EBP"
+    }
+  ],
+  "data": [],
+  "evidence": "docs/ghidra/windows_vendor_byte_string_ownership.md",
+  "abi_check": "decomp/metadata/windows_runtime_abi.c",
+  "runtime_profile": "bounded_concat",
+  "bindings": []
+}

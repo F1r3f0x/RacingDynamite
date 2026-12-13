@@ -1,0 +1,4 @@
+#ifndef IGNITION_RACE_CHASE_CAMERA_H
+#define IGNITION_RACE_CHASE_CAMERA_H
+void sub_0043C910(void);
+#endif

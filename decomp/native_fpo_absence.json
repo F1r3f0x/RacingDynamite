@@ -1,0 +1,833 @@
+{
+  "schema_version": 1,
+  "target_sha256": "7665e4e736bfd6c90790cedbb27e2de7e98a167374eb77933533c54ef0dc8782",
+  "evidence": "docs/ghidra/windows_native_fpo_absence.md",
+  "entries": [
+    {
+      "source": "decomp/src/menu.c",
+      "symbol": "_Menu_RaycastSpatialGrid",
+      "rva": 77760,
+      "byte_size": 958,
+      "original_sha256": "b1549103198ca4392a05ee3dca7a3040e4e2d60c96da1836197dc87198f1fa1d",
+      "compiler_frame": [
+        0,
+        958,
+        0,
+        3,
+        0
+      ]
+    },
+    {
+      "source": "decomp/src/race.c",
+      "symbol": "_Race_ExecuteRasterCommands",
+      "rva": 229424,
+      "byte_size": 32,
+      "original_sha256": "db7a1f97ae4459a820c59c5597621044162e769bd3e5d2e87ab9ef78b6d8f91e",
+      "compiler_frame": [
+        0,
+        32,
+        0,
+        1,
+        0
+      ]
+    },
+    {
+      "source": "decomp/src/menu.c",
+      "symbol": "_Menu_TestSpatialPositiveDZ",
+      "rva": 288120,
+      "byte_size": 105,
+      "original_sha256": "de550388c60cf760c4660c6b48b62a06fb55fabbdc5642ec15b9ab2484644589",
+      "compiler_frame": [
+        0,
+        105,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "source": "decomp/src/menu.c",
+      "symbol": "_Menu_TestSpatialNegativeDZ",
+      "rva": 288225,
+      "byte_size": 105,
+      "original_sha256": "e2aa05d2f87f7e3dd323102efef3dc1b425681ccef95a6bf6ec33ac569317cac",
+      "compiler_frame": [
+        0,
+        105,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "source": "decomp/src/lisa3d.c",
+      "symbol": "_Lisa_DrawRasterLookupLine",
+      "rva": 324091,
+      "byte_size": 3357,
+      "original_sha256": "a48acdd578b75afeb5f6918217040e74ee0ec69b90a840cacbebe8455702561b",
+      "compiler_frame": [
+        0,
+        3357,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "source": "decomp/src/lisa3d.c",
+      "symbol": "_Lisa_DrawRasterPoint",
+      "rva": 329264,
+      "byte_size": 82,
+      "original_sha256": "e2151b3b05b172151ff35f66c431e8038724193295ea23ddfd29443406f4ad0c",
+      "compiler_frame": [
+        0,
+        82,
+        0,
+        1,
+        0
+      ]
+    },
+    {
+      "source": "decomp/src/lisa3d.c",
+      "symbol": "_Lisa_DrawRasterFlatLine",
+      "rva": 333639,
+      "byte_size": 2242,
+      "original_sha256": "5160e5a26e88da31cf6b1d7271d71dbc27efab46d68b01c2922d1c90f71df3e2",
+      "compiler_frame": [
+        0,
+        2242,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "source": "decomp/src/lisa3d.c",
+      "symbol": "_Lisa_DrawRasterLookupPoint",
+      "rva": 341904,
+      "byte_size": 76,
+      "original_sha256": "7d6dd8d71abc39a4e2b3220679bf24f14c606874b12a28930499376d4d73301f",
+      "compiler_frame": [
+        0,
+        76,
+        0,
+        1,
+        0
+      ]
+    },
+    {
+      "source": "decomp/src/lisa3d.c",
+      "symbol": "_Lisa_DrawPerspectiveRows",
+      "rva": 341980,
+      "byte_size": 1111,
+      "original_sha256": "d4665396bd80ab7cd00401fecf7be3c476613805353cbd6af4c4f83c0987bf2d",
+      "compiler_frame": [
+        0,
+        1111,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "source": "decomp/src/lisa3d.c",
+      "symbol": "_Lisa_DrawPerspectiveRowsSampling",
+      "rva": 343240,
+      "byte_size": 2174,
+      "original_sha256": "72e7de3962456de045f74cb4d59fb397616d53641297b9d68e9d45fdf0716769",
+      "compiler_frame": [
+        0,
+        2174,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "source": "decomp/src/lisa3d.c",
+      "symbol": "_Lisa_ClearRasterCommand",
+      "rva": 345416,
+      "byte_size": 187,
+      "original_sha256": "70c1718b12a45e498355b921192db2b363d747284cd3fdc7f7917d6a2daa9620",
+      "compiler_frame": [
+        0,
+        187,
+        0,
+        1,
+        0
+      ]
+    },
+    {
+      "source": "decomp/src/lisa3d.c",
+      "symbol": "_Lisa_DrawRasterLookupTriangle",
+      "rva": 345604,
+      "byte_size": 452,
+      "original_sha256": "428cd10422c7fdcbb5eae3105b3ea222b96dae96f7bdc0b3be302d1f314f6d2a",
+      "compiler_frame": [
+        0,
+        452,
+        0,
+        1,
+        0
+      ]
+    },
+    {
+      "source": "decomp/src/lisa3d.c",
+      "symbol": "_Lisa_DrawLookupTriangleRows",
+      "rva": 346056,
+      "byte_size": 248,
+      "original_sha256": "46637524e3c4e0a9a68dd26471b39717d4512c659234f964cd1f03e27bd85af3",
+      "compiler_frame": [
+        0,
+        248,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "source": "decomp/src/lisa3d.c",
+      "symbol": "_Lisa_InitLookupTriangleLeftEdge",
+      "rva": 346304,
+      "byte_size": 102,
+      "original_sha256": "061b4043c497919f2c3d26a3e7a76bfd059397caf43730d555452b876a66f9a7",
+      "compiler_frame": [
+        0,
+        102,
+        0,
+        2,
+        0
+      ]
+    },
+    {
+      "source": "decomp/src/lisa3d.c",
+      "symbol": "_Lisa_InitLookupTriangleRightEdge",
+      "rva": 346406,
+      "byte_size": 102,
+      "original_sha256": "295d2c69380f7f4a3733ba37beb9318228504db86abf9eb5e1975d8b7d980845",
+      "compiler_frame": [
+        0,
+        102,
+        0,
+        2,
+        0
+      ]
+    },
+    {
+      "source": "decomp/src/lisa3d.c",
+      "symbol": "_Lisa_DrawRasterShadedLine",
+      "rva": 346531,
+      "byte_size": 3235,
+      "original_sha256": "22070a7f3ce50dcfdee7b95f5e067313fb408057327b0b2d1bc1653dc75fe681",
+      "compiler_frame": [
+        0,
+        3235,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "source": "decomp/src/lisa3d.c",
+      "symbol": "_Lisa_DrawRasterTransformedQuad",
+      "rva": 349768,
+      "byte_size": 631,
+      "original_sha256": "82f92a8c9647b0eeb392f77b9b6ecdda0df77a88d61e040632987d9af91beae8",
+      "compiler_frame": [
+        0,
+        631,
+        0,
+        1,
+        0
+      ]
+    },
+    {
+      "source": "decomp/src/lisa3d.c",
+      "symbol": "_Lisa_DrawCompositedSpanRows",
+      "rva": 350400,
+      "byte_size": 232,
+      "original_sha256": "1d8d0e706be348f30cd308aac6b7c529fb154d3f14359077541e314998423b6f",
+      "compiler_frame": [
+        0,
+        232,
+        0,
+        1,
+        0
+      ]
+    },
+    {
+      "source": "decomp/src/lisa3d.c",
+      "symbol": "_Lisa_DrawOpaqueSpanRows",
+      "rva": 350632,
+      "byte_size": 258,
+      "original_sha256": "135b2842879cb062a4d5c96a4c503281eadfacc2c52b399a171f9449a41dfd12",
+      "compiler_frame": [
+        0,
+        258,
+        0,
+        1,
+        0
+      ]
+    },
+    {
+      "source": "decomp/src/surface.c",
+      "symbol": "_Gfx_SurfaceCopyPixelsNative",
+      "rva": 377296,
+      "byte_size": 497,
+      "original_sha256": "ab0e1a366b4876c8807819b388b91435c556b4546a92764e400e2eee3ecd3c39",
+      "compiler_frame": [
+        0,
+        497,
+        0,
+        9,
+        0
+      ]
+    },
+    {
+      "source": "decomp/src/renderer.c",
+      "symbol": "_Gfx_InitSpriteWorkspaces",
+      "rva": 416660,
+      "byte_size": 33,
+      "original_sha256": "8328bf715a062fdaa74d1bfeaddc79b694fc44b69158b8f81ec84ce27601ece5",
+      "compiler_frame": [
+        0,
+        33,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "source": "decomp/src/renderer.c",
+      "symbol": "_Gfx_RasterizeSpritePacket",
+      "rva": 416693,
+      "byte_size": 474,
+      "original_sha256": "2cdb543878a2ce01c034f50d8f679a881f1491d088a64746b18ce6273d464fbb",
+      "compiler_frame": [
+        0,
+        474,
+        0,
+        1,
+        0
+      ]
+    },
+    {
+      "source": "decomp/src/renderer.c",
+      "symbol": "_Gfx_SetTriangleSpanCore",
+      "rva": 425756,
+      "byte_size": 38,
+      "original_sha256": "d7b77c5b6446f23ae6be7ab2cb3e5034585cfe71362cf792222dd3003f3ed05c",
+      "compiler_frame": [
+        0,
+        38,
+        0,
+        4,
+        0
+      ]
+    },
+    {
+      "source": "decomp/src/renderer.c",
+      "symbol": "_Gfx_DrawTriangleSpanCore",
+      "rva": 425794,
+      "byte_size": 85,
+      "original_sha256": "2d40bc4ff2b77b85bdba551897c8fc3ad8cf7437670fa2bff0afaa59aa827309",
+      "compiler_frame": [
+        0,
+        85,
+        0,
+        5,
+        0
+      ]
+    },
+    {
+      "source": "decomp/src/renderer.c",
+      "symbol": "_Gfx_DrawClippedTriangleSpanCore",
+      "rva": 425879,
+      "byte_size": 53,
+      "original_sha256": "b5ca9a8fa2762fafec0f0b81c28c95a7136d797e931800496e82aa6d7607fbab",
+      "compiler_frame": [
+        0,
+        53,
+        0,
+        4,
+        0
+      ]
+    },
+    {
+      "source": "decomp/src/renderer.c",
+      "symbol": "_Gfx_SetWorkspaceATriangleSpanCore",
+      "rva": 426032,
+      "byte_size": 32,
+      "original_sha256": "7e0f2a9e97ff168747a5b4303cb0903be73a4b4658b9cdb95b40b0ec17dfd2d0",
+      "compiler_frame": [
+        0,
+        32,
+        0,
+        3,
+        0
+      ]
+    },
+    {
+      "source": "decomp/src/renderer.c",
+      "symbol": "_Gfx_DrawWorkspaceATriangleSpanCore",
+      "rva": 426064,
+      "byte_size": 118,
+      "original_sha256": "83ce90f853837fb3ba06d863c4a0411ffd61618d479fea50d8b4b788376cc632",
+      "compiler_frame": [
+        0,
+        118,
+        0,
+        5,
+        0
+      ]
+    },
+    {
+      "source": "decomp/src/renderer.c",
+      "symbol": "_Gfx_DrawWorkspaceAClippedTriangleSpanCore",
+      "rva": 426182,
+      "byte_size": 92,
+      "original_sha256": "4a669ae06b40d9562996cbc52da881c4d85877b5194eee5836628ad447b75826",
+      "compiler_frame": [
+        0,
+        92,
+        0,
+        4,
+        0
+      ]
+    },
+    {
+      "source": "decomp/src/renderer.c",
+      "symbol": "_Gfx_PrepareTransformedSprite",
+      "rva": 429168,
+      "byte_size": 631,
+      "original_sha256": "c239f5eb8a12e6b59eb775b316f45e4d8c37ad81f2c0b66910cda5033f8f96b2",
+      "compiler_frame": [
+        0,
+        631,
+        0,
+        1,
+        0
+      ]
+    },
+    {
+      "source": "decomp/src/audio_voice_mixer.c",
+      "symbol": "_Audio_MixVoiceKernel",
+      "rva": 429800,
+      "byte_size": 246,
+      "original_sha256": "063375c1dabc4db1b17d090b5f79fdb3fd21cb0b8fbcb33fdd97f4646de710db",
+      "compiler_frame": [
+        0,
+        246,
+        0,
+        4,
+        0
+      ]
+    },
+    {
+      "source": "decomp/src/audio_voice_mixer.c",
+      "symbol": "_Audio_MixVoiceChunk",
+      "rva": 430046,
+      "byte_size": 87,
+      "original_sha256": "fe1828c505f7c27076d9863b11b36149981c1b28362ba58644fb1711423e4986",
+      "compiler_frame": [
+        0,
+        87,
+        0,
+        3,
+        0
+      ]
+    },
+    {
+      "source": "decomp/src/audio_voice_mixer.c",
+      "symbol": "_Audio_MixSampleRow",
+      "rva": 430133,
+      "byte_size": 190,
+      "original_sha256": "f798c9dbb7fb90848d6190d307b2ff35de9d67e5997e8b4a5e2e57b8ac76ece3",
+      "compiler_frame": [
+        0,
+        190,
+        0,
+        1,
+        0
+      ]
+    },
+    {
+      "source": "decomp/src/menu.c",
+      "symbol": "_Cdp_DecompressRLE",
+      "rva": 629436,
+      "byte_size": 217,
+      "original_sha256": "289cb4298058ba41dbf0b927496ffb4832d4652985bc0fffed7f6908547402e7",
+      "compiler_frame": [
+        0,
+        217,
+        0,
+        1,
+        0
+      ]
+    },
+    {
+      "source": "decomp/src/lisa3d.c",
+      "symbol": "_Lisa_InitRasterGradients",
+      "rva": 2416640,
+      "byte_size": 500,
+      "original_sha256": "edf24e63acf034c5cfe3ae9c10b6ce67e228d98b6810b90cfbf761da6e5cc9cf",
+      "compiler_frame": [
+        0,
+        500,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "source": "decomp/src/lisa3d.c",
+      "symbol": "_Lisa_BuildRasterPackets",
+      "rva": 2417152,
+      "byte_size": 57,
+      "original_sha256": "855e3fa1100a314e08ab9b8ca45082db89f5a0305faac6dcf780476621279d2f",
+      "compiler_frame": [
+        0,
+        57,
+        0,
+        2,
+        0
+      ]
+    },
+    {
+      "source": "decomp/src/lisa3d.c",
+      "symbol": "_Lisa_BuildRasterLeftEdges",
+      "rva": 2417216,
+      "byte_size": 48,
+      "original_sha256": "56382e9297be341aae40723cce4a581693b0f9c5477efb38c43a03f26250228f",
+      "compiler_frame": [
+        0,
+        48,
+        0,
+        2,
+        0
+      ]
+    },
+    {
+      "source": "decomp/src/lisa3d.c",
+      "symbol": "_Lisa_BuildClippedRasterPackets",
+      "rva": 2417264,
+      "byte_size": 268,
+      "original_sha256": "e601d80290c02cc3969ab5f8a70ef1c08402fd65ec7124f5197c3114114abd49",
+      "compiler_frame": [
+        0,
+        268,
+        0,
+        2,
+        0
+      ]
+    },
+    {
+      "source": "decomp/src/lisa3d.c",
+      "symbol": "_Lisa_BuildClippedRasterLeftEdges",
+      "rva": 2417536,
+      "byte_size": 229,
+      "original_sha256": "6e2e7eeea1e91a7b0b1e6a12a72b7884ce0c0fcbb3f75e3c17e2681d08e33602",
+      "compiler_frame": [
+        0,
+        229,
+        0,
+        2,
+        0
+      ]
+    },
+    {
+      "source": "decomp/src/lisa3d.c",
+      "symbol": "_Lisa_EmitRasterLeftEdge",
+      "rva": 2417776,
+      "byte_size": 35,
+      "original_sha256": "91cdf26fba9032aae3c87a49c52ffa5aa4bdac0005af39fad470908ceb700ece",
+      "compiler_frame": [
+        0,
+        35,
+        0,
+        1,
+        0
+      ]
+    },
+    {
+      "source": "decomp/src/lisa3d.c",
+      "symbol": "_Lisa_EmitClippedRasterLeftEdge",
+      "rva": 2417824,
+      "byte_size": 58,
+      "original_sha256": "a82a99a2c320d7752ecb8661b576c6ea823547a470c058527286f94ab4d43053",
+      "compiler_frame": [
+        0,
+        58,
+        0,
+        1,
+        0
+      ]
+    },
+    {
+      "source": "decomp/src/lisa3d.c",
+      "symbol": "_Lisa_EmitRasterPackets",
+      "rva": 2417888,
+      "byte_size": 76,
+      "original_sha256": "1562fc87ffaf8d392ec3b5fc8aceed1f644444f08b260e7639f46acc4cc83df5",
+      "compiler_frame": [
+        0,
+        76,
+        0,
+        1,
+        0
+      ]
+    },
+    {
+      "source": "decomp/src/lisa3d.c",
+      "symbol": "_Lisa_ClipRasterEdgeToViewport",
+      "rva": 2417968,
+      "byte_size": 539,
+      "original_sha256": "e7d117deb6e49921e196eb44f1675d080c2989d48c048297030fcf484ee0f287",
+      "compiler_frame": [
+        0,
+        539,
+        0,
+        1,
+        0
+      ]
+    },
+    {
+      "source": "decomp/src/lisa3d.c",
+      "symbol": "_Lisa_ClipRasterEdgeAtRightBoundary",
+      "rva": 2418507,
+      "byte_size": 63,
+      "original_sha256": "52ed2e7c070353ee44d13b55b49332ac13fc9215993b17640fe007cf090ebd54",
+      "compiler_frame": [
+        0,
+        63,
+        0,
+        1,
+        0
+      ]
+    },
+    {
+      "source": "decomp/src/lisa3d.c",
+      "symbol": "_Lisa_InitRasterEdgeSteps",
+      "rva": 2418576,
+      "byte_size": 267,
+      "original_sha256": "2188247843aba6edef5dd162bfa36ed6df2f7c61a3c6545b577c321ac74df407",
+      "compiler_frame": [
+        0,
+        267,
+        0,
+        1,
+        0
+      ]
+    },
+    {
+      "source": "decomp/src/lisa3d.c",
+      "symbol": "_Lisa_ClipRasterLeftEdgeToViewport",
+      "rva": 2418848,
+      "byte_size": 314,
+      "original_sha256": "266fc8928c44c1eb6ae115fb7e942d6ce38ce2670b5091e81e981222304d51fc",
+      "compiler_frame": [
+        0,
+        314,
+        0,
+        1,
+        0
+      ]
+    },
+    {
+      "source": "decomp/src/lisa3d.c",
+      "symbol": "_Lisa_ClipRasterLeftEdgeAtRightBoundary",
+      "rva": 2419162,
+      "byte_size": 29,
+      "original_sha256": "88250a912fddbcf2bccd8006330b19624f4e96662888caaaf03e1ce97297e5ac",
+      "compiler_frame": [
+        0,
+        29,
+        0,
+        1,
+        0
+      ]
+    },
+    {
+      "source": "decomp/src/lisa3d.c",
+      "symbol": "_Lisa_InitRasterLeftSteps",
+      "rva": 2419200,
+      "byte_size": 125,
+      "original_sha256": "59bcf28acf07ad2bdd97da6ad31f66ee2aad4c4c1df79f342dae5a97bf3db1c5",
+      "compiler_frame": [
+        0,
+        125,
+        0,
+        1,
+        0
+      ]
+    },
+    {
+      "source": "decomp/src/renderer.c",
+      "symbol": "_Gfx_ComputeTriangleGradients",
+      "rva": 2419328,
+      "byte_size": 380,
+      "original_sha256": "83c0abc6600657871b1ca05baeb39fc3977b6e154ebcfe7578ce339495cfb7aa",
+      "compiler_frame": [
+        0,
+        380,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "source": "decomp/src/renderer.c",
+      "symbol": "_Gfx_BuildCorrectedTriangleEdge",
+      "rva": 2419712,
+      "byte_size": 59,
+      "original_sha256": "3d7cf4d9c890809aee52eff06fe958abf5987150fee36ea62311c57118177390",
+      "compiler_frame": [
+        0,
+        59,
+        0,
+        2,
+        0
+      ]
+    },
+    {
+      "source": "decomp/src/renderer.c",
+      "symbol": "_Gfx_BuildRawTriangleEdge",
+      "rva": 2419776,
+      "byte_size": 59,
+      "original_sha256": "31d786c6ae0152819d172f452e335972f98e2cf739cfc0821da8743c0ca791d3",
+      "compiler_frame": [
+        0,
+        59,
+        0,
+        2,
+        0
+      ]
+    },
+    {
+      "source": "decomp/src/renderer.c",
+      "symbol": "_Gfx_BuildIntegerTriangleEdge",
+      "rva": 2419840,
+      "byte_size": 286,
+      "original_sha256": "8eeb1646ad00aebd5b417ec79d49ba6a8042e3710964b327b3614e7deb008aea",
+      "compiler_frame": [
+        0,
+        286,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "source": "decomp/src/renderer.c",
+      "symbol": "_Gfx_BuildClippedIntegerTriangleEdge",
+      "rva": 2420128,
+      "byte_size": 501,
+      "original_sha256": "77cfaa4e484b373a788bef6ac921ba60ba530d55620d55a488d798ee76e99f53",
+      "compiler_frame": [
+        0,
+        501,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "source": "decomp/src/renderer.c",
+      "symbol": "_Gfx_BuildClippedCorrectedTriangleEdge",
+      "rva": 2420640,
+      "byte_size": 282,
+      "original_sha256": "e10f563c0f702038ca423f24d915feeb909d74f16dad34b9eba4581dbe78209c",
+      "compiler_frame": [
+        0,
+        282,
+        0,
+        2,
+        0
+      ]
+    },
+    {
+      "source": "decomp/src/renderer.c",
+      "symbol": "_Gfx_BuildClippedRawTriangleEdge",
+      "rva": 2420928,
+      "byte_size": 282,
+      "original_sha256": "481a1b8d63fbc07baff6bb008b9916fe07f4e5f7cc1c5a0cb7808e4f7c08fbb2",
+      "compiler_frame": [
+        0,
+        282,
+        0,
+        2,
+        0
+      ]
+    },
+    {
+      "source": "decomp/src/renderer.c",
+      "symbol": "_Gfx_EmitRawTriangleEdgeRecords",
+      "rva": 2421216,
+      "byte_size": 51,
+      "original_sha256": "a236e05fa139724a52b65926d5407dead47076e422411d8a02528937d2c48811",
+      "compiler_frame": [
+        0,
+        51,
+        0,
+        1,
+        0
+      ]
+    },
+    {
+      "source": "decomp/src/renderer.c",
+      "symbol": "_Gfx_EmitCorrectedTriangleEdgeRecords",
+      "rva": 2421280,
+      "byte_size": 70,
+      "original_sha256": "39c7e37061dbb0ba74b5e5735eee6081a8d152da7a6391807d978cc1e9c0bbe6",
+      "compiler_frame": [
+        0,
+        70,
+        0,
+        1,
+        0
+      ]
+    },
+    {
+      "source": "decomp/src/renderer.c",
+      "symbol": "_Gfx_ClipAndSplitTriangleEdge",
+      "rva": 2421360,
+      "byte_size": 537,
+      "original_sha256": "6c18e8828be874b0f51f9f8e808820be102209247fa3746bbccfae3fed7361c3",
+      "compiler_frame": [
+        0,
+        537,
+        0,
+        1,
+        0
+      ]
+    },
+    {
+      "source": "decomp/src/renderer.c",
+      "symbol": "_Gfx_ClampTriangleEdgeRightEndpoint",
+      "rva": 2421897,
+      "byte_size": 63,
+      "original_sha256": "65b2cb3d21d75ff2be58a259eb79e9430f6b01539cb992e6722b2c680aeb27f0",
+      "compiler_frame": [
+        0,
+        63,
+        0,
+        1,
+        0
+      ]
+    },
+    {
+      "source": "decomp/src/renderer.c",
+      "symbol": "_Gfx_InitializeTriangleEdgeSteps",
+      "rva": 2421968,
+      "byte_size": 199,
+      "original_sha256": "26ecf3f443aeac09a0baa2abe2104e6a883bf3b7d9c45d1fa3c20272dc944383",
+      "compiler_frame": [
+        0,
+        199,
+        0,
+        1,
+        0
+      ]
+    }
+  ]
+}

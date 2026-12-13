@@ -1,0 +1,23 @@
+{
+  "schema_version": 6,
+  "library": "lib/LIBC.LIB",
+  "library_sha256": "2605dee35360600b9794f14138d44d2a89aab5d7346d7694a6dac3ecde574370",
+  "member_sha256": "1f2c8c8c1b5480a3a441dec6c6807b0cf0829ee2032e506562ede71de8947c08",
+  "source_file": "sscanf.c",
+  "functions": [
+    {
+      "symbol": "sscanf",
+      "coff_symbol": "_sscanf",
+      "rva": 436224,
+      "byte_size": 68,
+      "abi": "int __cdecl sscanf(const char*,const char*,...)"
+    }
+  ],
+  "data": [],
+  "evidence": "docs/ghidra/windows_vendor_scan_runtime_ownership.md",
+  "abi_check": "decomp/metadata/windows_runtime_abi.c",
+  "runtime_profile": "scan_entry",
+  "bindings": [
+    "__input"
+  ]
+}

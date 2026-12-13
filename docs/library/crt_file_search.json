@@ -1,0 +1,51 @@
+{
+  "schema_version": 5,
+  "library": "lib/LIBC.LIB",
+  "library_sha256": "2605dee35360600b9794f14138d44d2a89aab5d7346d7694a6dac3ecde574370",
+  "member_sha256": "a6633541e033b8557c7d3a3a9d99a2c1e18a5c4b035583548e1768f882082614",
+  "source_file": "findfile.c",
+  "functions": [
+    {
+      "symbol": "_findfirst",
+      "coff_symbol": "__findfirst",
+      "rva": 434608,
+      "byte_size": 321,
+      "abi": "cdecl"
+    },
+    {
+      "symbol": "_findnext",
+      "coff_symbol": "__findnext",
+      "rva": 434944,
+      "byte_size": 309,
+      "abi": "cdecl"
+    },
+    {
+      "symbol": "_findclose",
+      "coff_symbol": "__findclose",
+      "rva": 435264,
+      "byte_size": 34,
+      "abi": "cdecl"
+    },
+    {
+      "symbol": "__timet_from_ft",
+      "coff_symbol": "___timet_from_ft",
+      "rva": 435312,
+      "byte_size": 137,
+      "abi": "cdecl"
+    }
+  ],
+  "data": [],
+  "evidence": "docs/ghidra/windows_vendor_file_runtime_ownership.md",
+  "abi_check": "decomp/metadata/windows_runtime_abi.c",
+  "runtime_profile": "file_search",
+  "bindings": [
+    "_errno",
+    "___loctotime_t",
+    "__imp__GetLastError@0",
+    "__imp__FindFirstFileA@8",
+    "__imp__FindNextFileA@8",
+    "__imp__FindClose@4",
+    "__imp__FileTimeToSystemTime@8",
+    "__imp__FileTimeToLocalFileTime@8"
+  ]
+}

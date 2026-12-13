@@ -1,0 +1,42 @@
+diff --git a/decomp/src/lisa3d.c b/decomp/src/lisa3d.c
+index a5000b6ef23cb950c1bf7d886b3ee082463439e2..04a62987b456454e0e97ec9b359d463dde8e474f 100644
+--- a/decomp/src/lisa3d.c
++++ b/decomp/src/lisa3d.c
+@@ -10752,33 +10752,18 @@ batch_visible:
+                 mean = g_lisaSceneMeanDepth;
+                 z0 = ((volatile int32_t *)v)[first_word + 2u];
+                 blend_steps = LISA_SCENE_SUB(720, depth);
+-                __asm fild blend_steps
+                 blend_delta = LISA_SCENE_SUB(z0, mean);
+-                __asm {
+-                    fmul g_lisaSceneDepthBlendStep
+-                    fild blend_delta
+-                    fxch st(1)
+-                    fstp g_lisaSceneDepthBlend
+-                    fmul g_lisaSceneDepthBlend
+-                }
+-                a = (int32_t)_ftol();
++                g_lisaSceneDepthBlend = (float)((double)blend_steps * g_lisaSceneDepthBlendStep);
++                a = (int32_t)((double)blend_delta * g_lisaSceneDepthBlend);
+                 mean = g_lisaSceneMeanDepth;
+                 packet[4] = (uint32_t)LISA_SCENE_ADD(a, mean);
+                 blend_delta = LISA_SCENE_SUB(z1, mean);
+-                __asm {
+-                    fild blend_delta
+-                    fmul g_lisaSceneDepthBlend
+-                }
+-                a = (int32_t)_ftol();
++                a = (int32_t)((double)blend_delta * g_lisaSceneDepthBlend);
+                 mean = g_lisaSceneMeanDepth;
+                 packet[7] = (uint32_t)LISA_SCENE_ADD(a, mean);
+                 g_lisaSceneThirdDepth = z2;
+                 blend_delta = LISA_SCENE_SUB(z2, mean);
+-                __asm {
+-                    fild blend_delta
+-                    fmul g_lisaSceneDepthBlend
+-                }
+-                a = (int32_t)_ftol();
++                a = (int32_t)((double)blend_delta * g_lisaSceneDepthBlend);
+                 mean = g_lisaSceneMeanDepth;
+                 packet[10] = (uint32_t)LISA_SCENE_ADD(a, mean);
+             }

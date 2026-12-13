@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "target_sha256": "7665e4e736bfd6c90790cedbb27e2de7e98a167374eb77933533c54ef0dc8782",
+  "section": ".data",
+  "alignment": 2,
+  "element_bytes": 2,
+  "region_rva": 736478,
+  "end_rva": 736488,
+  "region_bytes": 10,
+  "anchor": "_Ignition_LisaFlatTailState",
+  "aliases": {
+    "_g_lisaFlatLineSteps": {
+      "rva": 736478,
+      "bytes": 6,
+      "operand_rva": 333825,
+      "evidence": "docs/ghidra/windows_lisa_attribute_lines.md",
+      "declaration": {
+        "source": "decomp/src/lisa3d.c",
+        "text": "extern volatile LisaRasterFlatLineSteps g_lisaFlatLineSteps;"
+      }
+    },
+    "_g_lisaRasterizerWorkspaceAllocated": {
+      "rva": 736484,
+      "bytes": 4,
+      "operand_rva": 327456,
+      "evidence": "docs/ghidra/windows_lisa_vc42_references.md",
+      "declaration": {
+        "source": "decomp/src/lisa3d.c",
+        "text": "extern int32_t volatile g_lisaRasterizerWorkspaceAllocated;"
+      }
+    }
+  }
+}

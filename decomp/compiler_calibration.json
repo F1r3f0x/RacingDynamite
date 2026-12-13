@@ -1,0 +1,231 @@
+{
+  "schema_version": 1,
+  "target_sha256": "7665e4e736bfd6c90790cedbb27e2de7e98a167374eb77933533c54ef0dc8782",
+  "cases": [
+    {
+      "rva": 373232,
+      "symbol": "Mem_InitHandles",
+      "source": "decomp/src/mem.c",
+      "family": "memory-loop",
+      "byte_size": 76,
+      "original_sha256": "bed1560d41e6ae198b393b26af425505bdae1eb3fb6f4169f6bb89267019cf8c",
+      "evidence": "docs/ghidra/windows_startup.md"
+    },
+    {
+      "rva": 373168,
+      "symbol": "Mem_NextHandleId",
+      "source": "decomp/src/mem.c",
+      "family": "integer-wrap",
+      "byte_size": 58,
+      "original_sha256": "696ce4a075f495b91bd79ce9fe531b4c474b66540d3935dcc8e5a45c74d6d139",
+      "evidence": "docs/ghidra/windows_handles.md"
+    },
+    {
+      "rva": 372096,
+      "symbol": "Mem_CreatePool",
+      "source": "decomp/src/mem.c",
+      "family": "allocator-branch",
+      "byte_size": 132,
+      "original_sha256": "8beca914f2291a89e320f0ad75559b562a336f5a0c020f9553de979bba923743",
+      "evidence": "docs/ghidra/windows_file_pool_matching.md"
+    },
+    {
+      "rva": 357936,
+      "symbol": "File_GetSize",
+      "source": "decomp/src/file.c",
+      "family": "file-calls",
+      "byte_size": 47,
+      "original_sha256": "74b545b88eaa717b908b4d812074e28954eb30ea5fc0560f0810492515a5d19f",
+      "evidence": "docs/ghidra/windows_menu_script_player.md"
+    },
+    {
+      "rva": 357984,
+      "symbol": "File_Delete",
+      "source": "decomp/src/file.c",
+      "family": "file-api",
+      "byte_size": 29,
+      "original_sha256": "7a324bda9cd9f86a686b08160312656cb19f298c4304a56dba1b0e6cdd5c8db5",
+      "evidence": "docs/ghidra/windows_file_delete.md"
+    },
+    {
+      "rva": 357536,
+      "symbol": "File_LoadToMemory",
+      "source": "decomp/src/file.c",
+      "family": "file-lifetime",
+      "byte_size": 230,
+      "original_sha256": "2a23d52a4c2588198a7749db30e5de8c2f5ecd150a65f5940dbc2a1a5db87ec3",
+      "evidence": "docs/ghidra/windows_file_load.md"
+    },
+    {
+      "rva": 416256,
+      "symbol": "Vec3d_CrossProduct",
+      "source": "decomp/src/vector_math.c",
+      "family": "x87-vector",
+      "byte_size": 59,
+      "original_sha256": "4e8c4eb3784a530c713344a6440ae7ea3bb8356601bf8a7e55cab0c1ef2ebf1b",
+      "evidence": "docs/ghidra/windows_math3d_vectors.md"
+    },
+    {
+      "rva": 416448,
+      "symbol": "Vec3d_Normalize",
+      "source": "decomp/src/vector_math.c",
+      "family": "x87-division",
+      "byte_size": 53,
+      "original_sha256": "002248f6269ea8a9c471a3e25da6ddd0329bf247db4a5d4cd289d254925b5d46",
+      "evidence": "docs/ghidra/windows_memory_vector_matching.md"
+    },
+    {
+      "rva": 416544,
+      "symbol": "Vec3d_ScaleMul",
+      "source": "decomp/src/vector_math.c",
+      "family": "x87-scale",
+      "byte_size": 29,
+      "original_sha256": "841792ca8012ed9b2cf4399335d0e0a3bec57c079f62fed088561b6f22e8c2c1",
+      "evidence": "docs/ghidra/windows_math3d_vectors.md"
+    },
+    {
+      "rva": 287104,
+      "symbol": "Random_GetUnitFloat",
+      "source": "decomp/src/random.c",
+      "family": "integer-to-x87",
+      "byte_size": 76,
+      "original_sha256": "c9d0177e83f8ba3b70155b6074d61227eb8417834e0bebc57e3c415a2c86c7cd",
+      "evidence": "docs/ghidra/windows_normalized_random_matching.md"
+    },
+    {
+      "rva": 219360,
+      "symbol": "sub_004358E0",
+      "source": "decomp/src/race_easing.c",
+      "family": "table-ftol",
+      "byte_size": 43,
+      "original_sha256": "1054890c6ecb020656d2abfe845e453fd66ed8585dad9a67210acbe09b74ef27",
+      "evidence": "docs/ghidra/windows_race_easing_lookup.md"
+    },
+    {
+      "rva": 99584,
+      "symbol": "Game_SetDisplayResolution",
+      "source": "decomp/src/platform.c",
+      "family": "live-mode-branches",
+      "byte_size": 264,
+      "original_sha256": "05ccdce1ab95ccd4e48f82057c42c55fae6f17d53a37048141670bea07e93187",
+      "evidence": "docs/ghidra/windows_platform_resolution.md"
+    },
+    {
+      "rva": 417840,
+      "symbol": "Audio_BuildMixerVolumeTable",
+      "source": "decomp/src/audio.c",
+      "family": "live-argument-integer-table",
+      "byte_size": 106,
+      "original_sha256": "5589f3fb22052fdad03ad9befd7f15906ddb46687032ced6387f6a0362d3b61c",
+      "evidence": "docs/ghidra/windows_audio_cpp_volatile_parameter.md"
+    },
+    {
+      "rva": 400016,
+      "symbol": "Gfx_LoadMeshFile",
+      "source": "decomp/src/graphics_resources.c",
+      "family": "aggregate-return-file-dispatch",
+      "byte_size": 260,
+      "original_sha256": "4f7cc8af661ce6c814ae6cc476e44bb6fc94b06d46e0eeed7b164106460f0fb1",
+      "evidence": "docs/ghidra/windows_mesh_file_c_recovery.md"
+    },
+    {
+      "rva": 353392,
+      "symbol": "Font_Unload",
+      "source": "decomp/src/font.c",
+      "family": "live-glyph-release",
+      "byte_size": 88,
+      "original_sha256": "d398726038e727ae65ae4041981d9970b581fa2078b75d4e946c1dc0147a4009",
+      "evidence": "docs/ghidra/windows_font_release_c_recovery.md"
+    },
+    {
+      "rva": 428976,
+      "symbol": "ChunkInput_Leave",
+      "source": "decomp/src/chunk_input.c",
+      "family": "live-linked-tail-release",
+      "byte_size": 73,
+      "original_sha256": "8ebb3af1046dcd626bea17297b66be29b85cd010f5c402e017877a375cb6e79f",
+      "evidence": "docs/ghidra/windows_chunk_leave_c_recovery.md"
+    },
+    {
+      "rva": 287536,
+      "symbol": "Math_NormalizeAngleRadians",
+      "source": "decomp/src/scalar_math.c",
+      "family": "extended-x87-angle-accumulator",
+      "byte_size": 93,
+      "original_sha256": "9128cd5fe1e206f6c46d383539a2937a9a8de90ced8a94e33e147583576ad83e",
+      "evidence": "docs/ghidra/windows_scalar_c_recovery.md"
+    },
+    {
+      "rva": 287632,
+      "symbol": "Math_WrapRange",
+      "source": "decomp/src/scalar_math.c",
+      "family": "unordered-x87-range-accumulator",
+      "byte_size": 113,
+      "original_sha256": "ed8a35d7e7a37ebc74cb672c06c30d71549ced0825e3e1f7721c2c9d21a8b578",
+      "evidence": "docs/ghidra/windows_scalar_c_recovery.md"
+    },
+    {
+      "rva": 256448,
+      "symbol": "Race_DrawTelemetryOverlay",
+      "source": "decomp/src/race.c",
+      "family": "shared-pointer-x87-varargs",
+      "byte_size": 679,
+      "original_sha256": "01404e8ed75009fa87afc4f5b7c35d0952533db46d72ab506bce7759ccdf53a9",
+      "evidence": "docs/ghidra/windows_race_telemetry.md"
+    },
+    {
+      "rva": 65440,
+      "symbol": "Menu_SignDouble",
+      "source": "decomp/src/menu.c",
+      "family": "unordered-x87-integer-sign",
+      "byte_size": 55,
+      "original_sha256": "f207a579298cd7cd8a712c6c8bf56d9e9802069fc4e23790d792ad8e8b5c36e3",
+      "evidence": "docs/ghidra/windows_menu_sign_double.md"
+    },
+    {
+      "rva": 390640,
+      "symbol": "Gfx_FreeTrackedBytes",
+      "source": "decomp/src/graphics_table_walk.cpp",
+      "family": "tracked-release-cpp",
+      "byte_size": 79,
+      "original_sha256": "c4499469be60139e28e93a4ac0b5ecc0dd76c22e521d6dffd7232229aff1b441",
+      "evidence": "docs/ghidra/windows_graphics_table_walk_cpp.md"
+    },
+    {
+      "rva": 391024,
+      "symbol": "Gfx_NextOccupiedResourceId",
+      "source": "decomp/src/graphics_table_walk.cpp",
+      "family": "signed-table-scan-cpp",
+      "byte_size": 61,
+      "original_sha256": "d43565404569f7dacaeea3e9623f4bb27856f8afe9dc3cd0fcb47cb39200c053",
+      "evidence": "docs/ghidra/windows_graphics_table_walk_cpp.md"
+    },
+    {
+      "rva": 75056,
+      "symbol": "Game_PostClose",
+      "source": "decomp/src/platform.c",
+      "family": "win32-volatile-call",
+      "byte_size": 21,
+      "original_sha256": "a4273cc806e5f6887cc388279cff7dd3c3d31bda16354480f1552d4b351d5939",
+      "evidence": "docs/ghidra/windows_platform_post_close_matching.md"
+    },
+    {
+      "rva": 99520,
+      "symbol": "Game_InitState",
+      "source": "decomp/src/platform.c",
+      "family": "volatile-state-word-loop",
+      "byte_size": 60,
+      "original_sha256": "e1dc62b410b9864791e22d06c66fcc1bfed21de5c207ef533f2ab615c09b517f",
+      "evidence": "docs/ghidra/windows_platform_init_state_matching.md"
+    },
+    {
+      "rva": 370448,
+      "symbol": "Network_DialogFreeListItems",
+      "source": "decomp/src/network.c",
+      "family": "win32-two-list-handle-release",
+      "byte_size": 131,
+      "original_sha256": "ed5b55a568921e39e52088c63be15b68c8cc69c343cb78945f3f5bd1031cc15a",
+      "evidence": "docs/ghidra/windows_network_dialog_lists_matching.md"
+    }
+  ]
+}

@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "library": "lib/LIBC.LIB",
+  "library_sha256": "2605dee35360600b9794f14138d44d2a89aab5d7346d7694a6dac3ecde574370",
+  "member_sha256": "334e2bdfcb379f4166d6cfd8082573837088f1cb1e8f187010e128e477aeccd1",
+  "source_file": "rand.c",
+  "functions": [
+    {
+      "symbol": "Crt_SeedRandom",
+      "coff_symbol": "_srand",
+      "rva": 431312,
+      "byte_size": 10,
+      "abi": "cdecl void(uint32 seed)"
+    },
+    {
+      "symbol": "Crt_Random",
+      "coff_symbol": "_rand",
+      "rva": 431328,
+      "byte_size": 42,
+      "abi": "cdecl int32(void)"
+    }
+  ],
+  "data": [
+    {
+      "coff_symbol": "_holdrand$S191",
+      "va": 4960396,
+      "uint32": [
+        1
+      ]
+    }
+  ],
+  "evidence": "docs/ghidra/windows_vendor_random_ownership.md"
+}

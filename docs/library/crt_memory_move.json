@@ -1,0 +1,19 @@
+{
+  "schema_version": 3,
+  "library": "lib/LIBC.LIB",
+  "library_sha256": "2605dee35360600b9794f14138d44d2a89aab5d7346d7694a6dac3ecde574370",
+  "member_sha256": "465bdbae9c7f23bd880801bc981e27e04475d1b9953757e351cbcff7c9c787d0",
+  "source_file": "intel\\memmove.asm",
+  "functions": [
+    {
+      "symbol": "memmove",
+      "coff_symbol": "_memmove",
+      "rva": 466416,
+      "byte_size": 334,
+      "abi": "cdecl void* (void*, const void*, size_t); incoming EDX controls original backward unaligned prefix; DF clear on normal return"
+    }
+  ],
+  "data": [],
+  "evidence": "docs/ghidra/windows_vendor_memmove_ownership.md",
+  "abi_check": "decomp/metadata/windows_runtime_abi.c"
+}
