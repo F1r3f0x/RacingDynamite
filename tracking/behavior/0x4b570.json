@@ -20,9 +20,10 @@
     "Caller fixture and emulated callee-saved registers/stack/x87 state, rather than a historical game caller"
   ],
   "fixtures": {
-    "tests/lisa_depth/run.py": "b094f1ccf4b00afbdec992b869a49ff52b2e8700e6be70828098413dee20a7cf",
+    "tests/lisa_depth/run.py": "fbafea4fc129d71902ad059571da7be1c72c438b3d7b457e34f5f75781d81dd0",
     "tests/lisa_depth/contract.py": "3c306e47fac696780322c4725b97d2cbff4c1257869c3bf17952a285903920be",
-    "tests/lisa_depth/caller.c": "7836552b733ca89f45427831340b32e985480d40c75959fe61e2e0b552d41db6"
+    "tests/lisa_depth/caller.c": "7836552b733ca89f45427831340b32e985480d40c75959fe61e2e0b552d41db6",
+    "tools/lisa_port_contract.py": "1bbc71fd0ecb297536e5cfcddc3a461384e563c0924f27e7cf099c3c15661685"
   },
   "review": {
     "commit": "b870c6e590750656b6c3821d7e0e2f11b1cb510f",

@@ -6,7 +6,7 @@ def masked(text):
     return re.sub(r'/\*.*?\*/|//[^\n]*|"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'',
                   lambda m: ''.join('\n' if c == '\n' else ' ' for c in m[0]), text, flags=re.S)
 
-def definitions(text):
+def definitions(text, *, include_offsets=False):
     clean = masked(text)
     pattern = (r'(?m)^[ \t]*(?:__declspec\s*\([^()]*\)\s*)*'
                r'(?:[A-Za-z_]\w*[ \t\n*]+)+([A-Za-z_]\w*)[ \t]*\([^;{}]*\)[ \t\n]*\{')
@@ -31,6 +31,8 @@ def definitions(text):
         result.append({'symbol': name, 'line': text.count('\n', 0, m.start())+1,
                        'body': body, 'stub_candidate': stub,
                        'declaration': ' '.join(attributes)+' '+m[0]})
+        if include_offsets:
+            result[-1]['body_span'] = (m.end(), end-1)
         # MSVC native SEH filters can be register-frame entries inside a C function.
         if '@nested' in text and '@nested' in text[m.end():end-1]:
             for entry in re.finditer(r'(?m)^([A-Za-z_]\w*):\s*__asm\s*\{([^{}]+)\}', body):

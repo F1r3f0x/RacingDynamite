@@ -60,8 +60,8 @@ def staged(root):
 
 
 def verify(tree, mode, repo):
-    from port_behavior import (compiled_language, cpp_owners, pending_ports, records, replay as replay_contract,
-                               require_promotion, verify_review)
+    from port_behavior import (compiled_language, cpp_owners, pending_ports, records, replay_contracts,
+                               require_promotion, sha, verify_review)
     from matching_build import toolchain
     from port_check import check
     from workflow import (check_imports, check_production_report, enforce, protected)
@@ -148,9 +148,11 @@ def verify(tree, mode, repo):
         if mode == 'import' or subprocess.run(
                 ['git','diff','--quiet','HEAD',tree,'--',path], cwd=repo).returncode:
             verify_review(repo, record, meta['original_sha256'])
-    proofs = [replay_contract(ROOT, record, manifest, result) for record in accepted.values()]
+    proofs = replay_contracts(ROOT, accepted, manifest, result)
     pending = pending_ports(baseline, report['functions'], accepted, current_cpp)
-    receipt = dict(tree=tree,proof=str(ROOT),production_link=str(result),states=data['summary']['matching_states'],snapshot=data['snapshot_id'],
+    comparison = manifest.with_name('comparison.json')
+    receipt = dict(comparison=dict(path=comparison.relative_to(ROOT).as_posix(), sha256=sha(comparison)),
+                   tree=tree,proof=str(ROOT),production_link=str(result),states=data['summary']['matching_states'],snapshot=data['snapshot_id'],
                    byte_union=data['summary']['matched_code_bytes'],linked=linked['image_sha256'],
                    original=meta['original_sha256'],behavioral_acceptances=len(proofs),
                    behavioral_proofs=proofs,pending_behavioral_rvas=pending,cpp_migration_rvas=sorted(current_cpp))

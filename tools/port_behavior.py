@@ -26,11 +26,11 @@ class Contract:
 CONTRACTS = {
     'lisa-depth-buckets-v1': Contract(
         0x4B570, '_Lisa_FlattenDepthBuckets', 'tests/lisa_depth/run.py',
-        ('tests/lisa_depth/contract.py', 'tests/lisa_depth/caller.c'),
+        ('tests/lisa_depth/contract.py', 'tests/lisa_depth/caller.c', 'tools/lisa_port_contract.py'),
         Path('build/lisa-depth-contract'), 42),
     'lisa-textured-batch-v1': Contract(
         0x4BB90, '_Lisa_EmitTexturedPolygonBatch', 'tests/lisa_batch/run.py',
-        ('tests/lisa_batch/contract.py', 'tests/lisa_batch/caller.c'),
+        ('tests/lisa_batch/contract.py', 'tests/lisa_batch/caller.c', 'tools/lisa_port_contract.py'),
         Path('build/lisa-batch-contract'), 42),
 }
 
@@ -150,14 +150,41 @@ def compiled_language(root, owner, manifest_path, manifest, compiler, config):
     return 'C' if mode == '/TC' else 'C++'
 
 
-def replay(root, record, manifest, link_report):
+def build_contract_owner(root, owner):
+    """Build and compare the entire owner once in this qualification's fresh checkout."""
+    from matching_build import build
+    from verify_matching import run
+    from workflow import enforce, protected
+
+    rvas = {r for r, row in tracked_functions(root).items() if row['source_path'] == owner}
+    if not rvas:
+        raise ValueError('No reconstructed functions in ' + owner)
+    manifest = build(root, [owner])
+    report = run(root, sorted(rvas), manifest, False)
+    enforce(report, rvas & protected(root, None))
+    return manifest
+
+
+def replay_contracts(root, accepted, production_manifest, link_report):
+    manifests = {}
+    proofs = []
+    for record in accepted.values():
+        owner = record['owner']
+        if owner not in manifests:
+            manifests[owner] = build_contract_owner(root, owner)
+        proofs.append(replay(root, record, production_manifest, link_report, manifests[owner]))
+    return proofs
+
+
+def replay(root, record, manifest, link_report, owner_manifest):
     from matching_core import Coff
     from matching_build import toolchain
 
     contract = CONTRACTS[record['contract']]
     directory = root/contract.evidence_dir
     previous = set(directory.glob('*/result.json'))
-    subprocess.run([sys.executable, contract.runner, '--production-link', str(link_report)], cwd=root, check=True)
+    subprocess.run([sys.executable, contract.runner, '--production-link', str(link_report),
+                    '--owner-manifest', str(owner_manifest)], cwd=root, check=True)
     evidence_path, = set(directory.glob('*/result.json')) - previous
     evidence = json.loads(evidence_path.read_bytes())
     target = json.loads((root/'decomp/target.json').read_bytes())['sha256'].lower()
@@ -175,6 +202,8 @@ def replay(root, record, manifest, link_report):
             raise ValueError('Owner object differs from build manifest')
         return Coff(obj.read_bytes()).function(contract.coff_symbol)
     candidate = root/evidence['candidate_comparison']['manifest']
+    if candidate != owner_manifest or candidate == manifest:
+        raise ValueError('Replay did not use the fresh independent owner manifest')
     if body(manifest) != body(candidate):
         raise ValueError('Production instructions or relocations differ from the tested callback')
     return dict(rva=record['rva'], result=evidence_path.relative_to(root).as_posix(),
@@ -193,6 +222,10 @@ def pending_ports(baseline, functions, accepted, remaining_cpp):
 def require_promotion(receipt, tree, accepted):
     if receipt['tree'] != tree or receipt['pending_behavioral_rvas']:
         raise ValueError('Tree lacks complete behavioral qualification')
+    verify_behavioral_proofs(receipt, accepted)
+
+
+def verify_behavioral_proofs(receipt, accepted):
     proofs = receipt['behavioral_proofs']
     if (sorted(p['rva'] for p in proofs) != sorted(accepted)
             or receipt['behavioral_acceptances'] != len(accepted)):
