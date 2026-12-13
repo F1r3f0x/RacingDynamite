@@ -3,6 +3,7 @@ from collections import Counter
 import json
 from pathlib import Path
 import sqlite3
+from contextlib import closing
 import subprocess
 from port_records import ROOT, populate, read_rows, validate
 from port_handoff import recover
@@ -41,7 +42,7 @@ def check_files(root, names):
 
 def check(root, names):
     total = check_files(root, names)
-    with sqlite3.connect(':memory:') as conn:
+    with closing(sqlite3.connect(':memory:')) as conn, conn:
         populate(root, conn)
         validate(root, conn)
     data = read_rows(root/'tracking/baseline.jsonl')

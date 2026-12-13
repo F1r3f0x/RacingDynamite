@@ -2,6 +2,7 @@ import json
 from pathlib import Path
 import shutil
 import sqlite3
+from contextlib import closing
 import sys
 import tempfile
 import unittest
@@ -24,17 +25,17 @@ class MigrationTests(unittest.TestCase):
 
     def test_bootstrap_twice_preserves_local_history(self):
         bootstrap(self.root)
-        with sqlite3.connect(self.root/'database/decomp.db') as c:
+        with closing(sqlite3.connect(self.root/'database/decomp.db')) as c, c:
             c.execute("INSERT INTO matching_runs VALUES (1,'test','{}')")
         bootstrap(self.root)
-        with sqlite3.connect(self.root/'database/decomp.db') as c:
+        with closing(sqlite3.connect(self.root/'database/decomp.db')) as c, c:
             self.assertEqual(c.execute('SELECT count(*) FROM matching_runs').fetchone()[0],1)
 
     def test_missing_disjoint_range(self):
         path = self.root/'tracking/records/function_ranges.jsonl'
         lines = path.read_bytes().splitlines(keepends=True)
         path.write_bytes(b''.join(lines[:-1]))
-        with self.assertRaises(ValueError), sqlite3.connect(':memory:') as c:
+        with self.assertRaises(ValueError), closing(sqlite3.connect(':memory:')) as c:
             populate(self.root,c)
             validate(self.root,c)
 

@@ -2,6 +2,8 @@
 import json
 from pathlib import Path
 import sqlite3
+import shutil
+import hashlib
 import subprocess
 import sys
 import tempfile
@@ -9,6 +11,7 @@ import unittest
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
+from port_records import export, write_rows
 import experiment_review as review
 from matching_core import sha
 from test_matching import coff
@@ -31,15 +34,21 @@ class OwnershipMoveTests(unittest.TestCase):
         self.put('database/decomp.db', b'')
         self.db = sqlite3.connect(self.root/'database/decomp.db')
         self.addCleanup(self.db.close)
+        schema = Path(__file__).resolve().parents[1]/'database/schema.sql'
+        self.put('database/schema.sql',schema.read_bytes())
+        self.db.executescript(schema.read_text())
         self.db.executescript("""
-            CREATE TABLE modules(id, name, source_path);
             INSERT INTO modules VALUES (1,'race.c','decomp/src/race.c'), (2,'track_placements.c','decomp/src/track_placements.c');
-            CREATE TABLE metadata(key,value);
             INSERT INTO metadata VALUES ('schema_version','3'),('target_sha256','abc');
-            CREATE TABLE function_ranges(function_id,ordinal,rva,byte_size);
-            CREATE TABLE location(source_path);
-            INSERT INTO location VALUES ('decomp/src/race.c');
         """)
+        for number,symbol,module,path in ((self.root_rva,'test',1,self.old),(0x20090,'other',2,self.new)):
+            self.db.execute('INSERT INTO functions(rva,byte_size,symbol_name,module_id,source_path,extent_origin) '
+                            'VALUES (?,6,?,?,?,?)',(number,symbol,module,path,'test fixture'))
+        self.db.commit()
+        baseline = self.root/'tracking/baseline.jsonl'
+        write_rows(baseline,[dict(rva=r,ranges=[dict(rva=r,byte_size=6)]) for r in (self.root_rva,0x20090)])
+        self.put('tracking/import.json',dict(baseline_sha256=hashlib.sha256(baseline.read_bytes()).hexdigest(),
+                                             states={'different':1,'relocation_match':1}))
         self.put(self.old, b'original owner'); self.put(self.new, b'destination')
         self.fn = dict(rva=self.root_rva, symbol_name='test', analysis_stage='reconstructed',
                        module_id=1, source_path=self.old, code_ranges=[dict(rva=self.root_rva,byte_size=6)])
@@ -62,7 +71,11 @@ class OwnershipMoveTests(unittest.TestCase):
         p.write_bytes(data if isinstance(data,bytes) else json.dumps(data).encode())
 
     def freeze(self,ref):
-        self.git('add','--','database','decomp')
+        records = self.root/'tracking/records'
+        if records.exists():
+            shutil.rmtree(records)
+        export(self.db,records)
+        self.git('add','--','database/schema.sql','tracking','decomp')
         tree=self.git('write-tree')
         self.git('update-ref',ref,tree,'0'*40)
         return ref
@@ -99,7 +112,7 @@ class OwnershipMoveTests(unittest.TestCase):
     def test_exact_move_and_complete_owner_regression(self):
         self.prepare()
         self.rows=review.moved_inventory(self.root,self.rows,self.spec['ownership_moves'])
-        self.db.execute('UPDATE location SET source_path=?',(self.new,));self.db.commit()
+        self.db.execute('UPDATE functions SET source_path=?,module_id=2 WHERE rva=?',(self.new,self.root_rva));self.db.commit()
         self.put(self.old,b'changed source');self.put(self.new,b'changed destination')
         ref=self.freeze('refs/candidates/moved')
         obj=coff()

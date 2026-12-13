@@ -134,7 +134,17 @@ def protected(root, revision='HEAD', *, source_forms=False):
             if row['form'] not in ('c','hybrid','assembly') or row['rva'] in required:
                 raise ValueError('Duplicate or invalid incremental qualification')
             required[row['rva']] = row['form']
-    return (set(required), {r: {'form': form} for r, form in required.items()}) if source_forms else set(required)
+    if not source_forms:
+        return set(required)
+    forms = {r: {'form': form} for r, form in required.items()}
+    if revision is not None:
+        from source_forms import revision_forms, enforce_c_first
+        names = git(root,'ls-tree','-r','--name-only',revision,'--','tracking/records/functions').decode().splitlines()
+        tracked = [json.loads(line) for name in names for line in record(name).splitlines()]
+        actual = revision_forms(root,revision,[f for f in tracked if f['rva'] in required])
+        enforce_c_first(forms,actual)
+        forms = actual
+    return set(required), forms
 
 
 def enforce(report, required, *, runtime_provided=()):

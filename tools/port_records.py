@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import sqlite3
+from contextlib import closing
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -92,15 +93,14 @@ def validate(root, conn):
 def bootstrap(root):
     path = root / 'database/decomp.db'
     if path.exists():
-        with sqlite3.connect(path.resolve().as_uri() + '?mode=ro', uri=True) as conn:
+        with closing(sqlite3.connect(path.resolve().as_uri() + '?mode=ro', uri=True)) as conn, conn:
             validate(root, conn)
         return
     with tempfile.TemporaryDirectory(dir=path.parent) as temp:
         staged = Path(temp) / 'new.db'
-        with sqlite3.connect(staged) as conn:
+        with closing(sqlite3.connect(staged)) as conn, conn:
             populate(root, conn)
             validate(root, conn)
-        conn.close()
         # A concurrent initializer must never replace an existing local proof database.
         try:
             os.link(staged, path)
@@ -118,12 +118,12 @@ def main():
     if args.action == 'export':
         if not args.from_db or not args.to or args.to.exists():
             p.error('export requires --from-db and a new --to directory')
-        with sqlite3.connect(args.from_db.resolve().as_uri() + '?mode=ro', uri=True) as conn:
+        with closing(sqlite3.connect(args.from_db.resolve().as_uri() + '?mode=ro', uri=True)) as conn, conn:
             export(conn, args.to)
     elif args.action == 'bootstrap':
         bootstrap(args.root)
     else:
-        with sqlite3.connect(':memory:') as conn:
+        with closing(sqlite3.connect(':memory:')) as conn, conn:
             populate(args.root, conn)
             validate(args.root, conn)
 
