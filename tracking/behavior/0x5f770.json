@@ -1,0 +1,42 @@
+{
+  "rva": 391024,
+  "symbol": "Gfx_NextOccupiedResourceId",
+  "owner": "decomp/src/graphics_table_walk.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "gfx-table-next-v1",
+  "scope": "Cached signed-capacity traversal after current, nonzero raw-word predicate, guarded capacity/records/slot read order, return value, unchanged storage and cdecl ABI. Native exhaustive eight-slot occupancy patterns and four real production wrappers.",
+  "exclusions": [
+    "Concurrent/MMIO mutation, arbitrary private-stack/code aliases and exception register/unwind context",
+    "Actual heap corruption/exhaustion, native crashes and whole resource loading/display/gameplay",
+    "Free-service callback mutations and canonical-control aliases are model-only fixtures"
+  ],
+  "assumptions": [
+    "Initialized ordinary 32-bit x86 RAM and readable incoming argument words; explicit guarded/fault fixtures are identified",
+    "Pinned VC4.2 /TC complete C owner and unchanged ordinary cdecl interfaces/data layout",
+    "Model free leaves fixture memory mapped and applies only declared writes; native uses real production dependencies and CRT"
+  ],
+  "fixtures": {
+    "tests/gfx_table_walk/run_next.py": "765739b0f102f565e6e2f0ddfa6bc9908b36d4d2ad0324baf9805148ac0486ba",
+    "tests/gfx_table_walk/run.py": "7341710d43581579921491dc59574e3e0fd104b6e1d8c65ad1cd4a29ea3073ab",
+    "tests/gfx_table_walk/contract.py": "df33cc2e98d6ace50b80e750769f069dea4e9957645063213837ba578fca114c",
+    "tests/gfx_table_walk/caller.c": "4deac4ce7f0ee4d3d71eafcb97b585d5acba68895b1f706dc000938c0f234977",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
+  },
+  "review": {
+    "commit": "2c45b85943da2c85bb1d1b2677e7a182d10d10f0",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-gfx-table-walk-20261213/c-owner-clean",
+    "result": "build/gfx-table-next-contract/71a2ef89bc2e48de9fcc3f87de812205/result.json",
+    "result_sha256": "212ebd4338b5ca986cbca1a8449a581bab876a58bea8f3e157cec195904258be",
+    "owner_sha256": "8b4f82dd36e36c4a7770b788903ff0b9c0ca89c5882a23be63cc925aae970985",
+    "link_report_sha256": "c922dd59c6c29d07d4d14f07a6272fdb62b43f575667707b14b63aa1397bfe53",
+    "cases_sha256": "bfac9ac081f3a618329ef7493bea894d4abaab76f4e86d8f4f7302238269db0d",
+    "cases": 209,
+    "mutation_detections": 25,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 42
+    }
+  }
+}

@@ -1,3 +1,5 @@
+> Current port: both routines compile in `graphics_table_walk.c` as C. [Behavioral contracts and coverage limits](../ports/gfx-table-walk.md) qualify the current bodies. The C++ selection and byte comparisons below describe historical work.
+
 # C++ table-walk core with a preserved C parent
 
 The current [live-input and name-order follow-up](windows_graphics_live_inputs_and_name_order.md)

@@ -1,13 +1,10 @@
 /* Table release and signed resource-table traversal.
- * C++ is the selected reconstruction frontend; historical language and
- * translation-unit boundaries remain unknown. The public ABI stays C.
+ * Compiled as C; historical language and translation-unit boundaries
+ * remain unknown. The ordinary cdecl interface is shared with the callers.
  * See docs/ghidra/windows_graphics_table_walk_cpp.md.
  */
-#ifdef __cplusplus
-extern "C" {
-#endif
 #include "geputget.h"
-extern void free(void *pointer);
+#include <stdlib.h>
 
 /* @original Gfx_FreeTrackedBytes (IGN_WIN.EXE @ 0x0045F5F0, original source unknown)
  * Clear the first matching slot before free, then read the live cursor.
@@ -60,7 +57,3 @@ int32_t Gfx_NextOccupiedResourceId(int32_t current, const volatile GfxPointerTab
     }
     return -1;
 }
-
-#ifdef __cplusplus
-}
-#endif

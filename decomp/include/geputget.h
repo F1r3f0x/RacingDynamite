@@ -57,6 +57,13 @@ typedef struct GfxPointerTable {
     int32_t capacity;
     uint32_t *records;
 } GfxPointerTable;
+/* Ordinary cdecl table operations; slot words retain raw pointer bits. */
+void Gfx_FreeTrackedBytes(void *pointer);
+int32_t Gfx_NextOccupiedResourceId(int32_t current, const volatile GfxPointerTable *control);
+int32_t Gfx_NextSecondaryResourceId(int32_t current);
+int32_t Gfx_NextLineResourceId(int32_t current);
+int32_t Gfx_NextNamedResourceId(int32_t current);
+int32_t Gfx_NextImageResourceId(int32_t current);
 void Gfx_GrowPointerTable(GfxPointerTable *control); /* VA 0x0045F560; EAX discarded */
 
 /* Independent native initialization views. Pair-control prefix meanings remain

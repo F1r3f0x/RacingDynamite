@@ -8,6 +8,8 @@ The Windows renderer groups draw commands by depth. `Lisa_EmitTexturedPolygonBat
 
 Image and geometry loaders share `Gfx_AppendResourceId` (RVA `0x636B0`) to grow caller-owned ID arrays. The Windows contract preserves growth in 50-word steps, forward copy, publication after freeing old storage and the final store-before-increment order, including tested aliases and unchecked failures. [Resource ID-array observations and limits](../ports/gfx-id-list.md)
 
+The graphics pointer-table iterator (`0x5F770`) searches after the current ID against a cached signed limit. The tracked release routine (`0x5F5F0`) clears the first matching slot before raw free, then observes the live cursor. Their C contracts preserve the original guarded reads, duplicate behavior and tested effects. [Pointer-table operations and coverage limits](../ports/gfx-table-walk.md)
+
 The sections below describe the broader engine from earlier reconstruction work. The Windows tests above cover packet production and ordering.
 
 ## 1. Overview

@@ -1177,8 +1177,8 @@
         "Owns both mesh dispatchers, the four packed filename extensions and file-buffer lifetime across the four supported formats.",
         "Owns the scene draw coordinator and per-triangle lightmap bake with shared renderer scratch, palette acquisition and resource replacement.",
         "Recover complete260-byte Gfx_LoadMeshFile61A90 in ordinary C, with automatic64-byte frame and hidden20-byte result temporary, preserving uninitialized count/input words and all four format comparisons. Place its complete definition before lightmap baking in the existing owner to recover native filename SIB ordering. Preserve all98 accepted sibling matches, all initialized/zero storage and existing assertions. Three matched functions only rename section-local COFF labels; unchanged already-different baker63CD0 now emits3271 versus3760 original bytes and remains unfinished. No aliases/profile/ABI changes; C++ and source-boundary controls are unadopted, historical language unknown. See windows_mesh_file_c_recovery.md.",
-        "Tracked release5F5F0 and generic signed enumeration5F770 now compile in graphics_table_walk.cpp with verified C linkage. Four table-specific C wrappers and all physical storage stay in their established owners. Explicit projection float snapshot and live triangle-counter declaration order preserve every remaining parent instruction/data/frame tuple; historical language/boundaries unknown. See windows_graphics_table_walk_cpp.md.",
-        "The four19-byte enumeration wrappers now see the real int32/const-volatile-table iterator prototype from the C++ core. Optional parameter names are omitted to retain all103 parent code/reference tuples, including the original mesh SIB encoding. Explicit extern on the existing40-byte const-volatile lightmap view preserves its public C ABI in the C++ frontend, including original values and the zero cell at+4. Source-only controls retain production header paths. C remains selected: the unchanged-source CPP control compiles and retains non-code/public storage but regresses six protected functions, including the allocator. Existing hybrid/assembly bodies, all frames/layout assertions, values, profiles, correspondences and prior25 calibration cases stay protected. Historical language/boundaries remain unknown. See windows_graphics_table_walk_cpp.md."
+        "Historical byte-matching note: Tracked release5F5F0 and generic signed enumeration5F770 now compile in graphics_table_walk.cpp with verified C linkage. Four table-specific C wrappers and all physical storage stay in their established owners. Explicit projection float snapshot and live triangle-counter declaration order preserve every remaining parent instruction/data/frame tuple; historical language/boundaries unknown. See windows_graphics_table_walk_cpp.md.",
+        "Historical byte-matching note: The four19-byte enumeration wrappers now see the real int32/const-volatile-table iterator prototype from the C++ core. Optional parameter names are omitted to retain all103 parent code/reference tuples, including the original mesh SIB encoding. Explicit extern on the existing40-byte const-volatile lightmap view preserves its public C ABI in the C++ frontend, including original values and the zero cell at+4. Source-only controls retain production header paths. C remains selected: the unchanged-source CPP control compiles and retains non-code/public storage but regresses six protected functions, including the allocator. Existing hybrid/assembly bodies, all frames/layout assertions, values, profiles, correspondences and prior25 calibration cases stay protected. Historical language/boundaries remain unknown. See windows_graphics_table_walk_cpp.md."
       ],
       "dependencies": [
         "memory/CRT allocation",
@@ -2025,23 +2025,23 @@
       "original_source": null
     },
     "graphics_table_walk": {
-      "source": "decomp/src/graphics_table_walk.cpp",
+      "source": "decomp/src/graphics_table_walk.c",
       "header": "decomp/include/geputget.h",
       "symbol_prefixes": [
         "Gfx_FreeTrackedBytes",
         "Gfx_NextOccupiedResourceId"
       ],
-      "responsibility": "Verified tracked-table release and signed occupied-resource traversal, compiled as C++ with C linkage",
+      "responsibility": "Tracked-table release and signed occupied-resource traversal in C",
       "state": [
         "No defined runtime storage; shares canonical primitive-record control and caller-supplied pointer tables.",
-        "Complete79/61-byte source bodies retain native bounds, volatile reads, first-duplicate release and C ABI. Native source FPO rows agree with the original. Historical language and original translation unit remain unknown."
+        "Preserves live signed release bounds, first-duplicate clear before free, live cursor after free and cached signed iterator capacity. Historical language and original translation unit remain unknown."
       ],
       "dependencies": [
         "Canonical GfxPointerTable views and shared zero backing",
         "Pinned external C free",
         "Four existing table-specific C enumeration callers"
       ],
-      "placement_reason": "Reconstruction boundary for two table-walk algorithms, qualified through complete C parent/C++ core comparisons. No original filename or language claim.",
+      "placement_reason": "Existing coherent table-walker reconstruction owner converted from C++ to C. Historical comparisons remain documented in windows_graphics_table_walk_cpp.md; behavioral contracts qualify the C bodies.",
       "build_mode": "direct",
       "original_source": null
     },

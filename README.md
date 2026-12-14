@@ -2,7 +2,7 @@
 
 Racing Dynamite is a work-in-progress pure C port of the Windows version of *Ignition* (1997). The target is the original `IGN_WIN.EXE`, built for 32-bit x86. The recovered source includes assembly and C++ functions that still need porting. New ports qualify by reproducing observable behavior with pinned VC4.2. Compiler instruction choices and code sizes may differ. End-to-end gameplay verification remains open.
 
-Verified Windows routines include the Lisa3D functions that emit textured polygons and flatten depth buckets into a draw list, the loader that reads the race HUD fonts, and the resource ID-array helper used by image and geometry loaders. Each has tests against the original executable and a native caller test. [Textured polygon batch](docs/lisa_batch_port.md) · [Depth buckets](docs/ports/lisa_depth_buckets.md) · [HUD font loading](docs/ports/hud-font-loader.md) · [Resource ID arrays](docs/ports/gfx-id-list.md)
+Verified Windows routines include the Lisa3D functions that emit textured polygons and flatten depth buckets into a draw list, the loader that reads the race HUD fonts, and the resource ID-array helper used by image and geometry loaders, and pointer-table traversal and release. Each has tests against the original executable and a native caller test. [Textured polygon batch](docs/lisa_batch_port.md) · [Depth buckets](docs/ports/lisa_depth_buckets.md) · [HUD font loading](docs/ports/hud-font-loader.md) · [Resource ID arrays](docs/ports/gfx-id-list.md) · [Pointer tables](docs/ports/gfx-table-walk.md)
 
 For the game's engine, file formats and Windows reverse-engineering notes, see the [Ignition technical documentation](docs/README.md).
 

@@ -65,6 +65,6 @@
 {"id":124,"name":"lisa_palette_filters.c","source_path":"decomp/src/lisa_palette_filters.c"}
 {"id":125,"name":"race_easing.c","source_path":"decomp/src/race_easing.c"}
 {"id":126,"name":"vector_math.c","source_path":"decomp/src/vector_math.c"}
-{"id":127,"name":"graphics_table_walk.cpp","source_path":"decomp/src/graphics_table_walk.cpp"}
+{"id":127,"name":"graphics_table_walk.c","source_path":"decomp/src/graphics_table_walk.c"}
 {"id":128,"name":"network_transport.c","source_path":"decomp/src/network_transport.c"}
 {"id":129,"name":"graphics_id_list.c","source_path":"decomp/src/graphics_id_list.c"}

@@ -2376,8 +2376,6 @@ void *Gfx_AllocTrackedBytes(uint32_t size)
     }
 }
 
-int32_t Gfx_NextOccupiedResourceId(int32_t, const volatile GfxPointerTable *);
-
 /* @original Gfx_NextSecondaryResourceId (IGN_WIN.EXE @ 0x0045F6F0, original source unknown) */
 int32_t Gfx_NextSecondaryResourceId(int32_t current)
 {

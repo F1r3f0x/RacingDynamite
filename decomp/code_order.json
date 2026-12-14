@@ -3736,7 +3736,7 @@
       "byte_size": 133
     },
     {
-      "source": "decomp/src/graphics_table_walk.cpp",
+      "source": "decomp/src/graphics_table_walk.c",
       "symbol": "_Gfx_FreeTrackedBytes",
       "rva": 390640,
       "byte_size": 79
@@ -3778,7 +3778,7 @@
       "byte_size": 19
     },
     {
-      "source": "decomp/src/graphics_table_walk.cpp",
+      "source": "decomp/src/graphics_table_walk.c",
       "symbol": "_Gfx_NextOccupiedResourceId",
       "rva": 391024,
       "byte_size": 61

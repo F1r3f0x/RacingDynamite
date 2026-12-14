@@ -24,6 +24,16 @@ class Contract:
 
 # A review selects a known contract. Only the registry supplies executable paths.
 CONTRACTS = {
+    'gfx-table-next-v1': Contract(
+        0x5f770, '_Gfx_NextOccupiedResourceId', 'tests/gfx_table_walk/run_next.py',
+        ('tests/gfx_table_walk/run.py', 'tests/gfx_table_walk/contract.py',
+         'tests/gfx_table_walk/caller.c', 'tools/lisa_port_contract.py'),
+        Path('build/gfx-table-next-contract'), 42),
+    'gfx-table-free-v1': Contract(
+        0x5f5f0, '_Gfx_FreeTrackedBytes', 'tests/gfx_table_walk/run_free.py',
+        ('tests/gfx_table_walk/run.py', 'tests/gfx_table_walk/contract.py',
+         'tests/gfx_table_walk/caller.c', 'tools/lisa_port_contract.py'),
+        Path('build/gfx-table-free-contract'), 42),
     'gfx-id-list-v1': Contract(
         0x636B0, '_Gfx_AppendResourceId', 'tests/gfx_id_list/run.py',
         ('tests/gfx_id_list/contract.py', 'tests/gfx_id_list/caller.c', 'tools/lisa_port_contract.py'),

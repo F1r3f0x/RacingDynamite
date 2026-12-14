@@ -2,6 +2,8 @@
 
 Use evidence from original instructions, data, callers and ABI to write maintainable assembly-free C in complete .c owners. An evidenced assembly bridge remains unfinished porting work. Preserve lifetimes and externally observable behavior. Isolate any necessary assembly bridge and record its private interface and minimum boundary. Use the pinned compiler for compatible x86 behavior and ABI. Direct experiments toward observable differences. Record specific verdicts, regressions, partial coverage and revisit conditions separately. Follow the behavioral acceptance gates in [the workflow](workflow.md).
 
+The two graphics table walkers now have a complete C owner and separate behavioral contracts. See [the reviewed operations and limits](ports/gfx-table-walk.md). The frontend and allocation trials below remain historical evidence.
+
 ## Historical graphics table-walk trials
 
 These trials describe the archived byte-matching workflow. Both functions can now be ported through differential tests of table reads, capacity changes, traversal, return values and caller ABI. The old register-allocation revisit conditions are historical.

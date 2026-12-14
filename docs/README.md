@@ -27,6 +27,8 @@ This guide covers the engine and asset formats of *Ignition* (1997). The port ta
 | [Depth bucket flattening, RVA `0x4B570`](ports/lisa_depth_buckets.md) | The function emits packets from bucket 5999 down to zero, clears the buckets it visits and follows a link changed by a write to overlapping output. |
 | [Race HUD font loader, RVA `0x1AC40`](ports/hud-font-loader.md) | The loader reads font data, publishes handles to HUD slots and takes the observed error paths. The native fixture exercises file loading and parsing with absent glyphs. |
 | [Resource ID arrays, RVA `0x636B0`](ports/gfx-id-list.md) | Growth in 50-word steps, forward copy, old-pointer free before publication, raw-ID appends, live count changes and tested alias/wrap/fault effects. The native caller uses real allocation and free. |
+| [Occupied pointer-table traversal, RVA `0x5F770`](ports/gfx-table-walk.md) | Signed cached bound, conditional table reads, next nonzero slot and signed return. Native tests call all four production wrappers. |
+| [Tracked pointer release, RVA `0x5F5F0`](ports/gfx-table-walk.md) | First duplicate cleared before CRT free, live signed cursor update and tested faults/aliases. Native test is a representative caller; no direct game call was found. |
 
 The port tracks inherited pure C implementations and reviewed behavioral acceptances. Run `python tools/port_status.py` from the repository root for the qualified commit's counts. [All reviewed verdicts](../tracking/behavior/) · [Current workflow](workflow.md) · [Porting goal](goal_prompt.md)
 
