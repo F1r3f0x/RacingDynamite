@@ -299,97 +299,40 @@ void Menu_ClearItemGroups(void)
  * @original Menu_ClearItemGroupsAlt (IGN_WIN.EXE @ 0x00401950, menu.c)
  * @fidelity EXACT
  */
-__declspec(naked)
 void Menu_ClearItemGroupsAlt(void)
 {
-    __asm {
-        push ebx
-        mov eax, dword ptr [g_menuGroupCount]
-        push esi
-        push edi
-        push ebp
-        xor esi, esi
-        cmp eax, esi
-        je clear_alt_clear_count
-        mov eax, dword ptr [g_menuGroups]
-        cmp eax, esi
-        je clear_alt_clear_count
-        xor edi, edi
-        mov eax, dword ptr [g_menuGroupCount]
-        cmp eax, esi
-        jle clear_alt_free_group_list
-clear_alt_visit_group:
-        xor ebx, ebx
-        mov eax, dword ptr [g_menuGroups]
-        mov ecx, dword ptr [eax + esi]
-        cmp dword ptr [ecx], ebx
-        jle short clear_alt_free_coords
-        xor ebp, ebp
-clear_alt_visit_item:
-        mov eax, dword ptr [g_menuGroups]
-        mov ecx, dword ptr [eax + esi]
-        mov edx, dword ptr [ecx + 0x14]
-        cmp dword ptr [edx + ebp], 0
-        je short clear_alt_next_item
-        mov eax, dword ptr [g_menuGroups]
-        mov ecx, dword ptr [eax + esi]
-        mov edx, dword ptr [ecx + 0x14]
-        mov eax, dword ptr [edx + ebp]
-        push eax
-        call free
-        add esp, 4
-clear_alt_next_item:
-        mov eax, dword ptr [g_menuGroups]
-        add ebp, 4
-        inc ebx
-        mov ecx, dword ptr [eax + esi]
-        cmp dword ptr [ecx], ebx
-        jg short clear_alt_visit_item
-clear_alt_free_coords:
-        mov eax, dword ptr [g_menuGroups]
-        mov ecx, dword ptr [eax + esi]
-        mov eax, dword ptr [ecx + 0xc]
-        test eax, eax
-        je short clear_alt_free_layers
-        push eax
-        call free
-        add esp, 4
-clear_alt_free_layers:
-        mov eax, dword ptr [g_menuGroups]
-        mov ecx, dword ptr [eax + esi]
-        mov eax, dword ptr [ecx + 0x10]
-        test eax, eax
-        je short clear_alt_free_group
-        push eax
-        call free
-        add esp, 4
-clear_alt_free_group:
-        mov eax, dword ptr [g_menuGroups]
-        mov eax, dword ptr [eax + esi]
-        test eax, eax
-        je short clear_alt_next_group
-        push eax
-        call free
-        add esp, 4
-clear_alt_next_group:
-        add esi, 4
-        inc edi
-        cmp dword ptr [g_menuGroupCount], edi
-        jg clear_alt_visit_group
-clear_alt_free_group_list:
-        mov eax, dword ptr [g_menuGroups]
-        push eax
-        call free
-        mov dword ptr [g_menuGroups], 0
-        add esp, 4
-clear_alt_clear_count:
-        mov dword ptr [g_menuGroupCount], 0
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        ret
+    int32_t i, j;
+    volatile MenuItemGroup *group;
+    void *storage;
+
+    if (g_menuGroupCount && g_menuGroups) {
+        for (i = 0; i < g_menuGroupCount; ++i) {
+            group = g_menuGroups[i];
+            for (j = 0; j < group->count; ++j) {
+                group = g_menuGroups[i];
+                if (((void *volatile *)group->items)[j]) {
+                    group = g_menuGroups[i];
+                    free(((void *volatile *)group->items)[j]);
+                }
+                group = g_menuGroups[i];
+            }
+            /* As in the other cleanup, the item pointer array is leaked. */
+            group = g_menuGroups[i];
+            storage = group->coords;
+            if (storage)
+                free(storage);
+            group = g_menuGroups[i];
+            storage = group->layers;
+            if (storage)
+                free(storage);
+            group = g_menuGroups[i];
+            if (group)
+                free((void *)group);
+        }
+        free(g_menuGroups);
+        g_menuGroups = NULL;
     }
+    g_menuGroupCount = 0;
 }
 
 /* Mesh headers give the number of three-word vertices, then the number

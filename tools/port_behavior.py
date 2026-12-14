@@ -30,6 +30,12 @@ class Contract:
 
 # A review selects a known contract. Only the registry supplies executable paths.
 CONTRACTS = {
+    'menu-clear-items-alt-v1': Contract(
+        0x1950, '_Menu_ClearItemGroupsAlt', 'tests/menu_groups_alt/run.py',
+        ('tests/menu_groups_alt/contract.py', 'tests/menu_groups_alt/caller.c',
+         'tests/menu_groups/contract.py', 'tests/menu_triangles/contract.py',
+         'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/menu-clear-items-alt-contract'), 42),
     'menu-restore-settings-v1': Contract(
         0x4740, '_Menu_RestoreSettingsCallback', 'tests/menu_settings_restore/run.py',
         ('tests/menu_settings_restore/contract.py', 'tests/menu_settings_restore/caller.c',
