@@ -30,6 +30,28 @@ class Contract:
 
 # A review selects a known contract. Only the registry supplies executable paths.
 CONTRACTS = {
+    'audio-instrument-pat-v1': Contract(
+        0x582B0, '_Audio_LoadPatSample', 'tests/audio_instrument/run_pat.py',
+        ('tests/audio_instrument/contract.py', 'tests/audio_instrument/caller.c',
+         'tests/audio_sample/contract.py', 'tests/table_init/contract.py',
+         'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/audio-instrument-pat-contract'), 47),
+    'audio-instrument-xi-v1': Contract(
+        0x584D0, '_Audio_LoadXiSample', 'tests/audio_instrument/run_xi.py',
+        ('tests/audio_instrument/contract.py', 'tests/audio_instrument/caller.c',
+         'tests/audio_sample/contract.py', 'tests/table_init/contract.py',
+         'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/audio-instrument-xi-contract'), 48),
+    'audio-sample-envelope-v1': Contract(
+        0x59580, '_Audio_BuildSampleEnvelope', 'tests/audio_sample/run_envelope.py',
+        ('tests/audio_sample/contract.py', 'tests/audio_sample/caller.c',
+         'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/audio-sample-envelope-contract'), 45),
+    'audio-sample-raw-v1': Contract(
+        0x586A0, '_Audio_LoadRawSample', 'tests/audio_sample/run_raw.py',
+        ('tests/audio_sample/contract.py', 'tests/audio_sample/caller.c',
+         'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/audio-sample-raw-contract'), 44),
     'audio-buffer-lock-v1': Contract(
         0x67510, '_Audio_LockDirectSoundBuffer', 'tests/audio_buffer/run_lock.py',
         ('tests/audio_buffer/contract.py', 'tests/audio_buffer/caller.c',

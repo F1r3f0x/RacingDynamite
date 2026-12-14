@@ -1,0 +1,41 @@
+{
+  "rva": 362144,
+  "symbol": "Audio_LoadRawSample",
+  "owner": "decomp/src/audio.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "audio-sample-raw-v1",
+  "scope": "Load numbered raw samples through the directory caller. Compare binary size probe, descriptor zero rejection, second open, short reads, empty input, close and allocation faults, bank rejection, replacement, metadata and buffer ownership.",
+  "assumptions": [
+    "Pinned VC4.2 x86 cdecl with 32-bit addresses, little-endian words and the direction flag clear.",
+    "The differential uses original game callees with controlled CRT directory, file and allocation services. Native controls use the production objects, pinned runtime and temporary samples."
+  ],
+  "exclusions": [
+    "Arbitrary corrupt sizes, stack aliases, concurrent file changes, exception resumption and fault-time registers.",
+    "Full bank discovery and audible fidelity."
+  ],
+  "fixtures": {
+    "tests/audio_sample/run_raw.py": "5ca4131f7c61097be7074b99787d185f4a0e02c67254d04af8d6a9a12de06748",
+    "tests/audio_sample/contract.py": "40694b8d64ce3be6fe347deea50028796cbbeb0d234c77cda376759e1808f367",
+    "tests/audio_sample/caller.c": "094a49bda139efd7635c9d2c71ca03f485012fb5411b09495543527bad7a00e3",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
+  },
+  "review": {
+    "commit": "69bfd907fddbbd5b8b87759552af7bc30e8d5268",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-audio-loaders/reviewed",
+    "result": "build/audio-sample-raw-contract/0acbe5aba5004827a6ffc6f1460fc636/result.json",
+    "result_sha256": "540b2aee53c4d7a0277d6c2c22c5a027a74c37a17c2698afc41a4667726d6fc3",
+    "owner_sha256": "45a378013c8fd6f69ef15cc104a60f6eadb98044b806f1286a6be8eb136f4980",
+    "link_report_sha256": "9433ae52ca826cdd96e6cecad021a95ab6cebf0a94f3a1ceaabb5dc2cc9a6584",
+    "cases_sha256": "8e3d2380d23b720656680eab7edb7312aeb97f0c070b6d39e8ecaba89aeb4216",
+    "cases": 14,
+    "mutation_detections": 7,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 44
+    }
+  }
+}

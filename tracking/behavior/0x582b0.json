@@ -1,0 +1,42 @@
+{
+  "rva": 361136,
+  "symbol": "Audio_LoadPatSample",
+  "owner": "decomp/src/audio.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "audio-instrument-pat-v1",
+  "scope": "Load one PAT wave through the directory caller. Compare the signature snapshot and terminator, short reads, allocation and close failures, signed loop conversions, 8/16-bit sign flags, envelope faults and sample ownership.",
+  "assumptions": [
+    "Pinned VC4.2 x86 cdecl with 32-bit addresses, little-endian words and the direction flag clear.",
+    "The differential uses original game callees with controlled CRT directory, file and allocation services. Native controls use the production objects, pinned runtime and temporary samples."
+  ],
+  "exclusions": [
+    "Arbitrary corrupt sizes, stack aliases, concurrent file changes, exception resumption and fault-time registers.",
+    "Full bank discovery and audible fidelity."
+  ],
+  "fixtures": {
+    "tests/audio_instrument/run_pat.py": "fe930fd4e93217d71ce810d97cf6ea890258e46c0b5918db617bfc9b67100add",
+    "tests/audio_instrument/contract.py": "5ec530720f51d7c7dd341eb602df616c6c3f75b40a90845b56951ceafdddeb9c",
+    "tests/audio_instrument/caller.c": "0fb70a5381b5221eef3cfbd384727f7eb636061b88d76b7eb45ddae7b31ddae7",
+    "tests/audio_sample/contract.py": "40694b8d64ce3be6fe347deea50028796cbbeb0d234c77cda376759e1808f367",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
+  },
+  "review": {
+    "commit": "69bfd907fddbbd5b8b87759552af7bc30e8d5268",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-audio-loaders/reviewed",
+    "result": "build/audio-instrument-pat-contract/0f38e8f152b240ee893421daf4df80fe/result.json",
+    "result_sha256": "67c6526dd1a4a8cfa45682da3366dd53bc8f2dbf2f0ea5d9501f18ae7d454451",
+    "owner_sha256": "45a378013c8fd6f69ef15cc104a60f6eadb98044b806f1286a6be8eb136f4980",
+    "link_report_sha256": "9433ae52ca826cdd96e6cecad021a95ab6cebf0a94f3a1ceaabb5dc2cc9a6584",
+    "cases_sha256": "cf5879b97b894556b2d5c102af8f4415bff4e6daed1cafaf50932649fdc26b99",
+    "cases": 31,
+    "mutation_detections": 12,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 47
+    }
+  }
+}

@@ -1,0 +1,42 @@
+{
+  "rva": 361680,
+  "symbol": "Audio_LoadXiSample",
+  "owner": "decomp/src/audio.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "audio-instrument-xi-v1",
+  "scope": "Load an XI sample through the directory caller. Check fixed seek, short reads, allocation and close failures, byte and word delta wrapping, loop truncation and fallback, envelope faults and bank ownership.",
+  "assumptions": [
+    "Pinned VC4.2 x86 cdecl with 32-bit addresses, little-endian words and the direction flag clear.",
+    "The differential uses original game callees with controlled CRT directory, file and allocation services. Native controls use the production objects, pinned runtime and temporary samples."
+  ],
+  "exclusions": [
+    "Arbitrary corrupt sizes, stack aliases, concurrent file changes, exception resumption and fault-time registers.",
+    "Full bank discovery and audible fidelity."
+  ],
+  "fixtures": {
+    "tests/audio_instrument/run_xi.py": "f234aeab7e7ccb7146aafd97c4cfd01fc1db2f46d148ced9b43b16b6b0e54bd1",
+    "tests/audio_instrument/contract.py": "5ec530720f51d7c7dd341eb602df616c6c3f75b40a90845b56951ceafdddeb9c",
+    "tests/audio_instrument/caller.c": "0fb70a5381b5221eef3cfbd384727f7eb636061b88d76b7eb45ddae7b31ddae7",
+    "tests/audio_sample/contract.py": "40694b8d64ce3be6fe347deea50028796cbbeb0d234c77cda376759e1808f367",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
+  },
+  "review": {
+    "commit": "69bfd907fddbbd5b8b87759552af7bc30e8d5268",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-audio-loaders/reviewed",
+    "result": "build/audio-instrument-xi-contract/dc6e98c370f3426f828473229e99b08e/result.json",
+    "result_sha256": "57cd2a9b0e590e4aa8d15dddbdd8fad7637c3db567b8bd104e18785896b38ab3",
+    "owner_sha256": "45a378013c8fd6f69ef15cc104a60f6eadb98044b806f1286a6be8eb136f4980",
+    "link_report_sha256": "9433ae52ca826cdd96e6cecad021a95ab6cebf0a94f3a1ceaabb5dc2cc9a6584",
+    "cases_sha256": "418e43de10bfb4d6cad441ea8df7396f3afa600af1078e1bea8d8651fd38663a",
+    "cases": 27,
+    "mutation_detections": 11,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 48
+    }
+  }
+}

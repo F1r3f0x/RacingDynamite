@@ -12,7 +12,7 @@ If Lock reports a lost buffer, the game requests Restore and Play and returns wi
 
 ## Advancing after an unlock
 
-[Audio_UnlockDirectSoundBuffer](../../tracking/behavior/0x677f0.json) ignores the device return code. It rereads the tick count and alignment after Unlock and advances by their product, regardless of the byte counts in the two regions. The signed wrapping loop rereads the buffer size before each subtraction and uses that size for the next comparison. The routine returns zero even after a successful advance.
+[Audio_UnlockDirectSoundBuffer](../../tracking/behavior/0x677f0.json) ignores the device return code. After Unlock it reads the tick count first and block alignment second. It advances by their product, regardless of the byte counts in the two regions. The [ordered traces](../../tests/audio_buffer/contract.py) check those reads even when reversing them would give the same offset. The signed wrapping loop rereads the buffer size before each subtraction and uses that size for the next comparison. The routine returns zero even after a successful advance.
 
 ## Evidence and limits
 

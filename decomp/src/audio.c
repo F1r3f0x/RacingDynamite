@@ -636,155 +636,6 @@ int32_t Audio_ConvertSampleSign(SoundSample *sample)
     return 1;
 }
 
-/*
- * @original Audio_BuildSampleEnvelope (IGN_WIN.EXE @ 0x00459580, audio.c)
- * @fidelity EXACT
- */
-/* Complete C abs/layout trials retain different source/temp registers and
- * maximum-comparison encodings. Keep the original borrowed frame, signed
- * divisions and fault-visible publication/read order without new guards.
- * See docs/ghidra/windows_audio_envelope_matching.md. */
-__declspec(naked)
-int32_t Audio_BuildSampleEnvelope(SoundSample *sample)
-{
-    typedef struct AudioEnvelopeFrame {
-        uint32_t saved_ebp, saved_edi, saved_esi, saved_ebx;
-        int32_t temp[64];
-        void *return_address;
-        SoundSample *sample;
-    } AudioEnvelopeFrame;
-    enum {
-        ENVELOPE_TEMP = offsetof(AudioEnvelopeFrame, temp),
-        ENVELOPE_BYTES = sizeof(((AudioEnvelopeFrame *)0)->temp),
-        ENVELOPE_END = offsetof(AudioEnvelopeFrame, return_address),
-        ENVELOPE_SAMPLE = offsetof(AudioEnvelopeFrame, sample),
-        ENVELOPE_ENTRY_SAMPLE = ENVELOPE_SAMPLE - ENVELOPE_END
-    };
-    typedef char Audio_EnvelopeFrame280[(sizeof(AudioEnvelopeFrame) == 0x118 && ENVELOPE_TEMP == 0x10 && ENVELOPE_BYTES == 0x100 && ENVELOPE_SAMPLE == 0x114) ? 1 : -1];
-    __asm {
-        mov edx, [esp+ENVELOPE_ENTRY_SAMPLE]
-        sub esp, ENVELOPE_BYTES
-        push ebx
-        mov eax, [edx]SoundSample.length
-        push esi
-        dec eax
-        cdq
-        push edi
-        and edx, 63
-        push ebp
-        add eax, edx
-        sar eax, 6
-        push eax
-        mov esi, eax
-        call Audio_ComputeReciprocal32
-        mov edx, [esp+ENVELOPE_SAMPLE+4]
-        add esp, 4
-        cmp [edx]SoundSample.bits_per_sample, 8
-        mov [edx]SoundSample.chunk_reciprocal, eax
-        jne envelope_words
-        mov edi, [edx]SoundSample.data
-        lea ebx, [esp+ENVELOPE_TEMP]
-envelope_byte_chunk:
-        xor ebp, ebp
-        test esi, esi
-        jle envelope_byte_average
-        mov ecx, esi
-envelope_byte_sample:
-        movsx eax, byte ptr [edi]
-        movsx edx, byte ptr [edi+1]
-        sub eax, edx
-        inc edi
-        cdq
-        xor eax, edx
-        sub ebp, edx
-        add ebp, eax
-        dec ecx
-        jne envelope_byte_sample
-envelope_byte_average:
-        shl ebp, 8
-        add ebx, 4
-        mov eax, ebp
-        cdq
-        idiv esi
-        mov [ebx-4], eax
-        lea eax, [esp+ENVELOPE_END]
-        cmp ebx, eax
-        jb envelope_byte_chunk
-        jmp envelope_maximum
-envelope_words:
-        mov edx, [esp+ENVELOPE_SAMPLE]
-        lea ebx, [esp+ENVELOPE_TEMP]
-        mov edi, [edx]SoundSample.data
-envelope_word_chunk:
-        xor ecx, ecx
-        test esi, esi
-        jle envelope_word_average
-        mov ebp, esi
-envelope_word_sample:
-        movsx eax, word ptr [edi]
-        movsx edx, word ptr [edi+2]
-        sub eax, edx
-        add edi, 2
-        cdq
-        xor eax, edx
-        sub ecx, edx
-        add ecx, eax
-        dec ebp
-        jne envelope_word_sample
-envelope_word_average:
-        mov eax, ecx
-        add ebx, 4
-        cdq
-        idiv esi
-        mov [ebx-4], eax
-        lea eax, [esp+ENVELOPE_END]
-        cmp ebx, eax
-        jb envelope_word_chunk
-envelope_maximum:
-        xor edx, edx
-        lea ecx, [esp+ENVELOPE_TEMP]
-envelope_max_scan:
-        mov eax, [ecx]
-        cmp edx, eax
-        jge envelope_max_next
-        mov edx, eax
-envelope_max_next:
-        add ecx, 4
-        lea eax, [esp+ENVELOPE_END]
-        cmp ecx, eax
-        jb envelope_max_scan
-        xor ecx, ecx
-        cmp edx, 255
-        jle envelope_publish_shift
-envelope_normalize:
-        sar edx, 1
-        inc ecx
-        cmp edx, 255
-        jg envelope_normalize
-envelope_publish_shift:
-        mov eax, 8
-        mov edx, [esp+ENVELOPE_SAMPLE]
-        sub eax, ecx
-        mov [edx]SoundSample.envelope_shift, eax
-        xor eax, eax
-envelope_publish_byte:
-        mov ebx, [esp+eax*4+ENVELOPE_TEMP]
-        mov edx, [esp+ENVELOPE_SAMPLE]
-        sar ebx, cl
-        mov byte ptr [edx+eax]SoundSample.envelope, bl
-        inc eax
-        cmp eax, 64
-        jl envelope_publish_byte
-        mov eax, 1
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, ENVELOPE_BYTES
-        ret
-    }
-}
-
 extern int32_t g_cdDiscChanged; /* VA 0x0050EF50 */
 extern int32_t g_cdCurrentFrame; /* VA 0x0050EF54 */
 extern int32_t g_cdTrackElapsedFrames; /* VA 0x0050EF58 */
@@ -1840,6 +1691,55 @@ int32_t Audio_ShutdownDirectSound(void) {
 #include <io.h>
 #include <fcntl.h>
 
+/* @original Audio_BuildSampleEnvelope (IGN_WIN.EXE @ 0x00459580, audio.c) */
+int32_t Audio_BuildSampleEnvelope(SoundSample *sample)
+{
+    int32_t energy[64];
+    int32_t chunk = (int32_t)((uint32_t)sample->length - 1u) / 64;
+    uint32_t reciprocal = Audio_ComputeReciprocal32((uint32_t)chunk);
+    volatile SoundSample *record = sample;
+    int32_t bits = record->bits_per_sample;
+    const volatile uint8_t *data;
+    int32_t i, j, peak = 0, shift = 0;
+
+    record->chunk_reciprocal = reciprocal;
+    data = record->data;
+    /* Successive differences share an endpoint, even across bins. */
+    for (i = 0; i < 64; ++i) {
+        uint32_t sum = 0;
+        for (j = 0; j < chunk; ++j) {
+            int32_t from, to, delta;
+            if (bits == 8) {
+                const volatile int8_t *bytes = (const volatile int8_t *)data;
+                from = bytes[0];
+                to = bytes[1];
+                data += 1;
+            } else {
+                const volatile int16_t *words = (const volatile int16_t *)data;
+                from = words[0];
+                to = words[1];
+                data += 2;
+            }
+            delta = from - to;
+            sum += (uint32_t)(delta < 0 ? -delta : delta);
+        }
+        if (bits == 8)
+            sum <<= 8;
+        energy[i] = (int32_t)sum / chunk;
+    }
+    for (i = 0; i < 64; ++i)
+        if (energy[i] > peak)
+            peak = energy[i];
+    while (peak > 255) {
+        peak >>= 1;
+        ++shift;
+    }
+    record->envelope_shift = 8 - shift;
+    for (i = 0; i < 64; ++i)
+        record->envelope[i] = (uint8_t)(energy[i] >> shift);
+    return 1;
+}
+
 char g_soundExtensionGusPat[12] = "GF1PATCH110"; /* VA 0x004BA9B4 */
 char g_soundExtensionXi[4] = ".XI";             /* VA 0x004BA9C0 */
 char g_soundExtensionRw8[8] = ".RW8";           /* VA 0x004BA9C4 */
@@ -1847,655 +1747,208 @@ char g_soundExtensionPat[8] = ".PAT";           /* VA 0x004BA9CC */
 char g_soundExtensionWav[8] = ".WAV";           /* VA 0x004BA9D4 */
 char g_soundSearchAll[8] = "\\*.*";            /* VA 0x004BA9DC */
 
-/*
- * @original Audio_LoadPatSample (IGN_WIN.EXE @ 0x004582B0, audio.c)
- * @fidelity EXACT
- */
-/* Complete symbolic exception after41 complete-owner C trials. Preserve the
- * original file reads, signed divisions, field publication and cleanup order.
- * See windows_audio_pat_loader_schedule.md. */
-__declspec(naked)
-int32_t Audio_LoadPatSample(const char *filename, int32_t bank_index, int32_t group_index, int32_t sample_index) {
+/* The game reads only the first wave or instrument sample header. */
+#pragma pack(push, 1)
+typedef struct AudioPatHeader {
+    char signature[12];
+    uint8_t instrument[235];
+    int32_t wave_bytes;
+    int32_t loop_start;
+    int32_t loop_end;
+    uint16_t rate;
+    uint8_t tuning[33];
+    uint8_t mode;
+    uint8_t reserved[40];
+} AudioPatHeader;
+
+typedef struct AudioXiHeader {
+    int32_t wave_bytes;
+    int32_t loop_start;
+    int32_t loop_bytes;
+    uint8_t volume;
+    int8_t finetune;
+    uint8_t type;
+    uint8_t other[25];
+} AudioXiHeader;
+#pragma pack(pop)
+
+typedef char Audio_PatHeader335[(sizeof(AudioPatHeader) == 335 &&
+    offsetof(AudioPatHeader, wave_bytes) == 247 && offsetof(AudioPatHeader, mode) == 294) ? 1 : -1];
+typedef char Audio_XiHeader40[(sizeof(AudioXiHeader) == 40 && offsetof(AudioXiHeader, type) == 14) ? 1 : -1];
+
+/* @original Audio_LoadPatSample (IGN_WIN.EXE @ 0x004582B0, audio.c) */
+int32_t Audio_LoadPatSample(const char *filename, int32_t bank_index, int32_t group_index, int32_t sample_index)
+{
     extern char g_fileReadMode[3];
-    typedef struct AudioPatCallerFrame {
-        uint32_t saved_edi, saved_esi, saved_ebx;
-        char magic[12];
-        uint8_t header[335];
-        void *return_address;
-        const char *filename;
-        int32_t bank_index, group_index, sample_index;
-    } AudioPatCallerFrame;
-    enum {
-        PAT_MAGIC=offsetof(AudioPatCallerFrame,magic),
-        PAT_HEADER=offsetof(AudioPatCallerFrame,header),
-        PAT_LOCAL_BYTES=offsetof(AudioPatCallerFrame,return_address)-PAT_MAGIC,
-        PAT_HEADER_BYTES=sizeof(((AudioPatCallerFrame *)0)->header),
-        PAT_FILENAME=offsetof(AudioPatCallerFrame,filename),
-        PAT_BANK=offsetof(AudioPatCallerFrame,bank_index),
-        PAT_GROUP=offsetof(AudioPatCallerFrame,group_index),
-        PAT_SAMPLE=offsetof(AudioPatCallerFrame,sample_index),
-        PAT_WAVE_SIZE=PAT_HEADER+247,
-        PAT_LOOP_START=PAT_HEADER+251,
-        PAT_LOOP_END=PAT_HEADER+255,
-        PAT_RATE=PAT_HEADER+259,
-        PAT_MODE=PAT_HEADER+294
-    };
-    typedef char Audio_PatFrame380[(sizeof(AudioPatCallerFrame)==380 && PAT_MAGIC==12 && PAT_HEADER==24 && PAT_LOCAL_BYTES==348 && PAT_FILENAME==364 && PAT_BANK==368 && PAT_GROUP==372 && PAT_SAMPLE==376) ? 1 : -1];
-    __asm {
-        mov eax, dword ptr [g_soundExtensionGusPat]
-        sub esp, PAT_LOCAL_BYTES
-        mov ecx, offset g_soundExtensionGusPat
-        push ebx
-        lea edx, [esp+PAT_MAGIC-8]
-        push esi
-        push edi
-        mov ebx, [ecx+4]
-        mov ecx, [ecx+8]
-        push offset g_fileReadMode
-        mov [edx], eax
-        mov eax, [esp+PAT_FILENAME+4]
-        push eax
-        mov [edx+4], ebx
-        mov [edx+8], ecx
-        call fopen
-        add esp, 8
-        mov edi, eax
-        test edi, edi
-        jne pat_read_header
-        xor eax, eax
-        pop edi
-        pop esi
-        pop ebx
-        add esp, PAT_LOCAL_BYTES
-        ret
-pat_read_header:
-        lea eax, [esp+PAT_HEADER]
-        push edi
-        push 1
-        push PAT_HEADER_BYTES
-        push eax
-        call fread
-        add esp, 16
-        test eax, eax
-        jne pat_compare_magic
-        push edi
-        call fclose
-        add esp, 4
-        xor eax, eax
-        pop edi
-        pop esi
-        pop ebx
-        add esp, PAT_LOCAL_BYTES
-        ret
-pat_compare_magic:
-        lea eax, [esp+PAT_MAGIC]
-        lea ecx, [esp+PAT_HEADER]
-pat_compare_pair:
-        mov dl, [eax]
-        cmp dl, [ecx]
-        jne pat_magic_mismatch
-        or dl, dl
-        je pat_magic_equal
-        mov dl, [eax+1]
-        cmp dl, [ecx+1]
-        jne pat_magic_mismatch
-        add eax, 2
-        add ecx, 2
-        or dl, dl
-        jne pat_compare_pair
-pat_magic_equal:
-        xor eax, eax
-        jmp pat_magic_result
-pat_magic_mismatch:
-        sbb eax, eax
-        sbb eax, -1
-pat_magic_result:
-        test eax, eax
-        je pat_allocate
-        push edi
-        call fclose
-        add esp, 4
-        xor eax, eax
-        pop edi
-        pop esi
-        pop ebx
-        add esp, PAT_LOCAL_BYTES
-        ret
-pat_allocate:
-        mov ebx, [esp+PAT_WAVE_SIZE]
-        push ebx
-        call Audio_AllocSample
-        add esp, 4
-        mov esi, eax
-        test esi, esi
-        push edi
-        jne pat_read_wave
-        call fclose
-        add esp, 4
-        xor eax, eax
-        pop edi
-        pop esi
-        pop ebx
-        add esp, PAT_LOCAL_BYTES
-        ret
-pat_read_wave:
-        push ebx
-        mov eax, [esi]SoundSample.data
-        push 1
-        push eax
-        call fread
-        add esp, 16
-        cmp ebx, eax
-        je pat_close_file
-        push esi
-        call Audio_FreeSample
-        add esp, 4
-        push edi
-        call fclose
-        add esp, 4
-        xor eax, eax
-        pop edi
-        pop esi
-        pop ebx
-        add esp, PAT_LOCAL_BYTES
-        ret
-pat_close_file:
-        push edi
-        call fclose
-        add esp, 4
-        test eax, eax
-        je pat_publish_metadata
-        push esi
-        call Audio_FreeSample
-        add esp, 4
-        xor eax, eax
-        pop edi
-        pop esi
-        pop ebx
-        add esp, PAT_LOCAL_BYTES
-        ret
-pat_publish_metadata:
-        mov [esi]SoundSample.length, ebx
-        mov eax, [esp+PAT_LOOP_START]
-        mov [esi]SoundSample.loop_start, eax
-        mov ecx, [esp+PAT_LOOP_END]
-        sub ecx, eax
-        xor eax, eax
-        mov [esi]SoundSample.loop_length, ecx
-        mov al, byte ptr [esp+PAT_MODE]
-        and eax, 1
-        lea ecx, [eax*8+8]
-        xor eax, eax
-        mov [esi]SoundSample.bits_per_sample, ecx
-        mov ax, word ptr [esp+PAT_RATE]
-        mov [esi]SoundSample.sample_rate, eax
-        cmp [esi]SoundSample.bits_per_sample, 16
-        jne pat_sign_flag
-        mov eax, [esi]SoundSample.length
-        cdq
-        sub eax, edx
-        sar eax, 1
-        mov [esi]SoundSample.length, eax
-        mov eax, [esi]SoundSample.loop_start
-        cdq
-        sub eax, edx
-        sar eax, 1
-        mov [esi]SoundSample.loop_start, eax
-        mov eax, [esi]SoundSample.loop_length
-        cdq
-        sub eax, edx
-        sar eax, 1
-        mov [esi]SoundSample.loop_length, eax
-pat_sign_flag:
-        test byte ptr [esp+PAT_MODE], 2
-        je pat_build_envelope
-        push esi
-        call Audio_ConvertSampleSign
-        add esp, 4
-pat_build_envelope:
-        push esi
-        call Audio_BuildSampleEnvelope
-        add esp, 4
-        cmp [esi]SoundSample.loop_length, 0
-        jne pat_store_sample
-        mov eax, [esi]SoundSample.length
-        sub eax, [esi]SoundSample.loop_start
-        mov [esi]SoundSample.loop_length, eax
-pat_store_sample:
-        mov eax, [esp+PAT_SAMPLE]
-        push esi
-        mov ecx, [esp+PAT_GROUP+4]
-        push eax
-        mov edx, [esp+PAT_BANK+8]
-        push ecx
-        push edx
-        call Audio_StoreSample
-        add esp, 16
-        test eax, eax
-        jne pat_success
-        push esi
-        call Audio_FreeSample
-        add esp, 4
-        xor eax, eax
-        pop edi
-        pop esi
-        pop ebx
-        add esp, PAT_LOCAL_BYTES
-        ret
-pat_success:
-        mov eax, 1
-        pop edi
-        pop esi
-        pop ebx
-        add esp, PAT_LOCAL_BYTES
-        ret
+    char magic[sizeof(g_soundExtensionGusPat)];
+    AudioPatHeader header;
+    FILE *stream;
+    SoundSample *sample;
+    volatile SoundSample *record;
+
+    memcpy(magic, g_soundExtensionGusPat, sizeof(magic));
+    stream = fopen(filename, g_fileReadMode);
+    if (!stream)
+        return 0;
+    if (!fread(&header, sizeof(header), 1, stream) || strcmp(magic, header.signature)) {
+        fclose(stream);
+        return 0;
     }
+    sample = Audio_AllocSample(header.wave_bytes);
+    if (!sample) {
+        fclose(stream);
+        return 0;
+    }
+    if (fread(sample->data, 1, header.wave_bytes, stream) != (size_t)header.wave_bytes) {
+        Audio_FreeSample(sample);
+        fclose(stream);
+        return 0;
+    }
+    if (fclose(stream)) {
+        Audio_FreeSample(sample);
+        return 0;
+    }
+
+    record = sample;
+    record->length = header.wave_bytes;
+    record->loop_start = header.loop_start;
+    record->loop_length = (int32_t)((uint32_t)header.loop_end - (uint32_t)header.loop_start);
+    record->bits_per_sample = header.mode & 1 ? 16 : 8;
+    record->sample_rate = header.rate;
+    /* Convert the byte span as a whole, including odd or reversed endpoints. */
+    if (record->bits_per_sample == 16) {
+        record->length /= 2;
+        record->loop_start /= 2;
+        record->loop_length /= 2;
+    }
+    if (header.mode & 2)
+        Audio_ConvertSampleSign(sample);
+    Audio_BuildSampleEnvelope(sample);
+    if (!sample->loop_length)
+        sample->loop_length = (int32_t)((uint32_t)sample->length - (uint32_t)sample->loop_start);
+    if (!Audio_StoreSample(bank_index, group_index, sample_index, sample)) {
+        Audio_FreeSample(sample);
+        return 0;
+    }
+    return 1;
 }
 
-/*
- * @original Audio_LoadXiSample (IGN_WIN.EXE @ 0x004584D0, audio.c)
- * @fidelity EXACT
- */
-/* Native caller-frame, narrow accumulators and error exits after rejected
- * complete-owner C forms; see windows_audio_xi_loader_schedule.md. */
-__declspec(naked)
+/* @original Audio_LoadXiSample (IGN_WIN.EXE @ 0x004584D0, audio.c) */
 int32_t Audio_LoadXiSample(const char *filename, int32_t bank_index, int32_t group_index, int32_t sample_index)
 {
     extern char g_fileReadMode[3];
-    typedef struct AudioXiCallerFrame {
-        uint32_t saved_edi, saved_esi, saved_ebx;
-        uint8_t header[40];
-        void *return_address;
-        const char *filename;
-        int32_t bank_index, group_index, sample_index;
-    } AudioXiCallerFrame;
-    enum {
-        XI_HEADER=offsetof(AudioXiCallerFrame,header),
-        XI_LOCAL_BYTES=sizeof(((AudioXiCallerFrame *)0)->header),
-        XI_FILENAME=offsetof(AudioXiCallerFrame,filename),
-        XI_BANK=offsetof(AudioXiCallerFrame,bank_index),
-        XI_GROUP=offsetof(AudioXiCallerFrame,group_index),
-        XI_SAMPLE=offsetof(AudioXiCallerFrame,sample_index),
-        XI_LOOP_START=XI_HEADER+4, XI_LOOP_LENGTH=XI_HEADER+8,
-        XI_TYPE=XI_HEADER+14, XI_FILE_HEADER=0x12a
-    };
-    typedef char Audio_XiFrame72[(sizeof(AudioXiCallerFrame)==72 &&
-        offsetof(AudioXiCallerFrame,saved_edi)==0 &&
-        offsetof(AudioXiCallerFrame,saved_esi)==4 &&
-        offsetof(AudioXiCallerFrame,saved_ebx)==8 && XI_HEADER==12 &&
-        XI_LOCAL_BYTES==40 && offsetof(AudioXiCallerFrame,return_address)==52 &&
-        XI_FILENAME==56 && XI_BANK==60 && XI_GROUP==64 && XI_SAMPLE==68) ? 1 : -1];
-    __asm {
-        mov eax, [esp+4]
-        sub esp, XI_LOCAL_BYTES
-        push ebx
-        push esi
-        push edi
-        push offset g_fileReadMode
-        push eax
-        call fopen
-        add esp, 8
-        mov edi, eax
-        test edi, edi
-        jne xi_seek_header
-        xor eax, eax
-        pop edi
-        pop esi
-        pop ebx
-        add esp, XI_LOCAL_BYTES
-        ret
-xi_seek_header:
-        push SEEK_SET
-        push XI_FILE_HEADER
-        push edi
-        call fseek
-        add esp, 12
-        test eax, eax
-        push edi
-        je xi_read_header
-        call fclose
-        add esp, 4
-        xor eax, eax
-        pop edi
-        pop esi
-        pop ebx
-        add esp, XI_LOCAL_BYTES
-        ret
-xi_read_header:
-        lea eax, [esp+XI_HEADER+4]
-        push 1
-        push XI_LOCAL_BYTES
-        push eax
-        call fread
-        add esp, 16
-        test eax, eax
-        jne xi_allocate_sample
-        push edi
-        call fclose
-        add esp, 4
-        xor eax, eax
-        pop edi
-        pop esi
-        pop ebx
-        add esp, XI_LOCAL_BYTES
-        ret
-xi_allocate_sample:
-        mov ebx, [esp+XI_HEADER]
-        push ebx
-        call Audio_AllocSample
-        add esp, 4
-        mov esi, eax
-        test esi, esi
-        push edi
-        jne xi_read_wave
-        call fclose
-        add esp, 4
-        xor eax, eax
-        pop edi
-        pop esi
-        pop ebx
-        add esp, XI_LOCAL_BYTES
-        ret
-xi_read_wave:
-        push ebx
-        mov eax, [esi]SoundSample.data
-        push 1
-        push eax
-        call fread
-        add esp, 16
-        cmp ebx, eax
-        je xi_close_file
-        push esi
-        call Audio_FreeSample
-        add esp, 4
-        push edi
-        call fclose
-        add esp, 4
-        xor eax, eax
-        pop edi
-        pop esi
-        pop ebx
-        add esp, XI_LOCAL_BYTES
-        ret
-xi_close_file:
-        push edi
-        call fclose
-        add esp, 4
-        test eax, eax
-        je xi_publish_metadata
-        push esi
-        call Audio_FreeSample
-        add esp, 4
-        xor eax, eax
-        pop edi
-        pop esi
-        pop ebx
-        add esp, XI_LOCAL_BYTES
-        ret
-xi_publish_metadata:
-        mov [esi]SoundSample.length, ebx
-        mov eax, [esp+XI_LOOP_START]
-        mov [esi]SoundSample.loop_start, eax
-        mov ecx, [esp+XI_LOOP_LENGTH]
-        mov [esi]SoundSample.loop_length, ecx
-        mov al, byte ptr [esp+XI_TYPE]
-        and al, 10h
-        shr al, 1
-        movsx eax, al
-        add eax, 8
-        mov [esi]SoundSample.bits_per_sample, eax
-        mov [esi]SoundSample.sample_rate, 22050
-        cmp [esi]SoundSample.bits_per_sample, 16
-        jne xi_decode
-        mov eax, [esi]SoundSample.length
-        cdq
-        sub eax, edx
-        sar eax, 1
-        mov [esi]SoundSample.length, eax
-        mov eax, [esi]SoundSample.loop_start
-        cdq
-        sub eax, edx
-        sar eax, 1
-        mov [esi]SoundSample.loop_start, eax
-        mov eax, [esi]SoundSample.loop_length
-        cdq
-        sub eax, edx
-        sar eax, 1
-        mov [esi]SoundSample.loop_length, eax
-xi_decode:
-        mov eax, [esi]SoundSample.bits_per_sample
-        cmp eax, 8
-        jne xi_decode16
-        xor edx, edx
-        mov ecx, [esi]SoundSample.data
-        xor eax, eax
-        cmp [esi]SoundSample.length, edx
-        jle xi_build_envelope
-xi_delta8:
-        lea edi, [eax+ecx]
-        inc eax
-        add dl, byte ptr [edi]
-        mov byte ptr [edi], dl
-        cmp [esi]SoundSample.length, eax
-        jg xi_delta8
-        jmp xi_build_envelope
-xi_decode16:
-        cmp eax, 16
-        jne xi_build_envelope
-        xor edx, edx
-        mov ecx, [esi]SoundSample.data
-        xor eax, eax
-        cmp [esi]SoundSample.length, edx
-        jle xi_build_envelope
-xi_delta16:
-        add dx, word ptr [ecx]
-        add ecx, 2
-        mov word ptr [ecx-2], dx
-        inc eax
-        cmp [esi]SoundSample.length, eax
-        jg xi_delta16
-xi_build_envelope:
-        push esi
-        call Audio_BuildSampleEnvelope
-        add esp, 4
-        cmp [esi]SoundSample.loop_length, 0
-        jne xi_store
-        mov eax, [esi]SoundSample.length
-        sub eax, [esi]SoundSample.loop_start
-        mov [esi]SoundSample.loop_length, eax
-xi_store:
-        mov eax, [esp+XI_SAMPLE]
-        push esi
-        mov ecx, [esp+XI_GROUP+4]
-        push eax
-        mov edx, [esp+XI_BANK+8]
-        push ecx
-        push edx
-        call Audio_StoreSample
-        add esp, 16
-        test eax, eax
-        jne xi_success
-        push esi
-        call Audio_FreeSample
-        add esp, 4
-        xor eax, eax
-        pop edi
-        pop esi
-        pop ebx
-        add esp, XI_LOCAL_BYTES
-        ret
-xi_success:
-        mov eax, 1
-        pop edi
-        pop esi
-        pop ebx
-        add esp, XI_LOCAL_BYTES
-        ret
+    AudioXiHeader header;
+    FILE *stream = fopen(filename, g_fileReadMode);
+    SoundSample *sample;
+    volatile SoundSample *record;
+    int32_t bits, i;
+
+    if (!stream)
+        return 0;
+    if (fseek(stream, 0x12a, SEEK_SET) || !fread(&header, sizeof(header), 1, stream)) {
+        fclose(stream);
+        return 0;
     }
+    sample = Audio_AllocSample(header.wave_bytes);
+    if (!sample) {
+        fclose(stream);
+        return 0;
+    }
+    if (fread(sample->data, 1, header.wave_bytes, stream) != (size_t)header.wave_bytes) {
+        Audio_FreeSample(sample);
+        fclose(stream);
+        return 0;
+    }
+    if (fclose(stream)) {
+        Audio_FreeSample(sample);
+        return 0;
+    }
+
+    record = sample;
+    record->length = header.wave_bytes;
+    record->loop_start = header.loop_start;
+    record->loop_length = header.loop_bytes;
+    record->bits_per_sample = header.type & 0x10 ? 16 : 8;
+    record->sample_rate = 22050;
+    if (record->bits_per_sample == 16) {
+        record->length /= 2;
+        record->loop_start /= 2;
+        record->loop_length /= 2;
+    }
+
+    /* XI deltas accumulate modulo the sample width. */
+    bits = record->bits_per_sample;
+    if (bits == 8) {
+        uint8_t *bytes = record->data;
+        uint8_t level = 0;
+        for (i = 0; i < record->length; ++i) {
+            level += bytes[i];
+            bytes[i] = level;
+        }
+    } else if (bits == 16) {
+        uint16_t *words = (uint16_t *)record->data;
+        uint16_t level = 0;
+        for (i = 0; i < record->length; ++i) {
+            level += words[i];
+            words[i] = level;
+        }
+    }
+    Audio_BuildSampleEnvelope(sample);
+    if (!sample->loop_length)
+        sample->loop_length = (int32_t)((uint32_t)sample->length - (uint32_t)sample->loop_start);
+    if (!Audio_StoreSample(bank_index, group_index, sample_index, sample)) {
+        Audio_FreeSample(sample);
+        return 0;
+    }
+    return 1;
 }
-/*
- * @original Audio_LoadRawSample (IGN_WIN.EXE @ 0x004586A0, audio.c)
- * @fidelity EXACT
- */
-/* Native CMP direction, error exits and caller stack schedule after rejected
- * complete-owner C forms; see windows_audio_raw_matching.md. */
-__declspec(naked)
+
+/* @original Audio_LoadRawSample (IGN_WIN.EXE @ 0x004586A0, audio.c) */
 int32_t Audio_LoadRawSample(const char *filename, int32_t bank_index, int32_t group_index, int32_t sample_index)
 {
     extern char g_fileReadMode[3];
-    typedef struct AudioRawCallerFrame {
-        uint32_t saved_edi, saved_esi, saved_ebx;
-        void *return_address;
-        const char *filename;
-        int32_t bank_index, group_index, sample_index;
-    } AudioRawCallerFrame;
-    enum {
-        RAW_FILENAME = offsetof(AudioRawCallerFrame, filename),
-        RAW_SAMPLE_INDEX = offsetof(AudioRawCallerFrame, sample_index)
-    };
-    typedef char Audio_RawCallerFrame32[(sizeof(AudioRawCallerFrame)==32 &&
-        offsetof(AudioRawCallerFrame,saved_edi)==0 &&
-        offsetof(AudioRawCallerFrame,saved_esi)==4 &&
-        offsetof(AudioRawCallerFrame,saved_ebx)==8 &&
-        offsetof(AudioRawCallerFrame,return_address)==12 && RAW_FILENAME==16 &&
-        offsetof(AudioRawCallerFrame,bank_index)==20 &&
-        offsetof(AudioRawCallerFrame,group_index)==24 && RAW_SAMPLE_INDEX==28) ? 1 : -1];
-    __asm {
-        push ebx
-        push esi
-        mov ebx, [esp+RAW_FILENAME-4]
-        push edi
-        push 8000h
-        push ebx
-        call _open
-        add esp, 8
-        mov esi, eax
-        cmp esi, -1
-        jne raw_measure
-        xor eax, eax
-        pop edi
-        pop esi
-        pop ebx
-        ret
-raw_measure:
-        push esi
-        call _filelength
-        add esp, 4
-        mov edi, eax
-        push esi
-        call _close
-        add esp, 4
-        test esi, esi
-        jne raw_allocate
-        xor eax, eax
-        pop edi
-        pop esi
-        pop ebx
-        ret
-raw_allocate:
-        push edi
-        call Audio_AllocSample
-        add esp, 4
-        mov esi, eax
-        test esi, esi
-        jne raw_open_stream
-        xor eax, eax
-        pop edi
-        pop esi
-        pop ebx
-        ret
-raw_open_stream:
-        push offset g_fileReadMode
-        push ebx
-        call fopen
-        add esp, 8
-        mov ebx, eax
-        test ebx, ebx
-        jne raw_read
-        push esi
-        call Audio_FreeSample
-        add esp, 4
-        xor eax, eax
-        pop edi
-        pop esi
-        pop ebx
-        ret
-raw_read:
-        push ebx
-        mov eax, [esi]SoundSample.data
-        push edi
-        push 1
-        push eax
-        call fread
-        add esp, 16
-        cmp edi, eax
-        je raw_close_stream
-        push esi
-        call Audio_FreeSample
-        add esp, 4
-        push ebx
-        call fclose
-        add esp, 4
-        xor eax, eax
-        pop edi
-        pop esi
-        pop ebx
-        ret
-raw_close_stream:
-        push ebx
-        call fclose
-        add esp, 4
-        test eax, eax
-        je raw_initialize
-        push esi
-        call Audio_FreeSample
-        add esp, 4
-        xor eax, eax
-        pop edi
-        pop esi
-        pop ebx
-        ret
-raw_initialize:
-        push esi
-        mov [esi]SoundSample.length, edi
-        mov [esi]SoundSample.loop_start, 0
-        mov [esi]SoundSample.loop_length, edi
-        mov [esi]SoundSample.bits_per_sample, 8
-        mov [esi]SoundSample.sample_rate, 22050
-        call Audio_BuildSampleEnvelope
-        add esp, 4
-        cmp [esi]SoundSample.loop_length, 0
-        jne raw_store
-        mov eax, [esi]SoundSample.length
-        sub eax, [esi]SoundSample.loop_start
-        mov [esi]SoundSample.loop_length, eax
-raw_store:
-        mov eax, [esp+RAW_SAMPLE_INDEX]
-        push esi
-        mov ecx, [esp+RAW_SAMPLE_INDEX]
-        push eax
-        mov edx, [esp+RAW_SAMPLE_INDEX]
-        push ecx
-        push edx
-        call Audio_StoreSample
-        add esp, 16
-        test eax, eax
-        jne raw_success
-        push esi
-        call Audio_FreeSample
-        add esp, 4
-        xor eax, eax
-        pop edi
-        pop esi
-        pop ebx
-        ret
-raw_success:
-        mov eax, 1
-        pop edi
-        pop esi
-        pop ebx
-        ret
+    int fd = _open(filename, _O_BINARY | _O_RDONLY);
+    int32_t length;
+    SoundSample *sample;
+    FILE *stream;
+
+    if (fd == -1)
+        return 0;
+    length = _filelength(fd);
+    _close(fd);
+    /* The original rejects descriptor zero, even for a nonempty file. */
+    if (fd == 0)
+        return 0;
+    sample = Audio_AllocSample(length);
+    if (!sample)
+        return 0;
+    stream = fopen(filename, g_fileReadMode);
+    if (!stream) {
+        Audio_FreeSample(sample);
+        return 0;
     }
+    if (fread(sample->data, 1, (size_t)length, stream) != (size_t)length) {
+        Audio_FreeSample(sample);
+        fclose(stream);
+        return 0;
+    }
+    if (fclose(stream)) {
+        Audio_FreeSample(sample);
+        return 0;
+    }
+    sample->length = length;
+    sample->loop_start = 0;
+    sample->loop_length = length;
+    sample->bits_per_sample = 8;
+    sample->sample_rate = 22050;
+    Audio_BuildSampleEnvelope(sample);
+    if (!sample->loop_length)
+        sample->loop_length = (int32_t)((uint32_t)sample->length - (uint32_t)sample->loop_start);
+    if (!Audio_StoreSample(bank_index, group_index, sample_index, sample)) {
+        Audio_FreeSample(sample);
+        return 0;
+    }
+    return 1;
 }
 
 /*
