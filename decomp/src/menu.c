@@ -129,38 +129,15 @@ typedef struct MenuSpanFrame {
 #define SPAN_COUNT 12
 #define SPAN_COLOR 16
 
-
-
-/*
- * @original Menu_DrawBackground (IGN_WIN.EXE @ 0x00401190, menu.c)
- * @fidelity EXACT
- */
-#define BACKGROUND_DESTINATION 8
-#define BACKGROUND_PITCH 12
-/* Preserve the native argument/head/publication order after complete-owner C
- * and processor trials; see windows_menu_background_matching.md. */
-__declspec(naked)
+/* @original Menu_DrawBackground (IGN_WIN.EXE @ 0x00401190, menu.c) */
 void Menu_DrawBackground(uint8_t *dest, int32_t pitch)
 {
-    __asm {
-        mov eax, [esp+BACKGROUND_DESTINATION-4]
-        push esi
-        mov ecx, [esp+BACKGROUND_PITCH]
-        mov esi, g_menuBackgroundStorage.head
-        mov g_menuDrawSurface, eax
-        mov g_menuDrawPitch, ecx
-        test esi, esi
-        je background_done
-background_node:
-        push esi
-        call Menu_DrawBackgroundNode
-        add esp, 4
-        mov esi, [esi]MenuBackgroundNode.next
-        test esi, esi
-        jne background_node
-background_done:
-        pop esi
-        ret
+    MenuBackgroundNode *node = g_menuBackgroundStorage.head;
+    g_menuDrawSurface = dest;
+    g_menuDrawPitch = pitch;
+    while (node) {
+        Menu_DrawBackgroundNode(node);
+        node = node->next;
     }
 }
 
@@ -19833,23 +19810,7 @@ volatile MenuSpatialRaycastResult *Menu_RaycastSpatialGrid(int32_t x, int32_t y,
     }
 }
 
-/* Compile-time view of the original saved/caller ABI; no storage. */
-typedef struct MenuBackgroundCallerFrame {
-        uint32_t saved_esi;
-        void *return_address;
-        uint8_t *destination;
-        int32_t pitch;
-} MenuBackgroundCallerFrame;
-typedef char Menu_BackgroundCallerFrame16[(sizeof(MenuBackgroundCallerFrame)==16 &&
-        offsetof(MenuBackgroundCallerFrame,saved_esi)==0 &&
-        offsetof(MenuBackgroundCallerFrame,return_address)==4 &&
-        BACKGROUND_DESTINATION==8 && BACKGROUND_PITCH==12 &&
-        offsetof(MenuBackgroundCallerFrame,destination)==BACKGROUND_DESTINATION &&
-        offsetof(MenuBackgroundCallerFrame,pitch)==BACKGROUND_PITCH &&
-        offsetof(MenuBackgroundNode,next)==20) ? 1 : -1];
-
-#undef BACKGROUND_DESTINATION
-#undef BACKGROUND_PITCH
+typedef char Menu_BackgroundNextOffset[(offsetof(MenuBackgroundNode, next) == 20) ? 1 : -1];
 
 /* Borrowed original caller frame only; no backing storage. */
 typedef struct MenuPointBoundsFrame {
