@@ -8,6 +8,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          # The public handoff check restores a source blob from the import commit.
+          fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-python@v5
         with:
