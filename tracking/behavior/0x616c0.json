@@ -1,0 +1,41 @@
+{
+  "rva": 399040,
+  "symbol": "Gfx_AddSpritePackingBucket",
+  "owner": "decomp/src/graphics_resources.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "sprite-bucket-v1",
+  "scope": "Select and populate strips on existing or newly allocated pages. Compare the returned bucket, signed gap search, prefix and interior links, template reads, live offsets, predecessor changes, publication and partial faults. Exercise the native assignment caller.",
+  "assumptions": [
+    "Pinned VC4.2 x86 cdecl with 32-bit addresses, little-endian words and the direction flag clear.",
+    "The differential uses original game callees with deterministic CRT allocation and free hooks. Native controls use the production objects and CRT heap."
+  ],
+  "exclusions": [
+    "Mutating stack arguments, cyclic or unbounded page chains, and arbitrary out-of-range height indices.",
+    "Exception resumption, arbitrary asynchronous writes, native heap corruption and visual equivalence."
+  ],
+  "fixtures": {
+    "tests/sprite_packing/run_bucket.py": "58eb8119786edaf857df51b1d903b13b58357ce7f10561a77dac02e06ceb0fbd",
+    "tests/sprite_packing/contract.py": "0f29061526ee44cc7b614f4c0342555626ac9263b530e85a9f659a0be0d3984d",
+    "tests/sprite_packing/caller.c": "5f3fd03aec114f7e2c13d6957a443acf1a861da0d00610bcc0b1ff5295a2dd27",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
+  },
+  "review": {
+    "commit": "38589932befa0eb1b6ce61e246b5cec8e15d42b6",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-sprite-storage/reviewed",
+    "result": "build/sprite-bucket-contract/b3183991795b485683304fa5738990ba/result.json",
+    "result_sha256": "450593f5e1a29c913c7bcf86d9c66b4514aad19fabceb930d36063e2676398d7",
+    "owner_sha256": "49677b6d1b2e0919a38eac8d44bd2257e46763a63e3fa2fa5e9703a51b7a8b99",
+    "link_report_sha256": "8538c995a9cd204354665f8af34c3004e546328d1a02ae4964c565052818626e",
+    "cases_sha256": "6ff50f5b2d38121bbbcbc247747d7b5cbed55a5ee85fb5ec32fea4628a6059d6",
+    "cases": 20,
+    "mutation_detections": 14,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 42
+    }
+  }
+}

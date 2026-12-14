@@ -25,6 +25,26 @@ class Contract:
 
 # A review selects a known contract. Only the registry supplies executable paths.
 CONTRACTS = {
+    'sprite-bucket-v1': Contract(
+        0x616C0, '_Gfx_AddSpritePackingBucket', 'tests/sprite_packing/run_bucket.py',
+        ('tests/sprite_packing/contract.py', 'tests/sprite_packing/caller.c',
+         'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/sprite-bucket-contract'), 42),
+    'sprite-assign-v1': Contract(
+        0x61530, '_Gfx_AssignSpritePackingStorage', 'tests/sprite_packing/run_assign.py',
+        ('tests/sprite_packing/contract.py', 'tests/sprite_packing/caller.c',
+         'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/sprite-assign-contract'), 43),
+    'sprite-release-v1': Contract(
+        0x618B0, '_Gfx_ReleaseSpritePackingStorage', 'tests/sprite_packing/run_release.py',
+        ('tests/sprite_packing/contract.py', 'tests/sprite_packing/caller.c',
+         'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/sprite-release-contract'), 44),
+    'sprite-image-v1': Contract(
+        0x61360, '_Gfx_SpriteImageOpNative', 'tests/sprite_image/run.py',
+        ('tests/sprite_image/contract.py', 'tests/sprite_image/caller.c',
+         'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/sprite-image-contract'), 42),
     'primitive-kind1-v1': Contract(
         0x604D0, '_Gfx_CopyPrimitiveKind1Parameters', 'tests/primitive_kind1/run.py',
         ('tests/primitive_kind1/contract.py', 'tests/primitive_kind1/caller.c',

@@ -416,150 +416,53 @@ GfxSpritePackingNode *Gfx_FindSpritePackingGap(int32_t size,
     return 0;
 }
 
-/*
- * @original Gfx_AddSpritePackingBucket (IGN_WIN.EXE @ 0x004616C0, geputget.c)
- * @fidelity EXACT
- */
-/* Complete native bucket/read/copy/publication schedule after whole-owner C
- * trials; see windows_gfx_packing_bucket_matching.md. This borrowed frame
- * view allocates no backing storage. */
-typedef struct GfxPackingBucketFrame {
-    uint32_t saved_ebp, saved_edi, saved_esi, saved_ebx;
-    GfxSpritePackingNode *node;
-    void *return_address;
-    int32_t size;
-    GfxSpritePackingNode *first_page;
-} GfxPackingBucketFrame;
-enum {
-    BUCKET_LOCAL_BYTES = sizeof(((GfxPackingBucketFrame *)0)->node),
-    BUCKET_PAGE_AFTER_TWO_SAVES = offsetof(GfxPackingBucketFrame, first_page) -
-        2 * sizeof(uint32_t),
-    BUCKET_SIZE = offsetof(GfxPackingBucketFrame, size),
-    BUCKET_NODE = offsetof(GfxPackingBucketFrame, node),
-    BUCKET_WORD = sizeof(uint32_t),
-    BUCKET_NODE_BYTES = sizeof(GfxSpritePackingNode),
-    BUCKET_NODE_WORDS = sizeof(GfxSpritePackingNode) / sizeof(uint32_t),
-    BUCKET_BYTES = sizeof(GfxSpritePackingBucket)
-};
-typedef char Gfx_PackingBucketFrameLayout[(
-    sizeof(GfxPackingBucketFrame)==32 &&
-    offsetof(GfxPackingBucketFrame,saved_ebp)==0 &&
-    offsetof(GfxPackingBucketFrame,saved_edi)==4 &&
-    offsetof(GfxPackingBucketFrame,saved_esi)==8 &&
-    offsetof(GfxPackingBucketFrame,saved_ebx)==12 &&
-    offsetof(GfxPackingBucketFrame,node)==16 &&
-    offsetof(GfxPackingBucketFrame,return_address)==20 &&
-    offsetof(GfxPackingBucketFrame,size)==24 &&
-    offsetof(GfxPackingBucketFrame,first_page)==28 &&
-    sizeof(GfxSpritePackingNode)==24 && sizeof(GfxSpritePackingBucket)==8 &&
-    sizeof(void *)==4 && sizeof(uint32_t)==4) ? 1 : -1];
-__declspec(naked)
+/* @original Gfx_AddSpritePackingBucket (IGN_WIN.EXE @ 0x004616C0, geputget.c) */
 GfxSpritePackingBucket *Gfx_AddSpritePackingBucket(int32_t size,
-    GfxSpritePackingNode *first_page) {
-    __asm {
-        sub esp, BUCKET_LOCAL_BYTES
-        push ebx
-        push esi
-        mov ebx, [esp+BUCKET_PAGE_AFTER_TWO_SAVES]
-        push edi
-        push ebp
-bucket_initial:
-        test ebx, ebx
-        jne bucket_search
-        call Gfx_AddSpritePackingPage
-        mov ebx, dword ptr g_spritePackingPages
-        jmp bucket_initial
-bucket_scan:
-        test ebx, ebx
-        je bucket_exhausted
-bucket_search:
-        mov eax, [ebx+12]
-        mov ecx, [esp+BUCKET_SIZE]
-        push eax
-        push ecx
-        call Gfx_FindSpritePackingGap
-        add esp, 2*BUCKET_WORD
-        mov ebp, eax
-        test ebp, ebp
-        jne bucket_allocate
-        mov ebx, [ebx+20]
-        jmp bucket_scan
-bucket_allocate:
-        push BUCKET_NODE_BYTES
-        cmp ebp, -1
-        jne bucket_interior
-        mov esi, offset g_spritePackingTemplate
-        call Gfx_AllocBytes
-        mov [esp+BUCKET_NODE+BUCKET_WORD], eax
-        add esp, BUCKET_WORD
-        mov edi, eax
-        mov ecx, BUCKET_NODE_WORDS
-        rep movsd
-        mov eax, [esp+BUCKET_NODE]
-        mov ecx, [esp+BUCKET_SIZE]
-        mov edx, [esp+BUCKET_NODE]
-        mov [eax+4], ecx
-        mov ecx, [ebx+8]
-        mov eax, [eax]
-        shl eax, 8
-        add ecx, eax
-        mov [edx+8], ecx
-        mov eax, [ebx+12]
-        mov [edx+20], eax
-        test eax, eax
-        je bucket_prefix_publish
-        mov [eax+16], edx
-bucket_prefix_publish:
-        mov edx, [esp+BUCKET_NODE]
-        mov [ebx+12], edx
-        jmp bucket_record
-bucket_exhausted:
-        call Gfx_AddSpritePackingPage
-        mov ebx, dword ptr g_spritePackingPages
-        jmp bucket_initial
-bucket_interior:
-        mov esi, offset g_spritePackingTemplate
-        call Gfx_AllocBytes
-        mov [esp+BUCKET_NODE+BUCKET_WORD], eax
-        add esp, BUCKET_WORD
-        mov edi, eax
-        mov ecx, BUCKET_NODE_WORDS
-        rep movsd
-        mov eax, [ebp+4]
-        mov edx, [esp+BUCKET_NODE]
-        mov [edx], eax
-        mov eax, [ebp+4]
-        add eax, [esp+BUCKET_SIZE]
-        mov [edx+4], eax
-        mov eax, [edx]
-        shl eax, 8
-        mov ecx, [ebx+8]
-        add ecx, eax
-        mov [edx+8], ecx
-        mov eax, [ebp+20]
-        push eax
-        push edx
-        push ebp
-        call Gfx_LinkSpritePackingNode
-        add esp, 3*BUCKET_WORD
-bucket_record:
-        push BUCKET_BYTES
-        call Gfx_AllocBytes
-        mov ecx, [esp+BUCKET_SIZE+BUCKET_WORD]
-        mov ebx, [esp+BUCKET_NODE+BUCKET_WORD]
-        add esp, BUCKET_WORD
-        lea ecx, dword ptr g_spritePackingBuckets[ecx*4]
-        mov edx, [ecx]
-        pop ebp
-        pop edi
-        mov [eax], edx
-        pop esi
-        mov [eax+4], ebx
-        pop ebx
-        mov [ecx], eax
-        add esp, BUCKET_LOCAL_BYTES
-        ret
+    GfxSpritePackingNode *first_page)
+{
+    volatile GfxSpritePackingNode *page = first_page;
+    volatile GfxSpritePackingNode *previous, *node;
+    GfxSpritePackingNode *first;
+    volatile GfxSpritePackingBucket *bucket;
+    volatile uint32_t offset;
+
+    /* Each page holds 256 rows. Find room for a strip of the requested height. */
+    for (;;) {
+        if (!page) {
+            Gfx_AddSpritePackingPage();
+            page = g_spritePackingPages;
+            continue;
+        }
+        previous = Gfx_FindSpritePackingGap(size, page->children);
+        if (previous)
+            break;
+        page = page->next;
     }
+
+    node = Gfx_AllocBytes(sizeof(*node));
+    memcpy((void *)node, (const void *)&g_spritePackingTemplate, sizeof(*node));
+    if (previous == (GfxSpritePackingNode *)0xffffffffu) {
+        node->range_end = (uint32_t)size;
+        offset = (uint32_t)page->pixels;
+        node->pixels = (unsigned char *)(offset + (node->range_start << 8));
+        first = page->children;
+        node->next = first;
+        if (first)
+            first->previous = (GfxSpritePackingNode *)node;
+        page->children = (GfxSpritePackingNode *)node;
+    } else {
+        node->range_start = previous->range_end;
+        node->range_end = previous->range_end + (uint32_t)size;
+        offset = node->range_start << 8;
+        node->pixels = (unsigned char *)((uint32_t)page->pixels + offset);
+        Gfx_LinkSpritePackingNode((GfxSpritePackingNode *)previous,
+            (GfxSpritePackingNode *)node, previous->next);
+    }
+    bucket = Gfx_AllocBytes(sizeof(*bucket));
+    bucket->next = g_spritePackingBuckets[size];
+    bucket->node = (GfxSpritePackingNode *)node;
+    g_spritePackingBuckets[size] = (GfxSpritePackingBucket *)bucket;
+    return (GfxSpritePackingBucket *)bucket;
 }
 
 /*
@@ -622,150 +525,61 @@ GfxSpriteHandle *Gfx_SpriteHandleOpNative(const GfxSpriteDescriptor *descriptor,
     return (GfxSpriteHandle *)selected;
 }
 
-/*
- * @original Gfx_SpriteImageOpNative (IGN_WIN.EXE @ 0x00461360, inferred geputget.c)
- * @fidelity EXACT
- */
-/* Complete native ownership/read/copy schedule after whole-owner C trials;
- * see windows_gfx_image_operation_matching.md. */
-__declspec(naked)
-int Gfx_SpriteImageOpNative(const GfxSpriteDescriptor *descriptor, int image_id) {
-    enum {
-        IMAGE_WORD = sizeof(uint32_t),
-        IMAGE_SOURCE_ARGUMENT = 3 * sizeof(uint32_t),
-        IMAGE_ID_ARGUMENT = 5 * sizeof(uint32_t),
-        IMAGE_NEXT = offsetof(GfxPointerTable, opaque_prefix),
-        IMAGE_CAPACITY = offsetof(GfxPointerTable, capacity),
-        IMAGE_RECORDS = offsetof(GfxPointerTable, records),
-        IMAGE_DESCRIPTOR_BYTES = sizeof(GfxSpriteDescriptor),
-        IMAGE_DESCRIPTOR_WORDS = sizeof(GfxSpriteDescriptor) / sizeof(uint32_t)
-    };
-    __asm {
-        push ebx
-        push esi
-        mov esi, [esp+IMAGE_SOURCE_ARGUMENT]
-        push edi
-        mov ebx, [esp+IMAGE_ID_ARGUMENT]
-        push ebp
-image_retry:
-        test esi, esi
-        je image_delete
-        test ebx, ebx
-        jne image_explicit
-        mov eax, dword ptr g_nativeImageControl[IMAGE_NEXT]
-        cmp dword ptr g_nativeImageControl[IMAGE_CAPACITY], eax
-        jg image_automatic
-        push offset g_nativeImageControl
-        call Gfx_GrowPointerTable
-        add esp, IMAGE_WORD
-        jmp image_retry
-image_delete:
-        test ebx, ebx
-        jle image_deleted
-        cmp dword ptr g_nativeImageControl[IMAGE_CAPACITY], ebx
-        jle image_deleted
-        mov eax, dword ptr g_nativeImageControl[IMAGE_RECORDS]
-        mov eax, [eax+ebx*4]
-        test eax, eax
-        je image_delete_hint
-        mov eax, [eax]
-        push eax
-        call Gfx_FreeBytes
-        add esp, IMAGE_WORD
-        mov eax, dword ptr g_nativeImageControl[IMAGE_RECORDS]
-        mov ecx, [eax+ebx*4]
-        push ecx
-        call Gfx_ReleaseSpritePackingStorage
-        add esp, IMAGE_WORD
-image_delete_hint:
-        cmp dword ptr g_nativeImageControl[IMAGE_NEXT], ebx
-        jle image_delete_record
-        mov dword ptr g_nativeImageControl[IMAGE_NEXT], ebx
-image_delete_record:
-        mov eax, dword ptr g_nativeImageControl[IMAGE_RECORDS]
-        mov ecx, [eax+ebx*4]
-        push ecx
-        call Gfx_FreeBytes
-        add esp, IMAGE_WORD
-        mov ecx, dword ptr g_nativeImageControl[IMAGE_RECORDS]
-        mov dword ptr [ecx+ebx*4], 0
-image_deleted:
-        xor eax, eax
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        ret
-image_automatic:
-        mov ebx, dword ptr g_nativeImageControl[IMAGE_NEXT]
-        lea eax, [ebx+1]
-        cmp eax, dword ptr g_nativeImageControl[IMAGE_CAPACITY]
-        jge image_scan_done
-        lea ecx, [eax*4]
-        add ecx, dword ptr g_nativeImageControl[IMAGE_RECORDS]
-image_scan:
-        cmp dword ptr [ecx], 0
-        je image_scan_done
-        add ecx, IMAGE_WORD
-        inc eax
-        cmp eax, dword ptr g_nativeImageControl[IMAGE_CAPACITY]
-        jl image_scan
-image_scan_done:
-        mov dword ptr g_nativeImageControl[IMAGE_NEXT], eax
-        jmp image_publish
-image_explicit:
-        jl image_invalid
-        cmp dword ptr g_nativeImageControl[IMAGE_CAPACITY], ebx
-        jle image_invalid
-image_publish:
-        mov eax, dword ptr g_nativeImageControl[IMAGE_RECORDS]
-        lea edi, [eax+ebx*4]
-        mov eax, [edi]
-        test eax, eax
-        jne image_replace
-        push IMAGE_DESCRIPTOR_BYTES
-        call Gfx_AllocBytes
-        add esp, IMAGE_WORD
-        mov [edi], eax
-        jmp image_copy
-image_replace:
-        mov ecx, [eax]
-        push ecx
-        call Gfx_FreeBytes
-        add esp, IMAGE_WORD
-        mov ecx, dword ptr g_nativeImageControl[IMAGE_RECORDS]
-        mov edx, [ecx+ebx*4]
-        push edx
-        call Gfx_ReleaseSpritePackingStorage
-        add esp, IMAGE_WORD
-image_copy:
-        mov eax, dword ptr g_nativeImageControl[IMAGE_RECORDS]
-        mov ecx, IMAGE_DESCRIPTOR_WORDS
-        mov ebp, [eax+ebx*4]
-        mov edi, ebp
-        push ebp
-        rep movsd
-        mov ecx, [ebp]
-        push ecx
-        call Gfx_CopyAllocatedString
-        add esp, 2 * IMAGE_WORD
-        push ebp
-        call Gfx_AssignSpritePackingStorage
-        add esp, IMAGE_WORD
-        mov eax, ebx
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        ret
-image_invalid:
-        xor eax, eax
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        ret
+/* @original Gfx_SpriteImageOpNative (IGN_WIN.EXE @ 0x00461360, inferred geputget.c) */
+int Gfx_SpriteImageOpNative(const GfxSpriteDescriptor *descriptor, int image_id)
+{
+    GfxSpriteDescriptor *volatile *slot;
+    GfxSpriteDescriptor *record;
+    uint32_t i;
+
+    if (descriptor && image_id == 0) {
+        uint32_t next;
+
+        for (;;) {
+            volatile int32_t cursor = (int32_t)g_nativeNextImageId;
+            if (g_nativeImageCapacity > cursor)
+                break;
+            Gfx_GrowPointerTable((GfxPointerTable *)&g_nativeImageControl);
+        }
+        image_id = (int32_t)g_nativeNextImageId;
+        next = (uint32_t)image_id + 1u;
+        if ((int32_t)next < g_nativeImageCapacity) {
+            GfxSpriteDescriptor *volatile *records = g_nativeImageRecords;
+            while (records[next]) {
+                ++next;
+                if ((int32_t)next >= g_nativeImageCapacity)
+                    break;
+            }
+        }
+        g_nativeNextImageId = next;
+    } else if (image_id <= 0 || image_id >= g_nativeImageCapacity) {
+        return 0;
     }
+
+    slot = g_nativeImageRecords + image_id;
+    record = *slot;
+    if (record) {
+        Gfx_FreeBytes((void *)record->words[0]);
+        Gfx_ReleaseSpritePackingStorage(g_nativeImageRecords[image_id]);
+    }
+    if (!descriptor) {
+        if ((int32_t)g_nativeNextImageId > image_id)
+            g_nativeNextImageId = (uint32_t)image_id;
+        Gfx_FreeBytes(g_nativeImageRecords[image_id]);
+        g_nativeImageRecords[image_id] = 0;
+        return 0;
+    }
+
+    /* Publish through the saved slot, then copy into the live record. */
+    if (!record)
+        *slot = Gfx_AllocBytes(sizeof(*record));
+    record = g_nativeImageRecords[image_id];
+    for (i = 0; i < 16; ++i)
+        ((volatile GfxSpriteDescriptor *)record)->words[i] =
+            ((const volatile GfxSpriteDescriptor *)descriptor)->words[i];
+    Gfx_CopyAllocatedString((const char *)record->words[0], (char **)&record->words[0]);
+    Gfx_AssignSpritePackingStorage(record);
+    return image_id;
 }
 
 /* The line-resource lookup also uses the capacity displacement. */
@@ -824,206 +638,95 @@ uint32_t Gfx_CopyAllocatedString(const char *source, char **destination)
     return i;
 }
 
-/*
- * @original Gfx_ReleaseSpritePackingStorage (IGN_WIN.EXE @ 0x004618B0, geputget.c)
- * @fidelity EXACT
- */
-/* Complete native release/read/unlink/free schedule after whole-owner C
- * trials; see windows_gfx_packing_release_matching.md. Borrowed frame only. */
-typedef struct GfxPackingReleaseFrame {
-    uint32_t saved_ebp, saved_edi, saved_esi, saved_ebx;
-    GfxSpritePackingBucket *previous_bucket;
-    void *return_address;
-    GfxSpriteDescriptor *descriptor;
-} GfxPackingReleaseFrame;
-enum {
-    RELEASE_INITIAL_DESCRIPTOR = offsetof(GfxPackingReleaseFrame, descriptor) -
-        offsetof(GfxPackingReleaseFrame, return_address),
-    RELEASE_DESCRIPTOR = offsetof(GfxPackingReleaseFrame, descriptor),
-    RELEASE_PREVIOUS_BUCKET = offsetof(GfxPackingReleaseFrame, previous_bucket),
-    RELEASE_LOCAL_BYTES = sizeof(((GfxPackingReleaseFrame *)0)->previous_bucket),
-    RELEASE_WORD = sizeof(uint32_t)
-};
-__declspec(naked)
-void Gfx_ReleaseSpritePackingStorage(GfxSpriteDescriptor *descriptor) {
-    __asm {
-        mov ecx, [esp+RELEASE_INITIAL_DESCRIPTOR]
-        sub esp, RELEASE_LOCAL_BYTES
-        push ebx
-        mov edx, [ecx+8]
-        push esi
-        test edx, edx
-        push edi
-        push ebp
-        jle release_done
-        cmp edx, 256
-        jg release_done
-        mov ecx, [ecx+4]
-        test ecx, ecx
-        jle release_done
-        cmp ecx, 256
-        jg release_done
-        mov ecx, [esp+RELEASE_DESCRIPTOR]
-        mov edi, dword ptr g_spritePackingPages
-        mov ebp, [ecx+16]
-        mov eax, ebp
-        mov ecx, ebp
-        and eax, 0ffff0000h
-        and ecx, 0ffffff00h
-        test edi, edi
-        je release_done
-release_page_scan:
-        cmp [edi+8], eax
-        je release_container_first
-        mov edi, [edi+20]
-        test edi, edi
-        jne release_page_scan
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, RELEASE_LOCAL_BYTES
-        ret
-release_container_first:
-        mov ebx, [edi+12]
-release_container_scan:
-        cmp [ebx+8], ecx
-        je release_leaf_first
-        mov ebx, [ebx+20]
-        test ebx, ebx
-        jne release_container_scan
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, RELEASE_LOCAL_BYTES
-        ret
-release_leaf_first:
-        mov esi, [ebx+12]
-release_leaf_scan:
-        cmp [esi+8], ebp
-        je release_bucket_first
-        mov esi, [esi+20]
-        test esi, esi
-        jne release_leaf_scan
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, RELEASE_LOCAL_BYTES
-        ret
-release_bucket_first:
-        mov dword ptr [esp+RELEASE_PREVIOUS_BUCKET], 0
-        mov ebp, dword ptr g_spritePackingBuckets[edx*4]
-release_bucket_scan:
-        cmp [ebp+4], ebx
-        je release_unlink
-        mov [esp+RELEASE_PREVIOUS_BUCKET], ebp
-        mov ebp, [ebp]
-        test ebp, ebp
-        jne release_bucket_scan
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, RELEASE_LOCAL_BYTES
-        ret
-release_unlink:
-        mov ecx, [esi+20]
-        test ecx, ecx
-        jne release_leaf_only
-        cmp dword ptr [esi+16], 0
-        jne release_leaf_only
-        mov eax, [ebx+20]
-        test eax, eax
-        jne release_container_only
-        cmp dword ptr [ebx+16], 0
-        jne release_container_only
-        mov eax, [edi+8]
-        push eax
-        call Gfx_FreeAlignedBytes
-        add esp, RELEASE_WORD
-        mov eax, [edi+16]
-        lea ecx, [edi+20]
-        test eax, eax
-        je release_page_head
-        mov edx, [ecx]
-        mov [eax+20], edx
-        jmp release_page_successor
-release_page_head:
-        mov eax, [ecx]
-        mov dword ptr g_spritePackingPages, eax
-release_page_successor:
-        mov eax, [ecx]
-        test eax, eax
-        je release_free_page
-        mov ecx, [edi+16]
-        mov [eax+16], ecx
-release_free_page:
-        push edi
-        call Gfx_FreeBytes
-        add esp, RELEASE_WORD
-        jmp release_bucket_unlink
-release_container_only:
-        mov ecx, [ebx+16]
-        test ecx, ecx
-        je release_container_head
-        mov [ecx+20], eax
-        jmp release_container_successor
-release_container_head:
-        mov [edi+12], eax
-release_container_successor:
-        mov eax, [ebx+20]
-        test eax, eax
-        je release_bucket_unlink
-        mov ecx, [ebx+16]
-        mov [eax+16], ecx
-release_bucket_unlink:
-        cmp dword ptr [esp+RELEASE_PREVIOUS_BUCKET], 0
-        je release_bucket_head
-        mov ecx, [ebp]
-        mov eax, [esp+RELEASE_PREVIOUS_BUCKET]
-        mov [eax], ecx
-        jmp release_free_bucket
-release_bucket_head:
-        mov eax, [ebp]
-        mov ecx, [esp+RELEASE_DESCRIPTOR]
-        mov edx, [ecx+8]
-        mov dword ptr g_spritePackingBuckets[edx*4], eax
-release_free_bucket:
-        push ebp
-        call Gfx_FreeBytes
-        add esp, RELEASE_WORD
-        push ebx
-        call Gfx_FreeBytes
-        add esp, RELEASE_WORD
-        jmp release_free_leaf
-release_leaf_only:
-        mov eax, [esi+16]
-        test eax, eax
-        je release_leaf_head
-        mov [eax+20], ecx
-        jmp release_leaf_successor
-release_leaf_head:
-        mov [ebx+12], ecx
-release_leaf_successor:
-        mov eax, [esi+20]
-        test eax, eax
-        je release_free_leaf
-        mov ecx, [esi+16]
-        mov [eax+16], ecx
-release_free_leaf:
-        push esi
-        call Gfx_FreeBytes
-        add esp, RELEASE_WORD
-release_done:
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, RELEASE_LOCAL_BYTES
-        ret
+/* @original Gfx_ReleaseSpritePackingStorage (IGN_WIN.EXE @ 0x004618B0, geputget.c) */
+void Gfx_ReleaseSpritePackingStorage(GfxSpriteDescriptor *descriptor)
+{
+    const volatile GfxSpritePixelView *image = (const volatile GfxSpritePixelView *)descriptor;
+    volatile GfxSpritePackingNode *page, *strip, *leaf;
+    volatile GfxSpritePackingBucket *bucket, *prior_bucket = 0;
+    GfxSpritePackingNode *next, *previous;
+    GfxSpritePackingBucket *following;
+    uint32_t pixels;
+    int32_t width, height;
+
+    height = image->height;
+    if (height <= 0 || height > 256)
+        return;
+    width = image->width;
+    if (width <= 0 || width > 256)
+        return;
+
+    page = g_spritePackingPages;
+    pixels = image->pixels;
+    while (page && (uint32_t)page->pixels != (pixels & 0xffff0000u))
+        page = page->next;
+    if (!page)
+        return;
+
+    /* The game assumes a first child and a first bucket exist at every level. */
+    strip = page->children;
+    while ((uint32_t)strip->pixels != (pixels & 0xffffff00u)) {
+        strip = strip->next;
+        if (!strip)
+            return;
     }
+    leaf = strip->children;
+    while ((uint32_t)leaf->pixels != pixels) {
+        leaf = leaf->next;
+        if (!leaf)
+            return;
+    }
+    bucket = g_spritePackingBuckets[height];
+    while (bucket->node != strip) {
+        prior_bucket = bucket;
+        bucket = bucket->next;
+        if (!bucket)
+            return;
+    }
+
+    next = leaf->next;
+    if (next || leaf->previous) {
+        previous = leaf->previous;
+        if (previous)
+            previous->next = next;
+        else
+            strip->children = next;
+        next = leaf->next;
+        if (next)
+            next->previous = leaf->previous;
+    } else {
+        /* The last sprite releases its strip and possibly the whole page. */
+        next = strip->next;
+        if (next || strip->previous) {
+            previous = strip->previous;
+            if (previous)
+                previous->next = next;
+            else
+                page->children = next;
+            next = strip->next;
+            if (next)
+                next->previous = strip->previous;
+        } else {
+            Gfx_FreeAlignedBytes(page->pixels);
+            previous = page->previous;
+            if (previous)
+                previous->next = page->next;
+            else
+                g_spritePackingPages = page->next;
+            next = page->next;
+            if (next)
+                next->previous = page->previous;
+            Gfx_FreeBytes((void *)page);
+        }
+        following = bucket->next;
+        if (prior_bucket)
+            prior_bucket->next = following;
+        else
+            g_spritePackingBuckets[image->height] = following;
+        Gfx_FreeBytes((void *)bucket);
+        Gfx_FreeBytes((void *)strip);
+    }
+    Gfx_FreeBytes((void *)leaf);
 }
 
 /* @original Gfx_CopySpriteDescriptorPixels (IGN_WIN.EXE @ 0x004612A0, geputget.c) */
@@ -1047,181 +750,76 @@ const GfxSpriteDescriptor *Gfx_CopySpriteDescriptorPixels(
     return source;
 }
 
-/*
- * @original Gfx_AssignSpritePackingStorage (IGN_WIN.EXE @ 0x00461530, geputget.c)
- * @fidelity EXACT
- */
-/* Complete native packing/read/copy schedule after whole-owner C trials;
- * see windows_gfx_packing_assignment_matching.md. The frame is a borrowed
- * layout view and defines no backing storage. */
-typedef struct GfxPackingAssignmentFrame {
-    uint32_t saved_ebp, saved_edi, saved_esi, saved_ebx;
-    GfxSpritePackingNode *node;
-    GfxSpritePackingNode *previous;
-    GfxSpriteDescriptor snapshot;
-    void *return_address;
-    GfxSpriteDescriptor *descriptor;
-} GfxPackingAssignmentFrame;
-enum {
-    PACK_LOCAL_BYTES = offsetof(GfxPackingAssignmentFrame, return_address) -
-        offsetof(GfxPackingAssignmentFrame, node),
-    PACK_DESCRIPTOR_AFTER_TWO_SAVES = offsetof(GfxPackingAssignmentFrame, descriptor) -
-        2 * sizeof(uint32_t),
-    PACK_NODE = offsetof(GfxPackingAssignmentFrame, node),
-    PACK_PREVIOUS = offsetof(GfxPackingAssignmentFrame, previous),
-    PACK_SNAPSHOT = offsetof(GfxPackingAssignmentFrame, snapshot),
-    PACK_WORD = sizeof(uint32_t),
-    PACK_NODE_BYTES = sizeof(GfxSpritePackingNode),
-    PACK_NODE_WORDS = sizeof(GfxSpritePackingNode) / sizeof(uint32_t),
-    PACK_DESCRIPTOR_WORDS = sizeof(GfxSpriteDescriptor) / sizeof(uint32_t)
-};
-typedef char Gfx_PackingAssignmentFrameLayout[(
-    sizeof(GfxPackingAssignmentFrame)==96 &&
-    offsetof(GfxPackingAssignmentFrame,saved_ebp)==0 &&
-    offsetof(GfxPackingAssignmentFrame,saved_edi)==4 &&
-    offsetof(GfxPackingAssignmentFrame,saved_esi)==8 &&
-    offsetof(GfxPackingAssignmentFrame,saved_ebx)==12 &&
-    offsetof(GfxPackingAssignmentFrame,node)==16 &&
-    offsetof(GfxPackingAssignmentFrame,previous)==20 &&
-    offsetof(GfxPackingAssignmentFrame,snapshot)==24 &&
-    offsetof(GfxPackingAssignmentFrame,return_address)==88 &&
-    offsetof(GfxPackingAssignmentFrame,descriptor)==92 &&
-    sizeof(GfxSpriteDescriptor)==64 && sizeof(GfxSpritePackingNode)==24 &&
-    sizeof(void *)==4 && sizeof(uint32_t)==4) ? 1 : -1];
-__declspec(naked)
-void Gfx_AssignSpritePackingStorage(GfxSpriteDescriptor *descriptor) {
-    __asm {
-        sub esp, PACK_LOCAL_BYTES
-        push ebx
-        push esi
-        mov ebx, [esp+PACK_DESCRIPTOR_AFTER_TWO_SAVES]
-        push edi
-        push ebp
-        cmp dword ptr [ebx+8], 0
-        jle pack_done
-pack_retry:
-        mov edx, [ebx+8]
-        cmp edx, 256
-        jg pack_done
-        mov eax, [ebx+4]
-        test eax, eax
-        jle pack_done
-        cmp eax, 256
-        jg pack_done
-        mov esi, dword ptr g_spritePackingBuckets[edx*4]
-        test esi, esi
-        jne pack_bucket
-        mov eax, dword ptr g_spritePackingPages
-        push eax
-        push edx
-        jmp pack_add_bucket
-pack_scan:
-        test esi, esi
-        je pack_exhausted
-pack_bucket:
-        mov ebp, [esi+4]
-        mov ecx, [ebx+4]
-        mov eax, [ebp+12]
-        push eax
-        push ecx
-        call Gfx_FindSpritePackingGap
-        mov [esp+PACK_PREVIOUS+2*PACK_WORD], eax
-        add esp, 2*PACK_WORD
-        test eax, eax
-        jne pack_allocate
-        mov esi, [esi]
-        jmp pack_scan
-pack_allocate:
-        cmp dword ptr [esp+PACK_PREVIOUS], -1
-        push PACK_NODE_BYTES
-        jne pack_interior
-        mov esi, offset g_spritePackingTemplate
-        call Gfx_AllocBytes
-        mov [esp+PACK_NODE+PACK_WORD], eax
-        add esp, PACK_WORD
-        mov edi, eax
-        mov ecx, PACK_NODE_WORDS
-        rep movsd
-        mov eax, [ebx+4]
-        mov ecx, [esp+PACK_NODE]
-        mov [ecx+4], eax
-        mov eax, [ebp+8]
-        add eax, [ecx]
-        mov [ecx+8], eax
-        mov eax, [ebp+12]
-        mov [ecx+20], eax
-        test eax, eax
-        je pack_prefix_publish
-        mov [eax+16], ecx
-pack_prefix_publish:
-        mov ecx, [esp+PACK_NODE]
-        mov [ebp+12], ecx
-        jmp pack_snapshot
-pack_exhausted:
-        mov eax, dword ptr g_spritePackingPages
-        mov ecx, [ebx+8]
-        push eax
-        push ecx
-pack_add_bucket:
-        call Gfx_AddSpritePackingBucket
-        add esp, 2*PACK_WORD
-        cmp dword ptr [ebx+8], 0
-        jg pack_retry
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, PACK_LOCAL_BYTES
-        ret
-pack_interior:
-        mov esi, offset g_spritePackingTemplate
-        call Gfx_AllocBytes
-        mov [esp+PACK_NODE+PACK_WORD], eax
-        add esp, PACK_WORD
-        mov edi, eax
-        mov ecx, PACK_NODE_WORDS
-        rep movsd
-        mov eax, [esp+PACK_PREVIOUS]
-        mov ecx, [esp+PACK_NODE]
-        mov edx, [eax+4]
-        mov [ecx], edx
-        mov edx, [ebx+4]
-        add edx, [eax+4]
-        mov [ecx+4], edx
-        mov edx, [esp+PACK_PREVIOUS]
-        mov eax, [ebp+8]
-        add eax, [ecx]
-        mov [ecx+8], eax
-        mov eax, [edx+20]
-        push eax
-        push ecx
-        push edx
-        call Gfx_LinkSpritePackingNode
-        add esp, 3*PACK_WORD
-pack_snapshot:
-        lea edi, [esp+PACK_SNAPSHOT]
-        mov esi, ebx
-        mov ecx, PACK_DESCRIPTOR_WORDS
-        rep movsd
-        mov ecx, [esp+PACK_NODE]
-        push ebx
-        lea edx, [esp+PACK_SNAPSHOT+PACK_WORD]
-        mov eax, [ecx+8]
-        push edx
-        mov [ebx+16], eax
-        mov dword ptr [ebx+20], 256
-        call Gfx_CopySpriteDescriptorPixels
-        add esp, 2*PACK_WORD
-pack_done:
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, PACK_LOCAL_BYTES
-        ret
+/* @original Gfx_AssignSpritePackingStorage (IGN_WIN.EXE @ 0x00461530, geputget.c) */
+void Gfx_AssignSpritePackingStorage(GfxSpriteDescriptor *descriptor)
+{
+    volatile GfxSpritePixelView *image = (volatile GfxSpritePixelView *)descriptor;
+    volatile GfxSpritePackingBucket *bucket;
+    volatile GfxSpritePackingNode *strip, *previous, *node;
+    GfxSpritePackingNode *first;
+    GfxSpritePackingNode *volatile pages;
+    GfxSpriteDescriptor source;
+    int32_t height;
+    volatile int32_t width;
+    volatile uint32_t base;
+
+    /* Strips are grouped by height. Search their horizontal gaps in list order. */
+    while (image->height > 0) {
+        height = image->height;
+        if (height > 256)
+            return;
+        width = image->width;
+        if (width <= 0 || width > 256)
+            return;
+
+        bucket = g_spritePackingBuckets[height];
+        if (!bucket) {
+            Gfx_AddSpritePackingBucket(height, g_spritePackingPages);
+            continue;
+        }
+        do {
+            strip = bucket->node;
+            width = image->width;
+            previous = Gfx_FindSpritePackingGap(width, strip->children);
+            if (previous)
+                break;
+            bucket = bucket->next;
+        } while (bucket);
+        if (!bucket) {
+            pages = g_spritePackingPages;
+            Gfx_AddSpritePackingBucket(image->height, pages);
+            continue;
+        }
+
+        node = Gfx_AllocBytes(sizeof(*node));
+        memcpy((void *)node, (const void *)&g_spritePackingTemplate, sizeof(*node));
+        if (previous == (GfxSpritePackingNode *)0xffffffffu) {
+            node->range_end = (uint32_t)image->width;
+            base = (uint32_t)strip->pixels;
+            node->pixels = (unsigned char *)(base + node->range_start);
+            first = strip->children;
+            node->next = first;
+            if (first)
+                first->previous = (GfxSpritePackingNode *)node;
+            strip->children = (GfxSpritePackingNode *)node;
+        } else {
+            node->range_start = previous->range_end;
+            width = image->width;
+            node->range_end = (uint32_t)width + previous->range_end;
+            base = (uint32_t)strip->pixels;
+            node->pixels = (unsigned char *)(base + node->range_start);
+            Gfx_LinkSpritePackingNode((GfxSpritePackingNode *)previous,
+                (GfxSpritePackingNode *)node, previous->next);
+        }
+
+        /* The blitter still needs the old source address and row stride. */
+        memcpy(&source, descriptor, sizeof(source));
+        image->pixels = (uint32_t)node->pixels;
+        image->stride = 256;
+        Gfx_CopySpriteDescriptorPixels(&source, descriptor);
+        return;
     }
 }
-
 
 /* @original Gfx_CreateSpriteDescriptor (IGN_WIN.EXE @ 0x00461210, geputget.c) */
 void Gfx_CreateSpriteDescriptor(GfxSpriteDescriptor *descriptor, int image_id)
@@ -3087,18 +2685,6 @@ void *sub_00463730(uint32_t key, void **storage, uint32_t size)
     }
     return result;
 }
-
-typedef char Gfx_PackingReleaseFrameLayout[(
-    sizeof(GfxPackingReleaseFrame)==28 &&
-    offsetof(GfxPackingReleaseFrame,saved_ebp)==0 &&
-    offsetof(GfxPackingReleaseFrame,saved_edi)==4 &&
-    offsetof(GfxPackingReleaseFrame,saved_esi)==8 &&
-    offsetof(GfxPackingReleaseFrame,saved_ebx)==12 &&
-    offsetof(GfxPackingReleaseFrame,previous_bucket)==16 &&
-    offsetof(GfxPackingReleaseFrame,return_address)==20 &&
-    offsetof(GfxPackingReleaseFrame,descriptor)==24 &&
-    sizeof(void *)==4 && sizeof(uint32_t)==4) ? 1 : -1];
-
 
 /* @original Gfx_ConvertRgb24To565 (IGN_WIN.EXE @ 0x00463C60, original source unknown)
  * Byte pitches advance rows independently; nonpositive width still advances both

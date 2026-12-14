@@ -217,7 +217,7 @@ extern GfxSpriteHandleOpProc volatile g_spriteHandleOp; /* VA 0x0050EBC0 */
 GfxSpriteHandle *Gfx_SpriteHandleOpNative(const GfxSpriteDescriptor *descriptor, GfxSpriteHandle *handle); /* VA 0x0045C830; real ImageOp dependency */
 typedef int (*GfxSpriteImageOpProc)(const GfxSpriteDescriptor *descriptor, int image_id);
 extern GfxSpriteImageOpProc volatile g_spriteImageOp; /* VA 0x0050EBD8 */
-int Gfx_SpriteImageOpNative(const GfxSpriteDescriptor *descriptor, int image_id); /* VA 0x00461360; body unreconstructed */
+int Gfx_SpriteImageOpNative(const GfxSpriteDescriptor *descriptor, int image_id); /* VA 0x00461360; zero selects the next slot on insertion */
 typedef int (*GfxSpriteCreateDescriptorProc)(GfxSpriteDescriptor *descriptor, int image_id);
 extern GfxSpriteCreateDescriptorProc volatile g_spriteCreateDescriptor; /* VA 0x0050EBD4 */
 int Gfx_SpriteCreateDescriptorNative(GfxSpriteDescriptor *descriptor, int image_id); /* VA 0x0045C920 */

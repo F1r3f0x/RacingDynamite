@@ -1,0 +1,41 @@
+{
+  "rva": 398176,
+  "symbol": "Gfx_SpriteImageOpNative",
+  "owner": "decomp/src/graphics_resources.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "sprite-image-v1",
+  "scope": "Register, replace and delete 64-byte image records. Compare cursor growth and reloads, occupied scans, slot aliasing, forward overlap, partial faults, name ownership, release and assignment calls. Exercise both native handle call sites.",
+  "assumptions": [
+    "Pinned VC4.2 x86 cdecl with 32-bit addresses, little-endian words and the direction flag clear.",
+    "The differential uses original game callees with deterministic CRT allocation and free hooks. Native controls use the production objects and CRT heap."
+  ],
+  "exclusions": [
+    "Malformed pointer combinations beyond the selected faults, arbitrary races and indirect dispatch coverage.",
+    "Exception resumption, arbitrary asynchronous writes, native heap corruption and visual equivalence."
+  ],
+  "fixtures": {
+    "tests/sprite_image/run.py": "81a79185aa0cc3aa8ba7501bc67f2f437c0a7fc91c7daf86cb9eb3f688ae219b",
+    "tests/sprite_image/contract.py": "28be257cc101ab3c51ccf20f8f0915e2cf5ab2dc99ac8ca06308d02830e6ed54",
+    "tests/sprite_image/caller.c": "3127f6c2cfa35353ed6e619e98868ec5def3930f37b03d186d3f66e735c1b901",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
+  },
+  "review": {
+    "commit": "38589932befa0eb1b6ce61e246b5cec8e15d42b6",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-sprite-storage/reviewed",
+    "result": "build/sprite-image-contract/f921484951614c568d2a27eb01fac0c6/result.json",
+    "result_sha256": "e620f785041d5e3bc5e389cf8fc825f2839e948e5ad627268d6d940aeda0fa77",
+    "owner_sha256": "49677b6d1b2e0919a38eac8d44bd2257e46763a63e3fa2fa5e9703a51b7a8b99",
+    "link_report_sha256": "8538c995a9cd204354665f8af34c3004e546328d1a02ae4964c565052818626e",
+    "cases_sha256": "a89fb97a02f70fa962e4b2fffa53c0121b555d035a460825d01c45406e5f68d1",
+    "cases": 43,
+    "mutation_detections": 20,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 42
+    }
+  }
+}
