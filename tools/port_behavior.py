@@ -30,6 +30,11 @@ class Contract:
 
 # A review selects a known contract. Only the registry supplies executable paths.
 CONTRACTS = {
+    'named-init-v1': Contract(
+        0x60B50, '_Gfx_InitNamedPrimitiveDefault', 'tests/named_init/run.py',
+        ('tests/named_init/contract.py', 'tests/named_init/caller.c',
+         'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/named-init-contract'), 42),
     'menu-clear-items-alt-v1': Contract(
         0x1950, '_Menu_ClearItemGroupsAlt', 'tests/menu_groups_alt/run.py',
         ('tests/menu_groups_alt/contract.py', 'tests/menu_groups_alt/caller.c',

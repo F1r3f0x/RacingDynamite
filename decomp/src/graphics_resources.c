@@ -193,37 +193,30 @@ void Gfx_InitPrimitiveLineControl(void) {
  * @original Gfx_InitNamedPrimitiveDefault (IGN_WIN.EXE @ 0x00460B50, inferred geputget.c)
  * @fidelity EXACT
  */
-/* Native allocation/zero-register/publication schedule; C hoists EBX or the
- * outgoing argument across field faults. See windows_gfx_named_initialization_matching.md.
- * Existing packed37-byte view and 12/28/32/33 field assertions remain. */
-__declspec(naked)
 uint32_t *Gfx_InitNamedPrimitiveDefault(void) {
-    __asm {
-        push ebx
-        push offset g_nativeNamedPairStorage
-        call Gfx_InitPairStorageControl
-        mov dword ptr [g_nativeNamedPrimitiveDefault], offset g_nativeSpriteDefaultName
-        mov dword ptr [g_nativeNamedPrimitiveDefault+12], 3f800000h
-        add esp, 4
-        xor ebx, ebx
-        mov dword ptr [g_nativeNamedPrimitiveDefault+28], ebx
-        mov dword ptr [g_nativeNamedPrimitiveDefault+4], ebx
-        push 16
-        mov byte ptr [g_nativeNamedPrimitiveDefault+32], bl
-        mov dword ptr [g_nativeNamedPrimitiveDefault+24], 3ecccccdh
-        mov dword ptr [g_nativeNamedPrimitiveDefault+20], 3f000000h
-        mov dword ptr [g_nativeNamedPrimitiveDefault+16], 3dcccccDh
-        call Gfx_AllocBytes
-        add esp, 4
-        mov dword ptr [g_nativeNamedPrimitiveDefault+33], eax
-        mov dword ptr [eax], 12
-        mov [eax+4], ebx
-        mov dword ptr [eax+8], 4095
-        mov [eax+12], ebx
-        pop ebx
-        mov dword ptr [g_nativeNamedControl], 1
-        ret
-    }
+    volatile GfxNamedPrimitiveDefault *record =
+        (volatile GfxNamedPrimitiveDefault *)g_nativeNamedPrimitiveDefault;
+    volatile uint32_t *packet;
+
+    Gfx_InitPairStorageControl((GfxPairStorageControl *)&g_nativeNamedPairStorage);
+    record->name = g_nativeSpriteDefaultName;
+    record->scalar_bits[0] = 0x3f800000u; /* 1.0f */
+    record->opaque28 = 0;
+    record->opaque4 = 0;
+    record->flag = 0;
+    record->scalar_bits[3] = 0x3ecccccdu; /* 0.4f */
+    record->scalar_bits[2] = 0x3f000000u; /* 0.5f */
+    record->scalar_bits[1] = 0x3dcccccdu; /* 0.1f */
+
+    /* Publish the unchecked allocation before writing the packet. */
+    packet = (uint32_t *)Gfx_AllocBytes(16u);
+    record->parameters = (uint32_t *)packet;
+    packet[0] = 12;
+    packet[1] = 0;
+    packet[2] = 4095;
+    packet[3] = 0;
+    g_nativeNamedControl.opaque_prefix[0] = 1;
+    return (uint32_t *)packet;
 }
 
 /*

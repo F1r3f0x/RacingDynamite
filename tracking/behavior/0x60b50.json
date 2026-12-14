@@ -1,0 +1,41 @@
+{
+  "rva": 396112,
+  "symbol": "Gfx_InitNamedPrimitiveDefault",
+  "owner": "decomp/src/graphics_resources.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "named-init-v1",
+  "scope": "Initialize named pairs, update only the observed packed fields, publish the unchecked allocation, write the four packet words in order and enable the named control. Compare EAX, shared accesses and partial state at representative faults, including paths from Gfx_InitPrimitiveState. Exercise the production caller and repeated initialization with the CRT heap.",
+  "assumptions": [
+    "Pinned VC4.2 /TC, x86 cdecl, clear direction flag and unaligned little-endian pointer stores",
+    "Differential runs use the original pair and allocation helpers with deterministic malloc replies. Native execution uses real successful game allocations."
+  ],
+  "exclusions": [
+    "Fault-time registers, private stack timing, exception resumption and arbitrary heap corruption",
+    "Concurrent writes, exhaustive aliases, rendering and visual fidelity"
+  ],
+  "fixtures": {
+    "tests/named_init/run.py": "28bc616bfdedbc4de1bb98b6e4993b40a7236dd07626f42972f9ce344348539b",
+    "tests/named_init/contract.py": "784ed2a0d06af7de93cd8353dd5a7dd2b81d0ac18b848efe127b636278c6a66e",
+    "tests/named_init/caller.c": "abea5174b7c8e19df470623454f32584300872d7be26e0377ab1f1b47d8a0a79",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
+  },
+  "review": {
+    "commit": "20d914ea522ed5bee6deb9dee2085064f23f4a7a",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-named-init/reviewed",
+    "result": "build/named-init-contract/3d972c6294d3495d94ed1d6248ee9210/result.json",
+    "result_sha256": "34aa06a7e99de6ff74f889d3e1ed10add8c80f2935b4315350c87bca5fd58078",
+    "owner_sha256": "17c4c282b399b2eb33f6d06fe2c8b638217a2c96549135188f968322abff5823",
+    "link_report_sha256": "2515f374b4b2ae92b7181ea5f944288c8caf86c27c30fcdbddf9c5d81faba51a",
+    "cases_sha256": "0e1d97c91b684ea91b4b2c1c89d99d3c9b6d372a8bf9d3eea9dbd31a4728a34e",
+    "cases": 15,
+    "mutation_detections": 8,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 42
+    }
+  }
+}

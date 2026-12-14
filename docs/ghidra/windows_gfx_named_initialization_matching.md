@@ -1,5 +1,29 @@
 # Native named-resource default initialization
 
+## Reviewed C behavior
+
+At startup [Mem_InitSystem](../../decomp/src/mem.c) calls
+[Gfx_InitPrimitiveState](../../decomp/src/graphics_resources.c), whose last
+instruction at `0x45E751` jumps to `Gfx_InitNamedPrimitiveDefault`. The
+[linked caller check](../../tests/named_init/run.py) verifies that terminal
+transfer and resolves both helper calls and all four data references in the
+tested initializer. The [native fixture](../../tests/named_init/caller.c)
+checks the real CRT allocations through the caller and then rebuilds the
+default directly, checking the return pointer and both prior allocations.
+
+The [original comparison](../../tests/named_init/contract.py) covers the
+37-byte packed prefix, untouched bytes in the 77-byte backing, pair storage,
+ordered stores and the returned packet. The unchecked packet pointer goes
+to offset 33 **before** the four words `12, 0, 4095, 0` are written. A null
+or short packet therefore leaves the published pointer and any earlier words
+in place, without setting the named control to 1. The fixture also covers
+failure of the earlier pair allocation, read-only state, an unaligned packet
+and one overlap. These faults use a modeled allocator in emulation. The
+[acceptance](../../tracking/behavior/0x60b50.json) excludes exception recovery,
+fault-time registers and rendered output.
+
+## Historical byte-matching work
+
 Authenticated standard IGN_WIN.EXE SHA256
 7665e4e736bfd6c90790cedbb27e2de7e98a167374eb77933533c54ef0dc8782.
 Baseline4a80c49/run593 has754 relocation-aware matches,330 different,zero blocked.
