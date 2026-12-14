@@ -1,0 +1,41 @@
+{
+  "rva": 72512,
+  "symbol": "Menu_RefreshWidgetSprite",
+  "owner": "decomp/src/menu.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "menu-widget-refresh-v1",
+  "scope": "Refresh primary, numeric and editor handles. Check slot arithmetic, dimensions, early visual reads, request aliases, ordered handle loads, dispatch and selected faults.",
+  "assumptions": [
+    "Pinned VC4.2 x86 cdecl with 32-bit addresses, little-endian words and the direction flag clear.",
+    "Synthetic pages with packed item and visual records. The differential controls sprite and font draws or the handle backend. Native page transitions and page draws use linked graphics dispatch with observing callbacks."
+  ],
+  "exclusions": [
+    "Concurrent state changes, arbitrary invalid pages, exception recovery and private stack aliases.",
+    "General font and graphics backend behavior, full input sequences and rendered pixels."
+  ],
+  "fixtures": {
+    "tests/menu_widgets/run_refresh.py": "f8ea151694e750d2f7746e6c75c995cdd8fccec302971aa78b05347df30fc4f1",
+    "tests/menu_widgets/contract.py": "1726fb66ef5309eab938d4b6fd4818592ed7921d28d984e9e2845714535df02b",
+    "tests/menu_widgets/caller.c": "81fe248eb312d167d079a89d24456d06e92998c2c4db422cc251c6a73499d2ae",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
+  },
+  "review": {
+    "commit": "d3a05b05f7406470276542209914887b3a944271",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-menu-widgets/reviewed",
+    "result": "build/menu-widget-refresh-contract/ca5ebb2859e14cb0a242bc5c9082e8b9/result.json",
+    "result_sha256": "88f8f25fe92ff4a6b3a3a8cd595c084bc41eece0a33f067b73600ee620aa06bb",
+    "owner_sha256": "d7861ec5eb2f0eaacf3e41538cafd328ea3a91941198a75cdd8e00efb6cd5dac",
+    "link_report_sha256": "235a537ed7c50ac690939186b7bf1cdb2399fbf8f8272cf654db8752936c0f9d",
+    "cases_sha256": "d26a0934180f156b392009d46a4f27a10abfc70aaa176273c4cad887f806af62",
+    "cases": 97,
+    "mutation_detections": 60,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 41
+    }
+  }
+}

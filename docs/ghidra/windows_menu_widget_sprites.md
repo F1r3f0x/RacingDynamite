@@ -37,6 +37,32 @@ VA 0x004C50D0 and the 50-by-two handle table at VA 0x004C4CB0 are reused.
 Repeated item/visual loads and editor-versus-primary handle load order preserve
 observable aliases with request storage.
 
+## Reviewed refresh and drawing
+
+[Refresh](../../tracking/behavior/0x11b40.json) reads the current handle
+after fetching the editor pointer but before reading its visual. An earlier
+request write can change the next visual lookup. The [native fixture](../../tests/menu_widgets/caller.c)
+refreshes both slots through the page transition. The backend returns a
+replacement primary handle and zero for the numeric overlay. Page drawing
+then sends the primary handle to both draws in this case.
+
+[Drawing](../../tracking/behavior/0x11960.json) scales X by screen width
+divided by 3,200 and Y by height divided by 2,400. Each product wraps
+to 32 bits before signed division. Centering adds half of a second signed
+product, also truncated toward zero. Sprite dispatch precedes the text
+check, so it can change the text pointer and the selected scale mode.
+The text path temporarily replaces the sprite lookup with the game lookup.
+A font-table fault can occur before restoration.
+
+The [differential tests](../../tests/menu_widgets/contract.py) exercise
+the original callers, selected aliasing and fault cases, negative font
+indices and changing lookups. They control the graphics backend and text
+drawing. The native checks capture requests and positions via dispatch
+callbacks. They cover the two widget routines, without verifying every
+page, final pixels, or exception recovery.
+
+## Historical refresh tests
+
 `tools/verify_menu_widget_sprites.py` compiles the production C89 module and
 compares 189 original/C executions: primary/numeric/editor paths, enabled and
 disabled states, signed dimension boundaries, unnormalized selection values,
@@ -51,7 +77,7 @@ rendering, instruction equivalence or whole-game acceptance. The next work is
 page transitions RVA 0x11640 and controls RVA 0x10D80, then connecting the real
 menu parents and graphics children. Dispatcher DEV-016 remains unresolved.
 
-## Source-built Windows instruction comparison
+## Historical Windows instruction comparison
 
 The complete menu owner now uses symbolic VC++ 4.2 assembly for three
 routines whose compiler-generated C bodies differed. The widget element

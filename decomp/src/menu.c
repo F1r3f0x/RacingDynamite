@@ -5461,157 +5461,70 @@ typedef struct MenuWidgetVisual {
 
 #pragma pack(pop)
 
-/*
- * @original Menu_DrawWidgetElement (IGN_WIN.EXE @ 0x00411960, menu.c)
- * @fidelity EXACT
- */
-/* Keep the native signed scaling and temporary font lookup swap. */
-__declspec(naked)
+/* @original Menu_DrawWidgetElement (IGN_WIN.EXE @ 0x00411960) */
 void Menu_DrawWidgetElement(const void *element, GfxSpriteHandle *sprite_handle)
 {
-    __asm {
-        push ebx
-        push esi
-        mov esi, dword ptr [esp + 0xc]
-        push edi
-        test esi, esi
-        je finished
-        mov eax, dword ptr [esi]
-        test eax, eax
-        je check_text
-        mov eax, dword ptr [g_menuPageRuntime + 0x138]
-        test eax, eax
-        je short unscaled_sprite
-        movsx eax, word ptr [esi + 6]
-        imul eax, dword ptr [g_menuPageRuntime + 0x10c]
-        cdq
-        mov ecx, 0x960
-        idiv ecx
-        mov ecx, eax
-        mov eax, dword ptr [g_menuPageRuntime + 0x10c]
-        imul eax, dword ptr [g_menuPageRuntime + 0x134]
-        cdq
-        sub eax, edx
-        sar eax, 1
-        add ecx, eax
-        movsx eax, word ptr [esi + 4]
-        imul eax, dword ptr [g_menuPageRuntime + 0x108]
-        cdq
-        push ecx
-        mov ecx, 0xc80
-        idiv ecx
-        mov ecx, eax
-        mov eax, dword ptr [g_menuPageRuntime + 0x134]
-        imul eax, dword ptr [g_menuPageRuntime + 0x108]
-        cdq
-        sub eax, edx
-        sar eax, 1
-        add ecx, eax
-        push ecx
-        jmp short draw_sprite
-    unscaled_sprite:
-        mov eax, dword ptr [g_menuPageRuntime + 0x10c]
-        movsx ecx, word ptr [esi + 6]
-        imul eax, dword ptr [g_menuPageRuntime + 0x134]
-        cdq
-        sub eax, edx
-        sar eax, 1
-        add eax, ecx
-        push eax
-        mov eax, dword ptr [g_menuPageRuntime + 0x134]
-        movsx ecx, word ptr [esi + 4]
-        imul eax, dword ptr [g_menuPageRuntime + 0x108]
-        cdq
-        sub eax, edx
-        sar eax, 1
-        add eax, ecx
-        push eax
-    draw_sprite:
-        mov edx, dword ptr [esp + 0x1c]
-        push edx
-        call Menu_DrawSpriteAlt
-        add esp, 0xc
-    check_text:
-        mov eax, dword ptr [esi + 0xe]
-        test eax, eax
-        je finished
-        mov edi, dword ptr [g_spriteRenderLookup]
-        mov eax, dword ptr [g_pGameColorLookup]
-        mov ecx, dword ptr [g_menuPageRuntime + 0x138]
-        mov dword ptr [g_spriteRenderLookup], eax
-        test ecx, ecx
-        je short unscaled_text
-        movsx eax, word ptr [esi + 0x14]
-        imul eax, dword ptr [g_menuPageRuntime + 0x10c]
-        cdq
-        mov ecx, 0x960
-        idiv ecx
-        mov ecx, eax
-        mov eax, dword ptr [g_menuPageRuntime + 0x10c]
-        imul eax, dword ptr [g_menuPageRuntime + 0x134]
-        cdq
-        sub eax, edx
-        sar eax, 1
-        add ecx, eax
-        movsx eax, word ptr [esi + 0x12]
-        imul eax, dword ptr [g_menuPageRuntime + 0x108]
-        cdq
-        push ecx
-        mov ecx, 0xc80
-        idiv ecx
-        mov ecx, eax
-        mov eax, dword ptr [g_menuPageRuntime + 0x134]
-        imul eax, dword ptr [g_menuPageRuntime + 0x108]
-        cdq
-        sub eax, edx
-        mov ebx, dword ptr [g_menuPageRuntime + 0x130]
-        movsx edx, word ptr [esi + 0x16]
-        sar eax, 1
-        add ecx, eax
-        mov eax, dword ptr [ebx + edx*4]
-        push ecx
-        push eax
-        mov ecx, dword ptr [esi + 0xe]
-        push ecx
-        call Font_DrawText
-        add esp, 0x10
-        mov dword ptr [g_spriteRenderLookup], edi
-        pop edi
-        pop esi
-        pop ebx
-        ret
-    unscaled_text:
-        mov eax, dword ptr [g_menuPageRuntime + 0x10c]
-        movsx ecx, word ptr [esi + 0x14]
-        imul eax, dword ptr [g_menuPageRuntime + 0x134]
-        cdq
-        sub eax, edx
-        sar eax, 1
-        add eax, ecx
-        push eax
-        mov eax, dword ptr [g_menuPageRuntime + 0x134]
-        movsx ecx, word ptr [esi + 0x12]
-        imul eax, dword ptr [g_menuPageRuntime + 0x108]
-        cdq
-        sub eax, edx
-        movsx edx, word ptr [esi + 0x16]
-        sar eax, 1
-        add eax, ecx
-        mov ecx, dword ptr [g_menuPageRuntime + 0x130]
-        push eax
-        nop
-        mov eax, dword ptr [ecx + edx*4]
-        mov edx, dword ptr [esi + 0xe]
-        push eax
-        push edx
-        call Font_DrawText
-        add esp, 0x10
-        mov dword ptr [g_spriteRenderLookup], edi
-    finished:
-        pop edi
-        pop esi
-        pop ebx
-        ret
+    const volatile MenuWidgetVisual *visual = (const volatile MenuWidgetVisual *)element;
+    volatile MenuPageRuntime *state = &g_menuPageRuntime;
+    const uint8_t *volatile saved_lookup;
+    const uint8_t *volatile text_lookup;
+    volatile int32_t scale;
+    int text;
+
+    if (!visual)
+        return;
+    /* A sprite draw can replace the text or change the screen settings. */
+    for (text = 0; text <= 1; ++text) {
+        volatile uint32_t x, y, height, center;
+
+        if (text) {
+            if (!visual->text)
+                return;
+            saved_lookup = g_spriteRenderLookup;
+            text_lookup = g_pGameColorLookup;
+            scale = state->scale_mode;
+            g_spriteRenderLookup = text_lookup;
+        } else {
+            if (!visual->picture)
+                continue;
+            scale = state->scale_mode;
+        }
+
+        /* Products wrap before signed division. Each dimension is read
+         * again for centering, even with the scaled coordinate system. */
+        if (scale) {
+            y = (uint32_t)(text ? visual->text_y : visual->y);
+            y = (int32_t)(y * state->screen_height) / 2400;
+            height = (uint32_t)state->screen_height;
+            y += (int32_t)(height * state->center_flag) / 2;
+            x = (uint32_t)(text ? visual->text_x : visual->x);
+            x = (int32_t)(x * state->screen_width) / 3200;
+            center = (uint32_t)state->center_flag;
+        } else {
+            height = (uint32_t)state->screen_height;
+            y = (uint32_t)(text ? visual->text_y : visual->y);
+            y += (int32_t)(height * state->center_flag) / 2;
+            center = (uint32_t)state->center_flag;
+            x = (uint32_t)(text ? visual->text_x : visual->x);
+        }
+        x += (int32_t)(center * state->screen_width) / 2;
+        if (!text) {
+            Menu_DrawSpriteAlt(sprite_handle, (int32_t)x, (int32_t)y);
+        } else {
+            const volatile int32_t *volatile fonts;
+            volatile int32_t index, font;
+
+            if (scale) {
+                fonts = state->font_table;
+                index = visual->font;
+            } else {
+                index = visual->font;
+                fonts = state->font_table;
+            }
+            font = fonts[index];
+            Font_DrawText((const char *)visual->text, font, (int32_t)x, (int32_t)y);
+            g_spriteRenderLookup = saved_lookup;
+        }
     }
 }
 
@@ -7238,216 +7151,89 @@ typedef char MenuWidgetRecord_size_check[sizeof(MenuWidgetRecord) == 28 ? 1 : -1
 typedef char MenuWidgetSpriteRequest_size_check[sizeof(MenuWidgetSpriteRequest) == 32 ? 1 : -1];
 
 
-/*
- * @original Menu_RefreshWidgetSprite (IGN_WIN.EXE @ 0x00411B40, original source unknown)
- * @fidelity EXACT
- */
-/* Preserve the pre-bounds visual read and path-specific request reloads. */
-__declspec(naked)
+/* @original Menu_RefreshWidgetSprite (IGN_WIN.EXE @ 0x00411B40) */
 int32_t Menu_RefreshWidgetSprite(int32_t index, int32_t secondary, uint32_t selected)
 {
-    __asm {
-        push ebx
-        mov edx, dword ptr [g_menuPageRuntime + 0x2d0]
-        push esi
-        add edx, 0x10
-        mov esi, dword ptr [esp + 0xc]
-        push edi
-        push ebp
-        mov edi, dword ptr [edx]
-        lea eax, [esi*8]
-        sub eax, esi
-        lea ecx, [eax*4]
-        add edi, ecx
-        mov ebx, dword ptr [edi + 0xc]
-        test ebx, ebx
-        jne short check_index
-        xor eax, eax
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        ret
-    check_index:
-        test esi, esi
-        jl return_zero
-        mov eax, dword ptr [g_menuPageRuntime + 0x2d0]
-        cmp dword ptr [eax + 0xc], esi
-        jle return_zero
-        mov ebp, dword ptr [esp + 0x1c]
-        xor ebp, 1
-        cmp word ptr [edi + 0x1a], 0
-        jne short select_slot
-        add ebp, 2
-        mov eax, dword ptr [edi]
-        test eax, eax
-        je short select_slot
-        mov eax, dword ptr [edi + 8]
-        sub eax, dword ptr [edi + 4]
-        lea ebp, [ebp + eax*2 + 2]
-    select_slot:
-        mov eax, dword ptr [esp + 0x18]
-        test eax, eax
-        jne numeric_or_editor
-        lea eax, [ebp + ebp*2]
-        mov ebp, dword ptr [ebx + eax*8]
-        lea edi, [eax*8]
-        test ebp, ebp
-        je return_success
-        movsx eax, word ptr [edi + ebx + 8]
-        mov dword ptr [g_menuPageRuntime + 0x14c], eax
-        test eax, eax
-        jge short primary_height
-        mov eax, dword ptr [g_menuPageRuntime + 0x108]
-        mov dword ptr [g_menuPageRuntime + 0x14c], eax
-    primary_height:
-        mov eax, dword ptr [edx]
-        mov ebx, dword ptr [eax + ecx + 0xc]
-        movsx ebp, word ptr [ebx + edi + 0xa]
-        mov dword ptr [g_menuPageRuntime + 0x150], ebp
-        test ebp, ebp
-        jge short primary_request
-        mov eax, dword ptr [g_menuPageRuntime + 0x10c]
-        mov dword ptr [g_menuPageRuntime + 0x150], eax
-    primary_request:
-        mov eax, dword ptr [edx]
-        mov ebx, dword ptr [eax + ecx + 0xc]
-        xor eax, eax
-        movsx ebp, word ptr [ebx + edi + 0xc]
-        mov dword ptr [g_menuPageRuntime + 0x15c], ebp
-        mov dword ptr [g_menuPageRuntime + 0x160], eax
-        mov dword ptr [g_menuPageRuntime + 0x164], eax
-        mov eax, dword ptr [edx]
-        mov ebx, dword ptr [eax + ecx + 0xc]
-        mov eax, dword ptr [g_menuVehicleSpriteTable + esi*8]
-        push eax
-        push offset g_menuPageRuntime + 0x148
-        mov ecx, dword ptr [ebx + edi]
-        mov dword ptr [g_menuPageRuntime + 0x158], ecx
-        call Gfx_HandleOpDispatch
-        add esp, 8
-        mov dword ptr [g_menuVehicleSpriteTable + esi*8], eax
-        mov eax, 1
-        nop
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        ret
-    numeric_or_editor:
-        mov eax, dword ptr [edi]
-        test eax, eax
-        je editor_visual
-        mov eax, dword ptr [eax]
-        sub eax, dword ptr [edi + 4]
-        lea ebp, [ebp + eax*2]
-        lea eax, [ebp + ebp*2]
-        lea edi, [eax*8]
-        mov eax, dword ptr [ebx + eax*8 + 0x30]
-        test eax, eax
-        je return_success
-        movsx eax, word ptr [edi + ebx + 0x38]
-        mov dword ptr [g_menuPageRuntime + 0x14c], eax
-        test eax, eax
-        jg short numeric_height
-        mov eax, dword ptr [g_menuPageRuntime + 0x108]
-        mov dword ptr [g_menuPageRuntime + 0x14c], eax
-    numeric_height:
-        mov eax, dword ptr [edx]
-        mov ebx, dword ptr [eax + ecx + 0xc]
-        movsx ebp, word ptr [ebx + edi + 0x3a]
-        mov dword ptr [g_menuPageRuntime + 0x150], ebp
-        test ebp, ebp
-        jg short numeric_request
-        mov eax, dword ptr [g_menuPageRuntime + 0x10c]
-        mov dword ptr [g_menuPageRuntime + 0x150], eax
-    numeric_request:
-        mov eax, dword ptr [edx]
-        mov ebx, dword ptr [eax + ecx + 0xc]
-        xor eax, eax
-        movsx ebp, word ptr [ebx + edi + 0x3c]
-        mov dword ptr [g_menuPageRuntime + 0x15c], ebp
-        mov dword ptr [g_menuPageRuntime + 0x160], eax
-        mov dword ptr [g_menuPageRuntime + 0x164], eax
-        mov eax, dword ptr [edx]
-        mov ebx, dword ptr [eax + ecx + 0xc]
-        mov eax, dword ptr [g_menuVehicleSpriteTable + 0x4 + esi*8]
-        push eax
-        push offset g_menuPageRuntime + 0x148
-        mov ecx, dword ptr [ebx + edi + 0x30]
-        mov dword ptr [g_menuPageRuntime + 0x158], ecx
-        call Gfx_HandleOpDispatch
-        add esp, 8
-        mov dword ptr [g_menuVehicleSpriteTable + 0x4 + esi*8], eax
-        mov eax, 1
-        nop
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        ret
-    editor_visual:
-        mov eax, dword ptr [edi + 0x16]
-        test eax, eax
-        je return_success
-        mov eax, dword ptr [eax]
-        test eax, eax
-        je return_success
-        mov ebx, dword ptr [eax]
-        test ebx, ebx
-        je short return_success
-        movsx eax, word ptr [eax + 8]
-        mov dword ptr [g_menuPageRuntime + 0x14c], eax
-        test eax, eax
-        jg short editor_height
-        mov eax, dword ptr [g_menuPageRuntime + 0x108]
-        mov dword ptr [g_menuPageRuntime + 0x14c], eax
-    editor_height:
-        mov eax, dword ptr [edx]
-        mov ebx, dword ptr [eax + ecx + 0x16]
-        mov ebp, dword ptr [ebx]
-        movsx eax, word ptr [ebp + 0xa]
-        mov dword ptr [g_menuPageRuntime + 0x150], eax
-        test eax, eax
-        jg short editor_request
-        mov eax, dword ptr [g_menuPageRuntime + 0x10c]
-        mov dword ptr [g_menuPageRuntime + 0x150], eax
-    editor_request:
-        mov eax, dword ptr [edx]
-        mov ebx, dword ptr [eax + ecx + 0x16]
-        mov ebp, dword ptr [ebx]
-        movsx eax, word ptr [ebp + 0xc]
-        mov dword ptr [g_menuPageRuntime + 0x15c], eax
-        xor eax, eax
-        mov dword ptr [g_menuPageRuntime + 0x160], eax
-        mov dword ptr [g_menuPageRuntime + 0x164], eax
-        mov eax, dword ptr [edx]
-        lea esi, [g_menuVehicleSpriteTable + 0x4 + esi*8]
-        mov ebx, dword ptr [eax + ecx + 0x16]
-        mov ecx, dword ptr [esi]
-        mov ebp, dword ptr [ebx]
-        push ecx
-        push offset g_menuPageRuntime + 0x148
-        mov eax, dword ptr [ebp]
-        mov dword ptr [g_menuPageRuntime + 0x158], eax
-        call Gfx_HandleOpDispatch
-        add esp, 8
-        mov dword ptr [esi], eax
-    return_success:
-        mov eax, 1
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        ret
-    return_zero:
-        xor eax, eax
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        ret
+    volatile MenuWidgetPage *page = (volatile MenuWidgetPage *)g_menuPageRuntime.current_page;
+    uint32_t offset = (uint32_t)index * sizeof(MenuWidgetRecord);
+    volatile MenuWidgetRecord *item = (volatile MenuWidgetRecord *)(page->items + offset);
+    volatile MenuWidgetSpriteRequest *request = &g_menuPageRuntime.sprite_request;
+    volatile MenuWidgetVisual *visual;
+    volatile uint32_t *handle;
+    uint32_t base, slot, value;
+    volatile uint32_t editor, old_handle;
+    int32_t width, height;
+
+    /* Even a negative index reads the visual table pointer first. */
+    base = item->visuals;
+    if (!base || index < 0 || index >= ((volatile MenuWidgetPage *)g_menuPageRuntime.current_page)->count)
+        return 0;
+    slot = selected ^ 1u;
+    if (!item->enabled) {
+        slot += 2u;
+        if (item->value) {
+            uint32_t maximum = (uint32_t)item->maximum;
+            slot += 2u * (maximum - (uint32_t)item->minimum) + 2u;
+        }
     }
+
+    editor = 0;
+    if (secondary) {
+        value = item->value;
+        if (value) {
+            uint32_t current = *(const volatile uint32_t *)value;
+            slot += 2u * (current - (uint32_t)item->minimum) + 2u;
+        } else {
+            editor = item->editor;
+            if (!editor)
+                return 1;
+            base = *(const volatile uint32_t *)editor;
+            if (!base)
+                return 1;
+            slot = 0;
+        }
+    }
+
+    /* Only the primary sprite keeps a dimension of zero. */
+    visual = (volatile MenuWidgetVisual *)(base + slot * sizeof(MenuWidgetVisual));
+    if (!visual->picture)
+        return 1;
+    width = visual->width;
+    request->width = width;
+    if (width < 0 || (secondary && width == 0))
+        request->width = g_menuPageRuntime.screen_width;
+
+    /* Request stores can alias menu data. Reload through the original page. */
+    item = (volatile MenuWidgetRecord *)(page->items + offset);
+    base = editor ? *(const volatile uint32_t *)item->editor : item->visuals;
+    visual = (volatile MenuWidgetVisual *)(base + slot * sizeof(MenuWidgetVisual));
+    height = visual->height;
+    request->height = height;
+    if (height < 0 || (secondary && height == 0))
+        request->height = g_menuPageRuntime.screen_height;
+
+    item = (volatile MenuWidgetRecord *)(page->items + offset);
+    base = editor ? *(const volatile uint32_t *)item->editor : item->visuals;
+    visual = (volatile MenuWidgetVisual *)(base + slot * sizeof(MenuWidgetVisual));
+    request->options = visual->options;
+    request->origin_x = 0;
+    request->origin_y = 0;
+
+    item = (volatile MenuWidgetRecord *)(page->items + offset);
+    handle = &g_menuVehicleSpriteTable[index][secondary != 0];
+    if (editor) {
+        editor = item->editor;
+        old_handle = *handle;
+        base = *(const volatile uint32_t *)editor;
+    } else {
+        base = item->visuals;
+        old_handle = *handle;
+    }
+    visual = (volatile MenuWidgetVisual *)(base + slot * sizeof(MenuWidgetVisual));
+    request->pixels = visual->picture;
+    *handle = (uint32_t)Gfx_HandleOpDispatch((const GfxSpriteDescriptor *)request,
+        (GfxSpriteHandle *)old_handle);
+    return 1;
 }
 
 extern volatile MenuPageRuntime g_menuPageRuntime;

@@ -30,6 +30,16 @@ class Contract:
 
 # A review selects a known contract. Only the registry supplies executable paths.
 CONTRACTS = {
+    'menu-widget-refresh-v1': Contract(
+        0x11B40, '_Menu_RefreshWidgetSprite', 'tests/menu_widgets/run_refresh.py',
+        ('tests/menu_widgets/contract.py', 'tests/menu_widgets/caller.c',
+         'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/menu-widget-refresh-contract'), 41),
+    'menu-widget-draw-v1': Contract(
+        0x11960, '_Menu_DrawWidgetElement', 'tests/menu_widgets/run_draw.py',
+        ('tests/menu_widgets/contract.py', 'tests/menu_widgets/caller.c',
+         'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/menu-widget-draw-contract'), 42),
     'menu-route-save-v1': Contract(
         0x11520, '_Menu_SaveVehiclePreviewState', 'tests/menu_routes/run_save.py',
         ('tests/menu_routes/contract.py', 'tests/menu_routes/caller.c',
