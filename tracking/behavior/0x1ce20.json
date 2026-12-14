@@ -1,0 +1,40 @@
+{
+  "rva": 118304,
+  "symbol": "Race_InitSkidObjects",
+  "owner": "decomp/src/race.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "race-skid-objects-v1",
+  "scope": "Track allocation, publication, wrapping accounting and descriptor reloads across 700 calls. Compare limit diagnostics, termination and cursor reset. Exercise the native scenery initializer with real pool and renderer objects.",
+  "assumptions": [
+    "Pinned VC4.2 x86 cdecl with 32-bit little-endian pointers and clear direction flag.",
+    "Controlled allocation, creation and termination boundaries in differential tests. Returning fatal and exit cases cover continuation only. Track 2 and 900 free slots in native scenery setup."
+  ],
+  "exclusions": [
+    "Operating system exhaustion and termination, log delivery, unrelated track assets and skid rendering."
+  ],
+  "fixtures": {
+    "tests/object_radius/run_skid.py": "dcc614a268b97087713c8366f0e78bd14a0b6119027af5cbe1414be7cf5b1677",
+    "tests/object_radius/skid.py": "108577158316d269f08664a1f74f8b24a04d148f9812a532003f9d5560e34ab1",
+    "tests/object_radius/caller.c": "80b3e0e78c25fb39415ee1bb89087ac487270e5dabdecb96c3a1e1f3d2c225d3",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
+  },
+  "review": {
+    "commit": "8a355af47e795f26195f73ae3dfe38772b5877b8",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-object-radius/reviewed",
+    "result": "build/race-skid-objects-contract/c2869c8182e346bf9401210f22a7b40a/result.json",
+    "result_sha256": "e28543d6c4b417284a980b4df810daf9d54ef7128028814121437a691482f1b5",
+    "owner_sha256": "a0d3e128c03cb6bd1cb35d0ca410b02e62b45db2caff1954b422ecd23774e475",
+    "link_report_sha256": "b26c65963494f11eb062e4550a6ef67a905c9c0ade6cbb45722ecba8f645b0de",
+    "cases_sha256": "6141c9ec627f5c277327f67ee93912c682a77c4ed16fd54ce3d81a56c5445b2a",
+    "cases": 13,
+    "mutation_detections": 8,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 41
+    }
+  }
+}

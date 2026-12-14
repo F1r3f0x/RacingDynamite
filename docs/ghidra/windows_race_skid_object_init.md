@@ -1,5 +1,25 @@
 # Windows skid-object initialization
 
+## Behavioral review
+
+The [native scenery caller](../../tests/object_radius/caller.c) starts
+with a track pool and 900 free renderer objects. All 700 skid descriptors
+point to objects that use the first skid mesh. Its single vertex (3, 0, −4)
+gives radius 5. The following 200 scenery objects use separate empty
+meshes and receive [radius 0xFC18](windows_lisa_dynamic_object.md#radius-rounding).
+Track index 2 avoids allocating weather objects in this test.
+
+The [differential test](../../tests/object_radius/skid.py) checks allocation
+accounting before the null test, all seven constructor arguments, pointer
+changes, and the diagnostic and exit order when a slot is unavailable.
+Only −1 triggers the error. An interrupted loop leaves the cursor unchanged.
+Allocator, constructor, logging and termination are controlled boundaries
+in these comparisons. Cases that let a fatal handler return test the
+continuation only. The [review](../../tracking/behavior/0x1ce20.json)
+excludes real low-memory termination and the later drawing of skid marks.
+
+## Historical allocation review
+
 The authentic Windows `IGN_WIN.EXE` has SHA-256
 `7665e4e736bfd6c90790cedbb27e2de7e98a167374eb77933533c54ef0dc8782`
 and preferred image base `0x00400000`. Local Ghidra 12.2 MCP identifies the

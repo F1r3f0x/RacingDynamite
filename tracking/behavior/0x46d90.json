@@ -1,0 +1,41 @@
+{
+  "rva": 290192,
+  "symbol": "Lisa_CreateDynamicObject",
+  "owner": "decomp/src/lisa3d.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "lisa-object-create-v1",
+  "scope": "Compare exhausted and consumed slots, packed writes, descriptor overlap, selected partial faults, signed magnitude filtering and X plus Y first in automatic radius. Exercise all 700 skid descriptors and 200 scenery records from the native initializer.",
+  "assumptions": [
+    "Pinned VC4.2 x86 cdecl with 32-bit little-endian pointers and clear direction flag.",
+    "Seven cdecl argument slots. Locked CRT _ftol and masked x87 with twelve rounding and precision settings. The native track pool has 900 object slots."
+  ],
+  "exclusions": [
+    "Private stack aliases, arbitrary pool corruption, concurrent changes, unmasked x87 traps and visibility."
+  ],
+  "fixtures": {
+    "tests/object_radius/run_create.py": "7c1ea4f4a0dfb1edef1c99c19cbf36d2bb4f4000b4fb3349fe798581e731429a",
+    "tests/object_radius/radius.py": "79cbb1818d5df94516222df20aafb4aef72724f71da75c1a949bdfa869043536",
+    "tests/object_radius/caller.c": "80b3e0e78c25fb39415ee1bb89087ac487270e5dabdecb96c3a1e1f3d2c225d3",
+    "tests/font_scan/contract.py": "cbf095437b152f8ff33f0a735545b43c35afc7266c56aa34692858ef423128f4",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
+  },
+  "review": {
+    "commit": "8a355af47e795f26195f73ae3dfe38772b5877b8",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-object-radius/reviewed",
+    "result": "build/lisa-object-create-contract/ba4bc40a2d2747d5968e2e15b68b1797/result.json",
+    "result_sha256": "198157ac00db2a18e0a9e4bdf86b0e241bf0270da074e9a548d22b38fa058e5c",
+    "owner_sha256": "9741ac362dc6c6690b1d92a97531cb3bd9191758e84e2e740955dd32fd898038",
+    "link_report_sha256": "b26c65963494f11eb062e4550a6ef67a905c9c0ade6cbb45722ecba8f645b0de",
+    "cases_sha256": "eced6adfb62e15561631c926966cd92dc5383950e2682bada5b32c873950c217",
+    "cases": 171,
+    "mutation_detections": 152,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 42
+    }
+  }
+}

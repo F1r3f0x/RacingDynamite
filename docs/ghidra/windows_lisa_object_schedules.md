@@ -2,6 +2,8 @@
 
 Initial placement is now covered by the [point particle review](windows_particle_integrator_2e860.md#two-frames-of-a-point-particle).
 
+Creation and mesh replacement are covered by the [radius review](windows_lisa_dynamic_object.md#radius-rounding).
+
 ## Historical assembly review
 
 Existing lisa owner,complete decomp/src/lisa3d.c. Baseline853bb32 has820

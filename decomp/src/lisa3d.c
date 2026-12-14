@@ -2714,27 +2714,6 @@ grid_failed:
     }
 }
 
-/* Native object/frame views allocate no runtime storage. */
-typedef struct LisaObjectArgs {
-    LisaObjectDescriptor *descriptor;
-    const LisaObjectMesh *mesh;
-    void *auxiliary;
-    uint32_t option_a, option_b, radius, option_c;
-} LisaObjectArgs;
-typedef struct LisaCreateFrame {
-    uint32_t saved_ebp, saved_edi, saved_esi, saved_ebx, untouched;
-    int32_t maximum, remaining;
-    void *return_address;
-    LisaObjectArgs args;
-} LisaCreateFrame;
-typedef struct LisaMeshFrame {
-    uint32_t saved_ebp, saved_edi, saved_esi, saved_ebx;
-    LisaSpatialObject *object;
-    uint32_t untouched;
-    int32_t maximum, remaining;
-    void *return_address;
-    LisaObjectArgs args;
-} LisaMeshFrame;
 enum {
     LO_WORD=sizeof(uint32_t), LO_SELF=offsetof(LisaSpatialObject,self),
     LO_MESH=offsetof(LisaSpatialObject,mesh), LO_AUX=offsetof(LisaSpatialObject,auxiliary),
@@ -2749,153 +2728,79 @@ enum {
     LD_PY=offsetof(LisaObjectDescriptor,parameter_y), LD_PZ=offsetof(LisaObjectDescriptor,parameter_z),
     LD_STATE=offsetof(LisaObjectDescriptor,runtime_state), LM_COUNT=offsetof(LisaObjectMesh,vertex_count),
     LM_VERTICES=offsetof(LisaObjectMesh,vertices), LV_X=offsetof(LisaObjectVertex,x),
-    LV_Y=offsetof(LisaObjectVertex,y), LV_Z=offsetof(LisaObjectVertex,z), LV_BYTES=sizeof(LisaObjectVertex),
-    LC_LOCAL=3*LO_WORD, LC_BASE=4*LO_WORD+LC_LOCAL, LC_ARGS=offsetof(LisaCreateFrame,args),
-    LC_DESC=LC_ARGS+offsetof(LisaObjectArgs,descriptor), LC_MESH=LC_ARGS+offsetof(LisaObjectArgs,mesh),
-    LC_AUX=LC_ARGS+offsetof(LisaObjectArgs,auxiliary), LC_OPTA=LC_ARGS+offsetof(LisaObjectArgs,option_a),
-    LC_OPTB=LC_ARGS+offsetof(LisaObjectArgs,option_b), LC_RADIUS=LC_ARGS+offsetof(LisaObjectArgs,radius),
-    LC_OPTC=LC_ARGS+offsetof(LisaObjectArgs,option_c), LC_MAX=offsetof(LisaCreateFrame,maximum),
-    LC_REMAINING=offsetof(LisaCreateFrame,remaining), LS_LOCAL=4*LO_WORD, LS_BASE=4*LO_WORD+LS_LOCAL,
-    LS_ARGS=offsetof(LisaMeshFrame,args), LS_DESC=LS_ARGS+offsetof(LisaObjectArgs,descriptor),
-    LS_MESH=LS_ARGS+offsetof(LisaObjectArgs,mesh), LS_AUX=LS_ARGS+offsetof(LisaObjectArgs,auxiliary),
-    LS_OPTA=LS_ARGS+offsetof(LisaObjectArgs,option_a), LS_OPTB=LS_ARGS+offsetof(LisaObjectArgs,option_b),
-    LS_RADIUS=LS_ARGS+offsetof(LisaObjectArgs,radius), LS_OPTC=LS_ARGS+offsetof(LisaObjectArgs,option_c),
-    LS_OBJECT=offsetof(LisaMeshFrame,object), LS_MAX=offsetof(LisaMeshFrame,maximum),
-    LS_REMAINING=offsetof(LisaMeshFrame,remaining)
+    LV_Y=offsetof(LisaObjectVertex,y), LV_Z=offsetof(LisaObjectVertex,z), LV_BYTES=sizeof(LisaObjectVertex)
 };
 typedef char LisaObjectNativeLayouts[(sizeof(void *)==4 && LO_WORD==4 &&
     sizeof(LisaSpatialObject)==42 && sizeof(LisaObjectDescriptor)==32 &&
-    sizeof(LisaObjectArgs)==28 && sizeof(LisaCreateFrame)==60 && sizeof(LisaMeshFrame)==64 &&
-    LC_BASE==28 && LC_DESC==32 && LC_MESH==36 && LC_AUX==40 && LC_OPTA==44 &&
-    LC_OPTB==48 && LC_RADIUS==52 && LC_OPTC==56 && LC_MAX==20 && LC_REMAINING==24 &&
-    LS_BASE==32 && LS_DESC==36 && LS_MESH==40 && LS_AUX==44 && LS_OPTA==48 &&
-    LS_OPTB==52 && LS_RADIUS==56 && LS_OPTC==60 && LS_OBJECT==16 && LS_MAX==24 && LS_REMAINING==28 &&
     LO_SELF==0 && LO_MESH==4 && LO_AUX==8 && LO_X==12 && LO_Y==16 && LO_Z==20 &&
     LO_PX==24 && LO_PY==26 && LO_PZ==28 && LO_OPTA==30 && LO_OPTB==32 && LO_RADIUS==34 &&
     LO_OPTC==36 && LO_LINK==38 && LD_OBJECT==0 && LD_X==4 && LD_Y==8 && LD_Z==12 &&
     LD_PX==16 && LD_PY==20 && LD_PZ==24 && LD_STATE==28 && LM_COUNT==0 && LM_VERTICES==8 &&
     LV_X==0 && LV_Y==4 && LV_Z==8 && LV_BYTES==12) ? 1 : -1];
-/* @original Lisa_CreateDynamicObject (IGN_WIN.EXE @ 0x00446D90, original source unknown)
- * @fidelity EXACT
- * Native publication/frame/x87 exception; see windows_lisa_object_schedules.md.
- */
-__declspec(naked)
+/* Use unsigned negation so INT_MIN keeps its original bit pattern. */
+#define LISA_MAGNITUDE(v) ((v) < 0 ? 0u - (uint32_t)(v) : (uint32_t)(v))
+
+/* @original Lisa_CreateDynamicObject (IGN_WIN.EXE @ 0x00446D90) */
 int32_t Lisa_CreateDynamicObject(volatile LisaObjectDescriptor *descriptor,
     const volatile LisaObjectMesh *mesh, void *auxiliary, uint32_t option_a,
     uint32_t option_b, uint32_t radius, uint32_t option_c)
 {
-    __asm {
-        sub esp, LC_LOCAL
-        mov eax, g_lisaNextFreeObjectSlot
-        push ebx
-        push esi
-        push edi
-        mov esi, [eax]
-        push ebp
-        cmp esi, -1
-        jne create_slot
-        mov eax, -1
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, LC_LOCAL
-        ret
-create_slot:
-        add eax, LO_WORD
-        mov edi, [esp+LC_MESH]
-        mov ecx, [esp+LC_AUX]
-        mov g_lisaNextFreeObjectSlot, eax
-        mov [esi+LO_AUX], ecx
-        mov ecx, [esp+LC_DESC]
-        mov [esi+LO_SELF], esi
-        mov [esi+LO_MESH], edi
-        mov eax, [ecx+LD_X]
-        mov edx, [ecx+LD_Y]
-        mov ebx, [ecx+LD_Z]
-        mov [esi+LO_X], eax
-        mov eax, [ecx+LD_PX]
-        mov [esi+LO_Y], edx
-        mov [esi+LO_PX], ax
-        mov edx, [ecx+LD_PY]
-        mov ax, [esp+LC_OPTA]
-        mov [esi+LO_Z], ebx
-        mov [esi+LO_PY], dx
-        mov ebx, [ecx+LD_PZ]
-        mov dx, [esp+LC_OPTB]
-        mov [esi+LO_PZ], bx
-        mov bx, [esp+LC_OPTC]
-        mov [esi+LO_OPTA], ax
-        mov [ecx+LD_OBJECT], esi
-        mov ax, [esp+LC_RADIUS]
-        mov [esi+LO_OPTB], dx
-        xor edx, edx
-        mov [esi+LO_RADIUS], ax
-        mov [esi+LO_LINK], edx
-        mov [esi+LO_OPTC], bx
-        mov [ecx+LD_STATE], edx
-        cmp ax, 0ffffh
-        jne create_done
-        mov dword ptr [esp+LC_MAX], -1000
-        mov eax, [edi+LM_COUNT]
-        test eax, eax
-        jle create_radius
-        add edi, LM_VERTICES
-        mov [esp+LC_REMAINING], eax
-create_vertex:
-        mov ebx, [edi+LV_X]
-        mov ecx, [edi+LV_Y]
-        mov eax, ebx
-        cdq
-        xor eax, edx
-        sub eax, edx
-        mov ebp, eax
-        mov eax, ecx
-        cdq
-        xor eax, edx
-        sub ebp, edx
-        add ebp, eax
-        mov eax, [edi+LV_Z]
-        cdq
-        xor eax, edx
-        sub ebp, edx
-        add ebp, eax
-        mov eax, [esp+LC_MAX]
-        cmp ebp, eax
-        jle create_next
-        fild dword ptr [edi+LV_Y]
-        fild dword ptr [edi+LV_X]
-        fild dword ptr [edi+LV_Z]
-        fxch st(1)
-        fmul st(0), st(0)
-        fxch st(2)
-        fmul st(0), st(0)
-        faddp st(2), st(0)
-        fmul st(0), st(0)
-        faddp st(1), st(0)
-        fsqrt
-        call _ftol
-        cmp eax, [esp+LC_MAX]
-        jle create_next
-        mov [esp+LC_MAX], eax
-create_next:
-        add edi, LV_BYTES
-        mov eax, [esp+LC_REMAINING]
-        dec eax
-        mov [esp+LC_REMAINING], eax
-        jne create_vertex
-create_radius:
-        mov ax, [esp+LC_MAX]
-        mov [esi+LO_RADIUS], ax
-create_done:
-        xor eax, eax
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, LC_LOCAL
-        ret
+    LisaSpatialObject **slot = g_lisaNextFreeObjectSlot;
+    LisaSpatialObject *object_ptr = *slot;
+    volatile LisaSpatialObject *object = object_ptr;
+    volatile int32_t x, y, z;
+    int32_t parameter;
+
+    if ((uintptr_t)object == 0xffffffffu)
+        return -1;
+
+    g_lisaNextFreeObjectSlot = slot + 1;
+    object->auxiliary = auxiliary;
+    object->self = object_ptr;
+    object->mesh = (const LisaObjectMesh *)mesh;
+    x = descriptor->position_x;
+    y = descriptor->position_y;
+    z = descriptor->position_z;
+    object->position_x = x;
+    parameter = descriptor->parameter_x;
+    object->position_y = y;
+    object->parameter_x = (uint16_t)parameter;
+    parameter = descriptor->parameter_y;
+    object->position_z = z;
+    object->parameter_y = (uint16_t)parameter;
+    object->parameter_z = (uint16_t)descriptor->parameter_z;
+    object->option_a = (uint16_t)option_a;
+    descriptor->object = object_ptr;
+    object->option_b = (uint16_t)option_b;
+    object->radius = (uint16_t)radius;
+    object->spatial_link = 0;
+    object->option_c = (uint16_t)option_c;
+    descriptor->runtime_state = 0;
+
+    if ((uint16_t)radius == 0xffff) {
+        int32_t remaining = mesh->vertex_count;
+        int32_t maximum = -1000;
+        const volatile LisaObjectVertex *vertex = mesh->vertices;
+
+        for (; remaining > 0; --remaining, ++vertex) {
+            int32_t x = vertex->x;
+            int32_t y = vertex->y;
+            int32_t z = vertex->z;
+            uint32_t sum = LISA_MAGNITUDE(x) + LISA_MAGNITUDE(y) + LISA_MAGNITUDE(z);
+
+            /* The signed comparison after wrapping can skip a large vertex. */
+            if ((int32_t)sum > maximum) {
+                double dy = vertex->y;
+                double dx = vertex->x;
+                double dz = vertex->z;
+                int32_t length = (int32_t)sqrt((dx * dx + dy * dy) + dz * dz);
+                if (length > maximum)
+                    maximum = length;
+            }
+        }
+        object->radius = (uint16_t)maximum;
     }
+    return 0;
 }
 
 /* @original Lisa_MoveDynamicObject (IGN_WIN.EXE @ 0x00446EB0) */
@@ -18145,102 +18050,49 @@ adaptive21_finish_skipped_batch:
 /* Keep new declarations after established definitions for VC4.2 symbol stability. */
 #include "lisa_dynamic_object.h"
 
-/* @original Lisa_SetDynamicObjectMesh (IGN_WIN.EXE @ 0x00447070, original source unknown)
- * @fidelity EXACT
- * Native low-WORD/publication/frame and live x87 exception.
- * See windows_lisa_object_schedules.md; keep the real signed64 conversion.
- */
-__declspec(naked)
+/* @original Lisa_SetDynamicObjectMesh (IGN_WIN.EXE @ 0x00447070) */
 int32_t Lisa_SetDynamicObjectMesh(volatile LisaObjectDescriptor *descriptor,
     const volatile LisaObjectMesh *mesh, void *auxiliary, uint32_t option_a,
     uint32_t option_b, uint32_t radius, uint32_t option_c)
 {
-    __asm {
-        mov eax, [esp+LS_DESC-LS_BASE]
-        sub esp, LS_LOCAL
-        push ebx
-        mov ecx, [eax+LD_OBJECT]
-        mov eax, [esp+LS_AUX-3*LO_WORD]
-        push esi
-        mov dx, [esp+LS_OPTA-2*LO_WORD]
-        push edi
-        mov [ecx+LO_OPTA], dx
-        push ebp
-        mov dx, [esp+LS_RADIUS]
-        mov esi, [esp+LS_MESH]
-        mov [ecx+LO_RADIUS], dx
-        mov [esp+LS_OBJECT], ecx
-        cmp dx, -1
-        mov [ecx+LO_MESH], esi
-        mov [ecx+LO_AUX], eax
-        mov ax, [esp+LS_OPTB]
-        mov [ecx+LO_OPTB], ax
-        mov ax, [esp+LS_OPTC]
-        mov [ecx+LO_OPTC], ax
-        jne mesh_done
-        mov dword ptr [esp+LS_MAX], -1000
-        mov eax, [esi+LM_COUNT]
-        test eax, eax
-        jle mesh_radius
-        add esi, LM_VERTICES
-        mov [esp+LS_REMAINING], eax
-mesh_vertex:
-        mov ebx, [esi+LV_X]
-        mov edi, [esi+LV_Y]
-        mov ecx, [esi+LV_Z]
-        mov eax, ebx
-        cdq
-        xor eax, edx
-        sub eax, edx
-        mov ebp, eax
-        mov eax, edi
-        cdq
-        xor eax, edx
-        sub ebp, edx
-        add ebp, eax
-        mov eax, ecx
-        cdq
-        xor eax, edx
-        sub ebp, edx
-        add ebp, eax
-        mov eax, [esp+LS_MAX]
-        cmp ebp, eax
-        jle mesh_next
-        fild dword ptr [esi+LV_X]
-        fild dword ptr [esi+LV_Z]
-        fild dword ptr [esi+LV_Y]
-        fxch st(1)
-        fmul st(0), st(0)
-        fxch st(2)
-        fmul st(0), st(0)
-        faddp st(2), st(0)
-        fmul st(0), st(0)
-        faddp st(1), st(0)
-        fsqrt
-        call _ftol
-        cmp eax, [esp+LS_MAX]
-        jle mesh_next
-        mov [esp+LS_MAX], eax
-mesh_next:
-        add esi, LV_BYTES
-        mov eax, [esp+LS_REMAINING]
-        dec eax
-        mov [esp+LS_REMAINING], eax
-        jne mesh_vertex
-mesh_radius:
-        mov ax, [esp+LS_MAX]
-        mov ecx, [esp+LS_OBJECT]
-        mov [ecx+LO_RADIUS], ax
-mesh_done:
-        xor eax, eax
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, LS_LOCAL
-        ret
+    volatile LisaSpatialObject *object = descriptor->object;
+
+    object->option_a = (uint16_t)option_a;
+    object->radius = (uint16_t)radius;
+    object->mesh = (const LisaObjectMesh *)mesh;
+    object->auxiliary = auxiliary;
+    object->option_b = (uint16_t)option_b;
+    object->option_c = (uint16_t)option_c;
+
+    /* Replacement sums X and Z first. Creation sums X and Y first. */
+
+    if ((uint16_t)radius == 0xffff) {
+        int32_t remaining = mesh->vertex_count;
+        int32_t maximum = -1000;
+        const volatile LisaObjectVertex *vertex = mesh->vertices;
+
+        for (; remaining > 0; --remaining, ++vertex) {
+            int32_t x = vertex->x;
+            int32_t y = vertex->y;
+            int32_t z = vertex->z;
+            uint32_t sum = LISA_MAGNITUDE(x) + LISA_MAGNITUDE(y) + LISA_MAGNITUDE(z);
+
+            /* The signed comparison after wrapping can skip a large vertex. */
+            if ((int32_t)sum > maximum) {
+                double dx = vertex->x;
+                double dz = vertex->z;
+                double dy = vertex->y;
+                int32_t length = (int32_t)sqrt((dx * dx + dz * dz) + dy * dy);
+                if (length > maximum)
+                    maximum = length;
+            }
+        }
+        object->radius = (uint16_t)maximum;
     }
+    return 0;
 }
+
+#undef LISA_MAGNITUDE
 
 /* @original Lisa_ReturnDynamicObjectSlot (IGN_WIN.EXE @ 0x004471C0, original source unknown)
  * @fidelity EXACT

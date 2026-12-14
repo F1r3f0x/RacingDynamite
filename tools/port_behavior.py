@@ -30,6 +30,24 @@ class Contract:
 
 # A review selects a known contract. Only the registry supplies executable paths.
 CONTRACTS = {
+    'lisa-object-create-v1': Contract(
+        0x46D90, '_Lisa_CreateDynamicObject', 'tests/object_radius/run_create.py',
+        ('tests/object_radius/radius.py', 'tests/object_radius/caller.c',
+         'tests/font_scan/contract.py', 'tests/table_init/contract.py', 'tools/port_leaf_contract.py',
+         'tools/lisa_port_contract.py'),
+        Path('build/lisa-object-create-contract'), 42),
+    'lisa-object-mesh-v1': Contract(
+        0x47070, '_Lisa_SetDynamicObjectMesh', 'tests/object_radius/run_replace.py',
+        ('tests/object_radius/radius.py', 'tests/point_particle/caller.c',
+         'tests/font_scan/contract.py', 'tests/table_init/contract.py', 'tools/port_leaf_contract.py',
+         'tools/lisa_port_contract.py'),
+        Path('build/lisa-object-mesh-contract'), 43),
+    'race-skid-objects-v1': Contract(
+        0x1CE20, '_Race_InitSkidObjects', 'tests/object_radius/run_skid.py',
+        ('tests/object_radius/skid.py', 'tests/object_radius/caller.c',
+         'tests/table_init/contract.py', 'tools/port_leaf_contract.py',
+         'tools/lisa_port_contract.py'),
+        Path('build/race-skid-objects-contract'), 41),
     'lisa-particle-place-v1': Contract(
         0x46EB0, '_Lisa_MoveDynamicObject', 'tests/point_particle/run_place.py',
         ('tests/point_particle/visibility.py', 'tests/point_particle/caller.c',

@@ -1,5 +1,34 @@
 # Windows dynamic-object constructor
 
+## Radius rounding
+
+The [two C routines](../../decomp/src/lisa3d.c) both request an automatic
+radius when the low 16 bits of the input radius are all ones. They first
+compare the signed, wrapped sum of the absolute coordinates with the
+largest length so far. A negative sum after overflow can skip the square
+root entirely. An empty mesh retains the initial maximum of −1000, which
+becomes 0xFC18 in the object.
+
+The two routines add the squares in different orders. Creation adds X
+and Y first, replacement adds X and Z first. For vertex (496967, 836859,
+8357), the [Windows comparison](../../tests/object_radius/radius.py)
+at 24-bit x87 precision with rounding to nearest gives 973334 and 973333
+respectively after square root and integer conversion. Only the low 16
+bits reach the radius field. The example demonstrates sensitivity to the
+control word. It does not establish which tracks use those coordinates.
+
+The [creation review](../../tracking/behavior/0x46d90.json) covers slot
+exhaustion, ordered field writes and descriptor overlap. The
+[mesh review](../../tracking/behavior/0x47070.json) checks that replacing
+a mesh leaves the existing grid link and runtime state intact for separate
+records. Both cover selected faults and masked precision and rounding modes
+with the pinned conversion helper. The [native skid test](../../tests/object_radius/caller.c)
+exercises creation and the [point particle](../../tests/point_particle/caller.c)
+exercises replacement with explicit radius zero. The tests exclude
+arbitrary aliases, unmasked floating-point traps and visual clipping.
+
+## Historical constructor review
+
 > Byte-matching update (2026-11-06): the current [VC4.2 foundation recovery](windows_lisa_vc42_foundations.md) uses documented x87 instruction blocks for the affected calculations. The complete LISA unit remains blocked by its retained precision guard. Modern-compiler execution results below are historical and do not validate the current source or establish byte matches.
 
 ## Provenance and ownership

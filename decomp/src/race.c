@@ -3934,25 +3934,24 @@ char g_skidObjectLimitMessage[] = "Maximum of objects reached!\n";
 extern char g_sceneWorldError[]; /* Same writable message as the scene initializer. */
 extern volatile int32_t g_skidObjectCursor; /* VA 0x005532F0 */
 
-/*
- * @original Race_InitSkidObjects (IGN_WIN.EXE @ 0x0041CE20, original source unknown)
- * @fidelity EXACT
- */
+/* @original Race_InitSkidObjects (IGN_WIN.EXE @ 0x0041CE20) */
 void Race_InitSkidObjects(void)
 {
-    int32_t offset;
+    enum { SKID_COUNT = 700, DESCRIPTOR_BYTES = SKID_COUNT * sizeof(LisaObjectDescriptor) };
     LisaObjectDescriptor *descriptors;
-    descriptors = (LisaObjectDescriptor *)Mem_Calloc(g_variable55307C, 0x5780u);
+    uint32_t i;
+
+    descriptors = (LisaObjectDescriptor *)Mem_Calloc(g_variable55307C, DESCRIPTOR_BYTES);
     g_pSkidObjectDescriptors = descriptors;
-    __asm { add dword ptr [g_variable494980], 0x5780 }
-    if (descriptors == NULL) {
+    RACE_LIVE_ALLOCATION_BYTES = (int32_t)((uint32_t)RACE_LIVE_ALLOCATION_BYTES + DESCRIPTOR_BYTES);
+    if (descriptors == NULL)
         Mem_FatalOutOfMemory();
-    }
-    for (offset = 0; offset < 0x5780; offset += 0x20) {
-        if (Lisa_CreateDynamicObject(
-                (LisaObjectDescriptor *)((uint8_t *)g_pSkidObjectDescriptors + offset),
-                &g_skidGeometryRecords[0].mesh,
-                NULL, 0, 0, 0xffffffffu, 0) == -1) {
+
+    /* All descriptors initially share mesh zero. Reload the descriptor
+     * base on every iteration, including after the constructor call. */
+    for (i = 0; i < SKID_COUNT; ++i) {
+        if (Lisa_CreateDynamicObject(g_pSkidObjectDescriptors + i, &g_skidGeometryRecords[0].mesh,
+                                     NULL, 0, 0, 0xffffffffu, 0) == -1) {
             Log_Printf(g_skidObjectLimitMessage);
             exit(1);
         }

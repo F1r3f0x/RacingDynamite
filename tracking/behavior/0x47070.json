@@ -1,0 +1,41 @@
+{
+  "rva": 290928,
+  "symbol": "Lisa_SetDynamicObjectMesh",
+  "owner": "decomp/src/lisa3d.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "lisa-object-mesh-v1",
+  "scope": "Replace mesh, auxiliary and low-word options while retaining the object link. Compare explicit and automatic radius, X plus Z first, overlapping records, live vertex reads and partial faults. Exercise explicit radius through a native type 2 particle.",
+  "assumptions": [
+    "Pinned VC4.2 x86 cdecl with 32-bit little-endian pointers and clear direction flag.",
+    "Seven cdecl argument slots. Pinned CRT _ftol with masked x87 including twelve precision and rounding settings. Packed 42-byte renderer objects."
+  ],
+  "exclusions": [
+    "Private stack aliases, arbitrary corrupt vertex counts, asynchronous changes, unmasked traps and visual results."
+  ],
+  "fixtures": {
+    "tests/object_radius/run_replace.py": "e7024ebde511c302e91193f12788ca1176452ca4db11f780819928d0f819d308",
+    "tests/object_radius/radius.py": "79cbb1818d5df94516222df20aafb4aef72724f71da75c1a949bdfa869043536",
+    "tests/point_particle/caller.c": "f39f2351680c697425ff206720003420c39b9c0da7173462fbd255a8fa7ff886",
+    "tests/font_scan/contract.py": "cbf095437b152f8ff33f0a735545b43c35afc7266c56aa34692858ef423128f4",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
+  },
+  "review": {
+    "commit": "8a355af47e795f26195f73ae3dfe38772b5877b8",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-object-radius/reviewed",
+    "result": "build/lisa-object-mesh-contract/ebe8e9c36a684898bc5fbb5ec710997d/result.json",
+    "result_sha256": "67c8c356bdb486373479d0095d3ac079d63f38fc260d33b2680c3add05a2072f",
+    "owner_sha256": "9741ac362dc6c6690b1d92a97531cb3bd9191758e84e2e740955dd32fd898038",
+    "link_report_sha256": "b26c65963494f11eb062e4550a6ef67a905c9c0ade6cbb45722ecba8f645b0de",
+    "cases_sha256": "f47575a1be77b50db5cd83cf98ff0ddaf4957efa36e40833657eb9ea10647d9c",
+    "cases": 169,
+    "mutation_detections": 161,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 43
+    }
+  }
+}
