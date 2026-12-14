@@ -1,0 +1,42 @@
+{
+  "rva": 18240,
+  "symbol": "Menu_RestoreSettingsCallback",
+  "owner": "decomp/src/menu.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "menu-restore-settings-v1",
+  "scope": "Compare all low event bytes, high-word variants, packed settings, real original defaults, ordered shared accesses, control-buffer aliases, live pointer replacement, and representative fault prefixes. Exercise the original and native production route and callback table.",
+  "assumptions": [
+    "Pinned VC4.2 x86 /TC, two-slot cdecl callback, clear direction flag and valid stack",
+    "The caller ignores the callback return and caller-clobbered registers",
+    "Fault injection at defaults entry models a control-pointer page becoming inaccessible"
+  ],
+  "exclusions": [
+    "Non-ABI direction flag, arbitrary asynchronous changes, fault resumption and fault-time scratch registers",
+    "Interactive menu navigation, settings-file persistence and whole-game visual or audio fidelity"
+  ],
+  "fixtures": {
+    "tests/menu_settings_restore/run.py": "943cd8ce78313912a1828cd5da0471a102a0fef35c344e37d8f3fcabf47469f3",
+    "tests/menu_settings_restore/contract.py": "68bb5dcd5f91bd6f30f5029def6f0a955ec7cfd8c6b57bbbfbf6d975dd1873dd",
+    "tests/menu_settings_restore/caller.c": "7ce3199fdf1ed54fec27ee481205fd099cc07769921589ecb6f65bd3347f5b4b",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
+  },
+  "review": {
+    "commit": "60613e1046bd7b891cfd12d9babd573d7a31c786",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-menu-restore-settings/reviewed",
+    "result": "build/menu-restore-settings-contract/a7df8aa1966f4b7e823742d9fe0fccba/result.json",
+    "result_sha256": "350ed3ec4a23d44a1d397ae5c6b52fa5bbb465e16b2a5925e9703357dc2b963f",
+    "owner_sha256": "5332c3a41a17fcdc8cc66882f270416dc73a5eedf161664ca82c2fd901393b60",
+    "link_report_sha256": "2ea1a0f057ff79b8e05aeef8cd30a4f0a46fd6fcbc1a279debfaa6cd8937d5d0",
+    "cases_sha256": "f069261cef6cbbb9cda711362abb5343ba436ba089eb336d01dd38efb354587c",
+    "cases": 535,
+    "mutation_detections": 19,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 42
+    }
+  }
+}

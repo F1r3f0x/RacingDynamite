@@ -1350,37 +1350,26 @@ void Menu_ResetGhostsCallback(void *item, uint8_t event) {
  * @original Menu_RestoreSettingsCallback (IGN_WIN.EXE @ 0x00404740, menu.c)
  * @fidelity EXACT
  */
-/* The original saves only these three DWORD settings across the real child.
- * Complete-owner C event/read/register diagnostics are documented separately.
- * Named field syntax binds the existing checked packed layouts.
- * See docs/ghidra/windows_menu_settings_event_schedule.md. */
-__declspec(naked)
 void Menu_RestoreSettingsCallback(void *item, uint8_t event) {
-    typedef char SavedPlayerCountDWORD[(sizeof(g_menuSettingPlayerCount) == 4) ? 1 : -1];
-    typedef char SavedPlayerModeDWORD[(sizeof(g_menuSettingPlayerMode) == 4) ? 1 : -1];
-    typedef char SavedDifficultyDWORD[(sizeof(g_menuSettingDifficulty) == 4) ? 1 : -1];
-    __asm {
-        mov al, byte ptr [esp + 8]
-        push ebx
-        push esi
-        cmp al, 6
-        push edi
-        jne restore_done
-        mov ebx, dword ptr [g_menuPersistentSettings.menu_setting_player_count]
-        mov edi, dword ptr [g_menuPersistentSettings.menu_setting_player_mode]
-        mov esi, dword ptr [g_menuPersistentSettings.menu_setting_difficulty]
-        call Menu_InitDefaultSettings
-        mov eax, dword ptr [g_menuPageRuntime.settings_control]
-        mov dword ptr [g_menuPersistentSettings.menu_setting_player_count], ebx
-        mov dword ptr [g_menuPersistentSettings.menu_setting_player_mode], edi
-        mov dword ptr [g_menuPersistentSettings.menu_setting_difficulty], esi
-        mov byte ptr [eax + 1], 1
-restore_done:
-        pop edi
-        pop esi
-        pop ebx
-        ret
-    }
+    uint32_t player_count, player_mode, difficulty;
+    volatile uint8_t *volatile control;
+
+    (void)item;
+    if (event != 6)
+        return;
+
+    player_count = g_menuSettingPlayerCount;
+    player_mode = g_menuSettingPlayerMode;
+    difficulty = g_menuSettingDifficulty;
+    Menu_InitDefaultSettings();
+
+    /* Capture the live control pointer before restoring the three packed words.
+     * The changed byte is published last, even if it aliases a restored word. */
+    control = g_menuSettingsControl;
+    g_menuSettingPlayerCount = player_count;
+    g_menuSettingPlayerMode = player_mode;
+    g_menuSettingDifficulty = difficulty;
+    control[1] = 1;
 }
 
 

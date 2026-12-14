@@ -30,6 +30,11 @@ class Contract:
 
 # A review selects a known contract. Only the registry supplies executable paths.
 CONTRACTS = {
+    'menu-restore-settings-v1': Contract(
+        0x4740, '_Menu_RestoreSettingsCallback', 'tests/menu_settings_restore/run.py',
+        ('tests/menu_settings_restore/contract.py', 'tests/menu_settings_restore/caller.c',
+         'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/menu-restore-settings-contract'), 42),
     'surface-shutdown-v1': Contract(
         0x5C060, '_Gfx_SurfaceShutdownNative', 'tests/surface_clear/run_shutdown.py',
         ('tests/surface_clear/shutdown.py', 'tests/surface_clear/shutdown.c', 'tests/surface_clear/dispatch.py',

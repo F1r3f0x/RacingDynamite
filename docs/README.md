@@ -77,6 +77,7 @@ This guide covers the engine and asset formats of *Ignition* (1997). The port ta
 | [Page widgets and cursor timing](ghidra/windows_menu_page_drawing.md#behavioral-review) | Numeric overlays, editor selection, key labels and signed frame remainder. |
 | [Widget sprites and text](ghidra/windows_menu_widget_sprites.md#reviewed-refresh-and-drawing) | Handle replacement, coordinate scaling and the lookup table used for text. |
 | [Menu history and page transitions](ghidra/windows_menu_page_transitions.md#reviewed-preview-and-route-behavior) | Paired history writes, route callbacks, selection restore and editor overflow. |
+| [Restore Settings, RVA `0x4740`](ghidra/windows_menu_restore_settings.md#behavioral-acceptance-in-c) | Low-byte activation, packed setting preservation, and final change publication through the Windows menu route. |
 | [Menu background tiles, RVAs `0x1190`, `0x11C0` and `0x1730`](ports/menu-background.md) | Border joins, list order, transparency and split color remapping. |
 | [Menu triangles, RVAs `0x1E90`, `0x2050`, `0x20E0` and `0x2170`](ports/menu-triangles.md) | Group initialization, tag cutoffs, bounds checks and triangle pointer lists. |
 | [Sprite image storage, RVAs `0x61360`, `0x61530`, `0x616C0` and `0x618B0`](ports/sprite-storage.md) | Image registration, packed pages, gap reuse and cleanup order. |

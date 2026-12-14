@@ -1,5 +1,9 @@
 # Settings callback event and publication schedules
 
+The byte-matching trials below are historical. See the
+[behaviorally reviewed C callback](windows_menu_restore_settings.md#behavioral-acceptance-in-c)
+for the current port and its tested fault and alias behavior.
+
 Existing menu owner,complete decomp/src/menu.c. Original callbacks are
 RVA4740/65 (restore settings) and4790/109 (reset ghosts). Windows target SHA256
 7665e4e736bfd6c90790cedbb27e2de7e98a167374eb77933533c54ef0dc8782.

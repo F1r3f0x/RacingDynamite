@@ -18,9 +18,9 @@
 
 ## 1. `Menu_InitDefaultSettings` (`0x0040C810`)
 - **ABI**: `cdecl` (`void Menu_InitDefaultSettings(void)`)
-- **Callers**: `0x00403E80` (`Menu_InitMenuData`), `0x0040BE10` (`Menu_RestoreSettingsCallback`)
+- **Call sites**: `0x00409434` (menu initialization), `0x0040475D` ([Restore Settings callback](windows_menu_restore_settings.md#behavioral-acceptance-in-c))
 - **Behavior**:
-  - Resets the entire `ign_win.btz` settings block (`0x004BF580..0x004BFB16`) to factory defaults:
+  - Writes factory defaults to these fields of the `ign_win.btz` settings block (`0x004BF580..0x004BFB16`); unaddressed bytes are retained:
     - `g_field4bf580` (`0x004BF580`) = `0x1E` (settings format version 30)
     - `g_gameSplitscreen` (`0x004BF584`) = `0`, `g_gameDifficulty` (`0x004BF588`) = `0`, `g_field4bf58c` (`0x004BF58C`) = `0`
     - `g_field4bf590`..`g_field4bf598` (`0x004BF590..0x004BF598`) = `1`
