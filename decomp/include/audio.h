@@ -185,6 +185,7 @@ int32_t Audio_EjectCD(void);
 int32_t Audio_ParseMSFFrames(const char *str);
 int32_t Audio_ParseMSFPacked(const char *str);
 int32_t Audio_FormatMSF(int32_t frames, char *out_str);
+/* Low word of 2^32 / divisor; a zero divisor faults on the Windows target. */
 uint32_t Audio_ComputeReciprocal32(uint32_t divisor);
 SoundSample ****Audio_InitSampleBanks(void);
 int32_t Audio_FreeAllSampleBanks(void);

@@ -1,0 +1,42 @@
+{
+  "rva": 361024,
+  "symbol": "Audio_ComputeReciprocal32",
+  "owner": "decomp/src/audio.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "audio-reciprocal-v1",
+  "scope": "Low word of floor(2^32/divisor) for all nonzero uint32_t divisors, including the wrap at one. Integer divide error for zero before any observable write. Preserved cdecl return state and x87 control/tag. Original and native sample-envelope callers with short samples and synthetic signed 8-bit and 16-bit PCM.",
+  "exclusions": [
+    "Unreadable argument fault order, private-stack and code aliases, and concurrent mutation",
+    "Full fault context and instruction address, debugger behavior, and exception resumption",
+    "File I/O, malformed or aliased sample storage, device output, mixer timing and gameplay"
+  ],
+  "assumptions": [
+    "Readable ordinary 32-bit x86 cdecl argument and stack",
+    "VC4.2 /TC on the complete audio owner. The measured x86 DIV is required for the zero-divisor case.",
+    "The one inventoried direct caller uses EAX and does not use the primitive’s other volatile results.",
+    "Review native link uses the previous qualified master dependencies and the new complete audio object. Actual-index qualification replays with fresh production inputs."
+  ],
+  "fixtures": {
+    "tests/audio_reciprocal/run.py": "031cc20e5d1c0d000e719292bf4fc2ebe8107a8997a87248dbaf179d60301739",
+    "tests/audio_reciprocal/contract.py": "b1f713b3eca3c64da19c79ffb58d15de2a263b11d800c98726759586792c0ecc",
+    "tests/audio_reciprocal/caller.c": "448f842bf35dc84277b7a44a286c0b9ed5c9a49fcf8c4ba6883d09174a0df88b",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
+  },
+  "review": {
+    "commit": "3281f7ee3350c1b0fb4ce076cb390bc7981b2b47",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-audio-reciprocal/reviewed",
+    "result": "build/audio-reciprocal-contract/549ac90856cc479e85106e2447f5abd3/result.json",
+    "result_sha256": "cd1ec1f13a4df4a240d75c0c2f9b9122f548ce8725913cb9ea13a7274e5c834e",
+    "owner_sha256": "7b09b53d686a68ae87405cb05f3bf5d0f6a21178a740efa55d280e17543cac09",
+    "link_report_sha256": "8eefd1dc628b65be581d67cde264403c784363535d01f56b97971ff66538cd5b",
+    "cases_sha256": "3c8971877b2984d69b90e60643c1b97cfec35699fac9b77e579393576023591e",
+    "cases": 416,
+    "mutation_detections": 52,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 42
+    }
+  }
+}

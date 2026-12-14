@@ -1,5 +1,7 @@
 # Windows audio reciprocal division primitive
 
+These byte-matching trials are historical. The current C port is covered by the [reviewed reciprocal contract](../ports/audio-reciprocal.md).
+
 Authenticated Windows IGN_WIN.EXE SHA256:
 7665e4e736bfd6c90790cedbb27e2de7e98a167374eb77933533c54ef0dc8782.
 Baseline7fd1d08:360 relocation-aware matches,453 different,2 blockers among815

@@ -2,6 +2,10 @@
 
 This document specifies the reverse-engineered sound architecture, 32-channel software voice mixer, vehicle acoustic synthesizer, sound effect pools, and CD-DA soundtrack streaming of **Ignition** (1997, Unique Development Studios / Virgin Interactive), reconstructed from `MAINDOS.EXE` (`0x0041f9b0`, `0x004452c0`, `0x00458e00`, `0x00457890`, `0x004579b0`, `0x00457ed0`) and `MAINDOS.EXE` (`main.c`).
 
+## Verified Windows sample envelope reciprocal
+
+The Windows envelope builder takes the signed quotient of `(sample.length - 1) / 64` and passes it to `Audio_ComputeReciprocal32` as an unsigned word. The helper returns the low 32 bits of `floor(2^32 / divisor)`, including zero for divisor one. Lengths 0 through 64 produce a zero divisor and fault before the builder publishes any envelope fields. Original-image traces and native tests cover synthetic 8-bit and 16-bit PCM and the short-sample fault. [Reciprocal contract and coverage limits](../ports/audio-reciprocal.md)
+
 ## Verified Windows unsigned high product
 
 The Windows voice-priority sorter uses `Audio_MulHighU32` (RVA `0x65DC0`) to obtain the envelope index from the upper32 bits of position times sample reciprocal. The pure C implementation preserves unsigned multiplication across boundary/carry/sign-bit inputs and uses the locked compiler shift helper. Differential tests and a native three-voice sorter fixture verify the result and caller ABI. [High-product observations, runtime boundary and limits](../ports/audio-high-product.md)

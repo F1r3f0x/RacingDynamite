@@ -24,6 +24,11 @@ class Contract:
 
 # A review selects a known contract. Only the registry supplies executable paths.
 CONTRACTS = {
+    'audio-reciprocal-v1': Contract(
+        0x58240, '_Audio_ComputeReciprocal32', 'tests/audio_reciprocal/run.py',
+        ('tests/audio_reciprocal/contract.py', 'tests/audio_reciprocal/caller.c',
+         'tools/lisa_port_contract.py'),
+        Path('build/audio-reciprocal-contract'), 42),
     'audio-mul-high-v1': Contract(
         0x65DC0, '_Audio_MulHighU32', 'tests/audio_mul_high/run.py',
         ('tests/audio_mul_high/contract.py', 'tests/audio_mul_high/caller.c',

@@ -323,19 +323,19 @@ int32_t Audio_SetMasterVolume(int32_t volume) {
 
 /*
  * @original Audio_ComputeReciprocal32 (IGN_WIN.EXE @ 0x00458240, audio.c)
- * @fidelity EXACT
+ * The archived two-DIV body matched exactly. See docs/ports/audio-reciprocal.md
+ * for the C port, including the pinned compiler's zero-divisor behavior.
  */
-uint32_t Audio_ComputeReciprocal32(uint32_t divisor) {
-    /* Native remainder-to-high-word division; see
-     * windows_audio_reciprocal_matching.md for the assembly exception. */
-    __asm {
-        mov ecx, divisor
-        mov eax, 1
-        xor edx, edx
-        div ecx
-        xor eax, eax
-        div ecx
-    }
+uint32_t Audio_ComputeReciprocal32(uint32_t divisor)
+{
+    const uint32_t max_word = 0xFFFFFFFFu;
+    /* The pinned x86 build faults here for divisor zero, as the game did. */
+    uint32_t quotient = max_word / divisor;
+    uint32_t remainder = max_word - quotient * divisor;
+
+    /* Dividing one past max_word adds a carry when the remainder is full.
+     * For divisor one the unsigned quotient wraps to zero. */
+    return quotient + (remainder == divisor - 1u);
 }
 
 /*
