@@ -30,6 +30,11 @@ class Contract:
 
 # A review selects a known contract. Only the registry supplies executable paths.
 CONTRACTS = {
+    'mesh-reader-v1': Contract(
+        0x62440, '_Gfx_MeshRead3ds', 'tests/mesh_reader/run.py',
+        ('tests/mesh_reader/contract.py', 'tests/mesh_reader/caller.c',
+         'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/mesh-reader-contract'), 41),
     'mesh-image-legacy-v1': Contract(
         0x63250, '_Gfx_LoadLegacyImageResource', 'tests/mesh_images/run_legacy.py',
         ('tests/mesh_images/contract.py', 'tests/mesh_images/legacy.c',

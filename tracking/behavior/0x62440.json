@@ -1,0 +1,41 @@
+{
+  "rva": 402496,
+  "symbol": "Gfx_MeshRead3ds",
+  "owner": "decomp/src/graphics_mesh_reader.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "mesh-reader-v1",
+  "scope": "Load a 3DS root through format 4, clear shared lists, release temporary records in order and return a five-word aggregate. Check live link changes, overlap, partial faults and native repeated loads.",
+  "assumptions": [
+    "Pinned VC4.2 x86 cdecl with 32-bit addresses, little-endian words and the direction flag clear.",
+    "A hidden result pointer precedes the input, prefix and two unused arguments. Controlled heap and parser services isolate the wrapper. Native format dispatch loads a synthetic object, material, texture and empty root."
+  ],
+  "exclusions": [
+    "Private stack aliases, concurrency, general malformed files and exception recovery.",
+    "General heap behavior, full recursive parser coverage, nonzero transforms and rendering."
+  ],
+  "fixtures": {
+    "tests/mesh_reader/run.py": "c9a5df843ce2ff786af3c6d30bb9c28d2b32c54ae0c46455bbec9b2406f2bfaa",
+    "tests/mesh_reader/contract.py": "3c361b875a5a105b02b148fdaa3f611b0b0080c73e936255a92b2445fc5061ab",
+    "tests/mesh_reader/caller.c": "caa8abf689cd7668fb13c1816ffc3d63f0f877e81346c8ad2b7172829bd793c3",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
+  },
+  "review": {
+    "commit": "3bd5b49048b5dc5e8f725eba6d7f4fbeebe86332",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-mesh-reader/reviewed",
+    "result": "build/mesh-reader-contract/c3ccd891ccf44d109f5f383edbd6c722/result.json",
+    "result_sha256": "9d7ace9ae3864ed4d9f1c6e6d62995e0111f55f6487fc7fdb6eec1839db825fe",
+    "owner_sha256": "25f7bf3d46afe41585d36912da1337081b1b322a7718da1b45eef71fa980304d",
+    "link_report_sha256": "e44720a7368e815c7534a572a1f5355993b2e523d6c1bf136f599ccad597db6b",
+    "cases_sha256": "da2b4e517813597f96c35547c6e37f7019bb7462035a441bce9a9bed7b8305e6",
+    "cases": 31,
+    "mutation_detections": 31,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 41
+    }
+  }
+}

@@ -339,87 +339,52 @@ void __cdecl Gfx_MeshReadChunk(void)
 #undef MESH_PARSE_CHILDREN
 
 /* @original Gfx_MeshRead3ds (IGN_WIN.EXE @ 0x00462440, original source unknown) */
-__declspec(naked)
 GfxImageResourceListsView __cdecl Gfx_MeshRead3ds(uint8_t *input, const char *prefix,
     const double *position, const struct GfxSecondaryDescriptorTriple *offset)
 {
-    /* The cdecl aggregate result precedes the four explicit arguments. These
-     * offsets include the saved ESI and EDI. Return its address in EAX. */
-    enum {
-        RESULT_ARG = 12, INPUT_ARG = 16, PREFIX_ARG = 20,
-        LIST_WORDS = sizeof(GfxImageResourceListsView) / sizeof(uint32_t),
-        NEXT_OBJECT = offsetof(GfxMeshObjectLink, next),
-        NEXT_MATERIAL = offsetof(GfxMeshMaterialLink, next)
-    };
-    __asm {
-        push esi
-        push edi
-        xor esi, esi
-        mov g_gfxMeshLists.opaque0, esi
-        mov g_gfxMeshLists.named_ids, esi
-        mov dword ptr g_gfxMeshLists.opaque8, esi
-        mov dword ptr g_gfxMeshLists.opaque8[4], esi
-        mov g_gfxMeshLists.image_ids, esi
-        mov g_gfxMeshCounts.opaque0, esi
-        mov eax, [esp + INPUT_ARG]
-        mov g_gfxMeshCounts.named_count, esi
-        mov ecx, [esp + PREFIX_ARG]
-        mov dword ptr g_gfxMeshCounts.opaque8, esi
-        mov dword ptr g_gfxMeshCounts.opaque8[4], esi
-        mov g_gfxMeshCounts.image_count, esi
-        mov g_gfxMeshReadCursor, eax
-        mov g_gfxMeshPrefix, ecx
-        push 7
-        mov g_gfxMeshObjectHead, esi
-        push offset g_gfxMeshPrimitive
-        mov g_gfxMeshMaterialHead, esi
-        mov g_gfxMeshObjectAppend, offset g_gfxMeshObjectHead
-        mov g_gfxMeshMaterialAppend, offset g_gfxMeshMaterialHead
-        call Gfx_CopyPrimitiveDescriptor
-        add esp, 8
-        call Gfx_MeshReadChunk
-        push offset g_gfxMeshPrimitive
-        call Gfx_FreePrimitiveOwnedFields
-        add esp, 4
-        mov edi, g_gfxMeshObjectHead
-        cmp edi, esi
-        je material_list
-    object_list:
-        mov eax, [edi]
-        push eax
-        call free
-        add esp, 4
-        mov esi, [edi + NEXT_OBJECT]
-        push edi
-        call free
-        add esp, 4
-        mov edi, esi
-        test esi, esi
-        jne object_list
-    material_list:
-        mov edi, g_gfxMeshMaterialHead
-        test edi, edi
-        je publish_lists
-    next_material:
-        mov eax, [edi]
-        push eax
-        call free
-        add esp, 4
-        mov esi, [edi + NEXT_MATERIAL]
-        push edi
-        call free
-        add esp, 4
-        mov edi, esi
-        test esi, esi
-        jne next_material
-    publish_lists:
-        mov esi, offset g_gfxMeshLists
-        mov eax, [esp + RESULT_ARG]
-        mov edi, eax
-        mov ecx, LIST_WORDS
-        rep movsd
-        pop edi
-        pop esi
-        ret
+    GfxMeshObjectLink *object;
+    GfxMeshMaterialLink *material;
+
+    (void)position;
+    (void)offset;
+    g_gfxMeshLists.opaque0 = 0;
+    g_gfxMeshLists.named_ids = 0;
+    g_gfxMeshLists.opaque8[0] = 0;
+    g_gfxMeshLists.opaque8[1] = 0;
+    g_gfxMeshLists.image_ids = 0;
+    g_gfxMeshCounts.opaque0 = 0;
+    g_gfxMeshCounts.named_count = 0;
+    g_gfxMeshCounts.opaque8[0] = 0;
+    g_gfxMeshCounts.opaque8[1] = 0;
+    g_gfxMeshCounts.image_count = 0;
+    g_gfxMeshReadCursor = input;
+    g_gfxMeshPrefix = prefix;
+    g_gfxMeshObjectHead = 0;
+    g_gfxMeshMaterialHead = 0;
+    g_gfxMeshObjectAppend = &g_gfxMeshObjectHead;
+    g_gfxMeshMaterialAppend = &g_gfxMeshMaterialHead;
+
+    Gfx_CopyPrimitiveDescriptor((GfxPrimitiveDescriptorView *)&g_gfxMeshPrimitive, 7);
+    Gfx_MeshReadChunk();
+    Gfx_FreePrimitiveOwnedFields((GfxPrimitiveDescriptorView *)&g_gfxMeshPrimitive);
+
+    /* These links are temporary lookup tables. The game leaves the global
+     * heads in place until the next load resets them. */
+    object = g_gfxMeshObjectHead;
+    while (object) {
+        GfxMeshObjectLink *next;
+        free(object->name);
+        next = object->next;
+        free(object);
+        object = next;
     }
+    material = g_gfxMeshMaterialHead;
+    while (material) {
+        GfxMeshMaterialLink *next;
+        free(material->name);
+        next = material->next;
+        free(material);
+        material = next;
+    }
+    return g_gfxMeshLists;
 }

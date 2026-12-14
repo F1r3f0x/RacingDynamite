@@ -1,9 +1,18 @@
 # 3DS chunk reader and loader
 
-The current [live-input and name-order follow-up](windows_graphics_live_inputs_and_name_order.md)
+## Reviewed Windows wrapper
+
+[The C wrapper](../../decomp/src/graphics_mesh_reader.c) clears each five-word list and count record, initializes the two append pointers and acquires primitive template 7. The parser handles one root chunk. After releasing the template, the wrapper walks the object list and then the material list. For each node it frees the name, loads the next pointer and then frees the node. The list heads can retain freed addresses until the next load resets them.
+
+The [comparison](../../tests/mesh_reader/contract.py) changes the next pointer at each release boundary to distinguish the two reads. It also checks the order of the list resets, partial faults, and the forward copy of the five result words, including an overlapping destination. On 32-bit Windows the caller supplies the result address before the four explicit arguments. The function returns that address in EAX. The position and offset arguments are unused in this wrapper.
+
+The [native caller](../../tests/mesh_reader/caller.c) enters through format 4 with a synthetic material, indexed TGA file and one triangle. It checks the image, named and primitive IDs, then loads an empty root to verify that stale lists are cleared. Starting at the first child instead of the root loses the object and fails this test. The [verdict](../../tracking/behavior/0x62440.json) covers the wrapper. The emulated tests use controlled primitive and heap services, selected synthetic parser results and the original name reader. They exclude general malformed meshes, heap implementation details, every recursive parser case and rendering.
+
+## Original instruction evidence
+
+The historical [live-input and name-order follow-up](windows_graphics_live_inputs_and_name_order.md)
 records the selected graphics C fidelity improvements and bounded exclusions.
-Both complete functions remain different; earlier source figures below are
-historical and add no match credit.
+This analysis predates the behavioral review of the wrapper.
 
 The authenticated parser at RVA `0x62540` covers 3,280 bytes including its
 inline jump and index tables. Its direct outer caller is the 247-byte wrapper
