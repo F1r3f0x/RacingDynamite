@@ -30,6 +30,16 @@ class Contract:
 
 # A review selects a known contract. Only the registry supplies executable paths.
 CONTRACTS = {
+    'band-classify-v1': Contract(
+        0x24E0, '_Color_ClassifyPaletteBands', 'tests/color_bands/run_classify.py',
+        ('tests/color_bands/contract.py', 'tests/color_bands/caller.c',
+         'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/band-classify-contract'), 41),
+    'band-search-v1': Contract(
+        0x26C0, '_Color_FindNearestColorBanded', 'tests/color_bands/run_search.py',
+        ('tests/color_bands/contract.py', 'tests/color_bands/caller.c',
+         'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/band-search-contract'), 41),
     'pool-calloc-v1': Contract(
         0x5AFB0, '_Mem_Calloc', 'tests/memory_pools/run_calloc.py',
         ('tests/memory_pools/contract.py', 'tests/memory_pools/calloc.c',

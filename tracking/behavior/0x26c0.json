@@ -1,0 +1,41 @@
+{
+  "rva": 9920,
+  "symbol": "Color_FindNearestColorBanded",
+  "owner": "decomp/src/color.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "band-search-v1",
+  "scope": "Search brightness lists by red chromaticity and accumulated squared distance. Check ties, live table pointers, the 2048 threshold, conditional third word, faults and native shading.",
+  "assumptions": [
+    "Pinned VC4.2 x86 cdecl with 32-bit addresses, little-endian words and the direction flag clear.",
+    "Signed right shifts are arithmetic. Synthetic palettes and selected table contents exercise the retail helpers and linked shading caller."
+  ],
+  "exclusions": [
+    "Fault-time private registers and stack, arbitrary invalid addresses, concurrent changes and exception recovery.",
+    "General rendering fidelity, every palette or alias, full shading and blend table construction."
+  ],
+  "fixtures": {
+    "tests/color_bands/run_search.py": "25803124e6725d358f1a7d2da1470f3c47f56f4d90784d5e2043b5a0b07beb51",
+    "tests/color_bands/contract.py": "c7accbf6518ea111550cebd36bd525ecc266e2d7e231821eb23a0e1292a33c33",
+    "tests/color_bands/caller.c": "4a190a15399feba659a7d80717994de9f5ff55b39412e033986bd2764b5dd4d1",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
+  },
+  "review": {
+    "commit": "2c81e5f489b4bd20f8213e70d610fccbb4395f75",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-color-bands/reviewed",
+    "result": "build/band-search-contract/039d6def01c04360b4863d4989272472/result.json",
+    "result_sha256": "5132f7855948442c56d2b51fb2c06b1d62e4218aad40b9d8bcf308cdc901b02c",
+    "owner_sha256": "a2f5f9886fadf1efdbab1b9ba48885acd799a97b623cb3327f7cde816048237e",
+    "link_report_sha256": "bf3a6459b57b557f049b58c9f089947df3f14953f8139e298001f666b0b40564",
+    "cases_sha256": "695e05668a5253023eca057b03c454393c6532f75662a4b73bc4d8ec5d3fb9b1",
+    "cases": 44,
+    "mutation_detections": 6,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 41
+    }
+  }
+}

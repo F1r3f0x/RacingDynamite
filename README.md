@@ -7,7 +7,7 @@ Each behavioral acceptance includes comparisons with the original executable and
 The following notes describe what each test covers and where coverage ends.
 
 - **Rendering and color**
-  [Textured polygon batch](docs/lisa_batch_port.md) · [Depth buckets](docs/ports/lisa_depth_buckets.md) · [Palette arithmetic](docs/ports/color-rgb.md) · [Table initializers](docs/ports/table-initializers.md) · [Race transparency table](docs/ghidra/windows_color_generate_transparency.md) · [Shade blit and frame presentation](docs/ports/race-shade.md)
+  [Textured polygon batch](docs/lisa_batch_port.md) · [Depth buckets](docs/ports/lisa_depth_buckets.md) · [Palette bands](docs/ports/color-bands.md) · [Palette arithmetic](docs/ports/color-rgb.md) · [Table initializers](docs/ports/table-initializers.md) · [Race transparency table](docs/ghidra/windows_color_generate_transparency.md) · [Shade blit and frame presentation](docs/ports/race-shade.md)
 - **Menus and tracks**
   [HUD font loading](docs/ports/hud-font-loader.md) · [Bitmap text](docs/formats/lft.md#2-windows-ignitionfnt-layout) · [Text measurement and drawing](docs/ports/font-scan.md) · [Menu background tiles](docs/ports/menu-background.md) · [Menu triangles](docs/ports/menu-triangles.md) · [Track placement groups](docs/ports/track-groups.md)
 - **Graphics resources**

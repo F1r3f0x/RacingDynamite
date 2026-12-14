@@ -155,188 +155,53 @@ extern int32_t g_paletteBands[4][256]; /* VA 0x004BCD60..0x004BDD60 */
 extern int32_t g_paletteChromaticityGreen[256]; /* VA 0x004BDD60..0x004BE160 */
 extern int32_t g_paletteChromaticityRed[256]; /* VA 0x004BE160..0x004BE560 */
 
-/*
- * @original Color_ClassifyPaletteBands (IGN_WIN.EXE @ 0x004024E0, color.c)
- * @fidelity EXACT
- */
-/* Borrowed native frame; no runtime allocation by this type. */
-typedef struct ColorBandFrame {
-    uint32_t saved_ebp, saved_edi, saved_esi, saved_ebx;
-    int32_t count;
-    void *return_address;
-    const uint8_t *palette;
-} ColorBandFrame;
-enum {
-    BAND_LOCAL_BYTES = 4,
-    BAND_COUNT = offsetof(ColorBandFrame, count),
-    BAND_PALETTE = offsetof(ColorBandFrame, palette),
-    BAND_ROW_BYTES = sizeof(g_paletteBands[0]),
-    BAND_COMPONENT_BYTES = sizeof(g_paletteChromaticityRed)
-};
-typedef char ColorBandFrameLayout[(sizeof(ColorBandFrame) == 28 &&
-    sizeof(void *) == 4 && sizeof(int32_t) == 4 &&
-    offsetof(ColorBandFrame, saved_ebp) == 0 && offsetof(ColorBandFrame, saved_edi) == 4 &&
-    offsetof(ColorBandFrame, saved_esi) == 8 && offsetof(ColorBandFrame, saved_ebx) == 12 &&
-    BAND_COUNT == 16 && offsetof(ColorBandFrame, return_address) == 20 &&
-    BAND_PALETTE == 24 && BAND_ROW_BYTES == 1024 && BAND_COMPONENT_BYTES == 1024) ? 1 : -1];
+/* @original Color_ClassifyPaletteBands (IGN_WIN.EXE @ 0x004024E0, color.c) */
+void Color_ClassifyPaletteBands(const uint8_t *palette)
+{
+    volatile int32_t *red = g_paletteChromaticityRed;
+    volatile int32_t *green = g_paletteChromaticityGreen;
+    int band, i;
 
-/* Ordered input reload/publication, counter and fault-state exception; see
- * windows_color_classifier_matching.md. Keep native row-terminator spills and
- * the post-red-store green-channel reload/division, including divide faults. */
-__declspec(naked)
-void Color_ClassifyPaletteBands(const uint8_t *palette) {
-    __asm {
-        sub esp, BAND_LOCAL_BYTES
-        push ebx
-        push esi
-        push edi
-        mov ebx, offset g_paletteBands
-        mov edi, [esp + BAND_PALETTE - 4]
-        push ebp
-        xor ebp, ebp
-        mov esi, edi
-        mov [esp + BAND_COUNT], ebp
-band_dark:
-        push esi
-        call Color_AverageRGB
-        add esp, 4
-        cmp eax, 96
-        jge band_dark_next
-        mov [ebx], ebp
-        add ebx, 4
-        inc dword ptr [esp + BAND_COUNT]
-band_dark_next:
-        add esi, 3
-        inc ebp
-        cmp ebp, 256
-        jl band_dark
-        mov eax, [esp + BAND_COUNT]
-        xor esi, esi
-        mov ebx, offset g_paletteBands + BAND_ROW_BYTES
-        mov ebp, edi
-        mov dword ptr g_paletteBands[eax * 4], -1
-        mov [esp + BAND_COUNT], esi
-band_low:
-        push ebp
-        call Color_AverageRGB
-        add esp, 4
-        xor ecx, ecx
-        cmp eax, 160
-        setl cl
-        xor edx, edx
-        cmp eax, 32
-        setg dl
-        test ecx, edx
-        je band_low_next
-        mov [ebx], esi
-        add ebx, 4
-        inc dword ptr [esp + BAND_COUNT]
-band_low_next:
-        add ebp, 3
-        inc esi
-        cmp esi, 256
-        jl band_low
-        mov eax, [esp + BAND_COUNT]
-        xor esi, esi
-        mov ebx, offset g_paletteBands + 2 * BAND_ROW_BYTES
-        mov ebp, edi
-        mov dword ptr g_paletteBands[eax * 4 + BAND_ROW_BYTES], -1
-        mov [esp + BAND_COUNT], esi
-band_high:
-        push ebp
-        call Color_AverageRGB
-        add esp, 4
-        xor ecx, ecx
-        cmp eax, 224
-        setl cl
-        xor edx, edx
-        cmp eax, 96
-        setg dl
-        test ecx, edx
-        je band_high_next
-        mov [ebx], esi
-        add ebx, 4
-        inc dword ptr [esp + BAND_COUNT]
-band_high_next:
-        add ebp, 3
-        inc esi
-        cmp esi, 256
-        jl band_high
-        mov eax, [esp + BAND_COUNT]
-        xor ebp, ebp
-        mov ebx, offset g_paletteBands + 3 * BAND_ROW_BYTES
-        mov esi, edi
-        mov dword ptr g_paletteBands[eax * 4 + 2 * BAND_ROW_BYTES], -1
-        mov [esp + BAND_COUNT], ebp
-band_bright:
-        push esi
-        call Color_AverageRGB
-        add esp, 4
-        cmp eax, 160
-        jle band_bright_next
-        mov [ebx], ebp
-        add ebx, 4
-        inc dword ptr [esp + BAND_COUNT]
-band_bright_next:
-        add esi, 3
-        inc ebp
-        cmp ebp, 256
-        jl band_bright
-        mov eax, [esp + BAND_COUNT]
-        xor esi, esi
-        inc edi
-        mov ebp, 85
-        mov dword ptr g_paletteBands[eax * 4 + 3 * BAND_ROW_BYTES], -1
-band_chromaticity:
-        xor ecx, ecx
-        xor eax, eax
-        mov cl, [edi - 1]
-        mov al, [edi + 1]
-        xor edx, edx
-        mov dl, [edi]
-        add eax, edx
-        lea ebx, [eax + ecx]
-        test ebx, ebx
-        jne band_chroma_nonzero
-        mov g_paletteChromaticityRed[esi], ebp
-        mov g_paletteChromaticityGreen[esi], ebp
-        jmp band_chroma_next
-band_chroma_nonzero:
-        mov eax, ecx
-        shl eax, 8
-        sub eax, ecx
-        xor ecx, ecx
-        cdq
-        idiv ebx
-        mov cl, al
-        xor edx, edx
-        xor ebx, ebx
-        mov g_paletteChromaticityRed[esi], ecx
-        mov dl, [edi]
-        xor ecx, ecx
-        mov eax, edx
-        mov cl, [edi + 1]
-        shl eax, 8
-        mov bl, [edi - 1]
-        sub eax, edx
-        add ecx, ebx
-        add ecx, edx
-        cdq
-        idiv ecx
-        xor ecx, ecx
-        mov cl, al
-        mov g_paletteChromaticityGreen[esi], ecx
-band_chroma_next:
-        add esi, 4
-        add edi, 3
-        cmp esi, BAND_COMPONENT_BYTES
-        jl band_chromaticity
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, BAND_LOCAL_BYTES
-        ret
+    /* Revisit every color for each band. Earlier stores can change the input. */
+    for (band = 0; band < 4; ++band) {
+        volatile int32_t *row = g_paletteBands[band];
+        int count = 0;
+
+        for (i = 0; i < COLOR_PALETTE_ENTRIES; ++i) {
+            int brightness = Color_AverageRGB(palette + i * COLOR_ENTRY_BYTES);
+            if ((band == 0 && brightness < 96) ||
+                (band == 1 && brightness > 32 && brightness < 160) ||
+                (band == 2 && brightness > 96 && brightness < 224) ||
+                (band == 3 && brightness > 160))
+                row[count++] = i;
+        }
+        /* A full row spills its terminator into the next row or green table. */
+        if (count < COLOR_PALETTE_ENTRIES)
+            row[count] = -1;
+        else if (band < 3)
+            *(volatile int32_t *)g_paletteBands[band + 1] = -1;
+        else
+            green[0] = -1;
+    }
+
+    for (i = 0; i < COLOR_PALETTE_ENTRIES; ++i) {
+        const volatile uint8_t *rgb = palette + i * COLOR_ENTRY_BYTES;
+        int r = rgb[COLOR_RED];
+        int b = rgb[COLOR_BLUE];
+        int g = rgb[COLOR_GREEN];
+        int sum = r + g + b;
+
+        if (sum == 0) {
+            red[i] = 85;
+            green[i] = 85;
+        } else {
+            red[i] = (r * 255) / sum;
+            /* Reload after red, even when that store makes the divisor zero. */
+            g = rgb[COLOR_GREEN];
+            b = rgb[COLOR_BLUE];
+            r = rgb[COLOR_RED];
+            green[i] = (g * 255) / (r + g + b);
+        }
     }
 }
 
@@ -432,164 +297,62 @@ blend_column:
     }
 }
 
-/*
- * @original Color_FindNearestColorBanded (IGN_WIN.EXE @ 0x004026C0, color.c)
- * @fidelity EXACT
- */
-/* The original search frame includes the third word passed on fallback.
- * No object is allocated by this layout type. */
-typedef struct ColorBandedSearchFrame {
-    uint32_t saved_ebp, saved_edi, saved_esi, saved_ebx;
-    int32_t best_distance, red, chroma_max, chroma_min, green, blue;
-    void *return_address;
-    const int32_t *target_rgb;
-    const uint8_t *palette;
-    uint32_t forwarded_word;
-} ColorBandedSearchFrame;
-enum {
-    BSEARCH_LOCAL_BYTES = 24,
-    BSEARCH_BEST = offsetof(ColorBandedSearchFrame, best_distance),
-    BSEARCH_RED = offsetof(ColorBandedSearchFrame, red),
-    BSEARCH_MAX = offsetof(ColorBandedSearchFrame, chroma_max),
-    BSEARCH_MIN = offsetof(ColorBandedSearchFrame, chroma_min),
-    BSEARCH_GREEN = offsetof(ColorBandedSearchFrame, green),
-    BSEARCH_BLUE = offsetof(ColorBandedSearchFrame, blue),
-    BSEARCH_TARGET = offsetof(ColorBandedSearchFrame, target_rgb),
-    BSEARCH_PALETTE = offsetof(ColorBandedSearchFrame, palette),
-    BSEARCH_FORWARDED = offsetof(ColorBandedSearchFrame, forwarded_word)
-};
-typedef char ColorBandedSearchFrameLayout[(sizeof(ColorBandedSearchFrame) == 56 &&
-    sizeof(void *) == 4 && sizeof(int32_t) == 4 &&
-    offsetof(ColorBandedSearchFrame, saved_ebp) == 0 && offsetof(ColorBandedSearchFrame, saved_edi) == 4 &&
-    offsetof(ColorBandedSearchFrame, saved_esi) == 8 && offsetof(ColorBandedSearchFrame, saved_ebx) == 12 &&
-    BSEARCH_BEST == 16 && BSEARCH_RED == 20 && BSEARCH_MAX == 24 && BSEARCH_MIN == 28 &&
-    BSEARCH_GREEN == 32 && BSEARCH_BLUE == 36 &&
-    offsetof(ColorBandedSearchFrame, return_address) == 40 &&
-    BSEARCH_TARGET == 44 && BSEARCH_PALETTE == 48 && BSEARCH_FORWARDED == 52) ? 1 : -1];
-
-/* Caller-word/register/frame and fault-state exception; see
- * windows_color_banded_search_matching.md. Preserve the upper-only band clamp,
- * strict distance/chroma tests and conditional third-slot read/forwarding. */
-__declspec(naked)
+/* @original Color_FindNearestColorBanded (IGN_WIN.EXE @ 0x004026C0, color.c) */
 int32_t Color_FindNearestColorBanded(const int32_t *target_rgb, const uint8_t *palette,
-                                     uint32_t forwarded_word) {
-    __asm {
-        mov eax, [esp + BSEARCH_TARGET - BSEARCH_LOCAL_BYTES - 16]
-        sub esp, BSEARCH_LOCAL_BYTES
-        push ebx
-        mov ecx, [eax + 4]
-        push esi
-        mov edx, [eax + 8]
-        mov [esp + BSEARCH_GREEN - 8], ecx
-        push edi
-        push ebp
-        mov ecx, [eax]
-        mov eax, 85
-        mov [esp + BSEARCH_BLUE], edx
-        mov [esp + BSEARCH_RED], ecx
-        mov ecx, [esp + BSEARCH_GREEN]
-        add ecx, edx
-        mov esi, [esp + BSEARCH_RED]
-        add esi, ecx
-        je bsearch_chroma_ready
-        mov eax, [esp + BSEARCH_RED]
-        mov ecx, [esp + BSEARCH_RED]
-        shl eax, 8
-        sub eax, ecx
-        cdq
-        idiv esi
-bsearch_chroma_ready:
-        lea ecx, [eax + 20]
-        cmp eax, 20
-        mov [esp + BSEARCH_MAX], ecx
-        jge bsearch_min_nonzero
-        mov dword ptr [esp + BSEARCH_MIN], 0
-        jmp bsearch_band
-bsearch_min_nonzero:
-        sub eax, 20
-        mov [esp + BSEARCH_MIN], eax
-bsearch_band:
-        sar esi, 1
-        mov eax, esi
-        sar eax, 1
-        add esi, eax
-        sar esi, 6
-        cmp esi, 3
-        jle bsearch_band_ready
-        mov esi, 3
-bsearch_band_ready:
-        shl esi, 10
-        add esi, offset g_paletteBands
-        mov dword ptr [esp + BSEARCH_BEST], 0x7f000000
-        cmp dword ptr [esi], -1
-        mov eax, [esp + BSEARCH_MAX]
-        jle bsearch_threshold
-bsearch_candidate:
-        mov edx, [esi]
-        mov ebx, [esp + BSEARCH_MIN]
-        mov ecx, g_paletteChromaticityRed[edx * 4]
-        cmp ebx, ecx
-        jge bsearch_next
-        mov ebx, [esp + BSEARCH_MAX]
-        cmp ebx, ecx
-        jle bsearch_next
-        lea edi, [edx + edx * 2]
-        mov ebx, [esp + BSEARCH_RED]
-        add edi, [esp + BSEARCH_PALETTE]
-        xor ecx, ecx
-        mov ebp, g_tableOfSquares
-        mov cl, [edi]
-        sub ebx, ecx
-        mov ecx, [esp + BSEARCH_BEST]
-        mov ebx, [ebp + ebx * 4]
-        cmp ecx, ebx
-        jle bsearch_next
-        mov ebp, [esp + BSEARCH_GREEN]
-        xor ecx, ecx
-        mov cl, [edi + 1]
-        sub ebp, ecx
-        mov ecx, g_tableOfSquares
-        add ebx, [ecx + ebp * 4]
-        mov ecx, [esp + BSEARCH_BEST]
-        cmp ecx, ebx
-        jle bsearch_next
-        mov ebp, [esp + BSEARCH_BLUE]
-        xor ecx, ecx
-        mov cl, [edi + 2]
-        mov edi, g_tableOfSquares
-        sub ebp, ecx
-        mov ecx, [edi + ebp * 4]
-        mov ebp, [esp + BSEARCH_BEST]
-        add ebx, ecx
-        cmp ebp, ebx
-        jle bsearch_next
-        mov eax, edx
-        mov [esp + BSEARCH_BEST], ebx
-bsearch_next:
-        mov ecx, [esi + 4]
-        add esi, 4
-        cmp ecx, -1
-        jg bsearch_candidate
-bsearch_threshold:
-        mov ecx, [esp + BSEARCH_BEST]
-        cmp ecx, 2048
-        jle bsearch_done
-        mov eax, [esp + BSEARCH_FORWARDED]
-        mov ecx, [esp + BSEARCH_PALETTE]
-        mov edx, [esp + BSEARCH_TARGET]
-        push eax
-        push ecx
-        push edx
-        call Color_FindNearestColor
-        add esp, 12
-bsearch_done:
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, BSEARCH_LOCAL_BYTES
-        ret
+                                     uint32_t forwarded_word)
+{
+    const volatile int32_t *target = target_rgb;
+    int32_t green = target[COLOR_GREEN];
+    int32_t blue = target[COLOR_BLUE];
+    int32_t red = target[COLOR_RED];
+    int32_t sum = (int32_t)((uint32_t)red + green + blue);
+    int32_t chroma = sum ? (int32_t)(255u * red) / sum : 85;
+    int32_t lower = chroma < 20 ? 0 : chroma - 20;
+    int32_t upper = (int32_t)((uint32_t)chroma + 20);
+    int32_t band = ((sum >> 1) + (sum >> 2)) >> 6;
+    const volatile int32_t *entry;
+    int32_t best = COLOR_INITIAL_DISTANCE;
+    int32_t nearest = 0;
+
+    /* The game caps only the upper end. A missing terminator continues
+     * into adjacent storage, and any negative entry ends the search. */
+    if (band > 3)
+        band = 3;
+    entry = (const volatile int32_t *)((uintptr_t)g_paletteBands +
+                                      (uint32_t)band * sizeof(g_paletteBands[0]));
+    for (; *entry >= 0; ++entry) {
+        int32_t index = *entry;
+        int32_t candidate_chroma = g_paletteChromaticityRed[index];
+        const volatile uint8_t *rgb;
+        const volatile int32_t * volatile squares;
+        int32_t delta, distance;
+
+        if (candidate_chroma <= lower || candidate_chroma >= upper)
+            continue;
+        rgb = palette + (uint32_t)index * COLOR_ENTRY_BYTES;
+        /* Only red loads the square table pointer before its palette byte. */
+        squares = g_tableOfSquares;
+        delta = (int32_t)((uint32_t)red - rgb[COLOR_RED]);
+        distance = squares[delta];
+        if (distance >= best)
+            continue;
+        delta = (int32_t)((uint32_t)green - rgb[COLOR_GREEN]);
+        squares = g_tableOfSquares;
+        distance = (int32_t)((uint32_t)distance + squares[delta]);
+        if (distance >= best)
+            continue;
+        delta = (int32_t)((uint32_t)blue - rgb[COLOR_BLUE]);
+        squares = g_tableOfSquares;
+        distance = (int32_t)((uint32_t)distance + squares[delta]);
+        if (distance < best) {
+            nearest = index;
+            best = distance;
+        }
     }
+    if (best > 2048)
+        return Color_FindNearestColor(target_rgb, palette,
+                                      *(volatile uint32_t *)&forwarded_word);
+    return nearest;
 }
 
 /*
