@@ -30,15 +30,22 @@ The code reads the shade table, then reads width again for the second stride.
 The quotient feeds both horizontal coordinates of the second blit. The
 original ends with a presentation call and restores EDI, ESI and EBX.
 
-Twelve whole-unit C trials varied the row loop, width and quotient lifetimes
-and divisor spelling. Recomputing width across calls yielded a 261-byte
-function with different register allocation and memory access order. A mixed
-C/assembly trial preserved the call packets but emitted an EBP frame and an
-extra store/load around the CRT conversion (260 bytes). The retained native
-schedule preserves the original four-byte local, register saves and stack
-handoff. The layout assertion binds both named ESP-relative operands.
+The [C implementation](../../decomp/src/race.c) restores columns 104
+through 294 inclusive. It samples the medium font and language after the
+last row. The label measurement affects the split even when the coordinates
+fall outside the 320-pixel source. This function passes the coordinates
+through without clipping them.
 
-Changing the race translation unit renumbered its two lap-time constants.
-The complete Race_FormatLapTime body and its DIR32 sites at offsets 6 and
-0x46 retain their prior code and the original readonly divisors at 0x47a950
-and 0x47a958. Their native COFF labels are now $T30077 and $T30079.
+The [comparison](../../tests/race_loading/progress.py) checks ordered reads
+and writes, including overlapping rows, a picture change within a row and
+a width change between the second division and the stride read. It covers
+all six language slots and stage-two progress values, signed wrap, several
+x87 precision settings and faults during the copy. The comparison observes
+draw arguments at controlled call boundaries. Synthetic language indices
+outside the six slots are never dereferenced by the controlled font call.
+
+The [native check](../../tests/race_loading/progress.c) runs the
+[font and presentation fixture](../../tests/font_scan/width.c) with a real
+measurement and both shade passes. At progress 50 the split is column 142.
+The check covers all 25 shaded rows at width 320. It does not verify every
+font, pixel format or video driver.

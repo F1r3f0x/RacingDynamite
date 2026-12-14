@@ -22,7 +22,7 @@ The routine has 0 local variables, takes 0 arguments (`void`), preserves caller 
 0x00418b7c: call       0x45ad80                        ; Mem_CreatePool(NULL)
 0x00418b81: add        esp, 4
 0x00418b84: mov        dword ptr [0x55307c], eax       ; g_variable55307C = pool_id
-0x00418b89: push       0x77240                         ; 487488 bytes (surface buffer)
+0x00418b89: push       0x77240                         ; 488000 bytes (surface buffer)
 0x00418b8e: push       eax                             ; pool_id
 0x00418b8f: call       0x45afb0                        ; Mem_Calloc(pool_id, 0x77240)
 0x00418b94: add        esp, 8
@@ -46,7 +46,7 @@ The routine has 0 local variables, takes 0 arguments (`void`), preserves caller 
 ### Steps:
 1. Copy color lookup buffer pointer `g_pGameColorLookup` (`0x00525E64`) into `g_spriteRenderLookup` (`0x0063F2D8`).
 2. Create dedicated stage memory pool via `Mem_CreatePool(NULL)` (`0x0045AD80`) and store pool ID into `g_variable55307C` (`0x0055307C`).
-3. Allocate 0x77240 (487,488) bytes from this pool via `Mem_Calloc` (`0x0045AFB0`) and save pointer into `g_pGameSurfaceBuffer563D40` (`0x00563D40`).
+3. Allocate 0x77240 (488,000) bytes from this pool via `Mem_Calloc` (`0x0045AFB0`) and save pointer into `g_pGameSurfaceBuffer563D40` (`0x00563D40`).
 4. Allocate 0x344 (836) bytes for players array from this pool via `Mem_Calloc` and save pointer into `g_pGamePlayers` (`0x00552FFC`).
 5. Increment allocation accumulator `g_variable494980` (`0x00494980`) by `0x344`.
 6. Validate `g_pGamePlayers`: if allocation failed (NULL pointer), trigger `Mem_FatalOutOfMemory()` (`0x00446560`).
@@ -61,15 +61,6 @@ The following track-asset parent is documented in
 unresolved children remain separate work.
 9. Tail call `sub_00418DD0()` (`0x00418DD0`).
 
-## 3. Verification Strategy
-
-1. Declare globals (`g_variable55307C`, `g_variable494980`) and routine in `decomp/include/race.h`.
-2. Implement exact C89 logic in `decomp/src/race.c`.
-3. Provide differential verification in `tools/verify_race.py`:
-   - 50 trials across randomized states, testing both successful path and OOM error branches.
-   - Exact assertions on call orders, arguments, and register preservation (`ebx`, `esi`, `edi`, `ebp`).
-   - Parity verification between original `IGN_WIN.EXE` and reconstructed DLL in Unicorn emulation.
-
 ## Pinned compiler comparison
 
 The direct call at VA 4173E0 in the 2,664-byte game loop enters the complete
@@ -78,6 +69,28 @@ decoding confirm the caller and entry hashes. The first surface allocation
 consumes the pool ID returned in EAX. The second allocation reloads the
 published pool ID. The original tests the returned player pointer after
 publishing it and incrementing the allocation counter.
+
+## Reviewed pool setup
+
+The surface request is 488,000 bytes (0x77240). Its result is published
+without a null check here. The player request uses the pool ID read back
+after that call. The loader publishes its result and adds 836 bytes to the
+32-bit counter before testing for allocation failure. It clears split mode
+before reading settings, which can set it again.
+
+The [allocation comparison](../../tests/race_loading/loading.py) checks both
+failure positions, wrapping totals, a changed pool and calls through the track
+loader boundary. The [native driver](../../tests/race_loading/caller.c) enters
+through Game_StateDispatcher, then checks the real pool at the missing-settings
+exit. The controlled fatal handler can return in the comparison. That does
+not establish recovery in a running game. Concurrent counter writers and
+loading malformed settings are outside this check.
+
+## Historical compiler schedule
+
+The retired hybrid version used inline assembly for the increment. The
+current C port uses unsigned arithmetic and volatile access to preserve
+the observed read and write, with no guarantee of atomicity.
 
 The previous complete race unit emitted 120 bytes. Keeping the returned values
 in C locals recovered their register lifetimes and produced 116 bytes. At VA

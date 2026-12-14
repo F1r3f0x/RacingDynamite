@@ -41,28 +41,18 @@ The routine allocates no stack frame (`locals = 0`), preserves no non-volatile r
 0041B465:  ret
 ```
 
-## 3. C89 Representation
+## 3. Publication order in the C port
 
-```c
-void Race_InitTransparencyTable(void) {
-    uint8_t *raw_buf;
-    uint8_t *aligned_buf;
+[Race_InitTransparencyTable](../../decomp/src/race.c) adds 131,072 bytes to
+the allocation counter even for a null result. If the fatal handler returns,
+it reads the raw pointer again. The function stores the raw pointer twice on
+success, rounds up to the next 64 KiB boundary (keeping an aligned pointer)
+and calls [the table generator](../../decomp/src/color.c). It then reads both
+the current table and shade pointers before writing either renderer pointer.
 
-    raw_buf = (uint8_t *)Mem_Calloc(g_variable55307C, 0x20000);
-    g_variable563CF8 = raw_buf;
-    g_variable494980 += 0x20000;
-    if (raw_buf == NULL) {
-        Mem_FatalOutOfMemory();
-        raw_buf = g_variable563CF8;
-    }
-
-    g_variable563CF8 = raw_buf;
-    aligned_buf = (uint8_t *)(((uintptr_t)raw_buf + 0xFFFF) & ~(uintptr_t)0xFFFF);
-    g_variable563CF8 = aligned_buf;
-
-    Color_GenerateTransparencyTable(aligned_buf);
-
-    g_pLisaTransparencyLUT = g_variable563CF8;
-    g_pLisaShadeTable63C5F4 = g_pShadeTable5DFE64;
-}
-```
+The [comparison](../../tests/race_loading/loading.py) checks the repeated
+writes, changed pointers at the generator boundary, wrapping addresses and
+counter overflow. The [native driver](../../tests/race_loading/caller.c)
+checks alignment, the pool entry and all 65,536 cells. The controlled
+generator accepts synthetic addresses that would be unsafe to dereference.
+There is no claim that a failed allocation can be used in a live race.

@@ -1,0 +1,41 @@
+{
+  "rva": 111616,
+  "symbol": "Race_InitTransparencyTable",
+  "owner": "decomp/src/race.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "race-stage-transparency-v1",
+  "scope": "Compare the charge and repeated raw store, wrapping alignment, a returning fatal call, generator arguments and both live pointer publications. Halve the charge. Check the stage-two call, native alignment, pool record and all 65,536 generated cells. A separate review drive exercised the real stage-two parent on the default six-car race.",
+  "assumptions": [
+    "Pinned VC4.2 x86 cdecl with 32-bit little-endian pointers and clear direction flag.",
+    "The generator boundary can change both source pointers. The native fixture runs the helper with the real allocator and generator."
+  ],
+  "exclusions": [
+    "Recovery from real allocation failure, dereferencing synthetic addresses, concurrent publication and blending by the renderer."
+  ],
+  "fixtures": {
+    "tests/race_loading/run_transparency.py": "6a88b853c8f605c1f20a7d90cd9a8be967eadf1c9290a37b797b54a423e546f7",
+    "tests/race_loading/loading.py": "0f8fd81fdb63091457278934b83872b64501fdc21620943325c4a380094e5af9",
+    "tests/race_loading/caller.c": "5416eb8b4af8ced22c42f70955b7388a214c1bfd870e66fcd54ad987e43dab87",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tests/race_loading/stage_link.py": "e89bb257443a48e8759a00ae6ffc9b391c24c1284c458c2030e2ce2b3f8a6ab2",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
+  },
+  "review": {
+    "commit": "79f32fa452a19dbcf67e4e0fb2dc5eac09bbc34e",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-race-loading/reviewed",
+    "result": "build/race-stage-transparency-contract/d893fe0a52944d2194f797022a9cdac5/result.json",
+    "result_sha256": "317b762303ed49d16c47b9328b4bc9e6f715bf18c7ac2ca53fb12848a9969e4c",
+    "owner_sha256": "1c8f7eaa4b12ead1d47f029d9bdd89f81d4ac243c338ed7af87349f2f73fd2c6",
+    "link_report_sha256": "b2223cb0a7f4a4ca988e6e188f5dcc54fbbe7693766650e035f6befd261db13d",
+    "cases_sha256": "84a755dc1bbd95dc1dad5b4c91a2373aca1752db114f820f2443e91bd6f3da5f",
+    "cases": 43,
+    "mutation_detections": 43,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 44
+    }
+  }
+}

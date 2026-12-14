@@ -30,6 +30,30 @@ class Contract:
 
 # A review selects a known contract. Only the registry supplies executable paths.
 CONTRACTS = {
+    'race-stage-progress-v1': Contract(
+        0x18A60, '_Race_DrawLoadingProgress', 'tests/race_loading/run_progress.py',
+        ('tests/race_loading/progress.py', 'tests/race_loading/progress.c',
+         'tests/font_scan/contract.py', 'tests/font_scan/width.c', 'tests/table_init/contract.py',
+         'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/race-stage-progress-contract'), 41),
+    'race-stage-pool-v1': Contract(
+        0x18B70, '_Race_LoadStage1', 'tests/race_loading/run_pool.py',
+        ('tests/race_loading/loading.py', 'tests/race_loading/caller.c',
+         'tests/table_init/contract.py', 'tests/race_loading/stage_link.py',
+         'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/race-stage-pool-contract'), 54),
+    'race-stage-segments-v1': Contract(
+        0x1B360, '_Race_InitTrackSegments', 'tests/race_loading/run_segments.py',
+        ('tests/race_loading/loading.py', 'tests/race_loading/caller.c',
+         'tests/table_init/contract.py', 'tests/race_loading/stage_link.py',
+         'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/race-stage-segments-contract'), 43),
+    'race-stage-transparency-v1': Contract(
+        0x1B400, '_Race_InitTransparencyTable', 'tests/race_loading/run_transparency.py',
+        ('tests/race_loading/loading.py', 'tests/race_loading/caller.c',
+         'tests/table_init/contract.py', 'tests/race_loading/stage_link.py',
+         'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/race-stage-transparency-contract'), 44),
     'lisa-raster-perspective-v1': Contract(
         0x53C33, '_Lisa_InitRasterizerPerspectiveTables', 'tests/raster_tables/run_perspective.py',
         ('tests/raster_tables/precision.py', 'tests/raster_tables/caller.c',

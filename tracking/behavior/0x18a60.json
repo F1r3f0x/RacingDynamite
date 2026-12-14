@@ -1,0 +1,42 @@
+{
+  "rva": 100960,
+  "symbol": "Race_DrawLoadingProgress",
+  "owner": "decomp/src/race.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "race-stage-progress-v1",
+  "scope": "Check the restored rectangle, live pointer and width changes, faults, language, wrapped products, x87 conversion and ordered draw packets. Increase the label padding by twenty. Check the six stage-two sites and a real measured split at presentation. A separate review drive exercised the real stage-two parent on the default six-car race.",
+  "assumptions": [
+    "Pinned VC4.2 x86 cdecl with 32-bit little-endian pointers and clear direction flag.",
+    "The differential runs use controlled font and draw calls, the locked CRT conversion, masked exceptions and an empty x87 stack. The native fixture uses the real font, blitter and presentation dispatcher."
+  ],
+  "exclusions": [
+    "Arbitrary invalid accesses, deregistered fonts, exceptions, clipping by downstream calls and display fidelity beyond the captured rows."
+  ],
+  "fixtures": {
+    "tests/race_loading/run_progress.py": "6ff9a5289b101ff62d0f1cc65bf63d9d476d4cb9f5d5c4a24c2b7e0f61b7acaf",
+    "tests/race_loading/progress.py": "025171a15201411720e7fdd943de43b854da72bdab8785710f7120b3594cd776",
+    "tests/race_loading/progress.c": "febf5e6d8136012620bfe4d78f59a4bb73502b76c2f4c8f9dae58556f992cfdd",
+    "tests/font_scan/contract.py": "cbf095437b152f8ff33f0a735545b43c35afc7266c56aa34692858ef423128f4",
+    "tests/font_scan/width.c": "a9a570573785c8bf432179da49eab7038e029ad17e86e5481599de0291dbcd4e",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
+  },
+  "review": {
+    "commit": "79f32fa452a19dbcf67e4e0fb2dc5eac09bbc34e",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-race-loading/reviewed",
+    "result": "build/race-stage-progress-contract/e28e916c4e3f4b5f9eb3ebd820e1b5b1/result.json",
+    "result_sha256": "876cd6575ba648cbd54260992a6060dd47935432a1b1e2ea7011e98798fb02eb",
+    "owner_sha256": "1c8f7eaa4b12ead1d47f029d9bdd89f81d4ac243c338ed7af87349f2f73fd2c6",
+    "link_report_sha256": "b2223cb0a7f4a4ca988e6e188f5dcc54fbbe7693766650e035f6befd261db13d",
+    "cases_sha256": "9e5eccb9eb6eb6c1238fd43ac7f0fb6fac5169bfaf41689d076135d06ff43df5",
+    "cases": 26,
+    "mutation_detections": 19,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 41
+    }
+  }
+}

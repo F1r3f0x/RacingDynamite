@@ -2618,118 +2618,49 @@ char g_variable4953B8[6][30] = {
 }; /* VA 0x004953B8 */
 #pragma data_seg()
 
-/* Native stack layout after the three callee saves. */
-typedef struct RaceLoadingProgressFrame {
-    uint32_t edi, esi, ebx;
-    int32_t product;
-    void *return_address;
-    int32_t progress;
-} RaceLoadingProgressFrame;
-enum {
-    LOADING_PRODUCT = offsetof(RaceLoadingProgressFrame, product),
-    LOADING_PROGRESS = offsetof(RaceLoadingProgressFrame, progress)
-};
-typedef char Race_LoadingFrameLayout[(LOADING_PRODUCT == 12 && LOADING_PROGRESS == 20 &&
-    sizeof(RaceLoadingProgressFrame) == 24) ? 1 : -1];
-
 const double g_raceLoadingProgressFactor = 0.011899999999999999;
 
-/*
- * @original Race_DrawLoadingProgress (IGN_WIN.EXE @ 0x00418A60, race.c)
- * @fidelity EXACT
- */
-/* Preserve the live-width reads around the two blits and the integer-to-x87
- * stack handoff. See windows_race_localized_loading.md. */
-__declspec(naked)
-void Race_DrawLoadingProgress(int32_t progress) {
-    __asm {
-        sub esp, 4
-        xor edx, edx
-        mov ecx, 27
-        nop
-        push ebx
-        push esi
-        push edi
-progress_restore_row:
-        mov edi, 104
-progress_restore_pixel:
-        lea eax, [edx + edi]
-        mov esi, g_variable525E94
-        inc edi
-        cmp edi, 295
-        mov bl, byte ptr [eax + esi + 34eh]
-        mov byte ptr [g_gameSurfaceBuffer563DB0 + eax], bl
-        jl progress_restore_pixel
-        add edx, g_gameWidth553000
-        dec ecx
-        jne progress_restore_row
+/* @original Race_DrawLoadingProgress (IGN_WIN.EXE @ 0x00418A60, race.c) */
+void Race_DrawLoadingProgress(int32_t progress)
+{
+    volatile int32_t *width = &g_gameWidth553000;
+    volatile uint8_t *frame = g_gameSurfaceBuffer563DB0;
+    uint32_t row = 0;
+    volatile int32_t font;
+    int32_t x, y, text_width, product, amount, stride, split;
+    uintptr_t label;
+    const uint8_t *volatile shade;
+    const uint8_t *source;
 
-        mov eax, dword ptr [g_SystemFonts + 4]
-        push eax
-        mov eax, dword ptr [g_gameSavedSettings.menu_setting_difficulty]
-        add eax, eax
-        lea ecx, [eax + eax*2]
-        lea eax, [ecx + ecx*4]
-        add eax, offset g_variable4953B8
-        push eax
-        call Font_GetTextWidth
-        add esp, 8
-        add eax, 20
-        imul eax, dword ptr [esp + LOADING_PROGRESS]
-        mov dword ptr [esp + LOADING_PRODUCT], eax
-        fild dword ptr [esp + LOADING_PRODUCT]
-        fmul qword ptr [g_raceLoadingProgressFactor]
-        call _ftol
-        mov esi, eax
-        mov ecx, g_gameWidth553000
-        push ecx
-        mov eax, g_pShadeTable5DFE64
-        push 320
-        mov ebx, 3
-        push eax
-        push 4
-        push 0
-        mov eax, ecx
-        cdq
-        idiv ebx
-        push offset g_gameSurfaceBuffer563DB0
-        add eax, esi
-        push 75
-        mov ecx, g_pGameSurfaceBuffer563D40
-        push eax
-        push 50
-        push 0
-        push ecx
-        call Race_ShadeBlit
-        add esp, 44
-        mov eax, g_gameWidth553000
-        cdq
-        idiv ebx
-        mov edx, g_pShadeTable5DFE64
-        nop
-        lea ecx, [esi + eax]
-        mov eax, g_gameWidth553000
-        push eax
-        push 320
-        push edx
-        push 4
-        push ecx
-        push offset g_gameSurfaceBuffer563DB0
-        push 125
-        push 320
-        push 100
-        push ecx
-        mov ecx, g_pGameSurfaceBuffer563D40
-        push ecx
-        call Race_ShadeBlit
-        add esp, 44
-        call Race_PresentScreen
-        pop edi
-        pop esi
-        pop ebx
-        add esp, 4
-        ret
+    /* Restore only the label area. A previous store can change the picture
+     * pointer, and the next row uses the current screen width. */
+    for (y = 0; y < 27; ++y) {
+        for (x = 104; x < 295; ++x) {
+            const volatile uint8_t *picture = g_variable525E94;
+            frame[row + x] = picture[row + x + 0x34eu];
+        }
+        row += (uint32_t)*width;
     }
+
+    font = g_FontId_Medium;
+    label = (uintptr_t)g_variable4953B8 + (uint32_t)g_gameLanguageId * 30u;
+    text_width = Font_GetTextWidth((const char *)label, font);
+    product = (int32_t)(((uint32_t)text_width + 20u) * (uint32_t)progress);
+    amount = (int32_t)(__int64)(product * g_raceLoadingProgressFactor);
+
+    stride = *width;
+    shade = g_pShadeTable5DFE64;
+    split = (int32_t)((uint32_t)(stride / 3) + amount);
+    source = g_pGameSurfaceBuffer563D40;
+    Race_ShadeBlit(source, 0, 50, split, 75, g_gameSurfaceBuffer563DB0, 0, 4, shade, 320, stride);
+
+    /* The second blit samples the split and stride separately. */
+    split = (int32_t)((uint32_t)(*width / 3) + amount);
+    shade = g_pShadeTable5DFE64;
+    stride = *width;
+    source = g_pGameSurfaceBuffer563D40;
+    Race_ShadeBlit(source, split, 100, 320, 125, g_gameSurfaceBuffer563DB0, split, 4, shade, 320, stride);
+    Race_PresentScreen();
 }
 
 /* Shared race startup configuration and original mutable lookup tables. */
@@ -2989,25 +2920,23 @@ void Race_ResolveTrackNames(void)
 }
 
 
-/*
- * @original Race_LoadStage1 (IGN_WIN.EXE @ 0x00418B70, race.c)
- * @fidelity EXACT
- */
-void Race_LoadStage1(void) {
+/* @original Race_LoadStage1 (IGN_WIN.EXE @ 0x00418B70, race.c) */
+void Race_LoadStage1(void)
+{
     int32_t pool;
     uint8_t *players;
 
     g_spriteRenderLookup = g_pGameColorLookup;
-    pool = Mem_CreatePool((const char *)0);
+    pool = Mem_CreatePool(NULL);
     g_variable55307C = pool;
-    g_pGameSurfaceBuffer563D40 = (uint8_t *)Mem_Calloc(pool, 0x77240);
-    players = (uint8_t *)Mem_Calloc(g_variable55307C, 0x344);
+    g_pGameSurfaceBuffer563D40 = (uint8_t *)Mem_Calloc(pool, 0x77240u);
+
+    /* Only the eleven 76-byte player records are charged and checked here. */
+    players = (uint8_t *)Mem_Calloc(g_variable55307C, 0x344u);
     g_pGamePlayers = players;
-    /* VC4.2 splits the volatile C update into a load and a store. */
-    __asm { add dword ptr [g_variable494980], 0x344 }
-    if (players == NULL) {
+    RACE_LIVE_ALLOCATION_BYTES = (int32_t)((uint32_t)RACE_LIVE_ALLOCATION_BYTES + 0x344u);
+    if (!players)
         Mem_FatalOutOfMemory();
-    }
     g_IsSplitScreen = 0;
     sub_00419260();
     sub_00418DD0();
@@ -3279,81 +3208,26 @@ extern uint32_t * volatile g_pActiveMSH;           /* VA 0x00525E60 */
 extern uint32_t * volatile g_pCarsMSH;             /* VA 0x00527F34, shared PE zero region */
 extern int32_t * volatile g_TrackSegmentTable;  /* VA 0x00552E40 */
 
-/*
- * @original Race_InitTrackSegments (IGN_WIN.EXE @ 0x0041B360, race.c)
- * @fidelity EXACT
- */
-/* Pinned VC4.2 moves the first table load past the offset increment in C.
- * The original reads both live pointers before advancing either offset.
- * See docs/ghidra/windows_race_init_track_segments.md. */
-__declspec(naked)
+/* @original Race_InitTrackSegments (IGN_WIN.EXE @ 0x0041B360, race.c) */
 void Race_InitTrackSegments(void)
 {
-    enum {
-        segment_bytes = 3 * sizeof(uint32_t),
-        placement_bytes = 5 * sizeof(uint32_t),
-        packed_offset = 2 * sizeof(uint32_t),
-        surface_offset = sizeof(uint32_t),
-        curve_offset = 2 * sizeof(uint32_t),
-        retained_mask = 0x0fff
-    };
-    __asm {
-        push ebx
-        mov eax, g_pActivePLC
-        push esi
-        push edi
-        push ebp
-        mov ecx, [eax]
-        lea eax, [ecx+ecx*2]
-        mov ecx, g_variable55307C
-        shl eax, 2
-        xor esi, esi
-        push eax
-        push ecx
-        call Mem_Calloc
-        mov g_TrackSegmentTable, eax
-        mov eax, g_pActivePLC
-        add esp, 8
-        xor edx, edx
-        cmp [eax], edx
-        jle segments_done
+    uint32_t count = *(volatile uint32_t *)g_pActivePLC;
+    uint32_t i;
 
-        xor ecx, ecx
-        mov edi, retained_mask
-    segment:
-        mov eax, g_pActivePLC
-        mov ebp, g_TrackSegmentTable
-        add ecx, segment_bytes
-        add edx, placement_bytes
-        inc esi
-        mov ebx, [eax+edx+packed_offset-placement_bytes]
+    g_TrackSegmentTable = (int32_t *)Mem_Calloc(g_variable55307C, count * 12u);
+    for (i = 0; (int32_t)i < *(volatile int32_t *)g_pActivePLC; ++i) {
+        volatile uint32_t *volatile placement = g_pActivePLC;
+        volatile int32_t *volatile segment = g_TrackSegmentTable;
+        volatile uint32_t packed = placement[5u * i + 2];
 
-        /* Unpack the flag nibble and two upper bytes into three DWORDs. */
-        mov eax, ebx
-        and eax, 0f000h
-        shr eax, 12
-        mov [ebp+ecx-segment_bytes], eax
-        mov eax, ebx
-        shr ebx, 24
-        and eax, 0ff0000h
-        shr eax, 16
-        mov ebp, g_TrackSegmentTable
-        mov [ebp+ecx+surface_offset-segment_bytes], eax
-        mov ebp, g_TrackSegmentTable
-        mov [ebp+ecx+curve_offset-segment_bytes], ebx
-
-        /* Mask the live PLC word after the stores, which can alias it. */
-        mov eax, g_pActivePLC
-        and [eax+edx+packed_offset-placement_bytes], edi
-        mov eax, g_pActivePLC
-        cmp [eax], esi
-        jg segment
-    segments_done:
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        ret
+        /* The destination can overlap the placement or change the table
+         * pointer. Mask the live word only after all three stores. */
+        segment[3u * i] = (packed >> 12) & 15u;
+        ((volatile int32_t *)g_TrackSegmentTable)[3u * i + 1] = (packed >> 16) & 255u;
+        ((volatile int32_t *)g_TrackSegmentTable)[3u * i + 2] = packed >> 24;
+        placement = g_pActivePLC;
+        packed = placement[5u * i + 2] & 0xfffu;
+        placement[5u * i + 2] = packed;
     }
 }
 
@@ -3361,37 +3235,30 @@ extern uint8_t * volatile g_variable563CF8;        /* VA 0x00563CF8 */
 extern uint8_t * volatile g_pLisaTransparencyLUT;  /* VA 0x0063C5B4 */
 extern uint8_t * volatile g_pLisaShadeTable63C5F4; /* VA 0x0063C5F4 */
 
-/*
- * @original Race_InitTransparencyTable (IGN_WIN.EXE @ 0x0041B400, race.c)
- * @fidelity EXACT
- */
-void Race_InitTransparencyTable(void) {
-    uint8_t *raw_buf;
-    uint8_t *aligned_buf;
+/* @original Race_InitTransparencyTable (IGN_WIN.EXE @ 0x0041B400, race.c) */
+void Race_InitTransparencyTable(void)
+{
+    uint8_t *raw, *table;
+    uint8_t *volatile published_table;
+    uint8_t *volatile published_shade;
 
-    raw_buf = (uint8_t *)Mem_Calloc(g_variable55307C, 0x20000);
-    g_variable563CF8 = raw_buf;
-    /* Retain the original single memory RMW across whole-owner CPU scheduling. */
-    __asm { add dword ptr [g_variable494980], 0x20000 }
-    if (raw_buf == NULL) {
+    raw = (uint8_t *)Mem_Calloc(g_variable55307C, 0x20000u);
+    g_variable563CF8 = raw;
+    RACE_LIVE_ALLOCATION_BYTES = (int32_t)((uint32_t)RACE_LIVE_ALLOCATION_BYTES + 0x20000u);
+    if (!raw) {
         Mem_FatalOutOfMemory();
-        raw_buf = g_variable563CF8;
+        raw = g_variable563CF8;
     }
+    g_variable563CF8 = raw;
+    table = (uint8_t *)(((uintptr_t)raw + 0xffffu) & 0xffff0000u);
+    g_variable563CF8 = table;
+    Color_GenerateTransparencyTable(table);
 
-    g_variable563CF8 = raw_buf;
-    aligned_buf = (uint8_t *)(((uintptr_t)raw_buf + 0xFFFF) & ~(uintptr_t)0xFFFF);
-    g_variable563CF8 = aligned_buf;
-
-    Color_GenerateTransparencyTable(aligned_buf);
-
-    /* Original41b44d preserves EAX from table generation. The C forms either
-     * interleave publications or reuse EAX; this bounded exception retains both. */
-    __asm {
-        mov ecx, dword ptr [g_variable563CF8]
-        mov edx, dword ptr [g_pShadeTable5DFE64]
-        mov dword ptr [g_pLisaTransparencyLUT], ecx
-        mov dword ptr [g_pLisaShadeTable63C5F4], edx
-    }
+    /* Both sources are sampled again before publishing either pointer. */
+    published_table = g_variable563CF8;
+    published_shade = g_pShadeTable5DFE64;
+    g_pLisaTransparencyLUT = published_table;
+    g_pLisaShadeTable63C5F4 = published_shade;
 }
 
 /* Extended intermediates are now explicit x87 registers, not C long double.

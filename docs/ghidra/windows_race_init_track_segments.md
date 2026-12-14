@@ -74,6 +74,19 @@ The routine allocates no stack frame (`locals = 0`), preserves `EBX`, `ESI`, `ED
 
 The stage loader at VA `0x00418BE0` calls this routine before continuing stage initialization. Allocation uses the entry count. The comparison at `0x0041B38F` uses the current PLC after the allocator returns, and the loop comparison at `0x0041B3ED` reads the current count again. Each output store uses the current table pointer. At `0x0041B3E4` the routine masks the word in memory after the three stores. For example, if the output begins at the packed input word, the first decoded field survives this mask.
 
+The [reviewed C loop](../../decomp/src/race.c) uses the signed live count
+after the wrapping allocation request. It doesn't check the destination
+for null. A positive count and null result fault on the first output store.
+A count that becomes zero before the loop skips every store.
+
+The [comparison](../../tests/race_loading/loading.py) exercises redirected
+storage, overlapping records, changing counts and partial writes at a page
+boundary. The [native caller](../../tests/race_loading/caller.c) checks a
+two-record placement buffer with a real allocation pool. These tests do
+not validate arbitrary malformed track assets or recovery from faults.
+
+## Historical compiler schedule
+
 The prior C loop emitted 150 bytes. Its first table-pointer load followed
 the independent 12-byte offset increment. Nine instruction bytes differed.
 Complete-owner trials with separate source and destination cursors, volatile
@@ -81,7 +94,7 @@ pointer views, typed records and reordered expressions retained a scheduling
 difference. Compiling the same C loop with /G3, /G4 or /G5 also retained all
 nine differences.
 
-The assembly exception reproduces the original pointer loads and offset
+The retired assembly exception reproduced the original pointer loads and offset
 advances in order. The named offsets count DWORDs from the PLC base and
 from each output record. After the allocator returns, the loop tests the
 current signed count before touching its output. The comparison covers all

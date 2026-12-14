@@ -1,0 +1,41 @@
+{
+  "rva": 111456,
+  "symbol": "Race_InitTrackSegments",
+  "owner": "decomp/src/race.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "race-stage-segments-v1",
+  "scope": "Compare signed live counts, wrapped requests, packed fields, relocated and overlapping records, null destinations and ordered writes up to the first fault. Drop four mask bits. Check a pair of records in a native pool and the call from Race_LoadStage2. A separate review drive exercised the real stage-two parent on the default six-car race.",
+  "assumptions": [
+    "Pinned VC4.2 x86 cdecl with 32-bit little-endian pointers and clear direction flag.",
+    "The allocator may replace the PLC and return unaligned storage. Controlled fault cases stop at the first invalid access. The native fixture calls the helper directly."
+  ],
+  "exclusions": [
+    "Arbitrarily large walks, exception recovery, concurrent changes and interpretation of the extracted fields by later physics or drawing."
+  ],
+  "fixtures": {
+    "tests/race_loading/run_segments.py": "c3b81bbdc6430858a7e6601f20e26844f3b144861cec3d048626bf6e739d9bca",
+    "tests/race_loading/loading.py": "0f8fd81fdb63091457278934b83872b64501fdc21620943325c4a380094e5af9",
+    "tests/race_loading/caller.c": "5416eb8b4af8ced22c42f70955b7388a214c1bfd870e66fcd54ad987e43dab87",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tests/race_loading/stage_link.py": "e89bb257443a48e8759a00ae6ffc9b391c24c1284c458c2030e2ce2b3f8a6ab2",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
+  },
+  "review": {
+    "commit": "79f32fa452a19dbcf67e4e0fb2dc5eac09bbc34e",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-race-loading/reviewed",
+    "result": "build/race-stage-segments-contract/24bf7f51c04c4d1f91e4b18657b84f38/result.json",
+    "result_sha256": "85a8883ea7d479981595b107147906183993580f7f043fce3648b171d1afdb8a",
+    "owner_sha256": "1c8f7eaa4b12ead1d47f029d9bdd89f81d4ac243c338ed7af87349f2f73fd2c6",
+    "link_report_sha256": "b2223cb0a7f4a4ca988e6e188f5dcc54fbbe7693766650e035f6befd261db13d",
+    "cases_sha256": "1d1dec70b8849a9ee8549897e5adda448e782487fc0c958e3cf16fe4741aa6f1",
+    "cases": 37,
+    "mutation_detections": 14,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 43
+    }
+  }
+}
