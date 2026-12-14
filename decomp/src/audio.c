@@ -2073,539 +2073,122 @@ release_error:
     return 0;
 }
 
-/*
- * @original Audio_LoadSampleGroup (IGN_WIN.EXE @ 0x00458E00, audio.c)
- * @fidelity EXACT
- */
-/* Native copied search suffix, string instructions and fixed comparisons after
- * rejected whole-owner C forms; see windows_audio_group_loader_schedule.md. */
-__declspec(naked)
+/* @original Audio_LoadSampleGroup (IGN_WIN.EXE @ 0x00458E00, audio.c) */
 int32_t Audio_LoadSampleGroup(const char *dir_path, int32_t bank_index, int32_t group_index)
 {
-    typedef struct AudioGroupCallerFrame {
-        uint32_t saved_ebp, saved_edi, saved_esi, saved_ebx;
-        intptr_t search_handle;
-        char search_suffix[5];
-        uint8_t suffix_alignment[3];
-        uint8_t extension_window[20]; /* Observed window, not a recovered capacity. */
-        char pattern[256];
-        struct _finddata_t find_data;
-        void *return_address;
-        const char *dir_path;
-        int32_t bank_index, group_index;
-    } AudioGroupCallerFrame;
-    enum {
-        AUDIO_GROUP_HANDLE=offsetof(AudioGroupCallerFrame,search_handle),
-        AUDIO_GROUP_SUFFIX=offsetof(AudioGroupCallerFrame,search_suffix),
-        AUDIO_GROUP_EXTENSION=offsetof(AudioGroupCallerFrame,extension_window),
-        AUDIO_GROUP_PATTERN=offsetof(AudioGroupCallerFrame,pattern),
-        AUDIO_GROUP_FIND=offsetof(AudioGroupCallerFrame,find_data),
-        AUDIO_GROUP_NAME=AUDIO_GROUP_FIND+offsetof(struct _finddata_t,name),
-        AUDIO_GROUP_LOCAL_BYTES=offsetof(AudioGroupCallerFrame,return_address)-AUDIO_GROUP_HANDLE,
-        AUDIO_GROUP_DIR=offsetof(AudioGroupCallerFrame,dir_path),
-        AUDIO_GROUP_BANK=offsetof(AudioGroupCallerFrame,bank_index),
-        AUDIO_GROUP_INDEX=offsetof(AudioGroupCallerFrame,group_index),
-        AUDIO_GROUP_WAV_COMPARE=5, AUDIO_GROUP_PAT_COMPARE=5,
-        AUDIO_GROUP_RAW_COMPARE=5, AUDIO_GROUP_XI_COMPARE=4
-    };
-    typedef char Audio_GroupFrame600[(sizeof(AudioGroupCallerFrame)==600 &&
-        offsetof(AudioGroupCallerFrame,saved_ebp)==0 &&
-        offsetof(AudioGroupCallerFrame,saved_edi)==4 &&
-        offsetof(AudioGroupCallerFrame,saved_esi)==8 &&
-        offsetof(AudioGroupCallerFrame,saved_ebx)==12 &&
-        AUDIO_GROUP_HANDLE==16 && AUDIO_GROUP_SUFFIX==20 && AUDIO_GROUP_EXTENSION==28 &&
-        AUDIO_GROUP_PATTERN==48 && AUDIO_GROUP_FIND==304 && AUDIO_GROUP_NAME==324 &&
-        sizeof(struct _finddata_t)==280 && offsetof(struct _finddata_t,attrib)==0 &&
-        AUDIO_GROUP_LOCAL_BYTES==568 && offsetof(AudioGroupCallerFrame,return_address)==584 &&
-        AUDIO_GROUP_DIR==588 && AUDIO_GROUP_BANK==592 && AUDIO_GROUP_INDEX==596) ? 1 : -1];
-    __asm {
-        sub esp, AUDIO_GROUP_LOCAL_BYTES
-        mov eax, offset g_soundSearchAll
-        lea ecx, [esp+AUDIO_GROUP_SUFFIX-16]
-        push ebx
-        push esi
-        mov edx, [eax]
-        push edi
-        mov al, byte ptr [eax+4]
-        push ebp
-        xor ebx, ebx
-        mov ebp, [esp+AUDIO_GROUP_BANK]
-        mov [ecx], edx
-        mov [ecx+4], al
-        test ebp, ebp
-        jl group_invalid
-        cmp ebp, 7
-        jg group_invalid
-        cmp [esp+AUDIO_GROUP_INDEX], ebx
-        jl group_invalid
-        cmp dword ptr [esp+AUDIO_GROUP_INDEX], 127
-        jg group_invalid
-        mov eax, [esp+AUDIO_GROUP_INDEX]
-        push eax
-        push ebp
-        call Audio_FreeSampleBankGroup
-        mov edi, [esp+AUDIO_GROUP_DIR+8]
-        add esp, 8
-        mov ecx, 0ffffffffh
-        sub eax, eax
-        repne scasb
-        not ecx
-        sub edi, ecx
-        mov eax, ecx
-        shr ecx, 2
-        mov esi, edi
-        lea edi, [esp+AUDIO_GROUP_PATTERN]
-        rep movsd
-        mov ecx, eax
-        and ecx, 3
-        rep movsb
-        xor ecx, ecx
-        cmp byte ptr [esp+AUDIO_GROUP_PATTERN], bl
-        je group_search_length_done
- group_search_length:
-        inc ecx
-        cmp byte ptr [esp+ecx+AUDIO_GROUP_PATTERN], bl
-        jne group_search_length
- group_search_length_done:
-        cmp byte ptr [esp+ecx+AUDIO_GROUP_PATTERN-1], 5ch
-        jne group_search_suffix
-        dec ecx
- group_search_suffix:
-        mov eax, [esp+AUDIO_GROUP_SUFFIX]
-        mov [esp+ecx+AUDIO_GROUP_PATTERN], eax
-        lea eax, [esp+AUDIO_GROUP_FIND]
-        mov byte ptr [esp+ecx+AUDIO_GROUP_PATTERN+4], 0
-        lea ecx, [esp+AUDIO_GROUP_PATTERN]
-        push eax
-        push ecx
-        call _findfirst
-        mov [esp+AUDIO_GROUP_HANDLE+8], eax
-        add esp, 8
-        inc eax
-        cmp eax, 1
-        sbb eax, eax
-        jne group_search_done
- group_scan_entry:
-        test byte ptr [esp+AUDIO_GROUP_FIND], 16h
-        jne group_find_next
-        cmp byte ptr [esp+AUDIO_GROUP_NAME], 30h
-        jl group_find_next
-        cmp byte ptr [esp+AUDIO_GROUP_NAME], 39h
-        jg group_find_next
-        xor ebx, ebx
-        xor esi, esi
-        cmp byte ptr [esp+AUDIO_GROUP_NAME], 30h
-        jl group_index_done
-        mov ecx, 30h
- group_parse_index:
-        mov al, byte ptr [esp+esi+AUDIO_GROUP_NAME]
-        cmp al, 39h
-        jg group_index_done
-        movsx edx, al
-        lea eax, [ebx+ebx*4]
-        inc esi
-        lea ebx, [edx+eax*2-30h]
-        cmp byte ptr [esp+esi+AUDIO_GROUP_NAME], cl
-        jge group_parse_index
- group_index_done:
-        mov edi, [esp+AUDIO_GROUP_DIR]
-        mov ecx, 0ffffffffh
-        sub eax, eax
-        repne scasb
-        not ecx
-        sub edi, ecx
-        mov eax, ecx
-        shr ecx, 2
-        mov esi, edi
-        lea edi, [esp+AUDIO_GROUP_PATTERN]
-        rep movsd
-        mov ecx, eax
-        and ecx, 3
-        rep movsb
-        xor eax, eax
-        cmp byte ptr [esp+AUDIO_GROUP_PATTERN], al
-        je group_file_length_done
-        xor ecx, ecx
- group_file_length:
-        inc eax
-        cmp byte ptr [esp+eax+AUDIO_GROUP_PATTERN], cl
-        jne group_file_length
- group_file_length_done:
-        cmp byte ptr [esp+eax+AUDIO_GROUP_PATTERN-1], 5ch
-        je group_append_name
-        mov byte ptr [esp+eax+AUDIO_GROUP_PATTERN], 5ch
-        mov byte ptr [esp+eax+AUDIO_GROUP_PATTERN+1], 0
- group_append_name:
-        lea edi, [esp+AUDIO_GROUP_NAME]
-        mov ecx, 0ffffffffh
-        sub eax, eax
-        repne scasb
-        not ecx
-        sub edi, ecx
-        mov edx, ecx
-        mov esi, edi
-        mov ecx, 0ffffffffh
-        lea edi, [esp+AUDIO_GROUP_PATTERN]
-        sub eax, eax
-        repne scasb
-        dec edi
-        mov ecx, edx
-        shr ecx, 2
-        rep movsd
-        mov ecx, edx
-        xor edx, edx
-        and ecx, 3
-        rep movsb
-        cmp byte ptr [esp+AUDIO_GROUP_NAME], 2eh
-        je group_copy_extension
-        xor eax, eax
-        mov ecx, 2eh
- group_find_dot:
-        cmp byte ptr [esp+edx+AUDIO_GROUP_NAME], al
-        je group_copy_extension
-        inc edx
-        cmp byte ptr [esp+edx+AUDIO_GROUP_NAME], cl
-        jne group_find_dot
- group_copy_extension:
-        lea edi, [esp+edx+AUDIO_GROUP_NAME]
-        mov ecx, 0ffffffffh
-        sub eax, eax
-        repne scasb
-        not ecx
-        sub edi, ecx
-        mov eax, ecx
-        shr ecx, 2
-        mov esi, edi
-        lea edi, [esp+AUDIO_GROUP_EXTENSION]
-        rep movsd
-        mov ecx, eax
-        and ecx, 3
-        rep movsb
-        lea ecx, [esp+AUDIO_GROUP_EXTENSION]
-        mov edi, offset g_soundExtensionWav
-        push ecx
-        call _strupr
-        lea esi, [esp+AUDIO_GROUP_EXTENSION+4]
-        add esp, 4
-        mov ecx, AUDIO_GROUP_WAV_COMPARE
-        repe cmpsb
-        jne group_try_pat
-        mov eax, [esp+AUDIO_GROUP_INDEX]
-        push ebx
-        lea ecx, [esp+AUDIO_GROUP_PATTERN+4]
-        push eax
-        push ebp
-        push ecx
-        call Audio_LoadWavSample
-        add esp, 16
-        cmp eax, 1
-        je group_find_next
-        xor eax, eax
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, AUDIO_GROUP_LOCAL_BYTES
-        ret
- group_try_pat:
-        lea esi, [esp+AUDIO_GROUP_EXTENSION]
-        mov edi, offset g_soundExtensionPat
-        mov ecx, AUDIO_GROUP_PAT_COMPARE
-        repe cmpsb
-        jne group_try_raw
-        mov eax, [esp+AUDIO_GROUP_INDEX]
-        push ebx
-        lea ecx, [esp+AUDIO_GROUP_PATTERN+4]
-        push eax
-        push ebp
-        push ecx
-        call Audio_LoadPatSample
-        add esp, 16
-        cmp eax, 1
-        je group_find_next
-        xor eax, eax
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, AUDIO_GROUP_LOCAL_BYTES
-        ret
- group_try_raw:
-        lea esi, [esp+AUDIO_GROUP_EXTENSION]
-        mov edi, offset g_soundExtensionRw8
-        mov ecx, AUDIO_GROUP_RAW_COMPARE
-        repe cmpsb
-        jne group_try_xi
-        mov eax, [esp+AUDIO_GROUP_INDEX]
-        push ebx
-        lea ecx, [esp+AUDIO_GROUP_PATTERN+4]
-        push eax
-        push ebp
-        push ecx
-        call Audio_LoadRawSample
-        add esp, 16
-        cmp eax, 1
-        je group_find_next
-        xor eax, eax
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, AUDIO_GROUP_LOCAL_BYTES
-        ret
- group_try_xi:
-        lea esi, [esp+AUDIO_GROUP_EXTENSION]
-        mov edi, offset g_soundExtensionXi
-        mov ecx, AUDIO_GROUP_XI_COMPARE
-        repe cmpsb
-        jne group_find_next
-        mov eax, [esp+AUDIO_GROUP_INDEX]
-        push ebx
-        lea ecx, [esp+AUDIO_GROUP_PATTERN+4]
-        push eax
-        push ebp
-        push ecx
-        call Audio_LoadXiSample
-        add esp, 16
-        cmp eax, 1
-        jne group_xi_failed
- group_find_next:
-        lea eax, [esp+AUDIO_GROUP_FIND]
-        mov ecx, [esp+AUDIO_GROUP_HANDLE]
-        push eax
-        push ecx
-        call _findnext
-        add esp, 8
-        test eax, eax
-        je group_scan_entry
- group_search_done:
-        mov eax, [esp+AUDIO_GROUP_HANDLE]
-        push eax
-        call _findclose
-        add esp, 4
-        mov eax, 1
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, AUDIO_GROUP_LOCAL_BYTES
-        ret
- group_xi_failed:
-        xor eax, eax
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, AUDIO_GROUP_LOCAL_BYTES
-        ret
- group_invalid:
-        xor eax, eax
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, AUDIO_GROUP_LOCAL_BYTES
-        ret
+    struct _finddata_t entry;
+    char suffix[5];
+    /* The path begins 20 bytes after the extension scratch in the original. */
+    char text[20 + 256];
+    char *path = text + 20;
+    char *extension = text;
+    int32_t length;
+    long handle;
+    typedef char Audio_FindLayout[(sizeof(entry) == 280 && offsetof(struct _finddata_t, name) == 20) ? 1 : -1];
+
+    memcpy(suffix, g_soundSearchAll, sizeof(suffix));
+    if (bank_index < 0 || bank_index > 7 || group_index < 0 || group_index > 127)
+        return 0;
+    Audio_FreeSampleBankGroup(bank_index, group_index);
+    strcpy(path, dir_path);
+    length = strlen(path);
+    if (path[length - 1] == '\\')
+        --length;
+    memcpy(path + length, suffix, 4);
+    path[length + 4] = 0;
+    handle = _findfirst(path, &entry);
+    if (handle != -1) {
+        do {
+            uint32_t index = 0;
+            const char *name = entry.name;
+            int32_t loaded;
+            if (entry.attrib & (_A_HIDDEN | _A_SYSTEM | _A_SUBDIR))
+                continue;
+            if (*name < '0' || *name > '9')
+                continue;
+            while (*name >= '0' && *name <= '9') {
+                index = index * 10u + (*name - '0');
+                ++name;
+            }
+            strcpy(path, dir_path);
+            length = strlen(path);
+            if (path[length - 1] != '\\') {
+                path[length] = '\\';
+                path[length + 1] = 0;
+            }
+            strcat(path, entry.name);
+            /* Use the first dot and keep the filename's original case. */
+            while (*name && *name != '.')
+                ++name;
+            strcpy(extension, name);
+            _strupr(extension);
+            if (!memcmp(extension, g_soundExtensionWav, 5))
+                loaded = Audio_LoadWavSample(path, bank_index, group_index, (int32_t)index);
+            else if (!memcmp(extension, g_soundExtensionPat, 5))
+                loaded = Audio_LoadPatSample(path, bank_index, group_index, (int32_t)index);
+            else if (!memcmp(extension, g_soundExtensionRw8, 5))
+                loaded = Audio_LoadRawSample(path, bank_index, group_index, (int32_t)index);
+            else if (!memcmp(extension, g_soundExtensionXi, 4))
+                loaded = Audio_LoadXiSample(path, bank_index, group_index, (int32_t)index);
+            else
+                continue;
+            /* A failed load leaves the search open. */
+            if (loaded != 1)
+                return 0;
+        } while (!_findnext(handle, &entry));
     }
+    /* Even an unsuccessful search is closed and reported as success. */
+    _findclose(handle);
+    return 1;
 }
 
-/*
- * @original Audio_LoadSampleBank (IGN_WIN.EXE @ 0x00459140, audio.c)
- * @fidelity EXACT
- */
-/* The empty path reads the preceding stack byte, and both string copies
- * follow the incoming direction flag. See windows_audio_banks_native.md. */
-__declspec(naked)
+/* @original Audio_LoadSampleBank (IGN_WIN.EXE @ 0x00459140, audio.c) */
 int32_t Audio_LoadSampleBank(const char *base_dir, int32_t bank_index)
 {
-    typedef struct AudioBankCallerFrame {
-        uint32_t saved_ebp, saved_edi, saved_esi, saved_ebx;
-        uint32_t name_bytes;
-        char search_suffix[5];
-        unsigned char alignment[3];
-        char path[256];
-        struct _finddata_t entry;
-        void *return_address;
-        const char *base_dir;
-        int32_t bank_index;
-    } AudioBankCallerFrame;
-    enum {
-        BANK_BYTES = offsetof(AudioBankCallerFrame, name_bytes),
-        BANK_SUFFIX = offsetof(AudioBankCallerFrame, search_suffix),
-        BANK_PATH = offsetof(AudioBankCallerFrame, path),
-        BANK_FIND = offsetof(AudioBankCallerFrame, entry),
-        BANK_NAME = BANK_FIND + offsetof(struct _finddata_t, name),
-        BANK_LOCALS = offsetof(AudioBankCallerFrame, return_address) - BANK_BYTES,
-        BANK_DIR = offsetof(AudioBankCallerFrame, base_dir),
-        BANK_INDEX = offsetof(AudioBankCallerFrame, bank_index)
-    };
-    typedef char Audio_BankFrameLayout[(BANK_BYTES == 16 && BANK_SUFFIX == 20 &&
-        BANK_PATH == 28 && BANK_FIND == 284 && BANK_NAME == 304 &&
-        sizeof(struct _finddata_t) == 280 && BANK_LOCALS == 548 &&
-        BANK_DIR == 568 && BANK_INDEX == 572) ? 1 : -1];
+    struct _finddata_t entry;
+    /* The original checks the preceding byte even for an empty directory. */
+    char text[8 + 256];
+    char *path = text + 8;
+    int32_t length;
+    long handle;
 
-#define BANK_COPY_BASE_PATH() \
-    __asm mov ecx, 0ffffffffh \
-    __asm sub eax, eax \
-    __asm repne scasb \
-    __asm not ecx \
-    __asm sub edi, ecx \
-    __asm mov eax, ecx \
-    __asm shr ecx, 2 \
-    __asm mov esi, edi \
-    __asm lea edi, [esp+BANK_PATH] \
-    __asm rep movsd \
-    __asm mov ecx, eax \
-    __asm and ecx, 3 \
-    __asm rep movsb
+    memcpy(text, g_soundSearchAll, 5);
+    if (bank_index < 0 || bank_index > 7)
+        return 0;
+    Audio_FreeSampleBank(bank_index);
+    strcpy(path, base_dir);
+    length = strlen(path);
+    if (path[length - 1] == '\\')
+        --length;
+    memcpy(path + length, text, 4);
+    path[length + 4] = 0;
 
-    __asm {
-        sub esp, BANK_LOCALS
-        mov eax, offset g_soundSearchAll
-        lea ecx, [esp+BANK_SUFFIX-16]
-        push ebx
-        push esi
-        mov edx, [eax]
-        push edi
-        mov al, [eax+4]
-        push ebp
-        xor ebx, ebx
-        mov [ecx], edx
-        cmp [esp+BANK_INDEX], ebx
-        mov [ecx+4], al
-        jl bank_invalid
-        cmp dword ptr [esp+BANK_INDEX], 7
-        jg bank_invalid
-        mov eax, [esp+BANK_INDEX]
-        push eax
-        call Audio_FreeSampleBank
-        mov edi, [esp+BANK_DIR+4]
-        add esp, 4
+    handle = _findfirst(path, &entry);
+    if (handle != -1) {
+        do {
+            uint32_t group = 0;
+            const char *name = entry.name;
+            if (!(entry.attrib & _A_SUBDIR) || *name == '.')
+                continue;
+            /* Nonnumeric directories select group zero. */
+            while (*name >= '0' && *name <= '9') {
+                group = group * 10u + (*name - '0');
+                ++name;
+            }
+            strcpy(path, base_dir);
+            length = strlen(path);
+            if (path[length - 1] != '\\') {
+                path[length] = '\\';
+                path[length + 1] = 0;
+            }
+            strcat(path, entry.name);
+            /* A child error does not stop the outer directory walk. */
+            Audio_LoadSampleGroup(path, bank_index, (int32_t)group);
+        } while (!_findnext(handle, &entry));
     }
-    BANK_COPY_BASE_PATH()
-    __asm {
-        xor ecx, ecx
-        cmp byte ptr [esp+BANK_PATH], bl
-        je bank_search_length_done
- bank_search_length:
-        inc ecx
-        cmp byte ptr [esp+ecx+BANK_PATH], bl
-        jne bank_search_length
- bank_search_length_done:
-        cmp byte ptr [esp+ecx+BANK_PATH-1], 5ch
-        jne bank_search_suffix
-        dec ecx
- bank_search_suffix:
-        mov eax, [esp+BANK_SUFFIX]
-        mov [esp+ecx+BANK_PATH], eax
-        lea eax, [esp+BANK_FIND]
-        mov byte ptr [esp+ecx+BANK_PATH+4], 0
-        lea ecx, [esp+BANK_PATH]
-        push eax
-        push ecx
-        call _findfirst
-        lea ecx, [eax+1]
-        add esp, 8
-        mov ebp, eax
-        cmp ecx, 1
-        sbb eax, eax
-        jne bank_close
-        mov ebx, '0'
-    bank_entry:
-        test byte ptr [esp+BANK_FIND], 10h
-        je bank_next
-        cmp byte ptr [esp+BANK_NAME], '.'
-        je bank_next
-        xor edx, edx
-        xor esi, esi
-        cmp byte ptr [esp+BANK_NAME], bl
-        jl bank_group_path
-    bank_digit:
-        mov al, [esp+esi+BANK_NAME]
-        cmp al, '9'
-        jg bank_group_path
-        movsx ecx, al
-        lea eax, [edx+edx*4]
-        inc esi
-        lea edx, [ecx+eax*2-30h]
-        cmp [esp+esi+BANK_NAME], bl
-        jge bank_digit
-    bank_group_path:
-        mov edi, [esp+BANK_DIR]
-    }
-    BANK_COPY_BASE_PATH()
-    __asm {
-        xor ecx, ecx
-        cmp byte ptr [esp+BANK_PATH], cl
-        je bank_separator
-        xor eax, eax
-    bank_path_length:
-        inc ecx
-        cmp [esp+ecx+BANK_PATH], al
-        jne bank_path_length
-    bank_separator:
-        cmp byte ptr [esp+ecx+BANK_PATH-1], 5ch
-        je bank_append_name
-        mov byte ptr [esp+ecx+BANK_PATH], 5ch
-        mov byte ptr [esp+ecx+BANK_PATH+1], 0
-    bank_append_name:
-        lea edi, [esp+BANK_NAME]
-        mov ecx, 0ffffffffh
-        sub eax, eax
-        repne scasb
-        not ecx
-        sub edi, ecx
-        mov [esp+BANK_BYTES], ecx
-        mov esi, edi
-        mov ecx, 0ffffffffh
-        lea edi, [esp+BANK_PATH]
-        sub eax, eax
-        repne scasb
-        dec edi
-        mov ecx, [esp+BANK_BYTES]
-        shr ecx, 2
-        rep movsd
-        mov ecx, [esp+BANK_BYTES]
-        push edx
-        and ecx, 3
-        rep movsb
-        mov eax, [esp+BANK_INDEX+4]
-        lea ecx, [esp+BANK_PATH+4]
-        push eax
-        push ecx
-        call Audio_LoadSampleGroup
-        add esp, 12
-    bank_next:
-        lea eax, [esp+BANK_FIND]
-        push eax
-        push ebp
-        call _findnext
-        add esp, 8
-        test eax, eax
-        je bank_entry
-    bank_close:
-        push ebp
-        call _findclose
-        add esp, 4
-        mov eax, 1
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, BANK_LOCALS
-        ret
-    bank_invalid:
-        xor eax, eax
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, BANK_LOCALS
-        ret
-    }
+    _findclose(handle);
+    return 1;
 }
-#undef BANK_COPY_BASE_PATH
-
 
 typedef char AudioOutputWin32Layout[(sizeof(void *) == 4 && sizeof(uint32_t) == 4 &&
     sizeof(int16_t) == 2) ? 1 : -1];

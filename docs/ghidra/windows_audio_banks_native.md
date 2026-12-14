@@ -21,8 +21,10 @@ modeled differential emulation remain separately recorded by existing contracts.
 
 ## Reconstruction corrections
 
-Group58E00 extracts the suffix starting at the filename's first dot into a16-byte
-local, uppercases that suffix and compares exact .WAV/.PAT/.RW8/.XI strings. It
+[Group 0x58E00](../ports/audio-directories.md) copies the suffix starting at the
+first dot to stack offset 0x1C. The path starts at 0x30, twenty bytes later.
+This spacing does not establish the declared capacity. The game uppercases
+the suffix and compares exact .WAV/.PAT/.RW8/.XI strings. It
 does not uppercase the whole path or search parent/filename substrings. Its256-byte
 path is reused for directory search and file construction. Numeric sample indices
 use32-bit wrapping accumulation before dispatch.

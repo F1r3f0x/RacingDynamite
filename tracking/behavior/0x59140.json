@@ -1,0 +1,41 @@
+{
+  "rva": 364864,
+  "symbol": "Audio_LoadSampleBank",
+  "owner": "decomp/src/audio.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "audio-directories-bank-v1",
+  "scope": "Walk bank subdirectories from the menu. Compare numeric prefixes, nondigit fallback, child failures, wildcard snapshot, empty paths, cleanup, handles and menu state.",
+  "assumptions": [
+    "Pinned VC4.2 x86 cdecl with 32-bit addresses, little-endian words and the direction flag clear.",
+    "The differential controls directory services, heap release and child results. Native controls drive Menu_InitAudio with DirectSound already marked initialized and a temporary sample."
+  ],
+  "exclusions": [
+    "Arbitrary stack contents, overflowing paths or extensions, non-ASCII case mappings and concurrent changes.",
+    "Out-of-range writes by child decoders, device behavior and audio fidelity."
+  ],
+  "fixtures": {
+    "tests/audio_directories/run_bank.py": "0a2e7bffda682e1806889a18678d54b4f2571b1b903851b6aaa3a223233e428f",
+    "tests/audio_directories/contract.py": "7f065006ecff3b76651484c9dc1da225d9ff580b9568909f2ae9f2f097823fd3",
+    "tests/audio_directories/caller.c": "15972428c4fe9869e8a2c886d64749ca91f1286caabc420a80757c3896730825",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
+  },
+  "review": {
+    "commit": "7542b2019ea9f5a5516b1a903f09e257561942fc",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-audio-directories/reviewed",
+    "result": "build/audio-directories-bank-contract/3a3c98306eaf4fc0a7545e77a711a392/result.json",
+    "result_sha256": "b45ced80c72778b2efd9c75532575f72a05c4e26cfe3ae7171f3be5ae24f7de7",
+    "owner_sha256": "d5285295a0b624ec67fcac7bb5289d3d8803112c473fd3a3edad8fc0a7a57cf0",
+    "link_report_sha256": "09b3f3376432332ec62b206a687caa5e75ff97345a8770b467ca148a6140c198",
+    "cases_sha256": "18c7bf76c2e5923d330fd91fdf27f22d3e994a11d64ceea93cdda733a1109a88",
+    "cases": 14,
+    "mutation_detections": 11,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 46
+    }
+  }
+}
