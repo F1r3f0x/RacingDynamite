@@ -3845,50 +3845,35 @@ extern volatile uint32_t g_menuVehicleState4c4e40;                   /* VA 0x004
 extern volatile uint32_t g_menuVehicleState4c4e44;                   /* VA 0x004C4E44 */
 extern volatile uint16_t g_menuVehicleState4c4e58;                   /* VA 0x004C4E58 */
 
-/*
- * @original Menu_SaveVehiclePreviewState (IGN_WIN.EXE @ 0x00411520, menu.c)
- * @fidelity EXACT
- */
-/* Native read/publication schedule after seven complete-owner C forms.
- * Retain the original NOP and frameless register/partial-write behavior.
- * Local names below are type witnesses, without runtime homes.
- * See windows_menu_preview_snapshot_schedule.md.
- */
-__declspec(naked)
-void Menu_SaveVehiclePreviewState(void) {
+/* @original Menu_SaveVehiclePreviewState (IGN_WIN.EXE @ 0x00411520, menu.c) */
+void Menu_SaveVehiclePreviewState(void)
+{
+    volatile MenuPageRuntime *state = &g_menuPageRuntime;
+    volatile uint32_t page, previous, depth, selection, previous_selection;
+    volatile uint16_t mode;
     int32_t i;
-    uint32_t page, previous, depth, selection, previous_selection;
-    uint16_t mode;
-    typedef char PreviewSnapshotWords[(sizeof(i)==4 && sizeof(page)==4 && sizeof(previous)==4 && sizeof(depth)==4 && sizeof(selection)==4 && sizeof(previous_selection)==4 && sizeof(mode)==2) ? 1 : -1];
-    typedef char PreviewSnapshotLayout[(sizeof(g_menuVehicleStateA)==64 && sizeof(g_menuVehicleStateB)==64 && sizeof(g_menuSavedVehicleStateA)==64 && sizeof(g_menuSavedVehicleStateB)==64 && offsetof(MenuSelectionHistory,items)==4 && offsetof(MenuPageRuntime,saved_editor_mode)==0x36c) ? 1 : -1];
-    __asm {
-        xor ecx, ecx
-preview_snapshot_pair:
-        mov eax, [g_menuPageRuntime.page_history+ecx]
-        mov edx, [g_menuSelectionHistory.items+ecx]
-        mov [g_menuPageRuntime.saved_page_history+ecx], eax
-        add ecx, 4
-        cmp ecx, 64
-        nop /* Authenticated original instruction between CMP and the B store. */
-        mov [g_menuPageRuntime.saved_selection_history+ecx-4], edx
-        jl preview_snapshot_pair
-        mov eax, [g_menuPageRuntime.current_page]
-        mov ecx, [g_menuVehicleState4c4e40]
-        mov edx, [g_menuPageRuntime.depth]
-        mov [g_menuPageRuntime.saved_current_page], eax
-        mov eax, [g_menuPageRuntime.selected_item]
-        mov [g_menuPageRuntime.saved_previous_page], ecx
-        mov ecx, [g_menuVehicleState4c4e44]
-        mov [g_menuPageRuntime.saved_depth], edx
-        mov dx, [g_menuVehicleState4c4e58]
-        mov [g_menuPageRuntime.saved_selection], eax
-        mov [g_menuPageRuntime.saved_editor_mode], dx
-        mov [g_menuPageRuntime.saved_previous_selection], ecx
-        ret
+
+    /* Read each pair together before publishing either history entry. */
+    for (i = 0; i < 16; ++i) {
+        page = state->page_history[i];
+        selection = g_menuSelectionHistory.items[i];
+        state->saved_page_history[i] = page;
+        state->saved_selection_history[i] = selection;
     }
+
+    page = state->current_page;
+    previous = g_menuVehicleState4c4e40;
+    depth = state->depth;
+    state->saved_current_page = page;
+    selection = state->selected_item;
+    state->saved_previous_page = previous;
+    previous_selection = g_menuVehicleState4c4e44;
+    state->saved_depth = depth;
+    mode = g_menuVehicleState4c4e58;
+    state->saved_selection = selection;
+    state->saved_editor_mode = mode;
+    state->saved_previous_selection = previous_selection;
 }
-
-
 
 /*
  * @original Menu_GetVehiclePreviewDeltaTime (IGN_WIN.EXE @ 0x004115B0, menu.c)
@@ -7496,281 +7481,138 @@ extern volatile uint32_t g_menuActiveKeys; /* VA 0x004C4E54 */
 #define PAGE() ((volatile MenuTransitionPageRecord *)(uintptr_t)STATE.current_page)
 #define ITEM(items, index) ((volatile MenuTransitionItem *)(uintptr_t)((items) + (uint32_t)(index) * 28u))
 /* Direction is a signed low word in an ordinary cdecl DWORD argument slot. */
-/*
- * @original Menu_TransitionPage (IGN_WIN.EXE @ 0x00411640, menu.c)
- * @fidelity EXACT
- */
-/* Preserve the signed direction, unchecked editor copy and ordered page updates. */
-__declspec(naked)
+/* @original Menu_TransitionPage (IGN_WIN.EXE @ 0x00411640, menu.c) */
 int32_t Menu_TransitionPage(int16_t direction)
 {
-    __asm {
-        sub esp, 0xc
-        cmp word ptr [esp + 0x10], 0
-        push ebx
-        push esi
-        push edi
-        push ebp
-        jge short check_forward
-        mov eax, dword ptr [g_menuPageRuntime + 0x2d4]
-        test eax, eax
-        jne short test_direction
-        xor eax, eax
-        pop ebp
-        mov dword ptr [g_menuPageRuntime + 0x16c], 1
-        pop edi
-        pop esi
-        pop ebx
-        add esp, 0xc
-        ret
-    test_direction:
-        cmp word ptr [esp + 0x20], 0
-    check_forward:
-        jle short save_selection
-        mov eax, dword ptr [g_menuPageRuntime + 0x2d0]
-        mov ecx, dword ptr [g_menuPageRuntime + 0x104]
-        mov edx, ecx
-        shl ecx, 3
-        mov ebx, dword ptr [eax + 0x10]
-        sub ecx, edx
-        cmp word ptr [ebx + ecx*4 + 0x1a], 0
-        jne short save_selection
-        xor eax, eax
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, 0xc
-        ret
-    save_selection:
-        mov eax, dword ptr [g_menuPageRuntime + 0x104]
-        mov ecx, dword ptr [g_menuPageRuntime + 0x2d0]
-        xor edi, edi
-        nop
-        mov dword ptr [ecx + 0x14], eax
-        mov eax, dword ptr [g_menuPageRuntime + 0x104]
-        mov edx, dword ptr [g_menuPageRuntime + 0x2d4]
-        mov ebx, dword ptr [g_menuPageRuntime + 0x128]
-        shl edx, 2
-        cmp ebx, edi
-        mov dword ptr [esp + 0x14], edx
-        nop
-        mov dword ptr [g_menuSelectionHistory + 0x4 + edx], eax
-        jle short apply_direction
-        mov eax, dword ptr [g_menuPageRuntime + 0x124]
-        mov ebp, dword ptr [g_menuPageRuntime + 0x2d4]
-        inc ebp
-        mov dword ptr [esp + 0x10], eax
-        lea ebx, [eax + edx + 2]
-    check_route_history:
-        xor esi, esi
-        test ebp, ebp
-        jle short select_route
-        mov ecx, offset g_menuSelectionHistory + 0x4
-        mov eax, dword ptr [esp + 0x10]
-        mov dword ptr [esp + 0x18], ebx
-    check_criterion:
-        mov dx, word ptr [eax]
-        test dx, dx
-        je short advance_criterion
-        movsx edx, dx
-        sub edx, dword ptr [ecx]
-        cmp edx, 1
-        jne short reload_route
-    advance_criterion:
-        add ecx, 4
-        add eax, 4
-        inc esi
-        cmp esi, ebp
-        jl short check_criterion
-        mov ebx, dword ptr [esp + 0x18]
-    select_route:
-        mov dword ptr [g_menuPageRuntime + 0x144], edi
-        cmp word ptr [ebx], 0
-        jl short resolve_destination
-        cmp word ptr [esp + 0x20], 0
-        jg push_destination
-        jmp short advance_route
-    reload_route:
-        mov ebx, dword ptr [esp + 0x18]
-    advance_route:
-        add ebx, 0x40
-        mov eax, dword ptr [esp + 0x10]
-        add eax, 0x40
-        inc edi
-        mov ecx, dword ptr [g_menuPageRuntime + 0x128]
-        mov dword ptr [esp + 0x10], eax
-        cmp ecx, edi
-        jg short check_route_history
-    apply_direction:
-        cmp word ptr [esp + 0x20], 0
-        jle check_backward
-        xor eax, eax
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, 0xc
-        ret
-    resolve_destination:
-        mov edx, dword ptr [g_menuPageRuntime + 0x114]
-        mov eax, dword ptr [g_menuPageRuntime + 0x144]
-        shl eax, 4
-        mov ecx, dword ptr [g_menuPageRuntime + 0x2d4]
-        add eax, ecx
-        mov ebx, dword ptr [g_menuPageRuntime + 0x124]
-        movsx eax, word ptr [ebx + eax*4 + 2]
-        shl eax, 2
-        sub edx, eax
-        mov esi, dword ptr [edx - 4]
-        test esi, esi
-        je short apply_direction
-        call Menu_SaveVehiclePreviewState
-        cmp word ptr [esp + 0x20], 0
-        jge short call_positive
-        push -6
-        push 0
-        call esi
-        add esp, 8
-        jmp short apply_direction
-    call_positive:
-        push 6
-        push 0
-        call esi
-        add esp, 8
-        jmp short apply_direction
-    push_destination:
-        mov eax, dword ptr [g_menuPageRuntime + 0x2d0]
-        mov ecx, dword ptr [g_menuPageRuntime + 0x144]
-        shl ecx, 4
-        mov edx, dword ptr [g_menuPageRuntime + 0x2d4]
-        add ecx, edx
-        mov dword ptr [g_menuVehicleState4c4e40], eax
-        mov eax, dword ptr [g_menuPageRuntime + 0x124]
-        movsx ebx, word ptr [eax + ecx*4 + 2]
-        mov ecx, dword ptr [g_menuPageRuntime + 0x120]
-        mov eax, dword ptr [ecx + ebx*4]
-        mov ecx, dword ptr [esp + 0x14]
-        mov ebx, dword ptr [g_menuPageRuntime + 0x13c]
-        mov dword ptr [g_menuPageRuntime + 0x2d0], eax
-        mov dword ptr [g_menuPageRuntime + 0x17c + ecx], eax
-        test ebx, ebx
-        jne short publish_selection
-        jmp short clear_page_selection
-    check_backward:
-        jge short publish_page
-        mov eax, dword ptr [g_menuPageRuntime + 0x2d0]
-        mov edx, dword ptr [g_menuPageRuntime + 0x13c]
-        mov dword ptr [g_menuVehicleState4c4e40], eax
-        mov eax, dword ptr [g_menuPageRuntime + 0x2d4]
-        shl eax, 2
-        test edx, edx
-        mov ecx, dword ptr [g_menuPageRuntime + 0x174 + eax]
-        mov dword ptr [g_menuPageRuntime + 0x2d0], ecx
-        je short load_prior_page
-        mov eax, dword ptr [g_menuSelectionHistory + eax]
-        mov dword ptr [ecx + 0x14], eax
-        jmp short publish_selection
-    load_prior_page:
-        mov eax, dword ptr [g_menuPageRuntime + 0x2d0]
-    clear_page_selection:
-        mov dword ptr [eax + 0x14], 0
-    publish_selection:
-        mov eax, dword ptr [g_menuPageRuntime + 0x2d0]
-        mov ecx, dword ptr [eax + 0x14]
-        mov dword ptr [g_menuPageRuntime + 0x104], ecx
-        mov dword ptr [g_menuVehicleState4c4e44], ecx
-    publish_page:
-        mov ecx, dword ptr [g_menuPageRuntime + 0x2d4]
-        mov edx, dword ptr [g_menuPageRuntime + 0x2d0]
-        mov dword ptr [g_menuPageRuntime + 0x36e], 1
-        movsx eax, word ptr [esp + 0x20]
-        add ecx, eax
-        mov dword ptr [g_menuPageRuntime + 0x2d4], ecx
-        mov eax, dword ptr [edx + 8]
-        mov dword ptr [g_menuActiveKeys], offset g_menuDefaultKeys
-        test eax, eax
-        je short check_editor
-        mov dword ptr [g_menuActiveKeys], eax
-    check_editor:
-        mov edx, dword ptr [g_menuPageRuntime + 0x2d0]
-        mov ecx, dword ptr [g_menuPageRuntime + 0x104]
-        add edx, 0x10
-        mov eax, ecx
-        shl ecx, 3
-        sub ecx, eax
-        mov eax, dword ptr [edx]
-        shl ecx, 2
-        mov eax, dword ptr [eax + ecx + 0x16]
-        test eax, eax
-        je short refresh_page
-        cmp word ptr [eax + 0x14], 2
-        jne short refresh_page
-        mov word ptr [g_menuVehicleState4c4e58], 2
-        mov eax, dword ptr [edx]
-        mov ecx, dword ptr [eax + ecx + 0x16]
-        sub eax, eax
-        mov edi, dword ptr [ecx + 4]
-        mov ecx, 0xffffffff
-        repne scasb
-        not ecx
-        sub edi, ecx
-        mov edx, ecx
-        shr ecx, 2
-        mov esi, edi
-        mov edi, offset g_menuPageRuntime
-        rep movsd
-        mov ecx, edx
-        and ecx, 3
-        rep movsb
-        mov edi, offset g_menuPageRuntime
-        mov ecx, 0xffffffff
-        sub eax, eax
-        repne scasb
-        not ecx
-        dec ecx
-        mov dword ptr [g_menuPageRuntime + 0x174], ecx
-    refresh_page:
-        xor esi, esi
-        mov eax, dword ptr [g_menuPageRuntime + 0x2d0]
-        cmp dword ptr [eax + 0xc], esi
-        jle short finished
-    refresh_item:
-        mov eax, dword ptr [g_menuPageRuntime + 0x104]
-        cmp esi, eax
-        jne short refresh_unselected
-        push 1
-        push 0
-        push esi
-        call Menu_RefreshWidgetSprite
-        add esp, 0xc
-        push 1
-        jmp short refresh_secondary
-    refresh_unselected:
-        push 0
-        push 0
-        push esi
-        call Menu_RefreshWidgetSprite
-        add esp, 0xc
-        push 0
-    refresh_secondary:
-        push 1
-        push esi
-        inc esi
-        call Menu_RefreshWidgetSprite
-        add esp, 0xc
-        mov eax, dword ptr [g_menuPageRuntime + 0x2d0]
-        cmp dword ptr [eax + 0xc], esi
-        jg short refresh_item
-    finished:
-        mov eax, 1
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, 0xc
-        ret
+    typedef void (__cdecl *RouteCallback)(void *, int32_t);
+    volatile MenuTransitionPageRecord *volatile page;
+    volatile MenuTransitionEditor *editor;
+    volatile uint32_t selection, depth, route_count;
+    volatile uint32_t keys, items;
+    int32_t route, i;
+
+    /* Keep the captured page, selection and depth reads in order across
+     * overlapping history updates and calls that can change the menu. */
+
+    if (direction < 0 && STATE.depth == 0) {
+        STATE.exit_flag = 1;
+        return 0;
     }
+    if (direction > 0) {
+        page = PAGE();
+        selection = STATE.selected_item;
+        if (!ITEM(page->items, selection)->enabled)
+            return 0;
+    }
+
+    selection = STATE.selected_item;
+    PAGE()->selected = (int32_t)selection;
+    selection = STATE.selected_item;
+    depth = STATE.depth;
+    route_count = (uint32_t)STATE.route_count;
+    g_menuSelectionHistory.items[depth] = selection;
+
+    /* Each row holds sixteen pairs of signed criterion and destination.
+     * History matching uses the cached depth. Destinations use live state. */
+    if ((int32_t)route_count > 0) {
+        volatile uint32_t row = STATE.routes;
+        int32_t limit = (int32_t)(STATE.depth + 1u);
+        for (route = 0; route < (int32_t)route_count; ++route) {
+            for (i = 0; i < limit; ++i) {
+                int16_t criterion = *(volatile int16_t *)(row + 4u * i);
+                if (criterion && (uint32_t)(int32_t)criterion - g_menuSelectionHistory.items[i] != 1)
+                    break;
+            }
+            if (i >= limit) {
+                STATE.selected_route = route;
+                if (*(volatile int16_t *)(row + depth * 4u + 2) < 0) {
+                    volatile uint32_t callbacks = STATE.callbacks;
+                    volatile uint32_t selected = (uint32_t)STATE.selected_route;
+                    volatile uint32_t level = STATE.depth;
+                    int16_t dest = *(volatile int16_t *)(STATE.routes + 64u * selected + 4u * level + 2);
+                    RouteCallback callback = ((RouteCallback volatile *)callbacks)[-dest - 1];
+                    if (callback) {
+                        Menu_SaveVehiclePreviewState();
+                        callback(0, direction < 0 ? -6 : 6);
+                    }
+                    break;
+                }
+                if (direction > 0) {
+                    volatile uint32_t old_page = STATE.current_page;
+                    volatile uint32_t selected = (uint32_t)STATE.selected_route;
+                    volatile uint32_t level = STATE.depth;
+                    int16_t dest;
+                    volatile uint32_t next;
+                    volatile int32_t remember;
+
+                    g_menuVehicleState4c4e40 = old_page;
+                    dest = *(volatile int16_t *)(STATE.routes + 64u * selected + 4u * level + 2);
+                    next = ((volatile uint32_t *)STATE.pages)[dest];
+                    remember = STATE.remember_selection;
+                    STATE.current_page = next;
+                    /* At depth 15 this DWORD replaces half of delta_time. */
+                    *(volatile uint32_t *)((volatile uint8_t *)&STATE +
+                        offsetof(MenuPageRuntime, page_history) + (depth + 1u) * 4u) = next;
+                    if (!remember)
+                        ((volatile MenuTransitionPageRecord *)next)->selected = 0;
+                    goto publish_selection;
+                }
+            }
+            row += 64;
+            route_count = (uint32_t)STATE.route_count;
+        }
+    }
+    if (direction > 0)
+        return 0;
+    if (direction < 0) {
+        volatile uint32_t old_page = STATE.current_page;
+        volatile int32_t remember = STATE.remember_selection;
+        volatile uint32_t level, prior;
+        g_menuVehicleState4c4e40 = old_page;
+        level = STATE.depth;
+        prior = STATE.page_history[level - 1];
+        STATE.current_page = prior;
+        if (remember)
+            ((volatile MenuTransitionPageRecord *)prior)->selected =
+                (int32_t)g_menuSelectionHistory.items[level - 1];
+        else
+            PAGE()->selected = 0;
+    } else {
+        goto publish_page;
+    }
+
+publish_selection:
+    selection = (uint32_t)PAGE()->selected;
+    STATE.selected_item = selection;
+    g_menuVehicleState4c4e44 = selection;
+
+publish_page:
+    depth = STATE.depth;
+    page = PAGE();
+    STATE.page_changed = 1;
+    STATE.depth = depth + (uint32_t)(int32_t)direction;
+    keys = page->keys;
+    g_menuActiveKeys = (uint32_t)g_menuDefaultKeys;
+    if (keys)
+        g_menuActiveKeys = keys;
+
+    page = PAGE();
+    selection = STATE.selected_item;
+    items = page->items;
+    editor = (volatile MenuTransitionEditor *)ITEM(items, selection)->editor;
+    if (editor && editor->mode == 2) {
+        /* The original does not check the 256-byte editor buffer limit. */
+        g_menuVehicleState4c4e58 = 2;
+        editor = (volatile MenuTransitionEditor *)ITEM(page->items, selection)->editor;
+        strcpy((char *)STATE.editor_text, (const char *)editor->text);
+        STATE.editor_length = (int32_t)strlen((const char *)STATE.editor_text);
+    }
+    for (i = 0; i < PAGE()->count; ++i) {
+        uint32_t selected = STATE.selected_item == (uint32_t)i;
+        Menu_RefreshWidgetSprite(i, 0, selected);
+        Menu_RefreshWidgetSprite(i, 1, selected);
+    }
+    return 1;
 }
 
 /* Original writable key-name pools VA 0x00492B00 and 0x00491F8C;

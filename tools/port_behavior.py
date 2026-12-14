@@ -30,6 +30,16 @@ class Contract:
 
 # A review selects a known contract. Only the registry supplies executable paths.
 CONTRACTS = {
+    'menu-route-save-v1': Contract(
+        0x11520, '_Menu_SaveVehiclePreviewState', 'tests/menu_routes/run_save.py',
+        ('tests/menu_routes/contract.py', 'tests/menu_routes/caller.c',
+         'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/menu-route-save-contract'), 41),
+    'menu-route-transition-v1': Contract(
+        0x11640, '_Menu_TransitionPage', 'tests/menu_routes/run_transition.py',
+        ('tests/menu_routes/contract.py', 'tests/menu_routes/caller.c',
+         'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/menu-route-transition-contract'), 42),
     'binary-mesh-v1': Contract(
         0x62110, '_Gfx_LoadLegacyBinaryMesh', 'tests/binary_mesh/run.py',
         ('tests/binary_mesh/contract.py', 'tests/binary_mesh/caller.c',

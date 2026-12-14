@@ -1,0 +1,41 @@
+{
+  "rva": 70944,
+  "symbol": "Menu_SaveVehiclePreviewState",
+  "owner": "decomp/src/menu.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "menu-route-save-v1",
+  "scope": "Capture 16 pairs of menu history entries and interleaved scalar fields. Check the 16-bit mode, neighboring change flag, ordered partial snapshots, preview initializer and callback visibility.",
+  "assumptions": [
+    "Pinned VC4.2 x86 cdecl with 32-bit addresses, little-endian words and the direction flag clear.",
+    "The native initializer uses a synthetic root and a route callback. The differential uses controlled allocation and refresh boundaries. Selected access stops observe partial snapshots and are not hardware exceptions."
+  ],
+  "exclusions": [
+    "Concurrent edits, arbitrary invalid routes or overruns, exception recovery and CPU state at interrupted accesses.",
+    "Full resource files, rendering and input, general widget and allocation behavior."
+  ],
+  "fixtures": {
+    "tests/menu_routes/run_save.py": "f1d8a326f1471612e04b36b7374d99cb6e805a367def0f14c21c297c70daebb8",
+    "tests/menu_routes/contract.py": "5c4efc3bb7e397acf92a5e7766c4540ddaebcd1d814235597e6a277777cadb64",
+    "tests/menu_routes/caller.c": "a4b92428fad37e72910877bcacd7489da1af92b60ecbe4b33bee84477839c34a",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
+  },
+  "review": {
+    "commit": "1ac064335aa623f0fa53b44ef71467ec8344ae90",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-menu-routes/reviewed",
+    "result": "build/menu-route-save-contract/57848adf409e4c14bc40ebd50dbbdbb4/result.json",
+    "result_sha256": "7f42e26a0a87cb0bd3a25cbeb0251d646c554e4bcef48c035cb28f7f762780c9",
+    "owner_sha256": "5dba13f85f2fddfca52edc056945aff6fc2735c5aba4d6f478aef96b419a9d41",
+    "link_report_sha256": "aec3d6f8a0fd095c6337e164f7236f8cd2a747a06151d2b7426f10c62869ee81",
+    "cases_sha256": "a4e6d9f5255cdabc788b090a8355371c8432b439c80cf0d70ece315965be58a1",
+    "cases": 32,
+    "mutation_detections": 29,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 41
+    }
+  }
+}

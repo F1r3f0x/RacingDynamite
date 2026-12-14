@@ -1,5 +1,10 @@
 # Preview-state snapshot schedule
 
+See the [reviewed C behavior](windows_menu_page_transitions.md#reviewed-preview-and-route-behavior)
+for the current tests, snapshot order and coverage limits.
+
+## Historical matching trials
+
 Owner menu, complete decomp/src/menu.c; RVA11520, original106 bytes.
 Original SHA256 c65385e40565ca7b5084efcfdeb5add6dc8ae6daf256871dd397541622b95aeb.
 Target SHA256 7665e4e736bfd6c90790cedbb27e2de7e98a167374eb77933533c54ef0dc8782.

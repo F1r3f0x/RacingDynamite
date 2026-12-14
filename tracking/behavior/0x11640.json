@@ -1,0 +1,41 @@
+{
+  "rva": 71232,
+  "symbol": "Menu_TransitionPage",
+  "owner": "decomp/src/menu.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "menu-route-transition-v1",
+  "scope": "Apply signed menu directions. Check route matching, callback and selection history, current page and key map, unchecked editor copies, depth spill, widget refresh order and selected faults.",
+  "assumptions": [
+    "Pinned VC4.2 x86 cdecl with 32-bit addresses, little-endian words and the direction flag clear.",
+    "The native initializer uses a synthetic root and a route callback. The differential uses controlled allocation and refresh boundaries. Selected access stops observe partial snapshots and are not hardware exceptions."
+  ],
+  "exclusions": [
+    "Concurrent edits, arbitrary invalid routes or overruns, exception recovery and CPU state at interrupted accesses.",
+    "Full resource files, rendering and input, general widget and allocation behavior."
+  ],
+  "fixtures": {
+    "tests/menu_routes/run_transition.py": "eec0eea41a51e380abeb17ef0a157069f0dae4696cfe771f3e4e51631064b76b",
+    "tests/menu_routes/contract.py": "5c4efc3bb7e397acf92a5e7766c4540ddaebcd1d814235597e6a277777cadb64",
+    "tests/menu_routes/caller.c": "a4b92428fad37e72910877bcacd7489da1af92b60ecbe4b33bee84477839c34a",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
+  },
+  "review": {
+    "commit": "1ac064335aa623f0fa53b44ef71467ec8344ae90",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-menu-routes/reviewed",
+    "result": "build/menu-route-transition-contract/733d8b9ee9cf4666877721369299e0ce/result.json",
+    "result_sha256": "eda1274a696ebb295e0ee9e19d9ae460d0527fe515f21b83c026912a7e32970d",
+    "owner_sha256": "5dba13f85f2fddfca52edc056945aff6fc2735c5aba4d6f478aef96b419a9d41",
+    "link_report_sha256": "aec3d6f8a0fd095c6337e164f7236f8cd2a747a06151d2b7426f10c62869ee81",
+    "cases_sha256": "716c1c555238e56a614b0844e78f1069d8ff0bb3ce92593339948dfba93e85bd",
+    "cases": 79,
+    "mutation_detections": 59,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 42
+    }
+  }
+}

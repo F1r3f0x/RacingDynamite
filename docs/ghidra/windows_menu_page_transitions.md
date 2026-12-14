@@ -52,7 +52,32 @@ it previously called raw malloc and published before clearing mode. Its page
 call now reaches the reconstructed transition body. The existing CRT policy
 retains DEV-015's explicit raw-heap boundary.
 
-## Validation
+## Reviewed preview and route behavior
+
+[Saving preview state](../../tracking/behavior/0x11520.json) reads both
+history entries for a level before writing the saved pair. The final
+16-bit mode store precedes the previous selection and leaves the adjoining
+page-change flag intact. The [comparison](../../tests/menu_routes/contract.py)
+checks partial snapshots by stopping on selected memory accesses, including
+the first and last history pairs. These are emulator stops, not exceptions
+delivered to the application.
+
+[Changing page](../../tracking/behavior/0x11640.json) saves state before a
+route callback. A matched callback can run even for direction zero. The
+function sends event 6 in that case, reloads the current page and depth,
+and refreshes both sprite slots for each item. A change to the selection
+during the first refresh does not change the selected bit passed to the
+second refresh of that item. The checked cases include both overwrites
+described above, redirection during a callback and a missing text terminator
+at a page boundary.
+
+The [native initializer](../../tests/menu_routes/caller.c) uses a synthetic
+root, a route callback and no visible sprites. It checks the key map, saved
+values, callback arguments and exit request. The differential controls
+allocation and widget refresh. The tests do not verify widget pixels, all
+game routes, arbitrary overflows, or private processor state during faults.
+
+## Historical validation
 
 `uv run python tools/verify_menu_page_transitions.py` compiles the complete
 production C89 menu and CRT heap-policy modules. 457 original/C transition
