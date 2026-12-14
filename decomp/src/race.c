@@ -1467,150 +1467,151 @@ int32_t Race_UpdateLeader(void)
 volatile int32_t g_raceFallbackOrder[8] = {0, 1, 2, 3, 4, 5, 6, 7}; /* VA 0x004972B0 */
 #pragma data_seg()
 
-/*
- * @original Race_RecalculateStandings (IGN_WIN.EXE @ 0x00440C90, unknown original source)
- * @fidelity EXACT
- */
-void Race_RecalculateStandings(void) {
-    int32_t progress_scores[9];
-    int32_t racer_indices[9];
-    double race_times[9];
-    int32_t count;
-    int32_t racer_index;
-    int32_t racer_number;
-    int32_t pass;
-    int32_t item;
-    int32_t node_progress;
-    int32_t quarter_threshold;
-    int32_t lap_progress;
-    int32_t score;
-    int32_t position;
-    int32_t trigger_index;
-    int32_t swap_index;
-    int32_t *track_record;
-    RaceStandingFields *racer;
-    RaceStandingFields *other_racer;
+const volatile double g_raceStandingsThreshold = 250.0; /* VA0047A9B8 */
 
+/* @original Race_RecalculateStandings (IGN_WIN.EXE @ 0x00440C90) */
+void Race_RecalculateStandings(void)
+{
+    /* Progress is zero based. The finish-time sort uses slots 1 through 8. */
+    int32_t scores[8], order[9];
+    union RaceTime { double value; uint32_t word[2]; } times[9];
+    volatile RaceStandingFields *racer, *other;
+    uint8_t *base;
+    /* Keep the original order of live racer reads around the reset,
+     * the elapsed-time test and the signed track threshold. */
+    volatile int32_t count;
+    int32_t index, pass, i, j, swap;
+    volatile int32_t group, adjustment, threshold;
+    int32_t node;
+    uint32_t lap, key;
+    int early;
+
+#define STANDING_COUNT (*(volatile int32_t *)&g_NumRacers)
+#define STANDING_NODES (*(volatile int32_t *)&g_TrackSplineCount)
+#define STANDING_AT(array, n) ((volatile RaceStandingFields *)((array) + (uint32_t)(n) * 0x484c))
+    count = STANDING_COUNT;
     g_raceOrderingResetState5530E0 = 0;
-    count = g_NumRacers;
-    quarter_threshold = (int32_t)((uint32_t)g_TrackSplineCount +
-        (g_TrackSplineCount < 0 ? 3U : 0U));
-    quarter_threshold >>= 2;
-
-    for (racer_index = 0; racer_index < count; racer_index++) {
-        racer = (RaceStandingFields *)(g_pGameRacerStates + racer_index * 0x484C);
-        if (racer->has_quit_or_finished == 0) {
-            node_progress = racer->current_road_node_index;
-            if (node_progress < 0) {
-                node_progress = (int32_t)(0U - (uint32_t)node_progress);
-            }
-            lap_progress = (int32_t)(((uint32_t)g_TrackSplineCount + 10U) *
-                (uint32_t)racer->completed_laps);
-            if (node_progress >= quarter_threshold &&
-                racer->quarter_node_progress_gate == 0) {
-                score = (int32_t)((uint32_t)lap_progress * 30U +
-                    (uint32_t)racer->race_progress_adjustment);
+    if (count > 0) {
+        base = g_pGameRacerStates;
+        index = 0;
+        do {
+            racer = STANDING_AT(base, index);
+            if (!racer->has_quit_or_finished) {
+                lap = (uint32_t)STANDING_NODES + 10;
+                node = racer->current_road_node_index;
+                lap *= racer->completed_laps;
+                if (node < 0)
+                    node = (int32_t)(0u - node);
+                key = (lap + node) * 30 + racer->race_progress_adjustment;
+                /* Crossing the quarter mark with the gate clear drops
+                 * the entire node contribution and rereads adjustment. */
+                if (node >= STANDING_NODES / 4 && !racer->quarter_node_progress_gate)
+                    key = lap * 30 + racer->race_progress_adjustment;
+            } else if (g_gameMode527F6C == 3) {
+                lap = (uint32_t)STANDING_NODES + 10;
+                group = racer->finish_order_group;
+                adjustment = racer->race_progress_adjustment;
+                lap *= racer->completed_laps;
+                key = (lap - (uint32_t)group * 10) * 30 + adjustment;
             } else {
-                score = (int32_t)(((uint32_t)lap_progress +
-                    (uint32_t)node_progress) * 30U +
-                    (uint32_t)racer->race_progress_adjustment);
+                early = !(g_raceOrderingElapsedTime5285D8 >= g_raceStandingsThreshold);
+                count = STANDING_COUNT;
+                group = racer->finish_order_group;
+                adjustment = racer->race_progress_adjustment;
+                lap = (uint32_t)STANDING_NODES + 10;
+                lap *= racer->completed_laps;
+                key = (lap + ((uint32_t)count - group) * 10) * 30 + adjustment;
+                if (early)
+                    key -= 11;
             }
-        } else {
-            lap_progress = (int32_t)(((uint32_t)g_TrackSplineCount + 10U) *
-                (uint32_t)racer->completed_laps);
-            if (g_gameMode527F6C == 3) {
-                score = (int32_t)(((uint32_t)lap_progress +
-                    (uint32_t)racer->finish_order_group * (uint32_t)-10) *
-                    30U + (uint32_t)racer->race_progress_adjustment);
-            } else {
-                score = (int32_t)(((uint32_t)lap_progress +
-                    (uint32_t)(count - racer->finish_order_group) * 10U) *
-                    30U + (uint32_t)racer->race_progress_adjustment);
-                if (!(g_raceOrderingElapsedTime5285D8 >= 250.0)) {
-                    score = (int32_t)((uint32_t)score - 11U);
-                }
-            }
-        }
-        progress_scores[racer_index] = score;
-        racer_indices[racer_index] = racer_index;
+            scores[index] = (int32_t)key;
+            order[index] = index;
+            ++index;
+        } while (index < STANDING_COUNT);
     }
 
-    for (pass = count - 1; pass >= 1; pass--) {
-        for (item = 0; item < pass; item++) {
-            if (progress_scores[item] < progress_scores[item + 1]) {
-                score = progress_scores[item];
-                progress_scores[item] = progress_scores[item + 1];
-                progress_scores[item + 1] = score;
-                racer_index = racer_indices[item];
-                racer_indices[item] = racer_indices[item + 1];
-                racer_indices[item + 1] = racer_index;
-            }
-        }
-    }
-
-    for (position = 0; position < count; position++) {
-        racer = (RaceStandingFields *)(g_pGameRacerStates +
-            racer_indices[position] * 0x484C);
-        racer->current_standing_rank = position + 1;
-    }
-
-    for (racer_index = 0; racer_index < count; racer_index++) {
-        racer = (RaceStandingFields *)(g_pGameRacerStates + racer_index * 0x484C);
-        if (racer->has_quit_or_finished == 1) {
-            for (racer_number = racer_index + 1; racer_number < count; racer_number++) {
-                other_racer = (RaceStandingFields *)(g_pGameRacerStates +
-                    racer_number * 0x484C);
-                if (other_racer->has_quit_or_finished == 1 &&
-                    racer->finish_order_group == other_racer->finish_order_group) {
-                    for (item = 0; item < count; item++) {
-                        other_racer = (RaceStandingFields *)(g_pGameRacerStates +
-                            item * 0x484C);
-                        race_times[item + 1] = *(double *)((uint8_t *)other_racer + 0x3A4);
-                        racer_indices[item + 1] = item;
-                    }
-                    for (pass = count - 1; pass >= 0; pass--) {
-                        for (item = 1; item <= pass; item++) {
-                            if (race_times[item + 1] < race_times[item]) {
-                                double time = race_times[item];
-                                race_times[item] = race_times[item + 1];
-                                race_times[item + 1] = time;
-                                swap_index = racer_indices[item];
-                                racer_indices[item] = racer_indices[item + 1];
-                                racer_indices[item + 1] = swap_index;
-                            }
-                        }
-                    }
-                    for (position = 1; position <= count; position++) {
-                        other_racer = (RaceStandingFields *)(g_pGameRacerStates +
-                            racer_indices[position] * 0x484C);
-                        other_racer->finish_order_group = position;
-                    }
+    /* Higher signed scores lead. Equal scores retain the starting order. */
+    count = STANDING_COUNT;
+    if (count > 1) {
+        for (pass = count - 1; pass > 0; --pass) {
+            for (i = 0; i < pass; ++i) {
+                if (scores[i] < scores[i + 1]) {
+                    swap = scores[i];
+                    scores[i] = scores[i + 1];
+                    scores[i + 1] = swap;
+                    swap = order[i];
+                    order[i] = order[i + 1];
+                    order[i + 1] = swap;
                 }
             }
         }
     }
+    for (i = 0; i < STANDING_COUNT; ++i)
+        STANDING_AT(g_pGameRacerStates, order[i])->current_standing_rank = i + 1;
 
-    if (!(g_raceOrderingElapsedTime5285D8 >= 250.0) &&
-        ((RaceStandingFields *)g_pGameRacerStates)->has_quit_or_finished == 0) {
-        for (racer_index = 0; racer_index < count; racer_index++) {
-            racer = (RaceStandingFields *)(g_pGameRacerStates + racer_index * 0x484C);
-            racer->current_standing_rank = (int32_t)((uint32_t)g_raceFallbackOrder[racer_index] + 1u);
+    /* One tied pair rewrites finish groups for the entire field,
+     * including active racers. Only flag value 1 can trigger this. */
+    for (i = 0; i < STANDING_COUNT; ++i) {
+        racer = STANDING_AT(g_pGameRacerStates, i);
+        if (racer->has_quit_or_finished != 1)
+            continue;
+        for (j = i + 1; j < STANDING_COUNT; ++j) {
+            other = STANDING_AT(g_pGameRacerStates, j);
+            if (other->has_quit_or_finished != 1)
+                continue;
+            base = g_pGameRacerStates;
+            group = other->finish_order_group;
+            if (STANDING_AT(base, i)->finish_order_group != group)
+                continue;
+
+            for (index = 0; index < STANDING_COUNT; ++index) {
+                racer = STANDING_AT(base, index);
+                times[index + 1].word[1] = racer->race_time_snapshot_high;
+                times[index + 1].word[0] = racer->race_time_snapshot_low;
+                order[index + 1] = index;
+            }
+            for (pass = STANDING_COUNT - 1; pass > 0; --pass) {
+                for (index = 1; index <= pass; ++index) {
+                    /* An unordered comparison takes the swap branch. */
+                    if (!(times[index + 1].value >= times[index].value)) {
+                        union RaceTime time = times[index];
+                        times[index] = times[index + 1];
+                        times[index + 1] = time;
+                        swap = order[index];
+                        order[index] = order[index + 1];
+                        order[index + 1] = swap;
+                    }
+                }
+            }
+            for (index = 1; index <= STANDING_COUNT; ++index)
+                STANDING_AT(g_pGameRacerStates, order[index])->finish_order_group = index;
         }
     }
 
-    racer = (RaceStandingFields *)g_pGameRacerStates;
-    if (g_raceOrderingModeFlag553068 == 1 && racer->has_quit_or_finished == 0) {
-        track_record = (int32_t *)(g_pRaceOrderingTrackRecords563D7C +
-            g_raceOrderingTrackIndex552F54 * 0x0E + 0x0C);
-        trigger_index = *(int16_t *)track_record;
-        if (progress_scores[0] < trigger_index) {
+    if (!(g_raceOrderingElapsedTime5285D8 >= g_raceStandingsThreshold) &&
+        !STANDING_AT(g_pGameRacerStates, 0)->has_quit_or_finished) {
+        for (i = 0; i < STANDING_COUNT; ++i) {
+            int32_t fallback = g_raceFallbackOrder[i];
+            STANDING_AT(g_pGameRacerStates, i)->current_standing_rank = (int32_t)((uint32_t)fallback + 1);
+        }
+    }
+    if (g_raceOrderingModeFlag553068 == 1 && !STANDING_AT(g_pGameRacerStates, 0)->has_quit_or_finished) {
+        /* Compare the best score, even if another racer earned it. */
+        index = g_raceOrderingTrackIndex552F54;
+        base = g_pRaceOrderingTrackRecords563D7C;
+        threshold = *(volatile int16_t *)(base + (uint32_t)index * 14 + 12);
+        racer = STANDING_AT(g_pGameRacerStates, 0);
+        if (scores[0] < threshold) {
             racer->current_standing_rank = 2;
             g_raceOrderingResult6035E0 = 1;
-            return;
+        } else {
+            racer->current_standing_rank = 1;
+            g_raceOrderingResult6035E0 = 2;
         }
-        racer->current_standing_rank = 1;
-        g_raceOrderingResult6035E0 = 2;
     }
+#undef STANDING_AT
+#undef STANDING_NODES
+#undef STANDING_COUNT
 }
 
 /*

@@ -1,0 +1,40 @@
+{
+  "rva": 265360,
+  "symbol": "Race_RecalculateStandings",
+  "owner": "decomp/src/race.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "race-standings-v1",
+  "scope": "Compare signed progress, stable ties, whole-field time sorting, live reads, fallback, threshold overrides and selected faults. Observe the production Enter handler copying ranks into finish groups.",
+  "assumptions": [
+    "Pinned VC4.2 x86 cdecl with 32-bit little-endian pointers and clear direction flag.",
+    "Zero-argument cdecl used for a procedure. Up to eight 0x484c-byte racers, a valid first record for fallback and a computed score when the special override runs. Masked x87."
+  ],
+  "exclusions": [
+    "Special override with no computed score depends on private stack contents. Revisit if a caller reaches this combination with a reproducible stack. Excludes unmasked traps, arbitrary corrupt counts and general multiplayer flow."
+  ],
+  "fixtures": {
+    "tests/race_standings/run.py": "66f425017333faffe69ea9ae22e5368d1fe6a7a09a6640c505a49b0da0b359a0",
+    "tests/race_standings/contract.py": "0885cf3bd9505cbf3f09d31a646c1488c07dc46ae8c2d6e17cd6b29cc02927c7",
+    "tests/race_standings/caller.c": "00177d207fa2cdfbe5fef68a8d53c5cd4f316ebb15522b9add8a8b1d86619178",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
+  },
+  "review": {
+    "commit": "28949c7e7a77499eb2d3c41068690db07b8c5b10",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-standings/reviewed",
+    "result": "build/race-standings-contract/6dd31d25ec9e4155868360e708a431cd/result.json",
+    "result_sha256": "5a32d84e4354be69ff129f9266fc0e526fc77a7946b1926b220eec56c302d04d",
+    "owner_sha256": "8a07d355ce1ed394d1e136a426ac88a6e0add244c07ba0732d9ab088cdeea164",
+    "link_report_sha256": "65e56a3629db974749abf61574a7b7a2487c8432423272f2f81471999f97b3cd",
+    "cases_sha256": "e03470708b9e615c990ed4c9d6afe96357b5f9490a73978ea3a289987750210b",
+    "cases": 184,
+    "mutation_detections": 41,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 42
+    }
+  }
+}

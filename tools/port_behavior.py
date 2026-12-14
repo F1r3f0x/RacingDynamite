@@ -30,6 +30,11 @@ class Contract:
 
 # A review selects a known contract. Only the registry supplies executable paths.
 CONTRACTS = {
+    'race-standings-v1': Contract(
+        0x40C90, '_Race_RecalculateStandings', 'tests/race_standings/run.py',
+        ('tests/race_standings/contract.py', 'tests/race_standings/caller.c',
+         'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/race-standings-contract'), 42),
     'lisa-object-create-v1': Contract(
         0x46D90, '_Lisa_CreateDynamicObject', 'tests/object_radius/run_create.py',
         ('tests/object_radius/radius.py', 'tests/object_radius/caller.c',

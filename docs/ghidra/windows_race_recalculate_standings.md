@@ -1,5 +1,36 @@
 # Race_RecalculateStandings (0x00440C90)
 
+## Reviewed results order
+
+The [Windows comparison](../../tests/race_standings/contract.py) checks
+ordered accesses to racer records and shared state. Active racers use
+the magnitude of the road node, including for negative indices. With
+the gate clear, reaching a quarter of the track drops the node term and
+reads the adjustment again. Equal signed scores keep their input order.
+The [native Enter-key test](../../tests/race_standings/caller.c) uses
+400 nodes and positions 100, −91 and 91. The first loses its node term,
+and the two tied racers keep their order. The input handler copies ranks
+3, 1 and 2 to the finish groups and marks all three as finished.
+
+Any nonzero finish flag changes scoring. Only two flags equal to 1
+can trigger the time sort. One matching pair rewrites finish groups for
+the entire field, including active racers. Equal times keep their order.
+An unordered time comparison swaps the pair. Outside game mode 3, the
+finished score loses 11 when elapsed time is below 250 or unordered.
+Under the same time condition an active racer zero causes the live
+fallback table to overwrite all ranks. Finally, if the special mode flag
+equals 1 and racer zero is active, the signed track threshold is compared
+with the top score, even if another racer earned it. The result overwrites
+only racer zero's rank and the global result code.
+
+The [review](../../tracking/behavior/0x40c90.json) covers up to eight
+racers, selected pointer faults, live changes during reads, and masked
+x87 comparisons. With no racers the special mode can consume an unwritten
+score from the private stack. Its value is outside the contract. Revisit
+if a game caller reaches this combination and the preceding stack contents
+can be reconstructed. The fixture does not establish the broader meaning
+of the gate, the source of time snapshots or all multiplayer paths.
+
 ## Provenance and extent
 
 - Target: `Ignition/Ignition/IGN_WIN.EXE`; local SHA-256
@@ -21,7 +52,7 @@
 ## Callers and observed behavior
 
 Ghidra's read-only xrefs report calls from `Input_ProcessRaceHotkeys` at
-`0x004214A3` and `Race_ResolveVehicleCollisions` at `0x0042298A`. The body
+`0x004214A3` and `sub_00422680` at `0x0042298A`. The body
 recalculates per-racer ordering from the live racer array at
 `g_pGameRacerStates` (`0x005DAFFC`) using its `0x484C` stride. It makes no
 external calls.
@@ -30,10 +61,10 @@ The first phase computes an integer progress key for each racer. For active
 racers, the key combines lap count, the absolute current road-node index, a
 track-dependent multiplier, and a per-racer value at `+0x608`. A condition on
 `+0x378` can remove the road-node contribution. For racers whose quit/finished
-flag at `+0x528` is one, the key instead combines lap count, racer count,
-`+0x3A0`, the same track multiplier, and `+0x608`; the Time Trial branch uses
-the opposite sign. In the non-Time-Trial branch, a comparison between two
-double globals can subtract 11 from the key. The full key array is bubble-sorted
+flag at `+0x528` is nonzero, the key instead combines lap count, racer count,
+`+0x3A0`, the same track multiplier, and `+0x608`; the mode 3 branch uses
+the opposite sign. Outside mode 3, comparing the elapsed time
+with 250.0 can subtract 11 from the key. The full key array is bubble-sorted
 descending, swapping racer indices with it, and the resulting one-based order
 is written at `+0x39C`.
 
@@ -44,8 +75,8 @@ evidence identifies `+0x3A4` as the race-time snapshot. This phase's treatment
 of racers outside the matching finished group is retained as observed: the
 whole-race temporary order is written back whenever a pair triggers the sort.
 
-Two later overrides are also present. When the comparison condition on the two
-double globals is met and racer zero is active, a fixed order table at VA
+Two later overrides are also present. When the elapsed time is below
+250 or unordered and racer zero is active, a fixed order table at VA
 `0x004972B0` replaces all `+0x39C` values with table entries plus one. When
 global `0x00553068` equals one and racer zero is active, a comparison of the
 first sorted key against a signed 16-bit value in the track table at
@@ -81,7 +112,7 @@ Global roles remain address-backed for `0x005285D8` (elapsed-time comparison),
 established here. The older `VehicleState` layout in `docs/ghidra/structs.md`
 is DOS evidence and is not a valid Windows structure definition.
 
-## C89 reconstruction and differential validation
+## Historical C89 reconstruction and differential validation
 
 `Race_RecalculateStandings` is implemented in `decomp/src/race.c` under the
 existing `race` owner. The partial `RaceStandingFields` record names only
@@ -110,7 +141,7 @@ flags are not evidence of original code generation. The zero-argument body
 does not distinguish the original calling convention or return type, and
 linked instruction equality is not claimed.
 
-## Tracking and next evidence
+## Historical tracking and next evidence
 
 RVA `0x40C90` is reconstructed and assigned to the existing `race` owner based
 on the bounded body and differential contract above. The unknown gate at

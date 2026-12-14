@@ -3815,6 +3815,10 @@
       "va": 5582992,
       "evidence": "docs/ghidra/windows_timer_get_delta_time.md"
     },
+    "_g_raceStandingsThreshold": {
+      "va": 4696504,
+      "evidence": "docs/ghidra/windows_race_recalculate_standings.md"
+    },
     "_g_raceFallbackOrder": {
       "va": 4813488,
       "evidence": "docs/ghidra/windows_race_recalculate_standings.md"
