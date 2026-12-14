@@ -3191,7 +3191,7 @@ void Race_InitTransparencyTable(void)
     g_pLisaShadeTable63C5F4 = published_shade;
 }
 
-/* Extended intermediates are now explicit x87 registers, not C long double.
+/* Some remaining assembly routines still use explicit x87 intermediates.
  * Guard the assembler backend and the authenticated memory-operand widths.
  * All existing record size/offset assertions below remain in force. */
 #if !defined(_MSC_VER) || !defined(_M_IX86)
@@ -3214,189 +3214,116 @@ const VehicleConfigNumericView g_raceVehicleConfigNumbers = {
     420.0, 450.0, 1400.0, 25.0, {0}, -0.5, 25600.0, {0}
 };
 
-/*
- * @original Race_InitVehicleConfigs (IGN_WIN.EXE @ 0x0041E740, original source unknown)
- * @fidelity EXACT
- */
-/* Complete native schedule; see windows_vehicle_effects_native.md. */
-__declspec(naked)
+#define RACE_CONFIG(i) ((volatile RaceVehicleConfig *)g_pVehicleConfigs + (i))
+#define RACE_CONFIG_SOURCE(i) ((volatile RaceConfigRacerView *)(g_pGameRacerStates + (i) * 0x484cu))
+/* Preserve the high-word-first copies, including raw NaN payloads. */
+#define COPY_CONFIG_DOUBLE(to, from) do { \
+    (to).words.high = (from).words.high; \
+    (to).words.low = (from).words.low; \
+} while (0)
+#define CAMERA_WORDS(v) (((volatile RaceConfigDouble *)&(v))->words)
+
+/* @original Race_InitVehicleConfigs (IGN_WIN.EXE @ 0x0041E740) */
 void Race_InitVehicleConfigs(void)
 {
-    /* Borrowed native stack view; no C runtime storage is allocated. */
-    typedef struct VehicleConfigNativeFrame {
-        unsigned int saved_ebp, saved_edi, saved_esi, saved_ebx;
-        unsigned int reserved;
-        void *return_address;
-    } VehicleConfigNativeFrame;
-    enum {
-        VC_WORD=sizeof(unsigned int),
-        VC_FRAME_BYTES=offsetof(VehicleConfigNativeFrame,return_address),
-        VC_LOCAL_BYTES=VC_FRAME_BYTES-4*VC_WORD,
-        VC_RECORD_BYTES=sizeof(RaceVehicleConfig),
-        VC_RACER_STRIDE=0x484c,
-        VC_HIGH=sizeof(uint32_t),
-        VC_C_POSITION_Y=offsetof(RaceVehicleConfig,position_y),
-        VC_C_HEADING=offsetof(RaceVehicleConfig,heading),
-        VC_C_RESET38=offsetof(RaceVehicleConfig,reset38),
-        VC_C_DISTANCE40=offsetof(RaceVehicleConfig,distance40),
-        VC_C_DISTANCE48=offsetof(RaceVehicleConfig,distance48),
-        VC_C_DISTANCE50=offsetof(RaceVehicleConfig,distance50),
-        VC_C_DISTANCE54=offsetof(RaceVehicleConfig,distance54),
-        VC_C_DISTANCE58=offsetof(RaceVehicleConfig,distance58),
-        VC_C_DISTANCE5C=offsetof(RaceVehicleConfig,distance5c),
-        VC_C_VALUE60=offsetof(RaceVehicleConfig,value60),
-        VC_C_CAMERA_X=offsetof(RaceVehicleConfig,camera_x),
-        VC_C_CAMERA_Y=offsetof(RaceVehicleConfig,camera_y),
-        VC_C_CAMERA_Z=offsetof(RaceVehicleConfig,camera_z),
-        VC_C_HEADING_COPY=offsetof(RaceVehicleConfig,heading_copy),
-        VC_C_ANGLE_COPY=offsetof(RaceVehicleConfig,angle_copy),
-        VC_C_RESETC0=offsetof(RaceVehicleConfig,resetc0),
-        VC_R_POSITION_X=offsetof(RaceConfigRacerView,position_x),
-        VC_R_POSITION_Y=offsetof(RaceConfigRacerView,position_y),
-        VC_R_POSITION_Z=offsetof(RaceConfigRacerView,position_z),
-        VC_R_HEADING=offsetof(RaceConfigRacerView,heading),
-        VC_R_ANGLE=offsetof(RaceConfigRacerView,angle)
-    };
-    typedef char VehicleConfigNativeFrameSize[(sizeof(VehicleConfigNativeFrame)==24)?1:-1];
-    typedef char VehicleConfigNativeFrameFrame[(VC_WORD==4 && VC_FRAME_BYTES==20 && VC_LOCAL_BYTES==4)?1:-1];
-    typedef char VehicleConfigNativeFrameViews[(VC_RECORD_BYTES==200 && VC_RACER_STRIDE==0x484c && VC_HIGH==4 && sizeof(RaceConfigDouble)==8 && sizeof(double)==8 && sizeof(g_CameraPosX)==8 && sizeof(g_CameraPosY)==8 && sizeof(g_CameraPosZ)==8 && sizeof(g_CameraAngleX)==8 && sizeof(g_CameraAngleY)==8 && sizeof(g_CameraAngleZ)==8)?1:-1];
-    __asm {
-        sub esp, VC_LOCAL_BYTES
-        mov eax, dword ptr [g_NumRacers]
-        push ebx
-        lea ecx, [eax + eax*4]
-        push esi
-        push edi
-        push ebp
-        lea eax, [ecx + ecx*4]
-        shl eax, 3
-        mov ecx, dword ptr [g_variable55307C]
-        push eax
-        push ecx
-        call Mem_Calloc
-        add esp, 8
-        mov ecx, dword ptr [g_NumRacers]
-        mov ebx, dword ptr [g_variable494980]
-        mov dword ptr [g_pVehicleConfigs], eax
-        lea edx, [ecx + ecx*4]
-        mov ebp, dword ptr [g_pVehicleConfigs]
-        test ebp, ebp
-        lea eax, [edx + edx*4]
-        lea ebx, [ebx + eax*8]
-        mov dword ptr [g_variable494980], ebx
-        jne short vc_allocated
-        call Mem_FatalOutOfMemory
-vc_allocated:
-        xor esi, esi
-        mov eax, dword ptr [g_NumRacers]
-        cmp eax, esi
-        jle vc_camera_reset
-        xor edx, edx
-        xor ecx, ecx
-        xor edi, edi
-vc_config_loop:
-        mov eax, dword ptr [g_pVehicleConfigs]
-        mov dword ptr [eax + ecx + VC_C_DISTANCE50], 0x190
-        mov eax, dword ptr [g_pVehicleConfigs]
-        mov dword ptr [eax + ecx + VC_C_DISTANCE54], 0x190
-        mov eax, dword ptr [g_pVehicleConfigs]
-        mov dword ptr [eax + ecx + VC_C_DISTANCE40], edi
-        mov dword ptr [eax + ecx + VC_C_DISTANCE40 + VC_HIGH], 0x407a4000
-        mov eax, dword ptr [g_pVehicleConfigs]
-        mov dword ptr [eax + ecx + VC_C_DISTANCE48], edi
-        mov dword ptr [eax + ecx + VC_C_DISTANCE48 + VC_HIGH], 0x407c2000
-        mov ebx, dword ptr [g_pGameRacerStates]
-        mov eax, dword ptr [g_pVehicleConfigs]
-        fld qword ptr [ebx + edx + VC_R_POSITION_Y]
-        fadd qword ptr [g_raceVehicleConfigNumbers.height]
-        fstp qword ptr [eax + ecx + VC_C_POSITION_Y]
-        mov eax, dword ptr [g_pGameRacerStates]
-        mov ebx, dword ptr [g_pVehicleConfigs]
-        mov ebp, dword ptr [eax + edx + VC_R_HEADING + VC_HIGH]
-        mov dword ptr [ebx + ecx + VC_C_HEADING + VC_HIGH], ebp
-        mov eax, dword ptr [eax + edx + VC_R_HEADING]
-        mov dword ptr [ebx + ecx + VC_C_HEADING], eax
-        mov ebx, dword ptr [g_pVehicleConfigs]
-        mov dword ptr [ebx + ecx + VC_C_DISTANCE58], 0xc8
-        mov ebx, dword ptr [g_pVehicleConfigs]
-        mov dword ptr [ebx + ecx + VC_C_DISTANCE5C], 0xa4
-        mov eax, dword ptr [g_pVehicleConfigs]
-        mov dword ptr [eax + ecx + VC_C_VALUE60], edi
-        mov dword ptr [eax + ecx + VC_C_VALUE60 + VC_HIGH], 0x40390000
-        mov eax, dword ptr [g_pVehicleConfigs]
-        mov dword ptr [eax + ecx + VC_C_RESET38], edi
-        mov dword ptr [eax + ecx + VC_C_RESET38 + VC_HIGH], edi
-        mov eax, dword ptr [g_pVehicleConfigs]
-        mov dword ptr [eax + ecx + VC_C_RESETC0], edi
-        mov dword ptr [eax + ecx + VC_C_RESETC0 + VC_HIGH], edi
-        mov eax, dword ptr [g_pGameRacerStates]
-        mov ebx, dword ptr [g_pVehicleConfigs]
-        add ebx, ecx
-        fild dword ptr [ebx + VC_C_DISTANCE54]
-        fld qword ptr [ebx + VC_C_HEADING]
-        fcos
-        mov ebp, dword ptr [ebx + VC_C_DISTANCE54]
-        fmulp st(1), st(0)
-        fmul qword ptr [g_raceVehicleConfigNumbers.offset_scale]
-        fadd qword ptr [eax + edx + VC_R_POSITION_X]
-        fstp qword ptr [ebx + VC_C_CAMERA_X]
-        mov eax, dword ptr [g_pGameRacerStates]
-        mov ebx, dword ptr [g_pVehicleConfigs]
-        mov ebp, dword ptr [eax + edx + VC_R_POSITION_Y + VC_HIGH]
-        mov dword ptr [ebx + ecx + VC_C_CAMERA_Y + VC_HIGH], ebp
-        mov eax, dword ptr [eax + edx + VC_R_POSITION_Y]
-        mov dword ptr [ebx + ecx + VC_C_CAMERA_Y], eax
-        mov ebp, dword ptr [g_pVehicleConfigs]
-        fild dword ptr [ebp + ecx + VC_C_DISTANCE54]
-        fld qword ptr [ebp + ecx + VC_C_HEADING]
-        fsin
-        lea ebx, [ebp + ecx]
-        mov ebp, dword ptr [g_pGameRacerStates]
-        fmulp st(1), st(0)
-        fmul qword ptr [g_raceVehicleConfigNumbers.offset_scale]
-        fadd qword ptr [ebp + edx + VC_R_POSITION_Z]
-        fstp qword ptr [ebx + VC_C_CAMERA_Z]
-        mov ebp, dword ptr [g_pGameRacerStates]
-        mov eax, dword ptr [ebp + edx + VC_R_HEADING + VC_HIGH]
-        mov ebx, dword ptr [g_pVehicleConfigs]
-        add edx, VC_RACER_STRIDE
-        add ecx, VC_RECORD_BYTES
-        inc esi
-        mov dword ptr [ebx + ecx + VC_C_HEADING_COPY + VC_HIGH - VC_RECORD_BYTES], eax
-        mov ebp, dword ptr [ebp + edx + VC_R_HEADING - VC_RACER_STRIDE]
-        mov dword ptr [ebx + ecx + VC_C_HEADING_COPY - VC_RECORD_BYTES], ebp
-        mov ebp, dword ptr [g_pGameRacerStates]
-        mov ebx, dword ptr [g_pVehicleConfigs]
-        mov eax, dword ptr [ebp + edx + VC_R_ANGLE + VC_HIGH - VC_RACER_STRIDE]
-        mov dword ptr [ebx + ecx + VC_C_ANGLE_COPY + VC_HIGH - VC_RECORD_BYTES], eax
-        mov ebp, dword ptr [ebp + edx + VC_R_ANGLE - VC_RACER_STRIDE]
-        mov dword ptr [ebx + ecx + VC_C_ANGLE_COPY - VC_RECORD_BYTES], ebp
-        cmp dword ptr [g_NumRacers], esi
-        jg vc_config_loop
-vc_camera_reset:
-        xor eax, eax
-        mov ecx, 0x40d90000
-        mov dword ptr [g_CameraPosX], eax
-        mov dword ptr [g_CameraPosY], eax
-        mov dword ptr [g_CameraPosX + VC_HIGH], ecx
-        mov dword ptr [g_CameraPosY + VC_HIGH], eax
-        mov dword ptr [g_CameraPosZ], eax
-        mov dword ptr [g_CameraAngleX], eax
-        mov dword ptr [g_CameraPosZ + VC_HIGH], ecx
-        mov dword ptr [g_CameraAngleX + VC_HIGH], eax
-        pop ebp
-        mov dword ptr [g_CameraAngleY], eax
-        pop edi
-        mov dword ptr [g_CameraAngleY + VC_HIGH], eax
-        pop esi
-        mov dword ptr [g_CameraAngleZ], eax
-        pop ebx
-        mov dword ptr [g_CameraAngleZ + VC_HIGH], eax
-        add esp, VC_LOCAL_BYTES
-        mov dword ptr [g_variable5532B0], eax
-        ret
+    uint32_t bytes, i;
+    volatile uint32_t total;
+    volatile int32_t distance;
+    double heading;
+    volatile uint32_t heading_high;
+    uint8_t *volatile published;
+    uint8_t *buffer;
+    volatile RaceVehicleConfig *config;
+    volatile RaceConfigRacerView *racer;
+    const volatile VehicleConfigNumericView *numbers = &g_raceVehicleConfigNumbers;
+
+    bytes = (uint32_t)*(volatile int32_t *)&g_NumRacers * sizeof(RaceVehicleConfig);
+    buffer = (uint8_t *)Mem_Calloc(g_variable55307C, bytes);
+
+    /* Charge the live count even if allocation failed or changed the count. */
+    bytes = (uint32_t)*(volatile int32_t *)&g_NumRacers * sizeof(RaceVehicleConfig);
+    total = (uint32_t)RACE_LIVE_ALLOCATION_BYTES;
+    g_pVehicleConfigs = buffer;
+    published = g_pVehicleConfigs;
+    RACE_LIVE_ALLOCATION_BYTES = (int32_t)(total + bytes);
+    if (!published)
+        Mem_FatalOutOfMemory();
+
+    for (i = 0; (int32_t)i < *(volatile int32_t *)&g_NumRacers; ++i) {
+        RACE_CONFIG(i)->distance50 = 400;
+        RACE_CONFIG(i)->distance54 = 400;
+        config = RACE_CONFIG(i);
+        config->distance40.words.low = 0;
+        config->distance40.words.high = 0x407a4000u; /* 420.0 */
+        config = RACE_CONFIG(i);
+        config->distance48.words.low = 0;
+        config->distance48.words.high = 0x407c2000u; /* 450.0 */
+
+        racer = RACE_CONFIG_SOURCE(i);
+        config = RACE_CONFIG(i);
+        config->position_y = racer->position_y.value + numbers->height;
+        racer = RACE_CONFIG_SOURCE(i);
+        config = RACE_CONFIG(i);
+        COPY_CONFIG_DOUBLE(config->heading, racer->heading);
+
+        RACE_CONFIG(i)->distance58 = 200;
+        RACE_CONFIG(i)->distance5c = 164;
+        config = RACE_CONFIG(i);
+        config->value60.words.low = 0;
+        config->value60.words.high = 0x40390000u; /* 25.0 */
+        config = RACE_CONFIG(i);
+        config->reset38.words.low = 0;
+        config->reset38.words.high = 0;
+        config = RACE_CONFIG(i);
+        config->resetc0.words.low = 0;
+        config->resetc0.words.high = 0;
+
+        racer = RACE_CONFIG_SOURCE(i);
+        config = RACE_CONFIG(i);
+        distance = config->distance54;
+        heading = config->heading.value;
+        /* Only the first distance sample participates in the calculation. */
+        (void)config->distance54;
+        config->camera_x = (double)distance * cos(heading) * numbers->offset_scale + racer->position_x;
+        racer = RACE_CONFIG_SOURCE(i);
+        config = RACE_CONFIG(i);
+        COPY_CONFIG_DOUBLE(config->camera_y, racer->position_y);
+        config = RACE_CONFIG(i);
+        distance = config->distance54;
+        heading = config->heading.value;
+        racer = RACE_CONFIG_SOURCE(i);
+        config->camera_z = (double)distance * sin(heading) * numbers->offset_scale + racer->position_z;
+
+        racer = RACE_CONFIG_SOURCE(i);
+        heading_high = racer->heading.words.high;
+        config = RACE_CONFIG(i);
+        config->heading_copy.words.high = heading_high;
+        config->heading_copy.words.low = racer->heading.words.low;
+        racer = RACE_CONFIG_SOURCE(i);
+        config = RACE_CONFIG(i);
+        COPY_CONFIG_DOUBLE(config->angle_copy, racer->angle);
     }
+
+    /* Reset the global view even for a zero or negative count. The first
+     * two pairs of doubles are published in interleaved word order. */
+    CAMERA_WORDS(g_CameraPosX).low = 0;
+    CAMERA_WORDS(g_CameraPosY).low = 0;
+    CAMERA_WORDS(g_CameraPosX).high = 0x40d90000u; /* 25600.0 */
+    CAMERA_WORDS(g_CameraPosY).high = 0;
+    CAMERA_WORDS(g_CameraPosZ).low = 0;
+    CAMERA_WORDS(g_CameraAngleX).low = 0;
+    CAMERA_WORDS(g_CameraPosZ).high = 0x40d90000u;
+    CAMERA_WORDS(g_CameraAngleX).high = 0;
+    CAMERA_WORDS(g_CameraAngleY).low = 0;
+    CAMERA_WORDS(g_CameraAngleY).high = 0;
+    CAMERA_WORDS(g_CameraAngleZ).low = 0;
+    CAMERA_WORDS(g_CameraAngleZ).high = 0;
+    g_variable5532B0 = 0;
 }
+#undef CAMERA_WORDS
+#undef COPY_CONFIG_DOUBLE
+#undef RACE_CONFIG_SOURCE
+#undef RACE_CONFIG
 
 /* The geometry stride and count follow the Windows skid-mark producer. */
 typedef char RaceSkidGeometryStride[(sizeof(RaceSkidGeometryRecord) == 0xc4) ? 1 : -1];

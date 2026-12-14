@@ -30,6 +30,18 @@ class Contract:
 
 # A review selects a known contract. Only the registry supplies executable paths.
 CONTRACTS = {
+    'race-engine-sound-init-v1': Contract(
+        0x1F9B0, '_sub_0041F9B0', 'tests/race_engine_audio/run_sound.py',
+        ('tests/race_engine_audio/engine.py', 'tests/race_engine_audio/caller.c',
+         'tests/font_scan/contract.py', 'tests/table_init/contract.py',
+         'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/race-engine-sound-init-contract'), 43),
+    'race-vehicle-config-v1': Contract(
+        0x1E740, '_Race_InitVehicleConfigs', 'tests/race_camera_setup/run_config.py',
+        ('tests/race_camera_setup/camera.py', 'tests/race_camera_setup/caller.c',
+         'tests/table_init/contract.py',
+         'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/race-vehicle-config-contract'), 44),
     'input-keyboard-vehicle-v1': Contract(
         0x21BC0, '_sub_00421BC0', 'tests/keyboard_vehicle/run_vehicle.py',
         ('tests/keyboard_vehicle/controls.py', 'tests/keyboard_vehicle/caller.c',

@@ -53,3 +53,31 @@ supersedes the corresponding differing schedules and earlier private names/offse
 It recovers the complete64-byte original configuration numeric view, including
 25600.0 and other cells without direct reads. All earlier identities, other game
 data and old assertions/guards remain. Earlier measurements are historical.
+
+## Stage two in the C port
+
+[Race_LoadStage2](../../decomp/src/race.c) sets up the camera records
+between the 46 and 52 percent progress calls, before loading sound.
+The height at offset zero is the racer's Y coordinate plus 1400.
+The camera at offsets 120, 128 and 136 starts 200 units behind the racer
+in the XZ plane for ordinary headings, at the racer's unadjusted height. X uses cosine and Z
+uses sine of the heading at racer offset 248. The signed distance at
+offset 84 starts at 400 and the scale is −0.5. For the out-of-range heading 1e25 the x87 operations leave the operand
+unchanged and the offsets use that operand directly. The copies of heading
+and angle preserve their raw bits, including NaN payloads.
+
+The global camera resets separately to (25600, 0, 25600) with zero angles.
+Even a nonpositive count resets it after a successful allocation. A null
+allocation still charges the counter before the fatal call. A simulated
+return from that handler tests a fresh read of the count and configuration
+pointer. It does not establish recovery in the game.
+
+The [comparison](../../tests/race_camera_setup/camera.py) checks the original
+stage caller with controlled sibling calls, masked x87 precision and rounding
+modes, extreme headings, allocation changes, short loops and fault prefixes.
+The [native probe](../../tests/race_camera_setup/caller.c) links the stage
+caller and tests two records directly with the production pool. Changing
+the starting distance to 401 must fail both checks. The
+[review](../../tracking/behavior/0x1e740.json) covers this setup only.
+Unmasked floating-point exceptions, concurrent changes during a record
+copy and camera updates during play are outside these checks.

@@ -1,0 +1,41 @@
+{
+  "rva": 129456,
+  "symbol": "sub_0041F9B0",
+  "owner": "decomp/src/race_sound_init.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "race-engine-sound-init-v1",
+  "scope": "Compare both setting reads before the channel store, low-word voice publication, config padding, diagnostics and exits, bank and curve paths, ordered copies, live player and racer pointer changes, volume wrapping, coordinate conversion, voice arguments and handles. Raise latency to eleven. Exercise real double initialization rejection in the native caller. Paired Wine runs through the real stage-two caller on Moosejaw Falls (build/game-stage-two/review-75cb150999664fdcb5b37f31765aeb66, original 1aed26e1a04240678d780be7d868e7d3 and candidate e9c45530b4c94793baa1743f950b0571) matched the 12-byte configuration, all 24 voice handles and 4,800 engine curve bytes, also verified against the car files on disc.",
+  "assumptions": [
+    "Pinned VC4.2 x86 cdecl with 32-bit little-endian pointers and clear direction flag.",
+    "Readable 800-byte engine data, valid directory records, paths below the buffer limit and masked x87 modes. Service calls are modeled except for the locked integer conversion. The native fixture links the loader and enters the initializer directly."
+  ],
+  "exclusions": [
+    "Unbounded strings, malformed or short files, unmasked exceptions, actual device setup, audio mixing, arbitrary racing updates or callback reentry."
+  ],
+  "fixtures": {
+    "tests/race_engine_audio/run_sound.py": "1bae98db78bfb306d00d3471038ea471ca023204dc67122e5bff0823485bf414",
+    "tests/race_engine_audio/engine.py": "108c8a0b40e9c76249486b9ec60f034d53b8b2938cf3c875bf725cfbe744b04d",
+    "tests/race_engine_audio/caller.c": "0d7e8bfb2783a882e25e5897efd21edbec38e991f9b1d2330fd780a1347422d8",
+    "tests/font_scan/contract.py": "cbf095437b152f8ff33f0a735545b43c35afc7266c56aa34692858ef423128f4",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
+  },
+  "review": {
+    "commit": "39cec1cff3ff238c55e5e789d7f4d17619e1e439",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-stage-two-camera-sound/reviewed",
+    "result": "build/race-engine-sound-init-contract/3f25a27446ef4de6a95ce6b696003857/result.json",
+    "result_sha256": "e326a716e7114694daada348484e17faf7815216f8c70b5044535137a91bf90d",
+    "owner_sha256": "58cb8b77dc5c3f1ea249248a5346aa53c527f71a71845977a291e719454b421a",
+    "link_report_sha256": "76f305a12e0635f55f90fe2450535ea7eeaa495af30151b6e3ed01b029536bb6",
+    "cases_sha256": "18087a2debe01b56dc425172cccd38b5792dff214db70c102a065307b23a8c9b",
+    "cases": 51,
+    "mutation_detections": 51,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 43
+    }
+  }
+}

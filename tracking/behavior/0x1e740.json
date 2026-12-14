@@ -1,0 +1,40 @@
+{
+  "rva": 124736,
+  "symbol": "Race_InitVehicleConfigs",
+  "owner": "decomp/src/race.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "race-vehicle-config-v1",
+  "scope": "Compare stage-two camera records and view reset, shared reads and writes, allocator changes to live counts, fatal and missing-racer prefixes, raw heading copies and the first camera offset under twelve masked x87 modes. Raise the signed distance from 400 to 401. Test the original caller with controlled siblings and a native two-racer pool fixture. Paired Wine runs through the real stage-two caller on Moosejaw Falls (build/game-stage-two/review-75cb150999664fdcb5b37f31765aeb66, original 1aed26e1a04240678d780be7d868e7d3 and candidate e9c45530b4c94793baa1743f950b0571) matched all six 200-byte camera records before play.",
+  "assumptions": [
+    "Pinned VC4.2 x86 cdecl with 32-bit little-endian pointers and clear direction flag.",
+    "The allocator and fatal service are controlled in the comparison, including a hypothetical return. The native pool and initializer run directly with the linked loader call checked separately."
+  ],
+  "exclusions": [
+    "Unmasked exceptions, recovery from allocation faults, arbitrary concurrent aliases or malformed records, later chase-camera motion."
+  ],
+  "fixtures": {
+    "tests/race_camera_setup/run_config.py": "3f5672542e379192afb40b2b7f55793ab76887069408118e86e6bf02c04819df",
+    "tests/race_camera_setup/camera.py": "628cc7b7c7639beccf6e5f955678ab82b87ce4e4658c8272fc8a177d4cd9c8c9",
+    "tests/race_camera_setup/caller.c": "7aefc9949a415a5e0779801704abf525e2cdba5a56c156e3b27fd226887cf777",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
+  },
+  "review": {
+    "commit": "39cec1cff3ff238c55e5e789d7f4d17619e1e439",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-stage-two-camera-sound/reviewed",
+    "result": "build/race-vehicle-config-contract/e19099a87bf643e7ac63a3ba4c6bba10/result.json",
+    "result_sha256": "ed0d475775e877aeaf1cea4545f262c765d8d9d6c429da50042cb9561a16440c",
+    "owner_sha256": "c63f393683b684efd9297ac6c87a6bd953b2553ed611abb209541cf2dec2837a",
+    "link_report_sha256": "76f305a12e0635f55f90fe2450535ea7eeaa495af30151b6e3ed01b029536bb6",
+    "cases_sha256": "c44c1fefb5e4148db987ee0f65fd9cc467d9784421038221cf14b0ae21732080",
+    "cases": 109,
+    "mutation_detections": 104,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 44
+    }
+  }
+}

@@ -69,3 +69,30 @@ The production linker should resolve the previously missing sub_0041F9B0 definit
 remaining game/CRT definitions, full executable layout and two reproducible native
 builds are still unfinished. Relocation-aware function matches do not establish
 whole-executable equality.
+
+## C port review of the stage-two sound setup
+
+The [initializer](../../decomp/src/race_sound_init.c) samples both settings
+before it publishes the channel count. The previous C build published
+channels before reading the voice limit. In the
+[controlled settings case](../../tests/race_engine_audio/engine.py), changing
+the limit to 9 at the channel store made that build use 9. The original
+kept the earlier low word, −2, and left the reserved upper word alone.
+The C implementation now keeps explicit volatile snapshots. This test
+demonstrates an ordering difference under interference. It does not
+establish that the game normally changes its settings during that store.
+
+The same comparison covers initialization and load errors, directory
+selection, interleaved engine curve copies, wrapped volume, all nine
+spatial arguments and pointer changes during voice creation. It records
+the order of shared accesses between calls and checks state at the end.
+The [native probe](../../tests/race_engine_audio/caller.c) forces the real
+sound initializer to reject a second initialization and inspects the
+published configuration during normal exit. Changing latency from 10 to
+11 must fail both checks.
+
+The [review](../../tracking/behavior/0x1f9b0.json) uses the pinned conversion
+routine. Formatting, logging, file, allocation and audio services are
+controlled boundaries in the comparison. It assumes valid directory
+records, paths fitting the buffer and 800 readable bytes on successful
+curve loads. It does not verify mixing quality or physical device output.

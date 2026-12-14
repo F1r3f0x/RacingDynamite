@@ -16,7 +16,7 @@ extern volatile SoundInitConfig g_raceSoundInit5530D0; /* VA005530D0. */
 extern volatile int32_t g_raceOptionalVoice603AD8; /* VA00603AD8. */
 #include "race_asset_paths.h"
 
-/* Observed fields only; this does not declare the full0x484c-byte racer ABI. */
+/* Observed fields only; this does not declare the full 0x484c-byte racer ABI. */
 #pragma pack(push, 1)
 typedef struct RaceSoundRacerView {
     uint8_t opaque_000[0x48];
@@ -47,13 +47,15 @@ typedef char SoundSurface978[(offsetof(RaceSoundRacerView, surface_voices) == 0x
 void sub_0041F9B0(void)
 {
     char path[100];
-    int32_t channels, voices, index, car, result, x, z;
+    volatile int32_t channels, voices;
+    int32_t index, car, result, x, z;
     uint32_t player_offset, racer_offset, byte;
     volatile uint8_t *curves;
     uint8_t value;
     float source_x, source_z;
     volatile RaceSoundRacerView *racer;
 
+    /* Sample both settings before publishing either config field. */
     channels = g_raceSetting527F20;
     voices = g_raceSetting54F958;
     g_raceSoundInit5530D0.channels = channels;
@@ -68,6 +70,9 @@ void sub_0041F9B0(void)
     LOAD_BANK("%sSOUND\\BOOST", g_raceGeneralAssetDirectory, 0, 3);
     LOAD_BANK("%sSOUND\\DIV", g_raceGeneralAssetDirectory, 0, 4);
     LOAD_BANK("LEVELS\\%sSOUND", g_variable553790, 1, 0);
+
+    /* The car choice can change during the group load. Read it again
+     * before constructing the curve path. */
     index = 0;
     player_offset = racer_offset = 0;
     while (index < *(volatile int32_t *)&g_NumRacers) {
@@ -97,6 +102,9 @@ void sub_0041F9B0(void)
     }
     Audio_InitSoundRequest((SoundRequest *)(void *)&g_raceSpatialSoundRequest);
     Audio_SetMasterVolume((int32_t)((uint32_t)g_raceSetting601668 * 655u));
+
+    /* Engine handles use the pre-call racer. Surface handles use the
+     * live racer pointer after each sound request. */
     index = 0;
     racer_offset = 0;
     while (index < *(volatile int32_t *)&g_NumRacers) {
@@ -116,10 +124,10 @@ void sub_0041F9B0(void)
         racer->engine_voices[1] = result;
         result = Race_PlaySpatialSound(0, 0, 0, -1, 0, 5000, 0, 0.0f, 0.0f);
         SOUND_RACER(racer_offset)->surface_voices[0] = result;
+        result = Race_PlaySpatialSound(0, 0, 1, -1, 0, 5000, 0, 0.0f, 0.0f);
+        SOUND_RACER(racer_offset)->surface_voices[1] = result;
         racer_offset += 0x484cu;
         ++index;
-        result = Race_PlaySpatialSound(0, 0, 1, -1, 0, 5000, 0, 0.0f, 0.0f);
-        SOUND_RACER(racer_offset - 0x484cu)->surface_voices[1] = result;
     }
     if (g_raceOrderingModeFlag553068 == 1) {
         g_raceOptionalVoice603AD8 = Race_PlaySpatialSound(0, 4, 4, -1, 0x5000, 22000, 0, 5000.0f, 5000.0f);
