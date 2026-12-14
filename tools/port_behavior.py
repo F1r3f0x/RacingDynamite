@@ -30,6 +30,12 @@ class Contract:
 
 # A review selects a known contract. Only the registry supplies executable paths.
 CONTRACTS = {
+    'lightmap-modulate-v1': Contract(
+        0x64C00, '_Math3d_ModulateTextureLightmap', 'tests/lightmap_modulate/run.py',
+        ('tests/lightmap_modulate/contract.py', 'tests/lightmap_rgb/caller.c',
+         'tests/font_scan/contract.py', 'tests/table_init/contract.py',
+         'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/lightmap-modulate-contract'), 46),
     'lightmap-clear-v1': Contract(
         0x64FF0, '_Math3d_ClearRGB', 'tests/lightmap_rgb/run_clear.py',
         ('tests/lightmap_rgb/contract.py', 'tests/lightmap_rgb/caller.c',

@@ -1,0 +1,42 @@
+{
+  "rva": 412672,
+  "symbol": "Math3d_ModulateTextureLightmap",
+  "owner": "decomp/src/math3d.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "lightmap-modulate-v1",
+  "scope": "Reproduce six texture conversions, signed step and start wrapping, sample order, transient clamp writes and advancing destination argument. Check selected memory and division faults, a bounded zero-period stall, x87 state on return and the native unlit baker.",
+  "assumptions": [
+    "Pinned VC4.2 x86 cdecl with 32-bit addresses, little-endian words and the direction flag clear.",
+    "Masked x87 exceptions with the default locked LIBC conversion helper. Byte-addressed rows in 32-bit memory. The native lightmap baker uses an unlit six-unit triangle, named default material, fallback texture and controlled palette and cube."
+  ],
+  "exclusions": [
+    "Concurrent updates, aliases into private stack storage and arbitrary unmapped inputs or exception recovery.",
+    "Exact fault registers, arbitrary malformed periods, unmasked x87 exceptions and general scene rendering."
+  ],
+  "fixtures": {
+    "tests/lightmap_modulate/run.py": "5bee4d2a9c48af3063cc27bf9ed4274ade2bc38e44ebb430c382177a87e8dba9",
+    "tests/lightmap_modulate/contract.py": "fabf93be9ef6bbafd7c0d6508aee9c4cb286bb86b3d5069227b0198d33695663",
+    "tests/lightmap_rgb/caller.c": "77662cf5378b76925e59d44a7b732bc4e17df943210278545fc9e74a509159ea",
+    "tests/font_scan/contract.py": "cbf095437b152f8ff33f0a735545b43c35afc7266c56aa34692858ef423128f4",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
+  },
+  "review": {
+    "commit": "f263a0873d1bfcd7c4db728030b3a000a308f0de",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-lightmap-modulate/reviewed",
+    "result": "build/lightmap-modulate-contract/ba356f95338e4ec18297d7f201208453/result.json",
+    "result_sha256": "982dcd7f8142374c6da8006e2ccf981032c7a5399b56df956ca85f74acba77d1",
+    "owner_sha256": "b4dc01895f6a8701e0b95fa90428556171f0d1afbd6c60e2f98853c6b2384f18",
+    "link_report_sha256": "9320cc9128d79cfe05a8f69f90c52e490d0d5125adce1d08848d909cf2bdd2e0",
+    "cases_sha256": "fef640e6d301826048dde8851062a5f0d2fbcd1c983ac75b8a41bef439c6ca9e",
+    "cases": 83,
+    "mutation_detections": 69,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 46
+    }
+  }
+}

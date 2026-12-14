@@ -1,5 +1,33 @@
 # Windows 3D Math / Texture & Lightmap Modulation: Binary Analysis and Reconstruction Contract
 
+## Behavioral review
+
+The [C implementation](../../decomp/src/math3d.c) preserves a distinction
+between the two input pitches. Texture pitch counts RGB pixels and lightmap
+stride counts bytes. The [baker](../../decomp/src/graphics_resources.c)
+passes 256 and 768 respectively. It clears the lightmap, optionally adds
+lights, expands the palette, modulates and finally quantizes the result.
+The first six arguments are unused. Lightmap origins are already fixed
+point. The function shifts only the endpoints by 16 before subtraction.
+
+Scaling a UV difference by the texture dimension before dividing by the
+destination dimension matters. With unit vertical UV span and both heights
+equal to three, rounding toward zero gives a vertical step of 65,536.
+Dividing first can produce 65,535 and sample the previous row. An exact
+period survives wrapping. Saturated white publishes 252 and then 255 in
+each channel. The descriptor can overlap the output because the routine
+caches its pitch and pixel pointer before entering the pixel loop.
+
+The [comparison](../../tests/lightmap_modulate/contract.py) tracks all six
+conversion results on normal returns, ordered reads and writes, argument
+slots, x87 control and stack balance. It checks signed pitches, overlap,
+selected faults, division exceptions, and a zero-period stall bounded to
+4,096 instructions. The [native caller](../../tests/lightmap_rgb/caller.c)
+bakes one unlit triangle with a fallback texture and checks RGB (22, 12, 9)
+and the indexed image. The [review](../../tracking/behavior/0x64c00.json)
+excludes exception recovery, arbitrary invalid periods, exact intermediate
+register state and final scene rendering.
+
 ## Target Routine Overview
 
 - **Binary**: Authentic Windows `Ignition/Ignition/IGN_WIN.EXE` (SHA-256 `7665e4e736bfd6c90790cedbb27e2de7e98a167374eb77933533c54ef0dc8782`, Image Base `0x00400000`).
@@ -25,8 +53,8 @@
 | `lightmap_src` | `const uint8_t *` | `[ESP + 0x1C]` | Pointer to 24-bit RGB source lightmap buffer |
 | `lightmap_u0` | `int32_t` | `[ESP + 0x20]` | Initial lightmap U coordinate in 16.16 fixed point |
 | `lightmap_v0` | `int32_t` | `[ESP + 0x24]` | Initial lightmap V coordinate in 16.16 fixed point |
-| `lightmap_u1` | `int32_t` | `[ESP + 0x28]` | Ending lightmap U coordinate in 16.16 fixed point |
-| `lightmap_v1` | `int32_t` | `[ESP + 0x2C]` | Ending lightmap V coordinate in 16.16 fixed point |
+| `lightmap_u1` | `int32_t` | `[ESP + 0x28]` | Ending lightmap U coordinate in whole pixels |
+| `lightmap_v1` | `int32_t` | `[ESP + 0x2C]` | Ending lightmap V coordinate in whole pixels |
 | `lightmap_stride` | `int32_t` | `[ESP + 0x30]` | Lightmap buffer byte pitch (typically 768 / `0x300`) |
 | `dst` | `uint8_t *` | `[ESP + 0x34]` | Pointer to 24-bit RGB destination modulated buffer |
 | `width` | `int32_t` | `[ESP + 0x38]` | Modulated rectangle width in pixels |
@@ -94,12 +122,12 @@ typedef struct TextureSurface {
    - Advances destination buffer by `dst_stride`.
 
 4. **Integration Role**:
-   Called at RVA `0x647A9` inside master baking routine `0x63CD0` immediately after `Math3d_ApplyLight` (RVA `0x655F0`). Once modulated, the 24-bit RGB buffer is passed to `Math3d_QuantizeRGBToPalette` (RVA `0x64B80`) to produce the final 8-bit texture surface.
+   Called at RVA `0x647A9` inside master baking routine `0x63CD0` after `Math3d_ExpandPaletteToRGB` (RVA `0x65030`). Once modulated, the 24-bit RGB buffer is passed to `Math3d_QuantizeRGBToPalette` (RVA `0x64B80`) to produce the final 8-bit texture surface.
 
 
-## Complete source comparison and assembly exception
+## Historical assembly comparison
 
-The current complete `math3d.c` translation unit reproduces the entire 996-byte,
+The former `math3d.c` assembly version reproduced the entire 996-byte,
 271-instruction extent at RVA `0x64C00` using named x86/x87 assembly operations.
 The sole authenticated caller is VA `0x4647A9`; its 18 arguments and 72-byte
 caller cleanup are retained, including six unused legacy arguments. The real
