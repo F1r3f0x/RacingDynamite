@@ -1,0 +1,41 @@
+{
+  "rva": 68336,
+  "symbol": "Menu_DrawPageWidgets",
+  "owner": "decomp/src/menu.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "menu-page-draw-v1",
+  "scope": "Walk live menu items and compare ordered draws, selection and handle reloads, editor labels, cursor writes and signed division fault. Check native numeric overlays through the background renderer.",
+  "assumptions": [
+    "Pinned VC4.2 x86 cdecl with 32-bit addresses, little-endian words and the direction flag clear.",
+    "No arguments, signed 32-bit result. Controlled draw services observe only consumed label fields. Native background uses a saved empty page, disabled audio and observed sprite operations."
+  ],
+  "exclusions": [
+    "Private stack aliases, concurrency, general malformed files and exception recovery.",
+    "Arbitrary out-of-range indices, full font rendering, interactive editing and all page configurations."
+  ],
+  "fixtures": {
+    "tests/menu_page_draw/run.py": "04c00164c3f461ea5a1234454aef602523da6fc38fa08d988b644d2e0d6edcce",
+    "tests/menu_page_draw/contract.py": "58e56b98e3dd3adacae029aa2b5bc3d4dd01be3927ca96a0be34d8b78f1b4130",
+    "tests/menu_page_draw/caller.c": "67265bc2c2f60c9545a2ea51838c0d8a3741b4568d21ae4c640e8ac0c0ca2081",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
+  },
+  "review": {
+    "commit": "14aa5f0d390602aa573b81b08ebbf8f9c76aeff7",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-menu-page-draw/reviewed",
+    "result": "build/menu-page-draw-contract/05847606728a48288528f18d91f123a3/result.json",
+    "result_sha256": "1409ad64786ab0f42b6f40cb7ce0c86e2551ad551968d70e3d15e6fb5e12abfa",
+    "owner_sha256": "b43b0e484aa7a3e5ad136873126575f14afb7e0cf52e516ea62bee0d4014a325",
+    "link_report_sha256": "02de69a5cfe857c1a50bc73bc180ae2a6578aeeb565fb4ee352be9b372d64cf7",
+    "cases_sha256": "cd9de3170bd12060973a3839d8d5eeef807b990088398c012211097fc967bf9b",
+    "cases": 87,
+    "mutation_detections": 19,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 41
+    }
+  }
+}

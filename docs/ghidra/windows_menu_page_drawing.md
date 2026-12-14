@@ -17,8 +17,7 @@ runtime, page/item/visual layouts and two sprite handles per item.
 The original live parent RVA `0xB820` calls it at VA `0x0040BBE5`.
 All six localized page-table variants use frame callback RVA `0x9FB0`, which
 calls that parent. These six tables are not six display resolutions. The
-parent/frame callbacks remain pending; this increment does not claim that
-production startup reaches the new drawing routine yet.
+background caller is exercised in the behavioral review below.
 
 The existing child `Menu_DrawWidgetElement`, RVA `0x11960` / VA `0x00411960`,
 is 419 bytes, SHA-256
@@ -60,7 +59,24 @@ preserve all original bytes, padding, duplicate pointers and unusual labels.
 The verifier checks both complete pools and all 256 relocated pointer offsets.
 These are menu-owned data, not pointers into the original executable at runtime.
 
-## Validation and limits
+## Behavioral review
+
+The [page tests](../../tests/menu_page_draw/contract.py) compare the ordered
+shared reads, writes and draw arguments with the Windows routine. Replacing
+the primary handle during a draw changes the following numeric overlay.
+Selecting an item during that draw can activate its editor immediately,
+while the label still uses the unselected font. At length 255 the visible
+cursor fills the last editor byte and the terminator overwrites the next
+byte. The comparison also checks the signed division fault described above.
+
+The [native background caller](../../tests/menu_page_draw/caller.c) draws a
+numeric item through the real element routine with observed sprite callbacks.
+Changing the overlay offset from two slots to one loses the second draw.
+The [review record](../../tracking/behavior/0x10af0.json) covers this path
+and controlled editor cases. It does not establish full font rendering,
+interactive editing or recovery from invalid indices.
+
+## Historical validation and limits
 
 `uv run python tools/verify_menu_page_drawing.py --record` compiles the complete
 production menu and CRT-policy modules with C89 checks. It executes actual

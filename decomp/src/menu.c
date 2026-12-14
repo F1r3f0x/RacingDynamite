@@ -7838,201 +7838,95 @@ unsigned char * volatile g_menuKeyNames[256] = {
 };
 
 
-/*
- * @original Menu_DrawPageWidgets (IGN_WIN.EXE @ 0x00410AF0, original source unknown)
- * @fidelity EXACT
- */
-/* Preserve the per-item page reloads and signed editor cursor timing. */
-__declspec(naked)
+/* @original Menu_DrawPageWidgets (IGN_WIN.EXE @ 0x00410AF0) */
 int32_t Menu_DrawPageWidgets(void)
 {
-    __asm {
-        sub esp, 0x20
-        mov eax, dword ptr [g_menuPageRuntime + 0x2d0]
-        push ebx
-        mov ecx, dword ptr [eax + 0xc]
-        push esi
-        push edi
-        push ebp
-        xor edi, edi
-        cmp ecx, edi
-        jle finished
-        mov ebx, offset g_menuVehicleSpriteTable
-        xor esi, esi
-    draw_item:
-        xor eax, eax
-        mov ecx, dword ptr [g_menuPageRuntime + 0x104]
-        cmp edi, ecx
-        sete al
-        mov ebp, eax
-        mov dword ptr [esp + 0x14], eax
-        xor ebp, 1
-        mov eax, dword ptr [g_menuPageRuntime + 0x2d0]
-        mov eax, dword ptr [eax + 0x10]
-        add eax, esi
-        cmp word ptr [eax + 0x1a], 0
-        jne short primary_visual
-        add ebp, 2
-        mov ecx, dword ptr [eax]
-        test ecx, ecx
-        je short primary_visual
-        mov ecx, dword ptr [eax + 8]
-        mov edx, dword ptr [eax + 4]
-        sub ecx, edx
-        lea ebp, [ebp + ecx*2 + 2]
-    primary_visual:
-        mov ecx, dword ptr [eax + 0xc]
-        test ecx, ecx
-        je short numeric_visual
-        mov eax, dword ptr [ebx]
-        lea edx, [ebp + ebp*2]
-        push eax
-        lea ecx, [ecx + edx*8]
-        push ecx
-        call Menu_DrawWidgetElement
-        add esp, 8
-    numeric_visual:
-        mov eax, dword ptr [g_menuPageRuntime + 0x2d0]
-        mov ecx, dword ptr [eax + 0x10]
-        add ecx, esi
-        mov eax, dword ptr [ecx]
-        test eax, eax
-        je short check_editor
-        mov eax, dword ptr [eax]
-        mov edx, dword ptr [ecx + 4]
-        sub eax, edx
-        mov ecx, dword ptr [ecx + 0xc]
-        test ecx, ecx
-        je short check_editor
-        mov edx, dword ptr [ebx]
-        lea eax, [ebp + eax*2]
-        push edx
-        lea ebp, [eax + eax*2]
-        lea eax, [ecx + ebp*8]
-        add eax, 0x30
-        push eax
-        call Menu_DrawWidgetElement
-        add esp, 8
-    check_editor:
-        mov ecx, dword ptr [g_menuPageRuntime + 0x2d0]
-        mov eax, dword ptr [ecx + 0x10]
-        add ecx, 0x10
-        mov edx, dword ptr [eax + esi + 0x16]
-        test edx, edx
-        je advance_item
-        mov dword ptr [esp + 0x18], 0
-        mov eax, dword ptr [ecx]
-        mov eax, dword ptr [eax + esi + 0x16]
-        cmp word ptr [eax + 0x14], 3
-        jne short take_editor_text
-        cmp word ptr [g_menuVehicleState4c4e58], 0
-        je short decode_key_name
-        mov edx, dword ptr [g_menuPageRuntime + 0x104]
-        cmp edi, edx
-        je short take_editor_text
-    decode_key_name:
-        mov edx, dword ptr [eax + 4]
-        xor eax, eax
-        mov al, byte ptr [edx]
-        mov edx, dword ptr [g_menuKeyNames + eax*4]
-        mov dword ptr [esp + 0x26], edx
-        jmp short check_selection
-    take_editor_text:
-        mov eax, dword ptr [eax + 4]
-        mov dword ptr [esp + 0x26], eax
-    check_selection:
-        mov eax, dword ptr [g_menuPageRuntime + 0x104]
-        cmp edi, eax
-        jne position_text
-        cmp word ptr [g_menuVehicleState4c4e58], 0
-        je short load_cursor
-        mov eax, dword ptr [ebx + 4]
-        mov ecx, dword ptr [ecx]
-        push eax
-        mov edx, dword ptr [ecx + esi + 0x16]
-        mov eax, dword ptr [edx]
-        push eax
-        call Menu_DrawWidgetElement
-        mov dword ptr [esp + 0x2e], offset g_menuPageRuntime
-        add esp, 8
-    load_cursor:
-        mov eax, dword ptr [g_menuPageRuntime + 0x2d0]
-        mov edx, dword ptr [eax + 0x10]
-        mov ecx, dword ptr [edx + esi + 0x16]
-        mov bp, word ptr [ecx + 0x12]
-        test bp, bp
-        jne short time_cursor
-        mov al, byte ptr [ecx + 0x11]
-        mov ecx, dword ptr [g_menuPageRuntime + 0x174]
-        mov byte ptr [g_menuPageRuntime + ecx], al
-        mov byte ptr [g_menuPageRuntime + 0x1 + ecx], 0
-        jmp short position_text
-    time_cursor:
-        movsx eax, bp
-        mov dword ptr [esp + 0x10], eax
-        mov eax, dword ptr [g_nativeLastFrameTime]
-        cdq
-        idiv dword ptr [esp + 0x10]
-        movsx eax, bp
-        mov dword ptr [esp + 0x10], edx
-        cdq
-        sub eax, edx
-        mov ebp, dword ptr [esp + 0x10]
-        sar eax, 1
-        movsx edx, ax
-        cmp ebp, edx
-        jge short hide_cursor
-        mov al, byte ptr [ecx + 0x11]
-        mov ecx, dword ptr [g_menuPageRuntime + 0x174]
-        mov byte ptr [g_menuPageRuntime + ecx], al
-        mov byte ptr [g_menuPageRuntime + 0x1 + ecx], 0
-        jmp short position_text
-    hide_cursor:
-        mov eax, dword ptr [g_menuPageRuntime + 0x174]
-        mov byte ptr [g_menuPageRuntime + eax], 0
-    position_text:
-        mov ecx, dword ptr [g_menuPageRuntime + 0x2d0]
-        mov eax, dword ptr [ecx + 0x10]
-        add ecx, 0x10
-        mov edx, dword ptr [eax + esi + 0x16]
-        mov bp, word ptr [edx + 8]
-        mov word ptr [esp + 0x2a], bp
-        mov eax, dword ptr [ecx]
-        mov edx, dword ptr [eax + esi + 0x16]
-        mov eax, dword ptr [esp + 0x14]
-        mov bp, word ptr [edx + 0xa]
-        test eax, eax
-        mov word ptr [esp + 0x2c], bp
-        mov eax, dword ptr [ecx]
-        mov ecx, dword ptr [eax + esi + 0x16]
-        je short use_alternate_font
-        mov dx, word ptr [ecx + 0xc]
-        jmp short draw_editor_text
-    use_alternate_font:
-        mov dx, word ptr [ecx + 0xe]
-    draw_editor_text:
-        mov word ptr [esp + 0x2e], dx
-        push 0
-        lea eax, [esp + 0x1c]
-        push eax
-        call Menu_DrawWidgetElement
-        add esp, 8
-    advance_item:
-        inc edi
-        mov eax, dword ptr [g_menuPageRuntime + 0x2d0]
-        add ebx, 8
-        add esi, 0x1c
-        cmp dword ptr [eax + 0xc], edi
-        jg draw_item
-    finished:
-        mov eax, 1
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, 0x20
-        ret
+    int32_t i;
+    MenuWidgetVisual label;
+
+    for (i = 0; i < PAGE()->count; ++i) {
+        volatile int32_t selected = (uint32_t)i == STATE.selected_item;
+        uint32_t slot = (uint32_t)selected ^ 1u;
+        volatile MenuTransitionItem *item = ITEM(PAGE()->items, i);
+        volatile MenuTransitionPageRecord *page;
+        volatile MenuTransitionEditor *editor;
+        uint32_t visuals, value;
+
+        if (!item->enabled) {
+            slot += 2u;
+            if (item->value) {
+                volatile uint32_t maximum = (uint32_t)item->maximum;
+                slot += 2u * (maximum - (uint32_t)item->minimum) + 2u;
+            }
+        }
+        visuals = item->visuals;
+        if (visuals)
+            Menu_DrawWidgetElement((const void *)(visuals + slot * sizeof(MenuWidgetVisual)),
+                (GfxSpriteHandle *)g_menuVehicleSpriteTable[i][0]);
+
+        /* Numeric overlays reuse the primary handle. Only the editor
+         * picture takes the second handle from the pair. */
+        item = ITEM(PAGE()->items, i);
+        value = item->value;
+        if (value) {
+            volatile uint32_t current = *(volatile uint32_t *)value;
+            volatile uint32_t distance = current - (uint32_t)item->minimum;
+            visuals = item->visuals;
+            if (visuals) {
+                uint32_t overlay = slot + 2u * distance + 2u;
+                Menu_DrawWidgetElement((const void *)(visuals + overlay * sizeof(MenuWidgetVisual)),
+                    (GfxSpriteHandle *)g_menuVehicleSpriteTable[i][0]);
+            }
+        }
+
+        page = PAGE();
+        if (!ITEM(page->items, i)->editor)
+            continue;
+        label.picture = 0;
+        editor = (volatile MenuTransitionEditor *)ITEM(page->items, i)->editor;
+        if (editor->mode == 3 && (!g_menuVehicleState4c4e58 || STATE.selected_item != (uint32_t)i)) {
+            uint8_t key = *(volatile uint8_t *)editor->text;
+            label.text = (uint32_t)g_menuKeyNames[key];
+        } else {
+            label.text = editor->text;
+        }
+
+        /* Selection may have changed since the primary draw. The font
+         * still uses the selection captured at the start of this item. */
+        if (STATE.selected_item == (uint32_t)i) {
+            int32_t period;
+            /* The buffer starts at offset zero. Its terminator can spill
+             * into the next runtime field when the length is 255. */
+            volatile char *buffer = (volatile char *)&STATE;
+            uint32_t length;
+            if (g_menuVehicleState4c4e58) {
+                volatile uint32_t handle = g_menuVehicleSpriteTable[i][1];
+                editor = (volatile MenuTransitionEditor *)ITEM(page->items, i)->editor;
+                Menu_DrawWidgetElement((const void *)editor->visual, (GfxSpriteHandle *)handle);
+                label.text = (uint32_t)STATE.editor_text;
+            }
+            editor = (volatile MenuTransitionEditor *)ITEM(PAGE()->items, i)->editor;
+            period = editor->cursor_period;
+            if (!period || (int32_t)g_nativeLastFrameTime % period < period / 2) {
+                volatile uint8_t cursor = editor->cursor;
+                length = (uint32_t)STATE.editor_length;
+                buffer[length] = (char)cursor;
+                buffer[length + 1u] = 0;
+            } else {
+                buffer[STATE.editor_length] = 0;
+            }
+        }
+
+        page = PAGE();
+        editor = (volatile MenuTransitionEditor *)ITEM(page->items, i)->editor;
+        label.text_x = editor->text_x;
+        editor = (volatile MenuTransitionEditor *)ITEM(page->items, i)->editor;
+        label.text_y = editor->text_y;
+        editor = (volatile MenuTransitionEditor *)ITEM(page->items, i)->editor;
+        label.font = selected ? editor->selected_font : editor->unselected_font;
+        Menu_DrawWidgetElement(&label, 0);
     }
+    return 1;
 }
 
 #undef STATE
