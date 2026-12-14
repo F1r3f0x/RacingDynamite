@@ -14,6 +14,47 @@ At 256 voices the terminating zero overwrites the first score in the shared work
 
 [Audio_ProcessVoiceList](../../tracking/behavior/0x67180.json) counts list entries against the live voice limit. A stopped voice or one already at the end of its sample still takes a slot. A voice that plays uses the common buffer and clears its flag after mixing. Voices beyond the limit advance their [virtual cursor](audio-voice-cursor.md) without mixing. A single advance can consume several loops. The game subtracts the loop length and decrements the remaining count for each wrap, then stops the voice if its position reaches the sample length.
 
+## Playing voices
+
+The [public entry](../../tracking/behavior/0x65dd0.json) takes a voice,
+an output pointer, a signed sample count and the mixer binding. The
+[original call sites](../ghidra/windows_audio_voice_mixer.md#authenticated-complete-boundaries)
+pass these values to three private helpers in registers. All their callers
+are in [one C file](../../decomp/src/audio_voice_mixer.c). The C helpers take
+explicit arguments. The row returns the new source position and fraction
+in an `AudioMixRowCursor`. Existing outside callers still use the same
+four-argument cdecl entry. The old private register calls are incompatible
+with these helpers.
+
+The [kernel](../../tracking/behavior/0x68ee8.json) divides unsigned frequency
+by sample rate and drops four low bits of the fractional step. When the
+integer step is nonzero only its low four bits contribute to the divisor
+for the boundary calculation. For example, a step of 16 with zero fraction
+causes a divide error. The row still advances by the full integer step when
+mixing succeeds. A request that reaches the loop boundary exactly consumes
+one loop and rewinds the integer position even when no output remains.
+Reaching the sample end without loops clears the frequency.
+
+The [chunk](../../tracking/behavior/0x68fde.json) caps signed volume at
+65,535 without a lower clamp. It uses the low 32 bits of the product with
+master volume. The [row](../../tracking/behavior/0x69035.json) substitutes
+each source byte for the low eight bits of the resulting halfword index.
+Each pair adds as a single 32-bit quantity. A carry from the first sample
+therefore changes the second. The first source byte of the next pair is
+read before the current pair is written and the second byte afterwards.
+The odd tail adds just one word. Subtracting two from the count also
+admits a one-word tail for −2,147,483,648 and −2,147,483,647 after wraparound.
+
+The [comparison](../../tests/audio_voice/contract.py) starts each run at
+the public entry. It checks shared reads and writes, private arguments,
+cursor and loop changes, public stack and saved registers on return, and
+selected access and divide faults. It includes overlapping source, table,
+destination and scratch regions. The [native caller](../../tests/audio_mixer/caller.c)
+mixes through the real pool and voice list. Mutations suppress the request
+at three different stages or subtract the final pair. The tests exclude
+exception resumption, private fault registers, concurrent mixers, unbounded
+loops, device delivery and perceived sound quality.
+
 ## Converting to PCM
 
 [Audio_ConvertScratchToOutput](../../tracking/behavior/0x66150.json) snapshots the three pointers and combines the three clear flags into a source mask. The common source feeds both stereo channels. The buffer called `g_mixerRightBuffer` contributes to the **first** channel and `g_mixerSurroundBuffer` to the second. Mono sums all selected sources. The low 16 bits wrap, unsigned output flips bit 15 and 8-bit output keeps the high byte. Mono silence uses four-byte stores with a word or byte tail.

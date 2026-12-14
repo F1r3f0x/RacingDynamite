@@ -30,6 +30,26 @@ class Contract:
 
 # A review selects a known contract. Only the registry supplies executable paths.
 CONTRACTS = {
+    'audio-mix-buffer-v1': Contract(
+        0x65DD0, '_Audio_MixVoiceIntoBuffer', 'tests/audio_voice/run_buffer.py',
+        ('tests/audio_voice/contract.py', 'tests/audio_mixer/caller.c',
+         'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/audio-mix-buffer-contract'), 45),
+    'audio-mix-kernel-v1': Contract(
+        0x68EE8, '_Audio_MixVoiceKernel', 'tests/audio_voice/run_kernel.py',
+        ('tests/audio_voice/contract.py', 'tests/audio_mixer/caller.c',
+         'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/audio-mix-kernel-contract'), 45),
+    'audio-mix-chunk-v1': Contract(
+        0x68FDE, '_Audio_MixVoiceChunk', 'tests/audio_voice/run_chunk.py',
+        ('tests/audio_voice/contract.py', 'tests/audio_mixer/caller.c',
+         'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/audio-mix-chunk-contract'), 45),
+    'audio-mix-row-v1': Contract(
+        0x69035, '_Audio_MixSampleRow', 'tests/audio_voice/run_row.py',
+        ('tests/audio_voice/contract.py', 'tests/audio_mixer/caller.c',
+         'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/audio-mix-row-contract'), 46),
     'race-standings-v1': Contract(
         0x40C90, '_Race_RecalculateStandings', 'tests/race_standings/run.py',
         ('tests/race_standings/contract.py', 'tests/race_standings/caller.c',

@@ -1,5 +1,12 @@
 # Windows register voice mixer
 
+The [current C review](../ports/audio-mixer.md#playing-voices) supersedes the
+assembly requirement below. The three register interfaces describe the
+original calls. The rebuilt group uses typed C calls internally and keeps
+the four-argument public interface.
+
+## Historical compiler trials
+
 Owners: complete audio_voice_mixer.c for public65DD0+28 and contiguous private
 68EE8+246,68FDE+87,69035+190; existing audio.c for the investigated table66030+106.
 Target SHA2567665e4e736bfd6c90790cedbb27e2de7e98a167374eb77933533c54ef0dc8782.

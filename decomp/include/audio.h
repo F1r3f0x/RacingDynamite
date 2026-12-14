@@ -95,14 +95,9 @@ extern volatile AudioMixScratch g_mixerVoiceScratch; /* VA0x004BB06C..0x004BB08B
 #define g_mixerVolumeTable (g_mixerBinding.volume_table)
 #define g_mixerSampleRate (g_mixerBinding.sample_rate)
 #define g_mixerMasterVolume (g_mixerBinding.master_volume)
-/* Private assembly entries: the retained typed C declarations describe the
- * logical inputs/legacy cursor view, not a callable stack ABI. Only inline
- * assembler may call these symbols; the public wrapper is the C interface.
- * Kernel: ESI voice, EBX output, EAX count, EDI binding.
- * Chunk: ESI voice, EDI binding, EAX source; preserves all GP registers.
- * Row: ESI source, EDI output, EDX fraction, EBX half-table index, ECX count;
- * returns advanced ESI/EDX, clobbers EAX/EBX/ECX/EDI/EBP, reads no cursor.
- * Formal parameter names/types stay intact for existing analysis consumers. */
+/* The public mixer keeps its four cdecl arguments. Its three private
+ * helpers now use C calls within audio_voice_mixer.c. The row cursor
+ * carries the source and fractional position back to the chunk. */
 void Audio_MixVoiceKernel(volatile SoundVoice *voice, int16_t *output, int32_t count, const volatile AudioMixerBinding *binding);
 void Audio_MixVoiceChunk(volatile SoundVoice *voice, const volatile AudioMixerBinding *binding, uint8_t *source_data);
 void Audio_MixSampleRow(AudioMixRowCursor *cursor);

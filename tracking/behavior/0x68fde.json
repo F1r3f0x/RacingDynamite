@@ -1,0 +1,40 @@
+{
+  "rva": 430046,
+  "symbol": "Audio_MixVoiceChunk",
+  "owner": "decomp/src/audio_voice_mixer.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "audio-mix-chunk-v1",
+  "scope": "Compare source publication, signed upper volume clamp, wrapped gain, table and cursor setup, private row calls and live base reload before publishing the new integer and fractional position. Zero the row count as a control.",
+  "assumptions": [
+    "Pinned VC4.2 x86 cdecl with 32-bit little-endian pointers and clear direction flag.",
+    "Both callers are in the kernel and migrate together. C uses the existing 20-byte row cursor and preserves the public Win32 convention."
+  ],
+  "exclusions": [
+    "Independent register calls, private stack overlap, arbitrary changing data, fault recovery and audible output."
+  ],
+  "fixtures": {
+    "tests/audio_voice/run_chunk.py": "f9db3cb2b7ba4f5671053205fd4a593944199d9d1c47c44d3fd9fae4feb9226d",
+    "tests/audio_voice/contract.py": "11bb5ee31efdfedcc5016faaa670bac31170f0a544e6f080c718394b8643c8e4",
+    "tests/audio_mixer/caller.c": "22a2ce7ba3a3faa369e96540a563c32493918ed1a7405e180fc2856ce34c7570",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
+  },
+  "review": {
+    "commit": "cc4ca66a7c1736e79998dcc4a22c8a66309949db",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-audio-voice/reviewed",
+    "result": "build/audio-mix-chunk-contract/651f63d1693f4bc1b0a42c85d441cbac/result.json",
+    "result_sha256": "ea1f3e2a0b839d413d9a083c5a907659bc2a6c524fb7ecf46bd7863d2c709430",
+    "owner_sha256": "2d48dcfd935bc7d2e579c0639fa555d78f917b1f6230bd17f3c85afe99dfe81f",
+    "link_report_sha256": "2cb7fa4ff2dc3f28af0052ebbc498f9352324a100ada8f5defc5cd6f0ede65ea",
+    "cases_sha256": "ef494f8283aba585eb2289f87e2b5eaee1ca0640c4954ec17037cac98ca6446a",
+    "cases": 165,
+    "mutation_detections": 125,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 45
+    }
+  }
+}

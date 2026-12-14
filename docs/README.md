@@ -80,6 +80,7 @@ This guide covers the engine and asset formats of *Ignition* (1997). The port ta
 | [WAV samples, RVA `0x587D0`](ports/audio-wave.md) | RIFF chunk order, padding, sampler loops and cleanup. |
 | [PAT and XI samples, RVAs `0x582B0` and `0x584D0`](ports/audio-instruments.md) | Loop spans, signed conversion and delta decoding. |
 | [Raw samples and envelopes, RVAs `0x586A0` and `0x59580`](ports/audio-sample.md) | Descriptor-zero rejection, read and cleanup order, signed PCM differences and normalization. |
+| [Playing voices](ports/audio-mixer.md#playing-voices) | Fractional steps, loop boundaries, volume lookup and carries between packed samples. |
 | [Mixer tick, RVAs `0x660A0`, `0x66150`, `0x67180` and `0x67240`](ports/audio-mixer.md) | Scratch clearing, priority swaps, live and virtual voices, split output spans and repeated PCM passes. |
 | [Virtual voice cursor, RVA `0x65D90`](ports/audio-voice-cursor.md) | Fraction-first stores, wrapping integer carry, overlap and divide fault, and native virtual scheduling. |
 | [Race transparency table, RVA `0x2940`](ghidra/windows_color_generate_transparency.md) | Palette index zero preserves the destination, nonzero indices overwrite it, and race setup publishes the filled table. The contract checks the intermediate stores. |
