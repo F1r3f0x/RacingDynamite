@@ -21,7 +21,8 @@ def recover(root, name):
     source = (root / row['owner']).read_bytes()
     if blob(source) != row['base_blob']:
         # The owner may have advanced since the import.
-        source = subprocess.check_output(['git','-C',str(root),'cat-file','blob',row['base_blob']])
+        source = subprocess.check_output([
+            'git', '-C', os.environ.get('IGNITION_HANDOFF_REPO', str(root)), 'cat-file', 'blob', row['base_blob']])
     with tempfile.TemporaryDirectory() as tmp:
         path = Path(tmp) / row['owner']
         path.parent.mkdir(parents=True)

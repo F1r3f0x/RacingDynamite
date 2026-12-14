@@ -87,7 +87,8 @@ def validate(root, conn):
         records = root / 'tracking/records'
         files = lambda d: {p.relative_to(d): p.read_bytes() for p in d.rglob('*.jsonl')}
         if files(records) != files(dest):
-            raise ValueError('Tracking records are not canonical')
+            raise ValueError('Tracking records differ from the canonical export. '
+                             'For a stale local cache, review edits and run tools/port_records.py refresh')
 
 
 def bootstrap(root):
@@ -108,9 +109,69 @@ def bootstrap(root):
             bootstrap(root)
 
 
+def refresh(root):
+    """Replace only the authored tables in one transaction. Keep local history."""
+    path = root/'database/decomp.db'
+    if path.is_symlink():
+        raise ValueError('Refusing to refresh a symlinked cache')
+    if not path.exists():
+        bootstrap(root)
+        return
+    with tempfile.TemporaryDirectory(dir=path.parent) as tmp:
+        fresh = Path(tmp)/'canonical.db'
+        with closing(sqlite3.connect(fresh)) as canonical:
+            populate(root, canonical)
+            validate(root, canonical)
+        with closing(sqlite3.connect(path, isolation_level=None)) as db:
+            db.execute('PRAGMA foreign_keys=ON')
+            db.execute('ATTACH DATABASE ? AS fresh', (str(fresh),))
+            db.execute('BEGIN IMMEDIATE')
+            try:
+                if db.execute('PRAGMA main.integrity_check').fetchone()[0] != 'ok' or list(
+                        db.execute('PRAGMA main.foreign_key_check')):
+                    raise ValueError('Local database integrity failure')
+                if db.execute('SELECT 1 FROM main.verification_runs v '
+                              'JOIN main.functions f ON f.id=v.function_id '
+                              'LEFT JOIN fresh.functions n ON n.id=f.id '
+                              'WHERE n.rva IS NOT f.rva LIMIT 1').fetchone():
+                    raise ValueError('Refresh would reassign verification history to another function')
+                if all(rows(db, table) == [dict(row) for row in db.execute(
+                        f'SELECT * FROM fresh.{table} ORDER BY {order}')]
+                       for table, order in zip(TABLES, ORDER)):
+                    return
+                # Preserve any locally authored edits as well as the two history
+                # tables. The writer lock keeps the backup and update consistent.
+                directory = root/'build/port-cache-backups'
+                directory.mkdir(parents=True, exist_ok=True)
+                snapshot = Path(tmp)/'before.db'
+                with closing(sqlite3.connect(path.resolve().as_uri()+'?mode=ro', uri=True)) as source, \
+                        closing(sqlite3.connect(snapshot)) as backup:
+                    source.backup(backup)
+                    if backup.execute('PRAGMA integrity_check').fetchone()[0] != 'ok':
+                        raise ValueError('Invalid pre-refresh backup')
+                digest = hashlib.sha256(snapshot.read_bytes()).hexdigest()
+                saved = directory/(digest+'.db')
+                try:
+                    os.link(snapshot, saved)
+                except FileExistsError:
+                    if hashlib.sha256(saved.read_bytes()).hexdigest() != digest:
+                        raise ValueError('Pre-refresh backup digest mismatch')
+                print('Previous cache saved at', saved)
+                db.execute('PRAGMA defer_foreign_keys=ON')
+                for table in reversed(TABLES):
+                    db.execute(f'DELETE FROM main.{table}')
+                for table in TABLES:
+                    db.execute(f'INSERT INTO main.{table} SELECT * FROM fresh.{table}')
+                validate(root, db)
+                db.commit()
+            finally:
+                if db.in_transaction:
+                    db.rollback()
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument('action', choices=['check','bootstrap','export'])
+    p.add_argument('action', choices=['check','bootstrap','refresh','export'])
     p.add_argument('--root', type=Path, default=ROOT)
     p.add_argument('--from-db', type=Path)
     p.add_argument('--to', type=Path)
@@ -120,6 +181,8 @@ def main():
             p.error('export requires --from-db and a new --to directory')
         with closing(sqlite3.connect(args.from_db.resolve().as_uri() + '?mode=ro', uri=True)) as conn, conn:
             export(conn, args.to)
+    elif args.action == 'refresh':
+        refresh(args.root)
     elif args.action == 'bootstrap':
         bootstrap(args.root)
     else:

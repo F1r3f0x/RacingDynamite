@@ -1,0 +1,243 @@
+"""Exercise the qualified Windows game in a private Wine desktop with authentic disc data."""
+import argparse
+from contextlib import contextmanager
+import select
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import uuid
+
+from port_behavior import sha
+from port_evidence import artifact, find_receipt, read_receipt, verify_artifacts
+from port_records import ROOT
+from port_status import status
+from windows_assets import IgnitionDisc, relative_asset
+
+# Order matches the observer's eight DWORD columns. See platform.c and game_state.c.
+ORIGINAL = dict(g_nativeStage=0x493734, g_gameMainState=0x639394,
+                g_gameMenuState=0x563C3C, g_gameRaceLoadStage=0x553290,
+                g_gameInRace=0x525E5C, g_IsAttractDemoMode=0x5DAFF0,
+                g_NumRacers=0x6192F0, g_nativeLastFrameTime=0x49373C)
+STEPS = ('startup', 'menu', 'load', 'race', 'return')
+DISC_SHA256 = 'c807b05a06b8e0ec2b4efc72e07d98e31db62b79d60c51e186b968bb8d3fc179'
+
+
+def evaluate(lines):
+    """Only credit ordered states, including two distinct frame times in live play."""
+    reached = {}
+    first_tick = race_tick = None
+    terminal = None
+    for line in lines:
+        kind, *fields = line.split()
+        if terminal:
+            raise ValueError('Unexpected data after game exit')
+        if kind != 'sample':
+            terminal = line
+            continue
+        ms, ready, stage, main, menu, load, racing, demo, cars, tick = map(int, fields)
+        if not ready or stage != 1:
+            continue
+        if first_tick is None:
+            first_tick = tick
+        if tick == first_tick:
+            continue
+        reached.setdefault('startup', ms)
+        if main == 0 and menu == 1 and not racing and not load:
+            reached.setdefault('menu', ms)
+            if 'race' in reached:
+                reached.setdefault('return', ms)
+        if 'menu' in reached and load in (1, 2, 3):
+            reached.setdefault('load', ms)
+        if 'load' in reached and racing == 1 and not demo and 0 < cars < 256:
+            if race_tick is None:
+                race_tick = tick
+            elif tick != race_tick:
+                reached.setdefault('race', ms)
+    if not terminal:
+        raise ValueError('Incomplete observer log')
+    event, *values = terminal.split()
+    normal = (event == 'deadline' and len(values) == 1) or (
+        event == 'exit' and len(values) == 2 and values[-1] == '0')
+    return reached, terminal, normal
+
+
+def install(disc, directory):
+    if disc.sha256 != DISC_SHA256:
+        raise ValueError('Game data track differs from the reviewed Windows disc')
+    def copy_children(entry, dest):
+        dest.mkdir()
+        for name, item in disc.children(entry).items():
+            part = relative_asset(name)
+            if len(part.parts) != 1:
+                raise ValueError('Unexpected disc entry')
+            if item['directory']:
+                if name != 'DIRECTX':
+                    copy_children(item, dest/name)
+            elif part.suffix not in ('.EXE', '.DLL', '.BAT', '.INF'):
+                (dest/name).write_bytes(disc.read(item['lba'] * 2048, item['size']))
+    copy_children(disc.root, directory)
+
+
+@contextmanager
+def display(out, backend):
+    """Give Wine its own mode list without changing the desktop of the user."""
+    if backend == 'wine':
+        yield os.environ['DISPLAY']
+        return
+    with (out/'xwayland.log').open('wb') as log:
+        reader, writer = os.pipe()
+        with os.fdopen(reader, 'rb') as pipe:
+            try:
+                process = subprocess.Popen(
+                    ['Xwayland', '-displayfd', str(writer), '-geometry', '1024x768',
+                     '-nolisten', 'tcp', '-noreset', '-force-xrandr-emulation'],
+                    pass_fds=(writer,), stdout=log, stderr=subprocess.STDOUT)
+            finally:
+                os.close(writer)
+            try:
+                if not select.select([reader], [], [], 10)[0]:
+                    raise ValueError('Nested Xwayland failed to start')
+                number = os.read(reader, 16).strip()
+                if not number.isdigit():
+                    raise ValueError('Missing Xwayland display number')
+                name = ':' + number.decode()
+                modes = subprocess.check_output(['xrandr', '--query'], env=dict(os.environ, DISPLAY=name),
+                                                text=True, timeout=10)
+                (out/'display.txt').write_text(modes)
+                if not {'320x200', '640x480'} <= set(modes.split()):
+                    raise ValueError('Nested display lacks required Ignition modes')
+                yield name
+            finally:
+                if process.poll() is None:
+                    process.terminate()
+                    try:
+                        process.wait(timeout=10)
+                    except subprocess.TimeoutExpired:
+                        process.kill()
+                        process.wait()
+
+
+def observe(out, game, addresses, seconds, trace_display, backend, screen):
+    from build_link_host import verified_host
+    from lisa_port_contract import compiler_environment
+    from matching_build import toolchain, windows_path
+    compiler = toolchain(ROOT)
+    host, _ = verified_host(ROOT, compiler)
+    env = compiler_environment(compiler)
+    env.pop('WAYLAND_DISPLAY', None)
+    env['DISPLAY'] = screen
+    env['LIBGL_ALWAYS_SOFTWARE'] = '1'
+    def run(command, log, cwd=out, timeout=120):
+        with (out/log).open('wb') as stream:
+            subprocess.run(command, env=env, cwd=cwd, stdout=stream, stderr=subprocess.STDOUT,
+                           timeout=timeout, check=True)
+
+    source = ROOT/'tests/game_smoke/observer.c'
+    run(['wine', str(compiler/'bin/CL.EXE'), '/nologo', '/TC', '/c', '/O2',
+         '/Foobserver.obj', windows_path(source)], 'compiler.log')
+    run([str(host), str(compiler/'bin/LINK.EXE'), '/NOLOGO', '/SUBSYSTEM:CONSOLE',
+         '/MACHINE:I386', '/OUT:observer.exe', 'observer.obj', 'USER32.LIB', 'KERNEL32.LIB'], 'link.log')
+    if backend == 'wine':
+        # This prefix belongs exclusively to this launcher invocation.
+        for key, value, data in [('Explorer', 'Desktop', 'PortSmoke'),
+                                 ('Explorer\\Desktops', 'PortSmoke', '1024x768')]:
+            run(['wine', 'reg', 'add', 'HKCU\\Software\\Wine\\' + key, '/v', value,
+                 '/d', data, '/f'], value+'.log')
+        # Let the bootstrap desktop exit before launching the configured desktop.
+        run(['wineserver', '-w'], 'desktop-wait.log', timeout=45)
+    env['WINEDEBUG'] = '-all,err+all,+ddraw' if trace_display else '-all,err+all'
+    try:
+        run(['wine', str(out/'observer.exe'), str(seconds),
+             *(f'{address:x}' for address in addresses.values())], 'game.log', game, seconds+60)
+    finally:
+        if (game/'states.txt').exists():
+            shutil.copyfile(game/'states.txt', out/'states.txt')
+
+
+def main():
+    cli = argparse.ArgumentParser(description=__doc__)
+    cli.add_argument('--disc', type=Path, required=True)
+    cli.add_argument('--original', action='store_true', help='Run the authenticated reference as a control')
+    cli.add_argument('--through', choices=STEPS + ('finish',), default='startup')
+    cli.add_argument('--seconds', type=int, default=30)
+    cli.add_argument('--trace-display', action='store_true', help='Retain Wine DirectDraw trace for a short startup diagnostic')
+    cli.add_argument('--display', choices=('wine', 'xwayland'),
+                     default='xwayland' if os.environ.get('WAYLAND_DISPLAY') else 'wine')
+    args = cli.parse_args()
+    if args.trace_display and args.seconds > 30:
+        cli.error('Verbose display diagnostics require a run of 30 seconds or less')
+    scratch = Path(os.environ.get('RACING_BUILD_SCRATCH', '')).resolve()
+    if (not os.environ.get('RACING_BUILD_SCRATCH') or (args.display == 'wine' and not os.environ.get('DISPLAY'))
+            or Path(os.environ.get('WINEPREFIX', '')).resolve() != scratch.parent/'wine'
+            or os.environ.get('IGNITION_MATCH_WINEPREFIX') != os.environ.get('WINEPREFIX')):
+        cli.error('Use the workspace launcher with --private-wine and a graphical display')
+    if not 5 <= args.seconds <= 3600:
+        cli.error('Use a duration of 5 to 3600 seconds')
+    if args.through == 'finish' and not sys.stdin.isatty():
+        cli.error('Finish requires a human gameplay and audio observation in a terminal')
+    original = Path(os.environ.get('IGNITION_ORIGINAL', ROOT/'Ignition/Ignition/IGN_WIN.EXE'))
+    disc = IgnitionDisc(args.disc, target=original)
+    image, addresses = original, ORIGINAL
+    tree = subprocess.check_output(['git', 'rev-parse', 'HEAD^{tree}'], cwd=ROOT, text=True).strip()
+    if not args.original:
+        from vendor_runtime import game_map
+        current = status(ROOT)
+        if current['qualification'] != 'verified' or current['tree'] != tree or current['pending_behavioral_rvas']:
+            raise ValueError('Current tree needs a complete private receipt')
+        receipt = read_receipt(find_receipt(ROOT, tree))
+        verify_artifacts(receipt)
+        link = json.loads(Path(receipt['production_link']).read_bytes())
+        image = artifact(receipt, link['image'])
+        symbols = game_map(image.with_name('link.map').read_text())
+        addresses = {name: symbols['_'+name]['address'] for name in ORIGINAL}
+    out = ROOT/'build/game-smoke'/tree/uuid.uuid4().hex
+    out.mkdir(parents=True)
+    print('Gameplay report directory', out, flush=True)
+    game = scratch/'game'
+    report = dict(tree=tree, display=args.display, original=args.original, image_sha256=sha(image), disc_sha256=disc.sha256,
+                  observer_sha256=sha(ROOT/'tests/game_smoke/observer.c'), addresses=addresses,
+                  seconds=args.seconds, through=args.through, trace_display=args.trace_display,
+                  wine=subprocess.check_output(['wine', '--version'], text=True).strip(),
+                  runner_sha256=sha(Path(__file__)), passed=False)
+    try:
+        install(disc, game)
+        shutil.copyfile(image, game/'IGN_WIN.EXE')
+        if sha(game/'IGN_WIN.EXE') != report['image_sha256']:
+            raise ValueError('Game image changed during staging')
+        with display(out, args.display) as screen:
+            observe(out, game, addresses, args.seconds, args.trace_display, args.display, screen)
+        trace = out/'states.txt'
+        reached, termination, normal = evaluate(trace.read_text().splitlines())
+        report.update(reached_ms=reached, termination=termination, trace_sha256=sha(trace))
+        if not reached:
+            report['diagnosis'] = 'No responsive game window with advancing frame time'
+            with (out/'game.log').open(errors='replace') as log:
+                for line in log:
+                    if 'ddraw7_SetDisplayMode' in line:
+                        report['last_display_request'] = line.strip()
+                    if 'err:system:NtUserChangeDisplaySettings' in line:
+                        report['display_error'] = line.strip()
+        if args.through == 'finish':
+            if normal and 'return' in reached and termination.startswith('exit '):
+                for key, question in [('menu','Navigated menus and selected a vehicle and track'),
+                                      ('output','Saw moving rendered frames and heard game audio'),
+                                      ('race','Drove to the finish, saw results and returned to the menu')]:
+                    report[key] = input(question + '? [yes/no] ').strip().lower() == 'yes'
+                report['passed'] = all(report[k] for k in ('menu','output','race'))
+        else:
+            report['passed'] = normal and args.through in reached
+    except Exception as exc:
+        report['error'] = str(exc)
+        raise
+    finally:
+        report['files'] = {p.name: sha(p) for p in out.iterdir() if p.is_file()}
+        (out/'result.json').write_text(json.dumps(report, indent=2)+'\n')
+        print(json.dumps(report, indent=2))
+    return 0 if report['passed'] else 1
+
+
+if __name__ == '__main__':
+    sys.exit(main())

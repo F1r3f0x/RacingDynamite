@@ -2,7 +2,7 @@
 import hashlib
 import struct
 from pathlib import Path, PurePosixPath
-from windows_target import ROOT, SHA256, verify_target
+from windows_target import ROOT, SHA256, TARGET, verify_target
 
 INSTALLATION=ROOT/'Ignition/Ignition'
 DISC=INSTALLATION/'game.gog'
@@ -23,8 +23,8 @@ class IgnitionDisc:
     Both-endian extents/sizes and each accessed sector's sync/mode are checked.
     The disc's Windows executable must match the primary installed target.
     """
-    def __init__(self,path=DISC):
-        verify_target()
+    def __init__(self, path=DISC, *, target=TARGET):
+        verify_target(target)
         self.path=Path(path)
         self.raw_size=self.path.stat().st_size
         if self.raw_size%2352:

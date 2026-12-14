@@ -15,5 +15,11 @@ jobs:
         with:
           python-version: '3.13'
       - run: python tools/port_records.py bootstrap
-      - run: python tools/port_check.py
+      - name: Check records and preserve prior acceptances
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: python tools/port_check.py --base "$BASE_SHA"
       - run: python -m unittest discover -s tests -p 'test_port_*.py'
+      - run: python -m unittest discover -s tests -p 'test_source_forms.py'
+      - run: python -m unittest discover -s tests -p 'test_module_ownership.py'
+      - run: python -m unittest discover -s tests -p 'test_workspace_storage.py'

@@ -104,6 +104,14 @@ def processor_options(root, config):
     return result
 
 
+def compile_logged(command, log, env):
+    # Wine services can retain a pipe after CL exits. Give every invocation its
+    # own log so the foreground compiler determines completion and timeout.
+    with log.open('wb') as stream:
+        return subprocess.run(command, cwd=log.parent, env=env, stdout=stream,
+                              stderr=subprocess.STDOUT, timeout=120)
+
+
 def build(root=ROOT, sources=None):
     from windows_tracking import load_target, connect
     load_target(root)
@@ -146,9 +154,8 @@ def build(root=ROOT, sources=None):
         if path.suffix == '.cpp':
             flags = ['/TP' if f == '/TC' else f for f in flags]
         command = prefix+[str(compiler/'bin/CL.EXE'), *flags, '/I'+windows_path(root/'decomp/include'), '/Fo'+windows_path(output), windows_path(path)]
-        result = subprocess.run(command,cwd=directory,env=env,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,timeout=120)
         log = directory/(path.stem+'.log')
-        log.write_bytes(result.stdout)
+        result = compile_logged(command, log, env)
         manifest['objects'][source] = dict(command=command, processor_override=processors.get(source), exit_code=result.returncode,
             log=log.relative_to(root).as_posix(), object=output.relative_to(root).as_posix(),
             sha256=sha(output.read_bytes()) if result.returncode == 0 and output.is_file() else None)
@@ -158,15 +165,13 @@ def build(root=ROOT, sources=None):
         abi_obj, abi_log = directory/'runtime-abi-check.obj', directory/'runtime-abi-check.log'
         command = prefix+[str(compiler/'bin/CL.EXE'), *config['flags'],
             '/I'+windows_path(root/'decomp/include'), '/Fo'+windows_path(abi_obj), windows_path(root/ABI_CHECK)]
-        result = subprocess.run(command, cwd=directory, env=env, stdout=subprocess.PIPE,
-                                stderr=subprocess.STDOUT, timeout=120)
-        abi_log.write_bytes(result.stdout)
+        result = compile_logged(command, abi_log, env)
         if result.returncode or not abi_obj.is_file():
             raise ValueError('Runtime ABI assertions failed: '+str(abi_log))
         proof = dict(source=ABI_CHECK, source_sha256=sha((root/ABI_CHECK).read_bytes()),
             toolchain_lock=manifest['toolchain_lock'], command=command,
             object=abi_obj.relative_to(root).as_posix(), sha256=sha(abi_obj.read_bytes()),
-            log=abi_log.relative_to(root).as_posix(), log_sha256=sha(result.stdout))
+            log=abi_log.relative_to(root).as_posix(), log_sha256=sha(abi_log.read_bytes()))
         validate_abi_check(root, proof)
         manifest['runtime_abi'] = proof
     toolchain(root)

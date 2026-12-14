@@ -1,4 +1,5 @@
 """Check distributable files and portable metadata using only Python and Git."""
+import argparse
 from collections import Counter
 import json
 import re
@@ -19,6 +20,37 @@ SUFFIXES = {'.py','.md','.c','.cpp','.h','.asm','.json','.jsonl','.sql','.html',
             '.wibo','.txt','.sh','.fish','.yml'}
 ROOT_DIRS = {'tools','tests','docs','tracking','decomp','database','.githooks','.github'}
 GENERATED = {'docs/dashboard.html','docs/ghidra/functions.md','docs/tracking/windows_inventory.json'}
+
+
+def preserve(root, base, tree=None):
+    """Protect the base revision using the same rules in CI and the index hook."""
+    def git(*args):
+        return subprocess.check_output(['git', *args], cwd=root)
+
+    old = git('rev-parse', '--verify', '--end-of-options', base + '^{tree}').decode().strip()
+    revisions = [old, tree] if tree else [old]
+    removed = git('diff', '--no-renames', '--name-only', '--diff-filter=DT',
+                  *revisions, '--', 'tracking/behavior/')
+    if removed:
+        raise ValueError('Previously accepted behavioral verdict removed: ' + removed.decode().strip())
+    frozen = ['tracking/import.json', 'tracking/baseline.jsonl', 'decomp/target.json']
+    if git('ls-tree', old, '--', 'tracking/inherited_c.jsonl'):
+        frozen.append('tracking/inherited_c.jsonl')
+    changed = git('diff', '--no-renames', '--name-only', *revisions, '--', *frozen)
+    if changed:
+        raise ValueError('Immutable import record changed: ' + changed.decode().strip())
+
+
+def ci_base(before, root=ROOT):
+    # A first push has no previous tip. Compare the new tip with its parent
+    # when present. A root import has no predecessor.
+    if before == '0' * 40:
+        parents = subprocess.check_output(['git', 'rev-list', '--parents', '-1', 'HEAD'],
+                                          cwd=root, text=True).split()
+        return parents[1] if len(parents) > 1 else None
+    if not before:
+        raise ValueError('Missing base revision')
+    return before
 
 
 def check_files(root, names):
@@ -64,5 +96,12 @@ def check(root, names):
 
 
 if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--base', help='Compare the working tree with a push or PR base')
+    args = parser.parse_args()
+    if args.base is not None:
+        base = ci_base(args.base)
+        if base:
+            preserve(ROOT, base)
     names = subprocess.check_output(['git','ls-files','-z'],cwd=ROOT).decode().split('\0')[:-1]
     check(ROOT,names)

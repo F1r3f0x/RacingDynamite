@@ -8,6 +8,7 @@ from pathlib import Path
 import subprocess
 
 from port_behavior import sha, verify_behavioral_proofs
+from port_evidence import find_receipt, locations, read_receipt
 from port_records import ROOT, encode, read_rows
 
 MATCHED = {'relocation_match', 'exact_function'}
@@ -121,16 +122,11 @@ def status(root, number=None, *, baseline=False, remaining=False):
     commit = git(root, 'rev-parse', 'HEAD')
     tree = git(root, 'rev-parse', commit + '^{tree}')
     result = dict(basis='committed HEAD', commit=commit, tree=tree)
-    name = Path('build/port-receipts')/f'{tree}.json'
-    worktrees = git(root, 'worktree', 'list', '--porcelain', '-z').split('\0')
-    locations = [root] + [Path(entry.removeprefix('worktree ')) for entry in worktrees if entry.startswith('worktree ')]
-    receipt_path = next((p/name for p in locations if (p/name).is_file()), None)
+    receipt_path = find_receipt(root, tree)
     if receipt_path is None:
         return dict(result, qualification='unavailable', reason='No local qualification receipt for this tree',
                     historical_view='--baseline')
-    receipt = json.loads(receipt_path.read_bytes())
-    if receipt['tree'] != tree:
-        raise ValueError('Qualification receipt belongs to another tree')
+    receipt = read_receipt(receipt_path)
     if receipt.get('port_policy') == 'behavior-v1':
         inventory = Path(receipt['proof'])/receipt['inventory']
         if sha(inventory) != receipt['snapshot']:
@@ -144,7 +140,7 @@ def status(root, number=None, *, baseline=False, remaining=False):
     else:
         # Earlier gates bound their exported inventory through its canonical snapshot digest.
         rows = None
-        for location in locations:
+        for location in locations(root):
             export = location/'docs/tracking/windows_inventory.json'
             if not export.is_file():
                 continue

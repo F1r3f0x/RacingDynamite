@@ -11,20 +11,16 @@ from port_records import ROOT, bootstrap, read_rows
 
 
 def staged(root):
+    from matching_build import write_json
+    from port_evidence import relocate, verify_artifacts
     git = ['git','-C',str(root)]
     tree = subprocess.check_output([*git,'write-tree']).decode().strip()
     parent = subprocess.run([*git,'rev-parse','--verify','-q','HEAD'],capture_output=True)
     if parent.returncode == 0:
-        removed = subprocess.check_output([*git,'diff','--no-renames','--name-only','--diff-filter=D',
-                                           'HEAD',tree,'--','tracking/behavior/'])
-        if removed:
-            raise ValueError('Previously accepted behavioral verdict removed')
-        immutable = ['tracking/import.json','tracking/baseline.jsonl','decomp/target.json']
-        if subprocess.run([*git,'cat-file','-e','HEAD:tracking/inherited_c.jsonl'],capture_output=True).returncode == 0:
-            immutable.append('tracking/inherited_c.jsonl')
-        for name in immutable:
-            if subprocess.run([*git,'diff','--quiet','HEAD',tree,'--',name]).returncode:
-                raise ValueError('Immutable import record changed: ' + name)
+        from port_check import preserve
+        preserve(root, parent.stdout.decode().strip(), tree)
+    elif parent.returncode != 1:
+        parent.check_returncode()
     with tempfile.TemporaryDirectory(prefix='port-index-') as tmp:
         copy = Path(tmp)
         subprocess.run([*git,'checkout-index','--all','--prefix='+tmp+'/'], check=True)
@@ -48,6 +44,7 @@ def staged(root):
                        '--bind',str(copy),str(proof),'--bind',str(proof/'build'),str(proof/'build'),
                        '--chdir',str(proof),'--',*command]
         else:
+            env['IGNITION_HANDOFF_REPO'] = str(root)
             # Preserve a path mapping for hosts without mount namespaces.
             (proof/'path-map.json').write_text(json.dumps({str(copy):str(proof)}))
         try:
@@ -58,8 +55,16 @@ def staged(root):
             if (copy/'database/decomp.db').is_file():
                 (proof/'database').mkdir(exist_ok=True)
                 shutil.copyfile(copy/'database/decomp.db',proof/'database/decomp.db')
-    if subprocess.check_output([*git,'write-tree']).decode().strip() != tree:
-        raise ValueError('Index changed during qualification')
+        # Only publish after products have reached their durable paths.
+        receipt = relocate(json.loads((copy/'qualified.json').read_bytes()), proof)
+        verify_artifacts(receipt)
+        if subprocess.check_output([*git,'write-tree']).decode().strip() != tree:
+            raise ValueError('Index changed during qualification')
+        destination = root/'build/port-receipts'
+        destination.mkdir(exist_ok=True, parents=True)
+        shutil.copyfile(copy/'qualified.html', destination/f'{tree}.html')
+        write_json(destination/f'{tree}.json', receipt)
+        print(f'Receipt: {destination}/{tree}.json')
 
 
 def verify(tree, mode, repo):
@@ -67,12 +72,14 @@ def verify(tree, mode, repo):
                                require_promotion, sha, verify_review)
     from matching_build import build as compile_units, toolchain, write_json
     from port_check import check
+    from port_doctor import prerequisites
     from port_inventory import inherited_credit, pending_reviews, source_rows
     from port_link import link_port
     from source_forms import enforce_c_first, revision_forms
     from windows_tracking import inventory, load_target
     from module_ownership import validate
     from source_audit import definitions
+    prerequisites(ROOT, ROOT/json.loads((ROOT/'decomp/target.json').read_bytes())['binary'])
     check(ROOT,(ROOT/'staged-paths').read_bytes().decode().split('\0')[:-1])
     subprocess.run([sys.executable,'-m','unittest','discover','-s','tests','-p','test_port_*.py'],
                    cwd=ROOT,check=True)
@@ -135,11 +142,9 @@ def verify(tree, mode, repo):
         require_promotion(receipt, tree, accepted)
     from port_status import port_progress, write_dashboard
     summary, functions = port_progress(rows, {r['rva']:r['owner'] for r in rows}, receipt, accepted)
-    destination = repo/'build/port-receipts'
-    destination.mkdir(exist_ok=True, parents=True)
-    write_dashboard(destination/f'{tree}.html', tree, summary, functions)
-    write_json(destination/f'{tree}.json', receipt)
-    print(f"Qualified {summary['verified_pure_c']} pure C functions. Receipt: {destination}/{tree}.json")
+    write_dashboard(ROOT/'qualified.html', tree, summary, functions)
+    write_json(ROOT/'qualified.json', receipt)
+    print(f"Qualified {summary['verified_pure_c']} pure C functions.")
 
 
 if __name__ == '__main__':

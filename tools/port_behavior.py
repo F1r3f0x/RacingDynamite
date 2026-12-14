@@ -10,6 +10,7 @@ import re
 import subprocess
 import sys
 
+from port_evidence import artifact, find_receipt, read_receipt
 from port_records import ROOT, encode, read_rows
 
 @dataclass(frozen=True)
@@ -356,7 +357,7 @@ def verify_behavioral_proofs(receipt, accepted):
         if sha(Path(receipt['proof'])/receipt['inventory']) != receipt['snapshot']:
             raise ValueError('Qualified source inventory changed')
         link = json.loads(Path(receipt['production_link']).read_bytes())
-        if link['image_sha256'] != receipt['linked'] or sha(Path(link['image'])) != receipt['linked']:
+        if link['image_sha256'] != receipt['linked'] or sha(artifact(receipt, link['image'])) != receipt['linked']:
             raise ValueError('Qualified production image changed')
     proofs = receipt['behavioral_proofs']
     if (sorted(p['rva'] for p in proofs) != sorted(accepted)
@@ -384,8 +385,14 @@ def promotion(topic, master=None):
     tree = git(topic, 'rev-parse', commit + '^{tree}')
     if git(topic, 'status', '--porcelain'):
         raise ValueError('Qualification requires a clean topic checkout')
-    receipt = json.loads((topic/'build/port-receipts'/f'{tree}.json').read_bytes())
+    path = find_receipt(topic, tree)
+    if path is None:
+        raise ValueError('No local receipt for this tree')
+    receipt = read_receipt(path)
     require_promotion(receipt, tree, records(topic))
+    if receipt.get('port_policy') == 'behavior-v1':
+        from port_evidence import verify_artifacts
+        verify_artifacts(receipt)
     if master is not None:
         if git(master, 'symbolic-ref', '--short', 'HEAD') != 'master' or git(master, 'status', '--porcelain'):
             raise ValueError('Promotion requires a clean master checkout')

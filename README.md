@@ -26,3 +26,16 @@ python tools/port_status.py --rva 0x4b570
 The former byte-matching workflow is preserved on the local branch `archive/byte-matching` at `ea68b28`. Current counts come from a private qualification receipt for the committed tree. The status output includes the path to its offline C progress dashboard. A fresh public clone can read the [reviewed behavioral verdicts](tracking/behavior/) and import history. To reproduce a qualification, supply the authenticated Windows executable and pinned VC4.2 toolchain, install dependencies with `uv sync --frozen`, and generate the local SQLite database with `python tools/port_records.py bootstrap`. The window procedure replay uses the authorized Wine runtime with a graphical session for hidden-window dispatch. [Build and verification workflow](docs/workflow.md) · [Import record](docs/migration.md)
 
 The recovered source and tools retain their existing license and attribution. See [LICENSE](LICENSE) and [AUTHORS](AUTHORS).
+
+## Maintaining a qualified checkout
+
+Use `python tools/port_check.py --base origin/master` to check the working tree
+against the previous public tip. Run `python tools/port_records.py refresh`
+after tracking changes to update the local cache with a backup and preserve run
+history. The [private workflow](docs/workflow.md) explains the guarded preflight
+and `python tools/port_evidence.py` integrity and storage report.
+
+[Windows gameplay smoke tests](docs/game_smoke.md) exercise the original and
+qualified game in a private Wine session. They record startup, menu, loading,
+non-demo race and return transitions separately. A complete race requires
+observing the graphics, sound, finish and results.

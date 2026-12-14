@@ -1,0 +1,51 @@
+# Windows gameplay smoke tests
+
+These tests run the unmodified qualified executable or the original Windows
+control under Wine. They are independent of per-function acceptance. Use the
+authenticated GOG data track, a Wayland session with Xwayland and xrandr, and the
+workspace launcher with a private Wine prefix. The runner verifies the disc
+and executable, copies data to disposable scratch, and starts a dedicated 1024×768 Xwayland server.
+It checks both 640×480 and 320×200 before launch. On X11, the fallback
+`--display wine` uses Wine’s virtual desktop. Some hosts reject the second
+display mode there. The runner never writes to the game installation or a
+shared prefix.
+
+```sh
+disc=../instaladores/extraido-linux/data/game.gog
+python ../run-build-scratch.py --private-wine -- uv run --frozen python tools/port_smoke.py --disc "$disc" --original --through menu
+python ../run-build-scratch.py --private-wine -- uv run --frozen python tools/port_smoke.py --disc "$disc" --through menu
+python ../run-build-scratch.py --private-wine -- uv run --frozen python tools/port_smoke.py --disc "$disc" --through finish --seconds 1200
+```
+
+Start with the reference and repeat the same scenario on the qualified
+build. Choose the same track, vehicle and race type on each run. Use a
+single-player race and steer through the finish. After the results, return
+to the menu and quit normally. The terminal asks for observations of menu
+navigation, rendering, sound and completion. Answer yes only for effects you
+actually observed. For shorter diagnostics choose a checkpoint with
+`--through`. The default is `startup`.
+
+| Checkpoint | Evidence required |
+| --- | --- |
+| startup | A visible, responsive Ignition window and two frame times in the running stage |
+| menu | Active menu after initialization |
+| load | A sampled load stage after the menu |
+| race | A non-demo race with racers present and advancing frames |
+| return | Re-entry into the menu after the race |
+| finish | All prior checkpoints, normal game exit and affirmative observations of track and vehicle selection, graphics and sound, race finish and results |
+
+The [observer](../tests/game_smoke/observer.c) samples only its own game
+child at roughly 40 ms intervals. It reads eight state words, using the
+original addresses or symbols in the checked production map. See
+[the frame dispatcher](ghidra/windows_game_state_dispatcher.md) and
+[resource startup](ghidra/windows_platform_init_resources.md). Short states
+can be missed. A sampled return also occurs when quitting a race early,
+so it cannot establish a finish. No automatic checkpoint verifies audio,
+visual fidelity or player control.
+
+Reports, state traces, compiler and Wine logs stay under
+`build/game-smoke/<tree>/<run>/`. A zero exit before the first advancing
+frame fails. A deadline ends the owned run and can only pass a previously
+observed automatic checkpoint. Use `--trace-display` on runs of at most 30
+seconds to diagnose DirectDraw startup. If both images fail, compare the
+recorded modes and environment before attributing the failure to game code.
