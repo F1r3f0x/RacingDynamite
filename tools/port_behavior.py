@@ -30,6 +30,48 @@ class Contract:
 
 # A review selects a known contract. Only the registry supplies executable paths.
 CONTRACTS = {
+    'lisa-raster-perspective-v1': Contract(
+        0x53C33, '_Lisa_InitRasterizerPerspectiveTables', 'tests/raster_tables/run_perspective.py',
+        ('tests/raster_tables/precision.py', 'tests/raster_tables/caller.c',
+         'tests/table_init/contract.py', 'tools/lisa_command_tables.py',
+         'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/lisa-raster-perspective-contract'), 71),
+    'lisa-raster-steps-a-v1': Contract(
+        0x51730, '_Lisa_InitRasterizerWidthStepsA', 'tests/raster_tables/run_steps_a.py',
+        ('tests/raster_tables/setup_tables.py', 'tests/raster_tables/caller.c',
+         'tests/table_init/contract.py', 'tools/lisa_command_tables.py',
+         'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/lisa-raster-steps-a-contract'), 72),
+    'lisa-raster-steps-b-v1': Contract(
+        0x5498C, '_Lisa_InitRasterizerWidthStepsB', 'tests/raster_tables/run_steps_b.py',
+        ('tests/raster_tables/setup_tables.py', 'tests/raster_tables/caller.c',
+         'tests/table_init/contract.py', 'tools/lisa_command_tables.py',
+         'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/lisa-raster-steps-b-contract'), 73),
+    'lisa-raster-steps-c-v1': Contract(
+        0x4F1E4, '_Lisa_InitRasterizerWidthStepsC', 'tests/raster_tables/run_steps_c.py',
+        ('tests/raster_tables/setup_tables.py', 'tests/raster_tables/caller.c',
+         'tests/table_init/contract.py', 'tools/lisa_command_tables.py',
+         'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/lisa-raster-steps-c-contract'), 74),
+    'lisa-raster-tables-v1': Contract(
+        0x4F070, '_Lisa_InitRasterizerTables', 'tests/raster_tables/run_tables.py',
+        ('tests/raster_tables/setup_tables.py', 'tests/raster_tables/caller.c',
+         'tests/table_init/contract.py', 'tools/lisa_command_tables.py',
+         'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/lisa-raster-tables-contract'), 75),
+    'lisa-raster-bridge-v1': Contract(
+        0x3E6A0, '_Lisa_InitRasterizerBridge', 'tests/raster_tables/run_bridge.py',
+        ('tests/raster_tables/setup_tables.py', 'tests/raster_tables/caller.c',
+         'tests/table_init/contract.py', 'tools/lisa_command_tables.py',
+         'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/lisa-raster-bridge-contract'), 76),
+    'menu-raster-bridge-v1': Contract(
+        0x2BE0, '_Menu_InitRasterizer', 'tests/raster_tables/run_menu.py',
+        ('tests/raster_tables/setup_tables.py', 'tests/raster_tables/caller.c',
+         'tests/table_init/contract.py', 'tools/lisa_command_tables.py',
+         'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/menu-raster-bridge-contract'), 77),
     'lisa-init-address-a-v1': Contract(
         0x50684, '_Lisa_InitRasterizerReciprocalAddressA', 'tests/raster_init/run_address_a.py',
         ('tests/raster_init/callbacks.py', 'tests/raster_init/caller.c',

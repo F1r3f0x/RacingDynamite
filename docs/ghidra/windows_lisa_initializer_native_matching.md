@@ -1,5 +1,9 @@
 # Native LISA raster initializer interfaces
 
+The assembly and byte comparisons here describe the archived implementation.
+The [current C port](windows_rasterizer_initialization.md#dimensions-and-perspective-tables-in-the-c-port)
+carries the saved inputs through both wrappers and the complete list.
+
 Owners are lisa (the complete lisa3d.c unit) and menu (the complete menu.c unit).
 Scope: tables4F070/121; width steps4F1E4,51730,5498C, each23; reciprocal address
 50684,52EBC, each15; workspace4FF20,52010, each56; cdecl bridges3E6A0,2BE0,

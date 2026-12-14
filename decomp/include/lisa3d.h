@@ -874,11 +874,8 @@ typedef struct LisaRasterPacketCursor {
 /* Register-only entry: EBX output, ESI U, EAX V, EDX X, ECX count. */
 void Lisa_EmitRasterPackets(LisaRasterPacketCursor *cursor);
 
-/* Address-only private callback declarations. Formal names document EAX width,
- * EBX height and ESI mode; they do not establish a callable C stack ABI.
- * The two reciprocal address and three workspace/dispatch callbacks use
- * no parameters and publish only global state. Calls require the original
- * register adapter; ordinary C callers use Lisa_InitRasterizerBridge below. */
+/* Both public initializers pass the original EAX width, EBX height
+ * and ESI mode as explicit C arguments throughout the writable list. */
 typedef void (*LisaRasterizerCallbackFn)(int32_t width, int32_t height, int32_t mode);
 
 extern int32_t volatile g_lisaRasterizerWidth;

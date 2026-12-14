@@ -146,7 +146,6 @@ extern void * volatile g_menuModelObjects; /* VA 0x004BE570 */
 void Menu_InitModelDataThunk(void);
 void Menu_InitModelData(void);
 int32_t Menu_InitRasterizer(int32_t width, int32_t height, int32_t mode);
-int32_t Lisa_InitRasterizerTables(int32_t width, int32_t height, int32_t mode);
 
 typedef SoundRequest MenuSoundRequest;
 

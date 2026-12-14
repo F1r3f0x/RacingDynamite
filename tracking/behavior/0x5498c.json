@@ -1,0 +1,41 @@
+{
+  "rva": 346508,
+  "symbol": "Lisa_InitRasterizerWidthStepsB",
+  "owner": "decomp/src/lisa3d.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "lisa-raster-steps-b-v1",
+  "scope": "Check width pair B, wrapping both signed boundaries, neighbor bytes and publication order. Change the backward bias. Exercise the real list from race and menu initialization.",
+  "assumptions": [
+    "Pinned VC4.2 x86 cdecl with 32-bit little-endian pointers and clear direction flag.",
+    "The original callback consumes EAX. The private C interface forwards the same width explicitly. The caller ignores temporary registers. Positive widths outside the accepted interval use a direct probe."
+  ],
+  "exclusions": [
+    "Arbitrary callers of the old register entry, corrupted list pointers, concurrent writes and downstream use of the width pair."
+  ],
+  "fixtures": {
+    "tests/raster_tables/run_steps_b.py": "426ecb26f0a0bc58018a128c36463a61654c1627cac56326985fbfd167e7c3f7",
+    "tests/raster_tables/setup_tables.py": "928d9889709cd9f022aad44cbe6fb2e14afca96d4daf1a40ce7ccf7203a40327",
+    "tests/raster_tables/caller.c": "54d04002d8121a17c2fb91a92105f146b7bec35d0163f4fda5161eaba3c371d8",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/lisa_command_tables.py": "3a5591a1343d33b6a89f9cf0737dbe38f33d072ad4fae8b08d5824a1b44c36f2",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
+  },
+  "review": {
+    "commit": "8c0cfe740c5fcb61ea4d4a954621e9c5b12609ad",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-raster-tables/reviewed",
+    "result": "build/lisa-raster-steps-b-contract/5daafb9144834437b539640db1933938/result.json",
+    "result_sha256": "8236c23237407e91cbf389872ae9b1b89f00e99d5834f54a4aa2d8b47f45bc8b",
+    "owner_sha256": "f49d9310dfd2296469589490bec7603c8556eae1454536f50676f9785c266d04",
+    "link_report_sha256": "345c2778d4e4cc609b1ea62e0d121e55229a0f28a57d073ec94df15af8c67616",
+    "cases_sha256": "98443b9db823ca8b2d8bf38e289f089d7aaddefb965d9f3b14a78da981c39499",
+    "cases": 12,
+    "mutation_detections": 12,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 73
+    }
+  }
+}

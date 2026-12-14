@@ -2,6 +2,7 @@
 #include "lisa3d.h"
 #include "race.h"
 #include "crt_random.h"
+#include "crt_float_env.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <math.h>
@@ -2852,46 +2853,18 @@ extern float volatile g_lisaPerspectiveScale;
 float volatile g_lisaPerspectiveReciprocals[17] = {0.0f};
 int32_t volatile g_lisaPerspectiveSteps[17] = {0};
 
-/* @original Lisa_InitRasterizerWidthStepsA (IGN_WIN.EXE @ 0x00451730, original source unknown)
- * @fidelity EXACT
- */
-__declspec(naked)
+/* @original Lisa_InitRasterizerWidthStepsA (IGN_WIN.EXE @ 0x00451730, original source unknown) */
 void Lisa_InitRasterizerWidthStepsA(int32_t width, int32_t height, int32_t mode)
 {
-    /* Original private EAX input; ECX survives the two wrapping stores. */
-    __asm {
-        push ecx
-        mov ecx, eax
-        inc ecx
-        mov g_lisaWidthStepsA.step_forward, ecx
-        mov ecx, eax
-        neg ecx
-        inc ecx
-        mov g_lisaWidthStepsA.step_backward, ecx
-        pop ecx
-        ret
-    }
+    g_lisaWidthStepsA.step_forward = (int32_t)((uint32_t)width + 1u);
+    g_lisaWidthStepsA.step_backward = (int32_t)(1u - (uint32_t)width);
 }
 
-/* @original Lisa_InitRasterizerWidthStepsB (IGN_WIN.EXE @ 0x0045498C, original source unknown)
- * @fidelity EXACT
- */
-__declspec(naked)
+/* @original Lisa_InitRasterizerWidthStepsB (IGN_WIN.EXE @ 0x0045498C, original source unknown) */
 void Lisa_InitRasterizerWidthStepsB(int32_t width, int32_t height, int32_t mode)
 {
-    /* Original private EAX input; ECX survives the two wrapping stores. */
-    __asm {
-        push ecx
-        mov ecx, eax
-        inc ecx
-        mov g_lisaWidthStepsB.step_forward, ecx
-        mov ecx, eax
-        neg ecx
-        inc ecx
-        mov g_lisaWidthStepsB.step_backward, ecx
-        pop ecx
-        ret
-    }
+    g_lisaWidthStepsB.step_forward = (int32_t)((uint32_t)width + 1u);
+    g_lisaWidthStepsB.step_backward = (int32_t)(1u - (uint32_t)width);
 }
 
 /* These five callbacks ignore the saved dimensions and mode. The initializer
@@ -2956,148 +2929,96 @@ void Lisa_InitRasterizerWorkspaceB(int32_t width, int32_t height, int32_t mode)
     }
 }
 
-/* @original Lisa_InitRasterizerWidthStepsC (IGN_WIN.EXE @ 0x0044F1E4, original source unknown)
- * @fidelity EXACT
- */
-__declspec(naked)
+/* @original Lisa_InitRasterizerWidthStepsC (IGN_WIN.EXE @ 0x0044F1E4, original source unknown) */
 void Lisa_InitRasterizerWidthStepsC(int32_t width, int32_t height, int32_t mode)
 {
-    /* Original private EAX input; ECX survives the two wrapping stores. */
-    __asm {
-        push ecx
-        mov ecx, eax
-        inc ecx
-        mov g_lisaWidthStepsC.step_forward, ecx
-        mov ecx, eax
-        neg ecx
-        inc ecx
-        mov g_lisaWidthStepsC.step_backward, ecx
-        pop ecx
-        ret
-    }
+    g_lisaWidthStepsC.step_forward = (int32_t)((uint32_t)width + 1u);
+    g_lisaWidthStepsC.step_backward = (int32_t)(1u - (uint32_t)width);
 }
 
-/* @original Lisa_InitRasterizerPerspectiveTables (IGN_WIN.EXE @ 0x00453C33, original source unknown)
- * @fidelity EXACT
- */
-__declspec(naked)
+static __inline unsigned Lisa_CrtPrecision(uint16_t word)
+{
+    if ((word & 0x0300) == 0)
+        return CrtFpPrecision24;
+    if ((word & 0x0300) == 0x0200)
+        return CrtFpPrecision53;
+    return 0;   /* Extended precision in the VC4.2 CRT. */
+}
+
+/* @original Lisa_InitRasterizerPerspectiveTables (IGN_WIN.EXE @ 0x00453C33, original source unknown) */
 void Lisa_InitRasterizerPerspectiveTables(int32_t width, int32_t height, int32_t mode)
 {
-    /* The original counters are ECX/EDX; no C stack argument or frame is read.
-     * Full FNSTCW/AX/FLDCW and x87 publication/fault order is intentional. */
-    __asm {
-        fnstcw g_lisaSavedControlWord
-        mov ax, g_lisaSavedControlWord
-        and ax, 0fcffh
-        mov g_lisaPrecisionControlWord, ax
-        fldcw g_lisaPrecisionControlWord
-        mov edi, offset g_lisaPerspectiveReciprocals
-        mov esi, offset g_lisaPerspectiveSteps
-        mov ecx, 16
-        mov edx, 0
-    perspective_next:
-        mov dword ptr g_lisaPerspectiveScratch, 15
-        fild dword ptr g_lisaPerspectiveScratch
-        mov dword ptr g_lisaPerspectiveScratch, edx
-        fimul dword ptr g_lisaPerspectiveScratch
-        fistp dword ptr [esi+ecx*4]
-        fld1
-        mov dword ptr g_lisaPerspectiveScratch, ecx
-        fidiv dword ptr g_lisaPerspectiveScratch
-        fstp dword ptr [edi+ecx*4]
-        inc edx
-        dec ecx
-        jnz perspective_next
-        mov dword ptr g_lisaPerspectiveScratch, 0
-        fild dword ptr g_lisaPerspectiveScratch
-        fist dword ptr [edi]
-        fistp dword ptr [esi]
-        mov dword ptr g_lisaPerspectiveScratch, 4096
-        fild dword ptr g_lisaPerspectiveScratch
-        fstp g_lisaPerspectiveScale
-        fldcw g_lisaSavedControlWord
-        ret
+    unsigned flags = _control87(0, 0);
+    uint16_t word = 0x0040;  /* Fixed bit reported by the x87 control word. */
+    int32_t i, step;
+
+    /* The renderer shares raw x87 words. The CRT exposes abstract flags. */
+    if (flags & CrtFpInvalid)      word |= 0x0001;
+    if (flags & CrtFpDenormal)     word |= 0x0002;
+    if (flags & CrtFpDivideByZero) word |= 0x0004;
+    if (flags & CrtFpOverflow)     word |= 0x0008;
+    if (flags & CrtFpUnderflow)    word |= 0x0010;
+    if (flags & CrtFpInexact)      word |= 0x0020;
+    if (flags & CrtFpInfinity)     word |= 0x1000;
+    word |= (flags & CrtFpRoundingMask) << 2;
+    if ((flags & CrtFpPrecisionMask) == CrtFpPrecision53)
+        word |= 0x0200;
+    else if ((flags & CrtFpPrecisionMask) != CrtFpPrecision24)
+        word |= 0x0300;
+
+    g_lisaSavedControlWord = word;
+    g_lisaPrecisionControlWord = g_lisaSavedControlWord & 0xfcff;
+    _control87(Lisa_CrtPrecision(g_lisaPrecisionControlWord), CrtFpPrecisionMask);
+
+    for (i = 16; i > 0; --i) {
+        g_lisaPerspectiveScratch.integer = 15;
+        step = g_lisaPerspectiveScratch.integer;
+        g_lisaPerspectiveScratch.integer = 16 - i;
+        g_lisaPerspectiveSteps[i] = step * g_lisaPerspectiveScratch.integer;
+        g_lisaPerspectiveScratch.integer = i;
+        g_lisaPerspectiveReciprocals[i] = g_lisaPerspectiveUnitScale / g_lisaPerspectiveScratch.integer;
     }
+    g_lisaPerspectiveScratch.integer = 0;
+    step = g_lisaPerspectiveScratch.integer;
+    g_lisaPerspectiveReciprocals[0] = (float)step;
+    g_lisaPerspectiveSteps[0] = step;
+    g_lisaPerspectiveScratch.integer = 4096;
+    g_lisaPerspectiveScale = (float)g_lisaPerspectiveScratch.integer;
+    _control87(Lisa_CrtPrecision(g_lisaSavedControlWord), CrtFpPrecisionMask);
 }
 
-/* @original Lisa_InitRasterizerTables (IGN_WIN.EXE @ 0x0044F070, original source unknown)
- * @fidelity EXACT
- */
-__declspec(naked)
+/* @original Lisa_InitRasterizerTables (IGN_WIN.EXE @ 0x0044F070, original source unknown) */
 int32_t Lisa_InitRasterizerTables(int32_t width, int32_t height, int32_t mode)
 {
-    /* EAX width, EBX height, ESI opaque mode. The two PUSHAD frames and
-     * per-callback saves are actual original storage, not C parameters.
-     * See windows_lisa_initializer_native_matching.md. */
-    __asm {
-        pushad
-        cmp eax, 1400
-        jg dimensions_rejected
-        cmp ebx, 600
-        jg dimensions_rejected
-        mov g_lisaRasterizerWidth, eax
-        mov g_lisaRasterizerHeight, ebx
-        pushad
-        mov edi, offset g_lisaReciprocalTable
-        mov ebx, 1
-    reciprocal_next:
-        xor edx, edx
-        mov eax, 65536
-        div ebx
-        dec eax
-        mov [edi], eax
-        add edi, 4
-        inc ebx
-        cmp ebx, 15003
-        jne reciprocal_next
-        popad
-        mov edi, offset g_lisaRasterizerCallbacks
-    callback_next:
-        cmp dword ptr [edi], 0
-        je callbacks_done
-        push eax
-        push ebx
-        push esi
-        push edi
-        call dword ptr [edi]
-        pop edi
-        pop esi
-        pop ebx
-        pop eax
-        add edi, 4
-        jmp callback_next
-    callbacks_done:
-        mov edi, offset g_lisaRowOffsets
-        xor ebx, ebx
-        mov cx, 600
-    row_next:
-        mov [edi], ebx
-        add edi, 4
-        add ebx, eax
-        dec cx
-        jne row_next
-        popad
-        xor eax, eax
-        ret
-    dimensions_rejected:
-        popad
-        mov eax, -1
-        ret
+    LisaRasterizerCallbackFn volatile *slot;
+    uint32_t divisor, y, offset;
+
+    /* These signed upper bounds also admit negative dimensions. */
+    if (width > 1400 || height > 600)
+        return -1;
+    g_lisaRasterizerWidth = width;
+    g_lisaRasterizerHeight = height;
+    for (divisor = 1; divisor <= 15002; ++divisor) {
+        g_lisaReciprocalTable[divisor - 1] = 65536u / divisor - 1u;
     }
+
+    /* Carry the original register inputs across every callback. The list
+     * is writable and the row stride does not come from the published width. */
+    for (slot = g_lisaRasterizerCallbacks; *slot; ++slot)
+        (*slot)(width, height, mode);
+
+    offset = 0;
+    for (y = 0; y < 600; ++y) {
+        g_lisaRowOffsets[y] = (int32_t)offset;
+        offset += (uint32_t)width;
+    }
+    return 0;
 }
 
-/* @original Lisa_InitRasterizerBridge (IGN_WIN.EXE @ 0x0043E6A0, decomp/src/lisa3d.c)
- * @fidelity EXACT
- */
+/* @original Lisa_InitRasterizerBridge (IGN_WIN.EXE @ 0x0043E6A0, decomp/src/lisa3d.c) */
 int32_t Lisa_InitRasterizerBridge(int32_t width, int32_t height, int32_t mode)
 {
-    /* The private initializer consumes EAX/EBX/ESI; C owns saves and return. */
-    __asm {
-        mov eax, width
-        mov ebx, height
-        mov esi, mode
-        call Lisa_InitRasterizerTables
-    }
+    Lisa_InitRasterizerTables(width, height, mode);
     return 1;
 }
 

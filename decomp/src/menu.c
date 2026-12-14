@@ -1077,18 +1077,10 @@ void Menu_InitModelData(void) {
     g_menuModelObjects = Crt_New(0x160);
 }
 
-/*
- * @original Menu_InitRasterizer (IGN_WIN.EXE @ 0x00402BE0, menu.c)
- * @fidelity EXACT
- */
-int32_t Menu_InitRasterizer(int32_t width, int32_t height, int32_t mode) {
-    /* The callee takes width/height/mode in EAX/EBX/ESI. */
-    __asm {
-        mov eax, width
-        mov ebx, height
-        mov esi, mode
-        call Lisa_InitRasterizerTables
-    }
+/* @original Menu_InitRasterizer (IGN_WIN.EXE @ 0x00402BE0, menu.c) */
+int32_t Menu_InitRasterizer(int32_t width, int32_t height, int32_t mode)
+{
+    Lisa_InitRasterizerTables(width, height, mode);
     return 1;
 }
 

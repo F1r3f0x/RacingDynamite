@@ -1,9 +1,46 @@
 # Windows rasterizer initialization dependency analysis
 
+## Dimensions and perspective tables in the C port
+
+Both the [menu entry](../../decomp/src/menu.c) and the [race entry](../../decomp/src/lisa3d.c)
+return one even when the inner initializer rejects a width above 1400 or
+a height above 600. These signed comparisons accept negative dimensions.
+Both entries now forward the three saved values as ordinary C arguments.
+All nine callbacks share that interface. The writable list remains adjacent
+to the raster command table and stops at the first null pointer.
+
+The [table comparison](../../tests/raster_tables/setup_tables.py) follows
+the original caller through the register interface and compares the C
+arguments at the same boundaries. It checks the full sequence of 15,002
+reciprocal writes, list reads and calls, and 600 row offsets. A test callback
+changes the next slot and overwrites the global width. The new slot runs,
+but subsequent callbacks and row offsets still use the initial width.
+The three width pairs store width plus one and one minus width with 32-bit
+wrap. Positive overflow at the callback boundary requires a direct probe
+because the outer initializer rejects that width.
+
+The perspective callback temporarily selects single precision. The renderer
+shares raw control words with later drawing code, so converting just the
+floating results would miss observable state. The [precision comparison](../../tests/raster_tables/precision.py)
+checks the saved words, ordered scratch accesses, descending table writes,
+index zero, scale and precision restoration. It runs the locked VC4.2 CRT
+conversion routines and compares their code with the Windows original.
+The [native driver](../../tests/raster_tables/caller.c) checks all combinations
+of three precision settings, four rounding modes and both infinity settings.
+It exercises the race entry from scene setup and calls the menu entry directly.
+
+These checks cover masked x87 operation with ordinary precision settings.
+They exclude pending unmasked exceptions, reserved precision encoding,
+asynchronous changes to other control bits and arbitrary third-party table
+entries. The emulator treats control bit 6 as fixed high as on the native
+CPU. Saved memory words are checked without masking. The CRT uses a waiting
+query and the original uses a non-waiting save. No equivalence under pending
+traps is claimed.
+
 ## Reviewed startup callbacks
 
 The [Windows callbacks](../../decomp/src/lisa3d.c) at slots 2 through 6
-(zero based) take no input from the saved dimensions or mode. The private
+(zero based) take no input from the saved dimensions or mode. The original
 caller saves its width, height, mode and list cursor around the indirect call.
 It discards the callback result. The two address callbacks publish the relocated
 reciprocal table address in DWORD units.
@@ -23,7 +60,7 @@ allocation failures, repeated entries and noncanonical guards. The
 changes the writable list in the test process to exercise normally skipped
 paths. These checks cover startup state through the return to the bridge.
 They do not establish safe rendering after allocation failure or qualify
-the span loop, width callbacks, precision setup or caller bodies.
+the span loop. The remaining initialization checks are described above.
 
 The current [opaque rows](windows_lisa_opaque_spans.md) still jump to eight
 internal instruction addresses. The linked check verifies the continuation

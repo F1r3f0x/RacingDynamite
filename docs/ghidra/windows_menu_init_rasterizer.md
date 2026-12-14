@@ -9,7 +9,7 @@
 - **Byte Size**: `27` bytes
 - **FPO Record**: `(27, 0, 3, 514)` -> 27 bytes, 0 locals, 3 dwords parameter space, flags 514 (ebx/esi saved)
 - **SHA-256 Digest**: `37592fa9bbdb9645c1bdfa7eef5d8eda42a6f0ce146facdf652c2b0aae9b255a`
-- **Fidelity**: `EXACT`
+- **Historical fidelity**: `EXACT`
 
 ## Architecture & Subsystem Role
 
@@ -24,7 +24,7 @@
 00402BE6  mov  ebx, dword ptr [esp+0x10] ; height
 00402BEA  mov  esi, dword ptr [esp+0x14] ; mode
 00402BEE  call 0x0044F070                ; Lisa_InitRasterizerTables(eax=width, ebx=height, esi=mode)
-00402BF3  mov  eax, 1                    ; return 1 (success)
+00402BF3  mov  eax, 1                    ; return 1 unconditionally
 00402BF8  pop  esi
 00402BF9  pop  ebx
 00402BFA  ret
@@ -42,5 +42,14 @@ int32_t Menu_InitRasterizer(int32_t width, int32_t height, int32_t mode);
 - Parameters:
   - `int32_t width`: Viewport/rasterizer horizontal resolution in pixels.
   - `int32_t height`: Viewport/rasterizer vertical resolution in pixels.
-  - `int32_t mode`: Rasterizer configuration flags / mode selector.
-- Return value: `int32_t` (`1` on success).
+  - `int32_t mode`: Forwarded unchanged. No mode-dependent branch was observed in the original initializer or callbacks.
+- Return value: `int32_t` (always `1` on normal return).
+
+## C entry and error handling
+
+[Menu initialization](../../decomp/src/menu.c) passes width, height and zero.
+The original wrapper discards the result of the signed dimension checks.
+Even a width of 1401 leaves the tables unchanged and returns one. See
+[the C interface and test limits](windows_rasterizer_initialization.md#dimensions-and-perspective-tables-in-the-c-port),
+[the forwarding comparison](../../tests/raster_tables/setup_tables.py)
+and [the native rejection check](../../tests/raster_tables/caller.c).
