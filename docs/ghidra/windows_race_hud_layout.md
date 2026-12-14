@@ -1,5 +1,21 @@
 # Windows race HUD layout selector
 
+## Reviewed C behavior
+
+The [accepted selector](../../tracking/behavior/0x1f3a0.json) snapshots all three inputs before publishing font index 6. It reads the selector table after this publication. It writes the position pointer **before** the color for compact and standard layouts, and **after** the color for wide. An unrecognized selector still updates the color while keeping the previous position pointer.
+
+The [comparison](../../tests/hud_layout/contract.py) executes the selector table initialization from the original scene code. The resolutions and size settings below give the pair of layouts for a single screen and split screen, in that order.
+
+| Resolution mode | Size 0 | Size 1 | Size 2 | Size 3 |
+| --- | --- | --- | --- | --- |
+| 0 | Standard / compact | Compact / compact | Compact / compact | Compact / compact |
+| 1 | Wide / standard | Standard / standard | Standard / standard | Standard / compact |
+| 2 | Wide / standard | Standard / standard | Standard / standard | Standard / compact |
+
+The selector uses unchecked 32-bit indexing. A fault at the table read leaves the initial font index of 6 in place. One experiment changed the settings and the selected cell during that first store. A draft that delayed the size and split reads failed the ordered comparison. The accepted C keeps the old settings and uses the new cell value.
+
+The [native caller](../../tests/hud_layout/caller.c) enters through `Race_InitHudAssets` with the compact asset tables selected before the layout call. The sprite callback sees the new font, color and position, but the first descriptor still has the compact pitch of 123 bytes. Changing the wide comparison fails this test. The fixture substitutes the sprite handle callback. It does not verify pixel loading, actual drawing, arbitrary invalid settings or the complete scene initialization sequence.
+
 ## Binary provenance
 
 `Race_SelectHudLayout` is at VA `0x0041F3A0` (RVA `0x1F3A0`) in the locally
@@ -25,25 +41,21 @@ The routine reads resolution mode (`0x00552FC0`), screen-size setting
 (`0x00527F28`) and split-screen selector (`0x0055306C`). It stores `6` at
 `0x00527F2C`, indexes the table at `0x00563C80` with
 `(screen_size + resolution_mode * 4) * 2 + split_screen`, and stores `7` at
-`0x00527F2C` when resolution mode is nonzero. It then points `0x00553770` to
+`0x00527F2C` when resolution mode is nonzero. It updates `0x00553770` to point to
 one of three eight-integer coordinate records according to the selected table
 value (`0` compact, `1` standard, `2` wide), and writes that value to
 `0x0054F9D4`. For an unrecognized table value the previous coordinate pointer
 is retained while `0x0054F9D4` is still updated. The order of these stores is
 preserved, including the initial font-layout index store before the table read.
 
-HUD lifecycle integration independently executes VA41B5CE..41B668 in the local
-original image: it populates exactly24 DWORDs at563C80..563CDC and leaves the
-following32 bytes untouched. EAX=1, EDX=0 and ECX=2 supply the stores. The
-earlier32-entry C view and test fixture included an unsupported fourth row;
-that row is removed. The coordinates are separately recovered data.
-Ghidra's `Race_InitSceneAndCars` at `0x0041B470` contains these stores and the
-same font-layout index writes (`6`, then `7` for nonzero resolution mode).
-The complete scene initializer is not reconstructed. The C table remains a
-preinitialized24-entry component view, so this routine is now explicitly
-ADAPTED under DEV-010. Actual initialization timing, mutable-table behavior
-and out-of-window/neighboring-state reads remain unvalidated. No new bounds
-check or invented default row is added.
+The instructions from `0x0041B5CE` through `0x0041B668` store 24 words of
+32 bits at `0x00563C80` through `0x00563CDC`. The image starts with zeroes.
+[Race_InitSceneAndCars](../../decomp/src/race_scene_init.c) populates the
+three rows at runtime. An older component fixture included a fourth row
+that these stores do not establish. The selector has no bounds check.
+The current cases include a read immediately before the table and a fault
+further away. They cover the table setup in isolation, leaving the full
+scene lifecycle open for review.
 
 The HUD routine at `0x0043F000` consumes `0x0054F9D4` as a layout/color index
 and reads coordinate integers through `0x00553770`. `Race_DrawNotifications`
@@ -51,18 +63,8 @@ also uses `0x00527F2C` as an index into the eight system font handles. The
 scene initializer and this selector both establish values `6`/`7`; the older
 `g_SplitScreenPlayer527F2C` name and its implied `0`/`1` contract were wrong.
 
-## Reconstruction and validation
+## Historical validation
 
-The C89 implementation is in `decomp/src/race.c`, owned by the `race` module.
-Its contract in `tools/verify_race.py` compares the authentic PE body and the
-production-source validation DLL for the24 initialized selector inputs (three
-resolution modes, four screen-size settings and two split-screen values). The
-race suite also exercises notification drawing with the authentic font-layout
-indices `6` and `7`.
-
-Run `uv run python tools/verify_race.py` for the focused suite. This uses
-GCC i386/x87 and LLD as a provisional behavioral-validation
-toolchain and Unicorn for original-versus-C emulation. Passing differential
-trials establish only the covered component state and memory results. They do
-not establish raw or linked instruction equality, the original compiler, the
-scene initializer, a native HUD frame, or a playable game.
+The former `tools/verify_race.py` suite compared the initialized inputs
+with an i386 GCC validation DLL. The current [reviewed contract](../../tests/hud_layout/run.py)
+uses the VC4.2 production owner and the [staged workflow](../workflow.md).

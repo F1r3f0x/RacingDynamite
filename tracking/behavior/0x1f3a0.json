@@ -1,0 +1,41 @@
+{
+  "rva": 127904,
+  "symbol": "Race_SelectHudLayout",
+  "owner": "decomp/src/race.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "hud-layout-v1",
+  "scope": "Choose the font, speedometer position and color through Race_InitHudAssets. Check ordered snapshots, all 24 initialized entries, publication order, live changes, wrap, adjacent cells and a table read fault.",
+  "assumptions": [
+    "Pinned VC4.2 x86 cdecl with 32-bit addresses, little-endian words and the direction flag clear.",
+    "The selector has no arguments or used return. The original table stores run in isolation. The asset caller starts with compact resources and a controlled sprite handle callback."
+  ],
+  "exclusions": [
+    "Private stack aliases, concurrency, general invalid pointers and exception recovery.",
+    "Full scene initialization, other graphics backends, pixel allocation and display."
+  ],
+  "fixtures": {
+    "tests/hud_layout/run.py": "9be87b56d246370069bba3222651b0a13a2867051dbe6c28ddde81a934de4b65",
+    "tests/hud_layout/contract.py": "2021d0cf662b7399df46a7427b4b486d932b0b5d1a798b001f704ecafcba8bbe",
+    "tests/hud_layout/caller.c": "837b5d3a97aea38e7f5fb90769218656ad8f8a810b757aed43f01a6f46be3665",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
+  },
+  "review": {
+    "commit": "7b94d756f1e31d14aa53370e20fb5bf9d7c33a30",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-hud-layout/reviewed",
+    "result": "build/hud-layout-contract/ac541334431d442ab10ae694abe6cbd2/result.json",
+    "result_sha256": "f8e83216dcc567d4c9c24d327d2463d576d64fdfaa13c7e903adf77c846f90c9",
+    "owner_sha256": "bbee76f7364c91b0a03f8ad03cd0716d6df92bf09a94b9aaac41966f37bd6502",
+    "link_report_sha256": "68e856ad8480a07e576ebad87f9f6c3247a94f6871e2a19837083811ea9caf6f",
+    "cases_sha256": "c9b26efda3504820e3eebbfabc414bd69ba8c326380f252bf2514c8538b88b5a",
+    "cases": 43,
+    "mutation_detections": 22,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 41
+    }
+  }
+}

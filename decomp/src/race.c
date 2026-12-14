@@ -142,45 +142,30 @@ typedef char Race_HudLayoutNativeViews[(sizeof(RaceHudLayoutFrame)==8 &&
     sizeof(g_raceHudPositionCompact)==32 && sizeof(g_raceHudPositionStandard)==32 &&
     sizeof(g_raceHudPositionWide)==32) ? 1 : -1];
 
-/* @original Race_SelectHudLayout (IGN_WIN.EXE @ 0x0041F3A0, unknown original source)
- * Preserve three input reads before font6,selector read before font7,and color
- * publication before the last pointer case. C register/flag/fault scheduling
- * variants remain different. See windows_race_cpu_matching.md.
- * @fidelity ADAPTED
- * @deviation DEV-010
- */
-__declspec(naked)
+/* @original Race_SelectHudLayout (IGN_WIN.EXE @ 0x0041F3A0, race.c) */
 void Race_SelectHudLayout(void)
 {
-    __asm {
-        push ebx
-        mov edx, dword ptr [g_gameResolutionMode]
-        mov eax, dword ptr [g_ScreenSizeSetting]
-        mov ebx, dword ptr [g_IsSplitScreen]
-        lea ecx, [eax+edx*RACE_HUD_WORD]
-        test edx, edx
-        mov dword ptr [g_raceHudFontLayoutIndex527F2C], 6
-        lea eax, [ebx+ecx*2]
-        mov ecx, dword ptr [g_raceHudLayoutSelectorTable+eax*RACE_HUD_WORD]
-        je short hud_native_mode_done
-        mov dword ptr [g_raceHudFontLayoutIndex527F2C], 7
-hud_native_mode_done:
-        test ecx, ecx
-        jne short hud_native_standard
-        mov dword ptr [g_SpeedoPosition], offset g_raceHudPositionCompact
-hud_native_standard:
-        cmp ecx, 1
-        jne short hud_native_color
-        mov dword ptr [g_SpeedoPosition], offset g_raceHudPositionStandard
-hud_native_color:
-        mov dword ptr [g_ActiveFontColor], ecx
-        cmp ecx, 2
-        jne short hud_native_return
-        mov dword ptr [g_SpeedoPosition], offset g_raceHudPositionWide
-hud_native_return:
-        pop ebx
-        ret
-    }
+    /* Snapshot all three settings before publishing the initial font. */
+    volatile uint32_t mode = g_gameResolutionMode;
+    volatile uint32_t size = g_ScreenSizeSetting;
+    volatile uint32_t split = g_IsSplitScreen;
+    uint32_t index = (mode * 4 + size) * 2 + split;
+    uintptr_t address = (uintptr_t)g_raceHudLayoutSelectorTable + index * sizeof(int32_t);
+    int32_t layout;
+
+    g_raceHudFontLayoutIndex527F2C = 6;
+    layout = *(const volatile int32_t *)address;
+    if (mode)
+        g_raceHudFontLayoutIndex527F2C = 7;
+
+    /* The wide layout publishes the color before changing the position. */
+    if (layout == 0)
+        g_SpeedoPosition = g_raceHudPositionCompact;
+    if (layout == 1)
+        g_SpeedoPosition = g_raceHudPositionStandard;
+    *(volatile int32_t *)&g_ActiveFontColor = layout;
+    if (layout == 2)
+        g_SpeedoPosition = g_raceHudPositionWide;
 }
 
 /*
