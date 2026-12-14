@@ -25,6 +25,7 @@ This guide covers the engine and asset formats of *Ignition* (1997). The port ta
 | --- | --- |
 | [Textured polygon batch, RVA `0x4BB90`](lisa_batch_port.md) | The callback emits the expected packets, publishes bucket links in order and advances the command cursor across visible and culled polygons. |
 | [Depth bucket flattening, RVA `0x4B570`](ports/lisa_depth_buckets.md) | The function emits packets from bucket 5999 down to zero, clears the buckets it visits and follows a link changed by a write to overlapping output. |
+| [LFT parser, RVA `0x56270`](formats/lft.md#windows-lft-version-100) | Slot selection, header layout, sprite dimensions and glyph publication. |
 | [Font measurement and drawing, RVAs `0x564D0` and `0x56660`](ports/font-scan.md) | Signed glyph indices, spaces, centering and callback changes. |
 | [Race HUD font loader, RVA `0x1AC40`](ports/hud-font-loader.md) | The loader reads font data, publishes handles to HUD slots and takes the observed error paths. The native fixture exercises file loading and parsing with absent glyphs. |
 | [Resource ID arrays, RVA `0x636B0`](ports/gfx-id-list.md) | Growth in 50-word steps, forward copy, old-pointer free before publication, raw-ID appends, live count changes and tested alias/wrap/fault effects. The native caller uses real allocation and free. |

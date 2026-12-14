@@ -6,6 +6,26 @@ The Windows game has two separate drawing paths.
 * [Menu_DrawHUDText](../ghidra/windows_menu_debug_and_hud.md) at `0x004133D0` reads a bitmap font directly and writes to the caller's framebuffer.
 * [Font_DrawText](../ports/font-scan.md) at `0x00456660` uses slots populated by the [.LFT parser](../../decomp/src/font.c) at `0x00456270` and sends positioned glyphs to the sprite renderer.
 
+### Windows LFT version 100
+
+[Font_Parse](../../tracking/behavior/0x56270.json) uses the following little-endian fields. The [header definition](../../decomp/src/font.c) covers the bytes before the pixel data.
+
+| Offset in bytes | Contents |
+| --- | --- |
+| 0 | Signature `LFT` plus one zero byte |
+| 4 | Version word, required to equal 100 |
+| 6, 8, 10 | Three words copied to slot offsets 24, 26 and 28 |
+| 12 | 224 signed 32-bit offsets relative to the pixel base |
+| 908 | 768 bytes skipped by this parser |
+| 1676 | 224 width words |
+| 2124 | Start of pixel data |
+
+If the font system is uninitialized, the parser initializes it before reading the signature. It selects the first of 30 slots whose in-use field is zero. A bad signature, wrong version or full table returns −1 and sets the file error line to 1050, 1060 or 1030 respectively. Success preserves an existing diagnostic.
+
+The slot receives all widths in a forward copy. Only offset −1 marks a glyph absent. For every other offset, the parser marks the glyph present, rereads its offset and asks the graphics layer for a handle. The sprite descriptor uses the signed width for both width and stride. Its height comes from byte offset 10, the slot's spacing field. Text measurement instead uses the height at offset 8. A null handle leaves the presence flag set. The parser publishes the in-use flag after all 224 entries.
+
+The [differential cases](../../tests/font_parse/contract.py) check slot exhaustion, partial reads, overlapping storage, callback changes and the order of the file loader's release. The [native caller](../../tests/font_parse/caller.c) generates a small font with the first and last glyphs present and exercises the file, heap and parser paths with a controlled sprite callback. The [production sprite handler](../../decomp/src/graphics_resources.c) consumes descriptor words 1 through 7. The parser leaves the first word untouched. Its initial stack contents are unspecified. The tests do not validate arbitrary malformed files, pixel allocation or every graphics backend.
+
 ### Windows race HUD
 
 When a track loads, the recovered Windows HUD routine (RVA `0x1AC40`) reads `IGNITION.FNT` into memory. It then calls `Font_Load` for three sets of `.lft` assets: first `yellow_s`, `pos_s`, and `speed_s`, then the unsuffixed names, then the `_h` variants. The loader stores the returned handles in the HUD asset table. A native fixture exercises real file and parser calls with absent glyphs. Drawing glyphs remains outside that test. [Windows loader source](../../decomp/src/race_hud_load.c) · [Verified HUD font behavior](../ports/hud-font-loader.md)

@@ -1,0 +1,41 @@
+{
+  "rva": 352880,
+  "symbol": "Font_Parse",
+  "owner": "decomp/src/font.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "font-parse-v1",
+  "scope": "Parse Windows LFT version 100 through Font_Load. Check lazy initialization, validation, first free slot, live width and offset reads, descriptor construction, ordered publication, null handles and partial faults.",
+  "assumptions": [
+    "Pinned VC4.2 x86 cdecl with 32-bit addresses, little-endian words and the direction flag clear.",
+    "The differential uses the real initialization and dispatch paths with controlled file, memory and sprite services. The native caller generates a two-glyph file and controls the handle callback."
+  ],
+  "exclusions": [
+    "Initial unused descriptor bits, private stack aliases, concurrent mutation, general invalid pointers and fault recovery.",
+    "Pixel allocation, other graphics backends and rendering."
+  ],
+  "fixtures": {
+    "tests/font_parse/run.py": "4d5e34d79ce23bd2235e895899ff9cc0eeb8ef66581a6394bffeb459267e6cf1",
+    "tests/font_parse/contract.py": "8f4ac3a0bcacc66cd170ad1659d9954621e487a4d7333b2338ee55c69eb03071",
+    "tests/font_parse/caller.c": "4f23d12cbcb42c99def7177d3e5f684669c4778deb3c3ac6be02d8fbdd06b424",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
+  },
+  "review": {
+    "commit": "d39f42e9ca5509e46bad411d3d99ffab08b41e8d",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-font-parse/reviewed",
+    "result": "build/font-parse-contract/3c2b1eba45fa44cb84dff0c0dabc0d3d/result.json",
+    "result_sha256": "b81bf22c7757f63dd94e3e4135ea31f1ba421ab2e59d370f34743a3c217e6837",
+    "owner_sha256": "ed9e9e6ac459ec74f8f2296984d88446700bdf0ad02008de78b8cca110d194b6",
+    "link_report_sha256": "6c83e51666534f13b1af942949b4003af92676264ccb263b2f1c3b61feab3e56",
+    "cases_sha256": "8548e9f1f52729b3069d5325675d4668d5b9bbfd60eb0b71003e56731b90fa1e",
+    "cases": 48,
+    "mutation_detections": 22,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 41
+    }
+  }
+}

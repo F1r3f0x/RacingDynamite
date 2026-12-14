@@ -128,23 +128,7 @@ typedef struct {
     uint8_t unknown_038c[768];
     uint16_t widths[FONT_GLYPH_COUNT];
 } FontFileHeader;
-typedef struct {
-    uint32_t saved_ebp, saved_edi, saved_esi, saved_ebx;
-    uint32_t slot_offset;
-    uint8_t *pixel_base;
-    int32_t slot;
-    SpriteDesc descriptor;
-    void *return_address;
-    FontFileHeader *buffer;
-    int32_t unused;
-} FontParseFrame;
 enum {
-    FONT_PARSE_LOCALS = offsetof(FontParseFrame, return_address) - 4 * sizeof(uint32_t),
-    FONT_PARSE_SLOT_OFFSET = offsetof(FontParseFrame, slot_offset),
-    FONT_PARSE_PIXELS = offsetof(FontParseFrame, pixel_base),
-    FONT_PARSE_SLOT = offsetof(FontParseFrame, slot),
-    FONT_PARSE_DESC = offsetof(FontParseFrame, descriptor),
-    FONT_PARSE_BUFFER = offsetof(FontParseFrame, buffer),
     FONT_FILE_VERSION = offsetof(FontFileHeader, version),
     FONT_FILE_FIELD06 = offsetof(FontFileHeader, field_06),
     FONT_FILE_HEIGHT = offsetof(FontFileHeader, height),
@@ -152,175 +136,72 @@ enum {
     FONT_FILE_OFFSETS = offsetof(FontFileHeader, offsets),
     FONT_FILE_WIDTHS = offsetof(FontFileHeader, widths),
     FONT_FILE_PIXELS = sizeof(FontFileHeader),
-    FONT_TABLE_BYTES = MAX_FONTS * sizeof(FontSlot),
-    FONT_PARSE_HANDLES = offsetof(FontSlot, glyph_handles),
-    FONT_PARSE_HANDLE_BYTES = sizeof(void *),
-    FONT_DESCRIPTOR_WIDTH = offsetof(SpriteDesc, width),
-    FONT_DESCRIPTOR_HEIGHT = offsetof(SpriteDesc, height),
-    FONT_DESCRIPTOR_FIELD_0C = offsetof(SpriteDesc, field_0c),
-    FONT_DESCRIPTOR_PIXELS = offsetof(SpriteDesc, pixels),
-    FONT_DESCRIPTOR_STRIDE = offsetof(SpriteDesc, stride),
-    FONT_DESCRIPTOR_FIELD_18 = offsetof(SpriteDesc, field_18),
-    FONT_DESCRIPTOR_FIELD_1C = offsetof(SpriteDesc, field_1c)
+    FONT_TABLE_BYTES = MAX_FONTS * sizeof(FontSlot)
 };
 typedef char FontFileHeaderCheck0[(sizeof(FontFileHeader) == 2124 && FONT_FILE_VERSION == 4 && FONT_FILE_FIELD06 == 6 && FONT_FILE_HEIGHT == 8 && FONT_FILE_SPACING == 10) ? 1 : -1];
 typedef char FontFileHeaderCheck1[(FONT_FILE_OFFSETS == 12 && offsetof(FontFileHeader, unknown_038c) == 908 && FONT_FILE_WIDTHS == 1676 && FONT_FILE_PIXELS == 2124 && sizeof(g_fontFileSignature) == 4) ? 1 : -1];
-typedef char FontParseFrameCheck0[(sizeof(FontParseFrame) == 72 && FONT_PARSE_LOCALS == 44 && FONT_PARSE_SLOT_OFFSET == 16 && FONT_PARSE_PIXELS == 20 && FONT_PARSE_SLOT == 24 && FONT_PARSE_DESC == 28 && FONT_PARSE_BUFFER == 64) ? 1 : -1];
 typedef char FontParseDescriptorCheck0[(sizeof(SpriteDesc) == 32 && offsetof(SpriteDesc, unk00) == 0 && offsetof(SpriteDesc, width) == 4 && offsetof(SpriteDesc, height) == 8 && offsetof(SpriteDesc, field_0c) == 12 && offsetof(SpriteDesc, pixels) == 16 && offsetof(SpriteDesc, stride) == 20 && offsetof(SpriteDesc, field_18) == 24 && offsetof(SpriteDesc, field_1c) == 28) ? 1 : -1];
 typedef char FontParseSlotCheck0[(sizeof(FontSlot) == 1600 && offsetof(FontSlot, field_18) == 24 && offsetof(FontSlot, height) == 26 && offsetof(FontSlot, spacing) == 28 && offsetof(FontSlot, glyph_present) == 30 && offsetof(FontSlot, glyph_handles) == 256 && offsetof(FontSlot, widths) == 1152 && FONT_TABLE_BYTES == 48000) ? 1 : -1];
 
-/**
- * @original Font_Parse (IGN_WIN.EXE @ 0x00456270, geputget.c)
- * @fidelity EXACT
- * @notes Full LFT parser; lazy initialization precedes validation. Offset and
- *        header reloads, forward copies, partial publications and unchecked
- *        descriptor pointers are retained. See windows_font_parser_native_matching.md.
- */
-/* Assembly exception: forty complete-unit C variants retain different register,
- * reload, pointer-walk and descriptor-store schedules. This symbolic parent uses
- * typed views, the semantic signature and real initialization/dispatch callees.
- * The descriptor's first word is deliberately left as borrowed stack contents.
- */
-__declspec(naked)
+/* @original Font_Parse (IGN_WIN.EXE @ 0x00456270, geputget.c) */
 int Font_Parse(void *buffer, int unused)
 {
-    __asm {
-        sub esp, FONT_PARSE_LOCALS
-        cmp dword ptr g_fontSystemInitialized, 0
-        push ebx
-        push esi
-        push edi
-        push ebp
-        jne parse_signature
-        call Font_InitSystem
-    parse_signature:
-        mov edi, offset g_fontStrings + FONT_STATE_STRING_SIGNATURE
-        mov ecx, FONT_STATE_SIGNATURE_BYTES
-        mov esi, [esp + FONT_PARSE_BUFFER]
-        repe cmpsb
-        je parse_version
-        mov eax, -1
-        pop ebp
-        mov g_fileErrorLine, 1050
-        pop edi
-        pop esi
-        pop ebx
-        add esp, FONT_PARSE_LOCALS
-        ret
-    parse_version:
-        mov eax, [esp + FONT_PARSE_BUFFER]
-        cmp word ptr [eax + FONT_FILE_VERSION], 100
-        je parse_find_slot
-        mov eax, -1
-        pop ebp
-        mov g_fileErrorLine, 1060
-        pop edi
-        pop esi
-        pop ebx
-        add esp, FONT_PARSE_LOCALS
-        ret
-    parse_find_slot:
-        xor ecx, ecx
-        mov eax, offset g_fonts
-    parse_scan_slot:
-        cmp dword ptr [eax], 0
-        je parse_slot_found
-        add eax, size FontSlot
-        inc ecx
-        cmp eax, offset g_fonts + FONT_TABLE_BYTES
-        jb parse_scan_slot
-    parse_slot_found:
-        cmp ecx, MAX_FONTS
-        jne parse_header
-        mov eax, -1
-        pop ebp
-        mov g_fileErrorLine, 1030
-        pop edi
-        pop esi
-        pop ebx
-        add esp, FONT_PARSE_LOCALS
-        ret
-    parse_header:
-        lea eax, [ecx + ecx * 4]
-        mov [esp + FONT_PARSE_SLOT], ecx
-        mov ecx, [esp + FONT_PARSE_BUFFER]
-        lea eax, [eax + eax * 4]
-        shl eax, 6
-        mov dx, [ecx + FONT_FILE_FIELD06]
-        mov [esp + FONT_PARSE_SLOT_OFFSET], eax
-        mov word ptr g_fonts[eax].field_18, dx
-        lea edi, [ecx + FONT_FILE_WIDTHS]
-        mov dx, [ecx + FONT_FILE_HEIGHT]
-        mov esi, edi
-        mov word ptr g_fonts[eax].height, dx
-        mov dx, [ecx + FONT_FILE_SPACING]
-        lea ecx, g_fonts[eax].widths
-        mov word ptr g_fonts[eax].spacing, dx
-        mov eax, FONT_GLYPH_COUNT
-    parse_copy_widths:
-        mov dx, [esi]
-        add esi, size uint16_t
-        mov [ecx], dx
-        add ecx, size uint16_t
-        dec eax
-        jne parse_copy_widths
-        mov eax, [esp + FONT_PARSE_BUFFER]
-        xor esi, esi
-        add eax, FONT_FILE_PIXELS
-        mov ebp, [esp + FONT_PARSE_SLOT_OFFSET]
-        add ebp, offset g_fonts + FONT_PARSE_HANDLES
-        mov ebx, [esp + FONT_PARSE_BUFFER]
-        add ebx, FONT_FILE_OFFSETS
-        mov [esp + FONT_PARSE_PIXELS], eax
-    parse_glyph:
-        mov ecx, [esp + FONT_PARSE_SLOT_OFFSET]
-        cmp dword ptr [ebx], -1
-        jne parse_present
-        mov byte ptr g_fonts[ecx + esi].glyph_present, 0
-        mov dword ptr [ebp], 0
-        jmp parse_next
-    parse_present:
-        mov edx, [esp + FONT_PARSE_BUFFER]
-        push 0
-        mov byte ptr g_fonts[ecx + esi].glyph_present, 1
-        movsx eax, word ptr [edi]
-        mov [esp + FONT_PARSE_DESC + FONT_DESCRIPTOR_WIDTH + 4], eax
-        /* Descriptor height uses header.spacing, not the slot height field. */
-        movsx ecx, word ptr [edx + FONT_FILE_SPACING]
-        lea edx, [esp + FONT_PARSE_DESC + 4]
-        mov [esp + FONT_PARSE_DESC + FONT_DESCRIPTOR_HEIGHT + 4], ecx
-        mov dword ptr [esp + FONT_PARSE_DESC + FONT_DESCRIPTOR_FIELD_0C + 4], 0
-        /* Publishing presence may have changed an overlapping input offset. */
-        mov eax, [ebx]
-        push edx
-        add eax, [esp + FONT_PARSE_PIXELS + 8]
-        mov [esp + FONT_PARSE_DESC + FONT_DESCRIPTOR_PIXELS + 8], eax
-        movsx ecx, word ptr [edi]
-        mov dword ptr [esp + FONT_PARSE_DESC + FONT_DESCRIPTOR_FIELD_18 + 8], 0
-        mov dword ptr [esp + FONT_PARSE_DESC + FONT_DESCRIPTOR_FIELD_1C + 8], 0
-        mov [esp + FONT_PARSE_DESC + FONT_DESCRIPTOR_STRIDE + 8], ecx
-        call Gfx_HandleOpDispatch
-        add esp, 8
-        mov [ebp], eax
-    parse_next:
-        add edi, size uint16_t
-        add ebp, FONT_PARSE_HANDLE_BYTES
-        add ebx, size int32_t
-        inc esi
-        cmp esi, FONT_GLYPH_COUNT
-        jl parse_glyph
-        mov ecx, [esp + FONT_PARSE_SLOT_OFFSET]
-        mov eax, [esp + FONT_PARSE_SLOT]
-        pop ebp
-        pop edi
-        mov dword ptr g_fonts[ecx].in_use, 1
-        pop esi
-        pop ebx
-        add esp, FONT_PARSE_LOCALS
-        ret
-    }
-}
+    const volatile FontFileHeader *header = (const volatile FontFileHeader *)buffer;
+    volatile FontSlot *font;
+    GfxSpriteDescriptor descriptor;
+    uintptr_t pixels = (uintptr_t)buffer + sizeof(FontFileHeader);
+    int slot, i;
 
+    if (!g_fontSystemInitialized)
+        Font_InitSystem();
+    for (i = 0; i < FONT_STATE_SIGNATURE_BYTES; ++i) {
+        if (header->signature[i] != g_fontFileSignature[i]) {
+            g_fileErrorLine = 1050;
+            return -1;
+        }
+    }
+    if (header->version != 100) {
+        g_fileErrorLine = 1060;
+        return -1;
+    }
+
+    for (slot = 0; slot < MAX_FONTS; ++slot) {
+        font = &g_fonts[slot];
+        if (!font->in_use)
+            break;
+    }
+    if (slot == MAX_FONTS) {
+        g_fileErrorLine = 1030;
+        return -1;
+    }
+
+    font->field_18 = header->field_06;
+    font->height = header->height;
+    font->spacing = header->spacing;
+    for (i = 0; i < FONT_GLYPH_COUNT; ++i)
+        font->widths[i] = header->widths[i];
+
+    for (i = 0; i < FONT_GLYPH_COUNT; ++i) {
+        if (header->offsets[i] == -1) {
+            font->glyph_present[i] = 0;
+            font->glyph_handles[i] = NULL;
+        } else {
+            /* Publish first, then reload the possibly overlapping offset.
+             * The sprite path uses words 1..7. It leaves word 0 untouched. */
+            font->glyph_present[i] = 1;
+            descriptor.words[1] = (int16_t)header->widths[i];
+            descriptor.words[2] = (int16_t)header->spacing;
+            descriptor.words[3] = 0;
+            descriptor.words[4] = pixels + header->offsets[i];
+            descriptor.words[6] = 0;
+            descriptor.words[7] = 0;
+            descriptor.words[5] = (int16_t)header->widths[i];
+            font->glyph_handles[i] = Gfx_HandleOpDispatch(&descriptor, NULL);
+        }
+    }
+    font->in_use = 1;
+    return slot;
+}
 
 /**
  * @original Font_Load (IGN_WIN.EXE @ 0x00456420, geputget.c)

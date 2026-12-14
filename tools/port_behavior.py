@@ -30,6 +30,11 @@ class Contract:
 
 # A review selects a known contract. Only the registry supplies executable paths.
 CONTRACTS = {
+    'font-parse-v1': Contract(
+        0x56270, '_Font_Parse', 'tests/font_parse/run.py',
+        ('tests/font_parse/contract.py', 'tests/font_parse/caller.c',
+         'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/font-parse-contract'), 41),
     'font-width-v1': Contract(
         0x564D0, '_Font_GetTextWidth', 'tests/font_scan/run_width.py',
         ('tests/font_scan/contract.py', 'tests/font_scan/width.c',
