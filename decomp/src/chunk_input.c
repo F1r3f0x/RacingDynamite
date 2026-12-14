@@ -2,12 +2,6 @@
 #include "chunk_input.h"
 #include <stdlib.h>
 
-enum {
-    ChunkInputNodeStart = offsetof(ChunkInputNode, start),
-    ChunkInputNodeLength = offsetof(ChunkInputNode, length),
-    ChunkInputNodeNext = offsetof(ChunkInputNode, next)
-};
-
 extern uint32_t volatile g_chunkInputCursor; /* VA0052560C, loader-zero DWORD. */
 extern ChunkInputNode * volatile g_chunkInputHead; /* VA00525BEC, loader-zero pointer. */
 
@@ -60,41 +54,29 @@ void __cdecl ChunkInput_Leave(void)
     }
 }
 
-/* Native producer exception: pinned C Boolean formation uses ADC instead of
- * the original zeroed EAX/SETA sequence; preserve full flags/register behavior.
- */
-/* @original ChunkInput_HasRemaining (IGN_WIN.EXE @ 0x00468C00, original source unknown)
- * @fidelity EXACT
- */
-__declspec(naked)
+/* @original ChunkInput_HasRemaining (IGN_WIN.EXE @ 0x00468C00, original source unknown) */
 int32_t __cdecl ChunkInput_HasRemaining(void)
 {
-    __asm {
-        cmp dword ptr [g_chunkInputHead], 0
-        mov edx, offset g_chunkInputHead
-        jne chunk_remaining_have_head
-        xor eax, eax
-        ret
-chunk_remaining_have_head:
-        mov eax, dword ptr [g_chunkInputHead]
-        cmp dword ptr [eax + ChunkInputNodeNext], 0
-        je chunk_remaining_tail
-        xor eax, eax
-chunk_remaining_walk:
-        mov edx, dword ptr [edx]
-        mov ecx, dword ptr [edx + ChunkInputNodeNext]
-        add edx, ChunkInputNodeNext
-        cmp dword ptr [ecx + ChunkInputNodeNext], eax
-        jne chunk_remaining_walk
-chunk_remaining_tail:
-        mov ecx, dword ptr [edx]
-        xor eax, eax
-        mov edx, dword ptr [ecx + ChunkInputNodeLength]
-        add edx, dword ptr [ecx + ChunkInputNodeStart]
-        cmp edx, dword ptr [g_chunkInputCursor]
-        seta al
-        ret
+    ChunkInputNode * const volatile *link = &g_chunkInputHead;
+    const volatile ChunkInputNode *node, *next;
+    uint32_t end;
+
+    if (g_chunkInputHead == 0)
+        return 0;
+
+    node = g_chunkInputHead;
+    if (node->next != 0) {
+        do {
+            node = *link;
+            next = node->next;
+            link = &node->next;
+        } while (next->next != 0);
     }
+    /* Reload the tail through the link that owns it before comparing its end. */
+    node = *link;
+    end = node->length;
+    end += node->start;
+    return end > g_chunkInputCursor;
 }
 
 /* @original ChunkInput_ReadU16 (IGN_WIN.EXE @ 0x00468C40, original source unknown)

@@ -1008,6 +1008,7 @@
       ],
       "responsibility": "Verified backend selection, sprite dispatch slots and graphics lifecycle wrappers",
       "state": [
+        "Gfx_SelectBackend uses the existing C owner and ABI. Backend zero publishes surface dispatch before sprite dispatch. The native memory startup test checks the dispatch entries and workspace allocations. See docs/ports/startup-backend.md.",
         "sprite dispatch pointer words VA 0x0050EBA0..0x0050EBEF",
         "Typed zero-state declarations/views are retained here; authenticated shared image backing is emitted by windows_zero_fill. All existing dimensions/assertions and function statements remain. No individual allocation end is inferred. See windows_zero_fill_layout.md.",
         "Recover direct native forwarders5C900/19 and5C980/14 as ordinary C calls to actual existing image/reserved callees; no recorded Ghidra callers, dispatch/caller changes or new storage. See docs/ghidra/windows_gfx_direct_forwarders_matching.md."
@@ -1560,6 +1561,7 @@
       ],
       "responsibility": "Whole native memory chunk-stack enter/leave/remaining operations and three scalar cursor reads; adjacent texture-list cleanup; complete graphics-resource chunk loader and fixed state; complete resource parser",
       "state": [
+        "ChunkInput_HasRemaining reloads the tail through its owning link and uses a wrapped unsigned end comparison. The native nested-texture test exercises the parser caller and leaves disk loading outside coverage. See docs/ports/chunk-remaining.md.",
         "Owns the authenticated loader-zero cursor DWORD52560C and chunk-stack head DWORD525BEC;12-byte node layout follows original calloc(12,1), start/length/next fields0/4/8. No invented input capacity or aggregate spanning the two globals.",
         "Owns authenticated initialized texture-head4BAF14 and append-link4BAF18 pointer cells, zero and &head respectively. Parser calloc(36,1), fields0/4/8/12..28 and next32 establish36-byte texture nodes. Ordinary-C cleanup682D0/48 frees optional name then reloads next, captures next before node free and leaves head/append dangling; Loader68170/337 and parser68300/2125 reuse these cells. No input, mesh or resource-buffer capacity inferred.",
         "Owns loader result5204E0/20, counts5255A0/20, option525BF0/4, prefix525694/4, temporary-list head52556C/4 and append5255C8/4, primitive5256B8/60 and point525640/60 fixed descriptor spans. Complete loader68170/337 uses authenticated20-byte VC4.2 structure return, real graphics dependencies, literal zero terminators and captured-next CRT cleanup. Native schedule exception follows rejected complete-TU C forms; Parser68300 is a separate real dependency reconstructed below. Existing private graphics type definitions remain unchanged to preserve matches; new consumer field declarations are audited identical.",

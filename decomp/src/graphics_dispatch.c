@@ -3,24 +3,15 @@
 
 /*
  * @original Gfx_SelectBackend (IGN_WIN.EXE @ 0x00456AF0, geputget.c)
- * @fidelity EXACT
  */
-/* Native register-flow exception: six full-unit C forms retain EAX for the
- * argument or choose a shorter memory comparison. See the matching evidence. */
-__declspec(naked)
-int Gfx_SelectBackend(int backend) {
-    __asm {
-        mov ecx, dword ptr [esp + 4]
-        test ecx, ecx
-        jne backend_unsupported
-        call Gfx_InstallSurfaceDispatch
-        call Gfx_InstallSpriteDispatch
-        mov eax, 1
-        ret
-backend_unsupported:
-        mov eax, 2
-        ret
-    }
+int Gfx_SelectBackend(int backend)
+{
+    if (backend != 0)
+        return 2;
+
+    Gfx_InstallSurfaceDispatch();
+    Gfx_InstallSpriteDispatch();
+    return 1;
 }
 
 /* Windows sprite dispatch words; 20 dwords from 0x0050EBA0 to 0x0050EBF0. */

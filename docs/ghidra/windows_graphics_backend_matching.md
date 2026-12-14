@@ -1,5 +1,7 @@
 # Graphics backend selection extent and branch layout
 
+The later [C behavioral review](../ports/startup-backend.md) covers real memory startup and ordered dispatch publication. The compiler and register experiments below describe the former byte-matching workflow.
+
 Authenticated Windows target SHA256
 7665e4e736bfd6c90790cedbb27e2de7e98a167374eb77933533c54ef0dc8782.
 Baseline4f50871:363 relocation-aware matches,451 differences,2 blockers among816

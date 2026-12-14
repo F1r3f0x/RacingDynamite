@@ -1,4 +1,4 @@
-"""Replay a C function and a direct call from a complete production owner."""
+"""Replay a C function and its direct calls from a complete production owner."""
 import argparse
 import json
 import os
@@ -81,12 +81,20 @@ def check_linked_call(image, map_path, function, caller_obj, caller_symbol, symb
         if actual_owner.lower() != ('libc:' + member).lower() or pe.get_data(rva, len(code)) != code:
             raise ValueError('Linked compiler helper differs from locked LIBC.LIB: ' + name)
         providers[name] = dict(owner=actual_owner, rva=rva, body_sha256=digest(code))
-    _, refs = Coff(caller_obj).function(caller_symbol)
-    offset, = [offset for offset, target, kind in refs if (target, kind) == (symbol, 20)]
-    call = pe.get_data(caller + offset - 1, 5)
-    if call[0] != 0xE8 or caller + offset + 4 + struct.unpack_from('<i', call, 1)[0] != primitive:
-        raise ValueError('Linked caller does not call the tested leaf')
-    return dict(leaf_rva=primitive, caller_rva=caller, call_rva=caller + offset - 1,
+    caller_code, refs = Coff(caller_obj).function(caller_symbol)
+    offsets = sorted(offset for offset, target, kind in refs if (target, kind) == (symbol, 20))
+    if not offsets:
+        raise ValueError('Expected a direct call to the tested function')
+    call_sites = []
+    for offset in offsets:
+        if not 0 < offset <= len(caller_code) - 4 or caller_code[offset - 1] != 0xE8:
+            raise ValueError('Expected a direct REL32 caller relocation')
+        site = caller + offset - 1
+        raw_call = pe.get_data(site, 5)
+        if len(raw_call) != 5 or raw_call[0] != 0xE8 or site + 5 + struct.unpack_from('<i', raw_call, 1)[0] != primitive:
+            raise ValueError('Linked caller does not call the tested function at each direct site')
+        call_sites.append(site)
+    return dict(leaf_rva=primitive, caller_rva=caller, call_rva=call_sites[0], call_rvas=call_sites,
                 call_targets={name: address - base for name, address in calls.items()},
                 data_targets={name: address - base for name, address in data.items()},
                 runtime_providers=providers)

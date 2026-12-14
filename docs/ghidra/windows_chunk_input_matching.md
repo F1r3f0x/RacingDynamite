@@ -1,5 +1,7 @@
 # Native memory chunk input
 
+The later [C behavioral review of the tail predicate](../ports/chunk-remaining.md) covers live link reads, wrapped ends and a native nested-texture parser call.
+
 Declared new complete owner: chunk_input, six previously unsourced adjacent
 functions68B50/82,68BB0/73,68C00/62,68C40/16,68C50/15,68C60/15. Original
 source filename is unknown; no existing production unit is split.

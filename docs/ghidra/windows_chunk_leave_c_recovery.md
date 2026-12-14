@@ -1,5 +1,7 @@
 # Matching C recovery of chunk-stack release
 
+The [C behavioral review of the tail predicate](../ports/chunk-remaining.md) supersedes the historical assembly-backed status below for `ChunkInput_HasRemaining`.
+
 Owner: the complete `decomp/src/chunk_input.c` translation unit. The recovered
 routine is `ChunkInput_Leave`, RVA `0x68BB0`, 73 bytes. The compiler-context scope
 also includes its still-different parser caller at RVA `0x68300`, 2,125 original

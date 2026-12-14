@@ -1,5 +1,7 @@
 # Windows graphics backend selector
 
+The [C behavioral review](../ports/startup-backend.md) replays original installer ordering and exercises the native memory-startup caller with the real heap.
+
 Input: authentic Ignition/Ignition/IGN_WIN.EXE, 915,968 bytes, SHA-256
 7665e4e736bfd6c90790cedbb27e2de7e98a167374eb77933533c54ef0dc8782,
 PE32 i386, preferred base VA 0x00400000. Originals are untouched; no DOS

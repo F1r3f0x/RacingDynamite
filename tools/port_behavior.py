@@ -24,6 +24,16 @@ class Contract:
 
 # A review selects a known contract. Only the registry supplies executable paths.
 CONTRACTS = {
+    'startup-backend-v1': Contract(
+        0x56AF0, '_Gfx_SelectBackend', 'tests/startup_backend/run.py',
+        ('tests/startup_backend/contract.py', 'tests/startup_backend/caller.c',
+         'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/startup-backend-contract'), 42),
+    'chunk-remaining-v1': Contract(
+        0x68C00, '_ChunkInput_HasRemaining', 'tests/chunk_remaining/run.py',
+        ('tests/chunk_remaining/contract.py', 'tests/chunk_remaining/caller.c',
+         'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/chunk-remaining-contract'), 42),
     'window-proc-v1': Contract(
         0x122D0, '_Game_WindowProc@16', 'tests/window_proc/run.py',
         ('tests/window_proc/contract.py', 'tests/window_proc/caller.c',

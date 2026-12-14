@@ -1,0 +1,42 @@
+{
+  "rva": 429056,
+  "owner": "decomp/src/chunk_input.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "chunk-remaining-v1",
+  "symbol": "ChunkInput_HasRemaining",
+  "scope": "Return zero for an empty stack. Follow and reload the live link to the tail, read length before start, add with 32-bit wrap, and compare strictly and unsigned with the cursor. Compare read order, selected invalid-link faults, caller-visible cdecl state and the nested texture parser result. The native parser uses the real CRT heap and updates an existing named texture.",
+  "exclusions": [
+    "Unrelated tags, disk texture loads and whole-game resource loading",
+    "Circular chunk lists, arbitrary concurrent mutation and fault-time scratch registers"
+  ],
+  "assumptions": [
+    "Ordinary 32-bit cdecl with a clear direction flag and the existing 12-byte chunk node layout",
+    "Read interventions deterministically change the chosen link immediately before its observed reload",
+    "Both parser fixtures seed a previously named texture and parse its matching name from a byte buffer"
+  ],
+  "fixtures": {
+    "tests/chunk_remaining/run.py": "a356aaa901096bfd4754600e812411adde1bbc3fd64f17cb98d64cab49cc7d5c",
+    "tests/chunk_remaining/contract.py": "a8e56537a53b405312cbeec6b86c057d990d4fba96672c04842a7217b3a51902",
+    "tests/chunk_remaining/caller.c": "cb01bc8b4e12398e9c64ea56f23fa6a33ae8351e8f906a428eb4cf01c557cfaa",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
+  },
+  "review": {
+    "commit": "74ec357ee37b0ba8e7225740da2f7c006b4f11f4",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-startup-chunk/reviewed",
+    "result": "build/chunk-remaining-contract/8ed37853179c4aab8162c23e3eec4aff/result.json",
+    "result_sha256": "7999114c87935cd8012102e18fdb2190483d75f05df4c525966490113f3d039b",
+    "owner_sha256": "4a396781fbfb3c8ef0b3f9c8ec0a584d5c1f8fe87a6b3cc8d6131c89a1bdb4e0",
+    "link_report_sha256": "1596f9e5b7674a0ded1b25afbee35d49e68617e0121a70c068d38e65534f1ba0",
+    "cases_sha256": "80300d0917be0425b15f0c1822842d0d51848bd223a8e3a6ecd88757166e723c",
+    "cases": 29,
+    "mutation_detections": 18,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 42
+    }
+  }
+}

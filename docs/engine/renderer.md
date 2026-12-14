@@ -18,6 +18,8 @@ The sprite-page allocator requests 64 KiB of pixel storage aligned to 64 KiB. It
 
 The square-distance table publishes its center before filling both halves. Each mirrored value is read back from the just-written positive entry. Sprite packing setup clears its template and 257 buckets before publishing an empty page list. [Initialization behavior and caller coverage](../ports/table-initializers.md)
 
+Windows memory startup selects backend zero. The selector publishes the surface dispatch table before sprite dispatch and repeats installation on later zero requests. Workspace counts reset on reinstallation while the allocated buffers remain in use. [Ordered graphics startup and native caller](../ports/startup-backend.md)
+
 The sections below describe the broader engine from earlier reconstruction work.
 
 ## 1. Overview
