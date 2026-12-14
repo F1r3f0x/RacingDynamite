@@ -25,6 +25,11 @@ class Contract:
 
 # A review selects a known contract. Only the registry supplies executable paths.
 CONTRACTS = {
+    'menu-update-items-v1': Contract(
+        0x1F00, '_Menu_UpdateItemGroups', 'tests/menu_animation/run.py',
+        ('tests/menu_animation/contract.py', 'tests/menu_animation/caller.c',
+         'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/menu-update-items-contract'), 44),
     'menu-add-items-v1': Contract(
         0x1A50, '_Menu_AddItemGroup', 'tests/menu_groups/run_add.py',
         ('tests/menu_groups/contract.py', 'tests/menu_groups/caller.c', 'tests/menu_triangles/contract.py',

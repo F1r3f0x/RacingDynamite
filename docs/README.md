@@ -36,7 +36,7 @@ This guide covers the engine and asset formats of *Ignition* (1997). The port ta
 | [Chunk-tail predicate, RVA `0x68C00`](ports/chunk-remaining.md) | Live tail-link reload, wrapped unsigned end comparison, and native nested texture parsing. |
 | [Resource cube, RVAs `0x63B70` and `0x63BC0`](ports/resource-cube.md) | Live square readback, first palette ties, repeated no-winner results and complete cube writes. |
 | [Sprite copies and name lookup, RVAs `0x612E0` and `0x637E0`](ports/resource-lookup.md) | Forward descriptor copies, late ownership clears, wrapped scans and aliased ID results. |
-| [Track placement groups, RVAs `0x1850` and `0x1A50`](ports/track-groups.md) | Two-pass model selection, duplicate cells, cleanup order and retained allocations. |
+| [Track placement groups, RVAs `0x1850`, `0x1A50` and `0x1F00`](ports/track-groups.md) | Two-pass model selection, duplicate cells, cleanup order, retained allocations and timed triangle movement. |
 | [Menu triangles, RVAs `0x1E90`, `0x2050`, `0x20E0` and `0x2170`](ports/menu-triangles.md) | Group initialization, tag cutoffs, bounds checks and triangle pointer lists. |
 | [Sprite image storage, RVAs `0x61360`, `0x61530`, `0x616C0` and `0x618B0`](ports/sprite-storage.md) | Image registration, packed pages, gap reuse and cleanup order. |
 | [Sprite creation, RVAs `0x60480`, `0x61210` and `0x612A0`](ports/sprite-creation.md) | Live descriptor selection, name publication, forward pixel transfer and owned allocations. |

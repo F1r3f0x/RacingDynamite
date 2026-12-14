@@ -894,17 +894,6 @@ clear_alt_clear_count:
     }
 }
 
-/* These field displacements are still used by Menu_UpdateItemGroups. */
-enum {
-    MenuGroupAddSavedBytes = 4 * sizeof(uint32_t),
-    MenuGroupAddCount = offsetof(MenuItemGroup, count),
-    MenuGroupAddCurrent = offsetof(MenuItemGroup, current_index),
-    MenuGroupAddPrevious = offsetof(MenuItemGroup, prev_index),
-    MenuGroupAddCoords = offsetof(MenuItemGroup, coords),
-    MenuGroupAddLayers = offsetof(MenuItemGroup, layers),
-    MenuGroupAddItems = offsetof(MenuItemGroup, items)
-};
-
 /* Mesh headers give the number of three-word vertices, then the number
  * of eleven-word polygons. Both fields are read even for an empty list. */
 static __inline uint32_t Menu_FirstGroupPolygon(const int32_t *msh_data, int32_t *total)
@@ -1179,161 +1168,62 @@ const int32_t **Menu_CollectMatchingTriangles(const int32_t **out_ptrs,
     return (const int32_t **)output;
 }
 
-typedef struct MenuGroupUpdateFrame {
-    int32_t group_offset;
-    int32_t item_index;
-    int32_t group_index;
-    int32_t current_layer;
-    int32_t previous_layer;
-} MenuGroupUpdateFrame;
-
-typedef char MenuGroupUpdateFrameLayout[(sizeof(MenuGroupUpdateFrame) == 20 &&
-    offsetof(MenuGroupUpdateFrame, group_index) == 8) ? 1 : -1];
-
-enum {
-    MenuGroupUpdateLocalBytes = sizeof(MenuGroupUpdateFrame),
-    MenuGroupUpdateEntryGroupIndex = offsetof(MenuGroupUpdateFrame, group_index),
-    MenuGroupUpdateGroupOffset = MenuGroupAddSavedBytes + offsetof(MenuGroupUpdateFrame, group_offset),
-    MenuGroupUpdateItemIndex = MenuGroupAddSavedBytes + offsetof(MenuGroupUpdateFrame, item_index),
-    MenuGroupUpdateGroupIndex = MenuGroupAddSavedBytes + offsetof(MenuGroupUpdateFrame, group_index),
-    MenuGroupUpdateCurrentLayer = MenuGroupAddSavedBytes + offsetof(MenuGroupUpdateFrame, current_layer),
-    MenuGroupUpdatePreviousLayer = MenuGroupAddSavedBytes + offsetof(MenuGroupUpdateFrame, previous_layer)
-};
-
-/*
- * @original Menu_UpdateItemGroups (IGN_WIN.EXE @ 0x00401F00, menu.c)
- * @fidelity EXACT
- */
-/* Keep the original signed divides and reload order across potentially
- * aliasing polygon writes; see the whole-owner C trials in the updater evidence. */
-__declspec(naked)
+/* @original Menu_UpdateItemGroups (IGN_WIN.EXE @ 0x00401F00, menu.c) */
 void Menu_UpdateItemGroups(void)
 {
-    __asm {
-        sub esp, MenuGroupUpdateLocalBytes
-        xor eax, eax
-        mov ecx, dword ptr [g_menuGroupCount]
-        nop
-        mov dword ptr [esp + MenuGroupUpdateEntryGroupIndex], eax
-        push ebx
-        push esi
-        cmp ecx, eax
-        push edi
-        push ebp
-        jle return_from_update
-        mov dword ptr [esp + MenuGroupUpdateGroupOffset], eax
+    int32_t i;
 
-visit_group:
-        mov eax, dword ptr [g_menuGroups]
-        mov ecx, dword ptr [esp + MenuGroupUpdateGroupOffset]
-        mov edx, dword ptr [eax + ecx]
-        mov dword ptr [esp + MenuGroupUpdateItemIndex], 0
-        cmp dword ptr [edx + MenuGroupAddCount], 0
-        jle advance_group
+    for (i = 0; i < g_menuGroupCount; ++i) {
+        volatile MenuItemGroup *group = g_menuGroups[i];
+        int32_t j = 0;
 
-visit_item:
-        mov eax, dword ptr [g_menuGroups]
-        mov ecx, dword ptr [esp + MenuGroupUpdateGroupOffset]
-        mov edx, dword ptr [esp + MenuGroupUpdateItemIndex]
-        mov edi, dword ptr [eax + ecx]
-        mov ecx, dword ptr [edi + MenuGroupAddCount]
-        mov eax, dword ptr [edi + MenuGroupAddPrevious]
-        add eax, edx
-        mov ebx, dword ptr [edi + MenuGroupAddLayers]
-        cdq
-        idiv ecx
-        mov eax, dword ptr [ebx + edx*4]
-        mov esi, edx
-        mov edx, dword ptr [esp + MenuGroupUpdateItemIndex]
-        mov dword ptr [esp + MenuGroupUpdatePreviousLayer], eax
-        mov eax, dword ptr [edi + MenuGroupAddCurrent]
-        add eax, edx
-        cdq
-        idiv ecx
-        mov eax, dword ptr [ebx + edx*4]
-        mov dword ptr [esp + MenuGroupUpdateCurrentLayer], eax
-        mov eax, dword ptr [edi + MenuGroupAddCoords]
-        mov ebx, dword ptr [eax + esi*8]
-        mov ecx, dword ptr [eax + edx*8]
-        mov esi, dword ptr [eax + esi*8 + 4]
-        mov edx, dword ptr [eax + edx*8 + 4]
-        mov eax, dword ptr [edi + MenuGroupAddItems]
-        mov edi, dword ptr [esp + MenuGroupUpdateItemIndex]
-        mov edi, dword ptr [eax + edi*4]
-        cmp dword ptr [edi], 0
-        je short advance_item
+        while (j < group->count) {
+            const volatile uint32_t *layers, *coords;
+            volatile uint32_t *volatile *list;
+            int32_t count, previous, current;
+            volatile uint32_t old_layer, new_layer, old_x, new_x, old_y, new_y;
+            uint32_t dx, dy;
 
-translate_triangle:
-        /* Each write after the layer update rereads the triangle slot. */
-        mov eax, dword ptr [edi]
-        mov ebp, dword ptr [esp + MenuGroupUpdateCurrentLayer]
-        sub ebp, dword ptr [esp + MenuGroupUpdatePreviousLayer]
-        add edi, 4
-        add dword ptr [eax + 0x28], ebp
-        mov ebp, ecx
-        mov eax, dword ptr [edi - 4]
-        sub ebp, ebx
-        add dword ptr [eax + 0x10], ebp
-        mov eax, dword ptr [edi - 4]
-        mov ebp, ecx
-        sub ebp, ebx
-        add dword ptr [eax + 0x18], ebp
-        mov eax, dword ptr [edi - 4]
-        mov ebp, ecx
-        sub ebp, ebx
-        add dword ptr [eax + 0x20], ebp
-        mov eax, dword ptr [edi - 4]
-        mov ebp, edx
-        sub ebp, esi
-        add dword ptr [eax + 0x14], ebp
-        mov eax, dword ptr [edi - 4]
-        mov ebp, edx
-        sub ebp, esi
-        add dword ptr [eax + 0x1c], ebp
-        mov eax, dword ptr [edi - 4]
-        mov ebp, edx
-        sub ebp, esi
-        add dword ptr [eax + 0x24], ebp
-        mov eax, dword ptr [edi]
-        test eax, eax
-        jne short translate_triangle
+            group = g_menuGroups[i];
+            count = group->count;
+            previous = (int32_t)((uint32_t)group->prev_index + (uint32_t)j) % count;
+            layers = group->layers;
+            old_layer = layers[previous];
+            current = (int32_t)((uint32_t)group->current_index + (uint32_t)j) % count;
+            new_layer = layers[current];
 
-advance_item:
-        mov eax, dword ptr [esp + MenuGroupUpdateItemIndex]
-        mov edx, dword ptr [g_menuGroups]
-        inc eax
-        mov ecx, dword ptr [esp + MenuGroupUpdateGroupOffset]
-        mov dword ptr [esp + MenuGroupUpdateItemIndex], eax
-        mov edi, dword ptr [esp + MenuGroupUpdateItemIndex]
-        mov eax, dword ptr [edx + ecx]
-        cmp dword ptr [eax + MenuGroupAddCount], edi
-        jg visit_item
+            coords = group->coords;
+            old_x = coords[2u * previous];
+            new_x = coords[2u * current];
+            old_y = coords[2u * previous + 1u];
+            new_y = coords[2u * current + 1u];
+            dx = new_x - old_x;
+            dy = new_y - old_y;
 
-advance_group:
-        /* The previous and current index stores use separate table loads. */
-        mov eax, dword ptr [g_menuGroups]
-        mov ecx, dword ptr [esp + MenuGroupUpdateGroupOffset]
-        mov eax, dword ptr [eax + ecx]
-        mov edx, dword ptr [eax + MenuGroupAddCurrent]
-        add ecx, 4
-        mov dword ptr [eax + MenuGroupAddPrevious], edx
-        mov dword ptr [esp + MenuGroupUpdateGroupOffset], ecx
-        mov ebx, dword ptr [g_menuGroups]
-        mov ebp, dword ptr [esp + MenuGroupUpdateGroupIndex]
-        inc ebp
-        mov dword ptr [esp + MenuGroupUpdateGroupIndex], ebp
-        mov eax, dword ptr [ebx + ecx - 4]
-        inc dword ptr [eax + MenuGroupAddCurrent]
-        cmp dword ptr [g_menuGroupCount], ebp
-        jg visit_group
-
-return_from_update:
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, MenuGroupUpdateLocalBytes
-        ret
+            /* The triangle address is live even between coordinate stores. */
+            list = ((void *volatile *)group->items)[j];
+            while (*list) {
+                int field;
+                /* Layer, all three x coordinates, then all three y coordinates. */
+                for (field = 0; field < 7; ++field) {
+                    volatile uint32_t *poly = *list;
+                    if (field == 0)
+                        poly[10] += new_layer - old_layer;
+                    else if (field <= 3)
+                        poly[4 + (field - 1) * 2] += dx;
+                    else
+                        poly[5 + (field - 4) * 2] += dy;
+                }
+                ++list;
+            }
+            ++j;
+            group = g_menuGroups[i];
+        }
+        /* Empty groups also advance. Resolve the table after the first store. */
+        group = g_menuGroups[i];
+        group->prev_index = group->current_index;
+        group = g_menuGroups[i];
+        group->current_index = (int32_t)((uint32_t)group->current_index + 1u);
     }
 }
 

@@ -1,0 +1,41 @@
+{
+  "rva": 7936,
+  "symbol": "Menu_UpdateItemGroups",
+  "owner": "decomp/src/menu.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "menu-update-items-v1",
+  "scope": "Advance track groups and translate triangle layers and coordinates in order. Compare signed remainders, wrapping arithmetic, live triangle pointer reloads, shared records, changed group slots and selected faults. Check all seven track timer thresholds and the native race scenery caller.",
+  "assumptions": [
+    "Pinned VC4.2 x86 cdecl with 32-bit addresses, little-endian words and the direction flag clear.",
+    "The race frame caller has initialized notification storage, a valid track and other scenery inactive."
+  ],
+  "exclusions": [
+    "Changing the divisor during a scan, division by zero, arbitrary corruption, exception resumption and fault-time registers.",
+    "Unrelated scenery effects, rendering and real-time animation speed."
+  ],
+  "fixtures": {
+    "tests/menu_animation/run.py": "b058fa8e1261fdf02922a1d7d6e1a437e6647bc635df85d73ec85c0aeab3c68c",
+    "tests/menu_animation/contract.py": "2299d19a0f16a133d6b030e15755a1992102f14276056d7b5e8e3c81ea57275e",
+    "tests/menu_animation/caller.c": "55cd1d8d441fd2ca27af28295541062b041ac3c3c98c1e1a7919940aea6bb082",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
+  },
+  "review": {
+    "commit": "8215a677689a077211aa248df33303ce7e6a9565",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-group-motion/reviewed",
+    "result": "build/menu-update-items-contract/38f1323e27854f029010865d63b09e79/result.json",
+    "result_sha256": "5585b7c7c6aad15d6a51c546adf002cd810197a843eeba07acd256f9052f7d07",
+    "owner_sha256": "21057b4f4d05ae2d352775eb9dcae88e4d7ff53366df2f6aa1edaa7522749ede",
+    "link_report_sha256": "e512e173a4616350ea1213a92122c8bffaeb92c2324f59d22e44641cc0162c27",
+    "cases_sha256": "0e50403c6693812a7bec80d7c5572a4cb6fe945d11af3f7a89435623a7ca3960",
+    "cases": 42,
+    "mutation_detections": 25,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 44
+    }
+  }
+}
