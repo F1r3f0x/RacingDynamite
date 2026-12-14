@@ -50,9 +50,27 @@
 - Called at `0x00412E57`
 - Called at `0x00412F04`
 - Called at `0x00412F25`
-(inside vehicle preview 3D projection and coordinate scaling routines)
+All four sites belong to Menu_EmitSpatialTreeNodeTriangles at VA 0x00412D70.
 
-## Validation
+## Behavioral review
+
+The [triangle emitter](../../decomp/src/menu.c) divides X differences by
+Z differences to form signed 16.16 edge slopes. Each result truncates
+toward zero. A zero divisor or quotient outside the signed 32-bit range
+causes a processor divide error. A quotient of −2,147,483,648 is valid.
+The [comparison](../../tests/menu_spatial_slope/contract.py) checks
+results, argument preservation and interrupt 0 against Windows. The C
+implementation builds the fraction from the remainder and deliberately
+uses a signed overflow division for the out-of-range path on VC4.2 x86.
+
+The [native emitter test](../../tests/menu_spatial_slope/caller.c) uses
+one triangle with three distinct Z values. Its two records store slopes
+in opposite sort orders and share the long edge. The
+[review](../../tracking/behavior/0x12640.json) excludes private stack and
+register state on faults, exception recovery and validation of the whole
+grid builder.
+
+## Historical validation
 - Reconstructed in readable C89 in `decomp/src/menu.c` and declared in `decomp/include/menu.h`.
 - Differential Unicorn emulation in `tools/verify_menu.py` (Test 54):
   - 35 differential trials testing zero numerator, combinations of positive and negative inputs, typical screen projection coordinates (320, 240, 640, 480), and large values.

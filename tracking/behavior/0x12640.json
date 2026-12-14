@@ -1,0 +1,41 @@
+{
+  "rva": 75328,
+  "symbol": "Menu_Div16",
+  "owner": "decomp/src/menu.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "menu-spatial-slope-v1",
+  "scope": "Compute signed 16.16 triangle edge slopes with truncation toward zero. Check processor divide errors for zero divisors and out-of-range results. Verify the native emitter reaches four calls and publishes both spans.",
+  "assumptions": [
+    "Pinned VC4.2 x86 cdecl with little-endian 32-bit arguments and clear direction flag.",
+    "Pinned VC4.2 x86 preserves divide error on zero and volatile signed overflow division. This behavior requires retesting under another compiler."
+  ],
+  "exclusions": [
+    "Private stack aliases, exact exception registers, asynchronous changes and fault recovery.",
+    "General grid construction, candidate capacity and end-to-end spatial traversal."
+  ],
+  "fixtures": {
+    "tests/menu_spatial_slope/run.py": "7bb449f257a6550e4282f898c9db2635e3abb58cf706383bcb05bd3a0444014d",
+    "tests/menu_spatial_slope/contract.py": "2152657dcf2fb33d9669cd7c2d9c586fb4297c741e885b4a8844e236d6a71370",
+    "tests/menu_spatial_slope/caller.c": "efb5e9f8e233b1b6a46e80307df8ead78493f2f6ebd8fede624b2f74ca06196f",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
+  },
+  "review": {
+    "commit": "68dd5beab103d5e2af2cbca174905d0d6fbaef8b",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-menu-spatial/reviewed",
+    "result": "build/menu-spatial-slope-contract/69c62ec86c2945cbbf60f1fc3b68661d/result.json",
+    "result_sha256": "9c54a8bbef1f48ef7692128ad84e97ec913d467001a2022276e30f416c223722",
+    "owner_sha256": "63419ecf315b058a003de07633ba99377600101fa82587ac3c44e9e40428f874",
+    "link_report_sha256": "729d1c9912c86f14236c4038b0e8103f3fae7cfd56df9367ee4eaa3293b62553",
+    "cases_sha256": "ffcf06cab076080adc7311d43f84b5642154f044b7aa78d32fa2d378165e6634",
+    "cases": 180,
+    "mutation_detections": 68,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 41
+    }
+  }
+}

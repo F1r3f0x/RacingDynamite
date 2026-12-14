@@ -3899,25 +3899,36 @@ double Menu_GetVehiclePreviewDeltaTime(void) {
     return result.value;
 }
 
-/*
- * @original Menu_Div16 (IGN_WIN.EXE @ 0x00412640, menu.c)
- * @fidelity EXACT
- */
-int32_t Menu_Div16(int32_t num, int32_t denom) {
-    int32_t quotient;
-    /* Preserve the native signed32 quotient and its hardware divide faults.
-     * C64 division/cast has different overflow behavior; see signed arithmetic evidence.
-     */
-    __asm {
-        mov eax, num
-        mov ebx, denom
-        mov edx, eax
-        shl eax, 16
-        sar edx, 16
-        idiv ebx
-        mov quotient, eax
+/* @original Menu_Div16 (IGN_WIN.EXE @ 0x00412640) */
+int32_t Menu_Div16(int32_t num, int32_t denom)
+{
+    int negative = (num < 0) != (denom < 0);
+    uint32_t distance = num < 0 ? 0u - num : (uint32_t)num;
+    uint32_t span = denom < 0 ? 0u - denom : (uint32_t)denom;
+    uint32_t whole = distance / span;
+    uint32_t remainder = distance % span;
+    uint32_t fraction = 0, magnitude;
+    int bit;
+
+    /* Divide the 16 fractional bits without overflowing a 32-bit word.
+     * The remainder is less than span, which is at most 2^31. */
+    for (bit = 0; bit < 16; ++bit) {
+        fraction <<= 1;
+        remainder <<= 1;
+        if (remainder >= span) {
+            remainder -= span;
+            ++fraction;
+        }
     }
-    return quotient;
+
+    /* The original IDIV faults on a signed quotient outside 32 bits.
+     * Force the same x86 divide error instead of narrowing a wide result. */
+    if (whole > 32768 || (whole == 32768 && (!negative || fraction))) {
+        volatile int32_t minus_one = -1;
+        return (int32_t)0x80000000u / minus_one;
+    }
+    magnitude = (whole << 16) | fraction;
+    return (int32_t)(negative ? 0u - magnitude : magnitude);
 }
 
 /*
@@ -6001,67 +6012,34 @@ int32_t Menu_SaveSpatialGrid(const char *filename, int32_t base_offset)
     }
 }
 
-/* Borrowed stack view for the original four saved registers and one
- * consumed argument. Extra legacy X/Z words belong to the caller. */
-typedef struct MenuSpatialHeightFrame {
-    uint32_t saved_ebp, saved_edi, saved_esi, saved_ebx;
-    uint32_t return_address;
-    const void *pair;
-} MenuSpatialHeightFrame;
-enum {
-    HEIGHT_ENTRY_PAIR = offsetof(MenuSpatialHeightFrame, pair) - offsetof(MenuSpatialHeightFrame, return_address),
-    HEIGHT_PAIR_STEP = sizeof(void *),
-    HEIGHT_OBJECT_MESH = offsetof(LisaSpatialObject, mesh),
-    HEIGHT_OBJECT_Y = offsetof(LisaSpatialObject, position_y),
-    HEIGHT_MESH_VERTICES = offsetof(LisaObjectMesh, vertices),
-    HEIGHT_VERTEX_Y = offsetof(LisaObjectVertex, y)
-};
-typedef char MenuHeightFrameCheck0[(sizeof(MenuSpatialHeightFrame) == 24) ? 1 : -1];
-typedef char MenuHeightFrameCheck1[(sizeof(uint32_t) == 4) ? 1 : -1];
-typedef char MenuHeightFrameComplete[(sizeof(void *) == 4 && offsetof(MenuSpatialHeightFrame, saved_ebp) == 0 && offsetof(MenuSpatialHeightFrame, saved_edi) == 4 && offsetof(MenuSpatialHeightFrame, saved_esi) == 8 && offsetof(MenuSpatialHeightFrame, saved_ebx) == 12 && offsetof(MenuSpatialHeightFrame, return_address) == 16 && offsetof(MenuSpatialHeightFrame, pair) == 20 && HEIGHT_ENTRY_PAIR == 4 && HEIGHT_PAIR_STEP == 4 && HEIGHT_OBJECT_MESH == 4 && HEIGHT_OBJECT_Y == 16 && HEIGHT_MESH_VERTICES == 8 && HEIGHT_VERTEX_Y == 4 && sizeof(LisaObjectVertex) == 12) ? 1 : -1];
+typedef struct MenuSpatialRayPair {
+    const LisaSpatialObject *object;
+    const uint8_t *triangle;
+} MenuSpatialRayPair;
 
-/*
- * @original Menu_ComputeSpatialTriangleHeight (IGN_WIN.EXE @ 0x00413380, menu.c)
- * @fidelity EXACT
- * Native read/frame, IDIV and partial-fault exception; see
- * windows_menu_spatial_height_state.md. Wrapped sum, signed division by -3,
- * remainder/flags, and the original interleaved register restores are retained.
- */
-__declspec(naked)
+/* @original Menu_ComputeSpatialTriangleHeight (IGN_WIN.EXE @ 0x00413380) */
 int32_t Menu_ComputeSpatialTriangleHeight(const void *node_and_tri_pair)
 {
-    __asm {
-        mov eax, dword ptr [esp + HEIGHT_ENTRY_PAIR]
-        push ebx
-        push esi
-        push edi
-        push ebp
-        mov esi, dword ptr [eax]
-        mov edi, dword ptr [eax + HEIGHT_PAIR_STEP]
-        mov edx, dword ptr [esi + HEIGHT_OBJECT_MESH]
-        add edx, HEIGHT_MESH_VERTICES
-        mov eax, dword ptr [edi + 4]
-        mov ebx, dword ptr [edi + 8]
-        lea ecx, [eax + eax * 2]
-        mov eax, dword ptr [edx + ecx * 4 + HEIGHT_VERTEX_Y]
-        lea ecx, [ebx + ebx * 2]
-        mov ebp, dword ptr [edx + ecx * 4 + HEIGHT_VERTEX_Y]
-        mov ecx, dword ptr [edi + 12]
-        add eax, ebp
-        lea ebx, [ecx + ecx * 2]
-        mov ecx, dword ptr [edx + ebx * 4 + HEIGHT_VERTEX_Y]
-        mov ebx, -3
-        add eax, ecx
-        pop ebp
-        mov ecx, dword ptr [esi + HEIGHT_OBJECT_Y]
-        pop edi
-        cdq
-        idiv ebx
-        add eax, ecx
-        pop esi
-        pop ebx
-        ret
-    }
+    /* The raycast also pushes X and Z. Height depends only on the mesh
+     * and the object's translation, even for a sloping triangle. */
+    const volatile MenuSpatialRayPair *pair = node_and_tri_pair;
+    const volatile LisaSpatialObject *object = pair->object;
+    const volatile uint32_t *triangle = (const volatile uint32_t *)pair->triangle;
+    uintptr_t first_y = (uintptr_t)object->mesh + offsetof(LisaObjectMesh, vertices)
+                      + offsetof(LisaObjectVertex, y);
+    /* Capture both indices before the first vertex read. */
+    volatile uint32_t a = triangle[1];
+    volatile uint32_t b = triangle[2];
+    uint32_t sum = *(const volatile uint32_t *)(first_y + a * sizeof(LisaObjectVertex));
+    uint32_t c;
+    int32_t translation;
+
+    sum += *(const volatile uint32_t *)(first_y + b * sizeof(LisaObjectVertex));
+    c = triangle[3];
+    sum += *(const volatile uint32_t *)(first_y + c * sizeof(LisaObjectVertex));
+    translation = object->position_y;
+    /* Wrap before dividing, then truncate the signed quotient toward zero. */
+    return (int32_t)((uint32_t)translation + (int32_t)sum / -3);
 }
 
 /* @original Menu_DrawHUDText (IGN_WIN.EXE @ 0x004133D0, menu.c) */
@@ -18576,10 +18554,6 @@ typedef struct MenuSpatialTrapezoid {
     uint16_t triangle_word_offset;
     const LisaSpatialObject *object;
 } MenuSpatialTrapezoid;
-typedef struct MenuSpatialRayPair {
-    const LisaSpatialObject *object;
-    const uint8_t *triangle;
-} MenuSpatialRayPair;
 typedef char MenuSpatialTrapezoid24[(sizeof(MenuSpatialTrapezoid) == 24) ? 1 : -1];
 typedef char MenuSpatialTrapezoidSpan16[(offsetof(MenuSpatialTrapezoid, span_z) == 16) ? 1 : -1];
 typedef char MenuSpatialTrapezoidTriangle18[(offsetof(MenuSpatialTrapezoid, triangle_word_offset) == 18) ? 1 : -1];

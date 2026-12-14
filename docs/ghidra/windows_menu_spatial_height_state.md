@@ -9,7 +9,24 @@ matched958-byte raycast. No Ghidra change is saved. The native helper consumes
 one pair pointer; the parent's extra X/Z stack words remain caller-owned and
 are still pushed/cleaned by that real caller.
 
-## Native operations and compiler limitation
+## Behavioral review
+
+The [height helper](../../decomp/src/menu.c) reads both initial indices
+before fetching the first Y coordinate. It reads the third index after
+both of those coordinates. The [comparison](../../tests/menu_spatial_height/contract.py)
+changes individual indices during these reads, checks selected access
+faults, and covers wrapped vertex offsets, signed sum overflow and
+translation overflow. The legacy X and Z arguments do not affect height.
+
+The [native grid query](../../tests/menu_spatial_height/caller.c) places
+two triangles at the same X and Z. Their heights are 9 and 3. Querying
+each Y selects its corresponding object. The last recorded score for a
+query at 9 is 6, the distance to the second triangle below the query.
+The [review](../../tracking/behavior/0x13380.json) covers the height
+helper and this use of the result. It excludes general grid traversal,
+candidate capacity, private stack aliases and exception recovery.
+
+## Historical native operations and compiler limitation
 
 The original reads the pair argument before saving EBX/ESI/EDI/EBP. It reads
 object and triangle pointers, captures the mesh vertex base, loads indices0/1,
