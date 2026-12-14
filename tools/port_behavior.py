@@ -30,6 +30,21 @@ class Contract:
 
 # A review selects a known contract. Only the registry supplies executable paths.
 CONTRACTS = {
+    'lightmap-clear-v1': Contract(
+        0x64FF0, '_Math3d_ClearRGB', 'tests/lightmap_rgb/run_clear.py',
+        ('tests/lightmap_rgb/contract.py', 'tests/lightmap_rgb/caller.c',
+         'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/lightmap-clear-contract'), 41),
+    'lightmap-expand-v1': Contract(
+        0x65030, '_Math3d_ExpandPaletteToRGB', 'tests/lightmap_rgb/run_expand.py',
+        ('tests/lightmap_rgb/contract.py', 'tests/lightmap_rgb/caller.c',
+         'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/lightmap-expand-contract'), 42),
+    'lightmap-quantize-v1': Contract(
+        0x64B80, '_Math3d_QuantizeRGBToPalette', 'tests/lightmap_rgb/run_quantize.py',
+        ('tests/lightmap_rgb/contract.py', 'tests/lightmap_rgb/caller.c',
+         'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/lightmap-quantize-contract'), 43),
     'menu-model-descriptors-v1': Contract(
         0x10170, '_Menu_ParseModelChunks', 'tests/menu_model_descriptors/run.py',
         ('tests/menu_model_descriptors/contract.py', 'tests/menu_model_descriptors/caller.c',

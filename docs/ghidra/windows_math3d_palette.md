@@ -1,5 +1,20 @@
 # Windows 3D Math / Texture Palette Expansion: Binary Analysis and Reconstruction Contract
 
+## Behavioral review
+
+The expander reads a single index, then alternates palette reads with
+destination writes. When the first store changes the next palette byte,
+the following channel sees the change. The original leaves the incoming
+source and destination argument slots intact.
+
+The [comparison](../../tests/lightmap_rgb/contract.py) checks ordered byte
+accesses, signed dimensions, overlapping rows, negative strides and selected
+faults. The [native caller](../../tests/lightmap_rgb/caller.c) bakes one
+unlit triangle. The fallback texture uses palette entry 45, which the test
+maps to RGB (240, 128, 96). Modulation gives (22, 12, 9), and the fixture
+cube maps that color to image index 73. The [review](../../tracking/behavior/0x65030.json)
+does not cover arbitrary meshes, scene lighting or display output.
+
 ## Target Routine Overview
 
 - **Binary**: Authentic Windows `Ignition/Ignition/IGN_WIN.EXE` (SHA-256 `7665e4e736bfd6c90790cedbb27e2de7e98a167374eb77933533c54ef0dc8782`, Image Base `0x00400000`).

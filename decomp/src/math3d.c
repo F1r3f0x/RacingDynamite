@@ -7,266 +7,68 @@
 #include <math.h>
 
 extern const volatile float g_math3dUnitAndZero[2];
-/*
- * @original Math3d_ExpandPaletteToRGB (IGN_WIN.EXE @ 0x00465030, math3d.c)
- * @fidelity EXACT
- */
-/* Borrowed native stack view, not allocated storage. Preserve the assertion
- * grouping documented in the palette evidence for VC4.2 allocation stability. */
-typedef struct Math3dExpandFrame {
-    uint32_t saved_ebp, saved_edi, saved_esi, saved_ebx;
-    int32_t source_skip, destination_skip, rows;
-    uint32_t return_address;
-    const uint8_t *source;
-    int32_t width, height, source_stride;
-    uint8_t *destination;
-    int32_t destination_stride;
-    const uint8_t *palette;
-} Math3dExpandFrame;
-typedef char ExpandFrameSize[(sizeof(Math3dExpandFrame) == 60) ? 1 : -1];
-typedef char ExpandFramePointer[(sizeof(uint8_t *) == 4) ? 1 : -1];
-typedef char ExpandFrameWord[(sizeof(int32_t) == 4) ? 1 : -1];
-typedef char ExpandFrameField0[(offsetof(Math3dExpandFrame, saved_ebp) == 0) ? 1 : -1];
-typedef char ExpandFrameField1[(offsetof(Math3dExpandFrame, saved_edi) == 4) ? 1 : -1];
-typedef char ExpandFrameField2[(offsetof(Math3dExpandFrame, saved_esi) == 8) ? 1 : -1];
-typedef char ExpandFrameField3[(offsetof(Math3dExpandFrame, saved_ebx) == 12) ? 1 : -1];
-typedef char ExpandFrameField4[(offsetof(Math3dExpandFrame, source_skip) == 16 &&
-    offsetof(Math3dExpandFrame, destination_skip) == 20 &&
-    offsetof(Math3dExpandFrame, rows) == 24 &&
-    offsetof(Math3dExpandFrame, return_address) == 28 &&
-    offsetof(Math3dExpandFrame, source) == 32 &&
-    offsetof(Math3dExpandFrame, width) == 36 &&
-    offsetof(Math3dExpandFrame, height) == 40 &&
-    offsetof(Math3dExpandFrame, source_stride) == 44 &&
-    offsetof(Math3dExpandFrame, destination) == 48 &&
-    offsetof(Math3dExpandFrame, destination_stride) == 52 &&
-    offsetof(Math3dExpandFrame, palette) == 56 && sizeof(uint32_t) == 4 &&
-    sizeof(uint8_t) == 1) ? 1 : -1];
-
-/* Register/read-lifetime exception: retain the native pointer/byte scratch
- * state at source and partial palette/store faults; see the palette evidence. */
-__declspec(naked)
+/* @original Math3d_ExpandPaletteToRGB (IGN_WIN.EXE @ 0x00465030) */
 void Math3d_ExpandPaletteToRGB(const uint8_t *src, int32_t width, int32_t height,
                                int32_t src_stride, uint8_t *dst, int32_t dst_stride,
                                const uint8_t *palette)
 {
-    __asm {
-        mov edx, dword ptr [esp + 12]
-        sub esp, 12
-        test edx, edx
-        push ebx
-        push esi
-        push edi
-        push ebp
-        jle expand_done
-        mov eax, dword ptr [esp + 44]
-        mov ebp, dword ptr [esp + 36]
-        sub eax, ebp
-        mov dword ptr [esp + 24], edx
-        lea ecx, [ebp + ebp * 2]
-        mov dword ptr [esp + 16], eax
-        mov eax, dword ptr [esp + 52]
-        mov edx, dword ptr [esp + 56]
-        sub eax, ecx
-        mov ecx, dword ptr [esp + 48]
-        mov dword ptr [esp + 20], eax
-        mov eax, dword ptr [esp + 32]
-    expand_row:
-        test ebp, ebp
-        jle expand_next_row
-        mov esi, ebp
-    expand_pixel:
-        xor ebx, ebx
-        add ecx, 3
-        mov bl, byte ptr [eax]
-        inc eax
-        dec esi
-        lea edi, [ebx + ebx * 2]
-        mov bl, byte ptr [edx + edi]
-        mov byte ptr [ecx - 3], bl
-        mov bl, byte ptr [edx + edi + 1]
-        mov byte ptr [ecx - 2], bl
-        mov bl, byte ptr [edx + edi + 2]
-        mov byte ptr [ecx - 1], bl
-        jnz expand_pixel
-    expand_next_row:
-        add eax, dword ptr [esp + 16]
-        add ecx, dword ptr [esp + 20]
-        dec dword ptr [esp + 24]
-        jnz expand_row
-    expand_done:
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, 12
-        ret
+    int32_t x, y;
+
+    for (y = 0; y < height; ++y) {
+        const volatile uint8_t *row = (const uint8_t *)((uintptr_t)src + (uint32_t)y * src_stride);
+        volatile uint8_t *pixel = (uint8_t *)((uintptr_t)dst + (uint32_t)y * dst_stride);
+        for (x = 0; x < width; ++x) {
+            const volatile uint8_t *color = palette + 3u * row[x];
+            /* The palette may overlap the destination. */
+            pixel[0] = color[0];
+            pixel[1] = color[1];
+            pixel[2] = color[2];
+            pixel += 3;
+        }
     }
 }
 
-/*
- * @original Math3d_ClearRGB (IGN_WIN.EXE @ 0x00464FF0, math3d.c)
- * @fidelity EXACT
- */
-/* Borrowed stack view, not allocated storage. Keep these assertion groups:
- * regrouping changes unrelated VC4.2 allocation; see the complete-unit audit. */
-typedef struct Math3dClearFrame {
-    uint32_t saved_edi, saved_esi, saved_ebx, return_address;
-    uint8_t *destination;
-    int32_t width, height, stride;
-} Math3dClearFrame;
-typedef char ClearFrameSize[(sizeof(Math3dClearFrame) == 32) ? 1 : -1];
-typedef char ClearFramePointer[(sizeof(uint8_t *) == 4) ? 1 : -1];
-typedef char ClearFrameWord[(sizeof(int32_t) == 4) ? 1 : -1];
-typedef char ClearFrameField0[(offsetof(Math3dClearFrame, saved_edi) == 0) ? 1 : -1];
-typedef char ClearFrameField1[(offsetof(Math3dClearFrame, saved_esi) == 4) ? 1 : -1];
-typedef char ClearFrameField2[(offsetof(Math3dClearFrame, saved_ebx) == 8) ? 1 : -1];
-typedef char ClearFrameField3[(offsetof(Math3dClearFrame, return_address) == 12 &&
-    offsetof(Math3dClearFrame, destination) == 16 &&
-    offsetof(Math3dClearFrame, width) == 20 &&
-    offsetof(Math3dClearFrame, height) == 24 &&
-    offsetof(Math3dClearFrame, stride) == 28 && sizeof(uint32_t) == 4) ? 1 : -1];
-
-/* Scan-register exception: native cursor is ECX and width is EDI. The prior
- * C exchanges them, including at partial write faults. Keep complete byte stores
- * and register/frame state; see windows_math3d_clear.md for the evidence. */
-__declspec(naked)
+/* @original Math3d_ClearRGB (IGN_WIN.EXE @ 0x00464FF0) */
 void Math3d_ClearRGB(uint8_t *dst, int32_t width, int32_t height, int32_t dst_stride)
 {
-    __asm {
-        mov edx, dword ptr [esp + 12]
-        push ebx
-        push esi
-        test edx, edx
-        push edi
-        jle clear_done
-        mov esi, dword ptr [esp + 28]
-        mov edi, dword ptr [esp + 20]
-        mov ecx, dword ptr [esp + 16]
-        lea eax, [edi + edi * 2]
-        sub esi, eax
-    clear_row:
-        test edi, edi
-        jle clear_next_row
-        mov eax, edi
-        mov ebx, 12
-    clear_pixel:
-        mov byte ptr [ecx], bl
-        add ecx, 3
-        dec eax
-        mov byte ptr [ecx - 2], bl
-        mov byte ptr [ecx - 1], bl
-        jnz clear_pixel
-    clear_next_row:
-        add ecx, esi
-        dec edx
-        jnz clear_row
-    clear_done:
-        pop edi
-        pop esi
-        pop ebx
-        ret
+    int32_t x, y;
+
+    /* The ambient level is 12 in every channel, even without lights. */
+    for (y = 0; y < height; ++y) {
+        volatile uint8_t *pixel = dst;
+        for (x = 0; x < width; ++x) {
+            pixel[0] = 12;
+            pixel[1] = 12;
+            pixel[2] = 12;
+            pixel += 3;
+        }
+        dst = (uint8_t *)((uintptr_t)dst + dst_stride);
     }
 }
 
-/*
- * @original Math3d_QuantizeRGBToPalette (IGN_WIN.EXE @ 0x00464B80, math3d.c)
- * @fidelity EXACT
- */
-/* Borrowed native frame, not allocated storage. Keep the assertion grouping
- * documented in the quantizer evidence to preserve VC4.2 allocation elsewhere. */
-typedef struct Math3dQuantizeFrame {
-    uint32_t saved_ebp, saved_edi, saved_esi, saved_ebx;
-    int32_t rows;
-    uint32_t return_address;
-    const uint8_t *source;
-    int32_t width, height, source_stride;
-    uint8_t *destination;
-    int32_t destination_stride;
-    const uint8_t *table;
-} Math3dQuantizeFrame;
-typedef char QuantizeFrameSize[(sizeof(Math3dQuantizeFrame) == 52) ? 1 : -1];
-typedef char QuantizeFramePointer[(sizeof(uint8_t *) == 4) ? 1 : -1];
-typedef char QuantizeFrameWord[(sizeof(int32_t) == 4) ? 1 : -1];
-typedef char QuantizeFrameField0[(offsetof(Math3dQuantizeFrame, saved_ebp) == 0) ? 1 : -1];
-typedef char QuantizeFrameField1[(offsetof(Math3dQuantizeFrame, saved_edi) == 4) ? 1 : -1];
-typedef char QuantizeFrameField2[(offsetof(Math3dQuantizeFrame, saved_esi) == 8) ? 1 : -1];
-typedef char QuantizeFrameField3[(offsetof(Math3dQuantizeFrame, saved_ebx) == 12) ? 1 : -1];
-typedef char QuantizeFrameField4[(offsetof(Math3dQuantizeFrame, rows) == 16) ? 1 : -1];
-typedef char QuantizeFrameField5[(offsetof(Math3dQuantizeFrame, return_address) == 20) ? 1 : -1];
-typedef char QuantizeFrameField6[(offsetof(Math3dQuantizeFrame, source) == 24 &&
-    offsetof(Math3dQuantizeFrame, width) == 28 &&
-    offsetof(Math3dQuantizeFrame, height) == 32 &&
-    offsetof(Math3dQuantizeFrame, source_stride) == 36 &&
-    offsetof(Math3dQuantizeFrame, destination) == 40 &&
-    offsetof(Math3dQuantizeFrame, destination_stride) == 44 &&
-    offsetof(Math3dQuantizeFrame, table) == 48 && sizeof(uint32_t) == 4 &&
-    sizeof(uint8_t) == 1) ? 1 : -1];
-
-/* Native byte-scratch/register exception; the C candidate preserves input
- * order but changes processor state at partial read/write faults. */
-__declspec(naked)
+/* @original Math3d_QuantizeRGBToPalette (IGN_WIN.EXE @ 0x00464B80) */
 void Math3d_QuantizeRGBToPalette(const uint8_t *src, int32_t width, int32_t height,
                                  int32_t src_stride, uint8_t *dst, int32_t dst_stride,
                                  const uint8_t *table_32k)
 {
-    __asm {
-        mov eax, dword ptr [esp + 12]
-        sub esp, 4
-        test eax, eax
-        push ebx
-        push esi
-        push edi
-        push ebp
-        jle quantize_done
-        mov ebp, dword ptr [esp + 48]
-        mov dword ptr [esp + 16], eax
-    quantize_row:
-        mov esi, dword ptr [esp + 24]
-        mov eax, dword ptr [esp + 40]
-        cmp dword ptr [esp + 28], 0
-        jle quantize_next_row
-        mov edi, dword ptr [esp + 28]
-    quantize_pixel:
-        mov cl, byte ptr [esi + 1]
-        xor edx, edx
-        and cl, 0xf8
-        xor ebx, ebx
-        mov dl, cl
-        inc eax
-        mov cl, byte ptr [esi]
-        add esi, 3
-        and cl, 0xf8
-        mov bl, cl
-        mov cl, byte ptr [esi - 1]
-        shl ebx, 5
-        shr cl, 3
-        add edx, ebx
-        xor ebx, ebx
-        dec edi
-        mov bl, cl
-        lea edx, [ebx + edx * 4]
-        mov cl, byte ptr [edx + ebp]
-        mov byte ptr [eax - 1], cl
-        jnz quantize_pixel
-    quantize_next_row:
-        mov eax, dword ptr [esp + 36]
-        mov ecx, dword ptr [esp + 44]
-        add dword ptr [esp + 24], eax
-        add dword ptr [esp + 40], ecx
-        dec dword ptr [esp + 16]
-        jnz quantize_row
-    quantize_done:
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, 4
-        ret
+    int32_t x, y;
+
+    for (y = 0; y < height; ++y) {
+        const volatile uint8_t *pixel = src;
+        for (x = 0; x < width; ++x) {
+            /* Green is read first. The cube index is RGB555. */
+            volatile uint32_t green = pixel[1] >> 3;
+            volatile uint32_t red = pixel[0] >> 3;
+            uint32_t blue = pixel[2] >> 3;
+            dst[x] = table_32k[(red << 10) | (green << 5) | blue];
+            pixel += 3;
+        }
+        /* Unlike the expander, the original advances the actual cdecl
+         * argument slots after every row, including an empty one. */
+        *(const uint8_t *volatile *)&src = (const uint8_t *)((uintptr_t)src + src_stride);
+        *(uint8_t *volatile *)&dst = (uint8_t *)((uintptr_t)dst + dst_stride);
     }
 }
-
-
 
 #include "crt_float_to_integer.h"
 

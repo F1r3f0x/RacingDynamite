@@ -1,0 +1,41 @@
+{
+  "rva": 413680,
+  "symbol": "Math3d_ClearRGB",
+  "owner": "decomp/src/math3d.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "lightmap-clear-v1",
+  "scope": "Clear RGB rows to ambient 12 with ordered byte stores. Check signed dimensions, overlapping pitches, negative strides, partial writes and the native lightmap before modulation.",
+  "assumptions": [
+    "Pinned VC4.2 x86 cdecl with 32-bit addresses, little-endian words and the direction flag clear.",
+    "Byte-addressed rows in 32-bit memory. The native lightmap baker uses an unlit six-unit triangle, named default material, fallback texture and controlled palette and cube."
+  ],
+  "exclusions": [
+    "Concurrent updates, aliases into private stack storage and arbitrary unmapped inputs or exception recovery.",
+    "Full scenes, general lighting, texture filtering accuracy and final display output."
+  ],
+  "fixtures": {
+    "tests/lightmap_rgb/run_clear.py": "9e0e1bccc6a72a87dd3d3a2e8f46e8770c0e89a3fae3c0afbce630f0384f52ea",
+    "tests/lightmap_rgb/contract.py": "56412d60c9e59b0da4009ec66797c475cbe52b5a15c13a43fe966a08d2dd537c",
+    "tests/lightmap_rgb/caller.c": "77662cf5378b76925e59d44a7b732bc4e17df943210278545fc9e74a509159ea",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
+  },
+  "review": {
+    "commit": "3a8eee126142aa1a714c500c85f8fe5dd416b87b",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-lightmap-rgb/reviewed",
+    "result": "build/lightmap-clear-contract/4b27ab05acd24c219f9e1316afece2ca/result.json",
+    "result_sha256": "8156ceea1f33867d86d8ab01e173c1fca95f39d89f2724a2f00b24103844c90c",
+    "owner_sha256": "04ac29436c24652619a619ca04a0acebc2c1423d530593e551bf02995bd1e3c1",
+    "link_report_sha256": "9778ba66580a643bae02da5b6bb9b4a19453be70103ec770dba3d4131723b7c0",
+    "cases_sha256": "5ef538e3c3f6a67f8a82f22acf9b1a8e1b46c9d269051612af5cad646ba51bbc",
+    "cases": 67,
+    "mutation_detections": 18,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 41
+    }
+  }
+}

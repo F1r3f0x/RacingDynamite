@@ -1,5 +1,19 @@
 # Windows 3D Math / Lightmap Buffer Clear: Binary Analysis and Reconstruction Contract
 
+## Behavioral review
+
+The clear writes 12 to each channel, including the ambient light used
+when there are no light sources. An interrupted pixel can leave only its
+first channel written. The comparison checks that partial result.
+
+The [comparison](../../tests/lightmap_rgb/contract.py) checks ordered byte
+accesses, signed dimensions, overlapping rows, negative strides and selected
+faults. The [native caller](../../tests/lightmap_rgb/caller.c) bakes one
+unlit triangle. The fallback texture uses palette entry 45, which the test
+maps to RGB (240, 128, 96). Modulation gives (22, 12, 9), and the fixture
+cube maps that color to image index 73. The [review](../../tracking/behavior/0x64ff0.json)
+does not cover arbitrary meshes, scene lighting or display output.
+
 ## Target Routine Overview
 
 - **Binary**: Authentic Windows `Ignition/Ignition/IGN_WIN.EXE` (SHA-256 `7665e4e736bfd6c90790cedbb27e2de7e98a167374eb77933533c54ef0dc8782`, Image Base `0x00400000`).

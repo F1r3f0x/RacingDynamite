@@ -1,0 +1,41 @@
+{
+  "rva": 413744,
+  "symbol": "Math3d_ExpandPaletteToRGB",
+  "owner": "decomp/src/math3d.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "lightmap-expand-v1",
+  "scope": "Expand all palette indices in RGB order. Compare interleaved channel reads and writes, overlap with palette and source, signed dimensions, pitches, faults and the native fallback texture.",
+  "assumptions": [
+    "Pinned VC4.2 x86 cdecl with 32-bit addresses, little-endian words and the direction flag clear.",
+    "Byte-addressed rows in 32-bit memory. The native lightmap baker uses an unlit six-unit triangle, named default material, fallback texture and controlled palette and cube."
+  ],
+  "exclusions": [
+    "Concurrent updates, aliases into private stack storage and arbitrary unmapped inputs or exception recovery.",
+    "Full scenes, general lighting, texture filtering accuracy and final display output."
+  ],
+  "fixtures": {
+    "tests/lightmap_rgb/run_expand.py": "e0e595169c04af543d3c492346cbb23515d61a12430117881d661e7360f04888",
+    "tests/lightmap_rgb/contract.py": "56412d60c9e59b0da4009ec66797c475cbe52b5a15c13a43fe966a08d2dd537c",
+    "tests/lightmap_rgb/caller.c": "77662cf5378b76925e59d44a7b732bc4e17df943210278545fc9e74a509159ea",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
+  },
+  "review": {
+    "commit": "3a8eee126142aa1a714c500c85f8fe5dd416b87b",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-lightmap-rgb/reviewed",
+    "result": "build/lightmap-expand-contract/08968c032a4148e1be0072ce81f5a074/result.json",
+    "result_sha256": "2200e5c1888318c315a4f32bb400d14e9d57f6b6635db3950d079b61d561bee2",
+    "owner_sha256": "04ac29436c24652619a619ca04a0acebc2c1423d530593e551bf02995bd1e3c1",
+    "link_report_sha256": "9778ba66580a643bae02da5b6bb9b4a19453be70103ec770dba3d4131723b7c0",
+    "cases_sha256": "17efc34360198f24df96bb7258731944b22dde6e608c289798692dfcbba24cf2",
+    "cases": 73,
+    "mutation_detections": 23,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 42
+    }
+  }
+}
