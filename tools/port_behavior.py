@@ -30,6 +30,18 @@ class Contract:
 
 # A review selects a known contract. Only the registry supplies executable paths.
 CONTRACTS = {
+    'lisa-camera-viewport-v1': Contract(
+        0x471E0, '_Lisa_SetCameraViewport', 'tests/race_viewport/run_camera.py',
+        ('tests/race_viewport/camera.py', 'tests/race_viewport/caller.c',
+         'tests/font_scan/contract.py', 'tests/table_init/contract.py',
+         'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/lisa-camera-viewport-contract'), 52),
+    'race-graphics-scene-v1': Contract(
+        0x3E2A0, '_Race_InitGraphicsScene', 'tests/race_viewport/run_scene.py',
+        ('tests/race_viewport/scene.py', 'tests/race_viewport/caller.c',
+         'tests/font_scan/contract.py', 'tests/table_init/contract.py',
+         'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/race-graphics-scene-contract'), 55),
     'race-palette-restore-v1': Contract(
         0x41360, '_Race_RestorePalette', 'tests/race_palette/run_restore.py',
         ('tests/race_palette/contract.py', 'tests/race_palette/caller.c',

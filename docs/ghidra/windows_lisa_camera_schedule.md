@@ -1,5 +1,9 @@
 # LISA camera and visibility matrix schedules
 
+For the current C owners see the [camera](windows_lisa_camera_viewport.md)
+and [scene](windows_race_graphics_scene.md) reviews. This note describes
+historical instruction matching.
+
 Existing lisa owner,complete production decomp/src/lisa3d.c. Scope is viewport
 RVA471E0/146 and visibility matrix4B340/294. Authenticated original SHA256 is
 7665e4e736bfd6c90790cedbb27e2de7e98a167374eb77933533c54ef0dc8782.

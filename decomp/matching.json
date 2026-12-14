@@ -10635,6 +10635,10 @@
       "va": 4692344,
       "evidence": "docs/ghidra/windows_race_remaining_correspondences.md"
     },
+    "_g_raceSceneFactors": {
+      "va": 4696136,
+      "evidence": "docs/ghidra/windows_race_graphics_scene.md"
+    },
     "_g_raceResolutionRainFactors": {
       "va": 4696112,
       "evidence": "docs/ghidra/windows_race_resolution.md"

@@ -1,5 +1,9 @@
 # Viewport dimension types and live read lifetimes
 
+For the current C owners see the [camera](windows_lisa_camera_viewport.md)
+and [scene](windows_race_graphics_scene.md) reviews. This note describes
+historical instruction matching.
+
 This is partial source reconstruction, not a new function match. The complete
 Race_InitGraphicsScene at RVA3E2A0 remains different from the authenticated
 1015-byte original. The selected complete-owner C candidate has1021 bytes.

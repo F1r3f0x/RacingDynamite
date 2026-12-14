@@ -2038,144 +2038,6 @@ volatile int32_t g_raceProjectionScaleY49847C = 6553500; /* VA0049847C */
 int32_t g_racePathIntervals498480[7] = {6,20,2,4,12,9,12}; /* VA00498480 */
 extern uint8_t * volatile g_pVehicleConfigs; /* VA 0x005DAFF4 */
 
-/*
- * @original Race_InitGraphicsScene (IGN_WIN.EXE @ 0x0043E2A0, race.c)
- * @fidelity EXACT
- */
-void Race_InitGraphicsScene(void)
-{
-    int32_t i;
-    int32_t width;
-    int32_t height;
-    int32_t screen_size;
-    int32_t cam_w;
-    int32_t half_w;
-    int32_t half_vw;
-    int32_t half_h;
-    int32_t half_vh;
-    int32_t three_quarters_w;
-    int32_t quarter_w;
-    uint8_t *player;
-    uint8_t *configs;
-
-    screen_size = g_ScreenSizeSetting;
-    if (g_IsSplitScreen && g_SplitScreenMode != 1) {
-        g_CameraViewportWidth = (int32_t)(g_gameWidth553000 * g_viewportScreenScaleTable[screen_size].x * 0.5);
-    } else {
-        g_CameraViewportWidth = (int32_t)(g_gameWidth553000 * g_viewportScreenScaleTable[screen_size].x);
-    }
-
-    g_CameraViewportHeight = (int32_t)(g_gameHeight563C10 * g_viewportScreenScaleTable[screen_size].y);
-    g_raceProjectionWidth552D80 = (int32_t)(g_gameWidth553000 * 204.796875);
-    g_raceProjectionHeight552F5C = (int32_t)(g_gameHeight563C10 * 327.675);
-
-    if (g_IsSplitScreen && g_SplitScreenMode != 1) {
-        for (i = 0; i < g_NumRacers; i++) {
-            three_quarters_w = (g_gameWidth553000 / 4) * 3;
-            half_vw = g_CameraViewportWidth / 2;
-            player = g_pGamePlayers + i * 0x4C;
-            *(int32_t *)(player + 0x2C) = three_quarters_w - half_vw + 1;
-            half_h = g_gameHeight563C10 / 2;
-            half_vh = g_CameraViewportHeight / 2;
-            player = g_pGamePlayers + i * 0x4C;
-            *(int32_t *)(player + 0x30) = half_h - half_vh;
-            three_quarters_w = (g_gameWidth553000 / 4) * 3;
-            half_vw = g_CameraViewportWidth / 2;
-            player = g_pGamePlayers + i * 0x4C;
-            *(int32_t *)(player + 0x34) = three_quarters_w + half_vw;
-            half_vh = g_CameraViewportHeight / 2;
-            half_h = g_gameHeight563C10 / 2;
-            player = g_pGamePlayers + i * 0x4C;
-            *(int32_t *)(player + 0x38) = half_vh + half_h;
-
-            configs = g_pVehicleConfigs;
-            *(int32_t *)(configs + i * 200 + 0x58) = *(int32_t *)(configs + 0x58);
-            configs = g_pVehicleConfigs;
-            *(int32_t *)(configs + i * 200 + 0x5C) = *(int32_t *)(configs + 0x5C);
-            configs = g_pVehicleConfigs;
-            *(int32_t *)(configs + i * 200 + 0x64) = *(int32_t *)(configs + 0x64);
-            *(int32_t *)(configs + i * 200 + 0x60) = *(int32_t *)(configs + 0x60);
-        }
-
-        quarter_w = g_gameWidth553000 / 4;
-        half_vw = g_CameraViewportWidth / 2;
-        player = g_pGamePlayers + 0x4C;
-        *(int32_t *)(player + 0x2C) = quarter_w - half_vw;
-        half_h = g_gameHeight563C10 / 2;
-        half_vh = g_CameraViewportHeight / 2;
-        player = g_pGamePlayers + 0x4C;
-        *(int32_t *)(player + 0x30) = half_h - half_vh;
-        half_vw = g_CameraViewportWidth / 2;
-        quarter_w = g_gameWidth553000 / 4;
-        player = g_pGamePlayers + 0x4C;
-        *(int32_t *)(player + 0x34) = half_vw + quarter_w - 1;
-        half_vh = g_CameraViewportHeight / 2;
-        half_h = g_gameHeight563C10 / 2;
-        player = g_pGamePlayers + 0x4C;
-        *(int32_t *)(player + 0x38) = half_vh + half_h;
-    } else {
-        for (i = 0; i < g_NumRacers; i++) {
-            half_w = g_gameWidth553000 / 2;
-            half_vw = g_CameraViewportWidth / 2;
-            player = g_pGamePlayers + i * 0x4C;
-            *(int32_t *)(player + 0x2C) = half_w - half_vw;
-            half_h = g_gameHeight563C10 / 2;
-            half_vh = g_CameraViewportHeight / 2;
-            player = g_pGamePlayers + i * 0x4C;
-            *(int32_t *)(player + 0x30) = half_h - half_vh;
-            half_vw = g_CameraViewportWidth / 2;
-            half_w = g_gameWidth553000 / 2;
-            player = g_pGamePlayers + i * 0x4C;
-            *(int32_t *)(player + 0x34) = half_vw + half_w;
-            half_vh = g_CameraViewportHeight / 2;
-            half_h = g_gameHeight563C10 / 2;
-            player = g_pGamePlayers + i * 0x4C;
-            *(int32_t *)(player + 0x38) = half_vh + half_h;
-        }
-    }
-
-    if (g_IsSplitScreen && g_SplitScreenMode != 1) {
-        height = g_gameHeight563C10;
-        cam_w = g_gameWidth553000 / 2;
-        Lisa_SetCameraViewport(cam_w, height);
-    } else {
-        height = g_gameHeight563C10;
-        cam_w = g_gameWidth553000;
-        Lisa_SetCameraViewport(cam_w, height);
-    }
-
-    width = g_gameWidth553000;
-    g_menuRenderPacket498740 = 0;
-    g_menuRenderPacket498744 = 0;
-    g_menuRenderPacket498748 = width - 1;
-    g_menuRenderPacket49874c = g_gameHeight563C10 - 1;
-
-    if (Lisa_InitRasterizerBridge(g_gameWidth553000, g_gameHeight563C10, 0) < 0) {
-        Log_Printf("Error while initializing lisaGM\n");
-        exit(1);
-    }
-
-    g_menuRenderPacket498730 = (int32_t)(uintptr_t)g_lisaDrawCommands;
-    g_menuRenderPacket49873c = g_pActiveTAB;
-    g_menuRenderPacket498734 = g_gameSurfaceBuffer563DB0;
-    g_menuRenderPacket498738 = g_gameSurfaceBuffer563DB0;
-
-    Race_SceneReset();
-
-    if (Lisa_InitRasterizerBridge(g_gameWidth553000, g_gameHeight563C10, 0) < 0) {
-        Log_Printf("Error while initializing lisaGM\n");
-        exit(1);
-    }
-
-    g_raceProjectionScaleX498478 = g_raceProjectionWidth552D80 * 500;
-    g_raceProjectionScaleY49847C = g_raceProjectionHeight552F5C * 500;
-}
-
-extern volatile int32_t g_WeatherActive[2]; /* VA 0x00552F30 */
-extern volatile int32_t g_WeatherViewportCount; /* VA 0x0054F98C */
-extern volatile int32_t g_WeatherType; /* VA 0x00553774 */
-extern int32_t * volatile g_pRainMesh_P2; /* VA 0x00563C34 */
-
 /* Original records are four-byte packed; untouched spans remain opaque. */
 #pragma pack(push, 1)
 typedef union RaceConfigDouble {
@@ -2228,6 +2090,158 @@ typedef char RaceConfigCameraZ[(offsetof(RaceVehicleConfig, camera_z) == 0x88) ?
 typedef char RaceConfigHeadingCopy[(offsetof(RaceVehicleConfig, heading_copy) == 0xa8) ? 1 : -1];
 typedef char RaceConfigResetC0[(offsetof(RaceVehicleConfig, resetc0) == 0xc0) ? 1 : -1];
 typedef char RaceConfigAngleCopy[(offsetof(RaceVehicleConfig, angle_copy) == 0xb0) ? 1 : -1];
+
+typedef struct RacePlayerViewport {
+    uint8_t prefix[44];
+    int32_t left, top, right, bottom;
+    uint8_t suffix[16];
+} RacePlayerViewport;
+typedef char RacePlayerViewportLayout[(sizeof(RacePlayerViewport) == 76 &&
+    offsetof(RacePlayerViewport, left) == 44 && offsetof(RacePlayerViewport, bottom) == 56) ? 1 : -1];
+
+const volatile double g_raceSceneFactors[3] = {0.5, 204.796875, 327.675}; /* VA 0x0047A848 */
+
+/* @original Race_InitGraphicsScene (IGN_WIN.EXE @ 0x0043E2A0, race.c) */
+void Race_InitGraphicsScene(void)
+{
+    volatile int32_t *game_width = &g_gameWidth553000;
+    volatile int32_t *game_height = &g_gameHeight563C10;
+    const volatile ScreenScaleFactor *scale;
+    volatile int32_t width, height, split;
+    volatile int32_t half_w, half_h, half_vw, half_vh, three_quarters_w, quarter_w;
+    volatile int32_t projection;
+    uint32_t * volatile commands;
+    uint8_t * volatile lookup;
+    volatile RacePlayerViewport *player;
+    volatile RaceVehicleConfig *configs;
+    int32_t i;
+
+    /* Each conversion is followed by the next live input before publication. */
+    split = g_IsSplitScreen && g_SplitScreenMode != 1;
+    width = *game_width;
+    scale = &g_viewportScreenScaleTable[g_ScreenSizeSetting];
+    if (split)
+        projection = (int32_t)(width * scale->x * g_raceSceneFactors[0]);
+    else
+        projection = (int32_t)(width * scale->x);
+    height = *game_height;
+    g_CameraViewportWidth = projection;
+    projection = (int32_t)(height * scale->y);
+    width = *game_width;
+    g_CameraViewportHeight = projection;
+    projection = (int32_t)(width * g_raceSceneFactors[1]);
+    height = *game_height;
+    g_raceProjectionWidth552D80 = projection;
+    projection = (int32_t)(height * g_raceSceneFactors[2]);
+    split = g_IsSplitScreen;
+    g_raceProjectionHeight552F5C = projection;
+
+    if (split && g_SplitScreenMode != 1) {
+        for (i = 0; i < *(volatile int32_t *)&g_NumRacers; i++) {
+            three_quarters_w = (*game_width / 4) * 3;
+            half_vw = g_CameraViewportWidth / 2;
+            player = (volatile RacePlayerViewport *)g_pGamePlayers + i;
+            player->left = (int32_t)((uint32_t)three_quarters_w - half_vw + 1u);
+            half_h = *game_height / 2;
+            half_vh = g_CameraViewportHeight / 2;
+            player = (volatile RacePlayerViewport *)g_pGamePlayers + i;
+            player->top = half_h - half_vh;
+            three_quarters_w = (*game_width / 4) * 3;
+            half_vw = g_CameraViewportWidth / 2;
+            player = (volatile RacePlayerViewport *)g_pGamePlayers + i;
+            player->right = (int32_t)((uint32_t)three_quarters_w + half_vw);
+            half_vh = g_CameraViewportHeight / 2;
+            half_h = *game_height / 2;
+            player = (volatile RacePlayerViewport *)g_pGamePlayers + i;
+            player->bottom = half_vh + half_h;
+
+            configs = (volatile RaceVehicleConfig *)g_pVehicleConfigs;
+            configs[i].distance58 = configs[0].distance58;
+            configs = (volatile RaceVehicleConfig *)g_pVehicleConfigs;
+            configs[i].distance5c = configs[0].distance5c;
+            configs = (volatile RaceVehicleConfig *)g_pVehicleConfigs;
+            configs[i].value60.words.high = configs[0].value60.words.high;
+            configs[i].value60.words.low = configs[0].value60.words.low;
+        }
+
+        /* The second slot gets the left view even when the count is zero. */
+        quarter_w = *game_width / 4;
+        half_vw = g_CameraViewportWidth / 2;
+        player = (volatile RacePlayerViewport *)g_pGamePlayers + 1;
+        player->left = quarter_w - half_vw;
+        half_h = *game_height / 2;
+        half_vh = g_CameraViewportHeight / 2;
+        player = (volatile RacePlayerViewport *)g_pGamePlayers + 1;
+        player->top = half_h - half_vh;
+        half_vw = g_CameraViewportWidth / 2;
+        quarter_w = *game_width / 4;
+        player = (volatile RacePlayerViewport *)g_pGamePlayers + 1;
+        player->right = half_vw + quarter_w - 1;
+        half_vh = g_CameraViewportHeight / 2;
+        half_h = *game_height / 2;
+        player = (volatile RacePlayerViewport *)g_pGamePlayers + 1;
+        player->bottom = half_vh + half_h;
+    } else {
+        for (i = 0; i < *(volatile int32_t *)&g_NumRacers; i++) {
+            half_w = *game_width / 2;
+            half_vw = g_CameraViewportWidth / 2;
+            player = (volatile RacePlayerViewport *)g_pGamePlayers + i;
+            player->left = half_w - half_vw;
+            half_h = *game_height / 2;
+            half_vh = g_CameraViewportHeight / 2;
+            player = (volatile RacePlayerViewport *)g_pGamePlayers + i;
+            player->top = half_h - half_vh;
+            half_vw = g_CameraViewportWidth / 2;
+            half_w = *game_width / 2;
+            player = (volatile RacePlayerViewport *)g_pGamePlayers + i;
+            player->right = half_vw + half_w;
+            half_vh = g_CameraViewportHeight / 2;
+            half_h = *game_height / 2;
+            player = (volatile RacePlayerViewport *)g_pGamePlayers + i;
+            player->bottom = half_vh + half_h;
+        }
+    }
+
+    split = g_IsSplitScreen && g_SplitScreenMode != 1;
+    height = *game_height;
+    width = *game_width;
+    Lisa_SetCameraViewport(split ? width / 2 : width, height);
+
+    width = *game_width;
+    g_menuRasterContext.left = 0;
+    g_menuRasterContext.top = 0;
+    g_menuRasterContext.right = (int32_t)((uint32_t)width - 1);
+    height = *game_height;
+    width = *game_width;
+    g_menuRasterContext.bottom = (int32_t)((uint32_t)height - 1);
+    height = *game_height;
+    if (Lisa_InitRasterizerBridge(width, height, 0) < 0) {
+        Log_Printf("Error while initializing lisaGM\n");
+        exit(1);
+    }
+
+    commands = g_lisaDrawCommands;
+    lookup = g_pActiveTAB;
+    g_menuRasterContext.command_list = (int32_t)(uintptr_t)commands;
+    g_menuRasterContext.lookup = lookup;
+    g_menuRasterContext.framebuffer = g_gameSurfaceBuffer563DB0;
+    g_menuRasterContext.secondary_buffer = g_gameSurfaceBuffer563DB0;
+    Race_SceneReset();
+
+    height = *game_height;
+    width = *game_width;
+    if (Lisa_InitRasterizerBridge(width, height, 0) < 0) {
+        Log_Printf("Error while initializing lisaGM\n");
+        exit(1);
+    }
+    g_raceProjectionScaleX498478 = (int32_t)((uint32_t)g_raceProjectionWidth552D80 * 500u);
+    g_raceProjectionScaleY49847C = (int32_t)((uint32_t)g_raceProjectionHeight552F5C * 500u);
+}
+
+extern volatile int32_t g_WeatherActive[2]; /* VA 0x00552F30 */
+extern volatile int32_t g_WeatherViewportCount; /* VA 0x0054F98C */
+extern volatile int32_t g_WeatherType; /* VA 0x00553774 */
+extern int32_t * volatile g_pRainMesh_P2; /* VA 0x00563C34 */
 
 /* Canonical writable error text at original VA004989DC. */
 char g_graphicsModeErrorText[32] = "Cannot use this graphics mode.\n";

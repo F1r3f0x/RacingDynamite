@@ -1,0 +1,41 @@
+{
+  "rva": 254624,
+  "symbol": "Race_InitGraphicsScene",
+  "owner": "decomp/src/race.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "race-graphics-scene-v1",
+  "scope": "Check live dimensions and player pointers, scale conversions, split mode and configuration copies, raster context publication, reset and repeat initialization. Inject two failure points and check exit status. Move the right edge inward in the mutation, then exercise Race_ConfigureScreenResolution with existing dimensions.",
+  "assumptions": [
+    "Pinned VC4.2 x86 cdecl with 32-bit little-endian pointers and clear direction flag.",
+    "Camera and renderer boundaries are modeled in emulation. The native caller uses the production implementations and a test surface dispatch. The scale selector uses a valid index."
+  ],
+  "exclusions": [
+    "Physical display changes, arbitrary invalid table indices, unbounded racer counts, hardware exceptions and full multiplayer rendering."
+  ],
+  "fixtures": {
+    "tests/race_viewport/run_scene.py": "4dc6e85b22c1c052c19a0d3e3e2b806bde46cd03aaa6cc948cd8ae042dd81569",
+    "tests/race_viewport/scene.py": "93556208687332181014fec7247874e4188cc1310f456ade8dde5a1920076942",
+    "tests/race_viewport/caller.c": "7350659dc7511c6e68d4ec8b43902a682ab46705545565085da3680ced1c8aa0",
+    "tests/font_scan/contract.py": "cbf095437b152f8ff33f0a735545b43c35afc7266c56aa34692858ef423128f4",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
+  },
+  "review": {
+    "commit": "20331f5d96f1e0d02b958d1aabb46f4067580ef1",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-race-viewport/reviewed",
+    "result": "build/race-graphics-scene-contract/b62f748553404a4a9063f07d7100cf7d/result.json",
+    "result_sha256": "abe4770a039115800c0e39342f87c864e267b29563b1d78100f4ffc1f0d5e8b5",
+    "owner_sha256": "ad6a992d541ab701148ff3bb04b949996ba4a1b073d9b771e524dfcea3735641",
+    "link_report_sha256": "114207add63a1648cfea497b1a357b4d9fddd95b79d296c1a380b53964fa0c2b",
+    "cases_sha256": "9fa85d4792a5cac7e17b25703475498e8288b454b03a5e75bec7974d0e9abd72",
+    "cases": 81,
+    "mutation_detections": 79,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 55
+    }
+  }
+}

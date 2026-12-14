@@ -23,7 +23,7 @@ The routine has 1 local dword allocated on stack (`sub esp, 4`), omits frame poi
      - Index 1: `{0.8, 1.0}`
      - Index 2: `{0.6, 1.0}`
      - Index 3: `{0.5, 0.83}`
-   - If `g_IsSplitScreen && g_SplitScreenMode != 1` (horizontal split screen):
+   - If `g_IsSplitScreen && g_SplitScreenMode != 1` (side-by-side views):
      - `g_CameraViewportWidth = (int32_t)(g_gameWidth553000 * g_viewportScreenScaleTable[g_ScreenSizeSetting].x * 0.5)`
    - Else:
      - `g_CameraViewportWidth = (int32_t)(g_gameWidth553000 * g_viewportScreenScaleTable[g_ScreenSizeSetting].x)`
@@ -88,23 +88,38 @@ The routine has 1 local dword allocated on stack (`sub esp, 4`), omits frame poi
    - `g_raceProjectionScaleX498478 = g_raceProjectionWidth552D80 * 500`
    - `g_raceProjectionScaleY49847C = g_raceProjectionHeight552F5C * 500`
 
-## 3. Callers & Usage
+## 3. Callers
 
-- `0x00421070` & `0x004210E1`: Invoked during race startup and track loading sequence.
-- `0x0043E287`: Invoked during in-race resolution/screen size changes.
+The calls at `0x421070` and `0x4210e1` come from the screen size keys in
+[Input_ProcessRaceHotkeys](../../decomp/src/input.c). The call at `0x43e287`
+comes after surface setup in [Race_ConfigureScreenResolution](windows_race_resolution.md).
 
-## 4. Verification Plan
+## 4. Reviewed Windows behavior
 
-1. Integrate declarations and globals in `decomp/include/race.h`.
-2. Implement exact C89 logic in `decomp/src/race.c`.
-3. Export `Race_InitGraphicsScene` and globals in `tools/build_decomp.py` and `tools/verify_matching.py`.
-4. Extend `tools/verify_race.py` with 50+ differential Unicorn emulation trials against authentic `IGN_WIN.EXE`:
-   - Single-player and split-screen modes (`g_IsSplitScreen` 0 and 1, `g_SplitScreenMode` 0, 1, and other values)
-   - Screen size modes 0, 1, 2, 3
-   - Varying resolutions (`320x200`, `640x480`, `320x240`, `800x600`)
-   - Varying racer counts (0, 1, 2, 6, 8)
-   - Verify byte-for-byte parity across `g_pGamePlayers` viewport bounds, `g_pVehicleConfigs` parameters, `g_menuRenderPacket498730..4c`, and projection constants.
-5. Update `database/decomp.db` and synchronize outputs.
+At the 0.6 setting, multiplying a width of 320 by the stored binary64
+value gives a product just below 192 when computed with extended x87
+precision. Truncating directly gives 191, or 95 for the split width.
+Spilling that product to binary64 first changed these results in a C trial.
+The [scene comparison](../../tests/race_viewport/scene.py) checks this case
+with control word `0x037f`, other rounding modes and all four scale pairs.
+
+Split mode writes the second player slot even for a nonpositive racer
+count. Each racer gets a copy of the first configuration's distances and
+binary64 parameter. The copy writes the high word before the low word.
+The second rasterizer call uses the dimensions after scene reset. The final
+projection scales wrap at 32 bits. A negative bridge result would log an
+error and exit with status one. The [current bridge](../../decomp/src/lisa3d.c)
+returns one unconditionally, so the tests inject the negative responses.
+
+The [C owner](../../decomp/src/race.c) uses the factors at `0x47a848`
+and the writable pairs described below. Differential coverage includes
+redirected records, resized surfaces, invalid buffers and observable call
+order. The [native test](../../tests/race_viewport/caller.c) takes the
+existing-dimensions path through resolution setup, calls the real camera
+and rasterizer functions, and checks the viewport and clipping bounds.
+It does not create a physical display or validate a split-screen race.
+See the [scene review](../../tracking/behavior/0x3e2a0.json) and
+[camera review](../../tracking/behavior/0x471e0.json).
 
 ### Writable viewport scales and adjacent directory records
 

@@ -2174,13 +2174,8 @@ mipmap_at_331:
     }
 }
 
-/* These views describe native saves,untouched local and binary64 spills only. */
+/* The visibility matrix still uses a native frame with three binary64 spills. */
 #pragma pack(push,4)
-typedef struct LisaViewportFrame {
-    uint32_t saved_esi,untouched;
-    void *return_address;
-    int32_t width,height;
-} LisaViewportFrame;
 typedef struct LisaMatrixFrame {
     uint32_t saved_esi;
     double roll_cosine,pitch_yaw_sine,pitch_sine_yaw_cosine;
@@ -2189,8 +2184,6 @@ typedef struct LisaMatrixFrame {
 } LisaMatrixFrame;
 #pragma pack(pop)
 enum {
-    CV_LOCAL=sizeof(uint32_t),CV_BASE=2*sizeof(uint32_t),
-    CV_WIDTH=offsetof(LisaViewportFrame,width),CV_HEIGHT=offsetof(LisaViewportFrame,height),
     CV_SCALE_X=offsetof(LisaCamera,projection_scale_x),CV_SCALE_Y=offsetof(LisaCamera,projection_scale_y),
     CV_DEPTH=offsetof(LisaCamera,depth_bias),CV_CENTER_X=offsetof(LisaCamera,screen_center_x),
     CV_CENTER_Y=offsetof(LisaCamera,screen_center_y),MX_LOCAL=3*sizeof(double),
@@ -2199,59 +2192,32 @@ enum {
     MX_ROT_X=offsetof(LisaCamera,rotation),MX_ROT_Y=offsetof(LisaCamera,rotation)+sizeof(LisaCameraAngle),
     MX_ROT_Z=offsetof(LisaCamera,rotation)+2*sizeof(LisaCameraAngle),MX_WORD=sizeof(int32_t)
 };
-typedef char LisaCameraNativeFrames[(sizeof(LisaViewportFrame)==20 && sizeof(LisaMatrixFrame)==36 &&
+typedef char LisaCameraNativeFrames[(sizeof(LisaMatrixFrame)==36 &&
     sizeof(void *)==4 && sizeof(double)==8 && sizeof(LisaCameraAngle)==8 && MX_WORD==4 &&
-    CV_LOCAL==4 && CV_BASE==8 && CV_WIDTH==12 && CV_HEIGHT==16 &&
-    offsetof(LisaViewportFrame,saved_esi)==0 && offsetof(LisaViewportFrame,untouched)==4 &&
-    offsetof(LisaViewportFrame,return_address)==8 && MX_LOCAL==24 && MX_ROLL==4 && MX_PITCH_YAW==12 &&
+    MX_LOCAL==24 && MX_ROLL==4 && MX_PITCH_YAW==12 &&
     MX_PITCH_SINE==20 && offsetof(LisaMatrixFrame,saved_esi)==0 &&
     offsetof(LisaMatrixFrame,return_address)==28 && MX_OUTPUT==32 &&
     CV_SCALE_X==128 && CV_SCALE_Y==132 && CV_DEPTH==136 && CV_CENTER_X==156 && CV_CENTER_Y==160 &&
     MX_ROT_X==24 && MX_ROT_Y==32 && MX_ROT_Z==40) ? 1 : -1];
-/* @original Lisa_SetCameraViewport (IGN_WIN.EXE @ 0x004471E0, original source unknown)
- * @fidelity EXACT
- * Native pre-frame FILD and live x87/conversion/publication exception.
- * See windows_lisa_camera_schedule.md; the private DWORD remains untouched.
- */
-__declspec(naked)
-int Lisa_SetCameraViewport(int32_t viewport_width_pixels, int32_t viewport_height_pixels)
+/* @original Lisa_SetCameraViewport (IGN_WIN.EXE @ 0x004471E0, original source unknown) */
+int Lisa_SetCameraViewport(int32_t width, int32_t height)
 {
-    __asm {
-        fild dword ptr [esp+CV_WIDTH-CV_BASE]
-        fild dword ptr [esp+CV_HEIGHT-CV_BASE]
-        fld qword ptr [s_lisaCameraViewportFactors]
-        fmul st(0),st(2)
-        fld qword ptr [s_lisaCameraViewportFactors+8]
-        sub esp,CV_LOCAL
-        push esi
-        fmul st(0),st(1)
-        call _ftol
-        mov esi,g_lisaCamera
-        mov [esi+CV_SCALE_X],eax
-        fld st(1)
-        fld qword ptr [s_lisaCameraViewportFactors+16]
-        fmul st(0),st(1)
-        fmul qword ptr [s_lisaCameraViewportFactors+24]
-        call _ftol
-        fmul qword ptr [s_lisaCameraViewportFactors+32]
-        mov [esi+CV_SCALE_Y],eax
-        faddp st(1),st(0)
-        fmul qword ptr [s_lisaCameraViewportFactors+40]
-        fmul qword ptr [s_lisaCameraViewportFactors+48]
-        call _ftol
-        fxch st(1)
-        fmul dword ptr [s_lisaCameraCenterFactor]
-        mov [esi+CV_DEPTH],eax
-        call _ftol
-        fmul dword ptr [s_lisaCameraCenterFactor]
-        mov [esi+CV_CENTER_X],eax
-        call _ftol
-        mov [esi+CV_CENTER_Y],eax
-        xor eax,eax
-        pop esi
-        add esp,CV_LOCAL
-        ret
-    }
+    const volatile double *factors = s_lisaCameraViewportFactors;
+    double scaled_width = width * factors[0];
+    volatile int32_t scale_x = (int32_t)(__int64)(scaled_width * factors[1]);
+    volatile LisaCamera *camera = g_lisaCamera;
+    double scaled_height, depth;
+
+    /* The first conversion precedes the single read of the active camera. */
+    camera->projection_scale_x = scale_x;
+    scaled_height = height * factors[2];
+    camera->projection_scale_y = (int32_t)(__int64)(scaled_height * factors[3]);
+    depth = scaled_width + height * factors[4];
+    depth *= factors[5];
+    camera->depth_bias = (int32_t)(__int64)(depth * factors[6]);
+    camera->screen_center_x = (int32_t)(__int64)(width * s_lisaCameraCenterFactor);
+    camera->screen_center_y = (int32_t)(__int64)(height * s_lisaCameraCenterFactor);
+    return 0;
 }
 
 /* The initializer's integer angle occupies its one real local, after four

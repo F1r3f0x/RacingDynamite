@@ -1,0 +1,41 @@
+{
+  "rva": 291296,
+  "symbol": "Lisa_SetCameraViewport",
+  "owner": "decomp/src/lisa3d.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "lisa-camera-viewport-v1",
+  "scope": "Compare the five truncations, one camera pointer read, redirects at conversion boundaries, ordered stores, partial faults, live x87 values and signed inputs under all twelve masked precision and rounding combinations. Use height for the horizontal center in the negative control. Exercise Race_InitGraphicsScene at 320 by 200.",
+  "assumptions": [
+    "Pinned VC4.2 x86 cdecl with 32-bit little-endian pointers and clear direction flag.",
+    "The locked conversion helper and immutable camera constants remain available. The input stack and camera storage are disjoint."
+  ],
+  "exclusions": [
+    "Unmasked traps, full x87 stacks, resumed faults, asynchronous changes beyond modeled redirects and arbitrary stack aliases."
+  ],
+  "fixtures": {
+    "tests/race_viewport/run_camera.py": "1c4e48f31f7b339424256acccb9aaedd641cce60baf5cbeff22e0c32bf9aa822",
+    "tests/race_viewport/camera.py": "9d08af37e924aaed109798a9fd5027699eb26024671898b1d40d804d1303e9d9",
+    "tests/race_viewport/caller.c": "7350659dc7511c6e68d4ec8b43902a682ab46705545565085da3680ced1c8aa0",
+    "tests/font_scan/contract.py": "cbf095437b152f8ff33f0a735545b43c35afc7266c56aa34692858ef423128f4",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
+  },
+  "review": {
+    "commit": "20331f5d96f1e0d02b958d1aabb46f4067580ef1",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-race-viewport/reviewed",
+    "result": "build/lisa-camera-viewport-contract/fb18797fc7ea453a82cf688285985fc1/result.json",
+    "result_sha256": "86e71bb49e108269b3847c263e3b5b89d8aeab7e148adb0c724d36bf006326b1",
+    "owner_sha256": "de42cf57b4436d2072a6113c45cf8aace5bf30139b3056906a069ab47cdb6580",
+    "link_report_sha256": "114207add63a1648cfea497b1a357b4d9fddd95b79d296c1a380b53964fa0c2b",
+    "cases_sha256": "7cfcc5fac91ad90d6319a617f22893361d9cc0f3ca3653a1fdd9682e92418c5f",
+    "cases": 193,
+    "mutation_detections": 164,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 52
+    }
+  }
+}

@@ -1,6 +1,26 @@
 # Windows camera viewport projection
 
-> Byte-matching update (2026-11-06): the current [VC4.2 foundation recovery](windows_lisa_vc42_foundations.md) uses documented x87 instruction blocks for the affected calculations. The complete LISA unit remains blocked by its retained precision guard. Modern-compiler execution results below are historical and do not validate the current source or establish byte matches.
+## Reviewed Windows behavior
+
+The [VC4.2 C owner](../../decomp/src/lisa3d.c) converts the horizontal scale
+before reading the camera pointer. Changing the pointer at the first
+conversion redirects all five stores. Changing it at the second leaves them
+on the first camera. The vertical scale uses two successive multiplications.
+Combining them in the first trial changed the low result by 256 for height
+−2147483648 under 24-bit precision with downward rounding.
+
+The [original and candidate comparison](../../tests/race_viewport/camera.py)
+checks the pointer read, conversion and store order, five field results,
+return value, x87 control and live values. It covers masked rounding modes,
+selected aliases and partial faults. The [native caller](../../tests/race_viewport/caller.c)
+uses the [scene initializer](windows_race_graphics_scene.md#4-reviewed-windows-behavior)
+with a 320×200 view. See the [review](../../tracking/behavior/0x471e0.json)
+for exclusions. This check does not describe unmasked traps, arbitrary
+stack corruption or all possible dimensions.
+
+## Historical reconstruction
+
+The older compiler and coverage notes below describe earlier snapshots.
 
 Target: `Ignition/Ignition/IGN_WIN.EXE`, SHA256
 `7665e4e736bfd6c90790cedbb27e2de7e98a167374eb77933533c54ef0dc8782`,
