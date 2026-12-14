@@ -1,0 +1,42 @@
+{
+  "rva": 378672,
+  "symbol": "Gfx_SurfaceRestoreNative",
+  "owner": "decomp/src/surface.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "surface-restore-v1",
+  "scope": "Visit primary, type-1 and type-2 surfaces in original order. Require active exactly one and the exact surface-lost result. Reload the interface before Restore, ignore its result, and mark the attempted restore. Exercise every record and live callback changes.",
+  "assumptions": [
+    "32-bit cdecl with the existing 48-byte records and DirectDraw vtable layout",
+    "Native game dispatch uses deterministic fixture COM objects and the real linked surface owner"
+  ],
+  "exclusions": [
+    "Driver-specific behavior, full-size surfaces and fullscreen presentation",
+    "Arbitrary callback reentry and fault-time scratch registers or exception resumption"
+  ],
+  "fixtures": {
+    "tests/surface_clear/run_restore.py": "cd32e325b4720b32ff928f312bfe2df5e38f6b5fc8a1ced1ea666d7d366a6709",
+    "tests/surface_clear/restore.py": "b32a86311b127e52bfeb72c6cd82bbbbf2952f7049dd04d1e7d9279aa5fa80da",
+    "tests/surface_clear/restore.c": "3010a7901660affa2dea4419f198814cf7bd981a718fce8ebb5096cc6e3a8a7b",
+    "tests/surface_clear/dispatch.py": "479dce228e1ae2191ed60df2f02fec116548d1d08e7f0e8527b82e98d191cd7e",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
+  },
+  "review": {
+    "commit": "a46b5fe548172d30479bdffb3e4a66842ac8047c",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-surface-clear-restore/reviewed",
+    "result": "build/surface-restore-contract/b0be6c71c8d0476fa007c2d52c57a061/result.json",
+    "result_sha256": "54ce6c7b99216ce9b524b4f8696ffa0ffd6a3789e8b5f56084ef24c9e4c18d2c",
+    "owner_sha256": "639d74440ee2e6f0dde2b2cda8b4daad9d6fe8999aca13d78f7be16d20ee40d0",
+    "link_report_sha256": "6a0f00ea3ea02658dca9cad103b8f6a983d96089110c22ca074653267b0ec4ad",
+    "cases_sha256": "1244e237ccfd0dac8b8f57363be2581ac5f44c3b191564b914286394030c0d7d",
+    "cases": 33,
+    "mutation_detections": 1,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 42
+    }
+  }
+}

@@ -56,6 +56,7 @@ This guide covers the engine and asset formats of *Ignition* (1997). The port ta
 | [Square-table and sprite-packing initializers, RVAs `0x2260` and `0x614D0`](ports/table-initializers.md) | Live square mirror reloads, ordered packing-state reset, and the native shading and primitive initialization callers. |
 | [Windows window procedure, RVA `0x122D0`](ports/window-procedure.md) | Rectangle updates, activation, cursor handling, message forwarding and modeled display-mode sequencing. Native Win32 dispatch uses a hidden window. |
 | [Graphics backend selector, RVA `0x56AF0`](ports/startup-backend.md) | Surface-before-sprite installation, unsupported selector behavior and workspace reuse through native memory startup. |
+| [Windows surface clear and restore, RVAs `0x5C3D0` and `0x5C730`](ports/surface-clear-restore.md) | DWORD-scaled byte pitch, live dimensions, bank order, and installed dispatch with deterministic DirectDraw methods. |
 | [Chunk-tail predicate, RVA `0x68C00`](ports/chunk-remaining.md) | Live tail-link reload, wrapped unsigned end comparison, and native nested texture parsing. |
 | [Resource cube, RVAs `0x63B70` and `0x63BC0`](ports/resource-cube.md) | Live square readback, first palette ties, repeated no-winner results and complete cube writes. |
 | [Sprite copies and name lookup, RVAs `0x612E0` and `0x637E0`](ports/resource-lookup.md) | Forward descriptor copies, late ownership clears, wrapped scans and aliased ID results. |

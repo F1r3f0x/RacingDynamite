@@ -1,5 +1,7 @@
 # Next native surface lifecycle preparation
 
+The [current C behavioral contracts](../ports/surface-clear-restore.md) cover clear and lost-surface recovery through installed dispatch. The investigations below retain the historical compiler and native evidence.
+
 Authentic IGN_WIN.EXE fingerprint verified. SurfaceOpen RVA5B740 n1575
 FPO(1575,37,0,0x140A), SHA4626e6dbe7c24d021c37141e72e616e63bc43ebdd89cec16ea45012cf98acdc9.
 Primary dependencies: surface-record initializer RVA56A40 n172; real Win32

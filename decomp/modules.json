@@ -187,6 +187,7 @@
       ],
       "responsibility": "Verified Windows DirectDraw surface records, dispatch and resource lifecycle",
       "state": [
+        "The current C contracts cover surface clear and lost-surface restore through installed dispatch. Preserve live geometry, DWORD-scaled byte pitch, exact active flags and restore order. See docs/ports/surface-clear-restore.md.",
         "48-byte primary/type1/type2 record banks",
         "fourteen surface dispatch slots",
         "DirectDraw interfaces and three palette entry banks",

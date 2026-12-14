@@ -28,6 +28,8 @@ Creating a sprite allocates its own name and pixels. Copying the pixels uses cac
 
 Graphics pointer tables grow by 1,000 entries. Name tables double and count reinsertions, which can trigger nested growth. [Original and native growth cases](../ports/graphics-growth.md)
 
+Windows surface clear uses the original DWORD-scaled DirectDraw byte pitch. The restore pass checks the primary surface and both record banks in order, and marks an attempted recovery even when the DirectDraw method reports an error. [Dispatch behavior and coverage](../ports/surface-clear-restore.md)
+
 The sections below describe the broader engine from earlier reconstruction work.
 
 ## 1. Overview

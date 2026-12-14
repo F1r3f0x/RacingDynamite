@@ -113,97 +113,38 @@ int Gfx_SurfaceConfigureNative(unsigned int option0, unsigned int option1,
 
 /*
  * @original Gfx_SurfaceRestoreNative (IGN_WIN.EXE @ 0x0045C730, inferred geputget.c)
- * @fidelity EXACT
  */
-/* Preserve original interface-field traversal, callback-visible reload order
- * and return flags. Complete-unit C trials differ; see
- * docs/ghidra/windows_surface_lifetime_matching.md. */
-__declspec(naked)
 int Gfx_SurfaceRestoreNative(void)
 {
-    enum {
-        RESTORE_RECORD_BYTES = sizeof(GfxSurfaceRecord),
-        RESTORE_INTERFACE = offsetof(GfxSurfaceRecord, surface),
-        RESTORE_ACTIVE = offsetof(GfxSurfaceRecord, active) - RESTORE_INTERFACE,
-        RESTORE_MARKER = offsetof(GfxSurfaceRecord, restore_marker) - RESTORE_INTERFACE,
-        RESTORE_TYPE1_BYTES = sizeof(g_nativeType1Surfaces),
-        RESTORE_TYPE2_BYTES = sizeof(g_nativeType2Surfaces),
-        RESTORE_IS_LOST = offsetof(IDirectDrawSurfaceVtbl, IsLost),
-        RESTORE_API = offsetof(IDirectDrawSurfaceVtbl, Restore)
-    };
-    __asm {
-        push ebx
-        push esi
-        push edi
-        mov esi, 1
-        xor edi, edi
-        cmp g_nativePrimarySurface.active, esi
-        jne restore_type1
-        mov eax, g_nativePrimarySurface.surface
-        push eax
-        mov ebx, [eax]
-        call dword ptr [ebx+RESTORE_IS_LOST]
-        cmp eax, 0887601c2h
-        jne restore_type1
-        mov eax, g_nativePrimarySurface.surface
-        mov edi, esi
-        push eax
-        mov ebx, [eax]
-        call dword ptr [ebx+RESTORE_API]
-        mov g_nativePrimarySurface.restore_marker, esi
-restore_type1:
-        mov esi, offset g_nativeType1Surfaces + RESTORE_INTERFACE
-        mov ebx, 1
-restore_type1_record:
-        cmp [esi+RESTORE_ACTIVE], ebx
-        jne restore_type1_next
-        mov eax, [esi]
-        push eax
-        mov eax, [eax]
-        call dword ptr [eax+RESTORE_IS_LOST]
-        cmp eax, 0887601c2h
-        jne restore_type1_next
-        mov eax, [esi]
-        inc edi
-        push eax
-        mov eax, [eax]
-        call dword ptr [eax+RESTORE_API]
-        mov [esi+RESTORE_MARKER], ebx
-restore_type1_next:
-        add esi, RESTORE_RECORD_BYTES
-        cmp esi, offset g_nativeType1Surfaces + RESTORE_TYPE1_BYTES + RESTORE_INTERFACE
-        jb restore_type1_record
-        mov esi, offset g_nativeType2Surfaces + RESTORE_INTERFACE
-        mov ebx, 1
-restore_type2_record:
-        cmp [esi+RESTORE_ACTIVE], ebx
-        jne restore_type2_next
-        mov eax, [esi]
-        push eax
-        mov eax, [eax]
-        call dword ptr [eax+RESTORE_IS_LOST]
-        cmp eax, 0887601c2h
-        jne restore_type2_next
-        mov eax, [esi]
-        inc edi
-        push eax
-        mov eax, [eax]
-        call dword ptr [eax+RESTORE_API]
-        mov [esi+RESTORE_MARKER], ebx
-restore_type2_next:
-        add esi, RESTORE_RECORD_BYTES
-        cmp esi, offset g_nativeType2Surfaces + RESTORE_TYPE2_BYTES + RESTORE_INTERFACE
-        jb restore_type2_record
-        mov eax, 0
-        test edi, edi
-        jg restore_done
-        mov eax, 1
-restore_done:
-        pop edi
-        pop esi
-        pop ebx
-        ret
+    int bank, found_lost_surface = 0;
+    volatile GfxSurfaceRecord *record, *end;
+    LPDIRECTDRAWSURFACE object;
+
+    for (bank = 0; bank < 3; ++bank) {
+        if (bank == 0) {
+            record = &g_nativePrimarySurface;
+            end = record + 1;
+        } else if (bank == 1) {
+            record = g_nativeType1Surfaces;
+            end = record + sizeof(g_nativeType1Surfaces) / sizeof(*record);
+        } else {
+            record = g_nativeType2Surfaces;
+            end = record + sizeof(g_nativeType2Surfaces) / sizeof(*record);
+        }
+        for (; record != end; ++record) {
+            if (record->active != 1)
+                continue;
+            object = record->surface;
+            if (object->lpVtbl->IsLost(object) != DDERR_SURFACELOST)
+                continue;
+            /* IsLost can change the record's current interface. */
+            object = record->surface;
+            object->lpVtbl->Restore(object);
+            record->restore_marker = 1;
+            found_lost_surface = 1;
+        }
     }
+    return !found_lost_surface;
 }
 
 /* Independently recovered Windows dispatch slots; loader-zeroed .data tail. */
@@ -1104,130 +1045,39 @@ int Gfx_SurfaceUnlockNative(GfxSurfaceRecord *surface) {
     return 1;
 }
 
-/* @original Gfx_SurfaceClearNative (IGN_WIN.EXE @ 0x0045C3D0, inferred surface backend)
- * @fidelity EXACT */
-/* Retain the original live dimensions and DWORD-index use of byte pitch.
- * Complete-unit C allocation trials differ; see windows_surface_pixels_matching. */
-__declspec(naked)
+/* @original Gfx_SurfaceClearNative (IGN_WIN.EXE @ 0x0045C3D0, inferred surface backend) */
 int Gfx_SurfaceClearNative(GfxSurfaceRecord *surface)
 {
-    __asm {
-        push ebx
-        push esi
-        mov esi, [esp+12]
-        push edi
-        cmp [esi]GfxSurfaceRecord.active, 0
-        jne clear_active
-        xor eax, eax
-        pop edi
-        pop esi
-        pop ebx
-        ret
-clear_active:
-        mov edi, [esi]GfxSurfaceRecord.lock_mode
-        test edi, edi
-        jne clear_read_mode
-        push 3
-        push esi
-        call Gfx_SurfaceLockNative
-        add esp, 8
-        test eax, eax
-        jne clear_pixels
-        xor eax, eax
-        pop edi
-        pop esi
-        pop ebx
-        ret
-clear_read_mode:
-        cmp edi, 1
-        jne clear_pixels
-        push esi
-        call Gfx_SurfaceUnlockNative
-        add esp, 4
-        test eax, eax
-        jne clear_lock_write
-        xor eax, eax
-        pop edi
-        pop esi
-        pop ebx
-        ret
-clear_lock_write:
-        push 3
-        push esi
-        call Gfx_SurfaceLockNative
-        add esp, 8
-        test eax, eax
-        jne clear_pixels
-        xor eax, eax
-        pop edi
-        pop esi
-        pop ebx
-        ret
-clear_pixels:
-        mov edx, [esi]GfxSurfaceRecord.write_pixels
-        xor ecx, ecx
-        cmp [esi]GfxSurfaceRecord.height, ecx
-        jle clear_restore_mode
-clear_row:
-        xor eax, eax
-        cmp [esi]GfxSurfaceRecord.width, eax
-        jle clear_next_row
-clear_column:
-        mov ebx, [esi]GfxSurfaceRecord.pitch_bytes
-        imul ebx, ecx
-        add ebx, eax
-        inc eax
-        mov dword ptr [edx+ebx*4], 0
-        cmp [esi]GfxSurfaceRecord.width, eax
-        jg clear_column
-clear_next_row:
-        inc ecx
-        cmp [esi]GfxSurfaceRecord.height, ecx
-        jg clear_row
-clear_restore_mode:
-        cmp [esi]GfxSurfaceRecord.lock_mode, edi
-        je clear_done
-        push esi
-        test edi, edi
-        jne clear_restore_nonzero
-        call Gfx_SurfaceUnlockNative
-        add esp, 4
-        test eax, eax
-        jne clear_done
-        xor eax, eax
-        pop edi
-        pop esi
-        pop ebx
-        ret
-clear_restore_nonzero:
-        call Gfx_SurfaceUnlockNative
-        add esp, 4
-        test eax, eax
-        jne clear_relock
-        xor eax, eax
-        pop edi
-        pop esi
-        pop ebx
-        ret
-clear_relock:
-        push edi
-        push esi
-        call Gfx_SurfaceLockNative
-        add esp, 8
-        test eax, eax
-        jne clear_done
-        xor eax, eax
-        pop edi
-        pop esi
-        pop ebx
-        ret
-clear_done:
-        mov eax, 1
-        pop edi
-        pop esi
-        pop ebx
-        ret
+    volatile GfxSurfaceRecord *record = surface;
+    int old_mode;
+    uintptr_t pixels;
+    uint32_t row = 0;
+
+    if (record->active == 0)
+        return 0;
+    old_mode = record->lock_mode;
+    if (old_mode == 1 && !Gfx_SurfaceUnlockNative(surface))
+        return 0;
+    if ((old_mode == 0 || old_mode == 1) && !Gfx_SurfaceLockNative(surface, 3))
+        return 0;
+
+    pixels = (uintptr_t)record->write_pixels;
+    while ((int32_t)record->height > (int32_t)row) {
+        uint32_t column = 0;
+        while ((int32_t)record->width > (int32_t)column) {
+            /* The original indexes DWORDs with the byte pitch from DirectDraw. */
+            uint32_t index = (uint32_t)record->pitch_bytes * row + column;
+            *(volatile uint32_t *)(pixels + index * 4u) = 0;
+            ++column;
+        }
+        ++row;
     }
+
+    if (record->lock_mode == old_mode)
+        return 1;
+    if (!Gfx_SurfaceUnlockNative(surface))
+        return 0;
+    return old_mode == 0 || Gfx_SurfaceLockNative(surface, old_mode);
 }
 
 /* @original Gfx_SurfacePresentNative (IGN_WIN.EXE @ 0x0045C4B0, inferred surface backend)

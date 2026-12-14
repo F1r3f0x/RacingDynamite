@@ -1,5 +1,7 @@
 # Windows surface locking and pixel transfer matching
 
+The [current C behavioral contracts](../ports/surface-clear-restore.md) cover clear and lost-surface recovery through installed dispatch. The investigations below retain the historical compiler and native evidence.
+
 Owner: complete decomp/src/surface.c; original filename unknown. Authenticated
 standard Windows target SHA2567665e4e736bfd6c90790cedbb27e2de7e98a167374eb77933533c54ef0dc8782.
 Baseline864aa25/run557 has721 relocation-aware matches,363 differences,zero

@@ -1,5 +1,7 @@
 # Authentic native surface Clear and entry
 
+The [current C behavioral contracts](../ports/surface-clear-restore.md) cover clear and lost-surface recovery through installed dispatch. The investigations below retain the historical compiler and native evidence.
+
 Target: standard `Ignition/Ignition/IGN_WIN.EXE`, SHA256
 `7665e4e736bfd6c90790cedbb27e2de7e98a167374eb77933533c54ef0dc8782`,
 PE32 i386 image base0x400000. Ghidra MCP responds; loaded target identity is the
