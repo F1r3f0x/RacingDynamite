@@ -1,0 +1,41 @@
+{
+  "rva": 394960,
+  "symbol": "Gfx_CopyParameterChainSlots",
+  "owner": "decomp/src/graphics_resources.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "parameter-chain-v1",
+  "scope": "Copy raw-length nodes forward, follow the live link and publish pointers at eight-byte intervals with a zero terminator. Verify caller-visible EAX, gaps, modeled allocation and fault order, both original kind 3 and 4 callers and the native kind 3 empty chain. A separate native buffer covers two copied nodes.",
+  "assumptions": [
+    "Pinned VC4.2 x86 cdecl, unaligned word access and a clear direction flag",
+    "Differential paths use original callees with deterministic CRT allocation. The native driver uses the game objects and CRT heap."
+  ],
+  "exclusions": [
+    "Cyclic chains, arbitrary aliases, native heap effects beyond caller requests and nonempty chains through native parent allocations",
+    "Arbitrary concurrent changes, exception resumption, fault-time registers and whole-game rendering"
+  ],
+  "fixtures": {
+    "tests/parameter_chain/run.py": "54391728f66c98451da8bfff7ee748e33874125cdb03913b63edacb264f96ae3",
+    "tests/parameter_chain/contract.py": "059f4b4db6bd4e61214460ce48806ab68f2bf63053c3ccdeb877e7ca0b9a3072",
+    "tests/parameter_chain/caller.c": "61d184b1087312848a9e9a0db4126eb0dfae60edb2a22e29bf742a95cbd6d6da",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
+  },
+  "review": {
+    "commit": "9dac2eff8a50414e136962710e98f3b3ec063389",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-parameter-chain/reviewed",
+    "result": "build/parameter-chain-contract/1c137475f81543de8272c10c678c2902/result.json",
+    "result_sha256": "2935c7adca5ab2fbfab5069dc5d1afbe5a7352f0ad5823313def156c56030bec",
+    "owner_sha256": "94cf40bd3faa1d4f041172c138c62b5051691a32f863fff6241f12c3e070e4ac",
+    "link_report_sha256": "1bb0068e326b63d952838bf6e4a50d68830122ea36bfca2ab6e39519fab80ca1",
+    "cases_sha256": "a3ba4cd62b022a030dbb325c6678cb4ce2b2569fb36267774e63ac395e9bd763",
+    "cases": 55,
+    "mutation_detections": 45,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 42
+    }
+  }
+}

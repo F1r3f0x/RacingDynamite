@@ -2490,68 +2490,32 @@ typedef struct GfxChainNodePrefix {
     uint32_t bytes, opaque4;
     const void *next;
 } GfxChainNodePrefix;
-typedef struct GfxChainCopyEntry {
-    void *return_address;
-    const void *source;
-    void *destination;
-} GfxChainCopyEntry;
-enum {
-    ChainCopySourceAfterTwoSaves = offsetof(GfxChainCopyEntry, source) + 2*sizeof(uint32_t),
-    ChainCopyDestinationAfterThreeSaves = offsetof(GfxChainCopyEntry, destination) + 3*sizeof(uint32_t),
-    ChainCopyNodeLength = offsetof(GfxChainNodePrefix, bytes),
-    ChainCopyNodeNext = offsetof(GfxChainNodePrefix, next)
-};
-typedef char GfxChainCopyLayouts[(sizeof(GfxChainNodePrefix)==12 &&
-    ChainCopyNodeLength==0 && ChainCopyNodeNext==8 &&
-    sizeof(GfxChainCopyEntry)==12 && ChainCopySourceAfterTwoSaves==12 &&
-    ChainCopyDestinationAfterThreeSaves==20)?1:-1];
-/* @original Gfx_CopyParameterChainSlots (IGN_WIN.EXE @ 0x004606D0, original source unknown)
- * Native byte-result/publication/exit scheduling exception; see windows_primitive_copy_matching.md.
- */
-__declspec(naked)
+typedef char GfxChainNodeLayout[(sizeof(GfxChainNodePrefix) == 12 &&
+    offsetof(GfxChainNodePrefix, bytes) == 0 && offsetof(GfxChainNodePrefix, next) == 8) ? 1 : -1];
+
+/* @original Gfx_CopyParameterChainSlots (IGN_WIN.EXE @ 0x004606D0, original source unknown) */
 void Gfx_CopyParameterChainSlots(const void *source, void *destination)
 {
-    __asm {
-        push ebx
-        push esi
-        mov esi, [esp+ChainCopySourceAfterTwoSaves]
-        push edi
-        mov edi, [esp+ChainCopyDestinationAfterThreeSaves]
-        test esi, esi
-        je chain_copy_null
-    chain_copy_node:
-        mov ebx, [esi+ChainCopyNodeLength]
-        push ebx
-        call Gfx_AllocBytes
-        add esp, 4
-        mov ecx, eax
-        xor edx, edx
-        mov [edi], eax
-        test ebx, ebx
-        jle chain_copy_next
-    chain_copy_byte:
-        mov al, [edx+esi]
-        inc edx
-        cmp edx, ebx
-        mov [ecx+edx-1], al
-        jl chain_copy_byte
-    chain_copy_next:
-        add edi, 8
-        mov esi, [esi+ChainCopyNodeNext]
-        test esi, esi
-        jne chain_copy_node
-        mov dword ptr [edi], 0
-        pop edi
-        pop esi
-        pop ebx
-        ret
-    chain_copy_null:
-        mov dword ptr [edi], 0
-        pop edi
-        pop esi
-        pop ebx
-        ret
+    const volatile GfxChainNodePrefix *node = (const volatile GfxChainNodePrefix *)source;
+    void *volatile *slot = (void *volatile *)destination;
+
+    while (node) {
+        /* With VC4.2 the volatile pointer preserves the allocation in the
+         * high 24 bits of EAX while the last byte copied replaces AL. */
+        uint32_t length = node->bytes;
+        volatile unsigned char *volatile copy = (volatile unsigned char *)Gfx_AllocBytes(length);
+        uint32_t i;
+
+        *slot = (void *)copy;
+        for (i = 0; (int32_t)i < (int32_t)length; ++i)
+            copy[i] = ((const volatile unsigned char *)node)[i];
+
+        /* The second word in each slot is untouched. Follow the live link
+         * only after publication and the forward copy. */
+        slot += 2;
+        node = (const volatile GfxChainNodePrefix *)node->next;
     }
+    *slot = 0;
 }
 
 /* @original Gfx_CopyPrimitiveKind3Parameters (IGN_WIN.EXE @ 0x004603E0, original source unknown) */

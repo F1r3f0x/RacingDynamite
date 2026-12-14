@@ -25,6 +25,11 @@ class Contract:
 
 # A review selects a known contract. Only the registry supplies executable paths.
 CONTRACTS = {
+    'parameter-chain-v1': Contract(
+        0x606D0, '_Gfx_CopyParameterChainSlots', 'tests/parameter_chain/run.py',
+        ('tests/parameter_chain/contract.py', 'tests/parameter_chain/caller.c',
+         'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/parameter-chain-contract'), 42),
     'primitive-packet-v1': Contract(
         0x60D70, '_Gfx_CopyPrimitiveParameters', 'tests/named_primitive/run_packet.py',
         ('tests/named_primitive/contract.py', 'tests/named_primitive/caller.c',
