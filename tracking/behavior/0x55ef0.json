@@ -1,0 +1,40 @@
+{
+  "rva": 351984,
+  "symbol": "Input_PollNative",
+  "owner": "decomp/src/input.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "input-buffered-poll-v1",
+  "scope": "Compare held-byte scans, signed wrapped repeat timing, threshold and interval reloads, stdcall fetch and acquisition, record and count changes after callbacks, release and epoch publication. Use a stale key for character insertion. The real timer callback with a controlled device must dispatch A, queue D and clear A on release, then reacquire without advancing the epoch. In the default Canada smoke the same 26 scripted key transitions were sampled. A second run with a shorter sample interval captured brief scan 69 transitions in both games. The adaptive driver sent one extra Return to retail in that run.",
+  "assumptions": [
+    "Pinned VC4.2 x86 cdecl with 32-bit little-endian pointers and clear direction flag.",
+    "32 records at most, 16 bytes per record. Local buffer addresses are normalized. The emulation supplies device and callback results and checks the first fault."
+  ],
+  "exclusions": [
+    "Arbitrary private stack aliases, oversized positive counts, concurrent device activity, physical key latency and exception recovery. Exact number of transient scan 69 edges under Wine. Recheck if identical device buffers yield different events."
+  ],
+  "fixtures": {
+    "tests/keyboard/run_poll.py": "e22bbf19e23a0c1a500b49e79345742415ac1e0f6e449e0197acaacb04852fe0",
+    "tests/keyboard/keyboard.py": "70921406c218937e614e5c460eabfd6c2851d29b5e17ad6905be785a686ae537",
+    "tests/keyboard/caller.c": "cfd2e1aa24549e1ae86f5f890927bd945f8056c21ff3917dfa5551d3fac06360",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
+  },
+  "review": {
+    "commit": "b3339a63c9a36e2414b0d788cc36034d7e3fb78d",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-keyboard-setup/reviewed",
+    "result": "build/input-buffered-poll-contract/1d06d79f86d448a69dde9a5994e55c78/result.json",
+    "result_sha256": "b721d295f24fffdbd36299df344ea888819be2d264596cfda7801a51b919c88f",
+    "owner_sha256": "f1715c04b1902f9a4aff4e7ff2e66bdfcdb0eda5f0ed9ea5e52d3ed58950191d",
+    "link_report_sha256": "0b66e276e10122fb9431be966f8de3c2489fa0a7118ff867ca55ce6b2b5d6e78",
+    "cases_sha256": "140f9f4cea69e047c0ea3208de971cf4fbd11cff60794b911d271a32344f8dce",
+    "cases": 43,
+    "mutation_detections": 2,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 41
+    }
+  }
+}

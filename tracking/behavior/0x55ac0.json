@@ -1,0 +1,40 @@
+{
+  "rva": 350912,
+  "symbol": "Input_InitNative",
+  "owner": "decomp/src/input.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "input-keyboard-init-v1",
+  "scope": "Check setup interface publication, the GUID, format, window, property and Acquire calls, live pointer replacements, partial errors, interleaved key clears, timed-state reset and the repeat clock. Replace the saved epoch with zero. Exercise the linked reinitializer with a hidden native window and real keyboard setup.",
+  "assumptions": [
+    "Pinned VC4.2 x86 cdecl with 32-bit little-endian pointers and clear direction flag.",
+    "Modeled DirectInput 3 stdcall methods in the comparison. Explicit cdecl timing slots. Startup and Alt+Enter still omit both arguments and consume the caller stack."
+  ],
+  "exclusions": [
+    "Specific omitted timing values, reordered external callbacks, private frame layout, physical keyboard focus and cleanup after real failures. The original and prior port use different WinMain return addresses as startup delay (0x41217a versus 0x411b4a here). Recheck on platform changes or an identified repeat consumer."
+  ],
+  "fixtures": {
+    "tests/keyboard/run_init.py": "0ca7d0d5c72c546c9d6b74c0b247d0dc0e54c70ef61365fc9004048623a0ca0b",
+    "tests/keyboard/device.py": "be37330da389380f0878ca8b25682f7867c09cf18f53f590c2822d3911f9601e",
+    "tests/keyboard/caller.c": "cfd2e1aa24549e1ae86f5f890927bd945f8056c21ff3917dfa5551d3fac06360",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
+  },
+  "review": {
+    "commit": "b3339a63c9a36e2414b0d788cc36034d7e3fb78d",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-keyboard-setup/reviewed",
+    "result": "build/input-keyboard-init-contract/314fb9d6b3934e0eba7d5c58a6d92853/result.json",
+    "result_sha256": "03c29e9e362231c232a3cd085b509df407607781874a5f30e153103ad3929eb8",
+    "owner_sha256": "f1715c04b1902f9a4aff4e7ff2e66bdfcdb0eda5f0ed9ea5e52d3ed58950191d",
+    "link_report_sha256": "0b66e276e10122fb9431be966f8de3c2489fa0a7118ff867ca55ce6b2b5d6e78",
+    "cases_sha256": "a316c6fe19119bb0a20ac149708c1e1ce2b56b37cdd06b2613b98d3a82309342",
+    "cases": 22,
+    "mutation_detections": 5,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 50
+    }
+  }
+}

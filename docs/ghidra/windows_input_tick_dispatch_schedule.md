@@ -1,5 +1,7 @@
 # Windows input-tick dispatch schedule
 
+See [the C port and behavioral checks](../ports/keyboard.md) for current evidence.
+
 Owner input,RVA20E60,complete65-byte region in authenticated IGN_WIN.EXE,
 SHA2567665e4e736bfd6c90790cedbb27e2de7e98a167374eb77933533c54ef0dc8782.
 Identity-first discard-only local Ghidra inspection reads the whole routine,

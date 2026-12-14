@@ -1,0 +1,40 @@
+{
+  "rva": 351920,
+  "symbol": "Input_ReinitializeNative",
+  "owner": "decomp/src/input.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "input-reinitialize-v1",
+  "scope": "Observe interval, delay, active and optional period reads, both setup calls, return one even on failure and both linked menu sites. Return zero as the mutation. Exercise both setup paths through the wrapper in a hidden native window.",
+  "assumptions": [
+    "Pinned VC4.2 x86 cdecl with 32-bit little-endian pointers and clear direction flag.",
+    "The comparison controls initializer replies, including failure. The native fixture calls reinitialization directly with explicit saved settings."
+  ],
+  "exclusions": [
+    "Actual display switching, simultaneous timers, input ownership across multiple opens and arbitrary faults."
+  ],
+  "fixtures": {
+    "tests/keyboard/run_reinit.py": "d84d4d5317059f01d02e18f3721ea71243984d52d379541af8addbd73455b237",
+    "tests/keyboard/keyboard.py": "70921406c218937e614e5c460eabfd6c2851d29b5e17ad6905be785a686ae537",
+    "tests/keyboard/caller.c": "cfd2e1aa24549e1ae86f5f890927bd945f8056c21ff3917dfa5551d3fac06360",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
+  },
+  "review": {
+    "commit": "b3339a63c9a36e2414b0d788cc36034d7e3fb78d",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-keyboard-setup/reviewed",
+    "result": "build/input-reinitialize-contract/364f6da201424659a2a0200c780ba3d5/result.json",
+    "result_sha256": "4f65f55491ef666c7455bbd97929ac37c28918a4603751695ec6988fcf266b53",
+    "owner_sha256": "f1715c04b1902f9a4aff4e7ff2e66bdfcdb0eda5f0ed9ea5e52d3ed58950191d",
+    "link_report_sha256": "0b66e276e10122fb9431be966f8de3c2489fa0a7118ff867ca55ce6b2b5d6e78",
+    "cases_sha256": "40eef43e26a5d55a287b6b9cdf91d4839d44e69f6ebbaf4b06579cc854abdbd9",
+    "cases": 27,
+    "mutation_detections": 27,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 42
+    }
+  }
+}

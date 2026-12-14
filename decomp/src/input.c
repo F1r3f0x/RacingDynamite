@@ -200,182 +200,78 @@ extern volatile unsigned char g_nativeKeyboardPressEdges[256]; /* VA50E068, cons
 extern volatile unsigned char g_nativeKeyboardPressLatch[256]; /* VA50E168, press latch until release */
 extern volatile uint32_t g_nativeRepeatCounters[256]; /* VA50E278 */
 
-/* Checked views of the original local area and late caller slots; no backing. */
-typedef struct NativeInputInitializationFrame {
-    DWORD saved_edi;
-    DIPROPDWORD property;
-    GUID keyboard_guid;
-    void *return_address;
-    int32_t repeat_delay;
-    int32_t repeat_interval;
-} NativeInputInitializationFrame;
-typedef char native_init_frame_size[(sizeof(NativeInputInitializationFrame)==52)?1:-1];
-typedef char native_init_frame_property[(offsetof(NativeInputInitializationFrame,property)==4)?1:-1];
-typedef char native_init_frame_guid[(offsetof(NativeInputInitializationFrame,keyboard_guid)==24)?1:-1];
-typedef char native_init_frame_return[(offsetof(NativeInputInitializationFrame,return_address)==40)?1:-1];
-typedef char native_init_frame_arguments[(offsetof(NativeInputInitializationFrame,repeat_delay)==44 && offsetof(NativeInputInitializationFrame,repeat_interval)==48)?1:-1];
+static __inline int Input_OpenKeyboard(void)
+{
+    GUID guid;
+    DIPROPDWORD buffer;
+    LPDIRECTINPUTA input;
+    LPDIRECTINPUTDEVICEA keyboard;
+    HWND volatile window;
+    HRESULT result;
+    int i;
+    volatile int key;
 
-/* @original Input_InitNative (IGN_WIN.EXE @ 0x00455AC0, inferred input.c)
- * @fidelity EXACT
- */
-/* Preserve native operand/fault order, API publication, inherited-DF REP and
- * interleaved byte/word clears. See windows_input_initialization_matching.md. */
-__declspec(naked)
-int Input_InitNative(int32_t repeat_delay, int32_t repeat_interval) {
-    enum {
-        INIT_AREA = sizeof(DIPROPDWORD) + sizeof(GUID),
-        INIT_GUID = offsetof(NativeInputInitializationFrame, keyboard_guid),
-        INIT_PROPERTY = offsetof(NativeInputInitializationFrame, property),
-        INIT_PROP_SIZE = INIT_PROPERTY + offsetof(DIPROPDWORD, diph) + offsetof(DIPROPHEADER, dwSize),
-        INIT_PROP_HEADER = INIT_PROPERTY + offsetof(DIPROPDWORD, diph) + offsetof(DIPROPHEADER, dwHeaderSize),
-        INIT_PROP_OBJECT = INIT_PROPERTY + offsetof(DIPROPDWORD, diph) + offsetof(DIPROPHEADER, dwObj),
-        INIT_PROP_HOW = INIT_PROPERTY + offsetof(DIPROPDWORD, diph) + offsetof(DIPROPHEADER, dwHow),
-        INIT_PROP_DATA = INIT_PROPERTY + offsetof(DIPROPDWORD, dwData),
-        INIT_DELAY = offsetof(NativeInputInitializationFrame, repeat_delay),
-        INIT_INTERVAL = offsetof(NativeInputInitializationFrame, repeat_interval),
-        INIT_GUID_WORD = sizeof(DWORD),
-        INIT_PROPERTY_BYTES = sizeof(DIPROPDWORD),
-        INIT_HEADER_BYTES = sizeof(DIPROPHEADER),
-        INIT_CREATE_DEVICE = offsetof(IDirectInputAVtbl, CreateDevice),
-        INIT_FORMAT = offsetof(IDirectInputDeviceAVtbl, SetDataFormat),
-        INIT_COOPERATIVE = offsetof(IDirectInputDeviceAVtbl, SetCooperativeLevel),
-        INIT_SET_PROPERTY = offsetof(IDirectInputDeviceAVtbl, SetProperty),
-        INIT_ACQUIRE = offsetof(IDirectInputDeviceAVtbl, Acquire),
-        INIT_CHARACTER_WORDS = sizeof(g_nativeCharacterQueue.words) / sizeof(DWORD),
-        INIT_KEYBOARD_WORDS = sizeof(g_nativeKeyboardHeld.words) / sizeof(DWORD),
-        INIT_KEYBOARD_BYTES = sizeof(g_nativeKeyboardPressEdges)
-    };
-    __asm {
-        mov eax, dword ptr g_nativeKeyboardDeviceGuid
-        sub esp, INIT_AREA
-        mov ecx, offset g_nativeKeyboardDeviceGuid
-        push edi
-        lea edx, [esp+INIT_GUID]
-        mov [edx], eax
-        mov eax, [ecx+INIT_GUID_WORD]
-        mov dword ptr [esp+INIT_PROP_SIZE], INIT_PROPERTY_BYTES
-        mov dword ptr [esp+INIT_PROP_HEADER], INIT_HEADER_BYTES
-        mov [edx+INIT_GUID_WORD], eax
-        mov eax, [ecx+INIT_GUID_WORD*2]
-        mov ecx, [ecx+INIT_GUID_WORD*3]
-        mov [edx+INIT_GUID_WORD*2], eax
-        xor eax, eax
-        mov [edx+INIT_GUID_WORD*3], ecx
-        push eax
-        mov edx, g_nativeWindowInstance
-        mov [esp+INIT_PROP_OBJECT+4], eax
-        push offset g_nativeDirectInput
-        mov [esp+INIT_PROP_HOW+8], eax
-        push 300h
-        mov dword ptr [esp+INIT_PROP_DATA+12], 32
-        push edx
-        call DirectInputCreateA
-        test eax, eax
-        je input_init_created
-        xor eax, eax
-        pop edi
-        add esp, INIT_AREA
-        ret
-input_init_created:
-        lea eax, [esp+INIT_GUID]
-        push 0
-        push offset g_nativeKeyboardDevice
-        mov ecx, g_nativeDirectInput
-        push eax
-        push ecx
-        mov eax, [ecx]
-        call dword ptr [eax+INIT_CREATE_DEVICE]
-        test eax, eax
-        je input_init_device
-        xor eax, eax
-        pop edi
-        add esp, INIT_AREA
-        ret
-input_init_device:
-        push offset g_nativeKeyboardFormat
-        mov eax, g_nativeKeyboardDevice
-        push eax
-        mov eax, [eax]
-        call dword ptr [eax+INIT_FORMAT]
-        test eax, eax
-        je input_init_format
-        xor eax, eax
-        pop edi
-        add esp, INIT_AREA
-        ret
-input_init_format:
-        push 6
-        mov eax, g_nativeWindow
-        push eax
-        mov ecx, g_nativeKeyboardDevice
-        push ecx
-        mov eax, [ecx]
-        call dword ptr [eax+INIT_COOPERATIVE]
-        test eax, eax
-        je input_init_cooperative
-        xor eax, eax
-        pop edi
-        add esp, INIT_AREA
-        ret
-input_init_cooperative:
-        lea eax, [esp+INIT_PROPERTY]
-        mov ecx, g_nativeKeyboardDevice
-        push eax
-        push 1
-        push ecx
-        mov eax, [ecx]
-        call dword ptr [eax+INIT_SET_PROPERTY]
-        test eax, eax
-        je input_init_property
-        xor eax, eax
-        pop edi
-        add esp, INIT_AREA
-        ret
-input_init_property:
-        mov eax, g_nativeKeyboardDevice
-        push eax
-        mov eax, [eax]
-        call dword ptr [eax+INIT_ACQUIRE]
-        mov g_nativeKeyboardAcquired, 1
-        test eax, eax
-        jge input_init_acquired
-        mov g_nativeKeyboardAcquired, 0
-input_init_acquired:
-        mov edi, offset g_nativeCharacterQueue
-        mov eax, -1
-        mov ecx, INIT_CHARACTER_WORDS
-        xor edx, edx
-        mov g_nativeCharacterQueueCursor, offset g_nativeCharacterQueue
-        rep stosd
-        mov edi, offset g_nativeKeyboardPressEvents
-        xor eax, eax
-        mov ecx, INIT_KEYBOARD_WORDS
-        mov byte ptr g_nativeCharacterQueueEnd, dl
-        rep stosd
-        mov edi, offset g_nativeKeyboardHeld
-        mov ecx, INIT_KEYBOARD_WORDS
-        rep stosd
-input_init_key:
-        mov byte ptr g_nativeKeyboardPressEdges[edx], al
-        mov dword ptr g_nativeRepeatCounters[edx*4], eax
-        mov byte ptr g_nativeKeyboardPressLatch[edx], al
-        inc edx
-        cmp edx, INIT_KEYBOARD_BYTES
-        jl input_init_key
-        mov eax, [esp+INIT_DELAY]
-        mov ecx, [esp+INIT_INTERVAL]
-        mov edx, g_nativeLastFrameTime
-        mov g_nativeRepeatDelay, eax
-        xor eax, eax
-        pop edi
-        add esp, INIT_AREA
-        mov g_nativeRepeatInterval, ecx
-        mov g_nativeRepeatEpoch, edx
-        mov g_nativeInputTimerActive, eax
-        mov g_nativeInputTimerId, eax
-        mov eax, 1
-        ret
+    guid = g_nativeKeyboardDeviceGuid;
+    buffer.diph.dwSize = sizeof(buffer);
+    buffer.diph.dwHeaderSize = sizeof(buffer.diph);
+    buffer.diph.dwObj = 0;
+    buffer.diph.dwHow = 0;
+    buffer.dwData = 32;
+
+    if (DirectInputCreateA(g_nativeWindowInstance, 0x300, (LPDIRECTINPUTA *)&g_nativeDirectInput, NULL))
+        return 0;
+    input = g_nativeDirectInput;
+    if (input->lpVtbl->CreateDevice(input, &guid, (LPDIRECTINPUTDEVICEA *)&g_nativeKeyboardDevice, NULL))
+        return 0;
+    keyboard = g_nativeKeyboardDevice;
+    if (keyboard->lpVtbl->SetDataFormat(keyboard, &g_nativeKeyboardFormat))
+        return 0;
+    window = g_nativeWindow;
+    keyboard = g_nativeKeyboardDevice;
+    if (keyboard->lpVtbl->SetCooperativeLevel(keyboard, window, 6))
+        return 0;
+    keyboard = g_nativeKeyboardDevice;
+    if (keyboard->lpVtbl->SetProperty(keyboard, DIPROP_BUFFERSIZE, &buffer.diph))
+        return 0;
+
+    /* A failed Acquire leaves a configured, unacquired keyboard. */
+    keyboard = g_nativeKeyboardDevice;
+    result = keyboard->lpVtbl->Acquire(keyboard);
+    g_nativeKeyboardAcquired = 1;
+    if (result < 0)
+        g_nativeKeyboardAcquired = 0;
+
+    g_nativeCharacterQueueCursor = g_nativeCharacterQueue.bytes;
+    for (i = 0; i < 16; ++i)
+        g_nativeCharacterQueue.words[i] = 0xffffffffu;
+    g_nativeCharacterQueueEnd = 0;
+    for (i = 0; i < 64; ++i)
+        g_nativeKeyboardPressEvents.words[i] = 0;
+    for (i = 0; i < 64; ++i)
+        g_nativeKeyboardHeld.words[i] = 0;
+    /* Keep the edge, counter and latch clears interleaved for each key. */
+    for (key = 0; key < 256; ++key) {
+        g_nativeKeyboardPressEdges[key] = 0;
+        g_nativeRepeatCounters[key] = 0;
+        g_nativeKeyboardPressLatch[key] = 0;
     }
+    return 1;
+}
+
+/* @original Input_InitNative (IGN_WIN.EXE @ 0x00455AC0, inferred input.c) */
+int Input_InitNative(int32_t repeat_delay, int32_t repeat_interval)
+{
+    volatile uint32_t now;
+
+    if (!Input_OpenKeyboard())
+        return 0;
+    now = g_nativeLastFrameTime;
+    g_nativeRepeatDelay = repeat_delay;
+    g_nativeRepeatInterval = repeat_interval;
+    g_nativeRepeatEpoch = now;
+    g_nativeInputTimerActive = 0;
+    g_nativeInputTimerId = 0;
+    return 1;
 }
 
 extern unsigned char g_nativeCharacterMap[84];
@@ -431,156 +327,74 @@ char *Input_MatchCheatCode(char *code) {
     return match;
 }
 
-/* Checked native local/saved-register view, without backing storage. */
-typedef struct NativeInputPollFrame {
-    DWORD saved_ebp;
-    DWORD saved_edi;
-    DWORD saved_esi;
-    DWORD saved_ebx;
-    volatile DWORD count;
-    DIDEVICEOBJECTDATA records[32];
-} NativeInputPollFrame;
-typedef char native_poll_frame_size[(sizeof(NativeInputPollFrame)==532)?1:-1];
-typedef char native_poll_frame_count[(offsetof(NativeInputPollFrame,count)==16)?1:-1];
-typedef char native_poll_frame_records[(offsetof(NativeInputPollFrame,records)==20)?1:-1];
+/* @original Input_PollNative (IGN_WIN.EXE @ 0x00455EF0, inferred input.c) */
+void Input_PollNative(void)
+{
+    struct {
+        volatile DWORD count;
+        volatile DIDEVICEOBJECTDATA records[32];
+    } batch;
+    LPDIRECTINPUTDEVICEA keyboard;
+    HRESULT result;
+    int32_t i;
 
-/* @original Input_PollNative (IGN_WIN.EXE @ 0x00455EF0, inferred input.c)
- * @fidelity EXACT */
-/* Preserve pointer walk, volatile reloads, local aliases and partial faults.
- * See windows_input_poll_matching.md for complete-unit C trials/evidence. */
-__declspec(naked)
-void Input_PollNative(void) {
-    enum {
-        POLL_LOCAL_AREA = sizeof(DWORD) + sizeof(((NativeInputPollFrame *)0)->records),
-        POLL_COUNT = offsetof(NativeInputPollFrame, count),
-        POLL_RECORDS = offsetof(NativeInputPollFrame, records),
-        POLL_RECORD_BYTES = sizeof(DIDEVICEOBJECTDATA),
-        POLL_RECORD_LIMIT = sizeof(((NativeInputPollFrame *)0)->records) / sizeof(DIDEVICEOBJECTDATA),
-        POLL_DATA_SLOT = offsetof(IDirectInputDeviceAVtbl, GetDeviceData),
-        POLL_ACQUIRE_SLOT = offsetof(IDirectInputDeviceAVtbl, Acquire),
-        POLL_COUNTER_BYTES = sizeof(g_nativeRepeatCounters),
-        POLL_COUNTER_WORD = sizeof(g_nativeRepeatCounters[0]),
-        POLL_RECORD_OFFSET = offsetof(DIDEVICEOBJECTDATA, dwOfs),
-        POLL_RECORD_DATA = offsetof(DIDEVICEOBJECTDATA, dwData)
-    };
-    __asm {
-        sub esp, POLL_LOCAL_AREA
-        xor eax, eax
-        mov edx, offset g_nativeRepeatCounters
-        push ebx
-        push esi
-        mov ebx, 1
-        mov dword ptr [esp+POLL_COUNT-8], POLL_RECORD_LIMIT
-        push edi
-        push ebp
-input_poll_repeat:
-        cmp byte ptr g_nativeKeyboardHeld[eax], bl
-        jne input_poll_next_repeat
-        mov ecx, [edx]
-        mov esi, g_nativeRepeatDelay
-        sub ecx, g_nativeRepeatEpoch
-        add esi, g_nativeRepeatInterval
-        add ecx, g_nativeLastFrameTime
-        mov [edx], ecx
-        cmp esi, ecx
-        jg input_poll_next_repeat
-        sub ecx, g_nativeRepeatInterval
-        mov byte ptr g_nativeKeyboardPressEvents[eax], bl
-        mov [edx], ecx
-input_poll_next_repeat:
-        add edx, POLL_COUNTER_WORD
-        inc eax
-        cmp edx, offset g_nativeRepeatCounters+POLL_COUNTER_BYTES
-        jb input_poll_repeat
-        lea eax, [esp+POLL_COUNT]
-        push 0
-        lea ecx, [esp+POLL_RECORDS+4]
-        push eax
-        push ecx
-        mov edx, g_nativeKeyboardDevice
-        mov eax, [edx]
-        push POLL_RECORD_BYTES
-        push edx
-        call dword ptr [eax+POLL_DATA_SLOT]
-        cmp eax, 8007001eh
-        jne input_poll_result
-        mov g_nativeKeyboardAcquired, 0
-        mov eax, g_nativeKeyboardDevice
-        push eax
-        mov ebx, [eax]
-        call dword ptr [ebx+POLL_ACQUIRE_SLOT]
-        test eax, eax
-        jl input_poll_return
-        mov g_nativeKeyboardAcquired, 1
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, POLL_LOCAL_AREA
-        ret
-input_poll_result:
-        test eax, eax
-        je input_poll_records
-        cmp eax, 1
-        jne input_poll_epoch
-input_poll_records:
-        xor ebx, ebx
-        xor esi, esi
-        cmp [esp+POLL_COUNT], ebx
-        jle input_poll_epoch
-        lea edi, [esp+POLL_RECORDS]
-        mov ebp, 80h
-input_poll_record:
-        mov eax, [edi+POLL_RECORD_OFFSET]
-        and eax, 0ffh
-        test [edi+POLL_RECORD_DATA], ebp
-        je input_poll_release
-        mov byte ptr g_nativeKeyboardHeld[eax], 1
-        cmp byte ptr g_nativeKeyboardPressLatch[eax], bl
-        jne input_poll_latched
-        mov byte ptr g_nativeKeyboardPressEdges[eax], 1
-        mov byte ptr g_nativeKeyboardPressLatch[eax], 1
-input_poll_latched:
-        cmp dword ptr g_nativeRepeatCounters[eax*4], ebx
-        jne input_poll_dispatch_press
-        mov byte ptr g_nativeKeyboardPressEvents[eax], 1
-input_poll_dispatch_press:
-        push eax
-        push 1
-        call Input_DispatchKeyNative
-        add esp, 8
-        mov eax, [edi+POLL_RECORD_OFFSET]
-        and eax, 0ffh
-        push eax
-        push 1
-        call Input_QueueCharacterNative
-        jmp input_poll_next_record
-input_poll_release:
-        push eax
-        mov byte ptr g_nativeKeyboardHeld[eax], bl
-        push ebx
-        mov byte ptr g_nativeKeyboardPressEdges[eax], bl
-        mov byte ptr g_nativeKeyboardPressLatch[eax], bl
-        mov byte ptr g_nativeKeyboardPressEvents[eax], bl
-        mov dword ptr g_nativeRepeatCounters[eax*4], ebx
-        call Input_DispatchKeyNative
-input_poll_next_record:
-        add esp, 8
-        add edi, POLL_RECORD_BYTES
-        inc esi
-        cmp esi, [esp+POLL_COUNT]
-        jl input_poll_record
-input_poll_epoch:
-        mov eax, g_nativeLastFrameTime
-        mov g_nativeRepeatEpoch, eax
-input_poll_return:
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, POLL_LOCAL_AREA
-        ret
+    batch.count = 32;
+    for (i = 0; i < 256; ++i) {
+        if (g_nativeKeyboardHeld.bytes[i] == 1) {
+            /* The clock and threshold wrap, but the comparison is signed.
+             * A long frame generates at most one repeat per held key. */
+            volatile uint32_t previous = g_nativeRepeatCounters[i];
+            volatile uint32_t delay = (uint32_t)g_nativeRepeatDelay;
+            volatile uint32_t epoch = g_nativeRepeatEpoch;
+            volatile uint32_t threshold = delay + (uint32_t)g_nativeRepeatInterval;
+            uint32_t elapsed = previous - epoch + g_nativeLastFrameTime;
+            g_nativeRepeatCounters[i] = elapsed;
+            if ((int32_t)elapsed >= (int32_t)threshold) {
+                volatile uint32_t interval = (uint32_t)g_nativeRepeatInterval;
+                g_nativeKeyboardPressEvents.bytes[i] = 1;
+                g_nativeRepeatCounters[i] = elapsed - interval;
+            }
+        }
     }
+
+    keyboard = g_nativeKeyboardDevice;
+    result = keyboard->lpVtbl->GetDeviceData(keyboard, sizeof(DIDEVICEOBJECTDATA),
+        (DIDEVICEOBJECTDATA *)batch.records, (LPDWORD)&batch.count, 0);
+    if (result == (HRESULT)0x8007001e) {
+        /* Input lost. Even a successful reacquisition leaves the epoch alone. */
+        g_nativeKeyboardAcquired = 0;
+        keyboard = g_nativeKeyboardDevice;
+        if (keyboard->lpVtbl->Acquire(keyboard) >= 0)
+            g_nativeKeyboardAcquired = 1;
+        return;
+    }
+
+    if (result == 0 || result == 1) {
+        for (i = 0; i < (int32_t)batch.count; ++i) {
+            volatile DIDEVICEOBJECTDATA *record = &batch.records[i];
+            uint32_t key = record->dwOfs & 0xffu;
+            if (record->dwData & 0x80u) {
+                g_nativeKeyboardHeld.bytes[key] = 1;
+                if (!g_nativeKeyboardPressLatch[key]) {
+                    g_nativeKeyboardPressEdges[key] = 1;
+                    g_nativeKeyboardPressLatch[key] = 1;
+                }
+                if (!g_nativeRepeatCounters[key])
+                    g_nativeKeyboardPressEvents.bytes[key] = 1;
+                Input_DispatchKeyNative(1, key);
+                /* Dispatch can change the record before character lookup. */
+                Input_QueueCharacterNative(1, record->dwOfs & 0xffu);
+            } else {
+                g_nativeKeyboardHeld.bytes[key] = 0;
+                g_nativeKeyboardPressEdges[key] = 0;
+                g_nativeKeyboardPressLatch[key] = 0;
+                g_nativeKeyboardPressEvents.bytes[key] = 0;
+                g_nativeRepeatCounters[key] = 0;
+                Input_DispatchKeyNative(0, key);
+            }
+        }
+    }
+    g_nativeRepeatEpoch = g_nativeLastFrameTime;
 }
 
 /* @original Input_TimerCallbackNative (IGN_WIN.EXE @ 0x00456160, inferred input.c)
@@ -603,192 +417,24 @@ void __stdcall Input_TimerCallbackNative(unsigned int timer_id, unsigned int mes
 
 extern volatile uint32_t g_nativeInputPeriod; /* VA0x0050E67C, loader-zero .data tail */
 
-/* Checked timed-call view; no backing. Same local area, three caller slots. */
-typedef struct NativeInputTimedInitializationFrame {
-    DWORD saved_edi;
-    DIPROPDWORD property;
-    GUID keyboard_guid;
-    void *return_address;
-    uint32_t period;
-    int32_t repeat_delay;
-    int32_t repeat_interval;
-} NativeInputTimedInitializationFrame;
-typedef char native_timed_init_frame_size[(sizeof(NativeInputTimedInitializationFrame)==56)?1:-1];
-typedef char native_timed_init_frame_property[(offsetof(NativeInputTimedInitializationFrame,property)==4)?1:-1];
-typedef char native_timed_init_frame_guid[(offsetof(NativeInputTimedInitializationFrame,keyboard_guid)==24)?1:-1];
-typedef char native_timed_init_frame_return[(offsetof(NativeInputTimedInitializationFrame,return_address)==40)?1:-1];
-typedef char native_timed_init_frame_arguments[(offsetof(NativeInputTimedInitializationFrame,period)==44 && offsetof(NativeInputTimedInitializationFrame,repeat_delay)==48 && offsetof(NativeInputTimedInitializationFrame,repeat_interval)==52)?1:-1];
+/* @original Input_InitTimedNative (IGN_WIN.EXE @ 0x00455C60, inferred input.c) */
+int Input_InitTimedNative(uint32_t period, int32_t repeat_delay, int32_t repeat_interval)
+{
+    volatile uint32_t now;
+    UINT timer;
 
-/* @original Input_InitTimedNative (IGN_WIN.EXE @ 0x00455C60, inferred input.c)
- * @fidelity EXACT */
-/* Preserve API/fault order and timer publication, including failed timer's
- * active flag. See windows_input_timed_initialization_matching.md. */
-__declspec(naked)
-int Input_InitTimedNative(uint32_t period, int32_t repeat_delay, int32_t repeat_interval) {
-    enum {
-        INIT_AREA = sizeof(DIPROPDWORD) + sizeof(GUID),
-        INIT_GUID = offsetof(NativeInputTimedInitializationFrame, keyboard_guid),
-        INIT_PROPERTY = offsetof(NativeInputTimedInitializationFrame, property),
-        INIT_PROP_SIZE = INIT_PROPERTY + offsetof(DIPROPDWORD, diph) + offsetof(DIPROPHEADER, dwSize),
-        INIT_PROP_HEADER = INIT_PROPERTY + offsetof(DIPROPDWORD, diph) + offsetof(DIPROPHEADER, dwHeaderSize),
-        INIT_PROP_OBJECT = INIT_PROPERTY + offsetof(DIPROPDWORD, diph) + offsetof(DIPROPHEADER, dwObj),
-        INIT_PROP_HOW = INIT_PROPERTY + offsetof(DIPROPDWORD, diph) + offsetof(DIPROPHEADER, dwHow),
-        INIT_PROP_DATA = INIT_PROPERTY + offsetof(DIPROPDWORD, dwData),
-        INIT_PERIOD = offsetof(NativeInputTimedInitializationFrame, period),
-        INIT_DELAY = offsetof(NativeInputTimedInitializationFrame, repeat_delay),
-        INIT_INTERVAL = offsetof(NativeInputTimedInitializationFrame, repeat_interval),
-        INIT_GUID_WORD = sizeof(DWORD),
-        INIT_PROPERTY_BYTES = sizeof(DIPROPDWORD),
-        INIT_HEADER_BYTES = sizeof(DIPROPHEADER),
-        INIT_CREATE_DEVICE = offsetof(IDirectInputAVtbl, CreateDevice),
-        INIT_FORMAT = offsetof(IDirectInputDeviceAVtbl, SetDataFormat),
-        INIT_COOPERATIVE = offsetof(IDirectInputDeviceAVtbl, SetCooperativeLevel),
-        INIT_SET_PROPERTY = offsetof(IDirectInputDeviceAVtbl, SetProperty),
-        INIT_ACQUIRE = offsetof(IDirectInputDeviceAVtbl, Acquire),
-        INIT_CHARACTER_WORDS = sizeof(g_nativeCharacterQueue.words) / sizeof(DWORD),
-        INIT_KEYBOARD_WORDS = sizeof(g_nativeKeyboardHeld.words) / sizeof(DWORD),
-        INIT_KEYBOARD_BYTES = sizeof(g_nativeKeyboardPressEdges)
-    };
-    __asm {
-        mov eax, dword ptr g_nativeKeyboardDeviceGuid
-        sub esp, INIT_AREA
-        mov ecx, offset g_nativeKeyboardDeviceGuid
-        push edi
-        lea edx, [esp+INIT_GUID]
-        mov [edx], eax
-        mov eax, [ecx+INIT_GUID_WORD]
-        mov dword ptr [esp+INIT_PROP_SIZE], INIT_PROPERTY_BYTES
-        mov dword ptr [esp+INIT_PROP_HEADER], INIT_HEADER_BYTES
-        mov [edx+INIT_GUID_WORD], eax
-        mov eax, [ecx+INIT_GUID_WORD*2]
-        mov ecx, [ecx+INIT_GUID_WORD*3]
-        mov [edx+INIT_GUID_WORD*2], eax
-        xor eax, eax
-        mov [edx+INIT_GUID_WORD*3], ecx
-        push eax
-        mov edx, g_nativeWindowInstance
-        mov [esp+INIT_PROP_OBJECT+4], eax
-        push offset g_nativeDirectInput
-        mov [esp+INIT_PROP_HOW+8], eax
-        push 300h
-        mov dword ptr [esp+INIT_PROP_DATA+12], 32
-        push edx
-        call DirectInputCreateA
-        test eax, eax
-        je input_timed_created
-        xor eax, eax
-        pop edi
-        add esp, INIT_AREA
-        ret
-input_timed_created:
-        lea eax, [esp+INIT_GUID]
-        push 0
-        push offset g_nativeKeyboardDevice
-        mov ecx, g_nativeDirectInput
-        push eax
-        push ecx
-        mov eax, [ecx]
-        call dword ptr [eax+INIT_CREATE_DEVICE]
-        test eax, eax
-        je input_timed_device
-        xor eax, eax
-        pop edi
-        add esp, INIT_AREA
-        ret
-input_timed_device:
-        push offset g_nativeKeyboardFormat
-        mov eax, g_nativeKeyboardDevice
-        push eax
-        mov eax, [eax]
-        call dword ptr [eax+INIT_FORMAT]
-        test eax, eax
-        je input_timed_format
-        xor eax, eax
-        pop edi
-        add esp, INIT_AREA
-        ret
-input_timed_format:
-        push 6
-        mov eax, g_nativeWindow
-        push eax
-        mov ecx, g_nativeKeyboardDevice
-        push ecx
-        mov eax, [ecx]
-        call dword ptr [eax+INIT_COOPERATIVE]
-        test eax, eax
-        je input_timed_cooperative
-        xor eax, eax
-        pop edi
-        add esp, INIT_AREA
-        ret
-input_timed_cooperative:
-        lea eax, [esp+INIT_PROPERTY]
-        mov ecx, g_nativeKeyboardDevice
-        push eax
-        push 1
-        push ecx
-        mov eax, [ecx]
-        call dword ptr [eax+INIT_SET_PROPERTY]
-        test eax, eax
-        je input_timed_property
-        xor eax, eax
-        pop edi
-        add esp, INIT_AREA
-        ret
-input_timed_property:
-        mov eax, g_nativeKeyboardDevice
-        push eax
-        mov eax, [eax]
-        call dword ptr [eax+INIT_ACQUIRE]
-        mov g_nativeKeyboardAcquired, 1
-        test eax, eax
-        jge input_timed_acquired
-        mov g_nativeKeyboardAcquired, 0
-input_timed_acquired:
-        mov edi, offset g_nativeCharacterQueue
-        mov eax, -1
-        mov ecx, INIT_CHARACTER_WORDS
-        xor edx, edx
-        mov g_nativeCharacterQueueCursor, offset g_nativeCharacterQueue
-        rep stosd
-        mov edi, offset g_nativeKeyboardPressEvents
-        xor eax, eax
-        mov ecx, INIT_KEYBOARD_WORDS
-        mov byte ptr g_nativeCharacterQueueEnd, dl
-        rep stosd
-        mov edi, offset g_nativeKeyboardHeld
-        mov ecx, INIT_KEYBOARD_WORDS
-        rep stosd
-input_timed_key:
-        mov byte ptr g_nativeKeyboardPressEdges[edx], al
-        mov dword ptr g_nativeRepeatCounters[edx*4], eax
-        mov byte ptr g_nativeKeyboardPressLatch[edx], al
-        inc edx
-        cmp edx, INIT_KEYBOARD_BYTES
-        jl input_timed_key
-        mov eax, [esp+INIT_DELAY]
-        mov ecx, [esp+INIT_INTERVAL]
-        mov edx, g_nativeLastFrameTime
-        mov g_nativeRepeatDelay, eax
-        mov eax, [esp+INIT_PERIOD]
-        push TIME_PERIODIC
-        push 0
-        mov g_nativeRepeatInterval, ecx
-        push offset Input_TimerCallbackNative
-        mov g_nativeInputPeriod, eax
-        push eax
-        mov g_nativeRepeatEpoch, edx
-        mov g_nativeInputTimerActive, 1
-        push eax
-        call dword ptr [timeSetEvent]
-        pop edi
-        mov g_nativeInputTimerId, eax
-        cmp eax, 1
-        sbb eax, eax
-        add esp, INIT_AREA
-        inc eax
-        ret
-    }
+    if (!Input_OpenKeyboard())
+        return 0;
+    now = g_nativeLastFrameTime;
+    g_nativeRepeatDelay = repeat_delay;
+    g_nativeRepeatInterval = repeat_interval;
+    g_nativeInputPeriod = period;
+    g_nativeRepeatEpoch = now;
+    /* Even a failed timer request leaves the timed mode selected. */
+    g_nativeInputTimerActive = 1;
+    timer = timeSetEvent(period, period, Input_TimerCallbackNative, 0, TIME_PERIODIC);
+    g_nativeInputTimerId = timer;
+    return timer != 0;
 }
 
 /* @original Input_ShutdownNativeEntry (IGN_WIN.EXE @ 0x00455EA0, inferred input.c)
@@ -798,31 +444,19 @@ int Input_ShutdownNativeEntry(void) {
     return 1;
 }
 
-/* @original Input_ReinitializeNative (IGN_WIN.EXE @ 0x00455EB0, inferred input.c)
- * @fidelity EXACT */
-__declspec(naked)
-int Input_ReinitializeNative(void) {
-    /* Native load/CMP/PUSH order and EDX period preserve partial-fault state;
-     * see windows_input_timed.md for the complete-unit C trials. */
-    __asm {
-        mov eax, dword ptr [g_nativeRepeatInterval]
-        mov ecx, dword ptr [g_nativeRepeatDelay]
-        cmp dword ptr [g_nativeInputTimerActive], 0
-        push eax
-        push ecx
-        je ordinary_init
-        mov edx, dword ptr [g_nativeInputPeriod]
-        push edx
-        call Input_InitTimedNative
-        add esp, 12
-        mov eax, 1
-        ret
-ordinary_init:
-        call Input_InitNative
-        add esp, 8
-        mov eax, 1
-        ret
-    }
+/* @original Input_ReinitializeNative (IGN_WIN.EXE @ 0x00455EB0, inferred input.c) */
+int Input_ReinitializeNative(void)
+{
+    volatile int32_t interval = g_nativeRepeatInterval;
+    volatile int32_t delay = g_nativeRepeatDelay;
+
+    if (g_nativeInputTimerActive)
+        Input_InitTimedNative(g_nativeInputPeriod, delay, interval);
+    else
+        Input_InitNative(delay, interval);
+
+    /* Display switching proceeds even when keyboard setup fails. */
+    return 1;
 }
 
 /* @original Input_ReadHeldNative (IGN_WIN.EXE @ 0x00456070, inferred input.c)
@@ -1324,61 +958,22 @@ extern void __cdecl sub_00442030(uint32_t first, uint32_t second,
     int32_t third, int32_t fourth);
 extern uint8_t * volatile g_pGamePlayers;
 
-/* Native dispatch frame and the sole observed player field. The12-byte
- * prefix is a view, not an allocation extent; original record stride is76. */
-typedef struct InputTickPlayerPrefix {
-    uint8_t opaque[8];
-    int32_t device;
-} InputTickPlayerPrefix;
-typedef struct InputTickFrame {
-    uint32_t saved_ebx;
-    void *return_address;
-} InputTickFrame;
-enum {
-    IT_DEVICE=offsetof(InputTickPlayerPrefix,device),IT_WORD=sizeof(uint32_t),
-    IT_CONTROL_ARGUMENT_BYTES=4*sizeof(int32_t)
-};
-typedef char InputTickNativeLayout[(sizeof(InputTickPlayerPrefix)==12 && IT_DEVICE==8 &&
-    sizeof(InputTickFrame)==8 && offsetof(InputTickFrame,saved_ebx)==0 &&
-    offsetof(InputTickFrame,return_address)==4 && IT_WORD==4 && sizeof(void *)==4 &&
-    (1+2*(1+8))*IT_WORD==76 && IT_CONTROL_ARGUMENT_BYTES==16) ? 1 : -1];
-
-/* @original sub_00420E60 (IGN_WIN.EXE @ 0x00420E60, original source unknown)
- * @fidelity EXACT
- * Native EBX save, ordered globals/player read and call/return exception after
- * complete-owner C trials; see windows_input_tick_dispatch_schedule.md.
- * No padding, instruction arrays, new backing or address correspondences.
- */
-__declspec(naked)
+/* @original sub_00420E60 (IGN_WIN.EXE @ 0x00420E60) */
 void sub_00420E60(void)
 {
-    __asm {
-        push ebx
-        mov eax, dword ptr [g_racePaused]
-        test eax, eax
-        jne input_tick_paused
-        mov ecx, dword ptr [g_ActiveVehicleIndex]
-        mov eax, dword ptr [g_pGamePlayers]
-        lea edx, [ecx+ecx*8]
-        lea ecx, [ecx+edx*2]
-        mov ebx, dword ptr [eax+ecx*IT_WORD+IT_DEVICE]
-        test ebx, ebx
-        jle input_tick_keyboard
-        call sub_00441390
-input_tick_keyboard:
-        call sub_00421BC0
-        pop ebx
-        ret
-input_tick_paused:
-        push 0
-        push 0
-        push 0
-        push 0
-        call sub_00442030
-        add esp, IT_CONTROL_ARGUMENT_BYTES
-        pop ebx
-        ret
+    volatile uint32_t offset;
+    volatile int32_t *device;
+
+    if (g_racePaused) {
+        sub_00442030(0, 0, 0, 0);
+        return;
     }
+
+    offset = (uint32_t)g_ActiveVehicleIndex * 76u;
+    device = (volatile int32_t *)((uintptr_t)g_pGamePlayers + offset + 8u);
+    if (*device > 0)
+        sub_00441390();
+    sub_00421BC0();
 }
 
 #include "input_vehicle_controls.h"

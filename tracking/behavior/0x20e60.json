@@ -1,0 +1,40 @@
+{
+  "rva": 134752,
+  "symbol": "sub_00420E60",
+  "owner": "decomp/src/input.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "input-race-dispatch-v1",
+  "scope": "Compare paused control arguments, live index and player accesses, wrapped 76-byte addressing, signed device tests, joystick then keyboard order and missing player fault. Pass one for the first paused control. Check the linked dispatcher site and run the real paused sink up to the missing racer position.",
+  "assumptions": [
+    "Pinned VC4.2 x86 cdecl with 32-bit little-endian pointers and clear direction flag.",
+    "The native test intentionally stops at a read of offset 0x27c from a null racer. The comparison models the control, joystick and keyboard boundaries."
+  ],
+  "exclusions": [
+    "Subsequent vehicle motion, joystick hardware and calibration, private exception frames and malformed pointer recovery."
+  ],
+  "fixtures": {
+    "tests/keyboard/run_tick.py": "9f6511b1cf484fe58eefb0997c7eaf733096fdddf5cc83b3033501780362b100",
+    "tests/keyboard/keyboard.py": "70921406c218937e614e5c460eabfd6c2851d29b5e17ad6905be785a686ae537",
+    "tests/keyboard/caller.c": "cfd2e1aa24549e1ae86f5f890927bd945f8056c21ff3917dfa5551d3fac06360",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
+  },
+  "review": {
+    "commit": "b3339a63c9a36e2414b0d788cc36034d7e3fb78d",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-keyboard-setup/reviewed",
+    "result": "build/input-race-dispatch-contract/60d1fff4ae304c75865b1ecfcb98ec47/result.json",
+    "result_sha256": "6565527d260a514f9c7c16cc96d2974b49fbba75efe1f27ec6a5dd791939734d",
+    "owner_sha256": "f1715c04b1902f9a4aff4e7ff2e66bdfcdb0eda5f0ed9ea5e52d3ed58950191d",
+    "link_report_sha256": "0b66e276e10122fb9431be966f8de3c2489fa0a7118ff867ca55ce6b2b5d6e78",
+    "cases_sha256": "a4dbb503d939ba9820a77bfd30169e8e6a130975889a9c7b5bb8a606bda299f0",
+    "cases": 39,
+    "mutation_detections": 3,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 43
+    }
+  }
+}

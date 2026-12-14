@@ -1,5 +1,7 @@
 # Timed native input and state consumers (2026-10-12)
 
+See [the C port and behavioral checks](../ports/keyboard.md) for current evidence.
+
 Current reconstruction placement: `decomp/src/input.c` with `decomp/include/input.h`.
 See [the module migration](windows_input_module.md). Earlier `geputget.c` references
 below describe the historical feature layout; original source filenames remain unknown.

@@ -30,6 +30,36 @@ class Contract:
 
 # A review selects a known contract. Only the registry supplies executable paths.
 CONTRACTS = {
+    'input-buffered-poll-v1': Contract(
+        0x55EF0, '_Input_PollNative', 'tests/keyboard/run_poll.py',
+        ('tests/keyboard/keyboard.py', 'tests/keyboard/caller.c',
+         'tests/table_init/contract.py',
+         'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/input-buffered-poll-contract'), 41),
+    'input-reinitialize-v1': Contract(
+        0x55EB0, '_Input_ReinitializeNative', 'tests/keyboard/run_reinit.py',
+        ('tests/keyboard/keyboard.py', 'tests/keyboard/caller.c',
+         'tests/table_init/contract.py',
+         'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/input-reinitialize-contract'), 42),
+    'input-race-dispatch-v1': Contract(
+        0x20E60, '_sub_00420E60', 'tests/keyboard/run_tick.py',
+        ('tests/keyboard/keyboard.py', 'tests/keyboard/caller.c',
+         'tests/table_init/contract.py',
+         'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/input-race-dispatch-contract'), 43),
+    'input-keyboard-init-v1': Contract(
+        0x55AC0, '_Input_InitNative', 'tests/keyboard/run_init.py',
+        ('tests/keyboard/device.py', 'tests/keyboard/caller.c',
+         'tests/table_init/contract.py',
+         'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/input-keyboard-init-contract'), 50),
+    'input-keyboard-timed-v1': Contract(
+        0x55C60, '_Input_InitTimedNative', 'tests/keyboard/run_timed.py',
+        ('tests/keyboard/device.py', 'tests/keyboard/caller.c',
+         'tests/table_init/contract.py',
+         'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/input-keyboard-timed-contract'), 52),
     'race-load-stage3-v1': Contract(
         0x18C40, '_Race_LoadStage3', 'tests/race_phase/run_stage.py',
         ('tests/race_phase/stage_cases.py', 'tests/race_phase/stage.c',

@@ -1,0 +1,40 @@
+{
+  "rva": 351328,
+  "symbol": "Input_InitTimedNative",
+  "owner": "decomp/src/input.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "input-keyboard-timed-v1",
+  "scope": "Check keyboard setup and errors, acquisition sign, interleaved clears, period and epoch publication, actual callback pointer, timer argument order, zero ID failure with active mode retained and a callback changing active state. Set the epoch to zero. Use real reinitialization to start and stop a native periodic timer.",
+  "assumptions": [
+    "Pinned VC4.2 x86 cdecl with 32-bit little-endian pointers and clear direction flag.",
+    "Controlled DirectInput and timer calls in the comparison. The native window requests a long period and tears down the timer before exercising the callback separately."
+  ],
+  "exclusions": [
+    "Actual multimedia scheduling, asynchronous shutdown races, repeated setup without teardown, physical focus and arbitrary invalid interfaces."
+  ],
+  "fixtures": {
+    "tests/keyboard/run_timed.py": "48add65ccbe747b6a01b149e77f78da668f97dc68879dea563065099a67c61ab",
+    "tests/keyboard/device.py": "be37330da389380f0878ca8b25682f7867c09cf18f53f590c2822d3911f9601e",
+    "tests/keyboard/caller.c": "cfd2e1aa24549e1ae86f5f890927bd945f8056c21ff3917dfa5551d3fac06360",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
+  },
+  "review": {
+    "commit": "b3339a63c9a36e2414b0d788cc36034d7e3fb78d",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-keyboard-setup/reviewed",
+    "result": "build/input-keyboard-timed-contract/5b37b60241954361844794fb633536ba/result.json",
+    "result_sha256": "72c2f01d378e1f22f0d78af303dbe32e8f29ce56fa850257fd4632e276f6fab2",
+    "owner_sha256": "f1715c04b1902f9a4aff4e7ff2e66bdfcdb0eda5f0ed9ea5e52d3ed58950191d",
+    "link_report_sha256": "0b66e276e10122fb9431be966f8de3c2489fa0a7118ff867ca55ce6b2b5d6e78",
+    "cases_sha256": "29c4dad24949cab42628cdf4003ecd78684c163a672259d3e1d1742ee6cba546",
+    "cases": 34,
+    "mutation_detections": 17,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 52
+    }
+  }
+}
