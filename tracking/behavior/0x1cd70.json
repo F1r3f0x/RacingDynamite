@@ -1,0 +1,41 @@
+{
+  "rva": 118128,
+  "symbol": "Race_InitSceneryObjects",
+  "owner": "decomp/src/race.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "race-scenery-create-v1",
+  "scope": "Compare all 200 slot arguments, particle clears, redirected descriptors and rechecks, wrapping charge, null and rejected constructions. Set particle type to one. Check the stage-three call and run both real constructors, skid setup and the weather path in a native pool. On the default race both first sampled 200 free slots and then 125 and 116 at adjacent updates around 400 and 420 ms. A coarse sample initially saw different counts across runs.",
+  "assumptions": [
+    "Pinned VC4.2 x86 cdecl with 32-bit little-endian pointers and clear direction flag.",
+    "The differential uses controlled children including returning fatal and exit handlers. Native setup provides 918 slots and one spatial cell for track four."
+  ],
+  "exclusions": [
+    "Real exit cleanup, allocation exhaustion, uncontrolled concurrent writes, mesh rendering and animation. Precise particle timing between sampled frames and all subsequent effect counts."
+  ],
+  "fixtures": {
+    "tests/race_setup/run_scenery.py": "a4de1ea3bec12e2efec5715eb68e01e800b6855ae1a44719a0a7fcffd3758a52",
+    "tests/race_setup/setup_cases.py": "0fd84667bfb3e95c5a60b4c7ac9b245805fdb1bce91927c8975d56cfea013633",
+    "tests/race_setup/caller.c": "6e184798bb5eaca85f1d0b8de30c210161de73f328487d6491ecd47aa5ee3c9b",
+    "tests/font_scan/contract.py": "cbf095437b152f8ff33f0a735545b43c35afc7266c56aa34692858ef423128f4",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
+  },
+  "review": {
+    "commit": "5a95ebeb66002c6821b0fb4cf21dfb6645dec8c2",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-race-setup/reviewed",
+    "result": "build/race-scenery-create-contract/6b9ae35eb22046569e51cfbd7cb6bb42/result.json",
+    "result_sha256": "0ae0c1b68b783f98ea46888b65e96368ed4bd3ca5202dfe7b6cdd12b0bf9b513",
+    "owner_sha256": "7252d7480e8dec3d29ff9b06837cd48733ea20d545121890d2b466a77c936d6a",
+    "link_report_sha256": "86befc933796afce1e47183769d404c3e8d5b962de25718a65e8f22cbb2301c7",
+    "cases_sha256": "ee5fdf2b7de076e8f22999cbbfb96980380862ade9d605ff7c7fe9b5efa9a3c8",
+    "cases": 7,
+    "mutation_detections": 7,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 42
+    }
+  }
+}

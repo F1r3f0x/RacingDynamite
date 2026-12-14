@@ -1,0 +1,41 @@
+{
+  "rva": 129264,
+  "symbol": "Race_ResetRacerTiming",
+  "owner": "decomp/src/race.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "race-timing-reset-v1",
+  "scope": "Check signed counts, all seven tracks, unaligned high-first reads and writes, repeated racer pointer loads, changed track and count, partial writes and timestamp publication. Substitute the low saved word for the high one. Check both loaded racers and the zero-count timestamp natively. The default race exercised stage three and published the two saved words for track zero.",
+  "assumptions": [
+    "Pinned VC4.2 x86 cdecl with 32-bit little-endian pointers and clear direction flag.",
+    "The native fixture invokes the helper directly with one saved record and verifies the stage-three call in the linked image. The comparison models faults through the first failing access."
+  ],
+  "exclusions": [
+    "Unbounded counts, arbitrary aliases, exception recovery, decoding large malformed files and subsequent timing or score calculations."
+  ],
+  "fixtures": {
+    "tests/race_setup/run_timing.py": "faec87d6bdf7d4db048f30bea07cebfbcf5ba385977ac613d6cc67f252a9f576",
+    "tests/race_setup/setup_cases.py": "0fd84667bfb3e95c5a60b4c7ac9b245805fdb1bce91927c8975d56cfea013633",
+    "tests/race_setup/caller.c": "6e184798bb5eaca85f1d0b8de30c210161de73f328487d6491ecd47aa5ee3c9b",
+    "tests/font_scan/contract.py": "cbf095437b152f8ff33f0a735545b43c35afc7266c56aa34692858ef423128f4",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
+  },
+  "review": {
+    "commit": "5a95ebeb66002c6821b0fb4cf21dfb6645dec8c2",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-race-setup/reviewed",
+    "result": "build/race-timing-reset-contract/206214c39d704f6d85b457c77193aafe/result.json",
+    "result_sha256": "dc59cc94cfdaab820a55e8b3376bb56d1b003c8ba99ebea68141dfe5c7f8dc09",
+    "owner_sha256": "7252d7480e8dec3d29ff9b06837cd48733ea20d545121890d2b466a77c936d6a",
+    "link_report_sha256": "86befc933796afce1e47183769d404c3e8d5b962de25718a65e8f22cbb2301c7",
+    "cases_sha256": "159e14361d66fe7f0e064ff62640b499801b9e92bebc2738cf00d86908ce6390",
+    "cases": 43,
+    "mutation_detections": 28,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 44
+    }
+  }
+}

@@ -1,4 +1,3 @@
-#include "crt_float_to_integer.h"
 /* Original Windows weather initialization; original source filename unknown. */
 #include "weather_init.h"
 #include "race.h"
@@ -43,253 +42,103 @@ typedef char WeatherTextOpaque[(offsetof(WeatherErrorText,opaque_zero)==81 && si
 typedef char WeatherPositions[(WEATHER_X==4 && WEATHER_Y==8 && WEATHER_Z==12) ? 1 : -1];
 typedef char WeatherParameters[(WEATHER_PX==16 && WEATHER_PY==20 && WEATHER_PZ==24) ? 1 : -1];
 
-/* @original sub_0041CEA0 (IGN_WIN.EXE @ 0x0041CEA0, original source unknown)
- * @fidelity EXACT
- * Native ordered schedule; see windows_race_setup_native_matching.md.
- */
-__declspec(naked)
+/* @original sub_0041CEA0 (IGN_WIN.EXE @ 0x0041CEA0) */
 void sub_0041CEA0(void)
 {
-    __asm {
-        push ebx
-        xor eax, eax
-        push esi
-        mov ecx, dword ptr [g_CurrentTrackIndex]
-        push edi
-        mov dword ptr [g_weatherTick563CF4], eax
-        push ebp
-        mov dword ptr [g_WeatherType], eax
-        cmp ecx, eax
-        jne short weather_select_type2
-        mov dword ptr [g_WeatherType], 1
-weather_select_type2:
-        mov eax, dword ptr [g_CurrentTrackIndex]
-        cmp eax, 4
-        jne short weather_select_type3
-        mov dword ptr [g_WeatherType], 2
-weather_select_type3:
-        mov eax, dword ptr [g_CurrentTrackIndex]
-        cmp eax, 1
-        jne short weather_test_meshes
-        mov dword ptr [g_WeatherType], 3
-weather_test_meshes:
-        mov eax, dword ptr [g_WeatherType]
-        cmp eax, 1
-        je short weather_allocate_meshes
-        cmp eax, 2
-        jne weather_test_sound
-weather_allocate_meshes:
-        push 0x9c40
-        mov eax, dword ptr [g_variable55307C]
-        push eax
-        call Mem_Calloc
-        add esp, 8
-        mov dword ptr [g_pRainMesh_P2], eax
-        mov eax, dword ptr [g_variable55307C]
-        nop
-        push 0x9c40
-        push eax
-        call Mem_Calloc
-        add esp, 8
-        xor ecx, ecx
-        mov edx, dword ptr [g_WeatherViewportCount]
-        mov dword ptr [g_weatherMesh563C30], eax
-        cmp edx, ecx
-        jle short weather_allocate_descriptors
-        xor edx, edx
-weather_clear_mesh:
-        test ecx, ecx
-        jne short weather_other_mesh
-        mov eax, dword ptr [g_pRainMesh_P2]
-        jmp short weather_mesh_zero
-weather_other_mesh:
-        mov eax, dword ptr [g_weatherMesh563C30]
-weather_mesh_zero:
-        inc ecx
-        mov dword ptr [eax], edx
-        mov dword ptr [eax + 4], edx
-        mov eax, dword ptr [g_WeatherViewportCount]
-        cmp eax, ecx
-        jg short weather_clear_mesh
-weather_allocate_descriptors:
-        mov eax, dword ptr [g_WeatherViewportCount]
-        mov ecx, dword ptr [g_variable55307C]
-        lea eax, [eax + eax*8]
-        shl eax, 5
-        push eax
-        push ecx
-        call Mem_Calloc
-        add esp, 8
-        mov ecx, dword ptr [g_WeatherViewportCount]
-        mov edx, dword ptr [g_variable494980]
-        mov dword ptr [g_weatherDescriptors553030], eax
-        lea eax, [ecx + ecx*8]
-        mov ebx, dword ptr [g_weatherDescriptors553030]
-        shl eax, 5
-        add edx, eax
-        test ebx, ebx
-        mov dword ptr [g_variable494980], edx
-        jne short weather_begin_viewports
-        call Mem_FatalOutOfMemory
-weather_begin_viewports:
-        xor ebx, ebx
-        mov eax, dword ptr [g_WeatherViewportCount]
-        cmp eax, ebx
-        jle weather_clear_runtime
-        xor edi, edi
-weather_begin_objects:
-        mov esi, 9
-        xor ebp, ebp
-weather_create_object:
-        test ebx, ebx
-        jne short weather_create_secondary
-        push ebp
-        mov eax, dword ptr [g_pRainMesh_P2]
-        push 0x3e8
-        push ebp
-        push 0xc8
-        push 2
-        push eax
-        mov eax, dword ptr [g_weatherDescriptors553030]
-        add eax, edi
-        push eax
-        call Lisa_CreateDynamicObject
-        add esp, 0x1c
-        cmp eax, -1
-        jne short weather_place_object
-        push offset g_weatherErrorText + WEATHER_TEXT_CREATE
-        jmp short weather_fatal_error
-weather_create_secondary:
-        cmp ebx, 1
-        jne short weather_unsupported_viewport
-        push ebp
-        mov eax, dword ptr [g_weatherMesh563C30]
-        push 0x3e8
-        push ebp
-        push 0xc8
-        push 2
-        push eax
-        mov eax, dword ptr [g_weatherDescriptors553030]
-        add eax, edi
-        push eax
-        call Lisa_CreateDynamicObject
-        add esp, 0x1c
-        cmp eax, -1
-        jne short weather_place_object
-        push offset g_weatherErrorText + WEATHER_TEXT_CREATE
-        jmp short weather_fatal_error
-weather_unsupported_viewport:
-        push offset g_weatherErrorText
-weather_fatal_error:
-        call Log_Printf
-        add esp, 4
-        push 1
-        call exit
-        add esp, 4
-weather_place_object:
-        mov eax, dword ptr [g_pGameRacerStates]
-        fld qword ptr [eax]
-        call _ftol
-        mov ecx, dword ptr [g_weatherDescriptors553030]
-        mov dword ptr [ecx + edi + WEATHER_X], eax
-        mov eax, dword ptr [g_pGameRacerStates]
-        fld qword ptr [eax + 8]
-        call _ftol
-        mov ecx, dword ptr [g_weatherDescriptors553030]
-        mov dword ptr [ecx + edi + WEATHER_Y], eax
-        mov edx, dword ptr [g_pGameRacerStates]
-        fld qword ptr [edx + 0x10]
-        call _ftol
-        mov ecx, dword ptr [g_weatherDescriptors553030]
-        mov dword ptr [ecx + edi + WEATHER_Z], eax
-        mov ecx, dword ptr [g_weatherDescriptors553030]
-        mov dword ptr [ecx + edi + WEATHER_PX], ebp
-        mov ecx, dword ptr [g_weatherDescriptors553030]
-        mov dword ptr [ecx + edi + WEATHER_PY], ebp
-        mov ecx, dword ptr [g_weatherDescriptors553030]
-        mov dword ptr [ecx + edi + WEATHER_PZ], ebp
-        mov eax, dword ptr [g_weatherDescriptors553030]
-        add eax, edi
-        add edi, WEATHER_OBJECT_BYTES
-        push eax
-        call Lisa_MoveDynamicObject
-        add esp, 4
-        dec esi
-        jne weather_create_object
-        inc ebx
-        mov eax, dword ptr [g_WeatherViewportCount]
-        cmp eax, ebx
-        jg weather_begin_objects
-weather_clear_runtime:
-        xor eax, eax
-        mov dword ptr [g_weatherWords563D28], eax
-        mov dword ptr [g_weatherWords563D28 + 0x4], eax
-        mov dword ptr [g_weatherWords563D38], eax
-        mov dword ptr [g_weatherWords563D38 + 0x4], eax
-        mov dword ptr [g_WeatherActive], eax
-        mov dword ptr [g_WeatherActive + 0x4], eax
-        mov dword ptr [g_weatherWords525E30], eax
-        mov dword ptr [g_weatherWords525E30 + 0x8], eax
-        mov dword ptr [g_weatherWords525E30 + 0x4], eax
-        mov dword ptr [g_weatherWords525E30 + 0xc], eax
-weather_test_sound:
-        mov eax, dword ptr [g_WeatherType]
-        cmp eax, 1
-        je short weather_begin_voices
-        cmp eax, 2
-        je short weather_begin_voices
-        cmp eax, 3
-        jne short weather_init_return
-weather_begin_voices:
-        xor edi, edi
-        mov eax, dword ptr [g_WeatherViewportCount]
-        cmp eax, edi
-        jle short weather_init_return
-        mov esi, offset g_weatherVoices525E50
-        mov ebx, 1
-        mov ebp, 3
-weather_voice_for_viewport:
-        mov eax, dword ptr [g_WeatherType]
-        cmp eax, ebx
-        jne short weather_type3_voice
-        push 0
-        push 0
-        push 0
-        push 0
-        push 0
-        push -1
-        push 0
-        push 0
-        push ebx
-        call Race_PlaySpatialSound
-        add esp, 0x24
-        mov dword ptr [esi], eax
-weather_type3_voice:
-        mov eax, dword ptr [g_WeatherType]
-        cmp eax, ebp
-        jne short weather_next_voice
-        push 0
-        push 0
-        push 0
-        push 0
-        push 0
-        push -1
-        push 2
-        push 0
-        push ebx
-        call Race_PlaySpatialSound
-        add esp, 0x24
-        mov dword ptr [esi], eax
-weather_next_voice:
-        add esi, 4
-        inc edi
-        cmp dword ptr [g_WeatherViewportCount], edi
-        jg short weather_voice_for_viewport
-weather_init_return:
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        ret
+    enum { OBJECTS_PER_VIEW = 9, VIEW_BYTES = OBJECTS_PER_VIEW * sizeof(LisaObjectDescriptor) };
+    volatile int32_t first_track = *(volatile int32_t *)&g_CurrentTrackIndex;
+    int32_t type, view;
+    uint32_t index = 0;
+    volatile int32_t *voice;
+
+    g_weatherTick563CF4 = 0;
+    g_WeatherType = 0;
+    if (first_track == 0)
+        g_WeatherType = 1;
+    if (*(volatile int32_t *)&g_CurrentTrackIndex == 4)
+        g_WeatherType = 2;
+    if (*(volatile int32_t *)&g_CurrentTrackIndex == 1)
+        g_WeatherType = 3;
+
+    type = g_WeatherType;
+    if (type == 1 || type == 2) {
+        int32_t *secondary;
+        volatile int32_t views;
+        volatile uint32_t requested, charge, total;
+        LisaObjectDescriptor *allocated;
+        volatile LisaObjectDescriptor *volatile published;
+
+        /* Both meshes are allocated even for one viewport. Only the
+         * descriptors contribute to the original allocation counter. */
+        g_pRainMesh_P2 = (int32_t *)Mem_Calloc(g_variable55307C, 40000u);
+        secondary = (int32_t *)Mem_Calloc(g_variable55307C, 40000u);
+        views = g_WeatherViewportCount;
+        g_weatherMesh563C30 = secondary;
+        for (view = 0; view < views; ++view) {
+            volatile int32_t *mesh = view ? g_weatherMesh563C30 : g_pRainMesh_P2;
+            mesh[0] = 0;
+            mesh[1] = 0;
+            views = g_WeatherViewportCount;
+        }
+        requested = (uint32_t)g_WeatherViewportCount * VIEW_BYTES;
+        allocated = (LisaObjectDescriptor *)Mem_Calloc(g_variable55307C, requested);
+        charge = (uint32_t)g_WeatherViewportCount * VIEW_BYTES;
+        total = (uint32_t)RACE_LIVE_ALLOCATION_BYTES;
+        g_weatherDescriptors553030 = allocated;
+        published = g_weatherDescriptors553030;
+        RACE_LIVE_ALLOCATION_BYTES = (int32_t)(total + charge);
+        if (!published)
+            Mem_FatalOutOfMemory();
+
+        for (view = 0; view < g_WeatherViewportCount; ++view) {
+            int32_t i;
+            for (i = 0; i < OBJECTS_PER_VIEW; ++i, ++index) {
+                volatile int32_t x, y, z;
+
+                if (view > 1) {
+                    Log_Printf(g_weatherErrorText.unsupported_cameras);
+                    exit(1);
+                } else {
+                    int32_t *volatile mesh = view ? g_weatherMesh563C30 : g_pRainMesh_P2;
+                    if (Lisa_CreateDynamicObject(g_weatherDescriptors553030 + index,
+                            (const LisaObjectMesh *)mesh, (void *)2, 200, 0, 1000, 0) == -1) {
+                        Log_Printf(g_weatherErrorText.create_failure);
+                        exit(1);
+                    }
+                }
+                /* Both viewports start from the first racer's position. */
+                x = (int32_t)(__int64)((volatile double *)g_pGameRacerStates)[0];
+                g_weatherDescriptors553030[index].position_x = x;
+                y = (int32_t)(__int64)((volatile double *)g_pGameRacerStates)[1];
+                g_weatherDescriptors553030[index].position_y = y;
+                z = (int32_t)(__int64)((volatile double *)g_pGameRacerStates)[2];
+                g_weatherDescriptors553030[index].position_z = z;
+                g_weatherDescriptors553030[index].parameter_x = 0;
+                g_weatherDescriptors553030[index].parameter_y = 0;
+                g_weatherDescriptors553030[index].parameter_z = 0;
+                Lisa_MoveDynamicObject(g_weatherDescriptors553030 + index);
+            }
+        }
+        g_weatherWords563D28[0] = 0;
+        g_weatherWords563D28[1] = 0;
+        g_weatherWords563D38[0] = 0;
+        g_weatherWords563D38[1] = 0;
+        g_WeatherActive[0] = 0;
+        g_WeatherActive[1] = 0;
+        g_weatherWords525E30[0] = 0;
+        g_weatherWords525E30[2] = 0;
+        g_weatherWords525E30[1] = 0;
+        g_weatherWords525E30[3] = 0;
+    }
+
+    type = g_WeatherType;
+    if (type == 1 || type == 2 || type == 3) {
+        voice = g_weatherVoices525E50;
+        for (view = 0; view < g_WeatherViewportCount; ++view, ++voice) {
+            if (g_WeatherType == 1)
+                *voice = Race_PlaySpatialSound(1, 0, 0, -1, 0, 0, 0, 0.0f, 0.0f);
+            if (g_WeatherType == 3)
+                *voice = Race_PlaySpatialSound(1, 0, 2, -1, 0, 0, 0, 0.0f, 0.0f);
+        }
     }
 }

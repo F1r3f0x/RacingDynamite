@@ -1,0 +1,41 @@
+{
+  "rva": 118432,
+  "symbol": "sub_0041CEA0",
+  "owner": "decomp/src/weather_init.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "race-weather-init-v1",
+  "scope": "Compare live track selection, two uncharged meshes, changing counts, allocation failure, all coordinates, two viewports, unsupported third camera, object rejection, type changes and sound requests. Lower object radius to 999. Run the actual scenery parent with 18 type-2 weather objects and check grid insertion. A separate default race exercised the one-view type-1 path through stage three.",
+  "assumptions": [
+    "Pinned VC4.2 x86 cdecl with 32-bit little-endian pointers and clear direction flag.",
+    "Pinned CRT conversion with masked x87 exceptions and an empty stack. Controlled constructors, sound, fatal and exit calls may return in the comparison. The native scene uses track index four with two views."
+  ],
+  "exclusions": [
+    "Actual sound playback, out-of-range camera storage, arbitrary memory corruption, fatal process cleanup, later weather animation and changes by other threads."
+  ],
+  "fixtures": {
+    "tests/race_setup/run_weather.py": "933fe967628a1361ad5ffdf65c90086d92197a0c6bcf9790fa9037935ef7db91",
+    "tests/race_setup/setup_cases.py": "0fd84667bfb3e95c5a60b4c7ac9b245805fdb1bce91927c8975d56cfea013633",
+    "tests/race_setup/caller.c": "6e184798bb5eaca85f1d0b8de30c210161de73f328487d6491ecd47aa5ee3c9b",
+    "tests/font_scan/contract.py": "cbf095437b152f8ff33f0a735545b43c35afc7266c56aa34692858ef423128f4",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
+  },
+  "review": {
+    "commit": "5a95ebeb66002c6821b0fb4cf21dfb6645dec8c2",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-race-setup/reviewed",
+    "result": "build/race-weather-init-contract/dd9943c65bbd4aef91bd9f3785ae8bba/result.json",
+    "result_sha256": "09fa045f81ac3a38abbac49f0771851264bda18fdd4a5955a81dbc4a8934093f",
+    "owner_sha256": "a73a46d90fdd8a9757d7915dec29f07f321647ddcf06f2883aa98ad5f0424f03",
+    "link_report_sha256": "86befc933796afce1e47183769d404c3e8d5b962de25718a65e8f22cbb2301c7",
+    "cases_sha256": "f469dd9befdd289e5cccfd6b920715cab89b31d0c9a6f3ab02928d0d6789effd",
+    "cases": 46,
+    "mutation_detections": 15,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 43
+    }
+  }
+}

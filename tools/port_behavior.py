@@ -30,6 +30,24 @@ class Contract:
 
 # A review selects a known contract. Only the registry supplies executable paths.
 CONTRACTS = {
+    'race-scenery-create-v1': Contract(
+        0x1CD70, '_Race_InitSceneryObjects', 'tests/race_setup/run_scenery.py',
+        ('tests/race_setup/setup_cases.py', 'tests/race_setup/caller.c',
+         'tests/font_scan/contract.py', 'tests/table_init/contract.py',
+         'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/race-scenery-create-contract'), 42),
+    'race-timing-reset-v1': Contract(
+        0x1F8F0, '_Race_ResetRacerTiming', 'tests/race_setup/run_timing.py',
+        ('tests/race_setup/setup_cases.py', 'tests/race_setup/caller.c',
+         'tests/font_scan/contract.py', 'tests/table_init/contract.py',
+         'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/race-timing-reset-contract'), 44),
+    'race-weather-init-v1': Contract(
+        0x1CEA0, '_sub_0041CEA0', 'tests/race_setup/run_weather.py',
+        ('tests/race_setup/setup_cases.py', 'tests/race_setup/caller.c',
+         'tests/font_scan/contract.py', 'tests/table_init/contract.py',
+         'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/race-weather-init-contract'), 43),
     'race-stage-progress-v1': Contract(
         0x18A60, '_Race_DrawLoadingProgress', 'tests/race_loading/run_progress.py',
         ('tests/race_loading/progress.py', 'tests/race_loading/progress.c',

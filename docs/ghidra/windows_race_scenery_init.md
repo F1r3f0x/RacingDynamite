@@ -16,8 +16,8 @@ counter and invokes the fatal handler on allocation failure. It then creates
 `0x320`-byte mesh record at VA `0x00528800`, and passes
 `(void *)1, 0, 0, 0xffffffff, 0`. A child return of -1 logs the exact Windows error
 text and exits with status 1. After each successful child call the pointer is
-reloaded and checked for NULL. After all 200 objects the root calls the still
-unreconstructed VA `0x0041CEA0` helper.
+reloaded and checked for NULL. After all 200 objects the root calls
+[weather initialization](windows_race_setup_native_matching.md#weather-in-the-c-port).
 
 The 200 geometry records end at VA `0x0054F900`, the existing track-COL pointer;
 the 200 particle records end at `0x005DFE60`. `SceneryParticle` was previously
@@ -26,6 +26,24 @@ The shared type now has one backing in the race module. Only its 100-byte stride
 and first DWORD reset are established here; other legacy field meanings are not
 promoted as Windows evidence. The geometry record retains an existing Lisa mesh
 prefix with an opaque tail. Out-of-range adjacency and aliases are not certified.
+
+## C port evidence
+
+[The comparison](../../tests/race_setup/setup_cases.py) changes the pool
+during skid setup, redirects the descriptor base during construction and
+clears it during a later call. A null result from the allocator is published
+and charged before the fatal call. If the controlled fatal handler returns
+and leaves the pointer null, the constructor still receives the slot offset.
+The loop checks the base again after each call. The controlled exit also
+returns so the test can observe the rest of the loop. Real process recovery
+is outside this test.
+
+[The native check](../../tests/race_setup/caller.c) uses a real pool, 700
+skid objects, 200 scenery objects and two groups of nine weather objects.
+It checks that the first word of every particle is zero and that the next
+word keeps its sentinel. It covers one track and a single grid cell.
+
+## Earlier component checks
 
 Eight original/C component cases model the skid, allocator, Lisa, logging,
 exit and final-helper boundaries. They cover all 200 calls and clear-before-call

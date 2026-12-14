@@ -3509,64 +3509,32 @@ extern SceneryParticle g_SceneryParticles[200]; /* VA 0x005DB040 */
 extern RaceSceneryGeometryRecord g_sceneryGeometryRecords[200]; /* VA 0x00528800 */
 extern LisaObjectDescriptor * volatile g_pSceneryObjectDescriptors; /* VA 0x0054F994 */
 
-/*
- * @original Race_InitSceneryObjects (IGN_WIN.EXE @ 0x0041CD70, original source unknown)
- * @fidelity EXACT
- */
+/* @original Race_InitSceneryObjects (IGN_WIN.EXE @ 0x0041CD70) */
 void Race_InitSceneryObjects(void)
 {
-    enum {
-        DESCRIPTOR_STRIDE = sizeof(LisaObjectDescriptor),
-        GEOMETRY_STRIDE = sizeof(RaceSceneryGeometryRecord),
-        PARTICLE_STRIDE = sizeof(SceneryParticle),
-        PARTICLE_BYTES = sizeof(g_SceneryParticles)
-    };
+    enum { COUNT = sizeof(g_SceneryParticles) / sizeof(SceneryParticle),
+           BYTES = COUNT * sizeof(LisaObjectDescriptor) };
     LisaObjectDescriptor *descriptors;
+    uint32_t i;
+
     Race_InitSkidObjects();
-    descriptors = (LisaObjectDescriptor *)Mem_Calloc(g_variable55307C, 0x1900u);
+    descriptors = (LisaObjectDescriptor *)Mem_Calloc(g_variable55307C, BYTES);
     g_pSceneryObjectDescriptors = descriptors;
-    __asm { add dword ptr [g_variable494980], 0x1900 }
-    if (descriptors == NULL) {
+    RACE_LIVE_ALLOCATION_BYTES = (int32_t)((uint32_t)RACE_LIVE_ALLOCATION_BYTES + BYTES);
+    if (!descriptors)
         Mem_FatalOutOfMemory();
-    }
-    /* VC4.2 hoists zero into EBP in the C loop. Preserve the three native
-     * cursors and the particle store between the argument pushes. */
-    __asm {
-        xor ebx, ebx
-        mov edi, offset g_sceneryGeometryRecords
-        mov esi, offset g_SceneryParticles
-    scenery_next_descriptor:
-        push 0
-        mov eax, g_pSceneryObjectDescriptors
-        push -1
-        add eax, ebx
-        push 0
-        mov dword ptr [esi], 0
-        push 0
-        push 1
-        push edi
-        push eax
-        call Lisa_CreateDynamicObject
-        add esp, 28
-        cmp eax, -1
-        jne scenery_check_array
-        push offset g_sceneWorldError
-        call Log_Printf
-        add esp, 4
-        push 1
-        call exit
-        add esp, 4
-    scenery_check_array:
-        mov eax, g_pSceneryObjectDescriptors
-        test eax, eax
-        jne scenery_advance
-        call Mem_FatalOutOfMemory
-    scenery_advance:
-        add ebx, DESCRIPTOR_STRIDE
-        add edi, GEOMETRY_STRIDE
-        add esi, PARTICLE_STRIDE
-        cmp esi, offset g_SceneryParticles + PARTICLE_BYTES
-        jb scenery_next_descriptor
+
+    for (i = 0; i < COUNT; ++i) {
+        LisaObjectDescriptor *volatile slot = g_pSceneryObjectDescriptors + i;
+        g_SceneryParticles[i].type = 0;
+        if (Lisa_CreateDynamicObject(slot, &g_sceneryGeometryRecords[i].mesh,
+                                     (void *)1, 0, 0, 0xffffffffu, 0) == -1) {
+            Log_Printf(g_sceneWorldError);
+            exit(1);
+        }
+        /* Windows checks the live array again after every construction. */
+        if (!g_pSceneryObjectDescriptors)
+            Mem_FatalOutOfMemory();
     }
     sub_0041CEA0();
 }
@@ -3777,72 +3745,44 @@ int32_t Race_PlaySpatialSound(int32_t bank, int32_t group, int32_t sample,
 /* Track results are shared with the yet-unmigrated results and settings code. */
 extern volatile uint32_t g_raceTrackBestTimeWords[2]; /* VA 0x0054F9B0 */
 
-/*
- * @original Race_ResetRacerTiming (IGN_WIN.EXE @ 0x0041F8F0, original source unknown)
- * @fidelity EXACT
- */
-/* The best time is copied high word first. Reload the racer base for each
- * pair of stores. See docs/ghidra/windows_race_racer_reset.md. */
-__declspec(naked)
+/* @original Race_ResetRacerTiming (IGN_WIN.EXE @ 0x0041F8F0) */
 void Race_ResetRacerTiming(void)
 {
     enum {
-        best_low = offsetof(MenuPersistentSettings, track_records) +
-                   sizeof(MenuTrackRecord) + offsetof(MenuTrackRecord, times),
-        best_high = best_low + sizeof(uint32_t),
-        racer_stride = 0x484c,
-        snapshot = offsetof(RaceStandingFields, race_time_snapshot_low) - racer_stride,
-        timing_first = 0x3b4 - racer_stride,
-        split_bytes = sizeof(double),
-        split_first = 0x3bc - racer_stride
+        best_time = offsetof(MenuPersistentSettings, track_records) +
+                    sizeof(MenuTrackRecord) + offsetof(MenuTrackRecord, times),
+        snapshot = offsetof(RaceStandingFields, race_time_snapshot_low)
     };
-    __asm {
-        push ebx
-        xor edx, edx
-        push esi
-        mov eax, g_NumRacers
-        push edi
-        cmp eax, edx
-        push ebp
-        jle publish_timestamp
-        xor ecx, ecx
-        xor esi, esi
-    reset_racer:
-        mov eax, g_CurrentTrackIndex
-        add ecx, racer_stride
-        shl eax, 3
-        inc edx
-        lea eax, [eax+eax*2]
-        mov edi, dword ptr g_gameSavedSettings[eax+eax*4+best_high]
-        mov ebx, dword ptr g_gameSavedSettings[eax+eax*4+best_low]
-        mov eax, g_pGameRacerStates
-        mov dword ptr g_raceTrackBestTimeWords+4, edi
-        mov dword ptr g_raceTrackBestTimeWords, ebx
-        mov [eax+ecx*1+timing_first], esi
-        mov [eax+ecx*1+timing_first+4], esi
-        mov eax, g_pGameRacerStates
-        mov [eax+ecx*1+snapshot], esi
-        mov [eax+ecx*1+snapshot+4], esi
-        mov eax, g_pGameRacerStates
-        mov [eax+ecx*1+split_first], esi
-        mov [eax+ecx*1+split_first+4], esi
-        mov eax, g_pGameRacerStates
-        mov [eax+ecx*1+split_first+split_bytes], esi
-        mov [eax+ecx*1+split_first+split_bytes+4], esi
-        mov eax, g_pGameRacerStates
-        mov [eax+ecx*1+split_first+2*split_bytes], esi
-        mov [eax+ecx*1+split_first+2*split_bytes+4], esi
-        cmp g_NumRacers, edx
-        jg reset_racer
-    publish_timestamp:
-        mov eax, g_nativeLastFrameTime
-        pop ebp
-        pop edi
-        mov g_racePauseElapsedMilliseconds, eax
-        pop esi
-        pop ebx
-        ret
+    int32_t i;
+    uint32_t offset = 0;
+
+    for (i = 0; i < *(volatile int32_t *)&g_NumRacers; ++i) {
+        uint32_t track = *(volatile uint32_t *)&g_CurrentTrackIndex;
+        uintptr_t saved = (uintptr_t)&g_gameSavedSettings + best_time +
+                          track * (2u * sizeof(MenuTrackRecord));
+        volatile uint32_t high = *(volatile uint32_t *)(saved + 4);
+        volatile uint32_t low = *(volatile uint32_t *)saved;
+        volatile uint32_t *volatile time = (volatile uint32_t *)(g_pGameRacerStates + offset + 0x3b4);
+        uint32_t split;
+
+        g_raceTrackBestTimeWords[1] = high;
+        g_raceTrackBestTimeWords[0] = low;
+        time[0] = 0;
+        time[1] = 0;
+
+        /* Each pair uses one live racer base. Leave the intervening
+         * eight bytes following the snapshot untouched. */
+        time = (volatile uint32_t *)(g_pGameRacerStates + offset + snapshot);
+        time[0] = 0;
+        time[1] = 0;
+        for (split = 0; split < 3; ++split) {
+            time = (volatile uint32_t *)(g_pGameRacerStates + offset + 0x3bc + 8 * split);
+            time[0] = 0;
+            time[1] = 0;
+        }
+        offset += 0x484c;
     }
+    g_racePauseElapsedMilliseconds = (int32_t)g_nativeLastFrameTime;
 }
 
 /* Authenticated shared cells for scene construction and vehicle-object updates.

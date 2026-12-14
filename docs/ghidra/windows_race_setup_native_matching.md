@@ -18,6 +18,30 @@ The target remains the915968-byte Windows executable, SHA-256
 `7665e4e736bfd6c90790cedbb27e2de7e98a167374eb77933533c54ef0dc8782`.
 No original binary, asset or Ghidra project is modified.
 
+## Weather in the C port
+
+[Weather setup](../../decomp/src/weather_init.c) reads the track three
+times. With a stable track index, 0 selects type 1, 4 selects type 2 and 1
+selects type 3. The other tracks leave type zero. Types 1 and 2 allocate
+two 40,000-byte meshes even with a single viewport. Neither mesh contributes
+to the allocation total. The function charges 288 bytes per viewport using
+the count read after descriptor allocation, which can differ from the count
+used for the request.
+
+Each viewport starts with nine objects at the **first racer's** coordinates,
+truncated toward zero by the CRT. Viewport one uses the second mesh. Type 1
+requests sound sample zero, type 3 requests sample two without allocating
+meshes and type 2 makes no sound request here. The second sound test reads
+the live type again, even after the first request.
+
+[The comparison](../../tests/race_setup/setup_cases.py) covers failures,
+changing counts, a change of sound type during a request and both error
+messages. The exit and fatal calls return under test. Continuing past the
+two-camera limit is a probe of the error path. [The native check](../../tests/race_setup/caller.c)
+enters through scenery setup and checks all 18 type-2 objects, including
+the mesh pointers, positions and grid chain. It does not exercise playback,
+weather animation, asynchronous changes or real memory exhaustion.
+
 ## Native schedules and preserved behavior
 
 Reset retains all original partial/interleaved DWORD writes, including the delayed
