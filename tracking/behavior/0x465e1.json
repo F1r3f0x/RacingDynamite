@@ -1,0 +1,41 @@
+{
+  "rva": 288225,
+  "symbol": "Menu_TestSpatialNegativeDZ",
+  "owner": "decomp/src/menu.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "menu-raycast-negative-v1",
+  "scope": "Negative Z spans with inclusive edges, 32-bit slope products, live object reload, aliased inputs, partial faults and final lookahead. A native mixed-span raycast must collect both candidates.",
+  "assumptions": [
+    "Pinned VC4.2 little-endian x86 with clear direction flag. The raycast keeps its cdecl X/Y/Z interface and passes the pair and unused X/Z to the cdecl height helper.",
+    "The only two private scan call sites are in the raycast. Port all three together. Translate ESI/ECX/EDX/EBX/EDI to table, count, X, Z and cursor arguments and return the advanced cursor in EAX instead of EDI."
+  ],
+  "exclusions": [
+    "Direct interoperability with a legacy register caller, private stack layout, exception frames and recovery.",
+    "General allocation capacity, unbounded counts, unrestricted corruption, asynchronous changes and whole-race behavior."
+  ],
+  "fixtures": {
+    "tests/menu_raycast/run_negative.py": "3855d0dddafcb4120108fe3506157c121644fc6ff5884967c55a7f3592be93c3",
+    "tests/menu_raycast/scan.py": "735ba350823b5e3c195c8b523822b125d6bfbd90d16d007dedd65525d7895ac6",
+    "tests/menu_spatial_height/caller.c": "18ec0a5939d270ff6faaf182f957d49355936db8ff055cc293a3e35bea5be8e9",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
+  },
+  "review": {
+    "commit": "7f45d29ec9f1bfc2304ba3dde9efcedf7bca2bee",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-checkpoint-spatial/reviewed",
+    "result": "build/menu-raycast-negative-contract/ecac4376a2a141a19c8224f99355f4bf/result.json",
+    "result_sha256": "cc11000603856c6072a832d43a053761157f64430c6f336b0fb912cb728ec19f",
+    "owner_sha256": "0e2749de72d93e516600dfb37827fcbc3fe1c3cc4fbc423eff8ec16ba52be0f5",
+    "link_report_sha256": "4652e1a7aa622bb9e7e36dd865d87016d200cf085ba8dba0be3412f15d06e5d4",
+    "cases_sha256": "d4f13794d2eef532ea629e59a4e5af005ac6a894c1d715f9409dcbf8a43a7536",
+    "cases": 72,
+    "mutation_detections": 18,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 42
+    }
+  }
+}

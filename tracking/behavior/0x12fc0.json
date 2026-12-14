@@ -1,0 +1,41 @@
+{
+  "rva": 77760,
+  "symbol": "Menu_RaycastSpatialGrid",
+  "owner": "decomp/src/menu.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "menu-raycast-query-v1",
+  "scope": "Signed cell lookup, positive then negative scan, stale miss state, priority and wrapped scoring, normal and translated vertices. Compare child arguments and ordered state including selected faults. Observe a native checkpoint hit and object move.",
+  "assumptions": [
+    "Pinned VC4.2 little-endian x86 with clear direction flag. The raycast keeps its cdecl X/Y/Z interface and passes the pair and unused X/Z to the cdecl height helper.",
+    "The only two private scan call sites are in the raycast. Port all three together. Translate ESI/ECX/EDX/EBX/EDI to table, count, X, Z and cursor arguments and return the advanced cursor in EAX instead of EDI."
+  ],
+  "exclusions": [
+    "Direct interoperability with a legacy register caller, private stack layout, exception frames and recovery.",
+    "General allocation capacity, unbounded counts, unrestricted corruption, asynchronous changes and whole-race behavior."
+  ],
+  "fixtures": {
+    "tests/menu_raycast/run_ray.py": "564245c937997033296cb54d9d61f3513f30e7438e5ce57ec89d07e4e2fcd64f",
+    "tests/menu_raycast/ray.py": "278af9eb61b3dfed9b7cbd949077141013fcbca8bea31b8643ae1fc30fe2f840",
+    "tests/menu_raycast/caller.c": "68cbda35553305386608d8f4e32edbe21da1137df10de45af647f5141a1c10f4",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
+  },
+  "review": {
+    "commit": "7f45d29ec9f1bfc2304ba3dde9efcedf7bca2bee",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-checkpoint-spatial/reviewed",
+    "result": "build/menu-raycast-query-contract/207f3c54b57c4421a2fcdabc0516cce8/result.json",
+    "result_sha256": "f9c406319005241c5cabee4b34a2b2c9213c68b08f8d8450f4d49219857326d0",
+    "owner_sha256": "0e2749de72d93e516600dfb37827fcbc3fe1c3cc4fbc423eff8ec16ba52be0f5",
+    "link_report_sha256": "4652e1a7aa622bb9e7e36dd865d87016d200cf085ba8dba0be3412f15d06e5d4",
+    "cases_sha256": "aa7815c5846591239f8ccd0c555f5cc67258229cad900e394bec1f4cde3eb0bc",
+    "cases": 62,
+    "mutation_detections": 55,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 41
+    }
+  }
+}

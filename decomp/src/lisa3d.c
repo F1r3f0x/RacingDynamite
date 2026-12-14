@@ -2740,12 +2740,6 @@ typedef struct LisaMoveFrame {
     void *return_address;
     LisaObjectDescriptor *descriptor;
 } LisaMoveFrame;
-typedef struct LisaUpdateFrame {
-    uint32_t saved_ebp, saved_edi, saved_esi, saved_ebx;
-    int32_t new_x_cell;
-    void *return_address;
-    const LisaObjectDescriptor *descriptor;
-} LisaUpdateFrame;
 enum {
     LO_WORD=sizeof(uint32_t), LO_SELF=offsetof(LisaSpatialObject,self),
     LO_MESH=offsetof(LisaSpatialObject,mesh), LO_AUX=offsetof(LisaSpatialObject,auxiliary),
@@ -2772,19 +2766,17 @@ enum {
     LS_OPTA=LS_ARGS+offsetof(LisaObjectArgs,option_a), LS_OPTB=LS_ARGS+offsetof(LisaObjectArgs,option_b),
     LS_RADIUS=LS_ARGS+offsetof(LisaObjectArgs,radius), LS_OPTC=LS_ARGS+offsetof(LisaObjectArgs,option_c),
     LS_OBJECT=offsetof(LisaMeshFrame,object), LS_MAX=offsetof(LisaMeshFrame,maximum),
-    LS_REMAINING=offsetof(LisaMeshFrame,remaining), LV_DESC=offsetof(LisaMoveFrame,descriptor),
-    LU_LOCAL=LO_WORD, LU_BASE=4*LO_WORD+LU_LOCAL, LU_DESC=offsetof(LisaUpdateFrame,descriptor),
-    LU_NEW_X=offsetof(LisaUpdateFrame,new_x_cell)
+    LS_REMAINING=offsetof(LisaMeshFrame,remaining), LV_DESC=offsetof(LisaMoveFrame,descriptor)
 };
 typedef char LisaObjectNativeLayouts[(sizeof(void *)==4 && LO_WORD==4 &&
     sizeof(LisaSpatialObject)==42 && sizeof(LisaObjectDescriptor)==32 &&
     sizeof(LisaObjectArgs)==28 && sizeof(LisaCreateFrame)==60 && sizeof(LisaMeshFrame)==64 &&
-    sizeof(LisaMoveFrame)==24 && sizeof(LisaUpdateFrame)==28 &&
+    sizeof(LisaMoveFrame)==24 &&
     LC_BASE==28 && LC_DESC==32 && LC_MESH==36 && LC_AUX==40 && LC_OPTA==44 &&
     LC_OPTB==48 && LC_RADIUS==52 && LC_OPTC==56 && LC_MAX==20 && LC_REMAINING==24 &&
     LS_BASE==32 && LS_DESC==36 && LS_MESH==40 && LS_AUX==44 && LS_OPTA==48 &&
     LS_OPTB==52 && LS_RADIUS==56 && LS_OPTC==60 && LS_OBJECT==16 && LS_MAX==24 && LS_REMAINING==28 &&
-    LV_DESC==20 && LU_BASE==20 && LU_DESC==24 && LU_NEW_X==16 &&
+    LV_DESC==20 &&
     LO_SELF==0 && LO_MESH==4 && LO_AUX==8 && LO_X==12 && LO_Y==16 && LO_Z==20 &&
     LO_PX==24 && LO_PY==26 && LO_PZ==28 && LO_OPTA==30 && LO_OPTB==32 && LO_RADIUS==34 &&
     LO_OPTC==36 && LO_LINK==38 && LD_OBJECT==0 && LD_X==4 && LD_Y==8 && LD_Z==12 &&
@@ -2972,138 +2964,59 @@ move_done:
     }
 }
 
-/* @original Lisa_UpdateObjectSpatialGrid (IGN_WIN.EXE @ 0x00446F30, original source unknown)
- * @fidelity EXACT
- * Native division/list traversal/partial-publication exception.
- * See windows_lisa_object_schedules.md; no invalid-list guard is added.
- */
-__declspec(naked)
+/* @original Lisa_UpdateObjectSpatialGrid (IGN_WIN.EXE @ 0x00446F30) */
 int32_t Lisa_UpdateObjectSpatialGrid(const volatile LisaObjectDescriptor *descriptor)
 {
-    __asm {
-        mov ecx, [esp+LU_DESC-LU_BASE]
-        sub esp, LU_LOCAL
-        push ebx
-        push esi
-        push edi
-        mov esi, [ecx+LD_OBJECT]
-        push ebp
-        mov eax, [ecx+LD_X]
-        mov edi, [esi+LO_X]
-        mov ebp, [esi+LO_Z]
-        test eax, eax
-        jl update_failed
-        mov ebx, [ecx+LD_Z]
-        test ebx, ebx
-        jl update_failed
-        mov edx, g_lisaWorldWidth
-        cmp edx, eax
-        jl update_failed
-        mov edx, g_lisaWorldHeight
-        cmp edx, ebx
-        jl update_failed
-        mov edx, [ecx+LD_Y]
-        mov [esi+LO_X], eax
-        mov [esi+LO_Y], edx
-        mov [esi+LO_Z], ebx
-        mov edx, [ecx+LD_PX]
-        mov [esi+LO_PX], dx
-        mov edx, [ecx+LD_PY]
-        mov [esi+LO_PY], dx
-        mov edx, [ecx+LD_PZ]
-        mov [esi+LO_PZ], dx
-        mov edx, [ecx+LD_STATE]
-        cmp edx, 1
-        jne update_done
-        cdq
-        and edx, 255
-        add eax, edx
-        sar eax, 8
-        mov [esp+LU_NEW_X], eax
-        mov eax, edi
-        cdq
-        and edx, 255
-        add eax, edx
-        sar eax, 8
-        mov ecx, eax
-        mov eax, [esp+LU_NEW_X]
-        cmp eax, ecx
-        jne update_unlink
-        mov eax, ebx
-        cdq
-        and edx, 255
-        add eax, edx
-        sar eax, 8
-        mov edi, eax
-        mov eax, ebp
-        cdq
-        and edx, 255
-        add eax, edx
-        sar eax, 8
-        cmp edi, eax
-        je update_done
-update_unlink:
-        mov eax, ebp
-        mov ebp, g_lisaGridColumns
-        cdq
-        and edx, 255
-        add eax, edx
-        sar eax, 8
-        imul eax, ebp
-        add eax, ecx
-        mov ecx, g_lisaGridCells
-        lea edx, [ecx+eax*LO_WORD]
-        mov eax, [ecx+eax*LO_WORD]
-        cmp eax, esi
-        jne update_find
-        mov eax, [esi+LO_LINK]
-        lea edi, [esi+LO_LINK]
-        mov [edx], eax
-        jmp update_insert
-update_find:
-        mov edx, [eax+LO_LINK]
-        cmp edx, esi
-        je update_remove
-update_walk:
-        mov eax, [eax+LO_LINK]
-        cmp [eax+LO_LINK], esi
-        jne update_walk
-update_remove:
-        mov edx, [esi+LO_LINK]
-        lea edi, [esi+LO_LINK]
-        mov [eax+LO_LINK], edx
-update_insert:
-        mov eax, ebx
-        cdq
-        and edx, 255
-        add eax, edx
-        mov edx, [esp+LU_NEW_X]
-        sar eax, 8
-        imul eax, ebp
-        add eax, edx
-        lea eax, [ecx+eax*LO_WORD]
-        mov ecx, [eax]
-        mov [edi], ecx
-        mov [eax], esi
-update_done:
-        xor eax, eax
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, LU_LOCAL
-        ret
-update_failed:
-        mov eax, -1
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, LU_LOCAL
-        ret
-    }
-}
+    volatile LisaSpatialObject *object = descriptor->object;
+    int32_t x = descriptor->position_x;
+    int32_t old_x = object->position_x;
+    int32_t old_z = object->position_z;
+    int32_t y, z;
+    uint32_t columns, old_index, new_index;
+    uintptr_t cells;
+    volatile uint32_t *old_head, *new_head;
+    volatile LisaSpatialObject *previous;
 
+    if (x < 0)
+        return -1;
+    z = descriptor->position_z;
+    if (z < 0 || x > g_lisaWorldWidth || z > g_lisaWorldHeight)
+        return -1;
+
+    y = descriptor->position_y;
+    object->position_x = x;
+    object->position_y = y;
+    object->position_z = z;
+    object->parameter_x = (uint16_t)descriptor->parameter_x;
+    object->parameter_y = (uint16_t)descriptor->parameter_y;
+    object->parameter_z = (uint16_t)descriptor->parameter_z;
+
+    if (descriptor->runtime_state != 1)
+        return 0;
+    if (x / 256 == old_x / 256 && z / 256 == old_z / 256)
+        return 0;
+
+    columns = g_lisaGridColumns;
+    cells = (uintptr_t)g_lisaGridCells;
+    old_index = (old_z / 256) * columns + old_x / 256;
+    new_index = (z / 256) * columns + x / 256;
+    old_head = (volatile uint32_t *)(cells + old_index * sizeof(void *));
+    new_head = (volatile uint32_t *)(cells + new_index * sizeof(void *));
+
+    /* Every active object must already be linked. Windows follows the
+     * chain without a null check, even after publishing the new pose. */
+    previous = (LisaSpatialObject *)*old_head;
+    if (previous == object) {
+        *old_head = object->spatial_link;
+    } else {
+        while (previous->spatial_link != (uintptr_t)object)
+            previous = (LisaSpatialObject *)previous->spatial_link;
+        previous->spatial_link = object->spatial_link;
+    }
+    object->spatial_link = *new_head;
+    *new_head = (uintptr_t)object;
+    return 0;
+}
 
 volatile LisaRasterAttributeLineWork g_lisaLookupLineWork = {0}; /* VA004ABE94..AF */
 LisaRasterizerWidthSteps volatile g_lisaWidthStepsA = {0, 0};

@@ -1,5 +1,33 @@
 # Dense spatial arithmetic kernels
 
+## Collecting candidates
+
+Both scans include the two Z endpoints and both X edges. The low 32 bits
+of each slope product are shifted arithmetically by 16 before adding X.
+The object pointer is written before the triangle offset is read. The
+second output uses a fresh object read. A nonempty table needs one more
+readable pointer after the last row, even when that row missed.
+
+The [raycast](windows_menu_spatial_raycast_state.md#surface-selection)
+is the sole caller. Its two original calls at 0x413030 and 0x41304F
+supply table, count, X, Z and cursor in ESI, ECX, EDX, EBX and EDI.
+EDI advances by eight bytes per match. The caller saves and restores
+the registers around both scans. All three bodies changed together.
+The private C functions take those five values explicitly and return
+the cursor in EAX. Linking an old register caller to a C scan would
+require an adapter.
+
+The [scan tests](../../tests/menu_raycast/scan.py) compare these inputs,
+the resulting cursor, accesses, aliases and partial writes on faults.
+The [native raycast](../../tests/menu_spatial_height/caller.c) requires
+both spans on their shared edge. See the [positive](../../tracking/behavior/0x46578.json)
+and [negative](../../tracking/behavior/0x465e1.json) reviews. The guarded
+large count stops at the first unreadable pointer. These tests establish
+neither allocation bounds nor a completed traversal for that count.
+
+## Historical assembly review
+
+
 Existing owner menu, complete decomp/src/menu.c. Original private kernels are
 RVA46578 and465E1,each105 bytes; together they occupy one dense210-byte span.
 Original SHA256 de550388c60cf760c4660c6b48b62a06fb55fabbdc5642ec15b9ab2484644589

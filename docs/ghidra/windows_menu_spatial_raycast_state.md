@@ -1,4 +1,40 @@
-# Spatial raycast: native frame and complete parent match
+# Spatial raycast
+
+## Surface selection
+
+The [game query](../../decomp/src/menu.c) divides Z and X by the cell
+dimensions with signed truncation. It [scans](windows_menu_spatial_kernel_schedule.md#collecting-candidates)
+positive spans before negative spans. A miss writes −1 to the result kind
+and leaves the rest of the previous result intact. A single candidate wins
+without any height calculation.
+
+With multiple candidates the caller passes the pair, X and Z to the
+[height helper](windows_menu_spatial_height_state.md#behavioral-review).
+For a negative signed height difference (surface minus query Y) the score
+is its negation. For zero or a positive difference the score is its square.
+The game wraps arithmetic to 32 bits and compares scores as signed values.
+A square can therefore win by wrapping negative.
+
+Kinds 40 through 79 have lower priority than every other kind. Within
+the same priority a smaller score wins and ties keep the earlier entry.
+Selection starts with the first pair as fallback, kind 79 and a score of
+1,000,000,000. If every kind has lower priority and no score beats that
+initial value, the first pair survives even when another has a smaller score.
+The normal is the cross product of the edges from vertex 1 to vertices
+0 and 2. Translation adds X and Z but subtracts Y. Both object options
+are sign extended from 16 bits.
+
+The [differential tests](../../tests/menu_raycast/ray.py) run the Windows
+query and its three helpers against the corresponding production C bodies.
+They compare scan inputs, height arguments, ordered shared accesses, return
+values, selected invalid reads and division exceptions. The [checkpoint
+caller](../../tests/menu_raycast/caller.c) checks a ground hit and the
+subsequent grid move. The [review](../../tracking/behavior/0x12fc0.json)
+covers the pinned x86 cdecl boundary. It excludes exception frame contents,
+arbitrary corrupt grids, candidate capacity, concurrency and full races.
+
+## Historical assembly review
+
 
 Current dependency follow-up: the height helper now matches71 source/original
 bytes. See [height state evidence](windows_menu_spatial_height_state.md). All

@@ -30,6 +30,26 @@ class Contract:
 
 # A review selects a known contract. Only the registry supplies executable paths.
 CONTRACTS = {
+    'menu-raycast-positive-v1': Contract(
+        0x46578, '_Menu_TestSpatialPositiveDZ', 'tests/menu_raycast/run_positive.py',
+        ('tests/menu_raycast/scan.py', 'tests/menu_spatial_height/caller.c',
+         'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/menu-raycast-positive-contract'), 42),
+    'menu-raycast-negative-v1': Contract(
+        0x465E1, '_Menu_TestSpatialNegativeDZ', 'tests/menu_raycast/run_negative.py',
+        ('tests/menu_raycast/scan.py', 'tests/menu_spatial_height/caller.c',
+         'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/menu-raycast-negative-contract'), 42),
+    'menu-raycast-query-v1': Contract(
+        0x12FC0, '_Menu_RaycastSpatialGrid', 'tests/menu_raycast/run_ray.py',
+        ('tests/menu_raycast/ray.py', 'tests/menu_raycast/caller.c',
+         'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/menu-raycast-query-contract'), 41),
+    'lisa-spatial-update-v1': Contract(
+        0x46F30, '_Lisa_UpdateObjectSpatialGrid', 'tests/lisa_spatial_update/run.py',
+        ('tests/lisa_spatial_update/contract.py', 'tests/lisa_spatial_update/caller.c',
+         'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/lisa-spatial-update-contract'), 41),
     'menu-spatial-emit-v1': Contract(
         0x12D70, '_Menu_EmitSpatialTreeNodeTriangles', 'tests/menu_spatial_emit/run.py',
         ('tests/menu_spatial_emit/contract.py', 'tests/menu_spatial_emit/caller.c',

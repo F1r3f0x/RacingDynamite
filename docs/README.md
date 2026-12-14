@@ -49,6 +49,8 @@ This guide covers the engine and asset formats of *Ignition* (1997). The port ta
 | [Resource cube, RVAs `0x63B70` and `0x63BC0`](ports/resource-cube.md) | Live square readback, first palette ties, repeated no-winner results and complete cube writes. |
 | [Sprite copies and name lookup, RVAs `0x612E0` and `0x637E0`](ports/resource-lookup.md) | Forward descriptor copies, late ownership clears, wrapped scans and aliased ID results. |
 | [Track placement groups, RVAs `0x1850`, `0x1A50` and `0x1F00`](ports/track-groups.md) | Two-pass model selection, duplicate cells, cleanup order, retained allocations and timed triangle movement. |
+| [Moving objects between cells](ghidra/windows_lisa_spatial_update.md#behavioral-review) | Pose updates, list order and broken-link faults during a checkpoint move. |
+| [Finding a surface](ghidra/windows_menu_spatial_raycast_state.md#surface-selection) | Inclusive edges, priorities for overlapping triangles and stale fields on a miss. |
 | [Spatial index construction](ghidra/windows_menu_spatial_grid.md#reviewed-triangle-and-cell-writes) | Sorted half-triangles, signed edge tests, pointer lists and partial records on faults. |
 | [Spatial slopes](ghidra/windows_menu_div16.md#behavioral-review) and [triangle height](ghidra/windows_menu_spatial_height_state.md#behavioral-review) | Signed 16.16 edge slopes, divide errors, wrapped sums and selection between overlapping triangles. |
 | [Texture modulation](ghidra/windows_math3d_modulate.md#behavioral-review) | Inclusive texture periods, unequal pitch units, division faults and transient saturation writes. |

@@ -27,7 +27,26 @@ new head. Index arithmetic wraps at 32 bits. The original does not check for an
 absent object or broken list: the reconstruction preserves resulting faults.
 It returns -1 for rejected positions and zero for successful updates.
 
-## Production verification
+## Behavioral review
+
+The [Windows comparison](../../tests/lisa_spatial_update/contract.py)
+checks ordered reads and writes across position rejection, head and
+interior removal, signed cell boundaries and different runtime states.
+The routine reads runtime state after the final 16-bit parameter store.
+It reads the new list head after unlinking the object, including when
+the two computed indices coincide. An empty or broken old list can
+fault after all six pose fields have been published.
+
+The [native checkpoint test](../../tests/lisa_spatial_update/caller.c)
+runs the [checkpoint update](../../decomp/src/race.c) at RVA 0x29A40.
+A flying obstacle at X 300.25 misses the ground in an empty raycast cell.
+Its X becomes 300 in the descriptor and object, and the renderer removes
+it from the middle of the first list and inserts it ahead of the previous
+head in the second. The [review](../../tracking/behavior/0x46f30.json)
+excludes collision response, arbitrary cyclic lists, concurrent writers,
+exception recovery and rendered visibility.
+
+## Historical production verification
 
 `uv run tools/verify_lisa_spatial_update.py --record` compiles the complete
 `decomp/src/lisa3d.c` as strict C89 Windows PE32 with the existing Lisa compiler

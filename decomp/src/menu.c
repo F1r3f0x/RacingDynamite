@@ -18297,517 +18297,259 @@ typedef char MenuSpatialTrapezoidObject20[(offsetof(MenuSpatialTrapezoid, object
 typedef char MenuSpatialRayPair8[(sizeof(MenuSpatialRayPair) == 8) ? 1 : -1];
 typedef char MenuSpatialObjectMesh4[(offsetof(LisaSpatialObject, mesh) == 4) ? 1 : -1];
 typedef char MenuSpatialPointer4[(sizeof(MenuSpatialTrapezoid *) == 4) ? 1 : -1];
-enum {
-    SPATIAL_ORIGIN_X = offsetof(MenuSpatialTrapezoid, origin_x),
-    SPATIAL_ORIGIN_Z = offsetof(MenuSpatialTrapezoid, origin_z),
-    SPATIAL_LEFT = offsetof(MenuSpatialTrapezoid, left_slope),
-    SPATIAL_RIGHT = offsetof(MenuSpatialTrapezoid, right_slope),
-    SPATIAL_SPAN = offsetof(MenuSpatialTrapezoid, span_z),
-    SPATIAL_TRIANGLE_WORD = offsetof(MenuSpatialTrapezoid, triangle_word_offset),
-    SPATIAL_OBJECT = offsetof(MenuSpatialTrapezoid, object),
-    SPATIAL_OBJECT_MESH = offsetof(LisaSpatialObject, mesh),
-    SPATIAL_TABLE_STEP = sizeof(MenuSpatialTrapezoid *),
-    SPATIAL_PAIR_STEP = sizeof(MenuSpatialRayPair)
-};
 
-/* Private register ABI exception. ECX=count, EDX=X, EBX=Z, ESI=table,
- * EDI=output cursor; only EBP is a callee-saved contract. Do not call from C.
- * Preserve the accepted-row EDI update, wrap32 slope arithmetic, and final
- * lookahead fault. Retain the authenticated interior NOP as an instruction.
- * See docs/ghidra/windows_menu_spatial_kernel_schedule.md. */
+typedef char MenuRayMeshVertices8[(offsetof(LisaObjectMesh, vertices) == 8) ? 1 : -1];
 
-#pragma optimize("s",on)
-/* @original Menu_TestSpatialPositiveDZ (IGN_WIN.EXE @ 0x00446578, original source unknown)
- * @fidelity EXACT
- */
-__declspec(naked)
-void Menu_TestSpatialPositiveDZ(void)
-{
-    __asm {
-        push ebp
-        mov ebp, esi
-        cmp ecx, 0
-        jz positive_done
-        mov esi, dword ptr [ebp]
-        push edi
-positive_test:
-        /* Inclusive signed Z interval; compare against wrapped origin+span. */
-        mov edi, dword ptr [esi + SPATIAL_ORIGIN_Z]
-        cmp ebx, edi
-        jl positive_next
-        movsx eax, word ptr [esi + SPATIAL_SPAN]
-        add eax, edi
-        xor edi, -1
-        cmp eax, ebx
-        jl positive_next
-        /* Delta is Z-origin. Each product keeps only low32 bits before SAR16. */
-        lea eax, [ebx + edi + 1]
-        mov edi, eax
-        imul eax, dword ptr [esi + SPATIAL_LEFT]
-        sar eax, 16
-        add eax, dword ptr [esi + SPATIAL_ORIGIN_X]
-        cmp eax, edx
-        jg positive_next
-        imul edi, dword ptr [esi + SPATIAL_RIGHT]
-        sar edi, 16
-        add edi, dword ptr [esi + SPATIAL_ORIGIN_X]
-        cmp edi, edx
-        jl positive_next
-        /* Publish object before dereferencing its mesh. EDI is also the result. */
-        pop edi
-        mov eax, dword ptr [esi + SPATIAL_OBJECT]
-        mov dword ptr [edi], eax
-        xor eax, eax
-        mov ax, word ptr [esi + SPATIAL_TRIANGLE_WORD]
-        add edi, SPATIAL_PAIR_STEP
-        shl eax, 2
-        mov esi, dword ptr [esi + SPATIAL_OBJECT]
-        push edi
-        add eax, dword ptr [esi + SPATIAL_OBJECT_MESH]
-        nop /* Authenticated original instruction before mesh publication. */
-        mov dword ptr [edi - SPATIAL_TABLE_STEP], eax
-positive_next:
-        /* Load even after the final consumed row, before DEC/count test. */
-        mov esi, dword ptr [ebp + SPATIAL_TABLE_STEP]
-        add ebp, SPATIAL_TABLE_STEP
-        dec ecx
-        jnz positive_test
-        pop edi
-positive_done:
-        pop ebp
-        ret
-    }
-}
-
-/* @original Menu_TestSpatialNegativeDZ (IGN_WIN.EXE @ 0x004465E1, original source unknown)
- * @fidelity EXACT
- */
-__declspec(naked)
-void Menu_TestSpatialNegativeDZ(void)
-{
-    __asm {
-        push ebp
-        mov ebp, esi
-        cmp ecx, 0
-        jz negative_done
-        mov esi, dword ptr [ebp]
-        push edi
-negative_test:
-        /* Inclusive signed Z interval; compare against wrapped origin+span. */
-        mov edi, dword ptr [esi + SPATIAL_ORIGIN_Z]
-        cmp ebx, edi
-        jg negative_next
-        movsx eax, word ptr [esi + SPATIAL_SPAN]
-        add eax, edi
-        xor edi, -1
-        cmp eax, ebx
-        jg negative_next
-        /* Delta is Z-origin. Each product keeps only low32 bits before SAR16. */
-        lea eax, [ebx + edi + 1]
-        mov edi, eax
-        imul eax, dword ptr [esi + SPATIAL_LEFT]
-        sar eax, 16
-        add eax, dword ptr [esi + SPATIAL_ORIGIN_X]
-        cmp eax, edx
-        jg negative_next
-        imul edi, dword ptr [esi + SPATIAL_RIGHT]
-        sar edi, 16
-        add edi, dword ptr [esi + SPATIAL_ORIGIN_X]
-        cmp edi, edx
-        jl negative_next
-        /* Publish object before dereferencing its mesh. EDI is also the result. */
-        pop edi
-        mov eax, dword ptr [esi + SPATIAL_OBJECT]
-        mov dword ptr [edi], eax
-        xor eax, eax
-        mov ax, word ptr [esi + SPATIAL_TRIANGLE_WORD]
-        add edi, SPATIAL_PAIR_STEP
-        shl eax, 2
-        mov esi, dword ptr [esi + SPATIAL_OBJECT]
-        push edi
-        add eax, dword ptr [esi + SPATIAL_OBJECT_MESH]
-        nop /* Authenticated original instruction before mesh publication. */
-        mov dword ptr [edi - SPATIAL_TABLE_STEP], eax
-negative_next:
-        /* Load even after the final consumed row, before DEC/count test. */
-        mov esi, dword ptr [ebp + SPATIAL_TABLE_STEP]
-        add ebp, SPATIAL_TABLE_STEP
-        dec ecx
-        jnz negative_test
-        pop edi
-negative_done:
-        pop ebp
-        ret
-    }
-}
-#pragma optimize("",on)
-
+/* These declarations identify the backing storage in zero_fill.json. */
 extern volatile MenuSpatialRaycastResult g_menuSpatialRayResult;
 extern volatile MenuSpatialRaycastScratch g_menuSpatialRayScratch;
 extern volatile uint8_t * volatile g_menuSpatialRayEnd;
-enum {
-    RAY_QUERY_X = offsetof(MenuSpatialRaycastScratch, query_x),
-    RAY_QUERY_Z = offsetof(MenuSpatialRaycastScratch, query_z),
-    RAY_CELL = offsetof(MenuSpatialRaycastScratch, cell),
-    RAY_POSITIVE_COUNT = offsetof(MenuSpatialRaycastCell, positive_count),
-    RAY_NEGATIVE_COUNT = offsetof(MenuSpatialRaycastCell, negative_count)
-};
 
-/* Borrowed native frame. The first division precedes establishment of EBP;
- * the reserved local is part of the observed twelve-byte frame, not padding. */
-typedef struct MenuSpatialRaycastFrame {
-    uint32_t saved_edi, saved_esi, saved_ebx;
-    int32_t delta_y, delta_x, reserved;
-    uint32_t saved_ebp, return_address;
-    int32_t x, y, z;
-} MenuSpatialRaycastFrame;
-enum {
-    RAY_LOCAL_BYTES = 12,
-    RAY_EBP_SLOT = offsetof(MenuSpatialRaycastFrame, saved_ebp),
-    RAY_X = offsetof(MenuSpatialRaycastFrame, x) - RAY_EBP_SLOT,
-    RAY_Y = offsetof(MenuSpatialRaycastFrame, y) - RAY_EBP_SLOT,
-    RAY_Z = offsetof(MenuSpatialRaycastFrame, z) - RAY_EBP_SLOT,
-    RAY_DELTA_X = offsetof(MenuSpatialRaycastFrame, delta_x) - RAY_EBP_SLOT,
-    RAY_DELTA_Y = offsetof(MenuSpatialRaycastFrame, delta_y) - RAY_EBP_SLOT,
-    RAY_SELECTED = offsetof(MenuSpatialRaycastScratch, selected),
-    RAY_KIND = offsetof(MenuSpatialRaycastScratch, kind),
-    RAY_POS_X = (offsetof(MenuSpatialRaycastScratch, translation) + offsetof(LisaObjectVertex, x)),
-    RAY_POS_Y = (offsetof(MenuSpatialRaycastScratch, translation) + offsetof(LisaObjectVertex, y)),
-    RAY_POS_Z = (offsetof(MenuSpatialRaycastScratch, translation) + offsetof(LisaObjectVertex, z)),
-    RAY_V0X = (offsetof(MenuSpatialRaycastScratch, vertices) + 0 * sizeof(LisaObjectVertex) + offsetof(LisaObjectVertex, x)),
-    RAY_V0Y = (offsetof(MenuSpatialRaycastScratch, vertices) + 0 * sizeof(LisaObjectVertex) + offsetof(LisaObjectVertex, y)),
-    RAY_V0Z = (offsetof(MenuSpatialRaycastScratch, vertices) + 0 * sizeof(LisaObjectVertex) + offsetof(LisaObjectVertex, z)),
-    RAY_V1X = (offsetof(MenuSpatialRaycastScratch, vertices) + 1 * sizeof(LisaObjectVertex) + offsetof(LisaObjectVertex, x)),
-    RAY_V1Y = (offsetof(MenuSpatialRaycastScratch, vertices) + 1 * sizeof(LisaObjectVertex) + offsetof(LisaObjectVertex, y)),
-    RAY_V1Z = (offsetof(MenuSpatialRaycastScratch, vertices) + 1 * sizeof(LisaObjectVertex) + offsetof(LisaObjectVertex, z)),
-    RAY_V2X = (offsetof(MenuSpatialRaycastScratch, vertices) + 2 * sizeof(LisaObjectVertex) + offsetof(LisaObjectVertex, x)),
-    RAY_V2Y = (offsetof(MenuSpatialRaycastScratch, vertices) + 2 * sizeof(LisaObjectVertex) + offsetof(LisaObjectVertex, y)),
-    RAY_V2Z = (offsetof(MenuSpatialRaycastScratch, vertices) + 2 * sizeof(LisaObjectVertex) + offsetof(LisaObjectVertex, z)),
-    RAY_OWNER = offsetof(MenuSpatialRaycastScratch, owner),
-    RAY_OPTION_B = offsetof(MenuSpatialRaycastScratch, option_b),
-    RAY_OPTION_A = offsetof(MenuSpatialRaycastScratch, option_a),
-    RAY_SCORE = offsetof(MenuSpatialRaycastScratch, score),
-    RAY_CURSOR = offsetof(MenuSpatialRaycastScratch, cursor),
-    RAY_RESULT_KIND = offsetof(MenuSpatialRaycastResult, kind),
-    RAY_RESULT_NX = offsetof(MenuSpatialRaycastResult, normal_x),
-    RAY_RESULT_NY = offsetof(MenuSpatialRaycastResult, normal_y),
-    RAY_RESULT_NZ = offsetof(MenuSpatialRaycastResult, normal_z),
-    RAY_RESULT_V0X = (offsetof(MenuSpatialRaycastResult, vertices) + 0 * sizeof(LisaObjectVertex) + offsetof(LisaObjectVertex, x)),
-    RAY_RESULT_V0Y = (offsetof(MenuSpatialRaycastResult, vertices) + 0 * sizeof(LisaObjectVertex) + offsetof(LisaObjectVertex, y)),
-    RAY_RESULT_V0Z = (offsetof(MenuSpatialRaycastResult, vertices) + 0 * sizeof(LisaObjectVertex) + offsetof(LisaObjectVertex, z)),
-    RAY_RESULT_V1X = (offsetof(MenuSpatialRaycastResult, vertices) + 1 * sizeof(LisaObjectVertex) + offsetof(LisaObjectVertex, x)),
-    RAY_RESULT_V1Y = (offsetof(MenuSpatialRaycastResult, vertices) + 1 * sizeof(LisaObjectVertex) + offsetof(LisaObjectVertex, y)),
-    RAY_RESULT_V1Z = (offsetof(MenuSpatialRaycastResult, vertices) + 1 * sizeof(LisaObjectVertex) + offsetof(LisaObjectVertex, z)),
-    RAY_RESULT_V2X = (offsetof(MenuSpatialRaycastResult, vertices) + 2 * sizeof(LisaObjectVertex) + offsetof(LisaObjectVertex, x)),
-    RAY_RESULT_V2Y = (offsetof(MenuSpatialRaycastResult, vertices) + 2 * sizeof(LisaObjectVertex) + offsetof(LisaObjectVertex, y)),
-    RAY_RESULT_V2Z = (offsetof(MenuSpatialRaycastResult, vertices) + 2 * sizeof(LisaObjectVertex) + offsetof(LisaObjectVertex, z)),
-    RAY_RESULT_OWNER = offsetof(MenuSpatialRaycastResult, owner),
-    RAY_RESULT_OPTION_B = offsetof(MenuSpatialRaycastResult, option_b),
-    RAY_RESULT_OPTION_A = offsetof(MenuSpatialRaycastResult, option_a),
-    RAY_OBJECT_MESH = offsetof(LisaSpatialObject, mesh),
-    RAY_OBJECT_X = offsetof(LisaSpatialObject, position_x),
-    RAY_OBJECT_Y = offsetof(LisaSpatialObject, position_y),
-    RAY_OBJECT_Z = offsetof(LisaSpatialObject, position_z),
-    RAY_OBJECT_B = offsetof(LisaSpatialObject, option_b),
-    RAY_OBJECT_A = offsetof(LisaSpatialObject, option_a),
-    RAY_MESH_VERTICES = offsetof(LisaObjectMesh, vertices)
-};
-typedef char MenuRayFrameCheck0[(sizeof(MenuSpatialRaycastFrame) == 44) ? 1 : -1];
-typedef char MenuRayFrameCheck1[(sizeof(uint32_t) == 4 && sizeof(int32_t) == 4 && sizeof(void *) == 4) ? 1 : -1];
-typedef char MenuRayFrameCheck2[(offsetof(MenuSpatialRaycastFrame, saved_edi) == 0) ? 1 : -1];
-typedef char MenuRayFrameCheck3[(offsetof(MenuSpatialRaycastFrame, saved_esi) == 4) ? 1 : -1];
-typedef char MenuRayFrameCheck4[(offsetof(MenuSpatialRaycastFrame, saved_ebx) == 8) ? 1 : -1];
-typedef char MenuRayFrameCheck5[(offsetof(MenuSpatialRaycastFrame, delta_y) == 12) ? 1 : -1];
-typedef char MenuRayFrameCheck6[(offsetof(MenuSpatialRaycastFrame, delta_x) == 16) ? 1 : -1];
-typedef char MenuRayFrameCheck7[(offsetof(MenuSpatialRaycastFrame, reserved) == 20) ? 1 : -1];
-typedef char MenuRayFrameCheck8[(RAY_EBP_SLOT == 24) ? 1 : -1];
-typedef char MenuRayFrameCheck9[(offsetof(MenuSpatialRaycastFrame, return_address) == 28) ? 1 : -1];
-typedef char MenuRayFrameCheck10[(offsetof(MenuSpatialRaycastFrame, x) == 32) ? 1 : -1];
-typedef char MenuRayFrameCheck11[(offsetof(MenuSpatialRaycastFrame, y) == 36) ? 1 : -1];
-typedef char MenuRayFrameCheck12[(offsetof(MenuSpatialRaycastFrame, z) == 40) ? 1 : -1];
-typedef char MenuRayFrameCheck13[(RAY_X == 8 && RAY_Y == 12 && RAY_Z == 16 && RAY_DELTA_X == -8 && RAY_DELTA_Y == -12) ? 1 : -1];
-typedef char MenuRayFrameCheck14[(RAY_MESH_VERTICES == 8) ? 1 : -1];
+/* Only Menu_RaycastSpatialGrid calls these two private scans. Its
+ * original table/count/X/Z inputs were ESI/ECX/EDX/EBX. EDI carried
+ * the output pointer into and out of each call. */
+/* @original Menu_TestSpatialPositiveDZ (IGN_WIN.EXE @ 0x00446578) */
+volatile MenuSpatialRayPair *Menu_TestSpatialPositiveDZ(
+    const void * const volatile *table, uint32_t count, int32_t x, int32_t z,
+    volatile MenuSpatialRayPair *out)
+{
+    const volatile MenuSpatialTrapezoid *node;
 
-/* @original Menu_RaycastSpatialGrid (IGN_WIN.EXE @ 0x00412FC0, original source unknown)
- * @fidelity EXACT
- * Native early-IDIV, borrowed-frame and partial-state assembly exception; see
- * windows_menu_spatial_raycast_state.md. Keep real callees and unchecked state.
- */
-__declspec(naked)
+    if (!count)
+        return out;
+    node = *table;
+    do {
+        int32_t origin = node->origin_z;
+        if (z >= origin && (int32_t)((uint32_t)origin + node->span_z) >= z) {
+            uint32_t dz = (uint32_t)z - origin;
+            int32_t edge = (int32_t)(dz * node->left_slope) >> 16;
+            if ((int32_t)((uint32_t)edge + node->origin_x) <= x) {
+                edge = (int32_t)(dz * node->right_slope) >> 16;
+                if ((int32_t)((uint32_t)edge + node->origin_x) >= x) {
+                    uint32_t offset;
+                    const volatile LisaSpatialObject *object;
+                    out->object = node->object;
+                    offset = 4u * node->triangle_word_offset;
+                    object = node->object;
+                    out->triangle = (const uint8_t *)((uintptr_t)object->mesh + offset);
+                    ++out;
+                }
+            }
+        }
+        /* Windows reads the next pointer even after the last row. */
+        node = *++table;
+    } while (--count);
+    return out;
+}
+
+/* @original Menu_TestSpatialNegativeDZ (IGN_WIN.EXE @ 0x004465E1) */
+volatile MenuSpatialRayPair *Menu_TestSpatialNegativeDZ(
+    const void * const volatile *table, uint32_t count, int32_t x, int32_t z,
+    volatile MenuSpatialRayPair *out)
+{
+    const volatile MenuSpatialTrapezoid *node;
+
+    if (!count)
+        return out;
+    node = *table;
+    do {
+        int32_t origin = node->origin_z;
+        if (z <= origin && (int32_t)((uint32_t)origin + node->span_z) <= z) {
+            uint32_t dz = (uint32_t)z - origin;
+            int32_t edge = (int32_t)(dz * node->left_slope) >> 16;
+            if ((int32_t)((uint32_t)edge + node->origin_x) <= x) {
+                edge = (int32_t)(dz * node->right_slope) >> 16;
+                if ((int32_t)((uint32_t)edge + node->origin_x) >= x) {
+                    uint32_t offset;
+                    const volatile LisaSpatialObject *object;
+                    out->object = node->object;
+                    offset = 4u * node->triangle_word_offset;
+                    object = node->object;
+                    out->triangle = (const uint8_t *)((uintptr_t)object->mesh + offset);
+                    ++out;
+                }
+            }
+        }
+        /* Windows reads the next pointer even after the last row. */
+        node = *++table;
+    } while (--count);
+    return out;
+}
+
+/* @original Menu_RaycastSpatialGrid (IGN_WIN.EXE @ 0x00412FC0) */
 volatile MenuSpatialRaycastResult *Menu_RaycastSpatialGrid(int32_t x, int32_t y, int32_t z)
 {
-    __asm {
-        /* Establish the native frame only after the first hardware division. */
-        push ebp
-        mov eax, dword ptr [esp + RAY_Z]
-        cdq
-        idiv g_menuSpatialGridCellH
-        mov ebp, esp
-        mov ecx, eax
-        sub esp, RAY_LOCAL_BYTES
-        mov eax, dword ptr [ebp + RAY_X]
-        imul ecx, g_menuSpatialGridCols
-        push ebx
-        push esi
-        push edi
-        cdq
-        idiv g_menuSpatialGridCellW
-        add ecx, eax
-        mov edx, dword ptr [ebp + RAY_X]
-        lea ecx, [ecx + ecx * 2]
-        mov eax, g_menuSpatialGridCells
-        mov dword ptr [g_menuSpatialRayScratch + RAY_QUERY_X], edx
-        lea ecx, [eax + ecx * 4]
-        mov dword ptr [g_menuSpatialRayScratch + RAY_CELL], ecx
-        mov ecx, dword ptr [ebp + RAY_Z]
-        mov dword ptr [g_menuSpatialRayScratch + RAY_QUERY_Z], ecx
-        /* Both private kernels share a live EDI output cursor. */
-        push eax
-        push ebx
-        push ecx
-        push edx
-        push esi
-        push edi
-        mov eax, dword ptr [g_menuSpatialRayScratch + RAY_CELL]
-        mov esi, dword ptr [eax]
-        xor ecx, ecx
-        mov cx, word ptr [eax + RAY_POSITIVE_COUNT]
-        mov ebx, dword ptr [g_menuSpatialRayScratch + RAY_QUERY_Z]
-        mov edx, dword ptr [g_menuSpatialRayScratch + RAY_QUERY_X]
-        mov edi, offset g_menuSpatialRayCandidates
-        call Menu_TestSpatialPositiveDZ
-        mov eax, dword ptr [g_menuSpatialRayScratch + RAY_CELL]
-        mov esi, dword ptr [eax + 4]
-        xor ecx, ecx
-        mov cx, word ptr [eax + RAY_NEGATIVE_COUNT]
-        mov ebx, dword ptr [g_menuSpatialRayScratch + RAY_QUERY_Z]
-        mov edx, dword ptr [g_menuSpatialRayScratch + RAY_QUERY_X]
-        call Menu_TestSpatialNegativeDZ
-        mov g_menuSpatialRayEnd, edi
-        pop edi
-        pop esi
-        pop edx
-        pop ecx
-        pop ebx
-        pop eax
-        mov eax, g_menuSpatialRayEnd
-        cmp eax, offset g_menuSpatialRayCandidates
-        jnz ray_state_candidates
-        mov eax, offset g_menuSpatialRayResult
-        pop edi
-        pop esi
-        pop ebx
-        mov esp, ebp
-        mov dword ptr [g_menuSpatialRayResult + RAY_RESULT_KIND], -1
-        pop ebp
-        ret
-    ray_state_candidates:
-        mov eax, offset g_menuSpatialRayCandidates
-        mov edi, 79
-        mov ecx, g_menuSpatialRayEnd
-        mov dword ptr [g_menuSpatialRayScratch + RAY_SELECTED], eax
-        cmp ecx, offset g_menuSpatialRayCandidates + 8
-        jbe ray_state_publish
-        mov esi, 1000000000
-        mov dword ptr [g_menuSpatialRayScratch + RAY_CURSOR], eax
-        cmp ecx, eax
-        jbe ray_state_publish
-        mov ebx, dword ptr [ebp + RAY_Y]
-    ray_state_score:
-        mov eax, dword ptr [ebp + RAY_Z]
-        mov ecx, dword ptr [ebp + RAY_X]
-        push eax
-        mov edx, dword ptr [g_menuSpatialRayScratch + RAY_CURSOR]
-        push ecx
-        push edx
-        call Menu_ComputeSpatialTriangleHeight
-        add esp, 12
-        mov dword ptr [g_menuSpatialRayScratch + RAY_SCORE], eax
-        sub eax, ebx
-        mov dword ptr [g_menuSpatialRayScratch + RAY_SCORE], eax
-        jns ray_state_nonnegative
-        neg eax
-        jmp ray_state_score_ready
-    ray_state_nonnegative:
-        mov eax, dword ptr [g_menuSpatialRayScratch + RAY_SCORE]
-        imul eax, eax
-    ray_state_score_ready:
-        mov dword ptr [g_menuSpatialRayScratch + RAY_SCORE], eax
-        mov eax, dword ptr [g_menuSpatialRayScratch + RAY_CURSOR]
-        mov edx, dword ptr [g_menuSpatialRayScratch + RAY_SCORE]
-        mov ecx, dword ptr [eax + 4]
-        mov eax, dword ptr [ecx]
-        sar eax, 16
-        cmp esi, edx
-        jle ray_state_current_kind
-        cmp eax, 40
-        jl ray_state_choose
-        cmp eax, 79
-        jg ray_state_choose
-        mov ecx, dword ptr [g_menuSpatialRayScratch + RAY_SCORE]
-        cmp esi, ecx
-        jg ray_state_previous_kind
-    ray_state_current_kind:
-        cmp eax, 40
-        jl ray_state_previous_kind
-        cmp eax, 79
-        jle ray_state_next
-    ray_state_previous_kind:
-        cmp edi, 40
-        jl ray_state_next
-        cmp edi, 79
-        jg ray_state_next
-    ray_state_choose:
-        mov edi, eax
-        mov esi, dword ptr [g_menuSpatialRayScratch + RAY_SCORE]
-        mov eax, dword ptr [g_menuSpatialRayScratch + RAY_CURSOR]
-        mov dword ptr [g_menuSpatialRayScratch + RAY_SELECTED], eax
-    ray_state_next:
-        mov eax, dword ptr [g_menuSpatialRayScratch + RAY_CURSOR]
-        mov ecx, g_menuSpatialRayEnd
-        add eax, 8
-        mov dword ptr [g_menuSpatialRayScratch + RAY_CURSOR], eax
-        cmp ecx, eax
-        ja ray_state_score
-    ray_state_publish:
-        /* Cache the selected pose and each live mesh vertex in native order. */
-        mov eax, dword ptr [g_menuSpatialRayScratch + RAY_SELECTED]
-        mov ecx, dword ptr [eax]
-        mov edx, dword ptr [eax + 4]
-        mov eax, dword ptr [edx]
-        sar eax, 16
-        mov dword ptr [g_menuSpatialRayScratch + RAY_KIND], eax
-        mov ebx, dword ptr [ecx + RAY_OBJECT_X]
-        mov dword ptr [g_menuSpatialRayScratch + RAY_POS_X], ebx
-        mov esi, dword ptr [ecx + RAY_OBJECT_Y]
-        mov dword ptr [g_menuSpatialRayScratch + RAY_POS_Y], esi
-        mov eax, dword ptr [ecx + RAY_OBJECT_Z]
-        mov dword ptr [g_menuSpatialRayScratch + RAY_POS_Z], eax
-        mov ebx, dword ptr [edx + 4]
-        mov esi, dword ptr [ecx + RAY_OBJECT_MESH]
-        lea edi, [ebx + ebx * 2]
-        mov eax, dword ptr [esi + edi * 4 + RAY_MESH_VERTICES]
-        lea esi, [esi + edi * 4 + RAY_MESH_VERTICES]
-        mov dword ptr [g_menuSpatialRayScratch + RAY_V0X], eax
-        mov ebx, dword ptr [esi + 4]
-        mov dword ptr [g_menuSpatialRayScratch + RAY_V0Y], ebx
-        mov esi, dword ptr [esi + 8]
-        mov dword ptr [g_menuSpatialRayScratch + RAY_V0Z], esi
-        mov esi, dword ptr [ecx + RAY_OBJECT_MESH]
-        mov eax, dword ptr [edx + 8]
-        lea ebx, [eax + eax * 2]
-        mov eax, dword ptr [esi + ebx * 4 + RAY_MESH_VERTICES]
-        lea esi, [esi + ebx * 4 + RAY_MESH_VERTICES]
-        mov dword ptr [g_menuSpatialRayScratch + RAY_V1X], eax
-        mov ebx, dword ptr [esi + 4]
-        mov dword ptr [g_menuSpatialRayScratch + RAY_V1Y], ebx
-        mov esi, dword ptr [esi + 8]
-        mov dword ptr [g_menuSpatialRayScratch + RAY_V1Z], esi
-        mov eax, dword ptr [edx + 12]
-        mov edx, dword ptr [ecx + RAY_OBJECT_MESH]
-        lea ebx, [eax + eax * 2]
-        mov eax, dword ptr [edx + ebx * 4 + RAY_MESH_VERTICES]
-        lea edx, [edx + ebx * 4 + RAY_MESH_VERTICES]
-        mov dword ptr [g_menuSpatialRayScratch + RAY_V2X], eax
-        mov ebx, dword ptr [edx + 4]
-        mov dword ptr [g_menuSpatialRayScratch + RAY_V2Y], ebx
-        mov edx, dword ptr [edx + 8]
-        mov dword ptr [g_menuSpatialRayScratch + RAY_V2Z], edx
-        mov eax, dword ptr [ecx]
-        mov dword ptr [g_menuSpatialRayScratch + RAY_OWNER], eax
-        mov eax, dword ptr [g_menuSpatialRayScratch + RAY_V1X]
-        movsx ebx, word ptr [ecx + RAY_OBJECT_B]
-        mov esi, dword ptr [g_menuSpatialRayScratch + RAY_V0Y]
-        mov dword ptr [g_menuSpatialRayScratch + RAY_OPTION_B], ebx
-        movsx ecx, word ptr [ecx + RAY_OBJECT_A]
-        mov edx, dword ptr [g_menuSpatialRayScratch + RAY_V0Z]
-        mov dword ptr [g_menuSpatialRayScratch + RAY_OPTION_A], ecx
-        /* Wrapped cross product around vertex1; all source coordinates reload. */
-        mov ecx, dword ptr [g_menuSpatialRayScratch + RAY_V0X]
-        mov ebx, dword ptr [g_menuSpatialRayScratch + RAY_V1X]
-        sub ecx, eax
-        mov eax, dword ptr [g_menuSpatialRayScratch + RAY_V1Y]
-        sub esi, eax
-        mov eax, dword ptr [g_menuSpatialRayScratch + RAY_V1Z]
-        sub edx, eax
-        mov eax, dword ptr [g_menuSpatialRayScratch + RAY_V2X]
-        sub eax, ebx
-        mov dword ptr [ebp + RAY_DELTA_X], eax
-        mov eax, dword ptr [g_menuSpatialRayScratch + RAY_V2Y]
-        mov ebx, dword ptr [g_menuSpatialRayScratch + RAY_V1Y]
-        sub eax, ebx
-        mov edi, dword ptr [g_menuSpatialRayScratch + RAY_V2Z]
-        mov ebx, dword ptr [g_menuSpatialRayScratch + RAY_KIND]
-        mov dword ptr [ebp + RAY_DELTA_Y], eax
-        mov eax, dword ptr [g_menuSpatialRayScratch + RAY_V1Z]
-        mov dword ptr [g_menuSpatialRayResult + RAY_RESULT_KIND], ebx
-        sub edi, eax
-        mov ebx, edx
-        imul ebx, dword ptr [ebp + RAY_DELTA_Y]
-        mov eax, esi
-        imul edx, dword ptr [ebp + RAY_DELTA_X]
-        imul eax, edi
-        sub eax, ebx
-        mov dword ptr [g_menuSpatialRayResult + RAY_RESULT_NX], eax
-        mov eax, ecx
-        imul esi, dword ptr [ebp + RAY_DELTA_X]
-        imul eax, edi
-        imul ecx, dword ptr [ebp + RAY_DELTA_Y]
-        sub edx, eax
-        sub ecx, esi
-        mov eax, dword ptr [g_menuSpatialRayScratch + RAY_POS_X]
-        mov dword ptr [g_menuSpatialRayResult + RAY_RESULT_NY], edx
-        mov dword ptr [g_menuSpatialRayResult + RAY_RESULT_NZ], ecx
-        /* World Y subtracts translation; X/Z add it. */
-        mov ecx, dword ptr [g_menuSpatialRayScratch + RAY_V0X]
-        add eax, ecx
-        mov ecx, dword ptr [g_menuSpatialRayScratch + RAY_POS_Y]
-        mov dword ptr [g_menuSpatialRayResult + RAY_RESULT_V0X], eax
-        mov eax, dword ptr [g_menuSpatialRayScratch + RAY_V0Y]
-        sub eax, ecx
-        mov ecx, dword ptr [g_menuSpatialRayScratch + RAY_POS_Z]
-        mov dword ptr [g_menuSpatialRayResult + RAY_RESULT_V0Y], eax
-        mov eax, dword ptr [g_menuSpatialRayScratch + RAY_V0Z]
-        add eax, ecx
-        mov ecx, dword ptr [g_menuSpatialRayScratch + RAY_V1X]
-        mov dword ptr [g_menuSpatialRayResult + RAY_RESULT_V0Z], eax
-        mov eax, dword ptr [g_menuSpatialRayScratch + RAY_POS_X]
-        add eax, ecx
-        mov ecx, dword ptr [g_menuSpatialRayScratch + RAY_POS_Y]
-        mov dword ptr [g_menuSpatialRayResult + RAY_RESULT_V1X], eax
-        mov eax, dword ptr [g_menuSpatialRayScratch + RAY_V1Y]
-        sub eax, ecx
-        mov ecx, dword ptr [g_menuSpatialRayScratch + RAY_POS_Z]
-        mov dword ptr [g_menuSpatialRayResult + RAY_RESULT_V1Y], eax
-        mov eax, dword ptr [g_menuSpatialRayScratch + RAY_V1Z]
-        add eax, ecx
-        mov ecx, dword ptr [g_menuSpatialRayScratch + RAY_V2X]
-        mov dword ptr [g_menuSpatialRayResult + RAY_RESULT_V1Z], eax
-        mov eax, dword ptr [g_menuSpatialRayScratch + RAY_POS_X]
-        add eax, ecx
-        mov ecx, dword ptr [g_menuSpatialRayScratch + RAY_POS_Y]
-        mov edi, dword ptr [g_menuSpatialRayScratch + RAY_V2Z]
-        mov dword ptr [g_menuSpatialRayResult + RAY_RESULT_V2X], eax
-        mov eax, dword ptr [g_menuSpatialRayScratch + RAY_V2Y]
-        sub eax, ecx
-        mov dword ptr [g_menuSpatialRayResult + RAY_RESULT_V2Y], eax
-        mov eax, dword ptr [g_menuSpatialRayScratch + RAY_POS_Z]
-        add eax, edi
-        mov dword ptr [g_menuSpatialRayResult + RAY_RESULT_V2Z], eax
-        mov ecx, dword ptr [g_menuSpatialRayScratch + RAY_OWNER]
-        mov eax, dword ptr [g_menuSpatialRayScratch + RAY_OPTION_B]
-        mov edx, dword ptr [g_menuSpatialRayScratch + RAY_OPTION_A]
-        pop edi
-        mov dword ptr [g_menuSpatialRayResult + RAY_RESULT_OWNER], ecx
-        pop esi
-        mov dword ptr [g_menuSpatialRayResult + RAY_RESULT_OPTION_B], eax
-        mov eax, offset g_menuSpatialRayResult
-        pop ebx
-        mov esp, ebp
-        mov dword ptr [g_menuSpatialRayResult + RAY_RESULT_OPTION_A], edx
-        pop ebp
-        ret
+    /* The original cdecl caller also supplies X and Z after the pair.
+     * The height helper consumes only the pair. */
+    typedef int32_t (__cdecl *HeightQuery)(const void *, int32_t, int32_t);
+    volatile MenuSpatialRaycastScratch *scratch = &g_menuSpatialRayScratch;
+    volatile MenuSpatialRaycastResult *result = &g_menuSpatialRayResult;
+    const volatile MenuSpatialRaycastCell *cell;
+    const void * const *volatile table;
+    volatile MenuSpatialRayPair *out;
+    const volatile MenuSpatialRayPair *selected;
+    const volatile LisaSpatialObject *object;
+    const volatile uint32_t *triangle;
+    const volatile LisaObjectVertex *vertex;
+    volatile int32_t row = z / g_menuSpatialGridCellH;
+    uint32_t index = (uint32_t)row * g_menuSpatialGridCols;
+    uint32_t count;
+    int32_t query_x, query_z;
+    uintptr_t mesh, limit;
+    uint32_t ax, ay, az, bx, by, bz;
+    volatile uint32_t pivot_x, pivot_y, pivot_z;
+    volatile int32_t option, kind, option_a;
+    volatile uint32_t world_x, world_y, world_z;
+    const LisaSpatialObject *volatile owner;
+    int i;
+
+    index += x / g_menuSpatialGridCellW;
+    cell = (const MenuSpatialRaycastCell *)((uintptr_t)g_menuSpatialGridCells + index * sizeof(*cell));
+    scratch->query_x = x;
+    scratch->cell = (const MenuSpatialRaycastCell *)cell;
+    scratch->query_z = z;
+
+    /* The two private scans share a single advancing output pointer. */
+    cell = scratch->cell;
+    table = cell->positive;
+    count = cell->positive_count;
+    query_z = scratch->query_z;
+    query_x = scratch->query_x;
+    out = Menu_TestSpatialPositiveDZ(table, count, query_x, query_z,
+                                   (volatile MenuSpatialRayPair *)g_menuSpatialRayCandidates);
+    cell = scratch->cell;
+    table = cell->negative;
+    count = cell->negative_count;
+    query_z = scratch->query_z;
+    query_x = scratch->query_x;
+    out = Menu_TestSpatialNegativeDZ(table, count, query_x, query_z, out);
+    g_menuSpatialRayEnd = (volatile uint8_t *)out;
+    if (g_menuSpatialRayEnd == g_menuSpatialRayCandidates) {
+        result->kind = -1;
+        return result;
     }
+
+    limit = (uintptr_t)g_menuSpatialRayEnd;
+    scratch->selected = (const void *)g_menuSpatialRayCandidates;
+    if (limit > (uintptr_t)g_menuSpatialRayCandidates + sizeof(*out)) {
+        int32_t best = 1000000000, best_kind = 79;
+
+        const volatile MenuSpatialRayPair *volatile pair;
+        scratch->cursor = (const void *)g_menuSpatialRayCandidates;
+        do {
+            int32_t score, height;
+            uint32_t delta;
+            int choose;
+
+            height = ((HeightQuery)Menu_ComputeSpatialTriangleHeight)(scratch->cursor, x, z);
+            scratch->score = height;
+            delta = (uint32_t)height - y;
+            scratch->score = (int32_t)delta;
+            if ((int32_t)delta < 0)
+                score = (int32_t)(0u - delta);
+            else {
+                delta = scratch->score;
+                score = (int32_t)(delta * delta);
+            }
+            scratch->score = score;
+            pair = scratch->cursor;
+            score = scratch->score;
+            kind = *(const volatile int32_t *)pair->triangle >> 16;
+
+            /* Kinds 40..79 lose to any other kind, even at a better score. */
+            /* Windows rechecks the shared score for a lower-priority challenger. */
+            if (kind >= 40 && kind <= 79)
+                choose = best > score && best > scratch->score && best_kind >= 40 && best_kind <= 79;
+            else
+                choose = best > score || (best_kind >= 40 && best_kind <= 79);
+            if (choose) {
+                best_kind = kind;
+                best = scratch->score;
+                scratch->selected = scratch->cursor;
+            }
+            pair = scratch->cursor;
+            limit = (uintptr_t)g_menuSpatialRayEnd;
+            scratch->cursor = (const void *)((uintptr_t)pair + sizeof(*pair));
+        } while (limit > (uintptr_t)pair + sizeof(*pair));
+    }
+
+    selected = scratch->selected;
+    object = selected->object;
+    triangle = (const volatile uint32_t *)selected->triangle;
+    scratch->kind = (int32_t)triangle[0] >> 16;
+    scratch->translation.x = object->position_x;
+    scratch->translation.y = object->position_y;
+    scratch->translation.z = object->position_z;
+    for (i = 0; i < 3; ++i) {
+        /* The middle vertex reads the mesh before the index. */
+        if (i == 1) {
+            mesh = (uintptr_t)object->mesh;
+            index = triangle[i + 1];
+        } else {
+            index = triangle[i + 1];
+            mesh = (uintptr_t)object->mesh;
+        }
+        vertex = (const LisaObjectVertex *)(mesh + offsetof(LisaObjectMesh, vertices)
+                                            + index * sizeof(*vertex));
+        scratch->vertices[i].x = vertex->x;
+        scratch->vertices[i].y = vertex->y;
+        scratch->vertices[i].z = vertex->z;
+    }
+    scratch->owner = object->self;
+    /* The scratch area is shared with the grid. The first edge starts
+     * while the signed object options are still being published. */
+    pivot_x = scratch->vertices[1].x;
+    option = (int16_t)object->option_b;
+    ay = scratch->vertices[0].y;
+    scratch->option_b = option;
+    option = (int16_t)object->option_a;
+    az = scratch->vertices[0].z;
+    scratch->option_a = option;
+
+    /* Cross product about vertex 1, keeping the low 32 bits of each product. */
+    ax = (uint32_t)scratch->vertices[0].x - pivot_x;
+    pivot_x = scratch->vertices[1].x;
+    pivot_y = scratch->vertices[1].y;
+    ay -= pivot_y;
+    pivot_z = scratch->vertices[1].z;
+    az -= pivot_z;
+    bx = (uint32_t)scratch->vertices[2].x - pivot_x;
+    by = scratch->vertices[2].y;
+    by -= scratch->vertices[1].y;
+    bz = scratch->vertices[2].z;
+    kind = scratch->kind;
+    bz -= scratch->vertices[1].z;
+    result->kind = kind;
+    result->normal_x = (int32_t)(ay * bz - az * by);
+    world_x = scratch->translation.x;
+    result->normal_y = (int32_t)(az * bx - ax * bz);
+    result->normal_z = (int32_t)(ax * by - ay * bx);
+
+    /* Transform in the shared buffer's original read-ahead order. */
+    world_x += scratch->vertices[0].x;
+    for (i = 0; i < 2; ++i) {
+        world_y = scratch->translation.y;
+        result->vertices[i].x = (int32_t)world_x;
+        world_y = scratch->vertices[i].y - world_y;
+        world_z = scratch->translation.z;
+        result->vertices[i].y = (int32_t)world_y;
+        world_z += scratch->vertices[i].z;
+        world_x = scratch->vertices[i + 1].x;
+        result->vertices[i].z = (int32_t)world_z;
+        world_x += scratch->translation.x;
+    }
+    world_y = scratch->translation.y;
+    world_z = scratch->vertices[2].z;
+    result->vertices[2].x = (int32_t)world_x;
+    result->vertices[2].y = (int32_t)(scratch->vertices[2].y - world_y);
+    result->vertices[2].z = (int32_t)(scratch->translation.z + world_z);
+    owner = scratch->owner;
+    option = scratch->option_b;
+    option_a = scratch->option_a;
+    result->owner = owner;
+    result->option_b = option;
+    result->option_a = option_a;
+    return result;
 }
 
 typedef char Menu_BackgroundNextOffset[(offsetof(MenuBackgroundNode, next) == 20) ? 1 : -1];
