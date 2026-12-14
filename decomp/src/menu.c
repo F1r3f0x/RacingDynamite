@@ -1361,62 +1361,47 @@ return_from_group:
     }
 }
 
-/*
- * @original Menu_CountGroupItems (IGN_WIN.EXE @ 0x00401E90, menu.c)
- * @fidelity EXACT
- */
-#define GROUP_COUNT_MESH 12 /* two saved words plus return; checked at EOF */
-enum {
-    GROUP_HEADER_COUNT = offsetof(MenuItemGroup,count),
-    GROUP_HEADER_CURRENT = offsetof(MenuItemGroup,current_index),
-    GROUP_HEADER_PREVIOUS = offsetof(MenuItemGroup,prev_index),
-    GROUP_MESH_COUNT = sizeof(int32_t),
-    GROUP_RECORD_BYTES = 11*sizeof(int32_t)
-};
-/* Original global reload, header-store and unchecked stream schedule; see
- * windows_menu_group_count_matching.md for complete-owner C trials. */
-__declspec(naked)
-int32_t Menu_CountGroupItems(const int32_t *msh_data) {
-    __asm {
-        push ebx
-        mov eax, g_menuGroupCount
-        push esi
-        mov ecx, g_menuGroups
-        mov edx, [ecx+eax*4]
-        xor eax, eax
-        mov [edx+GROUP_HEADER_COUNT], eax
-        mov edx, g_menuGroups
-        mov ecx, g_menuGroupCount
-        mov ebx, [edx+ecx*4]
-        mov dword ptr [ebx+GROUP_HEADER_CURRENT], 1
-        mov ecx, g_menuGroupCount
-        mov edx, g_menuGroups
-        mov ebx, [edx+ecx*4]
-        mov edx, [esp+GROUP_COUNT_MESH]
-        mov [ebx+GROUP_HEADER_PREVIOUS], eax
-        mov esi, [edx+GROUP_MESH_COUNT]
-        mov ecx, [edx]
-        test esi, esi
-        nop                         /* authenticated original instruction at 00401ED7 */
-        lea ecx, [ecx+ecx*2+2]
-        jle group_count_done
-        lea ecx, [edx+ecx*4]
-group_count_record:
-        mov edx, [ecx]
-        and edx, 0ffh
-        cmp edx, 11h
-        jl group_count_done
-        cmp edx, 14h
-        je group_count_done
-        add ecx, GROUP_RECORD_BYTES
-        inc eax
-        cmp esi, eax
-        jg group_count_record
-group_count_done:
-        pop esi
-        pop ebx
-        ret
+/* Mesh headers give the number of three-word vertices, then the number
+ * of eleven-word polygons. Both fields are read even for an empty list. */
+static __inline uint32_t Menu_FirstGroupPolygon(const int32_t *msh_data, int32_t *total)
+{
+    const volatile int32_t *mesh = msh_data;
+    uint32_t vertices;
+
+    *total = mesh[1];
+    vertices = (uint32_t)mesh[0];
+    return (uint32_t)mesh + (2u + 3u * vertices) * sizeof(int32_t);
+}
+
+static __inline int Menu_IsGroupPolygon(uint32_t record)
+{
+    uint32_t tag = *(const volatile uint32_t *)record & 0xffu;
+    return tag >= 0x11u && tag != 0x14u;
+}
+
+/* @original Menu_CountGroupItems (IGN_WIN.EXE @ 0x00401E90, menu.c) */
+int32_t Menu_CountGroupItems(const int32_t *msh_data)
+{
+    MenuItemGroup **volatile groups;
+    int32_t index, total, count;
+    uint32_t record;
+
+    /* Each store can change the active group. The middle lookup reads the
+     * array before the index, unlike the other two. */
+    index = g_menuGroupCount;
+    ((volatile MenuItemGroup *)g_menuGroups[index])->count = 0;
+    groups = g_menuGroups;
+    ((volatile MenuItemGroup *)groups[g_menuGroupCount])->current_index = 1;
+    index = g_menuGroupCount;
+    ((volatile MenuItemGroup *)g_menuGroups[index])->prev_index = 0;
+
+    record = Menu_FirstGroupPolygon(msh_data, &total);
+    for (count = 0; count < total; ++count) {
+        if (!Menu_IsGroupPolygon(record))
+            break;
+        record += 11u * sizeof(int32_t);
     }
+    return count;
 }
 
 /*
@@ -1449,287 +1434,70 @@ outside:
     return 0;
 }
 
-/*
- * @original Menu_TestTriangleInBounds (IGN_WIN.EXE @ 0x00402170, menu.c)
- * @fidelity EXACT
- */
-/* Original cached-minimum/live-maximum and ordered vertex-call schedule;
- * see windows_menu_point_bounds_matching.md. Borrowed frame only. */
-typedef struct MenuTriangleBoundsFrame {
-    uint32_t saved_ebp, saved_edi, saved_esi, saved_ebx;
-    void *return_address;
-    const int32_t *poly;
-    int32_t target_layer, x_min, y_min, x_max, y_max;
-} MenuTriangleBoundsFrame;
-enum {
-    TRI_WORD = sizeof(int32_t),
-    TRI_INITIAL_MAX = offsetof(MenuTriangleBoundsFrame, y_max) - 4 * sizeof(int32_t),
-    TRI_POLY = offsetof(MenuTriangleBoundsFrame, poly),
-    TRI_FIRST_BOUND = offsetof(MenuTriangleBoundsFrame, x_max),
-    TRI_MAX_Y = offsetof(MenuTriangleBoundsFrame, y_max),
-    TRI_POINT_BYTES = 8 * sizeof(int32_t)
-};
-__declspec(naked)
-int32_t Menu_TestTriangleInBounds(const int32_t *poly, int32_t target_layer, int32_t x_min, int32_t y_min, int32_t x_max, int32_t y_max) {
-    __asm {
-        mov eax, [esp+TRI_INITIAL_MAX]
-        push ebx
-        mov ecx, [esp+TRI_INITIAL_MAX]
-        push esi
-        push edi
-        push ebp
-        mov edi, [esp+TRI_POLY]
-        push eax
-        mov ebp, [esp+TRI_FIRST_BOUND]
-        push ecx
-        mov ebx, [esp+TRI_FIRST_BOUND]
-        push ebp
-        mov esi, [esp+TRI_FIRST_BOUND]
-        push ebx
-        push esi
-        mov eax, [edi+20]
-        push eax
-        mov ecx, [edi+16]
-        push ecx
-        mov edx, [edi+40]
-        push edx
-        call Menu_TestPointInBounds
-        add esp, TRI_POINT_BYTES
-        test eax, eax
-        je triangle_outside
-        mov eax, [esp+TRI_MAX_Y]
-        mov ecx, [esp+TRI_FIRST_BOUND]
-        push eax
-        mov edx, [edi+28]
-        push ecx
-        mov eax, [edi+24]
-        push ebp
-        mov ecx, [edi+40]
-        push ebx
-        push esi
-        push edx
-        push eax
-        push ecx
-        call Menu_TestPointInBounds
-        add esp, TRI_POINT_BYTES
-        test eax, eax
-        je triangle_outside
-        mov eax, [esp+TRI_MAX_Y]
-        mov ecx, [esp+TRI_FIRST_BOUND]
-        push eax
-        mov edx, [edi+36]
-        push ecx
-        mov eax, [edi+32]
-        push ebp
-        mov ecx, [edi+40]
-        push ebx
-        push esi
-        push edx
-        push eax
-        push ecx
-        call Menu_TestPointInBounds
-        add esp, TRI_POINT_BYTES
-        test eax, eax
-        je triangle_outside
-        mov eax, 1
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        ret
-triangle_outside:
-        xor eax, eax
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        ret
+/* @original Menu_TestTriangleInBounds (IGN_WIN.EXE @ 0x00402170, menu.c) */
+int32_t Menu_TestTriangleInBounds(const int32_t *poly, int32_t target_layer,
+    int32_t x_min, int32_t y_min, volatile int32_t x_max, volatile int32_t y_max)
+{
+    const volatile int32_t *triangle = poly;
+    int vertex;
+
+    for (vertex = 0; vertex < 3; ++vertex) {
+        int32_t top = y_max;
+        int32_t right = x_max;
+        volatile int32_t y = triangle[5 + 2 * vertex];
+        volatile int32_t x = triangle[4 + 2 * vertex];
+        int32_t layer = triangle[10];
+
+        if (!Menu_TestPointInBounds(layer, x, y, target_layer, x_min, y_min, right, top))
+            return 0;
     }
+    return 1;
 }
 
-/*
- * @original Menu_CountMatchingTriangles (IGN_WIN.EXE @ 0x004020E0, menu.c)
- * @fidelity EXACT
- */
-/* Borrowed native saved/local/caller frame; no backing storage. */
-typedef struct MenuTriangleSelectionFrame {
-    uint32_t saved_ebp, saved_edi, saved_esi, saved_ebx;
+/* @original Menu_CountMatchingTriangles (IGN_WIN.EXE @ 0x004020E0, menu.c) */
+int32_t Menu_CountMatchingTriangles(int32_t count,
+    const int32_t *msh_data, int32_t target_layer, volatile int32_t x_min,
+    volatile int32_t y_min, volatile int32_t x_max, volatile int32_t y_max)
+{
     int32_t total;
-    void *return_address;
-    uint32_t result_or_output;
-    const int32_t *mesh;
-    int32_t target_layer, x_min, y_min, x_max, y_max;
-} MenuTriangleSelectionFrame;
-enum {
-    SELECT_WORD = sizeof(uint32_t),
-    SELECT_LOCAL = sizeof(((MenuTriangleSelectionFrame *)0)->total),
-    SELECT_INITIAL_MESH = offsetof(MenuTriangleSelectionFrame,mesh) - 5*sizeof(uint32_t),
-    SELECT_TOTAL = offsetof(MenuTriangleSelectionFrame,total),
-    SELECT_RESULT = offsetof(MenuTriangleSelectionFrame,result_or_output),
-    SELECT_LAYER = offsetof(MenuTriangleSelectionFrame,target_layer),
-    SELECT_MIN_Y = offsetof(MenuTriangleSelectionFrame,y_min),
-    SELECT_MAX_X = offsetof(MenuTriangleSelectionFrame,x_max),
-    SELECT_MAX_Y = offsetof(MenuTriangleSelectionFrame,y_max),
-    SELECT_CHILD_BYTES = 6*sizeof(uint32_t),
-    SELECT_RECORD_BYTES = 11*sizeof(uint32_t)
-};
-/* Original header/read/tag/child/cursor schedule; see
- * windows_menu_triangle_selection_matching.md for whole-owner C trials. */
-__declspec(naked)
-int32_t Menu_CountMatchingTriangles(
-    int32_t count,
-    const int32_t *msh_data,
-    int32_t target_layer,
-    int32_t x_min,
-    int32_t y_min,
-    int32_t x_max,
-    int32_t y_max
-) {
-    __asm {
-        mov ecx, [esp+SELECT_INITIAL_MESH]
-        sub esp, SELECT_LOCAL
-        push ebx
-        mov eax, [ecx+4]
-        push esi
-        mov edx, [ecx]
-        push edi
-        xor ebx, ebx
-        mov [esp+SELECT_TOTAL-SELECT_WORD], eax
-        push ebp
-        lea eax, [edx+edx*2+2]
-        mov ebp, [esp+SELECT_TOTAL]
-        cmp ebp, ebx
-        jle count_select_empty
-        lea esi, [ecx+eax*4]
-        mov edi, [esp+SELECT_RESULT]
-        mov ebp, [esp+SELECT_LAYER]
-count_select_loop:
-        mov eax, [esi]
-        and eax, 0ffh
-        cmp eax, 11h
-        jl count_select_exit
-        cmp eax, 14h
-        je count_select_exit
-        mov eax, [esp+SELECT_MAX_Y]
-        mov ecx, [esp+SELECT_MAX_X]
-        mov edx, [esp+SELECT_MIN_Y]
-        push eax
-        mov eax, [esp+SELECT_MIN_Y]
-        push ecx
-        push edx
-        push eax
-        push ebp
-        push esi
-        call Menu_TestTriangleInBounds
-        add esp, SELECT_CHILD_BYTES
-        test eax, eax
-        je count_select_next
-        add edi, SELECT_WORD
-count_select_next:
-        add esi, SELECT_RECORD_BYTES
-        inc ebx
-        cmp [esp+SELECT_TOTAL], ebx
-        jg count_select_loop
-        mov eax, edi
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, SELECT_LOCAL
-        ret
-count_select_empty:
-        mov edi, [esp+SELECT_RESULT]
-count_select_exit:
-        mov eax, edi
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, SELECT_LOCAL
-        ret
+    uint32_t record = Menu_FirstGroupPolygon(msh_data, &total);
+    uint32_t bytes = (uint32_t)count;
+    int32_t i;
+
+    for (i = 0; i < total; ++i) {
+        if (!Menu_IsGroupPolygon(record))
+            break;
+        if (Menu_TestTriangleInBounds((const int32_t *)record, target_layer,
+                x_min, y_min, x_max, y_max)) {
+            /* The caller accumulates storage in bytes across meshes. */
+            bytes += sizeof(int32_t *);
+        }
+        record += 11u * sizeof(int32_t);
     }
+    return (int32_t)bytes;
 }
 
-/*
- * @original Menu_CollectMatchingTriangles (IGN_WIN.EXE @ 0x00402050, menu.c)
- * @fidelity EXACT
- */
-/* Original header/read/tag/child/cursor schedule; see
- * windows_menu_triangle_selection_matching.md for whole-owner C trials. */
-__declspec(naked)
-const int32_t **Menu_CollectMatchingTriangles(
-    const int32_t **out_ptrs,
-    const int32_t *msh_data,
-    int32_t target_layer,
-    int32_t x_min,
-    int32_t y_min,
-    int32_t x_max,
-    int32_t y_max
-) {
-    __asm {
-        mov ecx, [esp+SELECT_INITIAL_MESH]
-        sub esp, SELECT_LOCAL
-        push ebx
-        mov eax, [ecx+4]
-        push esi
-        mov edx, [ecx]
-        push edi
-        xor ebx, ebx
-        mov [esp+SELECT_TOTAL-SELECT_WORD], eax
-        push ebp
-        lea eax, [edx+edx*2+2]
-        mov ebp, [esp+SELECT_TOTAL]
-        cmp ebp, ebx
-        jle collect_select_empty
-        lea esi, [ecx+eax*4]
-        mov edi, [esp+SELECT_RESULT]
-        mov ebp, [esp+SELECT_LAYER]
-collect_select_loop:
-        mov eax, [esi]
-        and eax, 0ffh
-        cmp eax, 11h
-        jl collect_select_exit
-        cmp eax, 14h
-        je collect_select_exit
-        mov eax, [esp+SELECT_MAX_Y]
-        mov ecx, [esp+SELECT_MAX_X]
-        mov edx, [esp+SELECT_MIN_Y]
-        push eax
-        mov eax, [esp+SELECT_MIN_Y]
-        push ecx
-        push edx
-        push eax
-        push ebp
-        push esi
-        call Menu_TestTriangleInBounds
-        add esp, SELECT_CHILD_BYTES
-        test eax, eax
-        je collect_select_next
-        mov [edi], esi
-        add edi, SELECT_WORD
-collect_select_next:
-        add esi, SELECT_RECORD_BYTES
-        inc ebx
-        cmp [esp+SELECT_TOTAL], ebx
-        jg collect_select_loop
-        mov eax, edi
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, SELECT_LOCAL
-        ret
-collect_select_empty:
-        mov edi, [esp+SELECT_RESULT]
-collect_select_exit:
-        mov eax, edi
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, SELECT_LOCAL
-        ret
+/* @original Menu_CollectMatchingTriangles (IGN_WIN.EXE @ 0x00402050, menu.c) */
+const int32_t **Menu_CollectMatchingTriangles(const int32_t **out_ptrs,
+    const int32_t *msh_data, int32_t target_layer, volatile int32_t x_min,
+    volatile int32_t y_min, volatile int32_t x_max, volatile int32_t y_max)
+{
+    int32_t total;
+    uint32_t record = Menu_FirstGroupPolygon(msh_data, &total);
+    uint32_t output = (uint32_t)out_ptrs;
+    int32_t i;
+
+    for (i = 0; i < total; ++i) {
+        if (!Menu_IsGroupPolygon(record))
+            break;
+        if (Menu_TestTriangleInBounds((const int32_t *)record, target_layer,
+                x_min, y_min, x_max, y_max)) {
+            *(volatile uint32_t *)output = record;
+            output += sizeof(int32_t *);
+        }
+        record += 11u * sizeof(int32_t);
     }
+    return (const int32_t **)output;
 }
 
 typedef struct MenuGroupUpdateFrame {
@@ -21006,50 +20774,10 @@ typedef char Menu_PointBoundsFrameLayout[(
     offsetof(MenuPointBoundsFrame,x_min)==20 && offsetof(MenuPointBoundsFrame,y_min)==24 &&
     offsetof(MenuPointBoundsFrame,x_max)==28 && offsetof(MenuPointBoundsFrame,y_max)==32) ? 1 : -1];
 
-typedef char Menu_TriangleBoundsFrameLayout[(
-    sizeof(MenuTriangleBoundsFrame)==44 && sizeof(void *)==4 && sizeof(int32_t)==4 &&
-    offsetof(MenuTriangleBoundsFrame,saved_ebp)==0 &&
-    offsetof(MenuTriangleBoundsFrame,saved_edi)==4 &&
-    offsetof(MenuTriangleBoundsFrame,saved_esi)==8 &&
-    offsetof(MenuTriangleBoundsFrame,saved_ebx)==12 &&
-    offsetof(MenuTriangleBoundsFrame,return_address)==16 &&
-    offsetof(MenuTriangleBoundsFrame,poly)==20 &&
-    offsetof(MenuTriangleBoundsFrame,target_layer)==24 &&
-    offsetof(MenuTriangleBoundsFrame,x_min)==28 &&
-    offsetof(MenuTriangleBoundsFrame,y_min)==32 &&
-    offsetof(MenuTriangleBoundsFrame,x_max)==36 &&
-    offsetof(MenuTriangleBoundsFrame,y_max)==40) ? 1 : -1];
-
-typedef char Menu_TriangleSelectionFrameLayout[(
-    sizeof(MenuTriangleSelectionFrame)==52 && sizeof(void *)==4 && sizeof(int32_t)==4 &&
-    offsetof(MenuTriangleSelectionFrame,saved_ebp)==0 &&
-    offsetof(MenuTriangleSelectionFrame,saved_edi)==4 &&
-    offsetof(MenuTriangleSelectionFrame,saved_esi)==8 &&
-    offsetof(MenuTriangleSelectionFrame,saved_ebx)==12 &&
-    offsetof(MenuTriangleSelectionFrame,total)==16 &&
-    offsetof(MenuTriangleSelectionFrame,return_address)==20 &&
-    offsetof(MenuTriangleSelectionFrame,result_or_output)==24 &&
-    offsetof(MenuTriangleSelectionFrame,mesh)==28 &&
-    offsetof(MenuTriangleSelectionFrame,target_layer)==32 &&
-    offsetof(MenuTriangleSelectionFrame,x_min)==36 &&
-    offsetof(MenuTriangleSelectionFrame,y_min)==40 &&
-    offsetof(MenuTriangleSelectionFrame,x_max)==44 &&
-    offsetof(MenuTriangleSelectionFrame,y_max)==48) ? 1 : -1];
-
-/* Borrowed two-save caller frame; no backing storage. */
-typedef struct MenuGroupCountFrame {
-    uint32_t saved_esi, saved_ebx;
-    void *return_address;
-    const int32_t *mesh;
-} MenuGroupCountFrame;
-typedef char Menu_GroupCountLayout[(
-    sizeof(void *)==4 && sizeof(int32_t)==4 && sizeof(MenuGroupCountFrame)==16 &&
-    offsetof(MenuGroupCountFrame,saved_esi)==0 &&
-    offsetof(MenuGroupCountFrame,saved_ebx)==4 &&
-    offsetof(MenuGroupCountFrame,return_address)==8 && offsetof(MenuGroupCountFrame,mesh)==GROUP_COUNT_MESH && GROUP_COUNT_MESH==12 &&
-    sizeof(MenuItemGroup)==24 && offsetof(MenuItemGroup,count)==GROUP_HEADER_COUNT && GROUP_HEADER_COUNT==0 &&
-    offsetof(MenuItemGroup,current_index)==GROUP_HEADER_CURRENT && GROUP_HEADER_CURRENT==4 && offsetof(MenuItemGroup,prev_index)==GROUP_HEADER_PREVIOUS && GROUP_HEADER_PREVIOUS==8 &&
-    sizeof(int32_t)==GROUP_MESH_COUNT && GROUP_MESH_COUNT==4 && 11*sizeof(int32_t)==GROUP_RECORD_BYTES && GROUP_RECORD_BYTES==44) ? 1 : -1];
+typedef char Menu_GroupHeaderLayout[(
+    sizeof(MenuItemGroup) == 24 && offsetof(MenuItemGroup, count) == 0 &&
+    offsetof(MenuItemGroup, current_index) == 4 && offsetof(MenuItemGroup, prev_index) == 8 &&
+    sizeof(int32_t) == 4 && sizeof(void *) == 4) ? 1 : -1];
 
 /* Borrowed saved/caller frames; these types allocate no storage. */
 typedef struct MenuNodeCallFrame {

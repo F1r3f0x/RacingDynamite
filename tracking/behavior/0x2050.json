@@ -1,0 +1,41 @@
+{
+  "rva": 8272,
+  "symbol": "Menu_CollectMatchingTriangles",
+  "owner": "decomp/src/menu.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "menu-collect-v1",
+  "scope": "Collect matching addresses and return the advanced cursor. Check all tag bytes, output aliasing a later tag, partial faults, live changes, ordering and the caller's terminated pointer list.",
+  "assumptions": [
+    "Pinned VC4.2 x86 cdecl with 32-bit addresses, little-endian words and the direction flag clear.",
+    "The differential uses original game callees with deterministic CRT allocation and free hooks. Native controls use the production objects and CRT heap."
+  ],
+  "exclusions": [
+    "Changing caller stack arguments, arbitrary heap corruption or overlapping meshes beyond the fixtures, exception resumption and fault-time registers.",
+    "The group builder and complete menu navigation are outside this verdict."
+  ],
+  "fixtures": {
+    "tests/menu_triangles/run_collect.py": "63ef5b2eece36aa77491683868e358af742b36ae889031e647d8f27962ea9e52",
+    "tests/menu_triangles/contract.py": "77ad16c7cb91447d7d17979e6ee13cb79537d4f4a3d02dc27014ecbd3c6d5ae8",
+    "tests/menu_triangles/caller.c": "f2acc0bbdd525596836c42149fc796096ec7f1ccb91dbb769b6df166e0ad20ee",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
+  },
+  "review": {
+    "commit": "1b2858ed73e4d03a1485aae72e1611d0fa668214",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-menu-triangles/reviewed",
+    "result": "build/menu-collect-contract/8b6af957fd1146d9845964e199947e86/result.json",
+    "result_sha256": "ac53eb8360fb417f572ab888eec7b2148591cd102e597e302443494584989da4",
+    "owner_sha256": "f8528206f48e2b2fbc5cae3f35ef3ffda9868702defc88b8c99320564580f4cf",
+    "link_report_sha256": "034244fd34eacc250bc193263d7f7ad7cfff643e35ff292d52a04c199eb292f3",
+    "cases_sha256": "88180ac30e93b6ac8ad255b09a7fb5bf407c207643cda86a8c29de2734b84d28",
+    "cases": 275,
+    "mutation_detections": 251,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 44
+    }
+  }
+}

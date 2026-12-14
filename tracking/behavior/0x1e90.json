@@ -1,0 +1,41 @@
+{
+  "rva": 7824,
+  "symbol": "Menu_CountGroupItems",
+  "owner": "decomp/src/menu.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "menu-group-v1",
+  "scope": "Initialize the active item header with three live group lookups. Count the eligible polygon prefix with a signed total and wrapping vertex offset. Check read order, redirected groups, all tag bytes, header faults and the actual group builder allocations.",
+  "assumptions": [
+    "Pinned VC4.2 x86 cdecl with 32-bit addresses, little-endian words and the direction flag clear.",
+    "The differential uses original game callees with deterministic CRT allocation and free hooks. Native controls use the production objects and CRT heap."
+  ],
+  "exclusions": [
+    "Changing caller stack arguments, arbitrary heap corruption or overlapping meshes beyond the fixtures, exception resumption and fault-time registers.",
+    "The group builder and complete menu navigation are outside this verdict."
+  ],
+  "fixtures": {
+    "tests/menu_triangles/run_group.py": "d5820ae306799486dde5f4e2f728fe557b0e41effc094566816f2a0027bad5c9",
+    "tests/menu_triangles/contract.py": "77ad16c7cb91447d7d17979e6ee13cb79537d4f4a3d02dc27014ecbd3c6d5ae8",
+    "tests/menu_triangles/caller.c": "f2acc0bbdd525596836c42149fc796096ec7f1ccb91dbb769b6df166e0ad20ee",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
+  },
+  "review": {
+    "commit": "1b2858ed73e4d03a1485aae72e1611d0fa668214",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-menu-triangles/reviewed",
+    "result": "build/menu-group-contract/8e6e02b634e746b1951c93d43352f27a/result.json",
+    "result_sha256": "539643ea89ba402e8f8eba2305c89a5524bc5a499c99a75a5eead9e3fbdea19c",
+    "owner_sha256": "f8528206f48e2b2fbc5cae3f35ef3ffda9868702defc88b8c99320564580f4cf",
+    "link_report_sha256": "034244fd34eacc250bc193263d7f7ad7cfff643e35ff292d52a04c199eb292f3",
+    "cases_sha256": "8d0a205e2dc3c3a1291a8090c60c0eeda38196cf51e14068b9cfb3d44472964a",
+    "cases": 271,
+    "mutation_detections": 269,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 42
+    }
+  }
+}

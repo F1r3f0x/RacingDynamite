@@ -82,9 +82,9 @@ void Menu_AddItemGroup(const int32_t *msh_data, int32_t filter_tag);
 
 int32_t Menu_CountGroupItems(const int32_t *msh_data);
 int32_t Menu_TestPointInBounds(int32_t layer, volatile int32_t x, volatile int32_t y, int32_t target_layer, int32_t x_min, int32_t y_min, int32_t x_max, int32_t y_max);
-int32_t Menu_TestTriangleInBounds(const int32_t *poly, int32_t target_layer, int32_t x_min, int32_t y_min, int32_t x_max, int32_t y_max);
-int32_t Menu_CountMatchingTriangles(int32_t count, const int32_t *msh_data, int32_t target_layer, int32_t x_min, int32_t y_min, int32_t x_max, int32_t y_max);
-const int32_t **Menu_CollectMatchingTriangles(const int32_t **out_ptrs, const int32_t *msh_data, int32_t target_layer, int32_t x_min, int32_t y_min, int32_t x_max, int32_t y_max);
+int32_t Menu_TestTriangleInBounds(const int32_t *poly, int32_t target_layer, int32_t x_min, int32_t y_min, volatile int32_t x_max, volatile int32_t y_max);
+int32_t Menu_CountMatchingTriangles(int32_t count, const int32_t *msh_data, int32_t target_layer, volatile int32_t x_min, volatile int32_t y_min, volatile int32_t x_max, volatile int32_t y_max);
+const int32_t **Menu_CollectMatchingTriangles(const int32_t **out_ptrs, const int32_t *msh_data, int32_t target_layer, volatile int32_t x_min, volatile int32_t y_min, volatile int32_t x_max, volatile int32_t y_max);
 void Menu_UpdateItemGroups(void);
 extern volatile double g_menuLastTime; /* VA 0x004BF568 */
 
