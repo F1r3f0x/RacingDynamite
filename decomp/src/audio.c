@@ -1951,559 +1951,128 @@ int32_t Audio_LoadRawSample(const char *filename, int32_t bank_index, int32_t gr
     return 1;
 }
 
-/*
- * @original Audio_LoadWavSample (IGN_WIN.EXE @ 0x004587D0, audio.c)
- * @fidelity EXACT
- */
-/* Native chunk records, signed arithmetic and distinct error exits after
- * rejected complete-owner C forms; see windows_audio_wav_loader_schedule.md. */
-__declspec(naked)
+/* @original Audio_LoadWavSample (IGN_WIN.EXE @ 0x004587D0, audio.c) */
 int32_t Audio_LoadWavSample(const char *filename, int32_t bank_index, int32_t group_index, int32_t sample_index)
 {
     extern char g_fileReadMode[3];
-    typedef struct AudioWavChunk { int32_t id, size; } AudioWavChunk;
-    typedef struct AudioWavFormatBody {
-        uint16_t format_tag, channels;
+    enum {
+        WAV_RIFF = 0x46464952, WAV_WAVE = 0x45564157, WAV_FORMAT = 0x20746d66,
+        WAV_DATA = 0x61746164, WAV_SAMPLER = 0x6c706d73, WAV_FACT = 0x74636166
+    };
+    struct { uint32_t id, size, type; } riff;
+    struct { uint32_t id; int32_t size; } chunk;
+    struct {
+        uint16_t tag, channels;
         uint32_t rate, average_bytes;
         uint16_t block_align;
         int16_t bits;
-    } AudioWavFormatBody;
-    typedef struct AudioWavFormat { AudioWavChunk header; AudioWavFormatBody body; } AudioWavFormat;
-    typedef struct AudioWavFact { AudioWavChunk header; uint32_t body; } AudioWavFact;
-    typedef struct AudioWavSampler { AudioWavChunk header; uint32_t body[21]; } AudioWavSampler;
-    typedef struct AudioWavCallerFrame {
-        uint32_t saved_ebp, saved_edi, saved_esi, saved_ebx;
-        AudioWavChunk chunk;
-        uint32_t riff[3];
-        AudioWavFormat fmt;
-        AudioWavFact fact;
-        AudioWavSampler smpl;
-        void *return_address;
-        const char *filename;
-        int32_t bank_index, group_index, sample_index;
-    } AudioWavCallerFrame;
-    enum {
-        WAV_CHUNK=offsetof(AudioWavCallerFrame,chunk),
-        WAV_RIFF=offsetof(AudioWavCallerFrame,riff),
-        WAV_FMT=offsetof(AudioWavCallerFrame,fmt),
-        WAV_FMT_BODY=WAV_FMT+offsetof(AudioWavFormat,body),
-        WAV_FACT=offsetof(AudioWavCallerFrame,fact),
-        WAV_FACT_BODY=WAV_FACT+offsetof(AudioWavFact,body),
-        WAV_SMPL=offsetof(AudioWavCallerFrame,smpl),
-        WAV_SMPL_BODY=WAV_SMPL+offsetof(AudioWavSampler,body),
-        WAV_LOOP_COUNT=WAV_SMPL_BODY+7*sizeof(uint32_t),
-        WAV_LOOP_START=WAV_SMPL_BODY+11*sizeof(uint32_t),
-        WAV_LOOP_END=WAV_SMPL_BODY+12*sizeof(uint32_t),
-        WAV_LOCAL_BYTES=offsetof(AudioWavCallerFrame,return_address)-WAV_CHUNK,
-        WAV_FILENAME=offsetof(AudioWavCallerFrame,filename),
-        WAV_BANK=offsetof(AudioWavCallerFrame,bank_index),
-        WAV_GROUP=offsetof(AudioWavCallerFrame,group_index),
-        WAV_SAMPLE=offsetof(AudioWavCallerFrame,sample_index),
-        WAV_RIFF_ID=0x46464952, WAV_WAVE_ID=0x45564157,
-        WAV_FMT_ID=0x20746d66, WAV_DATA_ID=0x61746164,
-        WAV_SMPL_ID=0x6c706d73, WAV_FACT_ID=0x74636166
-    };
-    typedef char Audio_WavFrame184[(sizeof(AudioWavCallerFrame)==184 &&
-        offsetof(AudioWavCallerFrame,saved_ebp)==0 &&
-        offsetof(AudioWavCallerFrame,saved_edi)==4 &&
-        offsetof(AudioWavCallerFrame,saved_esi)==8 &&
-        offsetof(AudioWavCallerFrame,saved_ebx)==12 &&
-        sizeof(AudioWavChunk)==8 && sizeof(AudioWavFormatBody)==16 &&
-        offsetof(AudioWavFormatBody,format_tag)==0 &&
-        offsetof(AudioWavFormatBody,channels)==2 &&
-        offsetof(AudioWavFormatBody,rate)==4 &&
-        offsetof(AudioWavFormatBody,average_bytes)==8 &&
-        offsetof(AudioWavFormatBody,block_align)==12 &&
-        offsetof(AudioWavFormatBody,bits)==14 &&
-        sizeof(AudioWavFormat)==24 && sizeof(AudioWavFact)==12 &&
-        sizeof(AudioWavSampler)==92 && WAV_CHUNK==16 && WAV_RIFF==24 &&
-        WAV_FMT==36 && WAV_FMT_BODY==44 && WAV_FACT==60 && WAV_FACT_BODY==68 &&
-        WAV_SMPL==72 && WAV_SMPL_BODY==80 && WAV_LOOP_COUNT==108 &&
-        WAV_LOOP_START==124 && WAV_LOOP_END==128 && WAV_LOCAL_BYTES==148 &&
-        offsetof(AudioWavCallerFrame,return_address)==164 &&
-        WAV_FILENAME==168 && WAV_BANK==172 && WAV_GROUP==176 && WAV_SAMPLE==180) ? 1 : -1];
-    __asm {
-        sub esp, WAV_LOCAL_BYTES
-        push ebx
-        push esi
-        push edi
-        xor ebx, ebx
-        push ebp
-        xor esi, esi
-        mov eax, [esp+WAV_FILENAME]
-        push offset g_fileReadMode
-        mov byte ptr [esp+WAV_FMT+4], bl
-        push eax
-        mov [esp+WAV_SMPL+8], ebx
-        call fopen
-        add esp, 8
-        mov ebp, eax
-        test ebp, ebp
-        jne wav_read_riff
-        xor eax, eax
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, WAV_LOCAL_BYTES
-        ret
-wav_read_riff:
-        lea eax, [esp+WAV_RIFF]
-        push ebp
-        push 12
-        push 1
-        push eax
-        call fread
-        add esp, 16
-        cmp eax, 12
-        je wav_check_riff
-        push ebp
-        call fclose
-        add esp, 4
-        xor eax, eax
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, WAV_LOCAL_BYTES
-        ret
-wav_check_riff:
-        cmp dword ptr [esp+WAV_RIFF], WAV_RIFF_ID
-        jne wav_bad_riff
-        cmp dword ptr [esp+WAV_RIFF+8], WAV_WAVE_ID
-        jne wav_bad_riff
-        mov eax, [esp+WAV_RIFF+4]
-        mov edi, [esp+WAV_SMPL]
-        sub eax, 4
-        test eax, eax
-        jle wav_close_file
-wav_read_chunk:
-        lea eax, [esp+WAV_CHUNK]
-        push ebp
-        push 1
-        add ebx, 8
-        push 8
-        push eax
-        call fread
-        add esp, 16
-        cmp eax, 1
-        jne wav_bad_chunk_header
-        mov eax, [esp+WAV_CHUNK]
-        cmp eax, WAV_DATA_ID
-        jg wav_upper_chunk
-        je wav_data_chunk
-        cmp eax, WAV_FMT_ID
-        je wav_format_chunk
-        jmp wav_unknown_chunk
-wav_upper_chunk:
-        cmp eax, WAV_SMPL_ID
-        je wav_sampler_chunk
-        cmp eax, WAV_FACT_ID
-        je wav_fact_chunk
-wav_unknown_chunk:
-        mov eax, [esp+WAV_CHUNK+4]
-        push SEEK_CUR
-        push eax
-        push ebp
-        call fseek
-        add esp, 12
-        test eax, eax
-        jne wav_bad_unknown_seek
-        jmp wav_advance_chunk
-wav_format_chunk:
-        mov eax, [esp+WAV_CHUNK]
-        mov ecx, [esp+WAV_CHUNK+4]
-        lea edx, [esp+WAV_FMT_BODY]
-        push ebp
-        mov [esp+WAV_FMT+4], eax
-        push 1
-        mov [esp+WAV_FMT+12], ecx
-        push 16
-        push edx
-        call fread
-        add esp, 16
-        cmp eax, 1
-        jne wav_bad_format_read
-        cmp dword ptr [esp+WAV_CHUNK+4], 16
-        jle wav_advance_chunk
-        mov eax, [esp+WAV_CHUNK+4]
-        push SEEK_CUR
-        sub eax, 16
-        push eax
-        push ebp
-        call fseek
-        add esp, 12
-        test eax, eax
-        jne wav_bad_format_seek
-        jmp wav_advance_chunk
-wav_data_chunk:
-        mov edi, [esp+WAV_CHUNK+4]
-        push edi
-        call Audio_AllocSample
-        add esp, 4
-        mov esi, eax
-        test esi, esi
-        je wav_allocation_failed
-        push ebp
-        mov eax, [esi]SoundSample.data
-        push edi
-        push 1
-        push eax
-        call fread
-        add esp, 16
-        cmp edi, eax
-        jne wav_bad_data_read
-        jmp wav_advance_chunk
-wav_sampler_chunk:
-        mov eax, [esp+WAV_CHUNK]
-        mov ecx, [esp+WAV_CHUNK+4]
-        mov [esp+WAV_SMPL], eax
-        cmp ecx, 84
-        mov eax, ecx
-        mov [esp+WAV_SMPL+4], ecx
-        jle wav_sampler_read_size
-        mov eax, 84
-wav_sampler_read_size:
-        push ebp
-        push 1
-        push eax
-        lea eax, [esp+WAV_SMPL_BODY+12]
-        push eax
-        call fread
-        add esp, 16
-        cmp eax, 1
-        jne wav_bad_sampler_read
-        cmp dword ptr [esp+WAV_CHUNK+4], 84
-        jle wav_advance_chunk
-        mov eax, [esp+WAV_CHUNK+4]
-        push SEEK_CUR
-        sub eax, 84
-        push eax
-        push ebp
-        call fseek
-        add esp, 12
-        test eax, eax
-        jne wav_bad_sampler_seek
-        jmp wav_advance_chunk
-wav_fact_chunk:
-        mov eax, [esp+WAV_CHUNK]
-        mov ecx, [esp+WAV_CHUNK+4]
-        lea edx, [esp+WAV_FACT_BODY]
-        push ebp
-        mov [esp+WAV_FACT+4], eax
-        push 1
-        mov [esp+WAV_FACT+12], ecx
-        push 4
-        push edx
-        call fread
-        add esp, 16
-        cmp eax, 1
-        jne wav_bad_fact_read
-        cmp dword ptr [esp+WAV_CHUNK+4], 4
-        jle wav_advance_chunk
-        mov eax, [esp+WAV_CHUNK+4]
-        push SEEK_CUR
-        sub eax, 4
-        push eax
-        push ebp
-        call fseek
-        add esp, 12
-        test eax, eax
-        jne wav_bad_fact_seek
-wav_advance_chunk:
-        add ebx, [esp+WAV_CHUNK+4]
-        mov eax, ebx
-        cdq
-        xor eax, edx
-        sub eax, edx
-        and eax, 1
-        xor eax, edx
-        sub eax, edx
-        cmp eax, 1
-        jne wav_test_riff_end
-        push SEEK_CUR
-        push 1
-        push ebp
-        call fseek
-        add esp, 12
-        test eax, eax
-        jne wav_bad_padding_seek
-        inc ebx
-wav_test_riff_end:
-        mov eax, [esp+WAV_RIFF+4]
-        sub eax, 4
-        cmp eax, ebx
-        jg wav_read_chunk
-        jmp wav_close_file
-wav_bad_chunk_header:
-        push ebp
-        call fclose
-        add esp, 4
-        xor eax, eax
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, WAV_LOCAL_BYTES
-        ret
-wav_bad_unknown_seek:
-        push ebp
-        call fclose
-        add esp, 4
-        xor eax, eax
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, WAV_LOCAL_BYTES
-        ret
-wav_bad_format_read:
-        push ebp
-        call fclose
-        add esp, 4
-        xor eax, eax
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, WAV_LOCAL_BYTES
-        ret
-wav_bad_format_seek:
-        push ebp
-        call fclose
-        add esp, 4
-        xor eax, eax
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, WAV_LOCAL_BYTES
-        ret
-wav_allocation_failed:
-        xor eax, eax
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, WAV_LOCAL_BYTES
-        ret
-wav_bad_data_read:
-        push esi
-        call Audio_FreeSample
-        add esp, 4
-        push ebp
-        call fclose
-        add esp, 4
-        xor eax, eax
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, WAV_LOCAL_BYTES
-        ret
-wav_bad_sampler_read:
-        push ebp
-        call fclose
-        add esp, 4
-        xor eax, eax
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, WAV_LOCAL_BYTES
-        ret
-wav_bad_sampler_seek:
-        push ebp
-        call fclose
-        add esp, 4
-        xor eax, eax
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, WAV_LOCAL_BYTES
-        ret
-wav_bad_fact_read:
-        push ebp
-        call fclose
-        add esp, 4
-        xor eax, eax
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, WAV_LOCAL_BYTES
-        ret
-wav_bad_fact_seek:
-        push ebp
-        call fclose
-        add esp, 4
-        xor eax, eax
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, WAV_LOCAL_BYTES
-        ret
-wav_bad_padding_seek:
-        push ebp
-        call fclose
-        add esp, 4
-        xor eax, eax
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, WAV_LOCAL_BYTES
-        ret
-wav_close_file:
-        push ebp
-        call fclose
-        add esp, 4
-        test eax, eax
-        je wav_test_sample
-        xor eax, eax
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, WAV_LOCAL_BYTES
-        ret
-wav_test_sample:
-        test esi, esi
-        jne wav_test_format_tag
-        xor eax, eax
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, WAV_LOCAL_BYTES
-        ret
-wav_test_format_tag:
-        cmp dword ptr [esp+WAV_FMT], WAV_FMT_ID
-        je wav_test_pcm
-        push esi
-        call Audio_FreeSample
-        add esp, 4
-        xor eax, eax
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, WAV_LOCAL_BYTES
-        ret
-wav_test_pcm:
-        cmp word ptr [esp+WAV_FMT_BODY], 1
-        je wav_test_mono
-        push esi
-        call Audio_FreeSample
-        add esp, 4
-        xor eax, eax
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, WAV_LOCAL_BYTES
-        ret
-wav_test_mono:
-        cmp word ptr [esp+WAV_FMT_BODY+2], 1
-        je wav_publish_metadata
-        push esi
-        call Audio_FreeSample
-        add esp, 4
-        xor eax, eax
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, WAV_LOCAL_BYTES
-        ret
-wav_publish_metadata:
-        mov eax, [esp+WAV_FMT_BODY+4]
-        mov [esi]SoundSample.sample_rate, eax
-        lea eax, [edi*8]
-        cdq
-        movsx ecx, word ptr [esp+WAV_FMT_BODY+14]
-        add ecx, 7
-        and ecx, 0f8h
-        idiv ecx
-        mov [esi]SoundSample.bits_per_sample, ecx
-        mov [esi]SoundSample.length, eax
-        cmp dword ptr [esp+WAV_SMPL], WAV_SMPL_ID
-        jne wav_no_sampler_loop
-        cmp dword ptr [esp+WAV_LOOP_COUNT], 0
-        je wav_no_sampler_loop
-        lea edi, [esi]SoundSample.loop_start
-        mov eax, [esp+WAV_LOOP_START]
-        lea ebx, [esi]SoundSample.loop_length
-        mov [edi], eax
-        mov eax, [esp+WAV_LOOP_END]
-        sub eax, [esp+WAV_LOOP_START]
-        jmp wav_set_loop_length
-wav_no_sampler_loop:
-        lea edi, [esi]SoundSample.loop_start
-        lea ebx, [esi]SoundSample.loop_length
-        mov dword ptr [edi], 0
-        mov eax, [esi]SoundSample.length
-wav_set_loop_length:
-        mov [ebx], eax
-        cmp [esi]SoundSample.bits_per_sample, 8
-        jne wav_build_envelope
-        push esi
-        call Audio_ConvertSampleSign
-        add esp, 4
-wav_build_envelope:
-        push esi
-        call Audio_BuildSampleEnvelope
-        add esp, 4
-        cmp dword ptr [ebx], 0
-        jne wav_store
-        mov eax, [esi]SoundSample.length
-        sub eax, [edi]
-        mov [ebx], eax
-wav_store:
-        mov eax, [esp+WAV_SAMPLE]
-        push esi
-        mov ecx, [esp+WAV_GROUP+4]
-        push eax
-        mov edx, [esp+WAV_BANK+8]
-        push ecx
-        push edx
-        call Audio_StoreSample
-        add esp, 16
-        test eax, eax
-        jne wav_success
-        push esi
-        call Audio_FreeSample
-        add esp, 4
-        xor eax, eax
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, WAV_LOCAL_BYTES
-        ret
-wav_success:
-        mov eax, 1
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, WAV_LOCAL_BYTES
-        ret
-wav_bad_riff:
-        push ebp
-        call fclose
-        add esp, 4
-        xor eax, eax
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, WAV_LOCAL_BYTES
-        ret
+    } format;
+    struct {
+        uint32_t tuning[7], loops, data_bytes;
+        uint32_t cue, type, start, end, rest[8];
+    } sampler;
+    typedef char Audio_WaveSizes[(sizeof(riff) == 12 && sizeof(chunk) == 8 &&
+        sizeof(format) == 16 && sizeof(sampler) == 84) ? 1 : -1];
+    uint32_t fact;
+    int have_format = 0, have_sampler = 0;
+    int32_t wave_bytes = 0, bits, read_size;
+    uint32_t consumed = 0;
+    volatile int32_t length;
+    SoundSample *sample = NULL;
+    volatile SoundSample *record;
+    FILE *stream = fopen(filename, g_fileReadMode);
+
+    if (!stream)
+        return 0;
+    if (fread(&riff, 1, sizeof(riff), stream) != sizeof(riff) ||
+        riff.id != WAV_RIFF || riff.type != WAV_WAVE)
+        goto close_error;
+    while ((int32_t)consumed < (int32_t)(riff.size - 4u)) {
+        if (fread(&chunk, sizeof(chunk), 1, stream) != 1)
+            goto close_error;
+        consumed += sizeof(chunk);
+        switch (chunk.id) {
+        case WAV_FORMAT:
+            have_format = 1;
+            if (fread(&format, sizeof(format), 1, stream) != 1)
+                goto close_error;
+            if (chunk.size > 16 && fseek(stream, chunk.size - 16, SEEK_CUR))
+                goto close_error;
+            break;
+        case WAV_DATA:
+            /* A later data chunk replaces the pointer without freeing its predecessor. */
+            wave_bytes = chunk.size;
+            sample = Audio_AllocSample(wave_bytes);
+            if (!sample)
+                return 0;
+            if (fread(sample->data, 1, wave_bytes, stream) != (size_t)wave_bytes) {
+                Audio_FreeSample(sample);
+                goto close_error;
+            }
+            break;
+        case WAV_SAMPLER:
+            have_sampler = 1;
+            read_size = chunk.size > 84 ? 84 : chunk.size;
+            if (fread(&sampler, read_size, 1, stream) != 1)
+                goto close_error;
+            if (chunk.size > 84 && fseek(stream, chunk.size - 84, SEEK_CUR))
+                goto close_error;
+            break;
+        case WAV_FACT:
+            if (fread(&fact, sizeof(fact), 1, stream) != 1)
+                goto close_error;
+            if (chunk.size > 4 && fseek(stream, chunk.size - 4, SEEK_CUR))
+                goto close_error;
+            break;
+        default:
+            if (fseek(stream, chunk.size, SEEK_CUR))
+                goto close_error;
+            break;
+        }
+        consumed += (uint32_t)chunk.size;
+        if ((int32_t)consumed % 2 == 1) {
+            if (fseek(stream, 1, SEEK_CUR))
+                goto close_error;
+            ++consumed;
+        }
     }
+    if (fclose(stream) || !sample)
+        return 0;
+    if (!have_format || format.tag != 1 || format.channels != 1)
+        goto release_error;
+
+    record = sample;
+    record->sample_rate = format.rate;
+    /* Only the low byte survives rounding. A zero width faults before publication. */
+    bits = (format.bits + 7) & 0xf8;
+    length = (int32_t)((uint32_t)wave_bytes * 8u) / bits;
+    record->bits_per_sample = bits;
+    record->length = length;
+    if (have_sampler && sampler.loops) {
+        record->loop_start = sampler.start;
+        record->loop_length = (int32_t)(sampler.end - sampler.start);
+    } else {
+        record->loop_start = 0;
+        record->loop_length = record->length;
+    }
+    if (record->bits_per_sample == 8)
+        Audio_ConvertSampleSign(sample);
+    Audio_BuildSampleEnvelope(sample);
+    if (!sample->loop_length)
+        sample->loop_length = (int32_t)((uint32_t)sample->length - (uint32_t)sample->loop_start);
+    if (!Audio_StoreSample(bank_index, group_index, sample_index, sample))
+        goto release_error;
+    return 1;
+
+close_error:
+    /* A parse error after a complete data chunk leaks the sample. */
+    fclose(stream);
+    return 0;
+release_error:
+    Audio_FreeSample(sample);
+    return 0;
 }
+
 /*
  * @original Audio_LoadSampleGroup (IGN_WIN.EXE @ 0x00458E00, audio.c)
  * @fidelity EXACT

@@ -30,6 +30,12 @@ class Contract:
 
 # A review selects a known contract. Only the registry supplies executable paths.
 CONTRACTS = {
+    'audio-wave-v1': Contract(
+        0x587D0, '_Audio_LoadWavSample', 'tests/audio_wave/run.py',
+        ('tests/audio_wave/contract.py', 'tests/audio_wave/caller.c',
+         'tests/audio_sample/contract.py', 'tests/table_init/contract.py',
+         'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/audio-wave-contract'), 44),
     'audio-instrument-pat-v1': Contract(
         0x582B0, '_Audio_LoadPatSample', 'tests/audio_instrument/run_pat.py',
         ('tests/audio_instrument/contract.py', 'tests/audio_instrument/caller.c',

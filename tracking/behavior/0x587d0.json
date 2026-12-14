@@ -1,0 +1,42 @@
+{
+  "rva": 362448,
+  "symbol": "Audio_LoadWavSample",
+  "owner": "decomp/src/audio.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "audio-wave-v1",
+  "scope": "Load a numbered WAV through the directory caller. Compare chunk formats, byte counts, ordering, padding, loops, multiple data chunks, selected leaks, bank ownership, allocation failure, sign conversion, divide faults and PCM data.",
+  "assumptions": [
+    "Pinned VC4.2 x86 cdecl with 32-bit addresses, little-endian words and the direction flag clear.",
+    "The differential uses original game callees with controlled CRT directory, file and allocation services. Native controls use the production objects, pinned runtime and a temporary sample."
+  ],
+  "exclusions": [
+    "Indeterminate fields of a short first sampler chunk, arbitrary corrupt sizes, stack aliases, concurrent file changes, exception resumption and fault-time registers.",
+    "Full bank discovery and audible fidelity."
+  ],
+  "fixtures": {
+    "tests/audio_wave/run.py": "8d7eab76be85dcc3d2cf7b9906be482d73af3c03706dd246ab1ac9bcfab3de37",
+    "tests/audio_wave/contract.py": "3de1efd431d65ea53031cc65f2b3ef20172ede7bceee5bff526c7d5d423514a3",
+    "tests/audio_wave/caller.c": "197b31b2ffe79a24a61ded200209d8031c219a085cebfd13265744c5d6e9528c",
+    "tests/audio_sample/contract.py": "40694b8d64ce3be6fe347deea50028796cbbeb0d234c77cda376759e1808f367",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
+  },
+  "review": {
+    "commit": "1377d77457d8044786d00e814ce4787a78df9402",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-wave-audio/reviewed",
+    "result": "build/audio-wave-contract/5b109a0408dc4e05ac909f4e7e6d68ab/result.json",
+    "result_sha256": "a41880860e371c1c525f528152a8d39344b84a2d8511bb284b194c0c25b51e09",
+    "owner_sha256": "5cd984f891c4015785963e777733dd1e98260f79bc5e448602bf3cc0642f3abf",
+    "link_report_sha256": "9fa2358922bc874fee1ea7d0398747c0074960f2ee8e083a5633c1ca1638449b",
+    "cases_sha256": "5f0068df3f6465a25eb56ccc165f6aa2c087571ba3a7d2f912f9292074c1f5b7",
+    "cases": 53,
+    "mutation_detections": 16,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 44
+    }
+  }
+}
