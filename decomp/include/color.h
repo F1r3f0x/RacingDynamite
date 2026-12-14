@@ -14,6 +14,7 @@ void Color_AverageRGBPair(const uint8_t *rgb1, const uint8_t *rgb2, int32_t *out
 void Color_InterpolateRGB(const uint8_t *rgb1, const uint8_t *rgb2, int32_t *out_rgb, int32_t alpha);
 int32_t Color_FindNearestColor(const int32_t *target_rgb, const uint8_t *palette,
                                uint32_t);
+/* Fills a writable 256-by-256 byte table in destination-first store order. */
 void Color_GenerateTransparencyTable(uint8_t *table);
 void Color_ClassifyPaletteBands(const uint8_t *palette);
 void Color_BuildBlendTable(const uint8_t *palette, uint8_t *table, int32_t alpha);

@@ -188,34 +188,19 @@ int32_t Color_FindNearestColor(const int32_t *target_rgb, const uint8_t *palette
 
 /*
  * @original Color_GenerateTransparencyTable (IGN_WIN.EXE @ 0x00402940, color.c)
- * @fidelity EXACT
+ * The archived assembly body matched exactly. The table is initialized in
+ * destination-first order, including an intermediate write for nonzero sources.
  */
-/* Two ordered stores for every nonzero source. TEST must precede the first
- * store so a guarded destination retains the original fault-time flags. */
-__declspec(naked)
-void Color_GenerateTransparencyTable(uint8_t *table) {
-    __asm {
-        mov ecx, [esp + 4]
-        push ebx
-        xor ebx, ebx
-transparency_destination:
-        xor edx, edx
-        lea eax, [ebx + ecx]
-transparency_source:
-        test edx, edx
-        mov [eax], bl
-        je transparency_next
-        mov [eax], dl
-transparency_next:
-        add eax, 256
-        inc edx
-        cmp edx, 256
-        jl transparency_source
-        inc ebx
-        cmp ebx, 256
-        jl transparency_destination
-        pop ebx
-        ret
+void Color_GenerateTransparencyTable(uint8_t *table)
+{
+    unsigned int destination, source;
+    for (destination = 0; destination < 256u; ++destination) {
+        for (source = 0; source < 256u; ++source) {
+            volatile uint8_t *cell = table + destination + source * 256u;
+            *cell = (uint8_t)destination;
+            if (source != 0)
+                *cell = (uint8_t)source;
+        }
     }
 }
 

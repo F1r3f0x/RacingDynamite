@@ -1,6 +1,6 @@
 # Lisa3D Software Rasterizer Architecture
 
-## Verified Windows packet ordering
+## Verified Windows renderer behavior
 
 The Windows renderer groups draw commands by depth. `Lisa_EmitTexturedPolygonBatch` (RVA `0x4BB90`) emits packet words for visible polygons and links the packets into depth buckets. In the native caller test, two visible polygons separated by a culled one produce two packets. The bucket links put the later packet first. [Textured batch observations and fixtures](../lisa_batch_port.md)
 
@@ -10,7 +10,9 @@ Image and geometry loaders share `Gfx_AppendResourceId` (RVA `0x636B0`) to grow 
 
 The graphics pointer-table iterator (`0x5F770`) searches after the current ID against a cached signed limit. The tracked release routine (`0x5F5F0`) clears the first matching slot before raw free, then observes the live cursor. Their C contracts preserve the original guarded reads, duplicate behavior and tested effects. [Pointer-table operations and coverage limits](../ports/gfx-table-walk.md)
 
-The sections below describe the broader engine from earlier reconstruction work. The Windows tests above cover packet production and ordering.
+Windows race initialization builds a 64 KiB transparency table. Source index zero preserves the destination index. Nonzero source indices replace it. The generator writes each destination byte before any source overwrite, and the race initializer publishes the table after filling it. [Transparency table observations and coverage limits](../ghidra/windows_color_generate_transparency.md)
+
+The sections below describe the broader engine from earlier reconstruction work.
 
 ## 1. Overview
 

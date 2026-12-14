@@ -24,6 +24,11 @@ class Contract:
 
 # A review selects a known contract. Only the registry supplies executable paths.
 CONTRACTS = {
+    'color-transparency-v1': Contract(
+        0x2940, '_Color_GenerateTransparencyTable', 'tests/color_transparency/run.py',
+        ('tests/color_transparency/contract.py', 'tests/color_transparency/caller.c',
+         'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/color-transparency-contract'), 42),
     'audio-reciprocal-v1': Contract(
         0x58240, '_Audio_ComputeReciprocal32', 'tests/audio_reciprocal/run.py',
         ('tests/audio_reciprocal/contract.py', 'tests/audio_reciprocal/caller.c',

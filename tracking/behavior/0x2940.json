@@ -1,0 +1,42 @@
+{
+  "rva": 10560,
+  "symbol": "Color_GenerateTransparencyTable",
+  "owner": "decomp/src/color.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "color-transparency-v1",
+  "scope": "All 65,536 table entries and 130,816 ordered byte stores on complete calls; two guarded write prefixes and preserved cdecl state on return. Three modeled race allocations compare request, accounting and table/shade publication. The native race initializer uses real allocation and pool release; a wrong-value mutation and an intermediate-store omission are detected.",
+  "exclusions": [
+    "Unreadable argument or caller stack, aliases with caller or code state, and concurrent mutation",
+    "Fault-time flags, volatile registers, and debugger or exception-resumption context",
+    "Allocation failure, renderer consumption of the table, and full race execution"
+  ],
+  "assumptions": [
+    "Ordinary x86 cdecl with a separate writable 65,536-byte buffer or one of the guarded mappings tested",
+    "The real race initializer and its caller use the published pointers; the next progress routine overwrites EAX before reading it",
+    "Modeled allocator returns a zeroed 128 KiB block. Native verification exercises the real production pool implementation."
+  ],
+  "fixtures": {
+    "tests/color_transparency/run.py": "060ae3b331b0c3e54067cedaf3e13b3570e4ad17db6472266078ff77a7ed6de1",
+    "tests/color_transparency/contract.py": "8164ab232bca1812aba8c4f74d1825a2e4ea4c76b2ba6d7d5822a299bb35d081",
+    "tests/color_transparency/caller.c": "17b601fa5547d465df1b1bc8856e4b30cc51f736deca878d8e2aed390368e186",
+    "tools/port_leaf_contract.py": "c459e04b5eb3728c64a03e9e1b786092e104afd909a10b5b3b1d15469be8d136",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
+  },
+  "review": {
+    "commit": "30b200ee8e97e25d61f313656540b8d9eaff9e8b",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-color-transparency/reviewed",
+    "result": "build/color-transparency-contract/310f94c33eef48da81fcc179fc830a6c/result.json",
+    "result_sha256": "dea25a8b2899d7a008c223026658377c86830753e8c6422ab6621bbdefbd6f36",
+    "owner_sha256": "6adebf1b858d6e3a26035b579a6ac78d3a44715791722c204fee298562523103",
+    "link_report_sha256": "04d9e2d8ad08bd6f70d89ef865dab1ebcf2f186440bf70f3e6155ad2d44ad7b4",
+    "cases_sha256": "5905403bc47b98c92ee3d9cd9e8235b4d78f2251a7d56a94d316a5b227899765",
+    "cases": 7,
+    "mutation_detections": 7,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 42
+    }
+  }
+}
