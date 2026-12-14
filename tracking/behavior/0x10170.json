@@ -1,0 +1,41 @@
+{
+  "rva": 65904,
+  "symbol": "Menu_ParseModelChunks",
+  "owner": "decomp/src/menu.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "menu-model-descriptors-v1",
+  "scope": "Emit three-word model descriptors and reuse the latest sequence. Check pre-sequence stack values, live table reloads, signed lengths, replacement, skipped tags, a backward step and a failed store.",
+  "assumptions": [
+    "Pinned VC4.2 x86 cdecl with 32-bit addresses, little-endian words and the direction flag clear.",
+    "Void routine with a single stream pointer. Under VC4.2 x86 the prior allocation return address occupies the word eight bytes below the argument home. The native loader checks the actual relocated site."
+  ],
+  "exclusions": [
+    "Arbitrary stack overlap, cyclic or unbounded streams, general heap faults and exception recovery.",
+    "Use of stale descriptors by downstream rendering and other compilers or calling conventions."
+  ],
+  "fixtures": {
+    "tests/menu_model_descriptors/run.py": "6d1a0b6f072da478ec5153d90bf50e67e49eea1c84435fba9212e87d46b64cf7",
+    "tests/menu_model_descriptors/contract.py": "ba33e25f1df5bc01bc565b64cc959a1cd9067412c23417b1f11fcbf3c90bc5a6",
+    "tests/menu_model_descriptors/caller.c": "710da13043904f199eb9ac941bf48181f701ea555f744f07d07512df1db1a0dc",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
+  },
+  "review": {
+    "commit": "8daa882e1407086b000bf6b5b1d45cfeaaa3b2a4",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-menu-model-descriptors/reviewed",
+    "result": "build/menu-model-descriptors-contract/3b10225bb3dc483e8c6b99fc5d1fcb0e/result.json",
+    "result_sha256": "225df87f0d8fbe6efaab7a86d0c8a8d4a0a311b9bb99b157eb30e297cf4f3349",
+    "owner_sha256": "77a8cef195a4b8058fc80da2a82c2e89b4a2dfa1ced39732cd4619d0d9140de5",
+    "link_report_sha256": "07fc73398fd18b6f290596fb2095666878cbfbab6dfda9c6e7161c688148acc2",
+    "cases_sha256": "dbe68a7fbf5fa0e1ca0041513527b5639d1cfffdef111b3c48bf0112e4de9106",
+    "cases": 41,
+    "mutation_detections": 33,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 41
+    }
+  }
+}

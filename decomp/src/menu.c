@@ -3980,69 +3980,37 @@ cdp_bad_signature:
 
 extern volatile void *g_menuModelChunkTable; /* Canonical model-loader view;original VA004C4C50. */
 
-/*
- * @original Menu_ParseModelChunks (IGN_WIN.EXE @ 0x00410170, menu.c)
- * @fidelity EXACT
- */
-__declspec(naked)
-void Menu_ParseModelChunks(const void *chunk) {
-    const uint8_t *ptr;
-    const uint8_t *li01_data;
-    int32_t li01_dwords;
-    int32_t offset;
-    { uint32_t tag; { uint8_t *table; } { int32_t size; } }
+/* @original Menu_ParseModelChunks (IGN_WIN.EXE @ 0x00410170) */
+void Menu_ParseModelChunks(const void *chunk)
+{
+    const volatile uint32_t *header = (const volatile uint32_t *)chunk;
+    volatile uint32_t * volatile *table = (volatile uint32_t * volatile *)&g_menuModelChunkTable;
+    uint32_t sequence, length;
+    volatile uint32_t offset;
+    volatile uint32_t tag;
 
-    /* The pre-li01 values are the same borrowed, uninitialized stack word.
-     * Live output-pointer reloads and signed division are intentional.
-     * See windows_menu_model_parser_schedule.md. */
-    __asm {
-        sub esp, 4
-        push ebx
-        push esi
-        push edi
-        mov edi, dword ptr [esp + 20]
-        cmp dword ptr [edi], 0x7878696c
-        je parse_descriptors_done
-        xor esi, esi
-        mov eax, dword ptr [esp + 12]
-        mov edx, dword ptr [esp + 12]
-parse_descriptors_tag:
-        mov ecx, dword ptr [edi]
-        cmp ecx, 0x3030696c
-        je parse_descriptors_model
-        cmp ecx, 0x3130696c
-        je parse_descriptors_sequence
-        jmp parse_descriptors_next
-parse_descriptors_model:
-        lea ecx, [edi + 8]
-        mov ebx, dword ptr [g_menuModelChunkTable]
-        mov dword ptr [ebx + esi], ecx
-        add esi, 12
-        mov ebx, dword ptr [g_menuModelChunkTable]
-        mov dword ptr [ebx + esi - 8], edx
-        mov ebx, dword ptr [g_menuModelChunkTable]
-        mov dword ptr [ebx + esi - 4], eax
-        jmp parse_descriptors_next
-parse_descriptors_sequence:
-        mov eax, dword ptr [edi + 4]
-        cdq
-        and edx, 3
-        add eax, edx
-        lea edx, [edi + 8]
-        sar eax, 2
-parse_descriptors_next:
-        mov ecx, dword ptr [edi + 4]
-        add ecx, 8
-        add edi, ecx
-        cmp dword ptr [edi], 0x7878696c
-        jne parse_descriptors_tag
-parse_descriptors_done:
-        pop edi
-        pop esi
-        pop ebx
-        add esp, 4
-        ret
-    }
+    if (header[0] == 0x7878696cu) /* lixx */
+        return;
+
+    /* Pinned x86 cdecl. Before the first li01, both fields come from
+     * the word just below the return address. In Menu_LoadModelChunks
+     * this is the return site of the preceding descriptor allocation. */
+    length = *(const volatile uint32_t *)((uintptr_t)&chunk - 8u);
+    sequence = *(const volatile uint32_t *)((uintptr_t)&chunk - 8u);
+    offset = 0;
+    do {
+        tag = header[0];
+        if (tag == 0x3030696cu) { /* li00 */
+            (*table)[offset] = (uint32_t)(header + 2);
+            (*table)[offset + 1] = sequence;
+            (*table)[offset + 2] = length;
+            offset += 3;
+        } else if (tag == 0x3130696cu) { /* li01 */
+            length = (uint32_t)((int32_t)header[1] / 4);
+            sequence = (uint32_t)(header + 2);
+        }
+        header = (const volatile uint32_t *)((uintptr_t)header + 8u + header[1]);
+    } while (header[0] != 0x7878696cu);
 }
 
 extern void * volatile g_menuModelChunkLi02Table;                  /* VA 0x004C4C64 */

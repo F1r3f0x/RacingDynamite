@@ -20,9 +20,28 @@ Both routines read the output pointer again for each store. The
 types with a real pool and a preceding sequence and model. The probes use
 synthetic records. They do not cover all asset files or later rasterization.
 
-The separate descriptor parser at RVA 0x10170 still has a stack dependency
-when a model precedes the first sequence. Revisit it with a C representation
-that reproduces the same borrowed word in both fields under its real loader.
+## Reviewed descriptor parser
+
+The [descriptor comparison](../../tests/menu_model_descriptors/contract.py)
+checks the twelve-byte records emitted by RVA 0x10170. A model uses the most
+recent sequence payload and signed byte length divided by four. A later
+sequence replaces both fields. The parser reloads the output table at
+each store and skips unrecognized tags. The loader can reject a tag
+before this pass.
+
+When a model appears first, its two sequence fields contain the same stale
+stack word. Five distinct seeds reproduce this on direct entry. The Windows
+loader calls Mem_Alloc at VA 0x00410142, then calls the parser at VA
+0x0041015E. Its last allocation leaves 0x00410147 in the word below the
+parser return address. The [native test](../../tests/menu_model_descriptors/caller.c)
+checks the corresponding return site in the linked loader. Relocation
+changes the address.
+
+The [review](../../tracking/behavior/0x10170.json) relies on VC4.2 x86 cdecl
+argument homes and the observed stack contents. These values need rechecking
+if the caller, compiler or ABI changes. The tests cover a backward step,
+a failed store and table redirection. They do not cover cyclic streams,
+arbitrary stack overlap or later use of the stale fields.
 
 ## Historical schedule analysis
 
