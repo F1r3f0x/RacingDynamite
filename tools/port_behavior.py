@@ -1,14 +1,19 @@
 """Validate portable behavioral verdicts and replay their contracts on staged production code."""
 import argparse
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
 from dataclasses import dataclass
 import hashlib
 import json
 import os
 import shutil
 from pathlib import Path
+from queue import Empty, SimpleQueue
 import re
 import subprocess
 import sys
+import tempfile
+from threading import Event
 
 from port_evidence import artifact, find_receipt, read_receipt
 from port_records import ROOT, encode, read_rows
@@ -390,18 +395,69 @@ def owner_evidence(root, manifest_path, owner, rva):
                 root=dict(rva=rva, symbol=fn['symbol_name'], implementation=form))
 
 
-def replay_contracts(root, accepted, production_manifest, link_report):
+@contextmanager
+def replay_environment():
+    """Own one Wine server per worker. Only the staged source and completed builds are shared."""
+    with tempfile.TemporaryDirectory(dir=os.environ['RACING_BUILD_SCRATCH'], prefix='replay-') as tmp:
+        prefix = str(Path(tmp)/'wine')
+        env = dict(os.environ, TMPDIR=tmp, RACING_BUILD_SCRATCH=tmp,
+                   WINEPREFIX=prefix, IGNITION_MATCH_WINEPREFIX=prefix)
+        try:
+            yield env
+        finally:
+            if Path(prefix).is_dir():
+                subprocess.run(['wineserver', '-k'], env=env, timeout=10, check=False)
+                subprocess.run(['wineserver', '-w'], env=env, timeout=30, check=True)
+
+
+def replay_contracts(root, accepted, production_manifest, link_report, *, workers=1):
+    if not 1 <= workers <= 8:
+        raise ValueError('Use 1 to 8 replay workers')
+    rows = list(accepted.values())
+    workers = min(workers, len(rows))
+    if workers > 1:
+        outputs = {(root/CONTRACTS[row['contract']].evidence_dir).resolve() for row in rows}
+        if len(outputs) != len(rows):
+            raise ValueError('Parallel contracts need distinct evidence directories')
     manifests = {}
-    proofs = []
-    for record in accepted.values():
+    for record in rows:
         owner = record['owner']
         if owner not in manifests:
             manifests[owner] = build_contract_owner(root, owner)
-        proofs.append(replay(root, record, production_manifest, link_report, manifests[owner]))
-    return proofs
+    if workers <= 1:
+        return [replay(root, row, production_manifest, link_report, manifests[row['owner']])
+                for row in rows]
+
+    pending = SimpleQueue()
+    for item in enumerate(rows):
+        pending.put(item)
+    failed = Event()
+
+    def worker():
+        results = []
+        with replay_environment() as env:
+            while not failed.is_set():
+                try:
+                    index, row = pending.get_nowait()
+                except Empty:
+                    break
+                try:
+                    proof = replay(root, row, production_manifest, link_report,
+                                   manifests[row['owner']], env=env)
+                except BaseException:
+                    failed.set()
+                    raise
+                results.append((index, proof))
+        return results
+
+    # Join every worker even when another contract fails. Keep the ledger order.
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        jobs = [pool.submit(worker) for _ in range(workers)]
+        results = dict(item for job in jobs for item in job.result())
+    return [results[i] for i in range(len(rows))]
 
 
-def replay(root, record, manifest, link_report, owner_manifest):
+def replay(root, record, manifest, link_report, owner_manifest, *, env=None):
     from matching_core import Coff
     from matching_build import toolchain
 
@@ -409,7 +465,7 @@ def replay(root, record, manifest, link_report, owner_manifest):
     directory = root/contract.evidence_dir
     previous = set(directory.glob('*/result.json'))
     subprocess.run([sys.executable, contract.runner, '--production-link', str(link_report),
-                    '--owner-manifest', str(owner_manifest)], cwd=root, check=True)
+                    '--owner-manifest', str(owner_manifest)], cwd=root, env=env, check=True)
     evidence_path, = set(directory.glob('*/result.json')) - previous
     evidence = json.loads(evidence_path.read_bytes())
     target = json.loads((root/'decomp/target.json').read_bytes())['sha256'].lower()
@@ -444,6 +500,8 @@ def require_promotion(receipt, tree, accepted):
 
 def verify_behavioral_proofs(receipt, accepted):
     if receipt.get('port_policy') == 'behavior-v1':
+        from port_dedup import verify_contents
+        verify_contents(receipt)
         if sha(Path(receipt['proof'])/receipt['inventory']) != receipt['snapshot']:
             raise ValueError('Qualified source inventory changed')
         link = json.loads(Path(receipt['production_link']).read_bytes())

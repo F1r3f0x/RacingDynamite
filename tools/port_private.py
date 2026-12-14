@@ -10,8 +10,33 @@ import tempfile
 from port_records import ROOT, bootstrap, read_rows
 
 
-def staged(root):
+def publish(destination, tree, receipt, dashboard):
+    """Keep the previous receipt and dashboard when rechecking the same tree."""
     from matching_build import write_json
+    destination.mkdir(exist_ok=True, parents=True)
+    current = destination/f'{tree}.json'
+    html = current.with_suffix('.html')
+    if current.exists() or html.exists():
+        history = destination/'history'
+        history.mkdir(exist_ok=True)
+        previous = Path(tempfile.mkdtemp(dir=history, prefix='receipt-'))
+        for path in (current, html):
+            if path.exists():
+                saved = previous/path.name
+                shutil.copyfile(path, saved)
+                if saved.read_bytes() != path.read_bytes():
+                    raise ValueError('Previous qualification copy failed verification')
+    with tempfile.TemporaryDirectory(dir=destination) as tmp:
+        write_json(Path(tmp)/current.name, receipt)
+        shutil.copyfile(dashboard, Path(tmp)/html.name)
+        (Path(tmp)/html.name).replace(html)
+        (Path(tmp)/current.name).replace(current)
+    return current
+
+
+def staged(root):
+    from port_dedup import seal
+    from port_behavior import records, verify_behavioral_proofs
     from port_evidence import relocate, verify_artifacts
     git = ['git','-C',str(root)]
     tree = subprocess.check_output([*git,'write-tree']).decode().strip()
@@ -57,14 +82,17 @@ def staged(root):
                 shutil.copyfile(copy/'database/decomp.db',proof/'database/decomp.db')
         # Only publish after products have reached their durable paths.
         receipt = relocate(json.loads((copy/'qualified.json').read_bytes()), proof)
+        accepted = records(copy)
+        verify_behavioral_proofs(receipt, accepted)
+        verify_artifacts(receipt)
+        receipt['proof_contents'] = seal(receipt)
+        print('Verified proof storage:', receipt['proof_contents'], flush=True)
+        verify_behavioral_proofs(receipt, accepted)
         verify_artifacts(receipt)
         if subprocess.check_output([*git,'write-tree']).decode().strip() != tree:
             raise ValueError('Index changed during qualification')
-        destination = root/'build/port-receipts'
-        destination.mkdir(exist_ok=True, parents=True)
-        shutil.copyfile(copy/'qualified.html', destination/f'{tree}.html')
-        write_json(destination/f'{tree}.json', receipt)
-        print(f'Receipt: {destination}/{tree}.json')
+        path = publish(root/'build/port-receipts', tree, receipt, copy/'qualified.html')
+        print(f'Receipt: {path}')
 
 
 def verify(tree, mode, repo):
@@ -80,6 +108,9 @@ def verify(tree, mode, repo):
     from module_ownership import validate
     from source_audit import definitions
     prerequisites(ROOT, ROOT/json.loads((ROOT/'decomp/target.json').read_bytes())['binary'])
+    workers = int(os.environ.get('RACING_REPLAY_WORKERS', '4'))
+    if not 1 <= workers <= 8:
+        raise ValueError('Use 1 to 8 replay workers')
     check(ROOT,(ROOT/'staged-paths').read_bytes().decode().split('\0')[:-1])
     subprocess.run([sys.executable,'-m','unittest','discover','-s','tests','-p','test_port_*.py'],
                    cwd=ROOT,check=True)
@@ -126,7 +157,8 @@ def verify(tree, mode, repo):
         if mode == 'import' or subprocess.run(
                 ['git','diff','--quiet','HEAD',tree,'--',path], cwd=repo).returncode:
             verify_review(repo, record, target['sha256'].lower())
-    proofs = replay_contracts(ROOT, accepted, manifest, result)
+    print(f'Replaying {len(accepted)} contracts with up to {workers} workers', flush=True)
+    proofs = replay_contracts(ROOT, accepted, manifest, result, workers=workers)
     inherited = inherited_credit(ROOT, rows)
     pending = pending_reviews(baseline, rows, inherited, accepted)
     inventory_file = manifest.with_name('port-inventory.json')
@@ -135,7 +167,8 @@ def verify(tree, mode, repo):
                    linked=linked['image_sha256'], original=target['sha256'].lower(),
                    snapshot=sha(inventory_file), inventory=inventory_file.relative_to(ROOT).as_posix(),
                    inherited_c_rvas=sorted(inherited), behavioral_acceptances=len(proofs),
-                   behavioral_proofs=proofs, pending_behavioral_rvas=pending, cpp_migration_rvas=sorted(current_cpp))
+                   behavioral_proofs=proofs, replay_workers=min(workers, len(accepted)),
+                   pending_behavioral_rvas=pending, cpp_migration_rvas=sorted(current_cpp))
     branch = subprocess.run(['git','symbolic-ref','-q','--short','HEAD'],cwd=repo,
                             capture_output=True,text=True)
     if branch.stdout.strip() == 'master':

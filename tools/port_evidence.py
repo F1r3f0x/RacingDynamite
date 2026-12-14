@@ -30,7 +30,10 @@ def read_receipt(path):
     if receipt.get('port_policy') != 'behavior-v1':
         return receipt
     # Resolve both moved worktrees and pre-existing non-namespace receipts.
-    directory = path.parents[1]/'port-proofs'/path.stem
+    receipts = path.parent
+    if receipts.parent.name == 'history' and receipts.parents[1].name == 'port-receipts':
+        receipts = receipts.parents[1]
+    directory = receipts.parent/'port-proofs'/path.stem
     recorded = Path(receipt['proof'])
     if recorded.name.startswith('run-'):
         actual = directory/recorded.name
@@ -90,17 +93,20 @@ def storage(directory):
     """Count allocated bytes once per inode and confirm digest matches byte for byte."""
     seen = set()
     groups = defaultdict(list)
-    total = files = 0
+    total = files = paths_seen = 0
     for path in directory.rglob('*'):
         if path.is_symlink():
             raise ValueError(f'Unexpected symlink in proof: {path}')
         st = path.stat()
+        is_file = path.is_file()
+        if is_file:
+            paths_seen += 1
         inode = st.st_dev, st.st_ino
         if inode in seen:
             continue
         seen.add(inode)
         total += st.st_blocks * 512
-        if path.is_file():
+        if is_file:
             files += 1
             if st.st_size:
                 groups[st.st_size].append(path)
@@ -116,7 +122,7 @@ def storage(directory):
             if other != path and other.read_bytes() == path.read_bytes():
                 copies += 1
                 duplicate_bytes += size
-    return dict(files=files, allocated_bytes=total, identical_copies=copies,
+    return dict(files=files, file_paths=paths_seen, allocated_bytes=total, identical_copies=copies,
                 duplicate_logical_bytes=duplicate_bytes)
 
 
@@ -128,7 +134,9 @@ def audit(root):
     receipt = read_receipt(find_receipt(root, result['tree']))
     if receipt.get('port_policy') != 'behavior-v1':
         raise ValueError('A behavioral qualification is required')
-    return dict(tree=result['tree'], proof=receipt['proof'], **verify_artifacts(receipt),
+    return dict(tree=result['tree'], proof=receipt['proof'], replay_workers=receipt.get('replay_workers', 1),
+                proof_contents=receipt.get('proof_contents'),
+                **verify_artifacts(receipt),
                 **storage(Path(receipt['proof'])))
 
 

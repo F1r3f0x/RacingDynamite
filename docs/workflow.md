@@ -38,6 +38,28 @@ hashes its object. The ABI check also binds its compiler log. A normal commit
 runs the staged gate once. A separate pre-commit run produces another full
 qualification.
 
+### Behavioral replay
+
+The gate builds each independent owner once per qualification. It then runs
+the complete ledger against the fresh production link. The default is four
+workers. Each parallel worker owns a separate temporary Wine prefix and
+scratch directory under the guard. Each contract still runs its reviewed
+runner in a new process with a distinct output directory. The gate checks
+each case digest, mutation, native exit code, owner, production body and
+relocations. Results use ledger order regardless of completion order.
+Worker failures prevent publication. The gate waits for running workers
+and their Wine servers before releasing scratch.
+
+Set `RACING_REPLAY_WORKERS` to an integer from 1 to 8 to tune concurrency.
+Use 1 to diagnose a failure with the launcher's single prefix. For example,
+run this standalone staged check only when an additional qualification is needed.
+
+```sh
+RACING_REPLAY_WORKERS=1 python ../run-build-scratch.py --private-wine -- sh .githooks/pre-commit
+```
+
+### Public checks
+
 Public CI runs `python tools/port_check.py --base REVISION` with the pull
 request base or previous push tip. For an initial push without an earlier tip
 it uses the first parent if one exists. Locally, use a known base such as
@@ -68,6 +90,31 @@ private build directory available after promotion. Status and promotion search
 linked worktrees. On hosts without mount namespaces, the gate copies products
 before publishing the receipt and resolves recorded paths against that stable
 directory. Hashed reports keep their original bytes.
+
+After all runners exit, the gate verifies the unpublished proof and records
+every relative path and file digest. Within that run only, duplicate native
+caller `.obj` and `.lib` inputs that match the same authenticated production
+file can share a read-only inode. The original production file stays
+independent. Each replacement uses a byte comparison and an atomic rename.
+Earlier proofs stay in place. Requalifying the same tree saves its previous
+receipt and dashboard in `build/port-receipts/history/` before updating the
+current files. Reports, images, logs and distinct
+mutations keep independent files. A missing file, changed byte or interrupted
+replacement fails qualification before the receipt is issued.
+
+The gate compares the complete directory before and after sharing and rechecks
+the behavioral and production evidence. New receipts bind the complete path
+and content digest. Status and promotion verify it. Older receipts retain
+their existing checks. In the evidence report, `file_paths` counts all file
+names and `files` counts distinct file inodes. `allocated_bytes_saved` is the
+reduction in guard accounting for that run. Physical savings can differ.
+
+Never edit a retained file in place or change permissions on a shared copy.
+Hard links share edits. To inspect independent copies, expand into launcher
+scratch with `shutil.copytree` using the default copy function. This preserves
+paths and bytes while giving each file its own inode. Run
+`python tools/port_evidence.py` from the qualified checkout to audit the
+retained proof.
 
 See [whole-game smoke tests](game_smoke.md) for the separate startup and
 gameplay milestones.

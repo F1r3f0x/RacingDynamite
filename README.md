@@ -35,6 +35,12 @@ after tracking changes to update the local cache with a backup and preserve run
 history. The [private workflow](docs/workflow.md) explains the guarded preflight
 and `python tools/port_evidence.py` integrity and storage report.
 
+The staged gate replays all contracts with up to four isolated Wine workers.
+Use `RACING_REPLAY_WORKERS=1` for a serial run. New proofs share read-only
+copies of identical native linker inputs within one run. Keep each proof
+intact and use scratch copies for experiments. See the [workflow](docs/workflow.md)
+for isolation, verification and storage details.
+
 [Windows gameplay smoke tests](docs/game_smoke.md) exercise the original and
 qualified game in a private Wine session. They record startup, menu, loading,
 non-demo race and return transitions separately. Use `--through race --start-race` to
