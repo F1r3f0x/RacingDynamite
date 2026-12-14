@@ -24,6 +24,11 @@ class Contract:
 
 # A review selects a known contract. Only the registry supplies executable paths.
 CONTRACTS = {
+    'window-proc-v1': Contract(
+        0x122D0, '_Game_WindowProc@16', 'tests/window_proc/run.py',
+        ('tests/window_proc/contract.py', 'tests/window_proc/caller.c',
+         'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/window-proc-contract'), 42),
     'color-square-table-v1': Contract(
         0x2260, '_Color_InitTableOfSquares', 'tests/table_init/run_squares.py',
         ('tests/table_init/contract.py', 'tests/table_init/squares.c',

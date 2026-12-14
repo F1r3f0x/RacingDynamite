@@ -1,4 +1,6 @@
-# Windows callback: fullscreen normalization and remaining layout difference
+# Windows callback: historical fullscreen and layout investigation
+
+The later [behavioral review](../ports/window-procedure.md) qualifies this C callback and its native dispatch. The layout trials below describe the former byte-matching workflow.
 
 Owner: `decomp/src/platform.c`, `Game_WindowProc`, RVA `0x122D0`, VA
 `0x4122D0`, complete 400-byte stdcall region including the switch table. The
@@ -129,5 +131,4 @@ the late zero-return label likewise remains396 bytes. A native assembly return
 inside the C switch forces an EBP frame and changes register allocation, yielding
 a differing408-byte body against the original400-byte function. No failed control,
 compiler override, arbitrary padding or partial table comparison is adopted.
-The production callback remains unchanged and different; this constraint does
-not block independent reconstruction.
+The production callback kept the 408-byte layout at the end of these trials.

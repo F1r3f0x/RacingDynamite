@@ -175,7 +175,7 @@ keep_running:
 
 /*
  * @original Game_WindowProc (IGN_WIN.EXE @ 0x004122D0, platform.c)
- * @fidelity EXACT
+ * See docs/ports/window-procedure.md for the callback contract and ABI.
  */
 LRESULT CALLBACK Game_WindowProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
     switch (uMsg) {

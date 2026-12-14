@@ -1,0 +1,41 @@
+{
+  "rva": 74448,
+  "symbol": "Game_WindowProc",
+  "owner": "decomp/src/platform.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "window-proc-v1",
+  "scope": "Exercise registered stdcall window dispatch for creation, destruction, windowed and fullscreen geometry, activation, cursor and keyboard handling, and default forwarding. Compare Win32 and subsystem call order, arguments, global writes and results, including the stored window handle, display-mode guard, logical fullscreen toggle, and inherited input initialization arguments. Bind the full production callback, jump table and WinMain registration. Replay hidden-window dispatch and the fullscreen height mutation.",
+  "exclusions": [
+    "Live display-mode reinitialization, real graphics and input teardown or startup, and full game startup",
+    "OS message delivery beyond the tested dispatch, arbitrary interleavings, and exception resumption"
+  ],
+  "assumptions": [
+    "Ordinary Win32 stdcall with four arguments and a clear direction flag",
+    "Differential replaces external services with deterministic mocks and uses distinct message and stored window handles",
+    "Native fixture uses a hidden Win32 window in the authorized Wine graphical session with graphics and input inactive"
+  ],
+  "fixtures": {
+    "tests/window_proc/run.py": "c9a6f4bbf6f0e66164b5595e247c28891ca754e2e334df00401095c522523a37",
+    "tests/window_proc/contract.py": "b464f348b8cc7b228cadd996e1ec961cba70a82fd0ae88851a1f1adcfebfedbd",
+    "tests/window_proc/caller.c": "46e32f37b7a9836a067195834802371c524181e66d3ab447b25f62b2702c3bd9",
+    "tools/port_leaf_contract.py": "77927fb04c486a7e05791e788e1d6537f59930e40dfd19c877dd8340e144a4de",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
+  },
+  "review": {
+    "commit": "4408bd4832471d000aff3ae332c39e4087792758",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-window-proc/reviewed",
+    "result": "build/window-proc-contract/75a159ede3284ed9a5b9414f030d590a/result.json",
+    "result_sha256": "aa32772a963decef68c1e72f2ad1c9bd43dee3449ab4a7c68d214714a6e77de7",
+    "owner_sha256": "bd11750148ca88b3efcf32761819422b56c5b458f9e0164b2a295932064f9dfe",
+    "link_report_sha256": "dd241a6614f5bce15978b0fcbf35fdddae7ff1c0f488b77769f93968e37dab97",
+    "cases_sha256": "6685e73c87fba9d5cfe3005ed240acbd0b892f16b13e3c29fa8c6d98a0e79623",
+    "cases": 1344,
+    "mutation_detections": 144,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 42
+    }
+  }
+}

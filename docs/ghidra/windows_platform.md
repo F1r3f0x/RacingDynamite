@@ -43,7 +43,7 @@ Stdcall window procedure registered with the `"Ignition"` window class:
 - **`WM_CREATE` (`1`)**: Returns 0 immediately.
 - **`WM_DESTROY` (`2`)**: If `g_nativeIsChangingDisplayMode == 0`, calls `Game_ShutdownSubsystems()` (`0x00412550`) and `PostQuitMessage(0)`; returns 0.
 - **`WM_MOVE` (`3`) and `WM_SIZE` (`5`)**:
-  - Fullscreen (`g_nativeFullscreen != 0`): queries `GetSystemMetrics(SM_CXSCREEN)` and `GetSystemMetrics(SM_CYSCREEN)`, calls `SetRect(&g_nativeWindowRect, 0, 0, width, height)`.
+  - Fullscreen (`g_nativeFullscreen != 0`): queries `GetSystemMetrics(SM_CYSCREEN)` followed by `GetSystemMetrics(SM_CXSCREEN)`, then calls `SetRect(&g_nativeWindowRect, 0, 0, width, height)`.
   - Windowed (`g_nativeFullscreen == 0`): calls `GetClientRect(hWnd, &g_nativeWindowRect)`, followed by two `ClientToScreen` calls for top-left and bottom-right points.
   - Forwarded to `DefWindowProcA`.
 - **`WM_ACTIVATEAPP` (`0x1C`)**: Stores `wParam` into `g_nativeIsAppActive` (`0x004C5384`), then forwards to `DefWindowProcA`.
@@ -53,7 +53,7 @@ Stdcall window procedure registered with the `"Ignition"` window class:
   - Sets `g_nativeIsChangingDisplayMode = 1`.
   - Calls `Input_ShutdownNative()` (`0x00455E20`).
   - Calls `Gfx_Shutdown()` (`0x00456BF0`).
-  - Calls `DestroyWindow(hWnd)` (`0x004C539C`).
+  - Calls `DestroyWindow(g_nativeWindow)` using the handle stored at `0x004C539C`.
   - Assigns `g_nativeFullscreen = !g_nativeFullscreen`: zero becomes one; every
     nonzero value becomes zero. The authenticated `CMP [fullscreen],1; SBB EAX,EAX;
     NEG EAX` sequence establishes this, correcting the earlier XOR interpretation.
@@ -63,6 +63,8 @@ Stdcall window procedure registered with the `"Ignition"` window class:
   - Clears `g_nativeIsChangingDisplayMode = 0`.
   - Forwards to `DefWindowProcA`.
 - **Default**: All other messages forward directly to `DefWindowProcA(hWnd, uMsg, wParam, lParam)`.
+
+The [behavioral review](../ports/window-procedure.md) compares ordered service calls and state changes, including distinct message and stored window handles. It exercises the callback through native Win32 dispatch with graphics and input inactive.
 
 ### 2. Game_GetTime (0x00412460)
 High-resolution active game timer:
