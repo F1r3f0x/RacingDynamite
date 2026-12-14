@@ -1,0 +1,41 @@
+{
+  "rva": 417952,
+  "symbol": "Audio_ClearMixerScratchBuffers",
+  "owner": "decomp/src/audio.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "audio-mixer-clear-v1",
+  "scope": "Clear the three dirty scratch buffers through the pool mixer. Compare flags, per-sample pointer and count reloads, aliases, order, partial faults and caller output.",
+  "assumptions": [
+    "Pinned VC4.2 x86 cdecl with 32-bit addresses, little-endian words and the direction flag clear.",
+    "The pool caller uses synthetic voices, an aligned lookup table and writable spans. Emulation uses the original game children."
+  ],
+  "exclusions": [
+    "Unbounded or corrupt lists, invalid divisors, arbitrary concurrent changes, private stack aliases, dereferencing the corrupted full-pool link, nonstandard direction flag, exception resumption and fault-time registers.",
+    "Real DirectSound submission, timing and audible fidelity."
+  ],
+  "fixtures": {
+    "tests/audio_mixer/run_clear.py": "bdc7fa767855c4ec1ae4a2e5f328add6c4b0f0b4c0f63019ad4546287047630a",
+    "tests/audio_mixer/contract.py": "605df421d07d974e444f3183d38f5eda1132f3f9d50092828125e0725355d8d7",
+    "tests/audio_mixer/caller.c": "22a2ce7ba3a3faa369e96540a563c32493918ed1a7405e180fc2856ce34c7570",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
+  },
+  "review": {
+    "commit": "10a7bc45eb633fe1bab3b40e28cfcdaba3586e9b",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-mixer-tick/reviewed",
+    "result": "build/audio-mixer-clear-contract/46aa986254d94a11b9e039ec3394bfae/result.json",
+    "result_sha256": "9bfe3e5a6ed69231ec8c042133ca7bc02896106d0e4fda68db386d644ec18b2e",
+    "owner_sha256": "8f5f5ba2dee0d172e5158661d8d9a3cf2fc6733c11c11524a9dbd19b3c8f2b3b",
+    "link_report_sha256": "3f28c61f6df931167a0c8f46b524f712038ef3b47e90f002c062d764326e1db5",
+    "cases_sha256": "a11748c776847a710927d0b5c921f98d23bc4bc4505e64c21a8edfde7ebfd51d",
+    "cases": 26,
+    "mutation_detections": 19,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 41
+    }
+  }
+}

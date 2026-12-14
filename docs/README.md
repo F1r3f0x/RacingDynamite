@@ -45,6 +45,7 @@ This guide covers the engine and asset formats of *Ignition* (1997). The port ta
 | [Named graphics resources, RVAs `0x60CB0`, `0x60CF0`, `0x60D70`, `0x60DE0` and `0x63860`](ports/named-resources.md) | Packet lengths, descriptor ownership, registration, expiry and stranded name collisions. |
 | [Graphics table growth, RVAs `0x5F560`, `0x63950` and `0x639A0`](ports/graphics-growth.md) | Pointer growth, unrecorded allocation on exhaustion, probing and recursive name reinsertion. |
 | [Sprite-page aligned allocation, RVA `0x61840`](ports/gfx-aligned-allocation.md) | Wrapped size and alignment arithmetic, back-pointer placement, allocation fault prefixes, and native page allocation and release. |
+| [Mixer tick, RVAs `0x660A0`, `0x66150`, `0x67180` and `0x67240`](ports/audio-mixer.md) | Scratch clearing, priority swaps, live and virtual voices, split output spans and repeated PCM passes. |
 | [Virtual voice cursor, RVA `0x65D90`](ports/audio-voice-cursor.md) | Fraction-first stores, wrapping integer carry, overlap and divide fault, and native virtual scheduling. |
 | [Race transparency table, RVA `0x2940`](ghidra/windows_color_generate_transparency.md) | Palette index zero preserves the destination, nonzero indices overwrite it, and race setup publishes the filled table. The contract checks the intermediate stores. |
 | [Audio sample envelope reciprocal, RVA `0x58240`](ports/audio-reciprocal.md) | Unsigned reciprocal, the original short-sample divide fault, publication order and the native envelope builder. |

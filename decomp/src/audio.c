@@ -1276,71 +1276,36 @@ int32_t Audio_FreeMixerBuffers(void) {
 
 
 
-/*
- * @original Audio_ClearMixerScratchBuffers (IGN_WIN.EXE @ 0x004660A0, audio.c)
- * @fidelity EXACT
- */
-/* Pinned VC4.2 reverses all three loop-tail CMP/Jcc encodings in the
- * complete C translation unit. Keep the original signed comparisons, live
- * pointer/count reloads and flag publication order. See
- * docs/ghidra/windows_audio_integer_loops_matching.md. */
-__declspec(naked)
+/* @original Audio_ClearMixerScratchBuffers (IGN_WIN.EXE @ 0x004660A0, audio.c) */
 void Audio_ClearMixerScratchBuffers(void)
 {
-    __asm {
-        xor eax, eax
-        cmp g_mixerLeftClearFlag, eax
-        jne clear_next_0
-        cmp g_mixerSamplesPerTick, eax
-        jle clear_flag_0
-        xor ecx, ecx
-clear_loop_0:
-        mov edx, g_mixerMonoOrLeftBuffer
-        add ecx, 2
-        mov word ptr [edx+ecx-2], 0
-        inc eax
-        cmp eax, g_mixerSamplesPerTick
-        jl clear_loop_0
-clear_flag_0:
-        mov g_mixerLeftClearFlag, 1
-clear_next_0:
-        xor eax, eax
-        cmp g_mixerRightClearFlag, eax
-        jne clear_next_1
-        cmp g_mixerSamplesPerTick, eax
-        jle clear_flag_1
-        xor ecx, ecx
-clear_loop_1:
-        mov edx, g_mixerRightBuffer
-        add ecx, 2
-        mov word ptr [edx+ecx-2], 0
-        inc eax
-        cmp eax, g_mixerSamplesPerTick
-        jl clear_loop_1
-clear_flag_1:
-        mov g_mixerRightClearFlag, 1
-clear_next_1:
-        xor ecx, ecx
-        cmp g_mixerSurroundClearFlag, ecx
-        jne clear_next_2
-        xor eax, eax
-        cmp g_mixerSamplesPerTick, ecx
-        jle clear_flag_2
-clear_loop_2:
-        mov edx, g_mixerSurroundBuffer
-        add ecx, 2
-        mov word ptr [edx+ecx-2], 0
-        inc eax
-        cmp eax, g_mixerSamplesPerTick
-        jl clear_loop_2
-clear_flag_2:
-        mov g_mixerSurroundClearFlag, 1
-clear_next_2:
-        ret
+    volatile int32_t *samples = &g_mixerSamplesPerTick;
+    int32_t i;
+
+    /* Each buffer has its own dirty state. Reload its pointer and the signed
+     * bound for each sample, then mark it clean even for an empty tick. */
+    if (!g_mixerLeftClearFlag) {
+        for (i = 0; i < *samples; ++i) {
+            int16_t *base = *(int16_t *volatile *)&g_mixerMonoOrLeftBuffer;
+            base[i] = 0;
+        }
+        g_mixerLeftClearFlag = 1;
+    }
+    if (!g_mixerRightClearFlag) {
+        for (i = 0; i < *samples; ++i) {
+            int16_t *base = *(int16_t *volatile *)&g_mixerRightBuffer;
+            base[i] = 0;
+        }
+        g_mixerRightClearFlag = 1;
+    }
+    if (!g_mixerSurroundClearFlag) {
+        for (i = 0; i < *samples; ++i) {
+            int16_t *base = *(int16_t *volatile *)&g_mixerSurroundBuffer;
+            base[i] = 0;
+        }
+        g_mixerSurroundClearFlag = 1;
     }
 }
-
-
 
 /* Original2048-byte priority workspace: pointer words followed by score words.
  * The pointer sentinel at index256 is the live score0 cell, not extra storage. */
@@ -1350,178 +1315,77 @@ typedef struct AudioVoicePriorityWorkspace {
 } AudioVoicePriorityWorkspace;
 typedef char Audio_PriorityWorkspace2048[(sizeof(AudioVoicePriorityWorkspace) == 2048) ? 1 : -1];
 
-/*
- * @original Audio_SortVoicesByPriority (IGN_WIN.EXE @ 0x00467240, audio.c)
- * @fidelity EXACT
- */
-/* Pinned complete C trials do not retain the borrowed frame or live scan
- * index. This frame is a view of the original allocation: its first local word
- * is untouched, not initialized padding or an enlarged pointer array.
- * See docs/ghidra/windows_audio_voice_scheduling_matching.md. */
-__declspec(naked)
+/* @original Audio_SortVoicesByPriority (IGN_WIN.EXE @ 0x00467240, audio.c) */
 int32_t Audio_SortVoicesByPriority(SoundVoicePool *pool)
 {
-    typedef struct AudioVoicePriorityFrame {
-        uint32_t saved_ebp, saved_edi, saved_esi, saved_ebx;
-        uint32_t retained_word;
-        int32_t count, min_head_score;
-        AudioVoicePriorityWorkspace workspace;
-        void *return_address;
-        SoundVoicePool *pool;
-    } AudioVoicePriorityFrame;
-    enum {
-        PRIORITY_SAVED = 4 * sizeof(uint32_t),
-        PRIORITY_LOCALS = offsetof(AudioVoicePriorityFrame, return_address) - PRIORITY_SAVED,
-        PRIORITY_COUNT = offsetof(AudioVoicePriorityFrame, count),
-        PRIORITY_MIN = offsetof(AudioVoicePriorityFrame, min_head_score),
-        PRIORITY_POINTERS = offsetof(AudioVoicePriorityFrame, workspace),
-        PRIORITY_SCORES = PRIORITY_POINTERS + AUDIO_PRIORITY_VOICE_CAPACITY * sizeof(uint32_t),
-        PRIORITY_POOL = offsetof(AudioVoicePriorityFrame, pool),
-        PRIORITY_ENTRY_POOL = PRIORITY_POOL - offsetof(AudioVoicePriorityFrame, return_address),
-        PRIORITY_FREQUENCY = offsetof(SoundVoice, frequency),
-        PRIORITY_SHIFT = offsetof(SoundSample, envelope_shift)
-    };
-    typedef char Audio_PriorityFrame2084[(sizeof(AudioVoicePriorityFrame) == 0x824 && PRIORITY_LOCALS == 0x80c && PRIORITY_COUNT == 0x14 && PRIORITY_MIN == 0x18 && PRIORITY_POINTERS == 0x1c && PRIORITY_SCORES == 0x41c && PRIORITY_POOL == 0x820) ? 1 : -1];
-    __asm {
-        mov eax, [esp+PRIORITY_ENTRY_POOL]
-        sub esp, PRIORITY_LOCALS
-        mov dword ptr [esp+PRIORITY_COUNT-PRIORITY_SAVED], 0
-        push ebx
-        push esi
-        push edi
-        mov esi, [eax]SoundVoicePool.active_head
-        push ebp
-        test esi, esi
-        jne priority_collect_start
-        mov eax, 1
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, PRIORITY_LOCALS
-        ret
-priority_collect_start:
-        xor edi, edi
-priority_collect:
-        mov ebx, [esi]SoundVoice.sample
-        mov ecx, [esi]SoundVoice.position_int
-        add edi, 4
-        mov eax, [ebx]SoundSample.chunk_reciprocal
-        push eax
-        push ecx
-        call Audio_MulHighU32
-        mov [esp+edi+PRIORITY_POINTERS+8-4], esi
-        inc dword ptr [esp+PRIORITY_COUNT+8]
-        add esp, 8
-        xor edx, edx
-        mov dl, byte ptr [eax+ebx]SoundSample.envelope
-        mov cl, byte ptr [ebx+PRIORITY_SHIFT]
-        imul edx, dword ptr [esi+PRIORITY_FREQUENCY]
-        sar edx, cl
-        mov eax, [esi]SoundVoice.volume
-        sar eax, 10
-        imul edx, eax
-        sar edx, 8
-        mov eax, [esi]SoundVoice.priority_bias
-        add eax, 128
-        mov esi, [esi]SoundVoice.next_active
-        imul edx, eax
-        mov [esp+edi+PRIORITY_SCORES-4], edx
-        test esi, esi
-        jne priority_collect
-        mov eax, [esp+PRIORITY_COUNT]
-        cmp g_mixerMaxVoices, eax
-        mov dword ptr [esp+eax*4+PRIORITY_POINTERS], 0
-        jl priority_select_start
-        mov eax, 1
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, PRIORITY_LOCALS
-        ret
-priority_select_start:
-        mov ecx, [esp+PRIORITY_SCORES]
-        mov edx, [esp+PRIORITY_SCORES]
-priority_select:
-        mov dword ptr [esp+PRIORITY_MIN], 7fffffffh
-        xor edi, edi
-        cmp g_mixerMaxVoices, edi
-        jle priority_tail_start
-priority_head:
-        mov eax, [esp+edi*4+PRIORITY_SCORES]
-        cmp [esp+PRIORITY_MIN], eax
-        jle priority_head_next
-        mov ecx, edi
-        mov [esp+PRIORITY_MIN], eax
-priority_head_next:
-        inc edi
-        cmp g_mixerMaxVoices, edi
-        jg priority_head
-priority_tail_start:
-        xor esi, esi
-        cmp edi, [esp+PRIORITY_COUNT]
-        jge priority_compare
-priority_tail:
-        mov eax, [esp+edi*4+PRIORITY_SCORES]
-        cmp esi, eax
-        jge priority_tail_next
-        mov esi, eax
-        mov edx, edi
-priority_tail_next:
-        inc edi
-        cmp edi, [esp+PRIORITY_COUNT]
-        jl priority_tail
-priority_compare:
-        cmp esi, [esp+PRIORITY_MIN]
-        jle priority_done
-        test ecx, ecx
-        jne priority_before_head
-        mov edi, [esp+edx*4+PRIORITY_POINTERS]
-        mov eax, [esp+PRIORITY_POOL]
-        mov [eax]SoundVoicePool.active_head, edi
-        jmp priority_link_tail
-priority_before_head:
-        mov eax, [esp+edx*4+PRIORITY_POINTERS]
-        mov edi, [esp+ecx*4+PRIORITY_POINTERS-4]
-        mov [edi]SoundVoice.next_active, eax
-priority_link_tail:
-        mov eax, edx
-        sub eax, ecx
-        cmp eax, 1
-        jne priority_nonadjacent
-        lea ebx, [esp+edx*4+PRIORITY_POINTERS]
-        lea edi, [esp+ecx*4+PRIORITY_POINTERS]
-        mov eax, [edi]
-        jmp priority_publish_links
-priority_nonadjacent:
-        lea edi, [esp+ecx*4+PRIORITY_POINTERS]
-        mov ebx, [esp+edx*4+PRIORITY_POINTERS-4]
-        mov eax, [edi]
-        mov [ebx]SoundVoice.next_active, eax
-        lea ebx, [esp+edx*4+PRIORITY_POINTERS]
-        mov eax, [esp+ecx*4+PRIORITY_POINTERS+4]
-priority_publish_links:
-        mov ebp, [ebx]
-        mov [ebp]SoundVoice.next_active, eax
-        mov ebp, [edi]
-        mov eax, [esp+edx*4+PRIORITY_POINTERS+4]
-        mov [ebp]SoundVoice.next_active, eax
-        mov eax, [esp+PRIORITY_MIN]
-        mov [esp+edx*4+PRIORITY_SCORES], eax
-        mov [esp+ecx*4+PRIORITY_SCORES], esi
-        mov esi, [ebx]
-        mov [edi], esi
-        mov [ebx], ebp
-        jmp priority_select
-priority_done:
-        mov eax, 1
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, PRIORITY_LOCALS
-        ret
+    AudioVoicePriorityWorkspace workspace;
+    uint32_t *links = workspace.slots;
+    uint32_t *scores = links + AUDIO_PRIORITY_VOICE_CAPACITY;
+    volatile SoundVoice *voice = pool->active_head;
+    int32_t count = 0;
+    int32_t low, high;
+
+    if (!voice)
+        return 1;
+    do {
+        const volatile SoundSample *sample = voice->sample;
+        volatile uint32_t position = voice->position_int;
+        uint32_t index = Audio_MulHighU32(position, sample->chunk_reciprocal);
+        uint32_t score = sample->envelope[index];
+        unsigned shift = *(const volatile uint8_t *)&sample->envelope_shift;
+        score *= (uint32_t)voice->frequency;
+        score = (int32_t)score >> (shift & 31);
+        score *= (uint32_t)(voice->volume >> 10);
+        score = (int32_t)score >> 8;
+        score *= (uint32_t)voice->priority_bias + 128u;
+        links[count] = (uint32_t)(uintptr_t)voice;
+        scores[count++] = score;
+        voice = voice->next_active;
+    } while (voice);
+
+    /* At capacity the null link overwrites the first score. Later swaps
+     * can also put a score where the end-of-list link is read. */
+    links[count] = 0;
+    if (g_mixerMaxVoices >= count)
+        return 1;
+    low = high = (int32_t)scores[0];
+    for (;;) {
+        int32_t i, minimum = 0x7fffffff, maximum = 0;
+        SoundVoice *promoted, *demoted;
+
+        /* Both indices persist if a scan finds no better score. */
+        for (i = 0; i < *(volatile int32_t *)&g_mixerMaxVoices; ++i) {
+            if ((int32_t)scores[i] < minimum) {
+                minimum = (int32_t)scores[i];
+                low = i;
+            }
+        }
+        for (; i < count; ++i) {
+            if ((int32_t)scores[i] > maximum) {
+                maximum = (int32_t)scores[i];
+                high = i;
+            }
+        }
+        if (maximum <= minimum)
+            return 1;
+
+        promoted = (SoundVoice *)(uintptr_t)links[high];
+        demoted = (SoundVoice *)(uintptr_t)links[low];
+        if (low == 0)
+            pool->active_head = promoted;
+        else
+            ((SoundVoice *)(uintptr_t)links[low - 1])->next_active = promoted;
+        if (high - low == 1) {
+            promoted->next_active = demoted;
+        } else {
+            ((SoundVoice *)(uintptr_t)links[high - 1])->next_active = demoted;
+            promoted->next_active = (SoundVoice *)(uintptr_t)links[low + 1];
+        }
+        demoted->next_active = (SoundVoice *)(uintptr_t)links[high + 1];
+        scores[high] = minimum;
+        scores[low] = maximum;
+        links[low] = (uint32_t)(uintptr_t)promoted;
+        links[high] = (uint32_t)(uintptr_t)demoted;
     }
 }
 
@@ -1686,108 +1550,50 @@ int32_t Audio_MixPoolToOutput(const SoundLockInfo *lock_info, SoundVoicePool *po
     return 1;
 }
 
-/*
- * @original Audio_ProcessVoiceList (IGN_WIN.EXE @ 0x00467180, audio.c)
- * @fidelity EXACT
- */
-/* Complete-unit C trials relocate the early return, changing branch extents.
- * Preserve both original exits and the live register/child access order.
- * See docs/ghidra/windows_audio_voice_scheduling_matching.md. */
-__declspec(naked)
+/* @original Audio_ProcessVoiceList (IGN_WIN.EXE @ 0x00467180, audio.c) */
 int32_t Audio_ProcessVoiceList(SoundVoice *head)
 {
-    typedef struct AudioVoiceListFrame {
-        uint32_t saved_edi, saved_esi, saved_ebx;
-        void *return_address;
-        SoundVoice *head;
-    } AudioVoiceListFrame;
-    enum { VOICE_HEAD_BEFORE_EDI = offsetof(AudioVoiceListFrame, head) - sizeof(uint32_t) };
-    typedef char Audio_VoiceListFrame20[(sizeof(AudioVoiceListFrame) == 20 && VOICE_HEAD_BEFORE_EDI == 12) ? 1 : -1];
-    __asm {
-        push ebx
-        push esi
-        mov esi, [esp+VOICE_HEAD_BEFORE_EDI]
-        push edi
-        xor edi, edi
-        cmp g_mixerMaxVoices, edi
-        jle voice_virtual_start
-        xor ebx, ebx
-voice_live:
-        test esi, esi
-        je voice_live_empty
-        cmp [esi]SoundVoice.frequency, ebx
-        je voice_live_next
-        mov eax, [esi]SoundVoice.sample
-        mov ecx, [esi]SoundVoice.position_int
-        cmp [eax]SoundSample.length, ecx
-        jle voice_live_next
-        push offset g_mixerBinding
-        mov eax, g_mixerSamplesPerTick
-        push eax
-        mov ecx, g_mixerMonoOrLeftBuffer
-        push ecx
-        push esi
-        call Audio_MixVoiceIntoBuffer
-        add esp, 16
-        mov g_mixerLeftClearFlag, ebx
-voice_live_next:
-        mov esi, [esi]SoundVoice.next_active
-        inc edi
-        cmp edi, g_mixerMaxVoices
-        jl voice_live
-        jmp voice_virtual_start
-voice_live_empty:
-        mov eax, 1
-        pop edi
-        pop esi
-        pop ebx
-        ret
-voice_virtual_start:
-        test esi, esi
-        je voice_done
-voice_virtual:
-        lea edi, [esi]SoundVoice.position_int
-        mov eax, g_mixerStepDivisor
-        push eax
-        lea ecx, [esi]SoundVoice.position_frac
-        push ecx
-        mov edx, [esi]SoundVoice.frequency
-        push edi
-        push edx
-        call Audio_AdvanceVoiceCursor
-        add esp, 16
-        mov edx, [esi]SoundVoice.sample
-        cmp [esi]SoundVoice.loop_remaining, 0
-        je voice_check_end
-voice_wrap:
-        mov ecx, [edx]SoundSample.loop_length
-        mov eax, [edi]
-        mov ebx, [edx]SoundSample.loop_start
-        add ebx, ecx
-        cmp ebx, eax
-        jg voice_check_end
-        sub eax, ecx
-        mov [edi], eax
-        mov eax, [esi]SoundVoice.loop_remaining
-        dec eax
-        mov [esi]SoundVoice.loop_remaining, eax
-        jne voice_wrap
-voice_check_end:
-        mov eax, [edi]
-        cmp [edx]SoundSample.length, eax
-        jg voice_virtual_next
-        mov [esi]SoundVoice.frequency, 0
-voice_virtual_next:
-        mov esi, [esi]SoundVoice.next_active
-        test esi, esi
-        jne voice_virtual
-voice_done:
-        mov eax, 1
-        pop edi
-        pop esi
-        pop ebx
-        ret
+    SoundVoice *voice = head;
+    int32_t slot;
+
+    /* A stopped or exhausted voice still consumes a slot in the live mix. */
+    for (slot = 0; slot < g_mixerMaxVoices; ++slot) {
+        if (!voice)
+            return 1;
+        if (voice->frequency) {
+            const volatile SoundSample *sample = voice->sample;
+            int32_t position = voice->position_int;
+            if (position < sample->length) {
+                int32_t count = g_mixerSamplesPerTick;
+                Audio_MixVoiceIntoBuffer(voice, g_mixerMonoOrLeftBuffer, count, &g_mixerBinding);
+                g_mixerLeftClearFlag = 0;
+            }
+        }
+        voice = voice->next_active;
     }
+
+    /* Virtual voices advance without touching the mix buffer. One tick can
+     * consume several loops. Test the sample end after the last wrap. */
+    while (voice) {
+        const volatile SoundSample *sample;
+        uint32_t divisor = g_mixerStepDivisor;
+        Audio_AdvanceVoiceCursor(voice->frequency, (uint32_t *)&voice->position_int,
+                                 &voice->position_frac, divisor);
+        sample = voice->sample;
+        while (voice->loop_remaining) {
+            uint32_t span = sample->loop_length;
+            int32_t position = voice->position_int;
+            int32_t end = (int32_t)((uint32_t)sample->loop_start + span);
+            if (position < end)
+                break;
+            voice->position_int = (int32_t)((uint32_t)position - span);
+            voice->loop_remaining = (int32_t)((uint32_t)voice->loop_remaining - 1u);
+        }
+        if (voice->position_int >= sample->length)
+            voice->frequency = 0;
+        voice = voice->next_active;
+    }
+    return 1;
 }
 
 /* The mode selects a slot once. Each COM call reloads its receiver. */
@@ -3970,296 +3776,97 @@ char g_cdStatusPosition[24] = "status cdaudio position"; /* VA004BA88C */
 char g_cdStatusCurrentTrack[29] = "status cdaudio current track"; /* VA004BA86C */
 char g_cdStatusTrackCount[32] = "status cdaudio number of tracks"; /* VA004BA914 */
 
-/* Keep the complete converter after DirectSound teardown to preserve sibling
- * compiler context. The original source-file/function order remains unknown.
- */
-#define AUDIO_PCM_READ(address) \
-    (*(const volatile int16_t *)(uintptr_t)(address))
-
-#define AUDIO_PCM_INPUTS_0 \
-
-
-#define AUDIO_PCM_ADVANCE_0 \
-
-
-#define AUDIO_PCM_LEFT_0 \
-    value = 0;
-
-#define AUDIO_PCM_RIGHT_0 \
-    value = 0;
-
-#define AUDIO_PCM_INPUTS_1 \
-    uint32_t second_cursor = second_base;
-
-#define AUDIO_PCM_ADVANCE_1 \
-    second_cursor += 2u;
-
-#define AUDIO_PCM_MONO_1 \
-    value = AUDIO_PCM_READ(second_cursor);
-
-#define AUDIO_PCM_LEFT_1 \
-    value = 0;
-
-#define AUDIO_PCM_RIGHT_1 \
-    value = AUDIO_PCM_READ(second_cursor);
-
-#define AUDIO_PCM_INPUTS_2 \
-    uint32_t first_cursor = first_base;
-
-#define AUDIO_PCM_ADVANCE_2 \
-    first_cursor += 2u;
-
-#define AUDIO_PCM_MONO_2 \
-    value = AUDIO_PCM_READ(first_cursor);
-
-#define AUDIO_PCM_LEFT_2 \
-    value = AUDIO_PCM_READ(first_cursor);
-
-#define AUDIO_PCM_RIGHT_2 \
-    value = 0;
-
-#define AUDIO_PCM_INPUTS_3 \
-    uint32_t first_cursor = first_base; uint32_t second_cursor = second_base;
-
-#define AUDIO_PCM_ADVANCE_3 \
-    first_cursor += 2u; second_cursor += 2u;
-
-#define AUDIO_PCM_MONO_3 \
-    value = AUDIO_PCM_READ(second_cursor); \
-    value += AUDIO_PCM_READ(first_cursor);
-
-#define AUDIO_PCM_LEFT_3 \
-    value = AUDIO_PCM_READ(first_cursor);
-
-#define AUDIO_PCM_RIGHT_3 \
-    value = AUDIO_PCM_READ(second_cursor);
-
-#define AUDIO_PCM_INPUTS_4 \
-    uint32_t common_cursor = common_base;
-
-#define AUDIO_PCM_ADVANCE_4 \
-    common_cursor += 2u;
-
-#define AUDIO_PCM_MONO_4 \
-    value = AUDIO_PCM_READ(common_cursor);
-
-#define AUDIO_PCM_LEFT_4 \
-    value = AUDIO_PCM_READ(common_cursor);
-
-#define AUDIO_PCM_RIGHT_4 \
-    value = AUDIO_PCM_READ(common_cursor);
-
-#define AUDIO_PCM_INPUTS_5 \
-    uint32_t common_cursor = common_base; uint32_t second_cursor = second_base;
-
-#define AUDIO_PCM_ADVANCE_5 \
-    common_cursor += 2u; second_cursor += 2u;
-
-#define AUDIO_PCM_MONO_5 \
-    value = AUDIO_PCM_READ(second_cursor); \
-    value += AUDIO_PCM_READ(common_cursor);
-
-#define AUDIO_PCM_LEFT_5 \
-    value = AUDIO_PCM_READ(common_cursor);
-
-#define AUDIO_PCM_RIGHT_5 \
-    value = AUDIO_PCM_READ(second_cursor); \
-    value += AUDIO_PCM_READ(common_cursor);
-
-#define AUDIO_PCM_INPUTS_6 \
-    uint32_t common_cursor = common_base; uint32_t first_cursor = first_base;
-
-#define AUDIO_PCM_ADVANCE_6 \
-    common_cursor += 2u; first_cursor += 2u;
-
-#define AUDIO_PCM_MONO_6 \
-    value = AUDIO_PCM_READ(common_cursor); \
-    value += AUDIO_PCM_READ(first_cursor);
-
-#define AUDIO_PCM_LEFT_6 \
-    value = AUDIO_PCM_READ(common_cursor); \
-    value += AUDIO_PCM_READ(first_cursor);
-
-#define AUDIO_PCM_RIGHT_6 \
-    value = AUDIO_PCM_READ(common_cursor);
-
-#define AUDIO_PCM_INPUTS_7 \
-    uint32_t common_cursor = common_base; uint32_t first_cursor = first_base; uint32_t second_cursor = second_base;
-
-#define AUDIO_PCM_ADVANCE_7 \
-    common_cursor += 2u; first_cursor += 2u; second_cursor += 2u;
-
-#define AUDIO_PCM_MONO_7 \
-    value = AUDIO_PCM_READ(second_cursor); \
-    value += AUDIO_PCM_READ(common_cursor); \
-    value += AUDIO_PCM_READ(first_cursor);
-
-#define AUDIO_PCM_LEFT_7 \
-    value = AUDIO_PCM_READ(common_cursor); \
-    value += AUDIO_PCM_READ(first_cursor);
-
-#define AUDIO_PCM_RIGHT_7 \
-    value = AUDIO_PCM_READ(second_cursor); \
-    value += AUDIO_PCM_READ(common_cursor);
-
-#define AUDIO_PCM_RIGHT_SIGNED8_5 \
-    value = AUDIO_PCM_READ(common_cursor); \
-    value += AUDIO_PCM_READ(second_cursor);
-
-#define AUDIO_PCM_WRITE_16(sign) \
-    *(volatile uint16_t *)(uintptr_t)output = (uint16_t)((uint16_t)value ^ ((sign) ? 0u : 0x8000u)); \
-    output += 2u;
-
-#define AUDIO_PCM_WRITE_8(sign) \
-    *(volatile uint8_t *)(uintptr_t)output = (uint8_t)((value >> 8) ^ ((sign) ? 0u : 0x80u)); \
-    output += 1u;
-
-#define AUDIO_PCM_STEREO_CASE(mask, bits, sign, sample_type, right_read) \
-    case mask: { \
-        AUDIO_PCM_INPUTS_##mask \
-        uint32_t output = (uint32_t)(uintptr_t)dst; \
-        uint32_t remaining = sample_count; \
-        sample_type value; \
-        if ((int32_t)remaining > 0) do { \
-            AUDIO_PCM_LEFT_##mask \
-            AUDIO_PCM_WRITE_##bits(sign) \
-            right_read \
-            AUDIO_PCM_WRITE_##bits(sign) \
-            AUDIO_PCM_ADVANCE_##mask \
-            --remaining; \
-        } while (remaining != 0u); \
-        break; \
-    }
-
-#define AUDIO_PCM_MONO_CASE(mask, bits, sign, sample_type) \
-    case mask: { \
-        AUDIO_PCM_INPUTS_##mask \
-        uint32_t output = (uint32_t)(uintptr_t)dst; \
-        uint32_t remaining = sample_count; \
-        sample_type value; \
-        if ((int32_t)remaining > 0) do { \
-            AUDIO_PCM_MONO_##mask \
-            AUDIO_PCM_WRITE_##bits(sign) \
-            AUDIO_PCM_ADVANCE_##mask \
-            --remaining; \
-        } while (remaining != 0u); \
-        break; \
-    }
-
-#define AUDIO_PCM_MONO_SILENCE(bits, sign) \
-    case 0: { \
-        volatile uint32_t *output_words = (volatile uint32_t *)dst; \
-        uint32_t groups, tail; \
-        const uint32_t fill = (sign) ? 0u : ((bits) == 16 ? 0x80008000u : 0x80808080u); \
-        if ((int32_t)sample_count > 0) { \
-            groups = sample_count >> ((bits) == 16 ? 1 : 2); \
-            while (groups != 0u) { *output_words++ = fill; --groups; } \
-            tail = sample_count & ((bits) == 16 ? 1u : 3u); \
-            if ((bits) == 16) { \
-                if (tail != 0u) *(volatile uint16_t *)output_words = (uint16_t)fill; \
-            } else { \
-                volatile uint8_t *output_bytes = (volatile uint8_t *)output_words; \
-                while (tail != 0u) { *output_bytes++ = (uint8_t)fill; --tail; } \
-            } \
-        } \
-        break; \
-    }
-
-#define AUDIO_PCM_STEREO_SWITCH(bits, sign, sample_type, right5) \
-    switch (active) { \
-        AUDIO_PCM_STEREO_CASE(0, bits, sign, sample_type, AUDIO_PCM_RIGHT_0) \
-        AUDIO_PCM_STEREO_CASE(1, bits, sign, sample_type, AUDIO_PCM_RIGHT_1) \
-        AUDIO_PCM_STEREO_CASE(2, bits, sign, sample_type, AUDIO_PCM_RIGHT_2) \
-        AUDIO_PCM_STEREO_CASE(3, bits, sign, sample_type, AUDIO_PCM_RIGHT_3) \
-        AUDIO_PCM_STEREO_CASE(4, bits, sign, sample_type, AUDIO_PCM_RIGHT_4) \
-        AUDIO_PCM_STEREO_CASE(5, bits, sign, sample_type, right5) \
-        AUDIO_PCM_STEREO_CASE(6, bits, sign, sample_type, AUDIO_PCM_RIGHT_6) \
-        AUDIO_PCM_STEREO_CASE(7, bits, sign, sample_type, AUDIO_PCM_RIGHT_7) \
-    default: return 0; \
-    }
-
-#define AUDIO_PCM_MONO_SWITCH(bits, sign, sample_type) \
-    switch (active) { \
-        AUDIO_PCM_MONO_SILENCE(bits, sign) \
-        AUDIO_PCM_MONO_CASE(1, bits, sign, sample_type) \
-        AUDIO_PCM_MONO_CASE(2, bits, sign, sample_type) \
-        AUDIO_PCM_MONO_CASE(3, bits, sign, sample_type) \
-        AUDIO_PCM_MONO_CASE(4, bits, sign, sample_type) \
-        AUDIO_PCM_MONO_CASE(5, bits, sign, sample_type) \
-        AUDIO_PCM_MONO_CASE(6, bits, sign, sample_type) \
-        AUDIO_PCM_MONO_CASE(7, bits, sign, sample_type) \
-    default: return 0; \
-    }
-
-#define AUDIO_PCM_BITS \
-    (*(volatile int32_t *)&g_mixerBitsPerSample)
-
-#define AUDIO_PCM_CHANNELS \
-    (*(volatile uint8_t *)&g_mixerFormatFlags)
-
-#define AUDIO_PCM_SIGNED \
-    (*(volatile int32_t *)&g_mixerOutputBufferBytes)
-
-
-
-
-/* @original Audio_ConvertScratchToOutput (IGN_WIN.EXE @ 0x00466150, original source unknown)
- * @fidelity ADAPTED
- * @deviation DEV-011
- * Live format reads, repeated passes and all eight native selector routes.
- * Whole-function bytes, private state and packed-silence DF tails remain different;
- * see windows_audio_live_output_c_recovery.md.
- */
+/* @original Audio_ConvertScratchToOutput (IGN_WIN.EXE @ 0x00466150, audio.c) */
 int32_t Audio_ConvertScratchToOutput(void *dst, uint32_t sample_count, uint32_t src_offset)
 {
-    uint32_t offset = src_offset << 1;
-    uint32_t common_base = (uint32_t)(uintptr_t)(*(int16_t * volatile *)&g_mixerMonoOrLeftBuffer) + offset;
-    uint32_t first_base = (uint32_t)(uintptr_t)(*(int16_t * volatile *)&g_mixerRightBuffer) + offset;
-    uint32_t second_base = (uint32_t)(uintptr_t)(*(int16_t * volatile *)&g_mixerSurroundBuffer) + offset;
-    uint32_t active = (uint32_t)(*(volatile int32_t *)&g_mixerLeftClearFlag);
-    active <<= 1;
-    active |= (uint32_t)(*(volatile int32_t *)&g_mixerRightClearFlag);
-    active <<= 1;
-    active |= (uint32_t)(*(volatile int32_t *)&g_mixerSurroundClearFlag);
+    uint32_t offset = src_offset * 2u;
+    uint32_t common = (uint32_t)(uintptr_t)*(int16_t *volatile *)&g_mixerMonoOrLeftBuffer + offset;
+    uint32_t first = (uint32_t)(uintptr_t)*(int16_t *volatile *)&g_mixerRightBuffer + offset;
+    uint32_t second = (uint32_t)(uintptr_t)*(int16_t *volatile *)&g_mixerSurroundBuffer + offset;
+    uint32_t active = *(volatile int32_t *)&g_mixerLeftClearFlag;
+    int pass;
+
+    active = (active << 1) | *(volatile int32_t *)&g_mixerRightClearFlag;
+    active = (active << 1) | *(volatile int32_t *)&g_mixerSurroundClearFlag;
     active ^= 7u;
 
-    if (AUDIO_PCM_BITS == 16 && AUDIO_PCM_CHANNELS == 1 && AUDIO_PCM_SIGNED == 0) {
-        AUDIO_PCM_STEREO_SWITCH(16, 0, uint16_t, AUDIO_PCM_RIGHT_5)
-    }
-    if (AUDIO_PCM_BITS != 16) goto signed_mono_words;
-    if (AUDIO_PCM_CHANNELS == 1 && AUDIO_PCM_SIGNED == 1) {
-        AUDIO_PCM_STEREO_SWITCH(16, 1, uint16_t, AUDIO_PCM_RIGHT_5)
-    }
-    if (AUDIO_PCM_BITS != 16) goto stereo_bytes;
-    if (AUDIO_PCM_CHANNELS == 0 && AUDIO_PCM_SIGNED == 0) {
-        AUDIO_PCM_MONO_SWITCH(16, 0, uint16_t)
-    }
- signed_mono_words:
-    if (AUDIO_PCM_BITS == 16 && AUDIO_PCM_CHANNELS == 0 && AUDIO_PCM_SIGNED == 1) {
-        AUDIO_PCM_MONO_SWITCH(16, 1, uint16_t)
-        return 1;
-    }
- stereo_bytes:
-    if (AUDIO_PCM_BITS != 8) goto mono_bytes;
-    if (AUDIO_PCM_CHANNELS == 1 && AUDIO_PCM_SIGNED == 0) {
-        AUDIO_PCM_STEREO_SWITCH(8, 0, int32_t, AUDIO_PCM_RIGHT_5)
-        return 1;
-    }
-    if (AUDIO_PCM_BITS != 8) goto signed_mono_bytes;
-    if (AUDIO_PCM_CHANNELS == 1 && AUDIO_PCM_SIGNED == 1) {
-        AUDIO_PCM_STEREO_SWITCH(8, 1, int32_t, AUDIO_PCM_RIGHT_SIGNED8_5)
-        return 1;
-    }
- mono_bytes:
-    if (AUDIO_PCM_BITS != 8) return 1;
-    if (AUDIO_PCM_CHANNELS == 0 && AUDIO_PCM_SIGNED == 0) {
-        AUDIO_PCM_MONO_SWITCH(8, 0, int32_t)
-        return 1;
-    }
- signed_mono_bytes:
-    if (AUDIO_PCM_BITS != 8) return 1;
-    if (AUDIO_PCM_CHANNELS == 0 && AUDIO_PCM_SIGNED == 1) {
-        AUDIO_PCM_MONO_SWITCH(8, 1, int32_t)
+    /* Test 16-bit then 8-bit formats, stereo before mono, unsigned before
+     * signed. A write can change the format and start another pass at dst. */
+    for (pass = 0; pass < 8; ++pass) {
+        int words = pass < 4;
+        int stereo = !(pass & 2);
+        int signed_pcm = pass & 1;
+        uint32_t bias = signed_pcm ? 0 : 0x8000u;
+        uint32_t output = (uint32_t)(uintptr_t)dst;
+        uint32_t pos = 0;
+        int32_t remaining = (int32_t)sample_count;
+
+        if (*(volatile int32_t *)&g_mixerBitsPerSample != (words ? 16 : 8)) {
+            /* Some failed width tests skip the next format as well. */
+            if (pass == 1 || pass == 2 || pass >= 4)
+                ++pass;
+            continue;
+        }
+        if (*(volatile uint8_t *)&g_mixerFormatFlags != stereo ||
+            *(volatile int32_t *)&g_mixerOutputBufferBytes != signed_pcm)
+            continue;
+        if (active > 7u)
+            return 0;
+
+        if (!stereo && !active && remaining > 0) {
+            /* Mono silence uses full four-byte stores followed by a tail. */
+            uint32_t fill = signed_pcm ? 0 : (words ? 0x80008000u : 0x80808080u);
+            int group = words ? 2 : 4;
+            while (remaining >= group) {
+                *(volatile uint32_t *)(uintptr_t)output = fill;
+                output += 4;
+                remaining -= group;
+            }
+        }
+        while (remaining > 0) {
+            uint32_t value = 0;
+            if (!stereo && (active & 1))
+                value = *(volatile uint16_t *)(uintptr_t)(second + pos);
+            if (active & 4)
+                value += *(volatile uint16_t *)(uintptr_t)(common + pos);
+            if (active & 2)
+                value += *(volatile uint16_t *)(uintptr_t)(first + pos);
+            value ^= bias;
+            if (words) {
+                *(volatile uint16_t *)(uintptr_t)output = (uint16_t)value;
+                output += 2;
+            } else {
+                *(volatile uint8_t *)(uintptr_t)output = (uint8_t)(value >> 8);
+                ++output;
+            }
+
+            if (stereo) {
+                /* Read the common sample again after the first store.
+                 * Signed 8-bit mask 5 reverses the usual read order. */
+                if (!words && signed_pcm && active == 5) {
+                    value = *(volatile uint16_t *)(uintptr_t)(common + pos);
+                    value += *(volatile uint16_t *)(uintptr_t)(second + pos);
+                } else {
+                    value = 0;
+                    if (active & 1)
+                        value = *(volatile uint16_t *)(uintptr_t)(second + pos);
+                    if (active & 4)
+                        value += *(volatile uint16_t *)(uintptr_t)(common + pos);
+                }
+                value ^= bias;
+                if (words) {
+                    *(volatile uint16_t *)(uintptr_t)output = (uint16_t)value;
+                    output += 2;
+                } else {
+                    *(volatile uint8_t *)(uintptr_t)output = (uint8_t)(value >> 8);
+                    ++output;
+                }
+            }
+            pos += 2;
+            --remaining;
+        }
+        if (pass >= 3)
+            return 1;
     }
     return 1;
 }

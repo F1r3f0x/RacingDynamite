@@ -30,6 +30,26 @@ class Contract:
 
 # A review selects a known contract. Only the registry supplies executable paths.
 CONTRACTS = {
+    'audio-mixer-clear-v1': Contract(
+        0x660A0, '_Audio_ClearMixerScratchBuffers', 'tests/audio_mixer/run_clear.py',
+        ('tests/audio_mixer/contract.py', 'tests/audio_mixer/caller.c',
+         'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/audio-mixer-clear-contract'), 41),
+    'audio-mixer-pcm-v1': Contract(
+        0x66150, '_Audio_ConvertScratchToOutput', 'tests/audio_mixer/run_pcm.py',
+        ('tests/audio_mixer/contract.py', 'tests/audio_mixer/caller.c',
+         'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/audio-mixer-pcm-contract'), 43),
+    'audio-mixer-voices-v1': Contract(
+        0x67180, '_Audio_ProcessVoiceList', 'tests/audio_mixer/run_voices.py',
+        ('tests/audio_mixer/contract.py', 'tests/audio_mixer/caller.c',
+         'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/audio-mixer-voices-contract'), 45),
+    'audio-mixer-sort-v1': Contract(
+        0x67240, '_Audio_SortVoicesByPriority', 'tests/audio_mixer/run_sort.py',
+        ('tests/audio_mixer/contract.py', 'tests/audio_mixer/caller.c',
+         'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/audio-mixer-sort-contract'), 49),
     'menu-update-items-v1': Contract(
         0x1F00, '_Menu_UpdateItemGroups', 'tests/menu_animation/run.py',
         ('tests/menu_animation/contract.py', 'tests/menu_animation/caller.c',

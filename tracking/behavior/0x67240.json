@@ -1,0 +1,41 @@
+{
+  "rva": 422464,
+  "symbol": "Audio_SortVoicesByPriority",
+  "owner": "decomp/src/audio.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "audio-mixer-sort-v1",
+  "scope": "Prioritize the live slots with wrapped envelope scores. Check field reads, product calls, links and swaps, tied scores, changing limits, invalid sample access, the full 256-voice sentinel alias and the native mixer.",
+  "assumptions": [
+    "Pinned VC4.2 x86 cdecl with 32-bit addresses, little-endian words and the direction flag clear.",
+    "The pool caller uses synthetic voices, an aligned lookup table and writable spans. Emulation uses the original game children."
+  ],
+  "exclusions": [
+    "Unbounded or corrupt lists, invalid divisors, arbitrary concurrent changes, private stack aliases, dereferencing the corrupted full-pool link, nonstandard direction flag, exception resumption and fault-time registers.",
+    "Real DirectSound submission, timing and audible fidelity."
+  ],
+  "fixtures": {
+    "tests/audio_mixer/run_sort.py": "d09228a9470f27129aeb2e401c26712dda191c508c8d5266a2b50c58b33d69c3",
+    "tests/audio_mixer/contract.py": "605df421d07d974e444f3183d38f5eda1132f3f9d50092828125e0725355d8d7",
+    "tests/audio_mixer/caller.c": "22a2ce7ba3a3faa369e96540a563c32493918ed1a7405e180fc2856ce34c7570",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
+  },
+  "review": {
+    "commit": "10a7bc45eb633fe1bab3b40e28cfcdaba3586e9b",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-mixer-tick/reviewed",
+    "result": "build/audio-mixer-sort-contract/d14e56dec6824314a2a32435db63d758/result.json",
+    "result_sha256": "28cea303751c483ad4112dfffedb14d3cdc67f93cb5dcb858a4361aa3f25a410",
+    "owner_sha256": "8f5f5ba2dee0d172e5158661d8d9a3cf2fc6733c11c11524a9dbd19b3c8f2b3b",
+    "link_report_sha256": "3f28c61f6df931167a0c8f46b524f712038ef3b47e90f002c062d764326e1db5",
+    "cases_sha256": "eab00de5eb03bccfb663b3d92e1cb9d8a944568c2596b351e6f01956aad28b90",
+    "cases": 17,
+    "mutation_detections": 9,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 49
+    }
+  }
+}
