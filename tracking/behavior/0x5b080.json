@@ -1,0 +1,41 @@
+{
+  "rva": 372864,
+  "symbol": "Mem_DestroyPool",
+  "owner": "decomp/src/mem.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "pool-destroy-v1",
+  "scope": "Destroy sparse memory pools through the menu. Check size-gated releases, cached parents, live record reads, traversal order, faults and final root clearing.",
+  "assumptions": [
+    "Pinned VC4.2 x86 cdecl with 32-bit addresses, little-endian words and the direction flag clear.",
+    "The differential controls Mem_Alloc or free. Native tests use the linked heap, valid pools and synthetic track or menu state."
+  ],
+  "exclusions": [
+    "Arithmetic flags, entry with DF set, private stack aliases, concurrent changes and fault recovery.",
+    "General heap semantics, arbitrary corrupt hierarchies and game-wide allocation failures."
+  ],
+  "fixtures": {
+    "tests/memory_pools/run_destroy.py": "68c8649a70ccbda5ba308e4d3dd8b6ecd48c9a4b1301da6b43a611d0c3fc79b4",
+    "tests/memory_pools/contract.py": "c0be5f944f055b7993a713533eb7e87bdc15664cd5fdf675a7ce5c3273a28262",
+    "tests/memory_pools/destroy.c": "cafd238d0dcecedfabd307919530c9a32b58726649daa810a331ec69aee1d0fd",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
+  },
+  "review": {
+    "commit": "7b742bc486b98149a32f3e0cbb91a052920f578e",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-memory-pools/reviewed",
+    "result": "build/pool-destroy-contract/a9bab6a851454ce2930a56e91d0c9ae5/result.json",
+    "result_sha256": "6189d69c584409e6d0e7c47714b0334497fb2757c2b03c93d812f97bc1538d67",
+    "owner_sha256": "27eabf3aa702201d3e0a128b000a5485933086cb073d6fc427b88c709e298fc3",
+    "link_report_sha256": "60f863b3e0a935847c36addd8835f40e2f9a8220a5f37361e6e8c25968cd9c86",
+    "cases_sha256": "2d0be5bf33b2ccad1f41e5efad6a6bb52d7bf4ec17fd81368f071fd14e03e185",
+    "cases": 26,
+    "mutation_detections": 15,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 41
+    }
+  }
+}

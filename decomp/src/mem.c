@@ -411,121 +411,33 @@ int Mem_InitPools(void)
     return 1;
 }
 
-/* Borrowed native stack view for cached objects and countdowns. */
-typedef struct MemDestroyFrame {
-    unsigned int saved_ebp, saved_edi, saved_esi, saved_ebx;
-    MemAllocationPage *page;
-    MemAllocationPage * volatile *page_cursor;
-    MemPool *pool;
-    int blocks_remaining, pages_remaining;
-    unsigned int return_address;
-    int pool_id;
-} MemDestroyFrame;
-
-enum {
-    MEM_DESTROY_LOCAL_BYTES = 20,
-    MEM_DESTROY_PAGE = offsetof(MemDestroyFrame, page),
-    MEM_DESTROY_CURSOR = offsetof(MemDestroyFrame, page_cursor),
-    MEM_DESTROY_POOL = offsetof(MemDestroyFrame, pool),
-    MEM_DESTROY_BLOCKS = offsetof(MemDestroyFrame, blocks_remaining),
-    MEM_DESTROY_PAGES = offsetof(MemDestroyFrame, pages_remaining),
-    MEM_DESTROY_ID = offsetof(MemDestroyFrame, pool_id),
-    MEM_DESTROY_POOL_PAGES = offsetof(MemPool, pages),
-    MEM_DESTROY_RECORD_BYTES = sizeof(MemAllocationRecord),
-    MEM_DESTROY_SIZE_OFFSET = offsetof(MemAllocationRecord, size)
-};
-
-typedef char MemDestroyFrameCheck0[(sizeof(MemDestroyFrame) == 44) ? 1 : -1];
-typedef char MemDestroyFrameCheck1[(sizeof(int) == 4 && sizeof(void *) == 4) ? 1 : -1];
-typedef char MemDestroyFrameCheck2[(offsetof(MemDestroyFrame, saved_ebp) == 0) ? 1 : -1];
-typedef char MemDestroyFrameCheck3[(offsetof(MemDestroyFrame, saved_edi) == 4) ? 1 : -1];
-typedef char MemDestroyFrameCheck4[(offsetof(MemDestroyFrame, saved_esi) == 8) ? 1 : -1];
-typedef char MemDestroyFrameCheck5[(offsetof(MemDestroyFrame, saved_ebx) == 12) ? 1 : -1];
-typedef char MemDestroyFrameCheck6[(MEM_DESTROY_PAGE == 16) ? 1 : -1];
-typedef char MemDestroyFrameCheck7[(MEM_DESTROY_CURSOR == 20) ? 1 : -1];
-typedef char MemDestroyFrameCheck8[(MEM_DESTROY_POOL == 24) ? 1 : -1];
-typedef char MemDestroyFrameCheck9[(MEM_DESTROY_BLOCKS == 28) ? 1 : -1];
-typedef char MemDestroyFrameCheck10[(MEM_DESTROY_PAGES == 32) ? 1 : -1];
-typedef char MemDestroyFrameCheck11[(offsetof(MemDestroyFrame, return_address) == 36) ? 1 : -1];
-typedef char MemDestroyFrameCheck12[(MEM_DESTROY_ID == 40) ? 1 : -1];
-typedef char MemDestroyFrameCheck13[(MEM_DESTROY_POOL_PAGES == 64 && MEM_DESTROY_RECORD_BYTES == 8 && MEM_DESTROY_SIZE_OFFSET == 4) ? 1 : -1];
-typedef char MemDestroyFrameCheck14[(MEM_POOL_PAGE_COUNT == 64 && MEM_POOL_BLOCK_COUNT == 64 && MEM_POOL_RECORD_COUNT == 16) ? 1 : -1];
-
-/* @original Mem_DestroyPool (IGN_WIN.EXE @ 0x0045B080, inferred mem.c)
- * @fidelity EXACT
- * Complete native cache/register and partial-fault exception; see memory
- * pool state evidence. Ascending size-gated payload release, then block/page/
- * root release; no null guard. Current objects stay cached across CRT calls.
- */
-__declspec(naked)
+/* @original Mem_DestroyPool (IGN_WIN.EXE @ 0x0045B080, mem.c) */
 int Mem_DestroyPool(int pool_id)
 {
-    __asm {
-        mov eax, dword ptr [esp + 4]
-        sub esp, MEM_DESTROY_LOCAL_BYTES
-        push ebx
-        mov ecx, dword ptr g_memPools[eax * 4]
-        mov dword ptr [esp + MEM_DESTROY_POOL - 12], ecx
-        push esi
-        push edi
-        lea eax, [ecx + MEM_DESTROY_POOL_PAGES]
-        mov dword ptr [esp + MEM_DESTROY_CURSOR - 4], eax
-        push ebp
-        mov dword ptr [esp + MEM_DESTROY_PAGES], MEM_POOL_PAGE_COUNT
-    mem_destroy_page:
-        mov eax, dword ptr [esp + MEM_DESTROY_CURSOR]
-        mov eax, dword ptr [eax]
-        test eax, eax
-        jz mem_destroy_next_page
-        mov ebp, eax
-        mov dword ptr [esp + MEM_DESTROY_PAGE], eax
-        mov dword ptr [esp + MEM_DESTROY_BLOCKS], MEM_POOL_BLOCK_COUNT
-    mem_destroy_block:
-        mov ebx, dword ptr [ebp]
-        test ebx, ebx
-        jz mem_destroy_next_block
-        lea edi, [ebx + MEM_DESTROY_SIZE_OFFSET]
-        mov esi, MEM_POOL_RECORD_COUNT
-    mem_destroy_record:
-        cmp dword ptr [edi], 0
-        jz mem_destroy_next_record
-        mov eax, dword ptr [edi - MEM_DESTROY_SIZE_OFFSET]
-        push eax
-        call free
-        add esp, 4
-    mem_destroy_next_record:
-        add edi, MEM_DESTROY_RECORD_BYTES
-        dec esi
-        jnz mem_destroy_record
-        push ebx
-        call free
-        add esp, 4
-    mem_destroy_next_block:
-        add ebp, 4
-        dec dword ptr [esp + MEM_DESTROY_BLOCKS]
-        jnz mem_destroy_block
-        mov eax, dword ptr [esp + MEM_DESTROY_PAGE]
-        push eax
-        call free
-        add esp, 4
-    mem_destroy_next_page:
-        add dword ptr [esp + MEM_DESTROY_CURSOR], 4
-        dec dword ptr [esp + MEM_DESTROY_PAGES]
-        jnz mem_destroy_page
-        mov eax, dword ptr [esp + MEM_DESTROY_POOL]
-        push eax
-        call free
-        mov eax, dword ptr [esp + MEM_DESTROY_ID + 4]
-        add esp, 4
-        mov dword ptr g_memPools[eax * 4], 0
-        mov eax, 1
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, MEM_DESTROY_LOCAL_BYTES
-        ret
+    MemPool *pool = g_memPools[pool_id];
+    int page_index, block_index, i;
+
+    /* Keep each parent until its children have been released. A freed
+     * allocation can retain its pointer, so only size marks a live record. */
+    for (page_index = 0; page_index < MEM_POOL_PAGE_COUNT; ++page_index) {
+        MemAllocationPage *page = pool->pages[page_index];
+        if (!page)
+            continue;
+        for (block_index = 0; block_index < MEM_POOL_BLOCK_COUNT; ++block_index) {
+            MemAllocationRecord *block = page->blocks[block_index];
+            if (!block)
+                continue;
+            for (i = 0; i < MEM_POOL_RECORD_COUNT; ++i) {
+                if (block[i].size)
+                    free(block[i].pointer);
+            }
+            free(block);
+        }
+        free(page);
     }
+    free(pool);
+    g_memPools[pool_id] = NULL;
+    return 1;
 }
 
 /* @original Mem_ShutdownPools (IGN_WIN.EXE @ 0x0045B140, inferred mem.c)
@@ -570,33 +482,20 @@ int Mem_ShutdownSystem(void)
     return 1;
 }
 
-/*
- * @original Mem_Calloc (IGN_WIN.EXE @ 0x0045AFB0, mem.c)
- * @fidelity EXACT
- */
+/* @original Mem_Calloc (IGN_WIN.EXE @ 0x0045AFB0, mem.c) */
 void *Mem_Calloc(int pool_id, unsigned int byte_count)
 {
-    void *allocation;
-
-    allocation = Mem_Alloc(pool_id, byte_count);
-    if (allocation != NULL) {
-        /* Original flag-preserving x86 block; see the documented assembly
-         * exception in windows_memory_file_matching.md. */
-        __asm {
-            pushf
-            push edi
-            cld
-            mov edi, allocation
-            xor eax, eax
-            mov ecx, byte_count
-            shr ecx, 2
-            rep stosd
-            mov ecx, byte_count
-            and ecx, 3
-            rep stosb
-            pop edi
-            popf
-        }
+    void *allocation = Mem_Alloc(pool_id, byte_count);
+    if (allocation) {
+        volatile unsigned int *words = (volatile unsigned int *)allocation;
+        unsigned int count = byte_count / 4;
+        volatile unsigned char *tail;
+        while (count--)
+            *words++ = 0;
+        tail = (volatile unsigned char *)words;
+        count = byte_count % 4;
+        while (count--)
+            *tail++ = 0;
     }
     return allocation;
 }

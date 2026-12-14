@@ -30,6 +30,16 @@ class Contract:
 
 # A review selects a known contract. Only the registry supplies executable paths.
 CONTRACTS = {
+    'pool-calloc-v1': Contract(
+        0x5AFB0, '_Mem_Calloc', 'tests/memory_pools/run_calloc.py',
+        ('tests/memory_pools/contract.py', 'tests/memory_pools/calloc.c',
+         'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/pool-calloc-contract'), 41),
+    'pool-destroy-v1': Contract(
+        0x5B080, '_Mem_DestroyPool', 'tests/memory_pools/run_destroy.py',
+        ('tests/memory_pools/contract.py', 'tests/memory_pools/destroy.c',
+         'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/pool-destroy-contract'), 41),
     'hud-layout-v1': Contract(
         0x1F3A0, '_Race_SelectHudLayout', 'tests/hud_layout/run.py',
         ('tests/hud_layout/contract.py', 'tests/hud_layout/caller.c',
