@@ -353,559 +353,133 @@ const double g_fontSpaceFactor = 0.35;
 const double g_fontPixelReciprocal = 1.0 / 256.0;
 #pragma data_seg()
 
-/* Assembly exceptions: complete-unit C trials fold/reorder x87 spacing, remove
- * the discarded conversion or add volatile stack accesses, merge fixed paths
- * and retain a different shared-pass drawing schedule. The native scans use
- * typed fields, semantic numeric factors and real callees; see
- * windows_font_native_scan_schedules.md.
- *
- * The scans deliberately reread strlen, font fields and caller arguments.
- * Keep the original signed-byte addressing and 32-bit wrap, including invalid
- * slot indices and caller DF. The frame types describe borrowed native storage;
- * the integer/FILD scratch overlaps the later point, and drawing spaces reuse
- * the no-longer-needed origin. No extra C stack object is allocated.
- */
-typedef struct {
-    uint32_t saved_ebp, saved_edi, saved_esi, saved_ebx;
-    int32_t height_256, index;
-    void *return_address;
-    const char *text;
-    int32_t font_id;
-} FontWidthFrame;
-typedef struct {
-    uint32_t saved_ebp, saved_edi, saved_esi, saved_ebx;
-    int32_t index, origin_x;
-    union { Point2D point; int32_t height_256; } position;
-    uint32_t untouched;
-    void *return_address;
-    const char *text;
-    int32_t font_id, x, y;
-} FontDrawFrame;
 enum {
     FONT_CHARACTER_BASE = 32,
     FONT_PRESENCE_BIAS = offsetof(FontSlot, glyph_present) - FONT_CHARACTER_BASE,
     FONT_WIDTH_BIAS = offsetof(FontSlot, widths) - FONT_CHARACTER_BASE * sizeof(uint16_t),
-    FONT_HANDLE_BIAS = offsetof(FontSlot, glyph_handles) - FONT_CHARACTER_BASE * sizeof(void *),
-    FONT_WIDTH_LOCALS = offsetof(FontWidthFrame, return_address) - 4 * sizeof(uint32_t),
-    FONT_WIDTH_SCRATCH = offsetof(FontWidthFrame, height_256),
-    FONT_WIDTH_INDEX = offsetof(FontWidthFrame, index),
-    FONT_WIDTH_TEXT = offsetof(FontWidthFrame, text),
-    FONT_WIDTH_ID = offsetof(FontWidthFrame, font_id),
-    FONT_DRAW_LOCALS = offsetof(FontDrawFrame, return_address) - 4 * sizeof(uint32_t),
-    FONT_DRAW_INDEX = offsetof(FontDrawFrame, index),
-    FONT_DRAW_ORIGIN = offsetof(FontDrawFrame, origin_x),
-    FONT_DRAW_POINT = offsetof(FontDrawFrame, position),
-    FONT_DRAW_TEXT = offsetof(FontDrawFrame, text),
-    FONT_DRAW_ID_EARLY = offsetof(FontDrawFrame, font_id) - sizeof(uint32_t),
-    FONT_DRAW_X_EARLY = offsetof(FontDrawFrame, x) - 2 * sizeof(uint32_t),
-    FONT_DRAW_Y_TWO_PUSHES = offsetof(FontDrawFrame, y) + 2 * sizeof(uint32_t)
+    FONT_HANDLE_BIAS = offsetof(FontSlot, glyph_handles) - FONT_CHARACTER_BASE * sizeof(void *)
 };
-typedef char FontWidthFrameCheck0[(sizeof(FontWidthFrame) == 36 && FONT_WIDTH_LOCALS == 8 && FONT_WIDTH_SCRATCH == 16 && FONT_WIDTH_INDEX == 20 && FONT_WIDTH_TEXT == 28 && FONT_WIDTH_ID == 32) ? 1 : -1];
-typedef char FontDrawFrameCheck0[(sizeof(FontDrawFrame) == 56 && FONT_DRAW_LOCALS == 20 && FONT_DRAW_INDEX == 16 && FONT_DRAW_ORIGIN == 20 && FONT_DRAW_POINT == 24 && FONT_DRAW_TEXT == 40) ? 1 : -1];
-typedef char FontDrawFrameCheck1[(FONT_DRAW_ID_EARLY == 40 && FONT_DRAW_X_EARLY == 40 && FONT_DRAW_Y_TWO_PUSHES == 60 && sizeof(Point2D) == 8 && offsetof(Point2D, y) == 4) ? 1 : -1];
 typedef char FontScanFieldCheck0[(offsetof(FontSlot, in_use) == 0 && offsetof(FontSlot, alignment) == 4 && offsetof(FontSlot, field_08) == 8 && offsetof(FontSlot, is_proportional) == 12 && offsetof(FontSlot, extra_spacing) == 16 && offsetof(FontSlot, height) == 26) ? 1 : -1];
 typedef char FontScanFieldCheck1[(FONT_PRESENCE_BIAS == -2 && FONT_WIDTH_BIAS == 1088 && FONT_HANDLE_BIAS == 128 && sizeof(FontSlot) == 1600 && FONT_GLYPH_COUNT == 224) ? 1 : -1];
 
-/**
- * @original Font_GetTextWidth (IGN_WIN.EXE @ 0x004564D0, geputget.c)
- * @fidelity EXACT
- * @notes Complete native fixed/proportional scans; invalid fonts publish1040
- *        and continue. See windows_font_native_scan_schedules.md for C trials,
- *        original callers, frame/field evidence and assembly exception.
- */
-__declspec(naked)
+/* @original Font_GetTextWidth (IGN_WIN.EXE @ 0x004564D0, geputget.c) */
 int Font_GetTextWidth(const char *text, int font_id)
 {
-    __asm {
-        sub esp, FONT_WIDTH_LOCALS
-        push ebx
-        push esi
-        push edi
-        xor ebx, ebx
-        push ebp
-        mov ebp, [esp + FONT_WIDTH_ID]
-        cmp ebp, MAX_FONTS
-        jge width_invalid
-        lea eax, [ebp + ebp * 4]
-        lea eax, [eax + eax * 4]
-        shl eax, 6
-        cmp dword ptr g_fonts[eax].in_use, ebx
-        jne width_check_mode
-    width_invalid:
-        mov g_fileErrorLine, 1040
-    width_check_mode:
-        lea esi, [ebp + ebp * 4]
-        lea esi, [esi + esi * 4]
-        shl esi, 6
-        cmp dword ptr g_fonts[esi].field_08, 0
-        je width_convert_discarded
-        mov eax, 2
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, FONT_WIDTH_LOCALS
-        ret
-    width_convert_discarded:
-        movsx eax, word ptr g_fonts[esi].height
-        shl eax, 8
-        mov [esp + FONT_WIDTH_SCRATCH], eax
-        fild dword ptr [esp + FONT_WIDTH_SCRATCH]
-        fmul qword ptr g_fontSpaceFactor
-        call _ftol
-        cmp dword ptr g_fonts[esi].is_proportional, 0
-        jne width_proportional
-        xor edx, edx
-        mov edi, [esp + FONT_WIDTH_TEXT]
-        mov ecx, -1
-        sub eax, eax
-        repne scasb
-        not ecx
-        dec ecx
-        test ecx, ecx
-        jle width_fixed_return
-    width_fixed_character:
-        mov ecx, [esp + FONT_WIDTH_TEXT]
-        mov al, [ecx + edx]
-        test al, al
-        je width_fixed_return
-        movsx ecx, al
-        cmp byte ptr g_fonts[esi + ecx + FONT_PRESENCE_BIAS], 1
-        jne width_fixed_missing
-        mov ax, word ptr g_fonts[esi].height
-        mov ecx, dword ptr g_fonts[esi].extra_spacing
-        movsx eax, ax
-        add ecx, eax
-        add ebx, ecx
-        jmp width_fixed_next
-    width_fixed_missing:
-        cmp al, FONT_CHARACTER_BASE
-        jne width_fixed_next
-        movsx ecx, word ptr g_fonts[esi].height
-        mov eax, dword ptr g_fonts[esi].extra_spacing
-        add eax, ecx
-        add ebx, eax
-    width_fixed_next:
-        inc edx
-        mov edi, [esp + FONT_WIDTH_TEXT]
-        mov ecx, -1
-        sub eax, eax
-        repne scasb
-        not ecx
-        dec ecx
-        cmp ecx, edx
-        jg width_fixed_character
-    width_fixed_return:
-        mov eax, ebx
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, FONT_WIDTH_LOCALS
-        ret
-    width_proportional:
-        mov edi, [esp + FONT_WIDTH_TEXT]
-        mov ecx, -1
-        mov dword ptr [esp + FONT_WIDTH_INDEX], 0
-        sub eax, eax
-        repne scasb
-        not ecx
-        dec ecx
-        test ecx, ecx
-        jle width_proportional_return
-    width_proportional_character:
-        mov ecx, [esp + FONT_WIDTH_TEXT]
-        mov eax, [esp + FONT_WIDTH_INDEX]
-        mov al, [ecx + eax]
-        test al, al
-        je width_proportional_return
-        movsx ecx, al
-        cmp byte ptr g_fonts[esi + ecx + FONT_PRESENCE_BIAS], 1
-        jne width_proportional_missing
-        lea eax, [ebp + ebp * 4]
-        lea eax, [eax + eax * 4]
-        shl eax, 5
-        add eax, ecx
-        movsx eax, word ptr g_fonts[eax * 2 + FONT_WIDTH_BIAS]
-        add eax, dword ptr g_fonts[esi].extra_spacing
-        jmp width_proportional_add
-    width_proportional_missing:
-        cmp al, FONT_CHARACTER_BASE
-        jne width_proportional_next
-        movsx eax, word ptr g_fonts[esi].height
-        shl eax, 8
-        mov [esp + FONT_WIDTH_SCRATCH], eax
-        fild dword ptr [esp + FONT_WIDTH_SCRATCH]
-        fmul qword ptr g_fontSpaceFactor
-        fmul qword ptr g_fontPixelReciprocal
-        call _ftol
-    width_proportional_add:
-        add ebx, eax
-    width_proportional_next:
-        mov edi, [esp + FONT_WIDTH_TEXT]
-        mov ecx, -1
-        inc dword ptr [esp + FONT_WIDTH_INDEX]
-        sub eax, eax
-        repne scasb
-        not ecx
-        dec ecx
-        cmp ecx, [esp + FONT_WIDTH_INDEX]
-        jg width_proportional_character
-    width_proportional_return:
-        mov eax, ebx
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, FONT_WIDTH_LOCALS
-        ret
+    uintptr_t base = (uintptr_t)g_fonts + (uint32_t)font_id * sizeof(FontSlot);
+    const volatile FontSlot *font = (const volatile FontSlot *)base;
+    uint32_t width = 0;
+    int proportional, i;
+    volatile int discarded;
+
+    /* Invalid slots set a diagnostic but still supply the metrics. */
+    if (font_id >= MAX_FONTS || !font->in_use)
+        *(volatile int *)&g_fileErrorLine = 1040;
+    if (font->field_08)
+        return 2;
+
+    /* The initial conversion runs even on empty text. Keep the two x87
+     * factors separate in the proportional space path. */
+    discarded = (int)((int16_t)font->height * 256 * *(const volatile double *)&g_fontSpaceFactor);
+    proportional = font->is_proportional;
+    for (i = 0; i < (int)strlen(text); ++i) {
+        int ch = ((const volatile int8_t *)text)[i];
+        uint8_t present;
+        if (!ch)
+            break;
+        /* Signed characters can address bytes before the first glyph. */
+        present = *(const volatile uint8_t *)(base + FONT_PRESENCE_BIAS + ch);
+        if (present == 1) {
+            int advance = proportional
+                ? *(const volatile int16_t *)(base + FONT_WIDTH_BIAS + ch * 2)
+                : (int16_t)font->height;
+            width += (uint32_t)advance + font->extra_spacing;
+        } else if (ch == FONT_CHARACTER_BASE) {
+            int height = (int16_t)font->height;
+            if (proportional) {
+                double space = height * 256 * *(const volatile double *)&g_fontSpaceFactor;
+                width += (int)(space * *(const volatile double *)&g_fontPixelReciprocal);
+            } else
+                width += (uint32_t)height + font->extra_spacing;
+        }
     }
+    return (int)width;
 }
 
-/**
- * @original Font_DrawText (IGN_WIN.EXE @ 0x00456660, geputget.c)
- * @fidelity EXACT
- * @notes Four native scans, live post-render metrics and original x87 spacing.
- *        See windows_font_native_scan_schedules.md for the complete-body C
- *        limitations, borrowed frame and symbolic assembly exception.
- */
-__declspec(naked)
+/* @original Font_DrawText (IGN_WIN.EXE @ 0x00456660, geputget.c) */
 int Font_DrawText(const char *text, int font_id, int x, int y)
 {
-    __asm {
-        sub esp, FONT_DRAW_LOCALS
-        push ebx
-        push esi
-        mov ebx, [esp + FONT_DRAW_X_EARLY]
-        push edi
-        mov esi, [esp + FONT_DRAW_ID_EARLY]
-        push ebp
-        mov [esp + FONT_DRAW_ORIGIN], ebx
-        cmp esi, MAX_FONTS
-        jge draw_invalid
-        lea ebp, [esi + esi * 4]
-        lea ebp, [ebp + ebp * 4]
-        shl ebp, 6
-        cmp dword ptr g_fonts[ebp].in_use, 0
-        je draw_invalid
-        cmp dword ptr g_fonts[ebp].field_08, 0
-        je draw_convert_discarded
-        mov eax, 2
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, FONT_DRAW_LOCALS
-        ret
-    draw_convert_discarded:
-        movsx eax, word ptr g_fonts[ebp].height
-        shl eax, 8
-        mov [esp + FONT_DRAW_POINT], eax
-        fild dword ptr [esp + FONT_DRAW_POINT]
-        fmul qword ptr g_fontSpaceFactor
-        call _ftol
-        cmp dword ptr g_fonts[ebp].is_proportional, 0
-        jne draw_proportional
-        cmp dword ptr g_fonts[ebp].alignment, 0
-        je draw_fixed_start
-        xor edx, edx
-        mov edi, [esp + FONT_DRAW_TEXT]
-        mov ecx, -1
-        sub eax, eax
-        repne scasb
-        not ecx
-        dec ecx
-        test ecx, ecx
-        jle draw_fixed_align
-    draw_fixed_measure_character:
-        mov ecx, [esp + FONT_DRAW_TEXT]
-        mov al, [ecx + edx]
-        test al, al
-        je draw_fixed_align
-        movsx ecx, al
-        cmp byte ptr g_fonts[ebp + ecx + FONT_PRESENCE_BIAS], 1
-        jne draw_fixed_measure_missing
-        mov ax, word ptr g_fonts[ebp].height
-        mov ecx, dword ptr g_fonts[ebp].extra_spacing
-        movsx eax, ax
-        add ecx, eax
-        add ebx, ecx
-        jmp draw_fixed_measure_next
-    draw_fixed_measure_missing:
-        cmp al, FONT_CHARACTER_BASE
-        jne draw_fixed_measure_next
-        movsx ecx, word ptr g_fonts[ebp].height
-        mov eax, dword ptr g_fonts[ebp].extra_spacing
-        add eax, ecx
-        add ebx, eax
-    draw_fixed_measure_next:
-        inc edx
-        mov edi, [esp + FONT_DRAW_TEXT]
-        mov ecx, -1
-        sub eax, eax
-        repne scasb
-        not ecx
-        dec ecx
-        cmp ecx, edx
-        jg draw_fixed_measure_character
-    draw_fixed_align:
-        mov eax, dword ptr g_fonts[ebp].alignment
-        cmp eax, 1
-        jne draw_fixed_align_right
-        mov eax, [esp + FONT_DRAW_ORIGIN]
-        sub eax, ebx
-        mov ebx, [esp + FONT_DRAW_ORIGIN]
-        cdq
-        sub eax, edx
-        sar eax, 1
-        add ebx, eax
-        jmp draw_fixed_start
-    draw_fixed_align_right:
-        cmp eax, 2
-        jne draw_fixed_align_other
-        mov eax, [esp + FONT_DRAW_ORIGIN]
-        add eax, eax
-        sub eax, ebx
-        mov ebx, eax
-        jmp draw_fixed_start
-    draw_fixed_align_other:
-        mov ebx, [esp + FONT_DRAW_ORIGIN]
-    draw_fixed_start:
-        mov edi, [esp + FONT_DRAW_TEXT]
-        mov ecx, -1
-        mov dword ptr [esp + FONT_DRAW_INDEX], 0
-        sub eax, eax
-        repne scasb
-        not ecx
-        dec ecx
-        test ecx, ecx
-        jle draw_return
-    draw_fixed_character:
-        mov eax, [esp + FONT_DRAW_INDEX]
-        mov ecx, [esp + FONT_DRAW_TEXT]
-        mov al, [ecx + eax]
-        test al, al
-        je draw_return
-        movsx ecx, al
-        cmp byte ptr g_fonts[ebp + ecx + FONT_PRESENCE_BIAS], 1
-        jne draw_fixed_missing
-        /* Only the point receives the inset; cursor advancement is live later. */
-        lea edx, [esi + esi * 4]
-        mov di, word ptr g_fonts[ebp].height
-        xor eax, eax
-        lea edx, [edx + edx * 4]
-        shl edx, 5
-        add edx, ecx
-        mov dx, word ptr g_fonts[edx * 2 + FONT_WIDTH_BIAS]
-        cmp dx, di
-        je draw_fixed_point
-        movsx eax, di
-        movsx edx, dx
-        sub eax, edx
-        cdq
-        sub eax, edx
-        sar eax, 1
-    draw_fixed_point:
-        add eax, ebx
-        push 0
-        shl eax, 8
-        lea edx, [esp + FONT_DRAW_POINT + 4]
-        push edx
-        lea edi, [esi + esi * 4]
-        mov [esp + FONT_DRAW_POINT + 8], eax
-        mov eax, [esp + FONT_DRAW_Y_TWO_PUSHES]
-        shl eax, 8
-        mov [esp + FONT_DRAW_POINT + 8 + 4], eax
-        lea eax, [edi + edi * 4]
-        shl eax, 4
-        add eax, ecx
-        mov ecx, dword ptr g_fonts[eax * 4 + FONT_HANDLE_BIAS]
-        push ecx
-        call Gfx_DrawDispatch
-        add esp, 12
-        jmp draw_fixed_advance
-    draw_fixed_missing:
-        cmp al, FONT_CHARACTER_BASE
-        jne draw_fixed_next
-    draw_fixed_advance:
-        movsx ecx, word ptr g_fonts[ebp].height
-        mov eax, dword ptr g_fonts[ebp].extra_spacing
-        add eax, ecx
-        add ebx, eax
-    draw_fixed_next:
-        mov edi, [esp + FONT_DRAW_TEXT]
-        mov ecx, -1
-        inc dword ptr [esp + FONT_DRAW_INDEX]
-        sub eax, eax
-        repne scasb
-        not ecx
-        dec ecx
-        cmp ecx, [esp + FONT_DRAW_INDEX]
-        jg draw_fixed_character
-        mov eax, 1
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, FONT_DRAW_LOCALS
-        ret
-    draw_proportional:
-        cmp dword ptr g_fonts[ebp].alignment, 0
-        je draw_proportional_start
-        mov edi, [esp + FONT_DRAW_TEXT]
-        mov ecx, -1
-        mov dword ptr [esp + FONT_DRAW_INDEX], 0
-        sub eax, eax
-        repne scasb
-        not ecx
-        dec ecx
-        test ecx, ecx
-        jle draw_proportional_align
-    draw_proportional_measure_character:
-        mov eax, [esp + FONT_DRAW_INDEX]
-        mov ecx, [esp + FONT_DRAW_TEXT]
-        mov al, [ecx + eax]
-        test al, al
-        je draw_proportional_align
-        movsx ecx, al
-        cmp byte ptr g_fonts[ebp + ecx + FONT_PRESENCE_BIAS], 1
-        jne draw_proportional_measure_missing
-        lea eax, [esi + esi * 4]
-        lea eax, [eax + eax * 4]
-        shl eax, 5
-        add eax, ecx
-        movsx eax, word ptr g_fonts[eax * 2 + FONT_WIDTH_BIAS]
-        add eax, dword ptr g_fonts[ebp].extra_spacing
-        jmp draw_proportional_measure_add
-    draw_proportional_measure_missing:
-        cmp al, FONT_CHARACTER_BASE
-        jne draw_proportional_measure_next
-        movsx eax, word ptr g_fonts[ebp].height
-        shl eax, 8
-        mov [esp + FONT_DRAW_POINT], eax
-        fild dword ptr [esp + FONT_DRAW_POINT]
-        fmul qword ptr g_fontSpaceFactor
-        fmul qword ptr g_fontPixelReciprocal
-        call _ftol
-    draw_proportional_measure_add:
-        add ebx, eax
-    draw_proportional_measure_next:
-        mov edi, [esp + FONT_DRAW_TEXT]
-        mov ecx, -1
-        inc dword ptr [esp + FONT_DRAW_INDEX]
-        sub eax, eax
-        repne scasb
-        not ecx
-        dec ecx
-        cmp ecx, [esp + FONT_DRAW_INDEX]
-        jg draw_proportional_measure_character
-    draw_proportional_align:
-        mov eax, dword ptr g_fonts[ebp].alignment
-        cmp eax, 1
-        jne draw_proportional_align_right
-        mov eax, [esp + FONT_DRAW_ORIGIN]
-        sub eax, ebx
-        mov ebx, [esp + FONT_DRAW_ORIGIN]
-        cdq
-        sub eax, edx
-        sar eax, 1
-        add ebx, eax
-        jmp draw_proportional_start
-    draw_proportional_align_right:
-        cmp eax, 2
-        jne draw_proportional_align_other
-        mov eax, [esp + FONT_DRAW_ORIGIN]
-        add eax, eax
-        sub eax, ebx
-        mov ebx, eax
-        jmp draw_proportional_start
-    draw_proportional_align_other:
-        mov ebx, [esp + FONT_DRAW_ORIGIN]
-    draw_proportional_start:
-        mov edi, [esp + FONT_DRAW_TEXT]
-        mov ecx, -1
-        mov dword ptr [esp + FONT_DRAW_INDEX], 0
-        sub eax, eax
-        repne scasb
-        not ecx
-        dec ecx
-        test ecx, ecx
-        jle draw_return
-    draw_proportional_character:
-        mov eax, [esp + FONT_DRAW_INDEX]
-        mov ecx, [esp + FONT_DRAW_TEXT]
-        mov al, [ecx + eax]
-        test al, al
-        je draw_return
-        movsx edi, al
-        cmp byte ptr g_fonts[ebp + edi + FONT_PRESENCE_BIAS], 1
-        jne draw_proportional_missing
-        mov eax, ebx
-        push 0
-        shl eax, 8
-        lea ecx, [esp + FONT_DRAW_POINT + 4]
-        push ecx
-        lea edx, [esi + esi * 4]
-        mov [esp + FONT_DRAW_POINT + 8], eax
-        mov eax, [esp + FONT_DRAW_Y_TWO_PUSHES]
-        shl eax, 8
-        mov [esp + FONT_DRAW_POINT + 8 + 4], eax
-        lea eax, [edx + edx * 4]
-        shl eax, 4
-        add eax, edi
-        mov ecx, dword ptr g_fonts[eax * 4 + FONT_HANDLE_BIAS]
-        push ecx
-        call Gfx_DrawDispatch
-        add esp, 12
-        /* EDI is the cached signed character; the renderer may change metrics. */
-        lea ecx, [esi + esi * 4]
-        lea eax, [ecx + ecx * 4]
-        shl eax, 5
-        add eax, edi
-        movsx eax, word ptr g_fonts[eax * 2 + FONT_WIDTH_BIAS]
-        add eax, dword ptr g_fonts[ebp].extra_spacing
-        jmp draw_proportional_add
-    draw_proportional_missing:
-        cmp al, FONT_CHARACTER_BASE
-        jne draw_proportional_next
-        movsx eax, word ptr g_fonts[ebp].height
-        shl eax, 8
-        mov [esp + FONT_DRAW_ORIGIN], eax
-        fild dword ptr [esp + FONT_DRAW_ORIGIN]
-        fmul qword ptr g_fontSpaceFactor
-        fmul qword ptr g_fontPixelReciprocal
-        call _ftol
-    draw_proportional_add:
-        add ebx, eax
-    draw_proportional_next:
-        mov edi, [esp + FONT_DRAW_TEXT]
-        mov ecx, -1
-        inc dword ptr [esp + FONT_DRAW_INDEX]
-        sub eax, eax
-        repne scasb
-        not ecx
-        dec ecx
-        cmp ecx, [esp + FONT_DRAW_INDEX]
-        jg draw_proportional_character
-    draw_return:
-        mov eax, 1
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, FONT_DRAW_LOCALS
-        ret
-    draw_invalid:
-        mov eax, 1040
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, FONT_DRAW_LOCALS
-        ret
+    uintptr_t base = (uintptr_t)g_fonts + (uint32_t)font_id * sizeof(FontSlot);
+    const volatile FontSlot *font = (const volatile FontSlot *)base;
+    uint32_t origin = x, cursor = x;
+    int proportional, measure, i;
+    volatile int discarded;
+    Point2D position;
+    const char * volatile *live_text = &text;
+    volatile int *live_y = &y;
+
+    if (font_id >= MAX_FONTS || !font->in_use)
+        return 1040;
+    if (font->field_08)
+        return 2;
+    discarded = (int)((int16_t)font->height * 256 * *(const volatile double *)&g_fontSpaceFactor);
+    proportional = font->is_proportional;
+
+    /* Measure aligned text once. On the drawing pass, callbacks may change
+     * the current glyph's advance as well as the rest of the string. */
+    measure = font->alignment != 0;
+    for (;;) {
+        for (i = 0; i < (int)strlen(*live_text); ++i) {
+            int ch = ((const volatile int8_t *)*live_text)[i];
+            uint8_t present;
+            if (!ch)
+                break;
+            present = *(const volatile uint8_t *)(base + FONT_PRESENCE_BIAS + ch);
+            if (present == 1) {
+                if (!measure) {
+                    int inset = 0;
+                    GfxSpriteHandle *handle;
+                    if (!proportional) {
+                        int height = (int16_t)font->height;
+                        int width = *(const volatile int16_t *)(base + FONT_WIDTH_BIAS + ch * 2);
+                        inset = (height - width) / 2;
+                    }
+                    position.x = (int32_t)((cursor + inset) << 8);
+                    position.y = (int32_t)((uint32_t)*live_y << 8);
+                    handle = *(GfxSpriteHandle * volatile *)(base + FONT_HANDLE_BIAS + ch * 4);
+                    Gfx_DrawDispatch(handle, &position, NULL);
+                }
+                if (proportional) {
+                    int width = *(const volatile int16_t *)(base + FONT_WIDTH_BIAS + ch * 2);
+                    cursor += (uint32_t)width + font->extra_spacing;
+                } else {
+                    int height = (int16_t)font->height;
+                    cursor += (uint32_t)height + font->extra_spacing;
+                }
+            } else if (ch == FONT_CHARACTER_BASE) {
+                int height = (int16_t)font->height;
+                if (proportional) {
+                    double space = height * 256 * *(const volatile double *)&g_fontSpaceFactor;
+                    cursor += (int)(space * *(const volatile double *)&g_fontPixelReciprocal);
+                } else
+                    cursor += (uint32_t)height + font->extra_spacing;
+            }
+        }
+        if (!measure)
+            return 1;
+        measure = 0;
+        switch (font->alignment) {
+        case 1:
+            cursor = origin + (int32_t)(origin - cursor) / 2;
+            break;
+        case 2:
+            cursor = origin * 2 - cursor;
+            break;
+        default:
+            cursor = origin;
+            break;
+        }
     }
 }
-
 
 /* Consumed native layout for the symbolic glyph-release loop. */
 typedef char Font_NativeSlotSize[(sizeof(FontSlot) == 1600) ? 1 : -1];

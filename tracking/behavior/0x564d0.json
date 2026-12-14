@@ -1,0 +1,41 @@
+{
+  "rva": 353488,
+  "symbol": "Font_GetTextWidth",
+  "owner": "decomp/src/font.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "font-width-v1",
+  "scope": "Measure fixed and proportional text. Check signed glyph and metric reads, invalid slot diagnostics, live scans, wrap, x87 conversions and loading bar placement for all six languages.",
+  "assumptions": [
+    "Pinned VC4.2 x86 cdecl with 32-bit addresses, little-endian words and the direction flag clear.",
+    "Synthetic font data, masked x87 exceptions and the locked LIBC conversion helper. Controlled sprite or surface dispatch."
+  ],
+  "exclusions": [
+    "Arbitrary pointer and private stack aliases, concurrent mutation, general exception handling and complete x87 status fidelity.",
+    "Font parsing, sprite rasterization and physical display output."
+  ],
+  "fixtures": {
+    "tests/font_scan/run_width.py": "9ed08699eec8e08811df13db0b0f27279e96d06a7abfac0ef2cb18486bf96a5f",
+    "tests/font_scan/contract.py": "cbf095437b152f8ff33f0a735545b43c35afc7266c56aa34692858ef423128f4",
+    "tests/font_scan/width.c": "a9a570573785c8bf432179da49eab7038e029ad17e86e5481599de0291dbcd4e",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
+  },
+  "review": {
+    "commit": "f05d4c81b4049f21936f4fad958a597ec68ca79c",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-font-scan/reviewed",
+    "result": "build/font-width-contract/21d35258d4ed4b2ca19df0a2be2689d0/result.json",
+    "result_sha256": "a92b607fa0a94e27104b9504b83d55e27f5b4e662aa9cdfd6764d2d1f4c67925",
+    "owner_sha256": "129c282fdd92011764914dafa3f40e33d3c4e9620f379134ba31b8bb8a658f86",
+    "link_report_sha256": "8f112026b50d35fb86b0f7243bdbf08137c0ffc76ff6d041acf1d3dc26011b32",
+    "cases_sha256": "59566518e2e12199af21b5dbcd477b2eb0e7940371907f5141c6ff902eae2aee",
+    "cases": 109,
+    "mutation_detections": 41,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 41
+    }
+  }
+}

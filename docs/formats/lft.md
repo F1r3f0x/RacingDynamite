@@ -1,9 +1,10 @@
 # Ignition (1997) Font Formats (.FNT, .LFT)
 
 ## 1. Overview
-Ignition employs two bitmap font systems:
-1. **`IGNITION.FNT` (`geputget.c` / `0x004133d0`)**: The primary proportional text font used for all in-game menus, HUD prompts, lap counters, race positions, and vehicle/circuit selection screens.
-2. **`.LFT` Fonts (`lisa3d.c` / `0x00456270`)**: Specialized UI tile fonts, button border graphics, and alternate styling fonts (`MINI.LFT`, `SMALL.LFT`, `RED_DARK.LFT`, `RED_LITE.LFT`).
+The Windows game has two separate drawing paths.
+
+* [Menu_DrawHUDText](../ghidra/windows_menu_debug_and_hud.md) at `0x004133D0` reads a bitmap font directly and writes to the caller's framebuffer.
+* [Font_DrawText](../ports/font-scan.md) at `0x00456660` uses slots populated by the [.LFT parser](../../decomp/src/font.c) at `0x00456270` and sends positioned glyphs to the sprite renderer.
 
 ### Windows race HUD
 
@@ -11,7 +12,9 @@ When a track loads, the recovered Windows HUD routine (RVA `0x1AC40`) reads `IGN
 
 ---
 
-## 2. Authentic `IGNITION.FNT` Binary Structure (5,400 bytes)
+## 2. Reported `IGNITION.FNT` layout (5,400 bytes)
+
+The reported width count overlaps the start of the character map. Treat the array lengths as provisional until checked against the file and its consumers.
 
 | File Offset | Type | Size | Description |
 | :--- | :--- | :--- | :--- |
@@ -23,51 +26,11 @@ When a track loads, the recovered Windows HUD routine (RVA `0x1AC40`) reads `IGN
 | `0x1C6` | `int32_t[256]` | 1024 bytes | **Glyph Offset Table**: Relative byte offset from `0x546` to start of glyph raster data. `-1` = missing. |
 | `0x546` | `uint8_t[]` | 4,050 bytes | **Raster Glyph Bitmaps**: Uncompressed 8bpp pixels (`width * height` bytes). |
 
-### Pixel Value Encoding in `IGNITION.FNT`:
-* `0`: Transparent background.
-* `1`: Font outline and drop shadow (rendered as black / index 0).
-* `2`: Font face / body (shaded dynamically using selection color, e.g. `215` for bright yellow or `251` for bright white).
+## 3. Windows rendering
 
----
+The [HUD routine](../../decomp/src/menu.c) skips zero source bytes. For each nonzero byte it adds the caller's color offset and writes the low byte. Its character map, glyph index and width use signed byte addressing. The [HUD analysis](../ghidra/windows_menu_debug_and_hud.md) describes the offsets. This path is separate from the reviewed slot-based text routines.
 
-## 3. Rendering Algorithm (`Font_DrawText` / `0x004133d0`)
-
-```c
-void Font_DrawText(uint8_t *fb, int stride, const LftFont *font, int x, int y, const char *text, uint8_t color_offset) {
-    int cur_x = x;
-    int height = font->header.height;
-    int spacing = font->spacing > 0 ? font->spacing : 1;
-
-    for (const char *p = text; *p != '\0'; ++p) {
-        unsigned char c = (unsigned char)*p;
-        if (c == ' ') {
-            cur_x += 6;
-            continue;
-        }
-
-        uint8_t g_idx = font->ascii_map[c];
-        if (g_idx == 255) { cur_x += 4; continue; }
-
-        int w = font->widths[g_idx];
-        int32_t off = font->offsets[g_idx];
-        if (off < 0) { cur_x += 4; continue; }
-
-        const uint8_t *glyph_src = font->glyph_pixels + off;
-        for (int r = 0; r < height; ++r) {
-            int dest_y = y + r;
-            for (int col = 0; col < w; ++col) {
-                int dest_x = cur_x + col;
-                uint8_t pix = glyph_src[r * w + col];
-                if (pix != 0) {
-                    uint8_t col_val = (pix == 2) ? color_offset : 0; // Body vs Shadow
-                    fb[dest_y * stride + dest_x] = col_val;
-                }
-            }
-        }
-        cur_x += w + spacing;
-    }
-}
-```
+[Font_GetTextWidth](../../tracking/behavior/0x564d0.json) measures the slot-based text. [Font_DrawText](../../tracking/behavior/0x56660.json) submits present glyphs at coordinates scaled by 256. Spacing depends on glyph presence, height, width and proportional mode. See [the verified examples and coverage limits](../ports/font-scan.md). Those tests do not validate the `IGNITION.FNT` layout or the HUD pixel loop.
 
 ---
 

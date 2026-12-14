@@ -9,7 +9,7 @@ The following notes describe what each test covers and where coverage ends.
 - **Rendering and color**
   [Textured polygon batch](docs/lisa_batch_port.md) · [Depth buckets](docs/ports/lisa_depth_buckets.md) · [Palette arithmetic](docs/ports/color-rgb.md) · [Table initializers](docs/ports/table-initializers.md) · [Race transparency table](docs/ghidra/windows_color_generate_transparency.md) · [Shade blit and frame presentation](docs/ports/race-shade.md)
 - **Menus and tracks**
-  [HUD font loading](docs/ports/hud-font-loader.md) · [Menu background tiles](docs/ports/menu-background.md) · [Menu triangles](docs/ports/menu-triangles.md) · [Track placement groups](docs/ports/track-groups.md)
+  [HUD font loading](docs/ports/hud-font-loader.md) · [Text measurement and drawing](docs/ports/font-scan.md) · [Menu background tiles](docs/ports/menu-background.md) · [Menu triangles](docs/ports/menu-triangles.md) · [Track placement groups](docs/ports/track-groups.md)
 - **Graphics resources**
   [Resource ID arrays](docs/ports/gfx-id-list.md) · [Pointer tables](docs/ports/gfx-table-walk.md) · [Sprite-page allocation](docs/ports/gfx-aligned-allocation.md) · [Resource color cube](docs/ports/resource-cube.md) · [Sprite copies and name lookup](docs/ports/resource-lookup.md) · [Sprite creation](docs/ports/sprite-creation.md) · [Sprite storage](docs/ports/sprite-storage.md) · [Graphics table growth](docs/ports/graphics-growth.md) · [Named resources](docs/ports/named-resources.md) · [Parameter chains](docs/ports/parameter-chains.md) · [Kind 1 primitives](docs/ports/primitive-kind1.md)
 - **Sound files**

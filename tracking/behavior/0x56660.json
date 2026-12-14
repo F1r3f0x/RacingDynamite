@@ -1,0 +1,41 @@
+{
+  "rva": 353888,
+  "symbol": "Font_DrawText",
+  "owner": "decomp/src/font.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "font-draw-v1",
+  "scope": "Draw fixed and proportional text. Check return values, alignment, insets, fallback spaces, callback order and live arguments and metrics through the notification caller.",
+  "assumptions": [
+    "Pinned VC4.2 x86 cdecl with 32-bit addresses, little-endian words and the direction flag clear.",
+    "Synthetic font data, masked x87 exceptions and the locked LIBC conversion helper. Controlled sprite or surface dispatch."
+  ],
+  "exclusions": [
+    "Arbitrary pointer and private stack aliases, concurrent mutation, general exception handling and complete x87 status fidelity.",
+    "Font parsing, sprite rasterization and physical display output."
+  ],
+  "fixtures": {
+    "tests/font_scan/run_draw.py": "b94c36f32a29e4344814494d0cb6855d2a309076e6173b75a4971db62f7d32b9",
+    "tests/font_scan/contract.py": "cbf095437b152f8ff33f0a735545b43c35afc7266c56aa34692858ef423128f4",
+    "tests/font_scan/draw.c": "08bf829485df50569e0d8f63331c9f72eff013763080191904b6311ab65016cf",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
+  },
+  "review": {
+    "commit": "f05d4c81b4049f21936f4fad958a597ec68ca79c",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-font-scan/reviewed",
+    "result": "build/font-draw-contract/c039d07b505341c5973d0a3e66eb85a4/result.json",
+    "result_sha256": "105f44b657e1680667fab29c663e68d2c6d6e25ad41946a8c44c251f8dea581d",
+    "owner_sha256": "129c282fdd92011764914dafa3f40e33d3c4e9620f379134ba31b8bb8a658f86",
+    "link_report_sha256": "8f112026b50d35fb86b0f7243bdbf08137c0ffc76ff6d041acf1d3dc26011b32",
+    "cases_sha256": "c60f65cb10982f2d57507a8f0c734668124ad4d8f7439fe48af8e13d036998b4",
+    "cases": 117,
+    "mutation_detections": 30,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 41
+    }
+  }
+}
