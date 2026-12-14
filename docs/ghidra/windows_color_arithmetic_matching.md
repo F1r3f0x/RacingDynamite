@@ -1,8 +1,11 @@
-Current complete-owner C/C++ and definition-context follow-up: [windows_color_audio_source_context_controls.md](windows_color_audio_source_context_controls.md). All14 production color functions now match; historical search differences below describe older baselines. Pair arithmetic remains assembly-backed.
-
-Current search/palette-step follow-up: [windows_color_distance_matching.md](windows_color_distance_matching.md). The counts and compiler-allocation observations below describe the arithmetic batch.
-
 # Native RGB arithmetic and ordered transparency publication
+
+The assembly schedules and matching results below are historical. The current
+RGB midpoint and interpolation use [reviewed C and native caller tests](../ports/color-rgb.md).
+The current transparency C coverage is in the [transparency table notes](windows_color_generate_transparency.md).
+
+Earlier follow-ups to this batch cover [complete-owner source context](windows_color_audio_source_context_controls.md)
+and [color-distance matching](windows_color_distance_matching.md).
 
 Authenticated IGN_WIN.EXE SHA256:
 7665e4e736bfd6c90790cedbb27e2de7e98a167374eb77933533c54ef0dc8782.

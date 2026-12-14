@@ -1,0 +1,41 @@
+{
+  "rva": 10320,
+  "symbol": "Color_InterpolateRGB",
+  "owner": "decomp/src/color.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "color-rgb-interpolate-v1",
+  "scope": "Cached inverse from initial alpha, live alpha per component, modulo-32-bit products and sum followed by signed division toward zero. Ordered input/output and partial faults, source aliases, alpha-slot feedback, and cdecl preservation. Original and native full blend-table fixtures with negative and extreme alpha covered at leaf level.",
+  "exclusions": [
+    "Arbitrary caller-stack corruption, private saved-register aliases and concurrent buffer mutation",
+    "Volatile registers, flags or debugging state at faults, arbitrary palettes and full rendering"
+  ],
+  "assumptions": [
+    "Pinned VC4.2 /TC /G5 on x86; the measured parameter resides in the incoming alpha slot",
+    "The native fixture uses production section mergers to keep palette scratch storage separate",
+    "The full caller tests use grayscale palettes; the standalone probes include overlap and nonstandard alpha values"
+  ],
+  "fixtures": {
+    "tests/color_rgb/run_interpolate.py": "2375515820a1633c111cbf7cb377faf90553f232a55071b5f11e0f9d8aaac304",
+    "tests/color_rgb/contract.py": "d40bbb10e6eeb5883abeeca278c886569a18a85b2920436e8cab099a535cce55",
+    "tests/color_rgb/blend.c": "88afc3fafdfb5f8778b9e80be5b739b994cd812c4c9ee85ffd2ee14cb7cb9626",
+    "tools/port_leaf_contract.py": "9ae5c90572590a1e0664bd91faba76f16c652c78e3245ec288bc01ef217f9496",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
+  },
+  "review": {
+    "commit": "6619f4e0979543f8ede943188f6bb01103f8bc7b",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-color-rgb/reviewed-merged-layout",
+    "result": "build/color-rgb-interpolate-contract/ec53445cbc93404eb195c750ae44b95b/result.json",
+    "result_sha256": "81e8dbc916b5723e4a34361387205791aefc7673c02d3138e5cfde720f1156b8",
+    "owner_sha256": "24b61a4ff4e9116bd677e6ed07cd0e862675d01d3b53219768f3eb980df8fb86",
+    "link_report_sha256": "e3270cc4e789164b164cd4a996a87043a555c393d1f4516943e8e17a3e77e246",
+    "cases_sha256": "1f852563648185bd9d476d78c7847fb58a048aa865c435fc3ace3469b850cc31",
+    "cases": 100,
+    "mutation_detections": 100,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 42
+    }
+  }
+}

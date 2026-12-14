@@ -59,86 +59,45 @@ int32_t Color_AverageRGB(const uint8_t *rgb) {
 
 /*
  * @original Color_AverageRGBPair (IGN_WIN.EXE @ 0x00402810, color.c)
- * @fidelity EXACT
  */
-/* Register/access and fault-state exception: windows_color_arithmetic_matching.md.
- * Load rgb2 before rgb1 for each component, then publish the signed DWORD.
- * Keep the native signed division and otherwise unreachable 265 clamp. */
-__declspec(naked)
-void Color_AverageRGBPair(const uint8_t *rgb1, const uint8_t *rgb2, int32_t *out_rgb) {
-    __asm {
-        push ebx
-        xor ecx, ecx
-        mov ebx, [esp + 16]       /* out_rgb after saved EBX */
-        push esi
-        mov esi, [esp + 12]       /* rgb1 after two saves */
-        push edi
-        mov edi, [esp + 20]       /* rgb2 after three saves */
-pair_component:
-        xor eax, eax
-        xor edx, edx
-        mov al, [ecx + edi]
-        mov dl, [ecx + esi]
-        add eax, edx
-        cdq
-        sub eax, edx
-        sar eax, 1
-        cmp eax, 265
-        jle pair_publish
-        mov eax, 265
-pair_publish:
-        mov [ebx + ecx * 4], eax
-        inc ecx
-        cmp ecx, 3
-        jl pair_component
-        pop edi
-        pop esi
-        pop ebx
-        ret
+void Color_AverageRGBPair(const uint8_t *rgb1, const uint8_t *rgb2, int32_t *out_rgb)
+{
+    const volatile uint8_t *first = rgb1;
+    const volatile uint8_t *second = rgb2;
+    volatile int32_t *output = out_rgb;
+    int component;
+
+    /* Read both bytes in game order before each store into possibly overlapping output.
+     * The original clamp at 265 is unreachable for two unsigned byte inputs. */
+    for (component = 0; component < 3; ++component) {
+        int32_t second_channel = second[component];
+        int32_t first_channel = first[component];
+
+        output[component] = (first_channel + second_channel) / 2;
     }
 }
 
 /*
  * @original Color_InterpolateRGB (IGN_WIN.EXE @ 0x00402850, color.c)
- * @fidelity EXACT
  */
-/* Keep alpha live in its caller slot and the wrapping inverse in ECX. The
- * counter advances before the signed division and output store. */
-__declspec(naked)
-void Color_InterpolateRGB(const uint8_t *rgb1, const uint8_t *rgb2, int32_t *out_rgb, int32_t alpha) {
-    __asm {
-        push ebx
-        mov ecx, 256
-        mov eax, [esp + 20]       /* alpha after saved EBX */
-        push esi
-        push edi
-        xor esi, esi
-        push ebp
-        sub ecx, eax
-        mov edi, [esp + 20]       /* rgb1 after four saves */
-        mov ebx, [esp + 24]       /* rgb2 */
-        mov ebp, [esp + 28]       /* out_rgb */
-interpolate_component:
-        xor eax, eax
-        xor edx, edx
-        mov al, [ebx + esi]
-        mov dl, [edi + esi]
-        imul eax, [esp + 32]      /* reload alpha, allowing output feedback */
-        imul edx, ecx
-        add eax, edx
-        inc esi
-        cdq
-        and edx, 255
-        add eax, edx
-        sar eax, 8
-        cmp esi, 3
-        mov [ebp + esi * 4 - 4], eax
-        jl interpolate_component
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        ret
+void Color_InterpolateRGB(const uint8_t *rgb1, const uint8_t *rgb2, int32_t *out_rgb,
+                          volatile int32_t alpha)
+{
+    const volatile uint8_t *first = rgb1;
+    const volatile uint8_t *second = rgb2;
+    volatile int32_t *output = out_rgb;
+    /* The inverse uses the initial alpha. An overlapping store may change the
+     * caller's alpha slot before the next component loads it. */
+    uint32_t inverse = 256u - (uint32_t)alpha;
+    int component;
+
+    for (component = 0; component < 3; ++component) {
+        uint32_t second_channel = second[component];
+        uint32_t first_channel = first[component];
+        uint32_t sum = second_channel * (uint32_t)alpha + first_channel * inverse;
+
+        /* The original discards overflow before signed division toward zero. */
+        output[component] = (int32_t)sum / 256;
     }
 }
 

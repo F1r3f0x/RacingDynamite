@@ -12,6 +12,8 @@ The graphics pointer-table iterator (`0x5F770`) searches after the current ID ag
 
 Windows race initialization builds a 64 KiB transparency table. Source index zero preserves the destination index. Nonzero source indices replace it. The generator writes each destination byte before any source overwrite, and the race initializer publishes the table after filling it. [Transparency table observations and coverage limits](../ghidra/windows_color_generate_transparency.md)
 
+The palette shading builder uses a truncated RGB midpoint. The blend builder weights each RGB channel with a signed alpha, wraps its intermediate result to 32 bits, and divides by 256 toward zero. Both leaves read the second palette byte before the first and store a full component before advancing. [Palette arithmetic, alias behavior and evidence](../ports/color-rgb.md)
+
 The sections below describe the broader engine from earlier reconstruction work.
 
 ## 1. Overview

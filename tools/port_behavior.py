@@ -24,6 +24,16 @@ class Contract:
 
 # A review selects a known contract. Only the registry supplies executable paths.
 CONTRACTS = {
+    'color-rgb-pair-v1': Contract(
+        0x2810, '_Color_AverageRGBPair', 'tests/color_rgb/run_pair.py',
+        ('tests/color_rgb/contract.py', 'tests/color_rgb/shading.c',
+         'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/color-rgb-pair-contract'), 42),
+    'color-rgb-interpolate-v1': Contract(
+        0x2850, '_Color_InterpolateRGB', 'tests/color_rgb/run_interpolate.py',
+        ('tests/color_rgb/contract.py', 'tests/color_rgb/blend.c',
+         'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/color-rgb-interpolate-contract'), 42),
     'color-transparency-v1': Contract(
         0x2940, '_Color_GenerateTransparencyTable', 'tests/color_transparency/run.py',
         ('tests/color_transparency/contract.py', 'tests/color_transparency/caller.c',

@@ -1,0 +1,41 @@
+{
+  "rva": 10256,
+  "symbol": "Color_AverageRGBPair",
+  "owner": "decomp/src/color.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "color-rgb-pair-v1",
+  "scope": "Unsigned byte midpoint truncated toward zero, second-source read before first, and ordered DWORD output stores. Differential covers ordinary and unaligned buffers, source/output aliasing, guarded input/output prefixes and cdecl preservation. Original and native exact shading builders exercise a twelve-cell fixture.",
+  "exclusions": [
+    "Banded shading caller native execution, invalid caller slots and private saved-register aliases",
+    "Volatile registers, flags or debugging state at faults, and full rendering or race execution"
+  ],
+  "assumptions": [
+    "Pinned VC4.2 /TC /G5 on x86; output is three DWORDs or one of the tested guarded buffers",
+    "The arithmetic mean of two byte values cannot reach the original upper clamp of 265",
+    "The native fixture retains production section mergers and compares a grayscale target palette"
+  ],
+  "fixtures": {
+    "tests/color_rgb/run_pair.py": "435eee9329b415833a9ad766daaa8590d8c64af4a7071cb6a40833e7f5a25293",
+    "tests/color_rgb/contract.py": "d40bbb10e6eeb5883abeeca278c886569a18a85b2920436e8cab099a535cce55",
+    "tests/color_rgb/shading.c": "8d89c3f953d0080edc156a9ebb84e8f2e04a80c67d0c40db88cb442c9a423de4",
+    "tools/port_leaf_contract.py": "9ae5c90572590a1e0664bd91faba76f16c652c78e3245ec288bc01ef217f9496",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
+  },
+  "review": {
+    "commit": "6619f4e0979543f8ede943188f6bb01103f8bc7b",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-color-rgb/reviewed-merged-layout",
+    "result": "build/color-rgb-pair-contract/a58f0d7654bb4ec28f20a76ae98c8dd3/result.json",
+    "result_sha256": "c1e8515539e00d3019d059ff074a13e71a0a81828efa52bde4510c253a7540d5",
+    "owner_sha256": "24b61a4ff4e9116bd677e6ed07cd0e862675d01d3b53219768f3eb980df8fb86",
+    "link_report_sha256": "e3270cc4e789164b164cd4a996a87043a555c393d1f4516943e8e17a3e77e246",
+    "cases_sha256": "c17880b0dfd1d4264921d222180f0d168ff155fb3e5cab4a13895f1da425c245",
+    "cases": 9,
+    "mutation_detections": 8,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 42
+    }
+  }
+}

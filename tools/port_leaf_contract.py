@@ -73,9 +73,14 @@ def native(output, variants, report, fixture, owner, caller_owner, caller_symbol
     support = image.parent
     hashes = report['artifact_hashes']
     arguments = support / 'arguments.json'
-    if digest(arguments.read_bytes()) != hashes[str(arguments)]:
+    argument_bytes = arguments.read_bytes()
+    if digest(argument_bytes) != hashes[str(arguments)]:
         raise ValueError('Production linker arguments changed')
-    inputs = [arg for arg in read(arguments)
+    production_args = json.loads(argument_bytes)
+    # Keep the linked data regions contiguous when a caller writes through
+    # a boundary between the reconstructed initialized and zero-fill regions.
+    section_merges = [arg for arg in production_args if arg.startswith('/MERGE:')]
+    inputs = [arg for arg in production_args
               if not arg.startswith('/') and arg.lower().endswith(('.obj', '.lib'))]
     leaf_obj = Path(owner).with_suffix('.obj').name
     caller_obj = Path(caller_owner).with_suffix('.obj').name
@@ -107,7 +112,7 @@ def native(output, variants, report, fixture, owner, caller_owner, caller_symbol
             (directory / arg).write_bytes(data)
         shutil.copyfile(driver, directory / 'driver.obj')
         args = ['/NOLOGO', '/ENTRY:mainCRTStartup', '/SUBSYSTEM:CONSOLE', '/MACHINE:I386',
-                '/OPT:REF', '/INCREMENTAL:NO', '/OUT:smoke.exe', '/MAP:smoke.map', 'driver.obj', *inputs]
+                '/OPT:REF', '/INCREMENTAL:NO', '/OUT:smoke.exe', '/MAP:smoke.map', *section_merges, 'driver.obj', *inputs]
         (directory / 'smoke.rsp').write_text(''.join(f'"{a}"\n' for a in args), encoding='cp1252')
         logged([str(host), str(compiler / 'bin/LINK.EXE'), '@smoke.rsp'], directory / 'link.log', env)
         smoke = directory / 'smoke.exe'

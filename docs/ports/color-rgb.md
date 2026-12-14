@@ -1,0 +1,13 @@
+# Windows RGB midpoint and interpolation
+
+`Color_AverageRGBPair` reads the second input byte, then the first, and writes the truncated midpoint as a signed 32-bit component. It repeats this for red, green, and blue. An output write can change an overlapping input before the next channel is read. The original tests an upper clamp of 265, which unsigned byte inputs can never reach. [Original instruction evidence](../ghidra/windows_color_arithmetic_matching.md) · [C implementation](../../decomp/src/color.c)
+
+`Color_InterpolateRGB` computes `256 - alpha` once, with 32-bit wrap. For each component it reads the second palette byte then the first, multiplies them by the live alpha and the initial inverse respectively, and keeps the low 32 bits of their sum. It interprets that word as signed and divides by 256 toward zero. The pinned x86 C build rereads alpha from the caller's stack slot. When the output overlaps that slot, a store changes the coefficient for the next component while the initial inverse stays fixed. [Interpolation and midpoint fixtures](../../tests/color_rgb/contract.py)
+
+## Verified behavior
+
+The contracts exercise ordinary and unaligned buffers, overlapping input and output, and faults in each input or at the output. They compare final memory, the first fault, and the order and width of the observed reads and stores. Successful returns preserve x86 cdecl state. Interpolation also tests negative and extreme alpha values and writes into the alpha argument itself. The controls round odd midpoints upward, use the wrong interpolation divisor, and replace live alpha with a value derived from the cached inverse. [Midpoint verdict](../../tracking/behavior/0x2810.json) · [Interpolation verdict](../../tracking/behavior/0x2850.json)
+
+The original Windows shading and blend callers are exercised with grayscale palettes. The native exact shading fixture checks a twelve-cell table. The native blend fixture checks all 65,536 entries at alpha 0, 64, 128, and 256. Both verify guard bytes around the output. The emulated original-caller comparison checks the complete shading fixture and the full alpha-128 blend table, including column-major stores. The native test preserves the production section merges so the grayscale fixture stays outside the game's palette scratch region. [Native shading fixture](../../tests/color_rgb/shading.c) · [Native blend fixture](../../tests/color_rgb/blend.c)
+
+The partial-fault cases cover the tested memory boundaries and observable prefixes. Fault-time volatile registers, flags, aliases into private saved-register slots, the native banded shading caller, and full rendering remain outside coverage. Use `python tools/port_status.py` for live progress.
