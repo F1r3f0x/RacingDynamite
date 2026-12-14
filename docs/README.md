@@ -37,6 +37,7 @@ This guide covers the engine and asset formats of *Ignition* (1997). The port ta
 | [Resource cube, RVAs `0x63B70` and `0x63BC0`](ports/resource-cube.md) | Live square readback, first palette ties, repeated no-winner results and complete cube writes. |
 | [Sprite copies and name lookup, RVAs `0x612E0` and `0x637E0`](ports/resource-lookup.md) | Forward descriptor copies, late ownership clears, wrapped scans and aliased ID results. |
 | [Sprite creation, RVAs `0x60480`, `0x61210` and `0x612A0`](ports/sprite-creation.md) | Live descriptor selection, name publication, forward pixel transfer and owned allocations. |
+| [Kind 1 primitive parameters, RVA `0x604D0`](ports/primitive-kind1.md) | Vertex and packed record copies, live pair count, ID defaults and ownership. |
 | [Primitive parameter chains, RVA `0x606D0`](ports/parameter-chains.md) | Live links, eight-byte slot stride, partial copies and the caller allocation boundary. |
 | [Named graphics resources, RVAs `0x60CB0`, `0x60CF0`, `0x60D70`, `0x60DE0` and `0x63860`](ports/named-resources.md) | Packet lengths, descriptor ownership, registration, expiry and stranded name collisions. |
 | [Graphics table growth, RVAs `0x5F560`, `0x63950` and `0x639A0`](ports/graphics-growth.md) | Pointer growth, unrecorded allocation on exhaustion, probing and recursive name reinsertion. |

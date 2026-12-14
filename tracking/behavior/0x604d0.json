@@ -1,0 +1,41 @@
+{
+  "rva": 394448,
+  "symbol": "Gfx_CopyPrimitiveKind1Parameters",
+  "owner": "decomp/src/graphics_resources.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "primitive-kind1-v1",
+  "scope": "Publish the 36-byte kind 1 header and duplicate vertices, packed records, pairs and IDs. Compare live field reloads, partial faults, chain dispatch, pointer aliasing and the native descriptor caller with real ownership cleanup.",
+  "assumptions": [
+    "Pinned VC4.2 x86 cdecl, unaligned word access and a clear direction flag",
+    "Differential paths use original callees with deterministic CRT allocation. The native driver uses the game objects and CRT heap."
+  ],
+  "exclusions": [
+    "Arbitrary overlaps or concurrent changes, incidental volatile registers, unbounded streams, native heap overruns and full mesh loading",
+    "Arbitrary concurrent changes, exception resumption, fault-time registers and whole-game rendering"
+  ],
+  "fixtures": {
+    "tests/primitive_kind1/run.py": "e102d538a619dbed5cf792ee150274d7255470bf238f59f09b02876c8de969c0",
+    "tests/primitive_kind1/contract.py": "30e93c67ebe30532f118ea21d6e534fd47b6696befd390e7f9ebefbf370eb890",
+    "tests/primitive_kind1/caller.c": "501e2f39f0683776223bc4b95113815ee291a29f1df2aa808cb5a0e252bf2abd",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
+  },
+  "review": {
+    "commit": "c95c39d22819291c156a8a90c4ebb091fe3159ec",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-primitive-kind1/reviewed",
+    "result": "build/primitive-kind1-contract/7d8522dab42c46c1be0b89f76c5768a0/result.json",
+    "result_sha256": "03eeae662bbd84f8f24868999b2dd15909eae9ac9f6914537577aa02865375c5",
+    "owner_sha256": "42499ac925efae8a38032fbde7c51a0dbfbbfc8da53e84af43961f1eec67a008",
+    "link_report_sha256": "6581337ff657ae82802e69611f5ef13c5aecb627673c81fc8af8fb6b0b1b68d9",
+    "cases_sha256": "5640ab020fbb2476c9fd4119f483b1469121e8c5da6de74f111d020842ba1786",
+    "cases": 47,
+    "mutation_detections": 11,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 42
+    }
+  }
+}

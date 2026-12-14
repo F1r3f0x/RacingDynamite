@@ -2593,227 +2593,104 @@ void Gfx_CopyPrimitiveKind2Parameters(const GfxPrimitiveKind2Parameters *source,
 }
 
 /* @original Gfx_CopyPrimitiveKind1Parameters (IGN_WIN.EXE @ 0x004604D0, original source unknown) */
-__declspec(naked)
 void Gfx_CopyPrimitiveKind1Parameters(const GfxPrimitiveKind1Parameters *source,
     GfxPrimitiveKind1Parameters **destination)
 {
-/* Original eight-byte count/iteration frame,not extra storage or padding.
- * Full-TU C variants remain different; see windows_primitive_kind1_copy_matching.md. */
-typedef struct GfxKind1CopyFrame {
-    uint32_t record_count;
-    uint32_t iteration;
-} GfxKind1CopyFrame;
-typedef char GfxKind1CopyFrame8[(sizeof(GfxKind1CopyFrame)==8 && offsetof(GfxKind1CopyFrame,record_count)==0 && offsetof(GfxKind1CopyFrame,iteration)==4)?1:-1];
-enum {
-    K1_WORD = sizeof(uint32_t),
-    K1_SAVED = 4 * sizeof(uint32_t),
-    K1_FRAME = sizeof(GfxKind1CopyFrame),
-    K1_RECORDS = K1_SAVED + offsetof(GfxKind1CopyFrame,record_count),
-    K1_ITERATION = K1_SAVED + offsetof(GfxKind1CopyFrame,iteration),
-    K1_INPUT = K1_FRAME + K1_SAVED + sizeof(uint32_t),
-    K1_OUTPUT = K1_INPUT + sizeof(uint32_t),
-    K1_PARAMETER_BYTES = sizeof(GfxPrimitiveKind1Parameters),
-    K1_PARAMETER_WORDS = sizeof(GfxPrimitiveKind1Parameters)/sizeof(uint32_t),
-    K1_VERTEX = offsetof(GfxPrimitiveKind1Parameters,storage4),
-    K1_VERTEX_AUX = offsetof(GfxPrimitiveKind1Parameters,storage8),
-    K1_COUNT = offsetof(GfxPrimitiveKind1Parameters,count12),
-    K1_PACKED = offsetof(GfxPrimitiveKind1Parameters,storage16),
-    K1_PAIRS = offsetof(GfxPrimitiveKind1Parameters,storage20),
-    K1_PAIR_AUX = offsetof(GfxPrimitiveKind1Parameters,storage24),
-    K1_IDS = offsetof(GfxPrimitiveKind1Parameters,storage28),
-    K1_LINKS = offsetof(GfxPrimitiveKind1Parameters,opaque32)
-};
-    __asm {
-        sub esp, K1_FRAME
-        push ebx
-        push esi
-        mov ebx, [esp+K1_INPUT-2*K1_WORD]
-        push edi
-        push ebp
-        test ebx, ebx
-        je k1_missing
-        push K1_PARAMETER_BYTES
-        mov esi, ebx
-        call Gfx_AllocBytes
-        mov ebp, [esp+K1_OUTPUT+K1_WORD]
-        add esp, K1_WORD
-        mov edi, eax
-        mov ecx, K1_PARAMETER_WORDS
-        mov [ebp], eax
-        rep movsd
-        cmp dword ptr [ebx+K1_VERTEX], 0
-        mov esi, [ebx]
-        je k1_vertices_done
-        lea eax, [esi+esi*2]
-        shl eax, 2
-        push eax
-        call Gfx_AllocBytes
-        add esp, K1_WORD
-        mov ecx, [ebp]
-        test esi, esi
-        mov [ecx+K1_VERTEX], eax
-        jle k1_vertices_done
-        xor edx, edx
-k1_vertex:
-        mov eax, [ebx+K1_VERTEX]
-        mov ecx, [ebp]
-        add eax, edx
-        mov ecx, [ecx+K1_VERTEX]
-        add ecx, edx
-        mov edi, [eax]
-        add edx, 3*K1_WORD
-        dec esi
-        mov [ecx], edi
-        mov edi, [eax+K1_WORD]
-        mov [ecx+K1_WORD], edi
-        mov eax, [eax+2*K1_WORD]
-        mov [ecx+2*K1_WORD], eax
-        jne k1_vertex
-k1_vertices_done:
-        cmp dword ptr [ebx+K1_VERTEX_AUX], 0
-        je k1_count_records
-        mov eax, [ebp]
-        mov dword ptr [eax+K1_VERTEX_AUX], 0
-k1_count_records:
-        mov eax, [ebx+K1_COUNT]
-        mov [esp+K1_RECORDS], eax
-        mov eax, [ebx+K1_PACKED]
-        test eax, eax
-        je k1_packed_done
-        xor esi, esi
-        cmp [esp+K1_RECORDS], esi
-        jle k1_allocate_packed
-        mov ecx, [esp+K1_RECORDS]
-k1_measure_record:
-        add esi, [eax+esi*K1_WORD]
-        inc esi
-        dec ecx
-        jne k1_measure_record
-k1_allocate_packed:
-        lea eax, [esi*K1_WORD]
-        push eax
-        call Gfx_AllocBytes
-        add esp, K1_WORD
-        mov ecx, [ebp]
-        test esi, esi
-        mov [ecx+K1_PACKED], eax
-        jle k1_packed_copied
-        xor ecx, ecx
-        mov [esp+K1_ITERATION], esi
-k1_copy_packed:
-        mov eax, [ebx+K1_PACKED]
-        mov edi, [ebp]
-        mov edx, [eax+ecx]
-        mov eax, [edi+K1_PACKED]
-        add ecx, K1_WORD
-        dec dword ptr [esp+K1_ITERATION]
-        mov [eax+ecx-K1_WORD], edx
-        jne k1_copy_packed
-k1_packed_copied:
-        xor edi, edi
-        cmp [ebx+K1_PAIRS], edi
-        je k1_packed_done
-        mov eax, esi
-        sub eax, [ebx+K1_COUNT]
-        shl eax, 3
-        push eax
-        call Gfx_AllocBytes
-        mov ecx, [ebp]
-        mov [esp+K1_ITERATION+K1_WORD], edi
-        add esp, K1_WORD
-        mov [ecx+K1_PAIRS], eax
-        mov eax, esi
-        sub eax, [ebx+K1_COUNT]
-        test eax, eax
-        jle k1_packed_done
-k1_copy_pair:
-        mov eax, [ebx+K1_PAIRS]
-        mov ecx, [ebp]
-        mov edx, [ecx+K1_PAIRS]
-        mov eax, [eax+edi]
-        add edi, 2*K1_WORD
-        inc dword ptr [esp+K1_ITERATION]
-        mov [edx+edi-2*K1_WORD], eax
-        mov edx, [ebp]
-        mov ecx, [ebx+K1_PAIRS]
-        mov eax, [edx+K1_PAIRS]
-        mov ecx, [ecx+edi-K1_WORD]
-        mov [eax+edi-K1_WORD], ecx
-        mov eax, esi
-        sub eax, [ebx+K1_COUNT]
-        cmp eax, [esp+K1_ITERATION]
-        jg k1_copy_pair
-k1_packed_done:
-        cmp dword ptr [ebx+K1_PAIR_AUX], 0
-        je k1_choose_ids
-        mov eax, [ebp]
-        mov dword ptr [eax+K1_PAIR_AUX], 0
-k1_choose_ids:
-        cmp dword ptr [ebx+K1_IDS], 0
-        mov eax, [esp+K1_RECORDS]
-        je k1_zero_ids
-        shl eax, 2
-        push eax
-        call Gfx_AllocBytes
-        add esp, K1_WORD
-        mov ecx, [ebp]
-        cmp dword ptr [esp+K1_RECORDS], 0
-        mov [ecx+K1_IDS], eax
-        jle k1_ids_done
-        xor ecx, ecx
-        mov edx, [esp+K1_RECORDS]
-k1_copy_id:
-        mov eax, [ebx+K1_IDS]
-        mov edi, [ebp]
-        mov esi, [eax+ecx]
-        mov eax, [edi+K1_IDS]
-        add ecx, K1_WORD
-        dec edx
-        mov [eax+ecx-K1_WORD], esi
-        jne k1_copy_id
-        jmp k1_ids_done
-k1_zero_ids:
-        shl eax, 2
-        push eax
-        call Gfx_AllocBytes
-        add esp, K1_WORD
-        mov ecx, [ebp]
-        cmp dword ptr [esp+K1_RECORDS], 0
-        mov [ecx+K1_IDS], eax
-        jle k1_ids_done
-        xor edx, edx
-        mov ecx, [esp+K1_RECORDS]
-k1_clear_id:
-        mov eax, [ebp]
-        add edx, K1_WORD
-        dec ecx
-        mov esi, [eax+K1_IDS]
-        mov dword ptr [esi+edx-K1_WORD], 0
-        jne k1_clear_id
-k1_ids_done:
-        mov eax, [ebp]
-        mov ecx, [ebx+K1_LINKS]
-        add eax, K1_LINKS
-        push eax
-        push ecx
-        call Gfx_CopyParameterChainSlots
-        add esp, 2*K1_WORD
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, K1_FRAME
-        ret
-k1_missing:
-        mov ebp, [esp+K1_OUTPUT]
-        mov dword ptr [ebp], 0
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, K1_FRAME
-        ret
+    const volatile GfxPrimitiveKind1Parameters *input = source;
+    volatile GfxPrimitiveKind1Parameters *volatile *output =
+        (volatile GfxPrimitiveKind1Parameters *volatile *)destination;
+    /* VC4.2 can reorder the source read, output reload and destination
+     * field read. Keep each snapshot separate for aliases and partial faults. */
+    volatile GfxPrimitiveKind1Parameters *volatile block;
+    const volatile uint32_t *packed;
+    const volatile uint32_t *volatile src;
+    volatile uint32_t *volatile dst;
+    uint32_t i, vertices, words;
+    uint32_t records;
+    void *allocation;
+
+    if (!input) {
+        *output = 0;
+        return;
     }
+    block = (volatile GfxPrimitiveKind1Parameters *)Gfx_AllocBytes(sizeof(*block));
+    *output = block;
+    for (i = 0; i < 9; ++i)
+        ((volatile uint32_t *)block)[i] = ((const volatile uint32_t *)input)[i];
+
+    src = (const volatile uint32_t *)input->storage4;
+    vertices = input->count0;
+    if (src) {
+        allocation = Gfx_AllocBytes(vertices * 12u);
+        (*output)->storage4 = allocation;
+        for (i = 0; (int32_t)i < (int32_t)vertices; ++i) {
+            src = (const volatile uint32_t *)input->storage4;
+            dst = (volatile uint32_t *)(*output)->storage4;
+            dst[3u * i] = src[3u * i];
+            dst[3u * i + 1u] = src[3u * i + 1u];
+            dst[3u * i + 2u] = src[3u * i + 2u];
+        }
+    }
+    if (input->storage8)
+        (*output)->storage8 = 0;
+
+    /* Each packed record starts with its word count excluding that header. */
+    records = input->count12;
+    packed = (const volatile uint32_t *)input->storage16;
+    if (packed) {
+        words = 0;
+        for (i = 0; (int32_t)i < (int32_t)records; ++i)
+            words += packed[words] + 1u;
+        allocation = Gfx_AllocBytes(words * 4u);
+        (*output)->storage16 = allocation;
+        for (i = 0; (int32_t)i < (int32_t)words; ++i) {
+            volatile uint32_t value;
+            src = (const volatile uint32_t *)input->storage16;
+            block = *output;
+            value = src[i];
+            ((volatile uint32_t *)block->storage16)[i] = value;
+        }
+
+        /* Pairs use the live record count. Reload both roots between the
+         * two words because the first write can redirect the second. */
+        if (input->storage20) {
+            allocation = Gfx_AllocBytes((words - input->count12) * 8u);
+            (*output)->storage20 = allocation;
+            for (i = 0; (int32_t)i < (int32_t)(words - input->count12); ++i) {
+                src = (const volatile uint32_t *)input->storage20;
+                dst = (volatile uint32_t *)(*output)->storage20;
+                dst[2u * i] = src[2u * i];
+                block = *output;
+                src = (const volatile uint32_t *)input->storage20;
+                dst = (volatile uint32_t *)block->storage20;
+                dst[2u * i + 1u] = src[2u * i + 1u];
+            }
+        }
+    }
+    if (input->storage24)
+        (*output)->storage24 = 0;
+
+    /* IDs use the saved count. Select the copy or clear path before allocation. */
+    if (input->storage28) {
+        allocation = Gfx_AllocBytes(records * 4u);
+        (*output)->storage28 = allocation;
+        for (i = 0; (int32_t)i < (int32_t)records; ++i) {
+            volatile uint32_t value;
+            src = (const volatile uint32_t *)input->storage28;
+            block = *output;
+            value = src[i];
+            ((volatile uint32_t *)block->storage28)[i] = value;
+        }
+    } else {
+        allocation = Gfx_AllocBytes(records * 4u);
+        (*output)->storage28 = allocation;
+        for (i = 0; (int32_t)i < (int32_t)records; ++i) {
+            dst = (volatile uint32_t *)(*output)->storage28;
+            dst[i] = 0;
+        }
+    }
+    block = *output;
+    Gfx_CopyParameterChainSlots((const void *)input->opaque32, (void *)&block->opaque32);
 }
 
 /* @original Gfx_CopyPrimitiveDescriptor (IGN_WIN.EXE @ 0x0045FE30, original source unknown) */
