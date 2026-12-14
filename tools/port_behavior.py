@@ -30,6 +30,16 @@ class Contract:
 
 # A review selects a known contract. Only the registry supplies executable paths.
 CONTRACTS = {
+    'secondary-record-v1': Contract(
+        0x5F7B0, '_Gfx_SecondaryResourceOpNative', 'tests/mesh_secondary/run_record.py',
+        ('tests/mesh_secondary/contract.py', 'tests/mesh_secondary/caller.c',
+         'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/secondary-record-contract'), 41),
+    'secondary-transform-v1': Contract(
+        0x61D60, '_Gfx_TransformMeshSecondaryResources', 'tests/mesh_secondary/run_transform.py',
+        ('tests/mesh_secondary/contract.py', 'tests/mesh_secondary/caller.c',
+         'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/secondary-transform-contract'), 42),
     'mesh-reader-v1': Contract(
         0x62440, '_Gfx_MeshRead3ds', 'tests/mesh_reader/run.py',
         ('tests/mesh_reader/contract.py', 'tests/mesh_reader/caller.c',

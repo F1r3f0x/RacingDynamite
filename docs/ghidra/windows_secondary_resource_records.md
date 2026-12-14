@@ -90,7 +90,7 @@ match and are restored. Complete-unit comparisons remain strict: no instruction
 copying, padding, compiler profile change, assembly exception or byte normalization
 is introduced. Both nonmatching functions remain unfinished reconstruction.
 
-## Current execution evidence and remaining limits
+## Historical execution evidence and limits
 
 The focused manifest's secondary-records-paired.json binds1,124 paired cases and
 secondary-records-cases.json retains individual results. Seven actual functions
@@ -121,7 +121,7 @@ staged rebuild protect every established match and synchronize SQLite plus both
 dashboards. The LISA region mapping blocker, unresolved production-link symbols,
 original executable layout and byte-for-byte executable equality remain unfinished.
 
-## Native allocation and release schedule
+## Historical allocation and release schedule
 
 The fresh, identity-first Ghidra read covers 81 instructions and five
 direct call sites. The original retries selection after growing the table.
@@ -142,3 +142,22 @@ The graphics frame verifier checks the original 12-byte prologue, four
 saved registers, two argument words, and all three epilogues. The source
 object's placeholder FPO row is replaced only in the production linker
 input copy, and the linked debug overlay verifies the resulting row.
+
+## Reviewed C operation
+
+The [C operation](../../decomp/src/graphics_resources.c) retains the two
+different table lookups during allocation. If the allocator redirects the
+table, the old slot receives the new pointer and the current slot supplies
+the record for the descriptor write. Freeing also consults the current
+table after the callback. A null slot still reaches the release service.
+An allocation failure can reach a descriptor write through a null record.
+
+The [differential cases](../../tests/mesh_secondary/contract.py) use the
+Windows descriptor writer and controlled growth, allocation and free
+services. They compare slot reads, cursor changes, call order, fault
+boundaries and the return ID. The [native fixture](../../tests/mesh_secondary/caller.c)
+checks creation through mesh placement, reuse and release. Returning zero
+on successful publication loses the mesh ID and fails the fixture.
+The [review](../../tracking/behavior/0x5f7b0.json) excludes general heap
+behavior, concurrent changes and exception recovery. The original frame
+comparison above describes the archived assembly implementation.

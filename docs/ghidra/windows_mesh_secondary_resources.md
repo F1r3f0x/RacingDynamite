@@ -18,10 +18,21 @@ descriptor. It adds three integer offsets modulo 2^32 and three x87
 coordinates, then rereads the ID before publishing the record. The original
 performs no bounds or allocation checks.
 
-The complete graphics_resources.c trial using a local descriptor, two
-three-axis C loops and memcpy for the binary64 fields compiled to 343
-bytes with the pinned compiler. The original uses one 48-byte frame, reads
-the two list fields before the null-position branch, copies six words with
-REP MOVSD on creation and unrolls the x87 updates. The inline assembly
-retains that access order, the descriptor on the caller's stack and both
-return paths. The three calls use the existing production implementations.
+## Reviewed C placement
+
+Creation reads the integer offsets in Y, Z, X order and copies the position
+as six words. Updates read X, Y, Z before adding the position. A guarded
+offset pointer therefore faults at different addresses on the two paths.
+Creation rereads the source ID after copying defaults. A zero registration
+result is appended like any other ID, before the final terminator.
+
+The [comparison](../../tests/mesh_secondary/contract.py) controls descriptor
+copy, registration and append services. It exercises the original format 4
+dispatcher with a supplied reader result and checks the placement routine
+directly with changed IDs, guard pages and selected floating-point inputs.
+The [native caller](../../tests/mesh_secondary/caller.c) loads a single vertex
+through format 3, applies placement again to its existing record and loads
+an empty format 4 root. Substituting Y for Z on creation fails that fixture.
+The [review](../../tracking/behavior/0x61d60.json) covers the tested x86
+environment. General file parsing, unmasked floating-point exceptions,
+rendering and malformed-list recovery remain outside its scope.

@@ -1,0 +1,41 @@
+{
+  "rva": 400736,
+  "symbol": "Gfx_TransformMeshSecondaryResources",
+  "owner": "decomp/src/graphics_resources.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "secondary-transform-v1",
+  "scope": "Create secondary descriptors from source IDs or update existing records. Check offset read order, wrapping sums, binary64 placement, ID reloads, terminators and fault addresses.",
+  "assumptions": [
+    "Pinned VC4.2 x86 cdecl with 32-bit addresses, little-endian words and the direction flag clear.",
+    "Native tests load a synthetic vertex and empty root, then check placement and release. Differential record cases control growth, heap and append services with the Windows descriptor writer. Transform cases supply descriptor and append services under masked x87 arithmetic."
+  ],
+  "exclusions": [
+    "Private stack aliases, concurrent modification, arbitrary invalid pointers and exception recovery.",
+    "General heap and file behavior, unmasked floating-point exceptions, rendering fidelity and full mesh parsing."
+  ],
+  "fixtures": {
+    "tests/mesh_secondary/run_transform.py": "6147ce034a653d7aee4fc1758d1ba8e64ca0f75a657cea5645b96735375805e7",
+    "tests/mesh_secondary/contract.py": "3937d61ba05314c1599c7aae61c80f69af96056b225d6e6014393b8f6f468c94",
+    "tests/mesh_secondary/caller.c": "1c71cee3de8928dd2027331bf0233acacee5b36f34b727934662414af9cbd6bc",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
+  },
+  "review": {
+    "commit": "dc48cc87bee3b452c426cb9db8a28028aa17e817",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-mesh-secondary/reviewed",
+    "result": "build/secondary-transform-contract/cee4465dbdd74208bfe952b03e78051d/result.json",
+    "result_sha256": "385f3100f945d6fe2dbc64202360b3444ece0245f33e00b6d75f88fda2e83635",
+    "owner_sha256": "23e048b73c317f7a3f056f04b914341a8039d5a493ece136ca8a44e44cae678e",
+    "link_report_sha256": "f7afc45c6ac0cbfffcb2d7ab4f7ca0732f911d7fcff6686eb13891eddc9ba5a3",
+    "cases_sha256": "dc5ff295f5a8d2ae09394cce63f2c9206a1c43885154069325a5ba564006eef3",
+    "cases": 51,
+    "mutation_detections": 14,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 42
+    }
+  }
+}

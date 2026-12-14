@@ -1603,123 +1603,53 @@ void Gfx_StoreSecondaryResourceDescriptor(GfxSecondaryRecord *record,
     output->descriptor.opaque40 = input->opaque40;
 }
 
-/* @original Gfx_SecondaryResourceOpNative (IGN_WIN.EXE @ 0x0045F7B0, original source unknown) */
-/* Preserve the native slot accesses and three return paths. See the complete
- * graphics owner C trials in the secondary resource evidence. */
-__declspec(naked)
+/* @original Gfx_SecondaryResourceOpNative (IGN_WIN.EXE @ 0x0045F7B0) */
 int32_t Gfx_SecondaryResourceOpNative(const GfxSecondaryDescriptor *descriptor, int32_t id)
 {
-    enum {
-        GfxSecondaryArgumentOffset = 4 * sizeof(uint32_t),
-        GfxSecondaryCapacity = offsetof(GfxPointerTable, capacity),
-        GfxSecondaryRecords = offsetof(GfxPointerTable, records),
-        GfxSecondaryRecordSize = sizeof(GfxSecondaryRecord)
-    };
-    __asm {
-        push ebx
-        push esi
-        mov esi, dword ptr [esp + GfxSecondaryArgumentOffset]
-        push edi
-        mov edi, dword ptr [esp + GfxSecondaryArgumentOffset]
-        push ebp
+    volatile GfxPointerTable *table = &g_nativeSecondaryControl;
+    volatile uint32_t *slot;
 
-select_operation:
-        test edi, edi
-        je short release_record
-        test esi, esi
-        jne check_existing_id
-        mov eax, dword ptr [g_nativeSecondaryControl]
-        cmp dword ptr [g_nativeSecondaryControl + GfxSecondaryCapacity], eax
-        jg short find_next_free
-        push offset g_nativeSecondaryControl
-        call Gfx_GrowPointerTable
-        add esp, 4
-        jmp short select_operation
-
-release_record:
-        test esi, esi
-        jle short return_after_release
-        cmp esi, dword ptr [g_nativeSecondaryControl + GfxSecondaryCapacity]
-        jge short return_after_release
-        mov eax, dword ptr [g_nativeSecondaryControl + GfxSecondaryRecords]
-        mov ecx, dword ptr [eax + esi*4]
-        push ecx
-        call Gfx_FreeBytes
-        add esp, 4
-        mov ecx, dword ptr [g_nativeSecondaryControl + GfxSecondaryRecords]
-        mov dword ptr [ecx + esi*4], 0
-        cmp esi, dword ptr [g_nativeSecondaryControl]
-        jge short return_after_release
-        mov dword ptr [g_nativeSecondaryControl], esi
-
-return_after_release:
-        xor eax, eax
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        ret
-
-find_next_free:
-        mov esi, dword ptr [g_nativeSecondaryControl]
-        lea eax, [esi + 1]
-        cmp eax, dword ptr [g_nativeSecondaryControl + GfxSecondaryCapacity]
-        jge short publish_cursor
-        lea ecx, [eax*4]
-        add ecx, dword ptr [g_nativeSecondaryControl + GfxSecondaryRecords]
-
-scan_slots:
-        cmp dword ptr [ecx], 0
-        je short publish_cursor
-        add ecx, 4
-        inc eax
-        cmp eax, dword ptr [g_nativeSecondaryControl + GfxSecondaryCapacity]
-        jl short scan_slots
-
-publish_cursor:
-        mov dword ptr [g_nativeSecondaryControl], eax
-        jmp short ensure_record
-
-check_existing_id:
-        /* Consume the sign flag from the ID test before reading capacity. */
-        jl short return_invalid_id
-        cmp esi, dword ptr [g_nativeSecondaryControl + GfxSecondaryCapacity]
-        jge short return_invalid_id
-
-ensure_record:
-        lea ebx, [esi*4]
-        mov ebp, dword ptr [g_nativeSecondaryControl + GfxSecondaryRecords]
-        add ebp, ebx
-        cmp dword ptr [ebp], 0
-        jne short store_descriptor
-        push GfxSecondaryRecordSize
-        call Gfx_AllocBytes
-        add esp, 4
-        mov dword ptr [ebp], eax
-
-store_descriptor:
-        /* Reread the published table after allocation. */
-        push edi
-        mov eax, dword ptr [g_nativeSecondaryControl + GfxSecondaryRecords]
-        mov ecx, dword ptr [ebx + eax]
-        push ecx
-        call Gfx_StoreSecondaryResourceDescriptor
-        add esp, 8
-        mov eax, esi
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        ret
-
-return_invalid_id:
-        xor eax, eax
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        ret
+    if (!descriptor) {
+        if (id > 0 && id < table->capacity) {
+            Gfx_FreeBytes((void *)table->records[id]);
+            table->records[id] = 0;
+            if (id < (int32_t)table->opaque_prefix[0])
+                table->opaque_prefix[0] = (uint32_t)id;
+        }
+        return 0;
     }
+
+    if (id == 0) {
+        uint32_t next;
+
+        for (;;) {
+            int32_t cursor = (int32_t)table->opaque_prefix[0];
+            if (cursor < table->capacity)
+                break;
+            Gfx_GrowPointerTable((GfxPointerTable *)table);
+        }
+        id = (int32_t)table->opaque_prefix[0];
+        next = (uint32_t)id + 1u;
+        if ((int32_t)next < table->capacity) {
+            const volatile uint32_t *records = table->records;
+            while (records[next]) {
+                ++next;
+                if ((int32_t)next >= table->capacity)
+                    break;
+            }
+        }
+        table->opaque_prefix[0] = next;
+    } else if (id < 0 || id >= table->capacity) {
+        return 0;
+    }
+
+    /* An allocation uses the captured slot. Descriptor publication then
+     * takes the record from the current table, even if its base changed. */
+    slot = table->records + id;
+    if (!*slot)
+        *slot = (uint32_t)Gfx_AllocBytes(sizeof(GfxSecondaryRecord));
+    Gfx_StoreSecondaryResourceDescriptor((GfxSecondaryRecord *)table->records[id], descriptor);
+    return id;
 }
 
 /* @original Gfx_LoadSecondaryResourceDescriptor (IGN_WIN.EXE @ 0x0045F910, original source unknown) */
@@ -4023,136 +3953,56 @@ typedef char Gfx_MeshSecondaryOffsets[(
     offsetof(GfxMeshSecondaryCounts, secondary_count) == 8 &&
     sizeof(double) == 8) ? 1 : -1];
 
-/* @original Gfx_TransformMeshSecondaryResources (IGN_WIN.EXE @ 0x00461D60, original source unknown)
- * @fidelity EXACT
- */
-__declspec(naked)
+/* @original Gfx_TransformMeshSecondaryResources (IGN_WIN.EXE @ 0x00461D60) */
 void Gfx_TransformMeshSecondaryResources(GfxMeshSecondaryLists *lists,
     GfxMeshSecondaryCounts *counts, const double *position,
     const GfxSecondaryDescriptorTriple *offset)
 {
-    /* The original uses one 44-byte descriptor and one saved count pointer.
-     * Stack offsets below account for each outgoing cdecl argument.
-     * See windows_mesh_secondary_resources.md for the C compiler trial.
-     */
-    __asm {
-        mov eax, [esp + 4]
-        sub esp, 48
-        cmp dword ptr [esp + 60], 0
-        push ebx
-        push esi
-        push edi
-        mov esi, [eax + 8]
-        push ebp
-        mov ebx, [eax + 12]
-        je mesh_done
-        test esi, esi
-        jne mesh_existing
-        test ebx, ebx
-        je mesh_terminate
-        cmp dword ptr [ebx], 0
-        je mesh_terminate
-        mov eax, [esp + 72]
-        mov ebp, [esp + 80]
-        add eax, 8
-        mov [esp + 16], eax
-    mesh_create:
-        lea eax, [esp + 20]
-        push 0
-        push eax
-        add ebx, 4
-        call Gfx_CopySecondaryResourceDescriptor
-        lea ecx, [esp + 52]
-        lea edi, [esp + 28]
-        add esp, 8
-        mov eax, [ebx - 4]
-        mov edx, [ebp + 4]
-        mov esi, [ebp + 8]
-        mov [esp + 56], eax
-        push 0
-        mov eax, [ebp]
-        mov [ecx], eax
-        mov [ecx + 4], edx
-        mov [ecx + 8], esi
-        mov esi, [esp + 80]
-        mov ecx, 6
-        rep movsd
-        lea eax, [esp + 24]
-        push eax
-        call Gfx_SecondaryResourceOpNative
-        add esp, 8
-        push eax
-        mov eax, [esp + 20]
-        push eax
-        mov eax, [esp + 76]
-        add eax, 8
-        push eax
-        call Gfx_AppendResourceId
-        add esp, 12
-        cmp dword ptr [ebx], 0
-        jne mesh_create
-    mesh_terminate:
-        mov eax, [esp + 72]
-        push 0
-        add eax, 8
-        push eax
-        mov eax, [esp + 76]
-        add eax, 8
-        push eax
-        call Gfx_AppendResourceId
-        add esp, 12
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, 48
-        ret
-    mesh_existing:
-        cmp dword ptr [esi], 0
-        je mesh_done
-        mov ebp, [esp + 80]
-    mesh_update:
-        mov eax, [esi]
-        lea ecx, [esp + 20]
-        push eax
-        add esi, 4
-        push ecx
-        call Gfx_CopySecondaryResourceDescriptor
-        add esp, 8
-        mov ecx, [ebp]
-        mov edx, [ebp + 4]
-        mov eax, [ebp + 8]
-        add [esp + 44], ecx
-        add [esp + 48], edx
-        mov ecx, [esp + 76]
-        lea edx, [esp + 20]
-        add [esp + 52], eax
-        fld qword ptr [ecx]
-        fadd qword ptr [esp + 20]
-        fstp qword ptr [esp + 20]
-        fld qword ptr [ecx + 8]
-        fadd qword ptr [esp + 28]
-        fstp qword ptr [esp + 28]
-        fld qword ptr [ecx + 16]
-        fadd qword ptr [esp + 36]
-        fstp qword ptr [esp + 36]
-        mov eax, [esi - 4]
-        push eax
-        push edx
-        call Gfx_SecondaryResourceOpNative
-        add esp, 8
-        cmp dword ptr [esi], 0
-        jne mesh_update
-    mesh_done:
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, 48
-        ret
+    volatile GfxMeshSecondaryLists *view = lists;
+    const volatile uint32_t *existing = view->secondary_ids;
+    const volatile uint32_t *source = view->source_ids;
+    const volatile uint32_t *delta = (const volatile uint32_t *)offset;
+    GfxSecondaryDescriptor descriptor;
+
+    if (!position)
+        return;
+    if (!existing) {
+        /* Create from defaults and terminate the output even for no sources. */
+        if (source) {
+            while (*source) {
+                uint32_t y, z, x;
+                int32_t id;
+                Gfx_CopySecondaryResourceDescriptor(&descriptor, 0);
+                descriptor.opaque36 = *source++;
+                y = delta[1];
+                z = delta[2];
+                x = delta[0];
+                descriptor.opaque24.words[0] = x;
+                descriptor.opaque24.words[1] = y;
+                descriptor.opaque24.words[2] = z;
+                memcpy(descriptor.opaque_prefix, position, 24);
+                id = Gfx_SecondaryResourceOpNative(&descriptor, 0);
+                Gfx_AppendResourceId(&lists->secondary_ids, &counts->secondary_count, (uint32_t)id);
+            }
+        }
+        Gfx_AppendResourceId(&lists->secondary_ids, &counts->secondary_count, 0);
+    } else {
+        while (*existing) {
+            volatile double *coordinates = (volatile double *)descriptor.opaque_prefix;
+            const volatile double *translation = position;
+            volatile uint32_t *rotation = descriptor.opaque24.words;
+
+            Gfx_CopySecondaryResourceDescriptor(&descriptor, (int32_t)*existing);
+            rotation[0] += delta[0];
+            rotation[1] += delta[1];
+            rotation[2] += delta[2];
+            coordinates[0] = translation[0] + coordinates[0];
+            coordinates[1] = translation[1] + coordinates[1];
+            coordinates[2] = translation[2] + coordinates[2];
+            Gfx_SecondaryResourceOpNative(&descriptor, (int32_t)*existing++);
+        }
     }
 }
-
 
 /* The fourteen binary32 slots are reused between the three matrix rows. */
 typedef struct GfxCombinedRotationFrame {
