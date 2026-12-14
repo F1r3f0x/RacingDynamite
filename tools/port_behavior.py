@@ -30,6 +30,36 @@ class Contract:
 
 # A review selects a known contract. Only the registry supplies executable paths.
 CONTRACTS = {
+    'lisa-init-address-a-v1': Contract(
+        0x50684, '_Lisa_InitRasterizerReciprocalAddressA', 'tests/raster_init/run_address_a.py',
+        ('tests/raster_init/callbacks.py', 'tests/raster_init/caller.c',
+         'tests/table_init/contract.py', 'tools/lisa_command_tables.py',
+         'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/lisa-init-address-a-contract'), 61),
+    'lisa-init-address-b-v1': Contract(
+        0x52EBC, '_Lisa_InitRasterizerReciprocalAddressB', 'tests/raster_init/run_address_b.py',
+        ('tests/raster_init/callbacks.py', 'tests/raster_init/caller.c',
+         'tests/table_init/contract.py', 'tools/lisa_command_tables.py',
+         'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/lisa-init-address-b-contract'), 62),
+    'lisa-init-workspace-a-v1': Contract(
+        0x4FF20, '_Lisa_InitRasterizerWorkspaceA', 'tests/raster_init/run_workspace_a.py',
+        ('tests/raster_init/callbacks.py', 'tests/raster_init/caller.c',
+         'tests/table_init/contract.py', 'tools/lisa_command_tables.py',
+         'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/lisa-init-workspace-a-contract'), 63),
+    'lisa-init-dispatch-v1': Contract(
+        0x52770, '_Lisa_InitRasterizerDispatch', 'tests/raster_init/run_dispatch.py',
+        ('tests/raster_init/callbacks.py', 'tests/raster_init/caller.c',
+         'tests/table_init/contract.py', 'tools/lisa_command_tables.py',
+         'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/lisa-init-dispatch-contract'), 64),
+    'lisa-init-workspace-b-v1': Contract(
+        0x52010, '_Lisa_InitRasterizerWorkspaceB', 'tests/raster_init/run_workspace_b.py',
+        ('tests/raster_init/callbacks.py', 'tests/raster_init/caller.c',
+         'tests/table_init/contract.py', 'tools/lisa_command_tables.py',
+         'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/lisa-init-workspace-b-contract'), 65),
     'lisa-camera-viewport-v1': Contract(
         0x471E0, '_Lisa_SetCameraViewport', 'tests/race_viewport/run_camera.py',
         ('tests/race_viewport/camera.py', 'tests/race_viewport/caller.c',

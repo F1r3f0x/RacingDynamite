@@ -1,0 +1,41 @@
+{
+  "rva": 337776,
+  "symbol": "Lisa_InitRasterizerDispatch",
+  "owner": "decomp/src/lisa3d.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "lisa-init-dispatch-v1",
+  "scope": "Check the two ordered allocations including null returns and nonzero guards. Verify all eight relocated jump targets on every call and preserve the four intervening words. Substitute the one-pixel tail for the empty tail as a negative control. Exercise the private list from Lisa_InitRasterizerBridge and verify the linked callback and consumer.",
+  "assumptions": [
+    "Pinned VC4.2 x86 cdecl with 32-bit little-endian pointers and clear direction flag.",
+    "The private callback consumes no register or stack arguments. The caller restores width, height, mode and list pointer and ignores scratch results. The emulated allocator supplies controlled results. The native caller uses LIBC and a writable callback list."
+  ],
+  "exclusions": [
+    "No resumed faults, arbitrary callback replacement, corruption of the caller frame, unmasked floating exceptions, concurrent allocation or drawing with missing buffers."
+  ],
+  "fixtures": {
+    "tests/raster_init/run_dispatch.py": "8c8f1db4ff396e95a74512e249a978cc8e350838bce89a2f3845bd20cef6345f",
+    "tests/raster_init/callbacks.py": "085a9fca040ada7e2bd632f648bb05bb18fb6ccd3155857fe7055f67ee6dc5f8",
+    "tests/raster_init/caller.c": "9ef50119a0a41feb0eb13d285d8b04929e7648f21506d4f68de49bf1e5e09464",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/lisa_command_tables.py": "3a5591a1343d33b6a89f9cf0737dbe38f33d072ad4fae8b08d5824a1b44c36f2",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
+  },
+  "review": {
+    "commit": "bb0c9806816f61a6f5d80c57b8967c9ff3ce37c6",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-raster-init/reviewed",
+    "result": "build/lisa-init-dispatch-contract/e48a58acb4fa4b8996fbea3c0f3a2cdd/result.json",
+    "result_sha256": "8c2742779f18435e6a1ce907a8a6fde73022d7466a3377bfdb3d6beaf2286386",
+    "owner_sha256": "64be4010d760f6aefa6b2cdcd2415afdee41ce135d538192efa34ed23527577d",
+    "link_report_sha256": "c05a85f4b277329a1af208526d90d489402c7a717a3805ab9687adfe0c96095a",
+    "cases_sha256": "422a5cf56263dc559edecb9e3f1ba374eef3bf48308de2114d7b8c16697192c6",
+    "cases": 21,
+    "mutation_detections": 19,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 64
+    }
+  }
+}

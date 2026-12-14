@@ -2894,113 +2894,65 @@ void Lisa_InitRasterizerWidthStepsB(int32_t width, int32_t height, int32_t mode)
     }
 }
 
-/* @original Lisa_InitRasterizerReciprocalAddressA (IGN_WIN.EXE @ 0x00450684, decomp/src/lisa3d.c)
- * @fidelity EXACT
- */
+/* These five callbacks ignore the saved dimensions and mode. The initializer
+ * restores its registers and takes no result from them. */
+/* @original Lisa_InitRasterizerReciprocalAddressA (IGN_WIN.EXE @ 0x00450684, original source unknown) */
 void Lisa_InitRasterizerReciprocalAddressA(int32_t width, int32_t height, int32_t mode)
 {
-    /* Runtime relocated address, with the original private ECX clobber. */
-    __asm {
-        mov ecx, offset g_lisaReciprocalTable
-        shr ecx, 2
-        mov g_lisaReciprocalTableAddressA, ecx
-    }
+    g_lisaReciprocalTableAddressA = (uintptr_t)g_lisaReciprocalTable >> 2;
 }
 
-/* @original Lisa_InitRasterizerReciprocalAddressB (IGN_WIN.EXE @ 0x00452EBC, decomp/src/lisa3d.c)
- * @fidelity EXACT
- */
+/* @original Lisa_InitRasterizerReciprocalAddressB (IGN_WIN.EXE @ 0x00452EBC, original source unknown) */
 void Lisa_InitRasterizerReciprocalAddressB(int32_t width, int32_t height, int32_t mode)
 {
-    /* Runtime relocated address, with the original private ECX clobber. */
-    __asm {
-        mov ecx, offset g_lisaReciprocalTable
-        shr ecx, 2
-        mov g_lisaReciprocalTableAddressB, ecx
-    }
+    g_lisaReciprocalTableAddressB = (uintptr_t)g_lisaReciprocalTable >> 2;
 }
 
-/* @original Lisa_InitRasterizerWorkspaceA (IGN_WIN.EXE @ 0x0044FF20, decomp/src/lisa3d.c)
- * @fidelity EXACT
- */
-__declspec(naked)
+/* @original Lisa_InitRasterizerWorkspaceA (IGN_WIN.EXE @ 0x0044FF20, original source unknown) */
 void Lisa_InitRasterizerWorkspaceA(int32_t width, int32_t height, int32_t mode)
 {
-    /* Fast return retains the actual guard in EAX; C selected CMP [guard],0. */
-    __asm {
-        mov eax, g_lisaRasterizerWorkspaceAllocated
-        test eax, eax
-        jnz workspace_done
-        push 7208
-        call malloc
-        add esp, 4
-        mov g_lisaRasterizerWorkspaceA, eax
-        push 2408
-        call malloc
-        add esp, 4
-        mov g_lisaRasterizerWorkspaceB, eax
-        mov g_lisaRasterizerWorkspaceAllocated, 1
-    workspace_done:
-        ret
+    if (!g_lisaRasterizerWorkspaceAllocated) {
+        g_lisaRasterizerWorkspaceA = malloc(7208);
+        g_lisaRasterizerWorkspaceB = malloc(2408);
+        g_lisaRasterizerWorkspaceAllocated = 1;
     }
 }
 
-/* @original Lisa_InitRasterizerDispatch (IGN_WIN.EXE @ 0x00452770, original source unknown)
- * @fidelity EXACT
- */
-__declspec(naked)
+/* @original Lisa_InitRasterizerDispatch (IGN_WIN.EXE @ 0x00452770, original source unknown) */
 void Lisa_InitRasterizerDispatch(int32_t width, int32_t height, int32_t mode)
 {
-    /* All addends name authenticated starts in the complete 258-byte native
-     * consumer. The four interleaved middle words remain untouched. */
-    __asm {
-        mov eax, g_lisaRasterizerWorkspaceAllocated
-        test eax, eax
-        jnz dispatch_ready
-        push 7208
-        call malloc
-        add esp, 4
-        mov g_lisaRasterizerWorkspaceA, eax
-        push 2408
-        call malloc
-        add esp, 4
-        mov g_lisaRasterizerWorkspaceB, eax
-        mov g_lisaRasterizerWorkspaceAllocated, 1
-    dispatch_ready:
-        mov g_lisaRasterizerDispatch[0], offset Lisa_DrawOpaqueSpanRows+225
-        mov g_lisaRasterizerDispatch[4], offset Lisa_DrawOpaqueSpanRows+196
-        mov g_lisaRasterizerDispatch[8], offset Lisa_DrawOpaqueSpanRows+214
-        mov g_lisaRasterizerDispatch[12], offset Lisa_DrawOpaqueSpanRows+202
-        mov g_lisaRasterizerDispatch[32], offset Lisa_DrawOpaqueSpanRows+142
-        mov g_lisaRasterizerDispatch[36], offset Lisa_DrawOpaqueSpanRows+90
-        mov g_lisaRasterizerDispatch[40], offset Lisa_DrawOpaqueSpanRows+118
-        mov g_lisaRasterizerDispatch[44], offset Lisa_DrawOpaqueSpanRows+105
-        ret
+    /* Byte offsets to instruction starts in the private span loop. */
+    enum {
+        PREFIX_ONE = 90, PREFIX_THREE = 105, PREFIX_TWO = 118, GROUP_FOUR = 142,
+        TAIL_ONE = 196, TAIL_THREE = 202, TAIL_TWO = 214, ROW_DONE = 225
+    };
+    uintptr_t span = (uintptr_t)Lisa_DrawOpaqueSpanRows;
+
+    if (!g_lisaRasterizerWorkspaceAllocated) {
+        g_lisaRasterizerWorkspaceA = malloc(7208);
+        g_lisaRasterizerWorkspaceB = malloc(2408);
+        g_lisaRasterizerWorkspaceAllocated = 1;
     }
+
+    /* Refresh both groups even after allocation failure. Slots 4..7 belong
+     * to the triangle setup code and must survive repeated initialization. */
+    g_lisaRasterizerDispatch[0] = span + ROW_DONE;
+    g_lisaRasterizerDispatch[1] = span + TAIL_ONE;
+    g_lisaRasterizerDispatch[2] = span + TAIL_TWO;
+    g_lisaRasterizerDispatch[3] = span + TAIL_THREE;
+    g_lisaRasterizerDispatch[8] = span + GROUP_FOUR;
+    g_lisaRasterizerDispatch[9] = span + PREFIX_ONE;
+    g_lisaRasterizerDispatch[10] = span + PREFIX_TWO;
+    g_lisaRasterizerDispatch[11] = span + PREFIX_THREE;
 }
 
-/* @original Lisa_InitRasterizerWorkspaceB (IGN_WIN.EXE @ 0x00452010, decomp/src/lisa3d.c)
- * @fidelity EXACT
- */
-__declspec(naked)
+/* @original Lisa_InitRasterizerWorkspaceB (IGN_WIN.EXE @ 0x00452010, original source unknown) */
 void Lisa_InitRasterizerWorkspaceB(int32_t width, int32_t height, int32_t mode)
 {
-    /* Fast return retains the actual guard in EAX; C selected CMP [guard],0. */
-    __asm {
-        mov eax, g_lisaRasterizerWorkspaceAllocated
-        test eax, eax
-        jnz workspace_done
-        push 7208
-        call malloc
-        add esp, 4
-        mov g_lisaRasterizerWorkspaceA, eax
-        push 2408
-        call malloc
-        add esp, 4
-        mov g_lisaRasterizerWorkspaceB, eax
-        mov g_lisaRasterizerWorkspaceAllocated, 1
-    workspace_done:
-        ret
+    if (!g_lisaRasterizerWorkspaceAllocated) {
+        g_lisaRasterizerWorkspaceA = malloc(7208);
+        g_lisaRasterizerWorkspaceB = malloc(2408);
+        g_lisaRasterizerWorkspaceAllocated = 1;
     }
 }
 

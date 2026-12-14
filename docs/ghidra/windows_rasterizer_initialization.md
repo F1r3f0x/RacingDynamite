@@ -1,5 +1,37 @@
 # Windows rasterizer initialization dependency analysis
 
+## Reviewed startup callbacks
+
+The [Windows callbacks](../../decomp/src/lisa3d.c) at slots 2 through 6
+(zero based) take no input from the saved dimensions or mode. The private
+caller saves its width, height, mode and list cursor around the indirect call.
+It discards the callback result. The two address callbacks publish the relocated
+reciprocal table address in DWORD units.
+
+The first workspace callback asks for 7208 and 2408 bytes in order. It
+publishes each pointer immediately, then sets the shared guard even if one
+or both allocations returned null. In the [normal list](../../decomp/metadata/lisa_command_tables.c)
+dispatch and the second workspace callback see that guard and skip allocation.
+They can both allocate if entered first. A later initialization with a set
+guard cannot repair a missing buffer. Dispatch still rewrites the four tail
+and four alignment targets and preserves the four intervening words.
+
+The [comparison](../../tests/raster_init/callbacks.py) replays the original
+bridge and private list with the selected entry replaced, including controlled
+allocation failures, repeated entries and noncanonical guards. The
+[native check](../../tests/raster_init/caller.c) uses real allocation, then
+changes the writable list in the test process to exercise normally skipped
+paths. These checks cover startup state through the return to the bridge.
+They do not establish safe rendering after allocation failure or qualify
+the span loop, width callbacks, precision setup or caller bodies.
+
+The current [opaque rows](windows_lisa_opaque_spans.md) still jump to eight
+internal instruction addresses. The linked check verifies the continuation
+offsets against that consumer with its data relocations resolved. Revisit the
+representation when the whole span loop and its callers move to C together.
+
+## Historical reconstruction notes
+
 > Byte-matching update (2026-11-06): the current [VC4.2 foundation recovery](windows_lisa_vc42_foundations.md) uses documented x87 instruction blocks for the affected calculations. The complete LISA unit remains blocked by its retained precision guard. Modern-compiler execution results below are historical and do not validate the current source or establish byte matches.
 > The earlier analysis-stage restriction on handwritten assembly below is historical; current documented exceptions follow AGENTS.md and the active reconstruction goal.
 

@@ -1,5 +1,10 @@
 # Windows Lisa opaque textured span rows
 
+For the current Windows port see [reviewed startup callbacks](windows_rasterizer_initialization.md#reviewed-startup-callbacks).
+The dispatch initializer uses the relocated address of each internal jump
+target in the retained private loop. The C cursor and selection experiments
+below describe earlier work. They do not qualify the current consumer.
+
 Target: authentic IGN_WIN.EXE SHA256
 7665e4e736bfd6c90790cedbb27e2de7e98a167374eb77933533c54ef0dc8782,
 base400000. RVA559A8 / VA4559A8,258 bytes through RET455AA9, SHA256

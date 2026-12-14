@@ -1,0 +1,41 @@
+{
+  "rva": 327456,
+  "symbol": "Lisa_InitRasterizerWorkspaceA",
+  "owner": "decomp/src/lisa3d.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "lisa-init-workspace-a-v1",
+  "scope": "Compare workspace callback A in the full list and repeated alone, including null returns, guard interference, ordered pointer publication and suppressed retries. Mutate the final guard to two. Exercise the private list from Lisa_InitRasterizerBridge and verify the linked callback and consumer.",
+  "assumptions": [
+    "Pinned VC4.2 x86 cdecl with 32-bit little-endian pointers and clear direction flag.",
+    "The private callback consumes no register or stack arguments. The caller restores width, height, mode and list pointer and ignores scratch results. The emulated allocator supplies controlled results. The native caller uses LIBC and a writable callback list."
+  ],
+  "exclusions": [
+    "No resumed faults, arbitrary callback replacement, corruption of the caller frame, unmasked floating exceptions, concurrent allocation or drawing with missing buffers."
+  ],
+  "fixtures": {
+    "tests/raster_init/run_workspace_a.py": "678aff80f9b7b4e40b2c25e492e7dae6a6e5e9d2b6538df1cbd28c5a55536fb8",
+    "tests/raster_init/callbacks.py": "085a9fca040ada7e2bd632f648bb05bb18fb6ccd3155857fe7055f67ee6dc5f8",
+    "tests/raster_init/caller.c": "9ef50119a0a41feb0eb13d285d8b04929e7648f21506d4f68de49bf1e5e09464",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/lisa_command_tables.py": "3a5591a1343d33b6a89f9cf0737dbe38f33d072ad4fae8b08d5824a1b44c36f2",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
+  },
+  "review": {
+    "commit": "bb0c9806816f61a6f5d80c57b8967c9ff3ce37c6",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-raster-init/reviewed",
+    "result": "build/lisa-init-workspace-a-contract/bf446c2a81a64c1586ea8771810f002e/result.json",
+    "result_sha256": "cfb1b176664667495be4537b5800822d1b07940cb56f1d9c8ad1b7ac984c6a32",
+    "owner_sha256": "64be4010d760f6aefa6b2cdcd2415afdee41ce135d538192efa34ed23527577d",
+    "link_report_sha256": "c05a85f4b277329a1af208526d90d489402c7a717a3805ab9687adfe0c96095a",
+    "cases_sha256": "2b50e8296472b75d91e3ae46eecdee26396d7cb8b70d2884e8c80c5254b192db",
+    "cases": 21,
+    "mutation_detections": 14,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 63
+    }
+  }
+}

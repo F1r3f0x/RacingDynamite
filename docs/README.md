@@ -26,6 +26,7 @@ This guide covers the engine and asset formats of *Ignition* (1997). The port ta
 | [Textured polygon batch, RVA `0x4BB90`](lisa_batch_port.md) | The callback emits the expected packets, publishes bucket links in order and advances the command cursor across visible and culled polygons. |
 | [Depth bucket flattening, RVA `0x4B570`](ports/lisa_depth_buckets.md) | The function emits packets from bucket 5999 down to zero, clears the buckets it visits and follows a link changed by a write to overlapping output. |
 | [Menu intro playback](formats/cdp.md) | Header fields, all frame commands, wrap behavior and clip changes from the menu tick. |
+| [Rasterizer startup](ghidra/windows_rasterizer_initialization.md#reviewed-startup-callbacks) | Reciprocal addresses, shared allocation failures and opaque span dispatch. |
 | [Scene viewports](ghidra/windows_race_graphics_scene.md#4-reviewed-windows-behavior) and [camera projection](ghidra/windows_lisa_camera_viewport.md#reviewed-windows-behavior) | Split-screen rectangles, scale truncation and the two rasterizer calls. |
 | [Track palette restoration](ghidra/windows_race_restore_palette.md#reviewed-windows-behavior) and [fading](ghidra/windows_race_fade_palette.md#reviewed-windows-behavior) | Pointer publication, forward copies, live masks and rain tint in three resolutions. |
 | [Renderer cleanup](ghidra/windows_lisa_engine_cleanup_matching.md#reviewed-windows-behavior) | Live allocation list, signed count and renderer resets during menu shutdown. |

@@ -876,7 +876,8 @@ void Lisa_EmitRasterPackets(LisaRasterPacketCursor *cursor);
 
 /* Address-only private callback declarations. Formal names document EAX width,
  * EBX height and ESI mode; they do not establish a callable C stack ABI.
- * Keep declaration context for the pinned compiler. Calls require the original
+ * The two reciprocal address and three workspace/dispatch callbacks use
+ * no parameters and publish only global state. Calls require the original
  * register adapter; ordinary C callers use Lisa_InitRasterizerBridge below. */
 typedef void (*LisaRasterizerCallbackFn)(int32_t width, int32_t height, int32_t mode);
 
