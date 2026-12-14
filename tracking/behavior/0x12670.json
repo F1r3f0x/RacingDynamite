@@ -1,0 +1,40 @@
+{
+  "rva": 75376,
+  "symbol": "Menu_LoadSpatialGrid",
+  "owner": "decomp/src/menu.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "race-surface-grid-v1",
+  "scope": "Check the nine-word header, signed loop bounds, wrapping dimensions and offsets, redirected live pointers, count changes and faults during each pass. Relocate node word four instead of five. Check the stage-three site and load and free a real file with two cells and both lists. Both live Canada grid buffers agreed with the full file after independent relocation.",
+  "assumptions": [
+    "Pinned VC4.2 x86 cdecl with 32-bit little-endian pointers and clear direction flag.",
+    "The differential uses a controlled file reader, including null and overlapping results. The native check uses the real file reader and allocation pool."
+  ],
+  "exclusions": [
+    "Real device failures, recovery from faults, huge or cyclic corrupt files, concurrent updates and the downstream interpretation of every field."
+  ],
+  "fixtures": {
+    "tests/pos_cycle/run_grid.py": "5245744a2ff90daa249dae170409c951a6e6f9ec18fb1f5e98de4d9cfa0e7f48",
+    "tests/pos_cycle/surface_grid.py": "6c6c1efc84ec2a8e335b01eb4c0e6d0027877edbc24dbf596075c25972dd80b9",
+    "tests/pos_cycle/grid.c": "59d3a3f42eed4bf3918a2123cbea2b2557083e51f6f845df9f39df9dd6bff624",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
+  },
+  "review": {
+    "commit": "5c012a7f74999cd71d0704d39d99ae0f031b9bf7",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-pos-and-srf/reviewed",
+    "result": "build/race-surface-grid-contract/1d4bf9aba4e5490c89d8e800f42faf20/result.json",
+    "result_sha256": "9a417d1d66c05b1305fe88a25867c2a172fc6a57ba201b196dc9ee85361d1424",
+    "owner_sha256": "91923b604d9303ea2e27ff2ff16ae3b7c58c4ec70082b7126f78c7593dd3ec90",
+    "link_report_sha256": "eff1c68cd79f527f072166ccf4e9270ad13a5373bf9767c1ca19370a43e39cae",
+    "cases_sha256": "0fd3ead8790737b63f31c247bf69e99c00d26bf8aca3e4ca7bbbf86578785e6e",
+    "cases": 38,
+    "mutation_detections": 21,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 44
+    }
+  }
+}

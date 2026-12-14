@@ -1,5 +1,13 @@
 # Windows cyclic POS keyframe preparation
 
+The current [C port](../../decomp/src/pos_animation.c) and
+[POS format notes](../formats/pos.md) cover preparation, playback and
+their limits. [Race_InitSceneAndCars](../../decomp/src/race_scene_init.c)
+now allocates and publishes the descriptor array. The historical build
+and matching notes below describe earlier source and evidence.
+
+## Historical reconstruction
+
 Owner pos_animation: sub_004356D0, RVA356d0, complete193-byte FPO extent.
 Original source filename unknown. Target IGN_WIN.EXE SHA256
 7665e4e736bfd6c90790cedbb27e2de7e98a167374eb77933533c54ef0dc8782.

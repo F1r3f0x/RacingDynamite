@@ -1,5 +1,13 @@
 # Windows animated POS playback
 
+The current [C port](../../decomp/src/pos_animation.c) and
+[POS format notes](../formats/pos.md) cover preparation, playback and
+their limits. [Race_InitSceneAndCars](../../decomp/src/race_scene_init.c)
+now allocates and publishes the descriptor array. The historical build
+and matching notes below describe earlier source and evidence.
+
+## Historical reconstruction
+
 Owner pos_animation: sub_004357A0, RVA357a0, complete317-byte FPO extent.
 The existing193-byte preparation routine remains in this complete production
 owner. Original source filename unknown. Authenticated IGN_WIN.EXE SHA256:

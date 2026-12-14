@@ -30,6 +30,23 @@ class Contract:
 
 # A review selects a known contract. Only the registry supplies executable paths.
 CONTRACTS = {
+    'race-surface-grid-v1': Contract(
+        0x12670, '_Menu_LoadSpatialGrid', 'tests/pos_cycle/run_grid.py',
+        ('tests/pos_cycle/surface_grid.py', 'tests/pos_cycle/grid.c',
+         'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/race-surface-grid-contract'), 44),
+    'pos-keyframes-prepare-v1': Contract(
+        0x356D0, '_sub_004356D0', 'tests/pos_cycle/run_prepare.py',
+        ('tests/pos_cycle/animation.py', 'tests/pos_cycle/caller.c',
+         'tests/table_init/contract.py',
+         'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/pos-keyframes-prepare-contract'), 42),
+    'pos-keyframes-play-v1': Contract(
+        0x357A0, '_sub_004357A0', 'tests/pos_cycle/run_play.py',
+        ('tests/pos_cycle/animation.py', 'tests/pos_cycle/caller.c',
+         'tests/table_init/contract.py',
+         'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/pos-keyframes-play-contract'), 43),
     'race-scenery-create-v1': Contract(
         0x1CD70, '_Race_InitSceneryObjects', 'tests/race_setup/run_scenery.py',
         ('tests/race_setup/setup_cases.py', 'tests/race_setup/caller.c',

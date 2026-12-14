@@ -3,7 +3,10 @@
 ## Overview
 `.POS` files (e.g. `LEVELS/<TRACK>/<TRACK>.POS`) define position and orientation keyframe animation tracks for dynamic scenery objects (e.g. ski lifts, boats, airplanes, rotating windmills, flags, and stadium blimps).
 
-Historically assumed to be AI waypoints, decompilation of `Track_LoadAllAssets` (`0x00418dd0`), `Pos_InitAnimatedObjects` (`0x004356d0`), and `Pos_UpdateAnimatedObjects` (`0x004357a0`) reveals that `.POS` contains delta keyframes bound to specific `.PLC` scenery object instances.
+The Windows game loads positions from the file and replaces them with
+cyclic differences in memory. The zero-based object index comes from the
+corresponding placement (.PLC) file. A track with a keyframe stream can
+still be inactive in the scene.
 
 ---
 
@@ -21,12 +24,12 @@ A `.POS` file consists of two sections:
 
 // Ignition .POS Keyframe Record (24 bytes)
 typedef struct {
-    int32_t pos_x;            // 0x00: X position delta / coordinate
-    int32_t pos_y;            // 0x04: Y elevation delta / coordinate
-    int32_t pos_z;            // 0x08: Z position delta / coordinate
-    int32_t rot_x;            // 0x0C: Pitch angle (0..3599 tenths of degree)
-    int32_t rot_y;            // 0x10: Yaw angle (0..3599 tenths of degree)
-    int32_t rot_z;            // 0x14: Roll angle (0..3599 tenths of degree)
+    int32_t pos_x;            // 0x00: X position before preparation
+    int32_t pos_y;            // 0x04: Y elevation before preparation
+    int32_t pos_z;            // 0x08: Z position before preparation
+    int32_t rot_x;            // 0x0C: X parameter in tenths of a degree
+    int32_t rot_y;            // 0x10: Y parameter in tenths of a degree
+    int32_t rot_z;            // 0x14: Z parameter in tenths of a degree
 } PosKeyframe;
 
 // Ignition .POS Track Header (8 bytes)
@@ -41,29 +44,50 @@ typedef struct {
 
 ---
 
-## Animation Processing Engine Loop
+## Preparing and playing a cycle
 
-1. **Initialization (`Pos_InitAnimatedObjects`, `0x004356d0`)**:
-   - Loops through all `.PLC` objects.
-   - For objects with `pos_table[i] != -1`, converts keyframe coordinate deltas to relative displacements between consecutive frames.
-2. **Per-Frame Update (`Pos_UpdateAnimatedObjects`, `0x004357a0`)**:
-   - Increments `current_frame`. When reaching `frame_count`, loops back to `0`.
-   - Displaces object position by current delta:
-     $$\text{obj.pos} = \text{obj.pos} - \text{keyframe.delta}$$
-   - Sets object orientation matrix from `(rot_x, rot_y, rot_z)`.
-   - Calls `Lisa_MoveObject` (`0x00446f30`). If it fails, emits engine panic:
-     `"FEL VID LI_MOVEOBJECT ANIM OBJ"`
+[Stage three](../../decomp/src/race.c) calls
+[the preparation routine at VA 0x4356D0](../../decomp/src/pos_animation.c).
+It saves the first position and replaces each position with the current
+value minus the next one, wrapping at 32 bits. The final position uses the
+saved first one as its successor. Angle parameters stay in place.
 
----
+[Game_StateDispatcher](../../decomp/src/game_state.c) calls the playback
+routine at VA 0x4357A0 on a timer. It skips static entries and descriptors
+whose state differs from 1. For an active entry it resets the playhead only
+when it equals the frame count, subtracts the current deltas from the object
+coordinates and copies the three parameters. A signed parameter of at
+least 3600 loses one revolution. For example, 7201 becomes 3601, and a
+negative value stays negative.
 
-## Real File Inspection Across Circuits
+The game asks [Lisa_UpdateObjectSpatialGrid](../../decomp/src/lisa3d.c)
+to apply the pose. A nonzero result logs the Swedish move error. Playback
+increments the live playhead after that call even on failure. Consequently,
+the playhead can equal the frame count between updates.
 
-| Track | File Size | Animated Objects Count | Example Object Indices | Typical Keyframe Counts |
-| :--- | :--- | :--- | :--- | :--- |
-| `AUSTRIA` | 112,356 B | 20 objects | 256, 257, 258, 302..320 | 401 frames (ski lift cables & cabins) |
-| `BRAZIL` | 12,428 B | 5 objects | 282, 299, 300, 301, 315 | 33 to 111 frames (boats, signs) |
-| `CANADA` | 120,216 B | 10 objects | 208, 209, 210, 211, 212 | 74 to 551 frames (trains, timber cranes) |
-| `CARIB` | 78,236 B | 11 objects | 332, 333, 334, 335, 339 | 11 to 400 frames (yachts, windmills) |
-| `ICELAND` | 8,060 B | 3 objects | 192, 193, 247 | 55 to 143 frames (geyser plumes, radar) |
-| `JAPAN` | 124,204 B | 10 objects | 250, 251, 252, 253, 254 | 201 frames (bullet train, blimp) |
-| `USA` | 92,540 B | 10 objects | 173, 174, 181, 182, 198 | 50 to 288 frames (airplanes, neon billboards) |
+[The comparison](../../tests/pos_cycle/animation.py) covers arithmetic
+wrap, changing counts, overlapping records, invalid inputs up to the first
+fault, and the ordering of frame, descriptor and grid operations.
+[The native driver](../../tests/pos_cycle/caller.c) crosses a cell boundary
+in both directions and then starts another cycle.
+
+## Windows disc inventory
+
+The [asset check](../../tests/pos_cycle/disc_cases.py) reads each paired
+PLC count and POS offset table on the authenticated data track. The files
+contain 73 streams and 22,447 frames. Every on-disc playhead starts at zero.
+The counts describe available streams, independent of which objects the
+game activates. The check compares preparation against both the original
+and a separate calculation, then exercises first-frame and wraparound
+playback with active test descriptors and a controlled grid call. It does
+not establish visual fidelity or exercise every frame in live play.
+
+| Track | Bytes | PLC entries | Streams | Frames | Observed stream lengths |
+| --- | ---: | ---: | ---: | ---: | --- |
+| AUSTRIA | 112,356 | 321 | 21 | 4,621 | 201, 401 |
+| BRAZIL | 12,428 | 315 | 4 | 464 | 111, 121 |
+| CANADA | 120,216 | 282 | 9 | 4,959 | 551 |
+| CARIB | 78,236 | 343 | 8 | 3,200 | 400 |
+| ICELAND | 8,060 | 247 | 2 | 294 | 143, 151 |
+| JAPAN | 124,204 | 451 | 18 | 5,094 | 45, 351 |
+| USA | 92,540 | 223 | 11 | 3,815 | 45, 231, 251, 281, 301, 341, 1201 |

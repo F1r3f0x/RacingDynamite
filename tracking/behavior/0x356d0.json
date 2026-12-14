@@ -1,0 +1,40 @@
+{
+  "rva": 218832,
+  "symbol": "sub_004356D0",
+  "owner": "decomp/src/pos_animation.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "pos-keyframes-prepare-v1",
+  "scope": "Check live PLC and stream counts, skips, wrapped relative addresses, signed counts, coordinate read order, shared tracks and partial faults. Add the next X instead of subtracting it. Verify the stage-three call and an in-place cycle followed by spatial movement. Supplementary disc comparison covered all 22,447 frames in the seven files. Both live Canada streams matched the prepared file after accounting for the current playheads.",
+  "assumptions": [
+    "Pinned VC4.2 x86 cdecl with 32-bit little-endian pointers and clear direction flag.",
+    "Use wrapping unsigned word math. Preparation mutates the supplied buffer. The native fixture supplies two placements and two frames for one animated object."
+  ],
+  "exclusions": [
+    "Nonterminating malformed cycles, asynchronous file changes, exception recovery and undocumented asset variants."
+  ],
+  "fixtures": {
+    "tests/pos_cycle/run_prepare.py": "872b2247eec303cb9e96d8be21961d81142d9e34468418d91eaf64db6dcabd18",
+    "tests/pos_cycle/animation.py": "3ceafa35b5cfbf37dbbb8bf24aa7fd9efb907a6df4d2ad17721465429de2a978",
+    "tests/pos_cycle/caller.c": "6e4812f997478bb5b7d2334fb8506599a939feeb9e22674e642bcf8627155840",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
+  },
+  "review": {
+    "commit": "5c012a7f74999cd71d0704d39d99ae0f031b9bf7",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-pos-and-srf/reviewed",
+    "result": "build/pos-keyframes-prepare-contract/b60bd00d58484485a0a2cdb8def4482a/result.json",
+    "result_sha256": "2544231bda0102777e6eb0178d0c55a1bf0bd8d67763b5cdcbb50d1d19f41b09",
+    "owner_sha256": "55eb671ee93e86e0ebb6a462380aaee7c64a6135a3e22d43e14cd2c5260e73ba",
+    "link_report_sha256": "eff1c68cd79f527f072166ccf4e9270ad13a5373bf9767c1ca19370a43e39cae",
+    "cases_sha256": "7bcce2dff8b751c54580514bd62ececeae34d2009c0dd810fec0c2e57dc34807",
+    "cases": 32,
+    "mutation_detections": 19,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 42
+    }
+  }
+}

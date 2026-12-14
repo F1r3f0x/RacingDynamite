@@ -77,6 +77,25 @@ This document records the reverse engineering and verified C89 reconstruction of
   - For each of the `count_a + count_b` pointer entries starting at `g_menuSpatialGridPtrsA`: adds `(int32_t)g_menuSpatialGridNodes`.
 - Returns `1`.
 
+### Stage-three loading in the C port
+
+[Race_LoadStage3](../../decomp/src/race.c) passes the Lisa object base to
+[the loader](../../decomp/src/menu.c). The loader publishes the file
+pointer before touching its header. A null file result faults at the first
+header read. On a valid file, the first cell count uses the published
+column count and the row value read from the header. Later iterations
+reload both dimensions. Address arithmetic wraps at 32 bits and the
+three loops test signed counts. The first two cell words refer to the B
+and A lists in that order. The node offsets in the two lists are then
+relocated in one pass.
+
+[The comparison](../../tests/pos_cycle/surface_grid.py) checks the header,
+relocation order, changed pointers and counts, arithmetic wrap and faults
+partway through each pass. [The native check](../../tests/pos_cycle/grid.c)
+loads a small two-cell file, checks the resulting addresses and frees the
+pool buffer. The file reader is controlled in the comparison. It does not
+establish recovery from a missing file or validate arbitrary corrupt grids.
+
 ### Loader globals and pointer updates
 
 The stage loader calls this routine at VA `0x418CE6`. The following original instructions first publish each field. The complete menu object has a named DIR32 operand for each destination.

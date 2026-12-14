@@ -109,7 +109,7 @@ Detailed binary structure tables, byte offsets, and parser specifications for al
 * **[`.SRF` (Surface & Physics)](formats/srf.md)**: Track road elevation, heightfields, and collision physics (`getsurf.c`).
 * **[`.MSH` & `.TRI` (3D Models & Meshes)](formats/msh_tri.md)**: Track & car vertex positions and triangle index lists.
 * **[`.TRI` (Track Splines & Road Ribbons)](formats/tri.md)**: Road boundary vertex indices, road width, and circuit branch directives.
-* **[`.POS` (Scenery Object Keyframe Animations)](formats/pos.md)**: Delta keyframe streams for dynamic track scenery objects.
+* **[`.POS` (Scenery Object Keyframe Animations)](formats/pos.md)**: Cyclic position differences, angle wrapping and the seven track inventories.
 * **[`.TEX` & `.TAB` (Textures & Shading Tables)](formats/tex_tab.md)**: 1024x1024 texture sheets, distance fog, lighting, and shadow tables.
 * **[`.LFT` (Font Glyphs)](formats/lft.md)**: 2D bitmap lettering fonts used across menus and HUD.
 * **[`.PAN` (Sky Panoramas)](formats/pan.md)**: 64KB raw 256x256 cylindrical horizon background textures.
