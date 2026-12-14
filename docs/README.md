@@ -46,6 +46,7 @@ This guide covers the engine and asset formats of *Ignition* (1997). The port ta
 | [Graphics table growth, RVAs `0x5F560`, `0x63950` and `0x639A0`](ports/graphics-growth.md) | Pointer growth, unrecorded allocation on exhaustion, probing and recursive name reinsertion. |
 | [Sprite-page aligned allocation, RVA `0x61840`](ports/gfx-aligned-allocation.md) | Wrapped size and alignment arithmetic, back-pointer placement, allocation fault prefixes, and native page allocation and release. |
 | [DirectSound buffers, RVAs `0x67510` and `0x677F0`](ports/audio-buffer.md) | Protected intervals, split lock spans, buffer loss and write cursor updates. |
+| [Race shade blit and presentation, RVAs `0x46240` and `0x46410`](ports/race-shade.md) | Source and background lookup, overlapping rows, loading bar calls and surface selection. |
 | [Sound directories, RVAs `0x58E00` and `0x59140`](ports/audio-directories.md) | Numeric prefixes, suffix dispatch, handle lifetime and child failures. |
 | [WAV samples, RVA `0x587D0`](ports/audio-wave.md) | RIFF chunk order, padding, sampler loops and cleanup. |
 | [PAT and XI samples, RVAs `0x582B0` and `0x584D0`](ports/audio-instruments.md) | Loop spans, signed conversion and delta decoding. |

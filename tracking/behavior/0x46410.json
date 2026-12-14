@@ -1,0 +1,42 @@
+{
+  "rva": 287760,
+  "symbol": "Race_PresentScreen",
+  "owner": "decomp/src/race.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "race-present-v1",
+  "scope": "Select a surface and dispatch frame copies through both loading paths. Compare dimension read order, width changes, mode snapshot, callback replacement, ignored failures, primary and type 1 arguments and selected missing slots.",
+  "assumptions": [
+    "Pinned VC4.2 x86 cdecl with 32-bit addresses, little-endian words and the direction flag clear.",
+    "The caller has a width-two font and synthetic buffers. The copy and presentation slots use controlled C callbacks."
+  ],
+  "exclusions": [
+    "Arbitrary caller stack aliases, exception recovery, concurrent changes and fault-time registers.",
+    "Hardware presentation, device errors beyond the callback boundary and palette generation."
+  ],
+  "fixtures": {
+    "tests/race_present/run.py": "2e512a59f23a51d8a27cacf4b0fee5ebd01faf2036b62af62e05f709fdc36057",
+    "tests/race_present/contract.py": "88504506ef7f5d16a9137d6a9c0db489dd7749c8e2bfafff8c9d2933ca6eb299",
+    "tests/race_present/caller.c": "3f804822eb795996cd4c8d7256b334c1b420adb02b48bef70e34c1fdc90115c3",
+    "tests/race_shade/contract.py": "0fa1b1ccdd1bffb4bc8a38ee2579ce740565503a615931d3ca0adc5f5d38c186",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
+  },
+  "review": {
+    "commit": "9382997ca7db8e9d4fea6f77968475ab8d07c2fc",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-race-present/reviewed",
+    "result": "build/race-present-contract/f6d855147b174fe896bdf82bc645262e/result.json",
+    "result_sha256": "8592d22fe188d50a76a1a4199c339a88ef2f8705e45bf4cfe929aa64892d59ac",
+    "owner_sha256": "488627c0ecb417c3e1edf7ebd5cd81b469b86ed8d9f0abfcfb3f27db773c2cde",
+    "link_report_sha256": "a2b3a43ac360457b8ebbc2db228afee52f0c4a908a859e58153927f52faed388",
+    "cases_sha256": "dc573c21972d423983b623f2dd19fe0d23e1d0cd0665f95e10fbdb47944e7b98",
+    "cases": 32,
+    "mutation_detections": 18,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 41
+    }
+  }
+}

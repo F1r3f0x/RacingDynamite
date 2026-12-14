@@ -1856,11 +1856,7 @@ void Race_DrawTransitionWave(int32_t progress) {
     }
 }
 
-/*
- * @original Race_ShadeBlit (IGN_WIN.EXE @ 0x00446240, race.c)
- * @fidelity EXACT
- */
-__declspec(naked)
+/* @original Race_ShadeBlit (IGN_WIN.EXE @ 0x00446240, race.c) */
 void Race_ShadeBlit(
     const uint8_t *pSrc,
     int32_t srcLeft,
@@ -1875,78 +1871,28 @@ void Race_ShadeBlit(
     int32_t destStride
 )
 {
-    /* ESP at the scan loop includes the row counter and four saved registers. */
-    enum {
-        ROWS = 16, SAVED = 20,
-        SOURCE = SAVED + 4,
-        LEFT = SAVED + 8,
-        TOP = SAVED + 12,
-        RIGHT = SAVED + 16,
-        BOTTOM = SAVED + 20,
-        DESTINATION = SAVED + 24,
-        DEST_X = SAVED + 28,
-        DEST_Y = SAVED + 32,
-        SHADE = SAVED + 36,
-        SOURCE_STRIDE = SAVED + 40,
-        DEST_STRIDE = SAVED + 44
-    };
-    __asm {
-        mov edx, [esp + TOP - SAVED]
-        mov eax, [esp + BOTTOM - SAVED]
-        sub esp, 4
-        cmp eax, edx
-        push ebx
-        push esi
-        push edi
-        push ebp
-        jle finished
-        mov ecx, edx
-        mov esi, [esp + DEST_STRIDE]
-        mov ebx, [esp + LEFT]
-        mov eax, [esp + DEST_X]
-        imul ecx, [esp + SOURCE_STRIDE]
-        imul esi, [esp + DEST_Y]
-        add ecx, [esp + SOURCE]
-        sub esi, ebx
-        add esi, eax
-        mov ebp, [esp + RIGHT]
-        mov eax, [esp + DESTINATION]
-        mov edi, [esp + SHADE]
-        add eax, esi
-        mov esi, [esp + BOTTOM]
-        sub esi, edx
-        mov [esp + ROWS], esi
-    next_row:
-        mov esi, [esp + LEFT]
-        cmp ebp, esi
-        jle advance
-    shade_pixel:
-        xor edx, edx
-        xor ebx, ebx
-        mov dl, [ecx + esi]
-        mov bl, [eax + esi]
-        shl edx, 8
-        inc esi
-        add edx, ebx
-        cmp ebp, esi
-        mov dl, [edx + edi]
-        mov [eax + esi - 1], dl
-        jg shade_pixel
-    advance:
-        mov edx, [esp + SOURCE_STRIDE]
-        mov ebx, [esp + DEST_STRIDE]
-        add ecx, edx
-        add eax, ebx
-        dec dword ptr [esp + ROWS]
-        jne next_row
-    finished:
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, 4
-        ret
-    }
+    uint32_t source_row, destination_row, rows;
+    const volatile uint8_t *shades = pShadeTable;
+
+    if (srcBottom <= srcTop || srcRight <= srcLeft)
+        return;
+    rows = (uint32_t)srcBottom - (uint32_t)srcTop;
+    source_row = (uint32_t)(uintptr_t)pSrc + (uint32_t)srcTop * srcStride + srcLeft;
+    destination_row = (uint32_t)(uintptr_t)pDest + (uint32_t)destY * destStride + destX;
+    do {
+        int32_t x;
+        const volatile uint8_t *src = (const volatile uint8_t *)(uintptr_t)source_row;
+        volatile uint8_t *dst = (volatile uint8_t *)(uintptr_t)destination_row;
+
+        /* Each lookup uses the current destination, including earlier overlapping writes. */
+        for (x = srcLeft; x < srcRight; ++x) {
+            uint32_t source = *src++;
+            uint32_t background = *dst;
+            *dst++ = shades[(source << 8) + background];
+        }
+        source_row += srcStride;
+        destination_row += destStride;
+    } while (--rows);
 }
 
 extern char g_hudPositionFormat[3];
@@ -2097,51 +2043,18 @@ void Race_DrawPauseMenu(void) {
 
 volatile int32_t g_raceViewportMode4949C4 = 0; /* VA 0x004949C4 */
 
-/*
- * @original Race_PresentScreen (IGN_WIN.EXE @ 0x00446410, race.c)
- * @fidelity EXACT
- */
-/* Complete C trials duplicate/reorder live dimension reads or retain a
- * different register schedule. Preserve the original single width read and
- * actual copy/present arms;see windows_frame_presentation_schedule.md. */
-__declspec(naked)
+/* @original Race_PresentScreen (IGN_WIN.EXE @ 0x00446410, race.c) */
 void Race_PresentScreen(void)
 {
-    __asm {
-        mov eax, dword ptr [g_raceViewportMode4949C4]
-        push 0
-        push 0
-        cmp eax, 1
-        jne short race_present_type1
-        push offset g_nativePrimarySurface
-        mov eax, dword ptr [g_gameHeight563C10]
-        push eax
-        mov eax, dword ptr [g_gameWidth553000]
-        push eax
-        push 0
-        push 0
-        push eax
-        push offset g_gameSurfaceBuffer563DB0
-        call Gfx_SurfaceCopyPixelsDispatch
-        add esp, 36
-        ret
-race_present_type1:
-        push offset g_nativeType1Surfaces
-        mov eax, dword ptr [g_gameHeight563C10]
-        push eax
-        mov eax, dword ptr [g_gameWidth553000]
-        push eax
-        push 0
-        push 0
-        push eax
-        push offset g_gameSurfaceBuffer563DB0
-        call Gfx_SurfaceCopyPixelsDispatch
-        add esp, 36
-        push offset g_nativeType1Surfaces
-        call Gfx_PresentSurfaceNative
-        add esp, 4
-        ret
-    }
+    int primary = g_raceViewportMode4949C4 == 1;
+    GfxSurfaceRecord *target = primary ? &g_nativePrimarySurface : (GfxSurfaceRecord *)g_nativeType1Surfaces;
+    volatile int32_t height = *(volatile int32_t *)&g_gameHeight563C10;
+    int32_t width = *(volatile int32_t *)&g_gameWidth553000;
+
+    /* The copy can change the viewport settings. Keep the original destination. */
+    Gfx_SurfaceCopyPixelsDispatch(g_gameSurfaceBuffer563DB0, width, 0, 0, width, height, target, 0, 0);
+    if (!primary)
+        Gfx_PresentSurfaceNative(target);
 }
 
 /*

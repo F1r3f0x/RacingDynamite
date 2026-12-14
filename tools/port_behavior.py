@@ -30,6 +30,17 @@ class Contract:
 
 # A review selects a known contract. Only the registry supplies executable paths.
 CONTRACTS = {
+    'race-present-v1': Contract(
+        0x46410, '_Race_PresentScreen', 'tests/race_present/run.py',
+        ('tests/race_present/contract.py', 'tests/race_present/caller.c',
+         'tests/race_shade/contract.py', 'tests/table_init/contract.py',
+         'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/race-present-contract'), 41),
+    'race-shade-blit-v1': Contract(
+        0x46240, '_Race_ShadeBlit', 'tests/race_shade/run.py',
+        ('tests/race_shade/contract.py', 'tests/race_shade/caller.c',
+         'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/race-shade-blit-contract'), 41),
     'audio-directories-group-v1': Contract(
         0x58E00, '_Audio_LoadSampleGroup', 'tests/audio_directories/run_group.py',
         ('tests/audio_directories/contract.py', 'tests/audio_directories/caller.c',

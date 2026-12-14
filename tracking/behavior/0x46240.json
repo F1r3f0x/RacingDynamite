@@ -1,0 +1,41 @@
+{
+  "rva": 287296,
+  "symbol": "Race_ShadeBlit",
+  "owner": "decomp/src/race.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "race-shade-blit-v1",
+  "scope": "Combine live palette indices through the loading progress caller. Check all byte pairs, traversal order, strides, address wrap, aliasing, empty rectangles, selected faults and both native spans at presentation.",
+  "assumptions": [
+    "Pinned VC4.2 x86 cdecl with 32-bit addresses, little-endian words and the direction flag clear.",
+    "The caller has a width-two font and synthetic buffers. The surface copy slot receives the complete frame."
+  ],
+  "exclusions": [
+    "Arbitrary caller stack aliases, exception recovery, concurrent changes and fault-time registers.",
+    "Actual display, other fonts and palette generation."
+  ],
+  "fixtures": {
+    "tests/race_shade/run.py": "3d835a67c0727ea861e98a16908d6b1ae3a4bc2815b97e44c82e2bba99c3eb0d",
+    "tests/race_shade/contract.py": "0fa1b1ccdd1bffb4bc8a38ee2579ce740565503a615931d3ca0adc5f5d38c186",
+    "tests/race_shade/caller.c": "5a7b3ccccfeaab83d60fc2c54dfe3a42d3f914838caeb0e886d77fa03ae3cb0a",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
+  },
+  "review": {
+    "commit": "32aeb636c832aaf03aac99fc41a70575725bf5dc",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-race-shade/reviewed",
+    "result": "build/race-shade-blit-contract/e4bf93f071d74ef784ecb99f1ff03a57/result.json",
+    "result_sha256": "d32dcb8bd443a7f602eba4b72d2dfc9865f6ef15fe6c360b87dadad2d8b14dc7",
+    "owner_sha256": "05e69f6b62e418d976460d98cc757de70bfe0f0c7f0f510dfd90498bae6bf16f",
+    "link_report_sha256": "f3aebbf0ea321365f04fe68dd44d44e5bdb94687845f7b502e901f0b9cf98ea1",
+    "cases_sha256": "f06989e5919815783beec6cf1019742d6ac0cce2c788509a412d84e9c1b514b4",
+    "cases": 32,
+    "mutation_detections": 27,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 41
+    }
+  }
+}
