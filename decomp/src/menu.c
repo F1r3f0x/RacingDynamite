@@ -6335,104 +6335,42 @@ int32_t Menu_ComputeSpatialTriangleHeight(const void *node_and_tri_pair)
     }
 }
 
-/*
- * @original Menu_DrawHUDText (IGN_WIN.EXE @ 0x004133D0, menu.c)
- * @fidelity EXACT
- */
-/* Keep signed glyph indices, widths and the transparent-pixel path. */
-__declspec(naked)
-void Menu_DrawHUDText(int x, int y, const char *text, uint8_t *framebuffer, int stride, const uint8_t *font_data, uint8_t color_offset)
+/* @original Menu_DrawHUDText (IGN_WIN.EXE @ 0x004133D0, menu.c) */
+void Menu_DrawHUDText(int x, int y, const char *text, uint8_t *framebuffer, int stride,
+                      const uint8_t *font_data, uint8_t color_offset)
 {
-    __asm {
-        mov eax, dword ptr [esp + 8]
-        sub esp, 0x18
-        imul eax, dword ptr [esp + 0x2c]
-        mov ecx, dword ptr [esp + 0x30]
-        push ebx
-        mov edx, dword ptr [esp + 0x28]
-        push esi
-        mov si, word ptr [ecx + 4]
-        push edi
-        mov dword ptr [esp + 0x14], eax
-        push ebp
-        mov ax, word ptr [ecx + 2]
-        mov cl, byte ptr [edx]
-        test cl, cl
-        je finished
-        movsx edx, ax
-        imul edx, dword ptr [esp + 0x3c]
-        mov eax, dword ptr [esp + 0x18]
-        add eax, edx
-        movsx edx, si
-        mov esi, dword ptr [esp + 0x38]
-        mov dword ptr [esp + 0x20], eax
-        mov dword ptr [esp + 0x24], edx
-        mov edx, dword ptr [esp + 0x2c]
-    next_glyph:
-        movsx eax, cl
-        mov ecx, dword ptr [esp + 0x40]
-        mov ebx, dword ptr [esp + 0x40]
-        movsx eax, byte ptr [eax + ecx + 0xc6]
-        xor edi, edi
-        nop
-        mov cl, byte ptr [ecx + eax + 6]
-        mov eax, dword ptr [ebx + eax*4 + 0x1c6]
-        mov byte ptr [esp + 0x13], cl
-        mov ecx, dword ptr [esp + 0x20]
-        lea ebx, [eax + ebx + 0x546]
-        mov eax, dword ptr [esp + 0x18]
-        mov dword ptr [esp + 0x14], eax
-        cmp eax, ecx
-        jge short advance_text
-        movsx eax, byte ptr [esp + 0x13]
-        mov dword ptr [esp + 0x1c], eax
-    next_row:
-        xor ebp, ebp
-        mov al, byte ptr [esp + 0x13]
-        test al, al
-        jle short finish_row
-    next_pixel:
-        lea eax, [ebx + ebp]
-        mov al, byte ptr [eax + edi]
-        test al, al
-        je short skip_transparent
-        mov ecx, dword ptr [esp + 0x44]
-        add cl, al
-        lea eax, [edx + ebp]
-        add eax, dword ptr [esp + 0x14]
-        mov byte ptr [eax + esi], cl
-    skip_transparent:
-        inc ebp
-        mov eax, dword ptr [esp + 0x1c]
-        cmp ebp, eax
-        jl short next_pixel
-    finish_row:
-        mov eax, dword ptr [esp + 0x3c]
-        mov ecx, dword ptr [esp + 0x14]
-        add ecx, eax
-        mov ebp, dword ptr [esp + 0x1c]
-        add edi, ebp
-        mov eax, dword ptr [esp + 0x20]
-        mov dword ptr [esp + 0x14], ecx
-        cmp eax, ecx
-        jg short next_row
-    advance_text:
-        movsx eax, byte ptr [esp + 0x13]
-        add eax, dword ptr [esp + 0x24]
-        add edx, eax
-        mov eax, dword ptr [esp + 0x34]
-        inc eax
-        mov dword ptr [esp + 0x34], eax
-        mov cl, byte ptr [eax]
-        test cl, cl
-        jne next_glyph
-    finished:
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, 0x18
-        ret
+    uintptr_t font = (uintptr_t)font_data;
+    uint32_t top = (uint32_t)y * stride;
+    int spacing = *(const volatile int16_t *)(font + 4);
+    int height = *(const volatile int16_t *)(font + 2);
+    const char * volatile *next = &text;
+    int ch = *(const volatile int8_t *)text;
+    uint32_t cursor = x;
+    uint32_t end = top + (uint32_t)height * stride;
+
+    while (ch) {
+        /* Both indices are signed. The original uses even a mapped -1. */
+        int glyph = *(const volatile int8_t *)(font + 0xc6 + ch);
+        int width = *(const volatile int8_t *)(font + 6 + glyph);
+        uint32_t offset = *(const volatile uint32_t *)(font + 0x1c6 + glyph * 4);
+        uintptr_t pixels = font + 0x546 + offset;
+        uint32_t row;
+
+        /* The loop compares signed byte offsets, including after wrap. */
+        for (row = top; (int32_t)row < (int32_t)end; row += stride) {
+            volatile uint8_t *out = (volatile uint8_t *)((uintptr_t)framebuffer + cursor + row);
+            int col;
+            for (col = 0; col < width; ++col) {
+                uint8_t color = *(const volatile uint8_t *)(pixels + col);
+                if (color)
+                    out[col] = (uint8_t)(color + color_offset);
+            }
+            pixels += width;
+        }
+        cursor += width + spacing;
+        /* The original advances the cdecl text argument itself. */
+        ++*next;
+        ch = *(const volatile int8_t *)*next;
     }
 }
 

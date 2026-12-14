@@ -30,6 +30,11 @@ class Contract:
 
 # A review selects a known contract. Only the registry supplies executable paths.
 CONTRACTS = {
+    'hud-text-v1': Contract(
+        0x133D0, '_Menu_DrawHUDText', 'tests/hud_text/run.py',
+        ('tests/hud_text/contract.py', 'tests/hud_text/caller.c',
+         'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/hud-text-contract'), 41),
     'font-parse-v1': Contract(
         0x56270, '_Font_Parse', 'tests/font_parse/run.py',
         ('tests/font_parse/contract.py', 'tests/font_parse/caller.c',

@@ -32,23 +32,26 @@ When a track loads, the recovered Windows HUD routine (RVA `0x1AC40`) reads `IGN
 
 ---
 
-## 2. Reported `IGNITION.FNT` layout (5,400 bytes)
+## 2. Windows IGNITION.FNT layout
 
-The reported width count overlaps the start of the character map. Treat the array lengths as provisional until checked against the file and its consumers.
+The [installed file check](../../tests/hud_text/check_font.py) covers one 5,400-byte file with SHA-256 `6553ee61a0da0f4a3bef6246d8ff4c3d6d062b054118ebc09da8a321a766fc6b`. It verifies the following contents against byte positions used by [Menu_DrawHUDText](../../tracking/behavior/0x133d0.json). Offsets below are decimal.
 
-| File Offset | Type | Size | Description |
-| :--- | :--- | :--- | :--- |
-| `0x00` | `uint16_t` | 2 bytes | Font format version / flags. |
-| `0x02` | `int16_t` | 2 bytes | **Glyph Height** in pixels (10 px in `IGNITION.FNT`). |
-| `0x04` | `int16_t` | 2 bytes | **Character Spacing** (-1 in header, defaults to 1 px). |
-| `0x06` | `uint8_t[256]` | 256 bytes | **Glyph Widths Table**: Proportional width in pixels for each glyph index. |
-| `0xC6` | `uint8_t[256]` | 256 bytes | **ASCII Mapping Table**: Maps input ASCII byte code `c` to glyph index (`glyph_idx = map[c]`). `255` = unmapped. |
-| `0x1C6` | `int32_t[256]` | 1024 bytes | **Glyph Offset Table**: Relative byte offset from `0x546` to start of glyph raster data. `-1` = missing. |
-| `0x546` | `uint8_t[]` | 4,050 bytes | **Raster Glyph Bitmaps**: Uncompressed 8bpp pixels (`width * height` bytes). |
+| Offset | Observed contents |
+| --- | --- |
+| 0 | Word 56, consistent with the number of populated widths. The draw routine does not read this word. |
+| 2, 4 | Signed 16-bit height 10 and spacing −1 |
+| 6 | 56 populated byte widths, then zero bytes through offset 197 |
+| 198 | Character map base. The following 256 bytes include a value of 54 at index 153. |
+| 454 | 56 little-endian 32-bit offsets, then zero bytes through offset 1349 |
+| 1350 | 4,050 pixel bytes. Each glyph occupies its width times ten bytes. Pixel values are 0, 1 and 2. |
+
+Each populated offset equals the sum of preceding glyph sizes. The draw routine sign-extends the character before looking it up. For example, input byte `0x99` uses index −103 and reads zero at file offset 95. It cannot reach the map entry at positive index 153 that way. Printable ASCII selects 55 distinct glyphs in this file. These observations do not establish capacities or a format version for other files.
 
 ## 3. Windows rendering
 
-The [HUD routine](../../decomp/src/menu.c) skips zero source bytes. For each nonzero byte it adds the caller's color offset and writes the low byte. Its character map, glyph index and width use signed byte addressing. The [HUD analysis](../ghidra/windows_menu_debug_and_hud.md) describes the offsets. This path is separate from the reviewed slot-based text routines.
+The [HUD routine](../../decomp/src/menu.c) skips zero source bytes. For each nonzero byte it adds the caller's color offset and writes the low byte. Width, glyph index and character are all signed bytes. There is no special case for a mapped −1. In this file a lowercase `a` maps to −1, reads a width of −1 from offset 5 and moves the cursor back two pixels with the file's spacing. The incoming text argument advances to the terminator. The row loop compares signed byte offsets and does not clip to screen bounds.
+
+The [comparison](../../tests/hud_text/contract.py) checks pixel and argument writes, ordered reads, partial faults, overlaps and all five calls from the original debug coordinate overlay. The [native fixture](../../tests/hud_text/caller.c) uses the game's formatter with zero camera values and a synthetic font. A mutation subtracting the color offset fails the pixel checks. The installed file check adds four comparisons using the same original and compiled C routines. It takes a private font path and the independent menu build manifest. It is separate from staged replay, which requires no installed font file. Neither test verifies physical display output or general handling of corrupt files.
 
 [Font_GetTextWidth](../../tracking/behavior/0x564d0.json) measures the slot-based text. [Font_DrawText](../../tracking/behavior/0x56660.json) submits present glyphs at coordinates scaled by 256. Spacing depends on glyph presence, height, width and proportional mode. See [the verified examples and coverage limits](../ports/font-scan.md). Those tests do not validate the `IGNITION.FNT` layout or the HUD pixel loop.
 
