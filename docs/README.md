@@ -34,6 +34,8 @@ This guide covers the engine and asset formats of *Ignition* (1997). The port ta
 | [Windows window procedure, RVA `0x122D0`](ports/window-procedure.md) | Rectangle updates, activation, cursor handling, message forwarding and modeled display-mode sequencing. Native Win32 dispatch uses a hidden window. |
 | [Graphics backend selector, RVA `0x56AF0`](ports/startup-backend.md) | Surface-before-sprite installation, unsupported selector behavior and workspace reuse through native memory startup. |
 | [Chunk-tail predicate, RVA `0x68C00`](ports/chunk-remaining.md) | Live tail-link reload, wrapped unsigned end comparison, and native nested texture parsing. |
+| [Resource cube, RVAs `0x63B70` and `0x63BC0`](ports/resource-cube.md) | Live square readback, first palette ties, repeated no-winner results and complete cube writes. |
+| [Sprite copies and name lookup, RVAs `0x612E0` and `0x637E0`](ports/resource-lookup.md) | Forward descriptor copies, late ownership clears, wrapped scans and aliased ID results. |
 | [Sprite-page aligned allocation, RVA `0x61840`](ports/gfx-aligned-allocation.md) | Wrapped size and alignment arithmetic, back-pointer placement, allocation fault prefixes, and native page allocation and release. |
 | [Virtual voice cursor, RVA `0x65D90`](ports/audio-voice-cursor.md) | Fraction-first stores, wrapping integer carry, overlap and divide fault, and native virtual scheduling. |
 | [Race transparency table, RVA `0x2940`](ghidra/windows_color_generate_transparency.md) | Palette index zero preserves the destination, nonzero indices overwrite it, and race setup publishes the filled table. The contract checks the intermediate stores. |

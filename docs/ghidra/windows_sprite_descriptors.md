@@ -1,5 +1,7 @@
 # Windows Sprite Descriptor Lifecycle Routines
 
+The [sprite descriptor copy in production C](../ports/resource-lookup.md) has a behavioral review. The matching trials and source status below are historical.
+
 Authenticated standard `IGN_WIN.EXE` SHA256:
 `7665e4e736bfd6c90790cedbb27e2de7e98a167374eb77933533c54ef0dc8782`.
 

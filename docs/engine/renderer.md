@@ -20,6 +20,10 @@ The square-distance table publishes its center before filling both halves. Each 
 
 Windows memory startup selects backend zero. The selector publishes the surface dispatch table before sprite dispatch and repeats installation on later zero requests. Workspace counts reset on reinstallation while the allocated buffers remain in use. [Ordered graphics startup and native caller](../ports/startup-backend.md)
 
+The resource color cube uses its own mirrored square table. A centered table bypasses repair. The search keeps the first palette entry at equal distance. [Resource cube and repeated-call behavior](../ports/resource-cube.md)
+
+Copying a live sprite clears two ownership words after the forward copy. A default copy retains both. Name lookup publishes the index before reloading the ID. [Sprite and lookup observations](../ports/resource-lookup.md)
+
 The sections below describe the broader engine from earlier reconstruction work.
 
 ## 1. Overview

@@ -1,5 +1,7 @@
 # Windows resource palette helpers
 
+The [resource cube initializer and palette search in production C](../ports/resource-cube.md) has a behavioral review. The matching trials and source status below are historical.
+
 Existing owner `graphics_resources`,complete production
 `decomp/src/graphics_resources.c`. Source roots63B00/112,63B70/66 and63BC0/154;
 semantic names are BuildResourceColorCube,InitResourceSquares and

@@ -1,5 +1,7 @@
 # Sprite pixel-copy frame and complete-unit preservation
 
+The [sprite descriptor copy in production C](../ports/resource-lookup.md) has a behavioral review. The matching trials and source status below are historical.
+
 This batch belongs to the existing graphics_resources owner, with unchanged
 geputget.h, public interfaces, compiler flags, ranges, address correspondences,
 backing storage and original layout assertions. The new match is

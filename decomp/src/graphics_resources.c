@@ -1453,63 +1453,29 @@ void Gfx_FreeSpriteDescriptor(GfxSpriteDescriptor *descriptor) {
     Gfx_FreeBytes((void *)descriptor->words[7]);
 }
 
-/*
- * @original Gfx_CopySpriteDescriptor (IGN_WIN.EXE @ 0x004612E0, geputget.c)
- * @fidelity EXACT
- */
-/* Preserve the established114-byte match in this complete-unit context.
- * C condition variants reverse CMP/Jcc operands; native REP/late ownership
- * stores retain original aliases, faults and DF. See the pixel-frame evidence. */
-__declspec(naked)
-int Gfx_CopySpriteDescriptor(GfxSpriteDescriptor *descriptor, int image_id) {
-    __asm {
-        mov eax, [esp+8]
-        push esi
-        push edi
-        test eax, eax
-        jne descriptor_check
-        mov esi, offset g_nativeSpriteDefault
-        mov edi, [esp+12]
-        mov ecx, 16
-        rep movsd
-        pop edi
-        pop esi
-        ret
-descriptor_check:
-        jl descriptor_default
-        cmp eax, dword ptr [g_nativeImageControl+8]
-        jge descriptor_default
-        mov ecx, dword ptr [g_nativeImageControl+12]
-        mov esi, [ecx+eax*4]
-        test esi, esi
-        jne descriptor_live
-        mov esi, offset g_nativeSpriteDefault
-        mov edi, [esp+12]
-        mov ecx, 16
-        rep movsd
-        pop edi
-        pop esi
-        ret
-descriptor_live:
-        mov edx, [esp+12]
-        mov ecx, 16
-        mov edi, edx
-        rep movsd
-        xor eax, eax
-        pop edi
-        pop esi
-        mov [edx+24], eax
-        mov [edx+28], eax
-        ret
-descriptor_default:
-        mov esi, offset g_nativeSpriteDefault
-        mov edi, [esp+12]
-        mov ecx, 16
-        rep movsd
-        pop edi
-        pop esi
-        ret
-    }
+/* @original Gfx_CopySpriteDescriptor (IGN_WIN.EXE @ 0x004612E0, geputget.c) */
+int Gfx_CopySpriteDescriptor(GfxSpriteDescriptor *descriptor, int image_id)
+{
+    const volatile GfxSpriteDescriptor *record = 0;
+    const volatile uint32_t *source;
+    volatile uint32_t *destination = descriptor->words;
+    int i;
+
+    if (image_id > 0 && image_id < g_nativeImageCapacity)
+        record = g_nativeImageRecords[image_id];
+
+    /* The forward copy is observable when the descriptors overlap. */
+    source = record ? record->words : g_nativeSpriteDefault.words;
+    for (i = 0; i < 16; ++i)
+        destination[i] = source[i];
+
+    if (!record)
+        return image_id;
+
+    /* A copy of a live descriptor does not own either allocation. */
+    destination[6] = 0;
+    destination[7] = 0;
+    return 0;
 }
 
 /*
@@ -2217,78 +2183,41 @@ void Gfx_FreeResourceLists(void *list_state)
 }
 
 /* @original Gfx_FindNamePair (IGN_WIN.EXE @ 0x004637E0, original source unknown) */
-/* Native two-scan/return schedule; see windows_named_resource_lookup.md.
- * Pair controls/entries retain their asserted16/8-byte views. */
-__declspec(naked)
 int32_t Gfx_FindNamePair(uint32_t key, GfxPairStorageControl *control,
     uint32_t *found_index)
 {
-    __asm {
-        mov edx, [esp+4]
-        push ebx
-        push esi
-        push edi
-        mov esi, [esp+20]
-        mov edi, [esi+8]
-        mov eax, [esi]
-        and edi, edx
-        cmp edi, eax
-        jge pair_wrap
-        lea ecx, [edi*8]
-        xor ebx, ebx
-        add ecx, [esi+12]
-    pair_initial_scan:
-        cmp [ecx], edx
-        je pair_initial_hit
-        cmp [ecx+4], ebx
-        je pair_initial_miss
-        add ecx, 8
-        inc edi
-        cmp edi, eax
-        jl pair_initial_scan
-    pair_wrap:
-        xor ecx, ecx
-        xor edi, edi
-        mov eax, [esi+12]
-    pair_wrap_scan:
-        cmp [eax], edx
-        je pair_wrap_hit
-        cmp [eax+4], ecx
-        je pair_wrap_miss
-        add eax, 8
-        inc edi
-        jmp pair_wrap_scan
-    pair_initial_hit:
-        mov eax, [esp+24]
-        mov [eax], edi
-        mov ecx, [esi+12]
-        mov eax, [ecx+edi*8+4]
-        pop edi
-        pop esi
-        pop ebx
-        ret
-    pair_initial_miss:
-        xor eax, eax
-        pop edi
-        pop esi
-        pop ebx
-        ret
-    pair_wrap_hit:
-        mov eax, [esp+24]
-        mov [eax], edi
-        mov ecx, [esi+12]
-        mov eax, [ecx+edi*8+4]
-        pop edi
-        pop esi
-        pop ebx
-        ret
-    pair_wrap_miss:
-        xor eax, eax
-        pop edi
-        pop esi
-        pop ebx
-        ret
+    const volatile GfxPairStorageControl *table = control;
+    uint32_t index = key & table->limit;
+    int32_t capacity = (int32_t)table->opaque_prefix[0];
+    const volatile uint32_t *pair;
+
+    if ((int32_t)index < capacity) {
+        pair = (const volatile uint32_t *)((uintptr_t)table->storage + index * 8u);
+        do {
+            if (pair[0] == key)
+                goto found;
+            if (!pair[1])
+                return 0;
+            pair += 2;
+            ++index;
+        } while ((int32_t)index < capacity);
     }
+
+    /* The wrapped scan has no capacity check, even on a full table. */
+    index = 0;
+    pair = table->storage;
+    while (pair[0] != key) {
+        if (!pair[1])
+            return 0;
+        pair += 2;
+        ++index;
+    }
+
+found:
+    /* Publishing the index can change the storage pointer or the ID itself. */
+    *(volatile uint32_t *)found_index = index;
+    pair = (const volatile uint32_t *)((uintptr_t)table->storage + index * 8u);
+    return (int32_t)pair[1];
 }
 
 /* @original Gfx_FindNamedResource (IGN_WIN.EXE @ 0x00460C80, original source unknown) */
@@ -3783,122 +3712,83 @@ void Gfx_BuildResourceColorCube(const uint8_t *palette, uint8_t *output)
 }
 
 /* @original Gfx_InitResourceSquares (IGN_WIN.EXE @ 0x00463B70, original source unknown) */
-/* Complete-owner C mirror forms retain different registers/encodings;
- * symbolic live-root/readback exception: windows_resource_palette_helpers.md. */
-__declspec(naked)
 void Gfx_InitResourceSquares(void)
 {
-    enum { RESOURCE_SQUARE_CENTER = 299 * sizeof(int32_t) };
-    __asm {
-        push esi
-        mov eax, offset g_resourceSquareSpan + RESOURCE_SQUARE_CENTER
-        cmp g_resourceSquareTable, eax
-        je resource_squares_done
-        xor edx, edx
-        mov g_resourceSquareTable, eax
-resource_squares_next:
-        lea esi, [edx*4]
-        mov eax, edx
-        imul eax, edx
-        mov ecx, g_resourceSquareTable
-        inc edx
-        mov [ecx+esi], eax
-        mov ecx, g_resourceSquareTable
-        mov eax, [ecx+esi]
-        sub ecx, esi
-        cmp edx, 300
-        mov [ecx], eax
-        jl resource_squares_next
-resource_squares_done:
-        pop esi
-        ret
+    int32_t *center = &g_resourceSquareSpan[299];
+    int32_t i;
+
+    if (g_resourceSquareTable == center)
+        return;
+    g_resourceSquareTable = center;
+    for (i = 0; i < 300; ++i) {
+        volatile int32_t *positive = g_resourceSquareTable;
+        volatile int32_t *mirror;
+        int32_t square;
+
+        positive[i] = i * i;
+        /* Both the readback and the mirror store use the reloaded pointer. */
+        mirror = g_resourceSquareTable;
+        square = mirror[i];
+        mirror[-i] = square;
     }
+}
+
+/* Table addresses wrap at 32 bits, even for out-of-range target components. */
+static __inline uint32_t Gfx_ResourceDistance(const int32_t *table, int32_t value, uint8_t sample)
+{
+    uint32_t offset = ((uint32_t)value - sample) * sizeof(int32_t);
+    return *(const volatile uint32_t *)((uintptr_t)table + offset);
 }
 
 /* @original Gfx_FindNearestResourceColor (IGN_WIN.EXE @ 0x00463BC0, original source unknown) */
-/* Preserve all three signed comparisons and the uninitialized fallback read
- * from the word later reused for the palette cursor. The third argument is
- * passed by the cube builder but is never consumed. See the palette evidence. */
-__declspec(naked)
 int32_t Gfx_FindNearestResourceColor(const int32_t *target_rgb,
     const uint8_t *palette, uint8_t *output_slot)
 {
-    typedef struct GfxResourceNearestFrame {
-        const uint8_t *palette_cursor;
-        int32_t best_distance;
-        int32_t index;
-    } GfxResourceNearestFrame;
-    typedef char ResourceNearestFrameLayout[(sizeof(GfxResourceNearestFrame)==12 &&
-        offsetof(GfxResourceNearestFrame,palette_cursor)==0 &&
-        offsetof(GfxResourceNearestFrame,best_distance)==4 &&
-        offsetof(GfxResourceNearestFrame,index)==8) ? 1 : -1];
-    enum {
-        RN_WORD = sizeof(uint32_t),
-        RN_FRAME = sizeof(GfxResourceNearestFrame),
-        RN_SAVED = 4 * RN_WORD,
-        RN_CURSOR = RN_SAVED + offsetof(GfxResourceNearestFrame,palette_cursor),
-        RN_BEST = RN_SAVED + offsetof(GfxResourceNearestFrame,best_distance),
-        RN_INDEX = RN_SAVED + offsetof(GfxResourceNearestFrame,index),
-        RN_TARGET = RN_SAVED + RN_FRAME + RN_WORD,
-        RN_PALETTE = RN_TARGET + RN_WORD
-    };
-    __asm {
-        sub esp, RN_FRAME
-        mov dword ptr [esp+RN_BEST-RN_SAVED], 7f000000h
-        mov edx, [esp+RN_TARGET-RN_SAVED]
-        push ebx
-        mov eax, [esp+RN_CURSOR-RN_SAVED+RN_WORD]
-        push esi
-        push edi
-        xor esi, esi
-        mov [esp+RN_INDEX-RN_WORD], esi
-        push ebp
-resource_nearest_next:
-        mov ecx, [esp+RN_PALETTE]
-        mov ebx, [edx]
-        add ecx, esi
-        mov ebp, g_resourceSquareTable
-        mov [esp+RN_CURSOR], ecx
-        xor ecx, ecx
-        mov edi, [esp+RN_CURSOR]
-        mov cl, [edi]
-        sub ebx, ecx
-        mov ebx, [ebp+ebx*4]
-        cmp ebx, [esp+RN_BEST]
-        jge resource_nearest_continue
-        mov ebp, [edx+RN_WORD]
-        xor ecx, ecx
-        mov cl, [edi+1]
-        mov edi, g_resourceSquareTable
-        sub ebp, ecx
-        add ebx, [edi+ebp*4]
-        cmp ebx, [esp+RN_BEST]
-        jge resource_nearest_continue
-        mov edi, [esp+RN_CURSOR]
-        mov ebp, [edx+2*RN_WORD]
-        xor ecx, ecx
-        mov cl, [edi+2]
-        mov edi, g_resourceSquareTable
-        sub ebp, ecx
-        add ebx, [edi+ebp*4]
-        cmp ebx, [esp+RN_BEST]
-        jge resource_nearest_continue
-        mov eax, [esp+RN_INDEX]
-        mov [esp+RN_BEST], ebx
-resource_nearest_continue:
-        add esi, 3
-        inc dword ptr [esp+RN_INDEX]
-        cmp dword ptr [esp+RN_INDEX], 256
-        jl resource_nearest_next
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, RN_FRAME
-        ret
-    }
-}
+    /* A scan without a winner returns the stale word at entry ESP - 12.
+     * On VC4.2 x86 cdecl the first argument lives at entry ESP + 4. */
+    const volatile int32_t *fallback = (const volatile int32_t *)((uintptr_t)&target_rgb - 16u);
+    int32_t best_index = *fallback;
+    int32_t best_distance = 0x7f000000;
+    const volatile int32_t *target = target_rgb;
+    /* Keep the last cursor in the fallback slot for a repeated call. */
+    volatile struct {
+        const volatile uint8_t *rgb;
+        int32_t component;
+        const int32_t *table;
+    } scan;
+    int32_t index;
 
+    (void)output_slot;
+    for (index = 0; index < 256; ++index) {
+        volatile uint8_t sample;
+        uint32_t distance;
+
+        scan.component = target[0];
+        scan.table = g_resourceSquareTable;
+        scan.rgb = palette + index * 3;
+        sample = scan.rgb[0];
+        distance = Gfx_ResourceDistance(scan.table, scan.component, sample);
+
+        /* The original prunes on signed partial sums and keeps the first tie. */
+        if ((int32_t)distance >= best_distance)
+            continue;
+        scan.component = target[1];
+        sample = scan.rgb[1];
+        scan.table = g_resourceSquareTable;
+        distance += Gfx_ResourceDistance(scan.table, scan.component, sample);
+        if ((int32_t)distance >= best_distance)
+            continue;
+        scan.component = target[2];
+        sample = scan.rgb[2];
+        scan.table = g_resourceSquareTable;
+        distance += Gfx_ResourceDistance(scan.table, scan.component, sample);
+        if ((int32_t)distance < best_distance) {
+            best_distance = (int32_t)distance;
+            best_index = index;
+        }
+    }
+    return best_index;
+}
 
 /* Native queue views share the canonical resource scratch span,including
  * existing resource/audio/lightmap aliases. Incomplete arrays imply no capacity. */

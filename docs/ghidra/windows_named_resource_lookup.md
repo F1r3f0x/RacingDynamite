@@ -1,5 +1,7 @@
 # Windows named-resource lookup
 
+The [name pair search in production C](../ports/resource-lookup.md) has a behavioral review. The matching trials and source status below are historical.
+
 Owner: `graphics_resources`, existing complete production translation unit
 `decomp/src/graphics_resources.c`. Semantic names; historical names unknown.
 

@@ -1,0 +1,42 @@
+{
+  "rva": 408432,
+  "symbol": "Gfx_InitResourceSquares",
+  "owner": "decomp/src/graphics_resources.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "resource-squares-v1",
+  "scope": "Publish the resource square center once, reload the root and reread each positive square before mirroring offsets 0 through 299. Skip all writes when already centered. Compare direct accesses, redirection, readback, a selected fault and all forward grayscale cube stores. The native cube builder also preserves a damaged endpoint.",
+  "assumptions": [
+    "VC4.2 x86 cdecl, clear direction flag and existing 599-word observed span centered at index 299",
+    "Deterministic interventions occur before the next root read after storing square 17",
+    "The cube caller overwrites incidental EAX without using it after this void call"
+  ],
+  "exclusions": [
+    "Fault-time scratch state, exception resumption, arbitrary concurrent writes and allocation bounds",
+    "Whole resource loads, lightmap baking and display output"
+  ],
+  "fixtures": {
+    "tests/resource_cube/run_squares.py": "279ddb6f5e2463a4411c68a69fafd16d8190477ec2d19bd096bc3319c46c6261",
+    "tests/resource_cube/contract.py": "355f418a8041045dd58389ecf3258cd2ffa7165536119e03a9066a9e5f75613f",
+    "tests/resource_cube/caller.c": "ab94137e5494f3134f02139e2b278f273b34da249f5073c05c15d86c91589c87",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
+  },
+  "review": {
+    "commit": "4fca98478b9bd8c3ec31f67e3539377903d8f1fa",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-resource-helpers/reviewed",
+    "result": "build/resource-squares-contract/887f5a53b6564e4681573b5ad1966d72/result.json",
+    "result_sha256": "9de561a18f9caee3971951e54da12862c10b086a5147ada3944c64b012d9fe3e",
+    "owner_sha256": "17980769b78960de7517a3ffbb3b99488044f2abf63f297bba9c7abdc41742d8",
+    "link_report_sha256": "028f9b1ea301134066d22c5080c8a28a48736a8c16150a74d5e9db831bf97603",
+    "cases_sha256": "94d1b901d50432fdc04c1fb7da6d312e28707a7d096da565057a01263c99cf56",
+    "cases": 6,
+    "mutation_detections": 5,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 44
+    }
+  }
+}

@@ -24,6 +24,26 @@ class Contract:
 
 # A review selects a known contract. Only the registry supplies executable paths.
 CONTRACTS = {
+    'resource-squares-v1': Contract(
+        0x63B70, '_Gfx_InitResourceSquares', 'tests/resource_cube/run_squares.py',
+        ('tests/resource_cube/contract.py', 'tests/resource_cube/caller.c',
+         'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/resource-squares-contract'), 44),
+    'resource-nearest-v1': Contract(
+        0x63BC0, '_Gfx_FindNearestResourceColor', 'tests/resource_cube/run_nearest.py',
+        ('tests/resource_cube/contract.py', 'tests/resource_cube/caller.c',
+         'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/resource-nearest-contract'), 42),
+    'sprite-descriptor-copy-v1': Contract(
+        0x612E0, '_Gfx_CopySpriteDescriptor', 'tests/resource_lookup/run_sprite.py',
+        ('tests/resource_lookup/contract.py', 'tests/resource_lookup/sprite.c',
+         'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/sprite-descriptor-copy-contract'), 42),
+    'name-pair-lookup-v1': Contract(
+        0x637E0, '_Gfx_FindNamePair', 'tests/resource_lookup/run_pair.py',
+        ('tests/resource_lookup/contract.py', 'tests/resource_lookup/pair.c',
+         'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/name-pair-lookup-contract'), 42),
     'startup-backend-v1': Contract(
         0x56AF0, '_Gfx_SelectBackend', 'tests/startup_backend/run.py',
         ('tests/startup_backend/contract.py', 'tests/startup_backend/caller.c',

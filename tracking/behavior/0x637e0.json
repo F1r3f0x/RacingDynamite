@@ -1,0 +1,41 @@
+{
+  "rva": 407520,
+  "symbol": "Gfx_FindNamePair",
+  "owner": "decomp/src/graphics_resources.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "name-pair-lookup-v1",
+  "scope": "Compare signed masked scan, unbounded wrap, key before empty ID, untouched misses and publication before a fresh storage and ID read. Exercise aliased output and faults, including a scan beyond capacity, and the real signed-byte hash wrapper. The early ID read control fails aliased cases.",
+  "assumptions": [
+    "32-bit cdecl with clear direction flag and two DWORDs per slot",
+    "Fixtures provide a hit, an empty ID or a selected unmapped boundary"
+  ],
+  "exclusions": [
+    "Infinite scans, arbitrary corrupt tables, concurrent mutation, fault-time scratch registers and exception resumption",
+    "Table growth, disk resource loading and whole-game execution"
+  ],
+  "fixtures": {
+    "tests/resource_lookup/run_pair.py": "c6eb163bb69472e0d476ea9cbc1f736728e21ecde179961bd939e15a7234cb1b",
+    "tests/resource_lookup/contract.py": "251396ff276c946a28b27cf23f03936689bf9cdd6155e6d52c3906a925969599",
+    "tests/resource_lookup/pair.c": "29e278e5bb369520042316b57ec75364974451d3f709ed8b81b7e330e94adde5",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
+  },
+  "review": {
+    "commit": "4fca98478b9bd8c3ec31f67e3539377903d8f1fa",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-resource-helpers/reviewed",
+    "result": "build/name-pair-lookup-contract/6a91ab9d8dc0455e85b81917582a85fd/result.json",
+    "result_sha256": "b22347e0d24858cab2e65eb9d5d6c5cadf2ec24d50619319401b67feaedc9c49",
+    "owner_sha256": "17980769b78960de7517a3ffbb3b99488044f2abf63f297bba9c7abdc41742d8",
+    "link_report_sha256": "028f9b1ea301134066d22c5080c8a28a48736a8c16150a74d5e9db831bf97603",
+    "cases_sha256": "bf3e9b192c279f36c3484be41275ba8a2dbde7bca22349c88c222f6d92982c2a",
+    "cases": 17,
+    "mutation_detections": 6,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 42
+    }
+  }
+}

@@ -1,0 +1,41 @@
+{
+  "rva": 398048,
+  "symbol": "Gfx_CopySpriteDescriptor",
+  "owner": "decomp/src/graphics_resources.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "sprite-descriptor-copy-v1",
+  "scope": "Copy 16 forward DWORDs with signed ID bounds and live slot selection. Preserve fallback fields and return the supplied ID for default copies. Clear slots 6 then 7 after a live copy and return zero. Check overlaps, selected partial faults, dispatch wrapper result and native handle setup. Swapped stores fail ordering despite equal final state.",
+  "assumptions": [
+    "32-bit cdecl with clear direction flag and existing 64-byte descriptor view",
+    "Image control has signed capacity and 32-bit record pointers"
+  ],
+  "exclusions": [
+    "Reverse direction on entry, exception resumption, fault-time registers and arbitrary concurrent mutation",
+    "Actual image loading, ownership release and rendered sprites"
+  ],
+  "fixtures": {
+    "tests/resource_lookup/run_sprite.py": "37012633e29bea9b89bcc5b222b04e4176630839e17d93c3e599c94754133904",
+    "tests/resource_lookup/contract.py": "251396ff276c946a28b27cf23f03936689bf9cdd6155e6d52c3906a925969599",
+    "tests/resource_lookup/sprite.c": "ae5e3cad794999cec71be9d661ae3e4b61f5576a25ba677433e536c6cc0d0cea",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
+  },
+  "review": {
+    "commit": "4fca98478b9bd8c3ec31f67e3539377903d8f1fa",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-resource-helpers/reviewed",
+    "result": "build/sprite-descriptor-copy-contract/af33a46a2325430ca6d25467ffdae86f/result.json",
+    "result_sha256": "691350995907de6f60d6cce14b0f28e5a299cf9bdf0b7d12018a02b24890017c",
+    "owner_sha256": "17980769b78960de7517a3ffbb3b99488044f2abf63f297bba9c7abdc41742d8",
+    "link_report_sha256": "028f9b1ea301134066d22c5080c8a28a48736a8c16150a74d5e9db831bf97603",
+    "cases_sha256": "1d5a96b621dda928e8cdc722a0ccb73e886b6f4bea4b1601f23ac4f8ff1333f9",
+    "cases": 38,
+    "mutation_detections": 10,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 42
+    }
+  }
+}
