@@ -36,6 +36,7 @@ This guide covers the engine and asset formats of *Ignition* (1997). The port ta
 | [Tracked pointer release, RVA `0x5F5F0`](ports/gfx-table-walk.md) | First duplicate cleared before CRT free, live signed cursor update and tested faults/aliases. Native test is a representative caller; no direct game call was found. |
 | [Palette bands, RVAs `0x24E0` and `0x26C0`](ports/color-bands.md) | Overlapping brightness lists, red and green publication, threshold search and fallback. |
 | [Triangle draw lists, RVAs `0x57250` and `0x572C0`](ports/draw-list.md) | Installed dispatch, group traversal, request pointer reloads and texture packet writes. |
+| [Sprite and triangle viewports, RVAs `0x56F60` and `0x57020`](ports/sprite-viewport.md) | Ordered surface setup, fixed-point bounds, clip rejection and state restoration. |
 | [RGB midpoint and interpolation, RVAs `0x2810` and `0x2850`](ports/color-rgb.md) | Ordered RGB byte reads and component writes, midpoint truncation, interpolation wrap and live alpha, and the native shading and blend callers. |
 | [Square-table and sprite-packing initializers, RVAs `0x2260` and `0x614D0`](ports/table-initializers.md) | Live square mirror reloads, ordered packing-state reset, and the native shading and primitive initialization callers. |
 | [Windows window procedure, RVA `0x122D0`](ports/window-procedure.md) | Rectangle updates, activation, cursor handling, message forwarding and modeled display-mode sequencing. Native Win32 dispatch uses a hidden window. |

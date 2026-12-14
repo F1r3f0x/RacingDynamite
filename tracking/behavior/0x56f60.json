@@ -1,0 +1,41 @@
+{
+  "rva": 356192,
+  "symbol": "Gfx_SpriteConfigureNative",
+  "owner": "decomp/src/renderer.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "viewport-configure-v1",
+  "scope": "Configure sprite surface and triangle viewport through state restoration. Check the initial pixel store, argument snapshots, all 24 publications, signed sizes, wrap and guarded inputs.",
+  "assumptions": [
+    "Pinned VC4.2 x86 cdecl with 32-bit addresses, little-endian words and the direction flag clear.",
+    "Synthetic surfaces and state records, including controlled argument changes. Native restoration uses the linked sprite setters and getter."
+  ],
+  "exclusions": [
+    "Private stack aliases, concurrent operation, volatile registers at a fault and fault recovery.",
+    "Device setup, framebuffer drawing and other graphics backends."
+  ],
+  "fixtures": {
+    "tests/sprite_viewport/run_configure.py": "0f8a48cdcbef9fe1e201ca7548213b9765c627e97523c984933f2b5bd5edef0b",
+    "tests/sprite_viewport/contract.py": "762623f1006d9a6e69df23b72c68c2b1da92b33a4ecf3ae618914ee7ed44f8dc",
+    "tests/sprite_viewport/caller.c": "1999c9e912854335a22ec26045bfd9d22db2d688939550c1043b81340c97c24d",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
+  },
+  "review": {
+    "commit": "4b414954703d499d59fb6f1dba45ee04aef85f6c",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-sprite-viewport/reviewed",
+    "result": "build/viewport-configure-contract/f822bf5ed2ee411ab98f4839dec193b7/result.json",
+    "result_sha256": "944067ac5ac5d0efa17c7b9e724c68934ac9e875906c15fa07b604cf0f2a368c",
+    "owner_sha256": "547a5e9378af05668dff3473db6c72953c0d5ddcf5613daed67377d85cf0c3c4",
+    "link_report_sha256": "789ac1c53499b912c586076db225af419a017c44af58e0147e0a30febbf14f14",
+    "cases_sha256": "4a7a2649761eb29cbde877ee501395152ccc933892ba5d35e72cfecb0f369c13",
+    "cases": 32,
+    "mutation_detections": 25,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 41
+    }
+  }
+}

@@ -30,6 +30,16 @@ class Contract:
 
 # A review selects a known contract. Only the registry supplies executable paths.
 CONTRACTS = {
+    'viewport-configure-v1': Contract(
+        0x56F60, '_Gfx_SpriteConfigureNative', 'tests/sprite_viewport/run_configure.py',
+        ('tests/sprite_viewport/contract.py', 'tests/sprite_viewport/caller.c',
+         'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/viewport-configure-contract'), 41),
+    'viewport-clip-v1': Contract(
+        0x57020, '_Gfx_SpriteSetClipNative', 'tests/sprite_viewport/run_clip.py',
+        ('tests/sprite_viewport/contract.py', 'tests/sprite_viewport/caller.c',
+         'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/viewport-clip-contract'), 42),
     'draw-list-submit-v1': Contract(
         0x572C0, '_Gfx_SubmitDrawListTriangleRequest', 'tests/draw_list/run_submit.py',
         ('tests/draw_list/contract.py', 'tests/draw_list/caller.c',

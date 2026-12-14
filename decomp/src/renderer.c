@@ -1245,158 +1245,90 @@ int Gfx_SpriteOptionNative(unsigned int option) {
     return 0;
 }
 
-/* Compile-time views of the two native cdecl entries, including return slots. */
-typedef struct GfxSpriteConfigureEntry {
-    void *return_address;
-    unsigned char *pixels;
-    int stride, width, height;
-    unsigned int option;
-} GfxSpriteConfigureEntry;
-typedef struct GfxSpriteClipEntry {
-    void *return_address;
-    int left, top, right, bottom;
-} GfxSpriteClipEntry;
-enum {
-    SpriteConfigurePixels = offsetof(GfxSpriteConfigureEntry, pixels),
-    SpriteConfigureStrideAfterTwoSaves = offsetof(GfxSpriteConfigureEntry, stride) + 2 * sizeof(int),
-    SpriteConfigureWidthAfterThreeSaves = offsetof(GfxSpriteConfigureEntry, width) + 3 * sizeof(int),
-    SpriteConfigureHeightAfterFourSaves = offsetof(GfxSpriteConfigureEntry, height) + 4 * sizeof(int),
-    SpriteConfigureOptionAfterFourSaves = offsetof(GfxSpriteConfigureEntry, option) + 4 * sizeof(int),
-    SpriteClipLeftAfterTwoSaves = offsetof(GfxSpriteClipEntry, left) + 2 * sizeof(int),
-    SpriteClipTopAfterFourSaves = offsetof(GfxSpriteClipEntry, top) + 4 * sizeof(int),
-    SpriteClipRightAfterFourSaves = offsetof(GfxSpriteClipEntry, right) + 4 * sizeof(int),
-    SpriteClipBottomAfterFourSaves = offsetof(GfxSpriteClipEntry, bottom) + 4 * sizeof(int)
-};
-typedef char GfxConfigureNativeEntryLayout[(sizeof(GfxSpriteConfigureEntry) == 24 && SpriteConfigurePixels == 4 && SpriteConfigureStrideAfterTwoSaves == 16 && SpriteConfigureWidthAfterThreeSaves == 24 && SpriteConfigureHeightAfterFourSaves == 32 && SpriteConfigureOptionAfterFourSaves == 36) ? 1 : -1];
-typedef char GfxClipNativeEntryLayout[(sizeof(GfxSpriteClipEntry) == 20 && SpriteClipLeftAfterTwoSaves == 12 && SpriteClipTopAfterFourSaves == 24 && SpriteClipRightAfterFourSaves == 28 && SpriteClipBottomAfterFourSaves == 32) ? 1 : -1];
-
-/* @original Gfx_SpriteConfigureNative (IGN_WIN.EXE @ 0x00456F60, unknown original source)
- * @fidelity EXACT
- * Native save/load/store schedule; see windows_viewport_setters.md follow-up.
- */
-__declspec(naked)
-int Gfx_SpriteConfigureNative(unsigned char *pixels, int stride, int width, int height, unsigned int option)
+/* @original Gfx_SpriteConfigureNative (IGN_WIN.EXE @ 0x00456F60) */
+int Gfx_SpriteConfigureNative(unsigned char *pixels, int stride, int width, int height,
+                              unsigned int option)
 {
-    __asm {
-        mov edx, [esp + SpriteConfigurePixels]
-        push ebx
-        push esi
-        mov g_spritePixels, edx
-        mov esi, [esp + SpriteConfigureStrideAfterTwoSaves]
-        push edi
-        mov edi, [esp + SpriteConfigureWidthAfterThreeSaves]
-        push ebp
-        mov ebx, [esp + SpriteConfigureHeightAfterFourSaves]
-        mov eax, [esp + SpriteConfigureOptionAfterFourSaves]
-        xor ebp, ebp
-        mov g_spriteStride, esi
-        mov g_spriteWidth, edi
-        mov g_spriteHeight, ebx
-        mov g_spriteConfigOption, eax
-        mov g_spriteClipLeft, ebp
-        mov eax, edi
-        mov g_spriteClipLeftFixed, ebp
-        shl eax, 8
-        mov g_spriteClipTop, ebp
-        mov ecx, ebx
-        mov g_spriteClipTopFixed, ebp
-        shl ecx, 8
-        mov g_spriteClipRight, edi
-        mov g_spriteClipRightFixed, eax
-        mov g_spriteClipBottom, ebx
-        mov g_spriteClipBottomFixed, ecx
-        mov g_triangleViewportState.clip_left_integer, ebp
-        mov g_triangleViewportState.clip_top_integer, ebp
-        mov g_triangleViewportState.clip_right_integer, edi
-        mov g_triangleViewportState.clip_bottom_integer, ebx
-        mov g_triangleViewportState.clip_left_fixed, ebp
-        mov g_triangleViewportState.clip_top_fixed, ebp
-        mov g_triangleViewportState.clip_right_fixed, eax
-        mov eax, 1
-        mov g_triangleViewportState.clip_bottom_fixed, ecx
-        pop ebp
-        mov g_triangleViewportFramebuffer, edx
-        pop edi
-        mov g_triangleViewportState.row_stride, esi
-        pop esi
-        mov g_triangleViewportHeight, ebx
-        pop ebx
-        ret
-    }
+    int pitch, w, h, right_fixed, bottom_fixed;
+    volatile unsigned int flags;
+
+    /* The framebuffer becomes visible before the remaining arguments load. */
+    g_spritePixels = pixels;
+    pitch = *(const volatile int *)&stride;
+    w = *(const volatile int *)&width;
+    h = *(const volatile int *)&height;
+    flags = *(const volatile unsigned int *)&option;
+    g_spriteStride = pitch;
+    g_spriteWidth = w;
+    g_spriteHeight = h;
+    g_spriteConfigOption = flags;
+
+    right_fixed = (int)((unsigned int)w << 8);
+    bottom_fixed = (int)((unsigned int)h << 8);
+    g_spriteClipLeft = 0;
+    g_spriteClipLeftFixed = 0;
+    g_spriteClipTop = 0;
+    g_spriteClipTopFixed = 0;
+    g_spriteClipRight = w;
+    g_spriteClipRightFixed = right_fixed;
+    g_spriteClipBottom = h;
+    g_spriteClipBottomFixed = bottom_fixed;
+
+    g_triangleViewportState.clip_left_integer = 0;
+    g_triangleViewportState.clip_top_integer = 0;
+    g_triangleViewportState.clip_right_integer = w;
+    g_triangleViewportState.clip_bottom_integer = h;
+    g_triangleViewportState.clip_left_fixed = 0;
+    g_triangleViewportState.clip_top_fixed = 0;
+    g_triangleViewportState.clip_right_fixed = right_fixed;
+    g_triangleViewportState.clip_bottom_fixed = bottom_fixed;
+    g_triangleViewportFramebuffer = pixels;
+    g_triangleViewportState.row_stride = pitch;
+    g_triangleViewportHeight = h;
+    return 1;
 }
 
-/* @original Gfx_SpriteSetClipNative (IGN_WIN.EXE @ 0x00457020, unknown original source)
- * @fidelity EXACT
- * Native validation, repeated argument reads and publication schedule.
- */
-__declspec(naked)
+/* @original Gfx_SpriteSetClipNative (IGN_WIN.EXE @ 0x00457020) */
 int Gfx_SpriteSetClipNative(int left, int top, int right, int bottom)
 {
-    __asm {
-        push ebx
-        push esi
-        mov esi, [esp + SpriteClipLeftAfterTwoSaves]
-        push edi
-        push ebp
-        test esi, esi
-        jl sprite_clip_reject
-        mov edi, [esp + SpriteClipTopAfterFourSaves]
-        test edi, edi
-        jl sprite_clip_reject
-        cmp [esp + SpriteClipRightAfterFourSaves], esi
-        jle sprite_clip_reject
-        cmp [esp + SpriteClipBottomAfterFourSaves], edi
-        jle sprite_clip_reject
-        mov eax, g_spriteWidth
-        cmp [esp + SpriteClipRightAfterFourSaves], eax
-        jg sprite_clip_reject
-        mov eax, g_spriteHeight
-        cmp [esp + SpriteClipBottomAfterFourSaves], eax
-        jg sprite_clip_reject
-        mov eax, esi
-        mov ecx, edi
-        shl eax, 8
-        mov edx, [esp + SpriteClipRightAfterFourSaves]
-        shl ecx, 8
-        mov g_spriteClipLeft, esi
-        mov ebx, edx
-        mov g_spriteClipLeftFixed, eax
-        shl ebx, 8
-        mov g_spriteClipTop, edi
-        mov g_spriteClipTopFixed, ecx
-        mov g_spriteClipRight, edx
-        mov edx, [esp + SpriteClipBottomAfterFourSaves]
-        mov g_spriteClipRightFixed, ebx
-        mov ebp, edx
-        mov g_spriteClipBottom, edx
-        shl ebp, 8
-        mov edx, [esp + SpriteClipRightAfterFourSaves]
-        mov g_spriteClipBottomFixed, ebp
-        mov g_triangleViewportState.clip_left_integer, esi
-        mov esi, [esp + SpriteClipBottomAfterFourSaves]
-        mov g_triangleViewportState.clip_top_integer, edi
-        mov g_triangleViewportState.clip_right_integer, edx
-        mov g_triangleViewportState.clip_bottom_integer, esi
-        mov g_triangleViewportState.clip_left_fixed, eax
-        mov g_triangleViewportState.clip_top_fixed, ecx
-        mov eax, 1
-        mov g_triangleViewportState.clip_right_fixed, ebx
-        mov g_triangleViewportState.clip_bottom_fixed, ebp
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        ret
-    sprite_clip_reject:
-        xor eax, eax
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        ret
-    }
-}
+    const volatile int *right_arg = &right;
+    const volatile int *bottom_arg = &bottom;
+    int sprite_right, sprite_bottom, viewport_right, viewport_bottom;
+    int left_fixed, top_fixed, right_fixed, bottom_fixed;
 
+    if (left < 0 || top < 0 || *right_arg <= left || *bottom_arg <= top)
+        return 0;
+    if (*right_arg > g_spriteWidth || *bottom_arg > g_spriteHeight)
+        return 0;
+
+    /* The integer viewport reloads the far edges after the sprite writes.
+     * Its fixed-point bounds use the earlier values. */
+    left_fixed = (int)((unsigned int)left << 8);
+    top_fixed = (int)((unsigned int)top << 8);
+    sprite_right = *right_arg;
+    right_fixed = (int)((unsigned int)sprite_right << 8);
+    g_spriteClipLeft = left;
+    g_spriteClipLeftFixed = left_fixed;
+    g_spriteClipTop = top;
+    g_spriteClipTopFixed = top_fixed;
+    g_spriteClipRight = sprite_right;
+    sprite_bottom = *bottom_arg;
+    g_spriteClipRightFixed = right_fixed;
+    g_spriteClipBottom = sprite_bottom;
+    bottom_fixed = (int)((unsigned int)sprite_bottom << 8);
+    viewport_right = *right_arg;
+    g_spriteClipBottomFixed = bottom_fixed;
+    g_triangleViewportState.clip_left_integer = left;
+    viewport_bottom = *bottom_arg;
+    g_triangleViewportState.clip_top_integer = top;
+    g_triangleViewportState.clip_right_integer = viewport_right;
+    g_triangleViewportState.clip_bottom_integer = viewport_bottom;
+    g_triangleViewportState.clip_left_fixed = left_fixed;
+    g_triangleViewportState.clip_top_fixed = top_fixed;
+    g_triangleViewportState.clip_right_fixed = right_fixed;
+    g_triangleViewportState.clip_bottom_fixed = bottom_fixed;
+    return 1;
+}
 
 /*
  * @original Gfx_SpriteGetStateNative (IGN_WIN.EXE @ 0x00457110, unknown original source)

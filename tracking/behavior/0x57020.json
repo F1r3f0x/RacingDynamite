@@ -1,0 +1,41 @@
+{
+  "rva": 356384,
+  "symbol": "Gfx_SpriteSetClipNative",
+  "owner": "decomp/src/renderer.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "viewport-clip-v1",
+  "scope": "Validate signed clip coordinates through state restoration. Check rejection without writes, sixteen ordered publications, far-edge reloads, wrap, aliases and guarded inputs.",
+  "assumptions": [
+    "Pinned VC4.2 x86 cdecl with 32-bit addresses, little-endian words and the direction flag clear.",
+    "Synthetic surfaces and state records, including controlled argument changes. Native restoration uses the linked sprite setters and getter."
+  ],
+  "exclusions": [
+    "Private stack aliases, concurrent operation, volatile registers at a fault and fault recovery.",
+    "Device setup, framebuffer drawing and other graphics backends."
+  ],
+  "fixtures": {
+    "tests/sprite_viewport/run_clip.py": "aafd50482cde20ec106da4bfa7ad48d961278f5146a0dc547500b52144753bb3",
+    "tests/sprite_viewport/contract.py": "762623f1006d9a6e69df23b72c68c2b1da92b33a4ecf3ae618914ee7ed44f8dc",
+    "tests/sprite_viewport/caller.c": "1999c9e912854335a22ec26045bfd9d22db2d688939550c1043b81340c97c24d",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
+  },
+  "review": {
+    "commit": "4b414954703d499d59fb6f1dba45ee04aef85f6c",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-sprite-viewport/reviewed",
+    "result": "build/viewport-clip-contract/e3660b48c6624e378ba23b2cbaddadbf/result.json",
+    "result_sha256": "925406af75694676e17f6515ffe91a9036cb4222ec18263a7b4b9d263c268d6c",
+    "owner_sha256": "547a5e9378af05668dff3473db6c72953c0d5ddcf5613daed67377d85cf0c3c4",
+    "link_report_sha256": "789ac1c53499b912c586076db225af419a017c44af58e0147e0a30febbf14f14",
+    "cases_sha256": "59cb683c97334ae0b7dcd526f3acd8e6e4512e714aa304115b6be70896f00746",
+    "cases": 33,
+    "mutation_detections": 8,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 42
+    }
+  }
+}
