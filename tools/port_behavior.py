@@ -30,6 +30,16 @@ class Contract:
 
 # A review selects a known contract. Only the registry supplies executable paths.
 CONTRACTS = {
+    'draw-list-submit-v1': Contract(
+        0x572C0, '_Gfx_SubmitDrawListTriangleRequest', 'tests/draw_list/run_submit.py',
+        ('tests/draw_list/contract.py', 'tests/draw_list/caller.c',
+         'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/draw-list-submit-contract'), 41),
+    'draw-list-walk-v1': Contract(
+        0x57250, '_Gfx_SpriteDrawListNative', 'tests/draw_list/run_walk.py',
+        ('tests/draw_list/contract.py', 'tests/draw_list/caller.c',
+         'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/draw-list-walk-contract'), 44),
     'band-classify-v1': Contract(
         0x24E0, '_Color_ClassifyPaletteBands', 'tests/color_bands/run_classify.py',
         ('tests/color_bands/contract.py', 'tests/color_bands/caller.c',

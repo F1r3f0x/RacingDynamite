@@ -3017,124 +3017,59 @@ void Gfx_SpriteDrawListCallback(unsigned int header)
     (void)local_header;
 }
 
-/*
- * @original Gfx_SubmitDrawListTriangleRequest (IGN_WIN.EXE @ 0x004572C0, unknown original source)
- * @fidelity EXACT
- */
-/* Assembly exception: live pointer rereads, alias/partial-fault publication
- * and native call/register schedule; windows_renderer_draw_list_native_matching.md. */
-__declspec(naked)
+/* @original Gfx_SubmitDrawListTriangleRequest (IGN_WIN.EXE @ 0x004572C0) */
 void Gfx_SubmitDrawListTriangleRequest(void)
 {
-    const unsigned int *const *request;
-    const unsigned int *vertex0;
-    const unsigned int *vertex1;
-    const unsigned int *vertex2;
-    const unsigned int *attrs;
-    __asm {
-        mov eax, g_activeSpriteRequest
-        mov ecx, dword ptr [eax]
-        mov edx, dword ptr [ecx]
-        mov dword ptr [g_triangleWorkspacePacket + 4], edx
-        mov ecx, dword ptr [eax]
-        mov edx, dword ptr [ecx + 4]
-        lea ecx, [eax + 4]
-        mov dword ptr [g_triangleWorkspacePacket + 8], edx
-        mov edx, dword ptr [ecx]
-        mov eax, dword ptr [edx]
-        mov dword ptr [g_triangleWorkspacePacket + 12], eax
-        mov edx, dword ptr [ecx]
-        mov ecx, dword ptr [edx + 4]
-        mov dword ptr [g_triangleWorkspacePacket + 16], ecx
-        mov ecx, g_activeSpriteRequest
-        mov edx, dword ptr [ecx + 8]
-        add ecx, 8
-        mov eax, dword ptr [edx]
-        mov dword ptr [g_triangleWorkspacePacket + 20], eax
-        mov edx, dword ptr [ecx]
-        mov ecx, dword ptr [edx + 4]
-        mov dword ptr [g_triangleWorkspacePacket + 24], ecx
-        mov ecx, g_activeSpriteRequest
-        mov edx, dword ptr [ecx + 12]
-        add ecx, 12
-        mov eax, dword ptr [edx + 8]
-        mov dword ptr [g_triangleWorkspacePacket + 28], eax
-        mov edx, dword ptr [ecx]
-        mov eax, dword ptr [edx + 12]
-        mov dword ptr [g_triangleWorkspacePacket + 32], eax
-        mov edx, dword ptr [ecx]
-        mov eax, dword ptr [edx + 16]
-        mov dword ptr [g_triangleWorkspacePacket + 36], eax
-        mov edx, dword ptr [ecx]
-        mov eax, dword ptr [edx + 20]
-        mov dword ptr [g_triangleWorkspacePacket + 40], eax
-        mov edx, dword ptr [ecx]
-        mov eax, dword ptr [edx + 24]
-        mov dword ptr [g_triangleWorkspacePacket + 44], eax
-        push offset g_triangleWorkspacePacket
-        mov edx, dword ptr [ecx]
-        mov eax, dword ptr [edx + 28]
-        mov dword ptr [g_triangleWorkspacePacket + 48], eax
-        mov edx, dword ptr [ecx]
-        mov ecx, dword ptr [edx]
-        mov dword ptr [g_triangleWorkspacePacket + 52], ecx
-        call Gfx_RasterizeWorkspaceATriangle
-        add esp, 4
-        ret
-    }
+    /* Each slot holds a pointer. Packet stores can replace a later pointer
+     * or change the data behind it, even between X and Y of one vertex. */
+    const volatile unsigned int *volatile *request;
+    volatile unsigned int *packet = g_triangleWorkspacePacket;
+    int i;
+
+    request = (const volatile unsigned int *volatile *)g_activeSpriteRequest;
+    packet[1] = request[0][0];
+    packet[2] = request[0][1];
+    packet[3] = request[1][0];
+    packet[4] = request[1][1];
+
+    request = (const volatile unsigned int *volatile *)g_activeSpriteRequest;
+    packet[5] = request[2][0];
+    packet[6] = request[2][1];
+
+    /* Copy three UV pairs, then the texture word. Leave the header intact. */
+    request = (const volatile unsigned int *volatile *)g_activeSpriteRequest;
+    for (i = 0; i < 6; ++i)
+        packet[7 + i] = request[3][2 + i];
+    packet[13] = request[3][0];
+    Gfx_RasterizeWorkspaceATriangle((const GfxTexturedTrianglePacket *)packet);
 }
 
-/*
- * @original Gfx_SpriteDrawListNative (IGN_WIN.EXE @ 0x00457250, unknown original source)
- * @fidelity EXACT
- */
-/* Assembly exception: live pointer rereads, alias/partial-fault publication
- * and native call/register schedule; windows_renderer_draw_list_native_matching.md. */
-__declspec(naked)
+/* @original Gfx_SpriteDrawListNative (IGN_WIN.EXE @ 0x00457250) */
 int Gfx_SpriteDrawListNative(const unsigned int *list)
 {
-    unsigned int header;
-    const unsigned int *batch;
-    __asm {
-        push esi
-        mov esi, dword ptr [esp + 8]
-        cmp dword ptr [esi], 0
-        je short draw_list_done
-draw_list_group:
-        mov ecx, dword ptr [esi]
-        mov eax, esi
-        add esi, 4
-        push ecx
-        call Gfx_SpriteDrawListCallback
-        add esp, 4
-        cmp dword ptr [esi], 0
-        je short draw_list_next
-draw_list_batch:
-        mov eax, dword ptr [esi]
-        add esi, 4
-        mov g_activeSpriteRequest, eax
-        cmp dword ptr [eax], 0
-        je short draw_list_checked
-draw_list_request:
-        call Gfx_SubmitDrawListTriangleRequest
-        mov eax, g_triangleDrawListStride
-        shl eax, 2
-        add g_activeSpriteRequest, eax
-        mov ecx, g_activeSpriteRequest
-        cmp dword ptr [ecx], 0
-        jne short draw_list_request
-draw_list_checked:
-        cmp dword ptr [esi], 0
-        jne short draw_list_batch
-draw_list_next:
-        add esi, 4
-        cmp dword ptr [esi], 0
-        jne short draw_list_group
-draw_list_done:
-        mov eax, 1
-        pop esi
-        ret
+    const volatile unsigned int *cursor = list;
+
+    /* Each group has a header, a run of batch addresses and a zero.
+     * Another zero in place of a header ends the list. */
+    while (*cursor) {
+        Gfx_SpriteDrawListCallback(*cursor++);
+        while (*cursor) {
+            const volatile unsigned int *batch = (const volatile unsigned int *)*cursor++;
+            g_activeSpriteRequest = (volatile GfxSpriteRequest *)batch;
+            while (*batch) {
+                unsigned int step;
+
+                Gfx_SubmitDrawListTriangleRequest();
+                /* The rasterizer can change either the stride or the cursor. */
+                step = g_triangleDrawListStride * sizeof(unsigned int);
+                g_activeSpriteRequest = (volatile GfxSpriteRequest *)
+                    ((uintptr_t)g_activeSpriteRequest + step);
+                batch = (const volatile unsigned int *)g_activeSpriteRequest;
+            }
+        }
+        ++cursor;
     }
+    return 1;
 }
 
 extern volatile unsigned int g_triangleSpanWorkspaceAByteStep;

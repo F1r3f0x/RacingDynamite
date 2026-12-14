@@ -1,0 +1,41 @@
+{
+  "rva": 356944,
+  "symbol": "Gfx_SpriteDrawListNative",
+  "owner": "decomp/src/renderer.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "draw-list-walk-v1",
+  "scope": "Traverse groups and batches through the installed draw-list dispatch. Check callback and submission order, empty lists, live stride and pointer changes, cursor wrap, faults and the return value.",
+  "assumptions": [
+    "Pinned VC4.2 x86 cdecl with 32-bit addresses, little-endian words and the direction flag clear.",
+    "Finite synthetic lists with controlled submission or rasterization in emulation. Native dispatch uses the linked rasterizer and an offscreen triangle."
+  ],
+  "exclusions": [
+    "Fault-time private stack and volatile registers, exception handling, arbitrary corrupt lists and concurrent changes.",
+    "Framebuffer coverage, on-screen clipping, general rasterization and every graphics backend."
+  ],
+  "fixtures": {
+    "tests/draw_list/run_walk.py": "0997f03c6a6534b2f362e52ed815f4c56b643370a773d1329347043fd8fdbafa",
+    "tests/draw_list/contract.py": "c57b3b0d8913330ff98f85b9ed60d62f48733b0ee0187da9a3ac02d415ec9666",
+    "tests/draw_list/caller.c": "85fd9243d9d03be7c0c5dbca4e7fac2609cde8db3c591234b173049353da1f9f",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
+  },
+  "review": {
+    "commit": "07e11d03a0286a532ad86cb1ddaa77c5154c1385",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-draw-list/reviewed",
+    "result": "build/draw-list-walk-contract/cdf3f05245574c09815f97e193b1347d/result.json",
+    "result_sha256": "39648cb479bd451f7104c9fed1d46d97ad458bf46a565be82eb3e29ddcaada6a",
+    "owner_sha256": "c348b0aa21790295faec92fd1754821858929c95027632378f4ef48c98a983cc",
+    "link_report_sha256": "d6712d348d01939e1b730edcb65a2851119fb52f292e2006f0cab3db5a3e8efa",
+    "cases_sha256": "7c53b85a5eb355013a0ec4a7e0886a0daf8b54abc32c2a266d95e8beab00dabd",
+    "cases": 22,
+    "mutation_detections": 21,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 44
+    }
+  }
+}

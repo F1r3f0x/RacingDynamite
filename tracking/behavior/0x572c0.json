@@ -1,0 +1,41 @@
+{
+  "rva": 357056,
+  "symbol": "Gfx_SubmitDrawListTriangleRequest",
+  "owner": "decomp/src/renderer.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "draw-list-submit-v1",
+  "scope": "Publish the 14-word packet through the game draw-list walker. Check vertex and UV pointer reloads, active base changes, overlap, partial faults and the texture at raster entry.",
+  "assumptions": [
+    "Pinned VC4.2 x86 cdecl with 32-bit addresses, little-endian words and the direction flag clear.",
+    "Finite synthetic lists with controlled submission or rasterization in emulation. Native dispatch uses the linked rasterizer and an offscreen triangle."
+  ],
+  "exclusions": [
+    "Fault-time private stack and volatile registers, exception handling, arbitrary corrupt lists and concurrent changes.",
+    "Framebuffer coverage, on-screen clipping, general rasterization and every graphics backend."
+  ],
+  "fixtures": {
+    "tests/draw_list/run_submit.py": "363e66912ef523cdec9f019ac5da928bddd2a84cd37514ec64fb8597ca75d2d4",
+    "tests/draw_list/contract.py": "c57b3b0d8913330ff98f85b9ed60d62f48733b0ee0187da9a3ac02d415ec9666",
+    "tests/draw_list/caller.c": "85fd9243d9d03be7c0c5dbca4e7fac2609cde8db3c591234b173049353da1f9f",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
+  },
+  "review": {
+    "commit": "07e11d03a0286a532ad86cb1ddaa77c5154c1385",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-draw-list/reviewed",
+    "result": "build/draw-list-submit-contract/ec0be4a97cdc4874a4446a5a24a41427/result.json",
+    "result_sha256": "793e70a87ee1e8a30067cec9538b1b6801126df003e464fd55803f1e323e246f",
+    "owner_sha256": "c348b0aa21790295faec92fd1754821858929c95027632378f4ef48c98a983cc",
+    "link_report_sha256": "d6712d348d01939e1b730edcb65a2851119fb52f292e2006f0cab3db5a3e8efa",
+    "cases_sha256": "83dc946e38d96dc854fe38fc469aca2db809aca18b6b42e95264b42c038a523b",
+    "cases": 54,
+    "mutation_detections": 35,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 41
+    }
+  }
+}
