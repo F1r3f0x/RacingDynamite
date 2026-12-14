@@ -1,0 +1,42 @@
+{
+  "rva": 6736,
+  "symbol": "Menu_AddItemGroup",
+  "owner": "decomp/src/menu.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "menu-add-items-v1",
+  "scope": "Register placement mesh groups with the live table and two catalog scans. Compare outer array replacement, quantized bounds and layers, duplicates, filter selection, allocation order and faults, empty groups, changed second-pass inputs, null termination and the native type-250 placement caller.",
+  "assumptions": [
+    "Pinned VC4.2 x86 cdecl with 32-bit addresses, little-endian words and the direction flag clear.",
+    "The differential uses original game callees with deterministic CRT allocation and free hooks. Native controls use the production objects and CRT heap."
+  ],
+  "exclusions": [
+    "Changing caller stack arguments, arbitrary heap corruption or overlapping meshes beyond the fixtures, exception resumption and fault-time registers.",
+    "Unbounded input, full asset loading, animation and the distinct cleanup entry at RVA 0x1950."
+  ],
+  "fixtures": {
+    "tests/menu_groups/run_add.py": "526bbdfc9edc8608a4172be0c6e2ca0e7a1c0d2ca89286ae8b9653ca5c9b209e",
+    "tests/menu_groups/contract.py": "f226237de7e2936c927d2847fc0620326bd488f17d24ac6e6c9fdef6ec80ecb9",
+    "tests/menu_groups/caller.c": "738dcca17482194f1670c5355924029b31d099e7b9efe690d252075236f99c77",
+    "tests/menu_triangles/contract.py": "77ad16c7cb91447d7d17979e6ee13cb79537d4f4a3d02dc27014ecbd3c6d5ae8",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
+  },
+  "review": {
+    "commit": "ba8702755e957156a8d953c530b1f62b41ba170d",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-track-groups/reviewed",
+    "result": "build/menu-add-items-contract/a51670f3bd134428a4f8910d5a6ff9ec/result.json",
+    "result_sha256": "9a567a3c184f0b65b91d00d56e4d5fbb49d0e74ccc8e43c485ddc69455106510",
+    "owner_sha256": "23ce766fa449c2ae912e035fe4bf10529ee16d39c7b8d2aee566f313792991ad",
+    "link_report_sha256": "3fb25bc3a93c2dbef0be003c2b5ed7e89b9ec88f4a06d4a7246859b85eede6f0",
+    "cases_sha256": "c261ee30cba8ac50e00cff2560fe58d7ee53539403ecc158b8fbc74358b0a5cf",
+    "cases": 28,
+    "mutation_detections": 20,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 42
+    }
+  }
+}

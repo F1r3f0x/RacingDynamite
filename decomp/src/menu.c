@@ -760,101 +760,41 @@ MenuItemGroup ** volatile g_menuGroups = NULL; /* VA 0x0047C044 */
 volatile int32_t g_menuGroupCount = 0;         /* VA 0x0047C048 */
 #pragma data_seg()
 
-/*
- * @original Menu_ClearItemGroups (IGN_WIN.EXE @ 0x00401850, menu.c)
- * @fidelity EXACT
- */
-__declspec(naked)
+/* @original Menu_ClearItemGroups (IGN_WIN.EXE @ 0x00401850, menu.c) */
 void Menu_ClearItemGroups(void)
 {
-    __asm {
-        push ebx
-        mov eax, dword ptr [g_menuGroupCount]
-        push esi
-        push edi
-        push ebp
-        xor esi, esi
-        cmp eax, esi
-        je clear_clear_count
-        mov eax, dword ptr [g_menuGroups]
-        cmp eax, esi
-        je clear_clear_count
-        xor edi, edi
-        mov eax, dword ptr [g_menuGroupCount]
-        cmp eax, esi
-        jle clear_free_group_list
-clear_visit_group:
-        xor ebx, ebx
-        mov eax, dword ptr [g_menuGroups]
-        mov ecx, dword ptr [eax + esi]
-        cmp dword ptr [ecx], ebx
-        jle short clear_free_coords
-        xor ebp, ebp
-clear_visit_item:
-        mov eax, dword ptr [g_menuGroups]
-        mov ecx, dword ptr [eax + esi]
-        mov edx, dword ptr [ecx + 0x14]
-        cmp dword ptr [edx + ebp], 0
-        je short clear_next_item
-        mov eax, dword ptr [g_menuGroups]
-        mov ecx, dword ptr [eax + esi]
-        mov edx, dword ptr [ecx + 0x14]
-        mov eax, dword ptr [edx + ebp]
-        push eax
-        call free
-        add esp, 4
-clear_next_item:
-        mov eax, dword ptr [g_menuGroups]
-        add ebp, 4
-        inc ebx
-        mov ecx, dword ptr [eax + esi]
-        cmp dword ptr [ecx], ebx
-        jg short clear_visit_item
-clear_free_coords:
-        mov eax, dword ptr [g_menuGroups]
-        mov ecx, dword ptr [eax + esi]
-        mov eax, dword ptr [ecx + 0xc]
-        test eax, eax
-        je short clear_free_layers
-        push eax
-        call free
-        add esp, 4
-clear_free_layers:
-        mov eax, dword ptr [g_menuGroups]
-        mov ecx, dword ptr [eax + esi]
-        mov eax, dword ptr [ecx + 0x10]
-        test eax, eax
-        je short clear_free_group
-        push eax
-        call free
-        add esp, 4
-clear_free_group:
-        mov eax, dword ptr [g_menuGroups]
-        mov eax, dword ptr [eax + esi]
-        test eax, eax
-        je short clear_next_group
-        push eax
-        call free
-        add esp, 4
-clear_next_group:
-        add esi, 4
-        inc edi
-        cmp dword ptr [g_menuGroupCount], edi
-        jg clear_visit_group
-clear_free_group_list:
-        mov eax, dword ptr [g_menuGroups]
-        push eax
-        call free
-        mov dword ptr [g_menuGroups], 0
-        add esp, 4
-clear_clear_count:
-        mov dword ptr [g_menuGroupCount], 0
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        ret
+    int32_t i, j;
+    volatile MenuItemGroup *group;
+    void *storage;
+
+    if (g_menuGroupCount && g_menuGroups) {
+        for (i = 0; i < g_menuGroupCount; ++i) {
+            group = g_menuGroups[i];
+            for (j = 0; j < group->count; ++j) {
+                group = g_menuGroups[i];
+                if (((void *volatile *)group->items)[j]) {
+                    group = g_menuGroups[i];
+                    free(((void *volatile *)group->items)[j]);
+                }
+                group = g_menuGroups[i];
+            }
+            /* The original frees the lists but leaks their pointer array. */
+            group = g_menuGroups[i];
+            storage = group->coords;
+            if (storage)
+                free(storage);
+            group = g_menuGroups[i];
+            storage = group->layers;
+            if (storage)
+                free(storage);
+            group = g_menuGroups[i];
+            if (group)
+                free((void *)group);
+        }
+        free(g_menuGroups);
+        g_menuGroups = NULL;
     }
+    g_menuGroupCount = 0;
 }
 
 /*
@@ -954,412 +894,16 @@ clear_alt_clear_count:
     }
 }
 
-typedef struct MenuGroupAddFrame {
-    int32_t layer_byte_offset;
-    int32_t scan_value; /* Polygon count first, then the current item's layer. */
-    int32_t duplicate;
-    int32_t item_index;
-    uint32_t scan_result; /* Saved size in the count pass, list cursor in the collect pass. */
-} MenuGroupAddFrame;
-
-typedef char MenuGroupAddFrameLayout[(sizeof(MenuGroupAddFrame) == 20 &&
-    offsetof(MenuGroupAddFrame, scan_result) == 16) ? 1 : -1];
-
+/* These field displacements are still used by Menu_UpdateItemGroups. */
 enum {
     MenuGroupAddSavedBytes = 4 * sizeof(uint32_t),
-    MenuGroupAddLocalBytes = sizeof(MenuGroupAddFrame),
-    MenuGroupAddLayerByteOffset = MenuGroupAddSavedBytes + offsetof(MenuGroupAddFrame, layer_byte_offset),
-    MenuGroupAddScanValue = MenuGroupAddSavedBytes + offsetof(MenuGroupAddFrame, scan_value),
-    MenuGroupAddDuplicate = MenuGroupAddSavedBytes + offsetof(MenuGroupAddFrame, duplicate),
-    MenuGroupAddItemIndex = MenuGroupAddSavedBytes + offsetof(MenuGroupAddFrame, item_index),
-    MenuGroupAddScanResult = MenuGroupAddSavedBytes + offsetof(MenuGroupAddFrame, scan_result),
-    MenuGroupAddMeshArg = MenuGroupAddSavedBytes + MenuGroupAddLocalBytes + sizeof(uint32_t),
-    MenuGroupAddFilterArg = MenuGroupAddMeshArg + sizeof(uint32_t),
-    MenuGroupAddRecordBytes = sizeof(MenuItemGroup),
     MenuGroupAddCount = offsetof(MenuItemGroup, count),
     MenuGroupAddCurrent = offsetof(MenuItemGroup, current_index),
     MenuGroupAddPrevious = offsetof(MenuItemGroup, prev_index),
     MenuGroupAddCoords = offsetof(MenuItemGroup, coords),
     MenuGroupAddLayers = offsetof(MenuItemGroup, layers),
-    MenuGroupAddItems = offsetof(MenuItemGroup, items),
-    MenuGroupAddEntryMesh = offsetof(MenuModelEntry, msh_data),
-    MenuGroupAddEntryFilter = offsetof(MenuModelEntry, filter_tag),
-    MenuGroupAddPolygonBytes = 11 * sizeof(int32_t),
-    MenuGroupAddCatalogLimit = 100000 * sizeof(void *)
+    MenuGroupAddItems = offsetof(MenuItemGroup, items)
 };
-
-/*
- * @original Menu_AddItemGroup (IGN_WIN.EXE @ 0x00401A50, menu.c)
- * @fidelity EXACT
- */
-/* Symbolic assembly preserves the original global reloads, coordinate reads
- * and five-word frame after complete-owner C trials; see the group evidence. */
-__declspec(naked)
-void Menu_AddItemGroup(const int32_t *msh_data, int32_t filter_tag)
-{
-    __asm {
-        sub esp, MenuGroupAddLocalBytes
-        mov eax, dword ptr [g_menuGroupCount]
-        push ebx
-        lea ecx, [eax*4 + 4]
-        push esi
-        push edi
-        push ebp
-        mov esi, dword ptr [g_menuGroups]
-        push ecx
-        call malloc
-        add esp, 4
-        mov ecx, dword ptr [g_menuGroupCount]
-        mov dword ptr [g_menuGroups], eax
-        xor eax, eax
-        cmp ecx, eax
-        jle short allocate_group
-        mov edx, esi
-        xor ecx, ecx
-
-copy_previous_groups:
-        mov edi, dword ptr [edx]
-        mov ebx, dword ptr [g_menuGroups]
-        add edx, 4
-        add ecx, 4
-        inc eax
-        mov dword ptr [ebx + ecx - 4], edi
-        cmp dword ptr [g_menuGroupCount], eax
-        jg short copy_previous_groups
-
-allocate_group:
-        push MenuGroupAddRecordBytes
-        call malloc
-        add esp, 4
-        mov ecx, dword ptr [g_menuGroupCount]
-        mov edx, dword ptr [g_menuGroups]
-        test esi, esi
-        mov dword ptr [edx + ecx*4], eax
-        je short allocate_item_arrays
-        push esi
-        call free
-        add esp, 4
-
-allocate_item_arrays:
-        /* Resolve the live group again after each allocation. */
-        mov esi, dword ptr [esp + MenuGroupAddMeshArg]
-        push esi
-        call Menu_CountGroupItems
-        lea edi, [eax*4]
-        add esp, 4
-        mov ebx, eax
-        nop
-        push edi
-        call malloc
-        shl ebx, 3
-        add esp, 4
-        mov ecx, dword ptr [g_menuGroupCount]
-        mov edx, dword ptr [g_menuGroups]
-        push ebx
-        mov ebp, dword ptr [edx + ecx*4]
-        mov dword ptr [ebp + MenuGroupAddItems], eax
-        call malloc
-        add esp, 4
-        mov ecx, dword ptr [g_menuGroupCount]
-        mov edx, dword ptr [g_menuGroups]
-        nop
-        push edi
-        mov ebp, dword ptr [edx + ecx*4]
-        mov dword ptr [ebp + MenuGroupAddCoords], eax
-        call malloc
-        mov edx, dword ptr [g_menuGroups]
-        add esp, 4
-        mov ecx, dword ptr [g_menuGroupCount]
-        mov ebp, dword ptr [edx + ecx*4]
-        mov dword ptr [ebp + MenuGroupAddLayers], eax
-        mov ecx, dword ptr [g_menuGroupCount]
-        mov edx, dword ptr [g_menuGroups]
-        mov ebp, dword ptr [edx + ecx*4]
-        xor ecx, ecx
-        mov dword ptr [ebp + MenuGroupAddCount], ecx
-        mov edx, dword ptr [g_menuGroupCount]
-        mov eax, dword ptr [g_menuGroups]
-        mov ebx, dword ptr [eax + edx*4]
-        mov dword ptr [ebx + MenuGroupAddCurrent], 1
-        mov ebp, dword ptr [g_menuGroupCount]
-        mov edx, dword ptr [g_menuGroups]
-        mov eax, dword ptr [edx + ebp*4]
-        mov dword ptr [eax + MenuGroupAddPrevious], ecx
-        mov ebx, dword ptr [esi + 4]
-        mov edx, dword ptr [esi]
-        mov dword ptr [esp + MenuGroupAddScanValue], ebx
-        nop
-        lea eax, [edx + edx*2 + 2]
-        xor edx, edx
-        test ebx, ebx
-        jle begin_item_scan
-        lea edi, [esi + eax*4]
-        xor esi, esi
-
-read_polygon:
-        mov eax, dword ptr [edi]
-        and eax, 0xff
-        cmp eax, 0x11
-        jl begin_item_scan
-        cmp eax, 0x14
-        je begin_item_scan
-        mov ebx, dword ptr [edi + 0x10]
-        mov eax, dword ptr [g_menuGroupCount]
-        and ebx, 0xffffc000
-        mov ebp, dword ptr [g_menuGroups]
-        mov eax, dword ptr [ebp + eax*4]
-        add ecx, 8
-        inc edx
-        mov ebp, dword ptr [eax + MenuGroupAddCoords]
-        add edi, MenuGroupAddPolygonBytes
-        add esi, 4
-        mov dword ptr [ebp + ecx - 8], ebx
-        mov ebx, dword ptr [edi + 5 * 4 - MenuGroupAddPolygonBytes]
-        mov ebp, dword ptr [g_menuGroups]
-        and ebx, 0xffffc000
-        mov eax, dword ptr [g_menuGroupCount]
-        mov eax, dword ptr [ebp + eax*4]
-        mov ebp, dword ptr [eax + MenuGroupAddCoords]
-        mov dword ptr [ebp + ecx - 4], ebx
-        mov ebx, dword ptr [edi + 10 * 4 - MenuGroupAddPolygonBytes]
-        mov ebp, dword ptr [g_menuGroups]
-        and ebx, 0xffff0000
-        mov eax, dword ptr [g_menuGroupCount]
-        mov eax, dword ptr [ebp + eax*4]
-        mov ebp, dword ptr [eax + MenuGroupAddLayers]
-        mov dword ptr [ebp + esi - 4], ebx
-        mov ebx, dword ptr [g_menuGroups]
-        mov eax, dword ptr [g_menuGroupCount]
-        mov ebp, dword ptr [ebx + eax*4]
-        inc dword ptr [ebp + MenuGroupAddCount]
-        mov eax, dword ptr [esp + MenuGroupAddScanValue]
-        cmp eax, edx
-        jg read_polygon
-
-begin_item_scan:
-        mov ecx, dword ptr [g_menuGroupCount]
-        mov eax, dword ptr [g_menuGroups]
-        xor esi, esi
-        mov edx, dword ptr [eax + ecx*4]
-        mov eax, dword ptr [edx + MenuGroupAddCount]
-        test eax, eax
-        jle return_from_group
-        mov dword ptr [esp + MenuGroupAddItemIndex], esi
-        mov dword ptr [esp + MenuGroupAddLayerByteOffset], esi
-
-count_item_triangles:
-        xor eax, eax
-        xor edi, edi
-        mov ecx, dword ptr [esp + MenuGroupAddLayerByteOffset]
-        mov dword ptr [esp + MenuGroupAddDuplicate], eax
-        cmp ecx, eax
-        jle short count_if_unique
-        mov ecx, dword ptr [g_menuGroupCount]
-        mov edx, dword ptr [g_menuGroups]
-        mov ebp, dword ptr [edx + ecx*4]
-        mov edx, dword ptr [esp + MenuGroupAddLayerByteOffset]
-        mov dword ptr [esp + MenuGroupAddScanResult], eax
-        mov ebx, dword ptr [ebp + MenuGroupAddLayers]
-        mov ecx, dword ptr [edx + ebx]
-        mov dword ptr [esp + MenuGroupAddScanValue], ecx
-
-compare_count_coordinates:
-        /* A duplicate marks the item but does not stop the scan. */
-        mov ecx, dword ptr [esp + MenuGroupAddScanValue]
-        mov edx, dword ptr [ebx]
-        cmp edx, ecx
-        jne short next_count_duplicate
-        mov ecx, dword ptr [ebp + MenuGroupAddCoords]
-        mov edx, dword ptr [esi + ecx]
-        mov eax, dword ptr [ecx + edi*8]
-        cmp eax, edx
-        jne short next_count_duplicate
-        mov edx, dword ptr [esi + ecx + 4]
-        mov eax, dword ptr [ecx + edi*8 + 4]
-        cmp eax, edx
-        jne short next_count_duplicate
-        mov dword ptr [esp + MenuGroupAddDuplicate], 1
-
-next_count_duplicate:
-        add ebx, 4
-        inc edi
-        cmp edi, dword ptr [esp + MenuGroupAddItemIndex]
-        jl short compare_count_coordinates
-        mov eax, dword ptr [esp + MenuGroupAddScanResult]
-
-count_if_unique:
-        mov ecx, dword ptr [esp + MenuGroupAddDuplicate]
-        test ecx, ecx
-        jne short allocate_triangle_list
-        xor edi, edi
-
-count_catalog_entry:
-        /* Reload the catalog and each bound in native push order. */
-        mov ecx, dword ptr [g_lisaFreeObjectSlots]
-        mov ebx, dword ptr [ecx + edi]
-        cmp ebx, -1
-        je short allocate_triangle_list
-        mov ecx, dword ptr [ebx + MenuGroupAddEntryMesh]
-        test ecx, ecx
-        je short next_count_entry
-        mov ecx, dword ptr [esp + MenuGroupAddFilterArg]
-        mov edx, dword ptr [ebx + MenuGroupAddEntryFilter]
-        cmp edx, ecx
-        jne short next_count_entry
-        mov ecx, dword ptr [g_menuGroupCount]
-        mov edx, dword ptr [g_menuGroups]
-        mov edx, dword ptr [edx + ecx*4]
-        mov ebp, dword ptr [edx + MenuGroupAddCoords]
-        add ebp, esi
-        mov ecx, dword ptr [ebp + 4]
-        add ecx, 0x4000
-        push ecx
-        mov ecx, dword ptr [ebp]
-        add ecx, 0x4000
-        push ecx
-        mov ecx, dword ptr [ebp + 4]
-        push ecx
-        mov ebp, dword ptr [ebp]
-        push ebp
-        mov ecx, dword ptr [edx + MenuGroupAddLayers]
-        mov edx, dword ptr [esp + MenuGroupAddLayerByteOffset + 16]
-        mov ebp, dword ptr [ecx + edx]
-        mov ecx, dword ptr [ebx + MenuGroupAddEntryMesh]
-        push ebp
-        push ecx
-        push eax
-        call Menu_CountMatchingTriangles
-        add esp, 0x1c
-
-next_count_entry:
-        add edi, 4
-        cmp edi, MenuGroupAddCatalogLimit
-        jl short count_catalog_entry
-
-allocate_triangle_list:
-        shr eax, 2
-        lea ecx, [eax*4 + 8]
-        push ecx
-        call malloc
-        mov edx, dword ptr [g_menuGroups]
-        add esp, 4
-        mov ecx, dword ptr [g_menuGroupCount]
-        mov ebx, dword ptr [edx + ecx*4]
-        mov edx, dword ptr [esp + MenuGroupAddLayerByteOffset]
-        mov ecx, dword ptr [ebx + MenuGroupAddItems]
-        xor edi, edi
-        mov dword ptr [ecx + edx], eax
-        mov eax, dword ptr [g_menuGroupCount]
-        mov ecx, dword ptr [g_menuGroups]
-        mov dword ptr [esp + MenuGroupAddDuplicate], edi
-        test edx, edx
-        mov ebx, dword ptr [ecx + eax*4]
-        mov eax, dword ptr [ebx + MenuGroupAddItems]
-        mov eax, dword ptr [eax + edx]
-        jle short collect_if_unique
-        mov ebp, dword ptr [ebx + MenuGroupAddLayers]
-        mov dword ptr [esp + MenuGroupAddScanResult], eax
-        mov ecx, dword ptr [edx + ebp]
-        mov dword ptr [esp + MenuGroupAddScanValue], ecx
-
-compare_collect_coordinates:
-        mov ecx, dword ptr [esp + MenuGroupAddScanValue]
-        mov edx, dword ptr [ebp]
-        cmp edx, ecx
-        jne short next_collect_duplicate
-        mov ecx, dword ptr [ebx + MenuGroupAddCoords]
-        mov edx, dword ptr [esi + ecx]
-        mov eax, dword ptr [ecx + edi*8]
-        cmp eax, edx
-        jne short next_collect_duplicate
-        mov edx, dword ptr [esi + ecx + 4]
-        mov eax, dword ptr [ecx + edi*8 + 4]
-        cmp eax, edx
-        jne short next_collect_duplicate
-        mov dword ptr [esp + MenuGroupAddDuplicate], 1
-
-next_collect_duplicate:
-        add ebp, 4
-        inc edi
-        cmp edi, dword ptr [esp + MenuGroupAddItemIndex]
-        jl short compare_collect_coordinates
-        mov eax, dword ptr [esp + MenuGroupAddScanResult]
-
-collect_if_unique:
-        mov ecx, dword ptr [esp + MenuGroupAddDuplicate]
-        test ecx, ecx
-        jne short terminate_triangle_list
-        xor edi, edi
-
-collect_catalog_entry:
-        /* The collecting pass traverses the live catalog a second time. */
-        mov ecx, dword ptr [g_lisaFreeObjectSlots]
-        mov ebx, dword ptr [ecx + edi]
-        cmp ebx, -1
-        je short terminate_triangle_list
-        mov ecx, dword ptr [ebx + MenuGroupAddEntryMesh]
-        test ecx, ecx
-        je short next_collect_entry
-        mov ecx, dword ptr [esp + MenuGroupAddFilterArg]
-        mov edx, dword ptr [ebx + MenuGroupAddEntryFilter]
-        cmp edx, ecx
-        jne short next_collect_entry
-        mov edx, dword ptr [g_menuGroupCount]
-        mov ecx, dword ptr [g_menuGroups]
-        mov edx, dword ptr [ecx + edx*4]
-        mov ebp, dword ptr [edx + MenuGroupAddCoords]
-        add ebp, esi
-        mov ecx, dword ptr [ebp + 4]
-        add ecx, 0x4000
-        push ecx
-        mov ecx, dword ptr [ebp]
-        add ecx, 0x4000
-        push ecx
-        mov ecx, dword ptr [ebp + 4]
-        push ecx
-        mov ebp, dword ptr [ebp]
-        push ebp
-        mov ecx, dword ptr [edx + MenuGroupAddLayers]
-        mov edx, dword ptr [esp + MenuGroupAddLayerByteOffset + 16]
-        mov ebp, dword ptr [ecx + edx]
-        mov ecx, dword ptr [ebx + MenuGroupAddEntryMesh]
-        push ebp
-        push ecx
-        push eax
-        call Menu_CollectMatchingTriangles
-        add esp, 0x1c
-
-next_collect_entry:
-        add edi, 4
-        cmp edi, MenuGroupAddCatalogLimit
-        jl short collect_catalog_entry
-
-terminate_triangle_list:
-        add esi, 8
-        mov ecx, dword ptr [esp + MenuGroupAddItemIndex]
-        inc ecx
-        mov dword ptr [eax], 0
-        mov eax, dword ptr [esp + MenuGroupAddLayerByteOffset]
-        mov edx, dword ptr [g_menuGroupCount]
-        add eax, 4
-        mov dword ptr [esp + MenuGroupAddItemIndex], ecx
-        mov dword ptr [esp + MenuGroupAddLayerByteOffset], eax
-        mov eax, dword ptr [g_menuGroups]
-        mov ecx, dword ptr [eax + edx*4]
-        mov edx, dword ptr [esp + MenuGroupAddItemIndex]
-        cmp dword ptr [ecx + MenuGroupAddCount], edx
-        jg count_item_triangles
-        inc dword ptr [g_menuGroupCount]
-
-return_from_group:
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, MenuGroupAddLocalBytes
-        ret
-    }
-}
 
 /* Mesh headers give the number of three-word vertices, then the number
  * of eleven-word polygons. Both fields are read even for an empty list. */
@@ -1377,6 +921,141 @@ static __inline int Menu_IsGroupPolygon(uint32_t record)
 {
     uint32_t tag = *(const volatile uint32_t *)record & 0xffu;
     return tag >= 0x11u && tag != 0x14u;
+}
+
+/* Resolve the group again after allocations and mesh reads. The original
+ * alternates which of the two globals it reads first. */
+static __inline volatile MenuItemGroup *Menu_GroupByIndex(void)
+{
+    volatile int32_t index = g_menuGroupCount;
+    return g_menuGroups[index];
+}
+
+static __inline volatile MenuItemGroup *Menu_GroupByTable(void)
+{
+    MenuItemGroup **volatile groups = g_menuGroups;
+    return groups[g_menuGroupCount];
+}
+
+/* @original Menu_AddItemGroup (IGN_WIN.EXE @ 0x00401A50, menu.c) */
+void Menu_AddItemGroup(const int32_t *msh_data, int32_t filter_tag)
+{
+    volatile uint32_t slots = (uint32_t)g_menuGroupCount + 1u;
+    MenuItemGroup **old = g_menuGroups;
+    MenuItemGroup **groups = malloc(slots * sizeof(*groups));
+    volatile int32_t size = g_menuGroupCount;
+    volatile MenuItemGroup *group;
+    MenuItemGroup *value;
+    int32_t i, j, total, pass;
+    uint32_t capacity, record;
+    void *storage;
+
+    g_menuGroups = groups;
+    for (i = 0; i < size; ++i) {
+        MenuItemGroup *volatile item = ((MenuItemGroup *volatile *)old)[i];
+        g_menuGroups[i] = item;
+        size = g_menuGroupCount;
+    }
+    value = malloc(sizeof(*value));
+    size = g_menuGroupCount;
+    g_menuGroups[size] = value;
+    if (old)
+        free(old);
+
+    capacity = (uint32_t)Menu_CountGroupItems(msh_data);
+    storage = malloc(capacity * sizeof(void *));
+    Menu_GroupByIndex()->items = storage;
+    storage = malloc(capacity * 2u * sizeof(int32_t));
+    Menu_GroupByIndex()->coords = storage;
+    storage = malloc(capacity * sizeof(int32_t));
+    Menu_GroupByTable()->layers = storage;
+    Menu_GroupByIndex()->count = 0;
+    Menu_GroupByIndex()->current_index = 1;
+    Menu_GroupByIndex()->prev_index = 0;
+
+    record = Menu_FirstGroupPolygon(msh_data, &total);
+    for (i = 0; i < total; ++i) {
+        const volatile uint32_t *poly = (const volatile uint32_t *)record;
+        volatile uint32_t component;
+        if (!Menu_IsGroupPolygon(record))
+            break;
+        component = poly[4] & 0xffffc000u;
+        ((volatile uint32_t *)Menu_GroupByIndex()->coords)[2u * i] = component;
+        component = poly[5] & 0xffffc000u;
+        ((volatile uint32_t *)Menu_GroupByTable()->coords)[2u * i + 1u] = component;
+        component = poly[10] & 0xffff0000u;
+        ((volatile uint32_t *)Menu_GroupByTable()->layers)[i] = component;
+        group = Menu_GroupByTable();
+        group->count = (int32_t)((uint32_t)group->count + 1u);
+        record += 11u * sizeof(int32_t);
+    }
+    /* An empty group stays allocated without advancing the group count. */
+    if (Menu_GroupByIndex()->count <= 0)
+        return;
+    i = 0;
+    do {
+        uint32_t result = 0;
+        /* Count the bytes first, then fill the list. Allocation can change
+         * the group, so the second pass repeats both scans. */
+        for (pass = 0; pass < 2; ++pass) {
+            int duplicate = 0;
+
+            if (pass) {
+                storage = malloc((result & ~3u) + 8u);
+                ((void *volatile *)Menu_GroupByTable()->items)[i] = storage;
+                group = Menu_GroupByIndex();
+                result = (uint32_t)((void *volatile *)group->items)[i];
+            } else if (i) {
+                group = Menu_GroupByIndex();
+            }
+            if (i) {
+                const volatile int32_t *layers = group->layers;
+                int32_t layer = layers[i];
+                for (j = 0; j < i; ++j) {
+                    if (layers[j] == layer) {
+                        const volatile int32_t *coords = group->coords;
+                        volatile int32_t x = coords[2u * i];
+                        if (coords[2u * j] == x) {
+                            volatile int32_t y = coords[2u * i + 1u];
+                            if (coords[2u * j + 1u] == y)
+                                duplicate = 1;
+                        }
+                    }
+                }
+            }
+            if (duplicate)
+                continue;
+            for (j = 0; j < 100000; ++j) {
+                const volatile MenuModelEntry *entry =
+                    ((MenuModelEntry *volatile *)g_lisaFreeObjectSlots)[j];
+                const volatile uint32_t *xy;
+                const int32_t *mesh;
+                volatile int32_t ymax, xmax, ymin, xmin, layer;
+
+                if (entry == (MenuModelEntry *)-1)
+                    break;
+                if (!entry->msh_data || entry->filter_tag != filter_tag)
+                    continue;
+                group = Menu_GroupByIndex();
+                xy = (const volatile uint32_t *)group->coords + 2u * i;
+                ymax = (int32_t)(xy[1] + 0x4000u);
+                xmax = (int32_t)(xy[0] + 0x4000u);
+                ymin = (int32_t)xy[1];
+                xmin = (int32_t)xy[0];
+                layer = ((const volatile int32_t *)group->layers)[i];
+                mesh = entry->msh_data;
+                if (pass)
+                    result = (uint32_t)Menu_CollectMatchingTriangles((const int32_t **)result,
+                        mesh, layer, xmin, ymin, xmax, ymax);
+                else
+                    result = (uint32_t)Menu_CountMatchingTriangles((int32_t)result,
+                        mesh, layer, xmin, ymin, xmax, ymax);
+            }
+        }
+        *(uint32_t *)result = 0;
+        ++i;
+    } while (i < Menu_GroupByIndex()->count);
+    g_menuGroupCount = (int32_t)((uint32_t)g_menuGroupCount + 1u);
 }
 
 /* @original Menu_CountGroupItems (IGN_WIN.EXE @ 0x00401E90, menu.c) */

@@ -1,6 +1,6 @@
 # How Windows menus select triangles
 
-The [menu item group builder](../../decomp/src/menu.c) sizes item arrays from the menu mesh. For each distinct item it looks for model triangles on the same layer and within the item's coordinate bounds. It visits the catalog once to size a list and again to populate it.
+The [menu item group builder](track-groups.md) sizes item arrays from the menu mesh. For each distinct item it looks for model triangles on the same layer and within the item's coordinate bounds. It visits the catalog once to size a list and again to populate it.
 
 ## Where the mesh scans stop
 
