@@ -1,5 +1,7 @@
 # Sprite descriptor creation: native lookup and ownership
 
+See the [production C tests for sprite constructor](../ports/sprite-creation.md) for current behavior and limits. Earlier matching results below describe historical builds.
+
 Authenticated standard IGN_WIN.EXE SHA256
 7665e4e736bfd6c90790cedbb27e2de7e98a167374eb77933533c54ef0dc8782.
 Baseline dbc7edd/run594 has755 relocation-aware matches,329 different,zero blocked.

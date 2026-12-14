@@ -1,0 +1,42 @@
+{
+  "rva": 397840,
+  "symbol": "Gfx_CreateSpriteDescriptor",
+  "owner": "decomp/src/graphics_resources.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "sprite-create-v1",
+  "scope": "Probe admitted image IDs including zero and reread the live table after choosing the index. Preserve the invalid-ID discarded read, forward descriptor copy, name and pixel ownership publications, wrapped allocation size, live width and late pixel reload. Compare entry and dispatch wrapper, selected allocation failures and redirection faults.",
+  "assumptions": [
+    "Pinned VC4.2 x86 cdecl with clear direction flag, a 64-byte descriptor and a readable first local word at entry ESP - 4",
+    "The differential runs the original allocation wrapper, string and pixel helpers with deterministic CRT malloc replies",
+    "The native wrapper exercises production dependencies and frees successful copies"
+  ],
+  "exclusions": [
+    "Other descriptor consumers, arbitrary concurrency, aliases beyond the cases and exception resumption",
+    "Fault-time scratch registers and whole-game graphics startup"
+  ],
+  "fixtures": {
+    "tests/sprite_creation/run_create.py": "9f437f3d5f37f6fdaea05a7c2a8030ff46fe77ec84f80b96f4452dcecd583ac8",
+    "tests/sprite_creation/contract.py": "48285e1257157ed3b391474959a18a3a7850a1cbf7e1643e04c72498835d18f8",
+    "tests/sprite_creation/caller.c": "485bfee3aa3ac702038dc53c9c9b05d750f72d14cd3328ddee1f1594644cfe3f",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
+  },
+  "review": {
+    "commit": "8542fba8de08e96ab5417a0190733a280333c567",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-sprites-and-growth/reviewed",
+    "result": "build/sprite-create-contract/724d284ab4f74c78bdfefeaaaa2f0da3/result.json",
+    "result_sha256": "a862fe8fc03217564dfb89532899b985444fda23944a88fe7dc386de61ca5ff2",
+    "owner_sha256": "f59bea5e8639cd662bad170787904fbdae0ff77cdc9df94acea02921168ec664",
+    "link_report_sha256": "cf5552bc0c013280d6952ef10a09397435975abd3b779dc15259a9ad5a803c3a",
+    "cases_sha256": "1af11d75703b0fdc7eb81849196e63538466f6465035be9eba385b086e8571da",
+    "cases": 26,
+    "mutation_detections": 18,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 43
+    }
+  }
+}

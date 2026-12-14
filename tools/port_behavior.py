@@ -24,6 +24,36 @@ class Contract:
 
 # A review selects a known contract. Only the registry supplies executable paths.
 CONTRACTS = {
+    'sprite-create-v1': Contract(
+        0x61210, '_Gfx_CreateSpriteDescriptor', 'tests/sprite_creation/run_create.py',
+        ('tests/sprite_creation/contract.py', 'tests/sprite_creation/caller.c',
+         'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/sprite-create-contract'), 43),
+    'sprite-pixels-v1': Contract(
+        0x612A0, '_Gfx_CopySpriteDescriptorPixels', 'tests/sprite_creation/run_pixels.py',
+        ('tests/sprite_creation/contract.py', 'tests/sprite_creation/caller.c',
+         'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/sprite-pixels-contract'), 44),
+    'gfx-string-copy-v1': Contract(
+        0x60480, '_Gfx_CopyAllocatedString', 'tests/sprite_creation/run_string.py',
+        ('tests/sprite_creation/contract.py', 'tests/sprite_creation/caller.c',
+         'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/gfx-string-copy-contract'), 42),
+    'gfx-table-growth-v1': Contract(
+        0x5F560, '_Gfx_GrowPointerTable', 'tests/table_growth/run.py',
+        ('tests/table_growth/contract.py', 'tests/table_growth/caller.c',
+         'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/gfx-table-growth-contract'), 42),
+    'name-pair-insert-v1': Contract(
+        0x63950, '_Gfx_InsertNamePair', 'tests/name_rehash/run_insert.py',
+        ('tests/name_rehash/contract.py', 'tests/name_rehash/caller.c',
+         'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/name-pair-insert-contract'), 43),
+    'name-pair-grow-v1': Contract(
+        0x639A0, '_Gfx_GrowNamePairs', 'tests/name_rehash/run_grow.py',
+        ('tests/name_rehash/contract.py', 'tests/name_rehash/caller.c',
+         'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/name-pair-grow-contract'), 42),
     'resource-squares-v1': Contract(
         0x63B70, '_Gfx_InitResourceSquares', 'tests/resource_cube/run_squares.py',
         ('tests/resource_cube/contract.py', 'tests/resource_cube/caller.c',

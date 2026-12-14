@@ -1,0 +1,41 @@
+{
+  "rva": 407968,
+  "symbol": "Gfx_GrowNamePairs",
+  "owner": "decomp/src/graphics_resources.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "name-pair-grow-v1",
+  "scope": "Publish a new table before clearing it, double live capacity and update the mask, then reinsert nonzero IDs without resetting the count. Preserve nested growth and free order. Check signed nonpositive capacity, changed control, selected faults and native insertion with real heap storage.",
+  "assumptions": [
+    "32-bit cdecl and existing two-word slots",
+    "The differential executes original insertion with deterministic malloc and free replies and routes recursive growth through the tested body"
+  ],
+  "exclusions": [
+    "Nonterminating and unbounded recursion cases, arbitrary aliases and concurrent changes, exception resumption and fault-time registers",
+    "Name deletion and whole-game registration"
+  ],
+  "fixtures": {
+    "tests/name_rehash/run_grow.py": "7700538f4176afba5c84d01a2eeb4b1c4bed2bc13bfb7ed14d6d3bf458df5eeb",
+    "tests/name_rehash/contract.py": "7e9f31c97c20aaee1f5893b6a7dd2b6b8c2a18d3713c234cc4fd7b8f2f9277f3",
+    "tests/name_rehash/caller.c": "a258a2429dc8d0ebbe60a7ad56988ca10c0589baba2ee645c32d683bb2498cb9",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
+  },
+  "review": {
+    "commit": "8542fba8de08e96ab5417a0190733a280333c567",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-sprites-and-growth/reviewed",
+    "result": "build/name-pair-grow-contract/7aaf51a833064889b4c9b02f01c27f6e/result.json",
+    "result_sha256": "98e071144ad82ad64f5b106652737cdc2eef9d0ad92ad048e048cb5a060fd717",
+    "owner_sha256": "f59bea5e8639cd662bad170787904fbdae0ff77cdc9df94acea02921168ec664",
+    "link_report_sha256": "cf5552bc0c013280d6952ef10a09397435975abd3b779dc15259a9ad5a803c3a",
+    "cases_sha256": "f990c9aa163a072e5ac1a9dfccecd0effe465888fe20e2fe2553daa6063ea6a3",
+    "cases": 7,
+    "mutation_detections": 5,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 42
+    }
+  }
+}

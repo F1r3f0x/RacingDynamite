@@ -1,0 +1,41 @@
+{
+  "rva": 394368,
+  "symbol": "Gfx_CopyAllocatedString",
+  "owner": "decomp/src/graphics_resources.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "gfx-string-copy-v1",
+  "scope": "Distinguish null and empty sources. Check incoming EAX on the null path and copied byte count otherwise. Preserve forward scan, captured count, allocation, pointer publication before live copy, overlap, changed terminator and unchecked failures. Exercise both original and native sprite creation.",
+  "assumptions": [
+    "Pinned VC4.2 x86 cdecl with the C4033 bare-return extension on null input",
+    "The original allocation wrapper calls a deterministic malloc model in the differential and the linked CRT in native tests"
+  ],
+  "exclusions": [
+    "Full address-space counter wrap, other string consumers, fault-time registers and exception resumption",
+    "Behavior of a bare return on other C compilers"
+  ],
+  "fixtures": {
+    "tests/sprite_creation/run_string.py": "82466ea76dfff03bdf04c64139d9cc4a5a8e0680b2dee96038ea7ef784cff1df",
+    "tests/sprite_creation/contract.py": "48285e1257157ed3b391474959a18a3a7850a1cbf7e1643e04c72498835d18f8",
+    "tests/sprite_creation/caller.c": "485bfee3aa3ac702038dc53c9c9b05d750f72d14cd3328ddee1f1594644cfe3f",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
+  },
+  "review": {
+    "commit": "8542fba8de08e96ab5417a0190733a280333c567",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-sprites-and-growth/reviewed",
+    "result": "build/gfx-string-copy-contract/cb2a97b4e40147d98e95d85bcd815ffa/result.json",
+    "result_sha256": "f247a208c933b0383dae0a445e457b612435b5637634499009245936d27b9a63",
+    "owner_sha256": "f59bea5e8639cd662bad170787904fbdae0ff77cdc9df94acea02921168ec664",
+    "link_report_sha256": "cf5552bc0c013280d6952ef10a09397435975abd3b779dc15259a9ad5a803c3a",
+    "cases_sha256": "9e1a99ee78839366aa9f443ef539f7fcd51ae480b49a23ead3b0a411afbddcc3",
+    "cases": 12,
+    "mutation_detections": 7,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 42
+    }
+  }
+}

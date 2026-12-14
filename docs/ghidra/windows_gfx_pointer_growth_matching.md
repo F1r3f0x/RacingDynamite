@@ -1,5 +1,7 @@
 # Complete pointer-table growth and preservation of its consumers
 
+See the [production C tests for pointer-table growth](../ports/graphics-growth.md) for current behavior and limits. Earlier matching results below describe historical builds.
+
 Authenticated standard IGN_WIN.EXE SHA256:
 7665e4e736bfd6c90790cedbb27e2de7e98a167374eb77933533c54ef0dc8782.
 Baseline17241e9/run592 has753 relocation-aware matches,331 different,zero blocked.

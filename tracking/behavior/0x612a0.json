@@ -1,0 +1,40 @@
+{
+  "rva": 397984,
+  "symbol": "Gfx_CopySpriteDescriptorPixels",
+  "owner": "decomp/src/graphics_resources.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "sprite-pixels-v1",
+  "scope": "Capture pixel pointers once, compare live signed source dimensions and advance using each stride in order. Preserve forward byte copying, partial faults and the source pointer in EAX. Cover aliased bounds and fields, negative strides, 257 columns, the original creation caller and native independent pixel storage.",
+  "assumptions": [
+    "32-bit cdecl with clear direction flag and the existing verified 24-byte pixel prefix",
+    "Memory fixtures use mapped 32-bit addresses and explicit inaccessible boundaries"
+  ],
+  "exclusions": [
+    "Sprite packing and display output, arbitrary aliases and concurrency, exception resumption and fault-time scratch registers"
+  ],
+  "fixtures": {
+    "tests/sprite_creation/run_pixels.py": "8af497c6b562bdab047a743817705a50fd4f7a4d8565804b9f3f3f2544a21f95",
+    "tests/sprite_creation/contract.py": "48285e1257157ed3b391474959a18a3a7850a1cbf7e1643e04c72498835d18f8",
+    "tests/sprite_creation/caller.c": "485bfee3aa3ac702038dc53c9c9b05d750f72d14cd3328ddee1f1594644cfe3f",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
+  },
+  "review": {
+    "commit": "8542fba8de08e96ab5417a0190733a280333c567",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-sprites-and-growth/reviewed",
+    "result": "build/sprite-pixels-contract/d5b9c594d6f041efb909e3e7ff4b5dec/result.json",
+    "result_sha256": "275a151bf6b69036c1efc6bb0914461d19f3a946b145f74ea8248d42aa3975a5",
+    "owner_sha256": "f59bea5e8639cd662bad170787904fbdae0ff77cdc9df94acea02921168ec664",
+    "link_report_sha256": "cf5552bc0c013280d6952ef10a09397435975abd3b779dc15259a9ad5a803c3a",
+    "cases_sha256": "8e0665e218b552c389121dba8fec452fac751057766ee9a7a6827722b53d75b0",
+    "cases": 16,
+    "mutation_detections": 6,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 44
+    }
+  }
+}

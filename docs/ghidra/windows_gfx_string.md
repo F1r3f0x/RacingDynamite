@@ -1,5 +1,7 @@
 # Windows allocated-string copy
 
+See the [production C tests for name allocation](../ports/sprite-creation.md) for current behavior and limits. Earlier matching results below describe historical builds.
+
 Authentic standard IGN_WIN.EXE, 915,968 bytes, SHA-256
 7665e4e736bfd6c90790cedbb27e2de7e98a167374eb77933533c54ef0dc8782.
 PE32 i386, image base VA 0x00400000. Routine VA 0x00460480 / RVA 0x60480,

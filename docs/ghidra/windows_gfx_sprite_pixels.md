@@ -1,5 +1,7 @@
 # Windows sprite descriptor pixel copying
 
+See the [production C tests for pixel copy](../ports/sprite-creation.md) for current behavior and limits. Earlier matching results below describe historical builds.
+
 Production reconstruction, 2026-10-09. This supersedes only the pixel-leaf
 analysis-only limitation in [storage analysis](windows_gfx_sprite_packing_storage.md).
 Storage RVA 0x61530 is now reconstructed and differentially validated; see

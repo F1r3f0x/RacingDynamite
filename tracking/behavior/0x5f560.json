@@ -1,0 +1,41 @@
+{
+  "rva": 390496,
+  "symbol": "Gfx_GrowPointerTable",
+  "owner": "decomp/src/graphics_resources.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "gfx-table-growth-v1",
+  "scope": "Capture the old table, request wrapped space for 1000 additional slots, publish before copying and clearing, recheck live bounds, update capacity and free the captured pointer. Check negative and zero requests, overlaps, redirection, partial faults and tracked exhaustion with an unrecorded allocation.",
+  "assumptions": [
+    "Pinned 32-bit cdecl, clear direction flag and the existing 16-byte pointer control",
+    "Deterministic malloc and free substitutes for the differential. The native tracked allocator uses the CRT heap"
+  ],
+  "exclusions": [
+    "Other table controls, arbitrary concurrent changes, exception resumption and fault-time scratch registers",
+    "Game reachability of the tracked allocator beyond its direct call to growth"
+  ],
+  "fixtures": {
+    "tests/table_growth/run.py": "90ead580fb60ac5ea03453bb2d6d01d043df0741740ed2e1d626a1e3b27cfae3",
+    "tests/table_growth/contract.py": "1f0fafc20692287b702efaa23598caaf7e1acf2a0278b214efbd60f18ec4ca78",
+    "tests/table_growth/caller.c": "6d98db6dfb554e4ee408467bdbfe1b35e94d82142a53f616f196020ac50d3cb9",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
+  },
+  "review": {
+    "commit": "8542fba8de08e96ab5417a0190733a280333c567",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-sprites-and-growth/reviewed",
+    "result": "build/gfx-table-growth-contract/00ce931be476415db50a601c42d0db79/result.json",
+    "result_sha256": "b04067a3a57b2ba48d79c041bea151927571871bb6084533ada5d8192b1471ba",
+    "owner_sha256": "f59bea5e8639cd662bad170787904fbdae0ff77cdc9df94acea02921168ec664",
+    "link_report_sha256": "cf5552bc0c013280d6952ef10a09397435975abd3b779dc15259a9ad5a803c3a",
+    "cases_sha256": "d534862f2af19460bbb9c1ebfc09eeb56e4fb307ba735f96c0d5367d74c7111d",
+    "cases": 14,
+    "mutation_detections": 9,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 42
+    }
+  }
+}

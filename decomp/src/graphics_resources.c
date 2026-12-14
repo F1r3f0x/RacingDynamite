@@ -768,147 +768,60 @@ image_invalid:
     }
 }
 
-/* Borrowed saved/caller stack view; no storage is defined by this type. */
-typedef struct GfxPointerGrowthFrame {
-    uint32_t saved_ebp, saved_edi, saved_esi, saved_ebx;
-    void *return_address;
-    GfxPointerTable *control;
-} GfxPointerGrowthFrame;
-enum {
-    GROW_WORD = sizeof(uint32_t),
-    GROW_ARGUMENT = offsetof(GfxPointerGrowthFrame, control),
-    GROW_SAVED_BYTES = offsetof(GfxPointerGrowthFrame, return_address),
-    GROW_RECORDS = offsetof(GfxPointerTable, records),
-    GROW_CAPACITY = offsetof(GfxPointerTable, capacity),
-    GROW_INCREMENT = 1000,
-    GROW_ALLOCATION_BYTES = 1000 * sizeof(uint32_t)
-};
-typedef char GfxPointerGrowthFrameLayout[(sizeof(GfxPointerGrowthFrame)==24 &&
-    sizeof(void *)==4 && sizeof(uint32_t)==4 &&
-    offsetof(GfxPointerGrowthFrame,saved_ebp)==0 &&
-    offsetof(GfxPointerGrowthFrame,saved_edi)==4 &&
-    offsetof(GfxPointerGrowthFrame,saved_esi)==8 &&
-    offsetof(GfxPointerGrowthFrame,saved_ebx)==12 &&
-    GROW_SAVED_BYTES==16 && GROW_ARGUMENT==20 &&
-    GROW_RECORDS==12 && GROW_CAPACITY==8 && GROW_WORD==4 &&
-    GROW_INCREMENT==1000 && GROW_ALLOCATION_BYTES==4000) ? 1 : -1];
+/* The line-resource lookup also uses the capacity displacement. */
+enum { GROW_CAPACITY = offsetof(GfxPointerTable, capacity) };
 
-/*
- * @original Gfx_GrowPointerTable (IGN_WIN.EXE @ 0x0045F560, inferred geputget.c)
- * @fidelity EXACT
- */
-/* Native live-load/register and fault-state exception after complete-owner C
- * forms fail; see windows_gfx_pointer_growth_matching.md. */
-__declspec(naked)
-void Gfx_GrowPointerTable(GfxPointerTable *control) {
-    __asm {
-        push ebx
-        push esi
-        mov esi, [esp+GROW_ARGUMENT-GROW_SAVED_BYTES+2*GROW_WORD]
-        push edi
-        push ebp
-        mov edi, [esi+GROW_RECORDS]
-        mov eax, [esi+GROW_CAPACITY]
-        lea ecx, [eax*GROW_WORD+GROW_ALLOCATION_BYTES]
-        push ecx
-        call malloc
-        add esp, GROW_WORD
-        xor edx, edx
-        mov [esi+GROW_RECORDS], eax
-        cmp [esi+GROW_CAPACITY], edx
-        jle grow_copied
-        mov ecx, edi
-        xor eax, eax
-grow_copy:
-        mov ebx, [ecx]
-        mov ebp, [esi+GROW_RECORDS]
-        add ecx, GROW_WORD
-        add eax, GROW_WORD
-        inc edx
-        mov [ebp+eax-GROW_WORD], ebx
-        cmp [esi+GROW_CAPACITY], edx
-        jg grow_copy
-grow_copied:
-        mov edx, [esi+GROW_CAPACITY]
-        lea eax, [edx+GROW_INCREMENT]
-        cmp eax, edx
-        jle grow_published
-        lea ecx, [edx*GROW_WORD]
-grow_clear:
-        mov eax, [esi+GROW_RECORDS]
-        add ecx, GROW_WORD
-        inc edx
-        mov dword ptr [eax+ecx-GROW_WORD], 0
-        mov eax, [esi+GROW_CAPACITY]
-        add eax, GROW_INCREMENT
-        cmp eax, edx
-        jg grow_clear
-grow_published:
-        add dword ptr [esi+GROW_CAPACITY], GROW_INCREMENT
-        push edi
-        call free
-        add esp, GROW_WORD
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        ret
+/* @original Gfx_GrowPointerTable (IGN_WIN.EXE @ 0x0045F560, inferred geputget.c) */
+void Gfx_GrowPointerTable(GfxPointerTable *control)
+{
+    enum { INCREMENT = 1000 };
+    volatile GfxPointerTable *table = control;
+    uint32_t *old = table->records;
+    uint32_t capacity = (uint32_t)table->capacity;
+    uint32_t index;
+
+    /* Publish first, even if malloc fails. Both loop bounds can then change. */
+    table->records = (uint32_t *)malloc((capacity + INCREMENT) * sizeof(uint32_t));
+    for (index = 0; (int32_t)index < table->capacity; ++index) {
+        volatile uint32_t value = ((const volatile uint32_t *)old)[index];
+        ((volatile uint32_t *)table->records)[index] = value;
     }
+
+    capacity = (uint32_t)table->capacity;
+    index = capacity;
+    while ((int32_t)index < (int32_t)(capacity + INCREMENT)) {
+        uintptr_t slot = (uintptr_t)table->records + index * sizeof(uint32_t);
+        *(volatile uint32_t *)slot = 0;
+        ++index;
+        capacity = (uint32_t)table->capacity;
+    }
+    table->capacity = (int32_t)((uint32_t)table->capacity + INCREMENT);
+    free(old);
 }
 
-/*
- * @original Gfx_CopyAllocatedString (IGN_WIN.EXE @ 0x00460480, inferred geputget.c)
- * @fidelity EXACT
- */
-/* Observed nonnull EAX count; historical return type unknown. Null input
- * deliberately uses VC4.2 bare return (C4033): callers discard its C result,
- * and native EAX remains the incoming value. Do not invent a null result. */
-/* Preserve its complete established72-byte body across growth-owner context;
- * see windows_gfx_pointer_growth_matching.md. No new allocation policy. */
-__declspec(naked)
+/* @original Gfx_CopyAllocatedString (IGN_WIN.EXE @ 0x00460480, inferred geputget.c) */
 uint32_t Gfx_CopyAllocatedString(const char *source, char **destination)
 {
-    __asm {
-        push esi
-        push edi
-        xor esi, esi
-        mov edi, [esp+12]
-        cmp edi, esi
-        jne grow_string_nonnull
-        mov ecx, [esp+16]
-        pop edi
-        mov [ecx], esi
-        pop esi
-        ret
-grow_string_nonnull:
-        cmp byte ptr [edi], 0
-        je grow_string_allocate
-grow_string_count:
-        inc esi
-        cmp byte ptr [edi+esi], 0
-        jne grow_string_count
-grow_string_allocate:
-        inc esi
-        push esi
-        call Gfx_AllocBytes
-        mov ecx, [esp+20]
-        add esp, 4
-        mov edx, eax
-        mov [ecx], eax
-        xor eax, eax
-        test esi, esi
-        jle grow_string_done
-grow_string_copy:
-        mov cl, [edi+eax]
-        inc eax
-        cmp eax, esi
-        mov [eax+edx-1], cl
-        jl grow_string_copy
-grow_string_done:
-        pop edi
-        pop esi
-        ret
+    const volatile char *text = source;
+    uint32_t length = 0;
+    uint32_t i;
+    char *copy;
+
+    if (!source) {
+        *destination = 0;
+        /* VC4.2 leaves incoming EAX intact on this bare return. */
+        return;
     }
+
+    while (text[length])
+        ++length;
+    ++length;
+    copy = (char *)Gfx_AllocBytes(length);
+    /* Publishing the pointer can overwrite bytes we are about to copy. */
+    *(char *volatile *)destination = copy;
+    for (i = 0; (int32_t)i < (int32_t)length; ++i)
+        ((volatile char *)copy)[i] = text[i];
+    return i;
 }
 
 /*
@@ -1113,65 +1026,25 @@ release_done:
     }
 }
 
-typedef struct GfxPixelCopyFrame {
-    uint32_t saved_ebp, saved_edi, saved_esi, saved_ebx, return_address;
-    const GfxSpriteDescriptor *source;
-    const GfxSpriteDescriptor *destination;
-} GfxPixelCopyFrame;
-enum { GFX_PIXEL_SOURCE = offsetof(GfxPixelCopyFrame, source) - 16,
-       GFX_PIXEL_DEST_AFTER_EBX = offsetof(GfxPixelCopyFrame, destination) - 12 };
-typedef char Gfx_PixelCopyFrameLayout[(sizeof(GfxPixelCopyFrame)==28 &&
-    offsetof(GfxPixelCopyFrame,saved_ebp)==0 && offsetof(GfxPixelCopyFrame,saved_edi)==4 &&
-    offsetof(GfxPixelCopyFrame,saved_esi)==8 && offsetof(GfxPixelCopyFrame,saved_ebx)==12 &&
-    offsetof(GfxPixelCopyFrame,return_address)==16 && offsetof(GfxPixelCopyFrame,source)==20 &&
-    offsetof(GfxPixelCopyFrame,destination)==24 && sizeof(void *)==4) ? 1 : -1];
-
-/*
- * @original Gfx_CopySpriteDescriptorPixels (IGN_WIN.EXE @ 0x004612A0, geputget.c)
- * @fidelity EXACT
- */
-
-/* Native cached-row/register and fault-state exception after complete-unit C
- * trials; the asserted frame supplies both original argument displacements.
- * See windows_gfx_pixel_frame_matching.md. */
-__declspec(naked)
+/* @original Gfx_CopySpriteDescriptorPixels (IGN_WIN.EXE @ 0x004612A0, geputget.c) */
 const GfxSpriteDescriptor *Gfx_CopySpriteDescriptorPixels(
-    const GfxSpriteDescriptor *source, const GfxSpriteDescriptor *destination) {
-    __asm {
-        mov eax, [esp+GFX_PIXEL_SOURCE]
-        push ebx
-        mov ecx, [esp+GFX_PIXEL_DEST_AFTER_EBX]
-        push esi
-        push edi
-        xor esi, esi
-        push ebp
-        mov edi, [eax+16]
-        mov ebp, [ecx+16]
-        cmp [eax+8], esi
-        jle pixels_done
-pixels_row:
-        xor edx, edx
-        cmp [eax+4], edx
-        jle pixels_advance
-pixels_column:
-        mov bl, [edx+edi]
-        mov [edx+ebp], bl
-        inc edx
-        cmp [eax+4], edx
-        jg pixels_column
-pixels_advance:
-        add edi, [eax+20]
-        add ebp, [ecx+20]
-        inc esi
-        cmp [eax+8], esi
-        jg pixels_row
-pixels_done:
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        ret
+    const GfxSpriteDescriptor *source, const GfxSpriteDescriptor *destination)
+{
+    const volatile GfxSpritePixelView *src = (const volatile GfxSpritePixelView *)source;
+    const volatile GfxSpritePixelView *dst = (const volatile GfxSpritePixelView *)destination;
+    uint32_t from = src->pixels;
+    uint32_t to = dst->pixels;
+    int32_t row, column;
+
+    /* Only the initial pixel addresses are cached. A write can change the
+     * dimensions or strides of an overlapping descriptor during the copy. */
+    for (row = 0; row < src->height; ++row) {
+        for (column = 0; column < src->width; ++column)
+            *(volatile uint8_t *)(to + column) = *(const volatile uint8_t *)(from + column);
+        from += src->stride;
+        to += dst->stride;
     }
+    return source;
 }
 
 /*
@@ -1350,98 +1223,40 @@ pack_done:
 }
 
 
-/* Native saved/local/caller frame; this type allocates no runtime storage. */
-typedef struct GfxSpriteCreationFrame {
-    uint32_t saved_ebp, saved_edi, saved_esi, saved_ebx;
-    const GfxSpriteDescriptor *discarded_source;
-    void *return_address;
-    GfxSpriteDescriptor *descriptor;
-    int32_t image_id;
-} GfxSpriteCreationFrame;
-enum {
-    CREATE_LOCAL_BYTES = sizeof(((GfxSpriteCreationFrame *)0)->discarded_source),
-    CREATE_SAVED_BYTES = offsetof(GfxSpriteCreationFrame, discarded_source),
-    CREATE_DISCARDED = offsetof(GfxSpriteCreationFrame, discarded_source),
-    CREATE_DESCRIPTOR = offsetof(GfxSpriteCreationFrame, descriptor),
-    CREATE_ID = offsetof(GfxSpriteCreationFrame, image_id),
-    CREATE_WORDS = sizeof(GfxSpriteDescriptor) / sizeof(uint32_t)
-};
-typedef char GfxSpriteCreationFrameLayout[(sizeof(GfxSpriteCreationFrame)==32 &&
-    sizeof(void *)==4 && sizeof(int)==4 && sizeof(uint32_t)==4 &&
-    offsetof(GfxSpriteCreationFrame,saved_ebp)==0 &&
-    offsetof(GfxSpriteCreationFrame,saved_edi)==4 &&
-    offsetof(GfxSpriteCreationFrame,saved_esi)==8 &&
-    offsetof(GfxSpriteCreationFrame,saved_ebx)==12 &&
-    CREATE_LOCAL_BYTES==4 && CREATE_SAVED_BYTES==16 && CREATE_DISCARDED==16 &&
-    offsetof(GfxSpriteCreationFrame,return_address)==20 &&
-    CREATE_DESCRIPTOR==24 && CREATE_ID==28 && CREATE_WORDS==16) ? 1 : -1];
-/* @original Gfx_CreateSpriteDescriptor (IGN_WIN.EXE @ 0x00461210, geputget.c)
- * @fidelity EXACT
- * Native lookup/REP/frame and fault-state exception: windows_gfx_sprite_creation_matching.md.
- * Preserve the slot-zero rereads and the uninitialized discarded local read. */
-__declspec(naked)
+/* @original Gfx_CreateSpriteDescriptor (IGN_WIN.EXE @ 0x00461210, geputget.c) */
 void Gfx_CreateSpriteDescriptor(GfxSpriteDescriptor *descriptor, int image_id)
 {
-    __asm {
-        mov ecx, [esp+CREATE_ID-CREATE_SAVED_BYTES-CREATE_LOCAL_BYTES]
-        sub esp, CREATE_LOCAL_BYTES
-        test ecx, ecx
-        push ebx
-        push esi
-        push edi
-        push ebp
-        jl sprite_create_invalid
-        cmp ecx, dword ptr [g_nativeImageControl+8]
-        jge sprite_create_invalid
-        mov eax, [g_nativeImageControl+12]
-        cmp dword ptr [eax+ecx*4], 0
-        jne sprite_create_reload
-        xor ecx, ecx
-sprite_create_reload:
-        mov eax, [g_nativeImageControl+12]
-        mov ebp, [eax+ecx*4]
-        jmp sprite_create_selected
-sprite_create_invalid:
-        xor ecx, ecx
-        mov ebp, [esp+CREATE_DISCARDED]
-sprite_create_selected:
-        test ecx, ecx
-        jne sprite_create_copy
-        mov ebp, offset g_nativeSpriteDefault
-sprite_create_copy:
-        mov ebx, [esp+CREATE_DESCRIPTOR]
-        mov esi, ebp
-        mov edi, ebx
-        mov ecx, CREATE_WORDS
-        rep movsd
-        push ebx
-        mov eax, [ebp]
-        push eax
-        call Gfx_CopyAllocatedString
-        add esp, 8
-        mov eax, [ebx]
-        mov [ebx+24], eax
-        mov eax, [ebx+8]
-        imul eax, dword ptr [ebx+4]
-        push eax
-        call Gfx_AllocBytes
-        add esp, 4
-        mov ecx, [ebx+4]
-        mov [ebx+16], eax
-        mov [ebx+20], ecx
-        push ebx
-        push ebp
-        call Gfx_CopySpriteDescriptorPixels
-        add esp, 8
-        mov ecx, [ebx+16]
-        mov [ebx+28], ecx
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, CREATE_LOCAL_BYTES
-        ret
+    const volatile GfxSpriteDescriptor *source;
+    volatile uint32_t *out = descriptor->words;
+    volatile uint32_t height;
+    uint32_t pixels, stride;
+    int i;
+
+    if (image_id < 0 || image_id >= g_nativeImageCapacity) {
+        /* The invalid path reads and discards the original first local word. */
+        source = *(const GfxSpriteDescriptor *volatile *)((uintptr_t)&descriptor - 8u);
+        image_id = 0;
+    } else {
+        /* Even slot zero is probed. A miss still reloads the table and slot. */
+        if (!g_nativeImageRecords[image_id])
+            image_id = 0;
+        source = g_nativeImageRecords[image_id];
     }
+    if (!image_id)
+        source = &g_nativeSpriteDefault;
+
+    for (i = 0; i < 16; ++i)
+        out[i] = source->words[i];
+    Gfx_CopyAllocatedString((const char *)source->words[0], (char **)descriptor);
+    out[6] = out[0];
+
+    height = out[2];
+    pixels = (uint32_t)Gfx_AllocBytes(height * out[1]);
+    stride = out[1];
+    out[4] = pixels;
+    out[5] = stride;
+    Gfx_CopySpriteDescriptorPixels((const GfxSpriteDescriptor *)source, descriptor);
+    out[7] = out[4];
 }
 
 /*
@@ -1747,116 +1562,55 @@ void Gfx_GrowNamePairs(GfxPairStorageControl *control);
 void Gfx_ShrinkNamePairs(GfxPairStorageControl *control);
 
 /* @original Gfx_InsertNamePair (IGN_WIN.EXE @ 0x00463950, original source unknown) */
-/* Native captured-mask/probe/publication schedule; see windows_named_resource_registration.md. */
-__declspec(naked)
 void Gfx_InsertNamePair(uint32_t key, int32_t id, GfxPairStorageControl *control)
 {
-    __asm {
-        mov edx, [esp+12]
-        push ebx
-        mov ecx, [esp+8]
-        push esi
-        push edi
-        mov esi, [edx+8]
-        mov edi, ecx
-        mov eax, [edx+12]
-        and edi, esi
-        cmp dword ptr [eax+edi*8+4], 0
-        je pair_insert
-        xor ebx, ebx
-    pair_insert_probe:
-        inc edi
-        and edi, esi
-        cmp [eax+edi*8+4], ebx
-        jne pair_insert_probe
-    pair_insert:
-        mov [eax+edi*8], ecx
-        mov ecx, [edx+12]
-        mov eax, [esp+20]
-        mov [ecx+edi*8+4], eax
-        mov eax, [edx+4]
-        inc eax
-        mov [edx+4], eax
-        add eax, eax
-        cmp eax, [edx]
-        jle pair_insert_exit
-        push edx
-        call Gfx_GrowNamePairs
-        add esp, 4
-    pair_insert_exit:
-        pop edi
-        pop esi
-        pop ebx
-        ret
-    }
+    volatile GfxPairStorageControl *table = control;
+    uint32_t mask = table->limit;
+    volatile uint32_t *pairs = table->storage;
+    uint32_t index = key & mask;
+    uint32_t count;
+
+    /* Only the ID determines occupancy. A duplicate key takes another slot. */
+    while (pairs[index * 2u + 1u])
+        index = (index + 1u) & mask;
+    pairs[index * 2u] = key;
+    pairs = table->storage;
+    pairs[index * 2u + 1u] = (uint32_t)id;
+
+    count = table->opaque_prefix[1] + 1u;
+    table->opaque_prefix[1] = count;
+    if ((int32_t)(count * 2u) > (int32_t)table->opaque_prefix[0])
+        Gfx_GrowNamePairs(control);
 }
 
 /* @original Gfx_GrowNamePairs (IGN_WIN.EXE @ 0x004639A0, original source unknown) */
-/* Native allocation/clear/rehash schedule; see windows_named_resource_registration.md. */
-__declspec(naked)
 void Gfx_GrowNamePairs(GfxPairStorageControl *control)
 {
-    __asm {
-        push ebx
-        push esi
-        push edi
-        push ebp
-        mov ebp, [esp+20]
-        mov esi, [ebp+12]
-        mov edi, [ebp]
-        mov eax, edi
-        mov ebx, edi
-        shl eax, 4
-        push eax
-        call malloc
-        add esp, 4
-        mov ecx, eax
-        mov [ebp+12], eax
-        test edi, edi
-        jle pair_grow_publish
-        mov eax, ebx
-        xor edx, edx
-    pair_grow_clear:
-        mov [ecx], edx
-        add ecx, 16
-        dec eax
-        mov [ecx-12], edx
-        mov [ecx-8], edx
-        mov [ecx-4], edx
-        jne pair_grow_clear
-    pair_grow_publish:
-        shl dword ptr [ebp], 1
-        mov eax, [ebp+8]
-        add eax, eax
-        inc eax
-        test edi, edi
-        mov [ebp+8], eax
-        jle pair_grow_release
-        lea edi, [esi+4]
-    pair_grow_rehash:
-        mov eax, [edi]
-        test eax, eax
-        je pair_grow_next
-        push ebp
-        push eax
-        mov eax, [edi-4]
-        push eax
-        call Gfx_InsertNamePair
-        add esp, 12
-    pair_grow_next:
-        add edi, 8
-        dec ebx
-        jne pair_grow_rehash
-    pair_grow_release:
-        push esi
-        call free
-        add esp, 4
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        ret
+    volatile GfxPairStorageControl *table = control;
+    uint32_t *old = table->storage;
+    uint32_t capacity = table->opaque_prefix[0];
+    volatile uint32_t *output = (uint32_t *)malloc(capacity * 16u);
+    const volatile uint32_t *entry = old;
+    int32_t i;
+
+    table->storage = (uint32_t *)output;
+    for (i = 0; i < (int32_t)capacity; ++i) {
+        output[0] = 0;
+        output[1] = 0;
+        output[2] = 0;
+        output[3] = 0;
+        output += 4;
     }
+    table->opaque_prefix[0] *= 2u;
+    table->limit = table->limit * 2u + 1u;
+
+    /* Reinsertions increment the existing count and can cause nested growth. */
+    for (i = 0; i < (int32_t)capacity; ++i, entry += 2) {
+        uint32_t id = entry[1];
+        if (id)
+            Gfx_InsertNamePair(entry[0], (int32_t)id, control);
+    }
+    free(old);
 }
 
 /* @original Gfx_ShrinkNamePairs (IGN_WIN.EXE @ 0x00463A20, original source unknown) */

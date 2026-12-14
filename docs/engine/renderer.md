@@ -24,6 +24,10 @@ The resource color cube uses its own mirrored square table. A centered table byp
 
 Copying a live sprite clears two ownership words after the forward copy. A default copy retains both. Name lookup publishes the index before reloading the ID. [Sprite and lookup observations](../ports/resource-lookup.md)
 
+Creating a sprite allocates its own name and pixels. Copying the pixels uses cached row addresses and live source dimensions. [Constructor, string and pixel fixtures](../ports/sprite-creation.md)
+
+Graphics pointer tables grow by 1,000 entries. Name tables double and count reinsertions, which can trigger nested growth. [Original and native growth cases](../ports/graphics-growth.md)
+
 The sections below describe the broader engine from earlier reconstruction work.
 
 ## 1. Overview

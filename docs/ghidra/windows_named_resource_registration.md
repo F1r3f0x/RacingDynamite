@@ -1,5 +1,7 @@
 # Named resource registration and name-pair index
 
+See the [production C tests for name insertion and rehash](../ports/graphics-growth.md) for current behavior and limits. Earlier matching results below describe historical builds.
+
 Baseline `4154e52` has 465 relocation-aware matches, 473 different functions,
 one blocker and 939 reconstructed functions in 99 complete translation units.
 This batch stays in the existing `graphics_resources.c` owner. The authenticated
