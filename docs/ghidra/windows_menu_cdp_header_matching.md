@@ -1,5 +1,11 @@
 # Menu CDP header parser
 
+The [current Windows CDP review](../formats/cdp.md) covers the C header
+parser, public wrapper and decoder. The register interface and compiler
+constraints described below refer to the original and archived builds.
+
+## Historical matching evidence
+
 Authenticated standard Windows IGN_WIN.EXE SHA256:
 7665e4e736bfd6c90790cedbb27e2de7e98a167374eb77933533c54ef0dc8782.
 Baseline884525e:782 relocation-aware matches,304 different,zero blocked and44

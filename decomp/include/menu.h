@@ -441,21 +441,11 @@ int32_t Menu_ParseModelChunkLi03(const void *chunk, const uint32_t *table_a, con
 int32_t Menu_LoadModelChunks(const void *chunk_stream, const uint32_t *lookup_table, const uint32_t *sprite_list);
 #define sub_0040FFE0 Menu_LoadModelChunks
 
-#if defined(__GNUC__) && !defined(__clang__)
-#define MENU_CDP_ABI __attribute__((regparm(1), no_caller_saved_registers, target("general-regs-only")))
-#elif defined(__clang__)
-#define MENU_CDP_ABI __attribute__((regparm(1)))
-#else
-#define MENU_CDP_ABI
-#endif
-/* Pinned VC42 implementation: EAX stream input, EAX result, six other GPRs
- * preserved. The prototype retains the stream type for address metadata; invoke
- * through Menu_CdpDecodeFrame or an explicit register-call assembly boundary. */
+/* The decoder and its sole wrapper now use a private C call.
+ * The metadata producer still needs the code address for the table. */
 extern volatile MenuCdpStream * volatile g_menuCdpDecodeStream; /* VA 0x00499F95 */
 #if defined(MENU_CDP_ADDRESS_VIEW)
-extern const uint8_t Cdp_DecompressRLE[]; /* metadata-only code address, no storage */
-#elif defined(__GNUC__) || defined(__clang__)
-int32_t Cdp_DecompressRLE(MenuCdpStream *cdp) MENU_CDP_ABI;
+extern const uint8_t Cdp_DecompressRLE[];
 #else
 int32_t Cdp_DecompressRLE(MenuCdpStream *cdp);
 #endif

@@ -65,6 +65,15 @@ cases run separately from staged qualification.
 python ../run-build-scratch.py -- uv run --frozen python tests/hud_text/check_font.py /path/to/IGNITION.FNT /path/to/build.json
 ```
 
+To compare all six [CDP intro clips](docs/formats/cdp.md) against the
+qualified local build, provide the authenticated GOG data track. This
+optional check emulates the two Windows decoders and compares indexed
+pixels and stream state separately from the staged tests.
+
+```sh
+python ../run-build-scratch.py -- uv run --frozen python tests/menu_cdp/check_clips.py /path/to/game.gog
+```
+
 [Windows gameplay smoke tests](docs/game_smoke.md) exercise the original and
 qualified game in a private Wine session. They record startup, menu, loading,
 non-demo race and return transitions separately. Use `--through race --start-race` to

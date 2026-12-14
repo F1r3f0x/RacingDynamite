@@ -707,85 +707,27 @@ step_next:
     }
 }
 
-/*
- * @original Color_BlendPalette (IGN_WIN.EXE @ 0x004464F0, color.c)
- * @fidelity EXACT
- */
-/* Borrowed palette-blend saves/arguments, with no private local allocation. */
-typedef struct ColorPaletteBlendFrame {
-    uint32_t saved_ebp, saved_edi, saved_esi, saved_ebx;
-    void *return_address;
-    const uint8_t *source, *target;
-    uint8_t *destination;
-    int32_t factor;
-} ColorPaletteBlendFrame;
-enum {
-    PALBLEND_SOURCE = offsetof(ColorPaletteBlendFrame, source),
-    PALBLEND_TARGET = offsetof(ColorPaletteBlendFrame, target),
-    PALBLEND_DESTINATION = offsetof(ColorPaletteBlendFrame, destination),
-    PALBLEND_FACTOR = offsetof(ColorPaletteBlendFrame, factor)
-};
-typedef char ColorPaletteBlendFrameLayout[(sizeof(ColorPaletteBlendFrame) == 36 &&
-    sizeof(void *) == 4 && sizeof(int32_t) == 4 &&
-    offsetof(ColorPaletteBlendFrame, saved_ebp) == 0 && offsetof(ColorPaletteBlendFrame, saved_edi) == 4 &&
-    offsetof(ColorPaletteBlendFrame, saved_esi) == 8 && offsetof(ColorPaletteBlendFrame, saved_ebx) == 12 &&
-    offsetof(ColorPaletteBlendFrame, return_address) == 16 && PALBLEND_SOURCE == 20 &&
-    PALBLEND_TARGET == 24 && PALBLEND_DESTINATION == 28 && PALBLEND_FACTOR == 32) ? 1 : -1];
+/* @original Color_BlendPalette (IGN_WIN.EXE @ 0x004464F0, color.c) */
+void Color_BlendPalette(const uint8_t *src, const uint8_t *target, uint8_t *dst, int32_t factor)
+{
+    const volatile uint8_t *from = src, *to = target;
+    volatile uint8_t *out = dst;
+    int i;
 
-/* Native register/access and partial-fault exception; see
- * windows_color_small_leaves_matching.md. Keep the cached factor, source reread,
- * original copy-path NOP and pre-store count/flags for each path. */
-__declspec(naked)
-void Color_BlendPalette(const uint8_t *src, const uint8_t *target, uint8_t *dst, int32_t factor) {
-    __asm {
-        push ebx
-        push esi
-        push edi
-        push ebp
-        mov ebp, [esp + PALBLEND_FACTOR]
-        cmp ebp, 256
-        jl palette_blend_interpolate
-        xor eax, eax
-        mov edi, [esp + PALBLEND_TARGET]
-        mov ebx, [esp + PALBLEND_DESTINATION]
-palette_blend_copy:
-        mov cl, [edi + eax]
-        inc eax
-        cmp eax, 768
-        nop                         /* authenticated original copy-path instruction */
-        mov [ebx + eax - 1], cl
-        jl palette_blend_copy
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        ret
-palette_blend_interpolate:
-        xor ecx, ecx
-        mov esi, [esp + PALBLEND_SOURCE]
-        mov edi, [esp + PALBLEND_TARGET]
-        mov ebx, [esp + PALBLEND_DESTINATION]
-palette_blend_component:
-        xor eax, eax
-        xor edx, edx
-        mov al, [edi + ecx]
-        mov dl, [esi + ecx]
-        sub eax, edx
-        inc ecx
-        imul eax, ebp
-        cdq
-        and edx, 255
-        add eax, edx
-        mov dl, [esi + ecx - 1]
-        add dl, ah
-        cmp ecx, 768
-        mov [ebx + ecx - 1], dl
-        jl palette_blend_component
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        ret
+    if (factor >= 256) {
+        for (i = 0; i < 768; ++i)
+            out[i] = to[i];
+        return;
+    }
+
+    for (i = 0; i < 768; ++i) {
+        int32_t delta = to[i];
+        int32_t product;
+        delta -= from[i];
+        /* Use the signed low product and truncate toward zero. The
+         * source is sampled again after computing the change. */
+        product = (int32_t)((uint32_t)delta * (uint32_t)factor);
+        out[i] = (uint8_t)(from[i] + product / 256);
     }
 }
 

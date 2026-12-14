@@ -30,6 +30,26 @@ class Contract:
 
 # A review selects a known contract. Only the registry supplies executable paths.
 CONTRACTS = {
+    'menu-cdp-blend-v1': Contract(
+        0x464F0, '_Color_BlendPalette', 'tests/menu_cdp/run_blend.py',
+        ('tests/menu_cdp/blend.py', 'tests/menu_cdp/palette.c',
+         'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/menu-cdp-blend-contract'), 41),
+    'menu-cdp-open-v1': Contract(
+        0x12580, '_Menu_CdpOpenFile', 'tests/menu_cdp/run_open.py',
+        ('tests/menu_cdp/contract.py', 'tests/menu_cdp/caller.c',
+         'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/menu-cdp-open-contract'), 43),
+    'menu-cdp-frame-v1': Contract(
+        0x12610, '_Menu_CdpDecodeFrame', 'tests/menu_cdp/run_frame.py',
+        ('tests/menu_cdp/contract.py', 'tests/menu_cdp/caller.c',
+         'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/menu-cdp-frame-contract'), 41),
+    'menu-cdp-rle-v1': Contract(
+        0x99ABC, '_Cdp_DecompressRLE', 'tests/menu_cdp/run_rle.py',
+        ('tests/menu_cdp/contract.py', 'tests/menu_cdp/caller.c',
+         'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/menu-cdp-rle-contract'), 42),
     'audio-mix-buffer-v1': Contract(
         0x65DD0, '_Audio_MixVoiceIntoBuffer', 'tests/audio_voice/run_buffer.py',
         ('tests/audio_voice/contract.py', 'tests/audio_mixer/caller.c',

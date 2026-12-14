@@ -1,0 +1,40 @@
+{
+  "rva": 287984,
+  "symbol": "Color_BlendPalette",
+  "owner": "decomp/src/color.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "menu-cdp-blend-v1",
+  "scope": "Compare forward copies, signed interpolation and byte truncation, aliased and changing sources, wrapped products and selected fault prefixes. Observe the real menu tick submitting all 768 bytes for a factor of 128. Halve the divisor for the negative control.",
+  "assumptions": [
+    "Pinned VC4.2 x86 cdecl with 32-bit little-endian pointers and clear direction flag.",
+    "The palette format has three byte components per entry. A negative delta skips input processing and a test palette callback ends the native run."
+  ],
+  "exclusions": [
+    "Menu work after the first palette submission, private stack aliases, exception recovery, arbitrary concurrent changes and visible colors on a device."
+  ],
+  "fixtures": {
+    "tests/menu_cdp/run_blend.py": "71add0fe061f9319b2a935a40797e5b7a2c816a5188a9005e178c5cdbb84aa8a",
+    "tests/menu_cdp/blend.py": "561fff96ee486503107ff37980ca5917a84b5031e0fe8aefa3dcf3d7c075a557",
+    "tests/menu_cdp/palette.c": "e68df66bfd11ff14ea6f7e5c1bcb384eb58556cc74ce95ec5282b539ff1fec20",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
+  },
+  "review": {
+    "commit": "d8bc6a9790a71e0b5c2c7912ae4a956295cdf46c",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-menu-cdp/reviewed",
+    "result": "build/menu-cdp-blend-contract/bbdcb521958346c4b8e0b6d8c4de2746/result.json",
+    "result_sha256": "b6771f34c001fdd791ccec1bbf636b9d63503103317091b347e2fb40cc293391",
+    "owner_sha256": "7d41094e442b774bcbdbfb7fc9f8d2557262f05dc853559efe94999eca268039",
+    "link_report_sha256": "54929bb6301dc00de8633b5470d893b9a6b17d777c624a9358de8fa68ccf5f58",
+    "cases_sha256": "4fbabf2edfed20fdafc1089d0ca58037edd1f6fa48ea169b99327c3d9e271518",
+    "cases": 48,
+    "mutation_detections": 23,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 41
+    }
+  }
+}

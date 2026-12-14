@@ -3931,62 +3931,33 @@ int32_t Menu_Div16(int32_t num, int32_t denom)
     return (int32_t)(negative ? 0u - magnitude : magnitude);
 }
 
-/*
- * @original Menu_CdpOpenFile (IGN_WIN.EXE @ 0x00412580, menu.c)
- * @fidelity EXACT
- */
-__declspec(naked)
-int32_t Menu_CdpOpenFile(MenuCdpStream *cdp) {
-    const uint8_t *file_data;
-    __asm {
-        mov edx, dword ptr [esp+4]
-        push ebx
-        push esi
-        mov esi, dword ptr [edx]
-        mov dword ptr [edx+22], 0
-        mov cl, byte ptr [esi+1]
-        mov bl, byte ptr [esi+2]
-        mov al, byte ptr [esi+3]
-        cmp byte ptr [esi], 'C'
-        jne short cdp_bad_signature
-        cmp cl, 'D'
-        jne short cdp_bad_signature
-        cmp bl, 'P'
-        jne short cdp_bad_signature
-        test al, al
-        jne short cdp_bad_signature
-        cmp word ptr [esi+4], 100
-        je short cdp_header_valid
-        xor eax, eax
-        pop esi
-        pop ebx
-        ret
-cdp_header_valid:
-        lea eax, [esi+16]
-        mov dword ptr [edx+16], eax
-        lea eax, [esi+784]
-        mov dword ptr [edx+26], eax
-        mov dword ptr [edx+30], eax
-        mov cx, word ptr [esi+6]
-        mov word ptr [edx+8], cx
-        mov bx, word ptr [esi+8]
-        mov word ptr [edx+10], bx
-        mov ax, word ptr [esi+10]
-        mov word ptr [edx+12], ax
-        mov eax, 1
-        mov cx, word ptr [esi+12]
-        pop esi
-        mov word ptr [edx+14], cx
-        pop ebx
-        mov dword ptr [edx+22], 1
-        mov word ptr [edx+20], 0
-        ret
-cdp_bad_signature:
-        xor eax, eax
-        pop esi
-        pop ebx
-        ret
-    }
+/* @original Menu_CdpOpenFile (IGN_WIN.EXE @ 0x00412580, menu.c) */
+int32_t Menu_CdpOpenFile(MenuCdpStream *cdp)
+{
+    volatile MenuCdpStream *stream = cdp;
+    const volatile uint8_t *file = stream->file_data;
+    volatile uint8_t second, third, fourth;
+
+    /* The signature is prefetched in this order even on a short file. */
+    stream->is_open = 0;
+    second = file[1];
+    third = file[2];
+    fourth = file[3];
+    if (file[0] != 'C' || second != 'D' || third != 'P' || fourth != 0)
+        return 0;
+    if (*(const volatile uint16_t *)(file + 4) != 100)
+        return 0;
+
+    stream->palette = (uint8_t *)file + 16;
+    stream->frame_data_start = (uint8_t *)file + 784;
+    stream->cur_frame_ptr = (uint8_t *)file + 784;
+    stream->frame_count = *(const volatile int16_t *)(file + 6);
+    stream->loop_flag = *(const volatile int16_t *)(file + 8);
+    stream->width = *(const volatile int16_t *)(file + 10);
+    stream->height = *(const volatile int16_t *)(file + 12);
+    stream->is_open = 1;
+    stream->current_frame = 0;
+    return 1;
 }
 
 extern volatile void *g_menuModelChunkTable; /* Canonical model-loader view;original VA004C4C50. */
@@ -4315,151 +4286,92 @@ model_parse:
 }
 
 
-extern const volatile uint8_t *g_menuCdpDispatchTable[256];
+extern const volatile uint8_t * volatile g_menuCdpDispatchTable[256];
 
-#pragma code_seg(".cdp")
-/*
- * @original Cdp_DecompressRLE (IGN_WIN.EXE @ 0x00499ABC, source unknown)
- * @fidelity EXACT
- */
-__declspec(naked)
-MENU_CDP_ABI
-int32_t Cdp_DecompressRLE(MenuCdpStream *cdp) {
+/* @original Cdp_DecompressRLE (IGN_WIN.EXE @ 0x00499ABC, source unknown) */
+int32_t Cdp_DecompressRLE(MenuCdpStream *cdp)
+{
+    /* The writable table still holds the original handler offsets relative
+     * to this function. Interpret each live entry as a command identifier. */
+    enum {
+        Escape = 28, SkipTwo = 40, SkipThree = 49, SkipFour = 58, SkipFive = 67,
+        SkipByte = 76, SkipWord = 92, RepeatByte = 111, RepeatWord = 130,
+        Literal = 152, EndFrame = 161
+    };
+    volatile MenuCdpStream *stream = cdp;
     const volatile uint8_t *source;
     volatile uint8_t *destination;
-    volatile MenuCdpStream *stream;
-    uint32_t pair;
-    uint32_t count;
-    uint8_t color;
-    volatile uint16_t frame_count;
-    __asm {
-        pushad
-        mov g_menuCdpDecodeStream, eax
-        mov esi, dword ptr [eax+30]
-        mov edi, dword ptr [eax+4]
-        mov eax, 0
-        mov ecx, offset g_menuCdpDispatchTable
-        mov al, byte ptr [esi]
-        inc esi
-        jmp dword ptr [ecx+eax*4]
-cdp_escape:
-        mov dl, byte ptr [esi]
-        inc esi
-        mov byte ptr [edi], dl
-        inc edi
-        mov al, byte ptr [esi]
-        inc esi
-        jmp dword ptr [ecx+eax*4]
-cdp_skip2:
-        add edi, 2
-        mov al, byte ptr [esi]
-        inc esi
-        jmp dword ptr [ecx+eax*4]
-cdp_skip3:
-        add edi, 3
-        mov al, byte ptr [esi]
-        inc esi
-        jmp dword ptr [ecx+eax*4]
-cdp_skip4:
-        add edi, 4
-        mov al, byte ptr [esi]
-        inc esi
-        jmp dword ptr [ecx+eax*4]
-cdp_skip5:
-        add edi, 5
-        mov al, byte ptr [esi]
-        inc esi
-        jmp dword ptr [ecx+eax*4]
-cdp_skip_byte:
-        mov edx, 0
-        mov dl, byte ptr [esi]
-        inc esi
-        add edi, edx
-        mov al, byte ptr [esi]
-        inc esi
-        jmp dword ptr [ecx+eax*4]
-cdp_skip_word:
-        mov edx, 0
-        mov dx, word ptr [esi]
-        add esi, 2
-        add edi, edx
-        mov al, byte ptr [esi]
-        inc esi
-        jmp dword ptr [ecx+eax*4]
-cdp_repeat_byte:
-        mov dx, word ptr [esi]
-        add esi, 2
-cdp_repeat_byte_loop:
-        mov byte ptr [edi], dh
-        inc edi
-        dec dl
-        jnz short cdp_repeat_byte_loop
-        mov al, byte ptr [esi]
-        inc esi
-        jmp dword ptr [ecx+eax*4]
-cdp_repeat_word:
-        mov dx, word ptr [esi]
-        add esi, 2
-        mov al, byte ptr [esi]
-        inc esi
-cdp_repeat_word_loop:
-        mov byte ptr [edi], al
-        inc edi
-        dec dx
-        jnz short cdp_repeat_word_loop
-        mov al, byte ptr [esi]
-        inc esi
-        jmp dword ptr [ecx+eax*4]
-cdp_literal:
-        mov byte ptr [edi], al
-        inc edi
-        mov al, byte ptr [esi]
-        inc esi
-        jmp dword ptr [ecx+eax*4]
-cdp_end:
-        mov edi, g_menuCdpDecodeStream
-        mov dword ptr [edi+30], esi
-        inc word ptr [edi+20]
-        mov ax, word ptr [edi+8]
-        cmp ax, word ptr [edi+20]
-        jne short cdp_continue
-        mov eax, dword ptr [edi+26]
-        mov dword ptr [edi+30], eax
-        mov word ptr [edi+20], 0
-        cmp word ptr [edi+10], 1
-        je short cdp_continue
-        popad
-        mov eax, 0
-        ret
-cdp_continue:
-        popad
-        mov eax, 1
-        ret
+    uint8_t opcode, color;
+    uint16_t pair, count;
+    uintptr_t command;
+    volatile int16_t frames;
+
+    g_menuCdpDecodeStream = stream;
+    source = stream->cur_frame_ptr;
+    destination = stream->pixel_buffer;
+    for (;;) {
+        opcode = *source++;
+        command = (uintptr_t)g_menuCdpDispatchTable[opcode] - (uintptr_t)Cdp_DecompressRLE;
+        if (command == Literal) {
+            *destination++ = opcode;
+        } else if (command == EndFrame) {
+            break;
+        } else if (command == Escape) {
+            *destination++ = *source++;
+        } else if (command == SkipTwo) {
+            destination += 2;
+        } else if (command == SkipThree) {
+            destination += 3;
+        } else if (command == SkipFour) {
+            destination += 4;
+        } else if (command == SkipFive) {
+            destination += 5;
+        } else if (command == SkipByte) {
+            destination += *source++;
+        } else if (command == SkipWord) {
+            destination += *(const volatile uint16_t *)source;
+            source += 2;
+        } else if (command == RepeatByte) {
+            pair = *(const volatile uint16_t *)source;
+            source += 2;
+            color = (uint8_t)(pair >> 8);
+            count = (uint8_t)pair;
+            /* A zero byte repeats 256 times. */
+            do {
+                *destination++ = color;
+                count = (uint8_t)(count - 1);
+            } while (count);
+        } else if (command == RepeatWord) {
+            count = *(const volatile uint16_t *)source;
+            source += 2;
+            color = *source++;
+            /* A zero word repeats 65536 times. */
+            do {
+                *destination++ = color;
+            } while (--count);
+        }
     }
+
+    /* Pixel writes may have replaced the saved stream pointer. */
+    stream = g_menuCdpDecodeStream;
+    stream->cur_frame_ptr = (uint8_t *)source;
+    stream->current_frame = (int16_t)(stream->current_frame + 1);
+    frames = stream->frame_count;
+    if (frames != stream->current_frame)
+        return 1;
+
+    stream->cur_frame_ptr = stream->frame_data_start;
+    stream->current_frame = 0;
+    return stream->loop_flag == 1;
 }
-#pragma code_seg()
 
-
-
-/*
- * @original Menu_CdpDecodeFrame (IGN_WIN.EXE @ 0x00412610, menu.c)
- * @fidelity EXACT
- */
-int32_t Menu_CdpDecodeFrame(MenuCdpStream *cdp) {
-    volatile int32_t result;
-    MenuCdpStream * volatile saved;
-    if (cdp->is_open == 0) {
+/* @original Menu_CdpDecodeFrame (IGN_WIN.EXE @ 0x00412610, menu.c) */
+int32_t Menu_CdpDecodeFrame(MenuCdpStream *cdp)
+{
+    if (!cdp->is_open)
         return -1;
-    }
-    saved = cdp;
-    __asm {
-        mov eax, saved
-        call Cdp_DecompressRLE
-        mov result, eax
-    }
-    return result;
+    return Cdp_DecompressRLE(cdp);
 }
-
 
 extern uint8_t * volatile g_menuTexturePages[32];                   /* VA 0x004BE660 */
 char g_menuTextureFilePaths[8][50] = {                       /* VA 0x004921A8 */
