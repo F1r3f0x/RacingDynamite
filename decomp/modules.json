@@ -561,6 +561,7 @@
       "state": [
         "table of squares pointer and backing storage (VA 0x0047C67C / VA 0x0063ACD0)",
         "palette brightness band indices and chromaticity lookup buffers",
+        "Color_InitTableOfSquares (0x2260) uses reviewed C and retains center publication, ordered mirrored reads and writes, and the native exact shading caller.",
         "The RGB midpoint (0x2810) and interpolation (0x2850) use reviewed C with the original byte-read and component-store order, input overlap and live interpolation alpha. See docs/ports/color-rgb.md.",
         "The transparency generator (0x2940) now has reviewed assembly-free C in this owner, including destination-first byte stores and the real race initialization caller. See docs/ghidra/windows_color_generate_transparency.md.",
         "Complete59/76/45-byte RGB pair, interpolation and transparency leaves match through documented register/access-order and partial-fault assembly exceptions. Preserve signed division, clamp265, wrapping low32-bit interpolation, live caller alpha, alias feedback and130816 ordered table stores. No headers/profile/address maps/backing extents change. Existing RGB average preserved; eight other differing color bodies change compiler register allocation and remain unfinished, with fresh full14-function native differential coverage.",
@@ -1131,6 +1132,7 @@
       "state": [
         "sprite workspaces and handle pool",
         "sprite packing and descriptor state",
+        "Gfx_InitSpritePackingState (0x614D0) uses reviewed C and clears the six template fields and 257 buckets before publishing a null page head. Verified through the native primitive initializer.",
         "Gfx_AllocAlignedBytes (0x61840) now qualifies as assembly-free C. It retains unsigned wrapping, the unchecked back-pointer store, and its real sprite-page caller.",
         "primitive tables and sine table storage",
         "35 authenticated graphics resource/sine symbol correspondences; separately owned workspace, handle, control, default and packing objects, with33 named native view/extent assertions. Sine constants/table remain owned here; evaluation order lives in graphics_sine.",

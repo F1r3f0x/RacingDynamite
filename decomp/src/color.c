@@ -15,37 +15,25 @@ int32_t * volatile g_tableOfSquares = NULL; /* VA 0x0047C67C */
 
 /*
  * @original Color_InitTableOfSquares (IGN_WIN.EXE @ 0x00402260, color.c)
- * @fidelity EXACT
  */
-/* Register/read-publication and fault-state exception; see
- * windows_color_square_center_matching.md. Keep the authenticated NOP and the
- * original mirror read. The source center offset is not an allocation claim. */
-__declspec(naked)
-void Color_InitTableOfSquares(void) {
-    __asm {
-        push esi
-        mov eax, offset s_tableOfSquaresStorage + 300 * 4
-        cmp g_tableOfSquares, eax
-        je square_done
-        xor esi, esi
-        mov g_tableOfSquares, eax
-square_entry:
-        lea edx, [esi * 4]
-        mov eax, esi
-        imul eax, esi
-        mov ecx, g_tableOfSquares
-        inc esi
-        mov [ecx + edx], eax
-        mov ecx, g_tableOfSquares
-        mov eax, [ecx + edx]
-        sub ecx, edx
-        cmp esi, 300
-        nop                         /* authenticated original pre-mirror instruction */
-        mov [ecx], eax
-        jl square_entry
-square_done:
-        pop esi
-        ret
+void Color_InitTableOfSquares(void)
+{
+    int32_t *center = &s_tableOfSquaresStorage[300];
+    int32_t distance;
+
+    if (g_tableOfSquares == center)
+        return;
+    g_tableOfSquares = center;
+    for (distance = 0; distance < 300; ++distance) {
+        volatile int32_t *positive = g_tableOfSquares;
+        volatile int32_t *mirror;
+        int32_t square;
+
+        positive[distance] = distance * distance;
+        /* Reload the pointer and the stored square before mirroring it. */
+        mirror = g_tableOfSquares;
+        square = mirror[distance];
+        mirror[-distance] = square;
     }
 }
 

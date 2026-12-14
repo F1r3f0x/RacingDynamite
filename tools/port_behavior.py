@@ -24,6 +24,16 @@ class Contract:
 
 # A review selects a known contract. Only the registry supplies executable paths.
 CONTRACTS = {
+    'color-square-table-v1': Contract(
+        0x2260, '_Color_InitTableOfSquares', 'tests/table_init/run_squares.py',
+        ('tests/table_init/contract.py', 'tests/table_init/squares.c',
+         'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/color-squares-contract'), 42),
+    'gfx-packing-reset-v1': Contract(
+        0x614D0, '_Gfx_InitSpritePackingState', 'tests/table_init/run_packing.py',
+        ('tests/table_init/contract.py', 'tests/table_init/packing.c',
+         'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/gfx-packing-reset-contract'), 42),
     'gfx-aligned-allocation-v1': Contract(
         0x61840, '_Gfx_AllocAlignedBytes', 'tests/memory_cursor/run_aligned.py',
         ('tests/memory_cursor/contract.py', 'tests/memory_cursor/aligned.c',

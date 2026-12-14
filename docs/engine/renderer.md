@@ -16,6 +16,8 @@ The palette shading builder uses a truncated RGB midpoint. The blend builder wei
 
 The sprite-page allocator requests 64 KiB of pixel storage aligned to 64 KiB. Its allocator stores the raw heap pointer immediately before the aligned result, so page release can free the original block. The page head is published after the pixel pointer is stored and the old head is repaired. [Aligned allocation and page lifecycle](../ports/gfx-aligned-allocation.md)
 
+The square-distance table publishes its center before filling both halves. Each mirrored value is read back from the just-written positive entry. Sprite packing setup clears its template and 257 buckets before publishing an empty page list. [Initialization behavior and caller coverage](../ports/table-initializers.md)
+
 The sections below describe the broader engine from earlier reconstruction work.
 
 ## 1. Overview

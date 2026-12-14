@@ -272,30 +272,23 @@ int Gfx_InitDefaultSpriteDescriptor(void) {
 
 /*
  * @original Gfx_InitSpritePackingState (IGN_WIN.EXE @ 0x004614D0, geputget.c)
- * @fidelity EXACT
  */
-/* Native register/publication and REP scheduling exception after complete-unit
- * C trials. Keep the original stores, saved EDI and caller DF; see
- * windows_gfx_resource_c_scheduling.md. */
-__declspec(naked)
-int Gfx_InitSpritePackingState(void) {
-    __asm {
-        push edi
-        xor edx, edx
-        mov dword ptr [g_spritePackingTemplate+16], edx
-        mov dword ptr [g_spritePackingTemplate+20], edx
-        mov edi, offset g_spritePackingBuckets
-        mov dword ptr [g_spritePackingTemplate+12], edx
-        xor eax, eax
-        mov ecx, 257
-        mov dword ptr [g_spritePackingTemplate], edx
-        mov dword ptr [g_spritePackingTemplate+4], edx
-        mov dword ptr [g_spritePackingTemplate+8], edx
-        rep stosd
-        pop edi
-        mov g_spritePackingPages, edx
-        ret
-    }
+int Gfx_InitSpritePackingState(void)
+{
+    int bucket;
+
+    /* The original clears the template first, then the buckets, and publishes
+     * the empty page list last. */
+    g_spritePackingTemplate.previous = NULL;
+    g_spritePackingTemplate.next = NULL;
+    g_spritePackingTemplate.children = NULL;
+    g_spritePackingTemplate.range_start = 0;
+    g_spritePackingTemplate.range_end = 0;
+    g_spritePackingTemplate.pixels = NULL;
+    for (bucket = 0; bucket < GFX_SPRITE_PACKING_BUCKET_COUNT; ++bucket)
+        g_spritePackingBuckets[bucket] = NULL;
+    g_spritePackingPages = NULL;
+    return 0;
 }
 
 /*

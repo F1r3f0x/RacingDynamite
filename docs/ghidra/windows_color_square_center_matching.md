@@ -1,5 +1,9 @@
 # Color square center and initializer
 
+The [current C initializer review](../ports/table-initializers.md) covers ordered
+stores and native caller behavior. The earlier matching and isolated fixture work
+below remains historical evidence.
+
 Owner color, complete production unit decomp/src/color.c, RVA0x2260/67 bytes.
 Baseline0438e69 has529 relocation-aware matches,499 differences and one blocked
 mapping across1029 reconstructed functions; all99 units compile. Authenticated

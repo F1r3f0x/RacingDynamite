@@ -1,0 +1,41 @@
+{
+  "rva": 8800,
+  "symbol": "Color_InitTableOfSquares",
+  "owner": "decomp/src/color.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "color-square-table-v1",
+  "scope": "Publish the canonical center before filling offsets 0 through 299 and their negative mirrors. Preserve the already-current no-op, live pointer and stored-value rereads, endpoint contents, access order, and the tested pointer-redirection fault prefix. Exercise the original and native exact shading caller, including the reversed palette, and test the arithmetic-mirror and missing-mirror controls.",
+  "exclusions": [
+    "Fault-time volatile registers or flags, debugger state and exception resumption",
+    "Arbitrary concurrent mutation, aliases outside the tested scratch mappings, banded shading and full rendering"
+  ],
+  "assumptions": [
+    "Pinned VC4.2 /TC x86 cdecl and the existing 601-word C storage view with canonical center at offset 1200",
+    "Memory interventions are deterministic fixture hooks before a specified reread, not a concurrency claim",
+    "Native caller uses a reversed grayscale palette, seeded table endpoints, and separate caller output storage"
+  ],
+  "fixtures": {
+    "tests/table_init/run_squares.py": "ccb1154f045e0d466a5fe4bc127dba0ce66e1b95a696f89476bc25446ef945f0",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tests/table_init/squares.c": "00327b53434b1739788bda8fbd745113c165a3aa560457b6424a60165e7c9769",
+    "tools/port_leaf_contract.py": "77927fb04c486a7e05791e788e1d6537f59930e40dfd19c877dd8340e144a4de",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
+  },
+  "review": {
+    "commit": "2bef800c9ce4061a69c54084bcaf4570cfef85fe",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-table-init/reviewed",
+    "result": "build/color-squares-contract/e739f26649054207a17ea07b2a023873/result.json",
+    "result_sha256": "3a9987c18f949c7f55ea7ba4752881b5272ff1059a2a75fbe95c70068ef7a9ba",
+    "owner_sha256": "e2f101975de7d9f77c91deccd2ac2efd128c078b9abc2b7e3356bdf7428119eb",
+    "link_report_sha256": "b75da51443d7f7552be3783b9aa1033aa2808a6c473e6b876d3f28b4f6b217f8",
+    "cases_sha256": "73342a5d32e4af1857d893b9506dc89c5cfeea95553d75370a576fc33a52d033",
+    "cases": 6,
+    "mutation_detections": 5,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 42
+    }
+  }
+}

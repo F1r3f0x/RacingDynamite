@@ -1,5 +1,9 @@
 # Windows sprite packing state reset
 
+The [current C initializer review](../ports/table-initializers.md) covers ordered
+stores and native caller behavior. The earlier matching and isolated fixture work
+below remains historical evidence.
+
 Authentic input: `Ignition/Ignition/IGN_WIN.EXE`, 915,968 bytes, SHA-256
 7665e4e736bfd6c90790cedbb27e2de7e98a167374eb77933533c54ef0dc8782,
 PE32 i386, preferred base VA 0x00400000. Original assets are untouched.

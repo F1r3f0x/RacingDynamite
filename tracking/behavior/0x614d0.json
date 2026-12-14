@@ -1,0 +1,41 @@
+{
+  "rva": 398544,
+  "symbol": "Gfx_InitSpritePackingState",
+  "owner": "decomp/src/graphics_resources.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "gfx-packing-reset-v1",
+  "scope": "Six ordered template clears, 257 ascending 32-bit bucket clears, and page-head publication last. Ordinary no-argument x86 ABI with EAX zero on return. Guarded bucket prefix preserves the old head. Original and native primitive initialization exercise the complete reset and detect the skipped final bucket.",
+  "exclusions": [
+    "Set direction flag, fault-time registers or flags, debugger state and exception resumption",
+    "Concurrent packing, arbitrary aliases, native out-of-memory and full renderer startup"
+  ],
+  "assumptions": [
+    "Pinned VC4.2 /TC and standard x86 call path with direction flag clear",
+    "The original primitive caller uses a modeled CRT allocation. The native caller uses the real linked heap.",
+    "Native primitive initialization starts from a seeded, isolated packing state"
+  ],
+  "fixtures": {
+    "tests/table_init/run_packing.py": "4d01cf1057ccebe543218e70dff87c79511a028e0dc70e6ca20c6d084574e088",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tests/table_init/packing.c": "63a32577c0f258f8463d0569924494563eb6406bd9c88fc24f45442a18ccc33f",
+    "tools/port_leaf_contract.py": "77927fb04c486a7e05791e788e1d6537f59930e40dfd19c877dd8340e144a4de",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
+  },
+  "review": {
+    "commit": "2bef800c9ce4061a69c54084bcaf4570cfef85fe",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-table-init/reviewed",
+    "result": "build/gfx-packing-reset-contract/d9e74792c2fb41ddaea42f824a5aebc3/result.json",
+    "result_sha256": "d55e9f1b58abadd6033d767ad50e939876f206d0ac6b6460540ab3b02fae532d",
+    "owner_sha256": "b330df0ab7563ef310272ea3a79dd94edc25612fb05ab6c501675dc0990252e8",
+    "link_report_sha256": "b75da51443d7f7552be3783b9aa1033aa2808a6c473e6b876d3f28b4f6b217f8",
+    "cases_sha256": "7e0d99683d14b50fe6bc5fee897ace8a886559e5fd4bddc417b28e85dbe21544",
+    "cases": 3,
+    "mutation_detections": 2,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 42
+    }
+  }
+}
