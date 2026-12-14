@@ -30,6 +30,16 @@ class Contract:
 
 # A review selects a known contract. Only the registry supplies executable paths.
 CONTRACTS = {
+    'surface-shutdown-v1': Contract(
+        0x5C060, '_Gfx_SurfaceShutdownNative', 'tests/surface_clear/run_shutdown.py',
+        ('tests/surface_clear/shutdown.py', 'tests/surface_clear/shutdown.c', 'tests/surface_clear/dispatch.py',
+         'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/surface-shutdown-contract'), 42),
+    'surface-blit-v1': Contract(
+        0x5C160, '_Gfx_SurfaceBlitNative', 'tests/surface_clear/run_blit.py',
+        ('tests/surface_clear/blit.py', 'tests/surface_clear/blit.c', 'tests/surface_clear/dispatch.py',
+         'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/surface-blit-contract'), 42),
     'surface-clear-v1': Contract(
         0x5C3D0, '_Gfx_SurfaceClearNative', 'tests/surface_clear/run.py',
         ('tests/surface_clear/contract.py', 'tests/surface_clear/caller.c', 'tests/surface_clear/dispatch.py',

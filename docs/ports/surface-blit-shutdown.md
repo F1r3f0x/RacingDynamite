@@ -1,0 +1,13 @@
+# Windows surface blit and shutdown
+
+## Blit
+
+`Gfx_SurfaceBlitNative` returns zero when either record is inactive. It checks the source first, so an inactive source prevents any destination-record read. Otherwise it builds a rectangle with 32-bit wrapping addition for right and bottom. It passes the destination coordinates, source interface, rectangle and `DDBLTFAST_WAIT` to the destination interface's `BltFast` method. Only a zero HRESULT returns one. Negative coordinates and inverted or empty rectangles reach DirectDraw unchanged. [Original evidence](../ghidra/windows_surface_blit.md) · [Production C](../../decomp/src/surface.c)
+
+The differential checks ordered memory accesses, argument forwarding, wrapped sums, selected bad-address faults and the cdecl frame. It includes a controlled alias between the destination interface word and the rectangle slot. The native fixture exercises the installed game dispatch with a deterministic `BltFast` implementation. Removing the wait flag changes the observed method arguments and fails the native fixture. These tests leave driver-specific behavior and arbitrary callee-frame aliases outside coverage. [Differential](../../tests/surface_clear/blit.py) · [Native caller](../../tests/surface_clear/blit.c) · [Reviewed verdict](../../tracking/behavior/0x5c160.json)
+
+## Shutdown
+
+`Gfx_SurfaceShutdownNative` checks the live fullscreen flag before releasing the clipper and before visiting each primary or type-1 record. It visits type-2 records in either mode. A nonnull surface is released, then its interface and active words are cleared in that order. A clipper release leaves its pointer published. The routine releases and clears the palette only in fullscreen mode, releases and clears DirectDraw in either mode, and returns one regardless of the release results. [Original evidence](../ghidra/windows_surface_shutdown.md) · [Production C](../../decomp/src/surface.c)
+
+The differential covers each record slot, a callback that changes fullscreen mode during release, a palette callback that replaces the DirectDraw interface, and a fault at a late invalid interface. The native fixture exercises `Gfx_Shutdown` through the installed surface and sprite handlers. The control that skips fullscreen type-2 releases fails both tests. The fixtures use deterministic COM release callbacks and leave actual driver teardown, arbitrary reentry and exception resumption outside coverage. [Differential](../../tests/surface_clear/shutdown.py) · [Native caller](../../tests/surface_clear/shutdown.c) · [Reviewed verdict](../../tracking/behavior/0x5c060.json)

@@ -1,5 +1,7 @@
 # Windows surface lifetime and DirectDraw state matching
 
+The [current C behavioral contracts](../ports/surface-blit-shutdown.md) cover the installed surface blit and shutdown dispatch. The historical compiler and native evidence follows.
+
 Authenticated standard Windows target SHA2567665e4e736bfd6c90790cedbb27e2de7e98a167374eb77933533c54ef0dc8782.
 Owner: complete decomp/src/surface.c; original filename unknown. Baseline3665803,
 run558:724 relocation-aware matches,360 differences,zero blockers,173539 matched

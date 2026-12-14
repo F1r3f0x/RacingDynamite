@@ -189,6 +189,7 @@
       "state": [
         "The current C contracts cover surface clear and lost-surface restore through installed dispatch. Preserve live geometry, DWORD-scaled byte pitch, exact active flags and restore order. See docs/ports/surface-clear-restore.md.",
         "48-byte primary/type1/type2 record banks",
+        "Behaviorally verified C blit and shutdown preserve the SDK wait flag, wrapped rectangles, live fullscreen mode checks, and release publication order. See docs/ports/surface-blit-shutdown.md.",
         "fourteen surface dispatch slots",
         "DirectDraw interfaces and three palette entry banks",
         "surface configuration and window reference",

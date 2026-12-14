@@ -452,106 +452,56 @@ int Gfx_SurfaceOpenNative(void) {
 /* Native surface resource shutdown. */
 /*
  * @original Gfx_SurfaceShutdownNative (IGN_WIN.EXE @ 0x0045C060, inferred geputget.c)
- * @fidelity EXACT
  */
-/* Keep the original three interface-field loops, live fullscreen checks,
- * callback-visible clearing order and retained clipper cell. Complete-unit
- * C trials differ; see docs/ghidra/windows_surface_lifetime_matching.md. */
-__declspec(naked)
 int Gfx_SurfaceShutdownNative(void)
 {
-    enum {
-        SHUTDOWN_RECORD_BYTES = sizeof(GfxSurfaceRecord),
-        SHUTDOWN_INTERFACE = offsetof(GfxSurfaceRecord, surface),
-        SHUTDOWN_ACTIVE = offsetof(GfxSurfaceRecord, active) - SHUTDOWN_INTERFACE,
-        SHUTDOWN_TYPE1_BYTES = sizeof(g_nativeType1Surfaces),
-        SHUTDOWN_TYPE2_BYTES = sizeof(g_nativeType2Surfaces),
-        SHUTDOWN_RELEASE = offsetof(IDirectDrawSurfaceVtbl, Release)
-    };
-    __asm {
-        cmp g_nativeFullscreen, 0
-        push esi
-        push edi
-        jne shutdown_primary
-        cmp dword ptr g_nativeClipper, 0
-        je shutdown_primary
-        mov eax, g_nativeClipper
-        push eax
-        mov esi, [eax]
-        call dword ptr [esi+SHUTDOWN_RELEASE]
-shutdown_primary:
-        mov esi, offset g_nativePrimarySurface + SHUTDOWN_INTERFACE
-        xor edi, edi
-shutdown_primary_record:
-        cmp g_nativeFullscreen, edi
-        jne shutdown_primary_next
-        mov eax, [esi]
-        test eax, eax
-        je shutdown_primary_next
-        push eax
-        mov eax, [eax]
-        call dword ptr [eax+SHUTDOWN_RELEASE]
-        mov [esi], edi
-        mov [esi+SHUTDOWN_ACTIVE], edi
-shutdown_primary_next:
-        add esi, SHUTDOWN_RECORD_BYTES
-        cmp esi, offset g_nativePrimarySurface + SHUTDOWN_RECORD_BYTES + SHUTDOWN_INTERFACE
-        jb shutdown_primary_record
-        mov esi, offset g_nativeType1Surfaces + SHUTDOWN_INTERFACE
-        xor edi, edi
-shutdown_type1_record:
-        cmp g_nativeFullscreen, edi
-        jne shutdown_type1_next
-        mov eax, [esi]
-        test eax, eax
-        je shutdown_type1_next
-        push eax
-        mov eax, [eax]
-        call dword ptr [eax+SHUTDOWN_RELEASE]
-        mov [esi], edi
-        mov [esi+SHUTDOWN_ACTIVE], edi
-shutdown_type1_next:
-        add esi, SHUTDOWN_RECORD_BYTES
-        cmp esi, offset g_nativeType1Surfaces + SHUTDOWN_TYPE1_BYTES + SHUTDOWN_INTERFACE
-        jb shutdown_type1_record
-        mov esi, offset g_nativeType2Surfaces + SHUTDOWN_INTERFACE
-        xor edi, edi
-shutdown_type2_record:
-        mov eax, [esi]
-        test eax, eax
-        je shutdown_type2_next
-        push eax
-        mov eax, [eax]
-        call dword ptr [eax+SHUTDOWN_RELEASE]
-        mov [esi], edi
-        mov [esi+SHUTDOWN_ACTIVE], edi
-shutdown_type2_next:
-        add esi, SHUTDOWN_RECORD_BYTES
-        cmp esi, offset g_nativeType2Surfaces + SHUTDOWN_TYPE2_BYTES + SHUTDOWN_INTERFACE
-        jb shutdown_type2_record
-        cmp g_nativeFullscreen, 0
-        je shutdown_draw
-        cmp g_nativePalette, 0
-        je shutdown_draw
-        mov eax, g_nativePalette
-        push eax
-        mov esi, [eax]
-        call dword ptr [esi+SHUTDOWN_RELEASE]
-        mov g_nativePalette, 0
-shutdown_draw:
-        cmp g_nativeDirectDraw, 0
-        je shutdown_done
-        mov eax, g_nativeDirectDraw
-        push eax
-        mov esi, [eax]
-        call dword ptr [esi+SHUTDOWN_RELEASE]
-        mov g_nativeDirectDraw, 0
-shutdown_done:
-        mov eax, 1
-        pop edi
-        pop esi
-        ret
+    int bank;
+    volatile GfxSurfaceRecord *record, *end;
+    LPDIRECTDRAWSURFACE surface;
+    LPDIRECTDRAWCLIPPER clipper;
+    LPDIRECTDRAWPALETTE palette;
+    LPDIRECTDRAW draw;
+    LPDIRECTDRAWPALETTE volatile *palette_cell = &g_nativePalette;
+
+    if (g_nativeFullscreen == 0 && g_nativeClipper != NULL) {
+        clipper = g_nativeClipper;
+        clipper->lpVtbl->Release(clipper);
+        /* The original leaves the clipper cell published after Release. */
     }
+    for (bank = 0; bank < 3; ++bank) {
+        if (bank == 0) {
+            record = &g_nativePrimarySurface;
+            end = record + 1;
+        } else if (bank == 1) {
+            record = g_nativeType1Surfaces;
+            end = record + sizeof(g_nativeType1Surfaces) / sizeof(*record);
+        } else {
+            record = g_nativeType2Surfaces;
+            end = record + sizeof(g_nativeType2Surfaces) / sizeof(*record);
+        }
+        for (; record != end; ++record) {
+            if (bank < 2 && g_nativeFullscreen != 0)
+                continue;
+            surface = record->surface;
+            if (surface != NULL) {
+                surface->lpVtbl->Release(surface);
+                record->surface = NULL;
+                record->active = 0;
+            }
+        }
+    }
+
+    if (g_nativeFullscreen != 0 && *palette_cell != NULL) {
+        palette = *palette_cell;
+        palette->lpVtbl->Release(palette);
+        *palette_cell = NULL;
+    }
+    if (g_nativeDirectDraw != NULL) {
+        draw = g_nativeDirectDraw;
+        draw->lpVtbl->Release(draw);
+        g_nativeDirectDraw = NULL;
+    }
+    return 1;
 }
 
 /* End native surface resource shutdown. */
@@ -1139,87 +1089,28 @@ int Gfx_SurfaceSetPaletteNative(const unsigned char *rgb) {
 
 /* End native surface access implementation. */
 
-/* @original Gfx_SurfaceBlitNative (IGN_WIN.EXE @ 0x0045C160, unknown original source)
- * @fidelity EXACT
- */
-/* Retain the shared inactive return, original argument reads around RECT
- * publication and the actual SDK stdcall slot. No bounds/coordinate repair.
- * Complete-unit C trials differ; see windows_surface_access_matching. */
-__declspec(naked)
+/* @original Gfx_SurfaceBlitNative (IGN_WIN.EXE @ 0x0045C160, unknown original source) */
 int Gfx_SurfaceBlitNative(GfxSurfaceRecord *source, int x, int y,
         int width, int height, GfxSurfaceRecord *destination,
         int destination_x, int destination_y)
 {
-    typedef struct SurfaceBlitFrame {
-        uint32_t saved_edi, saved_esi;
-        RECT rectangle;
-        void *return_address;
-        GfxSurfaceRecord *source;
-        int x, y, width, height;
-        GfxSurfaceRecord *destination;
-        int destination_x, destination_y;
-    } SurfaceBlitFrame;
-    enum {
-        BLIT_RECT = offsetof(SurfaceBlitFrame, rectangle),
-        BLIT_BYTES = sizeof(((SurfaceBlitFrame *)0)->rectangle),
-        BLIT_SOURCE = offsetof(SurfaceBlitFrame, source),
-        BLIT_X = offsetof(SurfaceBlitFrame, x),
-        BLIT_Y = offsetof(SurfaceBlitFrame, y),
-        BLIT_WIDTH = offsetof(SurfaceBlitFrame, width),
-        BLIT_HEIGHT = offsetof(SurfaceBlitFrame, height),
-        BLIT_DEST = offsetof(SurfaceBlitFrame, destination),
-        BLIT_DEST_X = offsetof(SurfaceBlitFrame, destination_x),
-        BLIT_DEST_Y = offsetof(SurfaceBlitFrame, destination_y),
-        BLIT_FAST = offsetof(IDirectDrawSurfaceVtbl, BltFast),
-        BLIT_ENTRY_SOURCE = BLIT_SOURCE - BLIT_RECT - BLIT_BYTES
-    };
-    typedef char Surface_BlitFrame60[(sizeof(SurfaceBlitFrame)==60 && BLIT_RECT==8 && BLIT_BYTES==16 && BLIT_SOURCE==28 && BLIT_DEST==48 && BLIT_DEST_Y==56 && BLIT_ENTRY_SOURCE==4)?1:-1];
-    __asm {
-        mov edx, [esp+BLIT_ENTRY_SOURCE]
-        sub esp, BLIT_BYTES
-        push esi
-        cmp [edx]GfxSurfaceRecord.active, 0
-        push edi
-        je blit_inactive
-        mov esi, [esp+BLIT_DEST]
-        cmp [esi]GfxSurfaceRecord.active, 0
-        je blit_inactive
-        mov eax, [esp+BLIT_X]
-        mov edi, [esp+BLIT_Y]
-        mov [esp+BLIT_RECT]RECT.left, eax
-        mov [esp+BLIT_RECT]RECT.top, edi
-        add eax, [esp+BLIT_WIDTH]
-        mov ecx, [esi]GfxSurfaceRecord.surface
-        lea esi, [esp+BLIT_RECT]
-        push DDBLTFAST_WAIT
-        mov [esp+BLIT_RECT+4]RECT.right, eax
-        push esi
-        mov eax, [esp+BLIT_HEIGHT+8]
-        mov esi, [esp+BLIT_DEST_X+8]
-        add eax, edi
-        mov [esp+BLIT_RECT+8]RECT.bottom, eax
-        mov eax, [edx]GfxSurfaceRecord.surface
-        mov edx, [esp+BLIT_DEST_Y+8]
-        push eax
-        push edx
-        mov eax, [ecx]
-        push esi
-        push ecx
-        call dword ptr [eax+BLIT_FAST]
-        pop edi
-        cmp eax, 1
-        sbb eax, eax
-        pop esi
-        neg eax
-        add esp, BLIT_BYTES
-        ret
-blit_inactive:
-        xor eax, eax
-        pop edi
-        pop esi
-        add esp, BLIT_BYTES
-        ret
-    }
+    volatile GfxSurfaceRecord *from = source, *to = destination;
+    volatile RECT rectangle;
+    LPDIRECTDRAWSURFACE receiver, image;
+    LONG right, bottom;
+
+    if (from->active == 0 || to->active == 0)
+        return 0;
+    rectangle.left = x;
+    rectangle.top = y;
+    right = (LONG)((uint32_t)x + (uint32_t)width);
+    receiver = to->surface;
+    rectangle.right = right;
+    bottom = (LONG)((uint32_t)y + (uint32_t)height);
+    rectangle.bottom = bottom;
+    image = from->surface;
+    return receiver->lpVtbl->BltFast(receiver, (DWORD)destination_x, (DWORD)destination_y,
+                                    image, (LPRECT)&rectangle, DDBLTFAST_WAIT) == DD_OK;
 }
 
 /* @original Gfx_SurfaceBlitDispatch (IGN_WIN.EXE @ 0x00456B30, unknown original source)

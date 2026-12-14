@@ -1,5 +1,7 @@
 # Windows surface BltFast body and forwarding entry
 
+The [current C behavioral contracts](../ports/surface-blit-shutdown.md) cover the installed surface blit and shutdown dispatch. The historical compiler and native evidence follows.
+
 The authentic standard PE fingerprint is the configured
 `7665e4e736bfd6c90790cedbb27e2de7e98a167374eb77933533c54ef0dc8782`.
 Ghidra MCP responds under the user-provided loaded-target assumption; the entry

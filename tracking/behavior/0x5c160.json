@@ -1,0 +1,42 @@
+{
+  "rva": 377184,
+  "symbol": "Gfx_SurfaceBlitNative",
+  "owner": "decomp/src/surface.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "surface-blit-v1",
+  "scope": "Blit through the installed dispatch, comparing inactive-record guards, wrapped rectangle and destination coordinates, SDK receiver and source, wait flag and HRESULT handling. Compare ordered effects, a deliberate rectangle-slot alias and selected invalid-memory prefixes.",
+  "assumptions": [
+    "32-bit cdecl with the existing 48-byte records and DirectDraw vtable layout",
+    "Native game dispatch uses deterministic fixture COM objects and the real linked surface owner"
+  ],
+  "exclusions": [
+    "Driver-specific behavior and general callee-frame aliasing",
+    "Arbitrary callback reentry and fault-time scratch registers or exception resumption"
+  ],
+  "fixtures": {
+    "tests/surface_clear/run_blit.py": "ba9329e8d8987443812456505bd38ebc7a9fcb68a262a63347d8ccc01f6926b0",
+    "tests/surface_clear/blit.py": "0e517a80499483715506159fee3a9a4ef4ca904275669b897b47b82e6829cb0d",
+    "tests/surface_clear/blit.c": "85e3d532c7c72624d1bd21f3ddc940f9c5b59f7cb90ce10fc2c6709fc80529d8",
+    "tests/surface_clear/dispatch.py": "479dce228e1ae2191ed60df2f02fec116548d1d08e7f0e8527b82e98d191cd7e",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
+  },
+  "review": {
+    "commit": "9f1399a870ba509e7b3ccf8c9b27b1450ef374f0",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-surface-blit-shutdown/reviewed",
+    "result": "build/surface-blit-contract/a9421bca8fec4189b316c38983dfe2e8/result.json",
+    "result_sha256": "fe62561856a5a93eadc12f194edf8ba3d1fdb6dfc3588916cad6f84e99a013fa",
+    "owner_sha256": "f6e0f70fece88e36eef5081f29133d9cea188082347a5166c2bbfc8e8b0682eb",
+    "link_report_sha256": "ac22c8583cc3468956392fade2b3dd94a64d205aa89106040918e532994f3c98",
+    "cases_sha256": "ebeba90477281a7361b6d9a333f12698c340746dfaf68ed7d3d03bb35cefec5c",
+    "cases": 17,
+    "mutation_detections": 13,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 42
+    }
+  }
+}

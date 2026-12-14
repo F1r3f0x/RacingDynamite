@@ -1,0 +1,42 @@
+{
+  "rva": 376928,
+  "symbol": "Gfx_SurfaceShutdownNative",
+  "owner": "decomp/src/surface.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "surface-shutdown-v1",
+  "scope": "Release interfaces through the installed game shutdown. Compare live fullscreen checks, primary and secondary record visits, surface pointer and active clears, palette and DirectDraw release order, retained clipper and possible receiver changes during callbacks.",
+  "assumptions": [
+    "32-bit cdecl with the existing 48-byte records and DirectDraw vtable layout",
+    "Native game dispatch uses deterministic fixture COM objects and the real linked surface owner"
+  ],
+  "exclusions": [
+    "Driver-specific behavior and general callee-frame aliasing",
+    "Arbitrary callback reentry and fault-time scratch registers or exception resumption"
+  ],
+  "fixtures": {
+    "tests/surface_clear/run_shutdown.py": "5194ff9deaff6da64b50f93e8fcfb0472d879756ea406aa82138570d96762cab",
+    "tests/surface_clear/shutdown.py": "295c1bb0c506e53e2acc754219f14906da385d30e6fbe630d9c2efbb7b9d636d",
+    "tests/surface_clear/shutdown.c": "01ed110a6f6addcabbc39459e45ba5ef133891b62b08f9e6ae100fa3116415b7",
+    "tests/surface_clear/dispatch.py": "479dce228e1ae2191ed60df2f02fec116548d1d08e7f0e8527b82e98d191cd7e",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
+  },
+  "review": {
+    "commit": "9f1399a870ba509e7b3ccf8c9b27b1450ef374f0",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-surface-blit-shutdown/reviewed",
+    "result": "build/surface-shutdown-contract/ea45c54f420b47ec8910b455664d3eee/result.json",
+    "result_sha256": "5bf21d8c55e5262aab062aba2991a291e98aae6d2b085aad3b7dcb78971608e5",
+    "owner_sha256": "f6e0f70fece88e36eef5081f29133d9cea188082347a5166c2bbfc8e8b0682eb",
+    "link_report_sha256": "ac22c8583cc3468956392fade2b3dd94a64d205aa89106040918e532994f3c98",
+    "cases_sha256": "02db3bc17487c23fabe462a5a44628171858456a68f0e5d1ed438aff537ec088",
+    "cases": 36,
+    "mutation_detections": 7,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 42
+    }
+  }
+}

@@ -1,5 +1,7 @@
 # Windows DirectDraw access machine contracts
 
+The [current C behavioral contracts](../ports/surface-blit-shutdown.md) cover the installed surface blit and shutdown dispatch. The historical compiler and native evidence follows.
+
 Owner: complete decomp/src/surface.c; original filename unknown. Authentic standard
 Windows target SHA2567665e4e736bfd6c90790cedbb27e2de7e98a167374eb77933533c54ef0dc8782.
 Baseline dcd94a7/run556:718 relocation-aware matches,366 differences,zero blockers,
