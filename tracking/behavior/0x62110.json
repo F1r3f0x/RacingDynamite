@@ -1,0 +1,42 @@
+{
+  "rva": 401680,
+  "symbol": "Gfx_LoadLegacyBinaryMesh",
+  "owner": "decomp/src/graphics_resources.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "binary-mesh-v1",
+  "scope": "Read format 3 binary meshes. Check template selection, signed counts, partial list returns, UV scales and x87 conversion, live storage reads, material lookup, publication, cleanup and selected faults.",
+  "assumptions": [
+    "Pinned VC4.2 x86 cdecl with 32-bit addresses, little-endian words and the direction flag clear.",
+    "A hidden result pointer precedes the cursor, two unused words and prefix. Pinned x87 conversion helper, unaligned x86 loads, selected masked controls. Controlled heap, descriptors, materials and list insertion. Native dispatch loads one textured triangle."
+  ],
+  "exclusions": [
+    "Private stack aliases, concurrency, arbitrary invalid inputs, unmasked exceptions and recovery.",
+    "General heap behavior, complete threshold-size imports, other mesh formats, nonzero placement and rendering."
+  ],
+  "fixtures": {
+    "tests/binary_mesh/run.py": "f4db329467b46792284a7533980a6388d35b5fa0e745733b8ca520c947b8dd8e",
+    "tests/binary_mesh/contract.py": "4c9f9de41db8a01868303632683deaf01ea915792d6ac1ce35002ed68b3b4424",
+    "tests/binary_mesh/caller.c": "e0b5dca2bdefa59b33affdcb289d038c3feeba166be8d2cd28df0d015efb6e44",
+    "tests/font_scan/contract.py": "cbf095437b152f8ff33f0a735545b43c35afc7266c56aa34692858ef423128f4",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
+  },
+  "review": {
+    "commit": "1d317cdeab7b0dd107a62332b91b15599ce30f75",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-binary-mesh/reviewed",
+    "result": "build/binary-mesh-contract/badb4283bcd14f6a831a3ae45fe94877/result.json",
+    "result_sha256": "f798206ee0121575975ce087b59d1d8491f029d9a133d53e046fc6024ada14be",
+    "owner_sha256": "25dfa1ac8e1433c0ba927c25ac0d868a1b513014de4028ce3991e6a678311b17",
+    "link_report_sha256": "8fd43ad486119b9434085d7a43ef69f96882f8e7226af04fe884f086c862cbc9",
+    "cases_sha256": "94fc85353da003fefc5ec102442f2c4802bc259fdc9698114887078e1311bf65",
+    "cases": 64,
+    "mutation_detections": 39,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 41
+    }
+  }
+}

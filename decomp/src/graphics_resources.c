@@ -4590,326 +4590,97 @@ extern const volatile float g_math3dUnitAndZero[2];
 extern const float g_binaryMeshEncodeUv = 65535.0f;
 extern const float g_binaryMeshDecodeUv = 1.0f / 65536.0f;
 
-typedef struct GfxBinaryMeshFrame {
-    uint32_t saved_ebp, saved_edi, saved_esi, saved_ebx;
-    int32_t uv_word, vertex_count_or_second;
-    int32_t (*uv)[2];
-    int32_t remaining, face_count, third;
-    uint32_t material_offset;
-    int32_t instance, instances;
-    GfxImageResourceListsView lists;
-    GfxImageResourceCountsView counts;
-    GfxPrimitiveDescriptorView primitive;
-    void *return_address;
-    GfxImageResourceListsView *result;
-    const uint8_t *cursor;
-    uint32_t unused_a, unused_b;
-    const char *prefix;
-} GfxBinaryMeshFrame;
-enum {
-    BM_UV_WORD = offsetof(GfxBinaryMeshFrame, uv_word),
-    BM_VERTEX_COUNT_OR_SECOND = offsetof(GfxBinaryMeshFrame, vertex_count_or_second),
-    BM_UV = offsetof(GfxBinaryMeshFrame, uv),
-    BM_REMAINING = offsetof(GfxBinaryMeshFrame, remaining),
-    BM_FACE_COUNT = offsetof(GfxBinaryMeshFrame, face_count),
-    BM_THIRD = offsetof(GfxBinaryMeshFrame, third),
-    BM_MATERIAL_OFFSET = offsetof(GfxBinaryMeshFrame, material_offset),
-    BM_INSTANCE = offsetof(GfxBinaryMeshFrame, instance),
-    BM_INSTANCES = offsetof(GfxBinaryMeshFrame, instances),
-    BM_LISTS = offsetof(GfxBinaryMeshFrame, lists),
-    BM_COUNTS = offsetof(GfxBinaryMeshFrame, counts),
-    BM_PRIMITIVE = offsetof(GfxBinaryMeshFrame, primitive),
-    BM_RETURN_ADDRESS = offsetof(GfxBinaryMeshFrame, return_address),
-    BM_RESULT = offsetof(GfxBinaryMeshFrame, result),
-    BM_CURSOR = offsetof(GfxBinaryMeshFrame, cursor),
-    BM_PREFIX = offsetof(GfxBinaryMeshFrame, prefix),
-    BM_PARAMS = BM_PRIMITIVE + offsetof(GfxPrimitiveDescriptorView, parameters),
-    BM_PRIMITIVE_IDS = BM_LISTS + offsetof(GfxImageResourceListsView, opaque8) + 4,
-    BM_PRIMITIVE_COUNT = BM_COUNTS + offsetof(GfxImageResourceCountsView, opaque8) + 4,
-    BM_IMAGE_IDS = BM_LISTS + offsetof(GfxImageResourceListsView, image_ids),
-    BM_IMAGE_COUNT = BM_COUNTS + offsetof(GfxImageResourceCountsView, image_count),
-    BM_NAMED_IDS = BM_LISTS + offsetof(GfxImageResourceListsView, named_ids),
-    BM_NAMED_COUNT = BM_COUNTS + offsetof(GfxImageResourceCountsView, named_count),
-    BM_LOCAL_SIZE = BM_RETURN_ADDRESS - 16,
-    BM_VERTICES = offsetof(GfxPrimitiveKind1Parameters, storage4),
-    BM_FACES = offsetof(GfxPrimitiveKind1Parameters, storage16),
-    BM_COORDS = offsetof(GfxPrimitiveKind1Parameters, storage20),
-    BM_MATERIALS = offsetof(GfxPrimitiveKind1Parameters, storage28)
-};
-typedef char GfxBinaryMeshLayout[(BM_LOCAL_SIZE == 136 && BM_PARAMS == 148 &&
-    BM_RESULT == 156 && BM_PREFIX == 172 && sizeof(GfxBinaryMeshFrame) == 176) ? 1 : -1];
-
-/* @original Gfx_LoadLegacyBinaryMesh (IGN_WIN.EXE @ 0x00462110, original source unknown)
- * The five-word result is returned through VC++'s hidden pointer. Preserve
- * partial returns, live storage reads and the ordered x87 conversions. */
-__declspec(naked)
+/* @original Gfx_LoadLegacyBinaryMesh (IGN_WIN.EXE @ 0x00462110) */
 GfxImageResourceListsView __cdecl Gfx_LoadLegacyBinaryMesh(const uint8_t *cursor,
     uint32_t unused_a, uint32_t unused_b, const char *prefix)
 {
-    __asm {
-        sub esp, BM_LOCAL_SIZE
-        lea eax, [esp + BM_COUNTS - 16]
-        push ebx
-        lea ecx, [esp + BM_LISTS - 12]
-        push esi
-        push edi
-        push ebp
-        push eax
-        push ecx
-        call Gfx_InitResourceLists
-        mov esi, dword ptr [esp + BM_CURSOR + 8]
-        add esp, 8
-        add esi, 4
-        mov dword ptr [esp + BM_INSTANCE], 0
-        mov ecx, dword ptr [esi-4]
-        mov dword ptr [esp + BM_INSTANCES], ecx
-        test ecx, ecx
-        jle mesh_finish
-    mesh_next:
-        /* Select primitive templates 5, 6 and 7 by signed vertex count. */
-        mov eax, dword ptr [esi]
-        add esi, 4
-        add esi, 4
-        mov dword ptr [esp + BM_VERTEX_COUNT_OR_SECOND], eax
-        cmp dword ptr [esp + BM_VERTEX_COUNT_OR_SECOND], 50
-        mov eax, dword ptr [esi-4]
-        mov dword ptr [esp + BM_FACE_COUNT], eax
-        jge mesh_medium
-        push 5
-        jmp mesh_copy
-    mesh_medium:
-        cmp dword ptr [esp + BM_VERTEX_COUNT_OR_SECOND], 5000
-        jge mesh_large
-        push 6
-        jmp mesh_copy
-    mesh_large:
-        cmp dword ptr [esp + BM_VERTEX_COUNT_OR_SECOND], 50000
-        jge mesh_return_partial
-        push 7
-    mesh_copy:
-        lea eax, [esp + BM_PRIMITIVE + 4]
-        push eax
-        call Gfx_CopyPrimitiveDescriptor
-        mov edi, dword ptr [esp + BM_PARAMS + 8]
-        mov eax, dword ptr [esp + BM_VERTEX_COUNT_OR_SECOND + 8]
-        shl eax, 3
-        add esp, 8
-        push eax
-        call Gfx_AllocBytes
-        mov dword ptr [esp + BM_UV + 4], eax
-        add esp, 4
-        cmp dword ptr [esp + BM_VERTEX_COUNT_OR_SECOND], 0
-        jle mesh_face_count
-        mov ebp, eax
-        xor ebx, ebx
-        mov eax, dword ptr [esp + BM_VERTEX_COUNT_OR_SECOND]
-        mov dword ptr [esp + BM_REMAINING], eax
-    mesh_vertex:
-        /* Three signed coordinates followed by binary32 U and V. */
-        fild dword ptr [esi]
-        mov ecx, dword ptr [edi + BM_VERTICES]
-        add esi, 4
-        add esi, 4
-        add ebp, 8
-        add esi, 4
-        add ebx, 12
-        add esi, 4
-        fstp dword ptr [ecx+ebx*1-12]
-        fild dword ptr [esi-12]
-        mov ecx, dword ptr [edi + BM_VERTICES]
-        add esi, 4
-        fstp dword ptr [ecx+ebx*1-8]
-        fild dword ptr [esi-12]
-        mov ecx, dword ptr [edi + BM_VERTICES]
-        fstp dword ptr [ecx+ebx*1-4]
-        fld dword ptr [esi-8]
-        fmul dword ptr [g_binaryMeshEncodeUv]
-        call _ftol
-        fld dword ptr [g_math3dUnitAndZero]
-        mov dword ptr [ebp-8], eax
-        fsub dword ptr [esi-4]
-        fmul dword ptr [g_binaryMeshEncodeUv]
-        call _ftol
-        mov dword ptr [ebp-4], eax
-        dec dword ptr [esp + BM_REMAINING]
-        jne mesh_vertex
-    mesh_face_count:
-        mov eax, dword ptr [esp + BM_VERTEX_COUNT_OR_SECOND]
-        xor ebp, ebp
-        mov dword ptr [edi], eax
-        cmp dword ptr [esp + BM_FACE_COUNT], ebp
-        jle mesh_publish
-        xor ebx, ebx
-        mov eax, dword ptr [esp + BM_FACE_COUNT]
-        mov dword ptr [esp + BM_MATERIAL_OFFSET], ebp
-        mov dword ptr [esp + BM_REMAINING], eax
-    mesh_face:
-        /* Three vertex indices followed by a NUL-terminated material name. */
-        mov ecx, dword ptr [esi]
-        mov eax, dword ptr [esi+4]
-        add esi, 4
-        mov edx, dword ptr [edi + BM_FACES]
-        add esi, 4
-        mov dword ptr [esp + BM_VERTEX_COUNT_OR_SECOND], eax
-        mov eax, dword ptr [esi]
-        add esi, 4
-        mov dword ptr [esp + BM_THIRD], eax
-        mov eax, dword ptr [esp + BM_VERTEX_COUNT_OR_SECOND]
-        mov dword ptr [edx+ebx*1], 3
-        mov edx, dword ptr [edi + BM_FACES]
-        mov dword ptr [edx+ebx*1+4], ecx
-        mov edx, dword ptr [edi + BM_FACES]
-        mov dword ptr [edx+ebx*1+8], eax
-        mov edx, dword ptr [edi + BM_FACES]
-        mov eax, dword ptr [esp + BM_THIRD]
-        mov dword ptr [edx+ebx*1+12], eax
-        mov edx, dword ptr [esp + BM_UV]
-        lea ecx, [edx+ecx*8]
-        mov edx, dword ptr [edi + BM_COORDS]
-        fild dword ptr [ecx]
-        fmul dword ptr [g_binaryMeshDecodeUv]
-        fstp dword ptr [edx+ebp*1]
-        mov ecx, dword ptr [ecx+4]
-        mov edx, dword ptr [edi + BM_COORDS]
-        mov eax, dword ptr [esp + BM_VERTEX_COUNT_OR_SECOND]
-        mov dword ptr [esp + BM_UV_WORD], ecx
-        fild dword ptr [esp + BM_UV_WORD]
-        fmul dword ptr [g_binaryMeshDecodeUv]
-        fstp dword ptr [edx+ebp*1+4]
-        mov edx, dword ptr [esp + BM_UV]
-        lea ecx, [edx+eax*8]
-        mov eax, dword ptr [edi + BM_COORDS]
-        fild dword ptr [ecx]
-        fmul dword ptr [g_binaryMeshDecodeUv]
-        fstp dword ptr [eax+ebp*1+8]
-        mov ecx, dword ptr [ecx+4]
-        mov eax, dword ptr [edi + BM_COORDS]
-        mov edx, dword ptr [esp + BM_UV]
-        mov dword ptr [esp + BM_UV_WORD], ecx
-        fild dword ptr [esp + BM_UV_WORD]
-        fmul dword ptr [g_binaryMeshDecodeUv]
-        fstp dword ptr [eax+ebp*1+12]
-        mov eax, dword ptr [esp + BM_THIRD]
-        lea ecx, [edx+eax*8]
-        mov eax, dword ptr [edi + BM_COORDS]
-        fild dword ptr [ecx]
-        fmul dword ptr [g_binaryMeshDecodeUv]
-        fstp dword ptr [eax+ebp*1+16]
-        mov ecx, dword ptr [ecx+4]
-        mov eax, dword ptr [edi + BM_COORDS]
-        mov dword ptr [esp + BM_UV_WORD], ecx
-        push esi
-        fild dword ptr [esp + BM_UV_WORD + 4]
-        fmul dword ptr [g_binaryMeshDecodeUv]
-        fstp dword ptr [eax+ebp*1+20]
-        call Gfx_FindNamedResource
-        add esp, 4
-        test eax, eax
-        jne mesh_material_ready
-        lea eax, [esp + BM_COUNTS]
-        lea ecx, [esp + BM_LISTS]
-        mov edx, dword ptr [esp + BM_PREFIX]
-        push eax
-        push ecx
-        push edx
-        push esi
-        call Gfx_LoadLegacyImageResource
-        add esp, 16
-    mesh_material_ready:
-        mov edx, dword ptr [edi + BM_MATERIALS]
-        mov ecx, dword ptr [esp + BM_MATERIAL_OFFSET]
-        mov dword ptr [edx+ecx*1], eax
-        cmp byte ptr [esi], 0
-        je mesh_name_done
-    mesh_name_scan:
-        inc esi
-        cmp byte ptr [esi], 0
-        jne mesh_name_scan
-    mesh_name_done:
-        inc esi
-        add ebp, 24
-        add dword ptr [esp + BM_MATERIAL_OFFSET], 4
-        add ebx, 16
-        dec dword ptr [esp + BM_REMAINING]
-        jne mesh_face
-    mesh_publish:
-        mov edx, dword ptr [esp + BM_UV]
-        push edx
-        call Gfx_FreeBytes
-        mov eax, dword ptr [esp + BM_FACE_COUNT + 4]
-        lea ecx, [esp + BM_PRIMITIVE + 4]
-        add esp, 4
-        mov dword ptr [edi+12], eax
-        push 0
-        push ecx
-        call Gfx_PrimitiveResourceOpNative
-        add esp, 8
-        test eax, eax
-        je mesh_release
-        lea ecx, [esp + BM_PRIMITIVE_IDS]
-        push eax
-        lea eax, [esp + BM_PRIMITIVE_COUNT + 4]
-        push eax
-        push ecx
-        call Gfx_AppendResourceId
-        add esp, 12
-    mesh_release:
-        lea eax, [esp + BM_PRIMITIVE]
-        push eax
-        call Gfx_FreePrimitiveOwnedFields
-        inc dword ptr [esp + BM_INSTANCE + 4]
-        mov eax, dword ptr [esp + BM_INSTANCE + 4]
-        add esp, 4
-        cmp eax, dword ptr [esp + BM_INSTANCES]
-        jl mesh_next
-    mesh_finish:
-        /* Complete lists end with named, image and primitive zero IDs. */
-        lea eax, [esp + BM_NAMED_COUNT]
-        push 0
-        lea ecx, [esp + BM_NAMED_IDS + 4]
-        push eax
-        push ecx
-        call Gfx_AppendResourceId
-        lea ecx, [esp + BM_IMAGE_COUNT + 12]
-        lea edx, [esp + BM_IMAGE_IDS + 12]
-        add esp, 12
-        push 0
-        push ecx
-        push edx
-        call Gfx_AppendResourceId
-        lea ecx, [esp + BM_PRIMITIVE_COUNT + 12]
-        lea edx, [esp + BM_PRIMITIVE_IDS + 12]
-        add esp, 12
-        push 0
-        push ecx
-        push edx
-        call Gfx_AppendResourceId
-        lea esi, [esp + BM_LISTS + 12]
-        mov eax, dword ptr [esp + BM_RESULT + 12]
-        add esp, 12
-        mov edi, eax
-        mov ecx, 5
-        rep movsd
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, BM_LOCAL_SIZE
-        ret
-    mesh_return_partial:
-        /* Oversized input returns the lists accumulated so far. */
-        lea esi, [esp + BM_LISTS]
-        mov eax, dword ptr [esp + BM_RESULT]
-        mov edi, eax
-        mov ecx, 5
-        rep movsd
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, BM_LOCAL_SIZE
-        ret
+    GfxImageResourceListsView lists;
+    GfxImageResourceCountsView counts;
+    GfxPrimitiveDescriptorView primitive;
+    int32_t instances, instance;
+
+    Gfx_InitResourceLists(&lists, &counts);
+    instances = *(const volatile int32_t *)cursor;
+    cursor += 4;
+    for (instance = 0; instance < instances; ++instance) {
+        int32_t vertices = *(const volatile int32_t *)cursor;
+        int32_t faces = *(const volatile int32_t *)(cursor + 4);
+        int32_t template_id, id, i;
+        volatile GfxPrimitiveKind1Parameters *mesh;
+        volatile int32_t (*uv)[2];
+
+        cursor += 8;
+        /* An oversized mesh returns the previous IDs without terminators. */
+        if (vertices >= 50000)
+            return lists;
+        template_id = vertices < 50 ? 5 : vertices < 5000 ? 6 : 7;
+        Gfx_CopyPrimitiveDescriptor(&primitive, template_id);
+        mesh = (volatile GfxPrimitiveKind1Parameters *)primitive.parameters;
+        uv = (volatile int32_t (*)[2])Gfx_AllocBytes((uint32_t)vertices * sizeof(*uv));
+        for (i = 0; i < vertices; ++i) {
+            const volatile int32_t *xyz = (const volatile int32_t *)cursor;
+            const volatile float *texture = (const volatile float *)(cursor + 12);
+            int32_t x = xyz[0];
+            int32_t u;
+            float unit;
+            ((volatile float *)mesh->storage4)[3u * i] = (float)x;
+            ((volatile float *)mesh->storage4)[3u * i + 1] = (float)xyz[1];
+            ((volatile float *)mesh->storage4)[3u * i + 2] = (float)xyz[2];
+            u = (int32_t)(texture[0] * g_binaryMeshEncodeUv);
+            /* Load the V origin before the first unchecked UV write. */
+            unit = g_math3dUnitAndZero[0];
+            uv[i][0] = u;
+            uv[i][1] = (int32_t)((unit - texture[1]) * g_binaryMeshEncodeUv);
+            cursor += 20;
+        }
+        mesh->count0 = (uint32_t)vertices;
+        for (i = 0; i < faces; ++i) {
+            const volatile uint32_t *indices = (const volatile uint32_t *)cursor;
+            uint32_t index[3];
+            uint32_t corner;
+            volatile uint32_t *volatile face;
+            int32_t material;
+
+            index[0] = indices[0];
+            index[1] = indices[1];
+            /* Capture only the first destination between index reads.
+             * Later stores use the current buffer, even after an aliasing write. */
+            face = (volatile uint32_t *)mesh->storage16;
+            index[2] = indices[2];
+            cursor += 12;
+            face[4u * i] = 3;
+            ((volatile uint32_t *)mesh->storage16)[4u * i + 1] = index[0];
+            ((volatile uint32_t *)mesh->storage16)[4u * i + 2] = index[1];
+            ((volatile uint32_t *)mesh->storage16)[4u * i + 3] = index[2];
+
+            /* The original encodes with 65535 but decodes with 1/65536. */
+            for (corner = 0; corner < 3; ++corner) {
+                const volatile int32_t *pair = uv[index[corner]];
+                volatile float *volatile out = (volatile float *)mesh->storage20;
+                uint32_t offset = 6u * i + 2u * corner;
+                int32_t v;
+                out[offset] = pair[0] * g_binaryMeshDecodeUv;
+                v = pair[1];
+                ((volatile float *)mesh->storage20)[offset + 1] = v * g_binaryMeshDecodeUv;
+            }
+            material = Gfx_FindNamedResource((const char *)cursor);
+            if (!material)
+                material = Gfx_LoadLegacyImageResource((const char *)cursor, prefix, &lists, &counts);
+            ((volatile uint32_t *)mesh->storage28)[i] = (uint32_t)material;
+            while (*(const volatile uint8_t *)cursor++)
+                ;
+        }
+        Gfx_FreeBytes((void *)uv);
+        mesh->count12 = (uint32_t)faces;
+        id = Gfx_PrimitiveResourceOpNative(&primitive, 0);
+        if (id)
+            Gfx_AppendResourceId((uint32_t **)&lists.opaque8[1], &counts.opaque8[1], (uint32_t)id);
+        Gfx_FreePrimitiveOwnedFields(&primitive);
     }
+    Gfx_AppendResourceId(&lists.named_ids, &counts.named_count, 0);
+    Gfx_AppendResourceId(&lists.image_ids, &counts.image_count, 0);
+    Gfx_AppendResourceId((uint32_t **)&lists.opaque8[1], &counts.opaque8[1], 0);
+    return lists;
 }
 
 /* Both the text and 3DS loaders ignore trailing caller-supplied transform

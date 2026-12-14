@@ -31,6 +31,7 @@ This guide covers the engine and asset formats of *Ignition* (1997). The port ta
 | [Font measurement and drawing, RVAs `0x564D0` and `0x56660`](ports/font-scan.md) | Signed glyph indices, spaces, centering and callback changes. |
 | [Race HUD font loader, RVA `0x1AC40`](ports/hud-font-loader.md) | The loader reads font data, publishes handles to HUD slots and takes the observed error paths. The native fixture exercises file loading and parsing with absent glyphs. |
 | [Memory pools, RVAs `0x5AFB0` and `0x5B080`](ports/memory-pools.md) | Track segment allocation, zero-fill order, size-gated release and pool reuse. |
+| [Binary mesh reader, RVA `0x62110`](ghidra/windows_legacy_binary_mesh.md#reviewed-format-3-reader) | Vertex and material data, two UV scales, partial returns and list order. |
 | [3DS reader, RVA `0x62440`](ghidra/windows_graphics_3ds_parser.md#reviewed-windows-wrapper) | Format 4 entry, object and material cleanup, result copy and repeated loads. |
 | [Secondary records](ghidra/windows_secondary_resource_records.md#reviewed-c-operation) and [mesh placement](ghidra/windows_mesh_secondary_resources.md#reviewed-c-placement) | Resource ID allocation and release, placement from defaults and in-place updates. |
 | [Mesh image loaders, RVAs `0x63250` and `0x633A0`](ports/mesh-images.md) | Signed legacy dimensions, indexed TGA offsets and texture registration through mesh readers. |

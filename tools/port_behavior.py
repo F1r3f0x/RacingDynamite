@@ -30,6 +30,12 @@ class Contract:
 
 # A review selects a known contract. Only the registry supplies executable paths.
 CONTRACTS = {
+    'binary-mesh-v1': Contract(
+        0x62110, '_Gfx_LoadLegacyBinaryMesh', 'tests/binary_mesh/run.py',
+        ('tests/binary_mesh/contract.py', 'tests/binary_mesh/caller.c',
+         'tests/font_scan/contract.py', 'tests/table_init/contract.py',
+         'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/binary-mesh-contract'), 41),
     'primitive-publish-v1': Contract(
         0x60150, '_Gfx_PrimitiveResourceOpNative', 'tests/primitive_records/run_publish.py',
         ('tests/primitive_records/contract.py', 'tests/primitive_records/caller.c',

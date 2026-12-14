@@ -31,6 +31,30 @@ Their verified data and operands remain VA 0x47afb8 and 0x47afc0.
 Separate scalar declarations perturbed the register schedule of the
 previously matched lightmap quad routine. The shared array preserves it.
 
+## Reviewed format 3 reader
+
+The [C reader](../../decomp/src/graphics_resources.c) keeps the two UV
+scales separate. For example, U = 1 becomes 65,535 and the face receives
+65,535/65,536. V = 0.5 becomes 32,767 and the face receives 32,767/65,536.
+The [native format dispatcher test](../../tests/binary_mesh/caller.c)
+checks these values on a three-vertex mesh with a synthetic legacy image.
+Its mutation writes a face size of two and fails the packet check.
+
+The [comparison](../../tests/binary_mesh/contract.py) executes the Windows
+initializer and the pinned conversion helper. It checks memory order, changes
+to destination pointers between stores, signed count boundaries, absent
+terminators on an oversized second mesh, non-finite inputs and selected
+faults. The reader loads the V origin before the first UV write, which
+matters when allocation returns null. An unaligned next face is possible
+because a material name ends at its first zero byte.
+
+The [review](../../tracking/behavior/0x62110.json) uses controlled allocation,
+material, descriptor and list services. Positive threshold probes stop at
+the first inaccessible vertex. These checks do not establish full-capacity
+imports, general malformed input handling, exception recovery or rendering.
+
+## Historical matching trial
+
 An ordinary C implementation compiled as a complete unit emitted 745
 bytes. It changed cursor advances, frame layout, integer conversions and
 the ordering of live buffer reads. The assembly exception uses typed frame
