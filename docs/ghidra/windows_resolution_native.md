@@ -1,5 +1,9 @@
 # Native resolution configuration
 
+This historical note describes an earlier build. The
+[current C implementation and review](windows_race_resolution.md#4-reviewed-windows-behavior)
+preserve the three mode checks and the original rain factors.
+
 The existing race.c owner reconstructs the complete int32_t(void) cdecl function
 at RVA3DEA0,1021 bytes. The authenticated IGN_WIN.EXE remains915968 bytes, base400000,
 SHA-2567665e4e736bfd6c90790cedbb27e2de7e98a167374eb77933533c54ef0dc8782.

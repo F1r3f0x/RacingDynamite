@@ -30,6 +30,24 @@ class Contract:
 
 # A review selects a known contract. Only the registry supplies executable paths.
 CONTRACTS = {
+    'race-palette-restore-v1': Contract(
+        0x41360, '_Race_RestorePalette', 'tests/race_palette/run_restore.py',
+        ('tests/race_palette/contract.py', 'tests/race_palette/caller.c',
+         'tests/font_scan/contract.py', 'tests/table_init/contract.py',
+         'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/race-palette-restore-contract'), 44),
+    'race-palette-fade-v1': Contract(
+        0x45F20, '_Race_FadePalette', 'tests/race_palette/run_fade.py',
+        ('tests/race_palette/contract.py', 'tests/race_palette/caller.c',
+         'tests/font_scan/contract.py', 'tests/table_init/contract.py',
+         'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/race-palette-fade-contract'), 46),
+    'race-palette-resolution-v1': Contract(
+        0x3DEA0, '_Race_ConfigureScreenResolution', 'tests/race_palette/run_resolution.py',
+        ('tests/race_palette/contract.py', 'tests/race_palette/caller.c',
+         'tests/font_scan/contract.py', 'tests/table_init/contract.py',
+         'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/race-palette-resolution-contract'), 49),
     'shutdown-game-v1': Contract(
         0x20B70, '_Game_CleanupResources', 'tests/shutdown/run_game.py',
         ('tests/shutdown/contract.py', 'tests/shutdown/caller.c',

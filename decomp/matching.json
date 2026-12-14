@@ -10635,9 +10635,9 @@
       "va": 4692344,
       "evidence": "docs/ghidra/windows_race_remaining_correspondences.md"
     },
-    "?kResolutionRainFactors@?1??Race_ConfigureScreenResolution@@9@9": {
+    "_g_raceResolutionRainFactors": {
       "va": 4696112,
-      "evidence": "docs/ghidra/windows_race_resolution_schedule.md"
+      "evidence": "docs/ghidra/windows_race_resolution.md"
     },
     "_g_nativeSurfaceWindow": {
       "va": 4798264,

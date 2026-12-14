@@ -1,0 +1,41 @@
+{
+  "rva": 286496,
+  "symbol": "Race_FadePalette",
+  "owner": "decomp/src/race.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "race-palette-fade-v1",
+  "scope": "Compare forward byte copies, overlap, masks, live changes, wrapped signed differences, x87 conversion calls, faults and result pointers. Subtract the step in the control. Check complete rain palettes from three resolution modes.",
+  "assumptions": [
+    "Pinned VC4.2 x86 cdecl with 32-bit little-endian pointers and clear direction flag.",
+    "Masked x87 on the pinned compiler with locked LIBC conversion. The native driver uses a single rain viewport and a 0.5 factor."
+  ],
+  "exclusions": [
+    "Physical behavior of x87 overflow, unmasked exceptions, arbitrary asynchronous writes and visual fidelity."
+  ],
+  "fixtures": {
+    "tests/race_palette/run_fade.py": "295070aa387bbb9aac34215bdbdd9c52f897053e46fc351211469cce46e3bab4",
+    "tests/race_palette/contract.py": "cec6b6030aaf61ee262fd104007d540275f6cce44f253362245be1e711eef63f",
+    "tests/race_palette/caller.c": "bdb890d923a8396f207ff716b0fbe594ef355aa696d2c8026eff57f8f99b6a2b",
+    "tests/font_scan/contract.py": "cbf095437b152f8ff33f0a735545b43c35afc7266c56aa34692858ef423128f4",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
+  },
+  "review": {
+    "commit": "ed485ebe0fddc6d84cb369a6d1bfc1b921413ff6",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-race-palette/reviewed",
+    "result": "build/race-palette-fade-contract/314e951fd9634807925d67d9f7e808c2/result.json",
+    "result_sha256": "6fc43fa1f26cf62d816e8314168969ebb2249fea6d4ee2c63a1b7997bce0d576",
+    "owner_sha256": "1b97764a3b4bc214eb9f275a7bd17f8bcc0d08ffec5b27f4461e5d858844c708",
+    "link_report_sha256": "a5fa9ba3538e13d1e5803612c8023e153557110d4bce30f763ba82471517d714",
+    "cases_sha256": "c40549ada6db76c707888cd834067aac17a295e60c5dd3a228aea0781babfe85",
+    "cases": 58,
+    "mutation_detections": 44,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 46
+    }
+  }
+}

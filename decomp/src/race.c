@@ -936,20 +936,17 @@ void Race_DrawNotifications(void)
     }
 }
 
-/*
- * @original Race_RestorePalette (IGN_WIN.EXE @ 0x00441360, race.c)
- * @fidelity EXACT
- */
-void Race_RestorePalette(void) {
-    Gfx_SetPaletteNative(g_pTrackCOL + 8);
-    /* Preserve the original EAX result and ordered live DWORD publications.
-     * VC4.2 C temporaries reorder accesses or reuse EAX; see matching evidence. */
-    __asm {
-        mov ecx, dword ptr [g_pActiveTAB]
-        mov edx, dword ptr [g_lisaDrawCommands]
-        mov dword ptr [g_menuRasterContext + 12], ecx
-        mov dword ptr [g_menuRasterContext + 0], edx
-    }
+/* @original Race_RestorePalette (IGN_WIN.EXE @ 0x00441360, race.c) */
+int32_t Race_RestorePalette(void)
+{
+    int32_t result = Gfx_SetPaletteNative((const uint8_t *)((uintptr_t)g_pTrackCOL + 8u));
+    /* The palette callback can replace both inputs. Snapshot them before publication. */
+    uint8_t * volatile lookup = g_pActiveTAB;
+    uint32_t * volatile commands = g_lisaDrawCommands;
+
+    g_menuRasterContext.lookup = lookup;
+    g_menuRasterContext.command_list = (int32_t)(uintptr_t)commands;
+    return result;
 }
 
 #include "race_vehicle_camera.h"
@@ -1225,119 +1222,35 @@ void Race_UpdateCameraSmoothing(int32_t delta_time)
     }
 }
 
-/*
- * @original Race_FadePalette (IGN_WIN.EXE @ 0x00445F20, race.c)
- * @fidelity EXACT
- */
-/* Preserve the native palette copy, mask traversal, and x87 conversion order. */
-__declspec(naked)
-uint8_t *Race_FadePalette(const uint8_t *src_palette, int32_t target_r, int32_t target_g, int32_t target_b, double factor, const int32_t *mask)
+/* @original Race_FadePalette (IGN_WIN.EXE @ 0x00445F20, race.c) */
+uint8_t *Race_FadePalette(const uint8_t *src_palette, int32_t target_r, int32_t target_g,
+                          int32_t target_b, double factor, const int32_t *mask)
 {
-    __asm {
-        mov ecx, dword ptr [esp + 4]
-        sub esp, 4
-        xor eax, eax
-        nop
-        push ebx
-        push esi
-        push edi
-        push ebp
-    copy_palette:
-        mov dl, byte ptr [eax + ecx]
-        inc eax
-        cmp eax, 0x300
-        nop
-        mov byte ptr [g_raceFadedPalette4CD8A8 + eax - 1], dl
-        jl short copy_palette
-        fld qword ptr [esp + 0x28]
-        mov edi, offset g_raceFadedPalette4CD8A8
-        mov ebp, dword ptr [esp + 0x30]
-        mov esi, ebp
-    test_mask:
-        test ebp, ebp
-        je short fade_without_mask
-        mov eax, dword ptr [esi]
-        test eax, eax
-        jne advance_color
-        mov bl, byte ptr [edi]
-        mov ecx, dword ptr [esp + 0x1c]
-        xor eax, eax
-        mov al, bl
-        sub ecx, eax
-        mov dword ptr [esp + 0x10], ecx
-        fild dword ptr [esp + 0x10]
-        fmul st, st(1)
-        call _ftol
-        add al, bl
-        mov ecx, dword ptr [esp + 0x20]
-        mov byte ptr [edi], al
-        xor eax, eax
-        mov bl, byte ptr [edi + 1]
-        mov al, bl
-        sub ecx, eax
-        mov dword ptr [esp + 0x10], ecx
-        fild dword ptr [esp + 0x10]
-        fmul st, st(1)
-        call _ftol
-        add al, bl
-        mov ecx, dword ptr [esp + 0x24]
-        mov byte ptr [edi + 1], al
-        xor eax, eax
-        mov bl, byte ptr [edi + 2]
-        mov al, bl
-        sub ecx, eax
-        mov dword ptr [esp + 0x10], ecx
-        fild dword ptr [esp + 0x10]
-        jmp short fade_blue
-    fade_without_mask:
-        mov bl, byte ptr [edi]
-        mov ecx, dword ptr [esp + 0x1c]
-        xor eax, eax
-        mov al, bl
-        sub ecx, eax
-        mov dword ptr [esp + 0x10], ecx
-        fild dword ptr [esp + 0x10]
-        fmul st, st(1)
-        call _ftol
-        add al, bl
-        mov ecx, dword ptr [esp + 0x20]
-        mov byte ptr [edi], al
-        xor eax, eax
-        mov bl, byte ptr [edi + 1]
-        mov al, bl
-        sub ecx, eax
-        mov dword ptr [esp + 0x10], ecx
-        fild dword ptr [esp + 0x10]
-        fmul st, st(1)
-        call _ftol
-        add al, bl
-        mov ecx, dword ptr [esp + 0x24]
-        mov byte ptr [edi + 1], al
-        xor eax, eax
-        mov bl, byte ptr [edi + 2]
-        mov al, bl
-        sub ecx, eax
-        mov dword ptr [esp + 0x10], ecx
-        fild dword ptr [esp + 0x10]
-    fade_blue:
-        fmul st, st(1)
-        call _ftol
-        add al, bl
-        mov byte ptr [edi + 2], al
-    advance_color:
-        add edi, 3
-        add esi, 4
-        cmp edi, offset g_raceFadedPalette4CD8A8 + 0x300
-        jb test_mask
-        fstp st(0)
-        mov eax, offset g_raceFadedPalette4CD8A8
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, 4
-        ret
+    volatile uint8_t *output = g_raceFadedPalette4CD8A8;
+    const volatile uint8_t *source = src_palette;
+    int32_t target[3];
+    int i, channel;
+
+    /* Preserve the forward byte copy even when the source overlaps the result. */
+    for (i = 0; i < 768; ++i)
+        output[i] = source[i];
+
+    target[0] = target_r;
+    target[1] = target_g;
+    target[2] = target_b;
+    for (i = 0; i < 256; ++i) {
+        if (mask && ((const volatile int32_t *)mask)[i])
+            continue;
+        for (channel = 0; channel < 3; ++channel) {
+            int index = i * 3 + channel;
+            uint8_t old = output[index];
+            int32_t difference = (int32_t)((uint32_t)target[channel] - old);
+            /* Truncate the signed step before adding it, then wrap to a byte. */
+            uint32_t step = (uint32_t)(__int64)(difference * factor);
+            output[index] = (uint8_t)(old + step);
+        }
     }
+    return g_raceFadedPalette4CD8A8;
 }
 
 /*
@@ -2263,10 +2176,6 @@ extern volatile int32_t g_WeatherViewportCount; /* VA 0x0054F98C */
 extern volatile int32_t g_WeatherType; /* VA 0x00553774 */
 extern int32_t * volatile g_pRainMesh_P2; /* VA 0x00563C34 */
 
-/*
- * @original Race_ConfigureScreenResolution (IGN_WIN.EXE @ 0x0043DEA0, race.c)
- * @fidelity EXACT
- */
 /* Original records are four-byte packed; untouched spans remain opaque. */
 #pragma pack(push, 1)
 typedef union RaceConfigDouble {
@@ -2323,337 +2232,89 @@ typedef char RaceConfigAngleCopy[(offsetof(RaceVehicleConfig, angle_copy) == 0xb
 /* Canonical writable error text at original VA004989DC. */
 char g_graphicsModeErrorText[32] = "Cannot use this graphics mode.\n";
 
-/* Complete native schedule; see windows_resolution_native.md. */
-__declspec(naked)
+const volatile double g_raceResolutionRainFactors[2] = {0.02, 0.5}; /* VA 0x0047A830 */
+typedef char RaceConfigDistance58[(offsetof(RaceVehicleConfig, distance58) == 0x58) ? 1 : -1];
+typedef char RaceConfigDistance5C[(offsetof(RaceVehicleConfig, distance5c) == 0x5c) ? 1 : -1];
+typedef char RaceConfigValue60[(offsetof(RaceVehicleConfig, value60) == 0x60) ? 1 : -1];
+
+/* @original Race_ConfigureScreenResolution (IGN_WIN.EXE @ 0x0043DEA0, race.c) */
 int32_t Race_ConfigureScreenResolution(void)
 {
-    static const volatile double kResolutionRainFactors[2] = {0.02, 0.5};
-    /* Borrowed native stack and outgoing cdecl argument views; no C storage. */
-#pragma pack(push, 4)
-    typedef struct ResolutionNativeFrame {
-        uint32_t saved_ebp, saved_edi, saved_esi, saved_ebx;
-        int32_t rain_half;
-        void *return_address;
-    } ResolutionNativeFrame;
-    typedef struct ResolutionFadeArguments {
-        const uint8_t *palette;
-        int32_t red, green, blue;
-        double factor;
-        void *pool;
-    } ResolutionFadeArguments;
-#pragma pack(pop)
-    enum {
-        RR_WORD=sizeof(uint32_t),
-        RR_FRAME_BYTES=offsetof(ResolutionNativeFrame,return_address),
-        RR_LOCAL_BYTES=RR_FRAME_BYTES-4*RR_WORD,
-        RR_RAIN_HALF=offsetof(ResolutionNativeFrame,rain_half),
-        RR_ARG_FACTOR=offsetof(ResolutionFadeArguments,factor),
-        RR_RECORD_BYTES=sizeof(RaceVehicleConfig),
-        RR_C_DISTANCE58=offsetof(RaceVehicleConfig,distance58),
-        RR_C_DISTANCE5C=offsetof(RaceVehicleConfig,distance5c),
-        RR_C_VALUE60=offsetof(RaceVehicleConfig,value60)
-    };
-    typedef char ResolutionFrameSize[(sizeof(ResolutionNativeFrame)==24 && RR_FRAME_BYTES==20 && RR_LOCAL_BYTES==4 && RR_WORD==4)?1:-1];
-    typedef char ResolutionFrameFields[(RR_RAIN_HALF==16 && RR_ARG_FACTOR==16 && sizeof(ResolutionFadeArguments)==28 && sizeof(double)==8)?1:-1];
-    typedef char ResolutionConfigFields[(RR_RECORD_BYTES==200 && RR_C_DISTANCE58==0x58 && RR_C_DISTANCE5C==0x5c && RR_C_VALUE60==0x60)?1:-1];
-    __asm {
-        sub esp, RR_LOCAL_BYTES
-        mov eax, dword ptr [g_gameResolutionMode]
-        test eax, eax
-        nop
-        push ebx
-        push esi
-        push edi
-        push ebp
-        jne resolution_check_mode_640
-        mov dword ptr [g_nativeSurfaceWidth], 0x140
-        mov dword ptr [g_nativeSurfaceHeight], 0xc8
-        mov dword ptr [g_nativeSurfaceBitDepth], 8
-        mov esi, 1
-        mov dword ptr [g_nativeBackbufferCount], esi
-        call Gfx_Rebuild
-        test eax, eax
-        jne short resolution_configure_320
-        push offset g_graphicsModeErrorText
-        push offset g_gameErrorMessage
-        call sprintf
-        add esp, 8
-        xor eax, eax
-        mov dword ptr [g_gameGraphicsInitErrorFlag], esi
-        nop
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, RR_LOCAL_BYTES
-        ret
-resolution_configure_320:
-        mov edx, 0xc8
-        xor ecx, ecx
-        mov eax, dword ptr [g_NumRacers]
-        mov dword ptr [g_gameHeight563C10], edx
-        mov dword ptr [g_gameWidth553000], 0x140
-        cmp eax, ecx
-        jle short resolution_palette_320
-        xor eax, eax
-        mov esi, 0xa4
-        xor edi, edi
-        mov ebx, 0x40390000
-resolution_racers_320:
-        mov ebp, dword ptr [g_pVehicleConfigs]
-        inc ecx
-        mov dword ptr [ebp + eax + RR_C_DISTANCE58], edx
-        mov ebp, dword ptr [g_pVehicleConfigs]
-        mov dword ptr [ebp + eax + RR_C_DISTANCE5C], esi
-        mov ebp, dword ptr [g_pVehicleConfigs]
-        mov dword ptr [ebp + eax + RR_C_VALUE60], edi
-        mov dword ptr [ebp + eax + RR_C_VALUE60 + RR_WORD], ebx
-        add eax, edx
-        cmp dword ptr [g_NumRacers], ecx
-        jg short resolution_racers_320
-resolution_palette_320:
-        call Race_RestorePalette
-        mov eax, dword ptr [g_WeatherActive]
-        cmp eax, 1
-        jne short resolution_check_mode_640
-        mov eax, dword ptr [g_IsSplitScreen]
-        test eax, eax
-        jne short resolution_check_mode_640
-        mov eax, dword ptr [g_WeatherViewportCount]
-        cmp eax, 1
-        jne short resolution_check_mode_640
-        mov eax, dword ptr [g_WeatherType]
-        cmp eax, 1
-        jne short resolution_check_mode_640
-        mov eax, dword ptr [g_pRainMesh_P2]
-        push 0
-        mov eax, dword ptr [eax + 4]
-        cdq
-        sub eax, edx
-        sub esp, 8
-        sar eax, 1
-        mov dword ptr [esp + RR_RAIN_HALF + 3*RR_WORD], eax
-        push 0x31
-        fild dword ptr [esp + RR_RAIN_HALF + 4*RR_WORD]
-        push 0x22
-        mov eax, dword ptr [g_pTrackCOL]
-        push 0x22
-        add eax, 8
-        fmul qword ptr [kResolutionRainFactors]
-        push eax
-        fmul qword ptr [kResolutionRainFactors + 8]
-        fstp qword ptr [esp + RR_ARG_FACTOR]
-        call Race_FadePalette
-        add esp, 0x1c
-        push eax
-        call Gfx_SetPaletteNative
-        add esp, 4
-resolution_check_mode_640:
-        mov esi, 1
-        mov eax, dword ptr [g_gameResolutionMode]
-        cmp eax, esi
-        jne resolution_check_mode_800
-        mov dword ptr [g_nativeSurfaceWidth], 0x280
-        mov dword ptr [g_nativeSurfaceHeight], 0x1e0
-        mov dword ptr [g_nativeSurfaceBitDepth], 8
-        mov dword ptr [g_nativeBackbufferCount], esi
-        call Gfx_Rebuild
-        test eax, eax
-        jne short resolution_configure_640
-        push offset g_graphicsModeErrorText
-        push offset g_gameErrorMessage
-        call sprintf
-        add esp, 8
-        xor eax, eax
-        mov dword ptr [g_gameGraphicsInitErrorFlag], esi
-        nop
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, RR_LOCAL_BYTES
-        ret
-resolution_configure_640:
-        xor edx, edx
-        mov eax, dword ptr [g_NumRacers]
-        mov dword ptr [g_gameWidth553000], 0x280
-        mov dword ptr [g_gameHeight563C10], 0x1e0
-        cmp eax, edx
-        jle short resolution_palette_640
-        xor ecx, ecx
-        mov esi, 0x1a9
-        xor edi, edi
-        mov ebx, 0x40240000
-resolution_racers_640:
-        mov eax, dword ptr [g_pVehicleConfigs]
-        add ecx, RR_RECORD_BYTES
-        mov dword ptr [eax + ecx + RR_C_DISTANCE58 - RR_RECORD_BYTES], esi
-        mov eax, dword ptr [g_pVehicleConfigs]
-        inc edx
-        nop
-        mov dword ptr [eax + ecx + RR_C_DISTANCE5C - RR_RECORD_BYTES], esi
-        mov eax, dword ptr [g_pVehicleConfigs]
-        mov dword ptr [eax + ecx + RR_C_VALUE60 - RR_RECORD_BYTES], edi
-        mov dword ptr [eax + ecx + RR_C_VALUE60 + RR_WORD - RR_RECORD_BYTES], ebx
-        cmp dword ptr [g_NumRacers], edx
-        jg short resolution_racers_640
-resolution_palette_640:
-        call Race_RestorePalette
-        mov eax, dword ptr [g_WeatherActive]
-        cmp eax, 1
-        jne short resolution_check_mode_800
-        mov eax, dword ptr [g_IsSplitScreen]
-        test eax, eax
-        jne short resolution_check_mode_800
-        mov eax, dword ptr [g_WeatherViewportCount]
-        cmp eax, 1
-        jne short resolution_check_mode_800
-        mov eax, dword ptr [g_WeatherType]
-        cmp eax, 1
-        jne short resolution_check_mode_800
-        mov eax, dword ptr [g_pRainMesh_P2]
-        push 0
-        mov eax, dword ptr [eax + 4]
-        cdq
-        sub eax, edx
-        sub esp, 8
-        sar eax, 1
-        mov dword ptr [esp + RR_RAIN_HALF + 3*RR_WORD], eax
-        push 0x31
-        fild dword ptr [esp + RR_RAIN_HALF + 4*RR_WORD]
-        push 0x22
-        mov eax, dword ptr [g_pTrackCOL]
-        push 0x22
-        add eax, 8
-        fmul qword ptr [kResolutionRainFactors]
-        push eax
-        fmul qword ptr [kResolutionRainFactors + 8]
-        fstp qword ptr [esp + RR_ARG_FACTOR]
-        call Race_FadePalette
-        add esp, 0x1c
-        push eax
-        call Gfx_SetPaletteNative
-        add esp, 4
-resolution_check_mode_800:
-        mov eax, dword ptr [g_gameResolutionMode]
-        cmp eax, 2
-        jne resolution_dispatch
-        mov dword ptr [g_nativeSurfaceWidth], 0x320
-        mov dword ptr [g_nativeSurfaceHeight], 0x258
-        mov dword ptr [g_nativeSurfaceBitDepth], 8
-        mov esi, 1
-        mov dword ptr [g_nativeBackbufferCount], esi
-        call Gfx_Rebuild
-        test eax, eax
-        jne short resolution_configure_800
-        push offset g_graphicsModeErrorText
-        push offset g_gameErrorMessage
-        call sprintf
-        add esp, 8
-        xor eax, eax
-        mov dword ptr [g_gameGraphicsInitErrorFlag], esi
-        nop
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, RR_LOCAL_BYTES
-        ret
-resolution_configure_800:
-        xor edx, edx
-        mov eax, dword ptr [g_NumRacers]
-        mov dword ptr [g_gameWidth553000], 0x320
-        mov dword ptr [g_gameHeight563C10], 0x258
-        cmp eax, edx
-        jle short resolution_palette_800
-        xor ecx, ecx
-        mov esi, 0x226
-        xor edi, edi
-        mov ebx, 0x40240000
-resolution_racers_800:
-        mov eax, dword ptr [g_pVehicleConfigs]
-        add ecx, RR_RECORD_BYTES
-        mov dword ptr [eax + ecx + RR_C_DISTANCE58 - RR_RECORD_BYTES], esi
-        mov eax, dword ptr [g_pVehicleConfigs]
-        inc edx
-        nop
-        mov dword ptr [eax + ecx + RR_C_DISTANCE5C - RR_RECORD_BYTES], esi
-        mov eax, dword ptr [g_pVehicleConfigs]
-        mov dword ptr [eax + ecx + RR_C_VALUE60 - RR_RECORD_BYTES], edi
-        mov dword ptr [eax + ecx + RR_C_VALUE60 + RR_WORD - RR_RECORD_BYTES], ebx
-        cmp dword ptr [g_NumRacers], edx
-        jg short resolution_racers_800
-resolution_palette_800:
-        call Race_RestorePalette
-        mov eax, dword ptr [g_WeatherActive]
-        cmp eax, 1
-        jne short resolution_dispatch
-        mov eax, dword ptr [g_IsSplitScreen]
-        test eax, eax
-        jne short resolution_dispatch
-        mov eax, dword ptr [g_WeatherViewportCount]
-        cmp eax, 1
-        jne short resolution_dispatch
-        mov eax, dword ptr [g_WeatherType]
-        cmp eax, 1
-        jne short resolution_dispatch
-        mov eax, dword ptr [g_pRainMesh_P2]
-        push 0
-        mov eax, dword ptr [eax + 4]
-        cdq
-        sub eax, edx
-        sub esp, 8
-        sar eax, 1
-        mov dword ptr [esp + RR_RAIN_HALF + 3*RR_WORD], eax
-        push 0x31
-        fild dword ptr [esp + RR_RAIN_HALF + 4*RR_WORD]
-        push 0x22
-        mov eax, dword ptr [g_pTrackCOL]
-        push 0x22
-        add eax, 8
-        fmul qword ptr [kResolutionRainFactors]
-        push eax
-        fmul qword ptr [kResolutionRainFactors + 8]
-        fstp qword ptr [esp + RR_ARG_FACTOR]
-        call Race_FadePalette
-        add esp, 0x1c
-        push eax
-        call Gfx_SetPaletteNative
-        add esp, 4
-resolution_dispatch:
-        push 8
-        mov eax, dword ptr [g_gameHeight563C10]
-        push eax
-        mov ecx, dword ptr [g_gameWidth553000]
-        push ecx
-        push ecx
-        push offset g_gameSurfaceBuffer563DB0
-        call Gfx_ConfigureDispatch
-        add esp, 0x14
-        mov edx, dword ptr [g_gameWidth553000]
-        imul edx, dword ptr [g_gameHeight563C10]
-        test edx, edx
-        jle short resolution_scene
-        mov edi, offset g_gameSurfaceBuffer563DB0
-        xor eax, eax
-        mov ecx, edx
-        shr ecx, 2
-        rep stosd
-        mov ecx, edx
-        and ecx, 3
-        rep stosb
-resolution_scene:
-        call Race_InitGraphicsScene
-        call Timer_GetDeltaTime
-        fstp st(0)
-        xor eax, eax
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, RR_LOCAL_BYTES
-        ret
+    volatile int32_t *game_width = &g_gameWidth553000;
+    volatile int32_t *game_height = &g_gameHeight563C10;
+    int32_t mode, width, height, distance, count, i;
+    volatile int32_t dispatch_height, clear_width;
+    volatile uint32_t *pixels;
+    uint32_t bytes;
+
+    /* A callback can select a later mode during this same update. */
+    for (mode = 0; mode < 3; ++mode) {
+        if (g_gameResolutionMode != mode)
+            continue;
+        width = mode == 0 ? 320 : (mode == 1 ? 640 : 800);
+        height = mode == 0 ? 200 : (mode == 1 ? 480 : 600);
+        g_nativeSurfaceWidth = width;
+        g_nativeSurfaceHeight = height;
+        g_nativeSurfaceBitDepth = 8;
+        g_nativeBackbufferCount = 1;
+        if (!Gfx_Rebuild()) {
+            sprintf(g_gameErrorMessage, g_graphicsModeErrorText);
+            g_gameGraphicsInitErrorFlag = 1;
+            return 0;
+        }
+
+        count = *(volatile int32_t *)&g_NumRacers;
+        if (mode == 0) {
+            *game_height = height;
+            *game_width = width;
+        } else {
+            *game_width = width;
+            *game_height = height;
+        }
+        distance = mode == 0 ? 164 : (mode == 1 ? 425 : 550);
+        for (i = 0; i < count; ++i) {
+            volatile RaceVehicleConfig *config;
+            config = (volatile RaceVehicleConfig *)g_pVehicleConfigs + i;
+            config->distance58 = mode == 0 ? 200 : distance;
+            config = (volatile RaceVehicleConfig *)g_pVehicleConfigs + i;
+            config->distance5c = distance;
+            config = (volatile RaceVehicleConfig *)g_pVehicleConfigs + i;
+            /* Publish the low word first, then complete 25.0 or 10.0. */
+            config->value60.words.low = 0;
+            config->value60.words.high = mode == 0 ? 0x40390000u : 0x40240000u;
+            count = *(volatile int32_t *)&g_NumRacers;
+        }
+
+        Race_RestorePalette();
+        if (g_WeatherActive[0] == 1 && !g_IsSplitScreen &&
+            g_WeatherViewportCount == 1 && g_WeatherType == 1) {
+            int32_t half = ((volatile int32_t *)g_pRainMesh_P2)[1] / 2;
+            const uint8_t *palette = (const uint8_t *)((uintptr_t)g_pTrackCOL + 8u);
+            double factor = half * g_raceResolutionRainFactors[0];
+            factor *= g_raceResolutionRainFactors[1];
+            Gfx_SetPaletteNative(Race_FadePalette(palette, 34, 34, 49, factor, NULL));
+        }
     }
+
+    dispatch_height = *game_height;
+    width = *game_width;
+    Gfx_ConfigureDispatch(g_gameSurfaceBuffer563DB0, width, width, dispatch_height, 8);
+
+    /* Dispatch can change the dimensions. Test the signed low product. */
+    clear_width = *game_width;
+    bytes = (uint32_t)clear_width * (uint32_t)*game_height;
+    if ((int32_t)bytes > 0) {
+        pixels = (volatile uint32_t *)g_gameSurfaceBuffer563DB0;
+        while (bytes >= 4) {
+            *pixels++ = 0;
+            bytes -= 4;
+        }
+        for (i = 0; i < (int32_t)bytes; ++i)
+            ((volatile uint8_t *)pixels)[i] = 0;
+    }
+    Race_InitGraphicsScene();
+    Timer_GetDeltaTime();
+    return 0;
 }
 
 extern volatile double g_RaceTimer; /* VA 0x0054F980 */

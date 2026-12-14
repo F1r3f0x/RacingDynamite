@@ -6,6 +6,27 @@ This document records the authentic binary analysis and C89 reconstruction of `R
 
 ---
 
+## Open behavior when no racer qualifies
+
+The historical C sketch below initializes the candidate index to zero.
+The [production assembly](../../decomp/src/race.c) and authenticated original
+instead read the prior word four bytes below entry ESP. If the scan never
+replaces that word, it can affect both the leader and the debounce counter.
+
+An original-only check of `0x438050` used one finished racer (field
+`+0x528 = 1`), leader 0 and counter 20. With entry ESP minus four seeded
+to 0, the function returned 2 and reset the counter to 0. Changing only
+the seed to 1 or `0x12345678` returned 2, wrote the seed as leader and
+raised the counter to 21. Modes 0 and 3 both exhibited this result.
+The [viewport caller](../../decomp/src/race_viewport.c) at `0x4372e8`
+resets the leader on the count-plus-one path, but that reset does not
+undo the counter change.
+
+Keep this function open. Revisit when the incoming word can be sourced
+from the viewport call paths in defined C and the next frame's debounce
+state can be compared with the original. These controlled seeds establish
+sensitivity to stack contents. Their frequency during a race is unknown.
+
 ## 1. Binary Provenance and Classification
 
 - **Virtual Address**: `0x00438050` (RVA `0x38050`)

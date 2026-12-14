@@ -13,8 +13,8 @@ This document records the authentic binary analysis and C89 reconstruction of `R
 - **FPO Data**: `(42, 0, 0, 0)`
   - Frame pointer omitted, 0 locals, 0 parameters, 0 saved registers
 - **SHA-256**: `1991efe112ae28293696d0aa8a929151ddb36bad496622f5b70accf484070a67`
-- **Calling Convention**: `cdecl` (void returning, 0 parameters)
-- **Signature**: `void Race_RestorePalette(void)`
+- **Calling Convention**: `cdecl` (0 parameters, preserves the upload result in EAX)
+- **Signature**: `int32_t Race_RestorePalette(void)`
 - **Classification**: `production_code` (in-race display state restoration, track palette upload, and Lisa render packet command setup)
 
 ---
@@ -26,9 +26,9 @@ The routine interacts with track resource pointers, software rendering state, an
 | Virtual Address | Symbol Name | Type | Description |
 |---|---|---|---|
 | `0x0054F900` | `g_pTrackCOL` | `uint8_t * volatile` | Pointer to loaded track `.COL` palette resource file buffer |
-| `0x00563BE4` | `g_pActiveTAB` | `uint8_t * volatile` | Pointer to loaded track `.TAB` model definition table |
+| `0x00563BE4` | `g_pActiveTAB` | `uint8_t * volatile` | Pointer to loaded track `.TAB` lookup table |
 | `0x0063C5BC` | `g_lisaDrawCommands` | `uint32_t * volatile` | Active Lisa 3D draw command list buffer |
-| `0x0049873C` | `g_menuRenderPacket49873c` | `uint8_t * volatile` | Active render packet model table pointer |
+| `0x0049873C` | `g_menuRenderPacket49873c` | `uint8_t * volatile` | Active render packet lookup pointer |
 | `0x00498730` | `g_menuRenderPacket498730` | `volatile int32_t` | Active render packet command queue pointer |
 
 ---
@@ -40,16 +40,16 @@ The routine interacts with track resource pointers, software rendering state, an
 1. Loads track `.COL` file pointer `g_pTrackCOL`.
 2. Adds `8` bytes to skip the COL file header, obtaining the 768-byte (256 * RGB) palette data.
 3. Calls `Gfx_SetPaletteNative(g_pTrackCOL + 8)` (`0x00456C40`).
-4. Copies `g_pActiveTAB` into `g_menuRenderPacket49873c`.
-5. Copies `g_lisaDrawCommands` into `g_menuRenderPacket498730`.
-6. Returns to caller.
+4. Reads the active lookup table, then the draw command pointer.
+5. Writes the saved lookup pointer at raster context offset 12, then the saved commands at offset 0.
+6. Returns the value left in EAX by the palette callback. The four identified callers ignore it.
 
 ### Downstream Call
-- `Gfx_SetPaletteNative` (`0x00456C40`, RVA `0x56C40`) in `geputget.c` / `surface.c`.
+- `Gfx_SetPaletteNative` (`0x00456C40`, RVA `0x56C40`) in [graphics_dispatch.c](../../decomp/src/graphics_dispatch.c).
 
 ### Callers
 - Called by `sub_00418650` at `0x00418680` after graphics display mode transitions.
-- Called by in-race visual overlay restoration routines at `0x0043DF65`, `0x0043E099`, and `0x0043E1CE`.
+- Called by `Race_ConfigureScreenResolution` at `0x0043DF65`, `0x0043E099`, and `0x0043E1CE`.
 
 ---
 
@@ -70,27 +70,19 @@ The routine interacts with track resource pointers, software rendering state, an
 
 ---
 
-## 5. Reconstruction
+## Reviewed Windows behavior
 
-```c
-/*
- * @original Race_RestorePalette (IGN_WIN.EXE @ 0x00441360, race.c)
- * @fidelity EXACT
- */
-void Race_RestorePalette(void) {
-    Gfx_SetPaletteNative(g_pTrackCOL + 8);
-    g_menuRenderPacket49873c = g_pActiveTAB;
-    g_menuRenderPacket498730 = (int32_t)(uintptr_t)g_lisaDrawCommands;
-}
-```
+[Race_RestorePalette in race.c](../../decomp/src/race.c) uses volatile local
+snapshots. The first C trial let VC4.2 publish the lookup pointer before
+reading the command list. A change to the list during that store would then
+reach the second store. The original always publishes the earlier value.
 
----
-
-## 6. Verification and Parity
-
-- **Compilation**: Verified under GCC direct C89 compilation into `build/decomp/windows/race_validation.dll`.
-- **Differential Emulation**: 30 randomized-seed trials in `tools/verify_race.py` comparing `IGN_WIN.EXE` against `race_validation.dll` in Unicorn emulation.
-- **Assertions**:
-  - `Gfx_SetPaletteNative` call target verified byte-for-byte with correct `g_pTrackCOL + 8` pointer and 768-byte palette data payload.
-  - Global pointer transfers `g_menuRenderPacket49873c = g_pActiveTAB` and `g_menuRenderPacket498730 = g_lisaDrawCommands` verified across all trials.
-  - Preserved register integrity (`EBX`, `ESI`, `EDI`, `EBP`) verified across all trials.
+The [differential tests](../../tests/race_palette/contract.py) compare call
+arguments, return bits, shared memory accesses and the entire context. They
+substitute a palette callback and include changes at the first store.
+The [native driver](../../tests/race_palette/caller.c) advances the live
+resolution mode from the weather palette callback to exercise all three
+resolution branches. It checks the new pointers before accepting the faded
+palette. The test stops at graphics dispatch. It does not check device
+behavior or the rest of scene initialization.
+See the [review](../../tracking/behavior/0x41360.json).

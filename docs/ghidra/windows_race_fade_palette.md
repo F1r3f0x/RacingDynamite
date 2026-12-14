@@ -9,7 +9,7 @@ This document records the authentic binary analysis and C89 reconstruction of `R
 ## 1. Binary Provenance and Classification
 
 - **Virtual Address**: `0x00445F20` (RVA `0x45F20`)
-- **Code Size**: 278 bytes (`0x00445F20` - `0x00446035`, followed by 11 bytes of alignment padding to `0x00446040`)
+- **Code Size**: 278 bytes (`0x00445F20` - `0x00446036` exclusive, followed by 10 bytes of alignment padding to `0x00446040`)
 - **FPO Data**: `(278, 1, 7, 5134)`
   - Frame pointer omitted, 1 local dword stack variable (`sub esp, 4`), 7 parameter dwords (28 bytes: pointer `src_palette`, `int32_t target_r`, `int32_t target_g`, `int32_t target_b`, 8-byte `double factor`, pointer `mask`), 4 saved registers (`ebx`, `esi`, `edi`, `ebp`, flags `0x140E`)
 - **SHA-256**: `af685b05cee846605931f41a5e83136dcd96a6742f4d499e897aa1e54bc8a085`
@@ -35,10 +35,10 @@ This document records the authentic binary analysis and C89 reconstruction of `R
    - Copies 768 bytes (`0x300` bytes = 256 colors × 3 bytes) from `src_palette` into the static destination buffer `g_raceFadedPalette4CD8A8`.
 2. **Color Channel Linear Interpolation**:
    - Loops through all 256 color entries (`i = 0..255`).
-   - If `mask != NULL` and `mask[i] != 0`: skips color `i` without modification, preserving UI/HUD/font colors from fading.
+   - If `mask != NULL` and `mask[i] != 0`: skips color `i` without modification, preserving the copied triplet.
    - For each channel (`channel in {R, G, B}`):
-     - Computes integer difference: `diff = target_channel - current_channel`.
-     - Multiplies by floating-point factor: `delta = (int32_t)((double)diff * factor)` via `_ftol`.
+     - Computes a signed difference with 32-bit wraparound, `diff = target_channel - current_channel`.
+     - Multiplies by floating-point factor: `delta = (int32_t)((double)diff * factor)` using the low bits of the signed 64-bit `_ftol` result.
      - Writes blended color: `new_channel = (uint8_t)(current_channel + delta)`.
 3. **Return Value**:
    - Returns pointer to `g_raceFadedPalette4CD8A8` (which is typically passed directly to `Gfx_SetPaletteNative`).
@@ -154,80 +154,27 @@ This document records the authentic binary analysis and C89 reconstruction of `R
 
 ---
 
-## 5. Reconstruction
+## Reviewed Windows behavior
 
-```c
-uint8_t g_raceFadedPalette4CD8A8[768] = {0}; /* VA 0x004CD8A8 */
+The [C implementation](../../decomp/src/race.c) copies each byte forward
+before reading any mask word. For example, a source starting one byte below
+the output propagates the first byte through the whole palette. A nonzero
+mask word skips a whole triplet. There is no saturation. For a source of
+35 and a target of 34 at factor 0.5, the step truncates to zero and the
+channel stays at 35.
 
-/*
- * @original Race_FadePalette (IGN_WIN.EXE @ 0x00445F20, race.c)
- * @fidelity EXACT
- */
-uint8_t *Race_FadePalette(const uint8_t *src_palette, int32_t target_r, int32_t target_g, int32_t target_b, double factor, const int32_t *mask) {
-    int32_t i;
-    int32_t r;
-    int32_t g;
-    int32_t b;
+The [comparison](../../tests/race_palette/contract.py) checks ordered access
+and conversion traces, boundary faults, aliases, mask changes, unusual targets
+and masked x87 modes. It checks the conversion helper against both the original
+and the pinned runtime. With seven incoming x87 values and only one free slot,
+both runs in Unicorn lose the same live slot. This stress case makes no claim
+about physical hardware or unmasked exceptions. See the earlier
+[analysis of the live factor](windows_palette_particle.md) for background.
 
-    for (i = 0; i < 768; i++) {
-        g_raceFadedPalette4CD8A8[i] = src_palette[i];
-    }
-
-    for (i = 0; i < 256; i++) {
-        if (mask != NULL && mask[i] != 0) {
-            continue;
-        }
-        r = (int32_t)g_raceFadedPalette4CD8A8[i * 3 + 0];
-        g_raceFadedPalette4CD8A8[i * 3 + 0] = (uint8_t)(r + (int32_t)((double)(target_r - r) * factor));
-
-        g = (int32_t)g_raceFadedPalette4CD8A8[i * 3 + 1];
-        g_raceFadedPalette4CD8A8[i * 3 + 1] = (uint8_t)(g + (int32_t)((double)(target_g - g) * factor));
-
-        b = (int32_t)g_raceFadedPalette4CD8A8[i * 3 + 2];
-        g_raceFadedPalette4CD8A8[i * 3 + 2] = (uint8_t)(b + (int32_t)((double)(target_b - b) * factor));
-    }
-
-    return g_raceFadedPalette4CD8A8;
-}
-```
-
----
-
-## 6. Verification and Validation
-
-- **Differential Emulation**: Certified by 30 randomized trials in `tools/verify_race.py`.
-- **Validation Scope**:
-  - Fade to white (`target_r = target_g = target_b = 255`) across factors `0.0`, `0.25`, `0.5`, `0.75`, `1.0`.
-  - Fade to black (`target_r = target_g = target_b = 0`) across factors `0.0`, `0.3`, `0.6`, `0.9`, `1.0`.
-  - Alternating color mask (`mask[i] != 0` preserving even-indexed colors).
-  - Sparse color mask with non-standard non-zero mask values (`2`, `5`).
-  - Full randomized color channels and arbitrary floating-point blend factors.
-  - Callee-preserved registers (`ebx`, `esi`, `edi`, `ebp`) verified intact.
-  - Return pointer `EAX == 0x004CD8A8` verified.
-  - Full output buffer `g_raceFadedPalette4CD8A8` (768 bytes) verified byte-for-byte identical with both `IGN_WIN.EXE` and modeled formula.
-
-## Live factor follow-up
-
-The lightning handler's actual-callee proof exposed a difference in the earlier
-source's x87 stack lifetime. Fresh authenticated original instructions load factor
-once at445F40 and pop it at446027, retaining it across all channel conversions
-and masked skips. The former174-byte source multiplied each channel from the
-stack parameter without this retained operand. The revised224-byte source uses
-a documented scoped live-factor exception while preserving the existing byte
-copy and three channel operations. It also spells the native target subtraction
-and result addition as low32-bit wrapping. Original278-byte extent stays strict;
-this routine remains different. See windows_palette_particle.md for the491-case
-actual dependency/direct palette proof, unusual factors/masks/aliasing and limits.
-
-## Source-built instruction matching
-
-The pinned VC++ 4.2 complete race owner compares all 278 original
-bytes after relocation. Its prior C body emitted 232 bytes. The
-symbolic schedule preserves the indexed copy at one byte behind
-the advancing index, mask traversal, and all five static x87
-conversion call sites. The original FPO fields are `(278, 1, 7, 5134)`.
-
-Authenticated Ghidra records eleven direct calls from the routines
-at VAs `0x430300`, `0x434840`, and `0x43dea0`. The linked
-immediate-point routine and fade are directly adjacent. Ten INT3
-bytes separate the fade from Screenshot_SaveTGA.
+The original has six calls from the lightning update at `0x430300`, two from
+`0x434840` and three from `Race_ConfigureScreenResolution`. The
+[native driver](../../tests/race_palette/caller.c) exercises all three modes through the resolution caller
+with one active rain viewport and a mesh value of 100. The second upload in
+each mode must point to the shared result and match all 768 bytes for
+a half fade toward (34, 34, 49). No display hardware or lightning animation
+is exercised by this driver. See the [review](../../tracking/behavior/0x45f20.json).

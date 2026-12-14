@@ -1,5 +1,9 @@
 # Resolution mode rereads and rain-factor arithmetic
 
+This historical note describes an earlier build. The
+[current C implementation and review](windows_race_resolution.md#4-reviewed-windows-behavior)
+preserve the three mode checks and the original rain factors.
+
 Owner: `race`, complete `decomp/src/race.c`. Affected code is
 Race_ConfigureScreenResolution, RVA `0x3DEA0`, complete original extent 1021
 bytes. Race_PlaySpatialSound, RVA `0x3E710`, has an unchanged 680-byte source

@@ -17,7 +17,7 @@ The routine has 1 local dword allocated on stack (`sub esp, 4`), omits frame poi
 
 ### 2.1 Mode Branching & DirectDraw Surface Rebuild
 
-The function switches on `g_gameResolutionMode` (`0x00552FC0`):
+The function makes three successive comparisons against `g_gameResolutionMode` (`0x00552FC0`):
 
 1. **Mode 0: 320x200 (Preset 0)**:
    - Sets DirectDraw surface descriptors:
@@ -38,8 +38,7 @@ The function switches on `g_gameResolutionMode` (`0x00552FC0`):
        - `config = g_pVehicleConfigs + i * 200`
        - `*(int32_t *)(config + 0x58) = 200`
        - `*(int32_t *)(config + 0x5C) = 164`
-       - `*(int32_t *)(config + 0x60) = 0`
-       - `*(float *)(config + 0x64) = 25.0f` (`0x40390000`)
+       - A binary64 value of 25.0 at `+0x60`, written as low word zero then high word `0x40390000`.
      - Invokes `Race_RestorePalette()` (`0x00441360`).
      - Checks active weather conditions:
        - If `g_WeatherActive[0] == 1 && !g_IsSplitScreen && g_WeatherViewportCount == 1 && g_WeatherType == 1`:
@@ -67,8 +66,7 @@ The function switches on `g_gameResolutionMode` (`0x00552FC0`):
        - `config = g_pVehicleConfigs + i * 200`
        - `*(int32_t *)(config + 0x58) = 425`
        - `*(int32_t *)(config + 0x5C) = 425`
-       - `*(int32_t *)(config + 0x60) = 0`
-       - `*(float *)(config + 0x64) = 10.0f` (`0x40240000`)
+       - A binary64 value of 10.0 at `+0x60`, written as low word zero then high word `0x40240000`.
      - Invokes `Race_RestorePalette()`.
      - Executes identical weather palette fade evaluation.
 
@@ -91,8 +89,7 @@ The function switches on `g_gameResolutionMode` (`0x00552FC0`):
        - `config = g_pVehicleConfigs + i * 200`
        - `*(int32_t *)(config + 0x58) = 550`
        - `*(int32_t *)(config + 0x5C) = 550`
-       - `*(int32_t *)(config + 0x60) = 0`
-       - `*(float *)(config + 0x64) = 10.0f` (`0x40240000`)
+       - A binary64 value of 10.0 at `+0x60`, written as low word zero then high word `0x40240000`.
      - Invokes `Race_RestorePalette()`.
      - Executes identical weather palette fade evaluation.
 
@@ -112,20 +109,37 @@ Following the mode branch (or if `g_gameResolutionMode` was invalid / unhandled)
 
 ## 3. Callers & Usage
 
-- `0x00418CF8`: During overall graphics system initialization.
-- `0x00420E1E`: During race session startup.
+- `0x00418CF8`: From `Race_LoadStage3`.
+- `0x00420E1E`: From the split-screen finish path of `sub_00420D10`.
 - `0x00420FC7` & `0x00421012`: In `Input_ProcessRaceHotkeys` when player presses resolution switch hotkeys.
 - `0x00438A7E`: In race loop update handler.
 
-## 4. Verification Plan
+## 4. Reviewed Windows behavior
 
-1. Declare `Race_ConfigureScreenResolution(void)` and weather globals in `decomp/include/race.h`.
-2. Implement exact C89 logic in `decomp/src/race.c`.
-3. Export `Race_ConfigureScreenResolution` and new globals in `tools/build_decomp.py` and `tools/verify_matching.py`.
-4. Extend `tools/verify_race.py` with 50+ differential Unicorn emulation trials against authentic `IGN_WIN.EXE`:
-   - Modes 0, 1, 2, and invalid modes.
-   - Rebuild success and failure branches.
-   - Weather active and inactive branches.
-   - Racer count variations (0, 1, 2, 6, 8).
-   - Full surface dimensions, camera parameters, and register preservation verification.
-5. Update `database/decomp.db` and synchronize outputs.
+The [C loop in race.c](../../decomp/src/race.c) reads the mode afresh
+for 320×200, 640×480 and 800×600, in that order. A callback selecting a
+later mode can trigger another rebuild immediately. A failure stops the
+sequence, sets the error flag and returns zero, just like the success
+return value. Success leaves the old error flag alone.
+
+Each racer has a 200-byte configuration. The three destinations use fresh
+base reads and the loop reads the count again after each record. The two
+words at offsets 96 and 100 form one double. The high word alone is not
+a single-precision 25 or 10. The rain factor uses signed division by two
+toward zero, then separate multiplications by 0.02 and 0.5 from the
+original pair at `0x47a830`. The [palette notes](windows_race_fade_palette.md)
+cover the channel conversion. After dispatch, the game rereads the dimensions.
+It clears only when the low 32 bits of their product are positive as a
+signed integer. It still initializes the scene and samples the timer if
+the clear is skipped.
+
+The [differential tests](../../tests/race_palette/contract.py) replace
+services at their call boundaries. They check ordered changes, failed
+rebuilds, unknown modes, pointer redirection, signed rain inputs, x87
+control words, full clears and short tails. The
+[native hotkey driver](../../tests/race_palette/caller.c) presses the
+decrease key in the keyboard state. It exercises all three modes by
+advancing the setting in the rain palette callback, checks two racer
+records and both uploads in each mode, then stops at graphics dispatch.
+It does not exercise a physical mode switch, hardware failure or the
+subsequent rasterizer setup. See the [review](../../tracking/behavior/0x3dea0.json).

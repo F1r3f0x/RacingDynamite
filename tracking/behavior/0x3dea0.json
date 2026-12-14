@@ -1,0 +1,41 @@
+{
+  "rva": 253600,
+  "symbol": "Race_ConfigureScreenResolution",
+  "owner": "decomp/src/race.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "race-palette-resolution-v1",
+  "scope": "Check live mode changes, rebuild failures, error reporting, three config base reads per racer, signed rain factors, short inputs, ordered calls and clears using refreshed dimensions. Mutate depth to 16 and exercise the decrement hotkey with three consecutive rebuilds.",
+  "assumptions": [
+    "Pinned VC4.2 x86 cdecl with 32-bit little-endian pointers and clear direction flag.",
+    "Service boundaries use modeled results including a timer value in ST(0) and a literal error format. The native driver changes mode in a palette callback and exits at graphics dispatch."
+  ],
+  "exclusions": [
+    "Device and timer internals, writes beyond the game buffer, modified format strings, hardware exceptions and the remainder of scene setup."
+  ],
+  "fixtures": {
+    "tests/race_palette/run_resolution.py": "6f170e9158f12f74f29ffcd90bbeab0aad118e7cb1027d9354061e35fd2b38fb",
+    "tests/race_palette/contract.py": "cec6b6030aaf61ee262fd104007d540275f6cce44f253362245be1e711eef63f",
+    "tests/race_palette/caller.c": "bdb890d923a8396f207ff716b0fbe594ef355aa696d2c8026eff57f8f99b6a2b",
+    "tests/font_scan/contract.py": "cbf095437b152f8ff33f0a735545b43c35afc7266c56aa34692858ef423128f4",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
+  },
+  "review": {
+    "commit": "ed485ebe0fddc6d84cb369a6d1bfc1b921413ff6",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-race-palette/reviewed",
+    "result": "build/race-palette-resolution-contract/4fb229b660284036af40c15e1ef103ca/result.json",
+    "result_sha256": "44a582c783fb8b2404fc22766617cb814862adcb6d702e923fba1f0c4d88b706",
+    "owner_sha256": "1b97764a3b4bc214eb9f275a7bd17f8bcc0d08ffec5b27f4461e5d858844c708",
+    "link_report_sha256": "a5fa9ba3538e13d1e5803612c8023e153557110d4bce30f763ba82471517d714",
+    "cases_sha256": "85372a5be0f986607e2e011bce29329564a3631af0d1b23c0c5a33ea0ce97496",
+    "cases": 97,
+    "mutation_detections": 95,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 49
+    }
+  }
+}

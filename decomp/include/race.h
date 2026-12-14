@@ -130,7 +130,7 @@ void Race_SelectHudLayout(void); /* VA 0x0041F3A0 */
 void Race_InitHudAssets(void); /* VA 0x0041E990 */
 void Race_ReleaseHudAssets(void); /* VA 0x00420990 */
 void Race_RebuildHudAssets(void); /* VA 0x0041F410 */
-void Race_RestorePalette(void); /* VA 0x00441360 */
+int32_t Race_RestorePalette(void); /* VA 0x00441360 */
 void Race_UpdateVehicleCamera(int32_t progress); /* VA 0x00442D70 */
 void Race_UpdateCameraSmoothing(int32_t delta_time); /* VA 0x00444C20 */
 uint8_t *Race_FadePalette(const uint8_t *src_palette, int32_t target_r, int32_t target_g, int32_t target_b, double factor, const int32_t *mask); /* VA 0x00445F20 */
@@ -179,6 +179,7 @@ extern volatile int32_t g_WeatherType; /* VA 0x00553774 */
 extern int32_t * volatile g_pRainMesh_P2; /* VA 0x00563C34 */
 
 void Race_InitGraphicsScene(void); /* VA 0x0043E2A0 */
+extern const volatile double g_raceResolutionRainFactors[2]; /* VA 0x0047A830 */
 int32_t Race_ConfigureScreenResolution(void); /* VA 0x0043DEA0 */
 extern volatile double g_RaceTimer; /* VA 0x0054F980 */
 void Race_UpdateIntroCamera(void); /* VA 0x0043D410 */

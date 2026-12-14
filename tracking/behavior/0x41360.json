@@ -1,0 +1,41 @@
+{
+  "rva": 267104,
+  "symbol": "Race_RestorePalette",
+  "owner": "decomp/src/race.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "race-palette-restore-v1",
+  "scope": "Check the COL pointer plus eight, upload result, reads after callback changes and both ordered publications including a change during the first store. Flip a command pointer bit and check three resolution modes through the native caller.",
+  "assumptions": [
+    "Pinned VC4.2 x86 cdecl with 32-bit little-endian pointers and clear direction flag.",
+    "The palette callback returns an integer in EAX. Known callers ignore it. The write hook models a change at publication."
+  ],
+  "exclusions": [
+    "Palette device behavior, arbitrary parallel changes and invalid callback implementations."
+  ],
+  "fixtures": {
+    "tests/race_palette/run_restore.py": "55f80825f5693f7f261fa1ffdf807eb35215e46ebe02a9549f32a29531a59350",
+    "tests/race_palette/contract.py": "cec6b6030aaf61ee262fd104007d540275f6cce44f253362245be1e711eef63f",
+    "tests/race_palette/caller.c": "bdb890d923a8396f207ff716b0fbe594ef355aa696d2c8026eff57f8f99b6a2b",
+    "tests/font_scan/contract.py": "cbf095437b152f8ff33f0a735545b43c35afc7266c56aa34692858ef423128f4",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
+  },
+  "review": {
+    "commit": "ed485ebe0fddc6d84cb369a6d1bfc1b921413ff6",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-race-palette/reviewed",
+    "result": "build/race-palette-restore-contract/71d5814461314cd887df95068bbec504/result.json",
+    "result_sha256": "55d32a8a0582a2dfa6fba6361239b87e967786681e6b5de03f5c3603ce33ce3f",
+    "owner_sha256": "1b97764a3b4bc214eb9f275a7bd17f8bcc0d08ffec5b27f4461e5d858844c708",
+    "link_report_sha256": "a5fa9ba3538e13d1e5803612c8023e153557110d4bce30f763ba82471517d714",
+    "cases_sha256": "a2b8fc5375e8c47369af249a45e609e256d70fffbddbfc29c8f92fc7b0e21da1",
+    "cases": 48,
+    "mutation_detections": 48,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 44
+    }
+  }
+}
