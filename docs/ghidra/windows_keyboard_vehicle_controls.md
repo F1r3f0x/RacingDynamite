@@ -48,6 +48,34 @@ pointer's upper bytes. Exact-one and nonzero key tests remain distinct. Repeated
 active/player/racer reads and cached counter stores preserve native call-boundary
 mutation behavior.
 
+## Keyboard controls in the C port
+
+[The Windows input owner](../../decomp/src/input.c) reads the first binding
+using the selected player's upper address bytes. Later reads use the player
+table base. Only state 1 activates steering. State 2 can prevent the decay
+step without triggering a turn. Pressing both directions writes both headings
+in order and leaves the second direction active. An unordered time comparison
+takes the same early-action branch as a time below 0.25.
+
+[The comparison](../../tests/keyboard_vehicle/controls.py) exercises all
+256 binding combinations, both road directions, wrapped indices, manual and
+automatic gear selection, changed player state at calls and first faults.
+It observes the stack distance to the control sink because earlier
+[engine volume probes](windows_vehicle_control_sink_reconstruction.md#caller-frame-and-assembly-boundary)
+found an alias of a deeper temporary. The sink and gear selector are modeled
+at the call boundary. The real held-key and sign routines from the original
+and the pinned conversion helper supply results on both sides.
+
+[The native fixture](../../tests/keyboard_vehicle/caller.c) uses the race
+dispatcher to test shifting without keyboard movement, suppressing another
+shift while the key stays held and releasing the latch. It also checks the
+alternate heading and four control words at the first gear read in the real
+sink. That read intentionally faults in the fixture. These checks do not
+prove the remaining physics, engine voice mixing, arbitrary pointer aliases
+or unmasked floating-point exceptions.
+
+## Historical reconstruction
+
 An eight-byte scratch union provides explicit integer, double and pointer-word
 views with size/high-word offset assertions. Steering decay remains ordinary C:
 cache the integer as a double, call the actual sign helper, subtract and convert.

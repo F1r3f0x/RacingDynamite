@@ -63,8 +63,8 @@ A release clears held, edge, latch, repeat event and counter before dispatch.
 
 During race input, any nonzero pause flag sends four zero controls without
 reading the player. Otherwise the signed device word at offset eight in the
-76-byte record selects joystick processing when positive. Keyboard handling
-still runs afterward, including if joystick processing changes the pause flag.
+76-byte record selects joystick processing when positive. [Keyboard vehicle controls](../ghidra/windows_keyboard_vehicle_controls.md#keyboard-controls-in-the-c-port)
+still run afterward, including if joystick processing changes the pause flag.
 
 ## Evidence and limits
 

@@ -995,39 +995,32 @@ const volatile double g_inputVehicleEarlyTime = 0.25; /* VA00479A38 */
     KEYBOARD_PLAYER(); \
     key = Input_ReadHeldNative((int32_t)((players_word & 0xffffff00u) | KEYBOARD_BYTE(player, n))); \
 } while (0)
-#define KEYBOARD_HEADING() \
-    scratch.pointers.racer = (uint32_t)racer; \
+/* A negative node uses the alternate heading in the 24-byte road entry. */
+#define KEYBOARD_HEADING() do { \
     node = KEYBOARD_WORD(racer, 0x364); \
-    if (node < 0) { \
-        absolute_node = 0u - (uint32_t)node; \
-        scratch.pointers.heading = (uint32_t)*(void * const volatile *)&g_pTrackRoadSequence + absolute_node * 24u + 16u; \
-    } else { \
-        scratch.pointers.heading = (uint32_t)*(void * const volatile *)&g_pTrackRoadSequence + (uint32_t)node * 24u + 4u; \
-    } \
-    __asm { mov ecx, scratch.pointers.racer } \
-    __asm { mov eax, scratch.pointers.heading } \
-    __asm { fld qword ptr [eax] } \
-    __asm { fsub qword ptr g_inputVehicleHeadingBias } \
-    __asm { fstp qword ptr [ecx + 0x9a8] }
+    absolute_node = node < 0 ? 0u - (uint32_t)node : (uint32_t)node; \
+    scratch.pointers.heading = (uint32_t)*(void * const volatile *)&g_pTrackRoadSequence + \
+              absolute_node * 24u + (node < 0 ? 16u : 4u); \
+    *(volatile double *)(racer + 0x9a8) = *(const volatile double *)scratch.pointers.heading - g_inputVehicleHeadingBias; \
+} while (0)
 
-/* @original sub_00421BC0 (IGN_WIN.EXE @ 0x00421BC0, original source unknown)
- * @fidelity EXACT
- */
+/* @original sub_00421BC0 (IGN_WIN.EXE @ 0x00421BC0) */
 void sub_00421BC0(void)
 {
     volatile uint8_t *player, *racer;
     uint32_t players_word, offset, absolute_node;
-    int32_t key, node, first, second, binding, value;
+    int32_t key, node, throttle, brake, binding, value;
     InputVehicleScratch scratch;
 
-    first = 0;
-    second = 0;
+    throttle = 0;
+    brake = 0;
     KEYBOARD_PLAYER();
+    /* Other devices still use the keyboard gear bindings. */
     if (KEYBOARD_WORD(player, 8) != 0) goto keyboard_gears;
     key = Input_ReadHeldNative((int32_t)(((uint32_t)player & 0xffffff00u) | KEYBOARD_BYTE(player, 0x1e)));
-    if (key == 1) first = 100;
+    if (key == 1) throttle = 100;
     KEYBOARD_KEY(0x1f);
-    if (key == 1) second = 100;
+    if (key == 1) brake = 100;
     KEYBOARD_KEY(0x1c);
     if (key == 1) {
         KEYBOARD_PLAYER();
@@ -1063,7 +1056,7 @@ void sub_00421BC0(void)
         }
     }
     KEYBOARD_PLAYER();
-    if (KEYBOARD_WORD(player, 0x18) == 1 && second == 0) first = 100;
+    if (KEYBOARD_WORD(player, 0x18) == 1 && brake == 0) throttle = 100;
     KEYBOARD_RACER();
     if (KEYBOARD_WORD(racer, 0x558) > 0) {
         value = KEYBOARD_WORD(racer, 0x344);
@@ -1082,18 +1075,11 @@ void sub_00421BC0(void)
     KEYBOARD_WORD(racer, 0x52c) = 0;
 keyboard_action_ready:
     KEYBOARD_RACER();
-    scratch.pointers.racer = (uint32_t)racer;
-    __asm {
-        mov ecx, scratch.pointers.racer
-        fld qword ptr [ecx + 0x3a4]
-        fcomp qword ptr g_inputVehicleEarlyTime
-        fnstsw ax
-        test ah, 1
-        jz keyboard_action_checked
-    }
-    if (KEYBOARD_WORD(racer, 0x52c) == 1 && KEYBOARD_WORD(racer, 0x530) == 0 &&
-        KEYBOARD_WORD(racer, 0x53c) == 0) KEYBOARD_WORD(racer, 0x52c) = 2;
-keyboard_action_checked:
+    /* The original also takes the early branch on an unordered compare. */
+    if (!(*(const volatile double *)(racer + 0x3a4) >= g_inputVehicleEarlyTime) &&
+        KEYBOARD_WORD(racer, 0x52c) == 1 && KEYBOARD_WORD(racer, 0x530) == 0 &&
+        KEYBOARD_WORD(racer, 0x53c) == 0)
+        KEYBOARD_WORD(racer, 0x52c) = 2;
     KEYBOARD_RACER();
     if (KEYBOARD_WORD(racer, 0x5a4) == 0) {
         KEYBOARD_KEY(0x23);
@@ -1115,7 +1101,7 @@ keyboard_controls_ready:
     KEYBOARD_RACER();
     value = KEYBOARD_WORD(racer, 0x52c);
     binding = KEYBOARD_WORD(racer, 0x344);
-    sub_00442030((uint32_t)first, (uint32_t)second, binding, value);
+    sub_00442030((uint32_t)throttle, (uint32_t)brake, binding, value);
 keyboard_gears:
     KEYBOARD_KEY(0x20);
     if (key == 1) {

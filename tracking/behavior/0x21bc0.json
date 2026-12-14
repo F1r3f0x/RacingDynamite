@@ -1,0 +1,41 @@
+{
+  "rva": 138176,
+  "symbol": "sub_00421BC0",
+  "owner": "decomp/src/input.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "input-keyboard-vehicle-v1",
+  "scope": "Compare all 256 key combinations, raw held-call words, wrapped road indices and headings, noncanonical key states, steering decay, early or unordered action, live index changes and latched or automatic gears. Preserve the 44-byte control call depth because of the documented engine scratch alias. Lower the manual upshift limit to one. Exercise the native dispatcher and real control cache through the first guarded gear read.",
+  "assumptions": [
+    "Pinned VC4.2 x86 cdecl with 32-bit little-endian pointers and clear direction flag.",
+    "Masked x87 modes and a seeded stack case. The comparison uses the authenticated held-key and sign routines and the locked CRT conversion. It controls sink and selector replies. The native fixture guards the first gear read in the movement path."
+  ],
+  "exclusions": [
+    "Arbitrary stack aliases, unmasked exceptions and fault recovery, full engine sound mixing, hardware joystick input and subsequent physics."
+  ],
+  "fixtures": {
+    "tests/keyboard_vehicle/run_vehicle.py": "fad1231d2484a0dc1a9654977409296d82da8911120777585cc408ace9f8d3a4",
+    "tests/keyboard_vehicle/controls.py": "af58bfd473a98a293cd2e4770338836d3af88ae5ad70f012c730d121547ca404",
+    "tests/keyboard_vehicle/caller.c": "393046c2a89f62f092f124077322961996359e8fb26678c7a38f82ffbd86f48c",
+    "tests/font_scan/contract.py": "cbf095437b152f8ff33f0a735545b43c35afc7266c56aa34692858ef423128f4",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
+  },
+  "review": {
+    "commit": "f66a75ca67f8aec6c750c05d450b4f70bc423f7f",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-keyboard-vehicle/reviewed",
+    "result": "build/input-keyboard-vehicle-contract/e83a05141da74c79830cbb74d0509745/result.json",
+    "result_sha256": "c129581d6049102e5131240bbe8bc4930d737d8480e21de04d06faa9d171a57e",
+    "owner_sha256": "d00de9451e2ec74c18c567901798d67041013cca3427ce382e9d3fb8d723621d",
+    "link_report_sha256": "afb25933e001c2a21c4eb30f7ba92faa792f299b8af15676289e8288d4374286",
+    "cases_sha256": "72f0bed2c662b10ee90e816fa7817fe2c6799bd1722c37f5a857925e2739ec80",
+    "cases": 412,
+    "mutation_detections": 161,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 41
+    }
+  }
+}

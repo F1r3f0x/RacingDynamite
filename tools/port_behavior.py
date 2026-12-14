@@ -30,6 +30,12 @@ class Contract:
 
 # A review selects a known contract. Only the registry supplies executable paths.
 CONTRACTS = {
+    'input-keyboard-vehicle-v1': Contract(
+        0x21BC0, '_sub_00421BC0', 'tests/keyboard_vehicle/run_vehicle.py',
+        ('tests/keyboard_vehicle/controls.py', 'tests/keyboard_vehicle/caller.c',
+         'tests/font_scan/contract.py', 'tests/table_init/contract.py',
+         'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/input-keyboard-vehicle-contract'), 41),
     'input-buffered-poll-v1': Contract(
         0x55EF0, '_Input_PollNative', 'tests/keyboard/run_poll.py',
         ('tests/keyboard/keyboard.py', 'tests/keyboard/caller.c',
