@@ -30,6 +30,24 @@ class Contract:
 
 # A review selects a known contract. Only the registry supplies executable paths.
 CONTRACTS = {
+    'lisa-particle-place-v1': Contract(
+        0x46EB0, '_Lisa_MoveDynamicObject', 'tests/point_particle/run_place.py',
+        ('tests/point_particle/visibility.py', 'tests/point_particle/caller.c',
+         'tests/table_init/contract.py', 'tools/port_leaf_contract.py',
+         'tools/lisa_port_contract.py'),
+        Path('build/lisa-particle-place-contract'), 41),
+    'lisa-particle-hide-v1': Contract(
+        0x47150, '_sub_00447150', 'tests/point_particle/run_hide.py',
+        ('tests/point_particle/visibility.py', 'tests/point_particle/caller.c',
+         'tests/table_init/contract.py', 'tools/port_leaf_contract.py',
+         'tools/lisa_port_contract.py'),
+        Path('build/lisa-particle-hide-contract'), 42),
+    'race-point-particle-v1': Contract(
+        0x2E860, '_sub_0042E860', 'tests/point_particle/run_point.py',
+        ('tests/point_particle/point.py', 'tests/point_particle/caller.c',
+         'tests/font_scan/contract.py', 'tests/table_init/contract.py', 'tools/port_leaf_contract.py',
+         'tools/lisa_port_contract.py'),
+        Path('build/race-point-particle-contract'), 42),
     'menu-raycast-positive-v1': Contract(
         0x46578, '_Menu_TestSpatialPositiveDZ', 'tests/menu_raycast/run_positive.py',
         ('tests/menu_raycast/scan.py', 'tests/menu_spatial_height/caller.c',

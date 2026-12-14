@@ -1,0 +1,41 @@
+{
+  "rva": 190560,
+  "symbol": "sub_0042E860",
+  "owner": "decomp/src/race.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "race-point-particle-v1",
+  "scope": "Update type 2 point particles through mesh setup, placement, motion, growth, diagnostics and expiry. Compare live descriptor reads, fixed-point writes, child arguments and both truncated velocities. Exercise two native frames with real renderer objects.",
+  "assumptions": [
+    "Pinned VC4.2 x86 cdecl with 32-bit little-endian pointers and clear direction flag.",
+    "Controlled renderer and log responses in differential runs. Locked CRT _ftol and empty x87 stack with masked exceptions. Extreme velocity cases cover twelve precision and rounding combinations."
+  ],
+  "exclusions": [
+    "Unmasked traps, arbitrary aliases, corrupt arrays, external log delivery, other particle types and on-screen appearance."
+  ],
+  "fixtures": {
+    "tests/point_particle/run_point.py": "a3232e0f05c2730be1f577210918e42fb4abd6c62a05ff73cf3529b1b6baf260",
+    "tests/point_particle/point.py": "3eb7e21a40aa047b184711c468bd2ee3e61643baf1c8ef6af6121fd671315149",
+    "tests/point_particle/caller.c": "f39f2351680c697425ff206720003420c39b9c0da7173462fbd255a8fa7ff886",
+    "tests/font_scan/contract.py": "cbf095437b152f8ff33f0a735545b43c35afc7266c56aa34692858ef423128f4",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
+  },
+  "review": {
+    "commit": "6f2179bf00d4c49dca6a522b918f328660797b9e",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-point-particle/reviewed",
+    "result": "build/race-point-particle-contract/ad683a15791449beb23fa8fb8b80764f/result.json",
+    "result_sha256": "02a6e4cf9816a67fae165c9ecb63315b2fcfda51ea6021663e67881410b9798f",
+    "owner_sha256": "e42e2204c7313d8c70079cf496c83fea2dc649a90563ea1ab35565c11b4041ab",
+    "link_report_sha256": "05d0a202eb0d72d4cef48ca544c74187886210ae5a3cf4b306c88c9d12621347",
+    "cases_sha256": "3800317610adb3ee5c8968288d629ae073adb6b3b0d7af1df5c960249b01fd53",
+    "cases": 69,
+    "mutation_detections": 67,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 42
+    }
+  }
+}

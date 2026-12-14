@@ -2735,11 +2735,6 @@ typedef struct LisaMeshFrame {
     void *return_address;
     LisaObjectArgs args;
 } LisaMeshFrame;
-typedef struct LisaMoveFrame {
-    uint32_t saved_ebp, saved_edi, saved_esi, saved_ebx;
-    void *return_address;
-    LisaObjectDescriptor *descriptor;
-} LisaMoveFrame;
 enum {
     LO_WORD=sizeof(uint32_t), LO_SELF=offsetof(LisaSpatialObject,self),
     LO_MESH=offsetof(LisaSpatialObject,mesh), LO_AUX=offsetof(LisaSpatialObject,auxiliary),
@@ -2766,17 +2761,15 @@ enum {
     LS_OPTA=LS_ARGS+offsetof(LisaObjectArgs,option_a), LS_OPTB=LS_ARGS+offsetof(LisaObjectArgs,option_b),
     LS_RADIUS=LS_ARGS+offsetof(LisaObjectArgs,radius), LS_OPTC=LS_ARGS+offsetof(LisaObjectArgs,option_c),
     LS_OBJECT=offsetof(LisaMeshFrame,object), LS_MAX=offsetof(LisaMeshFrame,maximum),
-    LS_REMAINING=offsetof(LisaMeshFrame,remaining), LV_DESC=offsetof(LisaMoveFrame,descriptor)
+    LS_REMAINING=offsetof(LisaMeshFrame,remaining)
 };
 typedef char LisaObjectNativeLayouts[(sizeof(void *)==4 && LO_WORD==4 &&
     sizeof(LisaSpatialObject)==42 && sizeof(LisaObjectDescriptor)==32 &&
     sizeof(LisaObjectArgs)==28 && sizeof(LisaCreateFrame)==60 && sizeof(LisaMeshFrame)==64 &&
-    sizeof(LisaMoveFrame)==24 &&
     LC_BASE==28 && LC_DESC==32 && LC_MESH==36 && LC_AUX==40 && LC_OPTA==44 &&
     LC_OPTB==48 && LC_RADIUS==52 && LC_OPTC==56 && LC_MAX==20 && LC_REMAINING==24 &&
     LS_BASE==32 && LS_DESC==36 && LS_MESH==40 && LS_AUX==44 && LS_OPTA==48 &&
     LS_OPTB==52 && LS_RADIUS==56 && LS_OPTC==60 && LS_OBJECT==16 && LS_MAX==24 && LS_REMAINING==28 &&
-    LV_DESC==20 &&
     LO_SELF==0 && LO_MESH==4 && LO_AUX==8 && LO_X==12 && LO_Y==16 && LO_Z==20 &&
     LO_PX==24 && LO_PY==26 && LO_PZ==28 && LO_OPTA==30 && LO_OPTB==32 && LO_RADIUS==34 &&
     LO_OPTC==36 && LO_LINK==38 && LD_OBJECT==0 && LD_X==4 && LD_Y==8 && LD_Z==12 &&
@@ -2905,63 +2898,36 @@ create_done:
     }
 }
 
-/* @original Lisa_MoveDynamicObject (IGN_WIN.EXE @ 0x00446EB0, original source unknown)
- * @fidelity EXACT
- * Native signed division/register/publication exception; retain the original NOP.
- * See windows_lisa_object_schedules.md.
- */
-__declspec(naked)
+/* @original Lisa_MoveDynamicObject (IGN_WIN.EXE @ 0x00446EB0) */
 int32_t Lisa_MoveDynamicObject(volatile LisaObjectDescriptor *descriptor)
 {
-    __asm {
-        mov ecx, [esp+LV_DESC-4*LO_WORD]
-        push ebx
-        push esi
-        push edi
-        push ebp
-        mov eax, [ecx+LD_STATE]
-        cmp eax, 1
-        je move_done
-        mov esi, [ecx+LD_OBJECT]
-        mov edi, [ecx+LD_X]
-        mov eax, [ecx+LD_Y]
-        mov edx, [ecx+LD_PX]
-        mov [esi+LO_PX], dx
-        mov ebx, [ecx+LD_PY]
-        mov [esi+LO_PY], bx
-        mov ebp, [ecx+LD_PZ]
-        mov [esi+LO_PZ], bp
-        mov [esi+LO_X], edi
-        mov [esi+LO_Y], eax
-        mov eax, [ecx+LD_Z]
-        cdq
-        and edx, 255
-        mov [esi+LO_Z], eax
-        add eax, edx
-        sar eax, 8
-        mov ebx, eax
-        mov eax, edi
-        cdq
-        imul ebx, g_lisaGridColumns
-        and edx, 255
-        add eax, edx
-        sar eax, 8
-        add ebx, eax
-        mov eax, g_lisaGridCells
-        mov dword ptr [ecx+LD_STATE], 1
-        mov edx, [eax+ebx*LO_WORD]
-        lea eax, [eax+ebx*LO_WORD]
-        mov [esi+LO_LINK], edx
-        nop /* authenticated original instruction at VA00446F23 */
-        mov [eax], esi
-move_done:
-        xor eax, eax
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        ret
-    }
+    volatile LisaSpatialObject *object;
+    int32_t x, y, z;
+    uint32_t index;
+    volatile uint32_t *head;
+
+    if (descriptor->runtime_state == 1)
+        return 0;
+
+    object = descriptor->object;
+    x = descriptor->position_x;
+    y = descriptor->position_y;
+    object->parameter_x = (uint16_t)descriptor->parameter_x;
+    object->parameter_y = (uint16_t)descriptor->parameter_y;
+    object->parameter_z = (uint16_t)descriptor->parameter_z;
+    object->position_x = x;
+    object->position_y = y;
+    z = descriptor->position_z;
+    object->position_z = z;
+
+    /* Initial placement skips the updater's world bounds check. Windows
+     * marks the descriptor active even if reading the cell then faults. */
+    index = (z / 256) * (uint32_t)g_lisaGridColumns + x / 256;
+    head = (volatile uint32_t *)((uintptr_t)g_lisaGridCells + index * sizeof(void *));
+    descriptor->runtime_state = 1;
+    object->spatial_link = *head;
+    *head = (uintptr_t)object;
+    return 0;
 }
 
 /* @original Lisa_UpdateObjectSpatialGrid (IGN_WIN.EXE @ 0x00446F30) */

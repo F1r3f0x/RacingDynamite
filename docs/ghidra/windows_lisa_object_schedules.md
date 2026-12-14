@@ -1,5 +1,9 @@
 # Complete LISA spatial-object schedules
 
+Initial placement is now covered by the [point particle review](windows_particle_integrator_2e860.md#two-frames-of-a-point-particle).
+
+## Historical assembly review
+
 Existing lisa owner,complete decomp/src/lisa3d.c. Baseline853bb32 has820
 relocation-aware matches,285 differences,zero blockers and25 unreviewed candidates.
 Target SHA256 is7665e4e736bfd6c90790cedbb27e2de7e98a167374eb77933533c54ef0dc8782.

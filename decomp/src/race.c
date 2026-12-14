@@ -7605,7 +7605,6 @@ RaceParticleErrorText g_raceParticleErrors = {
 };
 enum {
     PARTICLE_ERROR_SPRITE = offsetof(RaceParticleErrorText, sprite),
-    PARTICLE_ERROR_POINT = offsetof(RaceParticleErrorText, point),
     PARTICLE_ERROR_BILLBOARD_POINT = offsetof(RaceParticleErrorText, billboard_point),
     PARTICLE_ERROR_WATER_SPLASH = offsetof(RaceParticleErrorText, water_splash)
 };
@@ -7618,205 +7617,86 @@ typedef char RaceParticleErrorLayout[(sizeof(RaceParticleErrorText) == 248 &&
     offsetof(RaceParticleErrorText, water_splash) == 0xb4 &&
     offsetof(RaceParticleErrorText, weather) == 0xd8) ? 1 : -1];
 
-/* @original sub_0042E860 (IGN_WIN.EXE @ 0x0042E860, original source unknown)
- * @fidelity EXACT
- */
-/* Complete native register/frame/publication schedule after whole-owner C
- * controls remain different; see windows_particle_ghost_hud_native.md. */
-__declspec(naked)
+/* @original sub_0042E860 (IGN_WIN.EXE @ 0x0042E860) */
 void sub_0042E860(SceneryParticle *particle, int32_t slot)
 {
-    /* Borrowed native save/local/caller view; no storage is allocated by C. */
-    typedef struct PointParticleNativeFrame {
-        unsigned int saved_ebp, saved_edi, saved_esi, saved_ebx;
-        int32_t cached_z, growth;
-        void *return_address;
-        SceneryParticle *particle;
-        int32_t slot;
-    } PointParticleNativeFrame;
-    enum {
-        PP_LOCAL_BYTES = offsetof(PointParticleNativeFrame,return_address)-offsetof(PointParticleNativeFrame,cached_z),
-        PP_CACHED_Z = offsetof(PointParticleNativeFrame,cached_z),
-        PP_GROWTH = offsetof(PointParticleNativeFrame,growth),
-        PP_PARTICLE = offsetof(PointParticleNativeFrame,particle),
-        PP_SLOT = offsetof(PointParticleNativeFrame,slot),
-        PP_X = offsetof(SceneryParticle,pos_x), PP_Y = offsetof(SceneryParticle,pos_y),
-        PP_Z = offsetof(SceneryParticle,pos_z), PP_VX = offsetof(SceneryParticle,vel_x),
-        PP_VY = offsetof(SceneryParticle,vel_y), PP_VZ = offsetof(SceneryParticle,vel_z),
-        PP_DRAG = offsetof(SceneryParticle,drag), PP_GRAVITY = offsetof(SceneryParticle,gravity),
-        PP_SIZE = offsetof(SceneryParticle,field_24), PP_VARIANT = offsetof(SceneryParticle,field_2c),
-        PP_SIZE_GROWTH = offsetof(SceneryParticle,field_28), PP_AGE = offsetof(SceneryParticle,rot_x),
-        PP_LIFETIME = offsetof(SceneryParticle,rot_y),
-        PP_MESH_POLYGONS = offsetof(RacePointParticleMesh,polygon_count),
-        PP_MESH_VERTEX = offsetof(RacePointParticleMesh,vertex),
-        PP_MESH_STYLE = offsetof(RacePointParticleMesh,field_14),
-        PP_MESH_OPAQUE = offsetof(RacePointParticleMesh,field_18),
-        PP_MESH_SIZE = offsetof(RacePointParticleMesh,size)
-    };
-    typedef char PointParticleFrame36[(sizeof(PointParticleNativeFrame)==36)?1:-1];
-    typedef char PointParticleLocals[(PP_LOCAL_BYTES==8 && PP_CACHED_Z==16 && PP_GROWTH==20)?1:-1];
-    typedef char PointParticleArguments[(PP_PARTICLE==28 && PP_SLOT==32)?1:-1];
-    __asm {
-        sub esp, PP_LOCAL_BYTES
-        push ebx
-        push esi
-        push edi
-        push ebp
-        mov edi, dword ptr [esp + PP_PARTICLE]
-        mov esi, dword ptr [edi + PP_SIZE]
-        mov eax, dword ptr [edi + PP_SIZE_GROWTH]
-        mov dword ptr [esp + PP_GROWTH], eax
-        mov eax, dword ptr [edi + PP_VARIANT]
-        test eax, eax
-        jl short point_variant_zero
-        cmp eax, 1
-        jle short point_variant_ready
-point_variant_zero:
-        xor eax, eax
-point_variant_ready:
-        xor ebx, ebx
-        mov ecx, dword ptr [edi + PP_AGE]
-        mov ebp, dword ptr [esp + PP_SLOT]
-        cmp ecx, ebx
-        jne short point_update_descriptor
-        lea ecx, [ebp + ebp*4]
-        lea ecx, [ecx + ecx*4]
-        inc eax
-        shl ecx, 5
-        mov dword ptr [g_sceneryGeometryRecords + ecx], 1
-        mov dword ptr [g_sceneryGeometryRecords + 4 + ecx], 1
-        mov dword ptr [g_sceneryGeometryRecords + 8 + ecx], ebx
-        mov dword ptr [g_sceneryGeometryRecords + 12 + ecx], ebx
-        mov dword ptr [g_sceneryGeometryRecords + 16 + ecx], ebx
-        mov dword ptr [g_sceneryGeometryRecords + 20 + ecx], eax
-        mov eax, esi
-        push ebx
-        mov dword ptr [g_sceneryGeometryRecords + 24 + ecx], ebx
-        cdq
-        and edx, 0x3ff
-        push ebx
-        add eax, edx
-        push ebx
-        sar eax, 0xa
-        push 0xc8
-        push ebx
-        mov edx, dword ptr [g_pSceneryObjectDescriptors]
-        mov dword ptr [g_sceneryGeometryRecords + 28 + ecx], eax
-        add ecx, offset g_sceneryGeometryRecords
-        push ecx
-        mov eax, ebp
-        shl eax, 5
-        add eax, edx
-        push eax
-        call Lisa_SetDynamicObjectMesh
-        add esp, 0x1c
-point_update_descriptor:
-        mov ebx, ebp
-        mov eax, dword ptr [edi + PP_X]
-        shl ebx, 5
-        mov ecx, dword ptr [g_pSceneryObjectDescriptors]
-        cdq
-        and edx, 0x3ff
-        add eax, edx
-        sar eax, 0xa
-        mov dword ptr [ebx + ecx + 4], eax
-        mov eax, dword ptr [edi + PP_Y]
-        cdq
-        and edx, 0x3ff
-        mov ecx, dword ptr [g_pSceneryObjectDescriptors]
-        add eax, edx
-        sar eax, 0xa
-        mov dword ptr [ebx + ecx + 8], eax
-        mov eax, dword ptr [edi + PP_Z]
-        cdq
-        and edx, 0x3ff
-        mov ecx, dword ptr [g_pSceneryObjectDescriptors]
-        add eax, edx
-        sar eax, 0xa
-        mov dword ptr [ebx + ecx + 0xc], eax
-        mov eax, dword ptr [g_pSceneryObjectDescriptors]
-        xor ecx, ecx
-        mov dword ptr [ebx + eax + 0x10], ecx
-        mov eax, dword ptr [g_pSceneryObjectDescriptors]
-        mov dword ptr [ebx + eax + 0x14], ecx
-        mov eax, dword ptr [g_pSceneryObjectDescriptors]
-        mov dword ptr [ebx + eax + 0x18], ecx
-        mov eax, esi
-        cdq
-        and edx, 0x3ff
-        add eax, edx
-        lea edx, [ebp + ebp*4]
-        lea edx, [edx + edx*4]
-        shl edx, 5
-        sar eax, 0xa
-        mov ebp, dword ptr [g_pSceneryObjectDescriptors]
-        mov dword ptr [g_sceneryGeometryRecords + 28 + edx], eax
-        mov edx, dword ptr [ebp + ebx + 0x1c]
-        lea eax, [ebp + ebx]
-        cmp edx, ecx
-        push eax
-        je short point_move_descriptor
-        call Lisa_UpdateObjectSpatialGrid
-        add esp, 4
-        test eax, eax
-        je short point_integrate
-        push offset g_raceParticleErrors + PARTICLE_ERROR_POINT
-        call Log_Printf
-        jmp short point_renderer_cleanup
-point_move_descriptor:
-        call Lisa_MoveDynamicObject
-point_renderer_cleanup:
-        add esp, 4
-point_integrate:
-        mov eax, dword ptr [edi + PP_X]
-        mov edx, dword ptr [edi + PP_VY]
-        add eax, dword ptr [edi + PP_VX]
-        mov ebp, dword ptr [edi + PP_Y]
-        add ebp, edx
-        mov dword ptr [edi + PP_X], eax
-        fild dword ptr [edi + PP_DRAG]
-        fild dword ptr [edi + PP_VX]
-        mov eax, dword ptr [edi + PP_Z]
-        mov dword ptr [edi + PP_Y], ebp
-        mov ebp, dword ptr [edi + PP_VZ]
-        fmul st(0), st(1)
-        add eax, ebp
-        mov dword ptr [edi + PP_Z], eax
-        fmul qword ptr [g_racePointParticleScale]
-        call _ftol
-        mov ecx, dword ptr [edi + PP_VY]
-        mov dword ptr [edi + PP_VX], eax
-        mov eax, dword ptr [edi + PP_GRAVITY]
-        mov dword ptr [esp + PP_CACHED_Z], ebp
-        fild dword ptr [esp + PP_CACHED_Z]
-        add eax, ecx
-        mov dword ptr [edi + PP_VY], eax
-        fmulp st(1), st(0)
-        fmul qword ptr [g_racePointParticleScale]
-        call _ftol
-        mov ecx, dword ptr [esp + PP_GROWTH]
-        mov edx, dword ptr [edi + PP_LIFETIME]
-        add esi, ecx
-        mov dword ptr [edi + PP_VZ], eax
-        mov eax, dword ptr [edi + PP_AGE]
-        inc eax
-        mov dword ptr [edi + PP_AGE], eax
-        cmp edx, eax
-        jg short point_publish_size
-        add ebx, dword ptr [g_pSceneryObjectDescriptors]
-        push ebx
-        call sub_00447150
-        add esp, 4
-        mov dword ptr [edi], 0
-point_publish_size:
-        pop ebp
-        mov dword ptr [edi + PP_SIZE], esi
-        pop edi
-        pop esi
-        pop ebx
-        add esp, PP_LOCAL_BYTES
-        ret
+    volatile SceneryParticle *p = particle;
+    uint32_t offset = (uint32_t)slot * sizeof(LisaObjectDescriptor);
+    volatile RacePointParticleMesh *mesh = (RacePointParticleMesh *)(
+        (uintptr_t)g_sceneryGeometryRecords + (uint32_t)slot * sizeof(RaceSceneryGeometryRecord));
+    int32_t size = p->field_24;
+    int32_t growth = p->field_28;
+    int32_t variant = p->field_2c;
+    volatile LisaObjectDescriptor *descriptor;
+    int32_t x, y, z, vx, vz, drag, gravity, age, lifetime;
+    volatile int32_t vy;
+    double product;
+
+    /* The descriptor base is live across calls and individual stores. */
+#define POINT_DESCRIPTOR() ((volatile LisaObjectDescriptor *)((uintptr_t)g_pSceneryObjectDescriptors + offset))
+    if (p->rot_x == 0) {
+        mesh->vertex_count = 1;
+        mesh->polygon_count = 1;
+        mesh->vertex.x = 0;
+        mesh->vertex.y = 0;
+        mesh->vertex.z = 0;
+        mesh->field_14 = variant == 1 ? 2 : 1;
+        mesh->field_18 = 0;
+        descriptor = POINT_DESCRIPTOR();
+        mesh->size = size / 1024;
+        Lisa_SetDynamicObjectMesh(descriptor, (const volatile LisaObjectMesh *)mesh,
+                                  NULL, 200, 0, 0, 0);
     }
+
+    x = p->pos_x;
+    POINT_DESCRIPTOR()->position_x = x / 1024;
+    y = p->pos_y;
+    POINT_DESCRIPTOR()->position_y = y / 1024;
+    z = p->pos_z;
+    POINT_DESCRIPTOR()->position_z = z / 1024;
+    POINT_DESCRIPTOR()->parameter_x = 0;
+    POINT_DESCRIPTOR()->parameter_y = 0;
+    POINT_DESCRIPTOR()->parameter_z = 0;
+    descriptor = POINT_DESCRIPTOR();
+    mesh->size = size / 1024;
+    if (descriptor->runtime_state == 0)
+        Lisa_MoveDynamicObject(descriptor);
+    else if (Lisa_UpdateObjectSpatialGrid(descriptor) != 0)
+        Log_Printf(g_raceParticleErrors.point);
+
+    /* Render the old position before integrating. Drag applies only to
+     * horizontal velocity. The two conversions retain the low DWORD. */
+    x = p->pos_x;
+    vy = p->vel_y;
+    x = (int32_t)((uint32_t)x + p->vel_x);
+    y = (int32_t)((uint32_t)p->pos_y + vy);
+    p->pos_x = x;
+    drag = p->drag;
+    vx = p->vel_x;
+    z = p->pos_z;
+    p->pos_y = y;
+    vz = p->vel_z;
+    p->pos_z = (int32_t)((uint32_t)z + vz);
+    /* Scaling first changes rounded products under 24-bit precision. */
+    product = (double)drag * vx;
+    vx = (int32_t)(g_racePointParticleScale * product);
+    vy = p->vel_y;
+    p->vel_x = vx;
+    gravity = p->gravity;
+    p->vel_y = (int32_t)((uint32_t)vy + gravity);
+    product = (double)drag * vz;
+    vz = (int32_t)(g_racePointParticleScale * product);
+
+    lifetime = p->rot_y;
+    p->vel_z = vz;
+    age = (int32_t)((uint32_t)p->rot_x + 1);
+    p->rot_x = age;
+    if (lifetime <= age) {
+        sub_00447150((uint8_t *)POINT_DESCRIPTOR());
+        p->type = 0;
+    }
+    p->field_24 = (int32_t)((uint32_t)size + growth);
+#undef POINT_DESCRIPTOR
 }
 
 #include "race_particle_shapes.h"

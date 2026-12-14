@@ -1,5 +1,9 @@
 # Spatial bucket unlink native schedule
 
+Removal is now covered by the [point particle review](windows_particle_integrator_2e860.md#two-frames-of-a-point-particle).
+
+## Historical assembly review
+
 Owner lisa_object_visibility,complete production
 `decomp/src/lisa_object_visibility.c`,RVA47150/112 bytes. Baseline dcce452 has
 814 relocation-aware matches,291 differences and no blockers. This batch replaces

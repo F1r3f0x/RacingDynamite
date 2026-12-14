@@ -10,77 +10,37 @@ typedef char Lisa_HideXOffset[(offsetof(LisaSpatialObject, position_x) == 12) ? 
 typedef char Lisa_HideZOffset[(offsetof(LisaSpatialObject, position_z) == 20) ? 1 : -1];
 typedef char Lisa_HideLinkOffset[(offsetof(LisaSpatialObject, spatial_link) == 38) ? 1 : -1];
 
-typedef struct LisaHideEntryFrame {
-    void *return_address;
-    uint8_t *handle;
-} LisaHideEntryFrame;
+typedef char Lisa_HideCellWidth[(sizeof(LisaSpatialObject *) == 4 &&
+    offsetof(LisaObjectDescriptor, object) == 0) ? 1 : -1];
 
-enum {
-    HIDE_ARGUMENT = offsetof(LisaHideEntryFrame, handle),
-    HIDE_STATE = offsetof(LisaObjectDescriptor, runtime_state),
-    HIDE_OBJECT = offsetof(LisaObjectDescriptor, object),
-    HIDE_X = offsetof(LisaSpatialObject, position_x),
-    HIDE_Z = offsetof(LisaSpatialObject, position_z),
-    HIDE_LINK = offsetof(LisaSpatialObject, spatial_link),
-    HIDE_CELL_BYTES = sizeof(LisaSpatialObject *)
-};
-typedef char Lisa_HideCellWidth[(HIDE_CELL_BYTES == 4 && HIDE_OBJECT == 0 &&
-    sizeof(LisaHideEntryFrame) == 8 && HIDE_ARGUMENT == 4) ? 1 : -1];
-
-/* @original sub_00447150 (IGN_WIN.EXE @ 0x00447150, original source unknown)
- * Register/read-order exception after complete-unit C schedule trials. Preserve
- * signed division toward zero, wrapping cell index, repeated predecessor reads
- * and link-before-state publication. See windows_lisa_visibility_schedule.md.
- */
-__declspec(naked)
+/* @original sub_00447150 (IGN_WIN.EXE @ 0x00447150) */
 int32_t sub_00447150(uint8_t *handle)
 {
-    __asm {
-        mov ecx, dword ptr [esp + HIDE_ARGUMENT]
-        push esi
-        push edi
-        mov eax, dword ptr [ecx + HIDE_STATE]
-        cmp eax, 1
-        jne hide_return
-        mov esi, dword ptr [ecx + HIDE_OBJECT]
-        mov eax, dword ptr [esi + HIDE_Z]
-        cdq
-        and edx, 255
-        add eax, edx
-        sar eax, 8
-        mov edi, eax
-        mov eax, dword ptr [esi + HIDE_X]
-        cdq
-        imul edi, dword ptr [g_lisaGridColumns]
-        and edx, 255
-        add eax, edx
-        sar eax, 8
-        add edi, eax
-        mov eax, dword ptr [g_lisaGridCells]
-        mov edx, dword ptr [eax + edi * HIDE_CELL_BYTES]
-        lea eax, [eax + edi * HIDE_CELL_BYTES]
-        cmp esi, edx
-        jne hide_predecessor
-        mov edx, dword ptr [esi + HIDE_LINK]
-        mov dword ptr [eax], edx
-        jmp hide_clear_state
-hide_predecessor:
-        mov eax, dword ptr [edx + HIDE_LINK]
-        cmp eax, esi
-        je hide_unlink
-hide_next_predecessor:
-        mov edx, dword ptr [edx + HIDE_LINK]
-        cmp dword ptr [edx + HIDE_LINK], esi
-        jne hide_next_predecessor
-hide_unlink:
-        mov eax, dword ptr [esi + HIDE_LINK]
-        mov dword ptr [edx + HIDE_LINK], eax
-hide_clear_state:
-        mov dword ptr [ecx + HIDE_STATE], 0
-hide_return:
-        xor eax, eax
-        pop edi
-        pop esi
-        ret
+    volatile LisaObjectDescriptor *descriptor = (LisaObjectDescriptor *)handle;
+    volatile LisaSpatialObject *object, *previous;
+    volatile int32_t x, z;
+    uint32_t index;
+    volatile uint32_t *head;
+
+    if (descriptor->runtime_state != 1)
+        return 0;
+
+    object = descriptor->object;
+    z = object->position_z;
+    x = object->position_x;
+    index = (z / 256) * (uint32_t)g_lisaGridColumns + x / 256;
+    head = (volatile uint32_t *)((uintptr_t)g_lisaGridCells + index * sizeof(void *));
+    previous = (LisaSpatialObject *)*head;
+    if (previous == object) {
+        *head = object->spatial_link;
+    } else {
+        /* An active object is assumed to be present. Each advance
+         * reloads the link, and a missing predecessor can fault. */
+        while (previous->spatial_link != (uintptr_t)object)
+            previous = (LisaSpatialObject *)previous->spatial_link;
+        previous->spatial_link = object->spatial_link;
     }
+    /* The detached object retains its link and its descriptor. */
+    descriptor->runtime_state = 0;
+    return 0;
 }

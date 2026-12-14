@@ -1,6 +1,40 @@
 # Point-particle integrator at RVA2E860
 
-## Identity, ownership and complete scope
+## Two frames of a point particle
+
+Type 2 renders its current position before adding velocity. A new particle
+sets up a single vertex and chooses style 2 only for variant 1, otherwise
+style 1. The object gets the current size divided by 1024, truncated toward
+zero. The particle keeps its full fixed-point size. It adds growth last,
+even on the frame that removes it.
+
+The [frame test](../../tests/point_particle/caller.c) sends slot 1 through
+the production gateway twice. The first frame places it ahead of another
+object. The second publishes X 301, advances the age to 2, unlinks it and
+clears the particle type. The previous cell head is restored. The detached
+object retains its link, and the descriptor still points to it.
+
+Placement skips world bounds checks and sets the descriptor state to 1
+before it reads the destination head. Removal clears that state only after
+unlinking. A broken chain can fault with state still 1. The
+[grid comparisons](../../tests/point_particle/visibility.py) check signed
+cell boundaries, repeated link reads, live pointer changes and partial
+faults. See the [placement](../../tracking/behavior/0x46eb0.json) and
+[removal](../../tracking/behavior/0x47150.json) reviews.
+
+The horizontal velocity calculation multiplies by drag before scaling by
+1/1024. Scaling first changed the low 32 bits after conversion with
+extreme inputs at 24-bit precision. The [motion comparisons](../../tests/point_particle/point.py)
+check both conversions with the original CRT helper across twelve masked
+x87 settings. They check the order of shared accesses and calls with
+controlled renderer and logging responses. The native case runs the real
+renderer object routines. The [motion review](../../tracking/behavior/0x2e860.json)
+excludes unmasked traps, arbitrary memory corruption, log delivery,
+on-screen appearance and other particle types.
+
+## Historical assembly review
+
+### Identity, ownership and complete scope
 
 The authenticated Windows image has SHA-256
 `7665e4e736bfd6c90790cedbb27e2de7e98a167374eb77933533c54ef0dc8782`

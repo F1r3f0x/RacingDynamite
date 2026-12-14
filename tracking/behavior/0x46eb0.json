@@ -1,0 +1,40 @@
+{
+  "rva": 290480,
+  "symbol": "Lisa_MoveDynamicObject",
+  "owner": "decomp/src/lisa3d.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "lisa-particle-place-v1",
+  "scope": "Place inactive objects without a world bounds check, copy the packed pose, publish active state before reading the head and prepend the object. Compare signed cells, aliasing, live head and Z changes, and partial faults.",
+  "assumptions": [
+    "Pinned VC4.2 x86 cdecl with 32-bit little-endian pointers and clear direction flag.",
+    "Unchecked coordinates and 32-bit wrapping indices into fixture memory. State 1 skips placement. The native point particle starts at slot 1 ahead of another object."
+  ],
+  "exclusions": [
+    "Arbitrary invalid pointers, concurrent grid access, aliasing with the private stack and exception recovery."
+  ],
+  "fixtures": {
+    "tests/point_particle/run_place.py": "140767951cd09a549e34397b335e237c885d6ed8ae1854d1aa3d83d27bb0c6b9",
+    "tests/point_particle/visibility.py": "85217f7d5dea48205ae01331320b9bed027114e57946f51a60c7e0584342584b",
+    "tests/point_particle/caller.c": "f39f2351680c697425ff206720003420c39b9c0da7173462fbd255a8fa7ff886",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
+  },
+  "review": {
+    "commit": "6f2179bf00d4c49dca6a522b918f328660797b9e",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-point-particle/reviewed",
+    "result": "build/lisa-particle-place-contract/67a99dcc36274d5fb344a9dcde991163/result.json",
+    "result_sha256": "fc078e365b0e66659f6ad694dddaf5908eadcfa44d4fe7fd92f37f383b1795b8",
+    "owner_sha256": "57474b51c7fc2be4f34faa03a0a6751385afba9bea642336f5d478d969b596d6",
+    "link_report_sha256": "05d0a202eb0d72d4cef48ca544c74187886210ae5a3cf4b306c88c9d12621347",
+    "cases_sha256": "aca9ac13c4750ccca5852bd3bb683125121a67312a5cd1559fa332b75932fcec",
+    "cases": 106,
+    "mutation_detections": 80,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 41
+    }
+  }
+}

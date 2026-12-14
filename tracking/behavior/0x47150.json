@@ -1,0 +1,40 @@
+{
+  "rva": 291152,
+  "symbol": "sub_00447150",
+  "owner": "decomp/src/lisa_object_visibility.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "lisa-particle-hide-v1",
+  "scope": "Remove active objects from a cell by head or predecessor, retain the old link and clear state after unlinking. Compare repeated reads, changed columns, missing links and partial faults. Observe native particle expiry.",
+  "assumptions": [
+    "Pinned VC4.2 x86 cdecl with 32-bit little-endian pointers and clear direction flag.",
+    "Packed 42-byte objects, 32-byte descriptors, signed division by 256 and 32-bit wrapping cell indices. Unlink is requested only for state 1."
+  ],
+  "exclusions": [
+    "Cyclic or unbounded walks, arbitrary corrupt pointers, concurrent list changes and exception recovery."
+  ],
+  "fixtures": {
+    "tests/point_particle/run_hide.py": "f7c6fba9be44a0e0bdda332de0c6d134d952a8cd083cc31ad4d0ff3491b0d871",
+    "tests/point_particle/visibility.py": "85217f7d5dea48205ae01331320b9bed027114e57946f51a60c7e0584342584b",
+    "tests/point_particle/caller.c": "f39f2351680c697425ff206720003420c39b9c0da7173462fbd255a8fa7ff886",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
+  },
+  "review": {
+    "commit": "6f2179bf00d4c49dca6a522b918f328660797b9e",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-point-particle/reviewed",
+    "result": "build/lisa-particle-hide-contract/6ae48be8154b4395b0ac89fdba8f5167/result.json",
+    "result_sha256": "0fcdc7f728234ec481bd0ca0657557d837db5552452f8e4ac706f3e6dc14a10c",
+    "owner_sha256": "27551a4e3bb48812e42ce70c435f4bd64f698ff86cecbe971268f829faa6c698",
+    "link_report_sha256": "05d0a202eb0d72d4cef48ca544c74187886210ae5a3cf4b306c88c9d12621347",
+    "cases_sha256": "5318a5e61df3684284f1d6d091e86137f77e36f9867be97265a2fe1ed1b5e16a",
+    "cases": 106,
+    "mutation_detections": 27,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 42
+    }
+  }
+}
