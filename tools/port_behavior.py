@@ -30,6 +30,16 @@ class Contract:
 
 # A review selects a known contract. Only the registry supplies executable paths.
 CONTRACTS = {
+    'primitive-publish-v1': Contract(
+        0x60150, '_Gfx_PrimitiveResourceOpNative', 'tests/primitive_records/run_publish.py',
+        ('tests/primitive_records/contract.py', 'tests/primitive_records/caller.c',
+         'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/primitive-publish-contract'), 41),
+    'primitive-copy-v1': Contract(
+        0x5FE30, '_Gfx_CopyPrimitiveDescriptor', 'tests/primitive_records/run_copy.py',
+        ('tests/primitive_records/contract.py', 'tests/primitive_records/caller.c',
+         'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/primitive-copy-contract'), 42),
     'secondary-record-v1': Contract(
         0x5F7B0, '_Gfx_SecondaryResourceOpNative', 'tests/mesh_secondary/run_record.py',
         ('tests/mesh_secondary/contract.py', 'tests/mesh_secondary/caller.c',

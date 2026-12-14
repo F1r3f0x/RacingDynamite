@@ -131,3 +131,34 @@ Full workflow completion,163 tests, artifact/provenance/export audits and the
 actual-index rebuild protect prior matches and synchronize SQLite and dashboards.
 The projection constructor, other missing bodies, LISA discontiguous-region blocker,
 unresolved production link and original layout/equality remain independent work.
+
+## Reviewed publication and cloning
+
+The [line table operations](../../decomp/src/graphics_resources.c) use 60-byte
+primitive records. Descriptor requests for IDs 0 through 4 select kinds 1
+through 5. IDs 5 through 7 select a kind 1 template with capacity 100,
+10,000 or 100,000. Negative and out-of-range IDs fall back to template 0.
+An in-range ID above 7 follows its slot even when the slot is empty.
+
+[Publication](../../tracking/behavior/0x60150.json) accepts explicit positive
+IDs below capacity. Deletion skips IDs 1 through 7. Replacement releases
+current fields, reloads the slot, allocates if necessary and copies the whole
+descriptor before cloning its name and selected parameters. The copied
+ownership pointers can still refer to the input allocations.
+
+[Cloning](../../tracking/behavior/0x5fe30.json) records owned fields on the
+output. Kind 1 records six auxiliary pointers. Kind 3 has an unusual transfer.
+The fresh parameter pointer goes into the **source**, while the copy keeps
+the previous pointer as both its current and owned parameters. Changing the
+copy helper's destination would change which allocation each release uses.
+Each kind check reads the live tag again.
+
+The [comparison](../../tests/primitive_records/contract.py) uses controlled
+constructors, copiers and heap services. It checks overlapping copies,
+changing tags, redirected tables, faults and calls from the legacy binary
+mesh reader. The [native test](../../tests/primitive_records/caller.c) loads
+one vertex, clones the resulting record, then exercises the kind 3 transfer
+and cleanup with real allocations. Its controls discard a published ID and
+clear a kind 1 ownership pointer. These tests cover selected x86 paths.
+They do not establish general heap safety, portability of overlapping
+copies, complete mesh import or rendered output.

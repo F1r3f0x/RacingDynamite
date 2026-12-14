@@ -52,6 +52,7 @@ This guide covers the engine and asset formats of *Ignition* (1997). The port ta
 | [Menu triangles, RVAs `0x1E90`, `0x2050`, `0x20E0` and `0x2170`](ports/menu-triangles.md) | Group initialization, tag cutoffs, bounds checks and triangle pointer lists. |
 | [Sprite image storage, RVAs `0x61360`, `0x61530`, `0x616C0` and `0x618B0`](ports/sprite-storage.md) | Image registration, packed pages, gap reuse and cleanup order. |
 | [Sprite creation, RVAs `0x60480`, `0x61210` and `0x612A0`](ports/sprite-creation.md) | Live descriptor selection, name publication, forward pixel transfer and owned allocations. |
+| [Primitive publication and cloning](ghidra/windows_primitive_descriptor_lifecycle.md#reviewed-publication-and-cloning) | Template selection, table replacement, ownership pointers and kind 3 source changes. |
 | [Kind 1 primitive parameters, RVA `0x604D0`](ports/primitive-kind1.md) | Vertex and packed record copies, live pair count, ID defaults and ownership. |
 | [Primitive parameter chains, RVA `0x606D0`](ports/parameter-chains.md) | Live links, eight-byte slot stride, partial copies and the caller allocation boundary. |
 | [Named graphics resources, RVAs `0x60CB0`, `0x60CF0`, `0x60D70`, `0x60DE0` and `0x63860`](ports/named-resources.md) | Packet lengths, descriptor ownership, registration, expiry and stranded name collisions. |

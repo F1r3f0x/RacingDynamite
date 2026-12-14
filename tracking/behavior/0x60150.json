@@ -1,0 +1,41 @@
+{
+  "rva": 393552,
+  "symbol": "Gfx_PrimitiveResourceOpNative",
+  "owner": "decomp/src/graphics_resources.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "primitive-publish-v1",
+  "scope": "Publish and remove 60-byte primitive descriptors through the line table. Check signed limits, growth retry, slot changes, overlapping copies, current fields versus ownership and ordered clone calls.",
+  "assumptions": [
+    "Pinned VC4.2 x86 cdecl with 32-bit addresses, little-endian words and the direction flag clear.",
+    "Controlled heap, template and clone helpers in differential execution. The native legacy mesh reader publishes one synthetic vertex. Direct clone and cleanup calls also exercise kinds 1 and 3."
+  ],
+  "exclusions": [
+    "Concurrent modification, private stack aliases, arbitrary invalid pointers, fault recovery and portable overlapping memcpy semantics.",
+    "General helper and allocator behavior, comprehensive mesh loading and rendering."
+  ],
+  "fixtures": {
+    "tests/primitive_records/run_publish.py": "fed225340f6c947ebd75669285485850489923441d39221f62d5d44e10d5a743",
+    "tests/primitive_records/contract.py": "8f57c420b1954f045c5cb386d08a8f325aa8758a7ec926f15770a877d9348596",
+    "tests/primitive_records/caller.c": "17a4cfea11b294481bf47a7cc313f38952cabedb09b5f4dce354822dcc7ca80a",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
+  },
+  "review": {
+    "commit": "4baf2aa383ed6dafc03379eec669982185f2d29a",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-primitive-records/reviewed",
+    "result": "build/primitive-publish-contract/f812b0d724384a3792b36f1d8f36d80c/result.json",
+    "result_sha256": "f441a8228bcee80e99cd896fa699fdb487fbd191a37f491a0601a1a10f2bc0e5",
+    "owner_sha256": "ff98fc19d61d912b396e9093202ba711eff7906caed22085c409b735661cab92",
+    "link_report_sha256": "1031d45df0662444a5f6df036d62b63ec39433d5bd6042883c3e98d63ee3392c",
+    "cases_sha256": "a0087ee7d66ee9bc205fff61230a0b4c46d4a66ff2795e207b402ab6adad2436",
+    "cases": 50,
+    "mutation_detections": 32,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 41
+    }
+  }
+}

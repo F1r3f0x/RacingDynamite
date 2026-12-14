@@ -1,5 +1,10 @@
 # Native primitive resource operation
 
+The [reviewed C operations](windows_primitive_descriptor_lifecycle.md#reviewed-publication-and-cloning)
+supersede the archived assembly implementation described below.
+
+## Historical matching evidence
+
 Owner graphics_resources,unchanged complete decomp/src/graphics_resources.c.
 RVA60150 covers419 bytes. Target SHA256 is
 7665e4e736bfd6c90790cedbb27e2de7e98a167374eb77933533c54ef0dc8782.

@@ -2234,66 +2234,61 @@ void Gfx_CopyPrimitiveDescriptor(GfxPrimitiveDescriptorView *descriptor, int32_t
 {
     volatile GfxPrimitiveDescriptorView *output = descriptor;
     volatile GfxPrimitiveDescriptorView *source;
-    uint32_t ownership_index;
-    uint32_t records;
-    /* Preserve the native memory-first CMP when the pinned compiler otherwise
-     * commutes it after kind1 frame recovery. Entry ID is still in EAX here;
-     * the complete dispatcher match protects that register contract. */
-    if (id > 7) {
-        __asm {
-            cmp dword ptr [g_nativeLineControl+GROW_CAPACITY], eax
-            jg descriptor_id_in_range
-        }
+    unsigned char *next_owned;
+
+    if (id < 0 || (id > 7 && id >= g_nativeLineControl.capacity))
         id = 0;
+    if (id <= 7) {
+        if (id == 0)
+            Gfx_InitPrimitiveKind1(descriptor);
+        else if (id == 1)
+            Gfx_InitPrimitiveKind2(descriptor);
+        else if (id == 2)
+            Gfx_InitPrimitiveKind3(descriptor);
+        else if (id == 3)
+            Gfx_InitPrimitiveKind4(descriptor);
+        else if (id == 4)
+            Gfx_InitPrimitiveKind5(descriptor);
+        else
+            Gfx_InitPrimitiveKind1Capacity(descriptor, id == 5 ? 100 : id == 6 ? 10000 : 100000);
+        return;
     }
-descriptor_id_in_range:
-    if (id < 0) id = 0;
-    if (id >= 0 && id <= 7) {
-        switch (id) {
-        case 0: Gfx_InitPrimitiveKind1(descriptor); return;
-        case 1: Gfx_InitPrimitiveKind2(descriptor); return;
-        case 2: Gfx_InitPrimitiveKind3(descriptor); return;
-        case 3: Gfx_InitPrimitiveKind4(descriptor); return;
-        case 4: Gfx_InitPrimitiveKind5(descriptor); return;
-        case 5: Gfx_InitPrimitiveKind1Capacity(descriptor, 100); return;
-        case 6: Gfx_InitPrimitiveKind1Capacity(descriptor, 10000); return;
-        case 7: Gfx_InitPrimitiveKind1Capacity(descriptor, 100000); return;
-        }
-    } else {
-        records = (uint32_t)g_nativeLineControl.records;
-        source = ((GfxPrimitiveDescriptorView *volatile *)records)[(uint32_t)id];
-        memcpy(descriptor, (const void *)source, 60u);
-        Gfx_CopyAllocatedString((const char *)source->name, (char **)&output->name);
-        output->owned_name = output->name;
-        ownership_index = 1;
-        if (source->kind == 1) {
-            Gfx_CopyPrimitiveKind1Parameters((const GfxPrimitiveKind1Parameters *)source->parameters,
-                (GfxPrimitiveKind1Parameters **)&output->parameters);
-            output->owned_parameters = output->parameters;
-            output->owned_auxiliary[0] = ((volatile GfxPrimitiveKind1Parameters *)output->parameters)->storage4;
-            output->owned_auxiliary[1] = ((volatile GfxPrimitiveKind1Parameters *)output->parameters)->storage8;
-            output->owned_auxiliary[2] = ((volatile GfxPrimitiveKind1Parameters *)output->parameters)->storage16;
-            output->owned_auxiliary[3] = ((volatile GfxPrimitiveKind1Parameters *)output->parameters)->storage20;
-            output->owned_auxiliary[4] = ((volatile GfxPrimitiveKind1Parameters *)output->parameters)->storage24;
-            output->owned_auxiliary[5] = ((volatile GfxPrimitiveKind1Parameters *)output->parameters)->storage28;
-            ownership_index = 8;
-        }
-        if (source->kind == 2) {
-            Gfx_CopyPrimitiveKind2Parameters((const GfxPrimitiveKind2Parameters *)source->parameters,
-                (GfxPrimitiveKind2Parameters **)&output->parameters);
-            ++ownership_index;
-            *(void *volatile *)((unsigned char *)descriptor + ownership_index * 4u + 8u) = output->parameters;
-        }
-        if (source->kind == 3) {
-            /* Original writes the cloned pointer back to the source descriptor. */
-            Gfx_CopyPrimitiveKind3Parameters(source->parameters, (void **)&source->parameters);
-            *(void *volatile *)((unsigned char *)descriptor + ownership_index++ * 4u + 12u) = output->parameters;
-        }
-        if (source->kind == 4) {
-            Gfx_CopyPrimitiveKind4Parameters((const GfxPrimitiveKind4Parameters *)source->parameters,
-                (GfxPrimitiveKind4Parameters **)&output->parameters);
-            *(void *volatile *)((unsigned char *)descriptor + ownership_index * 4u + 12u) = output->parameters;
-        }
+
+    /* A valid ID does not guarantee a populated slot. Keep the unchecked
+     * copy and the independent live kind tests after each helper call. */
+    source = (GfxPrimitiveDescriptorView *)g_nativeLineControl.records[id];
+    memcpy(descriptor, (const void *)source, sizeof(*descriptor));
+    Gfx_CopyAllocatedString((const char *)source->name, (char **)&output->name);
+    output->owned_name = output->name;
+    next_owned = (unsigned char *)descriptor + offsetof(GfxPrimitiveDescriptorView, owned_parameters);
+    if (source->kind == 1) {
+        Gfx_CopyPrimitiveKind1Parameters((const GfxPrimitiveKind1Parameters *)source->parameters,
+            (GfxPrimitiveKind1Parameters **)&output->parameters);
+        output->owned_parameters = output->parameters;
+        output->owned_auxiliary[0] = ((volatile GfxPrimitiveKind1Parameters *)output->parameters)->storage4;
+        output->owned_auxiliary[1] = ((volatile GfxPrimitiveKind1Parameters *)output->parameters)->storage8;
+        output->owned_auxiliary[2] = ((volatile GfxPrimitiveKind1Parameters *)output->parameters)->storage16;
+        output->owned_auxiliary[3] = ((volatile GfxPrimitiveKind1Parameters *)output->parameters)->storage20;
+        output->owned_auxiliary[4] = ((volatile GfxPrimitiveKind1Parameters *)output->parameters)->storage24;
+        output->owned_auxiliary[5] = ((volatile GfxPrimitiveKind1Parameters *)output->parameters)->storage28;
+        next_owned += sizeof(output->owned_parameters) + sizeof(output->owned_auxiliary);
+    }
+    if (source->kind == 2) {
+        Gfx_CopyPrimitiveKind2Parameters((const GfxPrimitiveKind2Parameters *)source->parameters,
+            (GfxPrimitiveKind2Parameters **)&output->parameters);
+        *(void *volatile *)next_owned = output->parameters;
+        next_owned += sizeof(output->parameters);
+    }
+    if (source->kind == 3) {
+        /* Original writes the cloned pointer back to the source descriptor. */
+        Gfx_CopyPrimitiveKind3Parameters(source->parameters, (void **)&source->parameters);
+        *(void *volatile *)next_owned = output->parameters;
+        next_owned += sizeof(output->parameters);
+    }
+    if (source->kind == 4) {
+        Gfx_CopyPrimitiveKind4Parameters((const GfxPrimitiveKind4Parameters *)source->parameters,
+            (GfxPrimitiveKind4Parameters **)&output->parameters);
+        *(void *volatile *)next_owned = output->parameters;
     }
 }
 
@@ -2399,181 +2394,77 @@ sc_store:
     }
 }
 
-/* @original Gfx_PrimitiveResourceOpNative (IGN_WIN.EXE @ 0x00460150, original source unknown) */
-/* Native register/live-table/fault schedule after complete-owner C trials
- * remain398..404 bytes versus419. See windows_primitive_resource_operation_matching.md.
- * No frame or new storage: offsets derive from existing checked native views. */
-enum {
-    PRO_WORD = sizeof(uint32_t),
-    PRO_SAVED = 4 * sizeof(uint32_t),
-    PRO_DESCRIPTOR = PRO_SAVED + sizeof(uint32_t),
-    PRO_ID = PRO_DESCRIPTOR + sizeof(uint32_t),
-    PRO_CURSOR = offsetof(GfxPointerTable,opaque_prefix),
-    PRO_CAPACITY = offsetof(GfxPointerTable,capacity),
-    PRO_RECORDS = offsetof(GfxPointerTable,records),
-    PRO_DESCRIPTOR_BYTES = sizeof(GfxPrimitiveDescriptorView),
-    PRO_DESCRIPTOR_WORDS = sizeof(GfxPrimitiveDescriptorView)/sizeof(uint32_t),
-    PRO_KIND = offsetof(GfxPrimitiveDescriptorView,kind),
-    PRO_PARAMETERS = offsetof(GfxPrimitiveDescriptorView,parameters)
-};
-__declspec(naked)
+/* @original Gfx_PrimitiveResourceOpNative (IGN_WIN.EXE @ 0x00460150) */
 int32_t Gfx_PrimitiveResourceOpNative(const GfxPrimitiveDescriptorView *descriptor, int32_t id)
 {
-    __asm {
-        push ebx
-        push esi
-        mov ebx, [esp+PRO_ID-2*PRO_WORD]
-        push edi
-        push ebp
-pro_retry:
-        cmp dword ptr [esp+PRO_DESCRIPTOR], 0
-        je pro_remove
-        test ebx, ebx
-        jne pro_validate
-        mov eax, dword ptr [g_nativeLineControl+PRO_CURSOR]
-        cmp dword ptr [g_nativeLineControl+PRO_CAPACITY], eax
-        jg pro_select
-        push OFFSET g_nativeLineControl
-        xor ebx, ebx
-        call Gfx_GrowPointerTable
-        add esp, PRO_WORD
-        jmp pro_retry
-pro_remove:
-        cmp ebx, 7
-        jle pro_removed
-        cmp ebx, dword ptr [g_nativeLineControl+PRO_CAPACITY]
-        jge pro_removed
-        mov eax, dword ptr [g_nativeLineControl+PRO_RECORDS]
-        mov eax, [eax+ebx*PRO_WORD]
-        test eax, eax
-        je pro_remove_allocation
-        push eax
-        call Gfx_FreePrimitiveCurrentFields
-        add esp, PRO_WORD
-pro_remove_allocation:
-        mov eax, dword ptr [g_nativeLineControl+PRO_RECORDS]
-        mov ecx, [eax+ebx*PRO_WORD]
-        push ecx
-        call Gfx_FreeBytes
-        add esp, PRO_WORD
-        mov ecx, dword ptr [g_nativeLineControl+PRO_RECORDS]
-        mov dword ptr [ecx+ebx*PRO_WORD], 0
-        cmp ebx, dword ptr [g_nativeLineControl+PRO_CURSOR]
-        jge pro_removed
-        mov dword ptr [g_nativeLineControl+PRO_CURSOR], ebx
-pro_removed:
-        xor eax, eax
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        ret
-pro_select:
-        mov ebx, dword ptr [g_nativeLineControl+PRO_CURSOR]
-        lea ecx, [ebx+1]
-        cmp ecx, dword ptr [g_nativeLineControl+PRO_CAPACITY]
-        jge pro_cursor_ready
-        lea eax, [ecx*PRO_WORD]
-        add eax, dword ptr [g_nativeLineControl+PRO_RECORDS]
-pro_scan:
-        cmp dword ptr [eax], 0
-        je pro_cursor_ready
-        add eax, PRO_WORD
-        inc ecx
-        cmp ecx, dword ptr [g_nativeLineControl+PRO_CAPACITY]
-        jl pro_scan
-pro_cursor_ready:
-        mov dword ptr [g_nativeLineControl+PRO_CURSOR], ecx
-        jmp pro_publish
-pro_validate:
-        jl pro_invalid
-        cmp ebx, dword ptr [g_nativeLineControl+PRO_CAPACITY]
-        jge pro_invalid
-pro_publish:
-        lea esi, [ebx*PRO_WORD]
-        mov eax, dword ptr [g_nativeLineControl+PRO_RECORDS]
-        mov eax, [esi+eax]
-        test eax, eax
-        je pro_ensure_record
-        push eax
-        call Gfx_FreePrimitiveCurrentFields
-        add esp, PRO_WORD
-pro_ensure_record:
-        mov edi, dword ptr [g_nativeLineControl+PRO_RECORDS]
-        add edi, esi
-        cmp dword ptr [edi], 0
-        jne pro_copy
-        push PRO_DESCRIPTOR_BYTES
-        call Gfx_AllocBytes
-        add esp, PRO_WORD
-        mov [edi], eax
-pro_copy:
-        mov eax, dword ptr [g_nativeLineControl+PRO_RECORDS]
-        mov ecx, PRO_DESCRIPTOR_WORDS
-        mov ebp, [esi+eax]
-        mov esi, [esp+PRO_DESCRIPTOR]
-        mov edi, ebp
-        push ebp
-        rep movsd
-        mov ecx, [esp+PRO_DESCRIPTOR+PRO_WORD]
-        mov eax, [ecx]
-        push eax
-        call Gfx_CopyAllocatedString
-        add esp, 2*PRO_WORD
-        cmp dword ptr [ebp+PRO_KIND], 1
-        jne pro_kind2
-        lea eax, [ebp+PRO_PARAMETERS]
-        mov ecx, [esp+PRO_DESCRIPTOR]
-        push eax
-        mov edx, [ecx+PRO_PARAMETERS]
-        push edx
-        call Gfx_CopyPrimitiveKind1Parameters
-        add esp, 2*PRO_WORD
-pro_kind2:
-        cmp dword ptr [ebp+PRO_KIND], 2
-        jne pro_kind3
-        lea eax, [ebp+PRO_PARAMETERS]
-        mov ecx, [esp+PRO_DESCRIPTOR]
-        push eax
-        mov edx, [ecx+PRO_PARAMETERS]
-        push edx
-        call Gfx_CopyPrimitiveKind2Parameters
-        add esp, 2*PRO_WORD
-pro_kind3:
-        cmp dword ptr [ebp+PRO_KIND], 3
-        jne pro_kind4
-        lea eax, [ebp+PRO_PARAMETERS]
-        mov ecx, [esp+PRO_DESCRIPTOR]
-        push eax
-        mov edx, [ecx+PRO_PARAMETERS]
-        push edx
-        call Gfx_CopyPrimitiveKind3Parameters
-        add esp, 2*PRO_WORD
-pro_kind4:
-        cmp dword ptr [ebp+PRO_KIND], 4
-        jne pro_return
-        add ebp, PRO_PARAMETERS
-        mov eax, [esp+PRO_DESCRIPTOR]
-        push ebp
-        mov ecx, [eax+PRO_PARAMETERS]
-        push ecx
-        call Gfx_CopyPrimitiveKind4Parameters
-        add esp, 2*PRO_WORD
-pro_return:
-        mov eax, ebx
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        ret
-pro_invalid:
-        xor eax, eax
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        ret
+    volatile GfxPointerTable *table = &g_nativeLineControl;
+    const volatile GfxPrimitiveDescriptorView *input = descriptor;
+    volatile GfxPrimitiveDescriptorView *record;
+    volatile uint32_t *slot;
+    GfxPrimitiveDescriptorView *current;
+
+    if (!descriptor) {
+        /* IDs 1 through 7 accept writes but cannot be removed here. */
+        if (id > 7 && id < table->capacity) {
+            current = (GfxPrimitiveDescriptorView *)table->records[id];
+            if (current)
+                Gfx_FreePrimitiveCurrentFields(current);
+            Gfx_FreeBytes((void *)table->records[id]);
+            table->records[id] = 0;
+            if (id < (int32_t)table->opaque_prefix[0])
+                table->opaque_prefix[0] = (uint32_t)id;
+        }
+        return 0;
     }
+
+    if (id == 0) {
+        uint32_t next;
+
+        for (;;) {
+            int32_t cursor = (int32_t)table->opaque_prefix[0];
+            if (cursor < table->capacity)
+                break;
+            Gfx_GrowPointerTable((GfxPointerTable *)table);
+        }
+        id = (int32_t)table->opaque_prefix[0];
+        next = (uint32_t)id + 1u;
+        if ((int32_t)next < table->capacity) {
+            const volatile uint32_t *records = table->records;
+            while (records[next]) {
+                ++next;
+                if ((int32_t)next >= table->capacity)
+                    break;
+            }
+        }
+        table->opaque_prefix[0] = next;
+    } else if (id < 0 || id >= table->capacity) {
+        return 0;
+    }
+
+    current = (GfxPrimitiveDescriptorView *)table->records[id];
+    if (current)
+        Gfx_FreePrimitiveCurrentFields(current);
+    slot = table->records + id;
+    if (!*slot)
+        *slot = (uint32_t)Gfx_AllocBytes(sizeof(GfxPrimitiveDescriptorView));
+    record = (GfxPrimitiveDescriptorView *)table->records[id];
+
+    /* Clone the current fields but leave the copied ownership mirrors alone.
+     * Each helper may change the kind checked by the next branch. */
+    memcpy((void *)record, descriptor, sizeof(*record));
+    Gfx_CopyAllocatedString((const char *)input->name, (char **)&record->name);
+    if (record->kind == 1)
+        Gfx_CopyPrimitiveKind1Parameters((const GfxPrimitiveKind1Parameters *)input->parameters,
+            (GfxPrimitiveKind1Parameters **)&record->parameters);
+    if (record->kind == 2)
+        Gfx_CopyPrimitiveKind2Parameters((const GfxPrimitiveKind2Parameters *)input->parameters,
+            (GfxPrimitiveKind2Parameters **)&record->parameters);
+    if (record->kind == 3)
+        Gfx_CopyPrimitiveKind3Parameters(input->parameters, (void **)&record->parameters);
+    if (record->kind == 4)
+        Gfx_CopyPrimitiveKind4Parameters((const GfxPrimitiveKind4Parameters *)input->parameters,
+            (GfxPrimitiveKind4Parameters **)&record->parameters);
+    return id;
 }
 
 /* @original Gfx_FreePrimitiveBytes (IGN_WIN.EXE @ 0x00460720, original source unknown) */
