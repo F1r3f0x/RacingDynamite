@@ -1,0 +1,41 @@
+{
+  "rva": 406096,
+  "symbol": "Gfx_LoadLegacyImageResource",
+  "owner": "decomp/src/graphics_resources.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "mesh-image-legacy-v1",
+  "scope": "Load a legacy image through the binary mesh reader. Check signed bytes, skipped status check, fixed pixel offset, resource registration, ordered frees and ID appends, partial faults and live pointers.",
+  "assumptions": [
+    "Pinned VC4.2 x86 cdecl with 32-bit addresses, little-endian words and the direction flag clear.",
+    "The differential controls file, heap and registration services and executes the original ID append. Native mesh callers load synthetic files with the linked runtime."
+  ],
+  "exclusions": [
+    "Arbitrary invalid files and pointers, actual stale stack values on file failure, fault recovery and concurrency.",
+    "General file and heap services, full mesh loading, rendering fidelity and other formats."
+  ],
+  "fixtures": {
+    "tests/mesh_images/run_legacy.py": "3e8781416cf5bc1ef2ac352c4b98f9bd2a5baf0cdaaa6a6ba3a14fb6affaacdb",
+    "tests/mesh_images/contract.py": "bf2f8601f3ad5124d445288b8b27e250b59270502b7a7ed857559e00e20b9715",
+    "tests/mesh_images/legacy.c": "5b79bd0a8a0832526d1be4b5dbc2b44dc592e71f05ba18f4657c7a902ec8b449",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
+  },
+  "review": {
+    "commit": "db309f5060e3c6800c3ec1186293740f6b11ffb1",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-mesh-images/reviewed",
+    "result": "build/mesh-image-legacy-contract/d5408fdbb29e4b29b9e23e4554fa0d77/result.json",
+    "result_sha256": "9274aec47677aed6718a014329ce58a318bfa13ab622cc6418a299a98f47b3af",
+    "owner_sha256": "dc1a48901d384da7b551b0fd1477e8e3647eaa6a669664c20ebb220b808f43f2",
+    "link_report_sha256": "4345bf074eb7210da20cb8a154e4caa6f333353f589624dd95ab3287b4225a6e",
+    "cases_sha256": "dc566485a279c4cac853bff3c29d7a8bd7fee8efdf593461568645894b3b22e9",
+    "cases": 56,
+    "mutation_detections": 50,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 41
+    }
+  }
+}

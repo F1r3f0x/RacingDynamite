@@ -1,0 +1,41 @@
+{
+  "rva": 406432,
+  "symbol": "Gfx_LoadTgaImageResource",
+  "owner": "decomp/src/graphics_resources.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "mesh-image-tga-v1",
+  "scope": "Load an indexed TGA through a mesh material chunk. Check header gates, palette size arithmetic, dimension reloads, sprite and primitive publication, release order, faults and optional list appends.",
+  "assumptions": [
+    "Pinned VC4.2 x86 cdecl with 32-bit addresses, little-endian words and the direction flag clear.",
+    "The differential controls file, heap and registration services and executes the original ID append. Native mesh callers load synthetic files with the linked runtime."
+  ],
+  "exclusions": [
+    "Arbitrary invalid files and pointers, actual stale stack values on file failure, fault recovery and concurrency.",
+    "General file and heap services, full mesh loading, rendering fidelity and other formats."
+  ],
+  "fixtures": {
+    "tests/mesh_images/run_tga.py": "4ccfa19128052149301f463df9b3ec0c4a465e7b5939cb1b58177d3ef09d2304",
+    "tests/mesh_images/contract.py": "bf2f8601f3ad5124d445288b8b27e250b59270502b7a7ed857559e00e20b9715",
+    "tests/mesh_images/tga.c": "eec62022bfef9b9c32e178e40b3539f14cb3e93c2b0d541a034d0c5031be4fdc",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
+  },
+  "review": {
+    "commit": "db309f5060e3c6800c3ec1186293740f6b11ffb1",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-mesh-images/reviewed",
+    "result": "build/mesh-image-tga-contract/484ddfda923047ca821fb6863195a897/result.json",
+    "result_sha256": "0418711a01c3376f03fbf833001af1680be3fa7b3d0ab447e56bbdee96d33634",
+    "owner_sha256": "dc1a48901d384da7b551b0fd1477e8e3647eaa6a669664c20ebb220b808f43f2",
+    "link_report_sha256": "4345bf074eb7210da20cb8a154e4caa6f333353f589624dd95ab3287b4225a6e",
+    "cases_sha256": "2706204318e5efae05f602e2b7581ef03981984910c3678045f585c802db9505",
+    "cases": 39,
+    "mutation_detections": 30,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 41
+    }
+  }
+}

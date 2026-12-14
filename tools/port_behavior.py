@@ -30,6 +30,16 @@ class Contract:
 
 # A review selects a known contract. Only the registry supplies executable paths.
 CONTRACTS = {
+    'mesh-image-legacy-v1': Contract(
+        0x63250, '_Gfx_LoadLegacyImageResource', 'tests/mesh_images/run_legacy.py',
+        ('tests/mesh_images/contract.py', 'tests/mesh_images/legacy.c',
+         'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/mesh-image-legacy-contract'), 41),
+    'mesh-image-tga-v1': Contract(
+        0x633A0, '_Gfx_LoadTgaImageResource', 'tests/mesh_images/run_tga.py',
+        ('tests/mesh_images/contract.py', 'tests/mesh_images/tga.c',
+         'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/mesh-image-tga-contract'), 41),
     'viewport-configure-v1': Contract(
         0x56F60, '_Gfx_SpriteConfigureNative', 'tests/sprite_viewport/run_configure.py',
         ('tests/sprite_viewport/contract.py', 'tests/sprite_viewport/caller.c',

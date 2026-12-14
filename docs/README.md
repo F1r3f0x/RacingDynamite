@@ -31,6 +31,7 @@ This guide covers the engine and asset formats of *Ignition* (1997). The port ta
 | [Font measurement and drawing, RVAs `0x564D0` and `0x56660`](ports/font-scan.md) | Signed glyph indices, spaces, centering and callback changes. |
 | [Race HUD font loader, RVA `0x1AC40`](ports/hud-font-loader.md) | The loader reads font data, publishes handles to HUD slots and takes the observed error paths. The native fixture exercises file loading and parsing with absent glyphs. |
 | [Memory pools, RVAs `0x5AFB0` and `0x5B080`](ports/memory-pools.md) | Track segment allocation, zero-fill order, size-gated release and pool reuse. |
+| [Mesh image loaders, RVAs `0x63250` and `0x633A0`](ports/mesh-images.md) | Signed legacy dimensions, indexed TGA offsets and texture registration through mesh readers. |
 | [Resource ID arrays, RVA `0x636B0`](ports/gfx-id-list.md) | Growth in 50-word steps, forward copy, old-pointer free before publication, raw-ID appends, live count changes and tested alias/wrap/fault effects. The native caller uses real allocation and free. |
 | [Occupied pointer-table traversal, RVA `0x5F770`](ports/gfx-table-walk.md) | Signed cached bound, conditional table reads, next nonzero slot and signed return. Native tests call all four production wrappers. |
 | [Tracked pointer release, RVA `0x5F5F0`](ports/gfx-table-walk.md) | First duplicate cleared before CRT free, live signed cursor update and tested faults/aliases. Native test is a representative caller; no direct game call was found. |

@@ -1298,6 +1298,8 @@ int32_t Gfx_LoadLegacyImageResource(const char *filename, const char *prefix,
     Gfx_CreateSpriteDescriptor(&image, 0);
     bytes = file;
     sprite->words[0] = (uint32_t)name;
+    /* Both bytes are signed independently. A low byte of 0xff
+     * subtracts one from the high byte's contribution. */
     high = (int32_t)(int8_t)bytes[7];
     low = (int32_t)(int8_t)bytes[6];
     sprite->words[1] = (uint32_t)(high * 256 + low);
@@ -1331,7 +1333,7 @@ int32_t Gfx_LoadLegacyImageResource(const char *filename, const char *prefix,
 int32_t Gfx_LoadTgaImageResource(const char *filename, const char *prefix,
     void *list_state, void *count_state)
 {
-    uint8_t *file;
+    uint8_t *volatile file;
     uint32_t id_bytes;
     GfxSpriteDescriptor image;
     GfxNamedPrimitiveDescriptor primitive;
@@ -1345,6 +1347,7 @@ int32_t Gfx_LoadTgaImageResource(const char *filename, const char *prefix,
     int32_t image_id, named_id;
 
     if (Gfx_LoadFileBuffer(name, prefix, (void **)&file) == 0) return 0;
+    /* Only the color-map flag and pixel depth gate registration. */
     bytes = file;
     if (bytes[1] != 1 || bytes[16] != 8) {
         Gfx_FreeBytes(file);
@@ -1357,10 +1360,14 @@ int32_t Gfx_LoadTgaImageResource(const char *filename, const char *prefix,
     palette_length = (high << 8) + low;
     Gfx_CopyNamedPrimitiveDescriptor(&primitive, 0);
     Gfx_CreateSpriteDescriptor(&image, 0);
+    /* The ID and color map sizes are cached across construction.
+     * Dimensions come from the current buffer afterward. */
+    bytes = file;
     sprite->words[0] = (uint32_t)name;
     high = bytes[13];
     low = bytes[12];
     sprite->words[1] = (high << 8) + low;
+    bytes = file;
     high = bytes[15];
     low = bytes[14];
     stride = sprite->words[1];
@@ -1372,6 +1379,7 @@ int32_t Gfx_LoadTgaImageResource(const char *filename, const char *prefix,
     image_id = Gfx_SpriteImageOpNative(&image, 0);
     Gfx_FreeSpriteDescriptor(&image);
     Gfx_FreeBytes(file);
+    /* A kind-1 parameter record refers to the registered image. */
     packet = (uint32_t *)Gfx_AllocBytes(16u);
     named->prefix.parameters = packet;
     named->prefix.name = name;
