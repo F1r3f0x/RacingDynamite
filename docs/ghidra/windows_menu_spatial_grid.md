@@ -149,6 +149,43 @@ The nine recovered globals share the existing zero-filled data region with the f
 
 ---
 
+## Reviewed triangle and cell writes
+
+The [emitter](../../decomp/src/menu.c) sorts vertices by signed Z using
+strict comparisons. It skips halves whose two Z coordinates are equal.
+Each 24-byte record contains a signed 16-bit span and a 16-bit triangle
+offset measured in words from the mesh base. Both fields truncate.
+A difference of 65,536 becomes a stored zero, even though the emitter
+took the positive path. The long edge is calculated again for the second
+half. If the long-edge division fails while emitting the first half,
+both coordinates and one slope can already be in memory.
+
+The [emitter comparison](../../tests/menu_spatial_emit/contract.py)
+uses all six vertex permutations, checks ordered accesses and models
+signed 16.16 division on both sides. It also redirects the destination
+and changes the polygon count during traversal. The
+[native registration test](../../tests/menu_spatial_emit/caller.c) uses
+the real [slope helper](windows_menu_div16.md#behavioral-review).
+The [emitter review](../../tracking/behavior/0x12d70.json) covers one
+recursive child with a tag of 99 and a skipped parent tagged 100.
+
+The cell builder puts positive spans in the forward list and zero or
+negative spans in the reverse list. It clears the reverse count before
+either pointer and clears the forward count last. On a match, it sets
+the first pointer if needed and increments the 16-bit count before
+appending the node. A failed append can leave that count incremented.
+For a positive span with a nonnegative left slope starting before the
+cell, the left edge uses origin Z minus cell Z. With origin (4, −3),
+unit slope and cell Z of zero, that gives X of 1.
+
+The [cell comparison](../../tests/menu_spatial_cell/contract.py)
+covers that signed difference, inclusive bounds, wrapped products, count
+rollover, failed stores and changes to the list cursors. The
+[native builder](../../tests/menu_spatial_cell/caller.c) assigns both
+halves of one triangle to the first cell of a two-by-two grid. The
+[cell review](../../tracking/behavior/0x12b50.json) excludes capacity
+safety, allocation failure, file serialization and general track coverage.
+
 ## 6. `Menu_EmitSpatialTreeNodeTriangles` (`0x00412D70`, RVA `0x12D70`)
 
 ### Binary Provenance & Signature
@@ -191,7 +228,7 @@ The nine recovered globals share the existing zero-filled data region with the f
 - **Calling Convention**: `__cdecl` (`void Menu_PopulateSpatialGridCell(int32_t *cell, int32_t x, int32_t y)`)
 
 ### Behavior & Data Layout
-- Clears cell record: `cell[0] = 0`, `cell[1] = 0`, `((int16_t *)cell)[4] = 0` (count A), `((int16_t *)cell)[5] = 0` (count B).
+- Clears cell fields in order, starting with `((int16_t *)cell)[4] = 0` (count A), then `cell[0] = 0`, `cell[1] = 0`, and `((int16_t *)cell)[5] = 0` (count B).
 - Scans `node` in `[g_menuSpatialGridNodes, g_menuSpatialGridNodesCur)` (step by 6 dwords):
   - If `dy16 = ((int16_t *)node)[8] > 0`: tests upper half-triangle bounds against `[x, x + g_menuSpatialGridCellW]` and `[y, y + g_menuSpatialGridCellH]`. When overlapping, initializes `cell[0] = g_menuSpatialGridPtrsBCur` on first match, increments `((int16_t *)cell)[5]`, appends `node` pointer to `*g_menuSpatialGridPtrsBCur++`.
   - If `dy16 <= 0`: tests lower half-triangle bounds against `[x, x + g_menuSpatialGridCellW]` and `[y, y + g_menuSpatialGridCellH]`. When overlapping, initializes `cell[1] = g_menuSpatialGridPtrsACur` on first match, increments `((int16_t *)cell)[4]`, appends `node` pointer to `*g_menuSpatialGridPtrsACur++`.

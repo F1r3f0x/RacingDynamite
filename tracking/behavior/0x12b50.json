@@ -1,0 +1,41 @@
+{
+  "rva": 76624,
+  "symbol": "Menu_PopulateSpatialGridCell",
+  "owner": "decomp/src/menu.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "menu-spatial-cell-v1",
+  "scope": "Populate both directional lists with inclusive edge tests, wrapped products and signed deltas. Check cursor redirection, 16-bit rollover, append faults and all four cells from the native grid builder.",
+  "assumptions": [
+    "Pinned VC4.2 x86 cdecl with little-endian words, arithmetic signed right shift and clear direction flag.",
+    "Live 24-byte nodes and 12-byte cells. Native builder succeeds in allocating a two-by-two grid with one triangle."
+  ],
+  "exclusions": [
+    "Private stack aliases, exact exception registers, asynchronous changes and fault recovery.",
+    "General grid construction, candidate capacity and end-to-end spatial traversal."
+  ],
+  "fixtures": {
+    "tests/menu_spatial_cell/run.py": "d65260710a24dfbbae6c3c04980055de3ce10d1b4efbee9b5126d8710df4e9b4",
+    "tests/menu_spatial_cell/contract.py": "ccc9cd8e6e31bd951138eea082efabd06d79d8de9c7dc5c9a36e8052923352d8",
+    "tests/menu_spatial_cell/caller.c": "e9bb7ddc77272b438f0d939c38c7894f2e886986c7fdfb3fbebd8290442531ca",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
+  },
+  "review": {
+    "commit": "8265773e6ba08a22ee6d63e5b8fcf636c59cd967",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-menu-spatial-grid/reviewed",
+    "result": "build/menu-spatial-cell-contract/d0c977e78f274511be13a1291f49f000/result.json",
+    "result_sha256": "f7eda0e9cba00c73c82840bca956d066f856ea053e1e79fc968d177d5a81b924",
+    "owner_sha256": "72991de67a3fdf1b5aabc6325037153aa3e66ae8419d1d17acad57beb915f162",
+    "link_report_sha256": "271f73a153f085a16cb80274b8d1dde0b22b928f5e8317d350affab349baebd5",
+    "cases_sha256": "3ac58a23c7d0011c368bdc66a3f7ca41cd3949ae97789b6dc0e8ef78b7e84b7e",
+    "cases": 154,
+    "mutation_detections": 22,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 41
+    }
+  }
+}

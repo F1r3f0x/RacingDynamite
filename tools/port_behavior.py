@@ -30,6 +30,16 @@ class Contract:
 
 # A review selects a known contract. Only the registry supplies executable paths.
 CONTRACTS = {
+    'menu-spatial-emit-v1': Contract(
+        0x12D70, '_Menu_EmitSpatialTreeNodeTriangles', 'tests/menu_spatial_emit/run.py',
+        ('tests/menu_spatial_emit/contract.py', 'tests/menu_spatial_emit/caller.c',
+         'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/menu-spatial-emit-contract'), 41),
+    'menu-spatial-cell-v1': Contract(
+        0x12B50, '_Menu_PopulateSpatialGridCell', 'tests/menu_spatial_cell/run.py',
+        ('tests/menu_spatial_cell/contract.py', 'tests/menu_spatial_cell/caller.c',
+         'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/menu-spatial-cell-contract'), 41),
     'menu-spatial-height-v1': Contract(
         0x13380, '_Menu_ComputeSpatialTriangleHeight', 'tests/menu_spatial_height/run.py',
         ('tests/menu_spatial_height/contract.py', 'tests/menu_spatial_height/caller.c',

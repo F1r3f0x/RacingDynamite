@@ -5370,435 +5370,182 @@ void Menu_DrawWidgetElement(const void *element, GfxSpriteHandle *sprite_handle)
     }
 }
 
-/*
- * @original Menu_EmitSpatialTreeNodeTriangles (IGN_WIN.EXE @ 0x00412D70, menu.c)
- * @fidelity EXACT
- */
-/* Keep the native vertex sort and partial node publications. */
-__declspec(naked)
-void Menu_EmitSpatialTreeNodeTriangles(int32_t mesh_addr, int32_t offset_x, int32_t offset_y, int32_t offset_z, void *owner_node)
+typedef struct MenuSpatialTrapezoid {
+    int32_t origin_x;
+    int32_t origin_z;
+    int32_t left_slope;
+    int32_t right_slope;
+    int16_t span_z;
+    uint16_t triangle_word_offset;
+    const LisaSpatialObject *object;
+} MenuSpatialTrapezoid;
+
+/* @original Menu_EmitSpatialTreeNodeTriangles (IGN_WIN.EXE @ 0x00412D70) */
+void Menu_EmitSpatialTreeNodeTriangles(int32_t mesh_addr, int32_t offset_x, int32_t offset_y,
+                                       int32_t offset_z, void *owner_node)
 {
-    __asm {
-        mov ecx, dword ptr [esp + 4]
-        sub esp, 8
-        add ecx, 8
-        nop
-        mov edx, dword ptr [esp + 0xc]
-        push ebx
-        mov dword ptr [esp + 4], ecx
-        push esi
-        push edi
-        mov eax, dword ptr [edx]
-        mov dword ptr [esp + 0x10], 0
-        push ebp
-        lea ebx, [eax + eax*2]
-        mov ebp, dword ptr [edx + 4]
-        test ebp, ebp
-        lea esi, [edx + ebx*4 + 8]
-        jle finished
+    const volatile LisaObjectMesh *mesh = (const LisaObjectMesh *)mesh_addr;
+    uintptr_t vertices = (uintptr_t)mesh->vertices;
+    uintptr_t polygon = vertices + (uint32_t)mesh->vertex_count * sizeof(LisaObjectVertex);
+    int32_t i;
 
-    read_triangle:
-        mov eax, dword ptr [esi + 4]
-        mov ecx, dword ptr [esp + 0x10]
-        lea edx, [eax + eax*2]
-        mov eax, dword ptr [esi + 8]
-        lea ebx, [ecx + edx*4]
-        lea edx, [eax + eax*2]
-        mov eax, dword ptr [esi + 0xc]
-        nop
-        lea ebp, [ecx + edx*4]
-        nop
-        lea edx, [eax + eax*2]
-        nop
-        mov eax, dword ptr [ebp + 8]
-        nop
-        lea edi, [ecx + edx*4]
-        mov ecx, dword ptr [ebx + 8]
-        cmp ecx, eax
-        jle short compare_middle_bottom
-        mov eax, ebx
-        mov ebx, ebp
-        mov ebp, eax
+    for (i = 0; i < mesh->polygon_count; ++i, polygon += 44) {
+        const volatile uint32_t *triangle = (const uint32_t *)polygon;
+        const volatile LisaObjectVertex *top, *middle, *bottom, *swap;
+        int32_t z;
+        int lower;
 
-    compare_middle_bottom:
-        mov eax, dword ptr [edi + 8]
-        mov ecx, dword ptr [ebp + 8]
-        cmp ecx, eax
-        jle short compare_top_middle
-        mov eax, ebp
-        mov ebp, edi
-        mov edi, eax
+        top = (const LisaObjectVertex *)(vertices + triangle[1] * sizeof(*top));
+        middle = (const LisaObjectVertex *)(vertices + triangle[2] * sizeof(*middle));
+        bottom = (const LisaObjectVertex *)(vertices + triangle[3] * sizeof(*bottom));
 
-    compare_top_middle:
-        mov eax, dword ptr [ebp + 8]
-        mov ecx, dword ptr [ebx + 8]
-        cmp ecx, eax
-        jle short test_upper_span
-        mov eax, ebx
-        mov ebx, ebp
-        mov ebp, eax
+        /* Stable ascending Z, including ties along a horizontal edge. */
+        z = middle->z;
+        if (top->z > z) {
+            swap = top; top = middle; middle = swap;
+        }
+        z = bottom->z;
+        if (middle->z > z) {
+            swap = middle; middle = bottom; bottom = swap;
+        }
+        z = middle->z;
+        if (top->z > z) {
+            swap = top; top = middle; middle = swap;
+        }
 
-    test_upper_span:
-        mov eax, dword ptr [ebp + 8]
-        mov ecx, dword ptr [ebx + 8]
-        cmp ecx, eax
-        je test_lower_span
-        mov eax, dword ptr [ebx]
-        mov ecx, dword ptr [esp + 0x20]
-        add eax, ecx
-        mov edx, dword ptr [g_menuSpatialGridNodesCur]
-        mov ecx, dword ptr [esp + 0x28]
-        nop
-        mov dword ptr [edx], eax
-        mov eax, dword ptr [ebx + 8]
-        add eax, ecx
-        mov edx, dword ptr [g_menuSpatialGridNodesCur]
-        mov dword ptr [edx + 4], eax
-        mov eax, dword ptr [ebp + 8]
-        sub eax, dword ptr [ebx + 8]
-        mov ecx, dword ptr [ebx]
-        push eax
-        mov eax, dword ptr [ebp]
-        sub eax, ecx
-        push eax
-        call Menu_Div16
-        add esp, 8
-        mov ecx, dword ptr [g_menuSpatialGridNodesCur]
-        mov dword ptr [ecx + 8], eax
-        mov eax, dword ptr [edi + 8]
-        mov edx, dword ptr [ebx + 8]
-        mov ecx, dword ptr [ebx]
-        sub eax, edx
-        push eax
-        mov eax, dword ptr [edi]
-        sub eax, ecx
-        push eax
-        call Menu_Div16
-        add esp, 8
-        mov ecx, dword ptr [g_menuSpatialGridNodesCur]
-        mov dword ptr [ecx + 0xc], eax
-        mov eax, dword ptr [g_menuSpatialGridNodesCur]
-        mov edx, dword ptr [g_menuSpatialGridNodesCur]
-        mov ecx, dword ptr [edx + 8]
-        add edx, 8
-        mov eax, dword ptr [eax + 0xc]
-        cmp ecx, eax
-        jle short publish_upper_span
-        mov dword ptr [edx], eax
-        mov eax, dword ptr [g_menuSpatialGridNodesCur]
-        mov dword ptr [eax + 0xc], ecx
+#define CURRENT_SPAN ((volatile MenuSpatialTrapezoid *)g_menuSpatialGridNodesCur)
+        for (lower = 0; lower < 2; ++lower) {
+            const volatile LisaObjectVertex *start = lower ? middle : top;
+            const volatile LisaObjectVertex *end = lower ? bottom : middle;
+            const volatile LisaObjectVertex *tip = lower ? bottom : top;
+            volatile MenuSpatialTrapezoid *volatile row, *volatile other;
+            int32_t first, second;
+            volatile uint32_t left_x;
+            uint32_t dx, dz, origin;
 
-    publish_upper_span:
-        mov eax, dword ptr [ebp + 8]
-        mov ecx, dword ptr [g_menuSpatialGridNodesCur]
-        sub ax, word ptr [ebx + 8]
-        mov edx, dword ptr [esp + 0x1c]
-        mov word ptr [ecx + 0x10], ax
-        mov eax, esi
-        sub eax, edx
-        mov ecx, dword ptr [g_menuSpatialGridNodesCur]
-        sar eax, 2
-        mov word ptr [ecx + 0x12], ax
-        mov eax, dword ptr [esp + 0x2c]
-        mov edx, dword ptr [g_menuSpatialGridNodesCur]
-        mov dword ptr [edx + 0x14], eax
-        add dword ptr [g_menuSpatialGridNodesCur], 0x18
+            z = end->z;
+            if (start->z == z)
+                continue;
+            origin = (uint32_t)tip->x + offset_x;
+            CURRENT_SPAN->origin_x = (int32_t)origin;
+            origin = (uint32_t)tip->z + offset_z;
+            CURRENT_SPAN->origin_z = (int32_t)origin;
 
-    test_lower_span:
-        mov eax, dword ptr [edi + 8]
-        mov ecx, dword ptr [ebp + 8]
-        cmp ecx, eax
-        je next_triangle
-        mov eax, dword ptr [edi]
-        mov ecx, dword ptr [esp + 0x20]
-        add eax, ecx
-        mov edx, dword ptr [g_menuSpatialGridNodesCur]
-        mov ecx, dword ptr [esp + 0x28]
-        nop
-        mov dword ptr [edx], eax
-        mov eax, dword ptr [edi + 8]
-        add eax, ecx
-        mov edx, dword ptr [g_menuSpatialGridNodesCur]
-        mov dword ptr [edx + 4], eax
-        mov eax, dword ptr [edi + 8]
-        sub eax, dword ptr [ebp + 8]
-        mov ecx, dword ptr [ebp]
-        push eax
-        mov eax, dword ptr [edi]
-        sub eax, ecx
-        push eax
-        call Menu_Div16
-        add esp, 8
-        mov ecx, dword ptr [g_menuSpatialGridNodesCur]
-        mov dword ptr [ecx + 8], eax
-        mov eax, dword ptr [edi + 8]
-        mov edx, dword ptr [ebx + 8]
-        mov ecx, dword ptr [ebx]
-        sub eax, edx
-        push eax
-        mov eax, dword ptr [edi]
-        sub eax, ecx
-        push eax
-        call Menu_Div16
-        add esp, 8
-        mov ecx, dword ptr [g_menuSpatialGridNodesCur]
-        mov dword ptr [ecx + 0xc], eax
-        mov eax, dword ptr [g_menuSpatialGridNodesCur]
-        mov edx, dword ptr [g_menuSpatialGridNodesCur]
-        mov ecx, dword ptr [edx + 8]
-        add edx, 8
-        mov eax, dword ptr [eax + 0xc]
-        cmp ecx, eax
-        jge short publish_lower_span
-        mov dword ptr [edx], eax
-        mov eax, dword ptr [g_menuSpatialGridNodesCur]
-        mov dword ptr [eax + 0xc], ecx
+            /* Publish each slope immediately. The second division can
+             * fault after the first slope has already been written. */
+            dz = end->z;
+            dz -= start->z;
+            left_x = start->x;
+            dx = end->x - left_x;
+            first = Menu_Div16((int32_t)dx, (int32_t)dz);
+            CURRENT_SPAN->left_slope = first;
+            dz = bottom->z;
+            dz -= top->z;
+            left_x = top->x;
+            dx = bottom->x - left_x;
+            second = Menu_Div16((int32_t)dx, (int32_t)dz);
+            CURRENT_SPAN->right_slope = second;
 
-    publish_lower_span:
-        mov ecx, dword ptr [ebp + 8]
-        mov eax, dword ptr [g_menuSpatialGridNodesCur]
-        sub cx, word ptr [edi + 8]
-        mov edx, dword ptr [esp + 0x1c]
-        mov word ptr [eax + 0x10], cx
-        mov eax, esi
-        sub eax, edx
-        mov ecx, dword ptr [g_menuSpatialGridNodesCur]
-        sar eax, 2
-        mov edx, dword ptr [esp + 0x2c]
-        mov word ptr [ecx + 0x12], ax
-        mov eax, dword ptr [g_menuSpatialGridNodesCur]
-        mov dword ptr [eax + 0x14], edx
-        mov eax, dword ptr [g_menuSpatialGridNodesCur]
-        add eax, 0x18
-        mov dword ptr [g_menuSpatialGridNodesCur], eax
+            other = CURRENT_SPAN;
+            row = CURRENT_SPAN;
+            first = row->left_slope;
+            second = other->right_slope;
+            if (lower ? first < second : first > second) {
+                row->left_slope = second;
+                CURRENT_SPAN->right_slope = first;
+            }
 
-    next_triangle:
-        add esi, 0x2c
-        mov eax, dword ptr [esp + 0x14]
-        inc eax
-        mov ecx, dword ptr [esp + 0x1c]
-        mov dword ptr [esp + 0x14], eax
-        mov edx, dword ptr [ecx + 4]
-        cmp edx, eax
-        jg read_triangle
-
-    finished:
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, 8
-        ret
+            dz = middle->z;
+            row = CURRENT_SPAN;
+            dz -= *(const volatile uint16_t *)&tip->z;
+            row->span_z = (int16_t)dz;
+            CURRENT_SPAN->triangle_word_offset = (uint16_t)((polygon - mesh_addr) >> 2);
+            CURRENT_SPAN->object = (const LisaSpatialObject *)owner_node;
+            g_menuSpatialGridNodesCur += sizeof(MenuSpatialTrapezoid) / sizeof(int32_t);
+        }
+#undef CURRENT_SPAN
     }
 }
 
-/*
- * @original Menu_PopulateSpatialGridCell (IGN_WIN.EXE @ 0x00412B50, menu.c)
- * @fidelity EXACT
- */
-/* Keep the original signed fixed-point edge tests and cell publication order. */
-__declspec(naked)
+#include "menu_spatial_raycast.h"
+
+/* @original Menu_PopulateSpatialGridCell (IGN_WIN.EXE @ 0x00412B50) */
 void Menu_PopulateSpatialGridCell(int32_t *cell, int32_t x, int32_t y)
 {
-    __asm {
-        mov edx, dword ptr [esp + 4]
-        sub esp, 4
-        mov word ptr [edx + 8], 0
-        push ebx
-        mov dword ptr [edx], 0
-        mov dword ptr [edx + 4], 0
-        mov word ptr [edx + 0xa], 0
-        push esi
-        push edi
-        push ebp
-        mov ecx, dword ptr [g_menuSpatialGridNodes]
-        cmp dword ptr [g_menuSpatialGridNodesCur], ecx
-        jbe populated
-        mov esi, dword ptr [esp + 0x20]
+    volatile MenuSpatialRaycastCell *out = (MenuSpatialRaycastCell *)cell;
+    uintptr_t cursor;
 
-    test_node:
-        mov bx, word ptr [ecx + 0x10]
-        test bx, bx
-        jle test_reverse_node
-        mov eax, dword ptr [g_menuSpatialGridCellH]
-        mov edi, dword ptr [ecx + 4]
-        add eax, esi
-        cmp eax, edi
-        jl next_node
-        movsx ebx, bx
-        lea ebp, [edi + ebx]
-        cmp ebp, esi
-        jl next_node
-        cmp ebp, eax
-        jl short choose_first_slope
-        mov eax, dword ptr [g_menuSpatialGridCellH]
-        sub eax, edi
-        lea ebx, [eax + esi]
+    out->negative_count = 0;
+    out->positive = NULL;
+    out->negative = NULL;
+    out->positive_count = 0;
+    for (cursor = (uintptr_t)g_menuSpatialGridNodes;
+         cursor < (uintptr_t)g_menuSpatialGridNodesCur; cursor += sizeof(MenuSpatialTrapezoid)) {
+        const volatile MenuSpatialTrapezoid *node = (const MenuSpatialTrapezoid *)cursor;
+        int32_t span = node->span_z;
+        int32_t origin, limit, end, edge, slope, delta;
+        uint16_t count;
 
-    choose_first_slope:
-        mov eax, dword ptr [ecx + 8]
-        test eax, eax
-        jge short test_first_row_bound
-        mov ebp, ebx
-        jmp short interpolate_first_edge
+        /* The second cell coordinate is Z. Zero belongs to the reverse list.
+         * Products wrap to 32 bits before the arithmetic shift. */
+        if (span > 0) {
+            limit = (int32_t)((uint32_t)y + g_menuSpatialGridCellH);
+            origin = node->origin_z;
+            end = (int32_t)((uint32_t)origin + span);
+            if (limit < origin || end < y)
+                continue;
+            if (end >= limit)
+                span = (int32_t)((uint32_t)g_menuSpatialGridCellH - origin + y);
 
-    test_first_row_bound:
-        cmp edi, esi
-        jle short compute_first_row_delta
-        mov ebp, dword ptr [ecx]
-        jmp short check_first_cell_edge
+            /* Windows uses origin - y here, including a negative delta. */
+            slope = node->left_slope;
+            delta = slope < 0 ? span : origin > y ? 0 : (int32_t)((uint32_t)origin - y);
+            edge = (int32_t)((uint32_t)delta * slope) >> 16;
+            edge = (int32_t)((uint32_t)edge + node->origin_x);
+            if ((int32_t)((uint32_t)x + g_menuSpatialGridCellW) < edge)
+                continue;
+            slope = node->right_slope;
+            delta = slope > 0 ? span : origin > y ? 0 : (int32_t)((uint32_t)origin - y);
+            edge = (int32_t)((uint32_t)delta * slope) >> 16;
+            if ((int32_t)((uint32_t)edge + node->origin_x) < x)
+                continue;
 
-    compute_first_row_delta:
-        mov ebp, edi
-        sub ebp, esi
+            count = out->positive_count;
+            if (!count)
+                out->positive = (const void * const *)g_menuSpatialGridPtrsBCur;
+            out->positive_count = (uint16_t)(count + 1);
+            *(volatile int32_t *)g_menuSpatialGridPtrsBCur = (int32_t)cursor;
+            ++g_menuSpatialGridPtrsBCur;
+        } else {
+            origin = node->origin_z;
+            limit = (int32_t)((uint32_t)y + g_menuSpatialGridCellH);
+            end = (int32_t)((uint32_t)origin + span);
+            if (end > limit || origin < y)
+                continue;
+            if (end < y)
+                span = (int32_t)((uint32_t)y - origin);
 
-    interpolate_first_edge:
-        imul ebp, eax
-        sar ebp, 0x10
-        mov eax, dword ptr [ecx]
-        add ebp, eax
+            slope = node->left_slope;
+            delta = slope > 0 ? span : limit > origin ? 0 :
+                    (int32_t)((uint32_t)g_menuSpatialGridCellH - origin + y);
+            edge = (int32_t)((uint32_t)delta * slope) >> 16;
+            edge = (int32_t)((uint32_t)edge + node->origin_x);
+            if ((int32_t)((uint32_t)x + g_menuSpatialGridCellW) < edge)
+                continue;
+            slope = node->right_slope;
+            delta = slope < 0 ? span : limit > origin ? 0 :
+                    (int32_t)((uint32_t)g_menuSpatialGridCellH - origin + y);
+            edge = (int32_t)((uint32_t)delta * slope) >> 16;
+            if ((int32_t)((uint32_t)edge + node->origin_x) < x)
+                continue;
 
-    check_first_cell_edge:
-        mov eax, dword ptr [g_menuSpatialGridCellW]
-        add eax, dword ptr [esp + 0x1c]
-        cmp eax, ebp
-        jl next_node
-        mov eax, dword ptr [ecx + 0xc]
-        test eax, eax
-        jg short interpolate_second_edge
-        cmp edi, esi
-        jle short compute_second_row_delta
-        mov ebx, dword ptr [ecx]
-        jmp short check_second_cell_edge
-
-    compute_second_row_delta:
-        mov ebx, edi
-        sub ebx, esi
-
-    interpolate_second_edge:
-        imul ebx, eax
-        sar ebx, 0x10
-        mov eax, dword ptr [ecx]
-        add ebx, eax
-
-    check_second_cell_edge:
-        mov eax, dword ptr [esp + 0x1c]
-        cmp ebx, eax
-        jl next_node
-        mov ax, word ptr [edx + 0xa]
-        test ax, ax
-        jne short append_second_table
-        mov edi, dword ptr [g_menuSpatialGridPtrsBCur]
-        mov dword ptr [edx], edi
-
-    append_second_table:
-        inc ax
-        mov word ptr [edx + 0xa], ax
-        mov ebx, dword ptr [g_menuSpatialGridPtrsBCur]
-        mov dword ptr [ebx], ecx
-        mov ebx, dword ptr [g_menuSpatialGridPtrsBCur]
-        add ebx, 4
-        mov dword ptr [g_menuSpatialGridPtrsBCur], ebx
-        jmp next_node
-
-    test_reverse_node:
-        mov edi, dword ptr [ecx + 4]
-        mov eax, dword ptr [g_menuSpatialGridCellH]
-        movsx ebx, bx
-        add eax, esi
-        mov dword ptr [esp + 0x10], eax
-        lea ebp, [edi + ebx]
-        cmp ebp, eax
-        jg next_node
-        cmp edi, esi
-        jl next_node
-        cmp ebp, esi
-        jge short choose_reverse_slope
-        mov ebx, esi
-        sub ebx, edi
-
-    choose_reverse_slope:
-        mov ebp, dword ptr [ecx + 8]
-        test ebp, ebp
-        jle short test_reverse_bound
-        mov eax, ebx
-        jmp short interpolate_reverse_edge
-
-    test_reverse_bound:
-        mov eax, dword ptr [esp + 0x10]
-        cmp eax, edi
-        jle short compute_reverse_delta
-        mov eax, dword ptr [ecx]
-        jmp short check_reverse_cell_edge
-
-    compute_reverse_delta:
-        mov eax, dword ptr [g_menuSpatialGridCellH]
-        sub eax, edi
-        add eax, esi
-
-    interpolate_reverse_edge:
-        imul eax, ebp
-        sar eax, 0x10
-        mov ebp, dword ptr [ecx]
-        add eax, ebp
-
-    check_reverse_cell_edge:
-        mov ebp, dword ptr [g_menuSpatialGridCellW]
-        add ebp, dword ptr [esp + 0x1c]
-        cmp ebp, eax
-        jl short next_node
-        mov eax, dword ptr [ecx + 0xc]
-        test eax, eax
-        jl short interpolate_last_edge
-        mov ebx, dword ptr [esp + 0x10]
-        cmp ebx, edi
-        jle short compute_last_delta
-        mov ebx, dword ptr [ecx]
-        jmp short check_last_cell_edge
-
-    compute_last_delta:
-        mov ebx, dword ptr [g_menuSpatialGridCellH]
-        sub ebx, edi
-        add ebx, esi
-
-    interpolate_last_edge:
-        imul ebx, eax
-        sar ebx, 0x10
-        mov eax, dword ptr [ecx]
-        add ebx, eax
-
-    check_last_cell_edge:
-        mov eax, dword ptr [esp + 0x1c]
-        cmp ebx, eax
-        jl short next_node
-        mov ax, word ptr [edx + 8]
-        test ax, ax
-        jne short append_first_table
-        mov edi, dword ptr [g_menuSpatialGridPtrsACur]
-        mov dword ptr [edx + 4], edi
-
-    append_first_table:
-        inc ax
-        mov word ptr [edx + 8], ax
-        mov ebx, dword ptr [g_menuSpatialGridPtrsACur]
-        mov dword ptr [ebx], ecx
-        mov ebx, dword ptr [g_menuSpatialGridPtrsACur]
-        add ebx, 4
-        mov dword ptr [g_menuSpatialGridPtrsACur], ebx
-
-    next_node:
-        add ecx, 0x18
-        mov eax, dword ptr [g_menuSpatialGridNodesCur]
-        cmp eax, ecx
-        ja test_node
-
-    populated:
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, 4
-        ret
+            count = out->negative_count;
+            if (!count)
+                out->negative = (const void * const *)g_menuSpatialGridPtrsACur;
+            out->negative_count = (uint16_t)(count + 1);
+            *(volatile int32_t *)g_menuSpatialGridPtrsACur = (int32_t)cursor;
+            ++g_menuSpatialGridPtrsACur;
+        }
     }
 }
 
@@ -18543,17 +18290,6 @@ int32_t Menu_SignDouble(double val)
     return 0;
 }
 
-/* The menu spatial emitter writes these24-byte consumed trapezoid records.
- * Counts bound pointer-table traversal, never an inferred backing capacity. */
-typedef struct MenuSpatialTrapezoid {
-    int32_t origin_x;
-    int32_t origin_z;
-    int32_t left_slope;
-    int32_t right_slope;
-    int16_t span_z;
-    uint16_t triangle_word_offset;
-    const LisaSpatialObject *object;
-} MenuSpatialTrapezoid;
 typedef char MenuSpatialTrapezoid24[(sizeof(MenuSpatialTrapezoid) == 24) ? 1 : -1];
 typedef char MenuSpatialTrapezoidSpan16[(offsetof(MenuSpatialTrapezoid, span_z) == 16) ? 1 : -1];
 typedef char MenuSpatialTrapezoidTriangle18[(offsetof(MenuSpatialTrapezoid, triangle_word_offset) == 18) ? 1 : -1];
@@ -18706,7 +18442,6 @@ negative_done:
 }
 #pragma optimize("",on)
 
-#include "menu_spatial_raycast.h"
 extern volatile MenuSpatialRaycastResult g_menuSpatialRayResult;
 extern volatile MenuSpatialRaycastScratch g_menuSpatialRayScratch;
 extern volatile uint8_t * volatile g_menuSpatialRayEnd;
