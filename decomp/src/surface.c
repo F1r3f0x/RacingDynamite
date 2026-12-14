@@ -804,173 +804,63 @@ rebuild_restore:
 
 /* End native surface rebuild. */
 /* Native surface access implementation. */
-/* @original Gfx_SurfaceLockNative (IGN_WIN.EXE @ 0x0045C530, inferred surface backend)
- * @fidelity EXACT */
-/* Preserve the original108-byte descriptor and pre-HRESULT publication/fault
- * order. Complete-unit C trials differ; see windows_surface_pixels_matching. */
-__declspec(naked)
+/* @original Gfx_SurfaceLockNative (IGN_WIN.EXE @ 0x0045C530, inferred surface backend) */
 int Gfx_SurfaceLockNative(GfxSurfaceRecord *surface, int mode)
 {
-    typedef struct SurfaceLockFrame {
-        uint32_t saved_edi, saved_esi, saved_ebx;
-        DDSURFACEDESC descriptor;
-        void *return_address;
-        GfxSurfaceRecord *surface;
-        int mode;
-    } SurfaceLockFrame;
-    enum {
-        LOCK_DESC = offsetof(SurfaceLockFrame, descriptor),
-        LOCK_BYTES = sizeof(((SurfaceLockFrame *)0)->descriptor),
-        LOCK_SURFACE = offsetof(SurfaceLockFrame, surface),
-        LOCK_MODE = offsetof(SurfaceLockFrame, mode),
-        LOCK_PIXELS = LOCK_DESC + offsetof(DDSURFACEDESC, lpSurface),
-        LOCK_PITCH = LOCK_DESC + offsetof(DDSURFACEDESC, lPitch),
-        LOCK_API = offsetof(IDirectDrawSurfaceVtbl, Lock),
-        LOCK_UNLOCK = offsetof(IDirectDrawSurfaceVtbl, Unlock),
-        LOCK_IS_LOST = offsetof(IDirectDrawSurfaceVtbl, IsLost),
-        LOCK_RESTORE = offsetof(IDirectDrawSurfaceVtbl, Restore)
-    };
-    typedef char Surface_LockFrame132[(sizeof(SurfaceLockFrame)==132 && LOCK_DESC==12 && LOCK_BYTES==108 && LOCK_SURFACE==124 && LOCK_MODE==128 && LOCK_PIXELS==48 && LOCK_PITCH==28)?1:-1];
-    __asm {
-        sub esp, LOCK_BYTES
-        push ebx
-        push esi
-        mov esi, [esp+LOCK_SURFACE-4]
-        push edi
-        cmp [esi]GfxSurfaceRecord.active, 0
-        jne lock_active
-        xor eax, eax
-        pop edi
-        pop esi
-        pop ebx
-        add esp, LOCK_BYTES
-        ret
-lock_active:
-        cmp [esi]GfxSurfaceRecord.locked, 1
-        mov edi, [esp+LOCK_MODE]
-        jne lock_check_lost
-        cmp [esi]GfxSurfaceRecord.lock_mode, edi
-        jne lock_change_mode
-        mov eax, 1
-        pop edi
-        pop esi
-        pop ebx
-        add esp, LOCK_BYTES
-        ret
-lock_change_mode:
-        lea ecx, [esi]GfxSurfaceRecord.surface
-        push ecx
-        mov eax, [ecx]
-        push eax
-        mov ebx, [eax]
-        call dword ptr [ebx+LOCK_UNLOCK]
-        test eax, eax
-        je lock_clear_mode
-        xor eax, eax
-        pop edi
-        pop esi
-        pop ebx
-        add esp, LOCK_BYTES
-        ret
-lock_clear_mode:
-        mov [esi]GfxSurfaceRecord.lock_mode, 0
-lock_check_lost:
-        mov eax, [esi]GfxSurfaceRecord.surface
-        push eax
-        mov ebx, [eax]
-        call dword ptr [ebx+LOCK_IS_LOST]
-        cmp eax, 0887601c2h
-        jne lock_descriptor
-        mov eax, [esi]GfxSurfaceRecord.surface
-        push eax
-        mov ebx, [eax]
-        call dword ptr [ebx+LOCK_RESTORE]
-        mov [esi]GfxSurfaceRecord.restore_marker, 1
-lock_descriptor:
-        mov [esp+LOCK_DESC]DDSURFACEDESC.dwSize, LOCK_BYTES
-        cmp edi, 1
-        jne lock_read_write
-        mov eax, [esi]GfxSurfaceRecord.surface
-        push 0
-        lea ecx, [esp+LOCK_DESC+4]
-        push DDLOCK_WAIT or DDLOCK_READONLY
-        push ecx
-        mov ebx, [eax]
-        push 0
-        push eax
-        call dword ptr [ebx+LOCK_API]
-        lea edx, [esi]GfxSurfaceRecord.read_pixels
-        mov ecx, [esp+LOCK_PIXELS]
-        lea ebx, [esi]GfxSurfaceRecord.write_pixels
-        mov [edx], ecx
-        mov dword ptr [ebx], 0
-        jmp lock_result
-lock_read_write:
-        cmp edi, 2
-        jne lock_write_only
-        mov eax, [esi]GfxSurfaceRecord.surface
-        push 0
-        lea ecx, [esp+LOCK_DESC+4]
-        push DDLOCK_WAIT
-        push ecx
-        mov ebx, [eax]
-        push 0
-        push eax
-        call dword ptr [ebx+LOCK_API]
-        lea edx, [esi]GfxSurfaceRecord.read_pixels
-        mov ecx, [esp+LOCK_PIXELS]
-        lea ebx, [esi]GfxSurfaceRecord.write_pixels
-        mov [edx], ecx
-        jmp lock_publish_write
-lock_write_only:
-        cmp edi, 3
-        jne lock_invalid
-        mov eax, [esi]GfxSurfaceRecord.surface
-        push 0
-        lea ecx, [esp+LOCK_DESC+4]
-        push DDLOCK_WAIT or DDLOCK_WRITEONLY
-        push ecx
-        mov ebx, [eax]
-        push 0
-        push eax
-        call dword ptr [ebx+LOCK_API]
-        lea edx, [esi]GfxSurfaceRecord.read_pixels
-        lea ebx, [esi]GfxSurfaceRecord.write_pixels
-        mov ecx, [esp+LOCK_PIXELS]
-        mov dword ptr [edx], 0
-lock_publish_write:
-        mov [ebx], ecx
-lock_result:
-        test eax, eax
-        je lock_success
-        xor eax, eax
-        pop edi
-        mov dword ptr [edx], 0
-        mov dword ptr [ebx], 0
-        mov [esi]GfxSurfaceRecord.locked, 0
-        pop esi
-        pop ebx
-        add esp, LOCK_BYTES
-        ret
-lock_success:
-        mov eax, [esp+LOCK_PITCH]
-        mov [esi]GfxSurfaceRecord.lock_mode, edi
-        pop edi
-        mov [esi]GfxSurfaceRecord.pitch_bytes, eax
-        mov [esi]GfxSurfaceRecord.locked, 1
-        mov eax, 1
-        pop esi
-        pop ebx
-        add esp, LOCK_BYTES
-        ret
-lock_invalid:
-        xor eax, eax
-        pop edi
-        pop esi
-        pop ebx
-        add esp, LOCK_BYTES
-        ret
+    volatile GfxSurfaceRecord *record = surface;
+    volatile DDSURFACEDESC descriptor;
+    LPDIRECTDRAWSURFACE object;
+    unsigned char *pixels;
+    HRESULT result;
+    DWORD flags;
+    int32_t pitch;
+
+    if (record->active == 0)
+        return 0;
+    if (record->locked == 1) {
+        if (record->lock_mode == mode)
+            return 1;
+        object = record->surface;
+        if (object->lpVtbl->Unlock(object, (void *)&record->surface) != DD_OK)
+            return 0;
+        record->lock_mode = 0;
     }
+
+    object = record->surface;
+    if (object->lpVtbl->IsLost(object) == DDERR_SURFACELOST) {
+        object = record->surface;
+        object->lpVtbl->Restore(object);
+        record->restore_marker = 1;
+    }
+
+    descriptor.dwSize = sizeof(descriptor);
+    if (mode == 1)
+        flags = DDLOCK_WAIT | DDLOCK_READONLY;
+    else if (mode == 2)
+        flags = DDLOCK_WAIT;
+    else if (mode == 3)
+        flags = DDLOCK_WAIT | DDLOCK_WRITEONLY;
+    else
+        return 0;
+
+    object = record->surface;
+    result = object->lpVtbl->Lock(object, NULL, (LPDDSURFACEDESC)&descriptor, flags, NULL);
+    /* The original publishes the descriptor's pixel word before testing HRESULT.
+     * A driver can leave that word unwritten on failure. */
+    pixels = descriptor.lpSurface;
+    record->read_pixels = mode == 3 ? NULL : pixels;
+    record->write_pixels = mode == 1 ? NULL : pixels;
+    if (result != DD_OK) {
+        record->read_pixels = NULL;
+        record->write_pixels = NULL;
+        record->locked = 0;
+        return 0;
+    }
+    pitch = descriptor.lPitch;
+    record->lock_mode = mode;
+    record->pitch_bytes = pitch;
+    record->locked = 1;
+    return 1;
 }
 
 /* @original Gfx_SurfaceUnlockNative (IGN_WIN.EXE @ 0x0045C680, inferred surface backend)

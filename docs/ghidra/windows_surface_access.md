@@ -1,5 +1,7 @@
 # Native surface access (2026-10-12)
 
+The [current C lock contract](../ports/surface-lock.md) checks the previously unmeasured transient pointer stores when the descriptor output is unwritten. The historical evidence follows.
+
 The primary binary is authentic standard Windows `IGN_WIN.EXE`, SHA256
 `7665e4e736bfd6c90790cedbb27e2de7e98a167374eb77933533c54ef0dc8782`,
 PE32 i386, image base `0x00400000`. Local section/FPO boundaries, routine hashes,

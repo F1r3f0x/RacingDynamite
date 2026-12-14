@@ -30,6 +30,8 @@ Graphics pointer tables grow by 1,000 entries. Name tables double and count rein
 
 Windows surface clear uses the original DWORD-scaled DirectDraw byte pitch. The restore pass checks the primary surface and both record banks in order, and marks an attempted recovery even when the DirectDraw method reports an error. [Dispatch behavior and coverage](../ports/surface-clear-restore.md)
 
+Surface lock publishes the descriptor pixel word before checking the DirectDraw HRESULT. A failed call clears the published pointers and locked flag, but keeps the pitch from the previous lock. [Lock modes and verification coverage](../ports/surface-lock.md)
+
 The sections below describe the broader engine from earlier reconstruction work.
 
 ## 1. Overview

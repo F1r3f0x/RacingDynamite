@@ -45,6 +45,11 @@ CONTRACTS = {
         ('tests/surface_clear/contract.py', 'tests/surface_clear/caller.c', 'tests/surface_clear/dispatch.py',
          'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
         Path('build/surface-clear-contract'), 42),
+    'surface-lock-v1': Contract(
+        0x5C530, '_Gfx_SurfaceLockNative', 'tests/surface_clear/run_lock.py',
+        ('tests/surface_clear/lock.py', 'tests/surface_clear/caller.c', 'tests/surface_clear/dispatch.py',
+         'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/surface-lock-contract'), 15),
     'surface-restore-v1': Contract(
         0x5C730, '_Gfx_SurfaceRestoreNative', 'tests/surface_clear/run_restore.py',
         ('tests/surface_clear/restore.py', 'tests/surface_clear/restore.c', 'tests/surface_clear/dispatch.py',

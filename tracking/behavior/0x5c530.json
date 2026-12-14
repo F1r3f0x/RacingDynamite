@@ -1,0 +1,42 @@
+{
+  "rva": 378160,
+  "symbol": "Gfx_SurfaceLockNative",
+  "owner": "decomp/src/surface.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "surface-lock-v1",
+  "scope": "Compare the installed lock dispatch and the clear caller across mode changes, live interface replacement, HRESULT branches, the SDK descriptor, unwritten output, and ordered publication. Check representative invalid-interface faults and the linked clear caller, including mode restoration.",
+  "assumptions": [
+    "Pinned x86 C compilation, cdecl caller and DirectDraw stdcall layout",
+    "Deterministic COM replies and seeded stack words for the unwritten-output cases"
+  ],
+  "exclusions": [
+    "Real DirectDraw driver failures and arbitrary callback reentry",
+    "General callee-frame aliases, fault-time scratch registers, and exception resumption"
+  ],
+  "fixtures": {
+    "tests/surface_clear/run_lock.py": "6d771c60930a3879b072d1a1c795a32168993252a82b5871069f3fb331eb7600",
+    "tests/surface_clear/lock.py": "320abc64f80968bfb46a30db32f22f21dbc2602a272ecb93cc4a6b48c7f21fd6",
+    "tests/surface_clear/caller.c": "9c0ba4cb488986f1fc75c0ba37a908638d47953de520ddc026a09b40e3582df3",
+    "tests/surface_clear/dispatch.py": "479dce228e1ae2191ed60df2f02fec116548d1d08e7f0e8527b82e98d191cd7e",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
+  },
+  "review": {
+    "commit": "51eb2b27447cb988eaf2549e327406db55054fec",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-surface-lock/reviewed",
+    "result": "build/surface-lock-contract/f4ce9569fd164d2d9221ee9438d6daca/result.json",
+    "result_sha256": "e96d468f5d8151eb05948195dcd3f2db711901ff6d356e3b4a199b63debb80c9",
+    "owner_sha256": "a5faa350068685e7af0cf349f8ae64e2490bd3ef60a05db4d5d5b78525956b18",
+    "link_report_sha256": "a1d3242aeafe3efcdc8cd4b0bca00373bad7ccf280deacebcefa892154264324",
+    "cases_sha256": "3f5dfcd80cd8c3a9ec89256343521093d79382d4f23094c9c3812f528dd342e0",
+    "cases": 214,
+    "mutation_detections": 36,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 15
+    }
+  }
+}
