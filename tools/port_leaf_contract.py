@@ -1,4 +1,4 @@
-"""Replay a relocation-free C leaf and a direct call from a production owner."""
+"""Replay a C function and a direct call from a complete production owner."""
 import argparse
 import json
 import os
@@ -21,11 +21,20 @@ from port_records import ROOT
 from vendor_runtime import game_map, rename_imports
 
 
-def leaf_body(raw, symbol):
-    code, refs = Coff(raw).function(symbol)
-    if refs:
-        raise ValueError('A leaf contract requires a body without relocations')
-    return code
+def relocate_calls(function, entry, targets):
+    code, refs = function
+    if {name for _, name, _ in refs} != set(targets):
+        raise ValueError('Unexpected call targets in the scoped body')
+    if not refs:
+        return code
+    linked = bytearray(code)
+    for offset, name, kind in refs:
+        if kind != 20 or offset == 0 or code[offset - 1] != 0xE8:
+            raise ValueError('Expected a direct REL32 call to ' + name)
+        addend, = struct.unpack_from('<i', code, offset)
+        delta = targets[name] - (entry + offset + 4) + addend
+        struct.pack_into('<I', linked, offset, delta & 0xffffffff)
+    return bytes(linked)
 
 
 def logged(command, log_path, env, timeout=180):
@@ -50,22 +59,32 @@ def compile_control(output, name, owner, item, source, env):
                 source_sha256=digest(source), command=command)
 
 
-def check_linked_call(image, map_path, body, caller_obj, caller_symbol, symbol):
+def check_linked_call(image, map_path, function, caller_obj, caller_symbol, symbol, targets, runtime):
     pe = pefile.PE(str(image), fast_load=True)
     map_symbols = game_map(map_path.read_text())
     primitive, caller = (map_symbols[name]['address'] - pe.OPTIONAL_HEADER.ImageBase
                          for name in (symbol, caller_symbol))
+    addresses = {name: map_symbols[name]['address'] - pe.OPTIONAL_HEADER.ImageBase for name in targets}
+    body = relocate_calls(function, primitive, addresses)
     if pe.get_data(primitive, len(body)) != body:
-        raise ValueError('Linked leaf differs from the tested body')
+        raise ValueError('Linked function differs from the tested body or calls')
+    providers = {}
+    for name, (member, code) in runtime.items():
+        actual_owner = map_symbols[name]['owner']
+        if actual_owner.lower() != ('libc:' + member).lower() or pe.get_data(addresses[name], len(code)) != code:
+            raise ValueError('Linked compiler helper differs from locked LIBC.LIB: ' + name)
+        providers[name] = dict(owner=actual_owner, rva=addresses[name], body_sha256=digest(code))
     _, refs = Coff(caller_obj).function(caller_symbol)
     offset, = [offset for offset, target, kind in refs if (target, kind) == (symbol, 20)]
     call = pe.get_data(caller + offset - 1, 5)
     if call[0] != 0xE8 or caller + offset + 4 + struct.unpack_from('<i', call, 1)[0] != primitive:
         raise ValueError('Linked caller does not call the tested leaf')
-    return dict(leaf_rva=primitive, caller_rva=caller, call_rva=caller + offset - 1)
+    return dict(leaf_rva=primitive, caller_rva=caller, call_rva=caller + offset - 1,
+                call_targets=addresses, runtime_providers=providers)
 
 
-def native(output, variants, report, fixture, owner, caller_owner, caller_symbol, symbol, compiler, env):
+def native(output, variants, report, fixture, owner, caller_owner, caller_symbol, symbol, compiler, env,
+           targets, runtime):
     host, _ = verified_host(ROOT, compiler)
     image = Path(report['image'])
     if report['state'] != 'linked_vendor_unverified' or digest(image.read_bytes()) != report['image_sha256']:
@@ -116,8 +135,8 @@ def native(output, variants, report, fixture, owner, caller_owner, caller_symbol
         (directory / 'smoke.rsp').write_text(''.join(f'"{a}"\n' for a in args), encoding='cp1252')
         logged([str(host), str(compiler / 'bin/LINK.EXE'), '@smoke.rsp'], directory / 'link.log', env)
         smoke = directory / 'smoke.exe'
-        addresses = check_linked_call(smoke, directory / 'smoke.map', leaf_body(raw, symbol),
-                                      (directory / caller_obj).read_bytes(), caller_symbol, symbol)
+        addresses = check_linked_call(smoke, directory / 'smoke.map', Coff(raw).function(symbol),
+                                      (directory / caller_obj).read_bytes(), caller_symbol, symbol, targets, runtime)
         result = subprocess.run(['wine', str(smoke)], cwd=directory, env=env,
                                 capture_output=True, timeout=60)
         (directory / 'run.log').write_bytes(result.stdout + result.stderr)
@@ -125,7 +144,8 @@ def native(output, variants, report, fixture, owner, caller_owner, caller_symbol
     return results
 
 
-def run(contract_id, owner, caller_owner, caller_symbol, fixture, oracle, mutations):
+def run(contract_id, owner, caller_owner, caller_symbol, fixture, oracle, mutations, *,
+        emulated_entry=0, targets=None, runtime=None):
     if not __debug__:
         raise RuntimeError('Differential checks require Python assertions')
     parser = argparse.ArgumentParser(description=__doc__)
@@ -134,6 +154,10 @@ def run(contract_id, owner, caller_owner, caller_symbol, fixture, oracle, mutati
     args = parser.parse_args()
     if not os.environ.get('RACING_BUILD_SCRATCH'):
         parser.error('Use the workspace storage launcher')
+    targets = {} if targets is None else targets
+    runtime = {} if runtime is None else runtime
+    if not runtime.keys() <= targets.keys():
+        raise ValueError('A compiler helper needs an approved call target')
     spec = CONTRACTS[contract_id]
     compiler = toolchain(ROOT)
     env = compiler_environment(compiler)
@@ -158,14 +182,15 @@ def run(contract_id, owner, caller_owner, caller_symbol, fixture, oracle, mutati
         if digest(raw) != item['sha256']:
             raise ValueError('Changed complete owner object')
         variants[name] = raw
-    bodies = {name: leaf_body(raw, spec.coff_symbol) for name, raw in variants.items()}
+    bodies = {name: relocate_calls(Coff(raw).function(spec.coff_symbol), emulated_entry, targets)
+              for name, raw in variants.items()}
     if any(code == bodies['candidate'] for name, code in bodies.items() if name != 'candidate'):
         raise ValueError('Mutation produced identical instructions')
     cases = oracle.compare(bodies)
     link = args.production_link.read_bytes()
     native_results = native(output, {name: variants[name] for name in ('candidate', 'negative')},
                             json.loads(link), fixture, owner, caller_owner, caller_symbol,
-                            spec.coff_symbol, compiler, env)
+                            spec.coff_symbol, compiler, env, targets, runtime)
     result = dict(target=oracle.target['sha256'].lower(),
         sources=dict(candidate=digest(source), **{name: digest(text) for name, text in controls.items()}),
         cases=cases, native=native_results, candidate_comparison=candidate_receipt,

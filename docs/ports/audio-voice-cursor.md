@@ -1,0 +1,9 @@
+# Windows virtual voice cursor
+
+`Audio_AdvanceVoiceCursor` (RVA `0x65D90`) shifts frequency left by eight bits with 32-bit wrap, then divides by the unsigned divisor. The quotient is the integer step. Dividing the remainder shifted left by 32 gives the fractional step, whose bottom four bits are cleared. The function returns that masked step. [Original arithmetic and caller](../ghidra/windows_audio_cursor_matching.md) · [C implementation](../../decomp/src/audio.c)
+
+The fractional store occurs before the integer load and store. The integer update adds both the integer step and the carry out of the fractional addition. The ordering remains observable when the two words overlap. A zero divisor faults before either cursor access on the pinned x86 build. A fault on the integer word can occur after the fractional store. Differential cases compare the original and C arithmetic, complete fixture memory, ordered accesses, and prefixes at unmapped boundaries. A carry-omission control exercises the overflow cases. [Differential fixture](../../tests/memory_cursor/contract.py) · [Reviewed verdict](../../tracking/behavior/0x65d90.json)
+
+VC4.2 emits calls to `__allshl` and `__aulldiv` for the widened intermediate. The fixture authenticates their complete code in the authorized CRT archive and the native link. They supply compiler runtime support outside game-source accounting. [CRT body checks](../../tests/memory_cursor/runtime_abi.py)
+
+The native `Audio_ProcessVoiceList` fixture takes the virtual path for three voices. It checks fractional carry, stopping at the sample end, and consuming the remaining loop count. The original caller runs with identical fixture state in emulation. Audible mixing, native DirectSound submission, timing under load, and private fault-time registers remain outside coverage. [Native virtual-voice fixture](../../tests/memory_cursor/cursor.c)

@@ -378,6 +378,7 @@
         "Complete1236-byte WAV loader587D0 matches through a documented symbolic record/frame/chunk/error exception after12 full-owner C forms. Restore signed chunk/padding arithmetic,low-byte width mask,signed IDIV,original publication and leak/fault paths;retain unchanged differing scratch/DirectSound contexts. See windows_audio_wav_loader_schedule.md.",
         "The complete C voice-pool initializer at65FD0/88 now follows DirectSound silence, with its genuinely used voice cursor declared before the loop counter. Two canonical complete-owner builds retain all65 accepted audio matches, storage/public identities and all other source bodies; its natural FPO0x20B agrees with the original. The already-different PCM converter remains4312 bytes with unchanged frame fields but different register scheduling; a fresh4929-case original/baseline/candidate probe retains all public observations and global-read traces relative to the accepted baseline, including16 original core differences and4285 original read-trace differences. Historical language/order remain unknown; /TC, all25 calibration cases, layouts, data, profiles and strict comparisons are retained. See windows_audio_pool_c_recovery.md.",
         "Audio_ComputeReciprocal32 (0x58240) uses unsigned C division and carry in the complete audio owner. The pinned x86 frontend preserves the zero-divisor fault before envelope field publication. No new data or runtime helper. See docs/ports/audio-reciprocal.md.",
+        "Audio_AdvanceVoiceCursor (0x65D90) uses assembly-free C and locked compiler shift and division helpers. The reviewed virtual-voice path keeps fraction-first publication and the exact unsigned carry.",
         "Audio_MulHighU3265DC0 now uses a widened unsigned C product and high-word extraction, verified through original/math differential and the real priority-sort caller. The locked compiler-private __aullshr helper supplies unchanged runtime support and earns no game-source credit. Original language/filename remain unknown; sorter67240 stays assembly debt. See docs/ports/audio-high-product.md."
       ],
       "dependencies": [
@@ -1130,6 +1131,7 @@
       "state": [
         "sprite workspaces and handle pool",
         "sprite packing and descriptor state",
+        "Gfx_AllocAlignedBytes (0x61840) now qualifies as assembly-free C. It retains unsigned wrapping, the unchecked back-pointer store, and its real sprite-page caller.",
         "primitive tables and sine table storage",
         "35 authenticated graphics resource/sine symbol correspondences; separately owned workspace, handle, control, default and packing objects, with33 named native view/extent assertions. Sine constants/table remain owned here; evaluation order lives in graphics_sine.",
         "Graphics binary-file loader RVA63580 uses the original strcpy/strncat path order and graphics allocator, retains fd<=0 failure without close and ignored read/close errors. Callers include the image loaders after the 3DS scalar-reader block; it does not own the mesh input cursor.",

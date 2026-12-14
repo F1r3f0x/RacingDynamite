@@ -1,5 +1,9 @@
 # Windows audio fixed-point cursor primitive
 
+The [reviewed C cursor and virtual scheduler](../ports/audio-voice-cursor.md)
+are the current source and behavioral evidence. The original instruction
+analysis and scheduling controls below describe the historical matching workflow.
+
 Owner: audio, complete production decomp/src/audio.c. Edited RVA65D90 owns
 Audio_AdvanceVoiceCursor,43 original bytes. Declared compiler-affected RVAs:
 LoadXiSample584D0, LoadWavSample587D0, InitVoicePool65FD0,

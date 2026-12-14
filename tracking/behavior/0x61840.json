@@ -1,0 +1,41 @@
+{
+  "rva": 399424,
+  "symbol": "Gfx_AllocAlignedBytes",
+  "owner": "decomp/src/graphics_resources.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "gfx-aligned-allocation-v1",
+  "scope": "Wrapping 32-bit request and alignment arithmetic, the raw heap back-pointer and aligned return, including non-power-of-two alignment, an already aligned input, overflow, zero alignment and unchecked allocation failures. Original page caller publication and failure prefixes, and a native two-page allocation and release with the real heap.",
+  "exclusions": [
+    "Fault-time flags and volatile registers, exception resumption and arbitrary private-stack aliasing",
+    "Native out-of-memory testing, arbitrary malloc re-entry and full renderer execution"
+  ],
+  "assumptions": [
+    "Pinned VC4.2 /TC x86 with ordinary x86 cdecl and the original complete graphics byte-allocation wrapper",
+    "Original probe models CRT malloc returns and checks requests; native page fixture exercises real allocation on the linked runtime",
+    "Native game caller supplies 65536 for size and alignment; other tested alignments are component fixtures"
+  ],
+  "fixtures": {
+    "tests/memory_cursor/run_aligned.py": "d01c32eb9ff982f6e6dc263579470abc87a6d9d39a06be37bf02a06273e7460d",
+    "tests/memory_cursor/contract.py": "f18e8162235816b0fef8557999a6800f44963bd370010da58a3e9a529f122dab",
+    "tests/memory_cursor/aligned.c": "1187b694054887813b13f3e2f3102e926e4e8b021792885f02ffdba26a9e7546",
+    "tools/port_leaf_contract.py": "209cf5740329be709b21bc84e9dd612316e162ec041417bf1d21a8c00ce37538",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
+  },
+  "review": {
+    "commit": "65d7465fca3052b119c548af3c40edd53c89490b",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-memory-cursor/reviewed",
+    "result": "build/gfx-aligned-contract/495cd906cd2349a18afdf32bf9176b49/result.json",
+    "result_sha256": "a7bff1fd7a054dbdfaa3ecc74182b4fac37bcfec5dfdece080614aa58dcc4ac5",
+    "owner_sha256": "250a70038a2943f24b99db51e69db228d5947f73076b380764e4e72968fe0bae",
+    "link_report_sha256": "2df26c061aa47aeb0bab35add4382d9dc02016877ab39cfb42245b2e777f801a",
+    "cases_sha256": "e9d64ac6b18f8e1fe0bb9f66d36fc2797f332c8641d3db725b65a742d1743c82",
+    "cases": 69,
+    "mutation_detections": 63,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 42
+    }
+  }
+}

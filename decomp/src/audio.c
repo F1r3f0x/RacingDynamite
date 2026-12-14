@@ -1108,26 +1108,24 @@ cd_tracks_failed:
 
 /*
  * @original Audio_AdvanceVoiceCursor (IGN_WIN.EXE @ 0x00465D90, audio.c)
- * @fidelity EXACT
  */
-uint32_t Audio_AdvanceVoiceCursor(uint32_t frequency, uint32_t *pos_int, uint32_t *pos_frac, uint32_t divisor) {
-    /* Native two-stage fixed-point division and carry; documented assembly
-     * exception in windows_audio_cursor_matching.md. EAX retains the fraction. */
-    __asm {
-        mov eax, frequency
-        mov esi, pos_int
-        mov edi, pos_frac
-        mov ecx, divisor
-        xor edx, edx
-        shl eax, 8
-        div ecx
-        mov ebx, eax
-        xor eax, eax
-        div ecx
-        and eax, 0fffffff0h
-        add [edi], eax
-        adc [esi], ebx
-    }
+uint32_t Audio_AdvanceVoiceCursor(uint32_t frequency, uint32_t *pos_int,
+                                  uint32_t *pos_frac, uint32_t divisor)
+{
+    volatile uint32_t *integer = pos_int;
+    volatile uint32_t *fraction = pos_frac;
+    uint32_t scaled_frequency = frequency << 8;
+    /* The Windows build traps on a zero divisor before either cursor access. */
+    uint32_t integer_step = scaled_frequency / divisor;
+    uint32_t remainder = scaled_frequency - integer_step * divisor;
+    uint32_t fraction_step = (uint32_t)(((unsigned __int64)remainder << 32) / divisor) & ~0xFu;
+    uint32_t old_fraction = *fraction;
+    uint32_t new_fraction = old_fraction + fraction_step;
+
+    /* The integer word is read only after the fractional store, even when they overlap. */
+    *fraction = new_fraction;
+    *integer += integer_step + (new_fraction < old_fraction);
+    return fraction_step;
 }
 
 /*

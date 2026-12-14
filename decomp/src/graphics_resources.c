@@ -328,7 +328,7 @@ void *Gfx_AllocBytes(uint32_t size) {
 
 /*
  * @original Gfx_AllocAlignedBytes (IGN_WIN.EXE @ 0x00461840, geputget.c)
- * @fidelity EXACT
+ * Allocation and alignment arithmetic wrap as unsigned 32-bit words.
  */
 unsigned char *Gfx_AllocAlignedBytes(uint32_t size, uint32_t alignment) {
     uint32_t allocation;
@@ -336,12 +336,11 @@ unsigned char *Gfx_AllocAlignedBytes(uint32_t size, uint32_t alignment) {
     uint32_t header;
 
     allocation = (uint32_t)Gfx_AllocBytes(size + alignment + 4u);
+    /* Keep the unchecked division and back-pointer store. A zero remainder
+     * still advances the result by an entire alignment. */
     remainder = (allocation + 4u) % alignment;
     header = allocation - remainder;
     *(volatile uint32_t *)(header + alignment) = allocation;
-    /* Keep saved registers and the DIV result live until this unchecked
-     * store completes. This VC4.2 scheduling boundary emits no instruction. */
-    __asm { }
     header += 4u;
     return (unsigned char *)(header + alignment);
 }

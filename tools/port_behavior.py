@@ -24,6 +24,17 @@ class Contract:
 
 # A review selects a known contract. Only the registry supplies executable paths.
 CONTRACTS = {
+    'gfx-aligned-allocation-v1': Contract(
+        0x61840, '_Gfx_AllocAlignedBytes', 'tests/memory_cursor/run_aligned.py',
+        ('tests/memory_cursor/contract.py', 'tests/memory_cursor/aligned.c',
+         'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/gfx-aligned-contract'), 42),
+    'audio-voice-cursor-v1': Contract(
+        0x65D90, '_Audio_AdvanceVoiceCursor', 'tests/memory_cursor/run_cursor.py',
+        ('tests/memory_cursor/contract.py', 'tests/memory_cursor/cursor.c',
+         'tests/memory_cursor/runtime_abi.py', 'tools/port_leaf_contract.py',
+         'tools/lisa_port_contract.py'),
+        Path('build/audio-cursor-contract'), 42),
     'color-rgb-pair-v1': Contract(
         0x2810, '_Color_AverageRGBPair', 'tests/color_rgb/run_pair.py',
         ('tests/color_rgb/contract.py', 'tests/color_rgb/shading.c',

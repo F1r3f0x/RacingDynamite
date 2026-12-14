@@ -10,6 +10,10 @@ The Windows envelope builder takes the signed quotient of `(sample.length - 1) /
 
 The Windows voice-priority sorter uses `Audio_MulHighU32` (RVA `0x65DC0`) to obtain the envelope index from the upper32 bits of position times sample reciprocal. The pure C implementation preserves unsigned multiplication across boundary/carry/sign-bit inputs and uses the locked compiler shift helper. Differential tests and a native three-voice sorter fixture verify the result and caller ABI. [High-product observations, runtime boundary and limits](../ports/audio-high-product.md)
 
+## Verified Windows virtual voice cursor
+
+The Windows scheduler advances virtual voices in the same fixed-point cursor units as the mixer. It writes the fractional word before updating the integer position with the fractional carry. This ordering is visible when those words overlap. The virtual-voice fixture also exercises loop exhaustion and stopping a voice at the sample end. [Voice cursor contract and coverage](../ports/audio-voice-cursor.md)
+
 The broader architecture below includes earlier DOS and port research; these tests do not establish audible output or full scheduling.
 
 ---

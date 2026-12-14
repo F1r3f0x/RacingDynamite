@@ -1,5 +1,9 @@
 # Aligned allocation code and fault ordering
 
+For the current assembly-free implementation and native page fixture, see the
+[reviewed graphics allocation contract](../ports/gfx-aligned-allocation.md).
+The register-scheduling controls below describe the historical matching workflow.
+
 Owner graphics_resources, complete decomp/src/graphics_resources.c. Changed
 RVA61840/47 bytes; actual unchanged caller617E0 and wrappers5F4A0/5F8B0/61A60
 are validation scope. Authentic Windows image SHA256

@@ -1,0 +1,42 @@
+{
+  "rva": 417168,
+  "symbol": "Audio_AdvanceVoiceCursor",
+  "owner": "decomp/src/audio.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "audio-voice-cursor-v1",
+  "scope": "Wrapped frequency shift, unsigned integer and masked fractional steps, fractional publication before the integer access, exact carry, EAX result and x86 cdecl state. Overlapping words, unmapped and cross-page faults, zero divisor, and the native virtual scheduler path with loop exhaustion and voice stopping.",
+  "exclusions": [
+    "Fault-time registers and flags, exception resumption, arbitrary private-stack aliases and concurrent mutation",
+    "The real mixer path, native DirectSound submission and real-time performance"
+  ],
+  "assumptions": [
+    "Pinned VC4.2 /TC x86; unaligned and overlapping accesses are compared in the measured Windows machine model",
+    "Both compiler helper bodies come from authorized hash-locked LIBC.LIB, with no game-source credit",
+    "The scheduler fixture uses a zero active mixing budget to force virtual voices and dedicated synthetic samples"
+  ],
+  "fixtures": {
+    "tests/memory_cursor/run_cursor.py": "8c53c222500a6b52fc7e6a946e2d15fbbd853536dc07d32895196fe861f6a12e",
+    "tests/memory_cursor/contract.py": "f18e8162235816b0fef8557999a6800f44963bd370010da58a3e9a529f122dab",
+    "tests/memory_cursor/cursor.c": "378e6373bcaf456770bbb03f4398e0d208f9df8b6b739feac233f692aa60a5cd",
+    "tests/memory_cursor/runtime_abi.py": "602d429ef8bc6fd6f35e6177583f755f45db20306ecc5deb718f71174928c9fa",
+    "tools/port_leaf_contract.py": "209cf5740329be709b21bc84e9dd612316e162ec041417bf1d21a8c00ce37538",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
+  },
+  "review": {
+    "commit": "65d7465fca3052b119c548af3c40edd53c89490b",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-memory-cursor/reviewed",
+    "result": "build/audio-cursor-contract/2abd1a1002e94f0aa0ff9f1d6e95b143/result.json",
+    "result_sha256": "dc3e8eb6639212c3854cbd609eb099548fd3d0107226af0adb22e0eed5fc238c",
+    "owner_sha256": "4ea3a1f9a6cb7e7079d9fe3c7b61f0921d13fbb21ef1eaff6444f3537792ac83",
+    "link_report_sha256": "2df26c061aa47aeb0bab35add4382d9dc02016877ab39cfb42245b2e777f801a",
+    "cases_sha256": "650d469d2baefd5c167a5bd7c2ac52ee2c066615c38bf1ee1be00f7e68251ec4",
+    "cases": 276,
+    "mutation_detections": 126,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 42
+    }
+  }
+}
