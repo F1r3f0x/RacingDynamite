@@ -30,6 +30,16 @@ class Contract:
 
 # A review selects a known contract. Only the registry supplies executable paths.
 CONTRACTS = {
+    'menu-glyph-v1': Contract(
+        0x1730, '_Menu_DrawGlyph', 'tests/menu_glyph/run.py',
+        ('tests/menu_glyph/contract.py', 'tests/menu_glyph/caller.c',
+         'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/menu-glyph-contract'), 41),
+    'menu-node-v1': Contract(
+        0x11C0, '_Menu_DrawBackgroundNode', 'tests/menu_node/run.py',
+        ('tests/menu_node/contract.py', 'tests/menu_node/caller.c',
+         'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/menu-node-contract'), 42),
     'race-present-v1': Contract(
         0x46410, '_Race_PresentScreen', 'tests/race_present/run.py',
         ('tests/race_present/contract.py', 'tests/race_present/caller.c',

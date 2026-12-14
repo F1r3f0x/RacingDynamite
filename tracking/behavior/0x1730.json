@@ -1,0 +1,41 @@
+{
+  "rva": 5936,
+  "symbol": "Menu_DrawGlyph",
+  "owner": "decomp/src/menu.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "menu-glyph-v1",
+  "scope": "Draw 19 bottom-up rows through Menu_DrawBackgroundNode. Check the row-ten mode reload, transparency, palette and pixel aliases, pitches, ordered accesses and selected partial faults.",
+  "assumptions": [
+    "Pinned VC4.2 x86 cdecl with 32-bit addresses, little-endian words and the direction flag clear.",
+    "Finite background lists, synthetic tile and remap data. The byte color argument excludes unused stack padding."
+  ],
+  "exclusions": [
+    "Private stack aliases, concurrent rendering, fault-time registers and exception recovery.",
+    "Asset loading, arbitrary malformed lists and end-to-end menu appearance."
+  ],
+  "fixtures": {
+    "tests/menu_glyph/run.py": "1704b37ad728ef8171858cbfcac1a718888bd38801e8ed7d9e938132ff10d03e",
+    "tests/menu_glyph/contract.py": "282b6676aa72695fac6cd5770f99b4bad5dcae6ccb64c55543cc6d04be302b7a",
+    "tests/menu_glyph/caller.c": "18f6d6fe07e3e21cdf41c23d0de7a9c9cdade26b487d6c84f24440b9655b9699",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
+  },
+  "review": {
+    "commit": "1a9d773caaf62b6a2007879d27ee42cca82a459b",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-menu-glyph/reviewed",
+    "result": "build/menu-glyph-contract/b96ea2fb0b7242fb90b9c52a5cb15cf5/result.json",
+    "result_sha256": "01b24697c1812782c810178dba1f87eb456c08ba93fce4bceb442ace64fde2fb",
+    "owner_sha256": "1c2953a1e1344f4dab9d4d2bfe83280a54f56cbcf1e9c718f17e22985160d00c",
+    "link_report_sha256": "fe584d216005d286245d6f99de14d4311f5d0434292e6b44a3b794edcc829bfa",
+    "cases_sha256": "ef799d744aa9d49c8095f1fffbd1579545a8cfcce1d449daa2aec233d90ae92b",
+    "cases": 38,
+    "mutation_detections": 33,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 41
+    }
+  }
+}

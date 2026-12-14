@@ -164,594 +164,115 @@ background_done:
     }
 }
 
-/*
- * @original Menu_DrawBackgroundNode (IGN_WIN.EXE @ 0x004011C0, menu.c)
- * @fidelity EXACT
- */
-__declspec(naked)
+/* MenuBkg.dat holds 19-row tiles followed by the 24 span colors.
+ * Recompute the origin on each draw, including after an overlapping write. */
+#define MENU_PIXEL(n, dx, dy) \
+    ((uint8_t *)((uintptr_t)g_menuDrawSurface + \
+        ((uint32_t)(n)->y * 19 + (n)->field_c + (dy)) * g_menuDrawPitch + (dx)))
+#define MENU_TILE(offset, width, dx, dy) \
+    Menu_DrawGlyph((const uint8_t *)g_menuBackgroundBuffer + (offset), \
+                   (width), 19, MENU_PIXEL(node, dx, dy), g_menuDrawPitch)
+
+/* @original Menu_DrawBackgroundNode (IGN_WIN.EXE @ 0x004011C0, menu.c) */
 void Menu_DrawBackgroundNode(MenuBackgroundNode *node)
 {
-    __asm {
-        sub esp, 0x10
-        push ebx
-        push esi
-        push edi
-        push ebp
-        xor edi, edi
-        mov esi, dword ptr [esp + 0x24]
-        mov dword ptr [esp + 0x14], edi
-        mov dword ptr [esp + 0x18], edi
-        mov eax, dword ptr [esi + 0x10]
-        mov dword ptr [esp + 0x10], edi
-        mov dword ptr [esp + 0x1c], edi
-        mov dword ptr [g_menuSpanRemapMode], eax
-node_fill_span:
-        mov edx, dword ptr [esi]
-        mov eax, dword ptr [g_menuBackgroundBuffer]
-        mov ecx, dword ptr [esi + 8]
-        mov ebx, dword ptr [esi + 0xc]
-        mov al, byte ptr [eax + edi + 0x9340]
-        mov ebp, dword ptr [g_menuDrawSurface]
-        push eax
-        mov eax, dword ptr [esi + 4]
-        sub eax, edx
-        push eax
-        lea eax, [ecx + ecx*8]
-        lea ecx, [ecx + eax*2]
-        add ecx, ebx
-        add ecx, edi
-        inc edi
-        add ecx, 8
-        imul ecx, dword ptr [g_menuDrawPitch]
-        add ecx, edx
-        add ecx, ebp
-        add ecx, 0xd
-        push ecx
-        call Menu_FillSpan
-        add esp, 0xc
-        cmp edi, 0x18
-        jl short node_fill_span
-        mov ebp, dword ptr [g_menuBackgroundStorage]
-        test ebp, ebp
-        je node_restore_remap
-node_test_neighbor:
-        cmp ebp, esi
-        je node_next_neighbor
-        mov ebx, dword ptr [ebp]
-        mov eax, dword ptr [esi]
-        sub ebx, eax
-        mov edi, dword ptr [ebp + 4]
-        mov ecx, dword ptr [esi + 4]
-        mov eax, dword ptr [esi + 8]
-        sub edi, ecx
-        sub eax, dword ptr [ebp + 8]
-        cmp eax, 1
-        jne node_test_lower_neighbor
-        mov eax, dword ptr [ebp + 0x10]
-        mov ecx, dword ptr [g_menuSpanRemapMode]
-        mov dword ptr [g_menuGlyphRemapUpper], eax
-        mov dword ptr [g_menuGlyphRemapLower], ecx
-        cmp ebx, -0xd
-        jl node_draw_left_gap
-        cmp ebx, 0xd
-        jg node_check_left_gap
-        mov eax, dword ptr [esp + 0x14]
-        test eax, eax
-        jne node_check_left_gap
-        mov eax, dword ptr [g_menuDrawPitch]
-        test ebx, ebx
-        push eax
-        jge short node_left_positive_joint
-        mov eax, dword ptr [esi + 8]
-        mov ecx, dword ptr [esi + 0xc]
-        lea edx, [eax + eax*8]
-        lea eax, [eax + edx*2]
-        lea edx, [ebx + ebx*8]
-        add eax, ecx
-        mov ecx, dword ptr [esi]
-        imul eax, dword ptr [g_menuDrawPitch]
-        add eax, ecx
-        mov ecx, dword ptr [g_menuDrawSurface]
-        add eax, ecx
-        mov ecx, dword ptr [g_menuBackgroundBuffer]
-        sub eax, 0x13
-        push eax
-        push 0x13
-        push 0x20
-        lea eax, [ebx + edx*2]
-        shl eax, 5
-        neg eax
-        add eax, ecx
-        add eax, 0x23a0
-        jmp short node_draw_left_joint
-node_left_positive_joint:
-        mov ecx, dword ptr [esi + 8]
-        mov edx, dword ptr [esi + 0xc]
-        lea eax, [ecx + ecx*8]
-        lea ecx, [ecx + eax*2]
-        mov eax, dword ptr [esi]
-        add ecx, edx
-        lea edx, [ebx + ebx*8]
-        imul ecx, dword ptr [g_menuDrawPitch]
-        add ecx, eax
-        mov eax, dword ptr [g_menuDrawSurface]
-        add ecx, ebx
-        add ecx, eax
-        lea eax, [ebx + edx*2]
-        shl eax, 5
-        sub ecx, 0x13
-        push ecx
-        push 0x13
-        push 0x20
-        add eax, dword ptr [g_menuBackgroundBuffer]
-        add eax, 0x4c0
-node_draw_left_joint:
-        push eax
-        call Menu_DrawGlyph
-        mov dword ptr [esp + 0x28], 1
-        add esp, 0x14
-node_check_left_gap:
-        cmp ebx, -0xd
-        jge short node_check_left_overlap
-node_draw_left_gap:
-        mov ecx, dword ptr [esi]
-        mov edx, dword ptr [ebp + 4]
-        mov eax, ecx
-        sub eax, edx
-        cmp eax, -2
-        jge short node_check_left_overlap
-        mov eax, dword ptr [g_menuDrawPitch]
-        mov edx, dword ptr [esi + 8]
-        push eax
-        mov eax, edx
-        lea edx, [edx + edx*8]
-        lea edx, [eax + edx*2]
-        mov eax, dword ptr [esi + 0xc]
-        add edx, eax
-        mov eax, dword ptr [g_menuBackgroundBuffer]
-        imul edx, dword ptr [g_menuDrawPitch]
-        add edx, ecx
-        add eax, 0x8e80
-        add edx, dword ptr [g_menuDrawSurface]
-        push edx
-        push 0x13
-        push 0x10
-        push eax
-        call Menu_DrawGlyph
-        mov dword ptr [esp + 0x28], 1
-        add esp, 0x14
-node_check_left_overlap:
-        cmp ebx, 0xd
-        jle short node_check_right_joint
-        mov eax, dword ptr [ebp]
-        mov ecx, dword ptr [esi + 4]
-        sub eax, ecx
-        cmp eax, -2
-        jge short node_check_right_joint
-        mov eax, dword ptr [g_menuDrawPitch]
-        mov ecx, dword ptr [esi + 8]
-        push eax
-        mov edx, dword ptr [esi + 0xc]
-        lea eax, [ecx + ecx*8]
-        lea ecx, [ecx + eax*2]
-        mov eax, dword ptr [esi]
-        add ecx, edx
-        imul ecx, dword ptr [g_menuDrawPitch]
-        add ecx, eax
-        mov eax, dword ptr [g_menuDrawSurface]
-        add ecx, ebx
-        add ecx, eax
-        mov eax, dword ptr [g_menuBackgroundBuffer]
-        push ecx
-        add eax, 0x90e0
-        push 0x13
-        push 0x10
-        push eax
-        call Menu_DrawGlyph
-        add esp, 0x14
-node_check_right_joint:
-        cmp edi, -0xf
-        jl node_check_right_gap
-        cmp edi, 0xf
-        jg node_draw_right_gap
-        mov eax, dword ptr [esp + 0x10]
-        test eax, eax
-        jne node_check_right_gap
-        mov eax, dword ptr [g_menuDrawPitch]
-        test edi, edi
-        push eax
-        jge short node_right_positive_joint
-        mov eax, dword ptr [esi + 8]
-        mov ecx, dword ptr [esi + 0xc]
-        lea edx, [eax + eax*8]
-        lea eax, [eax + edx*2]
-        lea edx, [edi + edi*8]
-        add eax, ecx
-        mov ecx, dword ptr [esi + 4]
-        imul eax, dword ptr [g_menuDrawPitch]
-        add eax, ecx
-        mov ecx, dword ptr [g_menuDrawSurface]
-        add eax, edi
-        add eax, ecx
-        mov ecx, dword ptr [g_menuBackgroundBuffer]
-        add eax, 0xd
-        push eax
-        push 0x13
-        push 0x20
-        lea eax, [edi + edx*2]
-        shl eax, 5
-        neg eax
-        add eax, ecx
-        add eax, 0x6880
-        jmp short node_draw_right_joint
-node_right_positive_joint:
-        mov ecx, dword ptr [esi + 8]
-        mov edx, dword ptr [esi + 0xc]
-        lea eax, [ecx + ecx*8]
-        lea ecx, [ecx + eax*2]
-        mov eax, dword ptr [esi + 4]
-        add ecx, edx
-        lea edx, [edi + edi*8]
-        imul ecx, dword ptr [g_menuDrawPitch]
-        add ecx, eax
-        mov eax, dword ptr [g_menuDrawSurface]
-        add ecx, eax
-        lea eax, [edi + edx*2]
-        shl eax, 5
-        add ecx, 0xd
-        push ecx
-        push 0x13
-        push 0x20
-        add eax, dword ptr [g_menuBackgroundBuffer]
-        add eax, 0x44e0
-node_draw_right_joint:
-        push eax
-        call Menu_DrawGlyph
-        mov dword ptr [esp + 0x24], 1
-        add esp, 0x14
-node_check_right_gap:
-        cmp edi, 0xf
-        jle short node_check_right_overlap
-node_draw_right_gap:
-        mov ecx, dword ptr [esi + 4]
-        mov edx, dword ptr [ebp]
-        mov eax, ecx
-        sub eax, edx
-        cmp eax, -1
-        jle short node_check_right_overlap
-        mov eax, dword ptr [g_menuDrawPitch]
-        mov edx, dword ptr [esi + 8]
-        push eax
-        mov eax, edx
-        lea edx, [edx + edx*8]
-        lea edx, [eax + edx*2]
-        mov eax, dword ptr [esi + 0xc]
-        add edx, eax
-        mov eax, dword ptr [g_menuBackgroundBuffer]
-        imul edx, dword ptr [g_menuDrawPitch]
-        add edx, ecx
-        add eax, 0x8fb0
-        add edx, dword ptr [g_menuDrawSurface]
-        add edx, 0xd
-        push edx
-        push 0x13
-        push 0x10
-        push eax
-        call Menu_DrawGlyph
-        mov dword ptr [esp + 0x24], 1
-        add esp, 0x14
-node_check_right_overlap:
-        cmp edi, -0xf
-        jge short node_test_lower_neighbor
-        mov eax, dword ptr [ebp + 4]
-        mov ecx, dword ptr [esi]
-        sub eax, ecx
-        cmp eax, -1
-        jle short node_test_lower_neighbor
-        mov eax, dword ptr [g_menuDrawPitch]
-        mov ecx, dword ptr [esi + 8]
-        push eax
-        mov edx, dword ptr [esi + 0xc]
-        lea eax, [ecx + ecx*8]
-        lea ecx, [ecx + eax*2]
-        mov eax, dword ptr [esi + 4]
-        add ecx, edx
-        imul ecx, dword ptr [g_menuDrawPitch]
-        add ecx, eax
-        mov eax, dword ptr [g_menuDrawSurface]
-        add ecx, edi
-        add ecx, eax
-        mov eax, dword ptr [g_menuBackgroundBuffer]
-        add ecx, 0xd
-        add eax, 0x9210
-        push ecx
-        push 0x13
-        push 0x10
-        push eax
-        call Menu_DrawGlyph
-        add esp, 0x14
-node_test_lower_neighbor:
-        mov eax, dword ptr [esi + 8]
-        mov ecx, dword ptr [ebp + 8]
-        sub eax, ecx
-        cmp eax, -1
-        jne short node_next_neighbor
-        cmp ebx, -0xd
-        jl short node_test_lower_right
-        cmp ebx, 0xd
-        jg short node_test_lower_right
-        mov eax, dword ptr [esp + 0x18]
-        test eax, eax
-        jne short node_test_lower_right
-        mov dword ptr [esp + 0x18], 1
-node_test_lower_right:
-        cmp edi, -0xf
-        jl short node_next_neighbor
-        cmp edi, 0xf
-        jg short node_next_neighbor
-        mov eax, dword ptr [esp + 0x10]
-        test eax, eax
-        jne short node_next_neighbor
-        mov dword ptr [esp + 0x1c], 1
-node_next_neighbor:
-        mov ebp, dword ptr [ebp + 0x14]
-        test ebp, ebp
-        jne node_test_neighbor
-node_restore_remap:
-        mov eax, dword ptr [g_menuSpanRemapMode]
-        mov ecx, dword ptr [esp + 0x14]
-        mov dword ptr [g_menuGlyphRemapUpper], eax
-        mov dword ptr [g_menuGlyphRemapLower], eax
-        test ecx, ecx
-        jne short node_check_bottom_left_cap
-        mov eax, dword ptr [g_menuDrawPitch]
-        mov ecx, dword ptr [esi + 0xc]
-        push eax
-        mov ebx, dword ptr [esi]
-        mov eax, dword ptr [esi + 8]
-        mov ebp, dword ptr [g_menuDrawSurface]
-        lea edx, [eax + eax*8]
-        lea eax, [eax + edx*2]
-        add eax, ecx
-        imul eax, dword ptr [g_menuDrawPitch]
-        add eax, ebx
-        mov ecx, dword ptr [g_menuBackgroundBuffer]
-        add eax, ebp
-        sub eax, 3
-        push eax
-        push 0x13
-        push 0x10
-        push ecx
-        call Menu_DrawGlyph
-        add esp, 0x14
-node_check_bottom_left_cap:
-        mov eax, dword ptr [esp + 0x18]
-        test eax, eax
-        jne short node_check_top_right_cap
-        mov eax, dword ptr [g_menuDrawPitch]
-        mov ecx, dword ptr [esi + 8]
-        push eax
-        inc ecx
-        lea edx, [ecx + ecx*8]
-        mov edi, dword ptr [g_menuDrawSurface]
-        mov ebx, dword ptr [esi + 0xc]
-        mov ebp, dword ptr [esi]
-        lea ecx, [ecx + edx*2]
-        add ecx, ebx
-        imul ecx, eax
-        add ecx, ebp
-        mov eax, dword ptr [g_menuBackgroundBuffer]
-        add ecx, edi
-        add eax, 0x260
-        sub ecx, 3
-        push ecx
-        push 0x13
-        push 0x10
-        push eax
-        call Menu_DrawGlyph
-        add esp, 0x14
-node_check_top_right_cap:
-        mov eax, dword ptr [esp + 0x10]
-        test eax, eax
-        jne short node_check_bottom_right_cap
-        mov eax, dword ptr [g_menuDrawPitch]
-        mov ecx, dword ptr [esi + 0xc]
-        push eax
-        mov ebx, dword ptr [esi + 4]
-        mov eax, dword ptr [esi + 8]
-        mov ebp, dword ptr [g_menuDrawSurface]
-        lea edx, [eax + eax*8]
-        lea eax, [eax + edx*2]
-        add eax, ecx
-        imul eax, dword ptr [g_menuDrawPitch]
-        add eax, ebx
-        add eax, ebp
-        add eax, 0xd
-        push eax
-        push 0x13
-        push 0x10
-        mov eax, dword ptr [g_menuBackgroundBuffer]
-        add eax, 0x130
-        push eax
-        call Menu_DrawGlyph
-        add esp, 0x14
-node_check_bottom_right_cap:
-        mov eax, dword ptr [esp + 0x1c]
-        test eax, eax
-        jne short node_return
-        mov eax, dword ptr [g_menuDrawPitch]
-        mov ecx, dword ptr [esi + 8]
-        mov ebx, dword ptr [esi + 0xc]
-        mov ebp, dword ptr [esi + 4]
-        lea edx, [ecx + ecx*8 + 9]
-        mov esi, dword ptr [g_menuDrawSurface]
-        push eax
-        inc ecx
-        lea ecx, [ecx + edx*2]
-        add ecx, ebx
-        imul ecx, eax
-        add ecx, ebp
-        mov eax, dword ptr [g_menuBackgroundBuffer]
-        add ecx, esi
-        add eax, 0x390
-        add ecx, 0xd
-        push ecx
-        push 0x13
-        push 0x10
-        push eax
-        call Menu_DrawGlyph
-        add esp, 0x14
-node_return:
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, 0x10
-        ret
+    MenuBackgroundNode *other;
+    int top_left = 0, top_right = 0, bottom_left = 0, bottom_right = 0;
+    int32_t row, mode;
+
+    g_menuSpanRemapMode = node->flags;
+    for (row = 0; row < 24; ++row) {
+        const uint8_t *tiles = (const uint8_t *)g_menuBackgroundBuffer;
+        uint8_t color = tiles[0x9340 + row];
+        int32_t width = (int32_t)((uint32_t)node->x_end - node->x);
+        Menu_FillSpan(MENU_PIXEL(node, node->x + 13u, row + 8), width, color);
     }
+
+    for (other = g_menuBackgroundStorage.head; other; other = other->next) {
+        int32_t left, right;
+        if (other == node)
+            continue;
+        left = (int32_t)((uint32_t)other->x - node->x);
+        right = (int32_t)((uint32_t)other->x_end - node->x_end);
+
+        if ((uint32_t)node->y - other->y == 1u) {
+            g_menuGlyphRemapUpper = other->flags;
+            g_menuGlyphRemapLower = g_menuSpanRemapMode;
+
+            /* Join close edges once. Wider overlaps use narrow end pieces. */
+            if (left >= -13 && left <= 13 && !top_left) {
+                uint32_t tile = left < 0 ? 0x23a0 - left * (32 * 19) : 0x4c0 + left * (32 * 19);
+                MENU_TILE(tile, 32, node->x - 19u + (left > 0 ? left : 0), 0);
+                top_left = 1;
+            }
+            if (left < -13 && (int32_t)((uint32_t)node->x - other->x_end) < -2) {
+                MENU_TILE(0x8e80, 16, node->x, 0);
+                top_left = 1;
+            }
+            if (left > 13 && (int32_t)((uint32_t)other->x - node->x_end) < -2)
+                MENU_TILE(0x90e0, 16, (uint32_t)node->x + left, 0);
+
+            if (right >= -15 && right <= 15 && !top_right) {
+                uint32_t tile = right < 0 ? 0x6880 - right * (32 * 19) : 0x44e0 + right * (32 * 19);
+                MENU_TILE(tile, 32, node->x_end + 13u + (right < 0 ? right : 0), 0);
+                top_right = 1;
+            }
+            if (right > 15 && (int32_t)((uint32_t)node->x_end - other->x) >= 0) {
+                MENU_TILE(0x8fb0, 16, node->x_end + 13u, 0);
+                top_right = 1;
+            }
+            if (right < -15 && (int32_t)((uint32_t)other->x_end - node->x) >= 0)
+                MENU_TILE(0x9210, 16, node->x_end + 13u + right, 0);
+        }
+
+        if ((uint32_t)other->y - node->y == 1u) {
+            if (left >= -13 && left <= 13)
+                bottom_left = 1;
+            /* The game tests the upper right flag here. List order matters. */
+            if (right >= -15 && right <= 15 && !top_right)
+                bottom_right = 1;
+        }
+    }
+
+    mode = g_menuSpanRemapMode;
+    g_menuGlyphRemapUpper = mode;
+    g_menuGlyphRemapLower = mode;
+    if (!top_left)
+        MENU_TILE(0, 16, node->x - 3u, 0);
+    if (!bottom_left)
+        MENU_TILE(0x260, 16, node->x - 3u, 19);
+    if (!top_right)
+        MENU_TILE(0x130, 16, node->x_end + 13u, 0);
+    if (!bottom_right)
+        MENU_TILE(0x390, 16, node->x_end + 13u, 19);
 }
 
+#undef MENU_TILE
+#undef MENU_PIXEL
 
-/*
- * @original Menu_DrawGlyph (IGN_WIN.EXE @ 0x00401730, menu.c)
- * @fidelity EXACT
- */
-__declspec(naked)
+/* @original Menu_DrawGlyph (IGN_WIN.EXE @ 0x00401730, menu.c) */
 void Menu_DrawGlyph(const uint8_t *src, int32_t width, int32_t height, uint8_t *dst, int32_t dst_pitch)
 {
-    __asm {
-        mov edx, dword ptr [esp + 0xc]
-        sub esp, 4
-        dec edx
-        nop
-        mov ecx, dword ptr [esp + 0xc]
-        push ebx
-        mov eax, dword ptr [esp + 0xc]
-        push esi
-        push edi
-        mov ebx, dword ptr [g_menuGlyphRemapUpper]
-        imul edx, ecx
-        push ebp
-        add eax, edx
-        cmp ebx, 1
-        jne short glyph_upper_copy
-        mov ebp, 0xa
-        mov esi, dword ptr [esp + 0x24]
-        mov dword ptr [esp + 0x10], ebp
-glyph_upper_remap_row:
-        xor edi, edi
-        test ecx, ecx
-        jle short glyph_upper_remap_next_row
-glyph_upper_remap_pixel:
-        mov dl, byte ptr [edi + eax]
-        test dl, dl
-        je short glyph_upper_remap_next_pixel
-        xor ebx, ebx
-        mov bl, dl
-        mov dl, byte ptr g_menuCharRemapTable[ebx]
-        mov byte ptr [esi + edi], dl
-glyph_upper_remap_next_pixel:
-        inc edi
-        cmp edi, ecx
-        jl short glyph_upper_remap_pixel
-glyph_upper_remap_next_row:
-        mov edx, dword ptr [esp + 0x28]
-        sub eax, ecx
-        add esi, edx
-        dec ebp
-        jne short glyph_upper_remap_row
-        jmp short glyph_check_lower
-glyph_upper_copy:
-        mov edi, 0xa
-        mov esi, dword ptr [esp + 0x24]
-        mov dword ptr [esp + 0x10], edi
-glyph_upper_copy_row:
-        xor ebx, ebx
-        test ecx, ecx
-        jle short glyph_upper_copy_next_row
-glyph_upper_copy_pixel:
-        mov dl, byte ptr [ebx + eax]
-        test dl, dl
-        je short glyph_upper_copy_next_pixel
-        mov byte ptr [esi + ebx], dl
-glyph_upper_copy_next_pixel:
-        inc ebx
-        cmp ebx, ecx
-        jl short glyph_upper_copy_pixel
-glyph_upper_copy_next_row:
-        mov edx, dword ptr [esp + 0x28]
-        sub eax, ecx
-        add esi, edx
-        dec edi
-        jne short glyph_upper_copy_row
-glyph_check_lower:
-        mov edx, dword ptr [g_menuGlyphRemapLower]
-        cmp edx, 1
-        mov edx, dword ptr [esp + 0x10]
-        jne short glyph_lower_copy
-        cmp edx, 0x13
-        jge short glyph_return
-        mov ebp, 0x13
-        sub ebp, edx
-glyph_lower_remap_row:
-        xor edi, edi
-        test ecx, ecx
-        jle short glyph_lower_remap_next_row
-glyph_lower_remap_pixel:
-        mov dl, byte ptr [edi + eax]
-        test dl, dl
-        je short glyph_lower_remap_next_pixel
-        xor ebx, ebx
-        mov bl, dl
-        mov dl, byte ptr g_menuCharRemapTable[ebx]
-        mov byte ptr [esi + edi], dl
-glyph_lower_remap_next_pixel:
-        inc edi
-        cmp edi, ecx
-        jl short glyph_lower_remap_pixel
-glyph_lower_remap_next_row:
-        mov edx, dword ptr [esp + 0x28]
-        sub eax, ecx
-        add esi, edx
-        dec ebp
-        jne short glyph_lower_remap_row
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, 4
-        ret
-glyph_lower_copy:
-        cmp edx, 0x13
-        jge short glyph_return
-        mov edi, 0x13
-        sub edi, edx
-glyph_lower_copy_row:
-        xor ebx, ebx
-        test ecx, ecx
-        jle short glyph_lower_copy_next_row
-glyph_lower_copy_pixel:
-        mov dl, byte ptr [ebx + eax]
-        test dl, dl
-        je short glyph_lower_copy_next_pixel
-        mov byte ptr [esi + ebx], dl
-glyph_lower_copy_next_pixel:
-        inc ebx
-        cmp ebx, ecx
-        jl short glyph_lower_copy_pixel
-glyph_lower_copy_next_row:
-        mov edx, dword ptr [esp + 0x28]
-        sub eax, ecx
-        add esi, edx
-        dec edi
-        jne short glyph_lower_copy_row
-glyph_return:
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, 4
-        ret
+    uint32_t source = (uint32_t)(uintptr_t)src + ((uint32_t)height - 1u) * width;
+    uint32_t destination = (uint32_t)(uintptr_t)dst;
+    const volatile uint8_t *palette = g_menuCharRemapTable;
+    int32_t remap = g_menuGlyphRemapUpper;
+    int32_t y;
+
+    /* Height selects the first source row. Each tile draws ten rows then nine. */
+    for (y = 0; y < 19; ++y) {
+        const volatile uint8_t *row = (const volatile uint8_t *)(uintptr_t)source;
+        volatile uint8_t *out = (volatile uint8_t *)(uintptr_t)destination;
+        int32_t x;
+        if (y == 10)
+            remap = g_menuGlyphRemapLower;
+        for (x = 0; x < width; ++x) {
+            uint8_t color = row[x];
+            if (color)
+                out[x] = remap == 1 ? palette[color] : color;
+        }
+        source -= width;
+        destination += dst_pitch;
     }
 }
 

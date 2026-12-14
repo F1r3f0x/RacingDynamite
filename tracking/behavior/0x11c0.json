@@ -1,0 +1,41 @@
+{
+  "rva": 4544,
+  "symbol": "Menu_DrawBackgroundNode",
+  "owner": "decomp/src/menu.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "menu-node-v1",
+  "scope": "Fill the 24 interior spans and select border tiles through Menu_DrawBackground. Check call arguments, mode changes, ordered writes, thresholds, overlap and the order-sensitive upper-right test for lower neighbors.",
+  "assumptions": [
+    "Pinned VC4.2 x86 cdecl with 32-bit addresses, little-endian words and the direction flag clear.",
+    "Finite background lists, synthetic tile and remap data. The byte color argument excludes unused stack padding."
+  ],
+  "exclusions": [
+    "Private stack aliases, concurrent rendering, fault-time registers and exception recovery.",
+    "Asset loading, arbitrary malformed lists and end-to-end menu appearance."
+  ],
+  "fixtures": {
+    "tests/menu_node/run.py": "77c73e47cc0290189e92065fdad48ff92e3e922a9cb02b7a47c8c2e523fc2170",
+    "tests/menu_node/contract.py": "75ed17403e7bc71f31e4be1a3ba005d9349c415f435c69f91c30e732cc41016d",
+    "tests/menu_node/caller.c": "79e996195f503a7abb226de1dfc9098e52035b6c58516b441e6b0af62632bc0d",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
+  },
+  "review": {
+    "commit": "1a9d773caaf62b6a2007879d27ee42cca82a459b",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-menu-glyph/reviewed",
+    "result": "build/menu-node-contract/20b91bb9ebcd4ba789398b92d92b6407/result.json",
+    "result_sha256": "87555c2fc226f5413eb1cc8a988cfa6653085c5db8f72c674c5cfbf19b1ebd1c",
+    "owner_sha256": "1c2953a1e1344f4dab9d4d2bfe83280a54f56cbcf1e9c718f17e22985160d00c",
+    "link_report_sha256": "fe584d216005d286245d6f99de14d4311f5d0434292e6b44a3b794edcc829bfa",
+    "cases_sha256": "ae0a8406cff3187377256065332998617c1e5b5f1ba90111a8bf970ba6541121",
+    "cases": 57,
+    "mutation_detections": 3,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 42
+    }
+  }
+}
