@@ -1,0 +1,41 @@
+{
+  "rva": 423920,
+  "symbol": "Audio_UnlockDirectSoundBuffer",
+  "owner": "decomp/src/audio.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "audio-buffer-unlock-v1",
+  "scope": "Pass both locked spans to the selected receiver. Compare ignored errors, post-call tick arithmetic, signed wrap, changing size, partial faults and callback behavior including successive locks.",
+  "assumptions": [
+    "Pinned VC4.2 x86 cdecl with 32-bit addresses, little-endian words and the direction flag clear.",
+    "The game callback uses controlled stdcall DirectSound methods, an empty voice pool and writable split spans."
+  ],
+  "exclusions": [
+    "Nonterminating malformed sizes, arbitrary concurrent changes, exception resumption and fault-time registers.",
+    "Hardware timing, actual device recovery and audio fidelity."
+  ],
+  "fixtures": {
+    "tests/audio_buffer/run_unlock.py": "88e31ba3631e58125628bd618ee13503c3fc0a7256bd7d746aaa4d6189d3ed11",
+    "tests/audio_buffer/contract.py": "bbdf704a039bbaa95b0ab3ce754a697792165aba2830fed159a48173fd013304",
+    "tests/audio_buffer/caller.c": "619e500b42f6331d1245b93a2da498bcc1ca853ab439f46f5e3af6b5ff33ab6c",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
+  },
+  "review": {
+    "commit": "cccbeb9f078a2ed601e7cc5ba29c54f6a1def948",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-ds-buffers/reviewed",
+    "result": "build/audio-buffer-unlock-contract/dd0864e3fe26417bbce6df79ceddf213/result.json",
+    "result_sha256": "a23e06ae9ea07f6bc835c2453532bd311c63ea9ffc94a8b59e7e185edd33e2e1",
+    "owner_sha256": "a10b8a602c09263a9839c7f11c686c0be03b6951fb721a8764a2b67299c3d932",
+    "link_report_sha256": "c9e1fcd95b726efdd765697aef552d4d1e95c2dc65b47685a990ea2b1a32caee",
+    "cases_sha256": "76931c1f56b82290f14ccb314837b77da6152b7d4e70f44613a0d63a7fc8383f",
+    "cases": 32,
+    "mutation_detections": 27,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 45
+    }
+  }
+}

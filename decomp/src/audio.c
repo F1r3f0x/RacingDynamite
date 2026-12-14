@@ -1690,79 +1690,125 @@ int32_t Audio_ReclaimFinishedVoices(SoundVoicePool *pool) {
     return 1;
 }
 
-static __inline void Audio_QueryLockCursors(AudioDSBuffer **slot)
+/* @original Audio_LockDirectSoundBuffer (IGN_WIN.EXE @ 0x00467510, audio.c) */
+SoundLockInfo *Audio_LockDirectSoundBuffer(void)
 {
-    if (g_dsIsPlaying == 0) {
-        (*slot)->lpVtbl->Play(*slot, 0U, 0U, 1U);
+    AudioDSBuffer *volatile *slot;
+    AudioDSBuffer *buffer;
+    volatile int32_t *write = &g_dsWriteCursor;
+    volatile int32_t *target = &g_dsTargetCursor;
+    volatile int32_t *next = &g_dsNextWriteOffset;
+    volatile int32_t *size = &g_dsBufferByteSize;
+    volatile SoundLockInfo *info = &g_dsLockInfo;
+    int32_t end, error;
+    volatile int32_t start, capacity;
+    volatile int32_t offset;
+    volatile uint32_t bytes;
+    uint32_t alignment, first_bytes;
+    void *volatile first;
+    void *second;
+
+    if (g_dsInitialized != 1)
+        return NULL;
+    /* Select a slot once. A device call can replace the object in it. */
+    slot = g_dsUsePrimaryOnly == 1 ? &g_dsPrimaryBuffer : &g_dsSecondaryBuffer;
+    if (!g_dsIsPlaying) {
+        buffer = *slot;
+        buffer->lpVtbl->Play(buffer, 0, 0, 1);
         g_dsIsPlaying = 1;
     }
-    (*slot)->lpVtbl->GetCurrentPosition(*slot, (uint32_t *)&g_dsPlayCursor, (uint32_t *)&g_dsWriteCursor);
-}
+    buffer = *slot;
+    buffer->lpVtbl->GetCurrentPosition(buffer, (uint32_t *)&g_dsPlayCursor,
+                                       (uint32_t *)&g_dsWriteCursor);
 
-/* Both inlined paths read their own buffer slot after the cursor query. */
-enum { AUDIO_DS_LOCK_METHOD = offsetof(AudioDSBufferVtbl, Lock) };
+    /* Discard the device's write cursor and protect one tick ahead of play. */
+    start = *(volatile int32_t *)&g_dsPlayCursor;
+    capacity = *size;
+    start = (int32_t)((uint32_t)start + *(volatile uint32_t *)&g_dsLeadBytes);
+    *write = start;
+    if (start >= capacity)
+        *write = (int32_t)((uint32_t)*write - (uint32_t)capacity);
+    bytes = *(volatile int32_t *)&g_dsSamplesPerTick;
+    start = *write;
+    bytes *= *(volatile uint32_t *)&g_dsBlockAlign;
+    end = (int32_t)((uint32_t)start + bytes);
+    *target = end;
+    if (end >= *size) {
+        capacity = *size;
+        *target = (int32_t)((uint32_t)*target - (uint32_t)capacity);
+        end = *target;
+        if (*next < end)
+            return NULL;
+        offset = *next;
+        if (*write <= offset)
+            return NULL;
+    } else {
+        end = *target;
+        if (*next < end) {
+            offset = *next;
+            if (*write <= offset)
+                return NULL;
+        }
+    }
 
-#define AUDIO_DS_BUFFER_LOST 0x88780096U
-
-#define AUDIO_LOCK_FUNCTION Audio_LockPrimarySlot
-#define AUDIO_LOCK_BUFFER g_dsPrimaryBuffer
-#include "audio_lock_slot.h"
-#undef AUDIO_LOCK_BUFFER
-#undef AUDIO_LOCK_FUNCTION
-
-#define AUDIO_LOCK_FUNCTION Audio_LockSecondarySlot
-#define AUDIO_LOCK_BUFFER g_dsSecondaryBuffer
-#include "audio_lock_slot.h"
-#undef AUDIO_LOCK_BUFFER
-#undef AUDIO_LOCK_FUNCTION
-
-/*
- * @original Audio_LockDirectSoundBuffer (IGN_WIN.EXE @ 0x00467510, audio.c)
- * @fidelity EXACT
- */
-SoundLockInfo *Audio_LockDirectSoundBuffer(void) {
-    if (g_dsInitialized != 1) {
+    offset = *next;
+    buffer = *slot;
+    error = buffer->lpVtbl->Lock(buffer, offset, bytes, &g_dsLockPtr1, &g_dsLockBytes1,
+                                 &g_dsLockPtr2, &g_dsLockBytes2, 0);
+    *(volatile int32_t *)&g_dsLastError = error;
+    if ((uint32_t)error == 0x88780096u) {
+        buffer = *slot;
+        buffer->lpVtbl->Restore(buffer);
+        buffer = *slot;
+        buffer->lpVtbl->Play(buffer, 0, 0, 1);
         return NULL;
     }
-    if (g_dsUsePrimaryOnly == 1) {
-        return Audio_LockPrimarySlot();
-    }
-    return Audio_LockSecondarySlot();
+    if (*(volatile int32_t *)&g_dsLastError)
+        return NULL;
+
+    first = *(void *volatile *)&g_dsLockPtr1;
+    second = *(void *volatile *)&g_dsLockPtr2;
+    info->ptr1 = first;
+    first_bytes = *(volatile uint32_t *)&g_dsLockBytes1;
+    info->ptr2 = second;
+    alignment = *(volatile int32_t *)&g_dsBlockAlign;
+    info->samples1 = first_bytes / alignment;
+    info->samples2 = *(volatile uint32_t *)&g_dsLockBytes2 / alignment;
+    return &g_dsLockInfo;
 }
 
-static __inline int32_t Audio_UnlockBufferSlot(AudioDSBuffer **slot)
+/* @original Audio_UnlockDirectSoundBuffer (IGN_WIN.EXE @ 0x004677F0, audio.c) */
+int32_t Audio_UnlockDirectSoundBuffer(void)
 {
-    (*slot)->lpVtbl->Unlock(*slot, g_dsLockPtr1, g_dsLockBytes1, g_dsLockPtr2, g_dsLockBytes2);
-    (*(volatile int32_t *)&g_dsNextWriteOffset) += g_dsSamplesPerTick * g_dsBlockAlign;
-    /* The guard reads offset before size. Each iteration reloads the size
-     * for subtraction and reuses it for the signed comparison. See
-     * docs/ghidra/windows_audio_directsound_and_lifecycle.md. */
-    __asm {
-        mov ecx, g_dsNextWriteOffset
-        cmp g_dsBufferByteSize, ecx
-        jg cursor_ready
-    wrap_cursor:
-        mov eax, g_dsBufferByteSize
-        sub g_dsNextWriteOffset, eax
-        cmp eax, g_dsNextWriteOffset
-        jle wrap_cursor
-    cursor_ready:
+    volatile int32_t *next = &g_dsNextWriteOffset;
+    volatile int32_t *size = &g_dsBufferByteSize;
+    uint32_t first_bytes, second_bytes, advance;
+    void *first, *second;
+    volatile int32_t offset;
+    int32_t capacity;
+    AudioDSBuffer *buffer;
+
+    if (g_dsInitialized != 1)
+        return 0;
+    second_bytes = *(volatile uint32_t *)&g_dsLockBytes2;
+    second = *(void *volatile *)&g_dsLockPtr2;
+    first_bytes = *(volatile uint32_t *)&g_dsLockBytes1;
+    first = *(void *volatile *)&g_dsLockPtr1;
+    buffer = *(volatile int32_t *)&g_dsUsePrimaryOnly == 1 ? g_dsPrimaryBuffer : g_dsSecondaryBuffer;
+    buffer->lpVtbl->Unlock(buffer, first, first_bytes, second, second_bytes);
+
+    /* Ignore the result. Advance using the tick size after the callback. */
+    advance = *(volatile int32_t *)&g_dsSamplesPerTick;
+    advance *= (uint32_t)g_dsBlockAlign;
+    *next = (int32_t)((uint32_t)*next + advance);
+    offset = *next;
+    if (offset >= *size) {
+        do {
+            capacity = *size;
+            *next = (int32_t)((uint32_t)*next - (uint32_t)capacity);
+        } while (*next >= capacity);
     }
     return 0;
-}
-
-/*
- * @original Audio_UnlockDirectSoundBuffer (IGN_WIN.EXE @ 0x004677F0, audio.c)
- * @fidelity EXACT
- */
-int32_t Audio_UnlockDirectSoundBuffer(void) {
-    if (g_dsInitialized != 1) {
-        return 0;
-    }
-    if (g_dsUsePrimaryOnly == 1) {
-        return Audio_UnlockBufferSlot(&g_dsPrimaryBuffer);
-    }
-    return Audio_UnlockBufferSlot(&g_dsSecondaryBuffer);
 }
 
 /*
