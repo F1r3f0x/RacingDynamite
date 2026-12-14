@@ -14,8 +14,20 @@ shared prefix.
 disc=../instaladores/extraido-linux/data/game.gog
 python ../run-build-scratch.py --private-wine -- uv run --frozen python tools/port_smoke.py --disc "$disc" --original --through menu
 python ../run-build-scratch.py --private-wine -- uv run --frozen python tools/port_smoke.py --disc "$disc" --through menu
+python ../run-build-scratch.py --private-wine -- uv run --frozen python tools/port_smoke.py --disc "$disc" --original --through race --start-race
+python ../run-build-scratch.py --private-wine -- uv run --frozen python tools/port_smoke.py --disc "$disc" --through race --start-race
+python ../run-build-scratch.py --private-wine -- uv run --frozen python tools/port_smoke.py --disc "$disc" --through return --start-race
 python ../run-build-scratch.py --private-wine -- uv run --frozen python tools/port_smoke.py --disc "$disc" --through finish --seconds 1200
 ```
+
+For a repeatable race start, `--start-race` uses xdotool to press Return on
+the private Xwayland server while the menu is active. It stops at menu exit
+or after eight attempts. With `--through return` it also exercises the
+English pause and quit menu while the race is active. This does not count
+as completing a race. The runner keeps the input trace and the game's
+`Default.fil` log. Vehicle `SOUND/ENGINE.INF` files are binary engine curves
+required by [race sound initialization](../decomp/src/race_sound_init.c).
+Only the disc autorun instruction file is excluded among the INF files.
 
 Start with the reference and repeat the same scenario on the qualified
 build. Choose the same track, vehicle and race type on each run. Use a

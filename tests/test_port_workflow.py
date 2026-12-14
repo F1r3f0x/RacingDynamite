@@ -15,7 +15,7 @@ from matching_build import compile_logged
 from port_behavior import sha, verify_behavioral_proofs
 from port_check import ci_base, preserve
 from port_evidence import read_receipt, storage, verify_artifacts
-from port_smoke import evaluate
+from port_smoke import DISC_SHA256, evaluate, install, quit_race, select_defaults
 
 
 class PreservationTests(unittest.TestCase):
@@ -112,6 +112,55 @@ class ProofTests(unittest.TestCase):
 
 
 class GameplayTests(unittest.TestCase):
+    def test_vehicle_sound_data_survives_installation(self):
+        class Disc:
+            sha256 = DISC_SHA256
+            root = 'data'
+            def children(self, entry):
+                item = dict(directory=False, lba=10, size=6)
+                if entry == self.root:
+                    return {'SOUND': dict(directory=True), 'AUTORUN.INF': item, 'SETUP.EXE': item}
+                return {'ENGINE.INF': item}
+
+            def read(self, offset, size):
+                return b'curves'
+
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp)/'game'
+            install(Disc(), path)
+            self.assertEqual((path/'SOUND/ENGINE.INF').read_bytes(), b'curves')
+            self.assertFalse((path/'SETUP.EXE').exists())
+            self.assertFalse((path/'AUTORUN.INF').exists())
+
+    def test_default_keys_stop_at_load(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            trace = Path(tmp)/'trace'
+            trace.write_text('sample 80 1 1 0 1 0 0 0 0 8\n')
+            def key(*args, **kwargs):
+                trace.write_text('sample 1800 1 1 0 0 2 0 0 6 1700\n')
+            with patch('port_smoke.subprocess.run', side_effect=key) as run, \
+                    patch('port_smoke.time.sleep'), \
+                    patch('port_smoke.time.monotonic', side_effect=range(20)), \
+                    patch('port_smoke.subprocess.Popen') as process:
+                process.poll.return_value = None
+                select_defaults(process, trace, Path(tmp)/'keys', {'DISPLAY': ':fixture'})
+                run.assert_called_once()
+                self.assertEqual(run.call_args.kwargs['env']['DISPLAY'], ':fixture')
+
+    def test_pause_keys_require_an_active_non_demo_race(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            trace, log = Path(tmp)/'trace', Path(tmp)/'log'
+            with patch('port_smoke.subprocess.run') as run, patch('port_smoke.time.sleep'), \
+                    patch('port_smoke.subprocess.Popen') as process:
+                process.poll.return_value = None
+                trace.write_text('sample 160 1 1 0 0 0 1 1 5 16\n')
+                quit_race(process, trace, log, {})
+                run.assert_not_called()
+                trace.write_text('sample 160 1 1 0 0 0 1 0 5 16\n')
+                quit_race(process, trace, log, {})
+                self.assertEqual([call.args[0][2] for call in run.call_args_list],
+                                 ['Escape', 'Down', 'Down', 'Return', 'y'])
+
     def test_no_credit_for_early_clean_exit_or_stalled_window(self):
         self.assertFalse(evaluate(['sample 100 1 1 0 1 0 0 0 0 5', 'exit 110 0'])[0])
         self.assertFalse(evaluate(['sample 40 0 1 0 1 0 0 0 0 1', 'sample 90 0 1 0 1 0 0 0 0 2',

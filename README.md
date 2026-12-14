@@ -37,5 +37,6 @@ and `python tools/port_evidence.py` integrity and storage report.
 
 [Windows gameplay smoke tests](docs/game_smoke.md) exercise the original and
 qualified game in a private Wine session. They record startup, menu, loading,
-non-demo race and return transitions separately. A complete race requires
-observing the graphics, sound, finish and results.
+non-demo race and return transitions separately. Use `--through race --start-race` to
+exercise the default selections on an isolated Xwayland display. A complete
+race requires observing the graphics, sound, finish and results.

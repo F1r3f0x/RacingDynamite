@@ -8,6 +8,7 @@ from pathlib import Path
 import shutil
 import subprocess
 import sys
+import time
 import uuid
 
 from port_behavior import sha
@@ -76,7 +77,8 @@ def install(disc, directory):
             if item['directory']:
                 if name != 'DIRECTX':
                     copy_children(item, dest/name)
-            elif part.suffix not in ('.EXE', '.DLL', '.BAT', '.INF'):
+            elif part.suffix not in ('.EXE', '.DLL', '.BAT') and name != 'AUTORUN.INF':
+                # The game reads CARS/*/SOUND/ENGINE.INF as binary curve data.
                 (dest/name).write_bytes(disc.read(item['lba'] * 2048, item['size']))
     copy_children(disc.root, directory)
 
@@ -120,7 +122,53 @@ def display(out, backend):
                         process.wait()
 
 
-def observe(out, game, addresses, seconds, trace_display, backend, screen):
+def select_defaults(process, trace, log, env):
+    """Choose the default race on the test-only X server. Stop at menu exit."""
+    start = time.monotonic()
+    next_press = None
+    presses = 0
+    with log.open('w') as stream:
+        while process.poll() is None and time.monotonic() - start < 30 and presses < 8:
+            time.sleep(0.1)
+            if not trace.exists():
+                continue
+            lines = trace.read_text().splitlines()
+            if not lines or len(lines[-1].split()) != 11:
+                continue
+            latest = lines[-1].split()
+            if latest[2:8] != ['1', '1', '0', '1', '0', '0']:
+                if presses:
+                    return
+                continue
+            now = time.monotonic()
+            if next_press is None:
+                next_press = now + 1.5
+            if now >= next_press:
+                print(lines[-1], 'Return', file=stream, flush=True)
+                subprocess.run(['xdotool', 'keydown', 'Return', 'sleep', '0.16', 'keyup', 'Return'],
+                               env=env, timeout=3, check=True)
+                presses += 1
+                next_press = now + 1.8
+
+
+def quit_race(process, trace, log, env):
+    """Exercise the English pause/quit path only while the test race is active."""
+    time.sleep(6)
+    with log.open('a') as stream:
+        for key in ('Escape', 'Down', 'Down', 'Return', 'y'):
+            if process.poll() is not None or not trace.is_file():
+                return
+            lines = trace.read_text().splitlines()
+            if not lines or lines[-1].split()[7:9] != ['1', '0']:
+                return
+            print(lines[-1], key, file=stream, flush=True)
+            subprocess.run(['xdotool', 'keydown', key, 'sleep', '0.16', 'keyup', key],
+                           env=env, timeout=3, check=True)
+            time.sleep(0.7)
+
+
+def observe(out, game, addresses, args, screen):
+    seconds, backend = args.seconds, args.display
     from build_link_host import verified_host
     from lisa_port_contract import compiler_environment
     from matching_build import toolchain, windows_path
@@ -148,11 +196,29 @@ def observe(out, game, addresses, seconds, trace_display, backend, screen):
                  '/d', data, '/f'], value+'.log')
         # Let the bootstrap desktop exit before launching the configured desktop.
         run(['wineserver', '-w'], 'desktop-wait.log', timeout=45)
-    env['WINEDEBUG'] = '-all,err+all,+ddraw' if trace_display else '-all,err+all'
+    env['WINEDEBUG'] = '-all,err+all,+ddraw' if args.trace_display else '-all,err+all'
     try:
-        run(['wine', str(out/'observer.exe'), str(seconds),
-             *(f'{address:x}' for address in addresses.values())], 'game.log', game, seconds+60)
+        command = ['wine', str(out/'observer.exe'), str(seconds),
+                   *(f'{address:x}' for address in addresses.values())]
+        with (out/'game.log').open('wb') as log, subprocess.Popen(
+                command, cwd=game, env=env, stdout=log, stderr=subprocess.STDOUT) as process:
+            try:
+                if args.start_race:
+                    if backend != 'xwayland' or screen == os.environ.get('DISPLAY'):
+                        raise ValueError('Test inputs require a separate Xwayland display')
+                    select_defaults(process, game/'states.txt', out/'inputs.log', env)
+                    if args.through == 'return':
+                        quit_race(process, game/'states.txt', out/'inputs.log', env)
+                if process.wait(timeout=seconds+60):
+                    raise subprocess.CalledProcessError(process.returncode, command)
+            finally:
+                if process.poll() is None:
+                    process.kill()
+                    process.wait()
     finally:
+        for log in game.glob('*'):
+            if log.name.lower() == 'default.fil':
+                shutil.copyfile(log, out/'Default.fil')
         if (game/'states.txt').exists():
             shutil.copyfile(game/'states.txt', out/'states.txt')
 
@@ -166,7 +232,12 @@ def main():
     cli.add_argument('--trace-display', action='store_true', help='Retain Wine DirectDraw trace for a short startup diagnostic')
     cli.add_argument('--display', choices=('wine', 'xwayland'),
                      default='xwayland' if os.environ.get('WAYLAND_DISPLAY') else 'wine')
+    cli.add_argument('--start-race', action='store_true',
+                     help='Drive the default menus on a nested Xwayland display with xdotool')
     args = cli.parse_args()
+    if args.start_race and (args.display != 'xwayland' or not shutil.which('xdotool')
+                            or args.through not in ('load', 'race', 'return')):
+        cli.error('--start-race requires --through load, race or return, nested Xwayland and xdotool')
     if args.trace_display and args.seconds > 30:
         cli.error('Verbose display diagnostics require a run of 30 seconds or less')
     scratch = Path(os.environ.get('RACING_BUILD_SCRATCH', '')).resolve()
@@ -197,7 +268,8 @@ def main():
     out.mkdir(parents=True)
     print('Gameplay report directory', out, flush=True)
     game = scratch/'game'
-    report = dict(tree=tree, display=args.display, original=args.original, image_sha256=sha(image), disc_sha256=disc.sha256,
+    report = dict(tree=tree, display=args.display, original=args.original, start_race=args.start_race,
+                  image_sha256=sha(image), disc_sha256=disc.sha256,
                   observer_sha256=sha(ROOT/'tests/game_smoke/observer.c'), addresses=addresses,
                   seconds=args.seconds, through=args.through, trace_display=args.trace_display,
                   wine=subprocess.check_output(['wine', '--version'], text=True).strip(),
@@ -208,7 +280,7 @@ def main():
         if sha(game/'IGN_WIN.EXE') != report['image_sha256']:
             raise ValueError('Game image changed during staging')
         with display(out, args.display) as screen:
-            observe(out, game, addresses, args.seconds, args.trace_display, args.display, screen)
+            observe(out, game, addresses, args, screen)
         trace = out/'states.txt'
         reached, termination, normal = evaluate(trace.read_text().splitlines())
         report.update(reached_ms=reached, termination=termination, trace_sha256=sha(trace))
