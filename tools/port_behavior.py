@@ -30,6 +30,18 @@ class Contract:
 
 # A review selects a known contract. Only the registry supplies executable paths.
 CONTRACTS = {
+    'race-load-stage3-v1': Contract(
+        0x18C40, '_Race_LoadStage3', 'tests/race_phase/run_stage.py',
+        ('tests/race_phase/stage_cases.py', 'tests/race_phase/stage.c',
+         'tests/table_init/contract.py',
+         'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/race-load-stage3-contract'), 41),
+    'race-state-reset-v1': Contract(
+        0x1FE60, '_sub_0041FE60', 'tests/race_phase/run_reset.py',
+        ('tests/race_phase/reset_cases.py', 'tests/race_phase/reset.c',
+         'tests/table_init/contract.py',
+         'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/race-state-reset-contract'), 41),
     'race-surface-grid-v1': Contract(
         0x12670, '_Menu_LoadSpatialGrid', 'tests/pos_cycle/run_grid.py',
         ('tests/pos_cycle/surface_grid.py', 'tests/pos_cycle/grid.c',

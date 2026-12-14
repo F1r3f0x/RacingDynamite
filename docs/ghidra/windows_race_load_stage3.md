@@ -3,6 +3,33 @@
 Target: `Ignition/Ignition/IGN_WIN.EXE`
 Preferred base VA: `0x00400000`
 
+## Final loading phase in C
+
+[Race_LoadStage3](../../decomp/src/race.c) prepares the cyclic scenery
+before loading the spline. It clears 44 control words after the 75 percent
+update. The [state reset](windows_race_setup_native_matching.md#race-reset-in-c)
+runs between 81 and 84 percent. The surface grid uses the same 52-byte path
+buffer passed to the formatter, with the spatial object base read **after**
+formatting. A grid error return still leads to 100 percent and screen setup.
+The game publishes the notification pointer and adds 600 to the byte count
+even when the allocator returns null, then calls the fatal handler.
+
+Multiplayer mode 2 selects phase 4 and clears both halves of the second
+timer. All other tested modes select phase 2 and clear 23 model slots.
+The loader reads the phase again before resetting four network fields.
+Only phase 4 probes for CD media. The flag must equal one to initialize
+the tracks and request playback, using the track number after initialization.
+The loader discards the returned delta before resetting racer timing.
+
+[The comparison](../../tests/race_phase/stage_cases.py) checks progress,
+calls, arguments, shared reads and writes and x87 stack balance with controlled
+callees. Its fatal handler can return. The [native dispatcher fixture](../../tests/race_phase/stage.c)
+checks prepared keyframes and the spline order at a deliberate missing-racer
+read. It stops there. The tests do not establish CD playback quality, actual
+out-of-memory cleanup or the result of overflowing the path buffer.
+The disassembly and earlier reconstruction work below describe the original
+and the historical matching process.
+
 ## 1. Binary Provenance & Extents
 
 The authentic standard Windows release PE executable contains the Stage 3 race subsystem initialization routine in `.text`:
@@ -213,7 +240,7 @@ void Race_LoadStage3(void) {
 - Differential emulation against authentic `IGN_WIN.EXE` in `tools/verify_race.py` across 50 trials.
 - Validates the complete 24-call sequence, memory clearing loop, string formatting of SRF paths, memory allocation & fatal out-of-memory error paths, conditional branch execution based on `g_MultiplayerMode` and `g_cdAudioMediaPresent`, and preservation of non-volatile caller registers (`EBX`, `ESI`, `EDI`, `EBP`).
 
-## 5. Complete byte-matching reconstruction
+## 5. Historical byte-matching reconstruction
 
 This section supersedes the historical C sketch and behavioral receipts above.
 The retired emulation tool and its old receipts are not current verification.

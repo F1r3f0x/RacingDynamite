@@ -42,7 +42,32 @@ enters through scenery setup and checks all 18 type-2 objects, including
 the mesh pointers, positions and grid chain. It does not exercise playback,
 weather animation, asynchronous changes or real memory exhaustion.
 
-## Native schedules and preserved behavior
+## Race reset in C
+
+[The reset](../../decomp/src/race_state_reset.c) writes the low half of the
+race timer early and completes the value −1.0 after resetting the music
+volume. Saved positions are cleared only for mode zero and saved word
+`+0xf3` equal to zero. The original trusts a positive racer count. With nine
+racers it clears a ninth word beyond the eight known entries. Two other
+player arrays always get eight zeroes each.
+
+Mode 2 requests 302,400 bytes for the recording buffer. It rereads the
+published pointer between reading and updating the byte count, then checks
+that pointer for failure. A fresh mode read selects the mode 3 position
+of racer count minus one, including wraparound at zero. HUD timers are set
+to 100 in pairs ten words apart. Joystick zero is always enabled after a
+successful reset. Joystick one is enabled only when both player device
+codes are 1 or 3. A different first code skips the second player read.
+
+[The comparison](../../tests/race_phase/reset_cases.py) observes individual
+word accesses, count boundaries, changed state during allocation, a returning
+fatal handler and missing player data through the first fault. The
+[native fixture](../../tests/race_phase/reset.c) uses the real pool and tests
+three modes. It checks the linked stage-three call and invokes the reset
+directly. The tests assume forward string operations and do not establish
+safe bounds for corrupt counts or exercise physical joystick input.
+
+## Historical native schedules and preserved behavior
 
 Reset retains all original partial/interleaved DWORD writes, including the delayed
 high word of the timer and interleaved zero halves of independent doubles. Its

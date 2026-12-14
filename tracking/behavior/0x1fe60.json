@@ -1,0 +1,40 @@
+{
+  "rva": 130656,
+  "symbol": "sub_0041FE60",
+  "owner": "decomp/src/race_state_reset.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "race-state-reset-v1",
+  "scope": "Compare shared word order including split doubles, unchecked counts through nine, saved position clears, live track and mode reads, pointer reload and allocation charge, wrapped elimination positions, HUD pairs and both device selectors. Force joystick one off. The native fixture checks the linked stage call and invokes the helper directly for modes 2, 3 and 0 with the real pool. A separate six-car Canada race exercised the full parent. Both games had the same joystick flags (1,0), count six, cleared player arrays and all 20 timers at 101 on the first in-race sample.",
+  "assumptions": [
+    "Pinned VC4.2 x86 cdecl with 32-bit little-endian pointers and clear direction flag.",
+    "Little-endian split words on VC4.2. Emulated allocation and fatal calls may change mode or return. Missing player reads are observed to the first fault. The ninth slot probe uses mapped adjacent storage."
+  ],
+  "exclusions": [
+    "Arbitrary out-of-bounds counts, hardware polling, concurrent writes, exception recovery and true allocator exhaustion."
+  ],
+  "fixtures": {
+    "tests/race_phase/run_reset.py": "60da578e153debf1fd4f7caa3744e7b2ddf1e1fb69eb71de9c8e770b4ced0220",
+    "tests/race_phase/reset_cases.py": "30cfeb4cea4f56b40a024cade86bc65aad1ae0efe9e1f6a41f03639aa31da6ab",
+    "tests/race_phase/reset.c": "b2db536f951ffbc8cfa48b0044eb8339be00bcbbfe14f140341dd0eb25ef50c1",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
+  },
+  "review": {
+    "commit": "e467e52bc4fa174d3657a58d66b4209e8afa4054",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-race-final-phase/reviewed",
+    "result": "build/race-state-reset-contract/d5d34db6a3e94a24910b471ef822d917/result.json",
+    "result_sha256": "c2abe664130c46c5aed97e4d15b3d8b5f1dcf2a1f332ebc013d270536db0be9c",
+    "owner_sha256": "419606cee7fe2bab44449988a83327ca6d49586488afa0f85fd8496a8d1bc739",
+    "link_report_sha256": "ff894e856bedad0287cf4e767f33103534dd7fc7d16300659b0c99e14c59f1bf",
+    "cases_sha256": "0c296beaaf547268ae7e11b5c2efde452bb6a6fa357cdde4386e9b9925e035d1",
+    "cases": 68,
+    "mutation_detections": 41,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 41
+    }
+  }
+}

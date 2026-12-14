@@ -44,153 +44,116 @@ extern volatile uint32_t g_resetTurbo5DB038; /* VA 0x005DB038. */
 extern volatile uint32_t g_resetHudTimers6192A0[20]; /* VA 0x006192A0. */
 
 
-/* @original sub_0041FE60 (IGN_WIN.EXE @ 0x0041FE60, original source unknown)
- * @fidelity EXACT
- * Native ordered schedule; see windows_race_setup_native_matching.md.
- */
-__declspec(naked)
+/* Several shared doubles are cleared one word at a time, interleaved
+ * with other state. The race timer becomes -1.0 only at the last store. */
+#define RESET_HALF(field, index) (((volatile uint32_t *)&(field))[index])
+#define RESET_RACER_COUNT (*(volatile int32_t *)&g_NumRacers)
+
+/* @original sub_0041FE60 (IGN_WIN.EXE @ 0x0041FE60) */
 void sub_0041FE60(void)
 {
-    __asm {
-        push ebx
-        xor eax, eax
-        push esi
-        mov dword ptr [g_variable553280], eax
-        push edi
-        mov dword ptr [g_variable553070], eax
-        mov ecx, 0xffffffff
-        mov dword ptr [g_PlayerCarChoice], eax
-        mov dword ptr [g_raceTrialLimitFlag563C60], eax
-        mov dword ptr [g_RaceTimer], eax
-        mov dword ptr [g_resetShake527F40], ecx
-        mov dword ptr [g_resetShake527F40 + 0x4], ecx
-        mov edx, dword ptr [g_CurrentTrackIndex]
-        mov dword ptr [g_raceOrderingElapsedTime5285D8], eax
-        mov dword ptr [g_raceOrderingElapsedTime5285D8 + 0x4], eax
-        mov dword ptr [g_resetTrack619310], edx
-        mov dword ptr [g_resetBeep563C38], eax
-        mov dword ptr [g_resetWord5285D0], eax
-        mov dword ptr [g_resetWords54F948], eax
-        mov dword ptr [g_subTickAccumulator54F9A0], eax
-        mov dword ptr [g_resetWords54F948 + 0x4], eax
-        mov dword ptr [g_subTickAccumulator54F9A0 + 0x4], eax
-        mov dword ptr [g_resetWord5DB03C], eax
-        mov dword ptr [g_leaderVehicle4949A4], eax
-        mov dword ptr [g_raceOrderingResetState5530E0], eax
-        mov dword ptr [g_racePaused], eax
-        mov dword ptr [g_pauseMenuSelection], eax
-        mov dword ptr [g_SplitScreenMode], eax
-        mov dword ptr [g_resetHudPhase552F68], eax
-        mov dword ptr [g_gameNetworkEventCode], eax
-        mov dword ptr [g_resetHudPhase552F68 + 0x4], eax
-        mov dword ptr [g_resetWord563CE0], eax
-        mov dword ptr [g_resetWord5531B8], eax
-        mov dword ptr [g_resetWord54F988], eax
-        mov dword ptr [g_TimeTrialActive], eax
-        mov dword ptr [g_IsAttractDemoMode], eax
-        mov dword ptr [g_resetWord525E2C], eax
-        mov dword ptr [g_ConfirmationPromptType], eax
-        mov dword ptr [g_resetFinish5531C0], eax
-        mov dword ptr [g_resetFinish5531C0 + 0x4], eax
-        mov dword ptr [g_cameraTickAccumulator563BD0], eax
-        mov dword ptr [g_cameraTickTimeElapsed563D48], eax
-        mov dword ptr [g_cameraTickAccumulator563BD0 + 0x4], eax
-        mov dword ptr [g_cameraTickTimeElapsed563D48 + 0x4], eax
-        mov dword ptr [g_variable5532C8], eax
-        mov dword ptr [g_resetWord563C64], ecx
-        mov dword ptr [g_resetMusicVolume552F4C], 0x64
-        mov dword ptr [g_RaceTimer + 0x4], 0xbff00000
-        mov dword ptr [g_resetWord54F978], 1
-        cmp dword ptr [g_gameMode527F6C], eax
-        jne short reset_clear_players
-        mov ecx, dword ptr [g_gameSavedSettings + 0xf3]
-        cmp ecx, eax
-        jne short reset_clear_players
-        mov ecx, dword ptr [g_NumRacers]
-        cmp ecx, eax
-        jle short reset_clear_players
-        mov edi, offset g_resetSavedPositions563D00
-        rep stosd
-reset_clear_players:
-        mov edi, offset g_gamePlayerQuitFlags
-        xor eax, eax
-        mov ecx, 8
-        rep stosd
-        mov edi, offset g_resetPlayerWords553010
-        mov ecx, 8
-        rep stosd
-        xor esi, esi
-        mov eax, dword ptr [g_NumRacers]
-        mov ecx, dword ptr [g_gameMode527F6C]
-        mov dword ptr [g_resetWord563D44], esi
-        mov dword ptr [g_resetEliminationCount527F24], eax
-        cmp ecx, 2
-        jne short reset_finish_mode
-        push 0x49d40
-        mov eax, dword ptr [g_variable55307C]
-        push eax
-        mov dword ptr [g_variable5530B8], esi
-        mov dword ptr [g_raceOrderingTrackIndex552F54], esi
-        call Mem_Calloc
-        add esp, 8
-        mov dword ptr [g_pRaceOrderingTrackRecords563D7C], eax
-        mov eax, dword ptr [g_variable494980]
-        mov ecx, dword ptr [g_pRaceOrderingTrackRecords563D7C]
-        add eax, 0x49d40
-        cmp ecx, esi
-        mov dword ptr [g_variable494980], eax
-        jne short reset_finish_mode
-        call Mem_FatalOutOfMemory
-reset_finish_mode:
-        mov eax, dword ptr [g_gameMode527F6C]
-        cmp eax, 3
-        je short reset_elimination
-        xor eax, eax
-        mov dword ptr [g_resetRacePosition54F9D0], eax
-        mov dword ptr [g_resetTurbo5DB038], eax
-        jmp short reset_hud_timers
-reset_elimination:
-        mov dword ptr [g_resetTurbo5DB038], 0
-        mov eax, dword ptr [g_NumRacers]
-        dec eax
-        mov dword ptr [g_resetRacePosition54F9D0], eax
-reset_hud_timers:
-        mov eax, offset g_resetHudTimers6192A0
-        mov ecx, 0x64
-reset_timer_pair:
-        mov dword ptr [eax], ecx
-        add eax, 4
-        cmp eax, offset g_resetHudTimers6192A0 + 0x28
-        nop
-        mov dword ptr [eax + 0x24], ecx
-        jb short reset_timer_pair
-        mov eax, dword ptr [g_pGamePlayers]
-        mov eax, dword ptr [eax + 8]
-        cmp eax, 1
-        je short reset_second_device
-        cmp eax, 3
-        jne short reset_one_joystick
-reset_second_device:
-        mov eax, dword ptr [g_pGamePlayers]
-        mov eax, dword ptr [eax + 0x54]
-        cmp eax, 1
-        je short reset_two_joysticks
-        cmp eax, 3
-        je short reset_two_joysticks
-reset_one_joystick:
-        mov dword ptr [g_joystickDevices + 0x4], 1
-        mov dword ptr [g_joystickDevices + 0x48], 0
-        pop edi
-        pop esi
-        pop ebx
-        ret
-reset_two_joysticks:
-        mov eax, 1
-        pop edi
-        pop esi
-        mov dword ptr [g_joystickDevices + 0x4], eax
-        pop ebx
-        mov dword ptr [g_joystickDevices + 0x48], eax
-        ret
+    enum { RECORD_BYTES = 0x49d40 };
+    volatile int32_t track, racers, mode, pool;
+    int32_t device, second_enabled;
+    volatile uint32_t charge;
+    uint8_t *volatile records;
+    int i;
+
+    g_variable553280 = 0;
+    g_variable553070 = 0;
+    g_PlayerCarChoice = 0;
+    g_raceTrialLimitFlag563C60 = 0;
+    RESET_HALF(g_RaceTimer, 0) = 0;
+    g_resetShake527F40[0] = 0xffffffffu;
+    g_resetShake527F40[1] = 0xffffffffu;
+
+    track = *(volatile int32_t *)&g_CurrentTrackIndex;
+    RESET_HALF(g_raceOrderingElapsedTime5285D8, 0) = 0;
+    RESET_HALF(g_raceOrderingElapsedTime5285D8, 1) = 0;
+    g_resetTrack619310 = track;
+    g_resetBeep563C38 = 0;
+    g_resetWord5285D0 = 0;
+    g_resetWords54F948[0] = 0;
+    RESET_HALF(g_subTickAccumulator54F9A0, 0) = 0;
+    g_resetWords54F948[1] = 0;
+    RESET_HALF(g_subTickAccumulator54F9A0, 1) = 0;
+    g_resetWord5DB03C = 0;
+    *(volatile int32_t *)&g_leaderVehicle4949A4 = 0;
+    g_raceOrderingResetState5530E0 = 0;
+    g_racePaused = 0;
+    g_pauseMenuSelection = 0;
+    g_SplitScreenMode = 0;
+    g_resetHudPhase552F68[0] = 0;
+    g_gameNetworkEventCode = 0;
+    g_resetHudPhase552F68[1] = 0;
+    g_resetWord563CE0 = 0;
+    g_resetWord5531B8 = 0;
+    g_resetWord54F988 = 0;
+    g_TimeTrialActive = 0;
+    g_IsAttractDemoMode = 0;
+    g_resetWord525E2C = 0;
+    g_ConfirmationPromptType = 0;
+    g_resetFinish5531C0[0] = 0;
+    g_resetFinish5531C0[1] = 0;
+    RESET_HALF(g_cameraTickAccumulator563BD0, 0) = 0;
+    RESET_HALF(g_cameraTickTimeElapsed563D48, 0) = 0;
+    RESET_HALF(g_cameraTickAccumulator563BD0, 1) = 0;
+    RESET_HALF(g_cameraTickTimeElapsed563D48, 1) = 0;
+    g_variable5532C8 = 0;
+    g_resetWord563C64 = 0xffffffffu;
+    g_resetMusicVolume552F4C = 100;
+    RESET_HALF(g_RaceTimer, 1) = 0xbff00000u;
+    g_resetWord54F978 = 1;
+
+    if (g_gameMode527F6C == 0 && g_gameSavedSettings.unknown_4bf673 == 0) {
+        /* The game uses the full count even beyond the eight known slots. */
+        volatile uint32_t *position = g_resetSavedPositions563D00;
+        int32_t count = RESET_RACER_COUNT;
+        for (i = 0; i < count; ++i)
+            position[i] = 0;
     }
+    for (i = 0; i < 8; ++i)
+        g_gamePlayerQuitFlags[i] = 0;
+    for (i = 0; i < 8; ++i)
+        g_resetPlayerWords553010[i] = 0;
+
+    racers = RESET_RACER_COUNT;
+    mode = g_gameMode527F6C;
+    g_resetWord563D44 = 0;
+    *(volatile uint32_t *)&g_resetEliminationCount527F24 = racers;
+    if (mode == 2) {
+        pool = g_variable55307C;
+        g_variable5530B8 = 0;
+        g_raceOrderingTrackIndex552F54 = 0;
+        g_pRaceOrderingTrackRecords563D7C = (uint8_t *)Mem_Calloc(pool, RECORD_BYTES);
+        charge = (uint32_t)RACE_LIVE_ALLOCATION_BYTES;
+        records = g_pRaceOrderingTrackRecords563D7C;
+        RACE_LIVE_ALLOCATION_BYTES = (int32_t)(charge + RECORD_BYTES);
+        if (!records)
+            Mem_FatalOutOfMemory();
+    }
+
+    if (g_gameMode527F6C == 3) {
+        g_resetTurbo5DB038 = 0;
+        g_resetRacePosition54F9D0 = (uint32_t)RESET_RACER_COUNT - 1u;
+    } else {
+        g_resetRacePosition54F9D0 = 0;
+        g_resetTurbo5DB038 = 0;
+    }
+    for (i = 0; i < 10; ++i) {
+        g_resetHudTimers6192A0[i] = 100;
+        g_resetHudTimers6192A0[i + 10] = 100;
+    }
+
+    second_enabled = 0;
+    device = *(volatile int32_t *)(g_pGamePlayers + 8);
+    if (device == 1 || device == 3) {
+        device = *(volatile int32_t *)(g_pGamePlayers + 76 + 8);
+        second_enabled = (device == 1 || device == 3);
+    }
+    g_joystickDevices[0].enabled = 1;
+    g_joystickDevices[1].enabled = second_enabled;
 }
+
+#undef RESET_HALF
+#undef RESET_RACER_COUNT

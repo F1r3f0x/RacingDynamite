@@ -1,0 +1,40 @@
+{
+  "rva": 101440,
+  "symbol": "Race_LoadStage3",
+  "owner": "decomp/src/race.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "race-load-stage3-v1",
+  "scope": "Compare seven progress updates, control clearing, grid path and arguments, failed allocation with wrapped accounting, both phase paths, network clears, media and track reloads and discarded timer result. Swap keyframe preparation and spline loading. The native dispatcher checks prepared deltas and the spline order at an intentional null racer read. A separate six-car Canada race reached phase 4 with mode 2 and allocated notification storage.",
+  "assumptions": [
+    "Pinned VC4.2 x86 cdecl with 32-bit little-endian pointers and clear direction flag.",
+    "The external calls are controlled in emulation. The fatal handler may return. The format and two terminated inputs fit the 52-byte local path. A single x87 result starts on an empty stack."
+  ],
+  "exclusions": [
+    "Overflow, arbitrary stack aliases, asynchronous writes, actual CD playback and out-of-memory termination. The console fixture stops inside the spline loader."
+  ],
+  "fixtures": {
+    "tests/race_phase/run_stage.py": "49a5b795516d748bd587f25cf44fda10ec98dfccbc2f44d1334db164e5c0e835",
+    "tests/race_phase/stage_cases.py": "e1a51847013491178d74f91a38b2b4eab480a882b6afdec59c0e3af0e945a84e",
+    "tests/race_phase/stage.c": "78621c9b8c3430578f412d1ebd7cf806999a4530e837fb51db8f63eb0fcb1635",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
+  },
+  "review": {
+    "commit": "e467e52bc4fa174d3657a58d66b4209e8afa4054",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-race-final-phase/reviewed",
+    "result": "build/race-load-stage3-contract/72cb57a9199346aabc1ae89e91ecbd52/result.json",
+    "result_sha256": "01eeaa0003d07d531932949f640d98cd427a134ee155507e8f6de348681038b0",
+    "owner_sha256": "795fc4b7f838f908f9c1fe1a83e856378dade105d9a57651a822fbfe4e7e16fa",
+    "link_report_sha256": "ff894e856bedad0287cf4e767f33103534dd7fc7d16300659b0c99e14c59f1bf",
+    "cases_sha256": "6f68b308346347ff8daf3eb7344246e82745e185d3fa182c140f2257fccefa7e",
+    "cases": 58,
+    "mutation_detections": 58,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 41
+    }
+  }
+}

@@ -3055,152 +3055,82 @@ void sub_00418650(void)
 extern volatile int32_t g_variable563C18;
 
 extern char g_sceneSurfaceFormat[16]; /* Existing writable owner at VA004989FC. */
-typedef struct RaceStage3NativeFrame {
-    uint32_t saved_edi;
-    char srf_path[52];
-    uint32_t return_address;
-} RaceStage3NativeFrame;
 enum {
-    RACE_STAGE3_WORD = sizeof(uint32_t),
-    RACE_STAGE3_LOCAL_BYTES = sizeof(((RaceStage3NativeFrame *)0)->srf_path),
-    RACE_STAGE3_PATH = offsetof(RaceStage3NativeFrame, srf_path),
-    RACE_STAGE3_CLEAR_STRIDE = 4 * sizeof(uint32_t),
-    RACE_STAGE3_CLEAR_BYTES = sizeof(g_variable5531D0),
-    RACE_STAGE3_PHASE = 2 * sizeof(g_raceNetworkState[0]),
     RACE_STAGE3_ACTIVE_WORDS = sizeof(g_menuCarModelActiveSlots) / sizeof(g_menuCarModelActiveSlots[0]),
-    RACE_STAGE3_NOTIFICATION_BYTES = 600
+    RACE_STAGE3_NOTIFICATION_BYTES = RACE_MAX_NOTIFICATIONS * sizeof(RaceNotification)
 };
-typedef char Race_Stage3NativeViews[(RACE_STAGE3_WORD == 4 && RACE_STAGE3_PHASE == 8 &&
-    sizeof(RaceStage3NativeFrame) == 60 && RACE_STAGE3_LOCAL_BYTES == 52 &&
-    RACE_STAGE3_PATH == 4 && offsetof(RaceStage3NativeFrame, return_address) == 56 &&
+typedef char RaceStage3Layout[(RACE_STAGE3_NOTIFICATION_BYTES == 600 &&
     RACE_STAGE3_ACTIVE_WORDS == 23 && sizeof(g_variable5531D0) == 176 &&
     sizeof(g_sceneSurfaceFormat) == 16 && sizeof(g_RaceTimer_P2) == 8 &&
-    sizeof(g_pRaceNotifications) == 4 && sizeof(g_variable494980) == 4 &&
-    sizeof(g_variable55307C) == 4 && sizeof(g_raceNetworkState) == 12 &&
-    sizeof(g_variable563C18) == 4 && sizeof(g_raceExitFlag563D88) == 4 &&
-    sizeof(g_gameNetworkEventCode) == 4 && sizeof(g_gameQuittingPlayerIndex) == 4 &&
-    sizeof(g_gameHostQuitFlag) == 4 && sizeof(g_gameHostRestartFlag) == 4 &&
-    sizeof(g_cdAudioMediaPresent) == 4 && sizeof(g_CurrentCdTrackNumber) == 4) ? 1 : -1];
+    sizeof(g_raceNetworkState) == 12) ? 1 : -1];
 
-/*
- * @original Race_LoadStage3 (IGN_WIN.EXE @ 0x00418C40, race.c)
- * @fidelity EXACT
- * Native call/publication schedule and 52-byte path frame. Complete-owner C
- * controls reorder the live mode/phase reads or split the accounting update;
- * mixed C/assembly forces an EBP frame. See windows_race_load_stage3.md.
- */
-__declspec(naked)
+/* @original Race_LoadStage3 (IGN_WIN.EXE @ 0x00418C40, race.c) */
 void Race_LoadStage3(void)
 {
-    __asm {
-        sub esp, RACE_STAGE3_LOCAL_BYTES
-        push edi
-        call sub_004356D0
-        call sub_00414E40
-        push 75
-        call sub_00418A60
-        add esp, RACE_STAGE3_WORD
-        mov eax, offset g_variable5531D0
-        xor ecx, ecx
-race_stage3_clear:
-        mov [eax], ecx
-        add eax, RACE_STAGE3_CLEAR_STRIDE
-        cmp eax, offset g_variable5531D0 + RACE_STAGE3_CLEAR_BYTES
-        mov [eax - 3 * RACE_STAGE3_WORD], ecx
-        mov [eax - 2 * RACE_STAGE3_WORD], ecx
-        mov [eax - RACE_STAGE3_WORD], ecx
-        jb race_stage3_clear
-        call sub_0041CD70
-        push 78
-        call sub_00418A60
-        add esp, RACE_STAGE3_WORD
-        call Race_InitHudAssets
-        push 81
-        call sub_00418A60
-        add esp, RACE_STAGE3_WORD
-        call sub_0041FE60
-        push 84
-        call sub_00418A60
-        add esp, RACE_STAGE3_WORD
-        call sub_00420090
-        push 90
-        call sub_00418A60
-        add esp, RACE_STAGE3_WORD
-        call sub_00420240
-        push 95
-        call sub_00418A60
-        lea eax, [esp + RACE_STAGE3_PATH + RACE_STAGE3_WORD]
-        add esp, RACE_STAGE3_WORD
-        push offset g_variable552F40
-        push offset g_variable553790
-        push offset g_sceneSurfaceFormat
-        push eax
-        call sprintf
-        lea ecx, [esp + RACE_STAGE3_PATH + 4 * RACE_STAGE3_WORD]
-        add esp, 4 * RACE_STAGE3_WORD
-        mov eax, g_lisaSpatialObjects
-        push eax
-        push ecx
-        call Menu_LoadSpatialGrid
-        add esp, 2 * RACE_STAGE3_WORD
-        push 100
-        call sub_00418A60
-        add esp, RACE_STAGE3_WORD
-        call Race_ConfigureScreenResolution
-        push RACE_STAGE3_NOTIFICATION_BYTES
-        mov ecx, g_variable55307C
-        push ecx
-        call Mem_Calloc
-        add esp, 2 * RACE_STAGE3_WORD
-        mov g_pRaceNotifications, eax
-        add dword ptr [g_variable494980], RACE_STAGE3_NOTIFICATION_BYTES
-        test eax, eax
-        jne race_stage3_allocated
-        call Mem_FatalOutOfMemory
-race_stage3_allocated:
-        xor eax, eax
-        mov ecx, dword ptr [g_raceNetworkState]
-        mov g_variable563C18, eax
-        mov g_raceExitFlag563D88, eax
-        cmp ecx, 2
-        je race_stage3_multiplayer
-        mov edi, offset g_menuCarModelActiveSlots
-        mov ecx, RACE_STAGE3_ACTIVE_WORDS
-        mov dword ptr [g_raceNetworkState + RACE_STAGE3_PHASE], 2
-        /* Original REP inherits DF; no CLD is inserted. */
-        rep stosd
-        jmp race_stage3_mode_ready
-race_stage3_multiplayer:
-        mov dword ptr [g_raceNetworkState + RACE_STAGE3_PHASE], 4
-        xor eax, eax
-        mov dword ptr [g_RaceTimer_P2], eax
-        mov dword ptr [g_RaceTimer_P2 + RACE_STAGE3_WORD], eax
-race_stage3_mode_ready:
-        xor eax, eax
-        mov ecx, dword ptr [g_raceNetworkState + RACE_STAGE3_PHASE]
-        mov g_gameNetworkEventCode, eax
-        mov g_gameQuittingPlayerIndex, eax
-        mov g_gameHostQuitFlag, eax
-        mov g_gameHostRestartFlag, eax
-        cmp ecx, 4
-        jne race_stage3_timer
-        call Audio_CheckCDMediaPresent
-        mov eax, g_cdAudioMediaPresent
-        cmp eax, 1
-        jne race_stage3_timer
-        call Audio_InitCDTracks
-        mov eax, g_CurrentCdTrackNumber
-        push eax
-        call Audio_PlayCDTrack
-        add esp, RACE_STAGE3_WORD
-race_stage3_timer:
-        call Timer_GetDeltaTime
-        fstp st(0)
-        call sub_0041F8F0
-        pop edi
-        add esp, RACE_STAGE3_LOCAL_BYTES
-        ret
+    char path[52];
+    volatile uint32_t *controls = (volatile uint32_t *)g_variable5531D0;
+    RaceNotification *notifications;
+    /* Take both snapshots before clearing the associated flags. */
+    volatile int32_t mode, phase;
+    unsigned int i;
+
+    sub_004356D0();
+    sub_00414E40();
+    Race_DrawLoadingProgress(75);
+    for (i = 0; i < sizeof(g_variable5531D0) / sizeof(*controls); ++i)
+        controls[i] = 0;
+
+    Race_InitSceneryObjects();
+    Race_DrawLoadingProgress(78);
+    Race_InitHudAssets();
+    Race_DrawLoadingProgress(81);
+    sub_0041FE60();
+    Race_DrawLoadingProgress(84);
+    Race_InitTrackModelGroups();
+    Race_DrawLoadingProgress(90);
+    sub_00420240();
+    Race_DrawLoadingProgress(95);
+
+    sprintf(path, g_sceneSurfaceFormat, g_variable553790, g_variable552F40);
+    Menu_LoadSpatialGrid(path, (int32_t)(uintptr_t)g_lisaSpatialObjects);
+    Race_DrawLoadingProgress(100);
+    Race_ConfigureScreenResolution();
+
+    /* The pool charge precedes the failure check even on a null return. */
+    notifications = (RaceNotification *)Mem_Calloc(g_variable55307C, RACE_STAGE3_NOTIFICATION_BYTES);
+    g_pRaceNotifications = notifications;
+    RACE_LIVE_ALLOCATION_BYTES = (int32_t)((uint32_t)RACE_LIVE_ALLOCATION_BYTES + RACE_STAGE3_NOTIFICATION_BYTES);
+    if (!notifications)
+        Mem_FatalOutOfMemory();
+
+    mode = g_MultiplayerMode;
+    g_variable563C18 = 0;
+    g_raceExitFlag563D88 = 0;
+    if (mode == 2) {
+        volatile uint32_t *timer = (volatile uint32_t *)&g_RaceTimer_P2;
+        g_raceActivePhase552F18 = 4;
+        timer[0] = 0;
+        timer[1] = 0;
+    } else {
+        g_raceActivePhase552F18 = 2;
+        for (i = 0; i < RACE_STAGE3_ACTIVE_WORDS; ++i)
+            g_menuCarModelActiveSlots[i] = 0;
     }
+
+    phase = g_raceActivePhase552F18;
+    g_gameNetworkEventCode = 0;
+    g_gameQuittingPlayerIndex = 0;
+    g_gameHostQuitFlag = 0;
+    g_gameHostRestartFlag = 0;
+    if (phase == 4) {
+        Audio_CheckCDMediaPresent();
+        if (g_cdAudioMediaPresent == 1) {
+            Audio_InitCDTracks();
+            Audio_PlayCDTrack(g_CurrentCdTrackNumber);
+        }
+    }
+    (void)Timer_GetDeltaTime();
+    Race_ResetRacerTiming();
 }
 
 extern uint32_t * volatile g_pActivePLC;        /* VA 0x0054F9CC */
