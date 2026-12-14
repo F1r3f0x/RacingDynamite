@@ -4869,43 +4869,40 @@ char *g_menuCheatStrings[7] = { /* VA 0x0047DF88 */
 
 extern volatile int32_t g_menuAvailableCarCount;                      /* VA 0x004BE858 */
 
-/*
- * @original Menu_UpdateCheatCodes (IGN_WIN.EXE @ 0x00409EF0, menu.c)
- * @fidelity EXACT
- */
-void Menu_UpdateCheatCodes(void) {
+/* @original Menu_UpdateCheatCodes (IGN_WIN.EXE @ 0x00409EF0) */
+void Menu_UpdateCheatCodes(void)
+{
     int32_t i;
 
-    for (i = 0; i < 7; i++) {
-        if (sub_00456120(g_menuCheatStrings[i]) != 0) {
+    for (i = 0; i < 7; ++i) {
+        if (Input_MatchCheatCode(g_menuCheatStrings[i])) {
             g_gameStateArray54F920[i] ^= 1u;
             Menu_PlaySound(0, 0, 0xFDE8, 0x55F0);
         }
     }
 
-    if (g_gameStateArray54F920[1] != 0) {
+    /* Active codes reapply their limits on every poll. Switching one off
+     * leaves the previous limits in place. */
+    if (g_gameStateArray54F920[1]) {
         g_menuItemPointers[15]->sub_data[2] = 3;
         g_menuUnknown4be58c = 1;
         g_menuUnknown4be728 = 1;
     }
 
-    if (g_gameStateArray54F920[2] != 0) {
-        for (i = 0; i < 11; i++) {
+    if (g_gameStateArray54F920[2]) {
+        volatile MenuItem * volatile first;
+        volatile uint32_t count;
+
+        for (i = 0; i < 11; ++i)
             g_carIndexMap[i] = i;
-        }
-        /* Original pointer/count publication schedule; see matching evidence. */
-        __asm {
-            mov eax, dword ptr [g_menuItemPointers+16]
-            mov g_menuAvailableCarCount, 11
-            mov ecx, dword ptr [eax+16]
-            mov dword ptr [ecx+8], 10
-            mov ecx, g_menuAvailableCarCount
-            mov eax, dword ptr [g_menuItemPointers+20]
-            dec ecx
-            mov edx, dword ptr [eax+16]
-            mov dword ptr [edx+8], ecx
-            mov g_menuUnknown4be58c, 1
-        }
+
+        first = g_menuItemPointers[4];
+        g_menuAvailableCarCount = 11;
+        first->sub_data[2] = 10;
+        /* The second limit uses the count after the first write. */
+        count = (uint32_t)g_menuAvailableCarCount;
+        g_menuItemPointers[5]->sub_data[2] = (int32_t)(count - 1u);
+        g_menuUnknown4be58c = 1;
     }
 }
 

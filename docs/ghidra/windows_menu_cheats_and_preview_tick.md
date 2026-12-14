@@ -38,6 +38,27 @@ This document records the reverse engineering and verified C89 reconstruction of
   - If `g_gameStateArray54F920[1] != 0` (`"SURMULE"`): sets `g_menuItemPointers[15]->sub_data[2] = 3`, `g_menuUnknown4be58c = 1`, and `g_menuUnknown4be728 = 1`.
   - If `g_gameStateArray54F920[2] != 0` (`"SLASKTRATT"`): populates `g_carIndexMap[0..10] = 0..10`, sets `g_menuAvailableCarCount = 11` (`0x004BE858`), `g_menuItemPointers[4]->sub_data[2] = 10`, `g_menuItemPointers[5]->sub_data[2] = g_menuAvailableCarCount - 1`, and `g_menuUnknown4be58c = 1`.
 
+### Reviewed menu polling
+
+The [page-key test](../../tests/menu_cheats/caller.c) puts both SLASKTRATT
+and SURMULE in the input queue, in that order. SURMULE wins because it
+comes first in the polling table. The [matcher](windows_input_cheat_matcher.md)
+clears the queue after the first match. A second entry of the same code
+toggles its flag off. This routine leaves the previously applied option
+limits in place.
+
+The [comparison](../../tests/menu_cheats/contract.py) checks sound arguments
+and toggles in order, including simulated independent matches. It also
+checks that the first car item is fetched before the count becomes 11.
+The second limit reads back the count after the first limit is stored.
+When that first store aliases the count, the second item receives 9.
+This alias is a test of ordering and has not been seen in a live menu.
+
+The [review](../../tracking/behavior/0x9ef0.json) exercises the real matcher
+through the page handler with the credits timer at its threshold and audio
+disabled. It does not verify keyboard timing, sound playback or the later
+lifetime of unlocked options across page changes.
+
 ---
 
 ## 2. `Menu_FormatLapTime` (`0x0040C520`, RVA `0x0C520`)
