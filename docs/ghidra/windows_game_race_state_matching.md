@@ -107,6 +107,9 @@ before publishing either destination, as the original instructions require.
 
 ## Bounded compiler-ordering exceptions
 
+The [current cleanup review](windows_game_cleanup_resources.md#reviewed-windows-behavior)
+supersedes the two empty assembly boundaries described below.
+
 Original cleanup420bc1..420bcd loads FPS sum, publishes the normalized sample
 count, then executes CDQ/IDIV. The previous pure C130-byte body has seven
 scheduling differences. Naming the sum plus one empty assembly boundary still

@@ -2549,54 +2549,30 @@ engine_at_31f:
     }
 }
 
-/* @original Lisa_FreeEngineMemory (IGN_WIN.EXE @ 0x00446C30, original source unknown)
- * @fidelity EXACT
- */
-/* Native live-list/count/free/reset and fault schedule after complete-owner C
- * trials remain106 bytes; see windows_lisa_engine_cleanup_matching.md. */
-__declspec(naked)
+/* @original Lisa_FreeEngineMemory (IGN_WIN.EXE @ 0x00446C30, original source unknown) */
 void Lisa_FreeEngineMemory(void)
 {
-    __asm {
-        push esi
-        mov eax, g_lisaOwnedAllocations
-        push edi
-        xor esi, esi
-        test eax, eax
-        je cleanup_reset
-        mov ecx, g_lisaOwnedAllocationCount
-        cmp ecx, esi
-        jle cleanup_free_list
-        xor edi, edi
-cleanup_next:
-        mov edx, [edi+eax]
-        test edx, edx
-        je cleanup_advance
-        push edx
-        call free
-        add esp, 4
-        mov eax, g_lisaOwnedAllocations
-        mov ecx, g_lisaOwnedAllocationCount
-cleanup_advance:
-        add edi, 4
-        inc esi
-        cmp ecx, esi
-        jg cleanup_next
-cleanup_free_list:
-        push eax
-        call free
-        add esp, 4
-cleanup_reset:
-        xor eax, eax
-        pop edi
-        mov g_lisaOwnedAllocations, eax
-        mov g_lisaOwnedAllocationCount, eax
-        pop esi
-        mov g_lisaMemoryTouchWordCount, eax
-        mov g_lisaMemoryTouchIteration, 1
-        mov g_lisaSceneResetState, eax
-        ret
+    void **list = g_lisaOwnedAllocations;
+    int32_t count, i;
+
+    if (list) {
+        count = g_lisaOwnedAllocationCount;
+        for (i = 0; i < count; ++i) {
+            void *item = list[i];
+            if (item) {
+                free(item);
+                /* Only a free refreshes the list and its signed bound. */
+                list = g_lisaOwnedAllocations;
+                count = g_lisaOwnedAllocationCount;
+            }
+        }
+        free(list);
     }
+    g_lisaOwnedAllocations = NULL;
+    g_lisaOwnedAllocationCount = 0;
+    g_lisaMemoryTouchWordCount = 0;
+    g_lisaMemoryTouchIteration = 1;
+    g_lisaSceneResetState = 0;
 }
 
 /* Borrowed entry arguments and four saves; this view allocates no object. */

@@ -1,0 +1,40 @@
+{
+  "rva": 289840,
+  "symbol": "Lisa_FreeEngineMemory",
+  "owner": "decomp/src/lisa3d.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "shutdown-lisa-v1",
+  "scope": "Check signed bounds, null slots, child and array frees, live list and count changes after calls, partial access faults and five ordered reset stores. Reset the touch iteration to zero in the mutation and observe the native menu teardown.",
+  "assumptions": [
+    "Pinned VC4.2 x86 cdecl with 32-bit little-endian pointers and clear direction flag.",
+    "The emulated allocator records pointer arguments and selected changes to the list. The native driver uses real allocations around a null slot and a fresh pool."
+  ],
+  "exclusions": [
+    "Allocator internals, behavior of invalid or repeated frees, arbitrary concurrent mutations, unbounded walks and subsequent use of dangling engine pointers."
+  ],
+  "fixtures": {
+    "tests/shutdown/run_lisa.py": "278788b1e1fe045ea32a4f722dfd1471984d570fc61ea7cfe933de4939141fc0",
+    "tests/shutdown/contract.py": "7b3562cd3d988e7e85289f64217579ae42b3ace0a7a82ade21e4904d89042856",
+    "tests/shutdown/caller.c": "99ad44f62e1e7691d9bd01306376dd08cdf42abed3b22723d5b57f7ff16effb2",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
+  },
+  "review": {
+    "commit": "774598c6f0cb5300484d4bd946ea64e4d80e9559",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-shutdown/reviewed",
+    "result": "build/shutdown-lisa-contract/a3cae48b2cb64a5198b70f306080f783/result.json",
+    "result_sha256": "1ba20c3b04f3130b2195f5f13f1dfe8c5a610ee8180d5e34b609db5a2c2f4738",
+    "owner_sha256": "0ac590572d8d192dc6d8fbe9f102f828971230757663afffca234b42fc0dea52",
+    "link_report_sha256": "febf2fb375e14992905d14adc963699f12f5bbecbd5a25c535599737fabce2f1",
+    "cases_sha256": "eb87308dbe2965e2e7f2fc99be222c745eae651e5180ed6ad86762b2930935a4",
+    "cases": 52,
+    "mutation_detections": 48,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 55
+    }
+  }
+}

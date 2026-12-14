@@ -11,7 +11,25 @@ Independent PE authentication and decoded instruction operands are retained in
 `build/lisa-cleanup-authentication.json`, `build/lisa-cleanup-data-authentication.json`
 and `build/lisa-cleanup-data-operands.json`. No instruction bytes enter source.
 
-## Complete code producer
+## Reviewed Windows behavior
+
+[Lisa_FreeEngineMemory](../../tracking/behavior/0x46c30.json) releases
+nonnull entries in increasing slot order. It refreshes the array and
+signed count after freeing a child. A null slot retains both cached
+values. If the first free switches the list and increases the count,
+the walk continues at slot one of the replacement list. At the end it
+frees the last cached list, even if a callback changed it to null.
+An initially null list skips the frees but still resets renderer state.
+
+The [comparison](../../tests/shutdown/contract.py) observes calls at
+the boundary of the allocator, including changed and shortened lists
+and selected invalid reads. The [native menu shutdown](../../tests/shutdown/caller.c)
+uses two real allocations with a null slot between them. It checks the
+five reset fields and release of the menu pool. These checks exclude
+allocator internals, invalid frees, unbounded walks and later uses of
+other engine pointers.
+
+## Historical code producer
 
 Eight complete-owner C variants of live entry caching, declaration order, signed
 comparison direction, unsigned counter spelling and a reset scheduling barrier

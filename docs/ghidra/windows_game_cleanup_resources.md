@@ -20,7 +20,7 @@
 0x00420B71: call     0x457fc0              ; Audio_StopCD()
 0x00420B76: mov      esi, 0x54f960         ; esi = &g_gameSysGfxHandles[0]
 0x00420B7B: call     0x4580a0              ; Audio_CloseCD()
-0x00420B80: call     0x459d30              ; Audio_ShutdownSound()
+0x00420B80: call     0x459d30              ; Joystick_ShutdownDevices()
 0x00420B85: call     0x401840              ; Menu_FreeBackground()
 0x00420B8A: mov      eax, dword ptr [esi]  ; handle = *esi
 0x00420B8C: add      esi, 4                ; esi++
@@ -38,11 +38,11 @@
 0x00420BB2: mov      ecx, dword ptr [0x49498c] ; ecx = g_frameRateSampleCount
 0x00420BB8: test     ecx, ecx
 0x00420BBA: jne      0x420bc1
-0x00420BBC: mov      ecx, 1                ; if (seconds == 0) seconds = 1;
+0x00420BBC: mov      ecx, 1                ; if (samples == 0) samples = 1;
 0x00420BC1: mov      eax, dword ptr [0x494988] ; eax = g_frameRateEstimateSum
 0x00420BC6: mov      dword ptr [0x49498c], ecx ; g_frameRateSampleCount = ecx
 0x00420BCC: cdq                            ; sign-extend eax into edx:eax
-0x00420BCD: idiv     ecx                   ; eax = totalFrames / seconds
+0x00420BCD: idiv     ecx                   ; eax = estimateSum / samples
 0x00420BCF: push     eax                   ; arg1 = avg_framerate
 0x00420BD0: push     0x499174              ; arg0 = "Ignition has been shutdown normaly. Average framerate:%d\n"
 0x00420BD5: call     0x45b5c0              ; Log_Printf(...)
@@ -56,26 +56,27 @@
 0x00420BF1: ret
 ```
 
-## Functional Behavior
+## Reviewed Windows behavior
 
-1. **Audio Teardown**:
-   - Calls `Audio_StopCD()` (`0x00457FC0`).
-   - Calls `Audio_CloseCD()` (`0x004580A0`).
-   - Calls `Audio_ShutdownSound()` (`0x00459D30`).
+[Game_CleanupResources](../../tracking/behavior/0x20b70.json) stops and
+closes CD audio. The next call is the three-byte zero-returning
+[joystick shutdown stub](../../decomp/src/joystick.c) at 0x459D30.
+After releasing the menu background it dispatches the four system
+handles in order, then the mouse cursor. It dispatches null handles too.
+A callback can change a later slot before the game reads it.
 
-2. **Menu Teardown**:
-   - Calls `Menu_FreeBackground()` (`0x00401840`).
+The game substitutes one for a zero sample count. It reads the frame
+rate estimate sum and publishes the selected count before signed
+division. The extreme case of −2,147,483,648 divided by −1 faults after
+the count store and before logging. The spelling `normaly` in the log
+message matches the original. After closing the log the game reads
+the current main pool ID and returns the pool destruction result.
+The outer [Game_ShutdownGame](../../decomp/src/platform.c) returns zero.
 
-3. **Sprite / Cursor Handle Release**:
-   - Iterates through the 4 entries in `g_gameSysGfxHandles` (`0x0054F960` to `0x0054F970`), calling `Gfx_HandleOpDispatch(NULL, handle)`.
-   - Releases the extra handle `g_gameMouseCursorHandle` (`0x00552D84`) via `Gfx_HandleOpDispatch(NULL, handle)`.
-
-4. **Shutdown Logging & Statistics**:
-   - Reads `g_frameRateSampleCount` (`0x0049498C`). If zero, guards against divide-by-zero by clamping to 1 and updating `g_frameRateSampleCount = 1`.
-   - Divides `g_frameRateEstimateSum` (`0x00494988`) by `g_frameRateSampleCount` to compute the average framerate.
-   - Calls `Log_Printf("Ignition has been shutdown normaly. Average framerate:%d\n", avg_framerate)` (`0x0045B5C0`).
-   - Calls `Log_Shutdown()` (`0x0045B590`).
-
-5. **Pool Cleanup**:
-   - Destroys the main game memory pool `g_gameMainPoolId` (`0x005530E8`) via `Mem_DestroyPool(g_gameMainPoolId)` (`0x0045B080`).
-   - Returns the status from `Mem_DestroyPool` (or 0).
+The [comparison](../../tests/shutdown/contract.py) records child calls,
+arguments, shared accesses and the divide fault. It substitutes a known
+return value at child boundaries. The [native caller](../../tests/shutdown/caller.c)
+checks dispatch order, a zero count, log shutdown and real pool release.
+Its handle callback records releases without allocating graphics resources.
+The tests exclude device behavior, arbitrary concurrent changes, exception
+resumption and log file failures.

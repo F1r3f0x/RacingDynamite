@@ -30,6 +30,16 @@ class Contract:
 
 # A review selects a known contract. Only the registry supplies executable paths.
 CONTRACTS = {
+    'shutdown-game-v1': Contract(
+        0x20B70, '_Game_CleanupResources', 'tests/shutdown/run_game.py',
+        ('tests/shutdown/contract.py', 'tests/shutdown/caller.c',
+         'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/shutdown-game-contract'), 58),
+    'shutdown-lisa-v1': Contract(
+        0x46C30, '_Lisa_FreeEngineMemory', 'tests/shutdown/run_lisa.py',
+        ('tests/shutdown/contract.py', 'tests/shutdown/caller.c',
+         'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/shutdown-lisa-contract'), 55),
     'menu-cdp-blend-v1': Contract(
         0x464F0, '_Color_BlendPalette', 'tests/menu_cdp/run_blend.py',
         ('tests/menu_cdp/blend.py', 'tests/menu_cdp/palette.c',

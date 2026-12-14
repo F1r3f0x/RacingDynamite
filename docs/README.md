@@ -26,6 +26,8 @@ This guide covers the engine and asset formats of *Ignition* (1997). The port ta
 | [Textured polygon batch, RVA `0x4BB90`](lisa_batch_port.md) | The callback emits the expected packets, publishes bucket links in order and advances the command cursor across visible and culled polygons. |
 | [Depth bucket flattening, RVA `0x4B570`](ports/lisa_depth_buckets.md) | The function emits packets from bucket 5999 down to zero, clears the buckets it visits and follows a link changed by a write to overlapping output. |
 | [Menu intro playback](formats/cdp.md) | Header fields, all frame commands, wrap behavior and clip changes from the menu tick. |
+| [Renderer cleanup](ghidra/windows_lisa_engine_cleanup_matching.md#reviewed-windows-behavior) | Live allocation list, signed count and renderer resets during menu shutdown. |
+| [Final game cleanup](ghidra/windows_game_cleanup_resources.md#reviewed-windows-behavior) | Handle releases, frame statistics and pool destruction. |
 | [Race standings](ghidra/windows_race_recalculate_standings.md#reviewed-results-order) | Stable progress scores, whole-field finish-time sorting and final rank overrides. |
 | [HUD layout selection, RVA `0x1F3A0`](ghidra/windows_race_hud_layout.md#reviewed-c-behavior) | Resolution and split settings, selector table and publication order. |
 | [Direct HUD text, RVA `0x133D0`](formats/lft.md#2-windows-ignitionfnt-layout) | Signed glyph lookup, color offsets and the debug coordinate caller. |

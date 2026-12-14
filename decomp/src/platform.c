@@ -607,42 +607,31 @@ extern volatile int32_t g_gameSysGfxHandles[4]; /* VA 0x0054F960 */
 extern volatile int32_t g_gameMouseCursorHandle; /* VA 0x00552D84 */
 extern volatile int32_t g_gameMainPoolId; /* VA 0x005530E8 */
 
-/*
- * @original Game_CleanupResources (IGN_WIN.EXE @ 0x00420B70, platform.c)
- * @fidelity EXACT
- */
-int32_t Game_CleanupResources(void) {
-    volatile int32_t *cursor;
+/* @original Game_CleanupResources (IGN_WIN.EXE @ 0x00420B70, platform.c) */
+int32_t Game_CleanupResources(void)
+{
     int32_t samples;
-    int32_t avg_fps;
+    volatile int32_t total;
+    int i;
 
     Audio_StopCD();
-    cursor = g_gameSysGfxHandles;
     Audio_CloseCD();
     Joystick_ShutdownDevices();
     Menu_FreeBackground();
 
-    do {
-        int32_t handle = *cursor;
-        cursor++;
-        Gfx_HandleOpDispatch(NULL, (GfxSpriteHandle *)(uintptr_t)handle);
-    } while (cursor < g_gameSysGfxHandles + 4);
-
+    /* All four slots and the cursor are dispatched, including null handles. */
+    for (i = 0; i < 4; ++i)
+        Gfx_HandleOpDispatch(NULL, (GfxSpriteHandle *)(uintptr_t)g_gameSysGfxHandles[i]);
     Gfx_HandleOpDispatch(NULL, (GfxSpriteHandle *)(uintptr_t)g_gameMouseCursorHandle);
 
     samples = g_frameRateSampleCount;
     if (samples == 0) {
         samples = 1;
     }
-    avg_fps = g_frameRateEstimateSum;
-    /* VC4.2 scheduling barriers; original420bc1..420bcd. See matching evidence. */
-    __asm { }
+    total = g_frameRateEstimateSum;
     g_frameRateSampleCount = samples;
-    __asm { }
-    avg_fps /= samples;
-    Log_Printf("Ignition has been shutdown normaly. Average framerate:%d\n", avg_fps);
+    Log_Printf("Ignition has been shutdown normaly. Average framerate:%d\n", total / samples);
     Log_Shutdown();
-
     return Mem_DestroyPool(g_gameMainPoolId);
 }
 
