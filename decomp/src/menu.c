@@ -4052,216 +4052,82 @@ extern void * volatile g_menuModelBuffer4c4cac; /* Canonical model-loader view;o
 extern void * volatile g_menuModelBuffer4c4c60; /* Canonical model-loader view;original VA004C4C60. */
 extern volatile uint32_t g_menuModelSprites[16]; /* Canonical model-loader view;original VA004C4C68. */
 
-/*
- * @original Menu_ParseModelChunkLi02 (IGN_WIN.EXE @ 0x00410230, menu.c)
- * @fidelity EXACT
- */
-__declspec(naked)
-int32_t Menu_ParseModelChunkLi02(const void *chunk, const uint32_t *lookup_table) {
-    const uint8_t *src;
-    int32_t count;
-    int32_t offset;
-    { uint8_t *base; int32_t idx; }
+/* @original Menu_ParseModelChunkLi02 (IGN_WIN.EXE @ 0x00410230) */
+int32_t Menu_ParseModelChunkLi02(const void *chunk, const uint32_t *lookup_table)
+{
+    const volatile uint16_t *src = (const volatile uint16_t *)chunk + 4;
+    int32_t count = ((const volatile int32_t *)chunk)[1] / 16;
+    void *table = Mem_Alloc(g_menuMemoryPool, (uint32_t)count * 28u);
+    uint32_t offset = 0;
 
-    /* Raw allocation, live pointer reloads and the native input cursor schedule.
-     * Count truncates toward zero; only the li02 lookup index is clamped.
-     * See windows_menu_model_parser_schedule.md. */
-    __asm {
-        mov eax, dword ptr [esp + 4]
-        push ebx
-        push esi
-        push edi
-        lea esi, [eax + 8]
-        mov eax, dword ptr [eax + 4]
-        cdq
-        and edx, 15
-        add eax, edx
-        mov ecx, dword ptr [g_menuMemoryPool]
-        sar eax, 4
-        mov edi, eax
-        lea eax, [eax * 8]
-        sub eax, edi
-        shl eax, 2
-        push eax
-        push ecx
-        call Mem_Alloc
-        add esp, 8
-        mov dword ptr [g_menuModelChunkLi02Table], eax
-        test eax, eax
-        jne parse_li02_allocated
-        mov eax, -1
-        pop edi
-        pop esi
-        pop ebx
-        ret
-parse_li02_allocated:
-        test edi, edi
-        jle parse_li02_done
-        xor ecx, ecx
-        mov edx, dword ptr [esp + 20]
-parse_li02_record:
-        xor eax, eax
-        mov ebx, dword ptr [g_menuModelChunkLi02Table]
-        mov ax, word ptr [esi]
-        add esi, 2
-        add esi, 2
-        mov dword ptr [ebx + ecx], eax
-        xor eax, eax
-        mov ebx, dword ptr [g_menuModelChunkLi02Table]
-        mov ax, word ptr [esi - 2]
-        add esi, 2
-        add esi, 2
-        mov dword ptr [ebx + ecx + 4], eax
-        xor eax, eax
-        mov ebx, dword ptr [g_menuModelChunkLi02Table]
-        mov ax, word ptr [esi - 4]
-        add esi, 2
-        add esi, 2
-        mov dword ptr [ebx + ecx + 8], eax
-        xor eax, eax
-        mov ebx, dword ptr [g_menuModelChunkLi02Table]
-        mov ax, word ptr [esi - 6]
-        add esi, 4
-        mov dword ptr [ebx + ecx + 12], eax
-        xor eax, eax
-        mov ax, word ptr [esi - 8]
-        mov ebx, dword ptr [g_menuModelChunkLi02Table]
-        mov dword ptr [ebx + ecx + 16], eax
-        xor eax, eax
-        mov ax, word ptr [esi - 6]
-        mov ebx, dword ptr [g_menuModelChunkLi02Table]
-        mov dword ptr [ebx + ecx + 20], eax
-        mov eax, dword ptr [esi - 4]
-        cmp eax, 30
-        jg parse_li02_default_index
-        test eax, eax
-        jge parse_li02_lookup
-parse_li02_default_index:
-        xor eax, eax
-parse_li02_lookup:
-        mov eax, dword ptr [edx + eax * 4]
-        mov ebx, dword ptr [g_menuModelChunkLi02Table]
-        mov dword ptr [ebx + ecx + 24], eax
-        add ecx, 28
-        dec edi
-        jne parse_li02_record
-parse_li02_done:
-        xor eax, eax
-        pop edi
-        pop esi
-        pop ebx
-        ret
+    g_menuModelChunkLi02Table = table;
+    if (!table)
+        return -1;
+
+    /* The table cell is live at each store. The last two coordinates and
+     * the lookup result are read before fetching their destinations. */
+    for (; count > 0; --count, src += 8, offset += 7) {
+        volatile uint32_t * volatile dest;
+        volatile uint32_t value;
+        uint32_t field, index;
+
+        for (field = 0; field < 4; ++field) {
+            dest = (volatile uint32_t *)g_menuModelChunkLi02Table;
+            dest[offset + field] = src[field];
+        }
+        for (; field < 6; ++field) {
+            value = src[field];
+            dest = (volatile uint32_t *)g_menuModelChunkLi02Table;
+            dest[offset + field] = value;
+        }
+        index = *(const volatile uint32_t *)(src + 6);
+        if (index > 30u)
+            index = 0;
+        value = ((const volatile uint32_t *)lookup_table)[index];
+        dest = (volatile uint32_t *)g_menuModelChunkLi02Table;
+        dest[offset + 6] = value;
     }
+    return 0;
 }
 
-/*
- * @original Menu_ParseModelChunkLi03 (IGN_WIN.EXE @ 0x00410330, menu.c)
- * @fidelity EXACT
- */
-__declspec(naked)
-int32_t Menu_ParseModelChunkLi03(const void *chunk, const uint32_t *table_a, const uint32_t *table_b) {
-    const uint8_t *src;
-    int32_t count;
-    int32_t offset;
-    { uint8_t *base; uint32_t idx_a; uint32_t idx_b; }
+/* @original Menu_ParseModelChunkLi03 (IGN_WIN.EXE @ 0x00410330) */
+int32_t Menu_ParseModelChunkLi03(const void *chunk, const uint32_t *table_a, const uint32_t *table_b)
+{
+    const volatile uint16_t *src = (const volatile uint16_t *)chunk + 4;
+    int32_t count = ((const volatile int32_t *)chunk)[1] / 16;
+    void *table = Mem_Alloc(g_menuMemoryPool, (uint32_t)count * 32u);
+    uint32_t offset = 0;
 
-    /* The first pair is signed; the remaining coordinates and both indices
-     * are unsigned words. Allocation and every output-pointer reload are raw.
-     * See windows_menu_model_parser_schedule.md. */
-    __asm {
-        mov eax, dword ptr [esp + 4]
-        push ebx
-        push esi
-        push edi
-        push ebp
-        lea esi, [eax + 8]
-        mov eax, dword ptr [eax + 4]
-        cdq
-        and edx, 15
-        mov ecx, dword ptr [g_menuMemoryPool]
-        add eax, edx
-        sar eax, 4
-        mov edi, eax
-        shl eax, 5
-        push eax
-        push ecx
-        call Mem_Alloc
-        add esp, 8
-        mov dword ptr [g_menuModelChunkLi03Table], eax
-        test eax, eax
-        jne parse_li03_allocated
-        mov eax, -1
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        ret
-parse_li03_allocated:
-        test edi, edi
-        jle parse_li03_done
-        xor ecx, ecx
-        mov edx, dword ptr [esp + 24]
-        mov ebx, dword ptr [esp + 28]
-parse_li03_record:
-        mov ebp, dword ptr [g_menuModelChunkLi03Table]
-        add esi, 2
-        add esi, 2
-        add ecx, 32
-        movsx eax, word ptr [esi - 4]
-        shl eax, 8
-        add esi, 2
-        add esi, 2
-        mov dword ptr [ebp + ecx - 32], eax
-        mov ebp, dword ptr [g_menuModelChunkLi03Table]
-        add esi, 2
-        movsx eax, word ptr [esi - 8]
-        shl eax, 8
-        add esi, 2
-        add esi, 2
-        mov dword ptr [ebp + ecx - 28], eax
-        xor eax, eax
-        mov ebp, dword ptr [g_menuModelChunkLi03Table]
-        mov ax, word ptr [esi - 10]
-        add esi, 2
-        shl eax, 8
-        mov dword ptr [ebp + ecx - 24], eax
-        xor eax, eax
-        mov ax, word ptr [esi - 10]
-        mov ebp, dword ptr [g_menuModelChunkLi03Table]
-        shl eax, 8
-        mov dword ptr [ebp + ecx - 20], eax
-        xor eax, eax
-        mov ax, word ptr [esi - 8]
-        mov ebp, dword ptr [g_menuModelChunkLi03Table]
-        shl eax, 8
-        mov dword ptr [ebp + ecx - 16], eax
-        xor eax, eax
-        mov ax, word ptr [esi - 6]
-        mov ebp, dword ptr [g_menuModelChunkLi03Table]
-        shl eax, 8
-        mov dword ptr [ebp + ecx - 12], eax
-        xor eax, eax
-        mov ax, word ptr [esi - 4]
-        mov ebp, dword ptr [g_menuModelChunkLi03Table]
-        mov eax, dword ptr [edx + eax * 4]
-        mov dword ptr [ebp + ecx - 8], eax
-        xor eax, eax
-        mov ax, word ptr [esi - 2]
-        mov ebp, dword ptr [g_menuModelChunkLi03Table]
-        dec edi
-        mov eax, dword ptr [ebx + eax * 4]
-        mov dword ptr [ebp + ecx - 4], eax
-        jne parse_li03_record
-parse_li03_done:
-        xor eax, eax
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        ret
+    g_menuModelChunkLi03Table = table;
+    if (!table)
+        return -1;
+
+    for (; count > 0; --count, src += 8, offset += 8) {
+        volatile uint32_t * volatile dest;
+        volatile uint32_t value;
+        uint32_t field;
+
+        /* Only the first pair uses signed coordinates. */
+        for (field = 0; field < 2; ++field) {
+            dest = (volatile uint32_t *)g_menuModelChunkLi03Table;
+            dest[offset + field] = (uint32_t)(int16_t)src[field] << 8;
+        }
+        dest = (volatile uint32_t *)g_menuModelChunkLi03Table;
+        dest[offset + 2] = (uint32_t)src[2] << 8;
+        for (field = 3; field < 6; ++field) {
+            value = src[field];
+            dest = (volatile uint32_t *)g_menuModelChunkLi03Table;
+            dest[offset + field] = value << 8;
+        }
+        value = src[6];
+        dest = (volatile uint32_t *)g_menuModelChunkLi03Table;
+        dest[offset + 6] = ((const volatile uint32_t *)table_a)[value];
+        value = src[7];
+        dest = (volatile uint32_t *)g_menuModelChunkLi03Table;
+        dest[offset + 7] = ((const volatile uint32_t *)table_b)[value];
     }
+    return 0;
 }
-
 
 /* Existing typed views and the four-save cdecl frame consumed below. */
 typedef struct MenuModelLoaderCallFrame {

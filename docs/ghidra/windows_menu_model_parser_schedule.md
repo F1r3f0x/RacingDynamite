@@ -1,5 +1,31 @@
 # Menu model parser schedule
 
+## Reviewed record expansion
+
+The [comparison](../../tests/menu_model_records/contract.py) follows both
+parsers through allocation and each shared load and store. A null allocation
+replaces the old output table and returns -1. The loader continues to the
+following tag even on this failure. An allocation for zero records still
+publishes its result.
+
+* [li02](../../tracking/behavior/0x10230.json) expands six unsigned words
+  and uses entry zero for a signed lookup index outside 0 through 30.
+* [li03](../../tracking/behavior/0x10330.json) sign-extends only the first
+  two coordinates, scales all six by 256 and uses two unchecked word indices.
+  A synthetic in-place expansion overwrites the first index with 0xff00
+  before it is read. The comparison checks the resulting lookup fault.
+
+Both routines read the output pointer again for each store. The
+[native loader](../../tests/menu_model_records/caller.c) parses both chunk
+types with a real pool and a preceding sequence and model. The probes use
+synthetic records. They do not cover all asset files or later rasterization.
+
+The separate descriptor parser at RVA 0x10170 still has a stack dependency
+when a model precedes the first sequence. Revisit it with a C representation
+that reproduces the same borrowed word in both fields under its real loader.
+
+## Historical schedule analysis
+
 Owner menu,complete decomp/src/menu.c. Scope is123-byte descriptor parser
 RVA10170,242-byte li02 parser10230 and270-byte li03 parser10330. Baseline
 49b7d113 has853 relocation-aware matches,256 differences,zero blockers and

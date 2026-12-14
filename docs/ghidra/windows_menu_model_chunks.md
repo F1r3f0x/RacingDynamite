@@ -1,6 +1,8 @@
-Current byte-matching evidence: [complete parser schedule](windows_menu_model_parser_schedule.md).
-The historical text below incorrectly names address45AE10 as Mem_Calloc;fresh
-allocation/caller evidence identifies raw Mem_Alloc. All three complete parsers
+[Reviewed li02 and li03 behavior](windows_menu_model_parser_schedule.md#reviewed-record-expansion)
+
+Historical byte-matching evidence: [complete parser schedule](windows_menu_model_parser_schedule.md).
+The historical test descriptions use the old allocator label. The actual
+call at each allocation site targets Mem_Alloc at VA 0x0045AE10. All three complete parsers
 now relocation-match,and the li02/li03 pointer cells use canonical shared storage.
 Historical behavioral observations below are not current byte-match receipts.
 
@@ -47,7 +49,7 @@ Historical behavioral observations below are not current byte-match receipts.
 - **Calling Convention**: `__cdecl` (`int32_t Menu_ParseModelChunkLi02(const void *chunk, const uint32_t *lookup_table)`)
 - **Behavior**:
   1. Computes signed record count `count = ((const int32_t *)chunk)[1] / 16` (`cdq; and edx, 0xf; add eax, edx; sar eax, 4`).
-  2. Allocates `count * 28` zero-initialized bytes from `g_menuMemoryPool` via `Mem_Calloc` (`0x0045AE10`) and stores the pointer in `g_menuModelChunkLi02Table` (`0x004C4C64`). Returns `-1` if `NULL`.
+  2. Allocates `count * 28` raw bytes from `g_menuMemoryPool` via `Mem_Alloc` (`0x0045AE10`) and stores the pointer in `g_menuModelChunkLi02Table` (`0x004C4C64`). Returns `-1` if `NULL`.
   3. If `count > 0`, iterates over `count` 16-byte input records starting at `(const uint8_t *)chunk + 8`:
      - Zero-extends 6 `uint16_t` fields at record offsets `+0x00, +0x02, +0x04, +0x06, +0x08, +0x0A` into `uint32_t` fields at output offsets `+0x00, +0x04, +0x08, +0x0C, +0x10, +0x14`, reloading `g_menuModelChunkLi02Table` before each store.
      - Reads signed 32-bit index `idx = *(const int32_t *)(src + 0x0C)`; if `idx > 30 || idx < 0`, clamps `idx = 0`.
@@ -58,7 +60,7 @@ Historical behavioral observations below are not current byte-match receipts.
 - **Calling Convention**: `__cdecl` (`int32_t Menu_ParseModelChunkLi03(const void *chunk, const uint32_t *table_a, const uint32_t *table_b)`)
 - **Behavior**:
   1. Computes signed record count `count = ((const int32_t *)chunk)[1] / 16`.
-  2. Allocates `count * 32` zero-initialized bytes from `g_menuMemoryPool` via `Mem_Calloc` and stores the pointer in `g_menuModelChunkLi03Table` (`0x004C4C58`). Returns `-1` if `NULL`.
+  2. Allocates `count * 32` raw bytes from `g_menuMemoryPool` via `Mem_Alloc` and stores the pointer in `g_menuModelChunkLi03Table` (`0x004C4C58`). Returns `-1` if `NULL`.
   3. If `count > 0`, iterates over `count` 16-byte input records starting at `(const uint8_t *)chunk + 8`:
      - Sign-extends `int16_t` at `+0x00` and `+0x02` and shifts left by 8 into output offsets `+0x00` and `+0x04`.
      - Zero-extends `uint16_t` at `+0x04, +0x06, +0x08, +0x0A` and shifts left by 8 into output offsets `+0x08, +0x0C, +0x10, +0x14`.
@@ -78,7 +80,7 @@ Historical behavioral observations below are not current byte-match receipts.
      - `"li03"` (`0x3330696C`): calls `Menu_ParseModelChunkLi03(ptr, lookup_table, g_menuModelSprites)`.
      - Any other tag: returns `-1` immediately.
      - Advances `ptr += *(const int32_t *)(ptr + 4) + 8`.
-  4. Allocates 4 workspace buffers from `g_menuMemoryPool` via `Mem_Calloc`, returning `-1` on any `NULL`:
+  4. Allocates 4 workspace buffers from `g_menuMemoryPool` via `Mem_Alloc`, returning `-1` on any `NULL`:
      - `g_menuModelBuffer4c4c5c` (`0x004C4C5C`): `g_menuModelBufferSizeA / 4` bytes.
      - `g_menuModelBuffer4c4cac` (`0x004C4CAC`): `g_menuModelBufferSizeA` bytes.
      - `g_menuModelBuffer4c4c60` (`0x004C4C60`): `g_menuModelBufferSizeB` bytes.

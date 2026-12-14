@@ -30,6 +30,16 @@ class Contract:
 
 # A review selects a known contract. Only the registry supplies executable paths.
 CONTRACTS = {
+    'menu-model-li02-v1': Contract(
+        0x10230, '_Menu_ParseModelChunkLi02', 'tests/menu_model_records/run_li02.py',
+        ('tests/menu_model_records/contract.py', 'tests/menu_model_records/caller.c',
+         'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/menu-model-li02-contract'), 41),
+    'menu-model-li03-v1': Contract(
+        0x10330, '_Menu_ParseModelChunkLi03', 'tests/menu_model_records/run_li03.py',
+        ('tests/menu_model_records/contract.py', 'tests/menu_model_records/caller.c',
+         'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/menu-model-li03-contract'), 42),
     'menu-cheats-v1': Contract(
         0x9EF0, '_Menu_UpdateCheatCodes', 'tests/menu_cheats/run.py',
         ('tests/menu_cheats/contract.py', 'tests/menu_cheats/caller.c',
