@@ -1,3 +1,5 @@
+> Current port: the complete game function is C and qualifies by [behavior and native caller evidence](../ports/audio-high-product.md). The assembly exception and byte comparisons below describe the archived workflow.
+
 # Windows audio unsigned high product
 
 Owner: audio, complete production decomp/src/audio.c. The edited function is

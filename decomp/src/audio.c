@@ -1132,17 +1132,12 @@ uint32_t Audio_AdvanceVoiceCursor(uint32_t frequency, uint32_t *pos_int, uint32_
 
 /*
  * @original Audio_MulHighU32 (IGN_WIN.EXE @ 0x00465DC0, audio.c)
- * @fidelity EXACT
+ * The archived inline-MUL body had an exact byte match. Current C is verified
+ * by its unsigned high-word result and ordinary cdecl caller behavior.
  */
 uint32_t Audio_MulHighU32(uint32_t a, uint32_t b) {
-    /* Native high-product primitive; see windows_audio_high_product_matching.md.
-     * VC4.2 preserves EBX and returns the inline assembly EAX result. */
-    __asm {
-        mov eax, a
-        mov ebx, b
-        mul ebx
-        mov eax, edx
-    }
+    unsigned __int64 product = (unsigned __int64)a * b;
+    return (uint32_t)(product >> 32);
 }
 
 /*

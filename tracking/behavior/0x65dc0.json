@@ -1,0 +1,45 @@
+{
+  "rva": 417216,
+  "symbol": "Audio_MulHighU32",
+  "owner": "decomp/src/audio.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "audio-mul-high-v1",
+  "scope": "Unsigned high32 product for uint32 operands, EAX result, unchanged caller memory and ordinary cdecl preserved state. Original/arbitrary-precision differential; native independent16-bit reference and actual priority-sort caller; unchanged locked CRT shift support.",
+  "exclusions": [
+    "Unreadable incoming argument fault order, arbitrary private-stack/code aliases, concurrency and exception CPU/unwind context",
+    "Full voice scheduling, sample loading, device initialization, audible output and gameplay; the sorter remains assembly debt"
+  ],
+  "assumptions": [
+    "Readable ordinary 32-bit x86 cdecl argument words; all uint32 operand values are in scope",
+    "Pinned VC4.2 /TC complete audio owner; unsigned __int64 is64 bits",
+    "Compiler-private __aullshr ABI and complete locked LIBC member/code authenticated; runtime support earns no game-source credit",
+    "The native caller fixture uses three valid voices and independently checked original order1,0,2"
+  ],
+  "fixtures": {
+    "tests/audio_mul_high/run.py": "aef67cad2953851a97b153f13b9c78d8c4d882f735a21f661c778dbac1fb5332",
+    "tests/audio_mul_high/contract.py": "7a043d20062309d91d0fc957c78450635abac6de329962a9eda7f5ef26fa95f0",
+    "tests/audio_mul_high/caller.c": "87d16c1c4de63a861795bc27941cdd2fad10ed6554e6f808804efac7dec7c51c",
+    "tests/audio_mul_high/runtime_abi.py": "39153104dd58e73c9149c572f1ee4b9dd8dc625898f3b48c8a7e062da437ac87",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
+  },
+  "review": {
+    "commit": "541fb1bc2883b3f3f01dcf497e9d87969d096ac7",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-audio-mul-high-20261213/native-reference-check",
+    "result": "build/audio-mul-high-contract/cebf128425ee4d66b8182c53726a758a/result.json",
+    "result_sha256": "fcd2eedc0e6d6285037ec134b5472f06f1dec1c8c620d8c372ab6a33ce68a00e",
+    "owner_sha256": "53901639c156a6538b32380b6d4e470285e8ec64e9f536f906cda6bf6f15698f",
+    "link_report_sha256": "d117a13b46dc0be90bdd6ae68cf028c1da17f272286c8fdcfb318dd02ab99c8f",
+    "cases_sha256": "4faaadbd748b2739507b6c480bd0a96f48a4edbfa0d012b279c8f706df5ac980",
+    "cases": 1507,
+    "mutation_detections": 1393,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 42
+    },
+    "runtime_source_credit": 0,
+    "original_caller_fixture": "build/audio-mul-high-c-port-20261213/caller-fixture-original.json",
+    "original_caller_fixture_sha256": "5813a7cd25fcd871b62443cd7485710213e40cfa0eaa550152ea1ea4b6f5dd75"
+  }
+}

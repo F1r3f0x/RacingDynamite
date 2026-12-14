@@ -24,6 +24,11 @@ class Contract:
 
 # A review selects a known contract. Only the registry supplies executable paths.
 CONTRACTS = {
+    'audio-mul-high-v1': Contract(
+        0x65DC0, '_Audio_MulHighU32', 'tests/audio_mul_high/run.py',
+        ('tests/audio_mul_high/contract.py', 'tests/audio_mul_high/caller.c',
+         'tests/audio_mul_high/runtime_abi.py', 'tools/lisa_port_contract.py'),
+        Path('build/audio-mul-high-contract'), 42),
     'gfx-table-next-v1': Contract(
         0x5f770, '_Gfx_NextOccupiedResourceId', 'tests/gfx_table_walk/run_next.py',
         ('tests/gfx_table_walk/run.py', 'tests/gfx_table_walk/contract.py',
