@@ -25,6 +25,31 @@ class Contract:
 
 # A review selects a known contract. Only the registry supplies executable paths.
 CONTRACTS = {
+    'primitive-packet-v1': Contract(
+        0x60D70, '_Gfx_CopyPrimitiveParameters', 'tests/named_primitive/run_packet.py',
+        ('tests/named_primitive/contract.py', 'tests/named_primitive/caller.c',
+         'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/primitive-packet-contract'), 42),
+    'name-pair-remove-v1': Contract(
+        0x63860, '_Gfx_RemoveNamePair', 'tests/named_primitive/run_remove.py',
+        ('tests/named_primitive/contract.py', 'tests/named_primitive/caller.c',
+         'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/name-pair-remove-contract'), 43),
+    'named-primitive-v1': Contract(
+        0x60DE0, '_Gfx_NamedPrimitiveOpNative', 'tests/named_primitive/run_named.py',
+        ('tests/named_primitive/contract.py', 'tests/named_primitive/caller.c',
+         'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/named-primitive-contract'), 44),
+    'named-default-v1': Contract(
+        0x60CB0, '_Gfx_CopyNamedPrimitiveDefault', 'tests/named_primitive/run_default.py',
+        ('tests/named_primitive/contract.py', 'tests/named_primitive/caller.c',
+         'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/named-default-contract'), 47),
+    'named-descriptor-v1': Contract(
+        0x60CF0, '_Gfx_CopyNamedPrimitiveDescriptor', 'tests/named_primitive/run_descriptor.py',
+        ('tests/named_primitive/contract.py', 'tests/named_primitive/caller.c',
+         'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/named-descriptor-contract'), 48),
     'sprite-create-v1': Contract(
         0x61210, '_Gfx_CreateSpriteDescriptor', 'tests/sprite_creation/run_create.py',
         ('tests/sprite_creation/contract.py', 'tests/sprite_creation/caller.c',

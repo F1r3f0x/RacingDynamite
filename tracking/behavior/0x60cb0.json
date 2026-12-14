@@ -1,0 +1,41 @@
+{
+  "rva": 396464,
+  "symbol": "Gfx_CopyNamedPrimitiveDefault",
+  "owner": "decomp/src/graphics_resources.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "named-default-v1",
+  "scope": "Copy the packed default, duplicate both prefix pointers, snapshot and publish the two ownership fields, and return the copied name in EAX. Check null and invalid inputs, allocation faults and fallback via native descriptor selection.",
+  "assumptions": [
+    "Pinned VC4.2 x86 cdecl, unaligned word access and a clear direction flag",
+    "Differential paths use original callees with deterministic CRT allocation and release. The native driver uses the game objects and CRT heap."
+  ],
+  "exclusions": [
+    "Original source-level return type, construction of the global template and every possible descriptor alias",
+    "Arbitrary concurrent changes, exception resumption, fault-time registers and whole-game rendering"
+  ],
+  "fixtures": {
+    "tests/named_primitive/run_default.py": "363812ff850679c059dcab03ecddfb7936625c0fbd06d291eb98b82da632b5ee",
+    "tests/named_primitive/contract.py": "ce40a58d51a52a9ef157ebb620658a527a9967ac414c0c993583d505971d568f",
+    "tests/named_primitive/caller.c": "ec0714b52f27c0282e9f725409ee183e5907e0fc5c47930ef65bd09174fb2488",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
+  },
+  "review": {
+    "commit": "a940605c7da2ca45f2e4e85b51ed7043617e170e",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-named-resources/reviewed",
+    "result": "build/named-default-contract/fe6cb4e007c144d6abd7578692af500e/result.json",
+    "result_sha256": "182f6856583848c786d7763e5f520d31e7fb09938e709079b5b801d5979a8873",
+    "owner_sha256": "afbe692c6c8286baedb25256277128a9b3ff5e01afac7dc36513263b1e9bbefb",
+    "link_report_sha256": "65345127f7e8d5c15b3c56105c01d676f7209d64b53568852db6250dde37370f",
+    "cases_sha256": "5883fec90c04d4e01f32b4599666175ec7332c14bb835121ae2ad3a9213909fa",
+    "cases": 9,
+    "mutation_detections": 5,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 47
+    }
+  }
+}

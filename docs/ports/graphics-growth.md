@@ -8,6 +8,8 @@ On exhaustion, `Gfx_AllocTrackedBytes` calls the grower and allocates the reques
 
 ## Name pairs
 
+See [removal and expiry](named-resources.md) for the collision and shrinking behavior after deletion.
+
 `Gfx_InsertNamePair` (RVA `0x63950`) probes under a captured mask until it finds a zero resource ID. It can insert the same key twice. It writes the key, reloads the storage pointer and writes the ID. Even a zero ID increments the count. Growth begins when the doubled count exceeds capacity using a signed 32-bit comparison. [Insertion review](../../tracking/behavior/0x63950.json)
 
 `Gfx_GrowNamePairs` (RVA `0x639A0`) publishes the new storage before clearing it. It doubles the live capacity, updates the mask and inserts each occupied old pair in slot order. The count carries over. Each reinsertion increments it again and can trigger another growth before the first table is released. [Growth review](../../tracking/behavior/0x639a0.json)

@@ -1,0 +1,41 @@
+{
+  "rva": 396656,
+  "symbol": "Gfx_CopyPrimitiveParameters",
+  "owner": "decomp/src/graphics_resources.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "primitive-packet-v1",
+  "scope": "Copy byte-offset packets through the zero word, return the copied length or raw invalid header and return one for null. Verify forward access order, output aliasing, malformed lengths, partial faults and registration through a native heap caller.",
+  "assumptions": [
+    "Pinned VC4.2 x86 cdecl, unaligned word access and a clear direction flag",
+    "Differential paths use original callees with deterministic CRT allocation and release. The native driver uses the game objects and CRT heap."
+  ],
+  "exclusions": [
+    "Unbounded packet lists, scans wrapping the entire address space and arbitrary alias patterns",
+    "Arbitrary concurrent changes, exception resumption, fault-time registers and whole-game rendering"
+  ],
+  "fixtures": {
+    "tests/named_primitive/run_packet.py": "d2c5fa28398ea81099c4dca63ba223519031fb9d3f9b821d3d8e04e6194a3630",
+    "tests/named_primitive/contract.py": "ce40a58d51a52a9ef157ebb620658a527a9967ac414c0c993583d505971d568f",
+    "tests/named_primitive/caller.c": "ec0714b52f27c0282e9f725409ee183e5907e0fc5c47930ef65bd09174fb2488",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
+  },
+  "review": {
+    "commit": "a940605c7da2ca45f2e4e85b51ed7043617e170e",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-named-resources/reviewed",
+    "result": "build/primitive-packet-contract/95dbc209f94b4b0ca5a971c1c507cbdb/result.json",
+    "result_sha256": "77fc390b0c97241e275a8add234820d10bef57c782eacdea213316a9ea883fd7",
+    "owner_sha256": "afbe692c6c8286baedb25256277128a9b3ff5e01afac7dc36513263b1e9bbefb",
+    "link_report_sha256": "65345127f7e8d5c15b3c56105c01d676f7209d64b53568852db6250dde37370f",
+    "cases_sha256": "e16682595ac7db1fdfe38f529dad60e14c6d2b5eeee0b8baac45a8a4767839f5",
+    "cases": 48,
+    "mutation_detections": 37,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 42
+    }
+  }
+}

@@ -1,0 +1,41 @@
+{
+  "rva": 407648,
+  "symbol": "Gfx_RemoveNamePair",
+  "owner": "decomp/src/graphics_resources.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "name-pair-remove-v1",
+  "scope": "Probe by ID, clear the ID before the key, repair clusters with strict signed gap comparisons and shrink even on a miss. Check every home and adjacent gap in 16 slots, wrapped probing, moves, count overflow and collision visibility after native expiry.",
+  "assumptions": [
+    "Pinned VC4.2 x86 cdecl, unaligned word access and a clear direction flag",
+    "Differential paths use original callees with deterministic CRT allocation and release. The native driver uses the game objects and CRT heap."
+  ],
+  "exclusions": [
+    "Nonterminating probes, arbitrary corrupt masks and all possible cluster shapes",
+    "Arbitrary concurrent changes, exception resumption, fault-time registers and whole-game rendering"
+  ],
+  "fixtures": {
+    "tests/named_primitive/run_remove.py": "d2ccd8130d027a5b5c89e2ff37cf4a6620968cbefc3e7b05f78d01f83cc339fb",
+    "tests/named_primitive/contract.py": "ce40a58d51a52a9ef157ebb620658a527a9967ac414c0c993583d505971d568f",
+    "tests/named_primitive/caller.c": "ec0714b52f27c0282e9f725409ee183e5907e0fc5c47930ef65bd09174fb2488",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
+  },
+  "review": {
+    "commit": "a940605c7da2ca45f2e4e85b51ed7043617e170e",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-named-resources/reviewed",
+    "result": "build/name-pair-remove-contract/49694c3d2d464125a1473a432b7fbc00/result.json",
+    "result_sha256": "3827c543df78ce7f5b8595baee2f774af086f2681579282b6f09ba8ec4b0a48b",
+    "owner_sha256": "afbe692c6c8286baedb25256277128a9b3ff5e01afac7dc36513263b1e9bbefb",
+    "link_report_sha256": "65345127f7e8d5c15b3c56105c01d676f7209d64b53568852db6250dde37370f",
+    "cases_sha256": "a9a70899136b507b101c73755007a71134b8f176cc1a9db0c947336e8e42435b",
+    "cases": 276,
+    "mutation_detections": 24,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 43
+    }
+  }
+}

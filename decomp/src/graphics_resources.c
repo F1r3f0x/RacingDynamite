@@ -1371,156 +1371,92 @@ void Gfx_FreeNamedPrimitiveDescriptor(GfxNamedPrimitiveDescriptor *descriptor)
 }
 
 /* @original Gfx_CopyPrimitiveParameters (IGN_WIN.EXE @ 0x00460D70, original source unknown) */
-/* Cdecl offsets below include the saved DWORD registers and outgoing argument.
- * Raw EAX interface retained; original C return type unknown.
- * Native scheduling exception: windows_graphics_copy_refinement.md. */
-__declspec(naked)
 uint32_t Gfx_CopyPrimitiveParameters(const uint32_t *parameters, uint32_t **destination)
 {
-    __asm {
-        push esi
-        mov eax, 1
-        mov esi, [esp+4+4]
-        push edi
-        test esi, esi
-        je packet_null
-        xor edi, edi
-        test eax, eax
-    packet_scan:
-        je packet_allocate
-        mov eax, [esi+edi]
-        add edi, eax
-        cmp eax, 30
-        jg packet_invalid
-        test eax, eax
-        jge packet_scan
-    packet_invalid:
-        mov ecx, [esp+8+2*4]
-        pop edi
-        pop esi
-        mov dword ptr [ecx], 0
-        ret
-    packet_allocate:
-        add edi, 4
-        push edi
-        call Gfx_AllocBytes
-        mov ecx, [esp+8+3*4]
-        add esp, 4
-        mov edx, eax
-        mov [ecx], eax
-        xor eax, eax
-        test edi, edi
-        jle packet_exit
-    packet_byte:
-        mov cl, [esi+eax]
-        inc eax
-        cmp edi, eax
-        mov [eax+edx-1], cl
-        jg packet_byte
-        pop edi
-        pop esi
-        ret
-    packet_null:
-        mov ecx, [esp+8+2*4]
-        mov dword ptr [ecx], 0
-    packet_exit:
-        pop edi
-        pop esi
-        ret
+    const volatile unsigned char *source = (const volatile unsigned char *)parameters;
+    uint32_t length = 0;
+    uint32_t step, i;
+    volatile unsigned char *copy;
+
+    if (!source) {
+        *destination = 0;
+        return 1;
     }
+
+    /* Packet lengths are byte offsets. The terminating zero is a full word. */
+    do {
+        step = *(const volatile uint32_t *)(source + length);
+        if (step > 30u) {
+            *destination = 0;
+            return step;
+        }
+        length += step;
+    } while (step);
+    length += sizeof(uint32_t);
+
+    copy = (volatile unsigned char *)Gfx_AllocBytes(length);
+    *(uint32_t *volatile *)destination = (uint32_t *)copy;
+    for (i = 0; (int32_t)i < (int32_t)length; ++i) {
+        copy[i] = source[i];
+    }
+    return i;
+}
+
+/* Both temporary and registered records use the same forward copy. A write
+ * into an overlapping source must be visible to the next read. */
+static __inline void Gfx_CopyNamedRecordBytes(volatile void *output, const volatile void *input)
+{
+    volatile uint32_t *dst = (volatile uint32_t *)output;
+    const volatile uint32_t *src = (const volatile uint32_t *)input;
+    unsigned int i;
+
+    for (i = 0; i < 19; ++i)
+        dst[i] = src[i];
+    ((volatile unsigned char *)output)[76] = ((const volatile unsigned char *)input)[76];
 }
 
 /* @original Gfx_CopyNamedPrimitiveDefault (IGN_WIN.EXE @ 0x00460CB0, original source unknown) */
-/* Preserve the observed EAX name-pointer result on every normal return;
- * this source interface does not claim the historical C return type. */
 const char *Gfx_CopyNamedPrimitiveDefault(GfxNamedPrimitiveDescriptor *descriptor)
 {
     volatile GfxNamedPrimitiveDescriptor *view = descriptor;
-    uint32_t *volatile *parameters;
-    const char *name;
-    uint32_t *parameter_copy;
+    const char *volatile name;
+    uint32_t *volatile parameters;
 
-    memcpy(descriptor, (const void *)&g_nativeNamedPrimitiveDefault, sizeof(*descriptor));
+    Gfx_CopyNamedRecordBytes(descriptor, g_nativeNamedPrimitiveDefault);
+    Gfx_CopyAllocatedString(view->prefix.name, (char **)&view->prefix.name);
+    Gfx_CopyPrimitiveParameters(view->prefix.parameters, (uint32_t **)&view->prefix.parameters);
+
+    /* Snapshot both copies before publishing ownership to the caller. */
     name = view->prefix.name;
-    Gfx_CopyAllocatedString(name, (char **)&view->prefix.name);
-    parameters = &view->prefix.parameters;
-    Gfx_CopyPrimitiveParameters(*parameters, (uint32_t **)parameters);
-    name = view->prefix.name;
-    /* Preserve both original reads before either owned-pointer store. VC4.2
-     * reorders volatile reads without these instruction-free barriers. */
-    __asm { }
-    parameter_copy = *parameters;
-    __asm { }
+    parameters = view->prefix.parameters;
     view->owned_name = (void *)name;
-    /* Preserve native final-store/POP ordering, including write faults.
-     * This compiler scheduling boundary emits no instruction. */
-    __asm { }
-    view->owned_parameters = parameter_copy;
+    view->owned_parameters = parameters;
     return name;
 }
 
 /* @original Gfx_CopyNamedPrimitiveDescriptor (IGN_WIN.EXE @ 0x00460CF0, original source unknown) */
-/* Preserve its complete established117-byte body across growth-owner context;
- * keep live owned-pointer publication, DF and fault order. See
- * windows_gfx_pointer_growth_matching.md. Existing77/33/37/41 assertions remain. */
-__declspec(naked)
 void Gfx_CopyNamedPrimitiveDescriptor(GfxNamedPrimitiveDescriptor *descriptor, int32_t id)
 {
-    __asm {
-        mov eax, [esp+8]
-        push ebx
-        push esi
-        test eax, eax
-        push edi
-        jle grow_named_invalid
-        cmp dword ptr [g_nativeNamedControl+8], eax
-        jle grow_named_invalid
-        mov ecx, [g_nativeNamedControl+12]
-        mov ebx, [esp+16]
-        mov esi, [ecx+eax*4]
-        test esi, esi
-        jne grow_named_live
-        push ebx
-        call Gfx_CopyNamedPrimitiveDefault
-        add esp, 4
-        pop edi
-        pop esi
-        pop ebx
-        ret
-grow_named_live:
-        mov edi, ebx
-        mov ecx, 19
-        rep movsd
-        movsb
-        push ebx
-        mov eax, [ebx]
-        push eax
-        lea esi, [ebx+33]
-        call Gfx_CopyAllocatedString
-        add esp, 8
-        mov eax, [esi]
-        push esi
-        push eax
-        call Gfx_CopyPrimitiveParameters
-        add esp, 8
-        mov eax, [ebx]
-        mov ecx, [esi]
-        mov [ebx+37], eax
-        pop edi
-        mov [ebx+41], ecx
-        pop esi
-        pop ebx
-        ret
-grow_named_invalid:
-        mov ebx, [esp+16]
-        push ebx
-        call Gfx_CopyNamedPrimitiveDefault
-        add esp, 4
-        pop edi
-        pop esi
-        pop ebx
-        ret
+    volatile GfxNamedPrimitiveDescriptor *view = descriptor;
+    const GfxNamedPrimitiveDescriptor *record = 0;
+    const char *volatile name;
+    uint32_t *volatile parameters;
+
+    if (id > 0 && id < g_nativeNamedControl.capacity)
+        record = (const GfxNamedPrimitiveDescriptor *)
+            ((const volatile uint32_t *)g_nativeNamedControl.records)[id];
+    if (!record) {
+        Gfx_CopyNamedPrimitiveDefault(descriptor);
+        return;
     }
+
+    Gfx_CopyNamedRecordBytes(descriptor, record);
+    Gfx_CopyAllocatedString(view->prefix.name, (char **)&view->prefix.name);
+    Gfx_CopyPrimitiveParameters(view->prefix.parameters, (uint32_t **)&view->prefix.parameters);
+    name = view->prefix.name;
+    parameters = view->prefix.parameters;
+    view->owned_name = (void *)name;
+    view->owned_parameters = parameters;
 }
 
 /* @original Gfx_HashResourceName (IGN_WIN.EXE @ 0x00463790, original source unknown) */
@@ -1659,115 +1595,65 @@ void Gfx_ShrinkNamePairs(GfxPairStorageControl *control)
 }
 
 /* @original Gfx_RemoveNamePair (IGN_WIN.EXE @ 0x00463860, original source unknown) */
-/* Native signed circular-gap and ordered move schedule; see windows_named_resource_registration.md. */
-__declspec(naked)
 void Gfx_RemoveNamePair(uint32_t key, int32_t id, GfxPairStorageControl *control)
 {
-    __asm {
-        push ebx
-        mov edx, -1
-        push esi
-        push edi
-        mov esi, [esp+24]
-        push ebp
-        mov edi, [esp+20]
-        mov ecx, [esi+12]
-        mov esi, [esi+8]
-        and edi, esi
-        cmp dword ptr [ecx+edi*8+4], 0
-        je pair_remove_checked
-        mov eax, [esp+24]
-        xor ebx, ebx
-    pair_remove_probe:
-        cmp [ecx+edi*8+4], eax
-        je pair_remove_hit
-        inc edi
-        and edi, esi
-        cmp [ecx+edi*8+4], ebx
-        jne pair_remove_probe
-        jmp pair_remove_checked
-    pair_remove_hit:
-        mov edx, edi
-        lea eax, [ecx+edi*8]
-        mov esi, [esp+28]
-        mov dword ptr [eax+4], 0
-        mov dword ptr [eax], 0
-        dec dword ptr [esi+4]
-    pair_remove_checked:
-        cmp edx, -1
-        je pair_remove_shrink
-        xor edi, edi
-    pair_remove_cluster:
-        mov ebx, 1
-        mov esi, [esp+28]
-        mov ebp, [esi+8]
-        lea esi, [edx+1]
-        and esi, ebp
-        cmp [ecx+esi*8+4], edi
-        je pair_remove_cluster_end
-    pair_remove_find_end:
-        inc esi
-        and esi, ebp
-        cmp [ecx+esi*8+4], edi
-        jne pair_remove_find_end
-    pair_remove_cluster_end:
-        dec esi
-        and esi, ebp
-        cmp edx, esi
-        je pair_remove_moved
-        cmp edx, esi
-    pair_remove_candidate:
-        mov eax, [ecx+esi*8]
-        jle pair_remove_straight
-        and eax, ebp
-        cmp edx, eax
-        jle pair_remove_previous
-        cmp esi, eax
-        jge pair_remove_previous
-        jmp pair_remove_move
-    pair_remove_straight:
-        and eax, ebp
-        cmp eax, edx
-        jl pair_remove_move
-    pair_remove_previous:
-        dec esi
-        and esi, ebp
-        cmp edx, esi
-        jne pair_remove_candidate
-        jmp pair_remove_moved
-    pair_remove_move:
-        mov ebp, [ecx+esi*8+4]
-        lea eax, [ecx+esi*8]
-        lea edx, [ecx+edx*8]
-        mov ebx, [eax]
-        mov [edx], ebx
-        xor ebx, ebx
-        mov [edx+4], ebp
-        mov edx, esi
-        mov [eax], edi
-        mov [eax+4], edi
-    pair_remove_moved:
-        cmp ebx, 1
-        jne pair_remove_cluster
-    pair_remove_shrink:
-        mov esi, [esp+28]
-        mov eax, [esi]
-        cmp eax, 16
-        jle pair_remove_exit
-        mov ecx, [esi+4]
-        shl ecx, 3
-        cmp ecx, eax
-        jge pair_remove_exit
-        push esi
-        call Gfx_ShrinkNamePairs
-        add esp, 4
-    pair_remove_exit:
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        ret
+    volatile GfxPairStorageControl *table = control;
+    volatile uint32_t *pairs = table->storage;
+    uint32_t mask = table->limit;
+    uint32_t index = key & mask;
+    uint32_t gap = 0xffffffffu;
+    int32_t capacity;
+
+    /* The key only selects the first slot. The scan matches on ID alone. */
+    while (pairs[index * 2u + 1u]) {
+        if (pairs[index * 2u + 1u] == (uint32_t)id) {
+            pairs[index * 2u + 1u] = 0;
+            pairs[index * 2u] = 0;
+            --table->opaque_prefix[1];
+            gap = index;
+            break;
+        }
+        index = (index + 1u) & mask;
     }
+
+    if (gap == 0xffffffffu)
+        goto check_shrink;
+    for (;;) {
+        uint32_t slot, moved_id;
+
+        mask = table->limit;
+        slot = (gap + 1u) & mask;
+        while (pairs[slot * 2u + 1u])
+            slot = (slot + 1u) & mask;
+
+        /* Search backwards. The original strict comparisons skip even a
+         * key whose home is the gap, leaving it unreachable by lookup. */
+        for (;;) {
+            int32_t home;
+            slot = (slot - 1u) & mask;
+            if (slot == gap)
+                break;
+            home = (int32_t)(pairs[slot * 2u] & mask);
+            if (home < (int32_t)gap &&
+                ((int32_t)gap <= (int32_t)slot || (int32_t)slot < home))
+                break;
+        }
+        if (slot == gap)
+            break;
+
+        moved_id = pairs[slot * 2u + 1u];
+        pairs[gap * 2u] = pairs[slot * 2u];
+        pairs[gap * 2u + 1u] = moved_id;
+        pairs[slot * 2u] = 0;
+        pairs[slot * 2u + 1u] = 0;
+        gap = slot;
+    }
+
+check_shrink:
+    /* Even an unsuccessful removal can shrink a sparse table. */
+    capacity = (int32_t)table->opaque_prefix[0];
+    if (capacity > 16 && (int32_t)(table->opaque_prefix[1] * 8u) < capacity)
+        Gfx_ShrinkNamePairs(control);
 }
 
 int32_t Gfx_NamedPrimitiveOpNative(const GfxNamedPrimitiveDescriptor *, int32_t);
@@ -4360,191 +4246,69 @@ legacy_invalid:
     }
 }
 
-typedef struct GfxNamedOperationFrame {
-    uint32_t saved_ebp, saved_edi, saved_esi, saved_ebx, return_address;
-    const GfxNamedPrimitiveDescriptor *descriptor;
-    int32_t id;
-} GfxNamedOperationFrame;
-enum {
-    NPO_WORD = sizeof(uint32_t),
-    NPO_DESCRIPTOR = offsetof(GfxNamedOperationFrame,descriptor),
-    NPO_ID = offsetof(GfxNamedOperationFrame,id),
-    NPO_CURSOR = offsetof(GfxPointerTable,opaque_prefix),
-    NPO_CAPACITY = offsetof(GfxPointerTable,capacity),
-    NPO_RECORDS = offsetof(GfxPointerTable,records),
-    NPO_PARAMETERS = offsetof(GfxNamedPrimitiveDescriptor,prefix) +
-        offsetof(GfxNamedPrimitiveDefault,parameters),
-    NPO_BYTES = sizeof(GfxNamedPrimitiveDescriptor),
-    NPO_WORDS = sizeof(GfxNamedPrimitiveDescriptor)/sizeof(uint32_t)
-};
-typedef char Gfx_NamedOperationFrameLayout[(sizeof(GfxNamedOperationFrame)==28 &&
-    NPO_WORD==4 && NPO_DESCRIPTOR==20 && NPO_ID==24 && NPO_CURSOR==0 &&
-    NPO_CAPACITY==8 && NPO_RECORDS==12 && NPO_PARAMETERS==33 &&
-    NPO_BYTES==77 && NPO_WORDS==19 &&
-    offsetof(GfxNamedPrimitiveDefault,name)==0) ? 1 : -1];
-
-/* @original Gfx_NamedPrimitiveOpNative (IGN_WIN.EXE @ 0x00460DE0, original source unknown)
- * Complete-owner C forms remain405..449 bytes versus419. Preserve captured slot,
- * live root reloads,real hash/pair calls,77-byte REP copy and publication order.
- * See windows_named_primitive_operation_match.md for the assembly exception.
- */
-__declspec(naked)
+/* @original Gfx_NamedPrimitiveOpNative (IGN_WIN.EXE @ 0x00460DE0, original source unknown) */
 int32_t Gfx_NamedPrimitiveOpNative(const GfxNamedPrimitiveDescriptor *descriptor, int32_t id)
 {
-    __asm {
-        push ebx
-        push esi
-        mov esi, [esp+NPO_DESCRIPTOR-2*NPO_WORD]
-        push edi
-        mov ebx, [esp+NPO_ID-NPO_WORD]
-        push ebp
-npo_retry:
-        test esi, esi
-        je short npo_remove
-        test ebx, ebx
-        jne npo_validate
-        mov eax, dword ptr [g_nativeNamedControl+NPO_CURSOR]
-        cmp dword ptr [g_nativeNamedControl+NPO_CAPACITY], eax
-        jg npo_select
-        push offset g_nativeNamedControl
-        call Gfx_GrowPointerTable
-        add esp, NPO_WORD
-        jmp short npo_retry
-npo_remove:
-        test ebx, ebx
-        jle short npo_zero
-        cmp dword ptr [g_nativeNamedControl+NPO_CAPACITY], ebx
-        jle short npo_zero
-        mov eax, dword ptr [g_nativeNamedControl+NPO_RECORDS]
-        mov esi, [eax+ebx*NPO_WORD]
-        test esi, esi
-        je short npo_remove_record
-        mov eax, [esi]
-        push eax
-        call Gfx_HashResourceName
-        add esp, NPO_WORD
-        push offset g_nativeNamedPairStorage
-        push ebx
-        push eax
-        call Gfx_RemoveNamePair
-        add esp, 3*NPO_WORD
-        mov eax, [esi]
-        push eax
-        call Gfx_FreeBytes
-        add esp, NPO_WORD
-        mov eax, [esi+NPO_PARAMETERS]
-        push eax
-        call Gfx_FreeBytes
-        add esp, NPO_WORD
-npo_remove_record:
-        mov eax, dword ptr [g_nativeNamedControl+NPO_RECORDS]
-        mov ecx, [eax+ebx*NPO_WORD]
-        push ecx
-        call Gfx_FreeBytes
-        add esp, NPO_WORD
-        mov ecx, dword ptr [g_nativeNamedControl+NPO_RECORDS]
-        mov dword ptr [ecx+ebx*NPO_WORD], 0
-        cmp dword ptr [g_nativeNamedControl+NPO_CURSOR], ebx
-        jle short npo_zero
-        mov dword ptr [g_nativeNamedControl+NPO_CURSOR], ebx
-npo_zero:
-        xor eax, eax
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        ret
-npo_select:
-        mov ebx, dword ptr [g_nativeNamedControl+NPO_CURSOR]
-        lea eax, [ebx+1]
-        cmp dword ptr [g_nativeNamedControl+NPO_CAPACITY], eax
-        jle short npo_publish_cursor
-        lea ecx, [eax*NPO_WORD]
-        add ecx, dword ptr [g_nativeNamedControl+NPO_RECORDS]
-npo_scan:
-        cmp dword ptr [ecx], 0
-        je short npo_publish_cursor
-        add ecx, NPO_WORD
-        inc eax
-        cmp dword ptr [g_nativeNamedControl+NPO_CAPACITY], eax
-        jg short npo_scan
-npo_publish_cursor:
-        mov dword ptr [g_nativeNamedControl+NPO_CURSOR], eax
-        jmp short npo_commit
-npo_validate:
-        jl npo_invalid
-        cmp dword ptr [g_nativeNamedControl+NPO_CAPACITY], ebx
-        jle npo_invalid
-npo_commit:
-        mov eax, dword ptr [g_nativeNamedControl+NPO_RECORDS]
-        lea ebp, [eax+ebx*NPO_WORD]
-        mov edi, [ebp]
-        test edi, edi
-        jne short npo_replace
-        push NPO_BYTES
-        call Gfx_AllocBytes
-        add esp, NPO_WORD
-        mov [ebp], eax
-        jmp short npo_copy
-npo_replace:
-        mov eax, [edi]
-        push eax
-        call Gfx_HashResourceName
-        add esp, NPO_WORD
-        push offset g_nativeNamedPairStorage
-        push ebx
-        push eax
-        call Gfx_RemoveNamePair
-        add esp, 3*NPO_WORD
-        mov eax, [edi]
-        push eax
-        call Gfx_FreeBytes
-        add esp, NPO_WORD
-        mov eax, [edi+NPO_PARAMETERS]
-        push eax
-        call Gfx_FreeBytes
-        add esp, NPO_WORD
-npo_copy:
-        mov eax, dword ptr [g_nativeNamedControl+NPO_RECORDS]
-        mov ecx, NPO_WORDS
-        mov ebp, [eax+ebx*NPO_WORD]
-        mov edi, ebp
-        push ebp
-        rep movsd
-        movsb
-        mov ecx, [ebp]
-        push ecx
-        call Gfx_CopyAllocatedString
-        add esp, 2*NPO_WORD
-        mov eax, [ebp]
-        push eax
-        call Gfx_HashResourceName
-        add esp, NPO_WORD
-        add ebp, NPO_PARAMETERS
-        push offset g_nativeNamedPairStorage
-        push ebx
-        push eax
-        call Gfx_InsertNamePair
-        add esp, 3*NPO_WORD
-        mov eax, [ebp]
-        push ebp
-        push eax
-        call Gfx_CopyPrimitiveParameters
-        add esp, 2*NPO_WORD
-        mov eax, ebx
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        ret
-npo_invalid:
-        xor eax, eax
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        ret
+    volatile GfxPointerTable *table = &g_nativeNamedControl;
+    GfxPairStorageControl *names = (GfxPairStorageControl *)&g_nativeNamedPairStorage;
+    volatile uint32_t *slot;
+    volatile GfxNamedPrimitiveDescriptor *record;
+    uint32_t hash;
+
+    if (descriptor && id == 0) {
+        uint32_t next;
+
+        for (;;) {
+            volatile int32_t cursor = (int32_t)table->opaque_prefix[0];
+            if (table->capacity > cursor)
+                break;
+            Gfx_GrowPointerTable((GfxPointerTable *)table);
+        }
+        /* Selection rereads the cursor after the capacity check. */
+        id = (int32_t)table->opaque_prefix[0];
+        next = (uint32_t)id + 1u;
+        if ((int32_t)next < table->capacity) {
+            const volatile uint32_t *records = table->records;
+            while (records[next]) {
+                ++next;
+                if ((int32_t)next >= table->capacity)
+                    break;
+            }
+        }
+        table->opaque_prefix[0] = next;
+    } else if (id <= 0 || id >= table->capacity) {
+        return 0;
     }
+
+    slot = table->records + id;
+    record = (volatile GfxNamedPrimitiveDescriptor *)*slot;
+    if (record) {
+        /* Registered records own the prefix pointers, unlike temporary copies. */
+        hash = Gfx_HashResourceName(record->prefix.name);
+        Gfx_RemoveNamePair(hash, id, names);
+        Gfx_FreeBytes((void *)record->prefix.name);
+        Gfx_FreeBytes(record->prefix.parameters);
+    }
+
+    if (!descriptor) {
+        Gfx_FreeBytes((void *)((volatile uint32_t *)table->records)[id]);
+        ((volatile uint32_t *)table->records)[id] = 0;
+        if ((int32_t)table->opaque_prefix[0] > id) {
+            table->opaque_prefix[0] = (uint32_t)id;
+        }
+        return 0;
+    }
+
+    /* Allocate through the captured slot, then reload the live table. */
+    if (!record)
+        *slot = (uint32_t)Gfx_AllocBytes(sizeof(*record));
+    record = (volatile GfxNamedPrimitiveDescriptor *)((volatile uint32_t *)table->records)[id];
+    Gfx_CopyNamedRecordBytes(record, descriptor);
+    Gfx_CopyAllocatedString(record->prefix.name, (char **)&record->prefix.name);
+    hash = Gfx_HashResourceName(record->prefix.name);
+    Gfx_InsertNamePair(hash, id, names);
+    Gfx_CopyPrimitiveParameters(record->prefix.parameters, (uint32_t **)&record->prefix.parameters);
+    return id;
 }
 
 typedef struct GfxNameListLocals {
