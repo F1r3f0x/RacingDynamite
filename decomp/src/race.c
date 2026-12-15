@@ -15271,76 +15271,36 @@ const double g_raceDynamicsLandingMargin = 5.0; /* VA00479BA8 */
 const double g_raceDynamicsTrackingStep = 0.013888888888888888; /* VA00479BB0 */
 
 /* @original sub_00423EA0 (IGN_WIN.EXE @ 0x00423EA0, original source unknown) */
-__declspec(naked)
 void sub_00423EA0(int32_t index)
 {
-    __asm {
-        mov eax, [esp+4]
-        push ebx
-        mov ecx, eax
-        shl ecx, 8
-        add ecx, eax
-        lea edx, [ecx+ecx*8]
-        mov ecx, [g_pGameRacerStates]
-        lea eax, [eax+edx*2]
-        lea edx, [eax*4]
-        add ecx, edx
-        fld qword ptr [ecx+0x120]
-        fadd qword ptr [g_raceDynamicsLandingMargin]
-        fcomp qword ptr [ecx+8]
-        fnstsw ax
-        test ah, 0x41
-        jne landing_exit
-        mov eax, [ecx+0x270]
-        cmp eax, 1
-        jne landing_exit
-        mov dword ptr [ecx+0x270], 0
-        mov eax, [g_pGameRacerStates]
-        mov dword ptr [eax+edx+0x278], 1
-    landing_exit:
-        pop ebx
-        ret
+    uint32_t offset = (uint32_t)index * sizeof(RaceDynamicsRacerView);
+    volatile RaceDynamicsRacerView *racer =
+        (volatile RaceDynamicsRacerView *)((uintptr_t)g_pGameRacerStates + offset);
+    if (racer->ground_y + g_raceDynamicsLandingMargin > racer->y && racer->airborne == 1) {
+        racer->airborne = 0;
+        racer = (volatile RaceDynamicsRacerView *)((uintptr_t)g_pGameRacerStates + offset);
+        racer->landing_impact = 1;
     }
 }
 
 /* @original sub_00423F00 (IGN_WIN.EXE @ 0x00423F00, original source unknown) */
-__declspec(naked)
 void sub_00423F00(int32_t index)
 {
-    __asm {
-        mov eax, [esp+4]
-        push ebx
-        push ebp
-        mov ecx, eax
-        shl ecx, 8
-        add ecx, eax
-        lea edx, [ecx+ecx*8]
-        mov ecx, [g_pGameRacerStates]
-        lea ebx, [eax+edx*2]
-        mov ebp, [ecx+ebx*4+0x4848]
-        test ebp, ebp
-        jne tracking_exit
-        lea ecx, [eax*8]
-        sub ecx, eax
-        lea ecx, [eax+ecx*4]
-        mov eax, [g_pVehicleCameraStates]
-        shl ecx, 4
-        add eax, ecx
-        fld qword ptr [eax+0x78]
-        fmul qword ptr [g_raceDynamicsTrackingStep]
-        fadd qword ptr [eax+0x68]
-        fstp qword ptr [eax+0x68]
-        mov eax, [g_pVehicleCameraStates]
-        add eax, ecx
-        fld qword ptr [eax+0x80]
-        fmul qword ptr [g_raceDynamicsTrackingStep]
-        fadd qword ptr [eax+0x70]
-        fstp qword ptr [eax+0x70]
-    tracking_exit:
-        pop ebp
-        pop ebx
-        ret
-    }
+    uint32_t racer_offset = (uint32_t)index * sizeof(RaceDynamicsRacerView);
+    uint32_t camera_offset = (uint32_t)index * sizeof(RaceDynamicsCameraView);
+    volatile RaceDynamicsRacerView *racer =
+        (volatile RaceDynamicsRacerView *)((uintptr_t)g_pGameRacerStates + racer_offset);
+    volatile RaceDynamicsCameraView *camera;
+    double increment;
+
+    if (racer->tracking_gate != 0)
+        return;
+    camera = (volatile RaceDynamicsCameraView *)((uintptr_t)g_pVehicleCameraStates + camera_offset);
+    increment = camera->velocity_x * g_raceDynamicsTrackingStep;
+    camera->x = increment + camera->x;
+    camera = (volatile RaceDynamicsCameraView *)((uintptr_t)g_pVehicleCameraStates + camera_offset);
+    increment = camera->velocity_z * g_raceDynamicsTrackingStep;
+    camera->z = increment + camera->z;
 }
 
 /* @original sub_0040FEE0 (IGN_WIN.EXE @ 0x0040FEE0, original source unknown) */

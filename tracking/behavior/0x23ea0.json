@@ -1,0 +1,58 @@
+{
+  "rva": 147104,
+  "symbol": "sub_00423EA0",
+  "owner": "decomp/src/race.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "race-landing-v1",
+  "scope": "Complete landing: wrapped index/racer stride; ordered extended ground+5 versusY comparison rejects equal/unordered, reads airborne only after strict greater-than, clears exact1 then reloads racer root for event1 publication. Direct expression preserves original evaluation/discard exception effects; rejected double-local draft sets an extra native precision flag after comparison. Compare2980 complete shared-memory/order/normal-ABI/FP/first-fault cases;472 detect algorithmic mutation and6 detect forced spill. Native actual coordinator two-call/cleanup boundary compares21960 original/C hardware cases, all unaffected bytes and valid incoming FP payloads/status, with both mutations failing181.",
+  "assumptions": [
+    "Pinned VC4.2 existing /G5 /TC complete race.c owner; ordinary x86 cdecl void(int32 index), one caller-cleaned DWORD, preserved EBX/ESI/EDI/EBP/stack and clear DF; volatile EAX/ECX/EDX and integer flags are incidental",
+    "Existing asserted18508-byte racer/464-byte camera views and public declarations reused; no new backing/guards/capacity or owner/profile change. Unsigned uintptr/index products retain original32-bit wrapping addresses",
+    "All16 original readonly margin/step bytes and section permissions authenticated in the original, original-source reference object and linked native images",
+    "Native reference.h is generated per run from complete hash-authenticated original94/101-byte functions; only all decoded absolute data operands are rebound to canonical native globals. Reference bodies are private test inputs and never production code",
+    "Complete3989-byte original coordinator and linked COFF body/relocations verified. Actual span4228c8..422917 runs with seeded EDIindex; temporary RET at continuation and only reference-phase CALL redirection. Candidate phase restores both measured C CALLs; primary and companion C bodies checked in every native image",
+    "Native21960 matrix:183 raw input records, three masked precisions/four rounding modes, empty/two-value FP stacks, five indices(-1/0/1/40000000/80000000). Native reference and C get identical initialized records/roots/raw fields/control/stack; all opaque/unchosen bytes checked exactly",
+    "Native helper inputs isolate exception effects and include one combined boundary. Hardware original results/status are compared at runtime, rather than inferred from Unicorn flags. Masked initially-clear native exception status; emulated initial sticky flags and modeled redirection/fault inputs additionally tested",
+    "Final C arithmetic keeps the needed extended values under the measured compiler. Both an algorithmic mutation and forced binary64 temporary fail emulation and native comparison; source-scoped mutations change only the tested definition",
+    "Only two source definitions change; four unchanged sibling code outputs differ. All prior contracts are replayed against the fresh production link; machine-code sizes/register allocation/classification do not grant or remove credit"
+  ],
+  "exclusions": [
+    "Full coordinator entry, earlier player/racer routing/gates and remaining continuation are not exercised by this native boundary; the prior2eae20b whole-game pair predates these conversions",
+    "Unmasked FP trap delivery, all possible incoming FP statuses/payloads/depths, arbitrary concurrency/aliases, private code/frame/stack aliases and exception recovery",
+    "At memory faults, compiler-private FP temporaries/frame restoration and fault-time FP payload/status are unverified; compared fault scope is shared state/access prefix, first fault and control word",
+    "Incidental FP condition codes, private unused FP-register payloads and integer flags are excluded; normal native exception flags/TOP/control/tags and valid live payloads are checked",
+    "Point-transform helper0x0FEE0 remains assembly/open. No general physics, timing, multiplayer, rendering, audio or gameplay fidelity acceptance; unresolved presentation growth is retained in game docs. Revisit with full coordinator path tracing and separate point-transform C/native controls"
+  ],
+  "fixtures": {
+    "tests/race_dynamics/run_landing.py": "f4fcc879f2eef1cf6d40065b757f77036e327058d1cf6c10bf0de099fb4d5f3c",
+    "tests/race_dynamics/run_common.py": "ebe3a1ece5e1940d34accc7c0905677d5bd5ca956aea7c2346a3f4dde3d7a1fa",
+    "tests/race_dynamics/oracle.py": "1a81fb9fce1081ad97e7222e5d777f04b203d0822dd798f7e8be5ae090574359",
+    "tests/race_dynamics/mutations.py": "c1addec4c2ccb1741465a7ff849b0379eb424287bb3a80beb8278d4e3f22f3e4",
+    "tests/race_dynamics/original_controls.py": "ce55c8f92c9da52983c7f815a3ab68d8ca504ea17534059cbe07810a9aa9d9e8",
+    "tests/race_dynamics/native_calls.py": "383fac4459a7edbd67d3ee7da28752eeef342cdd72587c9b020f5bcf374eb15f",
+    "tests/race_dynamics/native_controls.py": "727f894fcfcc86e0718eb550c6f99013bf76b66bcf601da73564edab3dc0183a",
+    "tests/race_dynamics/caller.c": "c606638885c787b2548b462744aeafe2821ea041505dff2dd6915bba118b4944",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82",
+    "tools/matching_core.py": "56bd7503aa01043143cef4193d8fdb48a2b4a35598776716fec28171c6c1d42c",
+    "tools/vendor_runtime.py": "746ce6e23d58a049150d14a811f75c2ea5fd51916817ee276c593271e7aca17b"
+  },
+  "review": {
+    "commit": "aee1c69e2b93be57a1c5c5edf4cd651d75ea6d7e",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-race-dynamics/reviewed",
+    "result": "build/race-landing/4986ba32bd764772bcee3eb0ee6eb97c/result.json",
+    "result_sha256": "538f1ad772dfc9ed8858e689e127d0bb0d76cd1725ec07a5953df7e800c52c40",
+    "owner_sha256": "5208cd19aa3a273a7160022c5de7f612240871f0f5ece2ef11632632ebd3ed9f",
+    "link_report_sha256": "b7c6afdc17ca116773652226a506f8f5692a61eb909cee01446f54b27bd2cf77",
+    "cases_sha256": "b89a07b4634b1c44bbe21ee9e996b2627aa2bd79892ec4ddce1fa832c4232287",
+    "cases": 2980,
+    "mutation_detections": 472,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 181
+    }
+  }
+}

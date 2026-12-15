@@ -287,3 +287,32 @@ progression, multiplayer, exhaustive tracks/assets, timing or pixel/audio
 fidelity. On recurrence, retain window/mode/state correlation and capture the
 actual signal sender and launcher teardown phase. Live function progress is
 available through `python tools/port_status.py`.
+
+## Reviewed object-grid integration
+
+At `2eae20b`, serial authenticated-original and qualified-image controls each
+completed one Coop solo Championship on track 0: three laps, last-place results
+and quit, stable menu return and normal exit. Game, observer, driver, launcher
+and foreground supervisor statuses were zero. Both midrace, finish, results
+and stable-menu images were inspected directly. Captured PCM was nonzero without
+a listening or audio fidelity verdict.
+[Private retained pair](../build/race-drive-v7/2eae20b-championship-pair.json)
+and [review, mode-change interval and limits](../build/race-drive-v7/2eae20b-championship-review.json).
+
+Original grid-through-menu mode samples stayed 320×200 (250 samples). The
+qualified run recorded 235 samples at 320×200 and 16 at 1024×768. Growth occurred
+between the finish capture and first results capture; later results/menu roots
+contained 320×200 game content at the upper left. All successful native Wine
+window/client queries, including after finish and menu return, stayed
+`(0,0,320,200)`. All 248 original and 249 qualified racing window samples were
+foreground/not iconic. Host focus queries reported PointerRoot/BadWindow and
+EWMH properties were absent, so they do not resolve activation or surface causes.
+
+The same intermittent presentation pattern is documented in pre-grid pairs;
+its cause remains open. On recurrence, correlate original/qualified DirectDraw,
+display-mode, activation and surface-call traces across finish/results with
+native state/window and host mode observations. Earlier launcher-143 causes
+also remain open; no 143 occurred here. This checkpoint verifies the ordinary
+object-grid game path, not display equivalence, Championship progression,
+multiplayer, exhaustive assets, timing or pixel/audio fidelity. It predates the
+two physics helper conversions. Live progress: `python tools/port_status.py`.

@@ -30,6 +30,24 @@ class Contract:
 
 # A review selects a known contract. Only the registry supplies executable paths.
 CONTRACTS = {
+    'race-landing-v1': Contract(
+        0x23ea0, '_sub_00423EA0', 'tests/race_dynamics/run_landing.py',
+        ('tests/race_dynamics/run_common.py', 'tests/race_dynamics/oracle.py',
+         'tests/race_dynamics/mutations.py', 'tests/race_dynamics/original_controls.py',
+         'tests/race_dynamics/native_calls.py', 'tests/race_dynamics/native_controls.py',
+         'tests/race_dynamics/caller.c', 'tests/table_init/contract.py',
+         'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py',
+         'tools/matching_core.py', 'tools/vendor_runtime.py'),
+        Path('build/race-landing'), 181),
+    'race-camera-tracking-v1': Contract(
+        0x23f00, '_sub_00423F00', 'tests/race_dynamics/run_tracking.py',
+        ('tests/race_dynamics/run_common.py', 'tests/race_dynamics/oracle.py',
+         'tests/race_dynamics/mutations.py', 'tests/race_dynamics/original_controls.py',
+         'tests/race_dynamics/native_calls.py', 'tests/race_dynamics/native_controls.py',
+         'tests/race_dynamics/caller.c', 'tests/table_init/contract.py',
+         'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py',
+         'tools/matching_core.py', 'tools/vendor_runtime.py'),
+        Path('build/race-camera-tracking'), 181),
     'lisa-object-grid-v1': Contract(
         0x46ca0, '_Lisa_InitSpatialGrid', 'tests/lisa_grid/run_grid.py',
         ('tests/lisa_grid/oracle.py', 'tests/lisa_grid/native_calls.py',

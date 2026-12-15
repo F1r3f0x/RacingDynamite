@@ -1,3 +1,11 @@
+# Reviewed landing and tracking C leaves
+
+The landing (`0x23EA0`) and tracking (`0x23F00`) functions are now complete C.
+The point-transform helper (`0x0FEE0`) remains open. See [the current behavior,
+native reference method, precision counterexamples and limits](../ports/race-dynamics-leaves.md).
+The source/frame exceptions below are retained historical evidence, without
+constraining the C compiler's incidental registers, frame or code sizes.
+
 # Vehicle collision dependency leaves
 
 Owner: existing complete race.c, original source filename unknown. The unchanged

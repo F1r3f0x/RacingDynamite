@@ -293,3 +293,13 @@ $$\text{Pitch}_{\text{cam}} = 24^\circ + 0.35 \cdot \theta_{\text{car}}$$
 | `PHYSICS_MAX_SLOPE_SIN` | `0.95` | `0x00479ca0` | Arcsin clamping limit for pitch/roll angles. |
 | `PHYSICS_RATE_LIMIT_RAD` | `0.1` | `0x00479cb0` | Max pitch/roll rate of change per tick. |
 | `PHYSICS_WORLD_OFFSET` | `25600.0` | `0x00479c48` | World origin centering offset ($50 \times 512$). |
+
+## Landing and camera helper behavior
+
+The Windows landing helper clears the airborne word only when the extended
+`ground_y + 5` comparison is strictly above the racer Y and that word is exactly
+one. It then reloads the racer root before publishing the landing event. The
+camera helper skips nonzero tracking gates and updates X before reloading the
+camera root for Z, using the original stored double approximation to `1/72`.
+These observations do not establish a physical frequency for the coordinator.
+[Original/C state, native FP controls and caller-boundary limits](../ports/race-dynamics-leaves.md).
