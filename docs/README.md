@@ -34,6 +34,7 @@ This guide covers the engine and asset formats of *Ignition* (1997). The port ta
 | [Scene polygon handler selection](ports/lisa-scene-handler-selection.md) | Signed quarter-depth arithmetic, live mode reads, transient dispatch writes and original batch packets through the native scene caller. |
 | [Scene point and line producers](ports/lisa-point-line-producers.md) | Packet schedules, asymmetric depth clamps, alias-driven rereads and original bucket chains through native indirect dispatch. |
 | [Indexed triangle producers](ports/lisa-indexed-triangles.md) | Signed bounds, raw-mask winding, wrapped depths, live cursor reloads and original packets through native indirect dispatch. |
+| [Lookup-triangle depth blending](ports/lisa-depth-blend.md) | Original material/camera gates, extended products, second-depth rereads, lower clamps and four native wrappers. |
 | [LISA compositing span rows](ports/lisa-composited-spans.md) | Ordered destination/texture/lookup pipeline, fractional carry, packed counter outputs and exact patterned native buffers. |
 | [Rasterizer startup](ghidra/windows_rasterizer_initialization.md#dimensions-and-perspective-tables-in-the-c-port) | Dimensions, precision tables, shared allocation failures and opaque span dispatch. |
 | [Scene viewports](ghidra/windows_race_graphics_scene.md#4-reviewed-windows-behavior) and [camera projection](ghidra/windows_lisa_camera_viewport.md#reviewed-windows-behavior) | Split-screen rectangles, scale truncation and the two rasterizer calls. |

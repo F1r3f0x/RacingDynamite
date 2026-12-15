@@ -98,6 +98,13 @@ The rasterizer operates exclusively on **8-bit indexed color framebuffers** (`64
 
 ## 2.1 Backface Culling & Double-Sided Mesh Architecture
 
+For the authenticated Windows helper at `0x44CB20`, the reviewed rule is signed
+rectangle rejection followed by wrapped integer winding on coordinates shifted
+right four bits, XOR with the full orientation word, and a strictly positive
+result. It also requires the wrapped signed Z sum to exceed 600. There is no
+floating area tolerance in that helper. The DOS/modern-renderer discussion below
+does not replace this Windows contract. [C behavior and verification limits](../ports/lisa-depth-blend.md).
+
 In original Ignition (`MAINDOS.EXE` / Lisa3D rasterizer at `Lisa_DrawTriangle_OpcodeHelper` `0x0044cb20`), every triangle undergoes 2D screen-space backface culling:
 
 $$\text{area} = (x_1 - x_0)(y_2 - y_0) - (y_1 - y_0)(x_2 - x_0)$$
@@ -177,6 +184,14 @@ If $w_0 \ge 0 \land w_1 \ge 0 \land w_2 \ge 0$:
 ---
 
 ## 3.4 Two-Pass Ordering Table & Model-Type Opcode Routing
+
+The Windows `0x44CB20` producer reads the **signed 16-bit object word at offset
+30**, rather than applying a 12-bit mask itself. Eligible materials select
+opcode 21 only when depth is at most 720, camera option `+0x58` is nonzero and
+the polygon's high word is not `0x004D`; otherwise it emits opcode 18. Four
+wrappers supply transparency or shade lookup pointers and bias 0 or 80.
+These producer checks do not verify the DOS/modern pixel, Z-buffer or asset
+interpretations below. [Reviewed producer contract](../ports/lisa-depth-blend.md).
 
 Reverse engineering of `MAINDOS.EXE` (`Track_PreprocessPlacements` at `FUN_0041b360`, `Lisa_DrawTriangle_OpcodeHelper` at `0x0044cb20`, `Lisa_RenderSubmeshes` at `0x0044c1f0`, and `Lisa_ExecuteRasterizerCommands` at `0x0044f0e9`) reveals that Lisa3D implements a dual-pass ordering table (OT) architecture with conditional opcode dispatch based on placed object archetype IDs:
 
@@ -377,3 +392,11 @@ LISA compositing combines destination/texture bytes through a caller-supplied lo
 The LISA composited triangle parent captures each endpoint pair before publishing it, reads frame before pitch, and preserves workspace/header reloads across both halves. Its complete C child closure and real threaded dispatcher lists are checked independently of whole-game fidelity. [Reviewed parent behavior and limits](../ports/lisa-composited-triangle.md)
 
 LISA scene handler selection caches the camera/depth, publishes the signed quarter-depth word before reading expansion mode, and preserves two slot-17 writes in the nonexpanded reset branch. Expanded batch selection skips the reset read. [Reviewed selection, aliases and native caller limits](../ports/lisa-scene-handler-selection.md)
+
+The Windows lookup-triangle helper consumes one 44-byte polygon, producing a
+40-byte direct or 72-byte expanded packet. Expanded depths 481–720 interpolate
+around the signed mean with the original float coefficient and extended x87
+products; a product rounded to binary64 can change the emitted integer. Bias
+and material adjustment precede a lower clamp in both branches. Its four real
+wrappers and scene caller are exercised with packet, bucket and FP controls.
+[Reviewed C behavior and limits](../ports/lisa-depth-blend.md)

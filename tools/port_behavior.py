@@ -30,6 +30,16 @@ class Contract:
 
 # A review selects a known contract. Only the registry supplies executable paths.
 CONTRACTS = {
+    'lisa-depth-blend-v1': Contract(
+        0x4cb20, '_Lisa_EmitPolygon4CB20', 'tests/lisa_depth_blend/run_blend.py',
+        ('tests/lisa_depth_blend/oracle.py', 'tests/lisa_depth_blend/original_controls.py',
+         'tests/lisa_depth_blend/native_calls.py', 'tests/lisa_depth_blend/native_controls.py',
+         'tests/lisa_depth_blend/native_status.json', 'tests/lisa_depth_blend/caller.c',
+         'tests/font_scan/contract.py', 'tests/lisa_left_clamp/native_binding.py',
+         'tests/table_init/contract.py', 'tools/port_leaf_contract.py',
+         'tools/lisa_port_contract.py', 'tools/matching_core.py',
+         'tools/vendor_runtime.py', 'tools/lisa_command_tables.py'),
+        Path('build/lisa-depth-blend'), 181),
     'lisa-indexed-15-v1': Contract(
         0x4b770, '_Lisa_EmitPolygon4B770', 'tests/lisa_indexed/run_15.py',
         ('tests/lisa_indexed/run_common.py', 'tests/lisa_indexed/oracle.py',

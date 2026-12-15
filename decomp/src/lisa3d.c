@@ -11443,14 +11443,6 @@ typedef struct LisaMipBatchFrame {
     int32_t scratch0, scratch1, scratch2, scratch3, scratch4, scratch5;
     uint32_t return_address;
 } LisaMipBatchFrame;
-typedef struct LisaDepthBlendFrame {
-    uint32_t saved_ebp, saved_edi, saved_esi, saved_ebx;
-    int32_t depth, third_word_or_delta, first_word_or_z0, x2, y2;
-    int32_t mean, x0, y0, z2;
-    uint32_t return_address;
-    void *lookup;
-    int32_t bias;
-} LisaDepthBlendFrame;
 enum {
     DB_X1=offsetof(LisaDefaultBatchFrame,x1), DB_Y1=offsetof(LisaDefaultBatchFrame,y1),
     DB_X2=offsetof(LisaDefaultBatchFrame,x2), DB_Y2=offsetof(LisaDefaultBatchFrame,y2),
@@ -11459,14 +11451,6 @@ enum {
     MB_S2=offsetof(LisaMipBatchFrame,scratch2), MB_S3=offsetof(LisaMipBatchFrame,scratch3),
     MB_S4=offsetof(LisaMipBatchFrame,scratch4), MB_S5=offsetof(LisaMipBatchFrame,scratch5),
     MB_LOCALS=offsetof(LisaMipBatchFrame,return_address)-MB_S0,
-    BL_DEPTH=offsetof(LisaDepthBlendFrame,depth),
-    BL_WORK=offsetof(LisaDepthBlendFrame,third_word_or_delta),
-    BL_FIRST=offsetof(LisaDepthBlendFrame,first_word_or_z0),
-    BL_X2=offsetof(LisaDepthBlendFrame,x2), BL_Y2=offsetof(LisaDepthBlendFrame,y2),
-    BL_MEAN=offsetof(LisaDepthBlendFrame,mean), BL_X0=offsetof(LisaDepthBlendFrame,x0),
-    BL_Y0=offsetof(LisaDepthBlendFrame,y0), BL_Z2=offsetof(LisaDepthBlendFrame,z2),
-    BL_LOOKUP=offsetof(LisaDepthBlendFrame,lookup), BL_BIAS=offsetof(LisaDepthBlendFrame,bias),
-    BL_LOCALS=offsetof(LisaDepthBlendFrame,return_address)-BL_DEPTH,
     BATCH_POLYGON_BYTES=sizeof(LisaScenePolygon),
     BATCH_PACKET_BYTES=sizeof(LisaBatchTrianglePacket),
     LOOKUP_PACKET_BYTES=sizeof(LisaLookupTrianglePacket),
@@ -11504,23 +11488,6 @@ typedef char LMB_scratch3[(offsetof(LisaMipBatchFrame,scratch3) == 28) ? 1 : -1]
 typedef char LMB_scratch4[(offsetof(LisaMipBatchFrame,scratch4) == 32) ? 1 : -1];
 typedef char LMB_scratch5[(offsetof(LisaMipBatchFrame,scratch5) == 36) ? 1 : -1];
 typedef char LMB_return_address[(offsetof(LisaMipBatchFrame,return_address) == 40) ? 1 : -1];
-typedef char LDFSize[(sizeof(LisaDepthBlendFrame) == 64) ? 1 : -1];
-typedef char LDF_saved_ebp[(offsetof(LisaDepthBlendFrame,saved_ebp) == 0) ? 1 : -1];
-typedef char LDF_saved_edi[(offsetof(LisaDepthBlendFrame,saved_edi) == 4) ? 1 : -1];
-typedef char LDF_saved_esi[(offsetof(LisaDepthBlendFrame,saved_esi) == 8) ? 1 : -1];
-typedef char LDF_saved_ebx[(offsetof(LisaDepthBlendFrame,saved_ebx) == 12) ? 1 : -1];
-typedef char LDF_depth[(offsetof(LisaDepthBlendFrame,depth) == 16) ? 1 : -1];
-typedef char LDF_third_word_or_delta[(offsetof(LisaDepthBlendFrame,third_word_or_delta) == 20) ? 1 : -1];
-typedef char LDF_first_word_or_z0[(offsetof(LisaDepthBlendFrame,first_word_or_z0) == 24) ? 1 : -1];
-typedef char LDF_x2[(offsetof(LisaDepthBlendFrame,x2) == 28) ? 1 : -1];
-typedef char LDF_y2[(offsetof(LisaDepthBlendFrame,y2) == 32) ? 1 : -1];
-typedef char LDF_mean[(offsetof(LisaDepthBlendFrame,mean) == 36) ? 1 : -1];
-typedef char LDF_x0[(offsetof(LisaDepthBlendFrame,x0) == 40) ? 1 : -1];
-typedef char LDF_y0[(offsetof(LisaDepthBlendFrame,y0) == 44) ? 1 : -1];
-typedef char LDF_z2[(offsetof(LisaDepthBlendFrame,z2) == 48) ? 1 : -1];
-typedef char LDF_return_address[(offsetof(LisaDepthBlendFrame,return_address) == 52) ? 1 : -1];
-typedef char LDF_lookup[(offsetof(LisaDepthBlendFrame,lookup) == 56) ? 1 : -1];
-typedef char LDF_bias[(offsetof(LisaDepthBlendFrame,bias) == 60) ? 1 : -1];
 typedef char LLTSize[(sizeof(LisaLookupTrianglePacket) == 40) ? 1 : -1];
 typedef char LLT_triangle[(offsetof(LisaLookupTrianglePacket,triangle) == 0) ? 1 : -1];
 typedef char LLT_lookup[(offsetof(LisaLookupTrianglePacket,lookup) == 36) ? 1 : -1];
@@ -11541,323 +11508,185 @@ typedef char LET_lookup[(offsetof(LisaExpandedTrianglePacket,lookup) == 68) ? 1 
 typedef char LET_UvSize[(sizeof(((LisaExpandedTrianglePacket *)0)->uv) == 24) ? 1 : -1];
 typedef char DB_LOCALS_Check[(DB_LOCALS == 16) ? 1 : -1];
 typedef char MB_LOCALS_Check[(MB_LOCALS == 24) ? 1 : -1];
-typedef char BL_LOCALS_Check[(BL_LOCALS == 36) ? 1 : -1];
 typedef char BATCH_POLYGON_BYTES_Check[(BATCH_POLYGON_BYTES == 44) ? 1 : -1];
 
 /* @original Lisa_EmitPolygon4CB20 (IGN_WIN.EXE @ 0x0044CB20, original source unknown)
- * @fidelity EXACT
- * Native ordered batch/depth schedule; see windows_lisa_batch_native_matching.md.
+ * @fidelity ADAPTED
+ * Complete C depth-blend helper; see docs/ports/lisa-depth-blend.md.
  */
 #pragma optimize("", on)
-__declspec(naked)
 void Lisa_EmitPolygon4CB20(void *lookup, int32_t bias)
 {
-    __asm {
-        sub esp, BL_LOCALS
-        push ebx
-        push esi
-        push edi
-        mov esi, dword ptr [g_lisaScenePolygon]
-        push ebp
-        nop
-        mov edx, dword ptr [esi + 8]
-        mov eax, dword ptr [esi + 4]
-        lea ebx, [edx + edx*2]
-        lea ecx, [eax + eax*2]
-        mov eax, dword ptr [esi + 0xc]
-        mov dword ptr [esp + BL_FIRST], ecx
-        mov ebp, dword ptr [g_lisaSceneVertices]
-        nop
-        lea ecx, [eax + eax*2]
-        mov eax, dword ptr [esp + BL_FIRST]
-        mov dword ptr [esp + BL_WORK], ecx
-        mov ecx, dword ptr [ebp + eax*4]
-        mov dword ptr [esp + BL_X0], ecx
-        mov ecx, dword ptr [ebp + ebx*4]
-        mov eax, dword ptr [esp + BL_X0]
-        cmp ecx, eax
-        jg short blend_triangle_x_pair_max
-        mov ecx, eax
-blend_triangle_x_pair_max:
-        mov eax, dword ptr [esp + BL_WORK]
-        mov edx, dword ptr [ebp + eax*4]
-        mov dword ptr [esp + BL_X2], edx
-        cmp ecx, edx
-        jg short blend_triangle_x_max
-        mov ecx, edx
-blend_triangle_x_max:
-        mov eax, dword ptr [g_lisaRasterClipLeftFixed]
-        cmp ecx, eax
-        jl blend_triangle_bounds_reject
-        mov eax, dword ptr [ebp + ebx*4]
-        mov ecx, dword ptr [esp + BL_X0]
-        cmp eax, ecx
-        jl short blend_triangle_x_pair_min
-        mov eax, ecx
-blend_triangle_x_pair_min:
-        mov edx, dword ptr [esp + BL_X2]
-        mov ecx, edx
-        cmp eax, edx
-        jge short blend_triangle_x_min
-        mov ecx, eax
-blend_triangle_x_min:
-        mov eax, dword ptr [g_lisaRasterClipRightBound]
-        cmp eax, ecx
-        jl blend_triangle_bounds_reject
-        mov eax, dword ptr [esp + BL_FIRST]
-        mov ecx, dword ptr [ebp + eax*4 + 4]
-        mov dword ptr [esp + BL_Y0], ecx
-        mov ecx, dword ptr [ebp + ebx*4 + 4]
-        mov eax, dword ptr [esp + BL_Y0]
-        cmp ecx, eax
-        jg short blend_triangle_y_pair_max
-        mov ecx, eax
-blend_triangle_y_pair_max:
-        mov eax, dword ptr [esp + BL_WORK]
-        mov edx, dword ptr [ebp + eax*4 + 4]
-        mov dword ptr [esp + BL_Y2], edx
-        cmp ecx, edx
-        jg short blend_triangle_y_max
-        mov ecx, edx
-blend_triangle_y_max:
-        mov eax, dword ptr [g_lisaRasterClipTopBound]
-        cmp ecx, eax
-        jl blend_triangle_bounds_reject
-        mov eax, dword ptr [ebp + ebx*4 + 4]
-        mov ecx, dword ptr [esp + BL_Y0]
-        cmp eax, ecx
-        jl short blend_triangle_y_pair_min
-        mov eax, ecx
-blend_triangle_y_pair_min:
-        mov edx, dword ptr [esp + BL_Y2]
-        mov ecx, edx
-        cmp eax, edx
-        jge short blend_triangle_y_min
-        mov ecx, eax
-blend_triangle_y_min:
-        mov eax, dword ptr [g_lisaRasterClipBottomBound]
-        cmp eax, ecx
-        jl blend_triangle_bounds_reject
-        mov edx, dword ptr [ebp + ebx*4 + 4]
-        mov eax, dword ptr [ebp + ebx*4]
-        sar edx, 4
-        mov ecx, dword ptr [esp + BL_Y2]
-        sar eax, 4
-        mov edi, dword ptr [esp + BL_X0]
-        sar ecx, 4
-        sar edi, 4
-        sub ecx, edx
-        sub edi, eax
-        imul ecx, edi
-        mov edi, dword ptr [esp + BL_Y0]
-        sar edi, 4
-        sub edx, edi
-        mov edi, dword ptr [esp + BL_X2]
-        sar edi, 4
-        sub edi, eax
-        mov eax, dword ptr [g_lisaSceneOrientationMask]
-        imul edx, edi
-        add ecx, edx
-        mov edi, dword ptr [esp + BL_FIRST]
-        xor ecx, eax
-        mov eax, dword ptr [esp + BL_WORK]
-        mov edx, dword ptr [ebp + eax*4 + 8]
-        mov eax, dword ptr [ebp + edi*4 + 8]
-        mov dword ptr [esp + BL_Z2], edx
-        mov dword ptr [esp + BL_FIRST], eax
-        mov eax, dword ptr [ebp + ebx*4 + 8]
-        add eax, edx
-        add eax, dword ptr [esp + BL_FIRST]
-        cmp eax, 0x258
-        jle blend_triangle_consume
-        test ecx, ecx
-        jle blend_triangle_consume
-        mov ecx, dword ptr [g_lisaSceneCommandCursor]
-        mov edx, dword ptr [g_lisaSceneActiveObject]
-        mov edi, dword ptr [ecx]
-        mov ecx, eax
-        sar ecx, 4
-        mov dword ptr [esp + BL_DEPTH], ecx
-        movsx ecx, word ptr [edx + 0x1e]
-        mov edx, dword ptr [esp + BL_DEPTH]
-        cmp edx, 0x2d0
-        jg blend_triangle_direct
-        cmp ecx, 0x64
-        jl short blend_triangle_camera_test
-        cmp ecx, 0xc8
-        je short blend_triangle_camera_test
-        cmp ecx, 0x12c
-        jl blend_triangle_direct
-        cmp ecx, 0x12e
-        jg blend_triangle_direct
-blend_triangle_camera_test:
-        mov ecx, dword ptr [g_lisaCamera]
-        mov edx, dword ptr [ecx + 0x58]
-        test edx, edx
-        je blend_triangle_direct
-        mov ecx, dword ptr [esi]
-        and ecx, 0xffff0000
-        cmp ecx, 0x4d0000
-        je blend_triangle_direct
-        mov ecx, dword ptr [esp + BL_DEPTH]
-        cmp ecx, 0x1e0
-        jg short blend_triangle_interpolate
-        mov edx, dword ptr [esp + BL_FIRST]
-        mov eax, dword ptr [ebp + ebx*4 + 8]
-        mov ecx, dword ptr [esp + BL_Z2]
-        mov dword ptr [edi + 0x10], edx
-        mov dword ptr [edi + 0x1c], eax
-        mov dword ptr [edi + 0x28], ecx
-        jmp blend_triangle_expanded
-blend_triangle_interpolate:
-        cdq
-        mov ecx, 3
-        idiv ecx
-        mov ecx, dword ptr [esp + BL_DEPTH]
-        mov dword ptr [esp + BL_MEAN], eax
-        mov eax, 0x2d0
-        mov edx, dword ptr [esp + BL_MEAN]
-        sub eax, ecx
-        mov dword ptr [esp + BL_WORK], eax
-        mov eax, dword ptr [esp + BL_FIRST]
-        fild dword ptr [esp + BL_WORK]
-        sub eax, edx
-        mov dword ptr [esp + BL_WORK], eax
-        fmul dword ptr [g_lisaSceneDepthBlendStep]
-        fild dword ptr [esp + BL_WORK]
-        fmul st, st(1)
-        call _ftol
-        mov ecx, dword ptr [esp + BL_MEAN]
-        add eax, ecx
-        mov dword ptr [edi + 0x10], eax
-        mov eax, dword ptr [ebp + ebx*4 + 8]
-        sub eax, ecx
-        mov dword ptr [esp + BL_WORK], eax
-        fild dword ptr [esp + BL_WORK]
-        fmul st, st(1)
-        call _ftol
-        mov ecx, dword ptr [esp + BL_MEAN]
-        add eax, ecx
-        mov dword ptr [edi + 0x1c], eax
-        mov eax, dword ptr [esp + BL_Z2]
-        sub eax, ecx
-        mov dword ptr [esp + BL_WORK], eax
-        fild dword ptr [esp + BL_WORK]
-        fmulp st(1), st
-        call _ftol
-        add eax, dword ptr [esp + BL_MEAN]
-        mov dword ptr [edi + 0x28], eax
-blend_triangle_expanded:
-        mov eax, dword ptr [esp + BL_X0]
-        mov ecx, dword ptr [esp + BL_Y0]
-        mov edx, dword ptr [ebp + ebx*4]
-        mov dword ptr [edi], 0x15
-        mov dword ptr [edi + 8], eax
-        mov dword ptr [edi + 0xc], ecx
-        mov eax, dword ptr [ebp + ebx*4 + 4]
-        mov ecx, dword ptr [esp + BL_X2]
-        mov dword ptr [edi + 0x14], edx
-        mov dword ptr [edi + 0x18], eax
-        mov edx, dword ptr [esp + BL_Y2]
-        mov eax, dword ptr [esi + 0x10]
-        mov dword ptr [edi + 0x20], ecx
-        mov dword ptr [edi + 0x24], edx
-        mov ecx, dword ptr [esi + 0x14]
-        mov edx, dword ptr [esi + 0x18]
-        mov dword ptr [edi + 0x2c], eax
-        mov dword ptr [edi + 0x30], ecx
-        mov eax, dword ptr [esi + 0x1c]
-        mov ecx, dword ptr [esi + 0x20]
-        mov dword ptr [edi + 0x34], edx
-        mov dword ptr [edi + 0x38], eax
-        mov edx, dword ptr [esi + 0x24]
-        mov eax, dword ptr [esp + BL_LOOKUP]
-        mov ebx, dword ptr [esi + 0x28]
-        mov dword ptr [edi + 0x3c], ecx
-        mov ecx, dword ptr [g_lisaSceneMipBinding]
-        mov dword ptr [edi + 0x40], edx
-        mov dword ptr [edi + 0x44], eax
-        mov edx, dword ptr [g_lisaSceneCommandCursor]
-        mov eax, dword ptr [ecx - 0x14]
-        add edx, 8
-        add eax, ebx
-        mov dword ptr [edi + 4], eax
-        add edi, EXPANDED_PACKET_BYTES
-        jmp short blend_triangle_publish
-blend_triangle_direct:
-        mov eax, dword ptr [esp + BL_X0]
-        mov ecx, dword ptr [esp + BL_Y0]
-        mov edx, dword ptr [ebp + ebx*4]
-        mov dword ptr [edi], 0x12
-        mov dword ptr [edi + 4], eax
-        mov dword ptr [edi + 8], ecx
-        mov eax, dword ptr [ebp + ebx*4 + 4]
-        mov ecx, dword ptr [esp + BL_X2]
-        mov dword ptr [edi + 0xc], edx
-        mov dword ptr [edi + 0x10], eax
-        mov edx, dword ptr [esp + BL_Y2]
-        lea eax, [esi + 0x10]
-        mov dword ptr [edi + 0x14], ecx
-        mov dword ptr [edi + 0x18], edx
-        mov ecx, dword ptr [esp + BL_LOOKUP]
-        mov edx, dword ptr [g_lisaSceneMipBinding]
-        mov ebx, dword ptr [esi + 0x28]
-        mov dword ptr [edi + 0x1c], eax
-        mov dword ptr [edi + 0x24], ecx
-        mov eax, dword ptr [edx - 0x14]
-        add eax, ebx
-        mov edx, dword ptr [g_lisaSceneCommandCursor]
-        mov dword ptr [edi + 0x20], eax
-        add edx, 8
-        add edi, LOOKUP_PACKET_BYTES
-blend_triangle_publish:
-        mov eax, dword ptr [esp + BL_BIAS]
-        mov ecx, dword ptr [esp + BL_DEPTH]
-        sub ecx, eax
-        mov ebx, dword ptr [g_lisaSceneActiveObject]
-        mov dword ptr [edx], edi
-        mov dword ptr [esp + BL_DEPTH], ecx
-        cmp word ptr [ebx + 0x1e], 0x64
-        jl short blend_triangle_clamp_low
-        lea eax, [ecx - 0x5c]
-        mov dword ptr [esp + BL_DEPTH], eax
-blend_triangle_clamp_low:
-        mov eax, dword ptr [esp + BL_DEPTH]
-        test eax, eax
-        jge short blend_triangle_clamp_high
-        mov dword ptr [esp + BL_DEPTH], 0
-blend_triangle_clamp_high:
-        mov eax, dword ptr [esp + BL_DEPTH]
-        cmp eax, 0x1770
-        jl short blend_triangle_bucket
-        mov dword ptr [esp + BL_DEPTH], 0x176f
-blend_triangle_bucket:
-        mov edi, dword ptr [g_lisaDepthBuckets]
-        mov eax, dword ptr [esp + BL_DEPTH]
-        mov ecx, dword ptr [g_lisaSceneCommandCursor]
-        mov dword ptr [g_lisaSceneCommandCursor], edx
-        mov ebx, dword ptr [edi + eax*4]
-        mov dword ptr [ecx + 4], ebx
-        mov dword ptr [edi + eax*4], ecx
-blend_triangle_consume:
-        add esi, BATCH_POLYGON_BYTES
-        pop ebp
-        pop edi
-        mov dword ptr [g_lisaScenePolygon], esi
-        pop esi
-        pop ebx
-        add esp, BL_LOCALS
-        ret
-blend_triangle_bounds_reject:
-        add esi, BATCH_POLYGON_BYTES
-        pop ebp
-        pop edi
-        mov dword ptr [g_lisaScenePolygon], esi
-        pop esi
-        pop ebx
-        add esp, BL_LOCALS
-        ret
+    volatile LisaScenePolygon * volatile polygon;
+    volatile LisaObjectVertex * volatile vertices;
+    volatile LisaObjectVertex * volatile first;
+    volatile LisaObjectVertex * volatile second;
+    volatile LisaObjectVertex * volatile third;
+    volatile uint32_t * volatile cursor;
+    volatile uint32_t * volatile packet;
+    volatile LisaExpandedTrianglePacket * volatile expanded_packet;
+    volatile LisaLookupTrianglePacket * volatile direct_packet;
+    volatile uint32_t * volatile mips;
+    volatile uint32_t * volatile buckets;
+    volatile uint32_t * volatile bucket;
+    volatile LisaCamera * volatile camera;
+    volatile uint32_t first_index, second_index, third_index;
+    volatile uint32_t first_x, first_y, third_x, third_y, second_x, second_y;
+    volatile uint32_t z0, z1, z2, sum, winding, depth, object, next_cursor, packet_end;
+    volatile uint32_t x1shift, y1shift, uv0, uv1, uv2, uv3, uv4, uv5;
+    volatile uint32_t opcode, texture_offset, texture_base, texture, previous;
+    volatile int32_t minimum, maximum, bound, material, expanded, mean, steps;
+    double factor;
+
+    polygon = g_lisaScenePolygon;
+    second_index = polygon->index[1];
+    first_index = polygon->index[0];
+    third_index = polygon->index[2];
+    vertices = g_lisaSceneVertices;
+    first = (volatile LisaObjectVertex *)(uintptr_t)((uint32_t)(uintptr_t)vertices + first_index*12u);
+    second = (volatile LisaObjectVertex *)(uintptr_t)((uint32_t)(uintptr_t)vertices + second_index*12u);
+    third = (volatile LisaObjectVertex *)(uintptr_t)((uint32_t)(uintptr_t)vertices + third_index*12u);
+    first_x = first->x;
+    second_x = second->x;
+    maximum = (int32_t)second_x > (int32_t)first_x ? (int32_t)second_x : (int32_t)first_x;
+    third_x = third->x;
+    if ((int32_t)third_x >= maximum) maximum = (int32_t)third_x;
+    bound = g_lisaRasterClipLeftFixed;
+    if (maximum < bound) goto consume_polygon;
+    second_x = second->x;
+    minimum = (int32_t)second_x < (int32_t)first_x ? (int32_t)second_x : (int32_t)first_x;
+    if ((int32_t)third_x <= minimum) minimum = (int32_t)third_x;
+    bound = g_lisaRasterClipRightBound;
+    if (bound < minimum) goto consume_polygon;
+    first_y = first->y;
+    second_y = second->y;
+    maximum = (int32_t)second_y > (int32_t)first_y ? (int32_t)second_y : (int32_t)first_y;
+    third_y = third->y;
+    if ((int32_t)third_y >= maximum) maximum = (int32_t)third_y;
+    bound = g_lisaRasterClipTopBound;
+    if (maximum < bound) goto consume_polygon;
+    second_y = second->y;
+    minimum = (int32_t)second_y < (int32_t)first_y ? (int32_t)second_y : (int32_t)first_y;
+    if ((int32_t)third_y <= minimum) minimum = (int32_t)third_y;
+    bound = g_lisaRasterClipBottomBound;
+    if (bound < minimum) goto consume_polygon;
+    second_y = second->y;
+    second_x = second->x;
+    y1shift = (uint32_t)((int32_t)second_y >> 4);
+    x1shift = (uint32_t)((int32_t)second_x >> 4);
+    winding = ((uint32_t)((int32_t)third_y >> 4) - y1shift) *
+              ((uint32_t)((int32_t)first_x >> 4) - x1shift) +
+              (y1shift - (uint32_t)((int32_t)first_y >> 4)) *
+              ((uint32_t)((int32_t)third_x >> 4) - x1shift);
+    winding ^= (uint32_t)g_lisaSceneOrientationMask;
+    z2 = third->z;
+    z0 = first->z;
+    z1 = second->z;
+    sum = z1 + z2 + z0;
+    if ((int32_t)sum <= 600 || (int32_t)winding <= 0) goto consume_polygon;
+    cursor = g_lisaSceneCommandCursor;
+    object = (uint32_t)(uintptr_t)g_lisaSceneActiveObject;
+    packet = (volatile uint32_t *)(uintptr_t)cursor[0];
+    depth = (uint32_t)((int32_t)sum >> 4);
+    material = *(volatile int16_t *)(uintptr_t)(object + 30u);
+    expanded = 0;
+    if ((int32_t)depth <= 720 &&
+            (material < 100 || material == 200 || (material >= 300 && material <= 302))) {
+        camera = g_lisaCamera;
+        if (camera->render_pass_options[8] != 0) {
+            opcode = polygon->opcode;
+            if ((opcode & 0xffff0000u) != 0x004d0000u) expanded = 1;
+        }
     }
+    if (expanded) {
+        expanded_packet = (volatile LisaExpandedTrianglePacket *)packet;
+        if ((int32_t)depth <= 480) {
+            z1 = second->z;
+            expanded_packet->z0 = z0;
+            expanded_packet->z1 = z1;
+            expanded_packet->z2 = z2;
+        } else {
+            mean = (int32_t)sum / 3;
+            steps = 720 - (int32_t)depth;
+            /* The factor fits binary64; each product must reach FTOL without
+             * a binary64 product spill. The complete-function controls check it. */
+            factor = (double)steps * *(volatile const float *)&g_lisaSceneDepthBlendStep;
+            expanded_packet->z0 = (uint32_t)(int64_t)
+                ((double)(int32_t)(z0 - (uint32_t)mean) * factor) + (uint32_t)mean;
+            z1 = second->z;
+            expanded_packet->z1 = (uint32_t)(int64_t)
+                ((double)(int32_t)(z1 - (uint32_t)mean) * factor) + (uint32_t)mean;
+            expanded_packet->z2 = (uint32_t)(int64_t)
+                ((double)(int32_t)(z2 - (uint32_t)mean) * factor) + (uint32_t)mean;
+        }
+        second_x = second->x;
+        expanded_packet->opcode = 21u;
+        expanded_packet->x0 = first_x;
+        expanded_packet->y0 = first_y;
+        second_y = second->y;
+        expanded_packet->x1 = second_x;
+        expanded_packet->y1 = second_y;
+        uv0 = polygon->uv[0];
+        expanded_packet->x2 = third_x;
+        expanded_packet->y2 = third_y;
+        uv1 = polygon->uv[1];
+        uv2 = polygon->uv[2];
+        expanded_packet->uv[0] = uv0;
+        expanded_packet->uv[1] = uv1;
+        uv3 = polygon->uv[3];
+        uv4 = polygon->uv[4];
+        expanded_packet->uv[2] = uv2;
+        expanded_packet->uv[3] = uv3;
+        uv5 = polygon->uv[5];
+        texture_offset = polygon->texture_offset;
+        expanded_packet->uv[4] = uv4;
+        mips = g_lisaSceneMipBinding;
+        expanded_packet->uv[5] = uv5;
+        expanded_packet->lookup = lookup;
+        cursor = g_lisaSceneCommandCursor;
+        texture_base = *(volatile uint32_t *)(uintptr_t)((uint32_t)(uintptr_t)mips - 20u);
+        next_cursor = (uint32_t)(uintptr_t)cursor + 8u;
+        expanded_packet->texture = (uint8_t *)(uintptr_t)(texture_base + texture_offset);
+        packet_end = (uint32_t)(uintptr_t)packet + EXPANDED_PACKET_BYTES;
+    } else {
+        direct_packet = (volatile LisaLookupTrianglePacket *)packet;
+        second_x = second->x;
+        direct_packet->triangle.opcode = 18u;
+        direct_packet->triangle.x0 = first_x;
+        direct_packet->triangle.y0 = first_y;
+        second_y = second->y;
+        direct_packet->triangle.x1 = second_x;
+        direct_packet->triangle.y1 = second_y;
+        uv0 = (uint32_t)(uintptr_t)polygon + 16u;
+        direct_packet->triangle.x2 = third_x;
+        direct_packet->triangle.y2 = third_y;
+        mips = g_lisaSceneMipBinding;
+        texture_offset = polygon->texture_offset;
+        direct_packet->triangle.uv = (const int32_t *)(uintptr_t)uv0;
+        direct_packet->lookup = lookup;
+        texture_base = *(volatile uint32_t *)(uintptr_t)((uint32_t)(uintptr_t)mips - 20u);
+        texture = texture_base + texture_offset;
+        cursor = g_lisaSceneCommandCursor;
+        direct_packet->triangle.texture = (uint8_t *)(uintptr_t)texture;
+        next_cursor = (uint32_t)(uintptr_t)cursor + 8u;
+        packet_end = (uint32_t)(uintptr_t)packet + LOOKUP_PACKET_BYTES;
+    }
+    depth -= (uint32_t)bias;
+    object = (uint32_t)(uintptr_t)g_lisaSceneActiveObject;
+    *(volatile uint32_t *)(uintptr_t)next_cursor = packet_end;
+    material = *(volatile int16_t *)(uintptr_t)(object + 30u);
+    if (material >= 100) depth -= 92u;
+    if ((int32_t)depth < 0) depth = 0u;
+    if ((int32_t)depth >= 6000) depth = 5999u;
+    buckets = (volatile uint32_t *)(void *)g_lisaDepthBuckets;
+    cursor = g_lisaSceneCommandCursor;
+    g_lisaSceneCommandCursor = (uint32_t *)(uintptr_t)next_cursor;
+    bucket = (volatile uint32_t *)(uintptr_t)((uint32_t)(uintptr_t)buckets + depth*4u);
+    previous = *bucket;
+    cursor[1] = previous;
+    *bucket = (uint32_t)(uintptr_t)cursor;
+consume_polygon:
+    g_lisaScenePolygon = (LisaScenePolygon *)(uintptr_t)((uint32_t)(uintptr_t)polygon + sizeof(LisaScenePolygon));
 }
 
 /* @original Lisa_EmitPolygon4CAA0 (IGN_WIN.EXE @ 0x0044CAA0, original source unknown)

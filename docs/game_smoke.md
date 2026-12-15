@@ -213,3 +213,28 @@ This checks integration after the five point/line producer ports. It does not
 establish Championship progression, multiplayer, exhaustive tracks/assets,
 timing, pixel/audio fidelity or later commits. Live counts remain available
 through `python tools/port_status.py`.
+
+## Reviewed indexed-triangle integration
+
+At `688be15`, serial authenticated-original and qualified-image controls each
+completed one Coop solo Championship on track 0: three laps, last-place
+results/quit, stable menu return and normal exit. Game, observer, driver,
+launcher and foreground supervisor statuses were zero. Midrace, finish,
+results and stable-menu images were inspected directly at native 320×200
+resolution. Captured PCM was nonzero without a listening verdict.
+[Private retained pair](../build/race-drive-v7/688be15-championship-pair.json)
+and [review and limits](../build/race-drive-v7/688be15-championship-review.json).
+
+Sampled root/current modes stayed 320×200 from grid through stable menu,
+across 245 original and 250 qualified mode samples. Wine outer/client
+rectangles were `(0,0,320,200)` in all 243 original and 249 qualified racing
+window samples; each identified the game window as Wine foreground and not
+iconic. The older intermittent presentation difference did not recur, and its
+cause remains open. These samples do not establish host Wayland activation
+or DirectDraw surface internals, or explain earlier launcher-143 outcomes.
+
+This checks ordinary integration after the two indexed-triangle producers.
+It does not establish Championship progression, multiplayer, exhaustive
+tracks/assets, timing, pixel/audio fidelity or later commits. On recurrence
+of the presentation or teardown issue, retain window/mode/state correlation
+and capture the signal sender and launcher teardown phase.

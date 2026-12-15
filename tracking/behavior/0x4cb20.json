@@ -1,0 +1,59 @@
+{
+  "rva": 314144,
+  "symbol": "Lisa_EmitPolygon4CB20",
+  "owner": "decomp/src/lisa3d.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "lisa-depth-blend-v1",
+  "scope": "Complete cdecl lookup-triangle helper: signed bounds and repeated coordinates; SAR4 winding with wrapped products/raw orientation XOR; z2/z0/z1 reads, signed sum600 gate and cached depth. Original signed material, camera and polygon-high-word gates choose opcode18/40byte or opcode21/72byte packets. Preserve interpolation around signed mean, authenticated float coefficient, extended products/direct FTOL conversion and second-depth reread after first Z store. Original UV/texture/global access ordering, bias/material adjustments, lower clamp in both branches, upper5999 clamp, cursor/bucket publications and cached polygon+44 consumption. Compare supplied entire PE/RAM, ordered accesses/conversions and first faults, aliases, wrapped indices, thresholds, random/extreme words, x87 controls/flags/TOP/tags and seeded live payloads on return. Native actual whole-scene caller exercises four real wrappers against1224 whole-original packet/command/bucket/counter controls and original native FP exception outcomes. X-store mutation fails277 cases and native packet control; forced float-factor rounding mutation fails24 differential cases.",
+  "assumptions": [
+    "Pinned Windows x86 cdecl void(void *,int32_t); arguments and normal-return EBX/ESI/EDI/EBP/ESP retained; clear DF entry/return",
+    "Thirteen authenticated data roles and initialized original float word3b888889 retained; signed object material offset30, camera option offset58 and asserted40/72byte packet layouts",
+    "Original arithmetic/address calculations wrap32bits; cached sum and depth drive blending; direct signed64 conversion delivers the product to locked LIBC ftol.obj with no binary64 product spill",
+    "Returning emulated cases seed all three x87 precisions/four rounding modes and0..4 live payloads; compare CW, exception flags, TOP, tags and preserved live payloads; incidental FP condition bits are excluded",
+    "At first faults compare shared-memory access prefix, memory and fault; private live x87 temporaries are compiler allocation and are not compared",
+    "Native controls bind exact tested body/relocations, locked FTOL provider, all four complete wrappers, real239byte submesh caller, signed-byte indirect dispatch and all24 initialized identities",
+    "Per-run packet headers derive from authenticated whole-original caller; frozen native exception matrix is bound to the exact1224 inputs and independently compared to the retained byte-authenticated original helper in native images",
+    "The native FP reference parser was reviewed with CRLF-safe splitlines and required1224 ordered rows; original failed exploratory reports and ineffective nonvolatile float mutation remain retained",
+    "Only one source definition changed; existing contracts cover any unchanged siblings with changed compiler output, and all accepted contracts replay during actual-index qualification"
+  ],
+  "exclusions": [
+    "Private code/stack aliases, all possible aliases, exception recovery, unmasked FP traps and concurrent mutation",
+    "Incidental integer flags/volatile registers and x87 condition codes; native live x87 payloads are not seeded, and faulting storage is emulated only",
+    "Raster consumer pixels, asset interpretations, timing and pixel/audio fidelity; paired688be15 whole-game checkpoint precedes this helper",
+    "Ineffective nonvolatile float mutation earns no mutation credit; the final contract uses a volatile float factor control"
+  ],
+  "fixtures": {
+    "tests/lisa_depth_blend/run_blend.py": "069d3fc1ee6740e27f19a5c216eefb147fc2ce42beea2580118769d6a1beff2f",
+    "tests/lisa_depth_blend/oracle.py": "e09867a06cc59549e85a2d9d54a066a28add1658a94126c8c8093af929f84965",
+    "tests/lisa_depth_blend/original_controls.py": "a72b4b1aba4bebba0893d0640c2e2318b918d93deb7da2c0c3523d3cc4f3a2e2",
+    "tests/lisa_depth_blend/native_calls.py": "3cfff2c6dc54b8fd3046b58278cb099955e61886cd5d1e782c5875079894d80d",
+    "tests/lisa_depth_blend/native_controls.py": "abc137da44a87daaf84de2890905dd24b65069c05bb759e63be7cb0098407437",
+    "tests/lisa_depth_blend/native_status.json": "f48f4a43906ceb2f9e1723b86fba5fc3b8d6245f5b63e3b36d4827b60ca56057",
+    "tests/lisa_depth_blend/caller.c": "ca8a603aaa488c6d7f38f8569600d11592d066e52d0be4c4e9efc40ff57cd82b",
+    "tests/font_scan/contract.py": "cbf095437b152f8ff33f0a735545b43c35afc7266c56aa34692858ef423128f4",
+    "tests/lisa_left_clamp/native_binding.py": "cef6409005b64887867dec1ab672e6b662ece8f2c4e022da6ecb89d387e6cd4e",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82",
+    "tools/matching_core.py": "56bd7503aa01043143cef4193d8fdb48a2b4a35598776716fec28171c6c1d42c",
+    "tools/vendor_runtime.py": "746ce6e23d58a049150d14a811f75c2ea5fd51916817ee276c593271e7aca17b",
+    "tools/lisa_command_tables.py": "3a5591a1343d33b6a89f9cf0737dbe38f33d072ad4fae8b08d5824a1b44c36f2"
+  },
+  "review": {
+    "commit": "d9704f81ab275f39886e7280111d1c974be06d1e",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-lisa-depth-blend/reviewed-v2",
+    "result": "build/lisa-depth-blend/5941f273555c4d2f84fd71b71f15a828/result.json",
+    "result_sha256": "16d71817854e69f31d71e8fb886c61d9e548ce7c9eea67cdcf490e0fb81f810b",
+    "owner_sha256": "f9a5000de5e3603b16e6a82f6695febb1526677e4f6884263f426a1b5a203b5c",
+    "link_report_sha256": "84e4db05d5a67e2d40fb34350ec04abc2d41c8798d935de441e1aa9d2a69f20a",
+    "cases_sha256": "c71c6074877d5c3846d645359a26ba9f51fc3991ad723f755c4b95cf84659e0b",
+    "cases": 1982,
+    "mutation_detections": 277,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 181
+    }
+  }
+}

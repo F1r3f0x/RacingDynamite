@@ -1,5 +1,11 @@
 # Native polygon batches, depth blending and contiguous entry layout
 
+The assembly/byte-layout work below is historical. `Lisa_EmitPolygon4CB20` now
+has a complete C implementation with a [behavioral contract and explicit
+limits](../ports/lisa-depth-blend.md). Its former borrowed-frame description
+does not constrain the C stack. The other two producers remain separate work;
+consult `python tools/port_status.py --remaining` for qualified live status.
+
 `decomp/src/lisa3d.c` owns three complete Windows producers:
 
 | RVA | Function | Bytes | Original SHA-256 |
