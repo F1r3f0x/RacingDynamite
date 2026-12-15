@@ -30,6 +30,12 @@ class Contract:
 
 # A review selects a known contract. Only the registry supplies executable paths.
 CONTRACTS = {
+    'timer-delta-v1': Contract(
+        0x20C00, '_Timer_GetDeltaTime', 'tests/timer_delta/run_timer_delta.py',
+        ('tests/timer_delta/timer_delta_contract.py', 'tests/timer_delta/timer_delta_caller.c',
+         'tests/font_scan/contract.py', 'tests/table_init/contract.py',
+         'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/timer-delta-contract'), 54),
     'game-cd-prompt-v1': Contract(
         0x182D0, '_Game_ProcessCDPrompt', 'tests/cd_prompt/run_cd_prompt.py',
         ('tests/cd_prompt/cd_prompt_contract.py', 'tests/cd_prompt/cd_prompt_caller.c',

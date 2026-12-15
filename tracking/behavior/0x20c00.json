@@ -1,0 +1,43 @@
+{
+  "rva": 134144,
+  "symbol": "Timer_GetDeltaTime",
+  "owner": "decomp/src/platform.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "timer-delta-v1",
+  "scope": "Enter the timer from the authenticated race dispatcher. Compare the x87 result and status, independently sampled ticks, ordered accounting, pause updates and signed clock arithmetic. Exercise the linked dispatcher below and above the sampling threshold.",
+  "assumptions": [
+    "Pinned x86 C frontend with the locked CRT integer conversion and an x87 ST(0) return",
+    "Differential starts with the tested masked x87 status and models the dispatcher surface-restore boundary",
+    "Native fixture uses controlled surface and keyboard callbacks with the race phase held before the full simulation branch"
+  ],
+  "exclusions": [
+    "Unmasked x87 traps, asynchronous exceptions and arbitrary reentry",
+    "Mutable read-only timing constants, full race timing and physical keyboard or display devices in the component fixture"
+  ],
+  "fixtures": {
+    "tests/timer_delta/run_timer_delta.py": "5ecd271544c648e5a5897866b55c12e4a4bf8ba1acd02be76314fd46455b2ebd",
+    "tests/timer_delta/timer_delta_contract.py": "0452bacb0245709fbc08d9fc7e60cd4937ca8e7bf078f50b4282f3374140b7f1",
+    "tests/timer_delta/timer_delta_caller.c": "4dd868313bf7a597351775bcb7ec345fe374ce51317b0b81e2fcf483432e7c17",
+    "tests/font_scan/contract.py": "cbf095437b152f8ff33f0a735545b43c35afc7266c56aa34692858ef423128f4",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
+  },
+  "review": {
+    "commit": "aba22bc02da621d12a5e0a9aa83bacf383780ecd",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-timer-delta/reviewed",
+    "result": "build/timer-delta-contract/746ee8425a1a4de7ab1526b1706fb684/result.json",
+    "result_sha256": "1ca409610d001941d5a124d56efa4c2c6766f9a2a753bcb624fead3df9ddb49d",
+    "owner_sha256": "1d3ca110e7a5c3692c252fd9cf2f324b492b797f4a131cf071e9ceaad20651e3",
+    "link_report_sha256": "866c2a63e2bd8ffadb9c2278e054dd8c09c1dfefa6c935d1b9ce1435b5a7a7ba",
+    "cases_sha256": "e54f342594633e2222640b3a2ff62f69876f40c14fb425bb8b42db354878dc4d",
+    "cases": 126,
+    "mutation_detections": 54,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 54
+    }
+  }
+}

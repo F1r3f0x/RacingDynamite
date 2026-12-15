@@ -36,6 +36,8 @@ During Game Init, Windows builds the shared color lookup and tries 640×480×8 f
 
 In the CD prompt state, the dispatcher draws the localized prompt before polling the keyboard. Return rechecks the disc, and Escape can still cancel that transition during the same frame. [CD prompt order and verification limits](../ghidra/windows_game_process_cd_prompt.md#reviewed-windows-behavior)
 
+During a race, the dispatcher samples the frame timer before polling input. The timer uses separate tick reads for the frame delta and race clock, and changes the frame-rate counters only when the extended delta reaches one. [Frame timer behavior and verification limits](../ghidra/windows_timer_get_delta_time.md#reviewed-c-behavior)
+
 ---
 
 ## 2. Main Game Dispatcher (`FUN_004172b0`)
@@ -47,7 +49,7 @@ The main game state machine is governed by global control flags in `FUN_004172b0
 | Variable | Address | Description |
 | :--- | :--- | :--- |
 | `g_GameStage` | `0x00493734` | Master game stage (`0` = Init, `1` = Active, `2` = Exit/Shutdown). |
-| `g_IntroState` | `0x00639394` | Intro logos sequence (`2` = Virgin/UDS logos, `1` = Initialize menus, `0` = Done). |
+| `g_gameMainState` | `0x00639394` | Startup dispatch (`2` = CD prompt, `1` = initialize menus, `0` = regular dispatch). |
 | `g_MenuState` | `0x00563c3c` | Menu active flag (`1` = Rendering & processing menu inputs via `FUN_00402c00`). |
 | `g_MenuSelected` | `0x00563d9c` | Menu item selected (`1` = Process menu selection via `FUN_004038f0`). |
 | `g_RaceLoadStage`| `0x00553290` | Race loading sequence (`1` $\rightarrow$ `2` $\rightarrow$ `3` $\rightarrow$ `0`). |
@@ -61,13 +63,13 @@ The main game state machine is governed by global control flags in `FUN_004172b0
 [Start Engine]
       |
       v
-g_GameStage = 0  --> FUN_00417270() initializes defaults, sets g_IntroState = 2
+g_GameStage = 0  --> FUN_00417270() initializes defaults, sets g_gameMainState = 2
       |
       v
-g_IntroState = 2 --> FUN_004182d0() displays Virgin & UDS company logos
+g_gameMainState = 2 --> Game_ProcessCDPrompt() handles the CD prompt
       |
       v
-g_IntroState = 1 --> FUN_004029a0() initializes menu data, sets g_MenuState = 1
+g_gameMainState = 1 --> FUN_004029a0() initializes menu data, sets g_MenuState = 1
       |
       v
 g_MenuState = 1  --> FUN_00402c00() runs interactive menus (single race, championship, options)

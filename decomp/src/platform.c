@@ -268,83 +268,56 @@ const struct TimerDeltaFactors {
 } g_timerDeltaFactors = {0.036, 1.0, 36.0, 27.77777777777778, 0.001};
 const double g_timerMaximumDelta = 10.799999999999999; /* VA 0x4799f0 */
 
-#include "crt_float_to_integer.h"
-
-/* @original Timer_GetDeltaTime (IGN_WIN.EXE @ 0x00420C00, original source unknown)
- * Preserve the independent tick reads, extended comparison and split stores
- * before _ftol. See windows_timer_get_delta_time.md.
- */
-__declspec(naked)
+/* @original Timer_GetDeltaTime (IGN_WIN.EXE @ 0x00420C00, original source unknown) */
 double Timer_GetDeltaTime(void)
 {
-    enum { ELAPSED = 4, SCALED = 12, LOCAL_BYTES = 16 };
-    __asm {
-        fild dword ptr [g_nativeLastFrameTime]
-        sub esp, LOCAL_BYTES
-        fmul qword ptr g_timerDeltaFactors.units_per_tick
-        push esi
-        mov esi, g_nativeLastFrameTime
-        fst qword ptr [esp + SCALED]
-        fsub g_timerFrameDeltaAccumulator
-        fcom qword ptr g_timerDeltaFactors.minimum_sample
-        fstp qword ptr [esp + ELAPSED]
-        fnstsw ax
-        test ah, 1
-        jne return_elapsed
-        fld qword ptr g_timerDeltaFactors.units_per_second
-        fdiv qword ptr [esp + ELAPSED]
-        mov ecx, [esp + SCALED]
-        mov eax, [esp + SCALED + 4]
-        mov dword ptr [g_timerFrameDeltaAccumulator + 4], eax
-        mov dword ptr [g_timerFrameDeltaAccumulator], ecx
-        call _ftol
-        mov ecx, g_racePaused
-        mov g_timerFrameRateEstimate, eax
-        add g_frameRateEstimateSum, eax
-        inc g_frameRateSampleCount
-        cmp ecx, 1
-        jne update_race_time
-        mov eax, g_MultiplayerMode
-        cmp eax, 2
-        jne update_race_time
-        fild g_racePauseElapsedMilliseconds
-        fld qword ptr [esp + ELAPSED]
-        fmul qword ptr g_timerDeltaFactors.milliseconds_per_unit
-        faddp st(1), st
-        call _ftol
-        mov g_racePauseElapsedMilliseconds, eax
-    update_race_time:
-        sub esi, g_racePauseElapsedMilliseconds
-        mov eax, [esp + ELAPSED + 4]
-        and eax, 7fffffffh
-        mov ecx, [esp + ELAPSED]
-        or eax, ecx
-        mov [esp + SCALED], esi
-        fild dword ptr [esp + SCALED]
-        fmul qword ptr g_timerDeltaFactors.seconds_per_tick
-        fstp g_raceTime553090
-        jne check_cap
-        /* Low and high binary64 words of the original 0.01 fallback. */
-        mov dword ptr [esp + ELAPSED], 047ae147bh
-        mov dword ptr [esp + ELAPSED + 4], 03f847ae1h
-        fld qword ptr [esp + ELAPSED]
-        pop esi
-        add esp, LOCAL_BYTES
-        ret
-    check_cap:
-        fld qword ptr [esp + ELAPSED]
-        fcomp g_timerMaximumDelta
-        fnstsw ax
-        test ah, 41h
-        jne return_elapsed
-        /* Low and high words of the cap, one binary64 step below 10.8. */
-        mov dword ptr [esp + ELAPSED], 099999999h
-        mov dword ptr [esp + ELAPSED + 4], 040259999h
-    return_elapsed:
-        fld qword ptr [esp + ELAPSED]
-        pop esi
-        add esp, LOCAL_BYTES
-        ret
+    union {
+        double value;
+        struct { uint32_t low, high; } words;
+    } scaled, bound;
+    volatile int32_t first_tick;
+    int32_t race_tick;
+    volatile int32_t paused;
+    double elapsed;
+    double frequency;
+    int32_t rate;
+    volatile uint32_t *accumulator_words = (volatile uint32_t *)&g_timerFrameDeltaAccumulator;
+    const volatile struct TimerDeltaFactors *factors = &g_timerDeltaFactors;
+
+    /* The second tick belongs to the race clock, independent of the raw delta. */
+    first_tick = (int32_t)g_nativeLastFrameTime;
+    scaled.value = (double)first_tick * factors->units_per_tick;
+    race_tick = (int32_t)g_nativeLastFrameTime;
+    if (!((elapsed = scaled.value - g_timerFrameDeltaAccumulator) >= factors->minimum_sample))
+        return elapsed;
+
+    frequency = factors->units_per_second / elapsed;
+    accumulator_words[1] = scaled.words.high;
+    accumulator_words[0] = scaled.words.low;
+    rate = (int32_t)frequency;
+    paused = g_racePaused;
+    g_timerFrameRateEstimate = rate;
+    *(volatile uint32_t *)&g_frameRateEstimateSum += (uint32_t)rate;
+    *(volatile uint32_t *)&g_frameRateSampleCount += 1u;
+    if (paused == 1 && g_MultiplayerMode == 2) {
+        volatile int32_t paused_milliseconds = g_racePauseElapsedMilliseconds;
+        g_racePauseElapsedMilliseconds = (int32_t)(paused_milliseconds +
+            elapsed * factors->milliseconds_per_unit);
+    }
+    race_tick = (int32_t)((uint32_t)race_tick - (uint32_t)g_racePauseElapsedMilliseconds);
+    g_raceTime553090 = (double)race_tick * factors->seconds_per_tick;
+    /* Keep the original binary64 fallback and cap. */
+    if (elapsed == 0.0) {
+        bound.words.low = 0x47ae147b;
+        bound.words.high = 0x3f847ae1;
+        return bound.value;
+    }
+    {
+        /* Compare the rounded sample at the original x87 precision boundary. */
+        volatile double sample = elapsed;
+        if (sample > *(const volatile double *)&g_timerMaximumDelta)
+            return g_timerMaximumDelta;
+        return sample;
     }
 }
 

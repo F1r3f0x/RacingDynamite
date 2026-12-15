@@ -10,50 +10,20 @@
   returning its value in x87 `ST(0)`. With no parameters, caller versus callee
   stack cleanup is not independently distinguishable. The C reconstruction
   uses `double Timer_GetDeltaTime(void)`.
-- The validation translation unit is compiled as 32-bit C89 with the existing
-  provisional GCC toolchain. The original compiler and exact linked code
-  generation remain unknown.
 
-## Recovered state and behavior
+## Reviewed C behavior
 
-The routine scales the signed 32-bit frame tick at VA `0x0049373C` by the
-binary64 constant `0.036`, then subtracts the accumulator at VA `0x00603AD0`.
-When the delta is at least one time unit, it advances that accumulator, updates
-the instantaneous frame-rate estimate at VA `0x00494984`, its sum at
-`0x00494988`, and sample count at `0x0049498C`. If the pause flag at
-`0x00494990` is one and multiplayer mode at `0x00552F10` is two, the routine
-adds the scaled delta to the pause-elapsed-milliseconds value at
-`0x00525E48`. It then stores `(signed_tick - pause_elapsed_ms) * 0.001` as a
-binary64 race time at VA `0x00553090`.
+The race branch of `Game_StateDispatcher` calls the timer at VA `0x0041740E`. The timer reads the signed 32-bit frame tick at VA `0x0049373C` twice. The first sample is scaled by 0.036 for the delta calculation. The second supplies the race clock. The x87 comparison with one uses the extended delta before rounding it to binary64. A below-threshold or unordered delta returns without updating the accumulator or clocks.
 
-The resulting delta is returned through x87. The original cap constant at
-`0x00479128` has bits `0x4025999999999999`, one representable binary64 value
-below the nearest representation of decimal `10.8`; the C source retains that
-value. The zero fallback is inside the `delta >= 1.0` branch and is therefore
-unreachable for a zero delta in the observed control flow. The implementation
-preserves that branch placement.
+For an accepted sample, the frame-rate conversion divides 36 by the rounded delta. The original publishes the scaled accumulator high DWORD first and low DWORD second, before truncating the rate through the CRT. It reads the pause flag, then writes the rate estimate, its running sum and sample count. The two counters use 32-bit wraparound.
 
-The Windows `Timer_` routines and frame accounting state belong to the existing
-`platform` module. Pause and multiplayer state stay owned by the `race` module;
-the platform routine accesses those declarations through the explicit module
-boundary.
+When the pause flag is 1 and multiplayer mode is 2, the timer captures the current pause milliseconds before scaling the delta, adds the scaled delta and truncates the result. It reads the pause milliseconds again for the race clock. Subtraction from the second tick wraps at 32 bits, then the signed result is multiplied by 0.001 and stored in `g_raceTime553090`.
 
-## Validation and limitations
+The update path caps the returned delta at the binary64 value `0x4025999999999999` stored at VA `0x004799F0`. This is one representable value below the nearest binary64 representation of 10.8. The zero fallback to 0.01 sits inside the update path, after the earlier threshold test.
 
-`uv run tools/verify_platform.py` builds a focused validation DLL from the
-production platform source and compares the authentic PE routine against C in
-Unicorn. The full platform suite passed 2,291 differential trials with
-byte-for-byte tracked state and event parity. The timer-specific contract
-checks the x87 double return, accumulator, frame-rate state, pause accounting,
-race time, signed tick behavior, threshold and upper clamp.
+The [differential contract](../../tests/timer_delta/timer_delta_contract.py) compares the x87 return and status, ordered reads and writes, threshold cases, NaN and infinity, and changing tick and pause inputs. It runs the locked CRT conversion and models the dispatcher’s surface restoration call. The [native fixture](../../tests/timer_delta/timer_delta_caller.c) takes the production dispatcher through below-threshold and updating frames with controlled keyboard and surface callbacks. Raising the sampling threshold from one to 36 fails both controls. Unmasked x87 traps, asynchronous exceptions and full-race timing are outside the component contract. [Reviewed verdict and evidence digests](../../tracking/behavior/0x20c00.json)
 
-This is emulated component evidence. It does not include a paired native timer
-probe or execution in a rebuilt complete game. Startup, menu flow, rendering,
-input, audio and representative races remain unvalidated as a whole-game
-runtime. Original compiler identity and linked instruction equality remain
-unknown.
-
-## Pinned VC++ 4.2 reconstruction
+## Original instruction evidence
 
 The load at VA 0x420C00 converts the first signed tick sample on the x87
 stack before allocating the local frame. The MOV at 0x420C10 samples the
@@ -70,9 +40,3 @@ seconds per tick. The cap load at VA 0x420CE1 references 0x4799F0. The
 zero check masks the sign bit and tests the two words of the spilled
 delta. Its fallback and the cap assignment write binary64 words directly
 into the stack slot.
-
-The prior complete VC++ 4.2 C producer emitted 267 bytes. The ordinary C
-trials did not reproduce the two tick samples, x87 stack schedule and
-ordered publications together. The local assembly exception retains
-these observable operations, including unordered comparisons and the
-callee's control-word behavior. The complete timer occupies 263 bytes.
