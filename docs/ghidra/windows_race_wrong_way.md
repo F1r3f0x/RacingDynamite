@@ -3,6 +3,11 @@
 Target: `Ignition/Ignition/IGN_WIN.EXE`
 Preferred base VA: `0x00400000`
 
+The current [complete C recovery and behavioral limits](../ports/race-wrong-way.md)
+supersede the historical reconstruction plan below. Original numeric bits,
+discarded-load FP effects and the lack of a lower timer clamp are verified by
+the linked evidence there; no physical timer unit is established.
+
 ## 1. Binary Provenance & Extents
 
 The authentic standard Windows release PE executable contains the in-race wrong-way orientation tracking and timer routine in `.text`:
@@ -27,14 +32,14 @@ The routine allocates 2 local dwords on stack (`sub esp, 8`), preserves register
        `track_angle = *(double *)(g_pTrackRoadSequence + seg_idx * 24 + 4)`
    - If `seg_idx < 0`:
      - Reads reverse road sequence tangent:
-       `track_angle = *(double *)(g_pTrackRoadSequence + (-seg_idx) * 24 + 16)`
+       `track_angle = *(double *)(g_pTrackRoadSequence + (0u - (uint32_t)seg_idx) * 24 + 16)`
 4. Aligns and normalizes track angle:
-   - `track_angle = Math_WrapRange(track_angle - 1.5707963267948966, 6.283185307179586)` ($\theta_{\text{track}} - \pi/2 \pmod{2\pi}$)
+   - `track_angle = Math_WrapRange(track_angle - 1.5707963267949, 6.2831853071796)` (stored binary64 values approximating the angular offset and period).
 
 ### 2.2 Vehicle Heading & Angular Difference
 
 1. Normalizes car rotation angle:
-   - `car_angle = Math_WrapRange(*(double *)(racer + 0xF8), 6.283185307179586)`
+   - `car_angle = Math_WrapRange(*(double *)(racer + 0xF8), 6.2831853071796)`
 2. Computes the absolute angular difference:
    - `diff_angle = fabs(track_angle - car_angle)`
 
@@ -48,14 +53,17 @@ The routine allocates 2 local dwords on stack (`sub esp, 8`), preserves register
    - Increments warning timer:
      - `timer = (int32_t)((double)*(int32_t *)(racer + 0x580) + delta_time)`
      - `*(int32_t *)(racer + 0x580) = timer`
-     - If `timer > 120`: clamps `*(int32_t *)(racer + 0x580) = 120` (`0x78` ticks = 4.0 seconds)
+     - After conversion/publication, a fresh root is read. If its signed timer exceeds 120, it is set to 120. No four-second interpretation is verified.
 3. Otherwise (vehicle is facing in a valid forward/side direction):
    - If `*(int32_t *)(racer + 0x580) > 0`:
      - Decrements warning timer:
        - `*(int32_t *)(racer + 0x580) = (int32_t)((double)*(int32_t *)(racer + 0x580) - delta_time)`
+     - No lower clamp follows: native original and C timer 1/delta 2 return -1.
+       Conversion uses the original signed-64 CRT helper's low DWORD, including
+       exceptional/out-of-range behavior; the expressions above are schematic.
 4. Cleans up stack and preserved registers, returning `void`.
 
-## 3. Verification Plan
+## 3. Historical reconstruction plan
 
 1. Declare `Race_UpdateWrongWayWarning` and `g_pTrackRoadSequence` in `decomp/include/race.h`.
 2. Implement exact C89 logic in `decomp/src/race.c`.
@@ -65,14 +73,15 @@ The routine allocates 2 local dwords on stack (`sub esp, 8`), preserves register
    - Negative track segment indices (`seg_idx < 0`).
    - Forward heading angles ($\Delta\theta < 120^\circ$).
    - Reverse/wrong-way heading angles ($120^\circ < \Delta\theta < 240^\circ$).
-   - Timer clamping at upper bound (120) and lower bound (0).
+   - Timer increase clamping at 120 and uncapped decay, including negative results.
    - Verification of caller registers `esi` and `edi`.
 5. Record metadata in `database/decomp.db` and synchronize outputs via `tools/workflow.py complete`.
 
-## Native angle and timer comparison
+## Historical symbolic-assembly comparison
 
-Ghidra confirms the dispatcher call at VA `0x41779d`. The pinned C
-build emits 297 bytes for the 311-byte original. The native symbolic
+Ghidra confirms the dispatcher call at VA `0x41779d`. The earlier pinned `/TC`
+owner emitted a 297-byte symbolic assembly body for the 311-byte original. That
+was not a pure C acceptance. The native symbolic
 body preserves the signed road-sequence indexing, x87 comparisons
 and timer conversion order. Both exit paths discard the remaining x87
 value. The clamping path publishes 120 between register restores.

@@ -324,3 +324,17 @@ then updates steering at physics `+AC`. Its zero test runs before the binary64
 store; both zero and unordered values halve the divisor. The latter arithmetic
 can affect native FP status even when the steering output is NaN.
 [Original/C proofs, precision boundaries and interpretation limits](../ports/race-camera-state.md).
+## Windows wrong-way timer
+
+The recovered Windows frame helper selects a road heading and compares the
+normalized heading difference with its original stored angular sector. Its
+signed timer at racer `+580` has an upper clamp of 120 on the increase path,
+after the converted value is published and the racer root is reloaded. Decay
+has no lower clamp: original and C native controls return -1 for timer 1 and
+delta 2. No physical timer unit is established. The helper also evaluates delta
+on unchanged-timer paths; signaling NaN can therefore set invalid status even
+when no timer store occurs.
+[Recovery, native evidence and coverage limits](../ports/race-wrong-way.md).
+These are isolated function/caller-span facts, without a warning-display or
+complete gameplay/physics fidelity verdict. Live progress is available through
+`python tools/port_status.py`.

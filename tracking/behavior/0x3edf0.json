@@ -1,0 +1,61 @@
+{
+  "rva": 257520,
+  "symbol": "Race_UpdateWrongWayWarning",
+  "owner": "decomp/src/race.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "race-wrong-way-v1",
+  "scope": "Complete wrong-way update:32-bit wrapping racer/road selection and negative INT_MIN magnitude, original32-byte numeric backing and immediate period, binary64 track/difference boundaries with extended car-wrapper return, early discarded delta FP evaluation, ordered lower-sector gate and original upper branch, signed timer read/conversion/low-word publication, fresh-root upper clamp120 and uncapped decay. Compare6932 original/C shared-memory/ordered-access/helper/ABI/FP/fault/bounded cases; bad-clamp mutation changes398 final states. Native33240 original/C comparisons through actual dispatcher argument-load/push/CALL/cleanup span, mutation181. Native earlier-draft SNaN unused-delta case loses invalid flag with same unchanged timer; final C preserves it. Ordinary native timer1/delta2 decay returns-1.",
+  "assumptions": [
+    "Pinned VC4.2 /TC /G5 complete existing race.c owner; existing void cdecl(int32,double),12caller-cleaned argumentbytes, original public declarations/consumers/build inputs retained. Asserted borrowed18508-byte racer and24-byte road views, no backing/capacity/guard",
+    "Original311-byte function SHAe7d416e88ae8a30fb8c55c0a5a32dd5ad9e506b7309969bc93da6862467df290; original32readonly numericbytes/current owner/native values and permissions authenticated. Exact period words54442D28/401921FB retained, no idealized pi/time-unit substitution",
+    "Complete original113-byte Math_WrapRange dependency executed in emulation; native production helper relocates to all original instructions with original readonly zero backing. Locked LIBC __ftol39-byte provider independently equals original and linked native helper; low signed64-result word consumed including overflow/exceptional values",
+    "Native reference generated only from authenticated complete original and exhaustive absolute-data/relative-call operands. All internal branch targets remain within the body; generated original instructions never enter production",
+    "Full2664-byte original dispatcher and real call41779D authenticated. Current2676-byte C dispatcher COFF/relocations equal each native image, including compiler-private literal at measured offset in complete64-byte readonly contribution anchored by g_stateDispatcherNumeric. No guessed same-valued address binding",
+    "Execute real caller stack-word loads, fresh active-index read, three argument pushes, direct call and12-byte cleanup. Private guard frame adapts to measured offsets/volatile-register allocation; only reference-phase call displacement changes and temporary RET stops continuation. C phase restores measured call; dispatcher remains unreviewed",
+    "Native277 raw records *3masked precisions *4rounding modes *2valid incomingFP depths *5indices(-1/0/1/40000000/80000000)=33240 original/C cases. Timer/all unaffected bytes in3racer/3road records, roots/index, guard/forwarded argumentwords, nonvolatile registers/stack/DF, CW/exceptionflags/TOP/tags/livepayloads compared directly on hardware",
+    "Native signaling-NaN delta bits7ff0000000000043 with zero heading/timer-1/PC24nearest/index-1: originalSW1 versus rejected integer-copy draftSW0, both timerffffffff. Sign-only C round trip retains early load effect without add-zero/multiply-one rounding; all selected native modes/subnormal inputs agree",
+    "Differential6704returning/60faulting/168bounded cases use actual original helper/CRT, full shared state and ordered accesses/helper inputs. Synthetic root changes after first wrapper and first timer publication exercise fresh-root lifetimes; sticky FP state and readonly/null/truncated records additionally covered",
+    "Bounded comparisons align20000 instructions inside the identical scalar helper and require equal stop offset/count/activeFP state; independent2000000 safety cap fails unknown loops.168bounded inputs comprise144large-finite and24infinite angle cases, without a termination verdict",
+    "Only one complete source definition changes; all frozen records, prior fixtures and verified source forms retained. All unchanged sibling generated-code differences replay through the fresh production link and gain no new credit"
+  ],
+  "exclusions": [
+    "Full dispatcher entry/routing/other calls/remaining continuation and warning presentation are outside native executed span; parent remains open.6c76db2 paired whole-game checkpoint predates this function",
+    "Native angles limited to magnitude1000 and NaNs; six large finite base angle records and infinite-angle matrix cases stay in bounded emulation. Huge/infinite/NaN/subnormal delta values remain native. Bounded agreement does not prove arbitrary termination or infinite-run equivalence",
+    "Unmasked FP trap delivery/recovery, arbitrary concurrency/private stack/code/record aliases, exhaustive FP payloads/depths and incidental integer/FPcondition codes. Native initially-clear masked exception status observed directly, never inferred from emulator discarded-load status",
+    "Fault comparisons cover shared memory/access prefix, first fault and CW; private FP temporaries/status/payloads and frame restoration at faults remain unverified",
+    "No general gameplay/physics, physical timer unit, warning rendering, timing, multiplayer or visual/audio fidelity verdict. Older presentation/interruption causes remain open; revisit broader paths with complete caller tracing and paired whole-game controls"
+  ],
+  "fixtures": {
+    "tests/race_wrong_way/run.py": "bc20acf87f87fada5cb5c13755addbc4ec3cb9f15d31becaca405432fcb172a6",
+    "tests/race_wrong_way/oracle.py": "0759c2b77875cb220805c73c8e06e74355f5ea48bff30ca1f7b01125c90190b8",
+    "tests/race_wrong_way/original_controls.py": "ddbb6da7c313e2a8fc653a74c0546439091982f0185aa6f6bb7e41f023fdda16",
+    "tests/race_wrong_way/native_calls.py": "e39272576969e8945ec58d61a3e6ff9ede11da8e2cd4cdf22353b081dfcc4ef6",
+    "tests/race_wrong_way/native_controls.py": "f5473b603ab7e6906ced68922e18ea29160106cb09ff7f506729e70c43a6bae4",
+    "tests/race_wrong_way/caller.c": "9bbdec86c7d66023d80ef2d8afe117086037fe62d15ce5aa57cf087857e236d9",
+    "tests/font_scan/contract.py": "cbf095437b152f8ff33f0a735545b43c35afc7266c56aa34692858ef423128f4",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82",
+    "tools/matching_core.py": "56bd7503aa01043143cef4193d8fdb48a2b4a35598776716fec28171c6c1d42c",
+    "tools/vendor_runtime.py": "746ce6e23d58a049150d14a811f75c2ea5fd51916817ee276c593271e7aca17b",
+    "tools/game_state_numeric.py": "d6a95ead3e92d66c916f18bab8f2bf5d5f11f703e5659bc45be727d91fac40a0",
+    "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
+  },
+  "review": {
+    "commit": "5dcf9b5aa939dd7e16e36e771c397b5b80706a04",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-race-wrong-way/reviewed",
+    "result": "build/race-wrong-way-contract/8f0a5063095d410999f406ab5d703c41/result.json",
+    "result_sha256": "cb908961f79c7f20067b484bfb5b3b8176e34e393853ea8f005fc0b95696d231",
+    "owner_sha256": "63acf564cc6f6fd77e9dce8736e3e356be1ab053a7f3f5020fd84ca89e353e3a",
+    "link_report_sha256": "c38252ef5f191dfcf936f84612de70abfbaa6e31066c36254345fade0546f93d",
+    "cases_sha256": "fa290f940cec1f8707f8c0bef5b1e0a46e4a744c0659ea884151534e8c72f010",
+    "cases": 6932,
+    "mutation_detections": 398,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 181
+    }
+  }
+}

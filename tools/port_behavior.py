@@ -30,6 +30,10 @@ class Contract:
 
 # A review selects a known contract. Only the registry supplies executable paths.
 CONTRACTS = {
+    'race-wrong-way-v1': Contract(
+        0x3edf0, '_Race_UpdateWrongWayWarning', 'tests/race_wrong_way/run.py',
+        ('tests/race_wrong_way/oracle.py', 'tests/race_wrong_way/original_controls.py', 'tests/race_wrong_way/native_calls.py', 'tests/race_wrong_way/native_controls.py', 'tests/race_wrong_way/caller.c', 'tests/font_scan/contract.py', 'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py', 'tools/matching_core.py', 'tools/vendor_runtime.py', 'tools/game_state_numeric.py', 'tools/build_directplay_imports.py'),
+        Path('build/race-wrong-way-contract'), 181),
     'race-vehicle-camera-v1': Contract(
         0x42d70, '_Race_UpdateVehicleCamera', 'tests/race_camera/run_vehicle.py',
         ('tests/race_camera/run_common.py', 'tests/race_camera/oracle.py',

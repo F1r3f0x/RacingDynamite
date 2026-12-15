@@ -202,3 +202,5 @@ Historical methodology, provenance standards and divergence tracking:
 | :--- | :--- | :--- | :--- | :--- |
 | `MAINDOS.EXE` | DOS/4GW 32-bit LE | 1,156,502 bytes | `179C654BA65281F08BBCDA2B5943AB9F35C309EC718600F81104644D22DB948C` | Secondary DOS reference; retained evidence |
 | `IGN_WIN.EXE` | Windows x86 PE32 | 915,968 bytes | `7665E4E736BFD6C90790CEDBB27E2DE7E98A167374EB77933533C54EF0DC8782` | Authenticated Windows reference for function comparisons |
+
+- [Windows wrong-way sector, timer and discarded-load effects](ports/race-wrong-way.md) — complete C recovery, native controls and limits.

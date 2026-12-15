@@ -2206,110 +2206,93 @@ const double g_raceWrongWayAngles[4] = {1.5707963267949, 6.2831853071796, 2.0943
 
 /*
  * @original Race_UpdateWrongWayWarning (IGN_WIN.EXE @ 0x0043EDF0, race.c)
- * @fidelity EXACT
+ * @fidelity BEHAVIORAL
  */
 /* Keep the native angle precision and warning timer schedule. */
-__declspec(naked)
+/* Borrowed views of existing racer and road storage, without new backing. */
+#pragma pack(push, 4)
+typedef struct RaceWrongWayRacerView {
+    uint8_t opaque_000[0xF8];
+    double heading;
+    uint8_t opaque_100[0x364 - 0x100];
+    int32_t road_node;
+    uint8_t opaque_368[0x580 - 0x368];
+    int32_t warning_timer;
+    uint8_t opaque_584[18508 - 0x584];
+} RaceWrongWayRacerView;
+typedef struct RaceWrongWayRoadView {
+    uint8_t opaque_00[4];
+    double forward_heading;
+    uint8_t opaque_0C[4];
+    double reverse_heading;
+} RaceWrongWayRoadView;
+#pragma pack(pop)
+typedef char RaceWrongWayRacerLayout[(sizeof(RaceWrongWayRacerView) == 18508 &&
+    offsetof(RaceWrongWayRacerView, heading) == 0xF8 &&
+    offsetof(RaceWrongWayRacerView, road_node) == 0x364 &&
+    offsetof(RaceWrongWayRacerView, warning_timer) == 0x580) ? 1 : -1];
+typedef char RaceWrongWayRoadLayout[(sizeof(RaceWrongWayRoadView) == 24 &&
+    offsetof(RaceWrongWayRoadView, forward_heading) == 4 &&
+    offsetof(RaceWrongWayRoadView, reverse_heading) == 16) ? 1 : -1];
+
+typedef union RaceWrongWayValue {
+    double value;
+    uint32_t words[2];
+} RaceWrongWayValue;
+
+/* Preserve the original angle sector, early delta evaluation and timer schedule. */
 void Race_UpdateWrongWayWarning(int32_t vehicle_index, double delta_time)
 {
-    __asm {
-        mov eax, dword ptr [esp + 4]
-        sub esp, 8
-        mov ecx, eax
-        shl ecx, 8
-        push esi
-        push edi
-        add ecx, eax
-        lea edx, [ecx + ecx*8]
-        mov ecx, dword ptr [g_pGameRacerStates]
-        lea eax, [eax + edx*2]
-        lea esi, [eax*4]
-        mov eax, dword ptr [ecx + eax*4 + 0x364]
-        test eax, eax
-        jl short reverse_segment
-        lea eax, [eax + eax*2]
-        mov ecx, dword ptr [g_pTrackRoadSequence]
-        fld qword ptr [ecx + eax*8 + 4]
-        jmp short wrap_track_angle
+    uint32_t racer_offset = (uint32_t)vehicle_index * 18508u;
+    uint32_t node_offset;
+    int32_t segment;
+    volatile RaceWrongWayRacerView *racer;
+    volatile RaceWrongWayRoadView *road;
+    volatile int32_t *timer;
+    volatile double track_angle, negative_delta;
+    volatile RaceWrongWayValue difference;
+    volatile int32_t above_lower;
+    double car_angle, elapsed;
 
-    reverse_segment:
-        cdq
-        xor eax, edx
-        mov ecx, dword ptr [g_pTrackRoadSequence]
-        sub eax, edx
-        lea eax, [eax + eax*2]
-        fld qword ptr [ecx + eax*8 + 0x10]
+    racer = (volatile RaceWrongWayRacerView *)(g_pGameRacerStates + racer_offset);
+    segment = racer->road_node;
+    node_offset = (segment < 0 ? 0u - (uint32_t)segment : (uint32_t)segment) * 24u;
+    road = (volatile RaceWrongWayRoadView *)
+        ((uint8_t *)*(void * volatile *)&g_pTrackRoadSequence + node_offset);
+    if (segment < 0)
+        track_angle = road->reverse_heading - *(const volatile double *)&g_raceWrongWayAngles[0];
+    else
+        track_angle = road->forward_heading - *(const volatile double *)&g_raceWrongWayAngles[0];
+    track_angle = Math_WrapRange(track_angle, 6.2831853071796);
+    racer = (volatile RaceWrongWayRacerView *)(g_pGameRacerStates + racer_offset);
+    car_angle = Math_WrapRange(racer->heading, 6.2831853071796);
+    difference.value = fabs(track_angle - car_angle);
 
-    wrap_track_angle:
-        fsub qword ptr [g_raceWrongWayAngles]
-        fstp qword ptr [esp + 8]
-        mov eax, dword ptr [esp + 0xc]
-        push 0x401921fb
-        mov ecx, dword ptr [esp + 0xc]
-        push 0x54442d28
-        push eax
-        push ecx
-        call Math_WrapRange
-        fstp qword ptr [esp + 0x18]
-        add esp, 0x10
-        mov eax, dword ptr [g_pGameRacerStates]
-        push 0x401921fb
-        mov ecx, dword ptr [eax + esi + 0xfc]
-        push 0x54442d28
-        mov edx, dword ptr [eax + esi + 0xf8]
-        push ecx
-        push edx
-        call Math_WrapRange
-        fsubr qword ptr [esp + 0x18]
-        fabs
-        fstp qword ptr [esp + 0x18]
-        fld qword ptr [esp + 0x28]
-        fld qword ptr [esp + 0x18]
-        fcomp qword ptr [g_raceWrongWayAngles + 0x10]
-        fnstsw ax
-        add esp, 0x10
-        test ah, 0x41
-        jne short decay_warning
-        fld qword ptr [esp + 8]
-        fcomp qword ptr [g_raceWrongWayAngles + 0x18]
-        fnstsw ax
-        test ah, 1
-        je short decay_warning
-        mov eax, dword ptr [g_pGameRacerStates]
-        fild dword ptr [eax + esi + 0x580]
-        lea edi, [eax + esi + 0x580]
-        fadd st(0), st(1)
-        call _ftol
-        mov dword ptr [edi], eax
-        mov eax, dword ptr [g_pGameRacerStates]
-        mov ecx, dword ptr [eax + esi + 0x580]
-        lea eax, [eax + esi + 0x580]
-        cmp ecx, 0x78
-        jle short finish_warning
-        fstp st(0)
-        pop edi
-        mov dword ptr [eax], 0x78
-        pop esi
-        add esp, 8
-        ret
-
-    decay_warning:
-        mov eax, dword ptr [g_pGameRacerStates]
-        lea esi, [eax + esi + 0x580]
-        mov eax, dword ptr [esi]
-        test eax, eax
-        jle short finish_warning
-        fild dword ptr [esi]
-        fsub st(0), st(1)
-        call _ftol
-        mov dword ptr [esi], eax
-
-    finish_warning:
-        fstp st(0)
-        pop edi
-        pop esi
-        add esp, 8
-        ret
+    /* A sign-only round trip forces the original early x87 evaluation. A plain
+     * double copy can become integer MOVs and miss discarded-load exceptions.
+     * Neither negation introduces an arithmetic rounding step. */
+    negative_delta = -delta_time;
+    elapsed = -negative_delta;
+    above_lower = difference.value > *(const volatile double *)&g_raceWrongWayAngles[2];
+    /* VC4.2 may implement the reversed comparison with an unordered-true gate.
+     * Keep the floating comparison's effects, then reject NaN before reading
+     * the upper threshold, as the original lower-bound branch does. */
+    if ((difference.words[1] & 0x7FF00000u) == 0x7FF00000u &&
+        ((difference.words[1] & 0x000FFFFFu) != 0 || difference.words[0] != 0))
+        above_lower = 0;
+    if (above_lower && difference.value < *(const volatile double *)&g_raceWrongWayAngles[3]) {
+        racer = (volatile RaceWrongWayRacerView *)(g_pGameRacerStates + racer_offset);
+        timer = &racer->warning_timer;
+        *timer = (int32_t)((double)*timer + elapsed);
+        racer = (volatile RaceWrongWayRacerView *)(g_pGameRacerStates + racer_offset);
+        timer = &racer->warning_timer;
+        if (*timer > 120)
+            *timer = 120;
+    } else {
+        racer = (volatile RaceWrongWayRacerView *)(g_pGameRacerStates + racer_offset);
+        timer = &racer->warning_timer;
+        if (*timer > 0)
+            *timer = (int32_t)((double)*timer - elapsed);
     }
 }
 
