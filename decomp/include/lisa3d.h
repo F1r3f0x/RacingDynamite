@@ -34,6 +34,10 @@ typedef struct LisaCamera {
 } LisaCamera;
 
 typedef char LisaCameraSize[(sizeof(LisaCamera) == 168) ? 1 : -1];
+typedef char LisaCameraBatchOption58[(offsetof(LisaCamera, render_pass_options) + 8*sizeof(int32_t) == 0x58) ? 1 : -1];
+typedef char LisaCameraDepthBias88[(offsetof(LisaCamera, depth_bias) == 0x88) ? 1 : -1];
+typedef char LisaCameraDepthCount68[(offsetof(LisaCamera, depth_command_count) == 0x68) ? 1 : -1];
+typedef char LisaCameraSecondaryCount6C[(offsetof(LisaCamera, secondary_command_count) == 0x6c) ? 1 : -1];
 typedef char LisaCameraVertexCountOffset[(offsetof(LisaCamera, transformed_vertex_count) == 0x5c) ? 1 : -1];
 typedef char LisaCameraVisibleCountOffset[(offsetof(LisaCamera, visible_object_count) == 0x60) ? 1 : -1];
 typedef char LisaCameraTargetOffset[(offsetof(LisaCamera, target_position) == 0x70) ? 1 : -1];
@@ -685,6 +689,8 @@ extern LisaMemoryTouchRegion volatile g_lisaMemoryTouchRegions[LISA_MEMORY_TOUCH
 extern int32_t volatile g_lisaMemoryTouchWordCount;
 extern int32_t volatile g_lisaMemoryTouchIteration;
 extern int32_t volatile g_lisaSceneResetState;
+extern int32_t volatile g_lisaSceneDepthQuarter; /* VA0063B5E4 */
+extern int32_t volatile g_lisaSceneDepthRemainder; /* VA0063C5F8 */
 extern void ** volatile g_lisaOwnedAllocations;
 extern int32_t volatile g_lisaOwnedAllocationCount;
 extern void ** volatile g_lisaVisibleObjects;

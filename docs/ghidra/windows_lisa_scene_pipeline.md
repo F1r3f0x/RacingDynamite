@@ -1,5 +1,9 @@
 # Windows menu model and scene pipeline
 
+The current handler selector has a complete pinned-VC4.2 C implementation.
+See [its reviewed arithmetic, dispatch ordering and native caller limits](../ports/lisa-scene-handler-selection.md).
+Earlier scene reconstruction and matching reports below remain historical evidence.
+
 > Byte-matching depth/phase update (2026-11-06): [current x87 source recovery](windows_lisa_vc42_depth_blend.md) preserves the original spill and live-register boundaries. The full LISA unit is still blocked by its precision guard; older component results below are historical and do not certify this source.
 
 The source of truth is `Ignition/Ignition/IGN_WIN.EXE`, preferred image base

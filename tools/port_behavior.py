@@ -30,6 +30,23 @@ class Contract:
 
 # A review selects a known contract. Only the registry supplies executable paths.
 CONTRACTS = {
+    'lisa-handler-select-v1': Contract(
+        0x4b480, '_Lisa_SelectScenePolygonHandlers', 'tests/lisa_handler_select/run.py',
+        ('tests/lisa_handler_select/oracle.py',
+         'tests/lisa_handler_select/original_controls.py',
+         'tests/lisa_handler_select/expected.h',
+         'tests/lisa_handler_select/caller.c',
+         'tests/lisa_batch/contract.py',
+         'tests/lisa_batch/caller.c',
+         'tests/lisa_left_clamp/native_binding.py',
+         'tests/table_init/contract.py',
+         'tools/port_leaf_contract.py',
+         'tools/lisa_port_contract.py',
+         'tools/lisa_command_tables.py',
+         'tools/vendor_runtime.py',
+         'tools/matching_core.py',
+         'tools/verify_matching.py'),
+        Path('build/lisa-handler-select'), 181),
     'lisa-composite-parent-v1': Contract(
         0x4ff60, '_Lisa_DrawRasterCompositedTriangle', 'tests/lisa_composite_parent/run.py',
         ('tests/lisa_composite_parent/oracle.py',

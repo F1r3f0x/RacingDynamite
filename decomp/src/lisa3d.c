@@ -12147,79 +12147,58 @@ LisaScenePolygonHandler g_lisaScenePolygonDispatch[24] = {
     Lisa_EmitPolygon4CAA0, Lisa_EmitPolygon4CAC0, Lisa_EmitPolygon4CF00,
     Lisa_EmitPolygon4D550, Lisa_EmitPolygon4CAE0, Lisa_EmitPolygon4CB00
 };
-extern volatile int32_t g_lisaSceneDepthQuarter; /* VA0063B5E4 */
-extern volatile int32_t g_lisaSceneDepthRemainder; /* VA0063C5F8 */
 
-/* @original Lisa_SelectScenePolygonHandlers (IGN_WIN.EXE @ 0x0044B480, original source unknown)
- * @fidelity EXACT
+/* @original Lisa_SelectScenePolygonHandlers (IGN_WIN.EXE @ 0x0044B480)
+ * @fidelity ADAPTED
+ * Cache the camera and depth, retain the intermediate slot17 publication,
+ * and preserve the expanded-batch branch that never reads reset state.
  */
 #pragma optimize("", on)
 #pragma optimize("s", on)
-__declspec(naked)
 void Lisa_SelectScenePolygonHandlers(void)
 {
-    __asm {
-        mov edx, dword ptr [g_lisaCamera]
-        mov eax, dword ptr [edx + 0x88]
-        mov ecx, eax
-        sar ecx, 2
-        inc ecx
-        sub eax, ecx
-        mov dword ptr [g_lisaSceneDepthQuarter], ecx
-        mov ecx, dword ptr [g_lisaTextureExpansionMode]
-        mov dword ptr [g_lisaSceneDepthRemainder], eax
-        mov eax, dword ptr [edx + 0x58]
-        test ecx, ecx
-        jne short select_expanded_mode
-        test eax, eax
-        mov eax, dword ptr [g_lisaSceneResetState]
-        jne short nonexpanded_batch_handler
-        test eax, eax
-        jne short nonexpanded_reset_handler
-        mov dword ptr [g_lisaScenePolygonDispatch+17*4], offset Lisa_EmitPolygon4C2E0
-        jmp short select_nonexpanded_slot21
-    nonexpanded_reset_handler:
-        mov dword ptr [g_lisaScenePolygonDispatch+17*4], offset Lisa_EmitPolygon4DC60
-        jmp short select_nonexpanded_slot21
-    nonexpanded_batch_handler:
-        mov dword ptr [g_lisaScenePolygonDispatch+17*4], offset Lisa_EmitTexturedPolygonBatch
-        test eax, eax
-        je short select_nonexpanded_slot21
-        mov dword ptr [g_lisaScenePolygonDispatch+17*4], offset Lisa_EmitPolygon4E1B0
-    select_nonexpanded_slot21:
-        test eax, eax
-        jne short select_reset_slot21
-        mov dword ptr [g_lisaScenePolygonDispatch+21*4], offset Lisa_EmitPolygon4D550
-        xor eax, eax
-        mov dword ptr [edx + 0x68], eax
-        mov dword ptr [edx + 0x6c], eax
-        ret
-    select_reset_slot21:
-        mov dword ptr [g_lisaScenePolygonDispatch+21*4], offset Lisa_EmitPolygon4E900
-        xor eax, eax
-        mov dword ptr [edx + 0x68], eax
-        mov dword ptr [edx + 0x6c], eax
-        ret
-    select_expanded_mode:
-        test eax, eax
-        jne short expanded_batch_handler
-        mov eax, dword ptr [g_lisaSceneResetState]
-        test eax, eax
-        jne short expanded_reset_handler
-        mov dword ptr [g_lisaScenePolygonDispatch+17*4], offset Lisa_EmitPolygon4C2E0
-        jmp short select_expanded_slot21
-    expanded_reset_handler:
-        mov dword ptr [g_lisaScenePolygonDispatch+17*4], offset Lisa_EmitPolygon4C610
-        jmp short select_expanded_slot21
-    expanded_batch_handler:
-        mov dword ptr [g_lisaScenePolygonDispatch+17*4], offset Lisa_EmitTexturedPolygonBatch
-    select_expanded_slot21:
-        mov dword ptr [g_lisaScenePolygonDispatch+21*4], offset Lisa_EmitPolygon4D550
-        xor eax, eax
-        mov dword ptr [edx + 0x68], eax
-        mov dword ptr [edx + 0x6c], eax
-        ret
+    volatile LisaCamera * volatile camera = g_lisaCamera;
+    /* Both slot17 stores are observable in the nonexpanded reset branch. */
+    void (* volatile *dispatch)(void) = g_lisaScenePolygonDispatch;
+    volatile uint32_t depth = (uint32_t)camera->depth_bias;
+    volatile uint32_t quarter = depth >> 2;
+    volatile uint32_t expanded, batch_mode, reset;
+    if (depth & 0x80000000u)
+        quarter |= 0xc0000000u;
+    quarter += 1u;
+    g_lisaSceneDepthQuarter = (int32_t)quarter;
+    expanded = (uint32_t)g_lisaTextureExpansionMode;
+    g_lisaSceneDepthRemainder = (int32_t)(depth - quarter);
+    batch_mode = (uint32_t)camera->render_pass_options[8];
+    if (expanded == 0u) {
+        reset = (uint32_t)g_lisaSceneResetState;
+        if (batch_mode != 0u) {
+            dispatch[17] = Lisa_EmitTexturedPolygonBatch;
+            if (reset != 0u)
+                dispatch[17] = Lisa_EmitPolygon4E1B0;
+        } else if (reset != 0u) {
+            dispatch[17] = Lisa_EmitPolygon4DC60;
+        } else {
+            dispatch[17] = Lisa_EmitPolygon4C2E0;
+        }
+        if (reset != 0u)
+            dispatch[21] = Lisa_EmitPolygon4E900;
+        else
+            dispatch[21] = Lisa_EmitPolygon4D550;
+    } else {
+        if (batch_mode != 0u) {
+            dispatch[17] = Lisa_EmitTexturedPolygonBatch;
+        } else {
+            reset = (uint32_t)g_lisaSceneResetState;
+            if (reset != 0u)
+                dispatch[17] = Lisa_EmitPolygon4C610;
+            else
+                dispatch[17] = Lisa_EmitPolygon4C2E0;
+        }
+        dispatch[21] = Lisa_EmitPolygon4D550;
     }
+    camera->depth_command_count = 0;
+    camera->secondary_command_count = 0;
 }
 
 /* @original Lisa_RenderVisibleSubmeshes (IGN_WIN.EXE @ 0x0044C1F0, original source unknown)

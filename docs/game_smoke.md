@@ -156,3 +156,28 @@ its cause remains open. Serial controls and mode/focus/window tracing between
 first lap and finish are the revisit trigger. This integration checkpoint does
 not establish display equivalence, progression, multiplayer, exhaustive
 rendering, timing, pixel or audio fidelity, or validate later commits.
+
+## Reviewed compositing integration
+
+At `29ae98a`, serial authenticated-original and qualified-image runs completed
+one Coop solo Championship on track 0. Both recorded three laps, last-place
+results/quit, stable menu return and normal exit. Game, observer, driver and
+outer launcher codes were zero. Midrace, finish, results and menu images were
+inspected directly at their native 320×200 resolution; no transform was used.
+Captured PCM was nonzero without a listening verdict.
+[Private retained pair](../build/race-drive-v6/29ae98a-championship-pair.json) and
+[review, sampling limits and exclusions](../build/race-drive-v6/29ae98a-championship-review.json).
+
+Both sampled root/current modes stayed 320×200 from grid through stable menu,
+with 254 original and 259 qualified interval samples, at gaps no larger than
+about 1.04 seconds. The earlier intermittent 1024×768 presentation difference
+did not recur in these serial controls; its cause remains open. Focus queries
+reported PointerRoot without useful window geometry or EWMH properties, so
+those observations do not resolve activation or surface behavior. Revisit a
+recurrence with meaningful focus/window/surface tracing and state correlation.
+
+This checks integration after the compositing span and complete C triangle
+parent. It does not establish Championship progression, multiplayer, exhaustive
+tracks/assets, timing, pixel or audio fidelity, or validate later commits.
+The earlier missing-tool and guard-timeout attempts remain retained and are
+excluded from this passing pair.

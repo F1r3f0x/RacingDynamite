@@ -1,0 +1,57 @@
+{
+  "rva": 308352,
+  "symbol": "Lisa_SelectScenePolygonHandlers",
+  "owner": "decomp/src/lisa3d.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "lisa-handler-select-v1",
+  "scope": "Compare cached camera/depth, signed floor-quarter-plus-one, quarter/mode/remainder publication order, fresh camera option, conditional reset reads, original handler identities and two nonexpanded-reset slot17 writes, slot21 and cached-camera counter clears. Check entire supplied PE/RAM, ordered reads/writes, aliases, random/extreme words, unaligned and pointer/protection faults. Native actual submesh calls compare 315 original scalar/handler controls, other-slot preservation and cleared counters, then execute the selected batch callback and original 34-word packet/bucket protocol. The quarter-increment mutation fails original/C state and native quarter checks.",
+  "assumptions": [
+    "Windows x86 cdecl void(void), standard nonvolatiles/stack/DF and integer-body FP state preserved; sole original caller reloads volatile working registers",
+    "Camera layout remains 168 bytes; consumed offsets58/68/6c/88 have production compile-time assertions",
+    "Original 24-entry dispatch storage, initialized values and six shared data objects remain; expansion initial13131313 is authenticated",
+    "Each function-pointer identity is checked against the frozen original RVA inventory and the native production symbol map",
+    "A volatile table view retains both intermediate/final slot17 publications; local captures preserve cached pointer/depth and observable input order",
+    "Actual /TC full-owner body/relocations belong to the production link and real Lisa_RenderVisibleSubmeshes caller",
+    "Original scalar controls use independent signed-floor arithmetic assertions; original batch packet controls reuse the frozen original batch fixture",
+    "Native flag-matrix calls use zero visible objects; the common batch control separately executes its chosen handler"
+  ],
+  "exclusions": [
+    "Private stack/code aliases, incidental condition flags/volatile-register values, exception recovery and concurrent mutation",
+    "Fault prefixes are emulated; native cases use valid storage and return normally",
+    "Other selected handler bodies, exhaustive geometry/assets, timing and whole-game visual/audio fidelity; paired game checkpoint29ae98a precedes this port"
+  ],
+  "fixtures": {
+    "tests/lisa_handler_select/run.py": "739c37289d5e2dde8bef78e814c653b75c3762e17c5d09dd86ec18ed78c54f83",
+    "tests/lisa_handler_select/oracle.py": "1fb207eb811b23288f27cf75dee15d99f71403a41142cb476364daeb54ff1c89",
+    "tests/lisa_handler_select/original_controls.py": "a4262d0fe7cefca42e9db1e0e1cfed88dc04c49ec32d7153b117bf43c659dd5a",
+    "tests/lisa_handler_select/expected.h": "57671c9bc3a2185607981eaabca03ee246da261da3eb784e3e631bcc05073cde",
+    "tests/lisa_handler_select/caller.c": "760ddcd8159dd354abaf5596b38bd5ea8d52e9ccbe4361a6a2d0364c8df76665",
+    "tests/lisa_batch/contract.py": "40dbc4ab3b8bcb1638ba22a404c7aaf173c3fea90dc559084a6b29129c9eb05b",
+    "tests/lisa_batch/caller.c": "91240f422e0cfc12be37bab2d989504452575ff42109496e03535ac003c15aca",
+    "tests/lisa_left_clamp/native_binding.py": "cef6409005b64887867dec1ab672e6b662ece8f2c4e022da6ecb89d387e6cd4e",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82",
+    "tools/lisa_command_tables.py": "3a5591a1343d33b6a89f9cf0737dbe38f33d072ad4fae8b08d5824a1b44c36f2",
+    "tools/vendor_runtime.py": "746ce6e23d58a049150d14a811f75c2ea5fd51916817ee276c593271e7aca17b",
+    "tools/matching_core.py": "56bd7503aa01043143cef4193d8fdb48a2b4a35598776716fec28171c6c1d42c",
+    "tools/verify_matching.py": "b688a73bac463199671aaa041c53d216e71ca03c497bcc3a852c1162bae670d9"
+  },
+  "review": {
+    "commit": "3cd0baef3394cb2fa5978666ff9e2a4e3319ac9a",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-lisa-scene-handler-selection/reviewed-declaration-map",
+    "result": "build/lisa-handler-select/47d30d5f4f2a4dedbd6049697cf51979/result.json",
+    "result_sha256": "5e37c729f6589b61e245e6b685717a43c1cb4601c6ec104c388c627bf0d7f251",
+    "owner_sha256": "0492083a3747222fc01ae36f8fa3f136e5a689d10497ec63a7af3121019a66d5",
+    "link_report_sha256": "a3781e888ba4b5247618d8d240d25c156de4c59d7918fed1926e6e8e11343aff",
+    "cases_sha256": "14c041b9bc4afde76515d35bd0c58018c8ae0b563032de00d8a2bf20c6ed08d5",
+    "cases": 481,
+    "mutation_detections": 477,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 181
+    }
+  }
+}

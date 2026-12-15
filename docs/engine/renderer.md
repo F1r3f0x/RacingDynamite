@@ -371,3 +371,5 @@ Clipped textured packets retain V/U/X vertical clipping order, distinct crossing
 LISA compositing combines destination/texture bytes through a caller-supplied lookup page, preserving pipelined right-to-left accesses and the last lookup byte in its packed counter. Its C cursor replaces the composited parent's register adapters; opaque dispatch remains open. [Reviewed pipeline, patterned native buffers and limits](../ports/lisa-composited-spans.md)
 
 The LISA composited triangle parent captures each endpoint pair before publishing it, reads frame before pitch, and preserves workspace/header reloads across both halves. Its complete C child closure and real threaded dispatcher lists are checked independently of whole-game fidelity. [Reviewed parent behavior and limits](../ports/lisa-composited-triangle.md)
+
+LISA scene handler selection caches the camera/depth, publishes the signed quarter-depth word before reading expansion mode, and preserves two slot-17 writes in the nonexpanded reset branch. Expanded batch selection skips the reset read. [Reviewed selection, aliases and native caller limits](../ports/lisa-scene-handler-selection.md)

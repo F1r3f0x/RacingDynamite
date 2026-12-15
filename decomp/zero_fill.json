@@ -1840,16 +1840,16 @@
       "rva": 2340324,
       "evidence": "docs/ghidra/windows_lisa_dispatch_correspondences.md",
       "declaration": {
-        "source": "decomp/src/lisa3d.c",
-        "text": "extern volatile int32_t g_lisaSceneDepthQuarter;"
+        "source": "decomp/include/lisa3d.h",
+        "text": "extern int32_t volatile g_lisaSceneDepthQuarter;"
       }
     },
     "_g_lisaSceneDepthRemainder": {
       "rva": 2344440,
       "evidence": "docs/ghidra/windows_lisa_dispatch_correspondences.md",
       "declaration": {
-        "source": "decomp/src/lisa3d.c",
-        "text": "extern volatile int32_t g_lisaSceneDepthRemainder;"
+        "source": "decomp/include/lisa3d.h",
+        "text": "extern int32_t volatile g_lisaSceneDepthRemainder;"
       }
     },
     "_g_lisaSceneMipBinding": {
