@@ -1,5 +1,7 @@
 # Native Win32/DirectDraw constructor
 
+The [current C behavioral review](../ports/surface-open.md) covers the installed dispatch, original shared-state access order, and a fresh native windowed fixture. The earlier reconstruction evidence follows.
+
 Authentic IGN_WIN.EXE SHA-256
 `7665e4e736bfd6c90790cedbb27e2de7e98a167374eb77933533c54ef0dc8782`,
 PE32 i386, image base 0x400000. Constructor VA 0x45B740 / RVA 0x5B740,

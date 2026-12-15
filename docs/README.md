@@ -60,6 +60,7 @@ This guide covers the engine and asset formats of *Ignition* (1997). The port ta
 | [Windows surface blit and shutdown, RVAs `0x5C160` and `0x5C060`](ports/surface-blit-shutdown.md) | Wrapped rectangle and wait-flag forwarding, live fullscreen checks, release order, and dispatcher coverage. |
 | [Windows surface lock, RVA `0x5C530`](ports/surface-lock.md) | Lock modes, descriptor publication before HRESULT handling, and the production clear caller. |
 | [Windows surface pixel copy, RVA `0x5C1D0`](ports/surface-pixel-copy.md) | Byte geometry, x86 copy direction, lock restoration, and the production race presenter. |
+| [Windows surface opening, RVA `0x5B740`](ports/surface-open.md) | Cooperative-level setup, flip chains, windowed offscreen sizes and clipper failure behavior. |
 | [Chunk-tail predicate, RVA `0x68C00`](ports/chunk-remaining.md) | Live tail-link reload, wrapped unsigned end comparison, and native nested texture parsing. |
 | [Resource cube, RVAs `0x63B70` and `0x63BC0`](ports/resource-cube.md) | Live square readback, first palette ties, repeated no-winner results and complete cube writes. |
 | [Sprite copies and name lookup, RVAs `0x612E0` and `0x637E0`](ports/resource-lookup.md) | Forward descriptor copies, late ownership clears, wrapped scans and aliased ID results. |

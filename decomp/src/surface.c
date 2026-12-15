@@ -219,15 +219,15 @@ typedef char surface_state_limit[(offsetof(struct NativeSurfaceState,backbuffer_
 
 /*
  * @original Gfx_SurfaceOpenNative (IGN_WIN.EXE @ 0x0045B740, inferred geputget.c)
- * @fidelity EXACT
  */
 int Gfx_SurfaceOpenNative(void) {
     HINSTANCE instance;
-    HWND window;
+    /* Keep argument snapshots in the original order when preparing COM calls. */
+    volatile HWND window;
     LPDIRECTDRAW draw;
     LPDIRECTDRAWSURFACE chain;
-    LPDIRECTDRAWCLIPPER clipper;
-    LPDIRECTDRAWPALETTE palette;
+    volatile LPDIRECTDRAWCLIPPER clipper;
+    volatile LPDIRECTDRAWPALETTE palette;
     DDSURFACEDESC descriptor;
     DDSCAPS caps;
     RECT rectangle;
@@ -270,11 +270,12 @@ int Gfx_SurfaceOpenNative(void) {
         return 0;
     }
     if (g_nativeFullscreen != 0) {
-        depth = g_nativeSurfaceBitDepth;
-        height = g_nativeSurfaceHeight;
-        width = g_nativeSurfaceWidth;
+        volatile int display_depth = g_nativeSurfaceBitDepth;
+        volatile int display_height = g_nativeSurfaceHeight;
+        volatile int display_width = g_nativeSurfaceWidth;
+
         draw = g_nativeDirectDraw;
-        if (draw->lpVtbl->SetDisplayMode(draw, width, height, depth) != DD_OK) {
+        if (draw->lpVtbl->SetDisplayMode(draw, display_width, display_height, display_depth) != DD_OK) {
             return 0;
         }
     } else {

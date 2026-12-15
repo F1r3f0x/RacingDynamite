@@ -1,0 +1,43 @@
+{
+  "rva": 374592,
+  "symbol": "Gfx_SurfaceOpenNative",
+  "owner": "decomp/src/surface.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "surface-open-v1",
+  "scope": "Run the installed graphics-open dispatch in both modes. Compare ordered surface and palette accesses, native-call arguments and descriptors, partial publications, callback changes, HRESULT exits and an invalid interface fault. Exercise the linked production windowed constructor and clipper attachment in Wine.",
+  "assumptions": [
+    "x86 cdecl dispatch, Win32 and DirectDraw stdcall, and pinned VC4.2 ordered snapshots",
+    "Differential uses original initialization and restoration with deterministic Win32 and COM replies",
+    "Local descriptor addresses can move. The fixture checks their frame bounds and semantic contents."
+  ],
+  "exclusions": [
+    "Native fullscreen mode switching, real driver failures, and arbitrary callback reentry",
+    "Caller-stack aliases, fault resumption, and physical display output"
+  ],
+  "fixtures": {
+    "tests/surface_clear/run_open.py": "10f540d8d6e36de1e6b4105c92a6dcd80cedc38587d0d85aa438be2f2003f10a",
+    "tests/surface_clear/open_contract.py": "7a8034bc72f9e8dbfed8934aba81782e86a68d742f1ce0463c5b4626128bddb6",
+    "tests/surface_clear/open_caller.c": "8f3d9ed730e5287629827fcbec6d7e5771d6604c0df3a3c5b902e36e0a06317d",
+    "tests/surface_clear/dispatch.py": "479dce228e1ae2191ed60df2f02fec116548d1d08e7f0e8527b82e98d191cd7e",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
+  },
+  "review": {
+    "commit": "655ec7af8461471640aa12337910ef3979543619",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-surface-open/reviewed",
+    "result": "build/surface-open-contract/e06adf4ffaee489985e112730626a8d5/result.json",
+    "result_sha256": "e02ad7503242ea62b0d6bda7d50cc73625d051eceb1bce2ecf3231fa4c3d756e",
+    "owner_sha256": "0b634a4e97a3d853fcf1baf8afd404d44553969821fc3b711748ce36c92ba778",
+    "link_report_sha256": "65cabbae2f5d2ea5a8033b5f8b84bd3d346f4a9b8d7252c942114ab1e0697740",
+    "cases_sha256": "39bc7cec596ba8ef6b3600fc87609da27517e5024bf9879ac75bff080012bbb9",
+    "cases": 50,
+    "mutation_detections": 13,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 48
+    }
+  }
+}

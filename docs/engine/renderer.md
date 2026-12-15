@@ -34,6 +34,8 @@ Surface lock publishes the descriptor pixel word before checking the DirectDraw 
 
 The Windows framebuffer transfer uses byte coordinates. Aligned 160-byte groups follow the incoming x86 string direction. Other rows copy forwards and keep the original leading, middle, and trailing transfer sizes. [Pixel-copy paths and caller coverage](../ports/surface-pixel-copy.md)
 
+In windowed mode the constructor allocates 640 × 480 offscreen surfaces while storing the configured dimensions in the game records. If attaching the clipper fails, opening returns success before restoration and showing the window. [Constructor behavior and verification](../ports/surface-open.md)
+
 The sections below describe the broader engine from earlier reconstruction work.
 
 ## 1. Overview
