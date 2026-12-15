@@ -1,0 +1,43 @@
+{
+  "rva": 357232,
+  "symbol": "Gfx_SubmitSpriteRequest",
+  "owner": "decomp/src/renderer.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "sprite-submit-v1",
+  "scope": "Compare live request reads, descriptor forwarding, origin/UV/texture publication order, child-visible packets, aliases and first faults. Native execution uses the real draw caller and checks the complete ordinary pixel buffer plus transformed preparation.",
+  "assumptions": [
+    "Windows x86 cdecl",
+    "The sole original packet rasterizer call now passes the packet through cdecl at its saved-register stack adapter",
+    "The descriptor child supplies all sixteen words, including its native fallback"
+  ],
+  "exclusions": [
+    "Private local descriptor frame addresses and arbitrary private stack aliases",
+    "Private scratch registers, flags and exception recovery",
+    "Exhaustive transformed pixel and gameplay fidelity"
+  ],
+  "fixtures": {
+    "tests/sprite_preparation/run_submit.py": "3485127715e4d8016dbb06220f9598ea142ede804520778daca6b72cd876dfc2",
+    "tests/sprite_preparation/submit.py": "a441f4054f2577f012f113011fa6c52540ef42d546202c5373b07f82d5d8f181",
+    "tests/sprite_preparation/caller.c": "3778a65f6df1a519f7cb8ba4860f8468cfd3446b6d351f910ac260e193b915a8",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
+  },
+  "review": {
+    "commit": "90bc4319d86a74d532f9d7c2afe3141a7119faf3",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-sprite-preparation/reviewed",
+    "result": "build/sprite-submit/f7003c6931c045859135609d4ff402dc/result.json",
+    "result_sha256": "2cbea5bdc472083143ae27b0e24f75f1c59e74315a040fae838aebe65120dd4c",
+    "owner_sha256": "a224afccaf0bc70dd236e0194e4e6a53454579351806b0255645fe2c860e1692",
+    "link_report_sha256": "c2a128b0e080ebc827ad982c14b9fbb3a36ef1667eb917204097541972ce3d58",
+    "cases_sha256": "67d323ad34a8003fea41f23307806f9b078c538d58984e1ce7521fdf11f1356c",
+    "cases": 106,
+    "mutation_detections": 102,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 144
+    }
+  }
+}

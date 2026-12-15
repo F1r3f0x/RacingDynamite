@@ -103,3 +103,5 @@ void Gfx_SubmitSpriteRequest(void)
 
 - DEV-007 adapts the register ESI packet argument to a typed C parameter inside the renderer module.
 - Full 3D game scene compositing and multi-sprite display lists are certified separately.
+
+The [reviewed C request and transformed preparation](../ports/renderer-sprite-preparation.md) compare ordered shared state, aliases, faults and child continuations. The intervening rasterizer still has an assembly body; its single caller now passes the packet through a stack adapter after the original saves. This boundary change does not claim a C rasterizer acceptance.

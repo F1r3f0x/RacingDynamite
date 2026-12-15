@@ -1,0 +1,43 @@
+{
+  "rva": 429168,
+  "symbol": "Gfx_PrepareTransformedSprite",
+  "owner": "decomp/src/renderer.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "sprite-transform-v1",
+  "scope": "Compare complete scratch state, wrapped signed products, live translations, two child-visible triangle packets, aliases and partial faults. A first child changes shared state before the second packet. Native execution checks identity corners/parameters and real triangle writes.",
+  "assumptions": [
+    "Windows x86 cdecl",
+    "The sole original ESI rasterizer site now passes the input through cdecl",
+    "No relocated original entry pointer was found",
+    "The unchanged multiplication helper is authenticated from the locked VC4.2 CRT and checked in the production link"
+  ],
+  "exclusions": [
+    "Private scratch registers, flags and arbitrary private stack aliases",
+    "Fault recovery and exhaustive rotation, texture or gameplay fidelity"
+  ],
+  "fixtures": {
+    "tests/sprite_preparation/run_transform.py": "8609a0f5ab93a8591f0b6975efd3222235e1c8c038a06e17b96920fb5d12b017",
+    "tests/sprite_preparation/transform.py": "9925b8661194f3c9fd534a4405b3fe98c3b95c1b4c3898f9d6e0804bbce8e723",
+    "tests/sprite_preparation/caller.c": "3778a65f6df1a519f7cb8ba4860f8468cfd3446b6d351f910ac260e193b915a8",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
+  },
+  "review": {
+    "commit": "90bc4319d86a74d532f9d7c2afe3141a7119faf3",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-sprite-preparation/reviewed",
+    "result": "build/sprite-transform/62602fd84a68413aa7fee310f15e3a54/result.json",
+    "result_sha256": "d8d1fed83ae98330ce0df3d88a249ae2b9b83b356f65ef0c273c65d6ef5f16ed",
+    "owner_sha256": "a224afccaf0bc70dd236e0194e4e6a53454579351806b0255645fe2c860e1692",
+    "link_report_sha256": "c2a128b0e080ebc827ad982c14b9fbb3a36ef1667eb917204097541972ce3d58",
+    "cases_sha256": "892dc74cd441365a7183469cb84b8c4e7828f77d6ef2158b2c3d7126adae8be5",
+    "cases": 147,
+    "mutation_detections": 143,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 145
+    }
+  }
+}

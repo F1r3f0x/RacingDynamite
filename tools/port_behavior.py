@@ -30,6 +30,16 @@ class Contract:
 
 # A review selects a known contract. Only the registry supplies executable paths.
 CONTRACTS = {
+    'sprite-submit-v1': Contract(
+        0x57370, '_Gfx_SubmitSpriteRequest', 'tests/sprite_preparation/run_submit.py',
+        ('tests/sprite_preparation/submit.py', 'tests/sprite_preparation/caller.c',
+         'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/sprite-submit'), 144),
+    'sprite-transform-v1': Contract(
+        0x68c70, '_Gfx_PrepareTransformedSprite', 'tests/sprite_preparation/run_transform.py',
+        ('tests/sprite_preparation/transform.py', 'tests/sprite_preparation/caller.c',
+         'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/sprite-transform'), 145),
     'raster-emitter-raw-v1': Contract(
         0x24f1e0, '_Gfx_EmitRawTriangleEdgeRecords', 'tests/raster_builders/run_emitter_raw.py',
         ('tests/raster_builders/emitter.py', 'tests/raster_builders/caller.c',

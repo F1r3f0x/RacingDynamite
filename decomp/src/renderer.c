@@ -2113,207 +2113,117 @@ Gfx_RasterizeClippedTriangle_branch_61c:
 
 extern volatile GfxTransformedSpriteScratch g_transformedSpriteScratch; /* VA 0x004BAF1C */
 
-/*
- * @original Gfx_PrepareTransformedSprite (IGN_WIN.EXE @ 0x00468C70, unknown original source)
- * @fidelity EXACT
- * Assembly exception: native ESI interfaces, PUSHAD/partial-register arithmetic
- * and ordered live publication/faults. See windows_renderer_sprite_native_matching.md.
- */
-__declspec(naked)
+/* @original Gfx_PrepareTransformedSprite (IGN_WIN.EXE @ 0x00468C70, unknown original source) */
 void Gfx_PrepareTransformedSprite(const GfxTransformedSpriteInput *input)
 {
-    const unsigned int *prepared;
-    const int *coefficients;
-    int position_x;
-    int position_y;
-    int ox;
-    int oy;
-    int c0;
-    int c1;
-    int c2;
-    int c3;
-    int dx_span;
-    int dy_span;
-    int corner0_x;
-    int corner0_y;
-    int dx_rot_x;
-    int dx_rot_y;
-    int dy_rot_x;
-    int dy_rot_y;
+    const volatile GfxTransformedSpriteInput *live = input;
+    const volatile uint32_t *prepared = live->prepared;
+    const volatile int32_t *coefficients;
+    volatile uint32_t *corners = (volatile uint32_t *)&g_transformedSpriteScratch;
+    volatile GfxTexturedTrianglePacket *packet = &g_transformedSpriteScratch.packet;
+    union { __int64 value; uint32_t words[2]; } product;
+    uint32_t left, right, value, previous, span;
+    unsigned i;
 
-    __asm {
-        push edi
-        mov ebp, dword ptr [esi + 4]
-        mov eax, dword ptr [ebp + 0ch]
-        mov dword ptr [g_transformedSpriteScratch + 32], eax
-        mov eax, dword ptr [ebp + 14h]
-        sub eax, 10h
-        mov dword ptr [g_transformedSpriteScratch + 36], eax
-        mov eax, dword ptr [ebp + 8]
-        mov dword ptr [g_transformedSpriteScratch + 40], eax
-        mov eax, dword ptr [ebp + 10h]
-        sub eax, 10h
-        mov dword ptr [g_transformedSpriteScratch + 44], eax
-        mov eax, dword ptr [ebp + 1ch]
-        mov dword ptr [g_transformedSpriteScratch + 48], eax
-        mov eax, dword ptr [ebp + 18h]
-        mov dword ptr [g_transformedSpriteScratch + 52], eax
-        mov ecx, dword ptr [esi + 8]
-        mov eax, dword ptr [ebp]
-        neg eax
-        mov ebx, dword ptr [ecx]
-        imul ebx
-        mov ax, dx
-        rol eax, 10h
-        mov dword ptr [g_transformedSpriteScratch], eax
-        mov eax, dword ptr [ebp + 4]
-        neg eax
-        mov ebx, dword ptr [ecx + 8]
-        imul ebx
-        mov ax, dx
-        rol eax, 10h
-        add dword ptr [g_transformedSpriteScratch], eax
-        mov eax, dword ptr [ebp]
-        neg eax
-        mov ebx, dword ptr [ecx + 4]
-        imul ebx
-        mov ax, dx
-        rol eax, 10h
-        mov dword ptr [g_transformedSpriteScratch + 4], eax
-        mov eax, dword ptr [ebp + 4]
-        neg eax
-        mov ebx, dword ptr [ecx + 0ch]
-        imul ebx
-        mov ax, dx
-        rol eax, 10h
-        add dword ptr [g_transformedSpriteScratch + 4], eax
-        mov ebx, dword ptr [ebp + 10h]
-        sub ebx, 10h
-        sub ebx, dword ptr [ebp + 8]
-        mov eax, dword ptr [ecx + 4]
-        imul ebx
-        mov ax, dx
-        rol eax, 10h
-        mov dword ptr [g_transformedSpriteScratch + 12], eax
-        mov eax, dword ptr [ecx]
-        imul ebx
-        mov ax, dx
-        rol eax, 10h
-        mov dword ptr [g_transformedSpriteScratch + 8], eax
-        mov ebx, dword ptr [ebp + 14h]
-        sub ebx, 10h
-        sub ebx, dword ptr [ebp + 0ch]
-        mov eax, dword ptr [ecx + 0ch]
-        imul ebx
-        mov ax, dx
-        rol eax, 10h
-        add eax, dword ptr [g_transformedSpriteScratch + 4]
-        mov dword ptr [g_transformedSpriteScratch + 20], eax
-        add eax, dword ptr [g_transformedSpriteScratch + 12]
-        mov dword ptr [g_transformedSpriteScratch + 28], eax
-        mov eax, dword ptr [g_transformedSpriteScratch + 12]
-        add eax, dword ptr [g_transformedSpriteScratch + 4]
-        mov dword ptr [g_transformedSpriteScratch + 12], eax
-        mov eax, dword ptr [ecx + 8]
-        imul ebx
-        mov ax, dx
-        rol eax, 10h
-        add eax, dword ptr [g_transformedSpriteScratch]
-        mov dword ptr [g_transformedSpriteScratch + 16], eax
-        add eax, dword ptr [g_transformedSpriteScratch + 8]
-        mov dword ptr [g_transformedSpriteScratch + 24], eax
-        mov eax, dword ptr [g_transformedSpriteScratch + 8]
-        add eax, dword ptr [g_transformedSpriteScratch]
-        mov dword ptr [g_transformedSpriteScratch + 8], eax
-        mov eax, dword ptr [g_transformedSpriteScratch]
-        add eax, dword ptr [esi + 0ch]
-        mov dword ptr [g_transformedSpriteScratch], eax
-        mov eax, dword ptr [g_transformedSpriteScratch + 4]
-        add eax, dword ptr [esi + 10h]
-        mov dword ptr [g_transformedSpriteScratch + 4], eax
-        mov eax, dword ptr [g_transformedSpriteScratch + 8]
-        add eax, dword ptr [esi + 0ch]
-        mov dword ptr [g_transformedSpriteScratch + 8], eax
-        mov eax, dword ptr [g_transformedSpriteScratch + 12]
-        add eax, dword ptr [esi + 10h]
-        mov dword ptr [g_transformedSpriteScratch + 12], eax
-        mov eax, dword ptr [g_transformedSpriteScratch + 16]
-        add eax, dword ptr [esi + 0ch]
-        mov dword ptr [g_transformedSpriteScratch + 16], eax
-        mov eax, dword ptr [g_transformedSpriteScratch + 20]
-        add eax, dword ptr [esi + 10h]
-        mov dword ptr [g_transformedSpriteScratch + 20], eax
-        mov eax, dword ptr [g_transformedSpriteScratch + 24]
-        add eax, dword ptr [esi + 0ch]
-        mov dword ptr [g_transformedSpriteScratch + 24], eax
-        mov eax, dword ptr [g_transformedSpriteScratch + 28]
-        add eax, dword ptr [esi + 10h]
-        mov dword ptr [g_transformedSpriteScratch + 28], eax
-        mov esi, offset g_transformedSpriteScratch + 56
-        mov eax, dword ptr [g_transformedSpriteScratch]
-        mov dword ptr [esi + 4], eax
-        mov eax, dword ptr [g_transformedSpriteScratch + 4]
-        mov dword ptr [esi + 8], eax
-        mov eax, dword ptr [g_transformedSpriteScratch + 8]
-        mov dword ptr [esi + 0ch], eax
-        mov eax, dword ptr [g_transformedSpriteScratch + 12]
-        mov dword ptr [esi + 10h], eax
-        mov eax, dword ptr [g_transformedSpriteScratch + 16]
-        mov dword ptr [esi + 14h], eax
-        mov eax, dword ptr [g_transformedSpriteScratch + 20]
-        mov dword ptr [esi + 18h], eax
-        mov eax, dword ptr [g_transformedSpriteScratch + 32]
-        mov dword ptr [esi + 20h], eax
-        mov dword ptr [esi + 28h], eax
-        mov eax, dword ptr [g_transformedSpriteScratch + 36]
-        mov dword ptr [esi + 30h], eax
-        mov eax, dword ptr [g_transformedSpriteScratch + 40]
-        mov dword ptr [esi + 1ch], eax
-        mov dword ptr [esi + 2ch], eax
-        mov eax, dword ptr [g_transformedSpriteScratch + 44]
-        mov dword ptr [esi + 24h], eax
-        mov eax, dword ptr [g_transformedSpriteScratch + 52]
-        mov dword ptr [esi + 34h], eax
-        mov eax, dword ptr [g_transformedSpriteScratch + 48]
-        mov dword ptr [esi + 38h], eax
-        mov eax, esi
-        push eax
-        call Gfx_RasterizeTexturedTriangle
-        pop eax
-        mov esi, offset g_transformedSpriteScratch + 56
-        mov eax, dword ptr [g_transformedSpriteScratch + 8]
-        mov dword ptr [esi + 4], eax
-        mov eax, dword ptr [g_transformedSpriteScratch + 12]
-        mov dword ptr [esi + 8], eax
-        mov eax, dword ptr [g_transformedSpriteScratch + 16]
-        mov dword ptr [esi + 0ch], eax
-        mov eax, dword ptr [g_transformedSpriteScratch + 20]
-        mov dword ptr [esi + 10h], eax
-        mov eax, dword ptr [g_transformedSpriteScratch + 24]
-        mov dword ptr [esi + 14h], eax
-        mov eax, dword ptr [g_transformedSpriteScratch + 28]
-        mov dword ptr [esi + 18h], eax
-        mov eax, dword ptr [g_transformedSpriteScratch + 32]
-        mov dword ptr [esi + 20h], eax
-        mov eax, dword ptr [g_transformedSpriteScratch + 36]
-        mov dword ptr [esi + 28h], eax
-        mov dword ptr [esi + 30h], eax
-        mov eax, dword ptr [g_transformedSpriteScratch + 44]
-        mov dword ptr [esi + 1ch], eax
-        mov dword ptr [esi + 2ch], eax
-        mov eax, dword ptr [g_transformedSpriteScratch + 40]
-        mov dword ptr [esi + 24h], eax
-        mov eax, dword ptr [g_transformedSpriteScratch + 52]
-        mov dword ptr [esi + 34h], eax
-        mov eax, dword ptr [g_transformedSpriteScratch + 48]
-        mov dword ptr [esi + 38h], eax
-        mov eax, esi
-        push eax
-        call Gfx_RasterizeTexturedTriangle
-        pop eax
-        pop edi
-        ret
+#define GFX_SPRITE_PRODUCT() \
+    do { \
+        product.value = (__int64)(int32_t)left * (int32_t)right; \
+        value = (product.words[0] >> 16) | (product.words[1] << 16); \
+    } while (0)
+
+    g_transformedSpriteScratch.param_u0 = prepared[3];
+    g_transformedSpriteScratch.param_v0 = prepared[5] - 16u;
+    g_transformedSpriteScratch.param_u1 = prepared[2];
+    g_transformedSpriteScratch.param_v1 = prepared[4] - 16u;
+    g_transformedSpriteScratch.lookup = (unsigned char *)(uintptr_t)prepared[7];
+    g_transformedSpriteScratch.texture = (unsigned char *)(uintptr_t)prepared[6];
+    coefficients = live->coefficients;
+    left = 0u - prepared[0];
+    right = (uint32_t)coefficients[0];
+    GFX_SPRITE_PRODUCT();
+    g_transformedSpriteScratch.corner0_x = value;
+    left = 0u - prepared[1];
+    right = (uint32_t)coefficients[2];
+    GFX_SPRITE_PRODUCT();
+    previous = (uint32_t)g_transformedSpriteScratch.corner0_x;
+    g_transformedSpriteScratch.corner0_x = previous + value;
+    left = 0u - prepared[0];
+    right = (uint32_t)coefficients[1];
+    GFX_SPRITE_PRODUCT();
+    g_transformedSpriteScratch.corner0_y = value;
+    left = 0u - prepared[1];
+    right = (uint32_t)coefficients[3];
+    GFX_SPRITE_PRODUCT();
+    previous = (uint32_t)g_transformedSpriteScratch.corner0_y;
+    g_transformedSpriteScratch.corner0_y = previous + value;
+
+    span = prepared[4] - 16u;
+    span -= prepared[2];
+    left = (uint32_t)coefficients[1]; right = span;
+    GFX_SPRITE_PRODUCT();
+    g_transformedSpriteScratch.corner1_y = value;
+    left = (uint32_t)coefficients[0]; right = span;
+    GFX_SPRITE_PRODUCT();
+    g_transformedSpriteScratch.corner1_x = value;
+    span = prepared[5] - 16u;
+    span -= prepared[3];
+    left = (uint32_t)coefficients[3]; right = span;
+    GFX_SPRITE_PRODUCT();
+    previous = (uint32_t)g_transformedSpriteScratch.corner0_y;
+    value += previous;
+    g_transformedSpriteScratch.corner2_y = value;
+    previous = (uint32_t)g_transformedSpriteScratch.corner1_y;
+    g_transformedSpriteScratch.corner3_y = value + previous;
+    value = (uint32_t)g_transformedSpriteScratch.corner1_y;
+    value += (uint32_t)g_transformedSpriteScratch.corner0_y;
+    g_transformedSpriteScratch.corner1_y = value;
+    left = (uint32_t)coefficients[2]; right = span;
+    GFX_SPRITE_PRODUCT();
+    previous = (uint32_t)g_transformedSpriteScratch.corner0_x;
+    value += previous;
+    g_transformedSpriteScratch.corner2_x = value;
+    previous = (uint32_t)g_transformedSpriteScratch.corner1_x;
+    g_transformedSpriteScratch.corner3_x = value + previous;
+    value = (uint32_t)g_transformedSpriteScratch.corner1_x;
+    value += (uint32_t)g_transformedSpriteScratch.corner0_x;
+    g_transformedSpriteScratch.corner1_x = value;
+    for (i = 0; i < 8; ++i) {
+        value = corners[i];
+        value += (uint32_t)((i & 1u) ? live->position_y : live->position_x);
+        corners[i] = value;
     }
+
+    packet->x0 = g_transformedSpriteScratch.corner0_x;
+    packet->y0 = g_transformedSpriteScratch.corner0_y;
+    packet->x1 = g_transformedSpriteScratch.corner1_x;
+    packet->y1 = g_transformedSpriteScratch.corner1_y;
+    packet->x2 = g_transformedSpriteScratch.corner2_x;
+    packet->y2 = g_transformedSpriteScratch.corner2_y;
+    value = g_transformedSpriteScratch.param_u0;
+    packet->texture_v0 = value; packet->texture_v1 = value;
+    packet->texture_v2 = g_transformedSpriteScratch.param_v0;
+    value = g_transformedSpriteScratch.param_u1;
+    packet->texture_u0 = value; packet->texture_u2 = value;
+    packet->texture_u1 = g_transformedSpriteScratch.param_v1;
+    packet->texture = g_transformedSpriteScratch.texture;
+    packet->lookup = g_transformedSpriteScratch.lookup;
+    Gfx_RasterizeTexturedTriangle((const GfxTexturedTrianglePacket *)packet);
+    packet->x0 = g_transformedSpriteScratch.corner1_x;
+    packet->y0 = g_transformedSpriteScratch.corner1_y;
+    packet->x1 = g_transformedSpriteScratch.corner2_x;
+    packet->y1 = g_transformedSpriteScratch.corner2_y;
+    packet->x2 = g_transformedSpriteScratch.corner3_x;
+    packet->y2 = g_transformedSpriteScratch.corner3_y;
+    packet->texture_v0 = g_transformedSpriteScratch.param_u0;
+    value = g_transformedSpriteScratch.param_v0;
+    packet->texture_v1 = value; packet->texture_v2 = value;
+    value = g_transformedSpriteScratch.param_v1;
+    packet->texture_u0 = value; packet->texture_u2 = value;
+    packet->texture_u1 = g_transformedSpriteScratch.param_u1;
+    packet->texture = g_transformedSpriteScratch.texture;
+    packet->lookup = g_transformedSpriteScratch.lookup;
+    Gfx_RasterizeTexturedTriangle((const GfxTexturedTrianglePacket *)packet);
+#undef GFX_SPRITE_PRODUCT
 }
 
 volatile unsigned int g_spriteBlitSource = 0; /* VA 0x004BAD28 */
@@ -2339,6 +2249,7 @@ void Gfx_RasterizeSpritePacket(const GfxSpriteRasterPacket *packet)
 
     __asm {
         pushad
+        mov esi, dword ptr [esp + 36]
         cmp dword ptr [esi + 0ch], 0
         je short Gfx_RasterizeSpritePacket_branch_35
         mov ebx, dword ptr [esi + 4]
@@ -2351,7 +2262,9 @@ void Gfx_RasterizeSpritePacket(const GfxSpriteRasterPacket *packet)
         mov eax, dword ptr [esi + 0ch]
         mov dword ptr [g_transformedSpriteInput + 8], eax
         mov esi, offset g_transformedSpriteInput
+        push esi
         call Gfx_PrepareTransformedSprite
+        add esp, 4
         popad
         ret
     }
@@ -2528,65 +2441,33 @@ volatile GfxSpriteRasterPacket g_spriteRasterPacket = {
 }; /* VA 0x004BA778 */
 extern const unsigned char *volatile g_spriteRenderLookup; /* VA 0x0063F2D8; shared PE zero region */
 
-/*
- * @original Gfx_SubmitSpriteRequest (IGN_WIN.EXE @ 0x00457370, unknown original source)
- * @fidelity EXACT
- * Assembly exception: native ESI interfaces, PUSHAD/partial-register arithmetic
- * and ordered live publication/faults. See windows_renderer_sprite_native_matching.md.
- */
-__declspec(naked)
+/* @original Gfx_SubmitSpriteRequest (IGN_WIN.EXE @ 0x00457370, unknown original source) */
 void Gfx_SubmitSpriteRequest(void)
 {
-    GfxSpriteDescriptor local_descriptor;
-    volatile GfxSpriteRequest *request;
-    GfxSpriteHandle *handle;
-    unsigned int word4;
+    GfxSpriteDescriptor descriptor;
+    const volatile GfxSpriteRequest *request = g_activeSpriteRequest;
+    const volatile GfxSpriteHandle *handle;
+    uint32_t word4, value, origin_y;
 
-    __asm {
-        sub esp, 40h
-        mov eax, dword ptr [g_activeSpriteRequest]
-        push esi
-        mov ecx, dword ptr [eax]
-        mov dword ptr [g_spriteRasterPacket + 4], ecx
-        mov edx, dword ptr [eax + 8]
-        mov dword ptr [g_spriteRasterPacket + 12], edx
-        mov esi, dword ptr [eax + 4]
-        lea eax, [esp + 4]
-        mov ecx, dword ptr [esi]
-        push ecx
-        push eax
-        call Gfx_CopySpriteDescriptor
-        add esp, 8
-        mov ecx, dword ptr [esi + 4]
-        mov dword ptr [g_spritePreparedStorage], ecx
-        mov ecx, dword ptr [esp + 14h]
-        mov edx, dword ptr [esi + 8]
-        mov eax, ecx
-        and eax, 0ffh
-        mov dword ptr [g_spritePreparedStorage + 4], edx
-        shl eax, 8
-        mov dword ptr [g_spritePreparedStorage + 8], eax
-        mov eax, ecx
-        and eax, 0ff00h
-        mov dword ptr [g_spritePreparedStorage + 12], eax
-        mov eax, dword ptr [esp + 8]
-        shl eax, 8
-        and ecx, 0ffff0000h
-        add eax, dword ptr [g_spritePreparedStorage + 8]
-        mov dword ptr [g_spritePreparedStorage + 24], ecx
-        mov dword ptr [g_spritePreparedStorage + 16], eax
-        mov eax, dword ptr [esp + 0ch]
-        shl eax, 8
-        add eax, dword ptr [g_spritePreparedStorage + 12]
-        mov dword ptr [g_spritePreparedStorage + 20], eax
-        mov eax, dword ptr [g_spriteRenderLookup]
-        mov dword ptr [g_spritePreparedStorage + 28], eax
-        mov esi, offset g_spriteRasterPacket
-        call Gfx_RasterizeSpritePacket
-        pop esi
-        add esp, 40h
-        ret
-    }
+    g_spriteRasterPacket.position = (const GfxPoint2D *)request->position;
+    g_spriteRasterPacket.coefficients = (const int *)request->coefficients;
+    handle = request->handle;
+    Gfx_CopySpriteDescriptor(&descriptor, handle->image_id);
+    g_spritePreparedStorage[0] = (uint32_t)handle->origin_x;
+    word4 = descriptor.words[4];
+    origin_y = (uint32_t)handle->origin_y;
+    g_spritePreparedStorage[1] = origin_y;
+    g_spritePreparedStorage[2] = (word4 & 255u) << 8;
+    g_spritePreparedStorage[3] = word4 & 0xff00u;
+    value = descriptor.words[1] << 8;
+    value += g_spritePreparedStorage[2];
+    g_spritePreparedStorage[6] = word4 & 0xffff0000u;
+    g_spritePreparedStorage[4] = value;
+    value = descriptor.words[2] << 8;
+    value += g_spritePreparedStorage[3];
+    g_spritePreparedStorage[5] = value;
+    g_spritePreparedStorage[7] = (uint32_t)(uintptr_t)g_spriteRenderLookup;
+    Gfx_RasterizeSpritePacket((const GfxSpriteRasterPacket *)&g_spriteRasterPacket);
 }
 
 volatile unsigned int g_triangleDrawListStride = 4; /* VA 0x004BA704 */
