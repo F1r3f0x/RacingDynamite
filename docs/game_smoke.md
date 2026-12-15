@@ -395,3 +395,29 @@ This checks one ordinary game path after the vehicle-state/smoothing pair. It
 does not establish full physics, Championship progression, multiplayer,
 exhaustive assets/tracks, timing, pixel/audio fidelity or later commits. Live
 progress: `python tools/port_status.py`.
+
+## Reviewed wrong-way timer integration
+
+At `701206f`, serial authenticated-original and qualified-image controls each
+completed one Coop solo Championship on track 0: three laps, last-place results
+and quit, stable menu return and normal exit. Game, observer, driver, launcher
+and foreground supervisor statuses were zero; neither supervisor captured a
+signal. Midrace, finish, results and stable-menu images were inspected directly
+at native 320×200 resolution. Nonzero PCM was captured without a listening or
+audio fidelity verdict.
+[Private retained pair](../build/race-drive-v7/701206f-championship-pair.json)
+and [review and limits](../build/race-drive-v7/701206f-championship-review.json).
+
+All 247 original and 259 qualified grid-through-menu mode samples were 320×200.
+All 245 original and 257 qualified racing window samples reported Wine outer/
+client rectangles `(0,0,320,200)`, foreground and not iconic. Earlier intermittent
+presentation growth did not recur; its cause and prior interruption causes
+remain open. These observations do not establish Wayland activation or
+DirectDraw surface internals. Revisit presentation recurrence with display/
+activation/surface calls correlated with game state, window and mode samples;
+capture signal sender and teardown phase on interruption.
+
+This checks one ordinary game path after the wrong-way timer recovery. It does
+not establish warning presentation, full physics, Championship progression,
+multiplayer, exhaustive assets/tracks, timing, pixel/audio fidelity or later
+commits. Live progress: `python tools/port_status.py`.

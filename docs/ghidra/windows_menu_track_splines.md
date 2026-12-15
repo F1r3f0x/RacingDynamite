@@ -62,8 +62,8 @@ Deallocates all dynamic buffers associated with track spline navigation, AI path
 
 ### Purpose and Logic
 Searches along the track spline network starting at `section_idx` and `rail_idx`, stepping forward or backward by `step_dir`:
-1. Normalizes section index modulo `g_TrackSplineCount` (`0x005287F8`).
-2. Computes predecessor section index `prev_sec = max(0, sec - 1)`.
+1. Applies a single section correction using `g_TrackSplineCount` (`0x005287F8`): signed section versus full signed DWORD comparison, low-WORD subtraction or fresh low-WORD addition. This is not general modulo normalization.
+2. Decrements the section with 16-bit wrapping, then clamps a signed-negative predecessor to zero.
 3. Inspects primary spline pointer table `g_pTrackSplinePointers` (`0x0063A024`). If the specified rail entry is NULL, it flips the search rail (`rail = 1 - rail`).
 4. Inspects secondary node pointer table `g_pTrackSplinePointersB` (`0x0063A158`).
 5. Only if the node type flag `node_b[0] == 0`:
@@ -74,7 +74,12 @@ Searches along the track spline network starting at `section_idx` and `rail_idx`
 7. Stores search outcome in globals:
    - `g_SplineResultSection` (`0x0063A150`): resulting section index (16-bit word).
    - `g_SplineResultRail` (`0x0063A152`): resulting rail index (16-bit word).
-   - `g_SplineResultNodeId` (`0x0063A154`): node ID looked up from `g_pTrackRoadSequence` (`0x00552F60`): stride 24 bytes per section, offset +0 for rail 0, offset +12 for rail 1.
+   - `g_SplineResultNodeId` (`0x0063A154`): low WORD of the node DWORD from `g_pTrackRoadSequence` (`0x00552F60`): stride 24 bytes per section, offset +0 for rail 0, offset +12 for any nonzero rail.
+
+The current complete definition uses assembly-free C. See the
+[behavioral contract, native AI span and limits](../ports/menu-spline-helpers.md).
+There is no new bounds/null/zero-step guard or general termination guarantee.
+Earlier differential and matching notes below remain historical evidence.
 
 ---
 

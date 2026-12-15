@@ -4,6 +4,13 @@
 
 This document records the authentic binary analysis and C89 reconstruction of `Menu_ComputeTrackCentroid` (`0x00415EE0`, RVA `0x15EE0`) located in `menu.c` of `IGN_WIN.EXE`.
 
+The current production definition is assembly-free C under the
+[behavioral spline-helper contract](../ports/menu-spline-helpers.md). It counts
+index occurrences rather than proving geometric boundary membership, retains
+the first 50 selected triangles and first 50 matched vertices, and averages
+wrapped integer sums. The native caller span and fault/alias limits are stated
+there; GCC and instruction-matching evidence below is historical.
+
 ---
 
 ## 1. Binary Provenance and Classification
@@ -53,7 +60,7 @@ The routine executes three sequential computational passes:
 2. **Vertex Connectivity Matching**:
    - For each vertex `v_idx` in `0 <= v_idx < header[0]`:
      - Counts how many times `v_idx` appears as an index in the filtered triangle set (`verts[1]`, `verts[2]`, `verts[3]`).
-     - If `match_count == 1 || match_count == 2`, the vertex lies on an edge or perimeter of the selected surface patch.
+     - Keeps `match_count == 1 || match_count == 2` as an incidence heuristic; repeated indices count separately and no geometric perimeter test is made.
      - Records `v_idx` into `g_MatchedVertices` up to a maximum capacity of 50.
 
 3. **Centroid Coordinate Accumulation and Division**:
@@ -72,7 +79,7 @@ The routine executes three sequential computational passes:
 - **Differential Emulation**: 25 randomized differential trials against authentic `IGN_WIN.EXE` in Unicorn 32-bit x86 emulation across diverse vertex/triangle counts, edge configurations, coordinate ranges, and boundary conditions.
 - **Register & State Preservation**: Verified identical preservation of callee-saved registers (`ebx`, `esi`, `edi`, `ebp`), exact stack cleanup, and matching buffer outputs for both `g_FilteredTriangles` and `g_MatchedVertices`.
 
-## Source-built instruction matching
+## Historical source-built instruction matching
 
 The pinned C owner previously emitted 426 bytes. The symbolic schedule
 compares all 447 original bytes after relocation. The first store

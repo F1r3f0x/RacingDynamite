@@ -2,6 +2,8 @@
 
 This guide covers the engine and asset formats of *Ignition* (1997). The port targets the authenticated Windows executable `IGN_WIN.EXE`. The engine and format notes include earlier DOS research. Each verified Windows port identifies the behavior tested against the Windows original and the limits of that evidence.
 
+[Windows spline selection and filtered track mean](ports/menu-spline-helpers.md) documents the two helper contracts and their caller/asset limits.
+
 ---
 
 ## 1. Game Overview & Specifications

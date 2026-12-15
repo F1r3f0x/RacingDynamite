@@ -54,6 +54,15 @@ To construct a continuous circuit trajectory, `Mesh_InstantiatePlacedObjects` ch
 
 ## 3. Waypoint Generation from `.TRI` (`0x00414e40`)
 
+The Windows loader calls `Menu_ComputeTrackCentroid` for a filtered X/Z mean
+and `Menu_FindTrackSplineNode` for rail/section selection. The former retains
+vertices occurring once or twice among at most 50 eligible triangles, then
+averages at most 50 vertices using wrapped integer sums and the `0x6400` bias.
+It does not establish a physical centroid of the complete mesh. Lookup uses
+a single 16-bit section correction and skips sections 171–173 on track zero.
+See the [original/C evidence and native caller limits](../ports/menu-spline-helpers.md).
+Those contracts do not accept the complete loader or AI parent.
+
 For each road chunk $k$ in the ordered sequence, `Track_LoadSplines` loads the corresponding 500-byte record from `.TRI`:
 
 * Left boundary vertex index: $v_L = \text{rec}[1..2]$ (`int16_t`).

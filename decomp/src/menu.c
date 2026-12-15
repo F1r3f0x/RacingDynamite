@@ -11,6 +11,28 @@
 #include "input.h"
 #include "network.h"
 
+/* Borrowed Windows geometry views. Existing globals retain their backing. */
+#pragma pack(push, 4)
+typedef struct MenuSplineModelView { int32_t vertices, triangles; } MenuSplineModelView;
+typedef struct MenuSplineTriangleView {
+    uint32_t flags;
+    int32_t vertex[3];
+    uint8_t opaque_10[44 - 16];
+} MenuSplineTriangleView;
+typedef struct MenuSplineVertexView { int32_t x,y,z; } MenuSplineVertexView;
+typedef struct MenuSplineRoadView {
+    int32_t first_node;
+    double first_heading;
+    int32_t second_node;
+    double second_heading;
+} MenuSplineRoadView;
+#pragma pack(pop)
+typedef char MenuSplineModelLayout[(sizeof(MenuSplineModelView)==8 && offsetof(MenuSplineModelView,triangles)==4)?1:-1];
+typedef char MenuSplineTriangleLayout[(sizeof(MenuSplineTriangleView)==44 && offsetof(MenuSplineTriangleView,vertex)==4)?1:-1];
+typedef char MenuSplineVertexLayout[(sizeof(MenuSplineVertexView)==12 && offsetof(MenuSplineVertexView,z)==8)?1:-1];
+typedef char MenuSplineRoadLayout[(sizeof(MenuSplineRoadView)==24 && offsetof(MenuSplineRoadView,first_node)==0 && offsetof(MenuSplineRoadView,second_node)==12)?1:-1];
+
+
 extern volatile MenuPersistentSettings g_menuPersistentSettings; /* VA004BF580; canonical zero backing. */
 #include <stdlib.h>
 
@@ -5907,118 +5929,71 @@ int32_t Menu_FreeTrackSplineData(void)
 
 /*
  * @original Menu_FindTrackSplineNode (IGN_WIN.EXE @ 0x004160B0, menu.c)
- * @fidelity EXACT
+ * Behavioral review: tracking/behavior/0x160b0.json
  */
 /* Preserve 16-bit wrapping, live spline reads and the original track exception. */
-__declspec(naked)
+/* Search both rail tables with the original single section correction. */
 void Menu_FindTrackSplineNode(int16_t section_idx, int16_t rail_idx, int16_t step_dir)
 {
-    __asm {
-        mov dx, word ptr [esp + 4]
-        push ebx
-        push esi
-        mov ecx, dword ptr [g_TrackSplineCount]
-        movsx eax, dx
-        push edi
-        cmp eax, ecx
-        push ebp
-        jl short wrap_negative_start
-        sub dx, cx
-        jmp short read_rail
+    volatile int32_t *count_word = &g_TrackSplineCount;
+    volatile uint16_t *count_low = (volatile uint16_t *)&g_TrackSplineCount;
+    uint16_t section = (uint16_t)section_idx, rail = (uint16_t)rail_idx, previous;
+    uint32_t section_offset, rail_offset;
+    int32_t count, node_id;
+    void **table;
+    void *row, *other_row;
+    const volatile uint8_t *candidate;
+    const volatile MenuSplineRoadView *road;
 
-    wrap_negative_start:
-        test dx, dx
-        jge short read_rail
-        add dx, word ptr [g_TrackSplineCount]
+    count = *count_word;
+    if ((int32_t)(int16_t)section >= count)
+        section = (uint16_t)(section - (uint16_t)count);
+    else if ((int16_t)section < 0)
+        section = (uint16_t)(section + *count_low);
 
-    read_rail:
-        mov si, word ptr [esp + 0x18]
-        xor ecx, ecx
+    for (;;) {
+        previous = (uint16_t)(section - 1u);
+        if ((int16_t)previous < 0)
+            previous = 0;
+        section_offset = (uint32_t)(int32_t)(int16_t)section * 4u;
+        rail_offset = (uint32_t)(int32_t)(int16_t)rail * 4u;
+        table = *(void ** volatile *)&g_pTrackSplinePointers;
+        row = *(void * volatile *)((uintptr_t)table + section_offset);
+        if (*(void * volatile *)((uintptr_t)row + rail_offset) == NULL)
+            rail = (uint16_t)(1u - rail);
 
-    scan_section:
-        lea edi, [edx - 1]
-        test di, di
-        jge short probe_rail
-        xor di, di
+        table = *(void ** volatile *)&g_pTrackSplinePointersB;
+        other_row = *(void * volatile *)((uintptr_t)table + section_offset);
+        rail_offset = (uint32_t)(int32_t)(int16_t)rail * 4u;
+        candidate = *(const uint8_t * volatile *)((uintptr_t)other_row + rail_offset);
+        if (*candidate != 0)
+            goto advance_section;
+        if (*(void * volatile *)((uintptr_t)row + 4u) == NULL) {
+            table = *(void ** volatile *)&g_pTrackSplinePointers;
+            other_row = *(void * volatile *)((uintptr_t)table + (uint32_t)(int32_t)(int16_t)previous * 4u);
+            if (*(void * volatile *)((uintptr_t)other_row + 4u) != NULL)
+                goto advance_section;
+        }
+        if (*(volatile int32_t *)&g_CurrentTrackIndex == 0 &&
+            (int16_t)section >= 0xAB && (int16_t)section <= 0xAD)
+            goto advance_section;
+        break;
 
-    probe_rail:
-        movsx eax, dx
-        lea ebp, [eax*4]
-        mov eax, dword ptr [g_pTrackSplinePointers]
-        mov ebx, dword ptr [eax + ebp]
-        movsx eax, si
-        cmp dword ptr [ebx + eax*4], ecx
-        jne short read_candidate
-        mov ax, 1
-        sub ax, si
-        mov si, ax
-
-    read_candidate:
-        mov eax, dword ptr [g_pTrackSplinePointersB]
-        mov eax, dword ptr [eax + ebp]
-        movsx ebp, si
-        mov eax, dword ptr [eax + ebp*4]
-        cmp byte ptr [eax], cl
-        jne short step_section
-        mov eax, dword ptr [ebx + 4]
-        test eax, eax
-        jne short check_track_exception
-        movsx eax, di
-        mov edi, dword ptr [g_pTrackSplinePointers]
-        mov ebx, dword ptr [edi + eax*4]
-        mov eax, dword ptr [ebx + 4]
-        test eax, eax
-        jne short step_section
-
-    check_track_exception:
-        mov eax, dword ptr [g_CurrentTrackIndex]
-        test eax, eax
-        jne short publish_node
-        cmp dx, 0xab
-        jl short publish_node
-        cmp dx, 0xad
-        jg short publish_node
-
-    step_section:
-        add dx, word ptr [esp + 0x1c]
-        mov ebx, dword ptr [g_TrackSplineCount]
-        movsx eax, dx
-        cmp eax, ebx
-        jl short wrap_negative_step
-        sub dx, bx
-        jmp scan_section
-
-    wrap_negative_step:
-        test dx, dx
-        jge scan_section
-        add dx, word ptr [g_TrackSplineCount]
-        jmp scan_section
-
-    publish_node:
-        mov word ptr [g_SplineResultSection], dx
-        mov ecx, dword ptr [g_pTrackRoadSequence]
-        mov word ptr [g_SplineResultRail], si
-        movsx eax, dx
-        test si, si
-        lea edx, [eax + eax*2]
-        jne short publish_second_rail
-        mov eax, dword ptr [ecx + edx*8]
-        pop ebp
-        mov word ptr [g_SplineResultNodeId], ax
-        pop edi
-        pop esi
-        pop ebx
-        ret
-
-    publish_second_rail:
-        mov eax, dword ptr [ecx + edx*8 + 0xc]
-        pop ebp
-        mov word ptr [g_SplineResultNodeId], ax
-        pop edi
-        pop esi
-        pop ebx
-        ret
+    advance_section:
+        section = (uint16_t)(section + (uint16_t)step_dir);
+        count = *count_word;
+        if ((int32_t)(int16_t)section >= count)
+            section = (uint16_t)(section - (uint16_t)count);
+        else if ((int16_t)section < 0)
+            section = (uint16_t)(section + *count_low);
     }
+
+    *(volatile int16_t *)&g_SplineResultSection = (int16_t)section;
+    road = (const volatile MenuSplineRoadView *)((uintptr_t)*(void * volatile *)&g_pTrackRoadSequence +
+        (uint32_t)(int32_t)(int16_t)section * 24u);
+    *(volatile int16_t *)&g_SplineResultRail = (int16_t)rail;
+    node_id = rail == 0 ? road->first_node : road->second_node;
+    *(volatile int16_t *)&g_SplineResultNodeId = (int16_t)node_id;
 }
 
 
@@ -6131,169 +6106,129 @@ extern int32_t g_AverageTrackPositionZ;                               /* VA 0x00
 
 /*
  * @original Menu_ComputeTrackCentroid (IGN_WIN.EXE @ 0x00415EE0, menu.c)
- * @fidelity EXACT
+ * Behavioral review: tracking/behavior/0x15ee0.json
  */
 /* Preserve the native incidence filter and signed averaging schedule. */
-__declspec(naked)
+/* Select and average track vertices in the original three reset phases. */
 void Menu_ComputeTrackCentroid(void)
 {
-    __asm {
-        mov dword ptr [g_FilteredTrianglesCursor], offset g_FilteredTriangles
-        push ebx
-        mov eax, dword ptr [g_pTrackModelHeader]
-        push esi
-        push edi
-        push ebp
-        xor edi, edi
-        mov dword ptr [g_NumFilteredTriangles], edi
-        cmp dword ptr [eax + 4], edi
-        jle short start_vertices
-        xor ecx, ecx
-        mov esi, 4
-        mov ebx, 0x32
-    scan_triangle:
-        mov eax, dword ptr [g_pTrackTriangles]
-        mov eax, dword ptr [eax + ecx]
-        shr eax, 0x10
-        cmp eax, 0x28
-        jge short advance_triangle
-        cdq
-        mov ebp, 0xa
-        idiv ebp
-        cmp edx, 5
-        je short advance_triangle
-        cmp edx, 6
-        je short advance_triangle
-        cmp edx, 7
-        je short advance_triangle
-        mov eax, dword ptr [g_FilteredTrianglesCursor]
-        mov dword ptr [eax], edi
-        mov eax, dword ptr [g_FilteredTrianglesCursor]
-        add eax, esi
-        mov edx, dword ptr [g_NumFilteredTriangles]
-        inc edx
-        mov dword ptr [g_FilteredTrianglesCursor], eax
-        mov dword ptr [g_NumFilteredTriangles], edx
-        cmp edx, ebx
-        je short start_vertices
-    advance_triangle:
-        mov eax, dword ptr [g_pTrackModelHeader]
-        add ecx, 0x2c
-        inc edi
-        cmp dword ptr [eax + 4], edi
-        jg short scan_triangle
-    start_vertices:
-        xor esi, esi
-        xor edx, edx
-        mov eax, dword ptr [g_pTrackModelHeader]
-        mov dword ptr [g_NumMatchedVertices], esi
-        mov dword ptr [g_MatchedVerticesCursor], offset g_MatchedVertices
-        cmp dword ptr [eax], edx
-        jle short reset_totals
-    scan_vertex:
-        xor ebx, ebx
-        mov eax, dword ptr [g_NumFilteredTriangles]
-        cmp eax, ebx
-        jle short check_count
-        mov ecx, offset g_FilteredTriangles
-    count_triangle:
-        mov edi, dword ptr [ecx]
-        mov ebp, edi
-        lea edi, [edi + edi*4]
-        lea edi, [edi + edi*8]
-        sub edi, ebp
-        mov ebp, dword ptr [g_pTrackTriangles]
-        add edi, ebp
-        cmp dword ptr [edi + 4], edx
-        jne short check_second
-        inc ebx
-    check_second:
-        mov ebp, dword ptr [edi + 8]
-        cmp ebp, edx
-        jne short check_third
-        inc ebx
-    check_third:
-        mov ebp, dword ptr [edi + 0xc]
-        cmp ebp, edx
-        jne short next_filtered
-        inc ebx
-    next_filtered:
-        add ecx, 4
-        dec eax
-        jne short count_triangle
-    check_count:
-        cmp ebx, 1
-        je short retain_vertex
-        cmp ebx, 2
-        jne short advance_vertex
-    retain_vertex:
-        mov eax, dword ptr [g_MatchedVerticesCursor]
-        mov dword ptr [eax], edx
-        mov eax, dword ptr [g_MatchedVerticesCursor]
-        add eax, 4
-        mov ecx, dword ptr [g_NumMatchedVertices]
-        inc ecx
-        mov dword ptr [g_MatchedVerticesCursor], eax
-        mov dword ptr [g_NumMatchedVertices], ecx
-        cmp ecx, 0x32
-        je short reset_totals
-    advance_vertex:
-        inc edx
-        mov eax, dword ptr [g_pTrackModelHeader]
-        cmp dword ptr [eax], edx
-        jg short scan_vertex
-    reset_totals:
-        xor eax, eax
-        mov ecx, dword ptr [g_NumMatchedVertices]
-        mov dword ptr [g_AverageTrackPositionX], eax
-        mov dword ptr [g_AverageTrackPositionZ], eax
-        cmp ecx, eax
-        jle short average
-        mov edx, offset g_MatchedVertices
-        mov edi, dword ptr [g_pTrackWorldCoords]
-        add edi, 8
-        mov esi, ecx
-    sum_vertex:
-        mov ecx, dword ptr [edx]
-        mov eax, dword ptr [g_pTrackVertexCoords]
-        lea ecx, [ecx + ecx*2]
-        mov ebx, dword ptr [g_pTrackWorldCoords]
-        add edx, 4
-        mov ebp, dword ptr [eax + ecx*4]
-        lea ecx, [eax + ecx*4]
-        mov eax, dword ptr [ebx]
-        mov ebx, dword ptr [g_AverageTrackPositionX]
-        add eax, ebp
-        add eax, 0x6400
-        add ebx, eax
-        mov dword ptr [g_AverageTrackPositionX], ebx
-        mov eax, dword ptr [ecx + 8]
-        mov ecx, dword ptr [edi]
-        add eax, ecx
-        mov ecx, dword ptr [g_AverageTrackPositionZ]
-        add eax, 0x6400
-        add ecx, eax
-        dec esi
-        mov dword ptr [g_AverageTrackPositionZ], ecx
-        jne short sum_vertex
-    average:
-        mov eax, dword ptr [g_NumMatchedVertices]
-        test eax, eax
-        jle short finished
-        mov eax, dword ptr [g_AverageTrackPositionX]
-        cdq
-        idiv dword ptr [g_NumMatchedVertices]
-        mov dword ptr [g_AverageTrackPositionX], eax
-        mov eax, dword ptr [g_AverageTrackPositionZ]
-        cdq
-        idiv dword ptr [g_NumMatchedVertices]
-        mov dword ptr [g_AverageTrackPositionZ], eax
-    finished:
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        ret
+    volatile int32_t *filtered_count = &g_NumFilteredTriangles;
+    volatile int32_t *matched_count = &g_NumMatchedVertices;
+    int32_t * volatile *filtered_cursor = (int32_t * volatile *)&g_FilteredTrianglesCursor;
+    int32_t * volatile *matched_cursor = (int32_t * volatile *)&g_MatchedVerticesCursor;
+    volatile int32_t *average_x = &g_AverageTrackPositionX;
+    volatile int32_t *average_z = &g_AverageTrackPositionZ;
+    const volatile MenuSplineModelView *model;
+    const volatile MenuSplineTriangleView *triangles, *triangle;
+    const volatile MenuSplineVertexView * volatile vertices;
+    const volatile MenuSplineVertexView *vertex;
+    const volatile int32_t *indices, *world_z;
+    const volatile int32_t * volatile world_x;
+    volatile int32_t * volatile output;
+    int32_t index, triangle_index, count, remaining, total, divisor;
+    /* Capture each coordinate/translation before the later shared reads. */
+    volatile int32_t x, z, world;
+    uint32_t offset, kind, hits;
+
+    *filtered_cursor = g_FilteredTriangles;
+    model = *(const MenuSplineModelView * volatile *)&g_pTrackModelHeader;
+    *filtered_count = 0;
+    if (model->triangles > 0) {
+        index = 0;
+        offset = 0;
+        do {
+            triangles = *(const MenuSplineTriangleView * volatile *)&g_pTrackTriangles;
+            triangle = (const volatile MenuSplineTriangleView *)((uintptr_t)triangles + offset);
+            kind = triangle->flags >> 16;
+            if (kind < 40u && kind % 10u != 5u && kind % 10u != 6u && kind % 10u != 7u) {
+                output = *filtered_cursor;
+                *output = index;
+                output = *filtered_cursor;
+                count = *filtered_count;
+                *filtered_cursor = (int32_t *)((uintptr_t)output + 4u);
+                count = (int32_t)((uint32_t)count + 1u);
+                *filtered_count = count;
+                if (count == 50)
+                    break;
+            }
+            offset += 44u;
+            index = (int32_t)((uint32_t)index + 1u);
+            model = *(const MenuSplineModelView * volatile *)&g_pTrackModelHeader;
+        } while (model->triangles > index);
+    }
+
+    index = 0;
+    model = *(const MenuSplineModelView * volatile *)&g_pTrackModelHeader;
+    *matched_count = 0;
+    *matched_cursor = g_MatchedVertices;
+    if (model->vertices > 0) {
+        do {
+            hits = 0;
+            remaining = *filtered_count;
+            if (remaining > 0) {
+                indices = g_FilteredTriangles;
+                do {
+                    triangle_index = *indices;
+                    triangles = *(const MenuSplineTriangleView * volatile *)&g_pTrackTriangles;
+                    triangle = (const volatile MenuSplineTriangleView *)((uintptr_t)triangles + (uint32_t)triangle_index * 44u);
+                    if (triangle->vertex[0] == index)
+                        ++hits;
+                    if (triangle->vertex[1] == index)
+                        ++hits;
+                    if (triangle->vertex[2] == index)
+                        ++hits;
+                    ++indices;
+                    --remaining;
+                } while (remaining != 0);
+            }
+            if (hits == 1u || hits == 2u) {
+                output = *matched_cursor;
+                *output = index;
+                output = *matched_cursor;
+                count = *matched_count;
+                *matched_cursor = (int32_t *)((uintptr_t)output + 4u);
+                count = (int32_t)((uint32_t)count + 1u);
+                *matched_count = count;
+                if (count == 50)
+                    break;
+            }
+            index = (int32_t)((uint32_t)index + 1u);
+            model = *(const MenuSplineModelView * volatile *)&g_pTrackModelHeader;
+        } while (model->vertices > index);
+    }
+
+    count = *matched_count;
+    *average_x = 0;
+    *average_z = 0;
+    if (count > 0) {
+        indices = g_MatchedVertices;
+        world_z = (const volatile int32_t *)((uintptr_t)*(const int32_t * volatile *)&g_pTrackWorldCoords + 8u);
+        remaining = count;
+        do {
+            index = *indices;
+            vertices = *(const MenuSplineVertexView * volatile *)&g_pTrackVertexCoords;
+            world_x = *(const int32_t * volatile *)&g_pTrackWorldCoords;
+            ++indices;
+            vertex = (const volatile MenuSplineVertexView *)((uintptr_t)vertices + (uint32_t)index * 12u);
+            x = vertex->x;
+            world = *world_x;
+            total = *average_x;
+            *average_x = (int32_t)((uint32_t)total + (uint32_t)x + (uint32_t)world + 0x6400u);
+            z = vertex->z;
+            world = *world_z;
+            total = *average_z;
+            --remaining;
+            *average_z = (int32_t)((uint32_t)total + (uint32_t)z + (uint32_t)world + 0x6400u);
+        } while (remaining != 0);
+    }
+    count = *matched_count;
+    if (count > 0) {
+        total = *average_x;
+        divisor = *matched_count;
+        *average_x = total / divisor;
+        total = *average_z;
+        divisor = *matched_count;
+        *average_z = total / divisor;
     }
 }
 

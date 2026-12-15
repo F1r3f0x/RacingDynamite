@@ -1,0 +1,57 @@
+{
+  "rva": 90288,
+  "symbol": "Menu_FindTrackSplineNode",
+  "owner": "decomp/src/menu.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "menu-spline-lookup-v1",
+  "scope": "Complete spline lookup: low16 arguments and wrapping section/rail arithmetic, full signed count comparison with one low-word correction, fresh negative count reload, previous-section clamp, one rail toggle, byte flag/previous-rail checks, track0 AB..AD skip and ordered section/root/rail/DWORD-node/WORD-result publication.385 original/C ordered-memory/ABI/FP/fault/bounded cases; shortened-exclusion mutation changes4 final states.1944 native original/C comparisons through actual AI push/CALL/cleanup span; mutation181.",
+  "assumptions": [
+    "Complete existing menu.c owner measured under pinned VC4.2 /TC /G5. Only these two source definitions change; existing public declarations, cdecl interfaces, global backing and build entry remain. Packed4 borrowed model8/triangle44/vertex12/road24 views assert consumed offsets, without new storage or inferred capacity",
+    "Authenticated original executable SHA7665e4e736bfd6c90790cedbb27e2de7e98a167374eb77933533c54ef0dc8782. Complete original helper extents and exhaustive absolute data/address operands authenticated; no callees or replacement runtime helpers. Original instructions exist only in private native references, never production",
+    "Differential checks execute complete original and actual complete-owner C bodies on identical inputs. Compare all mapped original-image data, supplied RAM, ordered shared accesses, first fault and valid-return stack/nonvolatiles/DF/argument words and unchanged FP state. Fault register/frame context is excluded",
+    "Native reference operands are generated from complete original instructions, with all direct/internal branches checked. Full actual parent COFF body and relocations equal each native image; only reference-phase CALL displacement and temporary continuation RET are patched",
+    "Native integer-body FP controls cover three masked precisions, four rounding modes and empty/two-value live FP stacks. CW, complete SW, tag words and live payloads are compared; normally returning inputs only",
+    "Reviewed native images replace the complete menu owner in authenticated701206f production link inputs. Final staged qualification must independently rebuild/link current sources and replay every acceptance; private review is not a whole-game or master qualification",
+    "Frozen imported records, previous fixtures/source forms and retained failed trials remain intact. Unchanged sibling code differences gain no new credit and require full-ledger replay",
+    "Original267-byte helper SHAcc23f4c1bd3bdb49fdb16f24eb23daf210e961558b62ffa352241d2108dd2437; void cdecl(int16,int16,int16), three caller-cleaned DWORD slots with low16 semantics. No EAX/volatile-flags return contract",
+    "Original5749-byte AI parent SHA9cf8ff7e6c23da7206e3013f8b66dbc0e977186cbd335fe9e7cf941d56f40b5e and original CALL4137B2 authenticated. Native measured positive-step span forwards ECX section/EDI rail and pushes1, changes EBX+4/EBP+2 as original caller does, calls helper and cleans12 bytes; guards and full forwarded words checked",
+    "Native81 supplied table/road records *24 FP controls=1944 comparisons; result WORDs, pointer/count/track globals and complete supplied tables/rows/flags/road inputs checked. Shortening exclusion AD toAC first fails candidate case1464 after all1944 original reference cases",
+    "Differential signed16/count boundaries, zero/negative/large counts, invalid/nonbinary rails, both steps, high argument words, track0 exclusions, first faults and publication root redirection covered. Two blocked loops stop at the128th secondary-root read in each variant, with equal full prefix/state; independent2000000 instruction safety cap rejects unrecognized exhaustion"
+  ],
+  "exclusions": [
+    "Full loader/AI entry, routing, other calls and continuation are not executed by the native span; both parents remain open. Native lookup uses positive step1; negative/zero steps, fault prefixes and synthetic root/cursor changes are model coverage",
+    "Private stack/code aliases, arbitrary concurrent mutation, MMIO, unmasked trap delivery/recovery, exception register context, exhaustive input assets/FP states and arbitrary termination are outside coverage. Bounded agreement is not a termination guarantee",
+    "No full track loading, AI driving, geometric-boundary/physical-centroid, gameplay, timing, multiplayer or pixel/audio fidelity verdict. The reviewed701206f paired game control predates these ports. Revisit broader paths with complete caller traces and paired whole-game controls"
+  ],
+  "fixtures": {
+    "tests/menu_spline/run_lookup.py": "7c06111b2ac70d785ce1e98ba9fbbbc726f5585253cde3f19c07dbf74aeaec51",
+    "tests/menu_spline/run_common.py": "2eeb7dcb5441b3645e730b26db78bba2fe6fdecbe90ce17f254febca17979909",
+    "tests/menu_spline/oracle.py": "e259a40cd8dc84928e1d809177676711e0aba0a1c32b24654293370560989a27",
+    "tests/menu_spline/original_controls.py": "31c18190e421a642200afb1618bee14650bd8a2d261b3f429773497654aa224a",
+    "tests/menu_spline/native_calls.py": "3606dc33b15a06ecf361115908b4b5c89ccbf36a6cbc0f73bda57238d00c5477",
+    "tests/menu_spline/native_controls.py": "8f92988c603b3ddc2caaa246332af2a8e77e2a5f01213ff878d9edd62f92e309",
+    "tests/menu_spline/caller.c": "3b6c912241779251973fa35a7e988c44abd5a633ac951df14c99a9fba61aab8a",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82",
+    "tools/matching_core.py": "56bd7503aa01043143cef4193d8fdb48a2b4a35598776716fec28171c6c1d42c",
+    "tools/vendor_runtime.py": "746ce6e23d58a049150d14a811f75c2ea5fd51916817ee276c593271e7aca17b"
+  },
+  "review": {
+    "commit": "a41a6263baec1acf940f4917791c1eaeaa032c41",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-menu-spline/reviewed-v1",
+    "result": "build/menu-spline-lookup/5988558d2f5941c582b7a2c000c6209a/result.json",
+    "result_sha256": "31ee9c1f0497a912a4f29034f2f77f5e01fd290e1167b43c4224c1b0ddea3f63",
+    "owner_sha256": "bb331f7ffc817548dcb3558087fc2726f15c61e9aad71240c5a4760e0dd64561",
+    "link_report_sha256": "0ee67b484dae72d93ce6ddbd7f703fde9b7493f6982fed64b0e9a0544ce9e9d2",
+    "cases_sha256": "045962ffdab271c7bbfc884a7485b43d7633aa2d4e6f65817a9f5128b2858863",
+    "cases": 385,
+    "mutation_detections": 4,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 181
+    }
+  }
+}

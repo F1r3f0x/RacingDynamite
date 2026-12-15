@@ -30,6 +30,14 @@ class Contract:
 
 # A review selects a known contract. Only the registry supplies executable paths.
 CONTRACTS = {
+    'menu-track-centroid-v1': Contract(
+        0x15ee0, '_Menu_ComputeTrackCentroid', 'tests/menu_spline/run_centroid.py',
+        ('tests/menu_spline/run_common.py', 'tests/menu_spline/oracle.py', 'tests/menu_spline/original_controls.py', 'tests/menu_spline/native_calls.py', 'tests/menu_spline/native_controls.py', 'tests/menu_spline/caller.c', 'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py', 'tools/matching_core.py', 'tools/vendor_runtime.py'),
+        Path('build/menu-track-centroid'), 181),
+    'menu-spline-lookup-v1': Contract(
+        0x160b0, '_Menu_FindTrackSplineNode', 'tests/menu_spline/run_lookup.py',
+        ('tests/menu_spline/run_common.py', 'tests/menu_spline/oracle.py', 'tests/menu_spline/original_controls.py', 'tests/menu_spline/native_calls.py', 'tests/menu_spline/native_controls.py', 'tests/menu_spline/caller.c', 'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py', 'tools/matching_core.py', 'tools/vendor_runtime.py'),
+        Path('build/menu-spline-lookup'), 181),
     'race-wrong-way-v1': Contract(
         0x3edf0, '_Race_UpdateWrongWayWarning', 'tests/race_wrong_way/run.py',
         ('tests/race_wrong_way/oracle.py', 'tests/race_wrong_way/original_controls.py', 'tests/race_wrong_way/native_calls.py', 'tests/race_wrong_way/native_controls.py', 'tests/race_wrong_way/caller.c', 'tests/font_scan/contract.py', 'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py', 'tools/matching_core.py', 'tools/vendor_runtime.py', 'tools/game_state_numeric.py', 'tools/build_directplay_imports.py'),
