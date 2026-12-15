@@ -845,7 +845,7 @@ void Lisa_InitRasterLeftSteps(const volatile LisaRasterEdgeInput *edge); /* Regi
 void Lisa_InitRasterGradients(void);
 /* Private raster ABI. Supply the mutable textured edge in ESI. */
 void Lisa_ClipRasterEdgeAtRightBoundary(volatile LisaRasterEdgeInput *edge);
-/* Private raster ABI. Supply the mutable edge in ESI when calling this entry. */
+/* Cdecl mutable edge pointer; the remaining register-only builder adapts its call. */
 void Lisa_ClipRasterLeftEdgeAtRightBoundary(volatile LisaRasterEdgeInput *edge);
 void Lisa_ClipRasterEdgeToViewport(volatile LisaRasterEdgeInput *edge); /* ESI = edge. */
 void Lisa_ClipRasterLeftEdgeToViewport(volatile LisaRasterEdgeInput *edge);

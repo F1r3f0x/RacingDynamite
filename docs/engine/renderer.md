@@ -353,3 +353,5 @@ The [texture span kernels](../ports/renderer-texture-spans.md) now execute reada
 Native sprite draw scales an integer recovered from the first conversion, publishes cosine before sine and stores the same positive sine in both off-diagonal slots. Its installed dispatch and supplied ordinary/transformed pixel closure are exercised separately from the wider numerical comparison. [Reviewed sprite draw behavior and limits](../ports/graphics-sprite-draw.md)
 
 The four textured triangle parents retain presort X bounds, the original Y tie order, strict clipped rejection and live row/header/workspace reads. The workspace A parent reads maximum X before publishing its initial minimum. [Reviewed C parent behavior, original pixel evidence and limits](../ports/renderer-triangle-parents.md)
+
+LISA left-edge continuation compares X1 and the right bound as signed words, returns on equality, and rereads the endpoint/bound before publishing a final bound reload. The otherwise unused distance still performs observable reads. [Reviewed clamp, real caller pixel cases and limits](../ports/lisa-left-right-clamp.md)

@@ -61,3 +61,18 @@ frame fails. A deadline ends the owned run and can only pass a previously
 observed automatic checkpoint. Use `--trace-display` on runs of at most 30
 seconds to diagnose DirectDraw startup. If both images fail, compare the
 recorded modes and environment before attributing the failure to game code.
+
+## Reviewed triangle-parent integration
+
+At `fafe6a2`, paired authenticated-original and qualified-image runs completed
+one single-player Championship race on track 0 with Coop. Both sampled startup,
+menus, loading, advancing racing, race finish/results and menu return, then
+exited normally. Racing and results images were inspected. Captured PCM was
+nonzero; no listening or audio fidelity verdict is implied. The last-place
+results exercised quit/menu return, not Championship progression.
+[Private retained pair record](../build/race-drive-review/fafe6a2-championship-pair.json)
+
+This checks that commit's ordinary game integration after the four C triangle
+parents. It does not establish timing or pixel equivalence, exhaustive tracks,
+vehicles, multiplayer, later commits or general visual/audio fidelity. Function
+contracts and live progress remain available through `python tools/port_status.py`.

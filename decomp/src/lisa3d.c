@@ -4201,26 +4201,20 @@ void Lisa_EmitClippedRasterLeftEdge(LisaRasterLeftEdgeCursor *cursor)
     }
 }
 
-/* @original Lisa_ClipRasterLeftEdgeAtRightBoundary (IGN_WIN.EXE @ 0x0064E9DA, original source unknown)
- * @fidelity EXACT
- * Private raster ABI: ESI holds the edge and ECX carries the signed-distance
- * subtraction on the clamp path. The bound is read again before publication.
- */
-__declspec(naked)
+/* @original Lisa_ClipRasterLeftEdgeAtRightBoundary (IGN_WIN.EXE @ 0x0064E9DA) */
 void Lisa_ClipRasterLeftEdgeAtRightBoundary(volatile LisaRasterEdgeInput *edge)
 {
-    enum { EDGE_RIGHT_X = offsetof(LisaRasterEdgeInput, x1) };
-    __asm {
-        mov eax, [esi + EDGE_RIGHT_X]
-        cmp g_lisaRasterClipRightBound, eax
-        jge short right_edge_done
-        mov ecx, [esi + EDGE_RIGHT_X]
-        sub ecx, g_lisaRasterClipRightBound
-        mov eax, g_lisaRasterClipRightBound
-        mov [esi + EDGE_RIGHT_X], eax
-    right_edge_done:
-        ret
-    }
+    /* The unused distance still performs the original second endpoint/bound reads. */
+    volatile uint32_t endpoint, bound, distance;
+    endpoint = edge->x1;
+    bound = (uint32_t)g_lisaRasterClipRightBound;
+    if ((int32_t)bound >= (int32_t)endpoint)
+        return;
+    endpoint = edge->x1;
+    bound = (uint32_t)g_lisaRasterClipRightBound;
+    distance = endpoint - bound;
+    bound = (uint32_t)g_lisaRasterClipRightBound;
+    edge->x1 = bound;
 }
 
 #pragma optimize("s", on)
@@ -4401,7 +4395,9 @@ void Lisa_BuildClippedRasterLeftEdges(volatile LisaRasterEdgeInput *edge,
         mov edx, g_lisaRasterClipContinuation.y1
         mov [esi+8], eax
         mov [esi+12], edx
+        push esi
         call Lisa_ClipRasterLeftEdgeAtRightBoundary
+        add esp, 4
         mov eax, [esi+12]
         mov edx, [esi+4]
         sar eax, 8

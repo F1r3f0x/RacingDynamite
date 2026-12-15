@@ -30,6 +30,14 @@ class Contract:
 
 # A review selects a known contract. Only the registry supplies executable paths.
 CONTRACTS = {
+    'lisa-left-right-clamp-v1': Contract(
+        0x24e9da, '_Lisa_ClipRasterLeftEdgeAtRightBoundary', 'tests/lisa_left_clamp/run.py',
+        ('tests/lisa_left_clamp/oracle.py', 'tests/lisa_left_clamp/original_pixels.py',
+         'tests/lisa_left_clamp/expected_pixels.h', 'tests/lisa_left_clamp/native_binding.py',
+         'tests/lisa_left_clamp/caller.c', 'tests/table_init/contract.py',
+         'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py',
+         'tools/lisa_command_tables.py', 'tools/vendor_runtime.py', 'tools/matching_core.py'),
+        Path('build/lisa-left-clamp'), 156),
     'triangle-parent-ordinary-v1': Contract(
         0x5ca50, '_Gfx_RasterizeTexturedTriangle', 'tests/triangle_parents/run_ordinary.py',
         ('tests/triangle_parents/oracle.py', 'tests/triangle_parents/caller.c',
