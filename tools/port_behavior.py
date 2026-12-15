@@ -51,6 +51,11 @@ CONTRACTS = {
         ('tests/surface_clear/open_contract.py', 'tests/surface_clear/open_caller.c', 'tests/surface_clear/dispatch.py',
          'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
         Path('build/surface-open-contract'), 48),
+    'surface-rebuild-v1': Contract(
+        0x5BD70, '_Gfx_SurfaceRebuildNative', 'tests/surface_clear/run_rebuild.py',
+        ('tests/surface_clear/rebuild_contract.py', 'tests/surface_clear/rebuild_caller.c', 'tests/surface_clear/dispatch.py',
+         'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/surface-rebuild-contract'), 49),
     'surface-shutdown-v1': Contract(
         0x5C060, '_Gfx_SurfaceShutdownNative', 'tests/surface_clear/run_shutdown.py',
         ('tests/surface_clear/shutdown.py', 'tests/surface_clear/shutdown.c', 'tests/surface_clear/dispatch.py',

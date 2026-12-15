@@ -1,5 +1,7 @@
 # Windows DirectDraw surface rebuilding
 
+The [current C behavioral review](../ports/surface-rebuild.md) supersedes this historical byte-matching work for the production rebuild body.
+
 Owner: complete decomp/src/surface.c; original source filename unknown.
 Authenticated standard Windows target SHA2567665e4e736bfd6c90790cedbb27e2de7e98a167374eb77933533c54ef0dc8782.
 Baselinefc44179/run560:726 relocation-aware matches,358 differences,zero blockers,

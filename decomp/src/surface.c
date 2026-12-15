@@ -508,299 +508,143 @@ int Gfx_SurfaceShutdownNative(void)
 /* End native surface resource shutdown. */
 /* Native surface rebuild and its independently recovered palette backing. */
 extern volatile PALETTEENTRY g_nativeRebuildPaletteEntries[256]; /* VA 0x00512850 */
-/*
- * @original Gfx_SurfaceRebuildNative (IGN_WIN.EXE @ 0x0045BD70, inferred geputget.c)
- * @fidelity EXACT
- */
-/* Keep the original116-byte area, live API/publication order and inherited-DF
- * descriptor clearing. Complete-unit C trials differ; see
- * docs/ghidra/windows_surface_rebuild_matching.md. */
-__declspec(naked)
+/* @original Gfx_SurfaceRebuildNative (IGN_WIN.EXE @ 0x0045BD70, inferred surface backend) */
 int Gfx_SurfaceRebuildNative(void)
 {
-    typedef struct SurfaceRebuildFrame {
-        uint32_t saved_ebp, saved_edi, saved_esi, saved_ebx;
-        LPDIRECTDRAWSURFACE attached;
-        DDSCAPS caps;
-        DDSURFACEDESC descriptor;
-        void *return_address;
-    } SurfaceRebuildFrame;
-    enum {
-        REBUILD_RECORD = sizeof(GfxSurfaceRecord),
-        REBUILD_INTERFACE = offsetof(GfxSurfaceRecord, surface),
-        REBUILD_ACTIVE = offsetof(GfxSurfaceRecord, active) - REBUILD_INTERFACE,
-        REBUILD_MARKER = offsetof(GfxSurfaceRecord, restore_marker) - REBUILD_INTERFACE,
-        REBUILD_NEXT_WIDTH = offsetof(GfxSurfaceRecord, width) - REBUILD_INTERFACE - REBUILD_RECORD,
-        REBUILD_NEXT_HEIGHT = offsetof(GfxSurfaceRecord, height) - REBUILD_INTERFACE - REBUILD_RECORD,
-        REBUILD_NEXT_DEPTH = offsetof(GfxSurfaceRecord, bit_depth) - REBUILD_INTERFACE - REBUILD_RECORD,
-        REBUILD_TYPE2_BYTES = sizeof(g_nativeType2Surfaces),
-        REBUILD_SAVED = offsetof(SurfaceRebuildFrame, attached),
-        REBUILD_CHAIN = offsetof(SurfaceRebuildFrame, attached),
-        REBUILD_CAPS = offsetof(SurfaceRebuildFrame, caps),
-        REBUILD_DESC = offsetof(SurfaceRebuildFrame, descriptor),
-        REBUILD_DESC_BYTES = sizeof(DDSURFACEDESC),
-        REBUILD_DESC_WORDS = sizeof(DDSURFACEDESC) / sizeof(uint32_t),
-        REBUILD_AREA = offsetof(SurfaceRebuildFrame, return_address) - REBUILD_SAVED,
-        REBUILD_RELEASE = offsetof(IDirectDrawSurfaceVtbl, Release),
-        REBUILD_DISPLAY_MODE = offsetof(IDirectDrawVtbl, SetDisplayMode),
-        REBUILD_CREATE_SURFACE = offsetof(IDirectDrawVtbl, CreateSurface),
-        REBUILD_GET_ATTACHED = offsetof(IDirectDrawSurfaceVtbl, GetAttachedSurface),
-        REBUILD_CREATE_PALETTE = offsetof(IDirectDrawVtbl, CreatePalette),
-        REBUILD_SET_PALETTE = offsetof(IDirectDrawSurfaceVtbl, SetPalette),
-        REBUILD_PALETTE_ENTRY = sizeof(PALETTEENTRY),
-        REBUILD_PALETTE_BYTES = sizeof(g_nativeRebuildPaletteEntries)
-    };
-    typedef char Surface_RebuildFrame136[(sizeof(SurfaceRebuildFrame)==136 && REBUILD_SAVED==16 && REBUILD_CHAIN==16 && REBUILD_CAPS==20 && REBUILD_DESC==24 && REBUILD_AREA==116 && REBUILD_DESC_BYTES==108)?1:-1];
-    __asm {
-        sub esp, REBUILD_AREA
-        push ebx
-        push esi
-        push edi
-        mov esi, offset g_nativePrimarySurface + REBUILD_INTERFACE
-        push ebp
-        xor edi, edi
-rebuild_primary_record:
-        cmp g_nativeFullscreen, edi
-        je rebuild_primary_next
-        mov eax, [esi]
-        test eax, eax
-        je rebuild_primary_next
-        push eax
-        mov eax, [eax]
-        call dword ptr [eax+REBUILD_RELEASE]
-        mov [esi], edi
-        mov [esi+REBUILD_ACTIVE], edi
-rebuild_primary_next:
-        add esi, REBUILD_RECORD
-        cmp esi, offset g_nativePrimarySurface + REBUILD_RECORD + REBUILD_INTERFACE
-        jb rebuild_primary_record
-        mov esi, offset g_nativeType2Surfaces + REBUILD_INTERFACE
-        xor edi, edi
-rebuild_type2_record:
-        mov eax, [esi]
-        test eax, eax
-        je rebuild_type2_next
-        push eax
-        mov eax, [eax]
-        call dword ptr [eax+REBUILD_RELEASE]
-        mov [esi], edi
-        mov [esi+REBUILD_ACTIVE], edi
-rebuild_type2_next:
-        add esi, REBUILD_RECORD
-        cmp esi, offset g_nativeType2Surfaces + REBUILD_TYPE2_BYTES + REBUILD_INTERFACE
-        jb rebuild_type2_record
-        cmp g_nativeFullscreen, 0
-        je rebuild_reset_records
-        cmp g_nativePalette, 0
-        je rebuild_reset_records
-        mov eax, g_nativePalette
-        push eax
-        mov ebx, [eax]
-        call dword ptr [ebx+REBUILD_RELEASE]
-        mov g_nativePalette, 0
-rebuild_reset_records:
-        call Gfx_InitSurfaceRecords
-        cmp g_nativeFullscreen, 0
-        je rebuild_descriptor
-        mov eax, g_nativeSurfaceBitDepth
-        mov ecx, g_nativeSurfaceHeight
-        push eax
-        mov edx, g_nativeSurfaceWidth
-        push ecx
-        mov eax, g_nativeDirectDraw
-        mov ebx, [eax]
-        push edx
-        push eax
-        call dword ptr [ebx+REBUILD_DISPLAY_MODE]
-        test eax, eax
-        je rebuild_descriptor
-        xor eax, eax
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, REBUILD_AREA
-        ret
-rebuild_descriptor:
-        lea edi, [esp+REBUILD_DESC]
-        xor eax, eax
-        mov ecx, REBUILD_DESC_WORDS
-        rep stosd
-        mov [esp+REBUILD_DESC]DDSURFACEDESC.dwSize, REBUILD_DESC_BYTES
-        cmp g_nativeFullscreen, eax
-        je rebuild_offscreen_flags
-        mov eax, g_nativeBackbufferCount
-        push 0
-        lea ecx, [esp+REBUILD_DESC+4]
-        push offset g_nativePrimarySurface.surface
-        push ecx
-        mov edx, g_nativeDirectDraw
-        mov [esp+REBUILD_DESC+12]DDSURFACEDESC.dwBackBufferCount, eax
-        push edx
-        mov [esp+REBUILD_DESC+16]DDSURFACEDESC.dwFlags, DDSD_CAPS or DDSD_BACKBUFFERCOUNT
-        mov [esp+REBUILD_DESC+16]DDSURFACEDESC.ddsCaps.dwCaps, DDSCAPS_PRIMARYSURFACE or DDSCAPS_FLIP or DDSCAPS_COMPLEX
-        mov eax, [edx]
-        call dword ptr [eax+REBUILD_CREATE_SURFACE]
-        test eax, eax
-        je rebuild_primary_created
-        xor eax, eax
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, REBUILD_AREA
-        ret
-rebuild_primary_created:
-        mov eax, 1
-        mov ecx, g_nativeSurfaceWidth
-        mov edx, g_nativeSurfaceHeight
-        mov g_nativePrimarySurface.active, eax
-        mov g_nativePrimarySurface.restore_marker, eax
-        mov g_nativePrimarySurface.width, ecx
-        mov eax, g_nativeSurfaceBitDepth
-        mov g_nativePrimarySurface.height, edx
-        cmp g_nativeBackbufferCount, 5
-        mov g_nativePrimarySurface.bit_depth, eax
-        jl rebuild_backbuffer_count
-        push 0
-        mov eax, g_nativeWindow
-        push 0
-        push offset g_nativeBackbufferLimitMessage
-        push eax
-        call dword ptr [MessageBoxA]
-        xor eax, eax
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, REBUILD_AREA
-        ret
-rebuild_backbuffer_count:
-        cmp g_nativeBackbufferCount, 0
-        jle rebuild_offscreen_flags
-        mov eax, g_nativePrimarySurface.surface
-        xor esi, esi
-        mov edi, offset g_nativeType1Surfaces + REBUILD_INTERFACE
-        mov ebx, DDSCAPS_FLIP
-        mov ebp, 1
-        mov [esp+REBUILD_CHAIN], eax
-        mov [esp+REBUILD_CAPS]DDSCAPS.dwCaps, DDSCAPS_BACKBUFFER
-rebuild_attached:
-        cmp edi, offset g_nativeType1Surfaces + REBUILD_INTERFACE
-        je rebuild_attached_call
-        mov [esp+REBUILD_CAPS]DDSCAPS.dwCaps, ebx
-rebuild_attached_call:
-        lea eax, [esp+REBUILD_CHAIN]
-        lea ecx, [esp+REBUILD_CAPS]
-        mov edx, [esp+REBUILD_CHAIN]
-        push eax
-        mov eax, [edx]
-        push ecx
-        push edx
-        call dword ptr [eax+REBUILD_GET_ATTACHED]
-        test eax, eax
-        jne rebuild_attachment_error
-        mov eax, [esp+REBUILD_CHAIN]
-        mov ecx, g_nativeSurfaceWidth
-        mov [edi], eax
-        mov edx, g_nativeSurfaceHeight
-        mov [edi+REBUILD_ACTIVE], ebp
-        mov eax, g_nativeSurfaceBitDepth
-        mov [edi+REBUILD_MARKER], ebp
-        add edi, REBUILD_RECORD
-        inc esi
-        mov [edi+REBUILD_NEXT_WIDTH], ecx
-        mov [edi+REBUILD_NEXT_HEIGHT], edx
-        cmp g_nativeBackbufferCount, esi
-        mov [edi+REBUILD_NEXT_DEPTH], eax
-        jg rebuild_attached
-rebuild_offscreen_flags:
-        mov [esp+REBUILD_DESC]DDSURFACEDESC.dwFlags, DDSD_CAPS or DDSD_WIDTH or DDSD_HEIGHT
-        mov [esp+REBUILD_DESC]DDSURFACEDESC.ddsCaps.dwCaps, DDSCAPS_OFFSCREENPLAIN
-        cmp g_nativeFullscreen, 0
-        je rebuild_restore
-        cmp g_nativePalette, 0
-        je rebuild_palette_entries
-        mov eax, g_nativePalette
-        push eax
-        mov ebx, [eax]
-        call dword ptr [ebx+REBUILD_RELEASE]
-        mov g_nativePalette, 0
-rebuild_palette_entries:
-        xor eax, eax
-        mov ecx, 255
-        mov byte ptr g_nativeRebuildPaletteEntries.peRed, al
-        mov byte ptr g_nativeRebuildPaletteEntries.peGreen, al
-        mov byte ptr g_nativeRebuildPaletteEntries.peBlue, al
-        mov eax, offset g_nativeRebuildPaletteEntries + REBUILD_PALETTE_ENTRY
-rebuild_palette_rgb:
-        mov [eax]PALETTEENTRY.peRed, cl
-        add eax, REBUILD_PALETTE_ENTRY
-        cmp eax, offset g_nativeRebuildPaletteEntries + REBUILD_PALETTE_BYTES
-        mov [eax-REBUILD_PALETTE_ENTRY]PALETTEENTRY.peGreen, cl
-        mov [eax-REBUILD_PALETTE_ENTRY]PALETTEENTRY.peBlue, cl
-        jb rebuild_palette_rgb
-        push 0
-        mov eax, g_nativeDirectDraw
-        push offset g_nativePalette
-        push offset g_nativeRebuildPaletteEntries
-        push DDPCAPS_8BIT or DDPCAPS_ALLOW256
-        mov ebx, [eax]
-        push eax
-        call dword ptr [ebx+REBUILD_CREATE_PALETTE]
-        test eax, eax
-        je rebuild_attach_palette
-        xor eax, eax
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, REBUILD_AREA
-        ret
-rebuild_attachment_error:
-        push 0
-        mov eax, g_nativeWindow
-        push 0
-        push offset g_nativeBackbufferMessage
-        push eax
-        call dword ptr [MessageBoxA]
-        xor eax, eax
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, REBUILD_AREA
-        ret
-rebuild_attach_palette:
-        mov eax, g_nativePalette
-        mov ecx, g_nativePrimarySurface.surface
-        push eax
-        push ecx
-        mov eax, [ecx]
-        call dword ptr [eax+REBUILD_SET_PALETTE]
-        test eax, eax
-        je rebuild_restore
-        xor eax, eax
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, REBUILD_AREA
-        ret
-rebuild_restore:
-        call Gfx_SurfaceRestoreNative
-        push SW_SHOW
-        mov eax, g_nativeWindow
-        push eax
-        call dword ptr [ShowWindow]
-        mov eax, 1
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, REBUILD_AREA
-        ret
+    volatile GfxSurfaceRecord *primary = &g_nativePrimarySurface;
+    volatile GfxSurfaceRecord *record;
+    LPDIRECTDRAWPALETTE volatile *palette_cell = &g_nativePalette;
+    LPDIRECTDRAWSURFACE attached;
+    DDSCAPS caps;
+    volatile DDSURFACEDESC descriptor;
+    LPDIRECTDRAW draw;
+    LPDIRECTDRAWSURFACE surface;
+    volatile LPDIRECTDRAWPALETTE palette;
+    uintptr_t cursor;
+    int index, count, width, height, depth;
+
+    if (g_nativeFullscreen != 0) {
+        surface = primary->surface;
+        if (surface != NULL) {
+            surface->lpVtbl->Release(surface);
+            primary->surface = NULL;
+            primary->active = 0;
+        }
     }
+    for (record = g_nativeType2Surfaces; record < g_nativeType2Surfaces + 20; ++record) {
+        surface = record->surface;
+        if (surface != NULL) {
+            surface->lpVtbl->Release(surface);
+            record->surface = NULL;
+            record->active = 0;
+        }
+    }
+    if (g_nativeFullscreen != 0 && *palette_cell != NULL) {
+        palette = *palette_cell;
+        palette->lpVtbl->Release(palette);
+        *palette_cell = NULL;
+    }
+
+    /* Type-1 records are reset without releasing their interfaces. */
+    Gfx_InitSurfaceRecords();
+    if (g_nativeFullscreen != 0) {
+        volatile int display_depth = g_nativeSurfaceBitDepth;
+        volatile int display_height = g_nativeSurfaceHeight;
+        volatile int display_width = g_nativeSurfaceWidth;
+
+        draw = g_nativeDirectDraw;
+        if (draw->lpVtbl->SetDisplayMode(draw, display_width, display_height, display_depth) != DD_OK)
+            return 0;
+    }
+
+    /* VC4.2 emits a string store that inherits the caller's direction flag. */
+    memset((void *)&descriptor, 0, sizeof(descriptor));
+    descriptor.dwSize = sizeof(descriptor);
+    if (g_nativeFullscreen != 0) {
+        descriptor.dwBackBufferCount = g_nativeBackbufferCount;
+        draw = g_nativeDirectDraw;
+        descriptor.dwFlags = DDSD_CAPS | DDSD_BACKBUFFERCOUNT;
+        descriptor.ddsCaps.dwCaps = DDSCAPS_PRIMARYSURFACE | DDSCAPS_FLIP | DDSCAPS_COMPLEX;
+        if (draw->lpVtbl->CreateSurface(draw, (LPDDSURFACEDESC)&descriptor,
+                                      (LPDIRECTDRAWSURFACE *)&primary->surface, 0) != DD_OK)
+            return 0;
+
+        width = g_nativeSurfaceWidth;
+        height = g_nativeSurfaceHeight;
+        primary->active = 1;
+        primary->restore_marker = 1;
+        primary->width = width;
+        depth = g_nativeSurfaceBitDepth;
+        primary->height = height;
+        count = g_nativeBackbufferCount;
+        primary->bit_depth = depth;
+        if (count >= 5) {
+            MessageBoxA(g_nativeWindow, g_nativeBackbufferLimitMessage, 0, 0);
+            return 0;
+        }
+
+        if (g_nativeBackbufferCount > 0) {
+            attached = primary->surface;
+            caps.dwCaps = DDSCAPS_BACKBUFFER;
+            cursor = (uintptr_t)g_nativeType1Surfaces;
+            index = 0;
+            do {
+                record = (volatile GfxSurfaceRecord *)cursor;
+                if (index != 0)
+                    caps.dwCaps = DDSCAPS_FLIP;
+                surface = attached;
+                if (surface->lpVtbl->GetAttachedSurface(surface, &caps, &attached) != DD_OK) {
+                    MessageBoxA(g_nativeWindow, g_nativeBackbufferMessage, 0, 0);
+                    return 0;
+                }
+                width = g_nativeSurfaceWidth;
+                record->surface = attached;
+                height = g_nativeSurfaceHeight;
+                record->active = 1;
+                depth = g_nativeSurfaceBitDepth;
+                record->restore_marker = 1;
+                record->width = width;
+                record->height = height;
+                ++index;
+                /* A callback can raise the live bound beyond the initial record bank. */
+                count = g_nativeBackbufferCount;
+                record->bit_depth = depth;
+                cursor += sizeof(*record);
+            } while (index < count);
+        }
+    }
+
+    descriptor.dwFlags = DDSD_CAPS | DDSD_WIDTH | DDSD_HEIGHT;
+    descriptor.ddsCaps.dwCaps = DDSCAPS_OFFSCREENPLAIN;
+    if (g_nativeFullscreen != 0) {
+        if (*palette_cell != NULL) {
+            palette = *palette_cell;
+            palette->lpVtbl->Release(palette);
+            *palette_cell = NULL;
+        }
+        g_nativeRebuildPaletteEntries[0].peRed = 0;
+        g_nativeRebuildPaletteEntries[0].peGreen = 0;
+        g_nativeRebuildPaletteEntries[0].peBlue = 0;
+        for (index = 1; index < 256; ++index) {
+            g_nativeRebuildPaletteEntries[index].peRed = 255;
+            g_nativeRebuildPaletteEntries[index].peGreen = 255;
+            g_nativeRebuildPaletteEntries[index].peBlue = 255;
+        }
+        draw = g_nativeDirectDraw;
+        if (draw->lpVtbl->CreatePalette(draw, DDPCAPS_8BIT | DDPCAPS_ALLOW256,
+                                      (LPPALETTEENTRY)g_nativeRebuildPaletteEntries,
+                                      (LPDIRECTDRAWPALETTE *)palette_cell, 0) != DD_OK)
+            return 0;
+
+        palette = *palette_cell;
+        surface = primary->surface;
+        if (surface->lpVtbl->SetPalette(surface, palette) != DD_OK)
+            return 0;
+    }
+
+    Gfx_SurfaceRestoreNative();
+    ShowWindow(g_nativeWindow, SW_SHOW);
+    return 1;
 }
 
 /* End native surface rebuild. */

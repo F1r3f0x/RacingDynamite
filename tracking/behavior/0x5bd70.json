@@ -1,0 +1,43 @@
+{
+  "rva": 376176,
+  "symbol": "Gfx_SurfaceRebuildNative",
+  "owner": "decomp/src/surface.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "surface-rebuild-v1",
+  "scope": "Exercise the original rebuild dispatcher in fullscreen and windowed modes with both incoming DF values. Compare descriptor bytes, returning registers, ordered record accesses, API arguments, live attachment count changes, partial failures and the palette. Exercise the linked production dispatcher under Wine.",
+  "assumptions": [
+    "x86 cdecl dispatch, DirectDraw stdcall, and the pinned VC4.2 direction-sensitive descriptor clear",
+    "Differential uses original initialization and restoration with deterministic Win32 and COM replies",
+    "Seeded caller stack and documented adjacent surface records for the selected late count increase"
+  ],
+  "exclusions": [
+    "Live fullscreen DirectDraw driver failures and physical display output in the native component fixture",
+    "Arbitrary reentry or stack aliases and native fault resumption"
+  ],
+  "fixtures": {
+    "tests/surface_clear/run_rebuild.py": "96ada5b5b8da05178c43a32e3f78e49633dc1d9f12c5fe5bfb9407221c0f60a8",
+    "tests/surface_clear/rebuild_contract.py": "a5cc3c85377790ba6fef4f25a5ab5fa2b0b7aebbbcd88bb8c91cc3f67f946dec",
+    "tests/surface_clear/rebuild_caller.c": "411e998e0bcfb857fff97e937e467cc171d51f2e9c1775623952adbb17691dab",
+    "tests/surface_clear/dispatch.py": "479dce228e1ae2191ed60df2f02fec116548d1d08e7f0e8527b82e98d191cd7e",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
+  },
+  "review": {
+    "commit": "bc2edfd091ef90ebe0d4ffc4a545b95c39bb84a2",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-surface-rebuild/reviewed",
+    "result": "build/surface-rebuild-contract/08eb826f774640feae4c102848e798f8/result.json",
+    "result_sha256": "5e247cf751f9e3c6e1bf4bc12e9e4a9e8e8b4359bedc9a55c9da55a52ec38619",
+    "owner_sha256": "87a416a38f016b4da5d719411765a7a339d74f502931b1b3b13c3bda7c28cac3",
+    "link_report_sha256": "dad0e95736fd9f9a9dd36308b8282e4997cc254ce0dddc3c06926fbd8e21678a",
+    "cases_sha256": "2893137694977b05512f241548fdadb48dff6bd81f925dc703304ab5f384a839",
+    "cases": 54,
+    "mutation_detections": 28,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 49
+    }
+  }
+}

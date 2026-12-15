@@ -36,6 +36,8 @@ The Windows framebuffer transfer uses byte coordinates. Aligned 160-byte groups 
 
 In windowed mode the constructor allocates 640 × 480 offscreen surfaces while storing the configured dimensions in the game records. If attaching the clipper fails, opening returns success before restoration and showing the window. [Constructor behavior and verification](../ports/surface-open.md)
 
+A display rebuild resets the type-1 records without releasing their interfaces. It uses the live backbuffer count as it walks the fullscreen flip chain, and preserves the flags bytes in its separate palette buffer. [Rebuild behavior and verification](../ports/surface-rebuild.md)
+
 The sections below describe the broader engine from earlier reconstruction work.
 
 ## 1. Overview

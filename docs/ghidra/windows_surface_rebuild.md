@@ -1,5 +1,7 @@
 # Native surface rebuild
 
+The [current C behavioral review](../ports/surface-rebuild.md) covers the installed rebuild dispatch, both incoming direction-flag states, shared-state ordering, and a linked native caller. The earlier reconstruction evidence follows.
+
 Authentic IGN_WIN.EXE VA0x45BD70 / RVA0x5BD70, FPO(745,29,0,0x140E),
 SHA-256 `9f9272e9f5f76e0318c38fc925e2bc4d03b304c169f0daf740b995b6ec055745`.
 Previously authenticated instructions/imports/Ghidra responses and caller/dispatch
