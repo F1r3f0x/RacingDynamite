@@ -1001,1113 +1001,782 @@ int Gfx_SpriteSetStateNative(const GfxSpriteState *state) {
     return 1;
 }
 
-/* @original Gfx_RasterizeTexturedTriangle (IGN_WIN.EXE @ 0x0045CA50, unknown original source)
- * @fidelity EXACT
- * Assembly exception: native helper registers, flags, stack/slot borrowing
- * and live shared-state/row publication; windows_renderer_triangle_native_matching.md.
+/* @original Gfx_RasterizeTexturedTriangle (IGN_WIN.EXE @ 0x0045CA50, original source unknown)
+ * Volatile captures preserve the shared read/publication schedule with VC4.2.
  */
-__declspec(naked)
-void Gfx_RasterizeTexturedTriangle(const GfxTexturedTrianglePacket *packet)
-{
-    const volatile GfxTexturedTrianglePacket *input;
-    int x_start;
-    int y_start;
-    int x_end;
-    int y_end;
+void Gfx_RasterizeTexturedTriangle(const GfxTexturedTrianglePacket *packet) {
+    const volatile GfxTexturedTrianglePacket *input = packet;
+    volatile int x_start;
+    volatile int y_start;
+    volatile int x_end;
+    volatile int y_end;
     volatile int comparison;
     volatile int bound;
-    unsigned int u_start;
-    unsigned int v_start;
-    unsigned int u_end;
-    unsigned int v_end;
-    unsigned int texture_word;
-    unsigned int lookup_word;
-    unsigned int gradient_u;
-    unsigned int gradient_v;
-    unsigned int frame_word;
-    int long_slope;
-    int short_slope;
-    volatile GfxTriangleEdgeBufferHeader *output;
-    volatile GfxTriangleSpanEdgeRecord *left_record;
-    volatile GfxTriangleSpanEdgeRecord *right_record;
-    unsigned int left_base;
-    unsigned int right_base;
-    unsigned int left_offset;
-    unsigned int right_offset;
-    unsigned int processed_rows;
-    int count;
-    int left_x;
-    int right_x;
-    unsigned int texture_u;
-    unsigned int texture_v;
-    unsigned int integer_u;
-    unsigned int packed_uv;
-    unsigned int span_count;
-    unsigned int destination;
-    unsigned int stride;
-    __asm {
-        push ebx
-        push esi
-        mov esi, dword ptr [esp + 0ch]
-        push edi
-        push ebp
-        mov eax, dword ptr [esi + 4]
-        mov dword ptr [g_triangleVertices], eax
-        mov ecx, dword ptr [esi + 8]
-        mov dword ptr [g_triangleVertices + 4], ecx
-        mov edx, dword ptr [esi + 0ch]
-        mov dword ptr [g_triangleVertices + 8], edx
-        mov eax, dword ptr [esi + 10h]
-        mov dword ptr [g_triangleVertices + 12], eax
-        mov ecx, dword ptr [esi + 14h]
-        mov dword ptr [g_triangleVertices + 16], ecx
-        mov edx, dword ptr [esi + 18h]
-        mov dword ptr [g_triangleVertices + 20], edx
-        mov eax, dword ptr [esi + 1ch]
-        mov dword ptr [g_triangleVertices + 24], eax
-        mov ecx, dword ptr [esi + 20h]
-        mov dword ptr [g_triangleVertices + 28], ecx
-        mov edx, dword ptr [esi + 24h]
-        mov dword ptr [g_triangleVertices + 32], edx
-        mov eax, dword ptr [esi + 28h]
-        mov dword ptr [g_triangleVertices + 36], eax
-        mov ecx, dword ptr [esi + 2ch]
-        mov dword ptr [g_triangleVertices + 40], ecx
-        mov ecx, dword ptr [g_triangleViewportFramebuffer]
-        mov edx, dword ptr [esi + 30h]
-        mov dword ptr [g_triangleVertices + 44], edx
-        mov edx, dword ptr [g_triangleVertices + 8]
-        mov eax, dword ptr [esi + 34h]
-        cmp dword ptr [g_triangleVertices], edx
-        mov dword ptr [g_triangleRasterTexture], eax
-        mov dword ptr [g_triangleRasterCursor], ecx
-        jle short Gfx_RasterizeTexturedTriangle_branch_a4
-        mov eax, dword ptr [g_triangleVertices]
-        mov dword ptr [g_triangleRasterMinimumX], edx
-        mov dword ptr [g_triangleRasterMaximumX], eax
-        jmp short Gfx_RasterizeTexturedTriangle_branch_ba
+    volatile unsigned int u_start;
+    volatile unsigned int v_start;
+    volatile unsigned int u_end;
+    volatile unsigned int v_end;
+    volatile unsigned int texture_word;
+    volatile unsigned int lookup_word;
+    volatile unsigned int gradient_u;
+    volatile unsigned int gradient_v;
+    volatile unsigned int frame_word;
+    volatile int long_slope;
+    volatile int short_slope;
+    volatile GfxTriangleEdgeBufferHeader *volatile output;
+    volatile GfxTriangleSpanEdgeRecord *volatile left_record;
+    volatile GfxTriangleSpanEdgeRecord *volatile right_record;
+    volatile unsigned int left_base;
+    volatile unsigned int right_base;
+    volatile unsigned int left_offset;
+    volatile unsigned int right_offset;
+    volatile unsigned int processed_rows;
+    volatile int count;
+    volatile int left_x;
+    volatile int right_x;
+    volatile unsigned int texture_u;
+    volatile unsigned int texture_v;
+    volatile unsigned int integer_u;
+    volatile unsigned int packed_uv;
+    volatile unsigned int span_count;
+    volatile unsigned int destination;
+    volatile unsigned int stride;
+    g_triangleVertices.x0 = input->x0;
+    g_triangleVertices.y0 = input->y0;
+    g_triangleVertices.x1 = input->x1;
+    g_triangleVertices.y1 = input->y1;
+    g_triangleVertices.x2 = input->x2;
+    g_triangleVertices.y2 = input->y2;
+    g_triangleVertices.texture_u0 = input->texture_u0;
+    g_triangleVertices.texture_v0 = input->texture_v0;
+    g_triangleVertices.texture_u1 = input->texture_u1;
+    g_triangleVertices.texture_v1 = input->texture_v1;
+    g_triangleVertices.texture_u2 = input->texture_u2;
+    frame_word = (unsigned int)(uintptr_t)g_triangleViewportFramebuffer;
+    g_triangleVertices.texture_v2 = input->texture_v2;
+    x_end = g_triangleVertices.x1;
+    texture_word = (unsigned int)(uintptr_t)input->texture;
+    comparison = g_triangleVertices.x0;
+    g_triangleRasterTexture = (unsigned char *)(uintptr_t)texture_word;
+    g_triangleRasterCursor = frame_word;
+    if (comparison > x_end) {
+        x_start = g_triangleVertices.x0;
+        g_triangleRasterMinimumX = x_end;
+        g_triangleRasterMaximumX = x_start;
+    } else {
+        x_end = g_triangleVertices.x1;
+        x_start = g_triangleVertices.x0;
+        g_triangleRasterMaximumX = x_end;
+        g_triangleRasterMinimumX = x_start;
     }
-Gfx_RasterizeTexturedTriangle_branch_a4:
-    __asm {
-        mov eax, dword ptr [g_triangleVertices + 8]
-        mov ecx, dword ptr [g_triangleVertices]
-        mov dword ptr [g_triangleRasterMaximumX], eax
-        mov dword ptr [g_triangleRasterMinimumX], ecx
+    bound = g_triangleRasterMaximumX;
+    comparison = g_triangleVertices.x2;
+    x_end = g_triangleVertices.x2;
+    if (comparison > bound) {
+        g_triangleRasterMaximumX = x_end;
+    } else {
+        comparison = g_triangleRasterMinimumX;
+        if (comparison > x_end) {
+            g_triangleRasterMinimumX = x_end;
+        }
     }
-Gfx_RasterizeTexturedTriangle_branch_ba:
-    __asm {
-        mov eax, dword ptr [g_triangleRasterMaximumX]
-        cmp dword ptr [g_triangleVertices + 16], eax
-        mov eax, dword ptr [g_triangleVertices + 16]
-        jle short Gfx_RasterizeTexturedTriangle_branch_d3
-        mov dword ptr [g_triangleRasterMaximumX], eax
-        jmp short Gfx_RasterizeTexturedTriangle_branch_e0
+    y_end = g_triangleVertices.y2;
+    comparison = g_triangleVertices.y0;
+    if (comparison > y_end) {
+        y_start = g_triangleVertices.y0;
+        v_end = g_triangleVertices.texture_v2;
+        x_end = g_triangleVertices.x2;
+        g_triangleVertices.y2 = y_start;
+        x_start = g_triangleVertices.x0;
+        g_triangleVertices.y0 = y_end;
+        v_start = g_triangleVertices.texture_v0;
+        g_triangleVertices.x2 = x_start;
+        g_triangleVertices.texture_v2 = v_start;
+        g_triangleVertices.texture_v0 = v_end;
+        u_end = g_triangleVertices.texture_u2;
+        u_start = g_triangleVertices.texture_u0;
+        g_triangleVertices.x0 = x_end;
+        g_triangleVertices.texture_u2 = u_start;
+        g_triangleVertices.texture_u0 = u_end;
     }
-Gfx_RasterizeTexturedTriangle_branch_d3:
-    __asm {
-        cmp dword ptr [g_triangleRasterMinimumX], eax
-        jle short Gfx_RasterizeTexturedTriangle_branch_e0
-        mov dword ptr [g_triangleRasterMinimumX], eax
+    y_end = g_triangleVertices.y1;
+    comparison = g_triangleVertices.y0;
+    if (comparison > y_end) {
+        y_start = g_triangleVertices.y0;
+        v_end = g_triangleVertices.texture_v1;
+        x_end = g_triangleVertices.x1;
+        g_triangleVertices.y1 = y_start;
+        x_start = g_triangleVertices.x0;
+        g_triangleVertices.y0 = y_end;
+        v_start = g_triangleVertices.texture_v0;
+        g_triangleVertices.x1 = x_start;
+        g_triangleVertices.texture_v1 = v_start;
+        g_triangleVertices.texture_v0 = v_end;
+        u_end = g_triangleVertices.texture_u1;
+        u_start = g_triangleVertices.texture_u0;
+        g_triangleVertices.x0 = x_end;
+        g_triangleVertices.texture_u1 = u_start;
+        g_triangleVertices.texture_u0 = u_end;
+    } else {
+        y_end = g_triangleVertices.y1;
+        comparison = g_triangleVertices.y2;
+        if (comparison < y_end) {
+            y_start = g_triangleVertices.y2;
+            v_end = g_triangleVertices.texture_v1;
+            x_end = g_triangleVertices.x1;
+            g_triangleVertices.y1 = y_start;
+            x_start = g_triangleVertices.x2;
+            g_triangleVertices.y2 = y_end;
+            v_start = g_triangleVertices.texture_v2;
+            g_triangleVertices.x1 = x_start;
+            g_triangleVertices.texture_v1 = v_start;
+            g_triangleVertices.texture_v2 = v_end;
+            u_end = g_triangleVertices.texture_u1;
+            u_start = g_triangleVertices.texture_u2;
+            g_triangleVertices.x2 = x_end;
+            g_triangleVertices.texture_u1 = u_start;
+            g_triangleVertices.texture_u2 = u_end;
+        }
     }
-Gfx_RasterizeTexturedTriangle_branch_e0:
-    __asm {
-        mov eax, dword ptr [g_triangleVertices + 20]
-        cmp dword ptr [g_triangleVertices + 4], eax
-        jle short Gfx_RasterizeTexturedTriangle_branch_142
-        mov ecx, dword ptr [g_triangleVertices + 4]
-        mov edx, dword ptr [g_triangleVertices + 44]
-        mov ebx, dword ptr [g_triangleVertices + 16]
-        mov dword ptr [g_triangleVertices + 20], ecx
-        mov ecx, dword ptr [g_triangleVertices]
-        mov dword ptr [g_triangleVertices + 4], eax
-        mov eax, dword ptr [g_triangleVertices + 28]
-        mov dword ptr [g_triangleVertices + 16], ecx
-        mov dword ptr [g_triangleVertices + 44], eax
-        mov dword ptr [g_triangleVertices + 28], edx
-        mov eax, dword ptr [g_triangleVertices + 40]
-        mov edx, dword ptr [g_triangleVertices + 24]
-        mov dword ptr [g_triangleVertices], ebx
-        mov dword ptr [g_triangleVertices + 40], edx
-        mov dword ptr [g_triangleVertices + 24], eax
+    bound = g_triangleViewportState.clip_top_fixed;
+    comparison = g_triangleVertices.y0;
+    if (comparison < bound) {
+        Gfx_RasterizeClippedTriangle(packet);
+        return;
     }
-Gfx_RasterizeTexturedTriangle_branch_142:
-    __asm {
-        mov eax, dword ptr [g_triangleVertices + 12]
-        cmp dword ptr [g_triangleVertices + 4], eax
-        jle short Gfx_RasterizeTexturedTriangle_branch_1a6
-        mov ecx, dword ptr [g_triangleVertices + 4]
-        mov edx, dword ptr [g_triangleVertices + 36]
-        mov ebx, dword ptr [g_triangleVertices + 8]
-        mov dword ptr [g_triangleVertices + 12], ecx
-        mov ecx, dword ptr [g_triangleVertices]
-        mov dword ptr [g_triangleVertices + 4], eax
-        mov eax, dword ptr [g_triangleVertices + 28]
-        mov dword ptr [g_triangleVertices + 8], ecx
-        mov dword ptr [g_triangleVertices + 36], eax
-        mov dword ptr [g_triangleVertices + 28], edx
-        mov eax, dword ptr [g_triangleVertices + 32]
-        mov edx, dword ptr [g_triangleVertices + 24]
-        mov dword ptr [g_triangleVertices], ebx
-        mov dword ptr [g_triangleVertices + 32], edx
-        mov dword ptr [g_triangleVertices + 24], eax
-        jmp short Gfx_RasterizeTexturedTriangle_branch_208
+    bound = g_triangleViewportState.clip_bottom_fixed;
+    comparison = g_triangleVertices.y2;
+    if (comparison > bound) {
+        Gfx_RasterizeClippedTriangle(packet);
+        return;
     }
-Gfx_RasterizeTexturedTriangle_branch_1a6:
-    __asm {
-        mov eax, dword ptr [g_triangleVertices + 12]
-        cmp dword ptr [g_triangleVertices + 20], eax
-        jge short Gfx_RasterizeTexturedTriangle_branch_208
-        mov ecx, dword ptr [g_triangleVertices + 20]
-        mov edx, dword ptr [g_triangleVertices + 36]
-        mov ebx, dword ptr [g_triangleVertices + 8]
-        mov dword ptr [g_triangleVertices + 12], ecx
-        mov ecx, dword ptr [g_triangleVertices + 16]
-        mov dword ptr [g_triangleVertices + 20], eax
-        mov eax, dword ptr [g_triangleVertices + 44]
-        mov dword ptr [g_triangleVertices + 8], ecx
-        mov dword ptr [g_triangleVertices + 36], eax
-        mov dword ptr [g_triangleVertices + 44], edx
-        mov eax, dword ptr [g_triangleVertices + 32]
-        mov edx, dword ptr [g_triangleVertices + 40]
-        mov dword ptr [g_triangleVertices + 16], ebx
-        mov dword ptr [g_triangleVertices + 32], edx
-        mov dword ptr [g_triangleVertices + 40], eax
+    bound = g_triangleViewportState.clip_right_fixed;
+    comparison = g_triangleRasterMaximumX;
+    if (comparison > bound) {
+        Gfx_RasterizeClippedTriangle(packet);
+        return;
     }
-Gfx_RasterizeTexturedTriangle_branch_208:
-    __asm {
-        mov eax, dword ptr [g_triangleViewportState]
-        cmp dword ptr [g_triangleVertices + 4], eax
-        jge short Gfx_RasterizeTexturedTriangle_branch_223
-        push esi
-        call Gfx_RasterizeClippedTriangle
-        add esp, 4
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        ret
+    bound = g_triangleViewportState.clip_left_fixed;
+    comparison = g_triangleRasterMinimumX;
+    if (comparison < bound) {
+        Gfx_RasterizeClippedTriangle(packet);
+        return;
     }
-Gfx_RasterizeTexturedTriangle_branch_223:
-    __asm {
-        mov eax, dword ptr [g_triangleViewportState + 20]
-        cmp dword ptr [g_triangleVertices + 20], eax
-        jle short Gfx_RasterizeTexturedTriangle_branch_23e
-        push esi
-        call Gfx_RasterizeClippedTriangle
-        add esp, 4
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        ret
-    }
-Gfx_RasterizeTexturedTriangle_branch_23e:
-    __asm {
-        mov eax, dword ptr [g_triangleViewportState + 32]
-        cmp dword ptr [g_triangleRasterMaximumX], eax
-        jle short Gfx_RasterizeTexturedTriangle_branch_259
-        push esi
-        call Gfx_RasterizeClippedTriangle
-        add esp, 4
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        ret
-    }
-Gfx_RasterizeTexturedTriangle_branch_259:
-    __asm {
-        mov eax, dword ptr [g_triangleViewportState + 28]
-        cmp dword ptr [g_triangleRasterMinimumX], eax
-        jge short Gfx_RasterizeTexturedTriangle_branch_274
-        push esi
-        call Gfx_RasterizeClippedTriangle
-        add esp, 4
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        ret
-    }
-Gfx_RasterizeTexturedTriangle_branch_274:
-    __asm {
-        call Gfx_ComputeTriangleGradients
-        mov eax, dword ptr [esi + 38h]
-        mov ecx, dword ptr [g_triangleRasterTexture]
-        push eax
-        mov edx, dword ptr [g_triangleTextureGradients]
-        push ecx
-        mov eax, dword ptr [g_triangleTextureGradients + 4]
-        push edx
-        push eax
-        call Gfx_SetTriangleSpanState
-        add esp, 10h
-        mov ecx, dword ptr [g_triangleVertices + 20]
-        mov edx, dword ptr [g_triangleVertices + 16]
-        mov eax, dword ptr [g_triangleVertices + 4]
-        push ecx
-        push edx
-        push eax
-        mov ecx, dword ptr [g_triangleVertices]
-        push ecx
-        call Gfx_ComputeTriangleEdgeSlope
-        add esp, 10h
-        mov esi, eax
-        mov ecx, dword ptr [g_triangleVertices + 12]
-        mov eax, dword ptr [g_triangleVertices + 8]
-        push ecx
-        mov edx, dword ptr [g_triangleVertices + 4]
-        push eax
-        mov ecx, dword ptr [g_triangleVertices]
-        push edx
-        push ecx
-        call Gfx_ComputeTriangleEdgeSlope
-        add esp, 10h
-        mov ecx, dword ptr [g_triangleVertices + 4]
-        mov edx, dword ptr [g_triangleVertices + 8]
-        cmp esi, eax
-        mov eax, dword ptr [g_triangleVertices]
-        mov dword ptr [g_triangleOrdinaryPacket + 4], ecx
-        mov ecx, dword ptr [g_triangleVertices + 24]
-        mov dword ptr [g_triangleOrdinaryPacket], eax
-        mov eax, dword ptr [g_triangleVertices + 12]
-        mov dword ptr [g_triangleOrdinaryPacket + 8], edx
-        mov edx, dword ptr [g_triangleVertices + 28]
-        mov dword ptr [g_triangleOrdinaryPacket + 12], eax
-        mov eax, dword ptr [g_triangleVertices + 32]
-        mov dword ptr [g_triangleOrdinaryPacket + 16], ecx
-        mov ecx, dword ptr [g_triangleVertices + 36]
-        mov dword ptr [g_triangleOrdinaryPacket + 20], edx
-        mov dword ptr [g_triangleOrdinaryPacket + 24], eax
-        mov dword ptr [g_triangleOrdinaryPacket + 28], ecx
-        jle Gfx_RasterizeTexturedTriangle_branch_52e
-        mov ebx, dword ptr [g_spriteWorkspaceBBuffer0]
-        mov esi, offset g_triangleOrdinaryPacket
-        push ebx
-        push esi
-        call Gfx_BuildRawTriangleEdge
-        add esp, 8
-        mov eax, dword ptr [g_triangleVertices]
-        mov ecx, dword ptr [g_triangleVertices + 4]
-        mov edx, dword ptr [g_triangleVertices + 16]
-        mov dword ptr [g_triangleOrdinaryPacket], eax
-        mov eax, dword ptr [g_triangleVertices + 20]
-        mov dword ptr [g_triangleOrdinaryPacket + 4], ecx
-        mov ecx, dword ptr [g_triangleVertices + 24]
-        mov dword ptr [g_triangleOrdinaryPacket + 8], edx
-        mov edx, dword ptr [g_triangleVertices + 28]
-        mov dword ptr [g_triangleOrdinaryPacket + 12], eax
-        mov eax, dword ptr [g_triangleVertices + 40]
-        mov dword ptr [g_triangleOrdinaryPacket + 16], ecx
-        mov ecx, dword ptr [g_triangleVertices + 44]
-        mov dword ptr [g_triangleOrdinaryPacket + 20], edx
-        mov dword ptr [g_triangleOrdinaryPacket + 24], eax
-        mov dword ptr [g_triangleOrdinaryPacket + 28], ecx
-        mov ebx, dword ptr [g_spriteWorkspaceBBuffer1]
-        mov esi, offset g_triangleOrdinaryPacket
-        push ebx
-        push esi
-        call Gfx_BuildCorrectedTriangleEdge
-        add esp, 8
-        mov eax, dword ptr [g_triangleVertices + 8]
-        mov ecx, dword ptr [g_triangleVertices + 12]
-        mov edx, dword ptr [g_triangleVertices + 16]
-        mov dword ptr [g_triangleOrdinaryPacket], eax
-        mov eax, dword ptr [g_triangleVertices + 20]
-        mov dword ptr [g_triangleOrdinaryPacket + 4], ecx
-        mov ecx, dword ptr [g_triangleVertices + 32]
-        mov dword ptr [g_triangleOrdinaryPacket + 8], edx
-        mov edx, dword ptr [g_triangleVertices + 36]
-        mov dword ptr [g_triangleOrdinaryPacket + 12], eax
-        mov eax, dword ptr [g_triangleVertices + 40]
-        mov dword ptr [g_triangleOrdinaryPacket + 16], ecx
-        mov ecx, dword ptr [g_triangleVertices + 44]
-        mov dword ptr [g_triangleOrdinaryPacket + 20], edx
-        mov dword ptr [g_triangleOrdinaryPacket + 24], eax
-        mov dword ptr [g_triangleOrdinaryPacket + 28], ecx
-        mov ebx, dword ptr [g_spriteWorkspaceBBuffer2]
-        mov esi, offset g_triangleOrdinaryPacket
-        push ebx
-        push esi
-        call Gfx_BuildRawTriangleEdge
-        add esp, 8
-        mov eax, dword ptr [g_spriteWorkspaceBBuffer0]
-        xor esi, esi
-        mov eax, dword ptr [eax]
-        imul eax, dword ptr [g_triangleViewportState + 24]
-        add dword ptr [g_triangleRasterCursor], eax
-        mov eax, dword ptr [g_spriteWorkspaceBBuffer0]
-        cmp dword ptr [eax + 4], esi
-        jle short Gfx_RasterizeTexturedTriangle_branch_4a9
-        xor edi, edi
-    }
-Gfx_RasterizeTexturedTriangle_branch_449:
-    __asm {
-        mov ebp, dword ptr [g_spriteWorkspaceBBuffer0]
-        mov ebx, dword ptr [g_spriteWorkspaceBBuffer1]
-        add ebp, edi
-        add ebx, edi
-        add ebp, 8
-        add edi, 0ch
-        mov edx, dword ptr [ebx + 0ch]
-        push ebp
-        mov ecx, dword ptr [ebp + 8]
-        mov eax, edx
-        sar eax, 8
-        inc esi
-        shl edx, 18h
-        push eax
-        mov eax, dword ptr [ebx + 8]
-        and eax, 0ffffh
-        add eax, edx
-        push eax
-        mov eax, dword ptr [ebx + 10h]
-        sub eax, ecx
-        dec eax
-        push eax
-        mov eax, dword ptr [g_triangleRasterCursor]
-        add eax, ecx
-        inc eax
-        push eax
-        call Gfx_DrawTriangleSpan
-        add esp, 14h
-        mov ecx, dword ptr [g_triangleViewportState + 24]
-        mov eax, dword ptr [g_spriteWorkspaceBBuffer0]
-        add dword ptr [g_triangleRasterCursor], ecx
-        cmp dword ptr [eax + 4], esi
-        jg short Gfx_RasterizeTexturedTriangle_branch_449
-    }
-Gfx_RasterizeTexturedTriangle_branch_4a9:
-    __asm {
-        xor edi, edi
-        mov eax, dword ptr [g_spriteWorkspaceBBuffer2]
-        cmp dword ptr [eax + 4], edi
-        jle Gfx_RasterizeTexturedTriangle_branch_710
-        lea eax, [esi + esi*2]
-        xor esi, esi
-        lea ebx, [eax*4]
-    }
-Gfx_RasterizeTexturedTriangle_branch_4c5:
-    __asm {
-        mov edx, dword ptr [g_spriteWorkspaceBBuffer2]
-        mov ebp, dword ptr [g_spriteWorkspaceBBuffer1]
-        add edx, esi
-        add ebp, ebx
-        add edx, 8
-        add ebx, 0ch
-        mov eax, dword ptr [ebp + 0ch]
-        push edx
-        mov ecx, dword ptr [edx + 8]
-        add esi, 0ch
-        mov edx, eax
-        inc edi
-        sar edx, 8
-        shl eax, 18h
-        push edx
-        mov edx, dword ptr [ebp + 8]
-        and edx, 0ffffh
-        add edx, eax
-        mov eax, dword ptr [ebp + 10h]
-        push edx
-        sub eax, ecx
-        dec eax
-        push eax
-        mov eax, dword ptr [g_triangleRasterCursor]
-        add eax, ecx
-        inc eax
-        push eax
-        call Gfx_DrawTriangleSpan
-        add esp, 14h
-        mov ecx, dword ptr [g_triangleViewportState + 24]
-        mov eax, dword ptr [g_spriteWorkspaceBBuffer2]
-        add dword ptr [g_triangleRasterCursor], ecx
-        cmp dword ptr [eax + 4], edi
-        jg short Gfx_RasterizeTexturedTriangle_branch_4c5
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        ret
-    }
-Gfx_RasterizeTexturedTriangle_branch_52e:
-    __asm {
-        mov ebx, dword ptr [g_spriteWorkspaceBBuffer0]
-        mov esi, offset g_triangleOrdinaryPacket
-        push ebx
-        push esi
-        call Gfx_BuildCorrectedTriangleEdge
-        add esp, 8
-        mov eax, dword ptr [g_triangleVertices]
-        mov ecx, dword ptr [g_triangleVertices + 4]
-        mov edx, dword ptr [g_triangleVertices + 16]
-        mov dword ptr [g_triangleOrdinaryPacket], eax
-        mov eax, dword ptr [g_triangleVertices + 20]
-        mov dword ptr [g_triangleOrdinaryPacket + 4], ecx
-        mov ecx, dword ptr [g_triangleVertices + 24]
-        mov dword ptr [g_triangleOrdinaryPacket + 8], edx
-        mov edx, dword ptr [g_triangleVertices + 28]
-        mov dword ptr [g_triangleOrdinaryPacket + 12], eax
-        mov eax, dword ptr [g_triangleVertices + 40]
-        mov dword ptr [g_triangleOrdinaryPacket + 16], ecx
-        mov ecx, dword ptr [g_triangleVertices + 44]
-        mov dword ptr [g_triangleOrdinaryPacket + 20], edx
-        mov dword ptr [g_triangleOrdinaryPacket + 24], eax
-        mov dword ptr [g_triangleOrdinaryPacket + 28], ecx
-        mov ebx, dword ptr [g_spriteWorkspaceBBuffer1]
-        mov esi, offset g_triangleOrdinaryPacket
-        push ebx
-        push esi
-        call Gfx_BuildRawTriangleEdge
-        add esp, 8
-        mov eax, dword ptr [g_triangleVertices + 8]
-        mov ecx, dword ptr [g_triangleVertices + 12]
-        mov edx, dword ptr [g_triangleVertices + 16]
-        mov dword ptr [g_triangleOrdinaryPacket], eax
-        mov eax, dword ptr [g_triangleVertices + 20]
-        mov dword ptr [g_triangleOrdinaryPacket + 4], ecx
-        mov ecx, dword ptr [g_triangleVertices + 32]
-        mov dword ptr [g_triangleOrdinaryPacket + 8], edx
-        mov edx, dword ptr [g_triangleVertices + 36]
-        mov dword ptr [g_triangleOrdinaryPacket + 12], eax
-        mov eax, dword ptr [g_triangleVertices + 40]
-        mov dword ptr [g_triangleOrdinaryPacket + 16], ecx
-        mov ecx, dword ptr [g_triangleVertices + 44]
-        mov dword ptr [g_triangleOrdinaryPacket + 20], edx
-        mov dword ptr [g_triangleOrdinaryPacket + 24], eax
-        mov dword ptr [g_triangleOrdinaryPacket + 28], ecx
-        mov ebx, dword ptr [g_spriteWorkspaceBBuffer2]
-        mov esi, offset g_triangleOrdinaryPacket
-        push ebx
-        push esi
-        call Gfx_BuildCorrectedTriangleEdge
-        add esp, 8
-        mov eax, dword ptr [g_spriteWorkspaceBBuffer1]
-        xor esi, esi
-        xor edi, edi
-        mov eax, dword ptr [eax]
-        imul eax, dword ptr [g_triangleViewportState + 24]
-        add dword ptr [g_triangleRasterCursor], eax
-        mov eax, dword ptr [g_spriteWorkspaceBBuffer0]
-        cmp dword ptr [eax + 4], esi
-        jle short Gfx_RasterizeTexturedTriangle_branch_694
-    }
-Gfx_RasterizeTexturedTriangle_branch_634:
-    __asm {
-        mov ebp, dword ptr [g_spriteWorkspaceBBuffer1]
-        mov ebx, dword ptr [g_spriteWorkspaceBBuffer0]
-        add ebp, esi
-        add ebx, esi
-        add ebp, 8
-        add esi, 0ch
-        mov edx, dword ptr [ebx + 0ch]
-        push ebp
-        mov ecx, dword ptr [ebp + 8]
-        mov eax, edx
-        sar eax, 8
-        inc edi
-        shl edx, 18h
-        push eax
-        mov eax, dword ptr [ebx + 8]
-        and eax, 0ffffh
-        add eax, edx
-        push eax
-        mov eax, dword ptr [ebx + 10h]
-        sub eax, ecx
-        dec eax
-        push eax
-        mov eax, dword ptr [g_triangleRasterCursor]
-        add eax, ecx
-        inc eax
-        push eax
-        call Gfx_DrawTriangleSpan
-        add esp, 14h
-        mov ecx, dword ptr [g_triangleViewportState + 24]
-        mov eax, dword ptr [g_spriteWorkspaceBBuffer0]
-        add dword ptr [g_triangleRasterCursor], ecx
-        cmp dword ptr [eax + 4], edi
-        jg short Gfx_RasterizeTexturedTriangle_branch_634
-    }
-Gfx_RasterizeTexturedTriangle_branch_694:
-    __asm {
-        mov eax, dword ptr [g_spriteWorkspaceBBuffer2]
-        xor esi, esi
-        xor ebx, ebx
-        cmp dword ptr [eax + 4], esi
-        jle short Gfx_RasterizeTexturedTriangle_branch_710
-        lea eax, [edi + edi*2]
-        lea edi, [eax*4]
-    }
-Gfx_RasterizeTexturedTriangle_branch_6ac:
-    __asm {
-        mov edx, dword ptr [g_spriteWorkspaceBBuffer1]
-        mov ebp, dword ptr [g_spriteWorkspaceBBuffer2]
-        add edx, edi
-        add ebp, esi
-        add edx, 8
-        add edi, 0ch
-        mov eax, dword ptr [ebp + 0ch]
-        push edx
-        mov ecx, dword ptr [edx + 8]
-        add esi, 0ch
-        mov edx, eax
-        inc ebx
-        sar edx, 8
-        shl eax, 18h
-        push edx
-        mov edx, dword ptr [ebp + 8]
-        and edx, 0ffffh
-        add edx, eax
-        mov eax, dword ptr [ebp + 10h]
-        push edx
-        sub eax, ecx
-        dec eax
-        push eax
-        mov eax, dword ptr [g_triangleRasterCursor]
-        add eax, ecx
-        inc eax
-        push eax
-        call Gfx_DrawTriangleSpan
-        add esp, 14h
-        mov ecx, dword ptr [g_triangleViewportState + 24]
-        mov eax, dword ptr [g_spriteWorkspaceBBuffer2]
-        add dword ptr [g_triangleRasterCursor], ecx
-        cmp dword ptr [eax + 4], ebx
-        jg short Gfx_RasterizeTexturedTriangle_branch_6ac
-    }
-Gfx_RasterizeTexturedTriangle_branch_710:
-    __asm {
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        ret
+    Gfx_ComputeTriangleGradients();
+    lookup_word = (unsigned int)(uintptr_t)input->lookup;
+    texture_word = (unsigned int)(uintptr_t)g_triangleRasterTexture;
+    gradient_u = (unsigned int)g_triangleTextureGradients.texture_u;
+    gradient_v = (unsigned int)g_triangleTextureGradients.texture_v;
+    Gfx_SetTriangleSpanState(gradient_v, gradient_u, texture_word, lookup_word);
+    y_end = g_triangleVertices.y2;
+    x_end = g_triangleVertices.x2;
+    y_start = g_triangleVertices.y0;
+    x_start = g_triangleVertices.x0;
+    long_slope = Gfx_ComputeTriangleEdgeSlope(x_start, y_start, x_end, y_end);
+    y_end = g_triangleVertices.y1;
+    x_end = g_triangleVertices.x1;
+    y_start = g_triangleVertices.y0;
+    x_start = g_triangleVertices.x0;
+    short_slope = Gfx_ComputeTriangleEdgeSlope(x_start, y_start, x_end, y_end);
+    y_start = g_triangleVertices.y0;
+    x_end = g_triangleVertices.x1;
+    x_start = g_triangleVertices.x0;
+    g_triangleOrdinaryPacket.y0 = y_start;
+    u_start = g_triangleVertices.texture_u0;
+    g_triangleOrdinaryPacket.x0 = x_start;
+    y_end = g_triangleVertices.y1;
+    g_triangleOrdinaryPacket.x1 = x_end;
+    v_start = g_triangleVertices.texture_v0;
+    g_triangleOrdinaryPacket.y1 = y_end;
+    u_end = g_triangleVertices.texture_u1;
+    g_triangleOrdinaryPacket.texture_u0 = u_start;
+    v_end = g_triangleVertices.texture_v1;
+    g_triangleOrdinaryPacket.texture_v0 = v_start;
+    g_triangleOrdinaryPacket.texture_u1 = u_end;
+    g_triangleOrdinaryPacket.texture_v1 = v_end;
+    if (long_slope > short_slope) {
+        output = (volatile GfxTriangleEdgeBufferHeader *)g_spriteWorkspaceBBuffer0;
+        Gfx_BuildRawTriangleEdge(&g_triangleOrdinaryPacket, output);
+        x_start = g_triangleVertices.x0;
+        y_start = g_triangleVertices.y0;
+        x_end = g_triangleVertices.x2;
+        g_triangleOrdinaryPacket.x0 = x_start;
+        y_end = g_triangleVertices.y2;
+        g_triangleOrdinaryPacket.y0 = y_start;
+        u_start = g_triangleVertices.texture_u0;
+        g_triangleOrdinaryPacket.x1 = x_end;
+        v_start = g_triangleVertices.texture_v0;
+        g_triangleOrdinaryPacket.y1 = y_end;
+        u_end = g_triangleVertices.texture_u2;
+        g_triangleOrdinaryPacket.texture_u0 = u_start;
+        v_end = g_triangleVertices.texture_v2;
+        g_triangleOrdinaryPacket.texture_v0 = v_start;
+        g_triangleOrdinaryPacket.texture_u1 = u_end;
+        g_triangleOrdinaryPacket.texture_v1 = v_end;
+        output = (volatile GfxTriangleEdgeBufferHeader *)g_spriteWorkspaceBBuffer1;
+        Gfx_BuildCorrectedTriangleEdge(&g_triangleOrdinaryPacket, output);
+        x_start = g_triangleVertices.x1;
+        y_start = g_triangleVertices.y1;
+        x_end = g_triangleVertices.x2;
+        g_triangleOrdinaryPacket.x0 = x_start;
+        y_end = g_triangleVertices.y2;
+        g_triangleOrdinaryPacket.y0 = y_start;
+        u_start = g_triangleVertices.texture_u1;
+        g_triangleOrdinaryPacket.x1 = x_end;
+        v_start = g_triangleVertices.texture_v1;
+        g_triangleOrdinaryPacket.y1 = y_end;
+        u_end = g_triangleVertices.texture_u2;
+        g_triangleOrdinaryPacket.texture_u0 = u_start;
+        v_end = g_triangleVertices.texture_v2;
+        g_triangleOrdinaryPacket.texture_v0 = v_start;
+        g_triangleOrdinaryPacket.texture_u1 = u_end;
+        g_triangleOrdinaryPacket.texture_v1 = v_end;
+        output = (volatile GfxTriangleEdgeBufferHeader *)g_spriteWorkspaceBBuffer2;
+        Gfx_BuildRawTriangleEdge(&g_triangleOrdinaryPacket, output);
+        output = (volatile GfxTriangleEdgeBufferHeader *)g_spriteWorkspaceBBuffer0;
+        y_start = output->start_y;
+        stride = (unsigned int)g_triangleViewportState.row_stride;
+        g_triangleRasterCursor += (unsigned int)y_start * stride;
+        processed_rows = 0;
+        left_offset = 0;
+        right_offset = 0;
+        output = (volatile GfxTriangleEdgeBufferHeader *)g_spriteWorkspaceBBuffer0;
+        count = output->count;
+        if (count > 0) {
+            do {
+                left_base = (unsigned int)(uintptr_t)g_spriteWorkspaceBBuffer0;
+                right_base = (unsigned int)(uintptr_t)g_spriteWorkspaceBBuffer1;
+                left_record = (volatile GfxTriangleSpanEdgeRecord *)(uintptr_t)(left_base + left_offset + 8u);
+                right_record = (volatile GfxTriangleSpanEdgeRecord *)(uintptr_t)(right_base + right_offset + 8u);
+                texture_u = right_record->texture_u;
+                left_x = left_record->x;
+                integer_u = GFX_EDGE_SAR(texture_u, 8);
+                texture_v = right_record->texture_v;
+                packed_uv = (texture_v & 65535u) + (texture_u << 24);
+                right_x = right_record->x;
+                span_count = (unsigned int)right_x - (unsigned int)left_x - 1u;
+                destination = g_triangleRasterCursor;
+                destination += (unsigned int)left_x + 1u;
+                Gfx_DrawTriangleSpan((unsigned char *)(uintptr_t)destination, (int)span_count,
+                    packed_uv, integer_u, (const GfxTriangleSpanEdgeRecord *)left_record);
+                stride = (unsigned int)g_triangleViewportState.row_stride;
+                output = (volatile GfxTriangleEdgeBufferHeader *)g_spriteWorkspaceBBuffer0;
+                g_triangleRasterCursor += stride;
+                left_offset += 12u;
+                right_offset += 12u;
+                processed_rows++;
+                count = output->count;
+            } while (count > (int)processed_rows);
+        }
+        right_offset = processed_rows * 12u;
+        left_offset = 0;
+        processed_rows = 0;
+        output = (volatile GfxTriangleEdgeBufferHeader *)g_spriteWorkspaceBBuffer2;
+        count = output->count;
+        if (count > 0) {
+            do {
+                left_base = (unsigned int)(uintptr_t)g_spriteWorkspaceBBuffer2;
+                right_base = (unsigned int)(uintptr_t)g_spriteWorkspaceBBuffer1;
+                left_record = (volatile GfxTriangleSpanEdgeRecord *)(uintptr_t)(left_base + left_offset + 8u);
+                right_record = (volatile GfxTriangleSpanEdgeRecord *)(uintptr_t)(right_base + right_offset + 8u);
+                texture_u = right_record->texture_u;
+                left_x = left_record->x;
+                integer_u = GFX_EDGE_SAR(texture_u, 8);
+                texture_v = right_record->texture_v;
+                packed_uv = (texture_v & 65535u) + (texture_u << 24);
+                right_x = right_record->x;
+                span_count = (unsigned int)right_x - (unsigned int)left_x - 1u;
+                destination = g_triangleRasterCursor;
+                destination += (unsigned int)left_x + 1u;
+                Gfx_DrawTriangleSpan((unsigned char *)(uintptr_t)destination, (int)span_count,
+                    packed_uv, integer_u, (const GfxTriangleSpanEdgeRecord *)left_record);
+                stride = (unsigned int)g_triangleViewportState.row_stride;
+                output = (volatile GfxTriangleEdgeBufferHeader *)g_spriteWorkspaceBBuffer2;
+                g_triangleRasterCursor += stride;
+                left_offset += 12u;
+                right_offset += 12u;
+                processed_rows++;
+                count = output->count;
+            } while (count > (int)processed_rows);
+        }
+    } else {
+        output = (volatile GfxTriangleEdgeBufferHeader *)g_spriteWorkspaceBBuffer0;
+        Gfx_BuildCorrectedTriangleEdge(&g_triangleOrdinaryPacket, output);
+        x_start = g_triangleVertices.x0;
+        y_start = g_triangleVertices.y0;
+        x_end = g_triangleVertices.x2;
+        g_triangleOrdinaryPacket.x0 = x_start;
+        y_end = g_triangleVertices.y2;
+        g_triangleOrdinaryPacket.y0 = y_start;
+        u_start = g_triangleVertices.texture_u0;
+        g_triangleOrdinaryPacket.x1 = x_end;
+        v_start = g_triangleVertices.texture_v0;
+        g_triangleOrdinaryPacket.y1 = y_end;
+        u_end = g_triangleVertices.texture_u2;
+        g_triangleOrdinaryPacket.texture_u0 = u_start;
+        v_end = g_triangleVertices.texture_v2;
+        g_triangleOrdinaryPacket.texture_v0 = v_start;
+        g_triangleOrdinaryPacket.texture_u1 = u_end;
+        g_triangleOrdinaryPacket.texture_v1 = v_end;
+        output = (volatile GfxTriangleEdgeBufferHeader *)g_spriteWorkspaceBBuffer1;
+        Gfx_BuildRawTriangleEdge(&g_triangleOrdinaryPacket, output);
+        x_start = g_triangleVertices.x1;
+        y_start = g_triangleVertices.y1;
+        x_end = g_triangleVertices.x2;
+        g_triangleOrdinaryPacket.x0 = x_start;
+        y_end = g_triangleVertices.y2;
+        g_triangleOrdinaryPacket.y0 = y_start;
+        u_start = g_triangleVertices.texture_u1;
+        g_triangleOrdinaryPacket.x1 = x_end;
+        v_start = g_triangleVertices.texture_v1;
+        g_triangleOrdinaryPacket.y1 = y_end;
+        u_end = g_triangleVertices.texture_u2;
+        g_triangleOrdinaryPacket.texture_u0 = u_start;
+        v_end = g_triangleVertices.texture_v2;
+        g_triangleOrdinaryPacket.texture_v0 = v_start;
+        g_triangleOrdinaryPacket.texture_u1 = u_end;
+        g_triangleOrdinaryPacket.texture_v1 = v_end;
+        output = (volatile GfxTriangleEdgeBufferHeader *)g_spriteWorkspaceBBuffer2;
+        Gfx_BuildCorrectedTriangleEdge(&g_triangleOrdinaryPacket, output);
+        output = (volatile GfxTriangleEdgeBufferHeader *)g_spriteWorkspaceBBuffer1;
+        y_start = output->start_y;
+        stride = (unsigned int)g_triangleViewportState.row_stride;
+        g_triangleRasterCursor += (unsigned int)y_start * stride;
+        processed_rows = 0;
+        left_offset = 0;
+        right_offset = 0;
+        output = (volatile GfxTriangleEdgeBufferHeader *)g_spriteWorkspaceBBuffer0;
+        count = output->count;
+        if (count > 0) {
+            do {
+                left_base = (unsigned int)(uintptr_t)g_spriteWorkspaceBBuffer1;
+                right_base = (unsigned int)(uintptr_t)g_spriteWorkspaceBBuffer0;
+                left_record = (volatile GfxTriangleSpanEdgeRecord *)(uintptr_t)(left_base + left_offset + 8u);
+                right_record = (volatile GfxTriangleSpanEdgeRecord *)(uintptr_t)(right_base + right_offset + 8u);
+                texture_u = right_record->texture_u;
+                left_x = left_record->x;
+                integer_u = GFX_EDGE_SAR(texture_u, 8);
+                texture_v = right_record->texture_v;
+                packed_uv = (texture_v & 65535u) + (texture_u << 24);
+                right_x = right_record->x;
+                span_count = (unsigned int)right_x - (unsigned int)left_x - 1u;
+                destination = g_triangleRasterCursor;
+                destination += (unsigned int)left_x + 1u;
+                Gfx_DrawTriangleSpan((unsigned char *)(uintptr_t)destination, (int)span_count,
+                    packed_uv, integer_u, (const GfxTriangleSpanEdgeRecord *)left_record);
+                stride = (unsigned int)g_triangleViewportState.row_stride;
+                output = (volatile GfxTriangleEdgeBufferHeader *)g_spriteWorkspaceBBuffer0;
+                g_triangleRasterCursor += stride;
+                left_offset += 12u;
+                right_offset += 12u;
+                processed_rows++;
+                count = output->count;
+            } while (count > (int)processed_rows);
+        }
+        left_offset = processed_rows * 12u;
+        right_offset = 0;
+        processed_rows = 0;
+        output = (volatile GfxTriangleEdgeBufferHeader *)g_spriteWorkspaceBBuffer2;
+        count = output->count;
+        if (count > 0) {
+            do {
+                left_base = (unsigned int)(uintptr_t)g_spriteWorkspaceBBuffer1;
+                right_base = (unsigned int)(uintptr_t)g_spriteWorkspaceBBuffer2;
+                left_record = (volatile GfxTriangleSpanEdgeRecord *)(uintptr_t)(left_base + left_offset + 8u);
+                right_record = (volatile GfxTriangleSpanEdgeRecord *)(uintptr_t)(right_base + right_offset + 8u);
+                texture_u = right_record->texture_u;
+                left_x = left_record->x;
+                integer_u = GFX_EDGE_SAR(texture_u, 8);
+                texture_v = right_record->texture_v;
+                packed_uv = (texture_v & 65535u) + (texture_u << 24);
+                right_x = right_record->x;
+                span_count = (unsigned int)right_x - (unsigned int)left_x - 1u;
+                destination = g_triangleRasterCursor;
+                destination += (unsigned int)left_x + 1u;
+                Gfx_DrawTriangleSpan((unsigned char *)(uintptr_t)destination, (int)span_count,
+                    packed_uv, integer_u, (const GfxTriangleSpanEdgeRecord *)left_record);
+                stride = (unsigned int)g_triangleViewportState.row_stride;
+                output = (volatile GfxTriangleEdgeBufferHeader *)g_spriteWorkspaceBBuffer2;
+                g_triangleRasterCursor += stride;
+                left_offset += 12u;
+                right_offset += 12u;
+                processed_rows++;
+                count = output->count;
+            } while (count > (int)processed_rows);
+        }
     }
 }
 
-/* @original Gfx_RasterizeClippedTriangle (IGN_WIN.EXE @ 0x0045D170, unknown original source)
- * @fidelity EXACT
- * Assembly exception: native helper registers, flags, stack/slot borrowing
- * and live shared-state/row publication; windows_renderer_triangle_native_matching.md.
+/* @original Gfx_RasterizeClippedTriangle (IGN_WIN.EXE @ 0x0045D170, original source unknown)
+ * Volatile captures preserve the shared read/publication schedule with VC4.2.
  */
-__declspec(naked)
-void Gfx_RasterizeClippedTriangle(const GfxTexturedTrianglePacket *packet)
-{
-    const volatile GfxTexturedTrianglePacket *input;
-    int x_start;
-    int y_start;
-    int x_end;
-    int y_end;
+void Gfx_RasterizeClippedTriangle(const GfxTexturedTrianglePacket *packet) {
+    const volatile GfxTexturedTrianglePacket *input = packet;
+    volatile int x_start;
+    volatile int y_start;
+    volatile int x_end;
+    volatile int y_end;
     volatile int comparison;
     volatile int bound;
-    unsigned int u_start;
-    unsigned int v_start;
-    unsigned int u_end;
-    unsigned int v_end;
-    unsigned int texture_word;
-    unsigned int lookup_word;
-    unsigned int gradient_u;
-    unsigned int gradient_v;
-    int long_slope;
-    int short_slope;
-    volatile GfxTriangleEdgeBufferHeader *output;
-    volatile GfxTriangleSpanEdgeRecord *left_record;
-    volatile GfxTriangleSpanEdgeRecord *right_record;
-    unsigned int left_base;
-    unsigned int right_base;
-    unsigned int left_offset;
-    unsigned int right_offset;
-    unsigned int processed_rows;
-    int count;
-    int left_x;
-    int right_x;
-    unsigned int texture_u;
-    unsigned int texture_v;
-    unsigned int integer_u;
-    unsigned int packed_uv;
-    unsigned int span_count;
-    unsigned int destination;
-    unsigned int stride;
-    int clip_left;
-    __asm {
-        push ebx
-        mov eax, dword ptr [g_triangleViewportState]
-        push esi
-        cmp dword ptr [g_triangleVertices + 20], eax
-        push edi
-        push ebp
-        jl Gfx_RasterizeClippedTriangle_branch_61c
-        mov eax, dword ptr [g_triangleViewportState + 20]
-        cmp dword ptr [g_triangleVertices + 4], eax
-        jg Gfx_RasterizeClippedTriangle_branch_61c
-        mov eax, dword ptr [g_triangleViewportState + 32]
-        cmp dword ptr [g_triangleRasterMinimumX], eax
-        jg Gfx_RasterizeClippedTriangle_branch_61c
-        mov eax, dword ptr [g_triangleViewportState + 28]
-        cmp dword ptr [g_triangleRasterMaximumX], eax
-        jl Gfx_RasterizeClippedTriangle_branch_61c
-        call Gfx_ComputeTriangleGradients
-        mov eax, dword ptr [esp + 14h]
-        mov edx, dword ptr [g_triangleRasterTexture]
-        mov ecx, dword ptr [eax + 38h]
-        mov eax, dword ptr [g_triangleTextureGradients]
-        push ecx
-        push edx
-        push eax
-        mov ecx, dword ptr [g_triangleTextureGradients + 4]
-        push ecx
-        call Gfx_SetTriangleSpanState
-        add esp, 10h
-        mov ecx, dword ptr [g_triangleVertices + 20]
-        mov edx, dword ptr [g_triangleVertices + 16]
-        mov eax, dword ptr [g_triangleVertices + 12]
-        push ecx
-        push edx
-        push eax
-        mov ecx, dword ptr [g_triangleVertices + 8]
-        push ecx
-        call Gfx_ComputeTriangleEdgeSlope
-        add esp, 10h
-        mov esi, eax
-        mov ecx, dword ptr [g_triangleVertices + 12]
-        mov eax, dword ptr [g_triangleVertices + 8]
-        push ecx
-        mov edx, dword ptr [g_triangleVertices + 4]
-        push eax
-        mov ecx, dword ptr [g_triangleVertices]
-        push edx
-        push ecx
-        call Gfx_ComputeTriangleEdgeSlope
-        add esp, 10h
-        mov ecx, dword ptr [g_triangleVertices + 4]
-        mov edx, dword ptr [g_triangleVertices + 8]
-        cmp esi, eax
-        mov eax, dword ptr [g_triangleVertices]
-        mov dword ptr [g_triangleClippedPacket + 4], ecx
-        mov ecx, dword ptr [g_triangleVertices + 24]
-        mov dword ptr [g_triangleClippedPacket], eax
-        mov eax, dword ptr [g_triangleVertices + 12]
-        mov dword ptr [g_triangleClippedPacket + 8], edx
-        mov edx, dword ptr [g_triangleVertices + 28]
-        mov dword ptr [g_triangleClippedPacket + 12], eax
-        mov eax, dword ptr [g_triangleVertices + 32]
-        mov dword ptr [g_triangleClippedPacket + 16], ecx
-        mov ecx, dword ptr [g_triangleVertices + 36]
-        mov dword ptr [g_triangleClippedPacket + 20], edx
-        mov dword ptr [g_triangleClippedPacket + 24], eax
-        mov dword ptr [g_triangleClippedPacket + 28], ecx
-        jle Gfx_RasterizeClippedTriangle_branch_39e
-        mov ebx, dword ptr [g_spriteWorkspaceBBuffer0]
-        mov esi, offset g_triangleClippedPacket
-        push ebx
-        push esi
-        call Gfx_BuildClippedRawTriangleEdge
-        add esp, 8
-        mov eax, dword ptr [g_triangleVertices]
-        mov ecx, dword ptr [g_triangleVertices + 4]
-        mov edx, dword ptr [g_triangleVertices + 16]
-        mov dword ptr [g_triangleClippedPacket], eax
-        mov eax, dword ptr [g_triangleVertices + 20]
-        mov dword ptr [g_triangleClippedPacket + 4], ecx
-        mov ecx, dword ptr [g_triangleVertices + 24]
-        mov dword ptr [g_triangleClippedPacket + 8], edx
-        mov edx, dword ptr [g_triangleVertices + 28]
-        mov dword ptr [g_triangleClippedPacket + 12], eax
-        mov eax, dword ptr [g_triangleVertices + 40]
-        mov dword ptr [g_triangleClippedPacket + 16], ecx
-        mov ecx, dword ptr [g_triangleVertices + 44]
-        mov dword ptr [g_triangleClippedPacket + 20], edx
-        mov dword ptr [g_triangleClippedPacket + 24], eax
-        mov dword ptr [g_triangleClippedPacket + 28], ecx
-        mov ebx, dword ptr [g_spriteWorkspaceBBuffer1]
-        mov esi, offset g_triangleClippedPacket
-        push ebx
-        push esi
-        call Gfx_BuildClippedCorrectedTriangleEdge
-        add esp, 8
-        mov eax, dword ptr [g_triangleVertices + 8]
-        mov ecx, dword ptr [g_triangleVertices + 12]
-        mov edx, dword ptr [g_triangleVertices + 16]
-        mov dword ptr [g_triangleClippedPacket], eax
-        mov eax, dword ptr [g_triangleVertices + 20]
-        mov dword ptr [g_triangleClippedPacket + 4], ecx
-        mov ecx, dword ptr [g_triangleVertices + 32]
-        mov dword ptr [g_triangleClippedPacket + 8], edx
-        mov edx, dword ptr [g_triangleVertices + 36]
-        mov dword ptr [g_triangleClippedPacket + 12], eax
-        mov eax, dword ptr [g_triangleVertices + 40]
-        mov dword ptr [g_triangleClippedPacket + 16], ecx
-        mov ecx, dword ptr [g_triangleVertices + 44]
-        mov dword ptr [g_triangleClippedPacket + 20], edx
-        mov dword ptr [g_triangleClippedPacket + 24], eax
-        mov dword ptr [g_triangleClippedPacket + 28], ecx
-        mov ebx, dword ptr [g_spriteWorkspaceBBuffer2]
-        mov esi, offset g_triangleClippedPacket
-        push ebx
-        push esi
-        call Gfx_BuildClippedRawTriangleEdge
-        add esp, 8
-        mov eax, dword ptr [g_spriteWorkspaceBBuffer0]
-        xor esi, esi
-        mov eax, dword ptr [eax]
-        imul eax, dword ptr [g_triangleViewportState + 24]
-        add dword ptr [g_triangleRasterCursor], eax
-        mov eax, dword ptr [g_spriteWorkspaceBBuffer0]
-        cmp dword ptr [eax + 4], esi
-        jle Gfx_RasterizeClippedTriangle_branch_2cf
-        xor edi, edi
+    volatile unsigned int u_start;
+    volatile unsigned int v_start;
+    volatile unsigned int u_end;
+    volatile unsigned int v_end;
+    volatile unsigned int texture_word;
+    volatile unsigned int lookup_word;
+    volatile unsigned int gradient_u;
+    volatile unsigned int gradient_v;
+    volatile int long_slope;
+    volatile int short_slope;
+    volatile GfxTriangleEdgeBufferHeader *volatile output;
+    volatile GfxTriangleSpanEdgeRecord *volatile left_record;
+    volatile GfxTriangleSpanEdgeRecord *volatile right_record;
+    volatile unsigned int left_base;
+    volatile unsigned int right_base;
+    volatile unsigned int left_offset;
+    volatile unsigned int right_offset;
+    volatile unsigned int processed_rows;
+    volatile int count;
+    volatile int left_x;
+    volatile int right_x;
+    volatile unsigned int texture_u;
+    volatile unsigned int texture_v;
+    volatile unsigned int integer_u;
+    volatile unsigned int packed_uv;
+    volatile unsigned int span_count;
+    volatile unsigned int destination;
+    volatile unsigned int stride;
+    volatile int clip_left;
+    bound = g_triangleViewportState.clip_top_fixed;
+    comparison = g_triangleVertices.y2;
+    if (comparison < bound) {
+        return;
     }
-Gfx_RasterizeClippedTriangle_branch_225:
-    __asm {
-        mov ebp, dword ptr [g_spriteWorkspaceBBuffer0]
-        add ebp, edi
-        mov ecx, dword ptr [ebp + 10h]
-        cmp dword ptr [g_triangleViewportState + 16], ecx
-        jle short Gfx_RasterizeClippedTriangle_branch_277
-        mov edx, dword ptr [g_spriteWorkspaceBBuffer1]
-        add edx, edi
-        mov ecx, dword ptr [edx + 0ch]
-        mov eax, ecx
-        sar eax, 8
-        shl ecx, 18h
-        push eax
-        mov eax, dword ptr [edx + 8]
-        and eax, 0ffffh
-        add eax, ecx
-        push eax
-        mov eax, dword ptr [edx + 10h]
-        sub eax, dword ptr [g_triangleViewportState + 16]
-        push eax
-        mov eax, dword ptr [g_triangleViewportState + 16]
-        add eax, dword ptr [g_triangleRasterCursor]
-        push eax
-        call Gfx_DrawClippedTriangleSpan
-        add esp, 10h
-        jmp short Gfx_RasterizeClippedTriangle_branch_2b2
+    bound = g_triangleViewportState.clip_bottom_fixed;
+    comparison = g_triangleVertices.y0;
+    if (comparison > bound) {
+        return;
     }
-Gfx_RasterizeClippedTriangle_branch_277:
-    __asm {
-        mov ebx, dword ptr [g_spriteWorkspaceBBuffer1]
-        add ebp, 8
-        add ebx, edi
-        push ebp
-        mov edx, dword ptr [ebx + 0ch]
-        mov eax, edx
-        sar eax, 8
-        shl edx, 18h
-        push eax
-        mov eax, dword ptr [ebx + 8]
-        and eax, 0ffffh
-        add eax, edx
-        push eax
-        mov eax, dword ptr [ebx + 10h]
-        sub eax, ecx
-        dec eax
-        push eax
-        mov eax, dword ptr [g_triangleRasterCursor]
-        add eax, ecx
-        inc eax
-        push eax
-        call Gfx_DrawTriangleSpan
-        add esp, 14h
+    bound = g_triangleViewportState.clip_right_fixed;
+    comparison = g_triangleRasterMinimumX;
+    if (comparison > bound) {
+        return;
     }
-Gfx_RasterizeClippedTriangle_branch_2b2:
-    __asm {
-        mov eax, dword ptr [g_triangleViewportState + 24]
-        add edi, 0ch
-        inc esi
-        add dword ptr [g_triangleRasterCursor], eax
-        mov eax, dword ptr [g_spriteWorkspaceBBuffer0]
-        cmp dword ptr [eax + 4], esi
-        jg Gfx_RasterizeClippedTriangle_branch_225
+    bound = g_triangleViewportState.clip_left_fixed;
+    comparison = g_triangleRasterMaximumX;
+    if (comparison < bound) {
+        return;
     }
-Gfx_RasterizeClippedTriangle_branch_2cf:
-    __asm {
-        xor edi, edi
-        mov eax, dword ptr [g_spriteWorkspaceBBuffer2]
-        cmp dword ptr [eax + 4], edi
-        jle Gfx_RasterizeClippedTriangle_branch_61c
-        lea eax, [esi + esi*2]
-        xor esi, esi
-        lea ebx, [eax*4]
-    }
-Gfx_RasterizeClippedTriangle_branch_2eb:
-    __asm {
-        mov edx, dword ptr [g_spriteWorkspaceBBuffer2]
-        add edx, esi
-        mov ecx, dword ptr [edx + 10h]
-        cmp dword ptr [g_triangleViewportState + 16], ecx
-        jle short Gfx_RasterizeClippedTriangle_branch_33d
-        mov edx, dword ptr [g_spriteWorkspaceBBuffer1]
-        add edx, ebx
-        mov ecx, dword ptr [edx + 0ch]
-        mov eax, ecx
-        sar eax, 8
-        shl ecx, 18h
-        push eax
-        mov eax, dword ptr [edx + 8]
-        and eax, 0ffffh
-        add eax, ecx
-        push eax
-        mov eax, dword ptr [edx + 10h]
-        sub eax, dword ptr [g_triangleViewportState + 16]
-        push eax
-        mov eax, dword ptr [g_triangleViewportState + 16]
-        add eax, dword ptr [g_triangleRasterCursor]
-        push eax
-        call Gfx_DrawClippedTriangleSpan
-        add esp, 10h
-        jmp short Gfx_RasterizeClippedTriangle_branch_379
-    }
-Gfx_RasterizeClippedTriangle_branch_33d:
-    __asm {
-        mov ebp, dword ptr [g_spriteWorkspaceBBuffer1]
-        add edx, 8
-        add ebp, ebx
-        push edx
-        mov eax, dword ptr [ebp + 0ch]
-        mov edx, eax
-        sar edx, 8
-        shl eax, 18h
-        push edx
-        mov edx, dword ptr [ebp + 8]
-        and edx, 0ffffh
-        add edx, eax
-        mov eax, dword ptr [ebp + 10h]
-        push edx
-        sub eax, ecx
-        dec eax
-        push eax
-        mov eax, dword ptr [g_triangleRasterCursor]
-        add eax, ecx
-        inc eax
-        push eax
-        call Gfx_DrawTriangleSpan
-        add esp, 14h
-    }
-Gfx_RasterizeClippedTriangle_branch_379:
-    __asm {
-        mov eax, dword ptr [g_triangleViewportState + 24]
-        add ebx, 0ch
-        add dword ptr [g_triangleRasterCursor], eax
-        mov eax, dword ptr [g_spriteWorkspaceBBuffer2]
-        add esi, 0ch
-        inc edi
-        cmp dword ptr [eax + 4], edi
-        jg Gfx_RasterizeClippedTriangle_branch_2eb
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        ret
-    }
-Gfx_RasterizeClippedTriangle_branch_39e:
-    __asm {
-        mov ebx, dword ptr [g_spriteWorkspaceBBuffer0]
-        mov esi, offset g_triangleClippedPacket
-        push ebx
-        push esi
-        call Gfx_BuildClippedCorrectedTriangleEdge
-        add esp, 8
-        mov eax, dword ptr [g_triangleVertices]
-        mov ecx, dword ptr [g_triangleVertices + 4]
-        mov edx, dword ptr [g_triangleVertices + 16]
-        mov dword ptr [g_triangleClippedPacket], eax
-        mov eax, dword ptr [g_triangleVertices + 20]
-        mov dword ptr [g_triangleClippedPacket + 4], ecx
-        mov ecx, dword ptr [g_triangleVertices + 24]
-        mov dword ptr [g_triangleClippedPacket + 8], edx
-        mov edx, dword ptr [g_triangleVertices + 28]
-        mov dword ptr [g_triangleClippedPacket + 12], eax
-        mov eax, dword ptr [g_triangleVertices + 40]
-        mov dword ptr [g_triangleClippedPacket + 16], ecx
-        mov ecx, dword ptr [g_triangleVertices + 44]
-        mov dword ptr [g_triangleClippedPacket + 20], edx
-        mov dword ptr [g_triangleClippedPacket + 24], eax
-        mov dword ptr [g_triangleClippedPacket + 28], ecx
-        mov ebx, dword ptr [g_spriteWorkspaceBBuffer1]
-        mov esi, offset g_triangleClippedPacket
-        push ebx
-        push esi
-        call Gfx_BuildClippedRawTriangleEdge
-        add esp, 8
-        mov eax, dword ptr [g_triangleVertices + 8]
-        mov ecx, dword ptr [g_triangleVertices + 12]
-        mov edx, dword ptr [g_triangleVertices + 16]
-        mov dword ptr [g_triangleClippedPacket], eax
-        mov eax, dword ptr [g_triangleVertices + 20]
-        mov dword ptr [g_triangleClippedPacket + 4], ecx
-        mov ecx, dword ptr [g_triangleVertices + 32]
-        mov dword ptr [g_triangleClippedPacket + 8], edx
-        mov edx, dword ptr [g_triangleVertices + 36]
-        mov dword ptr [g_triangleClippedPacket + 12], eax
-        mov eax, dword ptr [g_triangleVertices + 40]
-        mov dword ptr [g_triangleClippedPacket + 16], ecx
-        mov ecx, dword ptr [g_triangleVertices + 44]
-        mov dword ptr [g_triangleClippedPacket + 20], edx
-        mov dword ptr [g_triangleClippedPacket + 24], eax
-        mov dword ptr [g_triangleClippedPacket + 28], ecx
-        mov ebx, dword ptr [g_spriteWorkspaceBBuffer2]
-        mov esi, offset g_triangleClippedPacket
-        push ebx
-        push esi
-        call Gfx_BuildClippedCorrectedTriangleEdge
-        add esp, 8
-        mov eax, dword ptr [g_spriteWorkspaceBBuffer1]
-        xor esi, esi
-        xor edi, edi
-        mov eax, dword ptr [eax]
-        imul eax, dword ptr [g_triangleViewportState + 24]
-        add dword ptr [g_triangleRasterCursor], eax
-        mov eax, dword ptr [g_spriteWorkspaceBBuffer0]
-        cmp dword ptr [eax + 4], esi
-        jle Gfx_RasterizeClippedTriangle_branch_552
-    }
-Gfx_RasterizeClippedTriangle_branch_4a8:
-    __asm {
-        mov ebp, dword ptr [g_spriteWorkspaceBBuffer1]
-        add ebp, esi
-        mov ecx, dword ptr [ebp + 10h]
-        cmp dword ptr [g_triangleViewportState + 16], ecx
-        jle short Gfx_RasterizeClippedTriangle_branch_4fa
-        mov edx, dword ptr [g_spriteWorkspaceBBuffer0]
-        add edx, esi
-        mov ecx, dword ptr [edx + 0ch]
-        mov eax, ecx
-        sar eax, 8
-        shl ecx, 18h
-        push eax
-        mov eax, dword ptr [edx + 8]
-        and eax, 0ffffh
-        add eax, ecx
-        push eax
-        mov eax, dword ptr [edx + 10h]
-        sub eax, dword ptr [g_triangleViewportState + 16]
-        push eax
-        mov eax, dword ptr [g_triangleViewportState + 16]
-        add eax, dword ptr [g_triangleRasterCursor]
-        push eax
-        call Gfx_DrawClippedTriangleSpan
-        add esp, 10h
-        jmp short Gfx_RasterizeClippedTriangle_branch_535
-    }
-Gfx_RasterizeClippedTriangle_branch_4fa:
-    __asm {
-        mov ebx, dword ptr [g_spriteWorkspaceBBuffer0]
-        add ebp, 8
-        add ebx, esi
-        push ebp
-        mov edx, dword ptr [ebx + 0ch]
-        mov eax, edx
-        sar eax, 8
-        shl edx, 18h
-        push eax
-        mov eax, dword ptr [ebx + 8]
-        and eax, 0ffffh
-        add eax, edx
-        push eax
-        mov eax, dword ptr [ebx + 10h]
-        sub eax, ecx
-        dec eax
-        push eax
-        mov eax, dword ptr [g_triangleRasterCursor]
-        add eax, ecx
-        inc eax
-        push eax
-        call Gfx_DrawTriangleSpan
-        add esp, 14h
-    }
-Gfx_RasterizeClippedTriangle_branch_535:
-    __asm {
-        mov eax, dword ptr [g_triangleViewportState + 24]
-        add esi, 0ch
-        inc edi
-        add dword ptr [g_triangleRasterCursor], eax
-        mov eax, dword ptr [g_spriteWorkspaceBBuffer0]
-        cmp dword ptr [eax + 4], edi
-        jg Gfx_RasterizeClippedTriangle_branch_4a8
-    }
-Gfx_RasterizeClippedTriangle_branch_552:
-    __asm {
-        mov eax, dword ptr [g_spriteWorkspaceBBuffer2]
-        xor esi, esi
-        xor ebx, ebx
-        cmp dword ptr [eax + 4], esi
-        jle Gfx_RasterizeClippedTriangle_branch_61c
-        lea eax, [edi + edi*2]
-        lea edi, [eax*4]
-    }
-Gfx_RasterizeClippedTriangle_branch_56e:
-    __asm {
-        mov edx, dword ptr [g_spriteWorkspaceBBuffer1]
-        add edx, edi
-        mov ecx, dword ptr [edx + 10h]
-        cmp dword ptr [g_triangleViewportState + 16], ecx
-        jle short Gfx_RasterizeClippedTriangle_branch_5c0
-        mov edx, dword ptr [g_spriteWorkspaceBBuffer2]
-        add edx, esi
-        mov ecx, dword ptr [edx + 0ch]
-        mov eax, ecx
-        sar eax, 8
-        shl ecx, 18h
-        push eax
-        mov eax, dword ptr [edx + 8]
-        and eax, 0ffffh
-        add eax, ecx
-        push eax
-        mov eax, dword ptr [edx + 10h]
-        sub eax, dword ptr [g_triangleViewportState + 16]
-        push eax
-        mov eax, dword ptr [g_triangleViewportState + 16]
-        add eax, dword ptr [g_triangleRasterCursor]
-        push eax
-        call Gfx_DrawClippedTriangleSpan
-        add esp, 10h
-        jmp short Gfx_RasterizeClippedTriangle_branch_5fc
-    }
-Gfx_RasterizeClippedTriangle_branch_5c0:
-    __asm {
-        mov ebp, dword ptr [g_spriteWorkspaceBBuffer2]
-        add edx, 8
-        add ebp, esi
-        push edx
-        mov eax, dword ptr [ebp + 0ch]
-        mov edx, eax
-        sar edx, 8
-        shl eax, 18h
-        push edx
-        mov edx, dword ptr [ebp + 8]
-        and edx, 0ffffh
-        add edx, eax
-        mov eax, dword ptr [ebp + 10h]
-        push edx
-        sub eax, ecx
-        dec eax
-        push eax
-        mov eax, dword ptr [g_triangleRasterCursor]
-        add eax, ecx
-        inc eax
-        push eax
-        call Gfx_DrawTriangleSpan
-        add esp, 14h
-    }
-Gfx_RasterizeClippedTriangle_branch_5fc:
-    __asm {
-        mov eax, dword ptr [g_triangleViewportState + 24]
-        add edi, 0ch
-        add dword ptr [g_triangleRasterCursor], eax
-        mov eax, dword ptr [g_spriteWorkspaceBBuffer2]
-        add esi, 0ch
-        inc ebx
-        cmp dword ptr [eax + 4], ebx
-        jg Gfx_RasterizeClippedTriangle_branch_56e
-    }
-Gfx_RasterizeClippedTriangle_branch_61c:
-    __asm {
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        ret
+    Gfx_ComputeTriangleGradients();
+    texture_word = (unsigned int)(uintptr_t)g_triangleRasterTexture;
+    lookup_word = (unsigned int)(uintptr_t)input->lookup;
+    gradient_u = (unsigned int)g_triangleTextureGradients.texture_u;
+    gradient_v = (unsigned int)g_triangleTextureGradients.texture_v;
+    Gfx_SetTriangleSpanState(gradient_v, gradient_u, texture_word, lookup_word);
+    y_end = g_triangleVertices.y2;
+    x_end = g_triangleVertices.x2;
+    y_start = g_triangleVertices.y1;
+    x_start = g_triangleVertices.x1;
+    long_slope = Gfx_ComputeTriangleEdgeSlope(x_start, y_start, x_end, y_end);
+    y_end = g_triangleVertices.y1;
+    x_end = g_triangleVertices.x1;
+    y_start = g_triangleVertices.y0;
+    x_start = g_triangleVertices.x0;
+    short_slope = Gfx_ComputeTriangleEdgeSlope(x_start, y_start, x_end, y_end);
+    y_start = g_triangleVertices.y0;
+    x_end = g_triangleVertices.x1;
+    x_start = g_triangleVertices.x0;
+    g_triangleClippedPacket.y0 = y_start;
+    u_start = g_triangleVertices.texture_u0;
+    g_triangleClippedPacket.x0 = x_start;
+    y_end = g_triangleVertices.y1;
+    g_triangleClippedPacket.x1 = x_end;
+    v_start = g_triangleVertices.texture_v0;
+    g_triangleClippedPacket.y1 = y_end;
+    u_end = g_triangleVertices.texture_u1;
+    g_triangleClippedPacket.texture_u0 = u_start;
+    v_end = g_triangleVertices.texture_v1;
+    g_triangleClippedPacket.texture_v0 = v_start;
+    g_triangleClippedPacket.texture_u1 = u_end;
+    g_triangleClippedPacket.texture_v1 = v_end;
+    if (long_slope > short_slope) {
+        output = (volatile GfxTriangleEdgeBufferHeader *)g_spriteWorkspaceBBuffer0;
+        Gfx_BuildClippedRawTriangleEdge(&g_triangleClippedPacket, output);
+        x_start = g_triangleVertices.x0;
+        y_start = g_triangleVertices.y0;
+        x_end = g_triangleVertices.x2;
+        g_triangleClippedPacket.x0 = x_start;
+        y_end = g_triangleVertices.y2;
+        g_triangleClippedPacket.y0 = y_start;
+        u_start = g_triangleVertices.texture_u0;
+        g_triangleClippedPacket.x1 = x_end;
+        v_start = g_triangleVertices.texture_v0;
+        g_triangleClippedPacket.y1 = y_end;
+        u_end = g_triangleVertices.texture_u2;
+        g_triangleClippedPacket.texture_u0 = u_start;
+        v_end = g_triangleVertices.texture_v2;
+        g_triangleClippedPacket.texture_v0 = v_start;
+        g_triangleClippedPacket.texture_u1 = u_end;
+        g_triangleClippedPacket.texture_v1 = v_end;
+        output = (volatile GfxTriangleEdgeBufferHeader *)g_spriteWorkspaceBBuffer1;
+        Gfx_BuildClippedCorrectedTriangleEdge(&g_triangleClippedPacket, output);
+        x_start = g_triangleVertices.x1;
+        y_start = g_triangleVertices.y1;
+        x_end = g_triangleVertices.x2;
+        g_triangleClippedPacket.x0 = x_start;
+        y_end = g_triangleVertices.y2;
+        g_triangleClippedPacket.y0 = y_start;
+        u_start = g_triangleVertices.texture_u1;
+        g_triangleClippedPacket.x1 = x_end;
+        v_start = g_triangleVertices.texture_v1;
+        g_triangleClippedPacket.y1 = y_end;
+        u_end = g_triangleVertices.texture_u2;
+        g_triangleClippedPacket.texture_u0 = u_start;
+        v_end = g_triangleVertices.texture_v2;
+        g_triangleClippedPacket.texture_v0 = v_start;
+        g_triangleClippedPacket.texture_u1 = u_end;
+        g_triangleClippedPacket.texture_v1 = v_end;
+        output = (volatile GfxTriangleEdgeBufferHeader *)g_spriteWorkspaceBBuffer2;
+        Gfx_BuildClippedRawTriangleEdge(&g_triangleClippedPacket, output);
+        output = (volatile GfxTriangleEdgeBufferHeader *)g_spriteWorkspaceBBuffer0;
+        y_start = output->start_y;
+        stride = (unsigned int)g_triangleViewportState.row_stride;
+        g_triangleRasterCursor += (unsigned int)y_start * stride;
+        processed_rows = 0;
+        left_offset = 0;
+        right_offset = 0;
+        output = (volatile GfxTriangleEdgeBufferHeader *)g_spriteWorkspaceBBuffer0;
+        count = output->count;
+        if (count > 0) {
+            do {
+                left_base = (unsigned int)(uintptr_t)g_spriteWorkspaceBBuffer0;
+                left_record = (volatile GfxTriangleSpanEdgeRecord *)(uintptr_t)(left_base + left_offset + 8u);
+                left_x = left_record->x;
+                clip_left = g_triangleViewportState.clip_left_integer;
+                if (clip_left > left_x) {
+                    right_base = (unsigned int)(uintptr_t)g_spriteWorkspaceBBuffer1;
+                    right_record = (volatile GfxTriangleSpanEdgeRecord *)(uintptr_t)(right_base + right_offset + 8u);
+                    texture_u = right_record->texture_u;
+                    integer_u = GFX_EDGE_SAR(texture_u, 8);
+                    texture_v = right_record->texture_v;
+                    packed_uv = (texture_v & 65535u) + (texture_u << 24);
+                    right_x = right_record->x;
+                    clip_left = g_triangleViewportState.clip_left_integer;
+                    span_count = (unsigned int)right_x - (unsigned int)clip_left;
+                    clip_left = g_triangleViewportState.clip_left_integer;
+                    destination = (unsigned int)clip_left + g_triangleRasterCursor;
+                    Gfx_DrawClippedTriangleSpan((unsigned char *)(uintptr_t)destination, (int)span_count,
+                        packed_uv, integer_u);
+                } else {
+                    right_base = (unsigned int)(uintptr_t)g_spriteWorkspaceBBuffer1;
+                    right_record = (volatile GfxTriangleSpanEdgeRecord *)(uintptr_t)(right_base + right_offset + 8u);
+                    texture_u = right_record->texture_u;
+                    integer_u = GFX_EDGE_SAR(texture_u, 8);
+                    texture_v = right_record->texture_v;
+                    packed_uv = (texture_v & 65535u) + (texture_u << 24);
+                    right_x = right_record->x;
+                    span_count = (unsigned int)right_x - (unsigned int)left_x - 1u;
+                    destination = g_triangleRasterCursor;
+                    destination += (unsigned int)left_x + 1u;
+                    Gfx_DrawTriangleSpan((unsigned char *)(uintptr_t)destination, (int)span_count,
+                    packed_uv, integer_u, (const GfxTriangleSpanEdgeRecord *)left_record);
+                }
+                stride = (unsigned int)g_triangleViewportState.row_stride;
+                left_offset += 12u;
+                right_offset += 12u;
+                processed_rows++;
+                g_triangleRasterCursor += stride;
+                output = (volatile GfxTriangleEdgeBufferHeader *)g_spriteWorkspaceBBuffer0;
+                count = output->count;
+            } while (count > (int)processed_rows);
+        }
+        right_offset = processed_rows * 12u;
+        left_offset = 0;
+        processed_rows = 0;
+        output = (volatile GfxTriangleEdgeBufferHeader *)g_spriteWorkspaceBBuffer2;
+        count = output->count;
+        if (count > 0) {
+            do {
+                left_base = (unsigned int)(uintptr_t)g_spriteWorkspaceBBuffer2;
+                left_record = (volatile GfxTriangleSpanEdgeRecord *)(uintptr_t)(left_base + left_offset + 8u);
+                left_x = left_record->x;
+                clip_left = g_triangleViewportState.clip_left_integer;
+                if (clip_left > left_x) {
+                    right_base = (unsigned int)(uintptr_t)g_spriteWorkspaceBBuffer1;
+                    right_record = (volatile GfxTriangleSpanEdgeRecord *)(uintptr_t)(right_base + right_offset + 8u);
+                    texture_u = right_record->texture_u;
+                    integer_u = GFX_EDGE_SAR(texture_u, 8);
+                    texture_v = right_record->texture_v;
+                    packed_uv = (texture_v & 65535u) + (texture_u << 24);
+                    right_x = right_record->x;
+                    clip_left = g_triangleViewportState.clip_left_integer;
+                    span_count = (unsigned int)right_x - (unsigned int)clip_left;
+                    clip_left = g_triangleViewportState.clip_left_integer;
+                    destination = (unsigned int)clip_left + g_triangleRasterCursor;
+                    Gfx_DrawClippedTriangleSpan((unsigned char *)(uintptr_t)destination, (int)span_count,
+                        packed_uv, integer_u);
+                } else {
+                    right_base = (unsigned int)(uintptr_t)g_spriteWorkspaceBBuffer1;
+                    right_record = (volatile GfxTriangleSpanEdgeRecord *)(uintptr_t)(right_base + right_offset + 8u);
+                    texture_u = right_record->texture_u;
+                    integer_u = GFX_EDGE_SAR(texture_u, 8);
+                    texture_v = right_record->texture_v;
+                    packed_uv = (texture_v & 65535u) + (texture_u << 24);
+                    right_x = right_record->x;
+                    span_count = (unsigned int)right_x - (unsigned int)left_x - 1u;
+                    destination = g_triangleRasterCursor;
+                    destination += (unsigned int)left_x + 1u;
+                    Gfx_DrawTriangleSpan((unsigned char *)(uintptr_t)destination, (int)span_count,
+                    packed_uv, integer_u, (const GfxTriangleSpanEdgeRecord *)left_record);
+                }
+                stride = (unsigned int)g_triangleViewportState.row_stride;
+                left_offset += 12u;
+                right_offset += 12u;
+                processed_rows++;
+                g_triangleRasterCursor += stride;
+                output = (volatile GfxTriangleEdgeBufferHeader *)g_spriteWorkspaceBBuffer2;
+                count = output->count;
+            } while (count > (int)processed_rows);
+        }
+    } else {
+        output = (volatile GfxTriangleEdgeBufferHeader *)g_spriteWorkspaceBBuffer0;
+        Gfx_BuildClippedCorrectedTriangleEdge(&g_triangleClippedPacket, output);
+        x_start = g_triangleVertices.x0;
+        y_start = g_triangleVertices.y0;
+        x_end = g_triangleVertices.x2;
+        g_triangleClippedPacket.x0 = x_start;
+        y_end = g_triangleVertices.y2;
+        g_triangleClippedPacket.y0 = y_start;
+        u_start = g_triangleVertices.texture_u0;
+        g_triangleClippedPacket.x1 = x_end;
+        v_start = g_triangleVertices.texture_v0;
+        g_triangleClippedPacket.y1 = y_end;
+        u_end = g_triangleVertices.texture_u2;
+        g_triangleClippedPacket.texture_u0 = u_start;
+        v_end = g_triangleVertices.texture_v2;
+        g_triangleClippedPacket.texture_v0 = v_start;
+        g_triangleClippedPacket.texture_u1 = u_end;
+        g_triangleClippedPacket.texture_v1 = v_end;
+        output = (volatile GfxTriangleEdgeBufferHeader *)g_spriteWorkspaceBBuffer1;
+        Gfx_BuildClippedRawTriangleEdge(&g_triangleClippedPacket, output);
+        x_start = g_triangleVertices.x1;
+        y_start = g_triangleVertices.y1;
+        x_end = g_triangleVertices.x2;
+        g_triangleClippedPacket.x0 = x_start;
+        y_end = g_triangleVertices.y2;
+        g_triangleClippedPacket.y0 = y_start;
+        u_start = g_triangleVertices.texture_u1;
+        g_triangleClippedPacket.x1 = x_end;
+        v_start = g_triangleVertices.texture_v1;
+        g_triangleClippedPacket.y1 = y_end;
+        u_end = g_triangleVertices.texture_u2;
+        g_triangleClippedPacket.texture_u0 = u_start;
+        v_end = g_triangleVertices.texture_v2;
+        g_triangleClippedPacket.texture_v0 = v_start;
+        g_triangleClippedPacket.texture_u1 = u_end;
+        g_triangleClippedPacket.texture_v1 = v_end;
+        output = (volatile GfxTriangleEdgeBufferHeader *)g_spriteWorkspaceBBuffer2;
+        Gfx_BuildClippedCorrectedTriangleEdge(&g_triangleClippedPacket, output);
+        output = (volatile GfxTriangleEdgeBufferHeader *)g_spriteWorkspaceBBuffer1;
+        y_start = output->start_y;
+        stride = (unsigned int)g_triangleViewportState.row_stride;
+        g_triangleRasterCursor += (unsigned int)y_start * stride;
+        processed_rows = 0;
+        left_offset = 0;
+        right_offset = 0;
+        output = (volatile GfxTriangleEdgeBufferHeader *)g_spriteWorkspaceBBuffer0;
+        count = output->count;
+        if (count > 0) {
+            do {
+                left_base = (unsigned int)(uintptr_t)g_spriteWorkspaceBBuffer1;
+                left_record = (volatile GfxTriangleSpanEdgeRecord *)(uintptr_t)(left_base + left_offset + 8u);
+                left_x = left_record->x;
+                clip_left = g_triangleViewportState.clip_left_integer;
+                if (clip_left > left_x) {
+                    right_base = (unsigned int)(uintptr_t)g_spriteWorkspaceBBuffer0;
+                    right_record = (volatile GfxTriangleSpanEdgeRecord *)(uintptr_t)(right_base + right_offset + 8u);
+                    texture_u = right_record->texture_u;
+                    integer_u = GFX_EDGE_SAR(texture_u, 8);
+                    texture_v = right_record->texture_v;
+                    packed_uv = (texture_v & 65535u) + (texture_u << 24);
+                    right_x = right_record->x;
+                    clip_left = g_triangleViewportState.clip_left_integer;
+                    span_count = (unsigned int)right_x - (unsigned int)clip_left;
+                    clip_left = g_triangleViewportState.clip_left_integer;
+                    destination = (unsigned int)clip_left + g_triangleRasterCursor;
+                    Gfx_DrawClippedTriangleSpan((unsigned char *)(uintptr_t)destination, (int)span_count,
+                        packed_uv, integer_u);
+                } else {
+                    right_base = (unsigned int)(uintptr_t)g_spriteWorkspaceBBuffer0;
+                    right_record = (volatile GfxTriangleSpanEdgeRecord *)(uintptr_t)(right_base + right_offset + 8u);
+                    texture_u = right_record->texture_u;
+                    integer_u = GFX_EDGE_SAR(texture_u, 8);
+                    texture_v = right_record->texture_v;
+                    packed_uv = (texture_v & 65535u) + (texture_u << 24);
+                    right_x = right_record->x;
+                    span_count = (unsigned int)right_x - (unsigned int)left_x - 1u;
+                    destination = g_triangleRasterCursor;
+                    destination += (unsigned int)left_x + 1u;
+                    Gfx_DrawTriangleSpan((unsigned char *)(uintptr_t)destination, (int)span_count,
+                    packed_uv, integer_u, (const GfxTriangleSpanEdgeRecord *)left_record);
+                }
+                stride = (unsigned int)g_triangleViewportState.row_stride;
+                left_offset += 12u;
+                right_offset += 12u;
+                processed_rows++;
+                g_triangleRasterCursor += stride;
+                output = (volatile GfxTriangleEdgeBufferHeader *)g_spriteWorkspaceBBuffer0;
+                count = output->count;
+            } while (count > (int)processed_rows);
+        }
+        left_offset = processed_rows * 12u;
+        right_offset = 0;
+        processed_rows = 0;
+        output = (volatile GfxTriangleEdgeBufferHeader *)g_spriteWorkspaceBBuffer2;
+        count = output->count;
+        if (count > 0) {
+            do {
+                left_base = (unsigned int)(uintptr_t)g_spriteWorkspaceBBuffer1;
+                left_record = (volatile GfxTriangleSpanEdgeRecord *)(uintptr_t)(left_base + left_offset + 8u);
+                left_x = left_record->x;
+                clip_left = g_triangleViewportState.clip_left_integer;
+                if (clip_left > left_x) {
+                    right_base = (unsigned int)(uintptr_t)g_spriteWorkspaceBBuffer2;
+                    right_record = (volatile GfxTriangleSpanEdgeRecord *)(uintptr_t)(right_base + right_offset + 8u);
+                    texture_u = right_record->texture_u;
+                    integer_u = GFX_EDGE_SAR(texture_u, 8);
+                    texture_v = right_record->texture_v;
+                    packed_uv = (texture_v & 65535u) + (texture_u << 24);
+                    right_x = right_record->x;
+                    clip_left = g_triangleViewportState.clip_left_integer;
+                    span_count = (unsigned int)right_x - (unsigned int)clip_left;
+                    clip_left = g_triangleViewportState.clip_left_integer;
+                    destination = (unsigned int)clip_left + g_triangleRasterCursor;
+                    Gfx_DrawClippedTriangleSpan((unsigned char *)(uintptr_t)destination, (int)span_count,
+                        packed_uv, integer_u);
+                } else {
+                    right_base = (unsigned int)(uintptr_t)g_spriteWorkspaceBBuffer2;
+                    right_record = (volatile GfxTriangleSpanEdgeRecord *)(uintptr_t)(right_base + right_offset + 8u);
+                    texture_u = right_record->texture_u;
+                    integer_u = GFX_EDGE_SAR(texture_u, 8);
+                    texture_v = right_record->texture_v;
+                    packed_uv = (texture_v & 65535u) + (texture_u << 24);
+                    right_x = right_record->x;
+                    span_count = (unsigned int)right_x - (unsigned int)left_x - 1u;
+                    destination = g_triangleRasterCursor;
+                    destination += (unsigned int)left_x + 1u;
+                    Gfx_DrawTriangleSpan((unsigned char *)(uintptr_t)destination, (int)span_count,
+                    packed_uv, integer_u, (const GfxTriangleSpanEdgeRecord *)left_record);
+                }
+                stride = (unsigned int)g_triangleViewportState.row_stride;
+                left_offset += 12u;
+                g_triangleRasterCursor += stride;
+                output = (volatile GfxTriangleEdgeBufferHeader *)g_spriteWorkspaceBBuffer2;
+                right_offset += 12u;
+                processed_rows++;
+                count = output->count;
+            } while (count > (int)processed_rows);
+        }
     }
 }
 
@@ -2643,1106 +2312,779 @@ extern volatile int g_triangleWorkspaceARasterMinimumX;
 extern volatile int g_triangleWorkspaceARasterMaximumX;
 extern volatile GfxTriangleEdgePacket g_triangleWorkspaceAClippedPacket;
 
-/* @original Gfx_RasterizeWorkspaceATriangle (IGN_WIN.EXE @ 0x0045D8A0, unknown original source)
- * @fidelity EXACT
- * Assembly exception: native helper registers, flags, stack/slot borrowing
- * and live shared-state/row publication; windows_renderer_triangle_native_matching.md.
+/* @original Gfx_RasterizeWorkspaceATriangle (IGN_WIN.EXE @ 0x0045D8A0, original source unknown)
+ * Volatile captures preserve the shared read/publication schedule with VC4.2.
  */
-__declspec(naked)
-void Gfx_RasterizeWorkspaceATriangle(const GfxTexturedTrianglePacket *packet)
-{
-    const volatile GfxTexturedTrianglePacket *input;
-    int x_start;
-    int y_start;
-    int x_end;
-    int y_end;
+void Gfx_RasterizeWorkspaceATriangle(const GfxTexturedTrianglePacket *packet) {
+    const volatile GfxTexturedTrianglePacket *input = packet;
+    volatile int x_start;
+    volatile int y_start;
+    volatile int x_end;
+    volatile int y_end;
     volatile int comparison;
     volatile int bound;
-    unsigned int u_start;
-    unsigned int v_start;
-    unsigned int u_end;
-    unsigned int v_end;
-    unsigned int texture_word;
-    unsigned int gradient_u;
-    unsigned int gradient_v;
-    int long_slope;
-    int short_slope;
-    volatile GfxTriangleEdgeBufferHeader *output;
-    volatile GfxTriangleSpanEdgeRecord *left_record;
-    volatile GfxTriangleSpanEdgeRecord *right_record;
-    unsigned int left_base;
-    unsigned int right_base;
-    unsigned int left_offset;
-    unsigned int right_offset;
-    unsigned int processed_rows;
-    int count;
-    int left_x;
-    int right_x;
-    unsigned int texture_u;
-    unsigned int texture_v;
-    unsigned int integer_u;
-    unsigned int packed_uv;
-    unsigned int span_count;
-    unsigned int destination;
-    unsigned int stride;
-    unsigned int frame_word;
-    __asm {
-        mov ecx, dword ptr [esp + 4]
-        push ebx
-        push esi
-        push edi
-        push ebp
-        mov eax, dword ptr [ecx + 4]
-        mov dword ptr [g_triangleVertices], eax
-        mov edx, dword ptr [ecx + 8]
-        mov dword ptr [g_triangleVertices + 4], edx
-        mov ebx, dword ptr [ecx + 0ch]
-        mov dword ptr [g_triangleVertices + 8], ebx
-        mov eax, dword ptr [ecx + 10h]
-        mov dword ptr [g_triangleVertices + 12], eax
-        mov edx, dword ptr [ecx + 14h]
-        mov dword ptr [g_triangleVertices + 16], edx
-        mov ebx, dword ptr [ecx + 18h]
-        mov dword ptr [g_triangleVertices + 20], ebx
-        mov eax, dword ptr [ecx + 1ch]
-        mov dword ptr [g_triangleVertices + 24], eax
-        mov edx, dword ptr [ecx + 20h]
-        mov dword ptr [g_triangleVertices + 28], edx
-        mov ebx, dword ptr [ecx + 24h]
-        mov dword ptr [g_triangleVertices + 32], ebx
-        mov eax, dword ptr [ecx + 28h]
-        mov dword ptr [g_triangleVertices + 36], eax
-        mov edx, dword ptr [ecx + 2ch]
-        mov dword ptr [g_triangleVertices + 40], edx
-        mov edx, dword ptr [g_triangleViewportFramebuffer]
-        mov ebx, dword ptr [ecx + 30h]
-        mov dword ptr [g_triangleVertices + 44], ebx
-        mov ebx, dword ptr [g_triangleVertices]
-        mov eax, dword ptr [ecx + 34h]
-        cmp dword ptr [g_triangleVertices + 8], ebx
-        mov dword ptr [g_triangleWorkspaceARasterTexture], eax
-        mov dword ptr [g_triangleWorkspaceARasterCursor], edx
-        jge short Gfx_RasterizeWorkspaceATriangle_branch_a0
-        mov edx, dword ptr [g_triangleVertices + 8]
-        mov dword ptr [g_triangleWorkspaceARasterMaximumX], ebx
-        jmp short Gfx_RasterizeWorkspaceATriangle_branch_b0
+    volatile unsigned int u_start;
+    volatile unsigned int v_start;
+    volatile unsigned int u_end;
+    volatile unsigned int v_end;
+    volatile unsigned int texture_word;
+    volatile unsigned int gradient_u;
+    volatile unsigned int gradient_v;
+    volatile int long_slope;
+    volatile int short_slope;
+    volatile GfxTriangleEdgeBufferHeader *volatile output;
+    volatile GfxTriangleSpanEdgeRecord *volatile left_record;
+    volatile GfxTriangleSpanEdgeRecord *volatile right_record;
+    volatile unsigned int left_base;
+    volatile unsigned int right_base;
+    volatile unsigned int left_offset;
+    volatile unsigned int right_offset;
+    volatile unsigned int processed_rows;
+    volatile int count;
+    volatile int left_x;
+    volatile int right_x;
+    volatile unsigned int texture_u;
+    volatile unsigned int texture_v;
+    volatile unsigned int integer_u;
+    volatile unsigned int packed_uv;
+    volatile unsigned int span_count;
+    volatile unsigned int destination;
+    volatile unsigned int stride;
+    volatile unsigned int frame_word;
+    g_triangleVertices.x0 = input->x0;
+    g_triangleVertices.y0 = input->y0;
+    g_triangleVertices.x1 = input->x1;
+    g_triangleVertices.y1 = input->y1;
+    g_triangleVertices.x2 = input->x2;
+    g_triangleVertices.y2 = input->y2;
+    g_triangleVertices.texture_u0 = input->texture_u0;
+    g_triangleVertices.texture_v0 = input->texture_v0;
+    g_triangleVertices.texture_u1 = input->texture_u1;
+    g_triangleVertices.texture_v1 = input->texture_v1;
+    g_triangleVertices.texture_u2 = input->texture_u2;
+    frame_word = (unsigned int)(uintptr_t)g_triangleViewportFramebuffer;
+    g_triangleVertices.texture_v2 = input->texture_v2;
+    comparison = g_triangleVertices.x0;
+    texture_word = (unsigned int)(uintptr_t)input->texture;
+    x_end = g_triangleVertices.x1;
+    g_triangleWorkspaceARasterTexture = (const unsigned char *)(uintptr_t)texture_word;
+    g_triangleWorkspaceARasterCursor = frame_word;
+    if (comparison > x_end) {
+        x_end = g_triangleVertices.x1;
+        g_triangleWorkspaceARasterMaximumX = comparison;
+        x_start = x_end;
+    } else {
+        x_end = g_triangleVertices.x1;
+        x_start = g_triangleVertices.x0;
+        g_triangleWorkspaceARasterMaximumX = x_end;
     }
-Gfx_RasterizeWorkspaceATriangle_branch_a0:
-    __asm {
-        mov eax, dword ptr [g_triangleVertices + 8]
-        mov edx, dword ptr [g_triangleVertices]
-        mov dword ptr [g_triangleWorkspaceARasterMaximumX], eax
+    bound = g_triangleWorkspaceARasterMaximumX;
+    g_triangleWorkspaceARasterMinimumX = x_start;
+    comparison = g_triangleVertices.x2;
+    x_end = g_triangleVertices.x2;
+    if (comparison > bound) {
+        g_triangleWorkspaceARasterMaximumX = x_end;
+    } else {
+        comparison = g_triangleWorkspaceARasterMinimumX;
+        if (comparison > x_end) {
+            g_triangleWorkspaceARasterMinimumX = x_end;
+        }
     }
-Gfx_RasterizeWorkspaceATriangle_branch_b0:
-    __asm {
-        mov eax, dword ptr [g_triangleWorkspaceARasterMaximumX]
-        mov dword ptr [g_triangleWorkspaceARasterMinimumX], edx
-        cmp dword ptr [g_triangleVertices + 16], eax
-        mov eax, dword ptr [g_triangleVertices + 16]
-        jle short Gfx_RasterizeWorkspaceATriangle_branch_cf
-        mov dword ptr [g_triangleWorkspaceARasterMaximumX], eax
-        jmp short Gfx_RasterizeWorkspaceATriangle_branch_dc
+    y_end = g_triangleVertices.y2;
+    comparison = g_triangleVertices.y0;
+    if (comparison > y_end) {
+        y_start = g_triangleVertices.y0;
+        v_end = g_triangleVertices.texture_v2;
+        x_end = g_triangleVertices.x2;
+        g_triangleVertices.y2 = y_start;
+        x_start = g_triangleVertices.x0;
+        g_triangleVertices.y0 = y_end;
+        v_start = g_triangleVertices.texture_v0;
+        g_triangleVertices.x2 = x_start;
+        g_triangleVertices.texture_v2 = v_start;
+        g_triangleVertices.texture_v0 = v_end;
+        u_end = g_triangleVertices.texture_u2;
+        u_start = g_triangleVertices.texture_u0;
+        g_triangleVertices.x0 = x_end;
+        g_triangleVertices.texture_u2 = u_start;
+        g_triangleVertices.texture_u0 = u_end;
     }
-Gfx_RasterizeWorkspaceATriangle_branch_cf:
-    __asm {
-        cmp dword ptr [g_triangleWorkspaceARasterMinimumX], eax
-        jle short Gfx_RasterizeWorkspaceATriangle_branch_dc
-        mov dword ptr [g_triangleWorkspaceARasterMinimumX], eax
+    y_end = g_triangleVertices.y1;
+    comparison = g_triangleVertices.y0;
+    if (comparison > y_end) {
+        y_start = g_triangleVertices.y0;
+        v_end = g_triangleVertices.texture_v1;
+        x_end = g_triangleVertices.x1;
+        g_triangleVertices.y1 = y_start;
+        x_start = g_triangleVertices.x0;
+        g_triangleVertices.y0 = y_end;
+        v_start = g_triangleVertices.texture_v0;
+        g_triangleVertices.x1 = x_start;
+        g_triangleVertices.texture_v1 = v_start;
+        g_triangleVertices.texture_v0 = v_end;
+        u_end = g_triangleVertices.texture_u1;
+        u_start = g_triangleVertices.texture_u0;
+        g_triangleVertices.x0 = x_end;
+        g_triangleVertices.texture_u1 = u_start;
+        g_triangleVertices.texture_u0 = u_end;
+    } else {
+        y_end = g_triangleVertices.y1;
+        comparison = g_triangleVertices.y2;
+        if (comparison < y_end) {
+            y_start = g_triangleVertices.y2;
+            v_end = g_triangleVertices.texture_v1;
+            x_end = g_triangleVertices.x1;
+            g_triangleVertices.y1 = y_start;
+            x_start = g_triangleVertices.x2;
+            g_triangleVertices.y2 = y_end;
+            v_start = g_triangleVertices.texture_v2;
+            g_triangleVertices.x1 = x_start;
+            g_triangleVertices.texture_v1 = v_start;
+            g_triangleVertices.texture_v2 = v_end;
+            u_end = g_triangleVertices.texture_u1;
+            u_start = g_triangleVertices.texture_u2;
+            g_triangleVertices.x2 = x_end;
+            g_triangleVertices.texture_u1 = u_start;
+            g_triangleVertices.texture_u2 = u_end;
+        }
     }
-Gfx_RasterizeWorkspaceATriangle_branch_dc:
-    __asm {
-        mov eax, dword ptr [g_triangleVertices + 20]
-        cmp dword ptr [g_triangleVertices + 4], eax
-        jle short Gfx_RasterizeWorkspaceATriangle_branch_13e
-        mov edx, dword ptr [g_triangleVertices + 4]
-        mov ebx, dword ptr [g_triangleVertices + 44]
-        mov ebp, dword ptr [g_triangleVertices + 16]
-        mov dword ptr [g_triangleVertices + 20], edx
-        mov edx, dword ptr [g_triangleVertices]
-        mov dword ptr [g_triangleVertices + 4], eax
-        mov eax, dword ptr [g_triangleVertices + 28]
-        mov dword ptr [g_triangleVertices + 16], edx
-        mov dword ptr [g_triangleVertices + 44], eax
-        mov dword ptr [g_triangleVertices + 28], ebx
-        mov eax, dword ptr [g_triangleVertices + 40]
-        mov ebx, dword ptr [g_triangleVertices + 24]
-        mov dword ptr [g_triangleVertices], ebp
-        mov dword ptr [g_triangleVertices + 40], ebx
-        mov dword ptr [g_triangleVertices + 24], eax
+    bound = g_triangleViewportState.clip_top_fixed;
+    comparison = g_triangleVertices.y0;
+    if (comparison < bound) {
+        Gfx_RasterizeWorkspaceAClippedTriangle(packet);
+        return;
     }
-Gfx_RasterizeWorkspaceATriangle_branch_13e:
-    __asm {
-        mov eax, dword ptr [g_triangleVertices + 12]
-        cmp dword ptr [g_triangleVertices + 4], eax
-        jle short Gfx_RasterizeWorkspaceATriangle_branch_1a2
-        mov edx, dword ptr [g_triangleVertices + 4]
-        mov ebx, dword ptr [g_triangleVertices + 36]
-        mov ebp, dword ptr [g_triangleVertices + 8]
-        mov dword ptr [g_triangleVertices + 12], edx
-        mov edx, dword ptr [g_triangleVertices]
-        mov dword ptr [g_triangleVertices + 4], eax
-        mov eax, dword ptr [g_triangleVertices + 28]
-        mov dword ptr [g_triangleVertices + 8], edx
-        mov dword ptr [g_triangleVertices + 36], eax
-        mov dword ptr [g_triangleVertices + 28], ebx
-        mov eax, dword ptr [g_triangleVertices + 32]
-        mov ebx, dword ptr [g_triangleVertices + 24]
-        mov dword ptr [g_triangleVertices], ebp
-        mov dword ptr [g_triangleVertices + 32], ebx
-        mov dword ptr [g_triangleVertices + 24], eax
-        jmp short Gfx_RasterizeWorkspaceATriangle_branch_204
+    bound = g_triangleViewportState.clip_bottom_fixed;
+    comparison = g_triangleVertices.y2;
+    if (comparison > bound) {
+        Gfx_RasterizeWorkspaceAClippedTriangle(packet);
+        return;
     }
-Gfx_RasterizeWorkspaceATriangle_branch_1a2:
-    __asm {
-        mov eax, dword ptr [g_triangleVertices + 12]
-        cmp dword ptr [g_triangleVertices + 20], eax
-        jge short Gfx_RasterizeWorkspaceATriangle_branch_204
-        mov edx, dword ptr [g_triangleVertices + 20]
-        mov ebx, dword ptr [g_triangleVertices + 36]
-        mov ebp, dword ptr [g_triangleVertices + 8]
-        mov dword ptr [g_triangleVertices + 12], edx
-        mov edx, dword ptr [g_triangleVertices + 16]
-        mov dword ptr [g_triangleVertices + 20], eax
-        mov eax, dword ptr [g_triangleVertices + 44]
-        mov dword ptr [g_triangleVertices + 8], edx
-        mov dword ptr [g_triangleVertices + 36], eax
-        mov dword ptr [g_triangleVertices + 44], ebx
-        mov eax, dword ptr [g_triangleVertices + 32]
-        mov ebx, dword ptr [g_triangleVertices + 40]
-        mov dword ptr [g_triangleVertices + 16], ebp
-        mov dword ptr [g_triangleVertices + 32], ebx
-        mov dword ptr [g_triangleVertices + 40], eax
+    bound = g_triangleViewportState.clip_right_fixed;
+    comparison = g_triangleWorkspaceARasterMaximumX;
+    if (comparison > bound) {
+        Gfx_RasterizeWorkspaceAClippedTriangle(packet);
+        return;
     }
-Gfx_RasterizeWorkspaceATriangle_branch_204:
-    __asm {
-        mov eax, dword ptr [g_triangleViewportState]
-        cmp dword ptr [g_triangleVertices + 4], eax
-        jge short Gfx_RasterizeWorkspaceATriangle_branch_21f
-        push ecx
-        call Gfx_RasterizeWorkspaceAClippedTriangle
-        add esp, 4
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        ret
+    comparison = g_triangleWorkspaceARasterMinimumX;
+    bound = g_triangleViewportState.clip_left_fixed;
+    if (comparison < bound) {
+        Gfx_RasterizeWorkspaceAClippedTriangle(packet);
+        return;
     }
-Gfx_RasterizeWorkspaceATriangle_branch_21f:
-    __asm {
-        mov eax, dword ptr [g_triangleViewportState + 20]
-        cmp dword ptr [g_triangleVertices + 20], eax
-        jle short Gfx_RasterizeWorkspaceATriangle_branch_23a
-        push ecx
-        call Gfx_RasterizeWorkspaceAClippedTriangle
-        add esp, 4
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        ret
-    }
-Gfx_RasterizeWorkspaceATriangle_branch_23a:
-    __asm {
-        mov eax, dword ptr [g_triangleViewportState + 32]
-        cmp dword ptr [g_triangleWorkspaceARasterMaximumX], eax
-        jle short Gfx_RasterizeWorkspaceATriangle_branch_255
-        push ecx
-        call Gfx_RasterizeWorkspaceAClippedTriangle
-        add esp, 4
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        ret
-    }
-Gfx_RasterizeWorkspaceATriangle_branch_255:
-    __asm {
-        mov eax, dword ptr [g_triangleWorkspaceARasterMinimumX]
-        cmp dword ptr [g_triangleViewportState + 28], eax
-        jle short Gfx_RasterizeWorkspaceATriangle_branch_270
-        push ecx
-        call Gfx_RasterizeWorkspaceAClippedTriangle
-        add esp, 4
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        ret
-    }
-Gfx_RasterizeWorkspaceATriangle_branch_270:
-    __asm {
-        call Gfx_ComputeTriangleGradients
-        mov eax, dword ptr [g_triangleWorkspaceARasterTexture]
-        mov ecx, dword ptr [g_triangleTextureGradients]
-        push eax
-        mov edx, dword ptr [g_triangleTextureGradients + 4]
-        push ecx
-        push edx
-        call Gfx_SetWorkspaceATriangleSpanState
-        add esp, 0ch
-        mov ecx, dword ptr [g_triangleVertices + 20]
-        mov edx, dword ptr [g_triangleVertices + 16]
-        mov eax, dword ptr [g_triangleVertices + 4]
-        push ecx
-        push edx
-        push eax
-        mov ecx, dword ptr [g_triangleVertices]
-        push ecx
-        call Gfx_ComputeWorkspaceATriangleSlope
-        add esp, 10h
-        mov esi, eax
-        mov ecx, dword ptr [g_triangleVertices + 12]
-        mov eax, dword ptr [g_triangleVertices + 8]
-        push ecx
-        mov edx, dword ptr [g_triangleVertices + 4]
-        push eax
-        mov ecx, dword ptr [g_triangleVertices]
-        push edx
-        push ecx
-        call Gfx_ComputeWorkspaceATriangleSlope
-        add esp, 10h
-        mov ecx, dword ptr [g_triangleVertices + 4]
-        mov edx, dword ptr [g_triangleVertices + 8]
-        cmp esi, eax
-        mov eax, dword ptr [g_triangleVertices]
-        mov dword ptr [g_triangleWorkspaceAOrdinaryPacket + 4], ecx
-        mov ecx, dword ptr [g_triangleVertices + 24]
-        mov dword ptr [g_triangleWorkspaceAOrdinaryPacket], eax
-        mov eax, dword ptr [g_triangleVertices + 12]
-        mov dword ptr [g_triangleWorkspaceAOrdinaryPacket + 8], edx
-        mov edx, dword ptr [g_triangleVertices + 28]
-        mov dword ptr [g_triangleWorkspaceAOrdinaryPacket + 12], eax
-        mov eax, dword ptr [g_triangleVertices + 32]
-        mov dword ptr [g_triangleWorkspaceAOrdinaryPacket + 16], ecx
-        mov ecx, dword ptr [g_triangleVertices + 36]
-        mov dword ptr [g_triangleWorkspaceAOrdinaryPacket + 20], edx
-        mov dword ptr [g_triangleWorkspaceAOrdinaryPacket + 24], eax
-        mov dword ptr [g_triangleWorkspaceAOrdinaryPacket + 28], ecx
-        jle Gfx_RasterizeWorkspaceATriangle_branch_526
-        mov ebx, dword ptr [g_spriteWorkspaceABuffer0]
-        mov esi, offset g_triangleWorkspaceAOrdinaryPacket
-        push ebx
-        push esi
-        call Gfx_BuildRawTriangleEdge
-        add esp, 8
-        mov eax, dword ptr [g_triangleVertices]
-        mov ecx, dword ptr [g_triangleVertices + 4]
-        mov edx, dword ptr [g_triangleVertices + 16]
-        mov dword ptr [g_triangleWorkspaceAOrdinaryPacket], eax
-        mov eax, dword ptr [g_triangleVertices + 20]
-        mov dword ptr [g_triangleWorkspaceAOrdinaryPacket + 4], ecx
-        mov ecx, dword ptr [g_triangleVertices + 24]
-        mov dword ptr [g_triangleWorkspaceAOrdinaryPacket + 8], edx
-        mov edx, dword ptr [g_triangleVertices + 28]
-        mov dword ptr [g_triangleWorkspaceAOrdinaryPacket + 12], eax
-        mov eax, dword ptr [g_triangleVertices + 40]
-        mov dword ptr [g_triangleWorkspaceAOrdinaryPacket + 16], ecx
-        mov ecx, dword ptr [g_triangleVertices + 44]
-        mov dword ptr [g_triangleWorkspaceAOrdinaryPacket + 20], edx
-        mov dword ptr [g_triangleWorkspaceAOrdinaryPacket + 24], eax
-        mov dword ptr [g_triangleWorkspaceAOrdinaryPacket + 28], ecx
-        mov ebx, dword ptr [g_spriteWorkspaceABuffer1]
-        mov esi, offset g_triangleWorkspaceAOrdinaryPacket
-        push ebx
-        push esi
-        call Gfx_BuildCorrectedTriangleEdge
-        add esp, 8
-        mov eax, dword ptr [g_triangleVertices + 8]
-        mov ecx, dword ptr [g_triangleVertices + 12]
-        mov edx, dword ptr [g_triangleVertices + 16]
-        mov dword ptr [g_triangleWorkspaceAOrdinaryPacket], eax
-        mov eax, dword ptr [g_triangleVertices + 20]
-        mov dword ptr [g_triangleWorkspaceAOrdinaryPacket + 4], ecx
-        mov ecx, dword ptr [g_triangleVertices + 32]
-        mov dword ptr [g_triangleWorkspaceAOrdinaryPacket + 8], edx
-        mov edx, dword ptr [g_triangleVertices + 36]
-        mov dword ptr [g_triangleWorkspaceAOrdinaryPacket + 12], eax
-        mov eax, dword ptr [g_triangleVertices + 40]
-        mov dword ptr [g_triangleWorkspaceAOrdinaryPacket + 16], ecx
-        mov ecx, dword ptr [g_triangleVertices + 44]
-        mov dword ptr [g_triangleWorkspaceAOrdinaryPacket + 20], edx
-        mov dword ptr [g_triangleWorkspaceAOrdinaryPacket + 24], eax
-        mov dword ptr [g_triangleWorkspaceAOrdinaryPacket + 28], ecx
-        mov ebx, dword ptr [g_spriteWorkspaceABuffer2]
-        mov esi, offset g_triangleWorkspaceAOrdinaryPacket
-        push ebx
-        push esi
-        call Gfx_BuildRawTriangleEdge
-        add esp, 8
-        mov eax, dword ptr [g_spriteWorkspaceABuffer0]
-        xor esi, esi
-        mov eax, dword ptr [eax]
-        imul eax, dword ptr [g_triangleViewportState + 24]
-        add dword ptr [g_triangleWorkspaceARasterCursor], eax
-        mov eax, dword ptr [g_spriteWorkspaceABuffer0]
-        cmp dword ptr [eax + 4], esi
-        jle short Gfx_RasterizeWorkspaceATriangle_branch_4a1
-        xor edi, edi
-    }
-Gfx_RasterizeWorkspaceATriangle_branch_441:
-    __asm {
-        mov ebp, dword ptr [g_spriteWorkspaceABuffer0]
-        mov ebx, dword ptr [g_spriteWorkspaceABuffer1]
-        add ebp, edi
-        add ebx, edi
-        add ebp, 8
-        add edi, 0ch
-        mov edx, dword ptr [ebx + 0ch]
-        push ebp
-        mov ecx, dword ptr [ebp + 8]
-        mov eax, edx
-        sar eax, 8
-        inc esi
-        shl edx, 18h
-        push eax
-        mov eax, dword ptr [ebx + 8]
-        and eax, 0ffffh
-        add eax, edx
-        push eax
-        mov eax, dword ptr [ebx + 10h]
-        sub eax, ecx
-        dec eax
-        push eax
-        mov eax, dword ptr [g_triangleWorkspaceARasterCursor]
-        add eax, ecx
-        inc eax
-        push eax
-        call Gfx_DrawWorkspaceATriangleSpan
-        add esp, 14h
-        mov ecx, dword ptr [g_triangleViewportState + 24]
-        mov eax, dword ptr [g_spriteWorkspaceABuffer0]
-        add dword ptr [g_triangleWorkspaceARasterCursor], ecx
-        cmp dword ptr [eax + 4], esi
-        jg short Gfx_RasterizeWorkspaceATriangle_branch_441
-    }
-Gfx_RasterizeWorkspaceATriangle_branch_4a1:
-    __asm {
-        xor edi, edi
-        mov eax, dword ptr [g_spriteWorkspaceABuffer2]
-        cmp dword ptr [eax + 4], edi
-        jle Gfx_RasterizeWorkspaceATriangle_branch_708
-        lea eax, [esi + esi*2]
-        xor esi, esi
-        lea ebx, [eax*4]
-    }
-Gfx_RasterizeWorkspaceATriangle_branch_4bd:
-    __asm {
-        mov edx, dword ptr [g_spriteWorkspaceABuffer2]
-        mov ebp, dword ptr [g_spriteWorkspaceABuffer1]
-        add edx, esi
-        add ebp, ebx
-        add edx, 8
-        add ebx, 0ch
-        mov eax, dword ptr [ebp + 0ch]
-        push edx
-        mov ecx, dword ptr [edx + 8]
-        add esi, 0ch
-        mov edx, eax
-        inc edi
-        sar edx, 8
-        shl eax, 18h
-        push edx
-        mov edx, dword ptr [ebp + 8]
-        and edx, 0ffffh
-        add edx, eax
-        mov eax, dword ptr [ebp + 10h]
-        push edx
-        sub eax, ecx
-        dec eax
-        push eax
-        mov eax, dword ptr [g_triangleWorkspaceARasterCursor]
-        add eax, ecx
-        inc eax
-        push eax
-        call Gfx_DrawWorkspaceATriangleSpan
-        add esp, 14h
-        mov ecx, dword ptr [g_triangleViewportState + 24]
-        mov eax, dword ptr [g_spriteWorkspaceABuffer2]
-        add dword ptr [g_triangleWorkspaceARasterCursor], ecx
-        cmp dword ptr [eax + 4], edi
-        jg short Gfx_RasterizeWorkspaceATriangle_branch_4bd
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        ret
-    }
-Gfx_RasterizeWorkspaceATriangle_branch_526:
-    __asm {
-        mov ebx, dword ptr [g_spriteWorkspaceABuffer0]
-        mov esi, offset g_triangleWorkspaceAOrdinaryPacket
-        push ebx
-        push esi
-        call Gfx_BuildCorrectedTriangleEdge
-        add esp, 8
-        mov eax, dword ptr [g_triangleVertices]
-        mov ecx, dword ptr [g_triangleVertices + 4]
-        mov edx, dword ptr [g_triangleVertices + 16]
-        mov dword ptr [g_triangleWorkspaceAOrdinaryPacket], eax
-        mov eax, dword ptr [g_triangleVertices + 20]
-        mov dword ptr [g_triangleWorkspaceAOrdinaryPacket + 4], ecx
-        mov ecx, dword ptr [g_triangleVertices + 24]
-        mov dword ptr [g_triangleWorkspaceAOrdinaryPacket + 8], edx
-        mov edx, dword ptr [g_triangleVertices + 28]
-        mov dword ptr [g_triangleWorkspaceAOrdinaryPacket + 12], eax
-        mov eax, dword ptr [g_triangleVertices + 40]
-        mov dword ptr [g_triangleWorkspaceAOrdinaryPacket + 16], ecx
-        mov ecx, dword ptr [g_triangleVertices + 44]
-        mov dword ptr [g_triangleWorkspaceAOrdinaryPacket + 20], edx
-        mov dword ptr [g_triangleWorkspaceAOrdinaryPacket + 24], eax
-        mov dword ptr [g_triangleWorkspaceAOrdinaryPacket + 28], ecx
-        mov ebx, dword ptr [g_spriteWorkspaceABuffer1]
-        mov esi, offset g_triangleWorkspaceAOrdinaryPacket
-        push ebx
-        push esi
-        call Gfx_BuildRawTriangleEdge
-        add esp, 8
-        mov eax, dword ptr [g_triangleVertices + 8]
-        mov ecx, dword ptr [g_triangleVertices + 12]
-        mov edx, dword ptr [g_triangleVertices + 16]
-        mov dword ptr [g_triangleWorkspaceAOrdinaryPacket], eax
-        mov eax, dword ptr [g_triangleVertices + 20]
-        mov dword ptr [g_triangleWorkspaceAOrdinaryPacket + 4], ecx
-        mov ecx, dword ptr [g_triangleVertices + 32]
-        mov dword ptr [g_triangleWorkspaceAOrdinaryPacket + 8], edx
-        mov edx, dword ptr [g_triangleVertices + 36]
-        mov dword ptr [g_triangleWorkspaceAOrdinaryPacket + 12], eax
-        mov eax, dword ptr [g_triangleVertices + 40]
-        mov dword ptr [g_triangleWorkspaceAOrdinaryPacket + 16], ecx
-        mov ecx, dword ptr [g_triangleVertices + 44]
-        mov dword ptr [g_triangleWorkspaceAOrdinaryPacket + 20], edx
-        mov dword ptr [g_triangleWorkspaceAOrdinaryPacket + 24], eax
-        mov dword ptr [g_triangleWorkspaceAOrdinaryPacket + 28], ecx
-        mov ebx, dword ptr [g_spriteWorkspaceABuffer2]
-        mov esi, offset g_triangleWorkspaceAOrdinaryPacket
-        push ebx
-        push esi
-        call Gfx_BuildCorrectedTriangleEdge
-        add esp, 8
-        mov eax, dword ptr [g_spriteWorkspaceABuffer1]
-        xor esi, esi
-        xor edi, edi
-        mov eax, dword ptr [eax]
-        imul eax, dword ptr [g_triangleViewportState + 24]
-        add dword ptr [g_triangleWorkspaceARasterCursor], eax
-        mov eax, dword ptr [g_spriteWorkspaceABuffer0]
-        cmp dword ptr [eax + 4], esi
-        jle short Gfx_RasterizeWorkspaceATriangle_branch_68c
-    }
-Gfx_RasterizeWorkspaceATriangle_branch_62c:
-    __asm {
-        mov ebp, dword ptr [g_spriteWorkspaceABuffer1]
-        mov ebx, dword ptr [g_spriteWorkspaceABuffer0]
-        add ebp, esi
-        add ebx, esi
-        add ebp, 8
-        add esi, 0ch
-        mov edx, dword ptr [ebx + 0ch]
-        push ebp
-        mov ecx, dword ptr [ebp + 8]
-        mov eax, edx
-        sar eax, 8
-        inc edi
-        shl edx, 18h
-        push eax
-        mov eax, dword ptr [ebx + 8]
-        and eax, 0ffffh
-        add eax, edx
-        push eax
-        mov eax, dword ptr [ebx + 10h]
-        sub eax, ecx
-        dec eax
-        push eax
-        mov eax, dword ptr [g_triangleWorkspaceARasterCursor]
-        add eax, ecx
-        inc eax
-        push eax
-        call Gfx_DrawWorkspaceATriangleSpan
-        add esp, 14h
-        mov ecx, dword ptr [g_triangleViewportState + 24]
-        mov eax, dword ptr [g_spriteWorkspaceABuffer0]
-        add dword ptr [g_triangleWorkspaceARasterCursor], ecx
-        cmp dword ptr [eax + 4], edi
-        jg short Gfx_RasterizeWorkspaceATriangle_branch_62c
-    }
-Gfx_RasterizeWorkspaceATriangle_branch_68c:
-    __asm {
-        mov eax, dword ptr [g_spriteWorkspaceABuffer2]
-        xor esi, esi
-        xor ebx, ebx
-        cmp dword ptr [eax + 4], esi
-        jle short Gfx_RasterizeWorkspaceATriangle_branch_708
-        lea eax, [edi + edi*2]
-        lea edi, [eax*4]
-    }
-Gfx_RasterizeWorkspaceATriangle_branch_6a4:
-    __asm {
-        mov edx, dword ptr [g_spriteWorkspaceABuffer1]
-        mov ebp, dword ptr [g_spriteWorkspaceABuffer2]
-        add edx, edi
-        add ebp, esi
-        add edx, 8
-        add edi, 0ch
-        mov eax, dword ptr [ebp + 0ch]
-        push edx
-        mov ecx, dword ptr [edx + 8]
-        add esi, 0ch
-        mov edx, eax
-        inc ebx
-        sar edx, 8
-        shl eax, 18h
-        push edx
-        mov edx, dword ptr [ebp + 8]
-        and edx, 0ffffh
-        add edx, eax
-        mov eax, dword ptr [ebp + 10h]
-        push edx
-        sub eax, ecx
-        dec eax
-        push eax
-        mov eax, dword ptr [g_triangleWorkspaceARasterCursor]
-        add eax, ecx
-        inc eax
-        push eax
-        call Gfx_DrawWorkspaceATriangleSpan
-        add esp, 14h
-        mov ecx, dword ptr [g_triangleViewportState + 24]
-        mov eax, dword ptr [g_spriteWorkspaceABuffer2]
-        add dword ptr [g_triangleWorkspaceARasterCursor], ecx
-        cmp dword ptr [eax + 4], ebx
-        jg short Gfx_RasterizeWorkspaceATriangle_branch_6a4
-    }
-Gfx_RasterizeWorkspaceATriangle_branch_708:
-    __asm {
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        ret
+    Gfx_ComputeTriangleGradients();
+    texture_word = (unsigned int)(uintptr_t)g_triangleWorkspaceARasterTexture;
+    gradient_u = (unsigned int)g_triangleTextureGradients.texture_u;
+    gradient_v = (unsigned int)g_triangleTextureGradients.texture_v;
+    Gfx_SetWorkspaceATriangleSpanState(gradient_v, gradient_u, texture_word);
+    y_end = g_triangleVertices.y2;
+    x_end = g_triangleVertices.x2;
+    y_start = g_triangleVertices.y0;
+    x_start = g_triangleVertices.x0;
+    long_slope = Gfx_ComputeWorkspaceATriangleSlope(x_start, y_start, x_end, y_end);
+    y_end = g_triangleVertices.y1;
+    x_end = g_triangleVertices.x1;
+    y_start = g_triangleVertices.y0;
+    x_start = g_triangleVertices.x0;
+    short_slope = Gfx_ComputeWorkspaceATriangleSlope(x_start, y_start, x_end, y_end);
+    y_start = g_triangleVertices.y0;
+    x_end = g_triangleVertices.x1;
+    x_start = g_triangleVertices.x0;
+    g_triangleWorkspaceAOrdinaryPacket.y0 = y_start;
+    u_start = g_triangleVertices.texture_u0;
+    g_triangleWorkspaceAOrdinaryPacket.x0 = x_start;
+    y_end = g_triangleVertices.y1;
+    g_triangleWorkspaceAOrdinaryPacket.x1 = x_end;
+    v_start = g_triangleVertices.texture_v0;
+    g_triangleWorkspaceAOrdinaryPacket.y1 = y_end;
+    u_end = g_triangleVertices.texture_u1;
+    g_triangleWorkspaceAOrdinaryPacket.texture_u0 = u_start;
+    v_end = g_triangleVertices.texture_v1;
+    g_triangleWorkspaceAOrdinaryPacket.texture_v0 = v_start;
+    g_triangleWorkspaceAOrdinaryPacket.texture_u1 = u_end;
+    g_triangleWorkspaceAOrdinaryPacket.texture_v1 = v_end;
+    if (long_slope > short_slope) {
+        output = (volatile GfxTriangleEdgeBufferHeader *)g_spriteWorkspaceABuffer0;
+        Gfx_BuildRawTriangleEdge(&g_triangleWorkspaceAOrdinaryPacket, output);
+        x_start = g_triangleVertices.x0;
+        y_start = g_triangleVertices.y0;
+        x_end = g_triangleVertices.x2;
+        g_triangleWorkspaceAOrdinaryPacket.x0 = x_start;
+        y_end = g_triangleVertices.y2;
+        g_triangleWorkspaceAOrdinaryPacket.y0 = y_start;
+        u_start = g_triangleVertices.texture_u0;
+        g_triangleWorkspaceAOrdinaryPacket.x1 = x_end;
+        v_start = g_triangleVertices.texture_v0;
+        g_triangleWorkspaceAOrdinaryPacket.y1 = y_end;
+        u_end = g_triangleVertices.texture_u2;
+        g_triangleWorkspaceAOrdinaryPacket.texture_u0 = u_start;
+        v_end = g_triangleVertices.texture_v2;
+        g_triangleWorkspaceAOrdinaryPacket.texture_v0 = v_start;
+        g_triangleWorkspaceAOrdinaryPacket.texture_u1 = u_end;
+        g_triangleWorkspaceAOrdinaryPacket.texture_v1 = v_end;
+        output = (volatile GfxTriangleEdgeBufferHeader *)g_spriteWorkspaceABuffer1;
+        Gfx_BuildCorrectedTriangleEdge(&g_triangleWorkspaceAOrdinaryPacket, output);
+        x_start = g_triangleVertices.x1;
+        y_start = g_triangleVertices.y1;
+        x_end = g_triangleVertices.x2;
+        g_triangleWorkspaceAOrdinaryPacket.x0 = x_start;
+        y_end = g_triangleVertices.y2;
+        g_triangleWorkspaceAOrdinaryPacket.y0 = y_start;
+        u_start = g_triangleVertices.texture_u1;
+        g_triangleWorkspaceAOrdinaryPacket.x1 = x_end;
+        v_start = g_triangleVertices.texture_v1;
+        g_triangleWorkspaceAOrdinaryPacket.y1 = y_end;
+        u_end = g_triangleVertices.texture_u2;
+        g_triangleWorkspaceAOrdinaryPacket.texture_u0 = u_start;
+        v_end = g_triangleVertices.texture_v2;
+        g_triangleWorkspaceAOrdinaryPacket.texture_v0 = v_start;
+        g_triangleWorkspaceAOrdinaryPacket.texture_u1 = u_end;
+        g_triangleWorkspaceAOrdinaryPacket.texture_v1 = v_end;
+        output = (volatile GfxTriangleEdgeBufferHeader *)g_spriteWorkspaceABuffer2;
+        Gfx_BuildRawTriangleEdge(&g_triangleWorkspaceAOrdinaryPacket, output);
+        output = (volatile GfxTriangleEdgeBufferHeader *)g_spriteWorkspaceABuffer0;
+        y_start = output->start_y;
+        stride = (unsigned int)g_triangleViewportState.row_stride;
+        g_triangleWorkspaceARasterCursor += (unsigned int)y_start * stride;
+        processed_rows = 0;
+        left_offset = 0;
+        right_offset = 0;
+        output = (volatile GfxTriangleEdgeBufferHeader *)g_spriteWorkspaceABuffer0;
+        count = output->count;
+        if (count > 0) {
+            do {
+                left_base = (unsigned int)(uintptr_t)g_spriteWorkspaceABuffer0;
+                right_base = (unsigned int)(uintptr_t)g_spriteWorkspaceABuffer1;
+                left_record = (volatile GfxTriangleSpanEdgeRecord *)(uintptr_t)(left_base + left_offset + 8u);
+                right_record = (volatile GfxTriangleSpanEdgeRecord *)(uintptr_t)(right_base + right_offset + 8u);
+                texture_u = right_record->texture_u;
+                left_x = left_record->x;
+                integer_u = GFX_EDGE_SAR(texture_u, 8);
+                texture_v = right_record->texture_v;
+                packed_uv = (texture_v & 65535u) + (texture_u << 24);
+                right_x = right_record->x;
+                span_count = (unsigned int)right_x - (unsigned int)left_x - 1u;
+                destination = g_triangleWorkspaceARasterCursor;
+                destination += (unsigned int)left_x + 1u;
+                Gfx_DrawWorkspaceATriangleSpan((unsigned char *)(uintptr_t)destination, (int)span_count,
+                    packed_uv, integer_u, (const GfxTriangleSpanEdgeRecord *)left_record);
+                stride = (unsigned int)g_triangleViewportState.row_stride;
+                output = (volatile GfxTriangleEdgeBufferHeader *)g_spriteWorkspaceABuffer0;
+                g_triangleWorkspaceARasterCursor += stride;
+                left_offset += 12u;
+                right_offset += 12u;
+                processed_rows++;
+                count = output->count;
+            } while (count > (int)processed_rows);
+        }
+        right_offset = processed_rows * 12u;
+        left_offset = 0;
+        processed_rows = 0;
+        output = (volatile GfxTriangleEdgeBufferHeader *)g_spriteWorkspaceABuffer2;
+        count = output->count;
+        if (count > 0) {
+            do {
+                left_base = (unsigned int)(uintptr_t)g_spriteWorkspaceABuffer2;
+                right_base = (unsigned int)(uintptr_t)g_spriteWorkspaceABuffer1;
+                left_record = (volatile GfxTriangleSpanEdgeRecord *)(uintptr_t)(left_base + left_offset + 8u);
+                right_record = (volatile GfxTriangleSpanEdgeRecord *)(uintptr_t)(right_base + right_offset + 8u);
+                texture_u = right_record->texture_u;
+                left_x = left_record->x;
+                integer_u = GFX_EDGE_SAR(texture_u, 8);
+                texture_v = right_record->texture_v;
+                packed_uv = (texture_v & 65535u) + (texture_u << 24);
+                right_x = right_record->x;
+                span_count = (unsigned int)right_x - (unsigned int)left_x - 1u;
+                destination = g_triangleWorkspaceARasterCursor;
+                destination += (unsigned int)left_x + 1u;
+                Gfx_DrawWorkspaceATriangleSpan((unsigned char *)(uintptr_t)destination, (int)span_count,
+                    packed_uv, integer_u, (const GfxTriangleSpanEdgeRecord *)left_record);
+                stride = (unsigned int)g_triangleViewportState.row_stride;
+                output = (volatile GfxTriangleEdgeBufferHeader *)g_spriteWorkspaceABuffer2;
+                g_triangleWorkspaceARasterCursor += stride;
+                left_offset += 12u;
+                right_offset += 12u;
+                processed_rows++;
+                count = output->count;
+            } while (count > (int)processed_rows);
+        }
+    } else {
+        output = (volatile GfxTriangleEdgeBufferHeader *)g_spriteWorkspaceABuffer0;
+        Gfx_BuildCorrectedTriangleEdge(&g_triangleWorkspaceAOrdinaryPacket, output);
+        x_start = g_triangleVertices.x0;
+        y_start = g_triangleVertices.y0;
+        x_end = g_triangleVertices.x2;
+        g_triangleWorkspaceAOrdinaryPacket.x0 = x_start;
+        y_end = g_triangleVertices.y2;
+        g_triangleWorkspaceAOrdinaryPacket.y0 = y_start;
+        u_start = g_triangleVertices.texture_u0;
+        g_triangleWorkspaceAOrdinaryPacket.x1 = x_end;
+        v_start = g_triangleVertices.texture_v0;
+        g_triangleWorkspaceAOrdinaryPacket.y1 = y_end;
+        u_end = g_triangleVertices.texture_u2;
+        g_triangleWorkspaceAOrdinaryPacket.texture_u0 = u_start;
+        v_end = g_triangleVertices.texture_v2;
+        g_triangleWorkspaceAOrdinaryPacket.texture_v0 = v_start;
+        g_triangleWorkspaceAOrdinaryPacket.texture_u1 = u_end;
+        g_triangleWorkspaceAOrdinaryPacket.texture_v1 = v_end;
+        output = (volatile GfxTriangleEdgeBufferHeader *)g_spriteWorkspaceABuffer1;
+        Gfx_BuildRawTriangleEdge(&g_triangleWorkspaceAOrdinaryPacket, output);
+        x_start = g_triangleVertices.x1;
+        y_start = g_triangleVertices.y1;
+        x_end = g_triangleVertices.x2;
+        g_triangleWorkspaceAOrdinaryPacket.x0 = x_start;
+        y_end = g_triangleVertices.y2;
+        g_triangleWorkspaceAOrdinaryPacket.y0 = y_start;
+        u_start = g_triangleVertices.texture_u1;
+        g_triangleWorkspaceAOrdinaryPacket.x1 = x_end;
+        v_start = g_triangleVertices.texture_v1;
+        g_triangleWorkspaceAOrdinaryPacket.y1 = y_end;
+        u_end = g_triangleVertices.texture_u2;
+        g_triangleWorkspaceAOrdinaryPacket.texture_u0 = u_start;
+        v_end = g_triangleVertices.texture_v2;
+        g_triangleWorkspaceAOrdinaryPacket.texture_v0 = v_start;
+        g_triangleWorkspaceAOrdinaryPacket.texture_u1 = u_end;
+        g_triangleWorkspaceAOrdinaryPacket.texture_v1 = v_end;
+        output = (volatile GfxTriangleEdgeBufferHeader *)g_spriteWorkspaceABuffer2;
+        Gfx_BuildCorrectedTriangleEdge(&g_triangleWorkspaceAOrdinaryPacket, output);
+        output = (volatile GfxTriangleEdgeBufferHeader *)g_spriteWorkspaceABuffer1;
+        y_start = output->start_y;
+        stride = (unsigned int)g_triangleViewportState.row_stride;
+        g_triangleWorkspaceARasterCursor += (unsigned int)y_start * stride;
+        processed_rows = 0;
+        left_offset = 0;
+        right_offset = 0;
+        output = (volatile GfxTriangleEdgeBufferHeader *)g_spriteWorkspaceABuffer0;
+        count = output->count;
+        if (count > 0) {
+            do {
+                left_base = (unsigned int)(uintptr_t)g_spriteWorkspaceABuffer1;
+                right_base = (unsigned int)(uintptr_t)g_spriteWorkspaceABuffer0;
+                left_record = (volatile GfxTriangleSpanEdgeRecord *)(uintptr_t)(left_base + left_offset + 8u);
+                right_record = (volatile GfxTriangleSpanEdgeRecord *)(uintptr_t)(right_base + right_offset + 8u);
+                texture_u = right_record->texture_u;
+                left_x = left_record->x;
+                integer_u = GFX_EDGE_SAR(texture_u, 8);
+                texture_v = right_record->texture_v;
+                packed_uv = (texture_v & 65535u) + (texture_u << 24);
+                right_x = right_record->x;
+                span_count = (unsigned int)right_x - (unsigned int)left_x - 1u;
+                destination = g_triangleWorkspaceARasterCursor;
+                destination += (unsigned int)left_x + 1u;
+                Gfx_DrawWorkspaceATriangleSpan((unsigned char *)(uintptr_t)destination, (int)span_count,
+                    packed_uv, integer_u, (const GfxTriangleSpanEdgeRecord *)left_record);
+                stride = (unsigned int)g_triangleViewportState.row_stride;
+                output = (volatile GfxTriangleEdgeBufferHeader *)g_spriteWorkspaceABuffer0;
+                g_triangleWorkspaceARasterCursor += stride;
+                left_offset += 12u;
+                right_offset += 12u;
+                processed_rows++;
+                count = output->count;
+            } while (count > (int)processed_rows);
+        }
+        left_offset = processed_rows * 12u;
+        right_offset = 0;
+        processed_rows = 0;
+        output = (volatile GfxTriangleEdgeBufferHeader *)g_spriteWorkspaceABuffer2;
+        count = output->count;
+        if (count > 0) {
+            do {
+                left_base = (unsigned int)(uintptr_t)g_spriteWorkspaceABuffer1;
+                right_base = (unsigned int)(uintptr_t)g_spriteWorkspaceABuffer2;
+                left_record = (volatile GfxTriangleSpanEdgeRecord *)(uintptr_t)(left_base + left_offset + 8u);
+                right_record = (volatile GfxTriangleSpanEdgeRecord *)(uintptr_t)(right_base + right_offset + 8u);
+                texture_u = right_record->texture_u;
+                left_x = left_record->x;
+                integer_u = GFX_EDGE_SAR(texture_u, 8);
+                texture_v = right_record->texture_v;
+                packed_uv = (texture_v & 65535u) + (texture_u << 24);
+                right_x = right_record->x;
+                span_count = (unsigned int)right_x - (unsigned int)left_x - 1u;
+                destination = g_triangleWorkspaceARasterCursor;
+                destination += (unsigned int)left_x + 1u;
+                Gfx_DrawWorkspaceATriangleSpan((unsigned char *)(uintptr_t)destination, (int)span_count,
+                    packed_uv, integer_u, (const GfxTriangleSpanEdgeRecord *)left_record);
+                stride = (unsigned int)g_triangleViewportState.row_stride;
+                output = (volatile GfxTriangleEdgeBufferHeader *)g_spriteWorkspaceABuffer2;
+                g_triangleWorkspaceARasterCursor += stride;
+                left_offset += 12u;
+                right_offset += 12u;
+                processed_rows++;
+                count = output->count;
+            } while (count > (int)processed_rows);
+        }
     }
 }
 
-/* @original Gfx_RasterizeWorkspaceAClippedTriangle (IGN_WIN.EXE @ 0x0045DFB0, unknown original source)
- * @fidelity EXACT
- * Assembly exception: native helper registers, flags, stack/slot borrowing
- * and live shared-state/row publication; windows_renderer_triangle_native_matching.md.
+/* @original Gfx_RasterizeWorkspaceAClippedTriangle (IGN_WIN.EXE @ 0x0045DFB0, original source unknown)
+ * Volatile captures preserve the shared read/publication schedule with VC4.2.
  */
-__declspec(naked)
-void Gfx_RasterizeWorkspaceAClippedTriangle(const GfxTexturedTrianglePacket *packet)
-{
-    const volatile GfxTexturedTrianglePacket *input;
-    int x_start;
-    int y_start;
-    int x_end;
-    int y_end;
+void Gfx_RasterizeWorkspaceAClippedTriangle(const GfxTexturedTrianglePacket *packet) {
+    const volatile GfxTexturedTrianglePacket *input = packet;
+    volatile int x_start;
+    volatile int y_start;
+    volatile int x_end;
+    volatile int y_end;
     volatile int comparison;
     volatile int bound;
-    unsigned int u_start;
-    unsigned int v_start;
-    unsigned int u_end;
-    unsigned int v_end;
-    unsigned int texture_word;
-    unsigned int gradient_u;
-    unsigned int gradient_v;
-    int long_slope;
-    int short_slope;
-    volatile GfxTriangleEdgeBufferHeader *output;
-    volatile GfxTriangleSpanEdgeRecord *left_record;
-    volatile GfxTriangleSpanEdgeRecord *right_record;
-    unsigned int left_base;
-    unsigned int right_base;
-    unsigned int left_offset;
-    unsigned int right_offset;
-    unsigned int processed_rows;
-    int count;
-    int left_x;
-    int right_x;
-    unsigned int texture_u;
-    unsigned int texture_v;
-    unsigned int integer_u;
-    unsigned int packed_uv;
-    unsigned int span_count;
-    unsigned int destination;
-    unsigned int stride;
-    int clip_left;
+    volatile unsigned int u_start;
+    volatile unsigned int v_start;
+    volatile unsigned int u_end;
+    volatile unsigned int v_end;
+    volatile unsigned int texture_word;
+    volatile unsigned int gradient_u;
+    volatile unsigned int gradient_v;
+    volatile int long_slope;
+    volatile int short_slope;
+    volatile GfxTriangleEdgeBufferHeader *volatile output;
+    volatile GfxTriangleSpanEdgeRecord *volatile left_record;
+    volatile GfxTriangleSpanEdgeRecord *volatile right_record;
+    volatile unsigned int left_base;
+    volatile unsigned int right_base;
+    volatile unsigned int left_offset;
+    volatile unsigned int right_offset;
+    volatile unsigned int processed_rows;
+    volatile int count;
+    volatile int left_x;
+    volatile int right_x;
+    volatile unsigned int texture_u;
+    volatile unsigned int texture_v;
+    volatile unsigned int integer_u;
+    volatile unsigned int packed_uv;
+    volatile unsigned int span_count;
+    volatile unsigned int destination;
+    volatile unsigned int stride;
+    volatile int clip_left;
     (void)input;
-    __asm {
-        push ebx
-        mov eax, dword ptr [g_triangleViewportState]
-        push esi
-        cmp dword ptr [g_triangleVertices + 20], eax
-        push edi
-        push ebp
-        jl Gfx_RasterizeWorkspaceAClippedTriangle_branch_614
-        mov eax, dword ptr [g_triangleViewportState + 20]
-        cmp dword ptr [g_triangleVertices + 4], eax
-        jg Gfx_RasterizeWorkspaceAClippedTriangle_branch_614
-        mov eax, dword ptr [g_triangleViewportState + 32]
-        cmp dword ptr [g_triangleWorkspaceARasterMinimumX], eax
-        jg Gfx_RasterizeWorkspaceAClippedTriangle_branch_614
-        mov eax, dword ptr [g_triangleWorkspaceARasterMaximumX]
-        cmp dword ptr [g_triangleViewportState + 28], eax
-        jg Gfx_RasterizeWorkspaceAClippedTriangle_branch_614
-        call Gfx_ComputeTriangleGradients
-        mov eax, dword ptr [g_triangleWorkspaceARasterTexture]
-        mov ecx, dword ptr [g_triangleTextureGradients]
-        push eax
-        mov edx, dword ptr [g_triangleTextureGradients + 4]
-        push ecx
-        push edx
-        call Gfx_SetWorkspaceATriangleSpanState
-        add esp, 0ch
-        mov ecx, dword ptr [g_triangleVertices + 20]
-        mov edx, dword ptr [g_triangleVertices + 16]
-        mov eax, dword ptr [g_triangleVertices + 12]
-        push ecx
-        push edx
-        push eax
-        mov ecx, dword ptr [g_triangleVertices + 8]
-        push ecx
-        call Gfx_ComputeWorkspaceATriangleSlope
-        add esp, 10h
-        mov esi, eax
-        mov ecx, dword ptr [g_triangleVertices + 12]
-        mov eax, dword ptr [g_triangleVertices + 8]
-        push ecx
-        mov edx, dword ptr [g_triangleVertices + 4]
-        push eax
-        mov ecx, dword ptr [g_triangleVertices]
-        push edx
-        push ecx
-        call Gfx_ComputeWorkspaceATriangleSlope
-        add esp, 10h
-        mov ecx, dword ptr [g_triangleVertices + 4]
-        mov edx, dword ptr [g_triangleVertices + 8]
-        cmp esi, eax
-        mov eax, dword ptr [g_triangleVertices]
-        mov dword ptr [g_triangleWorkspaceAClippedPacket + 4], ecx
-        mov ecx, dword ptr [g_triangleVertices + 24]
-        mov dword ptr [g_triangleWorkspaceAClippedPacket], eax
-        mov eax, dword ptr [g_triangleVertices + 12]
-        mov dword ptr [g_triangleWorkspaceAClippedPacket + 8], edx
-        mov edx, dword ptr [g_triangleVertices + 28]
-        mov dword ptr [g_triangleWorkspaceAClippedPacket + 12], eax
-        mov eax, dword ptr [g_triangleVertices + 32]
-        mov dword ptr [g_triangleWorkspaceAClippedPacket + 16], ecx
-        mov ecx, dword ptr [g_triangleVertices + 36]
-        mov dword ptr [g_triangleWorkspaceAClippedPacket + 20], edx
-        mov dword ptr [g_triangleWorkspaceAClippedPacket + 24], eax
-        mov dword ptr [g_triangleWorkspaceAClippedPacket + 28], ecx
-        jle Gfx_RasterizeWorkspaceAClippedTriangle_branch_396
-        mov ebx, dword ptr [g_spriteWorkspaceABuffer0]
-        mov esi, offset g_triangleWorkspaceAClippedPacket
-        push ebx
-        push esi
-        call Gfx_BuildClippedRawTriangleEdge
-        add esp, 8
-        mov eax, dword ptr [g_triangleVertices]
-        mov ecx, dword ptr [g_triangleVertices + 4]
-        mov edx, dword ptr [g_triangleVertices + 16]
-        mov dword ptr [g_triangleWorkspaceAClippedPacket], eax
-        mov eax, dword ptr [g_triangleVertices + 20]
-        mov dword ptr [g_triangleWorkspaceAClippedPacket + 4], ecx
-        mov ecx, dword ptr [g_triangleVertices + 24]
-        mov dword ptr [g_triangleWorkspaceAClippedPacket + 8], edx
-        mov edx, dword ptr [g_triangleVertices + 28]
-        mov dword ptr [g_triangleWorkspaceAClippedPacket + 12], eax
-        mov eax, dword ptr [g_triangleVertices + 40]
-        mov dword ptr [g_triangleWorkspaceAClippedPacket + 16], ecx
-        mov ecx, dword ptr [g_triangleVertices + 44]
-        mov dword ptr [g_triangleWorkspaceAClippedPacket + 20], edx
-        mov dword ptr [g_triangleWorkspaceAClippedPacket + 24], eax
-        mov dword ptr [g_triangleWorkspaceAClippedPacket + 28], ecx
-        mov ebx, dword ptr [g_spriteWorkspaceABuffer1]
-        mov esi, offset g_triangleWorkspaceAClippedPacket
-        push ebx
-        push esi
-        call Gfx_BuildClippedCorrectedTriangleEdge
-        add esp, 8
-        mov eax, dword ptr [g_triangleVertices + 8]
-        mov ecx, dword ptr [g_triangleVertices + 12]
-        mov edx, dword ptr [g_triangleVertices + 16]
-        mov dword ptr [g_triangleWorkspaceAClippedPacket], eax
-        mov eax, dword ptr [g_triangleVertices + 20]
-        mov dword ptr [g_triangleWorkspaceAClippedPacket + 4], ecx
-        mov ecx, dword ptr [g_triangleVertices + 32]
-        mov dword ptr [g_triangleWorkspaceAClippedPacket + 8], edx
-        mov edx, dword ptr [g_triangleVertices + 36]
-        mov dword ptr [g_triangleWorkspaceAClippedPacket + 12], eax
-        mov eax, dword ptr [g_triangleVertices + 40]
-        mov dword ptr [g_triangleWorkspaceAClippedPacket + 16], ecx
-        mov ecx, dword ptr [g_triangleVertices + 44]
-        mov dword ptr [g_triangleWorkspaceAClippedPacket + 20], edx
-        mov dword ptr [g_triangleWorkspaceAClippedPacket + 24], eax
-        mov dword ptr [g_triangleWorkspaceAClippedPacket + 28], ecx
-        mov ebx, dword ptr [g_spriteWorkspaceABuffer2]
-        mov esi, offset g_triangleWorkspaceAClippedPacket
-        push ebx
-        push esi
-        call Gfx_BuildClippedRawTriangleEdge
-        add esp, 8
-        mov eax, dword ptr [g_spriteWorkspaceABuffer0]
-        xor esi, esi
-        mov eax, dword ptr [eax]
-        imul eax, dword ptr [g_triangleViewportState + 24]
-        add dword ptr [g_triangleWorkspaceARasterCursor], eax
-        mov eax, dword ptr [g_spriteWorkspaceABuffer0]
-        cmp dword ptr [eax + 4], esi
-        jle Gfx_RasterizeWorkspaceAClippedTriangle_branch_2c7
-        xor edi, edi
+    bound = g_triangleViewportState.clip_top_fixed;
+    comparison = g_triangleVertices.y2;
+    if (comparison < bound) {
+        return;
     }
-Gfx_RasterizeWorkspaceAClippedTriangle_branch_21d:
-    __asm {
-        mov ebp, dword ptr [g_spriteWorkspaceABuffer0]
-        add ebp, edi
-        mov ecx, dword ptr [ebp + 10h]
-        cmp dword ptr [g_triangleViewportState + 16], ecx
-        jle short Gfx_RasterizeWorkspaceAClippedTriangle_branch_26f
-        mov edx, dword ptr [g_spriteWorkspaceABuffer1]
-        add edx, edi
-        mov ecx, dword ptr [edx + 0ch]
-        mov eax, ecx
-        sar eax, 8
-        shl ecx, 18h
-        push eax
-        mov eax, dword ptr [edx + 8]
-        and eax, 0ffffh
-        add eax, ecx
-        push eax
-        mov eax, dword ptr [edx + 10h]
-        sub eax, dword ptr [g_triangleViewportState + 16]
-        push eax
-        mov eax, dword ptr [g_triangleViewportState + 16]
-        add eax, dword ptr [g_triangleWorkspaceARasterCursor]
-        push eax
-        call Gfx_DrawWorkspaceAClippedTriangleSpan
-        add esp, 10h
-        jmp short Gfx_RasterizeWorkspaceAClippedTriangle_branch_2aa
+    bound = g_triangleViewportState.clip_bottom_fixed;
+    comparison = g_triangleVertices.y0;
+    if (comparison > bound) {
+        return;
     }
-Gfx_RasterizeWorkspaceAClippedTriangle_branch_26f:
-    __asm {
-        mov ebx, dword ptr [g_spriteWorkspaceABuffer1]
-        add ebp, 8
-        add ebx, edi
-        push ebp
-        mov edx, dword ptr [ebx + 0ch]
-        mov eax, edx
-        sar eax, 8
-        shl edx, 18h
-        push eax
-        mov eax, dword ptr [ebx + 8]
-        and eax, 0ffffh
-        add eax, edx
-        push eax
-        mov eax, dword ptr [ebx + 10h]
-        sub eax, ecx
-        dec eax
-        push eax
-        mov eax, dword ptr [g_triangleWorkspaceARasterCursor]
-        add eax, ecx
-        inc eax
-        push eax
-        call Gfx_DrawWorkspaceATriangleSpan
-        add esp, 14h
+    bound = g_triangleViewportState.clip_right_fixed;
+    comparison = g_triangleWorkspaceARasterMinimumX;
+    if (comparison > bound) {
+        return;
     }
-Gfx_RasterizeWorkspaceAClippedTriangle_branch_2aa:
-    __asm {
-        mov eax, dword ptr [g_triangleViewportState + 24]
-        add edi, 0ch
-        inc esi
-        add dword ptr [g_triangleWorkspaceARasterCursor], eax
-        mov eax, dword ptr [g_spriteWorkspaceABuffer0]
-        cmp dword ptr [eax + 4], esi
-        jg Gfx_RasterizeWorkspaceAClippedTriangle_branch_21d
+    comparison = g_triangleWorkspaceARasterMaximumX;
+    bound = g_triangleViewportState.clip_left_fixed;
+    if (bound > comparison) {
+        return;
     }
-Gfx_RasterizeWorkspaceAClippedTriangle_branch_2c7:
-    __asm {
-        xor edi, edi
-        mov eax, dword ptr [g_spriteWorkspaceABuffer2]
-        cmp dword ptr [eax + 4], edi
-        jle Gfx_RasterizeWorkspaceAClippedTriangle_branch_614
-        lea eax, [esi + esi*2]
-        xor esi, esi
-        lea ebx, [eax*4]
-    }
-Gfx_RasterizeWorkspaceAClippedTriangle_branch_2e3:
-    __asm {
-        mov edx, dword ptr [g_spriteWorkspaceABuffer2]
-        add edx, esi
-        mov ecx, dword ptr [edx + 10h]
-        cmp dword ptr [g_triangleViewportState + 16], ecx
-        jle short Gfx_RasterizeWorkspaceAClippedTriangle_branch_335
-        mov ecx, dword ptr [g_spriteWorkspaceABuffer1]
-        add ecx, ebx
-        mov edx, dword ptr [ecx + 0ch]
-        mov eax, edx
-        sar eax, 8
-        shl edx, 18h
-        push eax
-        mov eax, dword ptr [ecx + 8]
-        and eax, 0ffffh
-        add eax, edx
-        push eax
-        mov eax, dword ptr [ecx + 10h]
-        sub eax, dword ptr [g_triangleViewportState + 16]
-        push eax
-        mov eax, dword ptr [g_triangleViewportState + 16]
-        add eax, dword ptr [g_triangleWorkspaceARasterCursor]
-        push eax
-        call Gfx_DrawWorkspaceAClippedTriangleSpan
-        add esp, 10h
-        jmp short Gfx_RasterizeWorkspaceAClippedTriangle_branch_371
-    }
-Gfx_RasterizeWorkspaceAClippedTriangle_branch_335:
-    __asm {
-        mov ebp, dword ptr [g_spriteWorkspaceABuffer1]
-        add edx, 8
-        add ebp, ebx
-        push edx
-        mov eax, dword ptr [ebp + 0ch]
-        mov edx, eax
-        sar edx, 8
-        shl eax, 18h
-        push edx
-        mov edx, dword ptr [ebp + 8]
-        and edx, 0ffffh
-        add edx, eax
-        mov eax, dword ptr [ebp + 10h]
-        push edx
-        sub eax, ecx
-        dec eax
-        push eax
-        mov eax, dword ptr [g_triangleWorkspaceARasterCursor]
-        add eax, ecx
-        inc eax
-        push eax
-        call Gfx_DrawWorkspaceATriangleSpan
-        add esp, 14h
-    }
-Gfx_RasterizeWorkspaceAClippedTriangle_branch_371:
-    __asm {
-        mov eax, dword ptr [g_triangleViewportState + 24]
-        add ebx, 0ch
-        add dword ptr [g_triangleWorkspaceARasterCursor], eax
-        mov eax, dword ptr [g_spriteWorkspaceABuffer2]
-        add esi, 0ch
-        inc edi
-        cmp dword ptr [eax + 4], edi
-        jg Gfx_RasterizeWorkspaceAClippedTriangle_branch_2e3
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        ret
-    }
-Gfx_RasterizeWorkspaceAClippedTriangle_branch_396:
-    __asm {
-        mov ebx, dword ptr [g_spriteWorkspaceABuffer0]
-        mov esi, offset g_triangleWorkspaceAClippedPacket
-        push ebx
-        push esi
-        call Gfx_BuildClippedCorrectedTriangleEdge
-        add esp, 8
-        mov eax, dword ptr [g_triangleVertices]
-        mov ecx, dword ptr [g_triangleVertices + 4]
-        mov edx, dword ptr [g_triangleVertices + 16]
-        mov dword ptr [g_triangleWorkspaceAClippedPacket], eax
-        mov eax, dword ptr [g_triangleVertices + 20]
-        mov dword ptr [g_triangleWorkspaceAClippedPacket + 4], ecx
-        mov ecx, dword ptr [g_triangleVertices + 24]
-        mov dword ptr [g_triangleWorkspaceAClippedPacket + 8], edx
-        mov edx, dword ptr [g_triangleVertices + 28]
-        mov dword ptr [g_triangleWorkspaceAClippedPacket + 12], eax
-        mov eax, dword ptr [g_triangleVertices + 40]
-        mov dword ptr [g_triangleWorkspaceAClippedPacket + 16], ecx
-        mov ecx, dword ptr [g_triangleVertices + 44]
-        mov dword ptr [g_triangleWorkspaceAClippedPacket + 20], edx
-        mov dword ptr [g_triangleWorkspaceAClippedPacket + 24], eax
-        mov dword ptr [g_triangleWorkspaceAClippedPacket + 28], ecx
-        mov ebx, dword ptr [g_spriteWorkspaceABuffer1]
-        mov esi, offset g_triangleWorkspaceAClippedPacket
-        push ebx
-        push esi
-        call Gfx_BuildClippedRawTriangleEdge
-        add esp, 8
-        mov eax, dword ptr [g_triangleVertices + 8]
-        mov ecx, dword ptr [g_triangleVertices + 12]
-        mov edx, dword ptr [g_triangleVertices + 16]
-        mov dword ptr [g_triangleWorkspaceAClippedPacket], eax
-        mov eax, dword ptr [g_triangleVertices + 20]
-        mov dword ptr [g_triangleWorkspaceAClippedPacket + 4], ecx
-        mov ecx, dword ptr [g_triangleVertices + 32]
-        mov dword ptr [g_triangleWorkspaceAClippedPacket + 8], edx
-        mov edx, dword ptr [g_triangleVertices + 36]
-        mov dword ptr [g_triangleWorkspaceAClippedPacket + 12], eax
-        mov eax, dword ptr [g_triangleVertices + 40]
-        mov dword ptr [g_triangleWorkspaceAClippedPacket + 16], ecx
-        mov ecx, dword ptr [g_triangleVertices + 44]
-        mov dword ptr [g_triangleWorkspaceAClippedPacket + 20], edx
-        mov dword ptr [g_triangleWorkspaceAClippedPacket + 24], eax
-        mov dword ptr [g_triangleWorkspaceAClippedPacket + 28], ecx
-        mov ebx, dword ptr [g_spriteWorkspaceABuffer2]
-        mov esi, offset g_triangleWorkspaceAClippedPacket
-        push ebx
-        push esi
-        call Gfx_BuildClippedCorrectedTriangleEdge
-        add esp, 8
-        mov eax, dword ptr [g_spriteWorkspaceABuffer1]
-        xor esi, esi
-        xor edi, edi
-        mov eax, dword ptr [eax]
-        imul eax, dword ptr [g_triangleViewportState + 24]
-        add dword ptr [g_triangleWorkspaceARasterCursor], eax
-        mov eax, dword ptr [g_spriteWorkspaceABuffer0]
-        cmp dword ptr [eax + 4], esi
-        jle Gfx_RasterizeWorkspaceAClippedTriangle_branch_54a
-    }
-Gfx_RasterizeWorkspaceAClippedTriangle_branch_4a0:
-    __asm {
-        mov ebp, dword ptr [g_spriteWorkspaceABuffer1]
-        add ebp, esi
-        mov ecx, dword ptr [ebp + 10h]
-        cmp dword ptr [g_triangleViewportState + 16], ecx
-        jle short Gfx_RasterizeWorkspaceAClippedTriangle_branch_4f2
-        mov edx, dword ptr [g_spriteWorkspaceABuffer0]
-        add edx, esi
-        mov ecx, dword ptr [edx + 0ch]
-        mov eax, ecx
-        sar eax, 8
-        shl ecx, 18h
-        push eax
-        mov eax, dword ptr [edx + 8]
-        and eax, 0ffffh
-        add eax, ecx
-        push eax
-        mov eax, dword ptr [edx + 10h]
-        sub eax, dword ptr [g_triangleViewportState + 16]
-        push eax
-        mov eax, dword ptr [g_triangleViewportState + 16]
-        add eax, dword ptr [g_triangleWorkspaceARasterCursor]
-        push eax
-        call Gfx_DrawWorkspaceAClippedTriangleSpan
-        add esp, 10h
-        jmp short Gfx_RasterizeWorkspaceAClippedTriangle_branch_52d
-    }
-Gfx_RasterizeWorkspaceAClippedTriangle_branch_4f2:
-    __asm {
-        mov ebx, dword ptr [g_spriteWorkspaceABuffer0]
-        add ebp, 8
-        add ebx, esi
-        push ebp
-        mov edx, dword ptr [ebx + 0ch]
-        mov eax, edx
-        sar eax, 8
-        shl edx, 18h
-        push eax
-        mov eax, dword ptr [ebx + 8]
-        and eax, 0ffffh
-        add eax, edx
-        push eax
-        mov eax, dword ptr [ebx + 10h]
-        sub eax, ecx
-        dec eax
-        push eax
-        mov eax, dword ptr [g_triangleWorkspaceARasterCursor]
-        add eax, ecx
-        inc eax
-        push eax
-        call Gfx_DrawWorkspaceATriangleSpan
-        add esp, 14h
-    }
-Gfx_RasterizeWorkspaceAClippedTriangle_branch_52d:
-    __asm {
-        mov eax, dword ptr [g_triangleViewportState + 24]
-        add esi, 0ch
-        inc edi
-        add dword ptr [g_triangleWorkspaceARasterCursor], eax
-        mov eax, dword ptr [g_spriteWorkspaceABuffer0]
-        cmp dword ptr [eax + 4], edi
-        jg Gfx_RasterizeWorkspaceAClippedTriangle_branch_4a0
-    }
-Gfx_RasterizeWorkspaceAClippedTriangle_branch_54a:
-    __asm {
-        mov eax, dword ptr [g_spriteWorkspaceABuffer2]
-        xor esi, esi
-        xor ebx, ebx
-        cmp dword ptr [eax + 4], esi
-        jle Gfx_RasterizeWorkspaceAClippedTriangle_branch_614
-        lea eax, [edi + edi*2]
-        lea edi, [eax*4]
-    }
-Gfx_RasterizeWorkspaceAClippedTriangle_branch_566:
-    __asm {
-        mov edx, dword ptr [g_spriteWorkspaceABuffer1]
-        add edx, edi
-        mov ecx, dword ptr [edx + 10h]
-        cmp dword ptr [g_triangleViewportState + 16], ecx
-        jle short Gfx_RasterizeWorkspaceAClippedTriangle_branch_5b8
-        mov edx, dword ptr [g_spriteWorkspaceABuffer2]
-        add edx, esi
-        mov ecx, dword ptr [edx + 0ch]
-        mov eax, ecx
-        sar eax, 8
-        shl ecx, 18h
-        push eax
-        mov eax, dword ptr [edx + 8]
-        and eax, 0ffffh
-        add eax, ecx
-        push eax
-        mov eax, dword ptr [edx + 10h]
-        sub eax, dword ptr [g_triangleViewportState + 16]
-        push eax
-        mov eax, dword ptr [g_triangleViewportState + 16]
-        add eax, dword ptr [g_triangleWorkspaceARasterCursor]
-        push eax
-        call Gfx_DrawWorkspaceAClippedTriangleSpan
-        add esp, 10h
-        jmp short Gfx_RasterizeWorkspaceAClippedTriangle_branch_5f4
-    }
-Gfx_RasterizeWorkspaceAClippedTriangle_branch_5b8:
-    __asm {
-        mov ebp, dword ptr [g_spriteWorkspaceABuffer2]
-        add edx, 8
-        add ebp, esi
-        push edx
-        mov eax, dword ptr [ebp + 0ch]
-        mov edx, eax
-        sar edx, 8
-        shl eax, 18h
-        push edx
-        mov edx, dword ptr [ebp + 8]
-        and edx, 0ffffh
-        add edx, eax
-        mov eax, dword ptr [ebp + 10h]
-        push edx
-        sub eax, ecx
-        dec eax
-        push eax
-        mov eax, dword ptr [g_triangleWorkspaceARasterCursor]
-        add eax, ecx
-        inc eax
-        push eax
-        call Gfx_DrawWorkspaceATriangleSpan
-        add esp, 14h
-    }
-Gfx_RasterizeWorkspaceAClippedTriangle_branch_5f4:
-    __asm {
-        mov eax, dword ptr [g_triangleViewportState + 24]
-        add edi, 0ch
-        add dword ptr [g_triangleWorkspaceARasterCursor], eax
-        mov eax, dword ptr [g_spriteWorkspaceABuffer2]
-        add esi, 0ch
-        inc ebx
-        cmp dword ptr [eax + 4], ebx
-        jg Gfx_RasterizeWorkspaceAClippedTriangle_branch_566
-    }
-Gfx_RasterizeWorkspaceAClippedTriangle_branch_614:
-    __asm {
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        ret
+    Gfx_ComputeTriangleGradients();
+    texture_word = (unsigned int)(uintptr_t)g_triangleWorkspaceARasterTexture;
+    gradient_u = (unsigned int)g_triangleTextureGradients.texture_u;
+    gradient_v = (unsigned int)g_triangleTextureGradients.texture_v;
+    Gfx_SetWorkspaceATriangleSpanState(gradient_v, gradient_u, texture_word);
+    y_end = g_triangleVertices.y2;
+    x_end = g_triangleVertices.x2;
+    y_start = g_triangleVertices.y1;
+    x_start = g_triangleVertices.x1;
+    long_slope = Gfx_ComputeWorkspaceATriangleSlope(x_start, y_start, x_end, y_end);
+    y_end = g_triangleVertices.y1;
+    x_end = g_triangleVertices.x1;
+    y_start = g_triangleVertices.y0;
+    x_start = g_triangleVertices.x0;
+    short_slope = Gfx_ComputeWorkspaceATriangleSlope(x_start, y_start, x_end, y_end);
+    y_start = g_triangleVertices.y0;
+    x_end = g_triangleVertices.x1;
+    x_start = g_triangleVertices.x0;
+    g_triangleWorkspaceAClippedPacket.y0 = y_start;
+    u_start = g_triangleVertices.texture_u0;
+    g_triangleWorkspaceAClippedPacket.x0 = x_start;
+    y_end = g_triangleVertices.y1;
+    g_triangleWorkspaceAClippedPacket.x1 = x_end;
+    v_start = g_triangleVertices.texture_v0;
+    g_triangleWorkspaceAClippedPacket.y1 = y_end;
+    u_end = g_triangleVertices.texture_u1;
+    g_triangleWorkspaceAClippedPacket.texture_u0 = u_start;
+    v_end = g_triangleVertices.texture_v1;
+    g_triangleWorkspaceAClippedPacket.texture_v0 = v_start;
+    g_triangleWorkspaceAClippedPacket.texture_u1 = u_end;
+    g_triangleWorkspaceAClippedPacket.texture_v1 = v_end;
+    if (long_slope > short_slope) {
+        output = (volatile GfxTriangleEdgeBufferHeader *)g_spriteWorkspaceABuffer0;
+        Gfx_BuildClippedRawTriangleEdge(&g_triangleWorkspaceAClippedPacket, output);
+        x_start = g_triangleVertices.x0;
+        y_start = g_triangleVertices.y0;
+        x_end = g_triangleVertices.x2;
+        g_triangleWorkspaceAClippedPacket.x0 = x_start;
+        y_end = g_triangleVertices.y2;
+        g_triangleWorkspaceAClippedPacket.y0 = y_start;
+        u_start = g_triangleVertices.texture_u0;
+        g_triangleWorkspaceAClippedPacket.x1 = x_end;
+        v_start = g_triangleVertices.texture_v0;
+        g_triangleWorkspaceAClippedPacket.y1 = y_end;
+        u_end = g_triangleVertices.texture_u2;
+        g_triangleWorkspaceAClippedPacket.texture_u0 = u_start;
+        v_end = g_triangleVertices.texture_v2;
+        g_triangleWorkspaceAClippedPacket.texture_v0 = v_start;
+        g_triangleWorkspaceAClippedPacket.texture_u1 = u_end;
+        g_triangleWorkspaceAClippedPacket.texture_v1 = v_end;
+        output = (volatile GfxTriangleEdgeBufferHeader *)g_spriteWorkspaceABuffer1;
+        Gfx_BuildClippedCorrectedTriangleEdge(&g_triangleWorkspaceAClippedPacket, output);
+        x_start = g_triangleVertices.x1;
+        y_start = g_triangleVertices.y1;
+        x_end = g_triangleVertices.x2;
+        g_triangleWorkspaceAClippedPacket.x0 = x_start;
+        y_end = g_triangleVertices.y2;
+        g_triangleWorkspaceAClippedPacket.y0 = y_start;
+        u_start = g_triangleVertices.texture_u1;
+        g_triangleWorkspaceAClippedPacket.x1 = x_end;
+        v_start = g_triangleVertices.texture_v1;
+        g_triangleWorkspaceAClippedPacket.y1 = y_end;
+        u_end = g_triangleVertices.texture_u2;
+        g_triangleWorkspaceAClippedPacket.texture_u0 = u_start;
+        v_end = g_triangleVertices.texture_v2;
+        g_triangleWorkspaceAClippedPacket.texture_v0 = v_start;
+        g_triangleWorkspaceAClippedPacket.texture_u1 = u_end;
+        g_triangleWorkspaceAClippedPacket.texture_v1 = v_end;
+        output = (volatile GfxTriangleEdgeBufferHeader *)g_spriteWorkspaceABuffer2;
+        Gfx_BuildClippedRawTriangleEdge(&g_triangleWorkspaceAClippedPacket, output);
+        output = (volatile GfxTriangleEdgeBufferHeader *)g_spriteWorkspaceABuffer0;
+        y_start = output->start_y;
+        stride = (unsigned int)g_triangleViewportState.row_stride;
+        g_triangleWorkspaceARasterCursor += (unsigned int)y_start * stride;
+        processed_rows = 0;
+        left_offset = 0;
+        right_offset = 0;
+        output = (volatile GfxTriangleEdgeBufferHeader *)g_spriteWorkspaceABuffer0;
+        count = output->count;
+        if (count > 0) {
+            do {
+                left_base = (unsigned int)(uintptr_t)g_spriteWorkspaceABuffer0;
+                left_record = (volatile GfxTriangleSpanEdgeRecord *)(uintptr_t)(left_base + left_offset + 8u);
+                left_x = left_record->x;
+                clip_left = g_triangleViewportState.clip_left_integer;
+                if (clip_left > left_x) {
+                    right_base = (unsigned int)(uintptr_t)g_spriteWorkspaceABuffer1;
+                    right_record = (volatile GfxTriangleSpanEdgeRecord *)(uintptr_t)(right_base + right_offset + 8u);
+                    texture_u = right_record->texture_u;
+                    integer_u = GFX_EDGE_SAR(texture_u, 8);
+                    texture_v = right_record->texture_v;
+                    packed_uv = (texture_v & 65535u) + (texture_u << 24);
+                    right_x = right_record->x;
+                    clip_left = g_triangleViewportState.clip_left_integer;
+                    span_count = (unsigned int)right_x - (unsigned int)clip_left;
+                    clip_left = g_triangleViewportState.clip_left_integer;
+                    destination = (unsigned int)clip_left + g_triangleWorkspaceARasterCursor;
+                    Gfx_DrawWorkspaceAClippedTriangleSpan((unsigned char *)(uintptr_t)destination, (int)span_count,
+                        packed_uv, integer_u);
+                } else {
+                    right_base = (unsigned int)(uintptr_t)g_spriteWorkspaceABuffer1;
+                    right_record = (volatile GfxTriangleSpanEdgeRecord *)(uintptr_t)(right_base + right_offset + 8u);
+                    texture_u = right_record->texture_u;
+                    integer_u = GFX_EDGE_SAR(texture_u, 8);
+                    texture_v = right_record->texture_v;
+                    packed_uv = (texture_v & 65535u) + (texture_u << 24);
+                    right_x = right_record->x;
+                    span_count = (unsigned int)right_x - (unsigned int)left_x - 1u;
+                    destination = g_triangleWorkspaceARasterCursor;
+                    destination += (unsigned int)left_x + 1u;
+                    Gfx_DrawWorkspaceATriangleSpan((unsigned char *)(uintptr_t)destination, (int)span_count,
+                        packed_uv, integer_u, (const GfxTriangleSpanEdgeRecord *)left_record);
+                }
+                stride = (unsigned int)g_triangleViewportState.row_stride;
+                left_offset += 12u;
+                right_offset += 12u;
+                processed_rows++;
+                g_triangleWorkspaceARasterCursor += stride;
+                output = (volatile GfxTriangleEdgeBufferHeader *)g_spriteWorkspaceABuffer0;
+                count = output->count;
+            } while (count > (int)processed_rows);
+        }
+        right_offset = processed_rows * 12u;
+        left_offset = 0;
+        processed_rows = 0;
+        output = (volatile GfxTriangleEdgeBufferHeader *)g_spriteWorkspaceABuffer2;
+        count = output->count;
+        if (count > 0) {
+            do {
+                left_base = (unsigned int)(uintptr_t)g_spriteWorkspaceABuffer2;
+                left_record = (volatile GfxTriangleSpanEdgeRecord *)(uintptr_t)(left_base + left_offset + 8u);
+                left_x = left_record->x;
+                clip_left = g_triangleViewportState.clip_left_integer;
+                if (clip_left > left_x) {
+                    right_base = (unsigned int)(uintptr_t)g_spriteWorkspaceABuffer1;
+                    right_record = (volatile GfxTriangleSpanEdgeRecord *)(uintptr_t)(right_base + right_offset + 8u);
+                    texture_u = right_record->texture_u;
+                    integer_u = GFX_EDGE_SAR(texture_u, 8);
+                    texture_v = right_record->texture_v;
+                    packed_uv = (texture_v & 65535u) + (texture_u << 24);
+                    right_x = right_record->x;
+                    clip_left = g_triangleViewportState.clip_left_integer;
+                    span_count = (unsigned int)right_x - (unsigned int)clip_left;
+                    clip_left = g_triangleViewportState.clip_left_integer;
+                    destination = (unsigned int)clip_left + g_triangleWorkspaceARasterCursor;
+                    Gfx_DrawWorkspaceAClippedTriangleSpan((unsigned char *)(uintptr_t)destination, (int)span_count,
+                        packed_uv, integer_u);
+                } else {
+                    right_base = (unsigned int)(uintptr_t)g_spriteWorkspaceABuffer1;
+                    right_record = (volatile GfxTriangleSpanEdgeRecord *)(uintptr_t)(right_base + right_offset + 8u);
+                    texture_u = right_record->texture_u;
+                    integer_u = GFX_EDGE_SAR(texture_u, 8);
+                    texture_v = right_record->texture_v;
+                    packed_uv = (texture_v & 65535u) + (texture_u << 24);
+                    right_x = right_record->x;
+                    span_count = (unsigned int)right_x - (unsigned int)left_x - 1u;
+                    destination = g_triangleWorkspaceARasterCursor;
+                    destination += (unsigned int)left_x + 1u;
+                    Gfx_DrawWorkspaceATriangleSpan((unsigned char *)(uintptr_t)destination, (int)span_count,
+                        packed_uv, integer_u, (const GfxTriangleSpanEdgeRecord *)left_record);
+                }
+                stride = (unsigned int)g_triangleViewportState.row_stride;
+                left_offset += 12u;
+                right_offset += 12u;
+                processed_rows++;
+                g_triangleWorkspaceARasterCursor += stride;
+                output = (volatile GfxTriangleEdgeBufferHeader *)g_spriteWorkspaceABuffer2;
+                count = output->count;
+            } while (count > (int)processed_rows);
+        }
+    } else {
+        output = (volatile GfxTriangleEdgeBufferHeader *)g_spriteWorkspaceABuffer0;
+        Gfx_BuildClippedCorrectedTriangleEdge(&g_triangleWorkspaceAClippedPacket, output);
+        x_start = g_triangleVertices.x0;
+        y_start = g_triangleVertices.y0;
+        x_end = g_triangleVertices.x2;
+        g_triangleWorkspaceAClippedPacket.x0 = x_start;
+        y_end = g_triangleVertices.y2;
+        g_triangleWorkspaceAClippedPacket.y0 = y_start;
+        u_start = g_triangleVertices.texture_u0;
+        g_triangleWorkspaceAClippedPacket.x1 = x_end;
+        v_start = g_triangleVertices.texture_v0;
+        g_triangleWorkspaceAClippedPacket.y1 = y_end;
+        u_end = g_triangleVertices.texture_u2;
+        g_triangleWorkspaceAClippedPacket.texture_u0 = u_start;
+        v_end = g_triangleVertices.texture_v2;
+        g_triangleWorkspaceAClippedPacket.texture_v0 = v_start;
+        g_triangleWorkspaceAClippedPacket.texture_u1 = u_end;
+        g_triangleWorkspaceAClippedPacket.texture_v1 = v_end;
+        output = (volatile GfxTriangleEdgeBufferHeader *)g_spriteWorkspaceABuffer1;
+        Gfx_BuildClippedRawTriangleEdge(&g_triangleWorkspaceAClippedPacket, output);
+        x_start = g_triangleVertices.x1;
+        y_start = g_triangleVertices.y1;
+        x_end = g_triangleVertices.x2;
+        g_triangleWorkspaceAClippedPacket.x0 = x_start;
+        y_end = g_triangleVertices.y2;
+        g_triangleWorkspaceAClippedPacket.y0 = y_start;
+        u_start = g_triangleVertices.texture_u1;
+        g_triangleWorkspaceAClippedPacket.x1 = x_end;
+        v_start = g_triangleVertices.texture_v1;
+        g_triangleWorkspaceAClippedPacket.y1 = y_end;
+        u_end = g_triangleVertices.texture_u2;
+        g_triangleWorkspaceAClippedPacket.texture_u0 = u_start;
+        v_end = g_triangleVertices.texture_v2;
+        g_triangleWorkspaceAClippedPacket.texture_v0 = v_start;
+        g_triangleWorkspaceAClippedPacket.texture_u1 = u_end;
+        g_triangleWorkspaceAClippedPacket.texture_v1 = v_end;
+        output = (volatile GfxTriangleEdgeBufferHeader *)g_spriteWorkspaceABuffer2;
+        Gfx_BuildClippedCorrectedTriangleEdge(&g_triangleWorkspaceAClippedPacket, output);
+        output = (volatile GfxTriangleEdgeBufferHeader *)g_spriteWorkspaceABuffer1;
+        y_start = output->start_y;
+        stride = (unsigned int)g_triangleViewportState.row_stride;
+        g_triangleWorkspaceARasterCursor += (unsigned int)y_start * stride;
+        processed_rows = 0;
+        left_offset = 0;
+        right_offset = 0;
+        output = (volatile GfxTriangleEdgeBufferHeader *)g_spriteWorkspaceABuffer0;
+        count = output->count;
+        if (count > 0) {
+            do {
+                left_base = (unsigned int)(uintptr_t)g_spriteWorkspaceABuffer1;
+                left_record = (volatile GfxTriangleSpanEdgeRecord *)(uintptr_t)(left_base + left_offset + 8u);
+                left_x = left_record->x;
+                clip_left = g_triangleViewportState.clip_left_integer;
+                if (clip_left > left_x) {
+                    right_base = (unsigned int)(uintptr_t)g_spriteWorkspaceABuffer0;
+                    right_record = (volatile GfxTriangleSpanEdgeRecord *)(uintptr_t)(right_base + right_offset + 8u);
+                    texture_u = right_record->texture_u;
+                    integer_u = GFX_EDGE_SAR(texture_u, 8);
+                    texture_v = right_record->texture_v;
+                    packed_uv = (texture_v & 65535u) + (texture_u << 24);
+                    right_x = right_record->x;
+                    clip_left = g_triangleViewportState.clip_left_integer;
+                    span_count = (unsigned int)right_x - (unsigned int)clip_left;
+                    clip_left = g_triangleViewportState.clip_left_integer;
+                    destination = (unsigned int)clip_left + g_triangleWorkspaceARasterCursor;
+                    Gfx_DrawWorkspaceAClippedTriangleSpan((unsigned char *)(uintptr_t)destination, (int)span_count,
+                        packed_uv, integer_u);
+                } else {
+                    right_base = (unsigned int)(uintptr_t)g_spriteWorkspaceABuffer0;
+                    right_record = (volatile GfxTriangleSpanEdgeRecord *)(uintptr_t)(right_base + right_offset + 8u);
+                    texture_u = right_record->texture_u;
+                    integer_u = GFX_EDGE_SAR(texture_u, 8);
+                    texture_v = right_record->texture_v;
+                    packed_uv = (texture_v & 65535u) + (texture_u << 24);
+                    right_x = right_record->x;
+                    span_count = (unsigned int)right_x - (unsigned int)left_x - 1u;
+                    destination = g_triangleWorkspaceARasterCursor;
+                    destination += (unsigned int)left_x + 1u;
+                    Gfx_DrawWorkspaceATriangleSpan((unsigned char *)(uintptr_t)destination, (int)span_count,
+                        packed_uv, integer_u, (const GfxTriangleSpanEdgeRecord *)left_record);
+                }
+                stride = (unsigned int)g_triangleViewportState.row_stride;
+                left_offset += 12u;
+                right_offset += 12u;
+                processed_rows++;
+                g_triangleWorkspaceARasterCursor += stride;
+                output = (volatile GfxTriangleEdgeBufferHeader *)g_spriteWorkspaceABuffer0;
+                count = output->count;
+            } while (count > (int)processed_rows);
+        }
+        left_offset = processed_rows * 12u;
+        right_offset = 0;
+        processed_rows = 0;
+        output = (volatile GfxTriangleEdgeBufferHeader *)g_spriteWorkspaceABuffer2;
+        count = output->count;
+        if (count > 0) {
+            do {
+                left_base = (unsigned int)(uintptr_t)g_spriteWorkspaceABuffer1;
+                left_record = (volatile GfxTriangleSpanEdgeRecord *)(uintptr_t)(left_base + left_offset + 8u);
+                left_x = left_record->x;
+                clip_left = g_triangleViewportState.clip_left_integer;
+                if (clip_left > left_x) {
+                    right_base = (unsigned int)(uintptr_t)g_spriteWorkspaceABuffer2;
+                    right_record = (volatile GfxTriangleSpanEdgeRecord *)(uintptr_t)(right_base + right_offset + 8u);
+                    texture_u = right_record->texture_u;
+                    integer_u = GFX_EDGE_SAR(texture_u, 8);
+                    texture_v = right_record->texture_v;
+                    packed_uv = (texture_v & 65535u) + (texture_u << 24);
+                    right_x = right_record->x;
+                    clip_left = g_triangleViewportState.clip_left_integer;
+                    span_count = (unsigned int)right_x - (unsigned int)clip_left;
+                    clip_left = g_triangleViewportState.clip_left_integer;
+                    destination = (unsigned int)clip_left + g_triangleWorkspaceARasterCursor;
+                    Gfx_DrawWorkspaceAClippedTriangleSpan((unsigned char *)(uintptr_t)destination, (int)span_count,
+                        packed_uv, integer_u);
+                } else {
+                    right_base = (unsigned int)(uintptr_t)g_spriteWorkspaceABuffer2;
+                    right_record = (volatile GfxTriangleSpanEdgeRecord *)(uintptr_t)(right_base + right_offset + 8u);
+                    texture_u = right_record->texture_u;
+                    integer_u = GFX_EDGE_SAR(texture_u, 8);
+                    texture_v = right_record->texture_v;
+                    packed_uv = (texture_v & 65535u) + (texture_u << 24);
+                    right_x = right_record->x;
+                    span_count = (unsigned int)right_x - (unsigned int)left_x - 1u;
+                    destination = g_triangleWorkspaceARasterCursor;
+                    destination += (unsigned int)left_x + 1u;
+                    Gfx_DrawWorkspaceATriangleSpan((unsigned char *)(uintptr_t)destination, (int)span_count,
+                        packed_uv, integer_u, (const GfxTriangleSpanEdgeRecord *)left_record);
+                }
+                stride = (unsigned int)g_triangleViewportState.row_stride;
+                left_offset += 12u;
+                right_offset += 12u;
+                processed_rows++;
+                g_triangleWorkspaceARasterCursor += stride;
+                output = (volatile GfxTriangleEdgeBufferHeader *)g_spriteWorkspaceABuffer2;
+                count = output->count;
+            } while (count > (int)processed_rows);
+        }
     }
 }
 

@@ -117,3 +117,5 @@ blockers remain distinct from the complete COFF-companion link proof.
 Matching these parents is relocation-aware function progress. It does not certify
 original sections/absolute layout, all unreviewed code, native complete game,
 two clean identical builds or byte-for-byte executable equality.
+
+The [current complete C parent contracts](../ports/renderer-triangle-parents.md) qualify the ordinary/clipped and workspace A definitions with the pinned compiler. Their original helper execution, native caller/pixel closure and limits supersede the former private register/stack assembly exception for these four entries. Earlier verifier counts above describe retained historical experiments.

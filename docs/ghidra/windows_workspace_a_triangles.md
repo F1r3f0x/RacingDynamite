@@ -44,3 +44,5 @@ both parent functions by 8 bytes compared to their Workspace B counterparts.
 Row processing and edge traversal retain the exact two-edge assignment and upper/lower halves.
 Frame starts from raw long/short header startY times live stride. Empty or reversed spans
 retain original helper semantics and cursor advancement.
+
+The [current complete C parent contracts](../ports/renderer-triangle-parents.md) qualify both workspace A definitions with the pinned compiler. The comparison preserves the maximum-read/minimum-publication ordering, prepared clipped state and live row effects; native original pixel and draw-list caller checks cover the supplied scenarios. Earlier GCC descriptions are historical evidence.

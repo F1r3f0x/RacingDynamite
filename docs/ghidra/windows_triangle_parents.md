@@ -83,3 +83,5 @@ conservative source-context renewal.
 No playable-game completion is claimed. Next reconstruct/migrate real sprite
 consumers and workspace/startup integration, then validate menus/input/audio and
 representative races natively. Original assets remain unchanged; goal stays active.
+
+The [current complete C parent contracts](../ports/renderer-triangle-parents.md) qualify the ordinary/clipped and workspace A definitions with the pinned compiler. Their original helper execution, native caller/pixel closure and limits supersede the former private register/stack assembly exception for these four entries. Earlier verifier counts above describe retained historical experiments.

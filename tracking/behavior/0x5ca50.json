@@ -1,0 +1,49 @@
+{
+  "rva": 379472,
+  "symbol": "Gfx_RasterizeTexturedTriangle",
+  "owner": "decomp/src/renderer.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "triangle-parent-ordinary-v1",
+  "scope": "Compare complete parent state/pixels and every ordered non-stack memory access with executed original helpers, including prepared clipped entry, aliases, first pointer/write/division faults and live helper-return changes to texture/lookup, cursor/stride, counts and slots. Native closure checks original zero data and complete frozen original pixel planes in both workspaces, plus actual sprite and installed draw-list callers.",
+  "assumptions": [
+    "Windows x86 cdecl",
+    "Public packet-pointer entries preserve Windows cdecl nonvolatile registers; original EAX is incidental and current consumers treat the result as void",
+    "Test-only adapters preserve C nonvolatile registers around the original private helper ABI; accepted helper contracts and real production native calls cover the C closure",
+    "Clipped entry fixtures obtain sorted geometry/range/texture state by executing the real original outer parent",
+    "Valid caller-owned edge storage has the authentic 8408-byte capacity; the original pixel expectations are freshly replayed"
+  ],
+  "exclusions": [
+    "Private stack/code aliases, incidental EAX/scratch condition flags and exception recovery",
+    "Invalid nonzero direction flags, concurrent rendering and exhaustive geometry/assets",
+    "Execution beyond 100000 observed non-stack memory accesses and whole-game/visual/audio fidelity"
+  ],
+  "fixtures": {
+    "tests/triangle_parents/run_ordinary.py": "0deff91256362ae6e52f7781c2e5ccba607e5058d7f71807945adb2f49932033",
+    "tests/triangle_parents/oracle.py": "057f258b3dee4b9da6a275b3edd93bc80a1abc50e780feda725bddce3a33cdd7",
+    "tests/triangle_parents/caller.c": "430e969453831b73a6c254270227edf78a6b3f1eabd78554cc2d3bbc7e99494a",
+    "tests/raster_gradients/caller.c": "982d0cf1f3d40034983b694bbae592a568302b44bce964a2c92eb2faf174b549",
+    "tests/raster_gradients/expected_pixels.h": "ab25cd4c3bc87705f705b803ff27c8fdc92342c7adf1f26ad6b50d24ecfdafb5",
+    "tests/raster_gradients/original_pixels.py": "62f799a72c610f15f9f0be9316c9b0ac536567d8ac8b96ac0bca02ec68fab332",
+    "tests/sprite_preparation/caller.c": "3778a65f6df1a519f7cb8ba4860f8468cfd3446b6d351f910ac260e193b915a8",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
+  },
+  "review": {
+    "commit": "72bae77a515c9800b47c302346d6f2d7212d1045",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-triangle-parents/reviewed-unique-case-labels",
+    "result": "build/tri-ordinary/880b44500e3e4d9c82d40e1fc8fc14a0/result.json",
+    "result_sha256": "b04d9aeaec3791fdeef2f09acc64b237410e3ba2b7bece07d6dd8c5c5b59f691",
+    "owner_sha256": "49e27c4cd1da5499a298e189429d382155f9c31b553037482da0c107492705a2",
+    "link_report_sha256": "8a5866e51cea9867963e41cf4f80e1182bc6f3e97763217d31fb3b870d2c1ad5",
+    "cases_sha256": "fae92a7bdfc8f0d63577432dddf528da27a5bec11f9725785a19cae867a6822a",
+    "cases": 112,
+    "mutation_detections": 111,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 133
+    }
+  }
+}

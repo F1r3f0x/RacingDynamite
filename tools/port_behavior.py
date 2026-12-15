@@ -30,6 +30,38 @@ class Contract:
 
 # A review selects a known contract. Only the registry supplies executable paths.
 CONTRACTS = {
+    'triangle-parent-ordinary-v1': Contract(
+        0x5ca50, '_Gfx_RasterizeTexturedTriangle', 'tests/triangle_parents/run_ordinary.py',
+        ('tests/triangle_parents/oracle.py', 'tests/triangle_parents/caller.c',
+         'tests/raster_gradients/caller.c', 'tests/raster_gradients/expected_pixels.h',
+         'tests/raster_gradients/original_pixels.py',
+         'tests/sprite_preparation/caller.c', 'tests/table_init/contract.py',
+         'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/tri-ordinary'), 133),
+    'triangle-parent-clipped-v1': Contract(
+        0x5d170, '_Gfx_RasterizeClippedTriangle', 'tests/triangle_parents/run_clipped.py',
+        ('tests/triangle_parents/oracle.py', 'tests/triangle_parents/caller.c',
+         'tests/raster_gradients/caller.c', 'tests/raster_gradients/expected_pixels.h',
+         'tests/raster_gradients/original_pixels.py',
+         'tests/sprite_preparation/caller.c', 'tests/table_init/contract.py',
+         'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/tri-clipped'), 132),
+    'triangle-parent-workspace-v1': Contract(
+        0x5d8a0, '_Gfx_RasterizeWorkspaceATriangle', 'tests/triangle_parents/run_workspace.py',
+        ('tests/triangle_parents/oracle.py', 'tests/triangle_parents/caller.c',
+         'tests/raster_gradients/caller.c', 'tests/raster_gradients/expected_pixels.h',
+         'tests/raster_gradients/original_pixels.py',
+         'tests/sprite_preparation/caller.c', 'tests/table_init/contract.py',
+         'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/tri-workspace'), 133),
+    'triangle-parent-workspace-clipped-v1': Contract(
+        0x5dfb0, '_Gfx_RasterizeWorkspaceAClippedTriangle', 'tests/triangle_parents/run_workspace_clipped.py',
+        ('tests/triangle_parents/oracle.py', 'tests/triangle_parents/caller.c',
+         'tests/raster_gradients/caller.c', 'tests/raster_gradients/expected_pixels.h',
+         'tests/raster_gradients/original_pixels.py',
+         'tests/sprite_preparation/caller.c', 'tests/table_init/contract.py',
+         'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/tri-workspace-clipped'), 132),
     'sprite-draw-v1': Contract(
         0x571b0, '_Gfx_DrawSpriteNative', 'tests/sprite_draw/run.py',
         ('tests/sprite_draw/oracle.py', 'tests/sprite_draw/native_indirect.py',

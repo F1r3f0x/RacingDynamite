@@ -63,6 +63,7 @@ This guide covers the engine and asset formats of *Ignition* (1997). The port ta
 | [Windows resource lightmap baking](ports/resource-lightmap-bake.md) | Lighting grid precision, texture creation and resource replacement. |
 | [Windows legacy named records](ports/legacy-named.md) | First-live selection, real cloning and the removal root clear. |
 | [Windows primitive name lists](ports/primitive-name-list.md) | Prefix selection, temporary separators and ID list publication. |
+| [Windows triangle parents](ports/renderer-triangle-parents.md) | Geometry, clipping, live row state and original pixel/caller closure. |
 | [Windows native sprite draw](ports/graphics-sprite-draw.md) | Ordered conversion/coefficient publication and the real installed dispatch. |
 | [Windows sprite packet rasterization](ports/renderer-sprite-raster.md) | Grouped pixel prefetches, clipping, aliases and wrapping row counts. |
 | [Windows sprite requests and preparation](ports/renderer-sprite-preparation.md) | Live descriptor publications, wrapped transforms and two triangle packets. |
