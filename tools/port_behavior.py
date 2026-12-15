@@ -30,6 +30,35 @@ class Contract:
 
 # A review selects a known contract. Only the registry supplies executable paths.
 CONTRACTS = {
+    'lisa-shadow-triangle-v1': Contract(
+        0x4cf00, '_Lisa_EmitPolygon4CF00', 'tests/lisa_shadow/run_shadow.py',
+        ('tests/lisa_shadow/oracle.py', 'tests/lisa_shadow/original_controls.py',
+         'tests/lisa_shadow/native_calls.py', 'tests/lisa_shadow/native_controls.py',
+         'tests/lisa_shadow/caller.c', 'tests/lisa_left_clamp/native_binding.py',
+         'tests/table_init/contract.py', 'tools/port_leaf_contract.py',
+         'tools/lisa_port_contract.py', 'tools/matching_core.py',
+         'tools/vendor_runtime.py', 'tools/lisa_command_tables.py'),
+        Path('build/lisa-shadow-triangle'), 181),
+    'lisa-billboard-7-v1': Contract(
+        0x4d0f0, '_Lisa_EmitPolygon4D0F0', 'tests/lisa_billboards/run_7.py',
+        ('tests/lisa_billboards/run_common.py', 'tests/lisa_billboards/oracle.py',
+         'tests/lisa_billboards/original_controls.py', 'tests/lisa_billboards/native_calls.py',
+         'tests/lisa_billboards/native_controls.py', 'tests/lisa_billboards/native_status_7.json',
+         'tests/lisa_billboards/caller.c', 'tests/font_scan/contract.py',
+         'tests/lisa_left_clamp/native_binding.py', 'tests/table_init/contract.py',
+         'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py',
+         'tools/matching_core.py', 'tools/vendor_runtime.py', 'tools/lisa_command_tables.py'),
+        Path('build/lisa-billboard-7'), 181),
+    'lisa-billboard-8-v1': Contract(
+        0x4d230, '_Lisa_EmitPolygon4D230', 'tests/lisa_billboards/run_8.py',
+        ('tests/lisa_billboards/run_common.py', 'tests/lisa_billboards/oracle.py',
+         'tests/lisa_billboards/original_controls.py', 'tests/lisa_billboards/native_calls.py',
+         'tests/lisa_billboards/native_controls.py', 'tests/lisa_billboards/native_status_8.json',
+         'tests/lisa_billboards/caller.c', 'tests/font_scan/contract.py',
+         'tests/lisa_left_clamp/native_binding.py', 'tests/table_init/contract.py',
+         'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py',
+         'tools/matching_core.py', 'tools/vendor_runtime.py', 'tools/lisa_command_tables.py'),
+        Path('build/lisa-billboard-8'), 181),
     'lisa-depth-blend-v1': Contract(
         0x4cb20, '_Lisa_EmitPolygon4CB20', 'tests/lisa_depth_blend/run_blend.py',
         ('tests/lisa_depth_blend/oracle.py', 'tests/lisa_depth_blend/original_controls.py',

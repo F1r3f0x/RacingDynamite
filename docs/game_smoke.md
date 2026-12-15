@@ -238,3 +238,27 @@ It does not establish Championship progression, multiplayer, exhaustive
 tracks/assets, timing, pixel/audio fidelity or later commits. On recurrence
 of the presentation or teardown issue, retain window/mode/state correlation
 and capture the signal sender and launcher teardown phase.
+
+## Reviewed depth-blend integration
+
+At `3de9ae4`, serial authenticated-original and qualified-image controls each
+completed one Coop solo Championship on track 0: three laps, last-place results
+and quit, stable menu return and normal exit. Game, observer, driver, launcher
+and foreground supervisor statuses were zero. Both midrace, finish, results
+and stable-menu image sets were inspected directly at native 320×200 resolution.
+Captured PCM was nonzero, without a listening or audio fidelity verdict.
+[Private retained pair](../build/race-drive-v7/3de9ae4-championship-pair.json)
+and [review and limits](../build/race-drive-v7/3de9ae4-championship-review.json).
+
+All 245 original and 255 qualified grid-through-menu mode samples were 320×200.
+All 244 original and 254 qualified racing window samples had Wine outer/client
+rectangles `(0,0,320,200)`, identified the game as Wine foreground and were not
+iconic. The earlier intermittent presentation difference did not recur; its
+cause and earlier launcher-143 outcomes remain unexplained. These samples do
+not establish host Wayland activation or DirectDraw surface internals.
+
+This checks integration after the depth-blend helper. It predates the shadow
+and billboard producer ports and does not establish Championship progression,
+multiplayer, exhaustive tracks/assets, timing or pixel/audio fidelity. On
+recurrence, retain window/mode/state correlation and capture the actual signal
+sender and launcher teardown phase.

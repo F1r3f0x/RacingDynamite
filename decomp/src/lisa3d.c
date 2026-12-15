@@ -11157,259 +11157,248 @@ extern uint8_t * volatile g_pLisaShadeTable63C5F4;
 /* Shared original binary64 operand at VA0047AEA8. */
 const volatile double g_lisaBillboardDepthScale = 2.8;
 
-/* Four native saves and one reserved DWORD, followed by the caller return. */
-typedef struct LisaBillboardFrame {
-    uint32_t saved_ebp, saved_edi, saved_esi, saved_ebx;
-    int32_t depth;
-    uint32_t return_address;
-} LisaBillboardFrame;
-typedef char LisaBillboardFrameSize[(sizeof(LisaBillboardFrame) == 24) ? 1 : -1];
-typedef char LisaBillboardDepthOffset[(offsetof(LisaBillboardFrame, depth) == 16) ? 1 : -1];
-typedef char LisaBillboardReturnOffset[(offsetof(LisaBillboardFrame, return_address) == 20) ? 1 : -1];
-enum { BB_LOCAL=sizeof(int32_t), BB_DEPTH=offsetof(LisaBillboardFrame, depth),
-    BB_CAMERA_SCALE_Y=offsetof(LisaCamera, projection_scale_y),
-    BB_OBJECT_OPTION=offsetof(LisaSpatialObject, option_a),
-    BB_POLYGON_BYTES=9*sizeof(uint32_t) };
+/* Original opcode-7 packet, including self-pointers into its payload. */
+typedef struct LisaSceneBillboardPacket {
+    uint32_t opcode;
+    int32_t *rectangle, *extent;
+    int32_t x, y, half_u, half_v, u0, v0, u1, v1;
+    uint8_t *texture;
+    void *lookup;
+    int32_t width;
+    uint32_t zero0, zero1;
+    int32_t height;
+} LisaSceneBillboardPacket;
+typedef char LisaSceneBillboardPacketSize[(sizeof(LisaSceneBillboardPacket)==68)?1:-1];
+typedef char LisaSceneBillboardRectangle[(offsetof(LisaSceneBillboardPacket,half_u)==20)?1:-1];
+typedef char LisaSceneBillboardExtent[(offsetof(LisaSceneBillboardPacket,width)==52)?1:-1];
+
+typedef char LisaBillboardPacket_opcode[(offsetof(LisaSceneBillboardPacket,opcode)==0)?1:-1];
+typedef char LisaBillboardPacket_rectangle[(offsetof(LisaSceneBillboardPacket,rectangle)==4)?1:-1];
+typedef char LisaBillboardPacket_extent[(offsetof(LisaSceneBillboardPacket,extent)==8)?1:-1];
+typedef char LisaBillboardPacket_x[(offsetof(LisaSceneBillboardPacket,x)==12)?1:-1];
+typedef char LisaBillboardPacket_y[(offsetof(LisaSceneBillboardPacket,y)==16)?1:-1];
+typedef char LisaBillboardPacket_half_u[(offsetof(LisaSceneBillboardPacket,half_u)==20)?1:-1];
+typedef char LisaBillboardPacket_half_v[(offsetof(LisaSceneBillboardPacket,half_v)==24)?1:-1];
+typedef char LisaBillboardPacket_u0[(offsetof(LisaSceneBillboardPacket,u0)==28)?1:-1];
+typedef char LisaBillboardPacket_v0[(offsetof(LisaSceneBillboardPacket,v0)==32)?1:-1];
+typedef char LisaBillboardPacket_u1[(offsetof(LisaSceneBillboardPacket,u1)==36)?1:-1];
+typedef char LisaBillboardPacket_v1[(offsetof(LisaSceneBillboardPacket,v1)==40)?1:-1];
+typedef char LisaBillboardPacket_texture[(offsetof(LisaSceneBillboardPacket,texture)==44)?1:-1];
+typedef char LisaBillboardPacket_lookup[(offsetof(LisaSceneBillboardPacket,lookup)==48)?1:-1];
+typedef char LisaBillboardPacket_width[(offsetof(LisaSceneBillboardPacket,width)==52)?1:-1];
+typedef char LisaBillboardPacket_zero0[(offsetof(LisaSceneBillboardPacket,zero0)==56)?1:-1];
+typedef char LisaBillboardPacket_zero1[(offsetof(LisaSceneBillboardPacket,zero1)==60)?1:-1];
+typedef char LisaBillboardPacket_height[(offsetof(LisaSceneBillboardPacket,height)==64)?1:-1];
 
 /* @original Lisa_EmitPolygon4D0F0 (IGN_WIN.EXE @ 0x0044D0F0, original source unknown)
- * @fidelity EXACT
- * Native x87/ordered publication exception; see windows_lisa_billboard.md.
+ * @fidelity ADAPTED
+ * Complete C billboard packet and extended products; see docs/ports/lisa-billboards.md.
  */
 #pragma optimize("s", on)
-__declspec(naked)
 void Lisa_EmitPolygon4D0F0(void)
 {
     static const volatile float billboardSize = 4.0f;
-    __asm {
-        sub esp, BB_LOCAL
-        push ebx
-        push esi
-        push edi
-        mov esi, g_lisaScenePolygon
-        push ebp
-        mov ebp, g_lisaSceneVertices
-        mov eax, [esi+4]
-        lea ecx, [eax+eax*2]
-        mov edx, [ebp+ecx*4+8]
-        cmp edx, 200
-        jle billboard_done
-        mov edi, g_lisaSceneCommandCursor
-        mov ebx, [edi]
-        lea eax, [ebx+20]
-        lea edx, [ebx+52]
-        mov dword ptr [ebx], 7
-        mov [ebx+4], eax
-        mov eax, [ebp+ecx*4]
-        mov [ebx+8], edx
-        mov edx, [ebp+ecx*4+4]
-        mov [ebx+12], eax
-        mov eax, [esi+8]
-        mov [ebx+16], edx
-        add eax, [esi+16]
-        cdq
-        sub eax, edx
-        mov edx, [esi+8]
-        sar eax, 1
-        sub eax, edx
-        mov edx, [esi+20]
-        mov [ebx+20], eax
-        mov eax, [esi+12]
-        add eax, edx
-        cdq
-        sub eax, edx
-        mov edx, [esi+12]
-        sar eax, 1
-        mov [ebx+32], edx
-        sub eax, edx
-        mov edx, [esi+20]
-        mov [ebx+24], eax
-        mov [ebx+40], edx
-        mov eax, [esi+8]
-        mov ecx, [ebp+ecx*4+8]
-        mov [ebx+28], eax
-        mov [esp+BB_DEPTH], ecx
-        fild dword ptr [esp+BB_DEPTH]
-        fild dword ptr [esi+28]
-        fld billboardSize
-        fdiv st(0), st(2)
-        mov eax, [esi+16]
-        mov [ebx+36], eax
-        xor ebp, ebp
-        mov eax, g_lisaActiveShadeTable
-        mov [ebx+48], eax
-        fmul st(1), st(0)
-        fxch st(1)
-        call _ftol
-        fild dword ptr [esi+32]
-        mov [ebx+52], eax
-        mov [ebx+56], ebp
-        mov [ebx+60], ebp
-        fmulp st(1), st(0)
-        call _ftol
-        fmul g_lisaBillboardDepthScale
-        mov [ebx+64], eax
-        call _ftol
-        sar eax, 4
-        mov ecx, g_lisaSceneMipBinding
-        mov edx, [esi+24]
-        /* Original scheduler NOP at 0044D1D5. */
-        nop
-        mov ecx, [ecx-20]
-        add ecx, edx
-        mov [ebx+44], ecx
-        mov ecx, g_lisaSceneActiveObject
-        cmp word ptr [ecx+BB_OBJECT_OPTION], 100
-        jl billboard_publish
-        sub eax, 92
-        jns billboard_publish
-        xor eax, eax
-billboard_publish:
-        lea ebp, [edi+8]
-        add ebx, 68
-        cmp eax, 6000
-        /* Original scheduler NOP at 0044D1FD. */
-        nop
-        mov [ebp], ebx
-        jl billboard_bucket
-        mov eax, 5999
-billboard_bucket:
-        mov ecx, g_lisaDepthBuckets
-        mov g_lisaSceneCommandCursor, ebp
-        mov edx, [ecx+eax*4]
-        mov [edi+4], edx
-        mov [ecx+eax*4], edi
-billboard_done:
-        add esi, BB_POLYGON_BYTES
-        pop ebp
-        pop edi
-        mov g_lisaScenePolygon, esi
-        pop esi
-        pop ebx
-        add esp, BB_LOCAL
-        ret
+    volatile uint32_t * volatile polygon;
+    volatile LisaObjectVertex * volatile vertices;
+    volatile LisaObjectVertex * volatile vertex;
+    volatile LisaSceneBillboardPacket * volatile packet;
+    volatile uint32_t * volatile cursor;
+    volatile uint32_t * volatile mips;
+    volatile uint32_t * volatile buckets;
+    volatile uint32_t * volatile bucket;
+    volatile uint32_t index, depth_z, u0, u1, v0, v1, sum, sign, half;
+    volatile uint32_t x, y, width_input, height_input, width_value, height_value;
+    volatile uint32_t depth_value, texture_offset, texture, shade, object, next_cursor, previous;
+    volatile int32_t material;
+    double factor, depth_coefficient;
+
+    polygon = (volatile uint32_t *)g_lisaScenePolygon;
+    vertices = g_lisaSceneVertices;
+    index = polygon[1];
+    vertex = (volatile LisaObjectVertex *)(uintptr_t)
+        ((uint32_t)(uintptr_t)vertices + index*12u);
+    depth_z = (uint32_t)vertex->z;
+    if ((int32_t)depth_z <= 200) goto consume_polygon;
+    cursor = g_lisaSceneCommandCursor;
+    packet = (volatile LisaSceneBillboardPacket *)(uintptr_t)cursor[0];
+    packet->opcode = 7u;
+    packet->rectangle = (int32_t *)((uint8_t *)packet + 20u);
+    x = (uint32_t)vertex->x;
+    packet->extent = (int32_t *)((uint8_t *)packet + 52u);
+    y = (uint32_t)vertex->y;
+    packet->x = x;
+    u0 = polygon[2];
+    packet->y = y;
+    u1 = polygon[4];
+    sum = u0 + u1;
+    sign = (uint32_t)((int32_t)sum >> 31);
+    sum -= sign;
+    u0 = polygon[2];
+    half = (uint32_t)((int32_t)sum >> 1) - u0;
+    v1 = polygon[5];
+    packet->half_u = half;
+    v0 = polygon[3];
+    sum = v0 + v1;
+    sign = (uint32_t)((int32_t)sum >> 31);
+    sum -= sign;
+    v0 = polygon[3];
+    packet->v0 = v0;
+    half = (uint32_t)((int32_t)sum >> 1) - v0;
+    v1 = polygon[5];
+    packet->half_v = half;
+    packet->v1 = v1;
+    u0 = polygon[2];
+    depth_z = (uint32_t)vertex->z;
+    packet->u0 = u0;
+    width_input = polygon[7];
+    factor = (double)billboardSize / (double)(int32_t)depth_z;
+    u1 = polygon[4];
+    packet->u1 = u1;
+    shade = (uint32_t)(uintptr_t)g_lisaActiveShadeTable;
+    packet->lookup = (void *)(uintptr_t)shade;
+    width_value = (uint32_t)(int64_t)((double)(int32_t)width_input * factor);
+    height_input = polygon[8];
+    packet->width = width_value;
+    packet->zero0 = 0u;
+    packet->zero1 = 0u;
+    height_value = (uint32_t)(int64_t)(factor * (double)(int32_t)height_input);
+    /* Capture the original coefficient before the height store. Arithmetic
+     * may follow that store; private FP temporaries at faults are excluded. */
+    depth_coefficient = g_lisaBillboardDepthScale;
+    packet->height = height_value;
+    depth_value = (uint32_t)(int64_t)((double)(int32_t)depth_z * depth_coefficient);
+    depth_value = (uint32_t)((int32_t)depth_value >> 4);
+    mips = g_lisaSceneMipBinding;
+    texture_offset = polygon[6];
+    texture = *(volatile uint32_t *)(uintptr_t)((uint32_t)(uintptr_t)mips - 20u);
+    texture += texture_offset;
+    packet->texture = (uint8_t *)(uintptr_t)texture;
+    object = (uint32_t)(uintptr_t)g_lisaSceneActiveObject;
+    material = *(volatile int16_t *)(uintptr_t)(object + 30u);
+    if (material >= 100) {
+        depth_value -= 92u;
+        if ((int32_t)depth_value < 0) depth_value = 0u;
     }
+    next_cursor = (uint32_t)(uintptr_t)cursor + 8u;
+    *(volatile uint32_t *)(uintptr_t)next_cursor = (uint32_t)(uintptr_t)packet + 68u;
+    if ((int32_t)depth_value >= 6000) depth_value = 5999u;
+    buckets = (volatile uint32_t *)(void *)g_lisaDepthBuckets;
+    g_lisaSceneCommandCursor = (uint32_t *)(uintptr_t)next_cursor;
+    bucket = (volatile uint32_t *)(uintptr_t)((uint32_t)(uintptr_t)buckets + depth_value*4u);
+    previous = *bucket;
+    cursor[1] = previous;
+    *bucket = (uint32_t)(uintptr_t)cursor;
+consume_polygon:
+    g_lisaScenePolygon = (LisaScenePolygon *)(uintptr_t)((uint32_t)(uintptr_t)polygon + 36u);
 }
 #pragma optimize("", on)
 
 /* @original Lisa_EmitPolygon4D230 (IGN_WIN.EXE @ 0x0044D230, original source unknown)
- * @fidelity EXACT
- * Native x87/ordered publication exception; see windows_lisa_billboard.md.
+ * @fidelity ADAPTED
+ * Complete C billboard packet and extended products; see docs/ports/lisa-billboards.md.
  */
 #pragma optimize("s", on)
-__declspec(naked)
 void Lisa_EmitPolygon4D230(void)
 {
     static const volatile float billboardWidth = 0.003952569328248501f;
-    static const double billboardHeight = 0.004820206304829848;
-    __asm {
-        sub esp, BB_LOCAL
-        push ebx
-        push esi
-        push edi
-        mov esi, g_lisaScenePolygon
-        push ebp
-        mov ebp, g_lisaSceneVertices
-        mov eax, [esi+4]
-        lea ebx, [eax+eax*2]
-        mov ecx, [ebp+ebx*4+8]
-        cmp ecx, 200
-        jle billboard_scaled_done
-        mov edx, g_lisaSceneCommandCursor
-        mov edi, [edx]
-        lea ecx, [edi+20]
-        lea eax, [edi+52]
-        mov dword ptr [edi], 7
-        mov [edi+4], ecx
-        mov [edi+8], eax
-        mov eax, [ebp+ebx*4]
-        and eax, 0xffffff00
-        mov edx, [esi+16]
-        mov [edi+12], eax
-        mov eax, [ebp+ebx*4+4]
-        and eax, 0xffffff00
-        mov [edi+16], eax
-        mov eax, [esi+8]
-        add eax, edx
-        cdq
-        sub eax, edx
-        mov edx, [esi+8]
-        sar eax, 1
-        sub eax, edx
-        mov [ecx], eax
-        mov ecx, [esi+12]
-        mov eax, [esi+20]
-        add eax, ecx
-        cdq
-        sub eax, edx
-        mov [edi+32], ecx
-        sar eax, 1
-        mov edx, [esi+8]
-        sub eax, ecx
-        mov [edi+28], edx
-        mov ecx, [esi+16]
-        mov edx, g_pLisaShadeTable63C5F4
-        mov [edi+24], eax
-        mov [edi+36], ecx
-        fld billboardWidth
-        fild dword ptr [esi+28]
-        mov eax, [esi+20]
-        mov ecx, g_lisaCamera
-        mov [edi+40], eax
-        mov [edi+48], edx
-        fild dword ptr [ecx+BB_CAMERA_SCALE_Y]
-        fmul st(2), st(0)
-        fxch st(1)
-        fmulp st(2), st(0)
-        fxch st(1)
-        call _ftol
-        fmul billboardHeight
-        fild dword ptr [esi+32]
-        mov dword ptr [edi+56], 0
-        mov dword ptr [edi+60], 0
-        fmulp st(1), st(0)
-        mov [edi+52], eax
-        call _ftol
-        fild dword ptr [ebp+ebx*4+8]
-        mov [edi+64], eax
-        fmul g_lisaBillboardDepthScale
-        call _ftol
-        sar eax, 4
-        mov ecx, g_lisaSceneMipBinding
-        mov ecx, [ecx-20]
-        mov edx, [esi+24]
-        mov ebx, g_lisaSceneActiveObject
-        add ecx, edx
-        cmp word ptr [ebx+BB_OBJECT_OPTION], 100
-        mov [edi+44], ecx
-        jl billboard_scaled_publish
-        sub eax, 92
-        jns billboard_scaled_publish
-        xor eax, eax
-billboard_scaled_publish:
-        mov ebx, g_lisaSceneCommandCursor
-        add edi, 68
-        mov [ebx+8], edi
-        add ebx, 8
-        cmp eax, 6000
-        jl billboard_scaled_bucket
-        mov eax, 5999
-billboard_scaled_bucket:
-        mov ecx, g_lisaDepthBuckets
-        mov edx, g_lisaSceneCommandCursor
-        mov g_lisaSceneCommandCursor, ebx
-        mov edi, [ecx+eax*4]
-        mov [edx+4], edi
-        mov [ecx+eax*4], edx
-billboard_scaled_done:
-        add esi, BB_POLYGON_BYTES
-        pop ebp
-        pop edi
-        mov g_lisaScenePolygon, esi
-        pop esi
-        pop ebx
-        add esp, BB_LOCAL
-        ret
+    static const volatile double billboardHeight = 0.004820206304829848;
+    volatile uint32_t * volatile polygon;
+    volatile LisaObjectVertex * volatile vertices;
+    volatile LisaObjectVertex * volatile vertex;
+    volatile LisaSceneBillboardPacket * volatile packet;
+    volatile LisaCamera * volatile camera;
+    volatile uint32_t * volatile cursor;
+    volatile uint32_t * volatile mips;
+    volatile uint32_t * volatile buckets;
+    volatile uint32_t * volatile bucket;
+    volatile uint32_t index, depth_z, u0, u1, v0, v1, sum, sign, half;
+    volatile uint32_t x, y, width_input, height_input, width_value, height_value;
+    volatile uint32_t depth_value, texture_offset, texture, shade, object, next_cursor, previous;
+    volatile int32_t material, projection_y;
+    double width_coefficient, height_coefficient, depth_coefficient;
+
+    polygon = (volatile uint32_t *)g_lisaScenePolygon;
+    vertices = g_lisaSceneVertices;
+    index = polygon[1];
+    vertex = (volatile LisaObjectVertex *)(uintptr_t)
+        ((uint32_t)(uintptr_t)vertices + index*12u);
+    depth_z = (uint32_t)vertex->z;
+    if ((int32_t)depth_z <= 200) goto consume_polygon;
+    cursor = g_lisaSceneCommandCursor;
+    packet = (volatile LisaSceneBillboardPacket *)(uintptr_t)cursor[0];
+    packet->opcode = 7u;
+    packet->rectangle = (int32_t *)((uint8_t *)packet + 20u);
+    packet->extent = (int32_t *)((uint8_t *)packet + 52u);
+    x = (uint32_t)vertex->x & 0xffffff00u;
+    u1 = polygon[4];
+    packet->x = x;
+    y = (uint32_t)vertex->y & 0xffffff00u;
+    packet->y = y;
+    u0 = polygon[2];
+    sum = u0 + u1;
+    sign = (uint32_t)((int32_t)sum >> 31);
+    sum -= sign;
+    u0 = polygon[2];
+    half = (uint32_t)((int32_t)sum >> 1) - u0;
+    packet->half_u = half;
+    v0 = polygon[3];
+    v1 = polygon[5];
+    sum = v1 + v0;
+    sign = (uint32_t)((int32_t)sum >> 31);
+    sum -= sign;
+    packet->v0 = v0;
+    half = (uint32_t)((int32_t)sum >> 1) - v0;
+    u0 = polygon[2];
+    packet->u0 = u0;
+    u1 = polygon[4];
+    shade = (uint32_t)(uintptr_t)g_pLisaShadeTable63C5F4;
+    packet->half_v = half;
+    packet->u1 = u1;
+    width_coefficient = (double)billboardWidth;
+    width_input = polygon[7];
+    v1 = polygon[5];
+    camera = g_lisaCamera;
+    packet->v1 = v1;
+    packet->lookup = (void *)(uintptr_t)shade;
+    projection_y = camera->projection_scale_y;
+    width_value = (uint32_t)(int64_t)
+        ((width_coefficient * (double)projection_y) * (double)(int32_t)width_input);
+    height_coefficient = billboardHeight;
+    height_input = polygon[8];
+    packet->zero0 = 0u;
+    packet->zero1 = 0u;
+    packet->width = width_value;
+    height_value = (uint32_t)(int64_t)
+        (((double)projection_y * height_coefficient) * (double)(int32_t)height_input);
+    depth_z = (uint32_t)vertex->z;
+    packet->height = height_value;
+    depth_coefficient = g_lisaBillboardDepthScale;
+    depth_value = (uint32_t)(int64_t)((double)(int32_t)depth_z * depth_coefficient);
+    depth_value = (uint32_t)((int32_t)depth_value >> 4);
+    mips = g_lisaSceneMipBinding;
+    texture = *(volatile uint32_t *)(uintptr_t)((uint32_t)(uintptr_t)mips - 20u);
+    texture_offset = polygon[6];
+    object = (uint32_t)(uintptr_t)g_lisaSceneActiveObject;
+    texture += texture_offset;
+    material = *(volatile int16_t *)(uintptr_t)(object + 30u);
+    packet->texture = (uint8_t *)(uintptr_t)texture;
+    if (material >= 100) {
+        depth_value -= 92u;
+        if ((int32_t)depth_value < 0) depth_value = 0u;
     }
+    cursor = g_lisaSceneCommandCursor;
+    next_cursor = (uint32_t)(uintptr_t)cursor + 8u;
+    cursor[2] = (uint32_t)(uintptr_t)packet + 68u;
+    if ((int32_t)depth_value >= 6000) depth_value = 5999u;
+    buckets = (volatile uint32_t *)(void *)g_lisaDepthBuckets;
+    cursor = g_lisaSceneCommandCursor;
+    g_lisaSceneCommandCursor = (uint32_t *)(uintptr_t)next_cursor;
+    bucket = (volatile uint32_t *)(uintptr_t)((uint32_t)(uintptr_t)buckets + depth_value*4u);
+    previous = *bucket;
+    cursor[1] = previous;
+    *bucket = (uint32_t)(uintptr_t)cursor;
+consume_polygon:
+    g_lisaScenePolygon = (LisaScenePolygon *)(uintptr_t)((uint32_t)(uintptr_t)polygon + 36u);
 }
 #pragma optimize("", on)
 
@@ -14521,180 +14510,123 @@ typedef char Lisa_ShadowPayloadOffset[(offsetof(LisaShadowTrianglePacket, payloa
 typedef char Lisa_ShadowShadeOffset[(offsetof(LisaShadowTrianglePacket, shade) == 32) ? 1 : -1];
 
 /* @original Lisa_EmitPolygon4CF00 (IGN_WIN.EXE @ 0x0044CF00, original source unknown)
- * @fidelity EXACT
- * Opcode0x14 emits a36-byte opcode0x13 shadow triangle; every exit consumes
- * one20-byte polygon. Native read/write and rejection order after complete-owner
- * C diagnostics: docs/ghidra/windows_lisa_shadow_emitter_matching.md.
+ * @fidelity ADAPTED
+ * Complete C shadow packet, live vertex rereads and conditional depth bias76.
+ * See docs/ports/lisa-shadow-triangle.md.
  */
-__declspec(naked)
 void Lisa_EmitPolygon4CF00(void)
 {
-    __asm {
-        sub esp, 0xc
-        mov eax, dword ptr [g_lisaScenePolygon]
-        push ebx
-        mov ecx, dword ptr [eax + 4]
-        push esi
-        push edi
-        push ebp
-        lea esi, [ecx + ecx*2]
-        mov ecx, dword ptr [eax + 8]
-        mov ebp, dword ptr [g_lisaSceneVertices]
-        mov ebx, dword ptr [ebp + esi*4]
-        lea edi, [ecx + ecx*2]
-        mov ecx, dword ptr [eax + 0xc]
-        mov dword ptr [esp + 0x14], esi
-        nop
-        lea eax, [ecx + ecx*2]
-        mov ecx, dword ptr [ebp + edi*4]
-        cmp ecx, ebx
-        jg short shadow_x_maximum_pair
-        mov ecx, ebx
-shadow_x_maximum_pair:
-        mov edx, dword ptr [ebp + eax*4]
-        cmp edx, ecx
-        jl short shadow_x_maximum
-        mov ecx, edx
-shadow_x_maximum:
-        mov edx, dword ptr [g_lisaRasterClipLeftFixed]
-        cmp ecx, edx
-        jl shadow_bounds_reject
-        mov ecx, dword ptr [ebp + edi*4]
-        cmp ecx, ebx
-        jl short shadow_x_minimum_pair
-        mov ecx, ebx
-shadow_x_minimum_pair:
-        mov edx, dword ptr [ebp + eax*4]
-        cmp edx, ecx
-        jle short shadow_x_minimum
-        mov edx, ecx
-shadow_x_minimum:
-        mov ecx, dword ptr [g_lisaRasterClipRightBound]
-        cmp ecx, edx
-        jl shadow_bounds_reject
-        mov esi, dword ptr [esp + 0x14]
-        mov edx, dword ptr [ebp + edi*4 + 4]
-        mov ecx, dword ptr [ebp + esi*4 + 4]
-        mov dword ptr [esp + 0x10], ecx
-        cmp edx, ecx
-        jg short shadow_y_maximum_pair
-        mov edx, ecx
-shadow_y_maximum_pair:
-        mov ecx, dword ptr [ebp + eax*4 + 4]
-        cmp ecx, edx
-        jl short shadow_y_maximum
-        mov edx, ecx
-shadow_y_maximum:
-        mov ecx, dword ptr [g_lisaRasterClipTopBound]
-        cmp edx, ecx
-        jl shadow_bounds_reject
-        mov esi, dword ptr [ebp + edi*4 + 4]
-        mov ecx, dword ptr [esp + 0x10]
-        cmp esi, ecx
-        jl short shadow_y_minimum_pair
-        mov esi, ecx
-shadow_y_minimum_pair:
-        mov edx, dword ptr [ebp + eax*4 + 4]
-        cmp edx, esi
-        jle short shadow_y_minimum
-        mov edx, esi
-shadow_y_minimum:
-        mov ecx, dword ptr [g_lisaRasterClipBottomBound]
-        cmp ecx, edx
-        jl shadow_bounds_reject
-        /* Keep the original wrapped low-word products and live vertex reloads. */
-        mov edx, dword ptr [ebp + edi*4 + 4]
-        mov ecx, dword ptr [esp + 0x10]
-        sub edx, ecx
-        mov esi, dword ptr [ebp + edi*4]
-        mov ecx, dword ptr [ebp + eax*4]
-        mov dword ptr [esp + 0x18], ebx
-        sub ecx, esi
-        mov esi, dword ptr [ebp + edi*4 + 4]
-        imul edx, ecx
-        mov ecx, dword ptr [ebp + eax*4 + 4]
-        sub ecx, esi
-        mov esi, dword ptr [ebp + edi*4]
-        sub dword ptr [esp + 0x18], esi
-        mov esi, dword ptr [g_lisaSceneOrientationMask]
-        imul ecx, dword ptr [esp + 0x18]
-        add edx, ecx
-        mov ecx, dword ptr [ebp + eax*4 + 8]
-        xor edx, esi
-        mov esi, dword ptr [ebp + edi*4 + 8]
-        add ecx, esi
-        mov esi, dword ptr [esp + 0x14]
-        add ecx, dword ptr [ebp + esi*4 + 8]
-        cmp ecx, 600
-        jle shadow_consume_polygon
-        test edx, edx
-        jle shadow_consume_polygon
-        mov esi, dword ptr [g_lisaSceneCommandCursor]
-        mov edx, dword ptr [esi]
-        mov esi, dword ptr [ebp + edi*4]
-        mov edi, dword ptr [ebp + edi*4 + 4]
-        nop
-        mov dword ptr [edx + 4], ebx
-        mov dword ptr [edx], 0x13
-        mov ebx, dword ptr [esp + 0x10]
-        mov dword ptr [edx + 0xc], esi
-        mov dword ptr [edx + 8], ebx
-        mov dword ptr [edx + 0x10], edi
-        mov ebx, dword ptr [ebp + eax*4]
-        mov eax, dword ptr [ebp + eax*4 + 4]
-        mov ebp, dword ptr [g_lisaScenePolygon]
-        mov dword ptr [edx + 0x14], ebx
-        mov dword ptr [edx + 0x18], eax
-        mov eax, dword ptr [g_lisaActiveShadeTable]
-        mov ebx, dword ptr [ebp + 0x10]
-        mov dword ptr [edx + 0x20], eax
-        mov ebp, dword ptr [g_lisaSceneActiveObject]
-        mov dword ptr [edx + 0x1c], ebx
-        cmp word ptr [ebp + 0x1e], 100
-        jl short shadow_unbiased_depth
-        sar ecx, 4
-        sub ecx, 76
-        jns short shadow_publish_packet
-        xor ecx, ecx
-        jmp short shadow_publish_packet
-shadow_unbiased_depth:
-        sar ecx, 4
-shadow_publish_packet:
-        mov edi, dword ptr [g_lisaSceneCommandCursor]
-        add edx, 36
-        mov dword ptr [edi + 8], edx
-        add edi, 8
-        cmp ecx, 6000
-        jl short shadow_depth_bucket
-        mov ecx, 5999
-shadow_depth_bucket:
-        mov eax, dword ptr [g_lisaDepthBuckets]
-        mov esi, dword ptr [g_lisaSceneCommandCursor]
-        mov dword ptr [g_lisaSceneCommandCursor], edi
-        mov edx, dword ptr [eax + ecx*4]
-        mov dword ptr [esi + 4], edx
-        mov dword ptr [eax + ecx*4], esi
-shadow_consume_polygon:
-        mov eax, dword ptr [g_lisaScenePolygon]
-        pop ebp
-        add eax, 20
-        pop edi
-        pop esi
-        mov dword ptr [g_lisaScenePolygon], eax
-        pop ebx
-        add esp, 0xc
-        ret
-shadow_bounds_reject:
-        mov eax, dword ptr [g_lisaScenePolygon]
-        pop ebp
-        add eax, 20
-        pop edi
-        pop esi
-        mov dword ptr [g_lisaScenePolygon], eax
-        pop ebx
-        add esp, 0xc
-        ret
+    volatile uint32_t * volatile polygon;
+    volatile LisaObjectVertex * volatile vertices;
+    volatile LisaObjectVertex * volatile first;
+    volatile LisaObjectVertex * volatile second;
+    volatile LisaObjectVertex * volatile third;
+    volatile LisaShadowTrianglePacket * volatile packet;
+    volatile uint32_t * volatile cursor;
+    volatile uint32_t * volatile buckets;
+    volatile uint32_t * volatile bucket;
+    volatile uint32_t first_index, second_index, third_index;
+    volatile uint32_t winding, cross0, cross1, delta_x, delta_y, mask, depth;
+    volatile uint32_t payload, object, shade, next_cursor, previous;
+    volatile int32_t first_x, first_y, second_x, second_y, third_x, third_y;
+    volatile int32_t minimum, maximum, bound, material;
+
+    polygon = (volatile uint32_t *)g_lisaScenePolygon;
+    first_index = polygon[1];
+    second_index = polygon[2];
+    vertices = g_lisaSceneVertices;
+    first = (volatile LisaObjectVertex *)(uintptr_t)
+        ((uint32_t)(uintptr_t)vertices + first_index*12u);
+    first_x = first->x;
+    third_index = polygon[3];
+    second = (volatile LisaObjectVertex *)(uintptr_t)
+        ((uint32_t)(uintptr_t)vertices + second_index*12u);
+    third = (volatile LisaObjectVertex *)(uintptr_t)
+        ((uint32_t)(uintptr_t)vertices + third_index*12u);
+    second_x = second->x;
+    maximum = second_x > first_x ? second_x : first_x;
+    third_x = third->x;
+    if (third_x >= maximum) maximum = third_x;
+    bound = g_lisaRasterClipLeftFixed;
+    if (maximum < bound) goto consume_polygon;
+    second_x = second->x;
+    minimum = second_x < first_x ? second_x : first_x;
+    third_x = third->x;
+    if (third_x <= minimum) minimum = third_x;
+    bound = g_lisaRasterClipRightBound;
+    if (bound < minimum) goto consume_polygon;
+    second_y = second->y;
+    first_y = first->y;
+    maximum = second_y > first_y ? second_y : first_y;
+    third_y = third->y;
+    if (third_y >= maximum) maximum = third_y;
+    bound = g_lisaRasterClipTopBound;
+    if (maximum < bound) goto consume_polygon;
+    second_y = second->y;
+    minimum = second_y < first_y ? second_y : first_y;
+    third_y = third->y;
+    if (third_y <= minimum) minimum = third_y;
+    bound = g_lisaRasterClipBottomBound;
+    if (bound < minimum) goto consume_polygon;
+    second_y = second->y;
+    delta_y = (uint32_t)second_y - (uint32_t)first_y;
+    second_x = second->x;
+    third_x = third->x;
+    delta_x = (uint32_t)third_x - (uint32_t)second_x;
+    second_y = second->y;
+    cross0 = delta_y * delta_x;
+    third_y = third->y;
+    delta_y = (uint32_t)third_y - (uint32_t)second_y;
+    second_x = second->x;
+    delta_x = (uint32_t)first_x - (uint32_t)second_x;
+    mask = (uint32_t)g_lisaSceneOrientationMask;
+    cross1 = delta_y * delta_x;
+    winding = (cross0 + cross1) ^ mask;
+    depth = (uint32_t)third->z;
+    depth += (uint32_t)second->z;
+    depth += (uint32_t)first->z;
+    if ((int32_t)depth <= 600 || (int32_t)winding <= 0) goto consume_polygon;
+    cursor = g_lisaSceneCommandCursor;
+    packet = (volatile LisaShadowTrianglePacket *)(uintptr_t)cursor[0];
+    second_x = second->x;
+    second_y = second->y;
+    packet->x0 = first_x;
+    packet->opcode = 19u;
+    packet->x1 = second_x;
+    packet->y0 = first_y;
+    packet->y1 = second_y;
+    third_x = third->x;
+    third_y = third->y;
+    polygon = (volatile uint32_t *)g_lisaScenePolygon;
+    packet->x2 = third_x;
+    packet->y2 = third_y;
+    shade = (uint32_t)(uintptr_t)g_lisaActiveShadeTable;
+    payload = polygon[4];
+    packet->shade = (void *)(uintptr_t)shade;
+    object = (uint32_t)(uintptr_t)g_lisaSceneActiveObject;
+    packet->payload = payload;
+    material = *(volatile int16_t *)(uintptr_t)(object + 30u);
+    depth = (uint32_t)((int32_t)depth >> 4);
+    if (material >= 100) {
+        depth -= 76u;
+        if ((int32_t)depth < 0) depth = 0u;
     }
+    cursor = g_lisaSceneCommandCursor;
+    next_cursor = (uint32_t)(uintptr_t)cursor + 8u;
+    *(volatile uint32_t *)(uintptr_t)next_cursor =
+        (uint32_t)(uintptr_t)packet + sizeof(LisaShadowTrianglePacket);
+    if ((int32_t)depth >= 6000) depth = 5999u;
+    buckets = (volatile uint32_t *)(void *)g_lisaDepthBuckets;
+    cursor = g_lisaSceneCommandCursor;
+    g_lisaSceneCommandCursor = (uint32_t *)(uintptr_t)next_cursor;
+    bucket = (volatile uint32_t *)(uintptr_t)((uint32_t)(uintptr_t)buckets + depth*4u);
+    previous = *bucket;
+    cursor[1] = previous;
+    *bucket = (uint32_t)(uintptr_t)cursor;
+consume_polygon:
+    polygon = (volatile uint32_t *)g_lisaScenePolygon;
+    g_lisaScenePolygon = (LisaScenePolygon *)(uintptr_t)
+        ((uint32_t)(uintptr_t)polygon + 20u);
 }
 
 /* Live DWORD scratch published by the original default opcode-17 batch. */

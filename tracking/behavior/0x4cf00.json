@@ -1,0 +1,54 @@
+{
+  "rva": 315136,
+  "symbol": "Lisa_EmitPolygon4CF00",
+  "owner": "decomp/src/lisa3d.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "lisa-shadow-triangle-v1",
+  "scope": "Complete shadow triangle: signed bound order and fresh coordinates, firstX before thirdindex, wrapped unshifted winding/raw-mask XOR, z2/z1/z0 and signed600 threshold. Original36byte opcode19 packet order with X0 beforeopcode, live polygon/payload/shade/object/material reads, bias76 only for signedmaterial>=100, lower clamp in that branch, upper5999, nextpacket/cursor/bucket publications and fresh polygon+20 consumption. Compare392 full state/access/fault cases; X-store mutation detects184 and fails native1120 whole-original scene-caller controls including all176packetbytes,6000buckets,allcommandwords,counters and termination.",
+  "assumptions": [
+    "Pinned Windows x86 cdecl void(void), no incoming private-register parameters; clear DF and returning callee-preserved registers/stack retained",
+    "Original canonical storage, initialized values, wrapping addresses/arithmetic and signed comparisons remain; full supplied PE/RAM and ordered shared access/fault prefixes compared",
+    "Actual complete-owner /TC body and relocations belong to the native images; real239byte scene caller and all24 initialized dispatch identities are checked",
+    "Native numeric headers derive per run from authenticated whole-original caller, with one/three polygons and intervening rejection; actual packet/command words, counters and termination are checked",
+    "Only three source definitions changed; unchanged accepted CB20/depth-flattening siblings with different compiler output are replayed with every existing contract in actual-index qualification",
+    "Eleven global roles authenticated by original operands and canonical mapping; original36byte packet field offsets asserted",
+    "Normal returns preserve seeded FP control/tag words; FP payload/status and incidental FP condition bits are not independently asserted for this integer-only helper"
+  ],
+  "exclusions": [
+    "Private code/stack aliases, arbitrary concurrency, exception recovery, every possible alias/input and incidental integer flags/volatile registers",
+    "Native inputs return; malformed storage and supplied fault prefixes are emulated",
+    "Raster-consumer pixels, actual shade/asset loading, general timing and pixel/audio fidelity; paired3de9ae4 integration predates these three conversions"
+  ],
+  "fixtures": {
+    "tests/lisa_shadow/run_shadow.py": "73d2210d1de85845098ca175263a9dacdfd7c2b78c0956ce23f2c256a2be17e1",
+    "tests/lisa_shadow/oracle.py": "134449c9ed892aa3e4103c5536eaef2310a5a2d4d2fb36edf9b658bd55a5026c",
+    "tests/lisa_shadow/original_controls.py": "51fee3bd271084a00c4599737b236de3187f7cc226587aaae95ac70097bcdf83",
+    "tests/lisa_shadow/native_calls.py": "918c51502c92ef4c379371761605c0b92bfc9d678dd46624434c3e6e64143084",
+    "tests/lisa_shadow/native_controls.py": "56803a43fa5420eaaa9253be750c59763348b8d6aaf863f16e8a51891d3be79a",
+    "tests/lisa_shadow/caller.c": "57071834fe0089f2445dbe728978f980f5f510f36b4f7e7ba09dfaab5f94c0ec",
+    "tests/lisa_left_clamp/native_binding.py": "cef6409005b64887867dec1ab672e6b662ece8f2c4e022da6ecb89d387e6cd4e",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82",
+    "tools/matching_core.py": "56bd7503aa01043143cef4193d8fdb48a2b4a35598776716fec28171c6c1d42c",
+    "tools/vendor_runtime.py": "746ce6e23d58a049150d14a811f75c2ea5fd51916817ee276c593271e7aca17b",
+    "tools/lisa_command_tables.py": "3a5591a1343d33b6a89f9cf0737dbe38f33d072ad4fae8b08d5824a1b44c36f2"
+  },
+  "review": {
+    "commit": "3338979a790b328b7389493fb6775ed21ffd360b",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-lisa-shadow-billboards/reviewed",
+    "result": "build/lisa-shadow-triangle/6ac0f77b79274a219cd3dc103e52f3ba/result.json",
+    "result_sha256": "38420bdfa1b9f91ea3a08f31888334119a054cf7da349c3187950b5837cc69ff",
+    "owner_sha256": "2faa7911e8ff28d5a7ec9635d148964b61252ba9a7db123189ab23a3b8c1cf00",
+    "link_report_sha256": "e6339910e45880391f78ef5c5b97e50badc471df935a9c114a9bc24a40d47f1b",
+    "cases_sha256": "d6b5f3372c7d71b0f2bc6514aa64e880878305fd82c21bd645b649c68d092f00",
+    "cases": 392,
+    "mutation_detections": 184,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 181
+    }
+  }
+}

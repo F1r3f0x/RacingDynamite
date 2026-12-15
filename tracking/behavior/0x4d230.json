@@ -1,0 +1,62 @@
+{
+  "rva": 315952,
+  "symbol": "Lisa_EmitPolygon4D230",
+  "owner": "decomp/src/lisa3d.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "lisa-billboard-8-v1",
+  "scope": "Complete billboard slot8: signedZ200 threshold, cached36byte polygon advance,68byte opcode7 packet/self-pointers, wrapped rectangle half-differences and live word ordering. Preserve original float/double operands, allthree signed64 FTOL low32 results, x87 precision/rounding/sticky flags and tested live payloads. Original depth lifetime, material/texture ordering, conditional92 bias/lower clamp, unchecked unbiased negative buckets and upper5999/publication rules retained. Compare1507 complete state/access/conversion/fault cases; X-store mutation detects1453 and fails native664 whole-original controls checking256packetbytes,allcommandwords,all6000buckets plus32wordprefix/suffix,counters,termination and original native FP outcomes.",
+  "assumptions": [
+    "Pinned Windows x86 cdecl void(void), no incoming private-register parameters; clear DF and returning callee-preserved registers/stack retained",
+    "Original canonical storage, initialized values, wrapping addresses/arithmetic and signed comparisons remain; full supplied PE/RAM and ordered shared access/fault prefixes compared",
+    "Actual complete-owner /TC body and relocations belong to the native images; real239byte scene caller and all24 initialized dispatch identities are checked",
+    "Native numeric headers derive per run from authenticated whole-original caller, with one/three polygons and intervening rejection; actual packet/command words, counters and termination are checked",
+    "Only three source definitions changed; unchanged accepted CB20/depth-flattening siblings with different compiler output are replayed with every existing contract in actual-index qualification",
+    "Input36byte and output68byte layouts and every packet field offset asserted; slot8 masks low8 coordinate bits, slot7 keeps raw coordinates",
+    "Four original readonly constant cells authenticated by bytes and section flags; private local symbols are resolved from linked operands/COFF addends with exact constant and readonly section checks, not altered maps",
+    "Locked LIBC ftol.obj is the authenticated39byte original helper; normal returning emulation compares CW,exceptionflags,TOP,tags and livepayload0..2 at allthree precisions/four rounding modes",
+    "At first faults private live x87 temporaries are compiler allocation and excluded; unmasked FP traps and x87 condition codes are excluded",
+    "Original native FP exception fixture for664 ordinal cases is tied to the exact input matrix; original reference complete bodies/relocs were byte-authenticated before native linking",
+    "Native bucket backing includes32prefix/32suffix words to observe the original tested negative indices; this does not add a production clamp or validate arbitrary negative offsets"
+  ],
+  "exclusions": [
+    "Private code/stack aliases, arbitrary concurrency, exception recovery, every possible alias/input and incidental integer flags/volatile registers",
+    "Native inputs return; malformed storage and supplied fault prefixes are emulated",
+    "Raster-consumer pixels, actual shade/asset loading, general timing and pixel/audio fidelity; paired3de9ae4 integration predates these three conversions",
+    "Native incoming x87 stack is empty; live payload preservation is emulated only; unmasked FP traps and private FP fault temporaries are unverified"
+  ],
+  "fixtures": {
+    "tests/lisa_billboards/run_8.py": "7194456b1cfaccdb38e53848ab59c426458f9d627576ca280a1acdaa2b893c4c",
+    "tests/lisa_billboards/run_common.py": "b5a6389af0bb39706aab4c425d5261abcff5f805418659598805a2664fdb9106",
+    "tests/lisa_billboards/oracle.py": "963e042079a6f0d7b2976a720219d5a2b615c6fcea179d9eff5e4fcb46ddf4f5",
+    "tests/lisa_billboards/original_controls.py": "4e76ef684050801ab27851bf93e939a31112d4b2ba19d76d3970b190c763499d",
+    "tests/lisa_billboards/native_calls.py": "3333c9518b156d2af20024b1fc4cfe6efb3835d52ac9b2981867dac09620fbbc",
+    "tests/lisa_billboards/native_controls.py": "f42389a984a2a9abf7112c5d5fe69875a2be0eee70782a6d00bd143150310f2b",
+    "tests/lisa_billboards/native_status_8.json": "a0b20f502d0cf1f78192512928488aa1df6e9a778b93226cfe7da42fd72fb4a9",
+    "tests/lisa_billboards/caller.c": "ad2efc14f248e3e90f4f6ef594aa75dbb7ce3af6294cbcce7a2cc49ec7e7f5b6",
+    "tests/font_scan/contract.py": "cbf095437b152f8ff33f0a735545b43c35afc7266c56aa34692858ef423128f4",
+    "tests/lisa_left_clamp/native_binding.py": "cef6409005b64887867dec1ab672e6b662ece8f2c4e022da6ecb89d387e6cd4e",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82",
+    "tools/matching_core.py": "56bd7503aa01043143cef4193d8fdb48a2b4a35598776716fec28171c6c1d42c",
+    "tools/vendor_runtime.py": "746ce6e23d58a049150d14a811f75c2ea5fd51916817ee276c593271e7aca17b",
+    "tools/lisa_command_tables.py": "3a5591a1343d33b6a89f9cf0737dbe38f33d072ad4fae8b08d5824a1b44c36f2"
+  },
+  "review": {
+    "commit": "3338979a790b328b7389493fb6775ed21ffd360b",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-lisa-shadow-billboards/reviewed",
+    "result": "build/lisa-billboard-8/abe405990137437895d70fffc39c7f70/result.json",
+    "result_sha256": "8e285fd5054b30faa7f3c3bed756e1c8fe739bc1bd802d687a324d4564f6f710",
+    "owner_sha256": "2faa7911e8ff28d5a7ec9635d148964b61252ba9a7db123189ab23a3b8c1cf00",
+    "link_report_sha256": "e6339910e45880391f78ef5c5b97e50badc471df935a9c114a9bc24a40d47f1b",
+    "cases_sha256": "fd1528482a2e5033edf3550bbca238909a8ba98292b0d462078caacf0816ab47",
+    "cases": 1507,
+    "mutation_detections": 1453,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 181
+    }
+  }
+}

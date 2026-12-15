@@ -1,5 +1,10 @@
 # Windows scene billboard emitters
 
+The assembly exceptions and byte-layout qualifications below are historical.
+Both complete producers now have C [behavioral contracts and explicit
+limits](../ports/lisa-billboards.md), including native FP outcomes and the ratio
+spill boundary. Consult `python tools/port_status.py` for qualified live status.
+
 Target `IGN_WIN.EXE` SHA-256 is
 `7665e4e736bfd6c90790cedbb27e2de7e98a167374eb77933533c54ef0dc8782`,
 with image base `0x00400000`. The FPO extents for the two scene dispatch

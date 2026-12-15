@@ -400,3 +400,15 @@ products; a product rounded to binary64 can change the emitted integer. Bias
 and material adjustment precede a lower clamp in both branches. Its four real
 wrappers and scene caller are exercised with packet, bucket and FP controls.
 [Reviewed C behavior and limits](../ports/lisa-depth-blend.md)
+
+The Windows shadow-triangle producer emits opcode 19, preserves live coordinate,
+shade and payload reads, and subtracts 76 only in its signed-material branch.
+Its first-X store precedes the opcode store; both exits consume a fresh polygon
+pointer. [Reviewed shadow packet behavior and limits](../ports/lisa-shadow-triangle.md)
+
+The two Windows billboard producers retain their 68-byte opcode-7 packets and
+36-byte polygon consumption. Extended ratio precision is observable: at Z=201,
+width input 201 produces word 4, while a binary64 ratio spill produces 3.
+Their distinct depth lifetimes, material/texture ordering and unchecked negative
+bucket behavior remain. [Reviewed billboard arithmetic, native FP controls and
+limits](../ports/lisa-billboards.md)

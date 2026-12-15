@@ -1,5 +1,9 @@
 # Native shadow polygon emitter
 
+The byte-matching work below is historical. The complete function now has an
+assembly-free C [behavioral contract and coverage limits](../ports/lisa-shadow-triangle.md).
+Use `python tools/port_status.py` for qualified live progress.
+
 The complete LISA owner in `decomp/src/lisa3d.c` produces the492-byte shadow
 triangle emitter at RVA0x4CF00. Its original SHA-256 is
 `819ac3bbe9db248df899ec99e297079579fa6c070767aca79a015d7239d1fa5f`.
