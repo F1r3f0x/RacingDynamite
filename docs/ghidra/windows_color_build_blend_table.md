@@ -90,5 +90,7 @@ void Color_BuildBlendTable(const uint8_t *palette, uint8_t *table, int32_t alpha
 - **Parameters**:
   - `palette`: pointer to 768 unsigned bytes (256 RGB triplets).
   - `table`: pointer to 65,536-byte output matrix (`uint8_t *`).
-  - `alpha`: blend factor in range `0..256`.
+  - `alpha`: signed blend factor as passed to interpolation. The routine accepts values outside the usual `0..256` range.
 - **Return Value**: `void`.
+
+The [reviewed C port](../ports/color-builders.md) checks full tables, the live destination and alpha slots, and call and store order.

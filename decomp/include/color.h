@@ -23,12 +23,12 @@ int32_t Color_FindNearestColorBanded(const int32_t *target_rgb, const uint8_t *p
 void Color_BuildShadingTableExact(const uint8_t *palette1, int32_t count1,
                                   const uint8_t *palette2, int32_t count2,
                                   uint8_t *table, const uint8_t *target_palette,
-                                  uint32_t);
+                                  uint32_t forwarded_word);
 void Color_BuildShadingTableBanded(const uint8_t *palette1, int32_t count1,
                                    const uint8_t *palette2, int32_t count2,
                                    uint8_t *table, const uint8_t *target_palette,
-                                   uint32_t);
-int32_t Color_ComputeScanlineSteps(int32_t start_stride, int32_t unused, int32_t divisor);
+                                   uint32_t forwarded_word);
+int32_t Color_ComputeScanlineSteps(int32_t unused, int32_t start_stride, int32_t divisor);
 void Color_StepPalette(const uint8_t *cur, const uint8_t *target, uint8_t *dst, int32_t step);
 void Color_BlendPalette(const uint8_t *src, const uint8_t *target, uint8_t *dst, int32_t factor);
 

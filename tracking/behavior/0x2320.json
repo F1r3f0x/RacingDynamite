@@ -1,0 +1,43 @@
+{
+  "rva": 8992,
+  "symbol": "Color_BuildShadingTableExact",
+  "owner": "decomp/src/color.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "color-exact-v1",
+  "scope": "Compare square initialization, signed low-word count and stride, row-scoped reloads, live search slots and byte stores, including tested overlap and protected output.",
+  "assumptions": [
+    "Windows x86 cdecl",
+    "Seven cdecl words are supplied even though original source declarations are unavailable",
+    "Both replay sides receive the same helper responses"
+  ],
+  "exclusions": [
+    "Direct invocation during a stock game session was not established",
+    "Arbitrary aliasing with private frame storage and recovery after faults"
+  ],
+  "fixtures": {
+    "tests/color_builders/run_exact.py": "bd34b33dbe57623ca5c19066ac8fa302c815c656ee5f7436680c1b17a044cd9f",
+    "tests/color_builders/replay.py": "8a98cfe96e026e84169e132597f06eb69e58d92ee0aef0285a0a74036e8afbce",
+    "tests/color_builders/contract.py": "63aa68ce318672044331001076ec2b77c2f5a4fcefa181d8b1d6dcdedaf6769e",
+    "tests/color_builders/caller.c": "528f2846e3a8780e8f60839650290cbcebe59caa0c9886418ff57928830f17b6",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
+  },
+  "review": {
+    "commit": "b0d578d10856c51d7b35c7ac08b56c1e9b1f0b92",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-color-builders/reviewed",
+    "result": "build/color-exact-contract/2dd7946402bd4daa89f6d6ee9e4436aa/result.json",
+    "result_sha256": "47b87f7c56e3ca5d32ad2e8beecfe7bce892d186c6be2dd1ecbeec73ca885ab8",
+    "owner_sha256": "cdaf8b644ba4af0c60ebefab4808d29652b94b0a45c42db4bede9c9a1dc1c936",
+    "link_report_sha256": "82ffe2d9d6e0713749dbbfa06a95e52ca96ab72f3f943ed903a2108736ebc5b1",
+    "cases_sha256": "3e840c6dc37d31317130bf7781b11984036aeb15cfe6ba1d6e229de41eb6d0c1",
+    "cases": 11,
+    "mutation_detections": 5,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 62
+    }
+  }
+}

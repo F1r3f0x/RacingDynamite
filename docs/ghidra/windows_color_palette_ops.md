@@ -37,7 +37,7 @@ For each byte index `i` (0 .. 767):
    - If `t < c`: `dst[i] = (uint8_t)(c - step)`
    - Else: `dst[i] = (uint8_t)(c + step)`
 
-This provides smooth, linear per-channel fading with clamping at the target value.
+Positive steps clamp at the target. Negative steps use wrapped byte arithmetic, including when the input values already agree. The target and step come from live caller slots. See the [reviewed stepping cases and limits](../ports/color-builders.md).
 
 ### 2.2 `Color_BlendPalette` (`0x004464F0`)
 
@@ -65,12 +65,6 @@ Registers and fast-path:
 
 Followed immediately by palette commit helper `0x00456C40`.
 
-## 4. Verification Plan
+## 4. Verification
 
-1. Integrate declarations into `decomp/include/color.h`.
-2. Implement readable C89 functions in `decomp/src/color.c`.
-3. Export symbols in `tools/build_decomp.py` (`COLOR_EXPORTS`) and `tools/verify_matching.py`.
-4. Extend `tools/verify_color.py` with 30+ differential Unicorn emulation trials per routine against authentic `IGN_WIN.EXE`:
-   - `Color_StepPalette`: step sizes 0, 1, 5, 255, 300; convergent, divergent, identical palettes.
-   - `Color_BlendPalette`: factors 0, 1, 128, 255, 256, 300, negative factors; source/target edge palettes (all 0, all 255, random).
-5. Synchronize `database/decomp.db` and commit.
+The [reviewed stepping port](../ports/color-builders.md) uses original/candidate comparisons and a Windows fixture caller. The historical cross-fade observations and their caller addresses are recorded above.

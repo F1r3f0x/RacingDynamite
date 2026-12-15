@@ -30,6 +30,31 @@ class Contract:
 
 # A review selects a known contract. Only the registry supplies executable paths.
 CONTRACTS = {
+    'color-blend-v1': Contract(
+        0x2450, '_Color_BuildBlendTable', 'tests/color_builders/run_blend.py',
+        ('tests/color_builders/replay.py', 'tests/color_builders/contract.py', 'tests/color_builders/caller.c',
+         'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/color-blend-contract'), 61),
+    'color-exact-v1': Contract(
+        0x2320, '_Color_BuildShadingTableExact', 'tests/color_builders/run_exact.py',
+        ('tests/color_builders/replay.py', 'tests/color_builders/contract.py', 'tests/color_builders/caller.c',
+         'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/color-exact-contract'), 62),
+    'color-banded-v1': Contract(
+        0x23b0, '_Color_BuildShadingTableBanded', 'tests/color_builders/run_banded.py',
+        ('tests/color_builders/replay.py', 'tests/color_builders/contract.py', 'tests/color_builders/caller.c',
+         'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/color-banded-contract'), 63),
+    'color-scanlines-v1': Contract(
+        0x22b0, '_Color_ComputeScanlineSteps', 'tests/color_builders/run_scanlines.py',
+        ('tests/color_builders/replay.py', 'tests/color_builders/contract.py', 'tests/color_builders/caller.c',
+         'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/color-scanlines-contract'), 64),
+    'color-step-v1': Contract(
+        0x46480, '_Color_StepPalette', 'tests/color_builders/run_step.py',
+        ('tests/color_builders/replay.py', 'tests/color_builders/contract.py', 'tests/color_builders/caller.c',
+         'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/color-step-contract'), 65),
     'game-host-events-v1': Contract(
         0x17D20, '_Game_ProcessNetworkHostEvents', 'tests/host_events/run_host_events.py',
         ('tests/host_events/host_events_contract.py', 'tests/host_events/host_events_caller.c',

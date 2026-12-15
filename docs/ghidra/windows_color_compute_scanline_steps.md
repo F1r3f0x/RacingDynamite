@@ -27,7 +27,7 @@
 0x004022b4: xor eax, eax
 0x004022b6: push edi
 0x004022b7: mov esi, 0xf0                  ; esi = 240 (scanlines)
-0x004022bc: mov ebx, dword ptr [esp+0x14]  ; ebx = start_stride (arg0)
+0x004022bc: mov ebx, dword ptr [esp+0x14]  ; ebx = start_stride (second caller slot)
 0x004022c0: push ebp
 0x004022c1: cdq
 0x004022c2: idiv dword ptr [esp+0x1c]      ; eax = 0 / divisor
@@ -35,7 +35,7 @@
 0x004022c6: mov edi, ecx
 0x004022c8: mov ebp, 0x500                 ; ebp = 1280 (0x500)
 0x004022cd: imul eax, dword ptr [esp+0x1c]
-0x004022d2: sub edi, eax                   ; edi = ecx % divisor
+0x004022d2: sub edi, eax                   ; edi = offset - bank * divisor
 0x004022d4: mov eax, 0xb0000
 0x004022d9: add edi, 0xa0000               ; edi = 0xA0000 + rem
 0x004022df: sub eax, edi                   ; eax = 0x10000 - rem
@@ -80,6 +80,8 @@
 
 2. **Differential Emulation**:
    - Compare return values in Unicorn between authentic `IGN_WIN.EXE` and `color_validation.dll`.
-   - Verified across random start strides, dummy values, and divisors.
+   - Historical tests varied the start stride, the unused first slot and the divisor.
 
-Current reconstruction: [small-leaf matching](windows_color_small_leaves_matching.md) documents the complete-region register/caller-slot/evaluation and partial-fault exceptions, frame assertions, original cycles and fresh paired/native source-unit evidence. Ordinary output agreement is separate from a full instruction or executable match.
+Historical reconstruction: [small-leaf matching](windows_color_small_leaves_matching.md) documents the complete-region register/caller-slot/evaluation and partial-fault exceptions, frame assertions, original cycles and fresh paired/native source-unit evidence. Ordinary output agreement is separate from a full instruction or executable match.
+
+The [reviewed C port](../ports/color-builders.md) checks the returned values, the zero-divisor exception and repeating states. The running byte-stride accumulator never contributes to the return.

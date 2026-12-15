@@ -103,3 +103,5 @@ It uses exhaustive Euclidean distance searching via `Color_FindNearestColor` (`0
    - Compare exact matrix output in Unicorn between authentic `IGN_WIN.EXE` and `color_validation.dll`.
    - Test full 16x16 and 32x32 color matrix shading tables across randomized palettes.
    - Test edge cases: `count2 <= 0`, `count1 <= 0`.
+
+The [reviewed C port](../ports/color-builders.md) documents the seven-slot call, signed low-word stride, live search arguments and native fixture coverage.

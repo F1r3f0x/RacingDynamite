@@ -14,6 +14,8 @@ Windows race initialization builds a 64 KiB transparency table. Source index zer
 
 The palette shading builder uses a truncated RGB midpoint. The blend builder weights each RGB channel with a signed alpha, wraps its intermediate result to 32 bits, and divides by 256 toward zero. Both leaves read the second palette byte before the first and store a full component before advancing. [Palette arithmetic, alias behavior and evidence](../ports/color-rgb.md)
 
+The blend and shading builders traverse their output tables in column order. Palette stepping writes forward with a signed per-byte step. The retained bank calculator uses a 64 KiB window and can fault or repeat for unusual divisors. [Windows color routines and test coverage](../ports/color-builders.md)
+
 The sprite-page allocator requests 64 KiB of pixel storage aligned to 64 KiB. Its allocator stores the raw heap pointer immediately before the aligned result, so page release can free the original block. The page head is published after the pixel pointer is stored and the old head is repaired. [Aligned allocation and page lifecycle](../ports/gfx-aligned-allocation.md)
 
 The square-distance table publishes its center before filling both halves. Each mirrored value is read back from the just-written positive entry. Sprite packing setup clears its template and 257 buckets before publishing an empty page list. [Initialization behavior and caller coverage](../ports/table-initializers.md)

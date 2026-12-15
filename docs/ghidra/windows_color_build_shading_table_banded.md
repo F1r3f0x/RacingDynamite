@@ -107,3 +107,5 @@ Unlike `Color_BuildShadingTableExact` (`0x00402320`), it utilizes banded and chr
 2. **Differential Emulation**:
    - Differential Unicorn validation comparing output buffers against authentic `IGN_WIN.EXE` across random palettes and dimensions.
    - Verifies handling of edge cases (`count2 <= 0`, `count1 <= 0`).
+
+The [reviewed C port](../ports/color-builders.md) documents the seven-slot call, signed low-word stride, live search arguments and native fixture coverage.

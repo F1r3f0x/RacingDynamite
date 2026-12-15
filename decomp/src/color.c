@@ -205,95 +205,23 @@ void Color_ClassifyPaletteBands(const uint8_t *palette)
     }
 }
 
-/*
- * @original Color_BuildBlendTable (IGN_WIN.EXE @ 0x00402450, color.c)
- * @fidelity EXACT
- */
-/* Existing caller frame after locals and the four saves; no runtime object. */
-typedef struct ColorBlendFrame {
-    uint32_t saved_ebp, saved_edi, saved_esi, saved_ebx;
-    int32_t row, remaining, out_rgb[3];
-    void *return_address;
-    const uint8_t *palette;
-    uint8_t *table;
-    int32_t alpha;
-} ColorBlendFrame;
-enum {
-    BLEND_LOCAL_BYTES = 20,
-    BLEND_ROW = offsetof(ColorBlendFrame, row),
-    BLEND_REMAINING = offsetof(ColorBlendFrame, remaining),
-    BLEND_RGB = offsetof(ColorBlendFrame, out_rgb),
-    BLEND_PALETTE = offsetof(ColorBlendFrame, palette),
-    BLEND_TABLE = offsetof(ColorBlendFrame, table),
-    BLEND_ALPHA = offsetof(ColorBlendFrame, alpha)
-};
-typedef char ColorBlendFrameLayout[(sizeof(ColorBlendFrame) == 52 &&
-    sizeof(void *) == 4 && sizeof(int32_t) == 4 &&
-    offsetof(ColorBlendFrame, saved_ebp) == 0 && offsetof(ColorBlendFrame, saved_edi) == 4 &&
-    offsetof(ColorBlendFrame, saved_esi) == 8 && offsetof(ColorBlendFrame, saved_ebx) == 12 &&
-    BLEND_ROW == 16 && BLEND_REMAINING == 20 && BLEND_RGB == 24 &&
-    sizeof(((ColorBlendFrame *)0)->out_rgb) == 12 &&
-    offsetof(ColorBlendFrame, return_address) == 36 &&
-    BLEND_PALETTE == 40 && BLEND_TABLE == 44 && BLEND_ALPHA == 48) ? 1 : -1];
+/* @original Color_BuildBlendTable (IGN_WIN.EXE @ 0x00402450, color.c) */
+void Color_BuildBlendTable(const uint8_t *palette, uint8_t * volatile table, volatile int32_t alpha)
+{
+    unsigned row, column;
+    const uint8_t *slow = palette;
+    int32_t rgb[3];
 
-/* Three-slot caller/register/frame exception; windows_color_blend_builder_matching.md.
- * Cache the palette before classification. The search observes two input slots;
- * this original caller also passes the palette word in a third, unused slot. */
-__declspec(naked)
-void Color_BuildBlendTable(const uint8_t *palette, uint8_t *table, int32_t alpha) {
-    __asm {
-        sub esp, BLEND_LOCAL_BYTES
-        push ebx
-        push esi
-        push edi
-        push ebp
-        mov edi, [esp + BLEND_PALETTE]
-        push edi
-        mov esi, edi
-        call Color_ClassifyPaletteBands
-        add esp, 4
-        call Color_InitTableOfSquares
-        mov dword ptr [esp + BLEND_ROW], 0
-blend_row:
-        mov ebp, [esp + BLEND_TABLE]
-        mov ebx, edi
-        mov dword ptr [esp + BLEND_REMAINING], 256
-        add ebp, [esp + BLEND_ROW]
-blend_column:
-        mov eax, [esp + BLEND_ALPHA]
-        lea ecx, [esp + BLEND_RGB]
-        push eax
-        add ebp, 256
-        push ecx
-        push esi
-        push ebx
-        call Color_InterpolateRGB
-        lea ecx, [esp + BLEND_RGB + 16]
-        add esp, 16
-        add ebx, 3
-        nop                         /* original NOP at 004024A6, also emitted by the /G5 C candidate */
-        push edi
-        push edi
-        push ecx
-        call Color_FindNearestColor
-        mov ecx, [esp + BLEND_REMAINING + 12]
-        add esp, 12
-        dec ecx
-        mov [ebp - 256], al
-        mov [esp + BLEND_REMAINING], ecx
-        jnz blend_column
-        add esi, 3
-        mov eax, [esp + BLEND_ROW]
-        inc eax
-        mov [esp + BLEND_ROW], eax
-        cmp eax, 256
-        jl blend_row
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, BLEND_LOCAL_BYTES
-        ret
+    Color_ClassifyPaletteBands(palette);
+    Color_InitTableOfSquares();
+    /* Each pass walks a column of the row-major table. */
+    for (row = 0; row < 256; ++row, slow += COLOR_ENTRY_BYTES) {
+        const uint8_t *fast = palette;
+        uint8_t *destination = table + row;
+        for (column = 0; column < 256; ++column, fast += COLOR_ENTRY_BYTES, destination += 256) {
+            Color_InterpolateRGB(fast, slow, rgb, alpha);
+            *destination = (uint8_t)Color_FindNearestColor(rgb, palette, (uint32_t)(uintptr_t)palette);
+        }
     }
 }
 
@@ -355,355 +283,132 @@ int32_t Color_FindNearestColorBanded(const int32_t *target_rgb, const uint8_t *p
     return nearest;
 }
 
-/*
- * @original Color_BuildShadingTableExact (IGN_WIN.EXE @ 0x00402320, color.c)
- * @fidelity EXACT
- */
-/* Both shading builders forward their seventh argument to palette search. */
-typedef struct ColorShadingFrame {
-    uint32_t saved_ebp, saved_edi, saved_esi, saved_ebx;
-    int32_t row, remaining, out_rgb[3];
-    void *return_address;
-    const uint8_t *palette1;
-    int32_t count1;
-    const uint8_t *palette2;
-    int32_t count2;
-    uint8_t *table;
-    const uint8_t *target_palette;
-    uint32_t forwarded_word;
-} ColorShadingFrame;
-enum {
-    SHADE_LOCAL_BYTES = 20,
-    SHADE_ROW = offsetof(ColorShadingFrame, row),
-    SHADE_REMAINING = offsetof(ColorShadingFrame, remaining),
-    SHADE_RGB = offsetof(ColorShadingFrame, out_rgb),
-    SHADE_PALETTE1 = offsetof(ColorShadingFrame, palette1),
-    SHADE_COUNT1 = offsetof(ColorShadingFrame, count1),
-    SHADE_PALETTE2 = offsetof(ColorShadingFrame, palette2),
-    SHADE_COUNT2 = offsetof(ColorShadingFrame, count2),
-    SHADE_TABLE = offsetof(ColorShadingFrame, table),
-    SHADE_TARGET = offsetof(ColorShadingFrame, target_palette),
-    SHADE_FORWARDED = offsetof(ColorShadingFrame, forwarded_word)
-};
-typedef char ColorShadingFrameLayout[(sizeof(ColorShadingFrame) == 68 &&
-    sizeof(void *) == 4 && sizeof(int32_t) == 4 && sizeof(uint32_t) == 4 &&
-    offsetof(ColorShadingFrame, saved_ebp) == 0 && offsetof(ColorShadingFrame, saved_edi) == 4 &&
-    offsetof(ColorShadingFrame, saved_esi) == 8 && offsetof(ColorShadingFrame, saved_ebx) == 12 &&
-    SHADE_ROW == 16 && SHADE_REMAINING == 20 && SHADE_RGB == 24 &&
-    sizeof(((ColorShadingFrame *)0)->out_rgb) == 12 &&
-    offsetof(ColorShadingFrame, return_address) == 36 && SHADE_PALETTE1 == 40 &&
-    SHADE_COUNT1 == 44 && SHADE_PALETTE2 == 48 && SHADE_COUNT2 == 52 &&
-    SHADE_TABLE == 56 && SHADE_TARGET == 60 && SHADE_FORWARDED == 64) ? 1 : -1];
+/* @original Color_BuildShadingTableExact (IGN_WIN.EXE @ 0x00402320, color.c) */
+void Color_BuildShadingTableExact(const uint8_t * volatile palette1, volatile int32_t count1,
+                                  const uint8_t * volatile palette2, int32_t count2,
+                                  uint8_t * volatile table, const uint8_t * volatile target_palette,
+                                  volatile uint32_t forwarded_word)
+{
+    int rows, row;
+    const uint8_t *second;
+    int32_t rgb[3];
 
-/* Caller-slot/count/publication and fault-state exception; see
- * windows_color_shading_builders_matching.md. Keep the original extra-slot read. */
-__declspec(naked)
-void Color_BuildShadingTableExact(const uint8_t *palette1, int32_t count1,
-                                  const uint8_t *palette2, int32_t count2,
-                                  uint8_t *table, const uint8_t *target_palette,
-                                  uint32_t forwarded_word) {
-    __asm {
-        sub esp, SHADE_LOCAL_BYTES
-        push ebx
-        push esi
-        push edi
-        push ebp
-        call Color_InitTableOfSquares
-        mov dword ptr [esp + SHADE_ROW], 0
-        mov ax, word ptr [esp + SHADE_COUNT2]
-        test ax, ax
-        jle shade_exact_done
-        movsx edi, ax
-        mov esi, [esp + SHADE_PALETTE2]
-shade_exact_row:
-        mov eax, [esp + SHADE_COUNT1]
-        test eax, eax
-        jle shade_exact_next_row
-        mov ebx, [esp + SHADE_TABLE]
-        mov ebp, [esp + SHADE_PALETTE1]
-        add ebx, [esp + SHADE_ROW]
-        mov [esp + SHADE_REMAINING], eax
-shade_exact_cell:
-        lea eax, [esp + SHADE_RGB]
-        push eax
-        push esi
-        push ebp
-        call Color_AverageRGBPair
-        mov eax, [esp + SHADE_FORWARDED + 12]
-        mov ecx, [esp + SHADE_TARGET + 12]
-        lea edx, [esp + SHADE_RGB + 12]
-        add esp, 12
-        add ebp, 3
-        nop                         /* authenticated original post-pair instruction */
-        push eax
-        push ecx
-        push edx
-        call Color_FindNearestColor
-        mov ecx, [esp + SHADE_REMAINING + 12]
-        add esp, 12
-        mov [ebx], al
-        add ebx, edi
-        dec ecx
-        mov [esp + SHADE_REMAINING], ecx
-        jnz shade_exact_cell
-shade_exact_next_row:
-        add esi, 3
-        mov eax, [esp + SHADE_ROW]
-        inc eax
-        mov [esp + SHADE_ROW], eax
-        cmp eax, edi
-        jl shade_exact_row
-shade_exact_done:
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, SHADE_LOCAL_BYTES
-        ret
+    Color_InitTableOfSquares();
+    /* Read only the low word of the x86 caller slot after initialization. */
+    rows = *(const volatile int16_t *)&count2;
+    if (rows <= 0)
+        return;
+    second = palette2;
+    for (row = 0; row < rows; ++row, second += COLOR_ENTRY_BYTES) {
+        volatile int32_t remaining = count1;
+        if (remaining > 0) {
+            uint8_t *destination = table + row;
+            const uint8_t *first = palette1;
+            int32_t left;
+            do {
+                uint32_t argument;
+                uint8_t color;
+                Color_AverageRGBPair(first, second, rgb);
+                argument = forwarded_word;
+                color = (uint8_t)Color_FindNearestColor(rgb, target_palette, argument);
+                left = remaining;
+                *destination = color;
+                destination += rows;
+                first += COLOR_ENTRY_BYTES;
+                remaining = --left;
+            } while (left);
+        }
     }
 }
 
-/*
- * @original Color_BuildShadingTableBanded (IGN_WIN.EXE @ 0x004023B0, color.c)
- * @fidelity EXACT
- */
-/* Caller-slot/count/publication and fault-state exception; see
- * windows_color_shading_builders_matching.md. Keep the original extra-slot read. */
-__declspec(naked)
-void Color_BuildShadingTableBanded(const uint8_t *palette1, int32_t count1,
-                                   const uint8_t *palette2, int32_t count2,
-                                   uint8_t *table, const uint8_t *target_palette,
-                                   uint32_t forwarded_word) {
-    __asm {
-        mov eax, [esp + SHADE_TARGET - SHADE_LOCAL_BYTES - 16]
-        sub esp, SHADE_LOCAL_BYTES
-        push ebx
-        push esi
-        push edi
-        push ebp
-        push eax
-        call Color_ClassifyPaletteBands
-        add esp, 4
-        call Color_InitTableOfSquares
-        mov dword ptr [esp + SHADE_ROW], 0
-        mov ax, word ptr [esp + SHADE_COUNT2]
-        test ax, ax
-        jle shade_banded_done
-        movsx edi, ax
-        mov esi, [esp + SHADE_PALETTE2]
-shade_banded_row:
-        mov eax, [esp + SHADE_COUNT1]
-        test eax, eax
-        jle shade_banded_next_row
-        mov ebx, [esp + SHADE_TABLE]
-        mov ebp, [esp + SHADE_PALETTE1]
-        add ebx, [esp + SHADE_ROW]
-        mov [esp + SHADE_REMAINING], eax
-shade_banded_cell:
-        lea eax, [esp + SHADE_RGB]
-        push eax
-        push esi
-        push ebp
-        call Color_AverageRGBPair
-        mov eax, [esp + SHADE_FORWARDED + 12]
-        mov ecx, [esp + SHADE_TARGET + 12]
-        lea edx, [esp + SHADE_RGB + 12]
-        add esp, 12
-        add ebp, 3
-        nop                         /* authenticated original post-pair instruction */
-        push eax
-        push ecx
-        push edx
-        call Color_FindNearestColorBanded
-        mov ecx, [esp + SHADE_REMAINING + 12]
-        add esp, 12
-        mov [ebx], al
-        add ebx, edi
-        dec ecx
-        mov [esp + SHADE_REMAINING], ecx
-        jnz shade_banded_cell
-shade_banded_next_row:
-        add esi, 3
-        mov eax, [esp + SHADE_ROW]
-        inc eax
-        mov [esp + SHADE_ROW], eax
-        cmp eax, edi
-        jl shade_banded_row
-shade_banded_done:
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, SHADE_LOCAL_BYTES
-        ret
+/* @original Color_BuildShadingTableBanded (IGN_WIN.EXE @ 0x004023B0, color.c) */
+void Color_BuildShadingTableBanded(const uint8_t * volatile palette1, volatile int32_t count1,
+                                  const uint8_t * volatile palette2, int32_t count2,
+                                  uint8_t * volatile table, const uint8_t * volatile target_palette,
+                                  volatile uint32_t forwarded_word)
+{
+    int rows, row;
+    const uint8_t *second;
+    int32_t rgb[3];
+
+    Color_ClassifyPaletteBands(target_palette);
+    Color_InitTableOfSquares();
+    /* Read only the low word of the x86 caller slot after initialization. */
+    rows = *(const volatile int16_t *)&count2;
+    if (rows <= 0)
+        return;
+    second = palette2;
+    for (row = 0; row < rows; ++row, second += COLOR_ENTRY_BYTES) {
+        volatile int32_t remaining = count1;
+        if (remaining > 0) {
+            uint8_t *destination = table + row;
+            const uint8_t *first = palette1;
+            int32_t left;
+            do {
+                uint32_t argument;
+                uint8_t color;
+                Color_AverageRGBPair(first, second, rgb);
+                argument = forwarded_word;
+                color = (uint8_t)Color_FindNearestColorBanded(rgb, target_palette, argument);
+                left = remaining;
+                *destination = color;
+                destination += rows;
+                first += COLOR_ENTRY_BYTES;
+                remaining = --left;
+            } while (left);
+        }
     }
 }
 
-/*
- * @original Color_ComputeScanlineSteps (IGN_WIN.EXE @ 0x004022B0, color.c)
- * @fidelity EXACT
- */
-/* Observed caller slots after four register saves; no runtime object. */
-typedef struct ColorScanlineFrame {
-    uint32_t saved_ebp, saved_edi, saved_esi, saved_ebx;
-    void *return_address;
-    int32_t first_slot, second_stride, divisor;
-} ColorScanlineFrame;
-enum {
-    SCAN_SECOND_STRIDE = offsetof(ColorScanlineFrame, second_stride),
-    SCAN_DIVISOR = offsetof(ColorScanlineFrame, divisor)
-};
-typedef char ColorScanlineFrameLayout[(sizeof(ColorScanlineFrame) == 32 &&
-    sizeof(void *) == 4 && sizeof(int32_t) == 4 &&
-    offsetof(ColorScanlineFrame, saved_ebp) == 0 && offsetof(ColorScanlineFrame, saved_edi) == 4 &&
-    offsetof(ColorScanlineFrame, saved_esi) == 8 && offsetof(ColorScanlineFrame, saved_ebx) == 12 &&
-    offsetof(ColorScanlineFrame, return_address) == 16 &&
-    offsetof(ColorScanlineFrame, first_slot) == 20 &&
-    SCAN_SECOND_STRIDE == 24 && SCAN_DIVISOR == 28) ? 1 : -1];
+/* @original Color_ComputeScanlineSteps (IGN_WIN.EXE @ 0x004022B0, color.c) */
+int32_t Color_ComputeScanlineSteps(int32_t unused, volatile int32_t start_stride, volatile int32_t divisor)
+{
+    volatile int32_t offset = 0;
+    int32_t bank, remainder, lines;
+    int32_t remaining = 240;
 
-/* Caller-slot/register/evaluation and divide-fault exception; see
- * windows_color_small_leaves_matching.md. The original reads the second slot,
- * despite its current public parameter name, and retains the initial 0/divisor. */
-__declspec(naked)
-int32_t Color_ComputeScanlineSteps(int32_t start_stride, int32_t unused, int32_t divisor) {
-    __asm {
-        push ebx
-        xor ecx, ecx
-        push esi
-        xor eax, eax
-        push edi
-        mov esi, 240
-        mov ebx, [esp + SCAN_SECOND_STRIDE - 4]
-        push ebp
-        cdq
-        idiv dword ptr [esp + SCAN_DIVISOR]
-scanline_chunk:
-        mov edi, ecx
-        mov ebp, 1280
-        imul eax, [esp + SCAN_DIVISOR]
-        sub edi, eax
-        mov eax, 0xb0000
-        add edi, 0xa0000
-        sub eax, edi
-        cdq
-        idiv ebp
-        cmp esi, eax
-        jge scanline_chunk_ready
-        mov eax, esi
-scanline_chunk_ready:
-        sub esi, eax
-        test esi, esi
-        jle scanline_done
-        lea edx, [eax + eax * 4]
-        dec esi
-        shl edx, 8
-        lea eax, [eax + eax * 4]
-        shl eax, 6
-        add ecx, edx
-        add ebx, eax
-        mov eax, ecx
-        cdq
-        idiv dword ptr [esp + SCAN_DIVISOR]
-        inc eax
-        test esi, esi
-        jle scanline_done
-        add ecx, 1280
-        add ebx, 320
-        jmp scanline_chunk
-scanline_done:
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        ret
+    (void)unused;
+    /* Keep the original second-slot read and zero-divisor exception. */
+    (void)start_stride;
+    bank = offset / divisor;
+    for (;;) {
+        remainder = (int32_t)((uint32_t)offset - (uint32_t)bank * (uint32_t)divisor);
+        lines = (int32_t)(65536u - (uint32_t)remainder) / 1280;
+        if (remaining < lines)
+            lines = remaining;
+        remaining = (int32_t)((uint32_t)remaining - (uint32_t)lines);
+        if (remaining <= 0)
+            return lines;
+        --remaining;
+        offset = (int32_t)((uint32_t)offset + (uint32_t)lines * 1280u);
+        bank = (int32_t)((uint32_t)(offset / divisor) + 1u);
+        if (remaining <= 0)
+            return bank;
+        offset = (int32_t)((uint32_t)offset + 1280u);
     }
 }
 
-/*
- * @original Color_StepPalette (IGN_WIN.EXE @ 0x00446480, color.c)
- * @fidelity EXACT
- */
-/* Borrow the original locals/saves/arguments; the high three bytes of the
- * target slot remain untouched by its byte publication. */
-typedef union ColorStepTargetSlot { uint32_t word; uint8_t byte; } ColorStepTargetSlot;
-typedef struct ColorStepFrame {
-    uint32_t saved_ebp, saved_edi, saved_esi, saved_ebx;
-    ColorStepTargetSlot target_slot;
-    int32_t current_value;
-    void *return_address;
-    const uint8_t *current, *target;
-    uint8_t *destination;
-    int32_t step;
-} ColorStepFrame;
-enum {
-    STEP_TARGET_SLOT = offsetof(ColorStepFrame, target_slot),
-    STEP_CURRENT_VALUE = offsetof(ColorStepFrame, current_value),
-    STEP_CURRENT = offsetof(ColorStepFrame, current),
-    STEP_TARGET = offsetof(ColorStepFrame, target),
-    STEP_DESTINATION = offsetof(ColorStepFrame, destination),
-    STEP_AMOUNT = offsetof(ColorStepFrame, step)
-};
-typedef char ColorStepFrameLayout[(sizeof(ColorStepFrame) == 44 &&
-    sizeof(ColorStepTargetSlot) == 4 && sizeof(void *) == 4 && sizeof(int32_t) == 4 &&
-    offsetof(ColorStepFrame, saved_ebp) == 0 && offsetof(ColorStepFrame, saved_edi) == 4 &&
-    offsetof(ColorStepFrame, saved_esi) == 8 && offsetof(ColorStepFrame, saved_ebx) == 12 &&
-    STEP_TARGET_SLOT == 16 && STEP_CURRENT_VALUE == 20 &&
-    offsetof(ColorStepFrame, return_address) == 24 && STEP_CURRENT == 28 &&
-    STEP_TARGET == 32 && STEP_DESTINATION == 36 && STEP_AMOUNT == 40) ? 1 : -1];
+/* @original Color_StepPalette (IGN_WIN.EXE @ 0x00446480, color.c) */
+void Color_StepPalette(const uint8_t *cur, const uint8_t * volatile target,
+                       uint8_t *dst, volatile int32_t step)
+{
+    int i;
+    volatile uint8_t * volatile destination = dst;
+    const volatile uint8_t * volatile current = cur;
 
-/* Live caller-slot, byte-publication and fault-state exception; see
- * windows_color_distance_matching.md. No clamps or overlap guards are added. */
-__declspec(naked)
-void Color_StepPalette(const uint8_t *cur, const uint8_t *target, uint8_t *dst, int32_t step) {
-    __asm {
-        sub esp, 8
-        push ebx
-        push esi
-        push edi
-        xor esi, esi
-        mov edi, [esp + STEP_DESTINATION - 4]
-        push ebp
-        mov ebp, [esp + STEP_CURRENT]
-step_component:
-        mov cl, [ebp + esi]
-        xor eax, eax
-        mov al, cl
-        mov edx, [esp + STEP_TARGET]
-        mov [esp + STEP_CURRENT_VALUE], eax
-        mov bl, [edx + esi]
-        mov [esp + STEP_TARGET_SLOT], bl
-        xor ebx, ebx
-        mov bl, [esp + STEP_TARGET_SLOT]
-        sub eax, ebx
-        cdq
-        xor eax, edx
-        sub eax, edx
-        mov edx, [esp + STEP_AMOUNT]
-        cmp eax, edx
-        jg step_advance
-        mov [edi + esi], bl
-        jmp step_next
-step_advance:
-        mov eax, [esp + STEP_CURRENT_VALUE]
-        sub ebx, eax
-        jns step_increase
-        sub cl, [esp + STEP_AMOUNT]
-        mov [edi + esi], cl
-        jmp step_next
-step_increase:
-        mov eax, [esp + STEP_AMOUNT]
-        add al, cl
-        mov [edi + esi], al
-step_next:
-        inc esi
-        cmp esi, 768
-        jl step_component
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, 8
-        ret
+    /* Forward writes may overlap either input. Target and step stay live. */
+    for (i = 0; i < 768; ++i) {
+        int32_t current_value = current[i];
+        int32_t target_value = ((const volatile uint8_t *)target)[i];
+        int32_t change = target_value - current_value;
+        int32_t distance = change < 0 ? -change : change;
+
+        if (distance <= step)
+            destination[i] = (uint8_t)target_value;
+        else if (change < 0)
+            destination[i] = (uint8_t)((uint32_t)current_value - (uint32_t)step);
+        else
+            destination[i] = (uint8_t)((uint32_t)current_value + (uint32_t)step);
     }
 }
 
