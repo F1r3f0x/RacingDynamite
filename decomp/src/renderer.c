@@ -444,44 +444,19 @@ edge_emit_corrected:
 }
 #pragma code_seg()
 
-/* @original Gfx_ComputeTriangleEdgeSlope (IGN_WIN.EXE @ 0x0045D7A0, unknown original source)
- * @fidelity EXACT
- */
-/* Assembly exception: pinned C2 reverses the first CMP despite equivalent C
- * predicates. Preserve the complete symbolic native schedule and real IDIV.
- * Retain the existing C local declarations for C2's complete-unit symbol context;
- * neither allocates storage in this naked body. See
- * windows_renderer_slope_native_matching.md for the C/assembly trials.
- */
-__declspec(naked)
+/* @original Gfx_ComputeTriangleEdgeSlope (IGN_WIN.EXE @ 0x0045D7A0, unknown original source) */
 int Gfx_ComputeTriangleEdgeSlope(int x0, int y0, int x1, int y1)
 {
-    unsigned int numerator_word;
-    unsigned int denominator_word;
-    __asm {
-        mov edx, [esp + 16]
-        push esi
-        mov esi, [esp + 12]
-        cmp edx, esi
-        jne slope_divide
-        mov ecx, [esp + 16]
-        mov eax, 80010000h
-        cmp ecx, [esp + 8]
-        jl slope_done
-        pop esi
-        mov eax, 7fff0000h
-        ret
-    slope_divide:
-        mov eax, [esp + 8]
-        sub esi, edx
-        sub eax, [esp + 16]
-        shl eax, 8
-        cdq
-        idiv esi
-    slope_done:
-        pop esi
-        ret
-    }
+    volatile int32_t end_y = y1;
+    int32_t start_y = y0;
+    uint32_t numerator, denominator;
+
+    if (start_y == end_y)
+        return x1 < x0 ? (int32_t)0x80010000u : 0x7fff0000;
+
+    numerator = ((uint32_t)x0 - (uint32_t)x1) << 8;
+    denominator = (uint32_t)start_y - (uint32_t)end_y;
+    return (int32_t)numerator / (int32_t)denominator;
 }
 
 #pragma code_seg(".raster")
@@ -3212,42 +3187,19 @@ void Gfx_DrawWorkspaceAClippedTriangleSpan(unsigned char *destination, int count
     }
 }
 
-/* @original Gfx_ComputeWorkspaceATriangleSlope (IGN_WIN.EXE @ 0x0045E5D0, unknown original source)
- * @fidelity EXACT
- */
-/* This sibling uses memory-first CMP / JG on equal Y. Preserve its distinct
- * flags and the original wrapped numerator / signed IDIV, with the same documented
- * assembly exception and unchanged C2 local-declaration context.
- */
-__declspec(naked)
+/* @original Gfx_ComputeWorkspaceATriangleSlope (IGN_WIN.EXE @ 0x0045E5D0, unknown original source) */
 int Gfx_ComputeWorkspaceATriangleSlope(int x0, int y0, int x1, int y1)
 {
-    unsigned int numerator_word;
-    unsigned int denominator_word;
-    __asm {
-        mov edx, [esp + 16]
-        push esi
-        mov esi, [esp + 12]
-        cmp edx, esi
-        jne slope_divide
-        mov ecx, [esp + 16]
-        mov eax, 80010000h
-        cmp [esp + 8], ecx
-        jg slope_done
-        pop esi
-        mov eax, 7fff0000h
-        ret
-    slope_divide:
-        mov eax, [esp + 8]
-        sub esi, edx
-        sub eax, [esp + 16]
-        shl eax, 8
-        cdq
-        idiv esi
-    slope_done:
-        pop esi
-        ret
-    }
+    volatile int32_t end_y = y1;
+    int32_t start_y = y0;
+    uint32_t numerator, denominator;
+
+    if (start_y == end_y)
+        return x1 < x0 ? (int32_t)0x80010000u : 0x7fff0000;
+
+    numerator = ((uint32_t)x0 - (uint32_t)x1) << 8;
+    denominator = (uint32_t)start_y - (uint32_t)end_y;
+    return (int32_t)numerator / (int32_t)denominator;
 }
 
 extern volatile GfxTriangleEdgePacket g_triangleWorkspaceAOrdinaryPacket;

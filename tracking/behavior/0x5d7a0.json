@@ -1,0 +1,42 @@
+{
+  "rva": 382880,
+  "symbol": "Gfx_ComputeTriangleEdgeSlope",
+  "owner": "decomp/src/renderer.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "raster-ordinary-slope-v1",
+  "scope": "Compare horizontal sentinels, wrapped signed slope arithmetic, guarded argument faults and hardware divide overflow. The ordinary raster call sites consume the cdecl result after releasing the arguments.",
+  "assumptions": [
+    "Windows x86 cdecl",
+    "Native cdecl fixture invokes the complete production leaf and observes the Windows divide exception"
+  ],
+  "exclusions": [
+    "Transient arithmetic flags and private stack contents",
+    "Complete triangle output"
+  ],
+  "fixtures": {
+    "tests/raster_slope/run_ordinary.py": "bd04759b6ee18509d76f4765f404b21e373c52af5ac1d35aec0f0c5978c8d62c",
+    "tests/raster_slope/replay.py": "98b0ee65e8633073791fa9f19bbe6dec508a8e7cc1b5a3a8e7e23d6a60d4defb",
+    "tests/raster_slope/oracle.py": "6115c7f4801bb793f4f5437c11f91605755b161ab5f683912c4347c2c6fb7544",
+    "tests/raster_slope/caller.c": "226a695c08f2b5826fb719635b7b717373cfc58682a0037c9b2a8bc8965d01e5",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
+  },
+  "review": {
+    "commit": "510f68d4c92895cd5bb973377b6b6a4c271fe790",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-primitive-list-and-slopes/reviewed",
+    "result": "build/raster-ordinary-slope-contract/cc8b151ab21b4380ae7b1a72b0df2654/result.json",
+    "result_sha256": "1772eeac1a45647160ecba31317394d59005cd42c313e881caf5928ba8b16715",
+    "owner_sha256": "a3ce574f33de5b7d03f9e67d125e69dc06c82bdedfdfe19a76e89d4ceb544797",
+    "link_report_sha256": "0b652eef63c79b343123898a801401319084a1be2f0d5f27f41c1362f9c3a38f",
+    "cases_sha256": "c74e711c11fefad6ea6f4de663ddc76c1bcb5545a8766f06e699d9d7d4662eef",
+    "cases": 304,
+    "mutation_detections": 55,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 117
+    }
+  }
+}

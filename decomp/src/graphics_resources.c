@@ -3073,255 +3073,137 @@ int32_t Gfx_NamedPrimitiveOpNative(const GfxNamedPrimitiveDescriptor *descriptor
     return id;
 }
 
-typedef struct GfxNameListLocals {
-    uint32_t count;
-    GfxNamedPrimitiveDescriptor descriptor;
-    unsigned char alignment[3];
+typedef struct GfxPrimitiveNameListLocals {
+    int32_t count;
+    GfxNamedPrimitiveDescriptor temporary;
     uint32_t ids[100];
-} GfxNameListLocals;
-typedef struct GfxNameListFrame {
-    uint32_t saved_ebp, saved_edi, saved_esi, saved_ebx;
-    GfxNameListLocals local;
-    uint32_t return_address;
-    char *names;
-    int32_t id;
-} GfxNameListFrame;
-enum {
-    NL_WORD = sizeof(uint32_t),
-    NL_LOCAL_BYTES = sizeof(GfxNameListLocals),
-    NL_COUNT = offsetof(GfxNameListFrame,local)+offsetof(GfxNameListLocals,count),
-    NL_DESCRIPTOR = offsetof(GfxNameListFrame,local)+offsetof(GfxNameListLocals,descriptor),
-    NL_IDS = offsetof(GfxNameListFrame,local)+offsetof(GfxNameListLocals,ids),
-    NL_NAMES = offsetof(GfxNameListFrame,names),
-    NL_ID = offsetof(GfxNameListFrame,id),
-    NL_CURSOR = offsetof(GfxPointerTable,opaque_prefix),
-    NL_CAPACITY = offsetof(GfxPointerTable,capacity),
-    NL_RECORDS = offsetof(GfxPointerTable,records),
-    NL_USES = offsetof(GfxNamedPrimitiveDescriptor,prefix)+offsetof(GfxNamedPrimitiveDefault,opaque4)
-};
-typedef char Gfx_NameListFrameLayout[(sizeof(GfxNameListFrame)==512 &&
-    NL_WORD==4 && NL_LOCAL_BYTES==484 && NL_COUNT==16 && NL_DESCRIPTOR==20 &&
-    NL_IDS==100 && NL_NAMES==504 && NL_ID==508 && NL_CURSOR==0 &&
-    NL_CAPACITY==8 && NL_RECORDS==12 && NL_USES==4 &&
-    sizeof(GfxNamedPrimitiveDescriptor)==77 &&
-    offsetof(GfxNamedPrimitiveDefault,name)==0) ? 1 : -1];
+} GfxPrimitiveNameListLocals;
 
-/* @original Gfx_PrimitiveNameListOpNative (IGN_WIN.EXE @ 0x00460860, original source unknown)
- * Native stack/control/publication exception after six C forms590..617.
- * UNFINISHED:645 versus646; initial stack-zero store omits a zero displacement.
- * Keep unchecked stack-list growth, prefix-match bug, restored separator before
- * the real named call, live roots and actual free/default/copy dependencies.
- * See windows_primitive_name_list.md; no synthetic opcode bytes or padding.
- */
-__declspec(naked)
+/* @original Gfx_PrimitiveNameListOpNative (IGN_WIN.EXE @ 0x00460860, original source unknown) */
 int32_t Gfx_PrimitiveNameListOpNative(char *names, int32_t id)
 {
-    __asm {
-        sub esp, NL_LOCAL_BYTES
-        mov dword ptr [esp], 0
-        push ebx
-        push esi
-        mov esi, [esp+NL_NAMES-2*NL_WORD]
-        push edi
-        push ebp
-nl_retry:
-        test esi, esi
-        je short nl_remove
-        cmp dword ptr [esp+NL_ID], 0
-        jne nl_validate
-        mov eax, dword ptr [g_nativePrimitiveControl+NL_CURSOR]
-        cmp dword ptr [g_nativePrimitiveControl+NL_CAPACITY], eax
-        jg short nl_select
-        push offset g_nativePrimitiveControl
-        call Gfx_GrowPointerTable
-        mov dword ptr [esp+NL_ID+NL_WORD], 0
-        add esp, NL_WORD
-        jmp short nl_retry
-nl_remove:
-        cmp dword ptr [esp+NL_ID], 0
-        jl short nl_zero
-        mov ecx, [esp+NL_ID]
-        cmp dword ptr [g_nativePrimitiveControl+NL_CAPACITY], ecx
-        jle short nl_zero
-        mov eax, dword ptr [g_nativePrimitiveControl+NL_RECORDS]
-        mov edx, [eax+ecx*NL_WORD]
-        push edx
-        call Gfx_FreeBytes
-        mov edx, dword ptr [g_nativePrimitiveControl+NL_RECORDS]
-        mov ecx, [esp+NL_ID+NL_WORD]
-        add esp, NL_WORD
-        mov dword ptr [edx+ecx*NL_WORD], 0
-        cmp dword ptr [g_nativePrimitiveControl+NL_CURSOR], ecx
-        jle short nl_zero
-        mov dword ptr [g_nativePrimitiveControl+NL_CURSOR], ecx
-nl_zero:
-        xor eax, eax
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, NL_LOCAL_BYTES
-        ret
-nl_select:
-        mov ecx, dword ptr [g_nativePrimitiveControl+NL_CURSOR]
-        mov [esp+NL_ID], ecx
-        inc ecx
-        cmp dword ptr [g_nativePrimitiveControl+NL_CAPACITY], ecx
-        jle short nl_cursor
-        lea eax, [ecx*NL_WORD]
-        add eax, dword ptr [g_nativePrimitiveControl+NL_RECORDS]
-nl_scan_slots:
-        cmp dword ptr [eax], 0
-        je short nl_cursor
-        add eax, NL_WORD
-        inc ecx
-        cmp dword ptr [g_nativePrimitiveControl+NL_CAPACITY], ecx
-        jg short nl_scan_slots
-nl_cursor:
-        mov dword ptr [g_nativePrimitiveControl+NL_CURSOR], ecx
-        jmp short nl_selected
-nl_validate:
-        jl nl_invalid
-        mov ecx, [esp+NL_ID]
-        cmp dword ptr [g_nativePrimitiveControl+NL_CAPACITY], ecx
-        jle nl_invalid
-nl_selected:
-        test esi, esi
-        jne nl_component
-        mov eax, dword ptr [g_nativePrimitiveControl+NL_RECORDS]
-        mov ecx, [esp+NL_ID]
-        mov edx, [eax+ecx*NL_WORD]
-        push edx
-        call Gfx_FreeBytes
-        mov edx, dword ptr [g_nativePrimitiveControl+NL_RECORDS]
-        mov ecx, [esp+NL_ID+NL_WORD]
-        add esp, NL_WORD
-        mov dword ptr [edx+ecx*NL_WORD], 0
-        jmp nl_return
-nl_found:
-        mov eax, [esp+NL_COUNT]
-        mov edx, dword ptr [g_nativeNamedControl+NL_RECORDS]
-        inc dword ptr [esp+NL_COUNT]
-        mov ebx, [edx+ecx*NL_WORD]
-        mov [esp+eax*NL_WORD+NL_IDS], ecx
-        inc dword ptr [ebx+NL_USES]
-nl_after_search:
-        cmp dword ptr [g_nativeNamedControl+NL_CAPACITY], ecx
-nl_maybe_create:
-        jne short nl_next
-        lea eax, [esp+NL_DESCRIPTOR]
-        push 0
-        push eax
-        call Gfx_CopyNamedPrimitiveDescriptor
-        inc dword ptr [esp+NL_DESCRIPTOR+NL_USES+2*NL_WORD]
-        add esp, 2*NL_WORD
-        lea eax, [esi+edi]
-        push 0
-        lea edx, [esp+NL_DESCRIPTOR+NL_WORD]
-        mov cl, [eax]
-        push edx
-        mov byte ptr [eax], 0
-        mov [esp+NL_DESCRIPTOR+2*NL_WORD], esi
-        mov [eax], cl
-        call Gfx_NamedPrimitiveOpNative
-        lea ecx, [esp+NL_DESCRIPTOR+2*NL_WORD]
-        add esp, 2*NL_WORD
-        mov ebx, eax
-        push ecx
-        call Gfx_FreeNamedPrimitiveDescriptor
-        mov eax, [esp+NL_COUNT+NL_WORD]
-        add esp, NL_WORD
-        mov [esp+eax*NL_WORD+NL_IDS], ebx
-        inc dword ptr [esp+NL_COUNT]
-nl_next:
-        add esi, edi
-        cmp byte ptr [esi], 0
-        je short nl_allocate
-        inc esi
-nl_component:
-        xor edi, edi
-        cmp byte ptr [esi], 0
-        je short nl_search
-nl_length:
-        cmp byte ptr [esi+edi], '.'
-        je short nl_search
-        inc edi
-        cmp byte ptr [esi+edi], 0
-        jne short nl_length
-nl_search:
-        xor ecx, ecx
-        cmp dword ptr [g_nativeNamedControl+NL_CAPACITY], ecx
-        jle short nl_maybe_create
-        mov ebx, dword ptr [g_nativeNamedControl+NL_RECORDS]
-nl_search_record:
-        mov eax, [ebx]
-        test eax, eax
-        je short nl_search_next
-        mov ebp, [eax]
-        test ebp, ebp
-        je short nl_search_next
-        xor edx, edx
-        test edi, edi
-        jle short nl_name_end
-nl_compare:
-        mov al, [ebp+edx]
-        cmp [esi+edx], al
-        jne short nl_name_end
-        inc edx
-        cmp edi, edx
-        jg short nl_compare
-nl_name_end:
-        cmp byte ptr [ebp+edx], 0
-        je nl_found
-nl_search_next:
-        add ebx, NL_WORD
-        inc ecx
-        cmp dword ptr [g_nativeNamedControl+NL_CAPACITY], ecx
-        jg short nl_search_record
-        jmp nl_after_search
-nl_allocate:
-        mov eax, [esp+NL_COUNT]
-        lea ecx, [eax*NL_WORD+NL_WORD]
-        push ecx
-        call Gfx_AllocBytes
-        add esp, NL_WORD
-        mov ebx, eax
-        xor eax, eax
-        cmp [esp+NL_COUNT], eax
-        jle short nl_terminate
-        mov eax, [esp+NL_COUNT]
-        lea esi, [esp+NL_IDS]
-        mov edi, ebx
-        mov ecx, eax
-        rep movsd
-nl_terminate:
-        mov ecx, [esp+NL_ID]
-        mov dword ptr [ebx+eax*NL_WORD], 0
-        mov eax, dword ptr [g_nativePrimitiveControl+NL_RECORDS]
-        mov edx, [eax+ecx*NL_WORD]
-        push edx
-        call Gfx_FreeBytes
-        mov edx, dword ptr [g_nativePrimitiveControl+NL_RECORDS]
-        mov ecx, [esp+NL_ID+NL_WORD]
-        add esp, NL_WORD
-        mov [edx+ecx*NL_WORD], ebx
-nl_return:
-        mov eax, [esp+NL_ID]
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, NL_LOCAL_BYTES
-        ret
-nl_invalid:
-        xor eax, eax
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, NL_LOCAL_BYTES
-        ret
+    volatile GfxPointerTable *table = &g_nativePrimitiveControl;
+    volatile GfxPointerTable *named = &g_nativeNamedControl;
+    volatile GfxPrimitiveNameListLocals local;
+    volatile char *component = names;
+    volatile uint32_t *replacement;
+    uint32_t offset;
+    int32_t count, i;
+
+    local.count = 0;
+    if (!names) {
+        if (id >= 0 && id < table->capacity) {
+            Gfx_FreeBytes((void *)(uintptr_t)table->records[id]);
+            table->records[id] = 0;
+            if (id < (int32_t)table->opaque_prefix[0])
+                table->opaque_prefix[0] = (uint32_t)id;
+        }
+        return 0;
     }
+
+    if (!id) {
+        uint32_t next;
+        for (;;) {
+            volatile int32_t cursor = (int32_t)table->opaque_prefix[0];
+            if (cursor < table->capacity)
+                break;
+            Gfx_GrowPointerTable((GfxPointerTable *)table);
+        }
+        id = (int32_t)table->opaque_prefix[0];
+        next = (uint32_t)id + 1u;
+        if ((int32_t)next < table->capacity) {
+            const volatile uint32_t *records = table->records;
+            while (records[next]) {
+                ++next;
+                if ((int32_t)next >= table->capacity)
+                    break;
+            }
+        }
+        table->opaque_prefix[0] = next;
+    } else if (id < 0 || id >= table->capacity) {
+        return 0;
+    }
+
+    for (;;) {
+        uint32_t length = 0;
+        int32_t selected = 0;
+        int32_t capacity;
+
+        if (*component) {
+            do {
+                if (component[length] == '.')
+                    break;
+                ++length;
+            } while (component[length]);
+        }
+
+        capacity = named->capacity;
+        if (capacity > 0) {
+            const volatile uint32_t *records = named->records;
+            do {
+                const volatile GfxNamedPrimitiveDescriptor *entry =
+                    (const volatile GfxNamedPrimitiveDescriptor *)(uintptr_t)records[selected];
+                if (entry) {
+                    const volatile char *name = entry->prefix.name;
+                    if (name) {
+                        uint32_t matching;
+                        for (matching = 0; matching < length; ++matching) {
+                            volatile char letter = name[matching];
+                            if (component[matching] != letter)
+                                break;
+                        }
+                        /* A stored name ending at the mismatch position is
+                         * accepted even if the input component continues. */
+                        if (name[matching] == 0) {
+                            int32_t index = local.count;
+                            volatile GfxNamedPrimitiveDescriptor *match;
+                            records = named->records;
+                            ++local.count;
+                            match = (volatile GfxNamedPrimitiveDescriptor *)(uintptr_t)records[selected];
+                            local.ids[index] = (uint32_t)selected;
+                            ++match->prefix.opaque4;
+                            break;
+                        }
+                    }
+                }
+                ++selected;
+            } while (selected < named->capacity);
+            capacity = named->capacity;
+        }
+
+        if (selected == capacity) {
+            volatile char *separator = component + length;
+            char saved;
+            int32_t registered;
+
+            Gfx_CopyNamedPrimitiveDescriptor((GfxNamedPrimitiveDescriptor *)&local.temporary, 0);
+            ++local.temporary.prefix.opaque4;
+            saved = *separator;
+            *separator = 0;
+            local.temporary.prefix.name = (const char *)component;
+            /* Registration receives the original suffix with its dot restored. */
+            *separator = saved;
+            registered = Gfx_NamedPrimitiveOpNative((const GfxNamedPrimitiveDescriptor *)&local.temporary, 0);
+            Gfx_FreeNamedPrimitiveDescriptor((GfxNamedPrimitiveDescriptor *)&local.temporary);
+            local.ids[local.count] = (uint32_t)registered;
+            ++local.count;
+        }
+
+        component += length;
+        if (!*component)
+            break;
+        ++component;
+    }
+
+    replacement = Gfx_AllocBytes((uint32_t)local.count * sizeof(*replacement) + sizeof(*replacement));
+    count = local.count;
+    for (i = 0; i < count; ++i)
+        replacement[i] = local.ids[i];
+    replacement[i] = 0;
+    offset = (uint32_t)id * sizeof(uint32_t);
+    Gfx_FreeBytes((void *)(uintptr_t)*(const volatile uint32_t *)((uintptr_t)table->records + offset));
+    *(volatile uint32_t *)((uintptr_t)table->records + offset) = (uintptr_t)replacement;
+    return id;
 }
 
 /* @original sub_00463720 (IGN_WIN.EXE @ 0x00463720, original source unknown)

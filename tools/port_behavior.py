@@ -30,6 +30,21 @@ class Contract:
 
 # A review selects a known contract. Only the registry supplies executable paths.
 CONTRACTS = {
+    'gfx-resource-primitive-list-v1': Contract(
+        0x60860, '_Gfx_PrimitiveNameListOpNative', 'tests/primitive_name_list/run.py',
+        ('tests/primitive_name_list/oracle.py', 'tests/primitive_name_list/caller.c',
+         'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/gfx-resource-primitive-list-contract'), 114),
+    'raster-ordinary-slope-v1': Contract(
+        0x5d7a0, '_Gfx_ComputeTriangleEdgeSlope', 'tests/raster_slope/run_ordinary.py',
+        ('tests/raster_slope/replay.py', 'tests/raster_slope/oracle.py', 'tests/raster_slope/caller.c',
+         'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/raster-ordinary-slope-contract'), 117),
+    'raster-workspace-slope-v1': Contract(
+        0x5e5d0, '_Gfx_ComputeWorkspaceATriangleSlope', 'tests/raster_slope/run_workspace.py',
+        ('tests/raster_slope/replay.py', 'tests/raster_slope/oracle.py', 'tests/raster_slope/caller.c',
+         'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/raster-workspace-slope-contract'), 118),
     'gfx-resource-bake-v1': Contract(
         0x63cd0, '_Gfx_BakeResourceLightmaps', 'tests/resource_manager/run_bake.py',
         ('tests/resource_manager/bake.py', 'tests/resource_manager/bake_caller.c',

@@ -1,0 +1,42 @@
+{
+  "rva": 395360,
+  "symbol": "Gfx_PrimitiveNameListOpNative",
+  "owner": "decomp/src/graphics_resources.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "gfx-resource-primitive-list-v1",
+  "scope": "Compare prefix matching, separator restoration, lookup and growth ordering, counter updates and list publication, with the observed oversized-list terminal fault. Real heap allocation and removal run from a native caller.",
+  "assumptions": [
+    "Windows x86 cdecl",
+    "Incoming strings and tables are supplied by the cited fixtures",
+    "The observed oversized-list case runs under the pinned VC4.2 frame with supplied IDs"
+  ],
+  "exclusions": [
+    "No direct stock caller was located",
+    "Other private frame aliases, larger corrupt inputs and recovery after a fault"
+  ],
+  "fixtures": {
+    "tests/primitive_name_list/run.py": "2776a1450231f2affd0af32d217d8a4ced763cd095de22707d7ee73bd45e9ae6",
+    "tests/primitive_name_list/oracle.py": "8ddae98751594040a39545de8f4b07107c7f40ef9bb681c4cad6677a304f1e65",
+    "tests/primitive_name_list/caller.c": "7d61609b419ce662a62650ade9b50a4cb96f0fa337cc18211b43ae54d7fc1b01",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
+  },
+  "review": {
+    "commit": "510f68d4c92895cd5bb973377b6b6a4c271fe790",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-primitive-list-and-slopes/reviewed",
+    "result": "build/gfx-resource-primitive-list-contract/08265d51cecb45bcb37acb2de84f1f10/result.json",
+    "result_sha256": "98c9c5f7b8cf96e5cc97fe614263e02a9fae094a93bf78c8cf24d0e4045de9c5",
+    "owner_sha256": "429cd61d59b8be90c2bbb21e8add09cd856c58dbe610bed56b4310c56e35b219",
+    "link_report_sha256": "0b652eef63c79b343123898a801401319084a1be2f0d5f27f41c1362f9c3a38f",
+    "cases_sha256": "c8ad7c79e7563cc6de5134d67ac29780bc08b1f53414666a76f092e138a8304d",
+    "cases": 31,
+    "mutation_detections": 13,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 114
+    }
+  }
+}

@@ -111,3 +111,5 @@ All previous relative-layout groups remain checked. The manager's original exten
 and alignment bytes are not claimed equal. Its missing encoding byte,297
 differing functions,unsourced code/metadata,absolute layout,two clean identical
 builds,native game acceptance and exact executable equality remain unfinished.
+
+The [reviewed C manager](../ports/primitive-name-list.md) retains the original prefix lookup and separator restoration. The supplied oversized input reproduces the original publication and terminal fault in emulation.

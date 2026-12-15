@@ -84,3 +84,5 @@ SEH metadata object. The LISA disjoint-region blocker, missing game definitions,
 original section layout, native game acceptance and exact executable equality
 remain unfinished. The small-block heap checker remains461 versus460 original
 bytes after the separate documented32 rejected pure C frame experiments.
+
+The [reviewed C slope leaves](../ports/renderer-edge-slopes.md) preserve the signed wrapped calculation and divide exception. The authenticated raster callers discard the flags when discarding the argument words.
