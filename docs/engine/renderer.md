@@ -32,6 +32,8 @@ Windows surface clear uses the original DWORD-scaled DirectDraw byte pitch. The 
 
 Surface lock publishes the descriptor pixel word before checking the DirectDraw HRESULT. A failed call clears the published pointers and locked flag, but keeps the pitch from the previous lock. [Lock modes and verification coverage](../ports/surface-lock.md)
 
+The Windows framebuffer transfer uses byte coordinates. Aligned 160-byte groups follow the incoming x86 string direction. Other rows copy forwards and keep the original leading, middle, and trailing transfer sizes. [Pixel-copy paths and caller coverage](../ports/surface-pixel-copy.md)
+
 The sections below describe the broader engine from earlier reconstruction work.
 
 ## 1. Overview

@@ -1,0 +1,43 @@
+{
+  "rva": 377296,
+  "symbol": "Gfx_SurfaceCopyPixelsNative",
+  "owner": "decomp/src/surface.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "surface-copy-v1",
+  "scope": "Exercise the installed pixel-copy call with both incoming direction states, byte coordinates, overlap, wrapped addressing, original lock transitions, unchecked counts and bounded faults. Compare copied bytes, ordered accesses, record updates, return value and exit direction. Verify the production race presenter with the actual complete surface owner and pinned memmove.",
+  "assumptions": [
+    "x86 cdecl, 32-bit address arithmetic and little-endian unaligned DWORD access",
+    "Pinned VC4.2 comparison intrinsic and exact relocated LIBC memmove",
+    "Differential runs use the original lock and unlock helpers with deterministic COM replies"
+  ],
+  "exclusions": [
+    "Real DirectDraw driver failures and physical display output",
+    "Arbitrary caller-stack aliases, asynchronous reentry and exception resumption"
+  ],
+  "fixtures": {
+    "tests/surface_clear/run_copy.py": "419e1a3888daa8974babd3e65dbdf0b27f877788c2346ecf61c88e5617972a7c",
+    "tests/surface_clear/pixel_copy.py": "9808d2914cfa9b575f29b04888bc37593d82bf6d6b84045066c53ec2ef90c4be",
+    "tests/surface_clear/copy_present.c": "dfa7900b9d61903fd4c52b9c522f83cbce0a10c52c891aa22bee688281e2dcf2",
+    "tests/surface_clear/dispatch.py": "479dce228e1ae2191ed60df2f02fec116548d1d08e7f0e8527b82e98d191cd7e",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
+  },
+  "review": {
+    "commit": "6853af60479db401002d14447995115002e64f3e",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-surface-copy/reviewed",
+    "result": "build/surface-copy-contract/c7b02fba27ec4b54bcf05b001234c82c/result.json",
+    "result_sha256": "93f51baa60d73f3306ac87bb02ff5726fa92f0e3f59f3e8fb0687c66a99ab069",
+    "owner_sha256": "060308f2185738910be179ba8deb84b69cbbd176faa80da42a98a0c76941face",
+    "link_report_sha256": "771046d05a280cdfeb5a1f80e99322d6348f2dceef355c04e374bf53a48e3c04",
+    "cases_sha256": "645170d2f0e037004452e60ca4cd8c17bef8dedcd5e5ba4c6b6dd02e26b99e7c",
+    "cases": 110,
+    "mutation_detections": 44,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 47
+    }
+  }
+}

@@ -1013,297 +1013,89 @@ int Gfx_SurfaceBlitDispatch(GfxSurfaceRecord *source, int x, int y,
             destination_x, destination_y);
 }
 
-/* @original Gfx_SurfaceCopyPixelsNative (IGN_WIN.EXE @ 0x0045C1D0, unknown original source)
- * @fidelity EXACT
- */
-/* The aligned branch retains incoming DF and all five prefetches; only the
- * generic branch clears DF. Borrow the original checked48-byte frame, including
- * unchecked REP counts and live restore reads. See windows_surface_pixels_matching. */
-__declspec(naked)
+#pragma intrinsic(memcmp)
+
+/* @original Gfx_SurfaceCopyPixelsNative (IGN_WIN.EXE @ 0x0045C1D0, unknown original source) */
 int Gfx_SurfaceCopyPixelsNative(const unsigned char *pixels, int stride,
         int source_x, int source_y, int width, int height,
         GfxSurfaceRecord *destination, int destination_x, int destination_y)
 {
-    typedef struct SurfaceCopyFrame {
-        int32_t groups;
-        uint32_t source_step, destination_step, rows_left;
-        int32_t middle;
-        uint32_t leading, trailing, pitch;
-        uint32_t source_cursor, destination_cursor;
-        int32_t original_mode;
-        uint32_t source_address;
-        uint32_t saved_ebp;
-        void *return_address;
-        const unsigned char *pixels;
-        int stride, source_x, source_y, width, height;
-        GfxSurfaceRecord *destination;
-        int destination_x, destination_y;
-    } SurfaceCopyFrame;
-    enum {
-        COPY_BYTES = offsetof(SurfaceCopyFrame, saved_ebp),
-        COPY_GROUPS = offsetof(SurfaceCopyFrame, groups) - COPY_BYTES,
-        COPY_SOURCE_STEP = offsetof(SurfaceCopyFrame, source_step) - COPY_BYTES,
-        COPY_DEST_STEP = offsetof(SurfaceCopyFrame, destination_step) - COPY_BYTES,
-        COPY_ROWS = offsetof(SurfaceCopyFrame, rows_left) - COPY_BYTES,
-        COPY_MIDDLE = offsetof(SurfaceCopyFrame, middle) - COPY_BYTES,
-        COPY_LEADING = offsetof(SurfaceCopyFrame, leading) - COPY_BYTES,
-        COPY_TRAILING = offsetof(SurfaceCopyFrame, trailing) - COPY_BYTES,
-        COPY_PITCH = offsetof(SurfaceCopyFrame, pitch) - COPY_BYTES,
-        COPY_SOURCE_CURSOR = offsetof(SurfaceCopyFrame, source_cursor) - COPY_BYTES,
-        COPY_DEST_CURSOR = offsetof(SurfaceCopyFrame, destination_cursor) - COPY_BYTES,
-        COPY_OLD_MODE = offsetof(SurfaceCopyFrame, original_mode) - COPY_BYTES,
-        COPY_SOURCE_ADDRESS = offsetof(SurfaceCopyFrame, source_address) - COPY_BYTES,
-        COPY_PIXELS = offsetof(SurfaceCopyFrame, pixels) - COPY_BYTES,
-        COPY_STRIDE = offsetof(SurfaceCopyFrame, stride) - COPY_BYTES,
-        COPY_SOURCE_X = offsetof(SurfaceCopyFrame, source_x) - COPY_BYTES,
-        COPY_SOURCE_Y = offsetof(SurfaceCopyFrame, source_y) - COPY_BYTES,
-        COPY_WIDTH = offsetof(SurfaceCopyFrame, width) - COPY_BYTES,
-        COPY_HEIGHT = offsetof(SurfaceCopyFrame, height) - COPY_BYTES,
-        COPY_DEST = offsetof(SurfaceCopyFrame, destination) - COPY_BYTES,
-        COPY_DEST_X = offsetof(SurfaceCopyFrame, destination_x) - COPY_BYTES,
-        COPY_DEST_Y = offsetof(SurfaceCopyFrame, destination_y) - COPY_BYTES,
-        COPY_BURST_WORDS = 40,
-        COPY_BURST_BYTES = COPY_BURST_WORDS * sizeof(uint32_t)
-    };
-    typedef char Surface_CopyFrame92[(sizeof(SurfaceCopyFrame)==92 && COPY_BYTES==48 && COPY_OLD_MODE==-8 && COPY_SOURCE_ADDRESS==-4 && COPY_PIXELS==8 && COPY_DEST==32 && COPY_DEST_Y==40)?1:-1];
-    __asm {
-        push ebp
-        mov eax, [esp+COPY_DEST]
-        mov ebp, esp
-        sub esp, COPY_BYTES
-        cmp [eax]GfxSurfaceRecord.active, 0
-        push ebx
-        push esi
-        push edi
-        jne copy_active
-        xor eax, eax
-        pop edi
-        pop esi
-        pop ebx
-        mov esp, ebp
-        pop ebp
-        ret
-copy_active:
-        mov eax, [ebp+COPY_DEST]
-        mov eax, [eax]GfxSurfaceRecord.lock_mode
-        mov [ebp+COPY_OLD_MODE], eax
-        test eax, eax
-        jne copy_read_mode
-        push 3
-        mov eax, [ebp+COPY_DEST]
-        push eax
-        call Gfx_SurfaceLockNative
-        add esp, 8
-        test eax, eax
-        jne copy_addresses
-        xor eax, eax
-        pop edi
-        pop esi
-        pop ebx
-        mov esp, ebp
-        pop ebp
-        ret
-copy_read_mode:
-        cmp eax, 1
-        jne copy_addresses
-        mov eax, [ebp+COPY_DEST]
-        push eax
-        call Gfx_SurfaceUnlockNative
-        add esp, 4
-        test eax, eax
-        jne copy_lock_write
-        xor eax, eax
-        pop edi
-        pop esi
-        pop ebx
-        mov esp, ebp
-        pop ebp
-        ret
-copy_lock_write:
-        push 3
-        mov eax, [ebp+COPY_DEST]
-        push eax
-        call Gfx_SurfaceLockNative
-        add esp, 8
-        test eax, eax
-        jne copy_addresses
-        xor eax, eax
-        pop edi
-        pop esi
-        pop ebx
-        mov esp, ebp
-        pop ebp
-        ret
-copy_addresses:
-        mov ecx, [ebp+COPY_SOURCE_Y]
-        mov eax, [ebp+COPY_DEST]
-        imul ecx, [ebp+COPY_STRIDE]
-        add ecx, [ebp+COPY_SOURCE_X]
-        mov edx, [eax]GfxSurfaceRecord.pitch_bytes
-        add ecx, [ebp+COPY_PIXELS]
-        mov ebx, [ebp+COPY_DEST_X]
-        mov [ebp+COPY_SOURCE_ADDRESS], ecx
-        mov [ebp+COPY_PITCH], edx
-        mov ecx, edx
-        imul ecx, [ebp+COPY_DEST_Y]
-        add ecx, [eax]GfxSurfaceRecord.write_pixels
-        add ebx, ecx
-        test byte ptr [ebp+COPY_SOURCE_ADDRESS], 3
-        jne copy_generic_width
-        test byte ptr [ebp+COPY_STRIDE], 3
-        jne copy_generic_width
-        mov esi, COPY_BURST_BYTES
-        mov ecx, [ebp+COPY_WIDTH]
-        mov eax, ecx
-        cdq
-        idiv esi
-        test edx, edx
-        jne copy_generic_counts
-        mov esi, [ebp+COPY_SOURCE_ADDRESS]
-        mov eax, [ebp+COPY_HEIGHT]
-        mov [ebp+COPY_SOURCE_CURSOR], esi
-        mov [ebp+COPY_DEST_CURSOR], ebx
-        mov [ebp+COPY_ROWS], eax
-        mov eax, [ebp+COPY_PITCH]
-        sub eax, ecx
-        mov esi, COPY_BURST_BYTES
-        mov [ebp+COPY_DEST_STEP], eax
-        mov eax, [ebp+COPY_STRIDE]
-        sub eax, ecx
-        mov [ebp+COPY_SOURCE_STEP], eax
-        mov eax, ecx
-        cdq
-        idiv esi
-        mov [ebp+COPY_GROUPS], eax
-        push eax
-        push ebx
-        push ecx
-        push edx
-        push esi
-        push edi
-        mov esi, [ebp+COPY_SOURCE_CURSOR]
-        mov edi, [ebp+COPY_DEST_CURSOR]
-copy_fast_row:
-        mov edx, [ebp+COPY_GROUPS]
-copy_fast_group:
-        mov eax, [esi]
-        mov ebx, [esi+32]
-        mov ecx, [esi+64]
-        mov eax, [esi+96]
-        mov ebx, [esi+128]
-        mov ecx, COPY_BURST_WORDS
-        rep movsd
-        dec edx
-        jne copy_fast_group
-        add esi, [ebp+COPY_SOURCE_STEP]
-        add edi, [ebp+COPY_DEST_STEP]
-        dec dword ptr [ebp+COPY_ROWS]
-        jne copy_fast_row
-        pop edi
-        pop esi
-        pop edx
-        pop ecx
-        pop ebx
-        pop eax
-        jmp copy_restore_mode
-copy_generic_width:
-        mov ecx, [ebp+COPY_WIDTH]
-copy_generic_counts:
-        mov eax, ebx
-        neg eax
-        and eax, 3
-        mov [ebp+COPY_LEADING], eax
-        lea eax, [ebx+ecx]
-        and eax, 3
-        sub ecx, eax
-        mov [ebp+COPY_TRAILING], eax
-        sub ecx, [ebp+COPY_LEADING]
-        mov eax, ecx
-        cdq
-        and edx, 3
-        add eax, edx
-        sar eax, 2
-        mov [ebp+COPY_MIDDLE], eax
-        mov eax, [ebp+COPY_HEIGHT]
-        test eax, eax
-        jle copy_restore_mode
-        mov edx, [ebp+COPY_PITCH]
-copy_generic_row:
-        mov esi, [ebp+COPY_SOURCE_ADDRESS]
-        mov [ebp+COPY_DEST_CURSOR], ebx
-        mov [ebp+COPY_SOURCE_CURSOR], esi
-        cld
-        mov esi, [ebp+COPY_SOURCE_CURSOR]
-        mov edi, [ebp+COPY_DEST_CURSOR]
-        mov ecx, [ebp+COPY_LEADING]
-        rep movsb
-        mov ecx, [ebp+COPY_MIDDLE]
-        rep movsd
-        mov ecx, [ebp+COPY_TRAILING]
-        rep movsb
-        mov esi, [ebp+COPY_STRIDE]
-        add ebx, edx
-        add [ebp+COPY_SOURCE_ADDRESS], esi
-        dec eax
-        jne copy_generic_row
-copy_restore_mode:
-        mov ecx, [ebp+COPY_OLD_MODE]
-        mov eax, [ebp+COPY_DEST]
-        cmp [eax]GfxSurfaceRecord.lock_mode, ecx
-        je copy_done
-        test ecx, ecx
-        jne copy_restore_nonzero
-        push eax
-        call Gfx_SurfaceUnlockNative
-        add esp, 4
-        test eax, eax
-        jne copy_done
-        xor eax, eax
-        pop edi
-        pop esi
-        pop ebx
-        mov esp, ebp
-        pop ebp
-        ret
-copy_restore_nonzero:
-        mov eax, [ebp+COPY_DEST]
-        push eax
-        call Gfx_SurfaceUnlockNative
-        add esp, 4
-        test eax, eax
-        jne copy_relock
-        xor eax, eax
-        pop edi
-        pop esi
-        pop ebx
-        mov esp, ebp
-        pop ebp
-        ret
-copy_relock:
-        mov ecx, [ebp+COPY_OLD_MODE]
-        mov eax, [ebp+COPY_DEST]
-        push ecx
-        push eax
-        call Gfx_SurfaceLockNative
-        add esp, 8
-        test eax, eax
-        jne copy_done
-        xor eax, eax
-        pop edi
-        pop esi
-        pop ebx
-        mov esp, ebp
-        pop ebp
-        ret
-copy_done:
-        mov eax, 1
-        pop edi
-        pop esi
-        pop ebx
-        mov esp, ebp
-        pop ebp
-        ret
+    volatile GfxSurfaceRecord *record = destination;
+    uintptr_t source, output, from, to;
+    int original_mode, pitch;
+    uint32_t rows, groups, leading, middle, trailing, i, step;
+
+    if (record->active == 0)
+        return 0;
+    original_mode = record->lock_mode;
+    if (original_mode == 1 && !Gfx_SurfaceUnlockNative(destination))
+        return 0;
+    if ((original_mode == 0 || original_mode == 1) && !Gfx_SurfaceLockNative(destination, 3))
+        return 0;
+
+    source = (uintptr_t)pixels + (uint32_t)stride * (uint32_t)source_y + (uint32_t)source_x;
+    pitch = record->pitch_bytes;
+    output = (uintptr_t)record->write_pixels + (uint32_t)pitch * (uint32_t)destination_y + (uint32_t)destination_x;
+
+    if (((source | (uint32_t)stride) & 3u) == 0 && width % 160 == 0) {
+        const unsigned char reverse_marker[3] = {1, 0, 0};
+        const unsigned char forward_marker[3] = {0, 0, 0};
+
+        /* The VC4.2 intrinsic compares in the current x86 string direction.
+         * The middle and last bytes match. Only the preceding bytes differ. */
+        step = memcmp(reverse_marker + 1, forward_marker + 1, 2) == 0
+            ? 4u : (uint32_t)-4;
+        rows = (uint32_t)height;
+        do {
+            groups = (uint32_t)(width / 160);
+            do {
+                const volatile uint32_t *prefetch = (const volatile uint32_t *)source;
+                volatile uint32_t prefetched;
+                /* Consume each value at full DWORD width before copying. */
+                prefetched = prefetch[0];
+                prefetched = prefetch[8];
+                prefetched = prefetch[16];
+                prefetched = prefetch[24];
+                prefetched = prefetch[32];
+                for (i = 0; i < 40; ++i) {
+                    *(volatile uint32_t *)output = *(const volatile uint32_t *)source;
+                    source += step;
+                    output += step;
+                }
+            } while (--groups != 0);
+            source += (uint32_t)stride - (uint32_t)width;
+            output += (uint32_t)pitch - (uint32_t)width;
+        } while (--rows != 0);
+    } else if (height > 0) {
+        leading = (0u - output) & 3u;
+        trailing = (output + (uint32_t)width) & 3u;
+        middle = (uint32_t)((int32_t)((uint32_t)width - leading - trailing) / 4);
+        for (rows = (uint32_t)height; rows != 0; --rows) {
+            unsigned char overlap[3] = {0, 0, 0};
+
+            /* The pinned CRT clears DF after this backward overlapping move. */
+            memmove(overlap + 1, overlap, 2);
+            from = source;
+            to = output;
+            for (i = 0; i < leading; ++i)
+                *(volatile unsigned char *)to++ = *(const volatile unsigned char *)from++;
+            for (i = 0; i < middle; ++i) {
+                *(volatile uint32_t *)to = *(const volatile uint32_t *)from;
+                from += 4u;
+                to += 4u;
+            }
+            for (i = 0; i < trailing; ++i)
+                *(volatile unsigned char *)to++ = *(const volatile unsigned char *)from++;
+            source += (uint32_t)stride;
+            output += (uint32_t)pitch;
+        }
     }
+
+    if (record->lock_mode == original_mode)
+        return 1;
+    if (!Gfx_SurfaceUnlockNative(destination))
+        return 0;
+    return original_mode == 0 || Gfx_SurfaceLockNative(destination, original_mode);
 }
 
 /* @original Gfx_SurfaceCopyPixelsDispatch (IGN_WIN.EXE @ 0x00456B70, unknown original source)

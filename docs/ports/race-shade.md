@@ -14,6 +14,8 @@ The source rectangle includes the left and top edges and excludes the right and 
 
 Changing the viewport inside the copy callback does not change this decision. Replacing the presentation callback during the copy does take effect for the current frame. The [comparison](../../tests/race_present/contract.py) exercises both paths through the loading routine, changes the width after the height read, and checks callback order, arguments and selected missing callback faults. The [native control](../../tests/race_present/caller.c) changes the viewport and callback in both paths and rejects selection of the wrong surface. See the [earlier analysis](../ghidra/windows_frame_presentation_schedule.md).
 
+The [surface pixel-copy review](surface-pixel-copy.md) also drives the installed implementation through `Race_PresentScreen`, checking the primary and type-1 output bytes and lock restoration.
+
 ## Verification limits
 
 The [comparison](../../tests/race_shade/contract.py) exercises all 65,536 byte pairs, signed and zero strides, overlapping source, destination and lookup storage, empty rectangles, address wrap and selected faults after partial writes. It compares ordered access traces, using a digest for the large cases. The loading case executes both calls from the original caller and checks the image at presentation. Changing the source shift from eight to seven fails the native test.

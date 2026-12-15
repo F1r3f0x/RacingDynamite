@@ -56,6 +56,11 @@ CONTRACTS = {
         ('tests/surface_clear/blit.py', 'tests/surface_clear/blit.c', 'tests/surface_clear/dispatch.py',
          'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
         Path('build/surface-blit-contract'), 42),
+    'surface-copy-v1': Contract(
+        0x5C1D0, '_Gfx_SurfaceCopyPixelsNative', 'tests/surface_clear/run_copy.py',
+        ('tests/surface_clear/pixel_copy.py', 'tests/surface_clear/copy_present.c', 'tests/surface_clear/dispatch.py',
+         'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/surface-copy-contract'), 47),
     'surface-clear-v1': Contract(
         0x5C3D0, '_Gfx_SurfaceClearNative', 'tests/surface_clear/run.py',
         ('tests/surface_clear/contract.py', 'tests/surface_clear/caller.c', 'tests/surface_clear/dispatch.py',

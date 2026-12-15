@@ -4,6 +4,8 @@ The [current C behavioral contracts](../ports/surface-clear-restore.md) cover cl
 
 The [surface lock review](../ports/surface-lock.md) covers the live COM calls, descriptor layout, and pre-HRESULT stores.
 
+The [surface pixel-copy review](../ports/surface-pixel-copy.md) covers both directions, ordered access widths, temporary locks, and the production race presenter.
+
 Owner: complete decomp/src/surface.c; original filename unknown. Authenticated
 standard Windows target SHA2567665e4e736bfd6c90790cedbb27e2de7e98a167374eb77933533c54ef0dc8782.
 Baseline864aa25/run557 has721 relocation-aware matches,363 differences,zero
