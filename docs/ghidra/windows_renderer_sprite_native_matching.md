@@ -99,4 +99,4 @@ Tests, fidelity/export/audits and material/reference preservation are required.
 Original layout, two clean identical builds and exact executable equality remain
 unfinished. Compiler-layout trials and bounded validation do not change that scope.
 
-The [reviewed C request and transformed preparation](../ports/renderer-sprite-preparation.md) compare ordered shared state, aliases, faults and child continuations. The intervening rasterizer still has an assembly body; its single caller now passes the packet through a stack adapter after the original saves. This boundary change does not claim a C rasterizer acceptance.
+The [reviewed C request and transformed preparation](../ports/renderer-sprite-preparation.md) compare ordered shared state, aliases, faults and child continuations. The [complete C packet rasterizer](../ports/renderer-sprite-raster.md) retains that packet parameter and separately compares ordinary pixels, grouped prefetches, aliases and faults.

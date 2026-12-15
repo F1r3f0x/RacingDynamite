@@ -50,4 +50,4 @@ Authenticated standard `IGN_WIN.EXE` SHA256:
 - Downstream `Gfx_RasterizeTexturedTriangle` calls intercepted via hook, asserting byte-for-byte identity of all 60-byte triangle packets and 116-byte scratch state.
 - Compilation and emulation evidence recorded to SQLite database (`database/decomp.db`).
 
-The [reviewed C request and transformed preparation](../ports/renderer-sprite-preparation.md) compare ordered shared state, aliases, faults and child continuations. The intervening rasterizer still has an assembly body; its single caller now passes the packet through a stack adapter after the original saves. This boundary change does not claim a C rasterizer acceptance.
+The [reviewed C request and transformed preparation](../ports/renderer-sprite-preparation.md) compare ordered shared state, aliases, faults and child continuations. The [complete C packet rasterizer](../ports/renderer-sprite-raster.md) retains that packet parameter and separately compares ordinary pixels, grouped prefetches, aliases and faults.

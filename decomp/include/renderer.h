@@ -253,7 +253,7 @@ extern volatile int g_spriteBlitWidth; /* VA 0x004BAD2C */
 extern volatile int g_spriteBlitHeight; /* VA 0x004BAD30 */
 extern volatile GfxTransformedSpriteInput g_transformedSpriteInput; /* VA 0x004BAD34 */
 
-/* The saved-register sprite caller passes its input through cdecl. */
+/* The sprite rasterizer passes its input through cdecl. */
 void Gfx_PrepareTransformedSprite(const GfxTransformedSpriteInput *input);
 
 typedef struct GfxPoint2D {
@@ -269,8 +269,7 @@ typedef struct GfxSpriteRasterPacket {
 } GfxSpriteRasterPacket;
 typedef char GfxSpriteRasterPacketMustBe16Bytes[(sizeof(GfxSpriteRasterPacket) == 16) ? 1 : -1];
 
-/* A stack packet parameter is adapted after the original PUSHAD.
- * The rasterizer body remains assembly and stays on the remaining worklist. */
+/* Complete C rasterizer: cdecl packet parameter and ordered pixel accesses. */
 void Gfx_RasterizeSpritePacket(const GfxSpriteRasterPacket *packet);
 
 extern volatile unsigned int g_spritePreparedStorage[8]; /* VA 0x004BA758 */

@@ -2231,205 +2231,190 @@ volatile int g_spriteBlitWidth = 0; /* VA 0x004BAD2C */
 volatile int g_spriteBlitHeight = 0; /* VA 0x004BAD30 */
 volatile GfxTransformedSpriteInput g_transformedSpriteInput = {0, 0, 0, 0, 0}; /* VA 0x004BAD34 */
 
-/*
- * @original Gfx_RasterizeSpritePacket (IGN_WIN.EXE @ 0x00465BB5, unknown original source)
- * @fidelity EXACT
- * Assembly exception: native ESI interfaces, PUSHAD/partial-register arithmetic
- * and ordered live publication/faults. See windows_renderer_sprite_native_matching.md.
- */
-__declspec(naked)
+/* @original Gfx_RasterizeSpritePacket (IGN_WIN.EXE @ 0x00465BB5, unknown original source) */
 void Gfx_RasterizeSpritePacket(const GfxSpriteRasterPacket *packet)
 {
-    const volatile GfxSpriteRasterPacket *live_packet;
-    const volatile unsigned int *prepared;
-    const volatile GfxPoint2D *position;
-    unsigned int screen_x, screen_y, delta, previous;
-    unsigned int source, destination, rows, remaining;
-    unsigned int lookup_a, lookup_b, colors;
+    const volatile GfxSpriteRasterPacket *live = packet;
+    const volatile uint32_t *volatile prepared;
+    const volatile GfxPoint2D *volatile position;
+    volatile uint32_t screen_x, screen_y, value, previous, delta, bound;
+    uint32_t source, destination, rows, remaining, old_remaining, lookup;
+    uint32_t packed;
+    volatile uint32_t destination0, destination1, destination2, destination3, destination5;
+    volatile uint32_t source0, source1, source2, source3, source5;
+    volatile uint32_t pending_right, pending_left, result2, result3, result4;
+    volatile uint32_t carry_source, carry_destination;
 
-    __asm {
-        pushad
-        mov esi, dword ptr [esp + 36]
-        cmp dword ptr [esi + 0ch], 0
-        je short Gfx_RasterizeSpritePacket_branch_35
-        mov ebx, dword ptr [esi + 4]
-        mov eax, dword ptr [ebx]
-        mov dword ptr [g_transformedSpriteInput + 12], eax
-        mov eax, dword ptr [ebx + 4]
-        mov dword ptr [g_transformedSpriteInput + 16], eax
-        mov eax, dword ptr [esi + 8]
-        mov dword ptr [g_transformedSpriteInput + 4], eax
-        mov eax, dword ptr [esi + 0ch]
-        mov dword ptr [g_transformedSpriteInput + 8], eax
-        mov esi, offset g_transformedSpriteInput
-        push esi
-        call Gfx_PrepareTransformedSprite
-        add esp, 4
-        popad
-        ret
+#define GFX_SPRITE_BYTE(base, offset) \
+    (*(volatile uint8_t *)(uintptr_t)((base) + (offset)))
+#define GFX_SPRITE_LOOKUP(texel, old_pixel) \
+    (*(const volatile uint8_t *)(uintptr_t)(lookup | ((texel) << 8) | (old_pixel)))
+
+    if (live->coefficients) {
+        position = live->position;
+        g_transformedSpriteInput.position_x = position->x;
+        g_transformedSpriteInput.position_y = position->y;
+        g_transformedSpriteInput.prepared = live->prepared;
+        g_transformedSpriteInput.coefficients = live->coefficients;
+        Gfx_PrepareTransformedSprite((const GfxTransformedSpriteInput *)&g_transformedSpriteInput);
+        return;
     }
-Gfx_RasterizeSpritePacket_branch_35:
-    __asm {
-        mov eax, dword ptr [esi + 8]
-        mov ebx, dword ptr [eax + 0ch]
-        mov bl, byte ptr [eax + 9]
-        add ebx, dword ptr [eax + 18h]
-        mov dword ptr [g_spriteBlitSource], ebx
-        mov ebx, dword ptr [eax + 10h]
-        sar ebx, 8
-        mov ecx, dword ptr [eax + 8]
-        sar ecx, 8
-        sub ebx, ecx
-        mov dword ptr [g_spriteBlitWidth], ebx
-        mov ebx, dword ptr [eax + 14h]
-        sar ebx, 8
-        mov ecx, dword ptr [eax + 0ch]
-        sar ecx, 8
-        sub ebx, ecx
-        mov dword ptr [g_spriteBlitHeight], ebx
-        mov edx, dword ptr [esi + 4]
-        mov ebx, dword ptr [edx]
-        mov ecx, dword ptr [edx + 4]
-        sub ebx, dword ptr [eax]
-        sub ecx, dword ptr [eax + 4]
-        sar ebx, 8
-        sar ecx, 8
-        cmp ecx, dword ptr [g_triangleViewportState.clip_top_integer]
-        jge short Gfx_RasterizeSpritePacket_branch_ad
-        neg ecx
-        add ecx, dword ptr [g_triangleViewportState.clip_top_integer]
-        sub dword ptr [g_spriteBlitHeight], ecx
-        jle Gfx_RasterizeSpritePacket_branch_1b3
-        shl ecx, 8
-        add dword ptr [g_spriteBlitSource], ecx
-        mov ecx, dword ptr [g_triangleViewportState.clip_top_integer]
+    prepared = live->prepared;
+    value = prepared[3];
+    previous = *(const volatile uint8_t *)((uintptr_t)prepared + 9u);
+    value = (value & 0xffffff00u) | previous;
+    value += prepared[6];
+    g_spriteBlitSource = value;
+    value = prepared[4];
+    value = GFX_EDGE_SAR(value, 8);
+    previous = prepared[2];
+    previous = GFX_EDGE_SAR(previous, 8);
+    g_spriteBlitWidth = value - previous;
+    value = prepared[5];
+    value = GFX_EDGE_SAR(value, 8);
+    previous = prepared[3];
+    previous = GFX_EDGE_SAR(previous, 8);
+    g_spriteBlitHeight = value - previous;
+    position = live->position;
+    screen_x = (uint32_t)position->x;
+    screen_y = (uint32_t)position->y;
+    screen_x -= prepared[0];
+    screen_y -= prepared[1];
+    screen_x = GFX_EDGE_SAR(screen_x, 8);
+    screen_y = GFX_EDGE_SAR(screen_y, 8);
+
+    bound = (uint32_t)g_triangleViewportState.clip_top_integer;
+    if ((int32_t)screen_y < (int32_t)bound) {
+        delta = 0u - screen_y;
+        delta += (uint32_t)g_triangleViewportState.clip_top_integer;
+        previous = (uint32_t)g_spriteBlitHeight;
+        g_spriteBlitHeight = previous - delta;
+        if ((int32_t)previous <= (int32_t)delta)
+            return;
+        value = g_spriteBlitSource;
+        g_spriteBlitSource = value + (delta << 8);
+        screen_y = (uint32_t)g_triangleViewportState.clip_top_integer;
     }
-Gfx_RasterizeSpritePacket_branch_ad:
-    __asm {
-        mov edx, ecx
-        add edx, dword ptr [g_spriteBlitHeight]
-        sub edx, dword ptr [g_triangleViewportState.clip_bottom_integer]
-        jle short Gfx_RasterizeSpritePacket_branch_c9
-        sub dword ptr [g_spriteBlitHeight], edx
-        jle Gfx_RasterizeSpritePacket_branch_1b3
+    value = screen_y;
+    value += (uint32_t)g_spriteBlitHeight;
+    bound = (uint32_t)g_triangleViewportState.clip_bottom_integer;
+    delta = value - bound;
+    if ((int32_t)value > (int32_t)bound) {
+        previous = (uint32_t)g_spriteBlitHeight;
+        g_spriteBlitHeight = previous - delta;
+        if ((int32_t)previous <= (int32_t)delta)
+            return;
     }
-Gfx_RasterizeSpritePacket_branch_c9:
-    __asm {
-        cmp ebx, dword ptr [g_triangleViewportState.clip_left_integer]
-        jge short Gfx_RasterizeSpritePacket_branch_f1
-        neg ebx
-        add ebx, dword ptr [g_triangleViewportState.clip_left_integer]
-        sub dword ptr [g_spriteBlitWidth], ebx
-        jle Gfx_RasterizeSpritePacket_branch_1b3
-        add dword ptr [g_spriteBlitSource], ebx
-        mov ebx, dword ptr [g_triangleViewportState.clip_left_integer]
+    bound = (uint32_t)g_triangleViewportState.clip_left_integer;
+    if ((int32_t)screen_x < (int32_t)bound) {
+        delta = 0u - screen_x;
+        delta += (uint32_t)g_triangleViewportState.clip_left_integer;
+        previous = (uint32_t)g_spriteBlitWidth;
+        g_spriteBlitWidth = previous - delta;
+        if ((int32_t)previous <= (int32_t)delta)
+            return;
+        value = g_spriteBlitSource;
+        g_spriteBlitSource = value + delta;
+        screen_x = (uint32_t)g_triangleViewportState.clip_left_integer;
     }
-Gfx_RasterizeSpritePacket_branch_f1:
-    __asm {
-        mov edx, ebx
-        add edx, dword ptr [g_spriteBlitWidth]
-        sub edx, dword ptr [g_triangleViewportState.clip_right_integer]
-        jle short Gfx_RasterizeSpritePacket_branch_10d
-        sub dword ptr [g_spriteBlitWidth], edx
-        jle Gfx_RasterizeSpritePacket_branch_1b3
+    value = screen_x;
+    value += (uint32_t)g_spriteBlitWidth;
+    bound = (uint32_t)g_triangleViewportState.clip_right_integer;
+    delta = value - bound;
+    if ((int32_t)value > (int32_t)bound) {
+        previous = (uint32_t)g_spriteBlitWidth;
+        g_spriteBlitWidth = previous - delta;
+        if ((int32_t)previous <= (int32_t)delta)
+            return;
     }
-Gfx_RasterizeSpritePacket_branch_10d:
-    __asm {
-        imul ecx, dword ptr [g_triangleViewportState.row_stride]
-        mov eax, dword ptr [esi + 8]
-        add ebx, ecx
-        add ebx, dword ptr [g_triangleViewportFramebuffer]
-        mov edi, ebx
-        mov ebx, dword ptr [eax + 1ch]
-        mov ebp, dword ptr [g_spriteBlitHeight]
-        mov esi, dword ptr [g_spriteBlitSource]
-        mov ecx, dword ptr [g_spriteBlitWidth]
-        mov edx, ebx
-    }
-Gfx_RasterizeSpritePacket_branch_138:
-    __asm {
-        sub ecx, 6
-        jl short Gfx_RasterizeSpritePacket_branch_1b5
-        mov bl, byte ptr [edi + ecx + 5]
-        mov dh, byte ptr [esi + ecx + 4]
-        mov bh, byte ptr [esi + ecx + 5]
-        mov dl, byte ptr [edi + ecx + 4]
-        mov ah, byte ptr [ebx]
-    }
-Gfx_RasterizeSpritePacket_branch_14f:
-    __asm {
-        mov bl, byte ptr [edi + ecx + 3]
-        mov al, byte ptr [edx]
-        mov bh, byte ptr [esi + ecx + 3]
-        mov dl, byte ptr [edi + ecx + 2]
-        shl eax, 10h
-        mov dh, byte ptr [esi + ecx + 2]
-        mov ah, byte ptr [ebx]
-        mov bl, byte ptr [edi + ecx + 1]
-        mov al, byte ptr [edx]
-        mov dl, byte ptr [edi + ecx]
-        mov bh, byte ptr [esi + ecx + 1]
-        mov dword ptr [edi + ecx + 2], eax
-        mov dh, byte ptr [esi + ecx]
-        sub ecx, 4
-        mov ah, byte ptr [ebx]
-        jns short Gfx_RasterizeSpritePacket_branch_14f
-    }
-Gfx_RasterizeSpritePacket_branch_181:
-    __asm {
-        mov byte ptr [edi + ecx + 5], ah
-        add ecx, 3
-        mov ah, byte ptr [edx]
-        js short Gfx_RasterizeSpritePacket_branch_19b
-    }
-Gfx_RasterizeSpritePacket_branch_18c:
-    __asm {
-        mov dh, byte ptr [esi + ecx]
-        mov byte ptr [edi + ecx + 1], ah
-        mov dl, byte ptr [edi + ecx]
-        dec ecx
-        mov ah, byte ptr [edx]
-        jns short Gfx_RasterizeSpritePacket_branch_18c
-    }
-Gfx_RasterizeSpritePacket_branch_19b:
-    __asm {
-        mov byte ptr [edi], ah
-    }
-Gfx_RasterizeSpritePacket_branch_19d:
-    __asm {
-        mov eax, dword ptr [g_triangleViewportState.row_stride]
-        add esi, 100h
-        add edi, eax
-        dec ebp
-        mov ecx, dword ptr [g_spriteBlitWidth]
-        jne short Gfx_RasterizeSpritePacket_branch_138
-    }
-Gfx_RasterizeSpritePacket_branch_1b3:
-    __asm {
-        popad
-        ret
-    }
-Gfx_RasterizeSpritePacket_branch_1b5:
-    __asm {
-        add ecx, 4
-        js short Gfx_RasterizeSpritePacket_branch_1cf
-        mov bl, byte ptr [edi + ecx + 1]
-        mov dh, byte ptr [esi + ecx]
-        mov bh, byte ptr [esi + ecx + 1]
-        mov dl, byte ptr [edi + ecx]
-        sub ecx, 4
-        mov ah, byte ptr [ebx]
-        jmp short Gfx_RasterizeSpritePacket_branch_181
-    }
-Gfx_RasterizeSpritePacket_branch_1cf:
-    __asm {
-        inc ecx
-        js short Gfx_RasterizeSpritePacket_branch_19d
-        mov dl, byte ptr [edi]
-        mov dh, byte ptr [esi]
-        mov ah, byte ptr [edx]
-        jmp short Gfx_RasterizeSpritePacket_branch_19b
-    }
+    value = (uint32_t)g_triangleViewportState.row_stride;
+    value *= screen_y;
+    prepared = live->prepared;
+    value += screen_x;
+    value += (uint32_t)(uintptr_t)g_triangleViewportFramebuffer;
+    destination = value;
+    lookup = prepared[7] & 0xffff0000u;
+    rows = (uint32_t)g_spriteBlitHeight;
+    source = g_spriteBlitSource;
+    remaining = (uint32_t)g_spriteBlitWidth;
+
+    /* Only clipping subtractions reject nonpositive sizes. Preserve the
+     * wrapping row countdown and the grouped prefetch order for aliases. */
+begin_row:
+    old_remaining = remaining;
+    remaining -= 6u;
+    if ((int32_t)old_remaining < 6)
+        goto small_span;
+    destination5 = GFX_SPRITE_BYTE(destination, remaining + 5u);
+    carry_source = GFX_SPRITE_BYTE(source, remaining + 4u);
+    source5 = GFX_SPRITE_BYTE(source, remaining + 5u);
+    carry_destination = GFX_SPRITE_BYTE(destination, remaining + 4u);
+    pending_right = GFX_SPRITE_LOOKUP(source5, destination5);
+draw_group:
+    destination3 = GFX_SPRITE_BYTE(destination, remaining + 3u);
+    result4 = GFX_SPRITE_LOOKUP(carry_source, carry_destination);
+    source3 = GFX_SPRITE_BYTE(source, remaining + 3u);
+    destination2 = GFX_SPRITE_BYTE(destination, remaining + 2u);
+    packed = (pending_right << 24) | (result4 << 16);
+    source2 = GFX_SPRITE_BYTE(source, remaining + 2u);
+    result3 = GFX_SPRITE_LOOKUP(source3, destination3);
+    destination1 = GFX_SPRITE_BYTE(destination, remaining + 1u);
+    result2 = GFX_SPRITE_LOOKUP(source2, destination2);
+    carry_destination = GFX_SPRITE_BYTE(destination, remaining);
+    source1 = GFX_SPRITE_BYTE(source, remaining + 1u);
+    packed |= (result3 << 8) | result2;
+    *(volatile uint32_t *)(uintptr_t)(destination + remaining + 2u) = packed;
+    carry_source = GFX_SPRITE_BYTE(source, remaining);
+    remaining -= 4u;
+    pending_right = GFX_SPRITE_LOOKUP(source1, destination1);
+    if ((int32_t)remaining >= 0)
+        goto draw_group;
+finish_pending:
+    GFX_SPRITE_BYTE(destination, remaining + 5u) = (uint8_t)pending_right;
+    remaining += 3u;
+    pending_left = GFX_SPRITE_LOOKUP(carry_source, carry_destination);
+    if ((int32_t)remaining < 0)
+        goto write_first;
+byte_tail:
+    source0 = GFX_SPRITE_BYTE(source, remaining);
+    GFX_SPRITE_BYTE(destination, remaining + 1u) = (uint8_t)pending_left;
+    destination0 = GFX_SPRITE_BYTE(destination, remaining);
+    --remaining;
+    pending_left = GFX_SPRITE_LOOKUP(source0, destination0);
+    if ((int32_t)remaining >= 0)
+        goto byte_tail;
+write_first:
+    GFX_SPRITE_BYTE(destination, 0u) = (uint8_t)pending_left;
+next_row:
+    value = (uint32_t)g_triangleViewportState.row_stride;
+    source += 256u;
+    destination += value;
+    --rows;
+    remaining = (uint32_t)g_spriteBlitWidth;
+    if (rows != 0)
+        goto begin_row;
+    return;
+small_span:
+    remaining += 4u;
+    if ((int32_t)remaining < 0)
+        goto one_pixel;
+    destination1 = GFX_SPRITE_BYTE(destination, remaining + 1u);
+    carry_source = GFX_SPRITE_BYTE(source, remaining);
+    source1 = GFX_SPRITE_BYTE(source, remaining + 1u);
+    carry_destination = GFX_SPRITE_BYTE(destination, remaining);
+    remaining -= 4u;
+    pending_right = GFX_SPRITE_LOOKUP(source1, destination1);
+    goto finish_pending;
+one_pixel:
+    ++remaining;
+    if ((int32_t)remaining < 0)
+        goto next_row;
+    destination0 = GFX_SPRITE_BYTE(destination, 0u);
+    source0 = GFX_SPRITE_BYTE(source, 0u);
+    pending_left = GFX_SPRITE_LOOKUP(source0, destination0);
+    goto write_first;
+#undef GFX_SPRITE_LOOKUP
+#undef GFX_SPRITE_BYTE
 }
 
 volatile unsigned int g_spritePreparedStorage[8] = {0, 0, 0, 0, 0, 0, 0, 0}; /* VA 0x004BA758 */

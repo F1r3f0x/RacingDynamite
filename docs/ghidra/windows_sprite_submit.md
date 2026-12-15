@@ -43,7 +43,7 @@ Two internal function calls:
 
 ## Reconstructed implementation
 
-The function is reconstructed in C89 in `decomp/src/renderer.c`:
+The current production C implementation in `decomp/src/renderer.c` retains the reviewed publication order:
 
 ```c
 volatile unsigned int g_spritePreparedStorage[8] = {0, 0, 0, 0, 0, 0, 0, 0}; /* VA 0x004BA758 */
@@ -53,36 +53,34 @@ volatile GfxSpriteRasterPacket g_spriteRasterPacket = {
     (const unsigned int *)g_spritePreparedStorage,
     (const int *)0
 }; /* VA 0x004BA778 */
-volatile unsigned int g_spriteRenderLookup = 0; /* VA 0x0063F2D8 */
+extern const unsigned char *volatile g_spriteRenderLookup; /* VA 0x0063F2D8; shared PE zero region */
 
-/*
- * @original Gfx_SubmitSpriteRequest (IGN_WIN.EXE @ 0x00457370, unknown original source)
- * @fidelity ADAPTED
- * @deviation DEV-007
- */
+/* @original Gfx_SubmitSpriteRequest (IGN_WIN.EXE @ 0x00457370, unknown original source) */
 void Gfx_SubmitSpriteRequest(void)
 {
-    GfxSpriteDescriptor local_descriptor;
-    volatile GfxSpriteRequest *request = g_activeSpriteRequest;
-    GfxSpriteHandle *handle;
-    unsigned int word4;
+    GfxSpriteDescriptor descriptor;
+    const volatile GfxSpriteRequest *request = g_activeSpriteRequest;
+    const volatile GfxSpriteHandle *handle;
+    uint32_t word4, value, origin_y;
 
     g_spriteRasterPacket.position = (const GfxPoint2D *)request->position;
     g_spriteRasterPacket.coefficients = (const int *)request->coefficients;
     handle = request->handle;
-
-    Gfx_CopySpriteDescriptor(&local_descriptor, handle->image_id);
-
-    g_spritePreparedStorage[0] = (unsigned int)handle->origin_x;
-    word4 = local_descriptor.words[4];
-    g_spritePreparedStorage[1] = (unsigned int)handle->origin_y;
-    g_spritePreparedStorage[2] = (word4 & 0xFFu) << 8;
-    g_spritePreparedStorage[3] = word4 & 0xFF00u;
-    g_spritePreparedStorage[6] = word4 & 0xFFFF0000u;
-    g_spritePreparedStorage[4] = (local_descriptor.words[1] << 8) + g_spritePreparedStorage[2];
-    g_spritePreparedStorage[5] = (local_descriptor.words[2] << 8) + g_spritePreparedStorage[3];
-    g_spritePreparedStorage[7] = g_spriteRenderLookup;
-
+    Gfx_CopySpriteDescriptor(&descriptor, handle->image_id);
+    g_spritePreparedStorage[0] = (uint32_t)handle->origin_x;
+    word4 = descriptor.words[4];
+    origin_y = (uint32_t)handle->origin_y;
+    g_spritePreparedStorage[1] = origin_y;
+    g_spritePreparedStorage[2] = (word4 & 255u) << 8;
+    g_spritePreparedStorage[3] = word4 & 0xff00u;
+    value = descriptor.words[1] << 8;
+    value += g_spritePreparedStorage[2];
+    g_spritePreparedStorage[6] = word4 & 0xffff0000u;
+    g_spritePreparedStorage[4] = value;
+    value = descriptor.words[2] << 8;
+    value += g_spritePreparedStorage[3];
+    g_spritePreparedStorage[5] = value;
+    g_spritePreparedStorage[7] = (uint32_t)(uintptr_t)g_spriteRenderLookup;
     Gfx_RasterizeSpritePacket((const GfxSpriteRasterPacket *)&g_spriteRasterPacket);
 }
 ```
@@ -104,4 +102,4 @@ void Gfx_SubmitSpriteRequest(void)
 - DEV-007 adapts the register ESI packet argument to a typed C parameter inside the renderer module.
 - Full 3D game scene compositing and multi-sprite display lists are certified separately.
 
-The [reviewed C request and transformed preparation](../ports/renderer-sprite-preparation.md) compare ordered shared state, aliases, faults and child continuations. The intervening rasterizer still has an assembly body; its single caller now passes the packet through a stack adapter after the original saves. This boundary change does not claim a C rasterizer acceptance.
+The [reviewed C request and transformed preparation](../ports/renderer-sprite-preparation.md) compare ordered shared state, aliases, faults and child continuations. The [complete C packet rasterizer](../ports/renderer-sprite-raster.md) retains that packet parameter and separately compares ordinary pixels, grouped prefetches, aliases and faults.

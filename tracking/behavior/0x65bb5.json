@@ -1,0 +1,45 @@
+{
+  "rva": 416693,
+  "symbol": "Gfx_RasterizeSpritePacket",
+  "owner": "decomp/src/renderer.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "sprite-raster-v1",
+  "scope": "Compare complete pixel/image state, ordered grouped prefetches and stores, clipping overflow conditions, live row rereads, aliases, transformed forwarding and first faults. Long/wrapping row paths use bounded width-read prefixes. Native tests check original data layout/zeros and the full ordinary pixel buffer through the actual draw/submission chain.",
+  "assumptions": [
+    "Windows x86 cdecl",
+    "The sole original ESI caller already passes the packet through cdecl and no relocated entry pointer was found",
+    "Volatile captures keep original shared pointer reads and pixel prefetches in order with the pinned compiler",
+    "The blit/input data retain the original contiguous 32-byte layout and zero initialization; the framebuffer field follows the viewport at offset 36"
+  ],
+  "exclusions": [
+    "Private scratch registers, condition flags, stack/code aliases and exception recovery",
+    "Complete execution/timing of paths beyond 64 observed shared width reads",
+    "Exhaustive transformed pixels, geometry, texture and gameplay fidelity"
+  ],
+  "fixtures": {
+    "tests/sprite_raster/run.py": "da67642b7e5d22433e066836e79d2b176fcceb8a9675d1bc03e324af126bf1a1",
+    "tests/sprite_raster/oracle.py": "45b51ec80db5b22025ea6e0fdb79c55316b0e1bbdf9dff929804e5d872218582",
+    "tests/sprite_raster/caller.c": "dba9db1fe4d58ccbd64e43729f27fed1e24a91b3ed5af19dc7c14d4c22c33511",
+    "tests/sprite_preparation/caller.c": "3778a65f6df1a519f7cb8ba4860f8468cfd3446b6d351f910ac260e193b915a8",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
+  },
+  "review": {
+    "commit": "af498e014bfe9a5eaddfbca9dd19c23f60668b2f",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-sprite-raster/reviewed",
+    "result": "build/sprite-raster/10a91755d93145ed920996be6a60a7b2/result.json",
+    "result_sha256": "be9c0d41e033250dcebddd5987e689c864da813e03d36ef6685c82056484d679",
+    "owner_sha256": "52da0680e320b19ca89786db750429b4408b0033633661a5f0acf1a585a43dee",
+    "link_report_sha256": "f1f418581e19747a8f307f207a84a5158c98c922cd3a42c0bfe61948ff7c4e5e",
+    "cases_sha256": "1a197c78b67fb8d3674b8903e9ce0b25763f57362ef876cb83bddd8021daed15",
+    "cases": 227,
+    "mutation_detections": 183,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 146
+    }
+  }
+}

@@ -119,3 +119,5 @@ integration, all possible image aliases, native fault handling and nonterminatin
 zero-width/zero-height DEC/JNE paths remain unvalidated. No instruction equality,
 original compiler identity, native packet rendering or playable-game claim is made.
 Full workflow audit/export and staged gates must pass before feature completion.
+
+The [reviewed complete C rasterizer](../ports/renderer-sprite-raster.md) retains grouped prefetch/store ordering, subtraction-overflow branches and wrapping row behavior. Its native fixture checks original data layout and supplied pixel buffers; long row paths use bounded prefixes.

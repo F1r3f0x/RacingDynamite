@@ -19,12 +19,9 @@ the second packet, which rereads shared corners and parameters after that call.
 The existing scratch field names and packet mappings are preserved.
 [Original preparation](../ghidra/windows_transformed_sprite.md)
 
-The request and preparation functions are complete C. Their intervening sprite
-rasterizer remains open assembly. Its single original caller now passes its
-packet through a cdecl parameter; a load after its original register saves
-adapts that parameter. Its transformed branch similarly passes the preparation
-input as a parameter. All original direct sites and the absence of relocated
-entry pointers are checked. The public draw caller still returns one.
+The request, [packet rasterizer](renderer-sprite-raster.md) and preparation
+functions use cdecl parameters. All original direct sites and the absence of
+relocated entry pointers are checked. The public draw caller still returns one.
 
 The [request comparison](../../tests/sprite_preparation/submit.py) checks descriptor
 forwarding, ordered publications, child-visible packets, aliases and first
