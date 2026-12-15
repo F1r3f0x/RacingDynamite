@@ -1,0 +1,59 @@
+{
+  "rva": 327520,
+  "symbol": "Lisa_DrawRasterCompositedTriangle",
+  "owner": "decomp/src/lisa3d.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "lisa-composite-parent-v1",
+  "scope": "Compare the complete original parent/original children with C parent/actual C production children: X bounds, Y sorting/ties, strict rejection, texture/lookup/UV publication, gradient and raw/clipped edge/packet phases, six-field span handoffs, complete supplied RAM/state, child order and all observed shared reads/writes, including fault prefixes. Native real menu/raster dispatcher lists check 28 original composited pixel/gradient planes with one and repeated two commands. The first-vertex mutation fails both original/C observations and the native pixel check.",
+  "assumptions": [
+    "Windows x86 cdecl command argument with standard nonvolatile registers, stack and integer-body FP state preserved; dispatcher saves its threaded EDI list cursor",
+    "Original packet, UV, shared triangle/edge/gradient/continuation/workspace and 24-byte span cursor layouts/data remain unchanged",
+    "Candidate child bodies and relocations come from the same authenticated complete production owner object as the parent; original execution runs unchanged original children",
+    "Pinned allmul/aullshr bytes are authenticated in emulation; existing child contracts verify their native production library providers",
+    "Volatile endpoint/workspace/frame/pitch/start-row captures preserve observed shared-read ordering under the actual pinned VC4.2 /TC compilation",
+    "Compositing span and its caller use typed C calls; opaque dispatch entries, table bindings and the accepted initializer contract remain unchanged",
+    "Full raw buffers/state and ordered access tuples are compared before retaining access counts, SHA-256 digests and first mutation differences; assertions bind summaries to full comparison verdicts",
+    "All 104 owner functions were checked after the capture correction; only this parent body changed relative to the separately reviewed C span owner"
+  ],
+  "exclusions": [
+    "Private cursor/stack/code aliases, incidental scratch registers/condition flags, exception recovery and concurrent mutation",
+    "Fault prefixes are emulated; native controls return normally with supplied valid command lists",
+    "Finite supplied RAM/state windows, geometry and lookup/texture data; no exhaustive assets, timing or whole-game visual/audio fidelity",
+    "The two opaque-span parents and required interior dispatch targets remain unfinished"
+  ],
+  "fixtures": {
+    "tests/lisa_composite_parent/run.py": "de316a7a1e3e9e0aab0ea74a70b18943ac1d3b37b8d1cb3dcb13e738cea0d41f",
+    "tests/lisa_composite_parent/oracle.py": "4d88272bb68a594dd8e4ae42c565f23dcd84f6d52ef3277feebe692a2973b2d5",
+    "tests/lisa_composite_parent/caller.c": "f0bf9d853d7c2d47763be2794699b1cfca859cdb5c0dc4efa141daabe026d8b1",
+    "tests/lisa_gradient/original_pixels.py": "af7c3e66c186abf537f06bc92401dec8be7fb4a83b5ea02041584492c76ccce9",
+    "tests/lisa_gradient/expected_gradients.h": "215d7e806423017f2fca6badfad4600c9fb169c6bc99e33788d9e6977e90b737",
+    "tests/lisa_left_edges/expected_pixels.h": "d56c865c8965c3e55d02b4779968a7df233e26417dd7ad9cda84f7e83a481c47",
+    "tests/lisa_left_clamp/native_binding.py": "cef6409005b64887867dec1ab672e6b662ece8f2c4e022da6ecb89d387e6cd4e",
+    "tests/lisa_gradient/runtime.py": "43cf9d402324042febb2ad375f5df7ad5a3f4a1359b91b697b79876eb3154d25",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82",
+    "tools/lisa_command_tables.py": "3a5591a1343d33b6a89f9cf0737dbe38f33d072ad4fae8b08d5824a1b44c36f2",
+    "tools/vendor_runtime.py": "746ce6e23d58a049150d14a811f75c2ea5fd51916817ee276c593271e7aca17b",
+    "tools/matching_core.py": "56bd7503aa01043143cef4193d8fdb48a2b4a35598776716fec28171c6c1d42c",
+    "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9",
+    "tools/matching_build.py": "d6ad9db64c388a16a6c8c011e40fe208d1dec37080c99e68694155ddb17172e9"
+  },
+  "review": {
+    "commit": "6f4e8647a5d93cf0b24106eaec26fc08353e9a50",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-lisa-composite-parent/reviewed-compact-evidence",
+    "result": "build/lisa-composite-parent/a1abf4e8f5ea4662aabc9ca1465ddb3c/result.json",
+    "result_sha256": "393aaeb935dd9aae638144dd228fb28a384ade186d3eb1f7a3ed62874a33fbf9",
+    "owner_sha256": "02569610c6a5c858e3b6f5ae6c29982b79ed07e23b454b6fd604858382f162df",
+    "link_report_sha256": "fb6e51f3dc00b1545c88cbdd591d335e7205d3b39a9c06bb32ac3e03bac35f3b",
+    "cases_sha256": "191e0eb1add389b10d0f91849c892ba9d4d71610ddeb1246a96370366631a05d",
+    "cases": 117,
+    "mutation_detections": 110,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 201
+    }
+  }
+}

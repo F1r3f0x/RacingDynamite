@@ -1,5 +1,11 @@
 # Windows Lisa destination/texture lookup span rows
 
+The current production entry is complete pinned-VC4.2 C with a cdecl cursor;
+the composited parent now calls it directly. See the
+[reviewed C pipeline and limits](../ports/lisa-composited-spans.md).
+The earlier reconstruction, native probes and register-entry recovery below
+remain historical evidence, including the former assembly implementation.
+
 Authentic IGN_WIN.EXE SHA256
 7665e4e736bfd6c90790cedbb27e2de7e98a167374eb77933533c54ef0dc8782,
 base400000. RVA558C0 / VA4558C0,232 bytes through RET4559A7, SHA256

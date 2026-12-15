@@ -3256,115 +3256,135 @@ typedef char Lisa_TexturedPage32[(offsetof(LisaRasterTexturedCommand, texture_pa
 typedef char Lisa_CompositedPacket40[(sizeof(LisaRasterCompositedCommand) == 40) ? 1 : -1];
 typedef char Lisa_CompositedLookup36[(offsetof(LisaRasterCompositedCommand, lookup_page) == 36) ? 1 : -1];
 typedef char Lisa_ParentEdge32[(sizeof(LisaRasterEdgeInput) == 32) ? 1 : -1];
+#define LISA_COMPOSITE_READ(a) (*(const volatile uint8_t *)(uintptr_t)(a))
+#define LISA_COMPOSITE_WRITE(a,v) (*(volatile uint8_t *)(uintptr_t)(a) = (uint8_t)(v))
+#define LISA_COMPOSITE_ADVANCE() do { old_fraction = fraction; fraction += fraction_step; carry = fraction < old_fraction; } while (0)
+#define LISA_COMPOSITE_COLUMN() do { texture_address = (texture_address & 0xffffff00u) | (((texture_address & 0xffu) + (counter & 0xffu) + carry) & 0xffu); } while (0)
+#define LISA_COMPOSITE_ROW() do { texture_address = (texture_address & 0xffff00ffu) | (fraction & 0xff00u); } while (0)
+#define LISA_COMPOSITE_DEST(a) do { lookup_address = (lookup_address & 0xffffff00u) | LISA_COMPOSITE_READ(a); } while (0)
+#define LISA_COMPOSITE_TEXEL() do { lookup_address = (lookup_address & 0xffff00ffu) | ((uint32_t)LISA_COMPOSITE_READ(texture_address) << 8); } while (0)
+#define LISA_COMPOSITE_RESULT() do { pixel = LISA_COMPOSITE_READ(lookup_address); counter = (counter & 0xffff00ffu) | (pixel << 8); } while (0)
+
 /* @original Lisa_DrawCompositedSpanRows (IGN_WIN.EXE @ 0x004558C0, original source unknown)
- * The lookup index overlays the destination byte and texel in AL and AH.
- * ADD/ADC advances the fractional texture cursor across the pipelined stores.
- * See windows_lisa_composited_spans.md for entry registers and alias behavior.
+ * @fidelity ADAPTED
+ * @deviation DEV-007
  */
-__declspec(naked)
 void Lisa_DrawCompositedSpanRows(LisaOpaqueSpanCursor *cursor)
 {
-    __asm {
-        dec edx
-        js composite_finished
-        shl edx, 16
-        push ebp
-        mov ebx, g_lisaOpaqueTexturePage
-        mov dl, g_lisaOpaqueColumnStep
-        mov ebp, g_lisaOpaqueFractionStep
-    composite_row:
-        mov ecx, [esi+4]
-        push eax
-        shl ecx, 16
-        push esi
-        mov cl, [esi+1]
-        push edi
-        mov ch, [esi+2]
-        mov bl, [esi+6]
-        mov eax, [eax]
-        mov esi, [esi+8]
-        sub esi, eax
-        dec esi
-        lea edi, [edi+eax]
-        js composite_row_done
-        mov eax, esi
-        shr esi, 2
-        and eax, 3
-        add edi, eax
-        push eax
-        mov eax, g_lisaCompositingPage
-        mov bh, ch
-        mov al, [edi+esi*4]
-        add ecx, ebp
-        mov ah, [ebx]
-        dec esi
-        js composite_tail
-    composite_four:
-        adc bl, dl
-        mov dh, [eax]
-        mov bh, ch
-        mov al, [edi+esi*4+3]
-        add ecx, ebp
-        mov [edi+esi*4+4], dh
-        mov ah, [ebx]
-        mov bh, ch
-        adc bl, dl
-        add ecx, ebp
-        mov dh, [eax]
-        mov al, [edi+esi*4+2]
-        mov ah, [ebx]
-        mov bh, ch
-        adc bl, dl
-        mov [edi+esi*4+3], dh
-        mov dh, [eax]
-        mov al, [edi+esi*4+1]
-        add ecx, ebp
-        mov ah, [ebx]
-        mov [edi+esi*4+2], dh
-        mov bh, ch
-        adc bl, dl
-        mov dh, [eax]
-        mov al, [edi+esi*4]
-        add ecx, ebp
-        mov ah, [ebx]
-        mov [edi+esi*4+1], dh
-        dec esi
-        jns composite_four
-    composite_tail:
-        pop esi
-        sub ecx, ebp
-        sub edi, esi
-        add ecx, ebp
-        dec esi
-        js composite_last
-    composite_tail_pixel:
-        adc bl, dl
-        mov bh, ch
-        mov dh, [eax]
-        mov al, [edi+esi]
-        add ecx, ebp
-        mov ah, [ebx]
-        mov [edi+esi+1], dh
-        dec esi
-        jns composite_tail_pixel
-    composite_last:
-        mov dh, [eax]
-        mov [edi+esi+1], dh
-    composite_row_done:
-        pop edi
-        mov eax, g_lisaRasterizerWidth
-        pop esi
-        add edi, eax
-        pop eax
-        add esi, 12
-        add eax, 4
-        sub edx, 10000h
-        jns composite_row
-        pop ebp
-    composite_finished:
-        ret
-    }
+    uint32_t left_address = (uint32_t)(uintptr_t)cursor->left_edges;
+    uint32_t packet_address = (uint32_t)(uintptr_t)cursor->packets;
+    uint32_t row_address = (uint32_t)(uintptr_t)cursor->frame_row;
+    uint32_t counter = cursor->row_counter;
+    uint32_t texture_address = (uint32_t)(uintptr_t)cursor->texture_cursor;
+    uint32_t fraction = cursor->fraction;
+    uint32_t fraction_step, old_fraction, carry;
+    volatile uint32_t lookup_address;
+    uint32_t left_x, remaining, frame_work, group_index, tail_count, tail_index, pixel;
+    const volatile LisaOpaqueSpanPacket *packet;
+
+    /* Preserve DEC/JS, including signed-minimum decrement wrap. */
+    counter--;
+    if (counter & 0x80000000u) goto finish;
+    counter <<= 16;
+    texture_address = (uint32_t)(uintptr_t)g_lisaOpaqueTexturePage;
+    counter = (counter & 0xffffff00u) | g_lisaOpaqueColumnStep;
+    fraction_step = g_lisaOpaqueFractionStep;
+row:
+    packet = (const volatile LisaOpaqueSpanPacket *)(uintptr_t)packet_address;
+    fraction = packet->sampling.packed << 16;
+    fraction = (fraction & 0xffffff00u) | packet->fraction_low;
+    fraction = (fraction & 0xffff00ffu) | ((uint32_t)packet->fraction_high << 8);
+    texture_address = (texture_address & 0xffffff00u) | packet->sampling.fields.texture_column;
+    left_x = *(const volatile uint32_t *)(uintptr_t)left_address;
+    remaining = (uint32_t)packet->right_x - left_x;
+    remaining--;
+    frame_work = row_address + left_x;
+    if (remaining & 0x80000000u) goto row_done;
+    tail_count = remaining & 3u;
+    group_index = remaining >> 2;
+    frame_work += tail_count;
+    /* VC4.2 needs a volatile capture to retain this read before the pixel. */
+    lookup_address = (uint32_t)(uintptr_t)g_lisaCompositingPage;
+    LISA_COMPOSITE_ROW();
+    LISA_COMPOSITE_DEST(frame_work + group_index * 4u);
+    LISA_COMPOSITE_ADVANCE();
+    LISA_COMPOSITE_TEXEL();
+    group_index--;
+    if (group_index & 0x80000000u) goto tail_start;
+four_loop:
+    /* Preload the next destination/texel before publishing this lookup byte. */
+    LISA_COMPOSITE_COLUMN();
+    LISA_COMPOSITE_RESULT();
+    LISA_COMPOSITE_ROW();
+    LISA_COMPOSITE_DEST(frame_work + group_index * 4u + 3);
+    LISA_COMPOSITE_ADVANCE();
+    LISA_COMPOSITE_WRITE(frame_work + group_index * 4u + 4, pixel);
+    LISA_COMPOSITE_TEXEL();
+    LISA_COMPOSITE_ROW();
+    LISA_COMPOSITE_COLUMN();
+    LISA_COMPOSITE_ADVANCE();
+    LISA_COMPOSITE_RESULT();
+    LISA_COMPOSITE_DEST(frame_work + group_index * 4u + 2);
+    LISA_COMPOSITE_TEXEL();
+    LISA_COMPOSITE_ROW();
+    LISA_COMPOSITE_COLUMN();
+    LISA_COMPOSITE_WRITE(frame_work + group_index * 4u + 3, pixel);
+    LISA_COMPOSITE_RESULT();
+    LISA_COMPOSITE_DEST(frame_work + group_index * 4u + 1);
+    LISA_COMPOSITE_ADVANCE();
+    LISA_COMPOSITE_TEXEL();
+    LISA_COMPOSITE_WRITE(frame_work + group_index * 4u + 2, pixel);
+    LISA_COMPOSITE_ROW();
+    LISA_COMPOSITE_COLUMN();
+    LISA_COMPOSITE_RESULT();
+    LISA_COMPOSITE_DEST(frame_work + group_index * 4u);
+    LISA_COMPOSITE_ADVANCE();
+    LISA_COMPOSITE_TEXEL();
+    LISA_COMPOSITE_WRITE(frame_work + group_index * 4u + 1, pixel);
+    group_index--;
+    if (!(group_index & 0x80000000u)) goto four_loop;
+tail_start:
+    fraction -= fraction_step;
+    frame_work -= tail_count;
+    LISA_COMPOSITE_ADVANCE();
+    tail_index = tail_count - 1u;
+    if (tail_index & 0x80000000u) goto last_pixel;
+tail_loop:
+    LISA_COMPOSITE_COLUMN();
+    LISA_COMPOSITE_ROW();
+    LISA_COMPOSITE_RESULT();
+    LISA_COMPOSITE_DEST(frame_work + tail_index);
+    LISA_COMPOSITE_ADVANCE();
+    LISA_COMPOSITE_TEXEL();
+    LISA_COMPOSITE_WRITE(frame_work + tail_index + 1, pixel);
+    tail_index--;
+    if (!(tail_index & 0x80000000u)) goto tail_loop;
+last_pixel:
+    LISA_COMPOSITE_RESULT();
+    LISA_COMPOSITE_WRITE(frame_work + tail_index + 1, pixel);
+row_done:
+    row_address += (uint32_t)g_lisaRasterizerWidth;
+    packet_address += 12;
+    left_address += 4;
+    counter -= 0x10000u;
+    if (!(counter & 0x80000000u)) goto row;
+finish:
+    cursor->left_edges = (const int32_t *)(uintptr_t)left_address;
+    cursor->packets = (const LisaOpaqueSpanPacket *)(uintptr_t)packet_address;
+    cursor->frame_row = (uint8_t *)(uintptr_t)row_address;
+    cursor->row_counter = counter;
+    cursor->texture_cursor = (uint8_t *)(uintptr_t)texture_address;
+    cursor->fraction = fraction;
 }
+#undef LISA_COMPOSITE_READ
+#undef LISA_COMPOSITE_WRITE
+#undef LISA_COMPOSITE_ADVANCE
+#undef LISA_COMPOSITE_COLUMN
+#undef LISA_COMPOSITE_ROW
+#undef LISA_COMPOSITE_DEST
+#undef LISA_COMPOSITE_TEXEL
+#undef LISA_COMPOSITE_RESULT
+
 
 #pragma code_seg(".raster")
 /* @original Lisa_EmitRasterPackets (IGN_WIN.EXE) */
@@ -4525,8 +4545,8 @@ void Lisa_DrawRasterCompositedTriangle(const LisaRasterCompositedCommand *comman
     uint32_t first = 1u;
     uint32_t middle = 3u;
     uint32_t last = 5u;
-    uint32_t x = packet->vertices[0].x8_8;
-    uint32_t y = packet->vertices[1].x8_8;
+    volatile uint32_t x = packet->vertices[0].x8_8;
+    volatile uint32_t y = packet->vertices[1].x8_8;
     uint32_t value;
     uint32_t other;
     uint32_t first_y;
@@ -4534,11 +4554,11 @@ void Lisa_DrawRasterCompositedTriangle(const LisaRasterCompositedCommand *comman
     uint32_t clip_signs;
     uint32_t clipped;
     uint32_t denominator;
-    uint32_t *left_workspace;
-    uint32_t *packet_workspace;
-    uint32_t frame_address;
-    uint32_t pitch;
-    uint32_t start_row;
+    uint32_t * volatile left_workspace;
+    uint32_t * volatile packet_workspace;
+    volatile uint32_t frame_address;
+    volatile uint32_t pitch;
+    volatile uint32_t start_row;
     uint8_t * volatile texture;
     LisaOpaqueSpanCursor cursor;
 
@@ -4680,7 +4700,7 @@ void Lisa_DrawRasterCompositedTriangle(const LisaRasterCompositedCommand *comman
         cursor.packets = (const LisaOpaqueSpanPacket *)(packet_workspace + 2);
         cursor.texture_cursor = (uint8_t *)left_workspace;
         cursor.fraction = pitch;
-        LISA_DRAW_SPAN_CURSOR(cursor, Lisa_DrawCompositedSpanRows);
+        Lisa_DrawCompositedSpanRows(&cursor);
         if (!clipped) g_lisaRasterParentFrameRow = cursor.frame_row;
         left_workspace = (uint32_t *)g_lisaRasterizerWorkspaceB;
         x = g_lisaRasterTriangle.x1;
@@ -4703,7 +4723,7 @@ void Lisa_DrawRasterCompositedTriangle(const LisaRasterCompositedCommand *comman
         cursor.row_counter = *(const volatile uint32_t *)(left_workspace + 1);
         cursor.left_edges = (const int32_t *)(left_workspace + 2);
         cursor.texture_cursor = (uint8_t *)left_workspace;
-        LISA_DRAW_SPAN_CURSOR(cursor, Lisa_DrawCompositedSpanRows);
+        Lisa_DrawCompositedSpanRows(&cursor);
     } else {
         x = g_lisaRasterTriangle.x0;
         y = g_lisaRasterTriangle.y0;
@@ -4754,7 +4774,7 @@ void Lisa_DrawRasterCompositedTriangle(const LisaRasterCompositedCommand *comman
         cursor.packets = (const LisaOpaqueSpanPacket *)(packet_workspace + 2);
         cursor.texture_cursor = (uint8_t *)left_workspace;
         cursor.fraction = pitch;
-        LISA_DRAW_SPAN_CURSOR(cursor, Lisa_DrawCompositedSpanRows);
+        Lisa_DrawCompositedSpanRows(&cursor);
         packet_workspace = (uint32_t *)g_lisaRasterizerWorkspaceA;
         x = g_lisaRasterTriangle.x1;
         y = g_lisaRasterTriangle.y1;
@@ -4783,7 +4803,7 @@ void Lisa_DrawRasterCompositedTriangle(const LisaRasterCompositedCommand *comman
         cursor.row_counter = *(const volatile uint32_t *)(packet_workspace + 1);
         cursor.packets = (const LisaOpaqueSpanPacket *)(packet_workspace + 2);
         cursor.texture_cursor = (uint8_t *)packet_workspace;
-        LISA_DRAW_SPAN_CURSOR(cursor, Lisa_DrawCompositedSpanRows);
+        Lisa_DrawCompositedSpanRows(&cursor);
     }
 }
 

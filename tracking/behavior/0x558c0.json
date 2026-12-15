@@ -1,0 +1,58 @@
+{
+  "rva": 350400,
+  "symbol": "Lisa_DrawCompositedSpanRows",
+  "owner": "decomp/src/lisa3d.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "lisa-composite-span-v1",
+  "scope": "Compare six normalized cursor outputs, original decrement/sign/count wrap, ordered destination/texture/lookup byte pipeline and delayed right-to-left stores, fractional carry, packed last lookup byte, live row stride, complete supplied RAM/state windows, aliases and first pointer/protection fault prefixes. Native game parent calls renew 84 original pixel/gradient planes; 199 patterned direct span controls compare the complete supplied buffer using sparse original changed-byte records, plus all six cursor fields. A function-scoped pixel mutation fails both comparisons and native callers.",
+  "assumptions": [
+    "Windows x86 cdecl adaptation of the original private six-register cursor; C nonvolatile registers, stack, DF and integer-body FP state are preserved",
+    "Cursor storage is valid and disjoint from game inputs, shared state, stack/code and output buffers",
+    "Original 12-byte packet and 24-byte cursor layouts and existing five shared data objects/initial zero values are preserved",
+    "Eight authenticated original branch sites are adapted through four source calls in the composited triangle parent; the newly C parent is reviewed separately by lisa-composite-parent-v1",
+    "Caller-supplied destination/texture bytes select low two lookup-address bytes; no blend formula is assumed",
+    "A volatile lookup-address capture corrects the observed pinned-compiler read reordering, with unchanged validation and ordered observations",
+    "The production packet-loop alias and opaque dispatch initializer/consumer retain their existing source and frozen contracts",
+    "Direct native controls use aligned allocations to preserve the original low-byte address overlays; pointers in expected cursor fields are normalized as RAM offsets"
+  ],
+  "exclusions": [
+    "Private cursor/stack/code aliases, incidental scratch registers/condition flags, exception recovery and concurrent mutation",
+    "Fault prefixes are emulated; the 199 direct native cases return normally",
+    "Complete parent acceptance, exhaustive geometry/assets, general texture/blend fidelity, timing and whole-game visual/audio fidelity",
+    "The opaque span and its required interior dispatch targets remain unfinished"
+  ],
+  "fixtures": {
+    "tests/lisa_composite/run.py": "1cf89a5c085f26337d207931136f3ea02c74e3e3a4cd533f5ca2d411e4a47f20",
+    "tests/lisa_composite/oracle.py": "1d623b0b548bffd29d35c8f7680a8a0921171c1e871c20fb6eee695247f583bd",
+    "tests/lisa_composite/original_vectors.py": "51dedd5db075b1065dd3547c88a9c88dd9f8eb10361664cd5dffd952be96ef12",
+    "tests/lisa_composite/expected_vectors.h": "87b8d15d79ab416ae91b2bb048fef7247f99a86b29c604a232d70ed6b93d8dba",
+    "tests/lisa_composite/caller.c": "b9ac5117f63fb25086ecd5efe2fdf43717b17fef877a523d3302e95998da9310",
+    "tests/lisa_gradient/original_pixels.py": "af7c3e66c186abf537f06bc92401dec8be7fb4a83b5ea02041584492c76ccce9",
+    "tests/lisa_gradient/expected_gradients.h": "215d7e806423017f2fca6badfad4600c9fb169c6bc99e33788d9e6977e90b737",
+    "tests/lisa_left_edges/expected_pixels.h": "d56c865c8965c3e55d02b4779968a7df233e26417dd7ad9cda84f7e83a481c47",
+    "tests/lisa_left_clamp/native_binding.py": "cef6409005b64887867dec1ab672e6b662ece8f2c4e022da6ecb89d387e6cd4e",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82",
+    "tools/lisa_command_tables.py": "3a5591a1343d33b6a89f9cf0737dbe38f33d072ad4fae8b08d5824a1b44c36f2",
+    "tools/vendor_runtime.py": "746ce6e23d58a049150d14a811f75c2ea5fd51916817ee276c593271e7aca17b",
+    "tools/matching_core.py": "56bd7503aa01043143cef4193d8fdb48a2b4a35598776716fec28171c6c1d42c"
+  },
+  "review": {
+    "commit": "02949213022e23ed96cce94218525569f19db74b",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-lisa-composite/reviewed",
+    "result": "build/lisa-composite-span/ba9b45f718a140cab2f04ff87d73a18c/result.json",
+    "result_sha256": "cb735f66ceb6bf485faf7530f6f0d08385bc31f450a6e9f41cf0b6a373f915ce",
+    "owner_sha256": "de4c4da9e6b9141249c163f9adc73e7a45d03b26ba2d9f5295e4d3c5c48e259b",
+    "link_report_sha256": "fb6e51f3dc00b1545c88cbdd591d335e7205d3b39a9c06bb32ac3e03bac35f3b",
+    "cases_sha256": "45201e28a69d18627e314a58481389f064dd73a90f254194e3164b4a23d1dcde",
+    "cases": 584,
+    "mutation_detections": 498,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 161
+    }
+  }
+}

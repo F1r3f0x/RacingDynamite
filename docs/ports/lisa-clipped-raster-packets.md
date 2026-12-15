@@ -58,8 +58,10 @@ bounds windows. Private cursor/frame/code aliases, scratch flags/registers,
 exception recovery, concurrency, exhaustive assets and general texture,
 compositing, timing or whole-game fidelity are excluded.
 
-The left and textured packet/viewport families now have C interfaces. The three
-triangle parents remain hybrid because their span-row interfaces still contain
-assembly and required dispatch targets. Revisit those parents after the row
-interfaces and dispatch dependencies have reviewed C replacements, replaying
-these pixel, gradient and payload controls.
+The left and textured packet/viewport families now have C interfaces. The composited triangle parent now calls the
+[C compositing span](lisa-composited-spans.md) directly and has its own
+[reviewed parent contract](lisa-composited-triangle.md).
+The other two parents remain hybrid because their opaque span-row interface
+still contains assembly and required dispatch targets. Revisit each complete
+parent with its own contract after its remaining dependencies, replaying these
+pixel, gradient and payload controls.

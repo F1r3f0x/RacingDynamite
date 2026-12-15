@@ -1,5 +1,10 @@
 # Windows Lisa textured command parents
 
+The current composited parent and its row interface are complete pinned-VC4.2 C.
+See the [reviewed whole-parent closure, ABI and limits](../ports/lisa-composited-triangle.md).
+Earlier reconstruction and matching trials below remain historical evidence.
+The wrapped/textured parents and opaque dispatch dependency remain open.
+
 The primary target is authentic `Ignition/Ignition/IGN_WIN.EXE`, SHA256
 `7665e4e736bfd6c90790cedbb27e2de7e98a167374eb77933533c54ef0dc8782`,
 preferred base VA400000. Ghidra8080 is available; the active authentic program

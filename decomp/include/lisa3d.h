@@ -974,7 +974,7 @@ void Lisa_DrawOpaqueSpanRows(LisaOpaqueSpanCursor *cursor);
 
 /* Same verified packet/private cursor; lookup data is caller-supplied. */
 extern uint8_t * volatile g_lisaCompositingPage;
-/* Private register entry. C parents use the same six-field adapter as the opaque span. */
+/* Cdecl adaptation of the original six-register cursor; all fields are outputs. */
 void Lisa_DrawCompositedSpanRows(LisaOpaqueSpanCursor *cursor);
 
 #endif
