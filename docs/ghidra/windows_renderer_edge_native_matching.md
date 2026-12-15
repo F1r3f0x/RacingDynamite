@@ -121,3 +121,5 @@ layout, native game acceptance, two clean identical builds and exact executable
 equality remain unfinished.
 
 The [reviewed C initializer](../ports/renderer-edge-steps.md) uses a cdecl packet parameter at all six callers and retains quotient publication before later faults.
+
+The [reviewed complete C emitters and builders](../ports/renderer-edge-builders.md) use an explicit private emission object, preserve the original decrement-overflow branch behavior and retain the public rasterizer boundary at all original call sites. Their behavioral contracts supersede the former register/byte-layout requirement for these six definitions.

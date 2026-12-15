@@ -117,3 +117,5 @@ zero blockers,158148 matched code bytes; unmatched functions remain unfinished.
 It does not certify the full triangle parents, arbitrary cursor/output aliases,
 original absolute image layout, native game acceptance, two clean identical
 builds or exact executable equality.
+
+The [reviewed complete C emitters and builders](../ports/renderer-edge-builders.md) use an explicit private emission object, preserve the original decrement-overflow branch behavior and retain the public rasterizer boundary at all original call sites. Their behavioral contracts supersede the former register/byte-layout requirement for these six definitions.

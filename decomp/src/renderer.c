@@ -295,88 +295,73 @@ void Gfx_DrawClippedTriangleSpan(unsigned char *destination, int count,
 }
 
 #pragma code_seg(".raster")
-/* @original Gfx_EmitRawTriangleEdgeRecords (IGN_WIN.EXE @ 0x0064F1E0, unknown original source)
- * @fidelity EXACT
- * Assembly exception: original EAX/ESI/EDX/EBX/ECX inputs and live output
- * registers/DEC flags are the native interface. Native edge builders supply
- * these registers directly. See windows_renderer_emitter_native_matching.md.
- */
-__declspec(naked)
+/* @original Gfx_EmitRawTriangleEdgeRecords (IGN_WIN.EXE @ 0x0064F1E0, unknown original source) */
 void Gfx_EmitRawTriangleEdgeRecords(GfxTriangleEdgeEmission *emission)
 {
-    unsigned int texture_v;
-    unsigned int texture_u;
-    unsigned int x;
-    unsigned int count;
-    unsigned int previous_low_count;
-    unsigned int x_step;
-    volatile GfxTriangleSpanEdgeRecord *output;
-    __asm {
-edge_emit_raw:
-        mov ebp, esi
-        sar ebp, 16
-        mov dword ptr [ebx + 4], ebp
-        add esi, g_triangleEdgeSteps.texture_u_step
-        mov ebp, eax
-        sar ebp, 16
-        mov dword ptr [ebx], ebp
-        add eax, g_triangleEdgeSteps.texture_v_step
-        mov edi, edx
-        sar edi, 16
-        mov ebp, g_triangleEdgeSteps.x_step
-        mov dword ptr [ebx + 8], edi
-        add edx, ebp
-        add ebx, 12
-        dec cx
-        jg short edge_emit_raw
-        ret
-    }
+    uint32_t texture_v = emission->texture_v;
+    uint32_t texture_u = emission->texture_u;
+    uint32_t x = emission->x;
+    volatile GfxTriangleSpanEdgeRecord *output = emission->output;
+    uint32_t count = emission->count;
+    uint32_t previous_count;
+    uint32_t step, value;
+
+    do {
+        output->texture_u = GFX_EDGE_SAR(texture_u, 16);
+        texture_u += g_triangleEdgeSteps.texture_u_step;
+        output->texture_v = GFX_EDGE_SAR(texture_v, 16);
+        texture_v += g_triangleEdgeSteps.texture_v_step;
+        value = GFX_EDGE_SAR(x, 16);
+        step = g_triangleEdgeSteps.x_step;
+        output->x = value;
+        x += step;
+        output = (volatile GfxTriangleSpanEdgeRecord *)((uintptr_t)output + 12u);
+        previous_count = count;
+        count = (count & 0xffff0000u) | ((count - 1u) & 0xffffu);
+    } while ((int16_t)previous_count > 1);
+    emission->texture_v = texture_v;
+    emission->texture_u = texture_u;
+    emission->x = x;
+    emission->output = output;
+    emission->count = count;
 }
 
-/* @original Gfx_EmitCorrectedTriangleEdgeRecords (IGN_WIN.EXE @ 0x0064F220, unknown original source)
- * @fidelity EXACT
- * Assembly exception: original EAX/ESI/EDX/EBX/ECX inputs and live output
- * registers/DEC flags are the native interface. Native edge builders supply
- * these registers directly. See windows_renderer_emitter_native_matching.md.
- */
-__declspec(naked)
+/* @original Gfx_EmitCorrectedTriangleEdgeRecords (IGN_WIN.EXE @ 0x0064F220, unknown original source) */
 void Gfx_EmitCorrectedTriangleEdgeRecords(GfxTriangleEdgeEmission *emission)
 {
-    unsigned int texture_v;
-    unsigned int texture_u;
-    unsigned int x;
-    unsigned int count;
-    unsigned int previous_count;
-    unsigned int bucket;
-    unsigned int corrected;
-    unsigned int x_step;
-    volatile GfxTriangleSpanEdgeRecord *output;
-    __asm {
-edge_emit_corrected:
-        mov edi, edx
-        shr edi, 11
-        and edi, 28
-        mov ebp, dword ptr [g_triangleEdgeUCorrections + edi]
-        add ebp, esi
-        sar ebp, 8
-        mov dword ptr [ebx + 4], ebp
-        add esi, g_triangleEdgeSteps.texture_u_step
-        mov ebp, dword ptr [g_triangleEdgeVCorrections + edi]
-        add ebp, eax
-        sar ebp, 8
-        mov dword ptr [ebx], ebp
-        add eax, g_triangleEdgeSteps.texture_v_step
-        mov edi, edx
-        sar edi, 16
-        mov ebp, g_triangleEdgeSteps.x_step
-        mov dword ptr [ebx + 8], edi
-        add edx, ebp
-        add ebx, 12
-        dec ecx
-        jg short edge_emit_corrected
-        ret
-    }
+    uint32_t texture_v = emission->texture_v;
+    uint32_t texture_u = emission->texture_u;
+    uint32_t x = emission->x;
+    volatile GfxTriangleSpanEdgeRecord *output = emission->output;
+    uint32_t count = emission->count;
+    uint32_t previous_count;
+    uint32_t step, value, bucket;
+
+    do {
+        bucket = (x >> 13) & 7u;
+        value = g_triangleEdgeUCorrections[bucket];
+        value += texture_u;
+        output->texture_u = GFX_EDGE_SAR(value, 8);
+        texture_u += g_triangleEdgeSteps.texture_u_step;
+        value = g_triangleEdgeVCorrections[bucket];
+        value += texture_v;
+        output->texture_v = GFX_EDGE_SAR(value, 8);
+        texture_v += g_triangleEdgeSteps.texture_v_step;
+        value = GFX_EDGE_SAR(x, 16);
+        step = g_triangleEdgeSteps.x_step;
+        output->x = value;
+        x += step;
+        output = (volatile GfxTriangleSpanEdgeRecord *)((uintptr_t)output + 12u);
+        previous_count = count;
+        --count;
+    } while ((int32_t)previous_count > 1);
+    emission->texture_v = texture_v;
+    emission->texture_u = texture_u;
+    emission->x = x;
+    emission->output = output;
+    emission->count = count;
 }
+
 #pragma code_seg()
 
 /* @original Gfx_ComputeTriangleEdgeSlope (IGN_WIN.EXE @ 0x0045D7A0, unknown original source) */
@@ -587,312 +572,204 @@ void Gfx_ClipAndSplitTriangleEdge(volatile GfxTriangleEdgePacket *edge)
 }
 
 
-/* @original Gfx_BuildClippedCorrectedTriangleEdge (IGN_WIN.EXE @ 0x0064EFA0, unknown original source)
- * @fidelity EXACT
- * Assembly exception: original register ABI, DIV/IMUL flags and partial-fault
- * schedule. Formal C arguments are address-only. See
- * windows_renderer_clipped_native_matching.md.
- */
-__declspec(naked)
+/* @original Gfx_BuildClippedCorrectedTriangleEdge (IGN_WIN.EXE @ 0x0064EFA0, unknown original source) */
 void Gfx_BuildClippedCorrectedTriangleEdge(volatile GfxTriangleEdgePacket *edge,
         volatile GfxTriangleEdgeBufferHeader *output)
 {
-    volatile int endpoint_y;
-    volatile int bound;
-    unsigned int start_y;
-    unsigned int end_y;
-    volatile unsigned int count;
-    volatile unsigned int texture;
-    volatile int coordinate;
+    volatile uint32_t coordinate;
+    int32_t bound;
+    uint32_t start_y, end_y, count, total;
     GfxTriangleEdgeEmission emission;
-    __asm {
-        push ebp
-        mov eax, dword ptr [esi + 12]
-        cmp g_triangleViewportState.clip_top_fixed, eax
-        jl short edge_clipped_corrected_check_bottom
-        mov dword ptr [ebx + 4], 0
-        mov eax, g_triangleViewportState.clip_top_integer
-        mov dword ptr [ebx], eax
-        jmp edge_clipped_corrected_done
-edge_clipped_corrected_check_bottom:
-        mov eax, dword ptr [esi + 4]
-        cmp g_triangleViewportState.clip_bottom_fixed, eax
-        jg short edge_clipped_corrected_accepted
-        mov dword ptr [ebx + 4], 0
-        mov eax, g_triangleViewportState.clip_bottom_integer
-        mov dword ptr [ebx], eax
-        jmp edge_clipped_corrected_done
-edge_clipped_corrected_accepted:
-        push esi
-        call Gfx_ClipAndSplitTriangleEdge
-        add esp, 4
-        mov eax, ebx
-        add eax, 8
-        mov g_triangleEdgeSteps.advanced_corrected_output, eax
-        push ebx
-        mov edx, dword ptr [esi + 4]
-        sar edx, 8
-        mov dword ptr [ebx], edx
-        mov eax, dword ptr [esi + 12]
-        sar eax, 8
-        sub eax, edx
-        mov dword ptr [ebx + 4], eax
-        test eax, eax
-        jz short edge_clipped_corrected_first_done
-        push esi
-        push esi
-        call Gfx_InitializeTriangleEdgeSteps
-        add esp, 4
-        mov ecx, dword ptr [ebx + 4]
-        mov eax, g_triangleEdgeSteps.initial_texture_v
-        mov edx, g_triangleEdgeSteps.initial_x
-        mov esi, g_triangleEdgeSteps.initial_texture_u
-        add ebx, 8
-        call Gfx_EmitCorrectedTriangleEdgeRecords
-        pop esi
-        mov g_triangleEdgeSteps.advanced_corrected_output, ebx
-edge_clipped_corrected_first_done:
-        pop ebx
-        cmp g_triangleEdgeSplit.active, 1
-        /* Keep the original exit target independent of the C call adapter's size. */
-edge_clipped_corrected_dispatch:
-        jne edge_clipped_corrected_done
-        mov eax, dword ptr [esi + 8]
-        mov dword ptr [esi], eax
-        mov eax, dword ptr [esi + 12]
-        mov dword ptr [esi + 4], eax
-        mov eax, dword ptr [esi + 24]
-        mov dword ptr [esi + 16], eax
-        mov eax, dword ptr [esi + 28]
-        mov dword ptr [esi + 20], eax
-        mov eax, g_triangleEdgeSplit.saved_x1
-        mov dword ptr [esi + 8], eax
-        mov eax, g_triangleEdgeSplit.saved_y1
-        mov dword ptr [esi + 12], eax
-        mov eax, g_triangleEdgeSplit.saved_texture_u1
-        mov dword ptr [esi + 24], eax
-        mov eax, g_triangleEdgeSplit.saved_texture_v1
-        mov dword ptr [esi + 28], eax
-        push esi
-        call Gfx_ClampTriangleEdgeRightEndpoint
-        add esp, 4
-        mov eax, dword ptr [esi + 12]
-        mov edx, dword ptr [esi + 4]
-        sar eax, 8
-        sar edx, 8
-        sub eax, edx
-        mov g_triangleEdgeContinuation.corrected_count, eax
-        test eax, eax
-        jz short edge_clipped_corrected_done
-        add dword ptr [ebx + 4], eax
-        push esi
-        call Gfx_InitializeTriangleEdgeSteps
-        add esp, 4
-        mov ecx, g_triangleEdgeContinuation.corrected_count
-        mov eax, g_triangleEdgeSteps.initial_texture_v
-        mov edx, g_triangleEdgeSteps.initial_x
-        mov esi, g_triangleEdgeSteps.initial_texture_u
-        mov ebx, g_triangleEdgeSteps.advanced_corrected_output
-        call Gfx_EmitCorrectedTriangleEdgeRecords
-edge_clipped_corrected_done:
-        pop ebp
-        ret
+
+    coordinate = (uint32_t)edge->y1;
+    bound = g_triangleViewportState.clip_top_fixed;
+    if (bound >= (int32_t)coordinate) {
+        output->count = 0;
+        bound = g_triangleViewportState.clip_top_integer;
+        output->start_y = bound;
+        return;
+    }
+    coordinate = (uint32_t)edge->y0;
+    bound = g_triangleViewportState.clip_bottom_fixed;
+    if (bound <= (int32_t)coordinate) {
+        output->count = 0;
+        bound = g_triangleViewportState.clip_bottom_integer;
+        output->start_y = bound;
+        return;
+    }
+    Gfx_ClipAndSplitTriangleEdge(edge);
+    g_triangleEdgeSteps.advanced_corrected_output = (volatile GfxTriangleSpanEdgeRecord *)((uintptr_t)output + 8u);
+    start_y = (uint32_t)edge->y0;
+    start_y = GFX_EDGE_SAR(start_y, 8);
+    output->start_y = start_y;
+    end_y = (uint32_t)edge->y1;
+    end_y = GFX_EDGE_SAR(end_y, 8);
+    count = end_y - start_y;
+    output->count = count;
+    if (count != 0) {
+        Gfx_InitializeTriangleEdgeSteps(edge);
+        emission.count = output->count;
+        emission.texture_v = g_triangleEdgeSteps.initial_texture_v;
+        emission.x = g_triangleEdgeSteps.initial_x;
+        emission.texture_u = g_triangleEdgeSteps.initial_texture_u;
+        emission.output = (volatile GfxTriangleSpanEdgeRecord *)((uintptr_t)output + 8u);
+        Gfx_EmitCorrectedTriangleEdgeRecords(&emission);
+        g_triangleEdgeSteps.advanced_corrected_output = emission.output;
+    }
+    if (g_triangleEdgeSplit.active != 1)
+        return;
+    edge->x0 = edge->x1;
+    edge->y0 = edge->y1;
+    edge->texture_u0 = edge->texture_u1;
+    edge->texture_v0 = edge->texture_v1;
+    edge->x1 = g_triangleEdgeSplit.saved_x1;
+    edge->y1 = g_triangleEdgeSplit.saved_y1;
+    edge->texture_u1 = g_triangleEdgeSplit.saved_texture_u1;
+    edge->texture_v1 = g_triangleEdgeSplit.saved_texture_v1;
+    Gfx_ClampTriangleEdgeRightEndpoint(edge);
+    end_y = (uint32_t)edge->y1;
+    start_y = (uint32_t)edge->y0;
+    end_y = GFX_EDGE_SAR(end_y, 8);
+    start_y = GFX_EDGE_SAR(start_y, 8);
+    count = end_y - start_y;
+    g_triangleEdgeContinuation.corrected_count = count;
+    if (count != 0) {
+        total = output->count;
+        output->count = total + count;
+        Gfx_InitializeTriangleEdgeSteps(edge);
+        emission.count = g_triangleEdgeContinuation.corrected_count;
+        emission.texture_v = g_triangleEdgeSteps.initial_texture_v;
+        emission.x = g_triangleEdgeSteps.initial_x;
+        emission.texture_u = g_triangleEdgeSteps.initial_texture_u;
+        emission.output = g_triangleEdgeSteps.advanced_corrected_output;
+        Gfx_EmitCorrectedTriangleEdgeRecords(&emission);
     }
 }
 
 
-/* @original Gfx_BuildClippedRawTriangleEdge (IGN_WIN.EXE @ 0x0064F0C0, unknown original source)
- * @fidelity EXACT
- * Assembly exception: original register ABI, DIV/IMUL flags and partial-fault
- * schedule. Formal C arguments are address-only. See
- * windows_renderer_clipped_native_matching.md.
- */
-__declspec(naked)
+/* @original Gfx_BuildClippedRawTriangleEdge (IGN_WIN.EXE @ 0x0064F0C0, unknown original source) */
 void Gfx_BuildClippedRawTriangleEdge(volatile GfxTriangleEdgePacket *edge,
         volatile GfxTriangleEdgeBufferHeader *output)
 {
-    volatile int endpoint_y;
-    volatile int bound;
-    unsigned int start_y;
-    unsigned int end_y;
-    volatile unsigned int count;
-    volatile unsigned int texture;
-    volatile int coordinate;
+    volatile uint32_t coordinate;
+    int32_t bound;
+    uint32_t start_y, end_y, count, total;
     GfxTriangleEdgeEmission emission;
-    __asm {
-        push ebp
-        mov eax, dword ptr [esi + 12]
-        cmp g_triangleViewportState.clip_top_fixed, eax
-        jl short edge_clipped_raw_check_bottom
-        mov dword ptr [ebx + 4], 0
-        mov eax, g_triangleViewportState.clip_top_integer
-        mov dword ptr [ebx], eax
-        jmp edge_clipped_raw_done
-edge_clipped_raw_check_bottom:
-        mov eax, dword ptr [esi + 4]
-        cmp g_triangleViewportState.clip_bottom_fixed, eax
-        jg short edge_clipped_raw_accepted
-        mov dword ptr [ebx + 4], 0
-        mov eax, g_triangleViewportState.clip_bottom_integer
-        mov dword ptr [ebx], eax
-        jmp edge_clipped_raw_done
-edge_clipped_raw_accepted:
-        push esi
-        call Gfx_ClipAndSplitTriangleEdge
-        add esp, 4
-        mov eax, ebx
-        add eax, 8
-        mov g_triangleEdgeContinuation.raw_advanced_output, eax
-        push ebx
-        mov edx, dword ptr [esi + 4]
-        sar edx, 8
-        mov dword ptr [ebx], edx
-        mov eax, dword ptr [esi + 12]
-        sar eax, 8
-        sub eax, edx
-        mov dword ptr [ebx + 4], eax
-        test eax, eax
-        jz short edge_clipped_raw_first_done
-        push esi
-        push esi
-        call Gfx_InitializeTriangleEdgeSteps
-        add esp, 4
-        mov ecx, dword ptr [ebx + 4]
-        mov eax, g_triangleEdgeSteps.initial_texture_v
-        mov edx, g_triangleEdgeSteps.initial_x
-        mov esi, g_triangleEdgeSteps.initial_texture_u
-        add ebx, 8
-        call Gfx_EmitRawTriangleEdgeRecords
-        pop esi
-        mov g_triangleEdgeContinuation.raw_advanced_output, ebx
-edge_clipped_raw_first_done:
-        pop ebx
-        cmp g_triangleEdgeSplit.active, 1
-        /* Keep the original exit target independent of the C call adapter's size. */
-edge_clipped_raw_dispatch:
-        jne edge_clipped_raw_done
-        mov eax, dword ptr [esi + 8]
-        mov dword ptr [esi], eax
-        mov eax, dword ptr [esi + 12]
-        mov dword ptr [esi + 4], eax
-        mov eax, dword ptr [esi + 24]
-        mov dword ptr [esi + 16], eax
-        mov eax, dword ptr [esi + 28]
-        mov dword ptr [esi + 20], eax
-        mov eax, g_triangleEdgeSplit.saved_x1
-        mov dword ptr [esi + 8], eax
-        mov eax, g_triangleEdgeSplit.saved_y1
-        mov dword ptr [esi + 12], eax
-        mov eax, g_triangleEdgeSplit.saved_texture_u1
-        mov dword ptr [esi + 24], eax
-        mov eax, g_triangleEdgeSplit.saved_texture_v1
-        mov dword ptr [esi + 28], eax
-        push esi
-        call Gfx_ClampTriangleEdgeRightEndpoint
-        add esp, 4
-        mov eax, dword ptr [esi + 12]
-        mov edx, dword ptr [esi + 4]
-        sar eax, 8
-        sar edx, 8
-        sub eax, edx
-        mov g_triangleEdgeContinuation.raw_count, eax
-        test eax, eax
-        jz short edge_clipped_raw_done
-        add dword ptr [ebx + 4], eax
-        push esi
-        call Gfx_InitializeTriangleEdgeSteps
-        add esp, 4
-        mov ecx, g_triangleEdgeContinuation.raw_count
-        mov eax, g_triangleEdgeSteps.initial_texture_v
-        mov edx, g_triangleEdgeSteps.initial_x
-        mov esi, g_triangleEdgeSteps.initial_texture_u
-        mov ebx, g_triangleEdgeContinuation.raw_advanced_output
-        call Gfx_EmitRawTriangleEdgeRecords
-edge_clipped_raw_done:
-        pop ebp
-        ret
+
+    coordinate = (uint32_t)edge->y1;
+    bound = g_triangleViewportState.clip_top_fixed;
+    if (bound >= (int32_t)coordinate) {
+        output->count = 0;
+        bound = g_triangleViewportState.clip_top_integer;
+        output->start_y = bound;
+        return;
+    }
+    coordinate = (uint32_t)edge->y0;
+    bound = g_triangleViewportState.clip_bottom_fixed;
+    if (bound <= (int32_t)coordinate) {
+        output->count = 0;
+        bound = g_triangleViewportState.clip_bottom_integer;
+        output->start_y = bound;
+        return;
+    }
+    Gfx_ClipAndSplitTriangleEdge(edge);
+    g_triangleEdgeContinuation.raw_advanced_output = (volatile GfxTriangleSpanEdgeRecord *)((uintptr_t)output + 8u);
+    start_y = (uint32_t)edge->y0;
+    start_y = GFX_EDGE_SAR(start_y, 8);
+    output->start_y = start_y;
+    end_y = (uint32_t)edge->y1;
+    end_y = GFX_EDGE_SAR(end_y, 8);
+    count = end_y - start_y;
+    output->count = count;
+    if (count != 0) {
+        Gfx_InitializeTriangleEdgeSteps(edge);
+        emission.count = output->count;
+        emission.texture_v = g_triangleEdgeSteps.initial_texture_v;
+        emission.x = g_triangleEdgeSteps.initial_x;
+        emission.texture_u = g_triangleEdgeSteps.initial_texture_u;
+        emission.output = (volatile GfxTriangleSpanEdgeRecord *)((uintptr_t)output + 8u);
+        Gfx_EmitRawTriangleEdgeRecords(&emission);
+        g_triangleEdgeContinuation.raw_advanced_output = emission.output;
+    }
+    if (g_triangleEdgeSplit.active != 1)
+        return;
+    edge->x0 = edge->x1;
+    edge->y0 = edge->y1;
+    edge->texture_u0 = edge->texture_u1;
+    edge->texture_v0 = edge->texture_v1;
+    edge->x1 = g_triangleEdgeSplit.saved_x1;
+    edge->y1 = g_triangleEdgeSplit.saved_y1;
+    edge->texture_u1 = g_triangleEdgeSplit.saved_texture_u1;
+    edge->texture_v1 = g_triangleEdgeSplit.saved_texture_v1;
+    Gfx_ClampTriangleEdgeRightEndpoint(edge);
+    end_y = (uint32_t)edge->y1;
+    start_y = (uint32_t)edge->y0;
+    end_y = GFX_EDGE_SAR(end_y, 8);
+    start_y = GFX_EDGE_SAR(start_y, 8);
+    count = end_y - start_y;
+    g_triangleEdgeContinuation.raw_count = count;
+    if (count != 0) {
+        total = output->count;
+        output->count = total + count;
+        Gfx_InitializeTriangleEdgeSteps(edge);
+        emission.count = g_triangleEdgeContinuation.raw_count;
+        emission.texture_v = g_triangleEdgeSteps.initial_texture_v;
+        emission.x = g_triangleEdgeSteps.initial_x;
+        emission.texture_u = g_triangleEdgeSteps.initial_texture_u;
+        emission.output = g_triangleEdgeContinuation.raw_advanced_output;
+        Gfx_EmitRawTriangleEdgeRecords(&emission);
     }
 }
 
 
-/* @original Gfx_BuildCorrectedTriangleEdge (IGN_WIN.EXE @ 0x0064EC00, unknown original source)
- * @fidelity EXACT
- * Assembly exception: original register inputs, live outputs and IDIV/fault
- * state; formal C parameters are address-only. Native callers supply ESI/EBX
- * directly. See windows_renderer_edge_native_matching.md.
- */
-__declspec(naked)
+/* @original Gfx_BuildCorrectedTriangleEdge (IGN_WIN.EXE @ 0x0064EC00, unknown original source) */
 void Gfx_BuildCorrectedTriangleEdge(volatile GfxTriangleEdgePacket *edge,
         volatile GfxTriangleEdgeBufferHeader *output)
 {
-    unsigned int start_y;
-    unsigned int end_y;
-    unsigned int count;
+    uint32_t start_y, end_y, count;
     GfxTriangleEdgeEmission emission;
-    __asm {
-        push ebp
-        mov edx, dword ptr [esi + 4]
-        sar edx, 8
-        mov dword ptr [ebx], edx
-        mov eax, dword ptr [esi + 12]
-        sar eax, 8
-        sub eax, edx
-        mov dword ptr [ebx + 4], eax
-        test eax, eax
-        jz short edge_build_corrected_done
-        push esi
-        call Gfx_InitializeTriangleEdgeSteps
-        add esp, 4
-        mov ecx, dword ptr [ebx + 4]
-        mov eax, g_triangleEdgeSteps.initial_texture_v
-        mov edx, g_triangleEdgeSteps.initial_x
-        mov esi, g_triangleEdgeSteps.initial_texture_u
-        add ebx, 8
-        call Gfx_EmitCorrectedTriangleEdgeRecords
-edge_build_corrected_done:
-        pop ebp
-        ret
+
+    start_y = (uint32_t)edge->y0;
+    start_y = GFX_EDGE_SAR(start_y, 8);
+    output->start_y = start_y;
+    end_y = (uint32_t)edge->y1;
+    end_y = GFX_EDGE_SAR(end_y, 8);
+    count = end_y - start_y;
+    output->count = count;
+    if (count != 0) {
+        Gfx_InitializeTriangleEdgeSteps(edge);
+        emission.count = output->count;
+        emission.texture_v = g_triangleEdgeSteps.initial_texture_v;
+        emission.x = g_triangleEdgeSteps.initial_x;
+        emission.texture_u = g_triangleEdgeSteps.initial_texture_u;
+        emission.output = (volatile GfxTriangleSpanEdgeRecord *)((uintptr_t)output + 8u);
+        Gfx_EmitCorrectedTriangleEdgeRecords(&emission);
     }
 }
 
 
-/* @original Gfx_BuildRawTriangleEdge (IGN_WIN.EXE @ 0x0064EC40, unknown original source)
- * @fidelity EXACT
- * Assembly exception: original register inputs, live outputs and IDIV/fault
- * state; formal C parameters are address-only. Native callers supply ESI/EBX
- * directly. See windows_renderer_edge_native_matching.md.
- */
-__declspec(naked)
+/* @original Gfx_BuildRawTriangleEdge (IGN_WIN.EXE @ 0x0064EC40, unknown original source) */
 void Gfx_BuildRawTriangleEdge(volatile GfxTriangleEdgePacket *edge,
         volatile GfxTriangleEdgeBufferHeader *output)
 {
-    unsigned int start_y;
-    unsigned int end_y;
-    unsigned int count;
+    uint32_t start_y, end_y, count;
     GfxTriangleEdgeEmission emission;
-    __asm {
-        push ebp
-        mov edx, dword ptr [esi + 4]
-        sar edx, 8
-        mov dword ptr [ebx], edx
-        mov eax, dword ptr [esi + 12]
-        sar eax, 8
-        sub eax, edx
-        mov dword ptr [ebx + 4], eax
-        test eax, eax
-        jz short edge_build_raw_done
-        push esi
-        call Gfx_InitializeTriangleEdgeSteps
-        add esp, 4
-        mov ecx, dword ptr [ebx + 4]
-        mov eax, g_triangleEdgeSteps.initial_texture_v
-        mov edx, g_triangleEdgeSteps.initial_x
-        mov esi, g_triangleEdgeSteps.initial_texture_u
-        add ebx, 8
-        call Gfx_EmitRawTriangleEdgeRecords
-edge_build_raw_done:
-        pop ebp
-        ret
+
+    start_y = (uint32_t)edge->y0;
+    start_y = GFX_EDGE_SAR(start_y, 8);
+    output->start_y = start_y;
+    end_y = (uint32_t)edge->y1;
+    end_y = GFX_EDGE_SAR(end_y, 8);
+    count = end_y - start_y;
+    output->count = count;
+    if (count != 0) {
+        Gfx_InitializeTriangleEdgeSteps(edge);
+        emission.count = output->count;
+        emission.texture_v = g_triangleEdgeSteps.initial_texture_v;
+        emission.x = g_triangleEdgeSteps.initial_x;
+        emission.texture_u = g_triangleEdgeSteps.initial_texture_u;
+        emission.output = (volatile GfxTriangleSpanEdgeRecord *)((uintptr_t)output + 8u);
+        Gfx_EmitRawTriangleEdgeRecords(&emission);
     }
 }
 
@@ -1406,7 +1283,10 @@ Gfx_RasterizeTexturedTriangle_branch_274:
         jle Gfx_RasterizeTexturedTriangle_branch_52e
         mov ebx, dword ptr [g_spriteWorkspaceBBuffer0]
         mov esi, offset g_triangleOrdinaryPacket
+        push ebx
+        push esi
         call Gfx_BuildRawTriangleEdge
+        add esp, 8
         mov eax, dword ptr [g_triangleVertices]
         mov ecx, dword ptr [g_triangleVertices + 4]
         mov edx, dword ptr [g_triangleVertices + 16]
@@ -1425,7 +1305,10 @@ Gfx_RasterizeTexturedTriangle_branch_274:
         mov dword ptr [g_triangleOrdinaryPacket + 28], ecx
         mov ebx, dword ptr [g_spriteWorkspaceBBuffer1]
         mov esi, offset g_triangleOrdinaryPacket
+        push ebx
+        push esi
         call Gfx_BuildCorrectedTriangleEdge
+        add esp, 8
         mov eax, dword ptr [g_triangleVertices + 8]
         mov ecx, dword ptr [g_triangleVertices + 12]
         mov edx, dword ptr [g_triangleVertices + 16]
@@ -1444,7 +1327,10 @@ Gfx_RasterizeTexturedTriangle_branch_274:
         mov dword ptr [g_triangleOrdinaryPacket + 28], ecx
         mov ebx, dword ptr [g_spriteWorkspaceBBuffer2]
         mov esi, offset g_triangleOrdinaryPacket
+        push ebx
+        push esi
         call Gfx_BuildRawTriangleEdge
+        add esp, 8
         mov eax, dword ptr [g_spriteWorkspaceBBuffer0]
         xor esi, esi
         mov eax, dword ptr [eax]
@@ -1547,7 +1433,10 @@ Gfx_RasterizeTexturedTriangle_branch_52e:
     __asm {
         mov ebx, dword ptr [g_spriteWorkspaceBBuffer0]
         mov esi, offset g_triangleOrdinaryPacket
+        push ebx
+        push esi
         call Gfx_BuildCorrectedTriangleEdge
+        add esp, 8
         mov eax, dword ptr [g_triangleVertices]
         mov ecx, dword ptr [g_triangleVertices + 4]
         mov edx, dword ptr [g_triangleVertices + 16]
@@ -1566,7 +1455,10 @@ Gfx_RasterizeTexturedTriangle_branch_52e:
         mov dword ptr [g_triangleOrdinaryPacket + 28], ecx
         mov ebx, dword ptr [g_spriteWorkspaceBBuffer1]
         mov esi, offset g_triangleOrdinaryPacket
+        push ebx
+        push esi
         call Gfx_BuildRawTriangleEdge
+        add esp, 8
         mov eax, dword ptr [g_triangleVertices + 8]
         mov ecx, dword ptr [g_triangleVertices + 12]
         mov edx, dword ptr [g_triangleVertices + 16]
@@ -1585,7 +1477,10 @@ Gfx_RasterizeTexturedTriangle_branch_52e:
         mov dword ptr [g_triangleOrdinaryPacket + 28], ecx
         mov ebx, dword ptr [g_spriteWorkspaceBBuffer2]
         mov esi, offset g_triangleOrdinaryPacket
+        push ebx
+        push esi
         call Gfx_BuildCorrectedTriangleEdge
+        add esp, 8
         mov eax, dword ptr [g_spriteWorkspaceBBuffer1]
         xor esi, esi
         xor edi, edi
@@ -1803,7 +1698,10 @@ void Gfx_RasterizeClippedTriangle(const GfxTexturedTrianglePacket *packet)
         jle Gfx_RasterizeClippedTriangle_branch_39e
         mov ebx, dword ptr [g_spriteWorkspaceBBuffer0]
         mov esi, offset g_triangleClippedPacket
+        push ebx
+        push esi
         call Gfx_BuildClippedRawTriangleEdge
+        add esp, 8
         mov eax, dword ptr [g_triangleVertices]
         mov ecx, dword ptr [g_triangleVertices + 4]
         mov edx, dword ptr [g_triangleVertices + 16]
@@ -1822,7 +1720,10 @@ void Gfx_RasterizeClippedTriangle(const GfxTexturedTrianglePacket *packet)
         mov dword ptr [g_triangleClippedPacket + 28], ecx
         mov ebx, dword ptr [g_spriteWorkspaceBBuffer1]
         mov esi, offset g_triangleClippedPacket
+        push ebx
+        push esi
         call Gfx_BuildClippedCorrectedTriangleEdge
+        add esp, 8
         mov eax, dword ptr [g_triangleVertices + 8]
         mov ecx, dword ptr [g_triangleVertices + 12]
         mov edx, dword ptr [g_triangleVertices + 16]
@@ -1841,7 +1742,10 @@ void Gfx_RasterizeClippedTriangle(const GfxTexturedTrianglePacket *packet)
         mov dword ptr [g_triangleClippedPacket + 28], ecx
         mov ebx, dword ptr [g_spriteWorkspaceBBuffer2]
         mov esi, offset g_triangleClippedPacket
+        push ebx
+        push esi
         call Gfx_BuildClippedRawTriangleEdge
+        add esp, 8
         mov eax, dword ptr [g_spriteWorkspaceBBuffer0]
         xor esi, esi
         mov eax, dword ptr [eax]
@@ -2000,7 +1904,10 @@ Gfx_RasterizeClippedTriangle_branch_39e:
     __asm {
         mov ebx, dword ptr [g_spriteWorkspaceBBuffer0]
         mov esi, offset g_triangleClippedPacket
+        push ebx
+        push esi
         call Gfx_BuildClippedCorrectedTriangleEdge
+        add esp, 8
         mov eax, dword ptr [g_triangleVertices]
         mov ecx, dword ptr [g_triangleVertices + 4]
         mov edx, dword ptr [g_triangleVertices + 16]
@@ -2019,7 +1926,10 @@ Gfx_RasterizeClippedTriangle_branch_39e:
         mov dword ptr [g_triangleClippedPacket + 28], ecx
         mov ebx, dword ptr [g_spriteWorkspaceBBuffer1]
         mov esi, offset g_triangleClippedPacket
+        push ebx
+        push esi
         call Gfx_BuildClippedRawTriangleEdge
+        add esp, 8
         mov eax, dword ptr [g_triangleVertices + 8]
         mov ecx, dword ptr [g_triangleVertices + 12]
         mov edx, dword ptr [g_triangleVertices + 16]
@@ -2038,7 +1948,10 @@ Gfx_RasterizeClippedTriangle_branch_39e:
         mov dword ptr [g_triangleClippedPacket + 28], ecx
         mov ebx, dword ptr [g_spriteWorkspaceBBuffer2]
         mov esi, offset g_triangleClippedPacket
+        push ebx
+        push esi
         call Gfx_BuildClippedCorrectedTriangleEdge
+        add esp, 8
         mov eax, dword ptr [g_spriteWorkspaceBBuffer1]
         xor esi, esi
         xor edi, edi
@@ -3142,7 +3055,10 @@ Gfx_RasterizeWorkspaceATriangle_branch_270:
         jle Gfx_RasterizeWorkspaceATriangle_branch_526
         mov ebx, dword ptr [g_spriteWorkspaceABuffer0]
         mov esi, offset g_triangleWorkspaceAOrdinaryPacket
+        push ebx
+        push esi
         call Gfx_BuildRawTriangleEdge
+        add esp, 8
         mov eax, dword ptr [g_triangleVertices]
         mov ecx, dword ptr [g_triangleVertices + 4]
         mov edx, dword ptr [g_triangleVertices + 16]
@@ -3161,7 +3077,10 @@ Gfx_RasterizeWorkspaceATriangle_branch_270:
         mov dword ptr [g_triangleWorkspaceAOrdinaryPacket + 28], ecx
         mov ebx, dword ptr [g_spriteWorkspaceABuffer1]
         mov esi, offset g_triangleWorkspaceAOrdinaryPacket
+        push ebx
+        push esi
         call Gfx_BuildCorrectedTriangleEdge
+        add esp, 8
         mov eax, dword ptr [g_triangleVertices + 8]
         mov ecx, dword ptr [g_triangleVertices + 12]
         mov edx, dword ptr [g_triangleVertices + 16]
@@ -3180,7 +3099,10 @@ Gfx_RasterizeWorkspaceATriangle_branch_270:
         mov dword ptr [g_triangleWorkspaceAOrdinaryPacket + 28], ecx
         mov ebx, dword ptr [g_spriteWorkspaceABuffer2]
         mov esi, offset g_triangleWorkspaceAOrdinaryPacket
+        push ebx
+        push esi
         call Gfx_BuildRawTriangleEdge
+        add esp, 8
         mov eax, dword ptr [g_spriteWorkspaceABuffer0]
         xor esi, esi
         mov eax, dword ptr [eax]
@@ -3283,7 +3205,10 @@ Gfx_RasterizeWorkspaceATriangle_branch_526:
     __asm {
         mov ebx, dword ptr [g_spriteWorkspaceABuffer0]
         mov esi, offset g_triangleWorkspaceAOrdinaryPacket
+        push ebx
+        push esi
         call Gfx_BuildCorrectedTriangleEdge
+        add esp, 8
         mov eax, dword ptr [g_triangleVertices]
         mov ecx, dword ptr [g_triangleVertices + 4]
         mov edx, dword ptr [g_triangleVertices + 16]
@@ -3302,7 +3227,10 @@ Gfx_RasterizeWorkspaceATriangle_branch_526:
         mov dword ptr [g_triangleWorkspaceAOrdinaryPacket + 28], ecx
         mov ebx, dword ptr [g_spriteWorkspaceABuffer1]
         mov esi, offset g_triangleWorkspaceAOrdinaryPacket
+        push ebx
+        push esi
         call Gfx_BuildRawTriangleEdge
+        add esp, 8
         mov eax, dword ptr [g_triangleVertices + 8]
         mov ecx, dword ptr [g_triangleVertices + 12]
         mov edx, dword ptr [g_triangleVertices + 16]
@@ -3321,7 +3249,10 @@ Gfx_RasterizeWorkspaceATriangle_branch_526:
         mov dword ptr [g_triangleWorkspaceAOrdinaryPacket + 28], ecx
         mov ebx, dword ptr [g_spriteWorkspaceABuffer2]
         mov esi, offset g_triangleWorkspaceAOrdinaryPacket
+        push ebx
+        push esi
         call Gfx_BuildCorrectedTriangleEdge
+        add esp, 8
         mov eax, dword ptr [g_spriteWorkspaceABuffer1]
         xor esi, esi
         xor edi, edi
@@ -3536,7 +3467,10 @@ void Gfx_RasterizeWorkspaceAClippedTriangle(const GfxTexturedTrianglePacket *pac
         jle Gfx_RasterizeWorkspaceAClippedTriangle_branch_396
         mov ebx, dword ptr [g_spriteWorkspaceABuffer0]
         mov esi, offset g_triangleWorkspaceAClippedPacket
+        push ebx
+        push esi
         call Gfx_BuildClippedRawTriangleEdge
+        add esp, 8
         mov eax, dword ptr [g_triangleVertices]
         mov ecx, dword ptr [g_triangleVertices + 4]
         mov edx, dword ptr [g_triangleVertices + 16]
@@ -3555,7 +3489,10 @@ void Gfx_RasterizeWorkspaceAClippedTriangle(const GfxTexturedTrianglePacket *pac
         mov dword ptr [g_triangleWorkspaceAClippedPacket + 28], ecx
         mov ebx, dword ptr [g_spriteWorkspaceABuffer1]
         mov esi, offset g_triangleWorkspaceAClippedPacket
+        push ebx
+        push esi
         call Gfx_BuildClippedCorrectedTriangleEdge
+        add esp, 8
         mov eax, dword ptr [g_triangleVertices + 8]
         mov ecx, dword ptr [g_triangleVertices + 12]
         mov edx, dword ptr [g_triangleVertices + 16]
@@ -3574,7 +3511,10 @@ void Gfx_RasterizeWorkspaceAClippedTriangle(const GfxTexturedTrianglePacket *pac
         mov dword ptr [g_triangleWorkspaceAClippedPacket + 28], ecx
         mov ebx, dword ptr [g_spriteWorkspaceABuffer2]
         mov esi, offset g_triangleWorkspaceAClippedPacket
+        push ebx
+        push esi
         call Gfx_BuildClippedRawTriangleEdge
+        add esp, 8
         mov eax, dword ptr [g_spriteWorkspaceABuffer0]
         xor esi, esi
         mov eax, dword ptr [eax]
@@ -3733,7 +3673,10 @@ Gfx_RasterizeWorkspaceAClippedTriangle_branch_396:
     __asm {
         mov ebx, dword ptr [g_spriteWorkspaceABuffer0]
         mov esi, offset g_triangleWorkspaceAClippedPacket
+        push ebx
+        push esi
         call Gfx_BuildClippedCorrectedTriangleEdge
+        add esp, 8
         mov eax, dword ptr [g_triangleVertices]
         mov ecx, dword ptr [g_triangleVertices + 4]
         mov edx, dword ptr [g_triangleVertices + 16]
@@ -3752,7 +3695,10 @@ Gfx_RasterizeWorkspaceAClippedTriangle_branch_396:
         mov dword ptr [g_triangleWorkspaceAClippedPacket + 28], ecx
         mov ebx, dword ptr [g_spriteWorkspaceABuffer1]
         mov esi, offset g_triangleWorkspaceAClippedPacket
+        push ebx
+        push esi
         call Gfx_BuildClippedRawTriangleEdge
+        add esp, 8
         mov eax, dword ptr [g_triangleVertices + 8]
         mov ecx, dword ptr [g_triangleVertices + 12]
         mov edx, dword ptr [g_triangleVertices + 16]
@@ -3771,7 +3717,10 @@ Gfx_RasterizeWorkspaceAClippedTriangle_branch_396:
         mov dword ptr [g_triangleWorkspaceAClippedPacket + 28], ecx
         mov ebx, dword ptr [g_spriteWorkspaceABuffer2]
         mov esi, offset g_triangleWorkspaceAClippedPacket
+        push ebx
+        push esi
         call Gfx_BuildClippedCorrectedTriangleEdge
+        add esp, 8
         mov eax, dword ptr [g_spriteWorkspaceABuffer1]
         xor esi, esi
         xor edi, edi

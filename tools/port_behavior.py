@@ -30,6 +30,42 @@ class Contract:
 
 # A review selects a known contract. Only the registry supplies executable paths.
 CONTRACTS = {
+    'raster-emitter-raw-v1': Contract(
+        0x24f1e0, '_Gfx_EmitRawTriangleEdgeRecords', 'tests/raster_builders/run_emitter_raw.py',
+        ('tests/raster_builders/emitter.py', 'tests/raster_builders/caller.c',
+         'tests/raster_gradients/original_pixels.py', 'tests/raster_gradients/expected_pixels.h',
+         'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/edge-emit-raw'), 138),
+    'raster-emitter-corrected-v1': Contract(
+        0x24f220, '_Gfx_EmitCorrectedTriangleEdgeRecords', 'tests/raster_builders/run_emitter_corrected.py',
+        ('tests/raster_builders/emitter.py', 'tests/raster_builders/caller.c',
+         'tests/raster_gradients/original_pixels.py', 'tests/raster_gradients/expected_pixels.h',
+         'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/edge-emit-fixed'), 139),
+    'raster-builder-raw-v1': Contract(
+        0x24ec40, '_Gfx_BuildRawTriangleEdge', 'tests/raster_builders/run_builder_raw.py',
+        ('tests/raster_builders/builders.py', 'tests/raster_builders/caller.c',
+         'tests/raster_gradients/original_pixels.py', 'tests/raster_gradients/expected_pixels.h',
+         'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/edge-build-raw'), 140),
+    'raster-builder-corrected-v1': Contract(
+        0x24ec00, '_Gfx_BuildCorrectedTriangleEdge', 'tests/raster_builders/run_builder_corrected.py',
+        ('tests/raster_builders/builders.py', 'tests/raster_builders/caller.c',
+         'tests/raster_gradients/original_pixels.py', 'tests/raster_gradients/expected_pixels.h',
+         'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/edge-build-fixed'), 141),
+    'raster-builder-clipped-raw-v1': Contract(
+        0x24f0c0, '_Gfx_BuildClippedRawTriangleEdge', 'tests/raster_builders/run_builder_clipped_raw.py',
+        ('tests/raster_builders/builders.py', 'tests/raster_builders/caller.c',
+         'tests/raster_gradients/original_pixels.py', 'tests/raster_gradients/expected_pixels.h',
+         'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/edge-clip-raw'), 142),
+    'raster-builder-clipped-corrected-v1': Contract(
+        0x24efa0, '_Gfx_BuildClippedCorrectedTriangleEdge', 'tests/raster_builders/run_builder_clipped_corrected.py',
+        ('tests/raster_builders/builders.py', 'tests/raster_builders/caller.c',
+         'tests/raster_gradients/original_pixels.py', 'tests/raster_gradients/expected_pixels.h',
+         'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/edge-clip-fixed'), 143),
     'raster-right-endpoint-v1': Contract(
         0x24f489, '_Gfx_ClampTriangleEdgeRightEndpoint', 'tests/raster_right_endpoint/run.py',
         ('tests/raster_right_endpoint/oracle.py', 'tests/raster_right_endpoint/caller.c',

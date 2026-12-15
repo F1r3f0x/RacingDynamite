@@ -31,7 +31,8 @@ typedef struct GfxTriangleEdgeStepState {
     unsigned int x_step; /* VA 0x004BAEC0 */
 } GfxTriangleEdgeStepState;
 
-/* Explicit internal representation of original input/output registers. */
+/* Private C input/output object replacing the original emitter registers.
+ * Converted builders keep it separate from output records and shared state. */
 typedef struct GfxTriangleEdgeEmission {
     unsigned int texture_v; /* original EAX */
     unsigned int texture_u; /* original ESI */

@@ -122,3 +122,5 @@ triangle execution, original absolute layout, native game acceptance, two clean
 identical builds or exact executable equality is certified.
 
 The [reviewed complete C endpoint](../ports/renderer-right-endpoint.md) and [split helper](../ports/renderer-clip-split.md) preserve the shared-state schedule through cdecl packet adapters at both clipped builders. Their scoped comparisons and native original-pixel tests supersede the former byte-layout requirement for these two functions.
+
+The [reviewed complete C emitters and builders](../ports/renderer-edge-builders.md) use an explicit private emission object, preserve the original decrement-overflow branch behavior and retain the public rasterizer boundary at all original call sites. Their behavioral contracts supersede the former register/byte-layout requirement for these six definitions.

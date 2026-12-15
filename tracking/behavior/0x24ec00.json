@@ -1,0 +1,45 @@
+{
+  "rva": 2419712,
+  "symbol": "Gfx_BuildCorrectedTriangleEdge",
+  "owner": "decomp/src/renderer.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "raster-builder-corrected-v1",
+  "scope": "Compare complete builder headers, child forwarding, rejection, split continuation, shared publications, aliases and first faults with explicit child-boundary effects. Native tests check real caller execution, fixed records/headers and original full-frame expectations in both workspaces.",
+  "assumptions": [
+    "Windows x86 cdecl",
+    "All six original ESI/EBX rasterizer sites per builder now pass cdecl edge and output arguments",
+    "Child arithmetic has separate behavioral contracts and is exercised through the native closure"
+  ],
+  "exclusions": [
+    "Private scratch registers and condition flags at internal returns",
+    "Fault recovery and arbitrary private stack/protocol aliases",
+    "Exhaustive geometry, nonconstant textures and visual fidelity"
+  ],
+  "fixtures": {
+    "tests/raster_builders/run_builder_corrected.py": "b14308bd8eec6489b9cbfca3aa94421741e4dc57a76e0d60ca60a14839353b20",
+    "tests/raster_builders/builders.py": "e6323730efa014de81a0b8471ca0351cc247157b7c261269d729ff7191900ed8",
+    "tests/raster_builders/caller.c": "fd3ad75a8108f15e22f91512faae0774878f2f5c452ed62e2dd9dd9ba88f84a1",
+    "tests/raster_gradients/original_pixels.py": "62f799a72c610f15f9f0be9316c9b0ac536567d8ac8b96ac0bca02ec68fab332",
+    "tests/raster_gradients/expected_pixels.h": "ab25cd4c3bc87705f705b803ff27c8fdc92342c7adf1f26ad6b50d24ecfdafb5",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
+  },
+  "review": {
+    "commit": "94c1c211a665eb55f7b710f1f7e9bda6e378db1b",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-raster-edge-builders/reviewed-short-paths",
+    "result": "build/edge-build-fixed/c69b3556323e4867916eab5c12d83653/result.json",
+    "result_sha256": "ab0a2f8be79ae0b30ea99ea58e50a7eb357d2ea50de204c34567ea745e721f1b",
+    "owner_sha256": "84a48b326534091db25a50e1c829dc56661391da0a7fa0f89b78254de52bd4a0",
+    "link_report_sha256": "6868e83d0184274759f3770d92228f7683ae62f1f20be7d8281ede51a9743447",
+    "cases_sha256": "4a14a3e4cc79ddf87a9b2a4c289951cad552fd060cdd7017eac766b0541ca594",
+    "cases": 233,
+    "mutation_detections": 228,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 141
+    }
+  }
+}
