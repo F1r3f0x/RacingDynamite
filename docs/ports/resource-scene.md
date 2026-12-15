@@ -50,3 +50,5 @@ other resource configurations and recovery after a fault remain open.
 [Comparisons](../../tests/resource_scene/leaves.py) ·
 [Scene comparison](../../tests/resource_scene/scene.py) ·
 [Native caller](../../tests/resource_scene/caller.c)
+
+A [separate native scene fixture](resource-instance.md) stages one valid instance under the reset alias and checks projected output before the later fault.

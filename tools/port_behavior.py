@@ -30,6 +30,17 @@ class Contract:
 
 # A review selects a known contract. Only the registry supplies executable paths.
 CONTRACTS = {
+    'gfx-resource-instance-v1': Contract(
+        0x5e880, '_Gfx_DrawResourceInstance', 'tests/resource_instance/run_instance.py',
+        ('tests/resource_instance/instance.py', 'tests/resource_instance/caller.c',
+         'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/gfx-resource-instance-contract'), 91),
+    'gfx-resource-projection-v1': Contract(
+        0x5eea0, '_Gfx_ProjectResourceVertices', 'tests/resource_instance/run_projection.py',
+        ('tests/resource_instance/projection.py', 'tests/resource_instance/caller.c',
+         'tests/font_scan/contract.py', 'tests/table_init/contract.py',
+         'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/gfx-resource-projection-contract'), 91),
     'gfx-names-clear-v1': Contract(
         0x5f950, '_Gfx_ClearSecondarySlotNative', 'tests/resource_names/run_clear.py',
         ('tests/resource_names/replay.py', 'tests/resource_names/oracle.py',

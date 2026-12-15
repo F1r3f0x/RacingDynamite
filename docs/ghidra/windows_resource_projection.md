@@ -132,3 +132,5 @@ the binary32 value 300 at VA 0x47AFB8. The operand at offset 0x69
 addresses the binary64 value 0.005 at VA 0x47AFC0. The new COFF
 labels are $T657 and $T658 respectively. Each operand and value was
 checked against the authenticated image before rebinding.
+
+The [reviewed C vertex loop](../ports/resource-instance.md#vertex-projection) compares the early field loads, projection and conversion order, cursor aliases and fault prefixes. The pinned compiler must scale each screen coordinate before dividing by depth.

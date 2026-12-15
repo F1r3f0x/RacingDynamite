@@ -1,0 +1,42 @@
+{
+  "rva": 388768,
+  "symbol": "Gfx_ProjectResourceVertices",
+  "owner": "decomp/src/graphics_resources.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "gfx-resource-projection-v1",
+  "scope": "Compare early camera and vertex data loads, ordered matrix arithmetic, scale before depth division, the locked CRT results and live destination publication through selected faults. The native test reaches the real per-instance caller.",
+  "assumptions": [
+    "Windows x86 cdecl",
+    "The runtime is the pinned VC4.2 conversion helper with masked x87 exceptions; supplied vertices and matrix bytes are shared across both images"
+  ],
+  "exclusions": [
+    "Arbitrary private stack aliases and unmasked x87 traps",
+    "Rendered pixels and face packet emission"
+  ],
+  "fixtures": {
+    "tests/resource_instance/run_projection.py": "6a2b0e71813afe1d70d755a14f486ebb870b0f5052613dffc657311eeb4737ce",
+    "tests/resource_instance/projection.py": "1c2add165d35cd983c5b271ff139cec5b789e7b7c26a755aca530b1979a9c135",
+    "tests/resource_instance/caller.c": "3766da8dfa52593b600948cb5dd3291ad113c88ac4cab76595d43992e70ed847",
+    "tests/font_scan/contract.py": "cbf095437b152f8ff33f0a735545b43c35afc7266c56aa34692858ef423128f4",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
+  },
+  "review": {
+    "commit": "651044ca6ac87e0da8056c081c240dfcffd73616",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-resource-projection/reviewed-v2",
+    "result": "build/gfx-resource-projection-contract/bc7ba1cc21c245a1ab17bdc1210a507a/result.json",
+    "result_sha256": "50db5410aa1de19ebbf6c22667e13afadf3d214a9fe85f511ef0b5bd7ba47bc7",
+    "owner_sha256": "5a5d176888c6f64f4a8d372b93fc6a7f358752b15bfd5b5549e852f862387d0f",
+    "link_report_sha256": "7f5e2c5b3cc7c5f6c8abacdfa05600f4f72fba80010c3454587e7b9604a192bb",
+    "cases_sha256": "26af07b726e5d257e0b75b55d9f91ae47374483905111241a844a5634af7432d",
+    "cases": 147,
+    "mutation_detections": 98,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 91
+    }
+  }
+}

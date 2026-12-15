@@ -60,6 +60,7 @@ This guide covers the engine and asset formats of *Ignition* (1997). The port ta
 | [Triangle draw lists, RVAs `0x57250` and `0x572C0`](ports/draw-list.md) | Installed dispatch, group traversal, request pointer reloads and texture packet writes. |
 | [Sprite and triangle viewports, RVAs `0x56F60` and `0x57020`](ports/sprite-viewport.md) | Ordered surface setup, fixed-point bounds, clip rejection and state restoration. |
 | [Windows resource names and secondary slots](ports/resource-names.md) | Stem lookup, name-list formatting and the secondary table growth leak. |
+| [Windows resource instance drawing](ports/resource-instance.md) | By-value draw calls, camera-relative translation and vertex projection writes. |
 | [Resource scene drawing and pixel conversion](ports/resource-scene.md) | Scene traversal and its reset alias, queue publication, tracked allocation and RGB565 writes. |
 | [Windows color builders and palette stepping](ports/color-builders.md) | Table traversal, live caller slots, signed scanline arithmetic and forward palette writes. |
 | [RGB midpoint and interpolation, RVAs `0x2810` and `0x2850`](ports/color-rgb.md) | Ordered RGB byte reads and component writes, midpoint truncation, interpolation wrap and live alpha, and the native shading and blend callers. |

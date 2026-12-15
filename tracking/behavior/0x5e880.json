@@ -1,0 +1,42 @@
+{
+  "rva": 387200,
+  "symbol": "Gfx_DrawResourceInstance",
+  "owner": "decomp/src/graphics_resources.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "gfx-resource-instance-v1",
+  "scope": "Compare by-value resource drawing, both rotation inputs, translated coordinates, copy and release order and use of the pre-projection draw cursor. The native scene fixture draws one mesh before a supplied terminal slot.",
+  "assumptions": [
+    "Windows x86 cdecl",
+    "The differential runs the original rotation instructions against a common seeded sine view",
+    "Other dependency calls are controlled during the differential; native projection and ownership calls run under the pinned production owners"
+  ],
+  "exclusions": [
+    "No direct incoming stock call was located to the scene coordinator",
+    "Full scene rendering and private fault-frame values"
+  ],
+  "fixtures": {
+    "tests/resource_instance/run_instance.py": "609c1f93bf961b9ac0f5bc8dfa59da17fd544d9654f59c0a6d8d2601bf82dca9",
+    "tests/resource_instance/instance.py": "eae36b6b63d973b81082e93e24366ac7f84a9386bd36a83dc708c483fad6e409",
+    "tests/resource_instance/caller.c": "3766da8dfa52593b600948cb5dd3291ad113c88ac4cab76595d43992e70ed847",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
+  },
+  "review": {
+    "commit": "651044ca6ac87e0da8056c081c240dfcffd73616",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-resource-projection/reviewed-v2",
+    "result": "build/gfx-resource-instance-contract/d5fd7768e73a407faedfe79f3d6d3ad2/result.json",
+    "result_sha256": "345128a765d04d0f03494c8808bc371f4a842fe338dbf65ac639697cd080af54",
+    "owner_sha256": "5a5d176888c6f64f4a8d372b93fc6a7f358752b15bfd5b5549e852f862387d0f",
+    "link_report_sha256": "7f5e2c5b3cc7c5f6c8abacdfa05600f4f72fba80010c3454587e7b9604a192bb",
+    "cases_sha256": "751a05dc8731a54cc9f853df7d6684711dad81591b255fcda927b6659f4a07e4",
+    "cases": 244,
+    "mutation_detections": 180,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 91
+    }
+  }
+}

@@ -2653,142 +2653,76 @@ typedef char GfxResourceProjectionTypes[(sizeof(GfxResourceVector3f)==12 &&
     offsetof(GfxResourceVector3d,y)==8 &&
     offsetof(GfxResourceVector3d,z)==16) ? 1 : -1];
 
-/* @original Gfx_ProjectResourceVertices (IGN_WIN.EXE @ 0x0045EEA0, original source unknown) */
-/* Seventeen whole-owner C forms change native x87 lifetime,copy/publication
- * order and frame/register schedule. Preserve the real ST(0) ftol interface;
- * see windows_resource_projection.md. */
+/* The remaining triangle queue body calls the pinned CRT x87 conversion. */
 extern __int64 __cdecl _ftol(void);
-__declspec(naked)
+
+/* @original Gfx_ProjectResourceVertices (IGN_WIN.EXE @ 0x0045EEA0, original source unknown) */
 void Gfx_ProjectResourceVertices(const GfxPrimitiveKind1Parameters *vertices,
     const GfxPrimitiveKind2Parameters *projection,
     const GfxResourceMatrix3f *matrix, void *unused_output,
     float translate_x, float translate_y, float translate_z)
 {
-    typedef struct GfxResourceProjectionFrame {
-        uint32_t saved_ebp, saved_edi, saved_esi, saved_ebx;
-        float x_scale, y_scale;
-        int32_t center_y;
-        uint32_t return_address;
-        const GfxPrimitiveKind1Parameters *vertices;
-        const GfxPrimitiveKind2Parameters *projection;
-        const GfxResourceMatrix3f *matrix;
-        void *unused_output;
-        float translate_x, translate_y, translate_z;
-    } GfxResourceProjectionFrame;
-    typedef char ResourceProjectionFrameLayout[(sizeof(GfxResourceProjectionFrame)==60 &&
-        offsetof(GfxResourceProjectionFrame,x_scale)==16 &&
-        offsetof(GfxResourceProjectionFrame,y_scale)==20 &&
-        offsetof(GfxResourceProjectionFrame,center_y)==24 &&
-        offsetof(GfxResourceProjectionFrame,return_address)==28 &&
-        offsetof(GfxResourceProjectionFrame,vertices)==32 &&
-        offsetof(GfxResourceProjectionFrame,matrix)==40 &&
-        offsetof(GfxResourceProjectionFrame,translate_x)==48) ? 1 : -1];
-    enum {
-        RP_WORD = sizeof(uint32_t),
-        RP_SAVED = 4*RP_WORD,
-        RP_RETURN = offsetof(GfxResourceProjectionFrame,return_address),
-        RP_LOCAL = RP_RETURN-RP_SAVED,
-        RP_XSCALE = offsetof(GfxResourceProjectionFrame,x_scale),
-        RP_YSCALE = offsetof(GfxResourceProjectionFrame,y_scale),
-        RP_CENTERY = offsetof(GfxResourceProjectionFrame,center_y),
-        RP_VERTICES = offsetof(GfxResourceProjectionFrame,vertices),
-        RP_PROJECTION = offsetof(GfxResourceProjectionFrame,projection),
-        RP_MATRIX = offsetof(GfxResourceProjectionFrame,matrix),
-        RP_TX = offsetof(GfxResourceProjectionFrame,translate_x),
-        RP_TY = offsetof(GfxResourceProjectionFrame,translate_y),
-        RP_TZ = offsetof(GfxResourceProjectionFrame,translate_z),
-        RP_SCALE44 = offsetof(GfxPrimitiveKind2Parameters,scale44),
-        RP_SCALE40 = offsetof(GfxPrimitiveKind2Parameters,scale40),
-        RP_CENTER48 = offsetof(GfxPrimitiveKind2Parameters,center48),
-        RP_CENTER52 = offsetof(GfxPrimitiveKind2Parameters,center52),
-        RP_STORAGE = offsetof(GfxPrimitiveKind1Parameters,storage4),
-        RP_COUNT = offsetof(GfxPrimitiveKind1Parameters,count0),
-        RP_VERTEX = sizeof(GfxResourceVector3f)
-    };
-    __asm {
-        mov ecx, [esp+RP_PROJECTION-RP_RETURN]
-        sub esp, RP_LOCAL
-        push ebx
-        mov eax, [ecx+RP_CENTER52]
-        push esi
-        mov edx, [ecx+RP_SCALE44]
-        push edi
-        mov esi, [ecx+RP_CENTER48]
-        push ebp
-        mov ecx, [ecx+RP_SCALE40]
-        mov [esp+RP_CENTERY], eax
-        mov [esp+RP_XSCALE], edx
-        mov eax, [esp+RP_VERTICES]
-        mov [esp+RP_YSCALE], ecx
-        mov ebx, [eax+RP_STORAGE]
-        mov ebp, [eax+RP_COUNT]
-        test ebp, ebp
-        jle resource_project_done
-        fld dword ptr [esp+RP_TX]
-        fld dword ptr [esp+RP_TY]
-        fld dword ptr [esp+RP_TZ]
-        mov edi, [esp+RP_MATRIX]
-resource_project_vertex:
-        fld dword ptr [ebx]
-        fmul dword ptr [edi]
-        fld dword ptr [ebx+8]
-        fmul dword ptr [edi+24]
-        add ebx, RP_VERTEX
-        faddp st(1), st(0)
-        fld dword ptr [ebx-8]
-        fmul dword ptr [edi+12]
-        faddp st(1), st(0)
-        fadd st(0), st(3)
-        fld dword ptr [ebx-12]
-        fmul dword ptr [edi+4]
-        fld dword ptr [ebx-4]
-        fmul dword ptr [edi+28]
-        faddp st(1), st(0)
-        fld dword ptr [ebx-8]
-        fmul dword ptr [edi+16]
-        faddp st(1), st(0)
-        fadd st(0), st(3)
-        fld dword ptr [ebx-12]
-        fmul dword ptr [edi+8]
-        fld dword ptr [ebx-8]
-        fmul dword ptr [edi+20]
-        faddp st(1), st(0)
-        fld dword ptr [ebx-4]
-        fmul dword ptr [edi+32]
-        faddp st(1), st(0)
-        fadd st(0), st(3)
-        fxch st(2)
-        fmul dword ptr [esp+RP_XSCALE]
-        fdiv st(0), st(2)
-        call _ftol
-        fmul dword ptr [esp+RP_YSCALE]
-        add eax, esi
-        mov ecx, g_resourceDrawNodeCursor
-        fdiv st(0), st(1)
-        mov [ecx], eax
-        add g_resourceDrawNodeCursor, RP_WORD
-        call _ftol
-        mov ecx, [esp+RP_CENTERY]
-        add ecx, eax
-        mov eax, g_resourceDrawNodeCursor
-        mov [eax], ecx
-        add g_resourceDrawNodeCursor, RP_WORD
-        call _ftol
-        mov ecx, g_resourceDrawNodeCursor
-        mov [ecx], eax
-        add g_resourceDrawNodeCursor, RP_WORD
-        dec ebp
-        jne resource_project_vertex
-        fstp st(0)
-        fstp st(0)
-        fstp st(0)
-resource_project_done:
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, RP_LOCAL
-        ret
+    const volatile GfxPrimitiveKind2Parameters *lens = projection;
+    const volatile GfxPrimitiveKind1Parameters *mesh = vertices;
+    const volatile GfxResourceMatrix3f *rotation = matrix;
+    volatile int32_t center_y = lens->center52;
+    volatile float scale_x = lens->scale44;
+    volatile int32_t center_x = lens->center48;
+    volatile float scale_y = lens->scale40;
+    const volatile GfxResourceVector3f *point = mesh->storage4;
+    int32_t remaining = (int32_t)mesh->count0;
+
+    (void)unused_output;
+    for (; remaining > 0; --remaining, ++point) {
+        double x, y, z, term;
+        volatile float component;
+        uint32_t coordinate;
+        volatile uint32_t *output;
+        component = point->x;
+        x = component * (double)rotation->value[0];
+        component = point->z;
+        term = component * (double)rotation->value[6];
+        x += term;
+        component = point->y;
+        term = component * (double)rotation->value[3];
+        x += term;
+        x += translate_x;
+
+        component = point->x;
+        y = component * (double)rotation->value[1];
+        component = point->z;
+        term = component * (double)rotation->value[7];
+        y += term;
+        component = point->y;
+        term = component * (double)rotation->value[4];
+        y += term;
+        y += translate_y;
+
+        component = point->x;
+        z = component * (double)rotation->value[2];
+        component = point->y;
+        term = component * (double)rotation->value[5];
+        z += term;
+        component = point->z;
+        term = component * (double)rotation->value[8];
+        z += term;
+        z += translate_z;
+
+        /* Stores may alias the shared cursor, so reload it for each advance. */
+        x *= scale_x;
+        x /= z;
+        coordinate = (uint32_t)(int32_t)x + (uint32_t)center_x;
+        y *= scale_y;
+        output = g_resourceDrawNodeCursor;
+        y /= z;
+        *output = coordinate;
+        ++g_resourceDrawNodeCursor;
+        coordinate = (uint32_t)(int32_t)y + (uint32_t)center_y;
+        *(volatile uint32_t *)g_resourceDrawNodeCursor = coordinate;
+        ++g_resourceDrawNodeCursor;
+        coordinate = (uint32_t)(int32_t)z;
+        *(volatile uint32_t *)g_resourceDrawNodeCursor = coordinate;
+        ++g_resourceDrawNodeCursor;
     }
 }
 
@@ -4127,176 +4061,44 @@ void Gfx_QueueProjectedResourceTriangles(GfxPrimitiveKind1Parameters *mesh,
 #undef TQ_TEXTURE_COORD
 
 
-typedef struct GfxInstanceDrawFrame {
-    uint32_t saved_esi, negative_x, negative_y, negative_z;
-    float translation_z, translation_y, translation_x;
-    GfxResourceMatrix3f rotation;
-    GfxPrimitiveDescriptorView surface, projection;
-    void *return_address;
-    GfxSecondaryRecord object;
-    GfxSecondaryDescriptor camera;
-    uint32_t draw_argument;
-} GfxInstanceDrawFrame;
-enum {
-    ID_NEGATIVE_X = offsetof(GfxInstanceDrawFrame, negative_x),
-    ID_NEGATIVE_Y = offsetof(GfxInstanceDrawFrame, negative_y),
-    ID_NEGATIVE_Z = offsetof(GfxInstanceDrawFrame, negative_z),
-    ID_TRANSLATION_Z = offsetof(GfxInstanceDrawFrame, translation_z),
-    ID_TRANSLATION_Y = offsetof(GfxInstanceDrawFrame, translation_y),
-    ID_TRANSLATION_X = offsetof(GfxInstanceDrawFrame, translation_x),
-    ID_ROTATION = offsetof(GfxInstanceDrawFrame, rotation),
-    ID_SURFACE = offsetof(GfxInstanceDrawFrame, surface),
-    ID_PROJECTION = offsetof(GfxInstanceDrawFrame, projection),
-    ID_RETURN_ADDRESS = offsetof(GfxInstanceDrawFrame, return_address),
-    ID_OBJECT = offsetof(GfxInstanceDrawFrame, object),
-    ID_CAMERA = offsetof(GfxInstanceDrawFrame, camera),
-    ID_DRAW_ARGUMENT = offsetof(GfxInstanceDrawFrame, draw_argument),
-    ID_LOCAL_SIZE = ID_RETURN_ADDRESS - sizeof(uint32_t),
-    ID_OBJECT_POSITION = ID_OBJECT + offsetof(GfxSecondaryRecord, descriptor),
-    ID_CAMERA_POSITION = ID_CAMERA,
-    ID_OBJECT_PHASES = ID_OBJECT_POSITION + offsetof(GfxSecondaryDescriptor, opaque24),
-    ID_CAMERA_PHASES = ID_CAMERA_POSITION + offsetof(GfxSecondaryDescriptor, opaque24),
-    ID_OBJECT_PRIMITIVE = ID_OBJECT_POSITION + offsetof(GfxSecondaryDescriptor, opaque36),
-    ID_CAMERA_PRIMITIVE = ID_CAMERA_POSITION + offsetof(GfxSecondaryDescriptor, opaque36),
-    ID_SURFACE_KIND = ID_SURFACE + offsetof(GfxPrimitiveDescriptorView, kind),
-    ID_MESH = ID_SURFACE + offsetof(GfxPrimitiveDescriptorView, parameters),
-    ID_LENS = ID_PROJECTION + offsetof(GfxPrimitiveDescriptorView, parameters)
-};
-typedef char GfxInstanceDrawLayout[(ID_LOCAL_SIZE == 180 && ID_ROTATION == 28 &&
-    ID_OBJECT_POSITION == 240 && ID_CAMERA_POSITION == 284 && ID_DRAW_ARGUMENT == 328) ? 1 : -1];
-/* @original Gfx_DrawResourceInstance (IGN_WIN.EXE @ 0x0045E880, original source unknown)
- * Retain the by-value records, x87 translation order and descriptor lifetimes.
- * See windows_draw_resource_instance.md for compiler trials and remaining extent difference. */
-__declspec(naked)
+/* @original Gfx_DrawResourceInstance (IGN_WIN.EXE @ 0x0045E880, original source unknown) */
 void Gfx_DrawResourceInstance(GfxSecondaryRecord object, GfxSecondaryDescriptor camera,
     uint32_t draw_argument)
 {
-    __asm {
-        mov eax, dword ptr [esp + ID_CAMERA_PHASES - ID_RETURN_ADDRESS]
-        sub esp, ID_LOCAL_SIZE
-        neg eax
-        mov dword ptr [esp + ID_NEGATIVE_X - 4], eax
-        push esi
-        mov eax, dword ptr [esp + ID_CAMERA_PHASES + 4]
-        neg eax
-        mov dword ptr [esp + ID_NEGATIVE_Y], eax
-        mov eax, dword ptr [esp + ID_CAMERA_PHASES + 8]
-        neg eax
-        mov dword ptr [esp + ID_NEGATIVE_Z], eax
-        push eax
-        mov ecx, dword ptr [esp + ID_NEGATIVE_Y + 4]
-        mov edx, dword ptr [esp + ID_NEGATIVE_X + 4]
-        lea eax, [esp + ID_ROTATION + 4]
-        push ecx
-        push edx
-        push eax
-        call Gfx_BuildResourceRotation
-        /* Rotate the position delta using the inverse camera angles. */
-        fld qword ptr [esp + ID_OBJECT_POSITION + 8 + 16]
-        fsub qword ptr [esp + ID_CAMERA_POSITION + 8 + 16]
-        fld qword ptr [esp + ID_OBJECT_POSITION + 16 + 16]
-        fsub qword ptr [esp + ID_CAMERA_POSITION + 16 + 16]
-        fld qword ptr [esp + ID_OBJECT_POSITION + 16]
-        fsub qword ptr [esp + ID_CAMERA_POSITION + 16]
-        fld dword ptr [esp + ID_ROTATION + 12 + 16]
-        fmul st, st(3)
-        add esp, 16
-        fld dword ptr [esp + ID_ROTATION + 24]
-        fmul st, st(3)
-        faddp st(1), st
-        fld dword ptr [esp + ID_ROTATION]
-        fmul st, st(2)
-        faddp st(1), st
-        fstp dword ptr [esp + ID_TRANSLATION_X]
-        fld dword ptr [esp + ID_ROTATION + 16]
-        fmul st, st(3)
-        fld dword ptr [esp + ID_ROTATION + 28]
-        fmul st, st(3)
-        faddp st(1), st
-        fld dword ptr [esp + ID_ROTATION + 4]
-        fmul st, st(2)
-        faddp st(1), st
-        fstp dword ptr [esp + ID_TRANSLATION_Y]
-        fxch st(2)
-        fmul dword ptr [esp + ID_ROTATION + 20]
-        fxch st(1)
-        fmul dword ptr [esp + ID_ROTATION + 32]
-        mov ecx, dword ptr [esp + ID_NEGATIVE_Z]
-        mov edx, dword ptr [esp + ID_NEGATIVE_Y]
-        push ecx
-        push edx
-        faddp st(1), st
-        fxch st(1)
-        fmul dword ptr [esp + ID_ROTATION + 8 + 8]
-        mov eax, dword ptr [esp + ID_NEGATIVE_X + 8]
-        mov ecx, dword ptr [esp + ID_OBJECT_PHASES + 8 + 8]
-        push eax
-        faddp st(1), st
-        fstp dword ptr [esp + ID_TRANSLATION_Z + 12]
-        push ecx
-        mov edx, dword ptr [esp + ID_OBJECT_PHASES + 4 + 16]
-        mov eax, dword ptr [esp + ID_OBJECT_PHASES + 16]
-        lea ecx, [esp + ID_ROTATION + 16]
-        push edx
-        push eax
-        push ecx
-        call Gfx_BuildCombinedResourceRotation
-        mov ecx, dword ptr [esp + ID_OBJECT_PRIMITIVE + 28]
-        lea edx, [esp + ID_SURFACE + 28]
-        add esp, 28
-        push ecx
-        push edx
-        call Gfx_CopyPrimitiveDescriptor
-        mov ecx, dword ptr [esp + ID_CAMERA_PRIMITIVE + 8]
-        lea edx, [esp + ID_PROJECTION + 8]
-        add esp, 8
-        push ecx
-        push edx
-        call Gfx_CopyPrimitiveDescriptor
-        add esp, 8
-        cmp dword ptr [esp + ID_SURFACE_KIND], 1
-        jne instance_cleanup
-        /* Use the same pre-projection cursor for queue submission. */
-        mov esi, dword ptr [g_resourceDrawNodeCursor]
-        mov eax, dword ptr [esp + ID_TRANSLATION_Z]
-        mov ecx, dword ptr [esp + ID_TRANSLATION_Y]
-        push eax
-        mov edx, dword ptr [esp + ID_TRANSLATION_X + 4]
-        push ecx
-        lea eax, [esp + ID_ROTATION + 8]
-        push edx
-        mov ecx, dword ptr [esp + ID_LENS + 12]
-        push esi
-        mov edx, dword ptr [esp + ID_MESH + 16]
-        push eax
-        push ecx
-        push edx
-        call Gfx_ProjectResourceVertices
-        mov ecx, dword ptr [esp + ID_DRAW_ARGUMENT + 28]
-        mov edx, dword ptr [esp + ID_LENS + 28]
-        mov eax, dword ptr [esp + ID_MESH + 28]
-        add esp, 28
-        push esi
-        push ecx
-        push edx
-        push eax
-        call Gfx_QueueProjectedResourceTriangles
-        add esp, 16
-    instance_cleanup:
-        lea eax, [esp + ID_SURFACE]
-        push eax
-        call Gfx_FreePrimitiveOwnedFields
-        lea eax, [esp + ID_PROJECTION + 4]
-        add esp, 4
-        push eax
-        call Gfx_FreePrimitiveOwnedFields
-        add esp, 4
-        pop esi
-        add esp, ID_LOCAL_SIZE
-        ret
-    }
-}
+    const double *position = (const double *)object.descriptor.opaque_prefix;
+    const double *eye = (const double *)camera.opaque_prefix;
+    const uint32_t *object_phase = object.descriptor.opaque24.words;
+    uint32_t inverse_x = 0u - camera.opaque24.words[0];
+    uint32_t inverse_y = 0u - camera.opaque24.words[1];
+    uint32_t inverse_z = 0u - camera.opaque24.words[2];
+    GfxResourceMatrix3f rotation;
+    GfxPrimitiveDescriptorView surface, projection;
+    double dx, dy, dz;
+    volatile float tx, ty, tz;
 
+    Gfx_BuildResourceRotation(&rotation, inverse_x, inverse_y, inverse_z);
+    dy = position[1] - eye[1];
+    dz = position[2] - eye[2];
+    dx = position[0] - eye[0];
+    tx = (float)((rotation.value[3] * dy + rotation.value[6] * dz) + rotation.value[0] * dx);
+    ty = (float)((rotation.value[4] * dy + rotation.value[7] * dz) + rotation.value[1] * dx);
+    tz = (float)((rotation.value[5] * dy + rotation.value[8] * dz) + rotation.value[2] * dx);
+
+    Gfx_BuildCombinedResourceRotation(&rotation, object_phase[0], object_phase[1],
+        object_phase[2], inverse_x, inverse_y, inverse_z);
+    Gfx_CopyPrimitiveDescriptor(&surface, (int32_t)object.descriptor.opaque36);
+    Gfx_CopyPrimitiveDescriptor(&projection, (int32_t)camera.opaque36);
+    if (surface.kind == 1) {
+        uint32_t *points = g_resourceDrawNodeCursor;
+
+        Gfx_ProjectResourceVertices(surface.parameters, projection.parameters,
+            &rotation, points, tx, ty, tz);
+        Gfx_QueueProjectedResourceTriangles(surface.parameters, (uint32_t)projection.parameters,
+            draw_argument, (GfxProjectedPoint *)points);
+    }
+    Gfx_FreePrimitiveOwnedFields(&surface);
+    Gfx_FreePrimitiveOwnedFields(&projection);
+}
 
 /* Binary32 unit and zero are adjacent in the original math3d numeric data. */
 extern const volatile float g_math3dUnitAndZero[2];

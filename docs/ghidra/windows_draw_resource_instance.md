@@ -31,3 +31,5 @@ uses the shorter ESP-relative encoding without an explicit zero displacement.
 Decoding after relocation yields the original operations and operands;
 the one-byte shift changes subsequent relative call displacements. The
 strict extent comparison remains different.
+
+The [reviewed C implementation](../ports/resource-instance.md) preserves the by-value cdecl call and compares the instance at its dependent call boundaries. The native scene fixture projects a supplied mesh before reaching a deliberately invalid later slot.
