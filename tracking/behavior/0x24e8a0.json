@@ -1,0 +1,59 @@
+{
+  "rva": 2418848,
+  "symbol": "Lisa_ClipRasterLeftEdgeToViewport",
+  "owner": "decomp/src/lisa3d.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "lisa-clipped-left-viewport-v1",
+  "scope": "Compare top/bottom paired unsigned DIV including zero/overflow faults, doubled wrapped differences and high signed products, right-bound continuation caches/saves/rereads, equality saturation, aliases, changed shared values, ordered accesses and complete caller/state pages. Native original parent pixels and a function-scoped top-Y mutation exercise the complete C caller closure.",
+  "assumptions": [
+    "Windows x86 cdecl",
+    "The original 96-byte edge state and existing header/continuation layouts retain their data values",
+    "All 84 native pixel planes are regenerated from authenticated original parents; every mode includes a one- and two-emission clipped path",
+    "The production packet-loop binding and frozen original pixel header are reused unchanged",
+    "The sole discovered original register call belongs to the complete C clipped-left builder; the C entry preserves standard nonvolatile registers",
+    "The restoring-division C loop preserves the original paired-word quotient/fault boundary",
+    "Authenticated pinned allmul and aullshr code executes in emulation; native links verify both provider members",
+    "Original endpoint/bound values can alias continuation storage, so caches and repeated reads are intentionally explicit"
+  ],
+  "exclusions": [
+    "Private cursor/frame/stack/code aliases, incidental scratch registers/condition flags, exception recovery and concurrency",
+    "Exhaustive geometry/assets, general UV/compositing and whole-game fidelity; native texture/lookup pixels are constant"
+  ],
+  "fixtures": {
+    "tests/lisa_clipped_left/run_viewport.py": "83126a99edc60e34068dc550074d196ebc456fd0c8c287fb927057e1a25e118d",
+    "tests/lisa_clipped_left/viewport.py": "cd5909c743d9e106d8d6ef3caa8b9fcec317e76959bb841395b396776e6d6466",
+    "tests/lisa_clipped_left/original_pixels.py": "c656bb2a4073554ad193d04a480603d20dba468db7f53bfa61933c4bf54548d2",
+    "tests/lisa_left_edges/expected_pixels.h": "d56c865c8965c3e55d02b4779968a7df233e26417dd7ad9cda84f7e83a481c47",
+    "tests/lisa_clipped_left/caller.c": "82bc2daa745ca1284b01e9e9531a941ab3e1e956381f336d66fb2908a89bc197",
+    "tests/lisa_clipped_left/native_callers.py": "aaa73813515f87dd08539974597f915c4ea45aa568fea2beac22e82a54655948",
+    "tests/lisa_left_clamp/native_binding.py": "cef6409005b64887867dec1ab672e6b662ece8f2c4e022da6ecb89d387e6cd4e",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82",
+    "tools/lisa_command_tables.py": "3a5591a1343d33b6a89f9cf0737dbe38f33d072ad4fae8b08d5824a1b44c36f2",
+    "tools/vendor_runtime.py": "746ce6e23d58a049150d14a811f75c2ea5fd51916817ee276c593271e7aca17b",
+    "tools/matching_core.py": "56bd7503aa01043143cef4193d8fdb48a2b4a35598776716fec28171c6c1d42c",
+    "tests/lisa_left_step/oracle.py": "a31fc059fcc6c3faf44c028abb3030f0444f17a5e0b81ff94c78c02600cfc749",
+    "tests/lisa_left_clamp/original_pixels.py": "9a6e395e6f4143b401e41193e8ceec26de5408b6ee2acf254fdf60c0001a05e8",
+    "tests/lisa_left_clamp/expected_pixels.h": "c94f9cd99080277b9aa7037a4e2875a571265fe0701d125ddb3c3a8de87292c3",
+    "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9",
+    "tools/matching_build.py": "d6ad9db64c388a16a6c8c011e40fe208d1dec37080c99e68694155ddb17172e9"
+  },
+  "review": {
+    "commit": "40eafb97fb0e777916545dc77d46cd0a105ce73b",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-lisa-clipped-left/reviewed",
+    "result": "build/lisa-clipped-left-viewport/85580257603243188d98ac5e764b2af1/result.json",
+    "result_sha256": "21ac34833a73cdb69924fc941627a8fab4029831c642827d1593f428ecc057a4",
+    "owner_sha256": "2a2c4d3cd449fd644170185af36d0a786fba8536163873f1c21fe366c6dd291d",
+    "link_report_sha256": "25ccb0703df269e6712b6a1ea5159ec3bbc0e98f77b9dfeaba0686d0d3477037",
+    "cases_sha256": "efc506fbcf7460ad2f2c6b85a834fc4840455f52260d49b1933e1dfd89c725ef",
+    "cases": 1442,
+    "mutation_detections": 310,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 161
+    }
+  }
+}

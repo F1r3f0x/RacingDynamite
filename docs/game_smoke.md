@@ -78,3 +78,24 @@ vehicles, multiplayer, later commits or general visual/audio fidelity. Function
 contracts and live progress remain available through `python tools/port_status.py`.
 
 The paired game children exited with code zero. Both outer launcher commands later returned 143; the cause remains unexplained. Separate display, Wine/display and original-menu exit probes returned zero. The game checkpoint result above is recorded separately from launcher teardown. [Private follow-up and revisit trigger](../build/race-drive-review/fafe6a2-launcher-followup.json)
+
+## Reviewed raw-left integration
+
+At `3144784`, paired authenticated-original and qualified-image runs completed
+one Coop single-player Championship on track 0, sampled all game checkpoints,
+recorded three completed laps and last-place results, returned to the menu and
+exited normally. Both driver and outer launcher exits were also zero. Finish,
+results and transition/menu-return images were inspected; nonzero PCM was
+recorded without a listening verdict. Grid captures caught the transition;
+there is no separate midrace image.
+[Private retained pair](../build/race-drive-v3/3144784-championship-pair.json) and
+[review, presentation difference and limits](../build/race-drive-v3/3144784-championship-review.json)
+
+The original finish root capture is 320×200; the qualified capture is 1024×768
+with game content in a 320×200 upper-left region. The same difference appears in
+the retained `fafe6a2` pair, before the subsequent left-edge promotions. Display
+mode/window/surface tracing is the revisit trigger; display equivalence remains
+open. These runs do not establish progression, multiplayer, later commits,
+timing, pixel or audio fidelity, or explain the older launcher-143 result.
+The failed v2 runner attempts are excluded: a copied relative reference path
+was absent, and v3 supplied and hashed the unchanged reference image.

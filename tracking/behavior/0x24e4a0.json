@@ -1,0 +1,54 @@
+{
+  "rva": 2417824,
+  "symbol": "Lisa_EmitClippedRasterLeftEdge",
+  "owner": "decomp/src/lisa3d.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "lisa-clipped-left-emitter-v1",
+  "scope": "Compare captured step/left bound, wrapped subtraction-sign clipping including overflow, fractional carry, all normalized cursor results, nonpositive/signed-minimum counts, random values, output aliases, changed shared state and first write faults. Native original parent pixels and a direct overflow-sign/signed-minimum case exercise the C builder closure; the emitted-value mutation fails pixels.",
+  "assumptions": [
+    "Windows x86 cdecl",
+    "The original 96-byte edge state and existing header/continuation layouts retain their data values",
+    "All 84 native pixel planes are regenerated from authenticated original parents; every mode includes a one- and two-emission clipped path",
+    "The production packet-loop binding and frozen original pixel header are reused unchanged",
+    "Both discovered register calls belong to the complete C clipped-left builder, with no incoming relocated entry/interior pointer found",
+    "A disjoint 28-byte cursor maps the original working-register outputs; callers consume memory and explicitly preserve live working registers",
+    "CMP/JS tests subtraction sign rather than signed less-than; DEC/JG continues only for a signed pre-decrement count above one"
+  ],
+  "exclusions": [
+    "Private cursor/frame/stack/code aliases, incidental scratch registers/condition flags, exception recovery and concurrency",
+    "Exhaustive geometry/assets, general UV/compositing and whole-game fidelity; native texture/lookup pixels are constant",
+    "Execution beyond 64 shared stores is compared only as a bounded prefix"
+  ],
+  "fixtures": {
+    "tests/lisa_clipped_left/run_emitter.py": "387be5ad319a14594b4a864fda183444c7314a1bf12d676873017676cdd7f94c",
+    "tests/lisa_clipped_left/emitter.py": "c41b761ce575c102379ba036367ef9171252cf8ed9b02273440615a7ca9d55b3",
+    "tests/lisa_clipped_left/original_pixels.py": "c656bb2a4073554ad193d04a480603d20dba468db7f53bfa61933c4bf54548d2",
+    "tests/lisa_left_edges/expected_pixels.h": "d56c865c8965c3e55d02b4779968a7df233e26417dd7ad9cda84f7e83a481c47",
+    "tests/lisa_clipped_left/caller.c": "82bc2daa745ca1284b01e9e9531a941ab3e1e956381f336d66fb2908a89bc197",
+    "tests/lisa_clipped_left/native_callers.py": "aaa73813515f87dd08539974597f915c4ea45aa568fea2beac22e82a54655948",
+    "tests/lisa_left_clamp/native_binding.py": "cef6409005b64887867dec1ab672e6b662ece8f2c4e022da6ecb89d387e6cd4e",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82",
+    "tools/lisa_command_tables.py": "3a5591a1343d33b6a89f9cf0737dbe38f33d072ad4fae8b08d5824a1b44c36f2",
+    "tools/vendor_runtime.py": "746ce6e23d58a049150d14a811f75c2ea5fd51916817ee276c593271e7aca17b",
+    "tools/matching_core.py": "56bd7503aa01043143cef4193d8fdb48a2b4a35598776716fec28171c6c1d42c"
+  },
+  "review": {
+    "commit": "40eafb97fb0e777916545dc77d46cd0a105ce73b",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-lisa-clipped-left/reviewed",
+    "result": "build/lisa-clipped-left-emitter/7f623a1be24b483b932a6db36d200fbe/result.json",
+    "result_sha256": "cf7a9e5fcab242639b6da518aa6f8bc9b8e40edd184653ba1bf6a5440dbe122a",
+    "owner_sha256": "2a2c4d3cd449fd644170185af36d0a786fba8536163873f1c21fe366c6dd291d",
+    "link_report_sha256": "25ccb0703df269e6712b6a1ea5159ec3bbc0e98f77b9dfeaba0686d0d3477037",
+    "cases_sha256": "45d9eb9f90a4e224010da029e7f7509c3c67295d763f00d2d3dda31eab94d027",
+    "cases": 2377,
+    "mutation_detections": 2375,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 161
+    }
+  }
+}

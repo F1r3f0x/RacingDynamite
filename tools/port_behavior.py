@@ -30,6 +30,36 @@ class Contract:
 
 # A review selects a known contract. Only the registry supplies executable paths.
 CONTRACTS = {
+    'lisa-clipped-left-emitter-v1': Contract(
+        0x24e4a0, '_Lisa_EmitClippedRasterLeftEdge', 'tests/lisa_clipped_left/run_emitter.py',
+        ('tests/lisa_clipped_left/emitter.py', 'tests/lisa_clipped_left/original_pixels.py',
+         'tests/lisa_left_edges/expected_pixels.h', 'tests/lisa_clipped_left/caller.c',
+         'tests/lisa_clipped_left/native_callers.py', 'tests/lisa_left_clamp/native_binding.py',
+         'tests/table_init/contract.py', 'tools/port_leaf_contract.py',
+         'tools/lisa_port_contract.py', 'tools/lisa_command_tables.py',
+         'tools/vendor_runtime.py', 'tools/matching_core.py'),
+        Path('build/lisa-clipped-left-emitter'), 161),
+    'lisa-clipped-left-viewport-v1': Contract(
+        0x24e8a0, '_Lisa_ClipRasterLeftEdgeToViewport', 'tests/lisa_clipped_left/run_viewport.py',
+        ('tests/lisa_clipped_left/viewport.py', 'tests/lisa_clipped_left/original_pixels.py',
+         'tests/lisa_left_edges/expected_pixels.h', 'tests/lisa_clipped_left/caller.c',
+         'tests/lisa_clipped_left/native_callers.py', 'tests/lisa_left_clamp/native_binding.py',
+         'tests/table_init/contract.py', 'tools/port_leaf_contract.py',
+         'tools/lisa_port_contract.py', 'tools/lisa_command_tables.py',
+         'tools/vendor_runtime.py', 'tools/matching_core.py',
+         'tests/lisa_left_step/oracle.py', 'tests/lisa_left_clamp/original_pixels.py',
+         'tests/lisa_left_clamp/expected_pixels.h', 'tools/build_directplay_imports.py',
+         'tools/matching_build.py'),
+        Path('build/lisa-clipped-left-viewport'), 161),
+    'lisa-clipped-left-builder-v1': Contract(
+        0x24e380, '_Lisa_BuildClippedRasterLeftEdges', 'tests/lisa_clipped_left/run_builder.py',
+        ('tests/lisa_clipped_left/builder.py', 'tests/lisa_clipped_left/original_pixels.py',
+         'tests/lisa_left_edges/expected_pixels.h', 'tests/lisa_clipped_left/caller.c',
+         'tests/lisa_clipped_left/native_callers.py', 'tests/lisa_left_clamp/native_binding.py',
+         'tests/table_init/contract.py', 'tools/port_leaf_contract.py',
+         'tools/lisa_port_contract.py', 'tools/lisa_command_tables.py',
+         'tools/vendor_runtime.py', 'tools/matching_core.py'),
+        Path('build/lisa-clipped-left-builder'), 161),
     'lisa-left-emitter-v1': Contract(
         0x24e470, '_Lisa_EmitRasterLeftEdge', 'tests/lisa_left_edges/run_emitter.py',
         ('tests/lisa_left_edges/emitter.py', 'tests/lisa_left_edges/original_pixels.py',
