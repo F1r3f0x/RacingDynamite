@@ -1,0 +1,42 @@
+{
+  "rva": 389168,
+  "symbol": "Gfx_QueueProjectedResourceTriangles",
+  "owner": "decomp/src/graphics_resources.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "gfx-resource-triangles-v1",
+  "scope": "Compare signed culling, depth bucket selection, material copies and release, live packet and link publication, six CRT UV conversions and partial faults. The native instance fixture checks the accepted triangle.",
+  "assumptions": [
+    "Windows x86 cdecl",
+    "The original CRT helper runs in the differential with controlled resource descriptor calls; the native instance fixture uses the real binders and one three-vertex mesh"
+  ],
+  "exclusions": [
+    "Arbitrary corrupt private frames and unmasked x87 exceptions",
+    "The native scene stops at a supplied later bad slot before the flush"
+  ],
+  "fixtures": {
+    "tests/resource_queue/run_triangles.py": "db4c75e161ba6c31f81ab453cc2294cb943953ba6179f758c73911a7f8d8c780",
+    "tests/resource_queue/triangles.py": "6ffcf74c8f5ae61a573564005f46c8bfab2080b70abe6b4c77f947c7176d964f",
+    "tests/resource_queue/caller.c": "ece041b4243a57b43b681254f7b2a7802bfc0673103f78595d597fb5a5b56028",
+    "tests/font_scan/contract.py": "cbf095437b152f8ff33f0a735545b43c35afc7266c56aa34692858ef423128f4",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
+  },
+  "review": {
+    "commit": "e9470b34ff5d1b7eb6efb7bbe7c0b229e467f629",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-resource-triangle-queue/reviewed",
+    "result": "build/gfx-resource-triangles-contract/6e6ff0aa5c9046d09b340ae743636f7a/result.json",
+    "result_sha256": "c927edddb39e3f8bbc80e8422db5d7bb16b91f045c77c500216c18069b7bafae",
+    "owner_sha256": "c57332d6e8849aac0875cca65a03ab135269b06ca004b6774929b9d4cbc53593",
+    "link_report_sha256": "238ee42f02af125e0d0bf4c2f7d394750cf7f59ae66e3d296c9f68a7d735de43",
+    "cases_sha256": "dc8f957709d8aab9afa8d247731f4401d56905edda2e33ffdecd802862af128e",
+    "cases": 128,
+    "mutation_detections": 110,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 91
+    }
+  }
+}

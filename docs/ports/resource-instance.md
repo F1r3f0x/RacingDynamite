@@ -45,3 +45,5 @@ terminal invalid slot is supplied by the fixture after a single valid instance.
 Unmasked x87 traps, private frame aliases and full scene rendering remain
 outside this review.
 [Reviewed behavior record](../../tracking/behavior/0x5eea0.json)
+
+The [triangle submission fixture](resource-triangle-queue.md) extends the supplied scenario to three projected points and one queued face.

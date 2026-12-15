@@ -2653,9 +2653,6 @@ typedef char GfxResourceProjectionTypes[(sizeof(GfxResourceVector3f)==12 &&
     offsetof(GfxResourceVector3d,y)==8 &&
     offsetof(GfxResourceVector3d,z)==16) ? 1 : -1];
 
-/* The remaining triangle queue body calls the pinned CRT x87 conversion. */
-extern __int64 __cdecl _ftol(void);
-
 /* @original Gfx_ProjectResourceVertices (IGN_WIN.EXE @ 0x0045EEA0, original source unknown) */
 void Gfx_ProjectResourceVertices(const GfxPrimitiveKind1Parameters *vertices,
     const GfxPrimitiveKind2Parameters *projection,
@@ -3543,522 +3540,263 @@ void Gfx_TransformMeshSecondaryResources(GfxMeshSecondaryLists *lists,
 }
 
 /* The fourteen binary32 slots are reused between the three matrix rows. */
-typedef struct GfxCombinedRotationFrame {
-    float scratch, cos_bx, sin_bx, cos_by, row_product, sin_az;
-    float cos_bz, sin_bz, sin_by, a11, b20, b10, b21, b11;
-    void *return_address;
-    GfxResourceMatrix3f *output;
-    uint32_t ax, ay, az, bx, by, bz;
-} GfxCombinedRotationFrame;
-enum {
-    CR_SCRATCH = offsetof(GfxCombinedRotationFrame, scratch),
-    CR_COS_BX = offsetof(GfxCombinedRotationFrame, cos_bx),
-    CR_SIN_BX = offsetof(GfxCombinedRotationFrame, sin_bx),
-    CR_COS_BY = offsetof(GfxCombinedRotationFrame, cos_by),
-    CR_ROW_PRODUCT = offsetof(GfxCombinedRotationFrame, row_product),
-    CR_SIN_AZ = offsetof(GfxCombinedRotationFrame, sin_az),
-    CR_COS_BZ = offsetof(GfxCombinedRotationFrame, cos_bz),
-    CR_SIN_BZ = offsetof(GfxCombinedRotationFrame, sin_bz),
-    CR_SIN_BY = offsetof(GfxCombinedRotationFrame, sin_by),
-    CR_A11 = offsetof(GfxCombinedRotationFrame, a11),
-    CR_B20 = offsetof(GfxCombinedRotationFrame, b20),
-    CR_B10 = offsetof(GfxCombinedRotationFrame, b10),
-    CR_B21 = offsetof(GfxCombinedRotationFrame, b21),
-    CR_B11 = offsetof(GfxCombinedRotationFrame, b11),
-    CR_LOCALS = offsetof(GfxCombinedRotationFrame, return_address),
-    CR_OUTPUT = offsetof(GfxCombinedRotationFrame, output),
-    CR_AX = offsetof(GfxCombinedRotationFrame, ax),
-    CR_AY = offsetof(GfxCombinedRotationFrame, ay),
-    CR_AZ = offsetof(GfxCombinedRotationFrame, az),
-    CR_BX = offsetof(GfxCombinedRotationFrame, bx),
-    CR_BY = offsetof(GfxCombinedRotationFrame, by),
-    CR_BZ = offsetof(GfxCombinedRotationFrame, bz),
-    CR_ENTRY_AX = CR_AX - CR_LOCALS
-};
-typedef char GfxCombinedRotationLayoutCheck[(CR_LOCALS == 56 && CR_ENTRY_AX == 8 &&
-    CR_OUTPUT == 60 && CR_BZ == 84 && sizeof(GfxCombinedRotationFrame) == 88) ? 1 : -1];
+static __inline double Gfx_SampleResourceRotation(uint32_t phase)
+{
+    const volatile int32_t *sample = (const volatile int32_t *)(
+        (uintptr_t)g_nativeSineTable + ((phase & 0xfff3ffffu) >> 18));
+    double value = *sample;
+    return value * g_resourceRotationScale;
+}
 
-#define CR_PHASE_INDICES() \
-    __asm lea eax, [ecx + 40000000h] \
-    __asm and ecx, 0fff3ffffh \
-    __asm shr ecx, 18 \
-    __asm and eax, 0fff3ffffh \
-    __asm shr eax, 18
-
-#define CR_LOAD_COS() \
-    __asm fild dword ptr [g_nativeSineTable + eax] \
-    __asm fmul qword ptr [g_resourceRotationScale]
-
-#define CR_LOAD_SIN(next_phase) \
-    __asm fild dword ptr [g_nativeSineTable + ecx] \
-    __asm mov ecx, [esp + next_phase] \
-    __asm fmul qword ptr [g_resourceRotationScale]
-
-/* @original Gfx_BuildCombinedResourceRotation (IGN_WIN.EXE @ 0x0045EB40, original source unknown)
- * x87 stack lifetimes, rounded spills and ordered matrix stores are documented
- * in windows_resource_combined_rotation.md. */
-__declspec(naked)
+/* @original Gfx_BuildCombinedResourceRotation (IGN_WIN.EXE @ 0x0045EB40, original source unknown) */
 void Gfx_BuildCombinedResourceRotation(GfxResourceMatrix3f *output,
     uint32_t ax, uint32_t ay, uint32_t az, uint32_t bx, uint32_t by, uint32_t bz)
 {
-    __asm mov ecx, [esp + CR_ENTRY_AX]
-    __asm sub esp, CR_LOCALS
-    CR_PHASE_INDICES()
-    CR_LOAD_COS()
-    CR_LOAD_SIN(CR_AY)
-    CR_PHASE_INDICES()
-    CR_LOAD_COS()
-    CR_LOAD_SIN(CR_AZ)
-    CR_PHASE_INDICES()
-    CR_LOAD_COS()
-    CR_LOAD_SIN(CR_BX)
-    /* Keep the first five samples live across the second set of angles. */
-    CR_PHASE_INDICES()
-    __asm fstp dword ptr [esp + CR_SIN_AZ]
-    CR_LOAD_COS()
-    __asm fstp dword ptr [esp + CR_COS_BX]
-    CR_LOAD_SIN(CR_BY)
-    CR_PHASE_INDICES()
-    __asm fstp dword ptr [esp + CR_SIN_BX]
-    CR_LOAD_COS()
-    __asm fstp dword ptr [esp + CR_COS_BY]
-    CR_LOAD_SIN(CR_BZ)
-    CR_PHASE_INDICES()
-    __asm fstp dword ptr [esp + CR_SIN_BY]
-    CR_LOAD_COS()
-    __asm fstp dword ptr [esp + CR_COS_BZ]
-    __asm {
-        fild dword ptr [g_nativeSineTable + ecx]
-        fmul qword ptr [g_resourceRotationScale]
-        /* First row. Store rounded sin(bz) but use ST(0) for the first product. */
-        fst dword ptr [esp + CR_SIN_BZ]
-        fmul dword ptr [esp + CR_SIN_BY]
-        fmul dword ptr [esp + CR_COS_BX]
-        fld dword ptr [esp + CR_COS_BZ]
-        fmul dword ptr [esp + CR_SIN_BX]
-        faddp st(1), st
-        fstp dword ptr [esp + CR_B10]
-        fld dword ptr [esp + CR_COS_BZ]
-        fmul dword ptr [esp + CR_SIN_BY]
-        fstp dword ptr [esp + CR_SCRATCH]
-        fld dword ptr [esp + CR_SIN_BX]
-        fmul dword ptr [esp + CR_SIN_BZ]
-        fld dword ptr [esp + CR_COS_BX]
-        fmul dword ptr [esp + CR_SCRATCH]
-        fsubp st(1), st
-        fstp dword ptr [esp + CR_B20]
-        fld dword ptr [esp + CR_COS_BY]
-        fmul dword ptr [esp + CR_COS_BX]
-        fmul st, st(5)
-        fld dword ptr [esp + CR_B10]
-        fmul st, st(5)
-        mov eax, dword ptr [esp + CR_OUTPUT]
-        fsubp st(1), st
-        fmul st, st(3)
-        fld dword ptr [esp + CR_B20]
-        fmul st, st(3)
-        faddp st(1), st
-        fstp dword ptr [eax]
-        fld dword ptr [esp + CR_SIN_BX]
-        fmul dword ptr [esp + CR_SCRATCH]
-        fld dword ptr [esp + CR_COS_BX]
-        fmul dword ptr [esp + CR_SIN_BZ]
-        faddp st(1), st
-        fstp dword ptr [esp + CR_B21]
-        fld dword ptr [esp + CR_SIN_BY]
-        fmul dword ptr [esp + CR_SIN_BX]
-        fmul dword ptr [esp + CR_SIN_BZ]
-        fld dword ptr [esp + CR_COS_BZ]
-        fmul dword ptr [esp + CR_COS_BX]
-        fsubrp st(1), st
-        fstp dword ptr [esp + CR_B11]
-        fld dword ptr [esp + CR_COS_BY]
-        fmul dword ptr [esp + CR_SIN_BX]
-        fmul st, st(5)
-        fld dword ptr [esp + CR_B11]
-        fmul st, st(5)
-        faddp st(1), st
-        fmul st, st(3)
-        fld dword ptr [esp + CR_B21]
-        fmul st, st(3)
-        fsubrp st(1), st
-        fstp dword ptr [eax + 4]
-        fld st(2)
-        fmul st, st(4)
-        fmul dword ptr [esp + CR_SIN_BZ]
-        fld dword ptr [esp + CR_COS_BZ]
-        fmul st, st(3)
-        faddp st(1), st
-        fmul dword ptr [esp + CR_COS_BY]
-        fld dword ptr [esp + CR_SIN_BY]
-        fmul st, st(4)
-        fmul st, st(6)
-        faddp st(1), st
-        fstp dword ptr [eax + 8]
+    volatile GfxResourceMatrix3f *matrix = output;
+    /* The first five scaled integer samples fit exactly in binary64. */
+    volatile double cos_ax = Gfx_SampleResourceRotation(ax + 0x40000000u);
+    volatile double sin_ax = Gfx_SampleResourceRotation(ax);
+    volatile double cos_ay = Gfx_SampleResourceRotation(ay + 0x40000000u);
+    volatile double sin_ay = Gfx_SampleResourceRotation(ay);
+    volatile double cos_az = Gfx_SampleResourceRotation(az + 0x40000000u);
+    volatile float sin_az = (float)Gfx_SampleResourceRotation(az);
+    volatile float cos_bx = (float)Gfx_SampleResourceRotation(bx + 0x40000000u);
+    volatile float sin_bx = (float)Gfx_SampleResourceRotation(bx);
+    volatile float cos_by = (float)Gfx_SampleResourceRotation(by + 0x40000000u);
+    volatile float sin_by = (float)Gfx_SampleResourceRotation(by);
+    volatile float cos_bz = (float)Gfx_SampleResourceRotation(bz + 0x40000000u);
+    double sin_bz_wide = Gfx_SampleResourceRotation(bz);
+    volatile float sin_bz = (float)sin_bz_wide;
+    volatile float b10, b11, b20, b21, bz_cos_by_sin;
+    volatile float az_sin_ay_sin, a11, a12, a12_cos_by;
+    volatile float az_cos_ay_sin, a21, a22_cos_by;
+    double a12_wide, a22;
+    double value, term;
 
-        /* Second row. The scratch slot successively holds sin(az)*sin(ay) and A12. */
-        fld dword ptr [esp + CR_SIN_AZ]
-        fmul st, st(2)
-        fstp dword ptr [esp + CR_SCRATCH]
-        fld st(0)
-        fmul st, st(5)
-        fld dword ptr [esp + CR_SCRATCH]
-        fmul st, st(5)
-        fsubp st(1), st
-        fstp dword ptr [esp + CR_A11]
-        fld st(0)
-        fmul st, st(4)
-        fld dword ptr [esp + CR_SCRATCH]
-        fmul st, st(6)
-        faddp st(1), st
-        fst dword ptr [esp + CR_SCRATCH]
-        fmul dword ptr [esp + CR_COS_BY]
-        fstp dword ptr [esp + CR_ROW_PRODUCT]
-        fld dword ptr [esp + CR_SIN_AZ]
-        fmul st, st(3)
-        fmul dword ptr [esp + CR_B20]
-        fld dword ptr [esp + CR_COS_BX]
-        fmul dword ptr [esp + CR_ROW_PRODUCT]
-        fsubrp st(1), st
-        fld dword ptr [esp + CR_A11]
-        fmul dword ptr [esp + CR_B10]
-        faddp st(1), st
-        fstp dword ptr [eax + 12]
-        fld dword ptr [esp + CR_SIN_AZ]
-        fmul st, st(3)
-        fmul dword ptr [esp + CR_B21]
-        fld dword ptr [esp + CR_A11]
-        fmul dword ptr [esp + CR_B11]
-        fsubrp st(1), st
-        fld dword ptr [esp + CR_SIN_BX]
-        fmul dword ptr [esp + CR_ROW_PRODUCT]
-        fsubp st(1), st
-        fstp dword ptr [eax + 16]
-        fld dword ptr [esp + CR_COS_BZ]
-        fmul dword ptr [esp + CR_SIN_AZ]
-        fmul st, st(3)
-        fld dword ptr [esp + CR_A11]
-        fmul dword ptr [esp + CR_SIN_BZ]
-        faddp st(1), st
-        fmul dword ptr [esp + CR_COS_BY]
-        fld dword ptr [esp + CR_SIN_BY]
-        fmul dword ptr [esp + CR_SCRATCH]
-        fsubrp st(1), st
-        fstp dword ptr [eax + 20]
+    /* Row 0 uses the wide sin(bz) for its first product. */
+    value = sin_bz_wide * sin_by;
+    value *= cos_bx;
+    term = (double)cos_bz * sin_bx;
+    b10 = (float)(value + term);
+    bz_cos_by_sin = (float)((double)cos_bz * sin_by);
+    value = (double)sin_bx * sin_bz;
+    term = (double)cos_bx * bz_cos_by_sin;
+    b20 = (float)(value - term);
 
-        /* Third row. Retain the unrounded A22 until the final column. */
-        fld st(0)
-        fmul st, st(2)
-        fstp dword ptr [esp + CR_SCRATCH]
-        fld dword ptr [esp + CR_SIN_AZ]
-        fmul st, st(5)
-        fld dword ptr [esp + CR_SCRATCH]
-        fmul st, st(5)
-        faddp st(1), st
-        fstp dword ptr [esp + CR_ROW_PRODUCT]
-        fxch st(3)
-        fmul dword ptr [esp + CR_SIN_AZ]
-        fld dword ptr [esp + CR_SCRATCH]
-        fmul st, st(5)
-        fsubp st(1), st
-        fld dword ptr [esp + CR_COS_BY]
-        fmul st, st(1)
-        fstp dword ptr [esp + CR_SCRATCH]
-        fld st(3)
-        fmul st, st(3)
-        fmul dword ptr [esp + CR_B20]
-        fld dword ptr [esp + CR_COS_BX]
-        fmul dword ptr [esp + CR_SCRATCH]
-        faddp st(1), st
-        fld dword ptr [esp + CR_ROW_PRODUCT]
-        fmul dword ptr [esp + CR_B10]
-        faddp st(1), st
-        fstp dword ptr [eax + 24]
-        fld st(3)
-        fmul st, st(3)
-        fmul dword ptr [esp + CR_B21]
-        fld dword ptr [esp + CR_SIN_BX]
-        fmul dword ptr [esp + CR_SCRATCH]
-        fsubp st(1), st
-        fld dword ptr [esp + CR_ROW_PRODUCT]
-        fmul dword ptr [esp + CR_B11]
-        faddp st(1), st
-        fstp dword ptr [eax + 28]
-        fxch st(3)
-        fmul dword ptr [esp + CR_COS_BZ]
-        fmul st, st(2)
-        fld dword ptr [esp + CR_ROW_PRODUCT]
-        fmul dword ptr [esp + CR_SIN_BZ]
-        fsubp st(1), st
-        fmul dword ptr [esp + CR_COS_BY]
-        fld dword ptr [esp + CR_SIN_BY]
-        fmul st, st(4)
-        faddp st(1), st
-        fstp dword ptr [eax + 32]
-        fstp st(0)
-        fstp st(0)
-        fstp st(0)
-        fstp st(0)
-        add esp, CR_LOCALS
-        ret
-    }
+    value = (double)cos_by * cos_bx;
+    value *= cos_ax;
+    term = b10 * sin_ax;
+    value -= term;
+    value *= cos_ay;
+    term = b20 * sin_ay;
+    matrix->value[0] = (float)(value + term);
+
+    value = (double)sin_bx * bz_cos_by_sin;
+    term = (double)cos_bx * sin_bz;
+    b21 = (float)(value + term);
+    value = (double)sin_by * sin_bx;
+    value *= sin_bz;
+    term = (double)cos_bz * cos_bx;
+    b11 = (float)(term - value);
+
+    value = (double)cos_by * sin_bx;
+    value *= cos_ax;
+    term = b11 * sin_ax;
+    value += term;
+    value *= cos_ay;
+    term = b21 * sin_ay;
+    matrix->value[1] = (float)(term - value);
+
+    value = cos_ay * sin_ax;
+    value *= sin_bz;
+    term = cos_bz * sin_ay;
+    value += term;
+    value *= cos_by;
+    term = sin_by * cos_ay;
+    term *= cos_ax;
+    matrix->value[2] = (float)(value + term);
+
+    /* Row 1 uses A12 both before and after its binary32 store. */
+    az_sin_ay_sin = (float)(sin_az * sin_ay);
+    value = cos_az * cos_ax;
+    term = az_sin_ay_sin * sin_ax;
+    a11 = (float)(value - term);
+    value = cos_az * sin_ax;
+    term = az_sin_ay_sin * cos_ax;
+    a12_wide = value + term;
+    a12 = (float)a12_wide;
+    a12_cos_by = (float)(a12_wide * cos_by);
+
+    value = sin_az * cos_ay;
+    value *= b20;
+    term = (double)cos_bx * a12_cos_by;
+    value = term - value;
+    term = (double)a11 * b10;
+    matrix->value[3] = (float)(value + term);
+
+    value = sin_az * cos_ay;
+    value *= b21;
+    term = (double)a11 * b11;
+    value = term - value;
+    term = (double)sin_bx * a12_cos_by;
+    matrix->value[4] = (float)(value - term);
+
+    value = (double)cos_bz * sin_az;
+    value *= cos_ay;
+    term = (double)a11 * sin_bz;
+    value += term;
+    value *= cos_by;
+    term = (double)sin_by * a12;
+    matrix->value[5] = (float)(term - value);
+
+    /* Row 2 carries A22 wide into its last column. */
+    az_cos_ay_sin = (float)(cos_az * sin_ay);
+    value = sin_az * cos_ax;
+    term = az_cos_ay_sin * sin_ax;
+    a21 = (float)(value + term);
+    value = sin_ax * sin_az;
+    term = az_cos_ay_sin * cos_ax;
+    a22 = value - term;
+    a22_cos_by = (float)(cos_by * a22);
+
+    value = cos_az * cos_ay;
+    value *= b20;
+    term = (double)cos_bx * a22_cos_by;
+    value += term;
+    term = (double)a21 * b10;
+    matrix->value[6] = (float)(value + term);
+
+    value = cos_az * cos_ay;
+    value *= b21;
+    term = (double)sin_bx * a22_cos_by;
+    value -= term;
+    term = (double)a21 * b11;
+    matrix->value[7] = (float)(value + term);
+
+    value = cos_az * cos_bz;
+    value *= cos_ay;
+    term = (double)a21 * sin_bz;
+    value -= term;
+    value *= cos_by;
+    term = sin_by * a22;
+    matrix->value[8] = (float)(value + term);
 }
-#undef CR_LOAD_SIN
-#undef CR_LOAD_COS
-#undef CR_PHASE_INDICES
+
 
 
 typedef struct GfxProjectedPoint { int32_t x, y, z; } GfxProjectedPoint;
-typedef struct GfxTriangleQueueFrame {
-    uint32_t ebp, edi, esi, ebx;
-    uint32_t scratch, first, second, face_offset, point_b, id_offset;
-    int32_t remaining;
-    GfxSpriteDescriptor sprite;
-    GfxNamedPrimitiveDescriptor material;
-    uint8_t padding[3];
-    void *return_address;
-    GfxPrimitiveKind1Parameters *mesh;
-    uint32_t unused_args[2];
-    GfxProjectedPoint *points;
-} GfxTriangleQueueFrame;
-enum {
-    TQ_SCRATCH = offsetof(GfxTriangleQueueFrame, scratch),
-    TQ_FIRST = offsetof(GfxTriangleQueueFrame, first),
-    TQ_SECOND = offsetof(GfxTriangleQueueFrame, second),
-    TQ_FACE_OFFSET = offsetof(GfxTriangleQueueFrame, face_offset),
-    TQ_POINT_B = offsetof(GfxTriangleQueueFrame, point_b),
-    TQ_ID_OFFSET = offsetof(GfxTriangleQueueFrame, id_offset),
-    TQ_REMAINING = offsetof(GfxTriangleQueueFrame, remaining),
-    TQ_SPRITE = offsetof(GfxTriangleQueueFrame, sprite),
-    TQ_MATERIAL = offsetof(GfxTriangleQueueFrame, material),
-    TQ_RETURN_ADDRESS = offsetof(GfxTriangleQueueFrame, return_address),
-    TQ_MESH = offsetof(GfxTriangleQueueFrame, mesh),
-    TQ_POINTS = offsetof(GfxTriangleQueueFrame, points),
-    TQ_FACE_COUNT = offsetof(GfxPrimitiveKind1Parameters, count12),
-    TQ_FACES = offsetof(GfxPrimitiveKind1Parameters, storage16),
-    TQ_UVS = offsetof(GfxPrimitiveKind1Parameters, storage20),
-    TQ_MATERIAL_IDS = offsetof(GfxPrimitiveKind1Parameters, storage28),
-    TQ_LOCAL_SIZE = TQ_RETURN_ADDRESS - 16,
-    TQ_PARAMS = TQ_MATERIAL + offsetof(GfxNamedPrimitiveDefault, parameters),
-    TQ_WIDTH = TQ_SPRITE + sizeof(uint32_t),
-    TQ_HEIGHT = TQ_WIDTH + sizeof(uint32_t),
-    TQ_COLOR = TQ_SPRITE + 4 * sizeof(uint32_t),
-    TQ_LINKS = 17 * sizeof(GfxResourceDrawLink *)
-};
-typedef char GfxTriangleQueueLayoutCheck[(sizeof(GfxProjectedPoint) == 12 && TQ_LOCAL_SIZE == 172 && TQ_PARAMS == 141 &&
-    TQ_POINTS == 204 && TQ_LINKS == 68 && sizeof(GfxTriangleQueueFrame) == 208) ? 1 : -1];
 extern const volatile float g_resourceUvScale;
 
-#define TQ_TEXTURE_COORD(uv_offset, dimension, color_part, dst_offset) \
-    __asm mov edx, [esi + TQ_UVS] \
-    __asm fld dword ptr [edx + ebx + uv_offset] \
-    __asm fimul dword ptr [esp + dimension] \
-    __asm fmul dword ptr [g_resourceUvScale] \
-    __asm call _ftol \
-    __asm add eax, [esp + color_part] \
-    __asm mov ecx, [g_resourceDrawVertexCursor] \
-    __asm mov [ecx + dst_offset], eax
+static __inline const volatile GfxProjectedPoint *Gfx_QueuedPoint(
+    const GfxProjectedPoint *points, uint32_t index)
+{
+    return (const volatile GfxProjectedPoint *)((uintptr_t)points + index * sizeof(*points));
+}
 
-/* @original Gfx_QueueProjectedResourceTriangles (IGN_WIN.EXE @ 0x0045F030, original source unknown)
- * See windows_resource_triangle_queue.md for the queue aliases, signed culling
- * rules and x87 texture conversion order. */
-__declspec(naked)
+/* @original Gfx_QueueProjectedResourceTriangles (IGN_WIN.EXE @ 0x0045F030, original source unknown) */
 void Gfx_QueueProjectedResourceTriangles(GfxPrimitiveKind1Parameters *mesh,
     uint32_t unused_projection, uint32_t unused_argument, GfxProjectedPoint *points)
 {
-    __asm {
-        sub esp, TQ_LOCAL_SIZE
-        push ebx
-        push esi
-        mov esi, dword ptr [esp + TQ_MESH - 8]
-        push edi
-        push ebp
-        xor edi, edi
-        mov eax, dword ptr [esi + TQ_FACE_COUNT]
-        test eax, eax
-        jle queue_done
-        xor ebx, ebx
-        mov dword ptr [esp + TQ_ID_OFFSET], edi
-        mov dword ptr [esp + TQ_FACE_OFFSET], edi
-        mov dword ptr [esp + TQ_REMAINING], eax
-        mov edi, dword ptr [esp + TQ_POINTS]
-    queue_face:
-        /* Compare the two wrapped cross products after shifting screen X/Y. */
-        mov edx, dword ptr [esi + TQ_FACES]
-        add edx, dword ptr [esp + TQ_FACE_OFFSET]
-        mov eax, dword ptr [edx+4]
-        lea ebp, [eax+eax*2]
-        mov eax, dword ptr [edx+8]
-        lea ecx, [edi+ebp*4]
-        lea ebp, [eax+eax*2]
-        mov dword ptr [esp + TQ_FIRST], ecx
-        mov eax, dword ptr [edi+ebp*4+4]
-        sar eax, 3
-        lea ecx, [edi+ebp*4]
-        mov ebp, dword ptr [esp + TQ_FIRST]
-        mov dword ptr [esp + TQ_POINT_B], ecx
-        mov ecx, dword ptr [edx+12]
-        mov dword ptr [esp + TQ_SCRATCH], eax
-        lea edx, [ecx+ecx*2]
-        mov ecx, dword ptr [esp + TQ_POINT_B]
-        lea eax, [edi+edx*4]
-        mov ecx, dword ptr [ecx]
-        sar ecx, 3
-        mov edx, dword ptr [ebp+4]
-        sar edx, 3
-        mov ebp, dword ptr [eax+4]
-        sar ebp, 3
-        sub edx, dword ptr [esp + TQ_SCRATCH]
-        sub ebp, dword ptr [esp + TQ_SCRATCH]
-        mov dword ptr [esp + TQ_SECOND], ecx
-        mov ecx, dword ptr [eax]
-        sar ecx, 3
-        sub ecx, dword ptr [esp + TQ_SECOND]
-        imul edx, ecx
-        mov ecx, dword ptr [esp + TQ_FIRST]
-        mov ecx, dword ptr [ecx]
-        mov dword ptr [esp + TQ_SCRATCH], ecx
-        mov ecx, dword ptr [esp + TQ_SECOND]
-        sar dword ptr [esp + TQ_SCRATCH], 3
-        sub dword ptr [esp + TQ_SCRATCH], ecx
-        imul ebp, dword ptr [esp + TQ_SCRATCH]
-        cmp edx, ebp
-        jg queue_next_face
-        mov ecx, dword ptr [esp + TQ_FIRST]
-        cmp dword ptr [ecx+8], 0
-        jle queue_next_face
-        mov ecx, dword ptr [esp + TQ_POINT_B]
-        cmp dword ptr [ecx+8], 0
-        jle queue_next_face
-        cmp dword ptr [eax+8], 0
-        jle queue_next_face
-        mov ecx, dword ptr [esi + TQ_MATERIAL_IDS]
-        test ecx, ecx
-        je queue_next_face
-        mov eax, dword ptr [esp + TQ_ID_OFFSET]
-        lea edx, [esp + TQ_MATERIAL]
-        mov ecx, dword ptr [eax+ecx*1]
-        push ecx
-        push edx
-        call Gfx_CopyNamedPrimitiveDescriptor
-        add esp, 8
-        cmp dword ptr [esp + TQ_PARAMS], 0
-        je queue_free_material
-        mov eax, dword ptr [esp + TQ_PARAMS]
-        cmp dword ptr [eax+4], 1
-        jne queue_free_material
-        mov edx, dword ptr [g_resourceDrawCount]
-        mov ebp, dword ptr [esi + TQ_FACES]
-        shl edx, 2
-        mov ecx, dword ptr [esp + TQ_FACE_OFFSET]
-        mov eax, dword ptr [ebp+ecx*1+4]
-        lea ebp, [eax+eax*2]
-        lea ecx, [edi+ebp*4]
-        mov ebp, dword ptr [esp + TQ_FACE_OFFSET]
-        mov dword ptr [g_resourceDrawPacketWords+edx], ecx
-        mov eax, dword ptr [esi + TQ_FACES]
-        mov ecx, dword ptr [eax+ebp*1+8]
-        lea eax, [ecx+ecx*2]
-        mov ecx, dword ptr [esp + TQ_FACE_OFFSET]
-        lea ebp, [edi+eax*4]
-        mov dword ptr [g_resourceDrawPacketWords+4+edx], ebp
-        mov eax, dword ptr [esi + TQ_FACES]
-        mov ebp, dword ptr [eax+ecx*1+12]
-        lea eax, [ebp+ebp*2+0]
-        mov ebp, dword ptr [esp + TQ_FACE_OFFSET]
-        lea ecx, [edi+eax*4]
-        mov dword ptr [g_resourceDrawPacketWords+8+edx], ecx
-        mov eax, dword ptr [esi + TQ_FACES]
-        add eax, ebp
-        mov dword ptr [esp + TQ_SCRATCH], eax
-        mov ecx, dword ptr [eax+8]
-        lea ebp, [ecx+ecx*2]
-        mov ecx, dword ptr [edi+ebp*4+8]
-        mov ebp, dword ptr [eax+4]
-        lea eax, [ebp+ebp*2+0]
-        mov ebp, dword ptr [esp + TQ_SCRATCH]
-        add ecx, dword ptr [edi+eax*4+8]
-        mov eax, dword ptr [ebp+12]
-        lea ebp, [eax+eax*2]
-        add ecx, dword ptr [edi+ebp*4+8]
-        sar ecx, 7
-        test ecx, 0fffffe00h
-        je queue_bucket
-        test ecx, ecx
-        mov ecx, 0
-        jl queue_bucket
-        mov ecx, 03ffh
-    queue_bucket:
-        /* Links begin at bucket word 17 inside this shared scratch storage. */
-        mov eax, [g_resourceDrawState]
-        mov ebp, dword ptr [g_resourceDrawBuckets+ecx*4]
-        shl eax, 3
-        inc dword ptr [g_resourceDrawState]
-        mov dword ptr [g_resourceDrawBuckets+TQ_LINKS+eax], ebp
-        mov ebp, dword ptr [g_resourceDrawCount]
-        add dword ptr [g_resourceDrawCount], 4
-        mov dword ptr [g_resourceDrawBuckets+TQ_LINKS+4+eax], ebp
-        add eax, offset g_resourceDrawBuckets+TQ_LINKS
-        mov dword ptr [g_resourceDrawBuckets+ecx*4], eax
-        mov ecx, dword ptr [g_resourceDrawVertexCursor]
-        mov dword ptr [g_resourceDrawPacketWords+12+edx], ecx
-        mov edx, dword ptr [esp + TQ_PARAMS]
-        lea ecx, [esp + TQ_SPRITE]
-        mov eax, dword ptr [edx+8]
-        push eax
-        push ecx
-        call Gfx_CopySpriteDescriptor
-        mov ecx, dword ptr [esp + TQ_COLOR + 8]
-        add esp, 8
-        mov eax, ecx
-        and eax, 0ff00h
-        mov dword ptr [esp + TQ_FIRST], eax
-        mov eax, ecx
-        and eax, 255
-        and ecx, 0ffff0000h
-        shl eax, 8
-        mov dword ptr [esp + TQ_SECOND], eax
-        mov eax, [g_resourceDrawVertexCursor]
-        mov dword ptr [eax], ecx
-        mov eax, [g_resourceDrawVertexCursor]
-        mov dword ptr [eax+4], 0
-        mov ecx, dword ptr [esi + TQ_UVS]
-        fld dword ptr [ecx+ebx*1]
-        fimul dword ptr [esp + TQ_WIDTH]
-        fmul dword ptr [g_resourceUvScale]
-        call _ftol
-        add eax, dword ptr [esp + TQ_SECOND]
-        mov ecx, dword ptr [g_resourceDrawVertexCursor]
-        mov dword ptr [ecx+8], eax
-    }
-    TQ_TEXTURE_COORD(4, TQ_HEIGHT, TQ_FIRST, 12)
-    TQ_TEXTURE_COORD(8, TQ_WIDTH, TQ_SECOND, 16)
-    TQ_TEXTURE_COORD(12, TQ_HEIGHT, TQ_FIRST, 20)
-    TQ_TEXTURE_COORD(16, TQ_WIDTH, TQ_SECOND, 24)
-    TQ_TEXTURE_COORD(20, TQ_HEIGHT, TQ_FIRST, 28)
-    __asm {
-        add dword ptr [g_resourceDrawVertexCursor], 32
-    queue_free_material:
-        lea eax, [esp + TQ_MATERIAL]
-        push eax
-        call Gfx_FreeNamedPrimitiveDescriptor
-        add esp, 4
-    queue_next_face:
-        add dword ptr [esp + TQ_ID_OFFSET], 4
-        add dword ptr [esp + TQ_FACE_OFFSET], 16
-        add ebx, 24
-        dec dword ptr [esp + TQ_REMAINING]
-        jne queue_face
-    queue_done:
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, TQ_LOCAL_SIZE
-        ret
+    const volatile GfxPrimitiveKind1Parameters *source = mesh;
+    int32_t remaining = (int32_t)source->count12;
+    uint32_t face_offset = 0, material_offset = 0, uv_offset = 0;
+
+    (void)unused_projection;
+    (void)unused_argument;
+    for (; remaining > 0; --remaining, face_offset += 4, ++material_offset, uv_offset += 6) {
+        const volatile uint32_t *face = (const volatile uint32_t *)source->storage16 + face_offset;
+        const volatile GfxProjectedPoint *a = Gfx_QueuedPoint(points, face[1]);
+        const volatile GfxProjectedPoint *b = Gfx_QueuedPoint(points, face[2]);
+        volatile int32_t by = b->y >> 3;
+        const volatile GfxProjectedPoint *c = Gfx_QueuedPoint(points, face[3]);
+        volatile int32_t bx = b->x >> 3;
+        volatile int32_t ay = a->y >> 3;
+        volatile int32_t cy = c->y >> 3;
+        volatile int32_t cx = c->x >> 3;
+        int32_t ax = a->x >> 3;
+        uint32_t left = (uint32_t)(ay - by) * (uint32_t)(cx - bx);
+        uint32_t right = (uint32_t)(cy - by) * (uint32_t)(ax - bx);
+        const volatile uint32_t *material_ids;
+        GfxNamedPrimitiveDescriptor material;
+        const volatile GfxNamedPrimitiveDescriptor *named = &material;
+        const volatile uint32_t *parameters;
+        GfxSpriteDescriptor sprite;
+        uint32_t color;
+        uint32_t packet, link_index, packet_index;
+        uint32_t depth;
+        int32_t bucket;
+        volatile GfxResourceDrawLink *link;
+        GfxResourceDrawLink *volatile previous;
+        unsigned lane;
+
+        if ((int32_t)left > (int32_t)right || a->z <= 0 || b->z <= 0 || c->z <= 0)
+            continue;
+        material_ids = source->storage28;
+        if (!material_ids)
+            continue;
+        Gfx_CopyNamedPrimitiveDescriptor(&material, (int32_t)material_ids[material_offset]);
+        parameters = named->prefix.parameters;
+        if (!parameters || parameters[1] != 1) {
+            Gfx_FreeNamedPrimitiveDescriptor(&material);
+            continue;
+        }
+
+        /* Each packet store can change where the next face index is read. */
+        packet = g_resourceDrawCount;
+        face = (const volatile uint32_t *)source->storage16 + face_offset;
+        g_resourceDrawPacketWords[packet] = (uintptr_t)Gfx_QueuedPoint(points, face[1]);
+        face = (const volatile uint32_t *)source->storage16 + face_offset;
+        g_resourceDrawPacketWords[packet + 1] = (uintptr_t)Gfx_QueuedPoint(points, face[2]);
+        face = (const volatile uint32_t *)source->storage16 + face_offset;
+        g_resourceDrawPacketWords[packet + 2] = (uintptr_t)Gfx_QueuedPoint(points, face[3]);
+
+        face = (const volatile uint32_t *)source->storage16 + face_offset;
+        depth = (uint32_t)Gfx_QueuedPoint(points, face[2])->z;
+        depth += (uint32_t)Gfx_QueuedPoint(points, face[1])->z;
+        depth += (uint32_t)Gfx_QueuedPoint(points, face[3])->z;
+        bucket = (int32_t)depth >> 7;
+        if ((uint32_t)bucket >= 512u)
+            bucket = bucket < 0 ? 0 : 1023;
+
+        /* Queue links and bucket heads occupy overlapping scratch storage. */
+        link_index = g_resourceDrawState;
+        previous = g_resourceDrawBuckets[bucket];
+        ++g_resourceDrawState;
+        link = (volatile GfxResourceDrawLink *)(
+            (uintptr_t)g_resourceDrawBuckets + 17u * sizeof(void *) + link_index * sizeof(*link));
+        link->next = previous;
+        packet_index = g_resourceDrawCount;
+        g_resourceDrawCount += 4;
+        link->word_index = (int32_t)packet_index;
+        g_resourceDrawBuckets[bucket] = (GfxResourceDrawLink *)link;
+        g_resourceDrawPacketWords[packet + 3] = (uintptr_t)g_resourceDrawVertexCursor;
+        parameters = named->prefix.parameters;
+        Gfx_CopySpriteDescriptor(&sprite, (int32_t)parameters[2]);
+
+        color = sprite.words[4];
+        ((volatile uint32_t *)g_resourceDrawVertexCursor)[0] = color & 0xffff0000u;
+        ((volatile uint32_t *)g_resourceDrawVertexCursor)[1] = 0;
+        for (lane = 0; lane < 6; ++lane) {
+            const volatile float *uv = source->storage20;
+            double scaled = uv[uv_offset + lane];
+            uint32_t part;
+
+            if (lane & 1u) {
+                scaled *= (int32_t)sprite.words[2];
+                part = color & 0xff00u;
+            } else {
+                scaled *= (int32_t)sprite.words[1];
+                part = (color & 0xffu) << 8;
+            }
+            scaled *= g_resourceUvScale;
+            ((volatile uint32_t *)g_resourceDrawVertexCursor)[2 + lane] =
+                (uint32_t)(int32_t)scaled + part;
+        }
+        g_resourceDrawVertexCursor += 8;
+        Gfx_FreeNamedPrimitiveDescriptor(&material);
     }
 }
-#undef TQ_TEXTURE_COORD
+
 
 
 /* @original Gfx_DrawResourceInstance (IGN_WIN.EXE @ 0x0045E880, original source unknown) */

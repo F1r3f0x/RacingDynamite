@@ -31,3 +31,5 @@ original spells each with an explicit zero disp8. The complete-extent
 comparison therefore remains different. No padding or instruction bytes
 are supplied to change that outcome. The production order places this
 body between the single rotation builder and the projection routines.
+
+The [reviewed C matrix builder](../ports/resource-triangle-queue.md) preserves the tested sample and element order, mixed intermediate rounding, aliases and the incoming x87 value in the scoped case.

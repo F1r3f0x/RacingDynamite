@@ -39,3 +39,5 @@ controlled descriptor call boundaries, 192 C trial fixtures agreed on queue
 and vertex output. The fixtures cover winding, missing materials, depth
 boundaries, signed wraparound and empty counts. The strict comparison
 independently checks every instruction and all 39 COFF relocations.
+
+The [reviewed C queue](../ports/resource-triangle-queue.md) preserves ordered packet links, vertex stores and CRT conversions. The native fixture reaches the submission from a real resource instance.

@@ -30,6 +30,17 @@ class Contract:
 
 # A review selects a known contract. Only the registry supplies executable paths.
 CONTRACTS = {
+    'gfx-resource-rotation-v1': Contract(
+        0x5eb40, '_Gfx_BuildCombinedResourceRotation', 'tests/resource_queue/run_rotation.py',
+        ('tests/resource_queue/rotation.py', 'tests/resource_queue/caller.c',
+         'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/gfx-resource-rotation-contract'), 91),
+    'gfx-resource-triangles-v1': Contract(
+        0x5f030, '_Gfx_QueueProjectedResourceTriangles', 'tests/resource_queue/run_triangles.py',
+        ('tests/resource_queue/triangles.py', 'tests/resource_queue/caller.c',
+         'tests/font_scan/contract.py', 'tests/table_init/contract.py',
+         'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/gfx-resource-triangles-contract'), 91),
     'gfx-resource-instance-v1': Contract(
         0x5e880, '_Gfx_DrawResourceInstance', 'tests/resource_instance/run_instance.py',
         ('tests/resource_instance/instance.py', 'tests/resource_instance/caller.c',

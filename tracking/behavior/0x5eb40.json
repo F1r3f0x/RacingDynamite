@@ -1,0 +1,41 @@
+{
+  "rva": 387904,
+  "symbol": "Gfx_BuildCombinedResourceRotation",
+  "owner": "decomp/src/graphics_resources.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "gfx-resource-rotation-v1",
+  "scope": "Compare all twelve fixed-angle samples and nine ordered matrix stores, with shared-table and scale aliases and masked x87 control modes. A native instance call checks the projected geometry.",
+  "assumptions": [
+    "Windows x86 cdecl",
+    "Both images receive the same seeded integer sine tables and authenticated scale"
+  ],
+  "exclusions": [
+    "Unmasked x87 exceptions and private frame aliases",
+    "Whole-game rendering output"
+  ],
+  "fixtures": {
+    "tests/resource_queue/run_rotation.py": "9d82645d353149a5301c6122cd16c2f11e749fd7ba1d340d197a33a2272b28ff",
+    "tests/resource_queue/rotation.py": "26e6c1eaece5f4f5c2a416d4e83c195cd3d24df504337ae1ae171f53a9c61767",
+    "tests/resource_queue/caller.c": "ece041b4243a57b43b681254f7b2a7802bfc0673103f78595d597fb5a5b56028",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
+  },
+  "review": {
+    "commit": "e9470b34ff5d1b7eb6efb7bbe7c0b229e467f629",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-resource-triangle-queue/reviewed",
+    "result": "build/gfx-resource-rotation-contract/178e7d17e59d4931b83cecf6a3c6e2b7/result.json",
+    "result_sha256": "e7ded526819a730b3f9c636f8c505448b6a5149428cf69022d44334b894ff178",
+    "owner_sha256": "c57332d6e8849aac0875cca65a03ab135269b06ca004b6774929b9d4cbc53593",
+    "link_report_sha256": "238ee42f02af125e0d0bf4c2f7d394750cf7f59ae66e3d296c9f68a7d735de43",
+    "cases_sha256": "328be9574be0f8cbd6cf32e4d1e7e18d7f0376cc767b9a261a0a4ab203ff9c11",
+    "cases": 442,
+    "mutation_detections": 440,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 91
+    }
+  }
+}
