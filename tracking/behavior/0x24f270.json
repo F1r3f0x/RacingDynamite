@@ -1,0 +1,45 @@
+{
+  "rva": 2421360,
+  "symbol": "Gfx_ClipAndSplitTriangleEdge",
+  "owner": "decomp/src/renderer.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "raster-clip-split-v1",
+  "scope": "Compare top/bottom clipping, literal original right-bound branches, wrapped interpolation, split publications, aliases and partial memory or division faults. Native rasterization matches original full-frame expectations in both workspaces.",
+  "assumptions": [
+    "Windows x86 cdecl",
+    "Both authenticated original ESI callers pass the packet as a C parameter",
+    "A volatile captured coordinate keeps pinned-compiler shared reads in the original order",
+    "The unchanged multiplication helper is authenticated from the locked VC4.2 CRT and verified in the production link"
+  ],
+  "exclusions": [
+    "Private scratch registers, condition flags and fault recovery",
+    "Exhaustive geometry, nonconstant textures and visual fidelity"
+  ],
+  "fixtures": {
+    "tests/raster_clip_split/run.py": "6ed76c3510a493a5ee2c12a0565a881fa3ad89ae2e773b325079c62b60968804",
+    "tests/raster_clip_split/oracle.py": "029581c7180c437ba429541811405bdf0e1dd4448f85d1686c245d408ba28850",
+    "tests/raster_clip_split/caller.c": "8e8ebf60a8a72087efe6a30ab590d470398fd1bb1faf52b36f92ff5c3d6de946",
+    "tests/raster_gradients/original_pixels.py": "62f799a72c610f15f9f0be9316c9b0ac536567d8ac8b96ac0bca02ec68fab332",
+    "tests/raster_gradients/expected_pixels.h": "ab25cd4c3bc87705f705b803ff27c8fdc92342c7adf1f26ad6b50d24ecfdafb5",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
+  },
+  "review": {
+    "commit": "23aaca40a729fd8e64ae7f10fe08eb9f388c0724",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-raster-clipping/reviewed",
+    "result": "build/raster-clip-split-contract/f48c5d6898d0483eadb6b5365026e044/result.json",
+    "result_sha256": "5a844846650bd115737c4eaa8cbdbb6ef6f0fec2f24cfc18ee75e97f7771da26",
+    "owner_sha256": "97f31491f450ea68f2c6a24e22963c0f667c1ccb509c2b1ceed73d2c57016de6",
+    "link_report_sha256": "2b9d66a3989a94a814a049b84208b6c484a13762e4e6c08f243b94f055711923",
+    "cases_sha256": "50921e12df9a7aec01f7fbc5ab5076f7fda024adced8de6a12ac7fefe4e2d144",
+    "cases": 339,
+    "mutation_detections": 198,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 137
+    }
+  }
+}

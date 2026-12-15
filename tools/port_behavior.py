@@ -30,6 +30,18 @@ class Contract:
 
 # A review selects a known contract. Only the registry supplies executable paths.
 CONTRACTS = {
+    'raster-right-endpoint-v1': Contract(
+        0x24f489, '_Gfx_ClampTriangleEdgeRightEndpoint', 'tests/raster_right_endpoint/run.py',
+        ('tests/raster_right_endpoint/oracle.py', 'tests/raster_right_endpoint/caller.c',
+         'tests/raster_gradients/original_pixels.py', 'tests/raster_gradients/expected_pixels.h',
+         'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/raster-right-endpoint-contract'), 136),
+    'raster-clip-split-v1': Contract(
+        0x24f270, '_Gfx_ClipAndSplitTriangleEdge', 'tests/raster_clip_split/run.py',
+        ('tests/raster_clip_split/oracle.py', 'tests/raster_clip_split/caller.c',
+         'tests/raster_gradients/original_pixels.py', 'tests/raster_gradients/expected_pixels.h',
+         'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/raster-clip-split-contract'), 137),
     'raster-edge-steps-v1': Contract(
         0x24f4d0, '_Gfx_InitializeTriangleEdgeSteps', 'tests/raster_edge_steps/run.py',
         ('tests/raster_edge_steps/oracle.py', 'tests/raster_edge_steps/caller.c',

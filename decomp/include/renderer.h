@@ -83,6 +83,7 @@ typedef struct GfxTriangleEdgeSplitState {
 extern volatile GfxTriangleViewportState g_triangleViewportState;
 extern volatile GfxTriangleEdgeSplitState g_triangleEdgeSplit;
 #define g_triangleClipRightFixed (g_triangleViewportState.clip_right_fixed)
+/* Clipping helpers use cdecl packet parameters at both original builder sites. */
 void Gfx_ClampTriangleEdgeRightEndpoint(volatile GfxTriangleEdgePacket *edge);
 void Gfx_InitializeTriangleEdgeSteps(const volatile GfxTriangleEdgePacket *edge);
 void Gfx_ClipAndSplitTriangleEdge(volatile GfxTriangleEdgePacket *edge);

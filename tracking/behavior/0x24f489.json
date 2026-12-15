@@ -1,0 +1,44 @@
+{
+  "rva": 2421897,
+  "symbol": "Gfx_ClampTriangleEdgeRightEndpoint",
+  "owner": "decomp/src/renderer.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "raster-right-endpoint-v1",
+  "scope": "Compare signed endpoint bounds, wrapped fixed-point corrections, ordered U/V and final X publications, aliases and first faults. Native clipped builder execution matches original constant-texture pixel buffers in both workspaces.",
+  "assumptions": [
+    "Windows x86 cdecl",
+    "Both authenticated original ESI callers pass the same packet through cdecl",
+    "The unchanged multiplication helper is authenticated from the locked VC4.2 CRT and verified in the production link"
+  ],
+  "exclusions": [
+    "Private scratch registers, condition flags and fault recovery",
+    "Exhaustive geometry, nonconstant textures and visual fidelity"
+  ],
+  "fixtures": {
+    "tests/raster_right_endpoint/run.py": "852d84c36284ac0d0d1f68e441814df469234f155f94b4fd1aa95543bf2f93d8",
+    "tests/raster_right_endpoint/oracle.py": "ca8ccb8a44861887eaec4ff5c826b8af49955cfa4467b1ba5bc0c9a84a884a2b",
+    "tests/raster_right_endpoint/caller.c": "5c2d37a77b7641653b255e0f000ec6811a6fad10317c7e8c7fc2f50f34a031c9",
+    "tests/raster_gradients/original_pixels.py": "62f799a72c610f15f9f0be9316c9b0ac536567d8ac8b96ac0bca02ec68fab332",
+    "tests/raster_gradients/expected_pixels.h": "ab25cd4c3bc87705f705b803ff27c8fdc92342c7adf1f26ad6b50d24ecfdafb5",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
+  },
+  "review": {
+    "commit": "23aaca40a729fd8e64ae7f10fe08eb9f388c0724",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-raster-clipping/reviewed",
+    "result": "build/raster-right-endpoint-contract/ec41752384c342e0bc8c0dbf882fd4a0/result.json",
+    "result_sha256": "698a29d22a436161b4817ed536bc63cd9b2a01ef68b45c30a722a4e6bfc4ab54",
+    "owner_sha256": "97f31491f450ea68f2c6a24e22963c0f667c1ccb509c2b1ceed73d2c57016de6",
+    "link_report_sha256": "2b9d66a3989a94a814a049b84208b6c484a13762e4e6c08f243b94f055711923",
+    "cases_sha256": "1d906793923a24eb9eb83fb3a08b9b9c57f0822b117218eedb879a12443d7fe7",
+    "cases": 159,
+    "mutation_detections": 89,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 136
+    }
+  }
+}

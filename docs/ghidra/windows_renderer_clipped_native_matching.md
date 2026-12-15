@@ -120,3 +120,5 @@ the production COFF-companion proof. Expected totals are688 relocation-aware
 matches,396 differences,zero blockers and159629 unique matched bytes. No complete
 triangle execution, original absolute layout, native game acceptance, two clean
 identical builds or exact executable equality is certified.
+
+The [reviewed complete C endpoint](../ports/renderer-right-endpoint.md) and [split helper](../ports/renderer-clip-split.md) preserve the shared-state schedule through cdecl packet adapters at both clipped builders. Their scoped comparisons and native original-pixel tests supersede the former byte-layout requirement for these two functions.

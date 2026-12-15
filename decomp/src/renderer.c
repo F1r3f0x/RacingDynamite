@@ -395,41 +395,29 @@ int Gfx_ComputeTriangleEdgeSlope(int x0, int y0, int x1, int y1)
 }
 
 #pragma code_seg(".raster")
-/* @original Gfx_ClampTriangleEdgeRightEndpoint (IGN_WIN.EXE @ 0x0064F489, unknown original source)
- * @fidelity EXACT
- * Assembly exception: original register ABI, DIV/IMUL flags and partial-fault
- * schedule. Formal C arguments are address-only. See
- * windows_renderer_clipped_native_matching.md.
- */
-__declspec(naked)
+/* @original Gfx_ClampTriangleEdgeRightEndpoint (IGN_WIN.EXE @ 0x0064F489, unknown original source) */
 void Gfx_ClampTriangleEdgeRightEndpoint(volatile GfxTriangleEdgePacket *edge)
 {
-    volatile int endpoint_x;
-    volatile int clip_right;
-    unsigned int distance;
-    unsigned int gradient_word;
-    unsigned int correction;
-    unsigned int endpoint_texture;
-    __asm {
-        mov eax, dword ptr [esi + 8]
-        cmp g_triangleViewportState.clip_right_fixed, eax
-        jge short edge_clamp_done
-        mov ecx, dword ptr [esi + 8]
-        sub ecx, g_triangleViewportState.clip_right_fixed
-        mov eax, ecx
-        imul g_triangleTextureGradients.texture_u
-        mov ax, dx
-        ror eax, 16
-        sub dword ptr [esi + 24], eax
-        mov eax, ecx
-        imul g_triangleTextureGradients.texture_v
-        mov ax, dx
-        ror eax, 16
-        sub dword ptr [esi + 28], eax
-        mov eax, g_triangleViewportState.clip_right_fixed
-        mov dword ptr [esi + 8], eax
-edge_clamp_done:
-        ret
+    int32_t endpoint = edge->x1;
+    int32_t right = g_triangleViewportState.clip_right_fixed;
+    uint32_t distance, gradient, correction, texture;
+    union { __int64 value; uint32_t words[2]; } product;
+
+    if (right < endpoint) {
+        distance = (uint32_t)edge->x1;
+        distance -= (uint32_t)g_triangleViewportState.clip_right_fixed;
+        gradient = (uint32_t)g_triangleTextureGradients.texture_u;
+        product.value = (__int64)(int32_t)distance * (int32_t)gradient;
+        correction = (product.words[0] >> 16) | (product.words[1] << 16);
+        texture = edge->texture_u1;
+        edge->texture_u1 = texture - correction;
+        gradient = (uint32_t)g_triangleTextureGradients.texture_v;
+        product.value = (__int64)(int32_t)distance * (int32_t)gradient;
+        correction = (product.words[0] >> 16) | (product.words[1] << 16);
+        texture = edge->texture_v1;
+        edge->texture_v1 = texture - correction;
+        right = g_triangleViewportState.clip_right_fixed;
+        edge->x1 = right;
     }
 }
 
@@ -477,201 +465,125 @@ void Gfx_InitializeTriangleEdgeSteps(const volatile GfxTriangleEdgePacket *edge)
 }
 
 
-/* @original Gfx_ClipAndSplitTriangleEdge (IGN_WIN.EXE @ 0x0064F270, unknown original source)
- * @fidelity EXACT
- * Assembly exception: original register ABI, DIV/IMUL flags and partial-fault
- * schedule. Formal C arguments are address-only. See
- * windows_renderer_clipped_native_matching.md.
- */
-__declspec(naked)
+/* @original Gfx_ClipAndSplitTriangleEdge (IGN_WIN.EXE @ 0x0064F270, unknown original source) */
 void Gfx_ClipAndSplitTriangleEdge(volatile GfxTriangleEdgePacket *edge)
 {
-    volatile int coordinate;
-    volatile int bound;
-    volatile unsigned int denominator;
-    volatile unsigned int distance;
-    unsigned int ratio;
-    unsigned int correction;
-    unsigned int gradient_word;
-    volatile unsigned int old_texture;
-    __asm {
-        mov eax, dword ptr [esi + 4]
-        cmp g_triangleViewportState.clip_top_fixed, eax
-        jle short edge_split_top_done
-        mov ecx, dword ptr [esi + 12]
-        sub ecx, eax
-        mov edx, g_triangleViewportState.clip_top_fixed
-        sub edx, eax
-        xor eax, eax
-        div ecx
-        shr eax, 1
-        mov ecx, eax
-        mov eax, dword ptr [esi + 28]
-        sub eax, dword ptr [esi + 20]
-        shl eax, 1
-        imul ecx
-        add dword ptr [esi + 20], edx
-        mov eax, dword ptr [esi + 24]
-        sub eax, dword ptr [esi + 16]
-        shl eax, 1
-        imul ecx
-        add dword ptr [esi + 16], edx
-        mov eax, dword ptr [esi + 8]
-        sub eax, dword ptr [esi]
-        shl eax, 1
-        imul ecx
-        add dword ptr [esi], edx
-        mov edx, g_triangleViewportState.clip_top_fixed
-        mov dword ptr [esi + 4], edx
-edge_split_top_done:
-        mov edx, dword ptr [esi + 12]
-        cmp g_triangleViewportState.clip_bottom_fixed, edx
-        jge short edge_split_bottom_done
-        mov ecx, edx
-        sub ecx, dword ptr [esi + 4]
-        sub edx, g_triangleViewportState.clip_bottom_fixed
-        xor eax, eax
-        div ecx
-        shr eax, 1
-        mov ecx, eax
-        mov eax, dword ptr [esi + 28]
-        sub eax, dword ptr [esi + 20]
-        shl eax, 1
-        imul ecx
-        sub dword ptr [esi + 28], edx
-        mov eax, dword ptr [esi + 24]
-        sub eax, dword ptr [esi + 16]
-        shl eax, 1
-        imul ecx
-        sub dword ptr [esi + 24], edx
-        mov eax, dword ptr [esi + 8]
-        sub eax, dword ptr [esi]
-        shl eax, 1
-        imul ecx
-        sub dword ptr [esi + 8], edx
-        mov edx, g_triangleViewportState.clip_bottom_fixed
-        mov dword ptr [esi + 12], edx
-edge_split_bottom_done:
-        mov g_triangleEdgeSplit.active, 0
-        mov edx, dword ptr [esi]
-        cmp g_triangleViewportState.clip_right_fixed, edx
-        jge edge_split_recheck
-        mov edx, dword ptr [esi + 8]
-        cmp g_triangleViewportState.clip_right_fixed, edx
-        jg short edge_split_outside_inside
-        mov ecx, dword ptr [esi + 8]
-        sub ecx, g_triangleViewportState.clip_right_fixed
-        mov eax, ecx
-        imul g_triangleTextureGradients.texture_u
-        mov ax, dx
-        ror eax, 16
-        sub dword ptr [esi + 24], eax
-        mov eax, ecx
-        imul g_triangleTextureGradients.texture_v
-        mov ax, dx
-        ror eax, 16
-        sub dword ptr [esi + 28], eax
-        mov eax, g_triangleViewportState.clip_right_fixed
-        mov dword ptr [esi + 8], eax
-        jmp short edge_split_clamp_start
-edge_split_outside_inside:
-        mov g_triangleEdgeSplit.active, 1
-        mov eax, dword ptr [esi + 8]
-        mov g_triangleEdgeSplit.saved_x1, eax
-        mov eax, dword ptr [esi + 12]
-        mov g_triangleEdgeSplit.saved_y1, eax
-        mov eax, dword ptr [esi + 24]
-        mov g_triangleEdgeSplit.saved_texture_u1, eax
-        mov eax, dword ptr [esi + 28]
-        mov g_triangleEdgeSplit.saved_texture_v1, eax
-        mov ecx, dword ptr [esi]
-        mov edx, g_triangleViewportState.clip_right_fixed
-        mov eax, dword ptr [esi + 8]
-        sub ecx, eax
-        sub edx, eax
-        xor eax, eax
-        div ecx
-        shr eax, 1
-        mov ecx, eax
-        mov eax, dword ptr [esi + 24]
-        sub eax, dword ptr [esi + 16]
-        shl eax, 1
-        imul ecx
-        sub dword ptr [esi + 24], edx
-        mov eax, dword ptr [esi + 28]
-        sub eax, dword ptr [esi + 20]
-        shl eax, 1
-        imul ecx
-        sub dword ptr [esi + 28], edx
-        mov eax, dword ptr [esi + 12]
-        sub eax, dword ptr [esi + 4]
-        shl eax, 1
-        imul ecx
-        sub dword ptr [esi + 12], edx
-        mov eax, g_triangleViewportState.clip_right_fixed
-        mov dword ptr [esi + 8], eax
-edge_split_clamp_start:
-        mov ecx, dword ptr [esi]
-        sub ecx, g_triangleViewportState.clip_right_fixed
-        mov eax, ecx
-        imul g_triangleTextureGradients.texture_u
-        mov ax, dx
-        ror eax, 16
-        sub dword ptr [esi + 16], eax
-        mov eax, ecx
-        imul g_triangleTextureGradients.texture_v
-        mov ax, dx
-        ror eax, 16
-        sub dword ptr [esi + 20], eax
-        mov eax, g_triangleViewportState.clip_right_fixed
-        mov dword ptr [esi], eax
-edge_split_recheck:
-        mov edx, dword ptr [esi + 8]
-        cmp g_triangleViewportState.clip_right_fixed, edx
-        jge short edge_split_done
-        mov g_triangleEdgeSplit.active, 1
-        mov eax, dword ptr [esi + 8]
-        mov g_triangleEdgeSplit.saved_x1, eax
-        mov eax, dword ptr [esi + 12]
-        mov g_triangleEdgeSplit.saved_y1, eax
-        mov eax, dword ptr [esi + 24]
-        mov g_triangleEdgeSplit.saved_texture_u1, eax
-        mov eax, dword ptr [esi + 28]
-        mov g_triangleEdgeSplit.saved_texture_v1, eax
-        mov edx, dword ptr [esi + 8]
-        mov ecx, edx
-        sub edx, g_triangleViewportState.clip_right_fixed
-        sub ecx, dword ptr [esi]
-        xor eax, eax
-        cmp edx, ecx
-        jne short edge_split_divide_last
-        mov eax, -1
-        jmp short edge_split_ratio_last
-edge_split_divide_last:
-        div ecx
-edge_split_ratio_last:
-        shr eax, 1
-        mov ecx, eax
-        mov eax, dword ptr [esi + 24]
-        sub eax, dword ptr [esi + 16]
-        shl eax, 1
-        imul ecx
-        sub dword ptr [esi + 24], edx
-        mov eax, dword ptr [esi + 28]
-        sub eax, dword ptr [esi + 20]
-        shl eax, 1
-        imul ecx
-        sub dword ptr [esi + 28], edx
-        mov eax, dword ptr [esi + 12]
-        sub eax, dword ptr [esi + 4]
-        shl eax, 1
-        imul ecx
-        sub dword ptr [esi + 12], edx
-        mov eax, g_triangleViewportState.clip_right_fixed
-        mov dword ptr [esi + 8], eax
-edge_split_done:
-        ret
+    union { __int64 value; uint32_t words[2]; } product;
+    volatile uint32_t coordinate;
+    uint32_t denominator, distance, ratio;
+    uint32_t delta, correction, value, gradient;
+    int32_t bound;
+
+#define GFX_SPLIT_INTERPOLATE(destination, end, start, operation) \
+    do { \
+        delta = (uint32_t)edge->end; \
+        delta -= (uint32_t)edge->start; \
+        delta <<= 1; \
+        product.value = (__int64)(int32_t)delta * (int32_t)ratio; \
+        correction = product.words[1]; \
+        value = (uint32_t)edge->destination; \
+        edge->destination = value operation correction; \
+    } while (0)
+#define GFX_SPLIT_SAVE_ENDPOINT() \
+    do { \
+        g_triangleEdgeSplit.active = 1; \
+        g_triangleEdgeSplit.saved_x1 = edge->x1; \
+        g_triangleEdgeSplit.saved_y1 = edge->y1; \
+        g_triangleEdgeSplit.saved_texture_u1 = edge->texture_u1; \
+        g_triangleEdgeSplit.saved_texture_v1 = edge->texture_v1; \
+    } while (0)
+#define GFX_SPLIT_CORRECT_TEXTURE(member, gradient_member) \
+    do { \
+        gradient = (uint32_t)g_triangleTextureGradients.gradient_member; \
+        product.value = (__int64)(int32_t)distance * (int32_t)gradient; \
+        correction = (product.words[0] >> 16) | (product.words[1] << 16); \
+        value = edge->member; \
+        edge->member = value - correction; \
+    } while (0)
+
+    coordinate = (uint32_t)edge->y0;
+    bound = g_triangleViewportState.clip_top_fixed;
+    if (bound > (int32_t)coordinate) {
+        denominator = (uint32_t)edge->y1 - coordinate;
+        distance = (uint32_t)g_triangleViewportState.clip_top_fixed - coordinate;
+        GFX_EDGE_UDIV_WORDS(ratio, distance, 0u, denominator);
+        ratio >>= 1;
+        GFX_SPLIT_INTERPOLATE(texture_v0, texture_v1, texture_v0, +);
+        GFX_SPLIT_INTERPOLATE(texture_u0, texture_u1, texture_u0, +);
+        GFX_SPLIT_INTERPOLATE(x0, x1, x0, +);
+        bound = g_triangleViewportState.clip_top_fixed;
+        edge->y0 = bound;
     }
+    coordinate = (uint32_t)edge->y1;
+    bound = g_triangleViewportState.clip_bottom_fixed;
+    if (bound < (int32_t)coordinate) {
+        denominator = coordinate - (uint32_t)edge->y0;
+        distance = coordinate - (uint32_t)g_triangleViewportState.clip_bottom_fixed;
+        GFX_EDGE_UDIV_WORDS(ratio, distance, 0u, denominator);
+        ratio >>= 1;
+        GFX_SPLIT_INTERPOLATE(texture_v1, texture_v1, texture_v0, -);
+        GFX_SPLIT_INTERPOLATE(texture_u1, texture_u1, texture_u0, -);
+        GFX_SPLIT_INTERPOLATE(x1, x1, x0, -);
+        bound = g_triangleViewportState.clip_bottom_fixed;
+        edge->y1 = bound;
+    }
+    g_triangleEdgeSplit.active = 0;
+    coordinate = (uint32_t)edge->x0;
+    bound = g_triangleViewportState.clip_right_fixed;
+    if (bound < (int32_t)coordinate) {
+        coordinate = (uint32_t)edge->x1;
+        bound = g_triangleViewportState.clip_right_fixed;
+        if (bound <= (int32_t)coordinate) {
+            distance = (uint32_t)edge->x1;
+            distance -= (uint32_t)g_triangleViewportState.clip_right_fixed;
+            GFX_SPLIT_CORRECT_TEXTURE(texture_u1, texture_u);
+            GFX_SPLIT_CORRECT_TEXTURE(texture_v1, texture_v);
+            bound = g_triangleViewportState.clip_right_fixed;
+            edge->x1 = bound;
+        } else {
+            GFX_SPLIT_SAVE_ENDPOINT();
+            denominator = (uint32_t)edge->x0;
+            distance = (uint32_t)g_triangleViewportState.clip_right_fixed;
+            coordinate = (uint32_t)edge->x1;
+            denominator -= coordinate;
+            distance -= coordinate;
+            GFX_EDGE_UDIV_WORDS(ratio, distance, 0u, denominator);
+            ratio >>= 1;
+            GFX_SPLIT_INTERPOLATE(texture_u1, texture_u1, texture_u0, -);
+            GFX_SPLIT_INTERPOLATE(texture_v1, texture_v1, texture_v0, -);
+            GFX_SPLIT_INTERPOLATE(y1, y1, y0, -);
+            bound = g_triangleViewportState.clip_right_fixed;
+            edge->x1 = bound;
+        }
+        distance = (uint32_t)edge->x0;
+        distance -= (uint32_t)g_triangleViewportState.clip_right_fixed;
+        GFX_SPLIT_CORRECT_TEXTURE(texture_u0, texture_u);
+        GFX_SPLIT_CORRECT_TEXTURE(texture_v0, texture_v);
+        bound = g_triangleViewportState.clip_right_fixed;
+        edge->x0 = bound;
+    }
+    coordinate = (uint32_t)edge->x1;
+    bound = g_triangleViewportState.clip_right_fixed;
+    if (bound < (int32_t)coordinate) {
+        GFX_SPLIT_SAVE_ENDPOINT();
+        coordinate = (uint32_t)edge->x1;
+        distance = coordinate - (uint32_t)g_triangleViewportState.clip_right_fixed;
+        denominator = coordinate - (uint32_t)edge->x0;
+        if (distance == denominator)
+            ratio = 0xffffffffu;
+        else {
+            GFX_EDGE_UDIV_WORDS(ratio, distance, 0u, denominator);
+        }
+        ratio >>= 1;
+        GFX_SPLIT_INTERPOLATE(texture_u1, texture_u1, texture_u0, -);
+        GFX_SPLIT_INTERPOLATE(texture_v1, texture_v1, texture_v0, -);
+        GFX_SPLIT_INTERPOLATE(y1, y1, y0, -);
+        bound = g_triangleViewportState.clip_right_fixed;
+        edge->x1 = bound;
+    }
+#undef GFX_SPLIT_CORRECT_TEXTURE
+#undef GFX_SPLIT_SAVE_ENDPOINT
+#undef GFX_SPLIT_INTERPOLATE
 }
 
 
@@ -711,7 +623,9 @@ edge_clipped_corrected_check_bottom:
         mov dword ptr [ebx], eax
         jmp edge_clipped_corrected_done
 edge_clipped_corrected_accepted:
+        push esi
         call Gfx_ClipAndSplitTriangleEdge
+        add esp, 4
         mov eax, ebx
         add eax, 8
         mov g_triangleEdgeSteps.advanced_corrected_output, eax
@@ -759,7 +673,9 @@ edge_clipped_corrected_dispatch:
         mov dword ptr [esi + 24], eax
         mov eax, g_triangleEdgeSplit.saved_texture_v1
         mov dword ptr [esi + 28], eax
+        push esi
         call Gfx_ClampTriangleEdgeRightEndpoint
+        add esp, 4
         mov eax, dword ptr [esi + 12]
         mov edx, dword ptr [esi + 4]
         sar eax, 8
@@ -821,7 +737,9 @@ edge_clipped_raw_check_bottom:
         mov dword ptr [ebx], eax
         jmp edge_clipped_raw_done
 edge_clipped_raw_accepted:
+        push esi
         call Gfx_ClipAndSplitTriangleEdge
+        add esp, 4
         mov eax, ebx
         add eax, 8
         mov g_triangleEdgeContinuation.raw_advanced_output, eax
@@ -869,7 +787,9 @@ edge_clipped_raw_dispatch:
         mov dword ptr [esi + 24], eax
         mov eax, g_triangleEdgeSplit.saved_texture_v1
         mov dword ptr [esi + 28], eax
+        push esi
         call Gfx_ClampTriangleEdgeRightEndpoint
+        add esp, 4
         mov eax, dword ptr [esi + 12]
         mov edx, dword ptr [esi + 4]
         sar eax, 8
