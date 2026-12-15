@@ -91,3 +91,5 @@ The production link binds those frame fields in its own COFF copy and checks
 the linked FPO via the existing debug-overlay verifier.
 
 The [reviewed C scene](../ports/resource-scene.md) retains the live slot checks and complete argument copies. It also reproduces an original first fault when queue reset aliases the table root in the supplied case. The fresh link checks the compiler-generated frame.
+
+The [reviewed C baker](../ports/resource-lightmap-bake.md) retains the binary32 lighting fractions and the UV scale-before-division order. Its native fixture checks a replacement image, primitive and material before the supplied scene fault.

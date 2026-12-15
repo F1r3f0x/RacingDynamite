@@ -134,3 +134,5 @@ Both routines remain different, all matching forms/counts/byte unions stay
 protected, and compiler-provided runtime provenance adds no source credit.
 Literal executable equality, the full layout recipe, two clean target-identical
 independent builds and native game smoke checks remain unfinished.
+
+The [reviewed C baker](../ports/resource-lightmap-bake.md) also compares the binary32 lighting fractions and the final UV scale-before-division order under the original x87 precision modes.

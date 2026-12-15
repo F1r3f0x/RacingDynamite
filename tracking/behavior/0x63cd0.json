@@ -1,0 +1,45 @@
+{
+  "rva": 408784,
+  "symbol": "Gfx_BakeResourceLightmaps",
+  "owner": "decomp/src/graphics_resources.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "gfx-resource-bake-v1",
+  "scope": "Compare lightmap fallback, resource scans, lighting and sampling inputs, binary32 grid fractions, ordered UV scale and division and staged resource publication. The native scene validates the replacement resources.",
+  "assumptions": [
+    "Windows x86 cdecl",
+    "The differential executes the Windows vector, conversion and power routines with controlled geometry, texture and resource callbacks",
+    "The native fixture runs the real palette work and registrations on one face and checks the linked power entry"
+  ],
+  "exclusions": [
+    "Arbitrary scratch corruption and unmasked x87 traps",
+    "Display output and generalized lightmap pixel fidelity"
+  ],
+  "fixtures": {
+    "tests/resource_manager/run_bake.py": "88e0f290f3b6b648cacd642cdc779bf40ba601e401113b2582f53161c5b74efe",
+    "tests/resource_manager/bake.py": "c9d33869c0463416ecd199821efa817714a0996612b4cf626bea89936aeda1fa",
+    "tests/resource_manager/bake_caller.c": "dfa3793e80632844d802dd581c5aeb239853b90a21fbc638fccb8b948fc641b5",
+    "tests/resource_manager/power.py": "804fe1ee3a4a371a86ba524dd9b32d4dd91a80fc292d9007215cd27b854e4ac7",
+    "tests/font_scan/contract.py": "cbf095437b152f8ff33f0a735545b43c35afc7266c56aa34692858ef423128f4",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
+  },
+  "review": {
+    "commit": "39c4a54d0161c6c17b092ea94320f7e1d955a006",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-resource-bake-and-legacy/reviewed",
+    "result": "build/gfx-resource-bake-contract/e7fad769d17645d7a8fc5202f83f9c07/result.json",
+    "result_sha256": "bf44e2d8362ac9c9252fa7ad32c1ad4b9c24ca7687404da83106fb197a64031e",
+    "owner_sha256": "8d28295d4049f5cfa7a2280b1409c9244d432a332a6a8001af58dd0b1e7c6498",
+    "link_report_sha256": "adfffa2caee4025830cadabba7374fdb3905897ac694c53636088acc44e62ec5",
+    "cases_sha256": "6d7f489bcd301b4bca9d307117bd126d4a8bcbc6f77ffedecaebb832c59e7eaa",
+    "cases": 58,
+    "mutation_detections": 52,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 95
+    }
+  }
+}

@@ -2909,241 +2909,103 @@ void Gfx_FormatPrimitiveNameList(char *output, int32_t id)
     text[cursor] = 0;
 }
 
-typedef struct GfxLegacyNamedFrame {
-    uint32_t saved_ebp, saved_edi, saved_esi, saved_ebx;
-    uint32_t index, found, return_address;
-    const GfxNamedPrimitiveDescriptor *descriptor;
-    int32_t id;
-} GfxLegacyNamedFrame;
-enum {
-    LN_WORD = sizeof(uint32_t),
-    LN_LOCAL_BYTES = 2*sizeof(uint32_t),
-    LN_INDEX = offsetof(GfxLegacyNamedFrame,index),
-    LN_FOUND = offsetof(GfxLegacyNamedFrame,found),
-    LN_DESCRIPTOR = offsetof(GfxLegacyNamedFrame,descriptor),
-    LN_ID = offsetof(GfxLegacyNamedFrame,id),
-    LN_CURSOR = offsetof(GfxPointerTable,opaque_prefix),
-    LN_CAPACITY = offsetof(GfxPointerTable,capacity),
-    LN_RECORDS = offsetof(GfxPointerTable,records),
-    LN_PARAMETERS = offsetof(GfxNamedPrimitiveDescriptor,prefix) +
-        offsetof(GfxNamedPrimitiveDefault,parameters),
-    LN_DESCRIPTOR_BYTES = sizeof(GfxNamedPrimitiveDescriptor),
-    LN_DESCRIPTOR_WORDS = sizeof(GfxNamedPrimitiveDescriptor)/sizeof(uint32_t),
-    LN_NAME_LIMIT = 128
-};
-typedef char Gfx_LegacyNamedFrameLayout[(sizeof(GfxLegacyNamedFrame)==36 &&
-    LN_WORD==4 && LN_LOCAL_BYTES==8 && LN_INDEX==16 && LN_FOUND==20 &&
-    LN_DESCRIPTOR==28 && LN_ID==32 && LN_CURSOR==0 && LN_CAPACITY==8 &&
-    LN_RECORDS==12 && LN_PARAMETERS==33 && LN_DESCRIPTOR_BYTES==77 &&
-    LN_DESCRIPTOR_WORDS==19 && offsetof(GfxNamedPrimitiveDefault,name)==0) ? 1 : -1];
-
-/* @original Gfx_LegacyNamedPrimitiveOpNative (IGN_WIN.EXE @ 0x00460F90, original source unknown)
- * Complete-owner C forms retain different extents/schedules. Preserve original
- * first-live lookup,disjunctive removal validation,root clear and real delegation.
- * See windows_resource_legacy_named.md for the symbolic assembly exception.
- */
-__declspec(naked)
+/* @original Gfx_LegacyNamedPrimitiveOpNative (IGN_WIN.EXE @ 0x00460F90, original source unknown) */
 int32_t Gfx_LegacyNamedPrimitiveOpNative(const GfxNamedPrimitiveDescriptor *descriptor, int32_t id)
 {
-    __asm {
-        sub esp, LN_LOCAL_BYTES
-        push ebx
-        push esi
-        mov esi, [esp+LN_DESCRIPTOR-2*LN_WORD]
-        push edi
-        push ebp
-        test esi, esi
-        jne short legacy_nonnull
-        cmp dword ptr [esp+LN_ID], 0
-        jg short legacy_remove
-        mov ecx, [esp+LN_ID]
-        cmp dword ptr [g_nativeNamedControl+LN_CAPACITY], ecx
-        jle short legacy_zero
-legacy_remove:
-        mov eax, dword ptr [g_nativeNamedControl+LN_RECORDS]
-        mov ecx, [esp+LN_ID]
-        mov esi, [eax+ecx*LN_WORD]
-        mov eax, [esi]
-        push eax
-        call Gfx_FreeBytes
-        add esp, LN_WORD
-        mov eax, [esi+LN_PARAMETERS]
-        push eax
-        call Gfx_FreeBytes
-        mov eax, dword ptr [g_nativeNamedControl+LN_RECORDS]
-        mov ecx, [esp+LN_ID+LN_WORD]
-        add esp, LN_WORD
-        mov esi, [eax+ecx*LN_WORD]
-        push esi
-        call Gfx_FreeBytes
-        mov ecx, [esp+LN_ID+LN_WORD]
-        add esp, LN_WORD
-        mov dword ptr [g_nativeNamedControl+LN_RECORDS], 0
-        cmp dword ptr [g_nativeNamedControl+LN_CURSOR], ecx
-        jle short legacy_zero
-        mov dword ptr [g_nativeNamedControl+LN_CURSOR], ecx
-legacy_zero:
-        xor eax, eax
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, LN_LOCAL_BYTES
-        ret
-legacy_nonnull:
-        cmp dword ptr [esp+LN_ID], 0
-        jne legacy_validate
-        mov eax, dword ptr [g_nativeNamedControl+LN_CURSOR]
-        cmp dword ptr [g_nativeNamedControl+LN_CAPACITY], eax
-        jg short legacy_name_start
-        push offset g_nativeNamedControl
-        call Gfx_GrowPointerTable
-        mov ecx, [esp+LN_ID+LN_WORD]
-        add esp, LN_WORD
-        push ecx
-        push esi
-        call Gfx_NamedPrimitiveOpNative
-        add esp, 2*LN_WORD
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, LN_LOCAL_BYTES
-        ret
-legacy_name_start:
-        mov edx, [esi]
-        xor edi, edi
-        mov [esp+LN_FOUND], edi
-        test edx, edx
-        je short legacy_choose
-legacy_length:
-        cmp byte ptr [edx+edi], 0
-        je short legacy_length_done
-        inc edi
-        cmp edi, LN_NAME_LIMIT
-        jl short legacy_length
-legacy_length_done:
-        test edi, edi
-        je short legacy_choose
-        mov dword ptr [esp+LN_INDEX], 0
-        cmp dword ptr [g_nativeNamedControl+LN_CAPACITY], 0
-        jle short legacy_choose
-        mov ecx, dword ptr [g_nativeNamedControl+LN_RECORDS]
-legacy_lookup:
-        mov eax, [ecx]
-        test eax, eax
-        je short legacy_lookup_next
-        mov ebp, [eax]
-        test ebp, ebp
-        je short legacy_lookup_next
-        xor ebx, ebx
-        test edi, edi
-        jle short legacy_lookup_test
-legacy_compare:
-        mov al, [edx+ebx]
-        cmp [ebx+ebp], al
-        jne short legacy_compare_done
-        inc ebx
-        cmp ebx, edi
-        jl short legacy_compare
-legacy_compare_done:
-        test edi, edi
-legacy_lookup_test:
-        jne short legacy_found
-legacy_lookup_next:
-        add ecx, LN_WORD
-        inc dword ptr [esp+LN_INDEX]
-        mov eax, [esp+LN_INDEX]
-        cmp dword ptr [g_nativeNamedControl+LN_CAPACITY], eax
-        jg short legacy_lookup
-        jmp short legacy_choose
-legacy_found:
-        mov dword ptr [esp+LN_FOUND], 1
-        mov eax, [esp+LN_INDEX]
-        mov [esp+LN_ID], eax
-legacy_choose:
-        cmp dword ptr [esp+LN_FOUND], 0
-        jne short legacy_commit
-        mov ecx, dword ptr [g_nativeNamedControl+LN_CURSOR]
-        mov [esp+LN_ID], ecx
-        lea eax, [ecx+1]
-        cmp dword ptr [g_nativeNamedControl+LN_CAPACITY], eax
-        jle short legacy_cursor
-        lea ecx, [eax*LN_WORD]
-        add ecx, dword ptr [g_nativeNamedControl+LN_RECORDS]
-legacy_scan:
-        cmp dword ptr [ecx], 0
-        je short legacy_cursor
-        add ecx, LN_WORD
-        inc eax
-        cmp dword ptr [g_nativeNamedControl+LN_CAPACITY], eax
-        jg short legacy_scan
-legacy_cursor:
-        mov dword ptr [g_nativeNamedControl+LN_CURSOR], eax
-        jmp short legacy_commit
-legacy_validate:
-        jl legacy_invalid
-        mov ecx, [esp+LN_ID]
-        cmp dword ptr [g_nativeNamedControl+LN_CAPACITY], ecx
-        jle legacy_invalid
-legacy_commit:
-        mov eax, dword ptr [g_nativeNamedControl+LN_RECORDS]
-        mov ecx, [esp+LN_ID]
-        lea ebx, [eax+ecx*LN_WORD]
-        mov edi, [ebx]
-        test edi, edi
-        jne short legacy_replace
-        push LN_DESCRIPTOR_BYTES
-        call Gfx_AllocBytes
-        add esp, LN_WORD
-        mov [ebx], eax
-        jmp short legacy_copy
-legacy_replace:
-        mov eax, [edi]
-        push eax
-        call Gfx_FreeBytes
-        add esp, LN_WORD
-        mov dword ptr [edi], 0
-        mov eax, [edi+LN_PARAMETERS]
-        push eax
-        call Gfx_FreeBytes
-        mov dword ptr [edi+LN_PARAMETERS], 0
-        add esp, LN_WORD
-legacy_copy:
-        mov eax, dword ptr [g_nativeNamedControl+LN_RECORDS]
-        mov ecx, [esp+LN_ID]
-        mov ebx, [eax+ecx*LN_WORD]
-        mov ecx, LN_DESCRIPTOR_WORDS
-        mov edi, ebx
-        push ebx
-        rep movsd
-        movsb
-        mov eax, [ebx]
-        add ebx, LN_PARAMETERS
-        push eax
-        call Gfx_CopyAllocatedString
-        add esp, 2*LN_WORD
-        mov eax, [ebx]
-        push ebx
-        push eax
-        call Gfx_CopyPrimitiveParameters
-        mov eax, [esp+LN_ID+2*LN_WORD]
-        add esp, 2*LN_WORD
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, LN_LOCAL_BYTES
-        ret
-legacy_invalid:
-        xor eax, eax
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, LN_LOCAL_BYTES
-        ret
+    volatile GfxPointerTable *table = &g_nativeNamedControl;
+    volatile GfxNamedPrimitiveDescriptor *record;
+    volatile uint32_t *slot;
+
+    if (!descriptor) {
+        if (id > 0 || id < table->capacity) {
+            record = (volatile GfxNamedPrimitiveDescriptor *)(uintptr_t)table->records[id];
+            Gfx_FreeBytes((void *)record->prefix.name);
+            Gfx_FreeBytes(record->prefix.parameters);
+            Gfx_FreeBytes((void *)(uintptr_t)table->records[id]);
+            /* Legacy removal clears the table root and leaves the old slot. */
+            table->records = 0;
+            if (id < (int32_t)table->opaque_prefix[0])
+                table->opaque_prefix[0] = (uint32_t)id;
+        }
+        return 0;
     }
+
+    if (id == 0) {
+        volatile int32_t cursor = (int32_t)table->opaque_prefix[0];
+        const volatile char *name;
+        int32_t length = 0;
+        int32_t found = 0;
+        uint32_t next;
+
+        if (cursor >= table->capacity) {
+            Gfx_GrowPointerTable((GfxPointerTable *)table);
+            return Gfx_NamedPrimitiveOpNative(descriptor, 0);
+        }
+
+        name = ((const volatile GfxNamedPrimitiveDescriptor *)descriptor)->prefix.name;
+        if (name) {
+            while (length < 128 && name[length] != 0)
+                ++length;
+        }
+        if (length && table->capacity > 0) {
+            const volatile uint32_t *records = table->records;
+            int32_t i = 0;
+
+            do {
+                record = (volatile GfxNamedPrimitiveDescriptor *)(uintptr_t)records[i];
+                if (record) {
+                    const volatile char *stored_name = record->prefix.name;
+                    if (stored_name) {
+                        int32_t offset;
+                        for (offset = 0; offset < length; ++offset) {
+                            volatile char requested = name[offset];
+                            if (stored_name[offset] != requested)
+                                break;
+                        }
+                        /* The original tests the query length, so mismatches
+                         * still select the first non-NULL name. */
+                        id = i;
+                        found = 1;
+                        break;
+                    }
+                }
+                ++i;
+            } while (i < table->capacity);
+        }
+
+        if (!found) {
+            id = (int32_t)table->opaque_prefix[0];
+            next = (uint32_t)id + 1u;
+            if ((int32_t)next < table->capacity) {
+                const volatile uint32_t *records = table->records;
+                while (records[next]) {
+                    ++next;
+                    if ((int32_t)next >= table->capacity)
+                        break;
+                }
+            }
+            table->opaque_prefix[0] = next;
+        }
+    } else if (id < 0 || id >= table->capacity) {
+        return 0;
+    }
+
+    slot = table->records + id;
+    record = (volatile GfxNamedPrimitiveDescriptor *)(uintptr_t)*slot;
+    if (record) {
+        Gfx_FreeBytes((void *)record->prefix.name);
+        record->prefix.name = 0;
+        Gfx_FreeBytes(record->prefix.parameters);
+        record->prefix.parameters = 0;
+    } else {
+        *slot = (uintptr_t)Gfx_AllocBytes(sizeof(*record));
+    }
+
+    record = (volatile GfxNamedPrimitiveDescriptor *)(uintptr_t)table->records[id];
+    Gfx_CopyNamedRecordBytes(record, descriptor);
+    Gfx_CopyAllocatedString(record->prefix.name, (char **)&record->prefix.name);
+    Gfx_CopyPrimitiveParameters(record->prefix.parameters, (uint32_t **)&record->prefix.parameters);
+    return id;
 }
 
 /* @original Gfx_NamedPrimitiveOpNative (IGN_WIN.EXE @ 0x00460DE0, original source unknown) */
@@ -4101,6 +3963,7 @@ void Gfx_BakeResourceLightmaps(GfxSecondaryDescriptor *camera)
     int triangle, id = 0, light_count = 0, i, j, fallback_id, image_id;
     int width, height, tex_width, tex_height, step, exponent;
     float length_u, length_v, fraction_u, fraction_v;
+    volatile float grid_u, grid_v;
     float extent_u, extent_v, tex_scale, edge_lengths[2], vertex_lengths[3];
     double ratio, scale;
     union { float value; int32_t bits; } rounded;
@@ -4153,13 +4016,14 @@ void Gfx_BakeResourceLightmaps(GfxSecondaryDescriptor *camera)
                     width = (width + 1) / 2;
                     height = (height + 1) / 2;
                 }
-                fraction_u = ((float)step * width * g_resourceLightmapConstants.units_per_cell) / length_u;
-                fraction_v = ((float)step * height * g_resourceLightmapConstants.units_per_cell) / length_v;
+                /* Round the lighting grid fractions before using them in the quad. */
+                grid_u = ((float)step * width * g_resourceLightmapConstants.units_per_cell) / length_u;
+                grid_v = ((float)step * height * g_resourceLightmapConstants.units_per_cell) / length_v;
 #define BAKE_LIGHT_AXIS(axis) \
-                corners[3].axis = (g_lightmapQuadVertices[3].axis - g_lightmapQuadVertices[0].axis) * fraction_v + g_lightmapQuadVertices[0].axis; \
+                corners[3].axis = (g_lightmapQuadVertices[3].axis - g_lightmapQuadVertices[0].axis) * grid_v + g_lightmapQuadVertices[0].axis; \
                 lit[0].axis = g_lightmapQuadVertices[0].axis; \
-                lit[1].axis = g_lightmapQuadVertices[0].axis + (g_lightmapQuadVertices[1].axis - g_lightmapQuadVertices[0].axis) * fraction_u; \
-                lit[2].axis = corners[3].axis + (g_lightmapQuadVertices[1].axis - g_lightmapQuadVertices[0].axis) * fraction_u; \
+                lit[1].axis = g_lightmapQuadVertices[0].axis + (g_lightmapQuadVertices[1].axis - g_lightmapQuadVertices[0].axis) * grid_u; \
+                lit[2].axis = corners[3].axis + (g_lightmapQuadVertices[1].axis - g_lightmapQuadVertices[0].axis) * grid_u; \
                 lit[3].axis = corners[3].axis
                 BAKE_LIGHT_AXIS(x); BAKE_LIGHT_AXIS(y); BAKE_LIGHT_AXIS(z);
 #undef BAKE_LIGHT_AXIS
@@ -4254,10 +4118,14 @@ void Gfx_BakeResourceLightmaps(GfxSecondaryDescriptor *camera)
 #undef BAKE_DELTA
                 for (j = 0; j < 2; ++j) edge_lengths[j] = (float)Vec3d_Length(&axes[j]);
                 for (j = 0; j < 2; ++j) Vec3d_Normalize(&axes[j]);
-                for (i = 0; i < 3; ++i)
-                    for (j = 0; j < 2; ++j)
-                        ((float *)mesh->storage20)[6*triangle + 2*i+j] =
-                            (float)(Vec3d_DotProduct(&axes[j], &directions[i]) * vertex_lengths[i] / edge_lengths[j]);
+                for (i = 0; i < 3; ++i) {
+                    for (j = 0; j < 2; ++j) {
+                        double coordinate = Vec3d_DotProduct(&axes[j], &directions[i]);
+                        coordinate *= vertex_lengths[i];
+                        coordinate /= edge_lengths[j];
+                        ((float *)mesh->storage20)[6*triangle + 2*i+j] = (float)coordinate;
+                    }
+                }
                 for (i = 0; i < 6; ++i) {
                     uv = (float *)mesh->storage20 + 6*triangle+i;
                     if (*uv > g_resourceLightmapConstants.one) *uv = 0.999999f;

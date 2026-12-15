@@ -112,3 +112,5 @@ The419-byte60DE0 operation is now matched in its complete owner;see
 windows_named_primitive_operation_match.md for current producer/context/native
 evidence. Earlier differing-callee statements describe the earlier batch. No
 legacy,hash,pair,copy or countdown producer loses its established match.
+
+The [reviewed C manager](../ports/legacy-named.md) preserves first-live selection, removal of the table root, forward record copying and the delegation path under ordinary cdecl entry conditions.

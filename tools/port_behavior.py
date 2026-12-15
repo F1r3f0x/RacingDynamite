@@ -30,6 +30,17 @@ class Contract:
 
 # A review selects a known contract. Only the registry supplies executable paths.
 CONTRACTS = {
+    'gfx-resource-bake-v1': Contract(
+        0x63cd0, '_Gfx_BakeResourceLightmaps', 'tests/resource_manager/run_bake.py',
+        ('tests/resource_manager/bake.py', 'tests/resource_manager/bake_caller.c',
+         'tests/resource_manager/power.py', 'tests/font_scan/contract.py', 'tests/table_init/contract.py',
+         'tools/build_directplay_imports.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/gfx-resource-bake-contract'), 95),
+    'gfx-resource-legacy-v1': Contract(
+        0x60f90, '_Gfx_LegacyNamedPrimitiveOpNative', 'tests/resource_manager/run_legacy.py',
+        ('tests/resource_manager/legacy.py', 'tests/resource_manager/legacy_caller.c',
+         'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/gfx-resource-legacy-contract'), 112),
     'gfx-resource-rotation-v1': Contract(
         0x5eb40, '_Gfx_BuildCombinedResourceRotation', 'tests/resource_queue/run_rotation.py',
         ('tests/resource_queue/rotation.py', 'tests/resource_queue/caller.c',
