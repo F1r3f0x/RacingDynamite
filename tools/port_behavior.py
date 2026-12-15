@@ -30,6 +30,22 @@ class Contract:
 
 # A review selects a known contract. Only the registry supplies executable paths.
 CONTRACTS = {
+    'lisa-left-emitter-v1': Contract(
+        0x24e470, '_Lisa_EmitRasterLeftEdge', 'tests/lisa_left_edges/run_emitter.py',
+        ('tests/lisa_left_edges/emitter.py', 'tests/lisa_left_edges/original_pixels.py',
+         'tests/lisa_left_edges/expected_pixels.h', 'tests/lisa_left_edges/caller.c',
+         'tests/lisa_left_edges/native_callers.py', 'tests/lisa_left_clamp/native_binding.py',
+         'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py',
+         'tools/lisa_command_tables.py', 'tools/vendor_runtime.py', 'tools/matching_core.py'),
+        Path('build/lisa-left-emit'), 161),
+    'lisa-left-builder-v1': Contract(
+        0x24e240, '_Lisa_BuildRasterLeftEdges', 'tests/lisa_left_edges/run_builder.py',
+        ('tests/lisa_left_edges/builder.py', 'tests/lisa_left_edges/original_pixels.py',
+         'tests/lisa_left_edges/expected_pixels.h', 'tests/lisa_left_edges/caller.c',
+         'tests/lisa_left_edges/native_callers.py', 'tests/lisa_left_clamp/native_binding.py',
+         'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py',
+         'tools/lisa_command_tables.py', 'tools/vendor_runtime.py', 'tools/matching_core.py'),
+        Path('build/lisa-left-build'), 161),
     'lisa-left-step-v1': Contract(
         0x24ea00, '_Lisa_InitRasterLeftSteps', 'tests/lisa_left_step/run.py',
         ('tests/lisa_left_step/oracle.py', 'tests/lisa_left_step/caller.c',

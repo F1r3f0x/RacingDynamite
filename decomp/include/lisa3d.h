@@ -856,10 +856,10 @@ void Lisa_BuildRasterPackets(const volatile LisaRasterEdgeInput *edge,
 void Lisa_BuildClippedRasterPackets(volatile LisaRasterEdgeInput *edge,
     uint32_t *workspace);
 void Lisa_BuildRasterLeftEdges(const volatile LisaRasterEdgeInput *edge,
-    uint32_t *workspace); /* Register-only call: ESI = edge, EBX = workspace. */
+    uint32_t *workspace); /* Cdecl edge/workspace pair. */
 void Lisa_BuildClippedRasterLeftEdges(volatile LisaRasterEdgeInput *edge,
     uint32_t *workspace);
-void Lisa_EmitRasterLeftEdge(LisaRasterLeftEdgeCursor *cursor); /* Register-only call: EBX = output, EDX = fixed X, ECX = row count. */
+void Lisa_EmitRasterLeftEdge(LisaRasterLeftEdgeCursor *cursor); /* Cdecl private cursor, updated on return. */
 void Lisa_EmitClippedRasterLeftEdge(LisaRasterLeftEdgeCursor *cursor);
 
 typedef struct LisaRasterPacketCursor {

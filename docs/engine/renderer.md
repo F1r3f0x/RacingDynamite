@@ -357,3 +357,5 @@ The four textured triangle parents retain presort X bounds, the original Y tie o
 LISA left-edge continuation compares X1 and the right bound as signed words, returns on equality, and rereads the endpoint/bound before publishing a final bound reload. The otherwise unused distance still performs observable reads. [Reviewed clamp, real caller pixel cases and limits](../ports/lisa-left-right-clamp.md)
 
 LISA left-edge initialization uses the saturated reciprocal for heights zero through two, a 2^32/height reciprocal through 65,536, and signed division above that unsigned threshold. It rereads Y0/X0 and the published step before the initial-coordinate correction. [Reviewed arithmetic, aliases and native pixel limits](../ports/lisa-left-edge-step.md)
+
+The raw LISA left-edge builder skips only zero integer-row counts. Its emitter captures the step once and preserves the fractional carry; nonpositive initial counts emit one row, including signed-minimum decrement overflow. All nine ordinary-left sites now call the C builder directly. [Reviewed rows, three-parent pixel evidence and limits](../ports/lisa-raw-left-edges.md)

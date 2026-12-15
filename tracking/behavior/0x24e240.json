@@ -1,0 +1,52 @@
+{
+  "rva": 2417216,
+  "symbol": "Lisa_BuildRasterLeftEdges",
+  "owner": "decomp/src/lisa3d.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "lisa-left-builder-v1",
+  "scope": "Compare ordered signed-integer header writes, zero-only skipping, live header/start rereads after actual original step execution, aliases, first pointer/write/division faults and complete caller-data/state pages. Execute the original emitter through a test-only private-ABI adapter. Native tests bind all three parent callers and every pixel of 84 original parent cases, with a separate original zero-row header check; the header mutation fails native pixels.",
+  "assumptions": [
+    "Windows x86 cdecl",
+    "All nine original parent sites save and restore working registers and consume only memory; they now make typed cdecl calls to a complete C builder",
+    "Test-only adapters execute unchanged original step/emitter bodies and preserve the C caller nonvolatile registers; accepted helper contracts and native production calls cover the C closure",
+    "Original 96-byte state and the existing workspace/header layouts retain their data values",
+    "Native geometry covers all three parents and both edge assignments; original visit counts renew with the pixel expectations"
+  ],
+  "exclusions": [
+    "Private stack/code aliases, incidental original scratch registers/condition flags and exception recovery",
+    "Execution beyond 512 observed shared accesses, concurrency and exhaustive geometry/assets",
+    "General UV/compositing or whole-game fidelity; native texture and lookup values are constant"
+  ],
+  "fixtures": {
+    "tests/lisa_left_edges/run_builder.py": "3e4af26adffbfb7280351683b0414518b5f22be33915f9ac37fa7e19267f3255",
+    "tests/lisa_left_edges/builder.py": "a31a40518cd1c9c82c30e8daf902c2992bebf3532e5d4ae96a59aec3dc67b6f3",
+    "tests/lisa_left_edges/original_pixels.py": "2750e74d7a5e5e675ed4de959a157cc421af4333d8b1d5384eb872fa081f9593",
+    "tests/lisa_left_edges/expected_pixels.h": "d56c865c8965c3e55d02b4779968a7df233e26417dd7ad9cda84f7e83a481c47",
+    "tests/lisa_left_edges/caller.c": "799fe2dd3d0fcebf8fb90807e978842523069f6cc981102f016edc74f1ac39a8",
+    "tests/lisa_left_edges/native_callers.py": "618169fc964db2226e06ff0511057dd2e5cb0a339ebff760c0e756a763fe8aa1",
+    "tests/lisa_left_clamp/native_binding.py": "cef6409005b64887867dec1ab672e6b662ece8f2c4e022da6ecb89d387e6cd4e",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82",
+    "tools/lisa_command_tables.py": "3a5591a1343d33b6a89f9cf0737dbe38f33d072ad4fae8b08d5824a1b44c36f2",
+    "tools/vendor_runtime.py": "746ce6e23d58a049150d14a811f75c2ea5fd51916817ee276c593271e7aca17b",
+    "tools/matching_core.py": "56bd7503aa01043143cef4193d8fdb48a2b4a35598776716fec28171c6c1d42c"
+  },
+  "review": {
+    "commit": "e4aa8d1efff5f25419df89644523874000fa1628",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-lisa-raw-left-edges/reviewed",
+    "result": "build/lisa-left-build/6d8d9d7b0ac745e98d9c1aaa8a8d5cad/result.json",
+    "result_sha256": "aa2733a0dd2d2c16218878eb18f4989a24ab665efc0ab573c21ed0cf7b536f9a",
+    "owner_sha256": "14dd7f2086558daf400b8e9b018a349a9bd07f9ce760dc4ede21782633513bcf",
+    "link_report_sha256": "e4070db7573af6c06893676658ff56865e3bef2dcfe513806007da1c392f5904",
+    "cases_sha256": "4f8897c8ed4692b35fab0a9cfd3c7499f9a743618891fe36e1cfbc59893ebbac",
+    "cases": 197,
+    "mutation_detections": 194,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 161
+    }
+  }
+}

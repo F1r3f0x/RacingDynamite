@@ -3186,30 +3186,42 @@ void Lisa_DrawOpaqueSpanRows(LisaOpaqueSpanCursor *cursor)
 }
 
 #pragma code_seg(".raster")
-/* @original Lisa_EmitRasterLeftEdge (IGN_WIN.EXE @ 0x0064E470, original source unknown)
- * @fidelity EXACT
- * EBX is the row destination, EDX the fixed X and ECX the signed count.
- */
-__declspec(naked)
+typedef char LisaLeftCursorLayout28[(sizeof(LisaRasterLeftEdgeCursor)==28 &&
+    offsetof(LisaRasterLeftEdgeCursor,x16_16)==4 &&
+    offsetof(LisaRasterLeftEdgeCursor,remaining)==24) ? 1 : -1];
+
+/* @original Lisa_EmitRasterLeftEdge (IGN_WIN.EXE @ 0x0064E470) */
 void Lisa_EmitRasterLeftEdge(LisaRasterLeftEdgeCursor *cursor)
 {
-    __asm {
-        mov ebp, g_lisaRasterEdgeState.x_step
-        mov edi, edx
-        sar edx, 16
-        mov eax, ebp
-        shl ebp, 16
-        sar eax, 16
-        shl edi, 16
-    emit_row:
-        mov [ebx], edx
-        add edi, ebp
-        adc edx, eax
-        add ebx, 4
-        dec ecx
-        jg short emit_row
-        ret
-    }
+    volatile uint32_t step;
+    uint32_t output_address, fixed_x, x_integer, x_fraction;
+    uint32_t integer_step, fraction_step, remaining, old_fraction, carry;
+    int again;
+    step = g_lisaRasterEdgeState.x_step;
+    output_address = (uint32_t)(uintptr_t)cursor->output;
+    fixed_x = cursor->x16_16;
+    remaining = cursor->remaining;
+    x_integer = (fixed_x >> 16) | ((0u - (fixed_x >> 31)) << 16);
+    x_fraction = fixed_x << 16;
+    integer_step = (step >> 16) | ((0u - (step >> 31)) << 16);
+    fraction_step = step << 16;
+    do {
+        *(volatile uint32_t *)(uintptr_t)output_address = x_integer;
+        old_fraction = x_fraction;
+        x_fraction += fraction_step;
+        carry = x_fraction < old_fraction;
+        x_integer += integer_step + carry;
+        output_address += 4u;
+        /* DEC/JG tests the signed pre-decrement count, including overflow. */
+        again = (int32_t)remaining > 1;
+        remaining--;
+    } while (again);
+    cursor->output = (uint32_t *)(uintptr_t)output_address;
+    cursor->x_integer = x_integer;
+    cursor->x_fraction = x_fraction;
+    cursor->integer_step = integer_step;
+    cursor->fraction_step = fraction_step;
+    cursor->remaining = remaining;
 }
 #pragma code_seg()
 
@@ -3768,36 +3780,29 @@ void Lisa_BuildRasterPackets(const volatile LisaRasterEdgeInput *edge,
     }
 }
 
-/* @original Lisa_BuildRasterLeftEdges (IGN_WIN.EXE @ 0x0064E240, original source unknown)
- * @fidelity EXACT
- * ESI points to the edge, EBX to the header followed by the row words.
- */
-__declspec(naked)
+/* @original Lisa_BuildRasterLeftEdges (IGN_WIN.EXE @ 0x0064E240) */
 void Lisa_BuildRasterLeftEdges(const volatile LisaRasterEdgeInput *edge,
     uint32_t *workspace)
 {
-    __asm {
-        push ebp
-        mov edx, [esi+4]
-        sar edx, 8
-        mov [ebx], edx
-        mov eax, [esi+12]
-        sar eax, 8
-        sub eax, edx
-        mov [ebx+4], eax
-        test eax, eax
-        je short finished
-        push esi
-        call Lisa_InitRasterLeftSteps
-        add esp, 4
-        mov ecx, [ebx+4]
-        mov edx, g_lisaRasterEdgeState.start_x
-        add ebx, 8
-        call Lisa_EmitRasterLeftEdge
-    finished:
-        pop ebp
-        ret
-    }
+    volatile uint32_t *output = workspace;
+    volatile uint32_t first_y, last_y, row_count;
+    LisaRasterLeftEdgeCursor cursor;
+    first_y = edge->y0;
+    first_y = (first_y >> 8) | ((0u - (first_y >> 31)) << 24);
+    output[0] = first_y;
+    last_y = edge->y1;
+    last_y = (last_y >> 8) | ((0u - (last_y >> 31)) << 24);
+    row_count = last_y - first_y;
+    output[1] = row_count;
+    if (row_count == 0)
+        return;
+    Lisa_InitRasterLeftSteps(edge);
+    cursor.remaining = output[1];
+    cursor.x16_16 = g_lisaRasterEdgeState.start_x;
+    cursor.output = (uint32_t *)(uintptr_t)((uint32_t)(uintptr_t)workspace + 8u);
+    cursor.x_integer = cursor.x_fraction = 0;
+    cursor.integer_step = cursor.fraction_step = 0;
+    Lisa_EmitRasterLeftEdge(&cursor);
 }
 
 /* @original Lisa_BuildClippedRasterPackets (IGN_WIN.EXE @ 0x0064E270, original source unknown)
@@ -4548,7 +4553,7 @@ void Lisa_DrawRasterCompositedTriangle(const LisaRasterCompositedCommand *comman
         if (clipped) {
             LISA_BUILD_EDGE_ROWS(Lisa_BuildClippedRasterLeftEdges, left_workspace);
         } else {
-            LISA_BUILD_EDGE_ROWS(Lisa_BuildRasterLeftEdges, left_workspace);
+            Lisa_BuildRasterLeftEdges(&g_lisaRasterParentEdge, left_workspace);
         }
         packet_workspace = (uint32_t *)g_lisaRasterizerWorkspaceA;
         /* Clipping changed the input; the raw path retains its first endpoint. */
@@ -4602,7 +4607,7 @@ void Lisa_DrawRasterCompositedTriangle(const LisaRasterCompositedCommand *comman
         if (clipped) {
             LISA_BUILD_EDGE_ROWS(Lisa_BuildClippedRasterLeftEdges, left_workspace);
         } else {
-            LISA_BUILD_EDGE_ROWS(Lisa_BuildRasterLeftEdges, left_workspace);
+            Lisa_BuildRasterLeftEdges(&g_lisaRasterParentEdge, left_workspace);
         }
         left_workspace = (uint32_t *)g_lisaRasterizerWorkspaceB;
         if (!clipped) cursor.frame_row = g_lisaRasterParentFrameRow;
@@ -4647,7 +4652,7 @@ void Lisa_DrawRasterCompositedTriangle(const LisaRasterCompositedCommand *comman
         if (clipped) {
             LISA_BUILD_EDGE_ROWS(Lisa_BuildClippedRasterLeftEdges, left_workspace);
         } else {
-            LISA_BUILD_EDGE_ROWS(Lisa_BuildRasterLeftEdges, left_workspace);
+            Lisa_BuildRasterLeftEdges(&g_lisaRasterParentEdge, left_workspace);
         }
         left_workspace = (uint32_t *)g_lisaRasterizerWorkspaceB;
         packet_workspace = (uint32_t *)g_lisaRasterizerWorkspaceA;
@@ -4827,7 +4832,7 @@ void Lisa_DrawRasterWrappedUvTriangle(const LisaRasterTexturedCommand *command)
         if (clipped) {
             LISA_BUILD_EDGE_ROWS(Lisa_BuildClippedRasterLeftEdges, left_workspace);
         } else {
-            LISA_BUILD_EDGE_ROWS(Lisa_BuildRasterLeftEdges, left_workspace);
+            Lisa_BuildRasterLeftEdges(&g_lisaRasterParentEdge, left_workspace);
         }
         packet_workspace = (uint32_t *)g_lisaRasterizerWorkspaceA;
         /* Clipping changed the input; the raw path retains its first endpoint. */
@@ -4881,7 +4886,7 @@ void Lisa_DrawRasterWrappedUvTriangle(const LisaRasterTexturedCommand *command)
         if (clipped) {
             LISA_BUILD_EDGE_ROWS(Lisa_BuildClippedRasterLeftEdges, left_workspace);
         } else {
-            LISA_BUILD_EDGE_ROWS(Lisa_BuildRasterLeftEdges, left_workspace);
+            Lisa_BuildRasterLeftEdges(&g_lisaRasterParentEdge, left_workspace);
         }
         left_workspace = (uint32_t *)g_lisaRasterizerWorkspaceB;
         if (!clipped) cursor.frame_row = g_lisaRasterParentFrameRow;
@@ -4926,7 +4931,7 @@ void Lisa_DrawRasterWrappedUvTriangle(const LisaRasterTexturedCommand *command)
         if (clipped) {
             LISA_BUILD_EDGE_ROWS(Lisa_BuildClippedRasterLeftEdges, left_workspace);
         } else {
-            LISA_BUILD_EDGE_ROWS(Lisa_BuildRasterLeftEdges, left_workspace);
+            Lisa_BuildRasterLeftEdges(&g_lisaRasterParentEdge, left_workspace);
         }
         left_workspace = (uint32_t *)g_lisaRasterizerWorkspaceB;
         packet_workspace = (uint32_t *)g_lisaRasterizerWorkspaceA;
@@ -5100,7 +5105,7 @@ void Lisa_DrawRasterTexturedTriangle(const LisaRasterTexturedCommand *command)
         if (clipped) {
             LISA_BUILD_EDGE_ROWS(Lisa_BuildClippedRasterLeftEdges, left_workspace);
         } else {
-            LISA_BUILD_EDGE_ROWS(Lisa_BuildRasterLeftEdges, left_workspace);
+            Lisa_BuildRasterLeftEdges(&g_lisaRasterParentEdge, left_workspace);
         }
         packet_workspace = (uint32_t *)g_lisaRasterizerWorkspaceA;
         /* Clipping changed the input; the raw path retains its first endpoint. */
@@ -5154,7 +5159,7 @@ void Lisa_DrawRasterTexturedTriangle(const LisaRasterTexturedCommand *command)
         if (clipped) {
             LISA_BUILD_EDGE_ROWS(Lisa_BuildClippedRasterLeftEdges, left_workspace);
         } else {
-            LISA_BUILD_EDGE_ROWS(Lisa_BuildRasterLeftEdges, left_workspace);
+            Lisa_BuildRasterLeftEdges(&g_lisaRasterParentEdge, left_workspace);
         }
         left_workspace = (uint32_t *)g_lisaRasterizerWorkspaceB;
         if (!clipped) cursor.frame_row = g_lisaRasterParentFrameRow;
@@ -5199,7 +5204,7 @@ void Lisa_DrawRasterTexturedTriangle(const LisaRasterTexturedCommand *command)
         if (clipped) {
             LISA_BUILD_EDGE_ROWS(Lisa_BuildClippedRasterLeftEdges, left_workspace);
         } else {
-            LISA_BUILD_EDGE_ROWS(Lisa_BuildRasterLeftEdges, left_workspace);
+            Lisa_BuildRasterLeftEdges(&g_lisaRasterParentEdge, left_workspace);
         }
         left_workspace = (uint32_t *)g_lisaRasterizerWorkspaceB;
         packet_workspace = (uint32_t *)g_lisaRasterizerWorkspaceA;
