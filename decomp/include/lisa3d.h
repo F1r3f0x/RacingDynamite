@@ -840,7 +840,7 @@ extern volatile int32_t g_lisaRasterClipLeftFixed;
 #define g_lisaRasterParentFirstIndex (g_lisaRasterizerDispatch[4])
 
 void Lisa_InitRasterEdgeSteps(const volatile LisaRasterEdgeInput *edge); /* ESI = edge. */
-void Lisa_InitRasterLeftSteps(const volatile LisaRasterEdgeInput *edge); /* Register-only call: ESI = edge. */
+void Lisa_InitRasterLeftSteps(const volatile LisaRasterEdgeInput *edge); /* Cdecl edge pointer. */
 /* Private raster leaf. EBX and ESI are scratch in addition to the usual volatile registers. */
 void Lisa_InitRasterGradients(void);
 /* Private raster ABI. Supply the mutable textured edge in ESI. */

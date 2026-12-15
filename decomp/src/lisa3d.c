@@ -3505,62 +3505,42 @@ void Lisa_InitRasterEdgeSteps(const volatile LisaRasterEdgeInput *edge)
     }
 }
 
-/* @original Lisa_InitRasterLeftSteps (IGN_WIN.EXE @ 0x0064EA00, original source unknown)
- * @fidelity EXACT
- * ESI points to the edge. The unsigned height chooses reciprocal or signed division.
- */
-__declspec(naked)
+/* @original Lisa_InitRasterLeftSteps (IGN_WIN.EXE @ 0x0064EA00) */
 void Lisa_InitRasterLeftSteps(const volatile LisaRasterEdgeInput *edge)
 {
-    enum { FIRST_X = offsetof(LisaRasterEdgeInput, x0), FIRST_Y = offsetof(LisaRasterEdgeInput, y0), SECOND_X = offsetof(LisaRasterEdgeInput, x1), SECOND_Y = offsetof(LisaRasterEdgeInput, y1), X_STEP = offsetof(LisaRasterEdgeState, x_step), START_X = offsetof(LisaRasterEdgeState, start_x) };
-    __asm {
-        mov eax, [esi+FIRST_Y]
-        mov ecx, [esi+SECOND_Y]
-        sub ecx, eax
-        cmp ecx, 10000h
-        ja short divide_step
-        mov edx, 1
-        xor eax, eax
-        cmp ecx, 2
-        ja short reciprocal
-        mov ecx, 7fffffffh
-        jmp short multiply_step
-    reciprocal:
-        div ecx
-        mov ecx, eax
-    multiply_step:
-        mov edx, [esi+FIRST_X]
-        mov eax, [esi+SECOND_X]
-        sub eax, edx
-        imul ecx
-        shl edx, 16
-        shr eax, 16
-        or eax, edx
-        mov dword ptr [g_lisaRasterEdgeState+X_STEP], eax
-        jmp short initial_x
-    divide_step:
-        mov edx, [esi+FIRST_X]
-        mov eax, [esi+SECOND_X]
-        sub eax, edx
-        mov edx, eax
-        sar edx, 16
-        shl eax, 16
-        idiv ecx
-        mov dword ptr [g_lisaRasterEdgeState+X_STEP], eax
-    initial_x:
-        mov eax, [esi+FIRST_Y]
-        and eax, 0ffh
-        mov edx, 100h
-        mov ecx, [esi+FIRST_X]
-        sub edx, eax
-        mov eax, dword ptr [g_lisaRasterEdgeState+X_STEP]
-        shl ecx, 8
-        sar eax, 8
-        imul edx, eax
-        add edx, ecx
-        mov dword ptr [g_lisaRasterEdgeState+START_X], edx
-        ret
+    volatile uint32_t first_y, last_y, height, first_x, last_x, difference;
+    volatile uint32_t ratio, remainder, fraction, step, product;
+    uint64_t wide_product;
+    first_y = edge->y0;
+    last_y = edge->y1;
+    height = last_y - first_y;
+    if (height <= 0x10000u) {
+        if (height <= 2u)
+            ratio = 0x7fffffffu;
+        else {
+            /* Capture quotient and remainder separately with the pinned optimizer. */
+            ratio = 0xffffffffu / height;
+            remainder = 0xffffffffu % height;
+            if (remainder == height - 1u)
+                ratio = ratio + 1u;
+        }
+        first_x = edge->x0;
+        last_x = edge->x1;
+        difference = last_x - first_x;
+        wide_product = (uint64_t)((int64_t)(int32_t)difference * (int64_t)(uint32_t)ratio);
+        g_lisaRasterEdgeState.x_step = (uint32_t)(wide_product >> 16);
+    } else {
+        first_x = edge->x0;
+        last_x = edge->x1;
+        difference = last_x - first_x;
+        LISA_DIVIDE_EDGE_STEP(difference, height, g_lisaRasterEdgeState.x_step);
     }
+    first_y = edge->y0;
+    fraction = 0x100u - (first_y & 0xffu);
+    first_x = edge->x0;
+    step = g_lisaRasterEdgeState.x_step;
+    product = fraction * ((step >> 8) | ((0u - (step >> 31)) << 24));
+    g_lisaRasterEdgeState.start_x = (first_x << 8) + product;
 }
 
 #pragma optimize("s", on)
@@ -3807,7 +3787,9 @@ void Lisa_BuildRasterLeftEdges(const volatile LisaRasterEdgeInput *edge,
         mov [ebx+4], eax
         test eax, eax
         je short finished
+        push esi
         call Lisa_InitRasterLeftSteps
+        add esp, 4
         mov ecx, [ebx+4]
         mov edx, g_lisaRasterEdgeState.start_x
         add ebx, 8
@@ -4376,7 +4358,9 @@ void Lisa_BuildClippedRasterLeftEdges(volatile LisaRasterEdgeInput *edge,
         test eax, eax
         je short continuation
         push esi
+        push esi
         call Lisa_InitRasterLeftSteps
+        add esp, 4
         mov ecx, [ebx+4]
         mov edx, g_lisaRasterEdgeState.start_x
         add ebx, 8
@@ -4407,7 +4391,9 @@ void Lisa_BuildClippedRasterLeftEdges(volatile LisaRasterEdgeInput *edge,
         test eax, eax
         je short complete
         add [ebx+4], eax
+        push esi
         call Lisa_InitRasterLeftSteps
+        add esp, 4
         mov ecx, g_lisaRasterClipContinuationRows
         mov edx, g_lisaRasterEdgeState.start_x
         mov ebx, g_lisaRasterEdgeState.opaque_clipped_output_cursor

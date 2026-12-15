@@ -1,0 +1,55 @@
+{
+  "rva": 2419200,
+  "symbol": "Lisa_InitRasterLeftSteps",
+  "owner": "decomp/src/lisa3d.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "lisa-left-step-v1",
+  "scope": "Compare unsigned height branches, tiny-height saturation, reciprocal/signed-product arithmetic, signed paired-division faults and live post-publication Y0/X0/step rereads. Check complete caller-data/state pages, ordering, aliases, pointer/write faults, nonvolatile registers, stack/arguments and DF. Native tests verify original zero state, thirteen full original textured-parent pixel planes and the real ordinary/clipped builder calls; an initial-X mutation fails pixels.",
+  "assumptions": [
+    "Windows x86 cdecl",
+    "All three discovered original ESI call sites now pass a cdecl edge pointer; each caller reloads its working count/start coordinate after the call",
+    "The original 96-byte raster-edge state remains zero initialized with unchanged field layout",
+    "The signed product uses the authenticated pinned LIBC 52-byte allmul helper, bound in emulation and checked in the native link",
+    "Separate volatile quotient/remainder captures avoid the evidenced combined-expression compiler miscompilation",
+    "The original parent pixel expectations and production packet-loop symbol binding are reused unchanged"
+  ],
+  "exclusions": [
+    "Private stack/code aliases, incidental scratch-register/condition-flag values and exception recovery",
+    "Concurrency, exhaustive geometry/assets and general UV/shading fidelity; native triangles use a valid viewport and constant texture pixels",
+    "Whole-game fidelity and completion of the remaining builder/emitter/viewport functions"
+  ],
+  "fixtures": {
+    "tests/lisa_left_step/run.py": "b6fd43bb06b2e7ca355413007f8ed14c3e88d21ef3032fbc52136d3f8130e18f",
+    "tests/lisa_left_step/oracle.py": "a31fc059fcc6c3faf44c028abb3030f0444f17a5e0b81ff94c78c02600cfc749",
+    "tests/lisa_left_step/caller.c": "345fe5b73e4a1221d38e9384cf7d54e3f26d935eb8982767b119d4867d9ea7d1",
+    "tests/lisa_left_clamp/original_pixels.py": "9a6e395e6f4143b401e41193e8ceec26de5408b6ee2acf254fdf60c0001a05e8",
+    "tests/lisa_left_clamp/expected_pixels.h": "c94f9cd99080277b9aa7037a4e2875a571265fe0701d125ddb3c3a8de87292c3",
+    "tests/lisa_left_clamp/native_binding.py": "cef6409005b64887867dec1ab672e6b662ece8f2c4e022da6ecb89d387e6cd4e",
+    "tests/lisa_left_clamp/caller.c": "a39c0e88e7271b6be705ce9e52041410ac00d456f9d86c9a73f15dadf0193924",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82",
+    "tools/lisa_command_tables.py": "3a5591a1343d33b6a89f9cf0737dbe38f33d072ad4fae8b08d5824a1b44c36f2",
+    "tools/vendor_runtime.py": "746ce6e23d58a049150d14a811f75c2ea5fd51916817ee276c593271e7aca17b",
+    "tools/matching_core.py": "56bd7503aa01043143cef4193d8fdb48a2b4a35598776716fec28171c6c1d42c",
+    "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9",
+    "tools/matching_build.py": "d6ad9db64c388a16a6c8c011e40fe208d1dec37080c99e68694155ddb17172e9"
+  },
+  "review": {
+    "commit": "c597bd9de79bf34c2f03180504dcb3432179dde2",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-lisa-left-step/reviewed",
+    "result": "build/lisa-left-step/561b1d4afda24c4aaa404a4dd5543115/result.json",
+    "result_sha256": "72842bb73980bff68836f79c6860103decbedb73970deee5106f09bcfc7a8f33",
+    "owner_sha256": "4f5b808f3b7feda85de96cc2f0422abc78baff9d54fd400ca619c70bbf8e31bd",
+    "link_report_sha256": "27e759cbc8c5d7ff8650ccb3613d43553da06b5c9e81b92e209328098312d5cd",
+    "cases_sha256": "501a0338fba0f5882bb624d60921f94692f7b662220d6fef57e76ae2df62d887",
+    "cases": 311,
+    "mutation_detections": 300,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 161
+    }
+  }
+}

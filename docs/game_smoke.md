@@ -76,3 +76,5 @@ This checks that commit's ordinary game integration after the four C triangle
 parents. It does not establish timing or pixel equivalence, exhaustive tracks,
 vehicles, multiplayer, later commits or general visual/audio fidelity. Function
 contracts and live progress remain available through `python tools/port_status.py`.
+
+The paired game children exited with code zero. Both outer launcher commands later returned 143; the cause remains unexplained. Separate display, Wine/display and original-menu exit probes returned zero. The game checkpoint result above is recorded separately from launcher teardown. [Private follow-up and revisit trigger](../build/race-drive-review/fafe6a2-launcher-followup.json)

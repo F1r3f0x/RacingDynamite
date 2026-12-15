@@ -63,6 +63,7 @@ This guide covers the engine and asset formats of *Ignition* (1997). The port ta
 | [Windows resource lightmap baking](ports/resource-lightmap-bake.md) | Lighting grid precision, texture creation and resource replacement. |
 | [Windows legacy named records](ports/legacy-named.md) | First-live selection, real cloning and the removal root clear. |
 | [Windows primitive name lists](ports/primitive-name-list.md) | Prefix selection, temporary separators and ID list publication. |
+| [LISA left-edge step](ports/lisa-left-edge-step.md) | Reciprocal saturation, signed division, aliased rereads and native pixel closure. |
 | [LISA left-edge right-bound clamp](ports/lisa-left-right-clamp.md) | Repeated shared reads, signed clamping and the native continuation caller. |
 | [Windows triangle parents](ports/renderer-triangle-parents.md) | Geometry, clipping, live row state and original pixel/caller closure. |
 | [Windows native sprite draw](ports/graphics-sprite-draw.md) | Ordered conversion/coefficient publication and the real installed dispatch. |

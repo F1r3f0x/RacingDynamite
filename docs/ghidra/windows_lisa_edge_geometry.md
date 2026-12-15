@@ -686,3 +686,5 @@ image verify every gap, the file-alignment tail and all 26 body positions.
 The section's absolute RVA and relocated operands still differ.
 
 The [current complete C left-edge right-bound clamp](../ports/lisa-left-right-clamp.md) retains the original repeated reads and adapts its discovered register caller to cdecl. The comparison, direct native clamp checks and original textured-parent continuation pixels qualify this leaf with the pinned compiler. Historical verifier counts above remain separate; the clipped builder, viewport clip and emitters stay open.
+
+The [complete C left-step initializer](../ports/lisa-left-edge-step.md) qualifies the reciprocal/signed-division branches, initial-coordinate rereads and original faults with the pinned compiler. Three discovered register callers now pass cdecl arguments. The wider builder/emitter/viewport migration remains open.
