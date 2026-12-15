@@ -30,6 +30,12 @@ class Contract:
 
 # A review selects a known contract. Only the registry supplies executable paths.
 CONTRACTS = {
+    'game-cd-prompt-v1': Contract(
+        0x182D0, '_Game_ProcessCDPrompt', 'tests/cd_prompt/run_cd_prompt.py',
+        ('tests/cd_prompt/cd_prompt_contract.py', 'tests/cd_prompt/cd_prompt_caller.c',
+         'tests/font_scan/contract.py', 'tests/table_init/contract.py',
+         'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/game-cd-prompt-contract'), 53),
     'game-init-resources-v1': Contract(
         0x17EA0, '_Game_InitResources', 'tests/startup_resources/run_init_resources.py',
         ('tests/startup_resources/init_resources_contract.py', 'tests/startup_resources/init_resources_caller.c',

@@ -16,10 +16,10 @@
 `Game_InitResources` is the primary Windows game startup and resource allocation routine. It is called by `Game_InitGame` (`0x00417270`) during startup.
 
 It performs the following sequence:
-1. Uses a 64 KiB-aligned span within the 128 KiB color lookup backing `g_gameColorLookupBuffer` (`0x00619330`) to a 64KB boundary and initializes a 256x256 lookup/blend matrix where row `r` has bytes equal to `r`.
+1. Uses a 64 KiB-aligned span within the 128 KiB color lookup backing `g_gameColorLookupBuffer` (`0x00619330`) and initializes a 256x256 lookup/blend matrix where row `r` has bytes equal to `r`.
 2. Creates the main memory pool via `Mem_CreatePool(0)` (`0x0045AD80`) and stores the pool ID in `g_gameMainPoolId` (`0x005530E8`).
-3. Rebuilds the native DirectDraw graphics surface to 640x480x8 via `Gfx_Rebuild()` (`0x00456BE0`). If unsuccessful, formats an error in `g_gameErrorMessage` via `sprintf(g_gameErrorMessage, "Cannot set graphics mode.\n")` sets `g_gameGraphicsInitErrorFlag`, and terminates with `exit(0)`.
-4. Rebuilds the surface to 320x200x8 via `Gfx_Rebuild()`. If unsuccessful, formats an error in `g_gameErrorMessage` sets `g_gameGraphicsInitErrorFlag`, and terminates with `exit(0)`.
+3. Rebuilds the native DirectDraw graphics surface to 640x480x8 via `Gfx_Rebuild()` (`0x00456BE0`). If unsuccessful, formats an error in `g_gameErrorMessage` via `sprintf(g_gameErrorMessage, "Cannot set graphics mode.\n")`, sets `g_gameGraphicsInitErrorFlag`, and terminates with `exit(0)`.
+4. Rebuilds the surface to 320x200x8 via `Gfx_Rebuild()`. If unsuccessful, formats an error in `g_gameErrorMessage`, sets `g_gameGraphicsInitErrorFlag`, and terminates with `exit(0)`.
 5. Clears the 768-byte palette buffer at `0x00553470` to zero, installs it via `Gfx_SetPaletteNative` (`0x00456C40`), and configures the default dispatch via `Gfx_ConfigureDispatch(g_gameSurfaceBuffer563DB0, 320, 320, 200, 8)` (`0x00456CC0`).
 6. Initializes the logging system via `Log_Init()` (`0x0045B550`), sets `g_logEchoToStdout = 0`, `g_logWriteToFile = 1`, and logs the banner `Log_Printf("Ignition version %.2f initiated\n", g_gameVersionNumber)` (`0x0045B5C0`).
 7. Loads system graphics and fonts via `Game_InitFonts()` (`0x00418130`).

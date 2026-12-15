@@ -34,6 +34,8 @@ The Windows 95 executable initializes CRT startup at `entry` (`0x00469950`), acq
 
 During Game Init, Windows builds the shared color lookup and tries 640×480×8 followed by 320×200×8 before creating the system sprites. Either failed rebuild sets the graphics error flag and exits with status zero. [Startup resource order and verification limits](../ghidra/windows_platform_init_resources.md#reviewed-c-behavior)
 
+In the CD prompt state, the dispatcher draws the localized prompt before polling the keyboard. Return rechecks the disc, and Escape can still cancel that transition during the same frame. [CD prompt order and verification limits](../ghidra/windows_game_process_cd_prompt.md#reviewed-windows-behavior)
+
 ---
 
 ## 2. Main Game Dispatcher (`FUN_004172b0`)

@@ -23,7 +23,9 @@ The 366-byte host handler still differs in six operand bytes in its player-name
 lookup. VC++ 4.2 assigns ECX and EDX in the opposite order. The original and
 rebuilt code both scale the same player index by 76 and use name offset 60.
 
-The CD prompt at RVA 0x182d0 uses a 56-byte local frame and saves EDI. It
+[The qualified C prompt](windows_game_process_cd_prompt.md#reviewed-windows-behavior) preserves live reads and loading flag publication. The following records describe the earlier byte-matching trial.
+
+The original CD prompt at RVA 0x182d0 uses a 56-byte local frame and saves EDI. It
 formats each localized line directly, reads the current language, dimensions
 and font again between draws, resets alignment, and updates the loading flag
 on the Escape path. C trials varying buffer size and coordinate temporaries

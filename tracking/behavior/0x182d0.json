@@ -1,0 +1,43 @@
+{
+  "rva": 99024,
+  "symbol": "Game_ProcessCDPrompt",
+  "owner": "decomp/src/platform.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "game-cd-prompt-v1",
+  "scope": "Enter the CD check through the original dispatcher and compare ordered lookup, font and locale reads, draw and input calls, Return and Escape, loading flag writes and framebuffer clearing. Run the linked dispatcher with production font, input, presenter and CRT calls.",
+  "assumptions": [
+    "x86 cdecl with no arguments and no return value, including preserved registers and the tested x87 states",
+    "Differential uses the authenticated CRT conversion with deterministic draw, formatting, keyboard and media boundaries",
+    "Native fixture uses controlled DirectInput and rendering callbacks and short glyph strings"
+  ],
+  "exclusions": [
+    "Arbitrary edited format strings, stack overwrites and fault recovery",
+    "Real CD media detection, live DirectDraw presentation and physical keyboard hardware in the component fixture"
+  ],
+  "fixtures": {
+    "tests/cd_prompt/run_cd_prompt.py": "0d5ef44460a5a3023649ac8d88e8a285ad5fe7cf7d41b90d52e72e7991551656",
+    "tests/cd_prompt/cd_prompt_contract.py": "4717c21ab293ad6b34253183b4ae07ee6cebb2b1e088f8f55609016248f2f9f7",
+    "tests/cd_prompt/cd_prompt_caller.c": "7f33af8d8802a7db1afa708ca9e242ee65e47f46fe1dcbb95107d39c94c03289",
+    "tests/font_scan/contract.py": "cbf095437b152f8ff33f0a735545b43c35afc7266c56aa34692858ef423128f4",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
+  },
+  "review": {
+    "commit": "63fb39b1d83bc890e999d55733a523520c6c1dbf",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-game-cd-prompt/reviewed-final",
+    "result": "build/game-cd-prompt-contract/9f909f2574b04860b7f019b2fe0be349/result.json",
+    "result_sha256": "cacdd919a4cbfc82cbe92ac636ec188e17fc2dce0b3e4bffe1f587a2503b2bdb",
+    "owner_sha256": "513896b5e9c601f6fcaec552f70ed9e1d7afca1b80902314bd5b9442cf9589cb",
+    "link_report_sha256": "9ece28b5bd8566739622654b7f44e36c8f77def72e95161653afde3b42b2f8d5",
+    "cases_sha256": "e77755135aafb08edd0b129b2592f2dd7adbf60c0fc432247a26bf21907f8f71",
+    "cases": 42,
+    "mutation_detections": 6,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 53
+    }
+  }
+}

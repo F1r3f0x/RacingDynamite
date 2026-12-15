@@ -434,146 +434,83 @@ CdPromptStringEntry g_cdPromptStrings[6] = {
 
 #include "menu_extra_text.h"
 
-/* The compiler reserves 56 local bytes; the format destination starts four
- * bytes into them. The saved EDI lies below that local region. */
-typedef struct CdPromptFrame {
-    uint32_t edi, unused;
-    char text[52];
-    void *return_address;
-} CdPromptFrame;
 enum {
-    CD_TEXT = offsetof(CdPromptFrame, text),
-    CD_ALIGNMENT = offsetof(FontSlot, alignment),
-    CD_LOADING_TEXT = offsetof(MenuExtraTextStorage, text) + 0x1168
+    CD_LOADING_TEXT = offsetof(MenuExtraTextStorage, text) + 0x1168,
+    CD_PROMPT_FONT = 6
 };
-typedef char CdPromptLayout[(CD_TEXT == 8 && offsetof(CdPromptFrame, return_address) == 60 &&
-    CD_ALIGNMENT == 4 && sizeof(FontSlot) == 1600 && sizeof(CdPromptStringEntry) == 100 &&
-    offsetof(CdPromptStringEntry, line2) == 50 && offsetof(MenuExtraTextStorage, text) == 44 &&
+typedef char CdPromptLayout[(offsetof(FontSlot, alignment) == 4 && sizeof(FontSlot) == 1600 &&
+    sizeof(CdPromptStringEntry) == 100 && offsetof(CdPromptStringEntry, line2) == 50 &&
+    offsetof(MenuExtraTextStorage, text) == 44 &&
     MenuExtraTextOriginalLowWord - 44 + CD_LOADING_TEXT == 0xd814) ? 1 : -1];
 
 const double g_cdPromptScale[3] = {0.45, 0.5, 0.55};
 
-/* Both format arguments remain on the stack until the first FILD. */
-#define CD_DRAW(vertical_offset) \
-    __asm fild dword ptr [g_gameHeight563C10]\
-    __asm add esp, 8\
-    __asm fmul qword ptr [g_cdPromptScale + vertical_offset]\
-    __asm call _ftol\
-    __asm fild dword ptr [g_gameWidth553000]\
-    __asm push eax\
-    __asm fmul qword ptr [g_cdPromptScale + 8]\
-    __asm call _ftol\
-    __asm push eax\
-    __asm mov ecx, dword ptr [g_SystemFonts + 24]\
-    __asm lea edx, [esp + CD_TEXT + 8]\
-    __asm push ecx\
-    __asm push edx\
-    __asm call Font_DrawText\
-    __asm add esp, 16
+/* @original Game_ProcessCDPrompt (IGN_WIN.EXE @ 0x004182D0, platform.c) */
+void Game_ProcessCDPrompt(void)
+{
+    char text[52];
+    int32_t x, y;
+    int32_t show_loading;
+    int32_t width;
+    int32_t clear_bytes;
+    uint8_t * volatile lookup;
+    volatile int32_t font;
+    const CdPromptStringEntry *prompts;
+    volatile int32_t *width_cell = &g_gameWidth553000;
+    volatile int32_t *height_cell = &g_gameHeight563C10;
+    const volatile double *scale = g_cdPromptScale;
 
-#define CD_FORMAT_LINE(field_offset) \
-    __asm mov eax, dword ptr [g_gameSavedSettings.menu_setting_difficulty]\
-    __asm shl eax, 2\
-    __asm lea ecx, [eax + eax*4]\
-    __asm lea eax, [ecx + ecx*4]\
-    __asm lea ecx, [esp + CD_TEXT]\
-    __asm add eax, offset g_cdPromptStrings + field_offset\
-    __asm push eax\
-    __asm push ecx\
-    __asm call sprintf
+    /* Capture both reads before publishing the lookup used by the sprite renderer. */
+    lookup = g_pGameColorLookup;
+    font = g_SystemFonts[CD_PROMPT_FONT];
+    g_spriteRenderLookup = lookup;
+    g_fonts[font].alignment = 1;
 
-#define CD_RESET_ALIGNMENT \
-    __asm mov ecx, dword ptr [g_SystemFonts + 24]\
-    __asm lea edx, [ecx + ecx*4]\
-    __asm lea eax, [edx + edx*4]\
-    __asm shl eax, 6\
-    __asm mov dword ptr [g_fonts + eax + CD_ALIGNMENT], 0
+    prompts = (const CdPromptStringEntry *)((uintptr_t)g_cdPromptStrings +
+        sizeof(CdPromptStringEntry) * (uint32_t)g_gameSavedSettings.menu_setting_difficulty);
+    sprintf(text, prompts->line1);
+    y = (int32_t)(*height_cell * scale[0]);
+    x = (int32_t)(*width_cell * scale[1]);
+    Font_DrawText(text, g_SystemFonts[CD_PROMPT_FONT], x, y);
 
-/*
- * @original Game_ProcessCDPrompt (IGN_WIN.EXE @ 0x004182D0, platform.c)
- * @fidelity EXACT
- */
-/* Live font and language selection, x87 conversion and Escape publication;
- * see windows_results_platform_layout.md for complete C trials. */
-__declspec(naked)
-void Game_ProcessCDPrompt(void) {
-    __asm {
-        sub esp, 56
-        mov eax, g_pGameColorLookup
-        mov ecx, dword ptr [g_SystemFonts + 24]
-        mov g_spriteRenderLookup, eax
-        push edi
-        lea edx, [ecx + ecx*4]
-        lea eax, [edx + edx*4]
-        shl eax, 6
-        mov dword ptr [g_fonts + eax + CD_ALIGNMENT], 1
+    prompts = (const CdPromptStringEntry *)((uintptr_t)g_cdPromptStrings +
+        sizeof(CdPromptStringEntry) * (uint32_t)g_gameSavedSettings.menu_setting_difficulty);
+    sprintf(text, prompts->line2);
+    y = (int32_t)(*height_cell * scale[2]);
+    x = (int32_t)(*width_cell * scale[1]);
+    Font_DrawText(text, g_SystemFonts[CD_PROMPT_FONT], x, y);
+
+    g_fonts[g_SystemFonts[CD_PROMPT_FONT]].alignment = 0;
+    Race_PresentScreen();
+    Input_PollNative();
+    if (Input_ReadHeldNative(0x1C) == 1)
+        Game_InitState();
+
+    if (Input_ReadHeldNative(1) == 1) {
+        g_nativeStage = 2;
+        g_gameMainState = 0;
+        show_loading = 0;
+    } else {
+        show_loading = g_gameStateFlag5530DC;
     }
-    CD_FORMAT_LINE(0)
-    CD_DRAW(0)
-    CD_FORMAT_LINE(50)
-    CD_DRAW(16)
-    CD_RESET_ALIGNMENT
-    __asm {
-        call Race_PresentScreen
-        call Input_PollNative
-        push 01ch
-        call Input_ReadHeldNative
-        add esp, 4
-        cmp eax, 1
-        jne cd_escape
-        call Game_InitState
-cd_escape:
-        push 1
-        call Input_ReadHeldNative
-        add esp, 4
-        cmp eax, 1
-        jne cd_read_state
-        mov g_nativeStage, 2
-        xor eax, eax
-        mov g_gameMainState, eax
-        jmp cd_publish_state
-cd_read_state:
-        mov eax, g_gameStateFlag5530DC
-cd_publish_state:
-        mov g_gameStateFlag5530DC, eax
-        cmp eax, 1
-        jne cd_done
-        mov edx, g_gameWidth553000
-        imul edx, g_gameHeight563C10
-        test edx, edx
-        jle cd_loading
-        mov edi, offset g_gameSurfaceBuffer563DB0
-        xor eax, eax
-        mov ecx, edx
-        shr ecx, 2
-        rep stosd
-        mov ecx, edx
-        and ecx, 3
-        rep stosb
-cd_loading:
-        mov eax, dword ptr [g_SystemFonts + 24]
-        push offset g_menuExtraTextStorage + CD_LOADING_TEXT
-        lea ecx, [eax + eax*4]
-        lea eax, [ecx + ecx*4]
-        lea ecx, [esp + CD_TEXT + 4]
-        shl eax, 6
-        push ecx
-        mov dword ptr [g_fonts + eax + CD_ALIGNMENT], 1
-        call sprintf
-    }
-    CD_DRAW(8)
-    CD_RESET_ALIGNMENT
-    __asm {
-        call Race_PresentScreen
-cd_done:
-        pop edi
-        add esp, 56
-        ret
-    }
+    /* The original writes the flag even on the path that just reread it. */
+    g_gameStateFlag5530DC = show_loading;
+    if (show_loading != 1)
+        return;
+
+    width = *width_cell;
+    clear_bytes = (int32_t)((uint32_t)width * (uint32_t)*height_cell);
+    if (clear_bytes > 0)
+        memset(g_gameSurfaceBuffer563DB0, 0, clear_bytes);
+
+    g_fonts[g_SystemFonts[CD_PROMPT_FONT]].alignment = 1;
+    sprintf(text, (const char *)&g_menuExtraTextStorage + CD_LOADING_TEXT);
+    y = (int32_t)(*height_cell * scale[1]);
+    x = (int32_t)(*width_cell * scale[1]);
+    Font_DrawText(text, g_SystemFonts[CD_PROMPT_FONT], x, y);
+    g_fonts[g_SystemFonts[CD_PROMPT_FONT]].alignment = 0;
+    Race_PresentScreen();
 }
-#undef CD_DRAW
-#undef CD_FORMAT_LINE
-#undef CD_RESET_ALIGNMENT
 
 /*
  * @original Game_InitState (IGN_WIN.EXE @ 0x004184C0, platform.c)
