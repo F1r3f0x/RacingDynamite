@@ -107,30 +107,18 @@ int32_t Audio_SeekCDFrame(int32_t frame) {
     return mciSendStringA(g_cdSeekCommand, (LPSTR)g_cdAudioReturnString, 256, NULL) == 0;
 }
 
-/*
- * @original Audio_SeekCDTrack (IGN_WIN.EXE @ 0x00457D30, audio.c)
- * @fidelity EXACT
- */
-__declspec(naked)
-int32_t Audio_SeekCDTrack(int32_t track) {
-    /* Native CMP/branch producer: tested C forms reverse two instruction bytes.
-     * See windows_cd_audio_matching.md; keep the complete frame-seek callee. */
-    __asm {
-        mov eax, dword ptr [esp + 4]
-        cmp eax, 1
-        jl invalid_track
-        cmp dword ptr [g_cdTrackCount], eax
-        jl invalid_track
-        mov eax, dword ptr [g_cdTrackStartFrames + eax * 4]
-        push eax
-        call Audio_SeekCDFrame
-        add esp, 4
-        mov eax, 1
-        ret
-invalid_track:
-        xor eax, eax
-        ret
-    }
+/* @original Audio_SeekCDTrack (IGN_WIN.EXE @ 0x00457D30, audio.c) */
+int32_t Audio_SeekCDTrack(int32_t track)
+{
+    const volatile int32_t *count = &g_cdTrackCount;
+    int32_t start;
+
+    if (track < 1 || *count < track)
+        return 0;
+    start = *(const volatile int32_t *)((uintptr_t)g_cdTrackStartFrames +
+                                       (uint32_t)track * sizeof(start));
+    Audio_SeekCDFrame(start);
+    return 1;
 }
 
 /*
@@ -727,234 +715,101 @@ int32_t Audio_PlaySoundRequest(const SoundRequest *req) {
     return ((int32_t)slot << 16) + (int32_t)*generation;
 }
 
-/*
- * @original Audio_CheckCDMediaPresent (IGN_WIN.EXE @ 0x00457B50, audio.c)
- * @fidelity EXACT
- */
-/* Native load/store/divide/fault schedule after complete-unit C trials;
- * see windows_cd_state_initialization_matching.md. */
-__declspec(naked)
-int32_t Audio_CheckCDMediaPresent(void) {
-    __asm {
-        push esi
-        push 0
-        push 256
-        mov esi, dword ptr [mciSendStringA]
-        push offset g_cdAudioReturnString
-        push offset g_cdStatusMediaPresent
-        call esi
-        test eax, eax
-        je cd_media_present
-        xor eax, eax
-        pop esi
-        mov g_cdAudioMediaPresent, 0
-        ret
-cd_media_present:
-        mov g_cdAudioMediaPresent, 1
-        push 0
-        push 256
-        push offset g_cdAudioReturnString
-        push offset g_cdStatusLength
-        call esi
-        test eax, eax
-        je cd_media_length
-        xor eax, eax
-        pop esi
-        ret
-cd_media_length:
-        push offset g_cdAudioReturnString
-        call atoi
-        add esp, 4
-        cmp g_cdLastLengthRaw, eax
-        je cd_media_unchanged
-        mov g_cdDiscChanged, 1
-        mov g_cdLastLengthRaw, eax
-        jmp cd_media_position
-cd_media_unchanged:
-        mov g_cdDiscChanged, 0
-cd_media_position:
-        push 0
-        push 256
-        push offset g_cdAudioReturnString
-        push offset g_cdStatusPosition
-        call esi
-        test eax, eax
-        je cd_media_parse_position
-        xor eax, eax
-        pop esi
-        ret
-cd_media_parse_position:
-        push offset g_cdAudioReturnString
-        call Audio_ParseMSFFrames
-        add esp, 4
-        mov g_cdCurrentFrame, eax
-        push offset g_cdAudioReturnString
-        call Audio_ParseMSFPacked
-        add esp, 4
-        mov ecx, eax
-        sar ecx, 16
-        mov byte ptr g_cdTotalSeconds, ah
-        push 0
-        mov byte ptr g_cdTotalMinutes, cl
-        push 256
-        mov byte ptr g_cdTotalFramePart, al
-        push offset g_cdAudioReturnString
-        push offset g_cdStatusCurrentTrack
-        call esi
-        test eax, eax
-        je cd_media_parse_track
-        xor eax, eax
-        pop esi
-        ret
-cd_media_parse_track:
-        push offset g_cdAudioReturnString
-        call atoi
-        add esp, 4
-        mov g_cdCurrentTrack, eax
-        call Audio_IsCDPlaying
-        push 10
-        mov g_cdIsPlaying, eax
-        push offset g_cdTrackPosCommandA+30
-        mov eax, g_cdCurrentTrack
-        push eax
-        call _itoa
-        add esp, 12
-        push 0
-        push 256
-        push offset g_cdAudioReturnString
-        push offset g_cdTrackPosCommandA
-        call esi
-        test eax, eax
-        je cd_media_elapsed
-        xor eax, eax
-        pop esi
-        ret
-cd_media_elapsed:
-        mov esi, g_cdCurrentFrame
-        push offset g_cdAudioReturnString
-        call Audio_ParseMSFFrames
-        add esp, 4
-        sub esi, eax
-        mov ecx, 4500
-        mov eax, esi
-        cdq
-        idiv ecx
-        mov ecx, 60
-        mov g_cdTrackElapsedFrames, esi
-        mov esi, 75
-        mov byte ptr g_cdTrackElapsedMinutes, al
-        mov eax, g_cdTrackElapsedFrames
-        cdq
-        idiv esi
-        cdq
-        idiv ecx
-        mov eax, g_cdTrackElapsedFrames
-        mov byte ptr g_cdTrackElapsedSeconds, dl
-        cdq
-        idiv esi
-        mov eax, 1
-        pop esi
-        mov byte ptr g_cdTrackElapsedFramePart, dl
-        ret
+typedef MCIERROR (WINAPI *CdSendCommand)(LPCSTR, LPSTR, UINT, HWND);
+
+/* @original Audio_CheckCDMediaPresent (IGN_WIN.EXE @ 0x00457B50, audio.c) */
+int32_t Audio_CheckCDMediaPresent(void)
+{
+    CdSendCommand volatile send = mciSendStringA;
+    const unsigned reply_size = sizeof(g_cdAudioReturnString);
+    volatile int32_t *elapsed_frames = &g_cdTrackElapsedFrames;
+    int32_t raw_length, frame, elapsed;
+    volatile int32_t last_frame;
+    uint8_t seconds;
+    uint32_t packed;
+
+    if (send(g_cdStatusMediaPresent, g_cdAudioReturnString, reply_size, NULL)) {
+        g_cdAudioMediaPresent = 0;
+        return 0;
     }
+    g_cdAudioMediaPresent = 1;
+    if (send(g_cdStatusLength, g_cdAudioReturnString, reply_size, NULL))
+        return 0;
+
+    raw_length = atoi(g_cdAudioReturnString);
+    if (*(volatile int32_t *)&g_cdLastLengthRaw == raw_length) {
+        *(volatile int32_t *)&g_cdDiscChanged = 0;
+    } else {
+        *(volatile int32_t *)&g_cdDiscChanged = 1;
+        *(volatile int32_t *)&g_cdLastLengthRaw = raw_length;
+    }
+    if (send(g_cdStatusPosition, g_cdAudioReturnString, reply_size, NULL))
+        return 0;
+
+    *(volatile int32_t *)&g_cdCurrentFrame = Audio_ParseMSFFrames(g_cdAudioReturnString);
+    packed = (uint32_t)Audio_ParseMSFPacked(g_cdAudioReturnString);
+    *(volatile uint8_t *)&g_cdTotalSeconds = (uint8_t)(packed >> 8);
+    *(volatile uint8_t *)&g_cdTotalMinutes = (uint8_t)(packed >> 16);
+    *(volatile uint8_t *)&g_cdTotalFramePart = (uint8_t)packed;
+    if (send(g_cdStatusCurrentTrack, g_cdAudioReturnString, reply_size, NULL))
+        return 0;
+
+    *(volatile int32_t *)&g_cdCurrentTrack = atoi(g_cdAudioReturnString);
+    *(volatile int32_t *)&g_cdIsPlaying = Audio_IsCDPlaying();
+    _itoa(*(volatile int32_t *)&g_cdCurrentTrack, g_cdTrackPosCommandA + 30, 10);
+    if (send(g_cdTrackPosCommandA, g_cdAudioReturnString, reply_size, NULL))
+        return 0;
+
+    frame = *(volatile int32_t *)&g_cdCurrentFrame;
+    elapsed = (int32_t)((uint32_t)frame - (uint32_t)Audio_ParseMSFFrames(g_cdAudioReturnString));
+    *elapsed_frames = elapsed;
+    *(volatile uint8_t *)&g_cdTrackElapsedMinutes = (uint8_t)(elapsed / 4500);
+    seconds = (uint8_t)((*elapsed_frames / 75) % 60);
+    last_frame = *elapsed_frames;
+    *(volatile uint8_t *)&g_cdTrackElapsedSeconds = seconds;
+    *(volatile uint8_t *)&g_cdTrackElapsedFramePart = (uint8_t)(last_frame % 75);
+    return 1;
 }
 
-/*
- * @original Audio_InitCDTracks (IGN_WIN.EXE @ 0x00457DA0, audio.c)
- * @fidelity EXACT
- */
-/* Preserve live signed count, unchecked indexed writes and table overlap. */
-__declspec(naked)
-int32_t Audio_InitCDTracks(void) {
-    enum { CD_TABLE_BYTES = sizeof(g_cdTrackStartFrames), CD_WORD = sizeof(g_cdTrackLengths[0]) };
-    __asm {
-        push esi
-        push edi
-        push 0
-        mov esi, dword ptr [mciSendStringA]
-        push 256
-        push offset g_cdAudioReturnString
-        push offset g_cdStatusTrackCount
-        call esi
-        test eax, eax
-        je cd_tracks_count
-        xor eax, eax
-        pop edi
-        pop esi
-        ret
-cd_tracks_count:
-        push offset g_cdAudioReturnString
-        call atoi
-        add esp, 4
-        mov g_cdTrackCount, eax
-        push 0
-        push 256
-        push offset g_cdAudioReturnString
-        push offset g_cdStatusLength
-        call esi
-        test eax, eax
-        je cd_tracks_length
-        xor eax, eax
-        pop edi
-        pop esi
-        ret
-cd_tracks_length:
-        push offset g_cdAudioReturnString
-        mov edi, 1
-        call Audio_ParseMSFFrames
-        add esp, 4
-        mov g_cdTrackLengths, eax
-        cmp g_cdTrackCount, edi
-        jl cd_tracks_end
-cd_tracks_query:
-        push 10
-        push offset g_cdTrackPosCommandB+30
-        push edi
-        call _itoa
-        add esp, 12
-        push 0
-        push 256
-        push offset g_cdAudioReturnString
-        push offset g_cdTrackPosCommandB
-        call esi
-        test eax, eax
-        jne cd_tracks_failed
-        push offset g_cdAudioReturnString
-        inc edi
-        call Audio_ParseMSFFrames
-        add esp, 4
-        mov dword ptr g_cdTrackStartFrames[edi*4-CD_WORD], eax
-        cmp g_cdTrackCount, edi
-        jge cd_tracks_query
-cd_tracks_end:
-        mov eax, g_cdTrackStartFrames
-        mov ecx, 1
-        add eax, g_cdTrackLengths
-        mov dword ptr g_cdTrackStartFrames[edi*4], eax
-        cmp g_cdTrackCount, ecx
-        jl cd_tracks_publish
-        mov eax, offset g_cdTrackLengths+CD_WORD
-cd_tracks_difference:
-        mov edx, [eax-CD_TABLE_BYTES+CD_WORD]
-        add eax, CD_WORD
-        inc ecx
-        sub edx, [eax-CD_TABLE_BYTES-CD_WORD]
-        mov [eax-CD_WORD], edx
-        cmp ecx, g_cdTrackCount
-        jle cd_tracks_difference
-cd_tracks_publish:
-        mov eax, g_cdTrackStartFrames+CD_WORD
-        pop edi
-        pop esi
-        mov g_cdTrackStartFrames, eax
-        mov eax, 1
-        ret
-cd_tracks_failed:
-        xor eax, eax
-        pop edi
-        pop esi
-        ret
+/* @original Audio_InitCDTracks (IGN_WIN.EXE @ 0x00457DA0, audio.c) */
+int32_t Audio_InitCDTracks(void)
+{
+    CdSendCommand volatile send = mciSendStringA;
+    const unsigned reply_size = sizeof(g_cdAudioReturnString);
+    volatile int32_t *count = &g_cdTrackCount;
+    const uintptr_t starts = (uintptr_t)g_cdTrackStartFrames;
+    const uintptr_t lengths = (uintptr_t)g_cdTrackLengths;
+    uint32_t track = 1;
+    uint32_t end;
+
+    if (send(g_cdStatusTrackCount, g_cdAudioReturnString, reply_size, NULL))
+        return 0;
+    *count = atoi(g_cdAudioReturnString);
+    if (send(g_cdStatusLength, g_cdAudioReturnString, reply_size, NULL))
+        return 0;
+
+    *(volatile int32_t *)lengths = Audio_ParseMSFFrames(g_cdAudioReturnString);
+    while ((int32_t)track <= *count) {
+        _itoa((int32_t)track, g_cdTrackPosCommandB + 30, 10);
+        if (send(g_cdTrackPosCommandB, g_cdAudioReturnString, reply_size, NULL))
+            return 0;
+        *(volatile int32_t *)(starts + track * sizeof(int32_t)) =
+            Audio_ParseMSFFrames(g_cdAudioReturnString);
+        ++track;
     }
+    end = (uint32_t)*(volatile int32_t *)starts;
+    end += (uint32_t)*(volatile int32_t *)lengths;
+    *(volatile int32_t *)(starts + track * sizeof(int32_t)) = (int32_t)end;
+
+    /* The adjacent arrays can overlap when the reported count exceeds the normal range. */
+    for (track = 1; (int32_t)track <= *count; ++track) {
+        uint32_t offset = track * sizeof(int32_t);
+        uint32_t next = (uint32_t)*(volatile int32_t *)(starts + offset + sizeof(int32_t));
+        uint32_t previous = (uint32_t)*(volatile int32_t *)(starts + offset);
+        *(volatile int32_t *)(lengths + offset) = (int32_t)(next - previous);
+    }
+    *(volatile int32_t *)starts = *(volatile int32_t *)(starts + sizeof(int32_t));
+    return 1;
 }
 
 /*

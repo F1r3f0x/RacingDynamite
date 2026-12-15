@@ -1,0 +1,43 @@
+{
+  "rva": 359728,
+  "symbol": "Audio_SeekCDTrack",
+  "owner": "decomp/src/audio.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "cd-seek-v1",
+  "scope": "Compare signed range rejection and the stored start seek, including failure and unchecked indices with protected memory. Native fixture supplies a failing seek after production initialization.",
+  "assumptions": [
+    "Windows x86 cdecl",
+    "No direct stock caller was located",
+    "Native test invokes the candidate from a compiled fixture"
+  ],
+  "exclusions": [
+    "Physical drive movement",
+    "Recovery from out-of-bounds table access"
+  ],
+  "fixtures": {
+    "tests/cd_transport/run_seek.py": "9b2ef60c25a67b4c853e43e3795031ec432b014f323ef8a5d74fcca801e528c2",
+    "tests/cd_transport/replay.py": "aa9695b40d051582dad36b519e7e9d540aff21cbc036f81f55c56f44e8df0573",
+    "tests/cd_transport/contract.py": "0d88e85a101f5759149535f075c9ccdcf3ad9476f2425298f1ac1c2bfd5cd7de",
+    "tests/cd_transport/caller.c": "58a1bb4443a4fdc1e04e82b792e709e530f2ad3191d7614b103395c307aa419e",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
+  },
+  "review": {
+    "commit": "9ad65a4657a113a847e22ca730921e854f2888ac",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-cd-transport/reviewed",
+    "result": "build/cd-seek-contract/f30819d1616e41b9ab456bf20ed364ae/result.json",
+    "result_sha256": "bb1e99bfeec15dc27da7eb68ead3c5d60f552f94a62c4f6bb896a661e34fb995",
+    "owner_sha256": "69af2ab0ff9fb7daab837889fed369309ef35c70c7ce90b79ea817d219fdda3d",
+    "link_report_sha256": "dc650a5afd653a4a74588e29bcd00e012364ed3b5482d367e43f32f97231cdff",
+    "cases_sha256": "0e8cfbef18b7f329b2ebbbf17090233842b249d48699b1bcdc2927f5c7497629",
+    "cases": 12,
+    "mutation_detections": 6,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 69
+    }
+  }
+}

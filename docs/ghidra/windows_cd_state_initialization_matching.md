@@ -122,3 +122,5 @@ data contribution emitted 208 bytes. Both compiler frontends were tested
 in complete audio units. Keeping the code owners' existing declarations
 and moving the actual data definitions preserves their function bodies.
 The file-mode and MCI checks retain their complete reference inventories.
+
+The [reviewed C transport](../ports/cd-transport.md) uses the same live values and writable command fields. It preserves partial state on failed MCI requests and exercises the real CRT and game initializer with controlled MCI replies.

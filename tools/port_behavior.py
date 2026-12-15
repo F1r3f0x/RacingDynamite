@@ -30,6 +30,21 @@ class Contract:
 
 # A review selects a known contract. Only the registry supplies executable paths.
 CONTRACTS = {
+    'cd-media-v1': Contract(
+        0x57b50, '_Audio_CheckCDMediaPresent', 'tests/cd_transport/run_media.py',
+        ('tests/cd_transport/replay.py', 'tests/cd_transport/contract.py', 'tests/cd_transport/caller.c',
+         'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/cd-media-contract'), 66),
+    'cd-tracks-v1': Contract(
+        0x57da0, '_Audio_InitCDTracks', 'tests/cd_transport/run_tracks.py',
+        ('tests/cd_transport/replay.py', 'tests/cd_transport/contract.py', 'tests/cd_transport/caller.c',
+         'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/cd-tracks-contract'), 67),
+    'cd-seek-v1': Contract(
+        0x57d30, '_Audio_SeekCDTrack', 'tests/cd_transport/run_seek.py',
+        ('tests/cd_transport/replay.py', 'tests/cd_transport/contract.py', 'tests/cd_transport/caller.c',
+         'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/cd-seek-contract'), 69),
     'viewport-hud-v1': Contract(
         0x41250, '_Race_DrawNotifications', 'tests/race_viewport_effects/run_hud.py',
         ('tests/race_viewport_effects/replay.py', 'tests/race_viewport_effects/contract.py',

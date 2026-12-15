@@ -73,3 +73,5 @@
 ## Verification
 
 - Validated in `tools/verify_audio.py` against authentic `IGN_WIN.EXE` in Unicorn x86 emulation across 594 total suite differential trials covering all 17 reconstructed `audio.c` routines (`Audio_IsCDPlaying`: 32 trials, `Audio_ParseMSFPacked`: 40 trials, `Audio_ParseMSFFrames`: 40 trials, `Audio_FormatMSF`: 50 trials, `Audio_SeekCDFrame`: 35 trials, `Audio_SeekCDTrack`: 40 trials, `Audio_PlayCDFrames`: 35 trials, `Audio_PlayWholeCD`: 30 trials, `Audio_PlayCDTrack`: 40 trials, `Audio_PlayCDTrackRange`: 45 trials, `Audio_ResumeCD`: 35 trials, `Audio_NoopCD`: 15 trials, plus existing open/close/stop/eject/enable trials).
+
+The [reviewed seek routine](../ports/cd-transport.md) returns one after a valid seek even when MCI fails. The native fixture supplies a deliberate failure for that seek.

@@ -26,7 +26,8 @@ class CDCommandStorageTests(unittest.TestCase):
                          (160, 5, 14))
 
     def test_preserve_zero_cells_and_format_destinations(self):
-        for rva, value in ((0xba7df, b'X'), (0x57f86, struct.pack('<I', 0x4ba83a))):
+        for rva, value in ((0xba7df, b'X'), (0x57f86, struct.pack('<I', 0x4ba83a)),
+                           (0x57e2e, struct.pack('<I', START + FIELDS['_g_cdTrackPosCommandA']))):
             with self.subTest(rva=rva):
                 changed = bytearray(self.original)
                 site = self.pe.get_offset_from_rva(rva)

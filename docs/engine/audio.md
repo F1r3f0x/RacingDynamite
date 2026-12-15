@@ -18,6 +18,8 @@ The broader architecture below includes earlier DOS and port research; these tes
 
 ---
 
+The Windows CD media check uses MCI command success for its media flag. Track discovery preserves the live count and adjacent table layout, and a valid track seek reports success after sending the command. [CD status, track tables and caller tests](../ports/cd-transport.md)
+
 ## 1. Subsystem Overview & Architectural Topology
 
 Ignition utilizes a dual-engine sound pipeline:
