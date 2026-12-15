@@ -316,3 +316,30 @@ also remain open; no 143 occurred here. This checkpoint verifies the ordinary
 object-grid game path, not display equivalence, Championship progression,
 multiplayer, exhaustive assets, timing or pixel/audio fidelity. It predates the
 two physics helper conversions. Live progress: `python tools/port_status.py`.
+
+## Reviewed landing/tracking integration
+
+At `6247ff8`, serial authenticated-original and qualified-image controls each
+completed one Coop solo Championship on track 0: three laps, last-place results
+and quit, stable menu return and normal exit. Game, observer, driver, launcher
+and foreground supervisor statuses were zero. Both midrace, finish, results
+and stable-menu images were inspected directly at native 320×200 resolution.
+Captured PCM was nonzero without a listening verdict.
+[Private retained pair](../build/race-drive-v7/6247ff8-championship-pair.json)
+and [review, excluded attempt and limits](../build/race-drive-v7/6247ff8-championship-review.json).
+
+All 256 original and 244 qualified grid-through-menu mode samples were 320×200.
+All 254 original and 243 qualified racing window samples reported Wine outer/
+client rectangles `(0,0,320,200)`, foreground and not iconic. The older
+intermittent presentation growth did not recur; its cause remains open. These
+observations do not establish host Wayland activation or DirectDraw internals.
+
+An earlier qualified attempt received SIGTERM while racing and is excluded.
+Its signal sender was not captured. The passing retry's Linux signal-info
+supervisor recorded no signals; this does not identify the earlier cause or
+establish a fix. On recurrence retain the sender and launcher teardown phase;
+on presentation recurrence correlate display/activation/surface calls with
+state, window and mode traces. This checkpoint predates the point-transform
+conversion and does not establish full physics, Championship progression,
+multiplayer, exhaustive assets, timing or pixel/audio fidelity. Live progress:
+`python tools/port_status.py`.

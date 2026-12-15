@@ -1,0 +1,55 @@
+{
+  "rva": 65248,
+  "symbol": "sub_0040FEE0",
+  "owner": "decomp/src/race.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "race-point-transform-v1",
+  "scope": "Complete four-point transform: raw cached position word reads in original order, angle read once and binary64 sine/cosine, then four local X/Z loads and unscaledX/Z,scaledX/Z publications per point. Translation follows scaling; extended rotated coordinates/products retain original rounding and exceptional results. Compare4272 shared-memory/ordered-access/normal-ABI/FP/first-fault cases;2602 detect translation mutation,653 detect forced binary64 rotated values. Native8688 original/C hardware cases cover direct arbitrary-scale ABI and actual F050 unit-scale CALL/cleanup boundary, with both mutations failing181 and explicit original/C -2^-51 cancellation assertions.",
+  "assumptions": [
+    "Pinned VC4.2 existing /TC /G5 complete race.c owner. Ordinary x86 cdecl void(camera pointer,double by value),12 caller-cleaned argument bytes, preserved EBX/ESI/EDI/EBP/stack and clear DF. Existing declaration and464-byte camera view reused; no owner/profile/build-input/backing/capacity change",
+    "Little-endian raw Xhigh/Xlow/Zhigh/angle/Zlow shared reads preserve original widths/payloads. Four pairs retain localX/localZ read order and unscaledX/unscaledZ/scaledX/scaledZ publication order; cached position and later-point interference tested",
+    "Actual complete C object is assembly-free with decoded inline FCOS/FSIN and no callee/data relocations. Volatile trig values round to binary64; rotated values/products retain extended lifetimes. Original out-of-range native trig behavior and nonfinite inputs are preserved without repaired range reduction",
+    "Authenticated full177-byte original reference generated per native run; all decoded instructions checked, no calls or absolute data operands. Reference code only in private test image, never production. Original/C use identical raw inputs,FPcontrols and initial camera records",
+    "Native181 input records *3 masked precisions *4 rounding modes *2 valid incoming stack depths *2 routes=8688. All128 output bytes, all unaffected bytes of three camera records, hardware exception status/control/TOP/tags and incoming live payloads checked; native status is not inferred from emulation",
+    "Direct ABI route supplies arbitrary by-value scales. Actual F050 span40f6cd..40f6dd supplies unit scale and seeded ECXcamera, executes real CALL/12-byte cleanup, then temporaryRET at continuation in owned testimage. Only reference-phase CALL displacement changes; C phase restores measured CALL. Complete1693-byte original/linked caller and complete C body verified",
+    "Original-derived angle1/localX9/localZ0 cancellation chooses cachedX bitsc013736d11aba75e. Native original and C both assert unscaledX=-2^-51 at PC64/nearest through direct and actual caller routes. Function-scoped translation and forced-rounding mutations fail independently in native and differential execution",
+    "No new readonly data definitions; source reuses all original layout fields and immediate four-point bound. All existing source forms/fixtures and accepted contracts preserved and replayed against fresh actual-index production link; incidental code size/register choices grant no credit"
+  ],
+  "exclusions": [
+    "Full F050 entry, earlier collision routing and remaining continuation; other F960/coordinator caller paths are inspected but not executed by this native boundary. The6247ff8 whole-game pair predates this function conversion",
+    "Unmasked FP trap delivery/recovery, all possible incoming FP statuses/payloads/depths, arbitrary concurrency/aliases, private stack/code/frame aliases and unrelated memory-fault recovery",
+    "At memory faults compare shared state/access prefix, first fault and control word; compiler-private FP temporaries/status/payload/frame restoration are unverified. Incidental integer/FP condition codes and unused private FP-register payloads excluded",
+    "No full physics, timing, multiplayer, rendering, audio or gameplay fidelity acceptance. Older presentation/interrupt causes remain open. Revisit broader paths with complete native caller traces and paired whole-game controls"
+  ],
+  "fixtures": {
+    "tests/race_point/run.py": "600c9d864d587019c4ebd69ba3bcbaa263d226a2ce54c84e8a3f17e7aa20b254",
+    "tests/race_point/oracle.py": "1fe16fa044abec5d499885e918d1660488890a579dea5beb3ef198cb42ae4e03",
+    "tests/race_point/mutations.py": "59121935cc024cf0facb8de725d8b087d81a435e80981daa2c2b8ac8ffe75f0c",
+    "tests/race_point/original_controls.py": "7ffc58f8777e0ca057dc515bf3ccc67f3f1e0338d48e218316d434d384a13829",
+    "tests/race_point/native_calls.py": "a7d1615e9e649e75926a59a49e3ad7ceaa6f2e158f6e6d09762194843d428e9b",
+    "tests/race_point/native_controls.py": "5eb5bae6adc1e9b53c8147c51809da5a85c81893ac3b23ba96b130771709ab2c",
+    "tests/race_point/caller.c": "ff8007b78014647b1cd7691b193e43ac6a2b1c343c8578a173e8ee7466bcd445",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82",
+    "tools/matching_core.py": "56bd7503aa01043143cef4193d8fdb48a2b4a35598776716fec28171c6c1d42c",
+    "tools/vendor_runtime.py": "746ce6e23d58a049150d14a811f75c2ea5fd51916817ee276c593271e7aca17b"
+  },
+  "review": {
+    "commit": "75ef59aafacca6a5c9da1702232401c94af271bc",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-race-point/reviewed",
+    "result": "build/race-point-transform/188ead3cbe924f5cb91c81c16a72cacc/result.json",
+    "result_sha256": "8bc65d3f0328cc4c8a55eb9a884a7bd98b254efa49d319e86723d20dbbe775d5",
+    "owner_sha256": "69b37bed79ea72b36563686e8973c733f24e9b0f12771059b591dc66a8298c31",
+    "link_report_sha256": "0e836f3eabbb54abb8698f413050d32745c195737903850a2f0ca18377d0bc0b",
+    "cases_sha256": "18d6301306d1309283c8914104904b14586593f3e0f94514f940c04f63da042f",
+    "cases": 4272,
+    "mutation_detections": 2602,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 181
+    }
+  }
+}

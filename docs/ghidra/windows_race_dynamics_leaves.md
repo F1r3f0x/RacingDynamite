@@ -1,8 +1,8 @@
-# Reviewed landing and tracking C leaves
+# Reviewed dynamics C leaves
 
-The landing (`0x23EA0`) and tracking (`0x23F00`) functions are now complete C.
-The point-transform helper (`0x0FEE0`) remains open. See [the current behavior,
-native reference method, precision counterexamples and limits](../ports/race-dynamics-leaves.md).
+The landing (`0x23EA0`), tracking (`0x23F00`) and point-transform (`0x0FEE0`)
+functions are complete C. See [landing/tracking behavior and limits](../ports/race-dynamics-leaves.md)
+and [the point transform, original/native controls and rounding boundary](../ports/race-point-transform.md).
 The source/frame exceptions below are retained historical evidence, without
 constraining the C compiler's incidental registers, frame or code sizes.
 

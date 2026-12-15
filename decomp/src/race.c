@@ -15304,78 +15304,37 @@ void sub_00423F00(int32_t index)
 }
 
 /* @original sub_0040FEE0 (IGN_WIN.EXE @ 0x0040FEE0, original source unknown) */
-__declspec(naked)
 void sub_0040FEE0(RaceDynamicsCameraView *camera, double scale)
 {
-    enum { RD_X=offsetof(RaceDynamicsFrame,x), RD_Z=offsetof(RaceDynamicsFrame,z), RD_SIN=offsetof(RaceDynamicsFrame,sine), RD_COS=offsetof(RaceDynamicsFrame,cosine), RD_SCALE=offsetof(RaceDynamicsEntry,scale)+sizeof(RaceDynamicsFrame)+4 };
-    __asm {
-        mov edx, [esp+4]
-        sub esp, 32
-        push ebx
-        mov eax, [edx+0x6c]
-        mov ecx, [edx+0x68]
-        mov ebx, [edx+0x74]
-        fld qword ptr [edx+0x28]
-        add edx, 0xf0
-        mov [esp+RD_X+8], eax
-        fld st(0)
-        fcos
-        mov [esp+RD_Z+8], ebx
-        mov eax, [edx-0x80]
-        mov [esp+RD_X+4], ecx
-        mov [esp+RD_Z+4], eax
-        mov ecx, 4
-        lea eax, [edx+0x48]
-        fstp qword ptr [esp+RD_COS+4]
-        fsin
-        fstp qword ptr [esp+RD_SIN+4]
-        fld qword ptr [esp+RD_SCALE]
-    point_loop:
-        fld qword ptr [edx]
-        fld qword ptr [edx+0x20]
-        fld qword ptr [esp+RD_COS+4]
-        fmul st(0), st(2)
-        fld qword ptr [esp+RD_SIN+4]
-        fmul st(0), st(2)
-        fxch st(2)
-        fmul qword ptr [esp+RD_COS+4]
-        fxch st(1)
-        fsub st(0), st(2)
-        fxch st(3)
-        fmul qword ptr [esp+RD_SIN+4]
-        fxch st(2)
-        fstp st(0)
-        fld qword ptr [esp+RD_X+4]
-        fadd st(0), st(3)
-        fxch st(2)
-        fadd st(0), st(1)
-        fxch st(3)
-        fmul st(0), st(4)
-        fxch st(2)
-        fstp qword ptr [eax]
-        fxch st(2)
-        fst st(2)
-        fadd qword ptr [esp+RD_Z+4]
-        fxch st(1)
-        fadd qword ptr [esp+RD_X+4]
-        fxch st(2)
-        fmul st(0), st(3)
-        fxch st(1)
-        fstp qword ptr [eax+8]
-        fadd qword ptr [esp+RD_Z+4]
-        fxch st(1)
-        fstp qword ptr [eax+0x40]
-        fstp qword ptr [eax+0x48]
-        add eax, 16
-        add edx, 8
-        dec ecx
-        jne point_loop
-        fstp st(0)
-        pop ebx
-        add esp, 32
-        ret
+    union PointBits { double value; uint32_t words[2]; } old_x, old_z;
+    volatile RaceDynamicsCameraView *view = camera;
+    const volatile uint32_t *x_words = (const volatile uint32_t *)&view->x;
+    const volatile uint32_t *z_words = (const volatile uint32_t *)&view->z;
+    double angle, local_x, local_z, rotated_x, rotated_z;
+    volatile double cosine, sine;
+    uint32_t i;
+
+    /* Keep the original raw word reads and their NaN payloads. */
+    old_x.words[1] = x_words[1];
+    old_x.words[0] = x_words[0];
+    old_z.words[1] = z_words[1];
+    angle = view->angle;
+    cosine = cos(angle);
+    old_z.words[0] = z_words[0];
+    sine = sin(angle);
+
+    for (i = 0; i < 4; ++i) {
+        local_x = view->local_x[i];
+        local_z = view->local_z[i];
+        rotated_x = cosine * local_x - sine * local_z;
+        rotated_z = sine * local_x + cosine * local_z;
+        view->unscaled[i].x = old_x.value + rotated_x;
+        view->unscaled[i].z = rotated_z + old_z.value;
+        view->scaled[i].x = rotated_x * scale + old_x.value;
+        view->scaled[i].z = rotated_z * scale + old_z.value;
     }
 }
+
 
 #include "race_collision_capture.h"
 const double g_raceCollisionAverage = 0.5; /* VA00479C00 */

@@ -5,7 +5,8 @@ existing [borrowed racer/camera views and declarations](../../decomp/include/rac
 The landing helper is RVA `0x23EA0`; camera tracking is `0x23F00`. Both take one
 caller-cleaned 32-bit index and return void. Their index products wrap to 32 bits.
 No negative-index, null-pointer or finite-number guard is added. The point
-transform helper at `0x0FEE0` remains assembly and is outside these acceptances.
+transform helper at `0x0FEE0` has a [separate C acceptance](race-point-transform.md)
+and is outside these two contracts.
 
 Landing compares the extended `ground_y + 5` value with racer Y. Equality and
 unordered comparisons reject the transition. Only an airborne word of exactly
@@ -87,9 +88,8 @@ incidental integer/FP condition codes are excluded. Per-function and bounded
 caller controls do not establish complete physics, timing, rendering, audio or
 gameplay fidelity. The `2eae20b` game checkpoint predates these two conversions
 and retains an unresolved presentation issue. Revisit full caller integration
-with a traced reproducing coordinator path; revisit the point-transform helper
-with complete C arithmetic and direct original/native controls for its sine,
-cosine and extended rotated-coordinate lifetimes.
+with a traced reproducing coordinator path; the separately reviewed [point-transform controls](race-point-transform.md)
+cover its sine, cosine and extended rotated-coordinate lifetimes.
 
 Reviewed installed-source results: [landing](../../build/race-landing/4986ba32bd764772bcee3eb0ee6eb97c/result.json), [tracking](../../build/race-camera-tracking/42e8b6d2c4144c90afced06e9cfcd13d/result.json).
 [Complete-owner source/compiler audit](../../build/race-dynamics-next/owner-audit.json)

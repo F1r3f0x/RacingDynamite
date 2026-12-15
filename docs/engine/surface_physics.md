@@ -303,3 +303,13 @@ camera helper skips nonzero tracking gates and updates X before reloading the
 camera root for Z, using the original stored double approximation to `1/72`.
 These observations do not establish a physical frequency for the coordinator.
 [Original/C state, native FP controls and caller-boundary limits](../ports/race-dynamics-leaves.md).
+
+## Four-point camera transform
+
+The Windows helper `0x0FEE0` rotates four local X/Z pairs using stored binary64
+sine/cosine. It publishes each unscaled pair and then its scaled pair. Both
+arrays add the cached camera position after rotation/scaling; the translation
+is never multiplied by scale. Rotated values stay extended through the output
+uses under the verified pinned compiler. The helper retains original hardware
+trig behavior, including out-of-range angles, without range-reduction repairs.
+[Original/C results, precision counterexample and native caller limits](../ports/race-point-transform.md).

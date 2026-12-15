@@ -30,6 +30,15 @@ class Contract:
 
 # A review selects a known contract. Only the registry supplies executable paths.
 CONTRACTS = {
+    'race-point-transform-v1': Contract(
+        0xfee0, '_sub_0040FEE0', 'tests/race_point/run.py',
+        ('tests/race_point/oracle.py', 'tests/race_point/mutations.py',
+         'tests/race_point/original_controls.py', 'tests/race_point/native_calls.py',
+         'tests/race_point/native_controls.py', 'tests/race_point/caller.c',
+         'tests/table_init/contract.py', 'tools/port_leaf_contract.py',
+         'tools/lisa_port_contract.py', 'tools/matching_core.py',
+         'tools/vendor_runtime.py'),
+        Path('build/race-point-transform'), 181),
     'race-landing-v1': Contract(
         0x23ea0, '_sub_00423EA0', 'tests/race_dynamics/run_landing.py',
         ('tests/race_dynamics/run_common.py', 'tests/race_dynamics/oracle.py',
