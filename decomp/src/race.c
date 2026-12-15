@@ -900,275 +900,133 @@ int32_t Race_RestorePalette(void)
 }
 
 #include "race_vehicle_camera.h"
+#include "race_collision_math.h"
+/* Borrowed fields in the existing racer/player records; no storage is owned. */
+#pragma pack(push, 4)
+typedef struct RaceCameraRacerView {
+    unsigned char opaque0[0xa8];
+    double control_a8, filtered_b0;
+    unsigned char opaqueb8[0x60]; double speed;
+    unsigned char opaque120[0x28]; double scale_148;
+    unsigned char opaque150[0x1a8]; int32_t event_2f8;
+    unsigned char opaque2fc[0xa4]; int32_t rank; double finish_time;
+    unsigned char opaque3ac[0x17c]; int32_t finished;
+    unsigned char opaque52c[0xd8]; int32_t finish_gate;
+    unsigned char opaque608[0x4244];
+} RaceCameraRacerView;
+typedef struct RaceCameraPlayerView {
+    int32_t model, kind, override_8;
+    unsigned char opaquec[64];
+} RaceCameraPlayerView;
+#pragma pack(pop)
+typedef char RaceCameraRacerLayout[(sizeof(RaceCameraRacerView)==0x484c && offsetof(RaceCameraRacerView,control_a8)==0xa8 && offsetof(RaceCameraRacerView,filtered_b0)==0xb0 && offsetof(RaceCameraRacerView,speed)==0x118 && offsetof(RaceCameraRacerView,scale_148)==0x148 && offsetof(RaceCameraRacerView,event_2f8)==0x2f8 && offsetof(RaceCameraRacerView,rank)==0x3a0 && offsetof(RaceCameraRacerView,finish_time)==0x3a4 && offsetof(RaceCameraRacerView,finished)==0x528 && offsetof(RaceCameraRacerView,finish_gate)==0x604)?1:-1];
+typedef char RaceCameraPlayerLayout[(sizeof(RaceCameraPlayerView)==76 && offsetof(RaceCameraPlayerView,kind)==4 && offsetof(RaceCameraPlayerView,override_8)==8)?1:-1];
+
 /* @original Race_UpdateVehicleCamera (IGN_WIN.EXE @ 0x00442D70, race.c)
  * @fidelity EXACT
  */
-/* The full C owner emitted 340 bytes with a different status/register
- * schedule. Preserve the native one-word frame and x87 tests; see
- * windows_race_update_vehicle_camera.md for this assembly exception. */
-__declspec(naked)
+/* Preserve the original unordered finish override and fresh state roots. */
 void Race_UpdateVehicleCamera(int32_t progress)
 {
-    /* Retain the C owner's typed local declarations. In pinned VC4.2 their
-     * removal changes later x87 schedules and private numeric names. These
-     * unused declarations emit no storage or instructions in this naked body. */
-    volatile uint8_t *racer, *camera;
-    uint32_t offset;
-    int32_t temporary;
-    uint16_t status;
-    __asm {
-        sub esp, 4
-        mov ecx, g_ActiveVehicleIndex
-        mov eax, ecx
-        shl ecx, 8
-        push ebx
-        add ecx, eax
-        lea edx, [ecx + ecx*8]
-        lea ecx, [eax + edx*2]
-        mov eax, g_pGameRacerStates
-        mov ebx, [eax + ecx*4 + 0x528]
-        lea ecx, [eax + ecx*4]
-        cmp ebx, 1
-        jne camera_supplied_progress
-        mov eax, [ecx + 0x604]
-        test eax, eax
-        jne camera_supplied_progress
-        mov eax, g_NumRacers
-        mov edx, [ecx + 0x3a0]
-        sub eax, edx
-        mov [esp + 4], eax
-        fild dword ptr [esp + 4]
-        fmul qword ptr g_raceCameraFinishDelay
-        fadd qword ptr [ecx + 0x3a4]
-        fcomp qword ptr g_raceTime553090
-        fnstsw ax
-        test ah, 1
-        je camera_supplied_progress
-        mov ecx, 100
-        jmp camera_have_progress
-    camera_supplied_progress:
-        mov ecx, [esp + 12]
-    camera_have_progress:
-        mov edx, g_ActiveVehicleIndex
-        cmp ecx, 50
-        mov eax, edx
-        jle camera_clear_transition
-        shl edx, 3
-        sub edx, eax
-        lea edx, [eax + edx*4]
-        mov eax, g_pVehicleCameraStates
-        shl edx, 4
-        mov dword ptr [edx + eax + 0xd4], 1
-        jmp camera_timer
-    camera_clear_transition:
-        shl edx, 3
-        sub edx, eax
-        lea edx, [eax + edx*4]
-        mov eax, g_pVehicleCameraStates
-        shl edx, 4
-        mov dword ptr [edx + eax + 0xd4], 0
-    camera_timer:
-        fld qword ptr g_RaceTimer_P2
-        fcomp qword ptr g_raceCameraTimerSentinel
-        fnstsw ax
-        test ah, 0x41
-        jne camera_test_progress
-        mov edx, g_ActiveVehicleIndex
-        mov eax, edx
-        shl edx, 3
-        sub edx, eax
-        lea edx, [eax + edx*4]
-        mov eax, g_pVehicleCameraStates
-        shl edx, 4
-        mov dword ptr [edx + eax + 0xd4], 1
-    camera_test_progress:
-        cmp ecx, 80
-        jle camera_done
-        mov ecx, g_ActiveVehicleIndex
-        mov eax, ecx
-        shl ecx, 3
-        sub ecx, eax
-        lea ecx, [eax + ecx*4]
-        mov eax, g_pVehicleCameraStates
-        shl ecx, 4
-        fld qword ptr [ecx + eax + 0x98]
-        fcomp qword ptr g_raceCameraSpeedLimit
-        fnstsw ax
-        test ah, 0x41
-        jne camera_done
-        mov ecx, g_ActiveVehicleIndex
-        mov eax, ecx
-        shl ecx, 8
-        add ecx, eax
-        lea edx, [ecx + ecx*8]
-        lea ebx, [eax + edx*2]
-        mov eax, g_pGameRacerStates
-        mov dword ptr [eax + ebx*4 + 0x2f8], 10
-    camera_done:
-        pop ebx
-        add esp, 4
-        ret
+    uint32_t offset = (uint32_t)g_ActiveVehicleIndex * sizeof(RaceCameraRacerView);
+    volatile RaceCameraRacerView *racer =
+        (volatile RaceCameraRacerView *)((uintptr_t)g_pGameRacerStates + offset);
+    volatile RaceCollisionMathState *state;
+    int32_t selected = progress;
+    int32_t gap;
+
+    if (racer->finished == 1 && racer->finish_gate == 0) {
+        gap = (int32_t)((uint32_t)*(volatile int32_t *)&g_NumRacers - (uint32_t)racer->rank);
+        /* The original C0-only test also accepts an unordered comparison. */
+        if (!((double)gap * g_raceCameraFinishDelay + racer->finish_time >= g_raceTime553090))
+            selected = 100;
+    }
+    offset = (uint32_t)g_ActiveVehicleIndex * sizeof(RaceCollisionMathState);
+    state = (volatile RaceCollisionMathState *)((uintptr_t)g_pVehicleCameraStates + offset);
+    state->drift_mode = selected > 50 ? 1 : 0;
+    if (g_RaceTimer_P2 > g_raceCameraTimerSentinel) {
+        offset = (uint32_t)g_ActiveVehicleIndex * sizeof(RaceCollisionMathState);
+        state = (volatile RaceCollisionMathState *)((uintptr_t)g_pVehicleCameraStates + offset);
+        state->drift_mode = 1;
+    }
+    if (selected > 80) {
+        offset = (uint32_t)g_ActiveVehicleIndex * sizeof(RaceCollisionMathState);
+        state = (volatile RaceCollisionMathState *)((uintptr_t)g_pVehicleCameraStates + offset);
+        if (state->forward_velocity > g_raceCameraSpeedLimit) {
+            offset = (uint32_t)g_ActiveVehicleIndex * sizeof(RaceCameraRacerView);
+            racer = (volatile RaceCameraRacerView *)((uintptr_t)g_pGameRacerStates + offset);
+            racer->event_2f8 = 10;
+        }
     }
 }
 
 /* @original Race_UpdateCameraSmoothing (IGN_WIN.EXE @ 0x00444C20, race.c)
  * @fidelity EXACT
  */
-/* Retain the original local declarations for the complete owner context.
- * The native x87/register schedule and both fault-visible exits require the
- * documented assembly exception in windows_race_update_camera_smoothing.md. */
-__declspec(naked)
+/* Preserve binary64 boundaries, the extended zero test and raw direct stores. */
 void Race_UpdateCameraSmoothing(int32_t delta_time)
 {
-    volatile uint8_t *racer, *player, *camera;
+    uint32_t offset = (uint32_t)g_ActiveVehicleIndex * sizeof(RaceCameraRacerView);
+    volatile RaceCameraRacerView *racer =
+        (volatile RaceCameraRacerView *)((uintptr_t)g_pGameRacerStates + offset);
+    volatile RaceCameraPlayerView *player;
+    volatile RaceCollisionMathState *state;
     const volatile double *threshold, *scale;
-    const volatile int32_t *integer_divisor;
-    uint32_t offset, racer_offset, model;
+    volatile RaceCameraValue delta, factor;
+    volatile double divisor;
+    volatile int32_t zero_or_unordered;
+    uint32_t model, parameter_model, racer_offset, high;
     int32_t kind;
-    uint16_t status;
-    double divisor;
-    RaceCameraValue delta, factor;
+    double numerator, scaled_time, raw_zoom, filter_step, response;
 
-    __asm {
-        sub esp, 0x18
-        mov ecx, g_ActiveVehicleIndex
-        mov eax, ecx
-        shl ecx, 8
-        push ebx
-        push esi
-        add ecx, eax
-        fild dword ptr [esp + 0x24]
-        push edi
-        lea edx, [ecx + ecx*8]
-        push ebp
-        nop
-        lea ecx, [eax + edx*2]
-        mov eax, g_pGameRacerStates
-        fstp qword ptr [esp + 0x10]
-        fld qword ptr [eax + ecx*4 + 0xa8]
-        fmul qword ptr g_raceSmoothingTimeScale
-        lea ecx, [eax + ecx*4]
-        mov dword ptr [esp + 0x20], 0x33333333
-        fmul qword ptr [esp + 0x10]
-        fmul qword ptr g_raceSmoothingResponse
-        fsub qword ptr [ecx + 0xb0]
-        fmul qword ptr g_raceSmoothingBlend
-        fadd qword ptr [ecx + 0xb0]
-        fstp qword ptr [ecx + 0xb0]
-        mov ecx, g_ActiveVehicleIndex
-        mov ebx, g_pGamePlayers
-        mov dword ptr [esp + 0x24], 0x3fd33333
-        lea edx, [ecx + ecx*8]
-        lea ecx, [ecx + edx*2]
-        mov esi, [ebx + ecx*4]
-        mov edx, [ebx + ecx*4 + 4]
-        lea ecx, [ebx + ecx*4]
-        cmp edx, 1
-        fild dword ptr [g_carCameraDivisors4924D8 + esi*4]
-        je smoothing_special_vehicle
-        fstp qword ptr [esp + 0x18]
-        mov edi, g_ActiveVehicleIndex
-        mov eax, edi
-        shl edi, 8
-        add edi, eax
-        lea ebx, [edi + edi*8]
-        lea edi, [eax + ebx*2]
-        mov eax, g_pGameRacerStates
-        shl edi, 2
-        fld qword ptr [eax + edi + 0x118]
-        fabs
-        fcomp qword ptr [g_carSpeedThresholds492418 + esi*8]
-        lea ebx, [eax + edi + 0x118]
-        fnstsw ax
-        test ah, 1
-        je smoothing_delta
-        fld qword ptr [g_carSpeedThresholds492418 + esi*8]
-        fsub qword ptr [ebx]
-        fdiv qword ptr [g_carSpeedScales492478 + esi*8]
-        jmp smoothing_factor
-    smoothing_special_vehicle:
-        fstp qword ptr [esp + 0x18]
-        mov eax, g_ActiveVehicleIndex
-        mov esi, eax
-        shl eax, 8
-        add eax, esi
-        lea ebx, [eax + eax*8]
-        mov eax, g_pGameRacerStates
-        lea ebp, [esi + ebx*2]
-        lea esi, [eax + ebp*4 + 0x118]
-        lea edi, [ebp*4]
-        fld qword ptr [esi]
-        fabs
-        fcomp qword ptr [g_carSpeedThresholds492418 + 88]
-        fnstsw ax
-        test ah, 1
-        je smoothing_delta
-        fld qword ptr [g_carSpeedThresholds492418 + 88]
-        fsub qword ptr [esi]
-        fdiv qword ptr [g_carSpeedScales492478 + 88]
-    smoothing_factor:
-        fadd qword ptr g_raceSmoothingBase
-        fstp qword ptr [esp + 0x20]
-    smoothing_delta:
-        fld qword ptr g_raceSmoothingNumerator
-        fld qword ptr [esp + 0x10]
-        fmul qword ptr g_raceSmoothingTimeScale
-        mov eax, g_pGameRacerStates
-        fxch st(1)
-        fdiv qword ptr [eax + edi + 0x148]
-        fmulp st(1), st(0)
-        fmul qword ptr [esp + 0x20]
-        fcom qword ptr g_raceSmoothingZero
-        fstp qword ptr [esp + 0x10]
-        fnstsw ax
-        test ah, 0x40
-        je smoothing_camera_mode
-        fld qword ptr [esp + 0x18]
-        fmul qword ptr g_raceSmoothingHalf
-        fstp qword ptr [esp + 0x18]
-    smoothing_camera_mode:
-        cmp edx, 1
-        je smoothing_direct
-        mov eax, [ecx + 8]
-        test eax, eax
-        jg smoothing_direct
-        mov ecx, g_ActiveVehicleIndex
-        mov eax, ecx
-        fld qword ptr [esp + 0x10]
-        shl ecx, 3
-        sub ecx, eax
-        lea ecx, [eax + ecx*4]
-        mov eax, g_pVehicleCameraStates
-        shl ecx, 4
-        fsub qword ptr [ecx + eax + 0xac]
-        lea eax, [ecx + eax + 0xac]
-        fdiv qword ptr [esp + 0x18]
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        fadd qword ptr [eax]
-        fstp qword ptr [eax]
-        add esp, 0x18
-        ret
-    smoothing_direct:
-        mov edx, g_ActiveVehicleIndex
-        mov ecx, g_pVehicleCameraStates
-        mov eax, edx
-        mov ebx, [esp + 0x10]
-        shl edx, 3
-        sub edx, eax
-        lea edx, [eax + edx*4]
-        mov eax, [esp + 0x14]
-        shl edx, 4
-        pop ebp
-        pop edi
-        pop esi
-        mov [edx + ecx + 0xb0], eax
-        mov [edx + ecx + 0xac], ebx
-        pop ebx
-        add esp, 0x18
-        ret
+    delta.value = (double)delta_time;
+    filter_step = racer->control_a8 * g_raceSmoothingTimeScale;
+    response = g_raceSmoothingResponse;
+    racer->filtered_b0 =
+        (filter_step * delta.value * response - racer->filtered_b0)
+        * g_raceSmoothingBlend + racer->filtered_b0;
+    /* Original immediate binary64 default, 0.3; no extra shared-table read. */
+    factor.words[0] = 0x33333333u;
+    offset = (uint32_t)g_ActiveVehicleIndex * sizeof(RaceCameraPlayerView);
+    player = (volatile RaceCameraPlayerView *)((uintptr_t)g_pGamePlayers + offset);
+    factor.words[1] = 0x3fd33333u;
+    model = (uint32_t)player->model;
+    kind = player->kind;
+    divisor = (double)*(const volatile int32_t *)((uintptr_t)g_carCameraDivisors4924D8 + model * 4u);
+    racer_offset = (uint32_t)g_ActiveVehicleIndex * sizeof(RaceCameraRacerView);
+    racer = (volatile RaceCameraRacerView *)((uintptr_t)g_pGameRacerStates + racer_offset);
+    parameter_model = kind == 1 ? 11u : model;
+    threshold = (const volatile double *)((uintptr_t)g_carSpeedThresholds492418 + parameter_model * 8u);
+    scale = (const volatile double *)((uintptr_t)g_carSpeedScales492478 + parameter_model * 8u);
+    if (!(fabs(racer->speed) >= *threshold))
+        factor.value = (*threshold - racer->speed) / *scale + g_raceSmoothingBase;
+
+    numerator = g_raceSmoothingNumerator;
+    scaled_time = delta.value * g_raceSmoothingTimeScale;
+    racer = (volatile RaceCameraRacerView *)((uintptr_t)g_pGameRacerStates + racer_offset);
+    raw_zoom = scaled_time * (numerator / racer->scale_148) * factor.value;
+    /* Test the extended value, then publish its rounded binary64 copy. */
+    zero_or_unordered = raw_zoom == g_raceSmoothingZero;
+    delta.value = raw_zoom;
+    /* C3 also accepts unordered. Test NaN bits after rounding, while the
+     * finite zero comparison above still uses the extended value. */
+    high = delta.words[1] & 0x7fffffffu;
+    if (high > 0x7ff00000u || (high == 0x7ff00000u && delta.words[0] != 0))
+        zero_or_unordered = 1;
+    if (zero_or_unordered)
+        divisor = divisor * g_raceSmoothingHalf;
+
+    if (kind == 1 || player->override_8 > 0) {
+        volatile RaceCameraValue *destination;
+        offset = (uint32_t)g_ActiveVehicleIndex * sizeof(RaceCollisionMathState);
+        state = (volatile RaceCollisionMathState *)((uintptr_t)g_pVehicleCameraStates + offset);
+        destination = (volatile RaceCameraValue *)&state->steering;
+        destination->words[1] = delta.words[1];
+        destination->words[0] = delta.words[0];
+    } else {
+        offset = (uint32_t)g_ActiveVehicleIndex * sizeof(RaceCollisionMathState);
+        state = (volatile RaceCollisionMathState *)((uintptr_t)g_pVehicleCameraStates + offset);
+        state->steering = (delta.value - state->steering) / divisor + state->steering;
     }
 }
 

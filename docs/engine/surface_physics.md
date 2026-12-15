@@ -313,3 +313,14 @@ is never multiplied by scale. Rotated values stay extended through the output
 uses under the verified pinned compiler. The helper retains original hardware
 trig behavior, including out-of-range angles, without range-reduction repairs.
 [Original/C results, precision counterexample and native caller limits](../ports/race-point-transform.md).
+
+## Vehicle state flags and steering smoothing
+
+The legacy-named vehicle-camera updater publishes the physics record's `+D4`
+mode from the integer input and timer tests, and can publish racer `+2F8 = 10`.
+Its finish override also accepts unordered floating-point comparisons. The
+smoothing helper filters racer `+B0`, selects the original per-model parameters,
+then updates steering at physics `+AC`. Its zero test runs before the binary64
+store; both zero and unordered values halve the divisor. The latter arithmetic
+can affect native FP status even when the steering output is NaN.
+[Original/C proofs, precision boundaries and interpretation limits](../ports/race-camera-state.md).

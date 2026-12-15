@@ -1,0 +1,57 @@
+{
+  "rva": 273776,
+  "symbol": "Race_UpdateVehicleCamera",
+  "owner": "decomp/src/race.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "race-vehicle-camera-v1",
+  "scope": "Complete vehicle-state updater: wrapped racer selection and signed gap from32-bit count-rank subtraction; exact finished1/gate0 check and extended gap*stored0.4+finish_time comparison accepts less OR unordered. Selected input100 or supplied word controls drift-mode publication, fresh timer/root/index and ordered >-1/>2 gates; selected>80 triggers fresh racer+2f8=10. Forced binary64 finish product changes cancellation branch. Compare3492 full shared-memory/ordered-access/normal-ABI/FP/first-fault cases, controls{'negative': 1396, 'spill': 4}; native39720 directhardware original/C cases through actual production caller push/CALL/cleanup spans, all algorithmic/rounding controls failing181.",
+  "assumptions": [
+    "Pinned VC4.2 existing /TC /G5 complete race.c owner; ordinary x86 cdecl void(int32),one caller-cleaned argumentDWORD, preserved EBX/ESI/EDI/EBP/stack and clearDF. Existing public declarations/production inputs unchanged",
+    "Existing asserted464-byte physics view reused; new borrowed18508-byte racer/76-byte player views assert every consumed offset. No new backing/capacity/guard. Unsigned uintptr offsets and wrapped signed gap preserve original32-bit addressing/arithmetic",
+    "All80 original readonly numeric bytes and240 writable tablebytes authenticated in original/current complete-owner objects and linked native images, including permissions. Default0.3 immediatebits and all existing numeric/table ownership preserved; no physical time unit or display/mirror semantics inferred",
+    "Native reference.h generated per run from complete authenticated322/499-byte originals. Every absolute data operand, including indexed/addend88 table operands, exhaustively decoded/rebound to canonical native addresses. Original test instructions never enter production",
+    "Actual production hybrid sub442030 complete COFF/relocations verified against native image. Selected real EBX/EAX push/CALL/four-byte cleanup spans run with seeded argumentregisters and temporaryRET at continuation. Only reference-phase twoCALL displacements change; C phase restores measured calls. Full1595-byte original and fourE8sites authenticated, without claiming full caller equivalence/acceptance",
+    "Native331 raw inputrecords *3 masked precisions *4 roundingmodes *2 valid incomingFPstack depths *5 indices(-1/0/1/40000000/80000000)=39720. Compare all selected outputs/unaffected bytes in three racer/player/physics records, tables/roots/selection, argumentwords and preserved ABI, hardware exceptionflags/CW/TOP/tags/livepayloads",
+    "Native initially-clear masked status compared directly at runtime, not inferred from Unicorn. Emulated stickyflags, modeled state/table interference, readonly/absent/truncated buffers and first-fault prefixes additionally covered",
+    "Final C retains finite extended-value comparisons and uses explicit stored-NaN classification for original C3 unordered path. Native rejected-V3 diagnostic originalSW0x21 versus draft0x01 atPC24/nearest/input0/NaNspeed/divisor2147483647; final C matches. Underflow first-product, zoom-before-store and finish-product boundaries have independently failing controls",
+    "Only two complete source definitions change; all other source bodies/old fixtures and accepted contracts retained. Unchanged sibling generated-code differences are replayed through fresh production link and receive no extra credit"
+  ],
+  "exclusions": [
+    "Full control-parent entry/routing/remaining continuation and other CALLsites are outside executed native boundary; parent remains hybrid/open.17b8f0c whole-game checkpoint predates this pair",
+    "Unmasked FP trap delivery/recovery, arbitrary concurrency/aliases, private code/frame/stack aliases and all possible FP statuses/payloads/depths",
+    "At memory faults shared state/accessprefix,first fault and CW compared; compiler-private FPtemporaries/status/payloads/frame restoration and incidental integer/FPconditioncodes unverified. Normal native exceptionflags/TOP/tags/livepayloads checked",
+    "No general physics, timing, multiplayer, rendering, audio or gameplay fidelity acceptance. Older presentation/interruption causes remainopen; revisit broader paths with complete caller tracing and paired whole-game controls"
+  ],
+  "fixtures": {
+    "tests/race_camera/run_vehicle.py": "54118851941dcc7e7dd0078f5461ba0cf3f21411a770c12c3ea98169c36e7335",
+    "tests/race_camera/run_common.py": "827a50443008e31da60df11555c53a861d2cc4b47487ce035687031b4c28600d",
+    "tests/race_camera/oracle.py": "833208f0d79270ae4e1010b77caba40edf86f7fcd7071f9e965138a313d59d80",
+    "tests/race_camera/mutations.py": "45e9ba2e627f4a8680a05f22f64fedd780dd44a0fda16fde3bf7b26db4529a81",
+    "tests/race_camera/original_controls.py": "03cc9f7bbb92408b109b08387b62c126f53ac6e1fb0e7a5482b0ded519f4f9c4",
+    "tests/race_camera/native_calls.py": "ff6833a04b83fb0098520ccc3f5015520fae1fd83132638de34788605846f9ea",
+    "tests/race_camera/native_controls.py": "aaca5b8abda1cf276ff37fc16b89a4c8540bf42c42978bcedc629570cfa162b5",
+    "tests/race_camera/caller.c": "43cf9e19d6c702e3ea064b010037cc16d9cef82db4788283e4d5da99cb569f8f",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82",
+    "tools/matching_core.py": "56bd7503aa01043143cef4193d8fdb48a2b4a35598776716fec28171c6c1d42c",
+    "tools/vendor_runtime.py": "746ce6e23d58a049150d14a811f75c2ea5fd51916817ee276c593271e7aca17b"
+  },
+  "review": {
+    "commit": "9e43fc917e0b47c5e74abc9bd42fa66d658d94cc",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-race-camera/reviewed",
+    "result": "build/race-vehicle-camera/b4414519608a4820b6ff334e6e849ca4/result.json",
+    "result_sha256": "1e555f7b6b8d57756a2444af519e194a2eabf21002e79be776590d19070b44dc",
+    "owner_sha256": "f09d2bbe467d2b110b5baf7ee4140f89db4faca08e17350141c77a6d946156a8",
+    "link_report_sha256": "8bd440e005a41087ddfd2ae4926f4ca19638915ce6ce2050c4be77f9e61a8d91",
+    "cases_sha256": "702e28896fa0421b481782ed45852cd2478619de00f08276d7da8e67ae9c172c",
+    "cases": 3492,
+    "mutation_detections": 1396,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 181
+    }
+  }
+}

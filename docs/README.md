@@ -110,6 +110,7 @@ This guide covers the engine and asset formats of *Ignition* (1997). The port ta
 | [Object-grid allocation, RVA `0x46CA0`](ports/lisa-object-grid.md) | Three allocations, late state reloads, attach-before-failure publication, 42-byte slot stride and unchecked wrapped sentinel. |
 | [Object radius](ghidra/windows_lisa_dynamic_object.md#radius-rounding) and [skid marks](ghidra/windows_race_skid_object_init.md#behavioral-review) | Slot exhaustion, automatic radius, shared geometry and allocation failures. |
 | [Point particles](ghidra/windows_particle_integrator_2e860.md#two-frames-of-a-point-particle) | Placement, drag, growth and removal from a renderer cell. |
+| [Vehicle state flags and steering smoothing](ports/race-camera-state.md) | Unordered predicates, live roots, binary64 boundaries and native FP/caller controls. |
 | [Four-point transform, RVA `0x0FEE0`](ports/race-point-transform.md) | Cached translation, rotation/scaling order, native trig and extended-precision lifetimes. |
 | [Landing and camera tracking, RVAs `0x23EA0` and `0x23F00`](ports/race-dynamics-leaves.md) | Ordered landing test, live-root event publication, camera stepping and extended-precision/exception effects. |
 | [Moving objects between cells](ghidra/windows_lisa_spatial_update.md#behavioral-review) | Pose updates, list order and broken-link faults during a checkpoint move. |

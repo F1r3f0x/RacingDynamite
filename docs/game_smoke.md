@@ -343,3 +343,29 @@ state, window and mode traces. This checkpoint predates the point-transform
 conversion and does not establish full physics, Championship progression,
 multiplayer, exhaustive assets, timing or pixel/audio fidelity. Live progress:
 `python tools/port_status.py`.
+
+## Reviewed four-point integration
+
+At `17b8f0c`, serial authenticated-original and qualified-image controls each
+completed one Coop solo Championship on track 0: three laps, last-place results
+and quit, stable menu return and normal exit. Game, observer, driver, launcher
+and foreground supervisor statuses were zero; neither supervisor captured a
+signal. Both midrace, finish, results and stable-menu image sets were inspected
+directly at native 320×200 resolution. Nonzero PCM was captured without a
+listening or audio fidelity verdict.
+[Private retained pair](../build/race-drive-v7/17b8f0c-championship-pair.json)
+and [review and limits](../build/race-drive-v7/17b8f0c-championship-review.json).
+
+All 252 original and 248 qualified grid-through-menu mode samples were 320×200.
+All 250 original and 246 qualified racing window samples reported Wine outer/
+client rectangles `(0,0,320,200)`, foreground and not iconic. The older
+intermittent presentation growth did not recur; its cause and prior interrupt
+causes remain open. These samples do not establish Wayland activation or
+DirectDraw surface internals. Revisit a recurrence with display/activation/
+surface calls correlated with state/window/mode samples, and capture a signal
+sender and teardown phase on interruption.
+
+This checks the ordinary game path after the four-point transform. It predates
+the vehicle-state/smoothing pair and does not establish full physics,
+Championship progression, multiplayer, exhaustive assets, timing or pixel/audio
+fidelity. Live progress: `python tools/port_status.py`.

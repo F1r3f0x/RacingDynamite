@@ -30,6 +30,24 @@ class Contract:
 
 # A review selects a known contract. Only the registry supplies executable paths.
 CONTRACTS = {
+    'race-vehicle-camera-v1': Contract(
+        0x42d70, '_Race_UpdateVehicleCamera', 'tests/race_camera/run_vehicle.py',
+        ('tests/race_camera/run_common.py', 'tests/race_camera/oracle.py',
+         'tests/race_camera/mutations.py', 'tests/race_camera/original_controls.py',
+         'tests/race_camera/native_calls.py', 'tests/race_camera/native_controls.py',
+         'tests/race_camera/caller.c', 'tests/table_init/contract.py',
+         'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py',
+         'tools/matching_core.py', 'tools/vendor_runtime.py'),
+        Path('build/race-vehicle-camera'), 181),
+    'race-camera-smoothing-v1': Contract(
+        0x44c20, '_Race_UpdateCameraSmoothing', 'tests/race_camera/run_smoothing.py',
+        ('tests/race_camera/run_common.py', 'tests/race_camera/oracle.py',
+         'tests/race_camera/mutations.py', 'tests/race_camera/original_controls.py',
+         'tests/race_camera/native_calls.py', 'tests/race_camera/native_controls.py',
+         'tests/race_camera/caller.c', 'tests/table_init/contract.py',
+         'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py',
+         'tools/matching_core.py', 'tools/vendor_runtime.py'),
+        Path('build/race-camera-smoothing'), 181),
     'race-point-transform-v1': Contract(
         0xfee0, '_sub_0040FEE0', 'tests/race_point/run.py',
         ('tests/race_point/oracle.py', 'tests/race_point/mutations.py',

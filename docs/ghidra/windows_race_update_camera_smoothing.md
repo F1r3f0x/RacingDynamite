@@ -1,3 +1,11 @@
+# Reviewed C vehicle-state helpers
+
+The current complete C functions, unordered predicates, extended-value boundaries
+and native caller limits are described in [the reviewed port](../ports/race-camera-state.md).
+The older camera/mirror labels and matching-era criteria below are historical.
+The current contracts describe concrete shared fields and retain the original
+NaN branches and floating-point exception effects.
+
 # Windows Race Camera Zoom and Smoothing Updater
 
 ## Overview
