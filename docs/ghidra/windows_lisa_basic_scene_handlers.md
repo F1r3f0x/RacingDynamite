@@ -1,5 +1,12 @@
 # Windows scene stop and point handlers
 
+The point/line handlers now have complete C implementations and reviewed
+[packet, depth and native-caller contracts](../ports/lisa-point-line-producers.md).
+The qualification descriptions below retain the historical imported assembly
+evidence. The current contracts additionally cover selected fault prefixes and
+real indirect dispatch; real shade loading and raster/pixel fidelity remain
+outside their scope.
+
 Target `IGN_WIN.EXE`, SHA-256
 `7665e4e736bfd6c90790cedbb27e2de7e98a167374eb77933533c54ef0dc8782`,
 uses preferred base VA `0x00400000`. The original source names are unknown.

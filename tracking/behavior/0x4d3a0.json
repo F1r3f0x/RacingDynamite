@@ -1,0 +1,59 @@
+{
+  "rva": 316320,
+  "symbol": "Lisa_EmitPolygon4D3A0",
+  "owner": "decomp/src/lisa3d.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "lisa-primitive-11-v1",
+  "scope": "Complete original/C point or line producer: signed wrapped culling, cached point depth or line depth rereads, SAR4, signed material bias92, biased-only lower clamp and common upper clamp5999. Preserve payload/zero/untouched packet words, original shader-pointer token for slot2, ordered shared reads/writes, next-packet/cursor/bucket publication and cached polygon advance. Compare entire supplied PE/RAM, memory aliases, wrapped indices, random/extreme words and first pointer/protection faults. Native actual submesh caller checks 210 authenticated whole-original caller controls with one to three polygons, all176 packet bytes, all6000 buckets, every command word, cursor/polygon/counters and termination. A function-specific X-store mutation fails differential and native packet controls.",
+  "assumptions": [
+    "Pinned Windows x86 cdecl void(void), no incoming private registers or stack arguments; standard EBX/ESI/EDI/EBP and stack preserved on normal returns",
+    "Normal cdecl entry has DF clear; normal returns retain clear DF and the seeded FP control/tag words; scratch flags and volatile registers are excluded",
+    "Original shared backing, initialized values and data addresses remain; the signed object word is at offset30, vertices are12bytes and commands8bytes",
+    "Signed shifts are expressed with unsigned sign fill; multiplication/addition and address calculations wrap32bits before signed tests",
+    "Volatile local captures and shared accesses retain authenticated alias-driven read/write ordering; unbiased negative depth is not repaired",
+    "Actual /TC complete-owner body and relocations are bound to each native image; complete239byte real caller, signed-opcode indirect instruction and all24 initialized table identities are checked",
+    "The native fixture compares original scalar/packet bytes with pointer values normalized to supplied native arrays; original controls execute the entire authenticated caller",
+    "The shade fixture token is stored without dereference; no production shade table, value or loader is fabricated",
+    "Only five source definitions changed; existing accepted contracts cover the two unchanged siblings with different generated code and are replayed in final qualification"
+  ],
+  "exclusions": [
+    "Private code/stack aliases, incidental flags/volatile-register values, exception recovery and concurrent mutation",
+    "All possible aliases; FP payload/status are not independently asserted beyond control/tag words",
+    "Fault prefixes, negative bucket indices and malformed storage are emulated; native controls return normally with valid emitted bucket indices",
+    "Real shade loader, raster consumers, unproved payload interpretations, exhaustive assets/geometry, timing and whole-game visual/audio fidelity; latest paired game checkpoint29ae98a precedes this batch"
+  ],
+  "fixtures": {
+    "tests/lisa_primitives/run_11.py": "72cd44b2b1cbc2dca5bfd09e848ae98d63676c6a0d47eebcb16b78b9673ee527",
+    "tests/lisa_primitives/run_common.py": "27af9ea240bac2ca9f2665437869d152207ed4795c9a4c711f461a9b5736ddde",
+    "tests/lisa_primitives/oracle.py": "c967d5223c319ac09cb2898ecae208d8e967838d784f01946c9e92da218c2fac",
+    "tests/lisa_primitives/original_controls.py": "e7ee7b45dc186a81fcdf9db4447ff248aed0661ef053a9983f0496558abf603f",
+    "tests/lisa_primitives/native_calls.py": "918c51502c92ef4c379371761605c0b92bfc9d678dd46624434c3e6e64143084",
+    "tests/lisa_primitives/caller.c": "8fc8a0d7e529300be070b578b95906fb72e5c963bdc3a081cff37f0bc119778b",
+    "tests/lisa_primitives/caller_11.c": "55b2a4c28b4884aa5881514eb16c62b9b51a9ee9cf34627753b9379581487c92",
+    "tests/lisa_primitives/expected_11.h": "0a0664f80ac1a7f9382479476d35c9ef0012f6ead4041e7caeaac7a5d8652302",
+    "tests/lisa_left_clamp/native_binding.py": "cef6409005b64887867dec1ab672e6b662ece8f2c4e022da6ecb89d387e6cd4e",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82",
+    "tools/matching_core.py": "56bd7503aa01043143cef4193d8fdb48a2b4a35598776716fec28171c6c1d42c",
+    "tools/vendor_runtime.py": "746ce6e23d58a049150d14a811f75c2ea5fd51916817ee276c593271e7aca17b",
+    "tools/lisa_command_tables.py": "3a5591a1343d33b6a89f9cf0737dbe38f33d072ad4fae8b08d5824a1b44c36f2"
+  },
+  "review": {
+    "commit": "d4f1d03fe0e930d968a5385ee960629c5ace6054",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-lisa-primitives/reviewed",
+    "result": "build/lisa-primitive-11/c9abecba2a4c4d93be14eea16d26c22a/result.json",
+    "result_sha256": "65eb94d30e51bf3cc0213d5c18691ace8207ce80ca860e0ab1d49298f61aa640",
+    "owner_sha256": "79b25cd05ad97e32eb6fb9c8cf9ab67a12355cada676eaf574c822ce3431f8dc",
+    "link_report_sha256": "c6dda0cd27681e0ce4c233b30a725ed1bf459a2101a3de7f22a2b7ba9167d0c2",
+    "cases_sha256": "434bec994dc33f5ff1241a78ac3ce26f359ae1b9f3e6cae0f949ccecc444fb90",
+    "cases": 304,
+    "mutation_detections": 189,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 181
+    }
+  }
+}

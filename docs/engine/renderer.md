@@ -2,6 +2,8 @@
 
 ## Verified Windows renderer behavior
 
+The five Windows point/line producers preserve packet layouts, variable polygon advances and the original indirect scene dispatch. Their biased depth branch clamps negative values; their unbiased branch can address below the bucket array after overflow. Native caller controls verify packet bytes and complete bucket chains; raster pixels remain outside that coverage. [Packet schedules, evidenced negative indices and limits](../ports/lisa-point-line-producers.md)
+
 The Windows renderer groups draw commands by depth. `Lisa_EmitTexturedPolygonBatch` (RVA `0x4BB90`) emits packet words for visible polygons and links the packets into depth buckets. In the native caller test, two visible polygons separated by a culled one produce two packets. The bucket links put the later packet first. [Textured batch observations and fixtures](../lisa_batch_port.md)
 
 `Lisa_FlattenDepthBuckets` (RVA `0x4B570`) walks those buckets from 5999 down to zero, emits the packet words and appends a final zero. A zero packet word in a list is valid. A null link ends the list. The output can also overlap a list node: writing a packet can redirect the link that the traversal reads next. The fixture tests this case on readable, finite lists. Fault order on unreadable memory and final display output remain outside its coverage. [Depth bucket observations and fixtures](../ports/lisa_depth_buckets.md)

@@ -10274,6 +10274,40 @@ static __inline int32_t Lisa_ScaleSceneDepthDelta(int32_t vertex_depth, int32_t 
     return (int32_t)((double)delta * g_lisaSceneDepthBlend);
 }
 
+#define LISA_PRIMITIVE_DEPTH(depth, material) \
+    do { \
+        if ((depth) & 0x80000000u) \
+            (depth) = ((depth) >> 4) | 0xf0000000u; \
+        else \
+            (depth) >>= 4; \
+        if ((material) >= 100) { \
+            (depth) -= 92u; \
+            if ((depth) & 0x80000000u) (depth) = 0u; \
+        } \
+    } while (0)
+
+/* Keep the next packet publication ahead of the bucket-global read, and the
+ * command cursor publication ahead of the old bucket-head read. An unbiased
+ * negative depth deliberately remains a wrapped address below the buckets. */
+#define LISA_PRIMITIVE_PUBLISH(cursor, packet, bytes, depth) \
+    do { \
+        volatile uint32_t * volatile primitive_next; \
+        volatile uint32_t * volatile primitive_buckets; \
+        volatile uint32_t * volatile primitive_bucket; \
+        volatile uint32_t primitive_previous; \
+        primitive_next = (volatile uint32_t *)(uintptr_t) \
+            ((uint32_t)(uintptr_t)(cursor) + 8u); \
+        *primitive_next = (uint32_t)(uintptr_t)(packet) + (bytes); \
+        if ((int32_t)(depth) >= 6000) (depth) = 5999u; \
+        primitive_buckets = (volatile uint32_t *)(void *)g_lisaDepthBuckets; \
+        g_lisaSceneCommandCursor = (uint32_t *)(uintptr_t)primitive_next; \
+        primitive_bucket = (volatile uint32_t *)(uintptr_t) \
+            ((uint32_t)(uintptr_t)primitive_buckets + (depth)*4u); \
+        primitive_previous = *primitive_bucket; \
+        (cursor)[1] = primitive_previous; \
+        *primitive_bucket = (uint32_t)(uintptr_t)(cursor); \
+    } while (0)
+
 /* @original Lisa_EmitTexturedPolygonBatch (IGN_WIN.EXE @ 0x0044BB90, original source unknown)
  * @fidelity EXACT
  */
@@ -10587,375 +10621,250 @@ void Lisa_EmitPolygon4B560(void)
 #pragma optimize("s", on)
 
 /* @original Lisa_EmitPolygon4B5E0 (IGN_WIN.EXE @ 0x0044B5E0, original source unknown)
- * @fidelity EXACT
+ * @fidelity ADAPTED
  */
-__declspec(naked)
 void Lisa_EmitPolygon4B5E0(void)
 {
-    __asm {
-        push ebx
-        mov edx, dword ptr [g_lisaScenePolygon]
-        push esi
-        mov ebx, dword ptr [g_lisaSceneVertices]
-        push edi
-        mov eax, dword ptr [edx + 4]
-        push ebp
-        lea eax, [eax + eax*2]
-        mov edi, dword ptr [ebx + eax*4 + 8]
-        cmp edi, 0xc8
-        jle short point_advance_polygon
-        mov esi, dword ptr [g_lisaSceneCommandCursor]
-        mov ebp, dword ptr [edx]
-        and ebp, 0xffff
-        mov ecx, dword ptr [esi]
-        mov dword ptr [ecx], ebp
-        mov ebp, dword ptr [ebx + eax*4]
-        mov eax, dword ptr [ebx + eax*4 + 4]
-        mov dword ptr [ecx + 4], ebp
-        mov ebx, dword ptr [edx + 8]
-        mov ebp, dword ptr [g_lisaSceneActiveObject]
-        lea edi, [edi + edi*2]
-        mov dword ptr [ecx + 8], eax
-        mov dword ptr [ecx + 0x14], 0
-        cmp word ptr [ebp + 0x1e], 0x64
-        mov dword ptr [ecx + 0x10], ebx
-        jl short point_unbiased_depth
-        sar edi, 4
-        sub edi, 0x5c
-        jns short point_publish_packet
-        xor edi, edi
-        jmp short point_publish_packet
-point_unbiased_depth:
-        sar edi, 4
-point_publish_packet:
-        lea ebx, [esi + 8]
-        add ecx, 0x18
-        cmp edi, 0x1770
-        nop
-        mov dword ptr [ebx], ecx
-        jl short point_link_bucket
-        mov edi, 0x176f
-point_link_bucket:
-        mov eax, dword ptr [g_lisaDepthBuckets]
-        mov dword ptr [g_lisaSceneCommandCursor], ebx
-        mov ecx, dword ptr [eax + edi*4]
-        mov dword ptr [esi + 4], ecx
-        mov dword ptr [eax + edi*4], esi
-point_advance_polygon:
-        add edx, 0xc
-        pop ebp
-        pop edi
-        mov dword ptr [g_lisaScenePolygon], edx
-        pop esi
-        pop ebx
-        ret
+    volatile uint32_t * volatile polygon;
+    volatile uint32_t * volatile vertices;
+    volatile uint32_t * volatile vertex;
+    volatile uint32_t * volatile cursor;
+    volatile uint32_t * volatile packet;
+    volatile uint32_t index, depth, opcode, first_x, first_y, payload;
+    volatile uint32_t object;
+    volatile int32_t material;
+    polygon = (volatile uint32_t *)g_lisaScenePolygon;
+    vertices = (volatile uint32_t *)g_lisaSceneVertices;
+    index = polygon[1];
+    vertex = (volatile uint32_t *)(uintptr_t)
+        ((uint32_t)(uintptr_t)vertices + index*12u);
+    depth = vertex[2];
+    if ((int32_t)depth > 200) {
+        cursor = g_lisaSceneCommandCursor;
+        opcode = polygon[0] & 0xffffu;
+        packet = (volatile uint32_t *)(uintptr_t)cursor[0];
+        packet[0] = opcode;
+        first_x = vertex[0];
+        first_y = vertex[1];
+        packet[1] = first_x;
+        payload = polygon[2];
+        object = (uint32_t)(uintptr_t)g_lisaSceneActiveObject;
+        depth *= 3u;
+        packet[2] = first_y;
+        packet[5] = 0u;
+        material = *(volatile int16_t *)(uintptr_t)(object + 30u);
+        packet[4] = payload;
+        LISA_PRIMITIVE_DEPTH(depth, material);
+        LISA_PRIMITIVE_PUBLISH(cursor, packet, 24u, depth);
     }
+    g_lisaScenePolygon = (LisaScenePolygon *)(uintptr_t)
+        ((uint32_t)(uintptr_t)polygon + 12u);
 }
 
 /* VA0063B5F0 is loader-zeroed; the track asset loader supplies the table. */
 extern void *volatile g_lisaActiveShadeTable;
 
 /* @original Lisa_EmitPolygon4DBB0 (IGN_WIN.EXE @ 0x0044DBB0, original source unknown)
- * @fidelity EXACT
+ * @fidelity ADAPTED
  */
-__declspec(naked)
 void Lisa_EmitPolygon4DBB0(void)
 {
-    __asm {
-        push ebx
-        mov edx, dword ptr [g_lisaScenePolygon]
-        push esi
-        mov ebx, dword ptr [g_lisaSceneVertices]
-        push edi
-        mov eax, dword ptr [edx + 4]
-        push ebp
-        lea eax, [eax + eax*2]
-        mov edi, dword ptr [ebx + eax*4 + 8]
-        cmp edi, 0xc8
-        jle short shaded_point_advance_polygon
-        mov esi, dword ptr [g_lisaSceneCommandCursor]
-        mov ebp, dword ptr [ebx + eax*4]
-        mov ecx, dword ptr [esi]
-        mov eax, dword ptr [ebx + eax*4 + 4]
-        mov ebx, dword ptr [edx + 8]
-        mov dword ptr [ecx], 2
-        mov dword ptr [ecx + 4], ebp
-        mov ebp, dword ptr [g_lisaActiveShadeTable]
-        lea edi, [edi + edi*2]
-        mov dword ptr [ecx + 8], eax
-        mov dword ptr [ecx + 0xc], ebx
-        mov eax, dword ptr [g_lisaSceneActiveObject]
-        mov dword ptr [ecx + 0x10], ebp
-        cmp word ptr [eax + 0x1e], 0x64
-        jl short shaded_point_unbiased_depth
-        sar edi, 4
-        sub edi, 0x5c
-        jns short shaded_point_publish_packet
-        xor edi, edi
-        jmp short shaded_point_publish_packet
-shaded_point_unbiased_depth:
-        sar edi, 4
-shaded_point_publish_packet:
-        lea ebx, [esi + 8]
-        add ecx, 0x14
-        cmp edi, 0x1770
-        nop
-        mov dword ptr [ebx], ecx
-        jl short shaded_point_link_bucket
-        mov edi, 0x176f
-shaded_point_link_bucket:
-        mov eax, dword ptr [g_lisaDepthBuckets]
-        mov dword ptr [g_lisaSceneCommandCursor], ebx
-        mov ecx, dword ptr [eax + edi*4]
-        mov dword ptr [esi + 4], ecx
-        mov dword ptr [eax + edi*4], esi
-shaded_point_advance_polygon:
-        add edx, 0xc
-        pop ebp
-        pop edi
-        mov dword ptr [g_lisaScenePolygon], edx
-        pop esi
-        pop ebx
-        ret
+    volatile uint32_t * volatile polygon;
+    volatile uint32_t * volatile vertices;
+    volatile uint32_t * volatile vertex;
+    volatile uint32_t * volatile cursor;
+    volatile uint32_t * volatile packet;
+    volatile uint32_t index, depth, first_x, first_y, payload, shade, object;
+    volatile int32_t material;
+    polygon = (volatile uint32_t *)g_lisaScenePolygon;
+    vertices = (volatile uint32_t *)g_lisaSceneVertices;
+    index = polygon[1];
+    vertex = (volatile uint32_t *)(uintptr_t)
+        ((uint32_t)(uintptr_t)vertices + index*12u);
+    depth = vertex[2];
+    if ((int32_t)depth > 200) {
+        cursor = g_lisaSceneCommandCursor;
+        first_x = vertex[0];
+        packet = (volatile uint32_t *)(uintptr_t)cursor[0];
+        first_y = vertex[1];
+        payload = polygon[2];
+        packet[0] = 2u;
+        packet[1] = first_x;
+        shade = (uint32_t)(uintptr_t)g_lisaActiveShadeTable;
+        depth *= 3u;
+        packet[2] = first_y;
+        packet[3] = payload;
+        object = (uint32_t)(uintptr_t)g_lisaSceneActiveObject;
+        packet[4] = shade;
+        material = *(volatile int16_t *)(uintptr_t)(object + 30u);
+        LISA_PRIMITIVE_DEPTH(depth, material);
+        LISA_PRIMITIVE_PUBLISH(cursor, packet, 20u, depth);
     }
+    g_lisaScenePolygon = (LisaScenePolygon *)(uintptr_t)
+        ((uint32_t)(uintptr_t)polygon + 12u);
 }
 
 /* @original Lisa_EmitPolygon4B690 (IGN_WIN.EXE @ 0x0044B690, original source unknown)
- * @fidelity EXACT
+ * @fidelity ADAPTED
  */
-__declspec(naked)
 void Lisa_EmitPolygon4B690(void)
 {
-    __asm {
-        push ebx
-        mov edx, dword ptr [g_lisaScenePolygon]
-        push esi
-        push edi
-        push ebp
-        mov eax, dword ptr [edx + 4]
-        mov ecx, dword ptr [edx + 8]
-        mov ebp, dword ptr [g_lisaSceneVertices]
-        lea ebx, [eax + eax*2]
-        nop
-        lea esi, [ecx + ecx*2]
-        nop
-        mov eax, dword ptr [ebp + ebx*4 + 8]
-        mov edi, dword ptr [ebp + esi*4 + 8]
-        add eax, edi
-        cmp eax, 0x190
-        jle line_advance_polygon
-        mov edi, dword ptr [g_lisaSceneCommandCursor]
-        mov eax, dword ptr [edx]
-        and eax, 0xffff
-        mov ecx, dword ptr [edi]
-        mov dword ptr [ecx], eax
-        mov eax, dword ptr [ebp + ebx*4]
-        mov dword ptr [ecx + 4], eax
-        mov eax, dword ptr [ebp + ebx*4 + 4]
-        mov dword ptr [ecx + 8], eax
-        mov eax, dword ptr [ebp + esi*4]
-        mov dword ptr [ecx + 0x20], 0
-        mov dword ptr [ecx + 0x24], 0
-        mov dword ptr [ecx + 0x10], eax
-        mov eax, dword ptr [ebp + esi*4 + 4]
-        mov ebx, dword ptr [ebp + ebx*4 + 8]
-        mov dword ptr [ecx + 0x14], eax
-        mov eax, dword ptr [edx + 0xc]
-        mov dword ptr [ecx + 0x1c], eax
-        mov eax, dword ptr [g_lisaSceneActiveObject]
-        cmp word ptr [eax + 0x1e], 0x64
-        mov eax, dword ptr [ebp + esi*4 + 8]
-        lea esi, [ebx + eax*2]
-        jl short line_unbiased_depth
-        sar esi, 4
-        sub esi, 0x5c
-        jns short line_publish_packet
-        xor esi, esi
-        jmp short line_publish_packet
-line_unbiased_depth:
-        sar esi, 4
-line_publish_packet:
-        lea ebx, [edi + 8]
-        add ecx, 0x28
-        cmp esi, 0x1770
-        nop
-        mov dword ptr [ebx], ecx
-        jl short line_link_bucket
-        mov esi, 0x176f
-line_link_bucket:
-        mov eax, dword ptr [g_lisaDepthBuckets]
-        mov dword ptr [g_lisaSceneCommandCursor], ebx
-        mov ecx, dword ptr [eax + esi*4]
-        mov dword ptr [edi + 4], ecx
-        mov dword ptr [eax + esi*4], edi
-line_advance_polygon:
-        add edx, 0x10
-        pop ebp
-        pop edi
-        mov dword ptr [g_lisaScenePolygon], edx
-        pop esi
-        pop ebx
-        ret
+    volatile uint32_t * volatile polygon;
+    volatile uint32_t * volatile vertices;
+    volatile uint32_t * volatile first;
+    volatile uint32_t * volatile second;
+    volatile uint32_t * volatile cursor;
+    volatile uint32_t * volatile packet;
+    volatile uint32_t first_index, second_index, z0, z1, depth, opcode;
+    volatile uint32_t first_x, first_y, second_x, second_y, payload, object;
+    volatile int32_t material;
+    polygon = (volatile uint32_t *)g_lisaScenePolygon;
+    first_index = polygon[1];
+    second_index = polygon[2];
+    vertices = (volatile uint32_t *)g_lisaSceneVertices;
+    first = (volatile uint32_t *)(uintptr_t)
+        ((uint32_t)(uintptr_t)vertices + first_index*12u);
+    second = (volatile uint32_t *)(uintptr_t)
+        ((uint32_t)(uintptr_t)vertices + second_index*12u);
+    z0 = first[2];
+    z1 = second[2];
+    depth = z0 + z1;
+    if ((int32_t)depth > 400) {
+        cursor = g_lisaSceneCommandCursor;
+        opcode = polygon[0] & 0xffffu;
+        packet = (volatile uint32_t *)(uintptr_t)cursor[0];
+        packet[0] = opcode;
+        first_x = first[0];
+        packet[1] = first_x;
+        first_y = first[1];
+        packet[2] = first_y;
+        second_x = second[0];
+        packet[8] = 0u;
+        packet[9] = 0u;
+        packet[4] = second_x;
+        second_y = second[1];
+        z0 = first[2];
+        packet[5] = second_y;
+        payload = polygon[3];
+        packet[7] = payload;
+        object = (uint32_t)(uintptr_t)g_lisaSceneActiveObject;
+        material = *(volatile int16_t *)(uintptr_t)(object + 30u);
+        z1 = second[2];
+        depth = z0 + z1*2u;
+        LISA_PRIMITIVE_DEPTH(depth, material);
+        LISA_PRIMITIVE_PUBLISH(cursor, packet, 40u, depth);
     }
+    g_lisaScenePolygon = (LisaScenePolygon *)(uintptr_t)
+        ((uint32_t)(uintptr_t)polygon + 16u);
 }
 
 /* @original Lisa_EmitPolygon4D3A0 (IGN_WIN.EXE @ 0x0044D3A0, original source unknown)
- * @fidelity EXACT
+ * @fidelity ADAPTED
  */
-__declspec(naked)
 void Lisa_EmitPolygon4D3A0(void)
 {
-    __asm {
-        push ebx
-        mov edx, dword ptr [g_lisaScenePolygon]
-        push esi
-        push edi
-        push ebp
-        mov eax, dword ptr [edx + 4]
-        mov ecx, dword ptr [edx + 8]
-        mov ebp, dword ptr [g_lisaSceneVertices]
-        lea ebx, [eax + eax*2]
-        nop
-        lea esi, [ecx + ecx*2]
-        nop
-        mov eax, dword ptr [ebp + ebx*4 + 8]
-        mov edi, dword ptr [ebp + esi*4 + 8]
-        add eax, edi
-        cmp eax, 0x190
-        jle flat_line_advance_polygon
-        mov edi, dword ptr [g_lisaSceneCommandCursor]
-        mov eax, dword ptr [edx]
-        and eax, 0xffff
-        mov ecx, dword ptr [edi]
-        mov dword ptr [ecx], eax
-        mov eax, dword ptr [ebp + ebx*4]
-        mov dword ptr [ecx + 4], eax
-        mov eax, dword ptr [ebp + ebx*4 + 4]
-        mov dword ptr [ecx + 8], eax
-        mov eax, dword ptr [ebp + esi*4]
-        mov dword ptr [ecx + 0x20], 0
-        mov dword ptr [ecx + 0x10], eax
-        mov eax, dword ptr [ebp + esi*4 + 4]
-        mov ebx, dword ptr [ebp + ebx*4 + 8]
-        mov dword ptr [ecx + 0x14], eax
-        mov eax, dword ptr [edx + 0xc]
-        mov dword ptr [ecx + 0x1c], eax
-        mov eax, dword ptr [g_lisaSceneActiveObject]
-        cmp word ptr [eax + 0x1e], 0x64
-        mov eax, dword ptr [ebp + esi*4 + 8]
-        lea esi, [ebx + eax*2]
-        jl short flat_line_unbiased_depth
-        sar esi, 4
-        sub esi, 0x5c
-        jns short flat_line_publish_packet
-        xor esi, esi
-        jmp short flat_line_publish_packet
-flat_line_unbiased_depth:
-        sar esi, 4
-flat_line_publish_packet:
-        lea ebx, [edi + 8]
-        add ecx, 0x24
-        cmp esi, 0x1770
-        nop
-        mov dword ptr [ebx], ecx
-        jl short flat_line_link_bucket
-        mov esi, 0x176f
-flat_line_link_bucket:
-        mov eax, dword ptr [g_lisaDepthBuckets]
-        mov dword ptr [g_lisaSceneCommandCursor], ebx
-        mov ecx, dword ptr [eax + esi*4]
-        mov dword ptr [edi + 4], ecx
-        mov dword ptr [eax + esi*4], edi
-flat_line_advance_polygon:
-        add edx, 0x10
-        pop ebp
-        pop edi
-        mov dword ptr [g_lisaScenePolygon], edx
-        pop esi
-        pop ebx
-        ret
+    volatile uint32_t * volatile polygon;
+    volatile uint32_t * volatile vertices;
+    volatile uint32_t * volatile first;
+    volatile uint32_t * volatile second;
+    volatile uint32_t * volatile cursor;
+    volatile uint32_t * volatile packet;
+    volatile uint32_t first_index, second_index, z0, z1, depth, opcode;
+    volatile uint32_t first_x, first_y, second_x, second_y, payload, object;
+    volatile int32_t material;
+    polygon = (volatile uint32_t *)g_lisaScenePolygon;
+    first_index = polygon[1];
+    second_index = polygon[2];
+    vertices = (volatile uint32_t *)g_lisaSceneVertices;
+    first = (volatile uint32_t *)(uintptr_t)
+        ((uint32_t)(uintptr_t)vertices + first_index*12u);
+    second = (volatile uint32_t *)(uintptr_t)
+        ((uint32_t)(uintptr_t)vertices + second_index*12u);
+    z0 = first[2];
+    z1 = second[2];
+    depth = z0 + z1;
+    if ((int32_t)depth > 400) {
+        cursor = g_lisaSceneCommandCursor;
+        opcode = polygon[0] & 0xffffu;
+        packet = (volatile uint32_t *)(uintptr_t)cursor[0];
+        packet[0] = opcode;
+        first_x = first[0];
+        packet[1] = first_x;
+        first_y = first[1];
+        packet[2] = first_y;
+        second_x = second[0];
+        packet[8] = 0u;
+        packet[4] = second_x;
+        second_y = second[1];
+        z0 = first[2];
+        packet[5] = second_y;
+        payload = polygon[3];
+        packet[7] = payload;
+        object = (uint32_t)(uintptr_t)g_lisaSceneActiveObject;
+        material = *(volatile int16_t *)(uintptr_t)(object + 30u);
+        z1 = second[2];
+        depth = z0 + z1*2u;
+        LISA_PRIMITIVE_DEPTH(depth, material);
+        LISA_PRIMITIVE_PUBLISH(cursor, packet, 36u, depth);
     }
+    g_lisaScenePolygon = (LisaScenePolygon *)(uintptr_t)
+        ((uint32_t)(uintptr_t)polygon + 16u);
 }
 
 /* @original Lisa_EmitPolygon4D470 (IGN_WIN.EXE @ 0x0044D470, original source unknown)
- * @fidelity EXACT
+ * @fidelity ADAPTED
  */
-__declspec(naked)
 void Lisa_EmitPolygon4D470(void)
 {
-    __asm {
-        push ebx
-        mov edx, dword ptr [g_lisaScenePolygon]
-        push esi
-        push edi
-        push ebp
-        mov eax, dword ptr [edx + 4]
-        mov ebp, dword ptr [edx + 8]
-        nop
-        lea ecx, [ebp + ebp*2]
-        mov ebp, dword ptr [g_lisaSceneVertices]
-        lea ebx, [eax + eax*2]
-        nop
-        mov eax, dword ptr [ebp + ecx*4 + 8]
-        mov esi, dword ptr [ebp + ebx*4 + 8]
-        add eax, esi
-        cmp eax, 0x190
-        jle textured_line_advance_polygon
-        mov edi, dword ptr [g_lisaSceneCommandCursor]
-        mov eax, dword ptr [edx]
-        and eax, 0xffff
-        mov esi, dword ptr [edi]
-        mov dword ptr [esi], eax
-        mov eax, dword ptr [ebp + ebx*4]
-        mov dword ptr [esi + 4], eax
-        mov eax, dword ptr [ebp + ebx*4 + 4]
-        mov dword ptr [esi + 8], eax
-        mov eax, dword ptr [ebp + ecx*4]
-        mov dword ptr [esi + 0x10], eax
-        mov eax, dword ptr [ebp + ecx*4 + 4]
-        mov dword ptr [esi + 0x14], eax
-        mov eax, dword ptr [edx + 0x14]
-        mov dword ptr [esi + 0x1c], eax
-        mov eax, dword ptr [edx + 0xc]
-        mov ecx, dword ptr [ebp + ecx*4 + 8]
-        mov dword ptr [esi + 0x20], eax
-        mov eax, dword ptr [edx + 0x10]
-        mov dword ptr [esi + 0x24], eax
-        mov eax, dword ptr [g_lisaSceneActiveObject]
-        cmp word ptr [eax + 0x1e], 0x64
-        mov eax, dword ptr [ebp + ebx*4 + 8]
-        lea ebp, [eax + ecx*2]
-        jl short textured_line_unbiased_depth
-        sar ebp, 4
-        sub ebp, 0x5c
-        jns short textured_line_publish_packet
-        xor ebp, ebp
-        jmp short textured_line_publish_packet
-textured_line_unbiased_depth:
-        sar ebp, 4
-textured_line_publish_packet:
-        lea ebx, [edi + 8]
-        add esi, 0x28
-        cmp ebp, 0x1770
-        nop
-        mov dword ptr [ebx], esi
-        jl short textured_line_link_bucket
-        mov ebp, 0x176f
-textured_line_link_bucket:
-        mov eax, dword ptr [g_lisaDepthBuckets]
-        mov dword ptr [g_lisaSceneCommandCursor], ebx
-        mov ecx, dword ptr [eax + ebp*4]
-        mov dword ptr [edi + 4], ecx
-        mov dword ptr [eax + ebp*4], edi
-textured_line_advance_polygon:
-        add edx, 0x18
-        pop ebp
-        pop edi
-        mov dword ptr [g_lisaScenePolygon], edx
-        pop esi
-        pop ebx
-        ret
+    volatile uint32_t * volatile polygon;
+    volatile uint32_t * volatile vertices;
+    volatile uint32_t * volatile first;
+    volatile uint32_t * volatile second;
+    volatile uint32_t * volatile cursor;
+    volatile uint32_t * volatile packet;
+    volatile uint32_t first_index, second_index, z0, z1, depth, opcode;
+    volatile uint32_t first_x, first_y, second_x, second_y, payload, object;
+    volatile int32_t material;
+    polygon = (volatile uint32_t *)g_lisaScenePolygon;
+    first_index = polygon[1];
+    second_index = polygon[2];
+    vertices = (volatile uint32_t *)g_lisaSceneVertices;
+    first = (volatile uint32_t *)(uintptr_t)
+        ((uint32_t)(uintptr_t)vertices + first_index*12u);
+    second = (volatile uint32_t *)(uintptr_t)
+        ((uint32_t)(uintptr_t)vertices + second_index*12u);
+    z1 = second[2];
+    z0 = first[2];
+    depth = z0 + z1;
+    if ((int32_t)depth > 400) {
+        cursor = g_lisaSceneCommandCursor;
+        opcode = polygon[0] & 0xffffu;
+        packet = (volatile uint32_t *)(uintptr_t)cursor[0];
+        packet[0] = opcode;
+        first_x = first[0];
+        packet[1] = first_x;
+        first_y = first[1];
+        packet[2] = first_y;
+        second_x = second[0];
+        packet[4] = second_x;
+        second_y = second[1];
+        packet[5] = second_y;
+        payload = polygon[5];
+        packet[7] = payload;
+        payload = polygon[3];
+        z1 = second[2];
+        packet[8] = payload;
+        payload = polygon[4];
+        packet[9] = payload;
+        object = (uint32_t)(uintptr_t)g_lisaSceneActiveObject;
+        material = *(volatile int16_t *)(uintptr_t)(object + 30u);
+        z0 = first[2];
+        depth = z0 + z1*2u;
+        LISA_PRIMITIVE_DEPTH(depth, material);
+        LISA_PRIMITIVE_PUBLISH(cursor, packet, 40u, depth);
     }
+    g_lisaScenePolygon = (LisaScenePolygon *)(uintptr_t)
+        ((uint32_t)(uintptr_t)polygon + 24u);
 }
 
 #pragma optimize("", on)
