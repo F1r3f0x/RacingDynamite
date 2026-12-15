@@ -1,0 +1,42 @@
+{
+  "rva": 396256,
+  "symbol": "Gfx_CopyNamedPrimitiveByStem",
+  "owner": "decomp/src/graphics_resources.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "gfx-names-stem-v1",
+  "scope": "Compare exact bounded stem lookup, default fallback, repeated ordered copies and live changes to names or scan capacity.",
+  "assumptions": [
+    "Windows x86 cdecl",
+    "The differential records helper arguments and models controlled changes across the calls; the native fixture runs the actual descriptor copier and cleanup"
+  ],
+  "exclusions": [
+    "No direct stock caller was located",
+    "Ownership behavior beyond the test descriptors and selected dependency calls"
+  ],
+  "fixtures": {
+    "tests/resource_names/run_stem.py": "71fba739e67062f5a02e52fd086610fe49b824321380473ceb346b9c407e0cb1",
+    "tests/resource_names/replay.py": "bb1dbc83308c04e454e085b9dee7e25b540d8b8359f74d3a1c21928d7f2be2ed",
+    "tests/resource_names/oracle.py": "14dd1e3839d2a52efd79ab1ddfa500c682e0d7f0cc0ad5c9c60ef7b5b04bf0a9",
+    "tests/resource_names/caller.c": "8042a2dd46895033313abce8203007f9a8ccef8750b0d1ce85bbf6e495fa8923",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
+  },
+  "review": {
+    "commit": "f018aac5a17cacb105dc9c48d08c316423527165",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-resource-names/reviewed",
+    "result": "build/gfx-names-stem-contract/aa08fed24b734f5e8e326a708f42755e/result.json",
+    "result_sha256": "d374774f7e9c68dea3f80d33769cc0a648479e1dadc3696b3a47e64c94d89ac6",
+    "owner_sha256": "793fcabb5133cdf64758ab89d2cc060a29bb1912bfa9b29628ed4db00cafc32b",
+    "link_report_sha256": "ad9f064699b9f4c7410a9f797b4c67c48d67c0108a972c83ace24481b4461b1c",
+    "cases_sha256": "3169a02ab39bd90e6cdd8574c54f3a0819a7e61402ae8a024161ed9dbf5049ee",
+    "cases": 13,
+    "mutation_detections": 6,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 85
+    }
+  }
+}

@@ -1469,71 +1469,40 @@ int32_t Gfx_FindNamedResource(const char *name)
 }
 
 /* @original Gfx_AllocTrackedBytes (IGN_WIN.EXE @ 0x0045F4C0, original source unknown) */
-/* Native live-control/comparison schedule: windows_graphics_tracked_allocation.md.
- * Existing GfxPointerTable layout: cursor0, previous4, capacity8, records12.
- * Cdecl argument offset includes two saved DWORD registers. */
-__declspec(naked)
 void *Gfx_AllocTrackedBytes(uint32_t size)
 {
-    __asm {
-        push ebx
-        push esi
-        mov ebx, [esp+4+2*4]
-        push edi
-        test ebx, ebx
-        jne tracked_nonzero
-        xor eax, eax
-        pop edi
-        pop esi
-        pop ebx
-        ret
-    tracked_nonzero:
-        mov esi, dword ptr [g_nativePrimitiveRecordControl+0]
-        cmp esi, dword ptr [g_nativePrimitiveRecordControl+8]
-        jl tracked_slot
-        push offset g_nativePrimitiveRecordControl
-        call Gfx_GrowPointerTable
-        add esp, 4
-        push ebx
-        call Gfx_AllocBytes
-        add esp, 4
-        pop edi
-        pop esi
-        pop ebx
-        ret
-    tracked_slot:
-        mov eax, dword ptr [g_nativePrimitiveRecordControl+0]
-        cmp dword ptr [g_nativePrimitiveRecordControl+4], eax
-        jge tracked_allocate
-        dec eax
-        mov dword ptr [g_nativePrimitiveRecordControl+4], eax
-    tracked_allocate:
-        lea edi, [esi*4]
-        push ebx
-        call malloc
-        add esp, 4
-        mov ecx, dword ptr [g_nativePrimitiveRecordControl+12]
-        mov [edi+ecx], eax
-        cmp esi, dword ptr [g_nativePrimitiveRecordControl+8]
-        jge tracked_publish
-        mov eax, dword ptr [g_nativePrimitiveRecordControl+12]
-        add eax, edi
-    tracked_scan:
-        cmp dword ptr [eax], 0
-        je tracked_publish
-        add eax, 4
-        inc esi
-        cmp esi, dword ptr [g_nativePrimitiveRecordControl+8]
-        jl tracked_scan
-    tracked_publish:
-        mov eax, dword ptr [g_nativePrimitiveRecordControl+12]
-        mov dword ptr [g_nativePrimitiveRecordControl+0], esi
-        mov eax, [edi+eax]
-        pop edi
-        pop esi
-        pop ebx
-        ret
+    volatile GfxPointerTable *table = &g_nativePrimitiveRecordControl;
+    int32_t index, cursor;
+    uintptr_t offset;
+    void *memory;
+    uint32_t *volatile records;
+
+    if (size == 0)
+        return NULL;
+    index = (int32_t)table->opaque_prefix[0];
+    if (index >= table->capacity) {
+        Gfx_GrowPointerTable((GfxPointerTable *)table);
+        return Gfx_AllocBytes(size);
     }
+    cursor = (int32_t)table->opaque_prefix[0];
+    if ((int32_t)table->opaque_prefix[1] < cursor)
+        table->opaque_prefix[1] = (uint32_t)cursor - 1u;
+
+    offset = (uint32_t)index * sizeof(void *);
+    memory = malloc(size);
+    *(volatile uint32_t *)((uintptr_t)table->records + offset) = (uint32_t)(uintptr_t)memory;
+    if (index < table->capacity) {
+        const volatile uint32_t *slot = (const volatile uint32_t *)((uintptr_t)table->records + offset);
+        while (*slot != 0) {
+            ++slot;
+            ++index;
+            if (index >= table->capacity)
+                break;
+        }
+    }
+    records = table->records;
+    table->opaque_prefix[0] = (uint32_t)index;
+    return (void *)(uintptr_t)*(const volatile uint32_t *)((uintptr_t)records + offset);
 }
 
 /* @original Gfx_NextSecondaryResourceId (IGN_WIN.EXE @ 0x0045F6F0, original source unknown) */
@@ -1616,7 +1585,8 @@ int32_t Gfx_SecondaryResourceOpNative(const GfxSecondaryDescriptor *descriptor, 
         uint32_t next;
 
         for (;;) {
-            int32_t cursor = (int32_t)table->opaque_prefix[0];
+            /* Snapshot the cursor before sampling capacity on each retry. */
+            volatile int32_t cursor = (int32_t)table->opaque_prefix[0];
             if (cursor < table->capacity)
                 break;
             Gfx_GrowPointerTable((GfxPointerTable *)table);
@@ -2291,100 +2261,56 @@ const double g_primitiveProjectionInv360F64 = 1.0 / 360.0;
 const double g_primitiveProjectionTwoF64 = 2.0;
 
 /* @original Gfx_ClearSecondarySlotNative (IGN_WIN.EXE @ 0x0045F950, original source unknown) */
-/* Native leaking growth/old-selection clearing schedule;see
- * windows_primitive_kind1_copy_matching.md.
- * The new table is deliberately never published and the old base is retained. */
-__declspec(naked)
 void Gfx_ClearSecondarySlotNative(int32_t scan)
 {
-    enum {
-        SC_WORD = sizeof(uint32_t),
-        SC_ARGUMENT_BEFORE_EDI = 3 * sizeof(uint32_t),
-        SC_CURSOR = offsetof(GfxPointerTable,opaque_prefix)+sizeof(uint32_t),
-        SC_CAPACITY = offsetof(GfxPointerTable,capacity),
-        SC_RECORDS = offsetof(GfxPointerTable,records),
-        SC_INCREMENT = 1000,
-        SC_GROW_BYTES = 1000 * sizeof(uint32_t)
-    };
-    __asm {
-        push ebx
-        push esi
-        mov esi, [esp+SC_ARGUMENT_BEFORE_EDI]
-        push edi
-        test esi, esi
-        je sc_clear
-        mov esi, dword ptr [g_nativeSecondaryControl+SC_CURSOR]
-        mov ecx, esi
-        cmp esi, dword ptr [g_nativeSecondaryControl+SC_CAPACITY]
-        jge sc_check_end
-        lea eax, [esi*SC_WORD]
-        add eax, dword ptr [g_nativeSecondaryControl+SC_RECORDS]
-sc_scan:
-        cmp dword ptr [eax], 0
-        je sc_found
-        add eax, SC_WORD
-        inc ecx
-        cmp ecx, dword ptr [g_nativeSecondaryControl+SC_CAPACITY]
-        jl sc_scan
-        jmp sc_check_end
-sc_found:
-        mov dword ptr [g_nativeSecondaryControl+SC_CURSOR], ecx
-sc_check_end:
-        cmp ecx, dword ptr [g_nativeSecondaryControl+SC_CAPACITY]
-        jne sc_clear
-        mov eax, dword ptr [g_nativeSecondaryControl+SC_CAPACITY]
-        xor ebx, ebx
-        xor edi, edi
-        lea ecx, [eax*SC_WORD+SC_GROW_BYTES]
-        push ecx
-        call Gfx_AllocBytes
-        add esp, SC_WORD
-        cmp dword ptr [g_nativeSecondaryControl+SC_CAPACITY], ebx
-        jle sc_zero_tail
-        mov edx, eax
-sc_copy:
-        mov ecx, dword ptr [g_nativeSecondaryControl+SC_RECORDS]
-        add ebx, SC_WORD
-        add edx, SC_WORD
-        inc edi
-        mov ecx, [ecx+ebx-SC_WORD]
-        mov [edx-SC_WORD], ecx
-        cmp edi, dword ptr [g_nativeSecondaryControl+SC_CAPACITY]
-        jl sc_copy
-sc_zero_tail:
-        mov edx, dword ptr [g_nativeSecondaryControl+SC_CAPACITY]
-        lea ecx, [edx+SC_INCREMENT]
-        cmp ecx, edx
-        jle sc_publish_count
-        lea eax, [eax+edx*SC_WORD]
-sc_zero:
-        mov dword ptr [eax], 0
-        add eax, SC_WORD
-        inc edx
-        mov ecx, dword ptr [g_nativeSecondaryControl+SC_CAPACITY]
-        add ecx, SC_INCREMENT
-        cmp ecx, edx
-        jg sc_zero
-sc_publish_count:
-        mov eax, dword ptr [g_nativeSecondaryControl+SC_CAPACITY]
-        add dword ptr [g_nativeSecondaryControl+SC_CAPACITY], SC_INCREMENT
-        mov dword ptr [g_nativeSecondaryControl+SC_CURSOR], eax
-sc_clear:
-        mov eax, dword ptr [g_nativeSecondaryControl+SC_RECORDS]
-        mov eax, [eax+esi*SC_WORD]
-        test eax, eax
-        je sc_store
-        push eax
-        call Gfx_FreeBytes
-        add esp, SC_WORD
-sc_store:
-        mov eax, dword ptr [g_nativeSecondaryControl+SC_RECORDS]
-        pop edi
-        mov dword ptr [eax+esi*SC_WORD], 0
-        pop esi
-        pop ebx
-        ret
+    volatile GfxPointerTable *table = &g_nativeSecondaryControl;
+    int32_t selected = scan;
+    uint32_t offset;
+    uint32_t value;
+
+    if (scan != 0) {
+        int32_t cursor;
+        selected = (int32_t)table->opaque_prefix[1];
+        cursor = selected;
+        if (cursor < table->capacity) {
+            const volatile uint32_t *record = (const volatile uint32_t *)(
+                (uintptr_t)table->records + (uint32_t)cursor * sizeof(*record));
+            do {
+                if (*record == 0) {
+                    table->opaque_prefix[1] = (uint32_t)cursor;
+                    break;
+                }
+                ++record;
+                ++cursor;
+            } while (cursor < table->capacity);
+        }
+        if (cursor == table->capacity) {
+            uintptr_t allocation = (uintptr_t)Gfx_AllocBytes((uint32_t)table->capacity * 4u + 4000u);
+            int32_t i;
+            volatile int32_t old_capacity;
+
+            for (i = 0; i < table->capacity; ++i) {
+                const volatile uint32_t *records = table->records;
+                *(volatile uint32_t *)(allocation + (uint32_t)i * 4u) = records[i];
+            }
+            i = table->capacity;
+            if ((int32_t)((uint32_t)i + 1000u) > i) {
+                do {
+                    *(volatile uint32_t *)(allocation + (uint32_t)i * 4u) = 0;
+                    ++i;
+                } while (i < (int32_t)((uint32_t)table->capacity + 1000u));
+            }
+            /* The replacement storage is never installed. The old table remains live. */
+            old_capacity = table->capacity;
+            table->capacity = (int32_t)((uint32_t)table->capacity + 1000u);
+            table->opaque_prefix[1] = (uint32_t)old_capacity;
+        }
     }
+    offset = (uint32_t)selected * sizeof(uint32_t);
+    value = *(const volatile uint32_t *)((uintptr_t)table->records + offset);
+    if (value)
+        Gfx_FreeBytes((void *)(uintptr_t)value);
+    *(volatile uint32_t *)((uintptr_t)table->records + offset) = 0;
 }
 
 /* @original Gfx_PrimitiveResourceOpNative (IGN_WIN.EXE @ 0x00460150) */
@@ -2508,73 +2434,36 @@ void *sub_00463730(uint32_t key, void **storage, uint32_t size)
     return result;
 }
 
-/* @original Gfx_ConvertRgb24To565 (IGN_WIN.EXE @ 0x00463C60, original source unknown)
- * Byte pitches advance rows independently; nonpositive width still advances both
- * row pointers. Do not add pitch, overlap, alignment or format checks. */
-/* Complete-owner C forms emit103..105 bytes and change the read/register/row
- * schedule. Symbolic native exception: windows_resource_color_helpers.md. */
-__declspec(naked)
-void Gfx_ConvertRgb24To565(const uint8_t *source, int32_t width, int32_t height,
-    int32_t source_pitch, uint8_t *destination, int32_t destination_pitch)
+/* @original Gfx_ConvertRgb24To565 (IGN_WIN.EXE @ 0x00463C60, original source unknown) */
+void Gfx_ConvertRgb24To565(const uint8_t *source, volatile int32_t width, int32_t height,
+    volatile int32_t source_pitch, uint8_t *volatile destination, volatile int32_t destination_pitch)
 {
-    enum {
-        RGB_WORD = sizeof(uint32_t),
-        RGB_SAVED = 4 * RGB_WORD,
-        RGB_SOURCE = RGB_SAVED + RGB_WORD,
-        RGB_WIDTH = RGB_SOURCE + RGB_WORD,
-        RGB_HEIGHT = RGB_WIDTH + RGB_WORD,
-        RGB_SOURCE_PITCH = RGB_HEIGHT + RGB_WORD,
-        RGB_DESTINATION = RGB_SOURCE_PITCH + RGB_WORD,
-        RGB_DESTINATION_PITCH = RGB_DESTINATION + RGB_WORD
-    };
-    __asm {
-        push ebx
-        push esi
-        push edi
-        push ebp
-        mov ebp, [esp+RGB_HEIGHT]
-        test ebp, ebp
-        jle rgb565_done
-        mov eax, [esp+RGB_SOURCE]
-rgb565_row:
-        mov edi, eax
-        mov esi, [esp+RGB_DESTINATION]
-        cmp dword ptr [esp+RGB_WIDTH], 0
-        jle rgb565_next_row
-        mov ecx, [esp+RGB_WIDTH]
-rgb565_pixel:
-        xor dx, dx
-        add esi, 2
-        xor bx, bx
-        mov dl, [edi]
-        and dx, 0f8h
-        mov bl, [edi+1]
-        shl dx, 5
-        add edi, 3
-        and bx, 0fch
-        add dx, bx
-        mov bl, [edi-1]
-        shr bl, 3
-        dec ecx
-        movzx bx, bl
-        lea edx, [ebx+edx*8]
-        mov [esi-2], dx
-        jne rgb565_pixel
-rgb565_next_row:
-        add eax, [esp+RGB_SOURCE_PITCH]
-        mov ecx, [esp+RGB_DESTINATION_PITCH]
-        add [esp+RGB_DESTINATION], ecx
-        dec ebp
-        jne rgb565_row
-rgb565_done:
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        ret
+    uintptr_t source_row;
+    int32_t row;
+
+    if (height <= 0)
+        return;
+    source_row = (uintptr_t)source;
+    for (row = height; row > 0; --row) {
+        const volatile uint8_t *rgb = (const volatile uint8_t *)source_row;
+        volatile uint16_t *pixel = (volatile uint16_t *)destination;
+        int32_t count;
+
+        if (width > 0) {
+            count = width;
+            do {
+                volatile unsigned red = rgb[0];
+                volatile unsigned green = rgb[1];
+                unsigned blue = rgb[2];
+                *pixel++ = (uint16_t)(((red & 0xf8u) << 8) | ((green & 0xfcu) << 3) | (blue >> 3));
+                rgb += 3;
+            } while (--count != 0);
+        }
+        source_row += (uint32_t)source_pitch;
+        count = destination_pitch;
+        destination = (uint8_t *)((uintptr_t)destination + (uint32_t)count);
     }
 }
-
 
 /* Only the observed [-299,299] square entries; not an allocation bound. */
 extern int32_t g_resourceSquareSpan[599];
@@ -2720,94 +2609,37 @@ void Gfx_ResetResourceDrawQueue(void)
 }
 
 /* @original Gfx_FlushResourceDrawQueue (IGN_WIN.EXE @ 0x0045F3E0, original source unknown) */
-/* Whole-owner C variants emit165..170 bytes and change saved registers and
- * live-copy scheduling; symbolic exception: windows_resource_draw_queue.md. */
-__declspec(naked)
 void Gfx_FlushResourceDrawQueue(void)
 {
-    typedef struct GfxResourceDrawFrame {
-        uint32_t saved_edi;
-        uint32_t saved_esi;
-        uint32_t *coordinate;
+    struct GfxResourceDrawRequest {
+        uint32_t *coordinates;
         uint32_t *stream;
-        uint32_t opaque8;
-        uint32_t opaque12;
+        uint32_t reserved[2];
         uint32_t coordinate_words[10];
-    } GfxResourceDrawFrame;
-    typedef char ResourceDrawFrameLayout[(sizeof(GfxResourceDrawFrame)==64 &&
-        offsetof(GfxResourceDrawFrame,coordinate)==8 &&
-        offsetof(GfxResourceDrawFrame,stream)==12 &&
-        offsetof(GfxResourceDrawFrame,opaque8)==16 &&
-        offsetof(GfxResourceDrawFrame,opaque12)==20 &&
-        offsetof(GfxResourceDrawFrame,coordinate_words)==24) ? 1 : -1];
-    enum {
-        RQ_WORD = sizeof(uint32_t),
-        RQ_SAVED = 2 * RQ_WORD,
-        RQ_LOCAL = sizeof(GfxResourceDrawFrame) - RQ_SAVED,
-        RQ_COORDINATE = offsetof(GfxResourceDrawFrame,coordinate),
-        RQ_STREAM = offsetof(GfxResourceDrawFrame,stream),
-        RQ_ZERO8 = offsetof(GfxResourceDrawFrame,opaque8),
-        RQ_ZERO12 = offsetof(GfxResourceDrawFrame,opaque12),
-        RQ_COORDINATES = offsetof(GfxResourceDrawFrame,coordinate_words),
-        RQ_LAST_BUCKET = sizeof(g_resourceDrawBuckets) - RQ_WORD,
-        RQ_NEXT = offsetof(GfxResourceDrawLink,next),
-        RQ_INDEX = offsetof(GfxResourceDrawLink,word_index)
-    };
-    __asm {
-        sub esp, RQ_LOCAL
-        lea eax, [esp+RQ_COORDINATES-RQ_SAVED]
-        push esi
-        push edi
-        xor esi, esi
-        mov [esp+RQ_COORDINATE], eax
-        mov [esp+RQ_ZERO8], esi
-        mov edx, offset g_resourceDrawBuckets + RQ_LAST_BUCKET
-        mov [esp+RQ_ZERO12], esi
-        mov dword ptr [esp+RQ_STREAM], offset g_resourceDrawStream
-        mov [esp+RQ_COORDINATES], esi
-resource_draw_bucket:
-        mov ecx, [edx]
-        cmp dword ptr [ecx+RQ_NEXT], 0
-        je resource_draw_previous
-        lea edi, [g_resourceDrawStream+esi*4]
-resource_draw_link:
-        mov eax, [ecx+RQ_INDEX]
-        add edi, 4*RQ_WORD
-        add esi, 4
-        mov eax, [g_resourceDrawPacketWords+eax*4]
-        mov [edi-4*RQ_WORD], eax
-        mov eax, [ecx+RQ_INDEX]
-        mov eax, [g_resourceDrawPacketWords+eax*4+RQ_WORD]
-        mov [edi-3*RQ_WORD], eax
-        mov eax, [ecx+RQ_INDEX]
-        mov eax, [g_resourceDrawPacketWords+eax*4+2*RQ_WORD]
-        mov [edi-2*RQ_WORD], eax
-        mov eax, [ecx+RQ_INDEX]
-        mov eax, [g_resourceDrawPacketWords+eax*4+3*RQ_WORD]
-        mov [edi-RQ_WORD], eax
-        mov ecx, [ecx+RQ_NEXT]
-        cmp dword ptr [ecx+RQ_NEXT], 0
-        jne resource_draw_link
-resource_draw_previous:
-        sub edx, RQ_WORD
-        cmp edx, offset g_resourceDrawBuckets
-        jae resource_draw_bucket
-        mov dword ptr [g_resourceDrawStream+esi*4], 0
-        inc esi
-        cmp esi, 2
-        jle resource_draw_done
-        lea eax, [esp+RQ_COORDINATE]
-        push eax
-        call Gfx_DrawListDispatch
-        add esp, RQ_WORD
-resource_draw_done:
-        pop edi
-        pop esi
-        add esp, RQ_LOCAL
-        ret
-    }
-}
+    } request;
+    int bucket;
+    volatile uint32_t *output = g_resourceDrawStream;
 
+    request.coordinates = request.coordinate_words;
+    request.stream = g_resourceDrawStream;
+    request.reserved[0] = request.reserved[1] = 0;
+    request.coordinate_words[0] = 0;
+    for (bucket = 1023; bucket >= 0; --bucket) {
+        const volatile GfxResourceDrawLink *link = g_resourceDrawBuckets[bucket];
+        while (link->next != NULL) {
+            /* A stream store can change the word index that the next lane reads. */
+            unsigned lane;
+            for (lane = 0; lane < 4; ++lane) {
+                uintptr_t at = (uintptr_t)g_resourceDrawPacketWords + 4u * (link->word_index + lane);
+                *output++ = *(const volatile uint32_t *)at;
+            }
+            link = link->next;
+        }
+    }
+    *output = 0;
+    if (output != g_resourceDrawStream)
+        Gfx_DrawListDispatch((const unsigned int *)&request);
+}
 
 /* Shared screen projection constants from the math3d numeric contribution. */
 extern const volatile float g_math3dLightmapScale;
@@ -3052,112 +2884,41 @@ void Gfx_TickNamedPrimitivePrefix(uint32_t unused_word)
     }
 }
 
-/* Private ABI view: four saved registers,return,and two original arguments. */
-typedef struct GfxNamedStemFrame {
-    uint32_t saved_ebp, saved_edi, saved_esi, saved_ebx, return_address;
-    GfxNamedPrimitiveDescriptor *output;
-    const char *name;
-} GfxNamedStemFrame;
-enum {
-    NS_WORD = sizeof(uint32_t),
-    NS_OUTPUT = offsetof(GfxNamedStemFrame, output),
-    NS_NAME = offsetof(GfxNamedStemFrame, name),
-    NS_CAPACITY = offsetof(GfxPointerTable, capacity),
-    NS_RECORDS = offsetof(GfxPointerTable, records),
-    NS_STEM_LIMIT = 256
-};
-typedef char Gfx_NamedStemFrameLayout[(sizeof(GfxNamedStemFrame)==28 &&
-    NS_WORD==4 && NS_OUTPUT==20 && NS_NAME==24 &&
-    NS_CAPACITY==8 && NS_RECORDS==12 &&
-    offsetof(GfxNamedPrimitiveDefault,name)==0) ? 1 : -1];
-
-/* @original Gfx_CopyNamedPrimitiveByStem (IGN_WIN.EXE @ 0x00460BE0, original source unknown)
- * Complete-owner C forms retain153/155 bytes instead of154. Preserve the native
- * EBP-based compare,live count/record reloads and repeated real descriptor copies.
- * See windows_resource_named_selection.md for the assembly exception.
- */
-__declspec(naked)
-void Gfx_CopyNamedPrimitiveByStem(GfxNamedPrimitiveDescriptor *output, const char *name)
+/* @original Gfx_CopyNamedPrimitiveByStem (IGN_WIN.EXE @ 0x00460BE0, original source unknown) */
+void Gfx_CopyNamedPrimitiveByStem(GfxNamedPrimitiveDescriptor *volatile output, const char *name)
 {
-    __asm {
-        push ebx
-        push esi
-        mov esi, [esp+NS_NAME-2*NS_WORD]
-        push edi
-        push ebp
-        test esi, esi
-        jne short stem_length_start
-        mov eax, [esp+NS_OUTPUT]
-        push eax
-        call Gfx_CopyNamedPrimitiveDefault
-        add esp, NS_WORD
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        ret
-stem_length_start:
-        xor edi, edi
-stem_length_loop:
-        mov al, [esi+edi]
-        test al, al
-        je short stem_length_done
-        cmp al, '.'
-        je short stem_length_done
-        inc edi
-        cmp edi, NS_STEM_LIMIT
-        jl short stem_length_loop
-stem_length_done:
-        test edi, edi
-        jne short stem_records_start
-        mov eax, [esp+NS_OUTPUT]
-        push eax
-        call Gfx_CopyNamedPrimitiveDefault
-        add esp, NS_WORD
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        ret
-stem_records_start:
-        xor ebx, ebx
-        cmp dword ptr [g_nativeNamedControl+NS_CAPACITY], ebx
-        jle short stem_done
-stem_record_loop:
-        mov eax, dword ptr [g_nativeNamedControl+NS_RECORDS]
-        xor edx, edx
-        test edi, edi
-        mov ecx, [eax+ebx*NS_WORD]
-        jle short stem_compare_done
-        mov ebp, [ecx]
-stem_compare_loop:
-        mov al, [esi+edx]
-        cmp [ebp+edx], al
-        jne short stem_compare_done
-        inc edx
-        cmp edx, edi
-        jl short stem_compare_loop
-stem_compare_done:
-        cmp edx, edi
-        jne short stem_next
-        mov eax, [ecx]
-        cmp byte ptr [eax+edx], 0
-        jne short stem_next
-        mov eax, [esp+NS_OUTPUT]
-        push ebx
-        push eax
-        call Gfx_CopyNamedPrimitiveDescriptor
-        add esp, 2*NS_WORD
-stem_next:
-        inc ebx
-        cmp dword ptr [g_nativeNamedControl+NS_CAPACITY], ebx
-        jg short stem_record_loop
-stem_done:
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        ret
+    const volatile char *query = name;
+    int32_t length = 0;
+    int32_t id;
+
+    if (query) {
+        for (; length < 256; ++length) {
+            char ch = query[length];
+            if (ch == 0 || ch == '.')
+                break;
+        }
+    }
+    if (!length) {
+        Gfx_CopyNamedPrimitiveDefault(output);
+        return;
+    }
+
+    for (id = 0; id < g_nativeNamedControl.capacity; ++id) {
+        const volatile uint32_t *records = g_nativeNamedControl.records;
+        const volatile GfxNamedPrimitiveDescriptor *entry =
+            (const volatile GfxNamedPrimitiveDescriptor *)(uintptr_t)records[id];
+        const volatile char *candidate = entry->prefix.name;
+        int32_t matching = 0;
+
+        while (matching < length) {
+            volatile char character = query[matching];
+            if (candidate[matching] != character)
+                break;
+            ++matching;
+        }
+        /* A descriptor copy can change the live slot count for the next pass. */
+        if (matching == length && ((const volatile char *)entry->prefix.name)[matching] == 0)
+            Gfx_CopyNamedPrimitiveDescriptor(output, id);
     }
 }
 
@@ -3168,95 +2929,54 @@ int32_t Gfx_ResourceZero61510(void) { return 0; }
 void Gfx_ResourceNoop61520(void) { }
 
 
-/* Observed native frame: two saves and one uninitialized DWORD gate. */
-typedef struct GfxNameListFormatFrame {
-    uint32_t saved_edi, saved_esi, gate, return_address;
-    char *output;
-    int32_t id;
-} GfxNameListFormatFrame;
-enum {
-    NF_WORD = sizeof(uint32_t),
-    NF_GATE = offsetof(GfxNameListFormatFrame, gate),
-    NF_OUTPUT = offsetof(GfxNameListFormatFrame, output),
-    NF_ID = offsetof(GfxNameListFormatFrame, id),
-    NF_CAPACITY = offsetof(GfxPointerTable, capacity),
-    NF_RECORDS = offsetof(GfxPointerTable, records),
-    NF_TEXT_LIMIT = 255
-};
-typedef char Gfx_NameListFormatFrameLayout[(sizeof(GfxNameListFormatFrame)==24 &&
-    NF_WORD==4 && NF_GATE==8 && NF_OUTPUT==16 && NF_ID==20 &&
-    NF_CAPACITY==8 && NF_RECORDS==12 &&
-    offsetof(GfxNamedPrimitiveDefault,name)==0) ? 1 : -1];
-
-/* @original Gfx_FormatPrimitiveNameList (IGN_WIN.EXE @ 0x004607D0, original source unknown)
- * Complete-owner C forms emit140..143 rather than137 bytes. Native scratch gate,
- * live roots,shared input/output cursor and separator overflow are intentional.
- * See windows_resource_manager.md for the documented assembly exception.
- */
-__declspec(naked)
+/* @original Gfx_FormatPrimitiveNameList (IGN_WIN.EXE @ 0x004607D0, original source unknown) */
 void Gfx_FormatPrimitiveNameList(char *output, int32_t id)
 {
-    __asm {
-        mov eax, [esp+NF_ID-3*NF_WORD]
-        sub esp, NF_WORD
-        cmp dword ptr [g_nativePrimitiveControl+NF_CAPACITY], eax
-        push esi
-        push edi
-        jle short format_empty
-        test eax, eax
-        jle short format_empty
-        mov ecx, dword ptr [g_nativePrimitiveControl+NF_RECORDS]
-        cmp dword ptr [esp+NF_GATE], 0
-        mov esi, [ecx+eax*NF_WORD]
-        jne short format_nonempty
-        mov ecx, [esp+NF_OUTPUT]
-        pop edi
-        pop esi
-        mov byte ptr [ecx], 0
-        add esp, NF_WORD
-        ret
-format_nonempty:
-        xor edi, edi
-        mov ecx, [esp+NF_OUTPUT]
-        mov byte ptr [ecx], 0
-format_component:
-        mov eax, [esi]
-        mov edx, dword ptr [g_nativeNamedControl+NF_RECORDS]
-        cmp edi, NF_TEXT_LIMIT
-        mov eax, [edx+eax*NF_WORD]
-        mov eax, [eax]
-        jge short format_component_done
-format_copy:
-        mov dl, [eax+edi]
-        test dl, dl
-        je short format_component_done
-        mov [ecx+edi], dl
-        inc edi
-        cmp edi, NF_TEXT_LIMIT
-        jl short format_copy
-format_component_done:
-        add esi, NF_WORD
-        cmp dword ptr [esi], 0
-        je short format_terminate
-        mov byte ptr [ecx+edi], '.'
-        inc edi
-        jmp short format_component
-format_terminate:
-        mov byte ptr [ecx+edi], 0
-        pop edi
-        pop esi
-        add esp, NF_WORD
-        ret
-format_empty:
-        mov ecx, [esp+NF_OUTPUT]
-        pop edi
-        pop esi
-        mov byte ptr [ecx], 0
-        add esp, NF_WORD
-        ret
-    }
-}
+    /* VC4.2 places this gate in the incoming scratch word at entry ESP - 4.
+     * The original never initializes it. Keep the ordered root and gate reads. */
+    volatile uint32_t active;
+    const volatile uint32_t *volatile records;
+    volatile uint32_t gate;
+    const volatile uint32_t *components;
+    volatile char *text;
+    uint32_t cursor;
 
+    if (id >= g_nativePrimitiveControl.capacity || id <= 0) {
+        *(volatile char *)output = 0;
+        return;
+    }
+    records = g_nativePrimitiveControl.records;
+    active = gate;
+    components = (const volatile uint32_t *)(uintptr_t)records[id];
+    if (!active) {
+        *(volatile char *)output = 0;
+        return;
+    }
+
+    text = output;
+    text[0] = 0;
+    cursor = 0;
+    for (;;) {
+        uint32_t component = *components;
+        const volatile uint32_t *records = g_nativeNamedControl.records;
+        const volatile GfxNamedPrimitiveDescriptor *entry =
+            (const volatile GfxNamedPrimitiveDescriptor *)(uintptr_t)records[component];
+        const volatile char *name = entry->prefix.name;
+
+        /* The output index also selects the byte in each input name. */
+        while ((int32_t)cursor < 255) {
+            char ch = name[cursor];
+            if (ch == 0)
+                break;
+            text[cursor++] = ch;
+        }
+        ++components;
+        if (*components == 0)
+            break;
+        text[cursor++] = '.';
+    }
+    text[cursor] = 0;
+}
 
 typedef struct GfxLegacyNamedFrame {
     uint32_t saved_ebp, saved_edi, saved_esi, saved_ebx;
@@ -4755,142 +4475,43 @@ extern uint8_t *g_resourceBakeColorCube;
 
 void Gfx_BakeResourceLightmaps(GfxSecondaryDescriptor *camera);
 
-typedef struct GfxResourceSceneFrame {
+/* @original Gfx_DrawResourceScene (IGN_WIN.EXE @ 0x0045E760, original source unknown) */
+void Gfx_DrawResourceScene(int32_t camera_id, uint8_t *volatile pixels, const uint8_t *palette)
+{
     GfxSecondaryDescriptor camera;
     GfxPrimitiveDescriptorView primitive;
-} GfxResourceSceneFrame;
+    const volatile GfxPrimitiveKind2Parameters *view;
+    volatile int32_t height, width;
+    int32_t slot;
 
-typedef char GfxResourceSceneFrameLayout[(sizeof(GfxResourceSceneFrame) == 104 &&
-    offsetof(GfxResourceSceneFrame, primitive) == 44) ? 1 : -1];
-
-enum {
-    GfxSceneFrameBytes = sizeof(GfxResourceSceneFrame),
-    GfxSceneSavedRegisters = 4 * sizeof(uint32_t),
-    GfxSceneCameraSlot = GfxSceneSavedRegisters + offsetof(GfxResourceSceneFrame, camera),
-    GfxScenePrimitiveSlot = GfxSceneSavedRegisters + offsetof(GfxResourceSceneFrame, primitive),
-    GfxSceneFirstArg = GfxSceneFrameBytes + GfxSceneSavedRegisters + sizeof(uint32_t),
-    GfxSceneCameraIdArg = GfxSceneFirstArg,
-    GfxScenePixelsArg = GfxSceneFirstArg + sizeof(uint32_t),
-    GfxScenePaletteArg = GfxSceneFirstArg + 2 * sizeof(uint32_t),
-    GfxSceneCameraPrimitiveId = offsetof(GfxSecondaryDescriptor, opaque36),
-    GfxScenePrimitiveParameters = offsetof(GfxPrimitiveDescriptorView, parameters),
-    GfxSceneViewWidth = offsetof(GfxPrimitiveKind2Parameters, width20),
-    GfxSceneViewHeight = offsetof(GfxPrimitiveKind2Parameters, height24),
-    GfxSceneBakeInitialize = offsetof(GfxResourceBakeControl, initialize),
-    GfxSceneBakeEnabled = offsetof(GfxResourceBakeControl, bake),
-    GfxSceneSlotCapacity = offsetof(GfxPointerTable, capacity),
-    GfxSceneSlotRecords = offsetof(GfxPointerTable, records),
-    GfxSceneSlotBytes = sizeof(void *),
-    GfxSceneCameraBytes = sizeof(GfxSecondaryDescriptor),
-    GfxSceneCameraWords = sizeof(GfxSecondaryDescriptor) / sizeof(uint32_t),
-    GfxSceneObjectBytes = sizeof(GfxSecondaryRecord),
-    GfxSceneObjectWords = sizeof(GfxSecondaryRecord) / sizeof(uint32_t),
-    GfxSceneInstanceArgs = sizeof(GfxSecondaryRecord) + sizeof(GfxSecondaryDescriptor) + sizeof(uint32_t)
-};
-
-/* @original Gfx_DrawResourceScene (IGN_WIN.EXE @ 0x0045E760, original source unknown) */
-/* Preserve the original operand direction and signed branch at the loop latch.
- * Pinned complete-unit C trials reverse CMP/Jcc there; see the scene evidence. */
-__declspec(naked)
-void Gfx_DrawResourceScene(int32_t camera_id, uint8_t *pixels, const uint8_t *palette)
-{
-    __asm {
-        sub esp, GfxSceneFrameBytes
-        cmp dword ptr [g_resourceBakeControl + GfxSceneBakeInitialize], 1
-        push ebx
-        push esi
-        push edi
-        push ebp
-        jne short describe_camera
-        mov eax, [esp + GfxScenePaletteArg]
-        push 65536
-        mov g_resourceBakePalette, eax
-        call Gfx_AllocBytes
-        add esp, 4
-        mov g_resourceBakeColorCube, eax
-        cmp dword ptr [g_resourceBakeControl + GfxSceneBakeEnabled], 1
-        jne short describe_camera
-        push eax
-        mov ecx, g_resourceBakePalette
-        push ecx
-        call Gfx_BuildResourceColorCube
-        add esp, 8
-
-    describe_camera:
-        mov eax, [esp + GfxSceneCameraIdArg]
-        lea ecx, [esp + GfxSceneCameraSlot]
-        push eax
-        push ecx
-        call Gfx_CopySecondaryResourceDescriptor
-        mov ecx, [esp + GfxSceneCameraSlot + 8 + GfxSceneCameraPrimitiveId]
-        lea edx, [esp + GfxScenePrimitiveSlot + 8]
-        add esp, 8
-        push ecx
-        push edx
-        call Gfx_CopyPrimitiveDescriptor
-        mov esi, [esp + GfxScenePrimitiveSlot + 8 + GfxScenePrimitiveParameters]
-        add esp, 8
-        cmp dword ptr [g_resourceBakeControl + GfxSceneBakeInitialize], 1
-        jne short configure_dispatch
-        lea eax, [esp + GfxSceneCameraSlot]
-        push eax
-        call Gfx_BakeResourceLightmaps
-        add esp, 4
-
-    configure_dispatch:
-        mov dword ptr [g_resourceBakeControl + GfxSceneBakeInitialize], 0
-        push 8
-        mov eax, [esi + GfxSceneViewHeight]
-        push eax
-        mov ecx, [esi + GfxSceneViewWidth]
-        mov eax, [esp + GfxScenePixelsArg + 8]
-        push ecx
-        push ecx
-        mov ebx, 1
-        push eax
-        call Gfx_ConfigureDispatch
-        add esp, 20
-        call Gfx_ResourceDrawNoop
-        call Gfx_ResetResourceDrawQueue
-        cmp dword ptr [g_nativeSecondaryControl + GfxSceneSlotCapacity], ebx
-        jle short flush_queue
-        mov ebp, GfxSceneSlotBytes
-
-    draw_slot:
-        mov eax, dword ptr [g_nativeSecondaryControl + GfxSceneSlotRecords]
-        mov edx, [eax + ebp]
-        test edx, edx
-        je short next_slot
-        mov eax, [esp + GfxScenePixelsArg]
-        lea esi, [esp + GfxSceneCameraSlot]
-        push eax
-        mov ecx, GfxSceneCameraWords
-        sub esp, GfxSceneCameraBytes
-        mov edi, esp
-        rep movsd
-        sub esp, GfxSceneObjectBytes
-        mov esi, edx
-        mov edi, esp
-        mov ecx, GfxSceneObjectWords
-        rep movsd
-        call Gfx_DrawResourceInstance
-        add esp, GfxSceneInstanceArgs
-
-    next_slot:
-        add ebp, GfxSceneSlotBytes
-        inc ebx
-        cmp ebx, dword ptr [g_nativeSecondaryControl + GfxSceneSlotCapacity]
-        jl short draw_slot
-
-    flush_queue:
-        call Gfx_FlushResourceDrawQueue
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, GfxSceneFrameBytes
-        ret
+    if (g_resourceBakeControl.initialize == 1) {
+        uint8_t *cube;
+        g_resourceBakePalette = palette;
+        cube = Gfx_AllocBytes(65536);
+        *(uint8_t *volatile *)&g_resourceBakeColorCube = cube;
+        if (g_resourceBakeControl.bake == 1)
+            Gfx_BuildResourceColorCube(g_resourceBakePalette, cube);
     }
+    Gfx_CopySecondaryResourceDescriptor(&camera, camera_id);
+    Gfx_CopyPrimitiveDescriptor(&primitive, camera.opaque36);
+    view = primitive.parameters;
+    if (g_resourceBakeControl.initialize == 1)
+        Gfx_BakeResourceLightmaps(&camera);
+
+    g_resourceBakeControl.initialize = 0;
+    height = view->height24;
+    width = view->width20;
+    Gfx_ConfigureDispatch(pixels, width, width, height, 8);
+    Gfx_ResourceDrawNoop();
+    Gfx_ResetResourceDrawQueue();
+    for (slot = 1; slot < g_nativeSecondaryControl.capacity; ++slot) {
+        const volatile uint32_t *records = g_nativeSecondaryControl.records;
+        const GfxSecondaryRecord *record =
+            (const GfxSecondaryRecord *)(uintptr_t)records[slot];
+        if (record)
+            Gfx_DrawResourceInstance(*record, camera, pixels);
+    }
+    Gfx_FlushResourceDrawQueue();
 }
 
 #include "math3d.h"

@@ -1,0 +1,42 @@
+{
+  "rva": 391504,
+  "symbol": "Gfx_ClearSecondarySlotNative",
+  "owner": "decomp/src/graphics_resources.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "gfx-names-clear-v1",
+  "scope": "Compare selected slot lifetime, growth and cursor publication, retaining the leaked replacement and reloading the root after free.",
+  "assumptions": [
+    "Windows x86 cdecl",
+    "The differential controls allocation and free effects; native verification exercises the actual allocator on the scan-and-free path"
+  ],
+  "exclusions": [
+    "No direct stock caller was located",
+    "Native out-of-memory recovery and faulting private register layout"
+  ],
+  "fixtures": {
+    "tests/resource_names/run_clear.py": "5462af03a839392684577c82e8518de1b6f1b448c76f2f59716a488083d885cf",
+    "tests/resource_names/replay.py": "bb1dbc83308c04e454e085b9dee7e25b540d8b8359f74d3a1c21928d7f2be2ed",
+    "tests/resource_names/oracle.py": "14dd1e3839d2a52efd79ab1ddfa500c682e0d7f0cc0ad5c9c60ef7b5b04bf0a9",
+    "tests/resource_names/caller.c": "8042a2dd46895033313abce8203007f9a8ccef8750b0d1ce85bbf6e495fa8923",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
+  },
+  "review": {
+    "commit": "f018aac5a17cacb105dc9c48d08c316423527165",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-resource-names/reviewed",
+    "result": "build/gfx-names-clear-contract/e90d2b37ed184921880bb57a9bc961da/result.json",
+    "result_sha256": "a8b121b9792dba07411ff3dd0c9ef1075318ebbdca146818b96d300c676261c1",
+    "owner_sha256": "793fcabb5133cdf64758ab89d2cc060a29bb1912bfa9b29628ed4db00cafc32b",
+    "link_report_sha256": "ad9f064699b9f4c7410a9f797b4c67c48d67c0108a972c83ace24481b4461b1c",
+    "cases_sha256": "6769f3796e5fbf0e82bd7df059b5ff8a2271d3cd9efeb3d54a9129a9aac23c3e",
+    "cases": 12,
+    "mutation_detections": 8,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 84
+    }
+  }
+}

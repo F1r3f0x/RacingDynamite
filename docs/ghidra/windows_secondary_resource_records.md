@@ -161,3 +161,8 @@ on successful publication loses the mesh ID and fails the fixture.
 The [review](../../tracking/behavior/0x5f7b0.json) excludes general heap
 behavior, concurrent changes and exception recovery. The original frame
 comparison above describes the archived assembly implementation.
+
+The C retry loop now samples the cursor before capacity, including after a
+growth call. The [record replay](../../tests/mesh_secondary/contract.py)
+compares the two reads in order and exercises registration through the native
+mesh placement caller. The replay uses controlled growth responses.

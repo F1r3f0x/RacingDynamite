@@ -77,3 +77,5 @@ Different and unreviewed functions,original absolute placement and remaining
 metadata,two clean identical builds,native game acceptance and exact executable
 equality remain unfinished. A relocation-aware function match is not executable
 byte equality or release certification.
+
+The [reviewed C converter](../ports/resource-scene.md) compares observable input and output accesses, pitches, overlap and destination-slot changes.

@@ -4,13 +4,13 @@ import pefile
 from capstone import Cs, CS_ARCH_X86, CS_MODE_32
 
 from matching_core import compare_function
-from windows_debug import FPO, bind_compiler_frame, debug_overlay
+from windows_debug import FPO, bind_compiler_frame, debug_overlay, verify_linked_c_successor
 
 SOURCE = 'decomp/src/graphics_resources.c'
 SCENE = '_Gfx_DrawResourceScene'
 SECONDARY = '_Gfx_SecondaryResourceOpNative'
+SCENE_REGION = (0x5e760, 284, 104, 3)
 REGIONS = {
-    SCENE: (0x5e760, 284, 104, 3),
     SECONDARY: (0x5f7b0, 245, 0, 2),
 }
 
@@ -24,7 +24,7 @@ def bind_frames(data, frames):
 
 
 def original_frame(symbol, code, va, bake_control):
-    _, size, local_bytes, arguments = REGIONS[symbol]
+    _, size, local_bytes, arguments = SCENE_REGION if symbol == SCENE else REGIONS[symbol]
     if symbol == SCENE:
         prologue = [
             ('sub', 'esp, 0x68'), ('cmp', f'dword ptr [{bake_control:#x}], 1'),
@@ -59,6 +59,11 @@ def verify_object(coff, original, addresses):
     base = image.OPTIONAL_HEADER.ImageBase
     records = list(FPO.iter_unpack(debug_overlay(original)[2]))
     frames = {}
+    scene_rva, scene_size, _, _ = SCENE_REGION
+    scene_frame = original_frame(SCENE, image.get_data(scene_rva, scene_size), base + scene_rva,
+                                 addresses['_g_resourceBakeControl'])
+    if scene_frame != (0, 284, 26, 3, 5134):
+        raise ValueError('Original scene frame differs')
     for symbol, (rva, size, _, _) in REGIONS.items():
         code = image.get_data(rva, size)
         body, refs = coff.function(symbol)
@@ -70,3 +75,8 @@ def verify_object(coff, original, addresses):
         frames[symbol] = frame
     bind_frames(coff.data, frames)
     return frames
+
+
+def verify_linked_scene(original, linked, symbols):
+    return verify_linked_c_successor(original, linked, symbols, SCENE, '_Gfx_DrawResourceInstance',
+                                     'graphics_resources.obj', 0x5e760, (0, 284, 26, 3, 5134), 0x5e880)

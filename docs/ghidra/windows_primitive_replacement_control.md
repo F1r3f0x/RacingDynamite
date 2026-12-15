@@ -133,3 +133,5 @@ Strict fresh comparisons, full workflow, regression audits and the actual-index
 gate determine matching claims and synchronize SQLite plus both dashboards.
 Production linking, the separate LISA region blocker, original layout and exact
 executable equality remain unfinished.
+
+The [reviewed C cleanup](../ports/resource-names.md) preserves the leaked replacement allocation and independently tests which slot is freed.

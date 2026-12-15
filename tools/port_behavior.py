@@ -30,6 +30,48 @@ class Contract:
 
 # A review selects a known contract. Only the registry supplies executable paths.
 CONTRACTS = {
+    'gfx-names-clear-v1': Contract(
+        0x5f950, '_Gfx_ClearSecondarySlotNative', 'tests/resource_names/run_clear.py',
+        ('tests/resource_names/replay.py', 'tests/resource_names/oracle.py',
+         'tests/resource_names/caller.c', 'tests/table_init/contract.py',
+         'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/gfx-names-clear-contract'), 84),
+    'gfx-names-stem-v1': Contract(
+        0x60be0, '_Gfx_CopyNamedPrimitiveByStem', 'tests/resource_names/run_stem.py',
+        ('tests/resource_names/replay.py', 'tests/resource_names/oracle.py',
+         'tests/resource_names/caller.c', 'tests/table_init/contract.py',
+         'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/gfx-names-stem-contract'), 85),
+    'gfx-names-format-v1': Contract(
+        0x607d0, '_Gfx_FormatPrimitiveNameList', 'tests/resource_names/run_format.py',
+        ('tests/resource_names/replay.py', 'tests/resource_names/oracle.py',
+         'tests/resource_names/caller.c', 'tests/table_init/contract.py',
+         'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/gfx-names-format-contract'), 86),
+    'gfx-scene-scene-v1': Contract(
+        0x5e760, '_Gfx_DrawResourceScene', 'tests/resource_scene/run_scene.py',
+        ('tests/resource_scene/replay.py', 'tests/resource_scene/leaves.py', 'tests/resource_scene/scene.py',
+         'tests/resource_scene/caller.c', 'tests/table_init/contract.py',
+         'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/gfx-scene-scene-contract'), 79),
+    'gfx-scene-queue-v1': Contract(
+        0x5f3e0, '_Gfx_FlushResourceDrawQueue', 'tests/resource_scene/run_queue.py',
+        ('tests/resource_scene/replay.py', 'tests/resource_scene/leaves.py', 'tests/resource_scene/scene.py',
+         'tests/resource_scene/caller.c', 'tests/table_init/contract.py',
+         'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/gfx-scene-queue-contract'), 78),
+    'gfx-scene-allocation-v1': Contract(
+        0x5f4c0, '_Gfx_AllocTrackedBytes', 'tests/resource_scene/run_allocation.py',
+        ('tests/resource_scene/replay.py', 'tests/resource_scene/leaves.py', 'tests/resource_scene/scene.py',
+         'tests/resource_scene/caller.c', 'tests/table_init/contract.py',
+         'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/gfx-scene-allocation-contract'), 81),
+    'gfx-scene-rgb-v1': Contract(
+        0x63c60, '_Gfx_ConvertRgb24To565', 'tests/resource_scene/run_rgb.py',
+        ('tests/resource_scene/replay.py', 'tests/resource_scene/leaves.py', 'tests/resource_scene/scene.py',
+         'tests/resource_scene/caller.c', 'tests/table_init/contract.py',
+         'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/gfx-scene-rgb-contract'), 82),
     'audio-init-device-v1': Contract(
         0x67920, '_Audio_InitDirectSound', 'tests/audio_startup/run_device.py',
         ('tests/audio_startup/device.py', 'tests/audio_startup/caller.c', 'tests/table_init/contract.py',

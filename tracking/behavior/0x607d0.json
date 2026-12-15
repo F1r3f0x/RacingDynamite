@@ -1,0 +1,42 @@
+{
+  "rva": 395216,
+  "symbol": "Gfx_FormatPrimitiveNameList",
+  "owner": "decomp/src/graphics_resources.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "gfx-names-format-v1",
+  "scope": "Compare the conditional entry scratch read and slot fetch, signed ID bounds, shared output and input index, dot and terminator publication and defined first faults. A native caller seeds both gate branches.",
+  "assumptions": [
+    "Windows x86 cdecl",
+    "The observed gate is the 32-bit word at entry ESP minus four; VC4.2 must load that word before dereferencing the caller-selected slot"
+  ],
+  "exclusions": [
+    "No direct stock caller was located",
+    "Uncontrolled incoming stack bits, instruction addresses and private saved-register values at faults"
+  ],
+  "fixtures": {
+    "tests/resource_names/run_format.py": "44398c75f248e1159fc25d2c0c64e4f780e93e5bc8d25e27a1cc758eca4d86f0",
+    "tests/resource_names/replay.py": "bb1dbc83308c04e454e085b9dee7e25b540d8b8359f74d3a1c21928d7f2be2ed",
+    "tests/resource_names/oracle.py": "14dd1e3839d2a52efd79ab1ddfa500c682e0d7f0cc0ad5c9c60ef7b5b04bf0a9",
+    "tests/resource_names/caller.c": "8042a2dd46895033313abce8203007f9a8ccef8750b0d1ce85bbf6e495fa8923",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
+  },
+  "review": {
+    "commit": "f018aac5a17cacb105dc9c48d08c316423527165",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-resource-names/reviewed",
+    "result": "build/gfx-names-format-contract/ab32e495e79e426c9846bad075835a79/result.json",
+    "result_sha256": "f656387afc4beac128185e36b277a89b6beb3628b3813069486abdccec31f0f0",
+    "owner_sha256": "793fcabb5133cdf64758ab89d2cc060a29bb1912bfa9b29628ed4db00cafc32b",
+    "link_report_sha256": "ad9f064699b9f4c7410a9f797b4c67c48d67c0108a972c83ace24481b4461b1c",
+    "cases_sha256": "92ac2f6848077f8c3a06ece406c7f5903332847ceb8e28a8150c75cee4e8b15f",
+    "cases": 15,
+    "mutation_detections": 6,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 86
+    }
+  }
+}

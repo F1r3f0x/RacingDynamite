@@ -89,3 +89,5 @@ register information. Completion and the staged rebuild authenticate the
 original frame against the full matching body and the compiled COFF record.
 The production link binds those frame fields in its own COFF copy and checks
 the linked FPO via the existing debug-overlay verifier.
+
+The [reviewed C scene](../ports/resource-scene.md) retains the live slot checks and complete argument copies. It also reproduces an original first fault when queue reset aliases the table root in the supplied case. The fresh link checks the compiler-generated frame.

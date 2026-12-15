@@ -1,0 +1,44 @@
+{
+  "rva": 408672,
+  "symbol": "Gfx_ConvertRgb24To565",
+  "owner": "decomp/src/graphics_resources.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "gfx-scene-rgb-v1",
+  "scope": "Compare ordered RGB reads, 16-bit stores, signed pitches, overlap, protected memory and the live destination slot. Native fixture checks a pitched two-row image.",
+  "assumptions": [
+    "Windows x86 cdecl",
+    "Source and destination pitches are signed byte counts",
+    "The ordinary cdecl call exposes the destination argument slot to the scoped tests"
+  ],
+  "exclusions": [
+    "No direct stock caller was located",
+    "Display fidelity and arbitrary corrupted private frame aliases"
+  ],
+  "fixtures": {
+    "tests/resource_scene/run_rgb.py": "5fdb3004fd5c8f2bf848193605154c914835961c35b6a5c8143de5ba334fd04d",
+    "tests/resource_scene/replay.py": "79af68ba381cec803911c4cec00a9f6ffbe6b0ef0880111b692c68a550ed83b5",
+    "tests/resource_scene/leaves.py": "da6d8f16ced127daa08300a97b7fb780612023dfa6810d716908fef2f46cc7cb",
+    "tests/resource_scene/scene.py": "5d14dbfe6bdf2d2d169a332e370db8202747bb2f10a9255908041770af74ec57",
+    "tests/resource_scene/caller.c": "cd1844b1007e0783dfe37a9d5ec843723c973948f51304023bbfdbd48b873198",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
+  },
+  "review": {
+    "commit": "27470426cde3f325812b33e03ce5744144291f6c",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-resource-scene/reviewed",
+    "result": "build/gfx-scene-rgb-contract/befc4190c592420b956abad27c682e1e/result.json",
+    "result_sha256": "1b444c9577c5ffabf1fbf9d3236aa2ed37781f6ce81975507d4c4b6262cc47ce",
+    "owner_sha256": "af13ed5f373a6b99bbce06402069ba1af474c85f05337869bfef30a9f5927990",
+    "link_report_sha256": "ad9f064699b9f4c7410a9f797b4c67c48d67c0108a972c83ace24481b4461b1c",
+    "cases_sha256": "b78fb14de51005cae41571e31356bf9cb76eaa91676c0e0bd8fea0e368507151",
+    "cases": 13,
+    "mutation_detections": 5,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 82
+    }
+  }
+}

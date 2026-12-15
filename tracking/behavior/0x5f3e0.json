@@ -1,0 +1,43 @@
+{
+  "rva": 390112,
+  "symbol": "Gfx_FlushResourceDrawQueue",
+  "owner": "decomp/src/graphics_resources.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "gfx-scene-queue-v1",
+  "scope": "Compare descending bucket reads, four-word packet publication, live link and index changes, stream termination and conditional native draw-list dispatch.",
+  "assumptions": [
+    "Windows x86 cdecl",
+    "The native caller supplies compatible bucket storage and captures the decoded draw-list header"
+  ],
+  "exclusions": [
+    "Physical rendering output",
+    "Arbitrary corrupted private frame storage"
+  ],
+  "fixtures": {
+    "tests/resource_scene/run_queue.py": "15e45bab7d8e209f4b4d1b548b5e3c47ae3e0ce9554383d64dd15e608e5c7152",
+    "tests/resource_scene/replay.py": "79af68ba381cec803911c4cec00a9f6ffbe6b0ef0880111b692c68a550ed83b5",
+    "tests/resource_scene/leaves.py": "da6d8f16ced127daa08300a97b7fb780612023dfa6810d716908fef2f46cc7cb",
+    "tests/resource_scene/scene.py": "5d14dbfe6bdf2d2d169a332e370db8202747bb2f10a9255908041770af74ec57",
+    "tests/resource_scene/caller.c": "cd1844b1007e0783dfe37a9d5ec843723c973948f51304023bbfdbd48b873198",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
+  },
+  "review": {
+    "commit": "27470426cde3f325812b33e03ce5744144291f6c",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-resource-scene/reviewed",
+    "result": "build/gfx-scene-queue-contract/3db95b14aeb54b8486e246b702c4354d/result.json",
+    "result_sha256": "fb69087910a0e6c97220d20282c7b95ed4bf7743893c65c612b9b463c2a91b35",
+    "owner_sha256": "af13ed5f373a6b99bbce06402069ba1af474c85f05337869bfef30a9f5927990",
+    "link_report_sha256": "ad9f064699b9f4c7410a9f797b4c67c48d67c0108a972c83ace24481b4461b1c",
+    "cases_sha256": "2051e161ed6ec6ebae0eb03caade14db42cc19c7ff9247d19568670b5df2db9b",
+    "cases": 10,
+    "mutation_detections": 4,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 78
+    }
+  }
+}

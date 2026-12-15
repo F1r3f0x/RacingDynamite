@@ -112,3 +112,5 @@ The previous void prototype reproduced the instructions but emitted a zero
 parameter count. Declaring an unused 32-bit argument gives VC++ 4.2 the
 recorded stack layout. Indexing both tables by slot preserves the two named
 slot reads and the separate primitive-table sentinel test.
+
+The [reviewed C stem lookup](../ports/resource-names.md) preserves the repeated copies, live bounds, exact stem comparison and default path.

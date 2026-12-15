@@ -116,3 +116,5 @@ The646-byte60860 manager now has a complete645-byte symbolic producer;see
 windows_primitive_name_list.md. It remains different because the initial stack
 store omits one original zero-displacement byte. Earlier unsourced statements
 describe the earlier batch;strict byte matching remains unfinished.
+
+The [reviewed C formatter](../ports/resource-names.md) preserves the incoming scratch word under the pinned compiler, the slot read before the branch and the shared cursor. The current contract records which aspects of the original frame it covers.

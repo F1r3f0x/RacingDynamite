@@ -94,3 +94,5 @@ Different/unreviewed functions,outer resource logic,original absolute placement,
 remaining metadata,two clean identical builds,native game acceptance and exact
 executable equality remain unfinished. Complete relocation-aware function matches
 and preserved scratch relationships do not establish whole-file equality.
+
+The [reviewed C flush](../ports/resource-scene.md) compares live packet index reloads, source/output overlap and the final terminator. A native fixture captures the production list dispatch.

@@ -1,0 +1,44 @@
+{
+  "rva": 386912,
+  "symbol": "Gfx_DrawResourceScene",
+  "owner": "decomp/src/graphics_resources.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "gfx-scene-scene-v1",
+  "scope": "Compare the bake gate, camera and renderer calls, live secondary slots, full draw arguments and the first read fault after an authentic queue reset. The native fixture reproduces that fault.",
+  "assumptions": [
+    "Windows x86 cdecl",
+    "The ordinary comparison models the downstream resource helpers; the overlap case runs the authenticated reset body",
+    "The native fixture supplies the minimal camera, a configure callback and a sentinel-adjacent seed"
+  ],
+  "exclusions": [
+    "No direct stock caller was located for this root",
+    "Arbitrary private stack corruption and recovery from faults"
+  ],
+  "fixtures": {
+    "tests/resource_scene/run_scene.py": "10748c78e75b86002b111ed1f12483d85964626470db42db734d1183391e028c",
+    "tests/resource_scene/replay.py": "79af68ba381cec803911c4cec00a9f6ffbe6b0ef0880111b692c68a550ed83b5",
+    "tests/resource_scene/leaves.py": "da6d8f16ced127daa08300a97b7fb780612023dfa6810d716908fef2f46cc7cb",
+    "tests/resource_scene/scene.py": "5d14dbfe6bdf2d2d169a332e370db8202747bb2f10a9255908041770af74ec57",
+    "tests/resource_scene/caller.c": "cd1844b1007e0783dfe37a9d5ec843723c973948f51304023bbfdbd48b873198",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
+  },
+  "review": {
+    "commit": "27470426cde3f325812b33e03ce5744144291f6c",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-resource-scene/reviewed",
+    "result": "build/gfx-scene-scene-contract/c34c897be89b41f697f1816c038c71f0/result.json",
+    "result_sha256": "de5d3bf8c6b2d96e55152893b0d31a291060f4df6af797da41fa00ee78a71531",
+    "owner_sha256": "af13ed5f373a6b99bbce06402069ba1af474c85f05337869bfef30a9f5927990",
+    "link_report_sha256": "ad9f064699b9f4c7410a9f797b4c67c48d67c0108a972c83ace24481b4461b1c",
+    "cases_sha256": "13be73352480463dfb0d46404ddfe3679ade96fc198e3bfc4acd6966fd5d5b2b",
+    "cases": 18,
+    "mutation_detections": 17,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 79
+    }
+  }
+}

@@ -42,6 +42,8 @@ A display rebuild resets the type-1 records without releasing their interfaces. 
 
 The race HUD notice path reloads the layout and font ID after drawing. The viewport mirror rereads the right bound after its first pixel store, including when the first store changes that bound. [Viewport and HUD evidence](../ports/race-viewport-effects.md)
 
+The resource scene draws occupied slots before flushing descending buckets. The Windows queue backing overlaps the secondary table, and the fixture reproduces the same first fault after a reset. [Resource scene evidence and limits](../ports/resource-scene.md)
+
 The sections below describe the broader engine from earlier reconstruction work.
 
 ## 1. Overview
