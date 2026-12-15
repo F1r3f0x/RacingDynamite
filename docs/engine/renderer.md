@@ -365,3 +365,5 @@ The clipped LISA left-edge builder publishes its cursor after the first emission
 Ordinary LISA packets are laid out V/U/integer-X, but stores occur U then V then X, with live step reads between them. U/V initial corrections multiply before shifting, while X shifts its step first. The builder leaves header word zero untouched. [Reviewed packet behavior, ABI and limits](../ports/lisa-raster-packets.md)
 
 LISA gradient setup preserves correction slot zero, uses the original negative sign-XOR threshold and reuses its small-span reciprocal. Packed sampling steps use cached negative gradients after publication; six original byte reads remain. The entry selects its backing itself, so incoming EBX is not a parameter. [Reviewed state order, native caller words and limits](../ports/lisa-raster-gradients.md)
+
+Clipped textured packets retain V/U/X vertical clipping order, distinct crossing/interpolation and wholly-outside gradient compensation, and a count-only header. Their second continuation emission leaves the shared cursor at the first emission end. [Reviewed C viewport/clamp/builder behavior and native payload limits](../ports/lisa-clipped-raster-packets.md)

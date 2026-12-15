@@ -50,6 +50,6 @@ read/write protection faults and controlled changes at publication/read
 boundaries. Normal C nonvolatile registers, stack and DF are checked. Private
 stack/code aliases, incidental scratch registers/flags, exception recovery,
 concurrency, exhaustive geometry/assets and whole-game fidelity are excluded.
-The older 322-case reconstruction was a separate non-native test. Clipped
-packet/viewport and row dependencies remain open; replay these original pixel
-and gradient words when their complete C interfaces are available.
+The older 322-case reconstruction was a separate non-native test. The [clipped packet/viewport family](lisa-clipped-raster-packets.md) now has C
+contracts. Span-row/dispatch dependencies remain open; replay these original
+pixel and gradient words when their complete C interfaces are available.

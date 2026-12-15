@@ -843,16 +843,16 @@ void Lisa_InitRasterEdgeSteps(const volatile LisaRasterEdgeInput *edge); /* Cdec
 void Lisa_InitRasterLeftSteps(const volatile LisaRasterEdgeInput *edge); /* Cdecl edge pointer. */
 /* Cdecl fixed shared-state initializer; the original entry also selected its own backing. */
 void Lisa_InitRasterGradients(void);
-/* Private raster ABI. Supply the mutable textured edge in ESI. */
+/* Cdecl mutable textured edge, called by the complete C clipped-packet builder. */
 void Lisa_ClipRasterEdgeAtRightBoundary(volatile LisaRasterEdgeInput *edge);
 /* Cdecl mutable edge pointer, called by the complete C clipped-left builder. */
 void Lisa_ClipRasterLeftEdgeAtRightBoundary(volatile LisaRasterEdgeInput *edge);
-void Lisa_ClipRasterEdgeToViewport(volatile LisaRasterEdgeInput *edge); /* ESI = edge. */
+void Lisa_ClipRasterEdgeToViewport(volatile LisaRasterEdgeInput *edge); /* Cdecl mutable edge. */
 void Lisa_ClipRasterLeftEdgeToViewport(volatile LisaRasterEdgeInput *edge); /* Cdecl mutable edge. */
 /* Cdecl edge/workspace pair. */
 void Lisa_BuildRasterPackets(const volatile LisaRasterEdgeInput *edge,
     uint32_t *workspace);
-/* Register-only entry: ESI = mutable edge, EBX = workspace. */
+/* Cdecl mutable edge/workspace pair. */
 void Lisa_BuildClippedRasterPackets(volatile LisaRasterEdgeInput *edge,
     uint32_t *workspace);
 void Lisa_BuildRasterLeftEdges(const volatile LisaRasterEdgeInput *edge,

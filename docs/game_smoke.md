@@ -137,3 +137,22 @@ samples; its cause and any brief changes between captures remain unobserved.
 This checks ordinary game integration after the packet-step/builder/emitter
 ports. It does not establish progression, multiplayer, exhaustive rendering,
 timing, pixel or audio fidelity, or validate later commits.
+
+## Reviewed gradient integration
+
+At `6b7eaf6`, paired authenticated-original and qualified-image runs completed
+one Coop solo Championship on track 0, including three laps, last-place
+results/quit, stable menu return and normal exit. Both game, driver and outer
+launcher codes were zero. Midrace, finish, results and stable menu game regions
+were inspected; nonzero PCM was recorded without a listening verdict.
+[Private retained pair](../build/race-drive-v4/6b7eaf6-championship-pair.json) and
+[review, transforms and display samples](../build/race-drive-v4/6b7eaf6-championship-review.json)
+
+The earlier intermittent presentation difference recurred: both midrace roots
+were 320×200, but the qualified finish/menu root and current mode were
+1024×768 with game content at the upper left. Original samples stayed 320×200.
+It predates these gradient changes and did not recur in the `5e036da` samples;
+its cause remains open. Serial controls and mode/focus/window tracing between
+first lap and finish are the revisit trigger. This integration checkpoint does
+not establish display equivalence, progression, multiplayer, exhaustive
+rendering, timing, pixel or audio fidelity, or validate later commits.

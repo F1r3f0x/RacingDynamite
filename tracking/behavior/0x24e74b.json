@@ -1,0 +1,59 @@
+{
+  "rva": 2418507,
+  "symbol": "Lisa_ClipRasterEdgeAtRightBoundary",
+  "owner": "decomp/src/lisa3d.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "lisa-uv-clip-clamp-v1",
+  "scope": "Compare signed X1 rejection/equality, second endpoint/bound reads, cached wrapped distance, signed product bits 16..47, U then V RMWs with a live V-gradient read, final bound reload, aliases, changed bounds, random/extreme words and first pointer/write faults. Native complete-builder controls check exact endpoints, full workspace/state/continuation, and fail the U-correction mutation.",
+  "assumptions": [
+    "Windows x86 cdecl",
+    "Original edge, continuation, correction/state and header layouts/data values remain unchanged",
+    "The clipped packet builder is complete C and calls the C viewport/clamp and previously reviewed C step/emitter directly; all nine parent sites now pass typed edge/workspace arguments",
+    "Native links bind the actual game/direct callers, renew 84 original pixel/gradient planes and three complete original payloads with 16/32/16 rows, including true UV clamping and signed gradient extremes",
+    "Production packet-loop binding and authenticated pinned multiply/shift providers remain unchanged",
+    "The sole discovered original register call belongs to the complete C clipped-packet builder",
+    "Original and C preserve nonvolatile registers, stack/arguments and DF; incidental scratch outputs are unused"
+  ],
+  "exclusions": [
+    "Private cursor/frame/code aliases, incidental scratch registers/condition flags, exception recovery and concurrency",
+    "Exhaustive geometry/assets, general texture/compositing, timing and whole-game fidelity; native parent pixels are constant and exact words add U/V/state coverage"
+  ],
+  "fixtures": {
+    "tests/lisa_uv_clip/run_clamp.py": "f8b48e4e89e0394af40536b0345aaed0c28e245d787b364a6fce6635a4acc82e",
+    "tests/lisa_uv_clip/clamp.py": "935030b44efcd882aa45d04ff662fba5ea717f90e689b0e9c4797c1f03a526b5",
+    "tests/lisa_uv_clip/original_direct.py": "d40ee44581794504ca267e641e4eb80c79d6eb9b539939fcd072814bc9078a4b",
+    "tests/lisa_uv_clip/expected_direct.h": "0406b99c2dfe55617e5ff9ca829978e398f7f0dd2fbeed1aceb43089b30122be",
+    "tests/lisa_uv_clip/caller.c": "d0dde9ac83ab6a988fe4a5f0d07c3b1650a753325d63b23f22ec823ecf4ddf54",
+    "tests/lisa_uv_clip/native_callers.py": "3cb2a2fca87b3615f164ab09b7eaf14fe9c37f09589b6a9979757cc69174f8f2",
+    "tests/lisa_gradient/original_pixels.py": "af7c3e66c186abf537f06bc92401dec8be7fb4a83b5ea02041584492c76ccce9",
+    "tests/lisa_gradient/expected_gradients.h": "215d7e806423017f2fca6badfad4600c9fb169c6bc99e33788d9e6977e90b737",
+    "tests/lisa_left_edges/expected_pixels.h": "d56c865c8965c3e55d02b4779968a7df233e26417dd7ad9cda84f7e83a481c47",
+    "tests/lisa_left_clamp/native_binding.py": "cef6409005b64887867dec1ab672e6b662ece8f2c4e022da6ecb89d387e6cd4e",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82",
+    "tools/lisa_command_tables.py": "3a5591a1343d33b6a89f9cf0737dbe38f33d072ad4fae8b08d5824a1b44c36f2",
+    "tools/vendor_runtime.py": "746ce6e23d58a049150d14a811f75c2ea5fd51916817ee276c593271e7aca17b",
+    "tools/matching_core.py": "56bd7503aa01043143cef4193d8fdb48a2b4a35598776716fec28171c6c1d42c",
+    "tests/lisa_gradient/runtime.py": "43cf9d402324042febb2ad375f5df7ad5a3f4a1359b91b697b79876eb3154d25",
+    "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9",
+    "tools/matching_build.py": "d6ad9db64c388a16a6c8c011e40fe208d1dec37080c99e68694155ddb17172e9"
+  },
+  "review": {
+    "commit": "8bc5b0268a82b47b8958115d78c84e352846d065",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-lisa-uv-clip/reviewed-consistent-declarations",
+    "result": "build/lisa-uv-clip-clamp/78ca882d7a964a3bb4d7305660373ac7/result.json",
+    "result_sha256": "ef4b532f55364ee43bc5644912d1e5dde885387f990ed17aeda5a9f797039a50",
+    "owner_sha256": "08177036ec1e8ea3152708c593c47d067b8131b366de2c815e606a135c66e86e",
+    "link_report_sha256": "2889eac88720795c33c6b8db2a05ebbe368cb9e9bb6e3f9100a89a32356c6890",
+    "cases_sha256": "09cde2170ff3f51bd3c5d6ff9d47e3c9d679a4ba4901574988ac8bcd8f4251d1",
+    "cases": 1435,
+    "mutation_detections": 617,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 173
+    }
+  }
+}

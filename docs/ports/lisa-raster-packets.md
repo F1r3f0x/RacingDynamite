@@ -63,4 +63,6 @@ cursor/stack/code aliases, incidental scratch flags/registers, exception
 recovery, concurrency and execution beyond those prefixes are excluded.
 Constant texture/lookup pixels verify supplied fill geometry; direct packet
 words add U/V coverage without a general texture, compositing or whole-game
-fidelity verdict. Gradient, clipped-packet, viewport and row work remains open.
+fidelity verdict. The [gradient initializer](lisa-raster-gradients.md) and
+[clipped packet/viewport family](lisa-clipped-raster-packets.md) now have C
+contracts. Span-row/dispatch work remains open.

@@ -61,5 +61,7 @@ contracts and native calls cover the C closure. Private cursor/stack/code
 aliases, scratch flags/registers, exception recovery, concurrency, exhaustive
 assets and execution beyond bounded prefixes are excluded. Constant texture
 and lookup pixels check fill geometry, without general UV/compositing or
-whole-game fidelity. Packet, gradient and row dependencies remain open; replay
-these original parent planes when their complete C interfaces are available.
+whole-game fidelity. The [textured packet/viewport family](lisa-clipped-raster-packets.md) and
+[gradient initializer](lisa-raster-gradients.md) now have reviewed C interfaces.
+Span-row/dispatch dependencies remain open; replay these original parent planes
+when their complete C interfaces are available.

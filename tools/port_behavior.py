@@ -30,6 +30,41 @@ class Contract:
 
 # A review selects a known contract. Only the registry supplies executable paths.
 CONTRACTS = {
+    'lisa-uv-clip-clamp-v1': Contract(
+        0x24e74b, '_Lisa_ClipRasterEdgeAtRightBoundary', 'tests/lisa_uv_clip/run_clamp.py',
+        ('tests/lisa_uv_clip/clamp.py', 'tests/lisa_uv_clip/original_direct.py',
+         'tests/lisa_uv_clip/expected_direct.h', 'tests/lisa_uv_clip/caller.c',
+         'tests/lisa_uv_clip/native_callers.py', 'tests/lisa_gradient/original_pixels.py',
+         'tests/lisa_gradient/expected_gradients.h', 'tests/lisa_left_edges/expected_pixels.h',
+         'tests/lisa_left_clamp/native_binding.py', 'tests/table_init/contract.py',
+         'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py',
+         'tools/lisa_command_tables.py', 'tools/vendor_runtime.py',
+         'tools/matching_core.py', 'tests/lisa_gradient/runtime.py',
+         'tools/build_directplay_imports.py', 'tools/matching_build.py'),
+        Path('build/lisa-uv-clip-clamp'), 173),
+    'lisa-uv-clip-viewport-v1': Contract(
+        0x24e530, '_Lisa_ClipRasterEdgeToViewport', 'tests/lisa_uv_clip/run_viewport.py',
+        ('tests/lisa_uv_clip/viewport.py', 'tests/lisa_uv_clip/original_direct.py',
+         'tests/lisa_uv_clip/expected_direct.h', 'tests/lisa_uv_clip/caller.c',
+         'tests/lisa_uv_clip/native_callers.py', 'tests/lisa_gradient/original_pixels.py',
+         'tests/lisa_gradient/expected_gradients.h', 'tests/lisa_left_edges/expected_pixels.h',
+         'tests/lisa_left_clamp/native_binding.py', 'tests/table_init/contract.py',
+         'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py',
+         'tools/lisa_command_tables.py', 'tools/vendor_runtime.py',
+         'tools/matching_core.py', 'tests/lisa_gradient/runtime.py',
+         'tools/build_directplay_imports.py', 'tools/matching_build.py'),
+        Path('build/lisa-uv-clip-viewport'), 161),
+    'lisa-uv-clip-builder-v1': Contract(
+        0x24e270, '_Lisa_BuildClippedRasterPackets', 'tests/lisa_uv_clip/run_builder.py',
+        ('tests/lisa_uv_clip/builder.py', 'tests/lisa_uv_clip/original_direct.py',
+         'tests/lisa_uv_clip/expected_direct.h', 'tests/lisa_uv_clip/caller.c',
+         'tests/lisa_uv_clip/native_callers.py', 'tests/lisa_gradient/original_pixels.py',
+         'tests/lisa_gradient/expected_gradients.h', 'tests/lisa_left_edges/expected_pixels.h',
+         'tests/lisa_left_clamp/native_binding.py', 'tests/table_init/contract.py',
+         'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py',
+         'tools/lisa_command_tables.py', 'tools/vendor_runtime.py',
+         'tools/matching_core.py'),
+        Path('build/lisa-uv-clip-builder'), 161),
     'lisa-gradient-v1': Contract(
         0x24e000, '_Lisa_InitRasterGradients', 'tests/lisa_gradient/run.py',
         ('tests/lisa_gradient/oracle.py', 'tests/lisa_gradient/runtime.py',
