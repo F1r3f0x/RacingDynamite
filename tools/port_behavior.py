@@ -30,6 +30,24 @@ class Contract:
 
 # A review selects a known contract. Only the registry supplies executable paths.
 CONTRACTS = {
+    'lisa-indexed-15-v1': Contract(
+        0x4b770, '_Lisa_EmitPolygon4B770', 'tests/lisa_indexed/run_15.py',
+        ('tests/lisa_indexed/run_common.py', 'tests/lisa_indexed/oracle.py',
+         'tests/lisa_indexed/original_controls.py', 'tests/lisa_indexed/native_calls.py',
+         'tests/lisa_indexed/native_controls.py', 'tests/lisa_indexed/caller.c',
+         'tests/lisa_left_clamp/native_binding.py', 'tests/table_init/contract.py',
+         'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py',
+         'tools/matching_core.py', 'tools/vendor_runtime.py', 'tools/lisa_command_tables.py'),
+        Path('build/lisa-indexed-15'), 181),
+    'lisa-indexed-16-v1': Contract(
+        0x4b980, '_Lisa_EmitPolygon4B980', 'tests/lisa_indexed/run_16.py',
+        ('tests/lisa_indexed/run_common.py', 'tests/lisa_indexed/oracle.py',
+         'tests/lisa_indexed/original_controls.py', 'tests/lisa_indexed/native_calls.py',
+         'tests/lisa_indexed/native_controls.py', 'tests/lisa_indexed/caller.c',
+         'tests/lisa_left_clamp/native_binding.py', 'tests/table_init/contract.py',
+         'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py',
+         'tools/matching_core.py', 'tools/vendor_runtime.py', 'tools/lisa_command_tables.py'),
+        Path('build/lisa-indexed-16'), 181),
     'lisa-primitive-1-v1': Contract(
         0x4b5e0, '_Lisa_EmitPolygon4B5E0', 'tests/lisa_primitives/run_1.py',
         ('tests/lisa_primitives/run_common.py', 'tests/lisa_primitives/oracle.py',

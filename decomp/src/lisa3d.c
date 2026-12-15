@@ -10948,367 +10948,208 @@ typedef char LIFrame_return_address[(offsetof(LisaIndexedPolygonFrame,return_add
 typedef char LIFrameLocals[(LIP_LOCALS == 20) ? 1 : -1];
 
 /* @original Lisa_EmitPolygon4B770 (IGN_WIN.EXE @ 0x0044B770, original source unknown)
- * @fidelity EXACT
- * Native clip/winding/read/packet schedule after complete-owner C controls;
- * see docs/ghidra/windows_lisa_indexed_emitters_matching.md.
+ * @fidelity ADAPTED
+ * Complete C packet schedule with live polygon/cursor reloads.
+ * See docs/ports/lisa-indexed-triangles.md.
  */
-__declspec(naked)
 void Lisa_EmitPolygon4B770(void)
 {
-    __asm {
-        sub esp, LIP_LOCALS
-        push ebx
-        push esi
-        push edi
-        push ebp
-        mov ebp, dword ptr [g_lisaScenePolygon]
-        mov eax, dword ptr [ebp + 4]
-        lea ecx, [eax + eax*2]
-        mov eax, dword ptr [ebp + 8]
-        mov ebx, dword ptr [g_lisaSceneVertices]
-        mov dword ptr [esp + LIP_FIRST], ecx
-        lea ecx, [eax + eax*2]
-        mov eax, dword ptr [ebp + 0xc]
-        mov esi, dword ptr [esp + LIP_FIRST]
-        mov dword ptr [esp + LIP_SECOND], ecx
-        lea ecx, [eax + eax*2]
-        mov ebp, dword ptr [esp + LIP_SECOND]
-        mov edx, dword ptr [ebx + esi*4]
-        mov eax, dword ptr [ebx + ebp*4]
-        mov dword ptr [esp + LIP_X1], eax
-        cmp eax, edx
-        jg short indexed_x_max_pair
-        mov eax, edx
-indexed_x_max_pair:
-        mov edi, dword ptr [ebx + ecx*4]
-        cmp eax, edi
-        jg short indexed_x_max
-        mov eax, edi
-indexed_x_max:
-        mov esi, dword ptr [g_lisaRasterClipLeftFixed]
-        cmp eax, esi
-        jl indexed_bounds_reject
-        mov eax, dword ptr [esp + LIP_X1]
-        cmp eax, edx
-        jl short indexed_x_min_pair
-        mov eax, edx
-indexed_x_min_pair:
-        mov ebp, dword ptr [ebx + ecx*4]
-        mov esi, ebp
-        cmp eax, ebp
-        jge short indexed_x_min
-        mov esi, eax
-indexed_x_min:
-        mov eax, dword ptr [g_lisaRasterClipRightBound]
-        cmp eax, esi
-        jl indexed_bounds_reject
-        mov ebp, dword ptr [esp + LIP_SECOND]
-        mov esi, dword ptr [esp + LIP_FIRST]
-        mov eax, dword ptr [ebx + ebp*4 + 4]
-        mov dword ptr [esp + LIP_Y1], eax
-        mov eax, dword ptr [ebx + esi*4 + 4]
-        mov esi, dword ptr [esp + LIP_Y1]
-        cmp esi, eax
-        jg short indexed_y_max_pair
-        mov esi, eax
-indexed_y_max_pair:
-        mov edi, dword ptr [ebx + ecx*4 + 4]
-        cmp esi, edi
-        jg short indexed_y_max
-        mov esi, edi
-indexed_y_max:
-        mov edi, dword ptr [g_lisaRasterClipTopBound]
-        cmp esi, edi
-        jl indexed_bounds_reject
-        mov esi, dword ptr [esp + LIP_Y1]
-        cmp esi, eax
-        jl short indexed_y_min_pair
-        mov esi, eax
-indexed_y_min_pair:
-        mov ebp, dword ptr [ebx + ecx*4 + 4]
-        mov edi, ebp
-        cmp esi, ebp
-        jge short indexed_y_min
-        mov edi, esi
-indexed_y_min:
-        mov esi, dword ptr [g_lisaRasterClipBottomBound]
-        cmp esi, edi
-        jl indexed_bounds_reject
-        mov edi, dword ptr [ebx + ecx*4 + 4]
-        mov ebp, dword ptr [esp + LIP_Y1]
-        sub edi, ebp
-        mov esi, edx
-        sub esi, dword ptr [esp + LIP_X1]
-        mov ebp, dword ptr [ebx + ecx*4]
-        imul edi, esi
-        mov esi, dword ptr [esp + LIP_Y1]
-        mov dword ptr [esp + LIP_DELTA], ebp
-        sub esi, eax
-        mov ebp, dword ptr [esp + LIP_X1]
-        sub dword ptr [esp + LIP_DELTA], ebp
-        mov ebp, dword ptr [g_lisaSceneOrientationMask]
-        imul esi, dword ptr [esp + LIP_DELTA]
-        add edi, esi
-        mov esi, dword ptr [ebx + ecx*4 + 8]
-        xor edi, ebp
-        mov ebp, dword ptr [esp + LIP_SECOND]
-        add esi, dword ptr [ebx + ebp*4 + 8]
-        mov ebp, dword ptr [esp + LIP_FIRST]
-        add esi, dword ptr [ebx + ebp*4 + 8]
-        cmp esi, 0x258
-        jle indexed_consume
-        test edi, edi
-        jle indexed_consume
-        mov ebp, dword ptr [g_lisaSceneCommandCursor]
-        mov edi, dword ptr [ebp]
-        mov ebp, dword ptr [g_lisaScenePolygon]
-        mov ebp, dword ptr [ebp]
-        mov dword ptr [edi + 4], edx
-        and ebp, 0xffff
-        mov edx, dword ptr [esp + LIP_Y1]
-        mov dword ptr [edi], ebp
-        mov dword ptr [edi + 8], eax
-        mov eax, dword ptr [esp + LIP_X1]
-        mov ebp, dword ptr [ebx + ecx*4]
-        mov dword ptr [edi + 0x10], eax
-        mov dword ptr [edi + 0x14], edx
-        mov eax, dword ptr [ebx + ecx*4 + 4]
-        mov dword ptr [edi + 0x1c], ebp
-        mov ecx, dword ptr [g_lisaScenePolygon]
-        mov dword ptr [edi + 0x20], eax
-        mov dword ptr [edi + 0x2c], 0
-        mov edx, dword ptr [ecx + 0x10]
-        mov eax, dword ptr [g_lisaSceneActiveObject]
-        cmp word ptr [eax + 0x1e], 0x64
-        mov dword ptr [edi + 0x28], edx
-        jl short indexed_unbiased_depth
-        sar esi, 4
-        sub esi, 0x5c
-        jns short indexed_publish
-        xor esi, esi
-        jmp short indexed_publish
-indexed_unbiased_depth:
-        sar esi, 4
-indexed_publish:
-        mov ebp, dword ptr [g_lisaSceneCommandCursor]
-        add edi, LIP_PACKET
-        cmp esi, 0x1770
-        nop
-        mov dword ptr [ebp + 8], edi
-        lea edx, [ebp + 8]
-        jl short indexed_upper_clamp
-        mov esi, 0x176f
-indexed_upper_clamp:
-        mov eax, dword ptr [g_lisaDepthBuckets]
-        mov ebp, dword ptr [g_lisaSceneCommandCursor]
-        mov dword ptr [g_lisaSceneCommandCursor], edx
-        mov ecx, dword ptr [eax + esi*4]
-        mov dword ptr [ebp + 4], ecx
-        mov dword ptr [eax + esi*4], ebp
-indexed_consume:
-        mov eax, dword ptr [g_lisaScenePolygon]
-        pop ebp
-        add eax, 0x14
-        pop edi
-        pop esi
-        mov dword ptr [g_lisaScenePolygon], eax
-        pop ebx
-        add esp, LIP_LOCALS
-        ret
-indexed_bounds_reject:
-        mov eax, dword ptr [g_lisaScenePolygon]
-        pop ebp
-        add eax, 0x14
-        pop edi
-        pop esi
-        mov dword ptr [g_lisaScenePolygon], eax
-        pop ebx
-        add esp, LIP_LOCALS
-        ret
-    }
+    volatile uint32_t * volatile polygon;
+    volatile uint32_t * volatile vertices;
+    volatile uint32_t * volatile first;
+    volatile uint32_t * volatile second;
+    volatile uint32_t * volatile third;
+    volatile uint32_t * volatile cursor;
+    volatile uint32_t * volatile buckets;
+    volatile uint32_t * volatile bucket;
+    volatile uint32_t first_index, second_index, third_index;
+    volatile uint32_t depth, winding, mask, opcode, payload, object, next_cursor, previous;
+    volatile int32_t first_x, second_x, third_x, first_y, second_y, third_y;
+    volatile int32_t minimum, maximum, bound, material;
+    volatile LisaIndexedTrianglePacket * volatile packet;
+    polygon = (volatile uint32_t *)g_lisaScenePolygon;
+    first_index = polygon[1];
+    second_index = polygon[2];
+    vertices = (volatile uint32_t *)g_lisaSceneVertices;
+    third_index = polygon[3];
+    first = (volatile uint32_t *)(uintptr_t)((uint32_t)(uintptr_t)vertices + first_index*12u);
+    second = (volatile uint32_t *)(uintptr_t)((uint32_t)(uintptr_t)vertices + second_index*12u);
+    third = (volatile uint32_t *)(uintptr_t)((uint32_t)(uintptr_t)vertices + third_index*12u);
+    first_x = (int32_t)first[0];
+    second_x = (int32_t)second[0];
+    maximum = second_x > first_x ? second_x : first_x;
+    third_x = (int32_t)third[0];
+    if (third_x >= maximum) maximum = third_x;
+    bound = g_lisaRasterClipLeftFixed;
+    if (maximum < bound) goto consume_polygon;
+    minimum = second_x < first_x ? second_x : first_x;
+    third_x = (int32_t)third[0];
+    if (third_x <= minimum) minimum = third_x;
+    bound = g_lisaRasterClipRightBound;
+    if (bound < minimum) goto consume_polygon;
+    second_y = (int32_t)second[1];
+    first_y = (int32_t)first[1];
+    maximum = second_y > first_y ? second_y : first_y;
+    third_y = (int32_t)third[1];
+    if (third_y >= maximum) maximum = third_y;
+    bound = g_lisaRasterClipTopBound;
+    if (maximum < bound) goto consume_polygon;
+    minimum = second_y < first_y ? second_y : first_y;
+    third_y = (int32_t)third[1];
+    if (third_y <= minimum) minimum = third_y;
+    bound = g_lisaRasterClipBottomBound;
+    if (bound < minimum) goto consume_polygon;
+    third_y = (int32_t)third[1];
+    third_x = (int32_t)third[0];
+    winding = ((uint32_t)third_y - (uint32_t)second_y) *
+              ((uint32_t)first_x - (uint32_t)second_x) +
+              ((uint32_t)second_y - (uint32_t)first_y) *
+              ((uint32_t)third_x - (uint32_t)second_x);
+    mask = (uint32_t)g_lisaSceneOrientationMask;
+    depth = third[2];
+    winding ^= mask;
+    depth += second[2];
+    depth += first[2];
+    if ((int32_t)depth <= 600 || (int32_t)winding <= 0) goto consume_polygon;
+    cursor = g_lisaSceneCommandCursor;
+    packet = (volatile LisaIndexedTrianglePacket *)(uintptr_t)cursor[0];
+    polygon = (volatile uint32_t *)g_lisaScenePolygon;
+    opcode = polygon[0];
+    packet->x0 = first_x;
+    opcode &= 0xffffu;
+    packet->opcode = opcode;
+    packet->y0 = first_y;
+    third_x = (int32_t)third[0];
+    packet->x1 = second_x;
+    packet->y1 = second_y;
+    third_y = (int32_t)third[1];
+    packet->x2 = third_x;
+    polygon = (volatile uint32_t *)g_lisaScenePolygon;
+    packet->y2 = third_y;
+    packet->zero = 0u;
+    payload = polygon[4];
+    object = (uint32_t)(uintptr_t)g_lisaSceneActiveObject;
+    
+    material = *(volatile int16_t *)(uintptr_t)(object + 30u);
+    packet->payload = payload;
+    LISA_PRIMITIVE_DEPTH(depth, material);
+    cursor = g_lisaSceneCommandCursor;
+    cursor[2] = (uint32_t)(uintptr_t)packet + 48u;
+    next_cursor = (uint32_t)(uintptr_t)cursor + 8u;
+    if ((int32_t)depth >= 6000) depth = 5999u;
+    buckets = (volatile uint32_t *)(void *)g_lisaDepthBuckets;
+    cursor = g_lisaSceneCommandCursor;
+    g_lisaSceneCommandCursor = (uint32_t *)(uintptr_t)next_cursor;
+    bucket = (volatile uint32_t *)(uintptr_t)((uint32_t)(uintptr_t)buckets + depth*4u);
+    previous = *bucket;
+    cursor[1] = previous;
+    *bucket = (uint32_t)(uintptr_t)cursor;
+consume_polygon:
+    polygon = (volatile uint32_t *)g_lisaScenePolygon;
+    g_lisaScenePolygon = (LisaScenePolygon *)(uintptr_t)((uint32_t)(uintptr_t)polygon + 20u);
 }
 
 /* @original Lisa_EmitPolygon4B980 (IGN_WIN.EXE @ 0x0044B980, original source unknown)
- * @fidelity EXACT
- * Native clip/winding/read/packet schedule after complete-owner C controls;
- * see docs/ghidra/windows_lisa_indexed_emitters_matching.md.
+ * @fidelity ADAPTED
+ * Complete C packet schedule with live polygon/cursor reloads.
+ * See docs/ports/lisa-indexed-triangles.md.
  */
-__declspec(naked)
 void Lisa_EmitPolygon4B980(void)
 {
-    __asm {
-        sub esp, LIP_LOCALS
-        push ebx
-        push esi
-        push edi
-        push ebp
-        mov ebp, dword ptr [g_lisaScenePolygon]
-        mov eax, dword ptr [ebp + 4]
-        lea ecx, [eax + eax*2]
-        mov eax, dword ptr [ebp + 8]
-        mov ebx, dword ptr [g_lisaSceneVertices]
-        mov dword ptr [esp + LIP_FIRST], ecx
-        lea ecx, [eax + eax*2]
-        mov eax, dword ptr [ebp + 0xc]
-        mov esi, dword ptr [esp + LIP_FIRST]
-        mov dword ptr [esp + LIP_SECOND], ecx
-        lea ecx, [eax + eax*2]
-        mov ebp, dword ptr [esp + LIP_SECOND]
-        mov edx, dword ptr [ebx + esi*4]
-        mov eax, dword ptr [ebx + ebp*4]
-        mov dword ptr [esp + LIP_X1], eax
-        cmp eax, edx
-        jg short zeroed_x_max_pair
-        mov eax, edx
-zeroed_x_max_pair:
-        mov edi, dword ptr [ebx + ecx*4]
-        cmp eax, edi
-        jg short zeroed_x_max
-        mov eax, edi
-zeroed_x_max:
-        mov esi, dword ptr [g_lisaRasterClipLeftFixed]
-        cmp eax, esi
-        jl zeroed_bounds_reject
-        mov eax, dword ptr [esp + LIP_X1]
-        cmp eax, edx
-        jl short zeroed_x_min_pair
-        mov eax, edx
-zeroed_x_min_pair:
-        mov ebp, dword ptr [ebx + ecx*4]
-        mov esi, ebp
-        cmp eax, ebp
-        jge short zeroed_x_min
-        mov esi, eax
-zeroed_x_min:
-        mov eax, dword ptr [g_lisaRasterClipRightBound]
-        cmp eax, esi
-        jl zeroed_bounds_reject
-        mov ebp, dword ptr [esp + LIP_SECOND]
-        mov esi, dword ptr [esp + LIP_FIRST]
-        mov eax, dword ptr [ebx + ebp*4 + 4]
-        mov dword ptr [esp + LIP_Y1], eax
-        mov eax, dword ptr [ebx + esi*4 + 4]
-        mov esi, dword ptr [esp + LIP_Y1]
-        cmp esi, eax
-        jg short zeroed_y_max_pair
-        mov esi, eax
-zeroed_y_max_pair:
-        mov edi, dword ptr [ebx + ecx*4 + 4]
-        cmp esi, edi
-        jg short zeroed_y_max
-        mov esi, edi
-zeroed_y_max:
-        mov edi, dword ptr [g_lisaRasterClipTopBound]
-        cmp esi, edi
-        jl zeroed_bounds_reject
-        mov esi, dword ptr [esp + LIP_Y1]
-        cmp esi, eax
-        jl short zeroed_y_min_pair
-        mov esi, eax
-zeroed_y_min_pair:
-        mov ebp, dword ptr [ebx + ecx*4 + 4]
-        mov edi, ebp
-        cmp esi, ebp
-        jge short zeroed_y_min
-        mov edi, esi
-zeroed_y_min:
-        mov esi, dword ptr [g_lisaRasterClipBottomBound]
-        cmp esi, edi
-        jl zeroed_bounds_reject
-        mov edi, dword ptr [ebx + ecx*4 + 4]
-        mov ebp, dword ptr [esp + LIP_Y1]
-        sub edi, ebp
-        mov esi, edx
-        sub esi, dword ptr [esp + LIP_X1]
-        mov ebp, dword ptr [ebx + ecx*4]
-        imul edi, esi
-        mov esi, dword ptr [esp + LIP_Y1]
-        mov dword ptr [esp + LIP_DELTA], ebp
-        sub esi, eax
-        mov ebp, dword ptr [esp + LIP_X1]
-        sub dword ptr [esp + LIP_DELTA], ebp
-        mov ebp, dword ptr [g_lisaSceneOrientationMask]
-        imul esi, dword ptr [esp + LIP_DELTA]
-        add edi, esi
-        mov esi, dword ptr [ebx + ecx*4 + 8]
-        xor edi, ebp
-        mov ebp, dword ptr [esp + LIP_SECOND]
-        add esi, dword ptr [ebx + ebp*4 + 8]
-        mov ebp, dword ptr [esp + LIP_FIRST]
-        add esi, dword ptr [ebx + ebp*4 + 8]
-        cmp esi, 0x258
-        jle zeroed_consume
-        test edi, edi
-        jle zeroed_consume
-        mov ebp, dword ptr [g_lisaSceneCommandCursor]
-        mov edi, dword ptr [ebp]
-        mov ebp, dword ptr [g_lisaScenePolygon]
-        mov ebp, dword ptr [ebp]
-        mov dword ptr [edi + 4], edx
-        and ebp, 0xffff
-        mov edx, dword ptr [esp + LIP_Y1]
-        mov dword ptr [edi], ebp
-        mov dword ptr [edi + 8], eax
-        mov eax, dword ptr [esp + LIP_X1]
-        mov ebp, dword ptr [ebx + ecx*4]
-        mov dword ptr [edi + 0x14], eax
-        mov dword ptr [edi + 0x18], edx
-        mov eax, dword ptr [ebx + ecx*4 + 4]
-        mov dword ptr [edi + 0x24], ebp
-        mov ecx, dword ptr [g_lisaScenePolygon]
-        mov dword ptr [edi + 0x28], eax
-        mov dword ptr [edi + 0x10], 0
-        mov edx, dword ptr [ecx + 0x10]
-        mov eax, dword ptr [g_lisaSceneActiveObject]
-        mov dword ptr [edi + 0x20], 0
-        mov dword ptr [edi + 0x30], 0
-        cmp word ptr [eax + 0x1e], 0x64
-        mov dword ptr [edi + 0x34], edx
-        jl short zeroed_unbiased_depth
-        sar esi, 4
-        sub esi, 0x5c
-        jns short zeroed_publish
-        xor esi, esi
-        jmp short zeroed_publish
-zeroed_unbiased_depth:
-        sar esi, 4
-zeroed_publish:
-        mov ebp, dword ptr [g_lisaSceneCommandCursor]
-        add edi, LZP_PACKET
-        cmp esi, 0x1770
-        nop
-        mov dword ptr [ebp + 8], edi
-        lea edx, [ebp + 8]
-        jl short zeroed_upper_clamp
-        mov esi, 0x176f
-zeroed_upper_clamp:
-        mov eax, dword ptr [g_lisaDepthBuckets]
-        mov ebp, dword ptr [g_lisaSceneCommandCursor]
-        mov dword ptr [g_lisaSceneCommandCursor], edx
-        mov ecx, dword ptr [eax + esi*4]
-        mov dword ptr [ebp + 4], ecx
-        mov dword ptr [eax + esi*4], ebp
-zeroed_consume:
-        mov eax, dword ptr [g_lisaScenePolygon]
-        pop ebp
-        add eax, 0x14
-        pop edi
-        pop esi
-        mov dword ptr [g_lisaScenePolygon], eax
-        pop ebx
-        add esp, LIP_LOCALS
-        ret
-zeroed_bounds_reject:
-        mov eax, dword ptr [g_lisaScenePolygon]
-        pop ebp
-        add eax, 0x14
-        pop edi
-        pop esi
-        mov dword ptr [g_lisaScenePolygon], eax
-        pop ebx
-        add esp, LIP_LOCALS
-        ret
-    }
+    volatile uint32_t * volatile polygon;
+    volatile uint32_t * volatile vertices;
+    volatile uint32_t * volatile first;
+    volatile uint32_t * volatile second;
+    volatile uint32_t * volatile third;
+    volatile uint32_t * volatile cursor;
+    volatile uint32_t * volatile buckets;
+    volatile uint32_t * volatile bucket;
+    volatile uint32_t first_index, second_index, third_index;
+    volatile uint32_t depth, winding, mask, opcode, payload, object, next_cursor, previous;
+    volatile int32_t first_x, second_x, third_x, first_y, second_y, third_y;
+    volatile int32_t minimum, maximum, bound, material;
+    volatile LisaZeroedTrianglePacket * volatile packet;
+    polygon = (volatile uint32_t *)g_lisaScenePolygon;
+    first_index = polygon[1];
+    second_index = polygon[2];
+    vertices = (volatile uint32_t *)g_lisaSceneVertices;
+    third_index = polygon[3];
+    first = (volatile uint32_t *)(uintptr_t)((uint32_t)(uintptr_t)vertices + first_index*12u);
+    second = (volatile uint32_t *)(uintptr_t)((uint32_t)(uintptr_t)vertices + second_index*12u);
+    third = (volatile uint32_t *)(uintptr_t)((uint32_t)(uintptr_t)vertices + third_index*12u);
+    first_x = (int32_t)first[0];
+    second_x = (int32_t)second[0];
+    maximum = second_x > first_x ? second_x : first_x;
+    third_x = (int32_t)third[0];
+    if (third_x >= maximum) maximum = third_x;
+    bound = g_lisaRasterClipLeftFixed;
+    if (maximum < bound) goto consume_polygon;
+    minimum = second_x < first_x ? second_x : first_x;
+    third_x = (int32_t)third[0];
+    if (third_x <= minimum) minimum = third_x;
+    bound = g_lisaRasterClipRightBound;
+    if (bound < minimum) goto consume_polygon;
+    second_y = (int32_t)second[1];
+    first_y = (int32_t)first[1];
+    maximum = second_y > first_y ? second_y : first_y;
+    third_y = (int32_t)third[1];
+    if (third_y >= maximum) maximum = third_y;
+    bound = g_lisaRasterClipTopBound;
+    if (maximum < bound) goto consume_polygon;
+    minimum = second_y < first_y ? second_y : first_y;
+    third_y = (int32_t)third[1];
+    if (third_y <= minimum) minimum = third_y;
+    bound = g_lisaRasterClipBottomBound;
+    if (bound < minimum) goto consume_polygon;
+    third_y = (int32_t)third[1];
+    third_x = (int32_t)third[0];
+    winding = ((uint32_t)third_y - (uint32_t)second_y) *
+              ((uint32_t)first_x - (uint32_t)second_x) +
+              ((uint32_t)second_y - (uint32_t)first_y) *
+              ((uint32_t)third_x - (uint32_t)second_x);
+    mask = (uint32_t)g_lisaSceneOrientationMask;
+    depth = third[2];
+    winding ^= mask;
+    depth += second[2];
+    depth += first[2];
+    if ((int32_t)depth <= 600 || (int32_t)winding <= 0) goto consume_polygon;
+    cursor = g_lisaSceneCommandCursor;
+    packet = (volatile LisaZeroedTrianglePacket *)(uintptr_t)cursor[0];
+    polygon = (volatile uint32_t *)g_lisaScenePolygon;
+    opcode = polygon[0];
+    packet->x0 = first_x;
+    opcode &= 0xffffu;
+    packet->opcode = opcode;
+    packet->y0 = first_y;
+    third_x = (int32_t)third[0];
+    packet->x1 = second_x;
+    packet->y1 = second_y;
+    third_y = (int32_t)third[1];
+    packet->x2 = third_x;
+    polygon = (volatile uint32_t *)g_lisaScenePolygon;
+    packet->y2 = third_y;
+    packet->zero0 = 0u;
+    payload = polygon[4];
+    object = (uint32_t)(uintptr_t)g_lisaSceneActiveObject;
+    packet->zero1 = 0u;
+    packet->zero2 = 0u;
+    material = *(volatile int16_t *)(uintptr_t)(object + 30u);
+    packet->payload = payload;
+    LISA_PRIMITIVE_DEPTH(depth, material);
+    cursor = g_lisaSceneCommandCursor;
+    cursor[2] = (uint32_t)(uintptr_t)packet + 56u;
+    next_cursor = (uint32_t)(uintptr_t)cursor + 8u;
+    if ((int32_t)depth >= 6000) depth = 5999u;
+    buckets = (volatile uint32_t *)(void *)g_lisaDepthBuckets;
+    cursor = g_lisaSceneCommandCursor;
+    g_lisaSceneCommandCursor = (uint32_t *)(uintptr_t)next_cursor;
+    bucket = (volatile uint32_t *)(uintptr_t)((uint32_t)(uintptr_t)buckets + depth*4u);
+    previous = *bucket;
+    cursor[1] = previous;
+    *bucket = (uint32_t)(uintptr_t)cursor;
+consume_polygon:
+    polygon = (volatile uint32_t *)g_lisaScenePolygon;
+    g_lisaScenePolygon = (LisaScenePolygon *)(uintptr_t)((uint32_t)(uintptr_t)polygon + 20u);
 }
 
 extern uint8_t * volatile g_pLisaShadeTable63C5F4;

@@ -181,3 +181,35 @@ parent. It does not establish Championship progression, multiplayer, exhaustive
 tracks/assets, timing, pixel or audio fidelity, or validate later commits.
 The earlier missing-tool and guard-timeout attempts remain retained and are
 excluded from this passing pair.
+
+## Reviewed point/line integration
+
+At `3238a90`, serial authenticated-original and qualified-image controls each
+completed one Coop solo Championship on track 0: three laps, last-place
+results/quit, stable menu return and normal exit. Game, observer, driver,
+launcher and foreground supervisor statuses were zero. Midrace, finish, results
+and stable-menu images were inspected directly at native 320×200 resolution.
+Captured PCM was nonzero without a listening or audio fidelity verdict.
+[Private retained pair](../build/race-drive-v7/3238a90-championship-pair.json) and
+[review and exclusions](../build/race-drive-v7/3238a90-championship-review.json).
+
+Sampled root/current modes stayed 320×200 from grid through stable menu, across
+256 original and 250 qualified interval samples. A separate read-only native
+observer recorded Wine outer/client rectangles `(0,0,320,200)` in all 254
+original and 249 qualified racing samples. Each identified the game window as
+Wine foreground and not iconic. These observations do not establish host
+Wayland activation or DirectDraw surface internals. The earlier intermittent
+1024×768 presentation difference did not recur; its cause remains open.
+
+An earlier original v7 attempt returned normally in the game, observer and
+driver, but its enclosing command ended with 143 before recording a launcher
+status. It is retained and excluded from this passing pair. The passing controls
+used the documented default game runtime and isolated foreground supervision;
+neither is established as the cause or fix of that earlier outcome. On
+recurrence, capture the signal sender and launcher teardown phase alongside the
+window/mode/state observations. No evidence was discarded.
+
+This checks integration after the five point/line producer ports. It does not
+establish Championship progression, multiplayer, exhaustive tracks/assets,
+timing, pixel/audio fidelity or later commits. Live counts remain available
+through `python tools/port_status.py`.

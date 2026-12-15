@@ -2,6 +2,8 @@
 
 ## Verified Windows renderer behavior
 
+The indexed triangle producers reject wholly outside geometry, XOR wrapped winding with the entire mask word, preserve untouched packet words and reload live polygon/cursor state during publication. Original/C fault and alias checks and native scene controls verify packet construction, without claiming raster output. [Indexed packet layouts, read order and limits](../ports/lisa-indexed-triangles.md)
+
 The five Windows point/line producers preserve packet layouts, variable polygon advances and the original indirect scene dispatch. Their biased depth branch clamps negative values; their unbiased branch can address below the bucket array after overflow. Native caller controls verify packet bytes and complete bucket chains; raster pixels remain outside that coverage. [Packet schedules, evidenced negative indices and limits](../ports/lisa-point-line-producers.md)
 
 The Windows renderer groups draw commands by depth. `Lisa_EmitTexturedPolygonBatch` (RVA `0x4BB90`) emits packet words for visible polygons and links the packets into depth buckets. In the native caller test, two visible polygons separated by a culled one produce two packets. The bucket links put the later packet first. [Textured batch observations and fixtures](../lisa_batch_port.md)

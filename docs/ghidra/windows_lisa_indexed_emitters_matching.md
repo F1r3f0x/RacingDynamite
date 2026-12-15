@@ -1,5 +1,11 @@
 # Native indexed triangle emitters and entry spacing
 
+The current implementations are complete C with reviewed
+[behavioral and native-caller contracts](../ports/lisa-indexed-triangles.md).
+The sections below retain historical imported assembly/matching evidence; their
+private frame and instruction-layout constraints are not current C acceptance
+criteria. Current packet layout and observable-order checks remain mandatory.
+
 `decomp/src/lisa3d.c` owns the complete emitters at RVAs0x4B770 and0x4B980.
 The native extents are513 and527 bytes, with original SHA-256 values
 `7f2a02cd171d5238b049fc23d64fe1a0f5da0407471169a88e24c5d6962bdf99`
