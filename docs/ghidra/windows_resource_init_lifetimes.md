@@ -1,5 +1,7 @@
 # Resource startup: C scalar lifetimes and native frame
 
+This page records the earlier byte-matching trial. A later differential changed the C lifetime of the repeated height after observing stale sprite coordinates and a different fault prefix. [Reviewed Windows behavior](windows_platform_init_resources.md#reviewed-c-behavior)
+
 Baseline3e59cd6b has803 source functions,730 relocation-aware matches,73
 differences and zero comparison blockers. Matched forms are315 C/C++ without
 assembly,24 hybrid and391 assembly bodies. The owner remains the complete

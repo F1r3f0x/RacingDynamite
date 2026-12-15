@@ -16,10 +16,10 @@
 `Game_InitResources` is the primary Windows game startup and resource allocation routine. It is called by `Game_InitGame` (`0x00417270`) during startup.
 
 It performs the following sequence:
-1. Aligns the 64KB color lookup buffer `g_gameColorLookupBuffer` (`0x00619330`) to a 64KB boundary and initializes a 256x256 lookup/blend matrix where row `r` has bytes equal to `r`.
+1. Uses a 64 KiB-aligned span within the 128 KiB color lookup backing `g_gameColorLookupBuffer` (`0x00619330`) to a 64KB boundary and initializes a 256x256 lookup/blend matrix where row `r` has bytes equal to `r`.
 2. Creates the main memory pool via `Mem_CreatePool(0)` (`0x0045AD80`) and stores the pool ID in `g_gameMainPoolId` (`0x005530E8`).
-3. Rebuilds the native DirectDraw graphics surface to 640x480x8 via `Gfx_Rebuild()` (`0x00456BE0`). If unsuccessful, formats an error in `g_gameErrorMessage` via `sprintf(g_gameErrorMessage, "Cannot set graphics mode.\n")` and terminates with `exit(0)`.
-4. Rebuilds the surface to 320x200x8 via `Gfx_Rebuild()`. If unsuccessful, formats an error in `g_gameErrorMessage` and terminates with `exit(0)`.
+3. Rebuilds the native DirectDraw graphics surface to 640x480x8 via `Gfx_Rebuild()` (`0x00456BE0`). If unsuccessful, formats an error in `g_gameErrorMessage` via `sprintf(g_gameErrorMessage, "Cannot set graphics mode.\n")` sets `g_gameGraphicsInitErrorFlag`, and terminates with `exit(0)`.
+4. Rebuilds the surface to 320x200x8 via `Gfx_Rebuild()`. If unsuccessful, formats an error in `g_gameErrorMessage` sets `g_gameGraphicsInitErrorFlag`, and terminates with `exit(0)`.
 5. Clears the 768-byte palette buffer at `0x00553470` to zero, installs it via `Gfx_SetPaletteNative` (`0x00456C40`), and configures the default dispatch via `Gfx_ConfigureDispatch(g_gameSurfaceBuffer563DB0, 320, 320, 200, 8)` (`0x00456CC0`).
 6. Initializes the logging system via `Log_Init()` (`0x0045B550`), sets `g_logEchoToStdout = 0`, `g_logWriteToFile = 1`, and logs the banner `Log_Printf("Ignition version %.2f initiated\n", g_gameVersionNumber)` (`0x0045B5C0`).
 7. Loads system graphics and fonts via `Game_InitFonts()` (`0x00418130`).
@@ -28,7 +28,7 @@ It performs the following sequence:
 10. Initializes the view gradient table via `Game_InitViewGradientTable()` (`0x004200E0`).
 11. Applies the user display resolution mode via `Game_SetDisplayResolution()` (`0x00418500`).
 12. Clears 10 dwords (40 bytes) at `0x0054F920` to 0.
-13. Initializes audio subsystems: `Audio_InitSound()` (`0x004596A0`), `Audio_OpenCD()` (`0x00458040`), `Audio_SetCDAudioEnabled(0xFF)` (`0x00457CF0`).
+13. Calls [`Joystick_InitDevices()`](windows_joystick.md) (`0x004596A0`), then `Audio_OpenCD()` (`0x00458040`) and `Audio_SetCDAudioEnabled(0xFF)` (`0x00457CF0`).
 14. Installs the system palette via `Gfx_SetPaletteNative(g_pSysCol + 8)` (`0x00456C40`).
 15. Returns `1` (`SUCCESS`).
 
@@ -129,3 +129,11 @@ picture-pointer snapshot. The complete production owner emits the original
 655-byte extent and native frame naturally, reducing differing bytes from545
 to89 with the strict comparator. The function remains different; no source-form
 or function-match gain is claimed.
+
+## Reviewed C behavior
+
+The color lookup loop rereads its destination pointer for each byte and publishes the current pointer to the sprite renderer before creating the memory pool. Startup tries 640×480×8 and then 320×200×8, both with one backbuffer. A zero result from either rebuild formats the graphics error, sets the flag and exits with status zero. The initializer publishes the pool ID and sprite handles even when the calls return the tested failure sentinels.
+
+Each corner sprite uses its first table snapshot for width and height. The original rereads height through that snapshot before it fetches the second pointer, which supplies Y and X. When the test changes the pointer at the second height read, the original and qualified C use the new position with the old dimensions. With an inaccessible new position table, both fault on its Y word before calling the first sprite allocator. The previous C called the allocator using the stale position. The cursor uses its own picture snapshot at offset `0xC1E7`.
+
+The [differential contract](../../tests/startup_resources/init_resources_contract.py) compares 22 executions of the authentic `Game_InitGame` caller, covering both incoming direction flag states, ordered global accesses, callback arguments, fault prefixes and ABI state on return. It models the callees and compares the six initialized descriptor fields. The [native fixture](../../tests/startup_resources/init_resources_caller.c) follows the linked caller through a real pool allocation and CRT exit with a controlled failure on the second graphics rebuild. Changing the first width from 640 to 639 fails both checks. Live asset loading, joystick and CD behavior, and real driver faults are outside this contract. [Reviewed verdict and evidence digests](../../tracking/behavior/0x17ea0.json)

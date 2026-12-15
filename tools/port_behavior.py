@@ -30,6 +30,11 @@ class Contract:
 
 # A review selects a known contract. Only the registry supplies executable paths.
 CONTRACTS = {
+    'game-init-resources-v1': Contract(
+        0x17EA0, '_Game_InitResources', 'tests/startup_resources/run_init_resources.py',
+        ('tests/startup_resources/init_resources_contract.py', 'tests/startup_resources/init_resources_caller.c',
+         'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/game-init-resources-contract'), 47),
     'named-init-v1': Contract(
         0x60B50, '_Gfx_InitNamedPrimitiveDefault', 'tests/named_init/run.py',
         ('tests/named_init/contract.py', 'tests/named_init/caller.c',

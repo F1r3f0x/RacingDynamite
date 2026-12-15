@@ -34,6 +34,7 @@ This guide covers the engine and asset formats of *Ignition* (1997). The port ta
 | [Scene viewports](ghidra/windows_race_graphics_scene.md#4-reviewed-windows-behavior) and [camera projection](ghidra/windows_lisa_camera_viewport.md#reviewed-windows-behavior) | Split-screen rectangles, scale truncation and the two rasterizer calls. |
 | [Track palette restoration](ghidra/windows_race_restore_palette.md#reviewed-windows-behavior) and [fading](ghidra/windows_race_fade_palette.md#reviewed-windows-behavior) | Pointer publication, forward copies, live masks and rain tint in three resolutions. |
 | [Renderer cleanup](ghidra/windows_lisa_engine_cleanup_matching.md#reviewed-windows-behavior) | Live allocation list, signed count and renderer resets during menu shutdown. |
+| [Windows resource startup](ghidra/windows_platform_init_resources.md#reviewed-c-behavior) | Lookup publication, the two graphics rebuilds, sprite table read order and the graphics error exit. |
 | [Final game cleanup](ghidra/windows_game_cleanup_resources.md#reviewed-windows-behavior) | Handle releases, frame statistics and pool destruction. |
 | [Race standings](ghidra/windows_race_recalculate_standings.md#reviewed-results-order) | Stable progress scores, whole-field finish-time sorting and final rank overrides. |
 | [HUD layout selection, RVA `0x1F3A0`](ghidra/windows_race_hud_layout.md#reviewed-c-behavior) | Resolution and split settings, selector table and publication order. |

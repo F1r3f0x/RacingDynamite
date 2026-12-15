@@ -772,7 +772,6 @@ extern volatile uint32_t g_gameStateArray54F920[10]; /* VA 0x0054F920, shared PE
 
 /*
  * @original Game_InitResources (IGN_WIN.EXE @ 0x00417EA0, platform.c)
- * @fidelity EXACT
  */
 int32_t Game_InitResources(void) {
     int32_t row;
@@ -830,7 +829,8 @@ int32_t Game_InitResources(void) {
         const volatile int32_t *position;
         uint8_t * volatile *picture = &g_pSysGfxPic;
         uint32_t offset;
-        int32_t height;
+        /* Sequence the repeated height read before the position table snapshot. */
+        volatile int32_t height;
         int32_t x;
         uint8_t *pixels;
 
@@ -840,7 +840,7 @@ int32_t Game_InitResources(void) {
         desc.stride = 256;
         desc.field_18 = 0;
         desc.field_1c = 0;
-        height = *dimensions; /* Native code rereads height before the next pointer snapshot. */
+        height = *dimensions;
         position = g_pSysGfxSpriteTable;
         offset = (uint32_t)height * i;
         offset += (uint32_t)position[1];
