@@ -119,3 +119,5 @@ required. Expected totals are684 relocation-aware matches,400 differences and
 zero blockers,158465 matched bytes. Complete triangles, original absolute image
 layout, native game acceptance, two clean identical builds and exact executable
 equality remain unfinished.
+
+The [reviewed C initializer](../ports/renderer-edge-steps.md) uses a cdecl packet parameter at all six callers and retains quotient publication before later faults.

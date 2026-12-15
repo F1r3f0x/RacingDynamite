@@ -63,6 +63,8 @@ This guide covers the engine and asset formats of *Ignition* (1997). The port ta
 | [Windows resource lightmap baking](ports/resource-lightmap-bake.md) | Lighting grid precision, texture creation and resource replacement. |
 | [Windows legacy named records](ports/legacy-named.md) | First-live selection, real cloning and the removal root clear. |
 | [Windows primitive name lists](ports/primitive-name-list.md) | Prefix selection, temporary separators and ID list publication. |
+| [Windows triangle edge increments](ports/renderer-edge-steps.md) | Height thresholds, partial quotient publication and initial row state. |
+| [Windows triangle texture gradients](ports/renderer-texture-gradients.md) | Paired-word divisions, correction tables and partial faults. |
 | [Windows texture spans](ports/renderer-texture-spans.md) | Both span workspaces, pixel publication and the internal cdecl boundary. |
 | [Windows triangle edge slopes](ports/renderer-edge-slopes.md) | Signed fixed-point slopes and the hardware divide exception. |
 | [Windows resource rotation and triangle submission](ports/resource-triangle-queue.md) | Combined rotation, culling, queue links and UV publication. |

@@ -33,6 +33,6 @@ address arithmetic. Each contract has a function-scoped failing mutation.
 
 Private register values and flags inside the retired register interface,
 arbitrary private stack aliases and completed triangle rendering remain
-outside this review. The six remaining triangle parents continue to use the
+outside this review. The four remaining triangle parents continue to use the
 original public adapters. Full-game fidelity depends on the larger renderer
 and game paths.

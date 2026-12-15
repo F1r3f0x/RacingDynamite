@@ -59,3 +59,5 @@ separate. Original NX behavior, original toolchain, concurrency and complete
 startup/menu/render/input/audio/races remain unresolved. Next integrate real
 triangle parents, viewport setters and directly migrated workspace ownership,
 then validate native triangle frames and sprite consumers. Goal remains active.
+
+The [reviewed complete C gradient setup](../ports/renderer-texture-gradients.md) compares paired-word division, ordered publications and partial divide faults. Its native rasterizer fixture checks the gradient words and a drawn triangle.

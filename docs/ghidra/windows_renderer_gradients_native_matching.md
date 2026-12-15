@@ -85,3 +85,5 @@ execution, original absolute layout, native game acceptance, two clean identical
 builds and exact executable equality remain unfinished.
 
 Measured sibling effect: Gfx_PrepareTransformedSprite RVA68C70 emits1453 to1496 bytes. All six changed old tuples are renderer-owned; all118 other owners and1088 of1094 prior physical function/reference tuples must stay unchanged. One new State bridge brings the physical total to1095.
+
+The [reviewed complete C gradient setup](../ports/renderer-texture-gradients.md) compares paired-word division, ordered publications and partial divide faults. Its native rasterizer fixture checks the gradient words and a drawn triangle.

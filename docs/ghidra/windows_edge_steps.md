@@ -73,3 +73,5 @@ Existing emitter bodies and setup core are renewed for layout/source context;
 no new native initializer result is claimed. Continue real clipped-edge wrappers,
 splitter and gradient/triangle/sprite integration. Original toolchain and playable
 Windows startup/menu/render/input/audio/race validation remain unresolved.
+
+The [reviewed C initializer](../ports/renderer-edge-steps.md) uses a cdecl packet parameter at all six callers and retains quotient publication before later faults.

@@ -1,0 +1,44 @@
+{
+  "rva": 2419328,
+  "symbol": "Gfx_ComputeTriangleGradients",
+  "owner": "decomp/src/renderer.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "raster-texture-gradients-v1",
+  "scope": "Compare triangle input reads, wrapped interpolation, gradient and correction publications, and partial division faults. Native original-pixel expectations cover both workspaces and horizontal clipping.",
+  "assumptions": [
+    "Windows x86 cdecl",
+    "All four original rasterizer callers consume the published shared state",
+    "The original EBX scratch result is replaced by cdecl nonvolatile preservation; native parent execution checks the adapted closure"
+  ],
+  "exclusions": [
+    "Private scratch registers and condition flags",
+    "Exception recovery and exhaustive triangle or pixel fidelity"
+  ],
+  "fixtures": {
+    "tests/raster_gradients/run.py": "5bde65b88a453ee31355c99f720d419b20121cb5e4c095862b396d3f935a093c",
+    "tests/raster_gradients/oracle.py": "f1a12e968c89c409c8e44266eb51bb3571de73f48bd11f55ed75f20ed437ddb8",
+    "tests/raster_gradients/caller.c": "982d0cf1f3d40034983b694bbae592a568302b44bce964a2c92eb2faf174b549",
+    "tests/raster_gradients/original_pixels.py": "62f799a72c610f15f9f0be9316c9b0ac536567d8ac8b96ac0bca02ec68fab332",
+    "tests/raster_gradients/expected_pixels.h": "ab25cd4c3bc87705f705b803ff27c8fdc92342c7adf1f26ad6b50d24ecfdafb5",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
+  },
+  "review": {
+    "commit": "5a6502cdb5ff17e41b026cd858cb96cbfb91f3a9",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-raster-gradients-and-steps/reviewed",
+    "result": "build/raster-texture-gradients-contract/f6c294998f6e4f82985d1a7c38ab5c3f/result.json",
+    "result_sha256": "3aabb2f3ab05b3c9cd850fe1708bceb3128c58fb5aecff1b806eb7fbcfd9f591",
+    "owner_sha256": "bc16377c7009404e3d475fb7fc76fe8c38c8c15db7eaefee6075c4b80c1eaa59",
+    "link_report_sha256": "a0c66e805cc910193411e41ebb4d2741b223b28392883cf42c16174511a62d58",
+    "cases_sha256": "be65d57c47a2dc8256c42a1b0b646d258def7c2be87774994ea13c20cc762bd1",
+    "cases": 307,
+    "mutation_detections": 161,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 133
+    }
+  }
+}

@@ -434,94 +434,48 @@ edge_clamp_done:
 }
 
 
-/* @original Gfx_InitializeTriangleEdgeSteps (IGN_WIN.EXE @ 0x0064F4D0, unknown original source)
- * @fidelity EXACT
- * Assembly exception: original register inputs, live outputs and IDIV/fault
- * state; formal C parameters are address-only. Native callers supply ESI
- * directly. See windows_renderer_edge_native_matching.md.
- */
-__declspec(naked)
+/* @original Gfx_InitializeTriangleEdgeSteps (IGN_WIN.EXE @ 0x0064F4D0, unknown original source) */
 void Gfx_InitializeTriangleEdgeSteps(const volatile GfxTriangleEdgePacket *edge)
 {
-    volatile unsigned int denominator;
-    volatile unsigned int delta;
-    unsigned int magnitude;
-    unsigned int numerator_high;
-    unsigned int numerator_low;
-    unsigned int quotient;
-    unsigned int fraction;
-    volatile unsigned int coordinate;
-    unsigned int step;
-    unsigned int adjustment;
-    __asm {
-        mov ecx, dword ptr [esi + 12]
-        sub ecx, dword ptr [esi + 4]
-        cmp ecx, 64
-        ja short edge_steps_divide
-        mov eax, dword ptr [esi + 8]
-        sub eax, dword ptr [esi]
-        cmp eax, 0
-        jg short edge_steps_abs_ready
-        neg eax
-edge_steps_abs_ready:
-        cmp eax, 65536
-        ja short edge_steps_small_height
-        mov ecx, 65
-        jmp short edge_steps_divide
-edge_steps_small_height:
-        cmp ecx, 3
-        ja short edge_steps_divide
-        mov ecx, 3
-edge_steps_divide:
-        mov eax, dword ptr [esi + 28]
-        sub eax, dword ptr [esi + 20]
-        mov edx, eax
-        sar edx, 31
-        shl eax, 16
-        idiv ecx
-        mov g_triangleEdgeSteps.texture_v_step, eax
-        mov eax, dword ptr [esi + 24]
-        sub eax, dword ptr [esi + 16]
-        mov edx, eax
-        sar edx, 31
-        shl eax, 16
-        idiv ecx
-        mov g_triangleEdgeSteps.texture_u_step, eax
-        mov eax, dword ptr [esi + 8]
-        sub eax, dword ptr [esi]
-        mov edx, eax
-        sar edx, 16
-        shl eax, 16
-        idiv ecx
-        mov g_triangleEdgeSteps.x_step, eax
-        mov eax, dword ptr [esi + 4]
-        and eax, 255
-        mov edx, 256
-        sub edx, eax
-        mov ecx, dword ptr [esi + 16]
-        shl ecx, 8
-        mov eax, edx
-        imul eax, g_triangleEdgeSteps.texture_u_step
-        sar eax, 8
-        add eax, ecx
-        mov g_triangleEdgeSteps.initial_texture_u, eax
-        mov ecx, dword ptr [esi + 20]
-        shl ecx, 8
-        mov eax, edx
-        imul eax, g_triangleEdgeSteps.texture_v_step
-        sar eax, 8
-        add eax, ecx
-        mov g_triangleEdgeSteps.initial_texture_v, eax
-        mov ecx, dword ptr [esi]
-        shl ecx, 8
-        mov eax, g_triangleEdgeSteps.x_step
-        sar eax, 8
-        imul edx, eax
-        add edx, ecx
-        mov g_triangleEdgeSteps.initial_x, edx
-        ret
+    uint32_t denominator=(uint32_t)edge->y1;
+    uint32_t delta, magnitude, quotient, initial, fraction;
+
+    denominator-=(uint32_t)edge->y0;
+    if (denominator<=64u) {
+        delta=(uint32_t)edge->x1;
+        delta-=(uint32_t)edge->x0;
+        magnitude=(int32_t)delta>0 ? delta : 0u-delta;
+        if (magnitude<=65536u)
+            denominator=65;
+        else if (denominator<=3u)
+            denominator=3;
     }
+    delta=edge->texture_v1;
+    delta-=edge->texture_v0;
+    GFX_EDGE_IDIV_WORDS(quotient, GFX_EDGE_SAR(delta,31), delta<<16, denominator);
+    g_triangleEdgeSteps.texture_v_step=quotient;
+    delta=edge->texture_u1;
+    delta-=edge->texture_u0;
+    GFX_EDGE_IDIV_WORDS(quotient, GFX_EDGE_SAR(delta,31), delta<<16, denominator);
+    g_triangleEdgeSteps.texture_u_step=quotient;
+    delta=(uint32_t)edge->x1;
+    delta-=(uint32_t)edge->x0;
+    GFX_EDGE_IDIV_WORDS(quotient, GFX_EDGE_SAR(delta,16), delta<<16, denominator);
+    g_triangleEdgeSteps.x_step=quotient;
+
+    fraction=256u-((uint32_t)edge->y0 & 255u);
+    initial=edge->texture_u0<<8;
+    delta=fraction*g_triangleEdgeSteps.texture_u_step;
+    g_triangleEdgeSteps.initial_texture_u=initial+GFX_EDGE_SAR(delta,8);
+    initial=edge->texture_v0<<8;
+    delta=fraction*g_triangleEdgeSteps.texture_v_step;
+    g_triangleEdgeSteps.initial_texture_v=initial+GFX_EDGE_SAR(delta,8);
+    initial=(uint32_t)edge->x0<<8;
+    delta=g_triangleEdgeSteps.x_step;
+    delta=GFX_EDGE_SAR(delta,8);
+    g_triangleEdgeSteps.initial_x=initial+fraction*delta;
 }
+
 
 /* @original Gfx_ClipAndSplitTriangleEdge (IGN_WIN.EXE @ 0x0064F270, unknown original source)
  * @fidelity EXACT
@@ -772,7 +726,9 @@ edge_clipped_corrected_accepted:
         test eax, eax
         jz short edge_clipped_corrected_first_done
         push esi
+        push esi
         call Gfx_InitializeTriangleEdgeSteps
+        add esp, 4
         mov ecx, dword ptr [ebx + 4]
         mov eax, g_triangleEdgeSteps.initial_texture_v
         mov edx, g_triangleEdgeSteps.initial_x
@@ -784,10 +740,9 @@ edge_clipped_corrected_accepted:
 edge_clipped_corrected_first_done:
         pop ebx
         cmp g_triangleEdgeSplit.active, 1
-        /* Original split-flag JNE:131 bytes from start to POP EBP.
-         * Keep the near instruction; full-kernel matching guards this layout. */
+        /* Keep the original exit target independent of the C call adapter's size. */
 edge_clipped_corrected_dispatch:
-        jne $+131
+        jne edge_clipped_corrected_done
         mov eax, dword ptr [esi + 8]
         mov dword ptr [esi], eax
         mov eax, dword ptr [esi + 12]
@@ -814,7 +769,9 @@ edge_clipped_corrected_dispatch:
         test eax, eax
         jz short edge_clipped_corrected_done
         add dword ptr [ebx + 4], eax
+        push esi
         call Gfx_InitializeTriangleEdgeSteps
+        add esp, 4
         mov ecx, g_triangleEdgeContinuation.corrected_count
         mov eax, g_triangleEdgeSteps.initial_texture_v
         mov edx, g_triangleEdgeSteps.initial_x
@@ -879,7 +836,9 @@ edge_clipped_raw_accepted:
         test eax, eax
         jz short edge_clipped_raw_first_done
         push esi
+        push esi
         call Gfx_InitializeTriangleEdgeSteps
+        add esp, 4
         mov ecx, dword ptr [ebx + 4]
         mov eax, g_triangleEdgeSteps.initial_texture_v
         mov edx, g_triangleEdgeSteps.initial_x
@@ -891,10 +850,9 @@ edge_clipped_raw_accepted:
 edge_clipped_raw_first_done:
         pop ebx
         cmp g_triangleEdgeSplit.active, 1
-        /* Original split-flag JNE:131 bytes from start to POP EBP.
-         * Keep the near instruction; full-kernel matching guards this layout. */
+        /* Keep the original exit target independent of the C call adapter's size. */
 edge_clipped_raw_dispatch:
-        jne $+131
+        jne edge_clipped_raw_done
         mov eax, dword ptr [esi + 8]
         mov dword ptr [esi], eax
         mov eax, dword ptr [esi + 12]
@@ -921,7 +879,9 @@ edge_clipped_raw_dispatch:
         test eax, eax
         jz short edge_clipped_raw_done
         add dword ptr [ebx + 4], eax
+        push esi
         call Gfx_InitializeTriangleEdgeSteps
+        add esp, 4
         mov ecx, g_triangleEdgeContinuation.raw_count
         mov eax, g_triangleEdgeSteps.initial_texture_v
         mov edx, g_triangleEdgeSteps.initial_x
@@ -960,7 +920,9 @@ void Gfx_BuildCorrectedTriangleEdge(volatile GfxTriangleEdgePacket *edge,
         mov dword ptr [ebx + 4], eax
         test eax, eax
         jz short edge_build_corrected_done
+        push esi
         call Gfx_InitializeTriangleEdgeSteps
+        add esp, 4
         mov ecx, dword ptr [ebx + 4]
         mov eax, g_triangleEdgeSteps.initial_texture_v
         mov edx, g_triangleEdgeSteps.initial_x
@@ -999,7 +961,9 @@ void Gfx_BuildRawTriangleEdge(volatile GfxTriangleEdgePacket *edge,
         mov dword ptr [ebx + 4], eax
         test eax, eax
         jz short edge_build_raw_done
+        push esi
         call Gfx_InitializeTriangleEdgeSteps
+        add esp, 4
         mov ecx, dword ptr [ebx + 4]
         mov eax, g_triangleEdgeSteps.initial_texture_v
         mov edx, g_triangleEdgeSteps.initial_x
@@ -1013,127 +977,73 @@ edge_build_raw_done:
 }
 
 
-/* @original Gfx_ComputeTriangleGradients (IGN_WIN.EXE @ 0x0064EA80, unknown original source)
- * @fidelity EXACT
- * Assembly exception: original EBX clobber, live scratch/DIV/IDIV flags and
- * partial-fault stores. Native parents retain the original EBX result. See
- * windows_renderer_gradients_native_matching.md.
- */
-__declspec(naked)
+/* @original Gfx_ComputeTriangleGradients (IGN_WIN.EXE @ 0x0064EA80, unknown original source) */
 void Gfx_ComputeTriangleGradients(void)
 {
-    unsigned int value;
-    unsigned int height;
-    unsigned int original_height;
-    unsigned int denominator;
-    unsigned int ratio;
-    unsigned int high;
-    unsigned int step;
-    unsigned int table_word;
+    volatile uint32_t *vertices = (volatile uint32_t *)&g_triangleVertices;
+    union { __int64 signed_value; uint32_t words[2]; } product;
+    uint32_t height, original_height, ratio;
+    uint32_t value, multiplier;
+    uint32_t quotient, numerator, denominator;
+    uint32_t delta, step;
     unsigned int i;
-    __asm {
-        mov ebx, offset g_triangleVertices
-        mov eax, dword ptr [ebx + 12]
-        sub eax, dword ptr [ebx + 4]
-        mov g_triangleGradientScratch.height01, eax
-        mov eax, dword ptr [ebx + 20]
-        sub eax, dword ptr [ebx + 4]
-        mov g_triangleGradientScratch.height02, eax
-        test eax, eax
-        jnz short gradient_height_ready
-        mov g_triangleGradientScratch.height02, 1
-gradient_height_ready:
-        mov edx, g_triangleGradientScratch.height01
-        cmp eax, edx
-        jne short gradient_ratio_divide
-        mov eax, 7fffffffh
-        jmp short gradient_ratio_ready
-gradient_ratio_divide:
-        xor eax, eax
-        div g_triangleGradientScratch.height02
-        shr eax, 1
-gradient_ratio_ready:
-        mov g_triangleGradientScratch.ratio, eax
-        mov eax, dword ptr [ebx + 8]
-        sub eax, dword ptr [ebx]
-        mov g_triangleGradientScratch.delta_x01, eax
-        mov eax, dword ptr [ebx + 16]
-        sub eax, dword ptr [ebx]
-        add eax, eax
-        imul g_triangleGradientScratch.ratio
-        mov g_triangleGradientScratch.interpolated_x, edx
-        mov eax, dword ptr [ebx + 40]
-        sub eax, dword ptr [ebx + 24]
-        add eax, eax
-        imul g_triangleGradientScratch.ratio
-        mov g_triangleGradientScratch.interpolated_u, edx
-        mov eax, dword ptr [ebx + 44]
-        sub eax, dword ptr [ebx + 28]
-        add eax, eax
-        imul g_triangleGradientScratch.ratio
-        mov g_triangleGradientScratch.interpolated_v, edx
-        mov eax, g_triangleGradientScratch.interpolated_x
-        sub eax, g_triangleGradientScratch.delta_x01
-        cmp eax, -2
-        jl short gradient_denominator_ready
-        cmp eax, 2
-        jg short gradient_denominator_ready
-        sar eax, 2
-        or eax, 1
-        shl eax, 2
-gradient_denominator_ready:
-        mov g_triangleGradientScratch.denominator, eax
-        mov eax, g_triangleGradientScratch.interpolated_u
-        sub eax, dword ptr [ebx + 32]
-        add eax, dword ptr [ebx + 24]
-        mov edx, eax
-        sar edx, 16
-        shl eax, 16
-        idiv g_triangleGradientScratch.denominator
-        mov g_triangleTextureGradients.texture_u, eax
-        neg eax
-        sar eax, 3
-        mov edx, eax
-        mov dword ptr [g_triangleEdgeUCorrections], 0
-        mov dword ptr [g_triangleEdgeUCorrections + 4], edx
-        add edx, eax
-        mov dword ptr [g_triangleEdgeUCorrections + 8], edx
-        add edx, eax
-        mov dword ptr [g_triangleEdgeUCorrections + 12], edx
-        add edx, eax
-        mov dword ptr [g_triangleEdgeUCorrections + 16], edx
-        add edx, eax
-        mov dword ptr [g_triangleEdgeUCorrections + 20], edx
-        add edx, eax
-        mov dword ptr [g_triangleEdgeUCorrections + 24], edx
-        add edx, eax
-        mov dword ptr [g_triangleEdgeUCorrections + 28], edx
-        mov eax, g_triangleGradientScratch.interpolated_v
-        sub eax, dword ptr [ebx + 36]
-        add eax, dword ptr [ebx + 28]
-        mov edx, eax
-        sar edx, 16
-        shl eax, 16
-        idiv g_triangleGradientScratch.denominator
-        mov g_triangleTextureGradients.texture_v, eax
-        neg eax
-        sar eax, 3
-        mov edx, eax
-        mov dword ptr [g_triangleEdgeVCorrections], 0
-        mov dword ptr [g_triangleEdgeVCorrections + 4], edx
-        add edx, eax
-        mov dword ptr [g_triangleEdgeVCorrections + 8], edx
-        add edx, eax
-        mov dword ptr [g_triangleEdgeVCorrections + 12], edx
-        add edx, eax
-        mov dword ptr [g_triangleEdgeVCorrections + 16], edx
-        add edx, eax
-        mov dword ptr [g_triangleEdgeVCorrections + 20], edx
-        add edx, eax
-        mov dword ptr [g_triangleEdgeVCorrections + 24], edx
-        add edx, eax
-        mov dword ptr [g_triangleEdgeVCorrections + 28], edx
-        ret
+
+    value = vertices[3] - vertices[1];
+    g_triangleGradientScratch.height01 = value;
+    original_height = vertices[5] - vertices[1];
+    g_triangleGradientScratch.height02 = original_height;
+    if (!original_height)
+        g_triangleGradientScratch.height02 = 1;
+    height = g_triangleGradientScratch.height01;
+    if (original_height == height) {
+        ratio = 0x7fffffffu;
+    } else {
+        denominator = g_triangleGradientScratch.height02;
+        GFX_EDGE_UDIV_WORDS(ratio, height, 0u, denominator);
+        ratio >>= 1;
+    }
+    g_triangleGradientScratch.ratio = ratio;
+    value = vertices[2] - vertices[0];
+    g_triangleGradientScratch.delta_x01 = value;
+
+    value = (vertices[4] - vertices[0]) << 1;
+    multiplier = g_triangleGradientScratch.ratio;
+    product.signed_value = (__int64)(int32_t)value * (int32_t)multiplier;
+    g_triangleGradientScratch.interpolated_x = product.words[1];
+    value = (vertices[10] - vertices[6]) << 1;
+    multiplier = g_triangleGradientScratch.ratio;
+    product.signed_value = (__int64)(int32_t)value * (int32_t)multiplier;
+    g_triangleGradientScratch.interpolated_u = product.words[1];
+    value = (vertices[11] - vertices[7]) << 1;
+    multiplier = g_triangleGradientScratch.ratio;
+    product.signed_value = (__int64)(int32_t)value * (int32_t)multiplier;
+    g_triangleGradientScratch.interpolated_v = product.words[1];
+    value = g_triangleGradientScratch.interpolated_x - g_triangleGradientScratch.delta_x01;
+    if ((int32_t)value >= -2 && (int32_t)value <= 2)
+        value = (((int32_t)value >> 2) | 1u) << 2;
+    g_triangleGradientScratch.denominator = value;
+
+    numerator = g_triangleGradientScratch.interpolated_u - vertices[8];
+    numerator += vertices[6];
+    denominator = g_triangleGradientScratch.denominator;
+    GFX_EDGE_IDIV_WORDS(quotient, GFX_EDGE_SAR(numerator, 16), numerator << 16, denominator);
+    g_triangleTextureGradients.texture_u = quotient;
+    step = GFX_EDGE_SAR(0u - quotient, 3);
+    delta = 0;
+    for (i = 0; i < 8; ++i) {
+        g_triangleEdgeUCorrections[i] = delta;
+        delta += step;
+    }
+    numerator = g_triangleGradientScratch.interpolated_v - vertices[9];
+    numerator += vertices[7];
+    denominator = g_triangleGradientScratch.denominator;
+    GFX_EDGE_IDIV_WORDS(quotient, GFX_EDGE_SAR(numerator, 16), numerator << 16, denominator);
+    g_triangleTextureGradients.texture_v = quotient;
+    step = GFX_EDGE_SAR(0u - quotient, 3);
+    delta = 0;
+    for (i = 0; i < 8; ++i) {
+        g_triangleEdgeVCorrections[i] = delta;
+        delta += step;
     }
 }
 #pragma code_seg()

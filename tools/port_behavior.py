@@ -30,6 +30,18 @@ class Contract:
 
 # A review selects a known contract. Only the registry supplies executable paths.
 CONTRACTS = {
+    'raster-edge-steps-v1': Contract(
+        0x24f4d0, '_Gfx_InitializeTriangleEdgeSteps', 'tests/raster_edge_steps/run.py',
+        ('tests/raster_edge_steps/oracle.py', 'tests/raster_edge_steps/caller.c',
+         'tests/raster_gradients/original_pixels.py', 'tests/raster_gradients/expected_pixels.h',
+         'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/raster-edge-steps-contract'), 134),
+    'raster-texture-gradients-v1': Contract(
+        0x24ea80, '_Gfx_ComputeTriangleGradients', 'tests/raster_gradients/run.py',
+        ('tests/raster_gradients/oracle.py', 'tests/raster_gradients/caller.c',
+         'tests/raster_gradients/original_pixels.py', 'tests/raster_gradients/expected_pixels.h',
+         'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/raster-texture-gradients-contract'), 133),
     'raster-span-b-setup-v1': Contract(
         0x5c990, '_Gfx_SetTriangleSpanState', 'tests/raster_spans/run_b_setup.py',
         ('tests/raster_spans/replay.py', 'tests/raster_spans/oracle.py', 'tests/raster_spans/caller.c',
