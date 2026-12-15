@@ -1,0 +1,42 @@
+{
+  "rva": 424224,
+  "symbol": "Audio_InitDirectSound",
+  "owner": "decomp/src/audio.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "audio-init-device-v1",
+  "scope": "Compare ordered DirectSound device and format negotiation, fallbacks, published state, both latency paths and failed Play. Exercise the production audio initializer against the native runtime.",
+  "assumptions": [
+    "Windows x86 cdecl",
+    "Original DirectSound descriptor, caps and PCM layouts are the tested boundary",
+    "Controlled COM methods expose both paths and the observed runtime setup supplies one actual device"
+  ],
+  "exclusions": [
+    "Other real audio devices and audible fidelity",
+    "Arbitrary corrupted private frame storage"
+  ],
+  "fixtures": {
+    "tests/audio_startup/run_device.py": "ff5577f786c3b2291f8c971ae56be1781c371a3cee212af2b0484b25583705dc",
+    "tests/audio_startup/device.py": "662d1d1cd46e655b6cb049a0b744bec2f605d1a8c48ed5a7bde8920594a80e7a",
+    "tests/audio_startup/caller.c": "795af902fe6c142b70e83a827499fc6f314c95882e8ddcab20984479c75e0253",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
+  },
+  "review": {
+    "commit": "61621e66683dda431c09f08de6cefe10065c0c9b",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-audio-startup/reviewed",
+    "result": "build/audio-init-device-contract/0f052e9c9c9f483e9b5750739d1cb8cc/result.json",
+    "result_sha256": "fc0487ba66fe8a34702202c48059a9e25df3998cfbff57aa76d71851af57b3cf",
+    "owner_sha256": "5cf645dd45ff8837ed1dcf5564a674fc541804299d4413fa0ff10db2033ce60d",
+    "link_report_sha256": "eb13109917ecbdd3ef66da7bbc31352580bfba21d0bcb0dd216ebb80f70bb39e",
+    "cases_sha256": "2cd9a8097d922ff29c7bfb29dca6410fe1eb25f44b045470bd619f4573f81fbe",
+    "cases": 29,
+    "mutation_detections": 18,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 77
+    }
+  }
+}

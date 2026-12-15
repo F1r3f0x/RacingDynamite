@@ -1,0 +1,42 @@
+{
+  "rva": 417264,
+  "symbol": "Audio_InitMixerBuffers",
+  "owner": "decomp/src/audio.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "audio-init-mixer-v1",
+  "scope": "Compare configuration snapshots, allocations, signed divide faults, aligned volume setup, scratch planes and partial failures. Exercise production initialization and teardown through the native sound-system caller.",
+  "assumptions": [
+    "Windows x86 cdecl",
+    "The differential fixture supplies heap and table-builder outcomes and traces their arguments",
+    "The native mixer uses actual CRT allocation, volume generation and the workspace DirectSound runtime"
+  ],
+  "exclusions": [
+    "Uncontrolled allocator failures and fault recovery in native use",
+    "Arbitrary corrupted private frame storage"
+  ],
+  "fixtures": {
+    "tests/audio_startup/run_mixer.py": "786a292a4ce190b44fce4e1207f9d3924677d55769c8249ae6d053d8ed9b4702",
+    "tests/audio_startup/mixer.py": "203a070627c0d6cccdd7b0e5fc123adad30de688edd71af73ac749c026d31abe",
+    "tests/audio_startup/caller.c": "795af902fe6c142b70e83a827499fc6f314c95882e8ddcab20984479c75e0253",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
+  },
+  "review": {
+    "commit": "61621e66683dda431c09f08de6cefe10065c0c9b",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-audio-startup/reviewed",
+    "result": "build/audio-init-mixer-contract/288f326ad52f4afa801fc51fa7839eb7/result.json",
+    "result_sha256": "baab925f95d4609544d36872001765b2e1174509bb68f970d709f12d73589aaa",
+    "owner_sha256": "5cf645dd45ff8837ed1dcf5564a674fc541804299d4413fa0ff10db2033ce60d",
+    "link_report_sha256": "eb13109917ecbdd3ef66da7bbc31352580bfba21d0bcb0dd216ebb80f70bb39e",
+    "cases_sha256": "eb229c16ed27383e483a47ac91b2e4805cfc1f9ee808a78a97f9340bdf116ae6",
+    "cases": 19,
+    "mutation_detections": 9,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 76
+    }
+  }
+}

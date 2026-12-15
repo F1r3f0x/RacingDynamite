@@ -74,3 +74,5 @@ return address,and seeded x87 state are checked. No production helper is replace
 or resumed past its fault. Allocation-failure branches,asynchronous mutations,
 DirectSound/device execution and full native game acceptance remain unproven.
 Differing functions and exact executable equality remain unfinished.
+
+The [reviewed C mixer initialization](../ports/audio-startup.md) compares the original publications, failure paths and live offset inputs. Native startup and teardown run through the production sound system.

@@ -874,98 +874,60 @@ void Audio_BuildMixerVolumeTable(volatile int32_t step) {
     }
 }
 
-/*
- * @original Audio_InitMixerBuffers (IGN_WIN.EXE @ 0x00465DF0, audio.c)
- * @fidelity EXACT
- */
-/* Complete initializer exception;35 full-unit C diagnostics retain differing
- * scheduling/stores. Preserve native reads,IDIV fault state and publications.
- * See windows_audio_mixer_initializer_schedule.md. No added frame or guards. */
-__declspec(naked)
-int32_t Audio_InitMixerBuffers(void) {
-    /* Actual allocation/alignment/scale operands also retain complete-unit
-     * compiler context for the unchanged C table producer. No runtime storage. */
-    enum {
-        MIXER_VOLUME_ALLOCATION=0x10200,
-        MIXER_VOLUME_ALIGNMENT=512,
-        MIXER_VOLUME_STEP_SCALE=0x20000
-    };
-    __asm {
-        cmp word ptr [g_mixerConfigMaxVoices], 2
-        jl mixer_init_invalid
-        cmp word ptr [g_mixerConfigMaxVoices], 256
-        jg mixer_init_invalid
-        movsx eax, word ptr [g_mixerConfigMaxVoices]
-        mov g_mixerMaxVoices, eax
-        movsx eax, word ptr [g_mixerConfigChannels]
-        mov g_mixerChannels, eax
-        mov eax, g_mixerConfigBitsPerSample
-        mov g_mixerBitsPerSample, eax
-        mov al, byte ptr [g_mixerConfigFlags]
-        mov ecx, g_mixerConfigSampleRate
-        mov g_mixerFormatFlags, al
-        mov eax, g_mixerConfigOutputBufferBytes
-        mov [g_mixerBinding]AudioMixerBinding.sample_rate, ecx
-        mov g_mixerOutputBufferBytes, eax
-        mov eax, g_mixerConfigSamplesPerTick
-        push MIXER_VOLUME_ALLOCATION
-        mov g_mixerSamplesPerTick, eax
-        mov eax, ecx
-        shl eax, 8
-        cdq
-        idiv g_mixerConfigSamplesPerTick
-        mov g_mixerStepDivisor, eax
-        call malloc
-        add esp, 4
-        mov g_mixerVolumeTableRaw, eax
-        test eax, eax
-        jne short mixer_init_table_ready
-        xor eax, eax
-        ret
-mixer_init_table_ready:
-        mov g_mixerVolumeTableRaw, eax
-        add eax, MIXER_VOLUME_ALIGNMENT-1
-        and eax, -MIXER_VOLUME_ALIGNMENT
-        mov [g_mixerBinding]AudioMixerBinding.volume_table, eax
-        mov eax, MIXER_VOLUME_STEP_SCALE
-        cdq
-        idiv g_mixerMaxVoices
-        push eax
-        call Audio_BuildMixerVolumeTable
-        add esp, 4
-        mov ecx, g_mixerSamplesPerTick
-        lea eax, [ecx+ecx*2]
-        add eax, eax
-        push eax
-        call malloc
-        add esp, 4
-        mov g_mixerScratchRaw, eax
-        test eax, eax
-        jne short mixer_init_scratch_ready
-        mov eax, g_mixerVolumeTableRaw
-        push eax
-        call free
-        add esp, 4
-        xor eax, eax
-        ret
-mixer_init_scratch_ready:
-        mov edx, g_mixerSamplesPerTick
-        mov g_mixerScratchRaw, eax
-        mov g_mixerMonoOrLeftBuffer, eax
-        lea ecx, [eax+edx*2]
-        lea eax, [eax+edx*4]
-        mov g_mixerRightBuffer, ecx
-        mov g_mixerSurroundBuffer, eax
-        xor eax, eax
-        mov g_mixerLeftClearFlag, eax
-        mov g_mixerRightClearFlag, eax
-        mov g_mixerSurroundClearFlag, eax
-        mov eax, 1
-        ret
-mixer_init_invalid:
-        xor eax, eax
-        ret
+/* @original Audio_InitMixerBuffers (IGN_WIN.EXE @ 0x00465DF0, audio.c) */
+int32_t Audio_InitMixerBuffers(void)
+{
+    enum { VOLUME_ALLOCATION = 0x10200, VOLUME_ALIGNMENT = 512, VOLUME_STEP_SCALE = 0x20000 };
+    const volatile int16_t *configured_voices = &g_mixerConfigMaxVoices;
+    const volatile int32_t *configured_tick = &g_mixerConfigSamplesPerTick;
+    volatile int32_t *tick = &g_mixerSamplesPerTick;
+    void *volatile *volume_raw = &g_mixerVolumeTableRaw;
+    void *volatile *scratch_raw = &g_mixerScratchRaw;
+    volatile uint8_t flags;
+    volatile int32_t sample_rate, buffer_bytes;
+    uintptr_t address;
+    void *raw;
+    uint32_t samples;
+
+    if (*configured_voices < 2 || *configured_voices > 256)
+        return 0;
+    *(volatile int32_t *)&g_mixerMaxVoices = *configured_voices;
+    *(volatile int32_t *)&g_mixerChannels = *(const volatile int16_t *)&g_mixerConfigChannels;
+    *(volatile int32_t *)&g_mixerBitsPerSample = *(const volatile int32_t *)&g_mixerConfigBitsPerSample;
+    flags = *(const volatile uint8_t *)&g_mixerConfigFlags;
+    sample_rate = *(const volatile int32_t *)&g_mixerConfigSampleRate;
+    *(volatile uint8_t *)&g_mixerFormatFlags = flags;
+    buffer_bytes = *(const volatile int32_t *)&g_mixerConfigOutputBufferBytes;
+    g_mixerSampleRate = sample_rate;
+    *(volatile int32_t *)&g_mixerOutputBufferBytes = buffer_bytes;
+    *tick = *configured_tick;
+    *(volatile int32_t *)&g_mixerStepDivisor = (int32_t)((uint32_t)sample_rate << 8) / *configured_tick;
+
+    raw = malloc(VOLUME_ALLOCATION);
+    *volume_raw = raw;
+    if (!raw)
+        return 0;
+    *volume_raw = raw;
+    address = ((uintptr_t)raw + VOLUME_ALIGNMENT - 1u) & ~(VOLUME_ALIGNMENT - 1u);
+    g_mixerVolumeTable = (int16_t *)address;
+    Audio_BuildMixerVolumeTable(VOLUME_STEP_SCALE / *(const volatile int32_t *)&g_mixerMaxVoices);
+
+    raw = malloc((uint32_t)*tick * 6u);
+    *scratch_raw = raw;
+    if (!raw) {
+        free(*volume_raw);
+        return 0;
     }
+    samples = (uint32_t)*tick;
+    *scratch_raw = raw;
+    address = (uintptr_t)raw;
+    *(int16_t *volatile *)&g_mixerMonoOrLeftBuffer = raw;
+    *(int16_t *volatile *)&g_mixerRightBuffer = (int16_t *)(address + samples * 2u);
+    *(int16_t *volatile *)&g_mixerSurroundBuffer = (int16_t *)(address + samples * 4u);
+    *(volatile int32_t *)&g_mixerLeftClearFlag = 0;
+    *(volatile int32_t *)&g_mixerRightClearFlag = 0;
+    *(volatile int32_t *)&g_mixerSurroundClearFlag = 0;
+    return 1;
 }
 
 /*
@@ -2086,12 +2048,14 @@ typedef char Audio_InitFrameSize[(sizeof(AudioDirectSoundInitFrame) == 232) ? 1 
 int32_t Audio_InitDirectSound(void)
 {
     AudioDirectSoundInitFrame frame;
-    int32_t rate, bits, channels;
-    int32_t index;
+    AudioDSObject *volatile device;
+    AudioDSBuffer *volatile primary;
     uint32_t tick = 0, byte_rate = 0, latency, maximum;
-    uint16_t align;
-    uint32_t *words;
+    volatile uint32_t clamp_align;
+    int32_t rate, bits, channels, index;
     int32_t result = 0;
+    int primary_only;
+    uint16_t align;
 
     frame.channels[0] = 1;
     frame.channels[1] = 2;
@@ -2112,134 +2076,116 @@ int32_t Audio_InitDirectSound(void)
     frame.bits[4] = 8;
     frame.bits[5] = 8;
 
-    if (g_dsInitialized == 1) {
+    if (g_dsInitialized == 1)
         return 0;
-    }
     g_dsOpaqueMode = 4;
     g_dsPrimaryBuffer = NULL;
     g_dsSecondaryBuffer = NULL;
     g_dsUsePrimaryOnly = 0;
     g_dsInitialized = 0;
-    if (DirectSoundCreate(NULL, &g_dsObject, NULL) != 0) {
+    if (DirectSoundCreate(NULL, &g_dsObject, NULL) != 0)
+        return 0;
+
+    primary_only = g_dsObject->lpVtbl->SetCooperativeLevel(g_dsObject, g_nativeSurfaceWindow, 4) == 0;
+    if (primary_only) {
+        g_dsUsePrimaryOnly = 1;
+    } else if (g_dsObject->lpVtbl->SetCooperativeLevel(g_dsObject, g_nativeSurfaceWindow, 3) != 0) {
         return 0;
     }
-/* The two cooperative paths retain distinct SetFormat call sites. */
-#define AUDIO_NEGOTIATE_FORMAT(primary_mode) \
-    do { \
-        memset(&frame.desc, 0, sizeof(frame.desc)); \
-        frame.desc.size = 20; \
-        frame.desc.flags = 1; \
-        frame.desc.buffer_bytes = 0; \
-        frame.desc.format = NULL; \
-        if (g_dsObject->lpVtbl->CreateSoundBuffer(g_dsObject, &frame.desc, &g_dsPrimaryBuffer, NULL) != 0) { \
-            return 0; \
-        } \
-        for (index = 0; index < 6; index++) { \
-            channels = frame.channels[index]; \
-            bits = frame.bits[index]; \
-            rate = frame.rates[index]; \
-            memset(&frame.format, 0, sizeof(frame.format)); \
-            frame.format.tag = 1; \
-            frame.format.channels = (uint16_t)channels; \
-            frame.format.sample_rate = rate; \
-            align = (uint16_t)((bits * channels) / 8); \
-            if (!primary_mode) { \
-                frame.secondary_align = (uint16_t)align; \
-            } \
-            frame.format.block_align = (uint16_t)align; \
-            frame.format.bits_per_sample = (uint16_t)bits; \
-            g_dsBlockAlign = (int32_t)align; \
-            byte_rate = align * rate; \
-            tick = rate / 100u; \
-            if (!primary_mode) { frame.secondary_tick = tick; } \
-            frame.format.bytes_per_second = byte_rate; \
-            result = g_dsPrimaryBuffer->lpVtbl->SetFormat(g_dsPrimaryBuffer, &frame.format); \
-            g_dsSampleRate = primary_mode ? frame.rates[index] : rate; \
-            if (primary_mode) { \
-                g_dsChannelFlags = channels - 1; \
-                g_dsBitsPerSample = bits; \
-            } else { \
-                g_dsBitsPerSample = bits; \
-                g_dsChannelFlags = frame.channels[index] - 1; \
-            } \
-            g_dsBytesPerSampleFlag = (bits / 8) - 1; \
-            if (result == 0) { \
-                break; \
-            } \
-        } \
-        if (result != 0) { \
-            return 0; \
-        } \
-    } while (0)
 
-#define AUDIO_START_PRIMARY_BUFFER(tick_value) \
-    do { \
-        maximum = (uint32_t)g_dsBufferByteSize - (tick_value) * (uint32_t)g_dsBlockAlign; \
-        if ((int32_t)maximum < g_dsLeadBytes) { \
-            g_dsLeadBytes = (int32_t)maximum; \
-        } \
-        g_dsNextWriteOffset = 0; \
-        g_dsPrimaryBuffer->lpVtbl->Play(g_dsPrimaryBuffer, 0, 0, 1); \
-    } while (0)
+    memset(&frame.desc, 0, sizeof(frame.desc));
+    frame.desc.size = sizeof(frame.desc);
+    frame.desc.flags = 1;
+    if (g_dsObject->lpVtbl->CreateSoundBuffer(g_dsObject, &frame.desc, &g_dsPrimaryBuffer, NULL) != 0)
+        return 0;
 
-    if (g_dsObject->lpVtbl->SetCooperativeLevel(g_dsObject, g_nativeSurfaceWindow, 4) != 0) {
-        if (g_dsObject->lpVtbl->SetCooperativeLevel(g_dsObject, g_nativeSurfaceWindow, 3) != 0) {
-            return 0;
+    for (index = 0; index < 6; ++index) {
+        channels = frame.channels[index];
+        bits = frame.bits[index];
+        rate = frame.rates[index];
+        align = (uint16_t)((bits * channels) / 8);
+        tick = (uint32_t)rate / 100u;
+        byte_rate = align * rate;
+        frame.format.tag = 1;
+        frame.format.channels = (uint16_t)channels;
+        frame.format.sample_rate = rate;
+        frame.format.bytes_per_second = byte_rate;
+        frame.format.block_align = align;
+        frame.format.bits_per_sample = (uint16_t)bits;
+        primary = g_dsPrimaryBuffer;
+        *(volatile int32_t *)&g_dsBlockAlign = align;
+        result = primary->lpVtbl->SetFormat(primary, &frame.format);
+        *(volatile int32_t *)&g_dsSampleRate = primary_only ? frame.rates[index] : rate;
+        if (primary_only) {
+            *(volatile int32_t *)&g_dsChannelFlags = channels - 1;
+            *(volatile int32_t *)&g_dsBitsPerSample = bits;
+        } else {
+            *(volatile int32_t *)&g_dsBitsPerSample = bits;
+            *(volatile int32_t *)&g_dsChannelFlags = frame.channels[index] - 1;
         }
-        AUDIO_NEGOTIATE_FORMAT(0);
-        /* Original reconstructs the 16-byte PCM block before secondary creation. */
-        memset(&frame.format, 0, sizeof(frame.format));
+        *(volatile int32_t *)&g_dsBytesPerSampleFlag = (bits / 8) - 1;
+        if (result == 0)
+            break;
+    }
+    if (result != 0)
+        return 0;
+
+    frame.buffer_caps.size = sizeof(frame.buffer_caps);
+    if (primary_only) {
+        if (g_dsPrimaryBuffer->lpVtbl->GetCaps(g_dsPrimaryBuffer, &frame.buffer_caps) != 0)
+            return 0;
+        *(volatile int32_t *)&g_dsSamplesPerTick = (int32_t)tick;
+        *(volatile int32_t *)&g_dsBufferByteSize = (int32_t)frame.buffer_caps.buffer_bytes;
+        latency = (uint32_t)*(const volatile int32_t *)&g_dsLatencyTicks;
+        latency *= tick * (uint32_t)*(const volatile int32_t *)&g_dsBlockAlign;
+        /* The primary path samples its clamp alignment before publishing lead bytes. */
+        clamp_align = (uint32_t)*(const volatile int32_t *)&g_dsBlockAlign;
+        *(volatile int32_t *)&g_dsLeadBytes = (int32_t)latency;
+        maximum = (uint32_t)*(const volatile int32_t *)&g_dsBufferByteSize - tick * clamp_align;
+    } else {
+        AudioDSBuffer *volatile secondary;
+        memset(&frame.desc, 0, sizeof(frame.desc));
+        /* Rebuild the PCM request after the primary SetFormat call. */
         frame.format.tag = 1;
         frame.format.channels = (uint16_t)frame.channels[index];
         frame.format.sample_rate = rate;
         frame.format.bytes_per_second = byte_rate;
-        frame.format.block_align = frame.secondary_align;
+        frame.format.block_align = align;
         frame.format.bits_per_sample = (uint16_t)bits;
-        g_dsBufferByteSize = (int32_t)byte_rate;
-        memset(&frame.desc, 0, sizeof(frame.desc));
-        frame.desc.size = 20;
+        frame.desc.size = sizeof(frame.desc);
         frame.desc.flags = 0xe8;
         frame.desc.buffer_bytes = byte_rate;
         frame.desc.format = &frame.format;
-        if (g_dsObject->lpVtbl->CreateSoundBuffer(g_dsObject, &frame.desc, &g_dsSecondaryBuffer, NULL) != 0) {
+        device = g_dsObject;
+        *(volatile int32_t *)&g_dsBufferByteSize = (int32_t)byte_rate;
+        if (device->lpVtbl->CreateSoundBuffer(device, &frame.desc, &g_dsSecondaryBuffer, NULL) != 0)
             return 0;
-        }
-        g_dsSamplesPerTick = (int32_t)frame.secondary_tick;
-        frame.buffer_caps.size = 20;
-        if (g_dsSecondaryBuffer->lpVtbl->GetCaps(g_dsSecondaryBuffer, &frame.buffer_caps) != 0) {
+        secondary = g_dsSecondaryBuffer;
+        *(volatile int32_t *)&g_dsSamplesPerTick = (int32_t)tick;
+        if (secondary->lpVtbl->GetCaps(secondary, &frame.buffer_caps) != 0)
             return 0;
-        }
-        g_dsBufferByteSize = (int32_t)frame.buffer_caps.buffer_bytes;
-        latency = ((uint32_t)g_dsLatencyTicks + 27u) * frame.secondary_tick * (uint32_t)g_dsBlockAlign;
+        *(volatile int32_t *)&g_dsBufferByteSize = (int32_t)frame.buffer_caps.buffer_bytes;
+        latency = ((uint32_t)g_dsLatencyTicks + 27u) * tick * (uint32_t)g_dsBlockAlign;
         g_dsLeadBytes = (int32_t)latency;
-        words = (uint32_t *)&frame.device_caps;
-        for (index = 0; index < 24; index++) {
-            words[index] = 0;
-        }
-        frame.device_caps.size = 96;
-        if (g_dsObject->lpVtbl->GetCaps(g_dsObject, &frame.device_caps) == 0 && (frame.device_caps.flags & 0x20u) == 0) {
-            latency = ((uint32_t)g_dsLatencyTicks + 2u) * frame.secondary_tick * (uint32_t)g_dsBlockAlign;
+        memset(&frame.device_caps, 0, sizeof(frame.device_caps));
+        frame.device_caps.size = sizeof(frame.device_caps);
+        if (g_dsObject->lpVtbl->GetCaps(g_dsObject, &frame.device_caps) == 0 &&
+                (frame.device_caps.flags & 0x20u) == 0) {
+            latency = ((uint32_t)g_dsLatencyTicks + 2u) * tick * (uint32_t)g_dsBlockAlign;
             g_dsLeadBytes = (int32_t)latency;
         }
-        AUDIO_START_PRIMARY_BUFFER(frame.secondary_tick);
-        g_dsSecondaryBuffer->lpVtbl->Play(g_dsSecondaryBuffer, 0, 0, 1);
-    } else {
-        g_dsUsePrimaryOnly = 1;
-        AUDIO_NEGOTIATE_FORMAT(1);
-        frame.buffer_caps.size = 20;
-        if (g_dsPrimaryBuffer->lpVtbl->GetCaps(g_dsPrimaryBuffer, &frame.buffer_caps) != 0) {
-            return 0;
-        }
-        g_dsSamplesPerTick = (int32_t)tick;
-        g_dsBufferByteSize = (int32_t)frame.buffer_caps.buffer_bytes;
-        latency = (uint32_t)g_dsLatencyTicks * tick * (uint32_t)g_dsBlockAlign;
-        g_dsLeadBytes = (int32_t)latency;
-        AUDIO_START_PRIMARY_BUFFER(tick);
+        maximum = (uint32_t)g_dsBufferByteSize - tick * (uint32_t)g_dsBlockAlign;
     }
-#undef AUDIO_START_PRIMARY_BUFFER
-#undef AUDIO_NEGOTIATE_FORMAT
-    g_dsIsPlaying = 1;
-    g_dsInitialized = 1;
+
+    if ((int32_t)maximum < g_dsLeadBytes)
+        g_dsLeadBytes = (int32_t)maximum;
+    primary = g_dsPrimaryBuffer;
+    *(volatile int32_t *)&g_dsNextWriteOffset = 0;
+    primary->lpVtbl->Play(primary, 0, 0, 1);
+    if (!primary_only)
+        g_dsSecondaryBuffer->lpVtbl->Play(g_dsSecondaryBuffer, 0, 0, 1);
+    *(volatile int32_t *)&g_dsIsPlaying = 1;
+    *(volatile int32_t *)&g_dsInitialized = 1;
     return 1;
 }
 

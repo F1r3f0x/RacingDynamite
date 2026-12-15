@@ -36,6 +36,7 @@ This guide covers the engine and asset formats of *Ignition* (1997). The port ta
 | [Track palette restoration](ghidra/windows_race_restore_palette.md#reviewed-windows-behavior) and [fading](ghidra/windows_race_fade_palette.md#reviewed-windows-behavior) | Pointer publication, forward copies, live masks and rain tint in three resolutions. |
 | [Renderer cleanup](ghidra/windows_lisa_engine_cleanup_matching.md#reviewed-windows-behavior) | Live allocation list, signed count and renderer resets during menu shutdown. |
 | [Windows resource startup](ghidra/windows_platform_init_resources.md#reviewed-c-behavior) | Lookup publication, the two graphics rebuilds, sprite table read order and the graphics error exit. |
+| [Windows audio startup](ports/audio-startup.md) | Cooperative and format selection, latency limits, mixer publication and failure paths. |
 | [Windows CD status and transport](ports/cd-transport.md) | Command success, live track metadata, partial publication and seek return behavior. |
 | [Windows CD prompt](ghidra/windows_game_process_cd_prompt.md#reviewed-windows-behavior) | Live locale and font selection, Return and Escape ordering, and the loading clear. |
 | [Windows frame timer](ghidra/windows_timer_get_delta_time.md#reviewed-c-behavior) | Independent tick reads, x87 threshold and cap, frame-rate publication and paused race time. |

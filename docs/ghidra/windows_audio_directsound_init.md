@@ -161,3 +161,5 @@ This cell lies in the authenticated virtual zero-fill between the bytes-per-
 sample flag and the latency count. No runtime meaning beyond that store is
 established. The initializer still differs in instruction selection and
 control flow.
+
+The [reviewed C startup](../ports/audio-startup.md) checks both cooperative branches, live state and the native sound-system caller. Its measured build uses the pinned C toolchain.

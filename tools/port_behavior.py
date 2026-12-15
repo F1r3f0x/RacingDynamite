@@ -30,6 +30,16 @@ class Contract:
 
 # A review selects a known contract. Only the registry supplies executable paths.
 CONTRACTS = {
+    'audio-init-device-v1': Contract(
+        0x67920, '_Audio_InitDirectSound', 'tests/audio_startup/run_device.py',
+        ('tests/audio_startup/device.py', 'tests/audio_startup/caller.c', 'tests/table_init/contract.py',
+         'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/audio-init-device-contract'), 77),
+    'audio-init-mixer-v1': Contract(
+        0x65df0, '_Audio_InitMixerBuffers', 'tests/audio_startup/run_mixer.py',
+        ('tests/audio_startup/mixer.py', 'tests/audio_startup/caller.c', 'tests/table_init/contract.py',
+         'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/audio-init-mixer-contract'), 76),
     'cd-media-v1': Contract(
         0x57b50, '_Audio_CheckCDMediaPresent', 'tests/cd_transport/run_media.py',
         ('tests/cd_transport/replay.py', 'tests/cd_transport/contract.py', 'tests/cd_transport/caller.c',
