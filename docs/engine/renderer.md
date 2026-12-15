@@ -2,6 +2,12 @@
 
 ## Verified Windows renderer behavior
 
+The renderer's object grid allocates heads, free slots and 42-byte object records.
+It attaches all three allocations before checking for failure and writes the
+unchecked terminal slot even for signed-negative counts. Native controls use
+real allocations and the menu's actual call/cleanup span, with a bounded
+continuation. [Allocation ordering, wrap behavior and coverage limits](../ports/lisa-object-grid.md)
+
 The indexed triangle producers reject wholly outside geometry, XOR wrapped winding with the entire mask word, preserve untouched packet words and reload live polygon/cursor state during publication. Original/C fault and alias checks and native scene controls verify packet construction, without claiming raster output. [Indexed packet layouts, read order and limits](../ports/lisa-indexed-triangles.md)
 
 The five Windows point/line producers preserve packet layouts, variable polygon advances and the original indirect scene dispatch. Their biased depth branch clamps negative values; their unbiased branch can address below the bucket array after overflow. Native caller controls verify packet bytes and complete bucket chains; raster pixels remain outside that coverage. [Packet schedules, evidenced negative indices and limits](../ports/lisa-point-line-producers.md)

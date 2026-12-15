@@ -913,7 +913,7 @@ int Lisa_PrintVersion(void);
 int Lisa_SetCameraViewport(int32_t width, int32_t height); /* VA0x004471E0; zero return */
 LisaCamera *Lisa_InitEngineMemory(void);
 void Lisa_FreeEngineMemory(void);
-int32_t Lisa_InitSpatialGrid(int32_t width, int32_t height, uint32_t object_count);
+int32_t Lisa_InitSpatialGrid(int32_t width, int32_t height, volatile uint32_t object_count);
 int32_t Lisa_CreateDynamicObject(volatile LisaObjectDescriptor *descriptor,
     const volatile LisaObjectMesh *mesh, void *auxiliary, uint32_t option_a,
     uint32_t option_b, uint32_t radius, uint32_t option_c);

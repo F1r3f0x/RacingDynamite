@@ -30,6 +30,15 @@ class Contract:
 
 # A review selects a known contract. Only the registry supplies executable paths.
 CONTRACTS = {
+    'lisa-object-grid-v1': Contract(
+        0x46ca0, '_Lisa_InitSpatialGrid', 'tests/lisa_grid/run_grid.py',
+        ('tests/lisa_grid/oracle.py', 'tests/lisa_grid/native_calls.py',
+         'tests/lisa_grid/native_controls.py', 'tests/lisa_grid/caller.c',
+         'tests/table_init/contract.py', 'tools/port_leaf_contract.py',
+         'tools/lisa_port_contract.py', 'tools/matching_core.py',
+         'tools/vendor_runtime.py', 'tests/lisa_left_clamp/native_binding.py',
+         'tools/lisa_command_tables.py'),
+        Path('build/lisa-object-grid'), 181),
     'lisa-shadow-triangle-v1': Contract(
         0x4cf00, '_Lisa_EmitPolygon4CF00', 'tests/lisa_shadow/run_shadow.py',
         ('tests/lisa_shadow/oracle.py', 'tests/lisa_shadow/original_controls.py',

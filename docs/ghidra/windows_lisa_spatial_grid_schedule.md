@@ -1,3 +1,12 @@
+# Reviewed object-grid C port
+
+The earlier assembly exception below is historical. The complete function is now
+assembly-free C under the behavioral gate. See [allocation order, evidenced wrap
+behavior, native caller boundary and exclusions](../ports/lisa-object-grid.md)
+and [the reviewed contract](../../tracking/behavior/0x46ca0.json). Historical
+instruction schedules and byte counts do not constrain the C compiler's private
+frame or register allocation. The retained evidence below is not a new verdict.
+
 # Complete spatial-grid allocation schedule
 
 Owner lisa,complete production decomp/src/lisa3d.c,RVA46CA0/230 bytes.

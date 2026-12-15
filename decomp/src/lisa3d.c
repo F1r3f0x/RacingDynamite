@@ -2542,120 +2542,64 @@ void Lisa_FreeEngineMemory(void)
     g_lisaSceneResetState = 0;
 }
 
-/* Borrowed entry arguments and four saves; this view allocates no object. */
-typedef struct LisaGridFrame {
-    uint32_t saved_ebp, saved_edi, saved_esi, saved_ebx;
-    void *return_address;
-    int32_t width, height;
-    uint32_t object_count;
-} LisaGridFrame;
-enum {
-    LG_WORD = sizeof(uint32_t),
-    LG_WIDTH = offsetof(LisaGridFrame, width),
-    LG_HEIGHT = offsetof(LisaGridFrame, height),
-    LG_OBJECT_COUNT = offsetof(LisaGridFrame, object_count),
-    LG_OBJECT_BYTES = sizeof(LisaSpatialObject)
-};
-typedef char LisaGridFrameLayout[(sizeof(LisaGridFrame)==32 &&
-    LG_WORD==4 && sizeof(void *)==4 && LG_WIDTH==20 && LG_HEIGHT==24 &&
-    LG_OBJECT_COUNT==28 && LG_OBJECT_BYTES==42 &&
-    offsetof(LisaGridFrame,saved_ebp)==0 && offsetof(LisaGridFrame,saved_edi)==4 &&
-    offsetof(LisaGridFrame,saved_esi)==8 && offsetof(LisaGridFrame,saved_ebx)==12 &&
-    offsetof(LisaGridFrame,return_address)==16) ? 1 : -1];
-
-/* @original Lisa_InitSpatialGrid (IGN_WIN.EXE @ 0x00446CA0, original source unknown)
- * @fidelity EXACT
- * Native allocation/publication and fault-frame exception after complete-owner
- * C trials; see windows_lisa_spatial_grid_schedule.md. Keep the late object count,
- * attach-before-check order, signed countdown gate and pre-sentinel restores.
+/* @original Lisa_InitSpatialGrid (IGN_WIN.EXE @ 0x00446CA0)
+ * Dimensions and sizes wrap in 32 bits. Attach all three allocations before
+ * testing any result; failure leaves the published allocation graph intact.
  */
-__declspec(naked)
-int32_t Lisa_InitSpatialGrid(int32_t width, int32_t height, uint32_t object_count)
+int32_t Lisa_InitSpatialGrid(int32_t width, int32_t height,
+    volatile uint32_t object_count)
 {
-    __asm {
-        mov eax, [esp+LG_WIDTH-4*LG_WORD]
-        push ebx
-        push esi
-        mov g_lisaWorldWidth, eax
-        mov esi, [esp+LG_HEIGHT-2*LG_WORD]
-        push edi
-        push ebp
-        add eax, 255
-        cdq
-        and edx, 255
-        mov g_lisaWorldHeight, esi
-        add eax, edx
-        sar eax, 8
-        mov ecx, eax
-        lea eax, [esi+255]
-        push LG_WORD
-        mov g_lisaGridColumns, ecx
-        cdq
-        and edx, 255
-        add eax, edx
-        sar eax, 8
-        imul eax, ecx
-        push eax
-        call calloc
-        mov esi, [esp+LG_OBJECT_COUNT+2*LG_WORD]
-        add esp, 2*LG_WORD
-        mov g_lisaGridCells, eax
-        mov edi, esi
-        push LG_WORD
-        lea ecx, [esi+5]
-        push ecx
-        call calloc
-        add esp, 2*LG_WORD
-        mov g_lisaFreeObjectSlots, eax
-        push LG_OBJECT_BYTES
-        push edi
-        call calloc
-        add esp, 2*LG_WORD
-        mov ebx, g_lisaFreeObjectSlots
-        mov ebp, g_lisaGridCells
-        mov edx, g_lisaOwnedAllocationCount
-        mov ecx, g_lisaOwnedAllocations
-        inc edx
-        inc edx
-        mov g_lisaSpatialObjects, eax
-        inc edx
-        mov g_lisaNextFreeObjectSlot, ebx
-        mov g_lisaOwnedAllocationCount, edx
-        test ebp, ebp
-        mov [ecx+edx*LG_WORD-3*LG_WORD], ebp
-        mov [ecx+edx*LG_WORD-2*LG_WORD], ebx
-        mov [ecx+edx*LG_WORD-LG_WORD], eax
-        je grid_failed
-        test eax, eax
-        je grid_failed
-        test ebx, ebx
-        je grid_failed
-        test esi, esi
-        jle grid_sentinel
-        mov ecx, ebx
-grid_slot:
-        mov [ecx], eax
-        add ecx, LG_WORD
-        add eax, LG_OBJECT_BYTES
-        dec edi
-        jne grid_slot
-grid_sentinel:
-        xor eax, eax
-        pop ebp
-        pop edi
-        mov dword ptr [ebx+esi*LG_WORD], -1
-        pop esi
-        pop ebx
-        ret
-grid_failed:
-        mov eax, -1
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        ret
+    int32_t columns, rows;
+    uint32_t count, owned_count, object_cursor, slot_cursor, remaining;
+    LisaSpatialObject **cells, **slots;
+    LisaSpatialObject *objects;
+    void **owned;
+
+    g_lisaWorldWidth = width;
+    g_lisaWorldHeight = height;
+    columns = (int32_t)((uint32_t)width + 255u) / 256;
+    g_lisaGridColumns = columns;
+    rows = (int32_t)((uint32_t)height + 255u) / 256;
+    cells = (LisaSpatialObject **)calloc((uint32_t)rows * (uint32_t)columns, 4u);
+    /* The original reads the caller's count after the first allocator. */
+    count = object_count;
+    g_lisaGridCells = cells;
+    slots = (LisaSpatialObject **)calloc(count + 5u, 4u);
+    g_lisaFreeObjectSlots = slots;
+    objects = (LisaSpatialObject *)calloc(count, sizeof(LisaSpatialObject));
+
+    /* Allocators can change shared state: these are deliberately late reads. */
+    slots = g_lisaFreeObjectSlots;
+    cells = g_lisaGridCells;
+    owned_count = (uint32_t)g_lisaOwnedAllocationCount;
+    owned = g_lisaOwnedAllocations;
+    owned_count += 3u;
+    g_lisaSpatialObjects = objects;
+    g_lisaNextFreeObjectSlot = slots;
+    g_lisaOwnedAllocationCount = (int32_t)owned_count;
+    *(void * volatile *)((uint32_t)owned + owned_count * 4u - 12u) = cells;
+    *(void * volatile *)((uint32_t)owned + owned_count * 4u - 8u) = slots;
+    *(void * volatile *)((uint32_t)owned + owned_count * 4u - 4u) = objects;
+    if (cells == NULL || objects == NULL || slots == NULL)
+        return -1;
+
+    remaining = count;
+    slot_cursor = (uint32_t)slots;
+    object_cursor = (uint32_t)objects;
+    if ((int32_t)count > 0) {
+        do {
+            *(uint32_t volatile *)slot_cursor = object_cursor;
+            slot_cursor += 4u;
+            object_cursor += sizeof(LisaSpatialObject);
+            remaining -= 1u;
+        } while (remaining != 0u);
     }
+    /* Even zero or signed-negative counts reach this unchecked wrapped store. */
+    *(uint32_t volatile *)((uint32_t)slots + count * 4u) = 0xffffffffu;
+    return 0;
 }
+
+
 
 enum {
     LO_WORD=sizeof(uint32_t), LO_SELF=offsetof(LisaSpatialObject,self),
