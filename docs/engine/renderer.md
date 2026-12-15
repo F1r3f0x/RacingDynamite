@@ -349,3 +349,5 @@ The chase camera tracks smoothly behind the vehicle looking forward along the ca
 
 
 The [texture span kernels](../ports/renderer-texture-spans.md) now execute readable C through the original public adapter interfaces. Their contracts compare shared memory access order, pixel bytes and supplied fault prefixes.
+
+Native sprite draw scales an integer recovered from the first conversion, publishes cosine before sine and stores the same positive sine in both off-diagonal slots. Its installed dispatch and supplied ordinary/transformed pixel closure are exercised separately from the wider numerical comparison. [Reviewed sprite draw behavior and limits](../ports/graphics-sprite-draw.md)

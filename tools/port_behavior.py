@@ -30,6 +30,13 @@ class Contract:
 
 # A review selects a known contract. Only the registry supplies executable paths.
 CONTRACTS = {
+    'sprite-draw-v1': Contract(
+        0x571b0, '_Gfx_DrawSpriteNative', 'tests/sprite_draw/run.py',
+        ('tests/sprite_draw/oracle.py', 'tests/sprite_draw/native_indirect.py',
+         'tests/sprite_draw/caller.c', 'tests/sprite_preparation/caller.c',
+         'tests/table_init/contract.py', 'tools/port_leaf_contract.py',
+         'tools/lisa_port_contract.py', 'tools/vendor_runtime.py', 'tools/matching_core.py'),
+        Path('build/sprite-draw'), 144),
     'sprite-raster-v1': Contract(
         0x65bb5, '_Gfx_RasterizeSpritePacket', 'tests/sprite_raster/run.py',
         ('tests/sprite_raster/oracle.py', 'tests/sprite_raster/caller.c',

@@ -1,0 +1,48 @@
+{
+  "rva": 356784,
+  "symbol": "Gfx_DrawSpriteNative",
+  "owner": "decomp/src/graphics_sprite.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "sprite-draw-v1",
+  "scope": "Compare numerical coefficients, signed-64 conversion low words, publication/conversion ordering, aliases, first faults and null transforms. Check all three x87 precisions, four rounding modes, masked exception flags, control word and live stack depths zero through five. Native tests verify original data, the installed production indirect caller and direct ABI, with ordinary/identity transformed pixels.",
+  "assumptions": [
+    "Windows x86 cdecl",
+    "Pinned VC4.2 cosine and sine intrinsics use the hardware operations; signed-64 conversions use the unchanged authenticated CRT ftol helper",
+    "Floating exceptions are masked and the incoming x87 stack has capacity for the original three temporary values",
+    "The original duplicated positive sine, cached final cosine, live angle reload and original zero/65536 data values are preserved"
+  ],
+  "exclusions": [
+    "Private frames, stack/code aliases and unused scratch condition flags",
+    "Unmasked floating traps/recovery and invalid incoming x87 stack capacity",
+    "Exhaustive rendering/gameplay fidelity; native transformed pixel coverage uses identity coefficients"
+  ],
+  "fixtures": {
+    "tests/sprite_draw/run.py": "15f2cc0fbdc6519039c0b6b0aa3860c3becdd5ce7c3ca99791a97d742ea09ad2",
+    "tests/sprite_draw/oracle.py": "70820388d4591291a2c28543fa0d77f7931ae0b33d683624b9b49486b8a9d003",
+    "tests/sprite_draw/native_indirect.py": "b6216939b68bc8aaf075d5b0170ea01c46e517888ae4c06801ee784c6773f241",
+    "tests/sprite_draw/caller.c": "455b244342a00a5c99bdc1285020a03d4e7fb2bbccc181e9ea21ca68fc8b7d17",
+    "tests/sprite_preparation/caller.c": "3778a65f6df1a519f7cb8ba4860f8468cfd3446b6d351f910ac260e193b915a8",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82",
+    "tools/vendor_runtime.py": "746ce6e23d58a049150d14a811f75c2ea5fd51916817ee276c593271e7aca17b",
+    "tools/matching_core.py": "56bd7503aa01043143cef4193d8fdb48a2b4a35598776716fec28171c6c1d42c"
+  },
+  "review": {
+    "commit": "721d45b20555102710298f44f8588b2017f9dddd",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-sprite-draw/reviewed",
+    "result": "build/sprite-draw/09719bc96146402a979b355b7e10e2af/result.json",
+    "result_sha256": "4e6d2d3dc5deff352a5408fdfb1bda67aac79028d51f48dc7c77bcc6167139db",
+    "owner_sha256": "922ba1e4426d6fdec28b04c1a93543dc811ba90e5ac4978c58b3b7909758224f",
+    "link_report_sha256": "a906ec02b3ae296baa9ae595ac142167dfd723061fc609f834afd1ac69c5ba61",
+    "cases_sha256": "809680105fd49a61735f7ca848c8bf99ffb74c039d38bcbf2df27613d45b140a",
+    "cases": 450,
+    "mutation_detections": 449,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 144
+    }
+  }
+}

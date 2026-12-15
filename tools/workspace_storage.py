@@ -10,6 +10,7 @@ import sys
 LIMIT_BYTES = 300_000_000_000
 HEADROOM_BYTES = 5_000_000_000
 MONITOR_SECONDS = 10
+RETAINED_ROOTS_FILE = '.racing-retained-storage.json'
 
 
 class StorageLimitError(ValueError):
@@ -24,6 +25,27 @@ def measure(workspace, scratch_parent=None):
             if roots[0].is_relative_to(scratch):
                 raise ValueError('Scratch root must not contain the workspace')
             roots.append(scratch)
+    config = roots[0] / RETAINED_ROOTS_FILE
+    if config.exists() or config.is_symlink():
+        if not config.is_file():
+            raise ValueError('Retained storage inventory must be a file: ' + str(config))
+        settings = json.loads(config.read_text())
+        if (not isinstance(settings, dict) or set(settings) != {'roots'}
+                or not isinstance(settings['roots'], list)
+                or any(not isinstance(item, str) or not item for item in settings['roots'])):
+            raise ValueError('Invalid retained storage roots in ' + str(config))
+        protected = tuple(roots)
+        for item in settings['roots']:
+            path = Path(item)
+            if not path.is_absolute():
+                raise ValueError('Retained storage root must be absolute: ' + item)
+            path = path.resolve(strict=True)
+            if any(path.is_relative_to(root) for root in roots):
+                continue
+            if any(root.is_relative_to(path) for root in protected):
+                raise ValueError('Retained storage root must not contain workspace or scratch: ' + item)
+            roots = [root for root in roots if not root.is_relative_to(path)]
+            roots.append(path)
     # One invocation counts shared hard links once, includes nested mounts, and
     # does not follow directory symlinks. Count external scratch explicitly.
     for attempt in range(3):

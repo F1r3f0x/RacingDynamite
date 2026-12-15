@@ -1,5 +1,6 @@
 """Budget boundaries and foreground termination without touching retained proof."""
 import io
+import json
 import os
 from pathlib import Path
 import subprocess
@@ -42,6 +43,47 @@ class WorkspaceStorageTests(unittest.TestCase):
             with patch.object(subprocess, 'run', return_value=subprocess.CompletedProcess([], 0, '', '')):
                 with self.assertRaisesRegex(ValueError, 'Incomplete'):
                     storage.measure(Path(tmp))
+
+    def test_retained_external_roots_and_shared_inodes_count_once(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / 'project'; root.mkdir()
+            scratch = Path(tmp) / 'scratch'; scratch.mkdir()
+            retained = Path(tmp) / 'retained'; retained.mkdir()
+            child = retained / 'child'; child.mkdir()
+            proof = root / 'proof'; proof.write_bytes(b'p' * 65536)
+            os.link(proof, retained / 'same-proof')
+            (retained / 'additional-proof').write_bytes(b'e' * 131072)
+            before = storage.measure(root, scratch)['allocated_bytes']
+            (root / storage.RETAINED_ROOTS_FILE).write_text(json.dumps(
+                {'roots': [str(child), str(retained), str(retained)]}))
+            report = storage.measure(root, scratch)
+            self.assertEqual(set(report['roots']), {str(root), str(scratch), str(retained)})
+            self.assertGreaterEqual(report['allocated_bytes'] - before, 131072)
+            raw = subprocess.check_output(['du', '-s', '-B1', '--', str(root), str(scratch), str(retained)], text=True)
+            self.assertEqual(report['allocated_bytes'], sum(int(line.split('\t')[0]) for line in raw.splitlines()))
+
+    def test_invalid_or_missing_retained_root_fails_closed(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / 'project'; root.mkdir()
+            config = root / storage.RETAINED_ROOTS_FILE
+            for settings in ({'roots': 'wrong'}, {'roots': [1]}, {'roots': ['relative']},
+                             {'roots': [str(Path(tmp) / 'missing')]}, {'roots': [tmp]}):
+                with self.subTest(settings=settings):
+                    config.write_text(json.dumps(settings))
+                    with self.assertRaises((ValueError, OSError)):
+                        storage.measure(root)
+
+    def test_nonfile_retained_inventory_does_not_silently_disable_accounting(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            config = root / storage.RETAINED_ROOTS_FILE
+            config.mkdir()
+            with self.assertRaisesRegex(ValueError, 'must be a file'):
+                storage.measure(root)
+            config.rmdir()
+            config.symlink_to(root / 'missing-inventory')
+            with self.assertRaisesRegex(ValueError, 'must be a file'):
+                storage.measure(root)
 
     def test_transient_scan_failure_retries_complete_measurement(self):
         root = Path('/project')

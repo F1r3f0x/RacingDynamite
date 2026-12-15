@@ -20,7 +20,13 @@ The cutover carries forward the previously qualified pure C definitions listed i
 ## Before a private build
 
 On the prepared Linux workspace, run these commands from the port checkout. The
-launcher counts both the workspace and external scratch. The hook runs the
+launcher counts the workspace, external scratch and retained locations listed
+in the workspace's optional `.racing-retained-storage.json`. Its format is
+`{"roots":["/absolute/path/to/retained-project-evidence"]}`. Roots must exist;
+overlapping locations and shared inodes are counted once. Missing or invalid
+entries stop admission. Keep this local inventory outside Git and update it
+when retained evidence changes location. This accounting remains a periodic
+guard, without an operating-system quota. The hook runs the
 preflight inside the pinned renderer environment before compiling the staged
 sources. The standalone diagnostic also checks the local hook configuration.
 

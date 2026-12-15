@@ -49,6 +49,10 @@ against the previous public tip. Run `python tools/port_records.py refresh`
 after tracking changes to update the local cache with a backup and preserve run
 history. The [private workflow](docs/workflow.md) explains the guarded preflight
 and `python tools/port_evidence.py` integrity and storage report.
+The workspace launcher's optional `.racing-retained-storage.json` also counts
+retained project evidence outside the workspace. See the
+[storage setup](docs/workflow.md#before-a-private-build) before building with
+such evidence.
 
 The staged gate replays all contracts with up to four isolated Wine workers.
 Use `RACING_REPLAY_WORKERS=1` for a serial run. New proofs share read-only

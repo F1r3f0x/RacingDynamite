@@ -141,3 +141,5 @@ The selected emulator produced no processor traps for the explicit unmasked/
 pending-x87 fixtures in this run. Those cases compare emulated states only;
 they do not verify real unmasked x87 trap delivery or its native exception frame.
 This limitation does not relax the strict complete145/39-byte code comparisons.
+
+The [reviewed complete C draw owner](../ports/graphics-sprite-draw.md) uses compiler intrinsics for cosine/sine and the authenticated signed-64 conversion helper. Scoped coefficient/ordering comparisons and the real installed native dispatch supersede the former source-frame and hand-written x87 exception for this function. Masked floating exception flags and valid incoming stack depths are checked; unmasked trap recovery and exhaustive rendered transforms remain excluded.
