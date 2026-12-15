@@ -837,102 +837,52 @@ void Race_UpdateNotifications(void)
     } while (offset < (int32_t)(RACE_MAX_NOTIFICATIONS * sizeof(RaceNotification)));
 }
 
-/*
- * @original Race_DrawNotifications (IGN_WIN.EXE @ 0x00441250, race.c)
- * @fidelity EXACT
- */
-/* Preserve the native x87 flash comparison and live font state. */
-__declspec(naked)
+typedef struct RacePlayerViewport {
+    uint8_t prefix[44];
+    int32_t left, top, right, bottom;
+    uint8_t suffix[16];
+} RacePlayerViewport;
+typedef char RacePlayerViewportLayout[(sizeof(RacePlayerViewport) == 76 &&
+    offsetof(RacePlayerViewport, left) == 44 && offsetof(RacePlayerViewport, bottom) == 56) ? 1 : -1];
+
+/* @original Race_DrawNotifications (IGN_WIN.EXE @ 0x00441250, race.c) */
 void Race_DrawNotifications(void)
 {
-    __asm {
-        sub esp, 4
-        push ebx
-        push esi
-        push edi
-        xor esi, esi
-        push ebp
-        xor edi, edi
+    int32_t i;
+    for (i = 0; i < RACE_MAX_NOTIFICATIONS; ++i) {
+        volatile RaceNotification *slot = g_pRaceNotifications + i;
+        volatile int32_t elapsed, layout;
+        int32_t offset, target, x, y, font;
+        volatile RacePlayerViewport *player;
 
-    draw_slot:
-        mov ebx, dword ptr [g_pRaceNotifications]
-        add ebx, esi
-        cmp dword ptr [ebx], 1
-        jne next_slot
-        fild dword ptr [ebx + 0x70]
-        mov ebp, dword ptr [ebx + 0x6c]
-        lea ecx, [ebp*2]
-        mov dword ptr [esp + 0x10], ecx
-        fild dword ptr [esp + 0x10]
-        call _CIfmod
-        mov dword ptr [esp + 0x10], ebp
-        fild dword ptr [esp + 0x10]
-        fcompp
-        fnstsw ax
-        test ah, 1
-        jne next_slot
-        mov ecx, dword ptr [ebx + 0x74]
-        cmp ecx, -1
-        jne short center_in_viewport
-        mov eax, dword ptr [g_gameWidth553000]
-        cdq
-        sub eax, edx
-        sar eax, 1
-        jmp short draw_text
+        if (slot->active != 1)
+            continue;
+        elapsed = slot->elapsed_ticks;
+        offset = slot->y_offset;
+        /* The x87 comparison skips unordered results as well as late phases. */
+        if (!(fmod((double)elapsed, (double)(int32_t)(2u * (uint32_t)offset)) <= (double)offset))
+            continue;
 
-    center_in_viewport:
-        lea eax, [ecx + ecx*8]
-        lea eax, [ecx + eax*2]
-        mov ecx, dword ptr [g_pGamePlayers]
-        lea eax, [ecx + eax*4]
-        mov ecx, dword ptr [eax + 0x2c]
-        mov eax, dword ptr [eax + 0x34]
-        sub eax, ecx
-        cdq
-        sub eax, edx
-        sar eax, 1
-        add eax, ecx
+        target = slot->target_player;
+        if (target == -1) {
+            x = *(volatile int32_t *)&g_gameWidth553000 / 2;
+        } else {
+            int32_t left, right;
+            player = (volatile RacePlayerViewport *)((uintptr_t)g_pGamePlayers +
+                                                     (uint32_t)target * sizeof(*player));
+            left = player->left;
+            right = player->right;
+            x = (int32_t)((uint32_t)left + (int32_t)((uint32_t)right - (uint32_t)left) / 2);
+        }
 
-    draw_text:
-        mov ecx, dword ptr [g_raceHudFontLayoutIndex527F2C]
-        add ebx, 4
-        mov edx, dword ptr [g_SystemFonts + ecx*4]
-        lea ebp, [edx + edx*4]
-        lea ecx, [ebp + ebp*4]
-        mov ebp, dword ptr [g_raceHudFontLayoutIndex527F2C]
-        shl ecx, 6
-        mov dword ptr [g_fonts + 0x4 + ecx], 1
-        mov ecx, 5
-        sub ecx, ebp
-        lea ebp, [edi + 1]
-        imul ecx, ebp
-        shl ecx, 3
-        mov ebp, dword ptr [g_pGamePlayers]
-        add ecx, dword ptr [ebp + 0x38]
-        push ecx
-        push eax
-        push edx
-        push ebx
-        call Font_DrawText
-        add esp, 0x10
-        mov ecx, dword ptr [g_raceHudFontLayoutIndex527F2C]
-        mov eax, dword ptr [g_SystemFonts + ecx*4]
-        lea edx, [eax + eax*4]
-        lea eax, [edx + edx*4]
-        shl eax, 6
-        mov dword ptr [g_fonts + 0x4 + eax], 0
-
-    next_slot:
-        add esi, 0x78
-        inc edi
-        cmp esi, 0x258
-        jl draw_slot
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, 4
-        ret
+        font = g_SystemFonts[g_raceHudFontLayoutIndex527F2C];
+        layout = g_raceHudFontLayoutIndex527F2C;
+        ((volatile FontSlot *)g_fonts)[font].alignment = 1;
+        player = (volatile RacePlayerViewport *)g_pGamePlayers;
+        y = (int32_t)((uint32_t)player->bottom + (5u - (uint32_t)layout) * (i + 1u) * 8u);
+        Font_DrawText((const char *)slot->text, font, x, y);
+        font = g_SystemFonts[g_raceHudFontLayoutIndex527F2C];
+        ((volatile FontSlot *)g_fonts)[font].alignment = 0;
     }
 }
 
@@ -1527,76 +1477,50 @@ void Race_RecalculateStandings(void)
 #undef STANDING_COUNT
 }
 
-/*
- * @original Race_MirrorViewportH (IGN_WIN.EXE @ 0x00438180, race.c)
- * @fidelity EXACT
- */
-__declspec(naked)
+/* @original Race_MirrorViewportH (IGN_WIN.EXE @ 0x00438180, race.c) */
 void Race_MirrorViewportH(int32_t player_index)
 {
-    /* The first write can change the live right bound. Read it again before
-     * the second write, then reload both bounds for the signed half width. */
-    enum { LEFT = 0x2c, TOP = 0x30, RIGHT = 0x34, BOTTOM = 0x38 };
-    __asm {
-        mov eax, [esp + 4]
-        push ebx
-        push esi
-        mov ecx, g_pGamePlayers
-        push edi
-        lea esi, [eax + eax*8]
-        push ebp
-        lea esi, [eax + esi*2]
-        mov ebx, [ecx + esi*4 + TOP]
-        mov edx, [ecx + esi*4 + BOTTOM]
-        lea esi, [ecx + esi*4]
-        cmp edx, ebx
-        jle finished
-        mov ecx, g_gameWidth553000
-        imul ecx, ebx
-    next_row:
-        xor edi, edi
-        mov eax, [esi + RIGHT]
-        sub eax, [esi + LEFT]
-        cdq
-        sub eax, edx
-        sar eax, 1
-        test eax, eax
-        jle row_done
-    swap_pair:
-        mov eax, [esi + LEFT]
-        mov edx, [esi + RIGHT]
-        add eax, edi
-        sub edx, edi
-        lea ebp, g_gameSurfaceBuffer563DB0[eax + ecx]
-        mov dl, g_gameSurfaceBuffer563DB0[edx + ecx - 1]
-        xor eax, eax
-        mov al, [ebp]
-        mov [ebp], dl
-        mov edx, [esi + RIGHT]
-        sub edx, edi
-        inc edi
-        mov g_gameSurfaceBuffer563DB0[edx + ecx - 1], al
-        mov eax, [esi + RIGHT]
-        sub eax, [esi + LEFT]
-        cdq
-        sub eax, edx
-        sar eax, 1
-        cmp eax, edi
-        jg swap_pair
-    row_done:
-        mov eax, g_gameWidth553000
-        inc ebx
-        add ecx, eax
-        mov edx, [esi + BOTTOM]
-        cmp edx, ebx
-        jg next_row
-    finished:
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        ret
-    }
+    volatile RacePlayerViewport *player = (volatile RacePlayerViewport *)(
+        (uintptr_t)g_pGamePlayers + (uint32_t)player_index * sizeof(*player));
+    const volatile int32_t *width = &g_gameWidth553000;
+    uint32_t row;
+    int32_t y = player->top;
+    int32_t bottom = player->bottom;
+
+    if (bottom <= y)
+        return;
+    row = (uint32_t)*width * (uint32_t)y;
+    do {
+        int32_t x = 0;
+        int32_t right, left;
+
+        right = player->right;
+        left = player->left;
+        while (x < (int32_t)((uint32_t)right - (uint32_t)left) / 2) {
+            volatile uint8_t *first, *last;
+            uint8_t first_pixel;
+            volatile uint8_t last_pixel;
+            uintptr_t base = (uintptr_t)g_gameSurfaceBuffer563DB0 + row;
+
+            left = player->left;
+            right = player->right;
+            first = (volatile uint8_t *)(base + (uint32_t)left + (uint32_t)x);
+            last = (volatile uint8_t *)(base + (uint32_t)right - (uint32_t)x - 1u);
+            last_pixel = *last;
+            first_pixel = *first;
+            *first = last_pixel;
+            /* The first pixel store can alias and change the right bound. */
+            right = player->right;
+            last = (volatile uint8_t *)(base + (uint32_t)right - (uint32_t)x - 1u);
+            *last = first_pixel;
+            ++x;
+            right = player->right;
+            left = player->left;
+        }
+        row += (uint32_t)*width;
+        ++y;
+        bottom = player->bottom;
+    } while (y < bottom);
 }
 
 const double g_raceWaveCoefficients[5] = {-100.0, 300.0, 2.0, 0.5, 0.75};
@@ -2091,13 +2015,6 @@ typedef char RaceConfigHeadingCopy[(offsetof(RaceVehicleConfig, heading_copy) ==
 typedef char RaceConfigResetC0[(offsetof(RaceVehicleConfig, resetc0) == 0xc0) ? 1 : -1];
 typedef char RaceConfigAngleCopy[(offsetof(RaceVehicleConfig, angle_copy) == 0xb0) ? 1 : -1];
 
-typedef struct RacePlayerViewport {
-    uint8_t prefix[44];
-    int32_t left, top, right, bottom;
-    uint8_t suffix[16];
-} RacePlayerViewport;
-typedef char RacePlayerViewportLayout[(sizeof(RacePlayerViewport) == 76 &&
-    offsetof(RacePlayerViewport, left) == 44 && offsetof(RacePlayerViewport, bottom) == 56) ? 1 : -1];
 
 const volatile double g_raceSceneFactors[3] = {0.5, 204.796875, 327.675}; /* VA 0x0047A848 */
 

@@ -159,6 +159,35 @@ def verify_linked_fpo_frame(original, linked, symbols, symbol, rva, frame, owner
             'bytes': frame[1], 'owner': owner, 'linked_fpo': list(expected)}
 
 
+def verify_linked_c_successor(original, linked, symbols, symbol, following, owner,
+                              original_rva, original_frame, original_next_rva):
+    """Check both complete extents and alignment using the C body's measured FPO size."""
+    _require_fpo_frame(original, original_rva, original_frame, 'Original')
+    entry, successor = symbols[symbol], symbols[following]
+    if any(not item['function'] or item['owner'] != owner for item in (entry, successor)):
+        raise ValueError('Linked C frame or successor owner differs: ' + symbol)
+    linked_pe = pefile.PE(data=linked, fast_load=True)
+    linked_base = linked_pe.OPTIONAL_HEADER.ImageBase
+    rva = entry['address'] - linked_base
+    next_rva = successor['address'] - linked_base
+    [frame] = [row for row in FPO.iter_unpack(debug_overlay(linked)[2]) if row[0] == rva]
+    _require_fpo_frame(linked, rva, (0, *frame[1:]), 'Linked')
+    if frame[3] != original_frame[3]:
+        raise ValueError('Linked C frame argument count differs: ' + symbol)
+    original_pe = pefile.PE(data=original, fast_load=True)
+    for image, start, size, end in ((original_pe, original_rva, original_frame[1], original_next_rva),
+                                    (linked_pe, rva, frame[1], next_rva)):
+        section = image.get_section_by_rva(start)
+        padding = end - start - size
+        if (section is None or section is not image.get_section_by_rva(end) or
+                not section.Characteristics & 0x20000000 or end & 15 or
+                not 0 <= padding < 16 or
+                image.get_data(start + size, padding) != b'\xcc' * padding):
+            raise ValueError('Unexpected executable extent or successor alignment: ' + symbol)
+    return dict(original_rva=original_rva, linked_rva=rva, next_linked_rva=next_rva,
+                padding_bytes=padding, linked_fpo=list(frame))
+
+
 def pdb_identity(pdb):
     """Read the PDB info stream (stream 1) from the pinned linker's MSF 2 file."""
     if len(pdb) < 60 or pdb[:44] != b'Microsoft C/C++ program database 2.00\r\n\x1aJG\0\0':

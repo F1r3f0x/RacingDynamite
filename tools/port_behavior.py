@@ -30,6 +30,24 @@ class Contract:
 
 # A review selects a known contract. Only the registry supplies executable paths.
 CONTRACTS = {
+    'viewport-hud-v1': Contract(
+        0x41250, '_Race_DrawNotifications', 'tests/race_viewport_effects/run_hud.py',
+        ('tests/race_viewport_effects/replay.py', 'tests/race_viewport_effects/contract.py',
+         'tests/race_viewport_effects/hud-caller.c', 'tests/table_init/contract.py',
+         'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/viewport-hud-contract'), 65),
+    'viewport-mirror-v1': Contract(
+        0x38180, '_Race_MirrorViewportH', 'tests/race_viewport_effects/run_mirror.py',
+        ('tests/race_viewport_effects/replay.py', 'tests/race_viewport_effects/contract.py',
+         'tests/race_viewport_effects/mirror-caller.c', 'tests/table_init/contract.py',
+         'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/viewport-mirror-contract'), 67),
+    'viewport-preview-v1': Contract(
+        0xce90, '_Menu_ResetCarPreviewState', 'tests/race_viewport_effects/run_preview.py',
+        ('tests/race_viewport_effects/replay.py', 'tests/race_viewport_effects/contract.py',
+         'tests/race_viewport_effects/preview-caller.c', 'tests/table_init/contract.py',
+         'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/viewport-preview-contract'), 68),
     'color-blend-v1': Contract(
         0x2450, '_Color_BuildBlendTable', 'tests/color_builders/run_blend.py',
         ('tests/color_builders/replay.py', 'tests/color_builders/contract.py', 'tests/color_builders/caller.c',

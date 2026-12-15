@@ -4,7 +4,8 @@ import pefile
 from capstone import Cs, CS_ARCH_X86, CS_MODE_32
 
 from matching_core import compare_function
-from windows_debug import FPO, bind_compiler_frame, compiler_frame_offset, debug_overlay
+from windows_debug import (FPO, bind_compiler_frame, compiler_frame_offset, debug_overlay,
+                           verify_linked_c_successor)
 
 MENU_COEFFICIENTS = ('_g_menuWaveCoefficients', 0x79148, 6 * 8)
 RACE_COEFFICIENTS = ('_g_raceWaveCoefficients', 0x7a608, 5 * 8)
@@ -27,6 +28,7 @@ RACE_SIZE = 413
 LAP_SYMBOL = '_Race_UpdateLapTimes'
 NOTIFY_ADD = '_Race_AddNotification'
 NOTIFY_DRAW = '_Race_DrawNotifications'
+MIRROR = '_Race_MirrorViewportH'
 WARNING = '_Race_UpdateWrongWayWarning'
 LEADER = '_Race_UpdateLeader'
 INTRO_CAMERA = '_Race_UpdateIntroCamera'
@@ -39,7 +41,6 @@ RACE_REGIONS = {
     RACE_SYMBOL: (RACE_RVA, RACE_SIZE, 1),
     LAP_SYMBOL: (0x410c0, 166, 0),
     NOTIFY_ADD: (0x41170, 152, 4),
-    NOTIFY_DRAW: (0x41250, 260, 0),
     WARNING: (0x3edf0, 311, 3),
     LEADER: (0x38050, 303, 0),
     INTRO_CAMERA: (0x3d410, 297, 0),
@@ -215,10 +216,6 @@ def verify_race_object(coff, original, addresses):
         ('push', 'esi'), ('mov', f'eax, dword ptr [{notify:#x}]'),
         ('push', 'edi'), ('xor', 'esi, esi'),
     ]
-    draw_prologue = [
-        ('sub', 'esp, 4'), ('push', 'ebx'), ('push', 'esi'), ('push', 'edi'),
-        ('xor', 'esi, esi'), ('push', 'ebp'), ('xor', 'edi, edi'),
-    ]
     warning_prologue = [
         ('mov', 'eax, dword ptr [esp + 4]'), ('sub', 'esp, 8'),
         ('mov', 'ecx, eax'), ('shl', 'ecx, 8'), ('push', 'esi'), ('push', 'edi'),
@@ -338,8 +335,7 @@ def verify_linked_hud(original, linked, symbols):
     for name, following, rva, size, next_rva in (
             (CONFIRM, '_sub_00438A60', 0x38880, 466, 0x38a60),
             ('_Race_ExecuteRasterCommands', LEADER, 0x38030, 32, 0x38050),
-            (LEADER, '_Race_MirrorViewportH', 0x38050, 303, 0x38180),
-            ('_Race_MirrorViewportH', RACE_SYMBOL, 0x38180, 141, 0x38210),
+            (LEADER, MIRROR, 0x38050, 303, 0x38180),
             (INTRO_CAMERA, '_sub_0043D540', 0x3d410, 297, 0x3d540),
             (VEHICLE_CAMERA, '_sub_00442EC0', 0x42d70, 322, 0x42ec0),
             (SMOOTHING, '_sub_00444E20', 0x44c20, 499, 0x44e20),
@@ -348,8 +344,7 @@ def verify_linked_hud(original, linked, symbols):
             (PALETTE_FADE, '_Screenshot_SaveTGA', 0x45f20, 278, 0x46040),
             (WARNING, '_sub_0043EF30', 0x3edf0, 311, 0x3ef30),
             (NOTIFY_ADD, '_Race_UpdateNotifications', 0x41170, 152, 0x41210),
-            ('_Race_UpdateNotifications', NOTIFY_DRAW, 0x41210, 54, 0x41250),
-            (NOTIFY_DRAW, '_Race_RestorePalette', 0x41250, 260, 0x41360)):
+            ('_Race_UpdateNotifications', NOTIFY_DRAW, 0x41210, 54, 0x41250)):
         entry, next_entry = symbols[name], symbols[following]
         linked_rva = entry['address'] - base
         gap = next_rva - rva - size
@@ -360,4 +355,9 @@ def verify_linked_hud(original, linked, symbols):
                 candidate.get_data(linked_rva + size, gap) != fill):
             raise ValueError('Linked race HUD relative placement differs: ' + name)
         placements[name] = {'original_rva': rva, 'linked_rva': linked_rva, 'padding_bytes': gap}
+    for name, following, rva, frame, next_rva in (
+            (MIRROR, RACE_SYMBOL, 0x38180, (0, 141, 0, 1, 5137), 0x38210),
+            (NOTIFY_DRAW, '_Race_RestorePalette', 0x41250, (0, 260, 1, 0, 5131), 0x41360)):
+        placements[name] = verify_linked_c_successor(
+            original, linked, symbols, name, following, 'race.obj', rva, frame, next_rva)
     return placements

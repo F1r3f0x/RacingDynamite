@@ -10,7 +10,8 @@ from matching_core import Coff, compare_function
 from transition_wave_frames import MENU_COEFFICIENTS, readonly_span, verify_coefficients
 from windows_debug import (FPO, bind_compiler_frame, compiler_frame_offset, debug_overlay,
                            verify_compiler_fpo_absence, verify_linked_fpo_absence,
-                           verify_compiler_fpo_frame, verify_linked_fpo_frame)
+                           verify_compiler_fpo_frame, verify_linked_fpo_frame,
+                           verify_linked_c_successor)
 
 SOURCE = 'decomp/src/menu.c'
 NODE = '_Menu_DrawBackgroundNode'
@@ -659,7 +660,6 @@ def verify_linked(original, linked, symbols):
         ('_Menu_InitSceneResources', '_Menu_LoadTexturePages', 0xca60, 760, 0xcd60),
         ('_Menu_LoadTexturePages', '_Menu_LoadShadeTables', 0xcd60, 145, 0xce00),
         ('_Menu_LoadShadeTables', '_Menu_ResetCarPreviewState', 0xce00, 133, 0xce90),
-        ('_Menu_ResetCarPreviewState', LOBBY, 0xce90, 47, 0xcec0),
         ('_Menu_DestroyVehicleSprites', '_Gfx_SetViewDistance', 0x10d20, 73, 0x10d70),
         ('_Gfx_SetViewDistance', '_Menu_ProcessControls', 0x10d70, 15, 0x10d80),
         ('_Menu_PollAudio', TRANSITION, 0x11630, 15, 0x11640),
@@ -689,6 +689,9 @@ def verify_linked(original, linked, symbols):
                 source.get_data(end, gap) != fill or candidate.get_data(linked_end, gap) != fill):
             raise ValueError('Linked menu relative placement differs: ' + current)
         relative_entries[current] = {'linked_rva': linked_rva, 'next_linked_rva': next_rva, 'padding_bytes': gap}
+    relative_entries['_Menu_ResetCarPreviewState'] = verify_linked_c_successor(
+        original, linked, symbols, '_Menu_ResetCarPreviewState', LOBBY, 'menu.obj',
+        0xce90, (0, 47, 0, 1, 259), 0xcec0)
     return {'entry_rvas': entries, 'int3_padding_bytes': sum(size for _, size in gaps),
             'restore_settings_frame': verify_linked_restore_frame(original, linked, symbols),
             'raster_initializer_frame': verify_linked_fpo_frame(

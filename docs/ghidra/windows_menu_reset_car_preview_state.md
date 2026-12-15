@@ -45,10 +45,12 @@
 8. Returns.
 
 ## Callers and Integration
-- `Menu_ToggleScreenModeCallback` (`0x0040D550`, RVA `0x0D550`) invokes `Menu_ResetCarPreviewState(g_menuUnknown4be710)` when toggling fullscreen/windowed modes to reset the car preview model state.
+- `Menu_ToggleScreenModeCallback` (`0x00404610`, RVA `0x4610`) invokes `Menu_ResetCarPreviewState(g_menuUnknown4be710)` when toggling fullscreen/windowed modes to reset the car preview model state.
 - Referenced across menu car selection workflows to re-initialize 3D car model slot reservations.
 
 ## Validation
 - Tested via differential Unicorn emulation in `tools/verify_menu.py` (Test 42).
 - Verifies register preservation (`ebx`, `esi`, `edi`, `ebp`, stack pointer) and identical state updates across 20 randomized poisoned trials.
 - Validated via `tools/verify_matching.py` and `tools/verify_fidelity.py`.
+
+The [reviewed C behavior](../ports/race-viewport-effects.md#car-preview-reset) checks both direction states, the fault prefix and the authenticated caller with modeled display services.

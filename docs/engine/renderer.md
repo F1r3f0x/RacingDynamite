@@ -40,6 +40,8 @@ In windowed mode the constructor allocates 640 × 480 offscreen surfaces while s
 
 A display rebuild resets the type-1 records without releasing their interfaces. It uses the live backbuffer count as it walks the fullscreen flip chain, and preserves the flags bytes in its separate palette buffer. [Rebuild behavior and verification](../ports/surface-rebuild.md)
 
+The race HUD notice path reloads the layout and font ID after drawing. The viewport mirror rereads the right bound after its first pixel store, including when the first store changes that bound. [Viewport and HUD evidence](../ports/race-viewport-effects.md)
+
 The sections below describe the broader engine from earlier reconstruction work.
 
 ## 1. Overview

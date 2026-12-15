@@ -4,6 +4,7 @@
  */
 
 #include "menu.h"
+#include <string.h>
 #include "crt_heap.h"
 #include "crt_float_to_integer.h"
 #include "crt_inverse_trig_entry.h"
@@ -3461,30 +3462,28 @@ extern volatile int32_t g_menuUnknown63a464;               /* VA 0x0063A464 */
 extern volatile int32_t g_menuUnknown63a3dc;               /* VA 0x0063A3DC */
 extern volatile int32_t g_menuSelectedCarPreviewIndex;     /* VA 0x0063A45C */
 
-/*
- * @original Menu_ResetCarPreviewState (IGN_WIN.EXE @ 0x0040CE90, menu.c)
- * @fidelity EXACT
- */
-/* Preserve original REP direction/fault state and ECX publication schedule.
- * Complete-unit C variants differ; see windows_menu_preview_reset_matching.md. */
-__declspec(naked)
-void Menu_ResetCarPreviewState(void *arg) {
-    enum { PREVIEW_SLOT_WORDS = sizeof(g_menuCarModelActiveSlots) /
-                               sizeof(g_menuCarModelActiveSlots[0]) };
-    __asm {
-        push edi
-        xor eax, eax
-        mov edi, offset g_menuCarModelActiveSlots
-        mov ecx, PREVIEW_SLOT_WORDS
-        rep stosd
-        xor ecx, ecx
-        pop edi
-        mov g_menuUnknown63a458, ecx
-        mov g_menuUnknown63a464, ecx
-        mov g_menuUnknown63a3dc, -1
-        mov g_menuSelectedCarPreviewIndex, ecx
-        ret
+#pragma intrinsic(memcmp)
+
+/* @original Menu_ResetCarPreviewState (IGN_WIN.EXE @ 0x0040CE90, menu.c) */
+void Menu_ResetCarPreviewState(void *unused)
+{
+    const unsigned char reverse_marker[3] = {1, 0, 0};
+    const unsigned char forward_marker[3] = {0, 0, 0};
+    uintptr_t slot = (uintptr_t)g_menuCarModelActiveSlots;
+    uint32_t step;
+    unsigned i;
+
+    (void)unused;
+    /* Keep the incoming direction used by the original string store. */
+    step = memcmp(reverse_marker + 1, forward_marker + 1, 2) == 0 ? 4u : (uint32_t)-4;
+    for (i = 0; i < sizeof(g_menuCarModelActiveSlots) / sizeof(g_menuCarModelActiveSlots[0]); ++i) {
+        *(volatile uint32_t *)slot = 0;
+        slot += step;
     }
+    g_menuUnknown63a458 = 0;
+    g_menuUnknown63a464 = 0;
+    g_menuUnknown63a3dc = -1;
+    g_menuSelectedCarPreviewIndex = 0;
 }
 
 extern char g_logStringFormat[];

@@ -1,0 +1,43 @@
+{
+  "rva": 52880,
+  "symbol": "Menu_ResetCarPreviewState",
+  "owner": "decomp/src/menu.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "viewport-preview-v1",
+  "scope": "Compare ordered reset stores in both direction states, protected storage and the modeled original screen-mode callback. A native caller checks both direction states.",
+  "assumptions": [
+    "Windows x86 cdecl",
+    "The original display-mode callback is authenticated and executes in emulation with modeled peripheral calls",
+    "Caller argument is unused; native direct fixture supplies a placeholder and preserves the checked direction state"
+  ],
+  "exclusions": [
+    "Actual window and DirectDraw reset behavior",
+    "Fault recovery and arbitrary corrupted private stack frames"
+  ],
+  "fixtures": {
+    "tests/race_viewport_effects/run_preview.py": "3b65dcd38b96e26910b3dcfc3400803d42be85437b16e43bda2950d27f411b96",
+    "tests/race_viewport_effects/replay.py": "ff7015d47bb5c7c439471c0de05487a5389a72ec26e8b59276baeec9674c9a7d",
+    "tests/race_viewport_effects/contract.py": "8ea09e10363a4021b69056411186d4ef28122fa783044907b47d62ed2bbd0cd4",
+    "tests/race_viewport_effects/preview-caller.c": "a158ed0fdbd122e6e667da7b35034575abe76b3c6190984a503b071567b83671",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
+  },
+  "review": {
+    "commit": "f401f6a1ea3fe1e9fc6a09cbd5ec6d93458619c3",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-race-viewport-effects/reviewed",
+    "result": "build/viewport-preview-contract/20d6fb03c6d84b8dbfa094961b3e06a4/result.json",
+    "result_sha256": "aa5c2ed938072d83733e33e56adfff62f9a14d45a97d6c81c484c9948d8867fd",
+    "owner_sha256": "138da24214ce3a4660b0b56bed416429f0c3854d1d702c066c0feb51e0ff3d9e",
+    "link_report_sha256": "86baa6888a81baf577723153698da02d75bf9353642dbbff318d8678b24627c6",
+    "cases_sha256": "bc0edc4c0b00e2f8f75d23b617ab2344f7f0c8c17a3b35b0013c17c231207a64",
+    "cases": 7,
+    "mutation_detections": 2,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 68
+    }
+  }
+}

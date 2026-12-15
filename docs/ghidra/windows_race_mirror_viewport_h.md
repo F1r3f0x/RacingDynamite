@@ -9,13 +9,13 @@ This document records the authentic binary analysis and C89 reconstruction of `R
 ## 1. Binary Provenance and Classification
 
 - **Virtual Address**: `0x00438180` (RVA `0x38180`)
-- **Code Size**: 141 bytes (`0x00438180` - `0x0043820C`, followed by 3 bytes of alignment padding `0x8D 0xB4 0x26` to `0x00438210`)
+- **Code Size**: 141 bytes (`0x00438180` - `0x0043820C`, followed by 3 bytes of INT3 alignment padding to `0x00438210`)
 - **FPO Data**: `(141, 0, 1, 5137)`
   - Frame pointer omitted, 0 local dword stack variables, 1 parameter (`player_index`), 4 saved registers (`ebx`, `esi`, `edi`, `ebp`, flags `0x1411`)
 - **SHA-256**: `06c488be7569442bd6b75f6f3b0f11ddcaee2356156bdab0f4b4c9fe06c915ea`
 - **Calling Convention**: `cdecl` (`void Race_MirrorViewportH(int32_t player_index)`)
 - **Signature**: `void Race_MirrorViewportH(int32_t player_index)`
-- **Classification**: `production_code` (in-race horizontal viewport buffer mirroring / flipping for rear-view or split-screen perspectives)
+- **Classification**: `production_code` (horizontal viewport mirroring; direct game call not located)
 
 ---
 
@@ -122,7 +122,7 @@ This document records the authentic binary analysis and C89 reconstruction of `R
 
 ---
 
-## 5. Reconstructed C89 Implementation
+## 5. Early C89 Sketch
 
 ```c
 /*
@@ -193,3 +193,5 @@ In the same complete race object, the 114-byte lap-time formatter at RVA
 labels at operand offsets 6 and 70 change to `$T30093` and `$T30095`.
 The original operands address VA `0x47a950` and `0x47a958`. Both
 eight-byte COFF initializers agree with their respective original cells.
+
+The [reviewed C behavior](../ports/race-viewport-effects.md#horizontal-mirroring) preserves the original right-first pixel read and repeated bound reads, including the tested overlap.

@@ -49,7 +49,7 @@ The routine iterates over the 5 notification slots and renders active ones using
 |---|---|---|
 | `+0x2C` | `int32_t` | `x_min`: Viewport left boundary in screen coordinates |
 | `+0x34` | `int32_t` | `x_max`: Viewport right boundary in screen coordinates |
-| `+0x38` | `int32_t` | `y_top`: Primary HUD vertical top origin |
+| `+0x38` | `int32_t` | `y_top`: Primary viewport bottom used as the notice origin |
 
 ---
 
@@ -72,12 +72,12 @@ The routine iterates over the 5 notification slots and renders active ones using
    - Sets centered alignment: `g_fonts[font_id].alignment = 1;` (Center).
 5. **Vertical Spacing (`y`)**:
    - Vertical spacing uses the same HUD font-layout index:
-     `y = g_pGamePlayers[0].y_top + (5 - hud_font_layout_index) * (i + 1) * 8;`
+     `y = g_pGamePlayers[0].bottom + (5 - hud_font_layout_index) * (i + 1) * 8;`
      This field is not a player number; the HUD layout selector also sets values `6` and `7` for resolution-dependent paths.
 6. **Rendering**:
    - Invokes `Font_DrawText(slot->text, font_id, x, y);`.
 7. **Alignment Cleanup**:
-   - Restores default alignment: `g_fonts[font_id].alignment = 0;` (Left).
+   - Resamples the font layout and system font ID, then sets that font's alignment to zero.
 
 ---
 
@@ -140,7 +140,7 @@ The routine iterates over the 5 notification slots and renders active ones using
 0x00441301: imul     ecx, ebp                   ; ecx = (5 - hud_font_layout_index) * (i + 1)
 0x00441304: shl      ecx, 3                     ; ecx = ((5 - hud_font_layout_index) * (i + 1)) * 8
 0x00441307: mov      ebp, dword ptr [0x552ffc]  ; ebp = g_pGamePlayers
-0x0044130D: add      ecx, dword ptr [ebp + 0x38]; ecx += g_pGamePlayers[0].y_top
+0x0044130D: add      ecx, dword ptr [ebp + 0x38]; ecx += g_pGamePlayers[0].bottom
 0x00441310: push     ecx                        ; arg 4: y
 0x00441311: push     eax                        ; arg 3: x
 0x00441312: push     edx                        ; arg 2: font_id
@@ -167,7 +167,7 @@ The routine iterates over the 5 notification slots and renders active ones using
 
 ---
 
-## 5. Reconstruction
+## 5. Early C89 Sketch
 
 ```c
 /*
@@ -231,3 +231,5 @@ logging owner's existing `%s` string. The pinned compiler also
 renumbers the lap-time formatter's eight-byte literals to `$T30084`
 and `$T30086`. Their consuming operands and full initializer bytes
 still bind them to VAs `0x47a950` and `0x47a958`.
+
+The [reviewed C behavior](../ports/race-viewport-effects.md#race-notices) establishes the ordered elapsed/half-period reads and the live font reset after the native HUD draw.
