@@ -3367,154 +3367,149 @@ void Lisa_DrawCompositedSpanRows(LisaOpaqueSpanCursor *cursor)
 }
 
 #pragma code_seg(".raster")
-/* @original Lisa_EmitRasterPackets (IGN_WIN.EXE @ 0x0064E4E0, original source unknown)
- * @fidelity EXACT
- * EBX is the packet destination; ESI, EAX and EDX carry U, V and fixed X.
- */
-__declspec(naked)
+/* @original Lisa_EmitRasterPackets (IGN_WIN.EXE) */
 void Lisa_EmitRasterPackets(LisaRasterPacketCursor *cursor)
 {
-    __asm {
-        mov edi, edx
-        shr edi, 11
-        and edi, 1ch
-    packet_row:
-        mov ebp, dword ptr g_lisaRasterEdgeState.u_corrections[edi]
-        mov edi, dword ptr g_lisaRasterEdgeState.v_corrections[edi]
-        add ebp, esi
-        add edi, eax
-        mov [ebx + 4], ebp
-        mov ebp, g_lisaRasterEdgeState.u_step
-        mov [ebx], edi
-        add esi, ebp
-        mov ebp, g_lisaRasterEdgeState.x_step
-        mov edi, edx
-        add edx, ebp
-        sar edi, 16
-        mov ebp, g_lisaRasterEdgeState.v_step
-        mov [ebx + 8], edi
-        mov edi, edx
-        shr edi, 11
-        add eax, ebp
-        and edi, 1ch
-        add ebx, 12
-        dec ecx
-        jg short packet_row
-        ret
-    }
+    volatile uint32_t output_address = (uint32_t)(uintptr_t)cursor->output;
+    volatile uint32_t u = cursor->u;
+    volatile uint32_t v = cursor->v;
+    volatile uint32_t x = cursor->x16_16;
+    volatile uint32_t remaining = cursor->remaining;
+    volatile uint32_t correction_offset;
+    volatile uint32_t u_correction;
+    volatile uint32_t v_correction;
+    volatile uint32_t u_step;
+    volatile uint32_t v_step;
+    volatile uint32_t x_step;
+    volatile uint32_t x_integer;
+
+    int again;
+
+    do {
+        correction_offset = (x >> 11) & 0x1cu;
+        u_correction = g_lisaRasterUCorrections[correction_offset >> 2];
+        v_correction = g_lisaRasterVCorrections[correction_offset >> 2];
+        *(volatile uint32_t *)(uintptr_t)(output_address + 4u) = u + u_correction;
+        u_step = g_lisaRasterUStep;
+        *(volatile uint32_t *)(uintptr_t)output_address = v + v_correction;
+        u += u_step;
+        x_step = g_lisaRasterLeftStep;
+        x_integer = x >> 16;
+        if ((x & 0x80000000u) != 0) {
+            x_integer |= 0xffff0000u;
+        }
+        x += x_step;
+        v_step = g_lisaRasterVStep;
+        *(volatile uint32_t *)(uintptr_t)(output_address + 8u) = x_integer;
+        v += v_step;
+        correction_offset = (x >> 11) & 0x1cu;
+        output_address += 12u;
+        again = (int32_t)remaining > 1;
+        remaining--;
+    } while (again);
+
+    cursor->output = (uint32_t *)(uintptr_t)output_address;
+    cursor->u = u;
+    cursor->v = v;
+    cursor->x16_16 = x;
+    cursor->correction_byte_offset = correction_offset;
+    cursor->remaining = remaining;
 }
 
-/* @original Lisa_InitRasterEdgeSteps (IGN_WIN.EXE @ 0x0064E790, original source unknown)
- * @fidelity EXACT
- * ESI points to the edge. Publish V, U and X steps before the subpixel start values.
- */
-__declspec(naked)
+/* @original Lisa_InitRasterEdgeSteps (IGN_WIN.EXE) */
 void Lisa_InitRasterEdgeSteps(const volatile LisaRasterEdgeInput *edge)
 {
-    enum {
-        X0 = offsetof(LisaRasterEdgeInput, x0),
-        Y0 = offsetof(LisaRasterEdgeInput, y0),
-        X1 = offsetof(LisaRasterEdgeInput, x1),
-        Y1 = offsetof(LisaRasterEdgeInput, y1),
-        U0 = offsetof(LisaRasterEdgeInput, u0),
-        V0 = offsetof(LisaRasterEdgeInput, v0),
-        U1 = offsetof(LisaRasterEdgeInput, u1),
-        V1 = offsetof(LisaRasterEdgeInput, v1)
-    };
-    __asm {
-        mov ecx, [esi + Y1]
-        mov edx, [esi + Y0]
-        sub ecx, edx
-        cmp ecx, 10000h
-        ja short divide_steps
-        mov edx, 1
-        xor eax, eax
-        cmp ecx, 2
-        ja short reciprocal
-        mov ecx, 7fffffffh
-        jmp short multiply_steps
-    reciprocal:
-        div ecx
-        mov ecx, eax
-    multiply_steps:
-        mov eax, [esi + V1]
-        mov edx, [esi + V0]
-        sub eax, edx
-        imul ecx
-        shl edx, 16
-        shr eax, 16
-        or eax, edx
-        mov g_lisaRasterEdgeState.v_step, eax
-        mov edx, [esi + U0]
-        mov eax, [esi + U1]
-        sub eax, edx
-        imul ecx
-        shl edx, 16
-        shr eax, 16
-        or eax, edx
-        mov g_lisaRasterEdgeState.u_step, eax
-        mov edx, [esi + X0]
-        mov eax, [esi + X1]
-        sub eax, edx
-        imul ecx
-        shl edx, 16
-        shr eax, 16
-        or eax, edx
-        mov g_lisaRasterEdgeState.x_step, eax
-        jmp short start_values
-    divide_steps:
-        mov eax, [esi + V1]
-        mov edx, [esi + V0]
-        sub eax, edx
-        mov edx, eax
-        sar edx, 16
-        shl eax, 16
-        idiv ecx
-        mov g_lisaRasterEdgeState.v_step, eax
-        mov edx, [esi + U0]
-        mov eax, [esi + U1]
-        sub eax, edx
-        mov edx, eax
-        sar edx, 16
-        shl eax, 16
-        idiv ecx
-        mov g_lisaRasterEdgeState.u_step, eax
-        mov edx, [esi + X0]
-        mov eax, [esi + X1]
-        sub eax, edx
-        mov edx, eax
-        sar edx, 16
-        shl eax, 16
-        idiv ecx
-        mov g_lisaRasterEdgeState.x_step, eax
-    start_values:
-        mov eax, [esi + Y0]
-        and eax, 0ffh
-        mov edx, 100h
-        sub edx, eax
-        mov ecx, [esi + U0]
-        shl ecx, 8
-        mov eax, edx
-        imul eax, g_lisaRasterEdgeState.u_step
-        sar eax, 8
-        add eax, ecx
-        mov g_lisaRasterEdgeState.start_u, eax
-        mov ecx, [esi + V0]
-        shl ecx, 8
-        mov eax, edx
-        imul eax, g_lisaRasterEdgeState.v_step
-        sar eax, 8
-        add eax, ecx
-        mov g_lisaRasterEdgeState.start_v, eax
-        mov ecx, [esi + X0]
-        shl ecx, 8
-        mov eax, g_lisaRasterEdgeState.x_step
-        sar eax, 8
-        imul edx, eax
-        add edx, ecx
-        mov g_lisaRasterEdgeState.start_x, edx
-        ret
+    volatile uint32_t first_y = edge->y1;
+    volatile uint32_t second_y = edge->y0;
+    volatile uint32_t dy = first_y - second_y;
+    volatile uint32_t ratio, remainder;
+    volatile uint32_t difference;
+    volatile uint32_t first_component;
+    volatile uint32_t second_component;
+    volatile uint32_t step;
+    volatile uint32_t fraction;
+    volatile uint32_t product;
+    volatile uint32_t start_component;
+    volatile uint32_t state_step;
+    int64_t signed_difference;
+    int64_t signed_product;
+    uint64_t product_bits;
+    if (dy <= 0x10000u) {
+        if (dy <= 2u)
+            ratio = 0x7fffffffu;
+        else {
+            ratio = 0xffffffffu / dy;
+            remainder = 0xffffffffu % dy;
+            if (remainder == dy - 1u)
+                ratio = ratio + 1u;
+        }
+
+        first_component = edge->v1;
+        second_component = edge->v0;
+        difference = first_component - second_component;
+        signed_difference = (difference & 0x80000000u) != 0
+            ? (int64_t)difference - ((int64_t)1 << 32) : (int64_t)difference;
+        signed_product = signed_difference * (int64_t)ratio;
+        product_bits = (uint64_t)signed_product;
+        step = (uint32_t)(product_bits >> 16);
+        g_lisaRasterVStep = step;
+
+        second_component = edge->u0;
+        first_component = edge->u1;
+        difference = first_component - second_component;
+        signed_difference = (difference & 0x80000000u) != 0
+            ? (int64_t)difference - ((int64_t)1 << 32) : (int64_t)difference;
+        signed_product = signed_difference * (int64_t)ratio;
+        product_bits = (uint64_t)signed_product;
+        step = (uint32_t)(product_bits >> 16);
+        g_lisaRasterUStep = step;
+
+        second_component = edge->x0;
+        first_component = edge->x1;
+        difference = first_component - second_component;
+        signed_difference = (difference & 0x80000000u) != 0
+            ? (int64_t)difference - ((int64_t)1 << 32) : (int64_t)difference;
+        signed_product = signed_difference * (int64_t)ratio;
+        product_bits = (uint64_t)signed_product;
+        step = (uint32_t)(product_bits >> 16);
+        g_lisaRasterLeftStep = step;
+    } else {
+        first_component = edge->v1;
+        second_component = edge->v0;
+        difference = first_component - second_component;
+        LISA_DIVIDE_EDGE_STEP(difference, dy, step);
+        g_lisaRasterVStep = step;
+
+        second_component = edge->u0;
+        first_component = edge->u1;
+        difference = first_component - second_component;
+        LISA_DIVIDE_EDGE_STEP(difference, dy, step);
+        g_lisaRasterUStep = step;
+
+        second_component = edge->x0;
+        first_component = edge->x1;
+        difference = first_component - second_component;
+        LISA_DIVIDE_EDGE_STEP(difference, dy, step);
+        g_lisaRasterLeftStep = step;
     }
+
+    first_y = edge->y0;
+    fraction = 0x100u - (first_y & 0xffu);
+    start_component = edge->u0;
+    state_step = g_lisaRasterUStep;
+    product = fraction * state_step;
+    g_lisaRasterEdgeState.start_u = (start_component << 8) +
+        ((product >> 8) | ((product & 0x80000000u) ? 0xff000000u : 0u));
+    start_component = edge->v0;
+    state_step = g_lisaRasterVStep;
+    product = fraction * state_step;
+    g_lisaRasterEdgeState.start_v = (start_component << 8) +
+        ((product >> 8) | ((product & 0x80000000u) ? 0xff000000u : 0u));
+    start_component = edge->x0;
+    difference = g_lisaRasterLeftStep;
+    product = fraction * ((difference >> 8) |
+        ((difference & 0x80000000u) ? 0xff000000u : 0u));
+    g_lisaRasterEdgeState.start_x = (start_component << 8) + product;
 }
 
 /* @original Lisa_InitRasterLeftSteps (IGN_WIN.EXE @ 0x0064EA00) */
@@ -3749,35 +3744,33 @@ void Lisa_InitRasterGradients(void)
 
 #pragma optimize("", on)
 
-/* @original Lisa_BuildRasterPackets (IGN_WIN.EXE @ 0x0064E200, original source unknown)
- * @fidelity EXACT
- * ESI points to the edge, EBX to the workspace. Only the height is published in the header.
- */
-__declspec(naked)
+/* @original Lisa_BuildRasterPackets (IGN_WIN.EXE) */
 void Lisa_BuildRasterPackets(const volatile LisaRasterEdgeInput *edge,
     uint32_t *workspace)
 {
-    __asm {
-        push ebp
-        mov edx, [esi + 4]
-        sar edx, 8
-        mov eax, [esi + 12]
-        sar eax, 8
-        sub eax, edx
-        mov [ebx + 4], eax
-        test eax, eax
-        je short packet_done
-        call Lisa_InitRasterEdgeSteps
-        mov ecx, [ebx + 4]
-        mov eax, g_lisaRasterEdgeState.start_v
-        mov edx, g_lisaRasterEdgeState.start_x
-        mov esi, g_lisaRasterEdgeState.start_u
-        add ebx, 8
-        call Lisa_EmitRasterPackets
-    packet_done:
-        pop ebp
-        ret
-    }
+    volatile uint32_t first_y, last_y, row_count, count, start_v, start_x, start_u;
+    volatile uint32_t *header = workspace;
+    LisaRasterPacketCursor cursor;
+    first_y = edge->y0;
+    first_y = (first_y >> 8) | ((0u - (first_y >> 31)) << 24);
+    last_y = edge->y1;
+    last_y = (last_y >> 8) | ((0u - (last_y >> 31)) << 24);
+    row_count = last_y - first_y;
+    header[1] = row_count;
+    if (row_count == 0)
+        return;
+    Lisa_InitRasterEdgeSteps(edge);
+    count = header[1];
+    start_v = g_lisaRasterEdgeState.start_v;
+    start_x = g_lisaRasterEdgeState.start_x;
+    start_u = g_lisaRasterEdgeState.start_u;
+    cursor.remaining = count;
+    cursor.v = start_v;
+    cursor.x16_16 = start_x;
+    cursor.u = start_u;
+    cursor.output = (uint32_t *)(uintptr_t)((uint32_t)(uintptr_t)workspace + 8u);
+    cursor.correction_byte_offset = 0;
+    Lisa_EmitRasterPackets(&cursor);
 }
 
 /* @original Lisa_BuildRasterLeftEdges (IGN_WIN.EXE @ 0x0064E240) */
@@ -3827,13 +3820,13 @@ void Lisa_BuildClippedRasterPackets(volatile LisaRasterEdgeInput *edge,
         push ebp
         mov eax, [esi + Y1]
         cmp g_lisaRasterClipTopBound, eax
-        jl short test_bottom
+        jl test_bottom
         mov dword ptr [ebx + 4], 0
         jmp finished
     test_bottom:
         mov eax, [esi + Y0]
         cmp g_lisaRasterClipBottomBound, eax
-        jg short split_edge
+        jg split_edge
         mov dword ptr [ebx + 4], 0
         jmp finished
     split_edge:
@@ -3849,23 +3842,42 @@ void Lisa_BuildClippedRasterPackets(volatile LisaRasterEdgeInput *edge,
         sub eax, edx
         mov [ebx + 4], eax
         test eax, eax
-        je short continuation
+        je continuation
+        push esi
         push esi
         call Lisa_InitRasterEdgeSteps
+        add esp, 4
         mov ecx, [ebx + 4]
         mov eax, g_lisaRasterEdgeState.start_v
         mov edx, g_lisaRasterEdgeState.start_x
         mov esi, g_lisaRasterEdgeState.start_u
         add ebx, 8
+        /* Adapt the still-open register caller to the 24-byte C cursor.
+         * The original caller consumes these six working results, not EBP. */
+        sub esp, 24
+        mov [esp], ebx
+        mov [esp + 4], esi
+        mov [esp + 8], eax
+        mov [esp + 12], edx
+        mov dword ptr [esp + 16], 0
+        mov [esp + 20], ecx
+        mov edi, esp
+        push edi
         call Lisa_EmitRasterPackets
+        add esp, 4
+        mov ebx, [esp]
+        mov esi, [esp + 4]
+        mov eax, [esp + 8]
+        mov edx, [esp + 12]
+        mov edi, [esp + 16]
+        mov ecx, [esp + 20]
+        add esp, 24
         pop esi
         mov g_lisaRasterEdgeState.opaque_clipped_output_cursor, ebx
     continuation:
         pop ebx
         cmp g_lisaRasterClipContinuation.enabled, 1
-        /* The original near JNE at 0x64E2F5 targets the POP at 0x64E37A.
-         * VC++ 4.2 shortens the symbolic label branch at this distance. */
-        jne $+133
+        jne finished
         mov eax, [esi + X1]
         mov edx, [esi + Y1]
         mov [esi + X0], eax
@@ -3890,15 +3902,36 @@ void Lisa_BuildClippedRasterPackets(volatile LisaRasterEdgeInput *edge,
         sub eax, edx
         mov g_lisaRasterClipContinuationRows, eax
         test eax, eax
-        je short finished
+        je finished
         add [ebx + 4], eax
+        push esi
         call Lisa_InitRasterEdgeSteps
+        add esp, 4
         mov ecx, g_lisaRasterClipContinuationRows
         mov eax, g_lisaRasterEdgeState.start_v
         mov edx, g_lisaRasterEdgeState.start_x
         mov esi, g_lisaRasterEdgeState.start_u
         mov ebx, g_lisaRasterEdgeState.opaque_clipped_output_cursor
+        /* Adapt the still-open register caller to the 24-byte C cursor.
+         * The original caller consumes these six working results, not EBP. */
+        sub esp, 24
+        mov [esp], ebx
+        mov [esp + 4], esi
+        mov [esp + 8], eax
+        mov [esp + 12], edx
+        mov dword ptr [esp + 16], 0
+        mov [esp + 20], ecx
+        mov edi, esp
+        push edi
         call Lisa_EmitRasterPackets
+        add esp, 4
+        mov ebx, [esp]
+        mov esi, [esp + 4]
+        mov eax, [esp + 8]
+        mov edx, [esp + 12]
+        mov edi, [esp + 16]
+        mov ecx, [esp + 20]
+        add esp, 24
     finished:
         pop ebp
         ret
@@ -4603,7 +4636,7 @@ void Lisa_DrawRasterCompositedTriangle(const LisaRasterCompositedCommand *comman
         if (clipped) {
             LISA_BUILD_EDGE_ROWS(Lisa_BuildClippedRasterPackets, packet_workspace);
         } else {
-            LISA_BUILD_EDGE_ROWS(Lisa_BuildRasterPackets, packet_workspace);
+            Lisa_BuildRasterPackets(&g_lisaRasterParentEdge, packet_workspace);
         }
         left_workspace = (uint32_t *)g_lisaRasterizerWorkspaceB;
         packet_workspace = (uint32_t *)g_lisaRasterizerWorkspaceA;
@@ -4661,7 +4694,7 @@ void Lisa_DrawRasterCompositedTriangle(const LisaRasterCompositedCommand *comman
         if (clipped) {
             LISA_BUILD_EDGE_ROWS(Lisa_BuildClippedRasterPackets, packet_workspace);
         } else {
-            LISA_BUILD_EDGE_ROWS(Lisa_BuildRasterPackets, packet_workspace);
+            Lisa_BuildRasterPackets(&g_lisaRasterParentEdge, packet_workspace);
         }
         left_workspace = (uint32_t *)g_lisaRasterizerWorkspaceB;
         if (clipped) {
@@ -4713,7 +4746,7 @@ void Lisa_DrawRasterCompositedTriangle(const LisaRasterCompositedCommand *comman
         if (clipped) {
             LISA_BUILD_EDGE_ROWS(Lisa_BuildClippedRasterPackets, packet_workspace);
         } else {
-            LISA_BUILD_EDGE_ROWS(Lisa_BuildRasterPackets, packet_workspace);
+            Lisa_BuildRasterPackets(&g_lisaRasterParentEdge, packet_workspace);
         }
         packet_workspace = (uint32_t *)g_lisaRasterizerWorkspaceA;
         cursor.row_counter = *(const volatile uint32_t *)(packet_workspace + 1);
@@ -4882,7 +4915,7 @@ void Lisa_DrawRasterWrappedUvTriangle(const LisaRasterTexturedCommand *command)
         if (clipped) {
             LISA_BUILD_EDGE_ROWS(Lisa_BuildClippedRasterPackets, packet_workspace);
         } else {
-            LISA_BUILD_EDGE_ROWS(Lisa_BuildRasterPackets, packet_workspace);
+            Lisa_BuildRasterPackets(&g_lisaRasterParentEdge, packet_workspace);
         }
         left_workspace = (uint32_t *)g_lisaRasterizerWorkspaceB;
         packet_workspace = (uint32_t *)g_lisaRasterizerWorkspaceA;
@@ -4940,7 +4973,7 @@ void Lisa_DrawRasterWrappedUvTriangle(const LisaRasterTexturedCommand *command)
         if (clipped) {
             LISA_BUILD_EDGE_ROWS(Lisa_BuildClippedRasterPackets, packet_workspace);
         } else {
-            LISA_BUILD_EDGE_ROWS(Lisa_BuildRasterPackets, packet_workspace);
+            Lisa_BuildRasterPackets(&g_lisaRasterParentEdge, packet_workspace);
         }
         left_workspace = (uint32_t *)g_lisaRasterizerWorkspaceB;
         if (clipped) {
@@ -4992,7 +5025,7 @@ void Lisa_DrawRasterWrappedUvTriangle(const LisaRasterTexturedCommand *command)
         if (clipped) {
             LISA_BUILD_EDGE_ROWS(Lisa_BuildClippedRasterPackets, packet_workspace);
         } else {
-            LISA_BUILD_EDGE_ROWS(Lisa_BuildRasterPackets, packet_workspace);
+            Lisa_BuildRasterPackets(&g_lisaRasterParentEdge, packet_workspace);
         }
         packet_workspace = (uint32_t *)g_lisaRasterizerWorkspaceA;
         cursor.row_counter = *(const volatile uint32_t *)(packet_workspace + 1);
@@ -5155,7 +5188,7 @@ void Lisa_DrawRasterTexturedTriangle(const LisaRasterTexturedCommand *command)
         if (clipped) {
             LISA_BUILD_EDGE_ROWS(Lisa_BuildClippedRasterPackets, packet_workspace);
         } else {
-            LISA_BUILD_EDGE_ROWS(Lisa_BuildRasterPackets, packet_workspace);
+            Lisa_BuildRasterPackets(&g_lisaRasterParentEdge, packet_workspace);
         }
         left_workspace = (uint32_t *)g_lisaRasterizerWorkspaceB;
         packet_workspace = (uint32_t *)g_lisaRasterizerWorkspaceA;
@@ -5213,7 +5246,7 @@ void Lisa_DrawRasterTexturedTriangle(const LisaRasterTexturedCommand *command)
         if (clipped) {
             LISA_BUILD_EDGE_ROWS(Lisa_BuildClippedRasterPackets, packet_workspace);
         } else {
-            LISA_BUILD_EDGE_ROWS(Lisa_BuildRasterPackets, packet_workspace);
+            Lisa_BuildRasterPackets(&g_lisaRasterParentEdge, packet_workspace);
         }
         left_workspace = (uint32_t *)g_lisaRasterizerWorkspaceB;
         if (clipped) {
@@ -5265,7 +5298,7 @@ void Lisa_DrawRasterTexturedTriangle(const LisaRasterTexturedCommand *command)
         if (clipped) {
             LISA_BUILD_EDGE_ROWS(Lisa_BuildClippedRasterPackets, packet_workspace);
         } else {
-            LISA_BUILD_EDGE_ROWS(Lisa_BuildRasterPackets, packet_workspace);
+            Lisa_BuildRasterPackets(&g_lisaRasterParentEdge, packet_workspace);
         }
         packet_workspace = (uint32_t *)g_lisaRasterizerWorkspaceA;
         cursor.row_counter = *(const volatile uint32_t *)(packet_workspace + 1);

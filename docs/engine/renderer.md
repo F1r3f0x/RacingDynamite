@@ -361,3 +361,5 @@ LISA left-edge initialization uses the saturated reciprocal for heights zero thr
 The raw LISA left-edge builder skips only zero integer-row counts. Its emitter captures the step once and preserves the fractional carry; nonpositive initial counts emit one row, including signed-minimum decrement overflow. All nine ordinary-left sites now call the C builder directly. [Reviewed rows, three-parent pixel evidence and limits](../ports/lisa-raw-left-edges.md)
 
 The clipped LISA left-edge builder publishes its cursor after the first emission, runs a continuation only for enabled word one, and leaves the second cursor unpublished. Viewport interpolation preserves paired-division faults and endpoint rereads; the emitter clamps by wrapped subtraction sign, including overflow. [Reviewed C behavior and limits](../ports/lisa-clipped-left-edges.md)
+
+Ordinary LISA packets are laid out V/U/integer-X, but stores occur U then V then X, with live step reads between them. U/V initial corrections multiply before shifting, while X shifts its step first. The builder leaves header word zero untouched. [Reviewed packet behavior, ABI and limits](../ports/lisa-raster-packets.md)

@@ -839,7 +839,7 @@ extern volatile uint32_t g_lisaRasterParentMaximumX;
 extern volatile int32_t g_lisaRasterClipLeftFixed;
 #define g_lisaRasterParentFirstIndex (g_lisaRasterizerDispatch[4])
 
-void Lisa_InitRasterEdgeSteps(const volatile LisaRasterEdgeInput *edge); /* ESI = edge. */
+void Lisa_InitRasterEdgeSteps(const volatile LisaRasterEdgeInput *edge); /* Cdecl edge pointer. */
 void Lisa_InitRasterLeftSteps(const volatile LisaRasterEdgeInput *edge); /* Cdecl edge pointer. */
 /* Private raster leaf. EBX and ESI are scratch in addition to the usual volatile registers. */
 void Lisa_InitRasterGradients(void);
@@ -849,7 +849,7 @@ void Lisa_ClipRasterEdgeAtRightBoundary(volatile LisaRasterEdgeInput *edge);
 void Lisa_ClipRasterLeftEdgeAtRightBoundary(volatile LisaRasterEdgeInput *edge);
 void Lisa_ClipRasterEdgeToViewport(volatile LisaRasterEdgeInput *edge); /* ESI = edge. */
 void Lisa_ClipRasterLeftEdgeToViewport(volatile LisaRasterEdgeInput *edge); /* Cdecl mutable edge. */
-/* Register-only entry: ESI = edge, EBX = workspace. */
+/* Cdecl edge/workspace pair. */
 void Lisa_BuildRasterPackets(const volatile LisaRasterEdgeInput *edge,
     uint32_t *workspace);
 /* Register-only entry: ESI = mutable edge, EBX = workspace. */
@@ -871,7 +871,7 @@ typedef struct LisaRasterPacketCursor {
     uint32_t remaining;
 } LisaRasterPacketCursor;
 
-/* Register-only entry: EBX output, ESI U, EAX V, EDX X, ECX count. */
+/* Cdecl 24-byte private cursor, updated on return. The open clipped builder adapts its register calls. */
 void Lisa_EmitRasterPackets(LisaRasterPacketCursor *cursor);
 
 /* Both public initializers pass the original EAX width, EBX height

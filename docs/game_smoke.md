@@ -99,3 +99,24 @@ open. These runs do not establish progression, multiplayer, later commits,
 timing, pixel or audio fidelity, or explain the older launcher-143 result.
 The failed v2 runner attempts are excluded: a copied relative reference path
 was absent, and v3 supplied and hashed the unchanged reference image.
+
+## Reviewed clipped-left integration
+
+At `2f1d3f1`, paired authenticated-original and qualified-image runs completed
+one Coop single-player Championship on track 0. Both sampled startup, menus,
+loading, racing, three completed laps, last-place results and menu return, then
+exited normally. Game, driver and outer launcher codes were zero. Midrace,
+finish, results and stable menu-return game regions were inspected; captured
+PCM was nonzero without a listening verdict.
+[Private retained pair](../build/race-drive-v4/2f1d3f1-championship-pair.json) and
+[review, image transforms and display samples](../build/race-drive-v4/2f1d3f1-championship-review.json)
+
+Both root captures and sampled xrandr current modes were 320×200 through the
+first-lap midrace image. At finish and afterwards, the qualified mode/root was
+1024×768 with 320×200 game content at the upper left; the original stayed
+320×200. The mode-change interval is between those samples, without an exact
+transition or cause. The presentation difference also occurs in the earlier
+pairs. Trace mode/focus/activation and window/surface changes in that racing
+interval, including serial controls, to revisit it. These samples do not
+establish display equivalence, progression, multiplayer, exhaustive rendering,
+timing, pixel or audio fidelity, or validate later commits.

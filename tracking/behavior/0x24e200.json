@@ -1,0 +1,54 @@
+{
+  "rva": 2417152,
+  "symbol": "Lisa_BuildRasterPackets",
+  "owner": "decomp/src/lisa3d.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "lisa-packets-builder-v1",
+  "scope": "Compare Y0/Y1 reads, count-only header store, zero-only skipping and live count/start V/X/U reads after actual original step execution. Execute original children through test-only C ABI adapters; compare aliases, child-return changes, first faults and complete caller/state pages. Native links bind all three parents, check original pixels and header data, and fail the starting-X mutation.",
+  "assumptions": [
+    "Windows x86 cdecl",
+    "Original 96-byte state, correction tables and packet/header data values and layouts remain unchanged",
+    "All 84 frozen original parent planes are regenerated for every scope, with ordinary/clipped packet visit combinations checked in all three modes",
+    "Native tests check all parent pixels plus exact original step words, a three-word packet and all six returned cursor words, original zero state, cursor layout and a zero-count header",
+    "Production packet-loop symbol binding and frozen pixel header remain unchanged",
+    "All nine saved-register parent sites consume shared packet memory and now use typed C calls",
+    "Original step and emitter bodies execute unchanged in the builder model; reviewed leaves and native production calls cover the C closure"
+  ],
+  "exclusions": [
+    "Private cursor/frame/stack/code aliases, incidental scratch registers/condition flags, exception recovery and concurrency",
+    "Exhaustive geometry/assets and general UV/compositing or whole-game fidelity; native parent texture/lookup pixels are constant",
+    "Execution beyond 512 shared accesses is compared only as a bounded prefix"
+  ],
+  "fixtures": {
+    "tests/lisa_packets/run_builder.py": "f439b1e838b73f3037817101e2b2c0bfcbb32909c1aa8ba41d627dd9e70217a5",
+    "tests/lisa_packets/builder.py": "2be4c89b1a16aed799e7e0f69e467a64f24bb5a337986eac2227aa34a8d73a5a",
+    "tests/lisa_packets/original_pixels.py": "80869ef3e537a262f653460acfb4109cfc158f5a8622f7d10c38e5858d23fcc7",
+    "tests/lisa_left_edges/expected_pixels.h": "d56c865c8965c3e55d02b4779968a7df233e26417dd7ad9cda84f7e83a481c47",
+    "tests/lisa_packets/caller.c": "9e54e9270e9cd2dacf2e73d5c1a0b5f1a7070e8ad8f9b8ca5a1a9d1b059c7b28",
+    "tests/lisa_packets/native_callers.py": "f3fb990f8595bf426d0c618f6168dc6d4ea82d9c65b11cb785c7008b4c6f1aa8",
+    "tests/lisa_left_clamp/native_binding.py": "cef6409005b64887867dec1ab672e6b662ece8f2c4e022da6ecb89d387e6cd4e",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82",
+    "tools/lisa_command_tables.py": "3a5591a1343d33b6a89f9cf0737dbe38f33d072ad4fae8b08d5824a1b44c36f2",
+    "tools/vendor_runtime.py": "746ce6e23d58a049150d14a811f75c2ea5fd51916817ee276c593271e7aca17b",
+    "tools/matching_core.py": "56bd7503aa01043143cef4193d8fdb48a2b4a35598776716fec28171c6c1d42c"
+  },
+  "review": {
+    "commit": "fa9c2be7a947bccfddfa82cf7b132b0e7113c558",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-lisa-raster-packets/reviewed",
+    "result": "build/lisa-packets-builder/4e85a35d8c114a0881a1244fce1bb9e9/result.json",
+    "result_sha256": "2e4edbc877d50e403ab15ea39770ee6fc2e6012019fa19328790f37159fad44f",
+    "owner_sha256": "8a2901a606fec0f1d61e9d80b00f4de251cab7ddcdafe4a612d0a77411e76eac",
+    "link_report_sha256": "c4d6071d5256ea9021d278102c4e490e543bd644cf70182a4f6182b63c730ea9",
+    "cases_sha256": "9c78fbab2d8cc5998d53bf6363545a28dc1ee9f8b39a2dfd0e1822fd03528144",
+    "cases": 261,
+    "mutation_detections": 242,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 161
+    }
+  }
+}
