@@ -1,0 +1,43 @@
+{
+  "rva": 425756,
+  "symbol": "Gfx_SetTriangleSpanCore",
+  "owner": "decomp/src/renderer.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "raster-span-b-setup-core-v1",
+  "scope": "Compare complete span state, ordered buffer reads and writes, caller forwarding and selected first faults. The native fixture checks all six public adapters against independent pixel arithmetic.",
+  "assumptions": [
+    "Windows x86 cdecl",
+    "The six register kernels each have one original direct adapter caller and no relocated entry-address pointer",
+    "Both the kernel and its sole adapter now use cdecl parameters, retaining the original public boundary"
+  ],
+  "exclusions": [
+    "Private kernel scratch registers and condition flags",
+    "Private frame aliases and complete triangle rendering"
+  ],
+  "fixtures": {
+    "tests/raster_spans/run_b_setup_core.py": "9eed9df6c583df9c118a52dc607dd2966ea992f2fbe7c9ea1abc26bb603bc316",
+    "tests/raster_spans/replay.py": "34a3665caad1d83a0e4126630bc374e207fdd61a9e1aa9089b25b20ac1c73165",
+    "tests/raster_spans/oracle.py": "69616bf9cd1908336b1b33c1ecbeb5faadf3bc8b08ad7a4956fe382879b0cba7",
+    "tests/raster_spans/caller.c": "45413b9fda82266743f2b41297274d67802eebbf5eb4f496559ea895d2d3c16d",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
+  },
+  "review": {
+    "commit": "bdcb37bfb71332cf41923dff5f58821d83a7ddbc",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-raster-spans/reviewed",
+    "result": "build/raster-span-b-setup-core-contract/08850319b74f498a80b4a93f2e1a599c/result.json",
+    "result_sha256": "45f609994b1a07f2e6592673b69ce52cf175c4a923c97813ae2a206e30df9c9e",
+    "owner_sha256": "1df6781b85d66706f2bc48e4a66a10a416e4292a33a11f12bb2ee22df6fd6b24",
+    "link_report_sha256": "1fc96872f6a263aff8f78f0297207336420eb6f3f8dd06679d53d18e6946abea",
+    "cases_sha256": "2ea1e33657391c04d6ce6f2667fd15809cb0ec6755d0d242367d702070ead32b",
+    "cases": 36,
+    "mutation_detections": 6,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 121
+    }
+  }
+}

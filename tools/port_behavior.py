@@ -30,6 +30,66 @@ class Contract:
 
 # A review selects a known contract. Only the registry supplies executable paths.
 CONTRACTS = {
+    'raster-span-b-setup-v1': Contract(
+        0x5c990, '_Gfx_SetTriangleSpanState', 'tests/raster_spans/run_b_setup.py',
+        ('tests/raster_spans/replay.py', 'tests/raster_spans/oracle.py', 'tests/raster_spans/caller.c',
+         'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/raster-span-b-setup-contract'), 121),
+    'raster-span-b-setup-core-v1': Contract(
+        0x67f1c, '_Gfx_SetTriangleSpanCore', 'tests/raster_spans/run_b_setup_core.py',
+        ('tests/raster_spans/replay.py', 'tests/raster_spans/oracle.py', 'tests/raster_spans/caller.c',
+         'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/raster-span-b-setup-core-contract'), 121),
+    'raster-span-b-ordinary-v1': Contract(
+        0x5c9b0, '_Gfx_DrawTriangleSpan', 'tests/raster_spans/run_b_ordinary.py',
+        ('tests/raster_spans/replay.py', 'tests/raster_spans/oracle.py', 'tests/raster_spans/caller.c',
+         'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/raster-span-b-ordinary-contract'), 123),
+    'raster-span-b-ordinary-core-v1': Contract(
+        0x67f42, '_Gfx_DrawTriangleSpanCore', 'tests/raster_spans/run_b_ordinary_core.py',
+        ('tests/raster_spans/replay.py', 'tests/raster_spans/oracle.py', 'tests/raster_spans/caller.c',
+         'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/raster-span-b-ordinary-core-contract'), 123),
+    'raster-span-b-clipped-v1': Contract(
+        0x5c9d0, '_Gfx_DrawClippedTriangleSpan', 'tests/raster_spans/run_b_clipped.py',
+        ('tests/raster_spans/replay.py', 'tests/raster_spans/oracle.py', 'tests/raster_spans/caller.c',
+         'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/raster-span-b-clipped-contract'), 124),
+    'raster-span-b-clipped-core-v1': Contract(
+        0x67f97, '_Gfx_DrawClippedTriangleSpanCore', 'tests/raster_spans/run_b_clipped_core.py',
+        ('tests/raster_spans/replay.py', 'tests/raster_spans/oracle.py', 'tests/raster_spans/caller.c',
+         'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/raster-span-b-clipped-core-contract'), 124),
+    'raster-span-a-setup-v1': Contract(
+        0x5d7e0, '_Gfx_SetWorkspaceATriangleSpanState', 'tests/raster_spans/run_a_setup.py',
+        ('tests/raster_spans/replay.py', 'tests/raster_spans/oracle.py', 'tests/raster_spans/caller.c',
+         'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/raster-span-a-setup-contract'), 122),
+    'raster-span-a-setup-core-v1': Contract(
+        0x68030, '_Gfx_SetWorkspaceATriangleSpanCore', 'tests/raster_spans/run_a_setup_core.py',
+        ('tests/raster_spans/replay.py', 'tests/raster_spans/oracle.py', 'tests/raster_spans/caller.c',
+         'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/raster-span-a-setup-core-contract'), 122),
+    'raster-span-a-ordinary-v1': Contract(
+        0x5d800, '_Gfx_DrawWorkspaceATriangleSpan', 'tests/raster_spans/run_a_ordinary.py',
+        ('tests/raster_spans/replay.py', 'tests/raster_spans/oracle.py', 'tests/raster_spans/caller.c',
+         'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/raster-span-a-ordinary-contract'), 125),
+    'raster-span-a-ordinary-core-v1': Contract(
+        0x68050, '_Gfx_DrawWorkspaceATriangleSpanCore', 'tests/raster_spans/run_a_ordinary_core.py',
+        ('tests/raster_spans/replay.py', 'tests/raster_spans/oracle.py', 'tests/raster_spans/caller.c',
+         'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/raster-span-a-ordinary-core-contract'), 125),
+    'raster-span-a-clipped-v1': Contract(
+        0x5d820, '_Gfx_DrawWorkspaceAClippedTriangleSpan', 'tests/raster_spans/run_a_clipped.py',
+        ('tests/raster_spans/replay.py', 'tests/raster_spans/oracle.py', 'tests/raster_spans/caller.c',
+         'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/raster-span-a-clipped-contract'), 126),
+    'raster-span-a-clipped-core-v1': Contract(
+        0x680c6, '_Gfx_DrawWorkspaceAClippedTriangleSpanCore', 'tests/raster_spans/run_a_clipped_core.py',
+        ('tests/raster_spans/replay.py', 'tests/raster_spans/oracle.py', 'tests/raster_spans/caller.c',
+         'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/raster-span-a-clipped-core-contract'), 126),
     'gfx-resource-primitive-list-v1': Contract(
         0x60860, '_Gfx_PrimitiveNameListOpNative', 'tests/primitive_name_list/run.py',
         ('tests/primitive_name_list/oracle.py', 'tests/primitive_name_list/caller.c',

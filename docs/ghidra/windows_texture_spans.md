@@ -83,3 +83,5 @@ These bounded pixel routines do not establish complete triangle or sprite render
 native startup, menus, input, audio or races. Next reconstruct real triangle/edge
 dependencies with the same explicit internal C boundary, then integrate original
 surface/viewport/texture state. The playable-game goal remains active.
+
+The [reviewed C spans](../ports/renderer-texture-spans.md) now use cdecl for both the kernels and adapters. The retained register bodies and strict frame descriptions above record the earlier reconstruction.

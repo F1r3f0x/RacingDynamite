@@ -80,3 +80,5 @@ with 733 total matches, 70 differences and no comparison blockers. The 164-byte
 form transfer leaves the 269104-byte matched union unchanged. The six corrected
 native frames do not certify original absolute layout, literal executable
 equality, two clean original-identical outputs or native whole-game acceptance.
+
+The [behaviorally reviewed span adapters](../ports/renderer-texture-spans.md) now use compiler-generated C frames with typed cdecl kernel calls. Original frame records above remain provenance for the previous assembly implementation.

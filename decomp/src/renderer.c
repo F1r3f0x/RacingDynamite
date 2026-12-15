@@ -181,182 +181,117 @@ extern volatile int g_triangleRasterMaximumX;
             : interpolation_old + interpolation_high; \
     } while (0)
 
-/* Original register-ABI span kernels and ordinary cdecl adapters. EAX/EBX/ECX/
- * EDX supply setup; EDI/ESI/ECX/EBX/EAX supply pixels. Symbolic assembly retains
- * live ADD/ADC flags, byte register merges, exact read order and BSWAP/DWORD
- * grouped stores. These private cores are reached through the public adapters;
- * their formal declarations and old unused locals preserve C2 symbol context.
- * See windows_renderer_span_native_matching.md. No instruction data or padding.
- */
-/* @original Gfx_SetTriangleSpanCore (IGN_WIN.EXE @ 0x00467F1C, unknown original source)
- * @fidelity EXACT
- */
-__declspec(naked)
+/* @original Gfx_SetTriangleSpanCore (IGN_WIN.EXE @ 0x00467F1C, unknown original source) */
 void Gfx_SetTriangleSpanCore(unsigned int gradient_v, unsigned int gradient_u,
         unsigned int texture_word, unsigned int lookup_word)
 {
-    unsigned int negative_v;
-    unsigned int negative_u;
-    unsigned int rotated_u;
-    __asm {
-        mov g_triangleSpanLookupWord, edx
-        neg eax
-        neg ebx
-        shr eax, 8
-        mov g_triangleSpanTextureWord, ecx
-        ror ebx, 16
-        mov byte ptr g_triangleSpanByteStepStorage, bl
-        mov bx, ax
-        mov g_triangleSpanPackedStep, ebx
-        ret
-    }
+    uint32_t backward_u = 0u - gradient_u;
+    uint32_t backward_v = 0u - gradient_v;
+
+    g_triangleSpanLookupWord = lookup_word;
+    g_triangleSpanTextureWord = texture_word;
+    *(volatile uint8_t *)&g_triangleSpanByteStepStorage = (uint8_t)(backward_u >> 16);
+    g_triangleSpanPackedStep = (backward_u << 16) | ((backward_v >> 8) & 0xffffu);
 }
 
-/* @original Gfx_SetTriangleSpanState (IGN_WIN.EXE @ 0x0045C990, unknown original source)
- * @fidelity EXACT
- */
+/* @original Gfx_SetTriangleSpanState (IGN_WIN.EXE @ 0x0045C990, unknown original source) */
 void Gfx_SetTriangleSpanState(unsigned int gradient_v, unsigned int gradient_u,
         unsigned int texture_word, unsigned int lookup_word)
 {
-    __asm {
-        mov eax, gradient_v
-        mov ebx, gradient_u
-        mov ecx, texture_word
-        mov edx, lookup_word
-        call Gfx_SetTriangleSpanCore
-    }
+    Gfx_SetTriangleSpanCore(gradient_v, gradient_u, texture_word, lookup_word);
 }
 
-/* @original Gfx_DrawTriangleSpanCore (IGN_WIN.EXE @ 0x00467F42, unknown original source)
- * @fidelity EXACT
- */
-__declspec(naked)
+/* The addition's carry enters U's low byte; V comes from the new packed word. */
+static __inline uint32_t Gfx_AdvanceSpanTexture(uint32_t *packed_uv, uint32_t packed_step,
+    uint32_t texture, uint8_t byte_step)
+{
+    uint32_t previous = *packed_uv;
+    unsigned int u;
+
+    *packed_uv += packed_step;
+    u = (uint8_t)texture + byte_step + (*packed_uv < previous);
+    return (texture & 0xffff0000u) | (*packed_uv & 0x0000ff00u) | (u & 0xffu);
+}
+
+static __inline uint8_t Gfx_ReadSpanTexture(uint32_t *packed_uv, uint32_t packed_step,
+    uint32_t *texture, uint8_t byte_step)
+{
+    *texture = Gfx_AdvanceSpanTexture(packed_uv, packed_step, *texture, byte_step);
+    return *(const volatile uint8_t *)(uintptr_t)*texture;
+}
+
+/* @original Gfx_DrawTriangleSpanCore (IGN_WIN.EXE @ 0x00467F42, unknown original source) */
 void Gfx_DrawTriangleSpanCore(unsigned char *destination, int count,
-        unsigned int packed_uv, unsigned int integer_u,
-        const GfxTriangleSpanEdgeRecord *left)
+    unsigned int packed_uv, unsigned int integer_u, const GfxTriangleSpanEdgeRecord *left)
 {
-    unsigned int texture;
-    unsigned int lookup;
-    unsigned int byte_step;
-    unsigned int packed_step;
-    unsigned int remaining;
-    unsigned int previous_uv;
-    unsigned int carry;
-    unsigned int address;
-    unsigned char source_byte;
-    unsigned char destination_byte;
-    unsigned char result;
-    __asm {
-        push ebp
-        mov ebp, ebx
-        mov ebx, g_triangleSpanTextureWord
-        mov bl, byte ptr [eax + 4]
-        mov bh, byte ptr [eax]
-        mov dh, byte ptr [ebx]
-        mov byte ptr g_triangleSpanLeftSampleStorage, dh
-        mov bx, bp
-        mov dl, byte ptr g_triangleSpanByteStepStorage
-        mov ebp, g_triangleSpanPackedStep
-        mov eax, g_triangleSpanLookupWord
-        dec esi
-        js short span_lookup_left
-span_lookup_pixel:
-        add ecx, ebp
-        mov bh, ch
-        adc bl, dl
-        mov al, byte ptr [edi + esi]
-        mov ah, byte ptr [ebx]
-        mov dh, byte ptr [eax]
-        mov byte ptr [edi + esi], dh
-        dec esi
-        jns short span_lookup_pixel
-span_lookup_left:
-        cmp esi, -1
-        js short span_lookup_done
-        mov ah, byte ptr g_triangleSpanLeftSampleStorage
-        mov al, byte ptr [edi + esi]
-        mov dh, byte ptr [eax]
-        mov byte ptr [edi + esi], dh
-span_lookup_done:
-        pop ebp
-        ret
+    volatile uint32_t texture_word = g_triangleSpanTextureWord;
+    uint32_t texture;
+    const volatile uint8_t *edge = (const volatile uint8_t *)left;
+    volatile uint8_t u = edge[4];
+    uint8_t v = edge[0];
+    uint8_t byte_step;
+    uint32_t packed_step, lookup, index;
+    const volatile uint8_t *sample =
+        (const volatile uint8_t *)(uintptr_t)((texture_word & 0xffff0000u) | (uint32_t)v << 8 | u);
+
+    *(volatile uint8_t *)&g_triangleSpanLeftSampleStorage = *sample;
+    texture = (texture_word & 0xffff0000u) | (integer_u & 0xffffu);
+    byte_step = *(const volatile uint8_t *)&g_triangleSpanByteStepStorage;
+    packed_step = g_triangleSpanPackedStep;
+    lookup = g_triangleSpanLookupWord & 0xffff0000u;
+
+    index = (uint32_t)count - 1u;
+    while ((int32_t)index >= 0) {
+        volatile uint8_t *pixel = (volatile uint8_t *)((uintptr_t)destination + index);
+        volatile uint8_t previous;
+        uint8_t texel;
+
+        texture = Gfx_AdvanceSpanTexture(&packed_uv, packed_step, texture, byte_step);
+        previous = *pixel;
+        texel = *(const volatile uint8_t *)(uintptr_t)texture;
+        *pixel = *(const volatile uint8_t *)(uintptr_t)(lookup | (uint32_t)texel << 8 | previous);
+        --index;
+    }
+    if ((int32_t)(index + 1u) >= 0) {
+        volatile uint8_t texel = *(const volatile uint8_t *)&g_triangleSpanLeftSampleStorage;
+        volatile uint8_t *pixel = (volatile uint8_t *)((uintptr_t)destination + index);
+        uint8_t previous = *pixel;
+        *pixel = *(const volatile uint8_t *)(uintptr_t)(lookup | (uint32_t)texel << 8 | previous);
     }
 }
 
-/* @original Gfx_DrawTriangleSpan (IGN_WIN.EXE @ 0x0045C9B0, unknown original source)
- * @fidelity EXACT
- */
+/* @original Gfx_DrawTriangleSpan (IGN_WIN.EXE @ 0x0045C9B0, unknown original source) */
 void Gfx_DrawTriangleSpan(unsigned char *destination, int count,
-        unsigned int packed_uv, unsigned int integer_u,
-        const GfxTriangleSpanEdgeRecord *left)
+    unsigned int packed_uv, unsigned int integer_u, const GfxTriangleSpanEdgeRecord *left)
 {
-    __asm {
-        mov edi, destination
-        mov esi, count
-        mov ecx, packed_uv
-        mov ebx, integer_u
-        mov eax, left
-        call Gfx_DrawTriangleSpanCore
-    }
+    Gfx_DrawTriangleSpanCore(destination, count, packed_uv, integer_u, left);
 }
 
-/* @original Gfx_DrawClippedTriangleSpanCore (IGN_WIN.EXE @ 0x00467F97, unknown original source)
- * @fidelity EXACT
- */
-__declspec(naked)
+/* @original Gfx_DrawClippedTriangleSpanCore (IGN_WIN.EXE @ 0x00467F97, unknown original source) */
 void Gfx_DrawClippedTriangleSpanCore(unsigned char *destination, int count,
-        unsigned int packed_uv, unsigned int integer_u)
+    unsigned int packed_uv, unsigned int integer_u)
 {
-    unsigned int texture;
-    unsigned int lookup;
-    unsigned int byte_step;
-    unsigned int packed_step;
-    unsigned int remaining;
-    unsigned int previous_uv;
-    unsigned int carry;
-    unsigned int address;
-    unsigned char source_byte;
-    unsigned char destination_byte;
-    unsigned char result;
-    __asm {
-        push ebp
-        mov ebp, ebx
-        mov ebx, g_triangleSpanTextureWord
-        mov bx, bp
-        mov dl, byte ptr g_triangleSpanByteStepStorage
-        mov ebp, g_triangleSpanPackedStep
-        mov eax, g_triangleSpanLookupWord
-        dec esi
-        js short span_clipped_done
-span_clipped_pixel:
-        add ecx, ebp
-        mov bh, ch
-        adc bl, dl
-        mov ah, byte ptr [ebx]
-        mov al, byte ptr [edi + esi]
-        mov dh, byte ptr [eax]
-        mov byte ptr [edi + esi], dh
-        dec esi
-        jns short span_clipped_pixel
-span_clipped_done:
-        pop ebp
-        ret
+    uint32_t texture = (g_triangleSpanTextureWord & 0xffff0000u) | (integer_u & 0xffffu);
+    uint8_t byte_step = *(const volatile uint8_t *)&g_triangleSpanByteStepStorage;
+    uint32_t packed_step = g_triangleSpanPackedStep;
+    uint32_t lookup = g_triangleSpanLookupWord & 0xffff0000u;
+    uint32_t index = (uint32_t)count - 1u;
+
+    while ((int32_t)index >= 0) {
+        volatile uint8_t *pixel = (volatile uint8_t *)((uintptr_t)destination + index);
+        volatile uint8_t texel = Gfx_ReadSpanTexture(&packed_uv, packed_step, &texture, byte_step);
+        uint8_t previous = *pixel;
+
+        *pixel = *(const volatile uint8_t *)(uintptr_t)(lookup | (uint32_t)texel << 8 | previous);
+        --index;
     }
 }
 
-/* @original Gfx_DrawClippedTriangleSpan (IGN_WIN.EXE @ 0x0045C9D0, unknown original source)
- * @fidelity EXACT
- */
+/* @original Gfx_DrawClippedTriangleSpan (IGN_WIN.EXE @ 0x0045C9D0, unknown original source) */
 void Gfx_DrawClippedTriangleSpan(unsigned char *destination, int count,
-        unsigned int packed_uv, unsigned int integer_u)
+    unsigned int packed_uv, unsigned int integer_u)
 {
-    __asm {
-        mov edi, destination
-        mov esi, count
-        mov ecx, packed_uv
-        mov ebx, integer_u
-        call Gfx_DrawClippedTriangleSpanCore
-    }
+    Gfx_DrawClippedTriangleSpanCore(destination, count, packed_uv, integer_u);
 }
 
 #pragma code_seg(".raster")
@@ -2984,207 +2919,97 @@ extern volatile unsigned int g_triangleSpanWorkspaceAPackedStep;
 extern volatile unsigned int g_triangleSpanWorkspaceATextureWord;
 extern volatile unsigned int g_triangleSpanWorkspaceALeftSample;
 
-/* @original Gfx_SetWorkspaceATriangleSpanCore (IGN_WIN.EXE @ 0x00468030, unknown original source)
- * @fidelity EXACT
- */
-__declspec(naked)
+/* @original Gfx_SetWorkspaceATriangleSpanCore (IGN_WIN.EXE @ 0x00468030, unknown original source) */
 void Gfx_SetWorkspaceATriangleSpanCore(unsigned int gradient_v, unsigned int gradient_u,
         unsigned int texture_word)
 {
-    unsigned int negative_v;
-    unsigned int negative_u;
-    unsigned int rotated_u;
-    __asm {
-        neg eax
-        neg ebx
-        shr eax, 8
-        mov g_triangleSpanWorkspaceATextureWord, ecx
-        ror ebx, 16
-        mov byte ptr g_triangleSpanWorkspaceAByteStep, bl
-        mov bx, ax
-        mov g_triangleSpanWorkspaceAPackedStep, ebx
-        ret
-    }
+    uint32_t backward_u = 0u - gradient_u;
+    uint32_t backward_v = 0u - gradient_v;
+
+    g_triangleSpanWorkspaceATextureWord = texture_word;
+    *(volatile uint8_t *)&g_triangleSpanWorkspaceAByteStep = (uint8_t)(backward_u >> 16);
+    g_triangleSpanWorkspaceAPackedStep = (backward_u << 16) | ((backward_v >> 8) & 0xffffu);
 }
 
-/* @original Gfx_SetWorkspaceATriangleSpanState (IGN_WIN.EXE @ 0x0045D7E0, unknown original source)
- * @fidelity EXACT
- */
+/* @original Gfx_SetWorkspaceATriangleSpanState (IGN_WIN.EXE @ 0x0045D7E0, unknown original source) */
 void Gfx_SetWorkspaceATriangleSpanState(unsigned int gradient_v, unsigned int gradient_u,
         unsigned int texture_word)
 {
-    __asm {
-        mov eax, gradient_v
-        mov ebx, gradient_u
-        mov ecx, texture_word
-        call Gfx_SetWorkspaceATriangleSpanCore
-    }
+    Gfx_SetWorkspaceATriangleSpanCore(gradient_v, gradient_u, texture_word);
 }
 
-/* @original Gfx_DrawWorkspaceATriangleSpanCore (IGN_WIN.EXE @ 0x00468050, unknown original source)
- * @fidelity EXACT
- */
-__declspec(naked)
+static __inline uint32_t Gfx_DrawWorkspaceASpanPixels(uint8_t *destination,
+    int count, uint32_t packed_uv, uint32_t texture, uint8_t byte_step, uint32_t packed_step)
+{
+    uint32_t index = (uint32_t)count - 4u;
+
+    while ((int32_t)index >= 0) {
+        volatile uint8_t first = Gfx_ReadSpanTexture(&packed_uv, packed_step, &texture, byte_step);
+        volatile uint8_t second = Gfx_ReadSpanTexture(&packed_uv, packed_step, &texture, byte_step);
+        volatile uint8_t third = Gfx_ReadSpanTexture(&packed_uv, packed_step, &texture, byte_step);
+        uint8_t fourth = Gfx_ReadSpanTexture(&packed_uv, packed_step, &texture, byte_step);
+        uint32_t pixels = (uint32_t)first << 24 | (uint32_t)second << 16 | (uint32_t)third << 8 | fourth;
+
+        *(volatile uint32_t *)((uintptr_t)destination + index) = pixels;
+        index -= 4u;
+    }
+    index += 3u;
+    while ((int32_t)index >= 0) {
+        uint8_t texel = Gfx_ReadSpanTexture(&packed_uv, packed_step, &texture, byte_step);
+        *(volatile uint8_t *)((uintptr_t)destination + index) = texel;
+        --index;
+    }
+    return index;
+}
+
+/* @original Gfx_DrawWorkspaceATriangleSpanCore (IGN_WIN.EXE @ 0x00468050, unknown original source) */
 void Gfx_DrawWorkspaceATriangleSpanCore(unsigned char *destination, int count,
-        unsigned int packed_uv, unsigned int integer_u,
-        const GfxTriangleSpanEdgeRecord *left)
+    unsigned int packed_uv, unsigned int integer_u, const GfxTriangleSpanEdgeRecord *left)
 {
-    unsigned int texture;
-    unsigned int byte_step;
-    unsigned int packed_step;
-    unsigned int remaining;
-    unsigned int previous_uv;
-    unsigned int carry;
-    unsigned int address;
-    unsigned char source_byte;
-    __asm {
-        push ebp
-        mov ebp, ebx
-        mov ebx, g_triangleSpanWorkspaceATextureWord
-        mov bl, byte ptr [eax + 4]
-        mov bh, byte ptr [eax]
-        mov dh, byte ptr [ebx]
-        mov byte ptr g_triangleSpanWorkspaceALeftSample, dh
-        mov bx, bp
-        mov dl, byte ptr g_triangleSpanWorkspaceAByteStep
-        mov ebp, g_triangleSpanWorkspaceAPackedStep
-        sub esi, 4
-        js short span_raw_tail
-span_raw_quad:
-        add ecx, ebp
-        mov bh, ch
-        adc bl, dl
-        mov al, byte ptr [ebx]
-        add ecx, ebp
-        mov bh, ch
-        adc bl, dl
-        add ecx, ebp
-        mov ah, byte ptr [ebx]
-        mov bh, ch
-        adc bl, dl
-        bswap eax
-        add ecx, ebp
-        mov ah, byte ptr [ebx]
-        mov bh, ch
-        adc bl, dl
-        mov al, byte ptr [ebx]
-        mov dword ptr [edi + esi], eax
-        sub esi, 4
-        jns short span_raw_quad
-span_raw_tail:
-        add esi, 3
-        js short span_raw_left
-span_raw_byte:
-        add ecx, ebp
-        mov bh, ch
-        adc bl, dl
-        mov al, byte ptr [ebx]
-        mov byte ptr [edi + esi], al
-        dec esi
-        jns short span_raw_byte
-span_raw_left:
-        cmp esi, -1
-        js short span_raw_done
-        mov al, byte ptr g_triangleSpanWorkspaceALeftSample
-        mov byte ptr [edi + esi], al
-span_raw_done:
-        pop ebp
-        ret
-    }
+    volatile uint32_t texture_word = g_triangleSpanWorkspaceATextureWord;
+    uint32_t texture;
+    const volatile uint8_t *edge = (const volatile uint8_t *)left;
+    volatile uint8_t u = edge[4];
+    uint8_t v = edge[0];
+    uint8_t byte_step;
+    uint32_t packed_step, index;
+    const volatile uint8_t *sample =
+        (const volatile uint8_t *)(uintptr_t)((texture_word & 0xffff0000u) | (uint32_t)v << 8 | u);
+
+    *(volatile uint8_t *)&g_triangleSpanWorkspaceALeftSample = *sample;
+    texture = (texture_word & 0xffff0000u) | (integer_u & 0xffffu);
+    byte_step = *(const volatile uint8_t *)&g_triangleSpanWorkspaceAByteStep;
+    packed_step = g_triangleSpanWorkspaceAPackedStep;
+
+    index = Gfx_DrawWorkspaceASpanPixels(destination, count, packed_uv, texture, byte_step, packed_step);
+    if ((int32_t)(index + 1u) >= 0)
+        *(volatile uint8_t *)((uintptr_t)destination + index) =
+            *(const volatile uint8_t *)&g_triangleSpanWorkspaceALeftSample;
 }
 
-/* @original Gfx_DrawWorkspaceATriangleSpan (IGN_WIN.EXE @ 0x0045D800, unknown original source)
- * @fidelity EXACT
- */
+/* @original Gfx_DrawWorkspaceATriangleSpan (IGN_WIN.EXE @ 0x0045D800, unknown original source) */
 void Gfx_DrawWorkspaceATriangleSpan(unsigned char *destination, int count,
-        unsigned int packed_uv, unsigned int integer_u,
-        const GfxTriangleSpanEdgeRecord *left)
+    unsigned int packed_uv, unsigned int integer_u, const GfxTriangleSpanEdgeRecord *left)
 {
-    __asm {
-        mov edi, destination
-        mov esi, count
-        mov ecx, packed_uv
-        mov ebx, integer_u
-        mov eax, left
-        call Gfx_DrawWorkspaceATriangleSpanCore
-    }
+    Gfx_DrawWorkspaceATriangleSpanCore(destination, count, packed_uv, integer_u, left);
 }
 
-/* @original Gfx_DrawWorkspaceAClippedTriangleSpanCore (IGN_WIN.EXE @ 0x004680C6, unknown original source)
- * @fidelity EXACT
- */
-__declspec(naked)
+/* @original Gfx_DrawWorkspaceAClippedTriangleSpanCore (IGN_WIN.EXE @ 0x004680C6, unknown original source) */
 void Gfx_DrawWorkspaceAClippedTriangleSpanCore(unsigned char *destination, int count,
-        unsigned int packed_uv, unsigned int integer_u)
+    unsigned int packed_uv, unsigned int integer_u)
 {
-    unsigned int texture;
-    unsigned int byte_step;
-    unsigned int packed_step;
-    unsigned int remaining;
-    unsigned int previous_uv;
-    unsigned int carry;
-    unsigned int address;
-    unsigned char source_byte;
-    __asm {
-        push ebp
-        mov ebp, ebx
-        mov ebx, g_triangleSpanWorkspaceATextureWord
-        mov bx, bp
-        mov dl, byte ptr g_triangleSpanWorkspaceAByteStep
-        mov ebp, g_triangleSpanWorkspaceAPackedStep
-        sub esi, 4
-        js short span_raw_clipped_tail
-span_raw_clipped_quad:
-        add ecx, ebp
-        mov bh, ch
-        adc bl, dl
-        add ecx, ebp
-        mov al, byte ptr [ebx]
-        mov bh, ch
-        adc bl, dl
-        add ecx, ebp
-        mov ah, byte ptr [ebx]
-        mov bh, ch
-        adc bl, dl
-        bswap eax
-        add ecx, ebp
-        mov ah, byte ptr [ebx]
-        mov bh, ch
-        adc bl, dl
-        mov al, byte ptr [ebx]
-        mov dword ptr [edi + esi], eax
-        sub esi, 4
-        jns short span_raw_clipped_quad
-span_raw_clipped_tail:
-        add esi, 3
-        js short span_raw_clipped_done
-span_raw_clipped_byte:
-        add ecx, ebp
-        mov bh, ch
-        adc bl, dl
-        mov al, byte ptr [ebx]
-        mov byte ptr [edi + esi], al
-        dec esi
-        jns short span_raw_clipped_byte
-span_raw_clipped_done:
-        pop ebp
-        ret
-    }
+    uint32_t texture = (g_triangleSpanWorkspaceATextureWord & 0xffff0000u) | (integer_u & 0xffffu);
+    uint8_t byte_step = *(const volatile uint8_t *)&g_triangleSpanWorkspaceAByteStep;
+    uint32_t packed_step = g_triangleSpanWorkspaceAPackedStep;
+
+    Gfx_DrawWorkspaceASpanPixels(destination, count, packed_uv, texture, byte_step, packed_step);
 }
 
-/* @original Gfx_DrawWorkspaceAClippedTriangleSpan (IGN_WIN.EXE @ 0x0045D820, unknown original source)
- * @fidelity EXACT
- */
+/* @original Gfx_DrawWorkspaceAClippedTriangleSpan (IGN_WIN.EXE @ 0x0045D820, unknown original source) */
 void Gfx_DrawWorkspaceAClippedTriangleSpan(unsigned char *destination, int count,
-        unsigned int packed_uv, unsigned int integer_u)
+    unsigned int packed_uv, unsigned int integer_u)
 {
-    __asm {
-        mov edi, destination
-        mov esi, count
-        mov ecx, packed_uv
-        mov ebx, integer_u
-        call Gfx_DrawWorkspaceAClippedTriangleSpanCore
-    }
+    Gfx_DrawWorkspaceAClippedTriangleSpanCore(destination, count, packed_uv, integer_u);
 }
 
 /* @original Gfx_ComputeWorkspaceATriangleSlope (IGN_WIN.EXE @ 0x0045E5D0, unknown original source) */

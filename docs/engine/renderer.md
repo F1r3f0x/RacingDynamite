@@ -347,3 +347,5 @@ The chase camera tracks smoothly behind the vehicle looking forward along the ca
 * **Chase Distance**: Fixed at $220.0\text{ world units}$ behind the center of mass, elevating the observer above and behind the $66\text{-unit}$ chassis with clear road sightlines.
 
 
+
+The [texture span kernels](../ports/renderer-texture-spans.md) now execute readable C through the original public adapter interfaces. Their contracts compare shared memory access order, pixel bytes and supplied fault prefixes.

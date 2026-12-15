@@ -103,10 +103,9 @@ void Gfx_BuildClippedCorrectedTriangleEdge(volatile GfxTriangleEdgePacket *edge,
 void Gfx_BuildClippedRawTriangleEdge(volatile GfxTriangleEdgePacket *edge,
     volatile GfxTriangleEdgeBufferHeader *output);
 
-/* Span public adapters use cdecl. The *SpanCore declarations retain the original
- * source declaration context as address interfaces only: setup uses EAX/EBX/ECX/
- * EDX and pixels use EDI/ESI/ECX/EBX/EAX. Call through the public adapters.
- */
+/* Span adapters and their complete C kernels use ordinary cdecl arguments.
+ * Each original register kernel was called only by its corresponding adapter.
+ * The adapters retain the original game caller boundary. */
 void Gfx_SetTriangleSpanState(unsigned int gradient_v, unsigned int gradient_u,
     unsigned int texture_word, unsigned int lookup_word);
 void Gfx_SetTriangleSpanCore(unsigned int gradient_v, unsigned int gradient_u,

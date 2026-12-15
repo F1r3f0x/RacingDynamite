@@ -66,3 +66,5 @@ rasterizes texture samples directly to the destination framebuffer without table
 
 ## Fidelity and ABI Adaptation (DEV-007)
 Internal leaf core routines (`0x68030`, `0x68050`, `0x680C6`) use register parameters in the original executable. Following `DEV-007`, they are adapted to clean C89 functions with explicit typed arguments, called directly by their authentic cdecl wrappers.
+
+The [reviewed C workspace spans](../ports/renderer-texture-spans.md) retain ordered grouped stores and partial faults across their original public adapter boundary.
