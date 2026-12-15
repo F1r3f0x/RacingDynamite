@@ -1,0 +1,57 @@
+{
+  "rva": 2416640,
+  "symbol": "Lisa_InitRasterGradients",
+  "owner": "decomp/src/lisa3d.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "lisa-gradient-v1",
+  "scope": "Compare all six byte reads, cached Y0, delayed denominator/interpolated-V publication, paired ratio and signed-division faults, sign-XOR negative threshold, cached small-span reciprocal and negative-gradient packing. Compare complete shared pages and ordered accesses, random preserved fields, threshold/overflow cases, read/write protection and controlled shared changes. Native links bind all three actual C parents, renew 84 original pixel planes and both original sites in every parent, and check 21 correction/gradient/packed words per frame. A first U-correction mutation fails native state.",
+  "assumptions": [
+    "Windows x86 cdecl void; the original entry selected its own fixed backing, so incoming EBX is not an argument",
+    "All six discovered original sites belong to three saved-register game parents; each now uses a typed C call and consumes shared results",
+    "Correction slot zero and surrounding unknown bytes are deliberately preserved",
+    "The small-span reciprocal and negative U/V gradient values remain cached across publication; large-span V division rereads the denominator",
+    "Pinned allmul and aullshr archive/member/code bytes are authenticated and execute in comparison; native links check actual providers",
+    "Original state values and production packet-loop symbol binding remain unchanged; native constant pixels test supplied fill geometry, while exact words add U/V state coverage"
+  ],
+  "exclusions": [
+    "Private stack/code aliases, incidental scratch registers/condition flags, exception recovery and concurrency",
+    "Exhaustive geometry/assets and general texture, compositing, timing or whole-game fidelity",
+    "The historical 322-case non-native reconstruction is separate evidence"
+  ],
+  "fixtures": {
+    "tests/lisa_gradient/run.py": "8ee30a9fbdf743a7121710c9ffe6ac4922b994599a037657210bc7f1304500a1",
+    "tests/lisa_gradient/oracle.py": "1abcc71b0f0006ab4bd65e925a6eee8600322fa033d1bd2df520882e116f85ee",
+    "tests/lisa_gradient/runtime.py": "43cf9d402324042febb2ad375f5df7ad5a3f4a1359b91b697b79876eb3154d25",
+    "tests/lisa_gradient/original_pixels.py": "af7c3e66c186abf537f06bc92401dec8be7fb4a83b5ea02041584492c76ccce9",
+    "tests/lisa_gradient/expected_gradients.h": "215d7e806423017f2fca6badfad4600c9fb169c6bc99e33788d9e6977e90b737",
+    "tests/lisa_gradient/caller.c": "80b403256f2a2347890fc9d9fb325703313018fbed0f4e71c716910df892cb11",
+    "tests/lisa_gradient/native_callers.py": "87c56ceb377863105901825241b754f3363d88fb91eac35b28c016622f96c035",
+    "tests/lisa_left_edges/expected_pixels.h": "d56c865c8965c3e55d02b4779968a7df233e26417dd7ad9cda84f7e83a481c47",
+    "tests/lisa_left_clamp/native_binding.py": "cef6409005b64887867dec1ab672e6b662ece8f2c4e022da6ecb89d387e6cd4e",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82",
+    "tools/lisa_command_tables.py": "3a5591a1343d33b6a89f9cf0737dbe38f33d072ad4fae8b08d5824a1b44c36f2",
+    "tools/vendor_runtime.py": "746ce6e23d58a049150d14a811f75c2ea5fd51916817ee276c593271e7aca17b",
+    "tools/matching_core.py": "56bd7503aa01043143cef4193d8fdb48a2b4a35598776716fec28171c6c1d42c",
+    "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9",
+    "tools/matching_build.py": "d6ad9db64c388a16a6c8c011e40fe208d1dec37080c99e68694155ddb17172e9"
+  },
+  "review": {
+    "commit": "efda652f9a254634e31875c7d366ea891b112bf1",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-lisa-raster-gradient/reviewed",
+    "result": "build/lisa-gradient/ab060d7ba8ce45ee92d930e70e7fb975/result.json",
+    "result_sha256": "5d8b2a9fea34960929c2cd7c2df1cc8633edcd241e0bbeaaebbfde7effded5f9",
+    "owner_sha256": "05946b4515c7d447d350392697a340cc8ef03634252949fe0464f3d89fe4163f",
+    "link_report_sha256": "18993fdf7623039a780cafcb2920df9ae9c17b9e8a8d4a3aa3713e19a783ad32",
+    "cases_sha256": "2f391f448dcb8569ceeb2e098aa84377210d27396254c01c32e9c7500cfac019",
+    "cases": 538,
+    "mutation_detections": 344,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 171
+    }
+  }
+}

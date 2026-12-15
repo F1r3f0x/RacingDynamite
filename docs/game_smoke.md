@@ -120,3 +120,20 @@ pairs. Trace mode/focus/activation and window/surface changes in that racing
 interval, including serial controls, to revisit it. These samples do not
 establish display equivalence, progression, multiplayer, exhaustive rendering,
 timing, pixel or audio fidelity, or validate later commits.
+
+## Reviewed ordinary-packet integration
+
+At `5e036da`, paired authenticated-original and qualified-image runs completed
+one Coop single-player Championship on track 0, including three laps,
+last-place results/quit, stable menu return and normal exit. Both game, driver
+and outer launcher codes were zero. Midrace, finish, results and menu game
+regions were inspected; nonzero PCM was captured without a listening verdict.
+The sampled midrace, finish and stable-menu root/current modes were 320×200
+on both runs. The earlier presentation difference did not recur at these
+samples; its cause and any brief changes between captures remain unobserved.
+[Private retained pair](../build/race-drive-v4/5e036da-championship-pair.json) and
+[review, transforms and display samples](../build/race-drive-v4/5e036da-championship-review.json)
+
+This checks ordinary game integration after the packet-step/builder/emitter
+ports. It does not establish progression, multiplayer, exhaustive rendering,
+timing, pixel or audio fidelity, or validate later commits.

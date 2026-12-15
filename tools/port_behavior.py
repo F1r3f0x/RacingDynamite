@@ -30,6 +30,16 @@ class Contract:
 
 # A review selects a known contract. Only the registry supplies executable paths.
 CONTRACTS = {
+    'lisa-gradient-v1': Contract(
+        0x24e000, '_Lisa_InitRasterGradients', 'tests/lisa_gradient/run.py',
+        ('tests/lisa_gradient/oracle.py', 'tests/lisa_gradient/runtime.py',
+         'tests/lisa_gradient/original_pixels.py', 'tests/lisa_gradient/expected_gradients.h',
+         'tests/lisa_gradient/caller.c', 'tests/lisa_gradient/native_callers.py',
+         'tests/lisa_left_edges/expected_pixels.h', 'tests/lisa_left_clamp/native_binding.py',
+         'tests/table_init/contract.py', 'tools/port_leaf_contract.py',
+         'tools/lisa_port_contract.py', 'tools/lisa_command_tables.py', 'tools/vendor_runtime.py',
+         'tools/matching_core.py', 'tools/build_directplay_imports.py', 'tools/matching_build.py'),
+        Path('build/lisa-gradient'), 171),
     'lisa-packets-emitter-v1': Contract(
         0x24e4e0, '_Lisa_EmitRasterPackets', 'tests/lisa_packets/run_emitter.py',
         ('tests/lisa_packets/emitter.py', 'tests/lisa_packets/original_pixels.py',

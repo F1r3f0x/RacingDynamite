@@ -3551,196 +3551,222 @@ void Lisa_InitRasterLeftSteps(const volatile LisaRasterEdgeInput *edge)
 }
 
 #pragma optimize("s", on)
-/* @original Lisa_InitRasterGradients (IGN_WIN.EXE @ 0x0064E000, original source unknown)
- * Private raster leaf: EBX and ESI are scratch. Symbolic assembly keeps the
- * original reads, divide faults, correction stores and register outputs.
- */
-__declspec(naked)
+#define LISA_DIVIDE_GRADIENT_RATIO(numerator_word, denominator_word, result_word) \
+    do { \
+        uint32_t lisa_ratio_remainder = (numerator_word); \
+        uint32_t lisa_ratio_quotient = 0; \
+        uint32_t lisa_ratio_carry; \
+        int lisa_ratio_bit; \
+        if ((denominator_word) == 0 || (numerator_word) >= (denominator_word)) { \
+            LISA_RAISE_INTEGER_DIVIDE_FAULT(); \
+        } \
+        for (lisa_ratio_bit = 31; lisa_ratio_bit >= 0; --lisa_ratio_bit) { \
+            lisa_ratio_carry = lisa_ratio_remainder >> 31; \
+            lisa_ratio_remainder <<= 1; \
+            if (lisa_ratio_carry || lisa_ratio_remainder >= (denominator_word)) { \
+                lisa_ratio_remainder -= (denominator_word); \
+                lisa_ratio_quotient |= 1u << lisa_ratio_bit; \
+            } \
+        } \
+        (result_word) = lisa_ratio_quotient >> 1; \
+    } while (0)
+
+/* @original Lisa_InitRasterGradients (IGN_WIN.EXE @ 0x0064E000) */
 void Lisa_InitRasterGradients(void)
 {
-    enum {
-        X0 = offsetof(LisaRasterTriangle, x0),
-        Y0 = offsetof(LisaRasterTriangle, y0),
-        X1 = offsetof(LisaRasterTriangle, x1),
-        Y1 = offsetof(LisaRasterTriangle, y1),
-        X2 = offsetof(LisaRasterTriangle, x2),
-        Y2 = offsetof(LisaRasterTriangle, y2),
-        U0 = offsetof(LisaRasterTriangle, u0),
-        V0 = offsetof(LisaRasterTriangle, v0),
-        U1 = offsetof(LisaRasterTriangle, u1),
-        U2 = offsetof(LisaRasterTriangle, u2),
-        V2 = offsetof(LisaRasterTriangle, v2),
-        LAST_V_CORRECTION = offsetof(LisaRasterEdgeState, v_corrections) + 7 * sizeof(uint32_t),
-        V_GRADIENT_FROM_TRIANGLE = sizeof(LisaRasterTriangle) + 16,
-        U_TOUCH_FROM_TRIANGLE = V_GRADIENT_FROM_TRIANGLE + 32,
-        V_TOUCH_FROM_TRIANGLE = U_TOUCH_FROM_TRIANGLE + 32
-    };
-    __asm {
-        mov ebx, offset g_lisaRasterTriangle
-        /* Keep the six byte reads that precede the arithmetic. */
-        mov cl, byte ptr [g_lisaRasterEdgeState + LAST_V_CORRECTION]
-        mov al, byte ptr [g_lisaRasterTriangle + X0]
-        mov cl, byte ptr [g_lisaRasterTriangle + U1]
-        mov al, byte ptr [ebx + V_GRADIENT_FROM_TRIANGLE]
-        mov cl, byte ptr [ebx + U_TOUCH_FROM_TRIANGLE]
-        mov al, byte ptr [ebx + V_TOUCH_FROM_TRIANGLE]
-        mov edx, dword ptr [ebx + Y1]
-        mov eax, dword ptr [ebx + Y0]
-        mov ecx, dword ptr [ebx + Y2]
-        sub edx, eax
-        sub ecx, eax
-        cmp ecx, edx
-        jne short ratio_divide
-        mov eax, 0x7fffffff
-        jmp short ratio_ready
-    ratio_divide:
-        xor eax, eax
-        div ecx
-        shr eax, 1
-    ratio_ready:
-        mov esi, eax
-        /* Interpolate the long edge and publish its horizontal denominator. */
-        mov ecx, dword ptr [ebx + X1]
-        mov edx, dword ptr [ebx + X0]
-        mov eax, dword ptr [ebx + X2]
-        sub ecx, edx
-        sub eax, edx
-        add eax, eax
-        imul esi
-        sub edx, ecx
-        /* Compute the interpolated V and the U gap in the native order. */
-        mov ecx, dword ptr [ebx + V0]
-        mov eax, dword ptr [ebx + V2]
-        mov dword ptr g_lisaRasterGradientState.horizontal_denominator, edx
-        sub eax, ecx
-        add eax, eax
-        imul esi
-        mov ecx, dword ptr [ebx + U0]
-        mov eax, dword ptr [ebx + U2]
-        mov dword ptr g_lisaRasterEdgeState.interpolated_v, edx
-        sub eax, ecx
-        add eax, eax
-        imul esi
-        mov eax, dword ptr [ebx + U1]
-        /* The signed magnitude test uses sign XOR, including its off-by-one for negatives. */
-        sub edx, eax
-        mov eax, dword ptr g_lisaRasterGradientState.horizontal_denominator
-        add edx, ecx
-        sar eax, 0x1f
-        mov ecx, dword ptr g_lisaRasterGradientState.horizontal_denominator
-        xor eax, ecx
-        cmp eax, 0x10000
-        jg divide_gradients
-        /* Small spans multiply by a signed reciprocal or its saturated limit. */
-        push edx
-        mov edx, 1
-        cmp eax, 3
-        mov eax, 0
-        jg short divide_reciprocal
-        test ecx, ecx
-        js short negative_saturation
-        mov ecx, 0x7fffffff
-        jmp short multiply_u
-    negative_saturation:
-        mov ecx, 0x80000000
-        jmp short multiply_u
-    divide_reciprocal:
-        idiv ecx
-        mov ecx, eax
-    multiply_u:
-        pop eax
-        imul ecx
-        shl edx, 0x10
-        shr eax, 0x10
-        or eax, edx
-        mov dword ptr g_lisaRasterGradientState.u_gradient, eax
-        /* The seven U correction stores leave slot zero alone. */
-        neg eax
-        mov ebx, eax
-        sar eax, 3
-        mov edx, eax
-        mov dword ptr g_lisaRasterEdgeState.u_corrections[4], edx
-        add edx, eax
-        mov dword ptr g_lisaRasterEdgeState.u_corrections[8], edx
-        add edx, eax
-        mov dword ptr g_lisaRasterEdgeState.u_corrections[12], edx
-        add edx, eax
-        mov dword ptr g_lisaRasterEdgeState.u_corrections[16], edx
-        add edx, eax
-        mov dword ptr g_lisaRasterEdgeState.u_corrections[20], edx
-        add edx, eax
-        mov dword ptr g_lisaRasterEdgeState.u_corrections[24], edx
-        add edx, eax
-        mov dword ptr g_lisaRasterEdgeState.u_corrections[28], edx
-        /* Reuse the same reciprocal for V on the small-span path. */
-        mov eax, dword ptr g_lisaRasterEdgeState.interpolated_v
-        sub eax, dword ptr g_lisaRasterTriangle.v1
-        add eax, dword ptr g_lisaRasterTriangle.v0
-        imul ecx
-        shl edx, 0x10
-        shr eax, 0x10
-        or eax, edx
-        jmp short publish_v
-    divide_gradients:
-        mov eax, edx
-        sar edx, 0x10
-        shl eax, 0x10
-        idiv ecx
-        mov dword ptr g_lisaRasterGradientState.u_gradient, eax
-        /* The large-span path publishes U before rereading the V inputs. */
-        neg eax
-        mov ebx, eax
-        sar eax, 3
-        mov edx, eax
-        mov dword ptr g_lisaRasterEdgeState.u_corrections[4], edx
-        add edx, eax
-        mov dword ptr g_lisaRasterEdgeState.u_corrections[8], edx
-        add edx, eax
-        mov dword ptr g_lisaRasterEdgeState.u_corrections[12], edx
-        add edx, eax
-        mov dword ptr g_lisaRasterEdgeState.u_corrections[16], edx
-        add edx, eax
-        mov dword ptr g_lisaRasterEdgeState.u_corrections[20], edx
-        add edx, eax
-        mov dword ptr g_lisaRasterEdgeState.u_corrections[24], edx
-        add edx, eax
-        mov dword ptr g_lisaRasterEdgeState.u_corrections[28], edx
-        mov eax, dword ptr g_lisaRasterEdgeState.interpolated_v
-        sub eax, dword ptr g_lisaRasterTriangle.v1
-        add eax, dword ptr g_lisaRasterTriangle.v0
-        mov edx, eax
-        sar edx, 0x10
-        shl eax, 0x10
-        idiv dword ptr g_lisaRasterGradientState.horizontal_denominator
-    publish_v:
-        mov dword ptr g_lisaRasterGradientState.v_gradient, eax
-        /* Pack the negative gradient steps before publishing the V corrections. */
-        neg eax
-        mov edx, eax
-        ror ebx, 0x10
-        shr edx, 8
-        mov byte ptr g_lisaOpaqueColumnStep, bl
-        mov bl, dl
-        sar eax, 3
-        mov bh, dh
-        mov edx, eax
-        mov dword ptr g_lisaOpaqueFractionStep, ebx
-        mov dword ptr g_lisaRasterEdgeState.v_corrections[4], edx
-        add edx, eax
-        mov dword ptr g_lisaRasterEdgeState.v_corrections[8], edx
-        add edx, eax
-        mov dword ptr g_lisaRasterEdgeState.v_corrections[12], edx
-        add edx, eax
-        mov dword ptr g_lisaRasterEdgeState.v_corrections[16], edx
-        add edx, eax
-        mov dword ptr g_lisaRasterEdgeState.v_corrections[20], edx
-        add edx, eax
-        mov dword ptr g_lisaRasterEdgeState.v_corrections[24], edx
-        add edx, eax
-        mov dword ptr g_lisaRasterEdgeState.v_corrections[28], edx
-        ret
+    volatile uint8_t touched;
+    volatile uint32_t y1;
+    volatile uint32_t y0;
+    volatile uint32_t y2;
+    volatile uint32_t dy01;
+    volatile uint32_t dy02;
+    volatile uint32_t ratio;
+    volatile uint32_t x0;
+    volatile uint32_t x1;
+    volatile uint32_t x2;
+    volatile uint32_t u0;
+    volatile uint32_t u1;
+    volatile uint32_t u2;
+    volatile uint32_t v0;
+    volatile uint32_t v1;
+    volatile uint32_t v2;
+    volatile uint32_t difference;
+    volatile uint32_t denominator;
+    volatile uint32_t interpolated_v;
+    volatile uint32_t u_gap;
+    volatile uint32_t v_gap;
+    volatile uint32_t denominator_test;
+    volatile uint32_t denominator_sign;
+    volatile uint32_t reciprocal;
+    volatile uint32_t reciprocal_denominator;
+    volatile uint32_t gradient;
+    volatile uint32_t negative_gradient;
+    volatile uint32_t negative_u_gradient;
+    volatile uint32_t negative_v_gradient;
+    volatile uint32_t correction_step;
+    volatile uint32_t correction_value;
+    volatile uint32_t product;
+    volatile uint32_t fraction_step;
+    volatile uint32_t column_step;
+    volatile uint32_t reciprocal_remainder;
+    int use_division;
+    int64_t signed_value;
+    int64_t signed_product;
+    uint64_t product_bits;
+
+    touched = ((volatile uint8_t *)&g_lisaRasterEdgeState)[60];
+    touched = ((volatile uint8_t *)&g_lisaRasterTriangle)[0];
+    touched = ((volatile uint8_t *)&g_lisaRasterTriangle.u1)[0];
+    touched = ((volatile uint8_t *)&g_lisaRasterGradientState.v_gradient)[0];
+    touched = ((volatile uint8_t *)&g_lisaRasterEdgeState.u_corrections[4])[0];
+    touched = ((volatile uint8_t *)&g_lisaRasterEdgeState.v_corrections[4])[0];
+    (void)touched;
+
+    y1 = g_lisaRasterTriangle.y1;
+    y0 = g_lisaRasterTriangle.y0;
+    dy01 = y1 - y0;
+    y2 = g_lisaRasterTriangle.y2;
+    dy02 = y2 - y0;
+    if (dy02 == dy01) {
+        ratio = 0x7fffffffu;
+    } else {
+        LISA_DIVIDE_GRADIENT_RATIO(dy01, dy02, ratio);
     }
+
+    x1 = g_lisaRasterTriangle.x1;
+    x0 = g_lisaRasterTriangle.x0;
+    difference = x1 - x0;
+    x2 = g_lisaRasterTriangle.x2;
+    product = (x2 - x0) << 1;
+    signed_value = (product & 0x80000000u) != 0
+        ? (int64_t)product - ((int64_t)1 << 32) : (int64_t)product;
+    signed_product = signed_value * (int64_t)ratio;
+    product_bits = (uint64_t)signed_product;
+    denominator = (uint32_t)(product_bits >> 32) - difference;
+
+    v0 = g_lisaRasterTriangle.v0;
+    v2 = g_lisaRasterTriangle.v2;
+    g_lisaRasterGradientState.horizontal_denominator = denominator;
+    product = (v2 - v0) << 1;
+    signed_value = (product & 0x80000000u) != 0
+        ? (int64_t)product - ((int64_t)1 << 32) : (int64_t)product;
+    signed_product = signed_value * (int64_t)ratio;
+    product_bits = (uint64_t)signed_product;
+    interpolated_v = (uint32_t)(product_bits >> 32);
+
+    u0 = g_lisaRasterTriangle.u0;
+    u2 = g_lisaRasterTriangle.u2;
+    g_lisaRasterEdgeState.interpolated_v = interpolated_v;
+    product = (u2 - u0) << 1;
+    signed_value = (product & 0x80000000u) != 0
+        ? (int64_t)product - ((int64_t)1 << 32) : (int64_t)product;
+    signed_product = signed_value * (int64_t)ratio;
+    product_bits = (uint64_t)signed_product;
+    u1 = g_lisaRasterTriangle.u1;
+    u_gap = (uint32_t)(product_bits >> 32) - u1 + u0;
+
+    denominator = g_lisaRasterGradientState.horizontal_denominator;
+    denominator_sign = (denominator & 0x80000000u) ? 0xffffffffu : 0u;
+    denominator = g_lisaRasterGradientState.horizontal_denominator;
+    denominator_test = denominator ^ denominator_sign;
+    use_division = (int32_t)denominator_test > 0x10000;
+    if (use_division) {
+        LISA_DIVIDE_EDGE_STEP(u_gap, denominator, gradient);
+    } else {
+        if ((int32_t)denominator_test > 3) {
+            reciprocal_denominator = (denominator & 0x80000000u)
+                ? 0u - denominator : denominator;
+            reciprocal = 0xffffffffu / reciprocal_denominator;
+            reciprocal_remainder = 0xffffffffu % reciprocal_denominator;
+            if (reciprocal_remainder == reciprocal_denominator - 1u) {
+                reciprocal++;
+            }
+            if ((denominator & 0x80000000u) != 0) {
+                reciprocal = 0u - reciprocal;
+            }
+        } else {
+            reciprocal = (denominator & 0x80000000u)
+                ? 0x80000000u : 0x7fffffffu;
+        }
+        signed_value = (u_gap & 0x80000000u) != 0
+            ? (int64_t)u_gap - ((int64_t)1 << 32) : (int64_t)u_gap;
+        signed_product = signed_value *
+            ((reciprocal & 0x80000000u) != 0
+                ? (int64_t)reciprocal - ((int64_t)1 << 32)
+                : (int64_t)reciprocal);
+        product_bits = (uint64_t)signed_product;
+        gradient = (uint32_t)(product_bits >> 16);
+    }
+    g_lisaRasterGradientState.u_gradient = gradient;
+
+    negative_u_gradient = 0u - gradient;
+    negative_gradient = negative_u_gradient;
+    correction_step = (negative_gradient >> 3) |
+        ((negative_gradient & 0x80000000u) ? 0xe0000000u : 0u);
+    correction_value = correction_step;
+    g_lisaRasterUCorrections[1] = correction_value;
+    correction_value += correction_step;
+    g_lisaRasterUCorrections[2] = correction_value;
+    correction_value += correction_step;
+    g_lisaRasterUCorrections[3] = correction_value;
+    correction_value += correction_step;
+    g_lisaRasterUCorrections[4] = correction_value;
+    correction_value += correction_step;
+    g_lisaRasterUCorrections[5] = correction_value;
+    correction_value += correction_step;
+    g_lisaRasterUCorrections[6] = correction_value;
+    correction_value += correction_step;
+    g_lisaRasterUCorrections[7] = correction_value;
+
+    interpolated_v = g_lisaRasterEdgeState.interpolated_v;
+    v1 = g_lisaRasterTriangle.v1;
+    v_gap = interpolated_v - v1;
+    v0 = g_lisaRasterTriangle.v0;
+    v_gap += v0;
+    if (use_division) {
+        denominator = g_lisaRasterGradientState.horizontal_denominator;
+        if (denominator == 0)
+            LISA_RAISE_INTEGER_DIVIDE_FAULT();
+        LISA_DIVIDE_EDGE_STEP(v_gap, denominator, gradient);
+    } else {
+        signed_value = (v_gap & 0x80000000u) != 0
+            ? (int64_t)v_gap - ((int64_t)1 << 32) : (int64_t)v_gap;
+        signed_product = signed_value *
+            ((reciprocal & 0x80000000u) != 0
+                ? (int64_t)reciprocal - ((int64_t)1 << 32)
+                : (int64_t)reciprocal);
+        product_bits = (uint64_t)signed_product;
+        gradient = (uint32_t)(product_bits >> 16);
+    }
+    g_lisaRasterGradientState.v_gradient = gradient;
+
+    negative_v_gradient = 0u - gradient;
+    column_step = (negative_u_gradient >> 16) & 0xffu;
+    fraction_step = (negative_u_gradient << 16) |
+        ((negative_v_gradient >> 8) & 0xffffu);
+    g_lisaOpaqueColumnStep = (uint8_t)column_step;
+    g_lisaOpaqueFractionStep = fraction_step;
+
+    negative_gradient = negative_v_gradient;
+    correction_step = (negative_gradient >> 3) |
+        ((negative_gradient & 0x80000000u) ? 0xe0000000u : 0u);
+    correction_value = correction_step;
+    g_lisaRasterVCorrections[1] = correction_value;
+    correction_value += correction_step;
+    g_lisaRasterVCorrections[2] = correction_value;
+    correction_value += correction_step;
+    g_lisaRasterVCorrections[3] = correction_value;
+    correction_value += correction_step;
+    g_lisaRasterVCorrections[4] = correction_value;
+    correction_value += correction_step;
+    g_lisaRasterVCorrections[5] = correction_value;
+    correction_value += correction_step;
+    g_lisaRasterVCorrections[6] = correction_value;
+    correction_value += correction_step;
+    g_lisaRasterVCorrections[7] = correction_value;
 }
+
+#undef LISA_DIVIDE_GRADIENT_RATIO
 
 #pragma optimize("", on)
 
@@ -4475,14 +4501,6 @@ void Lisa_BuildClippedRasterLeftEdges(volatile LisaRasterEdgeInput *edge,
     __asm call builder \
     __asm popad
 
-/* The C triangle parents still keep live values across the private leaf. */
-#define LISA_INIT_RASTER_GRADIENTS() \
-    __asm push ebx \
-    __asm push esi \
-    __asm call Lisa_InitRasterGradients \
-    __asm pop esi \
-    __asm pop ebx
-
 /* @original Lisa_DrawRasterCompositedTriangle (IGN_WIN.EXE @ 0x0044FF60, original source unknown)
  * @fidelity ADAPTED
  * @deviation DEV-007
@@ -4596,7 +4614,7 @@ void Lisa_DrawRasterCompositedTriangle(const LisaRasterCompositedCommand *comman
     g_lisaRasterTriangle.u2 = value;
     value = uv[(last - 1u) >> 1].v;
     g_lisaRasterTriangle.v2 = value;
-    LISA_INIT_RASTER_GRADIENTS();
+    Lisa_InitRasterGradients();
     denominator = g_lisaRasterGradientState.horizontal_denominator;
     if (LISA_SIGNED_WORD_GREATER(denominator, 0u)) {
         x = g_lisaRasterTriangle.x0;
@@ -4875,7 +4893,7 @@ void Lisa_DrawRasterWrappedUvTriangle(const LisaRasterTexturedCommand *command)
     value = uv[(last - 1u) >> 1].v;
     value = (value & 0x3fffu) << 2;
     g_lisaRasterTriangle.v2 = value;
-    LISA_INIT_RASTER_GRADIENTS();
+    Lisa_InitRasterGradients();
     denominator = g_lisaRasterGradientState.horizontal_denominator;
     if (LISA_SIGNED_WORD_GREATER(denominator, 0u)) {
         x = g_lisaRasterTriangle.x0;
@@ -5148,7 +5166,7 @@ void Lisa_DrawRasterTexturedTriangle(const LisaRasterTexturedCommand *command)
     g_lisaRasterTriangle.u2 = value;
     value = uv[(last - 1u) >> 1].v;
     g_lisaRasterTriangle.v2 = value;
-    LISA_INIT_RASTER_GRADIENTS();
+    Lisa_InitRasterGradients();
     denominator = g_lisaRasterGradientState.horizontal_denominator;
     if (LISA_SIGNED_WORD_GREATER(denominator, 0u)) {
         x = g_lisaRasterTriangle.x0;
@@ -8938,7 +8956,6 @@ void Lisa_DrawRasterPerspectiveTriangle(const LisaRasterPerspectiveTriangleComma
 #undef LISA_LOOKUP_SAR16
 
 #undef LISA_DIVIDE_EDGE_STEP
-#undef LISA_INIT_RASTER_GRADIENTS
 #undef LISA_SIGNED_WORD_GREATER
 #undef LISA_SIGNED_WORD_GREATER_EQUAL
 #undef LISA_SIGNED_WORD_LESS
