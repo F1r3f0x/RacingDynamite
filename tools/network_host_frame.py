@@ -1,10 +1,9 @@
-"""Bind the platform host-event frame to its authenticated complete body."""
+"""Verify the original host-event frame and the compiler-owned C frame."""
 
 import pefile
 from capstone import Cs, CS_ARCH_X86, CS_MODE_32
 
-from matching_core import compare_function
-from windows_debug import FPO, bind_compiler_frame, debug_overlay
+from windows_debug import FPO, compiler_frame_offset, debug_overlay
 
 SOURCE = 'decomp/src/platform.c'
 SYMBOL = '_Game_ProcessNetworkHostEvents'
@@ -29,20 +28,23 @@ def original_frame(code, va, event_address):
     return (0, SIZE, 100 // 4, 0, prologue_size | (2 << 8) | (1 << 12))
 
 
-def bind_frame(data, frame):
-    return bind_compiler_frame(data, SYMBOL, (0, SIZE, 0, 0, 0), frame)
-
-
 def verify_object(coff, original, addresses):
     image = pefile.PE(data=original, fast_load=True)
     va = image.OPTIONAL_HEADER.ImageBase + RVA
     code = image.get_data(RVA, SIZE)
-    body, refs = coff.function(SYMBOL)
-    if compare_function(code, body, va, refs, addresses)['state'] != 'relocation_match':
-        raise ValueError('Host-event FPO requires the complete matching body')
     frame = original_frame(code, va, addresses['_g_gameNetworkEventCode'])
     records = [r for r in FPO.iter_unpack(debug_overlay(original)[2]) if RVA <= r[0] < RVA + SIZE]
     if records != [(RVA, *frame[1:])]:
         raise ValueError('Original host-event FPO fields differ')
-    bind_frame(coff.data, frame)
-    return frame
+
+    body, _ = coff.function(SYMBOL)
+    sections = [s for s in coff.sections if s['relocations'] == [(0, SYMBOL, 7)] and s['size'] == FPO.size]
+    if len(sections) != 1:
+        raise ValueError('Expected one compiler-owned host-event FPO record')
+    compiled = FPO.unpack(sections[0]['data'])
+    addend, code_bytes, _, parameters, attributes = compiled
+    prologue = attributes & 0xff
+    if addend or code_bytes != len(body) or parameters or not 0 < prologue <= code_bytes:
+        raise ValueError('Compiler host-event FPO does not describe the complete no-argument C body')
+    compiler_frame_offset(coff.data, SYMBOL, compiled)
+    return dict(original=frame, compiled=compiled)

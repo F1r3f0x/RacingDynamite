@@ -1,0 +1,42 @@
+{
+  "rva": 97568,
+  "symbol": "Game_ProcessNetworkHostEvents",
+  "owner": "decomp/src/platform.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "game-host-events-v1",
+  "scope": "Use the authenticated dispatcher call boundary to compare localized calls, separately sampled event and index values, publication order, first protected-memory faults and x86 return state. Exercise the production dispatcher with the actual CRT and notice publisher.",
+  "assumptions": [
+    "x86 cdecl with no arguments or return value, including the checked nonvolatile registers and stack",
+    "Differential controls formatting and notification responses with ordinary terminated player names",
+    "Native fixture uses local mode and controlled keyboard and surface callbacks"
+  ],
+  "exclusions": [
+    "Live multiplayer traffic and network transport",
+    "Arbitrary modified format strings, corrupted stack frames and fault recovery"
+  ],
+  "fixtures": {
+    "tests/host_events/run_host_events.py": "f524685bf2fdd6260f3a61becf95ecfb9a4d890872dcc7b871b40123cf598912",
+    "tests/host_events/host_events_contract.py": "01ecba9e74af3be97ba197f6d0baec75e86081bac17303f2a8b654489e113b39",
+    "tests/host_events/host_events_caller.c": "b7c8f6c92214b4ec7a335b8d6c1c14d57110c39f0fa05eafd7e9b240219a66de",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
+  },
+  "review": {
+    "commit": "9413313f34e02fb1cb199a525eb7e75a04a23072",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-game-host-events/reviewed",
+    "result": "build/game-host-events-contract/a295a5649b514d63879bd3382101b8c3/result.json",
+    "result_sha256": "847e05b1277df87e6b6d07ee54fdfa9ea72d84550c8918eb9eec8cf6a2f9de3f",
+    "owner_sha256": "3c2d1ce72423b21fbee37007eb304013419b573e8aed6729a6552fb52cd538ec",
+    "link_report_sha256": "6f6e9cf631f6b6c4ad7645ee4301e5f5e34f3008ef31ba7636a4becfa2148cc2",
+    "cases_sha256": "874fa70d43ffd4a57f25162e49eac67fec3ee60b2596973ea3681c873bf4e8bf",
+    "cases": 72,
+    "mutation_detections": 26,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 55
+    }
+  }
+}

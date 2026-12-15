@@ -30,6 +30,11 @@ class Contract:
 
 # A review selects a known contract. Only the registry supplies executable paths.
 CONTRACTS = {
+    'game-host-events-v1': Contract(
+        0x17D20, '_Game_ProcessNetworkHostEvents', 'tests/host_events/run_host_events.py',
+        ('tests/host_events/host_events_contract.py', 'tests/host_events/host_events_caller.c',
+         'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/game-host-events-contract'), 55),
     'timer-delta-v1': Contract(
         0x20C00, '_Timer_GetDeltaTime', 'tests/timer_delta/run_timer_delta.py',
         ('tests/timer_delta/timer_delta_contract.py', 'tests/timer_delta/timer_delta_caller.c',

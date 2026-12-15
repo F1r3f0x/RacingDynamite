@@ -805,127 +805,63 @@ char g_networkEventMessages[6][3][50] = {
 };
 #pragma data_seg()
 
-enum {
-    HOST_EVENT_MESSAGE_SIZE = 100,
-    HOST_EVENT_BUFFER = 8,
-    HOST_EVENT_LANGUAGE = offsetof(MenuPersistentSettings, menu_setting_difficulty),
-    HOST_EVENT_TEXT_SIZE = sizeof(g_networkEventMessages[0][0])
-};
-
-/*
- * @original Game_ProcessNetworkHostEvents (IGN_WIN.EXE @ 0x00417D20, platform.c)
- * @fidelity EXACT
- */
-__declspec(naked)
+/* @original Game_ProcessNetworkHostEvents (IGN_WIN.EXE @ 0x00417D20, platform.c) */
 void Game_ProcessNetworkHostEvents(void)
 {
-    __asm {
-        sub esp, HOST_EVENT_MESSAGE_SIZE
-        mov eax, dword ptr [g_gameNetworkEventCode]
-        cmp eax, 0x64
-        nop
-        push ebx
-        push ebp
-        jne short check_restart_event
-        mov eax, dword ptr [g_gameHostQuitFlag]
-        test eax, eax
-        jne short check_restart_event
-        push -1
-        mov eax, dword ptr [g_gameSavedSettings+HOST_EVENT_LANGUAGE]
-        lea eax, [eax + eax*4]
-        add eax, eax
-        push 8
-        push 0x50
-        lea ecx, [eax + eax*2]
-        lea eax, [ecx + ecx*4]
-        add eax, offset g_networkEventMessages+HOST_EVENT_TEXT_SIZE
-        push eax
-        call Race_AddNotification
-        mov dword ptr [g_gameHostQuitFlag], 1
-        add esp, 0x10
-check_restart_event:
-        mov eax, dword ptr [g_gameNetworkEventCode]
-        cmp eax, 0x65
-        jne short check_player_departure
-        mov eax, dword ptr [g_gameHostRestartFlag]
-        test eax, eax
-        jne short check_player_departure
-        push -1
-        mov eax, dword ptr [g_gameSavedSettings+HOST_EVENT_LANGUAGE]
-        lea eax, [eax + eax*4]
-        add eax, eax
-        push 8
-        push 0x50
-        lea ecx, [eax + eax*2]
-        lea eax, [ecx + ecx*4]
-        add eax, offset g_networkEventMessages+2*HOST_EVENT_TEXT_SIZE
-        push eax
-        call Race_AddNotification
-        mov dword ptr [g_gameHostRestartFlag], 1
-        add esp, 0x10
-check_player_departure:
-        mov eax, dword ptr [g_gameNetworkEventCode]
-        cmp eax, 0x66
-        jne host_events_done
-        mov eax, dword ptr [g_gameHostQuitFlag]
-        test eax, eax
-        jne host_events_done
-        mov eax, dword ptr [g_gameQuittingPlayerIndex]
-        mov ecx, dword ptr g_gamePlayerQuitFlags[eax*4]
-        test ecx, ecx
-        jne host_events_done
-        lea edx, [eax + eax*8]
-        mov ecx, dword ptr [g_pGamePlayers]
-        lea eax, [eax + edx*2]
-        mov edx, dword ptr [g_gameSavedSettings+HOST_EVENT_LANGUAGE]
-        lea eax, [ecx + eax*4]
-        add eax, 0x3c
-        push eax
-        lea eax, [edx + edx*4]
-        add eax, eax
-        lea ecx, [eax + eax*2]
-        lea eax, [ecx + ecx*4]
-        lea ecx, [esp+HOST_EVENT_BUFFER+4]
-        add eax, offset g_networkEventMessages
-        push eax
-        push ecx
-        call sprintf
-        lea ecx, [esp+HOST_EVENT_BUFFER+12]
-        add esp, 0xc
-        push -1
-        push 8
-        push 0x50
-        push ecx
-        call Race_AddNotification
-        add esp, 0x10
-        mov ecx, dword ptr [g_gameQuittingPlayerIndex]
-        mov eax, ecx
-        shl ecx, 8
-        add ecx, eax
-        lea edx, [ecx + ecx*8]
-        lea ebx, [eax + edx*2]
-        mov eax, dword ptr [g_pGameRacerStates]
-        mov edx, 1
-        mov dword ptr [eax + ebx*4 + 0x528], edx
-        mov ecx, dword ptr [g_gameQuittingPlayerIndex]
-        mov eax, ecx
-        shl ecx, 8
-        add ecx, eax
-        lea ebx, [ecx + ecx*8]
-        lea ebp, [eax + ebx*2]
-        mov eax, dword ptr [g_pGameRacerStates]
-        mov dword ptr [eax + ebp*4 + 0x374], 0
-        mov ecx, dword ptr [g_gameQuittingPlayerIndex]
-        test ecx, ecx
-        jne short publish_player_quit
-        mov dword ptr [g_gameHostQuitFlag], edx
-publish_player_quit:
-        mov eax, dword ptr [g_gameQuittingPlayerIndex]
-        mov dword ptr g_gamePlayerQuitFlags[eax*4], 1
-host_events_done:
-        pop ebp
-        pop ebx
-        add esp, HOST_EVENT_MESSAGE_SIZE
-        ret
+    enum {
+        HostQuit = 100,
+        HostRestart = 101,
+        PlayerQuit = 102,
+        NotificationTime = 80,
+        NotificationY = 8,
+        Broadcast = -1
+    };
+    uint32_t row;
+    uint32_t player;
+    uintptr_t racers;
+    const char *format;
+    const char *name;
+    uint8_t * volatile players;
+    char text[100];
+
+    if (g_gameNetworkEventCode == HostQuit && !g_gameHostQuitFlag) {
+        row = (uint32_t)g_gameSavedSettings.menu_setting_difficulty;
+        format = (const char *)((uintptr_t)g_networkEventMessages +
+                                row * sizeof(g_networkEventMessages[0]) + 50);
+        Race_AddNotification(format, NotificationTime, NotificationY, Broadcast);
+        g_gameHostQuitFlag = 1;
     }
+    /* A notification can change the event processed by the next test. */
+    if (g_gameNetworkEventCode == HostRestart && !g_gameHostRestartFlag) {
+        row = (uint32_t)g_gameSavedSettings.menu_setting_difficulty;
+        format = (const char *)((uintptr_t)g_networkEventMessages +
+                                row * sizeof(g_networkEventMessages[0]) + 100);
+        Race_AddNotification(format, NotificationTime, NotificationY, Broadcast);
+        g_gameHostRestartFlag = 1;
+    }
+    if (g_gameNetworkEventCode != PlayerQuit || g_gameHostQuitFlag)
+        return;
+
+    player = (uint32_t)g_gameQuittingPlayerIndex;
+    if (*(const volatile int32_t *)((uintptr_t)g_gamePlayerQuitFlags + 4u * player))
+        return;
+
+    players = g_pGamePlayers;
+    row = (uint32_t)g_gameSavedSettings.menu_setting_difficulty;
+    name = (const char *)((uintptr_t)players + 0x4cu * player + 0x3cu);
+    format = (const char *)((uintptr_t)g_networkEventMessages +
+                            row * sizeof(g_networkEventMessages[0]));
+    sprintf(text, format, name);
+    Race_AddNotification(text, NotificationTime, NotificationY, Broadcast);
+
+    player = (uint32_t)g_gameQuittingPlayerIndex;
+    racers = (uintptr_t)g_pGameRacerStates;
+    *(volatile int32_t *)(racers + 0x484cu * player + 0x528u) = 1;
+    player = (uint32_t)g_gameQuittingPlayerIndex;
+    racers = (uintptr_t)g_pGameRacerStates;
+    *(volatile int32_t *)(racers + 0x484cu * player + 0x374u) = 0;
+    if (!g_gameQuittingPlayerIndex)
+        g_gameHostQuitFlag = 1;
+    player = (uint32_t)g_gameQuittingPlayerIndex;
+    *(volatile int32_t *)((uintptr_t)g_gamePlayerQuitFlags + 4u * player) = 1;
 }

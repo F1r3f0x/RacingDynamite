@@ -38,6 +38,8 @@ In the CD prompt state, the dispatcher draws the localized prompt before polling
 
 During a race, the dispatcher samples the frame timer before polling input. The timer uses separate tick reads for the frame delta and race clock, and changes the frame-rate counters only when the extended delta reaches one. [Frame timer behavior and verification limits](../ghidra/windows_timer_get_delta_time.md#reviewed-c-behavior)
 
+The race dispatcher checks for host and player events before and after exchanging race state. A departing racer is marked quit or finished and loses its completed-lap count. [Multiplayer notification order and verification limits](../ghidra/windows_game_network_events.md#reviewed-c-behavior)
+
 ---
 
 ## 2. Main Game Dispatcher (`FUN_004172b0`)

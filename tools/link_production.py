@@ -30,7 +30,6 @@ import lisa_perspective_sort_frame
 import lisa_scene_packet_frames
 import lisa_scene_transform_frames
 import lisa_scene_placement
-import network_host_frame
 import race_road_sequence_frame
 import race_load_stage3_frame
 import race_mesh_reset_frame
@@ -251,11 +250,6 @@ def prepare(manifest_path, directplay, directinput, root=ROOT, zero_fill=None, r
         framed_mesh.write_bytes(race_mesh_reset_frame.bind_frame(
             mesh_obj.read_bytes(), order_validation['race_mesh_reset_frame']))
         link_objects[mesh_obj] = framed_mesh
-        platform_obj = inside(root, manifest['objects'][network_host_frame.SOURCE]['object'])
-        framed_platform = directory / platform_obj.name
-        framed_platform.write_bytes(network_host_frame.bind_frame(
-            platform_obj.read_bytes(), order_validation['network_host_frame']))
-        link_objects[platform_obj] = framed_platform
         menu_obj = inside(root, manifest['objects'][menu_background_frames.SOURCE]['object'])
         framed_menu = directory / menu_obj.name
         framed_menu.write_bytes(menu_background_frames.bind_frames(
