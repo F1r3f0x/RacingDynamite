@@ -172,108 +172,59 @@ enum {
 typedef char ChunkLoadEntry24[(sizeof(ChunkResourceLoadEntry)==24 && ChunkLoadOutput==12 && ChunkLoadCursor==16 && ChunkLoadPrefix==20 && ChunkLoadOptionA==24 && ChunkLoadOptionB==28 && ChunkLoadResultWords==5)?1:-1];
 
 /* @original ChunkInput_LoadResources (IGN_WIN.EXE @ 0x00468170, original source unknown)
- * @fidelity EXACT
- * Native structure-return and publication schedule after pinned C trials;
- * see windows_chunk_resource_loader_matching.md. No parser body is substituted.
+ * Behavioral review: tracking/behavior/0x68170.json
+ * Keep texture snapshot, child order, cached free-next and live structure return.
  */
-__declspec(naked)
 GfxImageResourceListsView __cdecl ChunkInput_LoadResources(uint32_t cursor,
     const char *prefix, int32_t option_a, int32_t option_b)
 {
-    __asm {
-        push esi
-        xor ecx, ecx
-        push edi
-        mov g_chunkOmitSecondary, ecx
-        mov g_chunkResourceLists.opaque0, ecx
-        mov g_chunkResourceLists.named_ids, ecx
-        mov g_chunkResourceLists.opaque8[0], ecx
-        mov g_chunkResourceLists.opaque8[ChunkResourceSecondOpaqueByteOffset], ecx
-        mov g_chunkResourceLists.image_ids, ecx
-        mov g_chunkResourceCounts.opaque0, ecx
-        mov eax, [esp + ChunkLoadCursor]
-        mov g_chunkResourceCounts.named_count, ecx
-        mov edx, [esp + ChunkLoadPrefix]
-        mov g_chunkResourceCounts.opaque8[0], ecx
-        mov g_chunkResourceCounts.opaque8[ChunkResourceSecondOpaqueByteOffset], ecx
-        mov g_chunkResourceCounts.image_count, ecx
-        mov g_chunkInputCursor, eax
-        mov g_chunkResourcePrefix, edx
-        cmp [esp + ChunkLoadOptionA], ecx
-        je chunk_load_omit
-        cmp [esp + ChunkLoadOptionB], ecx
-        jne chunk_load_texture_reset
-    chunk_load_omit:
-        mov g_chunkOmitSecondary, 1
-    chunk_load_texture_reset:
-        xor ecx, ecx
-        mov eax, g_chunkTextureHead
-        mov g_chunkResourceLinks, ecx
-        cmp eax, ecx
-        mov g_chunkResourceAppendLink, offset g_chunkResourceLinks
-        je chunk_load_descriptors
-    chunk_load_texture_next:
-        mov [eax + ChunkTextureIdentifier], ecx
-        mov eax, [eax + ChunkTextureNext]
-        test eax, eax
-        jne chunk_load_texture_next
-    chunk_load_descriptors:
-        push 7
-        push offset g_chunkPrimitiveScratch
-        call Gfx_CopyPrimitiveDescriptor
-        add esp, 8
-        push 2
-        push offset g_chunkPointScratch
-        call Gfx_CopyPrimitiveDescriptor
-        add esp, 8
-        call sub_00468300
-        push offset g_chunkPointScratch
-        call Gfx_FreePrimitiveOwnedFields
-        add esp, 4
-        push offset g_chunkPrimitiveScratch
-        call Gfx_FreePrimitiveOwnedFields
-        add esp, 4
-        push 0
-        push offset g_chunkResourceCounts.named_count
-        push offset g_chunkResourceLists.named_ids
-        call Gfx_AppendResourceId
-        add esp, 12
-        push 0
-        push offset g_chunkResourceCounts.image_count
-        push offset g_chunkResourceLists.image_ids
-        call Gfx_AppendResourceId
-        add esp, 12
-        push 0
-        push offset g_chunkResourceCounts.opaque8[ChunkResourceSecondOpaqueByteOffset]
-        push offset g_chunkResourceLists.opaque8[ChunkResourceSecondOpaqueByteOffset]
-        call Gfx_AppendResourceId
-        add esp, 12
-        push 0
-        push offset g_chunkResourceCounts.opaque8[0]
-        push offset g_chunkResourceLists.opaque8[0]
-        call Gfx_AppendResourceId
-        add esp, 12
-        mov eax, g_chunkResourceLinks
-        test eax, eax
-        je chunk_load_return
-    chunk_load_free_link:
-        mov esi, [eax + ChunkResourceNext]
-        push eax
-        call free
-        add esp, 4
-        mov eax, esi
-        test esi, esi
-        jne chunk_load_free_link
-    chunk_load_return:
-        mov esi, offset g_chunkResourceLists
-        mov eax, [esp + ChunkLoadOutput]
-        mov edi, eax
-        mov ecx, ChunkLoadResultWords
-        rep movsd
-        pop edi
-        pop esi
-        ret
+    ChunkTextureNode *volatile texture;
+    ChunkResourceLink *link, *next;
+
+    g_chunkOmitSecondary = 0;
+    g_chunkResourceLists.opaque0 = 0;
+    g_chunkResourceLists.named_ids = 0;
+    g_chunkResourceLists.opaque8[0] = 0;
+    g_chunkResourceLists.opaque8[1] = 0;
+    g_chunkResourceLists.image_ids = 0;
+    g_chunkResourceCounts.opaque0 = 0;
+    g_chunkResourceCounts.named_count = 0;
+    g_chunkResourceCounts.opaque8[0] = 0;
+    g_chunkResourceCounts.opaque8[1] = 0;
+    g_chunkResourceCounts.image_count = 0;
+    g_chunkInputCursor = cursor;
+    g_chunkResourcePrefix = prefix;
+    if (option_a == 0 || option_b == 0) g_chunkOmitSecondary = 1;
+
+    /* The original captures the texture head before resetting resource links. */
+    texture = g_chunkTextureHead;
+    g_chunkResourceLinks = 0;
+    g_chunkResourceAppendLink = &g_chunkResourceLinks;
+    while (texture != 0) {
+        ((volatile ChunkTextureNode *)texture)->identifier = 0;
+        texture = ((volatile ChunkTextureNode *)texture)->next;
     }
+    Gfx_CopyPrimitiveDescriptor((GfxPrimitiveDescriptorView *)&g_chunkPrimitiveScratch, 7);
+    Gfx_CopyPrimitiveDescriptor((GfxPrimitiveDescriptorView *)&g_chunkPointScratch, 2);
+    sub_00468300();
+    Gfx_FreePrimitiveOwnedFields((GfxPrimitiveDescriptorView *)&g_chunkPointScratch);
+    Gfx_FreePrimitiveOwnedFields((GfxPrimitiveDescriptorView *)&g_chunkPrimitiveScratch);
+    Gfx_AppendResourceId((uint32_t **)&g_chunkResourceLists.named_ids,
+        (int32_t *)&g_chunkResourceCounts.named_count, 0);
+    Gfx_AppendResourceId((uint32_t **)&g_chunkResourceLists.image_ids,
+        (int32_t *)&g_chunkResourceCounts.image_count, 0);
+    Gfx_AppendResourceId((uint32_t **)&g_chunkResourceLists.opaque8[1],
+        (int32_t *)&g_chunkResourceCounts.opaque8[1], 0);
+    Gfx_AppendResourceId((uint32_t **)&g_chunkResourceLists.opaque8[0],
+        (int32_t *)&g_chunkResourceCounts.opaque8[0], 0);
+    link = g_chunkResourceLinks;
+    while (link != 0) {
+        next = ((volatile ChunkResourceLink *)link)->next;
+        free(link);
+        link = next;
+    }
+    /* Preserve the native20-byte structure-return interface. */
+    return g_chunkResourceLists;
 }
 
 /* Original secondary field record and actual255.0f conversion coefficient. */

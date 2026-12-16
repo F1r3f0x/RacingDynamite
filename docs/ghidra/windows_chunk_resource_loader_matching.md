@@ -1,5 +1,10 @@
 # Windows graphics-resource chunk loader
 
+The loader now has a complete assembly-free C producer under the behavioral
+workflow. See [current behavior, ABI and verification limits](../ports/chunk-resource-loader.md).
+The matching trials and assembly exception below are historical. The actual
+original CALL is at `0x461d08`; `0x461d07` is its preceding push.
+
 Existing owner chunk_input gains complete loader68170/337 and eight fixed
 loader-state spans. The standard target SHA256 is
 7665e4e736bfd6c90790cedbb27e2de7e98a167374eb77933533c54ef0dc8782.

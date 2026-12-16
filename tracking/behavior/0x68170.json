@@ -1,0 +1,55 @@
+{
+  "rva": 426352,
+  "symbol": "ChunkInput_LoadResources",
+  "owner": "decomp/src/chunk_input.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "chunk-resource-v1",
+  "scope": "Complete chunk resource loader: ordered resets and cursor/prefix publication, option-dependent omit value, texture-head capture before link-root reset, identifier-clear/live-next traversal, kind 7/2 initialization, parser and point/primitive release order, named/image/primitive/secondary zero appends, cached-next free loop with dangling globals and live five-word cdecl structure return. 1,920 original/C comparisons: 1,608 returns, 288 first faults and 24 bounded prefixes. Omit 1-to-2 mutation changes 216 final states. 480 native original/C full format-5 dispatcher scenarios with repeated original, real production parser/graphics/heap children, texture updates, resource creation and temporary-link freeing; native mutation exit 181.",
+  "assumptions": [
+    "Complete existing chunk_input.c owner compiled with the actual pinned VC4.2 /TC /O2 /Gy /Z7 command and no processor override. The complete target is assembly-free; all sibling bodies are unchanged. Existing declarations, canonical storage, 20-byte list/count views, 60-byte descriptors, 36-byte textures, 12-byte links and build inputs remain. No bridge, opcode producer, new backing or replacement production dependency.",
+    "Authenticated original SHA 7665e4e736bfd6c90790cedbb27e2de7e98a167374eb77933533c54ef0dc8782. Complete 337-byte target SHA d035acd0f62a98d5642e578d13c560bc2209b27ee7ff4de551c4ecec97e7f48d. Original 448-byte dispatcher SHA b259d73e975a4599d92e6416373a57ea1c0f548dfece856c744468bd0b87904c. Its actual target CALL is at 0x461d08; 0x461d07 is the preceding push, correcting old prose. Original root instructions, branches and embedded data/call operands are independently decoded for reference relocation.",
+    "Initially reset omit and five list/count words, then publish cursor/prefix. Either zero option publishes exactly one. Capture texture head before resetting the resource head and publishing appendLink=&head. Clear each texture identifier before reading its next pointer. A volatile local preserves the early snapshot with the pinned optimizer.",
+    "Initialize primitive kind 7 then point kind 2; run parser 68300; release point then primitive owned fields; append literal zero to named, image, primitive and secondary slots in that order. Capture next before free and follow that cached value even if free changes the global head. Retain dangling head/append cells. No bounds repair, allocation guard or cycle limit.",
+    "Existing by-value cdecl interface: four public arguments, hidden output first physical argument, EAX returns that output address, caller cleans five physical words. Final five live forward word copies preserve tested overlapping-output amplification. Windows DF=0 entry is assumed. The full native parent has its separate hidden output and normal cleanup/return; no signature changes.",
+    "1,920 identical-input models: 1,608 returns, 288 first faults, 24 bounded prefixes. Repeat original capture and independently check initial 13 writes, omit values, texture snapshot/clear/live-next order, fixed child calls/arguments, cached free order, empty-head read and live forward copy/EAX. Cover signed option extremes, multiple list lengths, child state changes, read-only/unmapped/unaligned outputs and mapped aliases. Compare all supplied original-image/RAM bytes and ordered accesses/calls.",
+    "Copy, parser, release, append and free are explicit model boundaries. Parser supplies distinct live lists/counts/head; append changes pointer/count; free poisons node bytes to detect post-free next loads. These boundaries do not qualify their children. Three masked x87 precisions, four rounding modes and zero/two incoming live values, plus sticky controls. Compare defined FP and normal ESP/nonvolatile/DF/guard state. Caller-saved values and private stack/fault register context are excluded.",
+    "480 native scenarios each execute the complete current format-5 dispatcher with original target twice and actual linked C target once. Five profiles: empty root, one/two existing-name textures, one/two empty primitive records; four valid pointer-option combinations and 24 FP states. Real current parser, descriptor init/copy/release, append, resource operations, malloc/calloc/free and caller postprocessing execute. Compare logical arrays/counts, descriptor values, texture state, roots, pointer presence/relationships and ABI/FP. Allocation addresses and freed contents are normalized; dangling storage is never dereferenced.",
+    "Native checks bind actual target body/relocations, the complete current 448-byte caller including private labels/dispatch table and every direct target CALL to the linked images. Only the reference target operand is patched/restored. Whole caller entry, continuation and cleanup run. Parser 68300 remains separately unreviewed. One/two parser-created resource links exercise actual target freeing.",
+    "Function-scoped mutation changes option-dependent omit 1 to 2: 216 model final states differ, and the first native C comparison fails with 181 after two original controls. Source and fixtures are reachable under refs/candidates/port-chunk-resource/formal-v1. Earlier runs remain retained. The first independent control omitted the live zero-head read after the last append on empty-link paths; its 96 assertions were corrected by requiring that read before the same ten exact copy accesses. An earlier mutation selector failed before execution, and a native precondition caught the historical CALL-address typo before execution. None counts as accepted.",
+    "Separate a51db41 original/qualified Championship integration covered startup, menus, loading, racing, finish and menu return. Reviewed 320x200 images and nonzero unlistened PCM remain retained. Stable menu highlight varied under unequal input timing; cause remains open, with a controlled key/menu timeline as revisit trigger. This predates the loader conversion. Fresh actual-index qualification must rebuild/link and replay the complete accepted ledger before promotion."
+  ],
+  "exclusions": [
+    "Loader acceptance only. Modeled children and bounded native dependencies do not qualify parser 68300, other loaders, every asset tag, new texture files, allocation failure or arbitrary malformed native recovery. Native phases share current production dependencies; they are not complete original-program comparisons.",
+    "DF=1, private stack/code aliases, child changes to hidden argument homes, unmasked traps and fault PC/register context are excluded. Scripted interleavings do not establish native concurrency/MMIO behavior. Bounded cycles/faults do not establish termination or successful recovery. Allocation addresses and freed byte contents are excluded from native semantic comparison.",
+    "No whole-game, pixel, timing, physics, audio, multiplayer, progression or exhaustive track/asset fidelity. The a51db41 smoke predates this conversion; documented input/menu/presentation/interruption questions remain open."
+  ],
+  "fixtures": {
+    "tests/chunk_resource/run.py": "ea95fb170caab73ed5cb4ce092afb43ea791fafae6a038f227f2c26372aa9d73",
+    "tests/chunk_resource/oracle.py": "51d9a4794851af99e43b7be42c75471dfca12018a00e69d7f1f428ea19e884f6",
+    "tests/chunk_resource/original_controls.py": "d59dd93b9321724c7bd81881b39f2ed1373097f513e76594f07210d454766607",
+    "tests/chunk_resource/native_controls.py": "9c444c8848acd731dd4b384cca2c847cead493060d1f659b2e616a90f0df9ec1",
+    "tests/chunk_resource/caller.c": "6060cf4b6e988aa8535a4f02ae871463ad417a31adc431cee620dff5616197d5",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82",
+    "tools/matching_core.py": "56bd7503aa01043143cef4193d8fdb48a2b4a35598776716fec28171c6c1d42c",
+    "tools/vendor_runtime.py": "746ce6e23d58a049150d14a811f75c2ea5fd51916817ee276c593271e7aca17b"
+  },
+  "review": {
+    "commit": "17d62120800c0c5a265185de1964cd044fbf8955",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-chunk-resource/formal-v1",
+    "result": "build/chunk-resource/1de2301c5f6b4e97a5c1461d38147e71/result.json",
+    "result_sha256": "2737059c87f4079eea25a6a18e543af1536b950dfbda87938cfb305880948d11",
+    "owner_sha256": "ca989902d6f4cd2734279459b18c6609e55c127b131981b8e542dfe41843366f",
+    "link_report_sha256": "502529d6bf970efad0ea50b4315d51d27fb1e7b6ade15f87647246cf6235a4e7",
+    "cases_sha256": "0a8a107925babf3163cb4d50686d5484ba4dce02ba7252007248225e0417db41",
+    "cases": 1920,
+    "mutation_detections": 216,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 181
+    }
+  }
+}

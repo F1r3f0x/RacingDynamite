@@ -629,3 +629,37 @@ This is integration after the quad and emitter ports. It does not establish
 Pursue/Elimination gameplay, Championship progression, multiplayer, exhaustive
 tracks/assets, actual target call counts, pixel/timing/physics/audio fidelity
 or later commits. Function-level caller coverage remains separate.
+
+
+## Reviewed attached-sprite and settings integration
+
+At `a51db41`, serial authenticated-original and qualified controls each completed
+one CooP solo Championship on track 0: three laps, PL1 sixth-place results,
+one point, quit and stable main-menu return. Game, observer, driver, launcher
+and foreground supervisor exited zero without signals. All selected menu,
+loading-transition, midrace, finish, results and return images were inspected
+directly at 320×200. Original results were 3:45:18; qualified results were
+3:52:03. Both used four initial Returns under the same adaptive policy; actual
+timing and driving differed. No extra return assistance was used.
+[Retained pair](../build/race-settings-next/championship-pair-v1.json) and
+[review and input-variation investigation](../build/race-settings-next/championship-review-v1.json).
+
+Both race Quit selections were visible. The stable original main menu selected
+Single Player, while the qualified menu selected Quit. Driver code and raw
+controls/capture/state traces were reviewed; they do not record the complete
+postfinish key-state and menu-selection timeline. The cause remains open, with
+no regression or fix attributed from these unequal-input controls. Revisit with
+a controlled original/qualified menu-return repeat recording those values and
+all keydown/up events alongside captures and state transitions.
+
+All 246 original/254 qualified grid-through-menu mode samples stayed 320×200.
+All 245/251 racing Wine samples were foreground/noniconic with 320×200 outer
+and client rectangles. These observations do not establish host activation or
+DirectDraw surface internals. Both PCM samples were nonzero without listening.
+Earlier intermittent interruption/display/input causes are not declared fixed.
+
+This covers one ordinary integration path after attached sprite and settings
+persistence. It does not establish full network/teardown behavior, Championship
+progression, multiplayer, exhaustive tracks/assets, instrumented target call
+counts or pixel/timing/physics/audio fidelity. Live progress comes from
+`python tools/port_status.py`.
