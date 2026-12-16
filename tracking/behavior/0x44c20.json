@@ -15,7 +15,8 @@
     "Native331 raw inputrecords *3 masked precisions *4 roundingmodes *2 valid incomingFPstack depths *5 indices(-1/0/1/40000000/80000000)=39720. Compare all selected outputs/unaffected bytes in three racer/player/physics records, tables/roots/selection, argumentwords and preserved ABI, hardware exceptionflags/CW/TOP/tags/livepayloads",
     "Native initially-clear masked status compared directly at runtime, not inferred from Unicorn. Emulated stickyflags, modeled state/table interference, readonly/absent/truncated buffers and first-fault prefixes additionally covered",
     "Final C retains finite extended-value comparisons and uses explicit stored-NaN classification for original C3 unordered path. Native rejected-V3 diagnostic originalSW0x21 versus draft0x01 atPC24/nearest/input0/NaNspeed/divisor2147483647; final C matches. Underflow first-product, zoom-before-store and finish-product boundaries have independently failing controls",
-    "Only two complete source definitions change; all other source bodies/old fixtures and accepted contracts retained. Unchanged sibling generated-code differences are replayed through fresh production link and receive no extra credit"
+    "Only two complete source definitions change; all other source bodies/old fixtures and accepted contracts retained. Unchanged sibling generated-code differences are replayed through fresh production link and receive no extra credit",
+    "Native binding renewed for measured EAX/ECX allocation of the same third caller parameter. Require canonical MOV fromEBP+16, decoded one-register PUSH, direct CALL and4byte cleanup boundaries; seed both volatile argument registers. Original EBX vehicle route, exact complete state/FP/ABI checks, all model cases, primary mutation and auxiliary precision mutations retained. Exact model evidence digest and native raw input digest equal prior review. Saving model-cases.json before native does not change the tests. Prior review/source/evidence retained; no new function acceptance from this renewal."
   ],
   "exclusions": [
     "Full control-parent entry/routing/remaining continuation and other CALLsites are outside executed native boundary; parent remains hybrid/open.17b8f0c whole-game checkpoint predates this pair",
@@ -25,13 +26,13 @@
   ],
   "fixtures": {
     "tests/race_camera/run_smoothing.py": "1efbe658c9222eff17c6dabba536a1e3d49b5ac2dd41308c344f67840bc4800b",
-    "tests/race_camera/run_common.py": "827a50443008e31da60df11555c53a861d2cc4b47487ce035687031b4c28600d",
+    "tests/race_camera/run_common.py": "bde1f1e83adbbf24fff9951943dc87dd5cb1d702dc23b86cb79327edf66db9ae",
     "tests/race_camera/oracle.py": "833208f0d79270ae4e1010b77caba40edf86f7fcd7071f9e965138a313d59d80",
     "tests/race_camera/mutations.py": "45e9ba2e627f4a8680a05f22f64fedd780dd44a0fda16fde3bf7b26db4529a81",
-    "tests/race_camera/original_controls.py": "03cc9f7bbb92408b109b08387b62c126f53ac6e1fb0e7a5482b0ded519f4f9c4",
+    "tests/race_camera/original_controls.py": "22b214b3dc359540a4bad69d7b4fbabf9904ab4fb4d57c5837a4d5811c8ac3dd",
     "tests/race_camera/native_calls.py": "ff6833a04b83fb0098520ccc3f5015520fae1fd83132638de34788605846f9ea",
     "tests/race_camera/native_controls.py": "aaca5b8abda1cf276ff37fc16b89a4c8540bf42c42978bcedc629570cfa162b5",
-    "tests/race_camera/caller.c": "43cf9e19d6c702e3ea064b010037cc16d9cef82db4788283e4d5da99cb569f8f",
+    "tests/race_camera/caller.c": "41114228491bac9ca4f9a9b7c9e937f7136a07b4ab082cf8409dfdcf602eba8e",
     "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
     "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
     "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82",
@@ -39,13 +40,13 @@
     "tools/vendor_runtime.py": "746ce6e23d58a049150d14a811f75c2ea5fd51916817ee276c593271e7aca17b"
   },
   "review": {
-    "commit": "9e43fc917e0b47c5e74abc9bd42fa66d658d94cc",
+    "commit": "6550c2b72043094656bc4e1dfc5f33f34293cf8a",
     "source_snapshot_kind": "tree",
-    "source_ref": "refs/candidates/port-race-camera/reviewed",
-    "result": "build/race-camera-smoothing/f26bf6ef90414f8fae52985f84f64913/result.json",
-    "result_sha256": "4ef19159a15d0efbf7de9d4c210820085f44cb90d143f6b44855e4fd4a2fbe53",
-    "owner_sha256": "f09d2bbe467d2b110b5baf7ee4140f89db4faca08e17350141c77a6d946156a8",
-    "link_report_sha256": "8bd440e005a41087ddfd2ae4926f4ca19638915ce6ce2050c4be77f9e61a8d91",
+    "source_ref": "refs/validation/port-race-spatial/camera-native-v4",
+    "result": "build/race-camera-smoothing/3d35ddb22b704c179d2e000f048ea09b/result.json",
+    "result_sha256": "adbb13d993797c1a77e821074b1e6012af416168b5a2223061a1e30192732345",
+    "owner_sha256": "d876a0fb0097ec985de91c8aac648824e8367107d5380c69b698ce65fd8d6f38",
+    "link_report_sha256": "52464639a461f1666d633be77cd763e39b57694e3c7b9fa4d2b335c94f900a7e",
     "cases_sha256": "6d10326a02dae768f3baabac7125a627f2dad886eeddad27bc1d52fe973a003d",
     "cases": 5004,
     "mutation_detections": 4512,
@@ -53,5 +54,32 @@
       "candidate": 0,
       "negative": 181
     }
+  },
+  "native_binding_renewal": {
+    "reason": "Actual unchanged-source caller now uses MOV ECX,[EBP+16]/PUSH ECX instead of EAX. Same third cdecl parameter and4byte cleanup; no semantic comparison relaxed.",
+    "previous_review": {
+      "commit": "9e43fc917e0b47c5e74abc9bd42fa66d658d94cc",
+      "source_snapshot_kind": "tree",
+      "source_ref": "refs/candidates/port-race-camera/reviewed",
+      "result": "build/race-camera-smoothing/f26bf6ef90414f8fae52985f84f64913/result.json",
+      "result_sha256": "4ef19159a15d0efbf7de9d4c210820085f44cb90d143f6b44855e4fd4a2fbe53",
+      "owner_sha256": "f09d2bbe467d2b110b5baf7ee4140f89db4faca08e17350141c77a6d946156a8",
+      "link_report_sha256": "8bd440e005a41087ddfd2ae4926f4ca19638915ce6ce2050c4be77f9e61a8d91",
+      "cases_sha256": "6d10326a02dae768f3baabac7125a627f2dad886eeddad27bc1d52fe973a003d",
+      "cases": 5004,
+      "mutation_detections": 4512,
+      "native_exit_codes": {
+        "candidate": 0,
+        "negative": 181
+      }
+    },
+    "previous_changed_fixtures": {
+      "tests/race_camera/original_controls.py": "03cc9f7bbb92408b109b08387b62c126f53ac6e1fb0e7a5482b0ded519f4f9c4",
+      "tests/race_camera/caller.c": "43cf9e19d6c702e3ea064b010037cc16d9cef82db4788283e4d5da99cb569f8f",
+      "tests/race_camera/run_common.py": "827a50443008e31da60df11555c53a861d2cc4b47487ce035687031b4c28600d"
+    },
+    "model_cases_replayed_exactly": true,
+    "model_cases_sha256_unchanged": true,
+    "raw_native_inputs_unchanged": true
   }
 }

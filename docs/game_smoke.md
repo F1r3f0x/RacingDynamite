@@ -513,3 +513,29 @@ without listening. These controls do not establish full script/raster coverage,
 Championship progression, exhaustive tracks/assets, multiplayer, timing, pixel
 or audio fidelity, or validate later commits. Live progress is reported by
 `python tools/port_status.py`.
+
+## Automatic-gear integration on `8c62ecd`
+
+Serial authenticated-original and qualified controls each completed one Coop
+solo Championship on track 0: three laps, sixth-place PL1 results, quit and
+stable main-menu return. Game, observer, driver, launcher and supervisor exits
+were zero, with no captured signals or extra return assistance. Selected menu,
+midrace, finish, results and menu-return images were reviewed directly at their
+raw 320×200 resolution. Nonzero PCM was recorded without listening.
+[Retained pair](../build/race-gear-next/championship-pair-v1.json) and
+[direct image review and limits](../build/race-gear-next/championship-review-v1.json).
+
+The original's 243 grid-through-menu mode samples and the qualified run's 255
+samples remained 320×200. Their 241 and 254 racing window samples reported a
+320×200 foreground, noniconic Wine window. Earlier intermittent display growth
+and interruptions did not recur in these samples; their causes remain open.
+These queries do not establish host activation or DirectDraw surface internals.
+
+The original used six initial Return sends, including a white transition
+sample, intro and main menu before Championship/Coop selection. The qualified
+run used four. The complete input traces and unmodified captures are retained;
+startup/input timing variation is not exclusive to a C image. This pair checks
+one ordinary integration path after the gear conversion, without establishing
+identical timing, full gear/physics coverage, progression, exhaustive tracks or
+assets, multiplayer, pixel or audio fidelity. It predates the subsequent spatial
+sound C work. Live progress: `python tools/port_status.py`.

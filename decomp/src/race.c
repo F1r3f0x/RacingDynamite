@@ -3188,174 +3188,118 @@ typedef union RaceSpatialDouble {
 } RaceSpatialDouble;
 typedef char RaceSpatialDouble64[(sizeof(RaceSpatialDouble) == 8) ? 1 : -1];
 
-#define RACE_SPATIAL_FACTOR(DX, DZ, OUT, TAG) do { \
-    __asm { \
-        __asm fld qword ptr DX \
-        __asm fmul qword ptr DX \
-        __asm fld qword ptr DZ \
-        __asm fmul qword ptr DZ \
-        __asm faddp st(1), st(0) \
-        __asm fcom kSpatialZero \
-        __asm fstp qword ptr DX \
-        __asm fnstsw ax \
-        __asm test ah, 40h \
-        __asm jnz TAG##_zero \
-        __asm fld qword ptr DX \
-        __asm fsqrt \
-        __asm fsubr kSpatialRadius \
-        __asm jmp TAG##_scale \
-        __asm TAG##_zero: \
-        __asm fld kSpatialRadius \
-        __asm fsub qword ptr DX \
-        __asm TAG##_scale: \
-        __asm fmul kSpatialAttenuation \
-        __asm fstp qword ptr OUT \
-    } \
-} while (0)
 /* @original Race_PlaySpatialSound (IGN_WIN.EXE @ 0x0043E710, original source unknown)
- * @fidelity EXACT
+ * Behavioral review: tracking/behavior/0x3e710.json
  */
+/* Preserve listener selection, floating captures and ordered request publication. */
 int32_t Race_PlaySpatialSound(int32_t bank, int32_t group, int32_t sample,
     int32_t loops, int32_t volume, int32_t frequency, int32_t priority,
     float source_x, float source_z)
 {
-    static const double kSpatialZero = 0.0;
+    static const volatile double kSpatialZero = 0.0;
     static const volatile double kSpatialDistanceScale = 0.8;
-    static const double kSpatialRadius = 1500.0;
+    static const volatile double kSpatialRadius = 1500.0;
     static const volatile double kSpatialAttenuation = 0.0006666666666666666;
     volatile RaceSpatialDouble delta_x, delta_z, factor;
-    volatile uint8_t *racer;
+    volatile uint8_t * volatile racer;
+    volatile double negative_x, negative_z;
+    volatile uint32_t offset;
+    volatile int32_t track, camera, leader, positive;
+    double difference_x, difference_z, scaled_x, scaled_z, squared;
     int cinematic = 0;
     int32_t converted;
 
     if (g_RaceTimer >= 120.0) {
         if (g_IsSplitScreen == 0) {
             racer = g_pGameRacerStates;
-            if (*(volatile int32_t *)(void *)(racer + 0x528) == 1) {
+            if (*(volatile int32_t *)(racer + 0x528) == 1)
                 cinematic = 1;
-            }
         }
         if (!cinematic && g_IsSplitScreen == 1) {
             racer = g_pGameRacerStates;
-            if (*(volatile int32_t *)(void *)(racer + 0x528) == 1 &&
-                *(volatile int32_t *)(void *)(racer + 0x4d74) == 1) {
+            if (*(volatile int32_t *)(racer + 0x528) == 1 &&
+                *(volatile int32_t *)(racer + 0x4d74) == 1)
                 cinematic = 1;
-            }
         }
     }
     if (cinematic) {
-        __asm {
-            fld source_x
-            mov eax, g_CurrentTrackIndex
-            mov ecx, g_CinematicCameraAngleState
-            lea eax, [eax + eax*2]
-            fld source_z
-            add eax, ecx
-            shl eax, 2
-            fsub dword ptr [g_TrackFlybyCameras + eax + eax*4 + 8]
-            fxch st(1)
-            fsub dword ptr [g_TrackFlybyCameras + eax + eax*4]
-            fabs
-            fstp qword ptr delta_x
-            fabs
-            fstp qword ptr delta_z
-        }
+        negative_x = -(double)source_x;
+        track = *(const volatile int32_t *)&g_CurrentTrackIndex;
+        camera = *(const volatile int32_t *)&g_CinematicCameraAngleState;
+        negative_z = -(double)source_z;
+        offset = ((uint32_t)track * 3u + (uint32_t)camera) * 20u;
+        difference_z = -negative_z - *(const volatile float *)
+            ((uintptr_t)g_TrackFlybyCameras + offset + 8u);
+        difference_x = -negative_x - *(const volatile float *)
+            ((uintptr_t)g_TrackFlybyCameras + offset);
     } else {
-        __asm {
-            mov eax, g_leaderVehicle4949A4
-            fld source_x
-            imul eax, eax, 484Ch
-            fld source_z
-            mov ecx, g_pGameRacerStates
-            fsub qword ptr [ecx + eax + 10h]
-            fxch st(1)
-            fsub qword ptr [ecx + eax]
-            fabs
-            fstp qword ptr delta_x
-            fabs
-            fstp qword ptr delta_z
-        }
+        leader = *(const volatile int32_t *)&g_leaderVehicle4949A4;
+        negative_x = -(double)source_x;
+        offset = (uint32_t)leader * 18508u;
+        negative_z = -(double)source_z;
+        racer = g_pGameRacerStates;
+        difference_z = -negative_z - *(const volatile double *)
+            ((uintptr_t)racer + offset + 0x10u);
+        difference_x = -negative_x - *(const volatile double *)
+            ((uintptr_t)racer + offset);
     }
+    delta_x.value = fabs(difference_x);
+    delta_z.value = fabs(difference_z);
     if ((delta_x.words[0] | (delta_x.words[1] & 0x7fffffffu) |
          delta_z.words[0] | (delta_z.words[1] & 0x7fffffffu)) != 0) {
-        __asm {
-            fld qword ptr delta_x
-            fmul kSpatialDistanceScale
-            fld qword ptr delta_z
-            fmul kSpatialDistanceScale
-            fxch st(1)
-            fstp qword ptr delta_x
-            fstp qword ptr delta_z
-        }
+        scaled_x = delta_x.value * kSpatialDistanceScale;
+        scaled_z = delta_z.value * kSpatialDistanceScale;
+        delta_x.value = scaled_x;
+        delta_z.value = scaled_z;
     }
-    RACE_SPATIAL_FACTOR(delta_x, delta_z, factor, race_first);
-    __asm {
-        fldz
-        fcomp qword ptr factor
-        fnstsw ax
-        test ah, 41h
-        jnz race_keep_factor
-        xor eax, eax
-        mov dword ptr factor, eax
-        mov dword ptr factor + 4, eax
-    race_keep_factor:
+    squared = delta_x.value * delta_x.value + delta_z.value * delta_z.value;
+    positive = squared > kSpatialZero;
+    delta_x.value = squared;
+    if (positive)
+        factor.value = (kSpatialRadius - sqrt(delta_x.value)) * kSpatialAttenuation;
+    else
+        factor.value = (kSpatialRadius - delta_x.value) * kSpatialAttenuation;
+    if (factor.value < 0.0) {
+        factor.words[0] = 0;
+        factor.words[1] = 0;
     }
     if (g_IsSplitScreen == 1 && g_SplitScreenMode == 0) {
-        __asm {
-            fld source_x
-            fld source_z
-            mov eax, g_pGameRacerStates
-            fsub qword ptr [eax + 485Ch]
-            fxch st(1)
-            fsub qword ptr [eax + 484Ch]
-            fxch st(1)
-            fabs
-            fxch st(1)
-            fabs
-            fxch st(1)
-            fstp qword ptr delta_z
-            fstp qword ptr delta_x
-        }
+        negative_x = -(double)source_x;
+        negative_z = -(double)source_z;
+        racer = g_pGameRacerStates;
+        difference_z = -negative_z - *(const volatile double *)(racer + 0x485c);
+        difference_x = -negative_x - *(const volatile double *)(racer + 0x484c);
+        delta_z.value = fabs(difference_z);
+        delta_x.value = fabs(difference_x);
         if ((delta_x.words[0] | (delta_x.words[1] & 0x7fffffffu) |
              delta_z.words[0] | (delta_z.words[1] & 0x7fffffffu)) != 0) {
-            __asm {
-                fld qword ptr delta_x
-                fmul kSpatialDistanceScale
-                fld qword ptr delta_z
-                fmul kSpatialDistanceScale
-                fxch st(1)
-                fstp qword ptr delta_x
-                fstp qword ptr delta_z
-            }
+            scaled_x = delta_x.value * kSpatialDistanceScale;
+            scaled_z = delta_z.value * kSpatialDistanceScale;
+            delta_x.value = scaled_x;
+            delta_z.value = scaled_z;
         }
-        /* The original reuses the X-distance slot for the second factor. */
-        RACE_SPATIAL_FACTOR(delta_x, delta_z, delta_x, race_second);
-        __asm {
-            fld qword ptr factor
-            fcomp qword ptr delta_x
-            fnstsw ax
-            test ah, 1
-            jz race_keep_first_factor
-            mov eax, dword ptr delta_x + 4
-            mov ecx, dword ptr delta_x
-            mov dword ptr factor + 4, eax
-            mov dword ptr factor, ecx
-        race_keep_first_factor:
+        squared = delta_x.value * delta_x.value + delta_z.value * delta_z.value;
+        positive = squared > kSpatialZero;
+        delta_x.value = squared;
+        if (positive)
+            delta_x.value = (kSpatialRadius - sqrt(delta_x.value)) * kSpatialAttenuation;
+        else
+            delta_x.value = (kSpatialRadius - delta_x.value) * kSpatialAttenuation;
+        if (!(factor.value >= delta_x.value)) {
+            factor.words[1] = delta_x.words[1];
+            factor.words[0] = delta_x.words[0];
         }
     }
-    __asm fild volume
     g_raceSpatialSoundRequest.bank_index = bank;
-    __asm fmul qword ptr factor
     g_raceSpatialSoundRequest.group_index = group;
     g_raceSpatialSoundRequest.sample_index = sample;
     g_raceSpatialSoundRequest.loop_remaining = loops;
-    converted = (int32_t)_ftol();
+    converted = (int32_t)(volume * factor.value);
     g_raceSpatialSoundRequest.volume = converted;
     g_raceSpatialSoundRequest.frequency = frequency;
     g_raceSpatialSoundRequest.priority_bias = priority;
     return Audio_PlaySoundRequest((const SoundRequest *)(const void *)&g_raceSpatialSoundRequest);
 }
-#undef RACE_SPATIAL_FACTOR
 
 /* Track results are shared with the yet-unmigrated results and settings code. */
 extern volatile uint32_t g_raceTrackBestTimeWords[2]; /* VA 0x0054F9B0 */

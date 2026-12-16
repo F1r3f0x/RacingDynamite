@@ -19,8 +19,20 @@ def native_inputs(root):
 
 def caller_boundaries(raw):
  fn=Coff(raw).function('_sub_00442030');code,refs=fn;md=Cs(CS_ARCH_X86,CS_MODE_32);ins=list(md.disasm(code,0));assert sum(i.size for i in ins)==len(code);out=[]
- for symbol,push in [('_Race_UpdateVehicleCamera',b'\x53'),('_Race_UpdateCameraSmoothing',b'\x50')]:
-  off=next(off for off,name,kind in refs if name==symbol and kind==20);at=off-1;assert code[at-1:at]==push and code[at:at+1]==b'\xe8' and code[off+4:off+7]==b'\x83\xc4\x04';out.append(dict(entry=at-1,operand=off,cleanup=off+4,continuation=off+7,target=symbol,push=push.hex()))
+ for symbol in ['_Race_UpdateVehicleCamera','_Race_UpdateCameraSmoothing']:
+  off=next(off for off,name,kind in refs if name==symbol and kind==20);at=off-1
+  assert code[at:at+1]==b'\xe8' and code[off+4:off+7]==b'\x83\xc4\x04'
+  push=code[at-1:at]
+  if symbol=='_Race_UpdateVehicleCamera':assert push==b'\x53'
+  else:
+   # VC4.2 may choose EAX or ECX for the same third cdecl argument.
+   assert push in (b'\x50',b'\x51')
+   load=b'\x8b\x45\x10' if push==b'\x50' else b'\x8b\x4d\x10'
+   assert code[at-4:at-1]==load
+  assert any(i.address==at-1 and i.mnemonic=='push' and i.size==1 for i in ins)
+  assert any(i.address==at and i.mnemonic=='call' and i.size==5 for i in ins)
+  assert any(i.address==off+4 and i.mnemonic=='add' and i.op_str=='esp, 4' for i in ins)
+  out.append(dict(entry=at-1,operand=off,cleanup=off+4,continuation=off+7,target=symbol,push=push.hex()))
  return out
 
 def render(root,candidate):

@@ -38,6 +38,7 @@ __declspec(naked) static void invoke(void)
   mov edi,99aabbcch
   mov ebp,0ddeeff00h
   mov eax,invoke_arg
+  mov ecx,invoke_arg
   call invoke_entry
   mov actual_abi,0
   cmp esp,actual_esp

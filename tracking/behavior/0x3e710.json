@@ -1,0 +1,59 @@
+{
+  "rva": 255760,
+  "symbol": "Race_PlaySpatialSound",
+  "owner": "decomp/src/race.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "race-spatial-sound-v1",
+  "scope": "Complete nine-argument spatial sound: live ordinary/cinematic/split listener selection, original numeric values and wrapped indexing, ordered coordinate captures,0.8 distance scaling, first-only negative clamp and unordered second-listener replacement, seven ordered request DWORDs with retained eighth, actual FTOL and audio return.5712 identical-input original/C state/access/conversion/ABI/FP comparisons (5496returns216faults); priority mutation changes5496 final states.5016 native original/C pairs through actual gear CALL/36byte cleanup and real disabled audio backend; native mutation181.",
+  "assumptions": [
+    "Complete existing race.c owner compiled with pinned VC4.2 /TC /O2 /Gy /Z7 /G5; actual executed compiler argv, successful status/log/object and assembly-free complete definition verified. Existing int32 cdecl(seven signed DWORDs,float,float), nine-slot caller cleanup, storage declarations/layout assertions and build inputs retained. Removed target-only assembly macro; no new helper, pragma or byte body",
+    "Authenticated original SHA7665e4e736bfd6c90790cedbb27e2de7e98a167374eb77933533c54ef0dc8782, complete673-byte root SHAbd0ebb9ee30780cc545b831f80df4a96fb526a4482c8266e07fd9a29cfe4ae23. Original operands/full numeric40bytes are120.0,0.0,0.8,1500.0,1/1500.0; original420byte105float camera table retained. Actual private COFF numeric definitions/value/layout and entire pointer-free readonly contribution authenticated in each native image; no fixed generated temporary names",
+    "Complete original378byte automatic-gear parent authenticated with real E8 and36byte cleanup. Previously qualified610byte C parent and current612byte whole-owner parent each inspected independently; native boundary derived from actual current COFF and authenticated full linked body/relocations. Generated sibling code/size/reference changes do not earn acceptances; fresh gate must replay all previously accepted contracts",
+    "5712 model cases cover timer120 neighbors/NaNs/infinities, split flags/modes, finished flags, signed/wrapped leaders/tracks/cameras, sourcefloat/listenerdouble nonfinite/denormal/boundary values, both listener paths, signed request/volume/result extremes, retention, aliased/bad roots, readonly request and scripted phase changes. Three masked precisions/four rounding modes/zero or two incoming live x87 values plus sticky controls",
+    "Compare complete supplied original-image/RAM regions, ordered shared reads/writes/audio calls, actual locked39byte LIBC ftol.obj incoming80bit operands/CW/exception flags, EAX return and normal cdecl ESP/nonvolatiles/DF/return guard. Returned FP includes CW, defined exception flags,TOP,tags and incoming live payloads. Callee may reuse outgoing by-value argument copies; caller return/above-argument guard must survive",
+    "Fault comparison uses first invalid access/public trace/memory/CW and defined exception flags; private temporary stack/TOP/register context excluded. First-X and camera-X guarded cases use Z2^63 minus1 to detect a premature64bit spill/precision exception before Xfault. Scripted root/split/retention changes apply after the triggering memory instruction; no comparator relaxation for the C port",
+    "Only first factor is clamped below zero. Negated factor>=second condition preserves unordered replacement; a NaN first factor can select a negative finite second factor and produce negative volume. No lower bound/null/index/overflow/nonfinite repair or second clamp is introduced. Last retention DWORD is untouched before Audio; controlled child can mutate request/root and return arbitrary signed32 patterns while clobbering caller-saved registers",
+    "Native209 normally returning raw cases times three precisions/four rounding modes/two incoming stack depths=5016 original/C pairs. Full three-racer55524bytes,camera420,request32,roots/configuration,original five numeric values,EAX,ABI and definedFP compared. Real lockedFTOL and complete real Audio_PlaySoundRequest bodies/relocations authenticated. soundDisabled1/initialized1 are ordinary flags; real backend returns0 before bank/device access",
+    "Native executes accepted gear caller actual CALL/36byte cleanup with guarded nine-word frame. Only reference-phase displacement and temporary continuationRET patched/restored on success. Original reference consumes actual linked private numeric addresses through verified five-address environment, not substitute constants. Root valid Audio tail transfer is allowed; incoming caller stays strictE8",
+    "Function-scoped priority RHS -> priority+1u mutation changes5496 model final states and native fails immediately case0/phase2/field12 with exit181 after one original reference.216 prepublication fault cases need not detect a postfault priority mutation. Initial formal native-driver compile failure from a missing canonical header and its evidence/source ref retained; corrected reviewedv2 runs passed",
+    "Private complete-owner review uses authenticated8c62ecd production support closure with independently compiled candidate owner. Final actual-index qualification must freshly rebuild/link and replay the complete ledger. Frozen import, previous acceptances/source forms and all retained review refs/evidence preserved"
+  ],
+  "exclusions": [
+    "Accepts only the complete spatial sound root. Parent routing/earlier argument construction/later publication, malformed-root native recovery and arbitrary concurrent mutation/MMIO are not covered by the executed native CALL span. Synthetic faults/interleavings/arbitrary child results are model coverage",
+    "Bank loading,device output,mixing,audibility,private stack/code aliases,exception register context and unmasked trap delivery excluded. Disabled real backend coverage does not establish output audio fidelity or full downstream child behavior",
+    "No exhaustive tracks/assets/histories/physics,Championship progression,multiplayer,pixel/timing/audio or whole-game fidelity verdict. Separate paired game control on8c62ecd predates this C sound body; both returned unassisted, while earlier display/interruption/startup timing causes remain open"
+  ],
+  "fixtures": {
+    "tests/race_spatial_sound/run.py": "95a8f203445f41ea2d665cee59f2e1e29eb9b8e8d4082f42855092bd82a9c10e",
+    "tests/race_spatial_sound/oracle.py": "916882a5ce4fa9c49d829c3ee890b2822e5c1269e8f28e7a709d6eb55118ec8a",
+    "tests/race_spatial_sound/original_controls.py": "fcc6d24725a2f7d08aef8c6e0ae8ac34e19a0cca75f9dcb20980f694d5a1a49b",
+    "tests/race_spatial_sound/native_controls.py": "0afc46bddfc72f5ffba08507f8dc36f597e7130a2c6b28c67b75f4fe7fd42463",
+    "tests/race_spatial_sound/native_calls.py": "13de4eaf688d178603f09821f0a9e35c23057364932da1b693c91a7f2c9610a1",
+    "tests/race_spatial_sound/caller.c": "cdeadc364ab25bb6ebd8f0d8cd01275ee7d9d0d158d7d297b1987ff109948ddd",
+    "tests/font_scan/contract.py": "cbf095437b152f8ff33f0a735545b43c35afc7266c56aa34692858ef423128f4",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/spatial_sound_storage.py": "0afdeac81b9c0962a3df868ed4f7052cdd153718a12520caa0a895e5758f3628",
+    "tools/race_native_assets.py": "eddd9e5060ef26e3cd01658b161a75dc8fa8274b8a60c82ddeeccb7311ba7776",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82",
+    "tools/matching_core.py": "56bd7503aa01043143cef4193d8fdb48a2b4a35598776716fec28171c6c1d42c",
+    "tools/vendor_runtime.py": "746ce6e23d58a049150d14a811f75c2ea5fd51916817ee276c593271e7aca17b"
+  },
+  "review": {
+    "commit": "4e8590887983b5e407cb01044e65f8a93ea7cd2a",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-race-spatial/reviewed-v2",
+    "result": "build/race-spatial-sound/59ed7bd63338466cb53728bd96009f36/result.json",
+    "result_sha256": "43ba7f0bfb162f7b1f4fb0e28a4a91f77de534887012f051453e828c37d333e9",
+    "owner_sha256": "d876a0fb0097ec985de91c8aac648824e8367107d5380c69b698ce65fd8d6f38",
+    "link_report_sha256": "6a6a4822eba8fd4b586100dcddf4099c673653688cebc120cef5b1f963d3de2a",
+    "cases_sha256": "a45cbbbcdc9b6805f742f5b57d852d37ce477ba3ff69930cb7102fe8653dc8fd",
+    "cases": 5712,
+    "mutation_detections": 5496,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 181
+    }
+  }
+}

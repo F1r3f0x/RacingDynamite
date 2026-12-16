@@ -134,3 +134,31 @@ passing image compares 39,720 original/C cases. Mutation detections: {'0x42d70':
 [Complete-owner source/compiler audit](../../build/race-camera-next/owner-audit.json)
 records the two changed definitions and all unchanged sibling output changes;
 no sibling gains a new behavioral acceptance from those incidental differences.
+
+## Caller register binding during spatial-sound recovery
+
+The spatial-sound C conversion changes generated code in the unchanged control
+caller. Its smoothing argument is now loaded from the same third cdecl stack
+parameter (`EBP + 16`) into ECX and pushed from ECX; the earlier object used EAX.
+The first vehicle-camera call still pushes EBX. The tests derive the actual
+CALL locations and require the canonical parameter load, instruction boundaries,
+direct call and four-byte cleanup. The native fixture seeds both observed
+volatile argument registers. Earlier argument construction and the rest of the
+hybrid parent's routing remain outside the executed spans.
+
+Both contracts were re-reviewed against the new complete owner: 3,492 vehicle
+and 5,004 smoothing model cases, with exactly the prior canonical case digests,
+mutation detections and native raw inputs. Each native candidate completed
+39,720 original/C comparisons. The primary and auxiliary precision mutations
+still failed. Complete caller/leaf bodies, relocations, tables, state, defined
+floating state and ABI checks remain required. Model evidence is now saved
+before native execution so a later driver failure retains that evidence.
+
+[Vehicle review](../../tracking/behavior/0x42d70.json),
+[smoothing review](../../tracking/behavior/0x44c20.json) and
+[private renewal and retained prior reviews](../../build/race-spatial-next/camera-record-renewal-v4.json)
+bind the unchanged model digests and fresh hardware results. The
+[failed qualification](../../build/race-spatial-next/failed-qualification-v1.json)
+and interrupted diagnostic attempts remain retained. This renews the native
+binding of existing acceptances; it adds no camera function acceptance or
+whole-game coverage and preserves the exclusions above.
