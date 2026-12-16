@@ -1,5 +1,13 @@
 # Native attached particle, control burst and surface voice
 
+The attached sprite now has a [reviewed complete C port](../ports/race-attached-sprite.md)
+and [behavioral contract](../../tracking/behavior/0x32bb0.json). Its cached packet
+values, height/root read order, separate clamp stores, real FTOL low words and
+renderer/expiry/publication ordering are verified within that scope. The
+register/frame/machine-code measurements below are historical; their source
+matching requirements are not the current behavioral acceptance standard.
+Control burst and surface voice remain separate work.
+
 All three complete producers remain in the existing race.c owner. Their cdecl
 ABIs remain void(SceneryParticle *, int32 slot), void(void) and void(void).
 Pinned VC4.2 compiles the complete production translation unit. No original opcode

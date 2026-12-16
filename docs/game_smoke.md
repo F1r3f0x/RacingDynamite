@@ -596,3 +596,36 @@ DirectDraw surfaces, progression, multiplayer, exhaustive assets or later
 commits. On a recurrence retain raw car/input/frame/window/surface traces and
 inspect the sender/parent chain before attribution. Live progress comes from
 `python tools/port_status.py`.
+
+## Reviewed quad and elimination-emitter integration
+
+At `9544a83`, serial authenticated-original and qualified-image runs completed
+one CooP single-player Championship on track 0. Both observed startup, menus,
+loading, racing, three completed laps, PL1 sixth-place results/quit and stable
+menu return. Game, observer, driver, launcher and supervisor then exited zero.
+Menu, midrace, finish, results, retry/quit and menu-return/stable images were
+inspected directly. Original results were 3:47:08; qualified results were
+3:51:82. The same adaptive pilot was used; actual key counts, timing and
+steering differed.
+[Retained pair](../build/race-elimination-next/championship-pair-v1.json) and
+[review and limits](../build/race-elimination-next/championship-review-v1.json).
+
+Original required five menu Returns and qualified four; both selected
+Championship and CooP. Grid captures caught black/iris transitions. Selected
+root captures and 248 original/253 qualified racing-through-menu mode samples
+stayed 320×200. Native Wine racing samples (246/251) were foreground/noniconic
+with 320×200 rectangles; these do not establish host Wayland activation or
+DirectDraw surface state. Both PCM captures were nonzero; no listening or
+audio-fidelity verdict is implied.
+
+The first original attempt was excluded after SIGTERM 15 from the Codex host
+PID 12328 before finish. Raw traces and the sender/parent chain were retained.
+Both successful controls used a foreground PTY shell waiting for the same
+Python supervisor; inner launcher, driver, observer, input policy and runtime
+were unchanged. No signal recurred, which does not explain its upstream trigger.
+[Interruption evidence and revisit trigger](../build/race-elimination-next/championship-original-control1-interruption-v1.json).
+
+This is integration after the quad and emitter ports. It does not establish
+Pursue/Elimination gameplay, Championship progression, multiplayer, exhaustive
+tracks/assets, actual target call counts, pixel/timing/physics/audio fidelity
+or later commits. Function-level caller coverage remains separate.

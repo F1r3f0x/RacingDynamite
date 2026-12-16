@@ -7630,315 +7630,110 @@ void sub_00431D00(SceneryParticle *particle, int32_t slot)
 
 #include "race_particle_fading_quad.h"
 /* @original sub_00432BB0 (IGN_WIN.EXE @ 0x00432BB0, original source unknown)
- * @fidelity EXACT
+ * Behavioral review: tracking/behavior/0x32bb0.json
+ * Type11 racer-attached sprite; preserve cached angles and live descriptor roots.
  */
-/* Complete native schedule; see windows_attached_burst_voice_native.md. */
-__declspec(naked)
 void sub_00432BB0(SceneryParticle *particle, int32_t slot)
 {
-    /* Borrowed native stack and outgoing-call view; no C storage is allocated. */
-    typedef struct AttachedParticleNativeFrame {
-        unsigned int saved_ebp, saved_edi, saved_esi, saved_ebx;
-        int32_t angle_x;
-        union { int32_t index; uint32_t byte_offset; } racer;
-        int32_t age, step_x, step_y, step_z, lifetime;
-        void *return_address;
-        SceneryParticle *particle;
-        int32_t slot;
-    } AttachedParticleNativeFrame;
-    enum {
-        AP_WORD=sizeof(unsigned int),
-        AP_BASE=0,
-        AP_FRAME_BYTES=offsetof(AttachedParticleNativeFrame,return_address)-AP_BASE,
-        AP_LOCAL_BYTES=AP_FRAME_BYTES-4*AP_WORD,
-        AP_ANGLE_X=offsetof(AttachedParticleNativeFrame,angle_x),
-        AP_RACER=offsetof(AttachedParticleNativeFrame,racer),
-        AP_AGE=offsetof(AttachedParticleNativeFrame,age),
-        AP_STEP_X=offsetof(AttachedParticleNativeFrame,step_x),
-        AP_STEP_Y=offsetof(AttachedParticleNativeFrame,step_y),
-        AP_STEP_Z=offsetof(AttachedParticleNativeFrame,step_z),
-        AP_LIFETIME=offsetof(AttachedParticleNativeFrame,lifetime),
-        AP_PARTICLE=offsetof(AttachedParticleNativeFrame,particle),
-        AP_SLOT=offsetof(AttachedParticleNativeFrame,slot),
-        AP_P_TYPE=offsetof(SceneryParticle,type),
-        AP_P_POS_X=offsetof(SceneryParticle,pos_x),
-        AP_P_POS_Y=offsetof(SceneryParticle,pos_y),
-        AP_P_POS_Z=offsetof(SceneryParticle,pos_z),
-        AP_P_VEL_X=offsetof(SceneryParticle,vel_x),
-        AP_P_VEL_Y=offsetof(SceneryParticle,vel_y),
-        AP_P_VEL_Z=offsetof(SceneryParticle,vel_z),
-        AP_P_DRAG=offsetof(SceneryParticle,drag),
-        AP_P_GRAVITY=offsetof(SceneryParticle,gravity),
-        AP_P_FIELD_24=offsetof(SceneryParticle,field_24)
-    };
-    typedef char AttachedParticleNativeFrameSize[(sizeof(AttachedParticleNativeFrame)==56)?1:-1];
-    typedef char AttachedParticleNativeFrameFrame[(AP_WORD==4 && AP_FRAME_BYTES==44 && AP_LOCAL_BYTES==28)?1:-1];
-    typedef char AttachedParticleNativeFrameFields[(AP_ANGLE_X==16 && AP_RACER==20 && AP_AGE==24 && AP_STEP_X==28 && AP_STEP_Y==32 && AP_STEP_Z==36 && AP_LIFETIME==40 && AP_PARTICLE==48 && AP_SLOT==52)?1:-1];
-    typedef char AttachedParticleNativeFrameParticle[(sizeof(SceneryParticle)==100 && AP_P_TYPE==0 && AP_P_POS_X==4 && AP_P_POS_Y==8 && AP_P_POS_Z==12 && AP_P_VEL_X==16 && AP_P_VEL_Y==20 && AP_P_VEL_Z==24 && AP_P_DRAG==28 && AP_P_GRAVITY==32 && AP_P_FIELD_24==36)?1:-1];
-    __asm {
-        sub esp, AP_LOCAL_BYTES
-        push ebx
-        push esi
-        mov ebx, dword ptr [esp + AP_PARTICLE - 2*AP_WORD]
-        push edi
-        push ebp
-        nop
-        mov ecx, dword ptr [ebx + AP_P_POS_Y]
-        mov eax, dword ptr [ebx + AP_P_POS_X]
-        mov edi, dword ptr [ebx + AP_P_POS_Z]
-        mov esi, dword ptr [ebx + AP_P_VEL_X]
-        mov edx, dword ptr [ebx + AP_P_DRAG]
-        mov dword ptr [esp + AP_RACER], eax
-        mov eax, dword ptr [ebx + AP_P_VEL_Y]
-        mov dword ptr [esp + AP_ANGLE_X], ecx
-        mov ecx, dword ptr [ebx + AP_P_VEL_Z]
-        mov dword ptr [esp + AP_STEP_X], eax
-        mov eax, dword ptr [ebx + AP_P_GRAVITY]
-        mov dword ptr [esp + AP_STEP_Y], ecx
-        mov ecx, dword ptr [ebx + AP_P_FIELD_24]
-        mov ebp, dword ptr [esp + AP_SLOT]
-        mov dword ptr [esp + AP_STEP_Z], edx
-        mov dword ptr [esp + AP_AGE], eax
-        mov dword ptr [esp + AP_LIFETIME], ecx
-        xor ecx, ecx
-        test eax, eax
-        jne attached_update_mesh
-        lea eax, [ebp + ebp*4]
-        lea eax, [eax + eax*4]
-        shl eax, 5
-        mov dword ptr [g_sceneryGeometryRecords + eax], 1
-        mov dword ptr [g_sceneryGeometryRecords + 4 + eax], 1
-        mov dword ptr [g_sceneryGeometryRecords + 8 + eax], ecx
-        mov dword ptr [g_sceneryGeometryRecords + 12 + eax], ecx
-        mov dword ptr [g_sceneryGeometryRecords + 16 + eax], ecx
-        mov dword ptr [g_sceneryGeometryRecords + 20 + eax], 7
-        mov edx, dword ptr [g_raceProjectionWidth552D80]
-        mov dword ptr [g_sceneryGeometryRecords + 24 + eax], ecx
-        mov dword ptr [g_sceneryGeometryRecords + 28 + eax], 0x2100
-        mov dword ptr [g_sceneryGeometryRecords + 32 + eax], 0x5400
-        mov dword ptr [g_sceneryGeometryRecords + 36 + eax], 0x4200
-        mov dword ptr [g_sceneryGeometryRecords + 40 + eax], 0x7500
-        lea edx, [edx + edx*4]
-        mov dword ptr [g_sceneryGeometryRecords + 44 + eax], ecx
-        add edx, edx
-        lea edx, [edx + edx*2]
-        lea edx, [edx + edx*4]
-        mov dword ptr [g_sceneryGeometryRecords + 48 + eax], edx
-        mov edx, dword ptr [g_raceProjectionHeight552F5C]
-        push ecx
-        push 0x14
-        lea edx, [edx + edx*4]
-        push ecx
-        add edx, edx
-        push 0xc8
-        lea edx, [edx + edx*2]
-        mov ecx, dword ptr [g_pSceneryObjectDescriptors]
-        push 2
-        lea edx, [edx + edx*4]
-        mov dword ptr [g_sceneryGeometryRecords + 52 + eax], edx
-        add eax, offset g_sceneryGeometryRecords
-        push eax
-        mov eax, ebp
-        shl eax, 5
-        add eax, ecx
-        push eax
-        call Lisa_SetDynamicObjectMesh
-        add esp, 0x1c
-attached_update_mesh:
-        lea eax, [ebp + ebp*4]
-        mov edx, dword ptr [esp + AP_AGE]
-        shl edx, 3
-        lea eax, [eax + eax*4]
-        shl eax, 5
-        lea ecx, [g_sceneryGeometryRecords + 8 + eax]
-        mov eax, 0xfa
-        sub eax, edx
-        cmp eax, 0x32
-        mov dword ptr [ecx], eax
-        jge short attached_wrap_angles
-        mov dword ptr [ecx], 0x32
-attached_wrap_angles:
-        mov eax, dword ptr [esp + AP_ANGLE_X]
-        cmp eax, 0x59c00
-        jle short attached_wrap_high_y
-        add eax, 0x3ff
-        mov ecx, 0x5a000
-        sub edx, edx
-        div ecx
-        mov ecx, dword ptr [esp + AP_ANGLE_X]
-        lea eax, [eax + eax*4]
-        lea eax, [eax + eax*8]
-        shl eax, 0xd
-        neg eax
-        add ecx, eax
-        mov dword ptr [esp + AP_ANGLE_X], ecx
-attached_wrap_high_y:
-        cmp edi, 0x59c00
-        jle short attached_wrap_high_z
-        lea eax, [edi + 0x3ff]
-        mov ecx, 0x5a000
-        sub edx, edx
-        div ecx
-        lea eax, [eax + eax*4]
-        lea eax, [eax + eax*8]
-        shl eax, 0xd
-        neg eax
-        add edi, eax
-attached_wrap_high_z:
-        cmp esi, 0x59c00
-        jle short attached_wrap_low_x
-        lea eax, [esi + 0x3ff]
-        mov ecx, 0x5a000
-        sub edx, edx
-        div ecx
-        lea eax, [eax + eax*4]
-        lea eax, [eax + eax*8]
-        shl eax, 0xd
-        neg eax
-        add esi, eax
-attached_wrap_low_x:
-        mov eax, dword ptr [esp + AP_ANGLE_X]
-        test eax, eax
-        jge short attached_wrap_low_y
-        mov eax, 0x59fff
-        mov ecx, dword ptr [esp + AP_ANGLE_X]
-        sub eax, ecx
-        sub edx, edx
-        mov ecx, 0x5a000
-        div ecx
-        mov ecx, dword ptr [esp + AP_ANGLE_X]
-        lea eax, [eax + eax*4]
-        lea eax, [eax + eax*8]
-        shl eax, 0xd
-        add ecx, eax
-        mov dword ptr [esp + AP_ANGLE_X], ecx
-attached_wrap_low_y:
-        test edi, edi
-        jge short attached_wrap_low_z
-        mov eax, 0x59fff
-        mov ecx, 0x5a000
-        sub eax, edi
-        sub edx, edx
-        div ecx
-        lea edx, [eax + eax*4]
-        lea eax, [edx + edx*8]
-        shl eax, 0xd
-        add edi, eax
-attached_wrap_low_z:
-        test esi, esi
-        jge short attached_publish_descriptor
-        mov eax, 0x59fff
-        mov ecx, 0x5a000
-        sub eax, esi
-        sub edx, edx
-        div ecx
-        lea edx, [eax + eax*4]
-        lea eax, [edx + edx*8]
-        shl eax, 0xd
-        add esi, eax
-attached_publish_descriptor:
-        shl ebp, 5
-        mov ecx, dword ptr [esp + AP_RACER]
-        shl ecx, 8
-        mov eax, dword ptr [esp + AP_RACER]
-        add ecx, eax
-        lea edx, [ecx + ecx*8]
-        lea ecx, [eax + edx*2]
-        mov eax, dword ptr [g_pGameRacerStates]
-        shl ecx, 2
-        mov dword ptr [esp + AP_RACER], ecx
-        fld qword ptr [eax + ecx]
-        call _ftol
-        mov ecx, dword ptr [g_pSceneryObjectDescriptors]
-        mov dword ptr [ebp + ecx + 4], eax
-        mov eax, dword ptr [esp + AP_RACER]
-        mov edx, dword ptr [g_pGameRacerStates]
-        fld qword ptr [edx + eax + 8]
-        call _ftol
-        mov ecx, dword ptr [g_pSceneryObjectDescriptors]
-        mov dword ptr [ebp + ecx + 8], eax
-        mov eax, dword ptr [esp + AP_RACER]
-        mov edx, dword ptr [g_pGameRacerStates]
-        fld qword ptr [edx + eax + 0x10]
-        call _ftol
-        mov ecx, dword ptr [g_pSceneryObjectDescriptors]
-        mov edx, dword ptr [esp + AP_ANGLE_X]
-        mov dword ptr [ebp + ecx + 0xc], eax
-        lea eax, [edx + edx*4]
-        add eax, eax
-        mov ecx, dword ptr [g_pSceneryObjectDescriptors]
-        cdq
-        and edx, 0x3ff
-        add eax, edx
-        sar eax, 0xa
-        mov dword ptr [ebp + ecx + 0x10], eax
-        lea eax, [edi + edi*4]
-        add eax, eax
-        mov ecx, dword ptr [g_pSceneryObjectDescriptors]
-        cdq
-        and edx, 0x3ff
-        add eax, edx
-        sar eax, 0xa
-        mov dword ptr [ebp + ecx + 0x14], eax
-        lea eax, [esi + esi*4]
-        add eax, eax
-        mov ecx, dword ptr [g_pSceneryObjectDescriptors]
-        cdq
-        and edx, 0x3ff
-        add eax, edx
-        sar eax, 0xa
-        mov dword ptr [ebp + ecx + 0x18], eax
-        mov eax, dword ptr [g_pSceneryObjectDescriptors]
-        add eax, ebp
-        push eax
-        mov ecx, dword ptr [eax + 0x1c]
-        test ecx, ecx
-        je short attached_move_descriptor
-        call Lisa_UpdateObjectSpatialGrid
-        add esp, 4
-        test eax, eax
-        je short attached_integrate
-        push offset g_raceParticleErrors + PARTICLE_ERROR_SPRITE
-        call Log_Printf
-        jmp short attached_renderer_cleanup
-attached_move_descriptor:
-        call Lisa_MoveDynamicObject
-attached_renderer_cleanup:
-        add esp, 4
-attached_integrate:
-        mov eax, dword ptr [esp + AP_STEP_X]
-        mov ecx, dword ptr [esp + AP_ANGLE_X]
-        add ecx, eax
-        mov edx, dword ptr [esp + AP_STEP_Y]
-        add edi, edx
-        mov eax, dword ptr [esp + AP_STEP_Z]
-        add esi, eax
-        mov dword ptr [esp + AP_ANGLE_X], ecx
-        mov ecx, dword ptr [esp + AP_AGE]
-        mov eax, dword ptr [esp + AP_LIFETIME]
-        inc ecx
-        mov dword ptr [esp + AP_AGE], ecx
-        cmp ecx, eax
-        jl short attached_publish_rotations
-        add ebp, dword ptr [g_pSceneryObjectDescriptors]
-        push ebp
-        call sub_00447150
-        add esp, 4
-        mov dword ptr [ebx + AP_P_TYPE], 0
-attached_publish_rotations:
-        mov eax, dword ptr [esp + AP_ANGLE_X]
-        mov ecx, dword ptr [esp + AP_AGE]
-        pop ebp
-        mov dword ptr [ebx + AP_P_POS_Y], eax
-        mov dword ptr [ebx + AP_P_POS_Z], edi
-        mov dword ptr [ebx + AP_P_VEL_X], esi
-        pop edi
-        mov dword ptr [ebx + AP_P_GRAVITY], ecx
-        pop esi
-        pop ebx
-        add esp, AP_LOCAL_BYTES
-        ret
+    typedef struct AttachedParticle {
+        int32_t type, racer_index;
+        int32_t angle_x, angle_y, angle_z;
+        int32_t step_x, step_y, step_z;
+        int32_t age, lifetime;
+        uint8_t opaque_tail[60];
+    } AttachedParticle;
+    typedef char AttachedPacket100[(sizeof(AttachedParticle)==100 &&
+        offsetof(AttachedParticle,racer_index)==4 && offsetof(AttachedParticle,angle_x)==8 &&
+        offsetof(AttachedParticle,angle_y)==12 && offsetof(AttachedParticle,angle_z)==16 &&
+        offsetof(AttachedParticle,step_x)==20 && offsetof(AttachedParticle,step_y)==24 &&
+        offsetof(AttachedParticle,step_z)==28 && offsetof(AttachedParticle,age)==32 &&
+        offsetof(AttachedParticle,lifetime)==36)?1:-1];
+    volatile AttachedParticle *p = (volatile AttachedParticle *)particle;
+    volatile RaceSpriteParticleMesh *mesh;
+    volatile LisaObjectDescriptor *descriptor;
+    int32_t racer_index, angles[3], steps[3], age, lifetime;
+    int32_t width, value, i;
+    volatile int32_t height;
+    uint32_t geometry_offset = (uint32_t)slot * 800u;
+    uint32_t descriptor_offset = (uint32_t)slot * 32u;
+    uint32_t racer_offset, quotient;
+
+    angles[0] = p->angle_x;
+    racer_index = p->racer_index;
+    angles[1] = p->angle_y;
+    angles[2] = p->angle_z;
+    steps[2] = p->step_z;
+    steps[0] = p->step_x;
+    steps[1] = p->step_y;
+    age = p->age;
+    lifetime = p->lifetime;
+    mesh = (volatile RaceSpriteParticleMesh *)((uint8_t *)g_sceneryGeometryRecords + geometry_offset);
+    if (age == 0) {
+        mesh->vertex_count = 1;
+        mesh->polygon_count = 1;
+        mesh->vertex.x = 0;
+        mesh->vertex.y = 0;
+        mesh->vertex.z = 0;
+        mesh->field_14 = 7;
+        width = g_raceProjectionWidth552D80;
+        mesh->field_18 = 0;
+        mesh->u0 = 0x2100;
+        mesh->v0 = 0x5400;
+        mesh->u1 = 0x4200;
+        mesh->v1 = 0x7500;
+        mesh->field_2c = 0;
+        mesh->width = (int32_t)((uint32_t)width * 150u);
+        height = g_raceProjectionHeight552F5C;
+        /* Original setter argument uses the root read before the height store. */
+        descriptor = (volatile LisaObjectDescriptor *)((uint8_t *)g_pSceneryObjectDescriptors + descriptor_offset);
+        mesh->height = (int32_t)((uint32_t)height * 150u);
+        Lisa_SetDynamicObjectMesh(descriptor,(const volatile LisaObjectMesh *)mesh,(void *)2,200,0,20,0);
     }
+    value = (int32_t)(250u - ((uint32_t)age << 3));
+    mesh->vertex.x = value;
+    if (value < 50) mesh->vertex.x = 50;
+    for (i = 0; i < 3; ++i) {
+        /* Preserve both unsigned quotient paths and their wrapped numerators. */
+        if (angles[i] > 0x59c00) {
+            quotient = ((uint32_t)angles[i] + 1023u) / 0x5a000u;
+            angles[i] = (int32_t)((uint32_t)angles[i] - quotient * 0x5a000u);
+        }
+        if (angles[i] < 0) {
+            quotient = (0x59fffu - (uint32_t)angles[i]) / 0x5a000u;
+            angles[i] = (int32_t)((uint32_t)angles[i] + quotient * 0x5a000u);
+        }
+    }
+    racer_offset = (uint32_t)racer_index * 18508u;
+    value = (int32_t)(__int64)(*(const volatile double *)(g_pGameRacerStates + racer_offset));
+    descriptor = (volatile LisaObjectDescriptor *)((uint8_t *)g_pSceneryObjectDescriptors + descriptor_offset);
+    descriptor->position_x = value;
+    value = (int32_t)(__int64)(*(const volatile double *)(g_pGameRacerStates + racer_offset + 8));
+    descriptor = (volatile LisaObjectDescriptor *)((uint8_t *)g_pSceneryObjectDescriptors + descriptor_offset);
+    descriptor->position_y = value;
+    value = (int32_t)(__int64)(*(const volatile double *)(g_pGameRacerStates + racer_offset + 16));
+    descriptor = (volatile LisaObjectDescriptor *)((uint8_t *)g_pSceneryObjectDescriptors + descriptor_offset);
+    descriptor->position_z = value;
+    descriptor = (volatile LisaObjectDescriptor *)((uint8_t *)g_pSceneryObjectDescriptors + descriptor_offset);
+    descriptor->parameter_x = (int32_t)((uint32_t)angles[0] * 10u) / 1024;
+    descriptor = (volatile LisaObjectDescriptor *)((uint8_t *)g_pSceneryObjectDescriptors + descriptor_offset);
+    descriptor->parameter_y = (int32_t)((uint32_t)angles[1] * 10u) / 1024;
+    descriptor = (volatile LisaObjectDescriptor *)((uint8_t *)g_pSceneryObjectDescriptors + descriptor_offset);
+    descriptor->parameter_z = (int32_t)((uint32_t)angles[2] * 10u) / 1024;
+    descriptor = (volatile LisaObjectDescriptor *)((uint8_t *)g_pSceneryObjectDescriptors + descriptor_offset);
+    if (descriptor->runtime_state == 0) Lisa_MoveDynamicObject((LisaObjectDescriptor *)descriptor);
+    else if (Lisa_UpdateObjectSpatialGrid((LisaObjectDescriptor *)descriptor) != 0)
+        Log_Printf(g_raceParticleErrors.sprite);
+    for (i = 0; i < 3; ++i) angles[i] = (int32_t)((uint32_t)angles[i] + (uint32_t)steps[i]);
+    age = (int32_t)((uint32_t)age + 1u);
+    if (age >= lifetime) {
+        descriptor = (volatile LisaObjectDescriptor *)((uint8_t *)g_pSceneryObjectDescriptors + descriptor_offset);
+        sub_00447150((uint8_t *)descriptor);
+        p->type = 0;
+    }
+    p->angle_x = angles[0];
+    p->angle_y = angles[1];
+    p->angle_z = angles[2];
+    p->age = age;
 }
 
 #include "race_particle_random_sprite.h"

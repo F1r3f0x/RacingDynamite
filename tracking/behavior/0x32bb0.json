@@ -1,0 +1,59 @@
+{
+  "rva": 207792,
+  "symbol": "sub_00432BB0",
+  "owner": "decomp/src/race.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "race-attached-v1",
+  "scope": "Complete type11 racer-attached sprite:cached input angles/steps/age/lifetime,primitive7/projection150 geometry,HEIGHT/root/store schedule,separate raw/lower-clamp stores,unsigned angle normalization,real signed64 FTOL low32 and live racer/descriptor roots,renderer/log/hide ordering and final X/Y/Z/age publications.6360 identical-input original/C state/access/call/ABI/FP comparisons (5808returns552firstfaults);primitive7->6 mutation changes4560 final states.384 native original/C scenario pairs execute1..28 complete gateway frames with real mesh/move/update/hide/log/FTOL providers;native mutation181.",
+  "assumptions": [
+    "Complete existing race.c owner independently compiled by pinned VC4.2 /TC /O2 /Gy /Z7 /G5. Actual argv/compiler log/status/object and assembly-free complete target verified. Existing two-DWORD cdecl interface,production declarations,geometry/particle/descriptor backing and build inputs retained; no bridge,byte emitter,flag override or assembly helper.",
+    "Authenticated original SHA7665e4e736bfd6c90790cedbb27e2de7e98a167374eb77933533c54ef0dc8782; complete880-byte root SHA47a9a33ed94c5cf2ee797dccb820cd167819f383923c8d9ef35af30d1e5dcd32. Complete496-byte gateway SHA8aeab0935d55d348fbc49352f34a6b9586a6438478cb57de95eae8f35dc29f0e:449 instruction bytes,3 alignment,44 switch. Original type11 CALL43420D supplies packet and slot; shared continuation performs cleanup. Native derives current production E8 operand and authenticates all parent code/private switch labels.",
+    "Local100-byte typed packet with asserted offsets:index4,angles8/12/16,steps20/24/28,age32,lifetime36,opaque60-byte tail40. Cache read order is angleX,index,angleY,angleZ,stepZ,stepX,stepY,age,lifetime. Existing800-byte geometry records,56-byte sprite mesh and32-byte descriptor assertions retained. No new allocation or range repair.",
+    "Age0 creates1vertex/1primitive7,zero vertex/auxiliary words and original texture coordinates2100/5400/4200/7500 hexadecimal. Width and height use live projection dimensions times150 with32-bit wrap. Original HEIGHT read precedes descriptor-root capture,which precedes final height store; actual seven-argument setter uses auxiliary2/options200,0/radius20/final0. Initial private C had identical final memory but reordered reads;48 additional root-redirection controls changed the old setter argument in every case. Volatile height capture preserves the evidenced order.",
+    "Geometry X always receives wrapped250-age*8,then separately50 if signed result below50. Both writes preserved,including alias/readonly observations. Unsigned high/low division paths preserve normalized remainder modulo368640 for all sampled signed32 extremes; independent Python remainder controls supplement differential comparisons. Private per-axis normalization order differs without shared access/call/first-fault consequences. Descriptor parameters use signed wrapped(angle*10)/1024 towardzero.",
+    "Actual three signed64 FTOL calls publish low32 coordinate words; nonfinite/out-of-range behavior not repaired. Each coordinate reloads live racer root; descriptor root reloads after each conversion,each parameter store and renderer-state decision. Slot*800,slot*32,racerIndex*18508,angle integration and age increments preserve32-bit wrap. Original complete248-byte diagnostic aggregate including padding retained/authenticated; any nonzero grid-update result logs original sprite offset0.",
+    "Runtime0 selects Move;nonzero selects Update. Cached angles/steps/age/lifetime survive setter/renderer modifications to source fields. Expiry hides fresh current descriptor before type0,then finalangleX/Y/Z andage stores. No tail reset. Model children deliberately clobber caller-saved registers/flags and redirect roots/fields at callbacks or after specified shared instructions; child result handling and call arguments/order compared.",
+    "All6360 original observations repeated independently in the formal run. Original-only assertions check cached publications,modulo/clamp writes,Move/Update choice,log prefix,hide-before-typeclear,three real conversions and both descriptor-root timing controls. Scope spans three masked precisions,four rounding modes,zero/two incoming live x87 values plus sticky controls,signed extrema,NaN/Inf/subnormal/large coordinates,wrapped slots/indices,aliases,readonly regions,malformed roots and first invalid accesses.",
+    "Compare complete supplied original-image/RAM,ordered shared reads/writes,callback arguments,actual80-bit conversion operands,defined FP and normal cdecl ESP/nonvolatiles/DF/return guard. DF0 is Windows cdecl entry condition. By-value homes may be reused; guard above both arguments survives. Void EAX/caller-saved registers/private stack temporaries excluded. First-fault scope is first invalid access kind/address/size,observable trace/memory/FP,not exception register context or unmasked traps.",
+    "Native16 ordinary scenarios times24 controls=384 original/C pairs,1..28 complete gateway frames each. Birth/update/expiry/inactive and age25/26 clamp transition exercised with3 valid racer records in one separate buffer,slots0/199,extreme angles/steps and alternate projection dimensions. Full200-particle pool,160000-byte geometry,200 descriptors,real objects/grid,notifications,racer/projection/roots/config and definedFP compared after each frame. Scenario-pair count is not target invocation count; inactive frames skip the handler.",
+    "Native reference phase patches only target E8 displacement and restores it for C; no continuation/callee stubs. Real Lisa mesh200/move128/update301/hide142/log206-byte providers and hash-locked39-byte FTOL authenticated with owners,fullcode/relocations/objects. Standalone support uses qualified9544a83 closure with complete newly measured race.c substituted; final actual-index gate must freshly compile/link/replay every acceptance. No acceptance from unchanged sibling compiler differences.",
+    "Reviewed source reachable under refs/candidates/port-race-attached/formal-v1. Retain private failed compiler/read-order trials and all reachable snapshots. Old machine-code classifications and notes remain historical; source-size/register/layout/image hash equality is not required. Whole-game original/qualified pair on9544a83 is separately reviewed and predates attached C."
+  ],
+  "exclusions": [
+    "Accepts only complete attached sprite. Full native gateway fixture uses mode0 with other particle types/count-driven effects disabled. It does not establish arbitrary dispatcher/game histories or actual per-target invocation counts.",
+    "Model aliases,scripted interleavings,malformed roots,arbitrary renderer errors and first faults are not native concurrency/MMIO/recovery guarantees. Private stack/code aliases,unmasked traps and exception-register context excluded. Binding real native log provider does not establish native log-error execution.",
+    "No raster/device/audio,audibility,pixel/timing/physics/full-game fidelity,progression,multiplayer or exhaustive assets/tracks. Separate9544a83 Championship controls predate this C body. Earlier display/input/interruption causes remain open; retained SIGTERM sender evidence does not establish upstream cause or fix."
+  ],
+  "fixtures": {
+    "tests/race_attached/run.py": "aca9f51f80d3574d37e209c100b2fe91776b637d4955325307394b581292c9e9",
+    "tests/race_attached/oracle.py": "7598d7bff4b31cb14be7299593e3133361a670b579f34f76809591d3d345b5dc",
+    "tests/race_attached/original_controls.py": "e8a5c6d544c817731abb42533f3447932b14be9f758a5204999ccdee4dcdcfcb",
+    "tests/race_attached/native_controls.py": "07209ee86181da6c2588f2fa0b821a5b26ca7081e4fae145bc81130a15e44f49",
+    "tests/race_attached/native_calls.py": "7a6d917bbe24e46bc0449275021a729e9f834eb260f72a796475fa69277bf702",
+    "tests/race_attached/caller.c": "e3931a72f7021007c1b1a29216822b8ce22803b5d1785571605cf6b383a1420b",
+    "tests/font_scan/contract.py": "cbf095437b152f8ff33f0a735545b43c35afc7266c56aa34692858ef423128f4",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82",
+    "tools/matching_core.py": "56bd7503aa01043143cef4193d8fdb48a2b4a35598776716fec28171c6c1d42c",
+    "tools/vendor_runtime.py": "746ce6e23d58a049150d14a811f75c2ea5fd51916817ee276c593271e7aca17b",
+    "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
+  },
+  "review": {
+    "commit": "a0942e18abf50d2c984fc1d43f702a9d2dcfed2b",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-race-attached/formal-v1",
+    "result": "build/race-attached/ec340710e4d540b5b24d4fa95e52cc52/result.json",
+    "result_sha256": "33090466ae243a51fb1c7bf454cf017ec5828e8aa97e9797f4ed713c8267d161",
+    "owner_sha256": "d5533ea486acca52f114752a546c854176a6dcd01237239db655a1cd92ff516a",
+    "link_report_sha256": "c2ab995c10c3a2fc6b2678223d2ac7a142f45a9e76e8aa43308c2d154cb0c788",
+    "cases_sha256": "fccafbab27c957be567516d616cdf6bab94759f65b5b6a3aa8b6892d3074ab35",
+    "cases": 6360,
+    "mutation_detections": 4560,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 181
+    }
+  }
+}
