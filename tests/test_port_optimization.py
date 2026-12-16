@@ -1,5 +1,8 @@
 """The optimized gate must run the full ledger and retain all proof paths."""
 import json
+import gzip
+import hashlib
+import io
 import os
 from pathlib import Path
 import shutil
@@ -12,9 +15,10 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/'tools'))
 
-from port_behavior import CONTRACTS, replay_contracts, sha
+from port_behavior import CONTRACTS, replay_contracts, replay_costs, sha
+from port_check import check_files
 from port_dedup import seal, share, snapshot, verify_contents
-from port_evidence import read_receipt
+from port_evidence import read_receipt, replay_bytes, store_replay
 from port_private import publish
 
 
@@ -83,6 +87,106 @@ class ParallelTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'distinct evidence'):
             self.run_gate()
         self.build.assert_not_called()
+
+    def test_new_and_expensive_first_without_ledger_reordering(self):
+        # Prevent the first worker from fetching a second task until both
+        # workers have received their assignments.
+        ready = Barrier(2, timeout=10)
+        seen = []
+        def run(root, row, *args, env):
+            seen.append(row['rva'])
+            if row['rva'] != 0:
+                ready.wait()
+            return row['rva']
+        with patch('port_behavior.replay', side_effect=run):
+            result = replay_contracts(ROOT, self.rows, 'production', 'link',
+                                      workers=2, costs={0: 30, 1: 9000})
+        self.assertEqual(result, [0, 1, 2])
+        self.assertEqual(set(seen[:2]), {1, 2})
+
+    def test_prior_proof_is_only_a_scheduling_hint(self):
+        data = dict(behavioral_proofs=[dict(rva=1, elapsed_ms=300)])
+        with patch('port_behavior.subprocess.check_output', return_value='tree'), \
+                patch('port_behavior.find_receipt', return_value='receipt'), \
+                patch('port_behavior.read_receipt', return_value=data):
+            self.assertEqual(replay_costs(ROOT), {1: 300})
+            data['behavioral_proofs'][0]['elapsed_ms'] = None
+            self.assertEqual(replay_costs(ROOT), {})
+
+
+class StorageFormatTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.path = self.root/'result.json'
+        self.data = json.dumps({'cases': ['abc'] * 5000}, indent=2).encode() + b'\r\n'
+        self.path.write_bytes(self.data)
+
+    def test_gzip_and_legacy_prove_exact_json_and_stored_bytes(self):
+        legacy = dict(result='result.json', sha256=sha(self.path))
+        self.assertEqual(replay_bytes(self.root, legacy), self.data)
+        proof = store_replay(self.root, self.path, self.data)
+        self.assertFalse(self.path.exists())
+        compressed = self.root/proof['result']
+        self.assertEqual(gzip.decompress(compressed.read_bytes()), self.data)
+        self.assertEqual(replay_bytes(self.root, proof), self.data)
+        for change in [dict(original_bytes=1), dict(original_sha256='0'*64), dict(encoding='other')]:
+            with self.assertRaises(ValueError):
+                replay_bytes(self.root, dict(proof, **change))
+        compressed.write_bytes(gzip.compress(self.data+b' '))
+        with self.assertRaisesRegex(ValueError, 'replay evidence'):
+            replay_bytes(self.root, proof)
+        with self.assertRaisesRegex(ValueError, 'Original'):
+            replay_bytes(self.root, dict(proof, sha256=sha(compressed)))
+
+    def test_lossless_check_failure_and_collision_keep_original(self):
+        with patch('port_evidence.replay_bytes', return_value=b'wrong'), \
+                self.assertRaisesRegex(ValueError, 'Lossless'):
+            store_replay(self.root, self.path, self.data)
+        self.assertEqual(self.path.read_bytes(), self.data)
+        with self.assertRaises(FileExistsError):
+            store_replay(self.root, self.path, self.data)
+        self.assertEqual(self.path.read_bytes(), self.data)
+
+    def test_changed_runner_file_and_link_rejected(self):
+        with self.assertRaisesRegex(ValueError, 'changed'):
+            store_replay(self.root, self.path, b'not the same')
+        os.link(self.path, self.root/'second')
+        with self.assertRaisesRegex(ValueError, 'fresh'):
+            store_replay(self.root, self.path, self.data)
+
+    def test_hardlink_hash_cache_is_scoped_to_one_snapshot(self):
+        os.link(self.path, self.root/'second')
+        with patch('port_dedup.hashlib.file_digest', wraps=hashlib.file_digest) as hash_file:
+            first = snapshot(self.root)
+            self.assertEqual(hash_file.call_count, 1)
+            self.path.write_bytes(b'changed')
+            self.assertNotEqual(first, snapshot(self.root))
+            self.assertEqual(hash_file.call_count, 2)
+
+    def test_reviewed_fixture_budget_is_limited_and_warns(self):
+        (self.root/'tests').mkdir()
+        fixture = 'tests/runner.py'
+        (self.root/fixture).write_bytes(b'a'*9)
+        (self.root/'README.md').write_bytes(b'b'*9)
+        with patch('port_check.MAX_TOTAL', 10), patch('port_check.MAX_FIXTURES', 10), \
+                patch('sys.stderr', new_callable=io.StringIO) as err:
+            with self.assertRaisesRegex(ValueError, 'project'):
+                check_files(self.root, [fixture,'README.md'], fixtures=set())
+            with patch('port_check.records', return_value={1: {'fixtures': {fixture: 'reviewed'}}}):
+                self.assertEqual(check_files(self.root, [fixture,'README.md']), 18)
+            with patch('port_check.records', side_effect=ValueError('Contract changed')), \
+                    self.assertRaisesRegex(ValueError, 'Contract changed'):
+                check_files(self.root, [fixture,'README.md'])
+            self.assertEqual(check_files(self.root, [fixture,'README.md'], fixtures={fixture}), 18)
+            self.assertIn('::warning::reviewed tests', err.getvalue())
+            (self.root/fixture).write_bytes(b'a'*11)
+            with self.assertRaisesRegex(ValueError, 'reviewed tests'):
+                check_files(self.root, [fixture], fixtures={fixture})
+            (self.root/fixture).write_bytes(b'MZprivate')
+            with self.assertRaisesRegex(ValueError, 'Binary'):
+                check_files(self.root, [fixture], fixtures={fixture})
 
 
 class RetentionTests(unittest.TestCase):

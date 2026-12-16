@@ -96,7 +96,7 @@ def staged(root):
 
 
 def verify(tree, mode, repo):
-    from port_behavior import (compiled_language, cpp_owners, records, replay_contracts,
+    from port_behavior import (compiled_language, cpp_owners, records, replay_contracts, replay_costs,
                                require_promotion, sha, verify_review)
     from matching_build import build as compile_units, toolchain, write_json
     from port_check import check
@@ -158,7 +158,9 @@ def verify(tree, mode, repo):
                 ['git','diff','--quiet','HEAD',tree,'--',path], cwd=repo).returncode:
             verify_review(repo, record, target['sha256'].lower())
     print(f'Replaying {len(accepted)} contracts with up to {workers} workers', flush=True)
-    proofs = replay_contracts(ROOT, accepted, manifest, result, workers=workers)
+    costs = replay_costs(repo) if workers > 1 and mode != 'import' else {}
+    print(f'Previous durations for {len(costs)} contracts', flush=True)
+    proofs = replay_contracts(ROOT, accepted, manifest, result, workers=workers, costs=costs)
     inherited = inherited_credit(ROOT, rows)
     pending = pending_reviews(baseline, rows, inherited, accepted)
     inventory_file = manifest.with_name('port-inventory.json')

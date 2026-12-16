@@ -1,20 +1,75 @@
 """Conservative 300 GB project budget; this is not a filesystem quota."""
 import argparse
+import hashlib
 import json
 from pathlib import Path
 import os
 import signal
 import subprocess
 import sys
+import tempfile
 
 LIMIT_BYTES = 300_000_000_000
 HEADROOM_BYTES = 5_000_000_000
 MONITOR_SECONDS = 10
 RETAINED_ROOTS_FILE = '.racing-retained-storage.json'
+SCANNER_SOURCE = Path(__file__).with_name('workspace_usage.cpp')
 
 
 class StorageLimitError(ValueError):
     pass
+
+
+def scanner_dir(workspace):
+    digest = hashlib.sha256(SCANNER_SOURCE.read_bytes()).hexdigest()
+    return workspace/'runtime/workspace-usage'/digest
+
+
+def scanner_command(workspace):
+    fallback = ['du', '-s', '-B1', '--']
+    if sys.platform != 'linux' or not SCANNER_SOURCE.is_file():
+        return fallback
+    directory = scanner_dir(workspace)
+    if not directory.exists():
+        return fallback
+    scanner = directory/'scan'
+    if (directory.is_symlink() or scanner.is_symlink()
+            or hashlib.sha256(scanner.read_bytes()).hexdigest() != (directory/'sha256').read_text().strip()):
+        raise ValueError('Storage scanner digest mismatch')
+    return [str(scanner)]
+
+
+def install_scanner(workspace):
+    """Build outside Git under the existing guard and check against GNU du before use."""
+    if sys.platform != 'linux' or not os.environ.get('RACING_BUILD_SCRATCH'):
+        raise ValueError('Install the Linux scanner under the workspace launcher')
+    destination = scanner_dir(workspace)
+    if destination.exists():
+        return scanner_command(workspace)
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=destination.parent) as stage:
+        scanner = Path(stage)/'scan'
+        subprocess.run(['c++', '-std=c++17', '-pthread', '-O2', '-Wall', '-Wextra',
+                        str(SCANNER_SOURCE), '-o', str(scanner)], check=True)
+        with tempfile.TemporaryDirectory(dir=os.environ['RACING_BUILD_SCRATCH']) as tmp:
+            a, b = Path(tmp)/'one', Path(tmp)/'two'
+            a.mkdir()
+            b.mkdir()
+            (a/'nested').mkdir()
+            source = a/'nested/data'
+            source.write_bytes(b'fixture' * 10000)
+            os.link(source, b/'shared')
+            (b/'symlink').symlink_to(a, target_is_directory=True)
+            with (b/'sparse').open('wb') as stream:
+                stream.truncate(10**7)
+            if (subprocess.check_output([scanner, a, b], timeout=10) !=
+                    subprocess.check_output(['du', '-s', '-B1', '--', a, b], timeout=10)):
+                raise ValueError('Storage scanner disagrees with GNU du')
+        if destination != scanner_dir(workspace):
+            raise ValueError('Scanner source changed during compilation')
+        (Path(stage)/'sha256').write_text(hashlib.sha256(scanner.read_bytes()).hexdigest())
+        Path(stage).rename(destination)
+    return scanner_command(workspace)
 
 
 def measure(workspace, scratch_parent=None):
@@ -46,11 +101,12 @@ def measure(workspace, scratch_parent=None):
                 raise ValueError('Retained storage root must not contain workspace or scratch: ' + item)
             roots = [root for root in roots if not root.is_relative_to(path)]
             roots.append(path)
+    command = scanner_command(roots[0])
     # One invocation counts shared hard links once, includes nested mounts, and
     # does not follow directory symlinks. Count external scratch explicitly.
     for attempt in range(3):
         try:
-            result = subprocess.run(['du', '-s', '-B1', '--', *map(str, roots)],
+            result = subprocess.run([*command, *map(str, roots)],
                                     capture_output=True, text=True, check=True, timeout=60)
             break
         except subprocess.CalledProcessError:
@@ -67,11 +123,11 @@ def measure(workspace, scratch_parent=None):
         if name != str(root) or not size.isdecimal():
             raise ValueError('Invalid workspace storage measurement')
         sizes[str(root)] = int(size)
-    return dict(allocated_bytes=sum(sizes.values()), roots=sizes,
+    return dict(allocated_bytes=sum(sizes.values()), roots=sizes, scanner=command[0],
                 limit_bytes=LIMIT_BYTES, headroom_bytes=HEADROOM_BYTES,
                 admission_limit_bytes=LIMIT_BYTES - HEADROOM_BYTES,
                 kernel_quota_enforced=False,
-                limits='du allocated-byte accounting; periodic launcher guard cannot constrain other writers or instantaneous bursts')
+                limits='Allocated-byte accounting. The periodic guard cannot constrain other writers or instantaneous bursts.')
 
 
 def check_storage(workspace, scratch_parent=None):
@@ -131,8 +187,13 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--workspace', type=Path, default=Path(__file__).resolve().parents[2])
     parser.add_argument('--scratch-parent', type=Path)
+    parser.add_argument('--install-scanner', action='store_true',
+                        help='Build and check the optional Linux host scanner under the launcher')
     args = parser.parse_args()
     try:
+        if args.install_scanner:
+            print(*install_scanner(args.workspace.resolve()))
+            return 0
         report = check_storage(args.workspace, args.scratch_parent)
     except (ValueError, OSError, subprocess.SubprocessError) as exc:
         print(str(exc), file=sys.stderr)

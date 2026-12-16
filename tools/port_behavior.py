@@ -14,8 +14,9 @@ import subprocess
 import sys
 import tempfile
 from threading import Event
+import time
 
-from port_evidence import artifact, find_receipt, read_receipt
+from port_evidence import artifact, find_receipt, read_receipt, replay_bytes, store_replay
 from port_records import ROOT, encode, read_rows
 
 @dataclass(frozen=True)
@@ -1812,7 +1813,38 @@ def replay_environment():
                 subprocess.run(['wineserver', '-w'], env=env, timeout=30, check=True)
 
 
-def replay_contracts(root, accepted, production_manifest, link_report, *, workers=1):
+def replay_costs(repo):
+    """Use previous wall times only for scheduling. No previous result is reused."""
+    try:
+        tree = subprocess.check_output(['git', 'rev-parse', '--verify', 'HEAD^{tree}'],
+                                       cwd=repo, text=True).strip()
+        path = find_receipt(repo, tree)
+        if not path:
+            return {}
+        receipt = read_receipt(path)
+        costs = {}
+        legacy = []
+        for proof in receipt['behavioral_proofs']:
+            if 'elapsed_ms' in proof:
+                costs[proof['rva']] = int(proof['elapsed_ms'])
+            else:
+                name = Path(proof['result'])
+                if not name.is_absolute() and '..' not in name.parts:
+                    legacy.append((proof['rva'], Path(receipt['proof'])/name))
+        # For older Linux receipts use directory birth to result write. Missing
+        # birth times are unknown. Failing to read hints never skips a runner.
+        if legacy and sys.platform == 'linux':
+            births = subprocess.check_output(['stat', '-c', '%W', '--', *(p.parent for _, p in legacy)],
+                                              text=True, timeout=10).splitlines()
+            for (rva, result), birth in zip(legacy, births, strict=True):
+                if int(birth) > 0:
+                    costs[rva] = max(1, int((result.stat().st_mtime - int(birth)) * 1000))
+        return costs
+    except (OSError, KeyError, ValueError, TypeError, subprocess.SubprocessError):
+        return {}
+
+
+def replay_contracts(root, accepted, production_manifest, link_report, *, workers=1, costs=None):
     if not 1 <= workers <= 8:
         raise ValueError('Use 1 to 8 replay workers')
     rows = list(accepted.values())
@@ -1831,7 +1863,9 @@ def replay_contracts(root, accepted, production_manifest, link_report, *, worker
                 for row in rows]
 
     pending = SimpleQueue()
-    for item in enumerate(rows):
+    # Try new targets early, then run long jobs first to minimize the final wait.
+    costs = costs or {}
+    for item in sorted(enumerate(rows), key=lambda pair: -costs.get(pair[1]['rva'], float('inf'))):
         pending.put(item)
     failed = Event()
 
@@ -1864,12 +1898,14 @@ def replay(root, record, manifest, link_report, owner_manifest, *, env=None):
     from matching_build import toolchain
 
     contract = CONTRACTS[record['contract']]
+    started = time.monotonic()
     directory = root/contract.evidence_dir
     previous = set(directory.glob('*/result.json'))
     subprocess.run([sys.executable, contract.runner, '--production-link', str(link_report),
                     '--owner-manifest', str(owner_manifest)], cwd=root, env=env, check=True)
     evidence_path, = set(directory.glob('*/result.json')) - previous
-    evidence = json.loads(evidence_path.read_bytes())
+    data = evidence_path.read_bytes()
+    evidence = json.loads(data)
     target = json.loads((root/'decomp/target.json').read_bytes())['sha256'].lower()
     owner = record['owner']
     check_result(record, evidence, target, sha(root/owner), sha(link_report))
@@ -1889,8 +1925,9 @@ def replay(root, record, manifest, link_report, owner_manifest, *, env=None):
         raise ValueError('Replay did not use the fresh independent owner manifest')
     if body(manifest) != body(candidate):
         raise ValueError('Production instructions or relocations differ from the tested callback')
-    return dict(rva=record['rva'], result=evidence_path.relative_to(root).as_posix(),
-                sha256=sha(evidence_path), frontend='C', owner=owner,
+    stored = store_replay(root, evidence_path, data)
+    return dict(rva=record['rva'], **stored, frontend='C', owner=owner,
+                elapsed_ms=round((time.monotonic() - started) * 1000),
                 compiler_manifests={p.relative_to(root).as_posix(): sha(p) for p in (manifest, candidate)})
 
 
@@ -1920,10 +1957,8 @@ def verify_behavioral_proofs(receipt, accepted):
         if len(manifests) != 2 or any(sha(Path(receipt['proof'])/name) != digest
                                       for name, digest in manifests.items()):
             raise ValueError('Missing or changed C compiler manifests')
-        result = Path(receipt['proof'])/p['result']
-        if sha(result) != p['sha256']:
-            raise ValueError('Qualified replay evidence changed')
-        if json.loads(result.read_bytes())['production_link_sha256'] != sha(Path(receipt['production_link'])):
+        data = replay_bytes(Path(receipt['proof']), p)
+        if json.loads(data)['production_link_sha256'] != sha(Path(receipt['production_link'])):
             raise ValueError('Qualified production link evidence changed')
 
 

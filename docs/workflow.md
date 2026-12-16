@@ -36,8 +36,24 @@ python ../run-build-scratch.py -- uv run --frozen python tools/port_doctor.py
 python tools/port_evidence.py
 ```
 
+To accelerate full scans on Linux with a C++17 host compiler, run
+`python ../run-build-scratch.py -- python tools/workspace_storage.py --install-scanner`
+once from the port checkout. The installer compares allocated bytes with
+GNU `du` on scratch fixtures, including cross-root hard links, symlinks and a
+sparse file. The binary lives under the workspace's `runtime/workspace-usage/`,
+keyed by source digest. The launcher checks its hash before use. Without an
+installation for the current source, the launcher uses GNU `du`. A corrupt
+installation or incomplete scan blocks the build. Both implementations walk
+every root before, during and after builds. Neither caches totals between
+checks. The 60-second scan timeout and 295 GB stop threshold still apply.
+
 Set `IGNITION_ORIGINAL` to the absolute path of the authenticated executable
-for a linked worktree without its own installation. The compiler defaults to
+for a linked worktree without its own installation. Keep checkout paths
+short. The pinned Linux link host failed with LNK1104 at 257 bytes for a
+native caller object that linked successfully at 256 bytes. Allow room for
+the proof tree, run ID, contract, variant and object name. Use the shorter
+port checkout for the gate if necessary. Keep existing proofs in place.
+The compiler defaults to
 `../toolchain/msvc420`. Each compiler process logs directly to its own file.
 An invocation waits for the foreground compiler, checks its exit status and
 hashes its object. The ABI check also binds its compiler log. A normal commit
@@ -56,6 +72,12 @@ relocations. Results use ledger order regardless of completion order.
 Worker failures prevent publication. The gate waits for running workers
 and their Wine servers before releasing scratch.
 
+Parallel runs start contracts without timings first, then dispatch the
+longest previous replays first. Each new receipt records `elapsed_ms`.
+For older Linux receipts the gate can estimate time from the creation of
+the output directory to the last write of the result. Missing timing data
+falls back to ledger order. Timings never substitute for case evidence.
+
 Set `RACING_REPLAY_WORKERS` to an integer from 1 to 8 to tune concurrency.
 Use 1 to diagnose a failure with the launcher's single prefix. For example,
 run this standalone staged check only when an additional qualification is needed.
@@ -72,6 +94,8 @@ it uses the first parent if one exists. Locally, use a known base such as
 `origin/master` to check the working tree. The private hook compares the
 frozen index tree with HEAD. Both paths reject removed acceptances and changes
 to frozen import records. Public checks do not require the private executable.
+See the [tracked file budgets](migration.md) for the separate allowance for
+reviewed test fixtures. CI warns at 85% of either budget.
 
 ## Refreshing local records
 
@@ -97,6 +121,16 @@ linked worktrees. On hosts without mount namespaces, the gate copies products
 before publishing the receipt and resolves recorded paths against that stable
 directory. Hashed reports keep their original bytes.
 
+Each fresh runner writes `result.json`. Once the replay checks pass, the
+gate stores `result.json.gz` if smaller. It writes a new file exclusively,
+flushes it to disk, reads it back, verifies both hashes and compares the
+decompressed bytes with the original before retiring the temporary JSON.
+The receipt's `result` and `sha256` identify the stored file. Gzip entries
+also carry `encoding`, `original_bytes` and `original_sha256`. For either
+format use `port_evidence.replay_bytes(Path(receipt['proof']), proof)` to
+obtain the verified JSON bytes for an entry in `behavioral_proofs`. Keep
+review inputs and previously published proofs at their recorded paths.
+
 After all runners exit, the gate verifies the unpublished proof and records
 every relative path and file digest. Within that run only, duplicate native
 caller `.obj` and `.lib` inputs that match the same authenticated production
@@ -112,8 +146,11 @@ The gate compares the complete directory before and after sharing and rechecks
 the behavioral and production evidence. New receipts bind the complete path
 and content digest. Status and promotion verify it. Older receipts retain
 their existing checks. In the evidence report, `file_paths` counts all file
-names and `files` counts distinct file inodes. `allocated_bytes_saved` is the
-reduction in guard accounting for that run. Physical savings can differ.
+names and `files` counts distinct file inodes. Within one scan the gate can
+reuse a hard-linked file's digest while its inode, size and timestamps remain
+unchanged. `allocated_bytes_saved` measures hard-link savings alone.
+`original_json_bytes` and `gzip_bytes` compare logical sizes for compressed
+reports. Physical savings can differ.
 
 Never edit a retained file in place or change permissions on a shared copy.
 Hard links share edits. To inspect independent copies, expand into launcher

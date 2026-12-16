@@ -13,19 +13,32 @@ from port_evidence import artifact
 def snapshot(root):
     """Hash every path and file, including logs and unreferenced auxiliary inputs."""
     entries = {}
+    shared = {}
     if root.is_symlink():
         raise ValueError('Symlinked proof root')
 
     def visit(directory):
         for path in directory.iterdir():
             name = path.relative_to(root).as_posix()
-            mode = path.lstat().st_mode
+            info = path.lstat()
+            mode = info.st_mode
             if stat.S_ISDIR(mode):
                 entries[name] = None
                 visit(path)
             elif stat.S_ISREG(mode):
+                # Cache only known hard links for this traversal. The directory
+                # digest still covers each path. Never trust an earlier scan.
+                key = (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns)
+                if info.st_nlink > 1 and key in shared:
+                    entries[name] = shared[key]
+                    continue
                 with path.open('rb') as stream:
                     entries[name] = hashlib.file_digest(stream, 'sha256').hexdigest()
+                    after = os.fstat(stream.fileno())
+                if key != (after.st_dev, after.st_ino, after.st_size, after.st_mtime_ns, after.st_ctime_ns):
+                    raise ValueError('Proof changed while hashing: ' + name)
+                if info.st_nlink > 1:
+                    shared[key] = entries[name]
             else:
                 raise ValueError('Unexpected proof entry: ' + name)
 

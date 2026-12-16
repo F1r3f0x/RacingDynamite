@@ -1,8 +1,11 @@
 """Audit one private port receipt and measure identical files without modifying proof."""
 import argparse
 from collections import defaultdict
+import gzip
 import hashlib
+import io
 import json
+import os
 from pathlib import Path
 import subprocess
 
@@ -60,6 +63,61 @@ def artifact(receipt, name):
     return Path(receipt['proof'])/Path(name).relative_to(recorded)
 
 
+def replay_bytes(root, proof):
+    """Validate the stored bytes and, for compressed results, the original JSON too."""
+    name = Path(proof['result'])
+    if name.is_absolute() or '..' in name.parts:
+        raise ValueError('Replay result outside proof')
+    raw = (root/name).read_bytes()
+    if hashlib.sha256(raw).hexdigest() != proof['sha256']:
+        raise ValueError('Qualified replay evidence changed')
+    if name.suffix != '.gz' and 'encoding' not in proof:
+        return raw
+    if proof.get('encoding') != 'gzip' or name.name != 'result.json.gz':
+        raise ValueError('Unexpected replay encoding')
+    size = proof['original_bytes']
+    if type(size) is not int or size <= 0:
+        raise ValueError('Invalid replay length')
+    with gzip.GzipFile(fileobj=io.BytesIO(raw)) as stream:
+        data = stream.read(size + 1)
+    if len(data) != size or hashlib.sha256(data).hexdigest() != proof['original_sha256']:
+        raise ValueError('Original replay evidence changed')
+    return data
+
+
+def store_replay(root, result, data):
+    """Finalize a fresh, unpublished runner output after its checks have passed."""
+    if (result.name != 'result.json' or result.is_symlink() or result.stat().st_nlink != 1
+            or not result.resolve().is_relative_to(root.resolve())):
+        raise ValueError('Expected a fresh local replay result')
+    name = result.relative_to(root).as_posix()
+    original = hashlib.sha256(data).hexdigest()
+    if result.read_bytes() != data:
+        raise ValueError('Runner output changed during verification')
+    packed = gzip.compress(data, compresslevel=1, mtime=0)
+    if len(packed) >= len(data):
+        return dict(result=name, sha256=original)
+    output = result.with_suffix('.json.gz')
+    proof = dict(result=name + '.gz', sha256=hashlib.sha256(packed).hexdigest(),
+                 encoding='gzip', original_sha256=original, original_bytes=len(data))
+    # An interrupted write never replaces an existing file. Only retire the
+    # transient JSON after a separate read from disk and exact byte comparison.
+    with output.open('xb') as stream:
+        stream.write(packed)
+        stream.flush()
+        os.fsync(stream.fileno())
+    if replay_bytes(root, proof) != data or result.read_bytes() != data:
+        raise ValueError('Lossless replay verification failed')
+    if os.name == 'posix':
+        fd = os.open(output.parent, os.O_DIRECTORY | os.O_RDONLY)
+        try:
+            os.fsync(fd)
+        finally:
+            os.close(fd)
+    result.unlink()
+    return proof
+
+
 def verify_artifacts(receipt):
     from port_behavior import sha
     link = json.loads(Path(receipt['production_link']).read_bytes())
@@ -74,7 +132,7 @@ def verify_artifacts(receipt):
     for proof in receipt['behavioral_proofs']:
         manifests.update(proof['compiler_manifests'])
         result = Path(receipt['proof'])/proof['result']
-        native = json.loads(result.read_bytes())['native']
+        native = json.loads(replay_bytes(Path(receipt['proof']), proof))['native']
         for variant in ('candidate', 'negative'):
             image = result.parent/variant/'smoke.exe'
             if sha(image) != native[variant]['image_sha256']:
@@ -134,7 +192,10 @@ def audit(root):
     receipt = read_receipt(find_receipt(root, result['tree']))
     if receipt.get('port_policy') != 'behavior-v1':
         raise ValueError('A behavioral qualification is required')
+    packed = [p for p in receipt['behavioral_proofs'] if p.get('encoding') == 'gzip']
     return dict(tree=result['tree'], proof=receipt['proof'], replay_workers=receipt.get('replay_workers', 1),
+                compressed_reports=len(packed), original_json_bytes=sum(p['original_bytes'] for p in packed),
+                gzip_bytes=sum((Path(receipt['proof'])/p['result']).stat().st_size for p in packed),
                 proof_contents=receipt.get('proof_contents'),
                 **verify_artifacts(receipt),
                 **storage(Path(receipt['proof'])))

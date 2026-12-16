@@ -3,6 +3,7 @@ import io
 import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -14,6 +15,46 @@ import workspace_storage as storage
 
 
 class WorkspaceStorageTests(unittest.TestCase):
+    @unittest.skipUnless(sys.platform == 'linux' and shutil.which('c++'), 'Linux host compiler')
+    def test_full_scanner_matches_du_and_rejects_corruption(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, RACING_BUILD_SCRATCH=tmp):
+            root = Path(tmp)/'project'
+            scratch = Path(tmp)/'scratch'
+            retained = Path(tmp)/'retained data'
+            for folder in (root, scratch, retained):
+                folder.mkdir()
+            (root/storage.RETAINED_ROOTS_FILE).write_text(json.dumps({'roots': [str(retained)]}))
+            self.assertEqual(storage.scanner_command(root)[0], 'du')
+            scanner, = storage.install_scanner(root)
+            self.assertEqual(storage.install_scanner(root), [scanner])
+            for i in range(60):
+                folder = root/str(i)/'nested'
+                folder.mkdir(parents=True)
+                name = folder/'data'
+                name.write_bytes(os.urandom(8193))
+                os.link(name, scratch/str(i))
+                os.link(name, retained/str(i))
+                (folder/'link').symlink_to(root)
+            (retained/'broken').symlink_to(retained/'missing')
+            (scratch/'unshared').write_bytes(b'x' * 65536)
+            paths = [root, scratch, retained]
+            for _ in range(3):
+                expected = subprocess.check_output(['du','-s','-B1','--',*paths])
+                self.assertEqual(subprocess.check_output([scanner,*paths]), expected)
+                self.assertEqual(storage.measure(root, scratch)['allocated_bytes'],
+                                 sum(int(line.split(b'\t')[0]) for line in expected.splitlines()))
+                (scratch/'unshared').write_bytes(os.urandom(200000))
+            with self.assertRaises(subprocess.CalledProcessError):
+                subprocess.run([scanner,root,root/'missing'], capture_output=True, check=True)
+            Path(scanner).write_bytes(b'changed')
+            with self.assertRaisesRegex(ValueError, 'digest mismatch'):
+                storage.measure(root, scratch)
+
+    def test_timeout_does_not_admit_a_partial_measurement(self):
+        with patch.object(subprocess, 'run', side_effect=subprocess.TimeoutExpired('du', 60)):
+            with self.assertRaises(subprocess.TimeoutExpired):
+                storage.check_storage(Path('/project'))
+
     def test_admission_boundary_reserves_five_decimal_gigabytes(self):
         limit = storage.LIMIT_BYTES - storage.HEADROOM_BYTES
         self.assertEqual(limit, 295_000_000_000)

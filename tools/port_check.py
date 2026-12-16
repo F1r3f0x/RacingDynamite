@@ -7,12 +7,14 @@ from pathlib import Path
 import sqlite3
 from contextlib import closing
 import subprocess
+import sys
 from port_records import ROOT, populate, read_rows, validate
 from port_handoff import recover
 from port_behavior import records
 
 MAX_FILE = 2_000_000
 MAX_TOTAL = 25_000_000
+MAX_FIXTURES = 20_000_000
 BASELINE = {'relocation_match': 733, 'different': 70}
 ROOT_FILES = {'.gitattributes','.gitignore','.python-version','AGENTS.md','AUTHORS','README.md',
               'CHANGELOG.md','LICENSE','pyproject.toml','uv.lock'}
@@ -53,8 +55,9 @@ def ci_base(before, root=ROOT):
     return before
 
 
-def check_files(root, names):
+def check_files(root, names, *, fixtures=None):
     total = 0
+    tests = {}
     for name in names:
         path = Path(name)
         if (path.is_absolute() or '..' in path.parts or name in GENERATED or
@@ -69,14 +72,26 @@ def check_files(root, names):
         if b'\0' in raw or raw.startswith((b'MZ',b'\x7fELF',b'PK\x03\x04',b'SQLite format')):
             raise ValueError('Binary payload: ' + name)
         total += len(raw)
-    if total > MAX_TOTAL:
-        raise ValueError(f'Review import size budget: {total} bytes')
+        if name.startswith('tests/'):
+            tests[name] = len(raw)
+    # Validate tracked paths and payloads before parsing contracts. Only
+    # hash-validated test fixtures get a separate budget in the real gate.
+    if fixtures is None:
+        fixtures = {name for record in records(root).values() for name in record['fixtures']}
+    fixture_bytes = sum(size for name, size in tests.items() if name in fixtures)
+    for label, size, limit in [('project', total - fixture_bytes, MAX_TOTAL),
+                               ('reviewed tests', fixture_bytes, MAX_FIXTURES)]:
+        if size > limit:
+            raise ValueError(f'Review {label} size budget: {size} bytes exceeds {limit}')
+        if size * 100 >= limit * 85:
+            print(f'::warning::{label} uses {size:,} of {limit:,} bytes', file=sys.stderr)
+    if total * 100 >= MAX_TOTAL * 85:
+        print(f'Tracked bytes: {total - fixture_bytes:,} project, {fixture_bytes:,} reviewed tests.')
     return total
 
 
 def check(root, names):
     total = check_files(root, names)
-    records(root)
     with closing(sqlite3.connect(':memory:')) as conn, conn:
         populate(root, conn)
         validate(root, conn)

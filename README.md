@@ -52,9 +52,12 @@ and `python tools/port_evidence.py` integrity and storage report.
 The workspace launcher's optional `.racing-retained-storage.json` also counts
 retained project evidence outside the workspace. See the
 [storage setup](docs/workflow.md#before-a-private-build) before building with
-such evidence.
+such evidence and for instructions to install the optional parallel Linux
+storage scanner.
 
-The staged gate replays all contracts with up to four isolated Wine workers.
+The staged gate defaults to four isolated Wine workers. Parallel runs start
+new and slow contracts early and still replay every contract. The gate
+verifies a lossless gzip round trip before retaining compressed replay JSON.
 Use `RACING_REPLAY_WORKERS=1` for a serial run. New proofs share read-only
 copies of identical native linker inputs within one run. Keep each proof
 intact and use scratch copies for experiments. See the [workflow](docs/workflow.md)
