@@ -1,0 +1,53 @@
+{
+  "rva": 65504,
+  "symbol": "Menu_LoadModelChunks",
+  "owner": "decomp/src/menu.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "menu-model-load-v1",
+  "scope": "Complete C model loader: pool-name/ID publication and early failure,live16-word sprite prefix with seventeenth-word lookahead and retained tail,li00/li01/li02/li03/lixx dispatch,unknown-tag return,modular traversal,live capacities/pool and four raw allocations,ignored child failure,partial state and real descriptor parser including its pre-li01 allocation-return word.203 original/C cases (197 returns,4 first faults,2 semantic bounded cycles),45 final mutation detections.144 native original/C scenarios:120 whole-scene cases plus24 DF1 full-pool early returns,each original/repeated-original/C;native mutation exits181 at case1 phase2 field45.",
+  "assumptions": [
+    "The existing complete menu.c owner uses the measured pinned VC4.2 /TC /O2 /Gy /Z7 /G5 invocation. Only Menu_LoadModelChunks function body/declaration changes. Obsolete assembly-frame offsets/types are removed; canonical sprite/pointer view size checks remain. Ownership,header signature,shared storage,build inputs and all sibling function bodies remain intact. The measured401-byte C body need not reproduce397 original instruction bytes.",
+    "Authenticated Windows target hash and complete397-byte loader,760-byte actual scene caller and five original parser/size helper bodies are checked before execution. The original14-byte Script Player name and canonical32-bit cells/array are preserved. Native reference has26 independently recovered operands,uses actual linked production globals/helpers/name,and patches only the real caller target operand.",
+    "The model runs original twice on identical mapped inputs and compares return/first-fault/bounded state plus ordered reads,writes and calls. Real original model helpers execute; CreatePool/Mem_Alloc are controlled services with deterministic caller-saved register poisoning. All tests use readable disjoint argument homes; scripted global/header effects test live reads without claiming native concurrency.",
+    "Original controls independently verify pool failure before input dereferences,sprite prefix/tail and seventeenth-word fault,all tag/child order,ignored li02/li03 allocation failure,partial workspace publication,signed quarter/no reset,live pool/capacity changes,backward traversal and post-child header reload. Cycles stop after eight observed helper calls,not equal instruction counts; production has no added loop guard.",
+    "Before li01,the actual descriptor parser reads the preceding Mem_Alloc return site from its stack. Only parser stores of the observed final-allocation return are normalized after verifying their E8 destination is Mem_Alloc. Native checks independently require both fields equal that legitimate return site. No fixed code address or initialized substitute is introduced.",
+    "Native original/repeated-original/C execute the complete current Menu_InitSceneResources with actual generated files,CRT heap,pool,texture/shade/model,mipmap and dynamic-object dependencies. Five profiles across24 masked precision/rounding/stack states cover empty root,leading-li00 plus all model tags,actual pool exhaustion,retained capacities and skipped pool slot. All defined camera/object/record values,allocation sizes/order,pointer relationships,stack guards and ABI are checked. Scene FP status/control/tag/top and seeded tail are compared; address metadata and uninitialized bytes are excluded.",
+    "The native scene caller passes texture pages as argument2 lookup and shade pages as argument3 sprite input. Two shade entries precede NULL;fourteen sprite words remain seeded. The synthetic li03 B-index7 deliberately reads a retained word. This does not establish that ordinary assets use that index. Another24 direct native full-pool controls with null arguments preserve DF1,EAX=-1,cdecl registers/stack,model state and FP control/top/tag/seeded tail.",
+    "The function-scoped descriptor-size mutation12-to16 changes45 model final states and fails actual native allocation record field45 in C case1 after two original phases. Current source and fixtures are reachable under the formal-trial-v3 ref. Earlier private preparations/failures and narrower successes remain retained; no timeout,validator or behavior requirement was weakened.",
+    "Separate a698688 original/qualified Championship controls completed three laps,results and stable menu return normally. Raw images and nonzero unlistened PCM were reviewed separately. Both instrumented returned menus sampled logical selection0 with clear key arrays; the earlier image-only highlight interpretation is not evidence of a different logical selection. That game pair predates this menu-loader conversion. Fresh actual-index build/link and all accepted contracts must pass before promotion."
+  ],
+  "exclusions": [
+    "Loader acceptance only. Native phases share current production dependencies and are not complete original-program comparisons or new acceptance of the scene/mipmap/other dependencies. Huge allocations,arbitrary malformed native streams,child native heap failure,all assets and arbitrary later use of retained sprite words are outside fixtures.",
+    "DF1 native coverage is full-pool early return. Apart from the verified pre-sequence return word,private stack/code/argument-home aliases,child corruption of argument homes,unmasked traps,concurrent/MMIO semantics and fault PC/register context are excluded. First faults and eight-helper-call cycles do not establish recovery or termination.",
+    "Heap/code addresses,uninitialized/freed bytes and x87 instruction/data address metadata are normalized/excluded. No pixel,timing,physics,audio,multiplayer,Championship progression,exhaustive track/asset or later-commit fidelity is claimed. The a698688 game smoke predates this conversion."
+  ],
+  "fixtures": {
+    "tests/menu_model_load/run.py": "db033f33b63a34773fcfbf87393bc510d8506cb8f7b60da75da7a1b4fc0097c1",
+    "tests/menu_model_load/oracle.py": "f6d3fadb07fe389cd7f0ba47cf1eefe35396c387be190f0f548c78047c407116",
+    "tests/menu_model_load/original_controls.py": "e7d0acaeec0e6dee280ad72a0b66fb5e0f85d3e877731cbabb6876768e12b18a",
+    "tests/menu_model_load/native_controls.py": "366e8174c394ff085c0cf828b7f00e036c9fcda20bbdc82cbab9a263a8a5e58c",
+    "tests/menu_model_load/caller.c": "0733c577e98631aaaa3f62c701519f676c43d2d8674fd5166bcca9f44cb7a674",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82",
+    "tools/matching_core.py": "56bd7503aa01043143cef4193d8fdb48a2b4a35598776716fec28171c6c1d42c",
+    "tools/vendor_runtime.py": "746ce6e23d58a049150d14a811f75c2ea5fd51916817ee276c593271e7aca17b"
+  },
+  "review": {
+    "commit": "8d3ba1a8e1441c1a1bfd44049a0386bb5756f081",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-menu-model-load/formal-trial-v3",
+    "result": "build/model-load/0bd56d90005c4a9f9658fe9b13570177/result.json",
+    "result_sha256": "2c23e2e6b98740c5e22b57987e51f4d4261cfcf1bc6f9cd7793acf689767a92d",
+    "owner_sha256": "91f8b103a4c5648fae360b1231590ae332c13f8a3c1bfe06e1f88603a7e37c08",
+    "link_report_sha256": "a858f5af7b3b02db9ee0182d388efb0c0922da0c74c2534004e8aa413c48f81e",
+    "cases_sha256": "ca3af5b5da2914aaf2600c157fe9e43a1d602ba1a4e8ebecc74028fd2875ea4c",
+    "cases": 203,
+    "mutation_detections": 45,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 181
+    }
+  }
+}

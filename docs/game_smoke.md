@@ -644,10 +644,12 @@ timing and driving differed. No extra return assistance was used.
 [Retained pair](../build/race-settings-next/championship-pair-v1.json) and
 [review and input-variation investigation](../build/race-settings-next/championship-review-v1.json).
 
-Both race Quit selections were visible. The stable original main menu selected
-Single Player, while the qualified menu selected Quit. Driver code and raw
-controls/capture/state traces were reviewed; they do not record the complete
-postfinish key-state and menu-selection timeline. The cause remains open, with
+Both race Quit selections were visible. The stable original main menu appeared
+to highlight Single Player, while the qualified capture appeared to highlight
+Quit. This was an image interpretation; logical selection was not recorded.
+Driver code and raw controls/capture/state traces were reviewed; they do not
+record the complete postfinish key-state and menu-selection timeline. The later
+chunk integration repeat below sampled equal logical selections. The cause remains open, with
 no regression or fix attributed from these unequal-input controls. Revisit with
 a controlled original/qualified menu-return repeat recording those values and
 all keydown/up events alongside captures and state transitions.
@@ -662,4 +664,47 @@ This covers one ordinary integration path after attached sprite and settings
 persistence. It does not establish full network/teardown behavior, Championship
 progression, multiplayer, exhaustive tracks/assets, instrumented target call
 counts or pixel/timing/physics/audio fidelity. Live progress comes from
+`python tools/port_status.py`.
+
+
+## Reviewed chunk resource integration
+
+At `a698688`, serial authenticated-original and qualified controls each completed
+one CooP solo Championship on track 0: three laps, sixth-place PL1 results, one
+point, quit and stable main-menu return. Game, observer, driver, launcher and
+foreground supervisor exited zero without signals or extra return assistance.
+All 13 original and 14 qualified menu, loading-transition, midrace, finish,
+results and return captures were inspected directly at their raw 320×200 size.
+Original results were 3:58:78; qualified results were 3:45:67. Both recorded
+nonzero PCM without listening or an audio-fidelity verdict.
+[Retained pair](../build/chunk-parser-next/championship-pair-v1.json) and
+[direct review and limits](../build/chunk-parser-next/championship-review-v1.json).
+
+The original used four initial Returns and qualified five under the same
+adaptive policy. The qualified captures include a main-menu page between title
+and Championship; the original advances directly to Championship. Actual input
+timing and driving differed. All 260 original/246 qualified grid-through-menu
+mode samples remained 320×200. All 256/243 racing Wine samples were foreground,
+noniconic, with 320×200 outer/client rectangles. These observations do not
+establish host activation or DirectDraw surface state.
+
+A read-only observer additionally sampled menu selection/page fields and the
+actual held, press-event, edge and latch keyboard arrays, with host command
+begin/end bounds and capture times. Both returned menus sampled logical
+selection 0 and page saved-selection 0; all sampled postfinish menu-active key
+arrays were clear. The apparent outline/highlight variation in captures does
+not establish a different logical selection. This repeat does not recover
+state from the earlier uninstrumented images.
+[Sampled timeline and command/capture correlation](../build/chunk-parser-next/menu-input-review-v1.json).
+
+Samples were non-atomic, nominally 40 ms apart, with maximum elapsed gaps of
+256/230 ms. Command bounds are not exact OS-event timestamps. The appearance
+cause remains open; revisit with per-frame widget selected-slot/handle/surface
+observations correlated with logical state and exact input delivery. Earlier
+interruption/display/input causes are not declared fixed.
+
+This covers one ordinary integration path after the chunk loader/parser ports.
+It does not establish full malformed-input/asset coverage, Championship
+progression, multiplayer, exhaustive tracks, instrumented target call counts,
+pixel/timing/physics/audio fidelity or later commits. Live progress comes from
 `python tools/port_status.py`.

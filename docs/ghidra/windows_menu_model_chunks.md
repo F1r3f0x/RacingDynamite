@@ -95,7 +95,7 @@ Historical behavioral observations below are not current byte-match receipts.
 
 ---
 
-## Differential Validation
+## Historical Differential Validation
 
 Verified in `tools/verify_menu.py` against `IGN_WIN.EXE` in Unicorn emulation across 62 menu routines:
 - `Menu_ParseModelChunkLi02`: 25 differential trials (empty/sub-16 sizes, `Mem_Calloc` failure, index clamping `< 0` and `> 30`, multi-record unsigned 16-bit zero extension).
@@ -112,3 +112,19 @@ behavior already used6. Both scalar helpers cache their maximum before reading
 the chunk count. Historical behavioral receipts above do not certify matches;
 see [the complete-unit capacity evidence](windows_menu_model_capacity_matching.md)
 for fresh strict comparisons, preservation and scoped execution checks.
+
+## Current C behavior review
+
+The complete `Menu_LoadModelChunks` body is now recovered as ordinary C. The
+historical register/size comparisons above are not its acceptance criterion.
+Its raw allocator is `Mem_Alloc`; old `Mem_Calloc` labels in the historical
+trial list do not describe the production call.
+[Behavior, evidence and limits](../ports/menu-model-loader.md).
+
+The real scene caller passes texture pages as argument two (lookup) and shade
+pages as argument three (sprite input). Only the nonzero source prefix is
+copied, leaving the remaining sixteen-word destination entries unchanged.
+Native fixtures demonstrate a two-shade prefix and a `li03` lookup into the
+retained tail. They preserve the pre-`li01` stack-word bug, unchecked traversal,
+ignored child failure and partial raw allocations. These bounded synthetic
+inputs do not establish arbitrary original-asset behavior.

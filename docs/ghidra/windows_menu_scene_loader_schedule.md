@@ -126,3 +126,12 @@ remains801/760 bytes and different;Li02/Li03 pointer backing and shade/tab adjac
 remain unfinished. These function matches and relative layouts do not establish
 original absolute placement,complete metadata,two clean identical images,whole-game
 native acceptance or exact executable equality.
+
+## Current model-loader C review
+
+The model-loader assembly exception above is superseded by a complete C body
+with reviewed original/C, mutation and native scene-caller controls. The
+401-byte compiled body preserves the raw allocation schedule and real
+descriptor parser's preceding-allocation return-site fields. The original
+397-byte sequence is a control, not a required compiler output.
+[Current behavior and coverage limits](../ports/menu-model-loader.md).

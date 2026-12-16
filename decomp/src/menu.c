@@ -4024,211 +4024,100 @@ int32_t Menu_ParseModelChunkLi03(const void *chunk, const uint32_t *table_a, con
     return 0;
 }
 
-/* Existing typed views and the four-save cdecl frame consumed below. */
-typedef struct MenuModelLoaderCallFrame {
-    uint32_t saved_ebp, saved_edi, saved_esi, saved_ebx;
-    const void *return_address;
-    const void *stream;
-    const uint32_t *lookup;
-    const uint32_t *sprites;
-} MenuModelLoaderCallFrame;
-enum {
-    MENU_MODEL_STREAM = offsetof(MenuModelLoaderCallFrame, stream),
-    MENU_MODEL_LOOKUP = offsetof(MenuModelLoaderCallFrame, lookup),
-    MENU_MODEL_SPRITES = offsetof(MenuModelLoaderCallFrame, sprites),
-    MENU_MODEL_SPRITE_BYTES = sizeof(g_menuModelSprites)
-};
-typedef char Menu_ModelCallFrame32[(sizeof(MenuModelLoaderCallFrame) == 32) ? 1 : -1];
-typedef char Menu_ModelStream20[(MENU_MODEL_STREAM == 20) ? 1 : -1];
-typedef char Menu_ModelLookup24[(MENU_MODEL_LOOKUP == 24) ? 1 : -1];
-typedef char Menu_ModelSprites28[(MENU_MODEL_SPRITES == 28) ? 1 : -1];
-typedef char Menu_ModelSpriteView64[(MENU_MODEL_SPRITE_BYTES == 64) ? 1 : -1];
+/* Existing canonical model-state views. */
+typedef char Menu_ModelSpriteView64[(sizeof(g_menuModelSprites) == 64) ? 1 : -1];
 typedef char Menu_ModelPointerViews16[((sizeof(g_menuModelChunkTable) + sizeof(g_menuModelBuffer4c4c5c) + sizeof(g_menuModelBuffer4c4cac) + sizeof(g_menuModelBuffer4c4c60)) == 16) ? 1 : -1];
 
-/*
- * @original Menu_LoadModelChunks (IGN_WIN.EXE @ 0x0040FFE0, menu.c)
- * @fidelity EXACT
- */
-__declspec(naked)
-int32_t Menu_LoadModelChunks(const void *chunk_stream, const uint32_t *lookup_table, const uint32_t *sprite_list)
+/* @original Menu_LoadModelChunks (IGN_WIN.EXE @ 0x0040FFE0, menu.c) */
+int32_t Menu_LoadModelChunks(const void *chunk_stream,
+    const uint32_t *lookup_table, const uint32_t *sprite_list)
 {
-    /* Complete original register/read schedule. The C expression retains the
-     * ordinary pooled name and actual Mem_CreatePool call; no runtime helper.
-     * See windows_menu_scene_loader_schedule.md for complete-owner C trials.
-     */
-    __asm {
-        push ebx
-        push esi
-        push edi
-        xor esi, esi
-        push ebp
+    const volatile uint32_t *sprite = sprite_list;
+    const volatile uint32_t *header;
+    uint32_t count = 0, index, size;
+    int32_t pool;
+    void *buffer;
+
+    pool = Mem_CreatePool("Script Player");
+    g_menuMemoryPool = pool;
+    if (pool == -1)
+        return -1;
+
+    /* The original tests the next input before the sixteen-word capacity.
+     * It leaves all destination entries following a terminator untouched. */
+    if (*sprite != 0) {
+        index = 0;
+        do {
+            if (index >= 16)
+                break;
+            g_menuModelSprites[index] = *sprite;
+            ++sprite;
+            ++index;
+        } while (*sprite != 0);
     }
-    Mem_CreatePool("Script Player");
-    __asm {
-        mov dword ptr [g_menuMemoryPool], eax
-        cmp eax, -1
-        jne model_copy_sprites
-        mov eax, -1
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        ret
-model_copy_sprites:
-        mov ecx, dword ptr [esp+MENU_MODEL_SPRITES]
-        cmp dword ptr [ecx], 0
-        je model_stream
-        mov eax, offset g_menuModelSprites
-model_sprite:
-        cmp eax, offset g_menuModelSprites+MENU_MODEL_SPRITE_BYTES
-        jae model_stream
-        mov edx, dword ptr [ecx]
-        add ecx, 4
-        mov dword ptr [eax], edx
-        add eax, 4
-        cmp dword ptr [ecx], 0
-        jne model_sprite
-model_stream:
-        mov edi, dword ptr [esp+MENU_MODEL_STREAM]
-        mov ebx, edi
-        mov eax, dword ptr [edi]
-        cmp eax, 0x7878696c
-        je model_allocate
-        mov ebp, dword ptr [esp+MENU_MODEL_LOOKUP]
-model_tag:
-        mov eax, dword ptr [ebx]
-        cmp eax, 0x3130696c
-        jg model_upper_tag
-        je model_li01
-        cmp eax, 0x3030696c
-        je model_li00
-        mov eax, -1
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        ret
-model_upper_tag:
-        cmp eax, 0x3230696c
-        je model_li02
-        cmp eax, 0x3330696c
-        je model_li03
-        mov eax, -1
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        ret
-model_li00:
-        inc esi
-        push ebx
-        call Menu_UpdateModelBufferSizeA
-        add esp, 4
-        jmp model_advance
-model_li01:
-        push ebx
-        call Menu_UpdateModelBufferSizeB
-        add esp, 4
-        jmp model_advance
-model_li02:
-        push ebp
-        push ebx
-        call Menu_ParseModelChunkLi02
-        add esp, 8
-        jmp model_advance
-model_li03:
-        push offset g_menuModelSprites
-        push ebp
-        push ebx
-        call Menu_ParseModelChunkLi03
-        add esp, 12
-model_advance:
-        mov eax, dword ptr [ebx+4]
-        add eax, 8
-        add ebx, eax
-        cmp dword ptr [ebx], 0x7878696c
-        jne model_tag
-model_allocate:
-        mov eax, dword ptr [g_menuModelBufferSizeA]
-        cdq
-        and edx, 3
-        add eax, edx
-        sar eax, 2
-        push eax
-        mov eax, dword ptr [g_menuMemoryPool]
-        push eax
-        call Mem_Alloc
-        add esp, 8
-        mov dword ptr [g_menuModelBuffer4c4c5c], eax
-        test eax, eax
-        jne model_allocate_packets
-        mov eax, -1
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        ret
-model_allocate_packets:
-        mov eax, dword ptr [g_menuModelBufferSizeA]
-        mov ecx, dword ptr [g_menuMemoryPool]
-        push eax
-        push ecx
-        call Mem_Alloc
-        add esp, 8
-        mov dword ptr [g_menuModelBuffer4c4cac], eax
-        test eax, eax
-        jne model_allocate_points
-        mov eax, -1
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        ret
-model_allocate_points:
-        mov eax, dword ptr [g_menuModelBufferSizeB]
-        mov ecx, dword ptr [g_menuMemoryPool]
-        push eax
-        push ecx
-        call Mem_Alloc
-        add esp, 8
-        mov dword ptr [g_menuModelBuffer4c4c60], eax
-        test eax, eax
-        jne model_allocate_chunks
-        mov eax, -1
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        ret
-model_allocate_chunks:
-        lea eax, [esi+esi*2]
-        mov ecx, dword ptr [g_menuMemoryPool]
-        shl eax, 2
-        push eax
-        push ecx
-        call Mem_Alloc
-        add esp, 8
-        mov dword ptr [g_menuModelChunkTable], eax
-        test eax, eax
-        jne model_parse
-        mov eax, -1
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        ret
-model_parse:
-        push edi
-        call Menu_ParseModelChunks
-        add esp, 4
-        mov eax, esi
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        ret
+
+    header = (const volatile uint32_t *)chunk_stream;
+    if (header[0] != 0x7878696cu) { /* lixx */
+        do {
+            switch (header[0]) {
+            case 0x3030696cu: /* li00 */
+                ++count;
+                Menu_UpdateModelBufferSizeA((const void *)header);
+                break;
+            case 0x3130696cu: /* li01 */
+                Menu_UpdateModelBufferSizeB((const void *)header);
+                break;
+            case 0x3230696cu: /* li02 */
+                Menu_ParseModelChunkLi02((const void *)header, lookup_table);
+                break;
+            case 0x3330696cu: /* li03 */
+                Menu_ParseModelChunkLi03((const void *)header, lookup_table,
+                    (const uint32_t *)g_menuModelSprites);
+                break;
+            default:
+                return -1;
+            }
+            /* Child return values are ignored; the header is read again. */
+            header = (const volatile uint32_t *)((uintptr_t)header +
+                header[1] + 8u);
+        } while (header[0] != 0x7878696cu);
     }
+
+    /* These capacities and the active pool are live at every allocation.
+     * Keep partial allocations and publications on all failure paths. */
+    size = (uint32_t)((int32_t)g_menuModelBufferSizeA / 4);
+    pool = g_menuMemoryPool;
+    buffer = Mem_Alloc(pool, size);
+    g_menuModelBuffer4c4c5c = buffer;
+    if (!buffer)
+        return -1;
+
+    size = g_menuModelBufferSizeA;
+    pool = g_menuMemoryPool;
+    buffer = Mem_Alloc(pool, size);
+    g_menuModelBuffer4c4cac = buffer;
+    if (!buffer)
+        return -1;
+
+    size = g_menuModelBufferSizeB;
+    pool = g_menuMemoryPool;
+    buffer = Mem_Alloc(pool, size);
+    g_menuModelBuffer4c4c60 = buffer;
+    if (!buffer)
+        return -1;
+
+    pool = g_menuMemoryPool;
+    buffer = Mem_Alloc(pool, count * 12u);
+    g_menuModelChunkTable = buffer;
+    if (!buffer)
+        return -1;
+
+    /* Before li01, the real parser borrows the preceding Mem_Alloc return
+     * site from the stack. Native controls guard that original behavior. */
+    Menu_ParseModelChunks(chunk_stream);
+    return (int32_t)count;
 }
+
 
 
 extern const volatile uint8_t * volatile g_menuCdpDispatchTable[256];

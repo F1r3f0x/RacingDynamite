@@ -31,6 +31,13 @@ class Contract:
 
 # A review selects a known contract. Only the registry supplies executable paths.
 CONTRACTS = {
+    'menu-model-load-v1': Contract(
+        0xFFE0, '_Menu_LoadModelChunks', 'tests/menu_model_load/run.py',
+        ('tests/menu_model_load/oracle.py', 'tests/menu_model_load/original_controls.py',
+         'tests/menu_model_load/native_controls.py', 'tests/menu_model_load/caller.c',
+         'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py',
+         'tools/matching_core.py', 'tools/vendor_runtime.py'),
+        Path('build/model-load'), 181),
     'chunk-parser-v1': Contract(
         0x68300, '_sub_00468300', 'tests/chunk_parser/run.py',
         ('tests/chunk_parser/oracle.py', 'tests/chunk_parser/original_controls.py',
