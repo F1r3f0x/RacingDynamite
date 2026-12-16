@@ -14702,100 +14702,83 @@ void *Menu_InitConfiguration(void)
     return &g_menuConfigurationData.first.pages[24];
 }
 
-/* @original Menu_DrawTrackRecords (IGN_WIN.EXE @ 0x0040C1E0, original source unknown)
- * @fidelity EXACT
+/* @original Menu_DrawTrackRecords (IGN_WIN.EXE @ 0x0040C1E0)
+ * Behavioral review: tracking/behavior/0xc1e0.json
+ * Capture live rendering state and preserve high/low time-word reads.
  */
 void Menu_DrawTrackRecords(void)
-{
+{{
     const char *ranks[5];
-    const char *name;
-    const char **rank;
-    uint8_t *buffer;
-    const uint8_t *lookup;
-    int32_t resolution, width, height, mode, row, y, cell, offset;
-    int32_t font, alignment_font, track;
+    const char * volatile name;
+    uint8_t * volatile buffer;
+    const uint8_t * volatile lookup;
+    volatile int32_t resolution, width, height, mode, font, alignment_font, track;
+    volatile MenuRecordTime time;
+    uint32_t kind, address;
+    int32_t row, y, cell, offset;
+
     ranks[0] = (const char *)g_menuKeyDigitText + 32;
     ranks[1] = (const char *)g_menuKeyDigitText + 28;
     ranks[2] = (const char *)g_menuKeyDigitText + 24;
     ranks[3] = (const char *)g_menuKeyDigitText + 20;
     ranks[4] = (const char *)g_menuKeyDigitText + 16;
     resolution = *(volatile int32_t *)&g_menuResolutionMode;
-    width = ((volatile ScreenResolution *)g_screenResolutions)[resolution].width;
-    height = ((volatile ScreenResolution *)g_screenResolutions)[resolution].height;
+    address = (uint32_t)(uintptr_t)g_screenResolutions + (uint32_t)resolution * 8u;
+    width = *(const volatile int32_t *)(uintptr_t)address;
+    height = *(const volatile int32_t *)(uintptr_t)(address + 4u);
     buffer = g_menuUnknown4be8b8;
     Gfx_ConfigureDispatch(buffer, width, width, height, 8);
     lookup = g_pGameColorLookup;
     mode = g_field4bfb03;
-    g_spriteRenderLookup = lookup;
-    if (mode == 0) {
-        Menu_ClearBackgroundNodes();
-        for (y = 77; y < 172; y += 19) {
-            offset = y % 19 - 12;
-            cell = y / 19;
-            Menu_AddBackgroundNode(39, cell, 15, offset, 1);
-            Menu_AddBackgroundNode(81, cell, 45, offset, 1);
-            Menu_AddBackgroundNode(153, cell, 102, offset, 1);
-        }
-        resolution = *(volatile int32_t *)&g_menuResolutionMode;
-        buffer = g_menuUnknown4be8b8;
-        width = ((volatile ScreenResolution *)g_screenResolutions)[resolution].width;
-        Menu_DrawBackground(buffer, width);
-        rank = ranks;
-        for (row = 0, y = 77; y < 172; row++, y += 19) {
-            name = *rank++;
-            alignment_font = g_SystemFonts[2];
-            font = g_SystemFonts[2];
-            g_fonts[alignment_font].alignment = 1;
-            Font_DrawText(name, font, 59, y);
-            font = g_SystemFonts[2];
-            track = g_field4bfaff;
-            name = (const char *)g_menuPersistentSettings.track_records[track][0].names[row];
-            Font_DrawText(name, font, 116, y);
-            Font_DrawText(Menu_FormatLapTime(
-                g_menuPersistentSettings.track_records[g_field4bfaff][0].times[row].seconds),
-                g_SystemFonts[2], 217, y);
-            alignment_font = g_SystemFonts[2];
-            g_fonts[alignment_font].alignment = 0;
-        }
-    } else {
-        Menu_ClearBackgroundNodes();
-        for (y = 77; y < 172; y += 19) {
-            offset = y % 19 - 12;
-            cell = y / 19;
-            Menu_AddBackgroundNode(39, cell, 15, offset, 1);
-            Menu_AddBackgroundNode(81, cell, 45, offset, 1);
-            Menu_AddBackgroundNode(153, cell, 102, offset, 1);
-        }
-        resolution = *(volatile int32_t *)&g_menuResolutionMode;
-        buffer = g_menuUnknown4be8b8;
-        width = ((volatile ScreenResolution *)g_screenResolutions)[resolution].width;
-        Menu_DrawBackground(buffer, width);
-        rank = ranks;
-        for (row = 0, y = 77; y < 172; row++, y += 19) {
-            name = *rank++;
-            alignment_font = g_SystemFonts[2];
-            font = g_SystemFonts[2];
-            g_fonts[alignment_font].alignment = 1;
-            Font_DrawText(name, font, 59, y);
-            font = g_SystemFonts[2];
-            track = g_field4bfaff;
-            name = (const char *)g_menuPersistentSettings.track_records[track][1].names[row];
-            Font_DrawText(name, font, 116, y);
-            Font_DrawText(Menu_FormatLapTime(
-                g_menuPersistentSettings.track_records[g_field4bfaff][1].times[row].seconds),
-                g_SystemFonts[2], 217, y);
-            alignment_font = g_SystemFonts[2];
-            g_fonts[alignment_font].alignment = 0;
-        }
+    *(const uint8_t * volatile *)&g_spriteRenderLookup = lookup;
+    kind = mode != 0;
+    Menu_ClearBackgroundNodes();
+    for (y = 77; y < 172; y += 19) {
+        offset = y % 19 - 12;
+        cell = y / 19;
+        Menu_AddBackgroundNode(39, cell, 15, offset, 1);
+        Menu_AddBackgroundNode(81, cell, 45, offset, 1);
+        Menu_AddBackgroundNode(153, cell, 102, offset, 1);
+    }
+    resolution = *(volatile int32_t *)&g_menuResolutionMode;
+    buffer = g_menuUnknown4be8b8;
+    address = (uint32_t)(uintptr_t)g_screenResolutions + (uint32_t)resolution * 8u;
+    width = *(const volatile int32_t *)(uintptr_t)address;
+    Menu_DrawBackground(buffer, width);
+    for (row = 0, y = 77; row < 5; ++row, y += 19) {
+        name = ranks[row];
+        alignment_font = g_SystemFonts[2];
+        font = g_SystemFonts[2];
+        ((volatile FontSlot *)g_fonts)[alignment_font].alignment = 1;
+        Font_DrawText(name, font, 59, y);
+        font = g_SystemFonts[2];
+        track = g_field4bfaff;
+        address = (uint32_t)(uintptr_t)&g_menuPersistentSettings.track_records;
+        address += (uint32_t)track * sizeof(g_menuPersistentSettings.track_records[0])
+                 + kind * sizeof(MenuTrackRecord);
+        name = (const char *)(uintptr_t)(address + (uint32_t)row * 4u);
+        Font_DrawText(name, font, 116, y);
+        font = g_SystemFonts[2];
+        track = g_field4bfaff;
+        address = (uint32_t)(uintptr_t)&g_menuPersistentSettings.track_records;
+        address += (uint32_t)track * sizeof(g_menuPersistentSettings.track_records[0])
+                 + kind * sizeof(MenuTrackRecord) + offsetof(MenuTrackRecord, times)
+                 + (uint32_t)row * sizeof(MenuRecordTime);
+        time.words.high = *(const volatile uint32_t *)(uintptr_t)(address + 4u);
+        time.words.low = *(const volatile uint32_t *)(uintptr_t)address;
+        Font_DrawText(Menu_FormatLapTime(time.seconds), font, 217, y);
+        alignment_font = g_SystemFonts[2];
+        ((volatile FontSlot *)g_fonts)[alignment_font].alignment = 0;
     }
     lookup = g_menuUnknown4be610;
-    g_spriteRenderLookup = lookup;
+    *(const uint8_t * volatile *)&g_spriteRenderLookup = lookup;
     resolution = *(volatile int32_t *)&g_menuResolutionMode;
-    width = ((volatile ScreenResolution *)g_screenResolutions)[resolution].width;
-    height = ((volatile ScreenResolution *)g_screenResolutions)[resolution].height;
+    address = (uint32_t)(uintptr_t)g_screenResolutions + (uint32_t)resolution * 8u;
+    width = *(const volatile int32_t *)(uintptr_t)address;
+    height = *(const volatile int32_t *)(uintptr_t)(address + 4u);
     buffer = g_menuFrameBuffer;
     Gfx_ConfigureDispatch(buffer, width, width, height, 8);
-}
+}}
 
 typedef struct MenuModelPlacement {
     uint32_t unclassified_00[2];

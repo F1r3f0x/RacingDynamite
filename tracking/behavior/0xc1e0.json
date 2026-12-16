@@ -1,0 +1,55 @@
+{
+  "rva": 49632,
+  "symbol": "Menu_DrawTrackRecords",
+  "owner": "decomp/src/menu.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "menu-records-v1",
+  "scope": "Complete existing-C track-record renderer reviewed/corrected:live configure/lookup/kind/font/track/time phases,fifteen background nodes,five rank/name/time rows,unchecked modular indices,high/low raw time bits,ignored children and final lookup/configure restoration.371 repeated-original/C full-state/ordered-access/call/FP cases:369returns2protected output faults;369 name-column mutation detections.864 native original/repeated-original/C scenarios through both real frame CALLs with actual background/font/formatter/Gfx rendering;mutation181 case0 phase3 field12.",
+  "assumptions": [
+    "Existing complete menu.c owner,void cdecl declaration,shared storage and build inputs remain. Actual pinned VC4.2 /TC /O2 /Gy /Z7 /G5 is checked;assembly-free C body measures702 bytes versus819 original. Only target body changes. Common zero/nonzero-kind drawing is expressed once;matching static branch duplication/instruction counts are not behavioral requirements.",
+    "Authenticated original executable,complete819-byte target and6127-byte original frame caller/two CALLs at40A3CF and40A56E are checked. Original data/pointer values and the1431-byte settings/60-byte record/1600-byte font views stay intact. Native reference independently recovers68 absolute call/data fixups;all raw code bytes and remaining numeric values are retained.",
+    "Original is repeated on identical mapped inputs. Compare full original-image/supplied RAM bytes,ordered shared reads/writes,exact child arguments and draw-child lookup consumption,cdecl stack/return guard/nonvolatile registers/DF and defined x87 state. Six children are controlled services with caller-saved register poisoning;their actual implementations are separate native dependencies. Fixtures enter with ordinary cdecl DF0;DF1 execution is not newly verified.",
+    "All seven tracks,two kinds/negative mode,three ordinary fonts/resolutions,ten supplied child/read/store effects,ignored child failure,unchecked wrapping indices and two protected output faults are covered. Six raw exceptional time encodings across24 masked precision/rounding/live-stack states reach the formatter unchanged without new caller FP operations. Independent controls verify actual node/row/column/string/time values,lookup restoration,live reset and fault prefixes.",
+    "Record kind is cached after initial graphics configuration and before clear/background callbacks. Mode read precedes lookup publication;background phase reads resolution,buffer,width. Every row captures alignment font then drawing font,then stores alignment;name/time capture font before live track;time reads high before low. Font is captured before formatter;reset rereads live font. A changed slot can leave the prior font aligned. Volatile locals preserve these phases under pinned compiler.",
+    "Earlier unreviewed C matched ordinary final states but supplied state changes exposed different background/text lookup or name-font arguments. A pointer-publication-only trial was insufficient. A merged readable C trial with explicit captures matched202 preflight cases;expanded371-case preflight and formal fresh owner pass. These supplied effects are not native concurrency/MMIO claims.",
+    "Native runs both actual no-argument CALLs in full authenticated current Menu_DrawPageFrame,using measured operands/continuations. Only target operands and one temporary continuation RET per site are patched/restored. Earlier page routing and subsequent continuation are excluded. Full provider/caller code and private data bindings are authenticated against current objects/maps.",
+    "Native36 bounded track/mode/font/CALL profiles across24 masked FP modes/stacks yield864 scenarios,each original/repeated-original/C. Real CRT/background/font/formatter/Gfx dispatch/rendering execute with synthetic bounded tiles/glyph data. Full scratch/main buffers,settings/fonts/formatted text,15 node payload/order/topology,selected render state,guards/ABI/DF and defined FP state are compared. Normal scratch rendering must change bytes;main buffer must stay unchanged. Heap node addresses and FP instruction/data address metadata are normalized/excluded.",
+    "Function-scoped name-column116-to117 mutation changes369 modeled final states. Native mutation completes both full864-case original phases then fails candidate case0 phase3 field12. Prior native preparation stopped compilation because its existing key-label header was missing;adding canonical header plus renderer.h changes fixture declarations only. Fault-control draft normalizes live tuple/JSON list rows while retaining exact expected protection fault addresses/widths.",
+    "Formal source/fixtures are reachable under formal-trial-v1. Original branch/history records remain retained. Separate whole-game original/qualified Championship pair on955703d predates this correction. Fresh actual-index production link and replay of all accepted contracts are required before master promotion;no new whole-game or visual/audio fidelity verdict follows from this function contract."
+  ],
+  "exclusions": [
+    "Record-renderer acceptance only;the Menu_DrawPageFrame hybrid parent remains unfinished. Native fixtures use two bounded tracks,three fonts,mode0/1/-1,320x200 and synthetic tiles/glyph data. Native earlier routing/continuation,all authentic assets/fonts/resolutions,malformed string/index exceptions or allocation failure remain outside fixtures.",
+    "Controlled-service state effects do not establish native concurrent/MMIO behavior. Arbitrary stack/code/argument-home aliases,unmasked traps,native exception PC/register context and recovery are excluded. Protected-output cases establish exact modeled prefixes and partial bytes,not recovery.",
+    "Current native children are shared qualified dependencies,not a complete original-program comparison or new acceptance of all providers. Heap node addresses/code addresses and x87 address metadata are normalized/excluded. No pixel,timing,audio,physics,multiplayer,Championship progression,all-assets/tracks or later-commit fidelity is claimed. Whole-game coverage on955703d predates this change."
+  ],
+  "fixtures": {
+    "tests/menu_records/run.py": "9a46ff6b17b319ff018a4c4716d0de51c6a14d85fbf362d00d832100dd804789",
+    "tests/menu_records/oracle.py": "a448d5abd3652ac7f6f50c397f1cac536bf59d02bbddd0db89d57ba58e5ece61",
+    "tests/menu_records/original_controls.py": "dbf25bc0cf729f88a2ac490c5e299593041fc90aa86f8a40d1c14daa52e20c02",
+    "tests/menu_records/native_reference.py": "b7eb84f89854cded4b9ad411eb5191e84e79b94d06ac26727beade702f78179d",
+    "tests/menu_records/native_controls.py": "1b79a1824abef7cad526e3c18c4ccd58d7ac4faf390c350a1a50e4651ed36487",
+    "tests/menu_records/caller.c": "f0acefb2d736147c50b688dd73bb8c2ec94e3b878001ae7c9ea4d11b9edf3fc4",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82",
+    "tools/matching_core.py": "56bd7503aa01043143cef4193d8fdb48a2b4a35598776716fec28171c6c1d42c",
+    "tools/vendor_runtime.py": "746ce6e23d58a049150d14a811f75c2ea5fd51916817ee276c593271e7aca17b"
+  },
+  "review": {
+    "commit": "26902f2f81761b35bd0bd4b9ab8cc344ef5e3287",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-menu-records/formal-trial-v1",
+    "result": "build/menu-records/ea1f0be015cd4e4cbd2feab5638c814b/result.json",
+    "result_sha256": "d778203ac55708ecbac681c669777d0d68b29557607e8596cee6d85a1f6222af",
+    "owner_sha256": "6a79bed35b095b826d6f1d3a65e66ab0bb5feba96938818bcf18dcb4a0cb04db",
+    "link_report_sha256": "8119a01958a0705db2396c413339f5d852619680c41bfb35aa32db51ee7231ce",
+    "cases_sha256": "0cacc298df4556e7af49c00adb31f483370efa4e89525b9552f8e5a867071616",
+    "cases": 371,
+    "mutation_detections": 369,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 181
+    }
+  }
+}

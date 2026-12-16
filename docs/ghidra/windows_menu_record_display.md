@@ -31,3 +31,13 @@ Six drawing/formatting APIs are modeled here; their existing reconstruction does
 not turn this focused comparison into native integration proof. Invalid indices,
 child-induced state mutation, instruction equality, native frame presentation
 and playable-game acceptance remain open. Frame caller RVA `9FB0` is pending.
+
+## Current pinned C review
+
+The modeled comparisons above are historical. The
+[current behavioral contract](../ports/menu-track-records.md) reviews the complete
+C producer under pinned VC4.2 `/TC /G5`, preserving live font/track/lookup phases
+and high-then-low time reads. It also executes both actual frame CALLs with real
+background, font, formatter and graphics rendering dependencies on bounded
+synthetic inputs. Earlier frame routing/continuation, complete presentation and
+native malformed-input behavior remain excluded; the frame parent stays open.
