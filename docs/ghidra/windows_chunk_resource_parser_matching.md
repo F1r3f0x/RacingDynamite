@@ -1,5 +1,9 @@
 # Windows graphics-resource chunk parser
 
+The complete C parser now has a behavioral review, including two corrected
+string-read schedules. See [current behavior and verification limits](../ports/chunk-resource-parser.md).
+The machine-code matching trials and open match labels below are historical.
+
 The current [dispatch and lifetime follow-up](windows_chunk_parser_dispatch_lifetimes.md)
 supersedes the earlier source/frame figures below. It retains an explicitly
 different C parser, with native frame/field-address lifetimes and no new match

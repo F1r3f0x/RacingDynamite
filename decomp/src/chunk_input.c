@@ -238,8 +238,8 @@ int32_t Gfx_NamedPrimitiveOpNative(const GfxNamedPrimitiveDescriptor *descriptor
 int32_t Gfx_LoadTgaImageResource(const char *filename, const char *prefix, void *lists, void *counts);
 
 /* @original sub_00468300 (IGN_WIN.EXE @ 0x00468300, original source unknown)
- * @fidelity EXACT
- * Complete resource parser; original missing checks and overwrite behavior retained.
+ * Behavioral review: tracking/behavior/0x68300.json
+ * Preserve live string reads, unchecked tags/counts and carried resource values.
  */
 void __cdecl sub_00468300(void)
 {
@@ -258,14 +258,19 @@ void __cdecl sub_00468300(void)
     volatile ChunkPointParameters *point;
     const volatile uint8_t *left, *right;
     GfxNamedPrimitiveDescriptor named;
-    switch (ChunkInput_Enter()) {
+    switch (ChunkInput_Enter())
+    {
     case 0x1000:
-        while (ChunkInput_HasRemaining()) {
+        while (ChunkInput_HasRemaining())
+        {
             group = ChunkInput_Enter();
-            switch (group) {
+            switch (group)
+            {
             case 0x3000:
-                while (ChunkInput_HasRemaining()) {
-                    if (ChunkInput_Enter() == 0x3100) {
+                while (ChunkInput_HasRemaining())
+                {
+                    if (ChunkInput_Enter() == 0x3100)
+                    {
                         texture = calloc(sizeof(ChunkTextureNode), 1);
                         ((volatile ChunkTextureNode *)texture)->owned_name = 0;
                         ((volatile ChunkTextureNode *)texture)->identifier = 0;
@@ -277,81 +282,154 @@ void __cdecl sub_00468300(void)
                         ((volatile uint32_t *)texture)[6] = 0;
                         ((volatile uint32_t *)texture)[7] = 0;
                         filename = 0;
-                        while (ChunkInput_HasRemaining()) {
+                        while (ChunkInput_HasRemaining())
+                        {
                             tag = ChunkInput_Enter();
-                            if (tag == 0x3110) {
+                            if (tag == 0x3110)
+                            {
                                 value = ChunkInput_ReadU32();
                                 ((volatile ChunkTextureNode *)texture)->identifier = value;
-                            } else if (tag == 0x3130) {
+                            }
+                            else if (tag == 0x3130)
+                            {
+                                /* Only the first byte uses the captured filename. */
                                 filename = (char *)(uintptr_t)g_chunkInputCursor;
                                 i = 0;
-                                while (*(const volatile uint8_t *)(uintptr_t)(g_chunkInputCursor + i) != 0) ++i;
-                                while (*(const volatile uint8_t *)(uintptr_t)(g_chunkInputCursor + i) != '.' && (int32_t)i > 0) --i;
-                                if (i != 0) {
-                                    rewrite = (volatile uint8_t *)(uintptr_t)(g_chunkInputCursor + i);
-                                    rewrite[1] = 'T'; rewrite[2] = 'G'; rewrite[3] = 'A';
+                                byte = *(const volatile uint8_t *)filename;
+                                while (byte != 0)
+                                {
+                                    ++i;
+                                    byte = *(const volatile uint8_t *)(uintptr_t)(g_chunkInputCursor + i);
                                 }
-                            } else if (tag == 0x3140) {
+                                while (*(const volatile uint8_t *)(uintptr_t)(g_chunkInputCursor +
+                                                                              i) != '.' &&
+                                       (int32_t)i > 0)
+                                    --i;
+                                if (i != 0)
+                                {
+                                    rewrite =
+                                        (volatile uint8_t *)(uintptr_t)(g_chunkInputCursor + i);
+                                    rewrite[1] = 'T';
+                                    rewrite[2] = 'G';
+                                    rewrite[3] = 'A';
+                                }
+                            }
+                            else if (tag == 0x3140)
+                            {
                                 scalar = ChunkInput_ReadF32();
                                 ((volatile ChunkTextureNode *)texture)->parameters[0] = scalar;
-                            } else if (tag == 0x3150) {
-                                scalar = ChunkInput_ReadF32(); ((volatile ChunkTextureNode *)texture)->parameters[1] = scalar;
-                                scalar = ChunkInput_ReadF32(); ((volatile ChunkTextureNode *)texture)->parameters[2] = scalar;
-                                scalar = ChunkInput_ReadF32(); ((volatile ChunkTextureNode *)texture)->parameters[3] = scalar;
-                                scalar = ChunkInput_ReadF32(); ((volatile ChunkTextureNode *)texture)->parameters[4] = scalar;
-                            } else if (tag == 0x8001) {
+                            }
+                            else if (tag == 0x3150)
+                            {
+                                scalar = ChunkInput_ReadF32();
+                                ((volatile ChunkTextureNode *)texture)->parameters[1] = scalar;
+                                scalar = ChunkInput_ReadF32();
+                                ((volatile ChunkTextureNode *)texture)->parameters[2] = scalar;
+                                scalar = ChunkInput_ReadF32();
+                                ((volatile ChunkTextureNode *)texture)->parameters[3] = scalar;
+                                scalar = ChunkInput_ReadF32();
+                                ((volatile ChunkTextureNode *)texture)->parameters[4] = scalar;
+                            }
+                            else if (tag == 0x8001)
+                            {
                                 i = 0;
-                                while (*(const volatile uint8_t *)(uintptr_t)(g_chunkInputCursor + i) != 0) ++i;
-                                ((volatile ChunkTextureNode *)texture)->owned_name = calloc(i + 1u, 1);
+                                while (*(const volatile uint8_t *)(uintptr_t)(g_chunkInputCursor +
+                                                                              i) != 0)
+                                    ++i;
+                                ((volatile ChunkTextureNode *)texture)->owned_name =
+                                    calloc(i + 1u, 1);
                                 i = 0;
-                                while (*(const volatile uint8_t *)(uintptr_t)(g_chunkInputCursor + i) != 0) {
-                                    byte = *(const volatile uint8_t *)(uintptr_t)(g_chunkInputCursor + i);
-                                    *(volatile uint8_t *)((uint32_t)((volatile ChunkTextureNode *)texture)->owned_name + i) = byte;
+                                while (*(const volatile uint8_t *)(uintptr_t)(g_chunkInputCursor +
+                                                                              i) != 0)
+                                {
+                                    right =
+                                        (const volatile uint8_t *)(uintptr_t)(g_chunkInputCursor +
+                                                                              i);
+                                    rewrite =
+                                        (volatile uint8_t
+                                             *)((uint32_t)((volatile ChunkTextureNode *)texture)
+                                                    ->owned_name +
+                                                i);
+                                    byte = *right;
+                                    *rewrite = byte;
                                     ++i;
                                 }
-                                *(volatile uint8_t *)((uint32_t)((volatile ChunkTextureNode *)texture)->owned_name + i) = 0;
+                                *(volatile uint8_t *)((uint32_t)((volatile ChunkTextureNode *)
+                                                                     texture)
+                                                          ->owned_name +
+                                                      i) = 0;
                             }
                             ChunkInput_Leave();
                         }
                         found = g_chunkTextureHead;
-                        while (found != 0) {
-                            left = (const volatile uint8_t *)((volatile ChunkTextureNode *)found)->owned_name;
-                            right = (const volatile uint8_t *)((volatile ChunkTextureNode *)texture)->owned_name;
+                        while (found != 0)
+                        {
+                            left = (const volatile uint8_t *)((volatile ChunkTextureNode *)found)
+                                       ->owned_name;
+                            right = (const volatile uint8_t *)((volatile ChunkTextureNode *)texture)
+                                        ->owned_name;
                             result = 0;
-                            for (;;) {
+                            for (;;)
+                            {
                                 byte = *left;
-                                if (byte != *right) { result = 1; break; }
-                                if (byte == 0) break;
+                                if (byte != *right)
+                                {
+                                    result = 1;
+                                    break;
+                                }
+                                if (byte == 0)
+                                    break;
                                 byte = left[1];
-                                if (byte != right[1]) { result = 1; break; }
-                                left += 2; right += 2;
-                                if (byte == 0) break;
+                                if (byte != right[1])
+                                {
+                                    result = 1;
+                                    break;
+                                }
+                                left += 2;
+                                right += 2;
+                                if (byte == 0)
+                                    break;
                             }
-                            if (result == 0) {
-                                ((volatile ChunkTextureNode *)found)->identifier = ((volatile ChunkTextureNode *)texture)->identifier;
+                            if (result == 0)
+                            {
+                                ((volatile ChunkTextureNode *)found)->identifier =
+                                    ((volatile ChunkTextureNode *)texture)->identifier;
                                 break;
                             }
                             found = ((volatile ChunkTextureNode *)found)->next;
                         }
-                        if (found == 0 && filename != 0) {
+                        if (found == 0 && filename != 0)
+                        {
                             result = Gfx_LoadTgaImageResource(filename, g_chunkResourcePrefix,
-                                (void *)&g_chunkResourceLists, (void *)&g_chunkResourceCounts);
+                                                              (void *)&g_chunkResourceLists,
+                                                              (void *)&g_chunkResourceCounts);
                             ((volatile ChunkTextureNode *)texture)->resource_id = (uint32_t)result;
-                            if (result != 0) {
+                            if (result != 0)
+                            {
                                 Gfx_CopyNamedPrimitiveDescriptor(&named, result);
-                                bits = ((volatile uint32_t *)texture)[3]; ((volatile uint32_t *)&named)[3] = bits;
-                                bits = ((volatile uint32_t *)texture)[4]; ((volatile uint32_t *)&named)[4] = bits;
-                                bits = ((volatile uint32_t *)texture)[5]; ((volatile uint32_t *)&named)[5] = bits;
-                                bits = ((volatile uint32_t *)texture)[6]; ((volatile uint32_t *)&named)[6] = bits;
-                                bits = ((volatile uint32_t *)texture)[7]; ((volatile uint32_t *)&named)[7] = bits;
-                                Gfx_NamedPrimitiveOpNative(&named, ((volatile ChunkTextureNode *)texture)->resource_id);
+                                bits = ((volatile uint32_t *)texture)[3];
+                                ((volatile uint32_t *)&named)[3] = bits;
+                                bits = ((volatile uint32_t *)texture)[4];
+                                ((volatile uint32_t *)&named)[4] = bits;
+                                bits = ((volatile uint32_t *)texture)[5];
+                                ((volatile uint32_t *)&named)[5] = bits;
+                                bits = ((volatile uint32_t *)texture)[6];
+                                ((volatile uint32_t *)&named)[6] = bits;
+                                bits = ((volatile uint32_t *)texture)[7];
+                                ((volatile uint32_t *)&named)[7] = bits;
+                                Gfx_NamedPrimitiveOpNative(
+                                    &named, ((volatile ChunkTextureNode *)texture)->resource_id);
                             }
                         }
-                        if (((volatile ChunkTextureNode *)texture)->resource_id == 0) {
+                        if (((volatile ChunkTextureNode *)texture)->resource_id == 0)
+                        {
                             filename = ((volatile ChunkTextureNode *)texture)->owned_name;
-                            if (filename != 0) free(filename);
+                            if (filename != 0)
+                                free(filename);
                             free(texture);
-                        } else {
+                        }
+                        else
+                        {
                             *g_chunkTextureAppendLink = texture;
                             g_chunkTextureAppendLink = &texture->next;
                         }
@@ -360,81 +438,152 @@ void __cdecl sub_00468300(void)
                 }
                 break;
             case 0x4000:
-                while (ChunkInput_HasRemaining()) {
+                while (ChunkInput_HasRemaining())
+                {
                     item = ChunkInput_Enter();
-                    if (item == 0x4100) {
+                    if (item == 0x4100)
+                    {
                         link = calloc(sizeof(ChunkResourceLink), 1);
                         ((volatile ChunkResourceLink *)link)->identifier = 0;
                         ((volatile ChunkResourceLink *)link)->resource_id = 0;
                         ((volatile ChunkResourceLink *)link)->next = 0;
-                        primitive = (volatile GfxPrimitiveKind1Parameters *)g_chunkPrimitiveScratch.parameters;
+                        primitive = (volatile GfxPrimitiveKind1Parameters *)
+                                        g_chunkPrimitiveScratch.parameters;
                         polygon_count = &primitive->count12;
                         g_chunkPrimitiveScratch.flags = 0;
                         g_chunkPrimitiveScratch.scalar_bits = 0;
-                        *polygon_count = 0; primitive->count0 = 0;
-                        while (ChunkInput_HasRemaining()) {
+                        *polygon_count = 0;
+                        primitive->count0 = 0;
+                        while (ChunkInput_HasRemaining())
+                        {
                             tag = ChunkInput_Enter();
-                            switch (tag) {
-                            case 0x4110: {
-                                value = ChunkInput_ReadU32(); ((volatile ChunkResourceLink *)link)->identifier = value;
-                            break; }
-                            case 0x4120: {
-                                value = ChunkInput_ReadU32(); primitive->count0 = value;
-                                i = 0; offset = 0;
-                                if ((int32_t)value > 0) do {
-                                    offset += 12;
-                                    scalar = ChunkInput_ReadF32(); *(volatile float *)((uint32_t)primitive->storage4 + offset - 12u) = scalar;
-                                    scalar = ChunkInput_ReadF32(); *(volatile float *)((uint32_t)primitive->storage4 + offset - 8u) = scalar;
-                                    scalar = ChunkInput_ReadF32(); *(volatile float *)((uint32_t)primitive->storage4 + offset - 4u) = scalar;
-                                    ++i;
-                                } while ((int32_t)i < (int32_t)primitive->count0);
-                            break; }
-                            case 0x4140: {
-                                value = ChunkInput_ReadU32(); *polygon_count = value;
-                                i = 0; offset = 0; word_offset = 0; carried_resource = 0;
-                                if ((int32_t)value > 0) do {
-                                    texture_id = ChunkInput_ReadU32();
-                                    if (texture_id != 0) {
-                                        found = g_chunkTextureHead;
-                                        while (found != 0) {
-                                            if (((volatile ChunkTextureNode *)found)->identifier == texture_id) {
-                                                carried_resource = ((volatile ChunkTextureNode *)found)->resource_id; break;
+                            switch (tag)
+                            {
+                            case 0x4110:
+                            {
+                                value = ChunkInput_ReadU32();
+                                ((volatile ChunkResourceLink *)link)->identifier = value;
+                                break;
+                            }
+                            case 0x4120:
+                            {
+                                value = ChunkInput_ReadU32();
+                                primitive->count0 = value;
+                                i = 0;
+                                offset = 0;
+                                if ((int32_t)value > 0)
+                                    do
+                                    {
+                                        offset += 12;
+                                        scalar = ChunkInput_ReadF32();
+                                        *(volatile float *)((uint32_t)primitive->storage4 + offset -
+                                                            12u) = scalar;
+                                        scalar = ChunkInput_ReadF32();
+                                        *(volatile float *)((uint32_t)primitive->storage4 + offset -
+                                                            8u) = scalar;
+                                        scalar = ChunkInput_ReadF32();
+                                        *(volatile float *)((uint32_t)primitive->storage4 + offset -
+                                                            4u) = scalar;
+                                        ++i;
+                                    } while ((int32_t)i < (int32_t)primitive->count0);
+                                break;
+                            }
+                            case 0x4140:
+                            {
+                                value = ChunkInput_ReadU32();
+                                *polygon_count = value;
+                                i = 0;
+                                offset = 0;
+                                word_offset = 0;
+                                carried_resource = 0;
+                                if ((int32_t)value > 0)
+                                    do
+                                    {
+                                        texture_id = ChunkInput_ReadU32();
+                                        if (texture_id != 0)
+                                        {
+                                            found = g_chunkTextureHead;
+                                            while (found != 0)
+                                            {
+                                                if (((volatile ChunkTextureNode *)found)
+                                                        ->identifier == texture_id)
+                                                {
+                                                    carried_resource =
+                                                        ((volatile ChunkTextureNode *)found)
+                                                            ->resource_id;
+                                                    break;
+                                                }
+                                                found = ((volatile ChunkTextureNode *)found)->next;
                                             }
-                                            found = ((volatile ChunkTextureNode *)found)->next;
                                         }
-                                    }
-                                    *(volatile uint32_t *)((uint32_t)primitive->storage28 + offset) = carried_resource;
-                                    *(volatile uint32_t *)((uint32_t)primitive->storage16 + word_offset) = 3;
-                                    value = ChunkInput_ReadU32(); *(volatile uint32_t *)((uint32_t)primitive->storage16 + word_offset + 4u) = value;
-                                    value = ChunkInput_ReadU32(); *(volatile uint32_t *)((uint32_t)primitive->storage16 + word_offset + 8u) = value;
-                                    value = ChunkInput_ReadU32(); *(volatile uint32_t *)((uint32_t)primitive->storage16 + word_offset + 12u) = value;
-                                    offset += 4; word_offset += 16; ++i;
-                                } while ((int32_t)i < (int32_t)(*polygon_count));
-                            break; }
-                            case 0x4150: {
-                                i = 0; offset = 0;
-                                if ((int32_t)(*polygon_count) > 0) do {
-                                    offset += 24;
-                                    scalar = ChunkInput_ReadF32(); *(volatile float *)((uint32_t)primitive->storage20 + offset - 24u) = scalar;
-                                    scalar = ChunkInput_ReadF32(); *(volatile float *)((uint32_t)primitive->storage20 + offset - 20u) = scalar;
-                                    scalar = ChunkInput_ReadF32(); *(volatile float *)((uint32_t)primitive->storage20 + offset - 16u) = scalar;
-                                    scalar = ChunkInput_ReadF32(); *(volatile float *)((uint32_t)primitive->storage20 + offset - 12u) = scalar;
-                                    scalar = ChunkInput_ReadF32(); *(volatile float *)((uint32_t)primitive->storage20 + offset - 8u) = scalar;
-                                    scalar = ChunkInput_ReadF32(); *(volatile float *)((uint32_t)primitive->storage20 + offset - 4u) = scalar;
-                                    ++i;
-                                } while ((int32_t)i < (int32_t)(*polygon_count));
+                                        *(volatile uint32_t *)((uint32_t)primitive->storage28 +
+                                                               offset) = carried_resource;
+                                        *(volatile uint32_t *)((uint32_t)primitive->storage16 +
+                                                               word_offset) = 3;
+                                        value = ChunkInput_ReadU32();
+                                        *(volatile uint32_t *)((uint32_t)primitive->storage16 +
+                                                               word_offset + 4u) = value;
+                                        value = ChunkInput_ReadU32();
+                                        *(volatile uint32_t *)((uint32_t)primitive->storage16 +
+                                                               word_offset + 8u) = value;
+                                        value = ChunkInput_ReadU32();
+                                        *(volatile uint32_t *)((uint32_t)primitive->storage16 +
+                                                               word_offset + 12u) = value;
+                                        offset += 4;
+                                        word_offset += 16;
+                                        ++i;
+                                    } while ((int32_t)i < (int32_t)(*polygon_count));
+                                break;
+                            }
+                            case 0x4150:
+                            {
+                                i = 0;
+                                offset = 0;
+                                if ((int32_t)(*polygon_count) > 0)
+                                    do
+                                    {
+                                        offset += 24;
+                                        scalar = ChunkInput_ReadF32();
+                                        *(volatile float *)((uint32_t)primitive->storage20 +
+                                                            offset - 24u) = scalar;
+                                        scalar = ChunkInput_ReadF32();
+                                        *(volatile float *)((uint32_t)primitive->storage20 +
+                                                            offset - 20u) = scalar;
+                                        scalar = ChunkInput_ReadF32();
+                                        *(volatile float *)((uint32_t)primitive->storage20 +
+                                                            offset - 16u) = scalar;
+                                        scalar = ChunkInput_ReadF32();
+                                        *(volatile float *)((uint32_t)primitive->storage20 +
+                                                            offset - 12u) = scalar;
+                                        scalar = ChunkInput_ReadF32();
+                                        *(volatile float *)((uint32_t)primitive->storage20 +
+                                                            offset - 8u) = scalar;
+                                        scalar = ChunkInput_ReadF32();
+                                        *(volatile float *)((uint32_t)primitive->storage20 +
+                                                            offset - 4u) = scalar;
+                                        ++i;
+                                    } while ((int32_t)i < (int32_t)(*polygon_count));
                                 break;
                             }
                             }
                             ChunkInput_Leave();
                         }
-                        result = Gfx_PrimitiveResourceOpNative((const GfxPrimitiveDescriptorView *)&g_chunkPrimitiveScratch, 0);
+                        result = Gfx_PrimitiveResourceOpNative(
+                            (const GfxPrimitiveDescriptorView *)&g_chunkPrimitiveScratch, 0);
                         ((volatile ChunkResourceLink *)link)->resource_id = (uint32_t)result;
-                        if (result != 0) {
-                            Gfx_AppendResourceId((uint32_t **)&g_chunkResourceLists.opaque8[1], (int32_t *)&g_chunkResourceCounts.opaque8[1], (uint32_t)result);
-                            *g_chunkResourceAppendLink = link; g_chunkResourceAppendLink = &link->next;
-                        } else free(link);
-                    } else if (item == 0x4200) {
+                        if (result != 0)
+                        {
+                            Gfx_AppendResourceId((uint32_t **)&g_chunkResourceLists.opaque8[1],
+                                                 (int32_t *)&g_chunkResourceCounts.opaque8[1],
+                                                 (uint32_t)result);
+                            *g_chunkResourceAppendLink = link;
+                            g_chunkResourceAppendLink = &link->next;
+                        }
+                        else
+                            free(link);
+                    }
+                    else if (item == 0x4200)
+                    {
                         link = calloc(sizeof(ChunkResourceLink), 1);
                         ((volatile ChunkResourceLink *)link)->identifier = 0;
                         ((volatile ChunkResourceLink *)link)->resource_id = 0;
@@ -442,35 +591,63 @@ void __cdecl sub_00468300(void)
                         point = (volatile ChunkPointParameters *)g_chunkPointScratch.parameters;
                         ((volatile uint32_t *)point)[5] = 0x7f7fffffu;
                         ((volatile uint32_t *)point)[6] = 0x7f7fffffu;
-                        while (ChunkInput_HasRemaining()) {
+                        while (ChunkInput_HasRemaining())
+                        {
                             tag = ChunkInput_Enter();
-                            if (tag == 0x4210) { value = ChunkInput_ReadU32(); ((volatile ChunkResourceLink *)link)->identifier = value; }
-                            else if (tag == 0x4220) { scalar = ChunkInput_ReadF32(); point->value28 = scalar; }
-                            else if (tag == 0x4230) {
-                                scalar = ChunkInput_ReadF32(); point->bounds[0] = scalar;
-                                scalar = ChunkInput_ReadF32(); point->bounds[1] = scalar;
-                            } else if (tag == 0x8002) {
-                                point->channels[0] = (int32_t)(__int64)(ChunkInput_ReadF32() * g_chunkPointChannelScale);
-                                point->channels[1] = (int32_t)(__int64)(ChunkInput_ReadF32() * g_chunkPointChannelScale);
-                                point->channels[2] = (int32_t)(__int64)(ChunkInput_ReadF32() * g_chunkPointChannelScale);
+                            if (tag == 0x4210)
+                            {
+                                value = ChunkInput_ReadU32();
+                                ((volatile ChunkResourceLink *)link)->identifier = value;
+                            }
+                            else if (tag == 0x4220)
+                            {
+                                scalar = ChunkInput_ReadF32();
+                                point->value28 = scalar;
+                            }
+                            else if (tag == 0x4230)
+                            {
+                                scalar = ChunkInput_ReadF32();
+                                point->bounds[0] = scalar;
+                                scalar = ChunkInput_ReadF32();
+                                point->bounds[1] = scalar;
+                            }
+                            else if (tag == 0x8002)
+                            {
+                                point->channels[0] = (int32_t)(__int64)(ChunkInput_ReadF32() *
+                                                                        g_chunkPointChannelScale);
+                                point->channels[1] = (int32_t)(__int64)(ChunkInput_ReadF32() *
+                                                                        g_chunkPointChannelScale);
+                                point->channels[2] = (int32_t)(__int64)(ChunkInput_ReadF32() *
+                                                                        g_chunkPointChannelScale);
                             }
                             ChunkInput_Leave();
                         }
-                        result = Gfx_PrimitiveResourceOpNative((const GfxPrimitiveDescriptorView *)&g_chunkPointScratch, 0);
+                        result = Gfx_PrimitiveResourceOpNative(
+                            (const GfxPrimitiveDescriptorView *)&g_chunkPointScratch, 0);
                         ((volatile ChunkResourceLink *)link)->resource_id = (uint32_t)result;
-                        if (result != 0) {
-                            Gfx_AppendResourceId((uint32_t **)&g_chunkResourceLists.opaque8[1], (int32_t *)&g_chunkResourceCounts.opaque8[1], (uint32_t)result);
-                            *g_chunkResourceAppendLink = link; g_chunkResourceAppendLink = &link->next;
-                        } else free(link);
+                        if (result != 0)
+                        {
+                            Gfx_AppendResourceId((uint32_t **)&g_chunkResourceLists.opaque8[1],
+                                                 (int32_t *)&g_chunkResourceCounts.opaque8[1],
+                                                 (uint32_t)result);
+                            *g_chunkResourceAppendLink = link;
+                            g_chunkResourceAppendLink = &link->next;
+                        }
+                        else
+                            free(link);
                     }
                     ChunkInput_Leave();
                 }
                 break;
             case 0x5000:
-                if (g_chunkOmitSecondary != 1) {
-                    while (ChunkInput_HasRemaining()) {
-                        if (ChunkInput_Enter() == 0x5100) {
-                            Gfx_CopySecondaryResourceDescriptor((GfxSecondaryDescriptor *)&g_chunkSecondaryScratch, 0);
+                if (g_chunkOmitSecondary != 1)
+                {
+                    while (ChunkInput_HasRemaining())
+                    {
+                        if (ChunkInput_Enter() == 0x5100)
+                        {
+                            Gfx_CopySecondaryResourceDescriptor(
+                                (GfxSecondaryDescriptor *)&g_chunkSecondaryScratch, 0);
                             g_chunkSecondaryScratch.opaque36 = 0;
                             ((volatile uint32_t *)&g_chunkSecondaryScratch)[0] = 0;
                             ((volatile uint32_t *)&g_chunkSecondaryScratch)[2] = 0;
@@ -481,31 +658,54 @@ void __cdecl sub_00468300(void)
                             ((volatile uint32_t *)&g_chunkSecondaryScratch)[5] = 0;
                             ((volatile uint32_t *)&g_chunkSecondaryScratch)[7] = 0;
                             ((volatile uint32_t *)&g_chunkSecondaryScratch)[8] = 0;
-                            while (ChunkInput_HasRemaining()) {
+                            while (ChunkInput_HasRemaining())
+                            {
                                 tag = ChunkInput_Enter();
-                                switch (tag) {
+                                switch (tag)
+                                {
                                 case 0x5110:
-                                    value = ChunkInput_ReadU32(); mapped = g_chunkResourceLinks;
-                                    while (mapped != 0) {
-                                        if (((volatile ChunkResourceLink *)mapped)->identifier == value) { g_chunkSecondaryScratch.opaque36 = ((volatile ChunkResourceLink *)mapped)->resource_id; break; }
+                                    value = ChunkInput_ReadU32();
+                                    mapped = g_chunkResourceLinks;
+                                    while (mapped != 0)
+                                    {
+                                        if (((volatile ChunkResourceLink *)mapped)->identifier ==
+                                            value)
+                                        {
+                                            g_chunkSecondaryScratch.opaque36 =
+                                                ((volatile ChunkResourceLink *)mapped)->resource_id;
+                                            break;
+                                        }
                                         mapped = ((volatile ChunkResourceLink *)mapped)->next;
                                     }
                                     break;
                                 case 0x5120:
-                                    scalar = ChunkInput_ReadF32(); *(volatile double *)&g_chunkSecondaryScratch.opaque_prefix[0] = (double)scalar;
-                                    scalar = ChunkInput_ReadF32(); *(volatile double *)&g_chunkSecondaryScratch.opaque_prefix[2] = (double)scalar;
-                                    scalar = ChunkInput_ReadF32(); *(volatile double *)&g_chunkSecondaryScratch.opaque_prefix[4] = (double)scalar;
+                                    scalar = ChunkInput_ReadF32();
+                                    *(volatile double *)&g_chunkSecondaryScratch.opaque_prefix[0] =
+                                        (double)scalar;
+                                    scalar = ChunkInput_ReadF32();
+                                    *(volatile double *)&g_chunkSecondaryScratch.opaque_prefix[2] =
+                                        (double)scalar;
+                                    scalar = ChunkInput_ReadF32();
+                                    *(volatile double *)&g_chunkSecondaryScratch.opaque_prefix[4] =
+                                        (double)scalar;
                                     break;
                                 case 0x5130:
-                                    g_chunkSecondaryScratch.opaque24.words[0] = (uint32_t)(__int64)ChunkInput_ReadF32();
-                                    g_chunkSecondaryScratch.opaque24.words[1] = (uint32_t)(__int64)ChunkInput_ReadF32();
-                                    g_chunkSecondaryScratch.opaque24.words[2] = (uint32_t)(__int64)ChunkInput_ReadF32();
+                                    g_chunkSecondaryScratch.opaque24.words[0] =
+                                        (uint32_t)(__int64)ChunkInput_ReadF32();
+                                    g_chunkSecondaryScratch.opaque24.words[1] =
+                                        (uint32_t)(__int64)ChunkInput_ReadF32();
+                                    g_chunkSecondaryScratch.opaque24.words[2] =
+                                        (uint32_t)(__int64)ChunkInput_ReadF32();
                                     break;
                                 }
                                 ChunkInput_Leave();
                             }
-                            result = Gfx_SecondaryResourceOpNative((const GfxSecondaryDescriptor *)&g_chunkSecondaryScratch, 0);
-                            if (result != 0) Gfx_AppendResourceId((uint32_t **)&g_chunkResourceLists.opaque8[0], (int32_t *)&g_chunkResourceCounts.opaque8[0], (uint32_t)result);
+                            result = Gfx_SecondaryResourceOpNative(
+                                (const GfxSecondaryDescriptor *)&g_chunkSecondaryScratch, 0);
+                            if (result != 0)
+                                Gfx_AppendResourceId((uint32_t **)&g_chunkResourceLists.opaque8[0],
+                                                     (int32_t *)&g_chunkResourceCounts.opaque8[0],
+                                                     (uint32_t)result);
                         }
                         ChunkInput_Leave();
                     }

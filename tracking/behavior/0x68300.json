@@ -1,0 +1,60 @@
+{
+  "rva": 426752,
+  "symbol": "sub_00468300",
+  "owner": "decomp/src/chunk_input.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "chunk-parser-v1",
+  "scope": "Complete resource chunk parser in C, with corrected owned-name pointer/input-byte order and cached first filename byte followed by live cursor reads. Preserve all texture/primitive/point/secondary tag families, paired names, unchecked inputs/allocations/counts, filename TGA overwrite, carried polygon resources, point FLT_MAX defaults, actual255/64-bit FTOL-low32 channels, secondary widening/unscaled angles/missing-remap retention, omit==1 and normal chunk cleanup. 1,824 identical-input comparisons (1,632 returns,192 first faults), repeated original and independent checks; point-bound mutation changes168 finals. 1,056 native original/C scenarios with repeated original through full format5 dispatcher and C loader, real graphics/heap/input helpers and locked FTOL; mutation181.",
+  "assumptions": [
+    "Existing unreviewed C target is reviewed under the same behavioral standard as assembly/hybrid conversions. Its complete body is readable C in the existing chunk_input.c production owner. Actual pinned VC4.2 /TC /O2 /Gy /Z7 command, status, log and object are verified; no processor override. All sibling bodies remain unchanged. Existing void cdecl(void), headers, build inputs and canonical storage remain. No assembly bridge, opcode producer, capacity installation or replacement production dependency.",
+    "Authenticated original SHA7665e4e736bfd6c90790cedbb27e2de7e98a167374eb77933533c54ef0dc8782. Complete2125-byte root SHAef8e5205a8ed9f781d5a3a8f15f2146aae732f2ec6733829a1339c5f5b3b4865:2038 instruction bytes,two alignment bytes,20-byte jump table,65 selector bytes. Native reference decodes code separately,retains every byte and rebases all157 internal/data/call operands. Original sole direct parent loader337 bytes SHAd035acd0f62a98d5642e578d13c560bc2209b27ee7ff4de551c4ecec97e7f48d,CALL468222.",
+    "Six real original chunk helpers run in the model: Enter,Leave,HasRemaining,ReadU16/32/F32. Each body/extent/hash is authenticated from canonical records and the full original. FTOL is the real39-byte original and pinned LIBC member,not an integer-conversion mock. The original immutable binary32 point coefficient is255.0f at47AFDC. Existing44-byte secondary,60-byte descriptors,36-byte point/primitive parameter records,36-byte textures,12-byte links,packed77-byte named view and all layout assertions are retained.",
+    "Name copying first captures cursor-derived source address,then reads the live owned-name destination pointer,then loads/stores the byte. Earlier C reversed destination-pointer/source-byte reads. A scripted same-point input x-to-q change with a distinct input ID made earlier C update a seed identifier that original left unchanged. Capturing both addresses in that order corrects all retained observations. Reuse existing right/rewrite locals; no private frame/register constraint.",
+    "Filename capture supplies the first scan byte; subsequent bytes reload the live cursor. Earlier C performed an extra initial cursor read. A queued cursor change after capture made original write TGA into an alternate buffer while intermediate C wrote nothing. Priming the first byte from captured filename corrects the difference. The backward dot search retains its actual reads,leading-dot/no-dot behavior and three-byte overwrite without a new NUL. Short suffixes may overwrite the previous terminator/following supplied bytes.",
+    "All tag families remain complete. Preserve paired-byte name comparison,duplicate-name ID update and deletion of the fresh unresolved node; live parameter/storage/count reads; 32-bit offsets and signed loop tests; carried polygon texture resource across zero/missing later IDs; raw FLT_MAX point bounds;255-scaled signed64/low32 channel conversion; secondary float-to-double widening,unscaled signed64/low32 angles and prior mapping retention on later misses. Only omit1 suppresses secondary groups. Wrong roots still receive final Leave. No new guards,normalization or cleanup repairs.",
+    "1,824 identical-input cases:1,632 returns and192 first faults. Original repeats match. Independent checks cover declared chunk-end return/empty stack,wrong-root cleanup,point defaults/live values andactual255-low32 conversion,secondary widening/angles,carried polygon resources,omit1 andboth string schedules. Inputs include all known field tags,unknown children,empty/long/duplicate names,filename edge cases,signed count extremes,failed allocations/operations,readonly input,NaN/infinity/subnormals,24 masked precision/rounding/depth controls and48 incoming-sticky controls.",
+    "Model graphics and calloc/free services are explicit boundaries. Allocation returns deterministic separate buffers,free poisons owned bytes and graphics record full defined inputs/parameters. Children are not accepted by these models. Public original-image/RAM memory,ordered accesses/calls,semantic state and normal cdecl ESP/nonvolatiles/DF/return guard plus defined FP compare. Compiler-private dispatch data/stack addresses and incidental GP/FP conditions are excluded. Incoming zero/two live FP values remain. First faults retain public prefix state and fault access,not private CPU context.",
+    "Case instruction coverage reaches546 of548 decoded original parser starts;two unexecuted unconditional jumps remain. This is not exhaustive branch/input coverage. Candidate instruction allocation/size and private frame are unrestricted. Named-descriptor private buffer addresses are normalized while full modeled payload and consistent identity are retained. Real helper code remains authenticated and current native closure is checked separately.",
+    "1,056 native scenarios:eleven profiles timesfour valid option combinations and24 FP controls,each runs original parser twice thenactual linked C parser. Execute whole unchanged current Gfx_LoadMeshByFormat andaccepted C ChunkInput_LoadResources,with actual input helpers,primitive/point/secondary operations,descriptor initialization/copy/release,resource append,malloc/calloc/free andpostprocessing. Valid profiles cover existing-name updates,empty primitives,point defaults/channels,secondary coordinates/angles/mapping andknown/zero/unresolved polygon resources403/403/403.",
+    "Native checks bind complete target code/relocations,whole loader andwhole dispatcher including private tables/labels andreal target CALLs toactual linked images;FTOL owner/member/code is locked. Only original-phase target E8 displacement is patched/restored. Normal caller entry/continuation/cleanup runs. Defined logical arrays/objects,counts,texture state,roots,pointer relationships andABI/FP compare. Allocation addresses,freed bytes anduninitialized auxiliary buffers are excluded; dangling storage is not dereferenced. No new texture-file native scenario.",
+    "Native packet extents are independently checked before invocation and profile progress is retained. Earlier fixture group/item lengths74/68 exceeded actual64/58 andtheprocess timed out at60s. Its exact case was unobserved;static malformed lengths were identified,corrected,andall1056 scenarios completed under the unchanged60s limit after environment doctor passed. All failed artifacts remain. An earlier guessed indirect ReadU16 address468C30 failed authentication before execution;actual468C40/16-byte helper is authenticated.",
+    "Function-scoped first point-bound mutation changes7F7FFFFF tozero:168 model final states differ andnative C phase fails181 atcase480/phase2/field18 after original controls. Exact source/fixtures are reachable underrefs/candidates/port-chunk-parser/formal-v1. Private trials,first differences andcounterexamples remain. A v2 name interleaving initially changed only same-value store ordering;its mistaken final-difference narrative was explicitly rejected in the retained erratum before review. The later distinct-ID control demonstrates the actual final-state difference.",
+    "Complete source is formatted for readability;changes beyond the two string schedules are whitespace/comments only. Historical machine-code classifications/notes remain. Fresh actual-index gate must independently rebuild/link and replay all accepted contracts beforemaster acceptance. Whole-game a51db41 integration predates loader/parser changes;new module integration remains separate andrequired after qualification. No gameplay,pixel,timing or audio fidelity inferred from these console/model controls."
+  ],
+  "exclusions": [
+    "Parser acceptance only. Explicit graphics/allocation models andbounded native current dependencies do not establish every child implementation,all assets/resource tags,all allocation/filesystem failures or arbitrary malformed native recovery. New texture file loading and dangerous counts are modeled rather than native stress tests.",
+    "Scripted interleavings are not native concurrency/MMIO guarantees. Native pointer addresses,freed contents anduninitialized auxiliary storage are excluded. DF1,unmasked traps,private code/stack aliases,incidental register/FP condition state andfaultPC/register context are outside the verdict. No inferred unknown input/heap capacities or required private frame layout.",
+    "Instruction coverage is546/548 original starts,without exhaustive branches orinput states. Whole-game integration,audio/visual/timing/physics fidelity,multiplayer andexhaustive progression/tracks remain separate. Prior presentation/input/interruption questions remain open."
+  ],
+  "fixtures": {
+    "tests/chunk_parser/run.py": "ce24f2cbed1886b6b5ba4029737fc3281540a79d90adafc706b70e3dd970c67c",
+    "tests/chunk_parser/oracle.py": "96a3b60c7c15939d701b5aacd40b75561c2d9ee4e83195840c71c50f22b401f0",
+    "tests/chunk_parser/original_controls.py": "a0b24c0637fe89ba2959fc9bae273a2ff7fdf83c868e3dbe7cd3a7592e654967",
+    "tests/chunk_parser/native_controls.py": "7248930fa413da7cb76abe7f7c4629d61cda9b8cb0b41086eed1316c7e742a2f",
+    "tests/chunk_parser/caller.c": "c6024c05656e169853cc9919b3c57ac9ab2864d31f31b47258a6439e95bed4c7",
+    "tests/font_scan/contract.py": "cbf095437b152f8ff33f0a735545b43c35afc7266c56aa34692858ef423128f4",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82",
+    "tools/matching_core.py": "56bd7503aa01043143cef4193d8fdb48a2b4a35598776716fec28171c6c1d42c",
+    "tools/vendor_runtime.py": "746ce6e23d58a049150d14a811f75c2ea5fd51916817ee276c593271e7aca17b",
+    "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
+  },
+  "review": {
+    "commit": "e7c8ccb3ace50848763d48cb6e067235c0a29208",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-chunk-parser/formal-v1",
+    "result": "build/chunk-parser/17bae525e7bc4f968d70218ff91220b5/result.json",
+    "result_sha256": "ce3d4ef40b8d5ec0467867e1feb47c0ce2dad1e1a831be056b59e709d3cf0e5c",
+    "owner_sha256": "58cbc60eeb8745cc2382c4ad2cfd86ddbab7a85a4ab66d75ba862f284ed514cf",
+    "link_report_sha256": "e743ef09d5778cbcbdb7697ced3b5a988505c6463c9d678ea1cad01de692236b",
+    "cases_sha256": "d465c9b178ae49e98d15b7d721a3413746dc1a653940c9b0887df87f1827cd1c",
+    "cases": 1824,
+    "mutation_detections": 168,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 181
+    }
+  }
+}

@@ -1,0 +1,37 @@
+"""Compare complete resource parser,point-bound mutation andnative format5 caller."""
+import argparse,json,os,sys
+from collections import Counter
+from pathlib import Path
+from uuid import uuid4
+ROOT=Path(__file__).resolve().parents[2]
+sys.path[:0]=[str(ROOT/'tools'),str(ROOT/'tests')]
+from oracle import Oracle
+from original_controls import check
+from native_controls import native
+from matching_build import toolchain
+from port_behavior import CONTRACTS,build_contract_owner,owner_evidence
+from lisa_port_contract import compiler_environment,mutate_statement
+from port_leaf_contract import compile_control
+from table_init.contract import digest,row
+p=argparse.ArgumentParser(description=__doc__);p.add_argument('--production-link',type=Path,required=True);p.add_argument('--owner-manifest',type=Path);args=p.parse_args()
+assert os.environ.get('RACING_BUILD_SCRATCH') and __debug__
+owner='decomp/src/chunk_input.c';spec=CONTRACTS['chunk-parser-v1'];o=Oracle(ROOT)
+out=ROOT/spec.evidence_dir/uuid4().hex;out.mkdir(parents=True);print('Contract evidence:',out,flush=True)
+source=(ROOT/owner).read_bytes();negative=mutate_statement(source,'sub_00468300','((volatile uint32_t *)point)[5] = 0x7f7fffffu;','0x7f7fffffu','0u')
+mp=args.owner_manifest.resolve() if args.owner_manifest else build_contract_owner(ROOT,owner);manifest=json.loads(mp.read_bytes());candidate=manifest['objects'][owner];receipt=owner_evidence(ROOT,mp,owner,spec.rva);assert manifest['inputs'][owner]==digest(source)
+compiler=toolchain(ROOT);env=compiler_environment(compiler);control=compile_control(out,'negative',owner,candidate,negative,env)
+variants={name:(ROOT/item['object']).read_bytes() for name,item in [('candidate',candidate),('negative',control)]}
+for name,item in [('candidate',candidate),('negative',control)]:assert digest(variants[name])==item['sha256']
+bodies={n:o.linked_body(raw) for n,raw in variants.items()};assert bodies['candidate']!=bodies['negative']
+cases=[];controls=Counter();coverage={'original':set(),'candidate':set()}
+for i,c in enumerate(o.cases()):
+ original=o.capture(None,c);assert o.capture(None,c)==original;controls.update(check(c,original));observations={n:o.capture(body,c) for n,body in bodies.items()};coverage['original'].update(original['executed']);coverage['candidate'].update(observations['candidate']['executed']);cases.append(row(str(i)+':'+json.dumps(c,sort_keys=True),original,observations))
+ if i%250==0:print('Compared',i,flush=True)
+assert all(controls[k]>0 for k in ['returned','fault','complete_chunk_pop_and_declared_end','wrong_root_still_leaves','point_default_max_bounds_and_live_values','actual_255_low32_channel_conversion','float_to_double_and_unscaled_angle_conversion','carried_polygon_texture_resource','only_omit_one_skips_secondary','name_pointer_before_input_copy','cached_first_filename_byte']),controls
+(out/'model-cases.json').write_text(json.dumps(cases,separators=(',',':'))+'\n')
+link=args.production_link.read_bytes();results=native(out,variants,json.loads(link),Path(__file__).with_name('caller.c'),owner,compiler,env)
+result=dict(original_controls=dict(controls),original_helpers=o.helper_hashes,executed={k:sorted(v) for k,v in coverage.items()},target=o.target['sha256'].lower(),sources=dict(candidate=digest(source),negative=digest(negative)),cases=cases,native=results,candidate_comparison=receipt,control_compilations={'negative':control},production_link_sha256=digest(link))
+(out/'result.json').write_text(json.dumps(result,indent=2)+'\n')
+failures=[c['case'] for c in cases if not all(c['comparisons']['candidate'][k] for k in ['final_equal','ordered_writes_equal'])];detections=sum(not c['comparisons']['negative']['final_equal'] for c in cases)
+assert not failures and detections>0 and {n:v['exit_code'] for n,v in results.items()}=={'candidate':0,'negative':181},(failures,detections,results)
+print(str(len(cases))+' cases passed, '+str(detections)+' detected mutation, and1056 native original/C pairs passed.',flush=True)

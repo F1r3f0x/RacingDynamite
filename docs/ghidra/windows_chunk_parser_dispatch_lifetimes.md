@@ -1,5 +1,11 @@
 # Chunk parser dispatch and live field addresses
 
+This historical source-lifetime analysis is followed by the
+[current C behavioral review](../ports/chunk-resource-parser.md), which preserves
+those live fields and corrects the name-copy and initial filename reads.
+Instruction allocation, size and private frame differences are accepted under
+the behavioral workflow.
+
 This is a fidelity improvement to the existing ordinary-C parser, not a new
 relocation-aware match. The complete owner remains `decomp/src/chunk_input.c`.
 The selected frontend is C; historical language and original source boundaries

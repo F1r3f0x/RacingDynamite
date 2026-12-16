@@ -31,6 +31,14 @@ class Contract:
 
 # A review selects a known contract. Only the registry supplies executable paths.
 CONTRACTS = {
+    'chunk-parser-v1': Contract(
+        0x68300, '_sub_00468300', 'tests/chunk_parser/run.py',
+        ('tests/chunk_parser/oracle.py', 'tests/chunk_parser/original_controls.py',
+         'tests/chunk_parser/native_controls.py', 'tests/chunk_parser/caller.c',
+         'tests/font_scan/contract.py', 'tests/table_init/contract.py',
+         'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py',
+         'tools/matching_core.py', 'tools/vendor_runtime.py', 'tools/build_directplay_imports.py'),
+        Path('build/chunk-parser'), 181),
     'chunk-resource-v1': Contract(
         0x68170, '_ChunkInput_LoadResources', 'tests/chunk_resource/run.py',
         ('tests/chunk_resource/oracle.py', 'tests/chunk_resource/original_controls.py',
