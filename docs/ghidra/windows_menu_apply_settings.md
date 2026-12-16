@@ -60,3 +60,24 @@
    - Fills race grid positions `g_field4bf6b3[i] = i` for `i = 0..7` (`0x004BF6B3`).
    - Sets `g_field4bf717 = g_menuUnknown4be710[0]`.
    - Clears settings dirty flag `g_field4bfb0f = 0`.
+
+## Behavioral C follow-up
+
+The [complete current review](../ports/menu-apply-settings.md) replaces the
+former two local assembly blocks with volatile C operand captures. Selected
+index/split/map/publication and lap/difficulty/publication retain original
+order; both six-word fills retain DF. Names use a fifteen-byte destination
+stride and unchecked NUL-terminated copies, rather than a fifteen-byte limit.
+Long default names can overwrite the custom source before its later copy.
+With DF1 the scan walks backward and the original subtraction can move the
+copy source before its initial pointer. Current controls check those reads,
+spills, live source changes and backward fills instead of repairing them.
+
+There are 418 repeated-original/C cases, ten selected protected faults, a
+scoped lap mutation and 18,288 native original/repeated-original/C scenarios
+through the actual frame CALL and its following return-discard XOR. Native
+earlier routing/further rendering/file writes, malformed pointers and long
+synthetic default names remain excluded. The frame parent remains unfinished.
+The earlier code-size/fidelity label is retained historical provenance, not
+the behavioral acceptance criterion. Whole-game coverage on `bcb7c5e` predates
+this settings conversion.

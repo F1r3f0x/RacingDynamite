@@ -93,3 +93,20 @@ is the711th label,with no new allocation. Both complete restore/reset callbacks
 now match and compare only the low event byte with6. The defaults child remains
 596/578 different;the historical component receipts above are not current byte
 matches or full-game acceptance.
+
+## Assembly-free defaults and apply review
+
+The historical source forms and byte-matching statements above are superseded
+by the separate [defaults](../ports/menu-defaults.md) and
+[apply-settings](../ports/menu-apply-settings.md) behavioral reviews. Both
+complete definitions now use ordinary C in the existing owner, declarations
+and checked packed backing. The nine defaults layout guards remain. Each
+function has its own repeated-original/C ordering/state matrix, failing
+mutation, real native caller, source snapshot and reviewed evidence.
+
+The defaults matrix preserves every selected write-fault prefix under both
+DFs; apply covers interleaved selection publication, live map/lap operands,
+unchecked name overlap and backward string/fill behavior. These scoped
+contracts exclude native exception recovery, arbitrary caller aliases and
+full game fidelity. The independently reviewed game pair on `bcb7c5e` covers
+the earlier input ports and predates these settings conversions.

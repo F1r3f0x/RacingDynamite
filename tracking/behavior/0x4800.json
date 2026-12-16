@@ -1,0 +1,60 @@
+{
+  "rva": 18432,
+  "symbol": "Menu_ApplySettings",
+  "owner": "decomp/src/menu.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "menu-apply-settings-v1",
+  "scope": "Complete hybrid-to-C apply settings:25 interleaved selections, live car/lap operands, unchecked map/network aliases and name spills, backward scan/copy/fill quirks, wrapped lap/difficulty/split ordering and grid/mode/dirty publication.418 original/repeated-original/C cases:408returns10faults,408lap3-to4 detections;18288 native actual Frame CALL/return-discard scenarios, bothDFs and24maskedFP profiles.",
+  "assumptions": [
+    "Complete definitions stay in the existing menu.c owner with unchanged void cdecl declarations, packed storage, public aliases and build inputs. Only these two existing bodies change. The nine original defaults type/layout guards remain. Actual pinned VC4.2 /TC /O2 /Gy /Z7 /G5, an independent complete owner and a fresh full production link are verified. Different code sizes, registers, instructions and image hashes are allowed.",
+    "The authenticated Windows original is 915968 bytes, SHA7665e4e736bfd6c90790cedbb27e2de7e98a167374eb77933533c54ef0dc8782. Complete target and original caller fingerprints, actual direct CALLs and original values/layouts are checked. All known direct callers discard EAX. Inspection of the actual PE HIGHLOW entries found no absolute references to either function address; computed entries are not excluded by that inspection.",
+    "Every original model execution repeats on identical mapped inputs. Compare all mapped image/RAM bytes, strict shared reads/writes, return or first selected fault, partial memory, cdecl return stack/nonvolatile guards, DF and defined x87 state. Explicit FPtagFFFF/status0 precede zero or two known live values across all24 masked precision/rounding/live-stack profiles. tests/memory_digest.py reads every byte in ascending128KiB blocks.",
+    "Both are integer/string leaf routines. Actual compiler bodies have no unmodeled CALL relocations. The ordinary C memcmp direction probe, already reviewed in preview reset, preserves DF; the actual VC4.2 string intrinsics and hardware native checks bind this behavior to the pinned profile. No assembly, instruction blob, padding producer or fake runtime/callee enters production.",
+    "Each function has its own model, original controls, scoped source mutation, native caller, reviewed result and record. Both exact source/fixture sets are reachable through formal-v1. Each formal mutant also has its own reachable source ref. Earlier private native runs used candidate replacement objects with pending-input-pair production dependencies; they remain provisional and are not substituted for these fresh formal controls.",
+    "The separately reviewed original/qualified game pair onbcb7c5e completed startup/menus/loading,one three-lap Coop Championship track0,sixth/onepoint,quit/stablemenu and BestTimes/return. All34 actual captures were inspected320x200; bounded nonzero PCM was not listened to. That pair predates these settings ports. It supplies no new target call counts, complete parent coverage or fidelity verdict for them. Fresh actual-index linking/all-contract replay and a master receipt are still required.",
+    "Original apply RVA4800/606 bytes SHA53e856e93425a41ea3c01340187ad5f2a6817836d33deeade96f157ad5abb63a. Original Menu_Tick3307 SHA c29db725ca57cfbf02a44801ac7313c6af0b9dec036b8b966a583f0520f9115e calls4030A1/403112. Original frame6127 SHA0d09bece523009cde67c9e57367a23a615430b0853e7f2cba72b64715402934f calls40AF75 and discards EAX by XOR at40AF7A. All original callers are authenticated.",
+    "Volatile selected/split/map captures replace the first assembly block; live lap/difficulty captures and unsigned wrapped subtraction replace the second. Public selection triples, invalid difficulty retention, nonboolean split values, map indices12/15 overlapping network state and every scalar/publication phase remain. Both six-DWORD one fills use the inherited DF direction.",
+    "Actual strcpy intrinsics retain original NUL scan, DWORD/remainder copy and unbounded15-byte destination stride. DF1 scans backward and subtracts the count from its advanced pointer, so the copied source can precede its initial pointer. Independent controls verify the scan/count/copy address. Model cases include all11 authentic tag pointers and preceding square-table pointer words0/FFFFFFFF, plus controlled long strings and custom lengths0/3/14/15/31.",
+    "Five controlled long-default-name cases overwrite the later custom source before its copy. A first independent-control draft assumed unchanged Z bytes and failed those true-original cases. The corrected control reconstructs the live source after prior writes and verifies the final copied bytes, without dropping cases or ordering/fault guards. The failed draft is retained in build/menu-settings-pair-next/apply-independent-controls-v1.json.",
+    "Ten selected faults cover first/later null item, unmapped map atA00000, null name scan and readonly first name destination under bothDFs. Check exact first address/width, public prefix and partial bytes. The remaining408 cases return and all detect the lap constant mutation. Extraction aliasing, lap wrap, grid indices and final network-mode/dirty order have independent controls.",
+    "Native381 base cases across48 DF/FP profiles give18288 original/repeated-original/C scenarios. Execute the actual current complete frame body CALL span and its following actual XOREAX discard;one temporary continuation RET excludes further routing/rendering. Full frame and target bodies/relocations are authenticated. Both full original phases finish before testing C;all patches restore on normal completion.",
+    "Native original606-byte body independently recovers every PE HIGHLOW data operand, retaining internal relative branches unchanged. A private first decoder correctly stopped before execution after classifying a short internal branch as data;the corrected decoder validates/skips internal relative branches and retains equality with the complete PE HIGHLOW set. No validation was weakened.",
+    "Native authenticates all44 tag bytes and11 reversed pointers in the actual current image against original values. It uses authentic short names and bounded mapped IDs0..7, map indices12/15, invalid/nonboolean options, custom spills and lap wrap. Compare complete settings,25pages,100pointer bytes,64car/network bytes,stack guards/four saved registers,DF,physical FP and caller-zeroed result. Positive0;lap mutation181 atcase0phase3field1."
+  ],
+  "exclusions": [
+    "Accepts apply settings only;the hybrid frame parent stays open. Native earlier frame routing, later rendering/file writing, malformed pointers, protected faults, long synthetic default strings, authentic tag-prefix backward paths outside selected IDs0..7 and arbitrary stack/code aliases remain outside native coverage.",
+    "Modeled faults establish first address/width and partial-state order, not native exception PC/register context/private frames/recovery. Controlled data changes do not establish native concurrency/MMIO. EAX/arithmetic flags are not void-callee ABI promises;the actual frame XOR discards EAX. Unmasked traps and all possible malformed/alias/string histories are excluded.",
+    "Whole-game coverage onbcb7c5e predates this settings port. No complete game/menu, allassets/tracks, multiplayer, Championship progression, fullphysics/timing/pixel/audio fidelity or later-commit equivalence follows from this record."
+  ],
+  "fixtures": {
+    "tests/menu_apply_settings/run.py": "229edfad30f46694dbf4e42d22ced33d957be17d8d6d1468e38549402bb312d9",
+    "tests/memory_digest.py": "158eca48eb8feaa4dbb1d05f56eccdcce3d25e61347682f4d997a22282f9a2b2",
+    "tests/menu_apply_settings/oracle.py": "fabcf852ee8c40e7da3e9a12e62a1027dd2bb8fc18aa3cf2d7362e22e7d3cba3",
+    "tests/menu_apply_settings/original_controls.py": "4ac091cf5a7c98e076080e17f3bbacad3fdc9bf96b9fa86ac58ca15a472ce0f1",
+    "tests/menu_apply_settings/native_reference.py": "e4d9e0f5d096fb1a5fb3d34a61bb7487ce14341d22095ae756f48734be78d096",
+    "tests/menu_apply_settings/native_controls.py": "b59a734bdc7725a8f6fabc683c2bd8715caeb70960125a160d8ab16f2a915551",
+    "tests/menu_apply_settings/caller.c": "b64f810897f846e7b2083c874309a109640ed89215f59acb7f2c84bd7c5b4903",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82",
+    "tools/matching_core.py": "56bd7503aa01043143cef4193d8fdb48a2b4a35598776716fec28171c6c1d42c",
+    "tools/vendor_runtime.py": "746ce6e23d58a049150d14a811f75c2ea5fd51916817ee276c593271e7aca17b"
+  },
+  "review": {
+    "commit": "235c0af73cea0a692715cbce5d65ac33d5bc2ece",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-menu-settings-pair/formal-v1",
+    "result": "build/menu-apply-settings/f677f9a41b2544a887f251a3a608370e/result.json",
+    "result_sha256": "69202d28ef646da033a9902de4375aa0735a6970e49870482a3139d1054a5d83",
+    "owner_sha256": "8e793143ef2d088252b4f0ac84c89865c74a7b61e7f7a0ae8ca738b0944e4dd3",
+    "link_report_sha256": "974af054ae5d9421895261dfdd678b75733b5e53db0a06aac983d8d53dbcf578",
+    "cases_sha256": "bf84958a686f15e78dfe46ad35ea4d4d55a8891a753efea2122ade0b398bf6f8",
+    "cases": 418,
+    "mutation_detections": 408,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 181
+    }
+  }
+}

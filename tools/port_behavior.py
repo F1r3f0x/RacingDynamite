@@ -31,6 +31,14 @@ class Contract:
 
 # A review selects a known contract. Only the registry supplies executable paths.
 CONTRACTS = {
+    'menu-defaults-v1': Contract(
+        0xc810, '_Menu_InitDefaultSettings', 'tests/menu_defaults/run.py',
+        ('tests/memory_digest.py', 'tests/menu_defaults/oracle.py', 'tests/menu_defaults/original_controls.py', 'tests/menu_defaults/native_reference.py', 'tests/menu_defaults/native_controls.py', 'tests/menu_defaults/caller.c', 'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py', 'tools/matching_core.py', 'tools/vendor_runtime.py'),
+        Path('build/menu-defaults'), 181),
+    'menu-apply-settings-v1': Contract(
+        0x4800, '_Menu_ApplySettings', 'tests/menu_apply_settings/run.py',
+        ('tests/memory_digest.py', 'tests/menu_apply_settings/oracle.py', 'tests/menu_apply_settings/original_controls.py', 'tests/menu_apply_settings/native_reference.py', 'tests/menu_apply_settings/native_controls.py', 'tests/menu_apply_settings/caller.c', 'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py', 'tools/matching_core.py', 'tools/vendor_runtime.py'),
+        Path('build/menu-apply-settings'), 181),
     'menu-vehicle-update-v1': Contract(
         0x109d0, '_Menu_UpdateVehiclePreview', 'tests/menu_vehicle_update/run.py',
         ('tests/memory_digest.py', 'tests/menu_vehicle_update/oracle.py', 'tests/menu_vehicle_update/original_controls.py', 'tests/menu_vehicle_update/native_reference.py', 'tests/menu_vehicle_update/native_controls.py', 'tests/menu_vehicle_update/caller.c', 'tests/font_scan/contract.py', 'tests/menu_cheats/contract.py', 'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py', 'tools/matching_core.py', 'tools/vendor_runtime.py'),

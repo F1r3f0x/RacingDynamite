@@ -88,3 +88,13 @@ REP spans and split saved-register frames. Current source-native/index evidence
 supersedes the old differing defaults implementation;historical behavioral reports
 remain historical. Remaining game functions and executable layout/equality are
 unfinished.
+
+## Default settings behavioral C review
+
+The preceding defaults byte-matching section is historical. The production
+initializer is now complete ordinary C, retaining the original nine layout
+guards, all 100 ordered stores, unchanged gaps and both DF-dependent one fills.
+The [current review and evidence](../ports/menu-defaults.md) distinguish 344
+model cases, 200 selected store faults, a failing mutation and 5,040 native
+restore-caller scenarios from the retained assembly receipts. No exact-code,
+private-exception-frame or complete-game fidelity claim accompanies this port.

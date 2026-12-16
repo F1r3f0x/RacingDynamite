@@ -54,3 +54,21 @@ the same cells previously documented in windows_menu_data_prefix.md.
 | $T28630 | 0x479128 |
 | $T28854 | 0x479278 |
 | $T28855 | 0x479280 |
+
+## Apply-settings C review
+
+The two schedule assembly blocks described above are historical. The
+[complete C review](../ports/menu-apply-settings.md) preserves their observable
+operand/publication order with volatile captures, without requiring matching
+registers, size or instruction hashes. Actual `/TC /G5` model and native
+comparisons cover both DF values. The eleven tag bytes/pointers stay unchanged
+and are authenticated in the native image; modeled authentic-data cases also
+cover backward reads into the preceding square-table pointer.
+
+The fifteen-byte name destination stride does not bound copying. Five modeled
+long-default-string cases overwrite the custom source before its later copy;
+the live changed source is checked. The native matrix uses authentic short
+tags, not these synthetic long strings. DF1 scans backward and subtracts its
+count from the advanced pointer before copying, preserving the original
+preceding-data reads. Selected faults establish partial-state behavior, not
+Windows exception PC/frame recovery or arbitrary name histories.

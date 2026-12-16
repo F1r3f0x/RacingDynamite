@@ -95,3 +95,23 @@ actual-index capture,original evidence,semantic oracle and observer include hash
 are bound in build/menu-defaults-final-receipt.json. Remaining differences,21
 unreviewed entries,original absolute layout/non-code metadata,two clean identical
 images and complete native game acceptance remain unfinished.
+
+## Behavioral assembly-free C follow-up
+
+The schedules and native machine-code receipts above describe the retained
+historical assembly implementation. The complete initializer now has a
+[behavioral C review](../ports/menu-defaults.md), with the nine type/layout
+guards retained and an ordinary C direction probe preserving both original
+REP spans. Both spans write one: nine DWORDs at offset `0x48`, then seven at
+`0x163`. Backward overwrites, every store width/order and opaque bytes remain.
+New controls compare 344 repeated-original/C cases, including every one of the
+100 protected store positions under both DF values, a format mutation and
+5,040 native scenarios through the complete real restore caller.
+
+This replaces the production assembly exception, without retaining its
+register allocation, incidental EAX/arithmetic flags, private frames or exact
+instruction sizes. Actual original callers discard the void return. Selected
+model faults check address/width and partial bytes; native exception PC/frame
+state and recovery are outside the C verdict. Historical reports are preserved,
+not recast as fresh C evidence. Whole-game observations on `bcb7c5e` precede
+this initializer conversion.

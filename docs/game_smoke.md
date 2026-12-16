@@ -767,3 +767,36 @@ integration after the script-command and record-rendering ports. It does not
 measure target call counts, certify later input ports, Championship progression,
 multiplayer, exhaustive assets/tracks, physics, timing, pixel or audio fidelity.
 Live progress comes from `python tools/port_status.py`.
+
+## Reviewed preview and page-key integration
+
+At `bcb7c5e`, serial authenticated-original and qualified controls each completed
+one Coop solo Championship on track 0: three laps, PL1 sixth-place results,
+one point, quit and stable main-menu return. Both then visited Best Times,
+displayed Total records for Moosejaw Falls, and returned to a stable main menu.
+Game, observer, driver, launcher and foreground supervisor exited zero, with no
+captured signals or extra return assistance. All 17 actual captures per image
+were directly inspected at their raw 320×200 size. Original results were
+4:06:57; qualified results were 3:54:72. Bounded nonzero PCM was retained without
+listening or an audio-fidelity verdict.
+[Retained pair](../build/menu-input-batch-next/championship-pair-v2.json) and
+[direct image review and limits](../build/menu-input-batch-next/championship-review-v2.json).
+
+Both used four initial Returns under the same adaptive policy; actual timing,
+steering and race outcomes beyond PL1 differed. The grid and first menu-return
+captures show iris transitions. Both sampled logical main selection 0 before
+three Down sends, then Return into records and Escape back to selection 3.
+The five visible record rows/times agreed. These observations do not establish
+pixel or timing equivalence. The copied retry-reference image is an input
+template and is excluded from the 17 new captures.
+
+All 272 original and 261 qualified grid-through-records-return mode samples
+stayed 320×200. Their 264 and 252 native Wine racing-window samples were
+foreground, noniconic and 320×200. Non-atomic samples do not establish host
+Wayland activation or DirectDraw surface state; earlier intermittent display,
+input and interruption causes remain open. This pair checks ordinary integration
+after the preview/page-key C changes, without instrumented target call counts,
+complete parent coverage, Championship progression, multiplayer, exhaustive
+assets/tracks, full physics, timing, pixel or audio fidelity. It predates the
+subsequent defaults/apply-settings ports. Live progress comes from
+`python tools/port_status.py`.

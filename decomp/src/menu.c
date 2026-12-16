@@ -1899,6 +1899,11 @@ const char *g_defaultDriverNames[11] = {
  * @fidelity EXACT
  */
 void Menu_ApplySettings(void) {
+    const unsigned char reverse_marker[3] = {1, 0, 0};
+    const unsigned char forward_marker[3] = {0, 0, 0};
+    volatile uintptr_t destination;
+    volatile uint32_t word_step;
+    volatile int32_t selected, split, mapped, laps, difficulty;
     int32_t i;
     const char *src;
     char *dst;
@@ -1925,20 +1930,14 @@ void Menu_ApplySettings(void) {
     }
 
     /* Keep the split-screen comparison live across the first car publication. */
-    __asm {
-        mov eax, dword ptr [g_menuPersistentSettings.player_selected_car]
-        mov edx, dword ptr [g_menuPersistentSettings.game_splitscreen]
-        cmp edx, 1
-        mov ecx, dword ptr [g_menuCarNetworkState.car_indices + eax*4]
-        mov dword ptr [g_menuPersistentSettings.player_car_ids], ecx
-        jne settings_single_car
-        mov eax, dword ptr [g_menuPersistentSettings.player_selected_car + 4]
-        mov ecx, dword ptr [g_menuCarNetworkState.car_indices + eax*4]
-        mov dword ptr [g_menuPersistentSettings.player_car_ids + 4], ecx
-        jmp settings_cars_ready
-settings_single_car:
-        mov dword ptr [g_menuPersistentSettings.player_car_ids + 4], 1
-settings_cars_ready:
+    selected = g_playerSelectedCar[0];
+    split = g_gameSplitscreen;
+    mapped = g_carIndexMap[selected];
+    g_playerCarIds[0] = mapped;
+    if (split == 1) {
+        g_playerCarIds[1] = g_carIndexMap[g_playerSelectedCar[1]];
+    } else {
+        g_playerCarIds[1] = 1;
     }
 
     for (i = 2; i < 8; i++) {
@@ -1967,8 +1966,11 @@ settings_cars_ready:
         g_player2Active = 1;
     }
 
+    word_step = memcmp(reverse_marker + 1, forward_marker + 1, 2) == 0 ? 4u : 0u - 4u;
+    destination = (uintptr_t)&g_playerActive[0];
     for (i = 0; i < 6; i++) {
-        g_playerActive[i] = 1;
+        *(volatile uint32_t *)destination = 1;
+        destination += word_step;
     }
 
     g_field4bf6df = 0;
@@ -1981,8 +1983,10 @@ settings_cars_ready:
         g_field4bf6e3 = 1;
     }
 
+    destination = (uintptr_t)&g_field4bf6e7[0];
     for (i = 0; i < 6; i++) {
-        g_field4bf6e7[i] = 1;
+        *(volatile uint32_t *)destination = 1;
+        destination += word_step;
     }
 
     if (g_gameDifficulty == 0) {
@@ -1992,23 +1996,15 @@ settings_cars_ready:
     }
 
     /* The original reads difficulty before publishing the wrapped lap result. */
-    __asm {
-        mov eax, 3
-        mov ecx, dword ptr [g_menuPersistentSettings.menu_lap_count]
-        sub eax, ecx
-        mov edx, dword ptr [g_menuPersistentSettings.game_difficulty]
-        mov dword ptr [g_menuPersistentSettings.unknown_4bf687], eax
-        cmp edx, 2
-        je settings_difficulty_two
-        mov dword ptr [g_menuPersistentSettings.unknown_4bf6d3], 6
-        jmp settings_difficulty_ready
-settings_difficulty_two:
-        mov dword ptr [g_menuPersistentSettings.unknown_4bf6d3], 2
-        mov eax, dword ptr [g_menuPersistentSettings.game_splitscreen]
-        test eax, eax
-        jne settings_difficulty_ready
-        mov dword ptr [g_menuPersistentSettings.unknown_4bf6d3], 1
-settings_difficulty_ready:
+    laps = g_menuLapCount;
+    difficulty = g_gameDifficulty;
+    g_field4bf687 = (int32_t)(3u - (uint32_t)laps);
+    if (difficulty != 2) {
+        g_field4bf6d3 = 6;
+    } else {
+        g_field4bf6d3 = 2;
+        if (!g_gameSplitscreen)
+            g_field4bf6d3 = 1;
     }
 
     for (i = 0; i < 8; i++) {
@@ -4228,11 +4224,9 @@ extern volatile int32_t g_menuVehiclePreviewFirstFrame;               /* VA 0x00
  * @original Menu_InitDefaultSettings (IGN_WIN.EXE @ 0x0040C810, menu.c)
  * @fidelity EXACT
  */
-/* Documented register/store-schedule exception after full-owner C diagnostics.
- * REP follows incoming DF;do not insert CLD or replace it with forward stores.
- * All operands name members of the existing checked persistent settings type.
- * See docs/ghidra/windows_menu_defaults_schedule.md. */
-__declspec(naked)
+/* Preserve the original DF-sensitive store schedule in ordinary C.
+ * The layout guards below protect the serialized settings spans.
+ * See docs/ports/menu-defaults.md. */
 void Menu_InitDefaultSettings(void) {
     typedef char DefaultsSettingsBytes[(sizeof(g_menuPersistentSettings) == 1431) ? 1 : -1];
     typedef char DefaultsActiveSpan[(offsetof(MenuPersistentSettings, player1_custom_name) - offsetof(MenuPersistentSettings, unknown_4bf5c8) == 9 * 4) ? 1 : -1];
@@ -4243,108 +4237,103 @@ void Menu_InitDefaultSettings(void) {
     typedef char DefaultsDifficultyDWORD[(sizeof(g_menuSettingDifficulty) == 4) ? 1 : -1];
     typedef char DefaultsPlayerOneName[(sizeof(g_menuPersistentSettings.player1_custom_name) == 15) ? 1 : -1];
     typedef char DefaultsPlayerTwoName[(sizeof(g_menuPersistentSettings.player2_custom_name) == 15) ? 1 : -1];
-    __asm {
-        mov dword ptr [g_menuPersistentSettings.unknown_4bf580], 30
-        push ebx
-        mov eax, 1
-        push edi
-        xor ebx, ebx
-        mov dword ptr [g_menuPersistentSettings.game_splitscreen], ebx
-        mov dword ptr [g_menuPersistentSettings.game_difficulty], ebx
-        mov dword ptr [g_menuPersistentSettings.unknown_4bf58c], ebx
-        mov dword ptr [g_menuPersistentSettings.unknown_4bf590], eax
-        mov edx, 2
-        mov dword ptr [g_menuPersistentSettings.unknown_4bf594], eax
-        mov dword ptr [g_menuPersistentSettings.unknown_4bf598], eax
-        mov dword ptr [g_menuPersistentSettings.player_car_ids], ebx
-        mov dword ptr [g_menuPersistentSettings.player_car_ids + 2*4], 3
-        mov ecx, 8
-        mov dword ptr [g_menuPersistentSettings.player_car_ids + 1*4], edx
-        mov dword ptr [g_menuPersistentSettings.player_car_ids + 6*4], ecx
-        mov dword ptr [g_menuPersistentSettings.player_car_ids + 7*4], ecx
-        mov dword ptr [g_menuPersistentSettings.unknown_4bf5bc], ebx
-        mov dword ptr [g_menuPersistentSettings.player_selected_car], ebx
-        mov edi, offset g_menuPersistentSettings.unknown_4bf5c8
-        mov dword ptr [g_menuPersistentSettings.player_selected_car + 4], ebx
-        mov dword ptr [g_menuPersistentSettings.player_car_ids + 3*4], 4
-        mov dword ptr [g_menuPersistentSettings.player_car_ids + 4*4], 5
-        mov dword ptr [g_menuPersistentSettings.player_car_ids + 5*4], 7
-        mov ecx, 9
-        rep stosd
-        mov ecx, 'P'
-        mov byte ptr [g_menuPersistentSettings.player1_custom_name + 3], bl
-        mov byte ptr [g_menuPersistentSettings.player1_custom_name], cl
-        mov byte ptr [g_menuPersistentSettings.player2_custom_name], cl
-        mov byte ptr [g_menuPersistentSettings.player1_custom_name + 1], 'L'
-        mov byte ptr [g_menuPersistentSettings.player2_custom_name + 3], bl
-        mov dword ptr [g_menuPersistentSettings.unknown_4bf673], ebx
-        mov dword ptr [g_menuPersistentSettings.unknown_4bf677], ebx
-        mov dword ptr [g_menuPersistentSettings.unknown_4bf67b], eax
-        mov byte ptr [g_menuPersistentSettings.player1_custom_name + 2], '1'
-        mov byte ptr [g_menuPersistentSettings.player2_custom_name + 1], 'L'
-        mov dword ptr [g_menuPersistentSettings.unknown_4bf687], ebx
-        mov dword ptr [g_menuPersistentSettings.unknown_4bf68b], ebx
-        mov dword ptr [g_menuPersistentSettings.unknown_4bf6db], ebx
-        mov dword ptr [g_menuPersistentSettings.unknown_4bf68f], ebx
-        mov dword ptr [g_menuPersistentSettings.unknown_4bf693], eax
-        mov dword ptr [g_menuPersistentSettings.unknown_4bf697], eax
-        mov dword ptr [g_menuPersistentSettings.unknown_4bf69b], edx
-        mov dword ptr [g_menuPersistentSettings.unknown_4bf69f], edx
-        mov dword ptr [g_menuPersistentSettings.unknown_4bf6a3], ebx
-        mov dword ptr [g_menuPersistentSettings.unknown_4bf6a7], ebx
-        mov dword ptr [g_menuPersistentSettings.unknown_4bf6ab], ebx
-        mov dword ptr [g_menuPersistentSettings.unknown_4bf6af], ebx
-        mov byte ptr [g_menuPersistentSettings.player2_custom_name + 2], '2'
-        mov dword ptr [g_menuPersistentSettings.unknown_4bf67f], 10
-        mov dword ptr [g_menuPersistentSettings.menu_lap_count], 3
-defaults_car_index:
-        mov dword ptr [g_menuPersistentSettings.unknown_4bf6b3 + ebx*4], ebx
-        inc ebx
-        cmp ebx, 8
-        jl defaults_car_index
-        xor edx, edx
-        mov edi, offset g_menuPersistentSettings.unknown_4bf6e3
-        mov eax, 1
-        mov ecx, 7
-        mov dword ptr [g_menuPersistentSettings.unknown_4bf6d7], edx
-        mov dword ptr [g_menuPersistentSettings.unknown_4bf6df], edx
-        mov dword ptr [g_menuPersistentSettings.unknown_4bf6d3], 1
-        rep stosd
-        mov byte ptr [g_menuPersistentSettings.unknown_4bf6ff], 0xcb
-        mov byte ptr [g_menuPersistentSettings.unknown_4bf6ff + 1], 0xcd
-        mov byte ptr [g_menuPersistentSettings.unknown_4bf6ff + 2], 0xc8
-        mov byte ptr [g_menuPersistentSettings.unknown_4bf6ff + 3], 0xd0
-        mov byte ptr [g_menuPersistentSettings.unknown_4bf6ff + 4], 0x35
-        mov byte ptr [g_menuPersistentSettings.unknown_4bf6ff + 5], 0x34
-        mov byte ptr [g_menuPersistentSettings.unknown_4bf6ff + 6], 0x36
-        mov byte ptr [g_menuPersistentSettings.unknown_4bf6ff + 7], 0x28
-        mov byte ptr [g_menuPersistentSettings.unknown_4bf6ff + 8], 0x2e
-        mov byte ptr [g_menuPersistentSettings.unknown_4bf6ff + 9], 0x30
-        mov byte ptr [g_menuPersistentSettings.unknown_4bf6ff + 10], 0x21
-        mov byte ptr [g_menuPersistentSettings.unknown_4bf6ff + 11], 0x2f
-        mov byte ptr [g_menuPersistentSettings.unknown_4bf6ff + 12], 0x2b
-        mov dword ptr [g_menuPersistentSettings.unknown_4bf70f], edx
-        mov dword ptr [g_menuPersistentSettings.unknown_4bf713], edx
-        mov byte ptr [g_menuPersistentSettings.unknown_4bf6ff + 13], 0x2a
-        mov eax, '1'
-        mov byte ptr [g_menuPersistentSettings.unknown_4bf71b + 2], dl
-        mov byte ptr [g_menuPersistentSettings.unknown_4bf71b + 1], al
-        mov byte ptr [g_menuPersistentSettings.unknown_4bf72a], al
-        mov byte ptr [g_menuPersistentSettings.unknown_4bf6ff + 14], 0x2c
-        mov byte ptr [g_menuPersistentSettings.unknown_4bf72a + 2], dl
-        mov dword ptr [g_menuPersistentSettings.unknown_4bfaff], edx
-        mov dword ptr [g_menuPersistentSettings.unknown_4bfb03], edx
-        mov dword ptr [g_menuPersistentSettings.menu_setting_player_count], edx
-        mov dword ptr [g_menuPersistentSettings.menu_setting_player_mode], edx
-        mov dword ptr [g_menuPersistentSettings.unknown_4bfb0f], edx
-        pop edi
-        mov dword ptr [g_menuPersistentSettings.menu_setting_difficulty], edx
-        mov byte ptr [g_menuPersistentSettings.unknown_4bf6ff + 15], 0x1f
-        mov byte ptr [g_menuPersistentSettings.unknown_4bf71b], 'G'
-        mov byte ptr [g_menuPersistentSettings.unknown_4bf72a + 1], '2'
-        pop ebx
-        ret
+    const unsigned char reverse_marker[3] = {1, 0, 0};
+    const unsigned char forward_marker[3] = {0, 0, 0};
+    volatile uintptr_t destination;
+    volatile uint32_t word_step;
+    int32_t i;
+
+    g_field4bf580 = 30;
+    g_gameSplitscreen = 0;
+    g_gameDifficulty = 0;
+    g_field4bf58c = 0;
+    g_field4bf590 = 1;
+    g_field4bf594 = 1;
+    g_field4bf598 = 1;
+    g_playerCarIds[0] = 0;
+    g_playerCarIds[2] = 3;
+    g_playerCarIds[1] = 2;
+    g_playerCarIds[6] = 8;
+    g_playerCarIds[7] = 8;
+    g_menuPersistentSettings.unknown_4bf5bc = 0;
+    g_playerSelectedCar[0] = 0;
+    g_playerSelectedCar[1] = 0;
+    g_playerCarIds[3] = 4;
+    g_playerCarIds[4] = 5;
+    g_playerCarIds[5] = 7;
+
+    /* Original REP stores inherit DF and may overwrite prior defaults. */
+    word_step = memcmp(reverse_marker + 1, forward_marker + 1, 2) == 0 ? 4u : 0u - 4u;
+    destination = (uintptr_t)&g_field4bf5c8;
+    for (i = 0; i < 9; i++) {
+        *(volatile uint32_t *)destination = 1;
+        destination += word_step;
     }
+    g_player1CustomName[3] = 0;
+    g_player1CustomName[0] = 'P';
+    g_player2CustomName[0] = 'P';
+    g_player1CustomName[1] = 'L';
+    g_player2CustomName[3] = 0;
+    g_field4bf673 = 0;
+    g_field4bf677 = 0;
+    g_field4bf67b = 1;
+    g_player1CustomName[2] = '1';
+    g_player2CustomName[1] = 'L';
+    g_field4bf687 = 0;
+    g_field4bf68b = 0;
+    g_field4bf6db = 0;
+    g_field4bf68f = 0;
+    g_field4bf693 = 1;
+    g_field4bf697 = 1;
+    g_field4bf69b = 2;
+    g_field4bf69f = 2;
+    g_field4bf6a3 = 0;
+    g_field4bf6a7 = 0;
+    g_field4bf6ab = 0;
+    g_field4bf6af = 0;
+    g_player2CustomName[2] = '2';
+    g_field4bf67f = 10;
+    g_menuLapCount = 3;
+    for (i = 0; i < 8; i++)
+        g_field4bf6b3[i] = i;
+    g_field4bf6d7 = 0;
+    g_field4bf6df = 0;
+    g_field4bf6d3 = 1;
+    destination = (uintptr_t)&g_field4bf6e3;
+    for (i = 0; i < 7; i++) {
+        *(volatile uint32_t *)destination = 1;
+        destination += word_step;
+    }
+    g_field4bf6ff[0] = 0xcb;
+    g_field4bf6ff[1] = 0xcd;
+    g_field4bf6ff[2] = 0xc8;
+    g_field4bf6ff[3] = 0xd0;
+    g_field4bf6ff[4] = 0x35;
+    g_field4bf6ff[5] = 0x34;
+    g_field4bf6ff[6] = 0x36;
+    g_field4bf6ff[7] = 0x28;
+    g_field4bf6ff[8] = 0x2e;
+    g_field4bf6ff[9] = 0x30;
+    g_field4bf6ff[10] = 0x21;
+    g_field4bf6ff[11] = 0x2f;
+    g_field4bf6ff[12] = 0x2b;
+    g_field4bf70f = 0;
+    g_field4bf713 = 0;
+    g_field4bf6ff[13] = 0x2a;
+    g_field4bf71b[2] = 0;
+    g_field4bf71b[1] = '1';
+    g_field4bf72a[0] = '1';
+    g_field4bf6ff[14] = 0x2c;
+    g_field4bf72a[2] = 0;
+    g_field4bfaff = 0;
+    g_field4bfb03 = 0;
+    g_menuSettingPlayerCount = 0;
+    g_menuSettingPlayerMode = 0;
+    g_field4bfb0f = 0;
+    g_menuSettingDifficulty = 0;
+    g_field4bf6ff[15] = 0x1f;
+    g_field4bf71b[0] = 'G';
+    g_field4bf72a[1] = '2';
 }
 
 
