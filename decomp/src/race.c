@@ -7483,300 +7483,149 @@ billboard_publish_size:
 }
 
 /* @original sub_00431D00 (IGN_WIN.EXE @ 0x00431D00, original source unknown)
- * @fidelity EXACT
+ * Behavioral review: tracking/behavior/0x31d00.json
+ * Snapshot type9 geometry/anchor/animation before callbacks; retain live UV reads.
  */
-/* Complete native schedule; see windows_race_native_effects.md. */
-__declspec(naked)
+/* Complete type9 snapshot-quad update. */
 void sub_00431D00(SceneryParticle *particle, int32_t slot)
 {
-    /* Borrowed native save/local/caller view; no C storage is allocated. */
-    typedef struct BillboardQuadNativeFrame {
-        unsigned int saved_ebp, saved_edi, saved_esi, saved_ebx;
-        int32_t frame;
-        LisaObjectVertex vertices[3];
-        int32_t vertex3_x, vertex3_y;
+    /* Type9 view of the existing packet; no new backing is allocated. */
+    typedef struct SnapshotQuadParticle {
+        int32_t type;
+        LisaObjectVertex vertices[4];
+        const volatile int32_t *frames;
+        uint32_t texture;
         LisaObjectVertex anchor;
-        int32_t step;
-        const int32_t *frames;
-        int32_t lifetime;
-        void *return_address;
-        SceneryParticle *particle;
-        int32_t slot;
-    } BillboardQuadNativeFrame;
-    enum {
-        BQ_WORD=sizeof(unsigned int),
-        BQ_FRAME_BYTES=offsetof(BillboardQuadNativeFrame,return_address),
-        BQ_LOCAL_BYTES=BQ_FRAME_BYTES-4*BQ_WORD,
-        BQ_FRAME=offsetof(BillboardQuadNativeFrame,frame),
-        BQ_V0_X=offsetof(BillboardQuadNativeFrame,vertices)+0*sizeof(LisaObjectVertex)+offsetof(LisaObjectVertex,x),
-        BQ_V0_Y=offsetof(BillboardQuadNativeFrame,vertices)+0*sizeof(LisaObjectVertex)+offsetof(LisaObjectVertex,y),
-        BQ_V0_Z=offsetof(BillboardQuadNativeFrame,vertices)+0*sizeof(LisaObjectVertex)+offsetof(LisaObjectVertex,z),
-        BQ_V1_X=offsetof(BillboardQuadNativeFrame,vertices)+1*sizeof(LisaObjectVertex)+offsetof(LisaObjectVertex,x),
-        BQ_V1_Y=offsetof(BillboardQuadNativeFrame,vertices)+1*sizeof(LisaObjectVertex)+offsetof(LisaObjectVertex,y),
-        BQ_V1_Z=offsetof(BillboardQuadNativeFrame,vertices)+1*sizeof(LisaObjectVertex)+offsetof(LisaObjectVertex,z),
-        BQ_V2_X=offsetof(BillboardQuadNativeFrame,vertices)+2*sizeof(LisaObjectVertex)+offsetof(LisaObjectVertex,x),
-        BQ_V2_Y=offsetof(BillboardQuadNativeFrame,vertices)+2*sizeof(LisaObjectVertex)+offsetof(LisaObjectVertex,y),
-        BQ_V2_Z=offsetof(BillboardQuadNativeFrame,vertices)+2*sizeof(LisaObjectVertex)+offsetof(LisaObjectVertex,z),
-        BQ_V3_X=offsetof(BillboardQuadNativeFrame,vertex3_x),
-        BQ_V3_Y=offsetof(BillboardQuadNativeFrame,vertex3_y),
-        BQ_ANCHOR_X=offsetof(BillboardQuadNativeFrame,anchor)+offsetof(LisaObjectVertex,x),
-        BQ_ANCHOR_Y=offsetof(BillboardQuadNativeFrame,anchor)+offsetof(LisaObjectVertex,y),
-        BQ_ANCHOR_Z=offsetof(BillboardQuadNativeFrame,anchor)+offsetof(LisaObjectVertex,z),
-        BQ_STEP=offsetof(BillboardQuadNativeFrame,step),
-        BQ_FRAMES=offsetof(BillboardQuadNativeFrame,frames),
-        BQ_LIFETIME=offsetof(BillboardQuadNativeFrame,lifetime),
-        BQ_PARTICLE=offsetof(BillboardQuadNativeFrame,particle),
-        BQ_SLOT=offsetof(BillboardQuadNativeFrame,slot),
-        BQ_P_TYPE=offsetof(SceneryParticle,type),
-        BQ_P_POS_X=offsetof(SceneryParticle,pos_x),
-        BQ_P_POS_Y=offsetof(SceneryParticle,pos_y),
-        BQ_P_POS_Z=offsetof(SceneryParticle,pos_z),
-        BQ_P_VEL_X=offsetof(SceneryParticle,vel_x),
-        BQ_P_VEL_Y=offsetof(SceneryParticle,vel_y),
-        BQ_P_VEL_Z=offsetof(SceneryParticle,vel_z),
-        BQ_P_DRAG=offsetof(SceneryParticle,drag),
-        BQ_P_GRAVITY=offsetof(SceneryParticle,gravity),
-        BQ_P_FIELD_24=offsetof(SceneryParticle,field_24),
-        BQ_P_FIELD_28=offsetof(SceneryParticle,field_28),
-        BQ_P_FIELD_2C=offsetof(SceneryParticle,field_2c),
-        BQ_P_ROT_X=offsetof(SceneryParticle,rot_x),
-        BQ_P_ROT_Y=offsetof(SceneryParticle,rot_y),
-        BQ_P_ROT_Z=offsetof(SceneryParticle,rot_z),
-        BQ_P_FIELD_3C=offsetof(SceneryParticle,field_3c),
-        BQ_P_FIELD_40=offsetof(SceneryParticle,field_40),
-        BQ_P_FIELD_44=offsetof(SceneryParticle,field_44),
-        BQ_P_FIELD_48=offsetof(SceneryParticle,field_48),
-        BQ_P_FIELD_4C=offsetof(SceneryParticle,field_4c),
-        BQ_P_LIFE=offsetof(SceneryParticle,life),
-        BQ_P_FIELD_54=offsetof(SceneryParticle,field_54)
-    };
-    typedef char BillboardQuadNativeFrameSize[(sizeof(BillboardQuadNativeFrame)==100)?1:-1];
-    typedef char BillboardQuadNativeFrameFrame[(BQ_WORD==4 && BQ_FRAME_BYTES==88 && BQ_LOCAL_BYTES==72)?1:-1];
-    typedef char BillboardQuadNativeFrameFields[(BQ_FRAME==16 && BQ_V0_X==20 && BQ_V0_Y==24 && BQ_V0_Z==28 && BQ_V1_X==32 && BQ_V1_Y==36 && BQ_V1_Z==40 && BQ_V2_X==44 && BQ_V2_Y==48 && BQ_V2_Z==52 && BQ_V3_X==56 && BQ_V3_Y==60 && BQ_ANCHOR_X==64 && BQ_ANCHOR_Y==68 && BQ_ANCHOR_Z==72 && BQ_STEP==76 && BQ_FRAMES==80 && BQ_LIFETIME==84 && BQ_PARTICLE==92 && BQ_SLOT==96)?1:-1];
-    typedef char BillboardQuadNativeFrameParticle[(sizeof(SceneryParticle)==100 && BQ_P_TYPE==0 && BQ_P_POS_X==4 && BQ_P_POS_Y==8 && BQ_P_POS_Z==12 && BQ_P_VEL_X==16 && BQ_P_VEL_Y==20 && BQ_P_VEL_Z==24 && BQ_P_DRAG==28 && BQ_P_GRAVITY==32 && BQ_P_FIELD_24==36 && BQ_P_FIELD_28==40 && BQ_P_FIELD_2C==44 && BQ_P_ROT_X==48 && BQ_P_ROT_Y==52 && BQ_P_ROT_Z==56 && BQ_P_FIELD_3C==60 && BQ_P_FIELD_40==64 && BQ_P_FIELD_44==68 && BQ_P_FIELD_48==72 && BQ_P_FIELD_4C==76 && BQ_P_LIFE==80 && BQ_P_FIELD_54==84)?1:-1];
-    __asm {
-        sub esp, BQ_LOCAL_BYTES
-        push ebx
-        push esi
-        mov esi, dword ptr [esp + BQ_PARTICLE - 2*BQ_WORD]
-        push edi
-        push ebp
-        nop
-        mov ecx, dword ptr [esi + BQ_P_POS_Y]
-        mov eax, dword ptr [esi + BQ_P_POS_X]
-        mov edx, dword ptr [esi + BQ_P_POS_Z]
-        mov dword ptr [esp + BQ_V0_X], eax
-        mov eax, dword ptr [esi + BQ_P_VEL_X]
-        mov dword ptr [esp + BQ_V0_Y], ecx
-        mov ecx, dword ptr [esi + BQ_P_VEL_Y]
-        mov dword ptr [esp + BQ_V0_Z], edx
-        mov edx, dword ptr [esi + BQ_P_VEL_Z]
-        mov dword ptr [esp + BQ_V1_X], eax
-        mov eax, dword ptr [esi + BQ_P_DRAG]
-        mov dword ptr [esp + BQ_V1_Y], ecx
-        mov ecx, dword ptr [esi + BQ_P_GRAVITY]
-        mov dword ptr [esp + BQ_V1_Z], edx
-        mov edx, dword ptr [esi + BQ_P_FIELD_24]
-        mov dword ptr [esp + BQ_V2_X], eax
-        mov eax, dword ptr [esi + BQ_P_FIELD_28]
-        mov dword ptr [esp + BQ_V2_Y], ecx
-        mov ecx, dword ptr [esi + BQ_P_FIELD_2C]
-        mov edi, dword ptr [esi + BQ_P_ROT_Y]
-        mov dword ptr [esp + BQ_V2_Z], edx
-        mov dword ptr [esp + BQ_V3_X], eax
-        mov edx, dword ptr [esi + BQ_P_ROT_X]
-        mov eax, dword ptr [esi + BQ_P_FIELD_3C]
-        mov ebx, dword ptr [esi + BQ_P_FIELD_40]
-        mov ebp, dword ptr [esi + BQ_P_FIELD_44]
-        mov dword ptr [esp + BQ_V3_Y], ecx
-        mov dword ptr [esp + BQ_FRAMES], edi
-        mov ecx, dword ptr [esi + BQ_P_ROT_Z]
-        mov dword ptr [esp + BQ_ANCHOR_X], eax
-        mov eax, dword ptr [esi + BQ_P_FIELD_48]
-        mov dword ptr [esp + BQ_ANCHOR_Y], ebx
-        mov ebx, dword ptr [esi + BQ_P_FIELD_4C]
-        mov dword ptr [esp + BQ_ANCHOR_Z], ebp
-        mov edi, dword ptr [esp + BQ_SLOT]
-        mov dword ptr [esp + BQ_FRAME], eax
-        mov eax, dword ptr [esi + BQ_P_FIELD_54]
-        mov dword ptr [esp + BQ_STEP], ebx
-        mov ebx, dword ptr [esi + BQ_P_LIFE]
-        mov dword ptr [esp + BQ_LIFETIME], eax
-        test ebx, ebx
-        jne quad_publish_descriptor
-        lea ebp, [edi + edi*4]
-        mov eax, dword ptr [esp + BQ_V0_X]
-        lea ebp, [ebp + ebp*4]
-        shl ebp, 5
-        mov dword ptr [g_sceneryGeometryRecords + ebp], 4
-        mov dword ptr [g_sceneryGeometryRecords + 4 + ebp], 2
-        mov dword ptr [g_sceneryGeometryRecords + 8 + ebp], eax
-        mov eax, dword ptr [esp + BQ_V0_Y]
-        mov dword ptr [g_sceneryGeometryRecords + 12 + ebp], eax
-        mov eax, dword ptr [esp + BQ_V0_Z]
-        mov dword ptr [g_sceneryGeometryRecords + 16 + ebp], eax
-        mov eax, dword ptr [esp + BQ_V1_X]
-        mov dword ptr [g_sceneryGeometryRecords + 20 + ebp], eax
-        mov eax, dword ptr [esp + BQ_V1_Y]
-        mov dword ptr [g_sceneryGeometryRecords + 24 + ebp], eax
-        mov eax, dword ptr [esp + BQ_V1_Z]
-        mov dword ptr [g_sceneryGeometryRecords + 28 + ebp], eax
-        mov eax, dword ptr [esp + BQ_V2_X]
-        mov dword ptr [g_sceneryGeometryRecords + 32 + ebp], eax
-        mov eax, dword ptr [esp + BQ_V2_Y]
-        mov dword ptr [g_sceneryGeometryRecords + 36 + ebp], eax
-        mov eax, dword ptr [esp + BQ_V2_Z]
-        mov dword ptr [g_sceneryGeometryRecords + 40 + ebp], eax
-        mov eax, dword ptr [esp + BQ_V3_X]
-        mov dword ptr [g_sceneryGeometryRecords + 44 + ebp], eax
-        mov eax, dword ptr [esp + BQ_V3_Y]
-        mov dword ptr [g_sceneryGeometryRecords + 48 + ebp], eax
-        mov eax, 0x13
-        mov dword ptr [g_sceneryGeometryRecords + 52 + ebp], edx
-        mov dword ptr [g_sceneryGeometryRecords + 56 + ebp], eax
-        mov dword ptr [g_sceneryGeometryRecords + 60 + ebp], 0
-        mov dword ptr [g_sceneryGeometryRecords + 64 + ebp], 1
-        mov dword ptr [g_sceneryGeometryRecords + 68 + ebp], 2
-        push 0
-        mov dword ptr [g_sceneryGeometryRecords + 96 + ebp], ecx
-        push 0x14
-        mov dword ptr [g_sceneryGeometryRecords + 100 + ebp], eax
-        mov dword ptr [g_sceneryGeometryRecords + 104 + ebp], 0
-        mov dword ptr [g_sceneryGeometryRecords + 108 + ebp], 2
-        mov dword ptr [g_sceneryGeometryRecords + 112 + ebp], 3
-        push 0
-        mov eax, edi
-        shl eax, 5
-        push 0xc8
-        push ecx
-        mov dword ptr [g_sceneryGeometryRecords + 140 + ebp], ecx
-        add ebp, offset g_sceneryGeometryRecords
-        mov ecx, dword ptr [g_pSceneryObjectDescriptors]
-        push ebp
-        add eax, ecx
-        push eax
-        call Lisa_SetDynamicObjectMesh
-        add esp, 0x1c
-quad_publish_descriptor:
-        mov ebp, edi
-        mov eax, dword ptr [esp + BQ_ANCHOR_X]
-        shl ebp, 5
-        mov ecx, dword ptr [g_pSceneryObjectDescriptors]
-        cdq
-        and edx, 0x3ff
-        add eax, edx
-        sar eax, 0xa
-        mov dword ptr [ebp + ecx + 4], eax
-        mov eax, dword ptr [esp + BQ_ANCHOR_Y]
-        cdq
-        and edx, 0x3ff
-        mov ecx, dword ptr [g_pSceneryObjectDescriptors]
-        add eax, edx
-        sar eax, 0xa
-        mov dword ptr [ebp + ecx + 8], eax
-        mov eax, dword ptr [esp + BQ_ANCHOR_Z]
-        cdq
-        and edx, 0x3ff
-        mov ecx, dword ptr [g_pSceneryObjectDescriptors]
-        add eax, edx
-        sar eax, 0xa
-        mov dword ptr [ebp + ecx + 0xc], eax
-        mov eax, dword ptr [g_pSceneryObjectDescriptors]
-        xor ecx, ecx
-        mov dword ptr [ebp + eax + 0x10], ecx
-        mov eax, dword ptr [g_pSceneryObjectDescriptors]
-        mov dword ptr [ebp + eax + 0x14], ecx
-        mov eax, dword ptr [g_pSceneryObjectDescriptors]
-        mov dword ptr [ebp + eax + 0x18], ecx
-        mov eax, dword ptr [g_pSceneryObjectDescriptors]
-        add eax, ebp
-        push eax
-        mov edx, dword ptr [eax + 0x1c]
-        cmp edx, ecx
-        jne short quad_update_descriptor
-        call Lisa_MoveDynamicObject
-        jmp short quad_renderer_cleanup
-quad_update_descriptor:
-        call Lisa_UpdateObjectSpatialGrid
-        add esp, 4
-        test eax, eax
-        je short quad_advance_frame
-        push offset g_raceParticleErrors + PARTICLE_ERROR_WATER_SPLASH
-        call Log_Printf
-quad_renderer_cleanup:
-        add esp, 4
-quad_advance_frame:
-        mov eax, dword ptr [esp + BQ_STEP]
-        mov ecx, dword ptr [esp + BQ_FRAME]
-        add ecx, eax
-        lea edx, [edi + edi*4]
-        mov dword ptr [esp + BQ_FRAME], ecx
-        mov eax, dword ptr [esp + BQ_FRAME]
-        lea ecx, [edx + edx*4]
-        cdq
-        shl ecx, 5
-        and edx, 0x3ff
-        add eax, edx
-        mov edx, dword ptr [esp + BQ_FRAMES]
-        sar eax, 0xa
-        shl eax, 4
-        add edx, eax
-        mov eax, dword ptr [edx]
-        shl eax, 8
-        mov dword ptr [g_sceneryGeometryRecords + 72 + ecx], eax
-        mov eax, dword ptr [edx + 0xc]
-        shl eax, 8
-        mov dword ptr [g_sceneryGeometryRecords + 76 + ecx], eax
-        mov eax, dword ptr [edx]
-        shl eax, 8
-        mov dword ptr [g_sceneryGeometryRecords + 80 + ecx], eax
-        mov eax, dword ptr [edx + 4]
-        shl eax, 8
-        mov dword ptr [g_sceneryGeometryRecords + 84 + ecx], eax
-        mov eax, dword ptr [edx + 8]
-        shl eax, 8
-        mov dword ptr [g_sceneryGeometryRecords + 88 + ecx], eax
-        mov eax, dword ptr [edx + 4]
-        shl eax, 8
-        mov dword ptr [g_sceneryGeometryRecords + 92 + ecx], eax
-        mov eax, dword ptr [edx]
-        shl eax, 8
-        mov dword ptr [g_sceneryGeometryRecords + 116 + ecx], eax
-        mov eax, dword ptr [edx + 0xc]
-        shl eax, 8
-        mov dword ptr [g_sceneryGeometryRecords + 120 + ecx], eax
-        mov eax, dword ptr [edx + 8]
-        shl eax, 8
-        mov dword ptr [g_sceneryGeometryRecords + 124 + ecx], eax
-        mov eax, dword ptr [edx + 4]
-        shl eax, 8
-        mov dword ptr [g_sceneryGeometryRecords + 128 + ecx], eax
-        mov eax, dword ptr [edx + 8]
-        shl eax, 8
-        inc ebx
-        mov dword ptr [g_sceneryGeometryRecords + 132 + ecx], eax
-        mov eax, dword ptr [edx + 0xc]
-        shl eax, 8
-        mov dword ptr [g_sceneryGeometryRecords + 136 + ecx], eax
-        mov eax, dword ptr [esp + BQ_LIFETIME]
-        cmp ebx, eax
-        jl short quad_publish_age_frame
-        add ebp, dword ptr [g_pSceneryObjectDescriptors]
-        push ebp
-        call sub_00447150
-        add esp, 4
-        mov dword ptr [esi + BQ_P_TYPE], 0
-quad_publish_age_frame:
-        mov eax, dword ptr [esp + BQ_FRAME]
-        mov dword ptr [esi + BQ_P_LIFE], ebx
-        pop ebp
-        mov dword ptr [esi + BQ_P_FIELD_48], eax
-        pop edi
-        pop esi
-        pop ebx
-        add esp, BQ_LOCAL_BYTES
-        ret
+        int32_t frame, step, age, lifetime;
+        uint8_t opaque_tail[12];
+    } SnapshotQuadParticle;
+    typedef char SnapshotQuadLayout[(sizeof(SnapshotQuadParticle) == 100 &&
+        sizeof(void *) == 4 && offsetof(SnapshotQuadParticle, vertices) == 4 &&
+        offsetof(SnapshotQuadParticle, frames) == 52 &&
+        offsetof(SnapshotQuadParticle, texture) == 56 &&
+        offsetof(SnapshotQuadParticle, anchor) == 60 &&
+        offsetof(SnapshotQuadParticle, frame) == 72 &&
+        offsetof(SnapshotQuadParticle, step) == 76 &&
+        offsetof(SnapshotQuadParticle, age) == 80 &&
+        offsetof(SnapshotQuadParticle, lifetime) == 84 &&
+        offsetof(SnapshotQuadParticle, opaque_tail) == 88) ? 1 : -1];
+    volatile SnapshotQuadParticle *p = (volatile SnapshotQuadParticle *)particle;
+    volatile RaceBillboardQuadMesh *mesh;
+    volatile LisaObjectDescriptor *descriptor;
+    const volatile int32_t *frames;
+    LisaObjectVertex vertices[4], anchor;
+    int32_t frame, step, lifetime, age;
+    uint32_t texture;
+    uint32_t geometry_offset = (uint32_t)slot * 800u;
+    uint32_t descriptor_offset = (uint32_t)slot * 32u;
+
+    /* Snapshot every input before the renderer can change shared state. */
+    vertices[0].y = p->vertices[0].y;
+    vertices[0].x = p->vertices[0].x;
+    vertices[0].z = p->vertices[0].z;
+    vertices[1].x = p->vertices[1].x;
+    vertices[1].y = p->vertices[1].y;
+    vertices[1].z = p->vertices[1].z;
+    vertices[2].x = p->vertices[2].x;
+    vertices[2].y = p->vertices[2].y;
+    vertices[2].z = p->vertices[2].z;
+    vertices[3].x = p->vertices[3].x;
+    vertices[3].y = p->vertices[3].y;
+    frames = p->frames;
+    vertices[3].z = p->vertices[3].z;
+    anchor.x = p->anchor.x;
+    anchor.y = p->anchor.y;
+    anchor.z = p->anchor.z;
+    texture = p->texture;
+    frame = p->frame;
+    step = p->step;
+    lifetime = p->lifetime;
+    age = p->age;
+
+    mesh = (volatile RaceBillboardQuadMesh *)
+        ((uintptr_t)g_sceneryGeometryRecords + geometry_offset);
+    if (age == 0) {
+        mesh->vertex_count = 4;
+        mesh->polygon_count = 2;
+        mesh->vertices[0].x = vertices[0].x;
+        mesh->vertices[0].y = vertices[0].y;
+        mesh->vertices[0].z = vertices[0].z;
+        mesh->vertices[1].x = vertices[1].x;
+        mesh->vertices[1].y = vertices[1].y;
+        mesh->vertices[1].z = vertices[1].z;
+        mesh->vertices[2].x = vertices[2].x;
+        mesh->vertices[2].y = vertices[2].y;
+        mesh->vertices[2].z = vertices[2].z;
+        mesh->vertices[3].x = vertices[3].x;
+        mesh->vertices[3].y = vertices[3].y;
+        mesh->vertices[3].z = vertices[3].z;
+        mesh->faces[0].field_00 = 19;
+        mesh->faces[0].indices[0] = 0;
+        mesh->faces[0].indices[1] = 1;
+        mesh->faces[0].indices[2] = 2;
+        mesh->faces[0].texture = texture;
+        mesh->faces[1].field_00 = 19;
+        mesh->faces[1].indices[0] = 0;
+        mesh->faces[1].indices[1] = 2;
+        mesh->faces[1].indices[2] = 3;
+        mesh->faces[1].texture = texture;
+        descriptor = (volatile LisaObjectDescriptor *)
+            ((uintptr_t)g_pSceneryObjectDescriptors + descriptor_offset);
+        Lisa_SetDynamicObjectMesh(descriptor,
+            (const volatile LisaObjectMesh *)mesh, (void *)(uintptr_t)texture,
+            200, 0, 20, 0);
     }
+
+    descriptor = (volatile LisaObjectDescriptor *)
+        ((uintptr_t)g_pSceneryObjectDescriptors + descriptor_offset);
+    descriptor->position_x = anchor.x / 1024;
+    descriptor = (volatile LisaObjectDescriptor *)
+        ((uintptr_t)g_pSceneryObjectDescriptors + descriptor_offset);
+    descriptor->position_y = anchor.y / 1024;
+    descriptor = (volatile LisaObjectDescriptor *)
+        ((uintptr_t)g_pSceneryObjectDescriptors + descriptor_offset);
+    descriptor->position_z = anchor.z / 1024;
+    descriptor = (volatile LisaObjectDescriptor *)
+        ((uintptr_t)g_pSceneryObjectDescriptors + descriptor_offset);
+    descriptor->parameter_x = 0;
+    descriptor = (volatile LisaObjectDescriptor *)
+        ((uintptr_t)g_pSceneryObjectDescriptors + descriptor_offset);
+    descriptor->parameter_y = 0;
+    descriptor = (volatile LisaObjectDescriptor *)
+        ((uintptr_t)g_pSceneryObjectDescriptors + descriptor_offset);
+    descriptor->parameter_z = 0;
+    descriptor = (volatile LisaObjectDescriptor *)
+        ((uintptr_t)g_pSceneryObjectDescriptors + descriptor_offset);
+    if (descriptor->runtime_state == 0)
+        Lisa_MoveDynamicObject(descriptor);
+    else if (Lisa_UpdateObjectSpatialGrid(descriptor) != 0)
+        Log_Printf(g_raceParticleErrors.water_splash);
+
+    frame = (int32_t)((uint32_t)frame + (uint32_t)step);
+    frames = (const volatile int32_t *)((uintptr_t)frames +
+        (uint32_t)(frame / 1024) * 16u);
+    /* Repeated reads are intentional: source and geometry can overlap. */
+    mesh->faces[0].coordinates[0] = (int32_t)((uint32_t)frames[0] << 8);
+    mesh->faces[0].coordinates[1] = (int32_t)((uint32_t)frames[3] << 8);
+    mesh->faces[0].coordinates[2] = (int32_t)((uint32_t)frames[0] << 8);
+    mesh->faces[0].coordinates[3] = (int32_t)((uint32_t)frames[1] << 8);
+    mesh->faces[0].coordinates[4] = (int32_t)((uint32_t)frames[2] << 8);
+    mesh->faces[0].coordinates[5] = (int32_t)((uint32_t)frames[1] << 8);
+    mesh->faces[1].coordinates[0] = (int32_t)((uint32_t)frames[0] << 8);
+    mesh->faces[1].coordinates[1] = (int32_t)((uint32_t)frames[3] << 8);
+    mesh->faces[1].coordinates[2] = (int32_t)((uint32_t)frames[2] << 8);
+    mesh->faces[1].coordinates[3] = (int32_t)((uint32_t)frames[1] << 8);
+    mesh->faces[1].coordinates[4] = (int32_t)((uint32_t)frames[2] << 8);
+    mesh->faces[1].coordinates[5] = (int32_t)((uint32_t)frames[3] << 8);
+    age = (int32_t)((uint32_t)age + 1u);
+    if (age >= lifetime) {
+        descriptor = (volatile LisaObjectDescriptor *)
+            ((uintptr_t)g_pSceneryObjectDescriptors + descriptor_offset);
+        sub_00447150((uint8_t *)descriptor);
+        p->type = 0;
+    }
+    p->age = age;
+    p->frame = frame;
 }
 
 #include "race_particle_fading_quad.h"

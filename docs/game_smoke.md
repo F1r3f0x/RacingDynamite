@@ -567,3 +567,32 @@ car/input/frame/window/surface traces and a controlled exit that preserves
 those traces. These runs do not establish Championship progression,
 multiplayer, exhaustive tracks/assets, pixel/timing/audio fidelity or later
 commits. See `python tools/port_status.py` for live progress.
+
+## Reviewed dynamic-volume integration
+
+At `c23cf26`, serial authenticated-original and qualified-game controls completed
+one Coop solo Championship on track0: three laps, sixth-place results/quit,
+stable main-menu return and normal game, driver and launcher exits. Menus,
+midrace, finish, results and menu return were inspected directly at320×200.
+Nonzero PCM was captured without a listening or audio-fidelity verdict.
+[Private retained pair](../build/race-doppler-next/championship-pair-v2.json) and
+[review and limits](../build/race-doppler-next/championship-review-v2.json).
+
+The first qualified control was interrupted before finishing. Its supervisor
+recordedSIGTERM from the command-group leader; the upstream initiator/reason
+remains unknown. A subsequent key-release failed during display teardown.
+Raw states, car, window and input traces were retained. The retry directly
+executed the same venv Python supervisor with parent/sender process names and
+IDs plus foreground heartbeats; the inner launcher, v8 game driver, observer
+and policy were unchanged. It completed without signals, which does not
+explain the earlier interruption.
+[Excluded interrupted control](../build/race-doppler-next/championship-linked-default-interruption-v1.json).
+
+Both successful controls used four menu Returns under the same adaptive
+policy; actual timing and steering differed. Grid captures show loading
+transitions. Sampled racing-through-menu modes stayed320×200. These samples
+do not establish display/pixel/timing/physics/audio fidelity, host activation,
+DirectDraw surfaces, progression, multiplayer, exhaustive assets or later
+commits. On a recurrence retain raw car/input/frame/window/surface traces and
+inspect the sender/parent chain before attribution. Live progress comes from
+`python tools/port_status.py`.
