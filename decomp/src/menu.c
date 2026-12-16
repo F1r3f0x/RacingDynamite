@@ -14908,123 +14908,107 @@ typedef char MenuModelPlacementSize[sizeof(MenuModelPlacement) == 20 ? 1 : -1];
 const double g_menuCarCameraCoefficients[3] = {240.0, 1000.0, -460.0};
 
 /* @original Menu_DrawCarModel (IGN_WIN.EXE @ 0x0040C5A0, original source unknown)
- * @fidelity EXACT
+ * Behavioral review: tracking/behavior/0xc5a0.json
  */
 /* Preserve the native x87 camera conversions and wrapped rotation. */
-__declspec(naked)
+typedef char MenuCarInputLayout[(sizeof(MenuModelPlacement) == 20 &&
+        offsetof(MenuModelPlacement, model_id) == 8 &&
+        sizeof(LisaObjectDescriptor) == 32 &&
+        offsetof(LisaObjectDescriptor, parameter_y) == 20 &&
+        offsetof(LisaCamera, position) == 0 && sizeof(double) == 8 &&
+        sizeof(((LisaCamera *)0)->position) == 24 &&
+        offsetof(LisaCamera, visible_object_count) == 0x60) ? 1 : -1];
+
+/* Draw the selected placement with the original conversion and publication phases. */
 int32_t Menu_DrawCarModel(int32_t car_id, int32_t rotation_delta,
     double distance, int32_t center_x, int32_t center_y)
 {
-    __asm {
-        sub esp, 4
-        xor edx, edx
-        mov eax, dword ptr [g_menuUnknown4be604]
-        add eax, 8
-        push ebx
-        mov ecx, dword ptr [esp + 0xc]
-        push esi
-        push edi
-    scan_placement:
-        mov ebx, dword ptr [eax]
-        cmp ebx, ecx
-        je short select_car
-        add eax, 0x14
-        inc edx
-        cmp edx, 0xb
-        jl short scan_placement
-        mov esi, dword ptr [esp + 0xc]
-        jmp short verify_index
-    select_car:
-        mov esi, edx
-    verify_index:
-        cmp edx, 0xb
-        jne short begin_render
-        xor esi, esi
-    begin_render:
-        mov eax, dword ptr [g_lisaDrawCommands]
-        mov dword ptr [g_menuRasterContext], eax
-        mov eax, dword ptr [g_menuResolutionMode]
-        shl eax, 3
-        mov ecx, dword ptr [g_menuStartupTables + eax]
-        mov edi, dword ptr [g_menuStartupTables + 0x4 + eax]
-        mov ebx, ecx
-        mov eax, edi
-        imul ebx, dword ptr [esp + 0x28]
-        imul eax, ecx
-        cdq
-        sub eax, edx
-        sar eax, 1
-        sub ebx, eax
-        mov eax, ecx
-        cdq
-        sub eax, edx
-        mov edx, dword ptr [g_menuFrameBuffer]
-        sar eax, 1
-        sub ebx, eax
-        mov eax, dword ptr [esp + 0x24]
-        add ebx, edx
-        mov edx, dword ptr [g_menuUnknown4be610]
-        add eax, ebx
-        mov dword ptr [g_menuRasterContext + 0xc], edx
-        dec ecx
-        mov dword ptr [g_menuRasterContext + 0x4], eax
-        dec edi
-        mov dword ptr [g_menuRasterContext + 0x8], eax
-        fld qword ptr [g_menuCarCameraCoefficients]
-        fdiv qword ptr [esp + 0x1c]
-        mov dword ptr [g_menuRasterContext + 0x1c], edi
-        xor eax, eax
-        mov dword ptr [g_menuRasterContext + 0x18], ecx
-        mov dword ptr [g_menuRasterContext + 0x14], eax
-        mov dword ptr [g_menuRasterContext + 0x10], eax
-        fadd qword ptr [g_menuCarCameraCoefficients + 0x8]
-        call _ftol
-        fld qword ptr [g_menuCarCameraCoefficients + 0x10]
-        fdiv qword ptr [esp + 0x1c]
-        mov dword ptr [esp + 0xc], eax
-        mov ecx, dword ptr [g_menuCameraObject]
-        fadd qword ptr [g_menuCarCameraCoefficients + 0x8]
-        fild dword ptr [esp + 0xc]
-        fstp qword ptr [ecx + 8]
-        call _ftol
-        mov dword ptr [esp + 0xc], eax
-        mov eax, dword ptr [g_menuCameraObject]
-        fild dword ptr [esp + 0xc]
-        fstp qword ptr [eax + 0x10]
-        mov ecx, dword ptr [g_menuModelObjects]
-        mov eax, dword ptr [esp + 0x18]
-        shl esi, 5
-        add dword ptr [esi + ecx + 0x14], eax
-        mov ebx, dword ptr [g_menuModelObjects]
-        mov eax, dword ptr [esi + ebx + 0x14]
-        lea ecx, [esi + ebx + 0x14]
-        cmp eax, 0xe10
-        jl short update_spatial_grid
-        sub eax, 0xe10
-        mov dword ptr [ecx], eax
-    update_spatial_grid:
-        mov eax, dword ptr [g_menuModelObjects]
-        add eax, esi
-        push eax
-        call Lisa_UpdateObjectSpatialGrid
-        add esp, 4
-        mov ecx, dword ptr [g_menuModelObjects]
-        mov eax, dword ptr [g_lisaVisibleObjects]
-        mov edx, dword ptr [esi + ecx]
-        mov dword ptr [eax], edx
-        mov ecx, dword ptr [g_menuCameraObject]
-        mov dword ptr [ecx + 0x60], 1
-        mov dword ptr [g_lisaRasterClipRightBound], 0x12c00
-        call Lisa_RenderScene
-        push offset g_menuRasterContext
-        call Menu_ExecuteRasterCommands
-        add esp, 4
-        pop edi
-        pop esi
-        pop ebx
-        add esp, 4
-        ret
+    const volatile MenuModelPlacement *placement;
+    volatile LisaObjectDescriptor * volatile descriptor;
+    volatile LisaCamera * volatile camera;
+    void ** volatile visible;
+    uintptr_t placement_base, table_offset;
+    volatile uintptr_t frame_address;
+    volatile int32_t width, height;
+    uint32_t row_offset, model_offset;
+    int32_t index, area, rotation, camera_y;
+    volatile int32_t camera_z;
+    volatile double negative_y_scale, negative_z_scale, negative_bias;
+    volatile double y_scale, z_scale, z_bias;
+    double z_value;
+
+    placement_base = (uintptr_t)g_menuUnknown4be604;
+    for (index = 0; index < 11; ++index) {
+        placement = (const volatile MenuModelPlacement *)
+            (placement_base + (uint32_t)index * 20u);
+        if (placement->model_id == car_id)
+            break;
     }
+    if (index == 11)
+        index = 0;
+    model_offset = (uint32_t)index * 32u;
+
+    g_menuRasterContext.command_list = (int32_t)(uintptr_t)g_lisaDrawCommands;
+    table_offset = (uint32_t)*(volatile int32_t *)&g_menuResolutionMode * 8u;
+    width = ((const volatile ScreenResolution *)
+        ((uintptr_t)&g_menuStartupTables + table_offset))->width;
+    height = ((const volatile ScreenResolution *)
+        ((uintptr_t)&g_menuStartupTables + table_offset))->height;
+    row_offset = (uint32_t)width * (uint32_t)center_y;
+    area = (int32_t)((uint32_t)width * (uint32_t)height);
+    row_offset -= (uint32_t)(area / 2);
+    row_offset -= (uint32_t)(width / 2);
+    frame_address = (uintptr_t)*(uint8_t * volatile *)&g_menuFrameBuffer;
+    frame_address += row_offset + (uint32_t)center_x;
+    g_menuRasterContext.lookup = g_menuUnknown4be610;
+    g_menuRasterContext.framebuffer = (uint8_t *)frame_address;
+    g_menuRasterContext.secondary_buffer = (uint8_t *)frame_address;
+
+    /* Sign-only round trips force the original floating reads without rounding
+     * these exact coefficients. Restore before division so a negation cannot
+     * migrate onto a NaN quotient and change the conversion operand. */
+    negative_y_scale = -*(const volatile double *)&g_menuCarCameraCoefficients[0];
+    y_scale = -negative_y_scale;
+    g_menuRasterContext.bottom = (int32_t)((uint32_t)height - 1u);
+    g_menuRasterContext.right = (int32_t)((uint32_t)width - 1u);
+    g_menuRasterContext.top = 0;
+    g_menuRasterContext.left = 0;
+    camera_y = (int32_t)(y_scale / distance +
+        *(const volatile double *)&g_menuCarCameraCoefficients[1]);
+    negative_z_scale = -*(const volatile double *)&g_menuCarCameraCoefficients[2];
+    camera = g_menuCameraObject;
+    negative_bias = -*(const volatile double *)&g_menuCarCameraCoefficients[1];
+    z_scale = -negative_z_scale;
+    z_bias = -negative_bias;
+    z_value = z_scale / distance + z_bias;
+    camera->position[1] = (double)camera_y;
+    /* Complete conversion before the fresh camera-root read. */
+    camera_z = (int32_t)z_value;
+    camera = g_menuCameraObject;
+    camera->position[2] = (double)camera_z;
+
+    descriptor = (volatile LisaObjectDescriptor *)
+        ((uintptr_t)g_menuModelObjects + model_offset);
+    rotation = descriptor->parameter_y;
+    descriptor->parameter_y = (int32_t)((uint32_t)rotation + (uint32_t)rotation_delta);
+    descriptor = (volatile LisaObjectDescriptor *)
+        ((uintptr_t)g_menuModelObjects + model_offset);
+    rotation = descriptor->parameter_y;
+    if (rotation >= 3600)
+        descriptor->parameter_y = (int32_t)((uint32_t)rotation - 3600u);
+    descriptor = (volatile LisaObjectDescriptor *)
+        ((uintptr_t)g_menuModelObjects + model_offset);
+    Lisa_UpdateObjectSpatialGrid(descriptor);
+
+    descriptor = (volatile LisaObjectDescriptor *)
+        ((uintptr_t)g_menuModelObjects + model_offset);
+    visible = g_lisaVisibleObjects;
+    *(void * volatile *)visible = descriptor->object;
+    camera = g_menuCameraObject;
+    camera->visible_object_count = 1;
+    g_lisaRasterClipRightBound = 0x12c00;
+    Lisa_RenderScene();
+    return Menu_ExecuteRasterCommands(&g_menuRasterContext);
 }
 
 extern volatile MenuRaceReceiveBuffer g_menuIncomingRaceBuffer;

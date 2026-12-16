@@ -314,3 +314,16 @@ original address bindings are retained.
 | `$T28201` | `0x4793a8` |
 | `$T28202` | `0x4793c0` |
 | `$T28119` | `0x479200` |
+
+
+## Current car model C behavior
+
+The assembly-free `Menu_DrawCarModel` port is now reviewed through
+[the car-draw contract and limits](../ports/menu-car-draw.md). This supersedes
+the historical symbolic schedule for that function. It retains the original
+coefficient bytes, masked x87 conversion behavior, one signed angle correction,
+live root reloads and spatial/scene/raster call order. The native frame CALL
+control uses the real three game children with scene passes disabled and an
+empty command list; it does not establish the full frame or scene pipeline,
+rendered pixels, audio or whole-game fidelity. Those dependencies retain their
+separate open/accepted dispositions in `python tools/port_status.py`.

@@ -30,6 +30,10 @@ class Contract:
 
 # A review selects a known contract. Only the registry supplies executable paths.
 CONTRACTS = {
+    'menu-car-draw-v1': Contract(
+        0xc5a0, '_Menu_DrawCarModel', 'tests/menu_car/run.py',
+        ('tests/menu_car/oracle.py', 'tests/menu_car/original_controls.py', 'tests/menu_car/native_calls.py', 'tests/menu_car/native_controls.py', 'tests/menu_car/caller.c', 'tests/font_scan/contract.py', 'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py', 'tools/matching_core.py', 'tools/vendor_runtime.py', 'tools/build_directplay_imports.py'),
+        Path('build/menu-car-draw'), 181),
     'menu-track-centroid-v1': Contract(
         0x15ee0, '_Menu_ComputeTrackCentroid', 'tests/menu_spline/run_centroid.py',
         ('tests/menu_spline/run_common.py', 'tests/menu_spline/oracle.py', 'tests/menu_spline/original_controls.py', 'tests/menu_spline/native_calls.py', 'tests/menu_spline/native_controls.py', 'tests/menu_spline/caller.c', 'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py', 'tools/matching_core.py', 'tools/vendor_runtime.py'),

@@ -179,3 +179,13 @@ prior read-only placement of the default map. Verification checks all
 four source and linked offsets, both gaps, the file-backed writable
 span and every pointer relocation. Original absolute placement remains
 open.
+
+
+## Car model drawing in the frame
+
+The complete C behavioral port of `Menu_DrawCarModel` at RVA `0xC5A0` is
+reviewed in [menu car drawing](../ports/menu-car-draw.md). Its native control
+executes a real CALL/cleanup boundary in the frame callback `0x9FB0` with the
+actual spatial, scene and raster-wrapper children. Earlier routing and argument
+construction remain outside that control; the full frame callback remains
+open. This is separate from the vehicle-preview update/control cache boundary.

@@ -1,0 +1,58 @@
+{
+  "rva": 50592,
+  "symbol": "Menu_DrawCarModel",
+  "owner": "decomp/src/menu.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "menu-car-draw-v1",
+  "scope": "Complete menu car draw: first matching eleven-entry placement or index0, wrapping frame origin and signed halves, original240/1000/-460 coefficient reads and two low-DWORD native FTOL conversions, fresh root phases, wrapped angle plus single signed3600 correction, spatial update, visible object/count publication, clip and scene/raster call order, raster EAX return.5808 original/C ordered-state/FP/fault cases; angle mutation changes4584 final states.4656 native original/C comparisons through actual frame CALL/24-byte cleanup with real children; mutation181.",
+  "assumptions": [
+    "Complete existing menu.c production owner measured with pinned VC4.2 /TC /O2 /Gy /Z7 /G5. Only Menu_DrawCarModel definition changes; existing cdecl declaration, data backing, child interfaces and build input remain. Global typedef asserts placement20/model_id8, descriptor32/parameter_y20, camera position0/double8/array24 and visible_count96",
+    "Authenticated original SHA7665e4e736bfd6c90790cedbb27e2de7e98a167374eb77933533c54ef0dc8782; complete370-byte helper SHAb01a86f592280414a196c8b82ae98eb8a7cf6fd48a402f9dab906de38867861e and all absolute data/address and direct-call operands authenticated. Original readonly coefficient24bytes at479288 equal240.,1000.,-460.; no replacement data or runtime",
+    "cdecl int32(car_id,rotation_delta,double distance,center_x,center_y); six full raw DWORD argument slots/24-byte caller cleanup, EAX return from raster wrapper, valid-return ESP/nonvolatiles/DF/argument words preserved. Signed low32 FTOL result converts back to binary64 camera values; no new rounding or input repair",
+    "242 input/state scenarios across three masked precision controls/four rounding modes/empty or two-value live x87 stacks. Full supplied RAM and original image data, ordered shared reads/writes/calls and exact incoming FTOL80 value/CW/exceptionflags compared.5448 returns and360 first faults; invalid-return private FP temporaries and fault register/frame context excluded",
+    "Locked LIBC.LIB ftol.obj39-byte original conversion executes in model and native controls. Other three children are controlled in the model with ordered arguments/returns and root/context changes. Native uses unchanged actual Lisa_UpdateObjectSpatialGrid, Lisa_RenderScene and Menu_ExecuteRasterCommands; their full linked bodies/relocations are authenticated separately",
+    "Complete original Menu_DrawPageFrame6127bytes SHA0d09bece523009cde67c9e57367a23a615430b0853e7f2cba72b64715402934f and nine direct car-draw calls authenticated. Current complete caller and seven call relocations are authenticated without a full parent-equivalence claim. All private numeric operands derive from an authenticated complete readonly pointer-free section anchored by public coefficients, not hardcoded private symbol numbering",
+    "Native194 inputs across24 FP controls=4656 original/C pairs. Full descriptor/object/camera/context/visible/command/clip results, immutable supplied placements/resolutions/frame/roots/coefficients, guards, argument words and defined FP state compared. CW/TOP/tags/live values and SWmask383F checked; condition codes and FIP/FDP excluded. Angle correction3600->3599 first fails candidate case0 after all4656 original reference cases",
+    "Actual game CALL and24-byte cleanup execute from a guarded six-word argument/return frame. Boundary is derived anew from each complete-owner COFF object, checked independently by the driver and passed via test-only environment. Only reference-phase CALL displacement and temporary continuation RET are patched; code is restored on successful completion",
+    "Retained v1-v5 C experiments rejected premature/split coefficient reads, NaN-sign conversion differences and an early camera-root read before second FTOL. Final volatile floating captures preserve exact coefficient reads and restore signs before division; volatile camera_z completes conversion before root reload. No observation boundary was weakened to accept those trials",
+    "Native reviewed images replace complete menu.c owner in authenticated612d05b production link inputs. Actual-index qualification must freshly rebuild/link current production sources and replay all accepted contracts. Frozen import, previous fixtures/source forms and failed private evidence remain unchanged; sibling code differences receive no new credit"
+  ],
+  "exclusions": [
+    "Native scene options allzero, memory-touch counter/wordcountzero, command list empty and descriptor runtime_statezero. Real spatial pose changes and scene/raster entry/return covered; populated grid links, deeper scene passes, emitted raster packets, pixels and audio are not established by this native control",
+    "Full Menu_DrawPageFrame entry/routing/earlier argument construction/other calls/continuation and nine-original versus seven-current call routing remain open. Separate Menu_UpdateVehiclePreview and hidden control-cache input remain open; revisit after native caller-history/cache evidence or related boundary migration",
+    "Null/truncated/protected roots, unusual selectors, synthetic root changes and supplied data aliases are model coverage only. Private stack/code aliases, arbitrary concurrent mutation/MMIO, unmasked trap delivery/recovery, exception register context and exhaustive assets/input/FP histories excluded. Independent100000 instruction cap rejects unrecognized exhaustion; no arbitrary termination proof",
+    "No full menu selection, gameplay/timing/multiplayer or pixel/audio fidelity verdict. Reviewed612d05b original/qualified three-lap pair predates this car C body. Revisit broader effects with complete menu caller traces and paired whole-game controls"
+  ],
+  "fixtures": {
+    "tests/menu_car/run.py": "ad9df08e0a66c5955388067941c7df56742217b8c2397b4c8fa6365c75c9af18",
+    "tests/menu_car/oracle.py": "3171978365d8ae2da9152aa28aaa6826fdb6ca53a6086b841ef89d789321622e",
+    "tests/menu_car/original_controls.py": "ed97850653562d91f6acccc2dd872575f44b1d4d9831b131e784e8b67ec68016",
+    "tests/menu_car/native_calls.py": "51d5dc5d4054ccc7488489246e7460264417bc3125a8f4914a8aa70b97d5fbda",
+    "tests/menu_car/native_controls.py": "cd7c8328b17fc8cef470e75d8e04d6768a91dbbd9fb4dfea42d3b62cbe6b37f4",
+    "tests/menu_car/caller.c": "b0df942d2e1cfa22784107b5fe2269f0e23f2fa45d63518d425e0e6338decdaf",
+    "tests/font_scan/contract.py": "cbf095437b152f8ff33f0a735545b43c35afc7266c56aa34692858ef423128f4",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82",
+    "tools/matching_core.py": "56bd7503aa01043143cef4193d8fdb48a2b4a35598776716fec28171c6c1d42c",
+    "tools/vendor_runtime.py": "746ce6e23d58a049150d14a811f75c2ea5fd51916817ee276c593271e7aca17b",
+    "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
+  },
+  "review": {
+    "commit": "5d9199e8fa595ff9aacaae7eec1eab65cc3e0718",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-menu-car/reviewed-v1",
+    "result": "build/menu-car-draw/ba1407cd571f428e983517c462dd7cae/result.json",
+    "result_sha256": "357c99548fdabbc4ae1e6d137c900acb3a04d325d1331faaa6a6730cacf9b6c0",
+    "owner_sha256": "4c140f1a4d6eb4c675afc84ab17d5ba19e32d670c4f81bf7eba6fe3cd242d415",
+    "link_report_sha256": "b81a26f037cebbca8d56f9af1fe85b327a6a2b6d836d58e8c07434001c99b030",
+    "cases_sha256": "e9ded0c3f8f991f02654355b110f2bf7443584769ef3676ec141f57b8ead7a31",
+    "cases": 5808,
+    "mutation_detections": 4584,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 181
+    }
+  }
+}
