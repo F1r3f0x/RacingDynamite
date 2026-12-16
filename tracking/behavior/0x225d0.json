@@ -1,0 +1,62 @@
+{
+  "rva": 140752,
+  "symbol": "sub_004225D0",
+  "owner": "decomp/src/race_teardown.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "race-settings-v1",
+  "scope": "Complete settings persistence:nonzero-mode/count>1/network2 gates,cached first/fresh second random counts,two ordered word reads/stores with next-count capture between stores,32-bit index/counter wrap,screen/resolution capture before publication and original1431-byte shared-filename File_Write with ignored result.4560 identical-input original/C state/access/file/ABI/FP comparisons (4464returns96firstfaults);persisted-resolution+1 mutation changes4464 final states.696 native original/C full completion-caller pairs,real RNG/FTOL/File_Write/CRT,full32-bit seed/next draw,1296 retained successful phase files and96 existing-directory outcomes. Native mutation181.",
+  "assumptions": [
+    "Complete existing race_teardown.c owner compiled with pinned VC4.2 /TC /O2 /Gy /Z7 and no processor override. Actual command/compiler status/log/object and complete assembly-free body verified. Existing void cdecl(void) signature,callers,production owner,build inputs,canonical settings/filename/count backing and all earlier layout assertions retained. No assembly bridge,opcode producer,flag override or replacement production helper.",
+    "Authenticated original SHA7665e4e736bfd6c90790cedbb27e2de7e98a167374eb77933533c54ef0dc8782;complete172-byte root SHA57f9eaa98e4c07ff02ef184a61fa53f70cf65ac8b4e54461dfa05f27c5e1e2ff. Original direct calls4208AF in273-byte teardown and4225BF in796-byte ghost/championship completion. Native executes complete latter caller,original SHAac498414479ce9260a8cec5efcabf0687039f53cdac83b50606f405d31029963. Actual current CALL operand,complete root/caller/private labels,providers and relocations independently authenticated.",
+    "Existing packed settings1431bytes;screen offset107,resolution10B andorder133 hexadecimal. Existing canonical menu-owned filename12bytes is exactly lowercase ign_win.btz plusNUL. No duplicate backing or inferred order capacity. Original known fields and supplied opaque bytes retained. Model captures all original-image/RAM,including out-of-record mapped writes before later firstfaults.",
+    "Shuffle requires nonzero mode,initial signed count>1 andnetwork-state word2. First product uses count cached before random call;second uses fresh count after its random call. Read both order words before first store;reload count between stores for next iteration. Keep duplicate stores,unchecked indices and32-bit index/counter wrap. Initial gating decisions remain cached;no added bounds or arithmetic repair.",
+    "Screen then resolution are both captured before either settings store. First C delayed resolution until after screen store;resolution-only volatile capture then reversed reads. Both changed24 scripted file/settings outcomes and4464 ordered traces. Current two volatile captures pass both callback controls and all other retained observations. Partial sources/reports/refs and concrete revisit records retained.",
+    "Real original76-byte normalized RNG SHA c9d0177e83f8ba3b70155b6074d61227eb8417834e0bebc57e3c415a2c86c7cd with authenticated scale1/16384 andzero cells,plus hash-locked39-byte LIBC FTOL. Products use real signed64 conversion and low32 indices;CRT boundary advances full32-bit LCG state and supports explicit raw values before original14-bit mask. Native independently executes real production RNG and pinned rand42/srand10 with private seed home authentication,full post-state and next draw.",
+    "4560 identical-input model cases:4464 returns and96 firstfaults. Original repeated independently and original-only Python integer/rational shuffle/file checks validate complete1431-byte payloads,gates,draw/conversion counts,cached/fresh counts and final read/store/call order. Cases cover mode/count/network gates,seed/high-bit/raw-draw extremes,screen/resolution wraps,callback count/capture changes,file return failures,readonly settings and wrapped large-index faults.",
+    "Three masked x87 precisions,four rounding modes,zero/two incoming live values plus sticky controls. Compare ordered shared reads/writes,real conversion operands,full supplied memory,file arguments/payloads,normal cdecl ESP/nonvolatiles/DF/return guard and defined FP. DF0 is Windows cdecl entry condition. Void EAX,caller-saved registers,private temporary stack and fault register/PC context excluded;no unmasked-trap recovery claim.",
+    "Native bounded29 input profiles times24 FP controls execute complete unchanged production ghost/championship caller with real RNG/FTOL/File_Write and CRT. Mode2 sets existing record-wrap flag1 to bypass ghost allocation/serialization;mode0 also runs bounded championship updates on three valid racer records. Other profiles cover count-1/0/1/2/6/11,gates,seeds andscreen/resolution extremes. Full settings,racers,scores,roots/configuration,filename,seed/next draw and defined FP compared after each whole caller.",
+    "Each native phase starts in a fresh owned per-case directory with original filename unchanged. Successful disk file bytes/length match complete current settings,then original/C full observations compare. Existing-directory scenarios return with directory intact. Raw files/directories remain under recorded native paths;result binds file hashes and lengths. No file timestamps or unspecified metadata equivalence. Pinned SDK uses its DWORD(-1) failure value;no modern toolchain or SDK substitution.",
+    "Only reference-phase target E8 operand patched/restored. Parent entry,normal continuation and cleanup execute unchanged;C target remains actual linked complete-owner code. Complete real production File_Write/random objects and FTOL/CRT member/code/data bindings authenticated. Abstract file failure/result/interleaving models remain separate from real native filesystem controls.",
+    "Function-scoped persisted-resolution+1 mutation changes4464 model final states and fails first native candidate comparison with181 after one completed original scenario. Reviewed source/fixtures reachable under refs/candidates/port-race-settings/formal-v4;earlier unchanged C source compilation reused only after exact input/command/object verification;final source freshly compiled after making the volatile-buffer to const-void boundary conversion explicit. Final actual-index qualification must independently rebuild/link and replay the entire accepted ledger. Unchanged sibling compiler differences earn no acceptance.",
+    "Prior /G5 script assertion was invalid for this owner;actual configured command uses no processor override and was preserved. Formal v1 failed mutation-site selection before comparison;v2 compared model cases then native fixture compilation found missing newer SDK constant. Both failures and their exact sources/logs remain retained. No failed/partial run is counted as accepted.",
+    "Whole-game9544a83 Championship pair is separately reviewed and predates attached/settings C. No gameplay or audible/visual fidelity inferred from native console/filesystem controls. Old classifications and notes retained;live counts come from port_status."
+  ],
+  "exclusions": [
+    "Accepts only complete settings persistence. Native caller exercises bounded ghost/championship completion branches,not ghost serialization,teardown resource release or arbitrary game histories. Native counts are scenario pairs,not instrumented target call counts.",
+    "Model interleavings,large indices,aliases and firstfaults are not native concurrency/MMIO/recovery claims. Private stack/code aliases,unmasked traps and fault register/PC context excluded. Raw native filesystem controls cover successful writes and existing-directory failures,not short writes,all disk/share errors,timestamps or arbitrary filesystem state.",
+    "No multiplayer,full network teardown,exhaustive tracks/assets,pixel/timing/physics/audio or full-game fidelity. Separate9544a83 whole-game evidence predates this port;earlier interruption/presentation causes remain open."
+  ],
+  "fixtures": {
+    "tests/race_settings/run.py": "8fdb024f422efa7aa3d86e83e4ec0b8dde6a84032332d76da44b50e6110820a6",
+    "tests/race_settings/oracle.py": "fc93f62046d38b6162a870173178b238017c7078df514238451bbe5e49299bce",
+    "tests/race_settings/original_controls.py": "8bc11d0186ccc25049b3e302486d24bfbfab816411bb3d8b8d4cafed4d3dbb9d",
+    "tests/race_settings/native_controls.py": "3d3214cabe758e6fddbcb72ebc170469e7fdc35459d7ecd205becef39fd84ff7",
+    "tests/race_settings/native_calls.py": "7b59aa8566b12ee5ec6b64b0726bbb514a016456c934b4920d43a97c1cec463c",
+    "tests/race_settings/caller.c": "4f93954fa85b5c244984040f9ae23a253b67d5e572fb5d1c22966ed71b034904",
+    "tests/race_elimination/oracle.py": "8d5fedcac7755c2b484fbaa2a894938c960942b52a196d7abbd77dc105e0cd76",
+    "tests/font_scan/contract.py": "cbf095437b152f8ff33f0a735545b43c35afc7266c56aa34692858ef423128f4",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82",
+    "tools/matching_core.py": "56bd7503aa01043143cef4193d8fdb48a2b4a35598776716fec28171c6c1d42c",
+    "tools/vendor_runtime.py": "746ce6e23d58a049150d14a811f75c2ea5fd51916817ee276c593271e7aca17b",
+    "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
+  },
+  "review": {
+    "commit": "f5af6c03b609a4d0a59356cca1119ff9d06ea415",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-race-settings/formal-v4",
+    "result": "build/race-settings/c93f2a45a0ab4713867e563840085cb7/result.json",
+    "result_sha256": "d9b93630671c2fa732cb0d1299e8fc6d021b5cc3487d19a184aa396817dce751",
+    "owner_sha256": "adfb5b02aa803f5ee74a2249644467ab229f74a161c087da60e4a71a4555cc41",
+    "link_report_sha256": "72cc31eb7b30613eafa0f5beedd8e1230f7aee074b874edd47c79efd6cb19ad4",
+    "cases_sha256": "0c0eba6acfa56b8c17158c0b27108d857b9fa1f5daa2945fa374fb37f1954aac",
+    "cases": 4560,
+    "mutation_detections": 4464,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 181
+    }
+  }
+}

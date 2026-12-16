@@ -1,5 +1,14 @@
 # Windows race teardown and settings persistence
 
+The settings child now has a [reviewed complete C port](../ports/race-settings-persistence.md)
+and [behavioral contract](../../tracking/behavior/0x225d0.json). Tests preserve
+cached/fresh shuffle counts, both input captures before publication, full file
+payloads and ignored write results. Native completion-caller controls execute
+real production file/RNG providers, including successful writes and existing-
+directory failures. This does not qualify native teardown resource release.
+The matching measurements and source requirements below are historical; current
+acceptance follows the scoped behavioral workflow.
+
 Authenticated target SHA256:
 `7665e4e736bfd6c90790cedbb27e2de7e98a167374eb77933533c54ef0dc8782`.
 Fresh Ghidra identity, instructions, decompilation and callers are retained in

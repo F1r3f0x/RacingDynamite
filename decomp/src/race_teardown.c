@@ -25,70 +25,48 @@ typedef char Teardown_ScreenSizeOffset[(offsetof(MenuPersistentSettings, unknown
 typedef char Teardown_ResolutionOffset[(offsetof(MenuPersistentSettings, unknown_4bf68b) == 0x10b) ? 1 : -1];
 typedef char Teardown_OrderOffset[(offsetof(MenuPersistentSettings, unknown_4bf6b3) == 0x133) ? 1 : -1];
 
-/* @original sub_004225D0 (IGN_WIN.EXE @ 0x004225D0, original source unknown) */
-/* The shuffle keeps the first count across the RNG call, reloads the second
- * count for FILD and reloads it again between the two swap stores. */
-__declspec(naked)
+/* @original sub_004225D0 (IGN_WIN.EXE @ 0x004225D0, original source unknown)
+ * Behavioral review: tracking/behavior/0x225d0.json
+ * Preserve cached/fresh shuffle counts and capture both settings before stores.
+ */
 void sub_004225D0(void)
 {
-    enum {
-        settings_size = sizeof(g_gameSavedSettings),
-        screen_offset = offsetof(MenuPersistentSettings, unknown_4bf687),
-        resolution_offset = offsetof(MenuPersistentSettings, unknown_4bf68b),
-        order_offset = offsetof(MenuPersistentSettings, unknown_4bf6b3)
-    };
+    int32_t count, turn, first, second;
+    volatile int32_t screen, resolution;
+    const volatile int32_t *racer_count = &g_NumRacers;
+    uint32_t a, b;
+    float random_value;
+    volatile uint32_t *order = (volatile uint32_t *)((uint8_t *)&g_gameSavedSettings +
+        offsetof(MenuPersistentSettings, unknown_4bf6b3));
 
-    __asm {
-        sub esp, 4
-        mov eax, g_gameMode527F6C
-        test eax, eax
-        nop
-        push esi
-        push edi
-        jz write_settings
-        mov esi, g_NumRacers
-        cmp esi, 1
-        jle write_settings
-        mov eax, g_raceNetworkState
-        cmp eax, 2
-        jne write_settings
-        xor edi, edi
-        test esi, esi
-        jle write_settings
-shuffle:
-        inc edi
-        call Random_GetUnitFloat
-        mov [esp+8], esi
-        fild dword ptr [esp+8]
-        fmulp st(1), st
-        call _ftol
-        mov esi, eax
-        call Random_GetUnitFloat
-        fild dword ptr g_NumRacers
-        fmulp st(1), st
-        call _ftol
-        mov ecx, dword ptr g_gameSavedSettings[esi*4+order_offset]
-        mov edx, dword ptr g_gameSavedSettings[eax*4+order_offset]
-        mov dword ptr g_gameSavedSettings[esi*4+order_offset], edx
-        mov esi, g_NumRacers
-        mov dword ptr g_gameSavedSettings[eax*4+order_offset], ecx
-        cmp esi, edi
-        jg shuffle
-write_settings:
-        mov eax, g_raceScreenSizeShadow563C6C
-        mov ecx, g_gameResolutionMode
-        push settings_size
-        mov dword ptr [g_gameSavedSettings+screen_offset], eax
-        push offset g_gameSavedSettings
-        mov dword ptr [g_gameSavedSettings+resolution_offset], ecx
-        push offset g_menuSettingsText
-        call File_Write
-        add esp, 12
-        pop edi
-        pop esi
-        add esp, 4
-        ret
+    if (g_gameMode527F6C != 0) {
+        count = *racer_count;
+        if (count > 1 && g_raceNetworkState[0] == 2) {
+            turn = 0;
+            do {
+                turn = (int32_t)((uint32_t)turn + 1u);
+                random_value = Random_GetUnitFloat();
+                first = (int32_t)(__int64)(random_value * count);
+                random_value = Random_GetUnitFloat();
+                count = *racer_count;
+                second = (int32_t)(__int64)(random_value * count);
+                a = *(volatile uint32_t *)((uint32_t)order + (uint32_t)first * 4u);
+                b = *(volatile uint32_t *)((uint32_t)order + (uint32_t)second * 4u);
+                *(volatile uint32_t *)((uint32_t)order + (uint32_t)first * 4u) = b;
+                count = *racer_count;
+                *(volatile uint32_t *)((uint32_t)order + (uint32_t)second * 4u) = a;
+            } while (count > turn);
+        }
     }
+    /* Capture both inputs before either persistence field is published. */
+    screen = g_raceScreenSizeShadow563C6C;
+    resolution = g_gameResolutionMode;
+    *(volatile int32_t *)((uint8_t *)&g_gameSavedSettings +
+        offsetof(MenuPersistentSettings, unknown_4bf687)) = screen;
+    *(volatile int32_t *)((uint8_t *)&g_gameSavedSettings +
+        offsetof(MenuPersistentSettings, unknown_4bf68b)) = resolution;
+    (void)File_Write(g_menuSettingsText.filename, (const void *)&g_gameSavedSettings,
+        sizeof(g_gameSavedSettings));
 }
 
 /* @original sub_00420870 (IGN_WIN.EXE @ 0x00420870, original source unknown) */
