@@ -183,3 +183,16 @@ initializers identify the following bindings.
 | `$T28590` | `0x4793a8` |
 | `$T28591` | `0x4793c0` |
 | `$T28505` | `0x479200` |
+
+
+## Current C script-frame cycle
+
+The assembly-free `Menu_RenderScriptPlayerFrame` at RVA `0xC740` is reviewed in
+[the script-frame behavior and limits](../ports/menu-script-frame.md). It builds
+the captured old frame while advancing counters with equality-only wrap, then
+publishes the raster context in the original shared-read/store/call phases.
+The native frame CALL control executes the real audio wrapper, script builder
+and empty raster dispatcher. It does not establish populated script commands,
+full frame routing, audio mixing or whole-game presentation fidelity. Other
+roles in the historical table above retain their current individual dispositions
+from `python tools/port_status.py`.

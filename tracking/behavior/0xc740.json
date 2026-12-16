@@ -1,0 +1,55 @@
+{
+  "rva": 51008,
+  "symbol": "Menu_RenderScriptPlayerFrame",
+  "owner": "decomp/src/menu.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "menu-script-frame-v1",
+  "scope": "Complete menu script-frame cycle: audio first, captured old frame ID, wrapping offset increment and equality-only sequence advance, signed tablebytes/12 and equality-only sequence reset, live root/field phases, command/lookup/buffer/bounds publications and actual raster-wrapper call.293 original/C full-state/ordered-access/ABI/FP cases (288returns5faults); step mutation changes288 final states.10248 native original/C comparisons through actual frame CALL with real providers/empty raster list; mutation181.",
+  "assumptions": [
+    "Complete existing menu.c owner measured with pinned VC4.2 /TC /O2 /Gy /Z7 /G5. Only this definition changes; existing public void cdecl declaration, shared backing, build input and child interfaces remain. Borrowed sequence12-byte view asserts first_frame0/frame_count4; third word unclassified. ScreenResolution8 and MenuRasterContext32 asserted; no new runtime storage",
+    "Authenticated original SHA7665e4e736bfd6c90790cedbb27e2de7e98a167374eb77933533c54ef0dc8782; complete207-byte helper SHA6a7d4791be036b83c5ea37f96059febd069862cecb8012435a9aefe4e972ab6a and every direct call/absolute data operand authenticated. Original readonly resolution data retained. Full original6127-byte frame parent SHA0d09bece523009cde67c9e57367a23a615430b0853e7f2cba72b64715402934f and CALL40A474 authenticated",
+    "Void cdecl(void), no argument slots or EAX contract. Full original-parent disassembly shows EAX overwritten immediately after CALL. Native and differential valid-return ESP/nonvolatiles/DF/return frame checked. Shared frame/counter/address sums use original32-bit wrap and tablebytes/12 signed truncation; no bounds/null/overshoot repair",
+    "293 complete original/C cases compare full supplied RAM/original-image data, ordered shared reads/writes/calls, controlled child arguments, return ABI and unchanged defined FP state;288return5firstfault. First invalid access and public prefix/state compared, excluding exception register/frame context. Independent100000-instruction cap rejects unknown exhaustion",
+    "Controlled audio callback changes sequence/root/count state before captures; controlled builder changes lookup/buffer/resolution/context state before publications. Direct row/global aliases, post-offset length/index/root changes, signed/wrapped indices/counts, mode overreads, readonly counter/context pages and bad roots included. Existing complete native providers execute separately",
+    "Native427 state records across three masked precisions/four rounding modes/empty or two-value live x87 stacks=10248 original/C comparisons. Full supplied sequence/frame/coordinate/script tables, buffers, roots and resolutions checked; counters/context and all21 dispatcher-state DWORDs compared. CW/fullSW/TOP/tags/livepayloads preserved; FIP/FDP excluded",
+    "Actual current Menu_DrawPageFrame CALL executes with a guarded no-argument return frame. Full caller body/relocations and complete readonly pointer-free numeric contribution authenticated using public coefficient anchor and measured private offsets. Boundary derived from each object and independently checked by native driver. Only reference-phase CALL displacement and temporary continuationRET patched, restored after successful run",
+    "Real Menu_UpdateAudio disabled by its original enable flag; real unreviewedC Menu_BuildScriptFrameCommands reads FF-only streams/one coordinate pair; real hybrid Menu_ExecuteRasterCommands and assembly Lisa_ExecuteRasterCommands consume an empty list. Full native provider bodies/relocations authenticated. Provider E9 tail transfer in audio is bound explicitly alongside E8; scoped root/caller remain strictE8",
+    "Offset step1->2 mutation changes286 returning states and2 fault prefixes; two returns/three faults unchanged. Native mutation first fails candidatecase0/phase2/field12 after all10248 original reference cases. Retained initialCtrial finalstates all equal but offset/lookup/width-height reads reordered; volatile captures corrected observed phases without relaxing comparisons",
+    "Private reviewed native images replace complete menu owner in authenticated06f41c2 production link inputs; final actual-index qualification must freshly rebuild/link and replay every accepted contract. Frozen import, prior fixtures/source forms and failed private trials retained; sibling generated-code changes earn no acceptance credit"
+  ],
+  "exclusions": [
+    "No native audio mixing, populated raster commands/pixels, full script assets, full frame entry/routing/earlier state construction or later continuation. Native malformed future sequence values are compared without invoking another frame. Complete frame, builder and raster bridge/dispatcher keep their separate open dispositions",
+    "Private stack/code aliases, arbitrary concurrent mutation/MMIO, unmasked trap delivery/recovery, exception register/frame context, exhaustive input/assets/FP histories and arbitrary termination excluded. Controlled child boundaries do not establish their full behavior",
+    "No whole-game, pixel/audio, timing, multiplayer or full next-frame-history fidelity verdict. Game follow-up on06f41c2 predates this C body; retained interrupted controls include Codex-host SIGTERM. Broader startup/input timing and script playback require controlled full-frame traces and paired game controls after promotion"
+  ],
+  "fixtures": {
+    "tests/menu_script_frame/run.py": "5aabaad276d8d11ea3339e72b1370a8aa7214d6679a00a7fcda5f0ef7c9c718f",
+    "tests/menu_script_frame/oracle.py": "a77e76e8ae36757e63df7967d8f4380bc42585e6c39f5a028e64122750f0c8fa",
+    "tests/menu_script_frame/original_controls.py": "6c0a603e2780ae02a592d19bce65e7b99291eb443d887f2a86fda260d3ff39dd",
+    "tests/menu_script_frame/native_calls.py": "b8e3db4958989e347ace2da24e2c6b326a6279cda3333792e0a50da58a05b953",
+    "tests/menu_script_frame/native_controls.py": "4e9b2e1d4e4bf721101c1e547598db35b019be9a0bef2ee9b863dd9d1010f9d6",
+    "tests/menu_script_frame/caller.c": "e3fb2a2a165714649e14a7c493c49b18562f50fe2947cf53275ab9f2a8ec3190",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82",
+    "tools/matching_core.py": "56bd7503aa01043143cef4193d8fdb48a2b4a35598776716fec28171c6c1d42c",
+    "tools/vendor_runtime.py": "746ce6e23d58a049150d14a811f75c2ea5fd51916817ee276c593271e7aca17b"
+  },
+  "review": {
+    "commit": "94aae26a1ed10cf5782526a2198a07d3c2d69d92",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-menu-script/reviewed-v1",
+    "result": "build/menu-script-frame/474d4bf35263406cb477c0e742677c05/result.json",
+    "result_sha256": "2185a791f4713fa20dd067613110cdb106c0221a5d9fc2509e8d38953549ae4a",
+    "owner_sha256": "9737942d180c2309c7022856edd318c0781fd454727feaf6f5db830149779d56",
+    "link_report_sha256": "48646825ae968468f0422ca4f88f0bf10d25a51bd0c28901388de23ff395c1a2",
+    "cases_sha256": "0e741dfe01daec5a3e68c515ebaca6583d2cc1873cf1f117af2b7f2093268c84",
+    "cases": 293,
+    "mutation_detections": 288,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 181
+    }
+  }
+}

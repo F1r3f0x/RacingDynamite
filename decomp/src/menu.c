@@ -4639,71 +4639,70 @@ volatile MenuRasterContext g_menuRasterContext = {
 
 /*
  * @original Menu_RenderScriptPlayerFrame (IGN_WIN.EXE @ 0x0040C740, menu.c)
- * @fidelity EXACT
+ * Behavioral review: tracking/behavior/0xc740.json
  */
 /* Preserve the original frame cycle and raster context publication order. */
-__declspec(naked)
+/* Borrowed sequence table: only the first two words are interpreted here. */
+typedef struct MenuScriptSequenceView {
+    int32_t first_frame;
+    int32_t frame_count;
+    uint32_t unclassified_08;
+} MenuScriptSequenceView;
+typedef char MenuScriptSequenceLayout[(sizeof(MenuScriptSequenceView) == 12 &&
+    offsetof(MenuScriptSequenceView, first_frame) == 0 &&
+    offsetof(MenuScriptSequenceView, frame_count) == 4 &&
+    sizeof(ScreenResolution) == 8 && sizeof(MenuRasterContext) == 32) ? 1 : -1];
+
+/* Advance the cycle after capturing the frame to draw, then publish its context. */
 void Menu_RenderScriptPlayerFrame(void)
 {
-    __asm {
-        push ebx
-        push esi
-        push edi
-        call Menu_UpdateAudio
-        mov eax, dword ptr [g_menuScriptSeqIndex]
-        mov ecx, dword ptr [g_menuUnknown4be630]
-        mov edx, dword ptr [g_menuScriptFrameOffset]
-        lea eax, [eax + eax*2]
-        mov edi, dword ptr [ecx + eax*4]
-        lea eax, [ecx + eax*4]
-        add edi, edx
-        inc edx
-        mov dword ptr [g_menuScriptFrameOffset], edx
-        cmp dword ptr [eax + 4], edx
-        jne short publish_script_frame
-        xor ecx, ecx
-        mov eax, dword ptr [g_menuScriptSeqIndex]
-        inc eax
-        mov esi, 0xc
-        mov dword ptr [g_menuScriptFrameOffset], ecx
-        mov dword ptr [g_menuScriptSeqIndex], eax
-        mov eax, dword ptr [g_menuScriptTableByteSize]
-        cdq
-        idiv esi
-        cmp eax, dword ptr [g_menuScriptSeqIndex]
-        jne short publish_script_frame
-        mov dword ptr [g_menuScriptSeqIndex], ecx
+    const volatile MenuScriptSequenceView *sequence;
+    volatile uintptr_t table;
+    uintptr_t row;
+    uint32_t frame, resolution_offset;
+    volatile uint32_t next_offset, next_sequence;
+    volatile int32_t sequence_index, sequence_count, commands, width, height;
+    const uint8_t * volatile lookup;
+    uint8_t * volatile framebuffer;
 
-    publish_script_frame:
-        push edi
-        call Menu_BuildScriptFrameCommands
-        add esp, 4
-        mov ecx, dword ptr [g_menuUnknown4be610]
-        mov dword ptr [g_menuRasterContext], eax
-        mov dword ptr [g_menuRasterContext.lookup], ecx
-        mov eax, dword ptr [g_menuUnknown4be81c]
-        mov dword ptr [g_menuRasterContext.framebuffer], eax
-        mov dword ptr [g_menuRasterContext.secondary_buffer], eax
-        xor eax, eax
-        mov dword ptr [g_menuRasterContext.left], eax
-        mov dword ptr [g_menuRasterContext.top], eax
-        mov eax, dword ptr [g_menuResolutionMode]
-        shl eax, 3
-        mov dword ptr [g_lisaRasterClipRightBound], 0x13f00
-        mov ecx, dword ptr [g_menuStartupTables + eax]
-        push offset g_menuRasterContext
-        dec ecx
-        mov eax, dword ptr [g_menuStartupTables + MenuInitResolutionHeight + eax]
-        dec eax
-        mov dword ptr [g_menuRasterContext.right], ecx
-        mov dword ptr [g_menuRasterContext.bottom], eax
-        call Menu_ExecuteRasterCommands
-        add esp, 4
-        pop edi
-        pop esi
-        pop ebx
-        ret
+    /* Keep shared captures before the cursor/context publications. */
+    Menu_UpdateAudio();
+    sequence_index = g_menuScriptSeqIndex;
+    table = (uintptr_t)g_menuUnknown4be630;
+    next_offset = (uint32_t)g_menuScriptFrameOffset;
+    frame = next_offset;
+    row = table + (uint32_t)sequence_index * (uint32_t)sizeof(MenuScriptSequenceView);
+    sequence = (const volatile MenuScriptSequenceView *)row;
+    frame += (uint32_t)sequence->first_frame;
+    next_offset += 1u;
+    g_menuScriptFrameOffset = (int32_t)next_offset;
+    if ((uint32_t)sequence->frame_count == next_offset) {
+        next_sequence = (uint32_t)g_menuScriptSeqIndex + 1u;
+        g_menuScriptFrameOffset = 0;
+        g_menuScriptSeqIndex = (int32_t)next_sequence;
+        sequence_count = g_menuScriptTableByteSize / 12;
+        if (sequence_count == g_menuScriptSeqIndex)
+            g_menuScriptSeqIndex = 0;
     }
+
+    commands = Menu_BuildScriptFrameCommands((int32_t)frame);
+    lookup = g_menuUnknown4be610;
+    g_menuRasterContext.command_list = commands;
+    g_menuRasterContext.lookup = lookup;
+    framebuffer = g_menuUnknown4be81c;
+    g_menuRasterContext.framebuffer = framebuffer;
+    g_menuRasterContext.secondary_buffer = framebuffer;
+    g_menuRasterContext.left = 0;
+    g_menuRasterContext.top = 0;
+    resolution_offset = (uint32_t)*(volatile int32_t *)&g_menuResolutionMode * 8u;
+    g_lisaRasterClipRightBound = 0x13f00;
+    width = ((const volatile ScreenResolution *)
+        ((uintptr_t)&g_menuStartupTables + resolution_offset))->width;
+    height = ((const volatile ScreenResolution *)
+        ((uintptr_t)&g_menuStartupTables + resolution_offset))->height;
+    g_menuRasterContext.right = (int32_t)((uint32_t)width - 1u);
+    g_menuRasterContext.bottom = (int32_t)((uint32_t)height - 1u);
+    Menu_ExecuteRasterCommands(&g_menuRasterContext);
 }
 
 extern volatile double g_menuVehiclePreviewStepFraction;            /* VA 0x004C4E48 */

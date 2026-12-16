@@ -448,3 +448,34 @@ This checks one ordinary game path after the centroid and spline-lookup
 conversions. It does not establish complete loader/AI behavior, Championship
 progression, multiplayer, exhaustive assets/tracks, timing, pixel/audio fidelity
 or later commits. Live progress: `python tools/port_status.py`.
+
+## Menu car drawing control on `06f41c2`
+
+The authenticated original and the qualified car-draw executable completed a
+single-player Coop Championship race on track 0: three laps, sixth-place PL1
+results, stable main-menu return and normal exit. The completed original and
+qualified runs each used four Return sends under the same adaptive input policy.
+The selected menu, mid-race, finish, results and return images were inspected
+at their native 320×200 size, including the three-car selector. Both runs retained
+nonzero PCM; it was not listened to and supplies no audio-fidelity verdict.
+
+The [paired evidence](../build/race-drive-v7/06f41c2-championship-pair.json) and
+[direct image review](../build/race-drive-v7/06f41c2-championship-review.json)
+bind inputs, captures, traces, output hashes, native Wine window samples and
+normal observer/driver/launcher/supervisor statuses. Completed racing/menu samples
+remained 320×200 with no observed iconic window. This is one scenario per image,
+not exhaustive assets, timing, multiplayer, pixel or audio equivalence.
+
+Two earlier qualified attempts were interrupted by SIGTERM. A direct Python
+supervisor attributed the sender to the Codex process host; the earlier outer
+`uv` relay had obscured that attribution. Their partial files and nonnormal
+statuses remain linked in the paired evidence. Collecting completed tool handles
+and using foreground supervision preceded the completed retry; a causal fix is
+not established. These interruptions are not normal race completions.
+
+Those partial attempts used five Return sends and captured an extra main menu;
+one first captured the language caption without flags. Later captures show flags
+normally in the same image. Startup/held-key transition timing and its cause
+remain open, with a controlled startup timeline/frame trace as the revisit
+trigger. Prior display-growth/interruption observations are not declared fixed.
+This pair predates the subsequent script-frame C port.

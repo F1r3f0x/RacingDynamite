@@ -30,6 +30,10 @@ class Contract:
 
 # A review selects a known contract. Only the registry supplies executable paths.
 CONTRACTS = {
+    'menu-script-frame-v1': Contract(
+        0xc740, '_Menu_RenderScriptPlayerFrame', 'tests/menu_script_frame/run.py',
+        ('tests/menu_script_frame/oracle.py', 'tests/menu_script_frame/original_controls.py', 'tests/menu_script_frame/native_calls.py', 'tests/menu_script_frame/native_controls.py', 'tests/menu_script_frame/caller.c', 'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py', 'tools/matching_core.py', 'tools/vendor_runtime.py'),
+        Path('build/menu-script-frame'), 181),
     'menu-car-draw-v1': Contract(
         0xc5a0, '_Menu_DrawCarModel', 'tests/menu_car/run.py',
         ('tests/menu_car/oracle.py', 'tests/menu_car/original_controls.py', 'tests/menu_car/native_calls.py', 'tests/menu_car/native_controls.py', 'tests/menu_car/caller.c', 'tests/font_scan/contract.py', 'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py', 'tools/matching_core.py', 'tools/vendor_runtime.py', 'tools/build_directplay_imports.py'),
