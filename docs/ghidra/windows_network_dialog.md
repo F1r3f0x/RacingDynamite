@@ -113,3 +113,13 @@ After reconstructing join and the shared local-state layout, diagnostic
 and the original resource object with the real 32-bit CRT and SDK, without game
 stubs. No network symbols remained unresolved; 42 other game symbols still
 prevented the executable from linking.
+
+## Behavioral C follow-up
+
+The [setup review](../ports/network-setup.md) checks the complete original and
+C initialization, including direction-sensitive clears, selective record
+writes, the one window-instance capture, dialog arguments and the ignored
+dialog result. Controlled callback state changes survive the return. The
+reviewed native caller cuts at the target return with the Win32 dialog
+substituted; actual interactive dialog and DirectPlay behavior remain separate.
+Earlier machine-code comparisons are historical rather than acceptance criteria.

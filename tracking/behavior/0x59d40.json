@@ -1,0 +1,54 @@
+{
+  "rva": 367936,
+  "symbol": "sub_00459D40",
+  "owner": "decomp/src/network.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "network-setup-v1",
+  "scope": "Complete 205-byte original network setup entry recovered in C: 374 ordered selective stores, four inherited-direction 23-word clears, dialog arguments, one instance capture and ignored dialog result. 102 repeated-original/C model cases include 38 selected fault prefixes, with 94 scoped mutation detections; 384 bounded native actual menu CALL scenarios.",
+  "assumptions": [
+    "The complete network.c owner retains the int32 cdecl entry, existing shared storage, types, declarations and build inputs. Only sub_00459D40 changes. The independent complete owner and fresh full production image are compiled with pinned VC4.2 /TC. Different instructions, register choices, sizes and executable hashes are acceptable.",
+    "The authenticated original image SHA-256 is 7665e4e736bfd6c90790cedbb27e2de7e98a167374eb77933533c54ef0dc8782. Original target RVA 59D40, 205 bytes, SHA-256 605c37e7aefabf0a4ed43779b7f95562ea58ccede176a92805b6d75387350c00. Complete original Menu_ToggleScreenModeCallback RVA4610, 290 bytes, SHA-256 f700152c6fb9fc9e1952464ea062ee0dbeba544a3cea1323b659c706019c04ff; its call 404673 targets this routine. All 25 original PE HIGHLOW operands and original control-flow targets are checked by the independent native reference.",
+    "Four C memset intrinsics clear 23 DWORDs each, and under the pinned compiler inherit incoming DF like the original REP instructions. Both forward and backward paths are compared with independent address/value/width/order controls, including the backward overwrites. The 23 pairs of 100-byte records receive interleaved first-name-byte and five capability-field zeros; the other name bytes and the 24th active slot are not deliberately cleared.",
+    "For each case the original repeats from identical state before C and the scoped mutation. The oracle hashes the full mapped image and records ordered reads/writes to the selected network and window-instance ranges and the dialog call. Independent controls reconstruct all 374 original stores and seeded partial bytes; 64 returns cover two DF values, 24 masked FP/stack profiles in each direction, two dialog return values and controlled callback changes.",
+    "Thirty-six modeled protected-write controls select exact stops before scalar stores, four clear spans and record stores under both directions. Two additional protected-instance-read cases run after all stores. Compare fault kind/address/width, attempted access, preceding writes and partial state. A preliminary original-control draft identified the read-protection event as 19; retained instance-fault-inspect-v1.log establishes the actual event is 23 and the corrected control checks 23 without removing the case.",
+    "The real current Menu_ToggleScreenModeCallback body and its direct CALL are authenticated in the freshly linked native image. The fixture enters the actual CALL, returns before its continuation and runs the complete original or candidate target, with a controlled DialogBoxParamA IAT stub. Both complete original phases precede candidate/mutant comparisons. All 384 inputs cover both DF values, 24 masked FP profiles, seeded shared state and dialog result/callback changes; compare state at the stub and at return, all arguments, cdecl result, stack guards, nonvolatile registers, DF and defined x87 state.",
+    "The native positive exits 0. Changing only the initialized network state from one to two exits 181 in the native candidate phase and changes 94 modeled outcomes; the eight earlier protected-write faults occur before that change takes effect. The preliminary probe and its original/C/native evidence remain separately retained; the formal source and scoped negative each have reachable source refs."
+  ],
+  "exclusions": [
+    "Only the setup function is accepted. The actual menu callback is exercised for its CALL span and remains outside this verdict; earlier display teardown and later restoration/routing are not executed by the native fixture.",
+    "The DialogBoxParamA boundary is modeled or replaced by a native stub. Real interactive Win32 dialogs, DirectPlay operations, multiplayer behavior, device state, timing and all possible callback effects are not established. No executable-byte identity requirement is imposed.",
+    "Modeled faults establish first protected address/width, attempted operation and partial state, not native exception PC, private frames, asynchronous recovery or native exception handling. Arbitrary aliases, MMIO/concurrency, unmapped cases beyond those selected, unmasked FP traps and arbitrary incoming states remain outside coverage. Whole-game controls separately documented on a9ae24d predate this setup change and do not establish its call count."
+  ],
+  "fixtures": {
+    "tests/network_setup/run.py": "f3beb1a1341850a0c94bf22263461e1a91ebb825ec8a9ffd2ed6f4adc019edfe",
+    "tests/memory_digest.py": "158eca48eb8feaa4dbb1d05f56eccdcce3d25e61347682f4d997a22282f9a2b2",
+    "tests/network_setup/oracle.py": "eb93bb45b6f401c2890705c2bdd45464f79c58594ae9dea735724dc28f862ca8",
+    "tests/network_setup/original_controls.py": "fbd3a0161031903a3fccb90aa87a10d65795142c85eb55aa9bbf7f77f6e3aaa3",
+    "tests/network_setup/native_reference.py": "80f6c4d268f819350ae9327e1c4669fd5d44f3b2e0e44400cee1ef27d2d843d9",
+    "tests/network_setup/native_controls.py": "67c5780f588b58703150e9dd7dc3b494102b333a19e68b1cdc6c4354864793a9",
+    "tests/network_setup/caller.c": "dd0443bc09f1b7b25cfa01fa174a2cca4a5850cb24fafa084e70c12b1cf8d727",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82",
+    "tools/matching_core.py": "56bd7503aa01043143cef4193d8fdb48a2b4a35598776716fec28171c6c1d42c",
+    "tools/vendor_runtime.py": "746ce6e23d58a049150d14a811f75c2ea5fd51916817ee276c593271e7aca17b",
+    "tools/windows_tracking.py": "9c9c4fcf86246173048f5aab5f50ab1eba1218f6567c207fe91b8a574a701a38"
+  },
+  "review": {
+    "commit": "c10202a4b1d6089c77d153631bd05231e32c5a9f",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/network-setup/formal-v1",
+    "result": "build/network-setup/06791274cc144b87a2ca16e6b4a940f7/result.json",
+    "result_sha256": "7ea5acd3487c17b70816cd0491811f11fa02cd0839c512dfac851485b29a4e00",
+    "owner_sha256": "327cbc75b5d51cc5e85b47e4bf52a9f0613b37b024bff1844759668da159eed8",
+    "link_report_sha256": "bc3a532a9b39d36b027720d176c092c6fabdcd001128dbdfaa267c37beff5685",
+    "cases_sha256": "5df9542c17980d8ed861aa26c276ac5ff2c582410bf2b513e94541cb56563aed",
+    "cases": 102,
+    "mutation_detections": 94,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 181
+    }
+  }
+}

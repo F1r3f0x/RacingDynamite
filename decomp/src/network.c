@@ -84,75 +84,47 @@ int32_t __stdcall Network_EnumPlayersCallback(
 int32_t Network_PollPlayers(void);
 int32_t Network_GetConstantTwo(void);
 
-/* @original sub_00459D40 (IGN_WIN.EXE @ 0x00459D40, original source unknown)
- * @fidelity EXACT
+/* @original sub_00459D40 (IGN_WIN.EXE @ 0x00459D40)
+ * Reset the selected network state before opening the setup dialog.
+ * Behavioral review: tracking/behavior/0x59d40.json.
  */
-/* Preserve scalar/REP/record store ordering after complete-unit C trials;
- * see windows_network_dialog_control_matching.md. */
-__declspec(naked)
 int32_t sub_00459D40(void)
 {
-    enum {
-        SETUP_COUNT = sizeof(g_networkPlayerIds) / sizeof(g_networkPlayerIds[0]),
-        SETUP_ACTIVE = offsetof(NetworkLocalState, player_active),
-        SETUP_RECORD_SIZE = sizeof(NetworkPlayerRecord),
-        SETUP_RECORD_END = SETUP_COUNT * sizeof(NetworkPlayerRecord),
-        SETUP_RECORD_NAME = offsetof(NetworkPlayerRecord, name),
-        SETUP_CAPS = offsetof(NetworkPlayerRecord, caps_flags),
-        SETUP_BUFFER = offsetof(NetworkPlayerRecord, max_buffer_size),
-        SETUP_BAUD = offsetof(NetworkPlayerRecord, hundred_baud),
-        SETUP_LATENCY = offsetof(NetworkPlayerRecord, latency),
-        SETUP_TIMEOUT = offsetof(NetworkPlayerRecord, timeout)
-    };
-    __asm {
-        push edi
-        xor edx, edx
-        mov g_multiplayerMode, edx
-        mov g_networkState4baaf8, edx
-        mov edi, offset g_networkLocalState+SETUP_ACTIVE
-        mov g_networkState4baafc, edx
-        xor eax, eax
-        mov ecx, SETUP_COUNT
-        mov g_networkPlayerCount, edx
-        mov g_networkEnumCount, edx
-        mov g_networkState4bab00, 1
-        rep stosd
-        mov edi, offset g_networkPlayerIds
-        mov ecx, SETUP_COUNT
-        rep stosd
-        mov edi, offset g_networkEnumActive
-        mov ecx, SETUP_COUNT
-        rep stosd
-        mov edi, offset g_networkEnumPlayerIds
-        mov ecx, SETUP_COUNT
-        rep stosd
-setup_records:
-        mov byte ptr g_networkEnumRecords[edx+SETUP_RECORD_NAME], al
-        mov byte ptr g_networkPlayerRecords[edx+SETUP_RECORD_NAME], al
-        mov dword ptr g_networkEnumRecords[edx+SETUP_CAPS], eax
-        mov dword ptr g_networkPlayerRecords[edx+SETUP_CAPS], eax
-        mov dword ptr g_networkEnumRecords[edx+SETUP_BUFFER], eax
-        mov dword ptr g_networkPlayerRecords[edx+SETUP_BUFFER], eax
-        mov dword ptr g_networkEnumRecords[edx+SETUP_BAUD], eax
-        mov dword ptr g_networkPlayerRecords[edx+SETUP_BAUD], eax
-        mov dword ptr g_networkEnumRecords[edx+SETUP_LATENCY], eax
-        mov dword ptr g_networkPlayerRecords[edx+SETUP_LATENCY], eax
-        mov dword ptr g_networkEnumRecords[edx+SETUP_TIMEOUT], eax
-        mov dword ptr g_networkPlayerRecords[edx+SETUP_TIMEOUT], eax
-        add edx, SETUP_RECORD_SIZE
-        cmp edx, SETUP_RECORD_END
-        jl setup_records
-        mov eax, g_nativeWindowInstance
-        push eax
-        push offset Network_DialogProcedure
-        push 0
-        push 66h
-        push eax
-        call dword ptr [DialogBoxParamA]
-        mov eax, 1
-        pop edi
-        ret
+    int32_t i;
+    HINSTANCE instance;
+    *(volatile int32_t *)&g_multiplayerMode = 0;
+    g_networkState4baaf8 = 0;
+    g_networkState4baafc = 0;
+    g_networkPlayerCount = 0;
+    g_networkEnumCount = 0;
+    g_networkState4bab00 = 1;
+    /* The pinned C string intrinsic inherits DF, as the four original clears did. */
+    memset((void *)g_networkLocalState.player_active, 0, 23 * sizeof(uint32_t));
+    memset((void *)g_networkPlayerIds, 0, 23 * sizeof(uint32_t));
+    memset((void *)g_networkEnumActive, 0, 23 * sizeof(uint32_t));
+    memset((void *)g_networkEnumPlayerIds, 0, 23 * sizeof(uint32_t));
+    /* Keep each record pair interleaved and leave the remaining name bytes. */
+    for (i = 0; i < 23; ++i) {
+        volatile NetworkPlayerRecord *enumerated = &g_networkEnumRecords[i];
+        volatile NetworkPlayerRecord *player = &g_networkPlayerRecords[i];
+        enumerated->name[0] = 0;
+        player->name[0] = 0;
+        enumerated->caps_flags = 0;
+        player->caps_flags = 0;
+        enumerated->max_buffer_size = 0;
+        player->max_buffer_size = 0;
+        enumerated->hundred_baud = 0;
+        player->hundred_baud = 0;
+        enumerated->latency = 0;
+        player->latency = 0;
+        enumerated->timeout = 0;
+        player->timeout = 0;
     }
+    /* The dialog result is ignored and the one instance capture is passed twice. */
+    instance = g_nativeWindowInstance;
+    DialogBoxParamA(instance, MAKEINTRESOURCEA(0x66), NULL,
+                    Network_DialogProcedure, (LPARAM)instance);
+    return 1;
 }
 
 /* @original Network_CloseSession (IGN_WIN.EXE @ 0x00459E10, original source unknown)

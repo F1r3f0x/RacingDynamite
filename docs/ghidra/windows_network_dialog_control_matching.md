@@ -47,3 +47,11 @@ normal actual-index gate, preservation and fresh production link/layout audits.
 Compiled external dialog-call inputs are diagnostic only and do not execute the
 unfinished controller or establish native dialogs/game acceptance. Original
 absolute layout and exact executable equality remain unfinished.
+
+## Behavioral C follow-up
+
+The [setup review](../ports/network-setup.md) recovers the complete setup in
+C and verifies the observed store order, backward clears, selected partial
+faults and the menu CALL span. The earlier compiler scheduling differences
+remain historical. The dialog controller and actual Win32/DirectPlay interaction
+are outside this individual setup verdict.
