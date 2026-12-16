@@ -1,0 +1,65 @@
+{
+  "rva": 38416,
+  "symbol": "Menu_ProcessPageKey",
+  "owner": "decomp/src/menu.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "menu-page-key-v1",
+  "scope": "Complete page-key callback corrected/reviewed:credit/preview NaN gates,live pointer/operand order,network/action/settings paths,six localized pages/car exclusions including borrowed incoming return/argument/caller bytes,DF-sensitive pointer/frame stores,introfile/scene paths,low16XOR,delayFP comparison and duplicatebindings.693 repeated-original/C cases including3protectedfaults;dirty1-to2 mutation;4128 complete nativecontrols callback scenarios.",
+  "assumptions": [
+    "Both complete functions remain in the existing menu.c production owner,with unchanged declarations/build inputs and no assembly in their bodies or three new static helpers. Actual pinned VC4.2 /TC /O2 /Gy /Z7 /G5 invocation,complete independent owner and fresh full production link are checked. Source/body sizes,instruction schedules,register allocation and image hashes are not acceptance criteria.",
+    "The authenticated915968-byte Windows original SHA7665e4e736bfd6c90790cedbb27e2de7e98a167374eb77933533c54ef0dc8782,full target/caller bodies and real dependencies are hash checked. Original numeric values,packed page/item/editor/runtime layouts and shared storage are retained. The independent eight-byte readonly200 threshold at4791A8 is added without extending the1080/1278 pair or borrowing adjacent bytes.",
+    "Every modeled original execution is repeated on identical mapped inputs. Cases compare result or selected fault/prefix,all supplied RAM/data bytes,strict ordered shared reads/writes/calls,cdecl return/argument guards,nonvolatile registers,DF and defined x87 status/control/tags/live values. Final memory hashes read every byte in ascending128KiB blocks using pinned tests/memory_digest.py.",
+    "Current fixtures explicitly initialize empty FPtagFFFF/status0 before optional two known live values and all24 masked precision/rounding/stack profiles. Earlier private fixtures inheriting Unicorn depth-zero tag defaults are retained as partial diagnostics only;see build/menu-input-batch-next/fp-fixture-correction-v1.json. Native fixtures use FNINIT from the start.",
+    "Each function has its own original/C cases,independent controls,function-scoped mutation,native caller,result and reviewed record. The shared reachable formal-v1 source tree contains complete owner,original data mapping and both sets of fixtures. Existing accepted source forms/contracts remain and must replay against the fresh actual-index production link before master qualification.",
+    "The separately reviewed3733b20 original/qualified whole-game pair includes startup/menus/loading,one three-lap Coop Championship track0,sixth/onepoint,quit/stablemenu and BestTimes/return. Captures were inspected320x200;PCM was not listened to. That pair predates these input ports and is not a new integration or fidelity verdict for them.",
+    "Original full2272-byte callback SHAd2d56667a955489bcc07b6228f61c2a86a0ef9c8aa749c205c381516c969f6a2 comprises2246instructionbytes,2dead8BFFalignmentbytes and24-byte sixentry dispatchtable. Native reference derives172fixups including tableoperand and selftargets,retaining remainingoriginalbytes. Original1940-byte controlsconsumer SHA7adc62baa5eed800a9ea72d0f8c907879859e02c70482d7173962446ea3c5ee4 has actualindirectCALL410DDD/comparison410DE2.",
+    "ExistingunreviewedC first differs at livecurrentpage/table-read ordering;it also mishandles both timerNaNgates,uncheckedexclusioncallerbytes,DF1pointercopy anddelayfloatingstatus. Independent original controls and exact693-case final/access comparisons support the correction;historicalfailed/partialreports retained in build/menu-input-batch-next/page-key-partial-review-v1.json.",
+    "Cheatshigh/lowcreditread precede timers;creditNaN clears/continues,previewNaN suppresses via palette/twovoice/nullfrequency/silence path. C return helpers force liveleftFPoperand andsignedFILDdelay before readonlythreshold200. Original readonly200/timerpair bytes andnative readonlysection characteristics are checked.",
+    "Exclusionbytes10,9,6,1 end immediatelybefore incomingreturnaddress. Larger signedcounts read signedbytes ofreturn,scan/actionDWORDslots andlivecallerstate;C derives those addresses from&scan+index-8. Poisonedupperargumentbytes,callerfill andprotectedstackboundary are covered inmodel. Negativecounts leavezerocars. No newclamp or initialization repairs originalbugs.",
+    "OrdinaryC memcmp directionprobe alreadyreviewed inpreviewreset selects4/-4 stride. Applies25pointercopies andboth16000DWORDclears;secondclear reprobes afterchildren. ModelDF1 comparescompletebackwardstate/order. Modelsixlanguages,pairedsettings,duplicatebindings withowncountforbothpages/selectedskip,low16XOR,soundvalues,filepointerreload,nullalloc/ignorederrors andthreeprotectionfaultprefixes.",
+    "Native172base scenarios across24 maskedFP profiles give4128original/repeated-original/C executions through complete actual currentMenu_ProcessControls callbackconsumer/441comparison. Realconsume/save/cheats/matcher/sound/viewdistance;emptycharqueue,audiodisabled. Existinghybridincomingcache preserved butitsvalue unusedonthesepaths;no parentacceptance follows.",
+    "Native lockedLIBC hash andallruntimeentries areauthenticated. Original16-bytecdeclnewwrapper SHA c134063cf133763b447d18fbceec21f3a7ee77d1bca44283a592c4b3ee1ccac6 matchesactualLIBC:new.objproviderandrelocs. Native localbinding recipe preservesactualraw/TCdriver-unbound.obj andrawvariantobjects,separatelycanonicalizes existingundefinedruntimealiases,verifiesunchangedcode/data/sites/fields andexactoneREL32E8_Crt_New->??2@YAPAXI@Z. Noallocatorstub,newalias orcommonvalidationchange.",
+    "Native negative completes both fulloriginalphases thenfails0phase3field6. Earlieraliaspreparation/bodycrosscheck failures remain retained;passingboundbody toexactprovidercheck correctsinputidentity withoutdroppingguards. Formalrun usesfreshcandidateproductionlink,notold3733linkwithreplacementowner."
+  ],
+  "exclusions": [
+    "Accepts onlypage-keycallback. Hybridcontrolsparent/privateincomingcache remainsopen;nativepathsavoidconsumingthatvalue. NativeDF1,file/scene/loadingpaths,allocationfailure,malformedexclusioncallerreads andarbitrarystack/codealiases remainoutside nativecoverage.",
+    "ChildAPIs inmodel arecontrolledservices,notcompleteoriginal-gameproviders. Selectedfaults establishexactpartialbytes/ordering,notnativeexceptionPC/registerstate,recovery orallmalformedinputs. Unmaskedtraps,concurrency/MMIO andx87 instruction/dataaddressmetadata areexcluded.",
+    "Nativefixtures useboundedsyntheticpages/characters/bindings,emptycharqueue andaudiodisabled;fullmenu/renderer/scene/file/gameplay,exhaustiveassets/tracks,timing/pixel/audiofidelity,multiplayer,Championshipprogression andlatercommitsareexcluded. Whole-game3733b20coverage predatesinputcorrection."
+  ],
+  "fixtures": {
+    "tests/menu_page_key/run.py": "fa230ec750582acbc19b827ae6aa3c39ebe43194176d6cea0bce0080ab95c2c0",
+    "tests/memory_digest.py": "158eca48eb8feaa4dbb1d05f56eccdcce3d25e61347682f4d997a22282f9a2b2",
+    "tests/menu_page_key/oracle.py": "0bf273af9489d853633c90031abc413c4377a8449ec29cf3d880b1e2de6565e1",
+    "tests/menu_page_key/original_controls.py": "62549b9030e42e4f06454e465a553a31cf07127248bd94328f7334c4a797d786",
+    "tests/menu_page_key/native_reference.py": "109b82e5906ce27866e2d79959c21dc44e87e265ce0cdf65af8543fbfe8834e7",
+    "tests/menu_page_key/native_controls.py": "8db6587f09e7e580f56bd3be2de9f7c62fd8494736c1732efdb914d98e12a71d",
+    "tests/menu_page_key/caller.c": "645aaf5f2507e1cb4e0dcd7da226428043cbb4b25a0e0e4a27528afc9a75dab3",
+    "tests/menu_page_key/native_reference_base.py": "33d07e6df8d119a77346d12cba2768393c2d981348557760c75450eaee1cccc8",
+    "tests/menu_page_key/native_link.py": "4bb003270b746126825b3b1513d64b97b580904dd511451a11f902dd070de2a5",
+    "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9",
+    "tests/font_scan/contract.py": "cbf095437b152f8ff33f0a735545b43c35afc7266c56aa34692858ef423128f4",
+    "tests/menu_cheats/contract.py": "1757ff4f36b07a41ec2e10cc31491a3ea743cf8e2004409d9f5cf2a63146b0c9",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82",
+    "tools/matching_core.py": "56bd7503aa01043143cef4193d8fdb48a2b4a35598776716fec28171c6c1d42c",
+    "tools/vendor_runtime.py": "746ce6e23d58a049150d14a811f75c2ea5fd51916817ee276c593271e7aca17b"
+  },
+  "review": {
+    "commit": "c2c7fa1005c28d0ff0b58078662bca4f81904899",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-menu-input-pair/formal-v1",
+    "result": "build/menu-page-key/ca331ce152a440b2a15cb0709da52c7b/result.json",
+    "result_sha256": "4a8bf56070934248fba2a098798d880a1d261759095ed49d20342ba153a84646",
+    "owner_sha256": "49b2a381e831e5b56f65261e45018fff6a3069a6c8db9adac8070479b7023654",
+    "link_report_sha256": "3a298b66288b00846702e9f632d4e096164aed69522c3d97d9a8d0ec33cc3b97",
+    "cases_sha256": "a68c00964f23a33742f08f95636c5d2e3ab3e9332e288d9cf9c5c834800d90f6",
+    "cases": 693,
+    "mutation_detections": 3,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 181
+    }
+  }
+}

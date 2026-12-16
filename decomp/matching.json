@@ -11466,6 +11466,10 @@
     "$T28361": {
       "va": 4691832,
       "evidence": "docs/ghidra/windows_menu_crosshair_c_recovery.md"
+    },
+    "_g_menuPageKeyDelayLimit": {
+      "va": 4690344,
+      "evidence": "docs/ports/menu-page-key.md"
     }
   },
   "note": "Experimental flags, not recovered historical settings. No code bytes may be patched.",

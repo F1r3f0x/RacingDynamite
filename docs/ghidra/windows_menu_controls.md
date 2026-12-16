@@ -97,3 +97,20 @@ background/widget parent `0xB820` and model/scene preparation remain integration
 work. DEV-016 and whole-game startup, presentation, input, audio/music and races
 remain open. No playable executable, instruction match or new native acceptance
 is claimed.
+
+## Preview behavioral C review
+
+The complete `Menu_UpdateVehiclePreview` C body now has an independent
+[behavioral review](../ports/menu-vehicle-update.md). It captures selected item
+before clock, captures live binary64 time before publishing indices, preserves
+the signed low word of locked CRT conversion and the inclusive step loop,
+drains distance by 25, and retains exit/poll/snapshot/callback ordering.
+Both actual native Tick CALLs and the first caller's minus-one branch/distance
+transition are exercised. This accepts neither the Tick parent nor the hybrid
+controls parent/incoming-cache implementation.
+
+The [page-key review](../ports/menu-page-key.md) separately exercises the complete
+current controls callback consumer. It avoids paths consuming its private
+uninitialized cache, so the cache limitations above remain. Existing focused
+matrices remain historical evidence. Later whole-game observations are listed
+in [game smoke](../game_smoke.md), separately from these function contracts.

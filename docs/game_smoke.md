@@ -735,3 +735,35 @@ input or interruption observations. This covers ordinary integration after the
 model loader and its helpers; it does not measure their call counts, establish
 Championship progression, multiplayer, exhaustive assets/tracks, timing,
 pixel/audio fidelity or validate later commits.
+
+## Reviewed record-menu integration
+
+At `3733b20`, serial authenticated-original and qualified controls each completed
+one Coop solo Championship on track 0: three laps, sixth-place PL1 results,
+one point, quit and stable main-menu return. Both then selected Best Times,
+displayed the Total records for Moosejaw Falls, and returned to a stable main
+menu. All game, observer, driver, launcher and supervisor exits were zero,
+without signals or extra focus assistance. All 17 actual captures per image
+were inspected directly at their raw 320×200 size. Original results were
+3:44:40; qualified results were 3:48:21. Nonzero PCM was retained without
+listening or an audio-fidelity verdict.
+[Retained pair](../build/menu-input-batch-next/championship-pair-v1.json) and
+[direct image review and limits](../build/menu-input-batch-next/championship-review-v1.json).
+
+Both used four initial Returns under the same adaptive race policy. The added
+records policy observed main-menu selection 0, sent Down three times to logical
+selection 3, then Return and Escape. Both sampled a different two-item records
+page at depth 2 and the original main page at depth 1 with selection 3 afterward.
+The displayed five record rows and times agreed in this direct UI observation;
+this is not pixel or timing equivalence. Grid and initial menu-return captures
+show iris transitions. Actual race inputs and timing differed.
+
+All 250 original and 255 qualified grid-through-records-return mode samples
+stayed 320×200. Their 242 and 245 native racing window samples were foreground,
+noniconic and 320×200. These non-atomic queries do not establish host activation,
+DirectDraw surface internals or explain earlier intermittent display, input or
+interruption observations; those causes remain open. This pair covers ordinary
+integration after the script-command and record-rendering ports. It does not
+measure target call counts, certify later input ports, Championship progression,
+multiplayer, exhaustive assets/tracks, physics, timing, pixel or audio fidelity.
+Live progress comes from `python tools/port_status.py`.

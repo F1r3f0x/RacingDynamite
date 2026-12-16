@@ -1,0 +1,60 @@
+{
+  "rva": 68048,
+  "symbol": "Menu_UpdateVehiclePreview",
+  "owner": "decomp/src/menu.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "menu-vehicle-update-v1",
+  "scope": "Complete preview update:selection-before-clock,time capture before index publication,inclusive signed-low-word CRT step conversion,full-step word writes,live fractional step/distance/controls,exit/poll/snapshot/callback ordering.223 repeated-original/C cases:221returns and2 bounded execution prefixes;scoped25-to24 drain mutation;3600 native scenarios through both actual Tick CALLs and first minus-one branch/transition.",
+  "assumptions": [
+    "Both complete functions remain in the existing menu.c production owner,with unchanged declarations/build inputs and no assembly in their bodies or three new static helpers. Actual pinned VC4.2 /TC /O2 /Gy /Z7 /G5 invocation,complete independent owner and fresh full production link are checked. Source/body sizes,instruction schedules,register allocation and image hashes are not acceptance criteria.",
+    "The authenticated915968-byte Windows original SHA7665e4e736bfd6c90790cedbb27e2de7e98a167374eb77933533c54ef0dc8782,full target/caller bodies and real dependencies are hash checked. Original numeric values,packed page/item/editor/runtime layouts and shared storage are retained. The independent eight-byte readonly200 threshold at4791A8 is added without extending the1080/1278 pair or borrowing adjacent bytes.",
+    "Every modeled original execution is repeated on identical mapped inputs. Cases compare result or selected fault/prefix,all supplied RAM/data bytes,strict ordered shared reads/writes/calls,cdecl return/argument guards,nonvolatile registers,DF and defined x87 status/control/tags/live values. Final memory hashes read every byte in ascending128KiB blocks using pinned tests/memory_digest.py.",
+    "Current fixtures explicitly initialize empty FPtagFFFF/status0 before optional two known live values and all24 masked precision/rounding/stack profiles. Earlier private fixtures inheriting Unicorn depth-zero tag defaults are retained as partial diagnostics only;see build/menu-input-batch-next/fp-fixture-correction-v1.json. Native fixtures use FNINIT from the start.",
+    "Each function has its own original/C cases,independent controls,function-scoped mutation,native caller,result and reviewed record. The shared reachable formal-v1 source tree contains complete owner,original data mapping and both sets of fixtures. Existing accepted source forms/contracts remain and must replay against the fresh actual-index production link before master qualification.",
+    "The separately reviewed3733b20 original/qualified whole-game pair includes startup/menus/loading,one three-lap Coop Championship track0,sixth/onepoint,quit/stablemenu and BestTimes/return. Captures were inspected320x200;PCM was not listened to. That pair predates these input ports and is not a new integration or fidelity verdict for them.",
+    "Original preview extent287 bytes SHA25e0002c6867cbfe9a11e027cb2d6a8dc0c1117587078042304b8e66ef7467b2;original Menu_Tick extent3307 SHA c29db725ca57cfbf02a44801ac7313c6af0b9dec036b8b966a583f0520f9115e. Both realCALLs40375B/4037AA are authenticated;reference derives32 independent fixups.",
+    "Original clock/save/lockedCRT __ftol execute in the model;controls/audio/page callback are controlled services with caller-saved poisoning. Independent controls verify selected item,actual published clock value,signed64 conversion low32,inclusive loop,full-step0/3FF00000 publication,fractional tail,drain/clamp and exact exit/normal callback schedules. Nominal input times are not assumed exactly representable by original clock arithmetic.",
+    "Capture live binary64 time via ordinaryC return ABI before publishing step0/increment,then perform conversion. Full steps use two integer stores without FP work. Exit flag is checked after steps,cleared and returns-1 preserving firstframe;normalpoll/cachecallback/save/callback/save/firstframeclear returns1. Null callback still saves once.",
+    "The17-step-store cutoff belongs only to the model and compares matching execution prefixes for two enormous loops;production has no safety guard and no termination claim is made. Controlled time/index/distance changes retain original order. Other cases return normally.",
+    "Native150base scenarios across24 maskedFP profiles give3600 original/repeated-original/C executions. Both realTickCALL operands redirect to the independent original then restore forC. Firstspan includes actualCMP/JNE,realMenu_SetViewDistanceA(0,6) andGfx_SetViewDistance;cuts beforeTickepilogue/normalroute. Secondspan stops afterCALL. Allcutbytes/operands restored.",
+    "Native full provider bodies/relocations including private C capture helper,GetDelta/save/controls/consume/audio/setview and lockedCRT are authenticated. Empty inputflags and syntheticframecallback bound the scenario. Native negative completes both complete original phases then fails384 phase3 field20. Earlier mutationlocator/provider-owner preparation failures remain retained without execution or guard removal."
+  ],
+  "exclusions": [
+    "Accepts only preview update. Tick and hybridcontrols parents remain open. Native scenarios use ordinary finite times,emptyinputflags,syntheticpagecallback and isolated caller spans;no wholeTick/menu/renderer/audio/gameplay path claim.",
+    "Two bounded model prefixes do not establish termination of huge loops. Arbitrary code/stack/argument-home aliases,unmaskedtraps,nativeexceptionPC/registercontext/recovery,concurrency/MMIO and exhaustive FP/time inputs are excluded. x87 instruction/data address metadata are normalized/excluded.",
+    "Modeled child effects are not native asynchronous behavior. Complete game/menu fidelity,timing,pixels,audio,multiplayer,Championship progression,allassets/tracks and later commits remain outside this record. Whole-game3733b20 coverage predates this port."
+  ],
+  "fixtures": {
+    "tests/menu_vehicle_update/run.py": "51a2f8a33b8071a44fa40318619464a7c1b52b31e267dbd44241f2c6be27eef7",
+    "tests/memory_digest.py": "158eca48eb8feaa4dbb1d05f56eccdcce3d25e61347682f4d997a22282f9a2b2",
+    "tests/menu_vehicle_update/oracle.py": "1f829e89ee5f49142e812cc4a884093e76817de739a4a0891afd17c57fb48054",
+    "tests/menu_vehicle_update/original_controls.py": "0ee441e4a2f24fda4197f5a476681e81ee04e8739cc857deeb76ce3e22c43371",
+    "tests/menu_vehicle_update/native_reference.py": "91af1bf3b368784c69c98cbcd7053105bbcff8b37871530cef3da97b8bb173c1",
+    "tests/menu_vehicle_update/native_controls.py": "302c79b38ffddb1cb6f2688bcbb0dba7030fca4ed2d68683335713ac2af65239",
+    "tests/menu_vehicle_update/caller.c": "db9841087951aa8f97940b7d4102dfc9e32d8c25cd4677314289a057ce44d1f7",
+    "tests/font_scan/contract.py": "cbf095437b152f8ff33f0a735545b43c35afc7266c56aa34692858ef423128f4",
+    "tests/menu_cheats/contract.py": "1757ff4f36b07a41ec2e10cc31491a3ea743cf8e2004409d9f5cf2a63146b0c9",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82",
+    "tools/matching_core.py": "56bd7503aa01043143cef4193d8fdb48a2b4a35598776716fec28171c6c1d42c",
+    "tools/vendor_runtime.py": "746ce6e23d58a049150d14a811f75c2ea5fd51916817ee276c593271e7aca17b"
+  },
+  "review": {
+    "commit": "c2c7fa1005c28d0ff0b58078662bca4f81904899",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-menu-input-pair/formal-v1",
+    "result": "build/menu-vehicle-update/56b444770e9e4cc783a4e0e7b8b19d24/result.json",
+    "result_sha256": "34dddc3b012a56367266377488ee2153d323ccc1b1dc2f6d6ff157f30440c5dd",
+    "owner_sha256": "49b2a381e831e5b56f65261e45018fff6a3069a6c8db9adac8070479b7023654",
+    "link_report_sha256": "3a298b66288b00846702e9f632d4e096164aed69522c3d97d9a8d0ec33cc3b97",
+    "cases_sha256": "7e440a4705863587a3467fa2bc4d0e693ace910edc271aa939af13265019d99b",
+    "cases": 223,
+    "mutation_detections": 56,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 181
+    }
+  }
+}

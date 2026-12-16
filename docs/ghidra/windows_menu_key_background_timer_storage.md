@@ -137,3 +137,13 @@ Original key/background code schedules, caption writability, absolute placement,
 native game acceptance and exact executable equality remain unfinished. The two
 new source cells are not adjacent to the frame's span at their original spacing;
 no extra gap is guessed or inserted to make an unsupported layout claim.
+
+## Independent key-delay threshold
+
+The page-six key handler also compares signed delay with the original readonly
+binary64 200 at VA `0x4791A8`. It is a separate eight-byte C object,
+`g_menuPageKeyDelayLimit`; the existing sixteen-byte key timer pair remains
+unchanged and the intervening eight bytes are not folded into it. The
+[callback review](../ports/menu-page-key.md) links original data inspection,
+modelled FILD/FCOMP accesses/status and native readonly-value authentication.
+These observations do not establish other consumers or adjacent bytes.

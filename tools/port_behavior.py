@@ -31,6 +31,14 @@ class Contract:
 
 # A review selects a known contract. Only the registry supplies executable paths.
 CONTRACTS = {
+    'menu-vehicle-update-v1': Contract(
+        0x109d0, '_Menu_UpdateVehiclePreview', 'tests/menu_vehicle_update/run.py',
+        ('tests/memory_digest.py', 'tests/menu_vehicle_update/oracle.py', 'tests/menu_vehicle_update/original_controls.py', 'tests/menu_vehicle_update/native_reference.py', 'tests/menu_vehicle_update/native_controls.py', 'tests/menu_vehicle_update/caller.c', 'tests/font_scan/contract.py', 'tests/menu_cheats/contract.py', 'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py', 'tools/matching_core.py', 'tools/vendor_runtime.py'),
+        Path('build/menu-vehicle-update'), 181),
+    'menu-page-key-v1': Contract(
+        0x9610, '_Menu_ProcessPageKey', 'tests/menu_page_key/run.py',
+        ('tests/memory_digest.py', 'tests/menu_page_key/oracle.py', 'tests/menu_page_key/original_controls.py', 'tests/menu_page_key/native_reference.py', 'tests/menu_page_key/native_controls.py', 'tests/menu_page_key/caller.c', 'tests/menu_page_key/native_reference_base.py', 'tests/menu_page_key/native_link.py', 'tools/build_directplay_imports.py', 'tests/font_scan/contract.py', 'tests/menu_cheats/contract.py', 'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py', 'tools/matching_core.py', 'tools/vendor_runtime.py'),
+        Path('build/menu-page-key'), 181),
     'menu-records-v1': Contract(
         0xc1e0, '_Menu_DrawTrackRecords', 'tests/menu_records/run.py',
         ('tests/memory_digest.py', 'tests/menu_records/oracle.py', 'tests/menu_records/original_controls.py', 'tests/menu_records/native_reference.py', 'tests/menu_records/native_controls.py', 'tests/menu_records/caller.c', 'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py', 'tools/matching_core.py', 'tools/vendor_runtime.py'),

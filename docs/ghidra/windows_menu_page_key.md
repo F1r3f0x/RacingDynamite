@@ -142,3 +142,25 @@ debug-overlay audit. The table keeps its existing C definition. Its address is r
 pending adoption in the production layout. The
 separate four-byte refresh flag can occupy its verified offset in the
 shared region while preserving the debug record.
+
+## Behavioral C review
+
+The [current callback review](../ports/menu-page-key.md) supersedes the old
+private-stack exclusion uncertainty and the historical qualification limits
+above. The original four-byte exclusion array borders the incoming return
+address; larger counts read its signed bytes, argument slots and caller bytes.
+The new model compares those reads and a protected boundary fault. Native
+malformed-caller histories remain excluded. Credit NaN clears/continues, while
+preview NaN takes palette/audio suppression; earlier C implemented these
+decisions incorrectly. Volatile captures and ordinary C return helpers retain
+operand/publication order. DF-dependent copies and clears and the independent
+readonly 200 cell at VA `0x4791A8` are now explicit.
+
+The new contract adds complete original/repeated-original/C ordering and state
+comparisons, a function-scoped mutation and the complete real native controls
+callback consumer. Its fixtures, original identities and limitations are
+linked from that review and its behavioral record. The old matrices remain
+historical component evidence. Whole-game startup/races have since been
+observed separately in [game smoke](../game_smoke.md); those observations
+predate this input correction and do not close the hybrid parent or establish
+full fidelity.

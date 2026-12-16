@@ -4596,110 +4596,73 @@ void Menu_RenderScriptPlayerFrame(void)
 
 extern volatile double g_menuVehiclePreviewStepFraction;            /* VA 0x004C4E48 */
 
+/* Capture live frame time before publishing the next step. */
+static double Menu_ReadVehiclePreviewDeltaTime(void)
+{
+    return *(const volatile double *)&g_menuPageRuntime.delta_time;
+}
+
 /*
  * @original Menu_UpdateVehiclePreview (IGN_WIN.EXE @ 0x004109D0, menu.c)
  * @fidelity EXACT
  */
 /* Preserve the x87 step fraction, control and callback schedule. */
-__declspec(naked)
 int32_t Menu_UpdateVehiclePreview(void)
 {
-    __asm {
-        sub esp, 4
-        mov eax, dword ptr [g_menuPageRuntime.current_page]
-        push ebx
-        mov ecx, dword ptr [eax + 0x14]
-        push esi
-        mov dword ptr [g_menuPageRuntime.selected_item], ecx
-        push edi
-        call Menu_GetVehiclePreviewDeltaTime
-        fstp qword ptr [g_menuPageRuntime.delta_time]
-        mov ecx, dword ptr [g_menuVehiclePreviewFirstFrame]
-        test ecx, ecx
-        jne short begin_preview_steps
-        mov dword ptr [g_menuPageRuntime.page_changed], 0
+volatile uint32_t page, callback;
+    volatile int32_t integral, step, distance;
+    volatile double next_delta;
 
-    begin_preview_steps:
-        fld qword ptr [g_menuPageRuntime.delta_time]
-        xor esi, esi
-        mov dword ptr [g_menuPageRuntime.step_index], esi
-        call _ftol
-        test eax, eax
-        jl check_preview_exit
-        mov edi, 0x3ff00000
-        mov ebx, -25
+    page = g_menuPageRuntime.current_page;
+    g_menuPageRuntime.selected_item = *(const volatile uint32_t *)(uintptr_t)(page + 20u);
+    g_menuPageRuntime.delta_time = Menu_GetVehiclePreviewDeltaTime();
+    if (!g_menuVehiclePreviewFirstFrame)
+        g_menuPageRuntime.page_changed = 0;
+    next_delta = Menu_ReadVehiclePreviewDeltaTime();
+    g_menuPageRuntime.step_index = 0;
+    integral = (int32_t)next_delta;
+    if (integral >= 0) {
+        do {
+            integral = (int32_t)g_menuPageRuntime.delta_time;
+            step = g_menuPageRuntime.step_index;
+            if (integral == step) {
+                g_menuVehiclePreviewStepFraction =
+                    (long double)g_menuPageRuntime.delta_time - (long double)step;
+            } else {
+                /* The original full step publishes two words without FP work. */
+                ((volatile uint32_t *)&g_menuVehiclePreviewStepFraction)[0] = 0;
+                ((volatile uint32_t *)&g_menuVehiclePreviewStepFraction)[1] = 0x3ff00000u;
+            }
+            distance = g_viewDistance;
+            if (distance > 0)
+                g_viewDistance = distance - 25;
+            else
+                Menu_ProcessControls();
+            distance = g_viewDistance;
+            if (distance < 0)
+                g_viewDistance = 0;
 
-    advance_preview_step:
-        fld qword ptr [g_menuPageRuntime.delta_time]
-        call _ftol
-        mov ecx, dword ptr [g_menuPageRuntime.step_index]
-        cmp eax, ecx
-        jne short set_full_step
-        mov dword ptr [esp + 0xc], ecx
-        fild dword ptr [esp + 0xc]
-        fsubr qword ptr [g_menuPageRuntime.delta_time]
-        fstp qword ptr [g_menuVehiclePreviewStepFraction]
-        jmp short apply_view_distance
-
-    set_full_step:
-        mov dword ptr [g_menuVehiclePreviewStepFraction], esi
-        mov dword ptr [g_menuVehiclePreviewStepFraction + 0x4], edi
-
-    apply_view_distance:
-        mov eax, dword ptr [g_viewDistance]
-        test eax, eax
-        jle short process_menu_controls
-        add eax, ebx
-        mov dword ptr [g_viewDistance], eax
-        jmp short clamp_view_distance
-
-    process_menu_controls:
-        call Menu_ProcessControls
-
-    clamp_view_distance:
-        mov eax, dword ptr [g_viewDistance]
-        test eax, eax
-        jge short check_next_step
-        mov dword ptr [g_viewDistance], esi
-
-    check_next_step:
-        fld qword ptr [g_menuPageRuntime.delta_time]
-        inc dword ptr [g_menuPageRuntime.step_index]
-        call _ftol
-        cmp eax, dword ptr [g_menuPageRuntime.step_index]
-        jge short advance_preview_step
-
-    check_preview_exit:
-        mov eax, dword ptr [g_menuPageRuntime.exit_flag]
-        test eax, eax
-        je short run_preview_callback
-        mov eax, -1
-        pop edi
-        mov dword ptr [g_menuPageRuntime.exit_flag], 0
-        pop esi
-        pop ebx
-        add esp, 4
-        ret
-
-    run_preview_callback:
-        call Menu_PollAudio
-        mov eax, dword ptr [g_menuPageRuntime.current_page]
-        mov esi, dword ptr [eax]
-        test esi, esi
-        je short save_preview_state
-        call Menu_SaveVehiclePreviewState
-        call esi
-
-    save_preview_state:
-        call Menu_SaveVehiclePreviewState
-        mov eax, 1
-        pop edi
-        mov dword ptr [g_menuVehiclePreviewFirstFrame], 0
-        pop esi
-        pop ebx
-        add esp, 4
-        ret
+            /* Capture time before publishing the increment, then convert it. */
+            next_delta = Menu_ReadVehiclePreviewDeltaTime();
+            g_menuPageRuntime.step_index = (int32_t)((uint32_t)g_menuPageRuntime.step_index + 1u);
+            integral = (int32_t)next_delta;
+            step = g_menuPageRuntime.step_index;
+        } while (integral >= step);
     }
+    if (g_menuPageRuntime.exit_flag) {
+        g_menuPageRuntime.exit_flag = 0;
+        return -1;
+    }
+    Menu_PollAudio();
+    page = g_menuPageRuntime.current_page;
+    callback = *(const volatile uint32_t *)(uintptr_t)page;
+    if (callback) {
+        Menu_SaveVehiclePreviewState();
+        ((void (*)(void))(uintptr_t)callback)();
+    }
+    Menu_SaveVehiclePreviewState();
+    g_menuVehiclePreviewFirstFrame = 0;
+    return 1;
 }
 
 void * volatile g_menuSpatialGridBuffer = NULL;                    /* VA 0x004937BC */
@@ -7429,21 +7392,40 @@ typedef struct MenuPageKeyTimers {
 typedef char MenuPageKeyTimersSize16[(sizeof(MenuPageKeyTimers) == 16) ? 1 : -1];
 typedef char MenuPageKeyTimersPreview08[(offsetof(MenuPageKeyTimers, preview_time) == 8) ? 1 : -1];
 const volatile MenuPageKeyTimers g_menuPageKeyTimers = {1080.0, 1278.0};
+/* Original independent readonly cell at VA004791A8. */
+const volatile double g_menuPageKeyDelayLimit = 200.0;
+
+/* Deliver the live left operand before reading its comparison threshold. */
+static double Menu_ReadKeyTimer(const volatile double *timer)
+{
+    return *timer;
+}
+
+static double Menu_ReadKeyDelay(void)
+{
+    return (double)g_menuUnknown4be724;
+}
+
 /* @original Menu_ProcessPageKey (IGN_WIN.EXE @ 0x00409610, original source unknown)
  * @fidelity EXACT
  */
 int32_t Menu_ProcessPageKey(uint8_t scan, int8_t action)
 {
-    const int8_t excluded_cars[4] = {10, 9, 6, 1};
-    int32_t magnitude, value, own, other, count, index, car, excluded, match;
-    int32_t width, size;
-    uint32_t high, low;
-    void *buffer;
-    const char *filename;
-    volatile MenuTransitionPageRecord *page, *current;
-    volatile MenuTransitionItem *item;
-    volatile MenuTransitionEditor *editor;
-    volatile uint32_t *pixels;
+const int8_t excluded_cars[4] = {10, 9, 6, 1};
+    const unsigned char reverse_marker[3] = {1, 0, 0};
+    const unsigned char forward_marker[3] = {0, 0, 0};
+    volatile uintptr_t copy_source, copy_target;
+    volatile uint32_t word_step;
+    volatile int32_t excluded_car;
+    volatile int32_t magnitude, value, own, other, count, index, car, excluded, match;
+    volatile int32_t width, size;
+    volatile uint32_t high, low;
+    void * volatile buffer;
+    const char * volatile filename;
+    volatile MenuTransitionPageRecord * volatile page, * volatile current;
+    volatile MenuTransitionItem * volatile item;
+    volatile MenuTransitionEditor * volatile editor;
+    volatile uint32_t * volatile pixels;
 #define KEY_PAGE(i) ((volatile MenuTransitionPageRecord *)(void *)g_menuItemPointers[(i)])
 #define KEY_ITEM(p, i) ((volatile MenuTransitionItem *)(uintptr_t)((p)->items + (uint32_t)(i) * 28u))
 #define KEY_CURRENT() ((volatile MenuTransitionPageRecord *)(uintptr_t)g_menuPageRuntime.saved_current_page)
@@ -7451,7 +7433,7 @@ int32_t Menu_ProcessPageKey(uint8_t scan, int8_t action)
     high = g_menuTimer598.words.high;
     low = g_menuTimer598.words.low;
     if ((high & 0x7fffffffu) | low) {
-        value = g_menuTimer598.value >= g_menuPageKeyTimers.credit_time;
+        value = Menu_ReadKeyTimer(&g_menuTimer598.value) >= g_menuPageKeyTimers.credit_time;
         g_menuTimer598.words.low = 0;
         g_menuTimer598.words.high = 0;
         if (value) {
@@ -7459,7 +7441,7 @@ int32_t Menu_ProcessPageKey(uint8_t scan, int8_t action)
             return 0x441;
         }
     }
-    if (!(g_menuTimer850.value <= 0.0) && !(g_menuTimer850.value >= g_menuPageKeyTimers.preview_time)) {
+    if (!(g_menuTimer850.value <= 0.0) && !(Menu_ReadKeyTimer(&g_menuTimer850.value) >= g_menuPageKeyTimers.preview_time)) {
         buffer = g_menuUnknown4be580;
         g_menuTimer850.words.low = 0;
         g_menuTimer850.words.high = 0x4093f800;
@@ -7477,7 +7459,9 @@ int32_t Menu_ProcessPageKey(uint8_t scan, int8_t action)
         Audio_SilenceOutputThunk();
         return 0x441;
     }
-    if (KEY_CURRENT() == KEY_PAGE(8)) {
+    current = KEY_CURRENT();
+    page = KEY_PAGE(8);
+    if (current == page) {
         if (action == -6 && (*(volatile uint32_t *)&g_menuUnknown4be710[0] == 4 || *(volatile uint32_t *)&g_menuUnknown4be710[0] == 3)) {
             return 0x441;
         }
@@ -7496,10 +7480,14 @@ int32_t Menu_ProcessPageKey(uint8_t scan, int8_t action)
         Menu_PlaySound(0, 2, 65000, 22000);
         return 0x441;
     }
-    if (KEY_CURRENT() != KEY_PAGE(21) && magnitude >= 1 && magnitude <= 6) {
+    current = KEY_CURRENT();
+    page = KEY_PAGE(21);
+    if (current != page && magnitude >= 1 && magnitude <= 6) {
         Menu_PlaySound(0, magnitude == 6 ? 0 : 1, 50000, 22000);
     }
-    if (KEY_CURRENT() == KEY_PAGE(11) && g_menuPageRuntime.saved_selection == 2) {
+    current = KEY_CURRENT();
+    page = KEY_PAGE(11);
+    if (current == page && g_menuPageRuntime.saved_selection == 2) {
         value = g_field4bf6a7;
         if (value == 1 || value == 2) {
             if (g_field4bf6a3 == 0 && action == 3) {
@@ -7509,7 +7497,9 @@ int32_t Menu_ProcessPageKey(uint8_t scan, int8_t action)
             }
         }
     }
-    if (KEY_CURRENT() == KEY_PAGE(12) && g_menuPageRuntime.saved_selection == 2) {
+    current = KEY_CURRENT();
+    page = KEY_PAGE(12);
+    if (current == page && g_menuPageRuntime.saved_selection == 2) {
         value = g_field4bf6a3;
         if (value == 1 || value == 2) {
             if (g_field4bf6a7 == 0 && action == 3) {
@@ -7519,7 +7509,9 @@ int32_t Menu_ProcessPageKey(uint8_t scan, int8_t action)
             }
         }
     }
-    if (KEY_CURRENT() == KEY_PAGE(21)) {
+    current = KEY_CURRENT();
+    page = KEY_PAGE(21);
+    if (current == page) {
         if (action) {
             g_menuUnknown4be6d8 = 1;
         }
@@ -7538,8 +7530,15 @@ int32_t Menu_ProcessPageKey(uint8_t scan, int8_t action)
             value = g_menuSettingDifficulty;
             g_menuLanguageIndex = value;
             g_menuPageRuntime.pages = g_menuLocalizedPages.tables[value];
+            /* Original string copies inherit the live direction flag. The
+             * same ordinary-C probe is already reviewed in the preview reset. */
+            word_step = memcmp(reverse_marker + 1, forward_marker + 1, 2) == 0 ? 4u : 0u - 4u;
+            copy_source = (uintptr_t)g_menuLocalizedPages.items + (uint32_t)value * sizeof(g_menuLocalizedPages.items[0]);
+            copy_target = (uintptr_t)g_menuItemPointers;
             for (index = 0; index < 25; index++) {
-                g_menuItemPointers[index] = (MenuItem *)(uintptr_t)g_menuLocalizedPages.items[value][index];
+                *(volatile uint32_t *)copy_target = *(const volatile uint32_t *)copy_source;
+                copy_source += word_step;
+                copy_target += word_step;
             }
             count = 0;
             excluded = (int32_t)(4u - (uint32_t)g_menuSettingPlayerCount);
@@ -7549,7 +7548,18 @@ int32_t Menu_ProcessPageKey(uint8_t scan, int8_t action)
                     value = (int32_t)((uint32_t)value - 1u);
                 }
                 match = 0;
-                while (match < value && excluded_cars[match] != car) {
+                while (match < value) {
+                    if (match < 4) {
+                        excluded_car = excluded_cars[match];
+                    } else {
+                        /* The original array ends immediately before the
+                         * incoming return address. Preserve its unchecked
+                         * signed-byte reads through caller arguments/state. */
+                        excluded_car = *(const volatile int8_t *)
+                            ((uintptr_t)&scan + (uint32_t)match - 8u);
+                    }
+                    if (excluded_car == car)
+                        break;
                     match++;
                 }
                 if (match == value) {
@@ -7580,8 +7590,10 @@ int32_t Menu_ProcessPageKey(uint8_t scan, int8_t action)
                 g_menuUnknown4be56c = 0;
                 g_menuTimer850.words.low = 0x47ae147b;
                 g_menuTimer850.words.high = 0x3f847ae1;
+                copy_target = (uintptr_t)pixels;
                 for (index = 0; index < 16000; index++) {
-                    pixels[index] = 0;
+                    *(volatile uint32_t *)copy_target = 0;
+                    copy_target += word_step;
                 }
                 width = Font_GetTextWidth(g_menuLanguageStringTable[g_menuLanguageIndex][0], g_SystemFonts[7]);
                 value = g_menuLanguageIndex;
@@ -7596,8 +7608,12 @@ int32_t Menu_ProcessPageKey(uint8_t scan, int8_t action)
                     File_ReadAt(filename, buffer, (uint32_t)size, 0);
                 }
                 pixels = (volatile uint32_t *)(void *)*(uint8_t * volatile *)&g_menuFrameBuffer;
+                /* File/font providers precede this second live string store. */
+                word_step = memcmp(reverse_marker + 1, forward_marker + 1, 2) == 0 ? 4u : 0u - 4u;
+                copy_target = (uintptr_t)pixels;
                 for (index = 0; index < 16000; index++) {
-                    pixels[index] = 0;
+                    *(volatile uint32_t *)copy_target = 0;
+                    copy_target += word_step;
                 }
                 Menu_FlipScreen();
                 buffer = g_menuCdpFileBuffers[0];
@@ -7613,10 +7629,14 @@ int32_t Menu_ProcessPageKey(uint8_t scan, int8_t action)
             }
         }
     }
-    if (KEY_CURRENT() == KEY_PAGE(0) && action == -6) {
+    current = KEY_CURRENT();
+    page = KEY_PAGE(0);
+    if (current == page && action == -6) {
         return 0x441;
     }
-    if (KEY_CURRENT() == KEY_PAGE(0) && action == 6) {
+    current = KEY_CURRENT();
+    page = KEY_PAGE(0);
+    if (current == page && action == 6) {
         KEY_ITEM(KEY_PAGE(3), 0)->enabled = 1;
     }
     current = KEY_CURRENT();
@@ -7629,10 +7649,12 @@ int32_t Menu_ProcessPageKey(uint8_t scan, int8_t action)
             page->selected = 1;
         }
     }
-    if (KEY_CURRENT() == KEY_PAGE(6) && (magnitude == 1 || magnitude == 2)) {
+    current = KEY_CURRENT();
+    page = KEY_PAGE(6);
+    if (current == page && (magnitude == 1 || magnitude == 2)) {
         if (g_menuUnknown4be724 == 0) {
             g_menuUnknown4be724 = 1;
-        } else if (g_menuUnknown4be724 > 200) {
+        } else if (Menu_ReadKeyDelay() > g_menuPageKeyDelayLimit) {
             if (g_menuUnknown4be724 == 0) {
                 g_menuUnknown4be724 = 1;
             } else {
