@@ -6,6 +6,7 @@ from unicorn import Uc,UcError,UC_ARCH_X86,UC_MODE_32,UC_HOOK_CODE,UC_HOOK_MEM_R
 from unicorn.x86_const import *
 from matching_core import Coff
 from port_leaf_contract import bind_body
+from memory_digest import memory_digest
 from table_init.contract import BASE,STACK,STOP,CANDIDATE,PRESERVED,VALUES,digest,words
 from windows_tracking import load_target
 
@@ -100,7 +101,7 @@ class Oracle:
         if returned:
             assert e.reg_read(UC_X86_REG_ESP)==STACK+4 and e.mem_read(STACK,28)==words(STOP,*args),('stack/argument words changed',c)
             assert tuple(e.reg_read(r) for r in PRESERVED)==VALUES and not e.reg_read(UC_X86_REG_EFLAGS)&0x400
-        final=dict(outcome='returned' if returned else 'fault',faults=faults,ram=digest(bytes(e.mem_read(RAM,END-RAM))),image=digest(bytes(e.mem_read(BASE,self.size))),fp=self.fp(e,c) if returned else [e.reg_read(UC_X86_REG_FPCW)],result=e.reg_read(UC_X86_REG_EAX) if returned else None)
+        final=dict(outcome='returned' if returned else 'fault',faults=faults,ram=memory_digest(e, RAM, END-RAM),image=memory_digest(e, BASE, self.size),fp=self.fp(e,c) if returned else [e.reg_read(UC_X86_REG_FPCW)],result=e.reg_read(UC_X86_REG_EAX) if returned else None)
         return dict(final=final,accesses=trace,conversions=conversions)
     def base_cases(self):
         out=[dict(car=i) for i in [100,101,105,110,111,-1,0x7fffffff,0x80000000]]

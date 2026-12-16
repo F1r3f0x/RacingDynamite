@@ -8,6 +8,7 @@ from unicorn.x86_const import *
 from windows_tracking import load_target
 from matching_core import Coff
 from port_leaf_contract import bind_body
+from memory_digest import memory_digest
 from table_init.contract import words,digest,row,PRESERVED,VALUES
 ENTRY,CANDIDATE,CALLOC,STACK,STOP=0x446ca0,0x740000,0x4692c0,0x900800,0x920000
 ROOT,GRID,SLOTS,OBJECTS,ALT=0x770100,0x780100,0x790100,0x7a0100,0x7b0100
@@ -63,8 +64,8 @@ class GridOracle:
   for start,size in ((0x770000,0x10000),(0x780000,0x10000),(0x790000,0x10000),(0x7a0000,0x10000),(0x7b0000,0x10000)):
    if mode=='fault-slots' and start==0x790000:continue
    if mode=='fault-owned-second' and start==0x780000:start+=0x1000;size-=0x1000
-   chunks.append(digest(bytes(e.mem_read(start,size))))
-  final=dict(result=None if faults else e.reg_read(UC_X86_REG_EAX),faults=faults,calls=calls,globals={n:get(a) for n,a in DATA.items()},memory=chunks,shared_region=digest(bytes(e.mem_read(0x63b5e0,0x1040))),arguments=[get(STACK+i*4) for i in range(4)])
+   chunks.append(memory_digest(e, start, size))
+  final=dict(result=None if faults else e.reg_read(UC_X86_REG_EAX),faults=faults,calls=calls,globals={n:get(a) for n,a in DATA.items()},memory=chunks,shared_region=memory_digest(e, 0x63b5e0, 0x1040),arguments=[get(STACK+i*4) for i in range(4)])
   if code is None:
    assert len(calls)==3
    if mode.startswith('fail-'):assert final['result']==0xffffffff

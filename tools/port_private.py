@@ -37,7 +37,7 @@ def publish(destination, tree, receipt, dashboard):
 def staged(root):
     from port_dedup import seal
     from port_behavior import records, verify_behavioral_proofs
-    from port_evidence import relocate, verify_artifacts
+    from port_evidence import proof_layout, proof_parent, relocate, verify_artifacts
     git = ['git','-C',str(root)]
     tree = subprocess.check_output([*git,'write-tree']).decode().strip()
     parent = subprocess.run([*git,'rev-parse','--verify','-q','HEAD'],capture_output=True)
@@ -58,9 +58,11 @@ def staged(root):
         env = os.environ | {'IGNITION_VC42':str(Path(os.environ.get('IGNITION_VC42',root.parent/'toolchain/msvc420')).resolve())}
         command = [sys.executable,'tools/port_private.py','verify',tree,
                    'import' if parent.returncode else 'preserve',str(root)]
-        proof_parent = root/'build/port-proofs'/tree
-        proof_parent.mkdir(exist_ok=True, parents=True)
-        proof = Path(tempfile.mkdtemp(dir=proof_parent,prefix='run-'))
+        # Leave room for the longest LINK.EXE input in a native runner.
+        layout = proof_layout(root)
+        directory = proof_parent(root, tree, layout)
+        directory.mkdir(exist_ok=True, parents=True)
+        proof = Path(tempfile.mkdtemp(dir=directory, prefix='run-'))
         (proof/'build').mkdir()
         (copy/'build').mkdir(exist_ok=True)
         if sys.platform.startswith('linux') and shutil.which('bwrap'):
@@ -82,6 +84,7 @@ def staged(root):
                 shutil.copyfile(copy/'database/decomp.db',proof/'database/decomp.db')
         # Only publish after products have reached their durable paths.
         receipt = relocate(json.loads((copy/'qualified.json').read_bytes()), proof)
+        receipt['proof_layout'] = layout
         accepted = records(copy)
         verify_behavioral_proofs(receipt, accepted)
         verify_artifacts(receipt)
@@ -89,6 +92,9 @@ def staged(root):
         print('Verified proof storage:', receipt['proof_contents'], flush=True)
         verify_behavioral_proofs(receipt, accepted)
         verify_artifacts(receipt)
+        current = subprocess.run([*git, 'rev-parse', '--verify', '-q', 'HEAD'], capture_output=True)
+        if (current.returncode, current.stdout) != (parent.returncode, parent.stdout):
+            raise ValueError('HEAD changed during qualification')
         if subprocess.check_output([*git,'write-tree']).decode().strip() != tree:
             raise ValueError('Index changed during qualification')
         path = publish(root/'build/port-receipts', tree, receipt, copy/'qualified.html')
@@ -97,7 +103,8 @@ def staged(root):
 
 def verify(tree, mode, repo):
     from port_behavior import (compiled_language, cpp_owners, records, replay_contracts, replay_costs,
-                               require_promotion, sha, verify_review)
+                               require_promotion, sha)
+    from port_batch import changed_records, check_members, review_batch
     from matching_build import build as compile_units, toolchain, write_json
     from port_check import check
     from port_doctor import prerequisites
@@ -108,7 +115,7 @@ def verify(tree, mode, repo):
     from module_ownership import validate
     from source_audit import definitions
     prerequisites(ROOT, ROOT/json.loads((ROOT/'decomp/target.json').read_bytes())['binary'])
-    workers = int(os.environ.get('RACING_REPLAY_WORKERS', '4'))
+    workers = int(os.environ.get('RACING_REPLAY_WORKERS', '6'))
     if not 1 <= workers <= 8:
         raise ValueError('Use 1 to 8 replay workers')
     check(ROOT,(ROOT/'staged-paths').read_bytes().decode().split('\0')[:-1])
@@ -131,6 +138,9 @@ def verify(tree, mode, repo):
             ['git','show','HEAD:'+name], cwd=repo).splitlines()]
         before = revision_forms(repo, 'HEAD', [f for f in previous if f['rva'] in current_forms])
         enforce_c_first(before, current_forms)
+    accepted = records(ROOT)
+    changes = changed_records(repo, tree, accepted, initial=mode == 'import')
+    check_members(changes, os.environ.get('RACING_PORT_BATCH'))
     manifest = compile_units(ROOT, sorted({r['owner'] for r in rows}))
     build = json.loads(manifest.read_bytes())
     compiler = toolchain(ROOT)
@@ -151,12 +161,11 @@ def verify(tree, mode, repo):
         raise ValueError('New or previously migrated functions compiled as C++')
     result = link_port(ROOT, manifest)
     linked = json.loads(result.read_bytes())
-    accepted = records(ROOT)
-    for rva, record in accepted.items():
-        path = f'tracking/behavior/{rva:#x}.json'
-        if mode == 'import' or subprocess.run(
-                ['git','diff','--quiet','HEAD',tree,'--',path], cwd=repo).returncode:
-            verify_review(repo, record, target['sha256'].lower())
+    if records(ROOT) != accepted:
+        raise ValueError('Behavioral ledger changed during production build')
+    batch = review_batch(repo, changes, target['sha256'].lower())
+    write_json(ROOT/'build/review-batch.json', batch)
+    print(f'Verified {len(batch)} staged reviews for one qualification', flush=True)
     print(f'Replaying {len(accepted)} contracts with up to {workers} workers', flush=True)
     costs = replay_costs(repo) if workers > 1 and mode != 'import' else {}
     print(f'Previous durations for {len(costs)} contracts', flush=True)
@@ -169,6 +178,7 @@ def verify(tree, mode, repo):
                    linked=linked['image_sha256'], original=target['sha256'].lower(),
                    snapshot=sha(inventory_file), inventory=inventory_file.relative_to(ROOT).as_posix(),
                    inherited_c_rvas=sorted(inherited), behavioral_acceptances=len(proofs),
+                   review_batch=[item['rva'] for item in batch],
                    behavioral_proofs=proofs, replay_workers=min(workers, len(accepted)),
                    pending_behavioral_rvas=pending, cpp_migration_rvas=sorted(current_cpp))
     branch = subprocess.run(['git','symbolic-ref','-q','--short','HEAD'],cwd=repo,

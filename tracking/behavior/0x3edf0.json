@@ -28,7 +28,8 @@
   ],
   "fixtures": {
     "tests/race_wrong_way/run.py": "bc20acf87f87fada5cb5c13755addbc4ec3cb9f15d31becaca405432fcb172a6",
-    "tests/race_wrong_way/oracle.py": "0759c2b77875cb220805c73c8e06e74355f5ea48bff30ca1f7b01125c90190b8",
+    "tests/memory_digest.py": "158eca48eb8feaa4dbb1d05f56eccdcce3d25e61347682f4d997a22282f9a2b2",
+    "tests/race_wrong_way/oracle.py": "c94ae0824bc644384a00046feecaa056da955457f67ef161d77e10426c8ab30d",
     "tests/race_wrong_way/original_controls.py": "ddbb6da7c313e2a8fc653a74c0546439091982f0185aa6f6bb7e41f023fdda16",
     "tests/race_wrong_way/native_calls.py": "e39272576969e8945ec58d61a3e6ff9ede11da8e2cd4cdf22353b081dfcc4ef6",
     "tests/race_wrong_way/native_controls.py": "f5473b603ab7e6906ced68922e18ea29160106cb09ff7f506729e70c43a6bae4",

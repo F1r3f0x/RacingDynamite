@@ -27,7 +27,8 @@
   "fixtures": {
     "tests/race_camera/run_vehicle.py": "54118851941dcc7e7dd0078f5461ba0cf3f21411a770c12c3ea98169c36e7335",
     "tests/race_camera/run_common.py": "bde1f1e83adbbf24fff9951943dc87dd5cb1d702dc23b86cb79327edf66db9ae",
-    "tests/race_camera/oracle.py": "833208f0d79270ae4e1010b77caba40edf86f7fcd7071f9e965138a313d59d80",
+    "tests/memory_digest.py": "158eca48eb8feaa4dbb1d05f56eccdcce3d25e61347682f4d997a22282f9a2b2",
+    "tests/race_camera/oracle.py": "ad0cf404d39afe4d0660864a2597b34ff498380c0062a2d7392ae15dc1c226dd",
     "tests/race_camera/mutations.py": "45e9ba2e627f4a8680a05f22f64fedd780dd44a0fda16fde3bf7b26db4529a81",
     "tests/race_camera/original_controls.py": "22b214b3dc359540a4bad69d7b4fbabf9904ab4fb4d57c5837a4d5811c8ac3dd",
     "tests/race_camera/native_calls.py": "ff6833a04b83fb0098520ccc3f5015520fae1fd83132638de34788605846f9ea",

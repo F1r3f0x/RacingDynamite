@@ -26,7 +26,8 @@
   ],
   "fixtures": {
     "tests/race_spatial_sound/run.py": "95a8f203445f41ea2d665cee59f2e1e29eb9b8e8d4082f42855092bd82a9c10e",
-    "tests/race_spatial_sound/oracle.py": "916882a5ce4fa9c49d829c3ee890b2822e5c1269e8f28e7a709d6eb55118ec8a",
+    "tests/memory_digest.py": "158eca48eb8feaa4dbb1d05f56eccdcce3d25e61347682f4d997a22282f9a2b2",
+    "tests/race_spatial_sound/oracle.py": "a3a5076c5c5b39cee91727fa910e9258f50c0e92bd489a5db8f2a06e70e2a75c",
     "tests/race_spatial_sound/original_controls.py": "fcc6d24725a2f7d08aef8c6e0ae8ac34e19a0cca75f9dcb20980f694d5a1a49b",
     "tests/race_spatial_sound/native_controls.py": "0afc46bddfc72f5ffba08507f8dc36f597e7130a2c6b28c67b75f4fe7fd42463",
     "tests/race_spatial_sound/native_calls.py": "13de4eaf688d178603f09821f0a9e35c23057364932da1b693c91a7f2c9610a1",

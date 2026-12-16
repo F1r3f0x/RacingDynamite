@@ -7,6 +7,7 @@ from unicorn import (Uc,UcError,UC_ARCH_X86,UC_MODE_32,UC_HOOK_MEM_READ,UC_HOOK_
 from unicorn.x86_const import *
 from matching_core import Coff
 from port_leaf_contract import bind_body
+from memory_digest import memory_digest
 from table_init.contract import BASE,STACK,STOP,CANDIDATE,PRESERVED,VALUES,digest,words,row,execute
 from windows_tracking import load_target
 RAM,END=0x760000,0x790000
@@ -74,7 +75,7 @@ class Oracle:
   faults=execute(e,BASE+self.rva if body is None else CANDIDATE,(index,))
   fp=[e.reg_read(UC_X86_REG_FPCW)]
   if not faults:fp += [e.reg_read(UC_X86_REG_FPSW)&~0x4700,e.reg_read(UC_X86_REG_FPTAG),[e.reg_read(UC_X86_REG_FP7-i) for i in range(depth)]]
-  return dict(final=dict(faults=faults,memory=digest(bytes(e.mem_read(RAM,END-RAM))),shared_image=digest(bytes(e.mem_read(BASE,self.image_size))),fp=fp),accesses=trace)
+  return dict(final=dict(faults=faults,memory=memory_digest(e, RAM, END-RAM),shared_image=memory_digest(e, BASE, self.image_size),fp=fp),accesses=trace)
  def cases(self):
   cases=[];controls=[0x7f|pc|(rc<<10) for pc,rc in product([0,0x200,0x300],range(4))]
   special=[double(0),double(-0.),double(1),double(-1),double(float('inf')),double(-float('inf')),0x7ff8000000000042,0x7ff0000000000042,1,0x8000000000000001,0x7fefffffffffffff]

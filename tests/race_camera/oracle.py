@@ -7,6 +7,7 @@ from unicorn import Uc,UC_ARCH_X86,UC_MODE_32,UC_HOOK_MEM_READ,UC_HOOK_MEM_WRITE
 from unicorn.x86_const import *
 from matching_core import Coff
 from port_leaf_contract import bind_body
+from memory_digest import memory_digest
 from table_init.contract import BASE,STACK,STOP,CANDIDATE,PRESERVED,VALUES,digest,words,row,execute
 from windows_tracking import load_target
 SPECS={0x42d70:('Race_UpdateVehicleCamera',322,'45b96e2d710b20a31c8db0350940cab55e2ece96f1954f16a98bde51ff66db9d'),0x44c20:('Race_UpdateCameraSmoothing',499,'b5d3e5df6ede097856413efcf78eec2e7eddd7300a84bea26adf4b4567b4cf23')}
@@ -64,7 +65,7 @@ class Oracle:
    if op=='r' and a==0x492418 and mode=='change-threshold':e.mem_write(0x492418,struct.pack('<d',30.))
   e.hook_add(UC_HOOK_MEM_READ,access,'r');e.hook_add(UC_HOOK_MEM_WRITE,access,'w');faults=execute(e,BASE+self.rva if body is None else CANDIDATE,(arg,));fp=[e.reg_read(UC_X86_REG_FPCW)]
   if not faults:fp += [e.reg_read(UC_X86_REG_FPSW)&0x383f,e.reg_read(UC_X86_REG_FPTAG),[e.reg_read(UC_X86_REG_FP7-i) for i in range(depth)]]
-  return dict(final=dict(faults=faults,memory=digest(bytes(e.mem_read(RAM,END-RAM))),shared_image=digest(bytes(e.mem_read(BASE,self.image_size))),fp=fp),accesses=trace)
+  return dict(final=dict(faults=faults,memory=memory_digest(e, RAM, END-RAM),shared_image=memory_digest(e, BASE, self.image_size),fp=fp),accesses=trace)
  def base_cases(self):
   raw=[bits(0),bits(-0.),bits(1),bits(-1),bits(float('inf')),bits(-float('inf')),0x7ff8000000000042,0x7ff0000000000042,1,0x8000000000000001,0x7fefffffffffffff]
   if self.rva==0x42d70:

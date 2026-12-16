@@ -5,6 +5,7 @@ import pefile
 from unicorn import Uc,UcError,UC_ARCH_X86,UC_MODE_32,UC_HOOK_CODE,UC_HOOK_MEM_READ,UC_HOOK_MEM_WRITE,UC_HOOK_MEM_INVALID,UC_PROT_READ
 from unicorn.x86_const import *
 from matching_core import Coff
+from memory_digest import memory_digest
 from table_init.contract import BASE,STACK,STOP,CANDIDATE,PRESERVED,VALUES,digest,words
 from windows_tracking import load_target
 RVA,SIZE,SHA=0x68170,337,'d035acd0f62a98d5642e578d13c560bc2209b27ee7ff4de551c4ecec97e7f48d'
@@ -97,7 +98,7 @@ class Oracle:
   elif faults:fp=[fp[0],fp[1]&0x3f]
   memory=[]
   for low,high,perms in e.mem_regions():
-   if BASE<=low<BASE+self.size or RAM<=low<END:memory.append((low,high,perms,digest(bytes(e.mem_read(low,high-low+1)))))
+   if BASE<=low<BASE+self.size or RAM<=low<END:memory.append((low,high,perms,memory_digest(e, low, high-low+1)))
   return dict(final=dict(outcome='returned' if returned else ('fault' if faults else 'bounded-prefix'),result=result,faults=faults,memory=memory,fp=fp,copies=copies,releases=releases,appends=appends,frees=frees),accesses=trace)
  def scenarios(self):
   out=[{}]+[dict(option_a=a,option_b=b) for a,b in product([-0x80000000,-1,0,1,0x7fffffff],repeat=2)]

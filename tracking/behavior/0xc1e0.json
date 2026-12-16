@@ -25,7 +25,8 @@
   ],
   "fixtures": {
     "tests/menu_records/run.py": "9a46ff6b17b319ff018a4c4716d0de51c6a14d85fbf362d00d832100dd804789",
-    "tests/menu_records/oracle.py": "a448d5abd3652ac7f6f50c397f1cac536bf59d02bbddd0db89d57ba58e5ece61",
+    "tests/memory_digest.py": "158eca48eb8feaa4dbb1d05f56eccdcce3d25e61347682f4d997a22282f9a2b2",
+    "tests/menu_records/oracle.py": "888a79726fb4bf1dcb003852d4ad8bea6af1c0ddf3191a54c4a69e8a96edec85",
     "tests/menu_records/original_controls.py": "dbf25bc0cf729f88a2ac490c5e299593041fc90aa86f8a40d1c14daa52e20c02",
     "tests/menu_records/native_reference.py": "b7eb84f89854cded4b9ad411eb5191e84e79b94d06ac26727beade702f78179d",
     "tests/menu_records/native_controls.py": "1b79a1824abef7cad526e3c18c4ccd58d7ac4faf390c350a1a50e4651ed36487",

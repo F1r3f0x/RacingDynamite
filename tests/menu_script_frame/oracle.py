@@ -6,6 +6,7 @@ from unicorn import Uc,UcError,UC_ARCH_X86,UC_MODE_32,UC_HOOK_CODE,UC_HOOK_MEM_R
 from unicorn.x86_const import *
 from matching_core import Coff
 from port_leaf_contract import bind_body
+from memory_digest import memory_digest
 from table_init.contract import BASE,STACK,STOP,CANDIDATE,PRESERVED,VALUES,digest,words
 from windows_tracking import load_target
 RVA,SIZE,SHA=0xc740,207,'6a7d4791be036b83c5ea37f96059febd069862cecb8012435a9aefe4e972ab6a'
@@ -82,7 +83,7 @@ class Oracle:
    assert e.reg_read(UC_X86_REG_ESP)==STACK+4 and e.mem_read(STACK,4)==words(STOP)
    assert tuple(e.reg_read(r) for r in PRESERVED)==VALUES and not e.reg_read(UC_X86_REG_EFLAGS)&0x400
    assert self.fp(e,c)==before_fp
-  return dict(final=dict(outcome='returned' if returned else 'fault',faults=faults,ram=digest(bytes(e.mem_read(RAM,END-RAM))),image=digest(bytes(e.mem_read(BASE,self.size))),fp=self.fp(e,c)),accesses=trace)
+  return dict(final=dict(outcome='returned' if returned else 'fault',faults=faults,ram=memory_digest(e, RAM, END-RAM),image=memory_digest(e, BASE, self.size),fp=self.fp(e,c)),accesses=trace)
  def scenarios(self):
   out=[dict(seq=s,offset=o,length=n,bytes=b) for s,o,n,b in product([0,1,2,3,-1],[0,1,2,3,-1],[0,1,3],[0,12,36])]
   out += [dict(seq=s,offset=o,length=n,bytes=b,start=v) for s,o,n,b,v in [(0,0x7fffffff,0x80000000,-1,0x7fffffff),(0,0xffffffff,0,-12,0xffffffff),(0,0x80000000,0x80000001,-0x80000000,0x80000000),(0x7fffffff,0,1,36,0),(0x80000000,0,1,36,0)]]

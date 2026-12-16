@@ -5,6 +5,7 @@ import pefile
 from unicorn import Uc,UcError,UC_ARCH_X86,UC_MODE_32,UC_HOOK_CODE,UC_HOOK_MEM_READ,UC_HOOK_MEM_WRITE,UC_HOOK_MEM_INVALID,UC_PROT_READ
 from unicorn.x86_const import *
 from matching_core import Coff
+from memory_digest import memory_digest
 from table_init.contract import BASE,STACK,STOP,CANDIDATE,PRESERVED,VALUES,digest,words
 from windows_tracking import load_target
 RVA,SIZE,SHA=0x31d00,831,'fe17242695d4b2aae45d30eac6b74485d569978ae70137379f851ba7bf761cac'
@@ -99,7 +100,7 @@ class Oracle:
    assert self.fp(e,c)==before
   memory=[]
   for low,high,perms in e.mem_regions():
-   if BASE<=low<BASE+self.size or RAM<=low<END:memory.append((low,high,perms,digest(bytes(e.mem_read(low,high-low+1)))))
+   if BASE<=low<BASE+self.size or RAM<=low<END:memory.append((low,high,perms,memory_digest(e, low, high-low+1)))
   return dict(final=dict(outcome='returned' if returned else 'fault',faults=faults,memory=memory,fp=self.fp(e,c)),accesses=trace)
  def scenarios(self):
   out=[{}]

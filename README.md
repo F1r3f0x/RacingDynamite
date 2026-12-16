@@ -55,7 +55,11 @@ retained project evidence outside the workspace. See the
 such evidence and for instructions to install the optional parallel Linux
 storage scanner.
 
-The staged gate defaults to four isolated Wine workers. Parallel runs start
+Use `python tools/workflow.py targets --batch-size 2` to find ports sharing
+an owner. [Qualify a group of ports](docs/workflow.md#qualify-a-group-of-ports)
+with separate reviews and one full staged gate.
+
+The staged gate defaults to six isolated Wine workers. Parallel runs start
 new and slow contracts early and still replay every contract. The gate
 verifies a lossless gzip round trip before retaining compressed replay JSON.
 Use `RACING_REPLAY_WORKERS=1` for a serial run. New proofs share read-only

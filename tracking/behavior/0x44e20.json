@@ -27,7 +27,8 @@
   ],
   "fixtures": {
     "tests/race_gear/run.py": "5071c9f03b9f8a5fe9677125bf398e021ac0de82fc03876b7bc82cbebe4146d8",
-    "tests/race_gear/oracle.py": "ff0a1bb06c09392f973070390376cd411a183d15036bb2b0a55c74fe8be891aa",
+    "tests/memory_digest.py": "158eca48eb8feaa4dbb1d05f56eccdcce3d25e61347682f4d997a22282f9a2b2",
+    "tests/race_gear/oracle.py": "044f94b491a67cbb136e385eef6dd16c54a812b02983fd5a32c08cadab3ef434",
     "tests/race_gear/original_controls.py": "839824ee9944851b488b91b63441700d96d7cce1cf27e3a9b1c51629fe5679ee",
     "tests/race_gear/native_calls.py": "689ca46c1254baffd1c71535589e677424061fbc058ca01fab7f7fc27aa4c8cb",
     "tests/race_gear/native_controls.py": "4fb1811d8778c8ebbb0a6e3b83a7ffc4033585fa7d776aafc01f2650ac664727",

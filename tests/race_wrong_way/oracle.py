@@ -6,6 +6,7 @@ from unicorn import Uc, UcError, UC_ARCH_X86, UC_MODE_32, UC_HOOK_CODE, UC_HOOK_
 from unicorn.x86_const import *
 from matching_core import Coff
 from port_leaf_contract import bind_body
+from memory_digest import memory_digest
 from table_init.contract import BASE, STACK, STOP, CANDIDATE, PRESERVED, VALUES, digest, words, row
 from windows_tracking import load_target
 
@@ -103,7 +104,7 @@ class Oracle:
         fp=[e.reg_read(UC_X86_REG_FPCW)]
         if returned:fp += [e.reg_read(UC_X86_REG_FPSW)&0x383f,e.reg_read(UC_X86_REG_FPTAG),[e.reg_read(UC_X86_REG_FP7-i) for i in range(depth)]]
         return dict(final=dict(outcome='returned' if returned else 'fault' if faults else 'bounded',faults=faults,bounded_helper=bound,
-            memory=digest(bytes(e.mem_read(RAM,END-RAM))),shared_image=digest(bytes(e.mem_read(BASE,self.image_size))),fp=fp),accesses=trace)
+            memory=memory_digest(e, RAM, END-RAM),shared_image=memory_digest(e, BASE, self.image_size),fp=fp),accesses=trace)
     def base_cases(self):
         special=[bits(0),bits(-0.),bits(1),bits(-1),bits(.1),bits(-.1),bits(float('inf')),bits(-float('inf')),0x7ff8000000000042,0xfff8000000000042,0x7ff0000000000043,0xfff0000000000043,1,0x8000000000000001,bits(2147483648.),bits(4294967295.9),0x7fefffffffffffff]
         cases=[dict(timer=t,delta=d) for t,d in product([-0x80000000,-1,0,1,119,120,121,0x7fffffff],special)]

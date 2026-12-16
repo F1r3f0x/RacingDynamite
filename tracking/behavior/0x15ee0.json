@@ -27,7 +27,8 @@
   "fixtures": {
     "tests/menu_spline/run_centroid.py": "c695f8eaadcd82b795dde143340055cd9158657c0f02660c4c118b514346f066",
     "tests/menu_spline/run_common.py": "2eeb7dcb5441b3645e730b26db78bba2fe6fdecbe90ce17f254febca17979909",
-    "tests/menu_spline/oracle.py": "e259a40cd8dc84928e1d809177676711e0aba0a1c32b24654293370560989a27",
+    "tests/memory_digest.py": "158eca48eb8feaa4dbb1d05f56eccdcce3d25e61347682f4d997a22282f9a2b2",
+    "tests/menu_spline/oracle.py": "34a6cd69f3f463f24ec18dd449a79479c6466824b7b71b30a9e6f2c00ce08d3f",
     "tests/menu_spline/original_controls.py": "31c18190e421a642200afb1618bee14650bd8a2d261b3f429773497654aa224a",
     "tests/menu_spline/native_calls.py": "3606dc33b15a06ecf361115908b4b5c89ccbf36a6cbc0f73bda57238d00c5477",
     "tests/menu_spline/native_controls.py": "8f92988c603b3ddc2caaa246332af2a8e77e2a5f01213ff878d9edd62f92e309",

@@ -6,6 +6,7 @@ from unicorn import Uc, UcError, UC_ARCH_X86, UC_MODE_32, UC_HOOK_MEM_READ, UC_H
 from unicorn.x86_const import *
 from matching_core import Coff
 from port_leaf_contract import bind_body
+from memory_digest import memory_digest
 from table_init.contract import BASE, STACK, STOP, CANDIDATE, PRESERVED, VALUES, digest, words
 from windows_tracking import load_target
 
@@ -87,7 +88,7 @@ class Oracle:
             assert not e.reg_read(UC_X86_REG_EFLAGS)&0x400
             assert self.fp(e,case)==before_fp
         final=dict(outcome='returned' if returned else 'fault' if faults else 'bounded',faults=faults,
-            ram=digest(bytes(e.mem_read(RAM,END-RAM))),image=digest(bytes(e.mem_read(BASE,self.size))),
+            ram=memory_digest(e, RAM, END-RAM),image=memory_digest(e, BASE, self.size),
             fp=self.fp(e,case),bounded_iterations=iterations if bounded else None)
         if self.rva==0x160b0:final['results']=bytes(e.mem_read(RESULT,6)).hex()
         else:final['outputs']=[int.from_bytes(e.mem_read(a,4),'little') for a in (FCOUNT,MCOUNT,AVGX,AVGZ,FCURSOR,MCURSOR)]

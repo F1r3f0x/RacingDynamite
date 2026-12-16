@@ -26,6 +26,19 @@ def find_receipt(root, tree):
     return None
 
 
+def proof_layout(root):
+    # The longest current native input adds 189 bytes under port-proofs.
+    # LINK.EXE accepted 256 bytes but failed at 257 on the pinned host.
+    return 'compact' if len(os.fsencode(root)) + 189 > 256 else 'standard'
+
+
+def proof_parent(root, tree, layout):
+    # Both formats retain the full tree ID and a unique run directory.
+    if layout not in ('standard', 'compact'):
+        raise ValueError('Unknown proof layout')
+    return root/'build'/('p' if layout == 'compact' else 'port-proofs')/tree
+
+
 def read_receipt(path):
     receipt = json.loads(path.read_bytes())
     if receipt['tree'] != path.stem:
@@ -36,7 +49,7 @@ def read_receipt(path):
     receipts = path.parent
     if receipts.parent.name == 'history' and receipts.parents[1].name == 'port-receipts':
         receipts = receipts.parents[1]
-    directory = receipts.parent/'port-proofs'/path.stem
+    directory = proof_parent(receipts.parents[1], path.stem, receipt.get('proof_layout', 'standard'))
     recorded = Path(receipt['proof'])
     if recorded.name.startswith('run-'):
         actual = directory/recorded.name

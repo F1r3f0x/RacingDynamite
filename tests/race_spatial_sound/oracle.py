@@ -5,6 +5,7 @@ from unicorn import Uc,UcError,UC_ARCH_X86,UC_MODE_32,UC_HOOK_CODE,UC_HOOK_MEM_R
 from unicorn.x86_const import *
 from matching_core import Coff
 from port_leaf_contract import bind_body
+from memory_digest import memory_digest
 from table_init.contract import BASE,STACK,STOP,CANDIDATE,PRESERVED,VALUES,digest,words
 from font_scan.contract import locked_conversion
 from windows_tracking import load_target
@@ -121,7 +122,7 @@ class Oracle:
   else:fp=[e.reg_read(UC_X86_REG_FPCW),e.reg_read(UC_X86_REG_FPSW)&0x3f]
   memory=[]
   for low,high,perms in e.mem_regions():
-   if BASE<=low<BASE+self.size or RAM<=low<END:memory.append((low,high,perms,digest(bytes(e.mem_read(low,high-low+1)))))
+   if BASE<=low<BASE+self.size or RAM<=low<END:memory.append((low,high,perms,memory_digest(e, low, high-low+1)))
   return dict(final=dict(outcome='returned' if returned else 'fault',faults=faults,memory=memory,fp=fp,**({'result':e.reg_read(UC_X86_REG_EAX)} if returned else {})),accesses=trace,conversions=conversions)
  def scenarios(self):
   out=[{}]

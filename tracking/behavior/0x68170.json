@@ -26,7 +26,8 @@
   ],
   "fixtures": {
     "tests/chunk_resource/run.py": "ea95fb170caab73ed5cb4ce092afb43ea791fafae6a038f227f2c26372aa9d73",
-    "tests/chunk_resource/oracle.py": "51d9a4794851af99e43b7be42c75471dfca12018a00e69d7f1f428ea19e884f6",
+    "tests/memory_digest.py": "158eca48eb8feaa4dbb1d05f56eccdcce3d25e61347682f4d997a22282f9a2b2",
+    "tests/chunk_resource/oracle.py": "2ac4b40da3bcb10c9e4e5a3eba35d4e65de8db9558854c77c3c3fc9081827ab6",
     "tests/chunk_resource/original_controls.py": "d59dd93b9321724c7bd81881b39f2ed1373097f513e76594f07210d454766607",
     "tests/chunk_resource/native_controls.py": "9c444c8848acd731dd4b384cca2c847cead493060d1f659b2e616a90f0df9ec1",
     "tests/chunk_resource/caller.c": "6060cf4b6e988aa8535a4f02ae871463ad417a31adc431cee620dff5616197d5",

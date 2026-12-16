@@ -6,6 +6,7 @@ import pefile
 from unicorn import Uc,UcError,UC_ARCH_X86,UC_MODE_32,UC_HOOK_CODE,UC_HOOK_MEM_READ,UC_HOOK_MEM_WRITE,UC_HOOK_MEM_INVALID,UC_PROT_READ
 from unicorn.x86_const import *
 from matching_core import Coff
+from memory_digest import memory_digest
 from table_init.contract import BASE,STACK,STOP,CANDIDATE,PRESERVED,VALUES,digest,words
 from windows_tracking import load_target
 from font_scan.contract import locked_conversion
@@ -132,7 +133,7 @@ class Oracle:
   fp=self.fp(e,c)
   if returned:assert e.reg_read(UC_X86_REG_ESP)==STACK+4 and tuple(e.reg_read(r) for r in PRESERVED)==VALUES and not e.reg_read(UC_X86_REG_EFLAGS)&0x400 and fp[0]==before[0] and fp[1]&0x3800==before[1]&0x3800 and fp[2:]==before[2:]
   elif faults:fp=[fp[0],fp[1]&0x3f]
-  memory=[(low,high,perms,digest(bytes(e.mem_read(low,high-low+1)))) for low,high,perms in e.mem_regions() if BASE<=low<BASE+self.size or RAM<=low<END]
+  memory=[(low,high,perms,memory_digest(e, low, high-low+1)) for low,high,perms in e.mem_regions() if BASE<=low<BASE+self.size or RAM<=low<END]
   return dict(executed=sorted(executed),observed=dict(point=bytes(e.mem_read(POINT_PARAMS,36)).hex(),secondary=bytes(e.mem_read(SECONDARY,44)).hex(),primitive=bytes(e.mem_read(PARAMETERS,36)).hex(),polygon_resources=bytes(e.mem_read(STORAGE[5],32)).hex(),texture_ids=[int.from_bytes(e.mem_read(TEXTURES+36*i+4,4),'little') for i in range(3)]),final=dict(outcome='returned' if returned else 'fault' if faults else 'bounded-prefix',faults=faults,memory=memory,fp=fp,live=sorted(live.items()),allocations=allocations,resources=gfx,appends=appends,conversions=conversions,cursor=int.from_bytes(e.mem_read(CURSOR,4),'little'),head=int.from_bytes(e.mem_read(HEAD,4),'little')),accesses=trace)
  def scenarios(self):
   packets=[root(),chunk(0xffff),root(chunk(0xffff)),root(chunk(0x3000)),root(chunk(0x4000)),root(chunk(0x5000)),root(chunk(0x3000,texture())),root(chunk(0x3000,texture(name=b'y\0')+texture())),root(chunk(0x3000,texture(name=b'new\0',filename=b'new.bmp\0'))),root(chunk(0x3000,texture(extra=chunk(0x3140,f32(.5))+chunk(0x3150,f32(1,2,3,4))))),root(chunk(0x4000,primitive())),root(chunk(0x4000,primitive()+primitive(identifier=9))),root(chunk(0x4000,point())),root(chunk(0x4000,point(chunk(0x4210,u32(9))+chunk(0x4220,f32(.25))+chunk(0x4230,f32(-1,2))+chunk(0x8002,f32(0,1,.5))))),root(chunk(0x5000,secondary())),root(chunk(0x4000,primitive())+chunk(0x5000,secondary())),root(chunk(0x4000,primitive(vertices=[(1,2,3),(-1,.5,0)],polygons=[(0x12345678,0,1,1),(0,1,0,1),(99,1,1,0)],uv=[(0,0,1,0,1,1)]*3)))]

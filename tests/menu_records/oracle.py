@@ -2,6 +2,7 @@
 import struct,itertools
 from unicorn import UC_PROT_READ,UC_HOOK_CODE,UC_HOOK_MEM_READ,UC_HOOK_MEM_WRITE,UC_HOOK_MEM_INVALID,UcError
 from unicorn.x86_const import UC_X86_REG_EAX,UC_X86_REG_ECX,UC_X86_REG_EDX,UC_X86_REG_ESP,UC_X86_REG_EIP,UC_X86_REG_FPCW,UC_X86_REG_FPSW,UC_X86_REG_FPTAG,UC_X86_REG_FP6,UC_X86_REG_FP7
+from memory_digest import memory_digest
 from table_init.contract import OriginalImage,words,execute,CANDIDATE,digest,row
 from matching_core import Coff
 from port_leaf_contract import bind_body
@@ -54,7 +55,7 @@ class Oracle(OriginalImage):
   e.hook_add(UC_HOOK_MEM_READ,access,'read',begin=0x400000,end=0x400000+self.size-1);e.hook_add(UC_HOOK_MEM_WRITE,access,'write',begin=0x400000,end=0x400000+self.size-1);e.hook_add(UC_HOOK_CODE,helper)
   faults=execute(e,ENTRY if body is None else CANDIDATE)
   if not faults:assert fp()==before_fp,('FP change',c,fp(),before_fp)
-  return dict(final=dict(fp=fp(),faults=faults,calls=calls,image=digest(e.mem_read(0x400000,self.size)),data=digest(e.mem_read(DATA,0x10000))),accesses=accesses)
+  return dict(final=dict(fp=fp(),faults=faults,calls=calls,image=memory_digest(e, 0x400000, self.size),data=digest(e.mem_read(DATA,0x10000))),accesses=accesses)
 
  def cases(self):
   inputs=[dict(track=t,mode=m,font=f,resolution=r,effect=None) for t,m,f,r in itertools.product(range(7),(0,1,-1),(0,2,29),(0,1,2))]

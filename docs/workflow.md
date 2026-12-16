@@ -17,6 +17,35 @@ Apply the same behavioral standard to every new conversion, including previously
 
 The cutover carries forward the previously qualified pure C definitions listed in `tracking/inherited_c.jsonl`. A changed inherited definition needs behavioral review. Unreviewed C stays on the worklist. A receipt records the current build and each scoped replay. Whole-game execution remains a separate milestone.
 
+### Qualify a group of ports
+
+Use `python tools/workflow.py targets --batch-size 2` to group the remaining
+work by source owner. Add `--json` for a list of groups. The last group for
+an owner can contain one target. A shared owner saves a second independent
+compile, but only group targets whose effects and callers can be reviewed
+individually. Related targets in different owners can also qualify together.
+
+Finish each function's original comparisons, mutations and native caller
+controls first. Keep each review's own result, hashes and reachable source
+snapshot. If the combined version changes a reviewed behavior or invalidates
+a caller, refresh that review before proceeding. Stage all corresponding
+files explicitly. Use one ordinary commit for the combined index. For
+example, with two reviews staged, set the two shell variables to their RVAs
+and run the following from the checkout.
+
+```sh
+RACING_PORT_BATCH="$first_rva,$second_rva" python ../run-build-scratch.py --private-wine -- git commit -m "Qualify both reviewed ports together"
+```
+
+The optional list must match exactly the added and updated verdicts, including
+any refreshed reviews. Without it the hook discovers the same set from the
+staged tree. The hook checks membership before compilation and validates each
+changed review against its original evidence after linking. The gate builds the combined tree once and reruns the entire
+ledger against its new production link. Any failure blocks the whole commit.
+The receipt lists the reviewed RVAs and the sealed proof includes their
+source and report identities in `build/review-batch.json`. A group's size
+never grants credit. Each function still needs its own acceptance.
+
 ## Before a private build
 
 On the prepared Linux workspace, run these commands from the port checkout. The
@@ -50,9 +79,12 @@ checks. The 60-second scan timeout and 295 GB stop threshold still apply.
 Set `IGNITION_ORIGINAL` to the absolute path of the authenticated executable
 for a linked worktree without its own installation. Keep checkout paths
 short. The pinned Linux link host failed with LNK1104 at 257 bytes for a
-native caller object that linked successfully at 256 bytes. Allow room for
-the proof tree, run ID, contract, variant and object name. Use the shorter
-port checkout for the gate if necessary. Keep existing proofs in place.
+native caller object that linked successfully at 256 bytes. When the
+checkout path exceeds 67 bytes, new runs use `build/p/<tree>/run-*` instead
+of `build/port-proofs/<tree>/run-*`, saving ten bytes. The receipt records
+the layout. Both keep full tree IDs and independent run directories. Very
+long paths or new longer filenames can still exceed the limit. Use a shorter
+checkout in that case. Keep existing proofs in their recorded locations.
 The compiler defaults to
 `../toolchain/msvc420`. Each compiler process logs directly to its own file.
 An invocation waits for the foreground compiler, checks its exit status and
@@ -63,7 +95,7 @@ qualification.
 ### Behavioral replay
 
 The gate builds each independent owner once per qualification. It then runs
-the complete ledger against the fresh production link. The default is four
+the complete ledger against the fresh production link. The default is six
 workers. Each parallel worker owns a separate temporary Wine prefix and
 scratch directory under the guard. Each contract still runs its reviewed
 runner in a new process with a distinct output directory. The gate checks
@@ -71,6 +103,11 @@ each case digest, mutation, native exit code, owner, production body and
 relocations. Results use ledger order regardless of completion order.
 Worker failures prevent publication. The gate waits for running workers
 and their Wine servers before releasing scratch.
+
+The memory-intensive models hash each final emulator region in ascending
+128 KiB blocks with one SHA-256 state per original range. They still read
+all bytes, including untouched pages, and check the same reviewed digests.
+Short reads and memory errors stop qualification.
 
 Parallel runs start contracts without timings first, then dispatch the
 longest previous replays first. Each new receipt records `elapsed_ms`.

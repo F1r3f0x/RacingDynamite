@@ -24,7 +24,8 @@
   ],
   "fixtures": {
     "tests/lisa_grid/run_grid.py": "6949aead8525848b2aa4a9430d3d06d57d9f247a0e90964cb909292b17c27098",
-    "tests/lisa_grid/oracle.py": "0d813f67427637f9823e13ff745720e21c1f03a31b62d00ebcff3c7b48a62b0a",
+    "tests/memory_digest.py": "158eca48eb8feaa4dbb1d05f56eccdcce3d25e61347682f4d997a22282f9a2b2",
+    "tests/lisa_grid/oracle.py": "d37dd4c144308d9056c0dabdc0563178739df5de65f9265e9b85090b7256e902",
     "tests/lisa_grid/native_calls.py": "7bb36060ff4bd68fc278c74bebc8a78f3aaee51d77d4110ff633b3d5ee48f58a",
     "tests/lisa_grid/native_controls.py": "3b8b2c59c8bb7a6e77aa79ce2f5ad6ca8ce7c2d2b7c83636304e06178289a6ff",
     "tests/lisa_grid/caller.c": "784f3551e632cdddc9ec1d3faf6cfd07d8939e3829fae4173bcbdefe2a5a6fe0",

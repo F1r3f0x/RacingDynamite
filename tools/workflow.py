@@ -920,6 +920,7 @@ def main():
     targets = sub.add_parser('targets', help='List remaining pure C ports from committed HEAD')
     targets.add_argument('--json', action='store_true')
     targets.add_argument('--limit', type=int)
+    targets.add_argument('--batch-size', type=int, help='Group remaining targets by owner, up to this many per group')
     check = sub.add_parser('check', help='Qualify the actual staged tree')
     check.add_argument('--staged', action='store_true', required=True)
     sub.add_parser('complete', help='Qualify the complete staged tree')
@@ -934,11 +935,16 @@ def main():
             targets = result['remaining_functions']
             if args.limit is not None:
                 targets = targets[:args.limit]
+            from port_batch import groups
+            batches = groups(targets, args.batch_size) if args.batch_size is not None else [targets]
             if args.json:
-                print(json.dumps(targets, indent=2))
+                print(json.dumps(batches if args.batch_size is not None else targets, indent=2))
             else:
-                for row in targets:
-                    print(hex(row['rva']), row['symbol'], row['category'])
+                for batch in batches:
+                    if args.batch_size is not None:
+                        print(batch[0]['owner'], ','.join(hex(r['rva']) for r in batch))
+                    for row in batch:
+                        print(hex(row['rva']), row['symbol'], row['category'])
         elif args.command in ('complete', 'check'):
             staged_check()
         elif args.command == 'install-hooks':

@@ -6,6 +6,7 @@ from unicorn import Uc,UcError,UC_ARCH_X86,UC_MODE_32,UC_HOOK_CODE,UC_HOOK_MEM_R
 from unicorn.x86_const import *
 from matching_core import Coff
 from port_leaf_contract import bind_body
+from memory_digest import memory_digest
 from table_init.contract import BASE,STACK,STOP,CANDIDATE,PRESERVED,VALUES,digest,words
 from font_scan.contract import locked_conversion
 from windows_tracking import load_target
@@ -108,7 +109,7 @@ class Oracle:
    assert tuple(e.reg_read(r) for r in PRESERVED)==VALUES and not e.reg_read(UC_X86_REG_EFLAGS)&0x400
    fp=self.fp(e,c);assert fp[0]==before[0] and not ((fp[1]^before[1])&0x3800) and fp[2:]==before[2:]
   else:fp=[e.reg_read(UC_X86_REG_FPCW),e.reg_read(UC_X86_REG_FPSW)&0x3f]
-  return dict(final=dict(outcome='returned' if returned else 'fault',faults=faults,ram=digest(bytes(e.mem_read(RAM,END-RAM))),image=digest(bytes(e.mem_read(BASE,self.size))),fp=fp),accesses=trace,conversions=conversions)
+  return dict(final=dict(outcome='returned' if returned else 'fault',faults=faults,ram=memory_digest(e, RAM, END-RAM),image=memory_digest(e, BASE, self.size),fp=fp),accesses=trace,conversions=conversions)
  def scenarios(self):
   out=[{},*[dict(index=i) for i in [1,2,-1,0x7fffffff,0x80000000]]]
   out += [dict(index=i,first=a,second=b) for i,(a,b) in product([1,2],[(32767,-32768),(-32768,32767)])]
