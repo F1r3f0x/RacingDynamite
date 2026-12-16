@@ -1,0 +1,54 @@
+{
+  "rva": 230320,
+  "symbol": "Race_DrawPauseMenu",
+  "owner": "decomp/src/race.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "race-pause-menu-v1",
+  "scope": "Complete pause-menu body, original shared-state accesses and ordered modeled drawing effects; 190 original/repeated-original/C cases, 83 scoped credit-position mutation detections, 3456 bounded native scenarios through the two actual dispatcher call sites.",
+  "assumptions": [
+    "The complete existing race.c owner retains the void cdecl interface, public globals and production build inputs. Only Race_DrawPauseMenu changes. The independent owner and fresh full production link use pinned VC4.2 /TC; different instruction sequences, sizes and register allocations are allowed.",
+    "Original target RVA 383b0 is 1228 bytes; the two real Game_StateDispatcher call sites are authenticated. The native reference validates all original PE HIGHLOW fixups and direct calls, and the current owner and call-site relocations against the linked images.",
+    "The original obtains font 3 before reading live language for the CD width, and draws the first credit before reloading the live count. Controlled read effects distinguish each sequence from earlier C. Original localization table and format values are authenticated. The do/while retains the original initial credit test and repeated live count.",
+    "Each original model case repeats with identical input; all mapped memory, ordered shared reads and writes, return or selected first fault, relevant ABI/stack state and defined floating-point state are compared. Independent original controls validate width and drawing inputs, restart gates, controlled effects, direction-sensitive 32000-byte clearing, wraparound indices, eight selected fault prefixes, and shade/restore order.",
+    "Native executes complete original and candidate targets from each actual dispatcher call span, returning before the caller continuation. Six languages, four selections, three CD modes and 24 masked floating-point profiles cover 3456 scenarios with DF clear. Real background nodes, font width, draw dispatch, shade blit and pinned CRT sprintf are used, with bounded synthetic glyphs, tiles and controlled callback services. Original/repeated-original phases precede candidate and scoped mutation. Candidate exits 0 and credit-position mutation exits 181.",
+    "The actual linked sprintf bytes are authenticated to the pinned VC4.2 library and original modulo two evidenced relocations. Its downstream CRT helpers are shared dependencies, not an independent proof of all CRT behavior. The separately documented bounded game pair on a9ae24d predates this pause review."
+  ],
+  "exclusions": [
+    "This accepts only the complete pause-menu function; the dispatcher parent remains open. Native spans stop at the target return and do not verify later dispatcher behavior or interactive pause gameplay.",
+    "Model child services and raster effects are controlled; they do not establish full renderer, real device, concurrency, arbitrary aliasing or multimedia behavior. Native uses DF clear and bounded valid data, not model faults, native exception handling or all malformed inputs.",
+    "Selected fault observations establish first accessed address/width and prefix state, not native exception PC, private frame or recovery. Unmasked floating-point traps, arbitrary incoming stack, code and MMIO aliases, all possible states and timing remain outside coverage. No full-game visual, audio or physics fidelity is claimed."
+  ],
+  "fixtures": {
+    "tests/race_pause_menu/run.py": "11d5fec3c3fc5646e1b93a94d1d0e19253b50e2ece3f441118fb923a84620b45",
+    "tests/memory_digest.py": "158eca48eb8feaa4dbb1d05f56eccdcce3d25e61347682f4d997a22282f9a2b2",
+    "tests/race_pause_menu/oracle.py": "ff478f25b34eb61e1221cb33b011f21057958194e454e11af6dbc21671ebd045",
+    "tests/race_pause_menu/original_controls.py": "879ca71c7ce2fe4534bedba9adaaad6c4d8f5c98244e1d0a338a7c6695baf687",
+    "tests/race_pause_menu/native_reference.py": "7a7b8e1bbdbfa72eba80a6786bd9955c95dfe87619ab819fb6a6db426c1878cf",
+    "tests/race_pause_menu/native_controls.py": "386d70711c4c5f0c0a36a11365370bb0dffa56ab2adba74bd7b17011d18642b3",
+    "tests/race_pause_menu/caller.c": "b457ed1f5a9ec597c4bc272953609b7c7efc564c6d07140c7d023a673a1f21ca",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82",
+    "tools/matching_core.py": "56bd7503aa01043143cef4193d8fdb48a2b4a35598776716fec28171c6c1d42c",
+    "tools/vendor_runtime.py": "746ce6e23d58a049150d14a811f75c2ea5fd51916817ee276c593271e7aca17b",
+    "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9",
+    "tools/windows_tracking.py": "9c9c4fcf86246173048f5aab5f50ab1eba1218f6567c207fe91b8a574a701a38"
+  },
+  "review": {
+    "commit": "ed89df49580b2f84f2e519da6a2ed7bef2fa072c",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/race-pause/formal-v1",
+    "result": "build/race-pause-menu/6519b1d621084f3c96e76d868901db83/result.json",
+    "result_sha256": "7696584798c315e888cecda823126fcef87c1638d94dc719f5533c989f1dc79c",
+    "owner_sha256": "c9d42418e9b666db58134e82438608f3b18ae992c070e11392f0b02ff601c6fc",
+    "link_report_sha256": "d8c0f3b839f1937dd06afd8a563581b3bfb46bc1f65d27f48797e43c807c1f7a",
+    "cases_sha256": "dcc2140726b61e8212b07120c0e8d72f5e5ead0b2607fb323d1d1a7c0a273f9d",
+    "cases": 190,
+    "mutation_detections": 83,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 181
+    }
+  }
+}

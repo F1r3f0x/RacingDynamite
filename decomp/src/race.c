@@ -1596,6 +1596,7 @@ void Race_DrawPauseMenu(void) {
     int32_t quit_w;
     int32_t cd_track_label_w;
     int32_t cd_val_w;
+    volatile int32_t cd_width_font;
     const char *cd_val_str;
     char buf[16];
     int32_t font_id;
@@ -1639,15 +1640,19 @@ void Race_DrawPauseMenu(void) {
     Menu_DrawBackground(temp_surface, 320);
     Menu_ClearBackgroundNodes();
 
+    /* Capture the font before the live language read in each CD branch. */
     if (g_AudioCdTrackMode == 0) {
+        cd_width_font = g_SystemFonts[3];
         cd_val_str = g_pauseMenuStrings[g_gameLanguageId][5];
     } else if (g_AudioCdTrackMode == -1) {
+        cd_width_font = g_SystemFonts[3];
         cd_val_str = g_pauseMenuStrings[g_gameLanguageId][6];
     } else {
+        cd_width_font = g_SystemFonts[3];
         cd_val_str = "00";
     }
 
-    cd_val_w = Font_GetTextWidth(cd_val_str, g_SystemFonts[3]);
+    cd_val_w = Font_GetTextWidth(cd_val_str, cd_width_font);
     Menu_AddBackgroundNode(cd_track_label_w + 87, 3, cd_val_w, 0, 1);
     Menu_DrawBackground(temp_surface, 320);
     Menu_ClearBackgroundNodes();
@@ -1689,12 +1694,15 @@ void Race_DrawPauseMenu(void) {
         if (g_ChampionshipCredits > 0) {
             int32_t credit_x;
             credit_x = (restart_text_w + 103) << 8;
-            for (i = 0; i < g_ChampionshipCredits; i++) {
+            /* The first icon precedes the next live credit-count read. */
+            i = 0;
+            do {
                 pos.x = credit_x;
                 pos.y = 0x1B00;
                 credit_x += 0x1A00;
                 Gfx_DrawDispatch(g_pCreditIconSprite, &pos, NULL);
-            }
+                i++;
+            } while (i < g_ChampionshipCredits);
         }
     }
 

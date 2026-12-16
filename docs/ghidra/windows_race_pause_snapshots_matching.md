@@ -70,3 +70,15 @@ progress, not a new function match. Register and stack selection, CD-width/font
 argument schedules, option branches, credit iteration, final dimensions, the
 complete pause-menu extent and original executable layout remain unfinished.
 Literal executable equality is false.
+
+## Behavioral C follow-up
+
+The [current pause-menu review](../ports/race-pause-menu.md) records two
+observable original sequencing details: the CD value width captures its font
+before reading the live language, and the first credit draw precedes the next
+live credit-count read. Controlled model effects distinguish each from the
+earlier unreviewed C. The full original/C model, scoped icon mutation and both
+actual dispatcher CALL spans have separate evidence and explicit boundaries.
+The earlier machine-code scheduling discussion remains historical; different
+instructions and extents are not behavioral failures. The dispatcher parent,
+native exception recovery and complete interactive pause gameplay remain open.

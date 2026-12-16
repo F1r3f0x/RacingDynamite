@@ -31,6 +31,10 @@ class Contract:
 
 # A review selects a known contract. Only the registry supplies executable paths.
 CONTRACTS = {
+    'race-pause-menu-v1': Contract(
+        0x383b0, '_Race_DrawPauseMenu', 'tests/race_pause_menu/run.py',
+        ('tests/memory_digest.py', 'tests/race_pause_menu/oracle.py', 'tests/race_pause_menu/original_controls.py', 'tests/race_pause_menu/native_reference.py', 'tests/race_pause_menu/native_controls.py', 'tests/race_pause_menu/caller.c', 'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py', 'tools/matching_core.py', 'tools/vendor_runtime.py', 'tools/build_directplay_imports.py', 'tools/windows_tracking.py'),
+        Path('build/race-pause-menu'), 181),
     'menu-defaults-v1': Contract(
         0xc810, '_Menu_InitDefaultSettings', 'tests/menu_defaults/run.py',
         ('tests/memory_digest.py', 'tests/menu_defaults/oracle.py', 'tests/menu_defaults/original_controls.py', 'tests/menu_defaults/native_reference.py', 'tests/menu_defaults/native_controls.py', 'tests/menu_defaults/caller.c', 'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py', 'tools/matching_core.py', 'tools/vendor_runtime.py'),

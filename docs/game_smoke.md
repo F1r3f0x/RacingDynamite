@@ -800,3 +800,27 @@ complete parent coverage, Championship progression, multiplayer, exhaustive
 assets/tracks, full physics, timing, pixel or audio fidelity. It predates the
 subsequent defaults/apply-settings ports. Live progress comes from
 `python tools/port_status.py`.
+
+## Settings integration game controls
+
+At `a9ae24d`, serial authenticated-original and qualified controls each completed
+one Coop solo Championship on track 0: three laps, PL1 sixth place, one point,
+quit and stable menu return. Both visited Best Times for Moosejaw Falls and
+returned to a stable menu. Original finished in 3:46:57 and qualified in
+3:58:76. All 17 actual 320×200 captures per run were directly inspected; the
+copied retry reference is an input template. Game, observer, driver, launcher
+and foreground supervisor exited zero with no captured signals. Bounded nonzero
+PCM was retained but not listened to. [Pair evidence](../build/menu-input-batch-next/championship-pair-v3.json)
+and [direct image review](../build/menu-input-batch-next/championship-review-v3.json).
+
+Each run used four initial Returns and the same adaptive input policy; timing and
+race outcomes differed. The grid and first menu-return images show iris
+transitions. The visible Best Times rows agreed. All 253 original and
+265 qualified grid-through-records-return mode samples were 320×200;
+244 and 256 sampled Wine racing windows were foreground,
+noniconic and 320×200. These non-atomic samples do not establish host Wayland
+activation or DirectDraw surface state. Earlier intermittent display, input and
+interruption causes remain open. This bounded route does not establish target
+call counts, complete parent behavior, multiplayer, Championship progression,
+all assets or tracks, physics, timing, pixel or audio fidelity. It predates the
+pause-menu follow-up. Live counts: `python tools/port_status.py`.

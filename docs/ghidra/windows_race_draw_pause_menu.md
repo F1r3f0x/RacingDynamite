@@ -148,3 +148,15 @@ The string table `g_pauseMenuStrings[6][7][30]` comprises 7 items across 6 langu
   equality remain unknown.
 - The active validation toolchain is provisional Clang 19.1.1 / LLD 19.1.1 for
   the focused PE32 build; it is not evidence of the original compiler.
+
+## Behavioral C follow-up
+
+The [current pause-menu review](../ports/race-pause-menu.md) records two
+observable original sequencing details: the CD value width captures its font
+before reading the live language, and the first credit draw precedes the next
+live credit-count read. Controlled model effects distinguish each from the
+earlier unreviewed C. The full original/C model, scoped icon mutation and both
+actual dispatcher CALL spans have separate evidence and explicit boundaries.
+The earlier machine-code scheduling discussion remains historical; different
+instructions and extents are not behavioral failures. The dispatcher parent,
+native exception recovery and complete interactive pause gameplay remain open.
