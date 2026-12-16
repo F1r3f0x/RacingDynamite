@@ -30,6 +30,10 @@ class Contract:
 
 # A review selects a known contract. Only the registry supplies executable paths.
 CONTRACTS = {
+    'race-gear-v1': Contract(
+        0x44e20, '_sub_00444E20', 'tests/race_gear/run.py',
+        ('tests/race_gear/oracle.py', 'tests/race_gear/original_controls.py', 'tests/race_gear/native_calls.py', 'tests/race_gear/native_controls.py', 'tests/race_gear/caller.c', 'tests/font_scan/contract.py', 'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py', 'tools/matching_core.py', 'tools/vendor_runtime.py', 'tools/build_directplay_imports.py'),
+        Path('build/race-gear'), 181),
     'menu-script-frame-v1': Contract(
         0xc740, '_Menu_RenderScriptPlayerFrame', 'tests/menu_script_frame/run.py',
         ('tests/menu_script_frame/oracle.py', 'tests/menu_script_frame/original_controls.py', 'tests/menu_script_frame/native_calls.py', 'tests/menu_script_frame/native_controls.py', 'tests/menu_script_frame/caller.c', 'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py', 'tools/matching_core.py', 'tools/vendor_runtime.py'),

@@ -1,0 +1,59 @@
+{
+  "rva": 282144,
+  "symbol": "sub_00444E20",
+  "owner": "decomp/src/race.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "race-gear-v1",
+  "scope": "Complete indexed automatic gear selection: original FTOL speed product/low32 and wrapped abs, upper-only199 clamp, signed model-zero torque rows, repeated unordered angle gates, live roots/counter/limit/AI, Z FTOL then X load then Zfloat/X FTOL/Xfloat and nine-argument sound, fresh-root final publication.5208 original/C full-state/ordered-access/conversion/ABI/FP cases (4824returns384faults); counter-step mutation changes3600 final states. 4320 native original/C comparisons through actual keyboard CALL/4byte cleanup and real sound providers; mutation181.",
+  "assumptions": [
+    "Complete existing race.c owner measured with pinned VC4.2 /TC /O2 /Gy /Z7 /G5. Only this complete definition changes; existing void cdecl(int32_t player_index), opt-in header, storage/layout assertions, build input and all three caller interfaces retained. No assembly or implementation-byte blobs in production body",
+    "Authenticated original SHA7665e4e736bfd6c90790cedbb27e2de7e98a167374eb77933533c54ef0dc8782; complete378-byte selector SHA2dee373a5a28032be942c56e496d14b09f5cd7ee5d4cf30b17f927fd665af414, all call/data operands and full32byte coefficients authenticated. Canonical13200byte torque backing has original loader zeros; consumed model0 rows1/2 are base+400/+800. Readonly values are3.6,-1.5707963267949,1.5707963267949,4.7123889803847",
+    "Full original parents keyboard21BC0/1766, collision22680/3989 and joystick41390/3229 authenticated with incoming E8 sites42226D,423513,441A64. Keyboard whole original is decoded on instruction boundaries; explicit one-DWORD caller-cleaned argument. Void EAX is not a result contract. Native and model returns check ESP/nonvolatiles/DF/argument/return frame",
+    "Speed product is converted by actual locked39byte LIBC ftol.obj helper; low signed DWORD and unsigned32 wrap retain INT_MIN doubled-address alias0 and masked nonfinite conversions. No lower clamp, null/index/overflow/NaN repair, active-vehicle substitution or other torque model. Camera/racer/player strides464/18508/76 and offsets preserve original addresses",
+    "5208 identical-input original/C cases include all three player indices plus wrapped/invalid indices, four additional indexed curve-order controls, nonuniform curves, signed WORD extremes, speed FTOL low32 endpoints/neighbors, nonfinite/denormal inputs, angle neighbors/NaNs, gear/counter/limit/AI boundaries, source coordinates, readonly pages and bad/aliased roots. Three masked precisions/four rounding modes/zero or two incoming live x87 values plus sticky controls",
+    "Compare complete supplied RAM and original-image data, ordered shared reads/writes, real FTOL incoming80-bit operands/CW/exception flags, controlled nine-argument sound and normal return ABI. Returned FP comparison covers CW, exception flags, TOP, tags and incoming live payloads. Faults compare first invalid access/public prefix and CW/defined exception flags; private temporary stack/TOP/register context is excluded. Independent100000instruction cap rejects unexplained exhaustion",
+    "Scripted angle/root/limit/AI/gear changes are applied at the following instruction, after the triggering memory operation. Cached angle-address rereads, fresh player root after counter write, counter-before-limit, fresh racer after threshold/sound and final publication are compared. Bad-X uses validZ16777217/speed0 and unmappedX to expose premature Zfloat rounding and fault-address changes",
+    "Native 180 raw state records across three precisions/four rounding modes/empty or two-value x87 stack=4320 original/C pairs. Complete three-racer/player/camera arrays, all13200torque bytes, full32byte SoundRequest, roots/configuration and defined FP state compared. Four original coefficient cells compared bytewise. Model-only synthetic mutations/faults/nonuniform curves remain explicitly excluded from native coverage",
+    "Actual keyboard caller CALL and4byte cleanup execute with a guarded raw argument/return frame. Full caller/relocations authenticated in each image. Only reference-phase CALL displacement and temporary continuationRET patched, restored on success. Earlier keyboard routing/argument construction and later continuation are not claimed",
+    "Real spatial-sound and real Audio_PlaySoundRequest providers execute; soundDisabled1 and initialized1 are ordinary input flags, so backend returns before bank/device access. RaceTimer0/split0/leader0 and finite listener positions select ordinary spatial arithmetic. Full request including untouched retention mode is compared. Provider bodies/relocations and complete readonly contribution bound through measured public coefficient anchor/private offsets; E8/E9 transfers authenticated, root/caller remain strictE8",
+    "Function-scoped counter step1->2 mutation changes3600 final states; native mutation fails case0/phase2/field12 after one original reference. Initial C trial remains rejected: high-DWORD-first split double capture changed reads and first faults. Revised direct floating expressions/paired-sign X capture passed without weakening state, access, conversion, fault or FP comparisons",
+    "Private review substitutes the complete tested owner into authenticated dc336ea production inputs; final actual-index gate must freshly rebuild/link and replay every accepted contract. Frozen import/prior acceptances/source forms, rejected trials and reachable source refs retained. No sibling earns acceptance from generated-code changes"
+  ],
+  "exclusions": [
+    "Only the complete selector is accepted. Keyboard/collision/joystick parents and hybrid spatial sound retain separate open dispositions; the native CALL span does not cover parent entry, input routing, earlier argument construction or later continuation",
+    "Native bank/device/mixing/audible output, arbitrary concurrent changes/MMIO, private stack/code aliases, exception register context, native fault recovery and unmasked trap delivery are excluded. Controlled sound changes provide root/order coverage, not complete child behavior",
+    "No exhaustive histories/assets/tracks/physics, Championship progression, multiplayer, pixel/timing/audio or whole-game fidelity verdict. Separate paired script-frame game follow-up on dc336ea predates this selector; original needed logged focus/Down return assistance and display growth recurred there. Further game controls must retain these limits"
+  ],
+  "fixtures": {
+    "tests/race_gear/run.py": "5071c9f03b9f8a5fe9677125bf398e021ac0de82fc03876b7bc82cbebe4146d8",
+    "tests/race_gear/oracle.py": "ff0a1bb06c09392f973070390376cd411a183d15036bb2b0a55c74fe8be891aa",
+    "tests/race_gear/original_controls.py": "839824ee9944851b488b91b63441700d96d7cce1cf27e3a9b1c51629fe5679ee",
+    "tests/race_gear/native_calls.py": "689ca46c1254baffd1c71535589e677424061fbc058ca01fab7f7fc27aa4c8cb",
+    "tests/race_gear/native_controls.py": "4fb1811d8778c8ebbb0a6e3b83a7ffc4033585fa7d776aafc01f2650ac664727",
+    "tests/race_gear/caller.c": "e6a9f6a5838ebc62bb9b1bab9a21009e58f1606dd30f441d5b6270c35a02ed22",
+    "tests/font_scan/contract.py": "cbf095437b152f8ff33f0a735545b43c35afc7266c56aa34692858ef423128f4",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82",
+    "tools/matching_core.py": "56bd7503aa01043143cef4193d8fdb48a2b4a35598776716fec28171c6c1d42c",
+    "tools/vendor_runtime.py": "746ce6e23d58a049150d14a811f75c2ea5fd51916817ee276c593271e7aca17b",
+    "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
+  },
+  "review": {
+    "commit": "fc0680c8d74f82dd2ec1145eb48bccdbaf1ac60e",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-race-gear/reviewed-v1",
+    "result": "build/race-gear/c97a17f9712447e283556ac32bf0ea57/result.json",
+    "result_sha256": "cb63d8c15a4525bb815cd8f7637a64d92142fbd18031ab992918d4d5966523fa",
+    "owner_sha256": "9411ddba7a905d302664a5cf1e2fb8a459599792e88414344e4dd2df99b79a73",
+    "link_report_sha256": "75d911409c3b68b29ffe959895420c8bcfb3e8139944a99a4799cc64add565f5",
+    "cases_sha256": "cc974a04a71445e2650003e135189c8b5ae6e7517a3543c4b7db438f552d90fe",
+    "cases": 5208,
+    "mutation_detections": 3600,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 181
+    }
+  }
+}

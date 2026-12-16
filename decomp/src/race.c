@@ -5216,141 +5216,80 @@ typedef char RaceTorqueModel1200[(sizeof(g_raceTorqueCurves[0]) == 1200) ? 1 : -
 typedef char RaceTorqueView13200[(sizeof(g_raceTorqueCurves) == 13200) ? 1 : -1];
 
 /* @original sub_00444E20 (IGN_WIN.EXE @ 0x00444E20, original source unknown)
- * @fidelity EXACT
+ * Behavioral review: tracking/behavior/0x44e20.json
  */
-/* The previous complete-owner C body emitted 405 bytes. Keep its typed
- * locals and preserve the native private conversion/sound schedule; see
- * windows_vehicle_control_leaf.md for the assembly exception. */
-__declspec(naked)
+/* Model-zero torque rows select the gear; live counter/root phases gate publication. */
 void sub_00444E20(int32_t player_index)
 {
-    volatile uint8_t *racer, *player;
-    const volatile double *angle;
-    uint32_t racer_offset, player_offset, sign, counter;
-    int32_t index, gear, limit, converted;
-    int32_t previous_gear;
-    volatile int32_t count;
-    int16_t second_curve;
-    float source_x, source_z;
+    enum { camera_stride = 464, racer_stride = 18508, player_stride = 76,
+        speed_offset = 0x98, angle_offset = 0x90, gear_offset = 0x27c,
+        counter_offset = 0x10, limit_offset = 0x14, ai_offset = 4,
+        source_x_offset = 0x48, source_z_offset = 0x50 };
+    volatile uint8_t * volatile racer;
+    volatile uint8_t * volatile player;
+    const volatile double * volatile angle;
+    volatile uint32_t racer_offset, player_offset, curve_offset;
+    volatile int32_t converted, gear, previous_gear, counter, limit;
+    volatile int16_t first_curve, second_curve;
+    volatile double negative_sound_x;
+    volatile int32_t sound_x_integer, sound_z_integer;
+    volatile float source_x, source_z;
 
-    __asm {
-        sub esp, 4
-        push ebx
-        push esi
-        mov esi, [esp + 0x10]
-        push edi
-        push ebp
-        mov ecx, g_pVehicleCameraStates
-        lea eax, [esi*8]
-        sub eax, esi
-        lea eax, [esi + eax*4]
-        shl eax, 4
-        fld qword ptr [eax + ecx + 0x98]
-        fmul qword ptr g_raceGearSpeedScale
-        call _ftol
-        cdq
-        xor eax, edx
-        sub eax, edx
-        cmp eax, 199
-        jle gear_curve_index
-        mov eax, 199
-    gear_curve_index:
-        mov cx, word ptr [g_raceTorqueCurves + eax*2 + 800]
-        cmp word ptr [g_raceTorqueCurves + eax*2 + 400], cx
-        jg gear_choose_first
-        mov eax, esi
-        shl eax, 8
-        add eax, esi
-        lea ecx, [eax + eax*8]
-        mov eax, g_pGameRacerStates
-        lea edx, [esi + ecx*2]
-        fld qword ptr [eax + edx*4 + 0x90]
-        fcomp qword ptr g_raceGearAngleLow
-        lea ecx, [eax + edx*4 + 0x90]
-        fnstsw ax
-        test ah, 0x41
-        jne gear_high_angle
-        fld qword ptr [ecx]
-        fcomp qword ptr g_raceGearAngleMiddle
-        fnstsw ax
-        test ah, 1
-        jne gear_choose_second
-    gear_high_angle:
-        fld qword ptr [ecx]
-        fcomp qword ptr g_raceGearAngleHigh
-        fnstsw ax
-        test ah, 0x41
-        jne gear_choose_first
-    gear_choose_second:
-        mov ebx, 2
-        jmp gear_compare_previous
-    gear_choose_first:
-        mov ebx, 1
-    gear_compare_previous:
-        mov eax, esi
-        shl eax, 8
-        add eax, esi
-        lea ecx, [eax + eax*8]
-        mov eax, g_pGameRacerStates
-        lea edx, [esi + ecx*2]
-        mov ebp, [eax + edx*4 + 0x27c]
-        lea edi, [edx*4]
-        lea eax, [esi + esi*8]
-        cmp ebp, ebx
-        lea edx, [esi + eax*2]
-        mov eax, g_pGamePlayers
-        lea ecx, [edx*4]
-        je gear_reset_counter
-        mov ebp, [eax + ecx + 0x10]
-        inc ebp
-        mov [eax + ecx + 0x10], ebp
-        jmp gear_counter_limit
-    gear_reset_counter:
-        mov dword ptr [eax + ecx + 0x10], 0
-    gear_counter_limit:
-        add ecx, g_pGamePlayers
-        mov edx, [ecx + 0x10]
-        mov ebp, [ecx + 0x14]
-        cmp ebp, edx
-        jge gear_done
-        mov esi, g_pGameRacerStates
-        add esi, edi
-        cmp [esi + 0x27c], ebx
-        je gear_publish
-        mov eax, [ecx + 4]
-        cmp eax, 1
-        je gear_publish
-        fld qword ptr [esi + 0x50]
-        call _ftol
-        fld qword ptr [esi + 0x48]
-        mov [esp + 0x10], eax
-        sub esp, 4
-        fild dword ptr [esp + 0x14]
-        fstp dword ptr [esp]
-        call _ftol
-        mov [esp + 0x14], eax
-        sub esp, 4
-        fild dword ptr [esp + 0x18]
-        push 0
-        push 22000
-        push 0xd000
-        push 0
-        push 2
-        push 4
-        fstp dword ptr [esp + 0x18]
-        push 0
-        call Race_PlaySpatialSound
-        add esp, 0x24
-    gear_publish:
-        mov eax, g_pGameRacerStates
-        mov [eax + edi + 0x27c], ebx
-    gear_done:
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, 4
-        ret
+    racer_offset = (uint32_t)player_index * racer_stride;
+    player_offset = (uint32_t)player_index * player_stride;
+    converted = (int32_t)(*(const volatile double *)((uintptr_t)g_pVehicleCameraStates +
+        (uint32_t)player_index * camera_stride + speed_offset) * g_raceGearSpeedScale);
+    if (converted < 0)
+        converted = (int32_t)(0u - (uint32_t)converted);
+    if (converted > 199)
+        converted = 199;
+    curve_offset = (uint32_t)converted << 1;
+    second_curve = *(const volatile int16_t *)((uintptr_t)g_raceTorqueCurves +
+        800u + curve_offset);
+    first_curve = *(const volatile int16_t *)((uintptr_t)g_raceTorqueCurves +
+        400u + curve_offset);
+    gear = 1;
+    if (first_curve <= second_curve) {
+        angle = (const volatile double *)((uintptr_t)g_pGameRacerStates +
+            racer_offset + angle_offset);
+        if (*angle > g_raceGearAngleLow) {
+            if (!(*angle >= g_raceGearAngleMiddle))
+                gear = 2;
+        }
+        if (gear != 2) {
+            if (*angle > g_raceGearAngleHigh)
+                gear = 2;
+        }
+    }
+
+    racer = (volatile uint8_t *)((uintptr_t)g_pGameRacerStates + racer_offset);
+    previous_gear = *(volatile int32_t *)(racer + gear_offset);
+    player = (volatile uint8_t *)((uintptr_t)g_pGamePlayers + player_offset);
+    if (previous_gear == gear) {
+        *(volatile int32_t *)(player + counter_offset) = 0;
+    } else {
+        counter = *(volatile int32_t *)(player + counter_offset);
+        *(volatile int32_t *)(player + counter_offset) =
+            (int32_t)((uint32_t)counter + 1u);
+    }
+    player = (volatile uint8_t *)((uintptr_t)g_pGamePlayers + player_offset);
+    counter = *(volatile int32_t *)(player + counter_offset);
+    limit = *(volatile int32_t *)(player + limit_offset);
+    if (limit < counter) {
+        racer = (volatile uint8_t *)((uintptr_t)g_pGameRacerStates + racer_offset);
+        if (*(volatile int32_t *)(racer + gear_offset) != gear &&
+            *(volatile int32_t *)(player + ai_offset) != 1) {
+            sound_z_integer = (int32_t)*(volatile double *)(racer + source_z_offset);
+            /* Load X before rounding converted Z, including an unreadable X.
+             * Paired sign changes retain a floating capture under VC4.2. */
+            negative_sound_x = -*(volatile double *)(racer + source_x_offset);
+            source_z = (float)sound_z_integer;
+            sound_x_integer = (int32_t)-negative_sound_x;
+            source_x = (float)sound_x_integer;
+            Race_PlaySpatialSound(0, 4, 2, 0, 0xd000, 22000, 0, source_x, source_z);
+        }
+        racer = (volatile uint8_t *)((uintptr_t)g_pGameRacerStates + racer_offset);
+        *(volatile int32_t *)(racer + gear_offset) = gear;
     }
 }
 

@@ -479,3 +479,37 @@ normally in the same image. Startup/held-key transition timing and its cause
 remain open, with a controlled startup timeline/frame trace as the revisit
 trigger. Prior display-growth/interruption observations are not declared fixed.
 This pair predates the subsequent script-frame C port.
+
+## Menu script-frame integration on `dc336ea`
+
+Serial authenticated-original and qualified controls each completed three laps
+of one Coop solo Championship on track 0 and displayed sixth-place PL1 results.
+The qualified control returned to the main menu using the ordinary adaptive
+driver policy. The original remained at Retry/Quit beyond that policy's return
+deadline. Separately logged assistance focused its owned Ignition X window and
+sent Down, without an additional Return. A later raw capture showed the main
+menu; the final two captures showed credits with menu-active state. Both game,
+observer, driver, launcher and supervisor exits were zero. The original return
+is an assisted diagnostic, not an unassisted policy success or identical key
+sequence comparison.
+[Retained pair](../build/menu-script-next/championship-pair-v1.json) and
+[direct image review and limits](../build/menu-script-next/championship-review-v1.json).
+
+The original root/current mode grew from 320×200 to 1024×768 before the finish
+capture, retaining game content in the upper-left 320×200 region. Its grid-to-menu
+samples included 218 at 320×200 and 314 at 1024×768. The qualified run's 259
+samples and reviewed images remained 320×200. Native Wine window queries kept
+reporting a 320×200 foreground, noniconic game window. Display growth therefore
+also occurs in the authenticated original; this does not explain the mode
+transition, host activation, input delay or DirectDraw surface behavior. Neither
+the added focus nor Down is established as the cause of return. Revisit with
+mode/activation/surface calls correlated with state and input timelines.
+
+The original used five initial Return sends, including an extra main-menu
+capture; the qualified run used four. This timing variation is not exclusive
+to a qualified C image. Menu/car selection, midrace, finish, results and return
+images were reviewed without cropping or resizing. Nonzero PCM was recorded
+without listening. These controls do not establish full script/raster coverage,
+Championship progression, exhaustive tracks/assets, multiplayer, timing, pixel
+or audio fidelity, or validate later commits. Live progress is reported by
+`python tools/port_status.py`.

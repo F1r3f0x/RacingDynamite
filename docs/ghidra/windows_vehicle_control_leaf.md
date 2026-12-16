@@ -1,5 +1,13 @@
 # Indexed automatic gear selection
 
+The selector now has a readable assembly-free C behavioral review in
+[the current port](../ports/race-gear-selection.md). The source/assembly and
+machine-code classifications below describe historical studies. The new review
+retains the original data/ABI, compares 5,208 original/C cases and 4,320 native
+keyboard-caller pairs, and rejects a counter mutation; its explicit limits are
+in [the acceptance record](../../tracking/behavior/0x44e20.json). Use
+`python tools/port_status.py` for current qualified progress.
+
 ## Ownership and authenticated evidence
 
 Race owns RVA44E20, the complete378-byte function VA00444E20..00444F99. Its
