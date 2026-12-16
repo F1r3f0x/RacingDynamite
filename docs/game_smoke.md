@@ -708,3 +708,30 @@ It does not establish full malformed-input/asset coverage, Championship
 progression, multiplayer, exhaustive tracks, instrumented target call counts,
 pixel/timing/physics/audio fidelity or later commits. Live progress comes from
 `python tools/port_status.py`.
+
+## Reviewed model-loader integration
+
+At `955703d`, serial authenticated-original and qualified-image controls completed
+one Coop solo Championship on track 0: three laps, sixth-place PL1 results,
+one point, quit, stable menu return and normal game/observer/driver/launcher/
+supervisor exits. Neither supervisor captured a signal. Every actual initial
+menu image, grid, midrace, finish, results, selected-quit and returned-menu image
+was directly inspected at 320×200. Grid and first return captures caught iris
+transitions. Both used four initial Returns under the same adaptive policy;
+race times and actual key timings differ. Nonzero PCM was retained without a
+listening or audio-fidelity verdict.
+[Private pair](../build/menu-model-load-next/championship-pair-v1.json),
+[review and limits](../build/menu-model-load-next/championship-review-v1.json),
+[menu/input samples](../build/menu-model-load-next/menu-input-review-v1.json).
+
+The sampled X modes and native Wine racing rectangles stayed 320×200;
+foreground queries succeeded and racing samples were noniconic. Returned menus
+sampled logical selection zero on both images. The final original keyboard
+sample retained index 69 in three arrays while the qualified final arrays were
+clear; the raw values and command bounds remain recorded without a causal
+interpretation. These non-atomic samples can miss events and do not establish
+exact OS key timing, surface/display equivalence or explain earlier display,
+input or interruption observations. This covers ordinary integration after the
+model loader and its helpers; it does not measure their call counts, establish
+Championship progression, multiplayer, exhaustive assets/tracks, timing,
+pixel/audio fidelity or validate later commits.

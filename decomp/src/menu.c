@@ -6142,9 +6142,9 @@ int32_t Menu_ExecuteRasterCommands(const volatile MenuRasterContext *context)
     return result;
 }
 
-/* @original Menu_BuildScriptFrameCommands (IGN_WIN.EXE @ 0x00410440, original source unknown)
- * @fidelity ADAPTED
- * @deviation DEV-007
+/* @original Menu_BuildScriptFrameCommands (IGN_WIN.EXE @ 0x00410440)
+ * Behavioral review: tracking/behavior/0x10440.json
+ * Preserve live table captures and the unchecked original packet formats.
  */
 int32_t Menu_BuildScriptFrameCommands(int32_t frame_index)
 {
@@ -6157,6 +6157,7 @@ int32_t Menu_BuildScriptFrameCommands(int32_t frame_index)
     uint32_t remaining = frame->coordinate_pairs << 1;
     uint32_t list, packet, opcode, count, index, value, offset, vertex;
     uint32_t source_size, packet_size;
+    volatile uint32_t quad_table, point_table;
     const volatile MenuScriptPoint *point;
     const volatile MenuScriptTextureRecord *texture_record;
     volatile MenuScriptQuadPacket *quad;
@@ -6204,9 +6205,10 @@ int32_t Menu_BuildScriptFrameCommands(int32_t frame_index)
             *(volatile uint32_t *)(uintptr_t)packet = opcode;
             if (opcode == 7) {
                 quad = (volatile MenuScriptQuadPacket *)(uintptr_t)packet;
-                value = (uint32_t)(uintptr_t)g_menuModelChunkLi03Table;
+                /* Capture the live table before the source index is read. */
+                quad_table = (uint32_t)(uintptr_t)g_menuModelChunkLi03Table;
                 index = (uint32_t)(int32_t)*(const volatile int16_t *)(uintptr_t)source;
-                quad->command.source = (const LisaRasterQuadSource *)(uintptr_t)(value + (index << 5));
+                quad->command.source = (const LisaRasterQuadSource *)(uintptr_t)(quad_table + (index << 5));
                 quad->command.matrix = (const LisaRasterQuadMatrix *)(uintptr_t)(packet + 20u);
                 value = *(const volatile uint16_t *)(uintptr_t)(source + 2u);
                 quad->matrix.u_axis_x16_16 = value << 8;
@@ -6214,14 +6216,18 @@ int32_t Menu_BuildScriptFrameCommands(int32_t frame_index)
                 quad->matrix.v_axis_x16_16 = 0;
                 value = *(const volatile uint16_t *)(uintptr_t)(source + 4u);
                 quad->matrix.v_axis_y16_16 = value << 8;
+                point_table = (uint32_t)(uintptr_t)g_menuModelBuffer4c4c60;
                 index = (uint32_t)(int32_t)*(const volatile int16_t *)(uintptr_t)(source + 6u);
-                MENU_SCRIPT_READ_POINT(quad->command.translate_x8_8, x8_8);
+                point = (const volatile MenuScriptPoint *)(uintptr_t)(point_table + (index << 3));
+                quad->command.translate_x8_8 = point->x8_8;
                 MENU_SCRIPT_READ_POINT(quad->command.translate_y8_8, y8_8);
             } else if (opcode == 11) {
                 line = (volatile LisaRasterFlatLineCommand *)(uintptr_t)packet;
                 for (vertex = 0; vertex < 2; vertex++) {
+                    point_table = (uint32_t)(uintptr_t)g_menuModelBuffer4c4c60;
                     index = (uint32_t)(int32_t)*(const volatile int16_t *)(uintptr_t)(source + vertex * 2u);
-                    MENU_SCRIPT_READ_POINT(line->endpoints[vertex].x8_8, x8_8);
+                    point = (const volatile MenuScriptPoint *)(uintptr_t)(point_table + (index << 3));
+                    line->endpoints[vertex].x8_8 = point->x8_8;
                     MENU_SCRIPT_READ_POINT(line->endpoints[vertex].y8_8, y8_8);
                 }
                 value = *(const volatile uint8_t *)(uintptr_t)(source + 4u);
@@ -6230,8 +6236,10 @@ int32_t Menu_BuildScriptFrameCommands(int32_t frame_index)
             } else if (opcode == 15) {
                 flat = (volatile LisaRasterFlatTriangleCommand *)(uintptr_t)packet;
                 for (vertex = 0; vertex < 3; vertex++) {
+                    point_table = (uint32_t)(uintptr_t)g_menuModelBuffer4c4c60;
                     index = (uint32_t)(int32_t)*(const volatile int16_t *)(uintptr_t)(source + vertex * 2u);
-                    MENU_SCRIPT_READ_POINT(flat->vertices[vertex].x8_8, x8_8);
+                    point = (const volatile MenuScriptPoint *)(uintptr_t)(point_table + (index << 3));
+                    flat->vertices[vertex].x8_8 = point->x8_8;
                     MENU_SCRIPT_READ_POINT(flat->vertices[vertex].y8_8, y8_8);
                 }
                 value = *(const volatile uint8_t *)(uintptr_t)(source + 6u);
@@ -6240,8 +6248,10 @@ int32_t Menu_BuildScriptFrameCommands(int32_t frame_index)
             } else {
                 textured = (volatile LisaRasterTexturedCommand *)(uintptr_t)packet;
                 for (vertex = 0; vertex < 3; vertex++) {
+                    point_table = (uint32_t)(uintptr_t)g_menuModelBuffer4c4c60;
                     index = (uint32_t)(int32_t)*(const volatile int16_t *)(uintptr_t)(source + vertex * 2u);
-                    MENU_SCRIPT_READ_POINT(textured->vertices[vertex].x8_8, x8_8);
+                    point = (const volatile MenuScriptPoint *)(uintptr_t)(point_table + (index << 3));
+                    textured->vertices[vertex].x8_8 = point->x8_8;
                     MENU_SCRIPT_READ_POINT(textured->vertices[vertex].y8_8, y8_8);
                 }
                 if (opcode == 19) {

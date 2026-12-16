@@ -196,3 +196,13 @@ and empty raster dispatcher. It does not establish populated script commands,
 full frame routing, audio mixing or whole-game presentation fidelity. Other
 roles in the historical table above retain their current individual dispositions
 from `python tools/port_status.py`.
+
+## Current pinned command-producer review
+
+The [C command-producer contract](../ports/menu-script-build.md) separately
+reviews the complete `Menu_BuildScriptFrameCommands` under the pinned VC4.2
+production `/TC` build. It preserves original packet values and live table-read
+phases, and exercises the complete current frame caller with populated generated
+streams and actual raster dependencies. Its scoped fixtures and retained evidence
+are distinct from the historical asset/native integration above. Neither review
+accepts the remaining private-ABI raster bridge/dispatcher as pure C.

@@ -1,0 +1,55 @@
+{
+  "rva": 66624,
+  "symbol": "Menu_BuildScriptFrameCommands",
+  "owner": "decomp/src/menu.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "menu-script-build-v1",
+  "scope": "Complete existing-C command producer reviewed and corrected: original six packet formats/opcode13 skip,signed coordinate conversion,unchecked modular indices/list/error prefixes,live table capture/reloads.293 original/repeated-original/C ordered-access and state cases:194 returns99 fault prefixes;234 final coordinate-shift mutation detections.1056 native whole-frame original/repeated-original/C scenarios with real initialized raster dependencies;mutation181 case0 phase3 field12 after both original phases.",
+  "assumptions": [
+    "Existing complete menu.c owner and signed32 cdecl frame-index declaration remain. Actual pinned VC4.2 /TC /O2 /Gy /Z7 /G5 is verified;797-byte C body is assembly-free and need not reproduce1241 original bytes. Only this function body changes; sibling definitions,headers,shared storage,build inputs and original data values remain.",
+    "Authenticated original executable,complete1241-byte body,207-byte actual original frame caller and CALL40C79F are checked. Original extent includes1193 instruction bytes,3 alignment bytes,32-byte jump table and13-byte selector. Native reference independently rebases52 absolute global/self operands and preserves remaining numeric bytes.",
+    "The emulated original is repeated on identical mapped inputs. Comparison includes EAX on return,all supplied RAM/model-state bytes,ordered shared reads/writes,full fault-hook sequence/partial bytes,cdecl ESP/argument words,nonvolatile registers and DF. No helpers occur in the target.",
+    "Cases cover all supported/unknown opcodes,0/1/2/255 counts,full mixed/error prefixes, signed/wrapping frame and point indices,unsigned scales,inline sprite indices including out-of-range reads,invalid/protected pointers,output/input/global aliases and five supplied live-state effects. Independent controls verify original numeric conversions,packet/list fields,skip/error behavior and first faults.",
+    "Capture li03 before quad index and point base before each X index;reload point base for Y after X store. Read li02 after source index and reload after UV publication. The preceding unreviewed C matched ordinary final states but a supplied read-time pointer change changed the first quad source store;volatile captures fix that retained counterexample. This is not a native concurrency/MMIO claim.",
+    "For three unaligned page-crossing stores,Unicorn reports three invalid-byte hooks for the same instruction. Exact codes,addresses,widths and partial memory are compared. The original-control review initially compared live tuple rows with JSON list rows;normalization keeps the exact same expected hook sequence. Failed formalv1 source/ref/log remain.",
+    "Native executes the whole current Menu_RenderScriptPlayerFrame with real initialization,disabled audio,raster bridge,dispatcher and drawing providers.44 bounded stream/count/clipping profiles across24 masked precision/rounding/empty-or-two-value-stack states yield1056 scenarios,each original/repeated-original/C. Only actual builder CALL operand is patched/restored;complete target/caller/provider bodies are authenticated.",
+    "Native supplied input arrays,full lists/packets/points/framebuffer,counters/context,21 dispatcher words,callee-saved registers,stack guards,DF and defined FP control/status/tag/live values are checked. Interior lines must change framebuffer bytes;fully clipped lines may not. Prior private trial timed out without required raster initialization;another failed an overbroad nonzero requirement on the original clipped line. These unaccepted preparations remain;no deadline increase or child substitution.",
+    "Coordinate-shift4-to5 mutation changes234 modeled final states. Native mutation runs both full1056-case original phases and then fails candidate case0 phase3 field12. Formal source/fixtures are reachable through formal-trial-v2. The later current-review documentation adds no production-code or fixture change.",
+    "Separate955703d original/qualified Championship controls completed three laps,results,stable menu and all normal exits. Raw captures reviewed at320x200,nonzero PCM unlistened. That pair predates this command-producer correction;this contract does not claim new whole-game fidelity. Fresh actual-index production linking and complete accepted-contract replay are required before master promotion."
+  ],
+  "exclusions": [
+    "Producer acceptance only;existing private-ABI Menu_ExecuteRasterCommands and Lisa_ExecuteRasterCommands/drawing dependencies remain separately unfinished. Native phases share current providers and use one valid sequence frame with generated bounded streams,not a complete original-game or exhaustive authentic1124-frame replay.",
+    "Arbitrary stack/code/argument-home aliases,unmasked traps,native malformed-stream exceptions/recovery,concurrent or MMIO semantics,and subsequent use of unknown-opcode/malformed-list outputs are outside fixtures. Fault hooks establish observed modeled prefixes,not native fault context/recovery or termination of arbitrary streams.",
+    "FP instruction/data address metadata are excluded;defined status/control/tag/top/live values are compared. No audio,pixel,timing,AI/physics,multiplayer,Championship progression,all-assets/tracks or later-commit fidelity. Earlier game display/input/interruption causes remain open;current paired game coverage predates this correction."
+  ],
+  "fixtures": {
+    "tests/menu_script_build/run.py": "9b00340503e4c3805d0e5ea8f223f1605f5f115f3c7a336a2d229dc8dede4f1a",
+    "tests/menu_script_build/oracle.py": "3a8dc1b1ae1d3be33f7fae3beebc5e5a50367f53b6ee7dbb32b8a48ee2752bda",
+    "tests/menu_script_build/original_controls.py": "40d172fed3be4b73905b9fcdc9f0cc2288e949ec03321968dd208a1f9b9dc05f",
+    "tests/menu_script_build/native_reference.py": "5b5821c3fd5adae88a810968f711c00de2ba4d55e6f5c7f08d65436b019c5b45",
+    "tests/menu_script_build/native_controls.py": "d62893459600894b8a39991c4afe3e9cd4c259128f73d2ed228a662d51e0d45b",
+    "tests/menu_script_build/caller.c": "e2c63420e2ee01d108fba8d1a4bca16672260cb68d67cbb1e32b9b1bbfad76a4",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82",
+    "tools/matching_core.py": "56bd7503aa01043143cef4193d8fdb48a2b4a35598776716fec28171c6c1d42c",
+    "tools/vendor_runtime.py": "746ce6e23d58a049150d14a811f75c2ea5fd51916817ee276c593271e7aca17b"
+  },
+  "review": {
+    "commit": "8a929d90d545897a9c27fad692fc7c9a3dd06efd",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-menu-script-build/formal-trial-v2",
+    "result": "build/menu-script-build/b6470e83ab134d869de2a9d76145f011/result.json",
+    "result_sha256": "acad9365ea57a01581dcd52a3ed392bca567d78cd80a99413c880219df4c7495",
+    "owner_sha256": "781365f8d803b21a85f9672cb9fae2f4b7f91ba1b15b5e31884306b7448ea592",
+    "link_report_sha256": "f63a63867414af14726d01013fe9b54b7d2720e7c2af6db9e5ac5735e2c3bfcc",
+    "cases_sha256": "f476b49579b743f1deb41a84433d15a1089e7f9c4532db709e77e30e5a1ecc31",
+    "cases": 293,
+    "mutation_detections": 234,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 181
+    }
+  }
+}
