@@ -1,5 +1,11 @@
 # Complete original Doppler numeric view
 
+This is a historical byte-matching/native-frame record. The dynamic-source
+volume updater now has a [complete C behavioral contract](../ports/race-dynamic-volume.md).
+Its original data values and bugs remain; the physical stack/instruction and
+match-count requirements below describe the retained earlier implementation.
+Live progress comes from `python tools/port_status.py`.
+
 Race owns the existing681-byte consumer at RVA2AA00 and the observed56-byte
 readonly numeric view at VA479F30. No historical source object boundary or data
 liveness claim is inferred. The accepted baseline26bcc3f8 has727 relocation-aware

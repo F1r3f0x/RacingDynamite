@@ -539,3 +539,31 @@ one ordinary integration path after the gear conversion, without establishing
 identical timing, full gear/physics coverage, progression, exhaustive tracks or
 assets, multiplayer, pixel or audio fidelity. It predates the subsequent spatial
 sound C work. Live progress: `python tools/port_status.py`.
+
+## Reviewed spatial-sound integration
+
+At `bdc1d53`, serial authenticated-original and qualified-game runs completed
+one Coop solo Championship on track 0, including three laps, sixth-place
+results/quit, stable main-menu return and normal game, driver and launcher
+exits. Midrace, finish, results and menu captures were inspected directly at
+320×200. PCM was nonzero; no listening or audio-fidelity verdict is implied.
+[Private retained pair](../build/race-spatial-next/championship-pair-v2.json) and
+[review and exclusions](../build/race-spatial-next/championship-review-v2.json).
+
+The original needed five menu Returns and the qualified game four under the
+same adaptive policy; one qualified capture is a white transition. Grid
+captures show loading transitions. This does not establish identical inputs,
+timing, presentation or physics. Sampled racing-through-menu display modes
+stayed 320×200; Wine foreground/noniconic observations do not resolve host
+activation or DirectDraw surfaces. Earlier intermittent display/input causes
+remain open.
+
+The first original attempt stalled before completing a lap and was stopped
+with an explicitly recorded owned SIGTERM (launcher143). Its captures and
+controls are retained, but the signal interrupted copying of raw game traces.
+[Failed-control record](../build/race-spatial-next/championship-original-default-failure-v1.json).
+It is excluded from the successful pair. Revisit a stall with retained raw
+car/input/frame/window/surface traces and a controlled exit that preserves
+those traces. These runs do not establish Championship progression,
+multiplayer, exhaustive tracks/assets, pixel/timing/audio fidelity or later
+commits. See `python tools/port_status.py` for live progress.

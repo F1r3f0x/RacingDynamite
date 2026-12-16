@@ -1,0 +1,59 @@
+{
+  "rva": 174592,
+  "symbol": "sub_0042AA00",
+  "owner": "decomp/src/race.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "race-doppler-v1",
+  "scope": "Complete dynamic-source volume updater: resolver-before-POS gate, live signed count and8-byte cursor, ordinary/cinematic/split listener roots, actual64-bit FTOL low32 coordinate captures, wrapping squares/signed sqrt, first-only clamp and unordered unclamped second selection, volume-only publication and track4 ordered overwrite.6096 identical-input original/C memory/access/conversion/ABI/FP comparisons (5688returns408firstfaults); gain mutation changes4248 final states.4776 native original/C pairs through actual no-argument particle gateway CALL and real resolver/locked FTOL; native mutation181.",
+  "assumptions": [
+    "Complete existing race.c owner independently compiled with pinned VC4.2 /TC /O2 /Gy /Z7 /G5. Executed argv, successful compiler status/log/object and complete assembly-free target verified. Existing void cdecl(void),8-byte source/32-byte descriptor/18508-byte racer layouts, voice volume offset12, declarations/backing/build inputs unchanged; no helper, assembly bridge, byte emitter or flag override.",
+    "Authenticated original SHA7665e4e736bfd6c90790cedbb27e2de7e98a167374eb77933533c54ef0dc8782; full681-byte root SHAb57b73486d04d9c344e89e3e3ec94fd73fc08cef43a780cc179c1a6978a4bf6d. Full496-byte original gateway SHA8aeab0935d55d348fbc49352f34a6b9586a6438478cb57de95eae8f35dc29f0e (449instructions,3alignment,44switch), actual CALL4342a6. Following original instruction4342ab reloads EAX from563d78 before its TEST; no void EAX result is consumed there.",
+    "Full original56-byte numeric view at479f30 retains120,1500,1/1500,1,eight opaque zero bytes,.75,65536, including unused cells. Original420-byte camera table and existing size/offset assertions retained. Native images authenticate actual public numeric aggregate/value/addends and entire pointer-free readonly COFF contribution against linked bytes/permissions; no generated temporary names or fixed function sizes.",
+    "Real original58-byte Audio_ResolveVoiceHandle and locked39-byte LIBC ftol.obj execute in the model. Native images bind complete real resolver body/relocations and locked LIBC provider; no resolver/FTOL stub. Resolver runs before POS/setting gate; null voice still evaluates admitted-source math. Live count and unchecked source/descriptor/index arithmetic retain original behavior.",
+    "Three masked x87 precisions,four rounding modes,zero or two incoming live values,plus sticky controls.6096 cases cover signed counts/flags/handles/generations,POS gate,timer120 neighbors/NaNs/infinities/denormals,finished/split/camera paths,wrapping squares/zero/negative sums,first/second/both NaNs,negative second factors,track4 overwrites,aliases/bad roots,readonly volume and scripted phase changes. Nonpositive count performs only its count read.",
+    "Model compares complete supplied original-image/RAM,ordered shared reads/writes/resolver entries/FTOL entries,actual incoming80-bit conversion operands/CW/defined exception flags,and normal cdecl ESP/nonvolatiles/DF/return guard. Returned FP includes CW,defined exception bits,TOP,tags and incoming live payloads. Void EAX and caller-saved registers are excluded.",
+    "First-fault comparison retains first invalid access,public prefix,memory,CW and defined exception bits; excludes private temporary stack/TOP/register context. Script writes apply after triggering memory instruction or after entering a real helper with its operand already captured. These are controlled model interleavings,not native concurrency/MMIO claims.",
+    "Coordinate FTOL uses low32 bits of signed64 result before unsigned wrapping squares and signed FILD/sqrt. Zero wrapped sum constructs exact1.0. Only first negative factor clamps; unordered comparison selects second even when negative or NaN. Explicit binary64 classification preserves native unordered replacement under pinned compiler,after an actual floating comparison retains exception effects. No distance/null/index/capacity/overflow or second-clamp repair.",
+    "Volume writes only voice+12 using factor*.75*65536 through real FTOL. Track4/cursor<16 then performs a second ordered conversion/store using factor*65536,with fresh track read after first store. Native compares full10252-byte voice pool,512-byte generations,source32,descriptor128,POS16,racers55524,camera420,roots/configuration and ABI/definedFP.",
+    "Native199 normally returning raw cases times24 FP/depth controls=4776 original/C pairs. Full492-byte compiled gateway and original gateway authenticated independently,including measured private switch-label bindings. Execute actual no-argument E8 CALL with guarded return frame; only reference-phase displacement and temporary continuationRET patched/restored on success. Parent earlier routing and subsequent systems excluded from executed span.",
+    "Function-scoped gain -> gain+gain mutation changes4248 model final states and native fails case0/phase2/field12 with181 after one original reference. Faults,skips,zero/NaN results and track4 overwrites need not detect a gain mutation. Earlier complete C trials retained timer read-order/width and NaN-selection differences; no comparator relaxation. Initial probe-reporting/JSON tuple setup failures retained separately.",
+    "Reviewed source is reachable under refs/candidates/port-race-doppler/reviewed-v1. Standalone native support uses freshly qualified bdc1d53 production closure with independently rebuilt substituted race.c. Final actual-index qualification must rebuild/link production and replay all accepted contracts; unchanged-source generated sibling differences earn no extra acceptance."
+  ],
+  "exclusions": [
+    "Only this complete updater is accepted. Native CALL span excludes gateway entry,earlier particle routing/gates,other children and later publications; source count<=0 is direct model coverage,not observed native gateway routing. No exhaustive count/index range or arbitrary concurrent mutation/MMIO.",
+    "Malformed roots,scripted changes and first-fault recovery are model coverage only. Unmasked trap delivery,private stack/code aliases,exception register context and arbitrary address-space/permission histories excluded. Void EAX carries no return contract.",
+    "No bank/device/mixing/audibility,pixel/timing/audio or full-game fidelity. Separate original/qualified Championship pair on bdc1d53 predates this C volume body; first failed original pilot is retained/excluded. No multiplayer,progression or exhaustive tracks/assets/physics claim."
+  ],
+  "fixtures": {
+    "tests/race_doppler/run.py": "4d747c3948ef75e0b5f795a0268eebc2d43865b03223858af9f8f60b20ee12f1",
+    "tests/race_doppler/oracle.py": "f1c61f458c405a29609ab7db375601a51cc6cab8b9f5e086b475909701d099aa",
+    "tests/race_doppler/original_controls.py": "70b4caec41288776498469a135df71e6b324d0efd914b999115588f24d83a0d1",
+    "tests/race_doppler/native_controls.py": "f93e46bc8590b63b84532892d37b385b4cd4e82e08da92917066e44fbf15cd86",
+    "tests/race_doppler/native_calls.py": "e3bedc31b656525d51eed50e6a2bc369026159a5bb0c74be1574d15028b01815",
+    "tests/race_doppler/caller.c": "175ca67d14fbe444ccd4e66fc5e0ee52526bd0118cdde34b4ba0283f06060895",
+    "tests/font_scan/contract.py": "cbf095437b152f8ff33f0a735545b43c35afc7266c56aa34692858ef423128f4",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82",
+    "tools/matching_core.py": "56bd7503aa01043143cef4193d8fdb48a2b4a35598776716fec28171c6c1d42c",
+    "tools/vendor_runtime.py": "746ce6e23d58a049150d14a811f75c2ea5fd51916817ee276c593271e7aca17b",
+    "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
+  },
+  "review": {
+    "commit": "a570abe7a9b3bc2a3899501fbcdeaf528f521c4a",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-race-doppler/reviewed-v1",
+    "result": "build/race-doppler/09c0fb33da44465c8e2a8ef7b69f86be/result.json",
+    "result_sha256": "cbe455a506ba8984dd65faa67ceeb4cfc2bf1bf468ae16f3b9619acad52de518",
+    "owner_sha256": "a94d20a3d64ec079a6ee06b0c8cbbe6b984b65a96e67a101585c3cea6016a8bc",
+    "link_report_sha256": "fa1fd3935666bcd6c0905d4eea7779adedcb942545b9a046dcb116c3c28052ed",
+    "cases_sha256": "04255c1eb789c783d7e0fc7d835e5b55c5043219470d072ffc2ff0a80fc22f9e",
+    "cases": 6096,
+    "mutation_detections": 4248,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 181
+    }
+  }
+}

@@ -10236,241 +10236,136 @@ const volatile RaceDopplerNumericView g_raceDopplerNumbers = {
 #define g_raceDopplerGain g_raceDopplerNumbers.gain
 #define g_raceDopplerFixed g_raceDopplerNumbers.fixed
 /* @original sub_0042AA00 (IGN_WIN.EXE @ 0x0042AA00, original source unknown)
- * @fidelity EXACT
- * Native writes volume only; preserve wrapping distance squares and the
- * second un-clamped split-screen factor, including unordered replacement.
+ * Behavioral review: tracking/behavior/0x2aa00.json
+ * Updates volume only, with wrapping distance squares and an unclamped
+ * second-listener factor, including unordered replacement.
  */
-/* Complete native schedule; see windows_race_native_effects.md. */
-__declspec(naked)
+/* Complete dynamic-source volume update; historical Doppler name retained. */
 void sub_0042AA00(void)
 {
-    /* Borrowed native save/local/caller view; no C storage is allocated. */
-#pragma pack(push,4)
-    typedef struct DopplerNativeFrame {
-        unsigned int saved_ebp, saved_edi, saved_esi, saved_ebx;
-        union { double value; uint32_t words[2]; } work, factor;
-        SoundVoice *voice;
-        int32_t slot;
-        void *return_address;
-    } DopplerNativeFrame;
-#pragma pack(pop)
-    enum {
-        DP_WORD=sizeof(unsigned int),
-        DP_FRAME_BYTES=offsetof(DopplerNativeFrame,return_address),
-        DP_LOCAL_BYTES=DP_FRAME_BYTES-4*DP_WORD,
-        DP_WORK=offsetof(DopplerNativeFrame,work),
-        DP_WORK_HIGH=offsetof(DopplerNativeFrame,work)+sizeof(uint32_t),
-        DP_FACTOR=offsetof(DopplerNativeFrame,factor),
-        DP_FACTOR_HIGH=offsetof(DopplerNativeFrame,factor)+sizeof(uint32_t),
-        DP_VOICE=offsetof(DopplerNativeFrame,voice),
-        DP_SLOT=offsetof(DopplerNativeFrame,slot),
-        DP_CAMERA_Z=2*sizeof(float),
-        DP_CAMERA_RECORD_BYTES=5*sizeof(float)
-    };
-    typedef char DopplerNativeFrameSize[(sizeof(DopplerNativeFrame)==44)?1:-1];
-    typedef char DopplerNativeFrameFrame[(DP_WORD==4 && DP_FRAME_BYTES==40 && DP_LOCAL_BYTES==24)?1:-1];
-    typedef char DopplerNativeFrameFields[(DP_WORK==16 && DP_WORK_HIGH==20 && DP_FACTOR==24 && DP_FACTOR_HIGH==28 && DP_VOICE==32 && DP_SLOT==36)?1:-1];
-    typedef char DopplerNativeFrameCamera[(DP_CAMERA_Z==8 && DP_CAMERA_RECORD_BYTES==20 && sizeof(g_TrackFlybyCameras)==420)?1:-1];
-    __asm {
-        sub esp, DP_LOCAL_BYTES
-        mov eax, dword ptr [g_raceDopplerCount563CF0]
-        test eax, eax
-        mov dword ptr [esp + DP_SLOT - 4*DP_WORD], 0
-        push ebx
-        push esi
-        push edi
-        push ebp
-        jle doppler_done
-        xor esi, esi
-doppler_source_loop:
-        mov eax, dword ptr [g_raceDopplerSources553078]
-        mov ecx, dword ptr [eax + esi + 4]
-        push ecx
-        call Audio_ResolveVoiceHandle
-        mov dword ptr [esp + DP_VOICE + DP_WORD], eax
-        add esp, 4
-        mov ecx, dword ptr [g_raceSetting553084]
-        test ecx, ecx
-        jne short doppler_listener_state
-        mov eax, dword ptr [g_raceDopplerSources553078]
-        mov ecx, dword ptr [g_raceTrackPositions553064]
-        mov edx, dword ptr [eax + esi]
-        cmp dword ptr [ecx + edx*4], -1
-        jne doppler_advance_source
-doppler_listener_state:
-        fld qword ptr [g_RaceTimer]
-        fcomp qword ptr [g_raceDopplerFinishDelay]
-        fnstsw ax
-        test ah, 1
-        jne doppler_racer_listener
-        mov eax, dword ptr [g_IsSplitScreen]
-        test eax, eax
-        jne short doppler_split_finish
-        mov eax, dword ptr [g_pGameRacerStates]
-        mov ecx, dword ptr [eax + 0x528]
-        cmp ecx, 1
-        je short doppler_cinematic_gate
-doppler_split_finish:
-        mov eax, dword ptr [g_IsSplitScreen]
-        cmp eax, 1
-        jne short doppler_racer_listener
-        mov eax, dword ptr [g_pGameRacerStates]
-        mov ecx, dword ptr [eax + 0x528]
-        cmp ecx, 1
-        jne short doppler_racer_listener
-        mov ecx, dword ptr [eax + 0x4d74]
-        cmp ecx, 1
-        jne short doppler_racer_listener
-doppler_cinematic_gate:
-        mov eax, dword ptr [g_CinematicCameraAngleState]
-        cmp eax, 3
-        jge short doppler_racer_listener
-        mov eax, dword ptr [g_raceDopplerSources553078]
-        mov ecx, dword ptr [g_posAnimatedDescriptors]
-        mov edx, dword ptr [g_CinematicCameraAngleState]
-        nop
-        mov edi, dword ptr [eax + esi]
-        mov eax, dword ptr [g_CurrentTrackIndex]
-        shl edi, 5
-        add edi, ecx
-        lea eax, [eax + eax*2]
-        add eax, edx
-        fild dword ptr [edi + 4]
-        shl eax, 2
-        fsub dword ptr [g_TrackFlybyCameras + eax + eax*4]
-        lea ebx, [eax + eax*4]
-        fabs
-        call _ftol
-        fild dword ptr [edi + 0xc]
-        mov ebp, eax
-        fsub dword ptr [g_TrackFlybyCameras + DP_CAMERA_Z + ebx]
-        jmp short doppler_finish_distance
-doppler_racer_listener:
-        mov eax, dword ptr [g_raceDopplerSources553078]
-        mov ecx, dword ptr [g_posAnimatedDescriptors]
-        mov edi, dword ptr [g_leaderVehicle4949A4]
-        mov edx, dword ptr [g_pGameRacerStates]
-        mov ebx, dword ptr [eax + esi]
-        mov eax, edi
-        shl ebx, 5
-        shl edi, 8
-        add ebx, ecx
-        add edi, eax
-        fild dword ptr [ebx + 4]
-        lea ecx, [edi + edi*8]
-        lea edi, [eax + ecx*2]
-        fsub qword ptr [edx + edi*4]
-        lea edi, [edx + edi*4]
-        fabs
-        call _ftol
-        fild dword ptr [ebx + 0xc]
-        mov ebp, eax
-        fsub qword ptr [edi + 0x10]
-doppler_finish_distance:
-        fabs
-        call _ftol
-        imul ebp, ebp
-        imul eax, eax
-        add eax, ebp
-        je short doppler_first_zero
-        mov dword ptr [esp + DP_WORK], eax
-        fild dword ptr [esp + DP_WORK]
-        fsqrt
-        fsubr qword ptr [g_raceDopplerRadius]
-        fmul qword ptr [g_raceDopplerScale]
-        fstp qword ptr [esp + DP_FACTOR]
-        jmp short doppler_clamp_first
-doppler_first_zero:
-        mov dword ptr [esp + DP_FACTOR], 0
-        mov dword ptr [esp + DP_FACTOR_HIGH], 0x3ff00000
-doppler_clamp_first:
-        fldz
-        fcomp qword ptr [esp + DP_FACTOR]
-        fnstsw ax
-        test ah, 0x41
-        jne short doppler_second_listener
-        mov dword ptr [esp + DP_FACTOR], 0
-        mov dword ptr [esp + DP_FACTOR_HIGH], 0
-doppler_second_listener:
-        mov eax, dword ptr [g_IsSplitScreen]
-        cmp eax, 1
-        jne doppler_publish_volume
-        mov eax, dword ptr [g_raceDopplerSources553078]
-        mov ecx, dword ptr [g_posAnimatedDescriptors]
-        mov ebx, dword ptr [eax + esi]
-        shl ebx, 5
-        add ebx, ecx
-        mov ecx, dword ptr [g_pGameRacerStates]
-        fild dword ptr [ebx + 4]
-        fsub qword ptr [ecx + 0x484c]
-        fabs
-        call _ftol
-        fild dword ptr [ebx + 0xc]
-        mov edi, eax
-        mov eax, dword ptr [g_pGameRacerStates]
-        fsub qword ptr [eax + 0x485c]
-        fabs
-        call _ftol
-        imul edi, edi
-        imul eax, eax
-        add eax, edi
-        je short doppler_second_zero
-        mov dword ptr [esp + DP_WORK], eax
-        fild dword ptr [esp + DP_WORK]
-        fsqrt
-        fsubr qword ptr [g_raceDopplerRadius]
-        fmul qword ptr [g_raceDopplerScale]
-        fstp qword ptr [esp + DP_WORK]
-        jmp short doppler_select_factor
-doppler_second_zero:
-        mov dword ptr [esp + DP_WORK], 0
-        mov dword ptr [esp + DP_WORK_HIGH], 0x3ff00000
-doppler_select_factor:
-        fld qword ptr [esp + DP_FACTOR]
-        fcomp qword ptr [esp + DP_WORK]
-        fnstsw ax
-        test ah, 1
-        je short doppler_publish_volume
-        mov eax, dword ptr [esp + DP_WORK_HIGH]
-        mov ecx, dword ptr [esp + DP_WORK]
-        mov dword ptr [esp + DP_FACTOR_HIGH], eax
-        mov dword ptr [esp + DP_FACTOR], ecx
-doppler_publish_volume:
-        mov eax, dword ptr [esp + DP_VOICE]
-        test eax, eax
-        je short doppler_advance_source
-        fld qword ptr [esp + DP_FACTOR]
-        fmul qword ptr [g_raceDopplerGain]
-        fmul qword ptr [g_raceDopplerFixed]
-        call _ftol
-        mov ecx, dword ptr [esp + DP_VOICE]
-        cmp esi, 0x10
-        mov dword ptr [ecx + 0xc], eax
-        jge short doppler_advance_source
-        mov eax, dword ptr [g_CurrentTrackIndex]
-        cmp eax, 4
-        jne short doppler_advance_source
-        fld qword ptr [esp + DP_FACTOR]
-        fmul qword ptr [g_raceDopplerFixed]
-        call _ftol
-        mov ecx, dword ptr [esp + DP_VOICE]
-        mov dword ptr [ecx + 0xc], eax
-doppler_advance_source:
-        add esi, 8
-        mov eax, dword ptr [esp + DP_SLOT]
-        inc eax
-        mov ecx, dword ptr [g_raceDopplerCount563CF0]
-        mov dword ptr [esp + DP_SLOT], eax
-        cmp eax, ecx
-        jl doppler_source_loop
-doppler_done:
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, DP_LOCAL_BYTES
-        ret
-    }
+    volatile RaceSpatialDouble factor, second;
+    double timer;
+    volatile SoundVoice * volatile voice;
+    volatile uint8_t * volatile sources, * volatile descriptors, * volatile racer;
+    volatile uint8_t * volatile source, * volatile listener;
+    volatile int32_t * volatile positions;
+    volatile uint32_t descriptor, camera_offset;
+    volatile int32_t leader, track, camera, source_x, source_z;
+    uint32_t cursor = 0, slot = 0;
+    /* Keep the low DWORD of the original signed 64-bit FTOL result. */
+    int32_t dx, dz;
+    uint32_t squared;
+    int cinematic, factor_is_nan, second_is_nan;
+    volatile int take_second;
+
+    if (g_raceDopplerCount563CF0 <= 0)
+        return;
+    do {
+        sources = (volatile uint8_t *)g_raceDopplerSources553078;
+        voice = Audio_ResolveVoiceHandle(*(volatile int32_t *)(sources + cursor + 4u));
+        if (g_raceSetting553084 == 0) {
+            sources = (volatile uint8_t *)g_raceDopplerSources553078;
+            positions = (volatile int32_t *)g_raceTrackPositions553064;
+            descriptor = *(volatile uint32_t *)(sources + cursor);
+            if (*(volatile int32_t *)((uintptr_t)positions + descriptor * 4u) != -1)
+                goto advance_source;
+        }
+        cinematic = 0;
+        /* Sample the live timer before the readonly finish threshold. */
+        timer = g_RaceTimer;
+        if (timer >= g_raceDopplerFinishDelay) {
+            if (g_IsSplitScreen == 0) {
+                racer = g_pGameRacerStates;
+                if (*(volatile int32_t *)(racer + 0x528) == 1)
+                    cinematic = 1;
+            }
+            if (!cinematic && g_IsSplitScreen == 1) {
+                racer = g_pGameRacerStates;
+                if (*(volatile int32_t *)(racer + 0x528) == 1 &&
+                    *(volatile int32_t *)(racer + 0x4d74) == 1)
+                    cinematic = 1;
+            }
+            if (cinematic && *(const volatile int32_t *)&g_CinematicCameraAngleState >= 3)
+                cinematic = 0;
+        }
+        if (cinematic) {
+            sources = (volatile uint8_t *)g_raceDopplerSources553078;
+            descriptors = (volatile uint8_t *)g_posAnimatedDescriptors;
+            camera = *(const volatile int32_t *)&g_CinematicCameraAngleState;
+            descriptor = *(volatile uint32_t *)(sources + cursor);
+            track = *(const volatile int32_t *)&g_CurrentTrackIndex;
+            source = (volatile uint8_t *)((uintptr_t)descriptors + descriptor * 32u);
+            camera_offset = ((uint32_t)track * 3u + (uint32_t)camera) * 20u;
+            source_x = *(volatile int32_t *)(source + 4);
+            dx = (int32_t)(__int64)fabs((double)source_x - *(const volatile float *)
+                ((uintptr_t)g_TrackFlybyCameras + camera_offset));
+            source_z = *(volatile int32_t *)(source + 12);
+            dz = (int32_t)(__int64)fabs((double)source_z - *(const volatile float *)
+                ((uintptr_t)g_TrackFlybyCameras + camera_offset + 8u));
+        } else {
+            sources = (volatile uint8_t *)g_raceDopplerSources553078;
+            descriptors = (volatile uint8_t *)g_posAnimatedDescriptors;
+            leader = *(const volatile int32_t *)&g_leaderVehicle4949A4;
+            racer = g_pGameRacerStates;
+            descriptor = *(volatile uint32_t *)(sources + cursor);
+            source = (volatile uint8_t *)((uintptr_t)descriptors + descriptor * 32u);
+            listener = (volatile uint8_t *)((uintptr_t)racer + (uint32_t)leader * 18508u);
+            source_x = *(volatile int32_t *)(source + 4);
+            dx = (int32_t)(__int64)fabs((double)source_x - *(const volatile double *)listener);
+            source_z = *(volatile int32_t *)(source + 12);
+            dz = (int32_t)(__int64)fabs((double)source_z - *(const volatile double *)(listener + 16));
+        }
+        squared = (uint32_t)dx * (uint32_t)dx + (uint32_t)dz * (uint32_t)dz;
+        if (squared != 0)
+            factor.value = (g_raceDopplerRadius - sqrt((double)(int32_t)squared)) * g_raceDopplerScale;
+        else {
+            factor.words[0] = 0;
+            factor.words[1] = 0x3ff00000u;
+        }
+        if (factor.value < 0.0) {
+            factor.words[0] = 0;
+            factor.words[1] = 0;
+        }
+        if (g_IsSplitScreen == 1) {
+            sources = (volatile uint8_t *)g_raceDopplerSources553078;
+            descriptors = (volatile uint8_t *)g_posAnimatedDescriptors;
+            descriptor = *(volatile uint32_t *)(sources + cursor);
+            source = (volatile uint8_t *)((uintptr_t)descriptors + descriptor * 32u);
+            racer = g_pGameRacerStates;
+            source_x = *(volatile int32_t *)(source + 4);
+            dx = (int32_t)(__int64)fabs((double)source_x - *(const volatile double *)(racer + 0x484c));
+            source_z = *(volatile int32_t *)(source + 12);
+            racer = g_pGameRacerStates;
+            dz = (int32_t)(__int64)fabs((double)source_z - *(const volatile double *)(racer + 0x485c));
+            squared = (uint32_t)dx * (uint32_t)dx + (uint32_t)dz * (uint32_t)dz;
+            if (squared != 0)
+                second.value = (g_raceDopplerRadius - sqrt((double)(int32_t)squared)) * g_raceDopplerScale;
+            else {
+                second.words[0] = 0;
+                second.words[1] = 0x3ff00000u;
+            }
+            /* Keep the floating comparison's exception effects. VC4.2's NaN
+             * equality handling cannot identify unordered values; classify
+             * both binary64 payloads explicitly for native replacement. */
+            take_second = factor.value < second.value;
+            factor_is_nan = (factor.words[1] & 0x7ff00000u) == 0x7ff00000u &&
+                ((factor.words[1] & 0x000fffffu) | factor.words[0]) != 0;
+            second_is_nan = (second.words[1] & 0x7ff00000u) == 0x7ff00000u &&
+                ((second.words[1] & 0x000fffffu) | second.words[0]) != 0;
+            if (take_second || factor_is_nan || second_is_nan) {
+                factor.words[1] = second.words[1];
+                factor.words[0] = second.words[0];
+            }
+        }
+        if (voice != 0) {
+            voice->volume = (int32_t)(__int64)(factor.value * g_raceDopplerGain * g_raceDopplerFixed);
+            if ((int32_t)cursor < 16 && *(const volatile int32_t *)&g_CurrentTrackIndex == 4)
+                voice->volume = (int32_t)(__int64)(factor.value * g_raceDopplerFixed);
+        }
+advance_source:
+        cursor += 8u;
+        ++slot;
+    } while ((int32_t)slot < g_raceDopplerCount563CF0);
 }
 #undef g_raceDopplerFinishDelay
 #undef g_raceDopplerRadius

@@ -31,6 +31,10 @@ class Contract:
 
 # A review selects a known contract. Only the registry supplies executable paths.
 CONTRACTS = {
+    'race-doppler-v1': Contract(
+        0x2aa00, '_sub_0042AA00', 'tests/race_doppler/run.py',
+        ('tests/race_doppler/oracle.py', 'tests/race_doppler/original_controls.py', 'tests/race_doppler/native_controls.py', 'tests/race_doppler/native_calls.py', 'tests/race_doppler/caller.c', 'tests/font_scan/contract.py', 'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py', 'tools/matching_core.py', 'tools/vendor_runtime.py', 'tools/build_directplay_imports.py'),
+        Path('build/race-doppler'), 181),
     'race-spatial-sound-v1': Contract(
         0x3e710, '_Race_PlaySpatialSound', 'tests/race_spatial_sound/run.py',
         ('tests/race_spatial_sound/oracle.py', 'tests/race_spatial_sound/original_controls.py', 'tests/race_spatial_sound/native_controls.py', 'tests/race_spatial_sound/native_calls.py', 'tests/race_spatial_sound/caller.c', 'tests/font_scan/contract.py', 'tests/table_init/contract.py', 'tools/spatial_sound_storage.py', 'tools/race_native_assets.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py', 'tools/matching_core.py', 'tools/vendor_runtime.py'),
