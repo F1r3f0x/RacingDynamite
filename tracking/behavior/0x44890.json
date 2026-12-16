@@ -1,0 +1,59 @@
+{
+  "rva": 280720,
+  "symbol": "sub_00444890",
+  "owner": "decomp/src/race.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "race-elimination-v1",
+  "scope": "Complete elimination emitter:two unconditional type1 packets and ninth-draw-controlled optional third,9/13 normalized RNG draws,cached/fresh racer roots,original72 numeric bytes,ordered100-byte scratch writes and retained final8bytes,signed64 FTOL low32 conversions and ignored publisher results.8184 original/C identical-input state/access/call/ABI/FP comparisons (7944returns240firstfaults);field58 mutation changes4152 final states.2304 native original/C pairs:768 full real gateway frames and1536 direct whole-emitter full-pool rejection/replacement cases,real RNG/seed/FTOL/publisher,full32-bit CRT seed and next draw. Native mutation181.",
+  "assumptions": [
+    "Existing complete race.c owner independently compiled with pinned VC4.2 /TC /O2 /Gy /Z7 /G5;actual argv,exit/log/object and assembly-free complete body checked. Existing void cdecl(int32 racer_index),owner,declarations and production build inputs retained. Packet100/field-offset assertions and canonical scratch/numeric/frame-array backing retained;no new production helper,assembly bridge,byte emitter,flag override or allocation.",
+    "Authenticated original SHA7665e4e736bfd6c90790cedbb27e2de7e98a167374eb77933533c54ef0dc8782;full898-byte root SHAbdc98c468a305c5cd7f319e8fcbc9bdf83ef0332d6cb32c1c7efc1c95f37dff7. Full496-byte original gateway SHA8aeab0935d55d348fbc49352f34a6b9586a6438478cb57de95eae8f35dc29f0e;PUSHindex43432c/CALL43432d/cleanup4. Current full parent including private switch labels and actual E8 target independently authenticated from measured COFF;no register/size match required.",
+    "Original nine binary64 cells at47abe8..47ac28 are1024,512,10,30,15,572.957795130822,2,50,25;all exact eight-byte values and readonly definitions authenticated. Frame-array pointer identities4982a8/498118 retained. Wrapped18508-byte racer indexing has no added bounds guard. Each packet caches position/X-velocity base;Z-velocity and frame reload roots;one reload before field44 publication caches all final angles.",
+    "Two primary packets always publish,then actual normalized ninth sample*2 through signed64 FTOL selects the optional packet when low32 result0. Masked14-bit sample below8192 selects it. RNG count9/13 and all100-byte publication snapshots checked;publisher return does not stop later attempts. Primary Y-before-X velocity stores,optional X-before-Y and different gravity/parameter store schedules retained. Final8scratch bytes retain incoming or controlled child-written values.",
+    "Real original76-byte normalized RNG and locked39-byte FTOL execute in the model. CRT boundary supplies deterministic LCG or scripted raw integer results before real14-bit masking;publisher boundary captures packets and controlled effects/returns. Caller-saved registers/flags are deliberately clobbered at controlled boundaries. Pending access-triggered root effects apply after the triggering instruction.",
+    "8184 cases cover3 masked precisions,4 rounding modes,empty/two live x87 values,sticky flags,signed/extreme/nonfinite positions/velocities/angles,frame/index edges,readonly scratch,bad roots,root changes at conversions/RNG/publication/spin and publication effects. Original self-runs repeat;independent controls verify integer packet fields,two/three selection,9/13 draws,velocity store order,tail retention and nonfinite signed64 low words.",
+    "The historical rejected reassociation discriminator seed25,V=2**54 is explicitly added for both velocity axes,signs,adjacent binary64 values and seeds1/25/47. At CW037f/depth0,seed25/positive X velocity2**54 retains original first published low wordFFFFFE07. All576 added private original self/C regression cases pass,then all8184 final formal cases and actual seeded native boundary profiles pass. Earlier trials and failed preflight metadata/path attempts retained.",
+    "Compare complete supplied original image/RAM,ordered public reads/writes and callback/conversion entries,80-bit FTOL operands,normal cdecl ESP/nonvolatiles/DF0/return guard and defined FP control/status/TOP/tags/live values. Void EAX,caller-saved registers and private temporary stack excluded. First faults compare first invalid kind/address/size,public trace/state and defined FP;private exception PC/register/stack context and unmasked traps excluded.",
+    "Native32 raw profiles*24FP environments*3pool modes=2304 original/C pairs.768 execute one full real gateway frame in mode3,three valid racer records,one matching eligible racer,negative secondary timer and four zero status fields. Initial empty pool avoids earlier updates;other count-driven systems disabled.1536 direct calls execute the same complete emitter on valid full type9 rejection/type2 earliest-replacement pools. Direct cases are provider/error-path controls,not extra gateway coverage.",
+    "Native executes real complete76-byte random.obj normalized helper,497-byte race.obj publisher,39-byte LIBC:ftol.obj and10/42-byte LIBC:rand.obj seed/random. Complete bodies/relocations/owners and object/member hashes authenticated;original CRT code and initial private seed1 independently bound against locked library. Full original48-byte priorities{0,5,2,90,20,10,10,90,2,50,90,10} authenticated in COFF/images and observed unchanged.",
+    "Native compares full200-particle pool,100-byte scratch,three18508-byte racer records,notifications,roots/configuration/priorities,full32-bit CRT seed before/after next draw and normal ABI/FP. Reference gateway phase changes only emitter E8 displacement and restores it;no continuation/callee stub. Direct cases use the real one-index cdecl interface. Function-scoped primary field58 value14->13 mutation changes4152 model final states and fails native case0/phase2/field24 with181 after one reference case.",
+    "Reviewed complete owner and all contract sources reachable under refs/candidates/port-race-elimination/formal-v2. Standalone closure is qualified6efd618 production inputs with newly measured complete race.c substituted. Fresh actual-index production link and replay of every accepted contract are required for promotion. All historical notes,classifications,proofs and source snapshots retained;unchanged-source sibling code generation earns no new acceptance."
+  ],
+  "exclusions": [
+    "Acceptance covers the complete emitter under the recorded contract. Native cases use valid separate buffers and the original priority table. Malformed priority/table/particle states that reach the publisher private uninitialized work word remain excluded and open in publisher work. Revisit with a real game caller/configuration reaching that state or a concrete original/C behavioral difference;do not initialize or repair it.",
+    "Controlled model boundaries and first-fault/interleaved scenarios do not establish native arbitrary recovery,concurrency,MMIO,private code/stack aliases or full exception context. Gateway768 and direct1536 pair counts are reported separately;direct full-pool controls do not execute a dispatcher particle update pass.",
+    "No subsequent type1 particle updates,renderer/device/audio,audibility,pixel/timing/physics/full-game fidelity,Elimination progression,multiplayer or exhaustive assets/tracks. The reviewed Championship pair on c23cf predates quad/emitter changes. Run an applicable original/qualified whole-game pair after this particle milestone before further affected work;record game coverage separately. Earlier external SIGTERM cause remains open."
+  ],
+  "fixtures": {
+    "tests/race_elimination/run.py": "5546baac3b6ac8ed5f315edc7a09f5d5434b76bb378d8234c7def0ad1d45347b",
+    "tests/race_elimination/oracle.py": "8d5fedcac7755c2b484fbaa2a894938c960942b52a196d7abbd77dc105e0cd76",
+    "tests/race_elimination/original_controls.py": "f48463d434e4228faefbdb04897001e5f042f58a835ecfcfcfb6785ba5750ca2",
+    "tests/race_elimination/native_controls.py": "4229b53df8965c8321e7d03152190755fc14789e5b5fbeec284eeb0cf259fcbe",
+    "tests/race_elimination/native_calls.py": "8fb1f08e31feeff58f90a6a046babdd76b73658ec10089937506970dc22aeab4",
+    "tests/race_elimination/caller.c": "04e7e514d48b1ed20fc6864124f6691f1e5fb6223ab7f303f7640bd27bb7b8e4",
+    "tests/font_scan/contract.py": "cbf095437b152f8ff33f0a735545b43c35afc7266c56aa34692858ef423128f4",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82",
+    "tools/matching_core.py": "56bd7503aa01043143cef4193d8fdb48a2b4a35598776716fec28171c6c1d42c",
+    "tools/vendor_runtime.py": "746ce6e23d58a049150d14a811f75c2ea5fd51916817ee276c593271e7aca17b",
+    "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
+  },
+  "review": {
+    "commit": "718c964546f53a4fd82ec70f88352650eddf407d",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-race-elimination/formal-v2",
+    "result": "build/race-elimination/cd0e2066d65c468684a5898ad8c16aee/result.json",
+    "result_sha256": "44083863132b68335516cd862523bdab1454f13f0c664d401dbe09a5f30f40e1",
+    "owner_sha256": "bca29640e8eda467ba3304f5968ed09d71a3781d20cf793f9bd6eaf945e92b6b",
+    "link_report_sha256": "f7ccca09f8206e86a2d8ff1de3c497e56986f140a3985fc6cece0acd5df78cde",
+    "cases_sha256": "3c038c4784508d12c45861717a54e22c9a45da68020b70a0034501bf580f9fc9",
+    "cases": 8184,
+    "mutation_detections": 4152,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 181
+    }
+  }
+}

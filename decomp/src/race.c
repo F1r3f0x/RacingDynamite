@@ -10233,234 +10233,106 @@ const volatile double g_raceEliminationAngleScale = 572.957795130822; /* VA0047A
 const volatile double g_raceEliminationChance = 2.0; /* VA0047AC18 */
 const volatile double g_raceEliminationExtraSpinRange = 50.0; /* VA0047AC20 */
 const volatile double g_raceEliminationExtraSpinBias = 25.0; /* VA0047AC28 */
-/* @original sub_00444890 (IGN_WIN.EXE @ 0x00444890, original source unknown)
- * @fidelity EXACT
- * Two unconditional particles, then one RNG-directed optional particle.
- * The final eight shared scratch bytes are deliberately not initialized.
+/* @original sub_00444890 (IGN_WIN.EXE @ 0x00444890, original source unknown) */
+/* Publish two elimination particles, then an optional third from the same RNG stream.
+ * Original coordinates and angles use signed64 truncation followed by the low32 bits.
+ * The primary and optional packets retain their different public store schedules.
  */
-/* Complete native schedule; see windows_race_native_effects.md. */
-__declspec(naked)
 void sub_00444890(int32_t racer_index)
 {
-    /* Borrowed native save/local/caller view; no C storage is allocated. */
-    typedef struct EliminationNativeFrame {
-        unsigned int saved_ebp, saved_edi, saved_esi, saved_ebx;
-        uint32_t opaque_local;
-        void *return_address;
-        int32_t racer_index;
-    } EliminationNativeFrame;
-    enum {
-        EP_WORD=sizeof(unsigned int),
-        EP_FRAME_BYTES=offsetof(EliminationNativeFrame,return_address),
-        EP_LOCAL_BYTES=EP_FRAME_BYTES-4*EP_WORD,
-        EP_INDEX=offsetof(EliminationNativeFrame,racer_index),
-        EP_S_TYPE=offsetof(SceneryParticle,type),
-        EP_S_POS_X=offsetof(SceneryParticle,pos_x),
-        EP_S_POS_Y=offsetof(SceneryParticle,pos_y),
-        EP_S_POS_Z=offsetof(SceneryParticle,pos_z),
-        EP_S_VEL_X=offsetof(SceneryParticle,vel_x),
-        EP_S_VEL_Y=offsetof(SceneryParticle,vel_y),
-        EP_S_VEL_Z=offsetof(SceneryParticle,vel_z),
-        EP_S_DRAG=offsetof(SceneryParticle,drag),
-        EP_S_GRAVITY=offsetof(SceneryParticle,gravity),
-        EP_S_FIELD_24=offsetof(SceneryParticle,field_24),
-        EP_S_FIELD_28=offsetof(SceneryParticle,field_28),
-        EP_S_FIELD_2C=offsetof(SceneryParticle,field_2c),
-        EP_S_ROT_X=offsetof(SceneryParticle,rot_x),
-        EP_S_ROT_Y=offsetof(SceneryParticle,rot_y),
-        EP_S_ROT_Z=offsetof(SceneryParticle,rot_z),
-        EP_S_FIELD_3C=offsetof(SceneryParticle,field_3c),
-        EP_S_FIELD_40=offsetof(SceneryParticle,field_40),
-        EP_S_FIELD_44=offsetof(SceneryParticle,field_44),
-        EP_S_FIELD_48=offsetof(SceneryParticle,field_48),
-        EP_S_FIELD_4C=offsetof(SceneryParticle,field_4c),
-        EP_S_LIFE=offsetof(SceneryParticle,life),
-        EP_S_FIELD_54=offsetof(SceneryParticle,field_54),
-        EP_S_FIELD_58=offsetof(SceneryParticle,field_58)
-    };
-    typedef char EliminationNativeFrameSize[(sizeof(EliminationNativeFrame)==28)?1:-1];
-    typedef char EliminationNativeFrameFrame[(EP_WORD==4 && EP_FRAME_BYTES==20 && EP_LOCAL_BYTES==4)?1:-1];
-    typedef char EliminationNativeFrameFields[(EP_INDEX==24)?1:-1];
-    typedef char EliminationNativeFrameParticle[(sizeof(SceneryParticle)==100 && EP_S_TYPE==0 && EP_S_POS_X==4 && EP_S_POS_Y==8 && EP_S_POS_Z==12 && EP_S_VEL_X==16 && EP_S_VEL_Y==20 && EP_S_VEL_Z==24 && EP_S_DRAG==28 && EP_S_GRAVITY==32 && EP_S_FIELD_24==36 && EP_S_FIELD_28==40 && EP_S_FIELD_2C==44 && EP_S_ROT_X==48 && EP_S_ROT_Y==52 && EP_S_ROT_Z==56 && EP_S_FIELD_3C==60 && EP_S_FIELD_40==64 && EP_S_FIELD_44==68 && EP_S_FIELD_48==72 && EP_S_FIELD_4C==76 && EP_S_LIFE==80 && EP_S_FIELD_54==84 && EP_S_FIELD_58==88)?1:-1];
-    __asm {
-        mov eax, dword ptr [esp + EP_INDEX - 5*EP_WORD]
-        sub esp, EP_LOCAL_BYTES
-        mov ecx, eax
-        shl ecx, 8
-        push ebx
-        push esi
-        add ecx, eax
-        push edi
-        xor ebx, ebx
-        push ebp
-        lea edx, [ecx + ecx*8]
-        mov edi, 2
-        lea eax, [eax + edx*2]
-        lea esi, [eax*4]
-elimination_primary_loop:
-        mov dword ptr [g_raceParticleScratch + EP_S_TYPE], 1
-        mov ebp, dword ptr [g_pGameRacerStates]
-        add ebp, esi
-        fld qword ptr [ebp]
-        fmul qword ptr [g_raceEliminationFixed]
-        call _ftol
-        mov dword ptr [g_raceParticleScratch + EP_S_POS_X], eax
-        fld qword ptr [ebp + 8]
-        fmul qword ptr [g_raceEliminationFixed]
-        call _ftol
-        mov dword ptr [g_raceParticleScratch + EP_S_POS_Y], eax
-        fld qword ptr [ebp + 0x10]
-        fmul qword ptr [g_raceEliminationFixed]
-        call _ftol
-        mov dword ptr [g_raceParticleScratch + EP_S_POS_Z], eax
-        call Random_GetUnitFloat
-        fmul qword ptr [g_raceEliminationFixed]
-        fld qword ptr [ebp + 0x18]
-        fmul qword ptr [g_raceEliminationVelocity]
-        fxch st(1)
-        fsub qword ptr [g_raceEliminationVelocity]
-        faddp st(1), st(0)
-        call _ftol
-        mov dword ptr [g_raceParticleScratch + EP_S_VEL_Y], 0x400
-        mov dword ptr [g_raceParticleScratch + EP_S_VEL_X], eax
-        call Random_GetUnitFloat
-        fmul qword ptr [g_raceEliminationFixed]
-        mov ecx, dword ptr [g_pGameRacerStates]
-        fsub qword ptr [g_raceEliminationVelocity]
-        fld qword ptr [ecx + esi + 0x28]
-        fmul qword ptr [g_raceEliminationVelocity]
-        faddp st(1), st(0)
-        call _ftol
-        mov dword ptr [g_raceParticleScratch + EP_S_VEL_Z], eax
-        mov dword ptr [g_raceParticleScratch + EP_S_GRAVITY], ebx
-        mov dword ptr [g_raceParticleScratch + EP_S_DRAG], 0x400
-        mov dword ptr [g_raceParticleScratch + EP_S_FIELD_24], 7
-        mov dword ptr [g_raceParticleScratch + EP_S_FIELD_2C], 0x200
-        mov dword ptr [g_raceParticleScratch + EP_S_ROT_X], 0x3e800
-        mov dword ptr [g_raceParticleScratch + EP_S_ROT_Y], 0xffffe800
-        mov dword ptr [g_raceParticleScratch + EP_S_ROT_Z], offset g_raceRandomParticleFrames
-        mov dword ptr [g_raceParticleScratch + EP_S_FIELD_28], ebx
-        call Random_GetUnitFloat
-        fmul qword ptr [g_raceEliminationFrameJitter]
-        mov eax, dword ptr [g_pGameRacerStates]
-        fild dword ptr [eax + esi + 0x5b8]
-        faddp st(1), st(0)
-        call _ftol
-        mov dword ptr [g_raceParticleScratch + EP_S_FIELD_3C], eax
-        mov dword ptr [g_raceParticleScratch + EP_S_FIELD_40], ebx
-        call Random_GetUnitFloat
-        fmul qword ptr [g_raceEliminationSpinRange]
-        fsub qword ptr [g_raceEliminationSpinBias]
-        call _ftol
-        mov ebp, dword ptr [g_pGameRacerStates]
-        mov dword ptr [g_raceParticleScratch + EP_S_FIELD_44], eax
-        add ebp, esi
-        fld qword ptr [ebp + 0x108]
-        fmul qword ptr [g_raceEliminationAngleScale]
-        call _ftol
-        mov dword ptr [g_raceParticleScratch + EP_S_FIELD_48], eax
-        fld qword ptr [ebp + 0xf8]
-        fmul qword ptr [g_raceEliminationAngleScale]
-        call _ftol
-        mov dword ptr [g_raceParticleScratch + EP_S_FIELD_4C], eax
-        fld qword ptr [ebp + 0x110]
-        fmul qword ptr [g_raceEliminationAngleScale]
-        call _ftol
-        push offset g_raceParticleScratch
-        mov dword ptr [g_raceParticleScratch + EP_S_LIFE], eax
-        mov dword ptr [g_raceParticleScratch + EP_S_FIELD_58], 0xe
-        mov dword ptr [g_raceParticleScratch + EP_S_FIELD_54], ebx
-        call sub_00434380
-        add esp, 4
-        dec edi
-        jne elimination_primary_loop
-        call Random_GetUnitFloat
-        fmul qword ptr [g_raceEliminationChance]
-        call _ftol
-        test eax, eax
-        jne elimination_done
-        mov dword ptr [g_raceParticleScratch + EP_S_TYPE], 1
-        mov edi, dword ptr [g_pGameRacerStates]
-        add edi, esi
-        fld qword ptr [edi]
-        fmul qword ptr [g_raceEliminationFixed]
-        call _ftol
-        mov dword ptr [g_raceParticleScratch + EP_S_POS_X], eax
-        fld qword ptr [edi + 8]
-        fmul qword ptr [g_raceEliminationFixed]
-        call _ftol
-        mov dword ptr [g_raceParticleScratch + EP_S_POS_Y], eax
-        fld qword ptr [edi + 0x10]
-        fmul qword ptr [g_raceEliminationFixed]
-        call _ftol
-        mov dword ptr [g_raceParticleScratch + EP_S_POS_Z], eax
-        call Random_GetUnitFloat
-        fmul qword ptr [g_raceEliminationFixed]
-        fld qword ptr [edi + 0x18]
-        fmul qword ptr [g_raceEliminationVelocity]
-        fxch st(1)
-        fsub qword ptr [g_raceEliminationVelocity]
-        mov edi, 0x400
-        faddp st(1), st(0)
-        call _ftol
-        mov dword ptr [g_raceParticleScratch + EP_S_VEL_X], eax
-        mov dword ptr [g_raceParticleScratch + EP_S_VEL_Y], edi
-        call Random_GetUnitFloat
-        fmul qword ptr [g_raceEliminationFixed]
-        mov eax, dword ptr [g_pGameRacerStates]
-        fsub qword ptr [g_raceEliminationVelocity]
-        fld qword ptr [eax + esi + 0x28]
-        fmul qword ptr [g_raceEliminationVelocity]
-        faddp st(1), st(0)
-        call _ftol
-        mov dword ptr [g_raceParticleScratch + EP_S_VEL_Z], eax
-        mov dword ptr [g_raceParticleScratch + EP_S_DRAG], edi
-        mov dword ptr [g_raceParticleScratch + EP_S_FIELD_24], 5
-        mov dword ptr [g_raceParticleScratch + EP_S_FIELD_2C], 0x133
-        mov dword ptr [g_raceParticleScratch + EP_S_ROT_X], 0x25800
-        mov dword ptr [g_raceParticleScratch + EP_S_ROT_Y], 0x1000
-        mov dword ptr [g_raceParticleScratch + EP_S_ROT_Z], offset g_raceEffectFrames498118
-        xor edi, edi
-        mov dword ptr [g_raceParticleScratch + EP_S_GRAVITY], edi
-        mov dword ptr [g_raceParticleScratch + EP_S_FIELD_28], edi
-        call Random_GetUnitFloat
-        fmul qword ptr [g_raceEliminationFrameJitter]
-        mov eax, dword ptr [g_pGameRacerStates]
-        fild dword ptr [eax + esi + 0x5b8]
-        faddp st(1), st(0)
-        call _ftol
-        mov dword ptr [g_raceParticleScratch + EP_S_FIELD_3C], eax
-        mov dword ptr [g_raceParticleScratch + EP_S_FIELD_40], edi
-        call Random_GetUnitFloat
-        fmul qword ptr [g_raceEliminationExtraSpinRange]
-        fsub qword ptr [g_raceEliminationExtraSpinBias]
-        call _ftol
-        add esi, dword ptr [g_pGameRacerStates]
-        mov dword ptr [g_raceParticleScratch + EP_S_FIELD_44], eax
-        fld qword ptr [esi + 0x108]
-        fmul qword ptr [g_raceEliminationAngleScale]
-        call _ftol
-        mov dword ptr [g_raceParticleScratch + EP_S_FIELD_48], eax
-        fld qword ptr [esi + 0xf8]
-        fmul qword ptr [g_raceEliminationAngleScale]
-        call _ftol
-        mov dword ptr [g_raceParticleScratch + EP_S_FIELD_4C], eax
-        fld qword ptr [esi + 0x110]
-        fmul qword ptr [g_raceEliminationAngleScale]
-        call _ftol
-        push offset g_raceParticleScratch
-        mov dword ptr [g_raceParticleScratch + EP_S_LIFE], eax
-        mov dword ptr [g_raceParticleScratch + EP_S_FIELD_58], 0x19
-        mov dword ptr [g_raceParticleScratch + EP_S_FIELD_54], edi
-        call sub_00434380
-        add esp, 4
-elimination_done:
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, EP_LOCAL_BYTES
-        ret
+    typedef char EliminationPacketLayout[(sizeof(SceneryParticle)==100 &&
+        offsetof(SceneryParticle,pos_x)==4 && offsetof(SceneryParticle,vel_y)==20 &&
+        offsetof(SceneryParticle,gravity)==32 && offsetof(SceneryParticle,field_3c)==60 &&
+        offsetof(SceneryParticle,field_44)==68 && offsetof(SceneryParticle,field_58)==88 &&
+        offsetof(SceneryParticle,field_5c)==92 && offsetof(SceneryParticle,field_60)==96)?1:-1];
+    volatile SceneryParticle *out = &g_raceParticleScratch;
+    volatile uint8_t *racer;
+    uint32_t offset = (uint32_t)racer_index * 18508u;
+    int emission;
+    int32_t converted, frame;
+    double coordinate, noise, velocity;
+
+    for (emission = 0; emission < 3; ++emission) {
+        if (emission == 2) {
+            noise = (double)Random_GetUnitFloat();
+            if ((int32_t)(__int64)(noise * g_raceEliminationChance) != 0)
+                break;
+        }
+        out->type = 1;
+        racer = g_pGameRacerStates + offset;
+        coordinate = *(const volatile double *)racer;
+        out->pos_x = (int32_t)(__int64)(coordinate * g_raceEliminationFixed);
+        coordinate = *(const volatile double *)(racer + 8);
+        out->pos_y = (int32_t)(__int64)(coordinate * g_raceEliminationFixed);
+        coordinate = *(const volatile double *)(racer + 16);
+        out->pos_z = (int32_t)(__int64)(coordinate * g_raceEliminationFixed);
+
+        noise = (double)Random_GetUnitFloat();
+        noise *= g_raceEliminationFixed;
+        coordinate = *(const volatile double *)(racer + 0x18);
+        velocity = coordinate * g_raceEliminationVelocity;
+        converted = (int32_t)(__int64)(velocity + (noise - g_raceEliminationVelocity));
+        if (emission < 2) {
+            out->vel_y = 1024;
+            out->vel_x = converted;
+        } else {
+            out->vel_x = converted;
+            out->vel_y = 1024;
+        }
+        noise = (double)Random_GetUnitFloat();
+        noise *= g_raceEliminationFixed;
+        racer = g_pGameRacerStates + offset;
+        noise -= g_raceEliminationVelocity;
+        coordinate = *(const volatile double *)(racer + 0x28);
+        velocity = coordinate * g_raceEliminationVelocity;
+        out->vel_z = (int32_t)(__int64)(velocity + noise);
+
+        if (emission < 2) {
+            out->gravity = 0;
+            out->drag = 1024;
+            out->field_24 = 7;
+            out->field_2c = 512;
+            out->rot_x = 0x3e800;
+            out->rot_y = -6144;
+            out->rot_z = (int32_t)(uintptr_t)g_raceRandomParticleFrames;
+            out->field_28 = 0;
+        } else {
+            out->drag = 1024;
+            out->field_24 = 5;
+            out->field_2c = 0x133;
+            out->rot_x = 0x25800;
+            out->rot_y = 0x1000;
+            out->rot_z = (int32_t)(uintptr_t)g_raceEffectFrames498118;
+            out->gravity = 0;
+            out->field_28 = 0;
+        }
+
+        noise = (double)Random_GetUnitFloat();
+        noise *= g_raceEliminationFrameJitter;
+        racer = g_pGameRacerStates + offset;
+        frame = *(const volatile int32_t *)(racer + 0x5b8);
+        out->field_3c = (int32_t)(__int64)((double)frame + noise);
+        out->field_40 = 0;
+        noise = (double)Random_GetUnitFloat();
+        if (emission < 2) {
+            noise *= g_raceEliminationSpinRange;
+            converted = (int32_t)(__int64)(noise - g_raceEliminationSpinBias);
+        } else {
+            noise *= g_raceEliminationExtraSpinRange;
+            converted = (int32_t)(__int64)(noise - g_raceEliminationExtraSpinBias);
+        }
+        racer = g_pGameRacerStates + offset;
+        out->field_44 = converted;
+        coordinate = *(const volatile double *)(racer + 0x108);
+        out->field_48 = (int32_t)(__int64)(coordinate * g_raceEliminationAngleScale);
+        coordinate = *(const volatile double *)(racer + 0xf8);
+        out->field_4c = (int32_t)(__int64)(coordinate * g_raceEliminationAngleScale);
+        coordinate = *(const volatile double *)(racer + 0x110);
+        out->life = (int32_t)(__int64)(coordinate * g_raceEliminationAngleScale);
+        out->field_58 = emission < 2 ? 14 : 25;
+        out->field_54 = 0;
+        /* The final eight scratch bytes retain their incoming contents. */
+        sub_00434380((const SceneryParticle *)out);
     }
 }
 

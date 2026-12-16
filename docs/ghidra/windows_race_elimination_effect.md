@@ -1,5 +1,13 @@
 # Elimination emitter44890
 
+This is a historical compiler/native-frame record. The emitter now has a
+[complete assembly-free C behavioral contract](../ports/race-elimination-emitter.md).
+The new review explicitly preserves the seed25/velocity2^54 low wordFFFFFE07,
+checks both particle-count paths and exercises real gateway and ordinary full-pool
+publisher controls. Earlier physical-frame and byte-match requirements below
+refer to retained prior implementations. Whole-game Elimination progression
+remains unobserved. Use `python tools/port_status.py` for live progress.
+
 Race owns the complete898-byte VA00444890..00444C11 extent. Identity-first
 read-only Ghidra instructions/decompilation/xrefs, nine consumed doubles and the
 caller window are retained in build/race-elimination-effect-ghidra.json and

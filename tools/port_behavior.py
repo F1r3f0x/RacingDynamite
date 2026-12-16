@@ -31,6 +31,10 @@ class Contract:
 
 # A review selects a known contract. Only the registry supplies executable paths.
 CONTRACTS = {
+    'race-elimination-v1': Contract(
+        0x44890, '_sub_00444890', 'tests/race_elimination/run.py',
+        ('tests/race_elimination/oracle.py', 'tests/race_elimination/original_controls.py', 'tests/race_elimination/native_controls.py', 'tests/race_elimination/native_calls.py', 'tests/race_elimination/caller.c', 'tests/font_scan/contract.py', 'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py', 'tools/matching_core.py', 'tools/vendor_runtime.py', 'tools/build_directplay_imports.py'),
+        Path('build/race-elimination'), 181),
     'race-quad-v1': Contract(
         0x31d00, '_sub_00431D00', 'tests/race_quad/run.py',
         ('tests/race_quad/oracle.py', 'tests/race_quad/original_controls.py', 'tests/race_quad/native_controls.py', 'tests/race_quad/native_calls.py', 'tests/race_quad/caller.c', 'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py', 'tools/matching_core.py', 'tools/vendor_runtime.py', 'tools/build_directplay_imports.py'),

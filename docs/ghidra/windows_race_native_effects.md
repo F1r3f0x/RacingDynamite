@@ -1,11 +1,12 @@
 # Native dynamic-source volume, snapshot quad and elimination emission
 
-This is a historical byte-matching/native-frame record. The dynamic-source
-volume updater and snapshot quad now have complete C behavioral contracts:
-[dynamic volume](../ports/race-dynamic-volume.md) and
-[snapshot quad](../ports/race-snapshot-quad.md). Original data and bugs remain;
-the physical stack/instruction and match-count requirements below describe
-the retained earlier implementation. The elimination emitter remains open.
+This is a historical byte-matching/native-frame record. All three producers now
+have complete C behavioral contracts: [dynamic volume](../ports/race-dynamic-volume.md),
+[snapshot quad](../ports/race-snapshot-quad.md) and
+[elimination emission](../ports/race-elimination-emitter.md). Original data and
+bugs remain; physical stack/instruction and match-count requirements below
+describe retained earlier implementations. Current contracts state their bounded
+native coverage and separate whole-game limits.
 Live progress comes from `python tools/port_status.py`.
 
 The complete producers remain in the existing race owner, with ordinary cdecl
