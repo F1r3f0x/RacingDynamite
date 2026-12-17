@@ -3506,153 +3506,69 @@ void Menu_ResetCarPreviewState(void *unused)
 
 extern char g_logStringFormat[];
 
-/*
- * @original Menu_SyncMultiplayerTransition (IGN_WIN.EXE @ 0x0040D200, menu.c)
- * @fidelity EXACT
- */
-/* Keep the original uninitialized host receive slot and repeated car remaps. */
-__declspec(naked)
+/* @original Menu_SyncMultiplayerTransition (IGN_WIN.EXE @ 0x0040D200)
+ * Mode can change during the host receive; the client check is independent. */
 void Menu_SyncMultiplayerTransition(uint32_t *state, volatile MenuPersistentSettings *settings)
 {
-    __asm {
-        mov eax, dword ptr [esp + 4]
-        sub esp, 8
-        push ebx
-        mov ecx, dword ptr [eax]
-        push esi
-        cmp ecx, 3
-        push edi
-        push ebp
-        jne short check_client
-        lea eax, [esp + 0x10]
-        push 1
-        lea ecx, [esp + 0x18]
-        push eax
-        mov dword ptr [esp + 0x18], 0x400
-        push offset g_menuNetworkPacketBuffer
-        xor esi, esi
-        push ecx
-        call Network_Receive
-        add esp, 0x10
-        mov eax, dword ptr [g_networkPlayerCount]
-        mov dword ptr [g_menuNetworkPacketBuffer], 8
-        mov dword ptr [esp + 0x10], 4
-        cmp eax, esi
-        jle short publish_host_ready
-    send_response:
-        mov eax, dword ptr [esp + 0x10]
-        push eax
-        push offset g_menuNetworkPacketBuffer
-        push esi
-        call Network_Send
-        add esp, 0xc
-        inc esi
-        cmp esi, dword ptr [g_networkPlayerCount]
-        jl short send_response
-    publish_host_ready:
-        mov eax, dword ptr [esp + 0x1c]
-        mov dword ptr [eax + 8], 2
-    check_client:
-        mov eax, dword ptr [esp + 0x1c]
-        cmp dword ptr [eax], 4
-        jne finished
-        call Network_PollPlayers
-        mov eax, dword ptr [g_menuUnknown63a3dc]
-        push 0
-        lea ecx, [esp + 0x14]
-        mov dword ptr [esp + 0x18], eax
-        lea eax, [esp + 0x18]
-        push ecx
-        mov dword ptr [esp + 0x18], 0x400
-        push offset g_menuNetworkPacketBuffer
-        push eax
-        call Network_Receive
-        add esp, 0x10
-        cmp eax, 1
-        jne finished
-        mov eax, dword ptr [g_menuNetworkPacketBuffer]
-        cmp eax, 6
-        jne check_ready
-        mov eax, dword ptr [g_menuNetworkPacketBuffer + 0x14]
-        mov edx, dword ptr [esp + 0x1c]
-        xor edi, edi
-        mov dword ptr [g_menuUnknown63a3d8], eax
-        mov ecx, dword ptr [g_menuNetworkPacketBuffer + 0x18]
-        mov dword ptr [edx + 0xc], ecx
-        cmp dword ptr [g_menuUnknown63a3d8], edi
-        jle reload_settings
-        mov ebp, offset g_menuNetworkPacketBuffer + 0x1c
-        mov ebx, offset g_menuNetworkPacketBuffer + 0x7c
-        mov esi, dword ptr [esp + 0x20]
-    copy_player:
-        push edi
-        call Menu_FilterCarIndex
-        add esp, 4
-        test eax, eax
-        je short copy_player_state
-        push edi
-        call Menu_FilterCarIndex
-        add esp, 4
-        mov ecx, dword ptr [ebp]
-        mov dword ptr [esi + eax*4 + 0x15f], ecx
-        nop
-        push edi
-        call Menu_FilterCarIndex
-        add esp, 4
-        mov ecx, dword ptr [ebp + 0x20]
-        mov dword ptr [esi + eax*4 + 0x1c], ecx
-        nop
-        push ebx
-        push offset g_logStringFormat
-        push edi
-        call Menu_FilterCarIndex
-        add esp, 4
-        lea eax, [eax + eax*2]
-        lea eax, [eax + eax*4]
-        add eax, esi
-        add eax, 0x6c
-        push eax
-        call sprintf
-        add esp, 0xc
-    copy_player_state:
-        push edi
-        add ebp, 4
-        add ebx, 0xf
-        call Menu_FilterCarIndex
-        add esp, 4
-        mov ecx, dword ptr [ebp + 0x3c]
-        inc edi
-        mov dword ptr [esi + eax*4 + 0x133], ecx
-        cmp edi, dword ptr [g_menuUnknown63a3d8]
-        jl short copy_player
-        jmp short publish_settings
-    reload_settings:
-        mov esi, dword ptr [esp + 0x20]
-    publish_settings:
-        mov eax, dword ptr [g_menuUnknown63a3d8]
-        mov dword ptr [esi + 0x153], eax
-        mov ecx, dword ptr [g_menuNetworkPacketBuffer + 0x10]
-        mov dword ptr [esi + 8], ecx
-        mov edx, dword ptr [g_menuNetworkPacketBuffer + 0x4]
-        mov dword ptr [esi + 0xf3], edx
-        mov eax, dword ptr [g_menuNetworkPacketBuffer + 0x8]
-        mov dword ptr [esi + 0xc], eax
-        mov ecx, dword ptr [g_menuNetworkPacketBuffer + 0xc]
-        mov dword ptr [esi + 0x14], ecx
-    check_ready:
-        mov eax, dword ptr [g_menuNetworkPacketBuffer]
-        cmp eax, 8
-        jne short finished
-        mov eax, dword ptr [esp + 0x1c]
-        mov dword ptr [eax + 8], 2
-    finished:
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, 8
-        ret
+    struct {
+        volatile int32_t count;
+        uint32_t size;
+        int32_t sender;
+    } message;
+    volatile uint32_t *network = state;
+    int32_t i, car;
+
+    if (network[0] == 3) {
+        /* receive_all ignores the incoming sender. */
+        message.size = sizeof(g_menuNetworkPacketBuffer);
+        Network_Receive(&message.sender, (void *)g_menuNetworkPacketBuffer,
+                        &message.size, 1);
+        message.count = g_networkPlayerCount;
+        g_menuNetworkPacketBuffer[0] = 8;
+        message.size = 4;
+        if (message.count > 0) {
+            i = 0;
+            do {
+                Network_Send(i, (void *)g_menuNetworkPacketBuffer, message.size);
+                ++i;
+            } while (i < g_networkPlayerCount);
+        }
+        network[2] = 2;
     }
+
+    if (network[0] != 4)
+        return;
+    Network_PollPlayers();
+    message.sender = g_menuUnknown63a3dc;
+    message.size = sizeof(g_menuNetworkPacketBuffer);
+    if (Network_Receive(&message.sender, (void *)g_menuNetworkPacketBuffer,
+                        &message.size, 0) != 1)
+        return;
+    if (g_menuNetworkPacketBuffer[0] == 6) {
+        g_menuUnknown63a3d8 = g_menuNetworkPacketBuffer[5];
+        network[3] = g_menuNetworkPacketBuffer[6];
+        for (i = 0; i < g_menuUnknown63a3d8; ++i) {
+            /* The selection is read anew on every mapping, even for option 0. */
+            if (Menu_FilterCarIndex(i) != 0) {
+                car = Menu_FilterCarIndex(i);
+                (&settings->unknown_4bf6df)[car] = g_menuNetworkPacketBuffer[7 + i];
+                car = Menu_FilterCarIndex(i);
+                settings->player_car_ids[car] = g_menuNetworkPacketBuffer[15 + i];
+                car = Menu_FilterCarIndex(i);
+                sprintf((char *)settings->player1_custom_name + 15 * car,
+                        g_logStringFormat, (const char *)&g_menuNetworkPacketBuffer[31] + 15 * i);
+            }
+            car = Menu_FilterCarIndex(i);
+            settings->unknown_4bf6b3[car] = g_menuNetworkPacketBuffer[23 + i];
+        }
+        settings->unknown_4bf6d3 = g_menuUnknown63a3d8;
+        settings->game_difficulty = g_menuNetworkPacketBuffer[4];
+        settings->unknown_4bf673 = g_menuNetworkPacketBuffer[1];
+        settings->unknown_4bf58c = g_menuNetworkPacketBuffer[2];
+        settings->unknown_4bf594 = g_menuNetworkPacketBuffer[3];
+    }
+    if (g_menuNetworkPacketBuffer[0] == 8)
+        network[2] = 2;
 }
 
 /*
@@ -17154,258 +17070,125 @@ typedef char LobbyPlayerNameOffset[offsetof(MenuLobbyPlayerPacket, name) == 12 ?
  * from the existing transition buffer at VA004C0B50; allocation extent pending. */
 extern volatile uint32_t g_menuLobbyPacket[256];
 
-/*
- * @original Menu_NetworkLobbyTick (IGN_WIN.EXE @ 0x0040CEC0, menu.c)
- * @fidelity ADAPTED
- * @deviation DEV-017
- */
-/* Keep the original host packet construction and short-circuit return paths. */
-__declspec(naked)
+/* One frame keeps the unwritten bytes of the wire messages in the same
+ * region of caller stack history. The player packet transmits only 27 bytes. */
+typedef struct MenuLobbyWork {
+    uint32_t size;
+    int32_t sender;
+    volatile int32_t *flags;
+    volatile int32_t changed;
+    MenuLobbyPlayerPacket player;
+    MenuLobbySettingsPacket host;
+} MenuLobbyWork;
+typedef char MenuLobbyWorkLayout[(sizeof(MenuLobbyWork) == 288 &&
+    offsetof(MenuLobbyWork, player) == 16 && offsetof(MenuLobbyWork, host) == 44) ? 1 : -1];
+
+/* @original Menu_NetworkLobbyTick (IGN_WIN.EXE @ 0x0040CEC0)
+ * Host updates only on tick six. Clients poll on every tick, then reply
+ * once per slot even if a probe was absent. */
 int32_t Menu_NetworkLobbyTick(volatile uint32_t *state,
     volatile MenuPersistentSettings *settings)
 {
-    __asm {
-        sub esp, 0x120
-        push ebx
-        push esi
-        mov esi, dword ptr [esp + 0x12c]
-        push edi
-        push ebp
-        mov eax, dword ptr [esi]
-        cmp eax, 3
-        jne check_client
-        mov eax, dword ptr [g_menuUnknown63a458]
-        xor edi, edi
-        inc eax
-        mov dword ptr [esp + 0x1c], edi
-        mov dword ptr [g_menuUnknown63a458], eax
-        cmp eax, 5
-        jle return_priority
-        mov dword ptr [esp + 0x10], 0x400
-        mov dword ptr [g_menuUnknown63a458], edi
-        call Network_PollPlayers
-        mov eax, dword ptr [g_networkPlayerCount]
-        cmp eax, edi
-        jle short check_pending
-        mov ecx, offset g_networkLocalState + 0x68
-    check_ready:
-        mov edx, dword ptr [ecx]
-        cmp edx, 1
-        jne short next_ready
-        inc edi
-    next_ready:
-        add ecx, 4
-        dec eax
-        jne short check_ready
-    check_pending:
-        mov eax, dword ptr [esi + 0xc]
-        cmp eax, edi
-        je short reset_pending
-        mov dword ptr [esp + 0x1c], 1
-    reset_pending:
-        xor eax, eax
-        mov dword ptr [esi + 0xc], edi
-        cmp dword ptr [g_networkPlayerCount], eax
-        jle short prepare_settings
-        mov ebx, 1
-        mov ebp, 8
-    send_probe:
-        lea edi, [eax + 1]
-        push ebp
-        push offset g_menuLobbyPacket
-        mov dword ptr [g_menuLobbyPacket], ebx
-        push eax
-        mov dword ptr [g_menuLobbyPacket + 0x4], edi
-        mov dword ptr [esp + 0x1c], ebp
-        call Network_Send
-        add esp, 0xc
-        mov eax, edi
-        cmp dword ptr [g_networkPlayerCount], edi
-        jg short send_probe
-    prepare_settings:
-        mov ecx, dword ptr [esp + 0x138]
-        mov dword ptr [esp + 0x3c], 6
-        mov eax, dword ptr [ecx + 0x153]
-        mov dword ptr [esp + 0x50], eax
-        mov dword ptr [g_menuUnknown63a3d8], eax
-        mov edx, dword ptr [esi + 0xc]
-        mov eax, dword ptr [ecx + 0xf3]
-        mov dword ptr [esp + 0x54], edx
-        mov dword ptr [esp + 0x40], eax
-        mov edx, dword ptr [ecx + 0xc]
-        mov eax, dword ptr [ecx + 0x14]
-        lea esi, [ecx + 0x6c]
-        lea edi, [esp + 0xb8]
-        add ecx, 0x15f
-        mov dword ptr [esp + 0x44], edx
-        mov ebp, ecx
-        lea ebx, [esp + 0x58]
-        mov edx, dword ptr [ecx - 0x157]
-        mov dword ptr [esp + 0x48], eax
-        mov dword ptr [esp + 0x4c], edx
-        mov dword ptr [esp + 0x18], ecx
-    copy_host_player:
-        mov eax, dword ptr [ebp]
-        mov ecx, dword ptr [ebp - 0x143]
-        mov edx, dword ptr [ebp - 0x2c]
-        mov dword ptr [ebx], eax
-        mov dword ptr [ebx + 0x20], ecx
-        push esi
-        mov dword ptr [ebx + 0x40], edx
-        push offset g_logStringFormat
-        push edi
-        add esi, 0xf
-        add edi, 0xf
-        call sprintf
-        lea eax, [esp + 0x84]
-        add esp, 0xc
-        add ebp, 4
-        add ebx, 4
-        cmp ebx, eax
-        jb short copy_host_player
-        xor esi, esi
-        mov eax, dword ptr [g_networkPlayerCount]
-        cmp eax, esi
-        jle short receive_host
-        mov edi, 1
-        mov ebx, 0xf4
-    check_remote_slot:
-        mov eax, dword ptr [g_networkLocalState + 0x68 + esi*4]
-        cmp eax, edi
-        jne short next_slot
-        lea eax, [esp + 0x3c]
-        push ebx
-        mov dword ptr [esp + 0x14], ebx
-        push eax
-        push esi
-        call Network_Send
-        add esp, 0xc
-    next_slot:
-        inc esi
-        mov eax, dword ptr [g_networkPlayerCount]
-        cmp esi, eax
-        jl short check_remote_slot
-    receive_host:
-        lea eax, [esp + 0x10]
-        push 1
-        lea ecx, [esp + 0x18]
-        push eax
-        mov dword ptr [esp + 0x18], 0x400
-        push offset g_menuLobbyPacket
-        push ecx
-        call Network_Receive
-        mov ecx, dword ptr [esp + 0x28]
-        add esp, 0x10
-        cmp eax, 1
-        nop
-        mov dword ptr [ecx], 2
-        jne short return_priority
-        mov eax, dword ptr [g_menuLobbyPacket]
-        cmp eax, 7
-        jne short return_priority
-        mov eax, dword ptr [esp + 0x14]
-        mov ecx, dword ptr [esp + 0x138]
-        lea ecx, [ecx + eax*4]
-        mov eax, dword ptr [g_menuLobbyPacket + 0x4]
-        mov ebx, dword ptr [esp + 0x138]
-        mov dword ptr [ecx + 0x20], eax
-        mov edx, dword ptr [g_menuLobbyPacket + 0x8]
-        mov dword ptr [ecx + 0x163], edx
-        mov ecx, dword ptr [esp + 0x14]
-        push offset g_menuLobbyPacket + 0xc
-        push offset g_logStringFormat
-        lea eax, [ecx + ecx*2]
-        lea eax, [eax + eax*4]
-        add eax, ebx
-        add eax, 0x7b
-        push eax
-        call sprintf
-        add esp, 0xc
-    return_priority:
-        mov eax, dword ptr [esp + 0x1c]
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, 0x120
-        ret
-    check_client:
-        cmp eax, 4
-        jne finished
-        mov eax, dword ptr [g_menuUnknown63a458]
-        xor ebx, ebx
-        inc eax
-        mov dword ptr [g_menuUnknown63a458], eax
-        call Network_PollPlayers
-        mov eax, dword ptr [g_menuUnknown63a458]
-        mov dword ptr [g_menuSelectedCarPreviewIndex], ebx
-        cmp eax, 5
-        jle return_idle
-        mov eax, dword ptr [g_networkPlayerCount]
-        mov dword ptr [g_menuUnknown63a458], ebx
-        cmp eax, ebx
-        jle return_idle
-        mov edi, dword ptr [esp + 0x138]
-        mov ebp, 1
-        add edi, 0x6c
-    receive_client:
-        lea eax, [esp + 0x10]
-        push ebp
-        lea ecx, [esp + 0x18]
-        push eax
-        mov dword ptr [esp + 0x1c], ebx
-        push offset g_menuLobbyPacket
-        mov dword ptr [esp + 0x1c], 0x400
-        push ecx
-        call Network_Receive
-        add esp, 0x10
-        cmp eax, ebp
-        jne short copy_client_name
-        mov eax, dword ptr [g_menuLobbyPacket]
-        cmp eax, ebp
-        jne short copy_client_name
-        mov eax, dword ptr [g_menuUnknown63a3dc]
-        cmp eax, -1
-        jne short copy_client_name
-        mov eax, dword ptr [esp + 0x14]
-        mov ecx, dword ptr [g_menuLobbyPacket + 0x4]
-        mov dword ptr [g_menuUnknown63a3dc], eax
-        mov dword ptr [g_menuSelectedCarPreviewIndex], ecx
-        mov dword ptr [esi + 8], ebp
-    copy_client_name:
-        mov ecx, dword ptr [esp + 0x138]
-        push edi
-        lea edx, [esp + 0x30]
-        push offset g_logStringFormat
-        mov eax, dword ptr [ecx + 0x1c]
-        push edx
-        inc ebx
-        mov dword ptr [esp + 0x30], eax
-        mov dword ptr [esp + 0x2c], 7
-        mov dword ptr [esp + 0x34], 2
-        call sprintf
-        lea ecx, [esp + 0x2c]
-        mov edx, dword ptr [g_menuUnknown63a3dc]
-        mov dword ptr [esp + 0x1c], 0x1b
-        add esp, 0xc
-        push 0x1b
-        push ecx
-        push edx
-        call Network_Send
-        add esp, 0xc
-        mov eax, dword ptr [g_networkPlayerCount]
-        cmp ebx, eax
-        jl receive_client
-    return_idle:
-        xor eax, eax
-    finished:
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, 0x120
-        ret
+    MenuLobbyWork work;
+    int32_t mode, tick, slots, ready, i, result;
+
+    mode = state[0];
+    if (mode == 3) {
+        tick = (int32_t)((uint32_t)g_menuUnknown63a458 + 1);
+        work.changed = 0;
+        g_menuUnknown63a458 = tick;
+        if (tick <= 5)
+            return work.changed;
+
+        work.size = sizeof(g_menuLobbyPacket);
+        g_menuUnknown63a458 = 0;
+        Network_PollPlayers();
+        slots = g_networkPlayerCount;
+        ready = 0;
+        for (i = 0; i < slots; ++i) {
+            if (g_networkPlayerActive[i] == 1)
+                ++ready;
+        }
+        if (state[3] != (uint32_t)ready)
+            work.changed = 1;
+        state[3] = ready;
+
+        for (i = 0; i < g_networkPlayerCount; ++i) {
+            g_menuLobbyPacket[0] = 1;
+            g_menuLobbyPacket[1] = i + 1;
+            work.size = 8;
+            Network_Send(i, (void *)g_menuLobbyPacket, 8);
+        }
+
+        work.host.type = 6;
+        work.host.players = settings->unknown_4bf6d3;
+        g_menuUnknown63a3d8 = work.host.players;
+        work.host.active_count = state[3];
+        work.host.track = settings->unknown_4bf673;
+        work.host.field_0c = settings->unknown_4bf58c;
+        work.host.field_14 = settings->unknown_4bf594;
+        work.host.difficulty = settings->game_difficulty;
+        work.flags = &settings->unknown_4bf6df;
+        for (i = 0; i < 8; ++i) {
+            work.host.player_flags[i] = work.flags[i];
+            work.host.cars[i] = settings->player_car_ids[i];
+            work.host.options[i] = settings->unknown_4bf6b3[i];
+            sprintf(work.host.names[i], g_logStringFormat,
+                    (const char *)settings->player1_custom_name + 15 * i);
+        }
+        for (i = 0; i < g_networkPlayerCount; ++i) {
+            if (g_networkPlayerActive[i] == 1) {
+                work.size = sizeof(work.host);
+                Network_Send(i, &work.host, sizeof(work.host));
+            }
+        }
+
+        work.size = sizeof(g_menuLobbyPacket);
+        result = Network_Receive(&work.sender, (void *)g_menuLobbyPacket, &work.size, 1);
+        work.flags[0] = 2;
+        if (result == 1 && g_menuLobbyPacket[0] == 7) {
+            settings->player_car_ids[work.sender + 1] = g_menuLobbyPacket[1];
+            work.flags[work.sender + 1] = g_menuLobbyPacket[2];
+            sprintf((char *)settings->driver_names[0] + 15 * work.sender,
+                    g_logStringFormat, (char *)&g_menuLobbyPacket[3]);
+        }
+        return work.changed;
     }
+
+    if (mode != 4)
+        return mode;
+
+    g_menuUnknown63a458 = (int32_t)((uint32_t)g_menuUnknown63a458 + 1);
+    Network_PollPlayers();
+    /* Keep the pre-reset snapshots: these loads can fault before the stores. */
+    work.changed = g_menuUnknown63a458;
+    g_menuSelectedCarPreviewIndex = 0;
+    if (work.changed <= 5)
+        return 0;
+    work.changed = g_networkPlayerCount;
+    g_menuUnknown63a458 = 0;
+    if (work.changed > 0) {
+        i = 0;
+        do {
+            work.sender = i;
+            work.size = sizeof(g_menuLobbyPacket);
+            if (Network_Receive(&work.sender, (void *)g_menuLobbyPacket, &work.size, 1) == 1 &&
+                g_menuLobbyPacket[0] == 1 && g_menuUnknown63a3dc == -1) {
+                work.changed = g_menuLobbyPacket[1];
+                g_menuUnknown63a3dc = work.sender;
+                g_menuSelectedCarPreviewIndex = work.changed;
+                state[2] = 1;
+            }
+            work.player.car = settings->player_car_ids[0];
+            work.player.type = 7;
+            work.player.flag = 2;
+            sprintf(work.player.name, g_logStringFormat, (const char *)settings->player1_custom_name);
+            work.size = 27;
+            Network_Send(g_menuUnknown63a3dc, &work.player, 27);
+            ++i;
+        } while (i < g_networkPlayerCount);
+    }
+    return 0;
 }
 
 /* Original 401140 allocation and traversal layout. */

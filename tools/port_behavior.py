@@ -45,7 +45,25 @@ _LISA_SCENE_FIXTURES = (
 )
 
 # A review selects a known contract. Only the registry supplies executable paths.
+_NETWORK_MENU_FIXTURES = (
+    'tests/network_menu/run_common.py', 'tests/network_menu/oracle.py',
+    'tests/network_menu/caller.c', 'tests/table_init/contract.py',
+    'tests/memory_digest.py', 'tools/port_leaf_contract.py',
+    'tools/lisa_port_contract.py', 'tools/matching_core.py',
+    'tools/vendor_runtime.py', 'tools/windows_tracking.py',
+)
+
+
 CONTRACTS = {
+    'network-poll-v1': Contract(
+        0x59e80, '_Network_PollPlayers', 'tests/network_menu/run_poll.py',
+        _NETWORK_MENU_FIXTURES, Path('build/network-poll'), 181),
+    'menu-sync-v1': Contract(
+        0xd200, '_Menu_SyncMultiplayerTransition', 'tests/network_menu/run_sync.py',
+        _NETWORK_MENU_FIXTURES, Path('build/menu-sync'), 181),
+    'menu-lobby-v1': Contract(
+        0xcec0, '_Menu_NetworkLobbyTick', 'tests/network_menu/run_lobby.py',
+        _NETWORK_MENU_FIXTURES, Path('build/menu-lobby'), 181),
     'lisa-render-scene-v1': Contract(
         0x466d0, '_Lisa_RenderScene', 'tests/lisa_scene/run_scene.py',
         _LISA_SCENE_FIXTURES, Path('build/lisa-render-scene'), 181),

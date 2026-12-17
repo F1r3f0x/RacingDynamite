@@ -187,7 +187,6 @@ typedef char MenuNetworkOffset[(offsetof(MenuCarNetworkFields, network_state) ==
 
 void sub_00459E10(void);
 int32_t sub_00459D40(void);
-void sub_00459E80(void);
 void Menu_ResetCarPreviewState(void *arg);
 #define sub_0040CE90 Menu_ResetCarPreviewState
 

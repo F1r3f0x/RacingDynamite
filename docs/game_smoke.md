@@ -843,3 +843,26 @@ deadline after menu return. This is an early quit, without a finish, results,
 normal-exit observation, visual or audio verdict. It checks one single-player
 route after the pause and network changes. It does not exercise a live
 multiplayer session or establish which network functions ran.
+
+### Scene and sampler qualification, tree `60bd29feb722806af663407346094e8373909aee`
+
+Private v10 Championship captures and telemetry:
+[retail](../build/race-drive-v10-records/2b2401a54ace443188ad3e71d10081b9/inputs.json)
+and [qualified](../build/race-drive-v10-records/e567fa4ef97445d3aa9a185705ab46a1/inputs.json).
+Both used the same disc and keyboard pilot policy in isolated Wine sessions.
+In each directory see `states.txt`, `driver-events.jsonl`, `finish-state.json`,
+`best-times-route.json`, `audio.json`, `race-audio.s16le` and the PNGs.
+
+The observer marked menu/load/race/return at 638/10553/10787/262619 ms
+and 794/8818/8972/269753 ms respectively; both exited normally (0).
+In each, PL1 finished three laps, sixth of six (3:50.02 and 3:58.93).
+The 18 and 17 inspected captures include language and car selection, racing
+with HUD, finish, Track Results, Track Score, the unsuccessful championship
+prompt, Quit, stable main menu, Best Times for Moosejaw Falls and menu return.
+The grid shots are near-black transitions. The two game stream samples
+contained 17,199 and 16,758 stereo frames at 22,050 Hz; signed 16-bit
+absolute peaks 15,378 and 15,117, RMS 3,265.14 and 3,066.53. This checks
+signal, not listening quality. The pilot reacts to telemetry; inputs, times
+and rival order differ. These observations do not prove identical rendering,
+audio, gameplay or timing, progression after a top-three finish, multiplayer
+behavior or execution of either specific port during the race.

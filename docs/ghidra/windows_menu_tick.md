@@ -27,13 +27,13 @@ The authentic Windows release handles top-level interactive menu navigation, UI 
 - **RVA**: `0x0000D200` (VA: `0x0040D200`)
 - **Size**: 456 bytes
 - **SHA-256**: `85f0af1eb82c6adb20c268e8ed373805b1edfb95162cec38f66ac98a1a041e9c`
-- **ABI**: `__cdecl`, `int32_t Menu_SyncMultiplayerTransition(void)`
-- **Behavior**:
-  - Checks `g_MultiplayerMode` and returns 1 immediately if not in network mode (`g_MultiplayerMode != 2`).
-  - Implements a waiting loop that processes incoming network packets via `Network_Receive`.
-  - Re-broadcasts transition packets to peers if acknowledgement has not been received.
-  - Times out after 30 seconds of inactivity, returning 0 on failure or disconnect.
-  - Successfully returns 1 once remote peer confirms synchronization.
+- **ABI**: `__cdecl`, `void Menu_SyncMultiplayerTransition(uint32_t *state, volatile MenuPersistentSettings *settings)`.
+- **Behavior**: One update, not a blocking wait or timeout. Mode 3 receives
+  once, sends marker 8 to each slot, then stores 2 in state word 2. The
+  independent mode 4 test permits polling and a filtered receive on the
+  same call. Marker 6 updates the remapped settings; marker 8 marks ready.
+  See the [poll and lobby review](../ports/network-menu.md) for evidence
+  and coverage limits.
 
 ---
 

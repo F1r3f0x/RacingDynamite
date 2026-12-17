@@ -1,0 +1,46 @@
+{
+  "rva": 368256,
+  "symbol": "Network_PollPlayers",
+  "owner": "decomp/src/network.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "network-poll-v1",
+  "scope": "Enumeration resets and callbacks, selective records, published capabilities, inactive pruning, duplicate search, exact capacity check, aliasing at the 24th append, live peer count/session reload, ordered writes, failures and ABI. Mutate appended active flag 1 to 2. Native Menu_Tick via Menu_SyncMultiplayerTransition through polling, enumeration and receive.",
+  "assumptions": [
+    "Pinned x86 VC4.2 /TC, little-endian words, clear DF and ordinary user-mode cdecl/stdcall ABI. Tests retain original 23-slot backing and 100-byte records.",
+    "Retail differential scripts bound session callbacks or network helpers and %s; real selection mapper. Native tests script only session methods and return at the end of the actual call span."
+  ],
+  "exclusions": [
+    "No live provider, network timing, full-menu execution, arbitrary aliasing, unsafe input guarantees, or recovery after modeled faults.",
+    "Specific seeded private stack contents do not generalize to all histories. No claim of all DEV-017 bytes in actual multiplayer sessions."
+  ],
+  "fixtures": {
+    "tests/network_menu/run_poll.py": "e2dab38d4c515b44c284b9297d0665036f09d4a0b7c9b594c399d97887cacec0",
+    "tests/network_menu/run_common.py": "db66e443ea2091e1d04fc8f6600703f920f39c7c47a17f8ab4d33e06300528d7",
+    "tests/network_menu/oracle.py": "a9ee3406f762f00d530a526991189135fc6c61b45d521e91d20f6e13858431b0",
+    "tests/network_menu/caller.c": "c631604dbf352094ab7a96db3cc0a2628ab2c9153eef05aac57eb548e2e78034",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tests/memory_digest.py": "158eca48eb8feaa4dbb1d05f56eccdcce3d25e61347682f4d997a22282f9a2b2",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82",
+    "tools/matching_core.py": "56bd7503aa01043143cef4193d8fdb48a2b4a35598776716fec28171c6c1d42c",
+    "tools/vendor_runtime.py": "746ce6e23d58a049150d14a811f75c2ea5fd51916817ee276c593271e7aca17b",
+    "tools/windows_tracking.py": "9c9c4fcf86246173048f5aab5f50ab1eba1218f6567c207fe91b8a574a701a38"
+  },
+  "review": {
+    "commit": "c29367532c22832f1f55910c26359deab9f6fe0c",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/network-menu/c29367532c22832f1f55910c26359deab9f6fe0c",
+    "result": "build/network-poll/3256cc8e1dd44a3e809b815b7e9947f4/result.json",
+    "result_sha256": "0a2f810ed31fbec5aa7e7bb8b50ef068b711b76fc8da01bdbc528cabfdfe5fe5",
+    "owner_sha256": "72cea647fcdc13601a380b2379107036241b4400bf117786f7882a8bf0cae538",
+    "link_report_sha256": "0df8bcdcd59d685962066ac307e39901f394eb8f58cf24242c815413c0053526",
+    "cases_sha256": "75133e932225d86f710a6eb4fd1dd1f453a186c35e735590a8e274cb356053da",
+    "cases": 51,
+    "mutation_detections": 23,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 181
+    }
+  }
+}

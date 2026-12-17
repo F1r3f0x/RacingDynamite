@@ -145,267 +145,123 @@ int32_t Network_CloseSession(void)
     return 1;
 }
 
-/* @original Network_PollPlayers (IGN_WIN.EXE @ 0x00459E80, original source unknown)
- * @fidelity EXACT
- */
-/* Preserve native alias/load/fault order; full-unit C/processor trials are in
- * windows_network_poll_matching.md. */
-__declspec(naked)
+/* @original Network_PollPlayers (IGN_WIN.EXE @ 0x00459E80)
+ * Keep the old slots, even inactive ones. The single capacity test precedes
+ * the whole merge; it is deliberately not a bound on later appends. */
 int32_t Network_PollPlayers(void)
 {
-    enum {
-        POLL_LOCAL_BYTES = sizeof(NativeNetworkPollLocals),
-        POLL_SAVE_BYTES = 4 * sizeof(uint32_t),
-        POLL_PENDING = POLL_SAVE_BYTES + offsetof(NativeNetworkPollLocals, remaining),
-        POLL_CAPS = POLL_SAVE_BYTES + offsetof(NativeNetworkPollLocals, caps),
-        POLL_CONTEXT = POLL_SAVE_BYTES + offsetof(NativeNetworkPollLocals, context),
-        POLL_CAPS_WORDS = sizeof(NetworkCaps) / sizeof(uint32_t),
-        POLL_CAPS_FLAGS = POLL_CAPS + offsetof(NetworkCaps, flags),
-        POLL_CAPS_BUFFER = POLL_CAPS + offsetof(NetworkCaps, max_buffer_size),
-        POLL_CAPS_BAUD = POLL_CAPS + offsetof(NetworkCaps, hundred_baud),
-        POLL_CAPS_LATENCY = POLL_CAPS + offsetof(NetworkCaps, latency),
-        POLL_CAPS_TIMEOUT = POLL_CAPS + offsetof(NetworkCaps, timeout),
-        POLL_SLOT_COUNT = sizeof(g_networkPlayerIds) / sizeof(g_networkPlayerIds[0]),
-        POLL_RECORD_SIZE = sizeof(NetworkPlayerRecord),
-        POLL_RECORD_WORDS = sizeof(NetworkPlayerRecord) / sizeof(uint32_t),
-        POLL_RECORD_BYTES = sizeof(g_networkEnumRecords),
-        POLL_RECORD_CAPS = offsetof(NetworkPlayerRecord, caps_flags),
-        POLL_RECORD_BUFFER_TAIL = sizeof(NetworkPlayerRecord) - offsetof(NetworkPlayerRecord, max_buffer_size),
-        POLL_RECORD_CAPS_TAIL = sizeof(NetworkPlayerRecord) - offsetof(NetworkPlayerRecord, caps_flags),
-        POLL_RECORD_BAUD_TAIL = sizeof(NetworkPlayerRecord) - offsetof(NetworkPlayerRecord, hundred_baud),
-        POLL_RECORD_LATENCY_TAIL = sizeof(NetworkPlayerRecord) - offsetof(NetworkPlayerRecord, latency),
-        POLL_RECORD_TIMEOUT_TAIL = sizeof(NetworkPlayerRecord) - offsetof(NetworkPlayerRecord, timeout),
-        POLL_CAPS_LAST_DELTA = sizeof(NetworkPlayerRecord) - (offsetof(NetworkPlayerRecord, timeout) - offsetof(NetworkPlayerRecord, caps_flags)),
-        POLL_LOCAL_CAPS = offsetof(NetworkLocalState, local_caps),
-        POLL_LOCAL_ACTIVE = offsetof(NetworkLocalState, player_active),
-        POLL_ENUM_METHOD = offsetof(NetworkSessionVtable, enum_players),
-        POLL_CAPS_METHOD = offsetof(NetworkSessionVtable, get_caps),
-        POLL_PLAYER_CAPS_METHOD = offsetof(NetworkSessionVtable, get_player_caps)
-    };
-    __asm {
-        sub esp, POLL_LOCAL_BYTES
-        mov edx, offset g_networkEnumRecords
-        push ebx
-        push esi
-        push edi
-        xor ebx, ebx
-        push ebp
-        mov edi, offset g_networkEnumActive
-        xor eax, eax
-        mov ecx, POLL_SLOT_COUNT
-        mov g_networkEnumCount, ebx
-        rep stosd
-        mov edi, offset g_networkEnumPlayerIds
-        mov ecx, POLL_SLOT_COUNT
-        rep stosd
-poll_clear_records:
-        mov [edx], bl
-        add edx, POLL_RECORD_SIZE
-        cmp edx, offset g_networkEnumRecords+POLL_RECORD_BYTES
-        mov [edx-POLL_RECORD_CAPS_TAIL], ebx
-        mov [edx-POLL_RECORD_BUFFER_TAIL], ebx
-        mov [edx-POLL_RECORD_BAUD_TAIL], ebx
-        mov [edx-POLL_RECORD_LATENCY_TAIL], ebx
-        mov [edx-POLL_RECORD_TIMEOUT_TAIL], ebx
-        jb poll_clear_records
-        lea eax, [esp+POLL_CONTEXT]
-        push 10h
-        push eax
-        mov ecx, g_networkSession
-        mov g_networkPlayerLimitReached, 0
-        push offset Network_EnumPlayersCallback
-        mov eax, [ecx]
-        push 0
-        push ecx
-        call dword ptr [eax+POLL_ENUM_METHOD]
-        test eax, eax
-        je poll_get_caps
-        mov eax, 0bb8h
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, POLL_LOCAL_BYTES
-        ret
-poll_get_caps:
-        lea edi, [esp+POLL_CAPS]
-        xor eax, eax
-        mov ecx, POLL_CAPS_WORDS
-        push eax
-        rep stosd
-        lea eax, [esp+POLL_CAPS+4]
-        mov ecx, g_networkSession
-        mov dword ptr [esp+POLL_CAPS+4], TYPE NetworkCaps
-        push eax
-        push ecx
-        mov eax, [ecx]
-        call dword ptr [eax+POLL_CAPS_METHOD]
-        test eax, eax
-        je poll_publish_caps
-        mov eax, 0bc2h
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, POLL_LOCAL_BYTES
-        ret
-poll_publish_caps:
-        test byte ptr [esp+POLL_CAPS_FLAGS], 2
-        mov dword ptr g_networkLocalState[POLL_LOCAL_CAPS], 1
-        jne poll_local_caps_ready
-        mov dword ptr g_networkLocalState[POLL_LOCAL_CAPS], 0
-poll_local_caps_ready:
-        mov eax, [esp+POLL_CAPS_BUFFER]
-        mov ecx, [esp+POLL_CAPS_BAUD]
-        mov edx, [esp+POLL_CAPS_LATENCY]
-        xor ebx, ebx
-        mov dword ptr g_networkLocalState[POLL_LOCAL_CAPS+4], eax
-        mov dword ptr g_networkLocalState[POLL_LOCAL_CAPS+8], ecx
-        mov eax, [esp+POLL_CAPS_TIMEOUT]
-        mov dword ptr g_networkLocalState[POLL_LOCAL_CAPS+12], edx
-        mov dword ptr g_networkLocalState[POLL_LOCAL_CAPS+16], eax
-        cmp g_networkPlayerCount, ebx
-        jle poll_full_check
-        xor edx, edx
-        mov eax, g_networkPlayerCount
-poll_prune:
-        cmp dword ptr g_networkLocalState[edx+POLL_LOCAL_ACTIVE], 1
-        jne poll_prune_next
-        xor ecx, ecx
-        cmp g_networkEnumCount, ebx
-        jle poll_prune_decide
-        mov edi, offset g_networkEnumPlayerIds
-        mov esi, dword ptr g_networkPlayerIds[edx]
-poll_prune_search:
-        cmp [edi], esi
-        je poll_prune_decide
-        add edi, 4
-        inc ecx
-        cmp ecx, g_networkEnumCount
-        jl poll_prune_search
-poll_prune_decide:
-        cmp ecx, g_networkEnumCount
-        jne poll_prune_next
-        mov dword ptr g_networkLocalState[edx+POLL_LOCAL_ACTIVE], ebx
-poll_prune_next:
-        add edx, 4
-        dec eax
-        jne poll_prune
-poll_full_check:
-        cmp g_networkPlayerCount, POLL_SLOT_COUNT
-        jne poll_merge_check
-        mov eax, 0cb2h
-        pop ebp
-        mov g_networkPlayerLimitReached, 1
-        pop edi
-        pop esi
-        pop ebx
-        add esp, POLL_LOCAL_BYTES
-        ret
-poll_merge_check:
-        cmp g_networkEnumCount, 0
-        jle poll_player_caps_check
-        mov edx, offset g_networkEnumRecords
-        mov eax, g_networkPlayerCount
-        shl eax, 2
-        mov ebp, g_networkPlayerCount
-        shl ebp, 2
-        lea ecx, [eax+eax*4]
-        xor eax, eax
-        lea ebx, g_networkPlayerRecords[ecx+ecx*4]
-        mov ecx, g_networkEnumCount
-        mov [esp+POLL_PENDING], ecx
-poll_merge:
-        cmp dword ptr g_networkEnumActive[eax], 1
-        jne poll_merge_next
-        xor edi, edi
-        test ebp, ebp
-        jle poll_merge_decide
-        mov esi, offset g_networkPlayerIds
-        mov ecx, dword ptr g_networkEnumPlayerIds[eax]
-poll_merge_search:
-        cmp [esi], ecx
-        je poll_merge_decide
-        add esi, 4
-        inc edi
-        cmp g_networkPlayerCount, edi
-        jg poll_merge_search
-poll_merge_decide:
-        cmp g_networkPlayerCount, edi
-        jne poll_merge_next
-        mov ecx, dword ptr g_networkEnumPlayerIds[eax]
-        mov edi, ebx
-        mov esi, edx
-        add ebx, POLL_RECORD_SIZE
-        mov dword ptr g_networkPlayerIds[ebp], ecx
-        add ebp, 4
-        mov ecx, POLL_RECORD_WORDS
-        mov dword ptr g_networkLocalState[ebp+POLL_LOCAL_ACTIVE-4], 1
-        rep movsd
-        inc g_networkPlayerCount
-poll_merge_next:
-        add edx, POLL_RECORD_SIZE
-        add eax, 4
-        dec dword ptr [esp+POLL_PENDING]
-        jne poll_merge
-poll_player_caps_check:
-        xor ebx, ebx
-        cmp g_networkPlayerCount, ebx
-        jle poll_success
-        mov ebp, offset g_networkPlayerRecords+POLL_RECORD_CAPS
-        mov esi, offset g_networkPlayerIds
-poll_player_caps:
-        lea edi, [esp+POLL_CAPS]
-        xor eax, eax
-        mov ecx, POLL_CAPS_WORDS
-        push eax
-        rep stosd
-        lea eax, [esp+POLL_CAPS+4]
-        mov edx, g_networkSession
-        push eax
-        mov ecx, [esi]
-        mov dword ptr [esp+POLL_CAPS+8], TYPE NetworkCaps
-        push ecx
-        mov eax, [edx]
-        push edx
-        call dword ptr [eax+POLL_PLAYER_CAPS_METHOD]
-        test eax, eax
-        jne poll_player_caps_error
-        test byte ptr [esp+POLL_CAPS_FLAGS], 2
-        mov dword ptr [ebp], 1
-        jne poll_record_caps_ready
-        mov dword ptr [ebp], 0
-poll_record_caps_ready:
-        mov eax, [esp+POLL_CAPS_BUFFER]
-        mov ecx, [esp+POLL_CAPS_BAUD]
-        mov [ebp+4], eax
-        mov edx, [esp+POLL_CAPS_LATENCY]
-        mov [ebp+8], ecx
-        mov eax, [esp+POLL_CAPS_TIMEOUT]
-        mov [ebp+12], edx
-        add ebp, POLL_RECORD_SIZE
-        add esi, 4
-        inc ebx
-        mov [ebp-POLL_CAPS_LAST_DELTA], eax
-        cmp g_networkPlayerCount, ebx
-        jg poll_player_caps
-poll_success:
-        mov eax, 1
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, POLL_LOCAL_BYTES
-        ret
-poll_player_caps_error:
-        mov eax, 0bcch
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, POLL_LOCAL_BYTES
-        ret
+    NativeNetworkPollLocals work;
+    NetworkSession *session;
+    volatile NetworkPlayerRecord *record;
+    volatile uint32_t *next_id;
+    volatile int32_t *next_active;
+    NetworkPlayerRecord *next_record;
+    int32_t i, j, remaining;
+    uint32_t id;
+
+    g_networkEnumCount = 0;
+    memset((void *)g_networkEnumActive, 0, sizeof(g_networkEnumActive));
+    memset((void *)g_networkEnumPlayerIds, 0, sizeof(g_networkEnumPlayerIds));
+    for (i = 0; i < 23; ++i) {
+        record = &g_networkEnumRecords[i];
+        record->name[0] = 0;
+        record->caps_flags = 0;
+        record->max_buffer_size = 0;
+        record->hundred_baud = 0;
+        record->latency = 0;
+        record->timeout = 0;
     }
+
+    session = *(NetworkSession * volatile *)&g_networkSession;
+    g_networkPlayerLimitReached = 0;
+    /* The callback never reads the uninitialized context. */
+    if (session->vtable->enum_players(session, NULL, Network_EnumPlayersCallback,
+                                      &work.context, 0x10) != 0)
+        return 3000;
+
+    memset(&work.caps, 0, sizeof(work.caps));
+    session = *(NetworkSession * volatile *)&g_networkSession;
+    work.caps.size = sizeof(work.caps);
+    if (session->vtable->get_caps(session, &work.caps, 0) != 0)
+        return 3010;
+    g_networkLocalCaps[0] = 1;
+    if (!(work.caps.flags & 2))
+        g_networkLocalCaps[0] = 0;
+    g_networkLocalCaps[1] = work.caps.max_buffer_size;
+    g_networkLocalCaps[2] = work.caps.hundred_baud;
+    g_networkLocalCaps[3] = work.caps.latency;
+    g_networkLocalCaps[4] = work.caps.timeout;
+
+    if (g_networkPlayerCount > 0) {
+        remaining = g_networkPlayerCount;
+        i = 0;
+        do {
+            if (g_networkPlayerActive[i] == 1) {
+                j = 0;
+                if (g_networkEnumCount > 0) {
+                    id = g_networkPlayerIds[i];
+                    do {
+                        if (g_networkEnumPlayerIds[j] == id)
+                            break;
+                        ++j;
+                    } while (j < g_networkEnumCount);
+                }
+                if (j == g_networkEnumCount)
+                    g_networkPlayerActive[i] = 0;
+            }
+            ++i;
+        } while (--remaining);
+    }
+    if (g_networkPlayerCount == 23) {
+        g_networkPlayerLimitReached = 1;
+        return 3250;
+    }
+
+    if (g_networkEnumCount > 0) {
+        next_record = g_networkPlayerRecords + g_networkPlayerCount;
+        next_id = g_networkPlayerIds + g_networkPlayerCount;
+        next_active = g_networkPlayerActive + (next_id - g_networkPlayerIds);
+        work.remaining = g_networkEnumCount;
+        i = 0;
+        do {
+            if (g_networkEnumActive[i] == 1) {
+                j = 0;
+                if (next_id > g_networkPlayerIds) {
+                    id = g_networkEnumPlayerIds[i];
+                    do {
+                        if (g_networkPlayerIds[j] == id)
+                            break;
+                        ++j;
+                    } while (g_networkPlayerCount > j);
+                }
+                if (g_networkPlayerCount == j) {
+                    *next_id++ = g_networkEnumPlayerIds[i];
+                    *next_active++ = 1;
+                    memcpy(next_record++, &g_networkEnumRecords[i], sizeof(NetworkPlayerRecord));
+                    ++g_networkPlayerCount;
+                }
+            }
+            ++i;
+        } while (--work.remaining);
+    }
+
+    for (i = 0; i < g_networkPlayerCount; ++i) {
+        memset(&work.caps, 0, sizeof(work.caps));
+        session = *(NetworkSession * volatile *)&g_networkSession;
+        id = g_networkPlayerIds[i];
+        work.caps.size = sizeof(work.caps);
+        if (session->vtable->get_player_caps(session, id, &work.caps, 0) != 0)
+            return 3020;
+        record = &g_networkPlayerRecords[i];
+        record->caps_flags = 1;
+        if (!(work.caps.flags & 2))
+            record->caps_flags = 0;
+        record->max_buffer_size = work.caps.max_buffer_size;
+        record->hundred_baud = work.caps.hundred_baud;
+        record->latency = work.caps.latency;
+        record->timeout = work.caps.timeout;
+    }
+    return 1;
 }
 
 /* @original Network_GetConstantTwo (IGN_WIN.EXE @ 0x0045A130, original source unknown)
