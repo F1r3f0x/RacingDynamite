@@ -10168,92 +10168,70 @@ void Lisa_SelectScenePolygonHandlers(void)
 }
 
 /* @original Lisa_RenderVisibleSubmeshes (IGN_WIN.EXE @ 0x0044C1F0, original source unknown)
- * @fidelity EXACT
+ * @fidelity ADAPTED
  */
 #pragma optimize("", on)
 #pragma optimize("s", on)
-__declspec(naked)
 int32_t Lisa_RenderVisibleSubmeshes(void)
 {
-    __asm {
-        sub esp, 4
-        push ebx
-        push esi
-        push edi
-        push ebp
-        xor ebx, ebx
-        call Lisa_SelectScenePolygonHandlers
-        mov eax, dword ptr [g_lisaDepthCommands]
-        mov ecx, dword ptr [g_lisaRasterPacketStorage]
-        mov dword ptr [eax], ecx
-        mov ecx, dword ptr [g_lisaCamera]
-        mov dword ptr [g_lisaSceneCommandCursor], eax
-        mov edx, dword ptr [ecx + 0x60]
-        cmp edx, ebx
-        jle publish_depth_count
-        xor edi, edi
-        xor esi, esi
-    read_visible_submesh:
-        mov eax, dword ptr [g_lisaVisibleObjects]
-        mov edx, dword ptr [eax + esi]
-        mov eax, dword ptr [g_lisaVisibleSubmeshes]
-        add eax, edi
-        mov dword ptr [g_lisaSceneActiveObject], edx
-        mov edx, dword ptr [edx + 8]
-        mov dword ptr [esp + 4*4], eax
-        mov ecx, dword ptr [eax]
-        mov eax, dword ptr [g_lisaTextureSheets]
-        mov eax, dword ptr [eax + edx*4]
-        mov edx, dword ptr [ecx]
-        lea ebp, [edx + edx*2]
-        mov edx, dword ptr [esp + 4*4]
-        mov dword ptr [g_lisaSceneMipBinding], eax
-        lea eax, [ecx + ebp*4 + 8]
-        mov dword ptr [g_lisaScenePolygon], eax
-        mov eax, dword ptr [edx + 4]
-        mov dword ptr [g_lisaSceneVertices], eax
-        mov eax, dword ptr [ecx + 4]
-        mov dword ptr [g_lisaScenePolygonsRemaining], eax
-        test eax, eax
-        jle short advance_visible_index
-    dispatch_polygon:
-        mov eax, dword ptr [g_lisaScenePolygon]
-        /* Polygon opcodes index the original table as signed bytes. */
-        movsx ebp, byte ptr [eax]
-        call dword ptr g_lisaScenePolygonDispatch[ebp*4]
-        mov eax, dword ptr [g_lisaScenePolygonsRemaining]
-        dec eax
-        mov dword ptr [g_lisaScenePolygonsRemaining], eax
-        test eax, eax
-        jg short dispatch_polygon
-    advance_visible_index:
-        inc ebx
-        mov ecx, dword ptr [g_lisaCamera]
-        add edi, 8
-        add esi, 4
-        cmp dword ptr [ecx + 0x60], ebx
-        jg read_visible_submesh
-    publish_depth_count:
-        mov eax, dword ptr [g_lisaSceneCommandCursor]
-        mov ecx, dword ptr [g_lisaDepthCommands]
-        sub eax, ecx
-        cdq
-        and edx, 7
-        add eax, edx
-        mov edx, dword ptr [g_lisaCamera]
-        sar eax, 3
-        pop ebp
-        pop edi
-        mov dword ptr [edx + 0x68], eax
-        mov eax, dword ptr [g_lisaSceneCommandCursor]
-        pop esi
-        pop ebx
-        nop
-        mov dword ptr [eax], 0
-        xor eax, eax
-        add esp, 4
-        ret
+    volatile LisaDepthCommand *commands;
+    volatile LisaCamera *volatile camera;
+    const volatile LisaVisibleSubmesh *binding;
+    const volatile LisaObjectMesh *volatile mesh;
+    volatile LisaSpatialObject *object;
+    uint8_t *packet_storage;
+    uint8_t *volatile *sheets;
+    uint8_t *volatile mip_binding;
+    uint32_t index = 0;
+    volatile uint32_t sheet_index, vertex_count, cursor;
+    uint32_t base;
+    int32_t remaining, opcode, bytes_used;
+
+    Lisa_SelectScenePolygonHandlers();
+    commands = g_lisaDepthCommands;
+    packet_storage = g_lisaRasterPacketStorage;
+    commands->packet = packet_storage;
+    camera = g_lisaCamera;
+    g_lisaSceneCommandCursor = (uint32_t *)(uintptr_t)commands;
+
+    while (camera->visible_object_count > (int32_t)index) {
+        object = ((LisaSpatialObject *volatile *)g_lisaVisibleObjects)[index];
+        binding = (const volatile LisaVisibleSubmesh *)g_lisaVisibleSubmeshes + index;
+        g_lisaSceneActiveObject = (LisaSpatialObject *)object;
+        /* This scene path uses the +8 word as a texture-sheet index. */
+        sheet_index = (uint32_t)(uintptr_t)object->auxiliary;
+        mesh = binding->mesh;
+        sheets = g_lisaTextureSheets;
+        mip_binding = sheets[sheet_index];
+        vertex_count = (uint32_t)mesh->vertex_count;
+        g_lisaSceneMipBinding = (uint32_t *)mip_binding;
+        g_lisaScenePolygon = (LisaScenePolygon *)((uintptr_t)mesh +
+            offsetof(LisaObjectMesh, vertices) + vertex_count * sizeof(LisaObjectVertex));
+        g_lisaSceneVertices = binding->vertices;
+        remaining = mesh->polygon_count;
+        g_lisaScenePolygonsRemaining = remaining;
+
+        while (remaining > 0) {
+            opcode = *(const volatile signed char *)g_lisaScenePolygon;
+            /* The dispatch offset is signed and the original has no bounds check. */
+            (*(LisaScenePolygonHandler volatile *)((uintptr_t)g_lisaScenePolygonDispatch +
+                (uint32_t)opcode * sizeof(LisaScenePolygonHandler)))();
+            /* A handler can change the polygon pointer and the live count. */
+            remaining = (int32_t)((uint32_t)g_lisaScenePolygonsRemaining - 1u);
+            g_lisaScenePolygonsRemaining = remaining;
+        }
+        ++index;
+        camera = g_lisaCamera;
     }
+
+    cursor = (uint32_t)(uintptr_t)g_lisaSceneCommandCursor;
+    base = (uint32_t)(uintptr_t)g_lisaDepthCommands;
+    bytes_used = (int32_t)(cursor - base);
+    camera = g_lisaCamera;
+    camera->depth_command_count = bytes_used / (int32_t)sizeof(LisaDepthCommand);
+    /* The count store can alias the cursor word. Load it again for the terminator. */
+    *(volatile uint32_t *)g_lisaSceneCommandCursor = 0;
+    return 0;
 }
 
 extern volatile uint32_t g_lisaMemoryTouchChecksum; /* VA0050DD4C */
