@@ -3334,235 +3334,100 @@ extern const volatile double g_raceSmokeGrowthScale;
 extern const volatile double g_raceParticleFarTime;
 
 /* @original sub_00434380 (IGN_WIN.EXE @ 0x00434380, original source unknown)
- * Complete C schedule trials retain different reloads, registers and epilogues.
- * The native four-byte work word is deliberately uninitialized, and signed
- * candidate tests and the forward scalar copy preserve the original bugs.
- * Type witnesses/checks have no runtime homes. See windows_particle_publisher_schedule.md.
+ * Publish into the first free slot, or displace a lower-priority particle.
+ * Preserve wrapped distances, including the negative magnitude of INT_MIN.
  */
-__declspec(naked)
 uint32_t sub_00434380(const SceneryParticle *particle)
 {
-    const volatile SceneryParticle *input;
-    const volatile unsigned char *leader;
-    const volatile unsigned char *second;
+    const volatile SceneryParticle *input = particle;
+    const volatile SceneryParticle *pool = g_SceneryParticles;
+    const volatile int32_t *priorities = g_raceParticlePriorities;
+    const volatile uint8_t *leader;
     const volatile uint32_t *read;
     volatile uint32_t *write;
-    uint32_t leader_offset;
-    uint32_t selected;
-    uint32_t candidate;
-    uint32_t index;
-    uint32_t delta;
-    volatile uint32_t temporary; /* Original stack work word can remain uninitialized. */
-    int32_t type;
-    int32_t px;
-    int32_t camera;
-    int32_t pz;
-    double coordinate;
-    double now;
-    int32_t distance;
-    int32_t least;
-    int32_t priority;
-    int32_t incoming;
-    uint32_t value;
-    int allowed;
-    /* Keep the prior type witnesses; the checked native frame owns their homes. */
-    typedef char PublisherInputPointer[(sizeof(input)==4) ? 1 : -1];
-    typedef char PublisherCameraPointers[(sizeof(leader)==4 && sizeof(second)==4) ? 1 : -1];
-    typedef char PublisherCopyPointers[(sizeof(read)==4 && sizeof(write)==4) ? 1 : -1];
-    typedef char PublisherOffsets[(sizeof(leader_offset)==4 && sizeof(selected)==4) ? 1 : -1];
-    typedef char PublisherIndices[(sizeof(candidate)==4 && sizeof(index)==4 && sizeof(delta)==4) ? 1 : -1];
-    typedef char PublisherWorkWord[(sizeof(temporary)==4) ? 1 : -1];
-    typedef char PublisherCameraValues[(sizeof(coordinate)==8 && sizeof(now)==8) ? 1 : -1];
-    typedef char PublisherSignedCoordinates[(sizeof(px)==4 && sizeof(camera)==4 && sizeof(pz)==4 && sizeof(distance)==4) ? 1 : -1];
-    typedef char PublisherPacket[(sizeof(SceneryParticle)==100 && offsetof(SceneryParticle,type)==0 && offsetof(SceneryParticle,pos_x)==4 && offsetof(SceneryParticle,pos_z)==12) ? 1 : -1];
-    typedef char PublisherPriorityWords[(sizeof(g_raceParticlePriorities)==48 && sizeof(type)==4 && sizeof(least)==4 && sizeof(priority)==4 && sizeof(incoming)==4 && sizeof(value)==4 && sizeof(allowed)==4) ? 1 : -1];
-    __asm {
-        /* Work word at incoming ESP-4 remains intentionally uninitialized. */
-        sub esp, 4
-        push ebx
-        push esi
-        mov esi, [esp+16]
-        push edi
-        push ebp
-        mov edi, 1
-        mov eax, [esi]
-        cmp eax, edi
-        je publisher_visibility
-        cmp eax, 2
-        je publisher_visibility
-        cmp eax, 8
-        jne publisher_allowed
-publisher_visibility:
-        xor edi, edi
-        mov eax, [esi+4]
-        cdq
-        and edx, 1023
-        mov ebp, [g_leaderVehicle4949A4]
-        add eax, edx
-        sar eax, 10
-        mov ebx, eax
-        mov eax, ebp
-        shl ebp, 8
-        mov [esp+16], ebx
-        add ebp, eax
-        lea ecx, [ebp+ebp*8]
-        lea ebp, [eax+ecx*2]
-        mov eax, [g_pGameRacerStates]
-        fld qword ptr [eax+ebp*4]
-        lea ebp, [eax+ebp*4]
-        call _ftol
-        mov ecx, [esp+16]
-        sub ecx, eax
-        mov eax, ecx
-        mov [esp+16], ecx
-        cdq
-        xor eax, edx
-        sub eax, edx
-        cmp eax, 3500
-        jge publisher_leader_timer
-        fld qword ptr [ebp+16]
-        mov eax, [esi+12]
-        cdq
-        and edx, 1023
-        add eax, edx
-        sar eax, 10
-        mov [esp+16], eax
-        call _ftol
-        mov ecx, [esp+16]
-        sub ecx, eax
-        mov eax, ecx
-        mov [esp+16], ecx
-        cdq
-        xor eax, edx
-        sub eax, edx
-        cmp eax, 3500
-        jl publisher_leader_visible
-publisher_leader_timer:
-        fld g_RaceTimer
-        fcomp g_raceParticleFarTime
-        fnstsw ax
-        test ah, 1
-        je publisher_leader_visible
-        mov eax, [g_variable5532B0]
-        cmp eax, 1
-        jne publisher_second_gate
-publisher_leader_visible:
-        mov edi, 1
-publisher_second_gate:
-        mov eax, [g_IsSplitScreen]
-        cmp eax, 1
-        jne publisher_allowed
-        mov eax, [g_pGameRacerStates]
-        fld qword ptr [eax+0x484c]
-        call _ftol
-        sub ebx, eax
-        mov eax, ebx
-        cdq
-        xor eax, edx
-        sub eax, edx
-        cmp eax, 2500
-        jge publisher_second_timer
-        mov eax, [esi+12]
-        cdq
-        and edx, 1023
-        add eax, edx
-        sar eax, 10
-        mov ebx, eax
-        mov eax, [g_pGameRacerStates]
-        fld qword ptr [eax+0x485c]
-        call _ftol
-        sub ebx, eax
-        mov eax, ebx
-        cdq
-        xor eax, edx
-        sub eax, edx
-        cmp eax, 2500
-        jl publisher_second_visible
-publisher_second_timer:
-        fld g_RaceTimer
-        fcomp g_raceParticleFarTime
-        fnstsw ax
-        test ah, 1
-        jne publisher_allowed
-publisher_second_visible:
-        mov edi, 1
-publisher_allowed:
-        cmp edi, 1
-        jne publisher_visibility_reject
-        xor eax, eax
-        mov ecx, offset g_SceneryParticles
-publisher_free_scan:
-        mov edx, [ecx]
-        test edx, edx
-        je publisher_scan_done
-        add ecx, 100
-        inc eax
-        cmp ecx, offset g_SceneryParticles + 200*100
-        jb publisher_free_scan
-publisher_scan_done:
-        cmp eax, 200
-        jl publisher_copy
-        mov eax, [esi]
-        mov edi, 100
-        mov ebp, offset g_SceneryParticles
-        mov edx, [esp+16]
-        mov ebx, [g_raceParticlePriorities+eax*4]
-        xor eax, eax
-publisher_priority_scan:
-        mov ecx, [ebp]
-        mov ecx, [g_raceParticlePriorities+ecx*4]
-        cmp ecx, edi
-        jge publisher_next_priority
-        mov edi, ecx
-        mov edx, eax
-publisher_next_priority:
-        add ebp, 100
-        inc eax
-        cmp ebp, offset g_SceneryParticles + 200*100
-        jb publisher_priority_scan
-        cmp ebx, edi
-        jle publisher_priority_done
-        mov eax, edx
-publisher_priority_done:
-        cmp eax, 200
-        jge publisher_priority_reject
-publisher_copy:
-        lea ecx, [eax*4]
-        lea ebx, [ecx+ecx*4]
-        mov ecx, 25
-        lea edx, [g_SceneryParticles+ebx+ebx*4]
-publisher_copy_word:
-        mov edi, [esi]
-        add esi, 4
-        mov [edx], edi
-        add edx, 4
-        dec ecx
-        jne publisher_copy_word
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, 4
-        ret
-publisher_priority_reject:
-        mov eax, -1
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, 4
-        ret
-publisher_visibility_reject:
-        mov eax, -1
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, 4
-        ret
-    }
-}
+    volatile uint32_t work; /* Original ESP-4, uninitialized outside the visibility path. */
+    uint32_t x, delta, offset, slot, candidate, i;
+    int32_t type, distance, incoming, priority, least;
+    double camera, now;
+    int visible;
 
+    type = input->type;
+    if (type == 1 || type == 2 || type == 8) {
+        x = input->pos_x / 1024;
+        offset = (uint32_t)*(volatile int32_t *)&g_leaderVehicle4949A4 * 18508u;
+        work = x;
+        leader = g_pGameRacerStates + offset;
+        camera = *(const volatile double *)leader;
+        delta = work - (uint32_t)(__int64)camera;
+        work = delta;
+        distance = (int32_t)((int32_t)delta < 0 ? 0u - delta : delta);
+        if (distance < 3500) {
+            camera = *(const volatile double *)(leader + 16);
+            work = input->pos_z / 1024;
+            delta = work - (uint32_t)(__int64)camera;
+            work = delta;
+            distance = (int32_t)((int32_t)delta < 0 ? 0u - delta : delta);
+        }
+        visible = distance < 3500;
+        if (!visible) {
+            now = g_RaceTimer;
+            visible = now >= g_raceParticleFarTime || g_variable5532B0 == 1;
+        }
+
+        /* The second view can admit a particle even when the leader cannot.
+         * Both camera reads use the live racer base. Leave work at the leader delta. */
+        if (g_IsSplitScreen == 1) {
+            camera = *(const volatile double *)(g_pGameRacerStates + 0x484c);
+            delta = x - (uint32_t)(__int64)camera;
+            distance = (int32_t)((int32_t)delta < 0 ? 0u - delta : delta);
+            if (distance < 2500) {
+                delta = input->pos_z / 1024;
+                camera = *(const volatile double *)(g_pGameRacerStates + 0x485c);
+                delta -= (uint32_t)(__int64)camera;
+                distance = (int32_t)((int32_t)delta < 0 ? 0u - delta : delta);
+            }
+            if (distance < 2500) {
+                visible = 1;
+            } else {
+                now = g_RaceTimer;
+                if (now >= g_raceParticleFarTime)
+                    visible = 1;
+            }
+        }
+        if (!visible)
+            return (uint32_t)-1;
+    }
+
+    for (slot = 0; slot < 200; ++slot) {
+        if (pool[slot].type == 0)
+            break;
+    }
+    if (slot == 200) {
+        type = input->type;
+        candidate = work;
+        incoming = priorities[type];
+        least = 100;
+        for (i = 0; i < 200; ++i) {
+            priority = priorities[pool[i].type];
+            if (priority < least) {
+                least = priority;
+                candidate = i;
+            }
+        }
+        /* If every priority is at least 100 the original uses the stale
+         * work word. Even a negative slot passes this signed upper bound. */
+        if (incoming <= least || (int32_t)candidate >= 200)
+            return (uint32_t)-1;
+        slot = candidate;
+    }
+
+    /* Overlap feeds each store back into subsequent word reads. */
+    read = (const volatile uint32_t *)input;
+    write = (volatile uint32_t *)((uintptr_t)g_SceneryParticles + slot * 100u);
+    for (i = 0; i < 25; ++i)
+        write[i] = read[i];
+    return slot;
+}
 
 /* @original sub_00433F90 (IGN_WIN.EXE @ 0x00433F90, original source unknown)
  * Seventeen complete-owner C forms retain a different reload/register schedule.

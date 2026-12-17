@@ -1,0 +1,47 @@
+{
+  "rva": 213888,
+  "symbol": "sub_00434380",
+  "owner": "decomp/src/race.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "race-publisher-v1",
+  "scope": "Particle publisher. Compare the authenticated 497-byte original with the complete C owner on identical inputs. Check EAX, public reads and writes in order, real FTOL results, pool and surrounding bytes, packet and racer arena, x87 control, TOP, exception bits and tags. Exercise the first free slot, strict priority ties, signed stale and leader-derived slots, overlap feedback, split camera reloads, timer and override boundaries, wrapped distances and first faults. Native elimination emitter covers free, replacement, rejection and second-view admission. Changing the minimum test from < to <= selects the last tie.",
+  "assumptions": [
+    "Pinned VC4.2 /TC x86 cdecl with one particle pointer and uint32_t return. Normal returns preserve ESP after RET, argument, nonvolatile registers and direction flag. Masked x87 with empty initial stack. Twelve precision and rounding combinations on conversion cases.",
+    "Original entry SHA-256 f5444319661e34d10caab248995132fedb1e83d08a8813ff4b2942acb8be1569. Authenticate the 898-byte caller and its call at VA 0x444a4b. The native test links both complete definitions with the locked runtime.",
+    "Artificial priorities exercise the incoming ESP-4 word. Stock priorities always yield a strict minimum below 100 on a valid full pool. Signed negative slot selection and the uninitialized read depend on the pinned compiler. Camera pointer and timer interventions occur only in emulation."
+  ],
+  "exclusions": [
+    "No portable semantics for uninitialized storage or out-of-pool writes. No arbitrary invalid type, alias or concurrency coverage. First faults cover a missing racer and a short packet after seven writes, excluding recovery, exception registers, private stack and unmasked traps.",
+    "No subsequent particle updates, rendering, sound, gameplay call counts or race progression."
+  ],
+  "fixtures": {
+    "tests/race_publisher/run.py": "55daf85a6a5e4ef58df01efbb3087d7531412bac5483cee80313c3531f223054",
+    "tests/race_publisher/caller.c": "2931ab5e086899914f8923d0c9ed6ce6eea98d6b8a2b981091658f0eabb7a674",
+    "tests/font_scan/contract.py": "cbf095437b152f8ff33f0a735545b43c35afc7266c56aa34692858ef423128f4",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_harness_v2.py": "6d1d0b94e244847d7cf02e4edf0c2e385d6382aacfc1a9dddf38cfc4b44f2715",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82",
+    "tools/matching_core.py": "56bd7503aa01043143cef4193d8fdb48a2b4a35598776716fec28171c6c1d42c",
+    "tools/vendor_runtime.py": "746ce6e23d58a049150d14a811f75c2ea5fd51916817ee276c593271e7aca17b",
+    "tools/windows_tracking.py": "9c9c4fcf86246173048f5aab5f50ab1eba1218f6567c207fe91b8a574a701a38",
+    "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
+  },
+  "review": {
+    "commit": "7eb081430b14c991a6917fae9ec0d75d0ef7a039",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/race-publisher-v1/7eb081430b14c991a6917fae9ec0d75d0ef7a039",
+    "result": "build/race-publisher/8340f4190a854df5945a0f68101face9/result.json",
+    "result_sha256": "c536ec96d30a01f4f9f6ca4996c8bb5390acdc7411428004c6bb2ffec7603880",
+    "owner_sha256": "f1d9e70b278564928430266f795b5d702162a8f8407a85518100abf7149fd25c",
+    "link_report_sha256": "8f1ca4173dfc13c1e3e5642cd584ecb9071bc30b9d4f49fd9e18db09bc743b18",
+    "cases_sha256": "e592d67cd344bfd0b25a7c1025ef3fdf4fe7fd8e0fc907bca69ee2b26ca340e7",
+    "cases": 175,
+    "mutation_detections": 10,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 73
+    }
+  }
+}

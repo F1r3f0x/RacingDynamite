@@ -72,8 +72,8 @@ and fails the first native candidate case with exit181.
 The review excludes arbitrary native invalid/interleaved recovery, private
 exception/stack/register context, unmasked traps, subsequent type1 updates,
 rendering/audio and whole-game fidelity. Malformed priorities that reach the
-publisher's private uninitialized work word remain open in publisher work;
-normal native pool cases use the original table. Revisit that dependency with a
+publisher's private uninitialized work word were outside the emitter review.
+The native pool cases use the original table. Revisit that dependency with a
 real game configuration reaching it or a concrete original/C difference. An
 applicable original/qualified whole-game pair is required after this particle
 milestone before further affected work; the reviewed Championship pair on
@@ -87,3 +87,30 @@ bind the assumptions, inputs, providers and coverage limits. Private build proof
 remain at their recorded paths. Promotion requires the fresh actual-index
 production link and complete accepted-contract replay. Live progress comes from
 `python tools/port_status.py`.
+
+## Publishing a particle at RVA 0x34380
+
+The emitter ignores the returned slot. A sound path in another producer
+checks for rejection before drawing a random number. The
+[publisher](../../decomp/src/race.c) tests types
+1, 2 and 8 against the leader's X and Z coordinates. Each wrapped distance
+must be below 3,500. Split screen adds a second chance at 2,500, even when
+the first test fails. The leader address stays fixed across conversions.
+The second view reloads the racer base for each coordinate. Either view
+admits distant particles at 120 seconds or later. NaN fails that test.
+Only the leader path checks the additional override for a value of one.
+
+The first empty slot wins. A full pool keeps the earliest strict minimum
+and replaces it only for a higher incoming priority. Every stock priority
+is below 100. With a modified table where none falls below 100, the original
+instead uses the last leader delta or an uninitialized stack word. The
+signed upper bound admits negative slots. In the controlled slot −1 case
+the function writes 100 bytes before the pool and returns the rejection
+value. The 25 forward word copies also propagate earlier stores into later
+reads when the destination overlaps the source.
+
+The [review](../../tracking/behavior/0x34380.json) and
+[differential cases](../../tests/race_publisher/run.py) cover those
+artificial inputs on pinned x86. The [native emitter](../../tests/race_publisher/caller.c)
+uses the stock table. These tests do not establish that gameplay can reach
+the stale slot, or cover later particle updates, rendering or race progression.
