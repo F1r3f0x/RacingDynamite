@@ -1,10 +1,11 @@
 # Native polygon batches, depth blending and contiguous entry layout
 
 The assembly and byte-layout work below is historical. The
-[default opcode-17 batch](../ports/lisa-default-batch.md) and the
+[default opcode-17 batch](../ports/lisa-default-batch.md), the
+[mip-selecting opcode-17 batch](../ports/lisa-mip-batch.md) and the
 [depth-blend helper](../ports/lisa-depth-blend.md) now have C implementations
 with behavioral contracts. Their former borrowed frames describe the retail
-entries. The mip batch at `0x4C610` remains on the worklist.
+entries.
 
 `decomp/src/lisa3d.c` owns three complete Windows producers:
 

@@ -1,5 +1,9 @@
 # LISA mip-selecting opcode17 batch
 
+This note documents a historical byte-matching trial. The
+[reviewed C port and its coverage](../ports/lisa-mip-batch.md) use the
+current behavioral workflow.
+
 Authenticated Windows target SHA256:
 7665e4e736bfd6c90790cedbb27e2de7e98a167374eb77933533c54ef0dc8782.
 Baseline7f02451:456 relocation-aware matches,465 differences,one blocker and98
