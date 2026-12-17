@@ -2,10 +2,11 @@
 import json,struct,math
 from itertools import product
 import pefile
-from unicorn import Uc,UcError,UC_ARCH_X86,UC_MODE_32,UC_HOOK_CODE,UC_HOOK_MEM_READ,UC_HOOK_MEM_WRITE,UC_HOOK_MEM_INVALID,UC_PROT_READ
+from unicorn import Uc,UcError,UC_ARCH_X86,UC_MODE_32,UC_HOOK_CODE,UC_HOOK_MEM_READ,UC_HOOK_MEM_WRITE,UC_HOOK_MEM_INVALID,UC_PROT_ALL,UC_PROT_READ
 from unicorn.x86_const import *
 from matching_core import Coff
 from port_leaf_contract import bind_body
+from port_oracle_vm import CachedOracleVM
 from memory_digest import memory_digest
 from table_init.contract import BASE,STACK,STOP,CANDIDATE,PRESERVED,VALUES,digest,words
 from windows_tracking import load_target
@@ -27,10 +28,94 @@ class Oracle:
         self.image,self.size=pe.get_memory_mapped_image(),pe.OPTIONAL_HEADER.SizeOfImage
         self.bindings={'_g_menuUnknown4be604': 4974084, '_g_lisaDrawCommands': 6538684, '_g_menuRasterContext': 4818736, '_g_menuResolutionMode': 4974384, '_g_menuStartupTables': 4709424, '_g_menuFrameBuffer': 4974656, '_g_menuUnknown4be610': 4974096, '_g_menuCarCameraCoefficients': 4690568, '_g_menuCameraObject': 4974616, '_g_menuModelObjects': 4973936, '_g_lisaVisibleObjects': 6538700, '_g_lisaRasterClipRightBound': 4835892}
         assert pe.get_data(COEFFICIENTS-BASE,24)==struct.pack('<3d',240.,1000.,-460.)
+        self._vms={}
+        ram_buf=bytearray(b'\xa5'*(END-RAM))
+        for i,n in enumerate(range(100,111)):
+            struct.pack_into('<5I',ram_buf,PLACEMENTS+i*20-RAM,0x11223344,0x55667788,n,0x8899aabb,0xccddeeff)
+        for root,alt in [(MODELS,False),(ALT_MODELS,True)]:
+            angle=-7199 if alt else 3590
+            for i in range(11):
+                struct.pack_into('<8I',ram_buf,root+i*32-RAM,OBJECTS+i*64,10+i,5,20+i,33,angle&0xffffffff,44,0)
+        for root in [CAMERA,ALT_CAMERA]:
+            struct.pack_into('<3d',ram_buf,root-RAM,123.25,9999.,8888.)
+            struct.pack_into('<I',ram_buf,root+0x60-RAM,0x12345678)
+        struct.pack_into('<4I',ram_buf,COMMANDS-RAM,0,0x22222222,0x33333333,0x44444444)
+        self._ram_init=bytes(ram_buf)
+        img_buf=bytearray(self.image)
+        struct.pack_into('<8I',img_buf,CTX-BASE,*([0xcccccccc]*8))
+        for a,v in [(0x4be604,PLACEMENTS),(0x63c5bc,COMMANDS),(0x4be730,0),(0x4be840,FRAME),(0x4be610,LOOKUP),(CAMERA_ROOT,CAMERA),(MODEL_ROOT,MODELS),(VISIBLE_ROOT,VISIBLE),(0x49ca34,0xaabbccdd)]:
+            struct.pack_into('<I',img_buf,a-BASE,v&0xffffffff)
+        self._img_init=bytes(img_buf)
+    def _get_vm(self,body):
+        vm=self._vms.get(body)
+        if vm is None:
+            regions=[(BASE,self._img_init,UC_PROT_ALL),(RAM,self._ram_init,UC_PROT_ALL),(STACK&~4095,b'\x5a'*4096,UC_PROT_ALL)]
+            if body is not None:regions.append((CANDIDATE,body.ljust(4096,b'\x00'),UC_PROT_ALL))
+            vm=CachedOracleVM(regions,readonly_pages=(COEFFICIENTS&~4095,),
+                              read_hook_ranges=((BASE,BASE+self.size-1),(RAM,END-1)),
+                              code_hook_addrs=tuple(CALLS.values()))
+            vm.add_hasher(RAM,self._ram_init);vm.add_hasher(BASE,self._img_init)
+            if len(self._vms)<4:self._vms[body]=vm
+        return vm
     def linked_body(self,raw):return bind_body(Coff(raw).function('_Menu_DrawCarModel'),CANDIDATE,CALLS,self.bindings)
     def fp(self,e,c):
         return [e.reg_read(UC_X86_REG_FPCW),e.reg_read(UC_X86_REG_FPSW)&0x383f,e.reg_read(UC_X86_REG_FPTAG),[e.reg_read(UC_X86_REG_FP7-i) for i in range(c.get('depth',0))]]
     def capture(self,body,c):
+        if 'mode' in c:return self._capture_fresh(body,c)
+        vm=self._get_vm(body)
+        dims_addr=at(RESOLUTIONS,c.get('mode_index',0),8) if 'dims' in c else None
+        if dims_addr is not None and not vm.is_writable_span(dims_addr,8):return self._capture_fresh(body,c)
+        vm.reset();e=vm.uc
+        distance=c.get('distance',bits(1.01));args=(c.get('car',100),c.get('delta',15),distance&0xffffffff,distance>>32,c.get('cx',78),c.get('cy',158))
+        vm.write(STACK,words(STOP,*args));e.reg_write(UC_X86_REG_ESP,STACK);e.reg_write(UC_X86_REG_EFLAGS,0x202)
+        for reg,val in zip(PRESERVED,VALUES):e.reg_write(reg,val)
+        e.reg_write(UC_X86_REG_FPCW,c.get('cw',0x37f));depth=c.get('depth',0)
+        for i in range(depth):e.reg_write(UC_X86_REG_FP7-i,(0xc000000000000000,0x3fff+i))
+        e.reg_write(UC_X86_REG_FPTAG,0xffff>>(2*depth));e.reg_write(UC_X86_REG_FPSW,((8-depth)%8)<<11|c.get('sticky',0))
+        if 'ids' in c:
+            for i,n in enumerate(c['ids']):vm.write(PLACEMENTS+i*20,words(0x11223344,0x55667788,n,0x8899aabb,0xccddeeff))
+        if 'angle' in c:
+            for i in range(11):vm.write(MODELS+i*32+20,words(c['angle']))
+        if 'alt_angle' in c:
+            for i in range(11):vm.write(ALT_MODELS+i*32+20,words(c['alt_angle']))
+        for a,k in [(0x4be604,'placements'),(0x4be730,'mode_index'),(0x4be840,'frame'),(0x4be610,'lookup'),(CAMERA_ROOT,'camera'),(MODEL_ROOT,'models'),(VISIBLE_ROOT,'visible')]:
+            if k in c:vm.write(a,words(c[k]))
+        if dims_addr is not None:vm.write(dims_addr,words(*c['dims']))
+        trace=[];faults=[];conversions=[]
+        def access(uc,kind,a,size,value,op):
+            if not (BASE<=a<BASE+self.size or RAM<=a<END):return
+            if op=='r':value=int.from_bytes(uc.mem_read(a,size),'little')
+            trace.append((op,a,size,value&((1<<(8*size))-1)))
+        def helper(uc,a,size,data):
+            if a==CALLS['__ftol']:
+                top=(uc.reg_read(UC_X86_REG_FPSW)>>11)&7
+                observation=dict(value=uc.reg_read(UC_X86_REG_FP0+top),cw=uc.reg_read(UC_X86_REG_FPCW),flags=uc.reg_read(UC_X86_REG_FPSW)&0x3f)
+                conversions.append(observation);trace.append(('convert',observation['value'],observation['cw'],observation['flags']));return
+            names=[n for n,v in CALLS.items() if n!='__ftol' and v==a]
+            if not names:return
+            name,=names;sp=uc.reg_read(UC_X86_REG_ESP);ret=int.from_bytes(uc.mem_read(sp,4),'little')
+            values=tuple(struct.unpack('<I',uc.mem_read(sp+4,4))) if name!='_Lisa_RenderScene' else ()
+            trace.append(('call',name,values))
+            if name=='_Lisa_UpdateObjectSpatialGrid':result=c.get('update_result',0x12345678)
+            elif name=='_Lisa_RenderScene':result=c.get('scene_result',0x87654321)
+            else:result=c.get('result',0x8badf00d)
+            uc.reg_write(UC_X86_REG_EAX,result&0xffffffff);uc.reg_write(UC_X86_REG_ESP,sp+4);uc.reg_write(UC_X86_REG_EIP,ret)
+        def fault(uc,kind,a,size,val,data):faults.append((kind,a,size));return False
+        vm.on_mem=access;vm.on_code=helper;vm.on_invalid=fault
+        try:
+            try:e.emu_start(BASE+RVA if body is None else CANDIDATE,STOP,count=100000)
+            except UcError:
+                if not faults:raise
+        finally:
+            vm.on_mem=vm.on_code=vm.on_invalid=None
+        returned=not faults and e.reg_read(UC_X86_REG_EIP)==STOP
+        assert returned or faults,('unexpected safety-cap exhaustion',c)
+        if returned:
+            assert e.reg_read(UC_X86_REG_ESP)==STACK+4 and e.mem_read(STACK,28)==words(STOP,*args),('stack/argument words changed',c)
+            assert tuple(e.reg_read(r) for r in PRESERVED)==VALUES and not e.reg_read(UC_X86_REG_EFLAGS)&0x400
+        final=dict(outcome='returned' if returned else 'fault',faults=faults,ram=vm.region_digest(RAM),image=vm.region_digest(BASE),fp=self.fp(e,c) if returned else [e.reg_read(UC_X86_REG_FPCW)],result=e.reg_read(UC_X86_REG_EAX) if returned else None)
+        return dict(final=final,accesses=trace,conversions=conversions)
+    def _capture_fresh(self,body,c):
         e=Uc(UC_ARCH_X86,UC_MODE_32);e.mem_map(BASE,self.size);e.mem_write(BASE,self.image)
         e.mem_map(RAM,END-RAM);e.mem_write(RAM,b'\xa5'*(END-RAM))
         e.mem_map(STACK&~4095,4096);e.mem_write(STACK&~4095,b'\x5a'*4096)

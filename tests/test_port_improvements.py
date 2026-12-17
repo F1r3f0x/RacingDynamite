@@ -21,8 +21,10 @@ import port_behavior
 from port_check import budget_report, check_files
 from port_compile import compile_units_parallel
 from port_dedup import seal, snapshot, verify_contents
-from port_evidence import compress_auxiliary_outputs, verify_auxiliary_outputs
+from port_evidence import compress_auxiliary_outputs, verify_auxiliary_outputs, verify_replay_metadata
 from port_harness_v2 import RegionDigest, ReusableEmulator, add_scoped_code_hooks
+from port_oracle_vm import CachedOracleVM, OracleRegionHasher
+import port_refresh
 import port_retention
 import port_smoke
 import port_status
@@ -293,6 +295,218 @@ class CompileAndRetentionAndSmokeTests(unittest.TestCase):
         sample = 'Screen 0: minimum 320x200\n   1024x768      60.00 \n   320x200       60.00* \n'
         with patch('port_smoke.subprocess.check_output', return_value=sample):
             self.assertEqual(port_smoke.query_active_mode(':99'), '320x200')
+
+
+class WorkflowSpeedupTests(unittest.TestCase):
+    def test_verify_replay_metadata_streams_large_indent2_and_detects_tampering(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            # > 2 MiB indent=2 JSON with "cases" between metadata keys
+            big_cases = [{'case': i, 'pad': 'x' * 256} for i in range(9000)]
+            doc = {
+                'target': 'abc',
+                'native': {'candidate': {'exit_code': 0, 'image_sha256': '11' * 32},
+                           'negative': {'exit_code': 42, 'image_sha256': '22' * 32}},
+                'cases': big_cases,
+                'production_link_sha256': '33' * 32,
+            }
+            raw = (json.dumps(doc, indent=2) + '\n').encode()
+            self.assertGreater(len(raw), 2_097_152)
+            packed = gzip.compress(raw, compresslevel=1, mtime=0)
+            gz_path = root/'result.json.gz'
+            gz_path.write_bytes(packed)
+            proof = {
+                'result': 'result.json.gz',
+                'sha256': hashlib.sha256(packed).hexdigest(),
+                'encoding': 'gzip',
+                'original_bytes': len(raw),
+                'original_sha256': hashlib.sha256(raw).hexdigest(),
+            }
+            meta = verify_replay_metadata(root, proof)
+            self.assertEqual(meta['production_link_sha256'], '33' * 32)
+            self.assertEqual(meta['native'], doc['native'])
+            # Small compact JSON (< 2 MiB)
+            small_raw = json.dumps({'production_link_sha256': '44' * 32, 'native': {'candidate': {'exit_code': 0}}}).encode()
+            small_packed = gzip.compress(small_raw, compresslevel=1, mtime=0)
+            (root/'small').mkdir()
+            (root/'small/result.json.gz').write_bytes(small_packed)
+            small_proof = {
+                'result': 'small/result.json.gz',
+                'sha256': hashlib.sha256(small_packed).hexdigest(),
+                'encoding': 'gzip',
+                'original_bytes': len(small_raw),
+                'original_sha256': hashlib.sha256(small_raw).hexdigest(),
+            }
+            self.assertEqual(verify_replay_metadata(root, small_proof)['production_link_sha256'], '44' * 32)
+            # Tampering fails closed
+            gz_path.write_bytes(packed[:-1] + bytes([packed[-1] ^ 0xff]))
+            with self.assertRaisesRegex(ValueError, 'replay evidence'):
+                verify_replay_metadata(root, proof)
+
+    def test_two_phase_snapshot_handles_many_files_hardlinks_and_rejects_symlinks(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)/'proof'
+            root.mkdir()
+            for i in range(70):
+                (root/f'f{i}.txt').write_text(f'payload-{i}')
+            os.link(root/'f0.txt', root/'f0_link.txt')
+            snap = snapshot(root)
+            self.assertEqual(len(snap), 71)
+            self.assertEqual(snap['f0.txt'], snap['f0_link.txt'])
+            self.assertEqual(snap['f5.txt'], hashlib.sha256(b'payload-5').hexdigest())
+            (root/'bad_link').symlink_to(root/'f0.txt')
+            with self.assertRaisesRegex(ValueError, 'Unexpected proof entry'):
+                snapshot(root)
+
+    def test_cached_oracle_vm_matches_memory_digest_and_resets(self):
+        base = 0x400000
+        image = bytes((i * 29 + 7) & 0xff for i in range(200_000))
+        ram = 0x770000
+        ram_init = b'\xa5' * 16384
+        vm = CachedOracleVM(
+            [(base, image, 7), (ram, ram_init, 7)],
+            readonly_pages=(base + 4096,),
+            digest_filter=lambda low, _: True,
+        )
+        whole_base = vm.add_hasher(base, image)
+        self.assertFalse(vm.is_writable_span(base + 4096, 4))
+        self.assertTrue(vm.is_writable_span(ram + 100, 8))
+        self.assertEqual(whole_base.hexdigest(vm.uc), memory_digest(vm.uc, base, len(image)))
+        vm.write(ram + 5000, b'\x12\x34\x56\x78')
+        vm.write(base + 131070, b'\xaa\xbb\xcc\xdd\xee\xff')
+        self.assertEqual(whole_base.hexdigest(vm.uc), memory_digest(vm.uc, base, len(image)))
+        self.assertEqual(vm.region_digest(ram), memory_digest(vm.uc, ram, len(ram_init)))
+        vm.reset()
+        self.assertEqual(whole_base.hexdigest(vm.uc), memory_digest(vm.uc, base, len(image)))
+        self.assertEqual(bytes(vm.uc.mem_read(ram + 5000, 4)), b'\xa5\xa5\xa5\xa5')
+
+    def test_compile_cache_reuses_and_invalidates_on_header_or_force_sources(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for rel in ('decomp/target.json', 'decomp/matching.json', 'decomp/toolchain.lock.json'):
+                (root/rel).parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(ROOT/rel, root/rel)
+            (root/'decomp/include').mkdir(parents=True)
+            (root/'decomp/include/hdr.h').write_text('#define VAL 1\n')
+            (root/'decomp/src').mkdir(parents=True)
+            (root/'decomp/src/a.c').write_text('#include "hdr.h"\nint a(void) { return VAL; }\n')
+            (root/'decomp/src/b.c').write_text('int b(void) { return 2; }\n')
+            cache_dir = root/'cache'
+            calls = []
+
+            def fake_compile(r, directory, compiler, prefix, flags, procs, source, env):
+                calls.append(source)
+                obj = directory/(Path(source).stem + '.obj')
+                log = directory/(Path(source).stem + '.log')
+                obj.write_bytes(b'COFF-' + source.encode())
+                log.write_bytes(b'ok\n')
+                return dict(
+                    command=[*prefix, str(compiler/'bin/CL.EXE'), *flags, '/I' + str(r/'decomp/include'),
+                             '/Fo' + str(obj), str((r/source).resolve())],
+                    processor_override=None,
+                    exit_code=0,
+                    log=log.relative_to(r).as_posix(),
+                    object=obj.relative_to(r).as_posix(),
+                    sha256=hashlib.sha256(obj.read_bytes()).hexdigest(),
+                )
+
+            def fake_inputs(r):
+                out = {}
+                for p in sorted((r/'decomp').rglob('*')):
+                    if p.is_file():
+                        out[p.relative_to(r).as_posix()] = hashlib.sha256(p.read_bytes()).hexdigest()
+                return out
+
+            with patch('port_compile.toolchain', return_value=root/'vc'), \
+                    patch('windows_tracking.load_target', return_value=({}, b'')), \
+                    patch('port_compile.processor_options', return_value={}), \
+                    patch('port_compile.input_hashes', side_effect=fake_inputs), \
+                    patch('port_compile.windows_path', side_effect=lambda p: str(p)), \
+                    patch('port_compile._compile_one', side_effect=fake_compile):
+                compile_units_parallel(root, ['decomp/src/a.c', 'decomp/src/b.c'], workers=1,
+                                       build_id='preflight-prod', cache_dir=cache_dir)
+                self.assertEqual(calls, ['decomp/src/a.c', 'decomp/src/b.c'])
+                calls.clear()
+                # Warm hit with force_sources=('decomp/src/a.c',) compiles only a.c
+                compile_units_parallel(root, ['decomp/src/a.c', 'decomp/src/b.c'], workers=1,
+                                       build_id='preflight-prod', cache_dir=cache_dir,
+                                       force_sources=('decomp/src/a.c',))
+                self.assertEqual(calls, ['decomp/src/a.c'])
+                calls.clear()
+                # Header edit invalidates cache for all units
+                (root/'decomp/include/hdr.h').write_text('#define VAL 2\n')
+                compile_units_parallel(root, ['decomp/src/a.c', 'decomp/src/b.c'], workers=1,
+                                       build_id='preflight-prod', cache_dir=cache_dir)
+                self.assertEqual(calls, ['decomp/src/a.c', 'decomp/src/b.c'])
+
+    def test_port_refresh_updates_commit_owner_sha_and_source_ref(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for rel in ('decomp/src/a.c', 'decomp/target.json', 'tests/a/run.py', 'tracking/behavior/0x1000.json'):
+                (root/rel).parent.mkdir(parents=True, exist_ok=True)
+            owner_bytes = b'int fn(void) { return 1; }\n'
+            (root/'decomp/src/a.c').write_bytes(owner_bytes)
+            (root/'decomp/target.json').write_text(json.dumps({'sha256': 'aa' * 32}))
+            (root/'tests/a/run.py').write_text('print("v2")\n')
+            ev_dir = root/'build/a/run2'
+            ev_path = ev_dir/'result.json'
+            cases = [{'case': '0', 'comparisons': {'candidate': {'final_equal': True, 'ordered_writes_equal': True},
+                                                     'negative': {'final_equal': False}}}]
+            from port_records import encode
+            cases_sha = hashlib.sha256(encode(cases).encode()).hexdigest()
+            rec = {
+                'rva': 0x1000, 'symbol': 'fn', 'owner': 'decomp/src/a.c', 'form': 'c',
+                'verdict': 'accepted', 'contract': 'a-v1',
+                'fixtures': {'tests/a/run.py': '00' * 32},
+                'review': {
+                    'commit': '11' * 20, 'source_ref': 'refs/candidates/a/old',
+                    'result': 'build/a/run1/result.json', 'result_sha256': '00' * 32,
+                    'owner_sha256': '00' * 32, 'link_report_sha256': '00' * 32,
+                    'cases_sha256': cases_sha, 'cases': 1, 'mutation_detections': 1,
+                    'native_exit_codes': {'candidate': 0, 'negative': 181},
+                },
+            }
+            rec_path = root/'tracking/behavior/0x1000.json'
+            rec_path.write_text(json.dumps(rec, indent=2))
+            spec = port_behavior.Contract(0x1000, '_fn', 'tests/a/run.py', (), Path('build/a'), 181)
+            new_head = '22' * 20
+            stale = [dict(path=rec_path, record=rec, spec=spec,
+                          expected_fixtures={'tests/a/run.py': hashlib.sha256(b'print("v2")\n').hexdigest()},
+                          changed=['tests/a/run.py'])]
+
+            def fake_check_output(cmd, cwd=None, text=False):
+                if cmd[:3] == ['git', 'rev-parse', '--verify']:
+                    return new_head + '\n'
+                if cmd[:2] == ['git', 'show']:
+                    return owner_bytes
+                raise AssertionError(cmd)
+
+            def fake_sub_run(cmd, cwd=None, env=None, check=False):
+                if len(cmd) >= 2 and cmd[1] == 'tests/a/run.py':
+                    ev_dir.mkdir(parents=True, exist_ok=True)
+                    ev_path.write_text(json.dumps({
+                        'cases': cases,
+                        'native': {'candidate': {'exit_code': 0}, 'negative': {'exit_code': 181}},
+                    }))
+
+            with patch.dict(os.environ, RACING_BUILD_SCRATCH=str(root)), \
+                    patch('port_refresh.find_stale_reviews', return_value=stale), \
+                    patch('port_refresh.subprocess.check_output', side_effect=fake_check_output), \
+                    patch('port_refresh.subprocess.run', side_effect=fake_sub_run) as sub_run, \
+                    patch('port_records.bootstrap'), \
+                    patch('windows_tracking.inventory', return_value=[{'analysis_stage': 'reconstructed', 'source_path': 'decomp/src/a.c'}]), \
+                    patch('port_compile.compile_units_parallel', return_value=root/'build/m.json'), \
+                    patch('port_link.link_port', return_value=root/'build/link.json'), \
+                    patch('port_behavior.check_result'):
+                (root/'build').mkdir(parents=True, exist_ok=True)
+                (root/'build/link.json').write_text('{}')
+                updated = port_refresh.refresh_reviews(root, apply=True, workers=1)
+            self.assertEqual(updated, [0x1000])
+            saved = json.loads(rec_path.read_text())
+            self.assertEqual(saved['review']['commit'], new_head)
+            self.assertEqual(saved['review']['owner_sha256'], hashlib.sha256(owner_bytes).hexdigest())
+            self.assertEqual(saved['review']['source_ref'], f'refs/candidates/refresh-a-v1/{new_head}')
+            self.assertTrue(any(call.args[0][:2] == ['git', 'update-ref'] for call in sub_run.call_args_list))
 
 
 if __name__ == '__main__':

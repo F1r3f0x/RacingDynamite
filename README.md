@@ -60,7 +60,12 @@ Use `python tools/workflow.py targets --batch-size 2` to find ports sharing
 an owner. [Qualify a group of ports](docs/workflow.md#qualify-a-group-of-ports)
 with separate reviews and one full staged gate.
 
-The staged gate defaults to six isolated Wine workers. Parallel runs start
+The staged gate uses up to 12 isolated Wine workers by default, depending
+on CPU count. Set `RACING_REPLAY_WORKERS` to a value from 1 to 16 to tune
+concurrency. The optional `port_preflight.py --changed` check caches SQLite
+and unchanged objects in launcher scratch on Linux with bubblewrap. Pass
+`--no-cache` to disable reuse. The staged gate always rebuilds all owners.
+Parallel runs start
 new and slow contracts early and still replay every contract. The gate
 verifies a lossless gzip round trip before retaining compressed replay JSON.
 Use `RACING_REPLAY_WORKERS=1` for a serial run. New proofs share read-only

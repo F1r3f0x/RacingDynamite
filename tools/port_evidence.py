@@ -1,6 +1,7 @@
 """Audit one private port receipt and measure identical files without modifying proof."""
 import argparse
 from collections import defaultdict
+from concurrent.futures import ThreadPoolExecutor
 import gzip
 import hashlib
 import io
@@ -8,6 +9,7 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import zlib
 
 from port_records import ROOT
 
@@ -77,6 +79,73 @@ def artifact(receipt, name):
 
 
 _AUX_NAMES = ('model-cases.json.gz', 'cases.json.gz', 'smoke.map.gz')
+_CHUNK_BYTES = 262_144
+_STREAM_METADATA_THRESHOLD = 2_097_152
+_MAX_ELIDED_JSON_BYTES = 8_388_608
+_CASES_START = b'\n  "cases": [\n'
+_CASES_END = b'\n  ]'
+
+
+def _stream_verify_gzip(root, proof, *, on_chunk=None):
+    """Validate a gzip proof artifact in bounded chunks without full-buffer retention."""
+    name = Path(proof['result'])
+    if name.is_absolute() or '..' in name.parts:
+        raise ValueError('Replay result outside proof')
+    path = root / name
+    size = proof.get('original_bytes')
+    limit = size + 1 if type(size) is int and size > 0 else None
+    comp_sha = hashlib.sha256()
+    decomp_sha = hashlib.sha256()
+    total = 0
+    bad_stream = False
+    decomp = zlib.decompressobj(16 + zlib.MAX_WBITS)
+    in_member = False
+    with path.open('rb') as raw_stream:
+        while raw_chunk := raw_stream.read(_CHUNK_BYTES):
+            comp_sha.update(raw_chunk)
+            if bad_stream or (limit is not None and total > size):
+                continue
+            buf = raw_chunk
+            while buf:
+                in_member = True
+                try:
+                    out = decomp.decompress(buf, _CHUNK_BYTES)
+                except zlib.error:
+                    bad_stream = True
+                    break
+                if out:
+                    total += len(out)
+                    decomp_sha.update(out)
+                    if on_chunk is not None and (limit is None or total <= size):
+                        on_chunk(out)
+                    if limit is not None and total > size:
+                        break
+                if decomp.eof:
+                    in_member = False
+                    buf = decomp.unused_data
+                    decomp = zlib.decompressobj(16 + zlib.MAX_WBITS)
+                else:
+                    buf = decomp.unconsumed_tail
+    if not bad_stream and (limit is None or total <= size):
+        try:
+            tail = decomp.flush()
+            if tail:
+                total += len(tail)
+                decomp_sha.update(tail)
+                if on_chunk is not None and (limit is None or total <= size):
+                    on_chunk(tail)
+            if in_member and not decomp.eof:
+                bad_stream = True
+        except zlib.error:
+            bad_stream = True
+    if comp_sha.hexdigest() != proof['sha256']:
+        raise ValueError('Qualified replay evidence changed')
+    if proof.get('encoding') != 'gzip' or name.suffix != '.gz':
+        raise ValueError('Unexpected replay encoding')
+    if type(size) is not int or size <= 0:
+        raise ValueError('Invalid replay length')
+    if bad_stream or total != size or decomp_sha.hexdigest() != proof['original_sha256']:
+        raise ValueError('Original replay evidence changed')
 
 
 def _verify_gzip_entry(root, proof):
@@ -114,6 +183,106 @@ def replay_bytes(root, proof):
     return _verify_gzip_entry(root, proof)
 
 
+def _compare_large_output(root, proof, path, data):
+    """Check both files byte for byte against the verified input before retiring it."""
+    expected = memoryview(data)
+    offset = 0
+    with path.open('rb') as original:
+        def compare(chunk):
+            nonlocal offset
+            end = offset + len(chunk)
+            if chunk != expected[offset:end] or chunk != original.read(len(chunk)):
+                raise ValueError(f'Lossless verification failed: {path}')
+            offset = end
+
+        _stream_verify_gzip(root, proof, on_chunk=compare)
+        if offset != len(data) or original.read(1):
+            raise ValueError(f'Lossless verification failed: {path}')
+
+
+def verify_replay_metadata(root, proof):
+    """Verify full replay bytes via streaming and return top-level link/native metadata."""
+    name = Path(proof['result'])
+    if name.is_absolute() or '..' in name.parts:
+        raise ValueError('Replay result outside proof')
+    is_plain = name.suffix != '.gz' and 'encoding' not in proof
+    if not is_plain and name.name != 'result.json.gz':
+        raise ValueError('Unexpected replay encoding')
+    if is_plain:
+        path = root / name
+        if path.stat().st_size <= _STREAM_METADATA_THRESHOLD:
+            doc = json.loads(replay_bytes(root, proof))
+            return {'production_link_sha256': doc.get('production_link_sha256'), 'native': doc.get('native')}
+    elif type(proof.get('original_bytes')) is not int or proof['original_bytes'] <= _STREAM_METADATA_THRESHOLD:
+        doc = json.loads(replay_bytes(root, proof))
+        return {'production_link_sha256': doc.get('production_link_sha256'), 'native': doc.get('native')}
+
+    # Stream large files while eliding the top-level indent=2 "cases" array body.
+    state = 'before'
+    kept = bytearray()
+    skip_tail = b''
+    aborted = False
+
+    def feed(chunk):
+        nonlocal state, skip_tail, aborted
+        if aborted:
+            return
+        if state == 'before':
+            prev_len = len(kept)
+            kept.extend(chunk)
+            search_from = max(0, prev_len - len(_CASES_START))
+            idx = kept.find(_CASES_START, search_from)
+            if idx != -1:
+                prefix_end = idx + len(b'\n  "cases": ')
+                rem = bytes(kept[idx + len(_CASES_START) - 1:])  # starts at '\n' inside '['
+                del kept[prefix_end:]
+                kept.extend(b'null')
+                state = 'skipping'
+                skip_tail = b''
+                if rem:
+                    feed(rem)
+            elif len(kept) > _MAX_ELIDED_JSON_BYTES:
+                aborted = True
+        elif state == 'skipping':
+            buf = skip_tail + chunk
+            eidx = buf.find(_CASES_END)
+            if eidx != -1:
+                after = buf[eidx + len(_CASES_END):]
+                kept.extend(after)
+                skip_tail = b''
+                state = 'after'
+                if len(kept) > _MAX_ELIDED_JSON_BYTES:
+                    aborted = True
+            else:
+                skip_tail = buf[-(len(_CASES_END) - 1):]
+        else:
+            kept.extend(chunk)
+            if len(kept) > _MAX_ELIDED_JSON_BYTES:
+                aborted = True
+
+    if is_plain:
+        path = root / name
+        digest = hashlib.sha256()
+        with path.open('rb') as stream:
+            while chunk := stream.read(_CHUNK_BYTES):
+                digest.update(chunk)
+                feed(chunk)
+        if digest.hexdigest() != proof['sha256']:
+            raise ValueError('Qualified replay evidence changed')
+    else:
+        _stream_verify_gzip(root, proof, on_chunk=feed)
+
+    if not aborted and state in ('before', 'after'):
+        try:
+            doc = json.loads(kept)
+            if 'production_link_sha256' in doc and 'native' in doc:
+                return {'production_link_sha256': doc['production_link_sha256'], 'native': doc['native']}
+        except ValueError:
+            pass
+    doc = json.loads(replay_bytes(root, proof))
+    return {'production_link_sha256': doc.get('production_link_sha256'), 'native': doc.get('native')}
+
+
 def _compress_single_file(root, target):
     """Losslessly gzip-compress one fresh, unshared auxiliary output file."""
     if (target.is_symlink() or not target.is_file() or target.stat().st_nlink != 1
@@ -134,8 +303,11 @@ def _compress_single_file(root, target):
         stream.write(packed)
         stream.flush()
         os.fsync(stream.fileno())
-    if _verify_gzip_entry(root, entry) != data or target.read_bytes() != data:
-        raise ValueError(f'Lossless auxiliary verification failed: {target}')
+    if len(data) <= _STREAM_METADATA_THRESHOLD:
+        if _verify_gzip_entry(root, entry) != data or target.read_bytes() != data:
+            raise ValueError(f'Lossless auxiliary verification failed: {target}')
+    else:
+        _compare_large_output(root, entry, target, data)
     if os.name == 'posix':
         fd = os.open(output.parent, os.O_DIRECTORY | os.O_RDONLY)
         try:
@@ -178,7 +350,7 @@ def verify_auxiliary_outputs(root, proof):
         if resolved_parent != run_dir and resolved_parent.parent != run_dir:
             raise ValueError('Auxiliary output outside replay directory: ' + item['result'])
         seen.add(item['result'])
-        _verify_gzip_entry(root, item)
+        _stream_verify_gzip(root, item)
     return entries
 
 
@@ -189,8 +361,13 @@ def store_replay(root, result, data):
         raise ValueError('Expected a fresh local replay result')
     name = result.relative_to(root).as_posix()
     original = hashlib.sha256(data).hexdigest()
-    if result.read_bytes() != data:
-        raise ValueError('Runner output changed during verification')
+    if len(data) <= _STREAM_METADATA_THRESHOLD:
+        if result.read_bytes() != data:
+            raise ValueError('Runner output changed during verification')
+    else:
+        with result.open('rb') as stream:
+            if hashlib.file_digest(stream, 'sha256').hexdigest() != original:
+                raise ValueError('Runner output changed during verification')
     packed = gzip.compress(data, compresslevel=1, mtime=0)
     if len(packed) >= len(data):
         return dict(result=name, sha256=original)
@@ -198,13 +375,16 @@ def store_replay(root, result, data):
     proof = dict(result=name + '.gz', sha256=hashlib.sha256(packed).hexdigest(),
                  encoding='gzip', original_sha256=original, original_bytes=len(data))
     # An interrupted write never replaces an existing file. Only retire the
-    # transient JSON after a separate read from disk and exact byte comparison.
+    # transient JSON after a separate read from disk and exact verification.
     with output.open('xb') as stream:
         stream.write(packed)
         stream.flush()
         os.fsync(stream.fileno())
-    if replay_bytes(root, proof) != data or result.read_bytes() != data:
-        raise ValueError('Lossless replay verification failed')
+    if len(data) <= _STREAM_METADATA_THRESHOLD:
+        if replay_bytes(root, proof) != data or result.read_bytes() != data:
+            raise ValueError('Lossless replay verification failed')
+    else:
+        _compare_large_output(root, proof, result, data)
     if os.name == 'posix':
         fd = os.open(output.parent, os.O_DIRECTORY | os.O_RDONLY)
         try:
@@ -215,31 +395,53 @@ def store_replay(root, result, data):
     return proof
 
 
+def _file_sha256(path):
+    with path.open('rb') as stream:
+        return hashlib.file_digest(stream, 'sha256').hexdigest()
+
+
 def verify_artifacts(receipt):
-    from port_behavior import sha
     link = json.loads(Path(receipt['production_link']).read_bytes())
-    for name, digest in link['artifact_hashes'].items():
+    proof_root = Path(receipt['proof'])
+    recorded_root = receipt.get('recorded_root', receipt['proof'])
+
+    def check_link_artifact(item):
+        name, digest = item
         path = Path(name)
-        if path.is_relative_to(receipt.get('recorded_root', receipt['proof'])):
+        if path.is_relative_to(recorded_root):
             path = artifact(receipt, name)
-        if sha(path) != digest:
+        if _file_sha256(path) != digest:
             raise ValueError(f'Changed production artifact: {path}')
-    images = 0
-    manifests = set()
-    for proof in receipt['behavioral_proofs']:
-        manifests.update(proof['compiler_manifests'])
-        result = Path(receipt['proof'])/proof['result']
-        native = json.loads(replay_bytes(Path(receipt['proof']), proof))['native']
+
+    def check_proof_images(proof):
+        result = proof_root / proof['result']
+        native = verify_replay_metadata(proof_root, proof)['native']
         for variant in ('candidate', 'negative'):
-            image = result.parent/variant/'smoke.exe'
-            if sha(image) != native[variant]['image_sha256']:
+            image = result.parent / variant / 'smoke.exe'
+            if _file_sha256(image) != native[variant]['image_sha256']:
                 raise ValueError(f'Changed native image: {image}')
-            images += 1
-    for name in manifests:
-        manifest = json.loads((Path(receipt['proof'])/name).read_bytes())
+        return 2
+
+    def check_manifest_objects(name):
+        manifest = json.loads((proof_root / name).read_bytes())
         for obj in manifest['objects'].values():
-            if sha(Path(receipt['proof'])/obj['object']) != obj['sha256']:
+            if _file_sha256(proof_root / obj['object']) != obj['sha256']:
                 raise ValueError('Compiled object differs from ' + name)
+
+    proofs = receipt['behavioral_proofs']
+    manifests = sorted({m for proof in proofs for m in proof['compiler_manifests']})
+    if len(proofs) >= 8:
+        workers = min(12, os.cpu_count() or 4)
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            list(pool.map(check_link_artifact, link['artifact_hashes'].items()))
+            images = sum(pool.map(check_proof_images, proofs))
+            list(pool.map(check_manifest_objects, manifests))
+    else:
+        for item in link['artifact_hashes'].items():
+            check_link_artifact(item)
+        images = sum(check_proof_images(proof) for proof in proofs)
+        for name in manifests:
+            check_manifest_objects(name)
     return dict(link_artifacts=len(link['artifact_hashes']), native_images=images,
                 compiler_manifests=len(manifests))
 

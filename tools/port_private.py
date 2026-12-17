@@ -102,7 +102,8 @@ def staged(root):
 
 
 def verify(tree, mode, repo):
-    from port_behavior import (compiled_language, cpp_owners, records, replay_contracts, replay_costs,
+    from port_behavior import (MAX_REPLAY_WORKERS, compiled_language, cpp_owners,
+                               default_replay_workers, records, replay_contracts, replay_costs,
                                require_promotion, sha)
     from port_batch import changed_records, check_members, review_batch
     from matching_build import build as compile_units, toolchain, write_json
@@ -116,9 +117,9 @@ def verify(tree, mode, repo):
     from module_ownership import validate
     from source_audit import definitions
     prerequisites(ROOT, ROOT/json.loads((ROOT/'decomp/target.json').read_bytes())['binary'])
-    workers = int(os.environ.get('RACING_REPLAY_WORKERS', '6'))
-    if not 1 <= workers <= 8:
-        raise ValueError('Use 1 to 8 replay workers')
+    workers = default_replay_workers()
+    if not 1 <= workers <= MAX_REPLAY_WORKERS:
+        raise ValueError(f'Use 1 to {MAX_REPLAY_WORKERS} replay workers')
     check(ROOT,(ROOT/'staged-paths').read_bytes().decode().split('\0')[:-1])
     subprocess.run([sys.executable,'-m','unittest','discover','-s','tests','-p','test_port_*.py'],
                    cwd=ROOT,check=True)

@@ -3,10 +3,11 @@ import json,struct
 from pathlib import Path
 from itertools import product
 import pefile
-from unicorn import Uc,UC_ARCH_X86,UC_MODE_32,UC_HOOK_MEM_READ,UC_HOOK_MEM_WRITE,UC_PROT_READ
+from unicorn import Uc,UC_ARCH_X86,UC_MODE_32,UC_HOOK_MEM_READ,UC_HOOK_MEM_WRITE,UC_PROT_ALL,UC_PROT_READ,UcError
 from unicorn.x86_const import *
 from matching_core import Coff
 from port_leaf_contract import bind_body
+from port_oracle_vm import CachedOracleVM
 from memory_digest import memory_digest
 from table_init.contract import BASE,STACK,STOP,CANDIDATE,PRESERVED,VALUES,digest,words,row,execute
 from windows_tracking import load_target
@@ -25,8 +26,105 @@ class Oracle:
   names=['_g_ActiveVehicleIndex','_g_pGameRacerStates','_g_pVehicleCameraStates']+(['_g_NumRacers','_g_raceTime553090','_g_RaceTimer_P2','_g_raceCameraFinishDelay','_g_raceCameraTimerSentinel','_g_raceCameraSpeedLimit'] if rva==0x42d70 else ['_g_pGamePlayers','_g_carCameraDivisors4924D8','_g_carSpeedThresholds492418','_g_carSpeedScales492478']+[n for n in RO if n.startswith('_g_raceSmoothing')])
   self.bindings={n:BINDINGS[n] for n in names}
   for n,v in RO.items():assert p.get_data(BINDINGS[n]-BASE,8)==struct.pack('<d',v) and not p.get_section_by_rva(BINDINGS[n]-BASE).Characteristics&0x80000000
+  self._spans=[(a,8 if n in RO or n in ['_g_raceTime553090','_g_RaceTimer_P2'] else 4) for n,a in BINDINGS.items() if not n.startswith('_g_car')]+[(0x492418,240)]
+  self._vms={}
+  ram_buf=bytearray(b'\xa5'*(END-RAM))
+  for rb,cb,pb in [(RACER,CAMERA,PLAYER),(ALT_RACER,ALT_CAMERA,ALT_PLAYER)]:
+   for j in [-1,0,1]:
+    r=pos(rb,j,0x484c);cam=pos(cb,j,464);pl=pos(pb,j,76)
+    for off,_,default in [(0xa8,'control',1.),(0xb0,'filtered',0.),(0x118,'speed',10.),(0x148,'range',1.),(0x3a4,'finish_time',0.)]:
+     if RAM<=r+off and r+off+8<=END:struct.pack_into('<Q',ram_buf,r+off-RAM,bits(default))
+    for off,_,default in [(0x2f8,'event',0x87654321),(0x3a0,'rank',1),(0x528,'finished',0),(0x604,'finish_gate',0)]:
+     if RAM<=r+off and r+off+4<=END:struct.pack_into('<I',ram_buf,r+off-RAM,default&0xffffffff)
+    for off,_,default in [(0x98,'velocity',3.),(0xac,'steering',0.)]:
+     if RAM<=cam+off and cam+off+8<=END:struct.pack_into('<Q',ram_buf,cam+off-RAM,bits(default))
+    if RAM<=cam+0xd4 and cam+0xd8<=END:struct.pack_into('<I',ram_buf,cam+0xd4-RAM,0x12345678)
+    for off in (0,4,8):
+     if RAM<=pl+off and pl+off+4<=END:struct.pack_into('<I',ram_buf,pl+off-RAM,0)
+  self._ram_init=bytes(ram_buf)
+  img_buf=bytearray(self.image)
+  for a,v in [(0x5285c0,0),(0x5daffc,RACER),(0x563d54,CAMERA),(0x552ffc,PLAYER),(0x6192f0,6)]:
+   struct.pack_into('<I',img_buf,a-BASE,v&0xffffffff)
+  for a,v in [(0x553090,0.),(0x552e48,-1.)]:
+   struct.pack_into('<Q',img_buf,a-BASE,bits(v))
+  self._img_init=bytes(img_buf)
+ def _get_vm(self,body):
+  vm=self._vms.get(body)
+  if vm is None:
+   regions=[(BASE,self._img_init,UC_PROT_ALL),(RAM,self._ram_init,UC_PROT_ALL),(STACK&~4095,bytes(4096),UC_PROT_ALL)]
+   if body is not None:regions.append((CANDIDATE,body.ljust(4096,b'\x00'),UC_PROT_ALL))
+   vm=CachedOracleVM(regions,readonly_pages=tuple({BINDINGS[n]&~4095 for n in RO}),
+                     read_hook_ranges=((RAM,END-1),*((lo,lo+n-1) for lo,n in self._spans)))
+   vm.add_hasher(RAM,self._ram_init);vm.add_hasher(BASE,self._img_init)
+   if len(self._vms)<4:self._vms[body]=vm
+  return vm
  def linked_body(self,raw):return bind_body(Coff(raw).function('_'+self.name),CANDIDATE,{},self.bindings)
  def capture(self,body,c):
+  if c.get('mode','ordinary')!='ordinary' or any(k in c for k in ('racer_root','camera_root','player_root')):
+   return self._capture_fresh(body,c)
+  vm=self._get_vm(body)
+  model=c.get('model',0)&0xffffffff;parameter=11 if c.get('kind',0)==1 else model
+  table_writes=[]
+  for key,base,stride,size in [('threshold',0x492418,8,8),('scale',0x492478,8,8),('divisor',0x4924d8,4,4)]:
+   if key in c:
+    addr=pos(base,model if key=='divisor' else parameter,stride)
+    if not vm.is_writable_span(addr,size):return self._capture_fresh(body,c)
+    table_writes.append((addr,struct.pack('<Q',c[key]) if size==8 else words(c[key])))
+  vm.reset();e=vm.uc
+  r_q=[(off,key) for off,key in [(0xa8,'control'),(0xb0,'filtered'),(0x118,'speed'),(0x148,'range'),(0x3a4,'finish_time')] if key in c]
+  r_w=[(off,key) for off,key in [(0x2f8,'event'),(0x3a0,'rank'),(0x528,'finished'),(0x604,'finish_gate')] if key in c]
+  c_q=[(off,key) for off,key in [(0x98,'velocity'),(0xac,'steering')] if key in c]
+  p_w=[(off,key) for off,key in [(0,'model'),(4,'kind'),(8,'override')] if key in c]
+  if r_q or r_w or c_q or 'drift' in c or p_w:
+   for rb,cb,pb in [(RACER,CAMERA,PLAYER),(ALT_RACER,ALT_CAMERA,ALT_PLAYER)]:
+    for j in [-1,0,1]:
+     if r_q or r_w:
+      r=pos(rb,j,0x484c)
+      for off,key in r_q:
+       if RAM<=r+off and r+off+8<=END:vm.write(r+off,struct.pack('<Q',c[key]))
+      for off,key in r_w:
+       if RAM<=r+off and r+off+4<=END:vm.write(r+off,words(c[key]))
+     if c_q or 'drift' in c:
+      cam=pos(cb,j,464)
+      for off,key in c_q:
+       if RAM<=cam+off and cam+off+8<=END:vm.write(cam+off,struct.pack('<Q',c[key]))
+      if 'drift' in c and RAM<=cam+0xd4 and cam+0xd8<=END:vm.write(cam+0xd4,words(c['drift']))
+     if p_w:
+      pl=pos(pb,j,76)
+      for off,key in p_w:
+       if RAM<=pl+off and pl+off+4<=END:vm.write(pl+off,words(c[key]))
+  if 'index' in c:vm.write(0x5285c0,words(c['index']))
+  if 'count' in c:vm.write(0x6192f0,words(c['count']))
+  if 'elapsed' in c:vm.write(0x553090,struct.pack('<Q',c['elapsed']))
+  if 'timer' in c:vm.write(0x552e48,struct.pack('<Q',c['timer']))
+  for addr,data in table_writes:vm.write(addr,data)
+  arg=c.get('arg',0 if self.rva==0x42d70 else 16)&0xffffffff
+  vm.write(STACK,words(STOP,arg));e.reg_write(UC_X86_REG_ESP,STACK);e.reg_write(UC_X86_REG_EFLAGS,0x202)
+  depth=c.get('depth',0);e.reg_write(UC_X86_REG_FPCW,c.get('control_word',0x37f))
+  for i in range(depth):e.reg_write(UC_X86_REG_FP7-i,(0xc000000000000000,0x3fff+i))
+  e.reg_write(UC_X86_REG_FPTAG,0xffff>>(2*depth));e.reg_write(UC_X86_REG_FPSW,((8-depth)%8)<<11|c.get('sticky',0))
+  for r,v in zip(PRESERVED,VALUES):e.reg_write(r,v)
+  trace=[];faults=[];spans=self._spans
+  def access(uc,kind,a,size,value,op):
+   if not (RAM<=a<END or any(lo<=a<lo+n for lo,n in spans)):return
+   if op=='r':value=int.from_bytes(uc.mem_read(a,size),'little')
+   trace.append((op,a,size,value&((1<<(8*size))-1)))
+  def fault(uc,kind,a,size,value,user):faults.append((kind,a,size));return False
+  vm.on_mem=access;vm.on_invalid=fault
+  try:
+   try:e.emu_start(BASE+self.rva if body is None else CANDIDATE,STOP,count=2000000)
+   except UcError:
+    if not faults:raise
+  finally:
+   vm.on_mem=vm.on_invalid=None
+  if not faults:
+   assert e.reg_read(UC_X86_REG_EIP)==STOP and e.reg_read(UC_X86_REG_ESP)==STACK+4
+   assert e.mem_read(STACK,8)==words(STOP,arg)
+   assert tuple(e.reg_read(reg) for reg in PRESERVED)==VALUES and not e.reg_read(UC_X86_REG_EFLAGS)&0x400
+  fp=[e.reg_read(UC_X86_REG_FPCW)]
+  if not faults:fp += [e.reg_read(UC_X86_REG_FPSW)&0x383f,e.reg_read(UC_X86_REG_FPTAG),[e.reg_read(UC_X86_REG_FP7-i) for i in range(depth)]]
+  return dict(final=dict(faults=faults,memory=vm.region_digest(RAM),shared_image=vm.region_digest(BASE),fp=fp),accesses=trace)
+ def _capture_fresh(self,body,c):
   e=Uc(UC_ARCH_X86,UC_MODE_32);e.mem_map(BASE,self.image_size);e.mem_write(BASE,self.image);e.mem_map(RAM,END-RAM);e.mem_write(RAM,b'\xa5'*(END-RAM));e.mem_map(STACK&~4095,4096)
   index=c.get('index',0);mode=c.get('mode','ordinary');rr=c.get('racer_root',RACER);cr=c.get('camera_root',CAMERA);pr=c.get('player_root',PLAYER)
   def put(a,data):

@@ -1,10 +1,11 @@
 """Complete dynamic-volume comparison using real original voice resolver and FTOL."""
 import json,math,struct
 from itertools import product
-from unicorn import Uc,UcError,UC_ARCH_X86,UC_MODE_32,UC_HOOK_CODE,UC_HOOK_MEM_READ,UC_HOOK_MEM_WRITE,UC_HOOK_MEM_INVALID,UC_PROT_READ
+from unicorn import Uc,UcError,UC_ARCH_X86,UC_MODE_32,UC_HOOK_CODE,UC_HOOK_MEM_READ,UC_HOOK_MEM_WRITE,UC_HOOK_MEM_INVALID,UC_PROT_ALL,UC_PROT_READ
 from unicorn.x86_const import *
 from matching_core import Coff
 from memory_digest import memory_digest
+from port_oracle_vm import CachedOracleVM
 from table_init.contract import BASE,STACK,STOP,CANDIDATE,PRESERVED,VALUES,digest,words
 from font_scan.contract import locked_conversion
 from windows_tracking import load_target
@@ -26,6 +27,39 @@ class Oracle:
   assert pe.get_data(NUMBERS-BASE,56)==struct.pack('<dddd8sdd',120.,1500.,1./1500.,1.,bytes(8),.75,65536.)
   assert digest(pe.get_data(0x57aa0,58))=='d6649c02e230173285a7353f6c16b5c4ddc7920ad90fe3bc166c5dc2f8f1eda9'
   self.runtime=locked_conversion(root,self.image)
+  self._vms={}
+  ram_buf=bytearray(b'\xa5'*(END-RAM))
+  for r in (RACERS,ALTERNATE):
+   for i in range(3):
+    struct.pack_into('<Q',ram_buf,r+i*18508-RAM,db(0. if r==RACERS else 1000.+50.*i))
+    struct.pack_into('<Q',ram_buf,r+i*18508+16-RAM,db(0. if r==RACERS else 2000.+70.*i))
+    struct.pack_into('<I',ram_buf,r+i*18508+0x528-RAM,0)
+  for i in range(4):
+   struct.pack_into('<II',ram_buf,SOURCES+8*i-RAM,i,(i<<16)|(i+1))
+   struct.pack_into('<I',ram_buf,DESCS+32*i+4-RAM,100+i*20)
+   struct.pack_into('<I',ram_buf,DESCS+32*i+12-RAM,200+i*30)
+   struct.pack_into('<i',ram_buf,POSITIONS+4*i-RAM,-1)
+  self._ram_init=bytes(ram_buf)
+  img_buf=bytearray(self.image)
+  img_buf[GENERATIONS-BASE:GENERATIONS-BASE+512]=bytes(512)
+  img_buf[POOL-BASE:POOL-BASE+10252]=b'\x6b'*10252
+  for i in range(4):
+   struct.pack_into('<H',img_buf,GENERATIONS+2*i-BASE,(i+1)&0xffff)
+  for a,v in [(COUNT,1),(SOURCE_ROOT,SOURCES),(DESC_ROOT,DESCS),(POS_ROOT,POSITIONS),(SETTING,1),(SPLIT,0),(ROOT,RACERS),(TRACK,0),(CAMERA,0),(LEADER,0),(DISABLED,0),(INITIALIZED,1)]:
+   struct.pack_into('<I',img_buf,a-BASE,v&0xffffffff)
+  struct.pack_into('<Q',img_buf,TIMER-BASE,db(0.))
+  self._img_init=bytes(img_buf)
+ def _get_vm(self,body):
+  vm=self._vms.get(body)
+  if vm is None:
+   regions=[(BASE,self._img_init,UC_PROT_ALL),(RAM,self._ram_init,UC_PROT_ALL),(STACK&~4095,b'\x5a'*4096,UC_PROT_ALL)]
+   if body is not None:regions.append((CANDIDATE,body.ljust(4096,b'\x00'),UC_PROT_ALL))
+   vm=CachedOracleVM(regions,readonly_pages=(NUMBERS&~4095,),
+                     read_hook_ranges=((BASE,BASE+self.size-1),(RAM,END-1)),
+                     code_hook_addrs=tuple(CALLS.values()),
+                     digest_filter=lambda low,_:BASE<=low<BASE+self.size or RAM<=low<END)
+   if len(self._vms)<4:self._vms[body]=vm
+  return vm
  def linked_body(self,raw):
   coff=Coff(raw);code,refs=coff.function('_sub_0042AA00');bound=bytearray(code)
   assert {(n,k) for _,n,k in refs}=={(n,20) for n in CALLS}|{(n,6) for n in PUBLIC}
@@ -41,6 +75,60 @@ class Oracle:
   return bytes(bound)
  def fp(self,e,c):return [e.reg_read(UC_X86_REG_FPCW),e.reg_read(UC_X86_REG_FPSW)&0x383f,e.reg_read(UC_X86_REG_FPTAG),[e.reg_read(UC_X86_REG_FP7-i) for i in range(c.get('depth',0))]]
  def capture(self,body,c):
+  if 'mode' in c or 'generation_outside' in c:return self._capture_fresh(body,c)
+  vm=self._get_vm(body);vm.reset();e=vm.uc
+  vm.write(STACK,words(STOP));e.reg_write(UC_X86_REG_ESP,STACK);e.reg_write(UC_X86_REG_EFLAGS,0x202)
+  for r,v in zip(PRESERVED,VALUES):e.reg_write(r,v)
+  depth=c.get('depth',0);e.reg_write(UC_X86_REG_FPCW,c.get('cw',0x37f))
+  for i in range(depth):e.reg_write(UC_X86_REG_FP7-i,(0xc000000000000000,0x3fff+i))
+  e.reg_write(UC_X86_REG_FPTAG,0xffff>>(2*depth));e.reg_write(UC_X86_REG_FPSW,((8-depth)%8)<<11|c.get('sticky',0))
+  for r in (RACERS,ALTERNATE):
+   px='world_x' if r==RACERS else 'alternate_world_x';pz='world_z' if r==RACERS else 'alternate_world_z'
+   for i in range(3):
+    if px+str(i) in c:vm.write(r+i*18508,struct.pack('<Q',c[px+str(i)]))
+    if pz+str(i) in c:vm.write(r+i*18508+16,struct.pack('<Q',c[pz+str(i)]))
+    if r==RACERS and 'finish'+str(i) in c:vm.write(r+i*18508+0x528,words(c['finish'+str(i)]))
+    elif r==ALTERNATE and 'finish'+str(i) in c:vm.write(r+i*18508+0x528,words(c['finish'+str(i)]))
+  for i in range(4):
+   si=str(i)
+   if 'generation'+si in c:vm.write(GENERATIONS+2*i,struct.pack('<H',c['generation'+si]&0xffff))
+   if 'descriptor'+si in c or 'handle'+si in c:vm.write(SOURCES+8*i,words(c.get('descriptor'+si,i),c.get('handle'+si,(i<<16)|(i+1))))
+   if 'x'+si in c:vm.write(DESCS+32*i+4,words(c['x'+si]))
+   if 'z'+si in c:vm.write(DESCS+32*i+12,words(c['z'+si]))
+   if 'position'+si in c:vm.write(POSITIONS+4*i,words(c['position'+si]))
+  for a,k in [(COUNT,'count'),(SOURCE_ROOT,'source_root'),(DESC_ROOT,'desc_root'),(POS_ROOT,'pos_root'),(SETTING,'setting'),(SPLIT,'split'),(ROOT,'root'),(TRACK,'track'),(CAMERA,'camera'),(LEADER,'leader'),(DISABLED,'disabled'),(INITIALIZED,'initialized')]:
+   if k in c:vm.write(a,words(c[k]))
+  if 'timer' in c:vm.write(TIMER,struct.pack('<Q',c['timer']))
+  trace=[];faults=[];conversions=[];before=self.fp(e,c)
+  def access(uc,kind,a,size,value,op):
+   if not (BASE<=a<BASE+self.size or RAM<=a<END):return
+   if op=='r':
+    try:value=int.from_bytes(uc.mem_read(a,size),'little')
+    except UcError:return
+   trace.append((op,a,size,value&((1<<(size*8))-1)))
+  def helper(uc,a,size,user):
+   if a==CALLS['__ftol']:
+    top=(uc.reg_read(UC_X86_REG_FPSW)>>11)&7;v=dict(value=uc.reg_read(UC_X86_REG_FP0+top),cw=uc.reg_read(UC_X86_REG_FPCW),flags=uc.reg_read(UC_X86_REG_FPSW)&0x3f)
+    conversions.append(v);trace.append(('convert',v['value'],v['cw'],v['flags']))
+    return
+   if a!=CALLS['_Audio_ResolveVoiceHandle']:return
+   sp=uc.reg_read(UC_X86_REG_ESP);handle,=struct.unpack('<I',uc.mem_read(sp+4,4));trace.append(('resolve',handle,self.fp(uc,c)))
+  def fault(uc,kind,a,size,value,user):faults.append((kind,a,size));return False
+  vm.on_mem=access;vm.on_code=helper;vm.on_invalid=fault
+  try:
+   try:e.emu_start(BASE+RVA if body is None else CANDIDATE,STOP,count=100000)
+   except UcError:
+    if not faults:raise
+  finally:
+   vm.on_mem=vm.on_code=vm.on_invalid=None
+  returned=not faults and e.reg_read(UC_X86_REG_EIP)==STOP;assert returned or faults,('unexplained instruction cap',c)
+  if returned:
+   assert e.reg_read(UC_X86_REG_ESP)==STACK+4 and e.mem_read(STACK,36)==words(STOP)+b'\x5a'*32
+   assert tuple(e.reg_read(r) for r in PRESERVED)==VALUES and not e.reg_read(UC_X86_REG_EFLAGS)&0x400
+   fp=self.fp(e,c);assert fp[0]==before[0] and not ((fp[1]^before[1])&0x3800) and fp[2:]==before[2:]
+  else:fp=[e.reg_read(UC_X86_REG_FPCW),e.reg_read(UC_X86_REG_FPSW)&0x3f]
+  return dict(final=dict(outcome='returned' if returned else 'fault',faults=faults,memory=vm.memory_tuples(),fp=fp),accesses=trace,conversions=conversions)
+ def _capture_fresh(self,body,c):
   e=Uc(UC_ARCH_X86,UC_MODE_32);e.mem_map(BASE,self.size);e.mem_write(BASE,self.image)
   e.mem_map(RAM,END-RAM);e.mem_write(RAM,b'\xa5'*(END-RAM));e.mem_map(STACK&~4095,4096);e.mem_write(STACK&~4095,b'\x5a'*4096)
   e.mem_write(STACK,words(STOP));e.reg_write(UC_X86_REG_ESP,STACK);e.reg_write(UC_X86_REG_EFLAGS,0x202)

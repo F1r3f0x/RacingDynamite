@@ -15,7 +15,7 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/'tools'))
 
-from port_behavior import CONTRACTS, replay_contracts, replay_costs, sha
+from port_behavior import CONTRACTS, MAX_REPLAY_WORKERS, replay_contracts, replay_costs, sha
 from port_check import check_files
 from port_dedup import seal, share, snapshot, verify_contents
 from port_evidence import read_receipt, replay_bytes, store_replay
@@ -80,7 +80,7 @@ class ParallelTests(unittest.TestCase):
         self.assertEqual(list(self.work.iterdir()), [])
 
     def test_invalid_limits_and_result_collisions_fail_before_build(self):
-        for n in (0, -1, 9):
+        for n in (0, -1, MAX_REPLAY_WORKERS + 1):
             with self.assertRaisesRegex(ValueError, 'workers'):
                 self.run_gate(n)
         self.rows[1]['contract'] = self.rows[0]['contract']
@@ -148,6 +148,15 @@ class StorageFormatTests(unittest.TestCase):
         with self.assertRaises(FileExistsError):
             store_replay(self.root, self.path, self.data)
         self.assertEqual(self.path.read_bytes(), self.data)
+
+    def test_large_replay_checks_each_chunk_before_retiring_original(self):
+        data = self.data * 64
+        self.path.write_bytes(data)
+        with patch('port_evidence._stream_verify_gzip',
+                   side_effect=lambda *args, on_chunk: on_chunk(b'wrong')), \
+                self.assertRaisesRegex(ValueError, 'Lossless'):
+            store_replay(self.root, self.path, data)
+        self.assertEqual(self.path.read_bytes(), data)
 
     def test_changed_runner_file_and_link_rejected(self):
         with self.assertRaisesRegex(ValueError, 'changed'):

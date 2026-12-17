@@ -8,7 +8,7 @@ On local master run `python tools/port_status.py --remaining` for the qualified 
 
 1. Inspect the authenticated Windows original, its callers, observable effects, data and ABI. Prefer a target with a testable caller in a playable subsystem. Record the scope, assumptions and coverage gaps.
 2. Write readable assembly-free C in a complete production `.c` owner. Update ownership, declarations and consumers when moving C++ code. Keep the pinned VC4.2 compiler, explicit `/TC`, production linker and hash-locked runtime. Preserve return values, caller-visible registers, side effects, error paths and evidenced bugs.
-3. Test the original and candidate on identical inputs. Compare observable results and ordering, add a function-scoped mutation that the tests detect, and exercise a native caller. Register the contract in `tools/port_behavior.py` or a modular manifest under `tracking/contracts/*.json` (new ports can use `tools/port_harness_v2.py` with reusable dirty-page Unicorn state and address-scoped hooks). Store its reviewed scope, exclusions, fixtures and private evidence hashes in `tracking/behavior/<rva>.json`. Keep incomplete work partial. Record the first observable difference and the evidence needed to revisit it. For quick iteration before the full gate, run `python ../run-build-scratch.py --private-wine -- uv run --frozen python tools/port_preflight.py --changed` (scratch-only, leaves `build/` untouched).
+3. Test the original and candidate on identical inputs. Compare observable results and ordering, add a function-scoped mutation that the tests detect, and exercise a native caller. Register the contract in `tools/port_behavior.py` or a modular manifest under `tracking/contracts/*.json` (new ports can use `tools/port_harness_v2.py` with reusable dirty-page Unicorn state and address-scoped hooks). Store its reviewed scope, exclusions, fixtures and private evidence hashes in `tracking/behavior/<rva>.json`. Keep incomplete work partial. Record the first observable difference and the evidence needed to revisit it. For quick iteration on the prepared Linux workspace, run `python ../run-build-scratch.py --private-wine -- uv run --frozen python tools/run_pinned_renderer.py -- python tools/port_preflight.py --changed`. This leaves `build/` untouched. With bubblewrap, the launcher scratch parent caches SQLite and unchanged objects unless you pass `--no-cache`. Selected owners always rebuild.
 4. Update the relevant game docs in the same commit when a port establishes or corrects a behavioral fact. Link the evidence and describe its limits. Update the README when project scope, setup, commands or verification instructions change.
 5. Stage explicit files and use the normal commit hook (`git config core.hooksPath .githooks`). Run under the workspace storage launcher with authenticated inputs and pinned tools. For a standalone staged check use `python ../run-build-scratch.py --private-wine -- sh .githooks/pre-commit`. The hook selects the shared renderer runtime before invoking `tools/workflow.py check --staged`. It rebuilds all owners, verifies the actual compiler frontend, links the game, and replays every accepted contract using the fresh production link. Contracts sharing an owner reuse one independent build. The tested body and relocations must belong to the production code. Failed behavioral controls, build or ABI failures, and regressions toward assembly block qualification.
 6. Promote a clean qualified topic with `python tools/port_behavior.py --merge-master /path/to/master-worktree`, or verify the local master commit with `python tools/port_behavior.py`. Refresh status after promotion.
@@ -94,12 +94,16 @@ qualification.
 
 ### Behavioral replay
 
-The gate compiles complete owners and independent contract owners in parallel across isolated Wine workers (up to `RACING_REPLAY_WORKERS`, default 6) and then runs the complete ledger against the fresh production link in the same warm worker prefixes. Each contract still runs its reviewed runner in a new process with a distinct output directory. The gate checks each case digest, mutation, native exit code, owner, production body and relocations. Results use ledger order regardless of completion order. Worker failures prevent publication. The gate waits for running workers and their Wine servers before releasing scratch. While `run-build-scratch.py` runs, full-workspace storage scans scale with available headroom (120 s when >= 20 GB below 295 GB, 45 s when >= 5 GB, 10 s below 5 GB) with 10 s scratch-growth checks in between.
+The gate compiles complete owners and independent contract owners in parallel across isolated Wine workers (up to `RACING_REPLAY_WORKERS`, default up to 12 by host CPU count) and then runs the complete ledger against the fresh production link in the same warm worker prefixes. Each contract still runs its reviewed runner in a new process with a distinct output directory. The gate checks each case digest, mutation, native exit code, owner, production body and relocations. Results use ledger order regardless of completion order. Worker failures prevent publication. The gate waits for running workers and their Wine servers before releasing scratch. While `run-build-scratch.py` runs, full-workspace storage scans scale with available headroom (120 s when >= 20 GB below 295 GB, 45 s when >= 5 GB, 10 s below 5 GB) with 10 s scratch-growth checks in between.
 
-The memory-intensive models hash each final emulator region in ascending
-128 KiB blocks with one SHA-256 state per original range. They still read
-all bytes, including untouched pages, and check the same reviewed digests.
-Short reads and memory errors stop qualification.
+The memory-intensive models check the same SHA-256 digests over complete
+emulator regions. The ten menu and race reviews that list
+[`port_oracle_vm.py`](../tools/port_oracle_vm.py) can reuse a VM across cases.
+They restore modified pages and CPU state before reuse. Region hashes combine
+the original clean bytes with reads of modified pages in address order.
+The [elimination review](../tracking/behavior/0x44890.json), for example,
+still uses a fresh emulator for special modes. The refresh checks the existing
+case digests, mutation counts and native exits. It adds no gameplay coverage.
 
 Parallel runs start contracts without timings first, then dispatch the
 longest previous replays first. Each new receipt records `elapsed_ms`.
@@ -107,7 +111,7 @@ For older Linux receipts the gate can estimate time from the creation of
 the output directory to the last write of the result. Missing timing data
 falls back to ledger order. Timings never substitute for case evidence.
 
-Set `RACING_REPLAY_WORKERS` to an integer from 1 to 8 to tune concurrency.
+Set `RACING_REPLAY_WORKERS` to an integer from 1 to 16 to tune concurrency.
 Use 1 to diagnose a failure with the launcher's single prefix. For example,
 run this standalone staged check only when an additional qualification is needed.
 

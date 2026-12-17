@@ -2,10 +2,11 @@
 import struct
 from itertools import product
 import pefile
-from unicorn import Uc,UcError,UC_ARCH_X86,UC_MODE_32,UC_HOOK_CODE,UC_HOOK_MEM_READ,UC_HOOK_MEM_WRITE,UC_HOOK_MEM_INVALID,UC_PROT_READ
+from unicorn import Uc,UcError,UC_ARCH_X86,UC_MODE_32,UC_HOOK_CODE,UC_HOOK_MEM_READ,UC_HOOK_MEM_WRITE,UC_HOOK_MEM_INVALID,UC_PROT_ALL,UC_PROT_READ
 from unicorn.x86_const import *
 from matching_core import Coff
 from memory_digest import memory_digest
+from port_oracle_vm import CachedOracleVM
 from table_init.contract import BASE,STACK,STOP,CANDIDATE,PRESERVED,VALUES,digest,words
 from font_scan.contract import locked_conversion
 from windows_tracking import load_target
@@ -27,6 +28,27 @@ class Oracle:
   assert pe.get_data(FILENAME-BASE,12)==b'ign_win.btz\0'
   assert pe.get_data(0x7ad50,12)==struct.pack('<df',1./16384.,0.)
   self.runtime=locked_conversion(root,self.image);self.rng_provider=locked_crt_rng(root,self.image)
+  self._vms={}
+  ram_buf=bytearray(b'\xa5'*(END-RAM))
+  struct.pack_into('<I',ram_buf,SEED-RAM,1)
+  self._ram_init=bytes(ram_buf)
+  img_buf=bytearray(self.image)
+  img_buf[SETTINGS-BASE:SETTINGS-BASE+0x597]=bytes((i*37+11)&255 for i in range(0x597))
+  for i in range(11):struct.pack_into('<I',img_buf,ORDER+i*4-BASE,0x13570000+i)
+  for a,v in [(MODE,3),(COUNT,3),(NETWORK,2),(SCREEN,0x12345678),(RESOLUTION,0x23456789)]:
+   struct.pack_into('<I',img_buf,a-BASE,v&0xffffffff)
+  self._img_init=bytes(img_buf)
+ def _get_vm(self,body):
+  vm=self._vms.get(body)
+  if vm is None:
+   regions=[(BASE,self._img_init,UC_PROT_ALL),(RAM,self._ram_init,UC_PROT_ALL),(STACK&~4095,b'\x5a'*4096,UC_PROT_ALL)]
+   if body is not None:regions.append((CANDIDATE,body.ljust(4096,b'\x00'),UC_PROT_ALL))
+   vm=CachedOracleVM(regions,
+                     read_hook_ranges=((BASE,BASE+self.size-1),(RAM,END-1)),
+                     code_hook_addrs=(*CALLS.values(),RAND),
+                     digest_filter=lambda low,_:BASE<=low<BASE+self.size or RAM<=low<END)
+   if len(self._vms)<4:self._vms[body]=vm
+  return vm
  def linked_body(self,raw):
   code,refs=Coff(raw).function('_sub_004225D0');bound=bytearray(code)
   assert {(n,k) for _,n,k in refs}=={(n,20) for n in CALLS}|{(n,6) for n in PUBLIC}
@@ -38,6 +60,58 @@ class Oracle:
   return bytes(bound)
  def fp(self,e,c):return [e.reg_read(UC_X86_REG_FPCW),e.reg_read(UC_X86_REG_FPSW)&0x383f,e.reg_read(UC_X86_REG_FPTAG),[e.reg_read(UC_X86_REG_FP7-i) for i in range(c.get('depth',0))]]
  def capture(self,body,c):
+  if 'mode' in c:return self._capture_fresh(body,c)
+  vm=self._get_vm(body);vm.reset();e=vm.uc
+  vm.write(STACK,words(STOP));e.reg_write(UC_X86_REG_ESP,STACK);e.reg_write(UC_X86_REG_EFLAGS,0x202)
+  for r,v in zip(PRESERVED,VALUES):e.reg_write(r,v)
+  depth=c.get('depth',0);e.reg_write(UC_X86_REG_FPCW,c.get('cw',0x37f))
+  for i in range(depth):e.reg_write(UC_X86_REG_FP7-i,(0xc000000000000000,0x3fff+i))
+  e.reg_write(UC_X86_REG_FPTAG,0xffff>>(2*depth));e.reg_write(UC_X86_REG_FPSW,((8-depth)%8)<<11|c.get('sticky',0));before=self.fp(e,c)
+  for a,k in [(MODE,'game_mode'),(COUNT,'count'),(NETWORK,'network'),(SCREEN,'screen'),(RESOLUTION,'resolution')]:
+   if k in c:vm.write(a,words(c[k]))
+  if 'seed' in c:vm.write(SEED,words(c['seed']))
+  trace=[];faults=[];files=[];unit_calls=0;random_calls=0;conversions=0
+  def access(uc,kind,a,size,value,op):
+   if not (BASE<=a<BASE+self.size or RAM<=a<END):return
+   if op=='r':
+    try:value=int.from_bytes(uc.mem_read(a,size),'little')
+    except UcError:return
+   trace.append((op,a,size,value&((1<<(8*size))-1)))
+  def ret(uc,value):
+   sp=uc.reg_read(UC_X86_REG_ESP);uc.reg_write(UC_X86_REG_EAX,value&0xffffffff);uc.reg_write(UC_X86_REG_ECX,0xdead1234);uc.reg_write(UC_X86_REG_EDX,0xbeef5678);uc.reg_write(UC_X86_REG_EFLAGS,0xad7)
+   uc.reg_write(UC_X86_REG_ESP,sp+4);uc.reg_write(UC_X86_REG_EIP,int.from_bytes(uc.mem_read(sp,4),'little'))
+  def code(uc,a,size,user):
+   nonlocal unit_calls,random_calls,conversions
+   if a==CALLS['_Random_GetUnitFloat']:
+    unit_calls+=1;trace.append(('unit',unit_calls,uc.reg_read(UC_X86_REG_FPCW),uc.reg_read(UC_X86_REG_FPSW)&0x3f));return
+   if a==RAND:
+    old=int.from_bytes(uc.mem_read(SEED,4),'little');new=(214013*old+2531011)&0xffffffff;vm.write(SEED,words(new));value=(new>>16)&0x7fff
+    values=c.get('rng',[])
+    if random_calls<len(values):value=values[random_calls]
+    random_calls+=1;trace.append(('crt-random',random_calls,old,new,value&0xffffffff));ret(uc,value);return
+   if a==CALLS['__ftol']:
+    conversions+=1;top=(uc.reg_read(UC_X86_REG_FPSW)>>11)&7;trace.append(('convert',conversions,uc.reg_read(UC_X86_REG_FP0+top),uc.reg_read(UC_X86_REG_FPCW),uc.reg_read(UC_X86_REG_FPSW)&0x3f));return
+   if a!=CALLS['_File_Write']:return
+   sp=uc.reg_read(UC_X86_REG_ESP);args=struct.unpack('<3I',uc.mem_read(sp+4,12));filename=bytes(uc.mem_read(args[0],12));payload=bytes(uc.mem_read(args[1],args[2]));files.append((args,filename.hex(),payload.hex()))
+   trace.append(('file',args,filename.hex(),payload.hex(),uc.reg_read(UC_X86_REG_FPCW),uc.reg_read(UC_X86_REG_FPSW)&0x3f))
+   ret(uc,c.get('file_result',1))
+  def invalid(uc,kind,a,size,value,user):faults.append((kind,a,size));return False
+  vm.on_mem=access;vm.on_code=code;vm.on_invalid=invalid
+  try:
+   try:e.emu_start(BASE+RVA if body is None else CANDIDATE,STOP,count=100000)
+   except UcError:
+    if not faults:raise
+  finally:
+   vm.on_mem=vm.on_code=vm.on_invalid=None
+  returned=not faults and e.reg_read(UC_X86_REG_EIP)==STOP;assert returned or faults
+  fp=self.fp(e,c)
+  if returned:
+   assert e.reg_read(UC_X86_REG_ESP)==STACK+4 and e.mem_read(STACK,36)==words(STOP)+b'\x5a'*32
+   assert tuple(e.reg_read(r) for r in PRESERVED)==VALUES and not e.reg_read(UC_X86_REG_EFLAGS)&0x400
+   assert fp[0]==before[0] and not((fp[1]^before[1])&0x3800) and fp[2:]==before[2:]
+  else:fp=[fp[0],fp[1]&0x3f]
+  return dict(final=dict(outcome='returned' if returned else 'fault',faults=faults,memory=vm.memory_tuples(),fp=fp,files=files,random_calls=random_calls,unit_calls=unit_calls,conversions=conversions),accesses=trace)
+ def _capture_fresh(self,body,c):
   e=Uc(UC_ARCH_X86,UC_MODE_32);e.mem_map(BASE,self.size);e.mem_write(BASE,self.image);e.mem_map(RAM,END-RAM);e.mem_write(RAM,b'\xa5'*(END-RAM))
   e.mem_map(STACK&~4095,4096);e.mem_write(STACK&~4095,b'\x5a'*4096);e.mem_write(STACK,words(STOP));e.reg_write(UC_X86_REG_ESP,STACK);e.reg_write(UC_X86_REG_EFLAGS,0x202)
   for r,v in zip(PRESERVED,VALUES):e.reg_write(r,v)

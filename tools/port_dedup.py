@@ -1,5 +1,6 @@
 """Seal a finished, unpublished proof. Never share files between runs."""
 from collections import defaultdict
+from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import json
 import os
@@ -10,39 +11,67 @@ import uuid
 from port_evidence import artifact
 
 
+def _hash_snapshot_task(item):
+    path_str, rel, key, siblings = item
+    with open(path_str, 'rb') as stream:
+        digest_hex = hashlib.file_digest(stream, 'sha256').hexdigest()
+        after = os.fstat(stream.fileno())
+    if key != (after.st_dev, after.st_ino, after.st_size, after.st_mtime_ns, after.st_ctime_ns):
+        raise ValueError('Proof changed while hashing: ' + rel)
+    for sib_path, sib_rel in siblings:
+        sib_info = os.lstat(sib_path)
+        if key != (sib_info.st_dev, sib_info.st_ino, sib_info.st_size, sib_info.st_mtime_ns, sib_info.st_ctime_ns):
+            raise ValueError('Proof changed while hashing: ' + sib_rel)
+    return rel, siblings, digest_hex
+
+
 def snapshot(root):
     """Hash every path and file, including logs and unreferenced auxiliary inputs."""
-    entries = {}
-    shared = {}
     if root.is_symlink():
         raise ValueError('Symlinked proof root')
+    entries = {}
+    by_inode = {}
+    tasks = []
+    root_str = str(root)
+    stack = [(root_str, '')]
+    while stack:
+        dir_path, rel_prefix = stack.pop()
+        with os.scandir(dir_path) as it:
+            for entry in it:
+                rel = f'{rel_prefix}/{entry.name}' if rel_prefix else entry.name
+                info = entry.stat(follow_symlinks=False)
+                mode = info.st_mode
+                if stat.S_ISDIR(mode):
+                    entries[rel] = None
+                    stack.append((entry.path, rel))
+                elif stat.S_ISREG(mode):
+                    # Cache only known hard links for this traversal. The directory
+                    # digest still covers each path. Never trust an earlier scan.
+                    key = (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns)
+                    if info.st_nlink > 1:
+                        by_inode.setdefault(key, []).append((entry.path, rel))
+                    else:
+                        tasks.append((entry.path, rel, key, ()))
+                else:
+                    raise ValueError('Unexpected proof entry: ' + rel)
 
-    def visit(directory):
-        for path in directory.iterdir():
-            name = path.relative_to(root).as_posix()
-            info = path.lstat()
-            mode = info.st_mode
-            if stat.S_ISDIR(mode):
-                entries[name] = None
-                visit(path)
-            elif stat.S_ISREG(mode):
-                # Cache only known hard links for this traversal. The directory
-                # digest still covers each path. Never trust an earlier scan.
-                key = (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns)
-                if info.st_nlink > 1 and key in shared:
-                    entries[name] = shared[key]
-                    continue
-                with path.open('rb') as stream:
-                    entries[name] = hashlib.file_digest(stream, 'sha256').hexdigest()
-                    after = os.fstat(stream.fileno())
-                if key != (after.st_dev, after.st_ino, after.st_size, after.st_mtime_ns, after.st_ctime_ns):
-                    raise ValueError('Proof changed while hashing: ' + name)
-                if info.st_nlink > 1:
-                    shared[key] = entries[name]
-            else:
-                raise ValueError('Unexpected proof entry: ' + name)
+    for key, grp in by_inode.items():
+        first_path, first_rel = grp[0]
+        tasks.append((first_path, first_rel, key, tuple(grp[1:])))
 
-    visit(root)
+    if len(tasks) < 64:
+        for item in tasks:
+            rel, siblings, digest_hex = _hash_snapshot_task(item)
+            entries[rel] = digest_hex
+            for _, sib_rel in siblings:
+                entries[sib_rel] = digest_hex
+    else:
+        workers = min(12, os.cpu_count() or 4)
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            for rel, siblings, digest_hex in pool.map(_hash_snapshot_task, tasks, chunksize=64):
+                entries[rel] = digest_hex
+                for _, sib_rel in siblings:
+                    entries[sib_rel] = digest_hex
     return entries
 
 
@@ -57,12 +86,20 @@ def verify_contents(receipt):
             raise ValueError('Retained proof paths or contents changed')
 
 
-def share(source, destination):
+def share(source, destination, *, expected_bytes=None):
     """Atomically replace only an identical copy, leaving both paths on failure."""
     temporary = destination.with_name('.link-' + uuid.uuid4().hex)
     os.link(source, temporary)
     try:
-        if temporary.read_bytes() != destination.read_bytes():
+        if expected_bytes is None:
+            left = temporary.read_bytes()
+        else:
+            src_info = os.lstat(source)
+            tmp_info = os.lstat(temporary)
+            if (tmp_info.st_dev, tmp_info.st_ino) != (src_info.st_dev, src_info.st_ino):
+                raise ValueError('Replay input changed before deduplication')
+            left = expected_bytes
+        if left != destination.read_bytes():
             raise ValueError('Replay input changed before deduplication')
         temporary.replace(destination)
     finally:
@@ -158,7 +195,7 @@ def seal(receipt):
         first.chmod(mode & ~0o222)
         for path, _ in pairs[1:]:
             size = path.stat().st_blocks * 512
-            share(first, path)
+            share(first, path, expected_bytes=first_bytes)
             count += 1
             saved += size
     if snapshot(root) != before:

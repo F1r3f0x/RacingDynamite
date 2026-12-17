@@ -2,10 +2,11 @@
 import math,struct
 from itertools import product
 import pefile
-from unicorn import Uc,UcError,UC_ARCH_X86,UC_MODE_32,UC_HOOK_CODE,UC_HOOK_MEM_READ,UC_HOOK_MEM_WRITE,UC_HOOK_MEM_INVALID,UC_PROT_READ
+from unicorn import Uc,UcError,UC_ARCH_X86,UC_MODE_32,UC_HOOK_CODE,UC_HOOK_MEM_READ,UC_HOOK_MEM_WRITE,UC_HOOK_MEM_INVALID,UC_PROT_ALL,UC_PROT_READ
 from unicorn.x86_const import *
 from matching_core import Coff
 from memory_digest import memory_digest
+from port_oracle_vm import CachedOracleVM
 from table_init.contract import BASE,STACK,STOP,CANDIDATE,PRESERVED,VALUES,digest,words
 from font_scan.contract import locked_conversion
 from windows_tracking import load_target
@@ -24,6 +25,32 @@ class Oracle:
   assert digest(pe.get_data(0x34190,496))=='8aeab0935d55d348fbc49352f34a6b9586a6438478cb57de95eae8f35dc29f0e'
   assert self.image[ERRORS-BASE:ERRORS-BASE+35]==b'FEL VID LI_MOVEOBJECT TRAN SPRITE\n\0'
   self.runtime=locked_conversion(root,self.image)
+  self._vms={}
+  ram_buf=bytearray(b'\xa5'*(END-RAM))
+  for at in [DESC,OTHER]:
+   struct.pack_into('<8I',ram_buf,at-RAM,0x13579bdf,1,2,3,4,5,6,0)
+  for arena in (RACERS,ALTERNATE):
+   for j in range(3):
+    values=[db(value) if arena==RACERS and j==0 else db(value+j*13+(30 if arena==ALTERNATE else 0)) for _,value in [('x',300.5),('y',-7.25),('z',1.75)]]
+    struct.pack_into('<3Q',ram_buf,arena+18508*j-RAM,*values)
+  p=[11,0,-1025,368641,0x7fffffff,17,-23,31,0,3]+[0x6b6b6b6b]*15
+  ram_buf[PARTICLE-RAM:PARTICLE-RAM+100]=words(*p)
+  self._ram_init=bytes(ram_buf)
+  img_buf=bytearray(self.image)
+  for a,v in [(ROOT,(DESC-2*32)&0xffffffff),(RACER_ROOT,RACERS),(WIDTH,320),(HEIGHT,200)]:
+   struct.pack_into('<I',img_buf,a-BASE,v&0xffffffff)
+  self._img_init=bytes(img_buf)
+ def _get_vm(self,body):
+  vm=self._vms.get(body)
+  if vm is None:
+   regions=[(BASE,self._img_init,UC_PROT_ALL),(RAM,self._ram_init,UC_PROT_ALL),(STACK&~4095,b'\x5a'*4096,UC_PROT_ALL)]
+   if body is not None:regions.append((CANDIDATE,body.ljust(4096,b'\x00'),UC_PROT_ALL))
+   vm=CachedOracleVM(regions,
+                     read_hook_ranges=((BASE,BASE+self.size-1),(RAM,END-1)),
+                     code_hook_addrs=tuple(CALLS.values()),
+                     digest_filter=lambda low,_:BASE<=low<BASE+self.size or RAM<=low<END)
+   if len(self._vms)<4:self._vms[body]=vm
+  return vm
  def linked_body(self,raw):
   code,refs=Coff(raw).function('_sub_00432BB0');bound=bytearray(code)
   assert {(n,k) for _,n,k in refs}=={(n,20) for n in CALLS}|{(n,6) for n in PUBLIC}
@@ -35,6 +62,61 @@ class Oracle:
   return bytes(bound)
  def fp(self,e,c):return [e.reg_read(UC_X86_REG_FPCW),e.reg_read(UC_X86_REG_FPSW)&0x383f,e.reg_read(UC_X86_REG_FPTAG),[e.reg_read(UC_X86_REG_FP7-i) for i in range(c.get('depth',0))]]
  def capture(self,body,c):
+  if 'mode' in c or 'particle' in c:return self._capture_fresh(body,c)
+  vm=self._get_vm(body);vm.reset();e=vm.uc
+  slot=c.get('slot',2)&0xffffffff
+  if 'descriptor' in c or 'slot' in c:vm.write(ROOT,words((c.get('descriptor',DESC)-slot*32)&0xffffffff))
+  if 'racer_root' in c:vm.write(RACER_ROOT,words(c['racer_root']))
+  if 'state' in c:
+   for at in [DESC,OTHER]:vm.write(at+28,words(c['state']))
+  if 'width' in c:vm.write(WIDTH,words(c['width']))
+  if 'height' in c:vm.write(HEIGHT,words(c['height']))
+  for idx,name in [(0,'x'),(1,'y'),(2,'z')]:
+   if name in c:vm.write(RACERS+idx*8,struct.pack('<Q',c[name]))
+  for idx,key in [(1,'index'),(2,'angle_x'),(3,'angle_y'),(4,'angle_z'),(5,'step_x'),(6,'step_y'),(7,'step_z'),(8,'age'),(9,'lifetime')]:
+   if key in c:vm.write(PARTICLE+idx*4,words(c[key]))
+  for index,value in c.get('fields',[]):vm.write(PARTICLE+index*4,words(value))
+  vm.write(STACK,words(STOP,PARTICLE,slot));e.reg_write(UC_X86_REG_ESP,STACK);e.reg_write(UC_X86_REG_EFLAGS,0x202)
+  for r,v in zip(PRESERVED,VALUES):e.reg_write(r,v)
+  depth=c.get('depth',0);e.reg_write(UC_X86_REG_FPCW,c.get('cw',0x37f))
+  for i in range(depth):e.reg_write(UC_X86_REG_FP7-i,(0xc000000000000000,0x3fff+i))
+  e.reg_write(UC_X86_REG_FPTAG,0xffff>>(2*depth));e.reg_write(UC_X86_REG_FPSW,((8-depth)%8)<<11|c.get('sticky',0));before=self.fp(e,c)
+  trace=[];faults=[];call_count=0;conversions=0
+  def access(uc,kind,a,size,value,op):
+   if not (BASE<=a<BASE+self.size or RAM<=a<END):return
+   if op=='r':
+    try:value=int.from_bytes(uc.mem_read(a,size),'little')
+    except UcError:return
+   trace.append((op,a,size,value&((1<<(8*size))-1)))
+  def code(uc,a,size,user):
+   nonlocal call_count,conversions
+   if a==CALLS['__ftol']:
+    conversions+=1;top=(uc.reg_read(UC_X86_REG_FPSW)>>11)&7;trace.append(('convert',conversions,uc.reg_read(UC_X86_REG_FP0+top),uc.reg_read(UC_X86_REG_FPCW),uc.reg_read(UC_X86_REG_FPSW)&0x3f))
+    return
+   names=[n for n,v in CALLS.items() if v==a]
+   if not names:return
+   name,=names;sp=uc.reg_read(UC_X86_REG_ESP);argc=7 if name=='_Lisa_SetDynamicObjectMesh' else 1
+   args=struct.unpack('<'+'I'*argc,uc.mem_read(sp+4,argc*4));trace.append(('call',name,args,self.fp(uc,c)));call_count+=1
+   result=c.get('update_result',0) if name=='_Lisa_UpdateObjectSpatialGrid' else (0x89abcdef^call_count)
+   uc.reg_write(UC_X86_REG_EFLAGS,0x202|(c.get('child_flags',0)&0x8d5));uc.reg_write(UC_X86_REG_EAX,result&0xffffffff);uc.reg_write(UC_X86_REG_ECX,0xdead0123);uc.reg_write(UC_X86_REG_EDX,0xbeef4567)
+   uc.reg_write(UC_X86_REG_ESP,sp+4);uc.reg_write(UC_X86_REG_EIP,int.from_bytes(uc.mem_read(sp,4),'little'))
+  def invalid(uc,kind,a,size,value,user):faults.append((kind,a,size));return False
+  vm.on_mem=access;vm.on_code=code;vm.on_invalid=invalid
+  try:
+   try:e.emu_start(BASE+RVA if body is None else CANDIDATE,STOP,count=100000)
+   except UcError:
+    if not faults:raise
+  finally:
+   vm.on_mem=vm.on_code=vm.on_invalid=None
+  returned=not faults and e.reg_read(UC_X86_REG_EIP)==STOP;assert returned or faults
+  fp=self.fp(e,c)
+  if returned:
+   assert e.reg_read(UC_X86_REG_ESP)==STACK+4 and e.mem_read(STACK,4)==words(STOP) and e.mem_read(STACK+12,32)==b'\x5a'*32
+   assert tuple(e.reg_read(r) for r in PRESERVED)==VALUES and not e.reg_read(UC_X86_REG_EFLAGS)&0x400
+   assert fp[0]==before[0] and not ((fp[1]^before[1])&0x3800) and fp[2:]==before[2:]
+  else:fp=[fp[0],fp[1]&0x3f]
+  return dict(final=dict(outcome='returned' if returned else 'fault',faults=faults,memory=vm.memory_tuples(),fp=fp,conversions=conversions),accesses=trace)
+ def _capture_fresh(self,body,c):
   e=Uc(UC_ARCH_X86,UC_MODE_32);e.mem_map(BASE,self.size);e.mem_write(BASE,self.image);e.mem_map(RAM,END-RAM);e.mem_write(RAM,b'\xa5'*(END-RAM))
   e.mem_map(STACK&~4095,4096);e.mem_write(STACK&~4095,b'\x5a'*4096)
   particle=c.get('particle',PARTICLE);slot=c.get('slot',2)&0xffffffff;geo=(GEOMETRY+slot*800)&0xffffffff;mode=c.get('mode','')
