@@ -1,0 +1,47 @@
+{
+  "rva": 195712,
+  "symbol": "sub_0042FC80",
+  "owner": "decomp/src/race.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "race-flying-parts-v1",
+  "scope": "Type 5 flying parts. Compare ordered shared reads, writes, calls, conversions and final geometry, descriptors, particle pool, scratch tails and RNG. Cover both child modes, threshold draws, replacement and rejection, sound arguments, grid errors, signed wrap, expiry, descriptor redirection and two first faults. Changing >= to > delays removal.",
+  "assumptions": [
+    "Authenticated 1652-byte entry SHA-256 47b2ec0e003555ca25fd22b77efb87b386765fbeed9debf9ed4ee38b5d5f6c52. Check the 496-byte dispatcher, type 5 jump table entry and call at VA 0x4341d7. Execute original RNG, CRT draw, FTOL and publisher.",
+    "Pinned VC4.2 /TC x86 cdecl void(SceneryParticle *, int32_t). Check return address, ESP, nonvolatiles and clear DF. Empty x87 stack and masked exceptions. Compare control, TOP, tags and exception bits with twelve precision and rounding combinations for drag.",
+    "The linked dispatcher creates the mesh, publishes into a previous slot, advances the grid, retires the part and skips inactive slots. Delayed expiry exits 83."
+  ],
+  "exclusions": [
+    "Emulation observes mesh, spatial grid, hide, log and sound calls at their boundaries. Descriptor and packet changes are controlled interventions. Native controls use the real grid and a seed that skips sound.",
+    "Faults stop at a missing camera or truncated descriptor. No recovery, arbitrary aliasing, races, unmasked traps, volatile register or private stack equivalence. No rendering, playback or whole-race verdict."
+  ],
+  "fixtures": {
+    "tests/race_flying_parts/run.py": "f0a2351803dff067dc2e08d71d3db92a58323df43412c29eb2fa1970fbf3aebc",
+    "tests/race_flying_parts/caller.c": "18cb9547624d5217fac094763327e7e776206728056fe20cddc9efa75556c292",
+    "tests/font_scan/contract.py": "cbf095437b152f8ff33f0a735545b43c35afc7266c56aa34692858ef423128f4",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_harness_v2.py": "6d1d0b94e244847d7cf02e4edf0c2e385d6382aacfc1a9dddf38cfc4b44f2715",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82",
+    "tools/matching_core.py": "56bd7503aa01043143cef4193d8fdb48a2b4a35598776716fec28171c6c1d42c",
+    "tools/vendor_runtime.py": "746ce6e23d58a049150d14a811f75c2ea5fd51916817ee276c593271e7aca17b",
+    "tools/windows_tracking.py": "9c9c4fcf86246173048f5aab5f50ab1eba1218f6567c207fe91b8a574a701a38",
+    "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
+  },
+  "review": {
+    "commit": "22e36e191512506453a5facae0d0c6259f1edd49",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/race-flying-parts-v1/22e36e191512506453a5facae0d0c6259f1edd49",
+    "result": "build/race-flying-parts/5c829fb12c31498bac6796af32e9eb1e/result.json",
+    "result_sha256": "a251265bdca79408a8dca7a472ff8a8ca80912e471c9ab34cfddc83707d80fce",
+    "owner_sha256": "46c67759f3dc11ecc6240c48182032f78983c01d1432974032551ff2c2cf94ff",
+    "link_report_sha256": "11ce1579303fb7c08b7f14a0af998c8d2c4c4425acb169c28c3714aca491f217",
+    "cases_sha256": "5974548d17d8f33d1c508dd62a1fd1c27ee2435459b580a3ce218ba152ff1d4f",
+    "cases": 122,
+    "mutation_detections": 77,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 83
+    }
+  }
+}

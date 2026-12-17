@@ -6810,165 +6810,6 @@ const volatile double g_raceRandomParticleDragScale = 0.0009765625; /* VA0047A20
 extern int32_t g_raceRandomParticleFrames[7][4];
 typedef char RaceRandomFrames112[(sizeof(g_raceRandomParticleFrames) == 112) ? 1 : -1];
 typedef char RaceRandomError36[(sizeof(g_raceParticleErrors.flying_parts) == 36) ? 1 : -1];
-#define RANDOM_MESH() ((volatile RaceRandomParticleMesh *)((uint32_t)g_sceneryGeometryRecords + (uint32_t)slot * 800u))
-#define RANDOM_DESCRIPTOR() ((volatile LisaObjectDescriptor *)((uint32_t)g_pSceneryObjectDescriptors + (uint32_t)slot * 32u))
-#define RANDOM_WRAP(v) do { \
-    if ((v) > 0x384000) (v) = (int32_t)((uint32_t)(v) - 0x384000u); \
-    if ((v) < 0) (v) = (int32_t)((uint32_t)(v) + 0x384000u); \
-} while (0)
-/* @original sub_0042FC80 (IGN_WIN.EXE @ 0x0042FC80, original source unknown)
- * @fidelity EXACT
- */
-void sub_0042FC80(SceneryParticle *particle, int32_t slot)
-{
-    volatile SceneryParticle *p = particle;
-    volatile RaceRandomParticleMesh *mesh;
-    volatile LisaObjectDescriptor *descriptor;
-    int32_t x, y, z, vx, vy, vz, drag, gravity;
-    int32_t ax, ay, az, sx, sy, sz, material, variant, mode, age, lifetime;
-    int32_t converted, sound_x, sound_z;
-    unsigned short status;
-    y = p->pos_y; x = p->pos_x; z = p->pos_z;
-    vx = p->vel_x; vy = p->vel_y; vz = p->vel_z;
-    drag = p->drag; gravity = p->gravity;
-    ax = p->field_24; az = p->field_2c; ay = p->field_28;
-    sx = p->rot_x; sy = p->rot_y; sz = p->rot_z;
-    material = p->field_3c; variant = p->field_40; mode = p->field_44;
-    age = p->field_48; lifetime = p->field_4c;
-    if (age == 0) {
-        mesh = RANDOM_MESH(); mesh->vertex_count = 3; mesh->polygon_count = 2;
-        __asm { call Random_GetUnitFloat }
-        __asm { fmul g_raceRandomParticlePositiveRange }
-        __asm { fadd g_raceRandomParticleFirstBias }
-        mesh->vertices[0].x = (int32_t)_ftol();
-        mesh->vertices[0].y = 0; mesh->vertices[0].z = 0;
-        __asm { call Random_GetUnitFloat }
-        __asm { fmul g_raceRandomParticleNegativeRange }
-        __asm { fsub g_raceRandomParticleVertexBias }
-        mesh->vertices[1].x = (int32_t)_ftol();
-        mesh->vertices[1].y = 0;
-        __asm { call Random_GetUnitFloat }
-        __asm { fmul g_raceRandomParticleNegativeRange }
-        __asm { fsub g_raceRandomParticleVertexBias }
-        mesh->vertices[1].z = (int32_t)_ftol();
-        __asm { call Random_GetUnitFloat }
-        __asm { fmul g_raceRandomParticleNegativeRange }
-        __asm { fsub g_raceRandomParticleVertexBias }
-        mesh->vertices[2].x = (int32_t)_ftol();
-        mesh->vertices[2].y = 0;
-        __asm { call Random_GetUnitFloat }
-        __asm { fmul g_raceRandomParticlePositiveRange }
-        __asm { fadd g_raceRandomParticleVertexBias }
-        mesh->vertices[2].z = (int32_t)_ftol();
-        mesh->faces[0].field_00 = 15;
-        mesh->faces[0].indices[0] = 0; mesh->faces[0].indices[1] = 1; mesh->faces[0].indices[2] = 2;
-        mesh->faces[0].field_10 = material;
-        mesh->faces[1].field_00 = 15;
-        mesh->faces[1].indices[0] = 0; mesh->faces[1].indices[1] = 2; mesh->faces[1].indices[2] = 1;
-        mesh->faces[1].field_10 = material;
-        descriptor = RANDOM_DESCRIPTOR();
-        Lisa_SetDynamicObjectMesh(descriptor, (const volatile LisaObjectMesh *)mesh, NULL, 200, 0, 0, 0);
-    }
-    if (mode == 0 || mode == 1) {
-        __asm { call Random_GetUnitFloat }
-        __asm { fcomp g_raceRandomParticleEmissionLimit }
-        __asm { fnstsw status }
-        if (!(status & 0x4100)) {
-            g_raceParticleScratch.pos_x = x; g_raceParticleScratch.pos_y = y; g_raceParticleScratch.pos_z = z;
-            if (mode == 0) {
-                g_raceParticleScratch.type = 1; g_raceParticleScratch.vel_x = 0;
-            } else {
-                g_raceParticleScratch.vel_x = 0; g_raceParticleScratch.type = 1;
-            }
-            __asm { call Random_GetUnitFloat }
-            __asm { fadd g_raceRandomParticleVelocityBias }
-            if (mode == 1) { __asm { fmul g_raceRandomParticleFixedScale } }
-            g_raceParticleScratch.vel_y = (int32_t)_ftol();
-            g_raceParticleScratch.vel_z = 0; g_raceParticleScratch.gravity = 0; g_raceParticleScratch.field_28 = 0;
-            g_raceParticleScratch.drag = 1024;
-            if (mode == 0) {
-                g_raceParticleScratch.field_2c = 409;
-                g_raceParticleScratch.field_24 = (int32_t)((uint32_t)variant + 4u);
-            } else {
-                g_raceParticleScratch.field_24 = 7;
-                g_raceParticleScratch.field_2c = 256;
-            }
-            g_raceParticleScratch.field_3c = 0; g_raceParticleScratch.field_40 = 0;
-            g_raceParticleScratch.field_44 = 0; g_raceParticleScratch.field_48 = 0;
-            g_raceParticleScratch.field_4c = 0; g_raceParticleScratch.life = 0;
-            if (mode == 0) g_raceParticleScratch.field_54 = 0;
-            g_raceParticleScratch.rot_x = 0xc800;
-            if (mode == 1) g_raceParticleScratch.field_54 = 0;
-            g_raceParticleScratch.rot_y = 0x800;
-            g_raceParticleScratch.rot_z = (int32_t)(mode == 0 ? g_raceEffectFrames498118 : g_raceRandomParticleFrames);
-            g_raceParticleScratch.field_58 = mode == 0 ? 19 : 28;
-            converted = (int32_t)sub_00434380((const SceneryParticle *)&g_raceParticleScratch);
-            if (mode == 1 && converted != -1) {
-                __asm { call Random_GetUnitFloat }
-                __asm { fmul g_raceRandomParticleSoundRange }
-                __asm { fcomp g_raceRandomParticleSoundLimit }
-                __asm { fnstsw status }
-                if (status & 0x100) {
-                    sound_z = z / 1024; sound_x = x / 1024;
-                    __asm { push sound_z }
-                    __asm { fild dword ptr [esp] }
-                    __asm { fstp dword ptr [esp] }
-                    __asm { push sound_x }
-                    __asm { fild dword ptr [esp] }
-                    __asm { push 0 }
-                    __asm { push 0 }
-                    __asm { push 0x4000 }
-                    __asm { push 0 }
-                    __asm { push 8 }
-                    __asm { push 2 }
-                    __asm { push 0 }
-                    __asm { fstp dword ptr [esp + 0x1c] }
-                    __asm { call Race_PlaySpatialSound }
-                    __asm { add esp, 36 }
-                }
-            }
-        }
-    }
-    ax = (int32_t)((uint32_t)ax + (uint32_t)sx);
-    ay = (int32_t)((uint32_t)ay + (uint32_t)sy);
-    az = (int32_t)((uint32_t)az + (uint32_t)sz);
-    RANDOM_WRAP(ax); RANDOM_WRAP(ay); RANDOM_WRAP(az);
-    descriptor = RANDOM_DESCRIPTOR(); descriptor->position_x = x / 1024;
-    descriptor = RANDOM_DESCRIPTOR(); descriptor->position_y = y / 1024;
-    descriptor = RANDOM_DESCRIPTOR(); descriptor->position_z = z / 1024;
-    descriptor = RANDOM_DESCRIPTOR(); descriptor->parameter_x = ax / 1024;
-    descriptor = RANDOM_DESCRIPTOR(); descriptor->parameter_y = ay / 1024;
-    descriptor = RANDOM_DESCRIPTOR(); descriptor->parameter_z = az / 1024;
-    descriptor = RANDOM_DESCRIPTOR();
-    if (descriptor->runtime_state == 0) Lisa_MoveDynamicObject(descriptor);
-    else if (Lisa_UpdateObjectSpatialGrid(descriptor) != 0) Log_Printf(g_raceParticleErrors.flying_parts);
-    x = (int32_t)((uint32_t)x + (uint32_t)vx);
-    __asm { fild drag }
-    __asm { fild vx }
-    y = (int32_t)((uint32_t)y + (uint32_t)vy);
-    __asm { fmul st(0),st(1) }
-    z = (int32_t)((uint32_t)z + (uint32_t)vz);
-    __asm { fmul g_raceRandomParticleDragScale }
-    converted = (int32_t)_ftol();
-    __asm { fild vz }
-    vy = (int32_t)((uint32_t)vy + (uint32_t)gravity);
-    vx = converted;
-    __asm { fmulp st(1),st(0) }
-    __asm { fmul g_raceRandomParticleDragScale }
-    vz = (int32_t)_ftol();
-    age = (int32_t)((uint32_t)age + 1u);
-    if (age >= lifetime) {
-        sub_00447150((uint8_t *)RANDOM_DESCRIPTOR());
-        p->type = 0;
-    }
-    p->pos_x = x; p->pos_y = y; p->pos_z = z;
-    p->vel_x = vx; p->vel_y = vy; p->vel_z = vz;
-    p->field_24 = ax; p->field_28 = ay; p->field_2c = az;
-    p->field_48 = age;
-}
-#undef RANDOM_WRAP
-#undef RANDOM_DESCRIPTOR
-#undef RANDOM_MESH
 
 #include "race_particle_palette.h"
 /* Count/vertex/primitive numeric initializers; no executable bytes. */
@@ -9076,6 +8917,154 @@ advance_source:
 #undef g_raceDopplerGain
 #undef g_raceDopplerFixed
 
+
+/* Keep the type 5 body after the dynamic volume update. With this body
+ * earlier, VC4.2 rereads the live race timer in sub_0042AA00. */
+#define RANDOM_MESH() ((volatile RaceRandomParticleMesh *)((uint32_t)g_sceneryGeometryRecords + (uint32_t)slot * 800u))
+#define RANDOM_DESCRIPTOR() ((volatile LisaObjectDescriptor *)((uint32_t)g_pSceneryObjectDescriptors + (uint32_t)slot * 32u))
+#define RANDOM_WRAP(v) do { \
+    if ((v) > 0x384000) (v) = (int32_t)((uint32_t)(v) - 0x384000u); \
+    if ((v) < 0) (v) = (int32_t)((uint32_t)(v) + 0x384000u); \
+} while (0)
+/* @original sub_0042FC80 (IGN_WIN.EXE @ 0x0042FC80, original source unknown)
+ * Type 5 flying part. Snapshot the motion before any mesh or child calls.
+ */
+void sub_0042FC80(SceneryParticle *particle, int32_t slot)
+{
+    volatile SceneryParticle *p = particle;
+    volatile RaceRandomParticleMesh *mesh;
+    volatile LisaObjectDescriptor *descriptor;
+    int32_t x, y, z, vx, vy, vz, drag, gravity;
+    int32_t ax, ay, az, sx, sy, sz, material, variant, mode, age, lifetime;
+    volatile SceneryParticle *child = &g_raceParticleScratch;
+    uint32_t published;
+    double rise, product;
+
+    y = p->pos_y; x = p->pos_x; z = p->pos_z;
+    vx = p->vel_x; vy = p->vel_y; vz = p->vel_z;
+    drag = p->drag; gravity = p->gravity;
+    ax = p->field_24; az = p->field_2c; ay = p->field_28;
+    sx = p->rot_x; sy = p->rot_y; sz = p->rot_z;
+    material = p->field_3c; variant = p->field_40; mode = p->field_44;
+    age = p->field_48; lifetime = p->field_4c;
+
+    if (age == 0) {
+        mesh = RANDOM_MESH();
+        mesh->vertex_count = 3;
+        mesh->polygon_count = 2;
+        mesh->vertices[0].x = (int32_t)(Random_GetUnitFloat() * g_raceRandomParticlePositiveRange +
+                                        g_raceRandomParticleFirstBias);
+        mesh->vertices[0].y = 0;
+        mesh->vertices[0].z = 0;
+        mesh->vertices[1].x = (int32_t)(Random_GetUnitFloat() * g_raceRandomParticleNegativeRange -
+                                        g_raceRandomParticleVertexBias);
+        mesh->vertices[1].y = 0;
+        mesh->vertices[1].z = (int32_t)(Random_GetUnitFloat() * g_raceRandomParticleNegativeRange -
+                                        g_raceRandomParticleVertexBias);
+        mesh->vertices[2].x = (int32_t)(Random_GetUnitFloat() * g_raceRandomParticleNegativeRange -
+                                        g_raceRandomParticleVertexBias);
+        mesh->vertices[2].y = 0;
+        mesh->vertices[2].z = (int32_t)(Random_GetUnitFloat() * g_raceRandomParticlePositiveRange +
+                                        g_raceRandomParticleVertexBias);
+
+        /* The two faces use opposite winding and the same material. */
+        mesh->faces[0].field_00 = 15;
+        mesh->faces[0].indices[0] = 0; mesh->faces[0].indices[1] = 1; mesh->faces[0].indices[2] = 2;
+        mesh->faces[0].field_10 = material;
+        mesh->faces[1].field_00 = 15;
+        mesh->faces[1].indices[0] = 0; mesh->faces[1].indices[1] = 2; mesh->faces[1].indices[2] = 1;
+        descriptor = RANDOM_DESCRIPTOR();
+        mesh->faces[1].field_10 = material;
+        Lisa_SetDynamicObjectMesh(descriptor, (const volatile LisaObjectMesh *)mesh, NULL, 200, 0, 0, 0);
+    }
+
+    if ((mode == 0 || mode == 1) && Random_GetUnitFloat() > g_raceRandomParticleEmissionLimit) {
+        child->pos_x = x;
+        child->pos_y = y;
+        child->pos_z = z;
+        if (mode == 0) {
+            child->type = 1;
+            child->vel_x = 0;
+        } else {
+            child->vel_x = 0;
+            child->type = 1;
+        }
+        /* Only mode 1 converts the rise to fixed point. */
+        rise = Random_GetUnitFloat() + g_raceRandomParticleVelocityBias;
+        if (mode == 1)
+            rise *= g_raceRandomParticleFixedScale;
+        child->vel_y = (int32_t)rise;
+        child->vel_z = 0;
+        child->gravity = 0;
+        child->field_28 = 0;
+        child->drag = 1024;
+        if (mode == 0) {
+            child->field_2c = 409;
+            child->field_24 = (int32_t)((uint32_t)variant + 4u);
+        } else {
+            child->field_24 = 7;
+            child->field_2c = 256;
+        }
+        child->field_3c = 0;
+        child->field_40 = 0;
+        child->field_44 = 0;
+        child->field_48 = 0;
+        child->field_4c = 0;
+        child->life = 0;
+        if (mode == 0)
+            child->field_54 = 0;
+        child->rot_x = 0xc800;
+        if (mode == 1)
+            child->field_54 = 0;
+        child->rot_y = 0x800;
+        child->rot_z = (int32_t)(mode == 0 ? g_raceEffectFrames498118 : g_raceRandomParticleFrames);
+        child->field_58 = mode == 0 ? 19 : 28;
+        published = sub_00434380((const SceneryParticle *)child);
+        if (mode == 1 && published != (uint32_t)-1 &&
+            Random_GetUnitFloat() * g_raceRandomParticleSoundRange < g_raceRandomParticleSoundLimit) {
+            Race_PlaySpatialSound(0, 2, 8, 0, 0x4000, 0, 0, (float)(x / 1024), (float)(z / 1024));
+        }
+    }
+
+    /* Correct by at most one turn. Exactly one positive turn survives. */
+    ax = (int32_t)((uint32_t)ax + (uint32_t)sx);
+    ay = (int32_t)((uint32_t)ay + (uint32_t)sy);
+    az = (int32_t)((uint32_t)az + (uint32_t)sz);
+    RANDOM_WRAP(ax); RANDOM_WRAP(ay); RANDOM_WRAP(az);
+    descriptor = RANDOM_DESCRIPTOR(); descriptor->position_x = x / 1024;
+    descriptor = RANDOM_DESCRIPTOR(); descriptor->position_y = y / 1024;
+    descriptor = RANDOM_DESCRIPTOR(); descriptor->position_z = z / 1024;
+    descriptor = RANDOM_DESCRIPTOR(); descriptor->parameter_x = ax / 1024;
+    descriptor = RANDOM_DESCRIPTOR(); descriptor->parameter_y = ay / 1024;
+    descriptor = RANDOM_DESCRIPTOR(); descriptor->parameter_z = az / 1024;
+    descriptor = RANDOM_DESCRIPTOR();
+    if (descriptor->runtime_state == 0)
+        Lisa_MoveDynamicObject(descriptor);
+    else if (Lisa_UpdateObjectSpatialGrid(descriptor) != 0)
+        Log_Printf(g_raceParticleErrors.flying_parts);
+
+    x = (int32_t)((uint32_t)x + (uint32_t)vx);
+    y = (int32_t)((uint32_t)y + (uint32_t)vy);
+    z = (int32_t)((uint32_t)z + (uint32_t)vz);
+    /* Scaling first changes the result under directed x87 rounding. */
+    product = (double)drag * vx;
+    vx = (int32_t)(g_raceRandomParticleDragScale * product);
+    vy = (int32_t)((uint32_t)vy + (uint32_t)gravity);
+    product = (double)drag * vz;
+    vz = (int32_t)(g_raceRandomParticleDragScale * product);
+    age = (int32_t)((uint32_t)age + 1u);
+    if (age >= lifetime) {
+        sub_00447150((uint8_t *)RANDOM_DESCRIPTOR());
+        p->type = 0;
+    }
+    p->pos_x = x; p->pos_y = y; p->pos_z = z;
+    p->vel_x = vx; p->vel_y = vy; p->vel_z = vz;
+    p->field_24 = ax; p->field_28 = ay; p->field_2c = az;
+    p->field_48 = age;
+}
+#undef RANDOM_WRAP
+#undef RANDOM_DESCRIPTOR
+#undef RANDOM_MESH
 
 #include "race_elimination_effect.h"
 const volatile double g_raceEliminationFixed = 1024.0; /* VA0047ABE8 */

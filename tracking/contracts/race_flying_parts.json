@@ -1,0 +1,21 @@
+{
+  "race-flying-parts-v1": {
+    "rva": "0x2fc80",
+    "coff_symbol": "_sub_0042FC80",
+    "runner": "tests/race_flying_parts/run.py",
+    "fixtures": [
+      "tests/race_flying_parts/caller.c",
+      "tests/font_scan/contract.py",
+      "tests/table_init/contract.py",
+      "tools/port_harness_v2.py",
+      "tools/port_leaf_contract.py",
+      "tools/lisa_port_contract.py",
+      "tools/matching_core.py",
+      "tools/vendor_runtime.py",
+      "tools/windows_tracking.py",
+      "tools/build_directplay_imports.py"
+    ],
+    "evidence_dir": "build/race-flying-parts",
+    "negative_exit": 83
+  }
+}
