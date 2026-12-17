@@ -1,5 +1,9 @@
 # Analysis Evidence: Menu_InitAssets (IGN_WIN.EXE @ 0x00403E80)
 
+The [current C startup review](../ports/menu-engine-setup.md) supersedes
+earlier implementation and verification status here. Original observations
+and historical code comparisons below are retained.
+
 ## Overview
 - **RVA**: `0x3E80` (Virtual Address `0x00403E80`)
 - **Symbol**: `Menu_InitAssets`

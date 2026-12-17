@@ -1,5 +1,9 @@
 # Windows menu scene resource initialization
 
+The [current C startup review](../ports/menu-engine-setup.md) supersedes
+earlier implementation and verification status here. Original observations
+and historical code comparisons below are retained.
+
 The source is the standard Windows `IGN_WIN.EXE`, SHA-256
 `7665e4e736bfd6c90790cedbb27e2de7e98a167374eb77933533c54ef0dc8782`,
 base00400000. Local Ghidra12.2 MCP identity and independent PE/Capstone checks

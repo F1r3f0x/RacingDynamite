@@ -84,7 +84,33 @@ _TEXTURE_PRODUCER_FIXTURES = (
 )
 
 
+_MENU_SETUP_FIXTURES = (
+    'tests/menu_setup/run_common.py', 'tests/menu_setup/caller.c',
+    'tests/menu_setup/engine.py', 'tests/menu_setup/oracle.py',
+    'tests/menu_setup/config.py', 'tests/table_init/contract.py',
+    'tests/memory_digest.py', 'tools/lisa_command_tables.py',
+    'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py',
+    'tools/matching_core.py', 'tools/vendor_runtime.py',
+    'tools/windows_tracking.py', 'tools/build_directplay_imports.py',
+    'tools/menu_configuration_image.py', 'tools/menu_configuration_layout.py',
+    'tools/import_thunks.py', 'tools/import_library_order.py',
+    'tools/race_localized_text.py',
+)
+
+
 CONTRACTS = {
+    'lisa-engine-setup-v1': Contract(
+        0x468d0, '_Lisa_InitEngineMemory', 'tests/menu_setup/run_engine.py',
+        _MENU_SETUP_FIXTURES, Path('build/lisa-engine-setup'), 181),
+    'menu-asset-setup-v1': Contract(
+        0x3e80, '_Menu_InitAssets', 'tests/menu_setup/run_assets.py',
+        _MENU_SETUP_FIXTURES, Path('build/menu-asset-setup'), 181),
+    'menu-scene-setup-v1': Contract(
+        0xca60, '_Menu_InitSceneResources', 'tests/menu_setup/run_scene.py',
+        _MENU_SETUP_FIXTURES, Path('build/menu-scene-setup'), 181),
+    'menu-configuration-v1': Contract(
+        0x4a60, '_Menu_InitConfiguration', 'tests/menu_setup/run_config.py',
+        _MENU_SETUP_FIXTURES, Path('build/menu-configuration'), 181),
     'texture-box-v1': Contract(
         0x47fb0, '_Lisa_FilterTexture2x2', 'tests/texture_cube/run_box.py',
         _TEXTURE_CUBE_FIXTURES, Path('build/texture-box'), 181),

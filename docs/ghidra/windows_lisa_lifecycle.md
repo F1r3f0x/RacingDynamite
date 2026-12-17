@@ -1,5 +1,9 @@
 # Windows Lisa scene lifecycle reconstruction
 
+The [current C startup review](../ports/menu-engine-setup.md) supersedes
+earlier implementation and verification status here. Original observations
+and historical code comparisons below are retained.
+
 Target: authentic standard `IGN_WIN.EXE`,915,968 bytes, image base0x00400000,
 SHA-256 `7665e4e736bfd6c90790cedbb27e2de7e98a167374eb77933533c54ef0dc8782`.
 Addresses below are preferred VAs unless labeled RVA. Local PE/FPO/instruction

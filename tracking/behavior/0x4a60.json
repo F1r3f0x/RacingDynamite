@@ -1,0 +1,56 @@
+{
+  "rva": 19040,
+  "symbol": "Menu_InitConfiguration",
+  "owner": "decomp/src/menu.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "menu-configuration-v1",
+  "scope": "48 visual-group guards, writable title snapshots, 25 page routes, default records, partial settings, clamps, repeated localized writes and runtime publication. Validate the linked writable span and real Menu_InitAssets caller. Change route count from 25 to 24.",
+  "assumptions": [
+    "VC4.2 /TC, little-endian x86 cdecl, clear DF, selected masked x87 states. Pointer and signed wrapping are interpreted on this compiler.",
+    "Emulation runs retail defaults with a controlled file API and preview boundary. Native synthetic startup uses the real file, defaults, loader and preview paths.",
+    "The caller chain is linked against complete production owners. The four menu setups share one process and reset fixture inputs; the scene is entered once afterward."
+  ],
+  "exclusions": [
+    "No exhaustive corrupt inputs, native out-of-memory test, concurrent changes, unmasked floating-point traps, arbitrary private stack aliases, or whole-game audio or rendering equivalence.",
+    "No claim about unrelated retained stack bytes, externally corrupted inter-object gaps, every possible settings payload, or all subsets of the 48 flags."
+  ],
+  "fixtures": {
+    "tests/menu_setup/run_config.py": "5225805546d411d6a6741f9b53ba8ae220bac7055223d23ba90f25026e482696",
+    "tests/menu_setup/run_common.py": "9fa517309f4220360ae1592bab9f23e1d00f6bd3ae33f83c50c82d1dfe508d78",
+    "tests/menu_setup/caller.c": "7cbbaf1cfeaf7723b1e0531ead95e291c146d0cae14374f896b3ec6149799735",
+    "tests/menu_setup/engine.py": "0d6f913ba295d2b36066bf526e9cc3f4142d27963a481475d9f890110908486b",
+    "tests/menu_setup/oracle.py": "96823fa8252a917b5e59985467298792d3bd107d6638aa0c68ce5572deafcf1f",
+    "tests/menu_setup/config.py": "7bb0e1bae7a1a1e62ecbca2e75a78c9ff7ce5c99c002adf02184b5f2187a9fbc",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tests/memory_digest.py": "158eca48eb8feaa4dbb1d05f56eccdcce3d25e61347682f4d997a22282f9a2b2",
+    "tools/lisa_command_tables.py": "3a5591a1343d33b6a89f9cf0737dbe38f33d072ad4fae8b08d5824a1b44c36f2",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82",
+    "tools/matching_core.py": "56bd7503aa01043143cef4193d8fdb48a2b4a35598776716fec28171c6c1d42c",
+    "tools/vendor_runtime.py": "746ce6e23d58a049150d14a811f75c2ea5fd51916817ee276c593271e7aca17b",
+    "tools/windows_tracking.py": "9c9c4fcf86246173048f5aab5f50ab1eba1218f6567c207fe91b8a574a701a38",
+    "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9",
+    "tools/menu_configuration_image.py": "5572e1c9b1f21d898f8f9f8057c19fa26dd5049da932a3b4831c67fea56a8a9c",
+    "tools/menu_configuration_layout.py": "cb6c21213e8fb94348322300261edb4cf749b3cf2dae032e9409942bc0ee48d5",
+    "tools/import_thunks.py": "3d645629a11024df8713d67221e1ce540c53a6891b10b18fd5962613ed636512",
+    "tools/import_library_order.py": "f32d55a676c960eed4cf7b6f530673b2c5110b9156f4a28aed8b19e0925f2de9",
+    "tools/race_localized_text.py": "d01a2852b2ab69e810e21fe80cf07d65dff3e24f20656df2165e0ed0a76616c1"
+  },
+  "review": {
+    "commit": "e18879f3aa9ba346bd6c99248162dcaba3df54e9",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/menu-engine-setup/e18879f3aa9ba346bd6c99248162dcaba3df54e9",
+    "result": "build/menu-configuration/bcd379f787ba48a2a67730d7cd939e80/result.json",
+    "result_sha256": "befc79e4b79921e1a81ebae77358c35d33d20a78816fd6d252acedbd63cc8044",
+    "owner_sha256": "09a1948590eecfcdab99e2e85dc11ff5acb8f7f90cc7faf99f67f7f0f566dfe8",
+    "link_report_sha256": "dcb1c146a66ae244c76a3b3119301309ecaea68cb0a2d0d93ef08c604a4cb05e",
+    "cases_sha256": "5187f54b0721394e1754c843255bd7418aecac2b5f6acc507c161481a5247c38",
+    "cases": 221,
+    "mutation_detections": 206,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 181
+    }
+  }
+}

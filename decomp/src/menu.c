@@ -1613,271 +1613,143 @@ enum {
     AssetSpriteField1c = offsetof(SpriteDesc, field_1c)
 };
 
-/*
- * @original Menu_InitAssets (IGN_WIN.EXE @ 0x00403E80, menu.c)
- * @fidelity EXACT
- */
-/* VC++ 4.2 C trials differ in the store, argument and cursor schedule.
- * See the native menu asset evidence. */
-__declspec(naked)
-int32_t Menu_InitAssets(void) {
-    __asm {
-        push ebx
-        push esi
-        push edi
-        xor esi, esi
-        push ebp
+/* @original Menu_InitAssets (IGN_WIN.EXE @ 0x00403E80)
+ * The current palette and the three workspace palettes are separate.
+ * Preserve the initializers' split timer words and the shared descriptor. */
+int32_t Menu_InitAssets(void)
+{
+    volatile MenuStoredDouble *a = (volatile MenuStoredDouble *)&g_menuTransitionTimerA;
+    uint8_t * volatile *black = &g_menuPaletteData;
+    uint8_t * volatile *system = &g_pSysGfxPic;
+    const GfxSpriteDescriptor *request = (const GfxSpriteDescriptor *)&g_menuSpriteDesc;
+    uint8_t * volatile pixels;
+    int32_t i, row, column;
 
-        /* Clear the timer words in the original store order. */
-        mov dword ptr [g_menuUnknown4be828], esi
-        mov dword ptr [g_menuUnknown4be72c], esi
-        mov dword ptr [g_menuTimer5a8], esi
-        mov dword ptr [g_menuTimer5a8 + AssetTimerHigh], esi
-        mov dword ptr [g_menuTransitionTimerA], esi
-        push 0x300
-        mov dword ptr [g_menuTransitionTimerA + AssetTimerHigh], esi
-        mov dword ptr [g_menuTransitionTimerStorageB], esi
-        mov dword ptr [g_menuUnknown4be634], esi
-        mov dword ptr [g_menuUnknown4be5a0], 1
-        mov dword ptr [g_menuTransitionTimerStorageB + AssetTimerHigh], esi
-        call Crt_New
-        add esp, 4
-        mov dword ptr [g_menuPaletteData], eax
-        push 0x300
-        call Crt_New
-        add esp, 4
-        mov dword ptr [g_menuUnknown4be580], eax
-        push 0x300
-        call Crt_New
-        add esp, 4
-        mov dword ptr [g_menuUnknown4be720], eax
-        push 0xfb41
-        call Crt_New
-        add esp, 4
-        mov dword ptr [g_menuUnknown4be81c], eax
-        push 0xfb41
-        call Crt_New
-        add esp, 4
-        mov dword ptr [g_menuUnknown4be8b8], eax
+    g_menuUnknown4be828 = 0;
+    g_menuUnknown4be72c = 0;
+    g_menuTimer5a8.words.low = 0;
+    g_menuTimer5a8.words.high = 0;
+    a->words.low = 0;
+    a->words.high = 0;
+    g_menuTransitionTimerStorageB.words.low = 0;
+    g_menuUnknown4be634 = 0;
+    g_menuUnknown4be5a0 = 1;
+    g_menuTransitionTimerStorageB.words.high = 0;
 
-        /* Reload the volatile palette pointer for every byte. */
-    clear_palette:
-        mov eax, dword ptr [g_menuPaletteData]
-        inc esi
-        cmp esi, 0x300
-        mov byte ptr [eax + esi - 1], 0
-        jl short clear_palette
-        xor eax, eax
-    fill_white_palette:
-        mov ecx, dword ptr [g_menuUnknown4be580]
-        inc eax
-        cmp eax, 0x300
-        mov byte ptr [ecx + eax - 1], 0xff
-        jl short fill_white_palette
-        push 0x300
-        call Crt_New
-        add esp, 4
-        mov dword ptr [g_menuPalette], eax
-        push 8
-        push 0x300
-        push eax
-        push offset g_menuSettingsText + AssetPalettePath
-        call File_ReadAt
-        add esp, 0x10
-        push 0x1e786
-        call Crt_New
-        add esp, 4
-        mov dword ptr [g_menuCarsPic], eax
-        push 0x1374f
-        call Crt_New
-        add esp, 4
-        mov dword ptr [g_menuTrackSprPic], eax
-        push 0x2685
-        call Crt_New
-        add esp, 4
-        mov dword ptr [g_menuLogoPic], eax
-        push 0x49b6
-        call Crt_New
-        add esp, 4
-        mov dword ptr [g_menuCarSelPic], eax
-        push 0x978c
-        call Crt_New
-        add esp, 4
-        mov dword ptr [g_menuFlagsPic], eax
-        mov eax, dword ptr [g_menuCarsPic]
-        nop
-        push 0x34e
-        push 0x1e786
-        push eax
-        push offset g_menuSpriteFilenames + AssetCarsPath
-        call File_ReadAt
-        add esp, 0x10
-        mov eax, dword ptr [g_menuTrackSprPic]
-        push 0x34e
-        push 0x1374f
-        push eax
-        push offset g_menuSpriteFilenames + AssetTrackPath
-        call File_ReadAt
-        add esp, 0x10
-        mov eax, dword ptr [g_menuLogoPic]
-        push 0x34e
-        push 0x2685
-        push eax
-        push offset g_menuSpriteFilenames + AssetLogoPath
-        call File_ReadAt
-        add esp, 0x10
-        mov eax, dword ptr [g_menuCarSelPic]
-        push 0x34e
-        push 0x49b6
-        push eax
-        push offset g_menuSpriteFilenames + AssetCarSelectPath
-        call File_ReadAt
-        add esp, 0x10
-        push 0x34e
-        push 0x978c
-        mov eax, dword ptr [g_menuFlagsPic]
-        xor esi, esi
-        push eax
-        push offset g_menuSpriteFilenames
-        call File_ReadAt
-        add esp, 0x10
-        call Gfx_SurfaceRestoreDispatch
-        call Menu_InitConfiguration
-        mov dword ptr [g_menuTimer850], esi
-        mov dword ptr [g_menuTimer560], esi
-        mov dword ptr [g_menuTimer850 + AssetTimerHigh], esi
-        mov dword ptr [g_menuTimer560 + AssetTimerHigh], esi
-        mov eax, -99
-        mov dword ptr [g_menuTimer598], esi
-        mov dword ptr [g_menuTimer598 + AssetTimerHigh], esi
-        mov dword ptr [g_menuUnknown4be56c], esi
-        mov dword ptr [g_menuUnknown4be608], esi
-        mov dword ptr [g_menuUnknown4be62c], eax
-        mov dword ptr [g_menuUnknown4be8bc], eax
-        mov dword ptr [g_menuUnknown4be8b0], esi
-        mov dword ptr [g_menuUnknown4be8b4], esi
-        mov dword ptr [g_menuUnknown4bf564], esi
-        mov dword ptr [g_menuUnknown4be848], esi
-        mov dword ptr [g_menuUnknown4bf554], esi
-        mov eax, 0xad
-        mov dword ptr [g_menuUnknown4bf55c], esi
-        mov dword ptr [g_menuUnknown4be728], esi
-        mov dword ptr [g_menuUnknown4be724], esi
+    *black = Crt_New(0x300);
+    g_menuUnknown4be580 = Crt_New(0x300);
+    g_menuUnknown4be720 = Crt_New(0x300);
+    g_menuUnknown4be81c = Crt_New(0xfb41);
+    g_menuUnknown4be8b8 = Crt_New(0xfb41);
+    for (i = 0; i < 768; ++i)
+        ((volatile uint8_t *)*black)[i] = 0;
+    for (i = 0; i < 768; ++i)
+        ((volatile uint8_t *)g_menuUnknown4be580)[i] = 255;
 
-        /* Publish the logo descriptor before registering the handle. */
-        mov dword ptr [g_menuSpriteDesc + AssetSpriteWidth], eax
-        mov dword ptr [g_menuSpriteDesc + AssetSpriteStride], eax
-        mov ecx, dword ptr [g_menuLogoPic]
-        mov dword ptr [g_menuSpriteDesc + AssetSpriteField18], esi
-        push esi
-        mov dword ptr [g_menuSpriteDesc + AssetSpriteField1c], esi
-        push offset g_menuSpriteDesc
-        mov dword ptr [g_menuSpriteDesc + AssetSpritePixels], ecx
-        mov dword ptr [g_menuUnknown4bf550], 1
-        mov dword ptr [g_menuSpriteDesc + AssetSpriteHeight], 0x39
-        call Gfx_HandleOpDispatch
-        add esp, 8
-        mov dword ptr [g_menuSpriteHandleLogo], eax
-        mov dword ptr [g_menuSpriteDesc + AssetSpriteWidth], 0xfd
-        mov dword ptr [g_menuSpriteDesc + AssetSpriteHeight], 0x3a
-        mov eax, dword ptr [g_pSysGfxPic]
-        push esi
-        add eax, 0xfb4e
-        push offset g_menuSpriteDesc
-        mov dword ptr [g_menuSpriteDesc + AssetSpriteStride], 0x100
-        mov dword ptr [g_menuSpriteDesc + AssetSpriteField18], 0x7e80
-        mov dword ptr [g_menuSpriteDesc + AssetSpriteField1c], 0x1d00
-        mov dword ptr [g_menuSpriteDesc + AssetSpritePixels], eax
-        call Gfx_HandleOpDispatch
-        add esp, 8
-        mov dword ptr [g_menuSpriteHandle4be824], eax
-        mov dword ptr [g_menuSpriteDesc + AssetSpriteWidth], 0x7e
-        mov dword ptr [g_menuSpriteDesc + AssetSpriteHeight], 0x6a
-        mov dword ptr [g_menuSpriteDesc + AssetSpriteStride], 0x100
-        mov dword ptr [g_menuSpriteDesc + AssetSpriteField18], 0x3f00
-        mov dword ptr [g_menuSpriteDesc + AssetSpriteField1c], 0x3500
-        mov eax, dword ptr [g_pSysGfxPic]
-        add eax, 0x1354e
-        push esi
-        mov ebp, offset g_menuSpriteArray4be7d0
-        push offset g_menuSpriteDesc
-        mov dword ptr [g_menuSpriteDesc + AssetSpritePixels], eax
-        call Gfx_HandleOpDispatch
-        add esp, 8
-        mov dword ptr [g_menuSpriteHandle4be844], eax
+    pixels = Crt_New(0x300);
+    g_menuPalette = pixels;
+    File_ReadAt(g_menuSettingsText.palette, pixels, 768, 8);
+    g_menuCarsPic = Crt_New(0x1e786);
+    g_menuTrackSprPic = Crt_New(0x1374f);
+    g_menuLogoPic = Crt_New(0x2685);
+    g_menuCarSelPic = Crt_New(0x49b6);
+    g_menuFlagsPic = Crt_New(0x978c);
+    File_ReadAt(g_menuSpriteFilenames.cars, g_menuCarsPic, 0x1e786, 0x34e);
+    File_ReadAt(g_menuSpriteFilenames.track, g_menuTrackSprPic, 0x1374f, 0x34e);
+    File_ReadAt(g_menuSpriteFilenames.logo, g_menuLogoPic, 0x2685, 0x34e);
+    File_ReadAt(g_menuSpriteFilenames.car_selection, g_menuCarSelPic, 0x49b6, 0x34e);
+    File_ReadAt(g_menuSpriteFilenames.flags, g_menuFlagsPic, 0x978c, 0x34e);
+    Gfx_SurfaceRestoreDispatch();
+    Menu_InitConfiguration();
 
-        /* Walk the sprite sheet by row and retain a contiguous handle cursor. */
-    start_vehicle_row:
-        mov ebx, esi
-        mov edi, 4
-    create_vehicle_sprite:
-        mov eax, dword ptr [g_pSysGfxPic]
-        push 0
-        add eax, ebx
-        push offset g_menuSpriteDesc
-        add eax, 0x34e
-        add ebp, 4
-        add ebx, 0x33
-        mov dword ptr [g_menuSpriteDesc + AssetSpritePixels], eax
-        mov dword ptr [g_menuSpriteDesc + AssetSpriteWidth], 0x33
-        mov dword ptr [g_menuSpriteDesc + AssetSpriteHeight], 0x2c
-        mov dword ptr [g_menuSpriteDesc + AssetSpriteStride], 0x100
-        mov dword ptr [g_menuSpriteDesc + AssetSpriteField18], 0x1900
-        mov dword ptr [g_menuSpriteDesc + AssetSpriteField1c], 0x1600
-        call Gfx_HandleOpDispatch
-        add esp, 8
-        mov dword ptr [ebp - 4], eax
-        dec edi
-        jne short create_vehicle_sprite
-        add esi, 0x2c00
-        cmp esi, 0x8400
-        jl short start_vehicle_row
-        mov eax, 0xff
-        xor esi, esi
-        mov dword ptr [g_menuSpriteDesc + AssetSpriteWidth], eax
-        mov dword ptr [g_menuSpriteDesc + AssetSpriteStride], eax
-        mov ecx, dword ptr [g_menuCarSelPic]
-        push esi
-        push offset g_menuSpriteDesc
-        mov dword ptr [g_menuSpriteDesc + AssetSpriteField18], esi
-        mov dword ptr [g_menuSpriteDesc + AssetSpriteField1c], esi
-        mov dword ptr [g_menuSpriteDesc + AssetSpritePixels], ecx
-        mov dword ptr [g_menuSpriteDesc + AssetSpriteHeight], 0x4a
-        call Gfx_HandleOpDispatch
-        add esp, 8
-        mov dword ptr [g_menuSpriteHandle4be800], eax
+    g_menuTimer850.words.low = 0;
+    g_menuTimer560.words.low = 0;
+    g_menuTimer850.words.high = 0;
+    g_menuTimer560.words.high = 0;
+    g_menuTimer598.words.low = 0;
+    g_menuTimer598.words.high = 0;
+    g_menuUnknown4be56c = 0;
+    g_menuUnknown4be608 = 0;
+    g_menuUnknown4be62c = -99;
+    g_menuUnknown4be8bc = -99;
+    g_menuUnknown4be8b0 = 0;
+    g_menuUnknown4be8b4 = 0;
+    g_menuUnknown4bf564 = 0;
+    g_menuUnknown4be848 = 0;
+    g_menuUnknown4bf554 = 0;
+    g_menuUnknown4bf55c = 0;
+    g_menuUnknown4be728 = 0;
+    g_menuUnknown4be724 = 0;
 
-        /* Clear the flag handles in the original order among the state stores. */
-        mov dword ptr [g_menuFlagHandles], esi
-        mov eax, offset g_menuFlagHandles
-        mov dword ptr [g_menuUnknown4be6d8], esi
-        mov dword ptr [g_menuUnknown4be87c], esi
-        mov dword ptr [eax + 4], esi
-        mov dword ptr [g_menuUnknown4be5fc], esi
-        mov dword ptr [g_menuUnknown4be58c], 1
-        mov dword ptr [eax + 8], esi
-        mov dword ptr [g_menuUnknown4be5e0], esi
-        mov dword ptr [eax + 0xc], esi
-        mov dword ptr [g_menuUnknown4be5e4], esi
-        mov dword ptr [eax + 0x10], esi
-        mov dword ptr [g_menuUnknown4be5e8], esi
-        mov eax, -1
-        mov dword ptr [g_menuUnknown4be5ec], esi
-        mov dword ptr [g_menuUnknown4be594], eax
-        mov dword ptr [g_menuUnknown4be588], eax
-        mov dword ptr [g_menuUnknown4be830], esi
-        mov dword ptr [g_menuUnknown4be834], esi
-        mov dword ptr [g_menuUnknown4be838], esi
-        mov dword ptr [g_menuUnknown4be83c], esi
-        call Menu_GetDeltaTime
-        fstp st(0)
-        mov eax, 1
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        ret
+    /* Each handle operation may update the source of the next sprite. */
+    g_menuSpriteDesc.width = 173;
+    g_menuSpriteDesc.stride = 173;
+    pixels = g_menuLogoPic;
+    g_menuSpriteDesc.field_18 = 0;
+    g_menuSpriteDesc.field_1c = 0;
+    g_menuSpriteDesc.pixels = pixels;
+    g_menuUnknown4bf550 = 1;
+    g_menuSpriteDesc.height = 57;
+    g_menuSpriteHandleLogo = (int32_t)Gfx_HandleOpDispatch(request, NULL);
+
+    g_menuSpriteDesc.width = 253;
+    g_menuSpriteDesc.height = 58;
+    pixels = *system + 0xfb4e;
+    g_menuSpriteDesc.stride = 256;
+    g_menuSpriteDesc.field_18 = 0x7e80;
+    g_menuSpriteDesc.field_1c = 0x1d00;
+    g_menuSpriteDesc.pixels = pixels;
+    g_menuSpriteHandle4be824 = (int32_t)Gfx_HandleOpDispatch(request, NULL);
+
+    g_menuSpriteDesc.width = 126;
+    g_menuSpriteDesc.height = 106;
+    g_menuSpriteDesc.stride = 256;
+    g_menuSpriteDesc.field_18 = 0x3f00;
+    g_menuSpriteDesc.field_1c = 0x3500;
+    g_menuSpriteDesc.pixels = *system + 0x1354e;
+    g_menuSpriteHandle4be844 = (int32_t)Gfx_HandleOpDispatch(request, NULL);
+
+    for (row = 0; row < 3; ++row) {
+        for (column = 0; column < 4; ++column) {
+            g_menuSpriteDesc.pixels = *system + 0x34e + row*0x2c00 + column*51;
+            g_menuSpriteDesc.width = 51;
+            g_menuSpriteDesc.height = 44;
+            g_menuSpriteDesc.stride = 256;
+            g_menuSpriteDesc.field_18 = 0x1900;
+            g_menuSpriteDesc.field_1c = 0x1600;
+            g_menuSpriteArray4be7d0[row*4+column] = (int32_t)Gfx_HandleOpDispatch(request, NULL);
+        }
     }
+    g_menuSpriteDesc.width = 255;
+    g_menuSpriteDesc.stride = 255;
+    pixels = g_menuCarSelPic;
+    g_menuSpriteDesc.field_18 = 0;
+    g_menuSpriteDesc.field_1c = 0;
+    g_menuSpriteDesc.pixels = pixels;
+    g_menuSpriteDesc.height = 74;
+    g_menuSpriteHandle4be800 = (int32_t)Gfx_HandleOpDispatch(request, NULL);
+
+    g_menuFlagHandles[0] = 0;
+    g_menuUnknown4be6d8 = 0;
+    g_menuUnknown4be87c = 0;
+    g_menuFlagHandles[1] = 0;
+    g_menuUnknown4be5fc = 0;
+    g_menuUnknown4be58c = 1;
+    g_menuFlagHandles[2] = 0;
+    g_menuUnknown4be5e0[0] = 0;
+    g_menuFlagHandles[3] = 0;
+    g_menuUnknown4be5e4 = 0;
+    g_menuFlagHandles[4] = 0;
+    g_menuUnknown4be5e8[0] = 0;
+    g_menuUnknown4be5ec = 0;
+    g_menuUnknown4be594 = -1;
+    g_menuUnknown4be588 = -1;
+    g_menuUnknown4be830[0] = 0;
+    g_menuUnknown4be834 = 0;
+    g_menuUnknown4be838[0] = 0;
+    g_menuUnknown4be83c = 0;
+    Menu_GetDeltaTime();
+    return 1;
 }
 
 extern MenuItem * volatile g_menuItemPointers[25];        /* VA 0x004BE768 */
@@ -2084,10 +1956,9 @@ enum {
     SCENE_DESCRIPTOR_PZ = offsetof(LisaObjectDescriptor, parameter_z),
     SCENE_RESOLUTION_BYTES = sizeof(ScreenResolution)
 };
-/* @original Menu_InitSceneResources (IGN_WIN.EXE @ 0x0040CA60, original source unknown)
- * @fidelity EXACT
- */
-__declspec(naked)
+/* @original Menu_InitSceneResources (IGN_WIN.EXE @ 0x0040CA60)
+ * Keep all reads, even on short files or allocation failure. Only the
+ * first script buffer truncates to whole DWORDs with no extra word. */
 void Menu_InitSceneResources(void)
 {
     typedef char SceneResourceViews[(sizeof(LisaObjectDescriptor)==SCENE_DESCRIPTOR_BYTES &&
@@ -2096,226 +1967,99 @@ void Menu_InitSceneResources(void)
         offsetof(MenuResourceCameraView, position)+2*sizeof(MenuStoredDouble)==SCENE_CAMERA_Z &&
         offsetof(MenuResourceCameraView, runtime_initial_values)==SCENE_CAMERA_VALUES &&
         offsetof(MenuResourceCameraView, screen_center_x)==SCENE_CAMERA_CENTER) ? 1 : -1];
-    /* Complete allocation/read/publication exception after full-owner C trials.
-     * The seven NOPs are authenticated original instructions, not size padding.
-     * See windows_menu_scene_initializer_schedule.md. */
-    __asm {
-        push ebx
-        push esi
-        push edi
-        push ebp
-        push 0x1dffff
-        call Crt_New
-        add esp, 4
-        mov dword ptr [g_menuUnknown4be898], eax
-        push 0x2ffff
-        call Crt_New
-        add esp, 4
-        mov dword ptr [g_menuUnknown4be804], eax
-        push offset g_menuSceneResourcePaths+MENU_SCENE_TABLE_PATH
-        call File_GetSize
-        add esp, 4
-        mov dword ptr [g_menuScriptTableByteSize], eax
-        cdq
-        and edx, 3
-        add eax, edx
-        xor esi, esi
-        sar eax, 2
-        shl eax, 2
-        push eax
-        call Crt_New
-        add esp, 4
-        mov dword ptr [g_menuUnknown4be630], eax
-        mov eax, dword ptr [g_menuScriptTableByteSize]
-        mov ecx, dword ptr [g_menuUnknown4be630]
-        push esi
-        push eax
-        push ecx
-        push offset g_menuSceneResourcePaths+MENU_SCENE_TABLE_PATH
-        call File_ReadAt
-        add esp, 16
-        mov dword ptr [g_menuScriptSeqIndex], esi
-        mov dword ptr [g_menuScriptFrameOffset], esi
-        nop
-        push offset g_menuSceneResourcePaths+MENU_SCENE_MODEL_PATH
-        call File_GetSize
-        add esp, 4
-        mov dword ptr [g_menuScriptModelByteSize], eax
-        cdq
-        and edx, 3
-        add eax, edx
-        sar eax, 2
-        lea ecx, [eax*4+4]
-        push ecx
-        call Crt_New
-        add esp, 4
-        mov ecx, dword ptr [g_menuScriptModelByteSize]
-        mov dword ptr [g_menuUnknown4be5f8], eax
-        nop
-        push esi
-        push ecx
-        push eax
-        push offset g_menuSceneResourcePaths+MENU_SCENE_MODEL_PATH
-        call File_ReadAt
-        add esp, 16
-        call Menu_LoadTexturePages
-        call Menu_LoadShadeTables
-        push offset g_menuShadeLookupPages
-        push offset g_menuTexturePages
-        mov ecx, dword ptr [g_menuUnknown4be5f8]
-        push ecx
-        call Menu_LoadModelChunks
-        add esp, 12
-        mov dword ptr [g_menuPreviewPhase], esi
-        mov dword ptr [g_menuPreviewPhase+4], esi
-        nop
-        push offset g_menuSceneResourcePaths+MENU_SCENE_PLACEMENT_PATH
-        call File_GetSize
-        add esp, 4
-        mov dword ptr [g_menuCarPlacementByteSize], eax
-        cdq
-        and edx, 3
-        add eax, edx
-        sar eax, 2
-        lea ecx, [eax*4+4]
-        push ecx
-        call Crt_New
-        add esp, 4
-        mov ecx, dword ptr [g_menuCarPlacementByteSize]
-        mov dword ptr [g_menuUnknown4be604], eax
-        nop
-        push esi
-        push ecx
-        push eax
-        push offset g_menuSceneResourcePaths+MENU_SCENE_PLACEMENT_PATH
-        call File_ReadAt
-        add esp, 16
-        push offset g_menuSceneResourcePaths+MENU_SCENE_MESH_PATH
-        call File_GetSize
-        add esp, 4
-        mov dword ptr [g_menuCarMeshByteSize], eax
-        cdq
-        and edx, 3
-        add eax, edx
-        sar eax, 2
-        lea ecx, [eax*4+4]
-        push ecx
-        call Crt_New
-        add esp, 4
-        mov ecx, dword ptr [g_menuCarMeshByteSize]
-        mov dword ptr [g_menuUnknown4be5f4], eax
-        nop
-        push esi
-        push ecx
-        push eax
-        push offset g_menuSceneResourcePaths+MENU_SCENE_MESH_PATH
-        call File_ReadAt
-        add esp, 16
-        push offset g_menuSceneResourcePaths+MENU_SCENE_TEXTURE_PATH
-        call File_GetSize
-        add esp, 4
-        mov dword ptr [g_menuCarTextureByteSize], eax
-        add eax, 0x10000
-        push eax
-        call Crt_New
-        add esp, 4
-        mov ecx, dword ptr [g_lisaTextureSheets]
-        mov dword ptr [g_menuUnknown4be658], eax
-        add eax, 0xffff
-        and eax, 0xffff0000
-        push esi
-        mov dword ptr [ecx], eax
-        mov edx, dword ptr [g_menuCarTextureByteSize]
-        mov ecx, dword ptr [g_lisaTextureSheets]
-        push edx
-        mov eax, dword ptr [ecx]
-        push eax
-        push offset g_menuSceneResourcePaths+MENU_SCENE_TEXTURE_PATH
-        call File_ReadAt
-        add esp, 16
-        mov ecx, dword ptr [g_menuActivePalette]
-        mov edx, dword ptr [g_menuUnknown4be610]
-        nop
-        push ecx
-        push edx
-        push 100
-        mov eax, dword ptr [g_lisaTextureSheets]
-        push 64
-        push 64
-        push esi
-        push esi
-        push 500
-        push eax
-        call Lisa_GenerateMipmaps
-        add esp, 36
-        mov eax, dword ptr [g_menuCameraObject]
-        mov dword ptr [eax+SCENE_CAMERA_X], esi
-        mov dword ptr [eax+SCENE_CAMERA_X+4], 0x408f4000
-        mov eax, dword ptr [g_menuCameraObject]
-        mov edi, 1000
-        mov dword ptr [eax+SCENE_CAMERA_Y], esi
-        mov dword ptr [eax+SCENE_CAMERA_Y+4], 0x40913000
-        mov eax, dword ptr [g_menuCameraObject]
-        mov dword ptr [eax+SCENE_CAMERA_Z], esi
-        mov dword ptr [eax+SCENE_CAMERA_Z+4], 0x40890000
-        mov eax, dword ptr [g_menuCameraObject]
-        mov dword ptr [eax+SCENE_CAMERA_VALUES], edi
-        mov eax, dword ptr [g_menuCameraObject]
-        mov dword ptr [eax+SCENE_CAMERA_VALUES+4], edi
-        mov eax, dword ptr [g_menuCameraObject]
-        mov dword ptr [eax+SCENE_CAMERA_VALUES+8], edi
-        mov eax, dword ptr [g_menuCameraObject]
-        mov dword ptr [eax+SCENE_CAMERA_CONTROL], esi
-        mov ecx, dword ptr [g_menuResolutionMode]
-        mov eax, dword ptr [g_menuStartupTables+ecx*SCENE_RESOLUTION_BYTES]
-        cdq
-        sub eax, edx
-        mov edx, dword ptr [g_menuCameraObject]
-        sar eax, 1
-        xor ebx, ebx
-        xor ebp, ebp
-        mov dword ptr [edx+SCENE_CAMERA_CENTER], eax
-        mov eax, dword ptr [g_menuCameraObject]
-        mov dword ptr [eax+SCENE_CAMERA_ZOOM], esi
-        mov dword ptr [eax+SCENE_CAMERA_ZOOM+4], 0x3ff00000
-scene_create_descriptor:
-        mov eax, dword ptr [g_menuModelObjects]
-        push ebp
-        push -1
-        add esi, 20
-        push ebp
-        mov dword ptr [eax+ebx+SCENE_DESCRIPTOR_X], edi
-        mov eax, dword ptr [g_menuModelObjects]
-        push ebp
-        mov dword ptr [eax+ebx+SCENE_DESCRIPTOR_Y], edi
-        mov eax, dword ptr [g_menuModelObjects]
-        push ebp
-        nop
-        mov dword ptr [eax+ebx+SCENE_DESCRIPTOR_Z], edi
-        mov eax, dword ptr [g_menuModelObjects]
-        mov dword ptr [eax+ebx+SCENE_DESCRIPTOR_PX], ebp
-        mov eax, dword ptr [g_menuModelObjects]
-        mov dword ptr [eax+ebx+SCENE_DESCRIPTOR_PY], ebp
-        mov eax, dword ptr [g_menuModelObjects]
-        mov dword ptr [eax+ebx+SCENE_DESCRIPTOR_PZ], ebp
-        mov ecx, dword ptr [g_menuUnknown4be604]
-        mov edx, dword ptr [g_menuUnknown4be5f4]
-        mov eax, dword ptr [ecx+esi-16]
-        lea eax, [edx+eax*4]
-        push eax
-        mov eax, dword ptr [g_menuModelObjects]
-        add eax, ebx
-        add ebx, SCENE_DESCRIPTOR_BYTES
-        push eax
-        call Lisa_CreateDynamicObject
-        add esp, 28
-        cmp ebx, 11*SCENE_DESCRIPTOR_BYTES
-        jl scene_create_descriptor
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        ret
+    volatile MenuResourceCameraView *camera;
+    volatile LisaObjectDescriptor *object;
+    uint8_t * volatile buffer, * volatile * volatile sheets, * volatile mesh;
+    const volatile uint32_t * volatile placement;
+    const volatile uint8_t * volatile palette;
+    volatile uint32_t option, index;
+    volatile int32_t length, width, mode;
+    int32_t i;
+
+    g_menuUnknown4be898 = Crt_New(0x1dffff);
+    g_menuUnknown4be804 = Crt_New(0x2ffff);
+    length = File_GetSize(g_menuSceneResourcePaths.script_table);
+    g_menuScriptTableByteSize = length;
+    g_menuUnknown4be630 = Crt_New((uint32_t)(length / 4) * 4);
+    length = g_menuScriptTableByteSize;
+    buffer = g_menuUnknown4be630;
+    File_ReadAt(g_menuSceneResourcePaths.script_table, buffer, length, 0);
+    g_menuScriptSeqIndex = 0;
+    g_menuScriptFrameOffset = 0;
+
+    length = File_GetSize(g_menuSceneResourcePaths.script_models);
+    g_menuScriptModelByteSize = length;
+    buffer = Crt_New((uint32_t)(length / 4) * 4 + 4);
+    length = g_menuScriptModelByteSize;
+    g_menuUnknown4be5f8 = buffer;
+    File_ReadAt(g_menuSceneResourcePaths.script_models, buffer, length, 0);
+    Menu_LoadTexturePages();
+    Menu_LoadShadeTables();
+    Menu_LoadModelChunks(g_menuUnknown4be5f8, (const uint32_t *)g_menuTexturePages,
+                         (const uint32_t *)g_menuShadeLookupPages);
+    g_menuPreviewPhase.words.low = 0;
+    g_menuPreviewPhase.words.high = 0;
+
+    length = File_GetSize(g_menuSceneResourcePaths.placements);
+    g_menuCarPlacementByteSize = length;
+    buffer = Crt_New((uint32_t)(length / 4) * 4 + 4);
+    length = g_menuCarPlacementByteSize;
+    g_menuUnknown4be604 = buffer;
+    File_ReadAt(g_menuSceneResourcePaths.placements, buffer, length, 0);
+    length = File_GetSize(g_menuSceneResourcePaths.mesh);
+    g_menuCarMeshByteSize = length;
+    buffer = Crt_New((uint32_t)(length / 4) * 4 + 4);
+    length = g_menuCarMeshByteSize;
+    g_menuUnknown4be5f4 = buffer;
+    File_ReadAt(g_menuSceneResourcePaths.mesh, buffer, length, 0);
+
+    length = File_GetSize(g_menuSceneResourcePaths.texture);
+    g_menuCarTextureByteSize = length;
+    buffer = Crt_New((uint32_t)length + 65536u);
+    sheets = g_lisaTextureSheets;
+    g_menuUnknown4be658 = buffer;
+    sheets[0] = (uint8_t *)(((uint32_t)buffer + 65535u) & 0xffff0000u);
+    length = g_menuCarTextureByteSize;
+    sheets = g_lisaTextureSheets;
+    File_ReadAt(g_menuSceneResourcePaths.texture, sheets[0], length, 0);
+    palette = g_menuActivePalette;
+    option = (uint32_t)g_menuUnknown4be610;
+    Lisa_GenerateMipmaps(g_lisaTextureSheets, 500, 0, 0, 64, 64, 100, option, palette);
+
+    /* Capture once per binary64 value, reload between stores to distinct fields. */
+    camera = (volatile MenuResourceCameraView *)g_menuCameraObject;
+    camera->position[0].words.low = 0;
+    camera->position[0].words.high = 0x408f4000;
+    camera = (volatile MenuResourceCameraView *)g_menuCameraObject;
+    camera->position[1].words.low = 0;
+    camera->position[1].words.high = 0x40913000;
+    camera = (volatile MenuResourceCameraView *)g_menuCameraObject;
+    camera->position[2].words.low = 0;
+    camera->position[2].words.high = 0x40890000;
+    ((volatile LisaCamera *)g_menuCameraObject)->target_position[0] = 1000;
+    ((volatile LisaCamera *)g_menuCameraObject)->target_position[1] = 1000;
+    ((volatile LisaCamera *)g_menuCameraObject)->target_position[2] = 1000;
+    ((volatile LisaCamera *)g_menuCameraObject)->target_roll = 0;
+    mode = *(volatile int32_t *)&g_menuResolutionMode;
+    width = ((volatile ScreenResolution *)g_screenResolutions)[mode].width;
+    ((volatile LisaCamera *)g_menuCameraObject)->screen_center_x = width / 2;
+    camera = (volatile MenuResourceCameraView *)g_menuCameraObject;
+    camera->zoom.words.low = 0;
+    camera->zoom.words.high = 0x3ff00000;
+
+    for (i = 0; i < 11; ++i) {
+        ((volatile LisaObjectDescriptor *)g_menuModelObjects)[i].position_x = 1000;
+        ((volatile LisaObjectDescriptor *)g_menuModelObjects)[i].position_y = 1000;
+        ((volatile LisaObjectDescriptor *)g_menuModelObjects)[i].position_z = 1000;
+        ((volatile LisaObjectDescriptor *)g_menuModelObjects)[i].parameter_x = 0;
+        ((volatile LisaObjectDescriptor *)g_menuModelObjects)[i].parameter_y = 0;
+        ((volatile LisaObjectDescriptor *)g_menuModelObjects)[i].parameter_z = 0;
+        placement = (const volatile uint32_t *)g_menuUnknown4be604;
+        mesh = g_menuUnknown4be5f4;
+        index = placement[i*5+1];
+        object = (volatile LisaObjectDescriptor *)g_menuModelObjects + i;
+        Lisa_CreateDynamicObject(object, (const volatile LisaObjectMesh *)(mesh + index*4),
+                                 NULL, 0, 0, 0xffffffffu, 0);
     }
 }
 
@@ -11717,14 +11461,15 @@ MenuTrackRecord g_menuDefaultRecords[14] = {
 #pragma data_seg()
 
 /* @original Menu_InitConfiguration (IGN_WIN.EXE @ 0x00404A60, original source unknown)
- * @fidelity EXACT
+ * Keep writable title, choice and screen snapshots in retail order.
  */
 void *Menu_InitConfiguration(void)
 {
     uint32_t header = 0;
     uint8_t flags;
-    char *titles[8];
-    int32_t index, language, value, limit, width, height, resolution, audio;
+    char * volatile titles[8];
+    int32_t index, language, limit, resolution;
+    volatile int32_t choice, value, width, height, audio;
     volatile uint32_t *destination;
     const volatile uint32_t *source;
     volatile MenuResourcePage *page;
@@ -14364,10 +14109,10 @@ void *Menu_InitConfiguration(void)
         }
     }
     value = (int32_t)(3u - (uint32_t)g_field4bf687);
-    index = g_field4bf58c;
+    choice = g_field4bf58c;
     limit = (int32_t)g_menuSettingPlayerCount;
     g_menuLapCount = value;
-    if (limit < index) {
+    if (limit < choice) {
         g_field4bf58c = limit;
     }
     for (language = 0; language < 6; language++) {

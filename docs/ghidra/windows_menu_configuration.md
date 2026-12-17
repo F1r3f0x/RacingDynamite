@@ -1,5 +1,9 @@
 # Windows menu configuration
 
+The [current C startup review](../ports/menu-engine-setup.md) supersedes
+earlier implementation and verification status here. Original observations
+and historical code comparisons below are retained.
+
 RVA `0x4A60` is VA `0x404A60` in the standard Windows `IGN_WIN.EXE`
 (image base `0x400000`, 915968 bytes, SHA-256
 `7665e4e736bfd6c90790cedbb27e2de7e98a167374eb77933533c54ef0dc8782`).
@@ -14,8 +18,11 @@ Original source filename is unknown; DOS evidence is not used.
 48 guarded visual groups, preserving the first visual store before each byte
 flag publication, all remaining field stores and repeated-call behavior. Only
 the low byte of each four-byte guard is used. The six groups of flags cover
-252 visual records and 2232 field writes. Track title pointers remain writable
-and are loaded in the original order.
+252 visual records and 2232 field writes. Track title pointers remain writable.
+The previous C version did not always preserve their load order: with only
+bit 1 of guard 0 clear, the retail read at 47DFAC preceded the store at
+48F742 while C delayed that read. Volatile snapshots now preserve this
+order as well as saved choices, selected pages, dimensions and audio.
 
 It then publishes 25 page pointers, invokes real default settings, saves page
 selections, copies the 840-byte default record table as 210 words, and attempts

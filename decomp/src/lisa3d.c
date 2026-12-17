@@ -878,278 +878,145 @@ typedef char LisaEngineNativeLayout[(sizeof(LisaEngineFrame)==24 && LE_WORD==4 &
     LE_OPTIONS==56 && LE_SETTINGS==140 && LE_POSITION==0 && LE_ROTATION==24 && LE_ZOOM==48 &&
     LE_MODE==164 && LE_SAMPLE_BIAS==7196 && LE_COSINE_BYTES==3600 && LISA_SINE_SAMPLE_COUNT==8100) ? 1 : -1];
 
-/* @original Lisa_InitEngineMemory (IGN_WIN.EXE @ 0x004468D0, original source unknown)
- * @fidelity EXACT
- * Native allocation/publication, fault-frame and two-FMUL/FSIN exception after
- * full-owner C trials. See windows_lisa_engine_allocation_schedule.md.
- * The two original NOPs are retained at +179/+195; no instruction padding added.
- */
-__declspec(naked)
+/* @original Lisa_InitEngineMemory (IGN_WIN.EXE @ 0x004468D0)
+ * Allocate and publish the engine's unguarded workspaces. Registration
+ * happens before error handling, and a null submesh list is not rejected. */
 LisaCamera *Lisa_InitEngineMemory(void)
 {
-    __asm {
-        sub esp, LE_WORD
-        push ebx
-        push esi
-        push edi
-        push ebp
-        push 4
-        push 0x1388
-        call calloc
-        add esp, LE_ARGS
-        mov dword ptr [g_lisaOwnedAllocations], eax
-        mov dword ptr [g_lisaOwnedAllocationCount], 0
-        push 4
-        push 0x5dc
-        call calloc
-        add esp, LE_ARGS
-        mov dword ptr [g_lisaVisibleObjects], eax
-        push 4
-        push 0xbb8
-        call calloc
-        add esp, LE_ARGS
-        mov dword ptr [g_lisaVisibleSubmeshes], eax
-        push 4
-        push 0x1838
-        call calloc
-        add esp, LE_ARGS
-        mov ecx, dword ptr [g_lisaMemoryTouchWordCount]
-        inc ecx
-        mov edi, eax
-        inc ecx
-        mov dword ptr [g_lisaDepthBuckets], eax
-        mov dword ptr [g_lisaMemoryTouchWordCount], ecx
-        push 0xa8
-        push 1
-        mov dword ptr g_lisaMemoryTouchRegions[ecx*4-8], eax
-        mov dword ptr g_lisaMemoryTouchRegions[ecx*4-4], 0x1a90
-        xor eax, eax
-        mov ecx, 0x1770
-        rep stosd
-        call calloc
-        add esp, LE_ARGS
-        mov dword ptr [g_lisaCamera], eax
-        push 0xc
-        push 0x4e20
-        call calloc
-        add esp, LE_ARGS
-        mov dword ptr [g_lisaVertexStorage], eax
-        push 8
-        push 0x36b0
-        call calloc
-        add esp, LE_ARGS
-        mov dword ptr [g_lisaDepthCommands], eax
-        push 4
-        push 0x3e8
-        call calloc
-        add esp, LE_ARGS
-        mov ecx, dword ptr [g_lisaMemoryTouchWordCount]
-        mov dword ptr g_lisaMemoryTouchRegions[ecx*4], eax
-        inc ecx
-        mov dword ptr [g_lisaTextureSheets], eax
-        mov dword ptr g_lisaMemoryTouchRegions[ecx*4], 0xfa0
-        inc ecx
-        mov eax, dword ptr [g_lisaVertexStorage]
-        push 4
-        mov dword ptr [g_lisaMemoryTouchWordCount], ecx
-        push 0x249f0
-        mov dword ptr [g_lisaDrawCommands], eax
-        call calloc
-        add esp, LE_ARGS
-        mov dword ptr [g_lisaRasterPacketStorage], eax
-        push 4
-        push 0x1fa4
-        call calloc
-        mov dword ptr [g_lisaSineBacking], eax
-        add esp, LE_ARGS
-        mov edx, eax
-        mov eax, dword ptr [g_lisaMemoryTouchWordCount]
-        inc eax
-        mov esi, dword ptr [g_lisaOwnedAllocationCount]
-        inc eax
-        mov ecx, dword ptr [g_lisaOwnedAllocations]
-        inc esi
-        mov ebx, dword ptr [g_lisaVisibleSubmeshes]
-        inc esi
-        mov dword ptr g_lisaMemoryTouchRegions[eax*4-8], edx
-        mov dword ptr g_lisaMemoryTouchRegions[eax*4-4], 0x2a30
-        inc esi
-        mov dword ptr [g_lisaMemoryTouchWordCount], eax
-        mov eax, dword ptr [g_lisaVisibleObjects]
-        mov dword ptr [ecx + esi*4 - 0xc], eax
-        inc esi
-        mov eax, dword ptr [g_lisaDepthBuckets]
-        inc esi
-        mov edi, dword ptr [g_lisaDepthCommands]
-        nop
-        mov dword ptr [ecx + esi*4 - 0x10], ebx
-        mov ebx, dword ptr [g_lisaVertexStorage]
-        mov dword ptr [ecx + esi*4 - 0xc], eax
-        inc esi
-        mov eax, dword ptr [g_lisaCamera]
-        inc esi
-        mov ebp, dword ptr [g_lisaRasterPacketStorage]
-        nop
-        mov dword ptr [ecx + esi*4 - 0x10], eax
-        inc esi
-        inc esi
-        mov dword ptr [g_lisaOwnedAllocationCount], esi
-        test eax, eax
-        mov dword ptr [ecx + esi*4 - 0x14], ebx
-        mov dword ptr [ecx + esi*4 - 0x10], edi
-        mov edi, dword ptr [g_lisaTextureSheets]
-        mov dword ptr [ecx + esi*4 - 0xc], edi
-        mov dword ptr [ecx + esi*4 - 8], ebp
-        mov dword ptr [ecx + esi*4 - 4], edx
-        jne engine_at_1ca
-        xor eax, eax
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, LE_WORD
-        ret
-engine_at_1ca:
-        mov dword ptr [g_lisaSineBacking], edx
-        test ebx, ebx
-        jne engine_at_1de
-        xor eax, eax
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, LE_WORD
-        ret
-engine_at_1de:
-        mov ecx, dword ptr [g_lisaDepthCommands]
-        mov dword ptr [g_lisaSineBacking], edx
-        test ecx, ecx
-        jne engine_at_1f8
-        xor eax, eax
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, LE_WORD
-        ret
-engine_at_1f8:
-        mov ecx, dword ptr [g_lisaVisibleObjects]
-        mov dword ptr [g_lisaSineBacking], edx
-        test ecx, ecx
-        jne engine_at_212
-        xor eax, eax
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, LE_WORD
-        ret
-engine_at_212:
-        mov ecx, dword ptr [g_lisaRasterPacketStorage]
-        mov dword ptr [g_lisaSineBacking], edx
-        test ecx, ecx
-        jne engine_at_22c
-        xor eax, eax
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, LE_WORD
-        ret
-engine_at_22c:
-        mov ecx, dword ptr [g_lisaDepthBuckets]
-        mov dword ptr [g_lisaSineBacking], edx
-        test ecx, ecx
-        jne engine_at_246
-        xor eax, eax
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, LE_WORD
-        ret
-engine_at_246:
-        mov dword ptr [g_lisaSineBacking], edx
-        test edx, edx
-        jne engine_at_25a
-        xor eax, eax
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, LE_WORD
-        ret
-engine_at_25a:
-        mov dword ptr [g_lisaSineBacking], edx
-        test edi, edi
-        jne engine_at_26e
-        xor eax, eax
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, LE_WORD
-        ret
-engine_at_26e:
-        mov ecx, 1
-        mov dword ptr [eax+LE_OPTIONS], ecx
-        mov dword ptr [eax+LE_OPTIONS+4], ecx
-        mov dword ptr [eax+LE_OPTIONS+8], ecx
-        mov dword ptr [eax+LE_OPTIONS+12], ecx
-        mov dword ptr [eax+LE_OPTIONS+16], ecx
-        mov dword ptr [eax+LE_OPTIONS+20], ecx
-        mov dword ptr [eax+LE_OPTIONS+24], ecx
-        mov dword ptr [eax+LE_OPTIONS+28], ecx
-        mov dword ptr [eax+LE_OPTIONS+32], ecx
-        mov dword ptr [eax+LE_SETTINGS], ecx
-        mov dword ptr [eax+LE_SETTINGS+4], ecx
-        mov dword ptr [eax+LE_SETTINGS+8], ecx
-        mov dword ptr [eax+CV_SCALE_X], 0xfd
-        mov dword ptr [eax+CV_SCALE_Y], 0xcf
-        mov dword ptr [eax+CV_DEPTH], 0x2c
-        mov dword ptr [eax+LE_SETTINGS+12], 0xa
-        xor ecx, ecx
-        mov dword ptr [eax+LE_ROTATION], ecx
-        mov dword ptr [eax+LE_ROTATION+8], ecx
-        mov dword ptr [eax+LE_ROTATION+4], ecx
-        mov dword ptr [eax+LE_ROTATION+12], ecx
-        mov dword ptr [eax+LE_ROTATION+16], ecx
-        mov dword ptr [eax+LE_POSITION], ecx
-        mov dword ptr [eax+LE_ROTATION+20], ecx
-        mov dword ptr [eax+LE_POSITION+4], ecx
-        mov dword ptr [eax+LE_POSITION+8], ecx
-        mov dword ptr [eax+LE_POSITION+16], ecx
-        mov dword ptr [eax+LE_POSITION+12], ecx
-        mov dword ptr [eax+LE_POSITION+20], ecx
-        mov dword ptr [eax+LE_ZOOM], ecx
-        mov dword ptr [eax+LE_MODE], ecx
-        mov dword ptr [eax+CV_CENTER_X], 0xa0
-        mov dword ptr [eax+LE_ZOOM+4], 0x3ff00000
-        mov dword ptr [eax+CV_CENTER_Y], 0x64
-        mov ecx, 0xfffff8f8
-        jmp engine_at_31f
-engine_at_318:
-        fstp dword ptr [edx+ecx*4+LE_SAMPLE_BIAS]
-engine_at_31f:
-        mov dword ptr [esp+LE_ANGLE], ecx
-        inc ecx
-        fild dword ptr [esp+LE_ANGLE]
-        cmp ecx, 0x189c
-        fmul qword ptr [g_lisaProjectionNumeric.angle_step]
-        fmul qword ptr [g_lisaProjectionNumeric.angle_radians]
-        fsin
-        jl engine_at_318
-        fstp dword ptr [edx+ecx*4+LE_SAMPLE_BIAS]
-        pop ebp
-        mov dword ptr [g_lisaSineBacking], edx
-        add edx, LE_COSINE_BYTES
-        pop edi
-        pop esi
-        mov dword ptr [g_lisaCosineBacking], edx
-        pop ebx
-        add esp, LE_WORD
-        ret
+    volatile uint32_t *touch = (volatile uint32_t *)g_lisaMemoryTouchRegions;
+    volatile uint32_t *clear, *position, *zoom;
+    void * volatile * volatile owners;
+    void * volatile objects, * volatile submeshes, * volatile commands, * volatile packets;
+    uint8_t * volatile vertices;
+    uint8_t ** volatile sheets;
+    LisaDepthCommand **buckets, ** volatile bucket_check;
+    LisaCamera *camera;
+    volatile LisaCamera *view;
+    float *sine;
+    int32_t i;
+    uint32_t count, word;
+
+    g_lisaOwnedAllocations = calloc(5000, 4);
+    g_lisaOwnedAllocationCount = 0;
+    g_lisaVisibleObjects = calloc(1500, 4);
+    g_lisaVisibleSubmeshes = calloc(3000, 4);
+    buckets = calloc(6200, 4);
+    word = (uint32_t)g_lisaMemoryTouchWordCount;
+    g_lisaDepthBuckets = buckets;
+    g_lisaMemoryTouchWordCount = (int32_t)(word + 2);
+    touch[word] = (uint32_t)buckets;
+    touch[word+1] = 6800;
+    clear = (volatile uint32_t *)buckets;
+    for (i = 0; i < 6000; ++i)
+        clear[i] = 0;
+
+    g_lisaCamera = calloc(1, sizeof(LisaCamera));
+    g_lisaVertexStorage = calloc(20000, 12);
+    g_lisaDepthCommands = calloc(14000, 8);
+    sheets = calloc(1000, 4);
+    word = (uint32_t)g_lisaMemoryTouchWordCount;
+    touch[word] = (uint32_t)sheets;
+    g_lisaTextureSheets = sheets;
+    touch[word+1] = 4000;
+    vertices = g_lisaVertexStorage;
+    g_lisaMemoryTouchWordCount = (int32_t)(word + 2);
+    g_lisaDrawCommands = (uint32_t *)vertices;
+    g_lisaRasterPacketStorage = calloc(150000, 4);
+    sine = calloc(LISA_SINE_SAMPLE_COUNT, 4);
+    g_lisaSineBacking = sine;
+
+    word = (uint32_t)g_lisaMemoryTouchWordCount;
+    count = (uint32_t)g_lisaOwnedAllocationCount;
+    owners = g_lisaOwnedAllocations;
+    submeshes = g_lisaVisibleSubmeshes;
+    touch[word] = (uint32_t)sine;
+    touch[word+1] = 10800;
+    g_lisaMemoryTouchWordCount = (int32_t)(word + 2);
+    owners[count] = g_lisaVisibleObjects;
+    buckets = g_lisaDepthBuckets;
+    commands = g_lisaDepthCommands;
+    owners[count+1] = submeshes;
+    vertices = g_lisaVertexStorage;
+    owners[count+2] = buckets;
+    camera = g_lisaCamera;
+    packets = g_lisaRasterPacketStorage;
+    owners[count+3] = camera;
+    g_lisaOwnedAllocationCount = (int32_t)(count + 9);
+    owners[count+4] = vertices;
+    owners[count+5] = commands;
+    sheets = g_lisaTextureSheets;
+    owners[count+6] = sheets;
+    owners[count+7] = packets;
+    owners[count+8] = sine;
+
+    /* The sine pointer is republished at each success boundary. Preserve
+     * each reload independently of its earlier owned-list entry. */
+    if (!camera)
+        return NULL;
+    g_lisaSineBacking = sine;
+    if (!vertices)
+        return NULL;
+    commands = g_lisaDepthCommands;
+    g_lisaSineBacking = sine;
+    if (!commands)
+        return NULL;
+    objects = g_lisaVisibleObjects;
+    g_lisaSineBacking = sine;
+    if (!objects)
+        return NULL;
+    packets = g_lisaRasterPacketStorage;
+    g_lisaSineBacking = sine;
+    if (!packets)
+        return NULL;
+    bucket_check = g_lisaDepthBuckets;
+    g_lisaSineBacking = sine;
+    if (!bucket_check)
+        return NULL;
+    g_lisaSineBacking = sine;
+    if (!sine)
+        return NULL;
+    g_lisaSineBacking = sine;
+    if (!sheets)
+        return NULL;
+
+    view = camera;
+    for (i = 0; i < 9; ++i)
+        view->render_pass_options[i] = 1;
+    for (i = 0; i < 3; ++i)
+        view->unclassified_settings[i] = 1;
+    view->projection_scale_x = 253;
+    view->projection_scale_y = 207;
+    view->depth_bias = 44;
+    view->unclassified_settings[3] = 10;
+
+    /* These binary64 cells are published one DWORD at a time. */
+    position = (volatile uint32_t *)view->position;
+    zoom = (volatile uint32_t *)&view->zoom;
+    view->rotation[0].words[0] = 0;
+    view->rotation[1].words[0] = 0;
+    view->rotation[0].words[1] = 0;
+    view->rotation[1].words[1] = 0;
+    view->rotation[2].words[0] = 0;
+    position[0] = 0;
+    view->rotation[2].words[1] = 0;
+    position[1] = 0;
+    position[2] = 0;
+    position[4] = 0;
+    position[3] = 0;
+    position[5] = 0;
+    zoom[0] = 0;
+    view->projection_mode = 0;
+    view->screen_center_x = 160;
+    zoom[1] = 0x3ff00000;
+    view->screen_center_y = 100;
+
+    for (i = 0; i < LISA_SINE_SAMPLE_COUNT; ++i) {
+        double degrees = (i - 1800) * g_lisaProjectionNumeric.angle_step;
+        sine[i] = (float)sin(degrees * g_lisaProjectionNumeric.angle_radians);
     }
+    g_lisaSineBacking = sine;
+    g_lisaCosineBacking = sine + 900;
+    return camera;
 }
 
 /* @original Lisa_FreeEngineMemory (IGN_WIN.EXE @ 0x00446C30, original source unknown) */

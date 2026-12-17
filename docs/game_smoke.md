@@ -866,3 +866,22 @@ signal, not listening quality. The pilot reacts to telemetry; inputs, times
 and rival order differ. These observations do not prove identical rendering,
 audio, gameplay or timing, progression after a top-three finish, multiplayer
 behavior or execution of either specific port during the race.
+
+### Race packet qualification, tree `219df6447990c61a59e9061ed2fdd41ccff1ac01`
+
+The same private v10 policy and disc produced isolated Wine runs
+[retail](../build/race-drive-v10-records/0694e50a4f54448fa45818cee1e213f9/inputs.json)
+and [qualified](../build/race-drive-v10-records/c152933a1c8e419ea1564836d52fcb88/inputs.json).
+See each directory's `states.txt`, `driver-events.jsonl`, `finish-state.json`,
+`best-times-route.json`, PNGs, `audio.json` and `race-audio.s16le`.
+Menu/load/race/return were observed at 586/8729/8899/252093 ms and
+725/9039/9266/273369 ms. Both processes exited 0. All 17 captures
+per run were inspected: language/title, Championship, Coop car selection,
+grid transition (almost black), racing with HUD, three-lap finish, results,
+score, failed Championship prompt, Quit, stable menu, Moosejaw Falls Best
+Times and return. PL1 placed sixth (3:41.08 and 4:00.54); rival order and
+times differ under the telemetry-driven pilot. The two 22,050 Hz signed
+16-bit stereo samples contained 17,199 and 16,758 frames, peaks 14,889
+and 14,204, RMS 3,289.48 and 3,304.67. These are signal checks, not
+listening tests. This is single-player integration, not packet-path
+coverage, live multiplayer, identical gameplay, image or audio fidelity.
