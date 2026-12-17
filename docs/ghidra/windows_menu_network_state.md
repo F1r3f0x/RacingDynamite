@@ -41,7 +41,52 @@ VA004C4B48 is independently referenced by F050; it must not be swallowed into
 an invented receive allocation. Outgoing packet VA0063A310 and live incoming
 pointer VA0063A460 have one menu owner.
 
-## Retained evidence
+## Behavioral C packet exchange
+
+See [send](../../tracking/behavior/0xe0a0.json),
+[receive](../../tracking/behavior/0xd7a0.json), the
+[original comparison](../../tests/race_packets/oracle.py) and
+[dispatcher control](../../tests/race_packets/caller.c).
+
+The host visits nonzero active slots and sends every racer to each. The
+transport itself still demands active value 1, so a nonzero value such as
+2 need not reach a session callback. The client sends racer zero, tagged
+with its selection and addressed to the remembered host. The host samples
+the event just after copying racer +114h; the client samples just before.
+The full event DWORD gates publication even though the wire word may
+truncate to zero. An event of zero leaves the previous event-player word
+in the packet. Modes 3 and 4 clear the event even after failed sends.
+All modes clear command words at +4844h according to the live racer count.
+
+A host clears the incoming type after loading the peer count and drains
+each enabled slot. The client captures the host before clearing the type,
+then stops on a sender mismatch. A successful receive publishes the
+incoming pointer before checking type 5. There is no per-field minimum
+payload check. Host indices include zero; clients map the signed index and
+skip local index zero. Both update the command only if the wire word is
+nonzero. For a nonzero event, the pointer for its player is read **before**
+the event is published and dereferenced **after**. An initial C trial
+delayed this pointer read while retaining final memory; ordered access
+comparison caught the difference. Field groups reread the pointer instead
+of copying a fixed struct snapshot.
+
+Camera +38h/+50h pairs are shifted to +40h/+58h before new +68h/+70h
+values populate both the intermediate and current pairs. Six signed flag
+bytes expand to full words. At racer +53Ch, equal values clear +550h;
+a change to nonzero sets it; a change to zero leaves +550h untouched.
+Only hosts shift the +614h and +624h pairs and write both raw elapsed
+words at +624h. Accepted racers get +4848h = 1.
+
+The differential executes the Windows mapper and scripts transport,
+with full sent payloads, callback effects, live pointer replacement,
+overlapping data, signed boundaries, stale/short packets and selected
+faults. Native tests use the linked dispatcher's adjacent argument setup,
+two CALLs and cleanups with game transport and a controlled session.
+They include host loopback and a raw non-finite timer bit pattern. This
+does not cover the entire dispatcher, unbounded/malformed input, connection
+setup, real peers, timing, driving synchronization or gameplay fidelity.
+
+## Historical matching evidence
 
 Local Ghidra identities, instructions, xrefs and body hashes are under
 menu-network-barrier-ghidra1, menu-network-state-ghidra1 and
@@ -76,8 +121,8 @@ builder/verifier requires its own fresh execution before completion.
 
 ## Remaining integration
 
-Finish the registered contract, tracking and completion/audit/export/staged gates.
-Then integrate frame/background 9FB0/B820 and remaining scene/startup dependencies.
+The reviewed packet contracts do not clear frame/background 9FB0/B820
+or other remaining scene/startup dependencies.
 Private stack histories, physical adjacency outside the specified buffers,
 native networking, interactive menus, audio/music and representative races remain
 unqualified. Dispatcher DEV-016 remains open; these active-race cases do not

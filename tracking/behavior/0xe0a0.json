@@ -1,0 +1,46 @@
+{
+  "rva": 57504,
+  "symbol": "Menu_SendRaceState",
+  "owner": "decomp/src/menu.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "race-packet-send-v1",
+  "scope": "Peer and racer loops, mapped event player, packed 198-byte wire output, stale and truncated fields, event and command cleanup, live counters, ordering and selected faults. Native adjacent dispatcher spans with real transport and host loopback. Mutate packet type 5 to 4.",
+  "assumptions": [
+    "VC4.2 /TC on x86 with clear DF, cdecl, little-endian unaligned words. Racer 0x484c, camera 0x1d0 and packed wire 198 bytes.",
+    "Differential calls run the authenticated mapper with scripted transport. Native calls copy and relocate the linked dispatcher argument/call/cleanup spans, script the session methods and use the production transport."
+  ],
+  "exclusions": [
+    "No live provider, timing or multiplayer interoperability, dispatcher entry/continuation, visual or simulation prediction claim.",
+    "Bounded inputs, callbacks, redirects, aliases and faults. No general handling of malformed peers, unlimited drains, concurrent writes or invalid storage."
+  ],
+  "fixtures": {
+    "tests/race_packets/run_send.py": "4fbb53efdc4a56b171ce1b4764b9b39454c5bf1ee434a9a62a1208bf1998d309",
+    "tests/race_packets/run_common.py": "e7ff3f906071ced5301f371819fff47b0655a1ecf4d5c7766a92c0696f23826a",
+    "tests/race_packets/oracle.py": "c63cf3bef128742b37eb1019e48501081309d79d07b183716bdd5f659fb169b2",
+    "tests/race_packets/caller.c": "13be211ad192bc3af6ab700244fe8e0a58add722752bcbe841ff5fd4c7002d30",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tests/memory_digest.py": "158eca48eb8feaa4dbb1d05f56eccdcce3d25e61347682f4d997a22282f9a2b2",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82",
+    "tools/matching_core.py": "56bd7503aa01043143cef4193d8fdb48a2b4a35598776716fec28171c6c1d42c",
+    "tools/vendor_runtime.py": "746ce6e23d58a049150d14a811f75c2ea5fd51916817ee276c593271e7aca17b",
+    "tools/windows_tracking.py": "9c9c4fcf86246173048f5aab5f50ab1eba1218f6567c207fe91b8a574a701a38"
+  },
+  "review": {
+    "commit": "36d21ea5d4208b7edac293607d1bc4fd4a8240b5",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/race-packet-exchange/36d21ea5d4208b7edac293607d1bc4fd4a8240b5",
+    "result": "build/race-packet-send/4e07d615c6de468aad1c82c54aef53e4/result.json",
+    "result_sha256": "681b0621e3306d33002997faab158c65c7bbba1d01b78362faa8ee3f1d746e04",
+    "owner_sha256": "272f0af0c416a8de402e5e32ba6387ccba0f7b71a49b1aa07411a988e8cc2151",
+    "link_report_sha256": "26241a3ed55caf6e9f76d6f98495b0aa7fb72f4f15029750dd01aa6b55227f5a",
+    "cases_sha256": "ed4ff9d55cae67c2227246c5729d1e36204dd2e99e5aa77eeebeb1ee0f2077aa",
+    "cases": 226,
+    "mutation_detections": 163,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 181
+    }
+  }
+}

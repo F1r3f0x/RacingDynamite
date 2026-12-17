@@ -54,7 +54,22 @@ _NETWORK_MENU_FIXTURES = (
 )
 
 
+_RACE_PACKETS_FIXTURES = (
+    'tests/race_packets/run_common.py', 'tests/race_packets/oracle.py',
+    'tests/race_packets/caller.c', 'tests/table_init/contract.py',
+    'tests/memory_digest.py', 'tools/port_leaf_contract.py',
+    'tools/lisa_port_contract.py', 'tools/matching_core.py',
+    'tools/vendor_runtime.py', 'tools/windows_tracking.py',
+)
+
+
 CONTRACTS = {
+    'race-packet-send-v1': Contract(
+        0xe0a0, '_Menu_SendRaceState', 'tests/race_packets/run_send.py',
+        _RACE_PACKETS_FIXTURES, Path('build/race-packet-send'), 181),
+    'race-packet-receive-v1': Contract(
+        0xd7a0, '_Menu_ReceiveRaceState', 'tests/race_packets/run_receive.py',
+        _RACE_PACKETS_FIXTURES, Path('build/race-packet-receive'), 181),
     'network-poll-v1': Contract(
         0x59e80, '_Network_PollPlayers', 'tests/network_menu/run_poll.py',
         _NETWORK_MENU_FIXTURES, Path('build/network-poll'), 181),

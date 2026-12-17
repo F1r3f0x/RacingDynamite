@@ -14605,884 +14605,290 @@ int32_t Menu_DrawCarModel(int32_t car_id, int32_t rotation_delta,
 extern volatile MenuRaceReceiveBuffer g_menuIncomingRaceBuffer;
 extern volatile MenuRaceStatePacket * volatile g_menuIncomingRacePacket;
 
-/*
- * @original Menu_ReceiveRaceState (IGN_WIN.EXE @ 0x0040D7A0, source unknown)
- * @fidelity EXACT
- */
-/* Retain the separate host and client packet reads and native update ordering. */
-__declspec(naked)
-void Menu_ReceiveRaceState(int32_t *mode_state,
-    uint8_t *racer_states, uint8_t *camera_states,
-    double elapsed)
+/* @original Menu_ReceiveRaceState (IGN_WIN.EXE @ 0x0040D7A0)
+ * Drain each host peer or the client's selected host. The global packet
+ * pointer is live: the game reloads it at the start of each field group. */
+void Menu_ReceiveRaceState(int32_t *mode_state, uint8_t *racer_states,
+    uint8_t *camera_states, double elapsed)
 {
-    __asm {
-        mov eax, dword ptr [esp + 4]
-        sub esp, 8
-        push ebx
-        mov eax, dword ptr [eax]
-        push esi
-        cmp eax, 3
-        push edi
-        push ebp
-        jne poll_client_host
-        xor edi, edi
-        mov eax, dword ptr [g_networkPlayerCount]
-        mov dword ptr [g_menuIncomingRaceBuffer], 0
-        cmp eax, edi
-        jle finished
-        mov esi, dword ptr [esp + 0x20]
-    poll_host_peer:
-        mov eax, dword ptr [g_networkLocalState + 0x68 + edi*4]
-        test eax, eax
-        je next_peer
-        lea eax, [esp + 0x14]
-        push 0
-        lea ecx, [esp + 0x14]
-        push eax
-        mov dword ptr [esp + 0x18], edi
-        push offset g_menuIncomingRaceBuffer
-        mov dword ptr [esp + 0x20], 0x400
-        push ecx
-        call Network_Receive
-        add esp, 0x10
-        cmp eax, 1
-        jne next_peer
-    read_host_packet:
-        mov dword ptr [g_menuIncomingRacePacket], offset g_menuIncomingRaceBuffer
-        mov eax, dword ptr [g_menuIncomingRaceBuffer]
-        cmp eax, 5
-        jne host_receive_next
-        movsx ebp, word ptr [g_menuIncomingRaceBuffer + 0x4]
-        test ebp, ebp
-        jl host_receive_next
-        mov eax, dword ptr [g_menuUnknown63a3d8]
-        cmp eax, ebp
-        jle host_receive_next
-        mov eax, ebp
-        shl eax, 8
-        add eax, ebp
-        lea ecx, [eax + eax*8]
-        mov eax, dword ptr [g_menuIncomingRaceBuffer + 0x10]
-        lea edx, [ebp + ecx*2]
-        mov dword ptr [esi + edx*4 + 0xc], eax
-        lea ebx, [esi + edx*4]
-        mov ecx, dword ptr [g_menuIncomingRaceBuffer + 0xc]
-        mov dword ptr [ebx + 8], ecx
-        mov eax, dword ptr [g_menuIncomingRacePacket]
-        mov edx, dword ptr [eax + 0x18]
-        mov dword ptr [ebx + 0x10c], edx
-        mov ecx, dword ptr [eax + 0x14]
-        mov dword ptr [ebx + 0x108], ecx
-        mov eax, dword ptr [g_menuIncomingRacePacket]
-        mov edx, dword ptr [eax + 0x20]
-        mov dword ptr [ebx + 0x114], edx
-        mov ecx, dword ptr [eax + 0x1c]
-        mov dword ptr [ebx + 0x110], ecx
-        mov eax, dword ptr [g_menuIncomingRacePacket]
-        mov ax, word ptr [eax + 6]
-        test ax, ax
-        jl short publish_host_distance
-        jle short read_host_payload
-    publish_host_distance:
-        movsx eax, ax
-        mov dword ptr [ebx + 0x4844], eax
-    read_host_payload:
-        mov eax, dword ptr [g_menuIncomingRacePacket]
-        mov ax, word ptr [eax + 8]
-        test ax, ax
-        je short apply_host_payload
-        movsx eax, ax
-        mov ecx, dword ptr [g_menuIncomingRacePacket]
-        mov dword ptr [g_gameNetworkEventCode], eax
-        movsx edx, word ptr [ecx + 0xa]
-        push edx
-        call Menu_FilterCarIndex
-        movsx ecx, ax
-        add esp, 4
-        mov dword ptr [g_gameQuittingPlayerIndex], ecx
-    apply_host_payload:
-        lea eax, [ebp*8]
-        mov ecx, dword ptr [esp + 0x24]
-        sub eax, ebp
-        lea eax, [ebp + eax*4]
-        shl eax, 4
-        add ecx, eax
-        mov eax, dword ptr [g_menuIncomingRacePacket]
-        mov edx, dword ptr [eax + 0x28]
-        mov dword ptr [ecx + 0x2c], edx
-        mov ebp, dword ptr [eax + 0x24]
-        mov dword ptr [ecx + 0x28], ebp
-        mov eax, dword ptr [g_menuIncomingRacePacket]
-        mov edx, dword ptr [eax + 0x30]
-        mov dword ptr [ecx + 0x34], edx
-        mov ebp, dword ptr [eax + 0x2c]
-        mov dword ptr [ecx + 0x30], ebp
-        mov eax, dword ptr [ecx + 0x3c]
-        mov dword ptr [ecx + 0x44], eax
-        mov edx, dword ptr [ecx + 0x38]
-        mov dword ptr [ecx + 0x40], edx
-        mov ebp, dword ptr [ecx + 0x54]
-        mov dword ptr [ecx + 0x5c], ebp
-        mov eax, dword ptr [ecx + 0x50]
-        mov dword ptr [ecx + 0x58], eax
-        mov edx, dword ptr [g_menuIncomingRacePacket]
-        mov ebp, dword ptr [edx + 0x38]
-        mov dword ptr [ecx + 0x3c], ebp
-        mov eax, dword ptr [edx + 0x34]
-        mov dword ptr [ecx + 0x38], eax
-        mov eax, dword ptr [g_menuIncomingRacePacket]
-        mov edx, dword ptr [eax + 0x40]
-        mov dword ptr [ecx + 0x54], edx
-        mov ebp, dword ptr [eax + 0x3c]
-        mov dword ptr [ecx + 0x50], ebp
-        mov edx, dword ptr [g_menuIncomingRacePacket]
-        mov eax, dword ptr [edx + 0x38]
-        mov dword ptr [ecx + 0x6c], eax
-        mov ebp, dword ptr [edx + 0x34]
-        mov dword ptr [ecx + 0x68], ebp
-        mov edx, dword ptr [g_menuIncomingRacePacket]
-        mov eax, dword ptr [edx + 0x40]
-        mov dword ptr [ecx + 0x74], eax
-        mov ebp, dword ptr [edx + 0x3c]
-        mov dword ptr [ecx + 0x70], ebp
-        mov edx, dword ptr [g_menuIncomingRacePacket]
-        mov eax, dword ptr [edx + 0x48]
-        mov dword ptr [ecx + 0x7c], eax
-        mov ebp, dword ptr [edx + 0x44]
-        mov dword ptr [ecx + 0x78], ebp
-        mov edx, dword ptr [g_menuIncomingRacePacket]
-        mov eax, dword ptr [edx + 0x50]
-        mov dword ptr [ecx + 0x84], eax
-        mov ebp, dword ptr [edx + 0x4c]
-        mov dword ptr [ecx + 0x80], ebp
-        mov edx, dword ptr [g_menuIncomingRacePacket]
-        mov eax, dword ptr [edx + 0x58]
-        mov dword ptr [ecx + 0x9c], eax
-        mov ebp, dword ptr [edx + 0x54]
-        mov dword ptr [ecx + 0x98], ebp
-        mov edx, dword ptr [g_menuIncomingRacePacket]
-        mov eax, dword ptr [edx + 0x60]
-        mov dword ptr [ecx + 0xa4], eax
-        mov ebp, dword ptr [edx + 0x5c]
-        mov dword ptr [ecx + 0xa0], ebp
-        mov edx, dword ptr [g_menuIncomingRacePacket]
-        movsx eax, byte ptr [edx + 0xc5]
-        mov dword ptr [ecx + 0xa8], eax
-        mov eax, dword ptr [g_menuIncomingRacePacket]
-        mov edx, dword ptr [eax + 0x68]
-        mov dword ptr [ecx + 0xb0], edx
-        mov ebp, dword ptr [eax + 0x64]
-        mov dword ptr [ecx + 0xac], ebp
-        mov eax, dword ptr [g_menuIncomingRacePacket]
-        mov edx, dword ptr [eax + 0x70]
-        mov dword ptr [ecx + 0xc8], edx
-        mov ebp, dword ptr [eax + 0x6c]
-        mov dword ptr [ecx + 0xc4], ebp
-        mov eax, dword ptr [g_menuIncomingRacePacket]
-        movsx edx, byte ptr [eax + 0xc0]
-        mov dword ptr [ecx + 0xd4], edx
-        mov edx, dword ptr [g_menuIncomingRacePacket]
-        mov eax, dword ptr [edx + 0x78]
-        mov dword ptr [ecx + 0xdc], eax
-        mov ebp, dword ptr [edx + 0x74]
-        mov dword ptr [ecx + 0xd8], ebp
-        mov edx, dword ptr [g_menuIncomingRacePacket]
-        mov eax, dword ptr [edx + 0x80]
-        mov dword ptr [ecx + 0x1bc], eax
-        mov ebp, dword ptr [edx + 0x7c]
-        mov dword ptr [ecx + 0x1b8], ebp
-        mov edx, dword ptr [g_menuIncomingRacePacket]
-        mov eax, dword ptr [edx + 0x88]
-        mov dword ptr [ecx + 0x1c4], eax
-        mov ebp, dword ptr [edx + 0x84]
-        mov dword ptr [ecx + 0x1c0], ebp
-        mov edx, dword ptr [g_menuIncomingRacePacket]
-        mov eax, dword ptr [edx + 0x90]
-        mov dword ptr [ecx + 0x1cc], eax
-        mov ebp, dword ptr [edx + 0x8c]
-        mov dword ptr [ecx + 0x1c8], ebp
-        mov eax, dword ptr [g_menuIncomingRacePacket]
-        mov ecx, dword ptr [eax + 0xa0]
-        mov dword ptr [ebx + 0xa4], ecx
-        mov edx, dword ptr [eax + 0x9c]
-        mov dword ptr [ebx + 0xa0], edx
-        mov eax, dword ptr [g_menuIncomingRacePacket]
-        mov ecx, dword ptr [eax + 0x98]
-        mov dword ptr [ebx + 0x94], ecx
-        mov edx, dword ptr [eax + 0x94]
-        mov dword ptr [ebx + 0x90], edx
-        mov eax, dword ptr [g_menuIncomingRacePacket]
-        mov ecx, dword ptr [eax + 0xa8]
-        mov dword ptr [ebx + 0x3a8], ecx
-        mov edx, dword ptr [eax + 0xa4]
-        mov dword ptr [ebx + 0x3a4], edx
-        mov eax, dword ptr [g_menuIncomingRacePacket]
-        movsx ecx, byte ptr [eax + 0xc2]
-        mov dword ptr [ebx + 0x3a0], ecx
-        mov eax, dword ptr [g_menuIncomingRacePacket]
-        movsx edx, byte ptr [eax + 0xc3]
-        mov dword ptr [ebx + 0x528], edx
-        mov eax, dword ptr [g_menuIncomingRacePacket]
-        mov ecx, dword ptr [eax + 0xac]
-        mov dword ptr [ebx + 0x5a8], ecx
-        mov eax, dword ptr [g_menuIncomingRacePacket]
-        mov edx, dword ptr [eax + 0xb4]
-        mov dword ptr [ebx + 0xbc], edx
-        mov ecx, dword ptr [eax + 0xb0]
-        mov dword ptr [ebx + 0xb8], ecx
-        mov ecx, dword ptr [g_menuIncomingRacePacket]
-        mov eax, dword ptr [ecx + 0xbc]
-        mov dword ptr [ebx + 0xc4], eax
-        mov edx, dword ptr [ecx + 0xb8]
-        mov dword ptr [ebx + 0xc0], edx
-        mov ecx, dword ptr [g_menuIncomingRacePacket]
-        movsx eax, byte ptr [ecx + 0xc4]
-        mov dword ptr [ebx + 0x560], eax
-        mov edx, dword ptr [ebx + 0x618]
-        mov dword ptr [ebx + 0x620], edx
-        mov ecx, dword ptr [ebx + 0x614]
-        mov dword ptr [ebx + 0x61c], ecx
-        mov ecx, dword ptr [esp + 0x2c]
-        mov eax, dword ptr [ebx + 0x628]
-        mov dword ptr [ebx + 0x630], eax
-        mov eax, dword ptr [esp + 0x28]
-        mov edx, dword ptr [ebx + 0x624]
-        mov dword ptr [ebx + 0x62c], edx
-        mov dword ptr [ebx + 0x628], ecx
-        mov dword ptr [ebx + 0x624], eax
-        mov edx, dword ptr [g_menuIncomingRacePacket]
-        mov al, byte ptr [edx + 0xc1]
-        mov edx, dword ptr [ebx + 0x53c]
-        movsx ecx, al
-        cmp ecx, edx
-        je short reset_host_flag
-        test al, al
-        je short host_event_flags
-        mov dword ptr [ebx + 0x550], 1
-    host_event_flags:
-        mov eax, dword ptr [g_menuIncomingRacePacket]
-        movsx ecx, byte ptr [eax + 0xc1]
-        mov dword ptr [ebx + 0x53c], ecx
-        jmp short host_update_received
-    reset_host_flag:
-        mov dword ptr [ebx + 0x550], 0
-    host_update_received:
-        mov dword ptr [ebx + 0x4848], 1
-    host_receive_next:
-        lea eax, [esp + 0x14]
-        push 0
-        lea ecx, [esp + 0x14]
-        push eax
-        mov dword ptr [esp + 0x18], edi
-        push offset g_menuIncomingRaceBuffer
-        mov dword ptr [esp + 0x20], 0x400
-        push ecx
-        call Network_Receive
-        add esp, 0x10
-        cmp eax, 1
-        je read_host_packet
-    next_peer:
-        inc edi
-        mov eax, dword ptr [g_networkPlayerCount]
-        cmp edi, eax
-        jl poll_host_peer
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, 8
-        ret
-    poll_client_host:
-        cmp eax, 4
-        jne finished
-        mov eax, dword ptr [g_menuUnknown63a3dc]
-        push 0
-        lea ecx, [esp + 0x18]
-        mov dword ptr [esp + 0x14], eax
-        lea eax, [esp + 0x14]
-        push ecx
-        mov dword ptr [g_menuIncomingRaceBuffer], 0
-        mov dword ptr [esp + 0x1c], 0x400
-        push offset g_menuIncomingRaceBuffer
-        push eax
-        call Network_Receive
-        add esp, 0x10
-        cmp eax, 1
-        jne finished
-        mov esi, dword ptr [esp + 0x20]
-        mov edi, 1
-    check_client_sender:
-        mov eax, dword ptr [esp + 0x10]
-        mov ecx, dword ptr [g_menuUnknown63a3dc]
-        cmp ecx, eax
-        jne finished
-        mov dword ptr [g_menuIncomingRacePacket], offset g_menuIncomingRaceBuffer
-        mov eax, dword ptr [g_menuIncomingRaceBuffer]
-        cmp eax, 5
-        jne client_receive_next
-        movsx eax, word ptr [g_menuIncomingRaceBuffer + 0x4]
-        push eax
-        call Menu_FilterCarIndex
-        add esp, 4
-        mov ebp, eax
-        test ebp, ebp
-        jle client_receive_next
-        mov eax, dword ptr [g_menuUnknown63a3d8]
-        cmp eax, ebp
-        jle client_receive_next
-        mov eax, ebp
-        shl eax, 8
-        add eax, ebp
-        lea ecx, [eax + eax*8]
-        lea edx, [ebp + ecx*2]
-        mov ecx, dword ptr [g_menuIncomingRacePacket]
-        lea ebx, [esi + edx*4]
-        mov eax, dword ptr [ecx + 0x10]
-        mov dword ptr [ebx + 0xc], eax
-        mov edx, dword ptr [ecx + 0xc]
-        mov dword ptr [ebx + 8], edx
-        mov ecx, dword ptr [g_menuIncomingRacePacket]
-        mov eax, dword ptr [ecx + 0x18]
-        mov dword ptr [ebx + 0x10c], eax
-        mov edx, dword ptr [ecx + 0x14]
-        mov dword ptr [ebx + 0x108], edx
-        mov eax, dword ptr [g_menuIncomingRacePacket]
-        mov ecx, dword ptr [eax + 0x20]
-        mov dword ptr [ebx + 0x114], ecx
-        mov edx, dword ptr [eax + 0x1c]
-        mov dword ptr [ebx + 0x110], edx
-        mov eax, dword ptr [g_menuIncomingRacePacket]
-        mov ax, word ptr [eax + 6]
-        test ax, ax
-        jl short publish_client_distance
-        jle short read_client_payload
-    publish_client_distance:
-        movsx eax, ax
-        mov dword ptr [ebx + 0x4844], eax
-    read_client_payload:
-        mov eax, dword ptr [g_menuIncomingRacePacket]
-        mov ax, word ptr [eax + 8]
-        test ax, ax
-        je short apply_client_payload
-        movsx eax, ax
-        mov ecx, dword ptr [g_menuIncomingRacePacket]
-        mov dword ptr [g_gameNetworkEventCode], eax
-        movsx edx, word ptr [ecx + 0xa]
-        push edx
-        call Menu_FilterCarIndex
-        movsx ecx, ax
-        add esp, 4
-        mov dword ptr [g_gameQuittingPlayerIndex], ecx
-    apply_client_payload:
-        lea eax, [ebp*8]
-        mov ecx, dword ptr [esp + 0x24]
-        sub eax, ebp
-        lea eax, [ebp + eax*4]
-        shl eax, 4
-        add ecx, eax
-        mov eax, dword ptr [g_menuIncomingRacePacket]
-        mov edx, dword ptr [eax + 0x28]
-        mov dword ptr [ecx + 0x2c], edx
-        mov ebp, dword ptr [eax + 0x24]
-        mov dword ptr [ecx + 0x28], ebp
-        mov eax, dword ptr [g_menuIncomingRacePacket]
-        mov edx, dword ptr [eax + 0x30]
-        mov dword ptr [ecx + 0x34], edx
-        mov ebp, dword ptr [eax + 0x2c]
-        mov dword ptr [ecx + 0x30], ebp
-        mov eax, dword ptr [ecx + 0x3c]
-        mov dword ptr [ecx + 0x44], eax
-        mov edx, dword ptr [ecx + 0x38]
-        mov dword ptr [ecx + 0x40], edx
-        mov ebp, dword ptr [ecx + 0x54]
-        mov dword ptr [ecx + 0x5c], ebp
-        mov eax, dword ptr [ecx + 0x50]
-        mov dword ptr [ecx + 0x58], eax
-        mov edx, dword ptr [g_menuIncomingRacePacket]
-        mov ebp, dword ptr [edx + 0x38]
-        mov dword ptr [ecx + 0x3c], ebp
-        mov eax, dword ptr [edx + 0x34]
-        mov dword ptr [ecx + 0x38], eax
-        mov edx, dword ptr [g_menuIncomingRacePacket]
-        mov ebp, dword ptr [edx + 0x40]
-        mov dword ptr [ecx + 0x54], ebp
-        mov eax, dword ptr [edx + 0x3c]
-        mov dword ptr [ecx + 0x50], eax
-        mov edx, dword ptr [g_menuIncomingRacePacket]
-        mov ebp, dword ptr [edx + 0x38]
-        mov dword ptr [ecx + 0x6c], ebp
-        mov eax, dword ptr [edx + 0x34]
-        mov dword ptr [ecx + 0x68], eax
-        mov eax, dword ptr [g_menuIncomingRacePacket]
-        mov edx, dword ptr [eax + 0x40]
-        mov dword ptr [ecx + 0x74], edx
-        mov ebp, dword ptr [eax + 0x3c]
-        mov dword ptr [ecx + 0x70], ebp
-        mov eax, dword ptr [g_menuIncomingRacePacket]
-        mov edx, dword ptr [eax + 0x48]
-        mov dword ptr [ecx + 0x7c], edx
-        mov ebp, dword ptr [eax + 0x44]
-        mov dword ptr [ecx + 0x78], ebp
-        mov edx, dword ptr [g_menuIncomingRacePacket]
-        mov eax, dword ptr [edx + 0x50]
-        mov dword ptr [ecx + 0x84], eax
-        mov ebp, dword ptr [edx + 0x4c]
-        mov dword ptr [ecx + 0x80], ebp
-        mov edx, dword ptr [g_menuIncomingRacePacket]
-        mov eax, dword ptr [edx + 0x58]
-        mov dword ptr [ecx + 0x9c], eax
-        mov ebp, dword ptr [edx + 0x54]
-        mov dword ptr [ecx + 0x98], ebp
-        mov edx, dword ptr [g_menuIncomingRacePacket]
-        mov eax, dword ptr [edx + 0x60]
-        mov dword ptr [ecx + 0xa4], eax
-        mov ebp, dword ptr [edx + 0x5c]
-        mov dword ptr [ecx + 0xa0], ebp
-        mov edx, dword ptr [g_menuIncomingRacePacket]
-        movsx eax, byte ptr [edx + 0xc5]
-        mov dword ptr [ecx + 0xa8], eax
-        mov edx, dword ptr [g_menuIncomingRacePacket]
-        mov ebp, dword ptr [edx + 0x68]
-        mov dword ptr [ecx + 0xb0], ebp
-        mov eax, dword ptr [edx + 0x64]
-        mov dword ptr [ecx + 0xac], eax
-        mov eax, dword ptr [g_menuIncomingRacePacket]
-        mov edx, dword ptr [eax + 0x70]
-        mov dword ptr [ecx + 0xc8], edx
-        mov ebp, dword ptr [eax + 0x6c]
-        mov dword ptr [ecx + 0xc4], ebp
-        mov eax, dword ptr [g_menuIncomingRacePacket]
-        movsx edx, byte ptr [eax + 0xc0]
-        mov dword ptr [ecx + 0xd4], edx
-        mov edx, dword ptr [g_menuIncomingRacePacket]
-        mov eax, dword ptr [edx + 0x78]
-        mov dword ptr [ecx + 0xdc], eax
-        mov ebp, dword ptr [edx + 0x74]
-        mov dword ptr [ecx + 0xd8], ebp
-        mov edx, dword ptr [g_menuIncomingRacePacket]
-        mov eax, dword ptr [edx + 0x80]
-        mov dword ptr [ecx + 0x1bc], eax
-        mov ebp, dword ptr [edx + 0x7c]
-        mov dword ptr [ecx + 0x1b8], ebp
-        mov edx, dword ptr [g_menuIncomingRacePacket]
-        mov eax, dword ptr [edx + 0x88]
-        mov dword ptr [ecx + 0x1c4], eax
-        mov ebp, dword ptr [edx + 0x84]
-        mov dword ptr [ecx + 0x1c0], ebp
-        mov edx, dword ptr [g_menuIncomingRacePacket]
-        mov eax, dword ptr [edx + 0x90]
-        mov dword ptr [ecx + 0x1cc], eax
-        mov ebp, dword ptr [edx + 0x8c]
-        mov dword ptr [ecx + 0x1c8], ebp
-        mov ecx, dword ptr [g_menuIncomingRacePacket]
-        mov eax, dword ptr [ecx + 0xa0]
-        mov dword ptr [ebx + 0xa4], eax
-        mov edx, dword ptr [ecx + 0x9c]
-        mov dword ptr [ebx + 0xa0], edx
-        mov eax, dword ptr [g_menuIncomingRacePacket]
-        mov ecx, dword ptr [eax + 0x98]
-        mov dword ptr [ebx + 0x94], ecx
-        mov edx, dword ptr [eax + 0x94]
-        mov dword ptr [ebx + 0x90], edx
-        mov eax, dword ptr [g_menuIncomingRacePacket]
-        mov ecx, dword ptr [eax + 0xa8]
-        mov dword ptr [ebx + 0x3a8], ecx
-        mov edx, dword ptr [eax + 0xa4]
-        mov dword ptr [ebx + 0x3a4], edx
-        mov eax, dword ptr [g_menuIncomingRacePacket]
-        movsx ecx, byte ptr [eax + 0xc2]
-        mov dword ptr [ebx + 0x3a0], ecx
-        mov eax, dword ptr [g_menuIncomingRacePacket]
-        movsx edx, byte ptr [eax + 0xc3]
-        mov dword ptr [ebx + 0x528], edx
-        mov eax, dword ptr [g_menuIncomingRacePacket]
-        mov ecx, dword ptr [eax + 0xac]
-        mov dword ptr [ebx + 0x5a8], ecx
-        mov ecx, dword ptr [g_menuIncomingRacePacket]
-        mov eax, dword ptr [ecx + 0xb4]
-        mov dword ptr [ebx + 0xbc], eax
-        mov edx, dword ptr [ecx + 0xb0]
-        mov dword ptr [ebx + 0xb8], edx
-        mov ecx, dword ptr [g_menuIncomingRacePacket]
-        mov eax, dword ptr [ecx + 0xbc]
-        mov dword ptr [ebx + 0xc4], eax
-        mov edx, dword ptr [ecx + 0xb8]
-        mov dword ptr [ebx + 0xc0], edx
-        mov ecx, dword ptr [g_menuIncomingRacePacket]
-        movsx eax, byte ptr [ecx + 0xc4]
-        mov dword ptr [ebx + 0x560], eax
-        mov ecx, dword ptr [g_menuIncomingRacePacket]
-        mov al, byte ptr [ecx + 0xc1]
-        mov ecx, dword ptr [ebx + 0x53c]
-        movsx edx, al
-        cmp edx, ecx
-        je short reset_client_flag
-        test al, al
-        je short client_event_flags
-        mov dword ptr [ebx + 0x550], edi
-    client_event_flags:
-        mov eax, dword ptr [g_menuIncomingRacePacket]
-        movsx ecx, byte ptr [eax + 0xc1]
-        mov dword ptr [ebx + 0x53c], ecx
-        jmp short client_update_received
-    reset_client_flag:
-        mov dword ptr [ebx + 0x550], 0
-    client_update_received:
-        mov dword ptr [ebx + 0x4848], edi
-    client_receive_next:
-        mov eax, dword ptr [g_menuUnknown63a3dc]
-        push 0
-        lea ecx, [esp + 0x18]
-        mov dword ptr [esp + 0x14], eax
-        lea eax, [esp + 0x14]
-        push ecx
-        mov dword ptr [esp + 0x1c], 0x400
-        push offset g_menuIncomingRaceBuffer
-        push eax
-        call Network_Receive
-        add esp, 0x10
-        cmp eax, edi
-        je check_client_sender
-    finished:
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, 8
-        ret
+    volatile MenuSyncRacerView *racers = (volatile MenuSyncRacerView *)racer_states;
+    volatile MenuSyncCameraView *cameras = (volatile MenuSyncCameraView *)camera_states;
+    volatile MenuSyncRacerView *racer;
+    volatile MenuSyncCameraView *camera;
+    volatile MenuRaceStatePacket *packet;
+    volatile MenuRaceStatePacket *in = &g_menuIncomingRaceBuffer.packet;
+    const uint32_t *time_bits = (const uint32_t *)&elapsed;
+    int32_t mode = *(volatile int32_t *)mode_state;
+    int32_t host = mode == 3;
+    int32_t peer, player, sender, command, event, flag;
+    uint32_t size;
+    volatile int32_t initial;
+
+    if (host) {
+        initial = g_networkPlayerCount;
+        in->type = 0;
+        if (initial <= 0)
+            return;
+    } else if (mode == 4) {
+        initial = g_menuUnknown63a3dc;
+        in->type = 0;
+    } else {
+        return;
     }
+
+    peer = 0;
+    do {
+        if (host && !g_networkPlayerActive[peer])
+            continue;
+        sender = host ? peer : initial;
+        size = sizeof(g_menuIncomingRaceBuffer);
+        while (Network_Receive(&sender, (void *)in, &size, 0) == 1) {
+            if (!host && g_menuUnknown63a3dc != sender)
+                return;
+            g_menuIncomingRacePacket = in;
+            if (in->type == 5) {
+                player = (int16_t)in->player_index;
+                if (!host)
+                    player = Menu_FilterCarIndex(player);
+                if (player >= (host ? 0 : 1) && player < g_menuUnknown63a3d8) {
+                    racer = &racers[player];
+                    camera = &cameras[player];
+                    packet = host ? in : g_menuIncomingRacePacket;
+                    racer->field_000c = packet->racer_000c;
+                    racer->field_0008 = packet->racer_0008;
+                    packet = g_menuIncomingRacePacket;
+                    racer->field_010c = packet->racer_010c;
+                    racer->field_0108 = packet->racer_0108;
+                    packet = g_menuIncomingRacePacket;
+                    racer->field_0114 = packet->racer_0114;
+                    racer->field_0110 = packet->racer_0110;
+
+                    command = (int16_t)g_menuIncomingRacePacket->command;
+                    if (command)
+                        racer->field_4844 = command;
+                    event = (int16_t)g_menuIncomingRacePacket->event;
+                    if (event) {
+                        /* Capture before publishing, then dereference after. */
+                        volatile MenuRaceStatePacket * volatile event_packet =
+                            g_menuIncomingRacePacket;
+                        g_gameNetworkEventCode = event;
+                        g_gameQuittingPlayerIndex = (int16_t)Menu_FilterCarIndex(
+                            (int16_t)event_packet->event_player);
+                    }
+
+                    packet = g_menuIncomingRacePacket;
+                    camera->field_002c = packet->camera_002c;
+                    camera->field_0028 = packet->camera_0028;
+                    packet = g_menuIncomingRacePacket;
+                    camera->field_0034 = packet->camera_0034;
+                    camera->field_0030 = packet->camera_0030;
+                    camera->field_0044 = camera->field_003c;
+                    camera->field_0040 = camera->field_0038;
+                    camera->field_005c = camera->field_0054;
+                    camera->field_0058 = camera->field_0050;
+                    packet = g_menuIncomingRacePacket;
+                    camera->field_003c = packet->camera_006c;
+                    camera->field_0038 = packet->camera_0068;
+                    packet = g_menuIncomingRacePacket;
+                    camera->field_0054 = packet->camera_0074;
+                    camera->field_0050 = packet->camera_0070;
+                    packet = g_menuIncomingRacePacket;
+                    camera->field_006c = packet->camera_006c;
+                    camera->field_0068 = packet->camera_0068;
+                    packet = g_menuIncomingRacePacket;
+                    camera->field_0074 = packet->camera_0074;
+                    camera->field_0070 = packet->camera_0070;
+                    packet = g_menuIncomingRacePacket;
+                    camera->field_007c = packet->camera_007c;
+                    camera->field_0078 = packet->camera_0078;
+                    packet = g_menuIncomingRacePacket;
+                    camera->field_0084 = packet->camera_0084;
+                    camera->field_0080 = packet->camera_0080;
+                    packet = g_menuIncomingRacePacket;
+                    camera->field_009c = packet->camera_009c;
+                    camera->field_0098 = packet->camera_0098;
+                    packet = g_menuIncomingRacePacket;
+                    camera->field_00a4 = packet->camera_00a4;
+                    camera->field_00a0 = packet->camera_00a0;
+                    packet = g_menuIncomingRacePacket;
+                    camera->field_00a8.word = (int8_t)packet->camera_00a8;
+                    packet = g_menuIncomingRacePacket;
+                    camera->field_00b0 = packet->camera_00b0;
+                    camera->field_00ac = packet->camera_00ac;
+                    packet = g_menuIncomingRacePacket;
+                    camera->field_00c8 = packet->camera_00c8;
+                    camera->field_00c4 = packet->camera_00c4;
+                    packet = g_menuIncomingRacePacket;
+                    camera->field_00d4.word = (int8_t)packet->camera_00d4;
+                    packet = g_menuIncomingRacePacket;
+                    camera->field_00dc = packet->camera_00dc;
+                    camera->field_00d8 = packet->camera_00d8;
+                    packet = g_menuIncomingRacePacket;
+                    camera->field_01bc = packet->camera_01bc;
+                    camera->field_01b8 = packet->camera_01b8;
+                    packet = g_menuIncomingRacePacket;
+                    camera->field_01c4 = packet->camera_01c4;
+                    camera->field_01c0 = packet->camera_01c0;
+                    packet = g_menuIncomingRacePacket;
+                    camera->field_01cc = packet->camera_01cc;
+                    camera->field_01c8 = packet->camera_01c8;
+
+                    packet = g_menuIncomingRacePacket;
+                    racer->field_00a4 = packet->racer_00a4;
+                    racer->field_00a0 = packet->racer_00a0;
+                    packet = g_menuIncomingRacePacket;
+                    racer->field_0094 = packet->racer_0094;
+                    racer->field_0090 = packet->racer_0090;
+                    packet = g_menuIncomingRacePacket;
+                    racer->field_03a8 = packet->racer_03a8;
+                    racer->field_03a4 = packet->racer_03a4;
+                    packet = g_menuIncomingRacePacket;
+                    racer->field_03a0.word = (int8_t)packet->racer_03a0;
+                    packet = g_menuIncomingRacePacket;
+                    racer->field_0528.word = (int8_t)packet->racer_0528;
+                    packet = g_menuIncomingRacePacket;
+                    racer->field_05a8 = packet->racer_05a8;
+                    packet = g_menuIncomingRacePacket;
+                    racer->field_00bc = packet->racer_00bc;
+                    racer->field_00b8 = packet->racer_00b8;
+                    packet = g_menuIncomingRacePacket;
+                    racer->field_00c4 = packet->racer_00c4;
+                    racer->field_00c0 = packet->racer_00c0;
+                    packet = g_menuIncomingRacePacket;
+                    racer->field_0560.word = (int8_t)packet->racer_0560;
+
+                    if (host) {
+                        /* Preserve both words of elapsed even for a NaN. */
+                        racer->field_0620 = racer->field_0618;
+                        racer->field_061c = racer->field_0614;
+                        racer->field_0630 = racer->field_0628;
+                        racer->field_062c = racer->field_0624;
+                        racer->field_0628 = time_bits[1];
+                        racer->field_0624 = time_bits[0];
+                    }
+
+                    /* A change to zero does not clear the transition flag.
+                     * An equal value does, even when it is nonzero. */
+                    flag = (int8_t)g_menuIncomingRacePacket->racer_053c;
+                    if (flag == (int32_t)racer->field_053c.word) {
+                        racer->field_0550 = 0;
+                    } else {
+                        if (flag)
+                            racer->field_0550 = 1;
+                        racer->field_053c.word = (int8_t)g_menuIncomingRacePacket->racer_053c;
+                    }
+                    racer->field_4848 = 1;
+                }
+            }
+            sender = host ? peer : g_menuUnknown63a3dc;
+            size = sizeof(g_menuIncomingRaceBuffer);
+        }
+    } while (host && ++peer < g_networkPlayerCount);
 }
 
 extern volatile MenuRaceStatePacket g_menuOutgoingRacePacket;
 
-/*
- * @original Menu_SendRaceState (IGN_WIN.EXE @ 0x0040E0A0, source unknown)
- * @fidelity EXACT
- */
-/* Retain the host and client packet fills and final received-flag reset. */
-__declspec(naked)
-void Menu_SendRaceState(int32_t *mode_state,
-    uint8_t *racer_states, uint8_t *camera_states)
+/* @original Menu_SendRaceState (IGN_WIN.EXE @ 0x0040E0A0)
+ * Host: all racers to every nonzero slot. Client: only the local racer
+ * to the remembered host. Each send reuses the persistent wire buffer. */
+void Menu_SendRaceState(int32_t *mode_state, uint8_t *racer_states, uint8_t *camera_states)
 {
-    __asm {
-        mov eax, dword ptr [esp + 4]
-        push ebx
-        push esi
-        push edi
-        push ebp
-        mov eax, dword ptr [eax]
-        cmp eax, 3
-        jne send_to_host
-        xor ebp, ebp
-        mov eax, dword ptr [g_networkPlayerCount]
-        cmp eax, ebp
-        jle clear_event_code
-    send_to_peer:
-        mov eax, dword ptr [g_networkLocalState + 0x68 + ebp*4]
-        test eax, eax
-        je advance_peer
-        xor ebx, ebx
-        mov eax, dword ptr [g_menuUnknown63a3d8]
-        cmp eax, ebx
-        jle advance_peer
-        mov edi, dword ptr [esp + 0x18]
-        mov esi, dword ptr [esp + 0x1c]
-        add edi, 8
-        add esi, 0x28
-    build_host_packet:
-        mov dword ptr [g_menuOutgoingRacePacket], 5
-        mov word ptr [g_menuOutgoingRacePacket + 0x4], bx
-        mov eax, dword ptr [edi + 4]
-        mov dword ptr [g_menuOutgoingRacePacket + 0x10], eax
-        mov ecx, dword ptr [edi]
-        mov dword ptr [g_menuOutgoingRacePacket + 0xc], ecx
-        mov edx, dword ptr [edi + 0x104]
-        mov dword ptr [g_menuOutgoingRacePacket + 0x18], edx
-        mov eax, dword ptr [edi + 0x100]
-        mov dword ptr [g_menuOutgoingRacePacket + 0x14], eax
-        mov ecx, dword ptr [edi + 0x10c]
-        mov dword ptr [g_menuOutgoingRacePacket + 0x20], ecx
-        mov ecx, dword ptr [g_gameNetworkEventCode]
-        mov edx, dword ptr [edi + 0x108]
-        test ecx, ecx
-        mov dword ptr [g_menuOutgoingRacePacket + 0x1c], edx
-        mov eax, dword ptr [edi + 0x483c]
-        mov word ptr [g_menuOutgoingRacePacket + 0x6], ax
-        je short clear_host_payload_flag
-        mov word ptr [g_menuOutgoingRacePacket + 0x8], cx
-        mov ecx, dword ptr [g_gameQuittingPlayerIndex]
-        push ecx
-        call Menu_FilterCarIndex
-        mov word ptr [g_menuOutgoingRacePacket + 0xa], ax
-        add esp, 4
-        jmp short copy_host_car_state
-    clear_host_payload_flag:
-        mov word ptr [g_menuOutgoingRacePacket + 0x8], 0
-    copy_host_car_state:
-        mov eax, dword ptr [esi + 4]
-        mov dword ptr [g_menuOutgoingRacePacket + 0x28], eax
-        mov ecx, dword ptr [esi]
-        mov dword ptr [g_menuOutgoingRacePacket + 0x24], ecx
-        mov edx, dword ptr [esi + 0xc]
-        mov dword ptr [g_menuOutgoingRacePacket + 0x30], edx
-        mov eax, dword ptr [esi + 8]
-        mov dword ptr [g_menuOutgoingRacePacket + 0x2c], eax
-        mov ecx, dword ptr [esi + 0x44]
-        mov dword ptr [g_menuOutgoingRacePacket + 0x38], ecx
-        mov edx, dword ptr [esi + 0x40]
-        mov dword ptr [g_menuOutgoingRacePacket + 0x34], edx
-        mov eax, dword ptr [esi + 0x4c]
-        mov dword ptr [g_menuOutgoingRacePacket + 0x40], eax
-        mov ecx, dword ptr [esi + 0x48]
-        mov dword ptr [g_menuOutgoingRacePacket + 0x3c], ecx
-        mov edx, dword ptr [esi + 0x54]
-        mov dword ptr [g_menuOutgoingRacePacket + 0x48], edx
-        mov eax, dword ptr [esi + 0x50]
-        mov dword ptr [g_menuOutgoingRacePacket + 0x44], eax
-        mov ecx, dword ptr [esi + 0x5c]
-        mov dword ptr [g_menuOutgoingRacePacket + 0x50], ecx
-        mov edx, dword ptr [esi + 0x58]
-        mov dword ptr [g_menuOutgoingRacePacket + 0x4c], edx
-        mov eax, dword ptr [esi + 0x74]
-        mov dword ptr [g_menuOutgoingRacePacket + 0x58], eax
-        mov ecx, dword ptr [esi + 0x70]
-        mov dword ptr [g_menuOutgoingRacePacket + 0x54], ecx
-        mov edx, dword ptr [esi + 0x7c]
-        mov dword ptr [g_menuOutgoingRacePacket + 0x60], edx
-        mov eax, dword ptr [esi + 0x78]
-        mov dword ptr [g_menuOutgoingRacePacket + 0x5c], eax
-        mov cl, byte ptr [esi + 0x80]
-        mov byte ptr [g_menuOutgoingRacePacket + 0xc5], cl
-        mov edx, dword ptr [esi + 0x88]
-        mov dword ptr [g_menuOutgoingRacePacket + 0x68], edx
-        mov eax, dword ptr [esi + 0x84]
-        mov dword ptr [g_menuOutgoingRacePacket + 0x64], eax
-        mov ecx, dword ptr [esi + 0xa0]
-        mov dword ptr [g_menuOutgoingRacePacket + 0x70], ecx
-        mov edx, dword ptr [esi + 0x9c]
-        mov dword ptr [g_menuOutgoingRacePacket + 0x6c], edx
-        mov al, byte ptr [esi + 0xac]
-        mov byte ptr [g_menuOutgoingRacePacket + 0xc0], al
-        mov ecx, dword ptr [esi + 0xb4]
-        mov dword ptr [g_menuOutgoingRacePacket + 0x78], ecx
-        mov edx, dword ptr [esi + 0xb0]
-        mov dword ptr [g_menuOutgoingRacePacket + 0x74], edx
-        mov eax, dword ptr [esi + 0x194]
-        mov dword ptr [g_menuOutgoingRacePacket + 0x80], eax
-        mov ecx, dword ptr [esi + 0x190]
-        mov dword ptr [g_menuOutgoingRacePacket + 0x7c], ecx
-        mov edx, dword ptr [esi + 0x19c]
-        mov dword ptr [g_menuOutgoingRacePacket + 0x88], edx
-        mov eax, dword ptr [esi + 0x198]
-        mov dword ptr [g_menuOutgoingRacePacket + 0x84], eax
-        mov ecx, dword ptr [esi + 0x1a4]
-        mov dword ptr [g_menuOutgoingRacePacket + 0x90], ecx
-        mov edx, dword ptr [esi + 0x1a0]
-        mov dword ptr [g_menuOutgoingRacePacket + 0x8c], edx
-        mov eax, dword ptr [edi + 0x9c]
-        push 0xc6
-        add edi, 0x484c
-        push offset g_menuOutgoingRacePacket
-        add esi, 0x1d0
-        push ebp
-        inc ebx
-        mov dword ptr [g_menuOutgoingRacePacket + 0xa0], eax
-        mov ecx, dword ptr [edi - 0x47b4]
-        mov dword ptr [g_menuOutgoingRacePacket + 0x9c], ecx
-        mov edx, dword ptr [edi - 0x47c0]
-        mov dword ptr [g_menuOutgoingRacePacket + 0x98], edx
-        mov eax, dword ptr [edi - 0x47c4]
-        mov dword ptr [g_menuOutgoingRacePacket + 0x94], eax
-        mov ecx, dword ptr [edi - 0x44ac]
-        mov dword ptr [g_menuOutgoingRacePacket + 0xa8], ecx
-        mov edx, dword ptr [edi - 0x44b0]
-        mov dword ptr [g_menuOutgoingRacePacket + 0xa4], edx
-        mov al, byte ptr [edi - 0x44b4]
-        mov byte ptr [g_menuOutgoingRacePacket + 0xc2], al
-        mov cl, byte ptr [edi - 0x432c]
-        mov byte ptr [g_menuOutgoingRacePacket + 0xc3], cl
-        mov edx, dword ptr [edi - 0x42ac]
-        mov dword ptr [g_menuOutgoingRacePacket + 0xac], edx
-        mov eax, dword ptr [edi - 0x4798]
-        mov dword ptr [g_menuOutgoingRacePacket + 0xb4], eax
-        mov ecx, dword ptr [edi - 0x479c]
-        mov dword ptr [g_menuOutgoingRacePacket + 0xb0], ecx
-        mov edx, dword ptr [edi - 0x4790]
-        mov dword ptr [g_menuOutgoingRacePacket + 0xbc], edx
-        mov eax, dword ptr [edi - 0x4794]
-        mov dword ptr [g_menuOutgoingRacePacket + 0xb8], eax
-        mov cl, byte ptr [edi - 0x42f4]
-        mov byte ptr [g_menuOutgoingRacePacket + 0xc4], cl
-        mov dl, byte ptr [edi - 0x4318]
-        mov byte ptr [g_menuOutgoingRacePacket + 0xc1], dl
-        call Network_Send
-        add esp, 0xc
-        mov eax, dword ptr [g_menuUnknown63a3d8]
-        cmp ebx, eax
-        jl build_host_packet
-    advance_peer:
-        inc ebp
-        mov eax, dword ptr [g_networkPlayerCount]
-        cmp ebp, eax
-        jl send_to_peer
-        jmp clear_event_code
-    send_to_host:
-        cmp eax, 4
-        jne reset_received_flags
-        mov eax, dword ptr [g_menuSelectedCarPreviewIndex]
-        mov ecx, dword ptr [esp + 0x18]
-        mov dword ptr [g_menuOutgoingRacePacket], 5
-        mov word ptr [g_menuOutgoingRacePacket + 0x4], ax
-        mov edx, dword ptr [ecx + 0xc]
-        mov dword ptr [g_menuOutgoingRacePacket + 0x10], edx
-        mov eax, dword ptr [ecx + 8]
-        mov dword ptr [g_menuOutgoingRacePacket + 0xc], eax
-        mov edx, dword ptr [ecx + 0x10c]
-        mov dword ptr [g_menuOutgoingRacePacket + 0x18], edx
-        mov eax, dword ptr [ecx + 0x108]
-        mov dword ptr [g_menuOutgoingRacePacket + 0x14], eax
-        mov ebx, dword ptr [g_gameNetworkEventCode]
-        mov edx, dword ptr [ecx + 0x114]
-        test ebx, ebx
-        mov dword ptr [g_menuOutgoingRacePacket + 0x20], edx
-        mov eax, dword ptr [ecx + 0x110]
-        mov dword ptr [g_menuOutgoingRacePacket + 0x1c], eax
-        mov edx, dword ptr [ecx + 0x4844]
-        mov word ptr [g_menuOutgoingRacePacket + 0x6], dx
-        je short clear_client_payload_flag
-        mov word ptr [g_menuOutgoingRacePacket + 0x8], bx
-        mov ecx, dword ptr [g_gameQuittingPlayerIndex]
-        push ecx
-        call Menu_FilterCarIndex
-        mov word ptr [g_menuOutgoingRacePacket + 0xa], ax
-        add esp, 4
-        jmp short copy_client_car_state
-    clear_client_payload_flag:
-        mov word ptr [g_menuOutgoingRacePacket + 0x8], 0
-    copy_client_car_state:
-        mov eax, dword ptr [esp + 0x1c]
-        mov ecx, dword ptr [eax + 0x2c]
-        mov dword ptr [g_menuOutgoingRacePacket + 0x28], ecx
-        mov edx, dword ptr [eax + 0x28]
-        mov dword ptr [g_menuOutgoingRacePacket + 0x24], edx
-        mov ecx, dword ptr [eax + 0x34]
-        mov dword ptr [g_menuOutgoingRacePacket + 0x30], ecx
-        mov edx, dword ptr [eax + 0x30]
-        mov dword ptr [g_menuOutgoingRacePacket + 0x2c], edx
-        mov ecx, dword ptr [eax + 0x6c]
-        mov dword ptr [g_menuOutgoingRacePacket + 0x38], ecx
-        mov edx, dword ptr [eax + 0x68]
-        mov dword ptr [g_menuOutgoingRacePacket + 0x34], edx
-        mov ecx, dword ptr [eax + 0x74]
-        mov dword ptr [g_menuOutgoingRacePacket + 0x40], ecx
-        mov edx, dword ptr [eax + 0x70]
-        mov dword ptr [g_menuOutgoingRacePacket + 0x3c], edx
-        mov ecx, dword ptr [eax + 0x7c]
-        mov dword ptr [g_menuOutgoingRacePacket + 0x48], ecx
-        mov edx, dword ptr [eax + 0x78]
-        mov dword ptr [g_menuOutgoingRacePacket + 0x44], edx
-        mov ecx, dword ptr [eax + 0x84]
-        mov dword ptr [g_menuOutgoingRacePacket + 0x50], ecx
-        mov edx, dword ptr [eax + 0x80]
-        mov dword ptr [g_menuOutgoingRacePacket + 0x4c], edx
-        mov ecx, dword ptr [eax + 0x9c]
-        mov dword ptr [g_menuOutgoingRacePacket + 0x58], ecx
-        mov edx, dword ptr [eax + 0x98]
-        mov dword ptr [g_menuOutgoingRacePacket + 0x54], edx
-        mov ecx, dword ptr [eax + 0xa4]
-        mov dword ptr [g_menuOutgoingRacePacket + 0x60], ecx
-        mov ecx, dword ptr [esp + 0x1c]
-        mov edx, dword ptr [eax + 0xa0]
-        mov dword ptr [g_menuOutgoingRacePacket + 0x5c], edx
-        mov al, byte ptr [eax + 0xa8]
-        mov byte ptr [g_menuOutgoingRacePacket + 0xc5], al
-        mov edx, dword ptr [ecx + 0xb0]
-        mov dword ptr [g_menuOutgoingRacePacket + 0x68], edx
-        mov eax, dword ptr [ecx + 0xac]
-        mov dword ptr [g_menuOutgoingRacePacket + 0x64], eax
-        mov edx, dword ptr [ecx + 0xc8]
-        mov dword ptr [g_menuOutgoingRacePacket + 0x70], edx
-        mov eax, dword ptr [ecx + 0xc4]
-        mov dword ptr [g_menuOutgoingRacePacket + 0x6c], eax
-        mov dl, byte ptr [ecx + 0xd4]
-        mov byte ptr [g_menuOutgoingRacePacket + 0xc0], dl
-        mov eax, dword ptr [ecx + 0xdc]
-        mov dword ptr [g_menuOutgoingRacePacket + 0x78], eax
-        mov edx, dword ptr [ecx + 0xd8]
-        mov dword ptr [g_menuOutgoingRacePacket + 0x74], edx
-        mov eax, dword ptr [ecx + 0x1bc]
-        mov dword ptr [g_menuOutgoingRacePacket + 0x80], eax
-        mov edx, dword ptr [ecx + 0x1b8]
-        mov dword ptr [g_menuOutgoingRacePacket + 0x7c], edx
-        mov eax, dword ptr [ecx + 0x1c4]
-        mov dword ptr [g_menuOutgoingRacePacket + 0x88], eax
-        mov edx, dword ptr [ecx + 0x1c0]
-        mov dword ptr [g_menuOutgoingRacePacket + 0x84], edx
-        mov eax, dword ptr [ecx + 0x1cc]
-        mov dword ptr [g_menuOutgoingRacePacket + 0x90], eax
-        mov edx, dword ptr [ecx + 0x1c8]
-        mov eax, dword ptr [esp + 0x18]
-        mov dword ptr [g_menuOutgoingRacePacket + 0x8c], edx
-        mov ecx, dword ptr [eax + 0xa4]
-        mov dword ptr [g_menuOutgoingRacePacket + 0xa0], ecx
-        mov edx, dword ptr [eax + 0xa0]
-        mov dword ptr [g_menuOutgoingRacePacket + 0x9c], edx
-        mov ecx, dword ptr [eax + 0x94]
-        mov dword ptr [g_menuOutgoingRacePacket + 0x98], ecx
-        mov edx, dword ptr [eax + 0x90]
-        mov dword ptr [g_menuOutgoingRacePacket + 0x94], edx
-        mov ecx, dword ptr [eax + 0x3a8]
-        mov dword ptr [g_menuOutgoingRacePacket + 0xa8], ecx
-        mov ecx, dword ptr [esp + 0x18]
-        mov edx, dword ptr [eax + 0x3a4]
-        mov dword ptr [g_menuOutgoingRacePacket + 0xa4], edx
-        mov al, byte ptr [eax + 0x3a0]
-        mov byte ptr [g_menuOutgoingRacePacket + 0xc2], al
-        mov dl, byte ptr [ecx + 0x528]
-        mov byte ptr [g_menuOutgoingRacePacket + 0xc3], dl
-        mov eax, dword ptr [ecx + 0x5a8]
-        mov dword ptr [g_menuOutgoingRacePacket + 0xac], eax
-        mov edx, dword ptr [ecx + 0xbc]
-        mov dword ptr [g_menuOutgoingRacePacket + 0xb4], edx
-        mov eax, dword ptr [ecx + 0xb8]
-        mov dword ptr [g_menuOutgoingRacePacket + 0xb0], eax
-        mov edx, dword ptr [ecx + 0xc4]
-        mov dword ptr [g_menuOutgoingRacePacket + 0xbc], edx
-        push 0xc6
-        mov eax, dword ptr [ecx + 0xc0]
-        push offset g_menuOutgoingRacePacket
-        mov dword ptr [g_menuOutgoingRacePacket + 0xb8], eax
-        mov dl, byte ptr [ecx + 0x560]
-        mov byte ptr [g_menuOutgoingRacePacket + 0xc4], dl
-        mov edx, dword ptr [g_menuUnknown63a3dc]
-        mov al, byte ptr [ecx + 0x53c]
-        push edx
-        mov byte ptr [g_menuOutgoingRacePacket + 0xc1], al
-        call Network_Send
-        add esp, 0xc
-    clear_event_code:
-        mov dword ptr [g_gameNetworkEventCode], 0
-    reset_received_flags:
-        xor ecx, ecx
-        mov eax, dword ptr [g_menuUnknown63a3d8]
-        cmp eax, ecx
-        jle short finished
-        mov eax, dword ptr [esp + 0x18]
-        add eax, 0x4844
-    clear_received_flag:
-        mov dword ptr [eax], 0
-        add eax, 0x484c
-        inc ecx
-        mov edx, dword ptr [g_menuUnknown63a3d8]
-        cmp ecx, edx
-        jl short clear_received_flag
-    finished:
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        ret
+    volatile MenuSyncRacerView *racers = (volatile MenuSyncRacerView *)racer_states;
+    volatile MenuSyncCameraView *cameras = (volatile MenuSyncCameraView *)camera_states;
+    volatile MenuRaceStatePacket *packet = &g_menuOutgoingRacePacket;
+    volatile MenuSyncRacerView *racer;
+    volatile MenuSyncCameraView *camera;
+    int32_t mode = *(volatile int32_t *)mode_state;
+    int32_t host = mode == 3;
+    int32_t peer, i;
+    volatile int32_t event, slot, player;
+
+    if (host || mode == 4) {
+        for (peer = 0; host ? peer < g_networkPlayerCount : peer == 0; ++peer) {
+            if (host && !g_networkPlayerActive[peer])
+                continue;
+            for (i = 0; host ? i < g_menuUnknown63a3d8 : i == 0; ++i) {
+                racer = &racers[i];
+                camera = &cameras[i];
+                player = host ? i : g_menuSelectedCarPreviewIndex;
+                packet->type = 5;
+                packet->player_index = (uint16_t)player;
+                packet->racer_000c = racer->field_000c;
+                packet->racer_0008 = racer->field_0008;
+                packet->racer_010c = racer->field_010c;
+                packet->racer_0108 = racer->field_0108;
+                /* The two paths sample the event on opposite sides of +114. */
+                if (!host)
+                    event = g_gameNetworkEventCode;
+                packet->racer_0114 = racer->field_0114;
+                if (host)
+                    event = g_gameNetworkEventCode;
+                packet->racer_0110 = racer->field_0110;
+                packet->command = (uint16_t)racer->field_4844;
+                if (event) {
+                    packet->event = (uint16_t)event;
+                    packet->event_player = (uint16_t)Menu_FilterCarIndex(g_gameQuittingPlayerIndex);
+                } else {
+                    /* Do not clear the player field of an earlier event. */
+                    packet->event = 0;
+                }
+
+                packet->camera_002c = camera->field_002c;
+                packet->camera_0028 = camera->field_0028;
+                packet->camera_0034 = camera->field_0034;
+                packet->camera_0030 = camera->field_0030;
+                packet->camera_006c = camera->field_006c;
+                packet->camera_0068 = camera->field_0068;
+                packet->camera_0074 = camera->field_0074;
+                packet->camera_0070 = camera->field_0070;
+                packet->camera_007c = camera->field_007c;
+                packet->camera_0078 = camera->field_0078;
+                packet->camera_0084 = camera->field_0084;
+                packet->camera_0080 = camera->field_0080;
+                packet->camera_009c = camera->field_009c;
+                packet->camera_0098 = camera->field_0098;
+                packet->camera_00a4 = camera->field_00a4;
+                packet->camera_00a0 = camera->field_00a0;
+                packet->camera_00a8 = camera->field_00a8.byte;
+                packet->camera_00b0 = camera->field_00b0;
+                packet->camera_00ac = camera->field_00ac;
+                packet->camera_00c8 = camera->field_00c8;
+                packet->camera_00c4 = camera->field_00c4;
+                packet->camera_00d4 = camera->field_00d4.byte;
+                packet->camera_00dc = camera->field_00dc;
+                packet->camera_00d8 = camera->field_00d8;
+                packet->camera_01bc = camera->field_01bc;
+                packet->camera_01b8 = camera->field_01b8;
+                packet->camera_01c4 = camera->field_01c4;
+                packet->camera_01c0 = camera->field_01c0;
+                packet->camera_01cc = camera->field_01cc;
+                packet->camera_01c8 = camera->field_01c8;
+
+                packet->racer_00a4 = racer->field_00a4;
+                packet->racer_00a0 = racer->field_00a0;
+                packet->racer_0094 = racer->field_0094;
+                packet->racer_0090 = racer->field_0090;
+                packet->racer_03a8 = racer->field_03a8;
+                packet->racer_03a4 = racer->field_03a4;
+                packet->racer_03a0 = racer->field_03a0.byte;
+                packet->racer_0528 = racer->field_0528.byte;
+                packet->racer_05a8 = racer->field_05a8;
+                packet->racer_00bc = racer->field_00bc;
+                packet->racer_00b8 = racer->field_00b8;
+                packet->racer_00c4 = racer->field_00c4;
+                packet->racer_00c0 = racer->field_00c0;
+                packet->racer_0560 = racer->field_0560.byte;
+                slot = host ? peer : g_menuUnknown63a3dc;
+                packet->racer_053c = racer->field_053c.byte;
+                Network_Send(slot, (void *)packet, sizeof(*packet));
+            }
+        }
+        g_gameNetworkEventCode = 0;
     }
+
+    /* Even a non-network tick clears queued commands, not the event. */
+    for (i = 0; i < g_menuUnknown63a3d8; ++i)
+        racers[i].field_4844 = 0;
 }
 
 extern volatile uint32_t g_menuLoadReadyPacket[256];
