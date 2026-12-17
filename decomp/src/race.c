@@ -1061,127 +1061,48 @@ uint8_t *Race_FadePalette(const uint8_t *src_palette, int32_t target_r, int32_t 
     return g_raceFadedPalette4CD8A8;
 }
 
-/*
- * @original Race_UpdateLeader (IGN_WIN.EXE @ 0x00438050, race.c)
- * @fidelity EXACT
- */
-/* Preserve both leader scans and the original debounce and reset paths. */
-__declspec(naked)
+/* @original Race_UpdateLeader (IGN_WIN.EXE @ 0x00438050, race.c)
+ * The old stack word becomes the candidate when no racer improves
+ * the threshold. This is intentional on the pinned compiler, including
+ * the all-finished path where the viewport resets only the leader. */
 int32_t Race_UpdateLeader(void)
 {
-    __asm {
-        sub esp, 4
-        mov eax, dword ptr [g_gameMode527F6C]
-        cmp eax, 3
-        nop
-        push ebx
-        push esi
-        push edi
-        je mode_three
-        mov eax, dword ptr [g_NumRacers]
-        xor esi, esi
-        inc eax
-        mov ecx, dword ptr [g_NumRacers]
-        cmp ecx, esi
-        jle short selected_other
-        mov edx, dword ptr [g_pGameRacerStates]
-        mov edi, dword ptr [esp + 0xc]
-        add edx, 0x39c
-        xor ebx, ebx
-    check_other_racer:
-        mov ecx, dword ptr [edx + 0x18c]
-        test ecx, ecx
-        jne short next_other_racer
-        mov ecx, dword ptr [edx]
-        cmp ecx, eax
-        jge short next_other_racer
-        mov eax, ecx
-        mov edi, esi
-    next_other_racer:
-        add edx, 0x484c
-        inc esi
-        cmp dword ptr [g_NumRacers], esi
-        jg short check_other_racer
-        jmp short compare_other_leader
-    selected_other:
-        mov edi, dword ptr [esp + 0xc]
-    compare_other_leader:
-        mov ecx, dword ptr [g_leaderVehicle4949A4]
-        cmp edi, ecx
-        je short reset_other_timer
-        mov ecx, dword ptr [g_leaderDebounceTimer4949A8]
-        inc ecx
-        mov dword ptr [g_leaderDebounceTimer4949A8], ecx
-        cmp ecx, 0x14
-        jle finished
-        mov dword ptr [g_leaderVehicle4949A4], edi
-        pop edi
-        pop esi
-        pop ebx
-        add esp, 4
-        ret
-    reset_other_timer:
-        mov dword ptr [g_leaderDebounceTimer4949A8], 0
-        pop edi
-        pop esi
-        pop ebx
-        add esp, 4
-        ret
-    mode_three:
-        mov eax, 1
-        xor esi, esi
-        cmp dword ptr [g_NumRacers], esi
-        jle short selected_mode_three
-        mov edx, dword ptr [g_pGameRacerStates]
-        mov edi, dword ptr [esp + 0xc]
-        add edx, 0x39c
-        xor ebx, ebx
-    check_mode_three_racer:
-        mov ecx, dword ptr [edx + 0x18c]
-        test ecx, ecx
-        jne short next_mode_three_racer
-        mov ecx, dword ptr [edx]
-        cmp ecx, eax
-        jle short next_mode_three_racer
-        mov eax, ecx
-        mov edi, esi
-    next_mode_three_racer:
-        add edx, 0x484c
-        inc esi
-        cmp dword ptr [g_NumRacers], esi
-        jg short check_mode_three_racer
-        jmp short adjust_solo_leader
-    selected_mode_three:
-        mov edi, dword ptr [esp + 0xc]
-    adjust_solo_leader:
-        cmp eax, 1
-        jne short compare_mode_three_leader
-        mov eax, dword ptr [g_NumRacers]
-        inc eax
-    compare_mode_three_leader:
-        mov ecx, dword ptr [g_leaderVehicle4949A4]
-        cmp edi, ecx
-        je short reset_mode_three_timer
-        mov ecx, dword ptr [g_leaderDebounceTimer4949A8]
-        inc ecx
-        mov dword ptr [g_leaderDebounceTimer4949A8], ecx
-        cmp ecx, 0x14
-        jle short finished
-        mov dword ptr [g_leaderVehicle4949A4], edi
-        pop edi
-        pop esi
-        pop ebx
-        add esp, 4
-        ret
-    reset_mode_three_timer:
-        mov dword ptr [g_leaderDebounceTimer4949A8], 0
-    finished:
-        pop edi
-        pop esi
-        pop ebx
-        add esp, 4
-        ret
+    volatile int32_t prior;
+    volatile int32_t *count = &g_NumRacers;
+    volatile int32_t *leader = &g_leaderVehicle4949A4;
+    volatile int32_t *timer = &g_leaderDebounceTimer4949A8;
+    const volatile uint8_t *racer;
+    int32_t mode, rank, best, chosen, index, elapsed;
+
+    mode = g_gameMode527F6C;
+    best = mode == 3 ? 1 : (int32_t)((uint32_t)*count + 1);
+    chosen = prior;
+    if (*count > 0) {
+        racer = g_pGameRacerStates;
+        index = 0;
+        do {
+            if (!*(const volatile int32_t *)(racer + 0x528)) {
+                rank = *(const volatile int32_t *)(racer + 0x39c);
+                if (mode == 3 ? rank > best : rank < best) {
+                    best = rank;
+                    chosen = index;
+                }
+            }
+            racer += 0x484c;
+            ++index;
+        } while (*count > index);
     }
+    if (mode == 3 && best == 1)
+        best = (int32_t)((uint32_t)*count + 1);
+    if (chosen == *leader) {
+        *timer = 0;
+    } else {
+        elapsed = (int32_t)((uint32_t)*timer + 1);
+        *timer = elapsed;
+        if (elapsed > 20)
+            *leader = chosen;
+    }
+    return best;
 }
 
 #pragma data_seg(".RTEXT$U3")
@@ -1383,158 +1304,56 @@ void Race_MirrorViewportH(int32_t player_index)
 
 const double g_raceWaveCoefficients[5] = {-100.0, 300.0, 2.0, 0.5, 0.75};
 
-/*
- * @original Race_DrawTransitionWave (IGN_WIN.EXE @ 0x00438210, race.c)
- * @fidelity EXACT
- */
-/* Retain the native x87 and scanline cursor schedule. */
-__declspec(naked)
-void Race_DrawTransitionWave(int32_t progress) {
-    __asm {
-        sub esp, 0x1c
-        mov ecx, 0x140
-        mov eax, dword ptr [g_gameWidth553000]
-        cdq
-        idiv ecx
-        mov dword ptr [esp + 0xc], eax
-        push ebx
-        push esi
-        push edi
-        push ebp
-        fild dword ptr [esp + 0x1c]
-        mov eax, dword ptr [esp + 0x30]
-        shl eax, 2
-        mov dword ptr [esp + 0x1c], eax
-        fild dword ptr [esp + 0x1c]
-        fmul st(0), st(1)
-        call _ftol
-        fld qword ptr [g_raceWaveCoefficients]
-        fmul st(0), st(1)
-        mov ebp, eax
-        call _ftol
-        fmul qword ptr [g_raceWaveCoefficients + 8]
-        mov dword ptr [esp + 0x14], eax
-        mov edi, eax
-        fild dword ptr [esp + 0x14]
-        fxch st(1)
-        fstp qword ptr [esp + 0x1c]
-        fcomp qword ptr [esp + 0x1c]
-        fnstsw ax
-        test ah, 1
-        je return_wave
-        mov esi, dword ptr [g_gameWidth553000]
-        mov eax, dword ptr [g_gameHeight563C10]
-        cdq
-        imul esi, edi
-        sub eax, edx
-        sar eax, 1
-        mov dword ptr [esp + 0x18], eax
-        sub eax, ebp
-        mov dword ptr [esp + 0x14], eax
-        mov eax, dword ptr [g_gameWidth553000]
-        cdq
-        sub eax, edx
-        sar eax, 1
-        mov dword ptr [esp + 0x24], eax
-        add eax, 4
-        mov dword ptr [esp + 0x28], eax
+/* @original Race_DrawTransitionWave (IGN_WIN.EXE @ 0x00438210, race.c)
+ * Keep the integer radius and the running row address, including for
+ * rows skipped above the viewport and during the wave's center. */
+void Race_DrawTransitionWave(int32_t progress)
+{
+    const volatile double *factors = g_raceWaveCoefficients;
+    volatile int32_t *width = &g_gameWidth553000;
+    volatile int32_t *height = &g_gameHeight563C10;
+    volatile uint8_t *surface = g_gameSurfaceBuffer563DB0;
+    volatile int32_t half_width, half_height, radius;
+    volatile double end;
+    volatile uint32_t offset, color, lighting;
+    uint8_t *volatile gradient, *volatile shade;
+    int32_t scale, row, lower, shift, column;
+    double normalized, arc;
 
-    check_wave_bounds:
-        /* Keep the original integer edges around the x87 calculation. */
-        mov eax, dword ptr [esp + 0x14]
-        cmp eax, edi
-        jge short clear_displacement
-        mov eax, dword ptr [esp + 0x18]
-        add eax, ebp
-        cmp eax, edi
-        jle short clear_displacement
-        fld qword ptr [g_raceWaveCoefficients + 0x10]
-        mov eax, ebp
-        mov ecx, dword ptr [esp + 0x18]
-        sub eax, ecx
-        mov dword ptr [esp + 0x10], ebp
-        fild dword ptr [esp + 0x10]
-        add eax, edi
-        mov dword ptr [esp + 0x10], eax
-        fmul st(1), st(0)
-        fild dword ptr [esp + 0x10]
-        fdivrp st(2), st(0)
-        fxch st(1)
-        fsub qword ptr [g_raceWaveCoefficients + 0x18]
-        fmul qword ptr [g_raceWaveCoefficients + 0x10]
-        call _CIasin
-        fild dword ptr [g_gameHeight563C10]
-        fild dword ptr [g_gameWidth553000]
-        fxch st(2)
-        fcos
-        fdivrp st(1), st(0)
-        fmulp st(1), st(0)
-        fmulp st(1), st(0)
-        fmul qword ptr [g_raceWaveCoefficients + 0x20]
-        call _ftol
-        jmp short clamp_displacement
-    clear_displacement:
-        xor eax, eax
-    clamp_displacement:
-        test eax, eax
-        jge short check_scanline
-        xor eax, eax
-    check_scanline:
-        mov ecx, dword ptr [esp + 0x28]
-        cmp eax, ecx
-        jg short next_scanline
-        test edi, edi
-        jl short next_scanline
-        mov ecx, dword ptr [g_gameHeight563C10]
-        cmp ecx, edi
-        jle short next_scanline
-        xor edx, edx
-        mov ecx, dword ptr [g_gameWidth553000]
-        cmp ecx, edx
-        jle short next_scanline
-        lea ebx, [eax + eax*4]
-        mov ecx, dword ptr [g_gameViewGradientTable]
-        mov eax, dword ptr [esp + 0x24]
-        lea ebx, [ebx + ebx*4]
-        shl ebx, 5
-        sub ebx, eax
-        add ebx, ecx
-
-    blend_pixel:
-        /* Advance the column before writing through the buffer-minus-one addend. */
-        xor eax, eax
-        xor ecx, ecx
-        mov al, byte ptr [ebx + edx + 0x190]
-        mov cl, byte ptr [g_gameSurfaceBuffer563DB0 + esi + edx]
-        shl eax, 8
-        inc edx
-        add eax, ecx
-        mov ecx, dword ptr [g_pShadeTable5DFE64]
-        mov al, byte ptr [eax + ecx]
-        mov byte ptr [g_gameSurfaceBuffer563DB0 - 1 + esi + edx], al
-        mov eax, dword ptr [g_gameWidth553000]
-        cmp eax, edx
-        jg short blend_pixel
-
-    next_scanline:
-        /* Reload the physical width before advancing the row offset. */
-        mov eax, dword ptr [g_gameWidth553000]
-        inc edi
-        add esi, eax
-        mov dword ptr [esp + 0x10], edi
-        fild dword ptr [esp + 0x10]
-        fcomp qword ptr [esp + 0x1c]
-        fnstsw ax
-        test ah, 1
-        jne check_wave_bounds
-    return_wave:
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, 0x1c
-        ret
-    }
+    scale = *width / 320;
+    radius = (int32_t)(__int64)((double)(int32_t)(4u * progress) * scale);
+    row = (int32_t)(__int64)(factors[0] * scale);
+    end = factors[1] * scale;
+    if (row >= end)
+        return;
+    offset = (uint32_t)*width * row;
+    half_height = *height / 2;
+    lower = (int32_t)((uint32_t)half_height - radius);
+    half_width = *width / 2;
+    do {
+        shift = 0;
+        if (row > lower && row < (int32_t)((uint32_t)half_height + radius)) {
+            normalized = ((int32_t)((uint32_t)row - lower) / (factors[2] * radius) -
+                          factors[3]) * factors[2];
+            arc = asin(normalized);
+            shift = (int32_t)(__int64)(cos(arc) / *height * *width * radius * factors[4]);
+            if (shift < 0)
+                shift = 0;
+        }
+        if (shift <= half_width + 4 && row >= 0 && *height > row && *width > 0) {
+            gradient = *(uint8_t *volatile *)&g_gameViewGradientTable;
+            column = 0;
+            do {
+                lighting = gradient[800 * shift + 400 - half_width + column];
+                color = surface[offset + column];
+                shade = g_pShadeTable5DFE64;
+                surface[offset + column] = shade[(lighting << 8) + color];
+                ++column;
+            } while (*width > column);
+        }
+        offset += *width;
+        ++row;
+    } while (row < end);
 }
 
 /* @original Race_ShadeBlit (IGN_WIN.EXE @ 0x00446240, race.c) */
@@ -2118,96 +1937,47 @@ extern volatile double g_RaceTimer; /* VA 0x0054F980 */
 
 const double g_raceIntroCameraCoefficients[4] = {30.0, 120.0, -0.5, -1.0 / 30.0};
 
-/*
- * @original Race_UpdateIntroCamera (IGN_WIN.EXE @ 0x0043D410, race.c)
- * @fidelity EXACT
- */
-/* Preserve the x87 time window and camera coordinate updates. */
-__declspec(naked)
+/* @original Race_UpdateIntroCamera (IGN_WIN.EXE @ 0x0043D410, race.c)
+ * Both axes deliberately use the same cosine. Preserve the separate
+ * active-index reads and the high-word-first camera heading transfer. */
 void Race_UpdateIntroCamera(void)
 {
-    __asm {
-        fld qword ptr [g_RaceTimer]
-        fcomp qword ptr [g_raceIntroCameraCoefficients]
-        sub esp, 4
-        push ebx
-        push esi
-        push edi
-        push ebp
-        fnstsw ax
-        test ah, 0x41
-        jne finished
-        fld qword ptr [g_RaceTimer]
-        fcomp qword ptr [g_raceIntroCameraCoefficients + 0x8]
-        fnstsw ax
-        test ah, 1
-        je finished
-        mov edx, dword ptr [g_ActiveVehicleIndex]
-        mov ecx, dword ptr [g_pVehicleConfigs]
-        lea eax, [edx + edx*4]
-        lea edx, [eax + eax*4]
-        fild dword ptr [ecx + edx*8 + 0x54]
-        fld qword ptr [ecx + edx*8 + 8]
-        fcos
-        lea edx, [ecx + edx*8]
-        mov ecx, dword ptr [g_ActiveVehicleIndex]
-        mov eax, ecx
-        shl ecx, 8
-        add ecx, eax
-        lea ebx, [ecx + ecx*8]
-        lea ebp, [eax + ebx*2]
-        mov eax, dword ptr [g_pGameRacerStates]
-        fmulp st(1), st
-        fmul qword ptr [g_raceIntroCameraCoefficients + 0x10]
-        fadd qword ptr [eax + ebp*4]
-        fsubr qword ptr [edx + 0x78]
-        fmul qword ptr [g_raceIntroCameraCoefficients + 0x18]
-        fadd qword ptr [edx + 0x78]
-        fstp qword ptr [edx + 0x78]
-        mov ecx, dword ptr [g_ActiveVehicleIndex]
-        mov esi, dword ptr [g_pVehicleConfigs]
-        lea edx, [ecx + ecx*4]
-        lea edx, [edx + edx*4]
-        mov eax, ecx
-        shl ecx, 8
-        fild dword ptr [esi + edx*8 + 0x54]
-        fld qword ptr [esi + edx*8 + 8]
-        fcos
-        add ecx, eax
-        lea edx, [esi + edx*8]
-        lea ebx, [ecx + ecx*8]
-        lea ebp, [eax + ebx*2]
-        mov eax, dword ptr [g_pGameRacerStates]
-        fmulp st(1), st
-        fmul qword ptr [g_raceIntroCameraCoefficients + 0x10]
-        fadd qword ptr [eax + ebp*4 + 0x10]
-        fsubr qword ptr [edx + 0x88]
-        fmul qword ptr [g_raceIntroCameraCoefficients + 0x18]
-        fadd qword ptr [edx + 0x88]
-        fstp qword ptr [edx + 0x88]
-        mov edx, dword ptr [g_ActiveVehicleIndex]
-        mov esi, dword ptr [g_ActiveVehicleIndex]
-        mov eax, edx
-        shl edx, 8
-        mov edi, dword ptr [g_pVehicleConfigs]
-        add edx, eax
-        lea ecx, [edx + edx*8]
-        lea edx, [eax + ecx*2]
-        mov eax, dword ptr [g_pGameRacerStates]
-        lea ecx, [esi + esi*4]
-        lea esi, [ecx + ecx*4]
-        mov ecx, dword ptr [eax + edx*4 + 0xfc]
-        mov dword ptr [edi + esi*8 + 0xac], ecx
-        mov eax, dword ptr [eax + edx*4 + 0xf8]
-        mov dword ptr [edi + esi*8 + 0xa8], eax
-    finished:
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, 4
-        ret
-    }
+    const volatile double *constants = g_raceIntroCameraCoefficients;
+    volatile uint8_t *config;
+    const volatile uint8_t *racer;
+    volatile int32_t id, dest;
+    volatile int32_t distance;
+    double target;
+    volatile double *volatile timer = &g_RaceTimer;
+
+    if (!(*timer > constants[0]) || !(*timer < constants[1]))
+        return;
+
+    id = g_ActiveVehicleIndex;
+    config = g_pVehicleConfigs + 200u * id;
+    distance = *(volatile int32_t *)(config + 0x54);
+    target = distance * cos(*(volatile double *)(config + 8));
+    id = g_ActiveVehicleIndex;
+    racer = g_pGameRacerStates + 0x484cu * id;
+    target = target * constants[2] + *(const volatile double *)racer;
+    target = (*(volatile double *)(config + 0x78) - target) * constants[3];
+    *(volatile double *)(config + 0x78) = target + *(volatile double *)(config + 0x78);
+
+    id = g_ActiveVehicleIndex;
+    config = g_pVehicleConfigs + 200u * id;
+    distance = *(volatile int32_t *)(config + 0x54);
+    target = distance * cos(*(volatile double *)(config + 8));
+    racer = g_pGameRacerStates + 0x484cu * id;
+    target = target * constants[2] + *(const volatile double *)(racer + 0x10);
+    target = (*(volatile double *)(config + 0x88) - target) * constants[3];
+    *(volatile double *)(config + 0x88) = target + *(volatile double *)(config + 0x88);
+
+    id = g_ActiveVehicleIndex;
+    dest = g_ActiveVehicleIndex;
+    config = g_pVehicleConfigs + 200u * dest;
+    racer = g_pGameRacerStates + 0x484cu * id;
+    *(volatile uint32_t *)(config + 0xac) = *(const volatile uint32_t *)(racer + 0xfc);
+    *(volatile uint32_t *)(config + 0xa8) = *(const volatile uint32_t *)(racer + 0xf8);
 }
 
 const double g_raceWrongWayAngles[4] = {1.5707963267949, 6.2831853071796, 2.0943951023932, 4.1887902047864};

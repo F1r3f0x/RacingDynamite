@@ -1,5 +1,9 @@
 # Windows Race Leader Vehicle Tracking Engine
 
+Current [behavioral C review](../ports/transition-wave.md): verified cases,
+caller boundaries and limitations. Historical instruction matches and
+implementation status below do not describe the current source.
+
 ## Overview
 
 This document records the authentic binary analysis and C89 reconstruction of `Race_UpdateLeader` (`0x00438050`, RVA `0x38050`) located in `race.c` of `IGN_WIN.EXE`.

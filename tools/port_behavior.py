@@ -109,7 +109,35 @@ _MESH_INPUT_FIXTURES = (
 )
 
 
+_TRANSITION_FIXTURES = (
+    'tests/transition_wave/run_common.py', 'tests/transition_wave/caller.c',
+    'tests/transition_wave/oracle.py', 'tests/table_init/contract.py',
+    'tests/font_scan/contract.py', 'tests/memory_digest.py',
+    'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py',
+    'tools/matching_core.py', 'tools/vendor_runtime.py', 'tools/windows_tracking.py',
+)
+_FOCUS_FIXTURES = (
+    'tests/transition_wave/run_focus.py', 'tests/transition_wave/camera.c',
+    'tests/transition_wave/focus.py', 'tests/table_init/contract.py',
+    'tests/memory_digest.py', 'tools/port_leaf_contract.py',
+    'tools/lisa_port_contract.py', 'tools/matching_core.py',
+    'tools/vendor_runtime.py', 'tools/windows_tracking.py',
+)
+
+
 CONTRACTS = {
+    'menu-transition-wave-v1': Contract(
+        0x43f0, '_Menu_DrawTransitionWave', 'tests/transition_wave/run_menu.py',
+        _TRANSITION_FIXTURES, Path('build/menu-transition-wave'), 181),
+    'race-transition-wave-v1': Contract(
+        0x38210, '_Race_DrawTransitionWave', 'tests/transition_wave/run_race.py',
+        _TRANSITION_FIXTURES, Path('build/race-transition-wave'), 181),
+    'race-leader-v1': Contract(
+        0x38050, '_Race_UpdateLeader', 'tests/transition_wave/run_leader.py',
+        _FOCUS_FIXTURES, Path('build/race-leader'), 181),
+    'race-intro-camera-v1': Contract(
+        0x3d410, '_Race_UpdateIntroCamera', 'tests/transition_wave/run_intro.py',
+        _FOCUS_FIXTURES, Path('build/race-intro-camera'), 181),
     'text-mesh-load-v1': Contract(
         0x61ea0, '_Gfx_TextMeshLoad', 'tests/mesh_inputs/run_text.py',
         _MESH_INPUT_FIXTURES, Path('build/text-mesh-load'), 181),

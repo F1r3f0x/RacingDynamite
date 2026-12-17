@@ -1,0 +1,47 @@
+{
+  "rva": 229904,
+  "symbol": "Race_DrawTransitionWave",
+  "owner": "decomp/src/race.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "race-transition-wave-v1",
+  "scope": "Integer wave scaling and wrap, row-address evolution, per-row lighting base, per-pixel blend pointer, dimensions, x87 and fault prefixes. Two native viewport argument and cleanup windows. Displace the gradient center 400 to 401.",
+  "assumptions": [
+    "VC4.2 /TC Win32 cdecl, signed comparisons, x86 wrap and unaligned memory, clear DF and selected masked x87 controls. Image and fixture data accesses are ordered in instrumented cases. Compiler-private stack traffic is excluded.",
+    "Emulation with authenticated __CIasin and __ftol; native locked CRT and same-host frame signatures. Full-frame emulation compares final states, not access traces. Native probes replay caller windows, not entire menu or viewport functions. The viewport test covers timer conversion and saved-volume argument paths."
+  ],
+  "exclusions": [
+    "No proof across arbitrary memory corruption, concurrent updates, unbounded dimensions, unmasked exceptions, compiler or CPU variants, actual play frequency or unobserved gameplay, visual or audio fidelity.",
+    "No native invalid addresses, exotic palette aliases, all surfacing modes, or bit-identical results between Unicorn and hardware x87."
+  ],
+  "fixtures": {
+    "tests/transition_wave/run_race.py": "ab1c3d96c6867f5b0e99f5dc890d6df819c903e9ccfd6ef4a38c6e3bc3b366e9",
+    "tests/transition_wave/run_common.py": "c7f6aec8cfe9ba150728a5b15262f0934f47c308fe5874537b15466974c57f5c",
+    "tests/transition_wave/caller.c": "d6f2914b9a2beeaed6c37bece14bd876f84171b714d166163b7c8895a917086e",
+    "tests/transition_wave/oracle.py": "6c4ef61142d699ba5a399ec310885d1e55bdb2bc2339770a6524a44df9b6c3cd",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tests/font_scan/contract.py": "cbf095437b152f8ff33f0a735545b43c35afc7266c56aa34692858ef423128f4",
+    "tests/memory_digest.py": "158eca48eb8feaa4dbb1d05f56eccdcce3d25e61347682f4d997a22282f9a2b2",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82",
+    "tools/matching_core.py": "56bd7503aa01043143cef4193d8fdb48a2b4a35598776716fec28171c6c1d42c",
+    "tools/vendor_runtime.py": "746ce6e23d58a049150d14a811f75c2ea5fd51916817ee276c593271e7aca17b",
+    "tools/windows_tracking.py": "9c9c4fcf86246173048f5aab5f50ab1eba1218f6567c207fe91b8a574a701a38"
+  },
+  "review": {
+    "commit": "b81869c4d2256adcd0e4deec7f4bd634f1bdada8",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/transition-wave/b81869c4d2256adcd0e4deec7f4bd634f1bdada8",
+    "result": "build/race-transition-wave/79af0ee4178a44218b8079600fb72f83/result.json",
+    "result_sha256": "74d45c146fb16a720a3c956160a520cd7a25d200932e04c6152e5eab6f8476c9",
+    "owner_sha256": "0156eead06b5ace75c68b0adfda6d5ca4e59911ce67f74bc8c33a677c4aa8661",
+    "link_report_sha256": "166d78fbd271fac1061d74cf1ed8f047d67d0fe47ea41659882c99a26ec47c80",
+    "cases_sha256": "6b48fcdd714447938c9472345d3b0e163dbf8d25806f7a7c881fcd251aa666c3",
+    "cases": 61,
+    "mutation_detections": 36,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 181
+    }
+  }
+}

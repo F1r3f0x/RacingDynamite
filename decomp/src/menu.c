@@ -850,178 +850,58 @@ void Menu_FlipScreen(void) {
 
 const double g_menuWaveCoefficients[6] = {4.0, -100.0, 300.0, 2.0, 0.5, 0.75};
 
-enum {
-    WaveLocalBytes = 8 * sizeof(uint32_t),
-    WaveIntegerScratch = 4 * sizeof(uint32_t),
-    WaveRow = WaveIntegerScratch + sizeof(double),
-    WaveLowerEdge = WaveRow + sizeof(double),
-    WaveEndRow = WaveLowerEdge + sizeof(double),
-    WaveProgress = WaveLocalBytes + 5 * sizeof(uint32_t),
-    WaveStartScale = sizeof(double),
-    WaveEndScale = 2 * sizeof(double),
-    WaveDiameterScale = 3 * sizeof(double),
-    WaveCenter = 4 * sizeof(double),
-    WaveDisplacementScale = 5 * sizeof(double),
-    WaveResolutionHeight = offsetof(ScreenResolution, height)
-};
+/* @original Menu_DrawTransitionWave (IGN_WIN.EXE @ 0x004043F0, menu.c)
+ * The menu looks the surface up again for each pixel. This is not the
+ * race version, which carries a running physical offset between rows. */
+void Menu_DrawTransitionWave(volatile double progress)
+{
+    const volatile double *factors = g_menuWaveCoefficients;
+    volatile ScreenResolution *modes = g_screenResolutions;
+    volatile int32_t *mode = &g_menuResolutionMode;
+    volatile int32_t selected, height, width;
+    volatile double lower, end;
+    uint8_t *volatile surface, *volatile gradient, *volatile shade;
+    volatile uint8_t *pixel;
+    volatile uint32_t color, lighting;
+    int32_t scale, row, center, shift, column;
+    double normalized, arc, start;
 
-/*
- * @original Menu_DrawTransitionWave (IGN_WIN.EXE @ 0x004043F0, menu.c)
- * @fidelity EXACT
- */
-/* The original x87 comparisons and per-pixel reloads require the native
- * schedule. See the transition-wave evidence for the complete C trials. */
-__declspec(naked)
-void Menu_DrawTransitionWave(double progress) {
-    __asm {
-        sub esp, WaveLocalBytes
-        push ebx
-        push esi
-        push edi
-        push ebp
-        call Menu_UpdateAudio
-        mov eax, dword ptr [g_menuResolutionMode]
-        mov ecx, 0x140
-        fld qword ptr [esp + WaveProgress]
-        mov eax, dword ptr [g_menuStartupTables + eax*8]
-        cdq
-        fld qword ptr [g_menuWaveCoefficients + WaveStartScale]
-        idiv ecx
-        mov dword ptr [esp + WaveIntegerScratch], eax
-        fild dword ptr [esp + WaveIntegerScratch]
-        fmul st(2), st(0)
-        fmul st(1), st(0)
-        fxch st(2)
-        fmul qword ptr [g_menuWaveCoefficients]
-        fstp qword ptr [esp + WaveProgress]
-        call _ftol
-        fmul qword ptr [g_menuWaveCoefficients + WaveEndScale]
-        mov dword ptr [esp + WaveIntegerScratch], eax
-        mov ebp, eax
-        fild dword ptr [esp + WaveIntegerScratch]
-        fxch st(1)
-        fstp qword ptr [esp + WaveEndRow]
-        fcomp qword ptr [esp + WaveEndRow]
-        fnstsw ax
-        test ah, 1
-        je return_wave
-
-    prepare_scanline:
-        /* The status-word tests include unordered comparisons. */
-        mov edi, dword ptr [g_menuResolutionMode]
-        shl edi, 3
-        mov esi, dword ptr [g_menuStartupTables + WaveResolutionHeight + edi]
-        mov eax, esi
-        cdq
-        sub eax, edx
-        mov dword ptr [esp + WaveRow], ebp
-        fild dword ptr [esp + WaveRow]
-        sar eax, 1
-        mov dword ptr [esp + WaveIntegerScratch], eax
-        fild dword ptr [esp + WaveIntegerScratch]
-        fst qword ptr [esp + WaveIntegerScratch]
-        fsub qword ptr [esp + WaveProgress]
-        fstp qword ptr [esp + WaveLowerEdge]
-        fcom qword ptr [esp + WaveLowerEdge]
-        fstp qword ptr [esp + WaveRow]
-        fnstsw ax
-        test ah, 0x41
-        jne short clear_displacement
-        fld qword ptr [esp + WaveIntegerScratch]
-        fadd qword ptr [esp + WaveProgress]
-        fcomp qword ptr [esp + WaveRow]
-        fnstsw ax
-        test ah, 0x41
-        jne short clear_displacement
-        fld qword ptr [esp + WaveRow]
-        fsub qword ptr [esp + WaveLowerEdge]
-        fld qword ptr [esp + WaveProgress]
-        fmul qword ptr [g_menuWaveCoefficients + WaveDiameterScale]
-        fdivp st(1), st(0)
-        fsub qword ptr [g_menuWaveCoefficients + WaveCenter]
-        fmul qword ptr [g_menuWaveCoefficients + WaveDiameterScale]
-        call _CIasin
-        fild dword ptr [g_menuStartupTables + edi]
-        fxch st(1)
-        fcos
-        mov dword ptr [esp + WaveIntegerScratch], esi
-        fmulp st(1), st(0)
-        fild dword ptr [esp + WaveIntegerScratch]
-        fdivp st(1), st(0)
-        fmul qword ptr [esp + WaveProgress]
-        fmul qword ptr [g_menuWaveCoefficients + WaveDisplacementScale]
-        call _ftol
-        mov ecx, eax
-        jmp short clamp_displacement
-    clear_displacement:
-        xor ecx, ecx
-    clamp_displacement:
-        test ecx, ecx
-        jge short check_scanline
-        xor ecx, ecx
-    check_scanline:
-        mov edi, dword ptr [g_menuStartupTables + edi]
-        mov eax, edi
-        cdq
-        sub eax, edx
-        sar eax, 1
-        add eax, 4
-        cmp eax, ecx
-        jl short next_scanline
-        test ebp, ebp
-        jl short next_scanline
-        cmp esi, ebp
-        jle short next_scanline
-        xor esi, esi
-        test edi, edi
-        jle short next_scanline
-        lea edi, [ecx + ecx*4]
-        lea edi, [edi + edi*4]
-        shl edi, 5
-
-    blend_pixel:
-        /* Reload the resolution and blending table each iteration. */
-        mov eax, dword ptr [g_menuResolutionMode]
-        mov edx, dword ptr [g_menuFrameBuffer]
-        mov ebx, dword ptr [g_gameViewGradientTable]
-        mov eax, dword ptr [g_menuStartupTables + eax*8]
-        mov ecx, eax
-        imul ecx, ebp
-        add ecx, edx
-        cdq
-        add ecx, esi
-        sub eax, edx
-        sar eax, 1
-        xor edx, edx
-        sub ebx, eax
-        mov dl, byte ptr [ecx]
-        add ebx, esi
-        xor eax, eax
-        mov al, byte ptr [ebx + edi + 0x190]
-        mov ebx, dword ptr [g_menuUnknown4be610]
-        shl eax, 8
-        add eax, edx
-        inc esi
-        mov al, byte ptr [eax + ebx]
-        mov byte ptr [ecx], al
-        mov ecx, dword ptr [g_menuResolutionMode]
-        cmp dword ptr [g_menuStartupTables + ecx*8], esi
-        jg short blend_pixel
-    next_scanline:
-        inc ebp
-        mov dword ptr [esp + WaveIntegerScratch], ebp
-        fild dword ptr [esp + WaveIntegerScratch]
-        fcomp qword ptr [esp + WaveEndRow]
-        fnstsw ax
-        test ah, 1
-        jne prepare_scanline
-    return_wave:
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, WaveLocalBytes
-        ret
+    Menu_UpdateAudio();
+    scale = modes[*mode].width / 320;
+    start = factors[1] * scale;
+    /* Retail reuses the caller's argument slot for the scaled radius. */
+    progress = progress * scale * factors[0];
+    row = (int32_t)(__int64)start;
+    end = scale * factors[2];
+    for (; row < end; ++row) {
+        selected = *mode;
+        height = modes[selected].height;
+        center = height / 2;
+        lower = center - progress;
+        shift = 0;
+        if (row > lower && center + progress > row) {
+            normalized = ((row - lower) / (progress * factors[3]) - factors[4]) * factors[3];
+            arc = asin(normalized);
+            shift = (int32_t)(__int64)(cos(arc) * modes[selected].width / height * progress * factors[5]);
+            if (shift < 0)
+                shift = 0;
+        }
+        width = modes[selected].width;
+        if (shift > width / 2 + 4 || row < 0 || row >= height || width <= 0)
+            continue;
+        column = 0;
+        do {
+            selected = *mode;
+            surface = *(uint8_t *volatile *)&g_menuFrameBuffer;
+            gradient = *(uint8_t *volatile *)&g_gameViewGradientTable;
+            width = modes[selected].width;
+            pixel = surface + (uint32_t)row * width + column;
+            color = *pixel;
+            lighting = gradient[800 * shift + 400 - width / 2 + column];
+            shade = g_menuUnknown4be610;
+            *pixel = shade[(lighting << 8) + color];
+            ++column;
+        } while (modes[*mode].width > column);
     }
 }
 

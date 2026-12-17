@@ -1,0 +1,47 @@
+{
+  "rva": 17392,
+  "symbol": "Menu_DrawTransitionWave",
+  "owner": "decomp/src/menu.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "menu-transition-wave-v1",
+  "scope": "Menu audio boundary, resolution lookup, x87 scaled radius and stack reuse, live dimensions, gradient and shade order, edge rows and failures. Three native Menu_Tick argument and cleanup windows. Displace the gradient center 400 to 401.",
+  "assumptions": [
+    "VC4.2 /TC Win32 cdecl, signed comparisons, x86 wrap and unaligned memory, clear DF and selected masked x87 controls. Image and fixture data accesses are ordered in instrumented cases. Compiler-private stack traffic is excluded.",
+    "Emulation with authenticated __CIasin and __ftol; native locked CRT and same-host frame signatures. Full-frame emulation compares final states, not access traces. Native probes replay caller windows, not entire menu or viewport functions. The menu progress parameter reuses its original stack slot; audio disabled except for deterministic hook changes at entry."
+  ],
+  "exclusions": [
+    "No proof across arbitrary memory corruption, concurrent updates, unbounded dimensions, unmasked exceptions, compiler or CPU variants, actual play frequency or unobserved gameplay, visual or audio fidelity.",
+    "No active audio mixing coverage, native invalid addresses or arbitrary surfaces, bit-identical results between Unicorn and hardware x87, or exhaustive NaN payload coverage."
+  ],
+  "fixtures": {
+    "tests/transition_wave/run_menu.py": "5f2f49025e641d2b08361fcf99f4b8f61d98d17bed83bcacd6ea3b720b0d606a",
+    "tests/transition_wave/run_common.py": "c7f6aec8cfe9ba150728a5b15262f0934f47c308fe5874537b15466974c57f5c",
+    "tests/transition_wave/caller.c": "d6f2914b9a2beeaed6c37bece14bd876f84171b714d166163b7c8895a917086e",
+    "tests/transition_wave/oracle.py": "6c4ef61142d699ba5a399ec310885d1e55bdb2bc2339770a6524a44df9b6c3cd",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tests/font_scan/contract.py": "cbf095437b152f8ff33f0a735545b43c35afc7266c56aa34692858ef423128f4",
+    "tests/memory_digest.py": "158eca48eb8feaa4dbb1d05f56eccdcce3d25e61347682f4d997a22282f9a2b2",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82",
+    "tools/matching_core.py": "56bd7503aa01043143cef4193d8fdb48a2b4a35598776716fec28171c6c1d42c",
+    "tools/vendor_runtime.py": "746ce6e23d58a049150d14a811f75c2ea5fd51916817ee276c593271e7aca17b",
+    "tools/windows_tracking.py": "9c9c4fcf86246173048f5aab5f50ab1eba1218f6567c207fe91b8a574a701a38"
+  },
+  "review": {
+    "commit": "b81869c4d2256adcd0e4deec7f4bd634f1bdada8",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/transition-wave/b81869c4d2256adcd0e4deec7f4bd634f1bdada8",
+    "result": "build/menu-transition-wave/8e853d04715e46999bae7a3ef6e02d67/result.json",
+    "result_sha256": "fea9589dba4735d424fd3d7cbe263baba4a7af24fb82237bd63e3468b1a00f87",
+    "owner_sha256": "84dc4cb58af909cf827f564131dcd67ffac400a554d9534d913e6b62fe9d62dd",
+    "link_report_sha256": "166d78fbd271fac1061d74cf1ed8f047d67d0fe47ea41659882c99a26ec47c80",
+    "cases_sha256": "7b75fd37194eb5ed41330c421b52210c855d9db337732602dbee1597a8bc8e30",
+    "cases": 77,
+    "mutation_detections": 49,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 181
+    }
+  }
+}

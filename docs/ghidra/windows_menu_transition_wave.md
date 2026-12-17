@@ -1,5 +1,9 @@
 # Windows Menu: Menu_DrawTransitionWave (0x004043F0)
 
+Current [behavioral C review](../ports/transition-wave.md): verified cases,
+caller boundaries and limitations. Historical instruction matches and
+implementation status below do not describe the current source.
+
 ## Binary Provenance
 
 - **Executable**: `Ignition/Ignition/IGN_WIN.EXE`

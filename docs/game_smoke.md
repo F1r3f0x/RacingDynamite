@@ -904,3 +904,31 @@ and transition phases varied. Audio samples at 22,050 Hz stereo signed
 16-bit contained 17,199 and 16,758 frames, peak 15,077 and 14,447,
 RMS 3,241.93 and 3,378.34. This does not establish identical pixels,
 gameplay, perceptual audio fidelity or use of every texture routine.
+
+### Startup and menu setup, tree `9173ca19d0b1f087f15b6a461f5349a9729774a5`
+
+The [original](../build/race-drive-v10-records/9daa2fa11d5b45f5b1a4b4de9944f644/inputs.json)
+and [qualified repeat](../build/race-drive-v10-records/95ca3efd143f4d8fbed9b7a696403ffd/inputs.json)
+used the same authorized disc, v10 pilot and observer in separate sessions.
+Menu/load/race/return times were 585/8712/8877/253713 ms and
+976/9026/9364/279641 ms (`states.txt`); both exited 0. The 17 inspected
+captures per run showed language, title, Championship and Coop selection,
+a small opening grid aperture, race and HUD, three laps, finish and results,
+score, retry/quit, menu return, Moosejaw Falls Best Times and menu return
+again. PL1 finished sixth in 3:42.55 and 4:07.71; other places, times,
+controls and transition phases differed. See `finish-state.json`,
+`driver-events.jsonl`, `best-times-route.json` and the PNGs in each run.
+The `race-audio.s16le` samples match `audio.json`: 17,199 and 16,317 signed
+16-bit 22,050 Hz stereo frames, peaks 14,204 and 13,296, RMS 3,360.18 and
+3,270.68. This demonstrates signal and route coverage, not equivalent
+pixels, listening quality, every setup path or identical gameplay.
+
+**Excluded attempt.** The [first qualified run](../build/race-drive-v10-records/c33fe478c79848129ac3fe929e252386/controls.log)
+stopped on the pilot's 32-second progress guard. Both binaries reported
+155 → −156 → 157 on the 179-section track. The signed modular accumulator
+in `drive.py` counted that as +47 then −45. The first qualified controls
+thus show a temporary high of 382 at 167866 ms, not passed by lap index 2,
+section 21 at 199938 ms. `driving.txt` still advances to section 22 at
+200436 ms; `stalled.png` shows the active race. This is a pilot high-water
+artifact, not evidence of a frozen game. The qualified repeat did not
+change the guard, input policy, observer or executable.

@@ -1,5 +1,9 @@
 # Windows Authentic Race: Intro Camera Smoothing Logic
 
+Current [behavioral C review](../ports/transition-wave.md): verified cases,
+caller boundaries and limitations. Historical instruction matches and
+implementation status below do not describe the current source.
+
 Target: `Ignition/Ignition/IGN_WIN.EXE`
 Preferred base VA: `0x00400000`
 
@@ -21,7 +25,7 @@ The function monitors the active race countdown timer `g_RaceTimer` (`0x0054F980
 1. Loads `g_RaceTimer` and compares with `30.0` (`0x0047A7B0`):
    - If `g_RaceTimer <= 30.0` or comparison is unordered (NaN), the function pops preserved registers and returns immediately.
 2. Loads `g_RaceTimer` and compares with `120.0` (`0x0047A7B8`):
-   - If `g_RaceTimer >= 120.0` or comparison is unordered (NaN), the function pops preserved registers and returns immediately.
+   - If the second sample is ordered and `g_RaceTimer >= 120.0`, the function returns immediately. An unordered *second* sample passes the C0 test if the clock changed after an ordered first sample. A stable NaN would have exited at the first test.
 
 Between ticks 30.0 and 120.0 (1.0 to 4.0 seconds into the race startup phase), the smoothing interpolation is active.
 

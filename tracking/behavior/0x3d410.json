@@ -1,0 +1,46 @@
+{
+  "rva": 250896,
+  "symbol": "Race_UpdateIntroCamera",
+  "owner": "decomp/src/race.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "race-intro-camera-v1",
+  "scope": "Two clock reads, unordered comparisons, active-index changes, cosine along both axes, smoothing stores, split heading transfer, fault prefixes and repeated calls. Compiled native fixture only. Copy the low heading word into both halves.",
+  "assumptions": [
+    "VC4.2 /TC Win32 cdecl, signed comparisons, x86 wrap and unaligned memory, clear DF and selected masked x87 controls. Image and fixture data accesses are ordered in instrumented cases. Compiler-private stack traffic is excluded.",
+    "No direct game caller or relocated pointer to the entry found. A compiled fixture really calls the linked C function; the adjacent viewport caller is not evidence of intro-camera reachability."
+  ],
+  "exclusions": [
+    "No proof across arbitrary memory corruption, concurrent updates, unbounded dimensions, unmasked exceptions, compiler or CPU variants, actual play frequency or unobserved gameplay, visual or audio fidelity.",
+    "No identified game edge, gameplay activation, exhaustive trigonometric accuracy argument or native bad-pointer cases."
+  ],
+  "fixtures": {
+    "tests/transition_wave/run_intro.py": "fcfc7d7bf0d1936984cc2d5b15504f9037a9ef7c15b7b6d52a25db630325433a",
+    "tests/transition_wave/run_focus.py": "957d2a3052a7f5a3550f7dbff8cf1373c1537885aa9088924f0340eb1ef5d27b",
+    "tests/transition_wave/camera.c": "1fc4938d1a69c18e2b9c8f600453a95c59e317634903031db6d03dacf1e8e1f6",
+    "tests/transition_wave/focus.py": "14c81b000b6e1d2249ae5d3d64dc07ee332792ac5f8afe537d54661925b5d615",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tests/memory_digest.py": "158eca48eb8feaa4dbb1d05f56eccdcce3d25e61347682f4d997a22282f9a2b2",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82",
+    "tools/matching_core.py": "56bd7503aa01043143cef4193d8fdb48a2b4a35598776716fec28171c6c1d42c",
+    "tools/vendor_runtime.py": "746ce6e23d58a049150d14a811f75c2ea5fd51916817ee276c593271e7aca17b",
+    "tools/windows_tracking.py": "9c9c4fcf86246173048f5aab5f50ab1eba1218f6567c207fe91b8a574a701a38"
+  },
+  "review": {
+    "commit": "b81869c4d2256adcd0e4deec7f4bd634f1bdada8",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/transition-wave/b81869c4d2256adcd0e4deec7f4bd634f1bdada8",
+    "result": "build/race-intro-camera/268743ace7644382a1b7a61172e028a5/result.json",
+    "result_sha256": "d8c511a939a1a78f5e4f0ee6b41fa31cff4f5a2e88d65a0702a8d48261334fa6",
+    "owner_sha256": "0156eead06b5ace75c68b0adfda6d5ca4e59911ce67f74bc8c33a677c4aa8661",
+    "link_report_sha256": "166d78fbd271fac1061d74cf1ed8f047d67d0fe47ea41659882c99a26ec47c80",
+    "cases_sha256": "c3a032c7b896aea7faf6d6828432a885fd8322a80a9a4fc5364adf3d4c57557d",
+    "cases": 163,
+    "mutation_detections": 134,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 181
+    }
+  }
+}
