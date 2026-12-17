@@ -1,0 +1,47 @@
+{
+  "rva": 288464,
+  "symbol": "Lisa_RenderScene",
+  "owner": "decomp/src/lisa3d.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "lisa-render-scene-v1",
+  "scope": "Ordered 8.8 clip writes, 32 camera pass masks and live replacement, descending 6,000-head drains with linked tails, output aliases, counter scheduling and exact reset, returned list, access and divide faults. Native menu car caller through real submesh point emission, depth order, bucket clearing, point dispatch, overdraw and seeded sampler. Mutation reduces 40 selections to 39.",
+  "assumptions": [
+    "VC4.2 /TC x86 cdecl, clear DF, little-endian DWORD arithmetic, pinned libc rand/srand and 8-byte region/command records.",
+    "The original scene sampling loops are inline. The C scene shares the standalone utility. The emulator runs actual original RNG and controls four render children; Wine uses supplied projected vertices."
+  ],
+  "exclusions": [
+    "No evidence of an original direct caller for the standalone utility. No race caller, child geometry, full gameplay, timing, graphics or audio equivalence claim.",
+    "No general safety for corrupt counts, wild pointers or cyclic lists, stack aliasing, asynchronous changes or recovery from processor faults."
+  ],
+  "fixtures": {
+    "tests/lisa_scene/run_scene.py": "f17b4e8669381c1bb106bf9c34663f9388796f86847a735c60dd92f4565ef509",
+    "tests/lisa_scene/run_common.py": "d08bc12e7a74e93a77d3a8d66434bf660bf4aadd66ebe7fa4bc6f29e8dc2648e",
+    "tests/lisa_scene/oracle.py": "b17b98055b1fc66e48726b77b1070d3b3ae783b259a576a989749c4d83c75ea5",
+    "tests/lisa_scene/caller.c": "d44e7df19fc9b17b9c0c383412e34c1d154bec70a2c753af05647163cdd3f657",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tests/memory_digest.py": "158eca48eb8feaa4dbb1d05f56eccdcce3d25e61347682f4d997a22282f9a2b2",
+    "tools/lisa_command_tables.py": "3a5591a1343d33b6a89f9cf0737dbe38f33d072ad4fae8b08d5824a1b44c36f2",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82",
+    "tools/matching_core.py": "56bd7503aa01043143cef4193d8fdb48a2b4a35598776716fec28171c6c1d42c",
+    "tools/vendor_runtime.py": "746ce6e23d58a049150d14a811f75c2ea5fd51916817ee276c593271e7aca17b",
+    "tools/windows_tracking.py": "9c9c4fcf86246173048f5aab5f50ab1eba1218f6567c207fe91b8a574a701a38"
+  },
+  "review": {
+    "commit": "c91438bffa86fa5a87a2ae143c3b0dc032bb90d1",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/lisa-scene-sampling/c91438bffa86fa5a87a2ae143c3b0dc032bb90d1",
+    "result": "build/lisa-render-scene/27ef3999effe4546b5184242e3231ff5/result.json",
+    "result_sha256": "bb5592a201fba2ab7b20bf6b0b7dcbf26157be6dee3229b2abb2d0fbad012de0",
+    "owner_sha256": "5b0282d3c68c70f71f130c7cb88ca2af97fab90c5e6e708448934b81a599244c",
+    "link_report_sha256": "ff4cb31a3feb9e403a63a75de7c3f8223b4cd6eed7e72788ecfae063cf20a631",
+    "cases_sha256": "1a7c943e5bd4fb29db315688ccef819fe93c5432531e21aafddc2c7520b961de",
+    "cases": 126,
+    "mutation_detections": 33,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 181
+    }
+  }
+}

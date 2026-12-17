@@ -11758,193 +11758,90 @@ int32_t Lisa_RenderVisibleSubmeshes(void)
 
 extern volatile uint32_t g_lisaMemoryTouchChecksum; /* VA0050DD4C */
 
-enum {
-    SCENE_CLIP_LEFT = offsetof(MenuRasterContext, left),
-    SCENE_CLIP_TOP = offsetof(MenuRasterContext, top),
-    SCENE_CLIP_RIGHT = offsetof(MenuRasterContext, right),
-    SCENE_CLIP_BOTTOM = offsetof(MenuRasterContext, bottom),
-    SCENE_TOUCH_REGION_SIZE = sizeof(LisaMemoryTouchRegion),
-    SCENE_TOUCH_SAMPLE_SPAN = offsetof(LisaMemoryTouchRegion, sample_span)
-};
+/* The utility entry has the same per-region schedule as the two original
+ * inline loops in Lisa_RenderScene. Share the C implementation, not the
+ * iteration counter: only the scene entry advances or resets that counter. */
+#include "lisa_utilities.h"
+
+typedef char LisaScenePassLayout[
+    (offsetof(LisaCamera, render_pass_options) == 0x38 &&
+     sizeof(LisaDepthCommand) == 8 && offsetof(LisaDepthCommand, next) == 4 &&
+     sizeof(LisaMemoryTouchRegion) == 8 &&
+     offsetof(LisaMemoryTouchRegion, sample_span) == 4) ? 1 : -1];
 
 /* @original Lisa_RenderScene (IGN_WIN.EXE @ 0x004466D0, original source unknown)
- * @fidelity EXACT
+ * @fidelity ADAPTED
  */
 #pragma optimize("", on)
 #pragma optimize("s", on)
-__declspec(naked)
 uint32_t *Lisa_RenderScene(void)
 {
-    __asm {
-        push ebx
-        mov eax, dword ptr [g_menuRasterContext+SCENE_CLIP_LEFT]
-        shl eax, 8
-        push esi
-        push edi
-        mov dword ptr [g_lisaRasterClipLeftFixed], eax
-        push ebp
-        mov eax, dword ptr [g_menuRasterContext+SCENE_CLIP_TOP]
-        shl eax, 8
-        mov dword ptr [g_lisaRasterClipTopBound], eax
-        mov eax, dword ptr [g_menuRasterContext+SCENE_CLIP_RIGHT]
-        inc eax
-        shl eax, 8
-        mov dword ptr [g_lisaRasterClipRightBound], eax
-        mov eax, dword ptr [g_menuRasterContext+SCENE_CLIP_BOTTOM]
-        inc eax
-        shl eax, 8
-        mov dword ptr [g_lisaRasterClipBottomBound], eax
-        mov eax, dword ptr [g_lisaCamera]
-        mov ecx, dword ptr [eax + 0x38]
-        test ecx, ecx
-        je short test_visibility_pass
-        call Lisa_UpdateCameraOrientation
-        mov eax, dword ptr [g_lisaCamera]
-    test_visibility_pass:
-        mov ecx, dword ptr [eax + 0x3c]
-        test ecx, ecx
-        je short test_transform_pass
-        call Lisa_CollectVisibleObjects
-        mov eax, dword ptr [g_lisaCamera]
-    test_transform_pass:
-        mov ecx, dword ptr [eax + 0x40]
-        test ecx, ecx
-        je short test_submesh_pass
-        call Lisa_TransformVertices
-        mov eax, dword ptr [g_lisaCamera]
-    test_submesh_pass:
-        mov ecx, dword ptr [eax + 0x50]
-        test ecx, ecx
-        je short test_depth_pass
-        call Lisa_RenderVisibleSubmeshes
-        mov eax, dword ptr [g_lisaCamera]
-    test_depth_pass:
-        xor edi, edi
-        mov ecx, dword ptr [eax + 0x54]
-        cmp ecx, edi
-        je short test_memory_touch
-        mov ecx, 5999
-        mov ebx, dword ptr [g_lisaDepthBuckets]
-        add ebx, 5999*4
-        xor edx, edx
-    read_depth_bucket:
-        mov esi, dword ptr [ebx]
-        test esi, esi
-        je short clear_depth_bucket
-        mov ebp, dword ptr [esi]
-        mov eax, dword ptr [g_lisaDrawCommands]
-        mov dword ptr [eax + edi*4], ebp
-        inc edi
-        mov eax, dword ptr [esi + 4]
-        test eax, eax
-        je short clear_depth_bucket
-        mov eax, dword ptr [g_lisaDrawCommands]
-        lea eax, [eax + edi*4]
-    append_linked_packet:
-        mov esi, dword ptr [esi + 4]
-        add eax, 4
-        inc edi
-        mov ebp, dword ptr [esi]
-        mov dword ptr [eax - 4], ebp
-        mov ebp, dword ptr [esi + 4]
-        test ebp, ebp
-        jne short append_linked_packet
-    clear_depth_bucket:
-        mov dword ptr [ebx], edx
-        sub ebx, 4
-        dec ecx
-        jns short read_depth_bucket
-        mov eax, dword ptr [g_lisaDrawCommands]
-        mov dword ptr [eax + edi*4], 0
-    test_memory_touch:
-        mov eax, dword ptr [g_lisaMemoryTouchIteration]
-        test eax, eax
-        je test_memory_touch_limit
-        cmp eax, 0xa
-        mov eax, dword ptr [g_lisaMemoryTouchWordCount]
-        cdq
-        jge short prepare_two_samples
-        sub eax, edx
-        sar eax, 1
-        mov edi, eax
-        test edi, edi
-        jle advance_memory_touch
-        mov esi, 40
-    sample_forty_regions:
-        call Crt_Random
-        cdq
-        idiv edi
-        mov ebp, dword ptr g_lisaMemoryTouchRegions[edx*SCENE_TOUCH_REGION_SIZE]
-        mov ebx, dword ptr g_lisaMemoryTouchRegions[edx*SCENE_TOUCH_REGION_SIZE+SCENE_TOUCH_SAMPLE_SPAN]
-        call Crt_Random
-        shl eax, 0xa
-        cdq
-        idiv ebx
-        movsx ecx, byte ptr [edx + ebp]
-        add dword ptr [g_lisaMemoryTouchChecksum], ecx
-        call Crt_Random
-        shl eax, 0xa
-        cdq
-        idiv ebx
-        movsx ecx, byte ptr [edx + ebp]
-        add dword ptr [g_lisaMemoryTouchChecksum], ecx
-        call Crt_Random
-        shl eax, 0xa
-        cdq
-        idiv ebx
-        movsx ecx, byte ptr [edx + ebp]
-        add dword ptr [g_lisaMemoryTouchChecksum], ecx
-        dec esi
-        jne short sample_forty_regions
-        jmp short advance_memory_touch
-    prepare_two_samples:
-        sub eax, edx
-        sar eax, 1
-        mov esi, eax
-        test esi, esi
-        jle short advance_memory_touch
-        mov edi, 2
-    sample_two_regions:
-        call Crt_Random
-        cdq
-        idiv esi
-        mov ebp, dword ptr g_lisaMemoryTouchRegions[edx*SCENE_TOUCH_REGION_SIZE]
-        mov ebx, dword ptr g_lisaMemoryTouchRegions[edx*SCENE_TOUCH_REGION_SIZE+SCENE_TOUCH_SAMPLE_SPAN]
-        call Crt_Random
-        shl eax, 0xa
-        cdq
-        idiv ebx
-        movsx ecx, byte ptr [edx + ebp]
-        add dword ptr [g_lisaMemoryTouchChecksum], ecx
-        call Crt_Random
-        shl eax, 0xa
-        cdq
-        idiv ebx
-        movsx ecx, byte ptr [edx + ebp]
-        add dword ptr [g_lisaMemoryTouchChecksum], ecx
-        call Crt_Random
-        shl eax, 0xa
-        cdq
-        idiv ebx
-        movsx ecx, byte ptr [edx + ebp]
-        add dword ptr [g_lisaMemoryTouchChecksum], ecx
-        dec edi
-        jne short sample_two_regions
-    advance_memory_touch:
-        inc dword ptr [g_lisaMemoryTouchIteration]
-    test_memory_touch_limit:
-        mov eax, dword ptr [g_lisaMemoryTouchIteration]
-        cmp eax, 100
-        jne short return_draw_commands
-        mov dword ptr [g_lisaMemoryTouchIteration], 0
-    return_draw_commands:
-        mov eax, dword ptr [g_lisaDrawCommands]
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        ret
+    volatile LisaCamera *camera;
+    LisaDepthCommand *volatile *buckets;
+    volatile LisaDepthCommand *node;
+    volatile uint32_t *out;
+    uint32_t count;
+    volatile uint32_t packet;
+    int32_t depth, iteration;
+
+    g_lisaRasterClipLeftFixed = (int32_t)((uint32_t)g_menuRasterContext.left << 8);
+    g_lisaRasterClipTopBound = (int32_t)((uint32_t)g_menuRasterContext.top << 8);
+    g_lisaRasterClipRightBound = (int32_t)(((uint32_t)g_menuRasterContext.right + 1u) << 8);
+    g_lisaRasterClipBottomBound = (int32_t)(((uint32_t)g_menuRasterContext.bottom + 1u) << 8);
+
+    /* Each child may replace the camera, including the remaining pass flags. */
+    camera = g_lisaCamera;
+    if (camera->render_pass_options[0]) {
+        Lisa_UpdateCameraOrientation();
+        camera = g_lisaCamera;
     }
+    if (camera->render_pass_options[1]) {
+        Lisa_CollectVisibleObjects();
+        camera = g_lisaCamera;
+    }
+    if (camera->render_pass_options[2]) {
+        Lisa_TransformVertices();
+        camera = g_lisaCamera;
+    }
+    if (camera->render_pass_options[6]) {
+        Lisa_RenderVisibleSubmeshes();
+        camera = g_lisaCamera;
+    }
+
+    if (camera->render_pass_options[7]) {
+        buckets = g_lisaDepthBuckets;
+        count = 0;
+        for (depth = 5999; depth >= 0; --depth) {
+            node = buckets[depth];
+            if (node != NULL) {
+                /* The first publication can alias the chain or output root.
+                 * Reload the root once for the tail, not once per packet. */
+                packet = (uint32_t)(uintptr_t)node->packet;
+                out = g_lisaDrawCommands;
+                out[count++] = packet;
+                if (node->next != NULL) {
+                    out = g_lisaDrawCommands + count;
+                    do {
+                        node = node->next;
+                        *out++ = (uint32_t)(uintptr_t)node->packet;
+                        ++count;
+                    } while (node->next != NULL);
+                }
+            }
+            buckets[depth] = NULL;
+        }
+        out = g_lisaDrawCommands;
+        out[count] = 0;
+    }
+
+    iteration = g_lisaMemoryTouchIteration;
+    if (iteration != 0) {
+        Lisa_TouchRandomMemory(iteration < 10 ? 40 : 2);
+        g_lisaMemoryTouchIteration = (int32_t)((uint32_t)g_lisaMemoryTouchIteration + 1u);
+    }
+    if (g_lisaMemoryTouchIteration == 100)
+        g_lisaMemoryTouchIteration = 0;
+    return g_lisaDrawCommands;
 }
 
 /* Original mutable visibility tables at VAs499FA0 and49A058. */
@@ -17629,8 +17526,6 @@ typedef char Lisa_CleanupTouchViews[(sizeof(LisaMemoryTouchRegion)==8 &&
     sizeof(g_lisaMemoryTouchWordCount)==4 &&
     sizeof(g_lisaMemoryTouchIteration)==4) ? 1 : -1];
 
-#include "lisa_utilities.h"
-
 /* Borrowed native palette-search stack; no new runtime backing. */
 typedef struct LisaPaletteSearchFrame {
     uint32_t saved_ebp, saved_edi, saved_esi, saved_ebx;
@@ -17729,65 +17624,34 @@ palette_search_next:
     }
 }
 
-enum { MT_REGION_BYTES=sizeof(LisaMemoryTouchRegion),
-    MT_SPAN=offsetof(LisaMemoryTouchRegion,sample_span) };
-/* Size optimization selects the authenticated implicit-one SAR encoding. */
-#pragma optimize("s",on)
 /* @original Lisa_TouchRandomMemory (IGN_WIN.EXE @ 0x00448910, original source unknown)
- * Complete C forms retain a different address/register schedule. Keep the actual
- * CRT random stream, signed divide faults and each signed-byte checksum update.
+ * @fidelity ADAPTED
  */
-__declspec(naked)
+#pragma optimize("s",on)
 void Lisa_TouchRandomMemory(int32_t iterations)
 {
-    __asm {
-        push ebx
-        mov eax, [g_lisaMemoryTouchWordCount]
-        cdq
-        push esi
-        sub eax, edx
-        sar eax, 1
-        push edi
-        push ebp
-        mov esi, eax
-        test esi, esi
-        jle memory_touch_done
-        mov edi, [esp+PS_SAVES+PS_WORD]
-        test edi, edi
-        jle memory_touch_done
-memory_touch_iteration:
-        call Crt_Random
-        cdq
-        idiv esi
-        mov ebx, dword ptr g_lisaMemoryTouchRegions[edx*MT_REGION_BYTES]
-        mov ebp, dword ptr g_lisaMemoryTouchRegions[edx*MT_REGION_BYTES+MT_SPAN]
-        call Crt_Random
-        shl eax, 10
-        cdq
-        idiv ebp
-        movsx ecx, byte ptr [edx+ebx]
-        add [g_lisaMemoryTouchChecksum], ecx
-        call Crt_Random
-        shl eax, 10
-        cdq
-        idiv ebp
-        movsx ecx, byte ptr [edx+ebx]
-        add [g_lisaMemoryTouchChecksum], ecx
-        call Crt_Random
-        shl eax, 10
-        cdq
-        idiv ebp
-        movsx ecx, byte ptr [edx+ebx]
-        add [g_lisaMemoryTouchChecksum], ecx
-        dec edi
-        jne memory_touch_iteration
-memory_touch_done:
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        ret
-    }
+    int32_t count, region, span, sample, offset;
+    uintptr_t base;
+    volatile int32_t remaining;
+    int32_t value;
+
+    count = g_lisaMemoryTouchWordCount / 2;
+    if (count <= 0 || iterations <= 0)
+        return;
+    /* VC4.2 must not use the incoming cdecl argument as a countdown. */
+    remaining = iterations;
+    do {
+        region = Crt_Random() % count;
+        base = (uintptr_t)g_lisaMemoryTouchRegions[region].base;
+        span = (int32_t)g_lisaMemoryTouchRegions[region].sample_span;
+        /* Cache both fields before the first sample. A zero span faults on
+         * signed division after the second RNG call, not at region selection. */
+        for (sample = 0; sample < 3; ++sample) {
+            offset = (int32_t)((uint32_t)Crt_Random() << 10) % span;
+            value = *(const volatile int8_t *)(base + (uint32_t)offset);
+            g_lisaMemoryTouchChecksum += (uint32_t)value;
+        }
+    } while (--remaining != 0);
 }
 
 #pragma optimize("",on)

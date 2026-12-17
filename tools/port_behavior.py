@@ -37,8 +37,21 @@ _LISA_LOOKUP_FIXTURES = (
     'tools/vendor_runtime.py', 'tools/windows_tracking.py',
 )
 
+_LISA_SCENE_FIXTURES = (
+    'tests/lisa_scene/run_common.py', 'tests/lisa_scene/oracle.py', 'tests/lisa_scene/caller.c',
+    'tests/table_init/contract.py', 'tests/memory_digest.py', 'tools/lisa_command_tables.py',
+    'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py', 'tools/matching_core.py',
+    'tools/vendor_runtime.py', 'tools/windows_tracking.py',
+)
+
 # A review selects a known contract. Only the registry supplies executable paths.
 CONTRACTS = {
+    'lisa-render-scene-v1': Contract(
+        0x466d0, '_Lisa_RenderScene', 'tests/lisa_scene/run_scene.py',
+        _LISA_SCENE_FIXTURES, Path('build/lisa-render-scene'), 181),
+    'lisa-touch-memory-v1': Contract(
+        0x48910, '_Lisa_TouchRandomMemory', 'tests/lisa_scene/run_touch.py',
+        _LISA_SCENE_FIXTURES, Path('build/lisa-touch-memory'), 181),
     'lisa-palette-point-v1': Contract(
         0x50630, '_Lisa_DrawRasterPoint', 'tests/lisa_lookup/run_point.py',
         _LISA_LOOKUP_FIXTURES, Path('build/lisa-palette-point'), 181),
