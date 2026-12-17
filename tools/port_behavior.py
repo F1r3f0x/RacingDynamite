@@ -529,6 +529,14 @@ CONTRACTS = {
          'tools/lisa_port_contract.py', 'tools/lisa_command_tables.py', 'tools/matching_core.py',
          'tools/vendor_runtime.py', 'tools/windows_tracking.py'),
         Path('build/lisa-perspective-sort'), 185),
+    'lisa-adaptive-batch-v1': Contract(
+        0x4dc60, '_Lisa_EmitPolygon4DC60', 'tests/lisa_adaptive_batch/run.py',
+        ('tests/lisa_mip_batch/oracle.py', 'tests/lisa_adaptive_batch/caller.c',
+         'tests/lisa_visible_submeshes/dispatch.py', 'tools/port_harness_v2.py',
+         'tests/table_init/contract.py', 'tests/memory_digest.py', 'tools/port_leaf_contract.py',
+         'tools/lisa_port_contract.py', 'tools/lisa_command_tables.py', 'tools/matching_core.py',
+         'tools/vendor_runtime.py', 'tools/windows_tracking.py'),
+        Path('build/lisa-adaptive-batch'), 186),
     'lisa-mip-batch-v1': Contract(
         0x4c610, '_Lisa_EmitPolygon4C610', 'tests/lisa_mip_batch/run.py',
         ('tests/lisa_mip_batch/oracle.py', 'tests/lisa_mip_batch/caller.c',

@@ -13177,444 +13177,250 @@ extern volatile int32_t g_lisaAdaptiveBatchDepth;                       /* VA004
 extern volatile int32_t g_lisaAdaptiveBatchQuantizedU;                  /* VA0050DD80 */
 extern volatile int32_t g_lisaAdaptiveBatchQuantizedV;                  /* VA0050DE08 */
 
-/* Frame offsets after the four register saves. The scratch slots are
- * reused between clipping, mip selection and packet publication. */
-enum {
-    OPCODE17_LOCAL = 0x2c,
-    OPCODE17_SCRATCH_0 = 0x10,
-    OPCODE17_SCRATCH_1 = 0x14,
-    OPCODE17_SCRATCH_2 = 0x18,
-    OPCODE17_SCRATCH_3 = 0x1c,
-    OPCODE17_SCRATCH_4 = 0x20,
-    OPCODE17_SCRATCH_5 = 0x24,
-    OPCODE17_SCRATCH_6 = 0x28,
-    OPCODE17_SCRATCH_7 = 0x2c,
-    OPCODE17_SCRATCH_8 = 0x30,
-    OPCODE17_SCRATCH_9 = 0x34,
-    OPCODE17_SCRATCH_10 = 0x38,
-};
-
 /* @original Lisa_EmitPolygon4DC60 (IGN_WIN.EXE @ 0x0044DC60, original source unknown)
- * @fidelity EXACT
- * Complete opcode17 batch with four mip choices and the quantized opcode22 path.
- * Native register schedule. See windows_lisa_adaptive_batch_emitter.md.
+ * @fidelity ADAPTED
+ * Nonexpanded reset batch with a quantized opcode-22 path. See docs/ports/lisa-adaptive-batch.md.
  */
-#pragma optimize("s", on)
-__declspec(naked)
+/* VC4.2 otherwise reschedules ordered reads across shared scratch writes. */
+#pragma optimize("g", off)
 void Lisa_EmitPolygon4DC60(void)
 {
-    __asm {
-        sub esp, OPCODE17_LOCAL
-        mov ecx, dword ptr [g_lisaScenePolygon]
-        push ebx
-        push esi
-        push edi
-        mov esi, dword ptr [g_lisaSceneVertices]
-        push ebp
-        mov dword ptr [g_lisaAdaptiveBatchCachedVertices], esi
-opcode17_polygon:
-        mov eax, dword ptr [ecx + 4]
-        mov edx, dword ptr [ecx + 8]
-        mov ebx, dword ptr [ecx + 0xc]
-        nop
-        lea ebp, [eax + eax*2]
-        lea eax, [edx + edx*2]
-        lea edi, [ebx + ebx*2]
-        mov dword ptr [g_lisaAdaptiveBatchSecondVertexWord], eax
-        mov edx, dword ptr [esi + ebp*4 + 4]
-        mov eax, dword ptr [esi + ebp*4]
-        mov ebx, dword ptr [g_lisaRasterClipRightBound]
-        mov dword ptr [g_lisaAdaptiveBatchThirdVertexWord], edi
-        mov edi, dword ptr [g_lisaRasterClipBottomBound]
-        sub ebx, eax
-        sub edi, edx
-        or edi, ebx
-        sub edx, dword ptr [g_lisaRasterClipTopBound]
-        or edi, edx
-        sub eax, dword ptr [g_lisaRasterClipLeftFixed]
-        or edi, eax
-        jge opcode17_area_and_depth
-opcode17_clip_bounds:
-        mov edx, dword ptr [esi + ebp*4]
-        mov eax, dword ptr [g_lisaAdaptiveBatchSecondVertexWord]
-        mov ebx, edx
-        mov eax, dword ptr [esi + eax*4]
-        cmp ebx, eax
-        jg short opcode17_max_x_third
-        mov ebx, eax
-opcode17_max_x_third:
-        mov edi, dword ptr [g_lisaAdaptiveBatchThirdVertexWord]
-        mov dword ptr [g_lisaAdaptiveBatchBoundOrArea], ebx
-        mov edi, dword ptr [esi + edi*4]
-        cmp ebx, edi
-        jg short opcode17_test_left
-        mov ebx, edi
-opcode17_test_left:
-        mov dword ptr [g_lisaAdaptiveBatchFirstVertexWord], ebp
-        cmp ebx, dword ptr [g_lisaRasterClipLeftFixed]
-        jl opcode17_skip_polygon
-        cmp edx, eax
-        jl short opcode17_min_x_third
-        mov edx, eax
-opcode17_min_x_third:
-        mov dword ptr [g_lisaAdaptiveBatchBoundOrArea], edx
-        cmp edx, edi
-        jl short opcode17_publish_min_x
-        mov edx, edi
-        jmp short opcode17_test_right
-opcode17_publish_min_x:
-        mov dword ptr [g_lisaAdaptiveBatchBoundOrArea], edx
-opcode17_test_right:
-        mov eax, dword ptr [g_lisaRasterClipRightBound]
-        mov dword ptr [g_lisaAdaptiveBatchFirstVertexWord], ebp
-        cmp eax, edx
-        jl short opcode17_skip_polygon
-        mov edx, dword ptr [esi + ebp*4 + 4]
-        mov eax, dword ptr [g_lisaAdaptiveBatchSecondVertexWord]
-        mov ebx, edx
-        mov eax, dword ptr [esi + eax*4 + 4]
-        cmp ebx, eax
-        jg short opcode17_min_y_third
-        mov ebx, eax
-opcode17_min_y_third:
-        mov edi, dword ptr [g_lisaAdaptiveBatchThirdVertexWord]
-        mov dword ptr [g_lisaAdaptiveBatchBoundOrArea], ebx
-        mov edi, dword ptr [esi + edi*4 + 4]
-        cmp ebx, edi
-        jg short opcode17_test_top
-        mov ebx, edi
-opcode17_test_top:
-        mov dword ptr [g_lisaAdaptiveBatchFirstVertexWord], ebp
-        cmp ebx, dword ptr [g_lisaRasterClipTopBound]
-        jl short opcode17_skip_polygon
-        cmp edx, eax
-        jl short opcode17_max_y_third
-        mov edx, eax
-opcode17_max_y_third:
-        mov dword ptr [g_lisaAdaptiveBatchBoundOrArea], edx
-        cmp edx, edi
-        jl short opcode17_publish_max_y
-        mov edx, edi
-        jmp short opcode17_test_bottom
-opcode17_publish_max_y:
-        mov dword ptr [g_lisaAdaptiveBatchBoundOrArea], edx
-opcode17_test_bottom:
-        mov eax, dword ptr [g_lisaRasterClipBottomBound]
-        mov dword ptr [g_lisaAdaptiveBatchFirstVertexWord], ebp
-        cmp eax, edx
-        jge short opcode17_area_and_depth
-opcode17_skip_polygon:
-        mov dl, byte ptr [ecx + 0x2c]
-        add ecx, 0x2c
-        mov eax, dword ptr [g_lisaScenePolygonsRemaining]
-        mov dword ptr [g_lisaScenePolygon], ecx
-        dec eax
-        cmp dl, 0x11
-        mov dword ptr [g_lisaScenePolygonsRemaining], eax
-        jne opcode17_finish_skipped_batch
-        test eax, eax
-        jle opcode17_finish_skipped_batch
-        mov eax, dword ptr [ecx + 4]
-        mov edx, dword ptr [ecx + 8]
-        mov ebx, dword ptr [ecx + 0xc]
-        nop
-        lea ebp, [eax + eax*2]
-        lea eax, [edx + edx*2]
-        lea edi, [ebx + ebx*2]
-        mov dword ptr [g_lisaAdaptiveBatchSecondVertexWord], eax
-        mov dword ptr [g_lisaAdaptiveBatchThirdVertexWord], edi
-        jmp opcode17_clip_bounds
-opcode17_area_and_depth:
-        mov eax, dword ptr [g_lisaAdaptiveBatchSecondVertexWord]
-        mov edi, dword ptr [g_lisaAdaptiveBatchThirdVertexWord]
-        mov ebx, dword ptr [g_lisaAdaptiveBatchSecondVertexWord]
-        mov dword ptr [g_lisaAdaptiveBatchFirstVertexWord], ebp
-        mov edx, dword ptr [esi + eax*4 + 4]
-        mov eax, dword ptr [esi + edi*4]
-        mov edi, dword ptr [esi + ebx*4]
-        mov dword ptr [esp+OPCODE17_SCRATCH_8], edx
-        sar edx, 4
-        mov ebx, edi
-        mov dword ptr [esp+OPCODE17_SCRATCH_7], edi
-        mov edi, dword ptr [g_lisaAdaptiveBatchThirdVertexWord]
-        sar ebx, 4
-        mov dword ptr [esp+OPCODE17_SCRATCH_9], eax
-        mov eax, dword ptr [esi + edi*4 + 4]
-        mov edi, dword ptr [esi + ebp*4 + 4]
-        sar edi, 4
-        mov dword ptr [esp+OPCODE17_SCRATCH_10], eax
-        mov eax, edx
-        sub eax, edi
-        mov edi, dword ptr [esp+OPCODE17_SCRATCH_9]
-        sar edi, 4
-        sub edi, ebx
-        imul eax, edi
-        mov edi, dword ptr [esp+OPCODE17_SCRATCH_10]
-        sar edi, 4
-        sub edi, edx
-        mov edx, dword ptr [esi + ebp*4]
-        sar edx, 4
-        sub edx, ebx
-        mov ebx, dword ptr [esi + ebp*4 + 8]
-        imul edi, edx
-        add eax, edi
-        mov edx, dword ptr [g_lisaSceneOrientationMask]
-        xor eax, edx
-        mov edi, dword ptr [g_lisaAdaptiveBatchThirdVertexWord]
-        mov edx, dword ptr [g_lisaAdaptiveBatchSecondVertexWord]
-        mov dword ptr [g_lisaAdaptiveBatchBoundOrArea], eax
-        add ebx, dword ptr [esi + edi*4 + 8]
-        mov eax, dword ptr [esi + edx*4 + 8]
-        add ebx, eax
-        cmp ebx, 0x258
-        jle opcode17_next_polygon
-        mov eax, dword ptr [g_lisaAdaptiveBatchBoundOrArea]
-        test eax, eax
-        jle opcode17_next_polygon
-        sar ebx, 4
-        mov eax, dword ptr [g_lisaSceneCommandCursor]
-        mov edi, dword ptr [eax]
-        mov eax, dword ptr [esp+OPCODE17_SCRATCH_10]
-        sar eax, 8
-        mov dword ptr [esp+OPCODE17_SCRATCH_1], eax
-        mov eax, dword ptr [esp+OPCODE17_SCRATCH_8]
-        sar eax, 8
-        mov dword ptr [esp+OPCODE17_SCRATCH_5], eax
-        mov eax, dword ptr [esp+OPCODE17_SCRATCH_9]
-        sar eax, 8
-        mov dword ptr [esp+OPCODE17_SCRATCH_4], eax
-        mov eax, dword ptr [esp+OPCODE17_SCRATCH_7]
-        sar eax, 8
-        mov dword ptr [esp+OPCODE17_SCRATCH_3], eax
-        mov eax, dword ptr [esi + ebp*4 + 4]
-        sar eax, 8
-        mov edx, dword ptr [esp+OPCODE17_SCRATCH_1]
-        mov dword ptr [esp+OPCODE17_SCRATCH_6], eax
-        mov eax, dword ptr [esi + ebp*4]
-        sar eax, 8
-        mov dword ptr [esp+OPCODE17_SCRATCH_2], eax
-        mov eax, dword ptr [esp+OPCODE17_SCRATCH_6]
-        add eax, edx
-        mov edx, dword ptr [esp+OPCODE17_SCRATCH_2]
-        mov dword ptr [esp+OPCODE17_SCRATCH_0], edx
-        mov edx, dword ptr [esp+OPCODE17_SCRATCH_4]
-        sub dword ptr [esp+OPCODE17_SCRATCH_0], edx
-        mov edx, dword ptr [esp+OPCODE17_SCRATCH_5]
-        imul eax, dword ptr [esp+OPCODE17_SCRATCH_0]
-        add edx, dword ptr [esp+OPCODE17_SCRATCH_1]
-        mov dword ptr [esp+OPCODE17_SCRATCH_1], edx
-        mov edx, dword ptr [esp+OPCODE17_SCRATCH_4]
-        mov dword ptr [esp+OPCODE17_SCRATCH_0], edx
-        mov edx, dword ptr [esp+OPCODE17_SCRATCH_3]
-        sub dword ptr [esp+OPCODE17_SCRATCH_0], edx
-        mov edx, dword ptr [esp+OPCODE17_SCRATCH_1]
-        imul edx, dword ptr [esp+OPCODE17_SCRATCH_0]
-        add eax, edx
-        mov dword ptr [esp+OPCODE17_SCRATCH_1], edx
-        mov edx, dword ptr [esp+OPCODE17_SCRATCH_5]
-        mov dword ptr [esp+OPCODE17_SCRATCH_1], edx
-        mov edx, dword ptr [esp+OPCODE17_SCRATCH_6]
-        add dword ptr [esp+OPCODE17_SCRATCH_1], edx
-        mov edx, dword ptr [esp+OPCODE17_SCRATCH_3]
-        mov dword ptr [esp+OPCODE17_SCRATCH_0], edx
-        mov edx, dword ptr [esp+OPCODE17_SCRATCH_2]
-        sub dword ptr [esp+OPCODE17_SCRATCH_0], edx
-        mov edx, dword ptr [esp+OPCODE17_SCRATCH_1]
-        imul edx, dword ptr [esp+OPCODE17_SCRATCH_0]
-        add eax, edx
-        mov dword ptr [esp+OPCODE17_SCRATCH_1], edx
-        lea eax, [eax + eax*2]
-        sar eax, 1
-        cdq
-        xor eax, edx
-        sub eax, edx
-        mov dword ptr [g_lisaAdaptiveBatchScreenArea], eax
-        mov eax, dword ptr [ecx + 0x24]
-        sar eax, 8
-        mov dword ptr [esp+OPCODE17_SCRATCH_0], eax
-        mov eax, dword ptr [ecx + 0x14]
-        mov edx, dword ptr [ecx + 0x20]
-        sar eax, 8
-        sar edx, 8
-        mov dword ptr [esp+OPCODE17_SCRATCH_4], eax
-        mov eax, dword ptr [ecx + 0x10]
-        sar eax, 8
-        mov dword ptr [esp+OPCODE17_SCRATCH_6], eax
-        mov eax, dword ptr [ecx + 0x1c]
-        sar eax, 8
-        mov dword ptr [esp+OPCODE17_SCRATCH_1], eax
-        mov eax, dword ptr [ecx + 0x18]
-        sar eax, 8
-        mov dword ptr [esp+OPCODE17_SCRATCH_5], eax
-        mov eax, dword ptr [esp+OPCODE17_SCRATCH_4]
-        add eax, dword ptr [esp+OPCODE17_SCRATCH_0]
-        mov dword ptr [esp+OPCODE17_SCRATCH_2], eax
-        mov eax, dword ptr [esp+OPCODE17_SCRATCH_6]
-        mov dword ptr [esp+OPCODE17_SCRATCH_3], eax
-        sub eax, edx
-        mov dword ptr [esp+OPCODE17_SCRATCH_3], eax
-        mov eax, dword ptr [esp+OPCODE17_SCRATCH_2]
-        imul eax, dword ptr [esp+OPCODE17_SCRATCH_3]
-        mov dword ptr [esp+OPCODE17_SCRATCH_2], eax
-        mov eax, dword ptr [esp+OPCODE17_SCRATCH_1]
-        add eax, dword ptr [esp+OPCODE17_SCRATCH_0]
-        mov dword ptr [esp+OPCODE17_SCRATCH_0], eax
-        mov eax, dword ptr [esp+OPCODE17_SCRATCH_5]
-        sub edx, eax
-        mov eax, dword ptr [esp+OPCODE17_SCRATCH_0]
-        imul eax, edx
-        mov edx, dword ptr [esp+OPCODE17_SCRATCH_2]
-        mov dword ptr [esp+OPCODE17_SCRATCH_0], eax
-        add edx, eax
-        mov eax, dword ptr [esp+OPCODE17_SCRATCH_4]
-        mov dword ptr [esp+OPCODE17_SCRATCH_2], edx
-        mov edx, dword ptr [esp+OPCODE17_SCRATCH_1]
-        add edx, eax
-        mov eax, dword ptr [esp+OPCODE17_SCRATCH_5]
-        sub eax, dword ptr [esp+OPCODE17_SCRATCH_6]
-        imul edx, eax
-        mov eax, dword ptr [esp+OPCODE17_SCRATCH_2]
-        add eax, edx
-        cdq
-        xor eax, edx
-        sub eax, edx
-        mov edx, dword ptr [g_lisaAdaptiveBatchScreenArea]
-        mov dword ptr [g_lisaAdaptiveBatchUvOrSelectedMip], eax
-        cmp edx, eax
-        jle short opcode17_choose_mip
-        mov edx, 0xfffffffb
-        jmp short opcode17_write_packet
-opcode17_choose_mip:
-        mov edx, dword ptr [g_lisaAdaptiveBatchScreenArea]
-        mov dword ptr [g_lisaAdaptiveBatchUvOrSelectedMip], eax
-        shl edx, 2
-        cmp edx, eax
-        mov edx, 0xfffffffc
-        jg short opcode17_write_packet
-        mov edx, dword ptr [g_lisaAdaptiveBatchScreenArea]
-        mov dword ptr [g_lisaAdaptiveBatchUvOrSelectedMip], eax
-        mov dword ptr [esp+OPCODE17_SCRATCH_0], edx
-        shl edx, 4
-        mov dword ptr [esp+OPCODE17_SCRATCH_0], edx
-        xor edx, edx
-        cmp dword ptr [esp+OPCODE17_SCRATCH_0], eax
-        setle dl
-        sub edx, 3
-opcode17_write_packet:
-        mov eax, dword ptr [esi + ebp*4]
-        mov ebp, dword ptr [esi + ebp*4 + 4]
-        mov dword ptr [edi + 4], eax
-        mov dword ptr [edi + 8], ebp
-        mov eax, dword ptr [esp+OPCODE17_SCRATCH_7]
-        mov ebp, dword ptr [esp+OPCODE17_SCRATCH_8]
-        mov dword ptr [edi + 0xc], eax
-        mov dword ptr [edi + 0x10], ebp
-        mov eax, dword ptr [esp+OPCODE17_SCRATCH_9]
-        mov ebp, dword ptr [esp+OPCODE17_SCRATCH_10]
-        mov dword ptr [edi + 0x14], eax
-        mov dword ptr [edi + 0x18], ebp
-        lea eax, [ecx + 0x10]
-        cmp edx, -5
-        mov dword ptr [edi + 0x1c], eax
-        jne short opcode17_use_bound_mip
-        mov ebp, dword ptr [g_lisaSceneMipBinding]
-        mov dword ptr [g_lisaAdaptiveBatchUvOrSelectedMip], edx
-        mov eax, dword ptr [ebp]
-        cmp dword ptr [ebp - 0x14], eax
-        je short opcode17_use_bound_mip
-        mov eax, dword ptr [ecx + 0x10]
-        mov ebp, dword ptr [ecx + 0x14]
-        sar eax, 0xe
-        mov edx, dword ptr [ecx + 0x28]
-        sar ebp, 0xe
-        mov dword ptr [edi], 0x16
-        mov dword ptr [g_lisaAdaptiveBatchQuantizedU], eax
-        mov dword ptr [g_lisaAdaptiveBatchQuantizedV], ebp
-        shl ebp, 0xe
-        shl eax, 4
-        add edx, ebp
-        shl edx, 2
-        mov ebp, dword ptr [g_lisaSceneMipBinding]
-        add edx, dword ptr [eax + ebp]
-        mov dword ptr [edi + 0x20], edx
-        jmp short opcode17_publish_packet
-opcode17_use_bound_mip:
-        mov ebp, dword ptr [g_lisaSceneMipBinding]
-        mov dword ptr [g_lisaAdaptiveBatchUvOrSelectedMip], edx
-        mov dword ptr [edi], 0x11
-        nop
-        mov eax, dword ptr [ebp + edx*4]
-        mov edx, dword ptr [ecx + 0x28]
-        add eax, edx
-        mov dword ptr [edi + 0x20], eax
-opcode17_publish_packet:
-        mov edx, dword ptr [g_lisaSceneCommandCursor]
-        mov eax, dword ptr [g_lisaSceneActiveObject]
-        mov ax, word ptr [eax + 0x1e]
-        add edx, 8
-        mov dword ptr [g_lisaAdaptiveBatchActivePacket], edi
-        add edi, 0x24
-        cmp ax, 0x64
-        mov dword ptr [edx], edi
-        jl short opcode17_clamp_depth_floor
-        cmp ax, 0xd2
-        jne short opcode17_subtract_depth_bias
-        sub ebx, 0x54
-        jmp short opcode17_save_biased_depth
-opcode17_subtract_depth_bias:
-        sub ebx, 0x5c
-opcode17_save_biased_depth:
-        mov dword ptr [g_lisaAdaptiveBatchDepth], ebx
-        test ebx, ebx
-        jge short opcode17_clamp_depth_floor
-        xor ebx, ebx
-opcode17_clamp_depth_floor:
-        mov dword ptr [g_lisaAdaptiveBatchDepth], ebx
-        cmp ebx, 0x1770
-        jl short opcode17_link_depth_bucket
-        mov ebx, 0x176f
-opcode17_link_depth_bucket:
-        mov edi, dword ptr [g_lisaDepthBuckets]
-        mov eax, dword ptr [g_lisaSceneCommandCursor]
-        mov dword ptr [g_lisaAdaptiveBatchDepth], ebx
-        mov dword ptr [g_lisaSceneCommandCursor], edx
-        mov ebp, dword ptr [edi + ebx*4]
-        mov dword ptr [eax + 4], ebp
-        mov dword ptr [edi + ebx*4], eax
-opcode17_next_polygon:
-        mov dl, byte ptr [ecx + 0x2c]
-        add ecx, 0x2c
-        mov eax, dword ptr [g_lisaScenePolygonsRemaining]
-        mov dword ptr [g_lisaScenePolygon], ecx
-        dec eax
-        cmp dl, 0x11
-        mov dword ptr [g_lisaScenePolygonsRemaining], eax
-        jne short opcode17_finish_batch
-        test eax, eax
-        jg opcode17_polygon
-opcode17_finish_batch:
-        mov eax, dword ptr [g_lisaScenePolygonsRemaining]
-        pop ebp
-        inc eax
-        pop edi
-        pop esi
-        mov dword ptr [g_lisaScenePolygonsRemaining], eax
-        pop ebx
-        add esp, OPCODE17_LOCAL
-        ret
-opcode17_finish_skipped_batch:
-        mov eax, dword ptr [g_lisaScenePolygonsRemaining]
-        pop ebp
-        inc eax
-        pop edi
-        pop esi
-        mov dword ptr [g_lisaScenePolygonsRemaining], eax
-        pop ebx
-        add esp, OPCODE17_LOCAL
-        ret
-    }
-}
+    volatile int32_t *volatile vertices;
+    volatile LisaScenePolygon *polygon;
+    volatile LisaBatchTrianglePacket *packet;
+    volatile uint32_t *volatile cursor, *next_cursor, *mip, *buckets;
+    volatile uint32_t *bucket;
+    volatile LisaSpatialObject *object;
+    uint32_t first, outside;
+    volatile uint32_t second, third, x_word, texture, previous;
+    int32_t quantized_u, quantized_v;
+    volatile int32_t x0, y0, x1, y1, x2, y2, edge, mask;
+    int32_t sx0, sy0, sx1, sy1, sx2, sy2;
+    int32_t u0, v0, u1, v1, u2, v2;
+    int32_t pair_bound, area, depth, screen_area, uv_area, mip_index;
+    int32_t remaining, material;
+    uint8_t following;
+    int full_bounds;
 
+    polygon = g_lisaScenePolygon;
+    vertices = (volatile int32_t *)g_lisaSceneVertices;
+    g_lisaAdaptiveBatchCachedVertices = (LisaObjectVertex *)vertices;
+    full_bounds = 0;
+    do {
+        first = polygon->index[0] * 3u;
+        second = polygon->index[1] * 3u;
+        third = polygon->index[2] * 3u;
+        g_lisaAdaptiveBatchSecondVertexWord = second;
+
+        if (!full_bounds) {
+            y0 = vertices[first + 1u];
+            x0 = vertices[first];
+            edge = g_lisaRasterClipRightBound;
+            outside = (uint32_t)edge - (uint32_t)x0;
+            g_lisaAdaptiveBatchThirdVertexWord = third;
+            edge = g_lisaRasterClipBottomBound;
+            outside |= (uint32_t)edge - (uint32_t)y0;
+            edge = g_lisaRasterClipTopBound;
+            outside |= (uint32_t)y0 - (uint32_t)edge;
+            edge = g_lisaRasterClipLeftFixed;
+            outside |= (uint32_t)x0 - (uint32_t)edge;
+            full_bounds = (int32_t)outside < 0;
+        } else {
+            g_lisaAdaptiveBatchThirdVertexWord = third;
+        }
+
+        if (full_bounds) {
+            x0 = vertices[first];
+            second = g_lisaAdaptiveBatchSecondVertexWord;
+            x1 = vertices[second];
+            pair_bound = LISA_SCENE_MAX(x0, x1);
+            third = g_lisaAdaptiveBatchThirdVertexWord;
+            g_lisaAdaptiveBatchBoundOrArea = pair_bound;
+            x2 = vertices[third];
+            g_lisaAdaptiveBatchFirstVertexWord = first;
+            if (LISA_SCENE_MAX(pair_bound, x2) < g_lisaRasterClipLeftFixed)
+                goto advance_polygon;
+            pair_bound = LISA_SCENE_MIN(x0, x1);
+            g_lisaAdaptiveBatchBoundOrArea = pair_bound;
+            /* The retail min path republishes the pair when it wins. */
+            if (pair_bound < x2)
+                g_lisaAdaptiveBatchBoundOrArea = pair_bound;
+            edge = g_lisaRasterClipRightBound;
+            g_lisaAdaptiveBatchFirstVertexWord = first;
+            if (edge < LISA_SCENE_MIN(pair_bound, x2))
+                goto advance_polygon;
+
+            y0 = vertices[first + 1u];
+            second = g_lisaAdaptiveBatchSecondVertexWord;
+            y1 = vertices[second + 1u];
+            pair_bound = LISA_SCENE_MAX(y1, y0);
+            third = g_lisaAdaptiveBatchThirdVertexWord;
+            g_lisaAdaptiveBatchBoundOrArea = pair_bound;
+            y2 = vertices[third + 1u];
+            g_lisaAdaptiveBatchFirstVertexWord = first;
+            if (LISA_SCENE_MAX(pair_bound, y2) < g_lisaRasterClipTopBound)
+                goto advance_polygon;
+            pair_bound = LISA_SCENE_MIN(y1, y0);
+            g_lisaAdaptiveBatchBoundOrArea = pair_bound;
+            if (pair_bound < y2)
+                g_lisaAdaptiveBatchBoundOrArea = pair_bound;
+            edge = g_lisaRasterClipBottomBound;
+            g_lisaAdaptiveBatchFirstVertexWord = first;
+            if (edge < LISA_SCENE_MIN(pair_bound, y2))
+                goto advance_polygon;
+        }
+
+        /* A winding/depth decision restores the fast path for the next polygon. */
+        full_bounds = 0;
+        second = g_lisaAdaptiveBatchSecondVertexWord;
+        third = g_lisaAdaptiveBatchThirdVertexWord;
+        x_word = g_lisaAdaptiveBatchSecondVertexWord;
+        g_lisaAdaptiveBatchFirstVertexWord = first;
+        y1 = vertices[second + 1u];
+        x2 = vertices[third];
+        x1 = vertices[x_word];
+        third = g_lisaAdaptiveBatchThirdVertexWord;
+        y2 = vertices[third + 1u];
+        y0 = vertices[first + 1u];
+        x0 = vertices[first];
+        area = LISA_SCENE_ADD(
+            LISA_SCENE_MUL(LISA_SCENE_SUB(y1 >> 4, y0 >> 4),
+                           LISA_SCENE_SUB(x2 >> 4, x1 >> 4)),
+            LISA_SCENE_MUL(LISA_SCENE_SUB(y2 >> 4, y1 >> 4),
+                           LISA_SCENE_SUB(x0 >> 4, x1 >> 4)));
+        depth = vertices[first + 2u];
+        mask = g_lisaSceneOrientationMask;
+        area ^= mask;
+        third = g_lisaAdaptiveBatchThirdVertexWord;
+        second = g_lisaAdaptiveBatchSecondVertexWord;
+        g_lisaAdaptiveBatchBoundOrArea = area;
+        edge = vertices[third + 2u];
+        depth = LISA_SCENE_ADD(depth, edge);
+        edge = vertices[second + 2u];
+        depth = LISA_SCENE_ADD(depth, edge);
+        if (depth <= 600 || g_lisaAdaptiveBatchBoundOrArea <= 0)
+            goto advance_polygon;
+
+        depth >>= 4;
+        cursor = g_lisaSceneCommandCursor;
+        packet = (volatile LisaBatchTrianglePacket *)(uintptr_t)cursor[0];
+
+        /* Select mip level from wrapped shifted screen and UV shoelace magnitudes. */
+        sy2 = y2 >> 8;
+        sy0 = vertices[first + 1u] >> 8;
+        sx0 = vertices[first] >> 8;
+        sx2 = x2 >> 8;
+        sx1 = x1 >> 8;
+        sy1 = y1 >> 8;
+        screen_area = LISA_SCENE_ADD(
+            LISA_SCENE_ADD(
+                LISA_SCENE_MUL(LISA_SCENE_ADD(sy1, sy2), LISA_SCENE_SUB(sx2, sx1)),
+                LISA_SCENE_MUL(LISA_SCENE_ADD(sy2, sy0), LISA_SCENE_SUB(sx0, sx2))),
+            LISA_SCENE_MUL(LISA_SCENE_ADD(sy1, sy0), LISA_SCENE_SUB(sx1, sx0)));
+        screen_area = LISA_SCENE_MUL(screen_area, 3) >> 1;
+        screen_area = LISA_SCENE_MAGNITUDE(screen_area);
+        g_lisaAdaptiveBatchScreenArea = screen_area;
+
+        v2 = polygon->uv[5] >> 8;
+        v0 = polygon->uv[1] >> 8;
+        u2 = polygon->uv[4] >> 8;
+        u0 = polygon->uv[0] >> 8;
+        v1 = polygon->uv[3] >> 8;
+        u1 = polygon->uv[2] >> 8;
+        uv_area = LISA_SCENE_ADD(
+            LISA_SCENE_ADD(
+                LISA_SCENE_MUL(LISA_SCENE_ADD(v0, v2), LISA_SCENE_SUB(u0, u2)),
+                LISA_SCENE_MUL(LISA_SCENE_ADD(v1, v2), LISA_SCENE_SUB(u2, u1))),
+            LISA_SCENE_MUL(LISA_SCENE_ADD(v0, v1), LISA_SCENE_SUB(u1, u0)));
+        uv_area = LISA_SCENE_MAGNITUDE(uv_area);
+
+        screen_area = g_lisaAdaptiveBatchScreenArea;
+        g_lisaAdaptiveBatchUvOrSelectedMip = uv_area;
+        if (screen_area > uv_area) {
+            mip_index = -5;
+        } else {
+            screen_area = g_lisaAdaptiveBatchScreenArea;
+            g_lisaAdaptiveBatchUvOrSelectedMip = uv_area;
+            if ((int32_t)((uint32_t)screen_area << 2) > uv_area) {
+                mip_index = -4;
+            } else {
+                screen_area = g_lisaAdaptiveBatchScreenArea;
+                g_lisaAdaptiveBatchUvOrSelectedMip = uv_area;
+                mip_index = ((int32_t)((uint32_t)screen_area << 4) <= uv_area) ? -2 : -3;
+            }
+        }
+
+        /* The first vertex is read again before either packet coordinate is written. */
+        x0 = vertices[first];
+        y0 = vertices[first + 1u];
+        packet->x0 = x0;
+        packet->y0 = y0;
+        packet->x1 = x1;
+        packet->y1 = y1;
+        packet->x2 = x2;
+        packet->y2 = y2;
+        packet->uv = (const int32_t *)polygon->uv;
+
+        if (mip_index == -5) {
+            mip = g_lisaSceneMipBinding;
+            g_lisaAdaptiveBatchUvOrSelectedMip = mip_index;
+            texture = mip[0];
+            if (mip[-5] != texture) {
+                /* Signed U selects a 16-byte table entry, even for negative U. */
+                quantized_u = polygon->uv[0] >> 14;
+                quantized_v = polygon->uv[1] >> 14;
+                texture = polygon->texture_offset;
+                packet->opcode = 22;
+                g_lisaAdaptiveBatchQuantizedU = quantized_u;
+                g_lisaAdaptiveBatchQuantizedV = quantized_v;
+                texture = (texture + ((uint32_t)quantized_v << 14)) << 2;
+                mip = g_lisaSceneMipBinding;
+                texture += mip[quantized_u * 4];
+                goto publish_texture;
+            }
+        }
+        mip = g_lisaSceneMipBinding;
+        g_lisaAdaptiveBatchUvOrSelectedMip = mip_index;
+        packet->opcode = 17;
+        texture = mip[mip_index];
+        texture += polygon->texture_offset;
+
+publish_texture:
+        packet->texture = (uint8_t *)(uintptr_t)texture;
+        cursor = g_lisaSceneCommandCursor;
+        object = g_lisaSceneActiveObject;
+        material = (int16_t)object->option_a;
+        next_cursor = cursor + 2;
+        g_lisaAdaptiveBatchActivePacket = (volatile uint32_t *)packet;
+        *next_cursor = (uint32_t)(uintptr_t)packet + BATCH_PACKET_BYTES;
+        if (material >= 100) {
+            depth -= (material == 210) ? 84 : 92;
+            g_lisaAdaptiveBatchDepth = depth;
+            depth = LISA_SCENE_MAX(depth, 0);
+        }
+        g_lisaAdaptiveBatchDepth = depth;
+        depth = LISA_SCENE_MIN(depth, 5999);
+        buckets = (volatile uint32_t *)g_lisaDepthBuckets;
+        cursor = g_lisaSceneCommandCursor;
+        g_lisaAdaptiveBatchDepth = depth;
+        g_lisaSceneCommandCursor = (uint32_t *)next_cursor;
+        bucket = buckets + depth;
+        previous = *bucket;
+        cursor[1] = previous;
+        *bucket = (uint32_t)(uintptr_t)cursor;
+
+advance_polygon:
+        /* The low byte is read even when the following record will not run. */
+        following = *(volatile uint8_t *)(polygon + 1);
+        ++polygon;
+        remaining = g_lisaScenePolygonsRemaining;
+        g_lisaScenePolygon = (LisaScenePolygon *)polygon;
+        remaining = LISA_SCENE_SUB(remaining, 1);
+        g_lisaScenePolygonsRemaining = remaining;
+    } while (following == 17 && remaining > 0);
+    remaining = g_lisaScenePolygonsRemaining;
+    g_lisaScenePolygonsRemaining = LISA_SCENE_ADD(remaining, 1);
+}
 #pragma optimize("", on)
 
 /* Independent live scratch for the default opcode21 batch. */

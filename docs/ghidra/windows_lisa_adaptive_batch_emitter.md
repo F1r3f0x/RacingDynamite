@@ -1,5 +1,8 @@
 # LISA four-level mip and quantized texture batch
 
+The [current C review](../ports/lisa-adaptive-batch.md) supersedes the
+historical compiler and native frame results below for production use.
+
 Authenticated Windows target SHA256:
 7665e4e736bfd6c90790cedbb27e2de7e98a167374eb77933533c54ef0dc8782.
 Baseline68fcca0:457 relocation-aware matches,465 differences,one blocker;
