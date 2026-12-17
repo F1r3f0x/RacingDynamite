@@ -1,10 +1,10 @@
 # Native polygon batches, depth blending and contiguous entry layout
 
-The assembly/byte-layout work below is historical. `Lisa_EmitPolygon4CB20` now
-has a complete C implementation with a [behavioral contract and explicit
-limits](../ports/lisa-depth-blend.md). Its former borrowed-frame description
-does not constrain the C stack. The other two producers remain separate work;
-consult `python tools/port_status.py --remaining` for qualified live status.
+The assembly and byte-layout work below is historical. The
+[default opcode-17 batch](../ports/lisa-default-batch.md) and the
+[depth-blend helper](../ports/lisa-depth-blend.md) now have C implementations
+with behavioral contracts. Their former borrowed frames describe the retail
+entries. The mip batch at `0x4C610` remains on the worklist.
 
 `decomp/src/lisa3d.c` owns three complete Windows producers:
 

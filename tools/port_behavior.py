@@ -506,6 +506,14 @@ CONTRACTS = {
          'tools/lisa_port_contract.py', 'tools/matching_core.py',
          'tools/vendor_runtime.py', 'tools/lisa_command_tables.py'),
         Path('build/lisa-primitive-13'), 181),
+    'lisa-default-batch-v1': Contract(
+        0x4c2e0, '_Lisa_EmitPolygon4C2E0', 'tests/lisa_default_batch/run.py',
+        ('tests/lisa_default_batch/oracle.py', 'tests/lisa_default_batch/caller.c',
+         'tests/lisa_visible_submeshes/dispatch.py', 'tests/lisa_left_clamp/native_binding.py',
+         'tests/table_init/contract.py', 'tests/memory_digest.py', 'tools/port_leaf_contract.py',
+         'tools/lisa_port_contract.py', 'tools/lisa_command_tables.py', 'tools/matching_core.py',
+         'tools/vendor_runtime.py', 'tools/windows_tracking.py'),
+        Path('build/lisa-default-batch'), 184),
     'lisa-visible-submeshes-v1': Contract(
         0x4c1f0, '_Lisa_RenderVisibleSubmeshes', 'tests/lisa_visible_submeshes/run.py',
         ('tests/lisa_visible_submeshes/oracle.py', 'tests/lisa_visible_submeshes/dispatch.py',

@@ -1,0 +1,48 @@
+{
+  "rva": 312032,
+  "symbol": "Lisa_EmitPolygon4C2E0",
+  "owner": "decomp/src/lisa3d.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "lisa-default-batch-v1",
+  "scope": "Default opcode-17 batch, ordered first-vertex and full-box paths, signed and wrapped winding and depth, live scratch, polygon count compensation, texture sum, packet and bucket links. Selected aliases and first-fault prefixes. Native linked submesh dispatch and option-210 depth-bias mutation.",
+  "assumptions": [
+    "Pinned VC4.2 /TC with 32-bit little-endian state, cdecl and clear DF.",
+    "Identical emulator inputs use the authenticated retail entry and relocated C leaf. The native fixture supplies a mesh, projected vertices, and output buffers to the linked iterator."
+  ],
+  "exclusions": [
+    "Arbitrary aliasing or pointer faults, private stack aliases, and concurrent mutation.",
+    "Mip and alternative opcode-17 handlers, downstream raster pixels, and gameplay, timing, or audio fidelity."
+  ],
+  "fixtures": {
+    "tests/lisa_default_batch/run.py": "f785ff7ad1efe8f6998638c61ee71dbaccd273cece995032ea8816dae646ffcd",
+    "tests/lisa_default_batch/oracle.py": "129b3d0951d08071b437921c9388e340a61fda9863d950d317bb30f78b821e36",
+    "tests/lisa_default_batch/caller.c": "3a9e2354f249c24137740a4bf238200740d7c9fb9125b42d1edd04f7c3c21ea2",
+    "tests/lisa_visible_submeshes/dispatch.py": "9c071dfd8f5df214d2a70b331e8d9e2a8d16a2a697a3166bb84d189707e0a181",
+    "tests/lisa_left_clamp/native_binding.py": "cef6409005b64887867dec1ab672e6b662ece8f2c4e022da6ecb89d387e6cd4e",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tests/memory_digest.py": "158eca48eb8feaa4dbb1d05f56eccdcce3d25e61347682f4d997a22282f9a2b2",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82",
+    "tools/lisa_command_tables.py": "3a5591a1343d33b6a89f9cf0737dbe38f33d072ad4fae8b08d5824a1b44c36f2",
+    "tools/matching_core.py": "56bd7503aa01043143cef4193d8fdb48a2b4a35598776716fec28171c6c1d42c",
+    "tools/vendor_runtime.py": "746ce6e23d58a049150d14a811f75c2ea5fd51916817ee276c593271e7aca17b",
+    "tools/windows_tracking.py": "9c9c4fcf86246173048f5aab5f50ab1eba1218f6567c207fe91b8a574a701a38"
+  },
+  "review": {
+    "commit": "c02e1d00d7a3ee49c88961f683af0cd597f788d2",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/lisa-default-batch/c02e1d00d7a3ee49c88961f683af0cd597f788d2",
+    "result": "build/lisa-default-batch/b181bacf4046453db070a2fe022ae20d/result.json",
+    "result_sha256": "6504630b12d07c65430fb0f0dce8b1d261efe824dbe91170de93ebd381f910b4",
+    "owner_sha256": "36733d2d8e016d07be15acc17714c8d9347d7a8650c47567be06d84d0159ddcf",
+    "link_report_sha256": "d9cb12b17ce7eb4b08281e91f91ac4aa3080328065e694846b7a39ccfc303ce8",
+    "cases_sha256": "3fecb8560d1a48f37baafaaf7dd23e31d9557ce5cc69e5cd1e807ed08c708935",
+    "cases": 107,
+    "mutation_detections": 53,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 184
+    }
+  }
+}

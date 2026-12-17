@@ -1,5 +1,9 @@
 # LISA default textured batch emitter
 
+This note documents a historical byte-matching trial. The
+[reviewed C port and its coverage](../ports/lisa-default-batch.md) use the
+current behavioral workflow.
+
 Authenticated Windows IGN_WIN.EXE SHA256:
 7665e4e736bfd6c90790cedbb27e2de7e98a167374eb77933533c54ef0dc8782.
 Baseline1a640c7:452 relocation-aware matches,468 differences,one blocker;
