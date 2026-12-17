@@ -1,5 +1,9 @@
 # 3DS chunk reader and loader
 
+See the [current behavioral C review](../ports/mesh-inputs.md) for mesh
+loader implementation, ordering, reviewed cases and limitations. Older
+byte comparisons and implementation status below are historical.
+
 ## Reviewed Windows wrapper
 
 [The C wrapper](../../decomp/src/graphics_mesh_reader.c) clears each five-word list and count record, initializes the two append pointers and acquires primitive template 7. The parser handles one root chunk. After releasing the template, the wrapper walks the object list and then the material list. For each node it frees the name, loads the next pointer and then frees the node. The list heads can retain freed addresses until the next load resets them.

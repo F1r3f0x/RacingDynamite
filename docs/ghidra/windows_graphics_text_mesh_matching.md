@@ -1,5 +1,9 @@
 # Native text-mesh resource pipeline
 
+See the [current behavioral C review](../ports/mesh-inputs.md) for mesh
+loader implementation, ordering, reviewed cases and limitations. Older
+byte comparisons and implementation status below are historical.
+
 Original Windows image SHA2567665e4e736bfd6c90790cedbb27e2de7e98a167374eb77933533c54ef0dc8782.
 Baseline c7dc1d2 has786 relocation-aware matches,300 differences,zero blocked and44
 unreviewed. New complete owner graphics_text_mesh covers loader61EA0/548 and its

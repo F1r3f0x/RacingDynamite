@@ -98,7 +98,24 @@ _MENU_SETUP_FIXTURES = (
 )
 
 
+_MESH_INPUT_FIXTURES = (
+    'tests/mesh_inputs/run_common.py', 'tests/mesh_inputs/reader.c',
+    'tests/mesh_inputs/text.c', 'tests/mesh_inputs/parser3ds.py',
+    'tests/mesh_inputs/text_oracle.py', 'tests/table_init/contract.py',
+    'tests/font_scan/contract.py', 'tests/memory_digest.py',
+    'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py',
+    'tools/matching_core.py', 'tools/vendor_runtime.py',
+    'tools/windows_tracking.py', 'tools/build_directplay_imports.py',
+)
+
+
 CONTRACTS = {
+    'text-mesh-load-v1': Contract(
+        0x61ea0, '_Gfx_TextMeshLoad', 'tests/mesh_inputs/run_text.py',
+        _MESH_INPUT_FIXTURES, Path('build/text-mesh-load'), 181),
+    'mesh-read-chunk-v1': Contract(
+        0x62540, '_Gfx_MeshReadChunk', 'tests/mesh_inputs/run_reader.py',
+        _MESH_INPUT_FIXTURES, Path('build/mesh-read-chunk'), 181),
     'lisa-engine-setup-v1': Contract(
         0x468d0, '_Lisa_InitEngineMemory', 'tests/menu_setup/run_engine.py',
         _MENU_SETUP_FIXTURES, Path('build/lisa-engine-setup'), 181),

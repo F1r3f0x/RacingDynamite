@@ -1,5 +1,9 @@
 # Graphics live inputs and signed-name publication
 
+See the [current behavioral C review](../ports/mesh-inputs.md) for mesh
+loader implementation, ordering, reviewed cases and limitations. Older
+byte comparisons and implementation status below are historical.
+
 This batch improves two existing ordinary-C routines. Both complete original
 extents remain `different`; it adds no matching function or C/C++ matching byte.
 Historical source language and translation-unit boundaries remain unknown. The

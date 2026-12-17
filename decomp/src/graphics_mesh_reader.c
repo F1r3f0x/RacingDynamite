@@ -130,12 +130,33 @@ int32_t Gfx_LoadTgaImageResource(const char *filename, const char *prefix, void 
         g_gfxMeshValue = signed_byte; \
     } while (signed_byte != 0); \
 } while (0)
-#define MESH_COPY_NAME(slot) do { \
+#define MESH_COPY_NAME(tail, node_type) do { \
+    int32_t from, to; \
+    char value; \
+    node_type *volatile *slot; \
+    node_type *record; \
     g_gfxMeshIndex = 0; \
-    while (g_gfxMeshName[g_gfxMeshIndex]) ++g_gfxMeshIndex; \
-    (slot)->name = calloc(g_gfxMeshIndex + 1, 1); \
-    for (; g_gfxMeshIndex >= 0; --g_gfxMeshIndex) \
-        (slot)->name[g_gfxMeshIndex] = g_gfxMeshName[g_gfxMeshIndex]; \
+    if (g_gfxMeshName[0]) { \
+        do { ++g_gfxMeshIndex; } while (g_gfxMeshName[g_gfxMeshIndex]); \
+    } \
+    (*(tail))->name = calloc((uint32_t)g_gfxMeshIndex + 1, 1); \
+    if (g_gfxMeshIndex >= 0) { \
+        do { \
+            from = g_gfxMeshIndex; \
+            slot = (tail); \
+            value = g_gfxMeshName[from]; \
+            record = *slot; \
+            to = g_gfxMeshIndex; \
+            ((volatile char *)record->name)[to] = value; \
+        } while (--g_gfxMeshIndex >= 0); \
+    } \
+} while (0)
+
+/* VC4.2: load the raw float word before resolving the live list tail.
+ * A floating-point conversion here would quiet a signaling NaN. */
+#define MESH_PUBLISH_WORD(field, input) do { \
+    volatile uint32_t bits = *(const volatile uint32_t *)&(input); \
+    *(volatile uint32_t *)&(field) = bits; \
 } while (0)
 
 /* @original Gfx_MeshReadChunk (IGN_WIN.EXE @ 0x00462540, original source unknown) */
@@ -144,10 +165,19 @@ void __cdecl Gfx_MeshReadChunk(void)
     uintptr_t start = (uintptr_t)g_gfxMeshReadCursor;
     uint16_t tag = Gfx_MeshReadU16();
     uintptr_t end = start + Gfx_MeshReadU32();
-    uint32_t *face, *uv;
-    int32_t j;
+    /* Scratch snapshots keep live graph reads on their original side of
+     * aliasing stores, failed accesses and child calls. */
+    volatile GfxPrimitiveKind1Parameters *volatile parameters, *volatile destination;
+    volatile GfxMeshObjectLink *volatile object;
+    volatile GfxMeshMaterialLink *volatile material;
+    volatile uint32_t *volatile face, *volatile uv;
+    const volatile uint32_t *volatile source;
+    volatile uint8_t *volatile path;
+    volatile int32_t index, output, value, limit;
+    volatile uint32_t coordinate;
     volatile double *origin;
-    const float *row;
+    const volatile float *volatile row;
+    double dot;
     switch (tag) {
     case 0x3d3d: case 0x4700: case 0x4d4d: case 0xa200: case 0xb000:
         MESH_PARSE_CHILDREN();
@@ -157,10 +187,11 @@ void __cdecl Gfx_MeshReadChunk(void)
         MESH_PARSE_CHILDREN();
         break;
     case 0x4100:
+        parameters = g_gfxMeshPrimitive.parameters;
         g_gfxMeshPrimitive.scalar_bits = 0;
         g_gfxMeshPrimitive.flags = 0;
-        g_gfxMeshParameters = g_gfxMeshPrimitive.parameters;
-        g_gfxMeshParameters->count12 = 0;
+        g_gfxMeshParameters = parameters;
+        parameters->count12 = 0;
         g_gfxMeshParameters->count0 = 0;
         g_gfxMeshBasis0 = 1.0f;
         g_gfxMeshBasis1 = 0;
@@ -173,22 +204,24 @@ void __cdecl Gfx_MeshReadChunk(void)
         g_gfxMeshBasis8 = 1.0f;
         g_gfxMeshUv = 0;
         MESH_PARSE_CHILDREN();
-        if (g_gfxMeshParameters->count12 && g_gfxMeshParameters->count0) {
-            g_gfxMeshCurrentId = Gfx_PrimitiveResourceOpNative((const GfxPrimitiveDescriptorView *)&g_gfxMeshPrimitive, 0);
-            if (g_gfxMeshCurrentId) {
-                Gfx_AppendResourceId((uint32_t **)&g_gfxMeshLists.opaque8[1], (int32_t *)&g_gfxMeshCounts.opaque8[1], g_gfxMeshCurrentId);
+        parameters = g_gfxMeshParameters;
+        if (parameters->count12 && parameters->count0) {
+            value = Gfx_PrimitiveResourceOpNative((const GfxPrimitiveDescriptorView *)&g_gfxMeshPrimitive, 0);
+            g_gfxMeshCurrentId = value;
+            if (value) {
+                Gfx_AppendResourceId((uint32_t **)&g_gfxMeshLists.opaque8[1], (int32_t *)&g_gfxMeshCounts.opaque8[1], value);
                 *g_gfxMeshObjectAppend = calloc(sizeof(GfxMeshObjectLink), 1);
-                MESH_COPY_NAME(*g_gfxMeshObjectAppend);
+                MESH_COPY_NAME(g_gfxMeshObjectAppend, GfxMeshObjectLink);
                 (*g_gfxMeshObjectAppend)->id = g_gfxMeshCurrentId;
-                (*g_gfxMeshObjectAppend)->basis[0] = g_gfxMeshBasis0;
-                (*g_gfxMeshObjectAppend)->basis[1] = g_gfxMeshBasis1;
-                (*g_gfxMeshObjectAppend)->basis[2] = g_gfxMeshBasis2;
-                (*g_gfxMeshObjectAppend)->basis[3] = g_gfxMeshBasis3;
-                (*g_gfxMeshObjectAppend)->basis[4] = g_gfxMeshBasis4;
-                (*g_gfxMeshObjectAppend)->basis[5] = g_gfxMeshBasis5;
-                (*g_gfxMeshObjectAppend)->basis[6] = g_gfxMeshBasis6;
-                (*g_gfxMeshObjectAppend)->basis[7] = g_gfxMeshBasis7;
-                (*g_gfxMeshObjectAppend)->basis[8] = g_gfxMeshBasis8;
+                MESH_PUBLISH_WORD((*g_gfxMeshObjectAppend)->basis[0], g_gfxMeshBasis0);
+                MESH_PUBLISH_WORD((*g_gfxMeshObjectAppend)->basis[1], g_gfxMeshBasis1);
+                MESH_PUBLISH_WORD((*g_gfxMeshObjectAppend)->basis[2], g_gfxMeshBasis2);
+                MESH_PUBLISH_WORD((*g_gfxMeshObjectAppend)->basis[3], g_gfxMeshBasis3);
+                MESH_PUBLISH_WORD((*g_gfxMeshObjectAppend)->basis[4], g_gfxMeshBasis4);
+                MESH_PUBLISH_WORD((*g_gfxMeshObjectAppend)->basis[5], g_gfxMeshBasis5);
+                MESH_PUBLISH_WORD((*g_gfxMeshObjectAppend)->basis[6], g_gfxMeshBasis6);
+                MESH_PUBLISH_WORD((*g_gfxMeshObjectAppend)->basis[7], g_gfxMeshBasis7);
+                MESH_PUBLISH_WORD((*g_gfxMeshObjectAppend)->basis[8], g_gfxMeshBasis8);
                 (*g_gfxMeshObjectAppend)->next = 0;
                 g_gfxMeshObjectAppend = &(*g_gfxMeshObjectAppend)->next;
             }
@@ -196,49 +229,152 @@ void __cdecl Gfx_MeshReadChunk(void)
         break;
     case 0x4110:
         g_gfxMeshParameters->count0 = Gfx_MeshReadU16();
-        for (g_gfxMeshIndex = 0; g_gfxMeshIndex < (int32_t)g_gfxMeshParameters->count0; ++g_gfxMeshIndex) {
-            ((uint32_t *)g_gfxMeshParameters->storage28)[g_gfxMeshIndex] = 0;
-            ((float *)g_gfxMeshParameters->storage4)[g_gfxMeshIndex * 3 + 0] = Gfx_MeshReadF32();
-            ((float *)g_gfxMeshParameters->storage4)[g_gfxMeshIndex * 3 + 1] = Gfx_MeshReadF32();
-            ((float *)g_gfxMeshParameters->storage4)[g_gfxMeshIndex * 3 + 2] = Gfx_MeshReadF32();
+        parameters = g_gfxMeshParameters;
+        g_gfxMeshIndex = 0;
+        if ((int32_t)parameters->count0 > 0) {
+            do {
+                parameters = g_gfxMeshParameters;
+                index = g_gfxMeshIndex;
+                ((volatile uint32_t *)parameters->storage28)[index] = 0;
+                for (coordinate = 0; coordinate < 3; ++coordinate) {
+                    float xyz = Gfx_MeshReadF32();
+                    parameters = g_gfxMeshParameters;
+                    index = g_gfxMeshIndex;
+                    ((volatile float *)parameters->storage4)[3u*index+coordinate] = xyz;
+                }
+                parameters = g_gfxMeshParameters;
+                ++g_gfxMeshIndex;
+                index = g_gfxMeshIndex;
+            } while ((int32_t)parameters->count0 > index);
         }
         g_gfxMeshFaceMaterial = 0;
         break;
     case 0x4120:
         g_gfxMeshParameters->count12 = Gfx_MeshReadU16();
-        for (g_gfxMeshIndex = 0; g_gfxMeshIndex < (int32_t)g_gfxMeshParameters->count12; ++g_gfxMeshIndex) {
-            face = (uint32_t *)g_gfxMeshParameters->storage16 + g_gfxMeshIndex * 4;
-            face[0] = 3;
-            for (j = 1; j <= 3; ++j) face[j] = Gfx_MeshReadU16();
-            g_gfxMeshFaceIndex = Gfx_MeshReadU16();
-            uv = (uint32_t *)g_gfxMeshParameters->storage20 + g_gfxMeshIndex * 6;
-            if (g_gfxMeshUv == 0) {
-                uv[0] = uv[1] = uv[3] = 0x3f7fffef;
-                uv[2] = uv[4] = uv[5] = 0;
-            } else {
-                for (j = 0; j < 3; ++j) {
-                    uv[j*2] = g_gfxMeshUv[face[j+1]*2];
-                    uv[j*2+1] = g_gfxMeshUv[face[j+1]*2+1];
+        parameters = g_gfxMeshParameters;
+        g_gfxMeshIndex = 0;
+        if ((int32_t)parameters->count12 > 0) {
+            do {
+                parameters = g_gfxMeshParameters;
+                index = g_gfxMeshIndex;
+                face = parameters->storage16;
+                face[4u*index] = 3;
+                for (coordinate = 1; coordinate <= 3; ++coordinate) {
+                    value = Gfx_MeshReadU16();
+                    face = g_gfxMeshParameters->storage16;
+                    index = g_gfxMeshIndex;
+                    face[4u*index+coordinate] = value;
                 }
-            }
+                value = Gfx_MeshReadU16();
+                parameters = g_gfxMeshParameters;
+                g_gfxMeshFaceIndex = value;
+                if (!g_gfxMeshUv) {
+                    uv = parameters->storage20;
+                    index = g_gfxMeshIndex;
+                    uv[6u*index] = 0x3f7fffef;
+                    for (coordinate = 1; coordinate < 6; ++coordinate) {
+                        parameters = g_gfxMeshParameters;
+                        index = g_gfxMeshIndex;
+                        uv = parameters->storage20;
+                        uv[6u*index+coordinate] = (coordinate == 1 || coordinate == 3) ? 0x3f7fffef : 0;
+                    }
+                } else {
+                    /* Each component observes its own face index and UV base.
+                     * The storages may alias, including the next component. */
+                    face = parameters->storage16;
+                    index = g_gfxMeshIndex;
+                    uv = parameters->storage20;
+                    output = g_gfxMeshIndex;
+                    coordinate = face[4u*index+1];
+                    source = g_gfxMeshUv;
+                    uv[6u*output] = source[2*coordinate];
+                    parameters = g_gfxMeshParameters;
+                    index = g_gfxMeshIndex;
+                    source = g_gfxMeshUv;
+                    face = parameters->storage16;
+                    coordinate = face[4u*index+1];
+                    destination = g_gfxMeshParameters;
+                    output = g_gfxMeshIndex;
+                    uv = destination->storage20;
+                    uv[6u*output+1] = source[2*coordinate+1];
+
+                    parameters = g_gfxMeshParameters;
+                    destination = g_gfxMeshParameters;
+                    index = g_gfxMeshIndex;
+                    face = parameters->storage16;
+                    output = g_gfxMeshIndex;
+                    uv = destination->storage20;
+                    coordinate = face[4u*index+2];
+                    source = g_gfxMeshUv;
+                    uv[6u*output+2] = source[2*coordinate];
+                    parameters = g_gfxMeshParameters;
+                    index = g_gfxMeshIndex;
+                    face = parameters->storage16;
+                    source = g_gfxMeshUv;
+                    coordinate = face[4u*index+2];
+                    destination = g_gfxMeshParameters;
+                    output = g_gfxMeshIndex;
+                    uv = destination->storage20;
+                    uv[6u*output+3] = source[2*coordinate+1];
+
+                    index = g_gfxMeshIndex;
+                    parameters = g_gfxMeshParameters;
+                    source = g_gfxMeshUv;
+                    face = parameters->storage16;
+                    coordinate = face[4u*index+3];
+                    uv = parameters->storage20;
+                    output = g_gfxMeshIndex;
+                    uv[6u*output+4] = source[2*coordinate];
+                    parameters = g_gfxMeshParameters;
+                    index = g_gfxMeshIndex;
+                    face = parameters->storage16;
+                    coordinate = face[4u*index+3];
+                    source = g_gfxMeshUv;
+                    destination = g_gfxMeshParameters;
+                    output = g_gfxMeshIndex;
+                    value = source[2*coordinate+1];
+                    uv = destination->storage20;
+                    uv[6u*output+5] = value;
+                }
+                parameters = g_gfxMeshParameters;
+                ++g_gfxMeshIndex;
+                index = g_gfxMeshIndex;
+            } while ((int32_t)parameters->count12 > index);
         }
         MESH_PARSE_CHILDREN();
         break;
     case 0x4130:
-        for (g_gfxMeshMaterialCurrent = g_gfxMeshMaterialHead; g_gfxMeshMaterialCurrent;
-             g_gfxMeshMaterialCurrent = g_gfxMeshMaterialCurrent->next) {
-            if (strcmp(g_gfxMeshMaterialCurrent->name, (const char *)g_gfxMeshReadCursor) == 0) {
-                g_gfxMeshFaceMaterial = g_gfxMeshMaterialCurrent->id;
-                g_gfxMeshMaterialAngle = g_gfxMeshMaterialCurrent->angle;
+        material = g_gfxMeshMaterialHead;
+        g_gfxMeshMaterialCurrent = (GfxMeshMaterialLink *)material;
+        while (material) {
+            material = g_gfxMeshMaterialCurrent;
+            path = g_gfxMeshReadCursor;
+            value = strcmp(material->name, (const char *)path);
+            material = g_gfxMeshMaterialCurrent;
+            if (!value) {
+                g_gfxMeshFaceMaterial = material->id;
+                g_gfxMeshMaterialAngle = material->angle;
                 break;
             }
+            material = material->next;
+            g_gfxMeshMaterialCurrent = (GfxMeshMaterialLink *)material;
         }
         while (*g_gfxMeshReadCursor) ++g_gfxMeshReadCursor;
         ++g_gfxMeshReadCursor;
-        g_gfxMeshValue = Gfx_MeshReadU16();
-        for (g_gfxMeshIndex = 0; g_gfxMeshIndex < g_gfxMeshValue; ++g_gfxMeshIndex) {
-            g_gfxMeshFaceIndex = Gfx_MeshReadU16();
-            ((int32_t *)g_gfxMeshParameters->storage28)[g_gfxMeshFaceIndex] = g_gfxMeshFaceMaterial;
+        limit = Gfx_MeshReadU16();
+        g_gfxMeshValue = limit;
+        g_gfxMeshIndex = 0;
+        if (limit > 0) {
+            do {
+                index = Gfx_MeshReadU16();
+                value = g_gfxMeshFaceMaterial;
+                parameters = g_gfxMeshParameters;
+                g_gfxMeshFaceIndex = index;
+                face = parameters->storage28;
+                face[g_gfxMeshFaceIndex] = value;
+                limit = g_gfxMeshValue;
+                ++g_gfxMeshIndex;
+            } while (g_gfxMeshIndex < limit);
         }
         break;
     case 0x4140:
@@ -263,13 +399,28 @@ void __cdecl Gfx_MeshReadChunk(void)
         g_gfxMeshIndex = Gfx_MeshReadU16();
         break;
     case 0xa300:
+        path = g_gfxMeshReadCursor;
         g_gfxMeshIndex = 0;
-        while (g_gfxMeshReadCursor[g_gfxMeshIndex]) ++g_gfxMeshIndex;
-        while (g_gfxMeshReadCursor[g_gfxMeshIndex] != '.' || g_gfxMeshIndex < 1) --g_gfxMeshIndex;
+        if (*path) {
+            do {
+                path = g_gfxMeshReadCursor;
+                ++g_gfxMeshIndex;
+            } while (path[g_gfxMeshIndex]);
+        }
+        /* The original walks backwards past malformed names without a dot. */
+        for (;;) {
+            index = g_gfxMeshIndex;
+            path = g_gfxMeshReadCursor;
+            if (path[index] == '.' && index > 0)
+                break;
+            --g_gfxMeshIndex;
+        }
         if (g_gfxMeshIndex) {
-            g_gfxMeshReadCursor[g_gfxMeshIndex + 1] = 'T';
-            g_gfxMeshReadCursor[g_gfxMeshIndex + 2] = 'G';
-            g_gfxMeshReadCursor[g_gfxMeshIndex + 3] = 'A';
+            index = g_gfxMeshIndex;
+            path = g_gfxMeshReadCursor;
+            path[index + 1] = 'T';
+            path[g_gfxMeshIndex + 2] = 'G';
+            path[g_gfxMeshIndex + 3] = 'A';
             g_gfxMeshCurrentId = Gfx_LoadTgaImageResource((const char *)g_gfxMeshReadCursor, g_gfxMeshPrefix,
                 (void *)&g_gfxMeshLists, (void *)&g_gfxMeshCounts);
         }
@@ -283,9 +434,9 @@ void __cdecl Gfx_MeshReadChunk(void)
         MESH_PARSE_CHILDREN();
         if (g_gfxMeshCurrentId) {
             *g_gfxMeshMaterialAppend = calloc(sizeof(GfxMeshMaterialLink), 1);
-            MESH_COPY_NAME(*g_gfxMeshMaterialAppend);
+            MESH_COPY_NAME(g_gfxMeshMaterialAppend, GfxMeshMaterialLink);
             (*g_gfxMeshMaterialAppend)->id = g_gfxMeshCurrentId;
-            (*g_gfxMeshMaterialAppend)->angle = g_gfxMeshMaterialAngle;
+            MESH_PUBLISH_WORD((*g_gfxMeshMaterialAppend)->angle, g_gfxMeshMaterialAngle);
             (*g_gfxMeshMaterialAppend)->next = 0;
             g_gfxMeshMaterialAppend = &(*g_gfxMeshMaterialAppend)->next;
         }
@@ -297,15 +448,24 @@ void __cdecl Gfx_MeshReadChunk(void)
     case 0xb010:
         g_gfxMeshIndex = 0;
         do {
-            g_gfxMeshValue = Gfx_MeshReadU8();
-            g_gfxMeshName[g_gfxMeshIndex++] = (char)g_gfxMeshValue;
-        } while (g_gfxMeshValue);
-        for (g_gfxMeshObjectCurrent = g_gfxMeshObjectHead; g_gfxMeshObjectCurrent;
-             g_gfxMeshObjectCurrent = g_gfxMeshObjectCurrent->next) {
-            if (!strcmp(g_gfxMeshObjectCurrent->name, (const char *)g_gfxMeshName)) {
-                g_gfxMeshCurrentId = g_gfxMeshObjectCurrent->id;
+            value = Gfx_MeshReadU8();
+            index = g_gfxMeshIndex;
+            ++g_gfxMeshIndex;
+            g_gfxMeshValue = value;
+            g_gfxMeshName[index] = (char)value;
+        } while (value);
+        object = g_gfxMeshObjectHead;
+        g_gfxMeshObjectCurrent = (GfxMeshObjectLink *)object;
+        while (object) {
+            object = g_gfxMeshObjectCurrent;
+            value = strcmp(object->name, (const char *)g_gfxMeshName);
+            object = g_gfxMeshObjectCurrent;
+            if (!value) {
+                g_gfxMeshCurrentId = object->id;
                 break;
             }
+            object = object->next;
+            g_gfxMeshObjectCurrent = (GfxMeshObjectLink *)object;
         }
         break;
     case 0xb013:
@@ -314,26 +474,44 @@ void __cdecl Gfx_MeshReadChunk(void)
             g_gfxMeshPivotY = Gfx_MeshReadF32();
             g_gfxMeshPivotZ = Gfx_MeshReadF32();
             Gfx_CopySecondaryResourceDescriptor((GfxSecondaryDescriptor *)&g_gfxMeshSecondary, 0);
-            g_gfxMeshSecondary.opaque36 = g_gfxMeshCurrentId;
+            value = g_gfxMeshCurrentId;
+            object = g_gfxMeshObjectCurrent;
+            g_gfxMeshSecondary.opaque36 = value;
             origin = (volatile double *)&g_gfxMeshSecondary.opaque_prefix;
-            row = g_gfxMeshObjectCurrent->basis;
-            origin[0] = (double)(int32_t)(__int64)-(row[2]*g_gfxMeshPivotZ + row[0]*g_gfxMeshPivotX + row[1]*g_gfxMeshPivotY);
-            for (j = 1; j < 3; j++) {
-                row = g_gfxMeshObjectCurrent->basis + j*3;
-                origin[j] = (double)(int32_t)(__int64)-(row[0]*g_gfxMeshPivotX + row[1]*g_gfxMeshPivotY + row[2]*g_gfxMeshPivotZ);
-            }
+            /* Only the first row accumulates Z, X, Y. Convert through the
+             * CRT's 64-bit truncation and keep the signed low word. */
+            row = object->basis;
+            dot = row[2]*g_gfxMeshPivotZ;
+            dot += row[0]*g_gfxMeshPivotX;
+            dot += row[1]*g_gfxMeshPivotY;
+            value = (int32_t)(__int64)-dot;
+            row = g_gfxMeshObjectCurrent->basis + 3;
+            origin[0] = (double)value;
+            dot = row[0]*g_gfxMeshPivotX;
+            dot += row[1]*g_gfxMeshPivotY;
+            dot += row[2]*g_gfxMeshPivotZ;
+            value = (int32_t)(__int64)-dot;
+            row = g_gfxMeshObjectCurrent->basis + 6;
+            origin[1] = (double)value;
+            dot = row[0]*g_gfxMeshPivotX;
+            dot += row[1]*g_gfxMeshPivotY;
+            dot += row[2]*g_gfxMeshPivotZ;
+            value = (int32_t)(__int64)-dot;
             g_gfxMeshSecondary.opaque24.words[0] = 0;
             g_gfxMeshSecondary.opaque24.words[1] = 0;
             g_gfxMeshSecondary.opaque24.words[2] = 0;
-            g_gfxMeshSecondaryId = Gfx_SecondaryResourceOpNative((const GfxSecondaryDescriptor *)&g_gfxMeshSecondary, 0);
-            if (g_gfxMeshSecondaryId)
-                Gfx_AppendResourceId((uint32_t **)&g_gfxMeshLists.opaque8[0], (int32_t *)&g_gfxMeshCounts.opaque8[0], g_gfxMeshSecondaryId);
+            origin[2] = (double)value;
+            value = Gfx_SecondaryResourceOpNative((const GfxSecondaryDescriptor *)&g_gfxMeshSecondary, 0);
+            g_gfxMeshSecondaryId = value;
+            if (value)
+                Gfx_AppendResourceId((uint32_t **)&g_gfxMeshLists.opaque8[0], (int32_t *)&g_gfxMeshCounts.opaque8[0], value);
         }
         break;
     }
     g_gfxMeshReadCursor = (uint8_t *)end;
 }
 
+#undef MESH_PUBLISH_WORD
 #undef MESH_COPY_NAME
 #undef MESH_READ_NAME
 #undef MESH_PARSE_CHILDREN

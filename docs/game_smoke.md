@@ -885,3 +885,22 @@ times differ under the telemetry-driven pilot. The two 22,050 Hz signed
 and 14,204, RMS 3,289.48 and 3,304.67. These are signal checks, not
 listening tests. This is single-player integration, not packet-path
 coverage, live multiplayer, identical gameplay, image or audio fidelity.
+
+### Texture pipeline qualification, tree `cf5fd6de8f0ec19b9ee07db3528b7b39c738a951`
+
+With the same v10 pilot and authorized disc, the
+[original](../build/race-drive-v10-records/c653e5307d4d416bab28474c0eb31659/inputs.json)
+and [qualified](../build/race-drive-v10-records/edb06b7835244b05bb5d0ed005116b40/inputs.json)
+runs reached menu/load/race/return at 620/8802/8977/272291 ms and
+629/8779/8999/261529 ms. Both exited 0. See `states.txt`,
+`driver-events.jsonl`, `finish-state.json`, `best-times-route.json`,
+`audio.json`, `race-audio.s16le` and the captures in each directory.
+The 17 inspected PNGs per executable showed the language and title,
+Championship and Coop selection, a narrow grid-transition aperture,
+a rendered race with HUD, finish (three laps), results, score, failed
+Championship prompt, Quit, main menu, Moosejaw Falls Best Times and
+return. PL1 was sixth in 4:00.97 and 3:48.81. Other places, timings
+and transition phases varied. Audio samples at 22,050 Hz stereo signed
+16-bit contained 17,199 and 16,758 frames, peak 15,077 and 14,447,
+RMS 3,241.93 and 3,378.34. This does not establish identical pixels,
+gameplay, perceptual audio fidelity or use of every texture routine.

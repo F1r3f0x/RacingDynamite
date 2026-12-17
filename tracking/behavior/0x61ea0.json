@@ -1,0 +1,50 @@
+{
+  "rva": 401056,
+  "symbol": "Gfx_TextMeshLoad",
+  "owner": "decomp/src/graphics_text_mesh.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "text-mesh-load-v1",
+  "scope": "Check header skipping, signed template cutoffs, partial conversions, scaling, fixed triangle arity, the extra published face, cleanup, ordered reads/writes, guard faults and hidden result ABI. Native format dispatcher through real sscanf. Publish face+2 instead of face+1.",
+  "assumptions": [
+    "VC4.2 /TC Win32 cdecl, x86 unsigned wrap, unaligned word access, clear DF and selected masked x87 settings. Ordered emulation includes image data, modeled inputs, output and heap, and service boundaries.",
+    "Original list reset and line scanner. Controlled sscanf outcomes, descriptor, registration, append and free. Private frame addresses are normalized; explicit arguments and the hidden result remain observable. Native samples have initialized leading numeric fields."
+  ],
+  "exclusions": [
+    "No exhaustive malformed, unbounded or cyclic input, native invalid-memory or heap corruption test, concurrent mutation, arbitrary private-frame aliasing, unmasked exceptions, full renderer, interactive game or portability conclusion.",
+    "No claim about indeterminate stack residue when the very first conversion fails, all locales, all sscanf behaviors, or safely handling a missing newline."
+  ],
+  "fixtures": {
+    "tests/mesh_inputs/run_text.py": "7fd5a064feeefbcd79542451b436c4928fbc48014459f35505ba3ca87d4452e9",
+    "tests/mesh_inputs/run_common.py": "ed9d55a5f985d92f5c2da1b1211142f227e1dc95d6afdb2f859ac0982a5846d8",
+    "tests/mesh_inputs/reader.c": "aaa9ac7ff77a6a913a504a33d41adfc66aaad795397557f6521db161fdee5721",
+    "tests/mesh_inputs/text.c": "3663f44e8f6d125c5da6e37f2cbe6d9601b7bedf7e590ba4b2e0db54ba41c88e",
+    "tests/mesh_inputs/parser3ds.py": "17c9f52f6b086b94eca5ce9562d6384de42cdf95add2f115cd35cd7c35ba10c6",
+    "tests/mesh_inputs/text_oracle.py": "d43b334851ea75b001e5733d4807f21964213b58b18084f71558644c89106635",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tests/font_scan/contract.py": "cbf095437b152f8ff33f0a735545b43c35afc7266c56aa34692858ef423128f4",
+    "tests/memory_digest.py": "158eca48eb8feaa4dbb1d05f56eccdcce3d25e61347682f4d997a22282f9a2b2",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82",
+    "tools/matching_core.py": "56bd7503aa01043143cef4193d8fdb48a2b4a35598776716fec28171c6c1d42c",
+    "tools/vendor_runtime.py": "746ce6e23d58a049150d14a811f75c2ea5fd51916817ee276c593271e7aca17b",
+    "tools/windows_tracking.py": "9c9c4fcf86246173048f5aab5f50ab1eba1218f6567c207fe91b8a574a701a38",
+    "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
+  },
+  "review": {
+    "commit": "196c38634586ada63b01bd9037ff9e55cde46ce3",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/mesh-inputs/196c38634586ada63b01bd9037ff9e55cde46ce3",
+    "result": "build/text-mesh-load/a45c306aa8414f2ebe434c4bb2a2ea4b/result.json",
+    "result_sha256": "06fe32408db44ed3810e12aa105ae0f33553e7cb8332882db03c21d189dc6639",
+    "owner_sha256": "4828d9d40a23f589aeaec631c92d0800b23d17aa423c16608218d86f6ffc9502",
+    "link_report_sha256": "9502de94ae1ef32f3a713269bb20edbbfaaa3ea384ebeebbef3359991930b281",
+    "cases_sha256": "af7272326f0df5c463326cd212b111d2e3e39ff2b017b27000cf9efce3e4b3d3",
+    "cases": 111,
+    "mutation_detections": 51,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 181
+    }
+  }
+}
