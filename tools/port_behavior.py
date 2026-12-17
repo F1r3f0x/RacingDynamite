@@ -31,6 +31,20 @@ class Contract:
 
 # A review selects a known contract. Only the registry supplies executable paths.
 CONTRACTS = {
+    'menu-load-ready-v1': Contract(
+        0xd3d0, '_Menu_WaitForLoadReady', 'tests/menu_ready/run_load.py',
+        ('tests/menu_ready/run_common.py', 'tests/menu_ready/oracle.py', 'tests/menu_ready/native.py',
+         'tests/menu_ready/caller.c', 'tests/table_init/contract.py', 'tests/memory_digest.py',
+         'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py', 'tools/matching_core.py',
+         'tools/vendor_runtime.py', 'tools/windows_tracking.py'),
+        Path('build/menu-load-ready'), 181),
+    'menu-start-ready-v1': Contract(
+        0xd5c0, '_Menu_WaitForStartReady', 'tests/menu_ready/run_start.py',
+        ('tests/menu_ready/run_common.py', 'tests/menu_ready/oracle.py', 'tests/menu_ready/native.py',
+         'tests/menu_ready/caller.c', 'tests/table_init/contract.py', 'tests/memory_digest.py',
+         'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py', 'tools/matching_core.py',
+         'tools/vendor_runtime.py', 'tools/windows_tracking.py'),
+        Path('build/menu-start-ready'), 181),
     'network-setup-v1': Contract(
         0x59d40, '_sub_00459D40', 'tests/network_setup/run.py',
         ('tests/memory_digest.py', 'tests/network_setup/oracle.py', 'tests/network_setup/original_controls.py', 'tests/network_setup/native_reference.py', 'tests/network_setup/native_controls.py', 'tests/network_setup/caller.c', 'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py', 'tools/matching_core.py', 'tools/vendor_runtime.py', 'tools/windows_tracking.py'),

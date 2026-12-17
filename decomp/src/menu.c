@@ -15789,336 +15789,118 @@ void Menu_SendRaceState(int32_t *mode_state,
 extern volatile uint32_t g_menuLoadReadyPacket[256];
 extern volatile uint32_t g_menuStartReadyPacket[256];
 
-/*
- * @original Menu_WaitForLoadReady (IGN_WIN.EXE @ 0x0040D3D0, source unknown)
- * @fidelity EXACT
+/* Both host barriers drain each active peer, but count *all* player slots.
+ * Return the count used in the final comparison, or -1 if still waiting. */
+static __inline int32_t Menu_CollectReadyPeers(volatile uint32_t *packet, uint32_t request)
+{
+    /* Pin the count read before the packet clear, even on the zero path. */
+    volatile int32_t initial_count = g_networkPlayerCount;
+    int32_t count, peer, sender, ready = 0;
+    uint32_t size;
+
+    packet[0] = 0;
+    count = initial_count;
+    for (peer = 0; peer < count; ++peer) {
+        if (g_networkPlayerActive[peer] != 0) {
+            for (;;) {
+                sender = peer;
+                size = 1024;
+                if (Network_Receive(&sender, (void *)packet, &size, 0) != 1)
+                    break;
+                /* Credit the returned slot, not necessarily the one polled. */
+                if (packet[0] == request) {
+                    uintptr_t slot = (uintptr_t)g_menuCarModelActiveSlots +
+                        (uint32_t)sender * sizeof(uint32_t);
+                    *(volatile uint32_t *)slot = 1;
+                }
+                packet[0] = 0;
+            }
+        }
+        count = g_networkPlayerCount;
+    }
+
+    count = g_networkPlayerCount;
+    if (count > 0) {
+        for (peer = 0; peer < count; ++peer) {
+            if (g_menuCarModelActiveSlots[peer] == 1)
+                ++ready;
+        }
+        count = g_networkPlayerCount;
+    }
+    return ready == count ? count : -1;
+}
+
+/* The two client phases share a wrapping retry counter and the current host
+ * slot. A send can change the slot; a receive can change it again. */
+static __inline int Menu_CheckReadyReply(volatile uint32_t *packet, int32_t threshold,
+    uint32_t request, uint32_t reply)
+{
+    int32_t sender, ticks = (int32_t)((uint32_t)g_menuUnknown63a464 + 1u);
+    uint32_t size;
+
+    g_menuUnknown63a464 = ticks;
+    if (ticks > threshold) {
+        sender = g_menuUnknown63a3dc;
+        g_menuUnknown63a464 = 0;
+        packet[0] = request;
+        (void)Network_Send(sender, (void *)packet, sizeof(packet[0]));
+    }
+    sender = g_menuUnknown63a3dc;
+    size = 1024;
+    return Network_Receive(&sender, (void *)packet, &size, 0) == 1 &&
+        packet[0] == reply && g_menuUnknown63a3dc == sender;
+}
+
+/* @original Menu_WaitForLoadReady (IGN_WIN.EXE @ 0x0040D3D0)
+ * Behavioral review: tracking/behavior/0xd3d0.json
  */
-/* Preserve the host and client receive loops and load-ready slot writes. */
-__declspec(naked)
 void Menu_WaitForLoadReady(int32_t *mode_state)
 {
-    __asm {
-        mov eax, dword ptr [esp + 4]
-        sub esp, 8
-        push ebx
-        mov eax, dword ptr [eax]
-        push esi
-        cmp eax, 3
-        push edi
-        push ebp
-        jne check_client
-        xor esi, esi
-        mov eax, dword ptr [g_networkPlayerCount]
-        mov dword ptr [g_menuLoadReadyPacket], esi
-        cmp eax, esi
-        jle count_ready
-        xor edi, edi
-        mov ebx, 0x400
-    receive_from_peer:
-        mov eax, dword ptr [g_networkLocalState + 0x68 + esi*4]
-        test eax, eax
-        je short next_receiver
-        lea eax, [esp + 0x10]
-        push edi
-        lea ecx, [esp + 0x18]
-        push eax
-        mov dword ptr [esp + 0x1c], esi
-        push offset g_menuLoadReadyPacket
-        mov dword ptr [esp + 0x1c], ebx
-        push ecx
-        call Network_Receive
-        add esp, 0x10
-        cmp eax, 1
-        jne short next_receiver
-        mov ebp, 9
-    check_incoming:
-        mov eax, dword ptr [g_menuLoadReadyPacket]
-        cmp eax, ebp
-        jne short receive_next
-        mov eax, dword ptr [esp + 0x14]
-        mov dword ptr [g_menuCarModelActiveSlots + eax*4], 1
-    receive_next:
-        lea eax, [esp + 0x10]
-        push edi
-        lea ecx, [esp + 0x18]
-        push eax
-        push offset g_menuLoadReadyPacket
-        mov dword ptr [g_menuLoadReadyPacket], edi
-        mov dword ptr [esp + 0x20], esi
-        push ecx
-        mov dword ptr [esp + 0x20], ebx
-        call Network_Receive
-        add esp, 0x10
-        cmp eax, 1
-        je short check_incoming
-    next_receiver:
-        inc esi
-        mov eax, dword ptr [g_networkPlayerCount]
-        cmp eax, esi
-        jg receive_from_peer
-    count_ready:
-        xor edx, edx
-        xor esi, esi
-        mov eax, dword ptr [g_networkPlayerCount]
-        cmp eax, edx
-        jle short check_all_ready
-        mov ecx, offset g_menuCarModelActiveSlots
-        mov esi, eax
-    check_ready:
-        mov ebx, dword ptr [ecx]
-        cmp ebx, 1
-        jne short next_ready
-        inc edx
-    next_ready:
-        add ecx, 4
-        dec eax
-        jne short check_ready
-        mov eax, dword ptr [g_networkPlayerCount]
-        cmp eax, edx
-    check_all_ready:
-        jne finished
-        mov dword ptr [g_menuLoadReadyPacket], 0xa
-        mov dword ptr [esp + 0x10], 4
-        mov dword ptr [esp + 0x14], esi
-        xor esi, esi
-        test eax, eax
-        jle short publish_loaded
-    send_ready:
-        mov eax, dword ptr [esp + 0x10]
-        push eax
-        push offset g_menuLoadReadyPacket
-        push esi
-        call Network_Send
-        add esp, 0xc
-        inc esi
-        cmp dword ptr [g_networkPlayerCount], esi
-        jg short send_ready
-    publish_loaded:
-        mov eax, dword ptr [esp + 0x1c]
-        mov dword ptr [eax + 8], 3
-        mov ecx, dword ptr [g_networkPlayerCount]
-        test ecx, ecx
-        jle finished
-        mov edi, offset g_menuCarModelActiveSlots
-        xor eax, eax
-        rep stosd
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, 8
-        ret
-    check_client:
-        cmp eax, 4
-        jne finished
-        mov eax, dword ptr [g_menuUnknown63a464]
-        inc eax
-        mov dword ptr [g_menuUnknown63a464], eax
-        cmp eax, 5
-        jle short receive_client_next
-        push 4
-        mov eax, dword ptr [g_menuUnknown63a3dc]
-        mov dword ptr [g_menuUnknown63a464], 0
-        mov dword ptr [esp + 0x14], 4
-        mov dword ptr [g_menuLoadReadyPacket], 9
-        push offset g_menuLoadReadyPacket
-        push eax
-        call Network_Send
-        add esp, 0xc
-    receive_client_next:
-        mov eax, dword ptr [g_menuUnknown63a3dc]
-        push 0
-        lea ecx, [esp + 0x14]
-        mov dword ptr [esp + 0x18], eax
-        lea eax, [esp + 0x18]
-        push ecx
-        mov dword ptr [esp + 0x18], 0x400
-        push offset g_menuLoadReadyPacket
-        push eax
-        call Network_Receive
-        add esp, 0x10
-        cmp eax, 1
-        jne short finished
-        mov eax, dword ptr [g_menuLoadReadyPacket]
-        cmp eax, 0xa
-        jne short finished
-        mov eax, dword ptr [g_menuUnknown63a3dc]
-        mov ecx, dword ptr [esp + 0x14]
-        cmp ecx, eax
-        jne short finished
-        mov eax, dword ptr [esp + 0x1c]
-        mov dword ptr [eax + 8], 3
-    finished:
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, 8
-        ret
+    volatile int32_t *state = mode_state;
+    int32_t mode = state[0], count, peer;
+
+    if (mode == 3) {
+        count = Menu_CollectReadyPeers(g_menuLoadReadyPacket, 9);
+        if (count < 0)
+            return;
+        g_menuLoadReadyPacket[0] = 10;
+        for (peer = 0; peer < count; ++peer) {
+            (void)Network_Send(peer, (void *)g_menuLoadReadyPacket, 4);
+            count = g_networkPlayerCount;
+        }
+        state[2] = 3;
+        /* Only load clears the ready slots, after publishing the phase. */
+        count = g_networkPlayerCount;
+        if (count > 0)
+            memset((void *)g_menuCarModelActiveSlots, 0, count * sizeof(uint32_t));
+    } else if (mode == 4 && Menu_CheckReadyReply(g_menuLoadReadyPacket, 5, 9, 10)) {
+        state[2] = 3;
     }
 }
 
-/*
- * @original Menu_WaitForStartReady (IGN_WIN.EXE @ 0x0040D5C0, source unknown)
- * @fidelity EXACT
+/* @original Menu_WaitForStartReady (IGN_WIN.EXE @ 0x0040D5C0)
+ * Behavioral review: tracking/behavior/0xd5c0.json
  */
-/* Preserve the distinct start-ready packet and early state publication. */
-__declspec(naked)
 void Menu_WaitForStartReady(int32_t *mode_state)
 {
-    __asm {
-        mov eax, dword ptr [esp + 4]
-        sub esp, 8
-        push ebx
-        mov eax, dword ptr [eax]
-        push esi
-        cmp eax, 3
-        push edi
-        push ebp
-        jne check_client
-        xor esi, esi
-        mov eax, dword ptr [g_networkPlayerCount]
-        mov dword ptr [g_menuStartReadyPacket], esi
-        cmp eax, esi
-        jle count_ready
-        xor edi, edi
-        mov ebx, 0x400
-    receive_from_peer:
-        mov eax, dword ptr [g_networkLocalState + 0x68 + esi*4]
-        test eax, eax
-        je short next_receiver
-        lea eax, [esp + 0x10]
-        push edi
-        lea ecx, [esp + 0x18]
-        push eax
-        mov dword ptr [esp + 0x1c], esi
-        push offset g_menuStartReadyPacket
-        mov dword ptr [esp + 0x1c], ebx
-        push ecx
-        call Network_Receive
-        add esp, 0x10
-        cmp eax, 1
-        jne short next_receiver
-        mov ebp, 3
-    check_incoming:
-        mov eax, dword ptr [g_menuStartReadyPacket]
-        cmp eax, ebp
-        jne short receive_next
-        mov eax, dword ptr [esp + 0x14]
-        mov dword ptr [g_menuCarModelActiveSlots + eax*4], 1
-    receive_next:
-        lea eax, [esp + 0x10]
-        push edi
-        lea ecx, [esp + 0x18]
-        push eax
-        push offset g_menuStartReadyPacket
-        mov dword ptr [g_menuStartReadyPacket], edi
-        mov dword ptr [esp + 0x20], esi
-        push ecx
-        mov dword ptr [esp + 0x20], ebx
-        call Network_Receive
-        add esp, 0x10
-        cmp eax, 1
-        je short check_incoming
-    next_receiver:
-        inc esi
-        mov eax, dword ptr [g_networkPlayerCount]
-        cmp eax, esi
-        jg receive_from_peer
-    count_ready:
-        xor edx, edx
-        xor esi, esi
-        mov eax, dword ptr [g_networkPlayerCount]
-        cmp eax, edx
-        jle short check_all_ready
-        mov ecx, offset g_menuCarModelActiveSlots
-        mov esi, eax
-    check_ready:
-        mov ebx, dword ptr [ecx]
-        cmp ebx, 1
-        jne short next_ready
-        inc edx
-    next_ready:
-        add ecx, 4
-        dec eax
-        jne short check_ready
-        cmp dword ptr [g_networkPlayerCount], edx
-    check_all_ready:
-        jne finished
-        mov eax, 4
-        mov ecx, dword ptr [g_networkPlayerCount]
-        mov dword ptr [g_menuStartReadyPacket], eax
-        mov dword ptr [esp + 0x14], esi
-        xor esi, esi
-        mov dword ptr [esp + 0x10], eax
-        cmp ecx, esi
-        jle short publish_started
-    send_ready:
-        mov eax, dword ptr [esp + 0x10]
-        push eax
-        push offset g_menuStartReadyPacket
-        push esi
-        call Network_Send
-        add esp, 0xc
-        inc esi
-        cmp dword ptr [g_networkPlayerCount], esi
-        jg short send_ready
-    publish_started:
-        mov eax, dword ptr [esp + 0x1c]
-        pop ebp
-        pop edi
-        pop esi
-        mov dword ptr [eax + 8], 4
-        pop ebx
-        add esp, 8
-        ret
-    check_client:
-        cmp eax, 4
-        jne finished
-        mov eax, dword ptr [g_menuUnknown63a464]
-        inc eax
-        mov dword ptr [g_menuUnknown63a464], eax
-        cmp eax, 0xa
-        jle short receive_client_next
-        push 4
-        mov eax, dword ptr [g_menuUnknown63a3dc]
-        mov dword ptr [g_menuUnknown63a464], 0
-        mov dword ptr [esp + 0x14], 4
-        mov dword ptr [g_menuStartReadyPacket], 3
-        push offset g_menuStartReadyPacket
-        push eax
-        call Network_Send
-        add esp, 0xc
-    receive_client_next:
-        mov eax, dword ptr [g_menuUnknown63a3dc]
-        push 0
-        lea ecx, [esp + 0x14]
-        mov dword ptr [esp + 0x18], eax
-        lea eax, [esp + 0x18]
-        push ecx
-        mov dword ptr [esp + 0x18], 0x400
-        push offset g_menuStartReadyPacket
-        push eax
-        call Network_Receive
-        add esp, 0x10
-        cmp eax, 1
-        jne short finished
-        mov eax, dword ptr [g_menuStartReadyPacket]
-        cmp eax, 4
-        jne short finished
-        mov eax, dword ptr [g_menuUnknown63a3dc]
-        mov ecx, dword ptr [esp + 0x14]
-        cmp ecx, eax
-        jne short finished
-        mov eax, dword ptr [esp + 0x1c]
-        mov dword ptr [eax + 8], 4
-    finished:
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, 8
-        ret
+    volatile int32_t *state = mode_state;
+    volatile int32_t send_limit;
+    int32_t mode = state[0], count, peer;
+
+    if (mode == 3) {
+        if (Menu_CollectReadyPeers(g_menuStartReadyPacket, 3) < 0)
+            return;
+        /* Unlike load, re-read the count before publishing the reply. */
+        send_limit = g_networkPlayerCount;
+        g_menuStartReadyPacket[0] = 4;
+        count = send_limit;
+        for (peer = 0; peer < count; ++peer) {
+            (void)Network_Send(peer, (void *)g_menuStartReadyPacket, 4);
+            count = g_networkPlayerCount;
+        }
+        state[2] = 4;
+    } else if (mode == 4 && Menu_CheckReadyReply(g_menuStartReadyPacket, 10, 3, 4)) {
+        state[2] = 4;
     }
 }
 

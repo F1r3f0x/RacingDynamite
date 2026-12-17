@@ -3,7 +3,11 @@
 Target is standard IGN_WIN.EXE, SHA256
 7665e4e736bfd6c90790cedbb27e2de7e98a167374eb77933533c54ef0dc8782,
 image base VA00400000. Addresses below are RVAs unless prefixed VA.
-Full completion gates and native/game acceptance remain pending.
+
+The [load and start barriers](../ports/menu-ready.md) now have separate
+behavioral C reviews, including native dispatcher calls with a controlled
+session. The matching schedules, original layout and earlier diagnostic
+commands below are historical. Live multiplayer remains open.
 
 ## Recovered routines and shared ownership
 

@@ -1,0 +1,54 @@
+{
+  "rva": 54224,
+  "symbol": "Menu_WaitForLoadReady",
+  "owner": "decomp/src/menu.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "menu-load-ready-v1",
+  "scope": "Complete load barrier: host drain and returned-slot credit, request 9 / reply 10, live counts, phase 3 before the flag clear, and client retry above 5. 170 repeated-original/C comparisons, 19 fault cases, 80 mutation detections and 52 native dispatcher scenarios.",
+  "assumptions": [
+    "Authenticated IGN_WIN.EXE SHA-256 7665e4e736bfd6c90790cedbb27e2de7e98a167374eb77933533c54ef0dc8782. The 492 bytes at 40d3d0 hash to f228938d3cf8051ed6a32e0044165a98b29f92ff91ab05214b56ca27fd035916. The native reference verifies all 27 HIGHLOW operands, five calls and internal branch destinations.",
+    "The existing cdecl void entry receives the mode address. The dispatcher at 4172b0 (2664 bytes, SHA-256 cede02b6a866b89a80c5459fdda69148eaa8ee5a1fcfc73e5493cd5a614987f2) calls at 417b77 and observes phase at +8. Its mode, opaque middle word and phase use the original contiguous backing. The two private helpers inline into this target in both complete pinned VC4.2 /TC builds. Only the two barrier definitions changed among previously tracked functions.",
+    "The first VC4.2 trial cleared 4c1b50 before reading 50f7a8. The retained build/menu-ready-review/0xd3d0-trial-v1.json (SHA-256 f3048311bb224840dd6134927e85e01b5c79aab3578b609d78e4ee1542c017f7) shows the wrong zero on a protected count. The explicit capture now preserves 0x77777777. The first send uses the comparison count. The fill after phase publication uses a fresh positive player count and inherits DF.",
+    "The model repeats the original from identical state, then runs the complete candidate and mutation. Compare mapped image, ordered public reads/writes, scripted transport arguments and effects, cdecl stack, nonvolatile registers, DF and masked x87 state. Includes zero/negative and 23-player counts, changed counts and host slots, inactive peers, duplicate/unknown messages, signed retry wrap, selected aliases, unchecked returned slots and both directions. Eight clear faults cover prefixes of 0, 1, 5 and 22 stores for each DF.",
+    "Native tests use two seeds across 26 scenarios. The linked dispatcher executes from argument push to phase comparison, with original or candidate load barrier, real Network_Send, Network_Receive and sender resolution, and controlled session callbacks. Compare both packet buffers, flags, modes, phase reads, counters and ordered callbacks after an original/original pass. Changing just host reply 10 to 9 produces native mismatch 1 0 (exit 181); the candidate exits 0."
+  ],
+  "exclusions": [
+    "Only Menu_WaitForLoadReady is accepted here. The rest of the dispatcher, audio, the start barrier, live DirectPlay, other machines and whole-game startup or gameplay are separate.",
+    "Ordinary transport supplies bounded player storage and does not retain private slot/length pointers after return. Synthetic edge cases do not establish arbitrary corrupt counts, aliases, asynchronous interference, nonterminating queues or physical memory layout beyond the reviewed ranges.",
+    "Faults and backward clears are modeled, not native exception recovery. Native controls use normal forward direction. No claim about incidental void EAX, private frames, exception PCs, unmasked FP traps, instruction identity or timing."
+  ],
+  "fixtures": {
+    "tests/menu_ready/run_load.py": "822a24a51d1e6aec4bc29b44531d2689ea564c4ef6da1b42a00f91ef8f6180ed",
+    "tests/menu_ready/run_common.py": "5923a0c027281b5a2b0e00c483f9a89e6080d2b6f1afec8b57ed946c6a9bb417",
+    "tests/menu_ready/oracle.py": "18e2c67f71357b2b4cff94e37a6cabc3c670c3fd3097456f7b375cf68253ee82",
+    "tests/menu_ready/native.py": "ac275ebb30a10e4dd16ad784c2ae05d67f3cf7aa0eb49940a62d33e679bf5d6f",
+    "tests/menu_ready/caller.c": "69a8a7a7cf0e40536b538e12ece0fd7c5998cdc7754ce14b4f40db32bf33e868",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tests/memory_digest.py": "158eca48eb8feaa4dbb1d05f56eccdcce3d25e61347682f4d997a22282f9a2b2",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82",
+    "tools/matching_core.py": "56bd7503aa01043143cef4193d8fdb48a2b4a35598776716fec28171c6c1d42c",
+    "tools/vendor_runtime.py": "746ce6e23d58a049150d14a811f75c2ea5fd51916817ee276c593271e7aca17b",
+    "tools/windows_tracking.py": "9c9c4fcf86246173048f5aab5f50ab1eba1218f6567c207fe91b8a574a701a38"
+  },
+  "review": {
+    "commit": "4e83b642747bdd9a7c95fe39ad9b3039e3ba5028",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/menu-ready/0xd3d0-formal-v1",
+    "mutation_ref": "refs/candidates/menu-ready/0xd3d0-formal-v1-negative",
+    "mutation_tree": "63e6f31814820a714c77acfab48d0c39f11f3e03",
+    "mutation_sha256": "c113161e5f5d1722caefe135084b54edfdef02e3f439af7c3b774f26ed0bbbe0",
+    "result": "build/menu-load-ready/84941e4d3fdd4c769dd7c9cfd9c78b71/result.json",
+    "result_sha256": "3a34d33662791ef26dfd16860c2f2bcf87ca0f90a4b25d39764d7230fe724bca",
+    "owner_sha256": "1f5f1aad3861e2aecfdc7e56e7b4c8a96c6d2556fe7c79004615d6d78eb2ad8e",
+    "link_report_sha256": "c74dfc45f9f332af491e2576ef70dddb7f713cf85f2bfda5286a72c32f7aaa7c",
+    "cases_sha256": "986156528ebf2a596e0abc64ff685af69bb939b7a7805930ddc1806925e22af0",
+    "cases": 170,
+    "mutation_detections": 80,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 181
+    }
+  }
+}

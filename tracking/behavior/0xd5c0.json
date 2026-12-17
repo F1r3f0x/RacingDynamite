@@ -1,0 +1,54 @@
+{
+  "rva": 54720,
+  "symbol": "Menu_WaitForStartReady",
+  "owner": "decomp/src/menu.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "menu-start-ready-v1",
+  "scope": "Complete start barrier: host drain and returned-slot credit, request 3 / reply 4, fresh send limit, phase 4 without flag cleanup, and client retry above 10. 162 repeated-original/C comparisons, 11 fault cases, 72 mutation detections and 52 native dispatcher scenarios.",
+  "assumptions": [
+    "Authenticated IGN_WIN.EXE SHA-256 7665e4e736bfd6c90790cedbb27e2de7e98a167374eb77933533c54ef0dc8782. The 470 bytes at 40d5c0 hash to cf3fca2be20ceb13c6bac5a6e67f846bf79b3a985fb7e32634f80cb565efb259. The private reference verifies 26 HIGHLOW operands, five direct calls and internal branch targets.",
+    "The original dispatcher at 4172b0 (2664 bytes, SHA-256 cede02b6a866b89a80c5459fdda69148eaa8ee5a1fcfc73e5493cd5a614987f2) passes 552f10 to the cdecl void entry at call 417bba, then reads the phase at +8. Existing declarations and backing cover all three words. The only other tracked definition changed is load readiness, reviewed separately. Both complete pinned VC4.2 /TC builds inline the shared helpers.",
+    "The first C trial cleared 4c2b50 before reading 50f7a8 and published reply 4 before fetching the initial send bound. See build/menu-ready-review/0xd5c0-trial-v1.json (SHA-256 ca2484b844fef90ea77ca20e27471de38873455d1cbe1bd2fe4eabe49801f872). Explicit captures fix both. A protected count leaves the seeded marker untouched. Changing the third count read from zero to one in count-at-reply produces one send; the load function instead reaches that read after phase publication.",
+    "Each model case repeats the original before C and the scoped mutation. Compare mapped image digest, ordered public accesses, scripted send/receive arguments and side effects, selected fault addresses, widths and state prefixes. Check cdecl stack, preserved registers, both DF values and masked x87 profiles. Inputs include empty, negative and 23-player counts, inactive slots, duplicate and invalid markers, live count/host changes, selected aliases, unchecked sender offsets, wraparound and failed sends.",
+    "The native fixture runs 26 scenarios with two seeds via the linked dispatcher push, call, cleanup, phase read and comparison. It uses the verified transport bodies with a scripted session vtable and compares original/original then original/C, including repeated silent client ticks, remapping, packet buffers, ready words, counters and ordered callbacks. Mutating only the start host reply from 4 to 3 exits 181 at mismatch 1 0; candidate exit is 0."
+  ],
+  "exclusions": [
+    "Only Menu_WaitForStartReady is accepted here. The load barrier has a separate verdict. Other dispatcher paths, subsequent timer work, live DirectPlay traffic, real multiplayer, startup and gameplay are outside this review.",
+    "The transport contract assumes bounded player storage, no escaped private slot or size pointers, and eventual queue exhaustion. The selected unusual inputs do not prove arbitrary aliases, corrupt counts, asynchronous mutation or unbounded execution.",
+    "Protected access and direction cases are modeled; native comparisons use normal forward direction. No claim about native exception handling, private frames, incidental void EAX, unmasked FP traps, machine-code identity or timing."
+  ],
+  "fixtures": {
+    "tests/menu_ready/run_start.py": "b09d0bca7d6e9a7b83883ff879ac67438719de659dea7e6287ee54c0a530c411",
+    "tests/menu_ready/run_common.py": "5923a0c027281b5a2b0e00c483f9a89e6080d2b6f1afec8b57ed946c6a9bb417",
+    "tests/menu_ready/oracle.py": "18e2c67f71357b2b4cff94e37a6cabc3c670c3fd3097456f7b375cf68253ee82",
+    "tests/menu_ready/native.py": "ac275ebb30a10e4dd16ad784c2ae05d67f3cf7aa0eb49940a62d33e679bf5d6f",
+    "tests/menu_ready/caller.c": "69a8a7a7cf0e40536b538e12ece0fd7c5998cdc7754ce14b4f40db32bf33e868",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tests/memory_digest.py": "158eca48eb8feaa4dbb1d05f56eccdcce3d25e61347682f4d997a22282f9a2b2",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82",
+    "tools/matching_core.py": "56bd7503aa01043143cef4193d8fdb48a2b4a35598776716fec28171c6c1d42c",
+    "tools/vendor_runtime.py": "746ce6e23d58a049150d14a811f75c2ea5fd51916817ee276c593271e7aca17b",
+    "tools/windows_tracking.py": "9c9c4fcf86246173048f5aab5f50ab1eba1218f6567c207fe91b8a574a701a38"
+  },
+  "review": {
+    "commit": "4e83b642747bdd9a7c95fe39ad9b3039e3ba5028",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/menu-ready/0xd5c0-formal-v1",
+    "mutation_ref": "refs/candidates/menu-ready/0xd5c0-formal-v1-negative",
+    "mutation_tree": "3cc95fdce02dc566b5a11714d701048e903e1522",
+    "mutation_sha256": "091e1d941380630e7b58056dab8650930d51e1031a366fd1cc501b0c91d03595",
+    "result": "build/menu-start-ready/8a3802e1b4e34104b5857cb3dadeeaac/result.json",
+    "result_sha256": "90ccc6152a44929af3a3e8c1155d4f726ad9c3fa23dfb665ef884750288f16b6",
+    "owner_sha256": "1f5f1aad3861e2aecfdc7e56e7b4c8a96c6d2556fe7c79004615d6d78eb2ad8e",
+    "link_report_sha256": "c74dfc45f9f332af491e2576ef70dddb7f713cf85f2bfda5286a72c32f7aaa7c",
+    "cases_sha256": "37f3ad0191d8070d671f7bf46953e539b9c1d67e56c042f23d31d62d40e10b10",
+    "cases": 162,
+    "mutation_detections": 72,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 181
+    }
+  }
+}
