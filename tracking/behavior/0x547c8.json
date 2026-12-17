@@ -1,0 +1,59 @@
+{
+  "rva": 346056,
+  "symbol": "Lisa_DrawLookupTriangleRows",
+  "owner": "decomp/src/lisa3d.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "lisa-lookup-rows-v1",
+  "scope": "Destination lookup rows with signed clipping, live steps/pitch/count and the right-to-left sample, transform, prefetch and store pipeline. 294 model comparisons including 5 faults; 96 mutation detections and 32 native caller checks.",
+  "assumptions": [
+    "Authenticated IGN_WIN.EXE SHA-256 7665e4e736bfd6c90790cedbb27e2de7e98a167374eb77933533c54ef0dc8782. The 248-byte original at RVA 0x547c8 hashes to 46637524e3c4e0a9a68dd26471b39717d4512c659234f964cd1f03e27bd85af3. Both complete decomp/src/lisa3d.c builds used pinned VC4.2 /TC. The independent instructions and relocations were checked against the production object.",
+    "The original row entry is called at 45472e and 4547c1. It consumes the shared 56-byte work record and clobbers working registers. The caller uses the resulting work and pixels. The compiled C routine additionally meets cdecl preservation. Clockwise and reversed vertex orders exercise the actual parent.",
+    "Clipping grid, fractional steps, zero-count overrun, signed subtraction overflow, nonlinear row offsets, live changes, lookup/frame overlap and selected faults. The two-page witness originally faulted at 01097b39 but the first C trial at 0101ffff. Separate volatile captures restore the lookup read first. The mutation clears one extra lookup-row bit.",
+    "Initial two-page failure: build/lisa-lookup-review/dual-fault-v1/0x547c8.json, SHA-256 06eea86ba3debb0b2ee9019fa3dabed695f5e82e374b0e39db289666cf9e007d. The lookup-before-prefetch case now faults at the original byte with the same prefix.",
+    "The model repeats the original, then runs the production C definition and the scoped mutation on the same mapped inputs. It compares full game image and arena digests, ordered access records, visits, selected fault prefixes and normal call boundaries. Relocated dispatch pointers compare by verified slot. The original menu and race callers are at 40c720 and 438030; the shared hub is at 44f0e9.",
+    "Both native callers run the real initializer and linked command dispatcher. 16 original reference lists per caller check 64x64 pixels, 72 work bytes with the lookup page rebased, list/context state and status. Real and control images check the 23 slots, adapter paths, continuation at +0x94, nine initializers and terminator. The candidate exits 0; the mutation fails first-list pixels with exit 181."
+  ],
+  "exclusions": [
+    "No general guarantee for absent row-table entries, unbounded zero-count loops or aliases into the call stack. Historical private EBP and scratch register residue are not return values.",
+    "Only the named entry is accepted. The private dispatcher, menu and race wrappers and other commands still have their own scope. Mixed lists here use commands 0, 1, 2 and 19 plus invalid slot 14. No arbitrary writable dispatch edits, foreign entry points or concurrent modification are assumed.",
+    "Faults are modeled, not native exception recovery. Native tests use normal returns and synthetic frames. Private stack/code aliases, incidental flags and scratch outputs, unmasked FP exceptions, timings and exhaustive visual or gameplay fidelity are excluded. Whole-game evidence recorded for 107f867 predates this review."
+  ],
+  "fixtures": {
+    "tests/lisa_lookup/run_rows.py": "1eb1f0a831e17835cf3808839f330af78ab86e964a57a64ea3231d5dc97843dc",
+    "tests/lisa_lookup/run_common.py": "865c5bc7db7932741699e99e03cd8682853b989791113d5c5ac038413df91562",
+    "tests/lisa_lookup/dispatch.py": "663a843094c0d6a4f8820c2e5a08fa7c833e3c0aa12e380f17dc76fc25a9454e",
+    "tests/lisa_lookup/cases.py": "3067db0abcb4fbb8f680bcf4cd18834260d37bba85570da7bc4962f15b06d2e1",
+    "tests/lisa_lookup/oracle.py": "0bfdb2c77474425f101ecf1b5bfb9e9935d3d95d4ba9c38591329147ce92b8b3",
+    "tests/lisa_lookup/caller.c": "dadc4209cfbceb1367ac0265a0f996b0b2f76a03076791680e1ae40b5cfd36aa",
+    "tests/lisa_left_clamp/native_binding.py": "cef6409005b64887867dec1ab672e6b662ece8f2c4e022da6ecb89d387e6cd4e",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tests/memory_digest.py": "158eca48eb8feaa4dbb1d05f56eccdcce3d25e61347682f4d997a22282f9a2b2",
+    "tools/lisa_command_tables.py": "3a5591a1343d33b6a89f9cf0737dbe38f33d072ad4fae8b08d5824a1b44c36f2",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82",
+    "tools/matching_core.py": "56bd7503aa01043143cef4193d8fdb48a2b4a35598776716fec28171c6c1d42c",
+    "tools/vendor_runtime.py": "746ce6e23d58a049150d14a811f75c2ea5fd51916817ee276c593271e7aca17b",
+    "tools/windows_tracking.py": "9c9c4fcf86246173048f5aab5f50ab1eba1218f6567c207fe91b8a574a701a38"
+  },
+  "review": {
+    "commit": "85e15c15b2a1ba2a8b8e25026c35a093e19ed7df",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/lisa-lookup/0x547c8-formal-v2",
+    "mutation_ref": "refs/candidates/lisa-lookup/0x547c8-formal-v2-negative",
+    "mutation_tree": "c334df8af95d06412e3ffe4c0476eb98a7912d73",
+    "mutation_sha256": "0343461d37ff7fad1a32ecce5fc2abb37630a702ac4462ea47c0a608d6bd659c",
+    "result": "build/lisa-lookup-rows/f6df13b674ab4067899560510402bb95/result.json",
+    "result_sha256": "c22ef191ffad2b08010168bbc2a62d6ee7d1cce2624dc7e0de7e50d17dd279df",
+    "owner_sha256": "5cd5c49d63fa323f4c8a7ea04311478434a9291808dad2970e10f8c9014cc395",
+    "link_report": "build/production-link/d7ecd6fe416943829a53312228fca3b6/result.json",
+    "link_report_sha256": "55870b7f131ee8689f9b4ae28f13216650e52387601c98961f3137a16dbc27d4",
+    "cases_sha256": "da66fd5508144fc79142fbb82f6ff5b825cab9784c769ee12e2b68c8825b5d22",
+    "cases": 294,
+    "mutation_detections": 96,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 181
+    }
+  }
+}

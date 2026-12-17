@@ -1,0 +1,58 @@
+{
+  "rva": 345604,
+  "symbol": "Lisa_DrawRasterLookupTriangle",
+  "owner": "decomp/src/lisa3d.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "lisa-lookup-triangle-v1",
+  "scope": "Complete opcode 19 lookup triangle: signed vertex ordering and ties, partial rejection, both half-edge swaps and actual left/right/row composition. 145 model comparisons including 4 faults; 143 mutation detections and 32 native caller checks.",
+  "assumptions": [
+    "Authenticated IGN_WIN.EXE SHA-256 7665e4e736bfd6c90790cedbb27e2de7e98a167374eb77933533c54ef0dc8782. The 452-byte original at RVA 0x54604 hashes to 428cd10422c7fdcbb5eae3105b3ea222b96dae96f7bdc0b3be302d1f314f6d2a. Both complete decomp/src/lisa3d.c builds used pinned VC4.2 /TC. The independent instructions and relocations were checked against the production object.",
+    "Slot 19 routes through the original CALL at 44f1cf. The new adapter supplies the ESI packet on the C stack and retains the EDI list. Both real child triplets execute at corresponding points. Original calls: left 4546ea/45475d, right 4546f9/45476c, rows 45472e/4547c1.",
+    "Permutations, flat and tied Y, clipped and unaligned random triangles, exact and rejected X limits, asymmetric Y checks, aliasing, protected packet/work/frame, signed divide fault and 320/640 contexts. No rejection clears previously published fields. The mutation inserts the color at bit seven rather than bit eight.",
+    "The model repeats the original, then runs the production C definition and the scoped mutation on the same mapped inputs. It compares full game image and arena digests, ordered access records, visits, selected fault prefixes and normal call boundaries. Relocated dispatch pointers compare by verified slot. The original menu and race callers are at 40c720 and 438030; the shared hub is at 44f0e9.",
+    "Both native callers run the real initializer and linked command dispatcher. 16 original reference lists per caller check 64x64 pixels, 72 work bytes with the lookup page rebased, list/context state and status. Real and control images check the 23 slots, adapter paths, continuation at +0x94, nine initializers and terminator. The candidate exits 0; the mutation fails first-list pixels with exit 181."
+  ],
+  "exclusions": [
+    "These cases cover the lookup triangle only, including its complete tested children. They do not extend the verdict to other triangle formats or private working-register residue after the child calls.",
+    "Only the named entry is accepted. The private dispatcher, menu and race wrappers and other commands still have their own scope. Mixed lists here use commands 0, 1, 2 and 19 plus invalid slot 14. No arbitrary writable dispatch edits, foreign entry points or concurrent modification are assumed.",
+    "Faults are modeled, not native exception recovery. Native tests use normal returns and synthetic frames. Private stack/code aliases, incidental flags and scratch outputs, unmasked FP exceptions, timings and exhaustive visual or gameplay fidelity are excluded. Whole-game evidence recorded for 107f867 predates this review."
+  ],
+  "fixtures": {
+    "tests/lisa_lookup/run_triangle.py": "36cf62ace8ffd162deaf3a8cc8c834ff813f68d157ae90e2a4486bf28abd0714",
+    "tests/lisa_lookup/run_common.py": "865c5bc7db7932741699e99e03cd8682853b989791113d5c5ac038413df91562",
+    "tests/lisa_lookup/dispatch.py": "663a843094c0d6a4f8820c2e5a08fa7c833e3c0aa12e380f17dc76fc25a9454e",
+    "tests/lisa_lookup/cases.py": "3067db0abcb4fbb8f680bcf4cd18834260d37bba85570da7bc4962f15b06d2e1",
+    "tests/lisa_lookup/oracle.py": "0bfdb2c77474425f101ecf1b5bfb9e9935d3d95d4ba9c38591329147ce92b8b3",
+    "tests/lisa_lookup/caller.c": "dadc4209cfbceb1367ac0265a0f996b0b2f76a03076791680e1ae40b5cfd36aa",
+    "tests/lisa_left_clamp/native_binding.py": "cef6409005b64887867dec1ab672e6b662ece8f2c4e022da6ecb89d387e6cd4e",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tests/memory_digest.py": "158eca48eb8feaa4dbb1d05f56eccdcce3d25e61347682f4d997a22282f9a2b2",
+    "tools/lisa_command_tables.py": "3a5591a1343d33b6a89f9cf0737dbe38f33d072ad4fae8b08d5824a1b44c36f2",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82",
+    "tools/matching_core.py": "56bd7503aa01043143cef4193d8fdb48a2b4a35598776716fec28171c6c1d42c",
+    "tools/vendor_runtime.py": "746ce6e23d58a049150d14a811f75c2ea5fd51916817ee276c593271e7aca17b",
+    "tools/windows_tracking.py": "9c9c4fcf86246173048f5aab5f50ab1eba1218f6567c207fe91b8a574a701a38"
+  },
+  "review": {
+    "commit": "85e15c15b2a1ba2a8b8e25026c35a093e19ed7df",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/lisa-lookup/0x54604-formal-v2",
+    "mutation_ref": "refs/candidates/lisa-lookup/0x54604-formal-v2-negative",
+    "mutation_tree": "244a640fbab5884b081c090aa82aa95fb3c7caf5",
+    "mutation_sha256": "559f860ff4446af6da42779cea57766dc7886d66d6e7f647ccaa2a1bce64697f",
+    "result": "build/lisa-lookup-tri/004267a8cc5644938cbccdbd657ec72f/result.json",
+    "result_sha256": "35ac5a56b91dc4434006fc32caa4d520a84c3aa4d16021245a593a0b3184cb33",
+    "owner_sha256": "5cd5c49d63fa323f4c8a7ea04311478434a9291808dad2970e10f8c9014cc395",
+    "link_report": "build/production-link/d7ecd6fe416943829a53312228fca3b6/result.json",
+    "link_report_sha256": "55870b7f131ee8689f9b4ae28f13216650e52387601c98961f3137a16dbc27d4",
+    "cases_sha256": "5e7daf87d6f052e0fa3595ae9a6f2ac4c801c872c8654e0d2fc93a6cb194544d",
+    "cases": 145,
+    "mutation_detections": 143,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 181
+    }
+  }
+}

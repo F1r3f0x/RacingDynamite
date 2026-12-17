@@ -1,5 +1,9 @@
 # Windows raster point commands
 
+See the [current behavioral review](../ports/lisa-lookup.md) for both typed
+C handlers and the private register adapters in the unfinished dispatcher.
+The earlier compiler trials and instruction matches below are historical.
+
 Primary evidence is authentic `Ignition/Ignition/IGN_WIN.EXE`, SHA256
 `7665e4e736bfd6c90790cedbb27e2de7e98a167374eb77933533c54ef0dc8782`,
 preferred base VA400000. The active Ghidra program is the user's operating

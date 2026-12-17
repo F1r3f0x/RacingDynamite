@@ -29,8 +29,37 @@ class Contract:
     negative_exit: int
 
 
+_LISA_LOOKUP_FIXTURES = (
+    'tests/lisa_lookup/run_common.py', 'tests/lisa_lookup/dispatch.py', 'tests/lisa_lookup/cases.py',
+    'tests/lisa_lookup/oracle.py', 'tests/lisa_lookup/caller.c', 'tests/lisa_left_clamp/native_binding.py',
+    'tests/table_init/contract.py', 'tests/memory_digest.py', 'tools/lisa_command_tables.py',
+    'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py', 'tools/matching_core.py',
+    'tools/vendor_runtime.py', 'tools/windows_tracking.py',
+)
+
 # A review selects a known contract. Only the registry supplies executable paths.
 CONTRACTS = {
+    'lisa-palette-point-v1': Contract(
+        0x50630, '_Lisa_DrawRasterPoint', 'tests/lisa_lookup/run_point.py',
+        _LISA_LOOKUP_FIXTURES, Path('build/lisa-palette-point'), 181),
+    'lisa-lookup-point-v1': Contract(
+        0x53790, '_Lisa_DrawRasterLookupPoint', 'tests/lisa_lookup/run_lookup.py',
+        _LISA_LOOKUP_FIXTURES, Path('build/lisa-lookup-point'), 181),
+    'lisa-rectangle-clear-v1': Contract(
+        0x54548, '_Lisa_ClearRasterCommand', 'tests/lisa_lookup/run_clear.py',
+        _LISA_LOOKUP_FIXTURES, Path('build/lisa-rect-clear'), 181),
+    'lisa-lookup-triangle-v1': Contract(
+        0x54604, '_Lisa_DrawRasterLookupTriangle', 'tests/lisa_lookup/run_triangle.py',
+        _LISA_LOOKUP_FIXTURES, Path('build/lisa-lookup-tri'), 181),
+    'lisa-lookup-rows-v1': Contract(
+        0x547c8, '_Lisa_DrawLookupTriangleRows', 'tests/lisa_lookup/run_rows.py',
+        _LISA_LOOKUP_FIXTURES, Path('build/lisa-lookup-rows'), 181),
+    'lisa-lookup-left-v1': Contract(
+        0x548c0, '_Lisa_InitLookupTriangleLeftEdge', 'tests/lisa_lookup/run_left.py',
+        _LISA_LOOKUP_FIXTURES, Path('build/lisa-lookup-left'), 181),
+    'lisa-lookup-right-v1': Contract(
+        0x54926, '_Lisa_InitLookupTriangleRightEdge', 'tests/lisa_lookup/run_right.py',
+        _LISA_LOOKUP_FIXTURES, Path('build/lisa-lookup-right'), 181),
     'menu-load-ready-v1': Contract(
         0xd3d0, '_Menu_WaitForLoadReady', 'tests/menu_ready/run_load.py',
         ('tests/menu_ready/run_common.py', 'tests/menu_ready/oracle.py', 'tests/menu_ready/native.py',

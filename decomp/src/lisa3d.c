@@ -391,6 +391,9 @@ typedef char Lisa_CommandRect16[(sizeof(LisaRasterCommandRect) == 16) ? 1 : -1];
 typedef char Lisa_ClearWork16[(sizeof(LisaRasterClearWork) == 16) ? 1 : -1];
 typedef char Lisa_ClearCursor24[(sizeof(LisaRasterClearCursor) == 24) ? 1 : -1];
 typedef char Lisa_ClearCursorOutput4[(offsetof(LisaRasterClearCursor, output) == 4) ? 1 : -1];
+typedef char Lisa_ClearCursorResults[(offsetof(LisaRasterClearCursor, color_word) == 8 &&
+    offsetof(LisaRasterClearCursor, block_remaining) == 12 &&
+    offsetof(LisaRasterClearCursor, shade) == 16) ? 1 : -1];
 typedef char Lisa_ClearCursorNext20[(offsetof(LisaRasterClearCursor, next_command) == 20) ? 1 : -1];
 typedef char Lisa_LookupTrianglePacket36[(sizeof(LisaRasterLookupTriangleCommand) == 36) ? 1 : -1];
 typedef char Lisa_LookupTriangleColor28[(offsetof(LisaRasterLookupTriangleCommand, color_index_word) == 28) ? 1 : -1];
@@ -5307,383 +5310,296 @@ void Lisa_DrawRasterTexturedTriangle(const LisaRasterTexturedCommand *command)
 #define LISA_LOOKUP_SAR8(value) (((value) >> 8) | (((value) & 0x80000000u) ? 0xff000000u : 0u))
 #define LISA_LOOKUP_SAR16(value) (((value) >> 16) | (((value) & 0x80000000u) ? 0xffff0000u : 0u))
 
-/* Both entries take vertices in ESI and EDI. The small-height case uses
- * the flags from SUB to choose the magnitude, then rereads both X values. */
-#define LISA_LOOKUP_EDGE_DELTA() \
-    __asm mov ecx, [edi + LOOKUP_VERTEX_Y] \
-    __asm sub ecx, [esi + LOOKUP_VERTEX_Y] \
-    __asm cmp ecx, 40h \
-    __asm ja slope \
-    __asm mov eax, [edi + LOOKUP_VERTEX_X] \
-    __asm sub eax, [esi + LOOKUP_VERTEX_X] \
-    __asm jg magnitude \
-    __asm neg eax \
-    __asm magnitude: \
-    __asm cmp eax, 10000h \
-    __asm ja steep \
-    __asm mov ecx, 41h \
-    __asm jmp slope \
-    __asm steep: \
-    __asm cmp ecx, 3 \
-    __asm ja slope \
-    __asm mov ecx, 3 \
-    __asm slope: \
-    __asm mov eax, [edi + LOOKUP_VERTEX_X] \
-    __asm sub eax, [esi + LOOKUP_VERTEX_X] \
-    __asm mov edx, eax
+/* The short-edge test compares the signed endpoints, not the sign of the
+ * wrapped difference. The division uses fresh X values in either case. */
+static __inline uint32_t Lisa_LookupEdgeSlope(const volatile LisaRasterVertex8 *first,
+    const volatile LisaRasterVertex8 *last)
+{
+    volatile uint32_t end_y = last->y8_8;
+    uint32_t height = end_y - first->y8_8;
+    volatile uint32_t end_x, start_x;
+    uint32_t difference, magnitude, step;
 
-#define LISA_STORE_LOOKUP_EDGE(step_field, x_field) \
-    __asm idiv ecx \
-    __asm mov g_lisaRasterLookupTriangleWork.step_field, eax \
-    __asm mov eax, [esi + LOOKUP_VERTEX_Y] \
-    __asm and eax, 0ffh \
-    __asm mov edx, 100h \
-    __asm sub edx, eax \
-    __asm mov ecx, [esi + LOOKUP_VERTEX_X] \
-    __asm shl ecx, 8 \
-    __asm mov eax, g_lisaRasterLookupTriangleWork.step_field \
-    __asm sar eax, 8 \
-    __asm imul edx, eax \
-    __asm add edx, ecx \
-    __asm mov g_lisaRasterLookupTriangleWork.x_field, edx \
-    __asm ret
-
-enum {
-    LOOKUP_VERTEX_X = offsetof(LisaRasterVertex8, x8_8),
-    LOOKUP_VERTEX_Y = offsetof(LisaRasterVertex8, y8_8)
-};
+    if (height <= 64u) {
+        end_x = last->x8_8;
+        start_x = first->x8_8;
+        magnitude = (int32_t)end_x > (int32_t)start_x ? end_x - start_x : start_x - end_x;
+        if (magnitude <= 0x10000u)
+            height = 65u;
+        else if (height <= 3u)
+            height = 3u;
+    }
+    end_x = last->x8_8;
+    difference = end_x - first->x8_8;
+    LISA_DIVIDE_EDGE_STEP(difference, height, step);
+    return step;
+}
 
 /* @original Lisa_InitLookupTriangleLeftEdge (IGN_WIN.EXE @ 0x004548C0, original source unknown)
- * @fidelity EXACT
+ * Behavioral review: tracking/behavior/0x548c0.json
  */
-__declspec(naked)
 void Lisa_InitLookupTriangleLeftEdge(const volatile LisaRasterVertex8 *first,
     const volatile LisaRasterVertex8 *last)
 {
-    LISA_LOOKUP_EDGE_DELTA()
-    __asm sar edx, 16
-    __asm shl eax, 16
-    LISA_STORE_LOOKUP_EDGE(left_step16_16, left_x16_16)
+    volatile uint32_t * volatile step_cell = &g_lisaRasterLookupTriangleWork.left_step16_16;
+    volatile uint32_t fraction, start;
+    uint32_t step;
+
+    *step_cell = Lisa_LookupEdgeSlope(first, last);
+    fraction = 256u - (first->y8_8 & 255u);
+    start = first->x8_8 << 8;
+    /* Re-read the published step after the two live first-vertex reads. */
+    step = *step_cell;
+    g_lisaRasterLookupTriangleWork.left_x16_16 = start + fraction * LISA_LOOKUP_SAR8(step);
 }
 
 /* @original Lisa_InitLookupTriangleRightEdge (IGN_WIN.EXE @ 0x00454926, original source unknown)
- * @fidelity EXACT
+ * Behavioral review: tracking/behavior/0x54926.json
  */
-__declspec(naked)
 void Lisa_InitLookupTriangleRightEdge(const volatile LisaRasterVertex8 *first,
     const volatile LisaRasterVertex8 *last)
 {
-    LISA_LOOKUP_EDGE_DELTA()
-    __asm shl eax, 16
-    __asm sar edx, 16
-    LISA_STORE_LOOKUP_EDGE(right_step16_16, right_x16_16)
+    volatile uint32_t * volatile step_cell = &g_lisaRasterLookupTriangleWork.right_step16_16;
+    volatile uint32_t fraction, start;
+    uint32_t step;
+
+    *step_cell = Lisa_LookupEdgeSlope(first, last);
+    fraction = 256u - (first->y8_8 & 255u);
+    start = first->x8_8 << 8;
+    step = *step_cell;
+    g_lisaRasterLookupTriangleWork.right_x16_16 = start + fraction * LISA_LOOKUP_SAR8(step);
 }
 
-#undef LISA_LOOKUP_EDGE_DELTA
-#undef LISA_STORE_LOOKUP_EDGE
-
 /* @original Lisa_DrawLookupTriangleRows (IGN_WIN.EXE @ 0x004547C8, original source unknown)
- * @fidelity EXACT
- * Private scanline entry. DL selects the destination byte and EBP tracks the
- * row base minus one. Read the next pixel before storing the previous one.
+ * Behavioral review: tracking/behavior/0x547c8.json
  */
-__declspec(naked)
 void Lisa_DrawLookupTriangleRows(void)
 {
-    __asm {
-        mov eax, g_lisaRasterLookupTriangleWork.left_x16_16
-        mov ebx, g_lisaRasterLookupTriangleWork.right_x16_16
-        mov edx, g_lisaRasterLookupTriangleWork.row_start
-        cmp edx, g_lisaRasterCommandClip.top
-        jge clip_bottom
-        mov ecx, g_lisaRasterCommandClip.top
-        sub ecx, edx
-        sub g_lisaRasterLookupTriangleWork.row_count, ecx
-        jle finished
-        mov edx, ecx
-        imul ecx, g_lisaRasterLookupTriangleWork.left_step16_16
-        add eax, ecx
-        imul edx, g_lisaRasterLookupTriangleWork.right_step16_16
-        add ebx, edx
-        mov edx, g_lisaRasterCommandClip.top
-    clip_bottom:
-        mov ecx, g_lisaRasterClipBottomRow
-        sub ecx, edx
-        cmp ecx, g_lisaRasterLookupTriangleWork.row_count
-        jge first_row
-        cmp edx, g_lisaRasterClipBottomRow
-        jg finished
-        cmp ecx, 0
-        je finished
-        mov g_lisaRasterLookupTriangleWork.row_count, ecx
-    first_row:
-        mov ebp, g_lisaRowOffsets[edx*4]
-        add ebp, g_lisaRasterCommandFrame
-        dec ebp
-        mov edx, g_lisaRasterLookupTriangleWork.lookup_word
-        mov edi, eax
-    scan_row:
-        mov ecx, ebx
-        mov esi, edi
-        sar ecx, 16
-        sar esi, 16
-        cmp esi, g_lisaRasterCommandClip.left
-        jge clip_right
-        cmp ecx, g_lisaRasterCommandClip.left
-        jl next_row
-        mov esi, g_lisaRasterCommandClip.left
-    clip_right:
-        cmp ecx, g_lisaRasterClipRightEnd
-        jle clipped
-        cmp esi, g_lisaRasterClipRightEnd
-        jg next_row
-        mov ecx, g_lisaRasterClipRightEnd
-    clipped:
-        sub ecx, esi
-        jle next_row
-        add esi, ebp
-        mov dl, [esi + ecx]
-        dec ecx
-        je last_pixel
-    previous_pixel:
-        mov al, [edx]
-        mov dl, [esi + ecx]
-        mov [esi + ecx + 1], al
-        dec ecx
-        jne previous_pixel
-    last_pixel:
-        mov al, [edx]
-        mov [esi + 1], al
+    volatile LisaRasterLookupTriangleWork *work = &g_lisaRasterLookupTriangleWork;
+    volatile uint32_t left = work->left_x16_16, right = work->right_x16_16;
+    volatile uint32_t y = work->row_start;
+    uint32_t skipped, count, available, lookup;
+    uint32_t row, pixel;
+    int32_t x0, x1;
+    volatile uint8_t index, replacement;
+
+    if ((int32_t)y < g_lisaRasterCommandClip.top) {
+        skipped = (uint32_t)g_lisaRasterCommandClip.top - y;
+        count = work->row_count;
+        work->row_count = count - skipped;
+        if ((int32_t)count <= (int32_t)skipped)
+            return;
+        left += skipped * work->left_step16_16;
+        right += skipped * work->right_step16_16;
+        y = g_lisaRasterCommandClip.top;
+    }
+    available = (uint32_t)g_lisaRasterClipBottomRow - y;
+    if ((int32_t)available < (int32_t)work->row_count) {
+        if ((int32_t)y > g_lisaRasterClipBottomRow || available == 0)
+            return;
+        work->row_count = available;
+    }
+
+    row = g_lisaRowOffsets[y];
+    row += (uint32_t)(uintptr_t)g_lisaRasterCommandFrame;
+    lookup = work->lookup_word & 0xffffff00u;
+    /* Even a zero count enters this loop if clipping admitted the row. */
+    do {
+        x0 = (int32_t)LISA_LOOKUP_SAR16(left);
+        x1 = (int32_t)LISA_LOOKUP_SAR16(right);
+        if (x0 < g_lisaRasterCommandClip.left) {
+            if (x1 < g_lisaRasterCommandClip.left)
+                goto next_row;
+            x0 = g_lisaRasterCommandClip.left;
+        }
+        if (x1 > g_lisaRasterClipRightEnd) {
+            if (x0 > g_lisaRasterClipRightEnd)
+                goto next_row;
+            x1 = g_lisaRasterClipRightEnd;
+        }
+        if (x1 > x0) {
+            /* Walk backwards. Capture the lookup before the next destination
+             * read, and that read before the store, even across a page fault. */
+            pixel = row + (uint32_t)x1 - 1u;
+            index = *(volatile uint8_t *)(uintptr_t)pixel;
+            while (--x1 > x0) {
+                replacement = *(const volatile uint8_t *)(uintptr_t)(lookup + index);
+                index = *(volatile uint8_t *)(uintptr_t)(pixel - 1u);
+                *(volatile uint8_t *)(uintptr_t)pixel = replacement;
+                --pixel;
+            }
+            *(volatile uint8_t *)(uintptr_t)pixel =
+                *(const volatile uint8_t *)(uintptr_t)(lookup + index);
+        }
     next_row:
-        add edi, g_lisaRasterLookupTriangleWork.left_step16_16
-        add ebx, g_lisaRasterLookupTriangleWork.right_step16_16
-        add ebp, g_lisaRasterizerWidth
-        dec g_lisaRasterLookupTriangleWork.row_count
-        jne scan_row
-        mov eax, edi
-    finished:
-        ret
+        left += work->left_step16_16;
+        right += work->right_step16_16;
+        row += (uint32_t)g_lisaRasterizerWidth;
+        count = work->row_count - 1u;
+        work->row_count = count;
+    } while (count != 0);
+}
+
+static __inline void Lisa_OrderLookupEdges(int upper_half)
+{
+    volatile LisaRasterLookupTriangleWork *work = &g_lisaRasterLookupTriangleWork;
+    volatile uint32_t left = work->left_step16_16, right = work->right_step16_16;
+    if (upper_half ? (int32_t)left > (int32_t)right : (int32_t)left < (int32_t)right) {
+        work->left_step16_16 = right;
+        work->right_step16_16 = left;
+        left = work->left_x16_16;
+        right = work->right_x16_16;
+        work->left_x16_16 = right;
+        work->right_x16_16 = left;
     }
 }
 
 /* @original Lisa_DrawRasterLookupTriangle (IGN_WIN.EXE @ 0x00454604, original source unknown)
- * @fidelity EXACT
- * Opcode 19 takes its packet in ESI and saves the dispatcher's EDI cursor.
- * Keep the original tie ordering and the repeated lower bound test on X.
+ * Behavioral review: tracking/behavior/0x54604.json
  */
-__declspec(naked)
 void Lisa_DrawRasterLookupTriangle(const LisaRasterLookupTriangleCommand *command)
 {
-    enum {
-        PACKET_COLOR = offsetof(LisaRasterLookupTriangleCommand, color_index_word),
-        PACKET_LOOKUP = offsetof(LisaRasterLookupTriangleCommand, lookup_word),
-        PACKET_VERTEX0 = offsetof(LisaRasterLookupTriangleCommand, vertices),
-        PACKET_VERTEX1 = PACKET_VERTEX0 + sizeof(LisaRasterVertex8),
-        PACKET_VERTEX2 = PACKET_VERTEX1 + sizeof(LisaRasterVertex8),
-        WORK_VERTEX0 = offsetof(LisaRasterLookupTriangleWork, vertices),
-        WORK_VERTEX1 = WORK_VERTEX0 + sizeof(LisaRasterVertex8),
-        WORK_VERTEX2 = WORK_VERTEX1 + sizeof(LisaRasterVertex8),
-        VERTEX0_X = 0 * sizeof(LisaRasterVertex8) + LOOKUP_VERTEX_X,
-        VERTEX0_Y = 0 * sizeof(LisaRasterVertex8) + LOOKUP_VERTEX_Y,
-        VERTEX1_X = 1 * sizeof(LisaRasterVertex8) + LOOKUP_VERTEX_X,
-        VERTEX1_Y = 1 * sizeof(LisaRasterVertex8) + LOOKUP_VERTEX_Y,
-        VERTEX2_X = 2 * sizeof(LisaRasterVertex8) + LOOKUP_VERTEX_X,
-        VERTEX2_Y = 2 * sizeof(LisaRasterVertex8) + LOOKUP_VERTEX_Y
-    };
-    __asm {
-        push edi
-        mov edx, [esi + PACKET_LOOKUP]
-        mov dh, [esi + PACKET_COLOR]
-        mov g_lisaRasterLookupTriangleWork.lookup_word, edx
-        lea ecx, [esi + PACKET_VERTEX1]
-        lea ebx, [esi + PACKET_VERTEX0]
-        mov eax, [ecx + LOOKUP_VERTEX_Y]
-        lea edx, [esi + PACKET_VERTEX2]
-        cmp eax, [ebx + LOOKUP_VERTEX_Y]
-        jl middle_before_first
-        cmp eax, [edx + LOOKUP_VERTEX_Y]
-        jl sorted
-        mov eax, [ebx + LOOKUP_VERTEX_Y]
-        xchg ecx, edx
-        cmp eax, [ecx + LOOKUP_VERTEX_Y]
-        jl sorted
-        xchg ebx, ecx
-        jmp sorted
-    middle_before_first:
-        mov eax, [edx + LOOKUP_VERTEX_Y]
-        xchg ebx, ecx
-        cmp eax, [ecx + LOOKUP_VERTEX_Y]
-        jg sorted
-        xchg ecx, edx
-        cmp eax, [ebx + LOOKUP_VERTEX_Y]
-        jg sorted
-        xchg ebx, ecx
-    sorted:
-        mov esi, offset g_lisaRasterLookupTriangleWork + WORK_VERTEX0
-        mov eax, [ebx + LOOKUP_VERTEX_X]
-        cmp eax, -8192000
-        jl finished
-        cmp eax, 8192000
-        jg finished
-        mov [esi + VERTEX0_X], eax
-        cmp eax, -8192000
-        jl finished
-        mov eax, [ebx + LOOKUP_VERTEX_Y]
-        mov [esi + VERTEX0_Y], eax
-        mov eax, [ecx + LOOKUP_VERTEX_X]
-        cmp eax, -8192000
-        jl finished
-        cmp eax, 8192000
-        jg finished
-        mov [esi + VERTEX1_X], eax
-        mov eax, [ecx + LOOKUP_VERTEX_Y]
-        mov [esi + VERTEX1_Y], eax
-        mov eax, [edx + LOOKUP_VERTEX_X]
-        cmp eax, -8192000
-        jl finished
-        cmp eax, 8192000
-        jg finished
-        mov [esi + VERTEX2_X], eax
-        mov eax, [edx + LOOKUP_VERTEX_Y]
-        cmp eax, 8192000
-        jg finished
-        mov [esi + VERTEX2_Y], eax
-        mov ebx, [esi + VERTEX0_Y]
-        mov eax, [esi + VERTEX1_Y]
-        sar ebx, 8
-        sar eax, 8
-        mov g_lisaRasterLookupTriangleWork.row_start, ebx
-        sub eax, ebx
-        je bottom_half
-        mov g_lisaRasterLookupTriangleWork.row_count, eax
-        mov esi, offset g_lisaRasterLookupTriangleWork + WORK_VERTEX0
-        mov edi, offset g_lisaRasterLookupTriangleWork + WORK_VERTEX1
-        call Lisa_InitLookupTriangleLeftEdge
-        mov esi, offset g_lisaRasterLookupTriangleWork + WORK_VERTEX0
-        mov edi, offset g_lisaRasterLookupTriangleWork + WORK_VERTEX2
-        call Lisa_InitLookupTriangleRightEdge
-        mov eax, g_lisaRasterLookupTriangleWork.left_step16_16
-        mov ebx, g_lisaRasterLookupTriangleWork.right_step16_16
-        cmp eax, ebx
-        jle draw_top
-        mov g_lisaRasterLookupTriangleWork.left_step16_16, ebx
-        mov g_lisaRasterLookupTriangleWork.right_step16_16, eax
-        mov eax, g_lisaRasterLookupTriangleWork.left_x16_16
-        mov ebx, g_lisaRasterLookupTriangleWork.right_x16_16
-        mov g_lisaRasterLookupTriangleWork.left_x16_16, ebx
-        mov g_lisaRasterLookupTriangleWork.right_x16_16, eax
-    draw_top:
-        call Lisa_DrawLookupTriangleRows
-    bottom_half:
-        mov esi, offset g_lisaRasterLookupTriangleWork + WORK_VERTEX0
-        mov ebx, [esi + VERTEX1_Y]
-        mov eax, [esi + VERTEX2_Y]
-        sar ebx, 8
-        sar eax, 8
-        mov g_lisaRasterLookupTriangleWork.row_start, ebx
-        sub eax, ebx
-        je finished
-        mov g_lisaRasterLookupTriangleWork.row_count, eax
-        mov esi, offset g_lisaRasterLookupTriangleWork + WORK_VERTEX0
-        mov edi, offset g_lisaRasterLookupTriangleWork + WORK_VERTEX2
-        call Lisa_InitLookupTriangleLeftEdge
-        mov esi, offset g_lisaRasterLookupTriangleWork + WORK_VERTEX1
-        mov edi, offset g_lisaRasterLookupTriangleWork + WORK_VERTEX2
-        call Lisa_InitLookupTriangleRightEdge
-        mov esi, offset g_lisaRasterLookupTriangleWork + WORK_VERTEX0
-        mov eax, [esi + VERTEX1_Y]
-        mov ebx, [esi + VERTEX0_Y]
-        sar eax, 8
-        sar ebx, 8
-        sub eax, ebx
-        imul eax, g_lisaRasterLookupTriangleWork.left_step16_16
-        add g_lisaRasterLookupTriangleWork.left_x16_16, eax
-        mov eax, g_lisaRasterLookupTriangleWork.left_step16_16
-        mov ebx, g_lisaRasterLookupTriangleWork.right_step16_16
-        cmp eax, ebx
-        jge draw_bottom
-        mov g_lisaRasterLookupTriangleWork.left_step16_16, ebx
-        mov g_lisaRasterLookupTriangleWork.right_step16_16, eax
-        mov eax, g_lisaRasterLookupTriangleWork.left_x16_16
-        mov ebx, g_lisaRasterLookupTriangleWork.right_x16_16
-        mov g_lisaRasterLookupTriangleWork.left_x16_16, ebx
-        mov g_lisaRasterLookupTriangleWork.right_x16_16, eax
-    draw_bottom:
-        call Lisa_DrawLookupTriangleRows
-    finished:
-        pop edi
-        ret
+    const volatile LisaRasterLookupTriangleCommand *packet = command;
+    const volatile LisaRasterVertex8 *top = &packet->vertices[0];
+    const volatile LisaRasterVertex8 *middle = &packet->vertices[1];
+    const volatile LisaRasterVertex8 *bottom = &packet->vertices[2];
+    const volatile LisaRasterVertex8 *swap;
+    volatile LisaRasterLookupTriangleWork *work = &g_lisaRasterLookupTriangleWork;
+    volatile LisaRasterVertex8 *v = work->vertices;
+    volatile uint32_t lookup, color, first_y, last_y;
+    int32_t y, x;
+    uint32_t start, end, advance;
+
+    lookup = packet->lookup_word;
+    color = *(const volatile uint8_t *)&packet->color_index_word;
+    work->lookup_word = (lookup & 0xffff00ffu) | (color << 8);
+
+    /* The comparisons on ties are asymmetric, including completely flat triangles. */
+    y = (int32_t)middle->y8_8;
+    if (y < (int32_t)top->y8_8) {
+        y = (int32_t)bottom->y8_8;
+        swap = top; top = middle; middle = swap;
+        if (y <= (int32_t)middle->y8_8) {
+            swap = middle; middle = bottom; bottom = swap;
+            if (y <= (int32_t)top->y8_8) {
+                swap = top; top = middle; middle = swap;
+            }
+        }
+    } else if (y >= (int32_t)bottom->y8_8) {
+        y = (int32_t)top->y8_8;
+        swap = middle; middle = bottom; bottom = swap;
+        if (y >= (int32_t)middle->y8_8) {
+            swap = top; top = middle; middle = swap;
+        }
+    }
+
+    /* Rejection leaves earlier fields published. The repeated lower test is
+     * on the first X, not the first Y. Only the last Y has an upper bound. */
+    x = (int32_t)top->x8_8;
+    if (x < -8192000 || x > 8192000)
+        return;
+    v[0].x8_8 = x;
+    if (x < -8192000)
+        return;
+    v[0].y8_8 = top->y8_8;
+    x = (int32_t)middle->x8_8;
+    if (x < -8192000 || x > 8192000)
+        return;
+    v[1].x8_8 = x;
+    v[1].y8_8 = middle->y8_8;
+    x = (int32_t)bottom->x8_8;
+    if (x < -8192000 || x > 8192000)
+        return;
+    v[2].x8_8 = x;
+    y = (int32_t)bottom->y8_8;
+    if (y > 8192000)
+        return;
+    v[2].y8_8 = y;
+
+    first_y = v[0].y8_8;
+    last_y = v[1].y8_8;
+    start = LISA_LOOKUP_SAR8(first_y);
+    end = LISA_LOOKUP_SAR8(last_y);
+    work->row_start = start;
+    if (end != start) {
+        work->row_count = end - start;
+        Lisa_InitLookupTriangleLeftEdge(&v[0], &v[1]);
+        Lisa_InitLookupTriangleRightEdge(&v[0], &v[2]);
+        Lisa_OrderLookupEdges(1);
+        Lisa_DrawLookupTriangleRows();
+    }
+
+    first_y = v[1].y8_8;
+    last_y = v[2].y8_8;
+    start = LISA_LOOKUP_SAR8(first_y);
+    end = LISA_LOOKUP_SAR8(last_y);
+    work->row_start = start;
+    if (end != start) {
+        work->row_count = end - start;
+        Lisa_InitLookupTriangleLeftEdge(&v[0], &v[2]);
+        Lisa_InitLookupTriangleRightEdge(&v[1], &v[2]);
+        last_y = v[1].y8_8;
+        first_y = v[0].y8_8;
+        advance = LISA_LOOKUP_SAR8(last_y) - LISA_LOOKUP_SAR8(first_y);
+        advance *= work->left_step16_16;
+        work->left_x16_16 += advance;
+        Lisa_OrderLookupEdges(0);
+        Lisa_DrawLookupTriangleRows();
     }
 }
 
 /* The dispatcher verifies its packet loop at this offset from its entry. */
 #define LISA_PACKET_LOOP_OFFSET 0x94
 
-/* @original Lisa_DrawRasterPoint (IGN_WIN.EXE @ 0x00450630, original source unknown)
- * Private threaded command. ESI is the packet and EDI is the advanced list.
- */
-__declspec(naked)
-void Lisa_DrawRasterPoint(const LisaRasterPointCommand *command)
+static __inline int Lisa_PointInsideClip(int32_t x, int32_t y)
 {
-    enum { COLOR_INDEX = offsetof(LisaRasterPointCommand, color_index_word), SHADE_BYTE = offsetof(LisaRasterPointCommand, shading_word) + 1 };
-    __asm {
-        mov eax, [esi]LisaRasterPointCommand.x8_8
-        mov ebx, [esi]LisaRasterPointCommand.y8_8
-        cmp eax, g_lisaRasterPointClip.left8_8
-        jl short resume_list
-        cmp eax, g_lisaRasterPointClip.right8_8
-        jg short resume_list
-        cmp ebx, g_lisaRasterPointClip.top8_8
-        jl short resume_list
-        cmp ebx, g_lisaRasterPointClip.bottom8_8
-        jg short resume_list
-        sar ebx, 8
-        sar eax, 8
-        mov ebx, g_lisaRowOffsets[ebx*4]
-        add eax, ebx
-        add eax, g_lisaRasterCommandFrame
-        xor ebx, ebx
-        mov bh, byte ptr [esi + COLOR_INDEX]
-        mov bl, byte ptr [esi + SHADE_BYTE]
-        add ebx, g_lisaRasterCommandLookup
-        mov bl, [ebx]
-        mov [eax], bl
-    resume_list:
-        jmp Lisa_ExecuteRasterCommands + LISA_PACKET_LOOP_OFFSET
-    }
+    return x >= g_lisaRasterPointClip.left8_8 && x <= g_lisaRasterPointClip.right8_8 &&
+        y >= g_lisaRasterPointClip.top8_8 && y <= g_lisaRasterPointClip.bottom8_8;
 }
 
-/* @original Lisa_DrawRasterLookupPoint (IGN_WIN.EXE @ 0x00453790, original source unknown)
- * Private threaded command. ESI is the packet and EDI is the advanced list.
+static __inline uint32_t Lisa_PointAddress(uint32_t x, uint32_t y)
+{
+    volatile uint32_t offset = g_lisaRowOffsets[LISA_LOOKUP_SAR8(y)];
+    return (uint32_t)(uintptr_t)g_lisaRasterCommandFrame + offset + LISA_LOOKUP_SAR8(x);
+}
+
+/* @original Lisa_DrawRasterPoint (IGN_WIN.EXE @ 0x00450630)
+ * Behavioral review: tracking/behavior/0x50630.json
  */
-__declspec(naked)
+void Lisa_DrawRasterPoint(const LisaRasterPointCommand *command)
+{
+    const volatile LisaRasterPointCommand *packet = command;
+    volatile uint32_t x = packet->x8_8, y = packet->y8_8;
+    volatile uint32_t output, color, shade;
+    uint32_t lookup;
+
+    if (!Lisa_PointInsideClip((int32_t)x, (int32_t)y))
+        return;
+    output = Lisa_PointAddress(x, y);
+    color = *(const volatile uint8_t *)&packet->color_index_word;
+    shade = ((const volatile uint8_t *)&packet->shading_word)[1];
+    lookup = (uint32_t)(uintptr_t)g_lisaRasterCommandLookup + (color << 8) + shade;
+    *(volatile uint8_t *)(uintptr_t)output = *(const volatile uint8_t *)(uintptr_t)lookup;
+}
+
+/* @original Lisa_DrawRasterLookupPoint (IGN_WIN.EXE @ 0x00453790)
+ * Behavioral review: tracking/behavior/0x53790.json
+ */
 void Lisa_DrawRasterLookupPoint(const LisaRasterLookupPointCommand *command)
 {
-    enum { COLOR_INDEX = offsetof(LisaRasterLookupPointCommand, color_index_word), LOOKUP = offsetof(LisaRasterLookupPointCommand, lookup_word) };
-    __asm {
-        mov eax, [esi]LisaRasterLookupPointCommand.x8_8
-        mov ebx, [esi]LisaRasterLookupPointCommand.y8_8
-        cmp eax, g_lisaRasterPointClip.left8_8
-        jl short resume_list
-        cmp eax, g_lisaRasterPointClip.right8_8
-        jg short resume_list
-        cmp ebx, g_lisaRasterPointClip.top8_8
-        jl short resume_list
-        cmp ebx, g_lisaRasterPointClip.bottom8_8
-        jg short resume_list
-        sar ebx, 8
-        sar eax, 8
-        mov ebx, g_lisaRowOffsets[ebx*4]
-        add eax, ebx
-        add eax, g_lisaRasterCommandFrame
-        mov ebx, [esi + LOOKUP]
-        mov bh, byte ptr [esi + COLOR_INDEX]
-        mov bl, [eax]
-        mov bl, [ebx]
-        mov [eax], bl
-    resume_list:
-        jmp Lisa_ExecuteRasterCommands + LISA_PACKET_LOOP_OFFSET
-    }
+    const volatile LisaRasterLookupPointCommand *packet = command;
+    volatile uint32_t x = packet->x8_8, y = packet->y8_8;
+    volatile uint32_t output, page, color;
+    uint32_t lookup;
+
+    if (!Lisa_PointInsideClip((int32_t)x, (int32_t)y))
+        return;
+    output = Lisa_PointAddress(x, y);
+    page = packet->lookup_word & 0xffff0000u;
+    color = *(const volatile uint8_t *)&packet->color_index_word;
+    /* Replace the low word, including the byte already at the destination. */
+    lookup = page | (color << 8) | *(volatile uint8_t *)(uintptr_t)output;
+    *(volatile uint8_t *)(uintptr_t)output = *(const volatile uint8_t *)(uintptr_t)lookup;
 }
 
 
@@ -8939,68 +8855,68 @@ void Lisa_DrawRasterPerspectiveTriangle(const LisaRasterPerspectiveTriangleComma
 #undef LISA_CLIP_PRODUCT_HIGH
 #undef LISA_RAISE_INTEGER_DIVIDE_FAULT
 
-/* @original Lisa_ClearRasterCommand (IGN_WIN.EXE @ 0x00454548, original source unknown)
- * ESI supplies the packet; EDI remains the live list cursor. The block
- * loop starts unconditionally, including when its count is zero. */
-__declspec(naked)
-void Lisa_ClearRasterCommand(const LisaRasterClearCommand *command)
+/* @original Lisa_ClearRasterCommand (IGN_WIN.EXE @ 0x00454548)
+ * Behavioral review: tracking/behavior/0x54548.json
+ */
+void Lisa_ClearRasterCommand(LisaRasterClearCursor *cursor)
 {
-    enum { CLEAR_COLOR = offsetof(LisaRasterClearCommand, color_index_word) };
-    __asm {
-        mov eax, g_lisaRasterCommandClip.bottom
-        sub eax, g_lisaRasterCommandClip.top
-        inc eax
-        mov g_lisaRasterClearWork.rows, eax
-        mov eax, g_lisaRasterCommandClip.right
-        sub eax, g_lisaRasterCommandClip.left
-        inc eax
-        mov ebx, g_lisaRasterizerWidth
-        sub ebx, eax
-        mov g_lisaRasterClearWork.row_skip, ebx
-        mov ebx, eax
-        shr eax, 4
-        mov g_lisaRasterClearWork.block_columns, eax
-        and ebx, 15
-        mov g_lisaRasterClearWork.tail_pixels, ebx
-        mov eax, g_lisaRasterCommandClip.top
-        imul eax, g_lisaRasterizerWidth
-        add eax, g_lisaRasterCommandClip.left
-        add eax, g_lisaRasterCommandFrame
-        mov ecx, [esi]LisaRasterClearCommand.shading_word
-        shr ecx, 8
-        mov ch, byte ptr [esi + CLEAR_COLOR]
-        add ecx, g_lisaRasterCommandLookup
-        mov bl, [ecx]
-        mov bh, [ecx]
-        shl ebx, 16
-        mov bl, [ecx]
-        mov bh, [ecx]
-    clear_row:
-        mov edx, g_lisaRasterClearWork.block_columns
-    clear_block:
-        mov [eax], ebx
-        mov [eax+4], ebx
-        mov [eax+8], ebx
-        mov [eax+12], ebx
-        add eax, 16
-        dec edx
-        jne short clear_block
-        cmp g_lisaRasterClearWork.tail_pixels, 0
-        je short end_row
-        mov edx, g_lisaRasterClearWork.tail_pixels
-    clear_pixel:
-        mov [eax], bl
-        inc eax
-        dec edx
-        jne short clear_pixel
-    end_row:
-        add eax, g_lisaRasterClearWork.row_skip
-        add esi, g_lisaRasterClearWork.row_skip
-        add esi, g_lisaRasterClearWork.row_skip
-        dec g_lisaRasterClearWork.rows
-        jne short clear_row
-        jmp Lisa_ExecuteRasterCommands + LISA_PACKET_LOOP_OFFSET
-    }
+    const volatile LisaRasterClearCommand *command = cursor->command;
+    volatile LisaRasterClearWork *work = &g_lisaRasterClearWork;
+    uint32_t packet = (uint32_t)(uintptr_t)command;
+    volatile uint32_t width, output, index;
+    uint32_t count, rows, fill;
+    const volatile uint8_t *shade;
+
+    rows = g_lisaRasterCommandClip.bottom;
+    work->rows = rows - (uint32_t)g_lisaRasterCommandClip.top + 1u;
+    width = g_lisaRasterCommandClip.right;
+    width = width - (uint32_t)g_lisaRasterCommandClip.left + 1u;
+    work->row_skip = (uint32_t)g_lisaRasterizerWidth - width;
+    work->block_columns = width >> 4;
+    work->tail_pixels = width & 15u;
+
+    output = g_lisaRasterCommandClip.top;
+    output *= (uint32_t)g_lisaRasterizerWidth;
+    output += (uint32_t)g_lisaRasterCommandClip.left;
+    output += (uint32_t)(uintptr_t)g_lisaRasterCommandFrame;
+    index = (command->shading_word >> 8) & 0xffff00ffu;
+    index |= (uint32_t)*(const volatile uint8_t *)&command->color_index_word << 8;
+    shade = (const volatile uint8_t *)((uintptr_t)g_lisaRasterCommandLookup + index);
+    /* Four distinct reads, high half first. */
+    fill = (uint32_t)*shade << 16;
+    fill |= (uint32_t)*shade << 24;
+    fill |= *shade;
+    fill |= (uint32_t)*shade << 8;
+
+    do {
+        count = work->block_columns;
+        /* A width below 16 still enters the loop and underflows the count. */
+        do {
+            volatile uint32_t *block = (volatile uint32_t *)(uintptr_t)output;
+            block[0] = fill;
+            block[1] = fill;
+            block[2] = fill;
+            block[3] = fill;
+            output += 16u;
+        } while (--count != 0);
+        if (work->tail_pixels != 0) {
+            count = work->tail_pixels;
+            do {
+                *(volatile uint8_t *)(uintptr_t)output = (uint8_t)fill;
+                ++output;
+            } while (--count != 0);
+        }
+        output += work->row_skip;
+        packet += work->row_skip;
+        packet += work->row_skip;
+        rows = work->rows - 1u;
+        work->rows = rows;
+    } while (rows != 0);
+    cursor->command = (const LisaRasterClearCommand *)(uintptr_t)packet;
+    cursor->output = (uint8_t *)(uintptr_t)output;
+    cursor->color_word = fill;
+    cursor->block_remaining = count;
+    cursor->shade = (const uint8_t *)shade;
 }
 
 #undef LISA_PACKET_LOOP_OFFSET
@@ -9013,6 +8929,8 @@ void Lisa_ClearRasterCommand(const LisaRasterClearCommand *command)
 __declspec(naked)
 int32_t Lisa_ExecuteRasterCommands(void)
 {
+    enum { CLEAR_RESULT_BYTES = offsetof(LisaRasterClearCursor, next_command) -
+                                offsetof(LisaRasterClearCursor, output) };
     /* ESI carries the context, then the packet. EDI carries the next list
      * slot. PUSHAD remains live across every indirect threaded transfer. */
     __asm {
@@ -9096,7 +9014,9 @@ int32_t Lisa_ExecuteRasterCommands(void)
         pop edi
         jmp next_command
     draw_lookup_triangle:
+        push esi
         call Lisa_DrawRasterLookupTriangle
+        pop eax
         jmp next_command
     draw_perspective:
         push edi
@@ -9115,6 +9035,40 @@ int32_t Lisa_ExecuteRasterCommands(void)
         push esi
         call Lisa_DrawRasterShadedTriangle
         pop eax
+        jmp next_command
+        /* The remaining threaded loop owns the private command ABI. Restore
+         * its live registers around the typed point and clear entries. */
+    draw_point:
+        push edx
+        push ecx
+        push esi
+        call Lisa_DrawRasterPoint
+        pop esi
+        pop ecx
+        pop edx
+        jmp next_command
+    draw_lookup_point:
+        push edx
+        push ecx
+        push esi
+        call Lisa_DrawRasterLookupPoint
+        pop esi
+        pop ecx
+        pop edx
+        jmp next_command
+    clear_rectangle:
+        push edi
+        sub esp, CLEAR_RESULT_BYTES
+        push esi
+        push esp
+        call Lisa_ClearRasterCommand
+        pop eax
+        pop esi
+        pop eax
+        pop ebx
+        pop edx
+        pop ecx
+        pop edi
         jmp next_command
     }
 }

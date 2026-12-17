@@ -824,3 +824,22 @@ interruption causes remain open. This bounded route does not establish target
 call counts, complete parent behavior, multiplayer, Championship progression,
 all assets or tracks, physics, timing, pixel or audio fidelity. It predates the
 pause-menu follow-up. Live counts: `python tools/port_status.py`.
+
+## Automatic pause/quit return on `107f867`
+
+The [authenticated original](../build/game-smoke/a9fd3547d9e976ffd4f429b2ea3f0643c0dc1f77/5e3df908c8394493996cea1698010bbc/result.json)
+and [qualified game](../build/game-smoke/a9fd3547d9e976ffd4f429b2ea3f0643c0dc1f77/a3927596eae841d191e6b064a35ec2f3/result.json)
+passed `--through return --start-race --seconds 40` in separate private Wine
+prefixes on Xwayland. The observer recorded these first checkpoint times in ms:
+
+| Image | Responsive startup | Active menu | Load | Advancing non-demo race | Menu return |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Original | 1405 | 1405 | 9303 | 9587 | 19112 |
+| Qualified | 883 | 883 | 8740 | 8906 | 18535 |
+
+Both traces show four Return inputs before racing, six racers and the
+Escape, Down, Down, Return, Y quit sequence. Both runs ended at the observer
+deadline after menu return. This is an early quit, without a finish, results,
+normal-exit observation, visual or audio verdict. It checks one single-player
+route after the pause and network changes. It does not exercise a live
+multiplayer session or establish which network functions ran.

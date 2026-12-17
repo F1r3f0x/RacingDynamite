@@ -1,5 +1,9 @@
 # Windows destination-lookup triangle command
 
+The [current C review](../ports/lisa-lookup.md) uses the complete pinned
+owner, both game callers and separate mutation controls for all four entries.
+The original register interfaces and earlier builds below are historical.
+
 Primary target is `Ignition/Ignition/IGN_WIN.EXE`, SHA256
 `7665e4e736bfd6c90790cedbb27e2de7e98a167374eb77933533c54ef0dc8782`,
 preferred base VA400000. Ghidra's authentic active program is the user's

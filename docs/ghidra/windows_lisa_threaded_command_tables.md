@@ -1,5 +1,10 @@
 # LISA command dispatcher and initializer tables
 
+For the current C entries at slots 0, 1, 2 and 19, see
+[command behavior and private adapters](../ports/lisa-lookup.md). The
+instruction sizes and earlier adapter arrangements below record historical
+matching work. The dispatcher itself remains open.
+
 The dispatcher at RVA 0x4F0E9 takes its context in ESI. The menu and race
 bridges call that register entry. The original saves all registers, publishes
 the context, reads the list into EDI, and writes the framebuffer, lookup

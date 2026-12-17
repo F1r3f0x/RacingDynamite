@@ -1,5 +1,9 @@
 # Windows raster command zero: viewport clear
 
+The [current C implementation and controls](../ports/lisa-lookup.md) restore
+the six-word cursor at the packet-loop boundary. Earlier compiler and native
+diagnostics below describe previous implementations.
+
 Primary target `Ignition/Ignition/IGN_WIN.EXE`, SHA256
 `7665e4e736bfd6c90790cedbb27e2de7e98a167374eb77933533c54ef0dc8782`,
 preferred base VA400000. Ghidra's active authentic program is the user-provided

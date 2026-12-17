@@ -13,16 +13,15 @@ typedef char LisaRasterCommandTablesSize132[(sizeof(LisaRasterCommandTables) == 
 #define ENTRY(offset) ((LisaRasterCommandTarget)&Lisa_ExecuteRasterCommands[offset])
 enum {
     INVALID = 0xb1, QUAD = 0xb8, TEXTURED = 0xbf, WRAPPED = 0xcc,
-    COMPOSITED = 0xd9, LOOKUP_TRIANGLE = 0xe6, PERSPECTIVE = 0xed,
-    FLAT_TRIANGLE = 0xfa,
-    SHADED_TRIANGLE = 0x103
+    COMPOSITED = 0xd9, LOOKUP_TRIANGLE = 0xe6, PERSPECTIVE = 0xef,
+    FLAT_TRIANGLE = 0xfc, SHADED_TRIANGLE = 0x105,
+    POINT = 0x10e, LOOKUP_POINT = 0x11e, CLEAR_RECTANGLE = 0x12e
 };
 
 /* Interior offsets are verified against the complete compiled dispatcher. */
 LisaRasterCommandTables g_lisaRasterCommandTables = {
     {
-        (LisaRasterCommandTarget)Lisa_ClearRasterCommand, (LisaRasterCommandTarget)Lisa_DrawRasterPoint,
-        (LisaRasterCommandTarget)Lisa_DrawRasterLookupPoint, ENTRY(INVALID),
+        ENTRY(CLEAR_RECTANGLE), ENTRY(POINT), ENTRY(LOOKUP_POINT), ENTRY(INVALID),
         ENTRY(INVALID), ENTRY(INVALID), ENTRY(INVALID), ENTRY(QUAD),
         ENTRY(INVALID), ENTRY(INVALID), ENTRY(INVALID), (LisaRasterCommandTarget)Lisa_DrawRasterFlatLine,
         (LisaRasterCommandTarget)Lisa_DrawRasterShadedLine, (LisaRasterCommandTarget)Lisa_DrawRasterLookupLine, ENTRY(INVALID), ENTRY(FLAT_TRIANGLE),

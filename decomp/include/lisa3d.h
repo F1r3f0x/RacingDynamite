@@ -729,22 +729,19 @@ extern uint8_t * volatile g_lisaRasterCommandFrame;
 extern const uint8_t * volatile g_lisaRasterCommandLookup;
 extern LisaRasterCommandRect volatile g_lisaRasterCommandClip;
 extern LisaRasterClearWork volatile g_lisaRasterClearWork;
-/* The threaded clear reads its packet from ESI and resumes the packet list. */
-void Lisa_ClearRasterCommand(const LisaRasterClearCommand *command);
+/* Typed C calls from the dispatcher's private packet adapters. The clear
+ * cursor carries the command and next slot plus four live output words. */
+void Lisa_ClearRasterCommand(LisaRasterClearCursor *cursor);
 extern volatile LisaRasterLookupTriangleWork g_lisaRasterLookupTriangleWork;
 extern volatile int32_t g_lisaRasterClipRightEnd;
-/* Private register entries. ESI points to the first vertex and EDI to the last. */
+/* Vertices are passed explicitly; both helpers publish into the same work area. */
 void Lisa_InitLookupTriangleLeftEdge(const volatile LisaRasterVertex8 *first,
     const volatile LisaRasterVertex8 *last);
 void Lisa_InitLookupTriangleRightEdge(const volatile LisaRasterVertex8 *first,
     const volatile LisaRasterVertex8 *last);
-/* Private row entry, clobbers all working registers including EBP. */
 void Lisa_DrawLookupTriangleRows(void);
-/* ESI packet, preserves the dispatcher cursor in EDI. */
 void Lisa_DrawRasterLookupTriangle(const LisaRasterLookupTriangleCommand *command);
 extern volatile LisaRasterPointClip g_lisaRasterPointClip;
-/* Threaded entries. These packet types describe ESI; both jump back through
- * the live EDI list cursor. Dispatch through the command table. */
 void Lisa_DrawRasterPoint(const LisaRasterPointCommand *command);
 void Lisa_DrawRasterLookupPoint(const LisaRasterLookupPointCommand *command);
 
