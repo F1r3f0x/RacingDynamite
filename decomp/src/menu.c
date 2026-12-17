@@ -5087,214 +5087,95 @@ void Menu_PopulateSpatialGridCell(int32_t *cell, int32_t x, int32_t y)
     }
 }
 
-/*
- * @original Menu_SaveSpatialGrid (IGN_WIN.EXE @ 0x004127C0, menu.c)
- * @fidelity EXACT
- */
-/* Keep the original cursor rebasing and serialization order. */
-__declspec(naked)
+/* @original Menu_SaveSpatialGrid (IGN_WIN.EXE @ 0x004127C0, menu.c) */
 int32_t Menu_SaveSpatialGrid(const char *filename, int32_t base_offset)
 {
-    __asm {
-        sub esp, 0xc
-        push ebx
-        push esi
-        push edi
-        push ebp
-        push 0x1e8480
-        call malloc
-        add esp, 4
-        mov ebx, eax
-        mov eax, dword ptr [g_menuSpatialGridNodesCur]
-        mov ecx, dword ptr [g_menuSpatialGridNodes]
-        sub eax, ecx
-        mov ebp, 0x18
-        cdq
-        idiv ebp
-        mov ecx, dword ptr [g_menuSpatialGridPtrsACur]
-        mov edx, dword ptr [g_menuSpatialGridPtrsA]
-        sub ecx, edx
-        mov ebp, dword ptr [g_menuSpatialGridPtrsB]
-        sar ecx, 2
-        mov edx, dword ptr [g_menuSpatialGridWidth]
-        mov dword ptr [esp + 0x10], ecx
-        mov ecx, dword ptr [g_menuSpatialGridPtrsBCur]
-        sub ecx, ebp
-        mov dword ptr [ebx], edx
-        sar ecx, 2
-        mov ebp, dword ptr [g_menuSpatialGridHeight]
-        mov dword ptr [esp + 0x14], ecx
-        mov dword ptr [ebx + 4], ebp
-        mov ecx, dword ptr [g_menuSpatialGridCellH]
-        mov dword ptr [ebx + 8], ecx
-        mov edx, dword ptr [g_menuSpatialGridCellW]
-        mov dword ptr [ebx + 0xc], edx
-        mov edx, dword ptr [esp + 0x10]
-        mov ebp, dword ptr [g_menuSpatialGridCols]
-        mov dword ptr [ebx + 0x10], ebp
-        mov ebp, dword ptr [esp + 0x14]
-        mov ecx, dword ptr [g_menuSpatialGridRows]
-        xor esi, esi
-        mov dword ptr [ebx + 0x14], ecx
-        mov dword ptr [ebx + 0x18], eax
-        mov dword ptr [ebx + 0x1c], edx
-        lea edx, [ebx + 0x24]
-        mov dword ptr [ebx + 0x20], ebp
-        mov ecx, dword ptr [g_menuSpatialGridCols]
-        imul ecx, dword ptr [g_menuSpatialGridRows]
-        test ecx, ecx
-        jle short prepare_node_copy
-        xor edi, edi
+    volatile uint32_t *buffer = (volatile uint32_t *)malloc(2000000u);
+    volatile uint32_t *out;
+    int32_t node_count, count_a, count_b, count, i;
+    /* Keep VC4.2's shared reads in order across the header and rebase passes. */
+    volatile uintptr_t cursor, base;
+    volatile uint32_t width, columns, value;
 
-    copy_cells:
-        mov ecx, dword ptr [g_menuSpatialGridCells]
-        add edx, 0xc
-        add ecx, edi
-        inc esi
-        add edi, 0xc
-        mov ebp, dword ptr [ecx]
-        mov dword ptr [edx - 0xc], ebp
-        mov ebp, dword ptr [ecx + 4]
-        mov dword ptr [edx - 8], ebp
-        mov ecx, dword ptr [ecx + 8]
-        mov dword ptr [edx - 4], ecx
-        mov ecx, dword ptr [g_menuSpatialGridCols]
-        imul ecx, dword ptr [g_menuSpatialGridRows]
-        cmp ecx, esi
-        jg short copy_cells
+    cursor = (uintptr_t)g_menuSpatialGridNodesCur;
+    base = (uintptr_t)g_menuSpatialGridNodes;
+    node_count = (int32_t)(cursor - base) / 24;
+    cursor = (uintptr_t)g_menuSpatialGridPtrsACur;
+    base = (uintptr_t)g_menuSpatialGridPtrsA;
+    count_a = (int32_t)(cursor - base) >> 2;
+    base = (uintptr_t)g_menuSpatialGridPtrsB;
+    width = (uint32_t)g_menuSpatialGridWidth;
+    cursor = (uintptr_t)g_menuSpatialGridPtrsBCur;
+    count_b = (int32_t)(cursor - base) >> 2;
 
-    prepare_node_copy:
-        test eax, eax
-        jle short prepare_first_table
-        xor ebp, ebp
-        mov dword ptr [esp + 0x18], eax
+    /* Allocation failure reaches the first header store. */
+    buffer[0] = width;
+    buffer[1] = (uint32_t)g_menuSpatialGridHeight;
+    buffer[2] = (uint32_t)g_menuSpatialGridCellH;
+    buffer[3] = (uint32_t)g_menuSpatialGridCellW;
+    buffer[4] = (uint32_t)g_menuSpatialGridCols;
+    buffer[5] = (uint32_t)g_menuSpatialGridRows;
+    buffer[6] = (uint32_t)node_count;
+    buffer[7] = (uint32_t)count_a;
+    buffer[8] = (uint32_t)count_b;
 
-    copy_nodes:
-        mov esi, dword ptr [g_menuSpatialGridNodes]
-        mov edi, edx
-        add esi, ebp
-        mov ecx, 6
-        rep movsd
-        add edx, 0x18
-        add ebp, 0x18
-        dec dword ptr [esp + 0x18]
-        jne short copy_nodes
-
-    prepare_first_table:
-        mov ecx, dword ptr [esp + 0x10]
-        test ecx, ecx
-        jle short prepare_second_table
-        xor edi, edi
-        mov esi, ecx
-
-    copy_first_table:
-        mov ecx, dword ptr [g_menuSpatialGridPtrsA]
-        add edx, 4
-        mov ebp, dword ptr [ecx + edi]
-        add edi, 4
-        dec esi
-        mov dword ptr [edx - 4], ebp
-        jne short copy_first_table
-
-    prepare_second_table:
-        mov ecx, dword ptr [esp + 0x14]
-        test ecx, ecx
-        jle short prepare_cell_offsets
-        xor edi, edi
-        mov esi, ecx
-
-    copy_second_table:
-        mov ecx, dword ptr [g_menuSpatialGridPtrsB]
-        add edx, 4
-        mov ebp, dword ptr [ecx + edi]
-        add edi, 4
-        dec esi
-        mov dword ptr [edx - 4], ebp
-        jne short copy_second_table
-
-    prepare_cell_offsets:
-        xor edx, edx
-        mov ecx, dword ptr [g_menuSpatialGridCols]
-        imul ecx, dword ptr [g_menuSpatialGridRows]
-        test ecx, ecx
-        jle short prepare_node_offsets
-        lea esi, [ebx + 0x24]
-
-    write_cell_offsets:
-        mov ebp, dword ptr [esi]
-        mov ecx, dword ptr [g_menuSpatialGridPtrsB]
-        sub ebp, ecx
-        add esi, 0xc
-        inc edx
-        mov dword ptr [esi - 0xc], ebp
-        mov edi, dword ptr [g_menuSpatialGridPtrsA]
-        mov ecx, dword ptr [esi - 8]
-        sub ecx, edi
-        mov dword ptr [esi - 8], ecx
-        mov ecx, dword ptr [g_menuSpatialGridCols]
-        imul ecx, dword ptr [g_menuSpatialGridRows]
-        cmp ecx, edx
-        jg short write_cell_offsets
-
-    prepare_node_offsets:
-        lea ecx, [edx + edx*2]
-        lea edi, [ebx + ecx*4 + 0x24]
-        xor ecx, ecx
-        test eax, eax
-        jle short prepare_pointer_offsets
-        lea esi, [edi + 0x14]
-        mov edx, dword ptr [esp + 0x24]
-        mov ecx, eax
-
-    write_node_offsets:
-        mov ebp, dword ptr [esi]
-        add esi, 0x18
-        sub ebp, edx
-        dec eax
-        mov dword ptr [esi - 0x18], ebp
-        jne short write_node_offsets
-
-    prepare_pointer_offsets:
-        lea eax, [ecx + ecx*2]
-        lea esi, [edi + eax*8]
-        xor edi, edi
-        mov eax, dword ptr [esp + 0x10]
-        add eax, dword ptr [esp + 0x14]
-        test eax, eax
-        jle short save_grid
-        mov ecx, esi
-        mov edi, eax
-
-    write_pointer_offsets:
-        mov ebp, dword ptr [ecx]
-        mov edx, dword ptr [g_menuSpatialGridNodes]
-        sub ebp, edx
-        add ecx, 4
-        dec eax
-        nop
-        mov dword ptr [ecx - 4], ebp
-        jne short write_pointer_offsets
-
-    save_grid:
-        lea eax, [esi + edi*4]
-        mov ecx, dword ptr [esp + 0x20]
-        sub eax, ebx
-        push eax
-        push ebx
-        push ecx
-        call File_Write
-        add esp, 0xc
-        push ebx
-        call free
-        add esp, 4
-        mov eax, 1
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, 0xc
-        ret
+    out = buffer + 9;
+    columns = (uint32_t)g_menuSpatialGridCols;
+    count = (int32_t)(columns * (uint32_t)g_menuSpatialGridRows);
+    for (i = 0; i < count; ++i) {
+        const volatile uint32_t *cell = (const volatile uint32_t *)g_menuSpatialGridCells + 3u * i;
+        out[0] = cell[0];
+        out[1] = cell[1];
+        out[2] = cell[2];
+        out += 3;
+        columns = (uint32_t)g_menuSpatialGridCols;
+        count = (int32_t)(columns * (uint32_t)g_menuSpatialGridRows);
     }
+    for (i = 0; i < node_count; ++i) {
+        const volatile uint32_t *node = (const volatile uint32_t *)g_menuSpatialGridNodes + 6u * i;
+        int word;
+        for (word = 0; word < 6; ++word)
+            out[word] = node[word];
+        out += 6;
+    }
+    for (i = 0; i < count_a; ++i) {
+        const volatile uint32_t *list = (const volatile uint32_t *)g_menuSpatialGridPtrsA;
+        *out++ = list[i];
+    }
+    for (i = 0; i < count_b; ++i) {
+        const volatile uint32_t *list = (const volatile uint32_t *)g_menuSpatialGridPtrsB;
+        *out++ = list[i];
+    }
+
+    /* The rebase pass starts again at the header and uses its own live
+     * cell count. Even null cell pointers are converted to offsets. */
+    out = buffer + 9;
+    columns = (uint32_t)g_menuSpatialGridCols;
+    count = (int32_t)(columns * (uint32_t)g_menuSpatialGridRows);
+    for (i = 0; i < count; ++i) {
+        value = out[0];
+        base = (uintptr_t)g_menuSpatialGridPtrsB;
+        out[0] = value - base;
+        base = (uintptr_t)g_menuSpatialGridPtrsA;
+        out[1] = out[1] - base;
+        out += 3;
+        columns = (uint32_t)g_menuSpatialGridCols;
+        count = (int32_t)(columns * (uint32_t)g_menuSpatialGridRows);
+    }
+    for (i = 0; i < node_count; ++i) {
+        out[5] -= (uint32_t)base_offset;
+        out += 6;
+    }
+    count = (int32_t)((uint32_t)count_a + (uint32_t)count_b);
+    for (i = 0; i < count; ++i) {
+        value = *out;
+        base = (uintptr_t)g_menuSpatialGridNodes;
+        *out++ = value - base;
+    }
+
+    File_Write(filename, (const void *)buffer, (uintptr_t)out - (uintptr_t)buffer);
+    free((void *)buffer);
+    return 1;
 }
 
 typedef struct MenuSpatialRayPair {

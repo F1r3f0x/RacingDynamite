@@ -1,0 +1,41 @@
+{
+  "rva": 75712,
+  "symbol": "Menu_SaveSpatialGrid",
+  "owner": "decomp/src/menu.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "menu-spatial-save-v1",
+  "scope": "Compare the header, cell and triangle copies, both pointer lists, ordered rebasing and file bytes, wrapped and signed counts, live cell bounds, partial copies at guard pages and allocator/writer exits. The native caller builds a grid from one triangle, checks every word written by the real file writer and checks a failed open.",
+  "assumptions": [
+    "Pinned VC4.2 /TC and 32-bit x86 cdecl with clear direction flag. Counts and offsets use the original little-endian word layout.",
+    "The emulator controls malloc, File_Write and free at authenticated call targets. The native caller uses the production builder, writer and locked CRT."
+  ],
+  "exclusions": [
+    "Allocator and file-system internals, real short-write induction, fault recovery, stack aliasing and arbitrary concurrent writes.",
+    "Capacity safety, exhaustive meshes or corrupt grids, retail caller and gameplay reachability."
+  ],
+  "fixtures": {
+    "tests/menu_spatial_save/run.py": "efdde93031c878ccd76d09a215a880f74bba3e686db34fed73303bf7ca4c2335",
+    "tests/menu_spatial_save/contract.py": "0928caca61a924c963c210ffce9d3f6281f751846914974c2b92d1276526a8a8",
+    "tests/menu_spatial_save/caller.c": "b7288273d444e02fccfc569bbd183475b714e86df0f7c16fb40cbd9b0afe5788",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
+  },
+  "review": {
+    "commit": "693438afd9c7ac5dbacce9341aa4fa9d7a3734f2",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-menu-spatial-save/reviewed",
+    "result": "build/menu-spatial-save-contract/64b46cb8b3c24414bf26bdd3bab535fe/result.json",
+    "result_sha256": "65ea3cfcd288c22b5642ce8b2e62367da3ebc3c952ec18ec8ab3fa13ef80c284",
+    "owner_sha256": "01728b1d9785328b31e881b4dd2ee0c26025dc665dce00cb2bde3e07069e509d",
+    "link_report_sha256": "4aaeb8b622a79665283c35ff661cbe787b5500182e02c06e682ed0cd08b2499f",
+    "cases_sha256": "51a30da38b2a1a13bba9616ec8c0620fba05ddde5c14e08188aeb0f0fe581fac",
+    "cases": 11,
+    "mutation_detections": 5,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 41
+    }
+  }
+}

@@ -307,6 +307,31 @@ safety, allocation failure, file serialization and general track coverage.
 - Writes the serialized stream via `File_Write(filename, buf, total_bytes)` (`0x00457590`).
 - Frees `buf` and returns `1`.
 
+### Behavioral review of the serializer
+
+The [C serializer](../../decomp/src/menu.c) writes the nine-word header and
+copies the cells, triangle records, A list and B list before changing any
+offsets in the copy. It rebases cell words against B and A in that order,
+including zero pointers. It subtracts the supplied base from each triangle
+owner and the live node base from each list word. The output size comes from
+the rebase pass. Both cell loops read the live grid dimensions. The two list
+copies use separate positive counts, while the last pass uses their wrapped
+signed sum. A negative count in one list can shorten the written file.
+
+The 2,000,000-byte allocation is unchecked. A null result faults on the
+first header store. After the file writer returns, the serializer frees the
+buffer and returns one even if the writer reported an open or short-write
+error. The [differential comparison](../../tests/menu_spatial_save/contract.py)
+checks the serialized bytes, call and memory-access order, wrapped products,
+changing cell dimensions and partial copies at guard pages. Its file and
+allocator responses are controlled. The [native caller](../../tests/menu_spatial_save/caller.c)
+builds a two-by-two grid from one triangle, checks every file word and tests
+a failed open. Reversing the owner offset fails the file check.
+The [review](../../tracking/behavior/0x127c0.json) records the covered cases.
+The authenticated code scan found no direct call to the serializer. These
+controls cover the file format and its write path, with capacity, malformed
+grids and gameplay coverage outside their scope.
+
 ---
 
 ## Verification
