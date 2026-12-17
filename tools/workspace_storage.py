@@ -139,8 +139,38 @@ def check_storage(workspace, scratch_parent=None):
     return report
 
 
+def full_interval(report):
+    """Scale full-workspace scan interval from available budget headroom."""
+    if MONITOR_SECONDS < 1 or not isinstance(report, dict) or 'allocated_bytes' not in report:
+        return MONITOR_SECONDS
+    headroom = (LIMIT_BYTES - HEADROOM_BYTES) - report['allocated_bytes']
+    if headroom >= 20_000_000_000:
+        return 120.0
+    if headroom >= 5_000_000_000:
+        return 45.0
+    return float(MONITOR_SECONDS)
+
+
+def _quick_scratch_exceeds(workspace, scratch_parent, last_report):
+    """Check disposable scratch growth between full scans without walking 200+ GB."""
+    if scratch_parent is None or not isinstance(last_report, dict) or 'roots' not in last_report:
+        return True
+    ws_resolved = Path(workspace).resolve()
+    sp_resolved = Path(scratch_parent).resolve()
+    if not sp_resolved.exists() or sp_resolved == ws_resolved or sp_resolved.is_relative_to(ws_resolved):
+        return False
+    last_scratch = last_report['roots'].get(str(sp_resolved))
+    if last_scratch is None:
+        return True
+    scratch_report = measure(sp_resolved)
+    base_bytes = last_report['allocated_bytes'] - last_scratch
+    projected = base_bytes + scratch_report['allocated_bytes']
+    return projected >= (LIMIT_BYTES - HEADROOM_BYTES) - 1_000_000_000
+
+
 def run_guarded(command, environment, workspace, scratch_parent):
     """Monitor only our foreground process group; never kill unrelated workers."""
+    import time
     child = None
     interrupted = None
 
@@ -155,6 +185,8 @@ def run_guarded(command, environment, workspace, scratch_parent):
 
     signals = (signal.SIGINT, signal.SIGTERM)
     handlers = {kind: signal.signal(kind, forward) for kind in signals}
+    last_full_time = None
+    last_report = None
     try:
         child = subprocess.Popen(command, env=environment, start_new_session=True)
         if interrupted is not None:
@@ -165,7 +197,15 @@ def run_guarded(command, environment, workspace, scratch_parent):
                 break
             except subprocess.TimeoutExpired:
                 try:
-                    check_storage(workspace, scratch_parent)
+                    now = time.monotonic()
+                    need_full = (
+                        last_full_time is None
+                        or (now - last_full_time) >= full_interval(last_report)
+                        or _quick_scratch_exceeds(workspace, scratch_parent, last_report)
+                    )
+                    if need_full:
+                        last_report = check_storage(workspace, scratch_parent)
+                        last_full_time = time.monotonic()
                 except (ValueError, OSError, subprocess.SubprocessError) as exc:
                     print(f'Build stopped by storage guard: {exc}', file=sys.stderr)
                     forward(signal.SIGTERM, None)

@@ -5,9 +5,12 @@ import select
 import json
 import os
 from pathlib import Path
+import re
 import shutil
+import signal
 import subprocess
 import sys
+import threading
 import time
 import uuid
 
@@ -167,7 +170,70 @@ def quit_race(process, trace, log, env):
             time.sleep(0.7)
 
 
-def observe(out, game, addresses, args, screen):
+_XRANDR_CURRENT_RE = re.compile(r'(\d+x\d+)\s+\d+\.\d+\*')
+
+
+def process_lineage(pid=None):
+    """Walk /proc/<pid>/stat parent chain on Linux for interruption attribution."""
+    lineage = []
+    if not sys.platform.startswith('linux'):
+        return lineage
+    cur = os.getpid() if pid is None else int(pid)
+    seen = set()
+    while cur > 0 and cur not in seen and len(lineage) < 32:
+        seen.add(cur)
+        stat_path = Path(f'/proc/{cur}/stat')
+        if not stat_path.is_file():
+            break
+        try:
+            raw = stat_path.read_text(errors='replace')
+            lparen = raw.find('(')
+            rparen = raw.rfind(')')
+            if lparen < 0 or rparen < 0:
+                break
+            comm = raw[lparen + 1:rparen]
+            rest = raw[rparen + 2:].split()
+            ppid = int(rest[1]) if len(rest) > 1 else 0
+            cmd_path = Path(f'/proc/{cur}/cmdline')
+            cmdline = ''
+            if cmd_path.is_file():
+                cmdline = cmd_path.read_bytes().replace(b'\0', b' ').decode(errors='replace').strip()
+            lineage.append(dict(pid=cur, ppid=ppid, comm=comm, cmdline=cmdline))
+            if cur == 1 or ppid <= 0:
+                break
+            cur = ppid
+        except OSError:
+            break
+    return lineage
+
+
+def query_active_mode(screen):
+    """Return active WxH mode from xrandr --current, or None if unavailable."""
+    try:
+        out = subprocess.check_output(
+            ['xrandr', '--current'],
+            env=dict(os.environ, DISPLAY=screen),
+            text=True,
+            stderr=subprocess.DEVNULL,
+            timeout=5,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    match = _XRANDR_CURRENT_RE.search(out)
+    return match.group(1) if match else None
+
+
+def _poll_modes(stop_event, screen, started, timeline):
+    last_mode = None
+    while not stop_event.is_set():
+        mode = query_active_mode(screen)
+        if mode is not None and mode != last_mode:
+            timeline.append(dict(elapsed_ms=round((time.monotonic() - started) * 1000), mode=mode))
+            last_mode = mode
+        stop_event.wait(1.0)
+
+
+def observe(out, game, addresses, args, screen, report=None):
     seconds, backend = args.seconds, args.display
     from build_link_host import verified_host
     from lisa_port_contract import compiler_environment
@@ -184,6 +250,8 @@ def observe(out, game, addresses, args, screen):
                            timeout=timeout, check=True)
 
     source = ROOT/'tests/game_smoke/observer.c'
+    if report is not None:
+        report['phase'] = 'compile_observer'
     run(['wine', str(compiler/'bin/CL.EXE'), '/nologo', '/TC', '/c', '/O2',
          '/Foobserver.obj', windows_path(source)], 'compiler.log')
     run([str(host), str(compiler/'bin/LINK.EXE'), '/NOLOGO', '/SUBSYSTEM:CONSOLE',
@@ -197,11 +265,20 @@ def observe(out, game, addresses, args, screen):
         # Let the bootstrap desktop exit before launching the configured desktop.
         run(['wineserver', '-w'], 'desktop-wait.log', timeout=45)
     env['WINEDEBUG'] = '-all,err+all,+ddraw' if args.trace_display else '-all,err+all'
+    mode_timeline = []
+    mode_stop = threading.Event()
+    mode_thread = None
     try:
+        if report is not None:
+            report['phase'] = 'running_game'
         command = ['wine', str(out/'observer.exe'), str(seconds),
                    *(f'{address:x}' for address in addresses.values())]
         with (out/'game.log').open('wb') as log, subprocess.Popen(
                 command, cwd=game, env=env, stdout=log, stderr=subprocess.STDOUT) as process:
+            if backend == 'xwayland':
+                mode_thread = threading.Thread(
+                    target=_poll_modes, args=(mode_stop, screen, time.monotonic(), mode_timeline), daemon=True)
+                mode_thread.start()
             try:
                 if args.start_race:
                     if backend != 'xwayland' or screen == os.environ.get('DISPLAY'):
@@ -212,6 +289,11 @@ def observe(out, game, addresses, args, screen):
                 if process.wait(timeout=seconds+60):
                     raise subprocess.CalledProcessError(process.returncode, command)
             finally:
+                mode_stop.set()
+                if mode_thread is not None:
+                    mode_thread.join(timeout=5)
+                if report is not None and mode_timeline:
+                    report['mode_timeline'] = mode_timeline
                 if process.poll() is None:
                     process.kill()
                     process.wait()
@@ -234,6 +316,8 @@ def main():
                      default='xwayland' if os.environ.get('WAYLAND_DISPLAY') else 'wine')
     cli.add_argument('--start-race', action='store_true',
                      help='Drive the default menus on a nested Xwayland display with xdotool')
+    cli.add_argument('--summary-json', type=Path,
+                     help='Optional path to write a compact milestone summary JSON')
     args = cli.parse_args()
     if args.start_race and (args.display != 'xwayland' or not shutil.which('xdotool')
                             or args.through not in ('load', 'race', 'return')):
@@ -273,14 +357,27 @@ def main():
                   observer_sha256=sha(ROOT/'tests/game_smoke/observer.c'), addresses=addresses,
                   seconds=args.seconds, through=args.through, trace_display=args.trace_display,
                   wine=subprocess.check_output(['wine', '--version'], text=True).strip(),
-                  runner_sha256=sha(Path(__file__)), passed=False)
+                  runner_sha256=sha(Path(__file__)), phase='staging', passed=False)
+
+    def handle_signal(signum, _frame):
+        report['interruption'] = dict(
+            signal=signum,
+            phase=report.get('phase'),
+            timestamp=time.time(),
+            lineage=process_lineage(),
+        )
+        raise KeyboardInterrupt(f'Interrupted by signal {signum}')
+
+    prev_handlers = {sig: signal.signal(sig, handle_signal) for sig in (signal.SIGTERM, signal.SIGINT)}
     try:
         install(disc, game)
         shutil.copyfile(image, game/'IGN_WIN.EXE')
         if sha(game/'IGN_WIN.EXE') != report['image_sha256']:
             raise ValueError('Game image changed during staging')
+        report['phase'] = 'display_init'
         with display(out, args.display) as screen:
-            observe(out, game, addresses, args, screen)
+            observe(out, game, addresses, args, screen, report=report)
+        report['phase'] = 'evaluating'
         trace = out/'states.txt'
         reached, termination, normal = evaluate(trace.read_text().splitlines())
         report.update(reached_ms=reached, termination=termination, trace_sha256=sha(trace))
@@ -301,12 +398,22 @@ def main():
                 report['passed'] = all(report[k] for k in ('menu','output','race'))
         else:
             report['passed'] = normal and args.through in reached
-    except Exception as exc:
+        report['phase'] = 'completed'
+    except BaseException as exc:
         report['error'] = str(exc)
         raise
     finally:
+        for sig, handler in prev_handlers.items():
+            signal.signal(sig, handler)
         report['files'] = {p.name: sha(p) for p in out.iterdir() if p.is_file()}
         (out/'result.json').write_text(json.dumps(report, indent=2)+'\n')
+        if args.summary_json is not None:
+            compact = {k: report[k] for k in (
+                'tree', 'original', 'through', 'passed', 'reached_ms', 'termination',
+                'mode_timeline', 'interruption') if k in report}
+            compact['report'] = str(out/'result.json')
+            args.summary_json.parent.mkdir(parents=True, exist_ok=True)
+            args.summary_json.write_text(json.dumps(compact, indent=2)+'\n')
         print(json.dumps(report, indent=2))
     return 0 if report['passed'] else 1
 

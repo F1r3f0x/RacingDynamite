@@ -110,9 +110,49 @@ def check(root, names):
     print(f'Checked {len(names)} files, {total:,} bytes, {len(data)} dispositions and three LISA source blobs.')
 
 
+def budget_report(root, names):
+    from collections import defaultdict
+    fixtures = {name for record in records(root).values() for name in record['fixtures']}
+    by_bucket = defaultdict(lambda: [0, 0])
+    unreferenced_tests = []
+    total = fixture_bytes = 0
+    for name in names:
+        size = (root / name).stat().st_size
+        total += size
+        if name.startswith('tests/') and name in fixtures:
+            fixture_bytes += size
+            bucket = 'tests/ (fixture budget)'
+        else:
+            if name.startswith('tests/'):
+                unreferenced_tests.append((size, name))
+            parts = Path(name).parts
+            bucket = '/'.join(parts[:2]) if parts[0] in ('docs', 'decomp', 'tracking') and len(parts) > 1 else parts[0]
+        by_bucket[bucket][0] += 1
+        by_bucket[bucket][1] += size
+    project_bytes = total - fixture_bytes
+    unreferenced_tests.sort(reverse=True)
+    return dict(
+        tracked_files=len(names),
+        project_bytes=project_bytes,
+        project_limit=MAX_TOTAL,
+        project_pct=round(project_bytes * 100 / MAX_TOTAL, 2),
+        fixture_bytes=fixture_bytes,
+        fixture_limit=MAX_FIXTURES,
+        fixture_pct=round(fixture_bytes * 100 / MAX_FIXTURES, 2),
+        top_directories=[dict(directory=k, files=cnt, bytes=b)
+                         for k, (cnt, b) in sorted(by_bucket.items(), key=lambda x: -x[1][1])[:15]],
+        unreferenced_test_files=dict(
+            count=len(unreferenced_tests),
+            bytes=sum(s for s, _ in unreferenced_tests),
+            top=[dict(path=n, bytes=s) for s, n in unreferenced_tests[:10]],
+        ),
+    )
+
+
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--base', help='Compare the working tree with a push or PR base')
+    parser.add_argument('--budget-report', action='store_true', help='Print JSON budget breakdown')
     args = parser.parse_args()
     if args.base is not None:
         base = ci_base(args.base)
@@ -120,3 +160,5 @@ if __name__ == '__main__':
             preserve(ROOT, base)
     names = subprocess.check_output(['git','ls-files','-z'],cwd=ROOT).decode().split('\0')[:-1]
     check(ROOT,names)
+    if args.budget_report:
+        print(json.dumps(budget_report(ROOT, names), indent=2))

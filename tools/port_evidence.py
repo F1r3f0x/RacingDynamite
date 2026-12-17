@@ -76,17 +76,18 @@ def artifact(receipt, name):
     return Path(receipt['proof'])/Path(name).relative_to(recorded)
 
 
-def replay_bytes(root, proof):
-    """Validate the stored bytes and, for compressed results, the original JSON too."""
+_AUX_NAMES = ('model-cases.json.gz', 'cases.json.gz', 'smoke.map.gz')
+
+
+def _verify_gzip_entry(root, proof):
+    """Validate a gzip-compressed proof artifact and return its decoded bytes."""
     name = Path(proof['result'])
     if name.is_absolute() or '..' in name.parts:
         raise ValueError('Replay result outside proof')
     raw = (root/name).read_bytes()
     if hashlib.sha256(raw).hexdigest() != proof['sha256']:
         raise ValueError('Qualified replay evidence changed')
-    if name.suffix != '.gz' and 'encoding' not in proof:
-        return raw
-    if proof.get('encoding') != 'gzip' or name.name != 'result.json.gz':
+    if proof.get('encoding') != 'gzip' or name.suffix != '.gz':
         raise ValueError('Unexpected replay encoding')
     size = proof['original_bytes']
     if type(size) is not int or size <= 0:
@@ -96,6 +97,89 @@ def replay_bytes(root, proof):
     if len(data) != size or hashlib.sha256(data).hexdigest() != proof['original_sha256']:
         raise ValueError('Original replay evidence changed')
     return data
+
+
+def replay_bytes(root, proof):
+    """Validate the stored bytes and, for compressed results, the original JSON too."""
+    name = Path(proof['result'])
+    if name.is_absolute() or '..' in name.parts:
+        raise ValueError('Replay result outside proof')
+    if name.suffix != '.gz' and 'encoding' not in proof:
+        raw = (root/name).read_bytes()
+        if hashlib.sha256(raw).hexdigest() != proof['sha256']:
+            raise ValueError('Qualified replay evidence changed')
+        return raw
+    if name.name != 'result.json.gz':
+        raise ValueError('Unexpected replay encoding')
+    return _verify_gzip_entry(root, proof)
+
+
+def _compress_single_file(root, target):
+    """Losslessly gzip-compress one fresh, unshared auxiliary output file."""
+    if (target.is_symlink() or not target.is_file() or target.stat().st_nlink != 1
+            or not target.resolve().is_relative_to(root.resolve())):
+        raise ValueError(f'Expected a fresh local auxiliary output: {target}')
+    data = target.read_bytes()
+    if not data:
+        return None
+    original = hashlib.sha256(data).hexdigest()
+    packed = gzip.compress(data, compresslevel=1, mtime=0)
+    if len(packed) >= len(data):
+        return None
+    output = target.with_name(target.name + '.gz')
+    name = output.relative_to(root).as_posix()
+    entry = dict(result=name, sha256=hashlib.sha256(packed).hexdigest(),
+                 encoding='gzip', original_sha256=original, original_bytes=len(data))
+    with output.open('xb') as stream:
+        stream.write(packed)
+        stream.flush()
+        os.fsync(stream.fileno())
+    if _verify_gzip_entry(root, entry) != data or target.read_bytes() != data:
+        raise ValueError(f'Lossless auxiliary verification failed: {target}')
+    if os.name == 'posix':
+        fd = os.open(output.parent, os.O_DIRECTORY | os.O_RDONLY)
+        try:
+            os.fsync(fd)
+        finally:
+            os.close(fd)
+    target.unlink()
+    return entry
+
+
+def compress_auxiliary_outputs(root, run_dir):
+    """Compress bulky auxiliary JSON/map outputs inside a fresh replay directory."""
+    if not run_dir.is_dir() or run_dir.is_symlink():
+        raise ValueError('Expected a local replay run directory')
+    targets = [run_dir/name for name in ('model-cases.json', 'cases.json')]
+    for subdir in sorted(run_dir.iterdir()):
+        if subdir.is_dir() and not subdir.is_symlink():
+            targets.append(subdir/'smoke.map')
+    compressed = []
+    for target in targets:
+        if target.exists() or target.is_symlink():
+            entry = _compress_single_file(root, target)
+            if entry is not None:
+                compressed.append(entry)
+    return sorted(compressed, key=lambda item: item['result'])
+
+
+def verify_auxiliary_outputs(root, proof):
+    """Validate all compressed auxiliary outputs recorded for a behavioral proof."""
+    entries = proof.get('compressed_aux', ())
+    if not entries:
+        return []
+    run_dir = (root/proof['result']).parent.resolve()
+    seen = set()
+    for item in entries:
+        name = Path(item['result'])
+        if name.name not in _AUX_NAMES or item['result'] in seen:
+            raise ValueError('Unexpected compressed auxiliary output: ' + item['result'])
+        resolved_parent = (root/name).parent.resolve()
+        if resolved_parent != run_dir and resolved_parent.parent != run_dir:
+            raise ValueError('Auxiliary output outside replay directory: ' + item['result'])
+        seen.add(item['result'])
+        _verify_gzip_entry(root, item)
+    return entries
 
 
 def store_replay(root, result, data):
@@ -206,9 +290,13 @@ def audit(root):
     if receipt.get('port_policy') != 'behavior-v1':
         raise ValueError('A behavioral qualification is required')
     packed = [p for p in receipt['behavioral_proofs'] if p.get('encoding') == 'gzip']
+    aux = [item for p in receipt['behavioral_proofs'] for item in p.get('compressed_aux', ())]
     return dict(tree=result['tree'], proof=receipt['proof'], replay_workers=receipt.get('replay_workers', 1),
                 compressed_reports=len(packed), original_json_bytes=sum(p['original_bytes'] for p in packed),
                 gzip_bytes=sum((Path(receipt['proof'])/p['result']).stat().st_size for p in packed),
+                compressed_aux_files=len(aux),
+                original_aux_bytes=sum(a['original_bytes'] for a in aux),
+                gzip_aux_bytes=sum((Path(receipt['proof'])/a['result']).stat().st_size for a in aux),
                 proof_contents=receipt.get('proof_contents'),
                 **verify_artifacts(receipt),
                 **storage(Path(receipt['proof'])))

@@ -921,6 +921,7 @@ def main():
     targets.add_argument('--json', action='store_true')
     targets.add_argument('--limit', type=int)
     targets.add_argument('--batch-size', type=int, help='Group remaining targets by owner, up to this many per group')
+    targets.add_argument('--fast', action='store_true', help='Skip full proof directory re-hashing when listing targets')
     check = sub.add_parser('check', help='Qualify the actual staged tree')
     check.add_argument('--staged', action='store_true', required=True)
     sub.add_parser('complete', help='Qualify the complete staged tree')
@@ -929,7 +930,7 @@ def main():
     try:
         if args.command == 'targets':
             from port_status import status
-            result = status(ROOT, remaining=True)
+            result = status(ROOT, remaining=True, fast=args.fast)
             if result['qualification'] != 'verified':
                 raise ValueError(result['reason'])
             targets = result['remaining_functions']

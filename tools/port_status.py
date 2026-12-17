@@ -116,12 +116,13 @@ def git(root, *args):
     return subprocess.check_output(['git', *args], cwd=root, text=True).strip()
 
 
-def status(root, number=None, *, baseline=False, remaining=False):
+def status(root, number=None, *, baseline=False, remaining=False, fast=False):
     if baseline:
         return historical(root, number)
     commit = git(root, 'rev-parse', 'HEAD')
     tree = git(root, 'rev-parse', commit + '^{tree}')
-    result = dict(basis='committed HEAD', commit=commit, tree=tree)
+    basis = 'committed HEAD (fast metadata check)' if fast else 'committed HEAD'
+    result = dict(basis=basis, commit=commit, tree=tree)
     receipt_path = find_receipt(root, tree)
     if receipt_path is None:
         return dict(result, qualification='unavailable', reason='No local qualification receipt for this tree',
@@ -160,13 +161,14 @@ def status(root, number=None, *, baseline=False, remaining=False):
     for path in paths:
         record = json.loads(git(root, 'show', f'{commit}:{path}'))
         accepted[record['rva']] = record
-    verify_behavioral_proofs(receipt, accepted)
+    verify_behavioral_proofs(receipt, accepted, verify_proof_tree=not fast)
     raw = git(root, 'grep', '-h', '-F', '"analysis_stage":"reconstructed"', commit, '--', 'tracking/records/functions')
     owners = {r['rva']: r['source_path'] for r in map(json.loads, raw.splitlines())}
     summarize = port_progress if receipt.get('port_policy') == 'behavior-v1' else progress
     summary, rows = summarize(rows, owners, receipt, accepted)
     result.update(qualification='verified', snapshot=receipt['snapshot'],
-                  pending_behavioral_rvas=receipt['pending_behavioral_rvas'])
+                  pending_behavioral_rvas=receipt['pending_behavioral_rvas'],
+                  proof_contents_checked=not fast)
     if number is not None:
         for row in rows:
             if row['rva'] == number:
@@ -187,7 +189,9 @@ if __name__ == '__main__':
     mode.add_argument('--baseline', action='store_true', help='Show the historical import')
     mode.add_argument('--remaining', action='store_true', help='List all unfinished functions by size and RVA')
     parser.add_argument('--rva', type=lambda value: int(value, 0))
+    parser.add_argument('--fast', action='store_true',
+                        help='Skip full proof directory re-hashing; verify receipt and manifests only')
     args = parser.parse_args()
     if args.remaining and args.rva is not None:
         parser.error('Choose a single RVA or the remaining list')
-    print(json.dumps(status(ROOT, args.rva, baseline=args.baseline, remaining=args.remaining), indent=2))
+    print(json.dumps(status(ROOT, args.rva, baseline=args.baseline, remaining=args.remaining, fast=args.fast), indent=2))

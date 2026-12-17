@@ -106,6 +106,7 @@ def verify(tree, mode, repo):
                                require_promotion, sha)
     from port_batch import changed_records, check_members, review_batch
     from matching_build import build as compile_units, toolchain, write_json
+    from port_compile import compile_units_parallel
     from port_check import check
     from port_doctor import prerequisites
     from port_inventory import inherited_credit, pending_reviews, source_rows
@@ -141,7 +142,7 @@ def verify(tree, mode, repo):
     accepted = records(ROOT)
     changes = changed_records(repo, tree, accepted, initial=mode == 'import')
     check_members(changes, os.environ.get('RACING_PORT_BATCH'))
-    manifest = compile_units(ROOT, sorted({r['owner'] for r in rows}))
+    manifest = compile_units_parallel(ROOT, sorted({r['owner'] for r in rows}), workers=workers)
     build = json.loads(manifest.read_bytes())
     compiler = toolchain(ROOT)
     config = json.loads((ROOT/'decomp/matching.json').read_bytes())

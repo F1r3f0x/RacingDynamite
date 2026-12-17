@@ -33,8 +33,9 @@ python tools/port_status.py --baseline
 In a qualified checkout, use the following commands to see how many pure C functions are verified at the current commit, list the remaining functions, or inspect one port:
 
 ```sh
+python tools/port_status.py --fast
 python tools/port_status.py
-python tools/port_status.py --remaining
+python tools/port_status.py --remaining --fast
 python tools/port_status.py --rva 0x4b570
 ```
 

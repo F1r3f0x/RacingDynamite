@@ -13,10 +13,18 @@ import re
 import subprocess
 import sys
 import tempfile
-from threading import Event
+from threading import Barrier, BrokenBarrierError, Event, local
 import time
 
-from port_evidence import artifact, find_receipt, read_receipt, replay_bytes, store_replay
+from port_evidence import (
+    artifact,
+    compress_auxiliary_outputs,
+    find_receipt,
+    read_receipt,
+    replay_bytes,
+    store_replay,
+    verify_auxiliary_outputs,
+)
 from port_records import ROOT, encode, read_rows
 
 @dataclass(frozen=True)
@@ -1988,6 +1996,44 @@ CONTRACTS = {
 }
 
 
+_BUILTIN_CONTRACTS = CONTRACTS
+
+
+def load_modular_contracts(root=ROOT, base=None):
+    """Merge optional tracking/contracts/*.json manifests with built-in CONTRACTS."""
+    merged = dict(_BUILTIN_CONTRACTS if base is None else base)
+    contracts_dir = root/'tracking/contracts'
+    if not contracts_dir.is_dir():
+        return merged
+    used_rvas = {spec.rva for spec in merged.values()}
+    used_dirs = {spec.evidence_dir for spec in merged.values()}
+    for path in sorted(contracts_dir.glob('*.json')):
+        entries = json.loads(path.read_bytes())
+        if not isinstance(entries, dict):
+            raise ValueError('Modular contract file must map contract IDs: ' + path.name)
+        for cid, raw in entries.items():
+            if cid in merged:
+                raise ValueError('Duplicate contract id in ' + path.name + ': ' + cid)
+            rva = int(raw['rva'], 0) if isinstance(raw['rva'], str) else int(raw['rva'])
+            evidence_dir = Path(raw['evidence_dir'])
+            if rva in used_rvas or evidence_dir in used_dirs:
+                raise ValueError('Colliding RVA or evidence_dir in ' + path.name + ': ' + cid)
+            used_rvas.add(rva)
+            used_dirs.add(evidence_dir)
+            merged[cid] = Contract(
+                rva=rva,
+                coff_symbol=raw['coff_symbol'],
+                runner=raw['runner'],
+                fixtures=tuple(raw['fixtures']),
+                evidence_dir=evidence_dir,
+                negative_exit=int(raw['negative_exit']),
+            )
+    return merged
+
+
+CONTRACTS = load_modular_contracts(ROOT, _BUILTIN_CONTRACTS)
+
+
 def sha(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
@@ -2003,13 +2049,14 @@ def cpp_owners(functions):
 
 
 def records(root):
+    contracts = load_modular_contracts(root) if root != ROOT else CONTRACTS
     baseline = {r['rva']: r for r in read_rows(root/'tracking/baseline.jsonl')}
     current = tracked_functions(root)
     result = {}
     for path in sorted((root/'tracking/behavior').glob('*.json')):
         record = json.loads(path.read_bytes())
         rva = record['rva']
-        spec = CONTRACTS.get(record['contract'])
+        spec = contracts.get(record['contract'])
         if (not spec or spec.rva != rva or path.stem != hex(rva) or rva in result
                 or record['verdict'] != 'accepted' or record['form'] != 'c'
                 or (record['owner'], record['symbol']) !=
@@ -2029,7 +2076,7 @@ def records(root):
     return result
 
 
-def check_result(record, evidence, target, owner_hash, link_hash):
+def check_result(record, evidence, target, owner_hash, link_hash, *, contracts=None):
     review = record['review']
     comparison = evidence['candidate_comparison']
     row = comparison['root']
@@ -2048,16 +2095,18 @@ def check_result(record, evidence, target, owner_hash, link_hash):
             or hashlib.sha256(encode(cases).encode()).hexdigest() != review['cases_sha256']):
         raise ValueError(f'Differential cases, oracle, or mutation control differ: {failures}')
     codes = {name: outcome['exit_code'] for name, outcome in evidence['native'].items()}
-    expected = {'candidate': 0, 'negative': CONTRACTS[record['contract']].negative_exit}
+    spec = (contracts or CONTRACTS)[record['contract']]
+    expected = {'candidate': 0, 'negative': spec.negative_exit}
     if codes != expected or codes != review['native_exit_codes']:
         raise ValueError('Native caller or mutation control failed')
 
 
 def verify_review(repo, record, target):
+    contracts = load_modular_contracts(repo) if repo != ROOT else CONTRACTS
     review = record['review']
     relative = Path(review['result'])
     if (relative.is_absolute() or '..' in relative.parts or relative.name != 'result.json'
-            or relative.parent.parent != CONTRACTS[record['contract']].evidence_dir):
+            or relative.parent.parent != contracts[record['contract']].evidence_dir):
         raise ValueError('Invalid private review path')
     path = repo/relative
     if sha(path) != review['result_sha256']:
@@ -2066,7 +2115,8 @@ def verify_review(repo, record, target):
     if hashlib.sha256(candidate).hexdigest() != review['owner_sha256']:
         raise ValueError('Reviewed source differs from candidate commit')
     data = json.loads(path.read_bytes())
-    check_result(record, data, target.lower(), review['owner_sha256'], review['link_report_sha256'])
+    check_result(record, data, target.lower(), review['owner_sha256'], review['link_report_sha256'],
+                 contracts=contracts)
 
 
 def compiled_language(root, owner, manifest_path, manifest, compiler, config):
@@ -2099,8 +2149,15 @@ def compiled_language(root, owner, manifest_path, manifest, compiler, config):
     return 'C' if mode == '/TC' else 'C++'
 
 
+_WORKER_STATE = local()
+
+
 def build_contract_owner(root, owner):
     """Compile the independent complete owner once in this qualification."""
+    env_override = getattr(_WORKER_STATE, 'wine_env', None)
+    if env_override is not None:
+        from port_compile import compile_units_parallel
+        return compile_units_parallel(root, [owner], workers=1, env_override=env_override)
     from matching_build import build
     return build(root, [owner])
 
@@ -2174,14 +2231,15 @@ def replay_contracts(root, accepted, production_manifest, link_report, *, worker
         raise ValueError('Use 1 to 8 replay workers')
     rows = list(accepted.values())
     workers = min(workers, len(rows))
+    contracts = load_modular_contracts(root) if root != ROOT else CONTRACTS
     if workers > 1:
-        outputs = {(root/CONTRACTS[row['contract']].evidence_dir).resolve() for row in rows}
+        outputs = {(root/contracts[row['contract']].evidence_dir).resolve() for row in rows}
         if len(outputs) != len(rows):
             raise ValueError('Parallel contracts need distinct evidence directories')
+    unique_owners = list(dict.fromkeys(record['owner'] for record in rows))
     manifests = {}
-    for record in rows:
-        owner = record['owner']
-        if owner not in manifests:
+    if workers <= 1 or len(unique_owners) <= 1:
+        for owner in unique_owners:
             manifests[owner] = build_contract_owner(root, owner)
     if workers <= 1:
         return [replay(root, row, production_manifest, link_report, manifests[row['owner']])
@@ -2194,9 +2252,41 @@ def replay_contracts(root, accepted, production_manifest, link_report, *, worker
         pending.put(item)
     failed = Event()
 
+    owner_queue = SimpleQueue()
+    owner_barrier = None
+    if len(unique_owners) > 1:
+        def _owner_size(owner):
+            path = root/owner
+            return path.stat().st_size if path.is_file() else 0
+        for owner in sorted(unique_owners, key=lambda o: (-_owner_size(o), o)):
+            owner_queue.put(owner)
+        owner_barrier = Barrier(workers)
+
     def worker():
         results = []
         with replay_environment() as env:
+            if owner_barrier is not None:
+                _WORKER_STATE.wine_env = env
+                try:
+                    while not failed.is_set():
+                        try:
+                            owner = owner_queue.get_nowait()
+                        except Empty:
+                            break
+                        try:
+                            manifests[owner] = build_contract_owner(root, owner)
+                        except BaseException:
+                            failed.set()
+                            owner_barrier.abort()
+                            raise
+                    try:
+                        owner_barrier.wait()
+                    except BrokenBarrierError:
+                        if failed.is_set():
+                            return results
+                        raise
+                finally:
+                    _WORKER_STATE.wine_env = None
             while not failed.is_set():
                 try:
                     index, row = pending.get_nowait()
@@ -2222,7 +2312,8 @@ def replay(root, record, manifest, link_report, owner_manifest, *, env=None):
     from matching_core import Coff
     from matching_build import toolchain
 
-    contract = CONTRACTS[record['contract']]
+    contracts = load_modular_contracts(root) if root != ROOT else CONTRACTS
+    contract = contracts[record['contract']]
     started = time.monotonic()
     directory = root/contract.evidence_dir
     previous = set(directory.glob('*/result.json'))
@@ -2251,9 +2342,13 @@ def replay(root, record, manifest, link_report, owner_manifest, *, env=None):
     if body(manifest) != body(candidate):
         raise ValueError('Production instructions or relocations differ from the tested callback')
     stored = store_replay(root, evidence_path, data)
-    return dict(rva=record['rva'], **stored, frontend='C', owner=owner,
-                elapsed_ms=round((time.monotonic() - started) * 1000),
-                compiler_manifests={p.relative_to(root).as_posix(): sha(p) for p in (manifest, candidate)})
+    aux = compress_auxiliary_outputs(root, evidence_path.parent)
+    out = dict(rva=record['rva'], **stored, frontend='C', owner=owner,
+               elapsed_ms=round((time.monotonic() - started) * 1000),
+               compiler_manifests={p.relative_to(root).as_posix(): sha(p) for p in (manifest, candidate)})
+    if aux:
+        out['compressed_aux'] = aux
+    return out
 
 
 def require_promotion(receipt, tree, accepted):
@@ -2269,7 +2364,7 @@ def batch_entry(record):
                 result_sha256=review['result_sha256'], cases_sha256=review['cases_sha256'])
 
 
-def verify_behavioral_proofs(receipt, accepted):
+def verify_behavioral_proofs(receipt, accepted, *, verify_proof_tree=True):
     if 'proof_layout' in receipt and 'review_batch' not in receipt:
         raise ValueError('Missing staged review batch')
     if 'review_batch' in receipt:
@@ -2279,8 +2374,9 @@ def verify_behavioral_proofs(receipt, accepted):
                 or batch != [batch_entry(accepted[rva]) for rva in members]):
             raise ValueError('Staged review batch differs from accepted records')
     if receipt.get('port_policy') == 'behavior-v1':
-        from port_dedup import verify_contents
-        verify_contents(receipt)
+        if verify_proof_tree:
+            from port_dedup import verify_contents
+            verify_contents(receipt)
         if sha(Path(receipt['proof'])/receipt['inventory']) != receipt['snapshot']:
             raise ValueError('Qualified source inventory changed')
         link = json.loads(Path(receipt['production_link']).read_bytes())
@@ -2290,6 +2386,7 @@ def verify_behavioral_proofs(receipt, accepted):
     if (sorted(p['rva'] for p in proofs) != sorted(accepted)
             or receipt['behavioral_acceptances'] != len(accepted)):
         raise ValueError('Receipt does not cover the behavioral ledger')
+    link_digest = sha(Path(receipt['production_link']))
     for p in proofs:
         if p.get('frontend') != 'C' or p.get('owner') != accepted[p['rva']]['owner']:
             raise ValueError('Missing pure C compiler proof; rerun the staged gate')
@@ -2297,9 +2394,11 @@ def verify_behavioral_proofs(receipt, accepted):
         if len(manifests) != 2 or any(sha(Path(receipt['proof'])/name) != digest
                                       for name, digest in manifests.items()):
             raise ValueError('Missing or changed C compiler manifests')
-        data = replay_bytes(Path(receipt['proof']), p)
-        if json.loads(data)['production_link_sha256'] != sha(Path(receipt['production_link'])):
-            raise ValueError('Qualified production link evidence changed')
+        if verify_proof_tree:
+            data = replay_bytes(Path(receipt['proof']), p)
+            if json.loads(data)['production_link_sha256'] != link_digest:
+                raise ValueError('Qualified production link evidence changed')
+            verify_auxiliary_outputs(Path(receipt['proof']), p)
 
 
 def promotion(topic, master=None):
