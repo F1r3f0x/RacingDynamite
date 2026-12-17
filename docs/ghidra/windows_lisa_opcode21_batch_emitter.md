@@ -1,5 +1,8 @@
 # Windows LISA opcode21 batch emitter
 
+For the current [pure C review and limits](../ports/lisa-op21-batch.md), see the behavioral contract.
+The reconstruction and native matching notes below are historical.
+
 Owner: `lisa`, complete production `decomp/src/lisa3d.c`.
 Affected body: RVA4D550 (1617 original bytes). Selector RVA4B480 and dispatcher
 RVA4C1F0 are inspected, unchanged callers. Original source filename unknown.

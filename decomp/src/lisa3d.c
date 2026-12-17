@@ -13439,505 +13439,308 @@ extern volatile int32_t g_lisaOp21BatchMeanDepth; /* VA0050DD64 */
 extern volatile float g_lisaOp21BatchDepthBlend; /* VA0050DDE8 */
 extern volatile int32_t g_lisaOp21BatchThirdDepth; /* VA0050DD20 */
 
-/* Frame offsets after the four register saves. The scratch slots are
- * reused between clipping, mip selection and packet publication. */
-enum {
-    OPCODE21_LOCAL = 0x34,
-    OPCODE21_SCRATCH_0 = 0x10,
-    OPCODE21_SCRATCH_2 = 0x18,
-    OPCODE21_SCRATCH_3 = 0x1c,
-    OPCODE21_SCRATCH_4 = 0x20,
-    OPCODE21_SCRATCH_5 = 0x24,
-    OPCODE21_SCRATCH_6 = 0x28,
-    OPCODE21_SCRATCH_7 = 0x2c,
-    OPCODE21_SCRATCH_8 = 0x30,
-    OPCODE21_SCRATCH_9 = 0x34,
-    OPCODE21_DEPTH_SUM = 0x38,
-    OPCODE21_Z1 = 0x3c,
-    OPCODE21_Z2 = 0x40,
-};
-
 /* @original Lisa_EmitPolygon4D550 (IGN_WIN.EXE @ 0x0044D550, original source unknown)
- * @fidelity EXACT
- * Complete opcode21 batch with affine/perspective packets and depth blending.
- * Native register schedule. See windows_lisa_opcode21_batch_emitter.md.
+ * @fidelity ADAPTED
+ * Default slot 21. See docs/ports/lisa-op21-batch.md.
  */
-#pragma optimize("s", on)
-__declspec(naked)
+/* VC4.2 otherwise reschedules ordered reads across shared scratch writes. */
+#pragma optimize("g", off)
 void Lisa_EmitPolygon4D550(void)
 {
-    __asm {
-        sub esp, OPCODE21_LOCAL
-        push ebx
-        push esi
-        push edi
-        mov ebx, dword ptr [g_lisaSceneVertices]
-        push ebp
-        mov edi, dword ptr [g_lisaScenePolygon]
-        mov dword ptr [g_lisaOp21BatchCachedVertices], ebx
-opcode21_polygon:
-        mov eax, dword ptr [edi + 4]
-        mov ecx, dword ptr [edi + 8]
-        mov esi, dword ptr [edi + 0xc]
-        nop
-        lea ebp, [eax + eax*2]
-        lea eax, [ecx + ecx*2]
-        lea edx, [esi + esi*2]
-        mov dword ptr [g_lisaOp21BatchSecondVertexWord], eax
-        mov ecx, dword ptr [ebx + ebp*4 + 4]
-        mov eax, dword ptr [ebx + ebp*4]
-        mov esi, dword ptr [g_lisaRasterClipRightBound]
-        mov dword ptr [g_lisaOp21BatchThirdVertexWord], edx
-        mov edx, dword ptr [g_lisaRasterClipBottomBound]
-        sub esi, eax
-        sub edx, ecx
-        or edx, esi
-        sub ecx, dword ptr [g_lisaRasterClipTopBound]
-        or edx, ecx
-        sub eax, dword ptr [g_lisaRasterClipLeftFixed]
-        or edx, eax
-        jge opcode21_area_and_depth
-opcode21_clip_bounds:
-        mov ecx, dword ptr [ebx + ebp*4]
-        mov eax, dword ptr [g_lisaOp21BatchSecondVertexWord]
-        mov esi, dword ptr [ebx + eax*4]
-        mov eax, ecx
-        cmp eax, esi
-        jg short opcode21_max_x_third
-        mov eax, esi
-opcode21_max_x_third:
-        mov edx, dword ptr [g_lisaOp21BatchThirdVertexWord]
-        mov dword ptr [g_lisaOp21BatchBoundScratch], eax
-        mov edx, dword ptr [ebx + edx*4]
-        cmp eax, edx
-        jg short opcode21_test_left
-        mov eax, edx
-opcode21_test_left:
-        mov dword ptr [g_lisaOp21BatchFirstVertexWord], ebp
-        cmp eax, dword ptr [g_lisaRasterClipLeftFixed]
-        jl opcode21_skip_polygon
-        cmp ecx, esi
-        jl short opcode21_min_x_third
-        mov ecx, esi
-opcode21_min_x_third:
-        mov dword ptr [g_lisaOp21BatchBoundScratch], ecx
-        cmp ecx, edx
-        jl short opcode21_publish_min_x
-        mov ecx, edx
-        jmp short opcode21_test_right
-opcode21_publish_min_x:
-        mov dword ptr [g_lisaOp21BatchBoundScratch], ecx
-opcode21_test_right:
-        mov eax, dword ptr [g_lisaRasterClipRightBound]
-        mov dword ptr [g_lisaOp21BatchFirstVertexWord], ebp
-        cmp eax, ecx
-        jl short opcode21_skip_polygon
-        mov ecx, dword ptr [ebx + ebp*4 + 4]
-        mov eax, dword ptr [g_lisaOp21BatchSecondVertexWord]
-        mov esi, ecx
-        mov eax, dword ptr [ebx + eax*4 + 4]
-        cmp esi, eax
-        jg short opcode21_min_y_third
-        mov esi, eax
-opcode21_min_y_third:
-        mov edx, dword ptr [g_lisaOp21BatchThirdVertexWord]
-        mov dword ptr [g_lisaOp21BatchBoundScratch], esi
-        mov edx, dword ptr [ebx + edx*4 + 4]
-        cmp esi, edx
-        jg short opcode21_test_top
-        mov esi, edx
-opcode21_test_top:
-        mov dword ptr [g_lisaOp21BatchFirstVertexWord], ebp
-        cmp esi, dword ptr [g_lisaRasterClipTopBound]
-        jl short opcode21_skip_polygon
-        cmp ecx, eax
-        jl short opcode21_max_y_third
-        mov ecx, eax
-opcode21_max_y_third:
-        mov dword ptr [g_lisaOp21BatchBoundScratch], ecx
-        cmp ecx, edx
-        jl short opcode21_publish_max_y
-        mov ecx, edx
-        jmp short opcode21_test_bottom
-opcode21_publish_max_y:
-        mov dword ptr [g_lisaOp21BatchBoundScratch], ecx
-opcode21_test_bottom:
-        mov eax, dword ptr [g_lisaRasterClipBottomBound]
-        mov dword ptr [g_lisaOp21BatchFirstVertexWord], ebp
-        cmp eax, ecx
-        jge short opcode21_area_and_depth
-opcode21_skip_polygon:
-        mov al, byte ptr [edi + 0x2c]
-        add edi, 0x2c
-        mov dword ptr [g_lisaScenePolygon], edi
-        cmp al, 0x15
-        jne opcode21_finish_batch
-        mov eax, dword ptr [g_lisaScenePolygonsRemaining]
-        cmp eax, 3
-        jl opcode21_finish_batch
-        dec eax
-        mov ecx, dword ptr [edi + 4]
-        mov esi, dword ptr [edi + 0xc]
-        mov dword ptr [g_lisaScenePolygonsRemaining], eax
-        lea ebp, [ecx + ecx*2]
-        mov eax, dword ptr [edi + 8]
-        lea edx, [esi + esi*2]
-        mov dword ptr [g_lisaOp21BatchThirdVertexWord], edx
-        lea ecx, [eax + eax*2]
-        mov dword ptr [g_lisaOp21BatchSecondVertexWord], ecx
-        jmp opcode21_clip_bounds
-opcode21_area_and_depth:
-        mov eax, dword ptr [g_lisaOp21BatchSecondVertexWord]
-        mov edx, dword ptr [g_lisaOp21BatchThirdVertexWord]
-        mov esi, dword ptr [g_lisaOp21BatchSecondVertexWord]
-        mov dword ptr [g_lisaOp21BatchFirstVertexWord], ebp
-        mov ecx, dword ptr [ebx + eax*4 + 4]
-        mov eax, dword ptr [ebx + edx*4]
-        mov edx, dword ptr [ebx + esi*4]
-        mov dword ptr [esp+OPCODE21_SCRATCH_7], ecx
-        sar ecx, 4
-        mov esi, edx
-        mov dword ptr [esp+OPCODE21_SCRATCH_6], edx
-        mov edx, dword ptr [g_lisaOp21BatchThirdVertexWord]
-        sar esi, 4
-        mov dword ptr [esp+OPCODE21_SCRATCH_8], eax
-        mov eax, dword ptr [ebx + edx*4 + 4]
-        mov edx, dword ptr [ebx + ebp*4 + 4]
-        sar edx, 4
-        mov dword ptr [esp+OPCODE21_SCRATCH_9], eax
-        mov eax, ecx
-        sub eax, edx
-        mov edx, dword ptr [esp+OPCODE21_SCRATCH_8]
-        sar edx, 4
-        sub edx, esi
-        imul eax, edx
-        mov edx, dword ptr [esp+OPCODE21_SCRATCH_9]
-        sar edx, 4
-        sub edx, ecx
-        mov ecx, dword ptr [ebx + ebp*4]
-        sar ecx, 4
-        sub ecx, esi
-        imul edx, ecx
-        add eax, edx
-        mov ecx, dword ptr [g_lisaSceneOrientationMask]
-        xor eax, ecx
-        mov edx, dword ptr [g_lisaOp21BatchThirdVertexWord]
-        mov ecx, dword ptr [g_lisaOp21BatchSecondVertexWord]
-        mov dword ptr [g_lisaOp21BatchBoundOrArea], eax
-        mov eax, dword ptr [ebx + edx*4 + 8]
-        mov dword ptr [esp+OPCODE21_Z2], eax
-        mov edx, dword ptr [ebx + ecx*4 + 8]
-        mov eax, dword ptr [esp+OPCODE21_Z2]
-        mov dword ptr [esp+OPCODE21_Z1], edx
-        add eax, edx
-        add eax, dword ptr [ebx + ebp*4 + 8]
-        mov dword ptr [esp+OPCODE21_DEPTH_SUM], eax
-        cmp eax, 0x258
-        jle opcode21_next_polygon
-        mov eax, dword ptr [g_lisaOp21BatchBoundOrArea]
-        test eax, eax
-        jle opcode21_next_polygon
-        mov edx, dword ptr [g_lisaSceneCommandCursor]
-        mov eax, dword ptr [esp+OPCODE21_DEPTH_SUM]
-        sar eax, 4
-        mov ecx, dword ptr [g_lisaSceneResetState]
-        mov esi, dword ptr [edx]
-        mov dword ptr [g_lisaOp21BatchDepth], eax
-        cmp ecx, 1
-        jne opcode21_select_base_mip
-        mov eax, dword ptr [esp+OPCODE21_SCRATCH_9]
-        mov ecx, dword ptr [ebx + ebp*4]
-        sar eax, 8
-        sar ecx, 8
-        mov dword ptr [esp+OPCODE21_SCRATCH_3], eax
-        mov eax, dword ptr [ebx + ebp*4 + 4]
-        sar eax, 8
-        mov dword ptr [esp+OPCODE21_SCRATCH_0], eax
-        mov eax, dword ptr [esp+OPCODE21_SCRATCH_8]
-        sar eax, 8
-        mov dword ptr [esp+OPCODE21_SCRATCH_4], eax
-        mov eax, dword ptr [esp+OPCODE21_SCRATCH_7]
-        sar eax, 8
-        mov edx, dword ptr [esp+OPCODE21_SCRATCH_0]
-        mov dword ptr [esp+OPCODE21_SCRATCH_2], eax
-        mov eax, dword ptr [esp+OPCODE21_SCRATCH_6]
-        sar eax, 8
-        mov dword ptr [esp+OPCODE21_SCRATCH_5], eax
-        mov eax, dword ptr [esp+OPCODE21_SCRATCH_2]
-        add eax, edx
-        mov edx, dword ptr [esp+OPCODE21_SCRATCH_5]
-        sub edx, ecx
-        imul eax, edx
-        mov edx, dword ptr [esp+OPCODE21_SCRATCH_3]
-        add edx, dword ptr [esp+OPCODE21_SCRATCH_0]
-        mov dword ptr [esp+OPCODE21_SCRATCH_0], edx
-        mov edx, dword ptr [esp+OPCODE21_SCRATCH_4]
-        sub ecx, edx
-        mov edx, dword ptr [esp+OPCODE21_SCRATCH_0]
-        imul edx, ecx
-        add eax, edx
-        mov ecx, dword ptr [esp+OPCODE21_SCRATCH_2]
-        mov dword ptr [esp+OPCODE21_SCRATCH_0], edx
-        mov edx, dword ptr [esp+OPCODE21_SCRATCH_3]
-        add ecx, edx
-        mov edx, dword ptr [esp+OPCODE21_SCRATCH_4]
-        sub edx, dword ptr [esp+OPCODE21_SCRATCH_5]
-        imul ecx, edx
-        add eax, ecx
-        lea eax, [eax + eax*2]
-        sar eax, 1
-        cdq
-        xor eax, edx
-        sub eax, edx
-        mov dword ptr [g_lisaOp21BatchScreenArea], eax
-        mov eax, dword ptr [edi + 0x24]
-        sar eax, 8
-        mov dword ptr [esp+OPCODE21_SCRATCH_0], eax
-        mov eax, dword ptr [edi + 0x14]
-        sar eax, 8
-        mov ecx, dword ptr [edi + 0x20]
-        sar ecx, 8
-        mov dword ptr [esp+OPCODE21_SCRATCH_3], eax
-        mov eax, dword ptr [edi + 0x10]
-        sar eax, 8
-        mov dword ptr [esp+OPCODE21_SCRATCH_5], eax
-        mov eax, dword ptr [edi + 0x1c]
-        sar eax, 8
-        mov dword ptr [esp+OPCODE21_SCRATCH_2], eax
-        mov eax, dword ptr [edi + 0x18]
-        sar eax, 8
-        mov edx, dword ptr [esp+OPCODE21_SCRATCH_3]
-        mov dword ptr [esp+OPCODE21_SCRATCH_4], eax
-        add edx, dword ptr [esp+OPCODE21_SCRATCH_0]
-        mov eax, dword ptr [esp+OPCODE21_SCRATCH_5]
-        sub eax, ecx
-        imul edx, eax
-        mov eax, dword ptr [esp+OPCODE21_SCRATCH_2]
-        add eax, dword ptr [esp+OPCODE21_SCRATCH_0]
-        mov dword ptr [esp+OPCODE21_SCRATCH_0], eax
-        mov eax, dword ptr [esp+OPCODE21_SCRATCH_4]
-        sub ecx, eax
-        mov eax, dword ptr [esp+OPCODE21_SCRATCH_0]
-        imul eax, ecx
-        add edx, eax
-        mov ecx, dword ptr [esp+OPCODE21_SCRATCH_3]
-        mov dword ptr [esp+OPCODE21_SCRATCH_0], eax
-        mov eax, dword ptr [esp+OPCODE21_SCRATCH_2]
-        add eax, ecx
-        mov ecx, dword ptr [esp+OPCODE21_SCRATCH_4]
-        sub ecx, dword ptr [esp+OPCODE21_SCRATCH_5]
-        imul eax, ecx
-        add eax, edx
-        mov ecx, dword ptr [g_lisaOp21BatchScreenArea]
-        cdq
-        xor eax, edx
-        sub eax, edx
-        mov dword ptr [g_lisaOp21BatchUvOrSelectedMip], eax
-        cmp ecx, eax
-        jg short opcode21_select_base_mip
-        mov edx, dword ptr [g_lisaOp21BatchScreenArea]
-        xor ecx, ecx
-        shl edx, 2
-        mov dword ptr [g_lisaOp21BatchUvOrSelectedMip], eax
-        cmp edx, eax
-        setle cl
-        sub ecx, 4
-        mov dword ptr [g_lisaOp21BatchUvOrSelectedMip], ecx
-        jmp short opcode21_check_material_mode
-opcode21_select_base_mip:
-        mov dword ptr [g_lisaOp21BatchUvOrSelectedMip], 0xfffffffb
-opcode21_check_material_mode:
-        mov eax, dword ptr [g_lisaCamera]
-        mov ecx, dword ptr [eax + 0x58]
-        test ecx, ecx
-        je opcode21_write_affine_packet
-        mov eax, dword ptr [g_lisaSceneActiveObject]
-        mov ecx, dword ptr [g_lisaOp21BatchDepth]
-        movsx eax, word ptr [eax + 0x1e]
-        mov dword ptr [g_lisaOp21BatchMaterial], eax
-        cmp ecx, 0x2d0
-        jg opcode21_write_affine_packet
-        cmp eax, 0x64
-        jl short opcode21_test_perspective_range
-        cmp eax, 0xc8
-        je short opcode21_test_perspective_range
-        cmp eax, 0x12c
-        jl opcode21_write_affine_packet
-        cmp eax, 0x12e
-        jg opcode21_write_affine_packet
-opcode21_test_perspective_range:
-        mov eax, dword ptr [g_lisaOp21BatchDepth]
-        cmp eax, 0x1e0
-        jg short opcode21_blend_depth
-        mov ecx, dword ptr [ebx + ebp*4 + 8]
-        mov eax, dword ptr [esp+OPCODE21_Z1]
-        mov edx, dword ptr [esp+OPCODE21_Z2]
-        mov dword ptr [esi + 0x10], ecx
-        mov dword ptr [esi + 0x1c], eax
-        mov dword ptr [esi + 0x28], edx
-        jmp opcode21_write_perspective_packet
-opcode21_blend_depth:
-        mov ecx, 3
-        mov eax, dword ptr [esp+OPCODE21_DEPTH_SUM]
-        cdq
-        idiv ecx
-        mov ecx, dword ptr [g_lisaOp21BatchDepth]
-        mov dword ptr [g_lisaOp21BatchMeanDepth], eax
-        mov eax, 0x2d0
-        mov edx, dword ptr [g_lisaOp21BatchMeanDepth]
-        sub eax, ecx
-        mov dword ptr [esp+OPCODE21_SCRATCH_0], eax
-        mov eax, dword ptr [ebx + ebp*4 + 8]
-        fild dword ptr [esp+OPCODE21_SCRATCH_0]
-        sub eax, edx
-        mov dword ptr [esp+OPCODE21_SCRATCH_0], eax
-        fmul dword ptr [g_lisaSceneDepthBlendStep]
-        fild dword ptr [esp+OPCODE21_SCRATCH_0]
-        fxch st(1)
-        fstp dword ptr [g_lisaOp21BatchDepthBlend]
-        fmul dword ptr [g_lisaOp21BatchDepthBlend]
-        call _ftol
-        mov ecx, dword ptr [g_lisaOp21BatchMeanDepth]
-        add eax, ecx
-        mov dword ptr [esi + 0x10], eax
-        mov eax, dword ptr [esp+OPCODE21_Z1]
-        sub eax, ecx
-        mov dword ptr [esp+OPCODE21_SCRATCH_0], eax
-        fild dword ptr [esp+OPCODE21_SCRATCH_0]
-        fmul dword ptr [g_lisaOp21BatchDepthBlend]
-        call _ftol
-        mov ecx, dword ptr [g_lisaOp21BatchMeanDepth]
-        add eax, ecx
-        mov dword ptr [esi + 0x1c], eax
-        mov eax, dword ptr [esp+OPCODE21_Z2]
-        mov dword ptr [g_lisaOp21BatchThirdDepth], eax
-        sub eax, ecx
-        mov dword ptr [esp+OPCODE21_SCRATCH_0], eax
-        fild dword ptr [esp+OPCODE21_SCRATCH_0]
-        fmul dword ptr [g_lisaOp21BatchDepthBlend]
-        call _ftol
-        add eax, dword ptr [g_lisaOp21BatchMeanDepth]
-        mov dword ptr [esi + 0x28], eax
-opcode21_write_perspective_packet:
-        mov eax, dword ptr [ebx + ebp*4]
-        mov ecx, dword ptr [ebx + ebp*4 + 4]
-        mov edx, dword ptr [esp+OPCODE21_SCRATCH_6]
-        mov dword ptr [g_lisaOp21BatchActivePacket], esi
-        mov dword ptr [esi], 0x14
-        mov dword ptr [esi + 8], eax
-        mov eax, dword ptr [esp+OPCODE21_SCRATCH_7]
-        mov dword ptr [esi + 0xc], ecx
-        mov ecx, dword ptr [esp+OPCODE21_SCRATCH_8]
-        mov dword ptr [esi + 0x14], edx
-        mov edx, dword ptr [esp+OPCODE21_SCRATCH_9]
-        mov dword ptr [esi + 0x18], eax
-        mov eax, dword ptr [edi + 0x10]
-        mov dword ptr [esi + 0x20], ecx
-        mov ecx, dword ptr [edi + 0x14]
-        mov dword ptr [esi + 0x24], edx
-        mov edx, dword ptr [edi + 0x18]
-        mov dword ptr [esi + 0x2c], eax
-        mov eax, dword ptr [edi + 0x1c]
-        mov dword ptr [esi + 0x30], ecx
-        mov ecx, dword ptr [edi + 0x20]
-        mov dword ptr [esi + 0x34], edx
-        mov edx, dword ptr [edi + 0x24]
-        mov dword ptr [esi + 0x38], eax
-        mov dword ptr [esi + 0x3c], ecx
-        mov dword ptr [esi + 0x40], edx
-        mov ecx, dword ptr [g_lisaOp21BatchUvOrSelectedMip]
-        add esi, 0x44
-        mov eax, dword ptr [g_lisaSceneMipBinding]
-        mov ebp, dword ptr [edi + 0x28]
-        mov eax, dword ptr [eax + ecx*4]
-        mov ecx, dword ptr [g_lisaSceneCommandCursor]
-        add eax, ebp
-        add ecx, 8
-        mov dword ptr [esi - 0x40], eax
-        jmp short opcode21_publish_depth_bucket
-opcode21_write_affine_packet:
-        mov eax, dword ptr [ebx + ebp*4]
-        mov ecx, dword ptr [ebx + ebp*4 + 4]
-        mov edx, dword ptr [esp+OPCODE21_SCRATCH_6]
-        mov dword ptr [g_lisaOp21BatchActivePacket], esi
-        mov dword ptr [esi], 0x11
-        mov dword ptr [esi + 4], eax
-        mov eax, dword ptr [esp+OPCODE21_SCRATCH_7]
-        mov dword ptr [esi + 8], ecx
-        mov ecx, dword ptr [esp+OPCODE21_SCRATCH_8]
-        mov dword ptr [esi + 0xc], edx
-        mov edx, dword ptr [esp+OPCODE21_SCRATCH_9]
-        mov ebp, dword ptr [g_lisaSceneMipBinding]
-        mov dword ptr [esi + 0x10], eax
-        mov dword ptr [esi + 0x14], ecx
-        lea eax, [edi + 0x10]
-        mov ecx, dword ptr [g_lisaOp21BatchUvOrSelectedMip]
-        mov dword ptr [esi + 0x18], edx
-        mov dword ptr [esi + 0x1c], eax
-        mov eax, dword ptr [ebp + ecx*4]
-        add esi, 0x24
-        add eax, dword ptr [edi + 0x28]
-        mov ecx, dword ptr [g_lisaSceneCommandCursor]
-        add ecx, 8
-        mov dword ptr [esi - 4], eax
-opcode21_publish_depth_bucket:
-        mov eax, dword ptr [g_lisaOp21BatchDepth]
-        mov edx, dword ptr [g_lisaSceneActiveObject]
-        sub eax, 0x50
-        mov dword ptr [ecx], esi
-        mov dword ptr [g_lisaOp21BatchDepth], eax
-        mov ax, word ptr [edx + 0x1e]
-        cmp ax, 0x64
-        jl short opcode21_read_biased_depth
-        cmp ax, 0xd2
-        mov eax, dword ptr [g_lisaOp21BatchDepth]
-        jne short opcode21_subtract_depth_bias
-        sub eax, 0x54
-        jmp short opcode21_save_biased_depth
-opcode21_subtract_depth_bias:
-        sub eax, 0x5c
-opcode21_save_biased_depth:
-        mov dword ptr [g_lisaOp21BatchDepth], eax
-opcode21_read_biased_depth:
-        mov eax, dword ptr [g_lisaOp21BatchDepth]
-        test eax, eax
-        jge short opcode21_limit_depth
-        mov dword ptr [g_lisaOp21BatchDepth], 0
-opcode21_limit_depth:
-        mov eax, dword ptr [g_lisaOp21BatchDepth]
-        cmp eax, 0x1770
-        jl short opcode21_link_depth_bucket
-        mov dword ptr [g_lisaOp21BatchDepth], 0x176f
-opcode21_link_depth_bucket:
-        mov esi, dword ptr [g_lisaDepthBuckets]
-        mov eax, dword ptr [g_lisaOp21BatchDepth]
-        mov edx, dword ptr [g_lisaSceneCommandCursor]
-        mov dword ptr [g_lisaSceneCommandCursor], ecx
-        mov ebp, dword ptr [esi + eax*4]
-        mov dword ptr [edx + 4], ebp
-        mov dword ptr [esi + eax*4], edx
-opcode21_next_polygon:
-        mov al, byte ptr [edi + 0x2c]
-        add edi, 0x2c
-        mov dword ptr [g_lisaScenePolygon], edi
-        cmp al, 0x15
-        jne short opcode21_finish_batch
-        mov eax, dword ptr [g_lisaScenePolygonsRemaining]
-        cmp eax, 3
-        jl short opcode21_finish_batch
-        dec eax
-        mov dword ptr [g_lisaScenePolygonsRemaining], eax
-        jmp opcode21_polygon
-opcode21_finish_batch:
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, OPCODE21_LOCAL
-        ret
+    volatile int32_t *volatile vertices;
+    volatile LisaScenePolygon *polygon;
+    volatile uint32_t *volatile packet;
+    volatile LisaBatchTrianglePacket *affine;
+    volatile LisaExpandedTrianglePacket *perspective;
+    volatile LisaCamera *camera;
+    volatile uint32_t *volatile cursor, *next_cursor, *mip, *buckets;
+    volatile uint32_t *bucket;
+    volatile LisaSpatialObject *object;
+    uint32_t first, outside;
+    volatile uint32_t second, third, x_word, texture, previous;
+    volatile int32_t reset, z0, z1, z2, mean, scaled;
+    int32_t sum, steps, use_perspective;
+    uint32_t packet_end;
+    volatile int32_t x0, y0, x1, y1, x2, y2, edge, mask;
+    int32_t sx0, sy0, sx1, sy1, sx2, sy2;
+    int32_t u0, v0, u1, v1, u2, v2;
+    int32_t pair_bound, area, depth, screen_area, uv_area, mip_index;
+    int32_t remaining, material;
+    uint8_t following;
+    int full_bounds = 0;
+
+    vertices = (volatile int32_t *)g_lisaSceneVertices;
+    polygon = g_lisaScenePolygon;
+    g_lisaOp21BatchCachedVertices = (LisaObjectVertex *)vertices;
+    for (;;) {
+        if (full_bounds) {
+            /* After a bounds rejection the count store splits the index reads. */
+            first = polygon->index[0] * 3u;
+            third = polygon->index[2] * 3u;
+            g_lisaScenePolygonsRemaining = remaining - 1;
+            second = polygon->index[1] * 3u;
+            g_lisaOp21BatchThirdVertexWord = third;
+            g_lisaOp21BatchSecondVertexWord = second;
+        } else {
+            first = polygon->index[0] * 3u;
+            second = polygon->index[1] * 3u;
+            third = polygon->index[2] * 3u;
+            g_lisaOp21BatchSecondVertexWord = second;
+            y0 = vertices[first + 1u];
+            x0 = vertices[first];
+            edge = g_lisaRasterClipRightBound;
+            outside = (uint32_t)edge - (uint32_t)x0;
+            g_lisaOp21BatchThirdVertexWord = third;
+            edge = g_lisaRasterClipBottomBound;
+            outside |= (uint32_t)edge - (uint32_t)y0;
+            edge = g_lisaRasterClipTopBound;
+            outside |= (uint32_t)y0 - (uint32_t)edge;
+            edge = g_lisaRasterClipLeftFixed;
+            outside |= (uint32_t)x0 - (uint32_t)edge;
+            full_bounds = (int32_t)outside < 0;
+        }
+
+        if (full_bounds) {
+            x0 = vertices[first];
+            second = g_lisaOp21BatchSecondVertexWord;
+            x1 = vertices[second];
+            pair_bound = LISA_SCENE_MAX(x0, x1);
+            third = g_lisaOp21BatchThirdVertexWord;
+            g_lisaOp21BatchBoundScratch = pair_bound;
+            x2 = vertices[third];
+            g_lisaOp21BatchFirstVertexWord = first;
+            if (LISA_SCENE_MAX(pair_bound, x2) < g_lisaRasterClipLeftFixed)
+                goto advance_polygon;
+            pair_bound = LISA_SCENE_MIN(x0, x1);
+            g_lisaOp21BatchBoundScratch = pair_bound;
+            /* The retail min path republishes the pair when it wins. */
+            if (pair_bound < x2)
+                g_lisaOp21BatchBoundScratch = pair_bound;
+            edge = g_lisaRasterClipRightBound;
+            g_lisaOp21BatchFirstVertexWord = first;
+            if (edge < LISA_SCENE_MIN(pair_bound, x2))
+                goto advance_polygon;
+
+            y0 = vertices[first + 1u];
+            second = g_lisaOp21BatchSecondVertexWord;
+            y1 = vertices[second + 1u];
+            pair_bound = LISA_SCENE_MAX(y1, y0);
+            third = g_lisaOp21BatchThirdVertexWord;
+            g_lisaOp21BatchBoundScratch = pair_bound;
+            y2 = vertices[third + 1u];
+            g_lisaOp21BatchFirstVertexWord = first;
+            if (LISA_SCENE_MAX(pair_bound, y2) < g_lisaRasterClipTopBound)
+                goto advance_polygon;
+            pair_bound = LISA_SCENE_MIN(y1, y0);
+            g_lisaOp21BatchBoundScratch = pair_bound;
+            if (pair_bound < y2)
+                g_lisaOp21BatchBoundScratch = pair_bound;
+            edge = g_lisaRasterClipBottomBound;
+            g_lisaOp21BatchFirstVertexWord = first;
+            if (edge < LISA_SCENE_MIN(pair_bound, y2))
+                goto advance_polygon;
+        }
+
+        /* A winding/depth decision restores the fast path for the next polygon. */
+        full_bounds = 0;
+        second = g_lisaOp21BatchSecondVertexWord;
+        third = g_lisaOp21BatchThirdVertexWord;
+        x_word = g_lisaOp21BatchSecondVertexWord;
+        g_lisaOp21BatchFirstVertexWord = first;
+        y1 = vertices[second + 1u];
+        x2 = vertices[third];
+        x1 = vertices[x_word];
+        third = g_lisaOp21BatchThirdVertexWord;
+        y2 = vertices[third + 1u];
+        y0 = vertices[first + 1u];
+        x0 = vertices[first];
+        area = LISA_SCENE_ADD(
+            LISA_SCENE_MUL(LISA_SCENE_SUB(y1 >> 4, y0 >> 4),
+                           LISA_SCENE_SUB(x2 >> 4, x1 >> 4)),
+            LISA_SCENE_MUL(LISA_SCENE_SUB(y2 >> 4, y1 >> 4),
+                           LISA_SCENE_SUB(x0 >> 4, x1 >> 4)));
+        mask = g_lisaSceneOrientationMask;
+        area ^= mask;
+        third = g_lisaOp21BatchThirdVertexWord;
+        second = g_lisaOp21BatchSecondVertexWord;
+        g_lisaOp21BatchBoundOrArea = area;
+        z2 = vertices[third + 2u];
+        z1 = vertices[second + 2u];
+        z0 = vertices[first + 2u];
+        sum = LISA_SCENE_ADD(LISA_SCENE_ADD(z2, z1), z0);
+        if (sum <= 600 || g_lisaOp21BatchBoundOrArea <= 0)
+            goto advance_polygon;
+
+        cursor = g_lisaSceneCommandCursor;
+        reset = g_lisaSceneResetState;
+        packet = (volatile uint32_t *)(uintptr_t)cursor[0];
+        g_lisaOp21BatchDepth = sum >> 4;
+        mip_index = -5;
+        if (reset == 1) {
+            /* Select mip level from wrapped shifted screen and UV shoelace magnitudes. */
+            sy2 = y2 >> 8;
+            sx0 = vertices[first] >> 8;
+            sy0 = vertices[first + 1u] >> 8;
+            sx2 = x2 >> 8;
+            sx1 = x1 >> 8;
+            sy1 = y1 >> 8;
+            screen_area = LISA_SCENE_ADD(
+                LISA_SCENE_ADD(
+                    LISA_SCENE_MUL(LISA_SCENE_ADD(sy1, sy2), LISA_SCENE_SUB(sx2, sx1)),
+                    LISA_SCENE_MUL(LISA_SCENE_ADD(sy2, sy0), LISA_SCENE_SUB(sx0, sx2))),
+                LISA_SCENE_MUL(LISA_SCENE_ADD(sy1, sy0), LISA_SCENE_SUB(sx1, sx0)));
+            screen_area = LISA_SCENE_MUL(screen_area, 3) >> 1;
+            screen_area = LISA_SCENE_MAGNITUDE(screen_area);
+            g_lisaOp21BatchScreenArea = screen_area;
+
+            v2 = polygon->uv[5] >> 8;
+            v0 = polygon->uv[1] >> 8;
+            u2 = polygon->uv[4] >> 8;
+            u0 = polygon->uv[0] >> 8;
+            v1 = polygon->uv[3] >> 8;
+            u1 = polygon->uv[2] >> 8;
+            uv_area = LISA_SCENE_ADD(
+                LISA_SCENE_ADD(
+                    LISA_SCENE_MUL(LISA_SCENE_ADD(v0, v2), LISA_SCENE_SUB(u0, u2)),
+                    LISA_SCENE_MUL(LISA_SCENE_ADD(v1, v2), LISA_SCENE_SUB(u2, u1))),
+                LISA_SCENE_MUL(LISA_SCENE_ADD(v0, v1), LISA_SCENE_SUB(u1, u0)));
+            uv_area = LISA_SCENE_MAGNITUDE(uv_area);
+
+            screen_area = g_lisaOp21BatchScreenArea;
+            g_lisaOp21BatchUvOrSelectedMip = uv_area;
+            if (screen_area <= uv_area) {
+                screen_area = g_lisaOp21BatchScreenArea;
+                g_lisaOp21BatchUvOrSelectedMip = uv_area;
+                mip_index = LISA_SCENE_MUL(screen_area, 4) <= uv_area ? -3 : -4;
+            }
+        }
+        g_lisaOp21BatchUvOrSelectedMip = mip_index;
+
+        camera = g_lisaCamera;
+        use_perspective = 0;
+        if (camera->render_pass_options[8]) {
+            object = g_lisaSceneActiveObject;
+            depth = g_lisaOp21BatchDepth;
+            material = (int16_t)object->option_a;
+            g_lisaOp21BatchMaterial = material;
+            use_perspective = depth <= 720 && (material < 100 || material == 200 ||
+                                               (material >= 300 && material <= 302));
+        }
+        if (use_perspective) {
+            /* Opcode 20 ends just before the expanded packet's lookup word. */
+            perspective = (volatile LisaExpandedTrianglePacket *)packet;
+            if (g_lisaOp21BatchDepth <= 480) {
+                perspective->z0 = vertices[first + 2u];
+                perspective->z1 = z1;
+                perspective->z2 = z2;
+            } else {
+                depth = g_lisaOp21BatchDepth;
+                g_lisaOp21BatchMeanDepth = sum / 3;
+                mean = g_lisaOp21BatchMeanDepth;
+                z0 = vertices[first + 2u];
+                steps = LISA_SCENE_SUB(720, depth);
+                /* Round the factor once to binary32 before the three x87 conversions. */
+                g_lisaOp21BatchDepthBlend = (float)((double)steps *
+                    *(volatile const float *)&g_lisaSceneDepthBlendStep);
+                scaled = (int32_t)((double)LISA_SCENE_SUB(z0, mean) * g_lisaOp21BatchDepthBlend);
+                mean = g_lisaOp21BatchMeanDepth;
+                perspective->z0 = LISA_SCENE_ADD(scaled, mean);
+                scaled = (int32_t)((double)LISA_SCENE_SUB(z1, mean) * g_lisaOp21BatchDepthBlend);
+                mean = g_lisaOp21BatchMeanDepth;
+                perspective->z1 = LISA_SCENE_ADD(scaled, mean);
+                g_lisaOp21BatchThirdDepth = z2;
+                scaled = (int32_t)((double)LISA_SCENE_SUB(z2, mean) * g_lisaOp21BatchDepthBlend);
+                mean = g_lisaOp21BatchMeanDepth;
+                perspective->z2 = LISA_SCENE_ADD(scaled, mean);
+            }
+            x0 = vertices[first];
+            y0 = vertices[first + 1u];
+            g_lisaOp21BatchActivePacket = packet;
+            perspective->opcode = 20;
+            perspective->x0 = x0;
+            perspective->y0 = y0;
+            perspective->x1 = x1;
+            perspective->y1 = y1;
+            u0 = polygon->uv[0];
+            perspective->x2 = x2;
+            v0 = polygon->uv[1];
+            perspective->y2 = y2;
+            u1 = polygon->uv[2];
+            perspective->uv[0] = u0;
+            v1 = polygon->uv[3];
+            perspective->uv[1] = v0;
+            u2 = polygon->uv[4];
+            perspective->uv[2] = u1;
+            v2 = polygon->uv[5];
+            perspective->uv[3] = v1;
+            perspective->uv[4] = u2;
+            perspective->uv[5] = v2;
+            mip_index = g_lisaOp21BatchUvOrSelectedMip;
+            mip = g_lisaSceneMipBinding;
+            texture = polygon->texture_offset;
+            texture += mip[mip_index];
+            cursor = g_lisaSceneCommandCursor;
+            perspective->texture = (uint8_t *)(uintptr_t)texture;
+            packet_end = (uint32_t)(uintptr_t)packet + offsetof(LisaExpandedTrianglePacket, lookup);
+        } else {
+            affine = (volatile LisaBatchTrianglePacket *)packet;
+            x0 = vertices[first];
+            y0 = vertices[first + 1u];
+            g_lisaOp21BatchActivePacket = packet;
+            affine->opcode = 17;
+            affine->x0 = x0;
+            affine->y0 = y0;
+            affine->x1 = x1;
+            mip = g_lisaSceneMipBinding;
+            affine->y1 = y1;
+            affine->x2 = x2;
+            mip_index = g_lisaOp21BatchUvOrSelectedMip;
+            affine->y2 = y2;
+            affine->uv = (const int32_t *)polygon->uv;
+            texture = mip[mip_index];
+            texture += polygon->texture_offset;
+            cursor = g_lisaSceneCommandCursor;
+            affine->texture = (uint8_t *)(uintptr_t)texture;
+            packet_end = (uint32_t)(uintptr_t)packet + BATCH_PACKET_BYTES;
+        }
+
+        /* Read the material again after publishing the next packet address. */
+        next_cursor = cursor + 2;
+        depth = g_lisaOp21BatchDepth;
+        object = g_lisaSceneActiveObject;
+        *next_cursor = packet_end;
+        g_lisaOp21BatchDepth = LISA_SCENE_SUB(depth, 80);
+        material = (int16_t)object->option_a;
+        if (material >= 100) {
+            depth = g_lisaOp21BatchDepth;
+            g_lisaOp21BatchDepth = LISA_SCENE_SUB(depth, material == 210 ? 84 : 92);
+        }
+        if (g_lisaOp21BatchDepth < 0)
+            g_lisaOp21BatchDepth = 0;
+        if (g_lisaOp21BatchDepth >= 6000)
+            g_lisaOp21BatchDepth = 5999;
+        buckets = (volatile uint32_t *)g_lisaDepthBuckets;
+        depth = g_lisaOp21BatchDepth;
+        cursor = g_lisaSceneCommandCursor;
+        g_lisaSceneCommandCursor = (uint32_t *)next_cursor;
+        bucket = buckets + depth;
+        previous = *bucket;
+        cursor[1] = previous;
+        *bucket = (uint32_t)(uintptr_t)cursor;
+
+advance_polygon:
+        following = *(volatile uint8_t *)(polygon + 1);
+        ++polygon;
+        g_lisaScenePolygon = (LisaScenePolygon *)polygon;
+        if (following != 21)
+            return;
+        remaining = g_lisaScenePolygonsRemaining;
+        if (remaining < 3)
+            return;
+        if (!full_bounds)
+            g_lisaScenePolygonsRemaining = remaining - 1;
     }
 }
-
 #pragma optimize("", on)
 
 /* Independent live scratch for the adaptive perspective opcode17 batch. */
