@@ -138,6 +138,35 @@ The nine recovered globals share the existing zero-filled data region with the f
 - Iterates `row` (`0 .. g_menuSpatialGridRows - 1`) and `col` (`0 .. g_menuSpatialGridCols - 1`), invoking `Menu_PopulateSpatialGridCell(g_menuSpatialGridCells + (row * g_menuSpatialGridCols + col) * 3, col * g_menuSpatialGridCellW, row * g_menuSpatialGridCellH)`.
 - Returns `1`.
 
+
+### Behavioral review
+
+The C builder preserves the original dimension stores, wrapped 32-bit size
+arithmetic and signed divisions. A divide fault occurs after the four input
+fields are published. A fault in the row division also leaves the computed
+column count visible. Allocation writes each result into its global before
+checking for failure. A null allocation returns zero and leaves earlier
+allocations and cursor publications in place. The node cursor is set before
+root traversal. The A cursor is set before the B allocation, and the B
+pointer and initial row count are read, in that order, before publishing the
+B cursor. Root traversal skips null entries and uses the signed wrapped
+root count. Cell traversal reloads the bounds and fetches the live height,
+cell base, width and column count in original order for each call.
+
+The [differential fixture](../../tests/menu_spatial_build/contract.py)
+compares allocation arguments, root and cell calls, ordered accesses,
+partial state on faults, and the cdecl return and preserved registers.
+It models the allocator and child calls, including a registration that changes
+a later root and a population call that changes the cell base and dimensions.
+The [native fixture](../../tests/menu_spatial_cell/caller.c) uses the real
+CRT allocation and production registration, triangle emission and cell routines.
+It checks both halves of a triangle in a two-by-two grid. Removing the last
+root from the traversal fails the native check and changes the emulated
+results. The original image scan found no direct call to the builder. The
+[review](../../tracking/behavior/0x129d0.json) bounds coverage to these cases
+and excludes fault recovery, allocator internals, capacity safety, serialization
+and gameplay call coverage.
+
 ---
 
 ## 5. `Menu_DrawWidgetElement` (`0x00411960`, RVA `0x11960`)

@@ -1,0 +1,41 @@
+{
+  "rva": 76240,
+  "symbol": "Menu_BuildSpatialGrid",
+  "owner": "decomp/src/menu.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "menu-spatial-build-v1",
+  "scope": "Compare wrapped dimensions and allocation sizes, signed division faults, four allocation failure exits, ordered root and cell calls, a root-read fault and live changes during traversal. The native caller registers both halves of one triangle and checks their placement in a two-by-two grid.",
+  "assumptions": [
+    "Pinned VC4.2 /TC for 32-bit x86 cdecl, with little-endian pointers and clear direction flag.",
+    "Emulated allocation, registration and cell callees are modeled at their original entry addresses. The native fixture uses the production callees and the locked CRT."
+  ],
+  "exclusions": [
+    "Exception register details and recovery, private stack aliasing, and asynchronous writes.",
+    "Allocator internals, exhaustive meshes and tracks, capacity safety, serialization and gameplay call coverage."
+  ],
+  "fixtures": {
+    "tests/menu_spatial_build/run.py": "c14144fa9e1c1e2568b6fca5e75a683525eca0222e47e08c9f621e820b83a834",
+    "tests/menu_spatial_build/contract.py": "1f4c9ac0dd88ce643da2d3c7d4ee29562dbc6b451404404d8e1b0479ee5da7c9",
+    "tests/menu_spatial_cell/caller.c": "e9bb7ddc77272b438f0d939c38c7894f2e886986c7fdfb3fbebd8290442531ca",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
+  },
+  "review": {
+    "commit": "e2baa644c5a28710120866a71efb4d1678807897",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/port-menu-spatial-build/reviewed",
+    "result": "build/menu-spatial-build-contract/aa220dbdaab0406c8d1f7bafb398188c/result.json",
+    "result_sha256": "ba84420a188828c55f64ee23ded150cb6cebf7fa5c89dd7a8fa3aa72fe852780",
+    "owner_sha256": "1d79145e302ee29ba1950e2731b11cb3cd5961d7fd4e0858d9a7ed9efd9d8942",
+    "link_report_sha256": "f40c6e76c8fd19dc126dc26fa300420936807bace32a77a2db0ae4500da50fa7",
+    "cases_sha256": "28a79dab8959b98c7442d2ccd6a688f3d17b0d8019e29ddb813844ade8b06fd1",
+    "cases": 16,
+    "mutation_detections": 4,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 43
+    }
+  }
+}

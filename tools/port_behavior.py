@@ -1273,6 +1273,11 @@ CONTRACTS = {
         ('tests/menu_spatial_emit/contract.py', 'tests/menu_spatial_emit/caller.c',
          'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
         Path('build/menu-spatial-emit-contract'), 41),
+    'menu-spatial-build-v1': Contract(
+        0x129D0, '_Menu_BuildSpatialGrid', 'tests/menu_spatial_build/run.py',
+        ('tests/menu_spatial_build/contract.py', 'tests/menu_spatial_cell/caller.c',
+         'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
+        Path('build/menu-spatial-build-contract'), 43),
     'menu-spatial-cell-v1': Contract(
         0x12B50, '_Menu_PopulateSpatialGridCell', 'tests/menu_spatial_cell/run.py',
         ('tests/menu_spatial_cell/contract.py', 'tests/menu_spatial_cell/caller.c',

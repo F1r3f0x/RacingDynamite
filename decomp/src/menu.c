@@ -4758,172 +4758,74 @@ int32_t Menu_LoadSpatialGrid(const char *filename, int32_t base_offset)
     return 1;
 }
 
-/*
- * @original Menu_BuildSpatialGrid (IGN_WIN.EXE @ 0x004129D0, menu.c)
- * @fidelity EXACT
- */
-/* Keep the original signed divisions, allocation exits and traversal schedule. */
-__declspec(naked)
-int32_t Menu_BuildSpatialGrid(void **roots, int32_t grid_h, int32_t grid_w, int32_t tile_size, int32_t cell_w, int32_t cell_h)
+/* @original Menu_BuildSpatialGrid (IGN_WIN.EXE @ 0x004129D0, menu.c) */
+int32_t Menu_BuildSpatialGrid(void **roots, int32_t grid_h, int32_t grid_w,
+                              int32_t tile_size, int32_t cell_w, int32_t cell_h)
 {
-    __asm {
-        push ebx
-        push esi
-        mov esi, dword ptr [esp + 0x10]
-        push edi
-        mov edi, dword ptr [esp + 0x18]
-        push ebp
-        mov ebx, dword ptr [esp + 0x24]
-        mov ebp, dword ptr [esp + 0x28]
-        mov eax, esi
-        mov dword ptr [g_menuSpatialGridWidth], edi
-        mov ecx, dword ptr [esp + 0x20]
-        mov dword ptr [g_menuSpatialGridHeight], esi
-        mov dword ptr [g_menuSpatialGridCellW], ebx
-        mov dword ptr [g_menuSpatialGridCellH], ebp
-        imul eax, ecx
-        imul ecx, edi
-        cdq
-        idiv ebx
-        inc eax
-        mov dword ptr [g_menuSpatialGridCols], eax
-        mov eax, ecx
-        cdq
-        idiv ebp
-        inc eax
-        mov dword ptr [g_menuSpatialGridRows], eax
-        mov eax, dword ptr [g_menuSpatialGridCols]
-        imul eax, dword ptr [g_menuSpatialGridRows]
-        lea eax, [eax + eax*2]
-        shl eax, 2
-        push eax
-        call malloc
-        add esp, 4
-        mov dword ptr [g_menuSpatialGridCells], eax
-        test eax, eax
-        jne short allocate_nodes
-        xor eax, eax
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        ret
+    int32_t *buffer;
+    int32_t *volatile table_b;
+    volatile int32_t divisor, rows;
+    volatile uint32_t columns;
+    uint32_t cells;
+    int32_t roots_left, row, col;
 
-    allocate_nodes:
-        push 0x249f00
-        call malloc
-        add esp, 4
-        mov dword ptr [g_menuSpatialGridNodes], eax
-        test eax, eax
-        jne short register_roots
-        xor eax, eax
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        ret
+    g_menuSpatialGridWidth = grid_w;
+    g_menuSpatialGridHeight = grid_h;
+    g_menuSpatialGridCellW = cell_w;
+    g_menuSpatialGridCellH = cell_h;
+    /* Each product wraps before signed division. Sequence each divisor
+     * after the preceding publications so VC4.2 leaves them visible on #DE. */
+    divisor = cell_w;
+    g_menuSpatialGridCols = (int32_t)((uint32_t)((int32_t)((uint32_t)grid_h * tile_size) / divisor) + 1u);
+    divisor = cell_h;
+    g_menuSpatialGridRows = (int32_t)((uint32_t)((int32_t)((uint32_t)grid_w * tile_size) / divisor) + 1u);
 
-    register_roots:
-        imul esi, edi
-        mov eax, dword ptr [g_menuSpatialGridNodes]
-        test esi, esi
-        mov dword ptr [g_menuSpatialGridNodesCur], eax
-        jle short allocate_first_pointer_table
-        mov edi, dword ptr [esp + 0x14]
+    columns = (uint32_t)g_menuSpatialGridCols;
+    cells = columns * (uint32_t)g_menuSpatialGridRows;
+    /* Publish each allocation, even on failure. Earlier allocations survive. */
+    buffer = (int32_t *)malloc(cells * 12u);
+    g_menuSpatialGridCells = buffer;
+    if (buffer == NULL)
+        return 0;
+    buffer = (int32_t *)malloc(0x249f00);
+    g_menuSpatialGridNodes = buffer;
+    if (buffer == NULL)
+        return 0;
 
-    visit_root:
-        mov eax, dword ptr [edi]
-        test eax, eax
-        je short next_root
-        push eax
-        call Menu_RegisterSpatialTreeNodes
-        add esp, 4
-
-    next_root:
-        add edi, 4
-        dec esi
-        jne short visit_root
-
-    allocate_first_pointer_table:
-        push 0x124f80
-        call malloc
-        add esp, 4
-        mov dword ptr [g_menuSpatialGridPtrsA], eax
-        test eax, eax
-        jne short allocate_second_pointer_table
-        xor eax, eax
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        ret
-
-    allocate_second_pointer_table:
-        mov eax, dword ptr [g_menuSpatialGridPtrsA]
-        push 0x124f80
-        mov dword ptr [g_menuSpatialGridPtrsACur], eax
-        call malloc
-        add esp, 4
-        mov dword ptr [g_menuSpatialGridPtrsB], eax
-        test eax, eax
-        jne short populate_grid
-        xor eax, eax
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        ret
-
-    populate_grid:
-        mov eax, dword ptr [g_menuSpatialGridPtrsB]
-        xor ebx, ebx
-        xor esi, esi
-        mov ecx, dword ptr [g_menuSpatialGridRows]
-        mov dword ptr [g_menuSpatialGridPtrsBCur], eax
-        cmp ecx, ebx
-        jle short built
-
-    start_row:
-        xor edi, edi
-        mov eax, dword ptr [g_menuSpatialGridCols]
-        cmp eax, edi
-        jle short next_row
-
-    populate_cell:
-        mov eax, dword ptr [g_menuSpatialGridCellH]
-        mov ecx, dword ptr [g_menuSpatialGridCells]
-        imul eax, esi
-        push eax
-        mov eax, edi
-        imul eax, dword ptr [g_menuSpatialGridCellW]
-        push eax
-        mov eax, dword ptr [g_menuSpatialGridCols]
-        imul eax, esi
-        add eax, edi
-        inc edi
-        lea eax, [eax + eax*2]
-        lea eax, [ecx + eax*4]
-        push eax
-        call Menu_PopulateSpatialGridCell
-        add esp, 0xc
-        mov eax, dword ptr [g_menuSpatialGridCols]
-        cmp edi, eax
-        jl short populate_cell
-
-    next_row:
-        inc esi
-        mov eax, dword ptr [g_menuSpatialGridRows]
-        cmp esi, eax
-        jl short start_row
-
-    built:
-        mov eax, 1
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        ret
+    g_menuSpatialGridNodesCur = g_menuSpatialGridNodes;
+    roots_left = (int32_t)((uint32_t)grid_h * grid_w);
+    while (roots_left > 0) {
+        void *root = *roots++;
+        if (root != NULL)
+            Menu_RegisterSpatialTreeNodes(root);
+        --roots_left;
     }
+
+    buffer = (int32_t *)malloc(0x124f80);
+    g_menuSpatialGridPtrsA = buffer;
+    if (buffer == NULL)
+        return 0;
+    g_menuSpatialGridPtrsACur = g_menuSpatialGridPtrsA;
+    buffer = (int32_t *)malloc(0x124f80);
+    g_menuSpatialGridPtrsB = buffer;
+    if (buffer == NULL)
+        return 0;
+
+    table_b = g_menuSpatialGridPtrsB;
+    rows = g_menuSpatialGridRows;
+    g_menuSpatialGridPtrsBCur = table_b;
+    for (row = 0; row < rows; ++row) {
+        for (col = 0; col < g_menuSpatialGridCols; ++col) {
+            /* Snapshot the live dimensions and base in original order. */
+            volatile int32_t z = (int32_t)((uint32_t)row * g_menuSpatialGridCellH);
+            volatile uintptr_t base = (uintptr_t)g_menuSpatialGridCells;
+            volatile int32_t x = (int32_t)((uint32_t)col * g_menuSpatialGridCellW);
+            uint32_t index = (uint32_t)row * g_menuSpatialGridCols + col;
+            Menu_PopulateSpatialGridCell((int32_t *)(base + 12u * index), x, z);
+        }
+        rows = g_menuSpatialGridRows;
+    }
+    return 1;
 }
 
 
