@@ -1,0 +1,47 @@
+{
+  "rva": 189856,
+  "symbol": "sub_0042E5A0",
+  "owner": "decomp/src/race.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "race-particle-4-v1",
+  "scope": "Type 4 sprite. Zero vertex and orientation, live rectangle and projection reads, UV feedback, x87 horizontal drag under twelve precision/rounding controls, gravity and animation. Ordered shared accesses and calls, descriptor redirection, returning grid diagnostics, first faults and signed expiry. Native dispatcher with real objects for three frames. Strict greater-than expiry mutation.",
+  "assumptions": [
+    "Pinned VC4.2 /TC x86 cdecl, little-endian 32-bit addresses, clear direction flag, empty x87 stack and masked exceptions.",
+    "Differential cases use controlled renderer and logger returns. Native cases use slot 1 with initialized grid and notifications."
+  ],
+  "exclusions": [
+    "Unmasked traps, arbitrary aliasing or corruption, fault recovery, private stack layout, caller-saved registers, incidental flags and x87 status beyond stack depth.",
+    "External log delivery, visual or timing fidelity, other particle types and whole-game coverage."
+  ],
+  "fixtures": {
+    "tests/race_particles/run4.py": "a375cb18712003149a2c7d3d925ee8ded2280c06910cd96f816bdd15fbaa5695",
+    "tests/race_particles/contract.py": "dd566e175f3fcc68a5fd190834ccad8ef0748504d21ea21d2d4f2cfa9ad616cf",
+    "tests/race_particles/caller4.c": "898164d80000441b22ee820c63fe900d0a31a95afdf60216dc6a17ec2c5f0b2e",
+    "tests/race_particles/caller.h": "818489d716ddc45262766e5d6d0f69b18be67594558ec1912e2dd09df656679c",
+    "tests/font_scan/contract.py": "cbf095437b152f8ff33f0a735545b43c35afc7266c56aa34692858ef423128f4",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_harness_v2.py": "6d1d0b94e244847d7cf02e4edf0c2e385d6382aacfc1a9dddf38cfc4b44f2715",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82",
+    "tools/matching_core.py": "56bd7503aa01043143cef4193d8fdb48a2b4a35598776716fec28171c6c1d42c",
+    "tools/vendor_runtime.py": "746ce6e23d58a049150d14a811f75c2ea5fd51916817ee276c593271e7aca17b",
+    "tools/windows_tracking.py": "9c9c4fcf86246173048f5aab5f50ab1eba1218f6567c207fe91b8a574a701a38"
+  },
+  "review": {
+    "commit": "4fd5f32caefb5a1a2b87b9aee9af96d2e3a4c5a2",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/race-particle-4/4fd5f32caefb5a1a2b87b9aee9af96d2e3a4c5a2",
+    "result": "build/race-particle-4/fdbba481edc942a38a59ad318453ac31/result.json",
+    "result_sha256": "47fecf850a22dfa93d67446ad23045f37349e7a9f014218a30803184ab0fade0",
+    "owner_sha256": "14947482a02d484c09d2b252d9d989c1f7694c4bb50268fedb18f2813f4bd324",
+    "link_report_sha256": "600c95226fe456e3a9b0968a741e962e4ab12e591828518439f62777cbacf4b7",
+    "cases_sha256": "339b1b487cc3e23627bba774b451c96d493585831d940efa91e456168235da4a",
+    "cases": 115,
+    "mutation_detections": 34,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 43
+    }
+  }
+}

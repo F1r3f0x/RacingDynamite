@@ -1485,6 +1485,27 @@ CONTRACTS = {
          'tests/table_init/contract.py', 'tools/port_leaf_contract.py',
          'tools/lisa_port_contract.py'),
         Path('build/lisa-particle-hide-contract'), 42),
+    'race-particle-1-v1': Contract(
+        0x2E2E0, '_sub_0042E2E0', 'tests/race_particles/run1.py',
+        ('tests/race_particles/contract.py', 'tests/race_particles/caller1.c',
+         'tests/race_particles/caller.h', 'tests/font_scan/contract.py', 'tests/table_init/contract.py',
+         'tools/port_harness_v2.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py',
+         'tools/matching_core.py', 'tools/vendor_runtime.py', 'tools/windows_tracking.py'),
+        Path('build/race-particle-1'), 43),
+    'race-particle-4-v1': Contract(
+        0x2E5A0, '_sub_0042E5A0', 'tests/race_particles/run4.py',
+        ('tests/race_particles/contract.py', 'tests/race_particles/caller4.c',
+         'tests/race_particles/caller.h', 'tests/font_scan/contract.py', 'tests/table_init/contract.py',
+         'tools/port_harness_v2.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py',
+         'tools/matching_core.py', 'tools/vendor_runtime.py', 'tools/windows_tracking.py'),
+        Path('build/race-particle-4'), 43),
+    'race-particle-8-v1': Contract(
+        0x2EA60, '_sub_0042EA60', 'tests/race_particles/run8.py',
+        ('tests/race_particles/contract.py', 'tests/race_particles/caller8.c',
+         'tests/race_particles/caller.h', 'tests/font_scan/contract.py', 'tests/table_init/contract.py',
+         'tools/port_harness_v2.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py',
+         'tools/matching_core.py', 'tools/vendor_runtime.py', 'tools/windows_tracking.py'),
+        Path('build/race-particle-8'), 43),
     'race-point-particle-v1': Contract(
         0x2E860, '_sub_0042E860', 'tests/point_particle/run_point.py',
         ('tests/point_particle/point.py', 'tests/point_particle/caller.c',
