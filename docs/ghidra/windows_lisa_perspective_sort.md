@@ -1,8 +1,8 @@
 # Windows perspective triangle sorting and copy
 
-The early behavioral-validation sections below describe a retired workflow.
-Current authenticated pinned-compiler evidence is recorded in the final section;
-historical receipts do not establish the current function match or game acceptance.
+The [current pure C review](../ports/lisa-perspective-sort.md) covers the
+sorter and its linked caller. The earlier compiler trials, assembly schedule
+and frame checks below describe historical implementations.
 
 Authentic standard Windows target: `Ignition/Ignition/IGN_WIN.EXE`, SHA256
 `7665e4e736bfd6c90790cedbb27e2de7e98a167374eb77933533c54ef0dc8782`,

@@ -1,0 +1,46 @@
+{
+  "rva": 332512,
+  "symbol": "Lisa_SortPerspectiveTriangle",
+  "owner": "decomp/src/lisa3d.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "lisa-perspective-sort-v1",
+  "scope": "Signed Y extrema and earliest ties, three-way tie prefix and UV reads, ordered column copies, signed shifts and current vertex. Full non-stack data access order, selected overlaps, read-only packets and first faults. Linked opcode-20 caller, gradient deltas and minimum tie mutation.",
+  "assumptions": [
+    "Pinned VC4.2 /TC on little-endian x86, arithmetic signed shift, cdecl pointer argument and clear direction flag.",
+    "The linked caller uses a fractional-height packet with zero raster rows. The original wrapper ignores incidental EAX."
+  ],
+  "exclusions": [
+    "Arbitrary aliases or faults, private stack accesses, concurrency, caller-saved registers, incidental flags and fault recovery.",
+    "Full gradient and row behavior, raster pixels, timing, gameplay and audio."
+  ],
+  "fixtures": {
+    "tests/lisa_perspective_sort/run.py": "60c853ceceef2a441162d7b826791db621e7bd6c7014b2773c59b8cbc1e263cd",
+    "tests/lisa_perspective_sort/caller.c": "32caf442dc92f485a914e4bcb366a0b207bfc1737547693b1e8b0e5fb44a8146",
+    "tests/lisa_left_clamp/native_binding.py": "cef6409005b64887867dec1ab672e6b662ece8f2c4e022da6ecb89d387e6cd4e",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tests/memory_digest.py": "158eca48eb8feaa4dbb1d05f56eccdcce3d25e61347682f4d997a22282f9a2b2",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82",
+    "tools/lisa_command_tables.py": "3a5591a1343d33b6a89f9cf0737dbe38f33d072ad4fae8b08d5824a1b44c36f2",
+    "tools/matching_core.py": "56bd7503aa01043143cef4193d8fdb48a2b4a35598776716fec28171c6c1d42c",
+    "tools/vendor_runtime.py": "746ce6e23d58a049150d14a811f75c2ea5fd51916817ee276c593271e7aca17b",
+    "tools/windows_tracking.py": "9c9c4fcf86246173048f5aab5f50ab1eba1218f6567c207fe91b8a574a701a38"
+  },
+  "review": {
+    "commit": "4ff730de7a877efc46be040408fc025d6fe1085a",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/lisa-perspective-sort/4ff730de7a877efc46be040408fc025d6fe1085a",
+    "result": "build/lisa-perspective-sort/4103fc7724734718aa880e0c774c59f8/result.json",
+    "result_sha256": "faa92917b78202fbf597ac008ca2f2b4efbdfb007a134b74493b083d2200d725",
+    "owner_sha256": "059a8475b5ab9318f039fd3e5a29bd9805b9a7e52549a9f810a958b06171bd49",
+    "link_report_sha256": "a1922934ed277cb972e52335034b42918135990bcda3725667bf207ff3968dd7",
+    "cases_sha256": "61998ef4c106be7e35325bf40cff661798dbf0609154a111d5ef0798ed44a83b",
+    "cases": 113,
+    "mutation_detections": 20,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 185
+    }
+  }
+}

@@ -5723,179 +5723,73 @@ row_done:
     if (phase == 0) goto second_half;
 }
 
-typedef struct LisaPerspectiveSorterFrame {
-    uint32_t saved_ebp, saved_edi, saved_esi, saved_ebx;
-    uint32_t unused_word;
-    const LisaRasterPerspectivePosition *first_end;
-    uint32_t return_address;
-    const LisaRasterPerspectiveTriangleCommand *command;
-} LisaPerspectiveSorterFrame;
-typedef char LisaPerspectiveSorterFrameLayout[(sizeof(LisaPerspectiveSorterFrame) == 32 &&
-    offsetof(LisaPerspectiveSorterFrame, unused_word) == 16 &&
-    offsetof(LisaPerspectiveSorterFrame, first_end) == 20 &&
-    offsetof(LisaPerspectiveSorterFrame, return_address) == 24 &&
-    offsetof(LisaPerspectiveSorterFrame, command) == 28 &&
+typedef char LisaPerspectiveSortLayout[(
     sizeof(LisaRasterPerspectivePosition) == 12 && sizeof(LisaRasterPerspectiveUv) == 8 &&
     sizeof(LisaRasterPerspectiveVertexWork) == 20 && sizeof(LisaRasterPerspectiveSortWork) == 84 &&
+    offsetof(LisaRasterPerspectiveTrianglePrefix, command) == 4 &&
     offsetof(LisaRasterPerspectiveTriangleCommand, vertices) == 8 &&
     offsetof(LisaRasterPerspectiveTriangleCommand, uv) == 44) ? 1 : -1];
-enum { PST_WORD=sizeof(uint32_t), PST_LOCAL=2*sizeof(uint32_t),
-    PST_ARG=offsetof(LisaPerspectiveSorterFrame, command),
-    PST_FIRST_END=offsetof(LisaPerspectiveSorterFrame, first_end),
-    PST_POS=offsetof(LisaRasterPerspectiveTriangleCommand, vertices),
-    PST_VERTEX=sizeof(LisaRasterPerspectivePosition),
-    PST_Y=offsetof(LisaRasterPerspectivePosition, y8_8),
-    PST_UV=offsetof(LisaRasterPerspectiveTriangleCommand, uv)-PST_POS-sizeof(LisaRasterPerspectiveUv),
-    PST_UV_V=PST_UV+offsetof(LisaRasterPerspectiveUv, v_word),
-    PST_X0=offsetof(LisaRasterPerspectiveSortWork, vertices) + 0*sizeof(LisaRasterPerspectiveVertexWork) + offsetof(LisaRasterPerspectiveVertexWork, x8_8),
-    PST_X1=offsetof(LisaRasterPerspectiveSortWork, vertices) + 1*sizeof(LisaRasterPerspectiveVertexWork) + offsetof(LisaRasterPerspectiveVertexWork, x8_8),
-    PST_X2=offsetof(LisaRasterPerspectiveSortWork, vertices) + 2*sizeof(LisaRasterPerspectiveVertexWork) + offsetof(LisaRasterPerspectiveVertexWork, x8_8),
-    PST_Y0=offsetof(LisaRasterPerspectiveSortWork, vertices) + 0*sizeof(LisaRasterPerspectiveVertexWork) + offsetof(LisaRasterPerspectiveVertexWork, y8_8),
-    PST_Y1=offsetof(LisaRasterPerspectiveSortWork, vertices) + 1*sizeof(LisaRasterPerspectiveVertexWork) + offsetof(LisaRasterPerspectiveVertexWork, y8_8),
-    PST_Y2=offsetof(LisaRasterPerspectiveSortWork, vertices) + 2*sizeof(LisaRasterPerspectiveVertexWork) + offsetof(LisaRasterPerspectiveVertexWork, y8_8),
-    PST_Z0=offsetof(LisaRasterPerspectiveSortWork, vertices) + 0*sizeof(LisaRasterPerspectiveVertexWork) + offsetof(LisaRasterPerspectiveVertexWork, depth_word),
-    PST_Z1=offsetof(LisaRasterPerspectiveSortWork, vertices) + 1*sizeof(LisaRasterPerspectiveVertexWork) + offsetof(LisaRasterPerspectiveVertexWork, depth_word),
-    PST_Z2=offsetof(LisaRasterPerspectiveSortWork, vertices) + 2*sizeof(LisaRasterPerspectiveVertexWork) + offsetof(LisaRasterPerspectiveVertexWork, depth_word),
-    PST_U0=offsetof(LisaRasterPerspectiveSortWork, vertices) + 0*sizeof(LisaRasterPerspectiveVertexWork) + offsetof(LisaRasterPerspectiveVertexWork, u_word),
-    PST_U1=offsetof(LisaRasterPerspectiveSortWork, vertices) + 1*sizeof(LisaRasterPerspectiveVertexWork) + offsetof(LisaRasterPerspectiveVertexWork, u_word),
-    PST_U2=offsetof(LisaRasterPerspectiveSortWork, vertices) + 2*sizeof(LisaRasterPerspectiveVertexWork) + offsetof(LisaRasterPerspectiveVertexWork, u_word),
-    PST_V0=offsetof(LisaRasterPerspectiveSortWork, vertices) + 0*sizeof(LisaRasterPerspectiveVertexWork) + offsetof(LisaRasterPerspectiveVertexWork, v_word),
-    PST_V1=offsetof(LisaRasterPerspectiveSortWork, vertices) + 1*sizeof(LisaRasterPerspectiveVertexWork) + offsetof(LisaRasterPerspectiveVertexWork, v_word),
-    PST_V2=offsetof(LisaRasterPerspectiveSortWork, vertices) + 2*sizeof(LisaRasterPerspectiveVertexWork) + offsetof(LisaRasterPerspectiveVertexWork, v_word),
-    PST_IX0=offsetof(LisaRasterPerspectiveSortWork, integer_x) + 0*sizeof(uint32_t),
-    PST_IX1=offsetof(LisaRasterPerspectiveSortWork, integer_x) + 1*sizeof(uint32_t),
-    PST_IX2=offsetof(LisaRasterPerspectiveSortWork, integer_x) + 2*sizeof(uint32_t),
-    PST_IY0=offsetof(LisaRasterPerspectiveSortWork, integer_y) + 0*sizeof(uint32_t),
-    PST_IY1=offsetof(LisaRasterPerspectiveSortWork, integer_y) + 1*sizeof(uint32_t),
-    PST_IY2=offsetof(LisaRasterPerspectiveSortWork, integer_y) + 2*sizeof(uint32_t),
-    PST_CURRENT_X=offsetof(LisaRasterPerspectiveVertexWork, x8_8),
-    PST_CURRENT_Y=offsetof(LisaRasterPerspectiveVertexWork, y8_8),
-    PST_CURRENT_Z=offsetof(LisaRasterPerspectiveVertexWork, depth_word),
-    PST_CURRENT_U=offsetof(LisaRasterPerspectiveVertexWork, u_word),
-    PST_CURRENT_V=offsetof(LisaRasterPerspectiveVertexWork, v_word)
-};
 
-/* @original Lisa_SortPerspectiveTriangle (IGN_WIN.EXE @ 0x004512E0, original source unknown)
- * @fidelity ADAPTED
- * @deviation DEV-007
- * Native ordered-copy/register schedule; see windows_lisa_perspective_sort.md.
+/* @original Lisa_SortPerspectiveTriangle (IGN_WIN.EXE @ 0x004512E0)
+ * Behavioral review: tracking/behavior/0x512e0.json
  */
-__declspec(naked)
 void Lisa_SortPerspectiveTriangle(const LisaRasterPerspectiveTriangleCommand *command)
 {
-    __asm {
-        sub esp, PST_LOCAL
-        push ebx
-        push esi
-        mov esi, [esp+PST_ARG-2*PST_WORD]
-        push edi
-        push ebp
-        add esi, PST_POS
-        mov edi, 1
-        mov edx, 2
-        mov ebx, edi
-        lea ecx, [esi+PST_VERTEX+PST_Y]
-perspective_sort_y:
-        mov eax, [ecx]
-        lea ebp, [ebx+ebx*2]
-        cmp [esi+ebp*4-PST_VERTEX+PST_Y], eax
-        jle perspective_sort_maximum
-        mov ebx, edx
-perspective_sort_maximum:
-        lea ebp, [edi+edi*2]
-        cmp [esi+ebp*4-PST_VERTEX+PST_Y], eax
-        jge perspective_sort_next
-        mov edi, edx
-perspective_sort_next:
-        add ecx, PST_VERTEX
-        inc edx
-        cmp edx, 4
-        jl perspective_sort_y
-        mov eax, ebx
-        lea ecx, [edi+ebx]
-        sub eax, edi
-        cdq
-        xor eax, edx
-        sub eax, edx
-        cmp ecx, 3
-        jne perspective_sort_middle
-        mov eax, 3
-perspective_sort_middle:
-        lea ecx, [ebx+ebx*2]
-        lea ebp, [eax+eax*2]
-        lea edx, [esi+ecx*4]
-        mov [esp+PST_FIRST_END], edx
-        /* Original scheduler NOP at VA00451341. */
-        nop
-        mov ecx, [edx-PST_VERTEX]
-        lea edx, [esi+ebp*4]
-        mov dword ptr [g_lisaPerspectiveSortWork+PST_X0], ecx
-        mov ecx, [edx-PST_VERTEX]
-        mov dword ptr [g_lisaPerspectiveSortWork+PST_X1], ecx
-        lea ecx, [edi+edi*2]
-        lea ebp, [esi+ecx*4]
-        mov ecx, [esi+ecx*4-PST_VERTEX]
-        mov dword ptr [g_lisaPerspectiveSortWork+PST_X2], ecx
-        mov ecx, [esp+PST_FIRST_END]
-        mov ecx, [ecx-PST_VERTEX+PST_Y]
-        mov dword ptr [g_lisaPerspectiveSortWork+PST_Y0], ecx
-        mov ecx, [edx-PST_VERTEX+PST_Y]
-        mov dword ptr [g_lisaPerspectiveSortWork+PST_Y1], ecx
-        mov ecx, [ebp-PST_VERTEX+PST_Y]
-        mov dword ptr [g_lisaPerspectiveSortWork+PST_Y2], ecx
-        mov ecx, [esp+PST_FIRST_END]
-        mov ecx, [ecx-PST_WORD]
-        mov dword ptr [g_lisaPerspectiveSortWork+PST_Z0], ecx
-        mov edx, [edx-PST_WORD]
-        mov dword ptr [g_lisaPerspectiveSortWork+PST_Z1], edx
-        mov ebp, [ebp-PST_WORD]
-        mov dword ptr [g_lisaPerspectiveSortWork+PST_Z2], ebp
-        mov ecx, [esi+ebx*8+PST_UV]
-        mov dword ptr [g_lisaPerspectiveSortWork+PST_U0], ecx
-        mov edx, [esi+eax*8+PST_UV]
-        mov dword ptr [g_lisaPerspectiveSortWork+PST_U1], edx
-        mov ebp, [esi+edi*8+PST_UV]
-        mov dword ptr [g_lisaPerspectiveSortWork+PST_U2], ebp
-        mov ecx, [esi+ebx*8+PST_UV_V]
-        mov dword ptr [g_lisaPerspectiveSortWork+PST_V0], ecx
-        mov eax, [esi+eax*8+PST_UV_V]
-        mov dword ptr [g_lisaPerspectiveSortWork+PST_V1], eax
-        mov eax, dword ptr [g_lisaPerspectiveSortWork+PST_X0]
-        sar eax, 8
-        mov edx, [esi+edi*8+PST_UV_V]
-        mov dword ptr [g_lisaPerspectiveSortWork+PST_V2], edx
-        mov dword ptr [g_lisaPerspectiveSortWork+PST_IX0], eax
-        mov eax, dword ptr [g_lisaPerspectiveSortWork+PST_X1]
-        sar eax, 8
-        mov dword ptr [g_lisaPerspectiveSortWork+PST_IX1], eax
-        mov eax, dword ptr [g_lisaPerspectiveSortWork+PST_X2]
-        sar eax, 8
-        mov dword ptr [g_lisaPerspectiveSortWork+PST_IX2], eax
-        mov eax, dword ptr [g_lisaPerspectiveSortWork+PST_Y0]
-        sar eax, 8
-        mov dword ptr [g_lisaPerspectiveSortWork+PST_IY0], eax
-        mov eax, dword ptr [g_lisaPerspectiveSortWork+PST_Y1]
-        sar eax, 8
-        mov dword ptr [g_lisaPerspectiveSortWork+PST_IY1], eax
-        mov eax, dword ptr [g_lisaPerspectiveSortWork+PST_Y2]
-        sar eax, 8
-        mov dword ptr [g_lisaPerspectiveSortWork+PST_IY2], eax
-        mov eax, dword ptr [g_lisaPerspectiveSortWork+PST_X0]
-        mov dword ptr [g_lisaPerspectiveCurrentVertex+PST_CURRENT_X], eax
-        mov eax, dword ptr [g_lisaPerspectiveSortWork+PST_Y0]
-        mov dword ptr [g_lisaPerspectiveCurrentVertex+PST_CURRENT_Y], eax
-        mov eax, dword ptr [g_lisaPerspectiveSortWork+PST_Z0]
-        pop ebp
-        pop edi
-        mov dword ptr [g_lisaPerspectiveCurrentVertex+PST_CURRENT_Z], eax
-        mov eax, dword ptr [g_lisaPerspectiveSortWork+PST_U0]
-        pop esi
-        pop ebx
-        mov dword ptr [g_lisaPerspectiveCurrentVertex+PST_CURRENT_U], eax
-        add esp, PST_LOCAL
-        mov dword ptr [g_lisaPerspectiveCurrentVertex+PST_CURRENT_V], ecx
-        ret
+    const volatile LisaRasterPerspectiveTriangleCommand *packet = command;
+    const volatile LisaRasterPerspectivePosition *pos = packet->vertices;
+    const volatile LisaRasterPerspectiveUv *uv = packet->uv;
+    const volatile LisaRasterPerspectiveTrianglePrefix *prefix;
+    volatile LisaRasterPerspectiveSortWork *work = &g_lisaPerspectiveSortWork;
+    volatile LisaRasterPerspectiveVertexWork *out = work->vertices;
+    int first = 0, last = 0, middle, i;
+    int32_t y, first_x;
+    uint32_t first_v;
+
+    /* Strict signed comparisons retain the earliest of equal extrema. */
+    for (i = 1; i < 3; ++i) {
+        y = (int32_t)pos[i].y8_8;
+        if (y < (int32_t)pos[first].y8_8)
+            first = i;
+        if (y > (int32_t)pos[last].y8_8)
+            last = i;
     }
+    /* For distinct extrema the three zero-based indices sum to three.
+     * On a three-way tie the original selects the records immediately
+     * before both arrays, including the word preceding the packet. */
+    middle = 3 - first - last;
+    prefix = (const volatile LisaRasterPerspectiveTrianglePrefix *)
+        ((uintptr_t)command - offsetof(LisaRasterPerspectiveTrianglePrefix, command));
+
+    /* Copy by column. Packet reads can observe earlier stores. */
+    out[0].x8_8 = pos[first].x8_8;
+    out[1].x8_8 = first == last ? prefix->preceding_word : pos[middle].x8_8;
+    out[2].x8_8 = pos[last].x8_8;
+    out[0].y8_8 = pos[first].y8_8;
+    out[1].y8_8 = first == last ? packet->opcode : pos[middle].y8_8;
+    out[2].y8_8 = pos[last].y8_8;
+    out[0].depth_word = pos[first].depth_word;
+    out[1].depth_word = first == last ? packet->material_word : pos[middle].depth_word;
+    out[2].depth_word = pos[last].depth_word;
+    out[0].u_word = uv[first].u_word;
+    out[1].u_word = first == last ? pos[2].y8_8 : uv[middle].u_word;
+    out[2].u_word = uv[last].u_word;
+    first_v = uv[first].v_word;
+    out[0].v_word = first_v;
+    out[1].v_word = first == last ? pos[2].depth_word : uv[middle].v_word;
+    first_x = (int32_t)out[0].x8_8 >> 8;
+    out[2].v_word = uv[last].v_word;
+
+    work->integer_x[0] = first_x;
+    for (i = 1; i < 3; ++i)
+        work->integer_x[i] = (int32_t)out[i].x8_8 >> 8;
+    for (i = 0; i < 3; ++i)
+        work->integer_y[i] = (int32_t)out[i].y8_8 >> 8;
+
+    g_lisaPerspectiveCurrentVertex.x8_8 = out[0].x8_8;
+    g_lisaPerspectiveCurrentVertex.y8_8 = out[0].y8_8;
+    g_lisaPerspectiveCurrentVertex.depth_word = out[0].depth_word;
+    g_lisaPerspectiveCurrentVertex.u_word = out[0].u_word;
+    g_lisaPerspectiveCurrentVertex.v_word = first_v;
 }
 
 /* @original Lisa_InitPerspectiveGradients (IGN_WIN.EXE @ 0x00450F90, original source unknown)

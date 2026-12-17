@@ -188,11 +188,20 @@ class ModularContractsAndFastStatusTests(unittest.TestCase):
                 port_behavior.load_modular_contracts(root, base={})
 
     def test_fast_status_and_budget_report(self):
-        res = port_status.status(ROOT, fast=True)
+        # The hook runs this suite in a staged copy nested under build/
+        # or in launcher scratch. Git pathspecs for HEAD need the checkout
+        # root, while the budget must measure the files in the staged copy.
+        repo = Path(os.environ.get('IGNITION_HANDOFF_REPO', ROOT))
+        repo = Path(subprocess.check_output(
+            ['git', 'rev-parse', '--show-toplevel'], cwd=repo, text=True).strip())
+        res = port_status.status(repo, fast=True)
         self.assertEqual(res['qualification'], 'verified')
         self.assertFalse(res['proof_contents_checked'])
         self.assertIn('fast', res['basis'])
-        names = subprocess.check_output(['git', '--no-optional-locks', 'ls-files', '-z'], cwd=ROOT).decode().split('\0')[:-1]
+        staged = ROOT/'staged-paths'
+        paths = staged.read_bytes() if staged.is_file() else subprocess.check_output(
+            ['git', '--no-optional-locks', 'ls-files', '-z'], cwd=repo)
+        names = paths.decode().split('\0')[:-1]
         rep = budget_report(ROOT, names)
         self.assertGreater(rep['project_bytes'], 0)
         self.assertGreater(rep['fixture_bytes'], 0)
