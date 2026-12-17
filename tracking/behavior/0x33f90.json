@@ -1,0 +1,47 @@
+{
+  "rva": 212880,
+  "symbol": "sub_00433F90",
+  "owner": "decomp/src/race.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "race-tire-smoke-v1",
+  "scope": "Compare surface selection, speed and blocker gates, binary64 probability, ordered public reads and writes, RNG state, FTOL results, publisher argument, scratch tails, pool and racer bytes, masked x87 state and two first faults. Exercise all valid tags on each path, boundary draws, exceptional values, a wrapped index and post-draw redirection. Changing tag 24 to 25 breaks both differential and native controls.",
+  "assumptions": [
+    "Authenticated 509-byte entry SHA-256 7bdf5aabd900f30b82ffc64f4da11826c843fcaa999cf4aee23c726edbe43c16. Authenticate the 81-byte dispatcher and call at VA 0x42bc6a. Use original RNG, CRT draw, FTOL and publisher in emulation.",
+    "Pinned VC4.2 /TC x86 cdecl void(void). Check ESP, return address, nonvolatile registers and DF on return. Initially empty x87 stack, masked exceptions, compare control word, TOP, tags and exception bits. Twelve precision and rounding combinations for threshold and coordinate cases.",
+    "Native production dispatcher with quiet sibling inputs, seeded CRT, primary and fallback emission, valid non-emitting primary and disabled dispatch. The negative caller exits 73 on the missing type 1 packet."
+  ],
+  "exclusions": [
+    "Selector, racer base and speed changes are controlled emulator interventions. First faults cover missing initial racer and missing position after type publication. Excludes recovery, unmasked traps, volatile registers, private stack, arbitrary aliasing and concurrency.",
+    "No exhaustive sibling effects, malformed priority tables, subsequent particle processing, visual, audio or whole-race coverage."
+  ],
+  "fixtures": {
+    "tests/race_tire_smoke/run.py": "43d777b5fc2d25c4e77c6a2f8c8e3469701fbf4c9cac9e036a397af4d382cffa",
+    "tests/race_tire_smoke/caller.c": "e26add3ddedfc07eaef934000cc202aea88882f8b1efcf6215ef8a0f39d487bb",
+    "tests/font_scan/contract.py": "cbf095437b152f8ff33f0a735545b43c35afc7266c56aa34692858ef423128f4",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_harness_v2.py": "6d1d0b94e244847d7cf02e4edf0c2e385d6382aacfc1a9dddf38cfc4b44f2715",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82",
+    "tools/matching_core.py": "56bd7503aa01043143cef4193d8fdb48a2b4a35598776716fec28171c6c1d42c",
+    "tools/vendor_runtime.py": "746ce6e23d58a049150d14a811f75c2ea5fd51916817ee276c593271e7aca17b",
+    "tools/windows_tracking.py": "9c9c4fcf86246173048f5aab5f50ab1eba1218f6567c207fe91b8a574a701a38",
+    "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
+  },
+  "review": {
+    "commit": "9b38bdd6a770c9bbb444c4b8548c32e0d10ddf48",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/race-tire-smoke-v1/9b38bdd6a770c9bbb444c4b8548c32e0d10ddf48",
+    "result": "build/race-tire-smoke/03d187b54e0849b8b67194dba83d61c4/result.json",
+    "result_sha256": "ef2937c5fc3c86ecdec4a26b54fbdf480373c4b5104ffedc68399b6c0e5ac4de",
+    "owner_sha256": "8e671d05f54fe30bdde42cb8b65717bdd1e6a1ca95e88cfabc80bd576f3345f1",
+    "link_report_sha256": "d097f71ffa18f012b32c38afa856a17a14e8664ae4347f0d823160a79fa1ba5e",
+    "cases_sha256": "7dd1901a9933154228784d9b04f217d5f05fd0ab0d4ba75057de9c8cbec9fce2",
+    "cases": 152,
+    "mutation_detections": 41,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 73
+    }
+  }
+}

@@ -3430,148 +3430,62 @@ uint32_t sub_00434380(const SceneryParticle *particle)
 }
 
 /* @original sub_00433F90 (IGN_WIN.EXE @ 0x00433F90, original source unknown)
- * Seventeen complete-owner C forms retain a different reload/register schedule.
- * Own the original x87 probability home, conditional reads and ordered partial
- * publication. No C value witness below receives a runtime stack home.
- * See windows_race_tire_smoke_schedule.md.
- */
-__declspec(naked)
+ * Emit tire smoke from the first valid rear surface. */
 void sub_00433F90(void)
 {
-    /* Retain the existing C type witnesses without runtime homes. */
-    uint32_t offset;
-    uint32_t racer;
-    volatile uint32_t *output;
-    int32_t surface;
+    uint32_t offset = (uint32_t)g_ActiveVehicleIndex * 0x484cu;
+    const volatile uint8_t *racer = g_pGameRacerStates + offset;
+    volatile SceneryParticle *smoke = &g_raceParticleScratch;
+    int32_t surface = *(const volatile int32_t *)(racer + 0x158);
+    double speed;
     volatile double probability;
-    typedef char SmokeNativeWords[(sizeof(offset)==4 && sizeof(racer)==4 &&
-        sizeof(output)==4 && sizeof(surface)==4) ? 1 : -1];
-    typedef char SmokeNativeHome[(sizeof(probability)==8) ? 1 : -1];
-    typedef char SmokeNativePacket[(sizeof(SceneryParticle)==100 &&
-        offsetof(SceneryParticle,type)==0 && offsetof(SceneryParticle,pos_x)==4 &&
-        offsetof(SceneryParticle,pos_y)==8 && offsetof(SceneryParticle,pos_z)==12 &&
-        offsetof(SceneryParticle,field_5c)==92 && offsetof(SceneryParticle,field_60)==96) ? 1 : -1];
-    __asm {
-        /* One checked binary64 home; ESI/EDI saves then precede it. */
-        sub esp, 8
-        mov ecx, [g_ActiveVehicleIndex]
-        mov eax, ecx
-        shl ecx, 8
-        push esi
-        push edi
-        add ecx, eax
-        lea edx, [ecx+ecx*8]
-        lea ecx, [eax+edx*2]
-        mov eax, [g_pGameRacerStates]
-        lea ecx, [eax+ecx*4]
-        mov eax, [ecx+0x158]
-        test eax, eax
-        jl tire_smoke_other_surface
-        cmp eax, 39
-        jle tire_smoke_surface_ready
-tire_smoke_other_surface:
-        mov eax, [ecx+0x15c]
-        test eax, eax
-        jl tire_smoke_default_surface
-        cmp eax, 39
-        jle tire_smoke_surface_ready
-tire_smoke_default_surface:
-        xor eax, eax
-tire_smoke_surface_ready:
-        cmp eax, 4
-        je tire_smoke_speed_gate
-        cmp eax, 14
-        je tire_smoke_speed_gate
-        cmp eax, 24
-        jne tire_smoke_done
-tire_smoke_speed_gate:
-        fld qword ptr [ecx+0x118]
-        fcomp g_raceSmokeMinimumSpeed
-        fnstsw ax
-        test ah, 41h
-        jne tire_smoke_done
-        xor edi, edi
-        mov eax, [ecx+0x270]
-        cmp eax, edi
-        jne tire_smoke_done
-        fld qword ptr [ecx+0x118]
-        fmul qword ptr [ecx+0x118]
-        fmul g_raceSmokeProbabilityScale
-        fstp qword ptr [esp+8]
-        call Random_GetUnitFloat
-        fmul g_raceSmokeRandomRange
-        fcomp qword ptr [esp+8]
-        fnstsw ax
-        test ah, 1
-        je tire_smoke_done
-        mov esi, [g_ActiveVehicleIndex]
-        mov eax, esi
-        shl esi, 8
-        add esi, eax
-        mov dword ptr [g_raceParticleScratch.type], 1
-        lea ecx, [esi+esi*8]
-        lea esi, [eax+ecx*2]
-        mov eax, [g_pGameRacerStates]
-        fld qword ptr [eax+esi*4+0x48]
-        fmul g_raceSmokeFixedScale
-        lea esi, [eax+esi*4]
-        call _ftol
-        mov [g_raceParticleScratch.pos_x], eax
-        fld qword ptr [esi+8]
-        fmul g_raceSmokeFixedScale
-        call _ftol
-        mov [g_raceParticleScratch.pos_y], eax
-        fld qword ptr [esi+0x50]
-        fmul g_raceSmokeFixedScale
-        call _ftol
-        mov [g_raceParticleScratch.pos_z], eax
-        mov [g_raceParticleScratch.vel_x], edi
-        call Random_GetUnitFloat
-        fmul g_raceSmokeVerticalRange
-        fsub g_raceSmokeVerticalBias
-        fmul g_raceSmokeFixedScale
-        call _ftol
-        mov [g_raceParticleScratch.vel_y], eax
-        mov [g_raceParticleScratch.vel_z], edi
-        mov dword ptr [g_raceParticleScratch.drag], 1013
-        mov dword ptr [g_raceParticleScratch.field_24], 4
-        mov dword ptr [g_raceParticleScratch.field_28], 2048
-        mov dword ptr [g_raceParticleScratch.field_2c], 61
-        mov [g_raceParticleScratch.gravity], edi
-        call Random_GetUnitFloat
-        fmul g_raceSmokeSizeRange
-        fadd g_raceSmokeSizeRange
-        fmul g_raceSmokeFixedScale
-        call _ftol
-        mov [g_raceParticleScratch.rot_x], eax
-        call Random_GetUnitFloat
-        fmul g_raceSmokeGrowthRange
-        fld qword ptr [esp+8]
-        fmul g_raceSmokeGrowthScale
-        faddp st(1),st(0)
-        fmul g_raceSmokeFixedScale
-        call _ftol
-        mov [g_raceParticleScratch.rot_y], eax
-        mov [g_raceParticleScratch.field_3c], edi
-        mov [g_raceParticleScratch.field_40], edi
-        mov [g_raceParticleScratch.field_44], edi
-        mov [g_raceParticleScratch.field_48], edi
-        mov [g_raceParticleScratch.field_4c], edi
-        push offset g_raceParticleScratch
-        mov [g_raceParticleScratch.life], edi
-        mov dword ptr [g_raceParticleScratch.rot_z], offset g_raceSmokeFrames
-        mov dword ptr [g_raceParticleScratch.field_58], 100
-        mov [g_raceParticleScratch.field_54], edi
-        call sub_00434380
-        add esp, 4
-tire_smoke_done:
-        pop edi
-        pop esi
-        add esp, 8
-        ret
-    }
-}
 
+    if (surface < 0 || surface > 39)
+        surface = *(const volatile int32_t *)(racer + 0x15c);
+    if (surface != 4 && surface != 14 && surface != 24)
+        return;
+    if (!(*(const volatile double *)(racer + 0x118) > g_raceSmokeMinimumSpeed))
+        return;
+    if (*(const volatile int32_t *)(racer + 0x270) != 0)
+        return;
+
+    /* Both factors are live. Round the product to binary64 before the draw. */
+    speed = *(const volatile double *)(racer + 0x118);
+    probability = speed * *(const volatile double *)(racer + 0x118) * g_raceSmokeProbabilityScale;
+    if (Random_GetUnitFloat() * g_raceSmokeRandomRange >= probability)
+        return;
+
+    offset = (uint32_t)g_ActiveVehicleIndex * 0x484cu;
+    smoke->type = 1;
+    racer = g_pGameRacerStates + offset;
+    smoke->pos_x = (int32_t)(*(const volatile double *)(racer + 0x48) * g_raceSmokeFixedScale);
+    smoke->pos_y = (int32_t)(*(const volatile double *)(racer + 8) * g_raceSmokeFixedScale);
+    smoke->pos_z = (int32_t)(*(const volatile double *)(racer + 0x50) * g_raceSmokeFixedScale);
+    smoke->vel_x = 0;
+    smoke->vel_y = (int32_t)((Random_GetUnitFloat() * g_raceSmokeVerticalRange -
+                              g_raceSmokeVerticalBias) * g_raceSmokeFixedScale);
+    smoke->vel_z = 0;
+    smoke->drag = 1013;
+    smoke->field_24 = 4;
+    smoke->field_28 = 2048;
+    smoke->field_2c = 61;
+    smoke->gravity = 0;
+    smoke->rot_x = (int32_t)((Random_GetUnitFloat() * g_raceSmokeSizeRange +
+                              g_raceSmokeSizeRange) * g_raceSmokeFixedScale);
+    smoke->rot_y = (int32_t)((Random_GetUnitFloat() * g_raceSmokeGrowthRange +
+                              probability * g_raceSmokeGrowthScale) * g_raceSmokeFixedScale);
+    smoke->field_3c = 0;
+    smoke->field_40 = 0;
+    smoke->field_44 = 0;
+    smoke->field_48 = 0;
+    smoke->field_4c = 0;
+    smoke->life = 0;
+    smoke->rot_z = (int32_t)g_raceSmokeFrames;
+    smoke->field_58 = 100;
+    smoke->field_54 = 0;
+    /* The publisher copies the last two words from the previous scratch contents. */
+    sub_00434380((const SceneryParticle *)smoke);
+}
 
 const volatile double g_raceSmokeMinimumSpeed = 20.0; /* VA0047A3E8 */
 const volatile double g_raceSmokeProbabilityScale = 0.001; /* VA0047A3F0 */

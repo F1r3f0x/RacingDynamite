@@ -114,3 +114,30 @@ The [review](../../tracking/behavior/0x34380.json) and
 artificial inputs on pinned x86. The [native emitter](../../tests/race_publisher/caller.c)
 uses the stock table. These tests do not establish that gameplay can reach
 the stale slot, or cover later particle updates, rendering or race progression.
+
+## Tire smoke at RVA 0x33f90
+
+The vehicle-effects dispatcher calls this producer last. A valid surface
+at racer offset `0x158` wins even if it suppresses smoke. Only values
+outside 0–39 cause a read at `0x15c`. Tags 4, 14 and 24 permit smoke
+when speed exceeds 20 and the word at `0x270` is zero.
+
+The producer reads speed twice more, multiplies the two values by each
+other and by 0.001, then rounds to binary64 before drawing. It returns
+if the draw times 70 reaches that threshold. At speed 175 and a draw of
+7168/16384, nearest rounding rejects equality at 30.625. Rounding upward
+admits the same draw in the [x87 fixtures](../../tests/race_tire_smoke/run.py).
+A NaN at the initial speed gate stops the effect. Injecting NaN only
+after that gate instead lets the unordered probability comparison pass.
+
+On success the producer reloads the active index, writes type 1, then
+reloads the racer pointer. Three more draws set vertical velocity, size
+and growth. The publisher receives all 100 scratch bytes, including the
+unchanged final eight. Rejection by the pool leaves the draws consumed.
+
+The [review](../../tracking/behavior/0x33f90.json) covers controlled
+memory changes and first faults in emulation. The [native dispatcher
+test](../../tests/race_tire_smoke/caller.c) runs all four effects with
+the earlier emitters inactive. Neither establishes live interference,
+visible smoke or race progression. The [earlier instruction study](../ghidra/windows_race_tire_smoke_schedule.md)
+describes the historical assembly version.

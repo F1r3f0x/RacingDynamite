@@ -1,0 +1,21 @@
+{
+  "race-tire-smoke-v1": {
+    "rva": "0x33f90",
+    "coff_symbol": "_sub_00433F90",
+    "runner": "tests/race_tire_smoke/run.py",
+    "fixtures": [
+      "tests/race_tire_smoke/caller.c",
+      "tests/font_scan/contract.py",
+      "tests/table_init/contract.py",
+      "tools/port_harness_v2.py",
+      "tools/port_leaf_contract.py",
+      "tools/lisa_port_contract.py",
+      "tools/matching_core.py",
+      "tools/vendor_runtime.py",
+      "tools/windows_tracking.py",
+      "tools/build_directplay_imports.py"
+    ],
+    "evidence_dir": "build/race-tire-smoke",
+    "negative_exit": 73
+  }
+}
