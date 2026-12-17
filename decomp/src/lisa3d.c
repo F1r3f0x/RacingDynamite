@@ -1,5 +1,6 @@
 /* Authentic Windows Lisa scene storage; original translation-unit name unknown. */
 #include "lisa3d.h"
+#include "lisa_utilities.h"
 #include "race.h"
 #include "crt_random.h"
 #include "crt_float_env.h"
@@ -151,226 +152,52 @@ typedef char LisaLookupNativeLayout[(sizeof(LisaLookupFrame)==100 && sizeof(void
     offsetof(LisaLookupFrame,saved_ebp)==0 && offsetof(LisaLookupFrame,saved_edi)==4 &&
     offsetof(LisaLookupFrame,saved_esi)==8 && offsetof(LisaLookupFrame,saved_ebx)==12) ? 1 : -1];
 
-/* @original Lisa_LoadOrCreateShadingTable (IGN_WIN.EXE @ 0x00448620, original source unknown)
- * @fidelity EXACT
- * Native rotate, reused local lifetimes, REP concatenation and conditional
- * palette search exception after complete-owner C trials. The original NOP
- * at+007 is retained; local size optimization selects implicit-one ROL.
- * See windows_lisa_lookup_schedule.md. No padding or instruction arrays.
- */
+/* @original Lisa_LoadOrCreateShadingTable (IGN_WIN.EXE @ 0x00448620)
+ * The cache key is the low 16 bits of the final rolling checksum.
+ * Only a full read is a hit. Regeneration always uses the live palette. */
 #pragma optimize("s",on)
-__declspec(naked)
 void Lisa_LoadOrCreateShadingTable(uint32_t unused,
     const volatile uint8_t *rgb_palette)
 {
     extern char g_fileReadMode[3];
-    __asm {
-        sub esp, LK_LOCAL
-        xor edx, edx
-        xor eax, eax
-        nop
-        push ebx
-        push esi
-        push edi
-        push ebp
-        mov ebp, dword ptr [esp+LK_PALETTE]
-lookup_at_010:
-        xor ecx, ecx
-        mov cl, byte ptr [ebp + eax]
-        inc eax
-        add edx, ecx
-        rol edx, 1
-        cmp eax, 0x300
-        jl lookup_at_010
-        and edx, 0xffff
-        xor ebx, ebx
-        mov edi, offset g_lisaLookupPaths+LP_DIRECTORY
-        mov ecx, 0xffffffff
-        sub eax, eax
-        mov byte ptr [esp+LK_FILENAME], bl
-        repne scasb
-        not ecx
-        sub edi, ecx
-        mov dword ptr [esp+LK_TEXT], ecx
-        mov esi, edi
-        mov ecx, 0xffffffff
-        lea edi, [esp+LK_FILENAME]
-        sub eax, eax
-        repne scasb
-        dec edi
-        mov ecx, dword ptr [esp+LK_TEXT]
-        shr ecx, 2
-        rep movsd
-        mov ecx, dword ptr [esp+LK_TEXT]
-        push 0x10
-        and ecx, 3
-        rep movsb
-        lea eax, [esp+LK_TEXT+LK_ARGS1]
-        push eax
-        push edx
-        call _ultoa
-        lea edi, [esp+LK_TEXT+LK_ARGS3]
-        add esp, LK_ARGS3
-        mov ecx, 0xffffffff
-        sub eax, eax
-        repne scasb
-        not ecx
-        sub edi, ecx
-        mov edx, ecx
-        mov esi, edi
-        mov ecx, 0xffffffff
-        lea edi, [esp+LK_FILENAME]
-        sub eax, eax
-        repne scasb
-        dec edi
-        mov ecx, edx
-        shr ecx, 2
-        rep movsd
-        mov ecx, edx
-        and ecx, 3
-        rep movsb
-        mov edi, offset g_lisaLookupPaths+LP_SUFFIX
-        mov ecx, 0xffffffff
-        sub eax, eax
-        repne scasb
-        not ecx
-        sub edi, ecx
-        mov edx, ecx
-        mov esi, edi
-        mov ecx, 0xffffffff
-        lea edi, [esp+LK_FILENAME]
-        sub eax, eax
-        repne scasb
-        dec edi
-        mov ecx, edx
-        shr ecx, 2
-        rep movsd
-        mov ecx, edx
-        and ecx, 3
-        rep movsb
-        mov edi, offset g_lisaLookupPaths+LP_EXTENSION
-        mov ecx, 0xffffffff
-        sub eax, eax
-        repne scasb
-        not ecx
-        sub edi, ecx
-        mov edx, ecx
-        mov esi, edi
-        mov ecx, 0xffffffff
-        lea edi, [esp+LK_FILENAME]
-        sub eax, eax
-        repne scasb
-        dec edi
-        mov ecx, edx
-        shr ecx, 2
-        rep movsd
-        mov ecx, edx
-        push offset g_fileReadMode
-        and ecx, 3
-        rep movsb
-        lea eax, [esp+LK_FILENAME+LK_ARGS1]
-        push eax
-        call fopen
-        add esp, LK_ARGS2
-        mov esi, eax
-        test esi, esi
-        je lookup_at_143
-        push esi
-        push 0x40000
-        push 1
-        push offset g_lisaRgbPaletteLookup
-        call fread
-        add esp, LK_ARGS4
-        mov ebx, eax
-        push esi
-        call fclose
-        add esp, LK_ARGS1
-lookup_at_143:
-        cmp ebx, 0x40000
-        je lookup_at_22f
-        mov dword ptr [esp+LK_INDEX], 0
-lookup_at_157:
-        mov eax, dword ptr [esp+LK_INDEX]
-        and eax, 0x3f000
-        shr eax, 0xa
-        mov dword ptr [esp+LK_RED], eax
-        mov eax, dword ptr [esp+LK_INDEX]
-        and eax, 0xfc0
-        xor ecx, ecx
-        shr eax, 4
-        mov edx, 0x7f000000
-        mov dword ptr [esp+LK_GREEN], eax
-        mov eax, dword ptr [esp+LK_INDEX]
-        and eax, 0x3f
-        shl eax, 2
-        mov dword ptr [esp+LK_BLUE], eax
-        xor eax, eax
-lookup_at_18e:
-        mov esi, dword ptr [esp+LK_RED]
-        xor ebx, ebx
-        mov bl, byte ptr [ecx + ebp]
-        sub esi, ebx
-        imul esi, esi
-        cmp esi, edx
-        jge lookup_at_1d0
-        mov edi, dword ptr [esp+LK_GREEN]
-        xor ebx, ebx
-        mov bl, byte ptr [ecx + ebp + 1]
-        sub edi, ebx
-        imul edi, edi
-        add esi, edi
-        cmp esi, edx
-        jge lookup_at_1d0
-        mov edi, dword ptr [esp+LK_BLUE]
-        xor ebx, ebx
-        mov bl, byte ptr [ecx + ebp + 2]
-        sub edi, ebx
-        imul edi, edi
-        add esi, edi
-        cmp esi, edx
-        jge lookup_at_1d0
-        mov edx, esi
-        mov dword ptr [esp+LK_SELECTED], eax
-lookup_at_1d0:
-        add ecx, 3
-        inc eax
-        cmp eax, 0x100
-        jl lookup_at_18e
-        mov cl, byte ptr [esp+LK_SELECTED]
-        mov eax, dword ptr [esp+LK_INDEX]
-        inc eax
-        mov dword ptr [esp+LK_INDEX], eax
-        cmp eax, 0x40000
-        mov byte ptr g_lisaRgbPaletteLookup[eax-1], cl
-        jl lookup_at_157
-        lea eax, [esp+LK_FILENAME]
-        push offset g_lisaLookupPaths+LP_WRITE
-        push eax
-        call fopen
-        add esp, LK_ARGS2
-        mov esi, eax
-        test esi, esi
-        je lookup_at_22f
-        push esi
-        push 0x40000
-        push 1
-        push offset g_lisaRgbPaletteLookup
-        call fwrite
-        add esp, LK_ARGS4
-        push esi
-        call fclose
-        add esp, LK_ARGS1
-lookup_at_22f:
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, LK_LOCAL
-        ret
+    char path[32], checksum_text[20];
+    uint32_t checksum = 0;
+    int32_t i, color[3];
+    size_t n;
+    FILE *file;
+    (void)unused;
+
+    for (i = 0; i < 768; ++i) {
+        checksum += rgb_palette[i];
+        checksum = (checksum << 1) | (checksum >> 31);
+    }
+    path[0] = 0;
+    strcat(path, g_lisaLookupPaths.directory);
+    _ultoa(checksum & 0xffff, checksum_text, 16);
+    strcat(path, checksum_text);
+    strcat(path, g_lisaLookupPaths.suffix);
+    strcat(path, g_lisaLookupPaths.extension);
+    file = fopen(path, g_fileReadMode);
+    if (file) {
+        n = fread((void *)g_lisaRgbPaletteLookup, 1, LK_CUBE, file);
+        fclose(file);
+        if (n == LK_CUBE)
+            return;
+    }
+
+    for (i = 0; i < LK_CUBE; ++i) {
+        color[0] = ((i >> 12) & 63) * 4;
+        color[1] = ((i >> 6) & 63) * 4;
+        color[2] = (i & 63) * 4;
+        g_lisaRgbPaletteLookup[i] = (uint8_t)Lisa_FindNearestRGB24(color, rgb_palette);
+    }
+    file = fopen(path, g_lisaLookupPaths.write_mode);
+    if (file) {
+        fwrite((const void *)g_lisaRgbPaletteLookup, 1, LK_CUBE, file);
+        fclose(file);
     }
 }
 #pragma optimize("",on)
-
 
 typedef struct LisaTexturePatternCacheEntry {
     uint32_t key;
@@ -499,221 +326,65 @@ typedef char LisaFilter2x2NativeLayout[(sizeof(LisaFilter2x2Frame)==92 && sizeof
     offsetof(LisaFilter2x2Frame,saved_ebx)==12 && sizeof(LisaTexturePaletteColor)==4 &&
     offsetof(LisaTexturePaletteColor,opaque)==3 && sizeof(g_lisaRgbPaletteLookup)==262144) ? 1 : -1];
 
-/* @original Lisa_FilterTexture2x2 (IGN_WIN.EXE @ 0x00447FB0, original source unknown)
- * @fidelity EXACT
- * Native pre-frame height load, borrowed argument writes and live feedback
- * exception after complete-owner C trials. See windows_lisa_texture_2x2_schedule.md.
- * Preserve the three original NOPs at+198/+1A8/+1B6; no added padding or blobs.
- */
+/* @original Lisa_FilterTexture2x2 (IGN_WIN.EXE @ 0x00447FB0)
+ * Emit every texel. Preserve the live argument cursors, including rewind
+ * and stride updates when a row has no columns. */
 #pragma optimize("s",on)
-__declspec(naked)
 void Lisa_FilterTexture2x2(const volatile uint8_t * volatile source,
     volatile uint8_t * volatile destination, int32_t width, int32_t height, int32_t stride,
     const volatile LisaTexturePaletteColor *palette, uint32_t unused)
 {
-    __asm {
-        mov eax, dword ptr [esp+F2_HEIGHT-F2_FRAME]
-        sub esp, F2_LOCAL
-        test eax, eax
-        mov dword ptr [esp+F2_Y-F2_SAVES], 0
-        push ebx
-        push esi
-        push edi
-        push ebp
-        jle filter2_at_237
-        mov ebp, dword ptr [esp+F2_PALETTE]
-filter2_at_01f:
-        lea eax, [esp+F2_ERROR]
-        mov dword ptr [esp+F2_X], 0
-        mov dword ptr [eax], 0
-        mov dword ptr [eax + 4], 0
-        mov dword ptr [eax + 8], 0
-        mov eax, dword ptr [esp+F2_WIDTH]
-        test eax, eax
-        jle filter2_at_1fa
-        dec eax
-        mov dword ptr [esp+F2_LAST_COLUMN], eax
-        mov eax, dword ptr [esp+F2_HEIGHT]
-        dec eax
-        mov dword ptr [esp+F2_LAST_ROW], eax
-filter2_at_059:
-        xor edx, edx
-        mov ecx, dword ptr [esp+F2_SOURCE]
-        xor esi, esi
-        lea eax, [esp+F2_SUM]
-        mov dl, byte ptr [ecx]
-        shl edx, 2
-        mov dword ptr [esp+F2_COLOR], edx
-filter2_at_06e:
-        mov ecx, dword ptr [esp+F2_COLOR]
-        xor edx, edx
-        add ecx, esi
-        mov ebx, dword ptr [esp+F2_X]
-        mov dl, byte ptr [ecx + ebp]
-        mov ecx, dword ptr [esp+F2_LAST_COLUMN]
-        mov dword ptr [eax], edx
-        cmp ebx, ecx
-        jge filter2_at_09c
-        xor ebx, ebx
-        mov ecx, dword ptr [esp+F2_SOURCE]
-        mov bl, byte ptr [ecx + 1]
-        xor ecx, ecx
-        lea edi, [esi + ebx*4]
-        mov cl, byte ptr [edi + ebp]
-        add ecx, edx
-        jmp filter2_at_0a3
-filter2_at_09c:
-        lea ecx, [edx*2]
-filter2_at_0a3:
-        mov ebx, dword ptr [esp+F2_LAST_ROW]
-        mov dword ptr [eax], ecx
-        cmp dword ptr [esp+F2_Y], ebx
-        jge filter2_at_0f8
-        mov ecx, dword ptr [esp+F2_SOURCE]
-        mov edi, dword ptr [eax]
-        xor edx, edx
-        mov ebx, dword ptr [esp+F2_STRIDE]
-        mov dl, byte ptr [ebx + ecx]
-        xor ecx, ecx
-        lea ebx, [esi + edx*4]
-        mov edx, dword ptr [esp+F2_LAST_COLUMN]
-        mov cl, byte ptr [ebx + ebp]
-        mov ebx, dword ptr [esp+F2_X]
-        add edi, ecx
-        cmp ebx, edx
-        mov dword ptr [eax], edi
-        jge filter2_at_0f2
-        mov ecx, dword ptr [esp+F2_SOURCE]
-        xor edx, edx
-        mov ebx, dword ptr [esp+F2_STRIDE]
-        mov dl, byte ptr [ebx + ecx + 1]
-        xor ecx, ecx
-        lea ebx, [esi + edx*4]
-        mov cl, byte ptr [ebx + ebp]
-        add ecx, edi
-        mov dword ptr [eax], ecx
-        jmp filter2_at_125
-filter2_at_0f2:
-        add ecx, edi
-        mov dword ptr [eax], ecx
-        jmp filter2_at_125
-filter2_at_0f8:
-        mov edi, dword ptr [eax]
-        mov ebx, dword ptr [esp+F2_X]
-        add edi, edx
-        mov ecx, dword ptr [esp+F2_LAST_COLUMN]
-        mov dword ptr [eax], edi
-        cmp ebx, ecx
-        jge filter2_at_121
-        xor edx, edx
-        mov ecx, dword ptr [esp+F2_SOURCE]
-        mov dl, byte ptr [ecx + 1]
-        xor ecx, ecx
-        lea ebx, [esi + edx*4]
-        mov cl, byte ptr [ebx + ebp]
-        add ecx, edi
-        mov dword ptr [eax], ecx
-        jmp filter2_at_125
-filter2_at_121:
-        add edi, edx
-        mov dword ptr [eax], edi
-filter2_at_125:
-        add eax, 4
-        inc esi
-        lea ecx, [esp+F2_LAST_ROW]
-        cmp eax, ecx
-        jb filter2_at_06e
-        xor edx, edx
-filter2_at_137:
-        mov eax, dword ptr [esp+edx+F2_ERROR]
-        mov ecx, dword ptr [esp+edx+F2_SUM]
-        lea eax, [eax + ecx + 8]
-        mov dword ptr [esp+edx+F2_SUM], eax
-        cmp eax, 0x3ff
-        jle filter2_at_156
-        mov dword ptr [esp+edx+F2_SUM], 0x3ff
-filter2_at_156:
-        mov eax, dword ptr [esp+edx+F2_SUM]
-        test eax, eax
-        jge filter2_at_166
-        mov dword ptr [esp+edx+F2_SUM], 0
-filter2_at_166:
-        add edx, 4
-        cmp edx, 0xc
-        jl filter2_at_137
-        mov ecx, dword ptr [esp+F2_SUM+2*F2_WORD]
-        mov eax, dword ptr [esp+F2_SUM]
-        and ecx, 0x3f0
-        and eax, 0x3f0
-        shr ecx, 4
-        xor edx, edx
-        shl eax, 8
-        add ecx, eax
-        mov eax, dword ptr [esp+F2_SUM+F2_WORD]
-        and eax, 0x3f0
-        xor edi, edi
-        xor esi, esi
-        nop
-        mov dl, byte ptr g_lisaRgbPaletteLookup[ecx+eax*4]
-        mov eax, dword ptr [esp+F2_DEST]
-        mov dword ptr [esp+F2_COLOR], edx
-        nop
-        mov byte ptr [eax], dl
-filter2_at_1ab:
-        mov eax, dword ptr [esp+esi+F2_SUM]
-        mov ecx, dword ptr [esp+F2_COLOR]
-        add esi, 4
-        nop
-        lea edx, [edi + ecx*4]
-        inc edi
-        xor ecx, ecx
-        mov cl, byte ptr [edx + ebp]
-        shl ecx, 2
-        sub eax, ecx
-        cdq
-        sub eax, edx
-        sar eax, 1
-        cmp esi, 0xc
-        mov dword ptr [esp+esi+F2_ERROR-F2_WORD], eax
-        jl filter2_at_1ab
-        mov eax, dword ptr [esp+F2_DEST]
-        mov ecx, dword ptr [esp+F2_SOURCE]
-        inc eax
-        inc ecx
-        mov edx, dword ptr [esp+F2_X]
-        mov ebx, dword ptr [esp+F2_WIDTH]
-        inc edx
-        mov dword ptr [esp+F2_DEST], eax
-        mov dword ptr [esp+F2_SOURCE], ecx
-        mov dword ptr [esp+F2_X], edx
-        cmp edx, ebx
-        jl filter2_at_059
-filter2_at_1fa:
-        mov ecx, dword ptr [esp+F2_WIDTH]
-        mov eax, dword ptr [esp+F2_SOURCE]
-        sub eax, ecx
-        mov edx, dword ptr [esp+F2_STRIDE]
-        mov ebx, dword ptr [esp+F2_DEST]
-        mov dword ptr [esp+F2_SOURCE], eax
-        add eax, edx
-        sub ebx, ecx
-        mov esi, dword ptr [esp+F2_Y]
-        mov dword ptr [esp+F2_SOURCE], eax
-        inc esi
-        mov edi, dword ptr [esp+F2_HEIGHT]
-        mov dword ptr [esp+F2_DEST], ebx
-        mov dword ptr [esp+F2_Y], esi
-        add ebx, edx
-        cmp esi, edi
-        mov dword ptr [esp+F2_DEST], ebx
-        jl filter2_at_01f
-filter2_at_237:
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, F2_LOCAL
-        ret
+    int32_t x, y, channel, sum[3], error[3], key;
+    uint8_t first, chosen;
+    (void)unused;
+
+    for (y = 0; y < height; ++y) {
+        error[0] = error[1] = error[2] = 0;
+        for (x = 0; x < width; ++x) {
+            first = *source;
+            for (channel = 0; channel < 3; ++channel) {
+                int32_t top = palette[first].channels[channel];
+                int32_t bottom;
+                sum[channel] = top;
+                if (x < width - 1)
+                    sum[channel] += palette[source[1]].channels[channel];
+                else
+                    sum[channel] += top;
+
+                if (y < height - 1) {
+                    bottom = palette[source[stride]].channels[channel];
+                    sum[channel] += bottom;
+                    if (x < width - 1)
+                        sum[channel] += palette[source[(uint32_t)stride + 1]].channels[channel];
+                    else
+                        sum[channel] += bottom;
+                } else {
+                    sum[channel] += top;
+                    if (x < width - 1)
+                        sum[channel] += palette[source[1]].channels[channel];
+                    else
+                        sum[channel] += top;
+                }
+            }
+
+            /* Four samples plus row-local quantization error, rounded before
+             * the RGB64 lookup. Written pixels may alias the feedback palette. */
+            for (channel = 0; channel < 3; ++channel) {
+                int32_t value = sum[channel] + error[channel] + 8;
+                sum[channel] = value > 1023 ? 1023 : value < 0 ? 0 : value;
+            }
+            key = ((sum[0] >> 4) << 12) | ((sum[1] >> 4) << 6) | (sum[2] >> 4);
+            chosen = g_lisaRgbPaletteLookup[key];
+            *destination = chosen;
+            for (channel = 0; channel < 3; ++channel)
+                error[channel] = (sum[channel] - 4 * palette[chosen].channels[channel]) / 2;
+            ++destination;
+            ++source;
+        }
+        source -= width;
+        source += stride;
+        destination -= width;
+        destination += stride;
     }
 }
 #pragma optimize("",on)
@@ -774,374 +445,56 @@ typedef char LisaFilterBlockNativeLayout[(sizeof(LisaFilterBlockFrame)==136 && s
     sizeof(LisaTexturePaletteColor)==4 && offsetof(LisaTexturePaletteColor,opaque)==3 &&
     sizeof(g_lisaRgbPaletteLookup)==262144) ? 1 : -1];
 
-/* @original Lisa_FilterTextureBlock (IGN_WIN.EXE @ 0x004481F0, original source unknown)
- * @fidelity EXACT
- * Native cached sampling, wrapped coordinates, lower-edge row-zero bug and
- * live feedback/borrowed destination exception after complete-owner C trials.
- * See windows_lisa_texture_block_schedule.md. Four original NOPs remain at
- * +03C/+180/+1F6/+36A; no added padding or copied instruction arrays.
- */
+/* @original Lisa_FilterTextureBlock (IGN_WIN.EXE @ 0x004481F0)
+ * Signed coordinate comparisons follow wrapped 32-bit sums. The final
+ * lower-right branch uses row zero, not the clamped bottom row. */
 #pragma optimize("s",on)
-__declspec(naked)
 void Lisa_FilterTextureBlock(const volatile uint8_t *source,
     volatile uint8_t * volatile destination, int32_t width, int32_t height, int32_t stride,
     const volatile LisaTexturePaletteColor *palette, uint32_t unused,
     int32_t distance)
 {
-    __asm {
-        mov eax, dword ptr [esp+FB_HEIGHT-FB_FRAME]
-        sub esp, FB_LOCAL
-        test eax, eax
-        mov dword ptr [esp+FB_Y-FB_SAVES], 0
-        push ebx
-        push esi
-        push edi
-        push ebp
-        jle filterb_at_425
-        mov ecx, dword ptr [esp+FB_DISTANCE]
-        mov edi, dword ptr [esp+FB_SOURCE]
-        imul ecx, dword ptr [esp+FB_STRIDE]
-        mov eax, dword ptr [esp+FB_WIDTH]
-        mov dword ptr [esp+FB_LOWER_ROW], ecx
-        add eax, edi
-        lea edx, [ecx + edi]
-        mov dword ptr [esp+FB_LOWER_LEFT], edx
-        nop
-        lea ebx, [eax + ecx - 1]
-        mov eax, dword ptr [esp+FB_STRIDE]
-        dec eax
-        mov dword ptr [esp+FB_LOWER_RIGHT], ebx
-        imul eax, dword ptr [esp+FB_DISTANCE]
-        mov dword ptr [esp+FB_LOWER_OFFSET], eax
-        mov eax, dword ptr [esp+FB_WIDTH]
-        sub eax, ecx
-        lea ebx, [eax + edi - 1]
-        mov eax, ecx
-        neg eax
-        mov ebp, dword ptr [esp+FB_STRIDE]
-        mov dword ptr [esp+FB_UPPER_RIGHT], ebx
-        mov dword ptr [esp+FB_UPPER_ROW], eax
-        mov eax, edi
-        sub eax, ecx
-        mov esi, dword ptr [esp+FB_PALETTE]
-        mov dword ptr [esp+FB_UPPER_LEFT], eax
-        mov eax, 0xffffffff
-        sub eax, ebp
-        imul eax, dword ptr [esp+FB_DISTANCE]
-        mov dword ptr [esp+FB_UPPER_OFFSET], eax
-filterb_at_08f:
-        lea eax, [esp+FB_ERROR]
-        mov dword ptr [esp+FB_X], 0
-        mov dword ptr [eax], 0
-        mov dword ptr [eax + 4], 0
-        mov dword ptr [eax + 8], 0
-        mov eax, dword ptr [esp+FB_WIDTH]
-        test eax, eax
-        jle filterb_at_3b8
-        mov eax, dword ptr [esp+FB_Y]
-        mov ecx, dword ptr [esp+FB_DISTANCE]
-        sub eax, ecx
-        mov dword ptr [esp+FB_UPPER_Y], eax
-        mov eax, dword ptr [esp+FB_Y]
-        add eax, ecx
-        mov dword ptr [esp+FB_LOWER_Y], eax
-filterb_at_0d6:
-        xor ecx, ecx
-        lea edx, [esp+FB_SUM]
-filterb_at_0dc:
-        mov eax, dword ptr [esp+FB_UPPER_Y]
-        test eax, eax
-        jle filterb_at_15b
-        mov eax, dword ptr [esp+FB_X]
-        mov ebx, dword ptr [esp+FB_DISTANCE]
-        sub eax, ebx
-        test eax, eax
-        jle filterb_at_112
-        mov ebp, dword ptr [esp+FB_X]
-        xor eax, eax
-        add ebp, edi
-        mov ebx, dword ptr [esp+FB_UPPER_OFFSET]
-        mov al, byte ptr [ebp + ebx]
-        xor ebx, ebx
-        lea ebp, [ecx + eax*4]
-        mov bl, byte ptr [ebp + esi]
-        mov dword ptr [edx], ebx
-        jmp filterb_at_125
-filterb_at_112:
-        xor ebx, ebx
-        mov eax, dword ptr [esp+FB_UPPER_LEFT]
-        mov bl, byte ptr [eax]
-        xor eax, eax
-        lea ebp, [ecx + ebx*4]
-        mov al, byte ptr [ebp + esi]
-        mov dword ptr [edx], eax
-filterb_at_125:
-        mov eax, dword ptr [esp+FB_DISTANCE]
-        mov ebx, dword ptr [esp+FB_X]
-        add eax, ebx
-        mov ebp, dword ptr [esp+FB_WIDTH]
-        cmp eax, ebp
-        jge filterb_at_151
-        mov ebp, dword ptr [esp+FB_DISTANCE]
-        xor eax, eax
-        add ebp, ebx
-        mov ebx, dword ptr [esp+FB_UPPER_ROW]
-        add ebp, edi
-        mov al, byte ptr [ebp + ebx]
-        jmp filterb_at_1a9
-filterb_at_151:
-        xor eax, eax
-        mov ebx, dword ptr [esp+FB_UPPER_RIGHT]
-        mov al, byte ptr [ebx]
-        jmp filterb_at_1a9
-filterb_at_15b:
-        mov ebx, dword ptr [esp+FB_X]
-        mov eax, dword ptr [esp+FB_DISTANCE]
-        sub ebx, eax
-        test ebx, ebx
-        jle filterb_at_173
-        xor eax, eax
-        mov al, byte ptr [ebx + edi]
-        jmp filterb_at_177
-filterb_at_173:
-        xor eax, eax
-        mov al, byte ptr [edi]
-filterb_at_177:
-        lea ebp, [ecx + eax*4]
-        xor ebx, ebx
-        mov eax, dword ptr [esp+FB_WIDTH]
-        nop
-        mov bl, byte ptr [ebp + esi]
-        mov ebp, dword ptr [esp+FB_DISTANCE]
-        mov dword ptr [edx], ebx
-        mov ebx, dword ptr [esp+FB_X]
-        add ebx, ebp
-        cmp eax, ebx
-        jle filterb_at_19f
-        xor eax, eax
-        mov al, byte ptr [ebx + edi]
-        jmp filterb_at_1a9
-filterb_at_19f:
-        xor eax, eax
-        mov ebx, dword ptr [esp+FB_WIDTH]
-        mov al, byte ptr [edi + ebx - 1]
-filterb_at_1a9:
-        lea ebp, [ecx + eax*4]
-        xor ebx, ebx
-        mov eax, dword ptr [edx]
-        mov bl, byte ptr [ebp + esi]
-        add eax, ebx
-        mov ebx, dword ptr [esp+FB_LOWER_Y]
-        mov dword ptr [edx], eax
-        mov eax, dword ptr [esp+FB_HEIGHT]
-        cmp eax, ebx
-        mov eax, dword ptr [esp+FB_X]
-        mov ebx, dword ptr [esp+FB_DISTANCE]
-        jle filterb_at_24a
-        sub eax, ebx
-        test eax, eax
-        jle filterb_at_1e7
-        mov ebp, dword ptr [esp+FB_X]
-        xor eax, eax
-        add ebp, edi
-        mov ebx, dword ptr [esp+FB_LOWER_OFFSET]
-        mov al, byte ptr [ebp + ebx]
-        jmp filterb_at_1ef
-filterb_at_1e7:
-        xor eax, eax
-        mov ebx, dword ptr [esp+FB_LOWER_LEFT]
-        mov al, byte ptr [ebx]
-filterb_at_1ef:
-        lea ebp, [ecx + eax*4]
-        xor ebx, ebx
-        mov eax, dword ptr [edx]
-        nop
-        mov bl, byte ptr [ebp + esi]
-        mov ebp, dword ptr [esp+FB_WIDTH]
-        add eax, ebx
-        mov ebx, dword ptr [esp+FB_X]
-        mov dword ptr [edx], eax
-        mov eax, dword ptr [esp+FB_DISTANCE]
-        add eax, ebx
-        cmp eax, ebp
-        jge filterb_at_22e
-        mov ebp, dword ptr [esp+FB_DISTANCE]
-        mov eax, dword ptr [esp+FB_LOWER_ROW]
-        add ebp, ebx
-        xor ebx, ebx
-        add ebp, edi
-        mov bl, byte ptr [ebp + eax]
-        jmp filterb_at_2d0
-filterb_at_22e:
-        xor eax, eax
-        mov ebx, dword ptr [esp+FB_LOWER_RIGHT]
-        mov al, byte ptr [ebx]
-        xor ebx, ebx
-        lea ebp, [ecx + eax*4]
-        mov eax, dword ptr [edx]
-        mov bl, byte ptr [ebp + esi]
-        add eax, ebx
-        mov dword ptr [edx], eax
-        jmp filterb_at_2df
-filterb_at_24a:
-        sub eax, ebx
-        test eax, eax
-        mov eax, dword ptr [esp+FB_HEIGHT]
-        jle filterb_at_281
-        dec eax
-        mov ebp, dword ptr [esp+FB_X]
-        sub ebp, ebx
-        xor ebx, ebx
-        add ebp, edi
-        imul eax, dword ptr [esp+FB_STRIDE]
-        mov bl, byte ptr [ebp + eax]
-        mov dword ptr [esp+FB_PALETTE_WORD], 0
-        lea ebp, [ecx + ebx*4]
-        mov bl, byte ptr [ebp + esi]
-        mov byte ptr [esp+FB_PALETTE_WORD], bl
-        mov ebx, dword ptr [esp+FB_PALETTE_WORD]
-        jmp filterb_at_2a3
-filterb_at_281:
-        dec eax
-        xor ebx, ebx
-        imul eax, dword ptr [esp+FB_STRIDE]
-        mov dword ptr [esp+FB_PALETTE_WORD], 0
-        mov bl, byte ptr [eax + edi]
-        lea ebp, [ecx + ebx*4]
-        mov bl, byte ptr [ebp + esi]
-        mov byte ptr [esp+FB_PALETTE_WORD], bl
-        mov ebx, dword ptr [esp+FB_PALETTE_WORD]
-filterb_at_2a3:
-        mov ebp, dword ptr [edx]
-        add ebp, ebx
-        mov ebx, dword ptr [esp+FB_WIDTH]
-        mov dword ptr [edx], ebp
-        mov ebp, dword ptr [esp+FB_DISTANCE]
-        add ebp, dword ptr [esp+FB_X]
-        cmp ebx, ebp
-        jle filterb_at_2c4
-        xor ebx, ebx
-        mov bl, byte ptr [ebp + edi]
-        jmp filterb_at_2d0
-filterb_at_2c4:
-        mov ebp, dword ptr [esp+FB_WIDTH]
-        xor ebx, ebx
-        add ebp, edi
-        mov bl, byte ptr [ebp + eax - 1]
-filterb_at_2d0:
-        lea ebp, [ecx + ebx*4]
-        xor eax, eax
-        mov ebx, dword ptr [edx]
-        mov al, byte ptr [ebp + esi]
-        add ebx, eax
-        mov dword ptr [edx], ebx
-filterb_at_2df:
-        add edx, 4
-        inc ecx
-        lea eax, [esp+FB_CHOSEN]
-        cmp edx, eax
-        jb filterb_at_0dc
-        xor edx, edx
-filterb_at_2f1:
-        mov ecx, dword ptr [esp+edx+FB_ERROR]
-        mov eax, dword ptr [esp+edx+FB_SUM]
-        lea eax, [ecx + eax + 8]
-        mov dword ptr [esp+edx+FB_SUM], eax
-        cmp eax, 0x3ff
-        jle filterb_at_310
-        mov dword ptr [esp+edx+FB_SUM], 0x3ff
-filterb_at_310:
-        mov eax, dword ptr [esp+edx+FB_SUM]
-        test eax, eax
-        jge filterb_at_320
-        mov dword ptr [esp+edx+FB_SUM], 0
-filterb_at_320:
-        add edx, 4
-        cmp edx, 0xc
-        jl filterb_at_2f1
-        mov edx, dword ptr [esp+FB_SUM+FB_WORD]
-        mov eax, dword ptr [esp+FB_SUM+2*FB_WORD]
-        and edx, 0x3f0
-        and eax, 0x3f0
-        shr eax, 4
-        xor ecx, ecx
-        lea edx, [eax + edx*4]
-        mov eax, dword ptr [esp+FB_SUM]
-        and eax, 0x3f0
-        mov ebx, dword ptr [esp+FB_X]
-        shl eax, 8
-        mov dword ptr [esp+FB_CHANNEL], 0
-        mov cl, byte ptr g_lisaRgbPaletteLookup[edx+eax]
-        mov eax, dword ptr [esp+FB_DEST]
-        mov dword ptr [esp+FB_CHOSEN], ecx
-        nop
-        mov byte ptr [eax + ebx], cl
-        xor ebx, ebx
-filterb_at_370:
-        mov eax, dword ptr [esp+ebx+FB_SUM]
-        mov ebp, dword ptr [esp+FB_CHANNEL]
-        mov ecx, dword ptr [esp+FB_CHOSEN]
-        add ebx, 4
-        add ebp, esi
-        xor edx, edx
-        mov dl, byte ptr [ebp + ecx*4]
-        shl edx, 2
-        sub eax, edx
-        cdq
-        sub eax, edx
-        sar eax, 1
-        mov dword ptr [esp+ebx+FB_ERROR-FB_WORD], eax
-        mov eax, dword ptr [esp+FB_CHANNEL]
-        inc eax
-        cmp ebx, 0xc
-        mov dword ptr [esp+FB_CHANNEL], eax
-        jl filterb_at_370
-        mov eax, dword ptr [esp+FB_X]
-        mov ecx, dword ptr [esp+FB_WIDTH]
-        inc eax
-        mov dword ptr [esp+FB_X], eax
-        cmp eax, ecx
-        jl filterb_at_0d6
-filterb_at_3b8:
-        mov eax, dword ptr [esp+FB_STRIDE]
-        mov ecx, dword ptr [esp+FB_DEST]
-        add ecx, eax
-        mov edx, dword ptr [esp+FB_LOWER_RIGHT]
-        add edx, eax
-        mov ebx, dword ptr [esp+FB_LOWER_ROW]
-        add ebx, eax
-        mov ebp, dword ptr [esp+FB_LOWER_LEFT]
-        add ebp, eax
-        mov dword ptr [esp+FB_DEST], ecx
-        mov ecx, dword ptr [esp+FB_LOWER_OFFSET]
-        mov dword ptr [esp+FB_LOWER_RIGHT], edx
-        add ecx, eax
-        mov dword ptr [esp+FB_LOWER_ROW], ebx
-        mov dword ptr [esp+FB_LOWER_LEFT], ebp
-        mov dword ptr [esp+FB_LOWER_OFFSET], ecx
-        add dword ptr [esp+FB_UPPER_RIGHT], eax
-        mov ecx, dword ptr [esp+FB_UPPER_ROW]
-        add ecx, eax
-        mov dword ptr [esp+FB_UPPER_ROW], ecx
-        mov ecx, dword ptr [esp+FB_UPPER_LEFT]
-        add ecx, eax
-        mov dword ptr [esp+FB_UPPER_LEFT], ecx
-        mov ecx, dword ptr [esp+FB_UPPER_OFFSET]
-        add ecx, eax
-        mov edx, dword ptr [esp+FB_HEIGHT]
-        mov eax, dword ptr [esp+FB_Y]
-        mov dword ptr [esp+FB_UPPER_OFFSET], ecx
-        inc eax
-        mov dword ptr [esp+FB_Y], eax
-        cmp edx, eax
-        jg filterb_at_08f
-filterb_at_425:
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, FB_LOCAL
-        ret
+    int32_t x, y, channel, sum[3], error[3], key;
+    int32_t left, right, above, below;
+    uint32_t top, bottom, last, lower_right;
+    uint8_t chosen;
+    (void)unused;
+
+    last = ((uint32_t)height - 1) * (uint32_t)stride;
+    for (y = 0; y < height; ++y) {
+        error[0] = error[1] = error[2] = 0;
+        above = (int32_t)((uint32_t)y - (uint32_t)distance);
+        below = (int32_t)((uint32_t)y + (uint32_t)distance);
+        top = above > 0 ? (uint32_t)above * (uint32_t)stride : 0;
+        bottom = below < height ? (uint32_t)below * (uint32_t)stride : last;
+        for (x = 0; x < width; ++x) {
+            left = (int32_t)((uint32_t)x - (uint32_t)distance);
+            right = (int32_t)((uint32_t)x + (uint32_t)distance);
+            if (left <= 0)
+                left = 0;
+            lower_right = below >= height && right < width ? 0 : bottom;
+            if (right >= width)
+                right = width - 1;
+            for (channel = 0; channel < 3; ++channel) {
+                sum[channel] = palette[source[top + left]].channels[channel];
+                sum[channel] += palette[source[top + right]].channels[channel];
+                sum[channel] += palette[source[bottom + left]].channels[channel];
+                sum[channel] += palette[source[lower_right + right]].channels[channel];
+            }
+
+            /* Four samples plus row-local quantization error, rounded before
+             * the RGB64 lookup. Written pixels may alias the feedback palette. */
+            for (channel = 0; channel < 3; ++channel) {
+                int32_t value = sum[channel] + error[channel] + 8;
+                sum[channel] = value > 1023 ? 1023 : value < 0 ? 0 : value;
+            }
+            key = ((sum[0] >> 4) << 12) | ((sum[1] >> 4) << 6) | (sum[2] >> 4);
+            chosen = g_lisaRgbPaletteLookup[key];
+            destination[x] = chosen;
+            for (channel = 0; channel < 3; ++channel)
+                error[channel] = (sum[channel] - 4 * palette[chosen].channels[channel]) / 2;
+        }
+        destination += stride;
     }
 }
 #pragma optimize("",on)
@@ -1156,668 +509,109 @@ enum {
     SPAN_CACHE_STRIDE = sizeof(LisaTexturePatternCacheEntry)
 };
 
-/* @original Lisa_GenerateTextureSpanTable (IGN_WIN.EXE @ 0x004475C0, original source unknown)
- * @fidelity EXACT
- */
-#pragma optimize("", on)
-#pragma optimize("s", on)
-__declspec(naked)
+/* @original Lisa_GenerateTextureSpanTable (IGN_WIN.EXE @ 0x004475C0)
+ * Four strips, each containing 64 source columns expanded to 256 bytes.
+ * Cache keys are live across rows and strips. An untouched zero key is a
+ * genuine cache hit, not an empty-slot marker. */
+#pragma optimize("s",on)
 void Lisa_GenerateTextureSpanTable(const volatile uint8_t *source,
     const volatile LisaTexturePaletteColor *palette, uint32_t unused,
     int32_t height, uint8_t * volatile *expanded_planes)
 {
-    __asm {
-        sub esp, SPAN_LOCAL
-        push ebx
-        push esi
-        push edi
-        push ebp
-        push SPAN_CACHE_STRIDE
-        push 0x10000
-        call calloc
-        mov dword ptr [esp + 0x54], eax
-        add esp, 8
-        mov ecx, eax
-        mov dword ptr [eax], 1
-        mov eax, 0x10000
-    clear_pattern_cache:
-        mov dword ptr [ecx], 0
-        add ecx, SPAN_CACHE_STRIDE
-        dec eax
-        jne short clear_pattern_cache
-        mov ecx, dword ptr [esp + SPAN_PLANES]
-        mov eax, dword ptr [esp + SPAN_HEIGHT]
-        shl eax, 0xa
-        mov dword ptr [esp + 0x3c], ecx
-        add eax, 0xffff
-        mov esi, dword ptr [esp + SPAN_PALETTE]
-        mov dword ptr [esp + 0x40], 0
-        mov dword ptr [esp + 0xc8], eax
-        mov eax, dword ptr [esp + SPAN_HEIGHT]
-        shl eax, 0xa
-        mov dword ptr [esp + 0xcc], eax
-    allocate_next_strip:
-        mov eax, dword ptr [esp + 0xc8]
-        push 1
-        push eax
-        call calloc
-        add esp, 8
-        mov edx, dword ptr [g_lisaOwnedAllocationCount]
-        mov ecx, dword ptr [g_lisaOwnedAllocations]
-        inc edx
-        mov dword ptr [g_lisaOwnedAllocationCount], edx
-        nop
-        mov dword ptr [ecx + edx*4 - 4], eax
-        add eax, 0xffff
-        and eax, 0xffff0000
-        mov ecx, dword ptr [g_lisaMemoryTouchWordCount]
-        inc ecx
-        mov edx, dword ptr [esp + 0xcc]
-        inc ecx
-        mov ebx, dword ptr [esp + 0x3c]
-        mov dword ptr [g_lisaMemoryTouchWordCount], ecx
-        add ebx, 0x10
-        /* The count is in DWORDs and already includes this region. */
-        mov dword ptr g_lisaMemoryTouchRegions[ecx*4-8], eax
-        mov dword ptr [esp + 0x3c], ebx
-        mov ebp, dword ptr [esp + SPAN_HEIGHT]
-        mov dword ptr g_lisaMemoryTouchRegions[ecx*4-4], edx
-        mov dword ptr [ebx - 0x10], eax
-        test ebp, ebp
-        mov dword ptr [esp + 0x48], 0
-        mov dword ptr [ebx - 0xc], eax
-        mov dword ptr [ebx - 8], eax
-        mov dword ptr [ebx - 4], eax
-        jle advance_strip
-        lea ecx, [ebp - 1]
-        mov dword ptr [esp + 0x88], eax
-        mov dword ptr [esp + 0x44], 0
-        mov dword ptr [esp + 0xd0], ecx
-    start_strip_row:
-        mov dword ptr [esp + 0x2c], 0
-        mov dword ptr [esp + 0x30], 0
-        mov dword ptr [esp + 0x34], 0
-        mov dword ptr [esp + 0x20], 0
-        mov ecx, dword ptr [esp + 0x88]
-        mov dword ptr [esp + 0x28], ecx
-    read_next_sample:
-        mov eax, dword ptr [esp + 0x40]
-        mov ecx, dword ptr [esp + 0x20]
-        add eax, ecx
-        mov edx, dword ptr [esp + SPAN_SOURCE]
-        add eax, edx
-        mov ecx, dword ptr [esp + 0x44]
-        mov ebx, dword ptr [esp + 0x20]
-        cmp ebx, 0x3f
-        mov al, byte ptr [eax + ecx]
-        mov byte ptr [esp + 0x1c], al
-        mov eax, dword ptr [esp + 0x40]
-        jge short loc_178
-        add eax, ebx
-        add eax, edx
-        add eax, dword ptr [esp + 0x44]
-        mov dl, byte ptr [eax + 1]
-        jmp short loc_18d
-    loc_178:
-        mov ecx, dword ptr [esp + 0x20]
-        mov edx, dword ptr [esp + SPAN_SOURCE]
-        add eax, ecx
-        add eax, edx
-        add eax, dword ptr [esp + 0x44]
-        mov dl, byte ptr [eax]
-    loc_18d:
-        mov ecx, dword ptr [esp + 0x48]
-        mov byte ptr [esp + 0x38], dl
-        cmp ecx, dword ptr [esp + 0xd0]
-        jge short loc_1b5
-        mov cl, byte ptr [eax + 0x100]
-        mov edx, dword ptr [esp + 0x20]
-        cmp edx, 0x3f
-        jge short loc_1c5
-        mov al, byte ptr [eax + 0x101]
-        jmp short loc_1c7
-    loc_1b5:
-        mov cl, byte ptr [eax]
-        mov edx, dword ptr [esp + 0x20]
-        cmp edx, 0x3f
-        jge short loc_1c5
-        mov al, byte ptr [eax + 1]
-        jmp short loc_1c7
-    loc_1c5:
-        mov al, cl
-    loc_1c7:
-        xor edx, edx
-        mov dl, al
-        xor eax, eax
-        mov al, cl
-        mov dword ptr [esp + 0x24], edx
-        xor edx, edx
-        xor ecx, ecx
-        mov dl, byte ptr [esp + 0x38]
-        mov cl, byte ptr [esp + 0x1c]
-        mov edi, dword ptr [esp + 0x24]
-        shl edi, 8
-        add edi, eax
-        shl edi, 8
-        add edi, edx
-        shl edi, 8
-        lea ebx, [edi + ecx]
-        mov edi, ebx
-        shr edi, 0x11
-        add edi, eax
-        add edi, edx
-        add edi, ebx
-        and edi, 0xffff
-        shl edi, 2
-        lea ebp, [edi + edi*4]
-        add ebp, dword ptr [esp + 0x4c]
-        cmp dword ptr [ebp], ebx
-        je copy_cached_pattern
-        lea edi, [ebp + 4]
-        mov dword ptr [ebp], ebx
-        mov dword ptr [esp + 0x1c], 0
-        mov bl, byte ptr [esi + ecx*4]
-        mov byte ptr [esp + 0x1c], bl
-        mov ebx, dword ptr [esp + 0x1c]
-        mov dword ptr [esp + 0x1c], 0
-        mov dword ptr [esp + 0xa4], ebx
-        mov bl, byte ptr [esi + ecx*4 + 1]
-        mov cl, byte ptr [esi + ecx*4 + 2]
-        mov byte ptr [esp + 0x1c], bl
-        mov ebx, dword ptr [esp + 0x1c]
-        mov dword ptr [esp + 0x1c], 0
-        mov dword ptr [esp + 0xa8], ebx
-        mov byte ptr [esp + 0x1c], cl
-        mov ecx, dword ptr [esp + 0x1c]
-        mov dword ptr [esp + 0xac], ecx
-        xor ecx, ecx
-        mov cl, byte ptr [esi + edx*4]
-        mov dword ptr [esp + 0x98], ecx
-        xor ecx, ecx
-        mov cl, byte ptr [esi + edx*4 + 1]
-        mov dword ptr [esp + 0x9c], ecx
-        xor ecx, ecx
-        mov cl, byte ptr [esi + edx*4 + 2]
-        mov dword ptr [esp + 0xa0], ecx
-        xor ecx, ecx
-        mov cl, byte ptr [esi + eax*4]
-        mov dword ptr [esp + 0xbc], ecx
-        xor ecx, ecx
-        mov cl, byte ptr [esi + eax*4 + 1]
-        mov edx, dword ptr [esp + 0x24]
-        mov dword ptr [esp + 0xc0], ecx
-        xor ecx, ecx
-        mov cl, byte ptr [esi + eax*4 + 2]
-        xor eax, eax
-        mov al, byte ptr [esi + edx*4]
-        mov dword ptr [esp + 0xc4], ecx
-        mov dword ptr [esp + 0xb0], eax
-        xor eax, eax
-        mov al, byte ptr [esi + edx*4 + 1]
-        mov ecx, dword ptr [esp + 0x28]
-        mov dword ptr [esp + 0xb4], eax
-        mov dword ptr [esp + 0x24], ecx
-        mov dword ptr [esp + 0x38], 0
-        mov dword ptr [esp + 0x60], 0
-        xor eax, eax
-        mov al, byte ptr [esi + edx*4 + 2]
-        mov dword ptr [esp + 0xb8], eax
-        mov eax, dword ptr [esp + 0xa0]
-        mov dword ptr [esp + 0x68], 0
-        shl eax, 2
-        mov dword ptr [esp + 0x5c], eax
-        mov eax, dword ptr [esp + 0x9c]
-        mov dword ptr [esp + 0x70], 0
-        shl eax, 2
-        mov dword ptr [esp + 0x64], eax
-        mov eax, dword ptr [esp + 0x98]
-        shl eax, 2
-        mov dword ptr [esp + 0x6c], eax
-        mov eax, dword ptr [esp + 0xac]
-        mov dword ptr [esp + 0x78], 0
-        mov dword ptr [esp + 0x80], 0
-        shl eax, 2
-        mov dword ptr [esp + 0x1c], 4
-        mov dword ptr [esp + 0x74], eax
-        lea eax, [ebx*4]
-        mov dword ptr [esp + 0x7c], eax
-        mov eax, dword ptr [esp + 0xa4]
-        shl eax, 2
-        mov dword ptr [esp + 0x84], eax
-    render_pattern_row:
-        mov eax, dword ptr [esp + 0x80]
-        mov ecx, dword ptr [esp + 0x84]
-        add eax, ecx
-        cdq
-        and edx, 3
-        add eax, edx
-        mov edx, dword ptr [esp + 0x7c]
-        sar eax, 2
-        mov ebx, eax
-        mov eax, dword ptr [esp + 0x78]
-        add eax, edx
-        mov ecx, dword ptr [esp + 0x74]
-        cdq
-        and edx, 3
-        add eax, edx
-        sar eax, 2
-        mov dword ptr [esp + 0x90], eax
-        mov eax, dword ptr [esp + 0x70]
-        add eax, ecx
-        cdq
-        and edx, 3
-        add eax, edx
-        mov edx, dword ptr [esp + 0x6c]
-        sar eax, 2
-        mov dword ptr [esp + 0x94], eax
-        mov eax, dword ptr [esp + 0x68]
-        add eax, edx
-        mov ecx, dword ptr [esp + 0x64]
-        cdq
-        and edx, 3
-        add eax, edx
-        sar eax, 2
-        mov dword ptr [esp + 0x50], eax
-        mov eax, dword ptr [esp + 0x60]
-        add eax, ecx
-        cdq
-        and edx, 3
-        add eax, edx
-        mov edx, dword ptr [esp + 0x5c]
-        sar eax, 2
-        mov dword ptr [esp + 0x54], eax
-        mov eax, dword ptr [esp + 0x38]
-        add eax, edx
-        cdq
-        and edx, 3
-        add eax, edx
-        sar eax, 2
-        mov dword ptr [esp + 0x58], eax
-        lea eax, [ebx*4]
-        mov dword ptr [esp + 0x10], eax
-        mov eax, dword ptr [esp + 0x90]
-        shl eax, 2
-        xor ecx, ecx
-        mov dword ptr [esp + 0x14], eax
-        mov eax, dword ptr [esp + 0x94]
-        shl eax, 2
-        mov dword ptr [esp + 0x18], eax
-    loc_437:
-        mov eax, dword ptr [esp + ecx + 0x2c]
-        mov edx, dword ptr [esp + ecx + 0x10]
-        lea eax, [eax + edx + 8]
-        mov dword ptr [esp + ecx + 0x10], eax
-        cmp eax, 0x3ff
-        jle short loc_456
-        mov dword ptr [esp + ecx + 0x10], 0x3ff
-    loc_456:
-        mov eax, dword ptr [esp + ecx + 0x10]
-        test eax, eax
-        jge short loc_466
-        mov dword ptr [esp + ecx + 0x10], 0
-    loc_466:
-        add ecx, 4
-        cmp ecx, 0xc
-        jl short loc_437
-        mov edx, dword ptr [esp + 0x18]
-        mov eax, dword ptr [esp + 0x10]
-        and edx, 0x3f0
-        and eax, 0x3f0
-        shr edx, 4
-        xor ecx, ecx
-        shl eax, 8
-        add edx, eax
-        mov eax, dword ptr [esp + 0x14]
-        and eax, 0x3f0
-        mov cl, byte ptr g_lisaRgbPaletteLookup[edx + eax*4]
-        mov eax, dword ptr [esp + 0x24]
-        xor edx, edx
-        mov byte ptr [edi], cl
-        mov dl, byte ptr [esi + ecx*4]
-        mov byte ptr [eax], cl
-        shl edx, 2
-        mov eax, dword ptr [esp + 0x10]
-        sub eax, edx
-        cdq
-        sub eax, edx
-        xor edx, edx
-        sar eax, 1
-        mov dl, byte ptr [esi + ecx*4 + 1]
-        shl edx, 2
-        mov dword ptr [esp + 0x2c], eax
-        mov eax, dword ptr [esp + 0x14]
-        sub eax, edx
-        cdq
-        sub eax, edx
-        xor edx, edx
-        sar eax, 1
-        mov dl, byte ptr [esi + ecx*4 + 2]
-        shl edx, 2
-        mov dword ptr [esp + 0x30], eax
-        mov eax, dword ptr [esp + 0x18]
-        mov ecx, dword ptr [esp + 0x50]
-        sub eax, edx
-        cdq
-        sub eax, edx
-        mov edx, dword ptr [esp + 0x90]
-        sar eax, 1
-        mov dword ptr [esp + 0x34], eax
-        lea eax, [ebx + ebx*2]
-        add eax, ecx
-        mov ecx, dword ptr [esp + 0x54]
-        mov dword ptr [esp + 0x10], eax
-        lea eax, [edx + edx*2]
-        add eax, ecx
-        mov edx, dword ptr [esp + 0x94]
-        mov ecx, dword ptr [esp + 0x58]
-        mov dword ptr [esp + 0x14], eax
-        lea eax, [edx + edx*2]
-        add eax, ecx
-        xor ecx, ecx
-        mov dword ptr [esp + 0x18], eax
-    loc_521:
-        mov eax, dword ptr [esp + ecx + 0x2c]
-        mov edx, dword ptr [esp + ecx + 0x10]
-        lea eax, [eax + edx + 8]
-        mov dword ptr [esp + ecx + 0x10], eax
-        cmp eax, 0x3ff
-        jle short loc_540
-        mov dword ptr [esp + ecx + 0x10], 0x3ff
-    loc_540:
-        mov eax, dword ptr [esp + ecx + 0x10]
-        test eax, eax
-        jge short loc_550
-        mov dword ptr [esp + ecx + 0x10], 0
-    loc_550:
-        add ecx, 4
-        cmp ecx, 0xc
-        jl short loc_521
-        mov edx, dword ptr [esp + 0x18]
-        mov eax, dword ptr [esp + 0x10]
-        and edx, 0x3f0
-        and eax, 0x3f0
-        shr edx, 4
-        xor ecx, ecx
-        shl eax, 8
-        add edx, eax
-        mov eax, dword ptr [esp + 0x14]
-        and eax, 0x3f0
-        mov cl, byte ptr g_lisaRgbPaletteLookup[edx + eax*4]
-        mov eax, dword ptr [esp + 0x10]
-        xor edx, edx
-        mov byte ptr [edi + 1], cl
-        mov dl, byte ptr [esi + ecx*4]
-        shl edx, 2
-        sub eax, edx
-        cdq
-        sub eax, edx
-        xor edx, edx
-        sar eax, 1
-        mov dl, byte ptr [esi + ecx*4 + 1]
-        shl edx, 2
-        mov dword ptr [esp + 0x2c], eax
-        mov eax, dword ptr [esp + 0x14]
-        sub eax, edx
-        cdq
-        sub eax, edx
-        xor edx, edx
-        sar eax, 1
-        mov dl, byte ptr [esi + ecx*4 + 2]
-        shl edx, 2
-        mov dword ptr [esp + 0x30], eax
-        mov eax, dword ptr [esp + 0x18]
-        sub eax, edx
-        cdq
-        sub eax, edx
-        sar eax, 1
-        mov ecx, dword ptr [esp + 0x90]
-        mov dword ptr [esp + 0x34], eax
-        mov eax, dword ptr [esp + 0x50]
-        add eax, ebx
-        add eax, eax
-        mov dword ptr [esp + 0x10], eax
-        mov eax, dword ptr [esp + 0x54]
-        add eax, ecx
-        mov ecx, dword ptr [esp + 0x94]
-        add eax, eax
-        mov dword ptr [esp + 0x14], eax
-        mov eax, dword ptr [esp + 0x58]
-        add eax, ecx
-        xor ecx, ecx
-        add eax, eax
-        mov dword ptr [esp + 0x18], eax
-    loc_603:
-        mov edx, dword ptr [esp + ecx + 0x2c]
-        mov eax, dword ptr [esp + ecx + 0x10]
-        lea eax, [edx + eax + 8]
-        mov dword ptr [esp + ecx + 0x10], eax
-        cmp eax, 0x3ff
-        jle short loc_622
-        mov dword ptr [esp + ecx + 0x10], 0x3ff
-    loc_622:
-        mov eax, dword ptr [esp + ecx + 0x10]
-        test eax, eax
-        jge short loc_632
-        mov dword ptr [esp + ecx + 0x10], 0
-    loc_632:
-        add ecx, 4
-        cmp ecx, 0xc
-        jl short loc_603
-        mov edx, dword ptr [esp + 0x18]
-        mov eax, dword ptr [esp + 0x10]
-        and edx, 0x3f0
-        and eax, 0x3f0
-        shr edx, 4
-        xor ecx, ecx
-        shl eax, 8
-        add edx, eax
-        mov eax, dword ptr [esp + 0x14]
-        and eax, 0x3f0
-        mov cl, byte ptr g_lisaRgbPaletteLookup[edx + eax*4]
-        mov eax, dword ptr [esp + 0x10]
-        xor edx, edx
-        mov byte ptr [edi + 2], cl
-        mov dl, byte ptr [esi + ecx*4]
-        shl edx, 2
-        sub eax, edx
-        cdq
-        sub eax, edx
-        xor edx, edx
-        sar eax, 1
-        mov dl, byte ptr [esi + ecx*4 + 1]
-        shl edx, 2
-        mov dword ptr [esp + 0x2c], eax
-        mov eax, dword ptr [esp + 0x14]
-        sub eax, edx
-        cdq
-        sub eax, edx
-        xor edx, edx
-        sar eax, 1
-        mov dl, byte ptr [esi + ecx*4 + 2]
-        shl edx, 2
-        mov dword ptr [esp + 0x30], eax
-        mov eax, dword ptr [esp + 0x18]
-        mov ecx, dword ptr [esp + 0x50]
-        sub eax, edx
-        cdq
-        sub eax, edx
-        sar eax, 1
-        mov dword ptr [esp + 0x34], eax
-        lea eax, [ecx + ecx*2]
-        add eax, ebx
-        mov ecx, dword ptr [esp + 0x54]
-        mov ebx, dword ptr [esp + 0x90]
-        mov dword ptr [esp + 0x10], eax
-        lea eax, [ecx + ecx*2]
-        mov ecx, dword ptr [esp + 0x58]
-        add eax, ebx
-        xor edx, edx
-        mov dword ptr [esp + 0x14], eax
-        lea eax, [ecx + ecx*2]
-        add eax, dword ptr [esp + 0x94]
-        mov dword ptr [esp + 0x18], eax
-    loc_6e6:
-        mov eax, dword ptr [esp + edx + 0x2c]
-        mov ecx, dword ptr [esp + edx + 0x10]
-        lea eax, [eax + ecx + 8]
-        mov dword ptr [esp + edx + 0x10], eax
-        cmp eax, 0x3ff
-        jle short loc_705
-        mov dword ptr [esp + edx + 0x10], 0x3ff
-    loc_705:
-        mov eax, dword ptr [esp + edx + 0x10]
-        test eax, eax
-        jge short loc_715
-        mov dword ptr [esp + edx + 0x10], 0
-    loc_715:
-        add edx, 4
-        cmp edx, 0xc
-        jl short loc_6e6
-        mov edx, dword ptr [esp + 0x18]
-        mov eax, dword ptr [esp + 0x10]
-        and edx, 0x3f0
-        and eax, 0x3f0
-        shr edx, 4
-        xor ecx, ecx
-        shl eax, 8
-        add edx, eax
-        mov eax, dword ptr [esp + 0x14]
-        and eax, 0x3f0
-        mov cl, byte ptr g_lisaRgbPaletteLookup[edx + eax*4]
-        mov eax, dword ptr [esp + 0x10]
-        xor edx, edx
-        mov byte ptr [edi + 3], cl
-        mov dl, byte ptr [esi + ecx*4]
-        shl edx, 2
-        sub eax, edx
-        cdq
-        sub eax, edx
-        xor edx, edx
-        sar eax, 1
-        mov dl, byte ptr [esi + ecx*4 + 1]
-        shl edx, 2
-        mov dword ptr [esp + 0x2c], eax
-        mov eax, dword ptr [esp + 0x14]
-        sub eax, edx
-        cdq
-        sub eax, edx
-        xor edx, edx
-        sar eax, 1
-        mov dl, byte ptr [esi + ecx*4 + 2]
-        shl edx, 2
-        mov dword ptr [esp + 0x30], eax
-        mov eax, dword ptr [esp + 0x18]
-        add edi, 4
-        sub eax, edx
-        mov ebx, dword ptr [esp + 0x24]
-        cdq
-        sub eax, edx
-        add ebx, 0x100
-        sar eax, 1
-        mov ecx, dword ptr [esp + 0x38]
-        mov edx, dword ptr [esp + 0xa0]
-        mov dword ptr [esp + 0x34], eax
-        mov eax, dword ptr [esp + 0xb8]
-        mov dword ptr [esp + 0x24], ebx
-        add ecx, eax
-        mov eax, dword ptr [esp + 0x5c]
-        sub eax, edx
-        mov dword ptr [esp + 0x38], ecx
-        mov ecx, dword ptr [esp + 0xb4]
-        mov edx, dword ptr [esp + 0x9c]
-        mov dword ptr [esp + 0x5c], eax
-        mov eax, dword ptr [esp + 0x60]
-        add eax, ecx
-        mov ecx, dword ptr [esp + 0xb0]
-        mov dword ptr [esp + 0x60], eax
-        mov eax, dword ptr [esp + 0x64]
-        sub eax, edx
-        mov dword ptr [esp + 0x64], eax
-        mov eax, dword ptr [esp + 0x68]
-        mov edx, dword ptr [esp + 0x98]
-        add eax, ecx
-        mov ecx, dword ptr [esp + 0xc4]
-        mov dword ptr [esp + 0x68], eax
-        mov eax, dword ptr [esp + 0x6c]
-        sub eax, edx
-        mov edx, dword ptr [esp + 0xac]
-        mov dword ptr [esp + 0x6c], eax
-        mov eax, dword ptr [esp + 0x70]
-        add eax, ecx
-        mov ecx, dword ptr [esp + 0xc0]
-        mov dword ptr [esp + 0x70], eax
-        mov eax, dword ptr [esp + 0x74]
-        sub eax, edx
-        mov edx, dword ptr [esp + 0xa8]
-        mov dword ptr [esp + 0x74], eax
-        mov eax, dword ptr [esp + 0x78]
-        add eax, ecx
-        mov ecx, dword ptr [esp + 0xbc]
-        mov dword ptr [esp + 0x78], eax
-        mov eax, dword ptr [esp + 0x7c]
-        sub eax, edx
-        mov edx, dword ptr [esp + 0xa4]
-        mov dword ptr [esp + 0x7c], eax
-        mov eax, dword ptr [esp + 0x80]
-        add eax, ecx
-        mov ecx, dword ptr [esp + 0x1c]
-        mov dword ptr [esp + 0x80], eax
-        mov eax, dword ptr [esp + 0x84]
-        sub eax, edx
-        dec ecx
-        mov dword ptr [esp + 0x84], eax
-        mov dword ptr [esp + 0x1c], ecx
-        jne render_pattern_row
-        mov dword ptr [esp + 0x2c], 0
-        mov dword ptr [esp + 0x30], 0
-        mov dword ptr [esp + 0x34], 0
-    copy_cached_pattern:
-        mov eax, dword ptr [ebp + 4]
-        mov ecx, dword ptr [esp + 0x28]
-        mov edx, dword ptr [ebp + 8]
-        add ecx, 4
-        mov dword ptr [esp + 0x28], ecx
-        mov ebx, dword ptr [esp + 0x20]
-        inc ebx
-        mov dword ptr [ecx - 4], eax
-        mov eax, dword ptr [ebp + 0xc]
-        mov dword ptr [ecx + 0xfc], edx
-        mov edx, dword ptr [ebp + 0x10]
-        mov dword ptr [ecx + 0x1fc], eax
-        mov dword ptr [ecx + 0x2fc], edx
-        mov dword ptr [esp + 0x20], ebx
-        cmp ebx, 0x40
-        jl read_next_sample
-        mov eax, dword ptr [esp + 0x44]
-        mov ecx, dword ptr [esp + 0x88]
-        add eax, 0x100
-        add ecx, 0x400
-        mov edx, dword ptr [esp + 0x48]
-        mov ebx, dword ptr [esp + SPAN_HEIGHT]
-        inc edx
-        mov dword ptr [esp + 0x44], eax
-        mov dword ptr [esp + 0x88], ecx
-        mov dword ptr [esp + 0x48], edx
-        cmp edx, ebx
-        jl start_strip_row
-    advance_strip:
-        mov eax, dword ptr [esp + 0x40]
-        add eax, 0x40
-        mov dword ptr [esp + 0x40], eax
-        cmp eax, 0x100
-        jl allocate_next_strip
-        mov edi, dword ptr [esp + 0x4c]
-        push edi
-        call free
-        add esp, 4
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, SPAN_LOCAL
-        ret
+    volatile LisaTexturePatternCacheEntry *cache, *entry;
+    void * volatile * volatile owners;
+    volatile uint32_t *touch = (volatile uint32_t *)g_lisaMemoryTouchRegions;
+    uint32_t bytes, count, word, key, bucket, index;
+    volatile uint32_t first, second;
+    int32_t strip, x, y, u, v, channel, i;
+    int32_t color[4][3], left[3], right[3], sum[3], error[3];
+    const volatile uint8_t *top, *bottom;
+    volatile uint8_t *dst;
+    uint8_t *raw, *plane, texel[4], chosen;
+    (void)unused;
+
+    cache = calloc(65536, sizeof(*cache));
+    cache[0].key = 1;
+    for (i = 0; i < 65536; ++i)
+        cache[i].key = 0;
+
+    bytes = (uint32_t)height * 1024u;
+    for (strip = 0; strip < 4; ++strip) {
+        raw = calloc(bytes + 65535u, 1);
+        count = (uint32_t)g_lisaOwnedAllocationCount;
+        owners = g_lisaOwnedAllocations;
+        g_lisaOwnedAllocationCount = (int32_t)(count + 1);
+        owners[count] = raw;
+
+        plane = (uint8_t *)(((uint32_t)raw + 65535u) & 0xffff0000u);
+        word = (uint32_t)g_lisaMemoryTouchWordCount;
+        g_lisaMemoryTouchWordCount = (int32_t)(word + 2);
+        touch[word] = (uint32_t)plane;
+        touch[word+1] = bytes;
+        for (i = 0; i < 4; ++i)
+            expanded_planes[strip*4+i] = plane;
+
+        for (y = 0; y < height; ++y) {
+            top = source + (uint32_t)y*256 + strip*64;
+            bottom = y < height-1 ? top + 256 : top;
+            dst = plane + (uint32_t)y*1024;
+            for (x = 0; x < 64; ++x, dst += 4) {
+                texel[0] = top[x];
+                texel[1] = top[x < 63 ? x+1 : x];
+                texel[2] = bottom[x];
+                texel[3] = x < 63 ? bottom[x+1] : texel[2];
+                key = texel[0] | ((uint32_t)texel[1] << 8) |
+                      ((uint32_t)texel[2] << 16) | ((uint32_t)texel[3] << 24);
+                bucket = ((key >> 17) + texel[2] + texel[1] + key) & 0xffff;
+                entry = &cache[bucket];
+                if (entry->key != key) {
+                    entry->key = key;
+                    for (i = 0; i < 4; ++i) {
+                        for (channel = 0; channel < 3; ++channel)
+                            color[i][channel] = palette[texel[i]].channels[channel];
+                    }
+                    error[0] = error[1] = error[2] = 0;
+                    for (v = 0; v < 4; ++v) {
+                        /* Truncate vertical interpolation first. Feedback
+                         * continues from the preceding row of this pattern. */
+                        for (channel = 0; channel < 3; ++channel) {
+                            left[channel] = ((4-v)*color[0][channel] + v*color[2][channel])/4;
+                            right[channel] = ((4-v)*color[1][channel] + v*color[3][channel])/4;
+                        }
+                        for (u = 0; u < 4; ++u) {
+                            index = 0;
+                            for (channel = 0; channel < 3; ++channel) {
+                                int32_t value = (4-u)*left[channel] + u*right[channel]
+                                              + error[channel] + 8;
+                                sum[channel] = value < 0 ? 0 : value > 1023 ? 1023 : value;
+                                index = (index << 6) | (sum[channel] >> 4);
+                            }
+                            chosen = g_lisaRgbPaletteLookup[index];
+                            entry->pattern.pixels[v][u] = chosen;
+                            for (channel = 0; channel < 3; ++channel) {
+                                int32_t feedback = palette[chosen].channels[channel];
+                                if (u == 0 && channel == 0)
+                                    dst[v*256] = chosen;
+                                error[channel] = (sum[channel] - 4*feedback)/2;
+                            }
+                        }
+                    }
+                }
+                /* Two cached rows are fetched before either is written. */
+                first = entry->pattern.rows[0];
+                second = entry->pattern.rows[1];
+                *(volatile uint32_t *)dst = first;
+                first = entry->pattern.rows[2];
+                *(volatile uint32_t *)(dst+256) = second;
+                second = entry->pattern.rows[3];
+                *(volatile uint32_t *)(dst+512) = first;
+                *(volatile uint32_t *)(dst+768) = second;
+            }
+        }
     }
+    free((void *)cache);
 }
+#pragma optimize("",on)
 
 /* Original readonly calibration span VA47ADC0..47AE20. Natural double
  * alignment supplies the original four-byte gaps; no duplicate legacy backing. */
@@ -1905,277 +699,116 @@ typedef char LisaMipmapNativeLayout[(sizeof(LisaMipmapFrame)==1144 && sizeof(voi
     offsetof(LisaTextureBinding,mip_levels)==0 && sizeof(LisaTexturePaletteColor)==4 &&
     offsetof(LisaTexturePaletteColor,opaque)==3) ? 1 : -1];
 
-/* @original Lisa_GenerateMipmaps (IGN_WIN.EXE @ 0x00447280, original source unknown)
- * @fidelity EXACT
- * Native palette loads, local lifetimes, repeated progress accesses and ordered
- * allocation/filter/publication exception after complete-owner C trials.
- * See windows_lisa_mipmap_schedule.md. Four original NOPs remain at
- * +03E/+15F/+186/+2DA; no padding or instruction arrays are introduced.
- */
-__declspec(naked)
+/* @original Lisa_GenerateMipmaps (IGN_WIN.EXE @ 0x00447280)
+ * Keep the five mip slots and the section at byte +20 distinct:
+ * the caller receives the expanded-pointer section, not a new byte plane. */
 int32_t Lisa_GenerateMipmaps(uint8_t * volatile *texture_handle,
     int32_t progress_weight, uint32_t unused, int32_t levels,
     int32_t tile_width, int32_t tile_height, int32_t sheet_height,
     uint32_t option, const volatile uint8_t *rgb_palette)
 {
-    __asm {
-        mov ecx, dword ptr [esp+MP_RGB-MP_FRAME]
-        sub esp, MP_LOCAL
-        lea eax, [esp+MP_PALETTE-MP_SAVES]
-        push ebx
-        push esi
-        push edi
-        push ebp
-mipmap_at_012:
-        mov dl, byte ptr [ecx]
-        mov bl, byte ptr [ecx + 1]
-        mov byte ptr [eax], dl
-        add ecx, 3
-        mov byte ptr [eax + 1], bl
-        add eax, 4
-        mov dl, byte ptr [ecx - 1]
-        mov byte ptr [eax - 2], dl
-        lea edx, [esp+MP_FRAME]
-        cmp eax, edx
-        jb mipmap_at_012
-        mov eax, dword ptr [esp+MP_PROGRESS]
-        push 4
-        push 0x15
-        nop
-        lea esi, [eax + eax*2]
-        call calloc
-        mov dword ptr [esp+MP_BINDING+MP_ARGS2], eax
-        add esp, MP_ARGS2
-        mov edx, dword ptr [g_lisaOwnedAllocationCount]
-        mov ecx, dword ptr [g_lisaOwnedAllocations]
-        inc edx
-        mov dword ptr [esp+MP_ALLOCATION], esi
-        fild dword ptr [esp+MP_ALLOCATION]
-        mov dword ptr [ecx + edx*4 - 4], eax
-        mov dword ptr [g_lisaOwnedAllocationCount], edx
-        add eax, MP_BINDING_EXPANDED
-        fmul qword ptr [g_lisaProjectionNumeric.mip_scale]
-        mov dword ptr [esp+MP_EXPANDED], eax
-        fst dword ptr [esp+MP_ESTIMATE]
-        call _ftol
-        mov dword ptr [esp+MP_COMPLETED], 0
-        test eax, eax
-        jle mipmap_at_0a4
-mipmap_at_08f:
-        mov ecx, dword ptr [esp+MP_COMPLETED]
-        cmp ecx, 0x1770
-        jge mipmap_at_0a4
-        inc ecx
-        mov dword ptr [esp+MP_COMPLETED], ecx
-        cmp eax, ecx
-        jg mipmap_at_08f
-mipmap_at_0a4:
-        fld dword ptr [esp+MP_ESTIMATE]
-        fmul dword ptr [g_lisaProjectionNumeric.mip_growth]
-        fst dword ptr [esp+MP_ESTIMATE]
-        call _ftol
-        mov esi, eax
-        mov ecx, dword ptr [esp+MP_HANDLE]
-        mov edx, dword ptr [esp+MP_BINDING]
-        mov eax, dword ptr [ecx]
-        mov dword ptr [esp+MP_SOURCE], eax
-        mov dword ptr [edx], eax
-        mov ebx, dword ptr [esp+MP_EXPANDED]
-        mov dword ptr [edx + 4], eax
-        mov dword ptr [edx + 8], eax
-        mov dword ptr [edx + 0xc], eax
-        mov dword ptr [edx + 0x10], eax
-        mov dword ptr [ebx], eax
-        xor ebx, ebx
-        mov eax, dword ptr [esp+MP_LEVELS]
-        dec eax
-        mov dword ptr [esp+MP_LIMIT], eax
-        test eax, eax
-        jle mipmap_at_2ca
-        mov eax, dword ptr [esp+MP_SHEET_HEIGHT]
-        shl eax, 8
-        add eax, 0xffff
-        mov dword ptr [esp+MP_ALLOCATION], eax
-        mov eax, dword ptr [esp+MP_SHEET_HEIGHT]
-        shl eax, 8
-        mov edi, dword ptr [esp+MP_TILE_WIDTH]
-        mov dword ptr [esp+MP_PLANE_BYTES], eax
-        mov eax, dword ptr [esp+MP_SHEET_HEIGHT]
-        cdq
-        idiv dword ptr [esp+MP_TILE_HEIGHT]
-        mov dword ptr [esp+MP_TILE_ROWS], eax
-mipmap_at_12f:
-        mov eax, 1
-        mov ecx, dword ptr [esp+MP_ALLOCATION]
-        push eax
-        mov dword ptr [g_lisaMemoryTouchIteration], eax
-        push ecx
-        mov dword ptr [g_lisaSceneResetState], eax
-        call calloc
-        add esp, MP_ARGS2
-        mov edx, dword ptr [g_lisaOwnedAllocationCount]
-        mov ecx, dword ptr [g_lisaOwnedAllocations]
-        inc edx
-        mov dword ptr [g_lisaOwnedAllocationCount], edx
-        nop
-        mov dword ptr [ecx + edx*4 - 4], eax
-        add eax, 0xffff
-        and eax, 0xffff0000
-        mov edx, dword ptr [esp+MP_PLANE_BYTES]
-        mov dword ptr [esp+MP_PLANE], eax
-        mov eax, dword ptr [g_lisaMemoryTouchWordCount]
-        mov ecx, dword ptr [esp+MP_PLANE]
-        inc eax
-        inc eax
-        mov dword ptr [g_lisaMemoryTouchWordCount], eax
-        nop
-        mov dword ptr g_lisaMemoryTouchRegions[eax*4-8], ecx
-        lea ecx, [ebx + 1]
-        mov dword ptr g_lisaMemoryTouchRegions[eax*4-4], edx
-        mov dword ptr [esp+MP_NEXT_LEVEL], ecx
-        cmp ecx, 5
-        jge mipmap_at_1ad
-        mov eax, dword ptr [esp+MP_BINDING]
-        mov ecx, dword ptr [esp+MP_PLANE]
-        mov dword ptr [eax + ebx*4 + 4], ecx
-mipmap_at_1ad:
-        xor eax, eax
-        test esi, esi
-        jle mipmap_at_1c9
-mipmap_at_1b3:
-        mov ecx, dword ptr [esp+MP_COMPLETED]
-        cmp ecx, 0x1770
-        jge mipmap_at_1c9
-        inc eax
-        inc ecx
-        mov dword ptr [esp+MP_COMPLETED], ecx
-        cmp esi, eax
-        jg mipmap_at_1b3
-mipmap_at_1c9:
-        mov eax, dword ptr [esp+MP_TILE_ROWS]
-        test eax, eax
-        jle mipmap_at_29d
-        mov eax, dword ptr [esp+MP_PLANE]
-        mov ecx, dword ptr [esp+MP_SOURCE]
-        mov dword ptr [esp+MP_DEST_CURSOR], eax
-        mov dword ptr [esp+MP_SOURCE_CURSOR], ecx
-        mov eax, dword ptr [esp+MP_TILE_HEIGHT]
-        shl eax, 8
-        mov dword ptr [esp+MP_ROW_STRIDE], eax
-        mov eax, 0x100
-        cdq
-        idiv edi
-        mov edx, dword ptr [esp+MP_TILE_ROWS]
-        mov dword ptr [esp+MP_SOURCE], eax
-        mov dword ptr [esp+MP_ROWS], edx
-mipmap_at_207:
-        mov eax, dword ptr [esp+MP_SOURCE]
-        test eax, eax
-        jle mipmap_at_276
-        mov esi, dword ptr [esp+MP_SOURCE_CURSOR]
-        mov ebp, dword ptr [esp+MP_DEST_CURSOR]
-        mov dword ptr [esp+MP_COLUMNS], eax
-mipmap_at_21b:
-        test ebx, ebx
-        jne mipmap_at_246
-        mov eax, dword ptr [esp+MP_OPTION]
-        lea ecx, [esp+MP_PALETTE]
-        mov edx, dword ptr [esp+MP_TILE_HEIGHT]
-        push eax
-        push ecx
-        push 0x100
-        push edx
-        push edi
-        push ebp
-        push esi
-        call Lisa_FilterTexture2x2
-        add esp, MP_ARGS7
-        jmp mipmap_at_26c
-mipmap_at_246:
-        mov eax, dword ptr [esp+MP_OPTION]
-        push ebx
-        lea ecx, [esp+MP_PALETTE+MP_WORD]
-        push eax
-        mov edx, dword ptr [esp+MP_TILE_HEIGHT+MP_ARGS2]
-        push ecx
-        push 0x100
-        push edx
-        push edi
-        push ebp
-        push esi
-        call Lisa_FilterTextureBlock
-        add esp, MP_ARGS8
-mipmap_at_26c:
-        add esi, edi
-        add ebp, edi
-        dec dword ptr [esp+MP_COLUMNS]
-        jne mipmap_at_21b
-mipmap_at_276:
-        mov eax, dword ptr [esp+MP_ROW_STRIDE]
-        mov ecx, dword ptr [esp+MP_DEST_CURSOR]
-        add ecx, eax
-        mov edx, dword ptr [esp+MP_SOURCE_CURSOR]
-        add edx, eax
-        mov ebp, dword ptr [esp+MP_ROWS]
-        dec ebp
-        mov dword ptr [esp+MP_DEST_CURSOR], ecx
-        mov dword ptr [esp+MP_SOURCE_CURSOR], edx
-        mov dword ptr [esp+MP_ROWS], ebp
-        jne mipmap_at_207
-mipmap_at_29d:
-        fld dword ptr [esp+MP_ESTIMATE]
-        fmul dword ptr [g_lisaProjectionNumeric.mip_growth]
-        fst dword ptr [esp+MP_ESTIMATE]
-        call _ftol
-        mov esi, eax
-        mov ecx, dword ptr [esp+MP_PLANE]
-        mov ebx, dword ptr [esp+MP_NEXT_LEVEL]
-        mov edx, dword ptr [esp+MP_LIMIT]
-        mov dword ptr [esp+MP_SOURCE], ecx
-        cmp ebx, edx
-        jl mipmap_at_12f
-mipmap_at_2ca:
-        cmp ebx, 4
-        jge mipmap_at_2e5
-        mov eax, dword ptr [esp+MP_BINDING]
-        mov ecx, 4
-        sub ecx, ebx
-        nop
-        lea edi, [eax + ebx*4 + 4]
-        mov eax, dword ptr [esp+MP_SOURCE]
-        rep stosd
-mipmap_at_2e5:
-        mov ecx, dword ptr [esp+MP_HANDLE]
-        mov eax, dword ptr [esp+MP_EXPANDED]
-        mov edx, dword ptr [g_lisaTextureExpansionMode]
-        test edx, edx
-        mov dword ptr [ecx], eax
-        jne mipmap_at_331
-        mov eax, dword ptr [esp+MP_LEVELS]
-        cmp eax, 1
-        jle mipmap_at_331
-        mov eax, dword ptr [esp+MP_EXPANDED]
-        mov ecx, dword ptr [esp+MP_SHEET_HEIGHT]
-        mov edx, dword ptr [esp+MP_OPTION]
-        push eax
-        lea eax, [esp+MP_PALETTE+MP_WORD]
-        push ecx
-        mov ecx, dword ptr [esp+MP_BINDING+MP_ARGS2]
-        push edx
-        push eax
-        mov edx, dword ptr [ecx]
-        push edx
-        call Lisa_GenerateTextureSpanTable
-        add esp, MP_ARGS5
-mipmap_at_331:
-        xor eax, eax
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, MP_LOCAL
-        ret
+    volatile LisaTexturePaletteColor palette[256];
+    volatile LisaTextureBinding *binding;
+    void * volatile * volatile owners;
+    volatile uint32_t *touch = (volatile uint32_t *)g_lisaMemoryTouchRegions;
+    uint8_t *source, *raw, *plane, * volatile *expanded;
+    uint32_t bytes, count, word, offset;
+    int32_t i, level, limit, x, y, columns, rows, ticks, mode;
+    volatile int32_t completed;
+    volatile float estimate;
+    double next;
+    (void)unused;
+
+    for (i = 0; i < 256; ++i) {
+        volatile uint8_t red = rgb_palette[i*3];
+        volatile uint8_t green = rgb_palette[i*3+1];
+        palette[i].channels[0] = red;
+        palette[i].channels[1] = green;
+        palette[i].channels[2] = rgb_palette[i*3+2];
     }
+    binding = calloc(21, 4);
+    count = (uint32_t)g_lisaOwnedAllocationCount;
+    owners = g_lisaOwnedAllocations;
+    owners[count] = (void *)binding;
+    g_lisaOwnedAllocationCount = (int32_t)(count + 1);
+    expanded = binding->expanded_planes;
+
+    /* The private progress estimate spills to binary32 before each growth,
+     * but each conversion uses the corresponding unrounded calculation. */
+    next = (int32_t)((uint32_t)progress_weight * 3u) * s_lisaMipEstimateScale;
+    estimate = (float)next;
+    ticks = (int32_t)(int64_t)next;
+    completed = 0;
+    while (ticks > 0 && completed < 6000) {
+        ++completed;
+        --ticks;
+    }
+    next = estimate * s_lisaMipEstimateGrowth;
+    estimate = (float)next;
+    ticks = (int32_t)(int64_t)next;
+
+    source = *texture_handle;
+    for (i = 0; i < 5; ++i)
+        binding->mip_levels[i] = source;
+    expanded[0] = source;
+
+    limit = (int32_t)((uint32_t)levels - 1);
+    level = 0;
+    if (limit > 0) {
+        bytes = (uint32_t)sheet_height * 256u;
+        rows = sheet_height / tile_height;
+        while (level < limit) {
+            g_lisaMemoryTouchIteration = 1;
+            g_lisaSceneResetState = 1;
+            raw = calloc(bytes + 65535u, 1);
+            count = (uint32_t)g_lisaOwnedAllocationCount;
+            owners = g_lisaOwnedAllocations;
+            g_lisaOwnedAllocationCount = (int32_t)(count + 1);
+            owners[count] = raw;
+
+            plane = (uint8_t *)(((uint32_t)raw + 65535u) & 0xffff0000u);
+            word = (uint32_t)g_lisaMemoryTouchWordCount;
+            g_lisaMemoryTouchWordCount = (int32_t)(word + 2);
+            touch[word] = (uint32_t)plane;
+            touch[word+1] = bytes;
+            if (level < 4)
+                binding->mip_levels[level+1] = plane;
+            while (ticks > 0 && completed < 6000) {
+                ++completed;
+                --ticks;
+            }
+
+            /* A zero tile width faults only if a complete row exists. */
+            if (rows > 0) {
+                columns = 256 / tile_width;
+                for (y = 0; y < rows; ++y) {
+                    offset = (uint32_t)y * (uint32_t)tile_height * 256u;
+                    for (x = 0; x < columns; ++x) {
+                        if (!level)
+                            Lisa_FilterTexture2x2(source+offset, plane+offset,
+                                tile_width, tile_height, 256, palette, option);
+                        else
+                            Lisa_FilterTextureBlock(source+offset, plane+offset,
+                                tile_width, tile_height, 256, palette, option, level);
+                        offset += (uint32_t)tile_width;
+                    }
+                }
+            }
+            next = estimate * s_lisaMipEstimateGrowth;
+            estimate = (float)next;
+            ticks = (int32_t)(int64_t)next;
+            source = plane;
+            ++level;
+        }
+    }
+    for (i = level + 1; i < 5; ++i)
+        binding->mip_levels[i] = source;
+    mode = g_lisaTextureExpansionMode;
+    *texture_handle = (uint8_t *)expanded;
+    if (mode == 0 && levels > 1)
+        Lisa_GenerateTextureSpanTable(binding->mip_levels[0], palette, option,
+                                      sheet_height, expanded);
+    return 0;
 }
 
 /* The visibility matrix still uses a native frame with three binary64 spills. */
@@ -11761,7 +10394,6 @@ extern volatile uint32_t g_lisaMemoryTouchChecksum; /* VA0050DD4C */
 /* The utility entry has the same per-region schedule as the two original
  * inline loops in Lisa_RenderScene. Share the C implementation, not the
  * iteration counter: only the scene entry advances or resets that counter. */
-#include "lisa_utilities.h"
 
 typedef char LisaScenePassLayout[
     (offsetof(LisaCamera, render_pass_options) == 0x38 &&
@@ -17554,74 +16186,39 @@ typedef char LisaPaletteSearchNativeLayout[(sizeof(LisaPaletteSearchFrame)==40 &
     offsetof(LisaPaletteSearchFrame,saved_ebx)==12 &&
     sizeof(((LisaTexturePaletteColor *)0)->channels)==PS_STRIDE) ? 1 : -1];
 
-/* @original Lisa_FindNearestRGB24 (IGN_WIN.EXE @ 0x00448860, original source unknown)
- * Complete eight C forms change the register/frame/read schedule. Preserve the
- * borrowed initial return word, signed wrapped squared distances, early channel
- * rejection and first-index ties. See windows_lisa_utilities.md.
- */
-__declspec(naked)
+/* @original Lisa_FindNearestRGB24 (IGN_WIN.EXE @ 0x00448860)
+ * Reject on each signed partial sum. The initial best index is borrowed
+ * stack history when no candidate improves the original threshold. */
 int32_t Lisa_FindNearestRGB24(const volatile int32_t *color,
     const volatile uint8_t *palette)
 {
-    __asm {
-        sub esp, PS_LOCAL
-        mov dword ptr [esp+PS_MINIMUM-PS_SAVES], PS_INITIAL_DISTANCE
-        mov ecx, [esp+PS_COLOR-PS_SAVES]
-        push ebx
-        mov edx, [esp+PS_PALETTE-PS_SAVES+PS_WORD]
-        push esi
-        push edi
-        xor esi, esi
-        mov eax, [esp+PS_HOME-PS_WORD]
-        push ebp
-        mov [esp+PS_INDEX], esi
-palette_search_entry:
-        mov edi, [ecx]
-        xor ebx, ebx
-        mov bl, [edx+esi]
-        mov ebp, [esp+PS_MINIMUM]
-        sub edi, ebx
-        imul edi, edi
-        cmp edi, ebp
-        jge palette_search_next
-        mov ebp, [ecx+PS_WORD]
-        mov bl, [edx+esi+1]
-        mov dword ptr [esp+PS_HOME], 0
-        mov byte ptr [esp+PS_HOME], bl
-        mov ebx, [esp+PS_HOME]
-        sub ebp, ebx
-        mov ebx, [esp+PS_MINIMUM]
-        imul ebp, ebp
-        add edi, ebp
-        cmp edi, ebx
-        jge palette_search_next
-        mov ebp, [ecx+2*PS_WORD]
-        mov bl, [edx+esi+2]
-        mov dword ptr [esp+PS_HOME], 0
-        mov byte ptr [esp+PS_HOME], bl
-        mov ebx, [esp+PS_HOME]
-        sub ebp, ebx
-        mov ebx, [esp+PS_MINIMUM]
-        imul ebp, ebp
-        add edi, ebp
-        cmp edi, ebx
-        jge palette_search_next
-        mov eax, [esp+PS_INDEX]
-        mov [esp+PS_MINIMUM], edi
-palette_search_next:
-        add esi, PS_STRIDE
-        mov ebx, [esp+PS_INDEX]
-        inc ebx
-        mov [esp+PS_INDEX], ebx
-        cmp ebx, PS_COLORS
-        jl palette_search_entry
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, PS_LOCAL
-        ret
+    struct {
+        volatile int32_t borrowed;
+        volatile int32_t minimum;
+        volatile int32_t index;
+    } work;
+    uint32_t delta, distance;
+    int32_t best;
+
+    work.minimum = PS_INITIAL_DISTANCE;
+    best = work.borrowed;
+    for (work.index = 0; work.index < PS_COLORS; ++work.index, palette += PS_STRIDE) {
+        delta = (uint32_t)color[0] - palette[0];
+        distance = delta * delta;
+        if ((int32_t)distance >= work.minimum)
+            continue;
+        delta = (uint32_t)color[1] - palette[1];
+        distance += delta * delta;
+        if ((int32_t)distance >= work.minimum)
+            continue;
+        delta = (uint32_t)color[2] - palette[2];
+        distance += delta * delta;
+        if ((int32_t)distance < work.minimum) {
+            best = work.index;
+            work.minimum = (int32_t)distance;
+        }
     }
+    return best;
 }
 
 /* @original Lisa_TouchRandomMemory (IGN_WIN.EXE @ 0x00448910, original source unknown)

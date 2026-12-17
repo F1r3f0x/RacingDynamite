@@ -1,0 +1,50 @@
+{
+  "rva": 292288,
+  "symbol": "Lisa_GenerateTextureSpanTable",
+  "owner": "decomp/src/lisa3d.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "texture-expand-v1",
+  "scope": "Four 64-column strips, allocation and touch publication, cache-key clearing, zero-key hit/eviction, edge extension, vertical-first 4x4 quantization and ordered early versus DWORD writes. Native race setup span through the linked mip generator. Change rounding bias 8 to 24.",
+  "assumptions": [
+    "VC4.2 /TC on x86, little-endian cdecl and clear DF. Modeled calloc and free in emulation; resident linked children, locked conversion and real heap in native calls.",
+    "Native trials execute the verified central race texture call span with controlled inputs. Only the call relocation and external save/restore of the caller's EBX are supplied by the fixture."
+  ],
+  "exclusions": [
+    "No complete scene initialization or gameplay claim, arbitrary private frame aliases, concurrent changes, actual out-of-memory conditions in the native process, or unmasked floating-point traps.",
+    "No claim of exhaustive asset inputs, infinite or impractically long loops, or equivalence of incidental scratch registers or private frame offsets outside the tested boundaries."
+  ],
+  "fixtures": {
+    "tests/texture_cube/run_expand.py": "081ef7ba236faa1eaa386baec344c99108c000b0e5f3975186440254d50d7c1b",
+    "tests/texture_cube/run_producer.py": "09ebf87bbb902cd255f87fe715a663df4662cb9bef0ff89d61221c731e0564f9",
+    "tests/texture_cube/producer.py": "5a200ad1ba809ae7b9cb821f8a5d7f23bcc8484b75e2baa06af38fc73e2f009d",
+    "tests/texture_cube/produce.c": "1ac8d03de3ab321cac8014630c958dad2bba19b38312bd831b24164d56856325",
+    "tests/texture_cube/oracle.py": "15c4aef59e5842b26ca7e7c8aede441353e29d661a4577b8d828a098675f1322",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tests/font_scan/contract.py": "cbf095437b152f8ff33f0a735545b43c35afc7266c56aa34692858ef423128f4",
+    "tests/memory_digest.py": "158eca48eb8feaa4dbb1d05f56eccdcce3d25e61347682f4d997a22282f9a2b2",
+    "tools/lisa_command_tables.py": "3a5591a1343d33b6a89f9cf0737dbe38f33d072ad4fae8b08d5824a1b44c36f2",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82",
+    "tools/matching_core.py": "56bd7503aa01043143cef4193d8fdb48a2b4a35598776716fec28171c6c1d42c",
+    "tools/vendor_runtime.py": "746ce6e23d58a049150d14a811f75c2ea5fd51916817ee276c593271e7aca17b",
+    "tools/windows_tracking.py": "9c9c4fcf86246173048f5aab5f50ab1eba1218f6567c207fe91b8a574a701a38",
+    "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
+  },
+  "review": {
+    "commit": "e207c1d70fc0f2622a2d3dcea55ef6d28e7d9102",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/lisa-texture-cube/e207c1d70fc0f2622a2d3dcea55ef6d28e7d9102",
+    "result": "build/texture-expand/6c8fc20305354c0c97c46e438ec0cd89/result.json",
+    "result_sha256": "e063f52d1e4529a7ad009976d3dd265066a5e561268e4ec751ec9caa4183d28e",
+    "owner_sha256": "85f7f02009081cba1580a19d45531e835953859132359e16018e15569cf1b1ad",
+    "link_report_sha256": "d4512d950815cdd1475c95b66bd74e2f0b2bdc4524f7d6d4248effb8f3638032",
+    "cases_sha256": "b7beedd4f0ae35e2d58e12058cb3eeb680ea6bba6b71b854dbfbf461037866f8",
+    "cases": 39,
+    "mutation_detections": 21,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 181
+    }
+  }
+}

@@ -1,5 +1,8 @@
 # LISA RGB64 cache initializer schedule
 
+For the current qualification see [the C filter and palette reviews](../ports/lisa-texture-cube.md).
+The earlier machine-code comparisons below are historical.
+
 Existing LISA owner,RVA48620,complete567-byte original extent. Target SHA256
 7665e4e736bfd6c90790cedbb27e2de7e98a167374eb77933533c54ef0dc8782.
 Identity-first discard-only local Ghidra inspection authenticates the complete

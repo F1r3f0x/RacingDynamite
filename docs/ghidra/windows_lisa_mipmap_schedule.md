@@ -1,5 +1,8 @@
 # LISA mipmap schedule
 
+For the current qualification see [the C binding and expansion review](windows_lisa_texture_producer.md).
+The earlier machine-code comparisons below are historical.
+
 Existing LISA owner, RVA47280, complete830-byte original region. Identity-first
 Ghidra inspection authenticates the complete body, its five real callees and
 four inventoried direct callers against original SHA256

@@ -63,7 +63,46 @@ _RACE_PACKETS_FIXTURES = (
 )
 
 
+_TEXTURE_CUBE_FIXTURES = (
+    'tests/texture_cube/run_common.py', 'tests/texture_cube/oracle.py',
+    'tests/texture_cube/filters.c', 'tests/texture_cube/shading.c',
+    'tests/table_init/contract.py', 'tests/memory_digest.py',
+    'tools/lisa_command_tables.py', 'tools/port_leaf_contract.py',
+    'tools/lisa_port_contract.py', 'tools/matching_core.py',
+    'tools/vendor_runtime.py', 'tools/windows_tracking.py',
+)
+
+
+_TEXTURE_PRODUCER_FIXTURES = (
+    'tests/texture_cube/run_producer.py', 'tests/texture_cube/producer.py',
+    'tests/texture_cube/produce.c', 'tests/texture_cube/oracle.py',
+    'tests/table_init/contract.py', 'tests/font_scan/contract.py',
+    'tests/memory_digest.py', 'tools/lisa_command_tables.py',
+    'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py',
+    'tools/matching_core.py', 'tools/vendor_runtime.py',
+    'tools/windows_tracking.py', 'tools/build_directplay_imports.py',
+)
+
+
 CONTRACTS = {
+    'texture-box-v1': Contract(
+        0x47fb0, '_Lisa_FilterTexture2x2', 'tests/texture_cube/run_box.py',
+        _TEXTURE_CUBE_FIXTURES, Path('build/texture-box'), 181),
+    'texture-block-v1': Contract(
+        0x481f0, '_Lisa_FilterTextureBlock', 'tests/texture_cube/run_block.py',
+        _TEXTURE_CUBE_FIXTURES, Path('build/texture-block'), 181),
+    'texture-cache-v1': Contract(
+        0x48620, '_Lisa_LoadOrCreateShadingTable', 'tests/texture_cube/run_cache.py',
+        _TEXTURE_CUBE_FIXTURES, Path('build/texture-cache'), 181),
+    'palette-nearest-v1': Contract(
+        0x48860, '_Lisa_FindNearestRGB24', 'tests/texture_cube/run_nearest.py',
+        _TEXTURE_CUBE_FIXTURES, Path('build/palette-nearest'), 181),
+    'texture-expand-v1': Contract(
+        0x475c0, '_Lisa_GenerateTextureSpanTable', 'tests/texture_cube/run_expand.py',
+        _TEXTURE_PRODUCER_FIXTURES, Path('build/texture-expand'), 181),
+    'texture-mip-v1': Contract(
+        0x47280, '_Lisa_GenerateMipmaps', 'tests/texture_cube/run_mip.py',
+        _TEXTURE_PRODUCER_FIXTURES, Path('build/texture-mip'), 181),
     'race-packet-send-v1': Contract(
         0xe0a0, '_Menu_SendRaceState', 'tests/race_packets/run_send.py',
         _RACE_PACKETS_FIXTURES, Path('build/race-packet-send'), 181),

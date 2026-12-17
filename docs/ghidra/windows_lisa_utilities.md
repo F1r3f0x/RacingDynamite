@@ -1,5 +1,8 @@
 # LISA palette search and random memory touch
 
+For the current qualification see [the C filter and palette reviews](../ports/lisa-texture-cube.md).
+The earlier machine-code comparisons below are historical.
+
 Existing complete owner: decomp/src/lisa3d.c, module lisa. Original filenames
 and translation-unit boundaries remain unknown. Affected original RVAs48860/165
 and48910/121 retain their complete authenticated FPO ranges and fingerprints.

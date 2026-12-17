@@ -1,0 +1,47 @@
+{
+  "rva": 294832,
+  "symbol": "Lisa_FilterTexture2x2",
+  "owner": "decomp/src/lisa3d.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "texture-box-v1",
+  "scope": "Seven-word cdecl 2x2 filter: complete source and destination cursor writes, palette and table aliasing, error feedback, edge repeats, signed pitch and fault prefixes. Real selector with independent coordinate model. Bias mutation 8 to 24.",
+  "assumptions": [
+    "VC4.2 /TC x86, cdecl, clear DF and selected masked x87 controls. Volatile pointer arguments keep the observed incoming slots on this compiler.",
+    "Tested aliases are synchronous. Native trials call the complete linked game selector and compare an independent coordinate model."
+  ],
+  "exclusions": [
+    "No private stack aliases, concurrent changes, unbounded dimensions, complete mipmap caller, live gameplay, or visual equivalence claim."
+  ],
+  "fixtures": {
+    "tests/texture_cube/run_box.py": "a917fe1ae5a79e93aa40edddffe4a2c4e3d47709cfbfa3cd6dbf5df18e9902a6",
+    "tests/texture_cube/run_common.py": "ab6e65ea19a692e1db568aa429608721262b1bb40bfa2e3366ff8455cbc95849",
+    "tests/texture_cube/oracle.py": "15c4aef59e5842b26ca7e7c8aede441353e29d661a4577b8d828a098675f1322",
+    "tests/texture_cube/filters.c": "82bbe13e77cadc180ca67ddc9481cdde6c08a867f9fad14bfbac8321b6fd6448",
+    "tests/texture_cube/shading.c": "b7dd3709a641f5073dd51a02ae5b2a997cdd6f2048109676e2cb8ce5b8444d39",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tests/memory_digest.py": "158eca48eb8feaa4dbb1d05f56eccdcce3d25e61347682f4d997a22282f9a2b2",
+    "tools/lisa_command_tables.py": "3a5591a1343d33b6a89f9cf0737dbe38f33d072ad4fae8b08d5824a1b44c36f2",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82",
+    "tools/matching_core.py": "56bd7503aa01043143cef4193d8fdb48a2b4a35598776716fec28171c6c1d42c",
+    "tools/vendor_runtime.py": "746ce6e23d58a049150d14a811f75c2ea5fd51916817ee276c593271e7aca17b",
+    "tools/windows_tracking.py": "9c9c4fcf86246173048f5aab5f50ab1eba1218f6567c207fe91b8a574a701a38"
+  },
+  "review": {
+    "commit": "e207c1d70fc0f2622a2d3dcea55ef6d28e7d9102",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/lisa-texture-cube/e207c1d70fc0f2622a2d3dcea55ef6d28e7d9102",
+    "result": "build/texture-box/0be99179179f46c5a300071c6a13f239/result.json",
+    "result_sha256": "f74e6c45732c2301c66c3604f7b3da2f66b3266138aab2429453fbb9ee0b9c4a",
+    "owner_sha256": "85f7f02009081cba1580a19d45531e835953859132359e16018e15569cf1b1ad",
+    "link_report_sha256": "d4512d950815cdd1475c95b66bd74e2f0b2bdc4524f7d6d4248effb8f3638032",
+    "cases_sha256": "02191d2be96a2759fd1c0802099a7cf934f669bea3f458bc4964b25e693a89e1",
+    "cases": 106,
+    "mutation_detections": 66,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 181
+    }
+  }
+}

@@ -1,5 +1,8 @@
 # Windows texture filters
 
+For the current qualification see [the C filter and palette reviews](../ports/lisa-texture-cube.md).
+The earlier machine-code comparisons below are historical.
+
 ## Target, boundaries and placement
 
 The primary `IGN_WIN.EXE` SHA256 is
