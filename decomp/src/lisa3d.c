@@ -13761,584 +13761,338 @@ extern volatile int32_t g_lisaAdaptivePerspectiveThirdDepth; /* VA004CDC90 */
 extern volatile int32_t g_lisaAdaptivePerspectiveQuantizedU; /* VA0050DD38 */
 extern volatile int32_t g_lisaAdaptivePerspectiveQuantizedV; /* VA0050DDEC */
 
-/* Offsets after EBX, ESI, EDI and EBP have been saved. Scratch words are
- * reused across area, mip selection and packet emission. */
-enum {
-    AP_LOCAL = 0x34,
-    AP_SCRATCH_0 = 0x10,
-    AP_SCRATCH_1 = 0x14,
-    AP_SCRATCH_2 = 0x18,
-    AP_SCRATCH_3 = 0x1c,
-    AP_SCRATCH_4 = 0x20,
-    AP_SCRATCH_5 = 0x24,
-    AP_X1 = 0x28,
-    AP_X2 = 0x2c,
-    AP_Y0_SHIFTED = 0x30,
-    AP_X0 = 0x34,
-    AP_DEPTH_SUM = 0x38,
-    AP_Z1 = 0x3c,
-    AP_Z2 = 0x40,
-};
-
 /* @original Lisa_EmitPolygon4E1B0 (IGN_WIN.EXE @ 0x0044E1B0, original source unknown)
- * @fidelity EXACT
- * Complete adaptive opcode17 batch, including quantized perspective UVs.
- * Native register and x87 schedule. See windows_lisa_adaptive_perspective_emitter.md.
+ * @fidelity ADAPTED
+ * Adaptive slot 17. See docs/ports/lisa-adaptive-perspective.md.
  */
-#pragma optimize("s", on)
-__declspec(naked)
+#pragma optimize("g", off)
 void Lisa_EmitPolygon4E1B0(void)
 {
-    __asm {
-        sub esp, AP_LOCAL
-        push ebx
-        push esi
-        push edi
-        mov ebx, dword ptr [g_lisaSceneVertices]
-        push ebp
-        mov edi, dword ptr [g_lisaScenePolygon]
-        mov dword ptr [g_lisaAdaptivePerspectiveCachedVertices], ebx
-adaptive17_polygon:
-        mov eax, dword ptr [edi + 4]
-        mov ecx, dword ptr [edi + 8]
-        mov esi, dword ptr [edi + 0xc]
-        nop
-        lea ebp, [eax + eax*2]
-        lea eax, [ecx + ecx*2]
-        lea edx, [esi + esi*2]
-        mov dword ptr [g_lisaAdaptivePerspectiveSecondVertexWord], eax
-        mov ecx, dword ptr [ebx + ebp*4 + 4]
-        mov eax, dword ptr [ebx + ebp*4]
-        mov esi, dword ptr [g_lisaRasterClipRightBound]
-        mov dword ptr [g_lisaAdaptivePerspectiveThirdVertexWord], edx
-        mov edx, dword ptr [g_lisaRasterClipBottomBound]
-        sub esi, eax
-        sub edx, ecx
-        or edx, esi
-        sub ecx, dword ptr [g_lisaRasterClipTopBound]
-        or edx, ecx
-        sub eax, dword ptr [g_lisaRasterClipLeftFixed]
-        or edx, eax
-        jge adaptive17_area_and_depth
-adaptive17_clip_bounds:
-        mov eax, dword ptr [g_lisaAdaptivePerspectiveSecondVertexWord]
-        mov ecx, dword ptr [ebx + ebp*4]
-        mov eax, dword ptr [ebx + eax*4]
-        cmp eax, ecx
-        mov esi, eax
-        jg short adaptive17_max_x_third
-        mov esi, ecx
-adaptive17_max_x_third:
-        mov edx, dword ptr [g_lisaAdaptivePerspectiveThirdVertexWord]
-        mov dword ptr [g_lisaAdaptivePerspectiveBoundScratch], esi
-        mov edx, dword ptr [ebx + edx*4]
-        cmp esi, edx
-        jg short adaptive17_test_left
-        mov esi, edx
-adaptive17_test_left:
-        mov dword ptr [g_lisaAdaptivePerspectiveFirstVertexWord], ebp
-        cmp esi, dword ptr [g_lisaRasterClipLeftFixed]
-        jl adaptive17_skip_polygon
-        cmp eax, ecx
-        jl short adaptive17_min_x_third
-        mov eax, ecx
-adaptive17_min_x_third:
-        mov dword ptr [g_lisaAdaptivePerspectiveBoundScratch], eax
-        cmp eax, edx
-        jl short adaptive17_publish_min_x
-        mov eax, edx
-        jmp short adaptive17_test_right
-adaptive17_publish_min_x:
-        mov dword ptr [g_lisaAdaptivePerspectiveBoundScratch], eax
-adaptive17_test_right:
-        mov ecx, dword ptr [g_lisaRasterClipRightBound]
-        mov dword ptr [g_lisaAdaptivePerspectiveFirstVertexWord], ebp
-        cmp ecx, eax
-        jl short adaptive17_skip_polygon
-        mov eax, dword ptr [g_lisaAdaptivePerspectiveSecondVertexWord]
-        mov esi, dword ptr [ebx + eax*4 + 4]
-        mov eax, dword ptr [ebx + ebp*4 + 4]
-        cmp esi, eax
-        mov ecx, esi
-        jg short adaptive17_min_y_third
-        mov ecx, eax
-adaptive17_min_y_third:
-        mov edx, dword ptr [g_lisaAdaptivePerspectiveThirdVertexWord]
-        mov dword ptr [g_lisaAdaptivePerspectiveBoundScratch], ecx
-        mov edx, dword ptr [ebx + edx*4 + 4]
-        cmp ecx, edx
-        jg short adaptive17_test_top
-        mov ecx, edx
-adaptive17_test_top:
-        mov dword ptr [g_lisaAdaptivePerspectiveFirstVertexWord], ebp
-        cmp ecx, dword ptr [g_lisaRasterClipTopBound]
-        jl short adaptive17_skip_polygon
-        cmp esi, eax
-        jl short adaptive17_max_y_third
-        mov esi, eax
-adaptive17_max_y_third:
-        mov dword ptr [g_lisaAdaptivePerspectiveBoundScratch], esi
-        cmp esi, edx
-        jl short adaptive17_publish_max_y
-        mov esi, edx
-        jmp short adaptive17_test_bottom
-adaptive17_publish_max_y:
-        mov dword ptr [g_lisaAdaptivePerspectiveBoundScratch], esi
-adaptive17_test_bottom:
-        mov eax, dword ptr [g_lisaRasterClipBottomBound]
-        mov dword ptr [g_lisaAdaptivePerspectiveFirstVertexWord], ebp
-        cmp eax, esi
-        jge short adaptive17_area_and_depth
-adaptive17_skip_polygon:
-        mov cl, byte ptr [edi + 0x2c]
-        add edi, 0x2c
-        mov eax, dword ptr [g_lisaScenePolygonsRemaining]
-        mov dword ptr [g_lisaScenePolygon], edi
-        dec eax
-        cmp cl, 0x11
-        mov dword ptr [g_lisaScenePolygonsRemaining], eax
-        jne adaptive17_finish_skipped_batch
-        test eax, eax
-        jle adaptive17_finish_skipped_batch
-        mov eax, dword ptr [edi + 4]
-        mov ecx, dword ptr [edi + 8]
-        mov esi, dword ptr [edi + 0xc]
-        nop
-        lea ebp, [eax + eax*2]
-        lea eax, [ecx + ecx*2]
-        lea edx, [esi + esi*2]
-        mov dword ptr [g_lisaAdaptivePerspectiveSecondVertexWord], eax
-        mov dword ptr [g_lisaAdaptivePerspectiveThirdVertexWord], edx
-        jmp adaptive17_clip_bounds
-adaptive17_area_and_depth:
-        mov edx, dword ptr [g_lisaAdaptivePerspectiveThirdVertexWord]
-        mov ecx, dword ptr [g_lisaAdaptivePerspectiveSecondVertexWord]
-        mov dword ptr [g_lisaAdaptivePerspectiveFirstVertexWord], ebp
-        nop
-        mov eax, dword ptr [ebx + edx*4 + 4]
-        mov edx, dword ptr [ebx + ecx*4 + 4]
-        mov esi, edx
-        mov dword ptr [esp+AP_X0], eax
-        sar esi, 4
-        mov eax, dword ptr [ebx + ecx*4]
-        mov dword ptr [esp+AP_X2], edx
-        mov dword ptr [esp+AP_X1], eax
-        sar eax, 4
-        mov edx, dword ptr [g_lisaAdaptivePerspectiveThirdVertexWord]
-        mov ecx, dword ptr [ebx + edx*4]
-        mov edx, dword ptr [ebx + ebp*4]
-        sar edx, 4
-        mov dword ptr [esp+AP_Y0_SHIFTED], ecx
-        mov ecx, dword ptr [esp+AP_X0]
-        sub edx, eax
-        sar ecx, 4
-        sub ecx, esi
-        imul ecx, edx
-        mov edx, dword ptr [ebx + ebp*4 + 4]
-        sar edx, 4
-        sub esi, edx
-        mov edx, dword ptr [esp+AP_Y0_SHIFTED]
-        sar edx, 4
-        sub edx, eax
-        mov eax, dword ptr [g_lisaSceneOrientationMask]
-        imul esi, edx
-        add ecx, esi
-        mov edx, dword ptr [g_lisaAdaptivePerspectiveSecondVertexWord]
-        xor ecx, eax
-        mov esi, dword ptr [g_lisaAdaptivePerspectiveThirdVertexWord]
-        mov eax, dword ptr [ebx + edx*4 + 8]
-        mov dword ptr [g_lisaAdaptivePerspectiveBoundOrArea], ecx
-        mov edx, dword ptr [ebx + esi*4 + 8]
-        mov dword ptr [esp+AP_Z1], eax
-        mov dword ptr [esp+AP_Z2], edx
-        add eax, dword ptr [ebx + ebp*4 + 8]
-        add eax, dword ptr [esp+AP_Z2]
-        mov dword ptr [esp+AP_DEPTH_SUM], eax
-        cmp eax, 0x258
-        jle adaptive17_next_polygon
-        test ecx, ecx
-        jle adaptive17_next_polygon
-        sar eax, 4
-        mov ecx, dword ptr [g_lisaSceneCommandCursor]
-        mov edx, dword ptr [g_lisaSceneResetState]
-        mov dword ptr [g_lisaAdaptivePerspectiveDepth], eax
-        mov esi, dword ptr [ecx]
-        cmp edx, 1
-        jne adaptive17_use_base_mip
-        mov eax, dword ptr [esp+AP_X2]
-        sar eax, 8
-        mov dword ptr [esp+AP_SCRATCH_3], eax
-        mov eax, dword ptr [ebx + ebp*4 + 4]
-        sar eax, 8
-        mov dword ptr [esp+AP_SCRATCH_0], eax
-        mov eax, dword ptr [esp+AP_X1]
-        sar eax, 8
-        mov dword ptr [esp+AP_SCRATCH_5], eax
-        mov eax, dword ptr [ebx + ebp*4]
-        sar eax, 8
-        mov ecx, dword ptr [esp+AP_Y0_SHIFTED]
-        sar ecx, 8
-        mov dword ptr [esp+AP_SCRATCH_2], eax
-        mov eax, dword ptr [esp+AP_X0]
-        sar eax, 8
-        mov dword ptr [esp+AP_SCRATCH_4], eax
-        mov eax, dword ptr [esp+AP_SCRATCH_0]
-        add eax, dword ptr [esp+AP_SCRATCH_4]
-        mov edx, dword ptr [esp+AP_SCRATCH_2]
-        sub edx, ecx
-        imul eax, edx
-        mov edx, dword ptr [esp+AP_SCRATCH_0]
-        add edx, dword ptr [esp+AP_SCRATCH_3]
-        mov dword ptr [esp+AP_SCRATCH_1], edx
-        mov edx, dword ptr [esp+AP_SCRATCH_5]
-        mov dword ptr [esp+AP_SCRATCH_0], edx
-        mov edx, dword ptr [esp+AP_SCRATCH_2]
-        sub dword ptr [esp+AP_SCRATCH_0], edx
-        mov edx, dword ptr [esp+AP_SCRATCH_1]
-        imul edx, dword ptr [esp+AP_SCRATCH_0]
-        add eax, edx
-        sub ecx, dword ptr [esp+AP_SCRATCH_5]
-        mov dword ptr [esp+AP_SCRATCH_1], edx
-        mov edx, dword ptr [esp+AP_SCRATCH_3]
-        add edx, dword ptr [esp+AP_SCRATCH_4]
-        imul edx, ecx
-        add eax, edx
-        lea eax, [eax + eax*2]
-        sar eax, 1
-        cdq
-        xor eax, edx
-        sub eax, edx
-        mov dword ptr [g_lisaAdaptivePerspectiveScreenArea], eax
-        mov eax, dword ptr [edi + 0x24]
-        sar eax, 8
-        mov dword ptr [esp+AP_SCRATCH_0], eax
-        mov eax, dword ptr [edi + 0x14]
-        sar eax, 8
-        mov ecx, dword ptr [edi + 0x20]
-        sar ecx, 8
-        mov dword ptr [esp+AP_SCRATCH_3], eax
-        mov eax, dword ptr [edi + 0x10]
-        sar eax, 8
-        mov dword ptr [esp+AP_SCRATCH_5], eax
-        mov eax, dword ptr [edi + 0x1c]
-        sar eax, 8
-        mov dword ptr [esp+AP_SCRATCH_2], eax
-        mov eax, dword ptr [edi + 0x18]
-        sar eax, 8
-        mov edx, dword ptr [esp+AP_SCRATCH_0]
-        mov dword ptr [esp+AP_SCRATCH_4], eax
-        add edx, dword ptr [esp+AP_SCRATCH_3]
-        mov eax, dword ptr [esp+AP_SCRATCH_5]
-        sub eax, ecx
-        sub ecx, dword ptr [esp+AP_SCRATCH_4]
-        imul edx, eax
-        mov eax, dword ptr [esp+AP_SCRATCH_0]
-        add eax, dword ptr [esp+AP_SCRATCH_2]
-        imul eax, ecx
-        add edx, eax
-        mov ecx, dword ptr [esp+AP_SCRATCH_3]
-        mov eax, dword ptr [esp+AP_SCRATCH_2]
-        add eax, ecx
-        mov ecx, dword ptr [esp+AP_SCRATCH_4]
-        sub ecx, dword ptr [esp+AP_SCRATCH_5]
-        imul eax, ecx
-        add eax, edx
-        mov ecx, dword ptr [g_lisaAdaptivePerspectiveScreenArea]
-        cdq
-        xor eax, edx
-        sub eax, edx
-        mov dword ptr [g_lisaAdaptivePerspectiveUvOrSelectedMip], eax
-        cmp ecx, eax
-        jle short adaptive17_choose_mip
-        mov dword ptr [g_lisaAdaptivePerspectiveUvOrSelectedMip], 0xfffffffb
-        jmp short adaptive17_check_material
-adaptive17_choose_mip:
-        mov ecx, dword ptr [g_lisaAdaptivePerspectiveScreenArea]
-        mov dword ptr [g_lisaAdaptivePerspectiveUvOrSelectedMip], eax
-        shl ecx, 2
-        cmp ecx, eax
-        jg short adaptive17_use_base_mip
-        mov edx, dword ptr [g_lisaAdaptivePerspectiveScreenArea]
-        xor ecx, ecx
-        shl edx, 4
-        mov dword ptr [g_lisaAdaptivePerspectiveUvOrSelectedMip], eax
-        cmp edx, eax
-        setle cl
-        sub ecx, 3
-        mov dword ptr [g_lisaAdaptivePerspectiveUvOrSelectedMip], ecx
-        jmp short adaptive17_check_material
-adaptive17_use_base_mip:
-        mov dword ptr [g_lisaAdaptivePerspectiveUvOrSelectedMip], 0xfffffffc
-adaptive17_check_material:
-        mov eax, dword ptr [g_lisaSceneActiveObject]
-        mov ecx, dword ptr [g_lisaAdaptivePerspectiveDepth]
-        mov ax, word ptr [eax + 0x1e]
-        cmp ecx, 0x2d0
-        mov word ptr [esp+AP_SCRATCH_2], ax
-        movsx eax, ax
-        mov dword ptr [g_lisaAdaptivePerspectiveMaterial], eax
-        jg adaptive17_write_affine_packet
-        cmp eax, 0x64
-        jl short adaptive17_test_perspective_range
-        cmp eax, 0xc8
-        je short adaptive17_test_perspective_range
-        cmp eax, 0x12c
-        jl adaptive17_write_affine_packet
-        cmp eax, 0x12e
-        jg adaptive17_write_affine_packet
-adaptive17_test_perspective_range:
-        mov eax, dword ptr [g_lisaAdaptivePerspectiveDepth]
-        cmp eax, 0x1e0
-        jg short adaptive17_blend_depth
-        mov eax, dword ptr [ebx + ebp*4 + 8]
-        mov ecx, dword ptr [esp+AP_Z1]
-        mov edx, dword ptr [esp+AP_Z2]
-        mov dword ptr [esi + 0x10], eax
-        mov dword ptr [esi + 0x1c], ecx
-        mov dword ptr [esi + 0x28], edx
-        jmp adaptive17_write_perspective_packet
-adaptive17_blend_depth:
-        mov ecx, 3
-        mov eax, dword ptr [esp+AP_DEPTH_SUM]
-        cdq
-        idiv ecx
-        mov ecx, dword ptr [g_lisaAdaptivePerspectiveDepth]
-        mov dword ptr [g_lisaAdaptivePerspectiveMeanDepth], eax
-        mov eax, 0x2d0
-        mov edx, dword ptr [g_lisaAdaptivePerspectiveMeanDepth]
-        sub eax, ecx
-        mov dword ptr [esp+AP_SCRATCH_0], eax
-        mov eax, dword ptr [ebx + ebp*4 + 8]
-        fild dword ptr [esp+AP_SCRATCH_0]
-        sub eax, edx
-        mov dword ptr [esp+AP_SCRATCH_0], eax
-        fmul dword ptr [g_lisaSceneDepthBlendStep]
-        fild dword ptr [esp+AP_SCRATCH_0]
-        fxch st(1)
-        fstp dword ptr [g_lisaAdaptivePerspectiveDepthBlend]
-        fmul dword ptr [g_lisaAdaptivePerspectiveDepthBlend]
-        call _ftol
-        mov ecx, dword ptr [g_lisaAdaptivePerspectiveMeanDepth]
-        add eax, ecx
-        mov dword ptr [esi + 0x10], eax
-        mov eax, dword ptr [esp+AP_Z1]
-        sub eax, ecx
-        mov dword ptr [esp+AP_SCRATCH_0], eax
-        fild dword ptr [esp+AP_SCRATCH_0]
-        fmul dword ptr [g_lisaAdaptivePerspectiveDepthBlend]
-        call _ftol
-        mov ecx, dword ptr [g_lisaAdaptivePerspectiveMeanDepth]
-        add eax, ecx
-        mov dword ptr [esi + 0x1c], eax
-        mov eax, dword ptr [esp+AP_Z2]
-        mov dword ptr [g_lisaAdaptivePerspectiveThirdDepth], eax
-        sub eax, ecx
-        mov dword ptr [esp+AP_SCRATCH_0], eax
-        fild dword ptr [esp+AP_SCRATCH_0]
-        fmul dword ptr [g_lisaAdaptivePerspectiveDepthBlend]
-        call _ftol
-        add eax, dword ptr [g_lisaAdaptivePerspectiveMeanDepth]
-        mov dword ptr [esi + 0x28], eax
-adaptive17_write_perspective_packet:
-        mov eax, dword ptr [ebx + ebp*4]
-        mov ecx, dword ptr [ebx + ebp*4 + 4]
-        mov edx, dword ptr [esp+AP_X1]
-        mov dword ptr [esi], 0x14
-        mov dword ptr [esi + 8], eax
-        mov dword ptr [esi + 0xc], ecx
-        mov eax, dword ptr [esp+AP_X2]
-        mov ecx, dword ptr [esp+AP_Y0_SHIFTED]
-        mov ebp, dword ptr [g_lisaAdaptivePerspectiveUvOrSelectedMip]
-        mov dword ptr [esi + 0x14], edx
-        mov edx, dword ptr [esp+AP_X0]
-        mov dword ptr [esi + 0x18], eax
-        mov dword ptr [esi + 0x20], ecx
-        mov dword ptr [esi + 0x24], edx
-        cmp ebp, -5
-        jne adaptive17_write_unshifted_uv
-        mov edx, dword ptr [g_lisaSceneMipBinding]
-        mov eax, dword ptr [edx]
-        mov ecx, dword ptr [edx - 0x14]
-        cmp ecx, eax
-        je adaptive17_write_unshifted_uv
-        mov ecx, dword ptr [edi + 0x10]
-        mov edx, dword ptr [edi + 0x14]
-        mov eax, ecx
-        and eax, 0x3fff
-        shl eax, 2
-        mov dword ptr [esi + 0x2c], eax
-        mov eax, edx
-        and eax, 0x3fff
-        shl eax, 2
-        mov dword ptr [esi + 0x30], eax
-        mov eax, dword ptr [edi + 0x18]
-        and eax, 0x3fff
-        shl eax, 2
-        mov dword ptr [esi + 0x34], eax
-        mov eax, dword ptr [edi + 0x1c]
-        and eax, 0x3fff
-        shl eax, 2
-        mov dword ptr [esi + 0x38], eax
-        mov eax, dword ptr [edi + 0x20]
-        and eax, 0x3fff
-        shl eax, 2
-        sar ecx, 0xe
-        mov dword ptr [esi + 0x3c], eax
-        sar edx, 0xe
-        mov eax, dword ptr [edi + 0x24]
-        and eax, 0x3fff
-        mov dword ptr [g_lisaAdaptivePerspectiveQuantizedU], ecx
-        shl eax, 2
-        mov dword ptr [g_lisaAdaptivePerspectiveQuantizedV], edx
-        shl edx, 0xe
-        mov dword ptr [esi + 0x40], eax
-        shl ecx, 4
-        mov eax, dword ptr [edi + 0x28]
-        add eax, edx
-        mov edx, dword ptr [g_lisaSceneMipBinding]
-        mov ebp, dword ptr [ecx + edx]
-        lea eax, [ebp + eax*4]
-        jmp short adaptive17_publish_perspective_packet
-adaptive17_write_unshifted_uv:
-        mov eax, dword ptr [edi + 0x10]
-        mov ecx, dword ptr [edi + 0x14]
-        mov edx, dword ptr [edi + 0x18]
-        mov dword ptr [esi + 0x2c], eax
-        mov eax, dword ptr [edi + 0x1c]
-        mov dword ptr [esi + 0x30], ecx
-        mov ecx, dword ptr [edi + 0x20]
-        mov ebp, dword ptr [g_lisaSceneMipBinding]
-        mov dword ptr [esi + 0x34], edx
-        mov dword ptr [esi + 0x38], eax
-        mov edx, dword ptr [edi + 0x24]
-        mov eax, dword ptr [g_lisaAdaptivePerspectiveUvOrSelectedMip]
-        mov dword ptr [esi + 0x3c], ecx
-        mov dword ptr [esi + 0x40], edx
-        mov eax, dword ptr [ebp + eax*4]
-        mov ecx, dword ptr [edi + 0x28]
-        add eax, ecx
-adaptive17_publish_perspective_packet:
-        mov edx, dword ptr [g_lisaSceneCommandCursor]
-        mov dword ptr [esi + 4], eax
-        add edx, 8
-        mov dword ptr [g_lisaAdaptivePerspectiveActivePacket], esi
-        add esi, 0x44
-        jmp adaptive17_publish_depth_bucket
-adaptive17_write_affine_packet:
-        mov eax, dword ptr [ebx + ebp*4]
-        mov ecx, dword ptr [ebx + ebp*4 + 4]
-        mov edx, dword ptr [esp+AP_X1]
-        mov dword ptr [esi + 4], eax
-        mov eax, dword ptr [esp+AP_X2]
-        mov dword ptr [esi + 8], ecx
-        mov ecx, dword ptr [esp+AP_Y0_SHIFTED]
-        mov dword ptr [esi + 0xc], edx
-        mov edx, dword ptr [esp+AP_X0]
-        mov ebp, dword ptr [g_lisaAdaptivePerspectiveUvOrSelectedMip]
-        mov dword ptr [esi + 0x10], eax
-        mov dword ptr [esi + 0x14], ecx
-        lea eax, [edi + 0x10]
-        mov dword ptr [esi + 0x18], edx
-        mov dword ptr [esi + 0x1c], eax
-        cmp ebp, -5
-        jne short adaptive17_use_affine_mip
-        mov edx, dword ptr [g_lisaSceneMipBinding]
-        mov ecx, dword ptr [edx]
-        mov ebp, dword ptr [edx - 0x14]
-        cmp ebp, ecx
-        je short adaptive17_use_affine_mip
-        mov ecx, dword ptr [eax]
-        mov dword ptr [esi], 0x16
-        sar ecx, 0xe
-        mov eax, dword ptr [edi + 0x14]
-        sar eax, 0xe
-        mov ebp, dword ptr [edi + 0x28]
-        mov dword ptr [g_lisaAdaptivePerspectiveQuantizedU], ecx
-        mov dword ptr [g_lisaAdaptivePerspectiveQuantizedV], eax
-        shl eax, 0xe
-        shl ecx, 4
-        add ebp, eax
-        mov eax, dword ptr [ecx + edx]
-        lea ebp, [eax + ebp*4]
-        mov dword ptr [esi + 0x20], ebp
-        jmp short adaptive17_publish_affine_packet
-adaptive17_use_affine_mip:
-        mov edx, dword ptr [g_lisaSceneMipBinding]
-        mov eax, dword ptr [g_lisaAdaptivePerspectiveUvOrSelectedMip]
-        mov ecx, dword ptr [edi + 0x28]
-        mov dword ptr [esi], 0x11
-        mov eax, dword ptr [edx + eax*4]
-        add eax, ecx
-        mov dword ptr [esi + 0x20], eax
-adaptive17_publish_affine_packet:
-        mov edx, dword ptr [g_lisaSceneCommandCursor]
-        mov dword ptr [g_lisaAdaptivePerspectiveActivePacket], esi
-        add edx, 8
-        add esi, 0x24
-adaptive17_publish_depth_bucket:
-        cmp word ptr [esp+AP_SCRATCH_2], 0x64
-        mov dword ptr [edx], esi
-        jl short adaptive17_limit_depth
-        cmp word ptr [esp+AP_SCRATCH_2], 0xd2
-        mov eax, dword ptr [g_lisaAdaptivePerspectiveDepth]
-        jne short adaptive17_subtract_depth_bias
-        sub eax, 0x54
-        jmp short adaptive17_save_biased_depth
-adaptive17_subtract_depth_bias:
-        sub eax, 0x5c
-adaptive17_save_biased_depth:
-        mov dword ptr [g_lisaAdaptivePerspectiveDepth], eax
-        mov eax, dword ptr [g_lisaAdaptivePerspectiveDepth]
-        test eax, eax
-        jge short adaptive17_limit_depth
-        mov dword ptr [g_lisaAdaptivePerspectiveDepth], 0
-adaptive17_limit_depth:
-        mov eax, dword ptr [g_lisaAdaptivePerspectiveDepth]
-        cmp eax, 0x1770
-        jl short adaptive17_link_depth_bucket
-        mov dword ptr [g_lisaAdaptivePerspectiveDepth], 0x176f
-adaptive17_link_depth_bucket:
-        mov esi, dword ptr [g_lisaDepthBuckets]
-        mov eax, dword ptr [g_lisaAdaptivePerspectiveDepth]
-        mov ecx, dword ptr [g_lisaSceneCommandCursor]
-        mov dword ptr [g_lisaSceneCommandCursor], edx
-        mov ebp, dword ptr [esi + eax*4]
-        mov dword ptr [ecx + 4], ebp
-        mov dword ptr [esi + eax*4], ecx
-adaptive17_next_polygon:
-        mov cl, byte ptr [edi + 0x2c]
-        add edi, 0x2c
-        mov eax, dword ptr [g_lisaScenePolygonsRemaining]
-        mov dword ptr [g_lisaScenePolygon], edi
-        dec eax
-        cmp cl, 0x11
-        mov dword ptr [g_lisaScenePolygonsRemaining], eax
-        jne short adaptive17_finish_batch
-        test eax, eax
-        jg adaptive17_polygon
-adaptive17_finish_batch:
-        mov eax, dword ptr [g_lisaScenePolygonsRemaining]
-        pop ebp
-        inc eax
-        pop edi
-        pop esi
-        mov dword ptr [g_lisaScenePolygonsRemaining], eax
-        pop ebx
-        add esp, AP_LOCAL
-        ret
-adaptive17_finish_skipped_batch:
-        mov eax, dword ptr [g_lisaScenePolygonsRemaining]
-        pop ebp
-        inc eax
-        pop edi
-        pop esi
-        mov dword ptr [g_lisaScenePolygonsRemaining], eax
-        pop ebx
-        add esp, AP_LOCAL
-        ret
-    }
-}
+    volatile int32_t *volatile vertices;
+    volatile LisaScenePolygon *polygon;
+    volatile uint32_t *volatile packet;
+    volatile LisaBatchTrianglePacket *affine;
+    volatile LisaExpandedTrianglePacket *perspective;
+    volatile uint32_t *volatile cursor, *next_cursor, *mip, *buckets;
+    volatile uint32_t *bucket;
+    volatile LisaSpatialObject *object;
+    uint32_t first, outside;
+    volatile uint32_t second, third, texture, previous;
+    volatile int32_t reset, z0, z1, z2, mean, scaled;
+    int32_t sum, steps, use_perspective;
+    uint32_t packet_end;
+    volatile int32_t x0, y0, x1, y1, x2, y2, edge, mask;
+    int32_t sx0, sy0, sx1, sy1, sx2, sy2;
+    int32_t u0, v0, u1, v1, u2, v2;
+    int32_t pair_bound, area, depth, screen_area, uv_area, mip_index;
+    int32_t remaining, material, quantized_u, quantized_v;
+    volatile int32_t selected;
+    int tiled;
+    uint8_t following;
+    int full_bounds = 0;
 
+    vertices = (volatile int32_t *)g_lisaSceneVertices;
+    polygon = g_lisaScenePolygon;
+    g_lisaAdaptivePerspectiveCachedVertices = (LisaObjectVertex *)vertices;
+    do {
+        first = polygon->index[0] * 3u;
+        second = polygon->index[1] * 3u;
+        third = polygon->index[2] * 3u;
+        g_lisaAdaptivePerspectiveSecondVertexWord = second;
+
+        if (!full_bounds) {
+            y0 = vertices[first + 1u];
+            x0 = vertices[first];
+            edge = g_lisaRasterClipRightBound;
+            outside = (uint32_t)edge - (uint32_t)x0;
+            g_lisaAdaptivePerspectiveThirdVertexWord = third;
+            edge = g_lisaRasterClipBottomBound;
+            outside |= (uint32_t)edge - (uint32_t)y0;
+            edge = g_lisaRasterClipTopBound;
+            outside |= (uint32_t)y0 - (uint32_t)edge;
+            edge = g_lisaRasterClipLeftFixed;
+            outside |= (uint32_t)x0 - (uint32_t)edge;
+            full_bounds = (int32_t)outside < 0;
+        } else {
+            g_lisaAdaptivePerspectiveThirdVertexWord = third;
+        }
+
+        if (full_bounds) {
+            second = g_lisaAdaptivePerspectiveSecondVertexWord;
+            x0 = vertices[first];
+            x1 = vertices[second];
+            pair_bound = LISA_SCENE_MAX(x0, x1);
+            third = g_lisaAdaptivePerspectiveThirdVertexWord;
+            g_lisaAdaptivePerspectiveBoundScratch = pair_bound;
+            x2 = vertices[third];
+            g_lisaAdaptivePerspectiveFirstVertexWord = first;
+            if (LISA_SCENE_MAX(pair_bound, x2) < g_lisaRasterClipLeftFixed)
+                goto advance_polygon;
+            pair_bound = LISA_SCENE_MIN(x0, x1);
+            g_lisaAdaptivePerspectiveBoundScratch = pair_bound;
+            /* The retail min path republishes the pair when it wins. */
+            if (pair_bound < x2)
+                g_lisaAdaptivePerspectiveBoundScratch = pair_bound;
+            edge = g_lisaRasterClipRightBound;
+            g_lisaAdaptivePerspectiveFirstVertexWord = first;
+            if (edge < LISA_SCENE_MIN(pair_bound, x2))
+                goto advance_polygon;
+
+            second = g_lisaAdaptivePerspectiveSecondVertexWord;
+            y1 = vertices[second + 1u];
+            y0 = vertices[first + 1u];
+            pair_bound = LISA_SCENE_MAX(y1, y0);
+            third = g_lisaAdaptivePerspectiveThirdVertexWord;
+            g_lisaAdaptivePerspectiveBoundScratch = pair_bound;
+            y2 = vertices[third + 1u];
+            g_lisaAdaptivePerspectiveFirstVertexWord = first;
+            if (LISA_SCENE_MAX(pair_bound, y2) < g_lisaRasterClipTopBound)
+                goto advance_polygon;
+            pair_bound = LISA_SCENE_MIN(y1, y0);
+            g_lisaAdaptivePerspectiveBoundScratch = pair_bound;
+            if (pair_bound < y2)
+                g_lisaAdaptivePerspectiveBoundScratch = pair_bound;
+            edge = g_lisaRasterClipBottomBound;
+            g_lisaAdaptivePerspectiveFirstVertexWord = first;
+            if (edge < LISA_SCENE_MIN(pair_bound, y2))
+                goto advance_polygon;
+        }
+
+        /* A winding/depth decision restores the fast path for the next polygon. */
+        full_bounds = 0;
+        third = g_lisaAdaptivePerspectiveThirdVertexWord;
+        second = g_lisaAdaptivePerspectiveSecondVertexWord;
+        g_lisaAdaptivePerspectiveFirstVertexWord = first;
+        y2 = vertices[third + 1u];
+        y1 = vertices[second + 1u];
+        x1 = vertices[second];
+        third = g_lisaAdaptivePerspectiveThirdVertexWord;
+        x2 = vertices[third];
+        x0 = vertices[first];
+        y0 = vertices[first + 1u];
+        area = LISA_SCENE_ADD(
+            LISA_SCENE_MUL(LISA_SCENE_SUB(y1 >> 4, y0 >> 4),
+                           LISA_SCENE_SUB(x2 >> 4, x1 >> 4)),
+            LISA_SCENE_MUL(LISA_SCENE_SUB(y2 >> 4, y1 >> 4),
+                           LISA_SCENE_SUB(x0 >> 4, x1 >> 4)));
+        mask = g_lisaSceneOrientationMask;
+        area ^= mask;
+        second = g_lisaAdaptivePerspectiveSecondVertexWord;
+        third = g_lisaAdaptivePerspectiveThirdVertexWord;
+        z1 = vertices[second + 2u];
+        g_lisaAdaptivePerspectiveBoundOrArea = area;
+        z2 = vertices[third + 2u];
+        z0 = vertices[first + 2u];
+        sum = LISA_SCENE_ADD(LISA_SCENE_ADD(z2, z1), z0);
+        if (sum <= 600 || area <= 0)
+            goto advance_polygon;
+
+        cursor = g_lisaSceneCommandCursor;
+        reset = g_lisaSceneResetState;
+        g_lisaAdaptivePerspectiveDepth = sum >> 4;
+        packet = (volatile uint32_t *)(uintptr_t)cursor[0];
+        mip_index = -4;
+        if (reset == 1) {
+            /* Select mip level from wrapped shifted screen and UV shoelace magnitudes. */
+            sy2 = y2 >> 8;
+            sy0 = vertices[first + 1u] >> 8;
+            sx0 = vertices[first] >> 8;
+            sx2 = x2 >> 8;
+            sx1 = x1 >> 8;
+            sy1 = y1 >> 8;
+            screen_area = LISA_SCENE_ADD(
+                LISA_SCENE_ADD(
+                    LISA_SCENE_MUL(LISA_SCENE_ADD(sy1, sy2), LISA_SCENE_SUB(sx2, sx1)),
+                    LISA_SCENE_MUL(LISA_SCENE_ADD(sy2, sy0), LISA_SCENE_SUB(sx0, sx2))),
+                LISA_SCENE_MUL(LISA_SCENE_ADD(sy1, sy0), LISA_SCENE_SUB(sx1, sx0)));
+            screen_area = LISA_SCENE_MUL(screen_area, 3) >> 1;
+            screen_area = LISA_SCENE_MAGNITUDE(screen_area);
+            g_lisaAdaptivePerspectiveScreenArea = screen_area;
+
+            v2 = polygon->uv[5] >> 8;
+            v0 = polygon->uv[1] >> 8;
+            u2 = polygon->uv[4] >> 8;
+            u0 = polygon->uv[0] >> 8;
+            v1 = polygon->uv[3] >> 8;
+            u1 = polygon->uv[2] >> 8;
+            uv_area = LISA_SCENE_ADD(
+                LISA_SCENE_ADD(
+                    LISA_SCENE_MUL(LISA_SCENE_ADD(v0, v2), LISA_SCENE_SUB(u0, u2)),
+                    LISA_SCENE_MUL(LISA_SCENE_ADD(v1, v2), LISA_SCENE_SUB(u2, u1))),
+                LISA_SCENE_MUL(LISA_SCENE_ADD(v0, v1), LISA_SCENE_SUB(u1, u0)));
+            uv_area = LISA_SCENE_MAGNITUDE(uv_area);
+
+            screen_area = g_lisaAdaptivePerspectiveScreenArea;
+            g_lisaAdaptivePerspectiveUvOrSelectedMip = uv_area;
+            if (screen_area > uv_area) {
+                mip_index = -5;
+            } else {
+                screen_area = g_lisaAdaptivePerspectiveScreenArea;
+                g_lisaAdaptivePerspectiveUvOrSelectedMip = uv_area;
+                if (LISA_SCENE_MUL(screen_area, 4) <= uv_area) {
+                    screen_area = g_lisaAdaptivePerspectiveScreenArea;
+                    g_lisaAdaptivePerspectiveUvOrSelectedMip = uv_area;
+                    mip_index = LISA_SCENE_MUL(screen_area, 16) <= uv_area ? -2 : -3;
+                }
+            }
+        }
+        g_lisaAdaptivePerspectiveUvOrSelectedMip = mip_index;
+
+        /* The bucket bias uses this signed material even if the packet overwrites it. */
+        object = g_lisaSceneActiveObject;
+        depth = g_lisaAdaptivePerspectiveDepth;
+        material = (int16_t)object->option_a;
+        g_lisaAdaptivePerspectiveMaterial = material;
+        use_perspective = depth <= 720 && (material < 100 || material == 200 ||
+                                           (material >= 300 && material <= 302));
+        if (use_perspective) {
+            /* Opcode 20 ends just before the expanded packet's lookup word. */
+            perspective = (volatile LisaExpandedTrianglePacket *)packet;
+            if (g_lisaAdaptivePerspectiveDepth <= 480) {
+                perspective->z0 = vertices[first + 2u];
+                perspective->z1 = z1;
+                perspective->z2 = z2;
+            } else {
+                depth = g_lisaAdaptivePerspectiveDepth;
+                g_lisaAdaptivePerspectiveMeanDepth = sum / 3;
+                mean = g_lisaAdaptivePerspectiveMeanDepth;
+                z0 = vertices[first + 2u];
+                steps = LISA_SCENE_SUB(720, depth);
+                /* Round the factor once to binary32 before the three x87 conversions. */
+                g_lisaAdaptivePerspectiveDepthBlend = (float)((double)steps *
+                    *(volatile const float *)&g_lisaSceneDepthBlendStep);
+                scaled = (int32_t)((double)LISA_SCENE_SUB(z0, mean) * g_lisaAdaptivePerspectiveDepthBlend);
+                mean = g_lisaAdaptivePerspectiveMeanDepth;
+                perspective->z0 = LISA_SCENE_ADD(scaled, mean);
+                scaled = (int32_t)((double)LISA_SCENE_SUB(z1, mean) * g_lisaAdaptivePerspectiveDepthBlend);
+                mean = g_lisaAdaptivePerspectiveMeanDepth;
+                perspective->z1 = LISA_SCENE_ADD(scaled, mean);
+                g_lisaAdaptivePerspectiveThirdDepth = z2;
+                scaled = (int32_t)((double)LISA_SCENE_SUB(z2, mean) * g_lisaAdaptivePerspectiveDepthBlend);
+                mean = g_lisaAdaptivePerspectiveMeanDepth;
+                perspective->z2 = LISA_SCENE_ADD(scaled, mean);
+            }
+            x0 = vertices[first];
+            y0 = vertices[first + 1u];
+            perspective->opcode = 20;
+            perspective->x0 = x0;
+            perspective->y0 = y0;
+            selected = g_lisaAdaptivePerspectiveUvOrSelectedMip;
+            perspective->x1 = x1;
+            perspective->y1 = y1;
+            perspective->x2 = x2;
+            perspective->y2 = y2;
+        } else {
+            affine = (volatile LisaBatchTrianglePacket *)packet;
+            x0 = vertices[first];
+            y0 = vertices[first + 1u];
+            affine->x0 = x0;
+            affine->y0 = y0;
+            affine->x1 = x1;
+            selected = g_lisaAdaptivePerspectiveUvOrSelectedMip;
+            affine->y1 = y1;
+            affine->x2 = x2;
+            affine->y2 = y2;
+            affine->uv = (const int32_t *)polygon->uv;
+        }
+
+        /* A distinct finest image uses a signed tile column and a scaled row offset. */
+        tiled = 0;
+        if (selected == -5) {
+            mip = g_lisaSceneMipBinding;
+            texture = mip[0];
+            tiled = mip[-5] != texture;
+        }
+        if (use_perspective) {
+            u0 = polygon->uv[0];
+            v0 = polygon->uv[1];
+            if (tiled) {
+                quantized_u = u0 >> 14;
+                quantized_v = v0 >> 14;
+                perspective->uv[0] = (u0 & 0x3fff) << 2;
+                perspective->uv[1] = (v0 & 0x3fff) << 2;
+                perspective->uv[2] = (polygon->uv[2] & 0x3fff) << 2;
+                perspective->uv[3] = (polygon->uv[3] & 0x3fff) << 2;
+                perspective->uv[4] = (polygon->uv[4] & 0x3fff) << 2;
+                v2 = polygon->uv[5];
+                g_lisaAdaptivePerspectiveQuantizedU = quantized_u;
+                g_lisaAdaptivePerspectiveQuantizedV = quantized_v;
+                perspective->uv[5] = (v2 & 0x3fff) << 2;
+                texture = polygon->texture_offset;
+                mip = g_lisaSceneMipBinding;
+                texture = ((texture + ((uint32_t)quantized_v << 14)) << 2) + mip[quantized_u * 4];
+            } else {
+                u1 = polygon->uv[2];
+                perspective->uv[0] = u0;
+                v1 = polygon->uv[3];
+                perspective->uv[1] = v0;
+                u2 = polygon->uv[4];
+                mip = g_lisaSceneMipBinding;
+                perspective->uv[2] = u1;
+                perspective->uv[3] = v1;
+                v2 = polygon->uv[5];
+                mip_index = g_lisaAdaptivePerspectiveUvOrSelectedMip;
+                perspective->uv[4] = u2;
+                perspective->uv[5] = v2;
+                texture = mip[mip_index];
+                texture += polygon->texture_offset;
+            }
+            cursor = g_lisaSceneCommandCursor;
+            perspective->texture = (uint8_t *)(uintptr_t)texture;
+            packet_end = (uint32_t)(uintptr_t)packet + offsetof(LisaExpandedTrianglePacket, lookup);
+        } else {
+            if (tiled) {
+                quantized_u = polygon->uv[0] >> 14;
+                affine->opcode = 22;
+                quantized_v = polygon->uv[1] >> 14;
+                texture = polygon->texture_offset;
+                g_lisaAdaptivePerspectiveQuantizedU = quantized_u;
+                g_lisaAdaptivePerspectiveQuantizedV = quantized_v;
+                texture = ((texture + ((uint32_t)quantized_v << 14)) << 2) + mip[quantized_u * 4];
+            } else {
+                mip = g_lisaSceneMipBinding;
+                mip_index = g_lisaAdaptivePerspectiveUvOrSelectedMip;
+                texture = polygon->texture_offset;
+                affine->opcode = 17;
+                texture += mip[mip_index];
+            }
+            affine->texture = (uint8_t *)(uintptr_t)texture;
+            cursor = g_lisaSceneCommandCursor;
+            packet_end = (uint32_t)(uintptr_t)packet + BATCH_PACKET_BYTES;
+        }
+
+        g_lisaAdaptivePerspectiveActivePacket = packet;
+        next_cursor = cursor + 2;
+        *next_cursor = packet_end;
+        if (material >= 100) {
+            depth = g_lisaAdaptivePerspectiveDepth;
+            g_lisaAdaptivePerspectiveDepth = LISA_SCENE_SUB(depth, material == 210 ? 84 : 92);
+            if (g_lisaAdaptivePerspectiveDepth < 0)
+                g_lisaAdaptivePerspectiveDepth = 0;
+        }
+        if (g_lisaAdaptivePerspectiveDepth >= 6000)
+            g_lisaAdaptivePerspectiveDepth = 5999;
+        buckets = (volatile uint32_t *)g_lisaDepthBuckets;
+        depth = g_lisaAdaptivePerspectiveDepth;
+        cursor = g_lisaSceneCommandCursor;
+        g_lisaSceneCommandCursor = (uint32_t *)next_cursor;
+        bucket = buckets + depth;
+        previous = *bucket;
+        cursor[1] = previous;
+        *bucket = (uint32_t)(uintptr_t)cursor;
+
+advance_polygon:
+        /* The low byte is read even when the following record will not run. */
+        following = *(volatile uint8_t *)(polygon + 1);
+        ++polygon;
+        remaining = g_lisaScenePolygonsRemaining;
+        g_lisaScenePolygon = (LisaScenePolygon *)polygon;
+        remaining = LISA_SCENE_SUB(remaining, 1);
+        g_lisaScenePolygonsRemaining = remaining;
+    } while (following == 17 && remaining > 0);
+    remaining = g_lisaScenePolygonsRemaining;
+    g_lisaScenePolygonsRemaining = LISA_SCENE_ADD(remaining, 1);
+}
 #pragma optimize("", on)
 
 /* Independent live scratch for the slot21 adaptive perspective batch. */
@@ -14360,576 +14114,340 @@ extern volatile int32_t g_lisaAdaptivePerspective21QuantizedU; /* VA0050DD60 */
 extern volatile int32_t g_lisaAdaptivePerspective21QuantizedV; /* VA004CDBDC */
 
 /* @original Lisa_EmitPolygon4E900 (IGN_WIN.EXE @ 0x0044E900, original source unknown)
- * @fidelity EXACT
- * Slot21 adaptive perspective batch; the original continues on opcode17.
- * Native register and x87 schedule. See windows_lisa_adaptive_perspective_emitter.md.
+ * @fidelity ADAPTED
+ * Adaptive slot 21. See docs/ports/lisa-adaptive-perspective.md.
  */
-#pragma optimize("s", on)
-__declspec(naked)
+#pragma optimize("g", off)
 void Lisa_EmitPolygon4E900(void)
 {
-    __asm {
-        sub esp, AP_LOCAL
-        push ebx
-        push esi
-        push edi
-        mov ebx, dword ptr [g_lisaSceneVertices]
-        push ebp
-        mov edi, dword ptr [g_lisaScenePolygon]
-        mov dword ptr [g_lisaAdaptivePerspective21CachedVertices], ebx
-adaptive21_polygon:
-        mov eax, dword ptr [edi + 4]
-        mov ecx, dword ptr [edi + 8]
-        mov esi, dword ptr [edi + 0xc]
-        nop
-        lea ebp, [eax + eax*2]
-        lea eax, [ecx + ecx*2]
-        lea edx, [esi + esi*2]
-        mov dword ptr [g_lisaAdaptivePerspective21SecondVertexWord], eax
-        mov ecx, dword ptr [ebx + ebp*4 + 4]
-        mov eax, dword ptr [ebx + ebp*4]
-        mov esi, dword ptr [g_lisaRasterClipRightBound]
-        mov dword ptr [g_lisaAdaptivePerspective21ThirdVertexWord], edx
-        mov edx, dword ptr [g_lisaRasterClipBottomBound]
-        sub esi, eax
-        sub edx, ecx
-        or edx, esi
-        sub ecx, dword ptr [g_lisaRasterClipTopBound]
-        or edx, ecx
-        sub eax, dword ptr [g_lisaRasterClipLeftFixed]
-        or edx, eax
-        jge adaptive21_area_and_depth
-adaptive21_clip_bounds:
-        mov eax, dword ptr [g_lisaAdaptivePerspective21SecondVertexWord]
-        mov ecx, dword ptr [ebx + ebp*4]
-        mov eax, dword ptr [ebx + eax*4]
-        cmp eax, ecx
-        mov esi, eax
-        jg short adaptive21_max_x_third
-        mov esi, ecx
-adaptive21_max_x_third:
-        mov edx, dword ptr [g_lisaAdaptivePerspective21ThirdVertexWord]
-        mov dword ptr [g_lisaAdaptivePerspective21BoundScratch], esi
-        mov edx, dword ptr [ebx + edx*4]
-        cmp esi, edx
-        jg short adaptive21_test_left
-        mov esi, edx
-adaptive21_test_left:
-        mov dword ptr [g_lisaAdaptivePerspective21FirstVertexWord], ebp
-        cmp esi, dword ptr [g_lisaRasterClipLeftFixed]
-        jl adaptive21_skip_polygon
-        cmp eax, ecx
-        jl short adaptive21_min_x_third
-        mov eax, ecx
-adaptive21_min_x_third:
-        mov dword ptr [g_lisaAdaptivePerspective21BoundScratch], eax
-        cmp eax, edx
-        jl short adaptive21_publish_min_x
-        mov eax, edx
-        jmp short adaptive21_test_right
-adaptive21_publish_min_x:
-        mov dword ptr [g_lisaAdaptivePerspective21BoundScratch], eax
-adaptive21_test_right:
-        mov ecx, dword ptr [g_lisaRasterClipRightBound]
-        mov dword ptr [g_lisaAdaptivePerspective21FirstVertexWord], ebp
-        cmp ecx, eax
-        jl short adaptive21_skip_polygon
-        mov eax, dword ptr [g_lisaAdaptivePerspective21SecondVertexWord]
-        mov ecx, dword ptr [ebx + eax*4 + 4]
-        mov eax, dword ptr [ebx + ebp*4 + 4]
-        cmp ecx, eax
-        mov esi, ecx
-        jg short adaptive21_min_y_third
-        mov esi, eax
-adaptive21_min_y_third:
-        mov edx, dword ptr [g_lisaAdaptivePerspective21ThirdVertexWord]
-        mov dword ptr [g_lisaAdaptivePerspective21BoundScratch], esi
-        mov edx, dword ptr [ebx + edx*4 + 4]
-        cmp esi, edx
-        jg short adaptive21_test_top
-        mov esi, edx
-adaptive21_test_top:
-        mov dword ptr [g_lisaAdaptivePerspective21FirstVertexWord], ebp
-        cmp esi, dword ptr [g_lisaRasterClipTopBound]
-        jl short adaptive21_skip_polygon
-        cmp ecx, eax
-        jl short adaptive21_max_y_third
-        mov ecx, eax
-adaptive21_max_y_third:
-        mov dword ptr [g_lisaAdaptivePerspective21BoundScratch], ecx
-        cmp ecx, edx
-        jl short adaptive21_publish_max_y
-        mov ecx, edx
-        jmp short adaptive21_test_bottom
-adaptive21_publish_max_y:
-        mov dword ptr [g_lisaAdaptivePerspective21BoundScratch], ecx
-adaptive21_test_bottom:
-        mov eax, dword ptr [g_lisaRasterClipBottomBound]
-        mov dword ptr [g_lisaAdaptivePerspective21FirstVertexWord], ebp
-        cmp eax, ecx
-        jge short adaptive21_area_and_depth
-adaptive21_skip_polygon:
-        mov cl, byte ptr [edi + 0x2c]
-        add edi, 0x2c
-        mov eax, dword ptr [g_lisaScenePolygonsRemaining]
-        mov dword ptr [g_lisaScenePolygon], edi
-        dec eax
-        cmp cl, 0x11
-        mov dword ptr [g_lisaScenePolygonsRemaining], eax
-        jne adaptive21_finish_skipped_batch
-        test eax, eax
-        jle adaptive21_finish_skipped_batch
-        mov eax, dword ptr [edi + 4]
-        mov ecx, dword ptr [edi + 8]
-        mov esi, dword ptr [edi + 0xc]
-        nop
-        lea ebp, [eax + eax*2]
-        lea eax, [ecx + ecx*2]
-        lea edx, [esi + esi*2]
-        mov dword ptr [g_lisaAdaptivePerspective21SecondVertexWord], eax
-        mov dword ptr [g_lisaAdaptivePerspective21ThirdVertexWord], edx
-        jmp adaptive21_clip_bounds
-adaptive21_area_and_depth:
-        mov edx, dword ptr [g_lisaAdaptivePerspective21ThirdVertexWord]
-        mov ecx, dword ptr [g_lisaAdaptivePerspective21SecondVertexWord]
-        mov dword ptr [g_lisaAdaptivePerspective21FirstVertexWord], ebp
-        nop
-        mov eax, dword ptr [ebx + edx*4 + 4]
-        mov edx, dword ptr [ebx + ecx*4 + 4]
-        mov esi, edx
-        mov dword ptr [esp+AP_X0], eax
-        sar esi, 4
-        mov eax, dword ptr [ebx + ecx*4]
-        mov dword ptr [esp+AP_X2], edx
-        mov dword ptr [esp+AP_X1], eax
-        sar eax, 4
-        mov edx, dword ptr [g_lisaAdaptivePerspective21ThirdVertexWord]
-        mov ecx, dword ptr [ebx + edx*4]
-        mov edx, dword ptr [ebx + ebp*4]
-        sar edx, 4
-        mov dword ptr [esp+AP_Y0_SHIFTED], ecx
-        mov ecx, dword ptr [esp+AP_X0]
-        sub edx, eax
-        sar ecx, 4
-        sub ecx, esi
-        imul ecx, edx
-        mov edx, dword ptr [ebx + ebp*4 + 4]
-        sar edx, 4
-        sub esi, edx
-        mov edx, dword ptr [esp+AP_Y0_SHIFTED]
-        sar edx, 4
-        sub edx, eax
-        mov eax, dword ptr [g_lisaSceneOrientationMask]
-        imul esi, edx
-        add ecx, esi
-        mov edx, dword ptr [g_lisaAdaptivePerspective21SecondVertexWord]
-        xor ecx, eax
-        mov esi, dword ptr [g_lisaAdaptivePerspective21ThirdVertexWord]
-        mov eax, dword ptr [ebx + edx*4 + 8]
-        mov dword ptr [g_lisaAdaptivePerspective21BoundOrArea], ecx
-        mov edx, dword ptr [ebx + esi*4 + 8]
-        mov dword ptr [esp+AP_Z1], eax
-        add eax, edx
-        mov dword ptr [esp+AP_Z2], edx
-        add eax, dword ptr [ebx + ebp*4 + 8]
-        mov dword ptr [esp+AP_DEPTH_SUM], eax
-        cmp eax, 0x258
-        jle adaptive21_next_polygon
-        test ecx, ecx
-        jle adaptive21_next_polygon
-        sar eax, 4
-        mov ecx, dword ptr [g_lisaSceneCommandCursor]
-        mov edx, dword ptr [g_lisaSceneResetState]
-        mov dword ptr [g_lisaAdaptivePerspective21Depth], eax
-        mov esi, dword ptr [ecx]
-        cmp edx, 1
-        jne adaptive21_use_base_mip
-        mov eax, dword ptr [esp+AP_X2]
-        mov ecx, dword ptr [esp+AP_X1]
-        sar eax, 8
-        sar ecx, 8
-        mov dword ptr [esp+AP_SCRATCH_0], eax
-        mov eax, dword ptr [ebx + ebp*4 + 4]
-        sar eax, 8
-        mov dword ptr [esp+AP_SCRATCH_1], eax
-        mov eax, dword ptr [ebx + ebp*4]
-        sar eax, 8
-        mov dword ptr [esp+AP_SCRATCH_5], eax
-        mov eax, dword ptr [esp+AP_X0]
-        sar eax, 8
-        mov edx, dword ptr [esp+AP_SCRATCH_0]
-        mov dword ptr [esp+AP_SCRATCH_4], eax
-        mov eax, dword ptr [esp+AP_Y0_SHIFTED]
-        sar eax, 8
-        mov dword ptr [esp+AP_SCRATCH_3], eax
-        mov eax, dword ptr [esp+AP_SCRATCH_4]
-        add eax, edx
-        mov edx, dword ptr [esp+AP_SCRATCH_3]
-        sub edx, ecx
-        imul eax, edx
-        mov edx, dword ptr [esp+AP_SCRATCH_1]
-        add edx, dword ptr [esp+AP_SCRATCH_0]
-        mov dword ptr [esp+AP_SCRATCH_0], edx
-        mov edx, dword ptr [esp+AP_SCRATCH_5]
-        sub ecx, edx
-        mov edx, dword ptr [esp+AP_SCRATCH_0]
-        imul edx, ecx
-        add eax, edx
-        mov ecx, dword ptr [esp+AP_SCRATCH_1]
-        mov dword ptr [esp+AP_SCRATCH_0], edx
-        mov edx, dword ptr [esp+AP_SCRATCH_4]
-        add ecx, edx
-        mov edx, dword ptr [esp+AP_SCRATCH_5]
-        sub edx, dword ptr [esp+AP_SCRATCH_3]
-        imul ecx, edx
-        add eax, ecx
-        lea eax, [eax + eax*2]
-        sar eax, 1
-        cdq
-        xor eax, edx
-        sub eax, edx
-        mov dword ptr [g_lisaAdaptivePerspective21ScreenArea], eax
-        mov eax, dword ptr [edi + 0x24]
-        sar eax, 8
-        mov dword ptr [esp+AP_SCRATCH_0], eax
-        mov eax, dword ptr [edi + 0x14]
-        sar eax, 8
-        mov ecx, dword ptr [edi + 0x20]
-        sar ecx, 8
-        mov dword ptr [esp+AP_SCRATCH_4], eax
-        mov eax, dword ptr [edi + 0x10]
-        mov edx, dword ptr [edi + 0x18]
-        sar eax, 8
-        mov dword ptr [esp+AP_SCRATCH_5], eax
-        mov eax, dword ptr [edi + 0x1c]
-        sar eax, 8
-        mov dword ptr [esp+AP_SCRATCH_1], eax
-        sar edx, 8
-        mov eax, dword ptr [esp+AP_SCRATCH_0]
-        add eax, dword ptr [esp+AP_SCRATCH_4]
-        mov dword ptr [esp+AP_SCRATCH_2], eax
-        mov eax, dword ptr [esp+AP_SCRATCH_5]
-        mov dword ptr [esp+AP_SCRATCH_3], eax
-        sub eax, ecx
-        sub ecx, edx
-        mov dword ptr [esp+AP_SCRATCH_3], eax
-        mov eax, dword ptr [esp+AP_SCRATCH_2]
-        imul eax, dword ptr [esp+AP_SCRATCH_3]
-        mov dword ptr [esp+AP_SCRATCH_2], eax
-        mov eax, dword ptr [esp+AP_SCRATCH_0]
-        add eax, dword ptr [esp+AP_SCRATCH_1]
-        imul eax, ecx
-        mov ecx, dword ptr [esp+AP_SCRATCH_2]
-        add ecx, eax
-        mov eax, dword ptr [esp+AP_SCRATCH_4]
-        mov dword ptr [esp+AP_SCRATCH_2], ecx
-        mov ecx, dword ptr [esp+AP_SCRATCH_1]
-        add ecx, eax
-        mov eax, dword ptr [esp+AP_SCRATCH_5]
-        sub edx, eax
-        mov eax, dword ptr [esp+AP_SCRATCH_2]
-        imul ecx, edx
-        add eax, ecx
-        mov ecx, dword ptr [g_lisaAdaptivePerspective21ScreenArea]
-        cdq
-        xor eax, edx
-        sub eax, edx
-        mov dword ptr [g_lisaAdaptivePerspective21UvOrSelectedMip], eax
-        cmp ecx, eax
-        jle short adaptive21_choose_mip
-        mov dword ptr [g_lisaAdaptivePerspective21UvOrSelectedMip], 0xfffffffb
-        jmp short adaptive21_check_material
-adaptive21_choose_mip:
-        mov ecx, dword ptr [g_lisaAdaptivePerspective21ScreenArea]
-        mov dword ptr [g_lisaAdaptivePerspective21UvOrSelectedMip], eax
-        shl ecx, 2
-        cmp ecx, eax
-        jg short adaptive21_use_base_mip
-        mov edx, dword ptr [g_lisaAdaptivePerspective21ScreenArea]
-        xor ecx, ecx
-        shl edx, 4
-        mov dword ptr [g_lisaAdaptivePerspective21UvOrSelectedMip], eax
-        cmp edx, eax
-        setle cl
-        sub ecx, 3
-        mov dword ptr [g_lisaAdaptivePerspective21UvOrSelectedMip], ecx
-        jmp short adaptive21_check_material
-adaptive21_use_base_mip:
-        mov dword ptr [g_lisaAdaptivePerspective21UvOrSelectedMip], 0xfffffffc
-adaptive21_check_material:
-        mov eax, dword ptr [g_lisaSceneActiveObject]
-        mov ecx, dword ptr [g_lisaAdaptivePerspective21Depth]
-        mov ax, word ptr [eax + 0x1e]
-        cmp ecx, 0x2d0
-        mov word ptr [esp+AP_SCRATCH_1], ax
-        movsx eax, ax
-        mov dword ptr [g_lisaAdaptivePerspective21Material], eax
-        jg adaptive21_write_affine_packet
-        cmp eax, 0x64
-        jl short adaptive21_test_perspective_range
-        cmp eax, 0xc8
-        je short adaptive21_test_perspective_range
-        cmp eax, 0x12c
-        jl adaptive21_write_affine_packet
-        cmp eax, 0x12e
-        jg adaptive21_write_affine_packet
-adaptive21_test_perspective_range:
-        mov eax, dword ptr [g_lisaAdaptivePerspective21Depth]
-        cmp eax, 0x1e0
-        jg short adaptive21_blend_depth
-        mov edx, dword ptr [ebx + ebp*4 + 8]
-        mov eax, dword ptr [esp+AP_Z1]
-        mov ecx, dword ptr [esp+AP_Z2]
-        mov dword ptr [esi + 0x10], edx
-        mov dword ptr [esi + 0x1c], eax
-        mov dword ptr [esi + 0x28], ecx
-        jmp adaptive21_write_perspective_packet
-adaptive21_blend_depth:
-        mov ecx, 3
-        mov eax, dword ptr [esp+AP_DEPTH_SUM]
-        cdq
-        idiv ecx
-        mov ecx, dword ptr [g_lisaAdaptivePerspective21Depth]
-        mov dword ptr [g_lisaAdaptivePerspective21MeanDepth], eax
-        mov eax, 0x2d0
-        mov edx, dword ptr [g_lisaAdaptivePerspective21MeanDepth]
-        sub eax, ecx
-        mov dword ptr [esp+AP_SCRATCH_0], eax
-        mov eax, dword ptr [ebx + ebp*4 + 8]
-        fild dword ptr [esp+AP_SCRATCH_0]
-        sub eax, edx
-        mov dword ptr [esp+AP_SCRATCH_0], eax
-        fmul dword ptr [g_lisaSceneDepthBlendStep]
-        fild dword ptr [esp+AP_SCRATCH_0]
-        fxch st(1)
-        fstp dword ptr [g_lisaAdaptivePerspective21DepthBlend]
-        fmul dword ptr [g_lisaAdaptivePerspective21DepthBlend]
-        call _ftol
-        mov ecx, dword ptr [g_lisaAdaptivePerspective21MeanDepth]
-        add eax, ecx
-        mov dword ptr [esi + 0x10], eax
-        mov eax, dword ptr [esp+AP_Z1]
-        sub eax, ecx
-        mov dword ptr [esp+AP_SCRATCH_0], eax
-        fild dword ptr [esp+AP_SCRATCH_0]
-        fmul dword ptr [g_lisaAdaptivePerspective21DepthBlend]
-        call _ftol
-        mov ecx, dword ptr [g_lisaAdaptivePerspective21MeanDepth]
-        add eax, ecx
-        mov dword ptr [esi + 0x1c], eax
-        mov eax, dword ptr [esp+AP_Z2]
-        mov dword ptr [g_lisaAdaptivePerspective21ThirdDepth], eax
-        sub eax, ecx
-        mov dword ptr [esp+AP_SCRATCH_0], eax
-        fild dword ptr [esp+AP_SCRATCH_0]
-        fmul dword ptr [g_lisaAdaptivePerspective21DepthBlend]
-        call _ftol
-        add eax, dword ptr [g_lisaAdaptivePerspective21MeanDepth]
-        mov dword ptr [esi + 0x28], eax
-adaptive21_write_perspective_packet:
-        mov eax, dword ptr [ebx + ebp*4]
-        mov ecx, dword ptr [ebx + ebp*4 + 4]
-        mov edx, dword ptr [esp+AP_X1]
-        mov dword ptr [esi], 0x14
-        mov dword ptr [esi + 8], eax
-        mov dword ptr [esi + 0xc], ecx
-        mov eax, dword ptr [esp+AP_X2]
-        mov ecx, dword ptr [esp+AP_Y0_SHIFTED]
-        mov ebp, dword ptr [g_lisaAdaptivePerspective21UvOrSelectedMip]
-        mov dword ptr [esi + 0x14], edx
-        mov edx, dword ptr [esp+AP_X0]
-        mov dword ptr [esi + 0x18], eax
-        mov dword ptr [esi + 0x20], ecx
-        mov dword ptr [esi + 0x24], edx
-        cmp ebp, -5
-        jne adaptive21_write_unshifted_uv
-        mov edx, dword ptr [g_lisaSceneMipBinding]
-        mov eax, dword ptr [edx]
-        mov ecx, dword ptr [edx - 0x14]
-        cmp ecx, eax
-        je adaptive21_write_unshifted_uv
-        mov ecx, dword ptr [edi + 0x10]
-        mov edx, dword ptr [edi + 0x14]
-        mov eax, ecx
-        and eax, 0x3fff
-        shl eax, 2
-        mov dword ptr [esi + 0x2c], eax
-        mov eax, edx
-        and eax, 0x3fff
-        shl eax, 2
-        mov dword ptr [esi + 0x30], eax
-        mov eax, dword ptr [edi + 0x18]
-        and eax, 0x3fff
-        shl eax, 2
-        mov dword ptr [esi + 0x34], eax
-        mov eax, dword ptr [edi + 0x1c]
-        and eax, 0x3fff
-        shl eax, 2
-        mov dword ptr [esi + 0x38], eax
-        mov eax, dword ptr [edi + 0x20]
-        and eax, 0x3fff
-        shl eax, 2
-        sar ecx, 0xe
-        mov dword ptr [esi + 0x3c], eax
-        sar edx, 0xe
-        mov eax, dword ptr [edi + 0x24]
-        and eax, 0x3fff
-        mov dword ptr [g_lisaAdaptivePerspective21QuantizedU], ecx
-        shl eax, 2
-        mov dword ptr [g_lisaAdaptivePerspective21QuantizedV], edx
-        shl edx, 0xe
-        mov dword ptr [esi + 0x40], eax
-        shl ecx, 4
-        mov eax, dword ptr [edi + 0x28]
-        add eax, edx
-        mov edx, dword ptr [g_lisaSceneMipBinding]
-        mov ebp, dword ptr [ecx + edx]
-        lea eax, [ebp + eax*4]
-        jmp short adaptive21_publish_perspective_packet
-adaptive21_write_unshifted_uv:
-        mov eax, dword ptr [edi + 0x10]
-        mov ecx, dword ptr [edi + 0x14]
-        mov edx, dword ptr [edi + 0x18]
-        mov dword ptr [esi + 0x2c], eax
-        mov eax, dword ptr [edi + 0x1c]
-        mov dword ptr [esi + 0x30], ecx
-        mov ecx, dword ptr [edi + 0x20]
-        mov ebp, dword ptr [g_lisaSceneMipBinding]
-        mov dword ptr [esi + 0x34], edx
-        mov dword ptr [esi + 0x38], eax
-        mov edx, dword ptr [edi + 0x24]
-        mov eax, dword ptr [g_lisaAdaptivePerspective21UvOrSelectedMip]
-        mov dword ptr [esi + 0x3c], ecx
-        mov dword ptr [esi + 0x40], edx
-        mov eax, dword ptr [ebp + eax*4]
-        mov ecx, dword ptr [edi + 0x28]
-        add eax, ecx
-adaptive21_publish_perspective_packet:
-        mov edx, dword ptr [g_lisaSceneCommandCursor]
-        mov dword ptr [esi + 4], eax
-        add edx, 8
-        mov dword ptr [g_lisaAdaptivePerspective21ActivePacket], esi
-        add esi, 0x44
-        jmp adaptive21_publish_depth_bucket
-adaptive21_write_affine_packet:
-        mov eax, dword ptr [ebx + ebp*4]
-        mov ecx, dword ptr [ebx + ebp*4 + 4]
-        mov edx, dword ptr [esp+AP_X1]
-        mov dword ptr [esi + 4], eax
-        mov eax, dword ptr [esp+AP_X2]
-        mov dword ptr [esi + 8], ecx
-        mov ecx, dword ptr [esp+AP_Y0_SHIFTED]
-        mov dword ptr [esi + 0xc], edx
-        mov edx, dword ptr [esp+AP_X0]
-        mov ebp, dword ptr [g_lisaAdaptivePerspective21UvOrSelectedMip]
-        mov dword ptr [esi + 0x10], eax
-        mov dword ptr [esi + 0x14], ecx
-        lea eax, [edi + 0x10]
-        mov dword ptr [esi + 0x18], edx
-        mov dword ptr [esi + 0x1c], eax
-        cmp ebp, -5
-        jne short adaptive21_use_affine_mip
-        mov edx, dword ptr [g_lisaSceneMipBinding]
-        mov ecx, dword ptr [edx]
-        mov ebp, dword ptr [edx - 0x14]
-        cmp ebp, ecx
-        je short adaptive21_use_affine_mip
-        mov ecx, dword ptr [eax]
-        mov dword ptr [esi], 0x16
-        sar ecx, 0xe
-        mov eax, dword ptr [edi + 0x14]
-        sar eax, 0xe
-        mov ebp, dword ptr [edi + 0x28]
-        mov dword ptr [g_lisaAdaptivePerspective21QuantizedU], ecx
-        mov dword ptr [g_lisaAdaptivePerspective21QuantizedV], eax
-        shl eax, 0xe
-        shl ecx, 4
-        add ebp, eax
-        mov eax, dword ptr [ecx + edx]
-        lea ebp, [eax + ebp*4]
-        mov dword ptr [esi + 0x20], ebp
-        jmp short adaptive21_publish_affine_packet
-adaptive21_use_affine_mip:
-        mov edx, dword ptr [g_lisaSceneMipBinding]
-        mov eax, dword ptr [g_lisaAdaptivePerspective21UvOrSelectedMip]
-        mov ecx, dword ptr [edi + 0x28]
-        mov dword ptr [esi], 0x11
-        mov eax, dword ptr [edx + eax*4]
-        add eax, ecx
-        mov dword ptr [esi + 0x20], eax
-adaptive21_publish_affine_packet:
-        mov edx, dword ptr [g_lisaSceneCommandCursor]
-        mov dword ptr [g_lisaAdaptivePerspective21ActivePacket], esi
-        add edx, 8
-        add esi, 0x24
-adaptive21_publish_depth_bucket:
-        mov eax, dword ptr [g_lisaAdaptivePerspective21Depth]
-        mov dword ptr [edx], esi
-        sub eax, 0x50
-        cmp word ptr [esp+AP_SCRATCH_1], 0x64
-        mov dword ptr [g_lisaAdaptivePerspective21Depth], eax
-        jl short adaptive21_read_biased_depth
-        cmp word ptr [esp+AP_SCRATCH_1], 0xd2
-        jne short adaptive21_subtract_depth_bias
-        sub eax, 0x54
-        jmp short adaptive21_save_biased_depth
-adaptive21_subtract_depth_bias:
-        mov eax, dword ptr [g_lisaAdaptivePerspective21Depth]
-        sub eax, 0x5c
-adaptive21_save_biased_depth:
-        mov dword ptr [g_lisaAdaptivePerspective21Depth], eax
-adaptive21_read_biased_depth:
-        mov eax, dword ptr [g_lisaAdaptivePerspective21Depth]
-        test eax, eax
-        jge short adaptive21_limit_depth
-        mov dword ptr [g_lisaAdaptivePerspective21Depth], 0
-adaptive21_limit_depth:
-        mov eax, dword ptr [g_lisaAdaptivePerspective21Depth]
-        cmp eax, 0x1770
-        jl short adaptive21_link_depth_bucket
-        mov dword ptr [g_lisaAdaptivePerspective21Depth], 0x176f
-adaptive21_link_depth_bucket:
-        mov eax, dword ptr [g_lisaDepthBuckets]
-        mov esi, dword ptr [g_lisaAdaptivePerspective21Depth]
-        mov ecx, dword ptr [g_lisaSceneCommandCursor]
-        mov dword ptr [g_lisaSceneCommandCursor], edx
-        mov ebp, dword ptr [eax + esi*4]
-        mov dword ptr [ecx + 4], ebp
-        mov dword ptr [eax + esi*4], ecx
-adaptive21_next_polygon:
-        mov cl, byte ptr [edi + 0x2c]
-        add edi, 0x2c
-        mov eax, dword ptr [g_lisaScenePolygonsRemaining]
-        mov dword ptr [g_lisaScenePolygon], edi
-        dec eax
-        cmp cl, 0x11
-        mov dword ptr [g_lisaScenePolygonsRemaining], eax
-        jne short adaptive21_finish_batch
-        test eax, eax
-        jg adaptive21_polygon
-adaptive21_finish_batch:
-        mov eax, dword ptr [g_lisaScenePolygonsRemaining]
-        pop ebp
-        inc eax
-        pop edi
-        pop esi
-        mov dword ptr [g_lisaScenePolygonsRemaining], eax
-        pop ebx
-        add esp, AP_LOCAL
-        ret
-adaptive21_finish_skipped_batch:
-        mov eax, dword ptr [g_lisaScenePolygonsRemaining]
-        pop ebp
-        inc eax
-        pop edi
-        pop esi
-        mov dword ptr [g_lisaScenePolygonsRemaining], eax
-        pop ebx
-        add esp, AP_LOCAL
-        ret
-    }
-}
+    volatile int32_t *volatile vertices;
+    volatile LisaScenePolygon *polygon;
+    volatile uint32_t *volatile packet;
+    volatile LisaBatchTrianglePacket *affine;
+    volatile LisaExpandedTrianglePacket *perspective;
+    volatile uint32_t *volatile cursor, *next_cursor, *mip, *buckets;
+    volatile uint32_t *bucket;
+    volatile LisaSpatialObject *object;
+    uint32_t first, outside;
+    volatile uint32_t second, third, texture, previous;
+    volatile int32_t reset, z0, z1, z2, mean, scaled;
+    int32_t sum, steps, use_perspective;
+    uint32_t packet_end;
+    volatile int32_t x0, y0, x1, y1, x2, y2, edge, mask;
+    int32_t sx0, sy0, sx1, sy1, sx2, sy2;
+    int32_t u0, v0, u1, v1, u2, v2;
+    int32_t pair_bound, area, depth, screen_area, uv_area, mip_index;
+    int32_t remaining, material, quantized_u, quantized_v;
+    volatile int32_t selected;
+    int tiled;
+    uint8_t following;
+    int full_bounds = 0;
 
+    vertices = (volatile int32_t *)g_lisaSceneVertices;
+    polygon = g_lisaScenePolygon;
+    g_lisaAdaptivePerspective21CachedVertices = (LisaObjectVertex *)vertices;
+    do {
+        first = polygon->index[0] * 3u;
+        second = polygon->index[1] * 3u;
+        third = polygon->index[2] * 3u;
+        g_lisaAdaptivePerspective21SecondVertexWord = second;
+
+        if (!full_bounds) {
+            y0 = vertices[first + 1u];
+            x0 = vertices[first];
+            edge = g_lisaRasterClipRightBound;
+            outside = (uint32_t)edge - (uint32_t)x0;
+            g_lisaAdaptivePerspective21ThirdVertexWord = third;
+            edge = g_lisaRasterClipBottomBound;
+            outside |= (uint32_t)edge - (uint32_t)y0;
+            edge = g_lisaRasterClipTopBound;
+            outside |= (uint32_t)y0 - (uint32_t)edge;
+            edge = g_lisaRasterClipLeftFixed;
+            outside |= (uint32_t)x0 - (uint32_t)edge;
+            full_bounds = (int32_t)outside < 0;
+        } else {
+            g_lisaAdaptivePerspective21ThirdVertexWord = third;
+        }
+
+        if (full_bounds) {
+            second = g_lisaAdaptivePerspective21SecondVertexWord;
+            x0 = vertices[first];
+            x1 = vertices[second];
+            pair_bound = LISA_SCENE_MAX(x0, x1);
+            third = g_lisaAdaptivePerspective21ThirdVertexWord;
+            g_lisaAdaptivePerspective21BoundScratch = pair_bound;
+            x2 = vertices[third];
+            g_lisaAdaptivePerspective21FirstVertexWord = first;
+            if (LISA_SCENE_MAX(pair_bound, x2) < g_lisaRasterClipLeftFixed)
+                goto advance_polygon;
+            pair_bound = LISA_SCENE_MIN(x0, x1);
+            g_lisaAdaptivePerspective21BoundScratch = pair_bound;
+            /* The retail min path republishes the pair when it wins. */
+            if (pair_bound < x2)
+                g_lisaAdaptivePerspective21BoundScratch = pair_bound;
+            edge = g_lisaRasterClipRightBound;
+            g_lisaAdaptivePerspective21FirstVertexWord = first;
+            if (edge < LISA_SCENE_MIN(pair_bound, x2))
+                goto advance_polygon;
+
+            second = g_lisaAdaptivePerspective21SecondVertexWord;
+            y1 = vertices[second + 1u];
+            y0 = vertices[first + 1u];
+            pair_bound = LISA_SCENE_MAX(y1, y0);
+            third = g_lisaAdaptivePerspective21ThirdVertexWord;
+            g_lisaAdaptivePerspective21BoundScratch = pair_bound;
+            y2 = vertices[third + 1u];
+            g_lisaAdaptivePerspective21FirstVertexWord = first;
+            if (LISA_SCENE_MAX(pair_bound, y2) < g_lisaRasterClipTopBound)
+                goto advance_polygon;
+            pair_bound = LISA_SCENE_MIN(y1, y0);
+            g_lisaAdaptivePerspective21BoundScratch = pair_bound;
+            if (pair_bound < y2)
+                g_lisaAdaptivePerspective21BoundScratch = pair_bound;
+            edge = g_lisaRasterClipBottomBound;
+            g_lisaAdaptivePerspective21FirstVertexWord = first;
+            if (edge < LISA_SCENE_MIN(pair_bound, y2))
+                goto advance_polygon;
+        }
+
+        /* A winding/depth decision restores the fast path for the next polygon. */
+        full_bounds = 0;
+        third = g_lisaAdaptivePerspective21ThirdVertexWord;
+        second = g_lisaAdaptivePerspective21SecondVertexWord;
+        g_lisaAdaptivePerspective21FirstVertexWord = first;
+        y2 = vertices[third + 1u];
+        y1 = vertices[second + 1u];
+        x1 = vertices[second];
+        third = g_lisaAdaptivePerspective21ThirdVertexWord;
+        x2 = vertices[third];
+        x0 = vertices[first];
+        y0 = vertices[first + 1u];
+        area = LISA_SCENE_ADD(
+            LISA_SCENE_MUL(LISA_SCENE_SUB(y1 >> 4, y0 >> 4),
+                           LISA_SCENE_SUB(x2 >> 4, x1 >> 4)),
+            LISA_SCENE_MUL(LISA_SCENE_SUB(y2 >> 4, y1 >> 4),
+                           LISA_SCENE_SUB(x0 >> 4, x1 >> 4)));
+        mask = g_lisaSceneOrientationMask;
+        area ^= mask;
+        second = g_lisaAdaptivePerspective21SecondVertexWord;
+        third = g_lisaAdaptivePerspective21ThirdVertexWord;
+        z1 = vertices[second + 2u];
+        g_lisaAdaptivePerspective21BoundOrArea = area;
+        z2 = vertices[third + 2u];
+        z0 = vertices[first + 2u];
+        sum = LISA_SCENE_ADD(LISA_SCENE_ADD(z2, z1), z0);
+        if (sum <= 600 || area <= 0)
+            goto advance_polygon;
+
+        cursor = g_lisaSceneCommandCursor;
+        reset = g_lisaSceneResetState;
+        g_lisaAdaptivePerspective21Depth = sum >> 4;
+        packet = (volatile uint32_t *)(uintptr_t)cursor[0];
+        mip_index = -4;
+        if (reset == 1) {
+            /* Select mip level from wrapped shifted screen and UV shoelace magnitudes. */
+            sy2 = y2 >> 8;
+            sy0 = vertices[first + 1u] >> 8;
+            sx0 = vertices[first] >> 8;
+            sx2 = x2 >> 8;
+            sx1 = x1 >> 8;
+            sy1 = y1 >> 8;
+            screen_area = LISA_SCENE_ADD(
+                LISA_SCENE_ADD(
+                    LISA_SCENE_MUL(LISA_SCENE_ADD(sy1, sy2), LISA_SCENE_SUB(sx2, sx1)),
+                    LISA_SCENE_MUL(LISA_SCENE_ADD(sy2, sy0), LISA_SCENE_SUB(sx0, sx2))),
+                LISA_SCENE_MUL(LISA_SCENE_ADD(sy1, sy0), LISA_SCENE_SUB(sx1, sx0)));
+            screen_area = LISA_SCENE_MUL(screen_area, 3) >> 1;
+            screen_area = LISA_SCENE_MAGNITUDE(screen_area);
+            g_lisaAdaptivePerspective21ScreenArea = screen_area;
+
+            v2 = polygon->uv[5] >> 8;
+            v0 = polygon->uv[1] >> 8;
+            u2 = polygon->uv[4] >> 8;
+            u0 = polygon->uv[0] >> 8;
+            u1 = polygon->uv[2] >> 8;
+            v1 = polygon->uv[3] >> 8;
+            uv_area = LISA_SCENE_ADD(
+                LISA_SCENE_ADD(
+                    LISA_SCENE_MUL(LISA_SCENE_ADD(v0, v2), LISA_SCENE_SUB(u0, u2)),
+                    LISA_SCENE_MUL(LISA_SCENE_ADD(v1, v2), LISA_SCENE_SUB(u2, u1))),
+                LISA_SCENE_MUL(LISA_SCENE_ADD(v0, v1), LISA_SCENE_SUB(u1, u0)));
+            uv_area = LISA_SCENE_MAGNITUDE(uv_area);
+
+            screen_area = g_lisaAdaptivePerspective21ScreenArea;
+            g_lisaAdaptivePerspective21UvOrSelectedMip = uv_area;
+            if (screen_area > uv_area) {
+                mip_index = -5;
+            } else {
+                screen_area = g_lisaAdaptivePerspective21ScreenArea;
+                g_lisaAdaptivePerspective21UvOrSelectedMip = uv_area;
+                if (LISA_SCENE_MUL(screen_area, 4) <= uv_area) {
+                    screen_area = g_lisaAdaptivePerspective21ScreenArea;
+                    g_lisaAdaptivePerspective21UvOrSelectedMip = uv_area;
+                    mip_index = LISA_SCENE_MUL(screen_area, 16) <= uv_area ? -2 : -3;
+                }
+            }
+        }
+        g_lisaAdaptivePerspective21UvOrSelectedMip = mip_index;
+
+        /* The bucket bias uses this signed material even if the packet overwrites it. */
+        object = g_lisaSceneActiveObject;
+        depth = g_lisaAdaptivePerspective21Depth;
+        material = (int16_t)object->option_a;
+        g_lisaAdaptivePerspective21Material = material;
+        use_perspective = depth <= 720 && (material < 100 || material == 200 ||
+                                           (material >= 300 && material <= 302));
+        if (use_perspective) {
+            /* Opcode 20 ends just before the expanded packet's lookup word. */
+            perspective = (volatile LisaExpandedTrianglePacket *)packet;
+            if (g_lisaAdaptivePerspective21Depth <= 480) {
+                perspective->z0 = vertices[first + 2u];
+                perspective->z1 = z1;
+                perspective->z2 = z2;
+            } else {
+                depth = g_lisaAdaptivePerspective21Depth;
+                g_lisaAdaptivePerspective21MeanDepth = sum / 3;
+                mean = g_lisaAdaptivePerspective21MeanDepth;
+                z0 = vertices[first + 2u];
+                steps = LISA_SCENE_SUB(720, depth);
+                /* Round the factor once to binary32 before the three x87 conversions. */
+                g_lisaAdaptivePerspective21DepthBlend = (float)((double)steps *
+                    *(volatile const float *)&g_lisaSceneDepthBlendStep);
+                scaled = (int32_t)((double)LISA_SCENE_SUB(z0, mean) * g_lisaAdaptivePerspective21DepthBlend);
+                mean = g_lisaAdaptivePerspective21MeanDepth;
+                perspective->z0 = LISA_SCENE_ADD(scaled, mean);
+                scaled = (int32_t)((double)LISA_SCENE_SUB(z1, mean) * g_lisaAdaptivePerspective21DepthBlend);
+                mean = g_lisaAdaptivePerspective21MeanDepth;
+                perspective->z1 = LISA_SCENE_ADD(scaled, mean);
+                g_lisaAdaptivePerspective21ThirdDepth = z2;
+                scaled = (int32_t)((double)LISA_SCENE_SUB(z2, mean) * g_lisaAdaptivePerspective21DepthBlend);
+                mean = g_lisaAdaptivePerspective21MeanDepth;
+                perspective->z2 = LISA_SCENE_ADD(scaled, mean);
+            }
+            x0 = vertices[first];
+            y0 = vertices[first + 1u];
+            perspective->opcode = 20;
+            perspective->x0 = x0;
+            perspective->y0 = y0;
+            selected = g_lisaAdaptivePerspective21UvOrSelectedMip;
+            perspective->x1 = x1;
+            perspective->y1 = y1;
+            perspective->x2 = x2;
+            perspective->y2 = y2;
+        } else {
+            affine = (volatile LisaBatchTrianglePacket *)packet;
+            x0 = vertices[first];
+            y0 = vertices[first + 1u];
+            affine->x0 = x0;
+            affine->y0 = y0;
+            affine->x1 = x1;
+            selected = g_lisaAdaptivePerspective21UvOrSelectedMip;
+            affine->y1 = y1;
+            affine->x2 = x2;
+            affine->y2 = y2;
+            affine->uv = (const int32_t *)polygon->uv;
+        }
+
+        /* A distinct finest image uses a signed tile column and a scaled row offset. */
+        tiled = 0;
+        if (selected == -5) {
+            mip = g_lisaSceneMipBinding;
+            texture = mip[0];
+            tiled = mip[-5] != texture;
+        }
+        if (use_perspective) {
+            u0 = polygon->uv[0];
+            v0 = polygon->uv[1];
+            if (tiled) {
+                quantized_u = u0 >> 14;
+                quantized_v = v0 >> 14;
+                perspective->uv[0] = (u0 & 0x3fff) << 2;
+                perspective->uv[1] = (v0 & 0x3fff) << 2;
+                perspective->uv[2] = (polygon->uv[2] & 0x3fff) << 2;
+                perspective->uv[3] = (polygon->uv[3] & 0x3fff) << 2;
+                perspective->uv[4] = (polygon->uv[4] & 0x3fff) << 2;
+                v2 = polygon->uv[5];
+                g_lisaAdaptivePerspective21QuantizedU = quantized_u;
+                g_lisaAdaptivePerspective21QuantizedV = quantized_v;
+                perspective->uv[5] = (v2 & 0x3fff) << 2;
+                texture = polygon->texture_offset;
+                mip = g_lisaSceneMipBinding;
+                texture = ((texture + ((uint32_t)quantized_v << 14)) << 2) + mip[quantized_u * 4];
+            } else {
+                u1 = polygon->uv[2];
+                perspective->uv[0] = u0;
+                v1 = polygon->uv[3];
+                perspective->uv[1] = v0;
+                u2 = polygon->uv[4];
+                mip = g_lisaSceneMipBinding;
+                perspective->uv[2] = u1;
+                perspective->uv[3] = v1;
+                v2 = polygon->uv[5];
+                mip_index = g_lisaAdaptivePerspective21UvOrSelectedMip;
+                perspective->uv[4] = u2;
+                perspective->uv[5] = v2;
+                texture = mip[mip_index];
+                texture += polygon->texture_offset;
+            }
+            cursor = g_lisaSceneCommandCursor;
+            perspective->texture = (uint8_t *)(uintptr_t)texture;
+            packet_end = (uint32_t)(uintptr_t)packet + offsetof(LisaExpandedTrianglePacket, lookup);
+        } else {
+            if (tiled) {
+                quantized_u = polygon->uv[0] >> 14;
+                affine->opcode = 22;
+                quantized_v = polygon->uv[1] >> 14;
+                texture = polygon->texture_offset;
+                g_lisaAdaptivePerspective21QuantizedU = quantized_u;
+                g_lisaAdaptivePerspective21QuantizedV = quantized_v;
+                texture = ((texture + ((uint32_t)quantized_v << 14)) << 2) + mip[quantized_u * 4];
+            } else {
+                mip = g_lisaSceneMipBinding;
+                mip_index = g_lisaAdaptivePerspective21UvOrSelectedMip;
+                texture = polygon->texture_offset;
+                affine->opcode = 17;
+                texture += mip[mip_index];
+            }
+            affine->texture = (uint8_t *)(uintptr_t)texture;
+            cursor = g_lisaSceneCommandCursor;
+            packet_end = (uint32_t)(uintptr_t)packet + BATCH_PACKET_BYTES;
+        }
+
+        g_lisaAdaptivePerspective21ActivePacket = packet;
+        next_cursor = cursor + 2;
+        depth = g_lisaAdaptivePerspective21Depth;
+        *next_cursor = packet_end;
+        depth = LISA_SCENE_SUB(depth, 80);
+        g_lisaAdaptivePerspective21Depth = depth;
+        if (material == 210)
+            g_lisaAdaptivePerspective21Depth = LISA_SCENE_SUB(depth, 84);
+        else if (material >= 100)
+            g_lisaAdaptivePerspective21Depth = LISA_SCENE_SUB(g_lisaAdaptivePerspective21Depth, 92);
+        if (g_lisaAdaptivePerspective21Depth < 0)
+            g_lisaAdaptivePerspective21Depth = 0;
+        if (g_lisaAdaptivePerspective21Depth >= 6000)
+            g_lisaAdaptivePerspective21Depth = 5999;
+        buckets = (volatile uint32_t *)g_lisaDepthBuckets;
+        depth = g_lisaAdaptivePerspective21Depth;
+        cursor = g_lisaSceneCommandCursor;
+        g_lisaSceneCommandCursor = (uint32_t *)next_cursor;
+        bucket = buckets + depth;
+        previous = *bucket;
+        cursor[1] = previous;
+        *bucket = (uint32_t)(uintptr_t)cursor;
+
+advance_polygon:
+        /* Slot 21 also continues on 17, keeping the extra bias for the entire run. */
+        following = *(volatile uint8_t *)(polygon + 1);
+        ++polygon;
+        remaining = g_lisaScenePolygonsRemaining;
+        g_lisaScenePolygon = (LisaScenePolygon *)polygon;
+        remaining = LISA_SCENE_SUB(remaining, 1);
+        g_lisaScenePolygonsRemaining = remaining;
+    } while (following == 17 && remaining > 0);
+    remaining = g_lisaScenePolygonsRemaining;
+    g_lisaScenePolygonsRemaining = LISA_SCENE_ADD(remaining, 1);
+}
 #pragma optimize("", on)
 
 /* Keep new declarations after established definitions for VC4.2 symbol stability. */
