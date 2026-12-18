@@ -1,4 +1,27 @@
-# Native race confirmation dialog
+# Race confirmation dialog in C
+
+The [C owner](../../decomp/src/race.c) measures the restart prompt for type 2
+and quit for type 1. Other values pass the previous contents of the stack
+word below the return address to the background builder. This deliberate
+uninitialized read depends on pinned VC4.2 code generation. The same slot
+later sequences the font read before shade and width, and height before
+width after the blit. A first C build reordered those reads.
+
+The [comparison](../../tests/confirm_dialog/run.py) checks both prompt
+types across six language indices, changes the prompt and font between
+measurement and drawing, seeds two stale widths, and checks each DWORD
+of the 32,000-byte clear in both directions. A guarded case faults after
+four stores. The [native caller](../../tests/confirm_dialog/caller.c)
+uses the real background, text and blit routines with synthetic graphics
+callbacks. Changing scratch dispatch height from 480 to 481 must fail.
+See the [review](../../tracking/behavior/0x38880.json) for hashes and
+limits. These checks do not establish pixel fidelity or a race finish.
+
+## Historical instruction matching
+
+The following notes describe the retired assembly implementation and its
+frame and layout checks.
+
 
 Owner: `decomp/src/race.c`, `Race_DrawConfirmDialog`, RVA0x38880,
 complete466-byte cdecl entry. Original routine SHA-256:
@@ -9,7 +32,7 @@ The starting committed snapshot has992 relocation-aware matches,107 differences
 and no blockers. Historical EXACT comments and component receipts are not current
 instruction-match or executable-equality evidence.
 
-## Original instructions and callers
+### Original instructions and callers
 
 The identity-first project-local Ghidra session reads the complete466-byte entry
 and all three caller windows in Game_StateDispatcher at417C22/417C74/417C88.
@@ -27,7 +50,7 @@ The documented symbolic assembly exception recovers all466 bytes through the
 unchanged complete-extent relocation-aware comparison. No instruction payload,
 emit directive, new callee alias, range change or comparator exception is used.
 
-## Preserved behavior and bugs
+### Preserved behavior and bugs
 
 The existing scratch surface starts at the live surface pointer plus0x25800.
 Configure its original dispatch, publish the color lookup and clear8000 DWORDs
@@ -55,7 +78,7 @@ The original NOPs at438A2B and438A4A remain at their original offsets427 and458.
 They are authenticated instructions, not inserted alignment to hide a length
 mismatch. The superseded C body and its unused locals are removed.
 
-## Frame and relative layout
+### Frame and relative layout
 
 The storage-free20-byte borrowed frame asserts saved EDI/ESI/EBX, unset width
 at+12 and return address, alongside the existing1600-byte font slot/+4 alignment,
@@ -72,7 +95,7 @@ checks verify the complete body and final native frame. The existing relative
 layout audit additionally requires the original fourteen INT3 bytes before the
 next source owner, sub_00438A60. Original absolute placement remains open.
 
-## Compiler-private numeric identities
+### Compiler-private numeric identities
 
 Changing the complete race owner renumbers seven private doubles. Their original
 addresses, all3544 readonly contribution bytes, numeric offsets and public anchors
@@ -101,7 +124,7 @@ Ghidra session reauthenticates the full114/1066/1015/673-byte consumers at407C0,
 `96b076ee0df2e107c5b0b5019100e52cfc60580fcea6e00c06ce65dce7a94e22`.
 These are unchanged address correspondences, not new guessed destinations.
 
-## Complete-owner preservation
+### Complete-owner preservation
 
 The first in-place assembly candidate changed the x87 operand order in two
 previously matching C functions: heading29280/64 and easing358E0/43. It is rejected.

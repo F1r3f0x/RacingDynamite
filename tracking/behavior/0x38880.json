@@ -1,0 +1,45 @@
+{
+  "rva": 231552,
+  "symbol": "Race_DrawConfirmDialog",
+  "owner": "decomp/src/race.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "confirm-dialog-v1",
+  "scope": "Compare ordered shared reads, stores, calls and arguments, every scratch clear store and a boundary fault. Cover quit, restart, stale widths, callback changes and signed geometry. Mutate scratch height from 480 to 481. Native caller exercises both prompts.",
+  "assumptions": [
+    "Void cdecl at dispatcher sites 0x417c22, 0x417c74 and 0x417c88. Check preserved registers, ESP and DF on return.",
+    "Pinned x86 compiler preserves the unsupported prompt read at entry ESP-4 and emits a direction-sensitive DWORD clear."
+  ],
+  "exclusions": [
+    "Emulated callees are modeled. Native caller uses synthetic font, tiles, lookup tables and graphics callbacks. No dispatcher execution, pixel or gameplay claim.",
+    "No exhaustive aliasing, private stack beyond stale width, volatile registers, other flags or fault context."
+  ],
+  "fixtures": {
+    "tests/confirm_dialog/run.py": "c9e98cd2a19616075da59cb4fa76e40a6501e5a43283bd9e272fa4359edf1e8f",
+    "tests/confirm_dialog/caller.c": "4ab0256e0d137698588887df3700cd107859a538a194a4a570f8dde0f895b481",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_harness_v2.py": "6d1d0b94e244847d7cf02e4edf0c2e385d6382aacfc1a9dddf38cfc4b44f2715",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82",
+    "tools/matching_core.py": "56bd7503aa01043143cef4193d8fdb48a2b4a35598776716fec28171c6c1d42c",
+    "tools/vendor_runtime.py": "746ce6e23d58a049150d14a811f75c2ea5fd51916817ee276c593271e7aca17b",
+    "tools/windows_tracking.py": "9c9c4fcf86246173048f5aab5f50ab1eba1218f6567c207fe91b8a574a701a38",
+    "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
+  },
+  "review": {
+    "commit": "eb0f3f4280a8538c3a3955a35f2c9108a972a312",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/confirm-dialog-v1/eb0f3f4280a8538c3a3955a35f2c9108a972a312",
+    "result": "build/confirm-dialog/fd6b64615c414b7187e50b33b4461f88/result.json",
+    "result_sha256": "9b91200b1495a8b53dcb69cd02035d8d55e3af730c719d64bdcc4c39f6da5d44",
+    "owner_sha256": "37518ae6b42d7b1e5274889d6c7346baad86d192651843736d02b702f6014664",
+    "link_report_sha256": "70a64d33e97ae16b1759afe6641c72b938d8fe5d64b66bff77fffeab6c053656",
+    "cases_sha256": "e0886b28bce0d512512205281f06a664793ce2dc7a51f36dd370aa47efe95688",
+    "cases": 23,
+    "mutation_detections": 23,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 83
+    }
+  }
+}

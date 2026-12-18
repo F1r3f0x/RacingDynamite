@@ -16180,184 +16180,64 @@ int32_t g_raceTransitionBaseFrame[4] = {0,148,33,181};
 
 
 
-/* Borrowed stack view: unsupported prompt values read the unset width slot. */
-typedef struct RaceConfirmDialogFrame {
-    uint32_t saved_edi, saved_esi, saved_ebx;
-    int32_t unset_text_width;
-    uint32_t return_address;
-} RaceConfirmDialogFrame;
-typedef char RaceConfirmDialogNativeViews[(sizeof(RaceConfirmDialogFrame)==20 &&
-    offsetof(RaceConfirmDialogFrame,unset_text_width)==12 && sizeof(FontSlot)==1600 &&
+typedef char RaceConfirmDialogNativeViews[(sizeof(FontSlot)==1600 &&
     offsetof(FontSlot,alignment)==4 && sizeof(g_SystemFonts[1])==4 &&
     sizeof(g_restartConfirmStrings[0])==30 && sizeof(g_quitConfirmStrings[0])==30 &&
     offsetof(MenuPersistentSettings,menu_setting_difficulty)==0x593) ? 1 : -1];
 
-/*
- * @original Race_DrawConfirmDialog (IGN_WIN.EXE @ 0x00438880, race.c)
- * @fidelity EXACT
+/* @original Race_DrawConfirmDialog (IGN_WIN.EXE @ 0x00438880, race.c)
+ * Behavioral review: tracking/behavior/0x38880.json
  */
-/* Preserve native state reloads, inherited-DF clear, unset width and call order.
- * Complete C controls remain463/460/471 versus466 bytes. The two NOPs are the
- * original instructions at438A2B/438A4A, not inserted alignment or opcode data.
- * See docs/ghidra/windows_race_confirm_dialog_matching.md. */
-__declspec(naked)
 void Race_DrawConfirmDialog(void)
 {
-    __asm {
-        sub esp, 4
-        push ebx
-        push esi
-        push edi
-        mov esi, g_pGameSurfaceBuffer563D40
-        add esi, 0x25800
-        push 8
-        push 480
-        push 320
-        push 320
-        mov edi, esi
-        push esi
-        call Gfx_ConfigureDispatch
-        add esp, 20
-        mov eax, g_pGameColorLookup
-        mov ecx, 8000
-        mov g_spriteRenderLookup, eax
-        xor eax, eax
-        rep stosd
-        mov eax, g_ConfirmationPromptType
-        cmp eax, 2
-        jne confirm_measure_quit
-        mov eax, dword ptr [g_SystemFonts+4]
-        push eax
-        mov eax, dword ptr [g_gameSavedSettings.menu_setting_difficulty]
-        add eax, eax
-        lea ecx, [eax+eax*2]
-        lea eax, [ecx+ecx*4]
-        add eax, offset g_restartConfirmStrings
-        push eax
-        call Font_GetTextWidth
-        add esp, 8
-        jmp confirm_background
-confirm_measure_quit:
-        mov eax, g_ConfirmationPromptType
-        cmp eax, 1
-        jne confirm_unset_width
-        mov eax, dword ptr [g_SystemFonts+4]
-        push eax
-        mov eax, dword ptr [g_gameSavedSettings.menu_setting_difficulty]
-        add eax, eax
-        lea ecx, [eax+eax*2]
-        lea eax, [ecx+ecx*4]
-        add eax, offset g_quitConfirmStrings
-        push eax
-        call Font_GetTextWidth
-        add esp, 8
-        jmp confirm_background
-confirm_unset_width:
-        mov eax, [esp+12]
-confirm_background:
-        push 0
-        mov ecx, 148
-        cdq
-        push 0
-        push eax
-        push 0
-        sub eax, edx
-        sar eax, 1
-        sub ecx, eax
-        push ecx
-        call Menu_AddBackgroundNode
-        add esp, 20
-        push 320
-        push esi
-        call Menu_DrawBackground
-        add esp, 8
-        call Menu_ClearBackgroundNodes
-        mov ecx, dword ptr [g_SystemFonts+4]
-        mov ebx, g_ConfirmationPromptType
-        lea edx, [ecx+ecx*4]
-        lea eax, [edx+edx*4]
-        shl eax, 6
-        cmp ebx, 2
-        mov dword ptr g_fonts[eax+4], 1
-        jne confirm_draw_quit
-        push 12
-        mov eax, dword ptr [g_gameSavedSettings.menu_setting_difficulty]
-        push 160
-        add eax, eax
-        push ecx
-        lea ecx, [eax+eax*2]
-        lea eax, [ecx+ecx*4]
-        add eax, offset g_restartConfirmStrings
-        jmp confirm_draw_text
-confirm_draw_quit:
-        mov eax, g_ConfirmationPromptType
-        cmp eax, 1
-        jne confirm_blit
-        push 12
-        mov eax, dword ptr [g_SystemFonts+4]
-        push 160
-        push eax
-        mov eax, dword ptr [g_gameSavedSettings.menu_setting_difficulty]
-        add eax, eax
-        lea ecx, [eax+eax*2]
-        lea eax, [ecx+ecx*4]
-        add eax, offset g_quitConfirmStrings
-confirm_draw_text:
-        push eax
-        call Font_DrawText
-        add esp, 16
-confirm_blit:
-        mov eax, dword ptr [g_SystemFonts+4]
-        lea ecx, [eax+eax*4]
-        mov edx, g_pShadeTable5DFE64
-        lea eax, [ecx+ecx*4]
-        mov ecx, g_gameWidth553000
-        shl eax, 6
-        push ecx
-        push 320
-        push edx
-        mov dword ptr g_fonts[eax+4], 0
-        mov eax, g_gameHeight563C10
-        cdq
-        sub eax, edx
-        sar eax, 1
-        sub eax, 15
-        push eax
-        mov eax, ecx
-        cdq
-        sub eax, edx
-        sar eax, 1
-        sub eax, 160
-        push eax
-        push offset g_gameSurfaceBuffer563DB0
-        push 34
-        push 320
-        push 0
-        push 0
-        push esi
-        call Race_ShadeBlit
-        add esp, 44
-        mov ecx, g_gameHeight563C10
-        mov edx, g_gameWidth553000
-        nop
-        push 8
-        push ecx
-        push edx
-        push edx
-        push offset g_gameSurfaceBuffer563DB0
-        call Gfx_ConfigureDispatch
-        add esp, 20
-        mov ecx, g_pShadeTable5DFE64
-        mov g_spriteRenderLookup, ecx
-        nop
-        pop edi
-        pop esi
-        pop ebx
-        add esp, 4
-        ret
-    }
-}
+    uint8_t *scratch = g_pGameSurfaceBuffer563D40 + 0x25800;
+    /* Leave ESP-4 unset for unknown prompts. Reuse it to sequence live reads. */
+    volatile union { int32_t unset_width, reset_font, dispatch_height; } slot;
+    int32_t font, prompt, text_width, width, height;
+    const uint8_t *shade;
+    volatile FontSlot *fonts = g_fonts;
 
+    Gfx_ConfigureDispatch(scratch, 320, 320, 480, 8);
+    g_spriteRenderLookup = g_pGameColorLookup;
+    memset(scratch, 0, 32000);
+
+    if (g_ConfirmationPromptType == 2) {
+        font = g_FontId_Medium;
+        text_width = Font_GetTextWidth(g_restartConfirmStrings[g_gameLanguageId], font);
+    } else if (g_ConfirmationPromptType == 1) {
+        font = g_FontId_Medium;
+        text_width = Font_GetTextWidth(g_quitConfirmStrings[g_gameLanguageId], font);
+    } else {
+        text_width = slot.unset_width;
+    }
+    Menu_AddBackgroundNode(148 - text_width / 2, 0, text_width, 0, 0);
+    Menu_DrawBackground(scratch, 320);
+    Menu_ClearBackgroundNodes();
+
+    /* The background calls can change both the prompt and the current font. */
+    font = g_FontId_Medium;
+    prompt = g_ConfirmationPromptType;
+    fonts[font].alignment = 1;
+    if (prompt == 2) {
+        Font_DrawText(g_restartConfirmStrings[g_gameLanguageId], font, 160, 12);
+    } else if (g_ConfirmationPromptType == 1) {
+        font = g_FontId_Medium;
+        Font_DrawText(g_quitConfirmStrings[g_gameLanguageId], font, 160, 12);
+    }
+
+    slot.reset_font = g_FontId_Medium;
+    shade = g_pShadeTable5DFE64;
+    width = *(volatile int32_t *)&g_gameWidth553000;
+    fonts[slot.reset_font].alignment = 0;
+    height = *(volatile int32_t *)&g_gameHeight563C10;
+    Race_ShadeBlit(scratch, 0, 0, 320, 34, g_gameSurfaceBuffer563DB0,
+                   width / 2 - 160, height / 2 - 15, shade, 320, width);
+
+    slot.dispatch_height = *(volatile int32_t *)&g_gameHeight563C10;
+    width = *(volatile int32_t *)&g_gameWidth553000;
+    Gfx_ConfigureDispatch(g_gameSurfaceBuffer563DB0, width, width, slot.dispatch_height, 8);
+    g_spriteRenderLookup = g_pShadeTable5DFE64;
+}
 
 
 /* @original sub_00429280 (IGN_WIN.EXE @ 0x00429280, original source unknown)
