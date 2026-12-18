@@ -1,0 +1,46 @@
+{
+  "rva": 158112,
+  "symbol": "sub_004269A0",
+  "owner": "decomp/src/race_dynamics.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "mesh-reset-v1",
+  "scope": "Compare ordered reads, writes, FTOL results, mesh bytes, guard fault and setter, log and sound arguments. Exercise live counts, overlap, wrapping, precision and rounding. Change low-word increment from 100 to 101. Native caller checks mesh, descriptor option and sound request.",
+  "assumptions": [
+    "Void cdecl with one index at 0x422bf7 and 0x4264d1. DF clear, empty x87 stack and masked exceptions. Verify ESP, preserved registers, DF, control word and empty stack on return.",
+    "32-bit address arithmetic and shared scratch at 8000-byte strides. Use the locked CRT conversion."
+  ],
+  "exclusions": [
+    "Model setter, logging and sound calls in emulation. Native driver calls directly with audio disabled. No full collision or physics caller, playback or gameplay claim.",
+    "No scratch capacity inference, exhaustive aliasing, unmasked exceptions, fault context, private stack bytes, volatile registers or arithmetic and x87 condition flags."
+  ],
+  "fixtures": {
+    "tests/mesh_reset/run.py": "ec11c506df7bd8945eb9f688d4c38cb6a3bc46620f3c128f6053948428044b8f",
+    "tests/mesh_reset/caller.c": "e2b7a96c9181da634e03b97ffac159c95131187d6d6a98a25661f1096c406a82",
+    "tests/font_scan/contract.py": "cbf095437b152f8ff33f0a735545b43c35afc7266c56aa34692858ef423128f4",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_harness_v2.py": "6d1d0b94e244847d7cf02e4edf0c2e385d6382aacfc1a9dddf38cfc4b44f2715",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82",
+    "tools/matching_core.py": "56bd7503aa01043143cef4193d8fdb48a2b4a35598776716fec28171c6c1d42c",
+    "tools/vendor_runtime.py": "746ce6e23d58a049150d14a811f75c2ea5fd51916817ee276c593271e7aca17b",
+    "tools/windows_tracking.py": "9c9c4fcf86246173048f5aab5f50ab1eba1218f6567c207fe91b8a574a701a38",
+    "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
+  },
+  "review": {
+    "commit": "366439db2508080cd232ae3b7e89a11dd38797d6",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/mesh-reset-v1/366439db2508080cd232ae3b7e89a11dd38797d6",
+    "result": "build/mesh-reset/f23d21f5ff36471981547c8a80ec07d0/result.json",
+    "result_sha256": "cf2dc4b6d5c95146634bcbcd662a702425b736d95aee8fab622bba9964fe29f5",
+    "owner_sha256": "3b3119800abf36577c91227a107dbfb3ecefa9f550274b4e8478aca95b44fa47",
+    "link_report_sha256": "3e9f1a0610b6660743d264256905c94573c61b100a37893c842f2eb71ad25d8c",
+    "cases_sha256": "63efe46f6e62a184e240b8343d0b084dfdfb00142304e36b8debf39892e1e8c0",
+    "cases": 156,
+    "mutation_detections": 155,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 83
+    }
+  }
+}

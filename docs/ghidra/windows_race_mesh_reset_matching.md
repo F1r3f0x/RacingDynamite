@@ -1,4 +1,28 @@
-# Native changed-car mesh schedule
+# Changed-car mesh reset in C
+
+The [C owner](../../decomp/src/race_dynamics.c) keeps the cdecl entry and
+shared scratch storage. It copies forward and recomputes the signed word
+count after each store. Scaling reads the original model again and rechecks
+the vertex count after each triple. Changing the face count to −1 after
+the first store can stop the copy while both vertices still get scaled.
+
+The setter receives the original index with 100 added to its low 16 bits
+only. A nonzero return logs the mesh error and still plays group 2 sample 6.
+The racer pointer is read after logging. Z is truncated before X, then both
+integer coordinates are passed as floats in X, Z order.
+
+The [review](../../tracking/behavior/0x269a0.json) compares ordered accesses,
+conversion results, call arguments and scratch output against the original.
+The [runner](../../tests/mesh_reset/run.py) models the setter, logger and
+spatial sound boundary, including an injected failure and racer redirect.
+The [native caller](../../tests/mesh_reset/caller.c) uses the real setter
+and sound wrapper with audio disabled. Neither check establishes scratch
+capacity, audible output or a collision in gameplay.
+
+## Historical instruction matching
+
+The assembly and stack metadata below describe the archived implementation.
+
 
 Owner: `decomp/src/race_dynamics.c`, `sub_004269A0`, RVA0x269A0,
 complete403-byte cdecl entry. Original routine SHA-256:

@@ -15,168 +15,43 @@ const double g_raceChangedMeshScaleZ=1.6; /* VA00479D70 */
 #define ABS32(v) ((int32_t)(((uint32_t)(v)^(uint32_t)((int32_t)(v)>>31))-(uint32_t)((int32_t)(v)>>31)))
 #define TRACK_INDEX (*(volatile int32_t *)&g_CurrentTrackIndex)
 
-/* Borrowed native stack view, not persistent storage or an allocation bound. */
-typedef struct RaceChangedMeshFrame {
-    uint32_t saved_ebp, saved_edi, saved_esi, saved_ebx;
-    int32_t truncated_position;
-    uint32_t return_address;
-    int32_t racer_index;
-} RaceChangedMeshFrame;
-typedef char RaceChangedMeshNativeViews[(sizeof(RaceChangedMeshFrame)==28 &&
-    offsetof(RaceChangedMeshFrame,truncated_position)==16 &&
-    offsetof(RaceChangedMeshFrame,racer_index)==24 && sizeof(int32_t)==4 &&
-    sizeof(g_raceChangedMeshScaleX)==8 && sizeof(g_raceChangedMeshScaleY)==8 &&
-    sizeof(g_raceChangedMeshScaleZ)==8) ? 1 : -1];
-
-/* @original sub_004269A0 (IGN_WIN.EXE @ 0x004269A0, original source unknown)
- * Native live-count copy, x87 conversion and partial-word/publication schedule.
- * Complete C controls remain431 versus403 bytes. The NOP is the authenticated
- * original prologue instruction at4269B7. No inserted alignment or opcode data.
- * See docs/ghidra/windows_race_mesh_reset_matching.md.
- */
-__declspec(naked)
+/* @original sub_004269A0 (IGN_WIN.EXE @ 0x004269A0, original source unknown) */
 void sub_004269A0(int32_t racer_index)
 {
-    __asm {
-        mov ecx, [esp+4]
-        sub esp, 4
-        push ebx
-        lea eax, [ecx+ecx*8]
-        push esi
-        mov ebx, g_pGamePlayers
-        push edi
-        lea edx, [ecx+eax*2]
-        push ebp
-        nop
-        mov eax, [ebx+edx*4]
-        xor edx, edx
-        mov esi, g_ghostCarModels5DB000[eax*4]
-        mov eax, [esi]
-        mov ecx, [esi+4]
-        lea eax, [eax+eax*2]
-        lea ebx, [ecx+ecx*4]
-        lea ecx, [ecx+ebx*2]
-        add eax, ecx
-        add eax, 2
-        test eax, eax
-        jle mesh_scale_start
-        mov edi, esi
-        mov ecx, [esp+24]
-        lea eax, [ecx+ecx*4]
-        lea ebx, [eax+eax*4]
-        lea eax, [ebx+ebx*4]
-        shl eax, 6
-        lea ebx, g_raceChangedCarMeshScratch[eax]
-mesh_copy:
-        mov eax, [edi]
-        add edi, 4
-        mov [ebx], eax
-        add ebx, 4
-        inc edx
-        mov ebp, [esi]
-        mov eax, [esi+4]
-        mov ecx, eax
-        lea ebp, [ebp+ebp*2]
-        lea eax, [eax+eax*4]
-        lea ecx, [ecx+eax*2]
-        add ebp, ecx
-        add ebp, 2
-        cmp ebp, edx
-        jg mesh_copy
-mesh_scale_start:
-        xor ebx, ebx
-        mov eax, [esi]
-        cmp eax, ebx
-        jle mesh_publish
-        lea edi, [esi+8]
-        mov ecx, [esp+24]
-        lea eax, [ecx+ecx*4]
-        lea edx, [eax+eax*4]
-        lea eax, [edx+edx*4]
-        shl eax, 6
-        lea ebp, g_raceChangedCarMeshScratch[eax+8]
-mesh_scale:
-        fild dword ptr [edi]
-        add edi, 12
-        add ebp, 12
-        inc ebx
-        fmul g_raceChangedMeshScaleX
-        call _ftol
-        mov [ebp-12], eax
-        fild dword ptr [edi-8]
-        fmul g_raceChangedMeshScaleY
-        call _ftol
-        mov [ebp-8], eax
-        fild dword ptr [edi-4]
-        fmul g_raceChangedMeshScaleZ
-        call _ftol
-        mov [ebp-4], eax
-        cmp [esi], ebx
-        jg mesh_scale
-mesh_publish:
-        mov eax, [esp+24]
-        push 0
-        add ax, 100
-        push -1
-        mov ecx, [esp+32]
-        push 0
-        lea edx, [ecx+ecx*4]
-        push eax
-        push 1
-        lea eax, [edx+edx*4]
-        mov ebx, g_pRaceCarDescriptors5DB02C
-        lea eax, [eax+eax*4]
-        shl eax, 6
-        add eax, offset g_raceChangedCarMeshScratch
-        push eax
-        mov eax, [esp+48]
-        shl eax, 5
-        add eax, ebx
-        push eax
-        call Lisa_SetDynamicObjectMesh
-        add esp, 28
-        test eax, eax
-        je mesh_sound
-        push offset g_raceRoadResetMeshError
-        call Log_Printf
-        add esp, 4
-mesh_sound:
-        mov esi, [esp+24]
-        mov eax, [esp+24]
-        shl esi, 8
-        mov ecx, g_pGameRacerStates
-        add esi, eax
-        lea edx, [esi+esi*8]
-        lea esi, [eax+edx*2]
-        fld qword ptr [ecx+esi*4+16]
-        lea esi, [ecx+esi*4]
-        call _ftol
-        mov [esp+16], eax
-        sub esp, 4
-        fld qword ptr [esi]
-        fild dword ptr [esp+20]
-        fstp dword ptr [esp]
-        call _ftol
-        mov [esp+20], eax
-        sub esp, 4
-        fild dword ptr [esp+24]
-        push 0
-        push 22000
-        push 65536
-        push 0
-        push 6
-        push 2
-        fstp dword ptr [esp+24]
-        push 0
-        call Race_PlaySpatialSound
-        add esp, 36
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, 4
-        ret
+    uint32_t index = (uint32_t)racer_index;
+    uint32_t model = *(const volatile uint32_t *)((uintptr_t)g_pGamePlayers + index * 76u);
+    const volatile int32_t *source = (const volatile int32_t *)g_ghostCarModels5DB000[model];
+    volatile int32_t *mesh = (volatile int32_t *)((uintptr_t)g_raceChangedCarMeshScratch + index * 8000u);
+    uint32_t vertices, polygons, option;
+    int32_t i, x, z;
+    const volatile uint8_t *racer;
+
+    /* Recheck both counts after each word, even when the buffers overlap. */
+    for (i = 0; ; ++i) {
+        vertices = source[0];
+        polygons = source[1];
+        if (i >= (int32_t)(2u + 3u * vertices + 11u * polygons))
+            break;
+        mesh[i] = source[i];
     }
+
+    for (i = 0; i < source[0]; ++i) {
+        uint32_t offset = 2u + 3u * i;
+        mesh[offset] = (int32_t)(source[offset] * g_raceChangedMeshScaleX);
+        mesh[offset + 1] = (int32_t)(source[offset + 1] * g_raceChangedMeshScaleY);
+        mesh[offset + 2] = (int32_t)(source[offset + 2] * g_raceChangedMeshScaleZ);
+    }
+
+    /* ADD AX leaves the upper half of the argument intact. */
+    option = (index & 0xffff0000u) | (uint16_t)(index + 100u);
+    if (Lisa_SetDynamicObjectMesh(g_pRaceCarDescriptors5DB02C + index,
+            (const volatile LisaObjectMesh *)mesh, (void *)1, option, 0, 0xffffffffu, 0))
+        Log_Printf(g_raceRoadResetMeshError);
+
+    racer = (const volatile uint8_t *)((uintptr_t)g_pGameRacerStates + index * 0x484cu);
+    z = (int32_t)*(const volatile double *)(racer + 16);
+    x = (int32_t)*(const volatile double *)racer;
+    Race_PlaySpatialSound(0, 2, 6, 0, 65536, 22000, 0, (float)x, (float)z);
 }
 
 /* _ftol consumes an unrounded ST(0) difference; C double spills would round it. */
