@@ -73,3 +73,34 @@ found two extra 32-bit reads at 0x54f984 and 0x54f980 after the timer and
 threshold reads in [volume case 0](../../tests/race_doppler/run.py).
 Placing the handler after that update preserves its single timer sample.
 Recheck this access sequence after changes to the shared translation unit.
+
+## Landing dust
+
+The [vehicle dispatcher](../ghidra/windows_race_effects_dispatch.md) calls
+[0x338d0](../../tracking/behavior/0x338d0.json) third. The landing word at
+racer +0x278 must equal 1. The first in-range rear surface wins, even if
+its byte disables dust. Only tags 1, 3, 4, 11, 13, 14, 21, 23 and 24
+enable it in the original table. The gate runs once. Each puff reloads
+the player and signed wheel radius, and later puffs reload the racer.
+
+The first pair uses X/Z at +0x68/+0x70 and the second at +0x48/+0x50.
+Each pair adds then subtracts the rotated radius. Each type 1 packet uses
+four draws and keeps the last two scratch words. A rejected publication
+still consumes the draws and leaves the next attempt enabled.
+
+The [paired cases](../../tests/race_landing_dust/run.py) compare shared
+accesses, conversions, publication order, RNG and pool state, including
+four first faults. Using the first center for puff three fails both the
+comparison and the [native dispatcher](../../tests/race_landing_dust/caller.c).
+An initial loop spilled the angle and products to binary64. The C paths
+now keep the angle extended through X and Y before computing the sine.
+With heading 3 × 2⁻⁵⁵, radius 1 and X = 1 + 2⁻⁴⁸, the linked native caller
+gets 1023 at 64-bit precision and 1024 at 53 bits. Unicorn gives 1024
+for both images at both settings, so those paired cases alone cannot
+verify native trigonometric precision. The tests exclude unmasked traps,
+fault recovery, rendered appearance and full gameplay.
+
+As with type 5, placing this C body before the volume update introduced
+two extra timer reads. Keeping it after the update restored the single
+sample. Recheck the [volume replay](../../tests/race_doppler/run.py)
+when changing the owner.

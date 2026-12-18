@@ -1,0 +1,47 @@
+{
+  "rva": 211152,
+  "symbol": "sub_004338D0",
+  "owner": "decomp/src/race.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "race-landing-dust-v1",
+  "scope": "Four type 1 landing puffs. Compare ordered shared reads, writes, RNG, FTOL results, packets, pool, scratch tails, first faults and final state. Exercise both surface choices across all 40 tags, wrapped indices, live racer and model changes, rejection, replacement and exceptional coordinates. Mutation keeps the first center for the third puff.",
+  "assumptions": [
+    "Authenticated 1727-byte entry SHA-256 94838ed3b0e11a58d468e53a2cbd1fda2daea69656e53d97ca59952a2c14d3fa. Check the 81-byte dispatcher and call at VA 0x42bc65. Execute original RNG, CRT draws, FTOL and publisher.",
+    "Pinned VC4.2 /TC x86 cdecl void(void). Check return address, ESP, nonvolatiles and clear DF. Empty x87 stack, masked exceptions. Compare returning control, TOP, tags and exception bits over twelve precision and rounding settings.",
+    "Native dispatcher at zero speed checks the landing gate, centers, four packets, stale tail, next CRT draw and 64-bit versus 53-bit position boundary. Wrong third center exits 86."
+  ],
+  "exclusions": [
+    "Unicorn gives X = 1024 in both images at both precision settings in the nearest-rounding edge case. The linked candidate gives 1023 at 64 bits and 1024 at 53 bits. No native retail comparison or exhaustive trig accuracy claim.",
+    "Fault cases stop at the first inaccessible field. No recovery, private stack, intermediate x87 state, volatile registers, unmasked traps, arbitrary aliasing, concurrent writes, rendered appearance or whole-game verdict."
+  ],
+  "fixtures": {
+    "tests/race_landing_dust/run.py": "5eef37aab88da2c5bdea3ae12d3d12adb31dd5d6d09ff37665cc092654891cec",
+    "tests/race_landing_dust/caller.c": "eaa3067b600f767d62153cd8f8350c3e0ef1a0d0a8dbd29036cb6d46c4acd776",
+    "tests/font_scan/contract.py": "cbf095437b152f8ff33f0a735545b43c35afc7266c56aa34692858ef423128f4",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_harness_v2.py": "6d1d0b94e244847d7cf02e4edf0c2e385d6382aacfc1a9dddf38cfc4b44f2715",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82",
+    "tools/matching_core.py": "56bd7503aa01043143cef4193d8fdb48a2b4a35598776716fec28171c6c1d42c",
+    "tools/vendor_runtime.py": "746ce6e23d58a049150d14a811f75c2ea5fd51916817ee276c593271e7aca17b",
+    "tools/windows_tracking.py": "9c9c4fcf86246173048f5aab5f50ab1eba1218f6567c207fe91b8a574a701a38",
+    "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
+  },
+  "review": {
+    "commit": "1e5d435eacc5f7910decc94c6a58d515051dc5bb",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/race-landing-dust-v1/1e5d435eacc5f7910decc94c6a58d515051dc5bb",
+    "result": "build/race-landing-dust/4ccf0117c58a435088165fdd5b28f5ae/result.json",
+    "result_sha256": "31f38f3b80674e1607531ec25707b6f18758136b24c60b218aab27fb5f71d72b",
+    "owner_sha256": "23ad40dd175532b5dccc746a11ff8372ff85af61e9bfbba5fd14bc7cbada8a4e",
+    "link_report_sha256": "fce2c797ff373a48bb9362603f2d346a179414e3137178ee09f1dbf9b32ef63e",
+    "cases_sha256": "2a8a560b1b08ca7d2d1b027ce8399c5dcd80a9f28213f5af97ed75f6ba47b8f3",
+    "cases": 179,
+    "mutation_detections": 70,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 86
+    }
+  }
+}

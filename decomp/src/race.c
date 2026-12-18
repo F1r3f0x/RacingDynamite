@@ -3677,93 +3677,6 @@ void sub_004333E0(void)
     }
 }
 
-/* @original sub_004338D0 (IGN_WIN.EXE @ 0x004338D0, original source unknown) */
-void sub_004338D0(void)
-{
-    uint32_t offset = (uint32_t)g_ActiveVehicleIndex * 0x484cu;
-    uint32_t racer = (uint32_t)g_pGameRacerStates + offset;
-    uint32_t player;
-    volatile uint32_t players;
-    uint32_t model;
-    const volatile int32_t *radius;
-    int32_t surface;
-    volatile uint32_t *output = (volatile uint32_t *)&g_raceParticleScratch;
-    if (*(const volatile int32_t *)(racer + 0x278u) != 1) return;
-    surface = *(const volatile int32_t *)(racer + 0x158u);
-    if (surface < 0 || surface > 39) {
-        surface = *(const volatile int32_t *)(racer + 0x15cu);
-        if (surface < 0 || surface > 39) surface = 0;
-    }
-    if (((volatile uint8_t *)g_raceDustSurfaceBytes)[surface] != 1) return;
-    /* Position products remain extended across the first two _ftol calls.
-     * Four expansions preserve the original per-puff state reloads and order. */
-#define RACE_LANDING_PUFF(X_OFFSET, Z_OFFSET, X_ADD, Z_ADD, EARLY_ZERO, LATE_AGE, EARLY_INDEX) \
-    if (EARLY_INDEX) player = (uint32_t)g_ActiveVehicleIndex * 76u; \
-    __asm { mov esi, racer } \
-    __asm { fld qword ptr [esi + 0xf8] } \
-    __asm { fadd g_raceLandingAngleOffset } \
-    if (!EARLY_INDEX) player = (uint32_t)g_ActiveVehicleIndex * 76u; \
-    players = (uint32_t)g_pGamePlayers; \
-    __asm { fld st(0) } \
-    __asm { fcos } \
-    model = *(const volatile uint32_t *)(players + player); \
-    radius = &g_pRaceWheelModelGeometry563DA4[model * 4u].unclassified_08; \
-    __asm { mov eax, radius } \
-    __asm { fild dword ptr [eax] } \
-    __asm { fxch st(2) } \
-    __asm { fsin } \
-    output[0] = 1; \
-    __asm { fxch st(1) } \
-    __asm { fmul st, st(2) } \
-    __asm { fxch st(1) } \
-    __asm { fmulp st(2), st } \
-    __asm { X_ADD qword ptr [esi + X_OFFSET] } \
-    __asm { fmul g_raceLandingFixedScale } \
-    __asm { call _ftol } \
-    __asm { mov dword ptr [g_raceParticleScratch + 4], eax } \
-    __asm { fld qword ptr [esi + 8] } \
-    __asm { fmul g_raceLandingFixedScale } \
-    __asm { call _ftol } \
-    __asm { mov dword ptr [g_raceParticleScratch + 8], eax } \
-    __asm { Z_ADD qword ptr [esi + Z_OFFSET] } \
-    __asm { fmul g_raceLandingFixedScale } \
-    __asm { call _ftol } \
-    __asm { mov dword ptr [g_raceParticleScratch + 12], eax } \
-    output[4] = (uint32_t)(int32_t)(((double)Random_GetUnitFloat() * g_raceLandingNoiseRange - g_raceLandingNoiseBias) * g_raceLandingFixedScale); \
-    output[5] = (uint32_t)-1024; \
-    output[6] = (uint32_t)(int32_t)(((double)Random_GetUnitFloat() * g_raceLandingNoiseRange - g_raceLandingNoiseBias) * g_raceLandingFixedScale); \
-    output[8] = 0; \
-    if (EARLY_ZERO) output[10] = 0; \
-    output[7] = 1024; \
-    output[9] = 4; \
-    output[11] = 204; \
-    if (!EARLY_ZERO) output[10] = 0; \
-    output[12] = (uint32_t)(int32_t)(((double)Random_GetUnitFloat() * g_raceLandingSizeRange + g_raceLandingSizeRange) * g_raceLandingFixedScale); \
-    output[13] = (uint32_t)(int32_t)(((double)Random_GetUnitFloat() * g_raceLandingNoiseRange + g_raceLandingNoiseRange) * g_raceLandingFixedScale); \
-    output[15] = 0; \
-    output[16] = 0; \
-    output[17] = 0; \
-    output[18] = 0; \
-    output[19] = 0; \
-    output[20] = 0; \
-    if (!LATE_AGE) output[21] = 0; \
-    output[14] = (uint32_t)g_raceSmokeFrames; \
-    output[22] = 40; \
-    if (LATE_AGE) output[21] = 0; \
-    sub_00434380((const SceneryParticle *)&g_raceParticleScratch);
-    RACE_LANDING_PUFF(0x68, 0x70, fadd, fadd, 0, 0, 0)
-    offset = (uint32_t)g_ActiveVehicleIndex * 0x484cu;
-    racer = (uint32_t)g_pGameRacerStates + offset;
-    RACE_LANDING_PUFF(0x68, 0x70, fsubr, fsubr, 1, 1, 1)
-    offset = (uint32_t)g_ActiveVehicleIndex * 0x484cu;
-    racer = (uint32_t)g_pGameRacerStates + offset;
-    RACE_LANDING_PUFF(0x48, 0x50, fadd, fadd, 0, 1, 1)
-    offset = (uint32_t)g_ActiveVehicleIndex * 0x484cu;
-    racer = (uint32_t)g_pGameRacerStates + offset;
-    RACE_LANDING_PUFF(0x48, 0x50, fsubr, fsubr, 0, 1, 1)
-#undef RACE_LANDING_PUFF
-}
-
 const volatile double g_raceDirtMinimumSpeed = 5.0; /* VA0047A380 */
 const volatile double g_raceDirtVelocityScale = 1.0 / 3.5; /* VA0047A388 */
 const volatile double g_raceDirtVerticalScale = 1.0 / 15.0; /* VA0047A390 */
@@ -8917,6 +8830,95 @@ advance_source:
 #undef g_raceDopplerGain
 #undef g_raceDopplerFixed
 
+
+/* Keep landing dust after the volume update. Earlier placement makes
+ * VC4.2 read the live timer three times in sub_0042AA00. */
+/* @original sub_004338D0 (IGN_WIN.EXE @ 0x004338D0, original source unknown)
+ * Landing dust. Test the surface once, but reload the car and wheel model
+ * between publications. The publisher copies both stale trailing words. */
+void sub_004338D0(void)
+{
+    uint32_t offset = (uint32_t)g_ActiveVehicleIndex * 0x484cu;
+    const volatile uint8_t *racer = g_pGameRacerStates + offset;
+    volatile SceneryParticle *dust = &g_raceParticleScratch;
+    const volatile double *center;
+    uint32_t player, model;
+    int32_t surface, puff, radius;
+    double angle, dx, dz;
+
+    if (*(const volatile int32_t *)(racer + 0x278) != 1)
+        return;
+    surface = *(const volatile int32_t *)(racer + 0x158);
+    if (surface < 0 || surface > 39) {
+        surface = *(const volatile int32_t *)(racer + 0x15c);
+        if (surface < 0 || surface > 39)
+            surface = 0;
+    }
+    if (((volatile uint8_t *)g_raceDustSurfaceBytes)[surface] != 1)
+        return;
+
+    /* The first player lookup follows the angle read. The others start
+     * before it. Keep each path straight through the conversions so VC4.2
+     * retains extended precision, including the angle across X and Y. */
+#define LANDING_POSITION(early, op) do { \
+        if (early) player = (uint32_t)g_ActiveVehicleIndex * 76u; \
+        angle = *(const volatile double *)(racer + 0xf8) + g_raceLandingAngleOffset; \
+        if (!early) player = (uint32_t)g_ActiveVehicleIndex * 76u; \
+        model = *(const volatile uint32_t *)(g_pGamePlayers + player); \
+        radius = g_pRaceWheelModelGeometry563DA4[model * 4u].unclassified_08; \
+        dx = cos(angle) * radius; \
+        dz = sin(angle) * radius; \
+        dust->type = 1; \
+        dust->pos_x = (int32_t)((center[0] op dx) * g_raceLandingFixedScale); \
+        dust->pos_y = (int32_t)(*(const volatile double *)(racer + 8) * g_raceLandingFixedScale); \
+        dust->pos_z = (int32_t)((center[1] op dz) * g_raceLandingFixedScale); \
+    } while (0)
+    for (puff = 0; puff < 4; ++puff) {
+        if (puff != 0) {
+            offset = (uint32_t)g_ActiveVehicleIndex * 0x484cu;
+            racer = g_pGameRacerStates + offset;
+        }
+        center = (const volatile double *)(racer + (puff < 2 ? 0x68 : 0x48));
+        if (puff == 0) {
+            LANDING_POSITION(0, +);
+        } else if (puff & 1) {
+            LANDING_POSITION(1, -);
+        } else {
+            LANDING_POSITION(1, +);
+        }
+#undef LANDING_POSITION
+        dust->vel_x = (int32_t)((Random_GetUnitFloat() * g_raceLandingNoiseRange -
+                                 g_raceLandingNoiseBias) * g_raceLandingFixedScale);
+        dust->vel_y = -1024;
+        dust->vel_z = (int32_t)((Random_GetUnitFloat() * g_raceLandingNoiseRange -
+                                 g_raceLandingNoiseBias) * g_raceLandingFixedScale);
+        dust->gravity = 0;
+        if (puff == 1)
+            dust->field_28 = 0;
+        dust->drag = 1024;
+        dust->field_24 = 4;
+        dust->field_2c = 204;
+        if (puff != 1)
+            dust->field_28 = 0;
+        dust->rot_x = (int32_t)((Random_GetUnitFloat() * g_raceLandingSizeRange +
+                                 g_raceLandingSizeRange) * g_raceLandingFixedScale);
+        dust->rot_y = (int32_t)((Random_GetUnitFloat() * g_raceLandingNoiseRange +
+                                 g_raceLandingNoiseRange) * g_raceLandingFixedScale);
+        dust->field_3c = 0;
+        dust->field_40 = 0;
+        dust->field_44 = 0;
+        dust->field_48 = 0;
+        dust->field_4c = 0;
+        dust->life = 0;
+        if (puff == 0)
+            dust->field_54 = 0;
+        dust->rot_z = (int32_t)g_raceSmokeFrames;
+        dust->field_58 = 40;
+        if (puff != 0)
+            dust->field_54 = 0;
+        sub_00434380((const SceneryParticle *)dust);
+    }
+}
 
 /* Keep the type 5 body after the dynamic volume update. With this body
  * earlier, VC4.2 rereads the live race timer in sub_0042AA00. */

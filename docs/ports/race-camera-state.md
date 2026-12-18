@@ -162,3 +162,18 @@ bind the unchanged model digests and fresh hardware results. The
 and interrupted diagnostic attempts remain retained. This renews the native
 binding of existing acceptances; it adds no camera function acceptance or
 whole-game coverage and preserves the exclusions above.
+
+## Caller offsets during the landing dust port
+
+The [first vehicle replay](../../build/port-proofs/05a1d52ee5da30ff8744cd4f0bcf9c5d11545a4f/run-8t0a_g0n/build/race-vehicle-camera/9c28e27cdada4c5b8b10ea29e671a18c/reference-inputs.json)
+timed out in the forced finish-product spill control. VC4.2 moved both
+call operands in that control to offsets 241 and 753 in the parent.
+The driver used the candidate offsets 240 and 752. The [fixture](../../tests/race_camera/native_controls.py)
+now decodes each object's spans and shares a driver only across identical
+boundaries. Each linked image must agree with its driver.
+
+The [vehicle](../../tracking/behavior/0x42d70.json) and
+[smoothing](../../tracking/behavior/0x44c20.json) refreshes keep the same
+case digests and native inputs. Both candidates completed 39,720 native
+comparisons. All five controls failed the intended comparison, including
+the finish-product spill at case 4880. The parent remains open.

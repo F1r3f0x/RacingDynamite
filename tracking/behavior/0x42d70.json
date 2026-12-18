@@ -16,7 +16,8 @@
     "Native initially-clear masked status compared directly at runtime, not inferred from Unicorn. Emulated stickyflags, modeled state/table interference, readonly/absent/truncated buffers and first-fault prefixes additionally covered",
     "Final C retains finite extended-value comparisons and uses explicit stored-NaN classification for original C3 unordered path. Native rejected-V3 diagnostic originalSW0x21 versus draft0x01 atPC24/nearest/input0/NaNspeed/divisor2147483647; final C matches. Underflow first-product, zoom-before-store and finish-product boundaries have independently failing controls",
     "Only two complete source definitions change; all other source bodies/old fixtures and accepted contracts retained. Unchanged sibling generated-code differences are replayed through fresh production link and receive no extra credit",
-    "Native binding renewed for measured EAX/ECX allocation of the same third caller parameter. Require canonical MOV fromEBP+16, decoded one-register PUSH, direct CALL and4byte cleanup boundaries; seed both volatile argument registers. Original EBX vehicle route, exact complete state/FP/ABI checks, all model cases, primary mutation and auxiliary precision mutations retained. Exact model evidence digest and native raw input digest equal prior review. Saving model-cases.json before native does not change the tests. Prior review/source/evidence retained; no new function acceptance from this renewal."
+    "Native binding renewed for measured EAX/ECX allocation of the same third caller parameter. Require canonical MOV fromEBP+16, decoded one-register PUSH, direct CALL and4byte cleanup boundaries; seed both volatile argument registers. Original EBX vehicle route, exact complete state/FP/ABI checks, all model cases, primary mutation and auxiliary precision mutations retained. Exact model evidence digest and native raw input digest equal prior review. Saving model-cases.json before native does not change the tests. Prior review/source/evidence retained; no new function acceptance from this renewal.",
+    "Landing dust review refresh. Measure the two caller spans separately in every control object and share a native driver only for identical boundaries. Linked spans, raw input hashes, model case digests and all mutation checks verified. Camera production sources unchanged."
   ],
   "exclusions": [
     "Full control-parent entry/routing/remaining continuation and other CALLsites are outside executed native boundary; parent remains hybrid/open.17b8f0c whole-game checkpoint predates this pair",
@@ -33,7 +34,7 @@
     "tests/race_camera/mutations.py": "45e9ba2e627f4a8680a05f22f64fedd780dd44a0fda16fde3bf7b26db4529a81",
     "tests/race_camera/original_controls.py": "22b214b3dc359540a4bad69d7b4fbabf9904ab4fb4d57c5837a4d5811c8ac3dd",
     "tests/race_camera/native_calls.py": "ff6833a04b83fb0098520ccc3f5015520fae1fd83132638de34788605846f9ea",
-    "tests/race_camera/native_controls.py": "aaca5b8abda1cf276ff37fc16b89a4c8540bf42c42978bcedc629570cfa162b5",
+    "tests/race_camera/native_controls.py": "9b75c3278f4a4bcb0f4d4ebc54c0cea247b97d52145b35f9905d242022036723",
     "tests/race_camera/caller.c": "41114228491bac9ca4f9a9b7c9e937f7136a07b4ab082cf8409dfdcf602eba8e",
     "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
     "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
@@ -42,13 +43,13 @@
     "tools/vendor_runtime.py": "746ce6e23d58a049150d14a811f75c2ea5fd51916817ee276c593271e7aca17b"
   },
   "review": {
-    "commit": "9f1254fa9a143a57de06db71db652d75ac45ef7a",
+    "commit": "47a107b6d2b142c8516efc57716c8a330af37e65",
     "source_snapshot_kind": "tree",
-    "source_ref": "refs/candidates/refresh-race-vehicle-camera-v1/9f1254fa9a143a57de06db71db652d75ac45ef7a",
-    "result": "build/race-vehicle-camera/c14486f410b44bf98c417f47d7a30c50/result.json",
-    "result_sha256": "406edb679ee8e1eb9f97b992469709dc9c1d2cd1d870dfc751db65d4437b293d",
-    "owner_sha256": "14947482a02d484c09d2b252d9d989c1f7694c4bb50268fedb18f2813f4bd324",
-    "link_report_sha256": "f5ee0b63f498b48c7ab40cab9f6470f6a6b8d2330c77ba87e0a42189f9d88005",
+    "source_ref": "refs/candidates/refresh-race-vehicle-camera-v1/47a107b6d2b142c8516efc57716c8a330af37e65",
+    "result": "build/race-vehicle-camera/667666be25b2411982d96427de281965/result.json",
+    "result_sha256": "ff35eaa1f5e2e1a51e4825d22ea810fb74220ea196d424a6b03bd59fd9dfb75a",
+    "owner_sha256": "23ad40dd175532b5dccc746a11ff8372ff85af61e9bfbba5fd14bc7cbada8a4e",
+    "link_report_sha256": "fce2c797ff373a48bb9362603f2d346a179414e3137178ee09f1dbf9b32ef63e",
     "cases_sha256": "702e28896fa0421b481782ed45852cd2478619de00f08276d7da8e67ae9c172c",
     "cases": 3492,
     "mutation_detections": 1396,
