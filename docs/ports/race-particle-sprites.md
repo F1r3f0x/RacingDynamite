@@ -137,3 +137,32 @@ list, five packets and the subsequent CRT draw. Changing the kind 8 word
 at +0x2c from 53 to 52 fails both controls. Scripted pointer changes and
 first faults are emulator tests. The review excludes portable uninitialized
 behavior, empty x87 register contents, concurrency and rendered appearance.
+
+## Type 3 racer relocation
+
+The [type 3 handler](../../tracking/behavior/0x2ed60.json) takes the racer
+index, age and lifetime from the three velocity fields. At age zero it saves
+the racer's position and yaw, hides objects, publishes a flare and 15 pieces
+of debris, and requests sound. It resolves voices on the affected racer but
+clears the flags on the **active** racer, even for a stale handle. With
+exactly 20 ticks left and drag equal to one it publishes ten type 11 records
+and requests a second sound.
+
+Motion starts when age exceeds lifetime minus 40. Reverse section 10000
+falls back to a forward lookup using the signed node. A −2 section advances
+the reverse cursor and selects the corresponding forward entry. Placement
+Z overlaps the next 20-byte row. Faces below opcode 40 contribute three
+vertices each, including repeats. No contributing faces cause integer
+division by zero. X and Z use separate easing lookups. Y moves linearly toward
+the mean height plus 250 and yaw takes the closer of two angles one turn
+apart. On expiry a nearby eligible racer can defer restoration by one tick.
+All three coordinate differences must be below 120 in magnitude, with
+unordered comparisons also passing. A difference of exactly 120 fails.
+
+The [comparison](../../tests/race_moving/run.py) checks ordered accesses,
+packets, sound arguments, first faults and saved state against Windows.
+The [native gateway](../../tests/race_moving/caller.c) exercises deferral
+and release in slot 199 and detects a one-unit height change. These checks
+cover synthetic geometry and masked x87 arithmetic. Sound playback, actual
+track coverage and gameplay remain separate. See the [earlier hybrid
+analysis](../ghidra/windows_moving_effect_particle.md) for the data layout.

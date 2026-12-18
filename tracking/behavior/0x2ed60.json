@@ -1,0 +1,48 @@
+{
+  "rva": 191840,
+  "symbol": "sub_0042ED60",
+  "owner": "decomp/src/race.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "race-moving-v1",
+  "scope": "Type 3 relocation from first burst to restoration. Compare ordered mutable accesses, calls, packets, sound arguments, saved state, road sentinels, mesh arithmetic, easing, yaw, strict proximity, deferral, object suppression and active versus affected voice flags. Change the centroid height offset from 250 to 249.",
+  "assumptions": [
+    "Authenticated 3861-byte Windows function and 496-byte gateway with type 3 jump table entry and direct call at VA 0x4341c5. Execute retail object helpers, voice resolver, RNG, publisher, easing and locked FTOL on both paths. Check 24 binary64 constants.",
+    "Pinned VC4.2 /TC x86 cdecl particle pointer and slot. Check return guard, stack, nonvolatiles, DF, x87 control, exception bits, TOP and tags on return. Empty initial stack with masked exceptions, three precisions and four rounding modes.",
+    "Use synthetic meshes, placements, descriptors and pools. Redirect racer and wheel pointers or overwrite the input at selected calls. Compare eight first memory faults and two integer divide faults without recovery.",
+    "Native gateway runs slot 199 twice through deferral and release. Check Y, eased axes, health, flags, age, packet type and next CRT draw. The changed height exits 86."
+  ],
+  "exclusions": [
+    "Spatial sound is a nine-word call boundary with a simulated return. No playback, full rendering, live track coverage, native retail fixture execution or gameplay claim.",
+    "Exclude immutable operand scheduling, private stack contents, volatile registers, empty x87 register residue, unmasked traps, arbitrary aliasing and concurrent writers. No portability claim for invalid indices, conversion overflow or zero divisors."
+  ],
+  "fixtures": {
+    "tests/race_moving/run.py": "74e73228571fea54fbabd97d7df2714732d71951f172dd10bc0dfec7f755df93",
+    "tests/race_moving/caller.c": "c133b57f47111b3e8b9f35a01b620472e41fb7e03f7fd07c661db9fe675ecbce",
+    "tests/font_scan/contract.py": "cbf095437b152f8ff33f0a735545b43c35afc7266c56aa34692858ef423128f4",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_harness_v2.py": "6d1d0b94e244847d7cf02e4edf0c2e385d6382aacfc1a9dddf38cfc4b44f2715",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82",
+    "tools/matching_core.py": "56bd7503aa01043143cef4193d8fdb48a2b4a35598776716fec28171c6c1d42c",
+    "tools/vendor_runtime.py": "746ce6e23d58a049150d14a811f75c2ea5fd51916817ee276c593271e7aca17b",
+    "tools/windows_tracking.py": "9c9c4fcf86246173048f5aab5f50ab1eba1218f6567c207fe91b8a574a701a38",
+    "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
+  },
+  "review": {
+    "commit": "043edef1916d18b8434ae377688ebd1a331eee49",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/race-moving-v1/043edef1916d18b8434ae377688ebd1a331eee49",
+    "result": "build/race-moving/ccc1b9b881b54924b92218e3c021323b/result.json",
+    "result_sha256": "8ac0d232eecc3736f59c5210728bf81f89b5da86011c1937308c9502404f84cb",
+    "owner_sha256": "b283f3a06cc130feec72c7f22bf81a55376a0b046b6cc08fdf86213653bf9d6a",
+    "link_report_sha256": "f4282621791dd4c621008bab704ea1273dea6e9ccb5aeb8f7b6bbec938bc892b",
+    "cases_sha256": "76b71145583e9e2c598286a1d244ad2d3cda48ca633fcdeebab63c84c90a7f78",
+    "cases": 561,
+    "mutation_detections": 417,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 86
+    }
+  }
+}

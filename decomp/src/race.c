@@ -6926,534 +6926,362 @@ extern int32_t g_raceMovingFrames[15][4];
 typedef char RaceMovingFrames240[(sizeof(g_raceMovingFrames) == 240) ? 1 : -1];
 #define MOVING_RACER() ((volatile uint8_t *)((uint32_t)g_pGameRacerStates + racer_offset))
 #define MOVING_WORD(p, n) (*(volatile int32_t *)((uint8_t *)(p) + (n)))
-#define MOVING_ADD(a,b) ((int32_t)((uint32_t)(a) + (uint32_t)(b)))
-#define MOVING_SUB(a,b) ((int32_t)((uint32_t)(a) - (uint32_t)(b)))
+#define MOVING_ADD(a, b) ((int32_t)((uint32_t)(a) + (uint32_t)(b)))
+#define MOVING_SUB(a, b) ((int32_t)((uint32_t)(a) - (uint32_t)(b)))
 #define MOVING_DESCRIPTOR(base, off) ((volatile LisaObjectDescriptor *)((uint32_t)(base) + (off)))
-#define MOVING_ROAD_ANGLE() \
-    __asm { mov ecx, angle_address } \
-    __asm { fld qword ptr [ecx] } \
-    __asm { fsub g_raceMovingHalfPi } \
-    __asm { fcom g_raceMovingZero }
-#define MOVING_SAVE_ROAD_ANGLE() \
-    __asm { fstp angle.value } \
-    __asm { fnstsw status }
-#define MOVING_ADD_TURN() \
-    __asm { fld angle.value } \
-    __asm { fadd g_raceMovingFullTurn } \
-    __asm { fstp angle.value }
-#define MOVING_EASE() \
-    __asm { lea eax, fraction } \
-    __asm { push dword ptr [eax + 4] } \
-    __asm { push dword ptr [eax] } \
-    __asm { call sub_004358E0 } \
-    __asm { add esp, 8 }
+#define MOVING_DOUBLE(p, n) (*(volatile double *)((p) + (n)))
+#define MOVING_ROAD(i) \
+    ((volatile RaceMovingRoadPair *)((uint32_t)*(void * volatile *)&g_pTrackRoadSequence + (uint32_t)(i) * 24u))
+#define MOVING_DESTINATION(entry) do { \
+    angle = (entry).angle.value - g_raceMovingHalfPi; \
+    section = (entry).section; \
+    if (!(angle >= g_raceMovingZero)) angle += g_raceMovingFullTurn; \
+} while (0)
+
 /* @original sub_0042ED60 (IGN_WIN.EXE @ 0x0042ED60, original source unknown)
- * @fidelity EXACT
+ * Behavioral review: tracking/behavior/0x2ed60.json
  */
 void sub_0042ED60(SceneryParticle *particle, int32_t slot)
 {
     volatile SceneryParticle *p = particle;
-    volatile uint8_t *racer, *other, *vertices, *polygon, *road, *angle_address, *reverse_address;
+    volatile SceneryParticle *effect = &g_raceParticleScratch;
+    volatile uint8_t *racer, *other, *vertices, *polygon;
+    volatile RaceMovingRoadPair *road;
     /* VC4.2 otherwise delays the MSH-base read past the guarded PLC z read. */
     volatile uint8_t * volatile mesh;
     volatile RaceMovingPlacementView *placement;
     volatile LisaObjectDescriptor *descriptor;
     SoundVoice *voice;
     uint32_t racer_offset, descriptor_offset, wheel_offset, model_offset;
-    int32_t x, y, z, index, age, lifetime, branch, i, temporary, sound_x, sound_z;
+    int32_t x, y, z, index, age, lifetime, branch, i, smoke_z, sound_x, sound_z;
     int32_t node, magnitude, section, skipped, sum_x, sum_y, sum_z, count;
-    int32_t base_x, base_y, base_z, polygons, a, b, c, vx, vz, mean_x, mean_y, mean_z, blocked;
-    RaceMovingDouble angle, target_angle, alternate_angle, step, fraction;
-    unsigned short status;
+    int32_t base_x, base_y, base_z, polygons, mean_x, mean_y, mean_z, blocked;
+    /* VC4.2 must read the vertex count before the polygon count, even on faults. */
+    volatile int32_t vertex_count;
+    volatile uint8_t *corner[3];
+    volatile double angle, target_angle, alternate_angle, fraction;
+    double step, draw, ease, other_x;
 
-    sum_x = 0; sum_z = 0; count = 0; sum_y = 0;
+    sum_x = sum_y = sum_z = count = 0;
     x = p->pos_x; y = p->pos_y; z = p->pos_z;
     index = p->vel_x; age = p->vel_y; lifetime = p->vel_z; branch = p->drag;
     racer_offset = (uint32_t)index * 0x484cu;
-    racer = MOVING_RACER(); MOVING_WORD(racer,0x534) = 0; MOVING_WORD(racer,0x538) = 0x40590000;
-    racer = MOVING_RACER(); MOVING_WORD(racer,0x53c) = 0;
+    racer = MOVING_RACER();
+    MOVING_WORD(racer, 0x534) = 0;
+    MOVING_WORD(racer, 0x538) = 0x40590000;
+    racer = MOVING_RACER();
+    MOVING_WORD(racer, 0x53c) = 0;
     descriptor_offset = (uint32_t)index * 32u; wheel_offset = (uint32_t)index * 128u;
+
     if (age == 0) {
-        descriptor = MOVING_DESCRIPTOR(g_pRaceCarDescriptors5DB02C,descriptor_offset);
-        if (descriptor->runtime_state != 0) sub_00447150((uint8_t *)descriptor);
-        descriptor = MOVING_DESCRIPTOR(g_pRaceWheelDescriptors552FBC,wheel_offset + 0u);
-        if (descriptor->runtime_state != 0) sub_00447150((uint8_t *)descriptor);
-        descriptor = MOVING_DESCRIPTOR(g_pRaceWheelDescriptors552FBC,wheel_offset + 32u);
-        if (descriptor->runtime_state != 0) sub_00447150((uint8_t *)descriptor);
-        descriptor = MOVING_DESCRIPTOR(g_pRaceWheelDescriptors552FBC,wheel_offset + 64u);
-        if (descriptor->runtime_state != 0) sub_00447150((uint8_t *)descriptor);
-        descriptor = MOVING_DESCRIPTOR(g_pRaceWheelDescriptors552FBC,wheel_offset + 96u);
-        if (descriptor->runtime_state != 0) sub_00447150((uint8_t *)descriptor);
-        descriptor = g_pRaceShadowDescriptors552F20;
-        descriptor = (volatile LisaObjectDescriptor *)((volatile uint8_t *)descriptor + descriptor_offset);
-        if (descriptor->runtime_state != 0 && g_raceObjectUpdateSuppression54F930 == 0) sub_00447150((uint8_t *)descriptor);
-        if (*(volatile int32_t *)((uint32_t)g_pGamePlayers + (uint32_t)index * 76u) == 7 && g_raceObjectUpdateSuppression54F930 == 0) {
-            descriptor = MOVING_DESCRIPTOR(g_pRaceModel7Descriptors552F70,descriptor_offset);
-            if (descriptor->runtime_state != 0) sub_00447150((uint8_t *)descriptor);
+        descriptor = MOVING_DESCRIPTOR(g_pRaceCarDescriptors5DB02C, descriptor_offset);
+        if (descriptor->runtime_state != 0)
+            sub_00447150((uint8_t *)descriptor);
+        for (i = 0; i < 4; ++i) {
+            descriptor = MOVING_DESCRIPTOR(g_pRaceWheelDescriptors552FBC, wheel_offset + i * 32u);
+            if (descriptor->runtime_state != 0)
+                sub_00447150((uint8_t *)descriptor);
         }
-        racer = MOVING_RACER(); temporary = MOVING_WORD(racer,4); MOVING_WORD(racer,0x388) = temporary; temporary = MOVING_WORD(racer,0); MOVING_WORD(racer,0x384) = temporary;
-        racer = MOVING_RACER(); temporary = MOVING_WORD(racer,12); MOVING_WORD(racer,0x390) = temporary; temporary = MOVING_WORD(racer,8); MOVING_WORD(racer,0x38c) = temporary;
-        racer = MOVING_RACER(); temporary = MOVING_WORD(racer,20); MOVING_WORD(racer,0x398) = temporary; temporary = MOVING_WORD(racer,16); MOVING_WORD(racer,0x394) = temporary;
-        racer = MOVING_RACER(); temporary = MOVING_WORD(racer,0xfc); MOVING_WORD(racer,0x380) = temporary; temporary = MOVING_WORD(racer,0xf8); MOVING_WORD(racer,0x37c) = temporary;
-        racer = MOVING_RACER(); MOVING_WORD(racer,0x270) = 1;
-        racer = MOVING_RACER();
-        if (MOVING_WORD(racer,0x298) == 1) {
-            voice = Audio_ResolveVoiceHandle((uint32_t)MOVING_WORD(racer,0x99c));
-            if (voice != NULL) ((volatile SoundVoice *)voice)->frequency = 0;
-            racer = (volatile uint8_t *)((uint32_t)g_pGameRacerStates + (uint32_t)g_ActiveVehicleIndex * 0x484cu);
-            MOVING_WORD(racer,0x298) = 0;
+        descriptor = MOVING_DESCRIPTOR(g_pRaceShadowDescriptors552F20, descriptor_offset);
+        if (descriptor->runtime_state != 0 && g_raceObjectUpdateSuppression54F930 == 0)
+            sub_00447150((uint8_t *)descriptor);
+        if (*(volatile int32_t *)((uint32_t)g_pGamePlayers + (uint32_t)index * 76u) == 7 &&
+            g_raceObjectUpdateSuppression54F930 == 0) {
+            descriptor = MOVING_DESCRIPTOR(g_pRaceModel7Descriptors552F70, descriptor_offset);
+            if (descriptor->runtime_state != 0)
+                sub_00447150((uint8_t *)descriptor);
+        }
+        /* Copy the three position pairs, then yaw, high word first. */
+        for (i = 0; i < 24; i += 8) {
+            racer = MOVING_RACER();
+            MOVING_WORD(racer, 0x388+i) = MOVING_WORD(racer, 4+i);
+            MOVING_WORD(racer, 0x384+i) = MOVING_WORD(racer, i);
         }
         racer = MOVING_RACER();
-        if (MOVING_WORD(racer,0x29c) == 1) {
-            voice = Audio_ResolveVoiceHandle((uint32_t)MOVING_WORD(racer,0x9a0));
-            if (voice != NULL) ((volatile SoundVoice *)voice)->frequency = 0;
-            racer = (volatile uint8_t *)((uint32_t)g_pGameRacerStates + (uint32_t)g_ActiveVehicleIndex * 0x484cu);
-            MOVING_WORD(racer,0x29c) = 0;
+        MOVING_WORD(racer, 0x380) = MOVING_WORD(racer, 0xfc);
+        MOVING_WORD(racer, 0x37c) = MOVING_WORD(racer, 0xf8);
+        racer = MOVING_RACER();
+        MOVING_WORD(racer, 0x270) = 1;
+        /* Retail silences this racer but clears the active racer's flags. */
+        for (i = 0; i < 8; i += 4) {
+            racer = MOVING_RACER();
+            if (MOVING_WORD(racer, 0x298+i) == 1) {
+                voice = Audio_ResolveVoiceHandle((uint32_t)MOVING_WORD(racer, 0x99c+i));
+                if (voice != NULL)
+                    ((volatile SoundVoice *)voice)->frequency = 0;
+                racer = (volatile uint8_t *)((uint32_t)g_pGameRacerStates +
+                                             (uint32_t)g_ActiveVehicleIndex * 0x484cu);
+                MOVING_WORD(racer, 0x298+i) = 0;
+            }
         }
-        g_raceParticleScratch.pos_x = x; g_raceParticleScratch.pos_y = y; g_raceParticleScratch.pos_z = z;
-        g_raceParticleScratch.vel_x = 0; g_raceParticleScratch.vel_y = 0; g_raceParticleScratch.vel_z = 0;
-        g_raceParticleScratch.drag = 1024; g_raceParticleScratch.gravity = 0; g_raceParticleScratch.field_28 = 0;
-        g_raceParticleScratch.type = 4; g_raceParticleScratch.field_24 = 6;
-        g_raceParticleScratch.rot_y = 0; g_raceParticleScratch.field_3c = 0;
-        g_raceParticleScratch.field_2c = 614; g_raceParticleScratch.rot_x = 0x89800;
-        g_raceParticleScratch.rot_z = (int32_t)g_raceMovingFrames; g_raceParticleScratch.field_40 = 26;
-        sub_00434380((const SceneryParticle *)&g_raceParticleScratch);
+
+        /* Reuse the shared packet, including fields left by earlier bursts. */
+        effect->pos_x = x; effect->pos_y = y; effect->pos_z = z;
+        effect->vel_x = 0; effect->vel_y = 0; effect->vel_z = 0;
+        effect->drag = 1024; effect->gravity = 0; effect->field_28 = 0;
+        effect->type = 4; effect->field_24 = 6;
+        effect->rot_y = 0; effect->field_3c = 0;
+        effect->field_2c = 614; effect->rot_x = 0x89800;
+        effect->rot_z = (int32_t)g_raceMovingFrames; effect->field_40 = 26;
+        sub_00434380((const SceneryParticle *)effect);
         i = 15;
         do {
-            g_raceParticleScratch.pos_x = x; g_raceParticleScratch.pos_y = y; g_raceParticleScratch.pos_z = z; g_raceParticleScratch.type = 5;
-            __asm { call Random_GetUnitFloat }
-            __asm { fmul g_raceMovingSpread }
-            __asm { fsub g_raceMovingBias }
-            __asm { fmul g_raceMovingFixedScale }
-            g_raceParticleScratch.vel_x = (int32_t)_ftol();
-            __asm { call Random_GetUnitFloat }
-            __asm { fmul g_raceMovingVerticalRange }
-            __asm { fadd g_raceMovingVerticalRange }
-            __asm { fmul g_raceMovingFixedScale }
-            g_raceParticleScratch.vel_y = (int32_t)_ftol();
-            __asm { call Random_GetUnitFloat }
-            __asm { fmul g_raceMovingSpread }
-            __asm { fsub g_raceMovingBias }
-            __asm { fmul g_raceMovingFixedScale }
-            g_raceParticleScratch.vel_z = (int32_t)_ftol();
-            g_raceParticleScratch.drag = 1024; g_raceParticleScratch.field_24 = 0; g_raceParticleScratch.field_28 = 0;
-            g_raceParticleScratch.gravity = -358; g_raceParticleScratch.field_2c = 0;
-            __asm { call Random_GetUnitFloat }
-            __asm { fmul g_raceMovingRange }
-            __asm { fsub g_raceMovingHalfRange }
-            __asm { fmul g_raceMovingFixedScale }
-            g_raceParticleScratch.rot_x = (int32_t)_ftol();
-            __asm { call Random_GetUnitFloat }
-            __asm { fmul g_raceMovingRange }
-            __asm { fsub g_raceMovingHalfRange }
-            __asm { fmul g_raceMovingFixedScale }
-            g_raceParticleScratch.rot_y = (int32_t)_ftol();
-            __asm { call Random_GetUnitFloat }
-            __asm { fmul g_raceMovingRange }
-            __asm { fsub g_raceMovingHalfRange }
-            __asm { fmul g_raceMovingFixedScale }
-            g_raceParticleScratch.rot_z = (int32_t)_ftol();
-            g_raceParticleScratch.field_3c = 0; g_raceParticleScratch.field_48 = 0;
-            g_raceParticleScratch.field_40 = 1; g_raceParticleScratch.field_44 = 1; g_raceParticleScratch.field_4c = 60;
-            sub_00434380((const SceneryParticle *)&g_raceParticleScratch);
+            effect->pos_x = x; effect->pos_y = y; effect->pos_z = z; effect->type = 5;
+            effect->vel_x = (int32_t)(
+                (Random_GetUnitFloat() * g_raceMovingSpread -
+                 g_raceMovingBias) * g_raceMovingFixedScale);
+            effect->vel_y = (int32_t)(
+                (Random_GetUnitFloat() * g_raceMovingVerticalRange +
+                 g_raceMovingVerticalRange) * g_raceMovingFixedScale);
+            effect->vel_z = (int32_t)(
+                (Random_GetUnitFloat() * g_raceMovingSpread -
+                 g_raceMovingBias) * g_raceMovingFixedScale);
+            effect->drag = 1024; effect->field_24 = 0; effect->field_28 = 0;
+            effect->gravity = -358; effect->field_2c = 0;
+            effect->rot_x = (int32_t)(
+                (Random_GetUnitFloat() * g_raceMovingRange -
+                 g_raceMovingHalfRange) * g_raceMovingFixedScale);
+            effect->rot_y = (int32_t)(
+                (Random_GetUnitFloat() * g_raceMovingRange -
+                 g_raceMovingHalfRange) * g_raceMovingFixedScale);
+            effect->rot_z = (int32_t)(
+                (Random_GetUnitFloat() * g_raceMovingRange -
+                 g_raceMovingHalfRange) * g_raceMovingFixedScale);
+            effect->field_3c = 0; effect->field_48 = 0;
+            effect->field_40 = 1; effect->field_44 = 1; effect->field_4c = 60;
+            sub_00434380((const SceneryParticle *)effect);
         } while (--i != 0);
-        sound_z = z / 1024; sound_x = x / 1024;
-        __asm { push sound_z }
-        __asm { fild dword ptr [esp] }
-        __asm { fstp dword ptr [esp] }
-        __asm { push sound_x }
-        __asm { fild dword ptr [esp] }
-        __asm { push 0 }
-        __asm { push 22000 }
-        __asm { push 0xe000 }
-        __asm { push 0 }
-        __asm { push 4 }
-        __asm { push 2 }
-        __asm { push 0 }
-        __asm { fstp dword ptr [esp + 28] }
-        __asm { call Race_PlaySpatialSound }
-        __asm { add esp, 36 }
+        Race_PlaySpatialSound(0, 2, 4, 0, 0xe000, 22000, 0,
+                              (float)(x / 1024), (float)(z / 1024));
     }
+
     if ((age & 1) && age <= 20) {
-        g_raceParticleScratch.type = 4;
-        __asm { call Random_GetUnitFloat }
-        __asm { fmul g_raceMovingRange }
-        __asm { fild x }
-        __asm { fxch st(1) }
-        __asm { fsub g_raceMovingHalfRange }
-        __asm { fmul g_raceMovingFixedScale }
-        __asm { faddp st(1),st(0) }
-        g_raceParticleScratch.pos_x = (int32_t)_ftol();
-        __asm { call Random_GetUnitFloat }
-        __asm { fmul g_raceMovingSmokeSpread }
-        __asm { fild y }
-        __asm { fxch st(1) }
-        __asm { fmul g_raceMovingFixedScale }
-        __asm { faddp st(1),st(0) }
-        g_raceParticleScratch.pos_y = (int32_t)_ftol();
-        __asm { call Random_GetUnitFloat }
-        __asm { fmul g_raceMovingRange }
-        __asm { fild z }
-        __asm { fxch st(1) }
-        __asm { fsub g_raceMovingHalfRange }
-        __asm { fmul g_raceMovingFixedScale }
-        __asm { faddp st(1),st(0) }
-        g_raceParticleScratch.pos_z = (int32_t)_ftol();
-        g_raceParticleScratch.vel_x = 0; g_raceParticleScratch.vel_y = 0; g_raceParticleScratch.vel_z = 0;
-        g_raceParticleScratch.gravity = 0; g_raceParticleScratch.field_28 = 0;
-        g_raceParticleScratch.drag = 1024; g_raceParticleScratch.field_24 = 6; g_raceParticleScratch.field_2c = 614;
-        __asm { call Random_GetUnitFloat }
-        __asm { fmul g_raceMovingFlareRange }
-        __asm { fadd g_raceMovingFlareBias }
-        __asm { fmul g_raceMovingFixedScale }
-        g_raceParticleScratch.rot_x = (int32_t)_ftol();
-        g_raceParticleScratch.rot_y = 0; g_raceParticleScratch.field_3c = 0;
-        g_raceParticleScratch.rot_z = (int32_t)g_raceMovingFrames; g_raceParticleScratch.field_40 = 26;
-        sub_00434380((const SceneryParticle *)&g_raceParticleScratch);
+        effect->type = 4;
+        effect->pos_x = (int32_t)(
+            x + (Random_GetUnitFloat() * g_raceMovingRange -
+             g_raceMovingHalfRange) * g_raceMovingFixedScale);
+        effect->pos_y = (int32_t)(
+            y + Random_GetUnitFloat() * g_raceMovingSmokeSpread * g_raceMovingFixedScale);
+        effect->pos_z = (int32_t)(
+            z + (Random_GetUnitFloat() * g_raceMovingRange -
+             g_raceMovingHalfRange) * g_raceMovingFixedScale);
+        effect->vel_x = 0; effect->vel_y = 0; effect->vel_z = 0;
+        effect->gravity = 0; effect->field_28 = 0;
+        effect->drag = 1024; effect->field_24 = 6; effect->field_2c = 614;
+        effect->rot_x = (int32_t)(
+            (Random_GetUnitFloat() * g_raceMovingFlareRange +
+             g_raceMovingFlareBias) * g_raceMovingFixedScale);
+        effect->rot_y = 0; effect->field_3c = 0;
+        effect->rot_z = (int32_t)g_raceMovingFrames; effect->field_40 = 26;
+        sub_00434380((const SceneryParticle *)effect);
     }
-    __asm { call Random_GetUnitFloat }
-    __asm { fild age }
-    __asm { fmul g_raceMovingProbabilityAge }
-    __asm { fadd g_raceMovingProbabilityBias }
-    __asm { fcompp }
-    __asm { fnstsw status }
-    if (status & 0x100) {
-        g_raceParticleScratch.type = 1;
-        __asm { call Random_GetUnitFloat }
-        __asm { fmul g_raceMovingSmokeOffset }
-        __asm { fild x }
-        __asm { faddp st(1),st(0) }
-        __asm { fsub g_raceMovingSmokeSpread }
-        g_raceParticleScratch.pos_x = (int32_t)_ftol();
-        g_raceParticleScratch.pos_y = y;
-        __asm { call Random_GetUnitFloat }
-        __asm { fmul g_raceMovingSmokeOffset }
-        __asm { fild z }
-        __asm { faddp st(1),st(0) }
-        __asm { fsub g_raceMovingSmokeSpread }
-        g_raceParticleScratch.pos_z = (int32_t)_ftol();
-        __asm { call Random_GetUnitFloat }
-        __asm { fmul g_raceMovingVelocityRange }
-        __asm { fsub g_raceMovingVelocityBias }
-        __asm { fmul g_raceMovingFixedScale }
-        g_raceParticleScratch.vel_x = (int32_t)_ftol();
-        __asm { call Random_GetUnitFloat }
-        __asm { fmul g_raceMovingRiseRange }
-        __asm { fadd g_raceMovingVelocityRange }
-        __asm { fmul g_raceMovingFixedScale }
-        g_raceParticleScratch.vel_y = (int32_t)_ftol();
-        __asm { call Random_GetUnitFloat }
-        __asm { fmul g_raceMovingVelocityRange }
-        __asm { fsub g_raceMovingVelocityBias }
-        __asm { fmul g_raceMovingFixedScale }
-        temporary = (int32_t)_ftol();
-        g_raceParticleScratch.drag = 1024; g_raceParticleScratch.field_24 = 5; g_raceParticleScratch.field_2c = 102;
-        g_raceParticleScratch.rot_x = 0x4b000; g_raceParticleScratch.rot_y = 0x800;
-        g_raceParticleScratch.rot_z = (int32_t)g_raceEffectFrames498118; g_raceParticleScratch.vel_z = temporary;
-        g_raceParticleScratch.gravity = 0; g_raceParticleScratch.field_28 = 0;
-        g_raceParticleScratch.field_3c = 0; g_raceParticleScratch.field_40 = 0;
-        g_raceParticleScratch.field_44 = 0; g_raceParticleScratch.field_48 = 0;
-        g_raceParticleScratch.field_4c = 0; g_raceParticleScratch.life = 0;
-        g_raceParticleScratch.field_54 = 0; g_raceParticleScratch.field_58 = 79;
-        sub_00434380((const SceneryParticle *)&g_raceParticleScratch);
+
+    draw = Random_GetUnitFloat();
+    if (!(age * g_raceMovingProbabilityAge + g_raceMovingProbabilityBias >= draw)) {
+        effect->type = 1;
+        effect->pos_x = (int32_t)(
+            Random_GetUnitFloat() * g_raceMovingSmokeOffset + x - g_raceMovingSmokeSpread);
+        effect->pos_y = y;
+        effect->pos_z = (int32_t)(
+            Random_GetUnitFloat() * g_raceMovingSmokeOffset + z - g_raceMovingSmokeSpread);
+        effect->vel_x = (int32_t)(
+            (Random_GetUnitFloat() * g_raceMovingVelocityRange -
+             g_raceMovingVelocityBias) * g_raceMovingFixedScale);
+        effect->vel_y = (int32_t)(
+            (Random_GetUnitFloat() * g_raceMovingRiseRange +
+             g_raceMovingVelocityRange) * g_raceMovingFixedScale);
+        smoke_z = (int32_t)(
+            (Random_GetUnitFloat() * g_raceMovingVelocityRange -
+             g_raceMovingVelocityBias) * g_raceMovingFixedScale);
+        effect->drag = 1024; effect->field_24 = 5; effect->field_2c = 102;
+        effect->rot_x = 0x4b000; effect->rot_y = 0x800;
+        effect->rot_z = (int32_t)g_raceEffectFrames498118; effect->vel_z = smoke_z;
+        effect->gravity = 0; effect->field_28 = 0;
+        effect->field_3c = 0; effect->field_40 = 0;
+        effect->field_44 = 0; effect->field_48 = 0;
+        effect->field_4c = 0; effect->life = 0;
+        effect->field_54 = 0; effect->field_58 = 79;
+        sub_00434380((const SceneryParticle *)effect);
     }
     if (age <= 20) {
-        __asm { call Random_GetUnitFloat }
-        temporary = MOVING_SUB(20,age);
+        draw = Random_GetUnitFloat();
         racer = (volatile uint8_t *)((uint32_t)g_pVehicleConfigs + (uint32_t)index * 200u);
-        __asm { fild temporary }
-        __asm { fmulp st(1),st(0) }
-        __asm { fmul g_raceMovingConfigRange }
-        __asm { mov ecx, racer }
-        __asm { fstp qword ptr [ecx + 0x38] }
+        MOVING_DOUBLE(racer, 0x38) = draw * MOVING_SUB(20, age) * g_raceMovingConfigRange;
     }
-    if (MOVING_SUB(lifetime,age) == 20 && branch == 1) {
+
+    if (MOVING_SUB(lifetime, age) == 20 && branch == 1) {
         i = 10;
         do {
-            g_raceParticleScratch.type = 11; g_raceParticleScratch.pos_x = index; g_raceParticleScratch.pos_y = 0;
-            __asm { call Random_GetUnitFloat }
-            __asm { fmul g_raceMovingAngleRange }
-            __asm { fmul g_raceMovingFixedScale }
-            g_raceParticleScratch.pos_z = (int32_t)_ftol();
-            __asm { call Random_GetUnitFloat }
-            __asm { fmul g_raceMovingAngleRange }
-            __asm { fmul g_raceMovingFixedScale }
-            g_raceParticleScratch.vel_x = (int32_t)_ftol();
-            g_raceParticleScratch.vel_y = 0; g_raceParticleScratch.vel_z = 0;
-            g_raceParticleScratch.drag = 0x2800; g_raceParticleScratch.field_24 = 60; g_raceParticleScratch.gravity = 0;
-            sub_00434380((const SceneryParticle *)&g_raceParticleScratch);
+            effect->type = 11; effect->pos_x = index; effect->pos_y = 0;
+            effect->pos_z = (int32_t)(
+                Random_GetUnitFloat() * g_raceMovingAngleRange * g_raceMovingFixedScale);
+            effect->vel_x = (int32_t)(
+                Random_GetUnitFloat() * g_raceMovingAngleRange * g_raceMovingFixedScale);
+            effect->vel_y = 0; effect->vel_z = 0;
+            effect->drag = 0x2800; effect->field_24 = 60; effect->gravity = 0;
+            sub_00434380((const SceneryParticle *)effect);
         } while (--i != 0);
         racer = MOVING_RACER();
-        __asm { mov ecx, racer }
-        __asm { fld qword ptr [ecx + 16] }
-        __asm { call _ftol }
-        __asm { mov ecx, racer }
-        __asm { fld qword ptr [ecx] }
-        __asm { push eax }
-        __asm { fild dword ptr [esp] }
-        __asm { fstp dword ptr [esp] }
-        __asm { call _ftol }
-        __asm { push eax }
-        __asm { fild dword ptr [esp] }
-        __asm { push 0 }
-        __asm { push 0 }
-        __asm { push 0xe000 }
-        __asm { push 0 }
-        __asm { push 3 }
-        __asm { push 4 }
-        __asm { fstp dword ptr [esp + 24] }
-        __asm { push 0 }
-        __asm { call Race_PlaySpatialSound }
-        __asm { add esp, 36 }
+        sound_z = (int32_t)MOVING_DOUBLE(racer, 16);
+        sound_x = (int32_t)MOVING_DOUBLE(racer, 0);
+        Race_PlaySpatialSound(0, 4, 3, 0, 0xe000, 0, 0, (float)sound_x, (float)sound_z);
     }
-    if (age > MOVING_SUB(lifetime,40)) {
+
+    if (age > MOVING_SUB(lifetime, 40)) {
         racer = MOVING_RACER(); /* Retained through the first easing call. */
-        node = MOVING_WORD(racer,0x364);
-        temporary = node >> 31;
-        magnitude = MOVING_SUB((uint32_t)node ^ (uint32_t)temporary,temporary);
-        temporary = *(volatile int32_t *)&g_TrackSplineCount;
-        if (MOVING_ADD(magnitude,2) < temporary) {
-            if (node >= 0) {
-                road = (volatile uint8_t *)((uint32_t)g_pTrackRoadSequence + (uint32_t)node * 24u);
-                angle_address = road + 52;
-                MOVING_ROAD_ANGLE();
-                section = MOVING_WORD(road,48);
-                MOVING_SAVE_ROAD_ANGLE();
-                if (status & 0x100) { MOVING_ADD_TURN(); }
-            } else {
-                road = (volatile uint8_t *)((uint32_t)g_pTrackRoadSequence + (uint32_t)magnitude * 24u);
-                angle_address = road + 64; reverse_address = road + 60;
-                MOVING_ROAD_ANGLE();
-                section = MOVING_WORD(reverse_address,0);
-                MOVING_SAVE_ROAD_ANGLE();
-                if (status & 0x100) { MOVING_ADD_TURN(); }
-                if (section == 10000) {
-                    road = (volatile uint8_t *)((uint32_t)g_pTrackRoadSequence + (uint32_t)node * 24u);
-                    angle_address = road + 52;
-                    MOVING_ROAD_ANGLE();
-                    section = MOVING_WORD(road,48);
-                    MOVING_SAVE_ROAD_ANGLE();
-                    if (status & 0x100) { MOVING_ADD_TURN(); }
-                }
-                if (section == -2) {
-                    skipped = 0;
-                    do {
-                        section = MOVING_WORD(reverse_address,24);
-                        reverse_address += 24;
-                        ++skipped;
-                    } while (section == -2);
-                    road = (volatile uint8_t *)((uint32_t)g_pTrackRoadSequence + (uint32_t)MOVING_ADD(magnitude,skipped) * 24u);
-                    angle_address = road + 52;
-                    MOVING_ROAD_ANGLE();
-                    section = MOVING_WORD(road,48);
-                    MOVING_SAVE_ROAD_ANGLE();
-                    if (status & 0x100) { MOVING_ADD_TURN(); }
-                }
-            }
+        node = MOVING_WORD(racer, 0x364);
+        magnitude = node < 0 ? MOVING_SUB(0, node) : node;
+        if (MOVING_ADD(magnitude, 2) >= *(volatile int32_t *)&g_TrackSplineCount) {
+            road = MOVING_ROAD(0);
+            MOVING_DESTINATION(road->forward);
+        } else if (node >= 0) {
+            road = MOVING_ROAD(MOVING_ADD(node, 2));
+            MOVING_DESTINATION(road->forward);
         } else {
-            road = (volatile uint8_t *)g_pTrackRoadSequence; angle_address = road + 4;
-            MOVING_ROAD_ANGLE();
-            section = MOVING_WORD(road,0);
-            MOVING_SAVE_ROAD_ANGLE();
-            if (status & 0x100) { MOVING_ADD_TURN(); }
+            road = MOVING_ROAD(MOVING_ADD(magnitude, 2));
+            MOVING_DESTINATION(road->reverse);
+            if (section == 10000) {
+                /* The fallback uses the signed node but leaves the reverse cursor intact. */
+                volatile RaceMovingRoadPair *fallback = MOVING_ROAD(MOVING_ADD(node, 2));
+                MOVING_DESTINATION(fallback->forward);
+            }
+            if (section == -2) {
+                skipped = 0;
+                do {
+                    ++road;
+                    ++skipped;
+                } while (road->reverse.section == -2);
+                road = MOVING_ROAD(MOVING_ADD(MOVING_ADD(magnitude, 2), skipped));
+                MOVING_DESTINATION(road->forward);
+            }
         }
+
+        /* PLC advances by 20 bytes, so Z is the next row's first word. */
         placement = (volatile RaceMovingPlacementView *)((uint32_t)g_pActivePLC + (uint32_t)section * 20u);
-        base_x = MOVING_ADD(placement->x,25600); base_y = placement->y;
+        base_x = MOVING_ADD(placement->x, 25600); base_y = placement->y;
         mesh = (volatile uint8_t *)g_pActiveMSH;
-        base_z = MOVING_ADD(placement->z,25600);
+        base_z = MOVING_ADD(placement->z, 25600);
         model_offset = (uint32_t)placement->mesh_word_offset * 4u;
         mesh = (volatile uint8_t *)((uint32_t)mesh + model_offset);
-        temporary = MOVING_WORD(mesh,0);
-        polygons = MOVING_WORD(mesh,4);
+        vertex_count = MOVING_WORD(mesh, 0);
+        polygons = MOVING_WORD(mesh, 4);
         vertices = mesh + 8;
-        polygon = (volatile uint8_t *)((uint32_t)mesh + (uint32_t)temporary * 12u + 8u);
+        polygon = (volatile uint8_t *)((uint32_t)mesh + (uint32_t)vertex_count * 12u + 8u);
         if (polygons > 0) {
             do {
-                a = MOVING_WORD(polygon,4); b = MOVING_WORD(polygon,8); c = MOVING_WORD(polygon,12);
-                if (((uint32_t)MOVING_WORD(polygon,0) & 0xffff0000u) < 0x280000u) {
-                    temporary = MOVING_WORD(vertices,(uint32_t)a * 12u); sum_x = MOVING_ADD(sum_x,MOVING_ADD(temporary,base_x));
-                    temporary = MOVING_WORD(vertices,(uint32_t)b * 12u); sum_x = MOVING_ADD(sum_x,MOVING_ADD(temporary,base_x));
-                    temporary = MOVING_WORD(vertices,(uint32_t)c * 12u); sum_x = MOVING_ADD(sum_x,MOVING_ADD(temporary,base_x));
-                    temporary = MOVING_WORD(vertices,(uint32_t)a * 12u + 4u); sum_y = MOVING_SUB(sum_y,temporary);
-                    vx = MOVING_WORD(vertices,(uint32_t)a * 12u + 8u); sum_y = MOVING_ADD(sum_y,base_y);
-                    temporary = MOVING_WORD(vertices,(uint32_t)b * 12u + 4u); sum_y = MOVING_SUB(sum_y,temporary);
-                    vz = MOVING_WORD(vertices,(uint32_t)b * 12u + 8u); sum_y = MOVING_ADD(sum_y,base_y);
-                    temporary = MOVING_WORD(vertices,(uint32_t)c * 12u + 4u); sum_y = MOVING_SUB(sum_y,temporary); sum_y = MOVING_ADD(sum_y,base_y);
-                    sum_z = MOVING_ADD(sum_z,MOVING_ADD(vx,base_z)); sum_z = MOVING_ADD(sum_z,MOVING_ADD(vz,base_z));
-                    temporary = MOVING_WORD(vertices,(uint32_t)c * 12u + 8u);
-                    count = MOVING_ADD(count,3); sum_z = MOVING_ADD(sum_z,MOVING_ADD(temporary,base_z));
+                /* Even rejected faces read all three indices before the opcode. */
+                for (i = 0; i < 3; ++i)
+                    corner[i] = vertices + (uint32_t)MOVING_WORD(polygon, 4+i*4) * 12u;
+                if (((uint32_t)MOVING_WORD(polygon, 0) & 0xffff0000u) < 0x280000u) {
+                    for (i = 0; i < 3; ++i)
+                        sum_x = MOVING_ADD(sum_x, MOVING_ADD(base_x, MOVING_WORD(corner[i], 0)));
+                    for (i = 0; i < 3; ++i) {
+                        sum_y = MOVING_ADD(sum_y, MOVING_SUB(base_y, MOVING_WORD(corner[i], 4)));
+                        sum_z = MOVING_ADD(sum_z, MOVING_ADD(base_z, MOVING_WORD(corner[i], 8)));
+                    }
+                    count = MOVING_ADD(count, 3);
                 }
                 polygon += 44;
             } while (--polygons != 0);
         }
-        mean_x = sum_x / count; mean_y = MOVING_ADD(sum_y / count,250);
-        __asm { fldz }
-        __asm { fcomp angle.value }
+        /* No qualifying triangles leaves the original integer divide fault. */
+        mean_x = sum_x / count;
+        mean_y = MOVING_ADD(sum_y / count, 250);
         mean_z = sum_z / count;
-        target_angle.words.high = angle.words.high;
-        __asm { fnstsw status }
-        target_angle.words.low = angle.words.low;
-        if (!(status & 0x4100)) {
-            __asm { fld angle.value }
-            __asm { fadd g_raceMovingFullTurn }
-            __asm { fstp target_angle.value }
-        }
-        temporary = MOVING_ADD(MOVING_SUB(age,lifetime),40);
-        __asm { fild temporary }
-        __asm { fst step.value }
-        __asm { fmul g_raceMovingPhaseScale }
-        __asm { fstp fraction.value }
-        MOVING_EASE();
-        __asm { fild mean_x }
-        __asm { mov ecx, racer }
-        __asm { fsub qword ptr [ecx + 0x384] }
-        __asm { fild mean_y }
-        __asm { fxch st(1) }
-        __asm { fmulp st(2),st(0) }
-        __asm { fxch st(1) }
-        __asm { fadd qword ptr [ecx + 0x384] }
-        __asm { fstp qword ptr [ecx] }
+        target_angle = angle;
+        if (angle < g_raceMovingZero)
+            target_angle = angle + g_raceMovingFullTurn;
+
+        /* Only X and Z use the easing curve. Keep each lookup product live. */
+        step = MOVING_ADD(MOVING_SUB(age, lifetime), 40);
+        fraction = step * g_raceMovingPhaseScale;
+        ease = sub_004358E0(fraction);
+        MOVING_DOUBLE(racer, 0) = ease * (mean_x - MOVING_DOUBLE(racer, 0x384)) +
+                                 MOVING_DOUBLE(racer, 0x384);
         racer = MOVING_RACER();
-        __asm { mov eax, racer }
-        __asm { fsub qword ptr [eax + 0x38c] }
-        __asm { fmul step.value }
-        __asm { fmul g_raceMovingPhaseScale }
-        __asm { fadd qword ptr [eax + 0x38c] }
-        __asm { fstp qword ptr [eax + 8] }
+        MOVING_DOUBLE(racer, 8) = (mean_y - MOVING_DOUBLE(racer, 0x38c)) * step *
+                                 g_raceMovingPhaseScale + MOVING_DOUBLE(racer, 0x38c);
         racer = MOVING_RACER();
-        MOVING_EASE();
-        __asm { fild mean_z }
-        __asm { fld target_angle.value }
-        __asm { fsub g_raceMovingFullTurn }
-        __asm { fxch st(1) }
-        __asm { mov edi, racer }
-        __asm { fsub qword ptr [edi + 0x394] }
-        __asm { fld target_angle.value }
-        __asm { fxch st(1) }
-        __asm { fmulp st(3),st(0) }
-        __asm { fxch st(1) }
-        __asm { fstp alternate_angle.value }
-        __asm { fld alternate_angle.value }
-        __asm { fxch st(2) }
-        __asm { fadd qword ptr [edi + 0x394] }
-        __asm { fstp qword ptr [edi + 16] }
+        ease = sub_004358E0(fraction);
+        alternate_angle = target_angle - g_raceMovingFullTurn;
+        MOVING_DOUBLE(racer, 16) = ease * (mean_z - MOVING_DOUBLE(racer, 0x394)) +
+                                  MOVING_DOUBLE(racer, 0x394);
+
         racer = MOVING_RACER();
-        __asm { mov ecx, racer }
-        __asm { fsub qword ptr [ecx + 0x37c] }
-        __asm { fxch st(1) }
-        __asm { fsub qword ptr [ecx + 0x37c] }
-        __asm { fxch st(1) }
-        __asm { fabs }
-        __asm { fxch st(1) }
-        __asm { fabs }
-        __asm { fcompp }
-        __asm { fnstsw status }
-        if (status & 0x100) {
-            target_angle.words.high = alternate_angle.words.high; target_angle.words.low = alternate_angle.words.low;
-        }
-        __asm { fld target_angle.value }
-        __asm { mov ecx, racer }
-        __asm { fsub qword ptr [ecx + 0x37c] }
-        __asm { fmul step.value }
-        __asm { fmul g_raceMovingPhaseScale }
-        __asm { fadd qword ptr [ecx + 0x37c] }
-        __asm { fstp qword ptr [ecx + 0xf8] }
+        if (!(fabs(alternate_angle - MOVING_DOUBLE(racer, 0x37c)) >=
+              fabs(target_angle - MOVING_DOUBLE(racer, 0x37c))))
+            target_angle = alternate_angle;
+        MOVING_DOUBLE(racer, 0xf8) = (target_angle - MOVING_DOUBLE(racer, 0x37c)) * step *
+                                    g_raceMovingPhaseScale + MOVING_DOUBLE(racer, 0x37c);
         racer = MOVING_RACER();
-        __asm { mov ecx, racer }
-        __asm { fld qword ptr [ecx + 0xf8] }
-        __asm { fcomp g_raceMovingPi }
-        __asm { fnstsw status }
-        if (!(status & 0x4100)) {
-            __asm { mov ecx, racer }
-            __asm { fld qword ptr [ecx + 0xf8] }
-            __asm { fsub g_raceMovingFullTurn }
-            __asm { fstp qword ptr [ecx + 0xf8] }
-        }
+        if (MOVING_DOUBLE(racer, 0xf8) > g_raceMovingPi)
+            MOVING_DOUBLE(racer, 0xf8) -= g_raceMovingFullTurn;
         racer = MOVING_RACER();
-        __asm { mov ecx, racer }
-        __asm { fld qword ptr [ecx + 0xf8] }
-        __asm { fcomp g_raceMovingNegativePi }
-        __asm { fnstsw status }
-        if (status & 0x100) {
-            __asm { mov ecx, racer }
-            __asm { fld qword ptr [ecx + 0xf8] }
-            __asm { fadd g_raceMovingFullTurn }
-            __asm { fstp qword ptr [ecx + 0xf8] }
-        }
+        if (!(MOVING_DOUBLE(racer, 0xf8) >= g_raceMovingNegativePi))
+            MOVING_DOUBLE(racer, 0xf8) += g_raceMovingFullTurn;
     }
-    age = MOVING_ADD(age,1);
+
+    age = MOVING_ADD(age, 1);
     if (age >= lifetime) {
+        /* Test all peers. Unordered coordinates pass the proximity test. */
         blocked = 0; i = 0;
         if (*(volatile int32_t *)&g_NumRacers > 0) {
             other = (volatile uint8_t *)g_pGameRacerStates;
             do {
                 if (i != index) {
+                    other_x = MOVING_DOUBLE(other, 0);
                     racer = MOVING_RACER();
-                    __asm { mov edi, other }
-                    __asm { mov ecx, racer }
-                    __asm { fld qword ptr [edi] }
-                    __asm { fsub qword ptr [ecx] }
-                    __asm { fabs }
-                    __asm { fcomp g_raceMovingSeparation }
-                    __asm { fnstsw status }
-                    if (status & 0x100) {
-                        __asm { mov edi, other }
-                        __asm { mov ecx, racer }
-                        __asm { fld qword ptr [edi + 8] }
-                        __asm { fsub qword ptr [ecx + 8] }
-                        __asm { fabs }
-                        __asm { fcomp g_raceMovingSeparation }
-                        __asm { fnstsw status }
-                        if (status & 0x100) {
-                            __asm { mov edi, other }
-                            __asm { mov ecx, racer }
-                            __asm { fld qword ptr [edi + 16] }
-                            __asm { fsub qword ptr [ecx + 16] }
-                            __asm { fabs }
-                            __asm { fcomp g_raceMovingSeparation }
-                            __asm { fnstsw status }
-                            if ((status & 0x100) && MOVING_WORD(other,0x354) == 0 && MOVING_WORD(other,0x358) == 0 && MOVING_WORD(other,0x35c) == 0) blocked = 1;
-                        }
-                    }
+                    if (!(fabs(other_x - MOVING_DOUBLE(racer, 0)) >= g_raceMovingSeparation) &&
+                        !(fabs(MOVING_DOUBLE(other, 8) - MOVING_DOUBLE(racer, 8)) >= g_raceMovingSeparation) &&
+                        !(fabs(MOVING_DOUBLE(other, 16) - MOVING_DOUBLE(racer, 16)) >= g_raceMovingSeparation) &&
+                        MOVING_WORD(other, 0x354) == 0 && MOVING_WORD(other, 0x358) == 0 &&
+                        MOVING_WORD(other, 0x35c) == 0)
+                        blocked = 1;
                 }
                 other += 0x484c; ++i;
             } while (*(volatile int32_t *)&g_NumRacers > i);
         }
         if (!blocked) {
             racer = MOVING_RACER();
-            if (MOVING_WORD(racer,0x528) != 0 && MOVING_WORD(racer,0x604) != 1) blocked = 1;
+            if (MOVING_WORD(racer, 0x528) != 0 && MOVING_WORD(racer, 0x604) != 1) blocked = 1;
         }
-        if (blocked) age = MOVING_SUB(age,1);
+        if (blocked) age = MOVING_SUB(age, 1);
         else {
             p->type = 0;
-            racer = MOVING_RACER(); MOVING_WORD(racer,0x350) = 1;
-            racer = MOVING_RACER(); MOVING_WORD(racer,0x354) = 0;
-            racer = MOVING_RACER(); MOVING_WORD(racer,0x534) = 0; MOVING_WORD(racer,0x538) = 0x40590000;
-            descriptor = MOVING_DESCRIPTOR(g_pRaceCarDescriptors5DB02C,descriptor_offset);
-            if (descriptor->runtime_state == 0 && g_raceObjectUpdateSuppression54F930 == 0) Lisa_MoveDynamicObject(descriptor);
-            descriptor = MOVING_DESCRIPTOR(g_pRaceWheelDescriptors552FBC,wheel_offset + 0u);
-            if (descriptor->runtime_state == 0) Lisa_MoveDynamicObject(descriptor);
-            descriptor = MOVING_DESCRIPTOR(g_pRaceWheelDescriptors552FBC,wheel_offset + 32u);
-            if (descriptor->runtime_state == 0) Lisa_MoveDynamicObject(descriptor);
-            descriptor = MOVING_DESCRIPTOR(g_pRaceWheelDescriptors552FBC,wheel_offset + 64u);
-            if (descriptor->runtime_state == 0) Lisa_MoveDynamicObject(descriptor);
-            descriptor = MOVING_DESCRIPTOR(g_pRaceWheelDescriptors552FBC,wheel_offset + 96u);
-            if (descriptor->runtime_state == 0) Lisa_MoveDynamicObject(descriptor);
-            descriptor = g_pRaceShadowDescriptors552F20;
-            descriptor = (volatile LisaObjectDescriptor *)((volatile uint8_t *)descriptor + descriptor_offset);
-            if (descriptor->runtime_state == 0 && g_raceObjectUpdateSuppression54F930 == 0) Lisa_MoveDynamicObject(descriptor);
-            if (*(volatile int32_t *)((uint32_t)g_pGamePlayers + (uint32_t)index * 76u) == 7 && g_raceObjectUpdateSuppression54F930 == 0) {
-                descriptor = MOVING_DESCRIPTOR(g_pRaceModel7Descriptors552F70,descriptor_offset);
-                if (descriptor->runtime_state == 0) Lisa_MoveDynamicObject(descriptor);
+            racer = MOVING_RACER();
+            MOVING_WORD(racer, 0x350) = 1;
+            racer = MOVING_RACER();
+            MOVING_WORD(racer, 0x354) = 0;
+            racer = MOVING_RACER();
+            MOVING_WORD(racer, 0x534) = 0;
+            MOVING_WORD(racer, 0x538) = 0x40590000;
+            descriptor = MOVING_DESCRIPTOR(g_pRaceCarDescriptors5DB02C, descriptor_offset);
+            if (descriptor->runtime_state == 0 && g_raceObjectUpdateSuppression54F930 == 0)
+                Lisa_MoveDynamicObject(descriptor);
+            for (i = 0; i < 4; ++i) {
+                descriptor = MOVING_DESCRIPTOR(g_pRaceWheelDescriptors552FBC, wheel_offset + i * 32u);
+                if (descriptor->runtime_state == 0)
+                    Lisa_MoveDynamicObject(descriptor);
+            }
+            descriptor = MOVING_DESCRIPTOR(g_pRaceShadowDescriptors552F20, descriptor_offset);
+            if (descriptor->runtime_state == 0 && g_raceObjectUpdateSuppression54F930 == 0)
+                Lisa_MoveDynamicObject(descriptor);
+            if (*(volatile int32_t *)((uint32_t)g_pGamePlayers + (uint32_t)index * 76u) == 7 &&
+                g_raceObjectUpdateSuppression54F930 == 0) {
+                descriptor = MOVING_DESCRIPTOR(g_pRaceModel7Descriptors552F70, descriptor_offset);
+                if (descriptor->runtime_state == 0)
+                    Lisa_MoveDynamicObject(descriptor);
             }
         }
     }
-    p->pos_y = y; p->pos_x = x; p->pos_z = z; p->vel_y = age;
+    p->pos_y = y;
+    p->pos_x = x;
+    p->pos_z = z;
+    p->vel_y = age;
 }
-#undef MOVING_EASE
-#undef MOVING_ADD_TURN
-#undef MOVING_SAVE_ROAD_ANGLE
-#undef MOVING_ROAD_ANGLE
+#undef MOVING_DESTINATION
+#undef MOVING_ROAD
+#undef MOVING_DOUBLE
 #undef MOVING_DESCRIPTOR
 #undef MOVING_SUB
 #undef MOVING_ADD
