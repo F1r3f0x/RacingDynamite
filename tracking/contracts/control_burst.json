@@ -1,0 +1,21 @@
+{
+  "control-burst-v1": {
+    "rva": "0x43320",
+    "coff_symbol": "_sub_00443320",
+    "runner": "tests/control_burst/run.py",
+    "fixtures": [
+      "tests/control_burst/caller.c",
+      "tests/font_scan/contract.py",
+      "tests/table_init/contract.py",
+      "tools/port_harness_v2.py",
+      "tools/port_leaf_contract.py",
+      "tools/lisa_port_contract.py",
+      "tools/matching_core.py",
+      "tools/vendor_runtime.py",
+      "tools/windows_tracking.py",
+      "tools/build_directplay_imports.py"
+    ],
+    "evidence_dir": "build/control-burst",
+    "negative_exit": 73
+  }
+}

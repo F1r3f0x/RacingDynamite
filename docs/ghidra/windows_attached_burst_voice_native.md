@@ -6,7 +6,27 @@ values, height/root read order, separate clamp stores, real FTOL low words and
 renderer/expiry/publication ordering are verified within that scope. The
 register/frame/machine-code measurements below are historical; their source
 matching requirements are not the current behavioral acceptance standard.
-Control burst and surface voice remain separate work.
+Surface voice remains separate work.
+
+## Control burst in C
+
+The [control burst review](../../tracking/behavior/0x43320.json) covers
+the void cdecl function called at 0x4423d7, 0x4425c0 and 0x442eef.
+It truncates the two sound coordinates at racer offsets 0x50 and 0x48
+before float conversion and requests sample model + 4. Only model 3 with
+an unresolved voice at +0x5c4 requests looping sample 3 using position
+coordinates. It writes the returned handle, including zero, to the racer
+selected before that second call.
+
+Each burst attempts ten publications with five random draws each, smoke
+row 9 and 50 at +0x58. The final eight scratch bytes survive. The
+[differential tests](../../tests/control_burst/run.py) change the active
+index across calls, model sound returns and run the original publisher.
+The [native caller](../../tests/control_burst/caller.c) exercises the
+pending flag at +0x550 with sound disabled. Audio playback, the other
+caller paths and complete parent behavior remain outside this review.
+
+## Historical native implementation
 
 All three complete producers remain in the existing race.c owner. Their cdecl
 ABIs remain void(SceneryParticle *, int32 slot), void(void) and void(void).

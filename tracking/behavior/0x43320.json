@@ -1,0 +1,46 @@
+{
+  "rva": 275232,
+  "symbol": "sub_00443320",
+  "owner": "decomp/src/race.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "control-burst-v1",
+  "scope": "Compare ordered game reads and writes, sound arguments, voice lookup and handle storage, conversions, RNG, packets, pool, racer data, x87 flags and first guarded sound-coordinate fault. Mutate +0x58 from 50 to 51. Enter via the native pending-burst transition parent.",
+  "assumptions": [
+    "Void cdecl at 0x442eef with DF clear, empty x87 stack and masked exceptions. Check ESP, preserved registers, DF and x87 stack and control word on return.",
+    "Authenticated publisher, RNG and conversion code on both paths. Compare linked smoke frames, coefficients and locked _ftol. Script spatial sound and voice resolution in emulation. Disable sound in native control."
+  ],
+  "exclusions": [
+    "Selected models, coordinates, pool contents, seeds and active-index changes at calls. No arbitrary aliases, concurrent mutation or unmasked exceptions.",
+    "Exclude volatile registers, private stack, x87 condition codes and fault register state. No audio playback, full parent, other callers, rendering or gameplay verdict."
+  ],
+  "fixtures": {
+    "tests/control_burst/run.py": "5938381895b1f0eb01f50408f7a3e1b549c258c549adb01f939a65eee51b1149",
+    "tests/control_burst/caller.c": "8cf6c1f8a15c14ef098e91fb23b1d709bdc203d4738efee3d606395ccf18f750",
+    "tests/font_scan/contract.py": "cbf095437b152f8ff33f0a735545b43c35afc7266c56aa34692858ef423128f4",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_harness_v2.py": "6d1d0b94e244847d7cf02e4edf0c2e385d6382aacfc1a9dddf38cfc4b44f2715",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82",
+    "tools/matching_core.py": "56bd7503aa01043143cef4193d8fdb48a2b4a35598776716fec28171c6c1d42c",
+    "tools/vendor_runtime.py": "746ce6e23d58a049150d14a811f75c2ea5fd51916817ee276c593271e7aca17b",
+    "tools/windows_tracking.py": "9c9c4fcf86246173048f5aab5f50ab1eba1218f6567c207fe91b8a574a701a38",
+    "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
+  },
+  "review": {
+    "commit": "6a1d37135c6d6a9f33f46677c2a8b103bf6442a7",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/control-burst-v1/6a1d37135c6d6a9f33f46677c2a8b103bf6442a7",
+    "result": "build/control-burst/55c364134ffc411f92aff71831c22349/result.json",
+    "result_sha256": "517385810de24e1d7a013a4f8908a8c1508d006915b9fe12f267e7dd911addb8",
+    "owner_sha256": "cc5bde80d932e6aa02df65745a18ed81e456e5dd70eea58d0992393a2187bbf1",
+    "link_report_sha256": "5b1caedd24f5128596d87dd9fe6ab02d961ad466b092e864d96285d861c80214",
+    "cases_sha256": "64a539a94a1d8ca8ed464d423b4e574ebbb1c3a3a28f66b34691831cc4847170",
+    "cases": 28,
+    "mutation_detections": 27,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 73
+    }
+  }
+}

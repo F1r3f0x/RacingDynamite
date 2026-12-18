@@ -4017,266 +4017,6 @@ void Race_DrawImmediatePoint(int32_t x, int32_t y, uint32_t color)
 
 /* Opt-in controls follow established definitions for VC4.2 symbol stability. */
 #include "race_vehicle_control.h"
-const volatile double g_raceControlBurstFixedScale = 1024.0; /* VA0047AB10 */
-const volatile double g_raceControlBurstSpread = 4.0; /* VA0047AB18 */
-const volatile double g_raceControlBurstBias = 2.0; /* VA0047AB20 */
-const volatile double g_raceControlBurstSizeRange = 20.0; /* VA0047AB28 */
-const volatile double g_raceControlBurstAngleRange = 60.0; /* VA0047AB30 */
-const volatile double g_raceControlBurstAngleBias = 30.0; /* VA0047AB38 */
-
-/* @original sub_00443320 (IGN_WIN.EXE @ 0x00443320, original source unknown)
- * @fidelity EXACT
- */
-/* Complete native schedule; see windows_attached_burst_voice_native.md. */
-__declspec(naked)
-void sub_00443320(void)
-{
-    /* Borrowed native stack and outgoing-call view; no C storage is allocated. */
-    typedef struct ControlBurstSoundArguments {
-        int32_t unused, group, sample, loop;
-        uint32_t volume;
-        int32_t frequency, pan;
-        float x, z;
-    } ControlBurstSoundArguments;
-    typedef struct ControlBurstNativeFrame {
-        ControlBurstSoundArguments outgoing;
-        unsigned int saved_ebp, saved_edi, saved_esi, saved_ebx;
-        int32_t converted;
-        void *return_address;
-    } ControlBurstNativeFrame;
-    enum {
-        CB_WORD=sizeof(unsigned int),
-        CB_BASE=offsetof(ControlBurstNativeFrame,saved_ebp),
-        CB_FRAME_BYTES=offsetof(ControlBurstNativeFrame,return_address)-CB_BASE,
-        CB_LOCAL_BYTES=CB_FRAME_BYTES-4*CB_WORD,
-        CB_SOUND_X=(int32_t)(offsetof(ControlBurstNativeFrame,outgoing)+offsetof(ControlBurstSoundArguments,x))-(int32_t)CB_BASE,
-        CB_SOUND_Z=(int32_t)(offsetof(ControlBurstNativeFrame,outgoing)+offsetof(ControlBurstSoundArguments,z))-(int32_t)CB_BASE,
-        CB_CONVERTED=offsetof(ControlBurstNativeFrame,converted)-CB_BASE,
-        CB_S_TYPE=offsetof(SceneryParticle,type),
-        CB_S_POS_X=offsetof(SceneryParticle,pos_x),
-        CB_S_POS_Y=offsetof(SceneryParticle,pos_y),
-        CB_S_POS_Z=offsetof(SceneryParticle,pos_z),
-        CB_S_VEL_X=offsetof(SceneryParticle,vel_x),
-        CB_S_VEL_Y=offsetof(SceneryParticle,vel_y),
-        CB_S_VEL_Z=offsetof(SceneryParticle,vel_z),
-        CB_S_DRAG=offsetof(SceneryParticle,drag),
-        CB_S_GRAVITY=offsetof(SceneryParticle,gravity),
-        CB_S_FIELD_24=offsetof(SceneryParticle,field_24),
-        CB_S_FIELD_28=offsetof(SceneryParticle,field_28),
-        CB_S_FIELD_2C=offsetof(SceneryParticle,field_2c),
-        CB_S_ROT_X=offsetof(SceneryParticle,rot_x),
-        CB_S_ROT_Y=offsetof(SceneryParticle,rot_y),
-        CB_S_ROT_Z=offsetof(SceneryParticle,rot_z),
-        CB_S_FIELD_3C=offsetof(SceneryParticle,field_3c),
-        CB_S_FIELD_40=offsetof(SceneryParticle,field_40),
-        CB_S_FIELD_44=offsetof(SceneryParticle,field_44),
-        CB_S_FIELD_48=offsetof(SceneryParticle,field_48),
-        CB_S_FIELD_4C=offsetof(SceneryParticle,field_4c),
-        CB_S_LIFE=offsetof(SceneryParticle,life),
-        CB_S_FIELD_54=offsetof(SceneryParticle,field_54),
-        CB_S_FIELD_58=offsetof(SceneryParticle,field_58),
-        CB_SMOKE_ROW9=9*sizeof(g_raceSmokeFrames[0])
-    };
-    typedef char ControlBurstNativeFrameSize[(sizeof(ControlBurstNativeFrame)==60)?1:-1];
-    typedef char ControlBurstNativeFrameFrame[(CB_WORD==4 && CB_FRAME_BYTES==20 && CB_LOCAL_BYTES==4)?1:-1];
-    typedef char ControlBurstNativeFrameFields[(CB_SOUND_X==-8 && CB_SOUND_Z==-4 && CB_CONVERTED==16)?1:-1];
-    typedef char ControlBurstNativeFrameOutgoing[(CB_BASE==36 && sizeof(ControlBurstSoundArguments)==36 && offsetof(ControlBurstSoundArguments,x)==28 && offsetof(ControlBurstSoundArguments,z)==32 && sizeof(float)==4)?1:-1];
-    typedef char ControlBurstNativeFrameSmoke[(sizeof(g_raceSmokeFrames)==288 && CB_SMOKE_ROW9==144)?1:-1];
-    typedef char ControlBurstNativeFrameParticle[(sizeof(SceneryParticle)==100 && CB_S_TYPE==0 && CB_S_POS_X==4 && CB_S_POS_Y==8 && CB_S_POS_Z==12 && CB_S_VEL_X==16 && CB_S_VEL_Y==20 && CB_S_VEL_Z==24 && CB_S_DRAG==28 && CB_S_GRAVITY==32 && CB_S_FIELD_24==36 && CB_S_FIELD_28==40 && CB_S_FIELD_2C==44 && CB_S_ROT_X==48 && CB_S_ROT_Y==52 && CB_S_ROT_Z==56 && CB_S_FIELD_3C==60 && CB_S_FIELD_40==64 && CB_S_FIELD_44==68 && CB_S_FIELD_48==72 && CB_S_FIELD_4C==76 && CB_S_LIFE==80 && CB_S_FIELD_54==84 && CB_S_FIELD_58==88)?1:-1];
-    __asm {
-        sub esp, CB_LOCAL_BYTES
-        push ebx
-        push esi
-        push edi
-        mov esi, dword ptr [g_ActiveVehicleIndex]
-        push ebp
-        mov eax, esi
-        shl esi, 8
-        add esi, eax
-        lea ecx, [esi + esi*8]
-        lea esi, [eax + ecx*2]
-        mov eax, dword ptr [g_pGameRacerStates]
-        fld qword ptr [eax + esi*4 + 0x50]
-        lea esi, [eax + esi*4]
-        call _ftol
-        mov dword ptr [esp + CB_CONVERTED], eax
-        sub esp, 4
-        fld qword ptr [esi + 0x48]
-        fild dword ptr [esp + CB_CONVERTED + CB_WORD]
-        fstp dword ptr [esp + CB_SOUND_Z + CB_WORD]
-        call _ftol
-        mov dword ptr [esp + CB_CONVERTED + CB_WORD], eax
-        sub esp, 4
-        mov ecx, dword ptr [g_ActiveVehicleIndex]
-        fild dword ptr [esp + CB_CONVERTED + 2*CB_WORD]
-        push 0
-        lea edx, [ecx + ecx*8]
-        push 0x55f0
-        mov eax, dword ptr [g_pGamePlayers]
-        push 0x10000
-        lea ecx, [ecx + edx*2]
-        fstp dword ptr [esp + CB_SOUND_X + 5*CB_WORD]
-        push 0
-        mov eax, dword ptr [eax + ecx*4]
-        add eax, 4
-        push eax
-        push 3
-        push 0
-        call Race_PlaySpatialSound
-        add esp, 0x24
-        mov ecx, dword ptr [g_ActiveVehicleIndex]
-        mov eax, ecx
-        shl ecx, 8
-        add ecx, eax
-        lea edx, [ecx + ecx*8]
-        lea ebx, [eax + edx*2]
-        mov eax, dword ptr [g_pGameRacerStates]
-        mov ecx, dword ptr [eax + ebx*4 + 0x5c4]
-        push ecx
-        call Audio_ResolveVoiceHandle
-        add esp, 4
-        mov edx, dword ptr [g_ActiveVehicleIndex]
-        mov ecx, dword ptr [g_pGamePlayers]
-        lea ebx, [edx + edx*8]
-        lea edx, [edx + ebx*2]
-        cmp dword ptr [ecx + edx*4], 3
-        jne short control_burst_particles
-        test eax, eax
-        jne short control_burst_particles
-        mov esi, dword ptr [g_ActiveVehicleIndex]
-        mov eax, esi
-        shl esi, 8
-        add esi, eax
-        lea ecx, [esi + esi*8]
-        lea esi, [eax + ecx*2]
-        mov eax, dword ptr [g_pGameRacerStates]
-        fld qword ptr [eax + esi*4 + 0x10]
-        lea esi, [eax + esi*4]
-        call _ftol
-        mov dword ptr [esp + CB_CONVERTED], eax
-        sub esp, 4
-        fld qword ptr [esi]
-        fild dword ptr [esp + CB_CONVERTED + CB_WORD]
-        fstp dword ptr [esp + CB_SOUND_Z + CB_WORD]
-        call _ftol
-        mov dword ptr [esp + CB_CONVERTED + CB_WORD], eax
-        sub esp, 4
-        fild dword ptr [esp + CB_CONVERTED + 2*CB_WORD]
-        push 0
-        push 0
-        push 0xe000
-        push 1
-        push 3
-        push 3
-        fstp dword ptr [esp + CB_SOUND_X + 8*CB_WORD]
-        push 0
-        call Race_PlaySpatialSound
-        add esp, 0x24
-        mov dword ptr [esi + 0x5c4], eax
-control_burst_particles:
-        mov esi, 0xa
-        xor edi, edi
-        mov ebx, 1
-control_burst_publish_loop:
-        mov ebp, dword ptr [g_ActiveVehicleIndex]
-        mov dword ptr [g_raceParticleScratch + CB_S_TYPE], ebx
-        mov eax, ebp
-        shl ebp, 8
-        add ebp, eax
-        lea ecx, [ebp + ebp*8]
-        lea ebp, [eax + ecx*2]
-        mov eax, dword ptr [g_pGameRacerStates]
-        fld qword ptr [eax + ebp*4]
-        fmul qword ptr [g_raceControlBurstFixedScale]
-        lea ebp, [eax + ebp*4]
-        call _ftol
-        mov dword ptr [g_raceParticleScratch + CB_S_POS_X], eax
-        fld qword ptr [ebp + 8]
-        fmul qword ptr [g_raceControlBurstFixedScale]
-        call _ftol
-        mov dword ptr [g_raceParticleScratch + CB_S_POS_Y], eax
-        fld qword ptr [ebp + 0x10]
-        fmul qword ptr [g_raceControlBurstFixedScale]
-        call _ftol
-        mov dword ptr [g_raceParticleScratch + CB_S_POS_Z], eax
-        call Random_GetUnitFloat
-        fmul qword ptr [g_raceControlBurstSpread]
-        fsub qword ptr [g_raceControlBurstBias]
-        fmul qword ptr [g_raceControlBurstFixedScale]
-        call _ftol
-        mov dword ptr [g_raceParticleScratch + CB_S_VEL_X], eax
-        call Random_GetUnitFloat
-        fmul qword ptr [g_raceControlBurstFixedScale]
-        call _ftol
-        mov dword ptr [g_raceParticleScratch + CB_S_VEL_Y], eax
-        call Random_GetUnitFloat
-        fmul qword ptr [g_raceControlBurstSpread]
-        fsub qword ptr [g_raceControlBurstBias]
-        fmul qword ptr [g_raceControlBurstFixedScale]
-        call _ftol
-        mov dword ptr [g_raceParticleScratch + CB_S_VEL_Z], eax
-        mov dword ptr [g_raceParticleScratch + CB_S_GRAVITY], edi
-        mov dword ptr [g_raceParticleScratch + CB_S_DRAG], 0x400
-        mov dword ptr [g_raceParticleScratch + CB_S_FIELD_24], 4
-        mov dword ptr [g_raceParticleScratch + CB_S_FIELD_2C], 0x99
-        mov dword ptr [g_raceParticleScratch + CB_S_ROT_X], 0x32000
-        mov dword ptr [g_raceParticleScratch + CB_S_ROT_Y], 0x800
-        mov dword ptr [g_raceParticleScratch + CB_S_ROT_Z], offset g_raceSmokeFrames + CB_SMOKE_ROW9
-        mov dword ptr [g_raceParticleScratch + CB_S_FIELD_28], edi
-        call Random_GetUnitFloat
-        fmul qword ptr [g_raceControlBurstSizeRange]
-        mov ecx, dword ptr [g_ActiveVehicleIndex]
-        mov eax, ecx
-        shl ecx, 8
-        add ecx, eax
-        lea edx, [ecx + ecx*8]
-        lea ebp, [eax + edx*2]
-        mov eax, dword ptr [g_pGameRacerStates]
-        fild dword ptr [eax + ebp*4 + 0x5b8]
-        faddp st(1), st(0)
-        call _ftol
-        mov dword ptr [g_raceParticleScratch + CB_S_FIELD_3C], eax
-        mov dword ptr [g_raceParticleScratch + CB_S_FIELD_40], edi
-        call Random_GetUnitFloat
-        fmul qword ptr [g_raceControlBurstAngleRange]
-        fsub qword ptr [g_raceControlBurstAngleBias]
-        call _ftol
-        mov dword ptr [g_raceParticleScratch + CB_S_FIELD_44], eax
-        mov ebp, dword ptr [g_ActiveVehicleIndex]
-        mov edx, dword ptr [g_pGameRacerStates]
-        mov eax, ebp
-        shl ebp, 8
-        add ebp, eax
-        lea ecx, [ebp + ebp*8]
-        lea ebp, [eax + ecx*2]
-        fld qword ptr [edx + ebp*4 + 0x108]
-        fmul qword ptr [g_raceControlBurstFixedScale]
-        lea ebp, [edx + ebp*4]
-        call _ftol
-        mov dword ptr [g_raceParticleScratch + CB_S_FIELD_48], eax
-        fld qword ptr [ebp + 0xf8]
-        fmul qword ptr [g_raceControlBurstFixedScale]
-        call _ftol
-        mov dword ptr [g_raceParticleScratch + CB_S_FIELD_4C], eax
-        fld qword ptr [ebp + 0x110]
-        fmul qword ptr [g_raceControlBurstFixedScale]
-        call _ftol
-        push offset g_raceParticleScratch
-        mov dword ptr [g_raceParticleScratch + CB_S_LIFE], eax
-        mov dword ptr [g_raceParticleScratch + CB_S_FIELD_58], 0x32
-        mov dword ptr [g_raceParticleScratch + CB_S_FIELD_54], edi
-        call sub_00434380
-        add esp, 4
-        dec esi
-        jne control_burst_publish_loop
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, CB_LOCAL_BYTES
-        ret
-    }
-}
 
 /* Keep these additions after established definitions for VC4.2 stability. */
 #include "race_vehicle_transition.h"
@@ -16798,4 +16538,85 @@ double sub_00429280(double first, double second)
         phase = stored_phase + g_raceHeadingTurn;
     }
     return g_raceHeadingTurn - phase;
+}
+
+/* Keep the burst after the moving particle and volume update. Earlier
+ * placement changes VC4.2 rounding and live timer reads in those paths. */
+const volatile double g_raceControlBurstFixedScale = 1024.0; /* VA0047AB10 */
+const volatile double g_raceControlBurstSpread = 4.0; /* VA0047AB18 */
+const volatile double g_raceControlBurstBias = 2.0; /* VA0047AB20 */
+const volatile double g_raceControlBurstSizeRange = 20.0; /* VA0047AB28 */
+const volatile double g_raceControlBurstAngleRange = 60.0; /* VA0047AB30 */
+const volatile double g_raceControlBurstAngleBias = 30.0; /* VA0047AB38 */
+
+/* @original sub_00443320 (IGN_WIN.EXE @ 0x00443320, original source unknown) */
+void sub_00443320(void)
+{
+    volatile SceneryParticle *particle = &g_raceParticleScratch;
+    volatile uint8_t *racer;
+    uint32_t offset;
+    int32_t model, i, handle;
+    float x, z;
+    double size;
+    SoundVoice *voice;
+
+    /* Sound positions pass through signed integers before float conversion. */
+    offset = (uint32_t)g_ActiveVehicleIndex * 18508u;
+    racer = g_pGameRacerStates + offset;
+    z = (float)(int32_t)*(volatile double *)(racer + 0x50);
+    x = (float)(int32_t)*(volatile double *)(racer + 0x48);
+    offset = (uint32_t)g_ActiveVehicleIndex * 76u;
+    model = *(volatile int32_t *)(g_pGamePlayers + offset);
+    Race_PlaySpatialSound(0, 3, (int32_t)((uint32_t)model + 4u), 0, 0x10000, 22000, 0, x, z);
+
+    offset = (uint32_t)g_ActiveVehicleIndex * 18508u;
+    racer = g_pGameRacerStates + offset;
+    voice = Audio_ResolveVoiceHandle(*(volatile int32_t *)(racer + 0x5c4));
+    offset = (uint32_t)g_ActiveVehicleIndex * 76u;
+    model = *(volatile int32_t *)(g_pGamePlayers + offset);
+    if (model == 3 && !voice) {
+        offset = (uint32_t)g_ActiveVehicleIndex * 18508u;
+        racer = g_pGameRacerStates + offset;
+        z = (float)(int32_t)*(volatile double *)(racer + 0x10);
+        x = (float)(int32_t)*(volatile double *)racer;
+        handle = Race_PlaySpatialSound(0, 3, 3, 1, 0xe000, 0, 0, x, z);
+        *(volatile int32_t *)(racer + 0x5c4) = handle;
+    }
+
+    for (i = 0; i < 10; ++i) {
+        offset = (uint32_t)g_ActiveVehicleIndex * 18508u;
+        particle->type = 1;
+        racer = g_pGameRacerStates + offset;
+        particle->pos_x = (int32_t)(*(volatile double *)racer * g_raceControlBurstFixedScale);
+        particle->pos_y = (int32_t)(*(volatile double *)(racer + 8) * g_raceControlBurstFixedScale);
+        particle->pos_z = (int32_t)(*(volatile double *)(racer + 16) * g_raceControlBurstFixedScale);
+        particle->vel_x = (int32_t)((Random_GetUnitFloat() * g_raceControlBurstSpread -
+                                    g_raceControlBurstBias) * g_raceControlBurstFixedScale);
+        particle->vel_y = (int32_t)(Random_GetUnitFloat() * g_raceControlBurstFixedScale);
+        particle->vel_z = (int32_t)((Random_GetUnitFloat() * g_raceControlBurstSpread -
+                                    g_raceControlBurstBias) * g_raceControlBurstFixedScale);
+        particle->gravity = 0;
+        particle->drag = 0x400;
+        particle->field_24 = 4;
+        particle->field_2c = 0x99;
+        particle->rot_x = 0x32000;
+        particle->rot_y = 0x800;
+        particle->rot_z = (int32_t)g_raceSmokeFrames[9];
+        particle->field_28 = 0;
+        size = Random_GetUnitFloat() * g_raceControlBurstSizeRange;
+        offset = (uint32_t)g_ActiveVehicleIndex * 18508u;
+        racer = g_pGameRacerStates + offset;
+        particle->field_3c = (int32_t)(size + *(volatile int32_t *)(racer + 0x5b8));
+        particle->field_40 = 0;
+        particle->field_44 = (int32_t)(Random_GetUnitFloat() * g_raceControlBurstAngleRange -
+                                      g_raceControlBurstAngleBias);
+        offset = (uint32_t)g_ActiveVehicleIndex * 18508u;
+        racer = g_pGameRacerStates + offset;
+        particle->field_48 = (int32_t)(*(volatile double *)(racer + 0x108) * g_raceControlBurstFixedScale);
+        particle->field_4c = (int32_t)(*(volatile double *)(racer + 0xf8) * g_raceControlBurstFixedScale);
+        particle->life = (int32_t)(*(volatile double *)(racer + 0x110) * g_raceControlBurstFixedScale);
+        particle->field_58 = 50;
+        particle->field_54 = 0;
+        sub_00434380((const SceneryParticle *)particle);
+    }
 }
