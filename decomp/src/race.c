@@ -13058,182 +13058,17 @@ void sub_0040FEE0(RaceDynamicsCameraView *camera, double scale)
 
 
 #include "race_collision_capture.h"
-const double g_raceCollisionAverage = 0.5; /* VA00479C00 */
-const double g_raceCollisionVolumeScale = 30.0; /* VA00479C08 */
-const double g_raceCollisionContactFixed = 22282.24; /* VA00479C10 */
-const double g_raceCollisionFixed = 1024.0; /* VA00479C18 */
-const double g_raceCollisionSpread = 6.0; /* VA00479C20 */
-const double g_raceCollisionBias = 3.0; /* VA00479C28 */
-const double g_raceCollisionSpinRange = 100.0; /* VA00479C30 */
-const double g_raceCollisionSpinBias = 50.0; /* VA00479C38 */
+const volatile double g_raceCollisionAverage = 0.5; /* VA00479C00 */
+const volatile double g_raceCollisionVolumeScale = 30.0; /* VA00479C08 */
+const volatile double g_raceCollisionContactFixed = 22282.24; /* VA00479C10 */
+const volatile double g_raceCollisionFixed = 1024.0; /* VA00479C18 */
+const volatile double g_raceCollisionSpread = 6.0; /* VA00479C20 */
+const volatile double g_raceCollisionBias = 3.0; /* VA00479C28 */
+const volatile double g_raceCollisionSpinRange = 100.0; /* VA00479C30 */
+const volatile double g_raceCollisionSpinBias = 50.0; /* VA00479C38 */
 const double g_raceCaptureOrigin = 25600.0; /* VA0047AD38 */
 const double g_raceCaptureHeightOffset = 5000.0; /* VA0047AD40 */
 const double g_raceCaptureAngleScale = 1024.0; /* VA0047AD48 */
-
-/* @original sub_004242B0 (IGN_WIN.EXE @ 0x004242B0, original source unknown) */
-/* Native ST0/call/publication schedule exception: windows_race_collision_capture.md. */
-__declspec(naked)
-void sub_004242B0(int32_t first_index, int32_t second_index)
-{
-    enum { RC_CAMERA=offsetof(RaceCollisionFrame,first_camera_offset), RC_RACER=offsetof(RaceCollisionFrame,second_racer_offset), RC_REMAIN=offsetof(RaceCollisionFrame,remaining) };
-    __asm {
-        sub esp, 0xc
-        push ebx
-        push esi
-        mov esi, dword ptr [esp + 0x18]
-        push edi
-        mov edi, dword ptr [esp + 0x20]
-        push ebp
-        lea eax, [esi*8]
-        sub eax, esi
-        lea eax, [esi + eax*4]
-        mov ecx, dword ptr [g_pVehicleCameraStates]
-        shl eax, 4
-        mov dword ptr [esp + RC_CAMERA + 16], eax
-        lea eax, [edi*8]
-        sub eax, edi
-        lea eax, [edi + eax*4]
-        shl eax, 4
-        fld qword ptr [eax + ecx + 0x1b8]
-        mov eax, dword ptr [esp + RC_CAMERA + 16]
-        fadd qword ptr [ecx + eax + 0x1b8]
-        fabs
-        fmul qword ptr [g_raceCollisionAverage]
-        fmul qword ptr [g_raceCollisionVolumeScale]
-        call _ftol
-        cmp eax, 0x10000
-        jle collision_sound
-        mov eax, 0x10000
-    collision_sound:
-        mov ecx, esi
-        shl ecx, 8
-        add ecx, esi
-        sub esp, 4
-        lea edx, [ecx + ecx*8]
-        mov ecx, dword ptr [g_pGameRacerStates]
-        sub esp, 4
-        /* Authenticated original scheduling NOP at0042432E; not extent padding. */
-        nop
-        lea ebx, [esi + edx*2]
-        /* Authenticated original scheduling NOP at00424332; not extent padding. */
-        nop
-        push 0
-        push 0x55f0
-        lea esi, [ebx*4]
-        push eax
-        add ecx, esi
-        push 0
-        push 0
-        push 2
-        fld qword ptr [ecx + 0x10]
-        fld qword ptr [ecx]
-        fxch st(1)
-        fstp dword ptr [esp + 0x1c]
-        fstp dword ptr [esp + 0x18]
-        push 0
-        call Race_PlaySpatialSound
-        add esp, 0x24
-        mov eax, edi
-        shl eax, 8
-        add eax, edi
-        mov dword ptr [esp + RC_REMAIN + 16], 6
-        lea ecx, [eax + eax*8]
-        lea edx, [edi + ecx*2]
-        shl edx, 2
-        mov dword ptr [esp + RC_RACER + 16], edx
-    collision_particle_loop:
-        mov dword ptr [g_raceParticleScratch], 5
-        mov edi, dword ptr [g_pVehicleCameraStates]
-        add edi, dword ptr [esp + RC_CAMERA + 16]
-        fld qword ptr [edi + 0x1c0]
-        fmul qword ptr [g_raceCollisionContactFixed]
-        call _ftol
-        mov ebx, dword ptr [g_pGameRacerStates]
-        mov ebp, dword ptr [g_pGameRacerStates]
-        add ebx, dword ptr [esp + RC_RACER + 16]
-        add ebp, esi
-        mov dword ptr [g_raceParticleScratch + 4], eax
-        fld qword ptr [ebx + 8]
-        fadd qword ptr [ebp + 8]
-        fmul qword ptr [g_raceCollisionAverage]
-        fmul qword ptr [g_raceCollisionFixed]
-        call _ftol
-        mov dword ptr [g_raceParticleScratch + 8], eax
-        fld qword ptr [edi + 0x1c8]
-        fmul qword ptr [g_raceCollisionContactFixed]
-        call _ftol
-        mov dword ptr [g_raceParticleScratch + 12], eax
-        call Random_GetUnitFloat
-        fmul qword ptr [g_raceCollisionSpread]
-        fld qword ptr [ebx + 0x640]
-        fadd qword ptr [ebp + 0x640]
-        fmul qword ptr [g_raceCollisionAverage]
-        faddp st(1), st(0)
-        fsub qword ptr [g_raceCollisionBias]
-        fmul qword ptr [g_raceCollisionFixed]
-        call _ftol
-        mov dword ptr [g_raceParticleScratch + 16], eax
-        call Random_GetUnitFloat
-        fmul qword ptr [g_raceCollisionBias]
-        fadd qword ptr [g_raceCollisionBias]
-        fmul qword ptr [g_raceCollisionFixed]
-        call _ftol
-        mov dword ptr [g_raceParticleScratch + 20], eax
-        call Random_GetUnitFloat
-        fmul qword ptr [g_raceCollisionSpread]
-        mov edx, dword ptr [g_pGameRacerStates]
-        mov ecx, dword ptr [esp + RC_RACER + 16]
-        fld qword ptr [edx + ecx + 0x648]
-        fadd qword ptr [edx + esi + 0x648]
-        fmul qword ptr [g_raceCollisionAverage]
-        faddp st(1), st(0)
-        fsub qword ptr [g_raceCollisionBias]
-        fmul qword ptr [g_raceCollisionFixed]
-        call _ftol
-        mov dword ptr [g_raceParticleScratch + 28], 0x400
-        mov dword ptr [g_raceParticleScratch + 32], 0xfffffd9a
-        mov dword ptr [g_raceParticleScratch + 36], 0
-        mov dword ptr [g_raceParticleScratch + 40], 0
-        mov dword ptr [g_raceParticleScratch + 44], 0
-        mov dword ptr [g_raceParticleScratch + 24], eax
-        call Random_GetUnitFloat
-        fmul qword ptr [g_raceCollisionSpinRange]
-        fsub qword ptr [g_raceCollisionSpinBias]
-        fmul qword ptr [g_raceCollisionFixed]
-        call _ftol
-        mov dword ptr [g_raceParticleScratch + 48], eax
-        call Random_GetUnitFloat
-        fmul qword ptr [g_raceCollisionSpinRange]
-        fsub qword ptr [g_raceCollisionSpinBias]
-        fmul qword ptr [g_raceCollisionFixed]
-        call _ftol
-        mov dword ptr [g_raceParticleScratch + 52], eax
-        call Random_GetUnitFloat
-        fmul qword ptr [g_raceCollisionSpinRange]
-        fsub qword ptr [g_raceCollisionSpinBias]
-        fmul qword ptr [g_raceCollisionFixed]
-        call _ftol
-        push offset g_raceParticleScratch
-        mov dword ptr [g_raceParticleScratch + 56], eax
-        mov dword ptr [g_raceParticleScratch + 60], 0
-        mov dword ptr [g_raceParticleScratch + 64], 1
-        mov dword ptr [g_raceParticleScratch + 68], 0
-        mov dword ptr [g_raceParticleScratch + 72], 0
-        mov dword ptr [g_raceParticleScratch + 76], 0xf
-        call sub_00434380
-        mov ecx, dword ptr [esp + RC_REMAIN + 20]
-        add esp, 4
-        dec ecx
-        mov dword ptr [esp + RC_REMAIN + 16], ecx
-        jne collision_particle_loop
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, 0xc
-        ret
-    }
-}
 
 /* @original sub_00445C10 (IGN_WIN.EXE @ 0x00445C10, original source unknown)
  * Live ghost capture. A word store can change the next record address.
@@ -16617,6 +16452,78 @@ void sub_00443320(void)
         particle->life = (int32_t)(*(volatile double *)(racer + 0x110) * g_raceControlBurstFixedScale);
         particle->field_58 = 50;
         particle->field_54 = 0;
+        sub_00434380((const SceneryParticle *)particle);
+    }
+}
+
+/* @original sub_004242B0 (IGN_WIN.EXE @ 0x004242B0, original source unknown) */
+void sub_004242B0(int32_t first_index, int32_t second_index)
+{
+    const volatile RaceCollisionCameraView *cameras, *contact;
+    const volatile RaceCollisionVehicleView *first, *second;
+    volatile SceneryParticle *particle = &g_raceParticleScratch;
+    uint32_t first_offset = (uint32_t)first_index * 18508u;
+    uint32_t second_offset = (uint32_t)second_index * 18508u;
+    uint32_t camera_offset = (uint32_t)first_index * 464u;
+    uint8_t *base;
+    int32_t volume, i, x, vz;
+    float sound_z, sound_x;
+    double impact, jitter, velocity;
+
+    cameras = (const volatile RaceCollisionCameraView *)g_pVehicleCameraStates;
+    impact = fabs(cameras[second_index].impact + cameras[first_index].impact) * g_raceCollisionAverage;
+    volume = (int32_t)(impact * g_raceCollisionVolumeScale);
+    if (volume > 65536)
+        volume = 65536;
+    first = (const volatile RaceCollisionVehicleView *)(g_pGameRacerStates + first_offset);
+    sound_z = (float)first->z;
+    sound_x = (float)first->x;
+    Race_PlaySpatialSound(0, 2, 0, 0, volume, 22000, 0, sound_x, sound_z);
+
+    for (i = 0; i < 6; ++i) {
+        particle->type = 5;
+        contact = (const volatile RaceCollisionCameraView *)(g_pVehicleCameraStates + camera_offset);
+        x = (int32_t)(contact->contact_x * g_raceCollisionContactFixed);
+        second = (const volatile RaceCollisionVehicleView *)(g_pGameRacerStates + second_offset);
+        first = (const volatile RaceCollisionVehicleView *)(g_pGameRacerStates + first_offset);
+        particle->pos_x = x;
+        particle->pos_y = (int32_t)((second->y + first->y) * g_raceCollisionAverage * g_raceCollisionFixed);
+        particle->pos_z = (int32_t)(contact->contact_z * g_raceCollisionContactFixed);
+        jitter = Random_GetUnitFloat() * g_raceCollisionSpread;
+        velocity = second->velocity_x;
+        velocity = (velocity + first->velocity_x) * g_raceCollisionAverage;
+        velocity += jitter;
+        particle->vel_x = (int32_t)((velocity - g_raceCollisionBias) * g_raceCollisionFixed);
+        particle->vel_y = (int32_t)((Random_GetUnitFloat() * g_raceCollisionBias +
+            g_raceCollisionBias) * g_raceCollisionFixed);
+
+        /* Z uses a fresh racer base after the third draw. */
+        jitter = Random_GetUnitFloat() * g_raceCollisionSpread;
+        base = g_pGameRacerStates;
+        second = (const volatile RaceCollisionVehicleView *)(base + second_offset);
+        first = (const volatile RaceCollisionVehicleView *)(base + first_offset);
+        velocity = second->velocity_z;
+        velocity = (velocity + first->velocity_z) * g_raceCollisionAverage;
+        velocity += jitter;
+        vz = (int32_t)((velocity - g_raceCollisionBias) * g_raceCollisionFixed);
+        particle->drag = 1024;
+        particle->gravity = -614;
+        particle->field_24 = 0;
+        particle->field_28 = 0;
+        particle->field_2c = 0;
+        particle->vel_z = vz;
+        particle->rot_x = (int32_t)((Random_GetUnitFloat() * g_raceCollisionSpinRange -
+            g_raceCollisionSpinBias) * g_raceCollisionFixed);
+        particle->rot_y = (int32_t)((Random_GetUnitFloat() * g_raceCollisionSpinRange -
+            g_raceCollisionSpinBias) * g_raceCollisionFixed);
+        particle->rot_z = (int32_t)((Random_GetUnitFloat() * g_raceCollisionSpinRange -
+            g_raceCollisionSpinBias) * g_raceCollisionFixed);
+        particle->field_3c = 0;
+        particle->field_40 = 1;
+        particle->field_44 = 0;
+        particle->field_48 = 0;
+        particle->field_4c = 15;
+        /* The publisher also copies the previous contents at +0x50..+0x63. */
         sub_00434380((const SceneryParticle *)particle);
     }
 }

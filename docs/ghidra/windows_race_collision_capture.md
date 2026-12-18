@@ -1,5 +1,23 @@
 # Collision particles and live ghost capture
 
+## Collision emitter in C
+
+The [review](../../tracking/behavior/0x242b0.json) covers the two-index call
+at 0x422c58. The first racer supplies sound X/Z directly as floats. The
+emitter samples the first camera for each of six type-5 requests, uses
+both cached racers for X velocity and reloads the racer base after draw
+three for Z velocity. It adds jitter before subtracting the bias. Separate
+C statements preserve that x87 order under VC4.2. Gravity is -614 and
+the publisher receives the previous 20 bytes from offset 0x50 onward.
+
+The [differential cases](../../tests/impact_particles/run.py) include
+redirected bases, full pools and two guarded reads. The [native driver](../../tests/impact_particles/caller.c)
+calls the emitter directly with playback disabled and checks the published
+particles and RNG after 36 draws. Neither test establishes full coordinator
+behavior, audible effects or visible sparks.
+
+## Historical assembly recovery
+
 Owner: existing complete race.c; original source names remain unknown. Fresh
 identity-first read-only build/race-collision-dependencies-ghidra.json authenticates
 full403/703/516-byte bodies and every reported caller window. Original SHA256 is

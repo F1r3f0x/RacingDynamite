@@ -17,14 +17,14 @@ typedef struct RaceCollisionEntry { void *return_address; int32_t first_index, s
 typedef struct RaceCaptureRecord { int16_t x,y,z,pitch,heading,roll,progress; } RaceCaptureRecord;
 #pragma pack(pop)
 extern volatile int32_t g_variable5530B8; /* game_state-owned VA005530B8 */
-extern const double g_raceCollisionAverage;
-extern const double g_raceCollisionVolumeScale;
-extern const double g_raceCollisionContactFixed;
-extern const double g_raceCollisionFixed;
-extern const double g_raceCollisionSpread;
-extern const double g_raceCollisionBias;
-extern const double g_raceCollisionSpinRange;
-extern const double g_raceCollisionSpinBias;
+extern const volatile double g_raceCollisionAverage;
+extern const volatile double g_raceCollisionVolumeScale;
+extern const volatile double g_raceCollisionContactFixed;
+extern const volatile double g_raceCollisionFixed;
+extern const volatile double g_raceCollisionSpread;
+extern const volatile double g_raceCollisionBias;
+extern const volatile double g_raceCollisionSpinRange;
+extern const volatile double g_raceCollisionSpinBias;
 extern const double g_raceCaptureOrigin;
 extern const double g_raceCaptureHeightOffset;
 extern const double g_raceCaptureAngleScale;
