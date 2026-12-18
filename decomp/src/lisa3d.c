@@ -5792,262 +5792,99 @@ void Lisa_SortPerspectiveTriangle(const LisaRasterPerspectiveTriangleCommand *co
     g_lisaPerspectiveCurrentVertex.v_word = first_v;
 }
 
+/* The signed maximum deliberately treats the magnitude of INT_MIN as negative. */
+#define LISA_EDGE_LENGTH(dx, dy) \
+    ((int32_t)LISA_MAGNITUDE(dx) > (int32_t)LISA_MAGNITUDE(dy) ? \
+     (int32_t)LISA_MAGNITUDE(dx) : (int32_t)LISA_MAGNITUDE(dy))
+
 /* @original Lisa_InitPerspectiveGradients (IGN_WIN.EXE @ 0x00450F90, original source unknown)
- * The handwritten frame and x87 stack preserve the original spill and store order.
+ * @fidelity ADAPTED
+ * @deviation DEV-007
  */
-__declspec(naked)
 void Lisa_InitPerspectiveGradients(void)
 {
-    enum {
-        LOCAL_BYTES = 48,
-        SAVED_REGISTERS = 16,
-        INTEGER_SCRATCH = SAVED_REGISTERS,
-        UPPER_LENGTH = SAVED_REGISTERS + 4,
-        RECIPROCAL_OR_LOWER_LENGTH = SAVED_REGISTERS + 12,
-        LONG_LENGTH = SAVED_REGISTERS + 20,
-        LOWER_LENGTH_WORD = SAVED_REGISTERS + 28,
-        LONG_DY = SAVED_REGISTERS + 32,
-        LONG_DX = SAVED_REGISTERS + 36,
-        UPPER_DX = SAVED_REGISTERS + 40,
-        LOWER_DX = SAVED_REGISTERS + 44
-    };
-    __asm {
-        /* Keep the first reciprocal live across the edge differences. */
-        fild dword ptr g_lisaPerspectiveSortWork.vertices[8]
-        sub esp, LOCAL_BYTES
-        mov eax, dword ptr g_lisaPerspectiveSortWork.vertices[52]
-        mov ecx, dword ptr g_lisaPerspectiveSortWork.vertices[12]
-        fdivr dword ptr g_lisaPerspectiveUnitScale
-        sub eax, ecx
-        push ebx
-        push esi
-        push edi
-        push ebp
-        mov dword ptr g_lisaPerspectiveGradientWork.long_u_delta, eax
-        mov esi, dword ptr g_lisaPerspectiveSortWork.vertices[48]
-        mov ebx, dword ptr g_lisaPerspectiveSortWork.vertices[8]
-        mov eax, dword ptr g_lisaPerspectiveSortWork.vertices[56]
-        sub esi, ebx
-        mov edx, dword ptr g_lisaPerspectiveSortWork.vertices[16]
-        mov dword ptr g_lisaPerspectiveGradientWork.long_z_delta, esi
-        sub eax, edx
-        mov dword ptr g_lisaPerspectiveGradientWork.long_v_delta, eax
-        mov eax, dword ptr g_lisaPerspectiveSortWork.vertices[32]
-        sub eax, ecx
-        mov ebx, dword ptr g_lisaPerspectiveSortWork.vertices[28]
-        mov ebp, dword ptr g_lisaPerspectiveSortWork.vertices[8]
-        mov dword ptr g_lisaPerspectiveGradientWork.upper_u_delta, eax
-        sub ebx, ebp
-        mov eax, dword ptr g_lisaPerspectiveSortWork.vertices[36]
-        mov edi, dword ptr g_lisaPerspectiveSortWork.vertices[32]
-        sub eax, edx
-        mov dword ptr g_lisaPerspectiveGradientWork.upper_z_delta, ebx
-        mov dword ptr g_lisaPerspectiveGradientWork.upper_v_delta, eax
-        mov ecx, dword ptr g_lisaPerspectiveSortWork.vertices[36]
-        mov eax, dword ptr g_lisaPerspectiveSortWork.vertices[52]
-        sub eax, edi
-        mov ebp, dword ptr g_lisaPerspectiveSortWork.vertices[48]
-        mov dword ptr g_lisaPerspectiveEdgeSetup.lower_u_delta, eax
-        mov eax, dword ptr g_lisaPerspectiveSortWork.vertices[56]
-        sub eax, ecx
-        mov dword ptr g_lisaPerspectiveEdgeSetup.lower_v_delta, eax
-        mov ecx, dword ptr g_lisaPerspectiveSortWork.vertices[4]
-        sub ebp, dword ptr g_lisaPerspectiveSortWork.vertices[28]
-        mov dword ptr g_lisaPerspectiveEdgeSetup.lower_z_delta, ebp
-        mov eax, dword ptr g_lisaPerspectiveSortWork.vertices[44]
-        sub eax, ecx
-        /* Keep the original signed lengths and vertical deltas. */
-        mov dword ptr [esp + LONG_DY], eax
-        mov ecx, dword ptr g_lisaPerspectiveSortWork.vertices[0]
-        mov eax, dword ptr g_lisaPerspectiveSortWork.vertices[40]
-        sub eax, ecx
-        mov dword ptr [esp + LONG_DX], eax
-        mov eax, dword ptr [esp + LONG_DY]
-        cdq
-        xor eax, edx
-        sub eax, edx
-        mov ecx, eax
-        mov eax, dword ptr [esp + LONG_DX]
-        cdq
-        xor eax, edx
-        sub eax, edx
-        cmp ecx, eax
-        fstp qword ptr [esp + RECIPROCAL_OR_LOWER_LENGTH]
-        jg short long_length_ready
-        mov ecx, eax
-    long_length_ready:
-        mov eax, dword ptr g_lisaPerspectiveSortWork.vertices[4]
-        mov edx, dword ptr g_lisaPerspectiveSortWork.vertices[0]
-        mov dword ptr [esp + LONG_LENGTH], ecx
-        mov ecx, dword ptr g_lisaPerspectiveSortWork.vertices[24]
-        sub ecx, eax
-        mov eax, dword ptr g_lisaPerspectiveSortWork.vertices[20]
-        sub eax, edx
-        mov dword ptr [esp + UPPER_DX], eax
-        mov eax, ecx
-        cdq
-        xor eax, edx
-        sub eax, edx
-        mov edi, eax
-        mov eax, dword ptr [esp + UPPER_DX]
-        cdq
-        xor eax, edx
-        sub eax, edx
-        cmp edi, eax
-        jg short upper_length_ready
-        mov edi, eax
-    upper_length_ready:
-        mov eax, dword ptr g_lisaPerspectiveSortWork.vertices[40]
-        mov edx, dword ptr g_lisaPerspectiveSortWork.vertices[20]
-        sub eax, edx
-        mov dword ptr [esp + INTEGER_SCRATCH], edi
-        mov edi, dword ptr g_lisaPerspectiveSortWork.vertices[44]
-        mov dword ptr [esp + LOWER_DX], eax
-        sub edi, dword ptr g_lisaPerspectiveSortWork.vertices[24]
-        mov eax, dword ptr [esp + LOWER_DX]
-        cdq
-        xor eax, edx
-        sub eax, edx
-        mov dword ptr [esp + LOWER_LENGTH_WORD], eax
-        mov eax, edi
-        cdq
-        xor eax, edx
-        sub eax, edx
-        mov edx, dword ptr [esp + LOWER_LENGTH_WORD]
-        cmp edx, eax
-        jg short lower_length_ready
-        mov dword ptr [esp + LOWER_LENGTH_WORD], eax
-    lower_length_ready:
-        fild dword ptr g_lisaPerspectiveSortWork.vertices[28]
-        fld dword ptr g_lisaPerspectiveUnitScale
-        mov dword ptr g_lisaPerspectiveGradientWork.long_x_slope, 0
-        fdiv st(0), st(1)
-        mov dword ptr g_lisaPerspectiveEdgeSetup.upper_delta_y8_8, ecx
-        mov edx, dword ptr g_lisaPerspectiveSortWork.integer_y[0]
-        mov dword ptr g_lisaPerspectiveEdgeSetup.lower_delta_y8_8, edi
-        mov eax, dword ptr g_lisaPerspectiveSortWork.integer_y[4]
-        mov dword ptr g_lisaPerspectiveLowerGradients.x_slope, 0
-        sub eax, edx
-        mov dword ptr g_lisaPerspectiveGradientWork.upper_x_slope, 0
-        mov edx, dword ptr g_lisaPerspectiveSortWork.vertices[24]
-        mov dword ptr g_lisaPerspectiveEdgeSetup.upper_rows, eax
-        dec edx
-        mov dword ptr g_lisaPerspectiveGradientWork.upper_is_left, 0
-        mov eax, dword ptr g_lisaPerspectiveSortWork.vertices[44]
-        sar edx, 8
-        sar eax, 8
-        sub eax, edx
-        mov dword ptr g_lisaPerspectiveEdgeSetup.lower_rows, eax
-        /* Retain the mixed binary64 spills and extended x87 products. */
-        fild dword ptr [esp + LONG_LENGTH]
-        fild dword ptr g_lisaPerspectiveSortWork.vertices[48]
-        fild dword ptr [esp + INTEGER_SCRATCH]
-        fxch st(2)
-        fstp qword ptr [esp + LONG_LENGTH]
-        fxch st(1)
-        fst qword ptr [esp + UPPER_LENGTH]
-        fmul qword ptr [esp + RECIPROCAL_OR_LOWER_LENGTH]
-        neg esi
-        mov dword ptr [esp + INTEGER_SCRATCH], esi
-        fmul st(0), st(3)
-        fild dword ptr [esp + INTEGER_SCRATCH]
-        fld qword ptr [esp + RECIPROCAL_OR_LOWER_LENGTH]
-        fmul qword ptr [esp + LONG_LENGTH]
-        fxch st(2)
-        fstp dword ptr g_lisaPerspectiveGradientWork.upper_depth_length
-        fmul qword ptr [esp + RECIPROCAL_OR_LOWER_LENGTH]
-        fxch st(1)
-        fmul st(0), st(2)
-        neg ebx
-        fxch st(1)
-        fstp dword ptr g_lisaPerspectiveGradientWork.long_depth_delta
-        fstp dword ptr g_lisaPerspectiveGradientWork.long_depth_length
-        fild dword ptr [esp + LOWER_LENGTH_WORD]
-        mov dword ptr [esp + INTEGER_SCRATCH], ebx
-        fild dword ptr [esp + INTEGER_SCRATCH]
-        neg ebp
-        mov dword ptr [esp + INTEGER_SCRATCH], ebp
-        fmul qword ptr [esp + RECIPROCAL_OR_LOWER_LENGTH]
-        fxch st(1)
-        fst qword ptr [esp + RECIPROCAL_OR_LOWER_LENGTH]
-        fmul st(0), st(3)
-        fxch st(1)
-        fstp dword ptr g_lisaPerspectiveGradientWork.upper_depth_delta
-        fmulp st(1), st(0)
-        fild dword ptr [esp + INTEGER_SCRATCH]
-        fxch st(3)
-        fstp st(0)
-        fstp dword ptr g_lisaPerspectiveLowerGradients.depth_length
-        fmulp st(1), st(0)
-        mov eax, dword ptr g_lisaPerspectiveSortWork.vertices[4]
-        mov edx, dword ptr g_lisaPerspectiveSortWork.vertices[44]
-        cmp edx, eax
-        fstp dword ptr g_lisaPerspectiveLowerGradients.depth_delta
-        je short long_slope_ready
-        /* Nonhorizontal edges publish both their slope and scale. */
-        fild dword ptr [esp + LONG_DY]
-        fild dword ptr [esp + LONG_DX]
-        fxch st(1)
-        fdivr dword ptr g_lisaPerspectiveUnitScale
-        fmul st(1), st(0)
-        fmul qword ptr [esp + LONG_LENGTH]
-        fxch st(1)
-        fstp dword ptr g_lisaPerspectiveGradientWork.long_x_slope
-        fstp dword ptr g_lisaPerspectiveLongEdgeScale
-    long_slope_ready:
-        mov eax, dword ptr g_lisaPerspectiveSortWork.vertices[4]
-        mov edx, dword ptr g_lisaPerspectiveSortWork.vertices[24]
-        cmp edx, eax
-        je short upper_slope_ready
-        fild dword ptr [esp + UPPER_DX]
-        mov dword ptr [esp + LONG_LENGTH], ecx
-        fild dword ptr [esp + LONG_LENGTH]
-        fdivr dword ptr g_lisaPerspectiveUnitScale
-        fmul st(1), st(0)
-        fmul qword ptr [esp + UPPER_LENGTH]
-        fxch st(1)
-        fstp dword ptr g_lisaPerspectiveGradientWork.upper_x_slope
-        fstp dword ptr g_lisaPerspectiveUpperEdgeScale
-    upper_slope_ready:
-        mov eax, dword ptr g_lisaPerspectiveSortWork.vertices[24]
-        mov edx, dword ptr g_lisaPerspectiveSortWork.vertices[44]
-        cmp edx, eax
-        je short lower_slope_ready
-        fild dword ptr [esp + LOWER_DX]
-        mov dword ptr [esp + UPPER_LENGTH], edi
-        fild dword ptr [esp + UPPER_LENGTH]
-        fdivr dword ptr g_lisaPerspectiveUnitScale
-        fmul st(1), st(0)
-        fmul qword ptr [esp + RECIPROCAL_OR_LOWER_LENGTH]
-        fxch st(1)
-        fstp dword ptr g_lisaPerspectiveLowerGradients.x_slope
-        fstp dword ptr g_lisaPerspectiveLowerGradients.length_scale
-    lower_slope_ready:
-        /* The upper-left test includes the unordered x87 condition. */
-        fld dword ptr g_lisaPerspectiveGradientWork.upper_x_slope
-        fcomp dword ptr g_lisaPerspectiveGradientWork.long_x_slope
-        fnstsw ax
-        test ah, 0x41
-        je short check_horizontal_upper
-        mov dword ptr g_lisaPerspectiveGradientWork.upper_is_left, 1
-    check_horizontal_upper:
-        test ecx, ecx
-        jne short finished
-        mov ecx, dword ptr g_lisaPerspectiveSortWork.vertices[0]
-        mov edx, dword ptr g_lisaPerspectiveSortWork.vertices[20]
-        mov dword ptr g_lisaPerspectiveGradientWork.upper_is_left, 0
-        cmp edx, ecx
-        jge short finished
-        mov dword ptr g_lisaPerspectiveGradientWork.upper_is_left, 1
-    finished:
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, LOCAL_BYTES
-        ret
+    const volatile LisaRasterPerspectiveSortWork *sorted = &g_lisaPerspectiveSortWork;
+    const volatile LisaRasterPerspectiveVertexWork *top = &sorted->vertices[0];
+    const volatile LisaRasterPerspectiveVertexWork *mid = &sorted->vertices[1];
+    const volatile LisaRasterPerspectiveVertexWork *bottom = &sorted->vertices[2];
+    volatile LisaRasterPerspectiveGradientWork *gradient = &g_lisaPerspectiveGradientWork;
+    volatile LisaRasterPerspectiveEdgeSetup *edge = &g_lisaPerspectiveEdgeSetup;
+    volatile LisaRasterPerspectiveLowerGradients *lower = &g_lisaPerspectiveLowerGradients;
+    int32_t long_dx, long_dy, upper_dx, upper_dy, lower_dx, lower_dy;
+    int32_t long_length, upper_length, lower_length;
+    uint32_t long_dz, upper_dz, lower_dz;
+    volatile double inv_top;
+    double inv_mid, inv_y, scaled_lower;
+
+    /* Only the first reciprocal is rounded through a binary64 stack slot. */
+    inv_top = (double)g_lisaPerspectiveUnitScale / (int32_t)top->depth_word;
+    gradient->long_u_delta = bottom->u_word - top->u_word;
+    long_dz = bottom->depth_word - top->depth_word;
+    gradient->long_z_delta = long_dz;
+    gradient->long_v_delta = bottom->v_word - top->v_word;
+    gradient->upper_u_delta = mid->u_word - top->u_word;
+    upper_dz = mid->depth_word - top->depth_word;
+    gradient->upper_z_delta = upper_dz;
+    gradient->upper_v_delta = mid->v_word - top->v_word;
+    edge->lower_u_delta = bottom->u_word - mid->u_word;
+    edge->lower_v_delta = bottom->v_word - mid->v_word;
+    lower_dz = bottom->depth_word - mid->depth_word;
+    edge->lower_z_delta = lower_dz;
+
+    long_dx = (int32_t)(bottom->x8_8 - top->x8_8);
+    long_dy = (int32_t)(bottom->y8_8 - top->y8_8);
+    upper_dx = (int32_t)(mid->x8_8 - top->x8_8);
+    upper_dy = (int32_t)(mid->y8_8 - top->y8_8);
+    lower_dx = (int32_t)(bottom->x8_8 - mid->x8_8);
+    lower_dy = (int32_t)(bottom->y8_8 - mid->y8_8);
+    long_length = LISA_EDGE_LENGTH(long_dx, long_dy);
+    upper_length = LISA_EDGE_LENGTH(upper_dx, upper_dy);
+    lower_length = LISA_EDGE_LENGTH(lower_dx, lower_dy);
+
+    gradient->long_x_slope = 0.0f;
+    edge->upper_delta_y8_8 = upper_dy;
+    edge->lower_delta_y8_8 = lower_dy;
+    lower->x_slope.bits = 0;
+    gradient->upper_x_slope.bits = 0;
+    edge->upper_rows = sorted->integer_y[1] - sorted->integer_y[0];
+    gradient->upper_is_left = 0;
+    edge->lower_rows = ((int32_t)bottom->y8_8 >> 8) - ((int32_t)(mid->y8_8 - 1u) >> 8);
+
+    inv_mid = (double)g_lisaPerspectiveUnitScale / (int32_t)mid->depth_word;
+    gradient->upper_depth_length.real = (float)(upper_length * inv_top * (int32_t)mid->depth_word);
+    gradient->long_depth_delta = (float)((int32_t)(0u - long_dz) * inv_top);
+    gradient->long_depth_length = (float)(long_length * inv_top * (int32_t)bottom->depth_word);
+    scaled_lower = lower_length * inv_mid;
+    gradient->upper_depth_delta.real = (float)((int32_t)(0u - upper_dz) * inv_top);
+    lower->depth_length.real = (float)(scaled_lower * (int32_t)bottom->depth_word);
+    lower->depth_delta.real = (float)((int32_t)(0u - lower_dz) * inv_mid);
+
+    /* Horizontal edges keep the previous length scale. */
+    if (long_dy) {
+        inv_y = (double)g_lisaPerspectiveUnitScale / long_dy;
+        gradient->long_x_slope = (float)(long_dx * inv_y);
+        g_lisaPerspectiveLongEdgeScale = (float)(long_length * inv_y);
+    }
+    if (upper_dy) {
+        inv_y = (double)g_lisaPerspectiveUnitScale / upper_dy;
+        gradient->upper_x_slope.real = (float)(upper_dx * inv_y);
+        g_lisaPerspectiveUpperEdgeScale.real = (float)(upper_length * inv_y);
+    }
+    if (lower_dy) {
+        inv_y = (double)g_lisaPerspectiveUnitScale / lower_dy;
+        lower->x_slope.real = (float)(lower_dx * inv_y);
+        lower->length_scale.real = (float)(lower_length * inv_y);
+    }
+    if (!(gradient->upper_x_slope.real > gradient->long_x_slope))
+        gradient->upper_is_left = 1;
+    if (!upper_dy) {
+        gradient->upper_is_left = 0;
+        if ((int32_t)mid->x8_8 < (int32_t)top->x8_8)
+            gradient->upper_is_left = 1;
     }
 }
+
+#undef LISA_EDGE_LENGTH
 
 #define LISA_PERSPECTIVE_SAR4(v) (((v) >> 4) | (((v) & 0x80000000u) ? 0xf0000000u : 0u))
 

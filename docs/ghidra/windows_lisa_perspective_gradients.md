@@ -27,7 +27,7 @@ The actual perspective wrapper calls the committed sorter at `0x45171E`,
 then this zero-argument helper at `0x451726`, and jumps into `0x451470`.
 The parent reloads EAX before using it. DEV-007 represents this as typed C89
 void/global state, without claiming incidental EAX/flags/FP-status equality.
-The actual row renderer and parent remain unreconstructed; no stub is supplied.
+The current phase driver still calls assembly row code.
 
 ## Shared layout and arithmetic
 
@@ -74,7 +74,23 @@ selector is1 when upper slope is less/equal to the long slope or unordered;
 when raw upper Y difference is zero, signed middle-X < first-X overrides it.
 No division/degenerate success guard or bug fix is introduced.
 
-## Validation and limits
+## Windows C review
+
+The [contract](../../tracking/behavior/0x50f90.json) compares ordered DWORD
+stores and guarded state at the original wrapper call. The [fixture](../../tests/lisa_perspective_gradient/run.py)
+includes a rounding boundary at 53-bit precision. With lower length and middle
+depth both 49 and bottom depth 16777219, multiplying the two integers before
+applying the reciprocal gave `0x4b800002` at `0x63b5e0`. The original writes
+`0x4b800001`. Computing the scaled length separately keeps the original order
+in the pinned VC4.2 build. Recheck this case after compiler or expression changes.
+
+The [native wrapper](../../tests/lisa_perspective_gradient/caller.c) sorts a
+flat top, retains a stale upper scale and reaches the phase driver with zero
+rows. Using the top reciprocal for the lower depth delta fails that control.
+The C review covers masked nearest rounding at 53 and 64 bits in emulation.
+It does not establish trap timing, pixel output or race completion.
+
+## Historical validation and limits
 
 `uv run tools/verify_lisa_perspective_gradients.py --record` compiles the full
 production C89 Lisa module.481 original/C differential roots pass with41,698

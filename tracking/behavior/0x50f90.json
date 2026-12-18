@@ -1,0 +1,47 @@
+{
+  "rva": 331664,
+  "symbol": "Lisa_InitPerspectiveGradients",
+  "owner": "decomp/src/lisa3d.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "lisa-perspective-gradient-v1",
+  "scope": "Compare ordered DWORD stores and guarded edge and gradient bytes for horizontal, tied, reversed, fractional and wrapping edges, independent row words, signed and zero depths and a float midpoint. Replace the middle reciprocal with the top reciprocal for the lower depth delta.",
+  "assumptions": [
+    "Authenticated 847-byte initializer at the direct call at VA 0x451726 in the 64-byte triangle wrapper. Verify the linked unit scale and call.",
+    "Pinned VC4.2 /TC void cdecl, stable globals, masked nearest rounding with 53 and 64 precision bits. Check stack balance and guard, callee-saved registers, DF, control word and empty x87 stack.",
+    "Native Lisa_DrawRasterPerspectiveTriangle runs the sorter and phase driver on a flat top with zero scanlines. Check stale scale, side selection, lengths, rows and lower depth delta."
+  ],
+  "exclusions": [
+    "No volatile register values, private stack layout, read scheduling, x87 status flags, other rounding modes, unmasked faults or concurrent edits.",
+    "No exhaustive input or midpoint coverage, row drawing, pixel comparison or gameplay."
+  ],
+  "fixtures": {
+    "tests/lisa_perspective_gradient/run.py": "5c635152acd374b02b0e250396787aafdf544220179cdca4f1ad48ac2c40ac09",
+    "tests/lisa_perspective_gradient/caller.c": "dd43f0142ca24e4b4631bc46aa7bba504d09c4c8bc0b7a227c7615c0043c8b29",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_harness_v2.py": "6d1d0b94e244847d7cf02e4edf0c2e385d6382aacfc1a9dddf38cfc4b44f2715",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_command_tables.py": "3a5591a1343d33b6a89f9cf0737dbe38f33d072ad4fae8b08d5824a1b44c36f2",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82",
+    "tools/matching_core.py": "56bd7503aa01043143cef4193d8fdb48a2b4a35598776716fec28171c6c1d42c",
+    "tools/vendor_runtime.py": "746ce6e23d58a049150d14a811f75c2ea5fd51916817ee276c593271e7aca17b",
+    "tools/windows_tracking.py": "9c9c4fcf86246173048f5aab5f50ab1eba1218f6567c207fe91b8a574a701a38",
+    "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
+  },
+  "review": {
+    "commit": "5a60af30e804390ba42c761f15e0ff50867d1a57",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/lisa-perspective-gradient-v1/5a60af30e804390ba42c761f15e0ff50867d1a57",
+    "result": "build/lisa-perspective-gradient/f3697d8b8bb84ed4a9dc8dd96023fd98/result.json",
+    "result_sha256": "a64d47c204c6d72a8530fd8b16348265d0254f543106099c4fcf537bc5c5aef9",
+    "owner_sha256": "206ca9a72c7488dcce81cfc7b8f2901700d6203503fecc0a32fbbe6f675e1516",
+    "link_report_sha256": "ef3c94a4b0d39a128fdc498319298078ea62b6abd4494072aefceb503ea65605",
+    "cases_sha256": "9ffb81486dfa6cbd25936e325f5949405c56fda90e72f4fd40e031a7bcfafbfa",
+    "cases": 642,
+    "mutation_detections": 562,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 86
+    }
+  }
+}
