@@ -1,6 +1,23 @@
 # Windows LISA camera orientation: guarded VC4.2 recovery
 
-## Scope and authenticated evidence
+## Pure C orientation at RVA `0x48990`
+
+The [review](../../tracking/behavior/0x48990.json) supersedes the historical
+assembly and build limitations below for this function. Scene option zero
+enables the update. If X and Z both truncate to zero, the camera retains
+its previous yaw. Fractional displacement still affects pitch. For example,
+with position (3.5, 13.25, −4.5) and target (3, 12, −4), pitch becomes 547
+tenths and yaw stays unchanged. The signed roll always replaces the old roll.
+
+The [comparison](../../tests/lisa_orientation/run.py) checks the scene call,
+camera bytes and write order under two x87 precision settings. Plain double
+assignments first differed on axis stores, where VC4.2 wrote the high word
+first. Explicit word stores preserve the original low word first.
+The [native scene control](../../tests/lisa_orientation/caller.c) isolates
+the orientation pass. Neither fixture establishes frame output, exceptional
+floating-point behavior or accuracy for every angle boundary.
+
+## Historical scope and authenticated evidence
 
 Owner: `lisa`, complete production translation unit `decomp/src/lisa3d.c`.
 This batch changes `Lisa_UpdateCameraOrientation`, RVA `0x48990`, the

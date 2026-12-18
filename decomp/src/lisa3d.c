@@ -7477,247 +7477,67 @@ const double g_lisaOrientationAngle2700 = 2700.0;
 const double g_lisaOrientationAngle900 = 900.0;
 const double g_lisaOrientationAngle1800 = 1800.0;
 
-/* @original Lisa_UpdateCameraOrientation (IGN_WIN.EXE @ 0x00448990, original source unknown)
- * @fidelity EXACT
+/* Unit operand of the original angle calculation (FLD1). */
+const double g_lisaOrientationUnit = 1.0;
+#define LISA_NEGATE_WORD(v) ((int32_t)(0u - (uint32_t)(v)))
+
+/* @original Lisa_UpdateCameraOrientation (IGN_WIN.EXE @ 0x00448990)
+ * Pitch uses the untruncated horizontal displacement rounded to a float
+ * after taking the length. Yaw instead uses both truncated components.
  */
 #pragma optimize("", on)
 #pragma optimize("s", on)
-__declspec(naked)
 int32_t Lisa_UpdateCameraOrientation(void)
 {
-    __asm {
-        sub esp, 8
-        push ebx
-        push esi
-        push edi
-        mov esi, dword ptr [g_lisaCamera]
-        push ebp
-        fild dword ptr [esi + 0x70]
-        fsub qword ptr [esi]
-        fld st(0)
-        call _ftol
-        mov edi, eax
-        mov eax, dword ptr [esi + 0x74]
-        neg eax
-        mov dword ptr [esp + 0x10], eax
-        fild dword ptr [esp + 0x10]
-        fadd qword ptr [esi + 8]
-        call _ftol
-        fild dword ptr [esi + 0x78]
-        mov ebp, eax
-        fsub qword ptr [esi + 0x10]
-        fld st(0)
-        call _ftol
-        fmul st(0), st(0)
-        fxch st(1)
-        fmul st(0), st(0)
-        mov ebx, eax
-        test ebp, ebp
-        faddp st(1), st(0)
-        fsqrt
-        fstp dword ptr [esp + 0x14]
-        jle short loc_08a
-        mov eax, dword ptr [esp + 0x14]
-        test eax, eax
-        jle short loc_088
-        fld1
-        mov dword ptr [esp + 0x10], ebp
-        fild dword ptr [esp + 0x10]
-        fdiv dword ptr [esp + 0x14]
-        fxch st(1)
-        fpatan
-        fmul qword ptr [g_lisaOrientationToTenths]
-        call _ftol
-        mov dword ptr [esp + 0x10], eax
-        fild dword ptr [esp + 0x10]
-        fstp qword ptr [esi + 0x18]
-        jmp select_horizontal_quadrant
-    loc_088:
-        test ebp, ebp
-    loc_08a:
-        jge short loc_0c6
-        mov eax, dword ptr [esp + 0x14]
-        test eax, eax
-        jle short loc_0c6
-        fld1
-        neg ebp
-        mov dword ptr [esp + 0x10], ebp
-        fild dword ptr [esp + 0x10]
-        fdivr dword ptr [esp + 0x14]
-        fxch st(1)
-        fpatan
-        fmul qword ptr [g_lisaOrientationToTenths]
-        fadd qword ptr [g_lisaOrientationAngle2700]
-        call _ftol
-        mov dword ptr [esp + 0x10], eax
-        fild dword ptr [esp + 0x10]
-        fstp qword ptr [esi + 0x18]
-        jmp short select_horizontal_quadrant
-    loc_0c6:
-        xor eax, eax
-        test ebp, ebp
-        jne short loc_0d4
-        mov dword ptr [esi + 0x18], eax
-        mov dword ptr [esi + 0x1c], eax
-        jmp short select_horizontal_quadrant
-    loc_0d4:
-        xor eax, eax
-        test ebp, ebp
-        jne short loc_0f0
-        mov ecx, dword ptr [esp + 0x14]
-        test ecx, 0x7fffffff
-        jne short loc_0ee
-        mov dword ptr [esi + 0x18], eax
-        mov dword ptr [esi + 0x1c], eax
-        jmp short select_horizontal_quadrant
-    loc_0ee:
-        test ebp, ebp
-    loc_0f0:
-        jge short loc_10d
-        mov eax, dword ptr [esp + 0x14]
-        test eax, 0x7fffffff
-        jne short loc_10d
-        mov dword ptr [esi + 0x18], 0
-        mov dword ptr [esi + 0x1c], 0x40a51800
-        jmp short select_horizontal_quadrant
-    loc_10d:
-        test ebp, ebp
-        jle short select_horizontal_quadrant
-        mov eax, dword ptr [esp + 0x14]
-        test eax, 0x7fffffff
-        jne short select_horizontal_quadrant
-        mov dword ptr [esi + 0x18], 0
-        mov dword ptr [esi + 0x1c], 0x408c2000
-    select_horizontal_quadrant:
-        test edi, edi
-        jle short loc_165
-        test ebx, ebx
-        jle short loc_167
-        fld1
-        mov dword ptr [esp + 0x10], edi
-        fild dword ptr [esp + 0x10]
-        mov dword ptr [esp + 0x10], ebx
-        fild dword ptr [esp + 0x10]
-        fdivp st(1), st(0)
-        fxch st(1)
-        fpatan
-        fmul qword ptr [g_lisaOrientationToTenths]
-        call _ftol
-        mov dword ptr [esp + 0x10], eax
-        fild dword ptr [esp + 0x10]
-        fstp qword ptr [esi + 0x20]
-        jmp store_target_roll
-    loc_165:
-        test ebx, ebx
-    loc_167:
-        jge short loc_1a8
-        test edi, edi
-        jle short loc_1aa
-        fld1
-        neg ebx
-        mov dword ptr [esp + 0x10], ebx
-        fild dword ptr [esp + 0x10]
-        mov dword ptr [esp + 0x10], edi
-        fild dword ptr [esp + 0x10]
-        fdivp st(1), st(0)
-        fxch st(1)
-        fpatan
-        fmul qword ptr [g_lisaOrientationToTenths]
-        fadd qword ptr [g_lisaOrientationAngle900]
-        call _ftol
-        mov dword ptr [esp + 0x10], eax
-        fild dword ptr [esp + 0x10]
-        fstp qword ptr [esi + 0x20]
-        jmp store_target_roll
-    loc_1a8:
-        test edi, edi
-    loc_1aa:
-        jge short loc_1e9
-        test ebx, ebx
-        jge short loc_1eb
-        fld1
-        mov dword ptr [esp + 0x10], edi
-        fild dword ptr [esp + 0x10]
-        mov dword ptr [esp + 0x10], ebx
-        fild dword ptr [esp + 0x10]
-        fdivp st(1), st(0)
-        fxch st(1)
-        fpatan
-        fmul qword ptr [g_lisaOrientationToTenths]
-        fadd qword ptr [g_lisaOrientationAngle1800]
-        call _ftol
-        mov dword ptr [esp + 0x10], eax
-        fild dword ptr [esp + 0x10]
-        fstp qword ptr [esi + 0x20]
-        jmp store_target_roll
-    loc_1e9:
-        test ebx, ebx
-    loc_1eb:
-        jle short loc_229
-        test edi, edi
-        jge short loc_229
-        fld1
-        neg edi
-        mov dword ptr [esp + 0x10], ebx
-        fild dword ptr [esp + 0x10]
-        mov dword ptr [esp + 0x10], edi
-        fild dword ptr [esp + 0x10]
-        fdivp st(1), st(0)
-        fxch st(1)
-        fpatan
-        fmul qword ptr [g_lisaOrientationToTenths]
-        fadd qword ptr [g_lisaOrientationAngle2700]
-        call _ftol
-        mov dword ptr [esp + 0x10], eax
-        fild dword ptr [esp + 0x10]
-        fstp qword ptr [esi + 0x20]
-        jmp short store_target_roll
-    loc_229:
-        xor eax, eax
-        test edi, edi
-        jne short loc_253
-        test ebx, ebx
-        jle short loc_23b
-        mov dword ptr [esi + 0x20], eax
-        mov dword ptr [esi + 0x24], eax
-        jmp short store_target_roll
-    loc_23b:
-        test edi, edi
-        jne short loc_253
-        test ebx, ebx
-        jge short loc_255
-        mov dword ptr [esi + 0x20], 0
-        mov dword ptr [esi + 0x24], 0x409c2000
-        jmp short store_target_roll
-    loc_253:
-        test ebx, ebx
-    loc_255:
-        jne short loc_26b
-        test edi, edi
-        jle short loc_26b
-        mov dword ptr [esi + 0x20], 0
-        mov dword ptr [esi + 0x24], 0x408c2000
-        jmp short store_target_roll
-    loc_26b:
-        test ebx, ebx
-        jne short store_target_roll
-        test edi, edi
-        jge short store_target_roll
-        mov dword ptr [esi + 0x20], 0
-        mov dword ptr [esi + 0x24], 0x40a51800
-    store_target_roll:
-        fild dword ptr [esi + 0x7c]
-        xor eax, eax
-        pop ebp
-        pop edi
-        fstp qword ptr [esi + 0x28]
-        pop esi
-        pop ebx
-        add esp, 8
-        ret
-    }
-}
+    /* High words of binary64 axis angles. The original writes the zero
+     * low word first, including when the direction is exactly vertical. */
+    enum { HIGH_900 = 0x408c2000, HIGH_1800 = 0x409c2000, HIGH_2700 = 0x40a51800 };
+    volatile LisaCamera *camera = g_lisaCamera;
+    double dx = camera->target_position[0] - camera->position[0];
+    int32_t x = (int32_t)dx;
+    int32_t y = (int32_t)(LISA_NEGATE_WORD(camera->target_position[1])
+                          + camera->position[1]);
+    double dz = camera->target_position[2] - camera->position[2];
+    int32_t z = (int32_t)dz;
+    volatile float distance = (float)sqrt(dz * dz + dx * dx);
 
+    if (y > 0 && distance > 0)
+        camera->rotation[0].value = (int32_t)(atan2((double)y / distance, g_lisaOrientationUnit)
+                                              * g_lisaOrientationToTenths);
+    else if (y < 0 && distance > 0)
+        camera->rotation[0].value = (int32_t)(atan2(distance / (double)LISA_NEGATE_WORD(y), g_lisaOrientationUnit)
+                                              * g_lisaOrientationToTenths + g_lisaOrientationAngle2700);
+    else if (!y || distance == 0) {
+        camera->rotation[0].words[0] = 0;
+        camera->rotation[0].words[1] = !y ? 0 : (y < 0 ? HIGH_2700 : HIGH_900);
+    }
+
+    /* Keep the original quadrant-specific quotients and truncate only
+     * after adding the quadrant offset. Coincident axes retain old yaw. */
+    if (x > 0 && z > 0)
+        camera->rotation[1].value = (int32_t)(atan2((double)x / z, g_lisaOrientationUnit)
+                                              * g_lisaOrientationToTenths);
+    else if (x > 0 && z < 0)
+        camera->rotation[1].value = (int32_t)(atan2((double)LISA_NEGATE_WORD(z) / x, g_lisaOrientationUnit)
+                                              * g_lisaOrientationToTenths + g_lisaOrientationAngle900);
+    else if (x < 0 && z < 0)
+        camera->rotation[1].value = (int32_t)(atan2((double)x / z, g_lisaOrientationUnit)
+                                              * g_lisaOrientationToTenths + g_lisaOrientationAngle1800);
+    else if (x < 0 && z > 0)
+        camera->rotation[1].value = (int32_t)(atan2((double)z / LISA_NEGATE_WORD(x), g_lisaOrientationUnit)
+                                              * g_lisaOrientationToTenths + g_lisaOrientationAngle2700);
+    else if (z || x) {
+        camera->rotation[1].words[0] = 0;
+        if (z)
+            camera->rotation[1].words[1] = z > 0 ? 0 : HIGH_1800;
+        else
+            camera->rotation[1].words[1] = x > 0 ? HIGH_900 : HIGH_2700;
+    }
+
+    camera->rotation[2].value = camera->target_roll;
+    return 0;
+}
+#undef LISA_NEGATE_WORD
 
 volatile int32_t g_lisaSceneOrientationMask = 0;        /* VA0049C9A8 */
 
