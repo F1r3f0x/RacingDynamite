@@ -110,9 +110,36 @@ renewal. Only a successful final workflow/audit/export records feature completio
 RVA `0x1F410` is reconstructed in the existing `race` owner because its
 refreshed handles are read by `HUD_RenderPlayerElements`. The related
 initializer at RVA `0x1E990` is a separate dependency, not part of this
-routine's reconstructed body. Remaining work includes recovering the
-initializer/resource lifecycle and exercising the resolution-change path in a
-complete native game.
+routine's reconstructed body. The initialization review below covers handle creation.
+Live resource lifetimes and resolution changes still need gameplay testing.
+
+## Initial handle creation at RVA 0x1E990
+
+Between the 78 and 81 percent progress updates, `Race_LoadStage3` calls
+[`Race_InitHudAssets`](../../decomp/src/race.c). The incoming color chooses
+the source sheets and pitches before `Race_SelectHudLayout` updates the
+color. Other incoming values retain the previous configuration. With no
+table, the first rectangle read faults at offset 8 (width).
+The first loop trial read the row at offset 4 first. Restoring the
+width read fixed that difference, but the shorter owner changed VC4.2
+code generation for [tire smoke](../ports/race-elimination-emitter.md#tire-smoke-at-rva-0x33f90).
+In [case `rounded-639`](../../tests/race_tire_smoke/run.py) the candidate
+consumed four draws instead of one. Retain the existing C initializer.
+Revisit consolidation when that boundary and the full owner replay agree.
+
+Slot 4 uses rectangle 26. Only slots 5 through 13 take their pixels from
+the second selected base. Slots 17 through 28 stay untouched. A null
+handle result is stored and construction continues. Counting from one,
+request 92 repeats request 91. Request 93 overwrites the handle from 92
+in alternate group 2, slot 0. With distinct successful handles, release
+therefore receives 97 of the 98 results.
+
+The [comparison](../../tests/hud_assets/run.py) checks the stage call,
+ordered writes and descriptor requests against the Windows image, including
+callback changes to the source pointers and tables. The [native fixture](../../tests/hud_assets/caller.c)
+calls initialization and release with a recording backend. It checks the
+linked stage call separately. The [review](../../tracking/behavior/0x1e990.json)
+covers neither pixel copying nor a complete stage run.
 
 ## Writable table layout
 

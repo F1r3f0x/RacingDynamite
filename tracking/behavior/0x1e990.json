@@ -1,0 +1,47 @@
+{
+  "rva": 125328,
+  "symbol": "Race_InitHudAssets",
+  "owner": "decomp/src/race.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "hud-assets-v1",
+  "scope": "Compare sheet selection, pitch, table and layout publication, 98 ordered create requests, handle writes, null returns, callback redirects and the repeated alternate request. Change compact pitch from 123 to 122.",
+  "assumptions": [
+    "Authenticated Windows body (2574 bytes) and stage 3 caller (386 bytes). Run the call at VA 0x418c83 through return, with retail layout and graphics dispatch on both paths.",
+    "Pinned VC4.2 /TC x86 void cdecl. Check stack, guard, nonvolatile registers and DF on return. Compare global writes and six assigned descriptor fields. Check both unassigned words retain the stack fill.",
+    "Synthetic sheet addresses, retail or synthetic rectangle data and a recording callback. Invalid initial colors reuse stale configuration. Compare the first width fault for a missing table.",
+    "Check the linked stage call target. The native driver calls initialization and release directly for all three sheets and compares descriptor checksums, transient slot publication and 97 distinct releases."
+  ],
+  "exclusions": [
+    "No full stage execution in the fixture, actual pixel reads, graphics allocation, display fidelity or gameplay claim.",
+    "Exclude asynchronous writes, arbitrary aliases, read scheduling on valid inputs, private stack layout, volatile registers and recovery from invalid pointers."
+  ],
+  "fixtures": {
+    "tests/hud_assets/run.py": "4f5c0ecbbea928688b5bfbb5a345f20c50d10798f979216c32f4c408c9fc9005",
+    "tests/hud_assets/caller.c": "a9f06d58657c9e50a49cfdebdb6ee594f59a29d922e5b73c740b6e9bc8138bad",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_harness_v2.py": "6d1d0b94e244847d7cf02e4edf0c2e385d6382aacfc1a9dddf38cfc4b44f2715",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82",
+    "tools/matching_core.py": "56bd7503aa01043143cef4193d8fdb48a2b4a35598776716fec28171c6c1d42c",
+    "tools/vendor_runtime.py": "746ce6e23d58a049150d14a811f75c2ea5fd51916817ee276c593271e7aca17b",
+    "tools/windows_tracking.py": "9c9c4fcf86246173048f5aab5f50ab1eba1218f6567c207fe91b8a574a701a38",
+    "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
+  },
+  "review": {
+    "commit": "f9e5d654c7f1a2b38c324d15554be48d075c02d8",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/hud-assets-v1/f9e5d654c7f1a2b38c324d15554be48d075c02d8",
+    "result": "build/hud-assets/41fdd7e356af4343a5dd93eed4f42df8/result.json",
+    "result_sha256": "637be5f0dc41bb35a26bec8f78907262c4087fbf8c5100bb52eb626fc2db5048",
+    "owner_sha256": "b283f3a06cc130feec72c7f22bf81a55376a0b046b6cc08fdf86213653bf9d6a",
+    "link_report_sha256": "650e8ca7223609f0f271df4e5d80d1f55525e339465571df495ef9b97ddd5d75",
+    "cases_sha256": "676a0d09b0a2776730ed8cd134e59bf4be160dc6ecd850a66ed0594eef3de94d",
+    "cases": 59,
+    "mutation_detections": 18,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 86
+    }
+  }
+}
