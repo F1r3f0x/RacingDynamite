@@ -14,226 +14,61 @@ typedef struct RaceWeatherRacerView {
 #pragma pack(pop)
 typedef char WeatherPosition364[(offsetof(RaceWeatherRacerView, track_position) == 0x364) ? 1 : -1];
 
-enum { WEATHER_TRACK_POSITION=offsetof(RaceWeatherRacerView,track_position) };
+/* Read the active index before the racer base. Both can change between tests. */
+#define READ_POSITION() do { \
+    offset = (uint32_t)g_ActiveVehicleIndex * 0x484cu; \
+    position = ((volatile RaceWeatherRacerView *)(g_pGameRacerStates + offset))->track_position; \
+} while (0)
+
+#define SET_VIEW(value) do { \
+    if (g_ActiveVehicleIndex == 0) g_WeatherActive[0] = (value); \
+    else if (g_ActiveVehicleIndex == 1 && g_IsSplitScreen == 1) g_WeatherActive[1] = (value); \
+} while (0)
 
 /* @original sub_00434580 (IGN_WIN.EXE @ 0x00434580, original source unknown)
- * @fidelity EXACT
- * Native ordered schedule; see windows_race_setup_native_matching.md.
+ * Test clearing separately even after enabling. A flag can alias the position.
  */
-__declspec(naked)
 void sub_00434580(void)
 {
-    __asm {
-        push ebx
-        mov eax, dword ptr [g_WeatherType]
-        cmp eax, 1
-        jne weather_type3_test
-        mov eax, dword ptr [g_CurrentTrackIndex]
-        test eax, eax
-        jne short weather_type1_disable_test
-        mov ecx, dword ptr [g_ActiveVehicleIndex]
-        mov eax, ecx
-        shl ecx, 8
-        add ecx, eax
-        lea edx, [ecx + ecx*8]
-        lea ebx, [eax + edx*2]
-        mov eax, dword ptr [g_pGameRacerStates]
-        mov eax, dword ptr [eax + ebx*4 + WEATHER_TRACK_POSITION]
-        cmp eax, 0x2d
-        jle short weather_type1_disable_test
-        cmp eax, 0x78
-        jge short weather_type1_disable_test
-        mov eax, dword ptr [g_ActiveVehicleIndex]
-        test eax, eax
-        jne short weather_type1_secondary
-        mov dword ptr [g_WeatherActive], 1
-        jmp short weather_type1_disable_test
-weather_type1_secondary:
-        mov eax, dword ptr [g_ActiveVehicleIndex]
-        cmp eax, 1
-        jne short weather_type1_disable_test
-        mov eax, dword ptr [g_IsSplitScreen]
-        cmp eax, 1
-        jne short weather_type1_disable_test
-        mov dword ptr [g_WeatherActive + 0x4], 1
-weather_type1_disable_test:
-        mov eax, dword ptr [g_WeatherType]
-        cmp eax, 1
-        jne short weather_type3_test
-        mov eax, dword ptr [g_CurrentTrackIndex]
-        test eax, eax
-        jne short weather_type3_test
-        mov ecx, dword ptr [g_ActiveVehicleIndex]
-        mov eax, ecx
-        shl ecx, 8
-        add ecx, eax
-        lea edx, [ecx + ecx*8]
-        lea ebx, [eax + edx*2]
-        mov eax, dword ptr [g_pGameRacerStates]
-        mov eax, dword ptr [eax + ebx*4 + WEATHER_TRACK_POSITION]
-        cmp eax, 0x2d
-        jle short weather_type1_disable
-        cmp eax, 0x78
-        jl short weather_type3_test
-weather_type1_disable:
-        mov eax, dword ptr [g_ActiveVehicleIndex]
-        test eax, eax
-        jne short weather_type1_disable_secondary
-        mov dword ptr [g_WeatherActive], 0
-        jmp short weather_type3_test
-weather_type1_disable_secondary:
-        mov eax, dword ptr [g_ActiveVehicleIndex]
-        cmp eax, 1
-        jne short weather_type3_test
-        mov eax, dword ptr [g_IsSplitScreen]
-        cmp eax, 1
-        jne short weather_type3_test
-        mov dword ptr [g_WeatherActive + 0x4], 0
-weather_type3_test:
-        mov eax, dword ptr [g_WeatherType]
-        cmp eax, 3
-        jne weather_type2_test
-        mov eax, dword ptr [g_CurrentTrackIndex]
-        cmp eax, 1
-        jne short weather_type3_disable_test
-        mov ecx, dword ptr [g_ActiveVehicleIndex]
-        mov eax, ecx
-        shl ecx, 8
-        add ecx, eax
-        lea edx, [ecx + ecx*8]
-        lea ebx, [eax + edx*2]
-        mov eax, dword ptr [g_pGameRacerStates]
-        mov eax, dword ptr [eax + ebx*4 + WEATHER_TRACK_POSITION]
-        cdq
-        xor eax, edx
-        sub eax, edx
-        test eax, eax
-        jle short weather_type3_disable_test
-        cmp eax, 0x1e
-        jge short weather_type3_disable_test
-        mov eax, dword ptr [g_ActiveVehicleIndex]
-        test eax, eax
-        jne short weather_type3_secondary
-        mov dword ptr [g_WeatherActive], 1
-        jmp short weather_type3_disable_test
-weather_type3_secondary:
-        mov eax, dword ptr [g_ActiveVehicleIndex]
-        cmp eax, 1
-        jne short weather_type3_disable_test
-        mov eax, dword ptr [g_IsSplitScreen]
-        cmp eax, 1
-        jne short weather_type3_disable_test
-        mov dword ptr [g_WeatherActive + 0x4], 1
-weather_type3_disable_test:
-        mov eax, dword ptr [g_WeatherType]
-        cmp eax, 3
-        jne short weather_type2_test
-        mov eax, dword ptr [g_CurrentTrackIndex]
-        cmp eax, 1
-        jne short weather_type2_test
-        mov ecx, dword ptr [g_ActiveVehicleIndex]
-        mov eax, ecx
-        shl ecx, 8
-        add ecx, eax
-        lea edx, [ecx + ecx*8]
-        lea ebx, [eax + edx*2]
-        mov eax, dword ptr [g_pGameRacerStates]
-        mov eax, dword ptr [eax + ebx*4 + WEATHER_TRACK_POSITION]
-        cdq
-        xor eax, edx
-        sub eax, edx
-        test eax, eax
-        jle short weather_type3_disable
-        cmp eax, 0x1e
-        jl short weather_type2_test
-weather_type3_disable:
-        mov eax, dword ptr [g_ActiveVehicleIndex]
-        test eax, eax
-        jne short weather_type3_disable_secondary
-        mov dword ptr [g_WeatherActive], 0
-        jmp short weather_type2_test
-weather_type3_disable_secondary:
-        mov eax, dword ptr [g_ActiveVehicleIndex]
-        cmp eax, 1
-        jne short weather_type2_test
-        mov eax, dword ptr [g_IsSplitScreen]
-        cmp eax, 1
-        jne short weather_type2_test
-        mov dword ptr [g_WeatherActive + 0x4], 0
-weather_type2_test:
-        mov eax, dword ptr [g_WeatherType]
-        cmp eax, 2
-        jne weather_bounds_return
-        mov eax, dword ptr [g_CurrentTrackIndex]
-        cmp eax, 4
-        jne short weather_type2_disable_test
-        mov ecx, dword ptr [g_ActiveVehicleIndex]
-        mov eax, ecx
-        shl ecx, 8
-        add ecx, eax
-        lea edx, [ecx + ecx*8]
-        lea ebx, [eax + edx*2]
-        mov eax, dword ptr [g_pGameRacerStates]
-        mov eax, dword ptr [eax + ebx*4 + WEATHER_TRACK_POSITION]
-        cdq
-        xor eax, edx
-        sub eax, edx
-        cmp eax, 0x1c
-        jle short weather_type2_disable_test
-        cmp eax, 0x64
-        jge short weather_type2_disable_test
-        mov eax, dword ptr [g_ActiveVehicleIndex]
-        test eax, eax
-        jne short weather_type2_secondary
-        mov dword ptr [g_WeatherActive], 1
-        jmp short weather_type2_disable_test
-weather_type2_secondary:
-        mov eax, dword ptr [g_ActiveVehicleIndex]
-        cmp eax, 1
-        jne short weather_type2_disable_test
-        mov eax, dword ptr [g_IsSplitScreen]
-        cmp eax, 1
-        jne short weather_type2_disable_test
-        mov dword ptr [g_WeatherActive + 0x4], 1
-weather_type2_disable_test:
-        mov eax, dword ptr [g_WeatherType]
-        cmp eax, 2
-        jne short weather_bounds_return
-        mov eax, dword ptr [g_CurrentTrackIndex]
-        cmp eax, 4
-        jne short weather_bounds_return
-        mov ecx, dword ptr [g_ActiveVehicleIndex]
-        mov eax, ecx
-        shl ecx, 8
-        add ecx, eax
-        lea edx, [ecx + ecx*8]
-        lea ebx, [eax + edx*2]
-        mov eax, dword ptr [g_pGameRacerStates]
-        mov eax, dword ptr [eax + ebx*4 + WEATHER_TRACK_POSITION]
-        cdq
-        xor eax, edx
-        sub eax, edx
-        cmp eax, 0x1c
-        jle short weather_type2_disable
-        cmp eax, 0x64
-        jl short weather_bounds_return
-weather_type2_disable:
-        mov eax, dword ptr [g_ActiveVehicleIndex]
-        test eax, eax
-        jne short weather_type2_disable_secondary
-        mov dword ptr [g_WeatherActive], 0
-        pop ebx
-        ret
-weather_type2_disable_secondary:
-        mov eax, dword ptr [g_ActiveVehicleIndex]
-        cmp eax, 1
-        jne short weather_bounds_return
-        mov eax, dword ptr [g_IsSplitScreen]
-        cmp eax, 1
-        jne short weather_bounds_return
-        mov dword ptr [g_WeatherActive + 0x4], 0
-weather_bounds_return:
-        pop ebx
-        ret
+    uint32_t offset;
+    int32_t position;
+    volatile int32_t *track = &g_CurrentTrackIndex;
+
+    if (g_WeatherType == 1) {
+        if (*track == 0) {
+            READ_POSITION();
+            if (position > 45 && position < 120) SET_VIEW(1);
+        }
+        if (g_WeatherType == 1 && *track == 0) {
+            READ_POSITION();
+            if (position <= 45 || position >= 120) SET_VIEW(0);
+        }
+    }
+
+    /* Unsigned negation leaves INT_MIN negative on the original x86 target. */
+    if (g_WeatherType == 3) {
+        if (*track == 1) {
+            READ_POSITION();
+            if (position < 0) position = (int32_t)(0u - (uint32_t)position);
+            if (position > 0 && position < 30) SET_VIEW(1);
+        }
+        if (g_WeatherType == 3 && *track == 1) {
+            READ_POSITION();
+            if (position < 0) position = (int32_t)(0u - (uint32_t)position);
+            if (position <= 0 || position >= 30) SET_VIEW(0);
+        }
+    }
+
+    if (g_WeatherType == 2) {
+        if (*track == 4) {
+            READ_POSITION();
+            if (position < 0) position = (int32_t)(0u - (uint32_t)position);
+            if (position > 28 && position < 100) SET_VIEW(1);
+        }
+        if (g_WeatherType == 2 && *track == 4) {
+            READ_POSITION();
+            if (position < 0) position = (int32_t)(0u - (uint32_t)position);
+            if (position <= 28 || position >= 100) SET_VIEW(0);
+        }
     }
 }

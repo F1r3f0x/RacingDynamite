@@ -1,0 +1,20 @@
+{
+  "weather-bounds-v1": {
+    "rva": "0x34580",
+    "coff_symbol": "_sub_00434580",
+    "runner": "tests/weather_bounds/run.py",
+    "fixtures": [
+      "tests/weather_bounds/caller.c",
+      "tests/table_init/contract.py",
+      "tools/port_harness_v2.py",
+      "tools/port_leaf_contract.py",
+      "tools/lisa_port_contract.py",
+      "tools/matching_core.py",
+      "tools/vendor_runtime.py",
+      "tools/windows_tracking.py",
+      "tools/build_directplay_imports.py"
+    ],
+    "evidence_dir": "build/weather-bounds",
+    "negative_exit": 73
+  }
+}

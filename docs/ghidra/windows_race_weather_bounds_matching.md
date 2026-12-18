@@ -7,7 +7,8 @@ RVA 34580, called at VA 417787 by Game_StateDispatcher. Original filename unknow
 `build/race-link-leaves-next-ghidra.json` retains fresh program identity,
 metadata, complete instructions, decompilation and caller references.
 
-The instructions perform six independent live weather-type checks. For type 1,
+The instructions test types 1, 3 and 2 in order. Only a matching type enters
+its pair of tests. The second type read then occurs even on a track mismatch. For type 1,
 track 0, a signed racer position strictly between 45 and 120 enables weather;
 positions outside that interval disable it. Type 3, track 1 uses native signed
 magnitude strictly between 0 and 30. Type 2, track 4 uses magnitude strictly
@@ -35,7 +36,7 @@ A function comparison must cover the full original extent. Differing or blocked
 results remain unfinished; source-built function correspondence does not establish
 whole-executable equality, original linking layout or native complete-game behavior.
 
-## Current comparison and validation
+## Historical matching trials
 
 The complete original body has SHA256
 `5065ac8fda911b620a9f3c990a45114d8db3a7db04759f31540770b672c92425`.
@@ -67,3 +68,14 @@ checks the six canonical storage owners and the absence of new data, callees or
 code-region mappings. The new definition should remove sub_00434580 from the
 production-link unresolved set; final executable layout and the remaining missing
 code stay unfinished.
+
+## Windows C port
+
+The [review](../../tracking/behavior/0x34580.json) compares 326 cases against
+the complete original. The [runner](../../tests/weather_bounds/run.py) checks
+read and write order, including a change of active view after publication.
+A redirected racer base can clear a just-enabled flag on the second test.
+With position aliased to the flag, enabling at 46 on track 0 writes 1 then 0.
+Moving the lower threshold to 46 changes 12 final states and fails the
+[native caller](../../tests/weather_bounds/caller.c). These controls exercise
+the flag routine directly, without rendering weather or running the dispatcher.

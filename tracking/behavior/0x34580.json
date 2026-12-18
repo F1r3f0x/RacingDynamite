@@ -1,0 +1,45 @@
+{
+  "rva": 214400,
+  "symbol": "sub_00434580",
+  "owner": "decomp/src/race_weather_bounds.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "weather-bounds-v1",
+  "scope": "Compare ordered global and racer reads, flag stores and final state, boundaries, aliases, live changes after writes and guard faults. Raise the type 1 enable threshold from 45 to 46. Native driver checks both views.",
+  "assumptions": [
+    "Void cdecl at dispatcher call 0x417787. DF clear. Check ESP, preserved integer registers and DF on return.",
+    "Use 32-bit wrapping racer offsets and signed positions. Inject selected changes immediately after a flag write."
+  ],
+  "exclusions": [
+    "Private stack, volatile registers, arithmetic flags and fault context. No exhaustive interleavings or arbitrary aliases.",
+    "Direct native C caller. No full dispatcher, weather rendering or gameplay claim."
+  ],
+  "fixtures": {
+    "tests/weather_bounds/run.py": "df6575dcde010e4a92f3255163a2cc36972135113d5b353c2e3e82706dd4bc9d",
+    "tests/weather_bounds/caller.c": "776a6e739e96afe63540475623fb6fd18037ed5327b2af6c610410b5a22f946c",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_harness_v2.py": "6d1d0b94e244847d7cf02e4edf0c2e385d6382aacfc1a9dddf38cfc4b44f2715",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82",
+    "tools/matching_core.py": "56bd7503aa01043143cef4193d8fdb48a2b4a35598776716fec28171c6c1d42c",
+    "tools/vendor_runtime.py": "746ce6e23d58a049150d14a811f75c2ea5fd51916817ee276c593271e7aca17b",
+    "tools/windows_tracking.py": "9c9c4fcf86246173048f5aab5f50ab1eba1218f6567c207fe91b8a574a701a38",
+    "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
+  },
+  "review": {
+    "commit": "2b99862e6e379c7ef645dc3e91e13d81d1501290",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/weather-bounds-v1/2b99862e6e379c7ef645dc3e91e13d81d1501290",
+    "result": "build/weather-bounds/8aee3b3d4ccb42489e6777135b27228e/result.json",
+    "result_sha256": "3dfc95a384d431ec640c769a49b8970ed13716aa455ef6191eefa8ba71d1da7a",
+    "owner_sha256": "f4afbfd5426131db7609247d9cb4c9d738df06b460c24bcb7f6002465226d77e",
+    "link_report_sha256": "2a18a5e84ff7fb07f8e67f6fe37e4aa9a933ffe53e318ffa457de89829212a97",
+    "cases_sha256": "120ba7177d70b0e3321b1c01bae8d8bad1545f1d579d283cc4fdc3c671236beb",
+    "cases": 326,
+    "mutation_detections": 12,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 73
+    }
+  }
+}
