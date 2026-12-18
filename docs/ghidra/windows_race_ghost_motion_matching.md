@@ -106,3 +106,26 @@ The later native schedule and mandatory frame/text/private-numeric checks supers
 the older differing-producer status above. See
 [the native reconstruction evidence](windows_particle_ghost_hud_native.md).
 Historical component receipts remain limited evidence, not current match claims.
+
+## Windows C playback review
+
+The [motion contract](../../tracking/behavior/0x45940.json) supersedes the
+assembly schedule for playback. At 0x4177EE the dispatcher calls this void
+routine before presentation. Only a trial limit of exactly one suppresses
+playback inside the routine. X and Z regain 25,600 units. The car and four
+wheels receive one saved pose, even when a callback replaces the descriptor
+array. A zero state selects initial placement. A failed grid update logs the
+car or wheel diagnostic and processing continues.
+
+The last DWORD of each five-DWORD face receives 49 plus the truncated sine
+wave scaled by three. Wheels use elapsed time plus nine before scaling by
+one third. Counts are live and the signed bound uses the wrapped product
+with five. Indices remain unchecked.
+
+In [the comparison](../../tests/ghost_motion/run.py), case `127--9.0` has
+roll 6711 and single-precision x87 arithmetic. Windows writes 3754. Grouping
+the degree and tenths scales first gave 3755 in the initial VC4.2 trial.
+Separate products preserve the Windows order. The comparison models Lisa
+and logging, including failures and pointer changes. The [native caller](../../tests/ghost_motion/caller.c)
+checks initial placement through the real grid code. Neither test establishes
+ghost file loading, rendering or a complete time trial.

@@ -1,0 +1,20 @@
+{
+  "ghost-motion-v1": {
+    "rva": "0x45940",
+    "coff_symbol": "_sub_00445940",
+    "runner": "tests/ghost_motion/run.py",
+    "fixtures": [
+      "tests/ghost_motion/caller.c",
+      "tests/table_init/contract.py",
+      "tools/port_harness_v2.py",
+      "tools/port_leaf_contract.py",
+      "tools/lisa_port_contract.py",
+      "tools/matching_core.py",
+      "tools/vendor_runtime.py",
+      "tools/windows_tracking.py",
+      "tools/build_directplay_imports.py"
+    ],
+    "evidence_dir": "build/ghost-motion",
+    "negative_exit": 86
+  }
+}

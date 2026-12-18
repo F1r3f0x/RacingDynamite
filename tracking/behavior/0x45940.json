@@ -1,0 +1,45 @@
+{
+  "rva": 284992,
+  "symbol": "sub_00445940",
+  "owner": "decomp/src/race_ghost_motion.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "ghost-motion-v1",
+  "scope": "Compare ordered mutable reads, stores and calls, image and heap digests, fault boundaries and x87 state. Cover signed records, mesh counts, six control words, callback redirection and failures. Mutate the X offset from 25600 to 25601.",
+  "assumptions": [
+    "Void cdecl from 0x4177EE. Check ESP, preserved registers, DF, x87 control, empty tags and masked status on return.",
+    "Pinned x86 arithmetic, hardware sine and authenticated ftol. Numeric constants and diagnostic bytes checked in native links."
+  ],
+  "exclusions": [
+    "Lisa and log calls modeled in emulation. Native caller checks initial placement with synthetic meshes and a single grid cell. No loader, dispatcher, rendering or gameplay coverage.",
+    "No exhaustive aliasing, invalid indices, private stack, fault context, volatile registers, unmasked exceptions or x87 condition code comparison."
+  ],
+  "fixtures": {
+    "tests/ghost_motion/run.py": "f1855d833767fdea57a49e35f969846d31430ba004ff7d9d9fd27eea614df011",
+    "tests/ghost_motion/caller.c": "93f307102ff08fc4a0e825de30201fa2996e8c9ec49612c75ec0fc7ac46474a9",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_harness_v2.py": "6d1d0b94e244847d7cf02e4edf0c2e385d6382aacfc1a9dddf38cfc4b44f2715",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82",
+    "tools/matching_core.py": "56bd7503aa01043143cef4193d8fdb48a2b4a35598776716fec28171c6c1d42c",
+    "tools/vendor_runtime.py": "746ce6e23d58a049150d14a811f75c2ea5fd51916817ee276c593271e7aca17b",
+    "tools/windows_tracking.py": "9c9c4fcf86246173048f5aab5f50ab1eba1218f6567c207fe91b8a574a701a38",
+    "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
+  },
+  "review": {
+    "commit": "2ccbb0a7166e650922ff7a45e889214200b34dbe",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/ghost-motion-v1/2ccbb0a7166e650922ff7a45e889214200b34dbe",
+    "result": "build/ghost-motion/3485c3136bfd45d2a8a55b4975e3dc5e/result.json",
+    "result_sha256": "92a9f5eeea84849c2eda0942dc6c5f49ad3145c69e3c33a2a70a3635c15a857a",
+    "owner_sha256": "eb57b70800d6a62a552419bba0048c47e756fc448984b0ac00557c3694e58c66",
+    "link_report_sha256": "0eb55ffcb865501247db3ba87a64fc14345647b6e06e4bbca9e447b4b8303826",
+    "cases_sha256": "6539393c589defac77064f691f2e5d907d3f18dc18f31a1e51536dbd53a81905",
+    "cases": 47,
+    "mutation_detections": 44,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 86
+    }
+  }
+}

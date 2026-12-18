@@ -2,7 +2,7 @@
 #include "race_ghost_motion.h"
 #include "race.h"
 #include "race_countdown.h"
-#include "crt_float_to_integer.h"
+#include <math.h>
 #include "log.h"
 #include <stddef.h>
 
@@ -58,239 +58,81 @@ typedef char GhostDiagnosticTextFields[(
     sizeof(((GhostDiagnosticText *)0)->car_error)==36
 )?1:-1];
 
-/* @original sub_00445940 (IGN_WIN.EXE @ 0x00445940, original source unknown)
- * Hardware exception: FSIN and an extended ST(0) operand for the private ftol ABI.
- * See windows_particle_ghost_hud_native.md for the complete native schedule.
- */
-__declspec(naked)
+/* @original sub_00445940 (IGN_WIN.EXE @ 0x00445940, original source unknown) */
 void sub_00445940(void)
 {
-    /* The coordinate slots first hold signed conversion words, then doubles;
-     * x/y/z later retain their converted low DWORDs across real callbacks. */
-#pragma pack(push,4)
-    typedef union GhostMotionCoordinate { double value; int32_t low_word; } GhostMotionCoordinate;
-    typedef struct GhostMotionNativeFrame {
-        unsigned int saved_ebp, saved_edi, saved_esi, saved_ebx;
-        GhostMotionCoordinate x, y, z, rotation_y, rotation_x, rotation_z;
-        void *return_address;
-    } GhostMotionNativeFrame;
-#pragma pack(pop)
-    enum {
-        GH_X=offsetof(GhostMotionNativeFrame,x), GH_Y=offsetof(GhostMotionNativeFrame,y),
-        GH_Z=offsetof(GhostMotionNativeFrame,z), GH_RY=offsetof(GhostMotionNativeFrame,rotation_y),
-        GH_RX=offsetof(GhostMotionNativeFrame,rotation_x), GH_RZ=offsetof(GhostMotionNativeFrame,rotation_z),
-        GH_LOCAL_BYTES=offsetof(GhostMotionNativeFrame,return_address)-GH_X
-    };
-    typedef char GhostMotionCoordinate8[(sizeof(GhostMotionCoordinate)==8)?1:-1];
-    typedef char GhostMotionFrame68[(sizeof(GhostMotionNativeFrame)==68)?1:-1];
-    typedef char GhostMotionPositions[(GH_X==16 && GH_Y==24 && GH_Z==32)?1:-1];
-    typedef char GhostMotionRotations[(GH_RY==40 && GH_RX==48 && GH_RZ==56 && GH_LOCAL_BYTES==48)?1:-1];
-    __asm {
-        sub esp, GH_LOCAL_BYTES
-        mov eax, dword ptr [g_raceTrialLimitFlag563C60]
-        cmp eax, 1
-        nop
-        push ebx
-        push esi
-        push edi
-        push ebp
-        je ghost_done
-        mov ecx, dword ptr [g_raceOrderingTrackIndex552F54]
-        mov eax, ecx
-        shl ecx, 3
-        sub ecx, eax
-        mov eax, dword ptr [g_pRaceOrderingTrackRecords563D7C]
-        movsx edx, word ptr [eax + ecx*2 + 2]
-        lea ecx, [eax + ecx*2]
-        mov dword ptr [esp + GH_Y], edx
-        fild dword ptr [esp + GH_Y]
-        movsx eax, word ptr [ecx]
-        fstp qword ptr [esp + GH_Y]
-        add eax, 0x6400
-        mov dword ptr [esp + GH_X], eax
-        fild dword ptr [esp + GH_X]
-        movsx eax, word ptr [ecx + 4]
-        fstp qword ptr [esp + GH_X]
-        movsx edx, word ptr [ecx + 6]
-        add eax, 0x6400
-        mov dword ptr [esp + GH_RX], edx
-        fild dword ptr [esp + GH_RX]
-        movsx ebx, word ptr [ecx + 0xa]
-        fmul qword ptr [g_ghostRecordAngleScale]
-        mov dword ptr [esp + GH_Z], eax
-        mov dword ptr [esp + GH_RY], ebx
-        fild dword ptr [esp + GH_Z]
-        fild dword ptr [esp + GH_RY]
-        fxch st(2)
-        fstp qword ptr [esp + GH_RX]
-        fstp qword ptr [esp + GH_Z]
-        fmul qword ptr [g_ghostRecordAngleScale]
-        fld qword ptr [g_raceOrderingElapsedTime5285D8]
-        fmul qword ptr [g_ghostAnimationScale]
-        fxch st(1)
-        fstp qword ptr [esp + GH_RZ]
-        fsin
-        movsx eax, word ptr [ecx + 8]
-        mov dword ptr [esp + GH_RY], eax
-        fmul qword ptr [g_ghostAnimationAmplitude]
-        fild dword ptr [esp + GH_RY]
-        fmul qword ptr [g_ghostRecordAngleScale]
-        fstp qword ptr [esp + GH_RY]
-        call _ftol
-        mov ecx, dword ptr [g_ghostCarMesh6016A0 + 4]
-        add eax, 0x31
-        xor edx, edx
-        lea ebx, [ecx + ecx*4]
-        test ebx, ebx
-        jle short ghost_wheel_phase
-ghost_car_polygon:
-        mov ecx, dword ptr [g_ghostCarMesh6016A0]
-        lea ecx, [ecx + ecx*2]
-        add ecx, edx
-        add edx, 5
-        mov dword ptr [g_ghostCarMesh6016A0 + 24 + ecx*4], eax
-        mov ebx, dword ptr [g_ghostCarMesh6016A0 + 4]
-        lea ecx, [ebx + ebx*4]
-        cmp ecx, edx
-        jg short ghost_car_polygon
-ghost_wheel_phase:
-        fld qword ptr [g_raceOrderingElapsedTime5285D8]
-        fadd qword ptr [g_ghostWheelPhaseShift]
-        fmul qword ptr [g_ghostAnimationScale]
-        fsin
-        fmul qword ptr [g_ghostAnimationAmplitude]
-        call _ftol
-        add eax, 0x31
-        mov ecx, dword ptr [g_ghostCarId563D30]
-        shl ecx, 4
-        xor edi, edi
-        lea edx, [g_ghostWheelModels552E60 + ecx]
-ghost_wheel_model:
-        mov ebx, dword ptr [edx]
-        xor esi, esi
-        mov ecx, dword ptr [ebx + 4]
-        lea ebp, [ecx + ecx*4]
-        test ebp, ebp
-        jle short ghost_wheel_next
-ghost_wheel_polygon:
-        mov ecx, dword ptr [ebx]
-        lea ecx, [ecx + ecx*2]
-        add ecx, esi
-        add esi, 5
-        add ecx, edi
-        mov dword ptr [g_ghostWheelMeshes525EA0 + 24 + ecx*4], eax
-        mov ebp, dword ptr [ebx + 4]
-        lea ecx, [ebp + ebp*4]
-        cmp ecx, esi
-        jg short ghost_wheel_polygon
-ghost_wheel_next:
-        add edi, 0x208
-        add edx, 4
-        cmp edi, 0x820
-        jl short ghost_wheel_model
-        fld qword ptr [esp + GH_X]
-        call _ftol
-        fld qword ptr [esp + GH_Y]
-        mov dword ptr [esp + GH_X], eax
-        mov eax, dword ptr [g_ghostDescriptors525E40]
-        mov ecx, dword ptr [esp + GH_X]
-        mov dword ptr [eax + 4], ecx
-        call _ftol
-        fld qword ptr [esp + GH_Z]
-        mov edx, dword ptr [g_ghostDescriptors525E40]
-        mov dword ptr [esp + GH_Y], eax
-        mov dword ptr [edx + 8], eax
-        call _ftol
-        fld qword ptr [esp + GH_RX]
-        fmul qword ptr [g_ghostRadiansToDegrees]
-        mov edx, dword ptr [g_ghostDescriptors525E40]
-        mov dword ptr [esp + GH_Z], eax
-        fmul qword ptr [g_ghostDescriptorAngleScale]
-        mov dword ptr [edx + 0xc], eax
-        call _ftol
-        mov esi, eax
-        mov ecx, dword ptr [g_ghostDescriptors525E40]
-        mov dword ptr [ecx + 0x10], esi
-        fld qword ptr [esp + GH_RY]
-        fmul qword ptr [g_ghostRadiansToDegrees]
-        fmul qword ptr [g_ghostDescriptorAngleScale]
-        call _ftol
-        mov edi, eax
-        mov eax, dword ptr [g_ghostDescriptors525E40]
-        mov dword ptr [eax + 0x14], edi
-        fld qword ptr [esp + GH_RZ]
-        fmul qword ptr [g_ghostRadiansToDegrees]
-        fmul qword ptr [g_ghostDescriptorAngleScale]
-        call _ftol
-        mov ebx, eax
-        mov eax, dword ptr [g_ghostDescriptors525E40]
-        mov dword ptr [eax + 0x18], ebx
-        mov eax, dword ptr [g_ghostDescriptors525E40]
-        mov ecx, dword ptr [eax + 0x1c]
-        test ecx, ecx
-        jne short ghost_first_update
-        push eax
-        call Lisa_MoveDynamicObject
-        jmp short ghost_first_cleanup
-ghost_first_update:
-        mov eax, dword ptr [g_ghostDescriptors525E40]
-        push eax
-        call Lisa_UpdateObjectSpatialGrid
-        add esp, 4
-        test eax, eax
-        je short ghost_wheel_start
-        push offset g_ghostDiagnosticText + GH_TEXT_CAR_ERROR
-        call Log_Printf
-ghost_first_cleanup:
-        add esp, 4
-ghost_wheel_start:
-        mov ebp, 0x20
-ghost_wheel_descriptor:
-        mov eax, dword ptr [g_ghostDescriptors525E40]
-        mov ecx, dword ptr [esp + GH_X]
-        mov edx, dword ptr [esp + GH_Y]
-        nop
-        mov dword ptr [eax + ebp + 4], ecx
-        mov eax, dword ptr [g_ghostDescriptors525E40]
-        mov dword ptr [eax + ebp + 8], edx
-        mov eax, dword ptr [g_ghostDescriptors525E40]
-        mov ecx, dword ptr [esp + GH_Z]
-        nop
-        mov dword ptr [eax + ebp + 0xc], ecx
-        mov eax, dword ptr [g_ghostDescriptors525E40]
-        mov dword ptr [eax + ebp + 0x10], esi
-        mov eax, dword ptr [g_ghostDescriptors525E40]
-        mov dword ptr [eax + ebp + 0x14], edi
-        mov eax, dword ptr [g_ghostDescriptors525E40]
-        mov dword ptr [eax + ebp + 0x18], ebx
-        mov eax, dword ptr [g_ghostDescriptors525E40]
-        add eax, ebp
-        push eax
-        mov ecx, dword ptr [eax + 0x1c]
-        test ecx, ecx
-        jne short ghost_wheel_update
-        call Lisa_MoveDynamicObject
-        jmp short ghost_wheel_cleanup
-ghost_wheel_update:
-        call Lisa_UpdateObjectSpatialGrid
-        add esp, 4
-        test eax, eax
-        je short ghost_wheel_advance
-        push offset g_ghostDiagnosticText + GH_TEXT_WHEEL_ERROR
-        call Log_Printf
-ghost_wheel_cleanup:
-        add esp, 4
-ghost_wheel_advance:
-        add ebp, 0x20
-        cmp ebp, 0xa0
-        jl short ghost_wheel_descriptor
-ghost_done:
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, GH_LOCAL_BYTES
-        ret
+    const volatile GhostTrackRecord *record;
+    const volatile LisaObjectMesh *model;
+    volatile LisaObjectDescriptor *descriptor;
+    double elapsed, degrees;
+    volatile double px, py, pz, pitch, yaw, roll;
+    int32_t x, y, z, rx, ry, rz, shade;
+    uint32_t wheel, face, car;
+
+    if (g_raceTrialLimitFlag563C60 == 1)
+        return;
+
+    record = (const volatile GhostTrackRecord *)((uintptr_t)g_pRaceOrderingTrackRecords563D7C +
+                                                  (uint32_t)g_raceOrderingTrackIndex552F54 * 14u);
+    py = record->y;
+    px = record->x + 25600;
+    pz = record->z + 25600;
+    pitch = record->rotation_x * g_ghostRecordAngleScale;
+    roll = record->rotation_z * g_ghostRecordAngleScale;
+    elapsed = g_raceOrderingElapsedTime5285D8;
+    yaw = record->rotation_y * g_ghostRecordAngleScale;
+
+    /* Faces follow the vertex triples. Update only the final DWORD of each face. */
+    shade = 49u + (int32_t)(sin(elapsed * g_ghostAnimationScale) *
+                            g_ghostAnimationAmplitude);
+    for (face = 0; (int32_t)face < (int32_t)(5u * g_ghostCarMesh6016A0[1]); face += 5)
+        g_ghostCarMesh6016A0[6 + 3u * g_ghostCarMesh6016A0[0] + face] = shade;
+
+    shade = 49u + (int32_t)(sin((g_raceOrderingElapsedTime5285D8 + g_ghostWheelPhaseShift) *
+                                g_ghostAnimationScale) * g_ghostAnimationAmplitude);
+    car = g_ghostCarId563D30;
+    for (wheel = 0; wheel < 4; ++wheel) {
+        model = g_ghostWheelModels552E60[car][wheel];
+        for (face = 0; (int32_t)face < (int32_t)(5u * model->polygon_count); face += 5)
+            g_ghostWheelMeshes525EA0[wheel][6 + 3u * model->vertex_count + face] = shade;
+    }
+
+    /* Keep the pose across callbacks, but reload the destination for each field. */
+    x = (int32_t)px;
+    g_ghostDescriptors525E40->position_x = x;
+    y = (int32_t)py;
+    g_ghostDescriptors525E40->position_y = y;
+    z = (int32_t)pz;
+    g_ghostDescriptors525E40->position_z = z;
+    /* Separate products keep VC4.2 from regrouping the x87 scales. */
+    degrees = pitch * g_ghostRadiansToDegrees;
+    rx = (int32_t)(degrees * g_ghostDescriptorAngleScale);
+    g_ghostDescriptors525E40->parameter_x = rx;
+    degrees = yaw * g_ghostRadiansToDegrees;
+    ry = (int32_t)(degrees * g_ghostDescriptorAngleScale);
+    g_ghostDescriptors525E40->parameter_y = ry;
+    degrees = roll * g_ghostRadiansToDegrees;
+    rz = (int32_t)(degrees * g_ghostDescriptorAngleScale);
+    g_ghostDescriptors525E40->parameter_z = rz;
+
+    descriptor = g_ghostDescriptors525E40;
+    if (!descriptor->runtime_state)
+        Lisa_MoveDynamicObject(descriptor);
+    else if (Lisa_UpdateObjectSpatialGrid(g_ghostDescriptors525E40))
+        Log_Printf(g_ghostDiagnosticText.car_error);
+
+    for (wheel = 1; wheel <= 4; ++wheel) {
+        g_ghostDescriptors525E40[wheel].position_x = x;
+        g_ghostDescriptors525E40[wheel].position_y = y;
+        g_ghostDescriptors525E40[wheel].position_z = z;
+        g_ghostDescriptors525E40[wheel].parameter_x = rx;
+        g_ghostDescriptors525E40[wheel].parameter_y = ry;
+        g_ghostDescriptors525E40[wheel].parameter_z = rz;
+        descriptor = &g_ghostDescriptors525E40[wheel];
+        if (!descriptor->runtime_state)
+            Lisa_MoveDynamicObject(descriptor);
+        else if (Lisa_UpdateObjectSpatialGrid(descriptor))
+            Log_Printf(g_ghostDiagnosticText.wheel_error);
     }
 }
 
