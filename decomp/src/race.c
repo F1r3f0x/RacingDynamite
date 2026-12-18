@@ -9371,8 +9371,7 @@ void sub_0042B5D0(void)
 #undef SCENERY_SOURCE
 #undef SCENERY_DESCRIPTOR
 
-/* Observed 12-byte environmental records. Only the loader-zero pointer cell
- * is owned here; the dynamic list allocation/capacity remains unreconstructed. */
+/* Scene setup allocates these 12-byte records from the placement list. */
 typedef struct RaceEnvironmentalSource { int32_t descriptor, kind, timer; } RaceEnvironmentalSource;
 typedef char RaceEnvironmentalSource12[(sizeof(RaceEnvironmentalSource) == 12) ? 1 : -1];
 typedef char RaceEnvironmentalKind4[(offsetof(RaceEnvironmentalSource, kind) == 4) ? 1 : -1];
@@ -9395,206 +9394,182 @@ const volatile double g_raceEnvDropBias = 75.0; /* VA00479FD0. */
 
 #define ENV_SOURCE() ((volatile RaceEnvironmentalSource *)((uint32_t)g_raceEnvironmentalSources + offset))
 #define ENV_DESCRIPTOR() ((volatile LisaObjectDescriptor *)((uint32_t)g_posAnimatedDescriptors + descriptor_offset))
-#define ENV_TIMER_GATE(RANGE,BIAS) ((double)ENV_SOURCE()->timer > (double)Random_GetUnitFloat() * (RANGE) + (BIAS))
-#define ENV_CLEAR_TAIL() { \
-    g_raceParticleScratch.field_3c = 0; g_raceParticleScratch.field_40 = 0; \
-    g_raceParticleScratch.field_44 = 0; g_raceParticleScratch.field_48 = 0; \
-    g_raceParticleScratch.field_4c = 0; g_raceParticleScratch.life = 0; \
-}
-#define ENV_FRAMED_TAIL(FRAMES,LIFETIME) { \
-    ENV_CLEAR_TAIL() \
-    g_raceParticleScratch.rot_z = (int32_t)(FRAMES); \
-    g_raceParticleScratch.field_58 = (LIFETIME); g_raceParticleScratch.field_54 = 0; \
-    sub_00434380((const SceneryParticle *)&g_raceParticleScratch); \
-    ENV_SOURCE()->timer = 0; \
-}
-/* Direct C coordinate trials change physical x87 residue; retain FILD after
- * the actual RNG/multiply and convert only after the final fixed scale. */
-#define ENV_POSITION(INPUT,SCALE,OUTPUT) \
-    __asm { call Random_GetUnitFloat } \
-    __asm { fmul SCALE } \
-    converted = INPUT; \
-    __asm { fild converted } \
-    __asm { faddp st(1), st(0) } \
-    __asm { fmul g_raceEnvFixed } \
-    OUTPUT = (int32_t)_ftol();
-#define ENV_BIASED_POSITION(INPUT,OUTPUT) \
-    __asm { call Random_GetUnitFloat } \
-    __asm { fmul g_raceEnvSizeRange } \
-    converted = INPUT; \
-    __asm { fild converted } \
-    __asm { faddp st(1), st(0) } \
-    __asm { fsub g_raceEnvDropBias } \
-    __asm { fmul g_raceEnvFixed } \
-    OUTPUT = (int32_t)_ftol();
-/* The live-kind jitter branch has the same measured C residue limitation. */
-#define ENV_JITTER_CACHED(VALUE) \
-    __asm { call Random_GetUnitFloat } \
-    __asm { fmul g_raceEnvJitterRange } \
-    __asm { fild VALUE } \
-    __asm { faddp st(1), st(0) } \
-    __asm { fadd g_raceEnvJitterBias } \
-    VALUE = (int32_t)_ftol();
-#define ENV_JITTER_LIVE(FIELD,OP,BIAS,OUTPUT) \
-    __asm { call Random_GetUnitFloat } \
-    __asm { fmul g_raceEnvJitterRange } \
-    descriptor = ENV_DESCRIPTOR(); \
-    __asm { mov eax, descriptor } \
-    __asm { fild dword ptr [eax + FIELD] } \
-    __asm { faddp st(1), st(0) } \
-    __asm { OP BIAS } \
-    OUTPUT = (int32_t)_ftol();
 /* @original sub_0042ACB0 (IGN_WIN.EXE @ 0x0042ACB0, original source unknown)
- * @fidelity EXACT
- * Keep live source/count/kind rereads, unchecked indices and wrapping counters.
- * The volatile variant word is deliberately uninitialized until its native
- * kind tests assign it, and then remains live across subsequent records.
+ * Behavioral review: tracking/behavior/0x2acb0.json
+ * The first kind selects the emitter. A subsequent kind read chooses the
+ * smoke variant, which can retain the previous row's value or even an
+ * uninitialized stack word if the source changes during the first draw.
  */
 void sub_0042ACB0(void)
 {
     volatile RaceEnvironmentalSource *row;
     volatile LisaObjectDescriptor *descriptor;
-    volatile int32_t variant;
-    uint32_t slot = 0, offset = 0, descriptor_offset;
-    int32_t index, kind, fresh_kind, x, y, z, converted;
-    if (g_raceEnvironmentalCount563D78 > 0) do {
-        row = ENV_SOURCE(); index = row->descriptor; kind = row->kind;
-        if ((kind == 0 || kind == 1) && g_raceSetting563BE0 == 1) {
-            if (kind != 357 || g_raceSetting553084 != 0) {
-                row->timer = (int32_t)((uint32_t)row->timer + 1u);
-                if (ENV_TIMER_GATE(g_raceEnvGateRange,g_raceEnvGateBase)) {
-                    descriptor_offset = (uint32_t)index << 5;
-                    descriptor = ENV_DESCRIPTOR();
-                    x = descriptor->position_x; y = descriptor->position_y; z = descriptor->position_z;
-                    fresh_kind = ENV_SOURCE()->kind;
-                    if (fresh_kind == 0) variant = 0;
-                    if (fresh_kind == -46) {
-                        variant = 0;
-                        ENV_JITTER_CACHED(x)
-                        ENV_JITTER_LIVE(8,fsub,g_raceEnvSizeRange,y)
-                        ENV_JITTER_LIVE(12,fadd,g_raceEnvJitterBias,z)
-                    }
-                    if (ENV_SOURCE()->kind == 1) variant = 1;
-                    g_raceParticleScratch.pos_x = (int32_t)((uint32_t)x << 10);
-                    g_raceParticleScratch.pos_y = (int32_t)((uint32_t)y << 10);
-                    g_raceParticleScratch.type = 1;
-                    g_raceParticleScratch.pos_z = (int32_t)((uint32_t)z << 10);
-                    g_raceParticleScratch.vel_x = (int32_t)(((double)Random_GetUnitFloat() - g_raceEnvHalf) * g_raceEnvFixed);
-                    g_raceParticleScratch.vel_y = (int32_t)(((double)Random_GetUnitFloat() * g_raceEnvGateBase + g_raceEnvGateBase) * g_raceEnvFixed);
-                    g_raceParticleScratch.vel_z = (int32_t)(((double)Random_GetUnitFloat() - g_raceEnvHalf) * g_raceEnvFixed);
-                    g_raceParticleScratch.gravity = 0; g_raceParticleScratch.field_28 = 0;
-                    g_raceParticleScratch.drag = 1024; g_raceParticleScratch.field_2c = 163;
-                    g_raceParticleScratch.field_24 = (int32_t)((uint32_t)variant + 4u);
-                    g_raceParticleScratch.rot_x = (int32_t)(((double)Random_GetUnitFloat() * g_raceEnvJitterRange + g_raceEnvJitterRange) * g_raceEnvFixed);
-                    g_raceParticleScratch.rot_y = (int32_t)(((double)Random_GetUnitFloat() * g_raceEnvGateBase + g_raceEnvGateBase) * g_raceEnvFixed);
-                    ENV_FRAMED_TAIL(g_raceSmokeFrames,50)
-                }
-            }
-        } else if ((kind == 6 || kind == -46) && g_raceSetting563BE0 == 1 && g_raceSetting553084 == 1) {
-            row->timer = (int32_t)((uint32_t)row->timer + 1u);
-            if (ENV_TIMER_GATE(g_raceEnvGateRange,g_raceEnvGateBase)) {
-                descriptor_offset = (uint32_t)index << 5; descriptor = ENV_DESCRIPTOR();
-                x = descriptor->position_x; y = descriptor->position_y; z = descriptor->position_z;
-                g_raceParticleScratch.pos_x = (int32_t)((uint32_t)x << 10);
-                g_raceParticleScratch.pos_y = (int32_t)((uint32_t)y << 10);
-                g_raceParticleScratch.type = 1;
-                g_raceParticleScratch.pos_z = (int32_t)((uint32_t)z << 10);
-                g_raceParticleScratch.vel_x = (int32_t)(((double)Random_GetUnitFloat() - g_raceEnvHalf) * g_raceEnvFixed);
-                g_raceParticleScratch.vel_y = (int32_t)(((double)Random_GetUnitFloat() * g_raceEnvGateBase + g_raceEnvOne) * g_raceEnvFixed);
-                g_raceParticleScratch.vel_z = (int32_t)(((double)Random_GetUnitFloat() - g_raceEnvHalf) * g_raceEnvFixed);
-                g_raceParticleScratch.gravity = 0; g_raceParticleScratch.drag = 1024;
-                g_raceParticleScratch.field_24 = 4; g_raceParticleScratch.field_2c = 163;
-                g_raceParticleScratch.field_28 = 0;
-                g_raceParticleScratch.rot_x = (int32_t)(((double)Random_GetUnitFloat() * g_raceEnvJitterRange + g_raceEnvJitterRange) * g_raceEnvFixed);
-                g_raceParticleScratch.rot_y = (int32_t)(((double)Random_GetUnitFloat() * g_raceEnvGateBase + g_raceEnvGateBase) * g_raceEnvFixed);
-                ENV_FRAMED_TAIL(&g_raceSmokeFrames[9],50)
-            }
-        } else if (kind != 2) {
-            if (kind == 3 && (g_gameMode527F6C != 2 ||
-                *(volatile int32_t *)((uint32_t)g_raceTrackPositions553064 + ((uint32_t)index << 2)) == -1)) {
-                row->timer = (int32_t)((uint32_t)row->timer + 1u);
-                if (ENV_TIMER_GATE(g_raceEnvSpurRange,g_raceEnvGateRange)) {
-                    descriptor_offset = (uint32_t)index << 5; descriptor = ENV_DESCRIPTOR();
-                    x = descriptor->position_x; y = descriptor->position_y; z = descriptor->position_z;
-                    g_raceParticleScratch.pos_x = (int32_t)((uint32_t)x << 10);
-                    g_raceParticleScratch.pos_y = (int32_t)((uint32_t)y << 10);
-                    g_raceParticleScratch.type = 1;
-                    g_raceParticleScratch.pos_z = (int32_t)((uint32_t)z << 10);
-                    {
-                        double velocity = Random_GetUnitFloat();
-                        velocity *= g_raceEnvGateBase;
-                        velocity *= g_raceEnvFixed;
-                        g_raceParticleScratch.vel_x = (int32_t)velocity;
-                    }
-                    g_raceParticleScratch.vel_y = (int32_t)(((double)Random_GetUnitFloat() + g_raceEnvGateRange) * g_raceEnvFixed);
-                    converted = (int32_t)(((double)Random_GetUnitFloat() * g_raceEnvGateBase - g_raceEnvSpurBias) * g_raceEnvFixed);
-                    g_raceParticleScratch.drag = 1013; g_raceParticleScratch.gravity = -102;
-                    g_raceParticleScratch.field_24 = 4; g_raceParticleScratch.field_28 = 3072;
-                    g_raceParticleScratch.field_2c = 51; g_raceParticleScratch.vel_z = converted;
-                    g_raceParticleScratch.rot_x = (int32_t)(((double)Random_GetUnitFloat() * g_raceEnvJitterRange + g_raceEnvJitterRange) * g_raceEnvFixed);
-                    g_raceParticleScratch.rot_y = (int32_t)(((double)Random_GetUnitFloat() * g_raceEnvGateBase + g_raceEnvGateBase) * g_raceEnvFixed);
-                    ENV_FRAMED_TAIL(&g_raceSmokeFrames[9],100)
-                }
-            } else if (kind == 8) {
-                row->timer = (int32_t)((uint32_t)row->timer + 1u);
-                if (ENV_TIMER_GATE(g_raceEnvDropRange,g_raceEnvDropRange)) {
-                    descriptor_offset = (uint32_t)index << 5; descriptor = ENV_DESCRIPTOR();
-                    x = descriptor->position_x; y = descriptor->position_y; z = descriptor->position_z;
-                    g_raceParticleScratch.type = 1;
-                        ENV_POSITION(x,g_raceEnvWideRange,g_raceParticleScratch.pos_x)
-                        ENV_POSITION(y,g_raceEnvDropRange,g_raceParticleScratch.pos_y)
-                        ENV_POSITION(z,g_raceEnvWideRange,g_raceParticleScratch.pos_z)
-                    g_raceParticleScratch.vel_x = 0;
-                    g_raceParticleScratch.vel_y = (int32_t)(((double)Random_GetUnitFloat() + (g_raceEnvGateBase)) * g_raceEnvFixed);
-                    g_raceParticleScratch.vel_z = 0; g_raceParticleScratch.gravity = 0;
-                    g_raceParticleScratch.field_28 = 0; g_raceParticleScratch.drag = 1024;
-                    g_raceParticleScratch.field_24 = 4;
-                    g_raceParticleScratch.field_2c = 53;
-                    g_raceParticleScratch.rot_x = (int32_t)(((double)Random_GetUnitFloat() * g_raceEnvSizeRange + g_raceEnvSizeRange) * g_raceEnvFixed);
-                    converted = (int32_t)(((double)Random_GetUnitFloat() + g_raceEnvGateBase) * g_raceEnvFixed);
-                    g_raceParticleScratch.rot_z = (int32_t)(&g_raceSmokeFrames[9]);
-                    g_raceParticleScratch.rot_y = converted;
-                    ENV_CLEAR_TAIL()
-                    g_raceParticleScratch.field_54 = 0; g_raceParticleScratch.field_58 = 150;
-                    sub_00434380((const SceneryParticle *)&g_raceParticleScratch);
-                    ENV_SOURCE()->timer = 0;
-                }
-            } else if (kind == 9) {
-                row->timer = (int32_t)((uint32_t)row->timer + 1u);
-                if (ENV_TIMER_GATE(g_raceEnvSlowRange,g_raceEnvSlowRange)) {
-                    descriptor_offset = (uint32_t)index << 5; descriptor = ENV_DESCRIPTOR();
-                    x = descriptor->position_x; y = descriptor->position_y; z = descriptor->position_z;
-                    g_raceParticleScratch.type = 1;
-                        ENV_BIASED_POSITION(x,g_raceParticleScratch.pos_x)
-                        ENV_POSITION(y,g_raceEnvDropRange,g_raceParticleScratch.pos_y)
-                        ENV_BIASED_POSITION(z,g_raceParticleScratch.pos_z)
-                    g_raceParticleScratch.vel_x = 0;
-                    g_raceParticleScratch.vel_y = (int32_t)(((double)Random_GetUnitFloat() + (g_raceEnvOne)) * g_raceEnvFixed);
-                    g_raceParticleScratch.vel_z = 0; g_raceParticleScratch.gravity = 0;
-                    g_raceParticleScratch.field_28 = 0; g_raceParticleScratch.drag = 1024;
-                    g_raceParticleScratch.field_24 = 5;
-                    g_raceParticleScratch.field_2c = 40;
-                    g_raceParticleScratch.rot_x = (int32_t)(((double)Random_GetUnitFloat() * g_raceEnvSizeRange + g_raceEnvSizeRange) * g_raceEnvFixed);
-                    converted = (int32_t)(((double)Random_GetUnitFloat() + g_raceEnvGateBase) * g_raceEnvFixed);
-                    g_raceParticleScratch.rot_z = (int32_t)(g_raceSmokeFrames);
-                    g_raceParticleScratch.rot_y = converted;
-                    ENV_CLEAR_TAIL()
-                    g_raceParticleScratch.field_54 = 0; g_raceParticleScratch.field_58 = 150;
-                    sub_00434380((const SceneryParticle *)&g_raceParticleScratch);
-                    ENV_SOURCE()->timer = 0;
-                }
-            }
+    volatile SceneryParticle *particle = &g_raceParticleScratch;
+    /* Round the sum before applying the bias. VC4.2 otherwise reassociates
+     * the expression, changing large coordinates at 24-bit precision. */
+    volatile double coordinate;
+    /* Keep the three original adjacent words together. On VC4.2 the
+     * unassigned variant then consumes the caller's word at entry ESP-12. */
+    struct {
+        volatile int32_t variant;
+        uint32_t slot;
+        int32_t y;
+    } state;
+    uint32_t offset, descriptor_offset;
+    int32_t index, kind, fresh_kind, x, z, converted;
+    double threshold, jitter;
+    int first_smoke, drop;
+
+    for (state.slot = 0, offset = 0; (int32_t)state.slot < g_raceEnvironmentalCount563D78;
+         ++state.slot, offset += sizeof(RaceEnvironmentalSource)) {
+        row = ENV_SOURCE();
+        index = row->descriptor;
+        kind = row->kind;
+        first_smoke = kind == 0 || kind == 1;
+        drop = kind == 8 || kind == 9;
+        if (first_smoke) {
+            /* The original also tests the same cached kind for 357 here. */
+            if (g_raceSetting563BE0 != 1)
+                continue;
+        } else if (kind == 6 || kind == -46) {
+            if (g_raceSetting563BE0 != 1 || g_raceSetting553084 != 1)
+                continue;
+        } else if (kind == 3) {
+            if (g_gameMode527F6C == 2 &&
+                *(volatile int32_t *)((uint32_t)g_raceTrackPositions553064 +
+                                      ((uint32_t)index << 2)) != -1)
+                continue;
+        } else if (!drop) {
+            continue;
         }
-        offset += 12u; ++slot;
-    } while ((int32_t)slot < g_raceEnvironmentalCount563D78);
+
+        row->timer = (int32_t)((uint32_t)row->timer + 1u);
+        threshold = Random_GetUnitFloat();
+        if (kind == 8)
+            threshold = threshold * g_raceEnvDropRange + g_raceEnvDropRange;
+        else if (kind == 9)
+            threshold = threshold * g_raceEnvSlowRange + g_raceEnvSlowRange;
+        else if (kind == 3)
+            threshold = threshold * g_raceEnvSpurRange + g_raceEnvGateRange;
+        else
+            threshold = threshold * g_raceEnvGateRange + g_raceEnvGateBase;
+        if (!(ENV_SOURCE()->timer > threshold))
+            continue;
+
+        descriptor_offset = (uint32_t)index << 5;
+        descriptor = ENV_DESCRIPTOR();
+        if (first_smoke)
+            row = ENV_SOURCE();
+        x = descriptor->position_x;
+        state.y = descriptor->position_y;
+        z = descriptor->position_z;
+        if (first_smoke) {
+            fresh_kind = row->kind;
+            if (fresh_kind == 0 || fresh_kind == -46)
+                state.variant = 0;
+            if (fresh_kind == -46) {
+                /* X is cached. Y and Z follow the live descriptor pointer
+                 * after their respective random draws. Truncate before scaling. */
+                jitter = (double)Random_GetUnitFloat() * g_raceEnvJitterRange;
+                coordinate = jitter + x;
+                x = (int32_t)(coordinate + g_raceEnvJitterBias);
+                jitter = (double)Random_GetUnitFloat() * g_raceEnvJitterRange;
+                coordinate = jitter + ENV_DESCRIPTOR()->position_y;
+                state.y = (int32_t)(coordinate - g_raceEnvSizeRange);
+                jitter = (double)Random_GetUnitFloat() * g_raceEnvJitterRange;
+                coordinate = jitter + ENV_DESCRIPTOR()->position_z;
+                z = (int32_t)(coordinate + g_raceEnvJitterBias);
+            }
+            if (ENV_SOURCE()->kind == 1)
+                state.variant = 1;
+        }
+
+        if (drop) {
+            /* Drops keep the fractional offset through the fixed-point scale. */
+            particle->type = 1;
+            jitter = Random_GetUnitFloat();
+            if (kind == 8)
+                particle->pos_x = (int32_t)((jitter * g_raceEnvWideRange + x) * g_raceEnvFixed);
+            else {
+                coordinate = jitter * g_raceEnvSizeRange + x;
+                particle->pos_x = (int32_t)((coordinate - g_raceEnvDropBias) * g_raceEnvFixed);
+            }
+            particle->pos_y = (int32_t)(((double)Random_GetUnitFloat() * g_raceEnvDropRange + state.y) * g_raceEnvFixed);
+            jitter = Random_GetUnitFloat();
+            if (kind == 8)
+                particle->pos_z = (int32_t)((jitter * g_raceEnvWideRange + z) * g_raceEnvFixed);
+            else {
+                coordinate = jitter * g_raceEnvSizeRange + z;
+                particle->pos_z = (int32_t)((coordinate - g_raceEnvDropBias) * g_raceEnvFixed);
+            }
+            particle->vel_x = 0;
+            particle->vel_y = (int32_t)(((double)Random_GetUnitFloat() +
+                              (kind == 8 ? g_raceEnvGateBase : g_raceEnvOne)) * g_raceEnvFixed);
+            particle->vel_z = 0;
+            particle->gravity = 0;
+            particle->field_28 = 0;
+            particle->drag = 1024;
+            particle->field_24 = kind == 8 ? 4 : 5;
+            particle->field_2c = kind == 8 ? 53 : 40;
+            particle->rot_x = (int32_t)(((double)Random_GetUnitFloat() * g_raceEnvSizeRange + g_raceEnvSizeRange) * g_raceEnvFixed);
+            converted = (int32_t)(((double)Random_GetUnitFloat() + g_raceEnvGateBase) * g_raceEnvFixed);
+            particle->rot_z = (int32_t)&g_raceSmokeFrames[kind == 8 ? 9 : 0];
+            particle->rot_y = converted;
+        } else {
+            particle->pos_x = (int32_t)((uint32_t)x << 10);
+            particle->pos_y = (int32_t)((uint32_t)state.y << 10);
+            particle->type = 1;
+            particle->pos_z = (int32_t)((uint32_t)z << 10);
+            if (kind == 3) {
+                particle->vel_x = (int32_t)((double)Random_GetUnitFloat() * g_raceEnvGateBase * g_raceEnvFixed);
+                particle->vel_y = (int32_t)(((double)Random_GetUnitFloat() + g_raceEnvGateRange) * g_raceEnvFixed);
+                converted = (int32_t)(((double)Random_GetUnitFloat() * g_raceEnvGateBase - g_raceEnvSpurBias) * g_raceEnvFixed);
+                particle->drag = 1013;
+                particle->gravity = -102;
+                particle->field_24 = 4;
+                particle->field_28 = 3072;
+                particle->field_2c = 51;
+                particle->vel_z = converted;
+            } else {
+                particle->vel_x = (int32_t)(((double)Random_GetUnitFloat() - g_raceEnvHalf) * g_raceEnvFixed);
+                particle->vel_y = (int32_t)(((double)Random_GetUnitFloat() * g_raceEnvGateBase +
+                                  (first_smoke ? g_raceEnvGateBase : g_raceEnvOne)) * g_raceEnvFixed);
+                particle->vel_z = (int32_t)(((double)Random_GetUnitFloat() - g_raceEnvHalf) * g_raceEnvFixed);
+                particle->gravity = 0;
+                if (first_smoke) {
+                    particle->field_28 = 0;
+                    particle->drag = 1024;
+                    particle->field_2c = 163;
+                    particle->field_24 = (int32_t)((uint32_t)state.variant + 4u);
+                } else {
+                    particle->drag = 1024;
+                    particle->field_24 = 4;
+                    particle->field_2c = 163;
+                    particle->field_28 = 0;
+                }
+            }
+            particle->rot_x = (int32_t)(((double)Random_GetUnitFloat() * g_raceEnvJitterRange + g_raceEnvJitterRange) * g_raceEnvFixed);
+            particle->rot_y = (int32_t)(((double)Random_GetUnitFloat() * g_raceEnvGateBase + g_raceEnvGateBase) * g_raceEnvFixed);
+        }
+
+        particle->field_3c = 0;
+        particle->field_40 = 0;
+        particle->field_44 = 0;
+        particle->field_48 = 0;
+        particle->field_4c = 0;
+        particle->life = 0;
+        if (drop) {
+            particle->field_54 = 0;
+            particle->field_58 = 150;
+        } else {
+            particle->rot_z = (int32_t)&g_raceSmokeFrames[first_smoke ? 0 : 9];
+            particle->field_58 = kind == 3 ? 100 : 50;
+            particle->field_54 = 0;
+        }
+        sub_00434380((const SceneryParticle *)particle);
+        ENV_SOURCE()->timer = 0;
+    }
 }
-#undef ENV_JITTER_CACHED
-#undef ENV_JITTER_LIVE
-#undef ENV_POSITION
-#undef ENV_BIASED_POSITION
-#undef ENV_FRAMED_TAIL
-#undef ENV_CLEAR_TAIL
-#undef ENV_TIMER_GATE
 #undef ENV_DESCRIPTOR
 #undef ENV_SOURCE
 

@@ -1,0 +1,48 @@
+{
+  "rva": 175280,
+  "symbol": "sub_0042ACB0",
+  "owner": "decomp/src/race.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "race-environment-v1",
+  "scope": "Environmental particle generation for kinds 0, 1, 6, -46, 3, 8 and 9. Compare ordered mutable accesses, draws, conversions, publications, untouched packet tail, pool, source rows, first faults and live pointer changes. Exercise strict thresholds, wrapping timers, settings, mode and POS gates, rejections, replacement and stale variants. Change the kind 8 packet word at +0x2c from 53 to 52.",
+  "assumptions": [
+    "Authenticated 2322-byte Windows entry and 496-byte gateway with direct call at VA 0x4342b4. Execute retail RNG, CRT, FTOL and publisher in both emulator paths. Check all fourteen binary64 constants.",
+    "Pinned VC4.2 /TC x86 void(void). Check return guard, ESP, nonvolatiles, DF and returning x87 control, TOP, exception bits and tags. Empty stack and masked exceptions across three precisions and four rounding modes.",
+    "Controlled changes at RNG or publisher entry. Four nonuniform stack patterns check the unassigned word at entry ESP-12. A second source can retain the first variant. This relies on the pinned compiler layout.",
+    "Native gateway checks disabled and mixed lists, five packets, timer resets, stale tail and the next CRT draw. The mutated caller run exits 86."
+  ],
+  "exclusions": [
+    "No portable semantics for uninitialized locals or overflowing conversions. Exclude volatile registers, other private stack bytes, empty x87 register residue, constant load scheduling and unmasked traps.",
+    "Stop at the first inaccessible field. No recovery, arbitrary aliasing, true concurrency, native retail run of the fixtures, loader capacity, rendered output or gameplay verdict."
+  ],
+  "fixtures": {
+    "tests/race_environment/run.py": "70c2204631a278ce5377201dd548114126d668b0ce259f5e4564a76c2d551d24",
+    "tests/race_environment/caller.c": "cafe781549b1d473e41abe0cf27ce455f1302f28419c272d11c2fb354b1f83ac",
+    "tests/font_scan/contract.py": "cbf095437b152f8ff33f0a735545b43c35afc7266c56aa34692858ef423128f4",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_harness_v2.py": "6d1d0b94e244847d7cf02e4edf0c2e385d6382aacfc1a9dddf38cfc4b44f2715",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82",
+    "tools/matching_core.py": "56bd7503aa01043143cef4193d8fdb48a2b4a35598776716fec28171c6c1d42c",
+    "tools/vendor_runtime.py": "746ce6e23d58a049150d14a811f75c2ea5fd51916817ee276c593271e7aca17b",
+    "tools/windows_tracking.py": "9c9c4fcf86246173048f5aab5f50ab1eba1218f6567c207fe91b8a574a701a38",
+    "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
+  },
+  "review": {
+    "commit": "78f9bf91b6613c30027efa305cf7b0672a55abab",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/race-environment-v1/78f9bf91b6613c30027efa305cf7b0672a55abab",
+    "result": "build/race-environment/4d14bb18edbe4303822654becd3412d0/result.json",
+    "result_sha256": "dfd61269a350d90f6a2a562a9023802447871ca78d5088937230a2587e3550a3",
+    "owner_sha256": "07543b90f3fc561afae976407e7fb4519aacfaf2c16ec32d212c53af6c2ab43f",
+    "link_report_sha256": "134a3379f7caba0e8d16d137885819c3608da54da1f3bb9421249e7d21c8685d",
+    "cases_sha256": "f9a9d4cff01aed4688f1e53a7e2354cb98dcb8909ee90d2b80359c3e2b830233",
+    "cases": 1002,
+    "mutation_detections": 87,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 86
+    }
+  }
+}

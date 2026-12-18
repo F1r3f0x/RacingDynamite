@@ -104,3 +104,36 @@ As with type 5, placing this C body before the volume update introduced
 two extra timer reads. Keeping it after the update restored the single
 sample. Recheck the [volume replay](../../tests/race_doppler/run.py)
 when changing the owner.
+
+## Environmental emitters
+
+The [particle gateway](../ghidra/windows_race_particle_gateway.md) calls
+[0x2acb0](../../tracking/behavior/0x2acb0.json) for a positive source count.
+Each eligible 12-byte row increments its wrapping timer before drawing a
+random fraction R. Emission requires a timer strictly above the threshold.
+The comparison reloads the source pointer. Publication resets the timer
+through another reload, even if the pool rejects the packet.
+
+| Initial kind | Additional gate | Threshold | Lifetime |
+| --- | --- | --- | --- |
+| 0, 1 | Setting 563BE0 equals 1 | 3R + 2 | 50 |
+| 6, −46 | Both 563BE0 and 553084 equal 1 | 3R + 2 | 50 |
+| 3 | Outside mode 2 or POS[index] equals −1 | 4R + 3 | 100 |
+| 8 | None | 10R + 10 | 150 |
+| 9 | None | 15R + 15 | 150 |
+
+Only a change from 0 or 1 to −46 at the live kind read triggers three
+extra draws. X uses the cached descriptor value. Y and Z reload their
+descriptor base separately. A later 1 still overrides the variant. An
+unrecognized replacement can reuse the preceding variant or the word at
+entry ESP−12. Grouping the original variant, slot and Y locals preserves
+that word on VC4.2. A separate local initially read ESP−4 instead.
+
+The [comparisons](../../tests/race_environment/run.py) also caught kind 9
+X differences for INT_MIN at 24-bit precision with directed rounding.
+The C code now stores the coordinate sum before subtracting 75 and scaling.
+The [native gateway](../../tests/race_environment/caller.c) checks a mixed
+list, five packets and the subsequent CRT draw. Changing the kind 8 word
+at +0x2c from 53 to 52 fails both controls. Scripted pointer changes and
+first faults are emulator tests. The review excludes portable uninitialized
+behavior, empty x87 register contents, concurrency and rendered appearance.
