@@ -5171,87 +5171,31 @@ MenuSplineDumpText g_menuSplineDumpText = {
     "CARS\\TEST.AIS"
 };
 
-enum {
-    SPLINE_DUMP_END = offsetof(MenuSplineDumpText, end),
-    SPLINE_DUMP_NODE = offsetof(MenuSplineDumpText, node),
-    SPLINE_DUMP_HEADER = offsetof(MenuSplineDumpText, header),
-    SPLINE_DUMP_FILENAME = offsetof(MenuSplineDumpText, filename),
-    SPLINE_DUMP_MODE = offsetof(MenuSplineDumpText, mode)
-};
-
-/*
- * @original Menu_DumpAISplineLists (IGN_WIN.EXE @ 0x004161C0, menu.c)
- * @fidelity EXACT
- * VC4.2 exchanges the index and bound registers in the equivalent C loop.
- * See docs/ghidra/windows_menu_track_splines.md for complete-owner trials.
- */
-__declspec(naked)
+/* @original Menu_DumpAISplineLists (IGN_WIN.EXE @ 0x004161C0, menu.c) */
 void Menu_DumpAISplineLists(int32_t count)
 {
-    __asm {
-        push ebx
-        push esi
-        push edi
-        push ebp
-        push offset g_menuSplineDumpText+SPLINE_DUMP_MODE
-        push offset g_menuSplineDumpText+SPLINE_DUMP_FILENAME
-        call fopen
-        add esp, 8
-        mov edi, eax
-        test edi, edi
-        jz dump_return
+    FILE *stream;
+    int32_t i;
+    void **row;
+    const int8_t *node;
 
-        xor esi, esi
-        mov ebx, dword ptr [esp+20]
-        cmp ebx, esi
-        jle dump_close
-    dump_list:
-        mov eax, g_pTrackSplinePointers
-        mov ecx, [eax+esi*4]
-        push ecx
-        push esi
-        push offset g_menuSplineDumpText+SPLINE_DUMP_HEADER
-        push edi
-        call fprintf
-        add esp, 16
+    stream = fopen(g_menuSplineDumpText.filename, g_menuSplineDumpText.mode);
+    if (!stream)
+        return;
 
-        /* Reload the table after printing. The row pointer must be readable. */
-        mov ecx, g_pTrackSplinePointers
-        mov ebp, [ecx+esi*4]
-        cmp dword ptr [ebp], 0
-        je dump_list_end
-    dump_node:
-        mov eax, [ebp]
-        add ebp, 4
-        movsx ecx, byte ptr [eax]
-        push ecx
-        push eax
-        push offset g_menuSplineDumpText+SPLINE_DUMP_NODE
-        push edi
-        call fprintf
-        add esp, 16
-        mov eax, [ebp]
-        test eax, eax
-        jne dump_node
-    dump_list_end:
-        push offset g_menuSplineDumpText+SPLINE_DUMP_END
-        inc esi
-        push edi
-        call fprintf
-        add esp, 8
-        cmp ebx, esi
-        jg dump_list
-    dump_close:
-        push edi
-        call fclose
-        add esp, 4
-    dump_return:
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        ret
+    for (i = 0; i < count; ++i) {
+        fprintf(stream, g_menuSplineDumpText.header, i,
+                (uint32_t)(uintptr_t)g_pTrackSplinePointers[i]);
+
+        /* Reload after the header. Only a node pointer may terminate the list. */
+        row = (*(void ** volatile *)&g_pTrackSplinePointers)[i];
+        while (*row) {
+            node = (const int8_t *)*row++;
+            fprintf(stream, g_menuSplineDumpText.node, (uint32_t)(uintptr_t)node, *node);
+        }
+        fprintf(stream, g_menuSplineDumpText.end);
     }
+    fclose(stream);
 }
 
 extern int32_t *g_FilteredTrianglesCursor;                         /* VA 0x00639B28 */

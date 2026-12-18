@@ -117,7 +117,18 @@ Diagnostic logging helper:
 - All three routines are verified with 25 differential trials each against authentic `IGN_WIN.EXE` in Unicorn 32-bit x86 emulation across diverse inputs, pointer topologies, boundary conditions, and file I/O states.
 - Exact stack frame preservation, register preservation (`ebx`, `esi`, `edi`, `ebp`), and I/O call sequence parity verified.
 
-### Complete-owner comparison of the spline dump
+### Pure C spline dump
+
+The [review](../../tracking/behavior/0x161c0.json) compares the original with
+the C routine at the CRT call boundary. A failed open ends the dump. Failed
+prints do not stop traversal or prevent closing. Replacing the table or row
+during the header changes the nodes printed, and shortening a list during a
+node print changes the next iteration. A null row faults after its header.
+The [native caller](../../tests/spline_dump/caller.c) checks signed types,
+pointer text, CRLF and truncation on a negative count. No retail caller was
+found. These tests establish neither gameplay use nor physical I/O failures.
+
+### Historical complete-owner comparison of the spline dump
 
 Ghidra identified the Windows image by SHA-256
 `7665e4e736bfd6c90790cedbb27e2de7e98a167374eb77933533c54ef0dc8782`.

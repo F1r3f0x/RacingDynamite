@@ -1,0 +1,45 @@
+{
+  "rva": 90560,
+  "symbol": "Menu_DumpAISplineLists",
+  "owner": "decomp/src/menu.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "spline-dump-v1",
+  "scope": "Compare ordered CRT calls and arguments, signed counts and node bytes, shared and empty rows, table and row replacement, shortened traversal, open and print failures, and null row and invalid node faults. Mutate the node byte to unsigned.",
+  "assumptions": [
+    "Authenticated 142-byte void cdecl entry. Check stack and argument guards, callee-saved registers and DF on return. Model synchronous CRT calls and reject non-stack stores by the routine.",
+    "No retail caller located. A linked VC4.2 /TC fixture checks real text output, addresses, signed types, CRLF and truncation. Compare the first 74 linked dump text bytes with retail."
+  ],
+  "exclusions": [
+    "No private frame layout, volatile registers, fault context beyond access type, address and width, concurrent changes or exhaustive malformed lists.",
+    "No real device errors, gameplay reachability or navigation behavior."
+  ],
+  "fixtures": {
+    "tests/spline_dump/run.py": "8071cca6defa245b4ae8ea3a76416b6cf5cb9ddf1bf2e154897f7202d3ea92b1",
+    "tests/spline_dump/caller.c": "757b80345ff6dd0972a1c1acc9b18a16d72411ee9c9757aeab43cb287ee29b07",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_harness_v2.py": "6d1d0b94e244847d7cf02e4edf0c2e385d6382aacfc1a9dddf38cfc4b44f2715",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82",
+    "tools/matching_core.py": "56bd7503aa01043143cef4193d8fdb48a2b4a35598776716fec28171c6c1d42c",
+    "tools/vendor_runtime.py": "746ce6e23d58a049150d14a811f75c2ea5fd51916817ee276c593271e7aca17b",
+    "tools/windows_tracking.py": "9c9c4fcf86246173048f5aab5f50ab1eba1218f6567c207fe91b8a574a701a38",
+    "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
+  },
+  "review": {
+    "commit": "82abbbe85baf060ad36a23ae75ea8b534ab5c29a",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/spline-dump-v1/82abbbe85baf060ad36a23ae75ea8b534ab5c29a",
+    "result": "build/spline-dump/58a6425fde9846a6bbb5724b30ccc7a0/result.json",
+    "result_sha256": "87aa7eb6a5be936826ef993d5cb03036f9a0a24c3e82f3659e1364158e2ab51e",
+    "owner_sha256": "45a3ec5e4bd748437e813ec362b2d217e579b1ad1ac0991785527ae84c93eff3",
+    "link_report_sha256": "e4c37af79d85fb2a161f813424f5417559f2d4fad707e0b105489ea96ea27c8d",
+    "cases_sha256": "29dfcb4ccdff68b06cb624c6f4b573272fccc9fe01ccb0859e8d0ad861157c93",
+    "cases": 10,
+    "mutation_detections": 3,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 86
+    }
+  }
+}
