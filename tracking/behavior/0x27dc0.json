@@ -1,0 +1,45 @@
+{
+  "rva": 163264,
+  "symbol": "sub_00427DC0",
+  "owner": "decomp/src/race_ground_query.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "ground-query-v1",
+  "scope": "Compare shared packet, ordered writes, warnings, image and heap hashes, null-object fault, contact lists, material and radius boundaries, prior-tag gates and overflowing candidate storage. Mutate the miss tag from -1 to zero.",
+  "assumptions": [
+    "Five cdecl DWORD arguments, writable stack, shared result in EAX. Check stack balance, nonvolatile registers and DF on return.",
+    "Synthetic visible objects, meshes and racers. Model Log_Printf and redirect the active vehicle during one overflow case."
+  ],
+  "exclusions": [
+    "No private frame equivalence (historical protected-stack faults differ), exhaustive malformed inputs, divide traps, scratch registers or read order.",
+    "Native C driver calls the production query directly. No full parent execution, logging I/O or gameplay claim."
+  ],
+  "fixtures": {
+    "tests/ground_query/run.py": "f2a4983f74a66c599bd47cb04f52f4e6015dbee152b2dc421a229a3d92380016",
+    "tests/ground_query/caller.c": "5b7f38188242b4027d1d6372d4fe6aec39c0ab0f8e49dce0f52ed00f2479712e",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_harness_v2.py": "6d1d0b94e244847d7cf02e4edf0c2e385d6382aacfc1a9dddf38cfc4b44f2715",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82",
+    "tools/matching_core.py": "56bd7503aa01043143cef4193d8fdb48a2b4a35598776716fec28171c6c1d42c",
+    "tools/vendor_runtime.py": "746ce6e23d58a049150d14a811f75c2ea5fd51916817ee276c593271e7aca17b",
+    "tools/windows_tracking.py": "9c9c4fcf86246173048f5aab5f50ab1eba1218f6567c207fe91b8a574a701a38",
+    "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
+  },
+  "review": {
+    "commit": "eb890ec4d602795baa79716b87e6bc5bd6f0406c",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/ground-query-v1/eb890ec4d602795baa79716b87e6bc5bd6f0406c",
+    "result": "build/ground-query/a73c2910c36b425d924f2f0788c86c75/result.json",
+    "result_sha256": "962693e3b8f5297b207f6243a95466aa4e636c705ce60b44a4df4c2824a7fe29",
+    "owner_sha256": "b35285ec74701168cdbb5dc168d22cdf468c0a6beb917d9726e0233ec070e576",
+    "link_report_sha256": "bd1a6e39473f203af259c143c5bebdbc9c3d1e124926b51baa9d7bfc34721259",
+    "cases_sha256": "d97dd604f8c005107439bbb5f82297798b8e4b4973df87d10e4b237cd9e6635f",
+    "cases": 116,
+    "mutation_detections": 52,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 43
+    }
+  }
+}

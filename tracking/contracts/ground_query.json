@@ -1,0 +1,20 @@
+{
+  "ground-query-v1": {
+    "rva": "0x27dc0",
+    "coff_symbol": "_sub_00427DC0",
+    "runner": "tests/ground_query/run.py",
+    "fixtures": [
+      "tests/ground_query/caller.c",
+      "tests/table_init/contract.py",
+      "tools/port_harness_v2.py",
+      "tools/port_leaf_contract.py",
+      "tools/lisa_port_contract.py",
+      "tools/matching_core.py",
+      "tools/vendor_runtime.py",
+      "tools/windows_tracking.py",
+      "tools/build_directplay_imports.py"
+    ],
+    "evidence_dir": "build/ground-query",
+    "negative_exit": 43
+  }
+}

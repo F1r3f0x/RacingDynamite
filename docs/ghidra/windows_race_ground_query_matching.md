@@ -91,3 +91,23 @@ unfinished state. Data/provenance/history/export audits and the normal actual-
 index gate remain mandatory.
 
 Later shared image-backing recovery: [windows_zero_fill_layout.md](windows_zero_fill_layout.md). The complete PE zero region supplies physical backing without assigning individual buffer capacities; the incomplete arrays/non-owning views and unchecked indexing remain. Historical linking limitations above are retained as prior results.
+
+## Windows C behavioral review
+
+The [query contract](../../tracking/behavior/0x27dc0.json) checks the original
+calls at 0x42479e, 0x426d31, 0x435cee and 0x435d13 and exercises the complete
+[production owner](../../decomp/src/race_ground_query.c) with a writable cdecl
+stack. A miss sets only word zero to −1. That stale tag prevents a subsequent
+kind-301 object from publishing a special hit. With a nonnegative prior tag
+below 350, a special hit overrides a normal plane in either object order.
+Positive wheel indices still receive normal contacts and two terminators.
+
+The [differential fixture](../../tests/ground_query/run.py) compares ordered
+stores, modeled logging, packet, image and heap across 116 inputs. Nine through
+twelve accepted triangles give one through four warnings after publication.
+The warning does not stop traversal. The [native caller](../../tests/ground_query/caller.c)
+checks successive plane, special, miss and gated queries against linked storage.
+Changing the miss tag to zero fails 52 comparisons and exits 43 in that caller.
+The earlier protected-frame differences remain outside the writable-stack
+contract. These controls do not exercise the four complete parents, actual log
+I/O, arbitrary traps, or prove gameplay or a safe candidate capacity.
