@@ -1,0 +1,42 @@
+{
+  "menu-bars-v1": {
+    "rva": "0x14da0",
+    "coff_symbol": "_Menu_DrawDebugRacerBars",
+    "runner": "tests/menu_plots/bars.py",
+    "fixtures": [
+      "tests/menu_plots/bars.c",
+      "tests/menu_plots/plots.py",
+      "tests/font_scan/contract.py",
+      "tests/table_init/contract.py",
+      "tools/port_harness_v2.py",
+      "tools/port_leaf_contract.py",
+      "tools/lisa_port_contract.py",
+      "tools/matching_core.py",
+      "tools/vendor_runtime.py",
+      "tools/windows_tracking.py",
+      "tools/build_directplay_imports.py"
+    ],
+    "evidence_dir": "build/menu-bars",
+    "negative_exit": 86
+  },
+  "menu-radar-v1": {
+    "rva": "0x14c70",
+    "coff_symbol": "_Menu_DrawDebugTrackRadar",
+    "runner": "tests/menu_plots/radar.py",
+    "fixtures": [
+      "tests/menu_plots/radar.c",
+      "tests/menu_plots/plots.py",
+      "tests/font_scan/contract.py",
+      "tests/table_init/contract.py",
+      "tools/port_harness_v2.py",
+      "tools/port_leaf_contract.py",
+      "tools/lisa_port_contract.py",
+      "tools/matching_core.py",
+      "tools/vendor_runtime.py",
+      "tools/windows_tracking.py",
+      "tools/build_directplay_imports.py"
+    ],
+    "evidence_dir": "build/menu-radar",
+    "negative_exit": 86
+  }
+}

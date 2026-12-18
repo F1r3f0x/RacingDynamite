@@ -4908,162 +4908,58 @@ void Menu_DrawDebugCrosshair(double x_offset, int16_t y, uint8_t color)
         (int32_t)y, (int8_t)color);
 }
 
-/* @original Menu_DrawDebugRacerBars (IGN_WIN.EXE @ 0x00414DA0, menu.c)
- * Register/read-order exception after complete-owner C trials. Keep live metric,
- * base and count reloads. See windows_menu_debug_schedule.md.
- * @fidelity EXACT
- */
-__declspec(naked)
+/* @original Menu_DrawDebugRacerBars (IGN_WIN.EXE @ 0x00414DA0, menu.c) */
 void Menu_DrawDebugRacerBars(void)
 {
-    __asm {
-        push ebx
-        mov eax, dword ptr [g_NumRacers]
-        push esi
-        xor ebx, ebx
-        push edi
-        cmp eax, ebx
-        jle debug_bars_return
-        xor esi, esi
-    debug_bars_racer:
-        xor edi, edi
-        mov eax, dword ptr [g_pRacerStats]
-        mov eax, dword ptr [eax + esi + DBG_STATS_METRIC]
-        cdq
-        sub eax, edx
-        sar eax, 1
-        test eax, eax
-        jle debug_bars_next_racer
-    debug_bars_point:
-        push 63
-        mov eax, 50
-        sub eax, edi
-        inc edi
-        push eax
-        push ebx
-        call Menu_DrawDebugPointStub
-        add esp, 12
-        mov ecx, dword ptr [g_pRacerStats]
-        mov eax, dword ptr [ecx + esi + DBG_STATS_METRIC]
-        cdq
-        sub eax, edx
-        sar eax, 1
-        cmp eax, edi
-        jg debug_bars_point
-    debug_bars_next_racer:
-        add esi, DBG_STATS_STRIDE
-        inc ebx
-        cmp dword ptr [g_NumRacers], ebx
-        jg debug_bars_racer
-    debug_bars_return:
-        pop edi
-        pop esi
-        pop ebx
-        ret
+    volatile int32_t *count = &g_NumRacers;
+    uint8_t * volatile *base = &g_pRacerStats;
+    int32_t racer, row;
+
+    for (racer = 0; racer < *count; ++racer) {
+        /* Both the stats pointer and metric are live after each point. */
+        for (row = 0; row < ((volatile MenuDebugStatsView *)*base)[racer].metric / 2; ++row)
+            Menu_DrawDebugPointStub(racer, 50 - row, 63);
     }
 }
 
-/* @original Menu_DrawDebugTrackRadar (IGN_WIN.EXE @ 0x00414C70, menu.c)
- * Explicit x87/read/call schedule and borrowed frame; no bounds or pointer
- * repairs. See windows_menu_debug_schedule.md.
- * @fidelity EXACT
- */
-__declspec(naked)
+#include "track_spline_load.h"
+
+/* @original Menu_DrawDebugTrackRadar (IGN_WIN.EXE @ 0x00414C70, menu.c) */
 void Menu_DrawDebugTrackRadar(int32_t vehicle_index)
 {
-    __asm {
-        sub esp, 12
-        xor eax, eax
-        mov ecx, dword ptr [g_TrackSplineCount]
-        nop /* original instruction before publishing the private index */
-        mov dword ptr [esp + DBG_RADAR_INDEX - 16], eax
-        push ebx
-        push esi
-        cmp ecx, eax
-        push edi
-        push ebp
-        jle debug_radar_icon
-        mov dword ptr [esp + DBG_RADAR_OFFSET], eax
-    debug_radar_row:
-        mov eax, dword ptr [g_pTrackSplinePointers]
-        mov ecx, dword ptr [esp + DBG_RADAR_OFFSET]
-        mov edx, dword ptr [eax + ecx]
-        mov ebx, dword ptr [edx]
-        test ebx, ebx
-        je debug_radar_next_row
-        mov esi, 4
-        mov ecx, dword ptr [esp + DBG_RADAR_VEHICLE]
-        shl ecx, 8
-        mov eax, dword ptr [esp + DBG_RADAR_VEHICLE]
-        add ecx, eax
-        lea edx, [ecx + ecx * 8]
-        lea ecx, [eax + edx * 2]
-        lea edi, [ecx * 4]
-    debug_radar_node:
-        fild dword ptr [ebx + 0x1e]
-        mov ebp, dword ptr [g_pGameRacerStates]
-        push 63
-        add ebp, edi
-        add esi, 4
-        fsub qword ptr [ebp + 0x10]
-        fmul qword ptr [g_menuDebugNumeric + DBG_SCALE]
-        fadd qword ptr [g_menuDebugNumeric + DBG_CENTER_Y]
-        call _ftol
-        fild dword ptr [ebx + 0x1a]
-        push eax
-        fsub qword ptr [ebp]
-        fmul qword ptr [g_menuDebugNumeric + DBG_SCALE]
-        fadd qword ptr [g_menuDebugNumeric + DBG_CENTER_X]
-        call _ftol
-        push eax
-        call Menu_DrawDebugPointStub
-        fild dword ptr [ebx + 0x26]
-        add esp, 12
-        mov ebp, dword ptr [g_pGameRacerStates]
-        add ebp, edi
-        push 0
-        fsub qword ptr [ebp + 0x10]
-        fmul qword ptr [g_menuDebugNumeric + DBG_SCALE]
-        fadd qword ptr [g_menuDebugNumeric + DBG_CENTER_Y]
-        call _ftol
-        fild dword ptr [ebx + 0x22]
-        push eax
-        fsub qword ptr [ebp]
-        fmul qword ptr [g_menuDebugNumeric + DBG_SCALE]
-        fadd qword ptr [g_menuDebugNumeric + DBG_CENTER_X]
-        call _ftol
-        push eax
-        call Menu_DrawDebugPointStub
-        mov eax, dword ptr [g_pTrackSplinePointers]
-        mov ecx, dword ptr [esp + DBG_RADAR_OFFSET + 12]
-        add esp, 12
-        mov edx, dword ptr [eax + ecx]
-        mov ebx, dword ptr [edx + esi - 4]
-        test ebx, ebx
-        jne debug_radar_node
-    debug_radar_next_row:
-        mov eax, dword ptr [esp + DBG_RADAR_OFFSET]
-        mov ecx, dword ptr [esp + DBG_RADAR_INDEX]
-        add eax, 4
-        inc ecx
-        mov edx, dword ptr [g_TrackSplineCount]
-        mov dword ptr [esp + DBG_RADAR_OFFSET], eax
-        mov dword ptr [esp + DBG_RADAR_INDEX], ecx
-        cmp edx, ecx
-        jg debug_radar_row
-    debug_radar_icon:
-        push -120
-        push 100
-        push 160
-        call Menu_DrawDebugPointStub
-        add esp, 12
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, 12
-        ret
+    volatile int32_t *count = &g_TrackSplineCount;
+    void ** volatile *table = &g_pTrackSplinePointers;
+    volatile TrackSplineNode *node;
+    const volatile double *vehicle;
+    int32_t section, x, y;
+    volatile int32_t z;
+    uint32_t offset, column;
+
+    for (section = 0; section < *count; ++section) {
+        column = 0;
+        node = ((TrackSplineNode * volatile *)(*table)[section])[column];
+        if (!node)
+            continue;
+
+        /* Keep the vehicle offset for this row, but reload its base per rail. */
+        offset = (uint32_t)*(volatile int32_t *)&vehicle_index * 0x484cu;
+        do {
+            z = node->inset_z;
+            vehicle = (const volatile double *)(g_pGameRacerStates + offset);
+            y = (int32_t)((z - vehicle[2]) * g_menuDebugNumeric.scale + g_menuDebugNumeric.center_y);
+            x = (int32_t)((node->inset_x - vehicle[0]) * g_menuDebugNumeric.scale + g_menuDebugNumeric.center_x);
+            Menu_DrawDebugPointStub(x, y, 63);
+
+            z = node->end_inset_z;
+            vehicle = (const volatile double *)(g_pGameRacerStates + offset);
+            y = (int32_t)((z - vehicle[2]) * g_menuDebugNumeric.scale + g_menuDebugNumeric.center_y);
+            x = (int32_t)((node->end_inset_x - vehicle[0]) * g_menuDebugNumeric.scale + g_menuDebugNumeric.center_x);
+            Menu_DrawDebugPointStub(x, y, 0);
+
+            node = ((TrackSplineNode * volatile *)(*table)[section])[++column];
+        } while (node);
     }
+    Menu_DrawDebugPointStub(160, 100, -120);
 }
 
 extern uint8_t *g_pTrackSplineNodes;                               /* VA 0x0063A01C */

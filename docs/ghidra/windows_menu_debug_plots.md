@@ -58,7 +58,7 @@ These routines constitute a dedicated development-time telemetry and overlay plo
 - Inspects active vehicle count `g_NumRacers` (`0x006192F0`).
 - Iterates over each racer `racer_idx` from `0` to `g_NumRacers - 1`:
   - Accesses telemetry structure `g_pRacerStats` (`0x0063A018`) with stride `0x7C` (124 bytes per racer).
-  - Reads signed 32-bit integer metric at offset `+0x54` and divides by 2 (`sar eax, 1`).
+  - Reads signed 32-bit integer metric at offset `+0x54` and divides by 2 toward zero (`cdq/sub/sar`).
   - Draws a vertical bar column of points starting at Y=50 moving upward (`50 - row`) with color index 63 (`0x3F`):
     ```c
     int32_t bar_height = *(const int32_t *)(g_pRacerStats + racer_idx * 0x7C + 0x54) / 2;
@@ -82,7 +82,7 @@ These routines constitute a dedicated development-time telemetry and overlay plo
 - **Calling Convention**: `__cdecl` (`void Menu_DrawDebugTrackRadar(int32_t vehicle_index)`)
 
 ### Behavior & Layout
-- Reads reference vehicle state from `g_Vehicles` (`0x005DAFFC`) at offset `vehicle_index * 0x484C`:
+- Reads reference vehicle state through `g_pGameRacerStates` (`0x005DAFFC`) at offset `vehicle_index * 0x484C`:
   - `veh_x = *(double *)(veh + 0x00)`
   - `veh_z = *(double *)(veh + 0x10)`
 - Reads road spline sequence count `g_TrackSplineCount` (`0x005287F8`) and spline pointer table `g_pTrackSplinePointers` (`0x0063A024`).
@@ -97,3 +97,21 @@ These routines constitute a dedicated development-time telemetry and overlay plo
       - Plots right rail point with color `0`.
 - Finally plots the vehicle icon marker at screen center `(160, 100)` with color `-120`:
   `Menu_DrawDebugPointStub(160, 100, -120);`
+
+## C port controls
+
+The [bar review](../../tracking/behavior/0x14da0.json) checks the stats base
+and signed metric again after each point. The count is live between racers.
+The [radar review](../../tracking/behavior/0x14c70.json) checks the vehicle
+offset per nonempty section, vehicle base per rail, and table and row pointers
+after each node. Empty sections still lead to the final icon. The original
+point routine just returns, so neither plot changes the framebuffer.
+
+The [differential tests](../../tests/menu_plots/plots.py) observe ordered reads
+and point arguments. Pointer, metric, index and count changes at a point
+boundary are test inputs. No direct calls to these two entries were found.
+Linked C callers place a guard page after the last record or table slot to
+catch an inclusive outer bound. This covers valid synthetic lists and selected
+masked x87 modes, without establishing indirect callers, fault timing, or
+execution in gameplay. The [earlier schedule study](windows_menu_debug_schedule.md)
+describes the previous assembly implementation.

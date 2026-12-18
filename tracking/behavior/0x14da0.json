@@ -1,0 +1,47 @@
+{
+  "rva": 85408,
+  "symbol": "Menu_DrawDebugRacerBars",
+  "owner": "decomp/src/menu.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "menu-bars-v1",
+  "scope": "Compare signed metric division, racer and stats reloads, point arguments and read order over empty, mixed and changing bars, including signed extremes. Make the outer bound inclusive and detect excess points and a native guard page read.",
+  "assumptions": [
+    "Void cdecl, DF clear, preserved nonvolatile registers, balanced stack and empty x87. Linked C test caller with the actual empty point routine.",
+    "Valid synthetic records. External changes at point calls probe reloads independently of the retail RET."
+  ],
+  "exclusions": [
+    "No known direct game caller, indirect dispatch coverage, pixel output or gameplay claim.",
+    "Excludes private stack layout, volatile registers, fault timing, unmasked exceptions and arbitrary concurrent changes."
+  ],
+  "fixtures": {
+    "tests/menu_plots/bars.py": "516ad284a42aa5084f0f4d8068223514a389fe1af09a8595c9ce2341517aa0c9",
+    "tests/menu_plots/bars.c": "8c29a77612b99f7806ac31d8ea828a343d861669ffe4643fbf932aa18c40de4c",
+    "tests/menu_plots/plots.py": "51652b63820b86116d6afa5831ebff27962b85c15828149fc82a713bb64de275",
+    "tests/font_scan/contract.py": "cbf095437b152f8ff33f0a735545b43c35afc7266c56aa34692858ef423128f4",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_harness_v2.py": "6d1d0b94e244847d7cf02e4edf0c2e385d6382aacfc1a9dddf38cfc4b44f2715",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82",
+    "tools/matching_core.py": "56bd7503aa01043143cef4193d8fdb48a2b4a35598776716fec28171c6c1d42c",
+    "tools/vendor_runtime.py": "746ce6e23d58a049150d14a811f75c2ea5fd51916817ee276c593271e7aca17b",
+    "tools/windows_tracking.py": "9c9c4fcf86246173048f5aab5f50ab1eba1218f6567c207fe91b8a574a701a38",
+    "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
+  },
+  "review": {
+    "commit": "b317cdc56ddc0f02a28491bef10327da2f690605",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/menu-bars-v1/b317cdc56ddc0f02a28491bef10327da2f690605",
+    "result": "build/menu-bars/3adda417889e47b89066c8143f9fc221/result.json",
+    "result_sha256": "b6f6a487a1b84cb20ff4dd9c1247b66e5236e0ca5939b7eebb7074252f6be27e",
+    "owner_sha256": "cbebf851473fa0dfbb9f9c34cc23015970c1c6a0f08bc60916745aefab4f9e16",
+    "link_report_sha256": "73f667b17cbdedbe4eb89ddfa2cccc2edeac729d2f85248e6455a6d05a2272e7",
+    "cases_sha256": "6583cbe44af148807d54ce6544cc61ac225f1be85a1be0ac844f2acc2e288582",
+    "cases": 7,
+    "mutation_detections": 3,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 86
+    }
+  }
+}
