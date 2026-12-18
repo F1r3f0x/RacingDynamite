@@ -15,7 +15,7 @@ Ignition relies on fixed-size 64KB and 1MB binary tables to optimize 8-bit softw
   * `ICELAND.TEX`: **1,065,088 bytes** ($16.25$ pages; uses 17 pages $0\dots 16$).
   * `JAPAN.TEX`: **1,032,192 bytes** ($15.75$ pages; page 15 has 192 active rows = 49,152 bytes, saving 16,384 unused bytes).
 * **Engine Memory Allocation (`Texture_LoadAllPages` `0x00419d10`)**:
-  `MAINDOS.EXE` rounds the allocation size up to the next 64KB multiple:
+  The Windows loader rounds the allocation size up to the next 64KB multiple:
   $$\text{alloc\_size} = (\text{file\_length} + \text{0xFFFF}) \ \& \ \sim\text{0xFFFF}$$
   The file is read directly from byte offset 0 into the buffer.
 * **Polygon Page Addressing (`poly->extra`)**:
@@ -81,27 +81,32 @@ Ignition relies on fixed-size 64KB and 1MB binary tables to optimize 8-bit softw
 
 ---
 
-## 5. General Sprite Sub-TEX Pages (`GENERAL/` Particle Effects)
+## 5. Windows texture files and page pointers
 
-Discovered via decompilation of `Texture_LoadAllPages` (`0x00419d10`). In addition to the track `.TEX` atlas and `CARS.TEX`, the engine loads **5 additional 64KB particle/effect sprite pages** from a `GENERAL/` directory. Each is size-read, 64KB-aligned, and stored at a sequential offset from `g_pActiveTEX`.
+The [Windows loader](../decomp/src/race.c) sizes eight files in the order
+below. It publishes offsets as it goes, then adds the aligned track base to
+each offset. The last file, DIVSPR, has a pointer between CARS and LIGHT in
+memory. The cell at `0x553110` points just past the rounded pages.
 
-| Global Pointer | TEX Sub-Page | Sprite Content |
-| :--- | :--- | :--- |
-| `DAT_005530f4` | `GENERAL/LIGHT.*` | Headlight and lens flare sprites. |
-| `DAT_005530f8` | `GENERAL/DARKSMOK.*` | Dark exhaust smoke particle sprites. |
-| `DAT_005530fc` | `GENERAL/EXSMOKE.*` | Light exhaust smoke/dust particle sprites. |
-| `DAT_00553100` | `GENERAL/<4th>.*` | Additional particle sprite (strings at `DAT_00497260`). |
-| `DAT_0055310c` | `GENERAL/<5th>.*` | Additional particle sprite (strings at `DAT_00497280`). |
+| File | Windows pointer cell |
+| --- | --- |
+| Track under `LEVELS` | `0x5530F0` |
+| `CARS/CARS.TEX` | `0x5530F4` |
+| `GENERAL/LIGHT.TEX` | `0x5530FC` |
+| `GENERAL/SMOKE.TEX` | `0x553100` |
+| `GENERAL/DARKSMOK.TEX` | `0x553104` |
+| `GENERAL/BOOM.TEX` | `0x553108` |
+| `GENERAL/EXSMOKE.TEX` | `0x55310C` |
+| `GENERAL/DIVSPR.TEX` | `0x5530F8` |
 
-All sub-pages use the same 64KB alignment formula as the main `.TEX`:
-$$\text{alloc\_size} = (\text{file\_length} + \text{0xFFFF}) \ \& \ \sim\text{0xFFFF}$$
+The loader requests the sum of the rounded sizes plus `0x1FFFF` bytes.
+The track read uses its rounded size. Each other read uses a second length
+query made during sizing. The CARS sizing path has two adjacent separators
+where the read path has one. Failed opens log the path and exit with code 1.
+The loader ignores short reads and close errors.
 
-Sub-page pointers are offset **from** `g_pActiveTEX` (the 64KB-aligned base of the track `.TEX`), so they form a contiguous memory arena:
-```c
-DAT_005530f4 = (void*)((int)DAT_005530f4 + (int)g_pActiveTEX);
-DAT_005530f8 = (void*)((int)DAT_005530f8 + (int)g_pActiveTEX);
-// ... (all 5 sub-pages patched relative to g_pActiveTEX)
-```
-
-> [!NOTE]
-> The exact filenames for the 4th and 5th sub-pages require reading the string data at `DAT_00497260` and `DAT_00497280` from `MAINDOS.EXE`. These are confirmed present in the binary but not yet decoded to their full path strings.
+The [behavioral review](../../tracking/behavior/0x19d10.json) compares
+service calls and shared cells against the authenticated Windows image.
+The [native caller](../../tests/texture_pages/caller.c) checks eight synthetic
+files with the linked allocator and file routines. These checks cover page
+placement and file handling. They do not establish sprite usage or rendering.

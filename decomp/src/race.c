@@ -3154,7 +3154,7 @@ extern uint8_t * volatile g_raceExSmokeTexture55310C; /* VA0055310C */
 extern uint8_t * volatile g_raceTextureEnd553110; /* VA00553110 */
 
 /* @original sub_00419D10 (IGN_WIN.EXE @ 0x00419D10, original source unknown)
- * @fidelity EXACT
+ * Behavioral review: tracking/behavior/0x19d10.json
  * Semantic identity: Texture_LoadAllPages. Two-pass, 64KB-aligned texture load.
  */
 void sub_00419D10(void)
@@ -3171,10 +3171,10 @@ void sub_00419D10(void)
     volatile int pool;
     uint8_t * volatile allocated;
 
-#define TEXTURE_SIZE_OPEN() do { \
+#define TEXTURE_OPEN() do { \
     file = _open(path, 0x8000); \
     if (file < 0) { \
-        /* Original sizing failures pass the path consumed by %s. */ \
+        /* Both passes log the failing path. */ \
         Log_Printf("Error while trying to read %s\n", path); exit(1); \
     } \
 } while (0)
@@ -3183,35 +3183,29 @@ void sub_00419D10(void)
     strcat(path, name); strcat(path, ".TEX"); \
 } while (0)
 #define TEXTURE_SIZE_GENERAL(asset, target, length) do { \
-    TEXTURE_GENERAL_PATH(asset); TEXTURE_SIZE_OPEN(); \
+    TEXTURE_GENERAL_PATH(asset); TEXTURE_OPEN(); \
     target = (uint8_t *)(uintptr_t)total; \
     bytes = (uint32_t)_filelength(file); \
     total += (bytes + 0xffffu) & 0xffff0000u; \
     length = (uint32_t)_filelength(file); \
     (void)_close(file); \
 } while (0)
-#define TEXTURE_READ() do { \
-    file = _open(path, 0x8000); \
-    if (file < 0) { \
-        Log_Printf("Error while trying to read %s\n", path); exit(1); \
-    } \
-} while (0)
 #define TEXTURE_READ_GENERAL(asset, target, length) do { \
-    TEXTURE_GENERAL_PATH(asset); TEXTURE_READ(); \
+    TEXTURE_GENERAL_PATH(asset); TEXTURE_OPEN(); \
     (void)_read(file, target, length); (void)_close(file); \
 } while (0)
 
     sprintf(path, "LEVELS\\%s%s.TEX", g_variable553790, g_variable552F40);
-    TEXTURE_SIZE_OPEN();
+    TEXTURE_OPEN();
     bytes = (uint32_t)_filelength(file);
     total = (bytes + 0xffffu) & 0xffff0000u;
     g_raceTrackTextureBytes54F974 = total;
-    track_size = total;
+    track_size = total; /* Only the track read requests the rounded length. */
     (void)_close(file);
 
     /* The original sizing path has an additional separator. */
     sprintf(path, "%s\\CARS.TEX", g_raceCarAssetDirectory);
-    TEXTURE_SIZE_OPEN();
+    TEXTURE_OPEN();
     g_raceCarsTexture5530F4 = (uint8_t *)(uintptr_t)total;
     bytes = (uint32_t)_filelength(file);
     total += (bytes + 0xffffu) & 0xffff0000u;
@@ -3262,11 +3256,11 @@ void sub_00419D10(void)
     g_raceTextureEnd553110 = (uint8_t *)(uintptr_t)end;
 
     sprintf(path, "LEVELS\\%s%s.TEX", g_variable553790, g_variable552F40);
-    TEXTURE_READ();
+    TEXTURE_OPEN();
     (void)_read(file, g_raceTrackTexture5530F0, track_size);
     (void)_close(file);
     sprintf(path, "%sCARS.TEX", g_raceCarAssetDirectory);
-    TEXTURE_READ();
+    TEXTURE_OPEN();
     (void)_read(file, g_raceCarsTexture5530F4, cars_size);
     (void)_close(file);
     TEXTURE_READ_GENERAL(g_raceLightTextureName, g_raceLightTexture5530FC, light_size);
@@ -3275,10 +3269,9 @@ void sub_00419D10(void)
     TEXTURE_READ_GENERAL(g_raceBoomTextureName, g_raceBoomTexture553108, boom_size);
     TEXTURE_READ_GENERAL(g_raceExhaustTextureName, g_raceExSmokeTexture55310C, ex_size);
     TEXTURE_READ_GENERAL(g_raceDivSpriteTextureName, g_raceDivSpriteTexture5530F8, div_size);
-#undef TEXTURE_SIZE_OPEN
+#undef TEXTURE_OPEN
 #undef TEXTURE_GENERAL_PATH
 #undef TEXTURE_SIZE_GENERAL
-#undef TEXTURE_READ
 #undef TEXTURE_READ_GENERAL
 }
 

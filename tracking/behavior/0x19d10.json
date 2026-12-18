@@ -1,0 +1,45 @@
+{
+  "rva": 105744,
+  "symbol": "sub_00419D10",
+  "owner": "decomp/src/race.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "texture-pages-v1",
+  "scope": "Compare both passes, ordered calls and shared DWORD accesses for all 16 open failures, distinct lengths, wrap, ignored I/O errors, allocation failure and returning fatal handlers. Reduce allocation padding by one byte and detect the accounting change. Check eight synthetic files through the linked C caller.",
+  "assumptions": [
+    "Void cdecl from 0x41918e, DF clear, balanced stack and preserved nonvolatile registers on return. Short ASCII paths fit local buffers.",
+    "Model sprintf, file services, pool, logger, exit and fatal handler. Perturb the live identifier, offset and accounting cells during allocation."
+  ],
+  "exclusions": [
+    "Modeled reads compare arguments without copying payloads. Native success checks actual bytes and zero fill. No native failure injection, path overflow, real asset or rendering coverage.",
+    "Excludes private stack layout, volatile registers, instruction timing and full level-loader execution."
+  ],
+  "fixtures": {
+    "tests/texture_pages/pages.py": "5bb2938114cbbb289e740b8db2b27d03d94e2687acda91caf6a9a7f085e7bdc0",
+    "tests/texture_pages/caller.c": "aa09072f2d2fd8e6a3e126f6fecfc4478b2c4258f47d179f6d1a2e25fe343a78",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_harness_v2.py": "6d1d0b94e244847d7cf02e4edf0c2e385d6382aacfc1a9dddf38cfc4b44f2715",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82",
+    "tools/matching_core.py": "56bd7503aa01043143cef4193d8fdb48a2b4a35598776716fec28171c6c1d42c",
+    "tools/vendor_runtime.py": "746ce6e23d58a049150d14a811f75c2ea5fd51916817ee276c593271e7aca17b",
+    "tools/windows_tracking.py": "9c9c4fcf86246173048f5aab5f50ab1eba1218f6567c207fe91b8a574a701a38",
+    "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
+  },
+  "review": {
+    "commit": "07586bdefec41c44f701c72ad29284b674565a1b",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/texture-pages-v1/07586bdefec41c44f701c72ad29284b674565a1b",
+    "result": "build/texture-pages/258981ed59a140d78f7b1a6ded05a81b/result.json",
+    "result_sha256": "20ed4a09fb17cc256c52c64ff544b3e32f6072bcd1777bc25b72006dd6cb1e9b",
+    "owner_sha256": "4e67ebd4a18ba8134060b10f4be63994364190dedd617b9788d7d4b70a57b27e",
+    "link_report_sha256": "12376ab3a7b2780d6e52a1a3784b652c1e1c4560de9f19b36870e37e6a40f15c",
+    "cases_sha256": "c9d16fc85a13af2cd5aa9120872095f82242b8547db777b262b9a3c31c58fcdc",
+    "cases": 23,
+    "mutation_detections": 15,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 86
+    }
+  }
+}
