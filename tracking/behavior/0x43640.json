@@ -1,0 +1,46 @@
+{
+  "rva": 276032,
+  "symbol": "sub_00443640",
+  "owner": "decomp/src/race.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "vehicle-transition-v1",
+  "scope": "Compare ordered game reads and writes, RNG, conversions, remainder, complete publications, pool and racer state, x87 flags and first guarded position fault. Change base lifetime 26 to 27. Exercise models 8 and 3 through the production transition parent.",
+  "assumptions": [
+    "Void cdecl at 0x443312 with DF clear, empty x87 stack and masked exceptions. Check preserved registers, ESP, control word and tags on return.",
+    "Use authenticated RNG, publisher and CRT helpers on both emulator paths. Check native frame data, coefficients and _ftol bytes."
+  ],
+  "exclusions": [
+    "Selected seeds, counter boundaries, energy comparisons, pool priorities and one active-index switch. No arbitrary aliases, concurrency or unmasked exceptions.",
+    "Exclude volatile registers, private stack, x87 condition codes and fault register state. No parent qualification, graphics or gameplay verdict."
+  ],
+  "fixtures": {
+    "tests/vehicle_transition/run.py": "b5c9f545ddd95e1b7b4cd1a46ebe137846af87e9f4a47957366d1c4dee92341a",
+    "tests/vehicle_transition/caller.c": "556f6a3639bbfac1e43ea7352ec46689bc0525799dea032f8d2785cbe521d935",
+    "tests/font_scan/contract.py": "cbf095437b152f8ff33f0a735545b43c35afc7266c56aa34692858ef423128f4",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_harness_v2.py": "6d1d0b94e244847d7cf02e4edf0c2e385d6382aacfc1a9dddf38cfc4b44f2715",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82",
+    "tools/matching_core.py": "56bd7503aa01043143cef4193d8fdb48a2b4a35598776716fec28171c6c1d42c",
+    "tools/vendor_runtime.py": "746ce6e23d58a049150d14a811f75c2ea5fd51916817ee276c593271e7aca17b",
+    "tools/windows_tracking.py": "9c9c4fcf86246173048f5aab5f50ab1eba1218f6567c207fe91b8a574a701a38",
+    "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
+  },
+  "review": {
+    "commit": "736ec58fc4408e6b8d408a2ae262d6cc593f4778",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/vehicle-transition-v1/736ec58fc4408e6b8d408a2ae262d6cc593f4778",
+    "result": "build/vehicle-transition/6d7a560571e6495da2cd39db3771640f/result.json",
+    "result_sha256": "74aae1d887bb9b48b4b0085f77d56d679c9b85a7dbcb738ea9679f57a465335b",
+    "owner_sha256": "fb99f582b3f6bf377532b6357df1a4a9cedfa2173ed6180d600e2802652b9a9a",
+    "link_report_sha256": "bee3b3fe42c81ac6c8d7938493498d900e9574bc4ebac4b715bf97de479ea7ea",
+    "cases_sha256": "61effda2405e9fd0d8f85014e6c150538ccc09020c78e44b272f95953924723a",
+    "cases": 40,
+    "mutation_detections": 38,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 73
+    }
+  }
+}

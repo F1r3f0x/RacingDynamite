@@ -112,3 +112,19 @@ whole-file equality remain unfinished.
 Follow-up: the complete parent42EC0 now has source and remains different; see
 [the parent evidence](windows_vehicle_transition_parent.md). The preceding
 counts and parent status describe this producer's original reconstruction batch.
+
+## Windows C behavioral review
+
+The [review](../../tracking/behavior/0x43640.json) covers the existing C
+producer. The [differential cases](../../tests/vehicle_transition/run.py)
+confirm that the burst tests bits 1 and 3 of the incremented counter.
+For model 8 an equal draw fails the energy test, while unordered energy
+admits all four attempts. Each success consumes two extra draws. The
+publisher receives 100 bytes including eight unchanged trailing bytes.
+
+The [native caller](../../tests/vehicle_transition/caller.c) enters through
+the production parent at RVA 0x42ec0. It checks 16 publications and 70
+draws for model 8 with a burst, then checks model 3's second frame bank.
+Changing the base lifetime from 26 to 27 fails this caller. These tests
+cover selected states and masked x87 exceptions. They do not qualify the
+parent, demonstrate rendering or establish a race finish.
