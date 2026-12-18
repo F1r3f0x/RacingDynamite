@@ -1,5 +1,5 @@
 /* Native bounded real-CRT allocation controls. The menu test deliberately
- * enters its original argument/call/cleanup span and stops at the reviewed
+ * enters its linked C argument/call/cleanup span and stops at the reviewed
  * continuation. It does not execute the complete menu initializer. */
 #include "menu.h"
 #include <stdlib.h>
@@ -132,7 +132,7 @@ int main(void)
  static const uint16_t pcs[]={0,0x200,0x300};
  uint32_t a,b,c,p,r,d,cases=0;DWORD old;unsigned char saved;
  unsigned char *continuation=(unsigned char *)Menu_InitMenuData+MENU_GRID_END;
- /* All original complete caller bytes, the real CALL, cleanup and offsets
+ /* All linked C caller bytes, the real CALL, cleanup and offsets
   * are authenticated against the freshly linked image before execution. */
  if(!VirtualProtect(continuation,1,PAGE_EXECUTE_READWRITE,&old))fail();
  saved=*continuation;*continuation=0xc3;FlushInstructionCache(GetCurrentProcess(),continuation,1);

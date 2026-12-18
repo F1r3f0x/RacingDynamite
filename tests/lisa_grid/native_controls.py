@@ -1,11 +1,18 @@
 """Generate only authenticated menu-boundary offsets for the native harness."""
 from pathlib import Path
 import hashlib,re
+from matching_core import Coff
+from lisa_grid.native_calls import boundary
 import port_leaf_contract as leaf
 _native=leaf.native
 
 def native(output,variants,report,fixture,owner,caller_owner,caller_symbol,symbol,compiler,env,targets,data_targets,runtime):
- source=fixture.read_bytes();prefix=b'#define MENU_GRID_START 476\n#define MENU_GRID_END 496\n'
+ menu=Path(report['image']).with_name('menu.obj')
+ raw=menu.read_bytes()
+ assert hashlib.sha256(raw).hexdigest()==report['artifact_hashes'][str(menu)]
+ start,end=boundary(Coff(raw).function(caller_symbol),symbol)
+ source=fixture.read_bytes()
+ prefix=f'#define MENU_GRID_START {start}\n#define MENU_GRID_END {end}\n'.encode()
  driver=output/'native-fixture.c';driver.write_bytes(prefix+source)
  results=_native(output,variants,report,driver,owner,caller_owner,caller_symbol,symbol,compiler,env,targets,data_targets,runtime)
  for name,result in results.items():

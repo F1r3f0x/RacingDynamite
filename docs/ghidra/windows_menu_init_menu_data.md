@@ -103,3 +103,22 @@ centisecond cell against the original operands.
 | 0x9FB0 | `$T28535` | 0x479200 |
 | 0xC520 | `$T28708`, `$T28709` | 0x479278, 0x479280 |
 | 0x115B0 | `$T28658`, `$T28659` | 0x4793A8, 0x4793C0 |
+
+## Windows C review at 0x29a0
+
+The exact classification above describes the archived implementation.
+The [C initializer](../../decomp/src/menu.c) leaves language and font defaults
+alone when settings loading is disabled. With loading enabled, the version
+word starts at zero. A one-byte read of 30 can therefore select the language
+read at offset 1427 even when the read reports failure. If that second read
+writes nothing, the previous language survives. A missing file or mismatched
+version instead selects language zero. After text measurement the initializer
+reloads both language and font. It returns the asset loader's value unchanged
+to the dispatcher, which exits on zero.
+
+The [review](../../tracking/behavior/0x29a0.json) compares ordered writes,
+calls, final memory, returns and two null-pointer faults against Windows.
+The [runner](../../tests/menu_init_data/run.py) models file transfers and
+callbacks. The linked startup fixture uses synthetic assets and four settings
+profiles. Leaving camera option 1 enabled fails its first profile. These
+checks do not establish actual short-read frequency, rendering or gameplay.

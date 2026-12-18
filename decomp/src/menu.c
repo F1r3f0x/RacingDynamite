@@ -1232,199 +1232,71 @@ extern uint8_t * volatile g_menuUnknown4be610; /* Canonical zero view;original V
 char g_menuLookupFilename[24] = "baltazar\\data\\menu.tab";
 #pragma data_seg()
 
-
-
-
-enum {
-    MenuInitLocalBytes = sizeof(uint32_t),
-    MenuInitVersion = 2 * sizeof(uint32_t),
-    MenuInitPalettePath = offsetof(MenuSettingsText, palette),
-    MenuInitLoadSettings = offsetof(MenuStartupResourceFields, load_settings),
-    MenuInitLanguageOffset = offsetof(MenuPersistentSettings, menu_setting_difficulty),
-    MenuInitFontProportional = offsetof(FontSlot, is_proportional),
-    MenuInitFontSpacing = offsetof(FontSlot, extra_spacing),
-    MenuInitFontStride = sizeof(FontSlot),
-    MenuInitFontEnd = 10 * sizeof(FontSlot) + offsetof(FontSlot, is_proportional),
-    MenuInitResolutionWidth = offsetof(ScreenResolution, width),
-    MenuInitResolutionHeight = offsetof(ScreenResolution, height),
-    MenuInitLoadingFont = 7 * sizeof(g_SystemFonts[0]),
-    MenuInitLoadingText = offsetof(MenuTextLegacy, table),
-    MenuInitCameraOption = offsetof(LisaCamera, render_pass_options) + sizeof(int32_t),
-    MenuInitDrawBuffer = offsetof(MenuRasterContext, framebuffer)
-};
-
-/*
- * @original Menu_InitMenuData (IGN_WIN.EXE @ 0x004029A0, menu.c)
- * @fidelity EXACT
- */
-/* Keep the native allocator, relocatable settings offset and post-call
- * reloads. Complete-owner C trials are documented in the initializer evidence. */
-__declspec(naked)
+/* @original Menu_InitMenuData (IGN_WIN.EXE @ 0x004029A0, menu.c)
+ * Reload shared state after the display, file and font callbacks. */
 int32_t Menu_InitMenuData(void)
 {
-    __asm {
-        sub esp, MenuInitLocalBytes
-        push esi
-        push edi
-        xor esi, esi
-        push 0x300
-        mov dword ptr [esp + MenuInitVersion + 4], esi
-        mov dword ptr [g_menuSubState], esi
-        mov dword ptr [g_menuResolutionMode], esi
-        call Crt_New
-        add esp, 4
-        mov dword ptr [g_menuPalette], eax
-        push 8
-        push 0x300
-        push eax
-        push offset g_menuSettingsText + MenuInitPalettePath
-        call File_ReadAt
-        add esp, 0x10
-        mov eax, dword ptr [g_menuPalette]
-        mov dword ptr [g_menuActivePalette], eax
-        nop
-        push 0xfb41
-        call Crt_New
-        add esp, 4
-        mov dword ptr [g_menuFrameBuffer], eax
-        call Lisa_InitEngineMemory
-        mov dword ptr [g_menuSkipInitPresentation], 1
-        mov dword ptr [g_menuCameraObject], eax
-        call Menu_InitDisplayMode
-        mov eax, dword ptr [g_menuActivePalette]
-        push eax
-        call Gfx_SetPaletteNative
-        add esp, 4
-        mov eax, dword ptr [g_menuStartupTables + MenuInitLoadSettings]
-        cmp eax, esi
-        je short load_lookup
-        push offset g_menuSettingsText
-        call File_CheckReadable
-        add esp, 4
-        test eax, eax
-        je short reset_language
-        lea eax, [esp + MenuInitVersion]
-        push esi
-        push 4
-        push eax
-        push offset g_menuSettingsText
-        call File_ReadAt
-        mov eax, dword ptr [esp + MenuInitVersion + 16]
-        add esp, 0x10
-        cmp eax, 0x1e
-        jne short reset_language
-        mov eax, offset g_menuPersistentSettings + MenuInitLanguageOffset
-        sub eax, offset g_menuPersistentSettings
-        push eax
-        push 4
-        push offset g_menuLanguageIndex
-        push offset g_menuSettingsText
-        call File_ReadAt
-        add esp, 0x10
-        jmp short begin_font_defaults
+    int32_t version = 0;
+    int32_t mode, width, language, font, i;
+    uint8_t *lookup;
+    LisaCamera *camera;
+    volatile FontSlot *slots = g_fonts;
 
-reset_language:
-        mov dword ptr [g_menuLanguageIndex], 0
+    g_menuSubState = 0;
+    g_menuResolutionMode = 0;
+    g_menuPalette = Crt_New(768);
+    File_ReadAt(g_menuSettingsText.palette, g_menuPalette, 768, 8);
+    g_menuActivePalette = g_menuPalette;
+    g_menuFrameBuffer = Crt_New(0xfb41);
+    camera = Lisa_InitEngineMemory();
+    g_menuSkipInitPresentation = 1;
+    g_menuCameraObject = camera;
+    Menu_InitDisplayMode();
+    Gfx_SetPaletteNative(g_menuActivePalette);
 
-begin_font_defaults:
-        mov eax, offset g_fonts + MenuInitFontProportional
-        xor ecx, ecx
-
-set_font_defaults:
-        mov dword ptr [eax], 1
-        add eax, MenuInitFontStride
-        cmp eax, offset g_fonts + MenuInitFontEnd
-        nop
-        mov dword ptr [eax + MenuInitFontSpacing - MenuInitFontProportional - MenuInitFontStride], ecx
-        jb short set_font_defaults
-
-load_lookup:
-        push 0x1ffff
-        call Crt_New
-        add esp, 4
-        mov dword ptr [g_menuTabRawBuffer], eax
-        add eax, 0xffff
-        and eax, 0xffff0000
-        push 0
-        push 0x10000
-        mov dword ptr [g_menuTabBuffer], eax
-        push eax
-        push offset g_menuLookupFilename
-        call File_ReadAt
-        add esp, 0x10
-        mov ecx, dword ptr [g_menuTabBuffer]
-        mov eax, dword ptr [g_menuResolutionMode]
-        mov dword ptr [g_menuUnknown4be610], ecx
-        shl eax, 3
-        push 8
-        mov dword ptr [g_spriteRenderLookup], ecx
-        nop
-        mov edx, dword ptr [g_menuStartupTables + MenuInitResolutionHeight + eax]
-        mov ecx, dword ptr [g_menuStartupTables + MenuInitResolutionWidth + eax]
-        push edx
-        mov eax, dword ptr [g_menuFrameBuffer]
-        push ecx
-        push ecx
-        push eax
-        call Gfx_ConfigureDispatch
-        add esp, 0x14
-        mov edi, dword ptr [g_menuFrameBuffer]
-        xor eax, eax
-        mov ecx, 0x3e80
-        rep stosd
-        mov eax, dword ptr [g_SystemFonts + MenuInitLoadingFont]
-        mov ecx, dword ptr [g_menuLanguageIndex]
-        push eax
-        lea edx, [ecx + ecx*4]
-        lea eax, [edx + edx*4]
-        mov ecx, dword ptr [g_menuTextResources + MenuInitLoadingText + eax*8]
-        push ecx
-        call Font_GetTextWidth
-        add esp, 8
-        mov ecx, 0xa0
-        cdq
-        push 0x5e
-        sub eax, edx
-        sar eax, 1
-        mov edx, dword ptr [g_menuLanguageIndex]
-        sub ecx, eax
-        mov eax, dword ptr [g_SystemFonts + MenuInitLoadingFont]
-        push ecx
-        push eax
-        lea ecx, [edx + edx*4]
-        lea eax, [ecx + ecx*4]
-        mov edx, dword ptr [g_menuTextResources + MenuInitLoadingText + eax*8]
-        push edx
-        call Font_DrawText
-        add esp, 0x10
-        call Menu_FlipScreen
-        push 0xb
-        push 0x7d0
-        push 0x7d0
-        call Lisa_InitSpatialGrid
-        add esp, 0xc
-        mov ecx, dword ptr [g_menuCameraObject]
-        mov dword ptr [ecx + MenuInitCameraOption], 0
-        mov edx, dword ptr [g_menuFrameBuffer]
-        mov eax, dword ptr [g_menuResolutionMode]
-        shl eax, 3
-        push 0
-        mov dword ptr [g_menuRasterContext + MenuInitDrawBuffer], edx
-        nop
-        mov edx, dword ptr [g_menuStartupTables + MenuInitResolutionWidth + eax]
-        mov ecx, dword ptr [g_menuStartupTables + MenuInitResolutionHeight + eax]
-        push ecx
-        push edx
-        call Menu_InitRasterizer
-        add esp, 0xc
-        call Menu_InitAudio
-        call Input_PollNative
-        call Menu_InitAssets
-        pop edi
-        pop esi
-        add esp, MenuInitLocalBytes
-        ret
+    if (g_menuLoadSettingsFlag) {
+        if (File_CheckReadable(g_menuSettingsFilename))
+            File_ReadAt(g_menuSettingsFilename, &version, sizeof(version), 0);
+        if (version == 30) {
+            /* The language read uses the packed difficulty field's offset. */
+            File_ReadAt(g_menuSettingsFilename, (void *)&g_menuLanguageIndex,
+                        4, offsetof(MenuPersistentSettings, menu_setting_difficulty));
+        } else {
+            g_menuLanguageIndex = 0;
+        }
+        for (i = 0; i < 10; ++i) {
+            slots[i].is_proportional = 1;
+            slots[i].extra_spacing = 0;
+        }
     }
+
+    lookup = Crt_New(0x1ffff);
+    g_menuTabRawBuffer = lookup;
+    lookup = (uint8_t *)(((uint32_t)lookup + 0xffffu) & 0xffff0000u);
+    g_menuTabBuffer = lookup;
+    File_ReadAt(g_menuLookupFilename, lookup, 65536, 0);
+    lookup = g_menuTabBuffer;
+    mode = g_menuResolutionMode;
+    g_menuUnknown4be610 = lookup;
+    g_spriteRenderLookup = lookup;
+    width = g_screenResolutions[mode].width;
+    Gfx_ConfigureDispatch(g_menuFrameBuffer, width, width, g_screenResolutions[mode].height, 8);
+    memset(g_menuFrameBuffer, 0, 64000);
+
+    font = g_SystemFonts[7];
+    width = Font_GetTextWidth(g_menuLanguageStringTable[g_menuLanguageIndex][0], font);
+    language = g_menuLanguageIndex;
+    Font_DrawText(g_menuLanguageStringTable[language][0], g_SystemFonts[7], 160 - width / 2, 94);
+    Menu_FlipScreen();
+
+    Lisa_InitSpatialGrid(2000, 2000, 11);
+    g_menuCameraObject->render_pass_options[1] = 0;
+    g_menuActiveDrawBuffer = g_menuFrameBuffer;
+    mode = g_menuResolutionMode;
+    Menu_InitRasterizer(g_screenResolutions[mode].width, g_screenResolutions[mode].height, 0);
+    Menu_InitAudio();
+    Input_PollNative();
+    return Menu_InitAssets();
 }
 
 extern volatile MenuStoredDouble g_menuTimer560; /* VA 0x004BE560 */

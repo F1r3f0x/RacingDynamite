@@ -1,0 +1,46 @@
+{
+  "rva": 10656,
+  "symbol": "Menu_InitMenuData",
+  "owner": "decomp/src/menu.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "menu-init-data-v1",
+  "scope": "Compare ordered stores and callback arguments, image and heap digests, EAX and fault boundaries across settings, alignment, signed text widths, callback redirection and asset returns. Mutate camera option 1 from zero to one.",
+  "assumptions": [
+    "Windows x86 cdecl at 0x4172de. Check ESP, nonvolatile registers, DF and stack sentinel on normal return. Single-threaded shared state between callbacks.",
+    "Model selected file transfers including short reads. Normalize the stack version pointer and combine contiguous zero dword stores."
+  ],
+  "exclusions": [
+    "Native startup uses four synthetic profiles with surface, sprite and keyboard callbacks. No dispatcher execution in the fixture, actual game assets, visual, audio or gameplay claims.",
+    "No exhaustive invalid indices, concurrency, private stack layout, read order, volatile scratch registers, allocator internals or fault register context."
+  ],
+  "fixtures": {
+    "tests/menu_init_data/run.py": "d8151d237e23da60f4bc5c4365c1adca555b40f902a4ee20d6f28e7a6b405f96",
+    "tests/menu_init_data/caller.c": "0dbf5085f2637dca626e03ce21e5629554ab20dcdb6cc5a8a90338f114170266",
+    "tests/menu_setup/caller.c": "7cbbaf1cfeaf7723b1e0531ead95e291c146d0cae14374f896b3ec6149799735",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_harness_v2.py": "6d1d0b94e244847d7cf02e4edf0c2e385d6382aacfc1a9dddf38cfc4b44f2715",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82",
+    "tools/matching_core.py": "56bd7503aa01043143cef4193d8fdb48a2b4a35598776716fec28171c6c1d42c",
+    "tools/vendor_runtime.py": "746ce6e23d58a049150d14a811f75c2ea5fd51916817ee276c593271e7aca17b",
+    "tools/windows_tracking.py": "9c9c4fcf86246173048f5aab5f50ab1eba1218f6567c207fe91b8a574a701a38",
+    "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
+  },
+  "review": {
+    "commit": "78aad2c2a7efc4dad293eb7aab673df86d91cc6a",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/menu-init-data-v1/78aad2c2a7efc4dad293eb7aab673df86d91cc6a",
+    "result": "build/menu-init-data/990aa9c30249447ca16ef20717c38b37/result.json",
+    "result_sha256": "b2ddf0664b09e7597161f9ad0b1a7f59fb0700e514cf4533dabda5742e904d2e",
+    "owner_sha256": "16a9aeea71d8ee2f358cbee8f6bc045093c25f5322f6c8be8d8288a84975a016",
+    "link_report_sha256": "fc0908e345e62cb088fa2e462cf296e5f6d4da894427085abb164a445d48ed7c",
+    "cases_sha256": "e825265d510492a2213ca3ef5a71f4a76275495d15505fdc23088bd89ecc2b5a",
+    "cases": 20,
+    "mutation_detections": 18,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 181
+    }
+  }
+}

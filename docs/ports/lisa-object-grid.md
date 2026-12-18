@@ -40,8 +40,14 @@ all object/free-slot entries, the sentinel and four trailing slots, ownership
 canaries, heap validation and preserved registers/stack/FP state. The matrix
 covers three masked x87 precisions, four rounding modes and empty/two-value
 stacks. The actual menu push/call/cleanup span runs at its linked address with
-a temporary RET at its reviewed continuation, restored before exit. Its entire
-575-byte caller and the real CALL/cleanup are verified. This intentionally
+a temporary RET at its reviewed continuation, restored before exit. The [C caller review](../../tracking/behavior/0x29a0.json) supersedes
+the original fixed offsets. The grid fixture authenticates the 575-byte
+Windows reference and verifies the complete linked C caller against its
+relocated object. The argument pushes and cleanup still match Windows.
+The first replay stopped at the old length check (570 versus 575 bytes).
+The [refreshed fixture](../../tests/lisa_grid/native_calls.py) derives the
+span from the unique grid call relocation. Recheck its safety if the
+compiler changes the argument sequence or cleanup. This intentionally
 excludes the full initializer's asset loading, earlier setup and later calls.
 It is not a full-menu or race-finish claim. The paired whole-game checkpoint
 at `fb8f379` predates this allocation conversion.
@@ -67,7 +73,7 @@ menu call-boundary executions per passing image. The original reference and C
 both pass; the mutation fails on its third native case at the free-slot check.
 [Retained original/C/mutation controls](../../build/lisa-grid-next/native-2ba28e803dd8468db78bc80b45bef30f/summary.json).
 
-[Reviewed installed-source result](../../build/lisa-object-grid/1d289621f8734ccebb546879c03dce2e/result.json) and
-[behavioral verdict](../../tracking/behavior/0x46ca0.json) bind the final source,
+[Historical installed-source result](../../build/lisa-object-grid/1d289621f8734ccebb546879c03dce2e/result.json) and
+[behavioral verdict](../../tracking/behavior/0x46ca0.json) record their respective source,
 fixtures, cases and measured compiler command. The final controls include the
 entire adjacent shared-state region affected by the tested ownership alias.
