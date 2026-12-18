@@ -13495,149 +13495,59 @@ void sub_004242B0(int32_t first_index, int32_t second_index)
     }
 }
 
-/* @original sub_00445C10 (IGN_WIN.EXE @ 0x00445C10, original source unknown) */
-/* Native ST0/call/publication schedule exception: windows_race_collision_capture.md. */
-__declspec(naked)
+/* @original sub_00445C10 (IGN_WIN.EXE @ 0x00445C10, original source unknown)
+ * Live ghost capture. A word store can change the next record address.
+ * See tracking/behavior/0x45c10.json.
+ */
 void sub_00445C10(void)
 {
-    __asm {
-        push ebx
-        mov eax, dword ptr [g_raceTrialLimitFlag563C60]
-        push esi
-        cmp eax, 1
-        push edi
-        je capture_exit
-        fldz
-        fcomp qword ptr [g_raceOrderingElapsedTime5285D8]
-        fnstsw ax
-        test ah, 0x41
-        je capture_exit
-        mov eax, dword ptr [g_pGameRacerStates]
-        fld qword ptr [eax]
-        fsub qword ptr [g_raceCaptureOrigin]
-        call _ftol
-        mov edx, dword ptr [g_raceOrderingTrackIndex552F54]
-        mov ecx, edx
-        shl edx, 3
-        sub edx, ecx
-        mov ecx, dword ptr [g_pRaceOrderingTrackRecords563D7C]
-        mov word ptr [ecx + edx*2], ax
-        mov eax, dword ptr [g_pGameRacerStates]
-        mov ebx, dword ptr [eax + 0x354]
-        test ebx, ebx
-        jne capture_alternate_height
-        fld qword ptr [eax + 8]
-        jmp capture_height_convert
-    capture_alternate_height:
-        mov eax, dword ptr [g_pGameRacerStates]
-        fld qword ptr [eax + 8]
-        fadd qword ptr [g_raceCaptureHeightOffset]
-    capture_height_convert:
-        call _ftol
-        mov edx, dword ptr [g_raceOrderingTrackIndex552F54]
-        mov ecx, edx
-        shl edx, 3
-        sub edx, ecx
-        mov ecx, dword ptr [g_pRaceOrderingTrackRecords563D7C]
-        mov word ptr [ecx + edx*2 + 2], ax
-        mov eax, dword ptr [g_pGameRacerStates]
-        fld qword ptr [eax + 0x10]
-        fsub qword ptr [g_raceCaptureOrigin]
-        call _ftol
-        mov edx, dword ptr [g_raceOrderingTrackIndex552F54]
-        mov ecx, edx
-        shl edx, 3
-        sub edx, ecx
-        mov ecx, dword ptr [g_pRaceOrderingTrackRecords563D7C]
-        mov word ptr [ecx + edx*2 + 4], ax
-        mov eax, dword ptr [g_pGameRacerStates]
-        mov edx, dword ptr [eax + 0x10c]
-        mov ecx, dword ptr [eax + 0x108]
-        push edx
-        push ecx
-        call Math_NormalizeAngleRadians
-        fmul qword ptr [g_raceCaptureAngleScale]
-        add esp, 8
-        call _ftol
-        mov edx, dword ptr [g_raceOrderingTrackIndex552F54]
-        mov ecx, edx
-        shl edx, 3
-        sub edx, ecx
-        mov ecx, dword ptr [g_pRaceOrderingTrackRecords563D7C]
-        mov word ptr [ecx + edx*2 + 6], ax
-        mov eax, dword ptr [g_pGameRacerStates]
-        mov edx, dword ptr [eax + 0xfc]
-        mov ecx, dword ptr [eax + 0xf8]
-        push edx
-        push ecx
-        call Math_NormalizeAngleRadians
-        fmul qword ptr [g_raceCaptureAngleScale]
-        add esp, 8
-        call _ftol
-        mov edx, dword ptr [g_raceOrderingTrackIndex552F54]
-        mov ecx, edx
-        shl edx, 3
-        sub edx, ecx
-        mov ecx, dword ptr [g_pRaceOrderingTrackRecords563D7C]
-        mov word ptr [ecx + edx*2 + 8], ax
-        mov ecx, dword ptr [g_pGameRacerStates]
-        mov eax, dword ptr [ecx + 0x114]
-        mov edx, dword ptr [ecx + 0x110]
-        push eax
-        push edx
-        call Math_NormalizeAngleRadians
-        fmul qword ptr [g_raceCaptureAngleScale]
-        add esp, 8
-        call _ftol
-        mov edx, dword ptr [g_raceOrderingTrackIndex552F54]
-        mov ecx, edx
-        shl edx, 3
-        sub edx, ecx
-        mov ecx, dword ptr [g_pRaceOrderingTrackRecords563D7C]
-        mov word ptr [ecx + edx*2 + 0xa], ax
-        mov eax, dword ptr [g_pGameRacerStates]
-        mov ecx, dword ptr [eax + 0x374]
-        mov eax, dword ptr [g_TrackSplineCount]
-        add eax, 0xa
-        imul ecx, eax
-        mov eax, dword ptr [g_pGameRacerStates]
-        mov eax, dword ptr [eax + 0x364]
-        cdq
-        xor eax, edx
-        sub eax, edx
-        mov edi, eax
-        mov eax, dword ptr [g_TrackSplineCount]
-        cdq
-        lea esi, [edi + ecx]
-        and edx, 3
-        add eax, edx
-        sar eax, 2
-        cmp eax, edi
-        jg capture_progress
-        mov eax, dword ptr [g_pGameRacerStates]
-        mov edx, dword ptr [eax + 0x378]
-        test edx, edx
-        jne capture_progress
-        mov esi, ecx
-    capture_progress:
-        mov ecx, dword ptr [g_raceOrderingTrackIndex552F54]
-        mov eax, ecx
-        shl ecx, 3
-        sub ecx, eax
-        mov eax, dword ptr [g_pRaceOrderingTrackRecords563D7C]
-        mov word ptr [eax + ecx*2 + 0xc], si
-        mov edx, dword ptr [g_raceOrderingTrackIndex552F54]
-        inc edx
-        mov dword ptr [g_raceOrderingTrackIndex552F54], edx
-        cmp edx, 0x5460
-        jl capture_exit
-        mov dword ptr [g_raceOrderingTrackIndex552F54], 0
-        mov dword ptr [g_variable5530B8], 1
-    capture_exit:
-        pop edi
-        pop esi
-        pop ebx
-        ret
+    const volatile RaceCollisionVehicleView *car;
+    int32_t value, section, next;
+    uint32_t progress;
+
+#define CAPTURE_CAR ((const volatile RaceCollisionVehicleView *)g_pGameRacerStates)
+#define CAPTURE_WORD(field, number) do { \
+        volatile RaceCaptureRecord *records; \
+        uint32_t index; \
+        value = (int32_t)(number); \
+        index = (uint32_t)g_raceOrderingTrackIndex552F54; \
+        records = (volatile RaceCaptureRecord *)g_pRaceOrderingTrackRecords563D7C; \
+        records[index].field = (int16_t)value; \
+    } while (0)
+
+    /* An unordered time still records a sample. */
+    if (g_raceTrialLimitFlag563C60 == 1 || g_raceOrderingElapsedTime5285D8 < 0.0)
+        return;
+
+    CAPTURE_WORD(x, CAPTURE_CAR->x - g_raceCaptureOrigin);
+    car = CAPTURE_CAR;
+    if (car->alternate_height) {
+        CAPTURE_WORD(y, CAPTURE_CAR->y + g_raceCaptureHeightOffset);
+    } else {
+        CAPTURE_WORD(y, car->y);
+    }
+    CAPTURE_WORD(z, CAPTURE_CAR->z - g_raceCaptureOrigin);
+    CAPTURE_WORD(pitch, Math_NormalizeAngleRadians(CAPTURE_CAR->pitch) * g_raceCaptureAngleScale);
+    CAPTURE_WORD(heading, Math_NormalizeAngleRadians(CAPTURE_CAR->heading) * g_raceCaptureAngleScale);
+    CAPTURE_WORD(roll, Math_NormalizeAngleRadians(CAPTURE_CAR->roll) * g_raceCaptureAngleScale);
+
+    progress = (uint32_t)CAPTURE_CAR->lap;
+    progress *= (uint32_t)*(volatile int32_t *)&g_TrackSplineCount + 10u;
+    section = CAPTURE_CAR->section;
+    /* The signed magnitude of INT_MIN stays negative on x86. */
+    if (section < 0)
+        section = (int32_t)(0u - (uint32_t)section);
+    if (section < *(volatile int32_t *)&g_TrackSplineCount / 4 || CAPTURE_CAR->section_exception)
+        progress += (uint32_t)section;
+    CAPTURE_WORD(progress, progress);
+#undef CAPTURE_WORD
+#undef CAPTURE_CAR
+
+    next = (int32_t)((uint32_t)g_raceOrderingTrackIndex552F54 + 1u);
+    g_raceOrderingTrackIndex552F54 = next;
+    if (next >= 21600) {
+        g_raceOrderingTrackIndex552F54 = 0;
+        g_variable5530B8 = 1;
     }
 }
 

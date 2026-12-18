@@ -1,0 +1,45 @@
+{
+  "rva": 285712,
+  "symbol": "sub_00445C10",
+  "owner": "decomp/src/race.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "ghost-capture-v1",
+  "scope": "Compare ordered calls, angle inputs, non-stack stores, image and heap hashes, x87 status and first unmapped output fault. Exercise trial/time gates, height, angle wrapping, progress overflow, aliasing and index wrap. Increase lap stride by one. Native caller checks the last sample and wrap.",
+  "assumptions": [
+    "Void cdecl call at 0x4235d8 with DF clear. Check stack, preserved registers, x87 control and empty tags on return.",
+    "Use original normalization and _ftol with masked x87 exceptions. Check native constants and linked _ftol bytes."
+  ],
+  "exclusions": [
+    "Finite angle inputs only. No unmasked exceptions, private fault register comparison, arbitrary aliases or concurrent writes.",
+    "Native fixture calls the recorder directly. No full coordinator, ghost file I/O or playback."
+  ],
+  "fixtures": {
+    "tests/ghost_capture/run.py": "d11f39c69d5a33fcb0b04e19d7d02fb069fd3778b9bf0d30b003f176828a9b3f",
+    "tests/ghost_capture/caller.c": "54ea7873af6b6401e0a47ca5435c2f392d7803a46debaca32097da8a625ba56d",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_harness_v2.py": "6d1d0b94e244847d7cf02e4edf0c2e385d6382aacfc1a9dddf38cfc4b44f2715",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82",
+    "tools/matching_core.py": "56bd7503aa01043143cef4193d8fdb48a2b4a35598776716fec28171c6c1d42c",
+    "tools/vendor_runtime.py": "746ce6e23d58a049150d14a811f75c2ea5fd51916817ee276c593271e7aca17b",
+    "tools/windows_tracking.py": "9c9c4fcf86246173048f5aab5f50ab1eba1218f6567c207fe91b8a574a701a38",
+    "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
+  },
+  "review": {
+    "commit": "23412b17ee15b260393df84fb2d44866da78f417",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/ghost-capture-v1/23412b17ee15b260393df84fb2d44866da78f417",
+    "result": "build/ghost-capture/4ee763357a34494d976a591c4baf401b/result.json",
+    "result_sha256": "6c47dde6d95cac258c989f64fefff2f8bdc844d14435f2f975880244d2b7f15b",
+    "owner_sha256": "fb99f582b3f6bf377532b6357df1a4a9cedfa2173ed6180d600e2802652b9a9a",
+    "link_report_sha256": "e5d492e54cc7592d45badff1d3a66495323f08fa9e771807069c89d540ae8a7f",
+    "cases_sha256": "cd0a64fc1a82d6358e2fd2f726faaa87508e7abb78d74aeec2d656637d9d03f4",
+    "cases": 28,
+    "mutation_detections": 19,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 86
+    }
+  }
+}

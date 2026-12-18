@@ -89,3 +89,19 @@ x87 control words, signed/overflow indices, unordered times, aliasing stores,
 readonly/tail faults, live base mutations and scratch-tail retention are covered.
 This component receipt does not establish native unmasked exception delivery,
 audio/pool behavior or game integration.
+
+## Pure C ghost capture at 0x45c10
+
+The [C recorder](../../decomp/src/race.c) replaces the historical assembly
+schedule for this function. The [review](../../tracking/behavior/0x45c10.json)
+and [28 comparisons](../../tests/ghost_capture/run.py) confirm that a NaN
+elapsed time admits a sample. The first X write can redirect later stores
+through the index or buffer pointer. Slot 21599 publishes index 21600 before
+resetting it and setting the completion flag. A fault on any output word
+leaves earlier stores visible.
+
+Changing the lap stride from spline count plus ten to plus eleven changes
+19 outcomes. The [native caller](../../tests/ghost_capture/caller.c) checks
+all seven words and the wrap using the linked angle normalizer. These tests
+cover masked x87 execution with finite angles and selected aliasing. They
+do not exercise the full collision coordinator, file saving or ghost playback.
