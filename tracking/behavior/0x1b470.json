@@ -1,0 +1,45 @@
+{
+  "rva": 111728,
+  "symbol": "Race_InitSceneAndCars",
+  "owner": "decomp/src/race_scene_init.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "scene-init-v1",
+  "scope": "Compare ordered non-stack stores, calls, PE and heap state, x87 status, all HUD selectors, scenery passes, phase wraps, car and arrow setup, 11 allocation and 19 object failures. Mutate track 2 projection from 25 to 24. Native split-screen zero-racer caller checks both arrows, accounting and projection.",
+  "assumptions": [
+    "Void cdecl call at 0x418c30 with DF clear and readable racer state even at zero count. Check preserved registers, stack, x87 control and empty tag on return.",
+    "Execute original _ftol and verify linked helper bytes. Model 16 external services with deterministic argument handling, terminal exit and fatal calls, and one placement retag during movement."
+  ],
+  "exclusions": [
+    "No arbitrary pointer aliasing, buffer overflow, concurrent callbacks, private stack identity or volatile register comparison.",
+    "Synthetic data and service boundaries exclude full loader, rendering and audio behavior. Native case skips mipmaps, world creation and font drawing."
+  ],
+  "fixtures": {
+    "tests/scene_init/scene.py": "3852e749692440f822e7ca3f431c0e239657e2d57c92551e41c3b1ab527ef243",
+    "tests/scene_init/caller.c": "8717ab63bccb2eead83efbf9121a85b255a351cffeae0b48d7c84868087a0029",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_harness_v2.py": "6d1d0b94e244847d7cf02e4edf0c2e385d6382aacfc1a9dddf38cfc4b44f2715",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82",
+    "tools/matching_core.py": "56bd7503aa01043143cef4193d8fdb48a2b4a35598776716fec28171c6c1d42c",
+    "tools/vendor_runtime.py": "746ce6e23d58a049150d14a811f75c2ea5fd51916817ee276c593271e7aca17b",
+    "tools/windows_tracking.py": "9c9c4fcf86246173048f5aab5f50ab1eba1218f6567c207fe91b8a574a701a38",
+    "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
+  },
+  "review": {
+    "commit": "1a36af53afa5ac02759e544c5ba597fe275fe897",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/scene-init-v1/1a36af53afa5ac02759e544c5ba597fe275fe897",
+    "result": "build/scene-init/12238dac225f4bf9a207f74641287a4c/result.json",
+    "result_sha256": "83db5f72672dbe69467e9dd00daae39fe633ecb86d6200b8f12977440b38dfcc",
+    "owner_sha256": "300749e7f6a05804a781b7599bdfa732f311e23e50871902f4eeedde05db5d01",
+    "link_report_sha256": "7f20ee993e0f5439608cd0355c86c9dd073dbe4eca051fccf96e3201f1cf0dc3",
+    "cases_sha256": "82f45b6fb75ba2373c6d988a5fb710a66f79e0e1f86f14ea36e24b2eae0db9d9",
+    "cases": 67,
+    "mutation_detections": 34,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 86
+    }
+  }
+}

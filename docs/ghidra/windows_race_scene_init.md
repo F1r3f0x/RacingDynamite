@@ -106,3 +106,23 @@ they do not execute the full native game, prove arbitrary callback/concurrent
 mutation or private-stack identity, or certify original executable layout.
 Full workflow completion, existing-match protection, tests, audits, exports and
 the literal actual-index gate are required before committing this batch.
+
+## Windows C review at 0x1b470
+
+The [scene replay](../../tests/scene_init/scene.py) confirms that the mixed
+placement list reserves five Doppler rows but starts four voices. Tag 499
+contributes to the count alone. With override 2 the environmental count
+still includes 304, yet its row is skipped. An unknown checkpoint kind
+logs and exits with status zero. Object failures exit with status one.
+
+The [native caller](../../tests/scene_init/caller.c) sets zero racers and
+split screen with two readable state records. Both arrow objects receive
+truncated X positions, while only the single placement descriptor contributes
+to the 32 bytes charged. On track 2 the camera ends in projection mode 25.
+Changing it to 24 fails the native check and 34 of 67 differential cases.
+
+The [review](../../tracking/behavior/0x1b470.json) covers ordered writes,
+service arguments and final state under controlled inputs. The emulator
+runs the x87 conversion helper and models the other calls. The native
+check uses real pool and grid allocation but skips mipmaps and name drawing.
+Neither establishes graphics or sound fidelity.
