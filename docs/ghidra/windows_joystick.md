@@ -55,7 +55,20 @@ not hidden by final-state-only comparison. Device0 enabled ends1 unconditionally
 Failed devices retain old scale/capability/max bytes; equal or inverted ranges are
 not repaired. Cleanup is the authentic no-op. No behavior fix or deviation is added.
 
-## Focused verification and limits
+## Windows C port of the initializer
+
+The [review](../../tracking/behavior/0x596a0.json) and
+[comparison](../../tests/joystick_init/run.py) cover both outcomes at each
+WinMM call, including a successful second probe after the first fails.
+Slot zero ends enabled even when neither device is present. The [native
+caller](../../tests/joystick_init/caller.c) checks this independently.
+The seven cases compare ordered capability reads, shared writes and calls,
+including reversed, equal and high unsigned endpoints with masked x87
+exceptions. They do not establish physical joystick input, partial driver
+writes, other rounding modes or gameplay. The compiler shares a calibration
+loop across slots. The code sizes and experiments below describe earlier builds.
+
+## Historical verification and limits
 
 `uv run tools/verify_joystick.py` compiles complete production joystick.c directly,
 strict C89 using provisional GCC/LLD. It compares960 initializer and80 cleanup

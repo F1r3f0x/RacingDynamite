@@ -1,0 +1,45 @@
+{
+  "rva": 366240,
+  "symbol": "Joystick_InitDevices",
+  "owner": "decomp/src/joystick.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "joystick-init-v1",
+  "scope": "Compare both probe outcomes per slot, ordered capability reads, shared writes, query arguments, return and complete device, position, capability and scale bytes. Exercise equal, reversed and high unsigned ranges. Mutate the unconditional slot zero enable to zero.",
+  "assumptions": [
+    "Authenticated 885-byte cdecl body called at VA 0x4180fa by Game_InitResources. Synchronous stdcall probes fill the shared buffer on success and leave it intact on error.",
+    "Check stack cleanup, guard, saved registers, DF, empty x87 and control word 0x37f. The linked C caller uses Wine WinMM and checks reset fields and slot enables independently of hardware."
+  ],
+  "exclusions": [
+    "No physical joystick input, polling, partial API writes, concurrency or game progression.",
+    "No private frame, volatile register, x87 instruction scheduling, status flags, alternate rounding modes or unmasked fault comparison."
+  ],
+  "fixtures": {
+    "tests/joystick_init/run.py": "4e547871204bad8d507de46921df8ede7d179af83a74bb8fdcd7aae041d9c7d0",
+    "tests/joystick_init/caller.c": "e8bd742f771952b086833ad4ac69a5fcf15af41fd999e4d5ee7a2c3129ddb650",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_harness_v2.py": "6d1d0b94e244847d7cf02e4edf0c2e385d6382aacfc1a9dddf38cfc4b44f2715",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82",
+    "tools/matching_core.py": "56bd7503aa01043143cef4193d8fdb48a2b4a35598776716fec28171c6c1d42c",
+    "tools/vendor_runtime.py": "746ce6e23d58a049150d14a811f75c2ea5fd51916817ee276c593271e7aca17b",
+    "tools/windows_tracking.py": "9c9c4fcf86246173048f5aab5f50ab1eba1218f6567c207fe91b8a574a701a38",
+    "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
+  },
+  "review": {
+    "commit": "d0d6c98c08eb68e3c3cd9673eb6c02fc7cddcbfd",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/joystick-init-v1/d0d6c98c08eb68e3c3cd9673eb6c02fc7cddcbfd",
+    "result": "build/joystick-init/ebf878fa26014eae91f8f38b1b8184ca/result.json",
+    "result_sha256": "19de89ad260f48ff65f53796c38f4eb6b5733cfa1ba71ea081bee31828097c42",
+    "owner_sha256": "72e15bc43a65ef142cbb047c23148d9a3f01fc6bcff09e1d53f75baf52ae4d25",
+    "link_report_sha256": "16aeed71318d39bce355c114a1b6f8c64562eb72d132e43adae67cb3b84c7600",
+    "cases_sha256": "7d23adf2946110f1c6f28e685c2b79c5588c3b4e36556ddf06fb1ca6d109af1f",
+    "cases": 7,
+    "mutation_detections": 7,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 86
+    }
+  }
+}

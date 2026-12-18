@@ -26,214 +26,91 @@ typedef char Joystick_CapsFlags96[(offsetof(JOYCAPSA, wCaps) == 96) ? 1 : -1];
 typedef char Joystick_CapsButtons108[(offsetof(JOYCAPSA, wMaxButtons) == 108) ? 1 : -1];
 typedef char Joystick_Position52[(sizeof(JOYINFOEX) == 52) ? 1 : -1];
 
-/* Native unsigned endpoint conversions share one eight-byte scratch slot.
- * All field locations and array strides follow the existing checked types. */
-enum {
-    Joystick_DeviceStride = sizeof(JoystickDeviceState),
-    Joystick_DeviceBytes = sizeof(g_joystickDevices),
-    Joystick_PositionStride = sizeof(JOYINFOEX),
-    Joystick_PositionBytes = sizeof(g_joystickPositions),
-    Joystick_Present = offsetof(JoystickDeviceState, present),
-    Joystick_Enabled = offsetof(JoystickDeviceState, enabled),
-    Joystick_QueryMode = offsetof(JoystickDeviceState, query_mode),
-    Joystick_ButtonCount = offsetof(JoystickDeviceState, button_count),
-    Joystick_Axes = offsetof(JoystickDeviceState, axes),
-    Joystick_Pov = offsetof(JoystickDeviceState, pov),
-    Joystick_Capabilities = offsetof(JoystickDeviceState, capabilities),
-    Joystick_Buttons = offsetof(JoystickDeviceState, buttons),
-    Joystick_MaxButtons = offsetof(JoystickDeviceState, max_buttons),
-    Joystick_ButtonWords = sizeof(JoystickButtons) / sizeof(uint32_t),
-    Joystick_AxisBytes = sizeof(int16_t),
-    Joystick_SavedRegisters = 3 * sizeof(uint32_t),
-    Joystick_ScratchLow = Joystick_SavedRegisters,
-    Joystick_ScratchHigh = Joystick_ScratchLow + sizeof(uint32_t),
-    Joystick_ScratchBytes = 2 * sizeof(uint32_t),
-    Joystick_ScaleElement = sizeof(double),
-    Joystick_ScaleRow = 2 * sizeof(double)
-};
-
-#define JOYSTICK_WIDE_WORD(value, zero) \
-    __asm mov dword ptr [esp + Joystick_ScratchLow], value \
-    __asm mov dword ptr [esp + Joystick_ScratchHigh], zero
-#define JOYSTICK_WIDE_LOAD \
-    __asm fild qword ptr [esp + Joystick_ScratchLow]
-#define JOYSTICK_SCALE_STORE(axis, device) do { \
-    __asm fsubp st(1), st(0) \
-    __asm fdivr qword ptr g_joystickPercentSpan \
-    __asm fstp qword ptr [g_joystickScales + axis * Joystick_ScaleRow + device * Joystick_ScaleElement] \
-    } while (0)
-
 /* @original Joystick_InitDevices (IGN_WIN.EXE @ 0x004596A0, original source unknown)
- * @fidelity EXACT
- * Native register/fault/x87 schedule; windows_joystick_device_one_schedule.md.
+ * @fidelity ADAPTED
  */
-__declspec(naked)
 int Joystick_InitDevices(void)
 {
-    __asm {
-        sub esp, Joystick_ScratchBytes
-        mov eax, offset g_joystickPositions
-        push ebx
-        push esi
-        push edi
-init_position:
-        mov dword ptr [eax], Joystick_PositionStride
-        add eax, Joystick_PositionStride
-        cmp eax, offset g_joystickPositions + Joystick_PositionBytes
-        jb short init_position
-        xor edx, edx
-        xor eax, eax
-        mov esi, 4
-        mov ebx, 1
-init_record:
-        lea edi, [g_joystickDevices + edx + Joystick_Buttons]
-        mov dword ptr [g_joystickDevices + edx + Joystick_Present], eax
-        mov dword ptr [g_joystickDevices + edx + Joystick_Enabled], eax
-        mov ecx, Joystick_ButtonWords
-        mov dword ptr [g_joystickDevices + edx + Joystick_ButtonCount], esi
-        add edx, Joystick_DeviceStride
-        cmp edx, Joystick_DeviceBytes
-        mov dword ptr [g_joystickDevices + edx + Joystick_QueryMode - Joystick_DeviceStride], ebx
-        mov word ptr [g_joystickDevices + edx + Joystick_Axes - Joystick_DeviceStride], ax
-        mov word ptr [g_joystickDevices + edx + Joystick_Axes + Joystick_AxisBytes - Joystick_DeviceStride], ax
-        mov word ptr [g_joystickDevices + edx + Joystick_Axes + 2 * Joystick_AxisBytes - Joystick_DeviceStride], ax
-        mov word ptr [g_joystickDevices + edx + Joystick_Axes + 3 * Joystick_AxisBytes - Joystick_DeviceStride], ax
-        mov word ptr [g_joystickDevices + edx + Joystick_Axes + 4 * Joystick_AxisBytes - Joystick_DeviceStride], ax
-        mov word ptr [g_joystickDevices + edx + Joystick_Axes + 5 * Joystick_AxisBytes - Joystick_DeviceStride], ax
-        mov word ptr [g_joystickDevices + edx + Joystick_Pov - Joystick_DeviceStride], ax
-        rep stosd
-        jl short init_record
-        push SIZE JOYCAPSA
-        xor edi, edi
-        push offset g_joystickCapabilities
-        mov esi, joyGetDevCapsA
-        push edi
-        call esi
-        test eax, eax
-        jne init_second_query
-        mov eax, g_joystickCapabilities.wCaps
-        mov ecx, g_joystickCapabilities.wMaxButtons
-        mov word ptr [g_joystickDevices + Joystick_Capabilities], ax
-        mov edx, g_joystickCapabilities.wXmax
-        mov word ptr [g_joystickDevices + Joystick_MaxButtons], cx
-        mov eax, g_joystickCapabilities.wXmin
-        mov dword ptr [g_joystickDevices + Joystick_Enabled], edi
-    }
-    __asm mov dword ptr [esp + Joystick_ScratchLow], edx
-    __asm mov dword ptr [g_joystickDevices + Joystick_Present], 1
-    __asm mov dword ptr [esp + Joystick_ScratchHigh], edi
-    JOYSTICK_WIDE_LOAD
-    __asm mov ecx, g_joystickCapabilities.wYmax
-    JOYSTICK_WIDE_WORD(eax, edi)
-    JOYSTICK_WIDE_LOAD
-    __asm mov edx, g_joystickCapabilities.wYmin
-    JOYSTICK_WIDE_WORD(ecx, edi)
-    JOYSTICK_SCALE_STORE(JOYSTICK_SCALE_X, 0);
-    JOYSTICK_WIDE_LOAD
-    __asm mov eax, g_joystickCapabilities.wZmax
-    JOYSTICK_WIDE_WORD(edx, edi)
-    JOYSTICK_WIDE_LOAD
-    __asm mov ecx, g_joystickCapabilities.wZmin
-    JOYSTICK_WIDE_WORD(eax, edi)
-    JOYSTICK_SCALE_STORE(JOYSTICK_SCALE_Y, 0);
-    JOYSTICK_WIDE_LOAD
-    __asm mov edx, g_joystickCapabilities.wRmax
-    JOYSTICK_WIDE_WORD(ecx, edi)
-    JOYSTICK_WIDE_LOAD
-    __asm mov eax, g_joystickCapabilities.wRmin
-    JOYSTICK_WIDE_WORD(edx, edi)
-    JOYSTICK_SCALE_STORE(JOYSTICK_SCALE_Z, 0);
-    JOYSTICK_WIDE_LOAD
-    __asm mov ecx, g_joystickCapabilities.wUmax
-    JOYSTICK_WIDE_WORD(eax, edi)
-    JOYSTICK_WIDE_LOAD
-    __asm mov edx, g_joystickCapabilities.wUmin
-    JOYSTICK_WIDE_WORD(ecx, edi)
-    JOYSTICK_SCALE_STORE(JOYSTICK_SCALE_R, 0);
-    JOYSTICK_WIDE_LOAD
-    JOYSTICK_WIDE_WORD(edx, edi)
-    JOYSTICK_WIDE_LOAD
-    JOYSTICK_SCALE_STORE(JOYSTICK_SCALE_U, 0);
-    __asm mov eax, g_joystickCapabilities.wVmax
-    __asm mov ecx, g_joystickCapabilities.wVmin
-    JOYSTICK_WIDE_WORD(eax, edi)
-    JOYSTICK_WIDE_LOAD
-    JOYSTICK_WIDE_WORD(ecx, edi)
-    JOYSTICK_WIDE_LOAD
-    JOYSTICK_SCALE_STORE(JOYSTICK_SCALE_V, 0);
-    __asm {
-init_second_query:
-        push SIZE JOYCAPSA
-        push offset g_joystickCapabilities
-        push 1
-        call esi
-        test eax, eax
-        jne init_done
-        xor ecx, ecx
-        mov eax, g_joystickCapabilities.wCaps
-        mov word ptr [g_joystickDevices + Joystick_DeviceStride + Joystick_Capabilities], ax
-        mov edx, g_joystickCapabilities.wMaxButtons
-        mov word ptr [g_joystickDevices + Joystick_DeviceStride + Joystick_MaxButtons], dx
-        mov ebx, g_joystickCapabilities.wXmax
-        mov eax, g_joystickCapabilities.wXmin
-        mov dword ptr [g_joystickDevices + Joystick_DeviceStride + Joystick_Enabled], ecx
-        mov dword ptr [g_joystickDevices + Joystick_DeviceStride + Joystick_Present], 1
-    }
-    JOYSTICK_WIDE_WORD(ebx, ecx)
-    JOYSTICK_WIDE_LOAD
-    __asm mov edx, g_joystickCapabilities.wYmax
-    JOYSTICK_WIDE_WORD(eax, ecx)
-    JOYSTICK_WIDE_LOAD
-    __asm mov ebx, g_joystickCapabilities.wYmin
-    JOYSTICK_WIDE_WORD(edx, ecx)
-    JOYSTICK_SCALE_STORE(JOYSTICK_SCALE_X, 1);
-    JOYSTICK_WIDE_LOAD
-    __asm mov eax, g_joystickCapabilities.wZmax
-    JOYSTICK_WIDE_WORD(ebx, ecx)
-    JOYSTICK_WIDE_LOAD
-    __asm mov edx, g_joystickCapabilities.wZmin
-    JOYSTICK_WIDE_WORD(eax, ecx)
-    JOYSTICK_SCALE_STORE(JOYSTICK_SCALE_Y, 1);
-    JOYSTICK_WIDE_LOAD
-    __asm mov ebx, g_joystickCapabilities.wRmax
-    JOYSTICK_WIDE_WORD(edx, ecx)
-    JOYSTICK_WIDE_LOAD
-    __asm mov eax, g_joystickCapabilities.wRmin
-    JOYSTICK_WIDE_WORD(ebx, ecx)
-    JOYSTICK_SCALE_STORE(JOYSTICK_SCALE_Z, 1);
-    JOYSTICK_WIDE_LOAD
-    __asm mov edx, g_joystickCapabilities.wUmax
-    JOYSTICK_WIDE_WORD(eax, ecx)
-    JOYSTICK_WIDE_LOAD
-    __asm mov ebx, g_joystickCapabilities.wUmin
-    JOYSTICK_WIDE_WORD(edx, ecx)
-    JOYSTICK_SCALE_STORE(JOYSTICK_SCALE_R, 1);
-    JOYSTICK_WIDE_LOAD
-    JOYSTICK_WIDE_WORD(ebx, ecx)
-    JOYSTICK_WIDE_LOAD
-    JOYSTICK_SCALE_STORE(JOYSTICK_SCALE_U, 1);
-    __asm mov eax, g_joystickCapabilities.wVmax
-    __asm mov edx, g_joystickCapabilities.wVmin
-    JOYSTICK_WIDE_WORD(eax, ecx)
-    JOYSTICK_WIDE_LOAD
-    JOYSTICK_WIDE_WORD(edx, ecx)
-    JOYSTICK_WIDE_LOAD
-    JOYSTICK_SCALE_STORE(JOYSTICK_SCALE_V, 1);
-    __asm {
-init_done:
-        mov eax, 1
-        pop edi
-        mov dword ptr [g_joystickDevices + Joystick_Enabled], 1
-        pop esi
-        pop ebx
-        add esp, Joystick_ScratchBytes
-        ret
-    }
-}
+    int id, i;
+    volatile JoystickDeviceState *device;
+    const volatile JOYCAPSA *caps = &g_joystickCapabilities;
 
-#undef JOYSTICK_WIDE_WORD
-#undef JOYSTICK_WIDE_LOAD
-#undef JOYSTICK_SCALE_STORE
+    for (id = 0; id < 2; ++id) {
+        g_joystickPositions[id].dwSize = sizeof(JOYINFOEX);
+    }
+
+    /* A failed query leaves the old capability words and scales intact. */
+    for (id = 0; id < 2; ++id) {
+        device = &g_joystickDevices[id];
+        device->present = 0;
+        device->enabled = 0;
+        device->button_count = 4;
+        device->query_mode = 1;
+        device->axes[0] = 0;
+        device->axes[1] = 0;
+        device->axes[2] = 0;
+        device->axes[3] = 0;
+        device->axes[4] = 0;
+        device->axes[5] = 0;
+        device->pov = 0;
+        for (i = 0; i < 8; ++i) {
+            device->buttons.words[i] = 0;
+        }
+    }
+
+    for (id = 0; id < 2; ++id) {
+        UINT xmax, xmin, ymax, ymin, zmax, zmin, rmax, rmin, umax, umin, vmax, vmin;
+        UINT flags, buttons;
+
+        if (joyGetDevCapsA(id, &g_joystickCapabilities, sizeof(JOYCAPSA)) != JOYERR_NOERROR) {
+            continue;
+        }
+        device = &g_joystickDevices[id];
+        /* The first query reads ahead before publishing each word. */
+        flags = caps->wCaps;
+        if (id == 0) {
+            buttons = caps->wMaxButtons;
+            device->capabilities = (uint16_t)flags;
+            xmax = caps->wXmax;
+            device->max_buttons = (uint16_t)buttons;
+        } else {
+            device->capabilities = (uint16_t)flags;
+            device->max_buttons = (uint16_t)caps->wMaxButtons;
+            xmax = caps->wXmax;
+        }
+        xmin = caps->wXmin;
+        device->enabled = 0;
+        device->present = 1;
+
+        /* Read one range ahead through U. Convert before subtraction,
+         * including reversed and zero spans. */
+        ymax = caps->wYmax;
+        ymin = caps->wYmin;
+        g_joystickScales[JOYSTICK_SCALE_X][id] =
+            g_joystickPercentSpan / ((double)xmax - (double)xmin);
+        zmax = caps->wZmax;
+        zmin = caps->wZmin;
+        g_joystickScales[JOYSTICK_SCALE_Y][id] =
+            g_joystickPercentSpan / ((double)ymax - (double)ymin);
+        rmax = caps->wRmax;
+        rmin = caps->wRmin;
+        g_joystickScales[JOYSTICK_SCALE_Z][id] =
+            g_joystickPercentSpan / ((double)zmax - (double)zmin);
+        umax = caps->wUmax;
+        umin = caps->wUmin;
+        g_joystickScales[JOYSTICK_SCALE_R][id] =
+            g_joystickPercentSpan / ((double)rmax - (double)rmin);
+        g_joystickScales[JOYSTICK_SCALE_U][id] =
+            g_joystickPercentSpan / ((double)umax - (double)umin);
+        vmax = caps->wVmax;
+        vmin = caps->wVmin;
+        g_joystickScales[JOYSTICK_SCALE_V][id] =
+            g_joystickPercentSpan / ((double)vmax - (double)vmin);
+    }
+
+    g_joystickDevices[0].enabled = 1;
+    return 1;
+}
 
 uint32_t g_joystickButtonMasks[32] = {
     0x00000001U, 0x00000002U, 0x00000004U, 0x00000008U,
