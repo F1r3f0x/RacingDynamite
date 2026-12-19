@@ -4450,29 +4450,33 @@ const volatile double g_raceEngineVoiceGhostVolumeScale = 35000.0; /* VA0047ACF8
 /* Original FP scratch lifetimes: X becomes the second factor, Z the first. */
 #define factor delta_z
 #define other_factor delta_x
+#define ENGINE_VOICE_FACTOR_C(OUT, DIST_SQ) do { \
+    int32_t _ev_c = (int32_t)(DIST_SQ); \
+    if (_ev_c != 0) { \
+        (OUT) = (g_raceEngineVoiceRadius - sqrt((double)_ev_c)) * g_raceEngineVoiceAttenuationScale; \
+    } else { \
+        (OUT) = 1.0; \
+    } \
+} while (0)
+
 /* @original sub_004452C0 (IGN_WIN.EXE @ 0x004452C0, original source unknown)
- * @fidelity EXACT
+ * Pure C engine and optional ghost voice update.
  */
 void sub_004452C0(void)
 {
     const volatile uint8_t *racer, *base;
     volatile SoundVoice *voice;
-    volatile RaceEngineDouble delta_x, delta_z;
-    uint32_t offset, low, high;
+    double delta_x, delta_z, factor_val, other_val;
+    uint32_t offset;
     int32_t converted, index, pitch, amplitude, frequency, handle;
+    union { double d; uint32_t w[2]; } ux, uz;
 
     offset = (uint32_t)g_ActiveVehicleIndex * 0x484cu;
     racer = (const volatile uint8_t *)((uint32_t)g_pGameRacerStates + offset);
     if (*(const volatile int32_t *)(racer + 0x354u) != 0 ||
         *(const volatile int32_t *)(racer + 0x358u) != 0 ||
         *(const volatile int32_t *)(racer + 0x35cu) != 0) goto engine_disabled;
-    __asm {
-        fld g_RaceTimer
-        fcomp g_raceEngineVoiceCinematicTime
-        fnstsw ax
-        test ah, 1
-        jnz engine_follow
-    }
+    if (g_RaceTimer < g_raceEngineVoiceCinematicTime) goto engine_follow;
     if (g_IsSplitScreen == 0) {
         base = g_pGameRacerStates;
         if (*(const volatile int32_t *)(base + 0x528u) == 1) goto engine_cinematic;
@@ -4485,84 +4489,35 @@ engine_cinematic:
     if (*(const volatile int32_t *)&g_CinematicCameraAngleState == 3) goto engine_follow;
     base = g_pGameRacerStates;
     if (*(const volatile int32_t *)(base + 0x604u) == 1) goto engine_follow;
-    __asm {
-        mov edx, racer
-        fld qword ptr [edx]
-        mov eax, g_CurrentTrackIndex
-        mov ecx, g_CinematicCameraAngleState
-        lea eax, [eax+eax*2]
-        fld qword ptr [edx+10h]
-        add eax, ecx
-        shl eax, 2
-        fsub dword ptr [g_TrackFlybyCameras+eax+eax*4+8]
-        fxch st(1)
-        fsub dword ptr [g_TrackFlybyCameras+eax+eax*4]
-        fabs
-        fstp qword ptr delta_x
-        fabs
-        fstp qword ptr delta_z
+    {
+        int32_t cam_idx = g_CurrentTrackIndex * 3 + g_CinematicCameraAngleState;
+        const float *cam = (const float *)g_TrackFlybyCameras + cam_idx * 5;
+        delta_x = fabs(*(const volatile double *)racer - (double)cam[0]);
+        delta_z = fabs(*(const volatile double *)(racer + 0x10u) - (double)cam[2]);
     }
     goto engine_distance;
 engine_follow:
-    __asm {
-        mov ecx, g_leaderVehicle4949A4
-        mov edx, racer
-        fld qword ptr [edx]
-        imul ecx, 484ch
-        fld qword ptr [edx+10h]
-        mov eax, g_pGameRacerStates
-        fsub qword ptr [eax+ecx+10h]
-        fxch st(1)
-        fsub qword ptr [eax+ecx]
-        fabs
-        fstp qword ptr delta_x
-        fabs
-        fstp qword ptr delta_z
+    {
+        const volatile uint8_t *leader = (const volatile uint8_t *)((uint32_t)g_pGameRacerStates + (uint32_t)g_leaderVehicle4949A4 * 0x484cu);
+        delta_x = fabs(*(const volatile double *)racer - *(const volatile double *)leader);
+        delta_z = fabs(*(const volatile double *)(racer + 0x10u) - *(const volatile double *)(leader + 0x10u));
     }
 engine_distance:
-    high = delta_x.words[1]; low = delta_x.words[0];
-    if (((high & 0x7fffffffu) | low) != 0) goto engine_scale;
-    high = delta_z.words[1]; low = delta_z.words[0];
-    if (((high & 0x7fffffffu) | low) == 0) goto engine_square;
-engine_scale:
-    __asm {
-        fld qword ptr delta_x
-        fmul g_raceEngineVoiceDistanceScale
-        fld qword ptr delta_z
-        fmul g_raceEngineVoiceDistanceScale
-        fxch st(1)
-        fstp qword ptr delta_x
-        fstp qword ptr delta_z
+    ux.d = delta_x;
+    uz.d = delta_z;
+    if (((ux.w[1] & 0x7fffffffu) | ux.w[0]) != 0 ||
+        ((uz.w[1] & 0x7fffffffu) | uz.w[0]) != 0) {
+        delta_x *= g_raceEngineVoiceDistanceScale;
+        delta_z *= g_raceEngineVoiceDistanceScale;
     }
-engine_square:
-    __asm {
-        fld qword ptr delta_x
-        fmul qword ptr delta_x
-        fld qword ptr delta_z
-        fmul qword ptr delta_z
-        faddp st(1), st(0)
-    }
-    ENGINE_VOICE_FACTOR(factor, 0);
-    ENGINE_VOICE_CLAMP(engine_primary);
+    ENGINE_VOICE_FACTOR_C(factor_val, delta_x * delta_x + delta_z * delta_z);
+    if (factor_val < 0.0) factor_val = 0.0;
     if (g_IsSplitScreen == 1 && g_SplitScreenMode == 0) {
-        __asm {
-            mov edx, racer
-            fld qword ptr [edx]
-            fld qword ptr [edx+10h]
-            mov eax, g_pGameRacerStates
-            fsub qword ptr [eax+485ch]
-            fxch st(1)
-            fsub qword ptr [eax+484ch]
-            fxch st(1)
-            fabs
-            fmul st(0), st(0)
-            fxch st(1)
-            fabs
-            fmul st(0), st(0)
-            faddp st(1), st(0)
-        }
-        ENGINE_VOICE_FACTOR(other_factor, 1);
-        ENGINE_VOICE_MAXIMUM(engine_primary_max);
+        const volatile uint8_t *p2 = (const volatile uint8_t *)((uint32_t)g_pGameRacerStates + 0x484cu);
+        double dx2 = fabs(*(const volatile double *)racer - *(const volatile double *)p2);
+        double dz2 = fabs(*(const volatile double *)(racer + 0x10u) - *(const volatile double *)(p2 + 0x10u));
+        ENGINE_VOICE_FACTOR_C(other_val, dx2 * dx2 + dz2 * dz2);
+        if (other_val > factor_val) factor_val = other_val;
     }
     converted = (int32_t)*(const volatile double *)(racer + 0x288u);
     index = (int32_t)((uint32_t)converted * 2u);
@@ -4578,12 +4533,7 @@ engine_square:
         offset = (uint32_t)g_ActiveVehicleIndex * 0x484cu;
         base = g_pGameRacerStates;
         amplitude = *(const volatile int8_t *)((uint32_t)base + offset + (uint32_t)index + 0x71fu);
-        delta_x.integer = amplitude;
-        __asm {fild delta_x.integer}
-        __asm {fmul qword ptr factor}
-        __asm {fmul g_raceEngineVoiceVolumeScale}
-        converted = (int32_t)_ftol();
-        voice->volume = converted;
+        voice->volume = (int32_t)((double)amplitude * factor_val * g_raceEngineVoiceVolumeScale);
     }
     offset = (uint32_t)g_ActiveVehicleIndex * 0x484cu;
     base = g_pGameRacerStates;
@@ -4597,12 +4547,7 @@ engine_square:
         offset = (uint32_t)g_ActiveVehicleIndex * 0x484cu;
         base = g_pGameRacerStates;
         amplitude = *(const volatile int8_t *)((uint32_t)base + offset + (uint32_t)index + 0x8afu);
-        delta_x.integer = amplitude;
-        __asm {fild delta_x.integer}
-        __asm {fmul qword ptr factor}
-        __asm {fmul g_raceEngineVoiceVolumeScale}
-        converted = (int32_t)_ftol();
-        voice->volume = converted;
+        voice->volume = (int32_t)((double)amplitude * factor_val * g_raceEngineVoiceVolumeScale);
     }
     goto optional_engine;
 engine_disabled:
@@ -4621,13 +4566,7 @@ optional_engine:
     if (*(const volatile int32_t *)(racer + 0x354u) != 0 ||
         *(const volatile int32_t *)(racer + 0x358u) != 0 ||
         *(const volatile int32_t *)(racer + 0x35cu) != 0) goto optional_disabled;
-    __asm {
-        fld g_RaceTimer
-        fcomp g_raceEngineVoiceCinematicTime
-        fnstsw ax
-        test ah, 1
-        jnz optional_follow
-    }
+    if (g_RaceTimer < g_raceEngineVoiceCinematicTime) goto optional_follow;
     if (g_IsSplitScreen == 0) {
         base = g_pGameRacerStates;
         if (*(const volatile int32_t *)(base + 0x528u) == 1) goto optional_cinematic;
@@ -4637,85 +4576,38 @@ optional_engine:
     if (*(const volatile int32_t *)(base + 0x528u) != 1 ||
         *(const volatile int32_t *)(base + 0x4d74u) != 1) goto optional_follow;
 optional_cinematic:
-    /* The optional voice deliberately omits the angle3 and +604 exclusions. */
-    __asm {
-        mov eax, g_CurrentTrackIndex
-        mov ecx, g_CinematicCameraAngleState
-        mov edx, g_ghostDescriptors525E40
-        lea eax, [eax+eax*2]
-        fild dword ptr [edx+4]
-        fild dword ptr [edx+0ch]
-        add eax, ecx
-        shl eax, 2
-        fsub dword ptr [g_TrackFlybyCameras+eax+eax*4+8]
-        fxch st(1)
-        fsub dword ptr [g_TrackFlybyCameras+eax+eax*4]
-        fabs
-        fstp qword ptr delta_x
-        fabs
-        fstp qword ptr delta_z
+    {
+        int32_t cam_idx = g_CurrentTrackIndex * 3 + g_CinematicCameraAngleState;
+        const float *cam = (const float *)g_TrackFlybyCameras + cam_idx * 5;
+        const volatile int32_t *ghost = (const volatile int32_t *)g_ghostDescriptors525E40;
+        delta_x = fabs((double)ghost[1] - (double)cam[0]);
+        delta_z = fabs((double)ghost[3] - (double)cam[2]);
     }
     goto optional_square;
 optional_follow:
-    __asm {
-        mov ecx, g_leaderVehicle4949A4
-        imul ecx, 484ch
-        mov eax, g_pGameRacerStates
-        add eax, ecx
-        mov edx, g_ghostDescriptors525E40
-        fild dword ptr [edx+4]
-        fild dword ptr [edx+0ch]
-        fxch st(1)
-        fsub qword ptr [eax]
-        fxch st(1)
-        fsub qword ptr [eax+10h]
-        fxch st(1)
-        fabs
-        fstp qword ptr delta_x
-        fabs
-        fstp qword ptr delta_z
+    {
+        const volatile uint8_t *leader = (const volatile uint8_t *)((uint32_t)g_pGameRacerStates + (uint32_t)g_leaderVehicle4949A4 * 0x484cu);
+        const volatile int32_t *ghost = (const volatile int32_t *)g_ghostDescriptors525E40;
+        delta_x = fabs((double)ghost[1] - *(const volatile double *)leader);
+        delta_z = fabs((double)ghost[3] - *(const volatile double *)(leader + 0x10u));
     }
 optional_square:
-    __asm {
-        fld qword ptr delta_x
-        fmul qword ptr delta_x
-        fld qword ptr delta_z
-        fmul qword ptr delta_z
-        faddp st(1), st(0)
-    }
-    ENGINE_VOICE_FACTOR(factor, 0);
-    ENGINE_VOICE_CLAMP(engine_optional);
+    ENGINE_VOICE_FACTOR_C(factor_val, delta_x * delta_x + delta_z * delta_z);
+    if (factor_val < 0.0) factor_val = 0.0;
     if (g_IsSplitScreen == 1) {
-        __asm {
-            mov eax, g_ghostDescriptors525E40
-            mov edx, g_pGameRacerStates
-            fild dword ptr [eax+4]
-            fild dword ptr [eax+0ch]
-            fxch st(1)
-            fsub qword ptr [edx+484ch]
-            fxch st(1)
-            fsub qword ptr [edx+485ch]
-            fxch st(1)
-            fabs
-            fmul st(0), st(0)
-            fxch st(1)
-            fabs
-            fmul st(0), st(0)
-            faddp st(1), st(0)
-        }
-        ENGINE_VOICE_FACTOR(other_factor, 1);
-        ENGINE_VOICE_MAXIMUM(engine_optional_max);
+        const volatile int32_t *ghost = (const volatile int32_t *)g_ghostDescriptors525E40;
+        const volatile uint8_t *p2 = (const volatile uint8_t *)((uint32_t)g_pGameRacerStates + 0x484cu);
+        double dx2 = fabs((double)ghost[1] - *(const volatile double *)p2);
+        double dz2 = fabs((double)ghost[3] - *(const volatile double *)(p2 + 0x10u));
+        ENGINE_VOICE_FACTOR_C(other_val, dx2 * dx2 + dz2 * dz2);
+        if (other_val > factor_val) factor_val = other_val;
     }
     voice = Audio_ResolveVoiceHandle(g_raceOptionalVoice603AD8);
     if (voice != NULL) {
-        __asm {fld qword ptr factor}
-        __asm {fmul g_raceEngineVoiceGhostVolumeScale}
-        converted = (int32_t)_ftol();
-        voice->volume = converted;
+        voice->volume = (int32_t)(factor_val * g_raceEngineVoiceGhostVolumeScale);
     }
     return;
 optional_disabled:
-    /* The original repeats the same optional lookup and zero-volume write. */
     voice = Audio_ResolveVoiceHandle(g_raceOptionalVoice603AD8);
     if (voice != NULL) voice->volume = 0;
     voice = Audio_ResolveVoiceHandle(g_raceOptionalVoice603AD8);
