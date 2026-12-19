@@ -1,0 +1,62 @@
+{
+  "race-vertical-body-v1": {
+    "rva": "0x23aa0",
+    "coff_symbol": "_sub_00423AA0",
+    "runner": "tests/race_body_batch/run_vertical.py",
+    "fixtures": [
+      "tests/race_body_batch/caller_vertical.c",
+      "tests/integer_edges/run.py",
+      "tests/font_scan/contract.py",
+      "tests/table_init/contract.py",
+      "tools/port_harness_v2.py",
+      "tools/port_leaf_contract.py",
+      "tools/lisa_port_contract.py",
+      "tools/matching_core.py",
+      "tools/vendor_runtime.py",
+      "tools/windows_tracking.py",
+      "tools/build_directplay_imports.py"
+    ],
+    "evidence_dir": "build/race-vertical-body",
+    "negative_exit": 86
+  },
+  "race-body-projection-v1": {
+    "rva": "0x23f70",
+    "coff_symbol": "_sub_00423F70",
+    "runner": "tests/race_body_batch/run_body.py",
+    "fixtures": [
+      "tests/race_body_batch/caller_body.c",
+      "tests/integer_edges/run.py",
+      "tests/font_scan/contract.py",
+      "tests/table_init/contract.py",
+      "tools/port_harness_v2.py",
+      "tools/port_leaf_contract.py",
+      "tools/lisa_port_contract.py",
+      "tools/matching_core.py",
+      "tools/vendor_runtime.py",
+      "tools/windows_tracking.py",
+      "tools/build_directplay_imports.py"
+    ],
+    "evidence_dir": "build/race-body-projection",
+    "negative_exit": 86
+  },
+  "race-elimination-check-v1": {
+    "rva": "0x23620",
+    "coff_symbol": "_sub_00423620",
+    "runner": "tests/race_body_batch/run_elim.py",
+    "fixtures": [
+      "tests/race_body_batch/caller_elim.c",
+      "tests/integer_edges/run.py",
+      "tests/font_scan/contract.py",
+      "tests/table_init/contract.py",
+      "tools/port_harness_v2.py",
+      "tools/port_leaf_contract.py",
+      "tools/lisa_port_contract.py",
+      "tools/matching_core.py",
+      "tools/vendor_runtime.py",
+      "tools/windows_tracking.py",
+      "tools/build_directplay_imports.py"
+    ],
+    "evidence_dir": "build/race-elimination-check",
+    "negative_exit": 86
+  }
+}

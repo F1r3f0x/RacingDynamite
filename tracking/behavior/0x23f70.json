@@ -1,0 +1,46 @@
+{
+  "rva": 147312,
+  "symbol": "sub_00423F70",
+  "owner": "decomp/src/race.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "race-body-projection-v1",
+  "scope": "Compare body acceleration clamping (including IEEE-754 NaN clamp to -0.5), lateral/longitudinal projection, damping, limit clamping and player-7 projection writes against 0x423F70. Mutate width * 50 to * 49.",
+  "assumptions": [
+    "Windows x86 cdecl ABI with empty x87 stack on entry and masked FP exceptions."
+  ],
+  "exclusions": [
+    "Caller-saved registers, condition flags and x87 residue.",
+    "Unmasked FP traps, arbitrary concurrent modifications and full gameplay."
+  ],
+  "fixtures": {
+    "tests/race_body_batch/run_body.py": "8a29a46a11278d7de30141f979478a61b46e3abc6ac0418e5a27e3b28e2652af",
+    "tests/race_body_batch/caller_body.c": "0f3d28d4efc80ee7411a343626e896babb83bd222f2b2eb580ce7b12e0df6b35",
+    "tests/integer_edges/run.py": "358d6a88b96fca49e4da817f5f6766bd7e94ef09abccff1404cb66cbf3b25dfb",
+    "tests/font_scan/contract.py": "cbf095437b152f8ff33f0a735545b43c35afc7266c56aa34692858ef423128f4",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_harness_v2.py": "6d1d0b94e244847d7cf02e4edf0c2e385d6382aacfc1a9dddf38cfc4b44f2715",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82",
+    "tools/matching_core.py": "56bd7503aa01043143cef4193d8fdb48a2b4a35598776716fec28171c6c1d42c",
+    "tools/vendor_runtime.py": "746ce6e23d58a049150d14a811f75c2ea5fd51916817ee276c593271e7aca17b",
+    "tools/windows_tracking.py": "9c9c4fcf86246173048f5aab5f50ab1eba1218f6567c207fe91b8a574a701a38",
+    "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
+  },
+  "review": {
+    "commit": "143507fdf445a82135ff894a613f6049fe85b15b",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/race-body-batch-v1",
+    "result": "build/race-body-projection/cc179d355f8f4eae914116347b59eee5/result.json",
+    "result_sha256": "76d46daf0a39b124a0ce3c4713c2ba06cc0806835dde29c783b5f1080cd2fb5d",
+    "owner_sha256": "a2afa45470d4fe2155b2e8a3f478c0e4fd62c5a16f9d4e4970f33177957e06e3",
+    "link_report_sha256": "7a1d4af7e838ebfdec581dbef4134821a4fa8b45267f86ee506a91243b481b8a",
+    "cases_sha256": "686d9e66200dda3da8de207c620e3c9710c24a5c86f3e4912fc62be59af8ed3f",
+    "cases": 7,
+    "mutation_detections": 6,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 86
+    }
+  }
+}

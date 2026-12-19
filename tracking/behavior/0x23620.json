@@ -1,0 +1,46 @@
+{
+  "rva": 144928,
+  "symbol": "sub_00423620",
+  "owner": "decomp/src/race.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "race-elimination-check-v1",
+  "scope": "Compare elimination candidate selection, blowup particle emission, localized notifications, last-survivor finish, network state/quit handling and g_RaceTimer < 0.0 reset gates against 0x423620. Mutate blowup flag 0x354 store from 1 to 2.",
+  "assumptions": [
+    "Windows x86 cdecl ABI with empty x87 stack on entry and masked FP exceptions."
+  ],
+  "exclusions": [
+    "Caller-saved registers, condition flags and x87 residue.",
+    "Unmasked FP traps, arbitrary concurrent modifications and full gameplay."
+  ],
+  "fixtures": {
+    "tests/race_body_batch/run_elim.py": "60f716f4ff15cc4fa70804dfcf6c23e7a82b76b6aefecc43f06854f5e9d31452",
+    "tests/race_body_batch/caller_elim.c": "d29d7fa89b80ba173e9d455b1d81c94fd4c3f823e94e2a4940e7e9238f19250d",
+    "tests/integer_edges/run.py": "358d6a88b96fca49e4da817f5f6766bd7e94ef09abccff1404cb66cbf3b25dfb",
+    "tests/font_scan/contract.py": "cbf095437b152f8ff33f0a735545b43c35afc7266c56aa34692858ef423128f4",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_harness_v2.py": "6d1d0b94e244847d7cf02e4edf0c2e385d6382aacfc1a9dddf38cfc4b44f2715",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82",
+    "tools/matching_core.py": "56bd7503aa01043143cef4193d8fdb48a2b4a35598776716fec28171c6c1d42c",
+    "tools/vendor_runtime.py": "746ce6e23d58a049150d14a811f75c2ea5fd51916817ee276c593271e7aca17b",
+    "tools/windows_tracking.py": "9c9c4fcf86246173048f5aab5f50ab1eba1218f6567c207fe91b8a574a701a38",
+    "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
+  },
+  "review": {
+    "commit": "143507fdf445a82135ff894a613f6049fe85b15b",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/race-body-batch-v1",
+    "result": "build/race-elimination-check/987d956da0a84044bcc355fc55aab526/result.json",
+    "result_sha256": "2fff3b08ab446d6023386a7fe73b8b428fa0ba3b58be1d1f2be84e0749989893",
+    "owner_sha256": "a2afa45470d4fe2155b2e8a3f478c0e4fd62c5a16f9d4e4970f33177957e06e3",
+    "link_report_sha256": "7a1d4af7e838ebfdec581dbef4134821a4fa8b45267f86ee506a91243b481b8a",
+    "cases_sha256": "f13271cc15a8fbdffc7e7165ddb5533f05ac188216f592d1f88ed766cd70d489",
+    "cases": 14,
+    "mutation_detections": 12,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 86
+    }
+  }
+}

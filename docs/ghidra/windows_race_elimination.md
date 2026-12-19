@@ -89,3 +89,14 @@ Full workflow,171 tests, fidelity, source/data/ownership/provenance/history/expo
 audits and the normal staged rebuild protect all617 prior matches. SQLite, SQL,
 inventory and both dashboards record fresh comparisons. Production linking still
 has missing storage/roots; exact executable equality remains unfinished.
+
+## Pure C port
+
+`sub_00423620` (`0x23620`, race elimination check) now has an assembly-free C
+implementation in `decomp/src/race.c`, reading `g_raceNetworkState[0]` and
+preserving the `g_RaceTimer < 0.0` reset gates, localized notifications,
+last-survivor finish and blowup emission. Contract `race-elimination-check-v1`
+(`tracking/behavior/0x23620.json`, 14 cases, 12 mutation detections) checks
+final state digests, ordered calls and a native Wine caller. Limits:
+uninitialized-stack fallback when zero candidates exist, caller-saved
+registers/flags and full gameplay are excluded.

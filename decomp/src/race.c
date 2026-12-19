@@ -12727,489 +12727,176 @@ const double g_raceBodyProjectionX = 15.0; /* VA00479BE8 */
 const double g_raceBodyProjectionY = 10.0; /* VA00479BF0 */
 const double g_raceBodyOuterProjection = 0.4; /* VA00479BF8 */
 
-/* @original sub_00423AA0 (IGN_WIN.EXE @ 0x00423AA0, original source unknown) */
-/* Native ST0/call/publication schedule exception: windows_race_vertical_body.md. */
-__declspec(naked)
+/* @original sub_00423AA0 (IGN_WIN.EXE @ 0x00423AA0, original source unknown)
+ * Pure C port of vertical body integration, ground bounce, fatal landing/blowup
+ * particle emission, impact audio, and finished-racer Y reset.
+ * See windows_race_vertical_body.md.
+ */
 void sub_00423AA0(int32_t index)
 {
-    enum { VB_DELTA=offsetof(RaceVerticalFrame,delta), VB_SPILL=offsetof(RaceVerticalFrame,spill) };
-    __asm {
-        sub esp, 0x10
-        push ebx
-        push esi
-        push edi
-        push ebp
-        mov edi, dword ptr [esp + 0x24]
-        mov eax, edi
-        shl eax, 8
-        add eax, edi
-        lea ecx, [eax + eax*8]
-        lea edx, [edi + ecx*2]
-        mov ecx, dword ptr [g_pGameRacerStates]
-        lea esi, [edx*4]
-        add ecx, esi
-        fld qword ptr [ecx + 0x128]
-        fsub qword ptr [ecx + 0x120]
-        fld qword ptr [ecx + 0x118]
-        fabs
-        fxch st(1)
-        fstp qword ptr [esp + VB_DELTA + 16]
-        fcomp qword ptr [g_raceVerticalSlowLimit]
-        fnstsw ax
-        test ah, 1
-        je capture_phase_0
-        fld qword ptr [esp + VB_DELTA + 16]
-        fabs
-        fcomp qword ptr [g_raceVerticalSlopeLimit]
-        fnstsw ax
-        test ah, 0x41
-        jne capture_phase_0
-        xor eax, eax
-        mov dword ptr [esp + VB_DELTA + 16], eax
-        mov dword ptr [esp + VB_DELTA + 20], eax
-    capture_phase_0:
-        fld qword ptr [ecx + 0x118]
-        fmul qword ptr [g_raceVerticalSlopeScale]
-        fabs
-        fcomp qword ptr [esp + VB_DELTA + 16]
-        fnstsw ax
-        test ah, 1
-        je capture_phase_1
-        xor eax, eax
-        mov dword ptr [esp + VB_DELTA + 16], eax
-        mov dword ptr [esp + VB_DELTA + 20], eax
-    capture_phase_1:
-        fld qword ptr [ecx + 0x20]
-        fadd qword ptr [g_raceVerticalGravity]
-        fstp qword ptr [ecx + 0x20]
-        mov eax, dword ptr [g_pGameRacerStates]
-        add eax, esi
-        fld qword ptr [eax + 8]
-        fsub qword ptr [eax + 0x20]
-        fstp qword ptr [eax + 8]
-        mov ecx, dword ptr [g_pGameRacerStates]
-        add ecx, esi
-        fld qword ptr [ecx + 0x120]
-        fadd qword ptr [g_raceVerticalRideHeight]
-        fcom qword ptr [ecx + 8]
-        fstp qword ptr [esp + VB_SPILL + 16]
-        fnstsw ax
-        test ah, 0x41
-        jne capture_phase_16
-        mov eax, dword ptr [esp + VB_SPILL + 20]
-        mov edx, dword ptr [esp + VB_SPILL + 16]
-        mov dword ptr [ecx + 0xc], eax
-        mov dword ptr [ecx + 8], edx
-        mov ecx, dword ptr [g_pGameRacerStates]
-        add ecx, esi
-        mov eax, dword ptr [ecx + 0x270]
-        test eax, eax
-        jne capture_phase_2
-        mov eax, dword ptr [esp + VB_DELTA + 20]
-        mov edx, dword ptr [esp + VB_DELTA + 16]
-        mov dword ptr [ecx + 0x24], eax
-        mov dword ptr [ecx + 0x20], edx
-        jmp capture_phase_16
-    capture_phase_2:
-        cmp eax, 1
-        jne capture_phase_16
-        fld qword ptr [ecx + 0x20]
-        fcomp qword ptr [g_raceVerticalBounceThreshold]
-        add ecx, 0x20
-        fnstsw ax
-        fld qword ptr [ecx]
-        test ah, 0x41
-        jne capture_phase_3
-        fmul qword ptr [g_raceVerticalHardBounce]
-        jmp capture_phase_4
-    capture_phase_3:
-        fmul qword ptr [g_raceVerticalSoftBounce]
-    capture_phase_4:
-        fstp qword ptr [ecx]
-        mov eax, dword ptr [g_pGameRacerStates]
-        fld qword ptr [eax + esi + 0x20]
-        fcomp qword ptr [g_raceVerticalBounceFloor]
-        lea ecx, [eax + esi + 0x20]
-        fnstsw ax
-        test ah, 1
-        je capture_phase_5
-        mov dword ptr [ecx], 0
-        mov dword ptr [ecx + 4], 0xc02e0000
-    capture_phase_5:
-        mov eax, dword ptr [g_pGameRacerStates]
-        mov dword ptr [eax + esi + 0x270], 0
-        mov eax, dword ptr [g_pGameRacerStates]
-        mov dword ptr [eax + esi + 0x278], 1
-        mov ecx, dword ptr [g_pGameRacerStates]
-        add ecx, esi
-        mov eax, dword ptr [ecx + 0x170]
-        cmp eax, 0x64
-        je capture_phase_9
-        cmp eax, 0x6e
-        jl capture_phase_6
-        cmp eax, 0x82
-        jle capture_phase_7
-    capture_phase_6:
-        cmp eax, 0x14
-        jl capture_phase_8
-        cmp eax, 0x1e
-        jge capture_phase_8
-    capture_phase_7:
-        mov eax, dword ptr [ecx + 0x274]
-        cmp eax, 1
-        je capture_phase_9
-    capture_phase_8:
-        fld qword ptr [esp + VB_DELTA + 16]
-        fcomp qword ptr [g_raceVerticalFatalSlope]
-        fnstsw ax
-        test ah, 1
-        je capture_phase_10
-    capture_phase_9:
-        mov ebx, 1
-        mov dword ptr [ecx + 0x354], ebx
-        mov dword ptr [g_raceParticleScratch], 3
-        mov ebp, dword ptr [g_pGameRacerStates]
-        add ebp, esi
-        fld qword ptr [ebp + 0x48]
-        fmul qword ptr [g_raceVerticalFixed]
-        call _ftol
-        mov dword ptr [g_raceParticleScratch + 4], eax
-        fld qword ptr [ebp + 8]
-        fmul qword ptr [g_raceVerticalFixed]
-        call _ftol
-        mov dword ptr [g_raceParticleScratch + 8], eax
-        fld qword ptr [ebp + 0x50]
-        fmul qword ptr [g_raceVerticalFixed]
-        call _ftol
-        mov dword ptr [g_raceParticleScratch + 12], eax
-        mov dword ptr [g_raceParticleScratch + 16], edi
-        push offset g_raceParticleScratch
-        mov dword ptr [g_raceParticleScratch + 28], ebx
-        mov dword ptr [g_raceParticleScratch + 20], 0
-        mov dword ptr [g_raceParticleScratch + 24], 0x50
-        call sub_00434380
-        add esp, 4
-        mov ecx, dword ptr [g_pGameRacerStates]
-        mov dword ptr [ecx + esi + 0x4844], 0xffffffff
-    capture_phase_10:
-        mov ecx, dword ptr [g_pGameRacerStates]
-        add ecx, esi
-        mov eax, dword ptr [ecx + 0x170]
-        cmp eax, 0x65
-        je capture_phase_13
-        cmp eax, 0x82
-        jl capture_phase_11
-        cmp eax, 0x96
-        jle capture_phase_12
-    capture_phase_11:
-        cmp eax, 0x1e
-        jl capture_phase_14
-        cmp eax, 0x28
-        jge capture_phase_14
-    capture_phase_12:
-        mov eax, dword ptr [ecx + 0x274]
-        cmp eax, 1
-        jne capture_phase_14
-    capture_phase_13:
-        mov dword ptr [ecx + 0x358], 1
-        mov dword ptr [g_raceParticleScratch], 7
-        mov ebx, dword ptr [g_pGameRacerStates]
-        add ebx, esi
-        fld qword ptr [ebx + 0x48]
-        fmul qword ptr [g_raceVerticalFixed]
-        call _ftol
-        mov dword ptr [g_raceParticleScratch + 4], eax
-        fld qword ptr [ebx + 8]
-        fmul qword ptr [g_raceVerticalFixed]
-        call _ftol
-        mov dword ptr [g_raceParticleScratch + 8], eax
-        fld qword ptr [ebx + 0x50]
-        fmul qword ptr [g_raceVerticalFixed]
-        call _ftol
-        push offset g_raceParticleScratch
-        mov dword ptr [g_raceParticleScratch + 12], eax
-        mov dword ptr [g_raceParticleScratch + 20], 0
-        mov dword ptr [g_raceParticleScratch + 24], 0x50
-        mov dword ptr [g_raceParticleScratch + 16], edi
-        call sub_00434380
-        add esp, 4
-        mov ecx, dword ptr [g_pGameRacerStates]
-        mov dword ptr [ecx + esi + 0x4844], 0xfffffffe
-    capture_phase_14:
-        mov edi, dword ptr [g_pGameRacerStates]
-        add edi, esi
-        fld qword ptr [edi + 0x20]
-        fmul qword ptr [g_raceVerticalVolumeScale]
-        fabs
-        fadd qword ptr [g_raceVerticalVolumeBias]
-        call _ftol
-        cmp eax, 0x10000
-        mov esi, eax
-        jle capture_phase_15
-        mov esi, 0x10000
-    capture_phase_15:
-        fld qword ptr [edi + 0x10]
-        call _ftol
-        fld qword ptr [edi]
-        mov dword ptr [esp + VB_SPILL + 16], eax
-        sub esp, 4
-        fild dword ptr [esp + VB_SPILL + 20]
-        fstp dword ptr [esp]
-        call _ftol
-        mov dword ptr [esp + VB_SPILL + 20], eax
-        sub esp, 4
-        fild dword ptr [esp + VB_SPILL + 24]
-        push 0
-        push 0x55f0
-        push esi
-        push 0
-        push 3
-        push 2
-        fstp dword ptr [esp + 0x18]
-        push 0
-        call Race_PlaySpatialSound
-        add esp, 0x24
-    capture_phase_16:
-        mov eax, dword ptr [g_pGameRacerStates]
-        mov ecx, dword ptr [eax + 0x528]
-        cmp ecx, 1
-        jne capture_phase_18
-        mov ecx, dword ptr [eax + 0x604]
-        cmp ecx, 1
-        jne capture_phase_18
-        mov eax, 1
-        mov ecx, dword ptr [g_NumRacers]
-        cmp ecx, eax
-        jle capture_phase_18
-        mov ecx, 0x484c
-        xor edx, edx
-        mov esi, 0x409c2000
-    capture_phase_17:
-        mov edi, dword ptr [g_pGameRacerStates]
-        add ecx, 0x484c
-        inc eax
-        mov dword ptr [edi + ecx - 0x4844], edx
-        mov dword ptr [edi + ecx - 0x4840], esi
-        cmp dword ptr [g_NumRacers], eax
-        jg capture_phase_17
-    capture_phase_18:
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, 0x10
-        ret
+    uint32_t offset = (uint32_t)index * 18508u;
+    uint8_t *racer = (uint8_t *)g_pGameRacerStates + offset;
+    double delta, ride, neg_floor;
+    int32_t i, surface, vol;
+    float sound_x, sound_z;
+
+    delta = *(double *)(racer + 0x128) - *(double *)(racer + 0x120);
+    if (fabs(*(double *)(racer + 0x118)) < g_raceVerticalSlowLimit &&
+        !(fabs(delta) <= g_raceVerticalSlopeLimit)) {
+        delta = 0.0;
+    }
+    if (fabs(*(double *)(racer + 0x118) * g_raceVerticalSlopeScale) < delta) {
+        delta = 0.0;
+    }
+
+    *(double *)(racer + 0x20) += g_raceVerticalGravity;
+    racer = (uint8_t *)g_pGameRacerStates + offset;
+    *(double *)(racer + 0x08) -= *(double *)(racer + 0x20);
+    racer = (uint8_t *)g_pGameRacerStates + offset;
+    ride = *(double *)(racer + 0x120) + g_raceVerticalRideHeight;
+    if (!(ride <= *(double *)(racer + 0x08))) {
+        *(double *)(racer + 0x08) = ride;
+        racer = (uint8_t *)g_pGameRacerStates + offset;
+        if (*(int32_t *)(racer + 0x270) == 0) {
+            *(double *)(racer + 0x20) = delta;
+        } else if (*(int32_t *)(racer + 0x270) == 1) {
+            if (!(*(double *)(racer + 0x20) <= g_raceVerticalBounceThreshold))
+                *(double *)(racer + 0x20) *= g_raceVerticalHardBounce;
+            else
+                *(double *)(racer + 0x20) *= g_raceVerticalSoftBounce;
+            racer = (uint8_t *)g_pGameRacerStates + offset;
+            neg_floor = g_raceVerticalBounceFloor;
+            if (*(double *)(racer + 0x20) < neg_floor)
+                *(double *)(racer + 0x20) = -15.0;
+            racer = (uint8_t *)g_pGameRacerStates + offset;
+            *(int32_t *)(racer + 0x270) = 0;
+            *(int32_t *)(racer + 0x278) = 1;
+
+            racer = (uint8_t *)g_pGameRacerStates + offset;
+            surface = *(int32_t *)(racer + 0x170);
+            if (surface == 0x64 ||
+                (((surface >= 0x6e && surface <= 0x82) || (surface >= 0x14 && surface < 0x1e)) &&
+                 *(int32_t *)(racer + 0x274) == 1) ||
+                delta < g_raceVerticalFatalSlope) {
+                *(int32_t *)(racer + 0x354) = 1;
+                g_raceParticleScratch.type = 3;
+                g_raceParticleScratch.pos_x = (int32_t)(*(double *)(racer + 0x48) * g_raceVerticalFixed);
+                g_raceParticleScratch.pos_y = (int32_t)(*(double *)(racer + 0x08) * g_raceVerticalFixed);
+                g_raceParticleScratch.pos_z = (int32_t)(*(double *)(racer + 0x50) * g_raceVerticalFixed);
+                g_raceParticleScratch.vel_x = index;
+                g_raceParticleScratch.vel_y = 0;
+                g_raceParticleScratch.vel_z = 0x50;
+                g_raceParticleScratch.drag = 1;
+                sub_00434380((const SceneryParticle *)&g_raceParticleScratch);
+                racer = (uint8_t *)g_pGameRacerStates + offset;
+                *(int32_t *)(racer + 0x4844) = -1;
+            }
+
+            racer = (uint8_t *)g_pGameRacerStates + offset;
+            surface = *(int32_t *)(racer + 0x170);
+            if (surface == 0x65 ||
+                (((surface >= 0x82 && surface <= 0x96) || (surface >= 0x1e && surface < 0x28)) &&
+                 *(int32_t *)(racer + 0x274) == 1)) {
+                *(int32_t *)(racer + 0x358) = 1;
+                g_raceParticleScratch.type = 7;
+                g_raceParticleScratch.pos_x = (int32_t)(*(double *)(racer + 0x48) * g_raceVerticalFixed);
+                g_raceParticleScratch.pos_y = (int32_t)(*(double *)(racer + 0x08) * g_raceVerticalFixed);
+                g_raceParticleScratch.pos_z = (int32_t)(*(double *)(racer + 0x50) * g_raceVerticalFixed);
+                g_raceParticleScratch.vel_x = index;
+                g_raceParticleScratch.vel_y = 0;
+                g_raceParticleScratch.vel_z = 0x50;
+                sub_00434380((const SceneryParticle *)&g_raceParticleScratch);
+                racer = (uint8_t *)g_pGameRacerStates + offset;
+                *(int32_t *)(racer + 0x4844) = -2;
+            }
+
+            racer = (uint8_t *)g_pGameRacerStates + offset;
+            vol = (int32_t)(fabs(*(double *)(racer + 0x20) * g_raceVerticalVolumeScale) + g_raceVerticalVolumeBias);
+            if (vol > 0x10000)
+                vol = 0x10000;
+            sound_z = (float)(int32_t)*(double *)(racer + 0x10);
+            sound_x = (float)(int32_t)*(double *)(racer + 0x00);
+            Race_PlaySpatialSound(0, 2, 3, 0, vol, 0x55f0, 0, sound_x, sound_z);
+        }
+    }
+
+    if (*(int32_t *)((uint8_t *)g_pGameRacerStates + 0x528) == 1 &&
+        *(int32_t *)((uint8_t *)g_pGameRacerStates + 0x604) == 1) {
+        for (i = 1; i < g_NumRacers; ++i) {
+            *(double *)((uint8_t *)g_pGameRacerStates + (uint32_t)i * 18508u + 0x08) = 1800.0;
+        }
     }
 }
 
-/* @original sub_00423F70 (IGN_WIN.EXE @ 0x00423F70, original source unknown) */
-/* Native ST0/call/publication schedule exception: windows_race_vertical_body.md. */
-__declspec(naked)
+/* @original sub_00423F70 (IGN_WIN.EXE @ 0x00423F70, original source unknown)
+ * Pure C port of body acceleration projection, damping, clamping, and
+ * player-7 projection table writes. See windows_race_vertical_body.md.
+ */
 void sub_00423F70(int32_t index)
 {
-    enum { BV_SPILL=offsetof(RaceBodyFrame,spill), BV_DZ=offsetof(RaceBodyFrame,dz), BV_DX=offsetof(RaceBodyFrame,dx) };
-    __asm {
-        mov edx, dword ptr [esp + 4]
-        sub esp, 0x18
-        mov eax, edx
-        shl eax, 8
-        push ebx
-        push esi
-        add eax, edx
-        push edi
-        mov esi, dword ptr [g_pGameRacerStates]
-        push ebp
-        lea ecx, [eax + eax*8]
-        lea ebx, [edx + ecx*2]
-        lea ecx, [ebx*4]
-        add esi, ecx
-        fld qword ptr [esi + 0x18]
-        fsub qword ptr [esi + 0x30]
-        fld qword ptr [esi + 0x28]
-        fsub qword ptr [esi + 0x40]
-        fxch st(1)
-        fstp qword ptr [esp + BV_DX + 16]
-        fstp qword ptr [esp + BV_DZ + 16]
-        fld qword ptr [esp + BV_DX + 16]
-        fcomp qword ptr [g_raceBodyAccelerationMaximum]
-        fnstsw ax
-        test ah, 0x41
-        jne capture_phase_0
-        mov dword ptr [esp + BV_DX + 16], 0
-        mov dword ptr [esp + BV_DX + 20], 0x3fe00000
-    capture_phase_0:
-        fld qword ptr [esp + BV_DX + 16]
-        fcomp qword ptr [g_raceBodyAccelerationMinimum]
-        fnstsw ax
-        test ah, 1
-        je capture_phase_1
-        mov dword ptr [esp + BV_DX + 16], 0
-        mov dword ptr [esp + BV_DX + 20], 0xbfe00000
-    capture_phase_1:
-        fld qword ptr [esp + BV_DZ + 16]
-        fcomp qword ptr [g_raceBodyAccelerationMaximum]
-        fnstsw ax
-        test ah, 0x41
-        jne capture_phase_2
-        mov dword ptr [esp + BV_DZ + 16], 0
-        mov dword ptr [esp + BV_DZ + 20], 0x3fe00000
-    capture_phase_2:
-        fld qword ptr [esp + BV_DZ + 16]
-        fcomp qword ptr [g_raceBodyAccelerationMinimum]
-        fnstsw ax
-        test ah, 1
-        je capture_phase_3
-        mov dword ptr [esp + BV_DZ + 16], 0
-        mov dword ptr [esp + BV_DZ + 20], 0xbfe00000
-    capture_phase_3:
-        fld qword ptr [g_raceBodyTurn]
-        fsub qword ptr [esi + 0xf8]
-        fld st(0)
-        fsin
-        fmul qword ptr [esp + BV_DX + 16]
-        fxch st(1)
-        fcos
-        fmul qword ptr [esp + BV_DZ + 16]
-        fxch st(1)
-        fstp qword ptr [esp + BV_SPILL + 16]
-        fadd qword ptr [esp + BV_SPILL + 16]
-        fld qword ptr [g_raceBodyTurn]
-        fxch st(1)
-        fmul qword ptr [g_raceBodyLateralScale]
-        fadd qword ptr [esi + 0xb8]
-        fstp qword ptr [esi + 0xb8]
-        mov eax, dword ptr [g_pGameRacerStates]
-        add eax, ecx
-        fsub qword ptr [eax + 0xf8]
-        fld st(0)
-        fsin
-        fmul qword ptr [esp + BV_DZ + 16]
-        fxch st(1)
-        fcos
-        fmul qword ptr [esp + BV_DX + 16]
-        fxch st(1)
-        fstp qword ptr [esp + BV_SPILL + 16]
-        fsubr qword ptr [esp + BV_SPILL + 16]
-        fmul qword ptr [g_raceBodyLongitudinalScale]
-        fadd qword ptr [eax + 0xc0]
-        fstp qword ptr [eax + 0xc0]
-        mov eax, dword ptr [g_pGameRacerStates]
-        add eax, ecx
-        fld qword ptr [eax + 0xd0]
-        fmul qword ptr [eax + 0xc0]
-        fstp qword ptr [eax + 0xc0]
-        mov eax, dword ptr [g_pGameRacerStates]
-        add eax, ecx
-        fld qword ptr [eax + 0xc8]
-        fmul qword ptr [eax + 0xb8]
-        fstp qword ptr [eax + 0xb8]
-        mov esi, dword ptr [g_pGameRacerStates]
-        add esi, ecx
-        fld qword ptr [esi + 0xe0]
-        fcomp qword ptr [esi + 0xc0]
-        fnstsw ax
-        test ah, 1
-        je capture_phase_4
-        mov eax, dword ptr [esi + 0xe4]
-        mov dword ptr [esi + 0xc4], eax
-        mov ebx, dword ptr [esi + 0xe0]
-        mov dword ptr [esi + 0xc0], ebx
-    capture_phase_4:
-        mov esi, dword ptr [g_pGameRacerStates]
-        add esi, ecx
-        fld qword ptr [esi + 0xe0]
-        fchs
-        fcom qword ptr [esi + 0xc0]
-        fstp qword ptr [esp + BV_SPILL + 16]
-        fnstsw ax
-        test ah, 0x41
-        jne capture_phase_5
-        mov eax, dword ptr [esp + BV_SPILL + 20]
-        mov ebx, dword ptr [esp + BV_SPILL + 16]
-        mov dword ptr [esi + 0xc4], eax
-        mov dword ptr [esi + 0xc0], ebx
-    capture_phase_5:
-        mov esi, dword ptr [g_pGameRacerStates]
-        add esi, ecx
-        fld qword ptr [esi + 0xd8]
-        fcomp qword ptr [esi + 0xb8]
-        fnstsw ax
-        test ah, 1
-        je capture_phase_6
-        mov eax, dword ptr [esi + 0xdc]
-        mov dword ptr [esi + 0xbc], eax
-        mov ebx, dword ptr [esi + 0xd8]
-        mov dword ptr [esi + 0xb8], ebx
-    capture_phase_6:
-        mov esi, dword ptr [g_pGameRacerStates]
-        add esi, ecx
-        fld qword ptr [esi + 0xd8]
-        fchs
-        fcom qword ptr [esi + 0xb8]
-        fstp qword ptr [esp + BV_SPILL + 16]
-        fnstsw ax
-        test ah, 0x41
-        jne capture_phase_7
-        mov eax, dword ptr [esp + BV_SPILL + 20]
-        mov ebx, dword ptr [esp + BV_SPILL + 16]
-        mov dword ptr [esi + 0xbc], eax
-        mov dword ptr [esi + 0xb8], ebx
-    capture_phase_7:
-        lea eax, [edx + edx*8]
-        mov esi, dword ptr [g_pGamePlayers]
-        lea ebx, [edx + eax*2]
-        cmp dword ptr [esi + ebx*4], 7
-        jne capture_phase_8
-        lea eax, [edx + edx*4]
-        mov edi, dword ptr [g_pGameRacerStates]
-        add edi, ecx
-        lea edx, [eax + eax*4]
-        fld qword ptr [edi + 0xc0]
-        fmul qword ptr [g_raceBodyInnerProjection]
-        lea esi, [edx*8]
-        fadd qword ptr [g_raceBodyProjectionX]
-        call _ftol
-        mov dword ptr [g_raceBodyProjection + esi], eax
-        fld qword ptr [edi + 0xb8]
-        fmul qword ptr [g_raceBodyInnerProjection]
-        fadd qword ptr [g_raceBodyProjectionY]
-        call _ftol
-        mov dword ptr [g_raceBodyProjection + esi + 8], eax
-        fld qword ptr [edi + 0xc0]
-        fmul qword ptr [g_raceBodyOuterProjection]
-        fadd qword ptr [g_raceBodyProjectionX]
-        call _ftol
-        mov dword ptr [g_raceBodyProjection + esi + 12], eax
-        fld qword ptr [edi + 0xb8]
-        fmul qword ptr [g_raceBodyOuterProjection]
-        fadd qword ptr [g_raceBodyProjectionY]
-        call _ftol
-        mov dword ptr [g_raceBodyProjection + esi + 20], eax
-        fld qword ptr [edi + 0xc0]
-        fadd qword ptr [g_raceBodyProjectionX]
-        call _ftol
-        mov dword ptr [g_raceBodyProjection + esi + 24], eax
-        fld qword ptr [edi + 0xb8]
-        fadd qword ptr [g_raceBodyProjectionY]
-        call _ftol
-        mov ecx, dword ptr [g_raceProjectionWidth552D80]
-        mov dword ptr [g_raceBodyProjection + esi + 32], eax
-        lea eax, [ecx + ecx*4]
-        mov ecx, dword ptr [g_raceProjectionHeight552F5C]
-        lea eax, [eax + eax*4]
-        lea edx, [ecx + ecx*4]
-        add eax, eax
-        mov dword ptr [g_raceBodyProjection + esi + 112], eax
-        lea eax, [edx + edx*4]
-        add eax, eax
-        mov dword ptr [g_raceBodyProjection + esi + 116], eax
-    capture_phase_8:
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, 0x18
-        ret
+    union { double d; uint32_t w[2]; } bits;
+    uint32_t offset = (uint32_t)index * 18508u;
+    uint8_t *racer = (uint8_t *)g_pGameRacerStates + offset;
+    double dx, dz, angle, limit;
+    int dx_nan, dz_nan;
+
+    dx = *(double *)(racer + 0x18) - *(double *)(racer + 0x30);
+    dz = *(double *)(racer + 0x28) - *(double *)(racer + 0x40);
+    /* Preserve original x87 status-bit NaN behavior: unordered clamps to -0.5.
+     * Check IEEE-754 bits directly because VC4.2 tests C3 alone for ==/!=. */
+    bits.d = dx;
+    dx_nan = ((bits.w[1] & 0x7ff00000u) == 0x7ff00000u) && (((bits.w[1] & 0x000fffffu) | bits.w[0]) != 0u);
+    bits.d = dz;
+    dz_nan = ((bits.w[1] & 0x7ff00000u) == 0x7ff00000u) && (((bits.w[1] & 0x000fffffu) | bits.w[0]) != 0u);
+    if (!dx_nan && dx > g_raceBodyAccelerationMaximum)
+        dx = 0.5;
+    if (dx_nan || dx < g_raceBodyAccelerationMinimum)
+        dx = -0.5;
+    if (!dz_nan && dz > g_raceBodyAccelerationMaximum)
+        dz = 0.5;
+    if (dz_nan || dz < g_raceBodyAccelerationMinimum)
+        dz = -0.5;
+
+    angle = g_raceBodyTurn - *(double *)(racer + 0xf8);
+    *(double *)(racer + 0xb8) += (cos(angle) * dz + sin(angle) * dx) * g_raceBodyLateralScale;
+    racer = (uint8_t *)g_pGameRacerStates + offset;
+    angle = g_raceBodyTurn - *(double *)(racer + 0xf8);
+    *(double *)(racer + 0xc0) += (sin(angle) * dz - cos(angle) * dx) * g_raceBodyLongitudinalScale;
+
+    racer = (uint8_t *)g_pGameRacerStates + offset;
+    *(double *)(racer + 0xc0) = *(double *)(racer + 0xd0) * *(double *)(racer + 0xc0);
+    racer = (uint8_t *)g_pGameRacerStates + offset;
+    *(double *)(racer + 0xb8) = *(double *)(racer + 0xc8) * *(double *)(racer + 0xb8);
+
+    racer = (uint8_t *)g_pGameRacerStates + offset;
+    limit = *(double *)(racer + 0xe0);
+    if (!(limit >= *(double *)(racer + 0xc0)))
+        *(double *)(racer + 0xc0) = limit;
+    racer = (uint8_t *)g_pGameRacerStates + offset;
+    limit = -*(double *)(racer + 0xe0);
+    if (limit > *(double *)(racer + 0xc0))
+        *(double *)(racer + 0xc0) = limit;
+
+    racer = (uint8_t *)g_pGameRacerStates + offset;
+    limit = *(double *)(racer + 0xd8);
+    if (!(limit >= *(double *)(racer + 0xb8)))
+        *(double *)(racer + 0xb8) = limit;
+    racer = (uint8_t *)g_pGameRacerStates + offset;
+    limit = -*(double *)(racer + 0xd8);
+    if (limit > *(double *)(racer + 0xb8))
+        *(double *)(racer + 0xb8) = limit;
+
+    if (*(int32_t *)((uint8_t *)g_pGamePlayers + (uint32_t)index * 76u) == 7) {
+        int32_t *proj = (int32_t *)((uint8_t *)g_raceBodyProjection + (uint32_t)index * 200u);
+        racer = (uint8_t *)g_pGameRacerStates + offset;
+        proj[0] = (int32_t)(*(double *)(racer + 0xc0) * g_raceBodyInnerProjection + g_raceBodyProjectionX);
+        proj[2] = (int32_t)(*(double *)(racer + 0xb8) * g_raceBodyInnerProjection + g_raceBodyProjectionY);
+        proj[3] = (int32_t)(*(double *)(racer + 0xc0) * g_raceBodyOuterProjection + g_raceBodyProjectionX);
+        proj[5] = (int32_t)(*(double *)(racer + 0xb8) * g_raceBodyOuterProjection + g_raceBodyProjectionY);
+        proj[6] = (int32_t)(*(double *)(racer + 0xc0) + g_raceBodyProjectionX);
+        proj[8] = (int32_t)(*(double *)(racer + 0xb8) + g_raceBodyProjectionY);
+        proj[28] = g_raceProjectionWidth552D80 * 50;
+        proj[29] = g_raceProjectionHeight552F5C * 50;
     }
 }
 
@@ -13223,354 +12910,129 @@ char g_raceEliminationGerman[]="%s IST AUSGESCHIEDEN"; /* VA00499208 */
 char g_raceEliminationEnglish[]="%s IS OUT"; /* VA00499220 */
 char g_raceEliminationLogFormat[]="BIL %d RACEEND %d BLOW %.3f"; /* VA0049922C */
 
-/* @original sub_00423620 (IGN_WIN.EXE @ 0x00423620, original source unknown) */
-/* Native ST0/call/publication schedule exception: windows_race_elimination.md. */
-__declspec(naked)
+/* @original sub_00423620 (IGN_WIN.EXE @ 0x00423620, original source unknown)
+ * Pure C port of race elimination check, blowup particle emission, localized
+ * notification, last-survivor finish, and network quit handling.
+ * See windows_race_elimination.md.
+ */
 void sub_00423620(void)
 {
-    enum { EL_TEXT=offsetof(RaceEliminationFrame,text) };
-    __asm {
-        sub esp, 0x64
-        mov eax, dword ptr [g_NumRacers]
-        push ebx
-        push esi
-        push edi
-        xor ebx, ebx
-        push ebp
-        xor edi, edi
-        cmp eax, ebx
-        jle elimination_phase_2
-        mov ecx, dword ptr [g_pGameRacerStates]
-        xor esi, esi
-        add ecx, 0x374
-    elimination_phase_0:
-        mov edx, dword ptr [ecx + 0x1b4]
-        test edx, edx
-        jne elimination_phase_1
-        mov edx, dword ptr [ecx]
-        cmp edx, ebx
-        jle elimination_phase_1
-        mov ebx, edx
-    elimination_phase_1:
-        add ecx, 0x484c
-        dec eax
-        jne elimination_phase_0
-    elimination_phase_2:
-        xor eax, eax
-        mov ecx, dword ptr [g_NumRacers]
-        cmp ecx, eax
-        jle elimination_phase_5
-        mov ecx, dword ptr [g_pGameRacerStates]
-        mov esi, dword ptr [esp + EL_TEXT + 16]
-        add ecx, 0x528
-    elimination_phase_3:
-        mov edx, dword ptr [ecx]
-        test edx, edx
-        jne elimination_phase_4
-        mov edx, dword ptr [ecx - 0x1b4]
-        cmp edx, ebx
-        jge elimination_phase_4
-        inc edi
-        mov esi, eax
-    elimination_phase_4:
-        add ecx, 0x484c
-        inc eax
-        cmp dword ptr [g_NumRacers], eax
-        jg elimination_phase_3
-        jmp elimination_phase_6
-    elimination_phase_5:
-        mov esi, dword ptr [esp + EL_TEXT + 16]
-    elimination_phase_6:
-        cmp edi, 1
-        jne elimination_phase_7
-        mov eax, dword ptr [g_raceNetworkState]
-        cmp eax, 4
-        jne elimination_phase_8
-    elimination_phase_7:
-        mov eax, dword ptr [g_gameNetworkEventCode]
-        cmp eax, 3
-        jne elimination_phase_28
-        mov eax, dword ptr [g_raceNetworkState]
-        cmp eax, 4
-        jne elimination_phase_28
-    elimination_phase_8:
-        mov eax, dword ptr [g_gameNetworkEventCode]
-        cmp eax, 3
-        jne elimination_phase_9
-        mov eax, dword ptr [g_raceNetworkState]
-        cmp eax, 4
-        jne elimination_phase_9
-        mov esi, dword ptr [g_gameQuittingPlayerIndex]
-    elimination_phase_9:
-        mov eax, esi
-        shl eax, 8
-        add eax, esi
-        lea ecx, [eax + eax*8]
-        lea edx, [esi + ecx*2]
-        mov ecx, dword ptr [g_pGameRacerStates]
-        lea edi, [edx*4]
-        add ecx, edi
-        mov eax, dword ptr [ecx + 0x610]
-        mov ebx, dword ptr [ecx + 0x60c]
-        and eax, 0x7fffffff
-        or eax, ebx
-        jne elimination_phase_28
-        mov eax, dword ptr [ecx + 0x610]
-        mov ecx, dword ptr [ecx + 0x528]
-        push eax
-        push ebx
-        push ecx
-        mov ebx, 1
-        push esi
-        push offset g_raceEliminationLogFormat
-        call Log_Printf
-        add esp, 0x14
-        mov ecx, dword ptr [g_pGameRacerStates]
-        mov dword ptr [ecx + edi + 0x354], ebx
-        mov dword ptr [g_raceParticleScratch], 3
-        mov ebp, dword ptr [g_pGameRacerStates]
-        add ebp, edi
-        fld qword ptr [ebp + 0x48]
-        fmul qword ptr [g_raceEliminationSpawnScale]
-        call _ftol
-        mov dword ptr [g_raceParticleScratch + 4], eax
-        fld qword ptr [ebp + 8]
-        fmul qword ptr [g_raceEliminationSpawnScale]
-        call _ftol
-        mov dword ptr [g_raceParticleScratch + 8], eax
-        fld qword ptr [ebp + 0x50]
-        fmul qword ptr [g_raceEliminationSpawnScale]
-        xor ebp, ebp
-        call _ftol
-        mov dword ptr [g_raceParticleScratch + 12], eax
-        mov dword ptr [g_raceParticleScratch + 16], esi
-        push offset g_raceParticleScratch
-        mov dword ptr [g_raceParticleScratch + 20], ebp
-        mov dword ptr [g_raceParticleScratch + 24], 0x50
-        mov dword ptr [g_raceParticleScratch + 28], ebx
-        call sub_00434380
-        add esp, 4
-        mov eax, dword ptr [g_pGameRacerStates]
-        sub esp, 4
-        sub esp, 4
-        mov dword ptr [eax + edi + 0x60c], ebp
-        mov dword ptr [eax + edi + 0x610], 0x3ff00000
-        mov eax, dword ptr [g_pGameRacerStates]
-        push ebp
-        push 0x55f0
-        push 0xc000
-        fld qword ptr [eax + 0x10]
-        push ebp
-        push 4
-        fstp dword ptr [esp + 0x18]
-        fld qword ptr [eax]
-        push 2
-        push ebp
-        fstp dword ptr [esp + 0x1c]
-        call Race_PlaySpatialSound
-        add esp, 0x24
-        mov ecx, dword ptr [g_pGameRacerStates]
-        mov dword ptr [ecx + edi + 0x528], ebx
-        mov eax, dword ptr [g_pGameRacerStates]
-        add eax, edi
-        mov edx, dword ptr [eax + 0x39c]
-        mov dword ptr [eax + 0x3a0], edx
-        cmp dword ptr [g_IsSplitScreen], ebp
-        jne elimination_phase_10
-        mov eax, dword ptr [g_pGameRacerStates]
-        cmp dword ptr [eax + 0x528], ebx
-        je elimination_phase_11
-    elimination_phase_10:
-        mov eax, dword ptr [g_IsSplitScreen]
-        cmp eax, 1
-        jne elimination_phase_12
-        mov eax, dword ptr [g_pGameRacerStates]
-        mov ecx, dword ptr [eax + 0x528]
-        cmp ecx, 1
-        jne elimination_phase_12
-        mov ecx, dword ptr [eax + 0x4d74]
-        cmp ecx, 1
-        jne elimination_phase_12
-    elimination_phase_11:
-        fldz
-        fcomp qword ptr [g_RaceTimer]
-        fnstsw ax
-        test ah, 0x41
-        jne elimination_phase_12
-        xor eax, eax
-        mov dword ptr [g_RaceTimer], eax
-        mov dword ptr [g_resetShake527F40], eax
-        mov dword ptr [g_RaceTimer + 4], eax
-        mov dword ptr [g_resetShake527F40 + 4], eax
-    elimination_phase_12:
-        mov eax, dword ptr [g_gameSavedSettings + 0x593]
-        test eax, eax
-        jne elimination_phase_13
-        lea eax, [esi + esi*8]
-        mov ecx, dword ptr [g_pGamePlayers]
-        lea eax, [esi + eax*2]
-        lea eax, [ecx + eax*4]
-        add eax, 0x3c
-        push eax
-        push offset g_raceEliminationEnglish
-        jmp elimination_phase_18
-    elimination_phase_13:
-        mov eax, dword ptr [g_gameSavedSettings + 0x593]
-        cmp eax, 1
-        jne elimination_phase_14
-        lea eax, [esi + esi*8]
-        mov ecx, dword ptr [g_pGamePlayers]
-        lea eax, [esi + eax*2]
-        lea eax, [ecx + eax*4]
-        add eax, 0x3c
-        push eax
-        push offset g_raceEliminationGerman
-        jmp elimination_phase_18
-    elimination_phase_14:
-        mov eax, dword ptr [g_gameSavedSettings + 0x593]
-        cmp eax, 2
-        jne elimination_phase_15
-        lea eax, [esi + esi*8]
-        mov ecx, dword ptr [g_pGamePlayers]
-        lea eax, [esi + eax*2]
-        lea eax, [ecx + eax*4]
-        add eax, 0x3c
-        push eax
-        push offset g_raceEliminationItalian
-        jmp elimination_phase_18
-    elimination_phase_15:
-        mov eax, dword ptr [g_gameSavedSettings + 0x593]
-        cmp eax, 3
-        jne elimination_phase_16
-        lea eax, [esi + esi*8]
-        mov ecx, dword ptr [g_pGamePlayers]
-        lea eax, [esi + eax*2]
-        lea eax, [ecx + eax*4]
-        add eax, 0x3c
-        push eax
-        push offset g_raceEliminationSpanish
-        jmp elimination_phase_18
-    elimination_phase_16:
-        mov eax, dword ptr [g_gameSavedSettings + 0x593]
-        cmp eax, 4
-        jne elimination_phase_17
-        lea eax, [esi + esi*8]
-        mov ecx, dword ptr [g_pGamePlayers]
-        lea eax, [esi + eax*2]
-        lea eax, [ecx + eax*4]
-        add eax, 0x3c
-        push eax
-        push offset g_raceEliminationSwedish
-        jmp elimination_phase_18
-    elimination_phase_17:
-        mov eax, dword ptr [g_gameSavedSettings + 0x593]
-        cmp eax, 5
-        jne elimination_phase_19
-        lea eax, [esi + esi*8]
-        mov ecx, dword ptr [g_pGamePlayers]
-        lea eax, [esi + eax*2]
-        lea eax, [ecx + eax*4]
-        add eax, 0x3c
-        push eax
-        push offset g_raceEliminationFrench
-    elimination_phase_18:
-        lea edx, [esp + EL_TEXT + 24]
-        push edx
-        call sprintf
-        add esp, 0xc
-    elimination_phase_19:
-        mov eax, dword ptr [g_IsSplitScreen]
-        test eax, eax
-        jne elimination_phase_20
-        push -1
-        jmp elimination_phase_21
-    elimination_phase_20:
-        lea eax, [esp + EL_TEXT + 16]
-        push 0
-        push 8
-        push 0x50
-        push eax
-        call Race_AddNotification
-        add esp, 0x10
-        push 1
-    elimination_phase_21:
-        lea eax, [esp + EL_TEXT + 20]
-        push 8
-        push 0x50
-        push eax
-        call Race_AddNotification
-        add esp, 0x10
-        mov eax, dword ptr [g_variable553280]
-        inc eax
-        mov ecx, dword ptr [g_resetEliminationCount527F24]
-        dec ecx
-        mov dword ptr [g_variable553280], eax
-        mov dword ptr [g_resetEliminationCount527F24], ecx
-        cmp ecx, 1
-        jne elimination_phase_25
-        xor ebx, ebx
-        xor edi, edi
-        cmp dword ptr [g_NumRacers], ebx
-        jle elimination_phase_25
-        mov edx, offset g_resetShake527F40
-        xor ecx, ecx
-    elimination_phase_22:
-        mov eax, dword ptr [g_pGameRacerStates]
-        mov ebp, dword ptr [eax + ecx + 0x528]
-        lea eax, [eax + ecx + 0x528]
-        test ebp, ebp
-        jne elimination_phase_24
-        fldz
-        mov dword ptr [eax], 1
-        mov eax, dword ptr [g_pGameRacerStates]
-        add eax, ecx
-        mov ebp, dword ptr [eax + 0x39c]
-        mov dword ptr [eax + 0x3a0], ebp
-        fcomp qword ptr [g_RaceTimer]
-        fnstsw ax
-        test ah, 0x41
-        jne elimination_phase_23
-        mov dword ptr [g_RaceTimer], ebx
-        mov dword ptr [edx], ebx
-        mov dword ptr [g_RaceTimer + 4], ebx
-    elimination_phase_23:
-        mov eax, dword ptr [g_NumRacers]
-        mov dword ptr [g_variable553280], eax
-    elimination_phase_24:
-        add edx, 4
-        add ecx, 0x484c
-        inc edi
-        mov eax, dword ptr [g_NumRacers]
-        cmp eax, edi
-        jg elimination_phase_22
-    elimination_phase_25:
-        mov eax, dword ptr [g_raceNetworkState]
-        cmp eax, 3
-        jne elimination_phase_26
-        mov dword ptr [g_gameNetworkEventCode], 3
-        mov dword ptr [g_gameQuittingPlayerIndex], esi
-    elimination_phase_26:
-        test esi, esi
-        je elimination_phase_27
-        cmp esi, 1
-        jne elimination_phase_28
-        mov eax, dword ptr [g_IsSplitScreen]
-        cmp eax, 1
-        jne elimination_phase_28
-    elimination_phase_27:
-        mov dword ptr [g_CinematicCameraAngleState], 3
-        mov dword ptr [g_leaderDebounceTimer4949A8], 0x64
-        xor eax, eax
-        mov dword ptr [g_RaceTimer], eax
-        mov dword ptr [g_resetShake527F40 + esi*4], eax
-        mov dword ptr [g_RaceTimer + 4], eax
-    elimination_phase_28:
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, 0x64
-        ret
+    int32_t i, best_score = 0, candidate_count = 0, victim = 0;
+    uint32_t offset;
+    uint8_t *racer;
+    char text[100];
+    const char *fmt = NULL;
+    int32_t lang;
+
+    for (i = 0; i < g_NumRacers; ++i) {
+        racer = (uint8_t *)g_pGameRacerStates + (uint32_t)i * 18508u;
+        if (*(int32_t *)(racer + 0x528) == 0 && *(int32_t *)(racer + 0x374) > best_score)
+            best_score = *(int32_t *)(racer + 0x374);
+    }
+
+    for (i = 0; i < g_NumRacers; ++i) {
+        racer = (uint8_t *)g_pGameRacerStates + (uint32_t)i * 18508u;
+        if (*(int32_t *)(racer + 0x528) == 0 && *(int32_t *)(racer + 0x374) < best_score) {
+            candidate_count++;
+            victim = i;
+        }
+    }
+
+    if (!((candidate_count == 1 && g_raceNetworkState[0] != 4) ||
+          (g_gameNetworkEventCode == 3 && g_raceNetworkState[0] == 4))) {
+        return;
+    }
+
+    if (g_gameNetworkEventCode == 3 && g_raceNetworkState[0] == 4)
+        victim = g_gameQuittingPlayerIndex;
+
+    offset = (uint32_t)victim * 18508u;
+    racer = (uint8_t *)g_pGameRacerStates + offset;
+    if (*(double *)(racer + 0x60c) != 0.0)
+        return;
+
+    Log_Printf(g_raceEliminationLogFormat, victim, *(int32_t *)(racer + 0x528), *(double *)(racer + 0x60c));
+    racer = (uint8_t *)g_pGameRacerStates + offset;
+    *(int32_t *)(racer + 0x354) = 1;
+    g_raceParticleScratch.type = 3;
+    g_raceParticleScratch.pos_x = (int32_t)(*(double *)(racer + 0x48) * g_raceEliminationSpawnScale);
+    g_raceParticleScratch.pos_y = (int32_t)(*(double *)(racer + 0x08) * g_raceEliminationSpawnScale);
+    g_raceParticleScratch.pos_z = (int32_t)(*(double *)(racer + 0x50) * g_raceEliminationSpawnScale);
+    g_raceParticleScratch.vel_x = victim;
+    g_raceParticleScratch.vel_y = 0;
+    g_raceParticleScratch.vel_z = 0x50;
+    g_raceParticleScratch.drag = 1;
+    sub_00434380((const SceneryParticle *)&g_raceParticleScratch);
+
+    racer = (uint8_t *)g_pGameRacerStates + offset;
+    *(double *)(racer + 0x60c) = 1.0;
+    {
+        uint8_t *r0 = (uint8_t *)g_pGameRacerStates;
+        float sound_z = (float)*(double *)(r0 + 0x10);
+        float sound_x = (float)*(double *)(r0 + 0x00);
+        Race_PlaySpatialSound(0, 2, 4, 0, 0xc000, 0x55f0, 0, sound_x, sound_z);
+    }
+
+    racer = (uint8_t *)g_pGameRacerStates + offset;
+    *(int32_t *)(racer + 0x528) = 1;
+    *(int32_t *)(racer + 0x3a0) = *(int32_t *)(racer + 0x39c);
+
+    if ((g_IsSplitScreen == 0 && *(int32_t *)((uint8_t *)g_pGameRacerStates + 0x528) == 1) ||
+        (g_IsSplitScreen == 1 && *(int32_t *)((uint8_t *)g_pGameRacerStates + 0x528) == 1 &&
+         *(int32_t *)((uint8_t *)g_pGameRacerStates + 0x4d74) == 1)) {
+        if (g_RaceTimer < 0.0) {
+            g_RaceTimer = 0.0;
+            g_resetShake527F40[0] = 0;
+            g_resetShake527F40[1] = 0;
+        }
+    }
+
+    lang = *(int32_t *)((uint8_t *)&g_gameSavedSettings + 0x593);
+    if (lang == 0) fmt = g_raceEliminationEnglish;
+    else if (lang == 1) fmt = g_raceEliminationGerman;
+    else if (lang == 2) fmt = g_raceEliminationItalian;
+    else if (lang == 3) fmt = g_raceEliminationSpanish;
+    else if (lang == 4) fmt = g_raceEliminationSwedish;
+    else if (lang == 5) fmt = g_raceEliminationFrench;
+    if (fmt != NULL) {
+        const char *name = (const char *)((uint8_t *)g_pGamePlayers + (uint32_t)victim * 76u + 0x3c);
+        sprintf(text, fmt, name);
+    }
+
+    if (g_IsSplitScreen != 0) {
+        Race_AddNotification(text, 0x50, 8, 0);
+        Race_AddNotification(text, 0x50, 8, 1);
+    } else {
+        Race_AddNotification(text, 0x50, 8, -1);
+    }
+
+    g_variable553280 += 1;
+    g_resetEliminationCount527F24 -= 1;
+    if (g_resetEliminationCount527F24 == 1) {
+        for (i = 0; i < g_NumRacers; ++i) {
+            racer = (uint8_t *)g_pGameRacerStates + (uint32_t)i * 18508u;
+            if (*(int32_t *)(racer + 0x528) == 0) {
+                *(int32_t *)(racer + 0x528) = 1;
+                *(int32_t *)(racer + 0x3a0) = *(int32_t *)(racer + 0x39c);
+                if (g_RaceTimer < 0.0) {
+                    g_RaceTimer = 0.0;
+                    g_resetShake527F40[i] = 0;
+                }
+                g_variable553280 = g_NumRacers;
+            }
+        }
+    }
+
+    if (g_raceNetworkState[0] == 3) {
+        g_gameNetworkEventCode = 3;
+        g_gameQuittingPlayerIndex = victim;
+    }
+
+    if (victim == 0 || (victim == 1 && g_IsSplitScreen == 1)) {
+        g_CinematicCameraAngleState = 3;
+        g_leaderDebounceTimer4949A8 = 0x64;
+        g_RaceTimer = 0.0;
+        g_resetShake527F40[victim] = 0;
     }
 }
 

@@ -83,3 +83,14 @@ well as previous roots. SQLite, SQL, inventory and both dashboards record actual
 results; no exact executable equality is asserted.
 
 Later shared image-backing recovery: [windows_zero_fill_layout.md](windows_zero_fill_layout.md). The complete PE zero region supplies physical backing without assigning individual buffer capacities; the incomplete arrays/non-owning views and unchecked indexing remain. Historical linking limitations above are retained as prior results.
+
+## Pure C ports
+
+`sub_00423AA0` (`0x23aa0`, vertical body update) and `sub_00423F70`
+(`0x23f70`, body acceleration projection) now have assembly-free C
+implementations in `decomp/src/race.c`. `sub_00423F70` checks IEEE-754 NaN bits
+directly so unordered inputs clamp to `-0.5` matching the original x87 status
+gates under VC4.2 `/O2`. Contracts `race-vertical-body-v1` (18 cases, 15
+mutation detections) and `race-body-projection-v1` (7 cases, 6 mutation
+detections) verify final digests, ordered events and native Wine callers. Limits:
+caller-saved registers/flags, unmasked FP traps and gameplay are excluded.
