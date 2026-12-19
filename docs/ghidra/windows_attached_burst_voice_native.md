@@ -197,3 +197,13 @@ supersedes the corresponding differing schedules and earlier private names/offse
 It recovers the complete64-byte original configuration numeric view, including
 25600.0 and other cells without direct reads. All earlier identities, other game
 data and old assertions/guards remain. Earlier measurements are historical.
+
+## Surface voice in C
+
+`sub_00444FA0` (`0x44fa0`) now has an assembly-free C port in
+`decomp/src/race.c`. Contract `surface-voice-v1`
+(`tracking/behavior/0x44fa0.json`, 21 cases, 4 mutation detections) checks the
+mute path, cinematic/split-screen gates, second-listener X-twice read, selector
+9-to-4 wrap, high-only volume clamp, ordered `Audio_ResolveVoiceHandle` calls
+and voice writes, plus a native Wine caller. Limits: audio playback, caller
+integration and caller-saved registers/flags are excluded.

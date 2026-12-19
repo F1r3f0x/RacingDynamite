@@ -4295,284 +4295,93 @@ extern int32_t g_raceSurfaceVoiceRates[9];
 typedef char RaceSurfaceVoiceRateView36[(sizeof(g_raceSurfaceVoiceRates) == 36) ? 1 : -1];
 
 /* @original sub_00444FA0 (IGN_WIN.EXE @ 0x00444FA0, original source unknown)
- * @fidelity EXACT
+ * Pure C port preserving the mute path, cinematic/split-screen gates,
+ * second-listener X-twice read, selector 9->4 wrap, high-only volume clamp,
+ * and ordered voice updates. See windows_attached_burst_voice_native.md.
  */
-/* Complete native schedule; see windows_attached_burst_voice_native.md. */
-__declspec(naked)
 void sub_00444FA0(void)
 {
-    /* Borrowed native stack and outgoing-call view; no C storage is allocated. */
-    typedef struct SurfaceVoiceNativeFrame {
-        unsigned int saved_ebp, saved_edi, saved_esi, saved_ebx;
-        int32_t converted;
-        void *return_address;
-    } SurfaceVoiceNativeFrame;
-    enum {
-        SV_WORD=sizeof(unsigned int),
-        SV_BASE=0,
-        SV_FRAME_BYTES=offsetof(SurfaceVoiceNativeFrame,return_address)-SV_BASE,
-        SV_LOCAL_BYTES=SV_FRAME_BYTES-4*SV_WORD,
-        SV_CONVERTED=offsetof(SurfaceVoiceNativeFrame,converted),
-        SV_CAMERA_Z=2*sizeof(float),
-        SV_VOLUME=offsetof(SoundVoice,volume),
-        SV_FREQUENCY=offsetof(SoundVoice,frequency)
-    };
-    typedef char SurfaceVoiceNativeFrameSize[(sizeof(SurfaceVoiceNativeFrame)==24)?1:-1];
-    typedef char SurfaceVoiceNativeFrameFrame[(SV_WORD==4 && SV_FRAME_BYTES==20 && SV_LOCAL_BYTES==4)?1:-1];
-    typedef char SurfaceVoiceNativeFrameFields[(SV_CONVERTED==16)?1:-1];
-    typedef char SurfaceVoiceNativeFrameVoice[(SV_CAMERA_Z==8 && sizeof(g_TrackFlybyCameras)==420 && SV_VOLUME==12 && SV_FREQUENCY==16 && sizeof(SoundVoice)==36)?1:-1];
-    __asm {
-        sub esp, SV_LOCAL_BYTES
-        push ebx
-        push esi
-        push edi
-        mov esi, dword ptr [g_ActiveVehicleIndex]
-        push ebp
-        mov eax, esi
-        shl esi, 8
-        add esi, eax
-        lea ecx, [esi + esi*8]
-        lea esi, [eax + ecx*2]
-        mov eax, dword ptr [g_pGameRacerStates]
-        mov edx, dword ptr [eax + esi*4 + 0x354]
-        lea esi, [eax + esi*4]
-        test edx, edx
-        jne surface_mute_voices
-        mov eax, dword ptr [esi + 0x358]
-        test eax, eax
-        jne surface_mute_voices
-        mov eax, dword ptr [esi + 0x35c]
-        test eax, eax
-        jne surface_mute_voices
-        mov eax, dword ptr [esi + 0x270]
-        test eax, eax
-        jne surface_mute_voices
-        fld qword ptr [g_RaceTimer]
-        fcomp qword ptr [g_raceSurfaceVoiceCinematicTime]
-        fnstsw ax
-        test ah, 1
-        jne surface_follow_listener
-        mov eax, dword ptr [g_IsSplitScreen]
-        test eax, eax
-        jne short surface_split_finish
-        mov eax, dword ptr [g_pGameRacerStates]
-        mov ecx, dword ptr [eax + 0x528]
-        cmp ecx, 1
-        je short surface_cinematic_gate
-surface_split_finish:
-        mov eax, dword ptr [g_IsSplitScreen]
-        cmp eax, 1
-        jne short surface_follow_listener
-        mov eax, dword ptr [g_pGameRacerStates]
-        mov ecx, dword ptr [eax + 0x528]
-        cmp ecx, 1
-        jne short surface_follow_listener
-        mov ecx, dword ptr [eax + 0x4d74]
-        cmp ecx, 1
-        jne short surface_follow_listener
-surface_cinematic_gate:
-        mov eax, dword ptr [g_CinematicCameraAngleState]
-        cmp eax, 3
-        je short surface_follow_listener
-        mov eax, dword ptr [g_pGameRacerStates]
-        mov ecx, dword ptr [eax + 0x604]
-        cmp ecx, 1
-        je short surface_follow_listener
-        fld qword ptr [esi]
-        mov eax, dword ptr [g_CurrentTrackIndex]
-        mov ecx, dword ptr [g_CinematicCameraAngleState]
-        lea eax, [eax + eax*2]
-        add eax, ecx
-        shl eax, 2
-        fsub dword ptr [g_TrackFlybyCameras + eax + eax*4]
-        lea edi, [eax + eax*4]
-        fabs
-        call _ftol
-        fld qword ptr [esi + 0x10]
-        fsub dword ptr [g_TrackFlybyCameras + SV_CAMERA_Z + edi]
-        mov ebx, eax
-        jmp short surface_finish_difference
-surface_follow_listener:
-        mov edi, dword ptr [g_leaderVehicle4949A4]
-        mov eax, edi
-        fld qword ptr [esi]
-        shl edi, 8
-        add edi, eax
-        lea ecx, [edi + edi*8]
-        lea edi, [eax + ecx*2]
-        mov eax, dword ptr [g_pGameRacerStates]
-        fsub qword ptr [eax + edi*4]
-        lea edi, [eax + edi*4]
-        fabs
-        call _ftol
-        fld qword ptr [esi + 0x10]
-        fsub qword ptr [edi + 0x10]
-        mov ebx, eax
-surface_finish_difference:
-        fabs
-        call _ftol
-        mov edi, eax
-        test ebx, ebx
-        jne short surface_scale_differences
-        test edi, edi
-        je short surface_square_distance
-surface_scale_differences:
-        mov dword ptr [esp + SV_CONVERTED], ebx
-        fild dword ptr [esp + SV_CONVERTED]
-        fmul qword ptr [g_raceSurfaceVoiceDistanceScale]
-        call _ftol
-        mov ebx, eax
-        mov dword ptr [esp + SV_CONVERTED], edi
-        fild dword ptr [esp + SV_CONVERTED]
-        fmul qword ptr [g_raceSurfaceVoiceDistanceScale]
-        call _ftol
-        mov edi, eax
-surface_square_distance:
-        imul edi, edi
-        imul ebx, ebx
-        lea ecx, [ebx + edi]
-        test ecx, ecx
-        je short surface_first_zero
-        mov dword ptr [esp + SV_CONVERTED], ecx
-        fild dword ptr [esp + SV_CONVERTED]
-        fsqrt
-        fsubr qword ptr [g_raceSurfaceVoiceRadius]
-        fmul qword ptr [g_raceSurfaceVoiceAttenuationScale]
-        call _ftol
-        jmp short surface_clamp_first
-surface_first_zero:
-        mov eax, 0x5dc
-        sub eax, ecx
-        mov ecx, 0x5dc
-        cdq
-        idiv ecx
-surface_clamp_first:
-        mov ebp, eax
-        test ebp, ebp
-        jge short surface_second_listener
-        xor ebp, ebp
-surface_second_listener:
-        mov eax, dword ptr [g_IsSplitScreen]
-        cmp eax, 1
-        jne short surface_select_rate
-        mov eax, dword ptr [g_SplitScreenMode]
-        test eax, eax
-        jne short surface_select_rate
-        fld qword ptr [esi]
-        mov eax, dword ptr [g_pGameRacerStates]
-        fsub qword ptr [eax + 0x484c]
-        fabs
-        call _ftol
-        imul eax, eax
-        lea ecx, [eax*2]
-        test ecx, ecx
-        je short surface_second_zero
-        mov dword ptr [esp + SV_CONVERTED], ecx
-        fild dword ptr [esp + SV_CONVERTED]
-        fsqrt
-        fsubr qword ptr [g_raceSurfaceVoiceRadius]
-        fmul qword ptr [g_raceSurfaceVoiceAttenuationScale]
-        call _ftol
-        jmp short surface_compare_listeners
-surface_second_zero:
-        mov eax, 0x5dc
-        sub eax, ecx
-        mov ecx, 0x5dc
-        cdq
-        idiv ecx
-surface_compare_listeners:
-        cmp ebp, eax
-        jge short surface_select_rate
-        mov ebp, eax
-surface_select_rate:
-        fild dword ptr [esi + 0x158]
-        fld qword ptr [g_raceSurfaceVoiceSelectorPeriod]
-        call _CIfmod
-        call _ftol
-        cmp eax, 9
-        mov ebx, eax
-        jne short surface_rate_ready
-        mov ebx, 4
-surface_rate_ready:
-        fild dword ptr [g_raceSurfaceVoiceRates + ebx*4]
-        fld qword ptr [esi + 0x118]
-        fmul qword ptr [g_raceSurfaceVoicePitchScale]
-        faddp st(1), st(0)
-        call _ftol
-        imul ebp, dword ptr [g_raceSurfaceVoiceRates + ebx*4]
-        mov edi, eax
-        mov dword ptr [esp + SV_CONVERTED], ebp
-        fild dword ptr [esp + SV_CONVERTED]
-        fmul qword ptr [esi + 0x118]
-        fmul qword ptr [g_raceSurfaceVoiceVolumeScale]
-        call _ftol
-        cmp eax, 0x10000
-        mov esi, eax
-        jle short surface_volume_ready
-        mov esi, 0x10000
-surface_volume_ready:
-        xor ebp, ebp
-surface_voice_loop:
-        mov ecx, dword ptr [g_ActiveVehicleIndex]
-        mov eax, ecx
-        shl ecx, 8
-        add ecx, eax
-        lea edx, [ecx + ecx*8]
-        lea ecx, [eax + edx*2]
-        mov eax, dword ptr [g_pGameRacerStates]
-        add ecx, ebp
-        mov edx, dword ptr [eax + ecx*4 + 0x978]
-        push edx
-        call Audio_ResolveVoiceHandle
-        add esp, 4
-        test eax, eax
-        je short surface_advance_voice
-        mov dword ptr [eax + SV_FREQUENCY], edi
-        cmp ebx, ebp
-        mov dword ptr [eax + SV_VOLUME], esi
-        je short surface_advance_voice
-        mov dword ptr [eax + SV_VOLUME], 0
-surface_advance_voice:
-        inc ebp
-        cmp ebp, 2
-        jl short surface_voice_loop
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, SV_LOCAL_BYTES
-        ret
-surface_mute_voices:
-        xor esi, esi
-        mov edi, 0x3e8
-        xor ebx, ebx
-surface_mute_loop:
-        mov ecx, dword ptr [g_ActiveVehicleIndex]
-        mov eax, ecx
-        shl ecx, 8
-        add ecx, eax
-        lea edx, [ecx + ecx*8]
-        lea ecx, [eax + edx*2]
-        mov eax, dword ptr [g_pGameRacerStates]
-        add ecx, esi
-        mov edx, dword ptr [eax + ecx*4 + 0x978]
-        push edx
-        call Audio_ResolveVoiceHandle
-        add esp, 4
-        test eax, eax
-        je short surface_advance_mute
-        mov dword ptr [eax + SV_FREQUENCY], edi
-        mov dword ptr [eax + SV_VOLUME], ebx
-surface_advance_mute:
-        inc esi
-        cmp esi, 2
-        jl short surface_mute_loop
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, SV_LOCAL_BYTES
-        ret
+    int32_t active, i, dx, dz, dist_sq, factor, factor2, selector, freq, vol;
+    uint8_t *racer, *leader;
+    SoundVoice *voice;
+    int32_t handle;
+
+    active = g_ActiveVehicleIndex;
+    racer = (uint8_t *)g_pGameRacerStates + active * 18508;
+    if (*(int32_t *)(racer + 0x354) != 0 ||
+        *(int32_t *)(racer + 0x358) != 0 ||
+        *(int32_t *)(racer + 0x35c) != 0 ||
+        *(int32_t *)(racer + 0x270) != 0) {
+        for (i = 0; i < 2; ++i) {
+            handle = *(int32_t *)((uint8_t *)g_pGameRacerStates + g_ActiveVehicleIndex * 18508 + i * 4 + 0x978);
+            voice = Audio_ResolveVoiceHandle(handle);
+            if (voice != NULL) {
+                voice->frequency = 1000;
+                voice->volume = 0;
+            }
+        }
+        return;
+    }
+
+    if (g_RaceTimer >= g_raceSurfaceVoiceCinematicTime &&
+        ((g_IsSplitScreen == 0 && *(int32_t *)((uint8_t *)g_pGameRacerStates + 0x528) == 1) ||
+         (g_IsSplitScreen == 1 && *(int32_t *)((uint8_t *)g_pGameRacerStates + 0x528) == 1 &&
+          *(int32_t *)((uint8_t *)g_pGameRacerStates + 0x4d74) == 1)) &&
+        g_CinematicCameraAngleState != 3 &&
+        *(int32_t *)((uint8_t *)g_pGameRacerStates + 0x604) != 1) {
+        const float *cam = (const float *)g_TrackFlybyCameras + (g_CurrentTrackIndex * 3 + g_CinematicCameraAngleState) * 5;
+        dx = (int32_t)fabs(*(double *)(racer + 0x00) - (double)cam[0]);
+        dz = (int32_t)fabs(*(double *)(racer + 0x10) - (double)cam[2]);
+    } else {
+        leader = (uint8_t *)g_pGameRacerStates + g_leaderVehicle4949A4 * 18508;
+        dx = (int32_t)fabs(*(double *)(racer + 0x00) - *(double *)(leader + 0x00));
+        dz = (int32_t)fabs(*(double *)(racer + 0x10) - *(double *)(leader + 0x10));
+    }
+
+    if (dx != 0 || dz != 0) {
+        dx = (int32_t)((double)dx * g_raceSurfaceVoiceDistanceScale);
+        dz = (int32_t)((double)dz * g_raceSurfaceVoiceDistanceScale);
+    }
+
+    dist_sq = dx * dx + dz * dz;
+    if (dist_sq != 0)
+        factor = (int32_t)((g_raceSurfaceVoiceRadius - sqrt((double)dist_sq)) * g_raceSurfaceVoiceAttenuationScale);
+    else
+        factor = (0x5dc - dist_sq) / 0x5dc;
+    if (factor < 0)
+        factor = 0;
+
+    if (g_IsSplitScreen == 1 && g_SplitScreenMode == 0) {
+        int32_t dx2 = (int32_t)fabs(*(double *)(racer + 0x00) - *(double *)((uint8_t *)g_pGameRacerStates + 0x484c));
+        int32_t dist_sq2 = (dx2 * dx2) * 2;
+        if (dist_sq2 != 0)
+            factor2 = (int32_t)((g_raceSurfaceVoiceRadius - sqrt((double)dist_sq2)) * g_raceSurfaceVoiceAttenuationScale);
+        else
+            factor2 = (0x5dc - dist_sq2) / 0x5dc;
+        if (factor2 > factor)
+            factor = factor2;
+    }
+
+    selector = (int32_t)fmod((double)*(int32_t *)(racer + 0x158), g_raceSurfaceVoiceSelectorPeriod);
+    if (selector == 9)
+        selector = 4;
+
+    freq = (int32_t)((double)g_raceSurfaceVoiceRates[selector] +
+                     *(double *)(racer + 0x118) * g_raceSurfaceVoicePitchScale);
+    vol = (int32_t)((double)(factor * g_raceSurfaceVoiceRates[selector]) *
+                    *(double *)(racer + 0x118) * g_raceSurfaceVoiceVolumeScale);
+    if (vol > 0x10000)
+        vol = 0x10000;
+
+    for (i = 0; i < 2; ++i) {
+        handle = *(int32_t *)((uint8_t *)g_pGameRacerStates + g_ActiveVehicleIndex * 18508 + i * 4 + 0x978);
+        voice = Audio_ResolveVoiceHandle(handle);
+        if (voice != NULL) {
+            voice->frequency = freq;
+            voice->volume = vol;
+            if (selector != i)
+                voice->volume = 0;
+        }
     }
 }
 
@@ -11530,181 +11339,55 @@ void sub_00429A40(void)
 #include "race_line_math.h"
 
 /* @original sub_004290A0 (IGN_WIN.EXE @ 0x004290A0, original source unknown)
- * @fidelity EXACT
- * Hardware x87/ST0-FTOL exception: mixed live/spilled slopes, unordered gates,
- * argument overwrites and partial accumulator publication are intentional.
- * See windows_race_line_math.md; no original instruction-byte payload.
+ * Pure C port preserving epsilon perturbation on equal/unordered coordinates,
+ * endpoint sorting, slope comparison, strict interior intersection checks,
+ * and integer accumulation. See windows_race_line_math.md.
  */
-__declspec(naked)
 void sub_004290A0(double x0, double y0, double x1, double y1,
-                 double x2, double y2, double x3, double y3, RaceLineAccumulator *result)
+                  double x2, double y2, double x3, double y3, RaceLineAccumulator *result)
 {
-    enum {
-        LR_LOAD_Y0=4+offsetof(RaceLineArguments,y0), LR_LOAD_Y1=4+offsetof(RaceLineArguments,y1), LR_LOAD_Y2=4+offsetof(RaceLineArguments,y2), LR_LOAD_Y3=4+offsetof(RaceLineArguments,y3),
-        LR_TEMP=4+offsetof(RaceLineFrame,scratch), LR_SLOPE=4+offsetof(RaceLineFrame,first_slope),
-        LR_X0=24+offsetof(RaceLineArguments,x0), LR_Y0=24+offsetof(RaceLineArguments,y0),
-        LR_X1=24+offsetof(RaceLineArguments,x1), LR_Y1=24+offsetof(RaceLineArguments,y1),
-        LR_X2=24+offsetof(RaceLineArguments,x2), LR_Y2=24+offsetof(RaceLineArguments,y2),
-        LR_X3=24+offsetof(RaceLineArguments,x3), LR_Y3=24+offsetof(RaceLineArguments,y3),
-        LR_RESULT=24+offsetof(RaceLineArguments,result)
-    };
-    __asm {
-        fld qword ptr [esp + LR_LOAD_Y0]
-        fld qword ptr [esp + LR_LOAD_Y2]
-        fld qword ptr [esp + LR_LOAD_Y1]
-        fld qword ptr [esp + LR_LOAD_Y3]
-        sub esp, 0x10
-        push esi
-        fld qword ptr [esp + LR_X1]
-        fcomp qword ptr [esp + LR_X0]
-        fnstsw ax
-        test ah, 0x40
-        je perturb_first_height
-        fld qword ptr [esp + LR_X1]
-        fadd qword ptr [g_raceLineEpsilon]
-        fstp qword ptr [esp + LR_X1]
-    perturb_first_height:
-        fld st(1)
-        fcomp st(4)
-        fnstsw ax
-        test ah, 0x40
-        je perturb_second_width
-        fld qword ptr [g_raceLineEpsilon]
-        faddp st(2), st(0)
-    perturb_second_width:
-        fld qword ptr [esp + LR_X2]
-        fcomp qword ptr [esp + LR_X3]
-        fnstsw ax
-        test ah, 0x40
-        je perturb_second_height
-        fld qword ptr [esp + LR_X3]
-        fadd qword ptr [g_raceLineEpsilon]
-        fstp qword ptr [esp + LR_X3]
-    perturb_second_height:
-        fld st(0)
-        fcomp st(3)
-        fnstsw ax
-        test ah, 0x40
-        je sort_first_segment
-        fadd qword ptr [g_raceLineEpsilon]
-    sort_first_segment:
-        fld st(1)
-        fcomp st(4)
-        fnstsw ax
-        test ah, 1
-        je sort_second_segment
-        mov eax, dword ptr [esp + LR_X0 + 4]
-        mov ecx, dword ptr [esp + LR_X0]
-        mov edx, dword ptr [esp + LR_X1 + 4]
-        mov dword ptr [esp + LR_TEMP + 4], eax
-        mov eax, dword ptr [esp + LR_X1]
-        mov dword ptr [esp + LR_TEMP], ecx
-        fld st(3)
-        mov ecx, dword ptr [esp + LR_TEMP + 4]
-        mov dword ptr [esp + LR_X0 + 4], edx
-        fld st(2)
-        mov edx, dword ptr [esp + LR_TEMP]
-        mov dword ptr [esp + LR_X0], eax
-        fstp st(5)
-        fstp qword ptr [esp + LR_TEMP]
-        fld qword ptr [esp + LR_TEMP]
-        mov dword ptr [esp + LR_X1 + 4], ecx
-        fstp st(2)
-        mov dword ptr [esp + LR_X1], edx
-    sort_second_segment:
-        fld st(0)
-        fcomp st(3)
-        fnstsw ax
-        test ah, 1
-        je intersect_lines
-        mov eax, dword ptr [esp + LR_X2 + 4]
-        mov ecx, dword ptr [esp + LR_X2]
-        mov edx, dword ptr [esp + LR_X3 + 4]
-        mov dword ptr [esp + LR_TEMP + 4], eax
-        mov eax, dword ptr [esp + LR_X3]
-        mov dword ptr [esp + LR_TEMP], ecx
-        fld st(2)
-        mov ecx, dword ptr [esp + LR_TEMP + 4]
-        mov dword ptr [esp + LR_X2 + 4], edx
-        mov edx, dword ptr [esp + LR_TEMP]
-        mov dword ptr [esp + LR_X2], eax
-        fstp qword ptr [esp + LR_TEMP]
-        fst st(2)
-        fld qword ptr [esp + LR_TEMP]
-        fstp st(1)
-        mov dword ptr [esp + LR_X3 + 4], ecx
-        mov dword ptr [esp + LR_X3], edx
-    intersect_lines:
-        fld st(1)
-        fsub st(0), st(4)
-        fld qword ptr [esp + LR_X1]
-        fsub qword ptr [esp + LR_X0]
-        fld st(2)
-        fsub st(0), st(5)
-        fxch st(1)
-        fdivp st(2), st(0)
-        fxch st(1)
-        fstp qword ptr [esp + LR_SLOPE]
-        fld qword ptr [esp + LR_X3]
-        fsub qword ptr [esp + LR_X2]
-        fdivp st(1), st(0)
-        fcom qword ptr [esp + LR_SLOPE]
-        fstp qword ptr [esp + LR_TEMP]
-        fnstsw ax
-        test ah, 0x40
-        jne restore_height_arguments
-        fld qword ptr [esp + LR_X0]
-        fmul qword ptr [esp + LR_SLOPE]
-        fld qword ptr [esp + LR_X2]
-        fmul qword ptr [esp + LR_TEMP]
-        fxch st(1)
-        fsubr st(0), st(5)
-        fld qword ptr [esp + LR_TEMP]
-        fsub qword ptr [esp + LR_SLOPE]
-        fxch st(2)
-        fsubr st(0), st(5)
-        fsubr st(0), st(1)
-        fdivrp st(2), st(0)
-        fxch st(1)
-        fst qword ptr [esp + LR_TEMP]
-        fmul qword ptr [esp + LR_SLOPE]
-        faddp st(1), st(0)
-        fst qword ptr [esp + LR_SLOPE]
-        fcomp st(4)
-        fnstsw ax
-        test ah, 0x41
-        jne restore_height_arguments
-        fld st(1)
-        fcomp qword ptr [esp + LR_SLOPE]
-        fnstsw ax
-        test ah, 0x41
-        jne restore_height_arguments
-        fld qword ptr [esp + LR_SLOPE]
-        fcomp st(3)
-        fnstsw ax
-        test ah, 0x41
-        jne restore_height_arguments
-        fcom qword ptr [esp + LR_SLOPE]
-        fnstsw ax
-        test ah, 0x41
-        jne restore_height_arguments
-        fld qword ptr [esp + LR_TEMP]
-        mov esi, dword ptr [esp + LR_RESULT]
-        inc dword ptr [esi]
-        call _ftol
-        fld qword ptr [esp + LR_SLOPE]
-        add dword ptr [esi + 4], eax
-        call _ftol
-        add dword ptr [esi + 8], eax
-    restore_height_arguments:
-        fstp qword ptr [esp + LR_Y3]
-        fstp qword ptr [esp + LR_Y1]
-        fstp qword ptr [esp + LR_Y2]
-        fstp qword ptr [esp + LR_Y0]
-        pop esi
-        add esp, 0x10
-        ret
+    double tmp, m1, m2, b1, b2, ix, iy;
+
+    if (!(x1 != x0))
+        x1 += g_raceLineEpsilon;
+    if (!(y1 != y0))
+        y1 += g_raceLineEpsilon;
+    if (!(x2 != x3))
+        x3 += g_raceLineEpsilon;
+    if (!(y2 != y3))
+        y3 += g_raceLineEpsilon;
+
+    if (!(y1 >= y0)) {
+        tmp = x0; x0 = x1; x1 = tmp;
+        tmp = y0; y0 = y1; y1 = tmp;
     }
+    if (!(y3 >= y2)) {
+        tmp = x2; x2 = x3; x3 = tmp;
+        tmp = y2; y2 = y3; y3 = tmp;
+    }
+
+    m1 = (y1 - y0) / (x1 - x0);
+    m2 = (y3 - y2) / (x3 - x2);
+    if (!(m2 != m1))
+        return;
+
+    b1 = y0 - x0 * m1;
+    b2 = y2 - x2 * m2;
+    ix = (b1 - b2) / (m2 - m1);
+    iy = ix * m1 + b1;
+
+    if (!(iy > y0))
+        return;
+    if (!(y1 > iy))
+        return;
+    if (!(iy > y2))
+        return;
+    if (!(y3 > iy))
+        return;
+
+    result->count += 1;
+    result->sum_x += (int32_t)ix;
+    result->sum_y += (int32_t)iy;
 }
 
 #include "race_road_reset.h"
@@ -15171,199 +14854,55 @@ int32_t sub_0040F050(RaceCollisionMathState *a,RaceCollisionMathState *b)
     }
 }
 
-/* @original sub_0040F6F0 (IGN_WIN.EXE @ 0x0040F6F0, original source unknown) */
-/* Native ST0/call/publication schedule exception: windows_race_collision_math.md. */
-__declspec(naked)
-int32_t sub_0040F6F0(RaceCollisionMathState *state,double x,double z,double angle)
+/* @original sub_0040F6F0 (IGN_WIN.EXE @ 0x0040F6F0, original source unknown)
+ * Pure C port preserving the collision impulse math, torque clamp, sign
+ * gating, and state update ordering. See windows_race_collision_math.md.
+ */
+int32_t sub_0040F6F0(RaceCollisionMathState *state, double x, double z, double angle)
 {
-    enum { CM_FRAME=sizeof(RaceCollisionSceneResponseFrame) };
-    __asm {
-        fld qword ptr [esp + 0x18]
-        sub esp, CM_FRAME
-        push esi
-        push edi
-        mov esi, dword ptr [esp + 0x54]
-        fld qword ptr [esi + 0x10]
-        fmul qword ptr [g_raceCollisionSceneRestitution]
-        fld qword ptr [esp + 0x58]
-        fsub qword ptr [esi + 0x68]
-        fld qword ptr [esp + 0x60]
-        fsub qword ptr [esi + 0x70]
-        fxch st(2)
-        fstp qword ptr [esp + 0x38]
-        fstp qword ptr [esp + 0x10]
-        fcom qword ptr [g_raceCollisionSceneZero]
-        fstp qword ptr [esp + 8]
-        fnstsw ax
-        test ah, 0x40
-        je math_phase_0
-        mov eax, dword ptr [esp + 0x14]
-        mov ecx, dword ptr [esp + 0x10]
-        and eax, 0x7fffffff
-        or eax, ecx
-        jne math_phase_0
-        xor eax, eax
-        mov dword ptr [esp + 0x18], eax
-        mov dword ptr [esp + 0x1c], eax
-        jmp math_phase_1
-    math_phase_0:
-        fld qword ptr [esp + 8]
-        fld qword ptr [esp + 0x10]
-        fpatan
-        fstp qword ptr [esp + 0x18]
-    math_phase_1:
-        fld qword ptr [esp + 0x10]
-        fmul qword ptr [esp + 0x10]
-        fld qword ptr [esp + 8]
-        fmul qword ptr [esp + 8]
-        faddp st(1), st(0)
-        fsqrt
-        fstp qword ptr [esp + 0x30]
-        fld st(0)
-        fcos
-        fstp qword ptr [esp + 0x28]
-        fld st(0)
-        fsin
-        sub esp, 8
-        fstp qword ptr [esp + 0x28]
-        fld qword ptr [esp + 0x10]
-        fmul qword ptr [esp + 0x30]
-        fld qword ptr [esp + 0x18]
-        fmul qword ptr [esp + 0x28]
-        fsubp st(1), st(0)
-        fstp qword ptr [esp]
-        fstp st(0)
-        call Menu_SignDouble
-        fld qword ptr [esp + 0x20]
-        fsin
-        mov edi, eax
-        add esp, 8
-        fstp qword ptr [esp + 0x40]
-        fld qword ptr [esi + 0x30]
-        fmul qword ptr [esp + 0x30]
-        fmul qword ptr [esp + 0x40]
-        fsubr qword ptr [esi + 0x78]
-        fld qword ptr [esp + 0x18]
-        fcos
-        fstp qword ptr [esp + 0x48]
-        fld qword ptr [esi + 0x30]
-        fmul qword ptr [esp + 0x30]
-        fmul qword ptr [esp + 0x48]
-        fadd qword ptr [esi + 0x80]
-        fmul qword ptr [esp + 0x28]
-        fstp qword ptr [esp + 0x10]
-        fmul qword ptr [esp + 0x20]
-        fst qword ptr [esp + 8]
-        fsubr qword ptr [esp + 0x10]
-        sub esp, 8
-        fstp qword ptr [esp]
-        call Menu_SignDouble
-        add esp, 8
-        cmp edi, eax
-        je math_phase_2
-        xor eax, eax
-        pop edi
-        pop esi
-        add esp, CM_FRAME
-        ret
-    math_phase_2:
-        fld qword ptr [esp + 8]
-        fsub qword ptr [esp + 0x10]
-        fld qword ptr [esp + 0x68]
-        fsub qword ptr [esp + 0x18]
-        fxch st(1)
-        fchs
-        fxch st(1)
-        fcos
-        fdiv qword ptr [esi + 8]
-        fmul qword ptr [esi]
-        fxch st(1)
-        fst qword ptr [esp + 8]
-        fabs
-        fxch st(1)
-        fmul qword ptr [esp + 0x30]
-        fxch st(1)
-        fstp qword ptr [esi + 0x1b8]
-        fmul qword ptr [g_raceCollisionSceneTwo]
-        fmul qword ptr [g_raceCollisionSceneHalf]
-        fcom qword ptr [g_raceCollisionSceneTorqueMaximum]
-        fstp qword ptr [esp + 0x10]
-        fnstsw ax
-        test ah, 0x41
-        jne math_phase_3
-        mov dword ptr [esp + 0x10], 0x9999999a
-        mov dword ptr [esp + 0x14], 0x3fb99999
-    math_phase_3:
-        fld qword ptr [esp + 0x10]
-        fcomp qword ptr [g_raceCollisionSceneTorqueMinimum]
-        fnstsw ax
-        test ah, 1
-        je math_phase_4
-        mov dword ptr [esp + 0x10], 0x9999999a
-        mov dword ptr [esp + 0x14], 0xbfb99999
-    math_phase_4:
-        fld qword ptr [esp + 0x20]
-        fmul qword ptr [esp + 0x40]
-        fld qword ptr [esp + 0x48]
-        fmul qword ptr [esp + 0x28]
-        fld1
-        fadd qword ptr [esp + 0x38]
-        fxch st(1)
-        faddp st(2), st(0)
-        fmul qword ptr [esp + 8]
-        fxch st(1)
-        fmul qword ptr [esp + 0x10]
-        fxch st(1)
-        fchs
-        fxch st(1)
-        fmul qword ptr [esp + 0x30]
-        fadd qword ptr [g_raceCollisionSceneOne]
-        fdivp st(1), st(0)
-        fst qword ptr [esp + 8]
-        fmul qword ptr [esp + 0x10]
-        fld qword ptr [esp + 8]
-        fmul qword ptr [esp + 0x20]
-        fxch st(1)
-        fadd qword ptr [esi + 0x30]
-        fld qword ptr [esp + 8]
-        fmul qword ptr [esp + 0x28]
-        fxch st(2)
-        fsubr qword ptr [esi + 0x78]
-        fxch st(1)
-        fstp qword ptr [esi + 0x30]
-        fstp qword ptr [esi + 0x78]
-        fadd qword ptr [esi + 0x80]
-        mov eax, dword ptr [esp + 0xc]
-        mov ecx, dword ptr [esp + 8]
-        push eax
-        push ecx
-        fstp qword ptr [esi + 0x80]
-        call Menu_SignDouble
-        mov dword ptr [esp + 0x40], eax
-        add esp, 8
-        fild dword ptr [esp + 0x38]
-        mov ecx, dword ptr [esp + 0xc]
-        mov edx, dword ptr [esp + 8]
-        push ecx
-        push edx
-        fmul qword ptr [esp + 0x28]
-        fmul qword ptr [g_raceCollisionSceneNegativeNudge]
-        fadd qword ptr [esi + 0x68]
-        fstp qword ptr [esi + 0x68]
-        call Menu_SignDouble
-        mov dword ptr [esp + 0x10], eax
-        add esp, 8
-        mov eax, 1
-        fild dword ptr [esp + 8]
-        fmul qword ptr [esp + 0x28]
-        pop edi
-        fmul qword ptr [g_raceCollisionScenePositiveNudge]
-        fadd qword ptr [esi + 0x70]
-        fstp qword ptr [esi + 0x70]
-        pop esi
-        add esp, CM_FRAME
-        ret
-    }
+    double rest, dx, dz, theta, radius, ca, sa, st, ct;
+    double p1, p2, v_n, v_t, rel, torque, imp;
+    int32_t s1, s2;
+    uint8_t *base = (uint8_t *)state;
+
+    rest = *(double *)(base + 0x10) * g_raceCollisionSceneRestitution;
+    dx = x - *(double *)(base + 0x68);
+    dz = z - *(double *)(base + 0x70);
+    if (!(dz != g_raceCollisionSceneZero) && dx == 0.0)
+        theta = 0.0;
+    else
+        theta = atan2(dz, dx);
+
+    radius = sqrt(dx * dx + dz * dz);
+    ca = cos(angle);
+    sa = sin(angle);
+    s1 = Menu_SignDouble(dz * ca - dx * sa);
+    st = sin(theta);
+    p1 = *(double *)(base + 0x78) - *(double *)(base + 0x30) * radius * st;
+    ct = cos(theta);
+    p2 = *(double *)(base + 0x80) + *(double *)(base + 0x30) * radius * ct;
+    v_n = p2 * ca;
+    v_t = p1 * sa;
+    s2 = Menu_SignDouble(v_n - v_t);
+    if (s1 != s2)
+        return 0;
+
+    rel = v_n - v_t;
+    *(double *)(base + 0x1b8) = fabs(rel);
+    torque = (cos(angle - theta) / *(double *)(base + 0x08)) * *(double *)(base + 0x00) *
+             radius * g_raceCollisionSceneTwo * g_raceCollisionSceneHalf;
+    if (!(torque <= g_raceCollisionSceneTorqueMaximum))
+        torque = 0.1;
+    if (!(torque >= g_raceCollisionSceneTorqueMinimum))
+        torque = -0.1;
+
+    imp = (-(1.0 + rest) * rel) / ((sa * st + ct * ca) * torque * radius + g_raceCollisionSceneOne);
+    *(double *)(base + 0x30) += imp * torque;
+    *(double *)(base + 0x78) -= imp * sa;
+    *(double *)(base + 0x80) += imp * ca;
+    *(double *)(base + 0x68) += (double)Menu_SignDouble(imp) * sa * g_raceCollisionSceneNegativeNudge;
+    *(double *)(base + 0x70) += (double)Menu_SignDouble(imp) * ca * g_raceCollisionScenePositiveNudge;
+    return 1;
 }
 
 /* @original sub_0040F960 (IGN_WIN.EXE @ 0x0040F960, original source unknown) */
@@ -16261,7 +15800,10 @@ void sub_004242B0(int32_t first_index, int32_t second_index)
         second = (const volatile RaceCollisionVehicleView *)(g_pGameRacerStates + second_offset);
         first = (const volatile RaceCollisionVehicleView *)(g_pGameRacerStates + first_offset);
         particle->pos_x = x;
-        particle->pos_y = (int32_t)((second->y + first->y) * g_raceCollisionAverage * g_raceCollisionFixed);
+        {
+            double mid_y = (second->y + first->y) * g_raceCollisionAverage;
+            particle->pos_y = (int32_t)(mid_y * g_raceCollisionFixed);
+        }
         particle->pos_z = (int32_t)(contact->contact_z * g_raceCollisionContactFixed);
         jitter = Random_GetUnitFloat() * g_raceCollisionSpread;
         velocity = second->velocity_x;

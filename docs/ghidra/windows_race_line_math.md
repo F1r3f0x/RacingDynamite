@@ -229,3 +229,13 @@ explicit C operand spellings were rejected. See
 [the preservation evidence](windows_attached_burst_voice_native.md#preserving-the-established-heading-match).
 
 The [lap-clock recovery](windows_race_update_lap_times.md#complete-c-recovery-of-the-lap-update) preserves the original conditional sum by reading the rounded phase in a separate C initialization. Both functions retain their full native extents in the same translation unit.
+
+## Pure C ports of `sub_004290A0` and `sub_0040F6F0`
+
+`sub_004290A0` (`0x290a0`) and `sub_0040F6F0` (`0xf6f0`) now have assembly-free
+C implementations in `decomp/src/race.c`. Contracts `line-intersect-v1`
+(`tracking/behavior/0x290a0.json`, 10 cases, 5 mutation detections) and
+`collision-scene-math-v1` (`tracking/behavior/0xf6f0.json`, 8 cases, 2 mutation
+detections) verify ordered writes, return values, final digests and native Wine
+callers against the authenticated originals. Limits: dead cdecl argument slots,
+caller-saved registers/flags, unmasked FP traps and full gameplay are excluded.

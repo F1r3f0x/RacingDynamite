@@ -1,0 +1,61 @@
+{
+  "surface-voice-v1": {
+    "rva": "0x44fa0",
+    "coff_symbol": "_sub_00444FA0",
+    "runner": "tests/race_math_batch/run_surface.py",
+    "fixtures": [
+      "tests/race_math_batch/caller_surface.c",
+      "tests/integer_edges/run.py",
+      "tests/font_scan/contract.py",
+      "tests/table_init/contract.py",
+      "tools/port_harness_v2.py",
+      "tools/port_leaf_contract.py",
+      "tools/lisa_port_contract.py",
+      "tools/matching_core.py",
+      "tools/vendor_runtime.py",
+      "tools/windows_tracking.py",
+      "tools/build_directplay_imports.py"
+    ],
+    "evidence_dir": "build/surface-voice",
+    "negative_exit": 86
+  },
+  "line-intersect-v1": {
+    "rva": "0x290a0",
+    "coff_symbol": "_sub_004290A0",
+    "runner": "tests/race_math_batch/run_line.py",
+    "fixtures": [
+      "tests/race_math_batch/caller_line.c",
+      "tests/integer_edges/run.py",
+      "tests/font_scan/contract.py",
+      "tests/table_init/contract.py",
+      "tools/port_harness_v2.py",
+      "tools/port_leaf_contract.py",
+      "tools/lisa_port_contract.py",
+      "tools/matching_core.py",
+      "tools/vendor_runtime.py",
+      "tools/windows_tracking.py",
+      "tools/build_directplay_imports.py"
+    ],
+    "evidence_dir": "build/line-intersect",
+    "negative_exit": 86
+  },
+  "collision-scene-math-v1": {
+    "rva": "0xf6f0",
+    "coff_symbol": "_sub_0040F6F0",
+    "runner": "tests/race_math_batch/run_collision.py",
+    "fixtures": [
+      "tests/race_math_batch/caller_collision.c",
+      "tests/integer_edges/run.py",
+      "tests/table_init/contract.py",
+      "tools/port_harness_v2.py",
+      "tools/port_leaf_contract.py",
+      "tools/lisa_port_contract.py",
+      "tools/matching_core.py",
+      "tools/vendor_runtime.py",
+      "tools/windows_tracking.py",
+      "tools/build_directplay_imports.py"
+    ],
+    "evidence_dir": "build/collision-scene-math",
+    "negative_exit": 86
+  }
+}
