@@ -1,0 +1,43 @@
+{
+  "rva": 99920,
+  "symbol": "sub_00418650",
+  "owner": "decomp/src/race.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "loading-screen-v1",
+  "scope": "Compare ordered non-stack stores, calls, arguments, lookup switches, full workspace and frame, localized labels, corner and cursor coordinates and cdecl preservation. Exercise 320x200, callback reloads, zero and negative products. Native caller checks two presentations and detects a one-pixel cursor shift.",
+  "assumptions": [
+    "Mapped separate buffers, valid language and track indices, terminated labels and bounded pixel counts."
+  ],
+  "exclusions": [
+    "Modeled palette, dispatch, formatting, font, menu, progress and presentation calls in the differential. No live assets, display timing, invalid pointers, allocation faults or full stage execution."
+  ],
+  "fixtures": {
+    "tests/loading_screen/run.py": "8b3fc0fdcb3c9c6816294ef56ff94dc65860d625bddf2067df687dfcb22a7c45",
+    "tests/loading_screen/caller.c": "8a88407c081008669ef8b9698afc893c1036efa39407df90d39f174e9a723981",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_harness_v2.py": "6d1d0b94e244847d7cf02e4edf0c2e385d6382aacfc1a9dddf38cfc4b44f2715",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82",
+    "tools/matching_core.py": "56bd7503aa01043143cef4193d8fdb48a2b4a35598776716fec28171c6c1d42c",
+    "tools/vendor_runtime.py": "746ce6e23d58a049150d14a811f75c2ea5fd51916817ee276c593271e7aca17b",
+    "tools/windows_tracking.py": "9c9c4fcf86246173048f5aab5f50ab1eba1218f6567c207fe91b8a574a701a38",
+    "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
+  },
+  "review": {
+    "commit": "49ba756bf12b38297a20072ed338cdc449444b16",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/loading-screen-v1/49ba756bf12b38297a20072ed338cdc449444b16",
+    "result": "build/loading-screen/b8405a96f03345adbdc089108505d19a/result.json",
+    "result_sha256": "9fc87d8401d98d29147cd0d752b6d23735e7f1527349a6e4783e162fbd6ab893",
+    "owner_sha256": "3aade829c11031b61961c40d0a501e8b165b51d17d443772a5a9a41f49ebefd3",
+    "link_report_sha256": "fb99fa2b0fac13df80a0be7d259b40e505a4e4e68aeb881fe961a29faa9def44",
+    "cases_sha256": "c610fdbe24eeeccdcd72952d103c7092a6f333108fd94efe7db83eb184df8d66",
+    "cases": 4,
+    "mutation_detections": 4,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 47
+    }
+  }
+}

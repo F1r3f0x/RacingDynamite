@@ -2514,7 +2514,7 @@ char g_raceLocalizedTrackNames494AE0[6][7][15] = {
 #pragma data_seg()
 
 /* @original sub_00418650 (IGN_WIN.EXE @ 0x00418650, original source unknown)
- * @fidelity EXACT
+ * Compose the track title on the picture, then prepare both progress strips.
  */
 void sub_00418650(void)
 {
@@ -2545,6 +2545,7 @@ void sub_00418650(void)
     position.x = (int32_t)(((uint32_t)g_gameWidth553000 - (uint32_t)table[2]) << 8);
     position.y = (int32_t)(((uint32_t)g_gameHeight563C10 - (uint32_t)table[3]) << 8);
     Gfx_DrawDispatch((GfxSpriteHandle *)(uintptr_t)g_gameSysGfxHandles[3], &position, NULL);
+    /* Clear the full workspace even in the 320 by 200 loading mode. */
     for (index = 0; index < 480000; ++index)
         ((volatile uint8_t *)g_pGameSurfaceBuffer563D40)[index] = 0;
     g_spriteRenderLookup = g_pGameColorLookup;
@@ -2584,6 +2585,7 @@ void sub_00418650(void)
     position.x = 0x2c00; position.y = 0x100;
     g_spriteRenderLookup = g_pShadeTable5DFE64;
     Gfx_DrawDispatch((GfxSpriteHandle *)(uintptr_t)g_gameMouseCursorHandle, &position, NULL);
+    /* Progress presents once internally. Keep the second presentation. */
     Race_DrawLoadingProgress(0);
     Race_PresentScreen();
 }
