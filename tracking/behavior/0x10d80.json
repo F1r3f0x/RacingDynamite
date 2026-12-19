@@ -1,0 +1,45 @@
+{
+  "rva": 68992,
+  "symbol": "Menu_ProcessControls",
+  "owner": "decomp/src/menu.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "menu-controls-v1",
+  "scope": "Run the preview CALL with seeded stack words. Compare ordered public writes, calls, final menu and fixture state, numeric cache and cdecl return across navigation, signed bounds, callbacks, editing and all capture scans. Mutate action 5 to select the minimum.",
+  "assumptions": [
+    "Pinned VC4.2 volatile stack array with numeric word at entry ESP minus 0x104. Synthetic three-item page and stable mapped pointers. Run the Windows flag reader. Model save, refresh, transition and callbacks including item value change and key consumption.",
+    "Native preview update exercises action 5. Direct native calls exercise wrap and early key capture."
+  ],
+  "exclusions": [
+    "Other compilers, arbitrary stack history, unused private scratch, malformed pointers, exhaustive callback effects, drawing and whole-game behavior."
+  ],
+  "fixtures": {
+    "tests/menu_controls/run.py": "2150c0b7e9c720df76d8c919aebaaa34200ff4edd57fbfb2e6812d4db57e0ccd",
+    "tests/menu_controls/caller.c": "72fe931f65724446a5fe6ed2cc28c6601d5f37a74d96550f05d33b1a461621d9",
+    "tools/matching_build.py": "d6ad9db64c388a16a6c8c011e40fe208d1dec37080c99e68694155ddb17172e9",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_harness_v2.py": "6d1d0b94e244847d7cf02e4edf0c2e385d6382aacfc1a9dddf38cfc4b44f2715",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82",
+    "tools/matching_core.py": "56bd7503aa01043143cef4193d8fdb48a2b4a35598776716fec28171c6c1d42c",
+    "tools/vendor_runtime.py": "746ce6e23d58a049150d14a811f75c2ea5fd51916817ee276c593271e7aca17b",
+    "tools/windows_tracking.py": "9c9c4fcf86246173048f5aab5f50ab1eba1218f6567c207fe91b8a574a701a38",
+    "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
+  },
+  "review": {
+    "commit": "21d463f065782cc49caac710cd92647e0a5e0592",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/menu-controls-v1/21d463f065782cc49caac710cd92647e0a5e0592",
+    "result": "build/menu-controls/8731b8c5dbb341a8a0786789dec49f57/result.json",
+    "result_sha256": "15d853465fd1e87d4a2ea2d7c5dd2319d151c16c2ec7a1059e3dc16285aac833",
+    "owner_sha256": "a0cf6c3eae54750900b7e2ff01f51bbc40971b2e344e864c9e88469c70e54000",
+    "link_report_sha256": "9da7232bad77d6842010bd167fd3c1b6f4fbe05e66cc629318c194909f22a756",
+    "cases_sha256": "7d10d689c4a4fd381040b9094f080742b1b9b458ebd0ff86652054066fc17721",
+    "cases": 1074,
+    "mutation_detections": 10,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 47
+    }
+  }
+}

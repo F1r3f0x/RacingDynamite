@@ -87,3 +87,27 @@ modeled contracts are not fresh evidence for this revision.
 All110 other menu instruction bodies/references, runtime data and other64 complete
 production units must remain unchanged in full and actual-index rebuilds.
 The normal completion/tests/audits/exports and staged commit gate remain required.
+
+## Pure C review at RVA 0x10d80
+
+The [behavioral review](../../tracking/behavior/0x10d80.json) supersedes the
+LEA exception above. The pinned VC4.2 C frame puts the volatile scratch
+array at EBP−0x114 and its sixth word at EBP−0x100. Both the numeric store
+and the later comparison use entry ESP−0x104. This intentionally relies on
+the pinned compiler's treatment of uninitialized automatic storage. Other
+compilers and unrelated private stack contents are outside the contract.
+
+When moving from a nonnumeric item to one holding 8, the original issues
+four widget refreshes if that incoming word is 8 and five otherwise. The
+[preview call tests](../../tests/menu_controls/run.py) seed the word and
+its neighbors at four alignments. They also compare signed navigation,
+numeric wrap and clamp, editor entry and commit, callbacks and all capture
+scans. Capture returns immediately even when its mask rejects a key,
+leaving a later flag pending. The flag reader runs directly. Transition,
+save, drawing and user callbacks are modeled at their call boundaries.
+
+The [native driver](../../tests/menu_controls/caller.c) runs the preview
+update through the maximum action and checks wrap and key capture directly.
+Changing the maximum action to select the minimum must fail both controls.
+These cases do not establish the distribution of prior stack values in play,
+arbitrary callback effects, malformed pointer behavior or rendering fidelity.

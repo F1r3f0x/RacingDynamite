@@ -6095,36 +6095,28 @@ int32_t Menu_DrawPageWidgets(void)
 
 /*
  * @original Menu_ProcessControls (IGN_WIN.EXE @ 0x00410D80, menu.c)
- * @fidelity EXACT
+ * Preserve the incoming numeric comparison word on the pinned C build.
  */
 #pragma optimize("y", off)
 void Menu_ProcessControls(void)
 {
-    volatile uint8_t private_keys[256];
+    /* VC4.2 places this array at EBP-0x114. The original numeric cache
+     * is at entry ESP-0x104 (EBP-0x100). It is intentionally uninitialized
+     * until an action starts on a numeric item. See the seeded stack tests. */
+    enum { numeric_cache = (0x114 - 0x100) / 4 };
+    volatile int32_t scratch[64];
     uint32_t scan, table, editor, value, text, callback, destination;
     uint32_t page, selected, previous, items_slot, item_offset, count_slot, copy_length;
     uint32_t string_cursor, copy_source, copy_target, copy_count;
-    int32_t cached_value, action, magnitude, old_selection, attempts, count;
+    int32_t action, magnitude, old_selection, attempts, count;
     /* Materialize bounds before subsequent live pointer/value loads. */
     volatile int32_t limit;
     int16_t callback_index, editor_mode;
     uint8_t character, maximum_length;
-    uint8_t *incoming_cache;
     int32_t (*page_callback)(uint8_t, uint8_t);
     int32_t (*item_callback)(uint32_t, int32_t);
     volatile MenuTransitionItem *item;
 
-    /* Original cache address: entry ESP - 0x104. With frame omission disabled,
-     * EBP is entry ESP - 4. Assembly is required for this incoming stack word;
-     * it is not a C-initialized local. See windows_menu_control_cache_matching.md.
-     */
-    __asm {
-        lea eax, [ebp - 100h]
-        mov incoming_cache, eax
-    }
-    cached_value = *(const volatile int32_t *)incoming_cache;
-    for (scan = 0; scan < 255u; scan++) private_keys[scan] = 0;
-    (void)private_keys;
     text = (uint32_t)(uintptr_t)STATE.editor_text;
     for (scan = 0; scan < 256u; scan++) {
         if ((uint8_t)Menu_ConsumeControlFlag((int32_t)scan) == 0) continue;
@@ -6171,7 +6163,7 @@ void Menu_ProcessControls(void)
                     BYTE(EDITOR(editor)->text) = (uint8_t)scan;
                     MODE = 0;
                 }
-                goto done;
+                return;
             }
         }
         if (ACTION(scan) == 0) continue;
@@ -6179,7 +6171,7 @@ void Menu_ProcessControls(void)
         table = *(volatile uint32_t *)(uintptr_t)items_slot;
         item = (volatile MenuTransitionItem *)(uintptr_t)(table + item_offset);
         value = item->value;
-        if (value != 0) cached_value = VALUE(value);
+        if (value != 0) scratch[numeric_cache] = VALUE(value);
         callback_index = item->callback;
         if (callback_index > 0) {
             callback = *(volatile uint32_t *)(uintptr_t)(STATE.callbacks + (uint32_t)(callback_index - 1) * 4u);
@@ -6211,168 +6203,153 @@ void Menu_ProcessControls(void)
             if (magnitude != 6) goto refresh;
         }
         action = ACTION(scan);
-        {
-            switch (action) {
-            case 1:
-            case -1:
-            case 2:
-            case -2:
-                if (action == 2 || action == -2) old_selection = SELECTED;
-                page = STATE.current_page;
-                count_slot = page + 12u;
-                count = VALUE(count_slot);
-                attempts = 0;
-                if (count > 0) {
-                    do {
-                        selected = STATE.selected_item + (action > 0 ? 1u : 0xffffffffu);
-                        STATE.selected_item = selected;
-                        if (action > 0) {
-                            limit = VALUE(count_slot);
-                            selected = STATE.selected_item;
-                            if ((int32_t)selected > (int32_t)((uint32_t)limit - 1u))
-                                STATE.selected_item = action == 1 ? 0u : (uint32_t)limit - 1u;
-                        } else if ((int32_t)selected < 0) {
-                            STATE.selected_item = action == -1 ? (uint32_t)VALUE(count_slot) - 1u : 0u;
-                        }
+        if (action == 1 || action == -1 || action == 2 || action == -2) {
+            if (action == 2 || action == -2) old_selection = SELECTED;
+            page = STATE.current_page;
+            count_slot = page + 12u;
+            count = VALUE(count_slot);
+            attempts = 0;
+            if (count > 0) {
+                do {
+                    selected = STATE.selected_item + (action > 0 ? 1u : 0xffffffffu);
+                    STATE.selected_item = selected;
+                    if (action > 0) {
+                        limit = VALUE(count_slot);
                         selected = STATE.selected_item;
-                        table = *(volatile uint32_t *)(uintptr_t)items_slot;
-                        if (ITEM(table, selected)->enabled != 0) break;
-                        attempts++;
-                    } while (attempts < VALUE(count_slot));
-                    if ((action == 2 || action == -2) && attempts == VALUE(count_slot))
-                        STATE.selected_item = (uint32_t)old_selection;
-                } else if ((action == 2 || action == -2) && count == 0) {
-                    STATE.selected_item = (uint32_t)old_selection;
-                }
-                break;
-            case 3:
-            case 4:
-                if (item->enabled != 0) {
-                    VALUE(value) = (int32_t)((uint32_t)VALUE(value) + 1u);
-                    table = PAGE()->items;
-                    item = ITEM(table, STATE.selected_item);
-                    if (action == 4) {
-                        limit = item->maximum;
-                        value = item->value;
-                    } else {
-                        value = item->value;
-                        limit = item->maximum;
+                        if ((int32_t)selected > (int32_t)((uint32_t)limit - 1u))
+                            STATE.selected_item = action == 1 ? 0u : (uint32_t)limit - 1u;
+                    } else if ((int32_t)selected < 0) {
+                        STATE.selected_item = action == -1 ? (uint32_t)VALUE(count_slot) - 1u : 0u;
                     }
-                    if (VALUE(value) > limit) VALUE(value) = action == 3 ? item->minimum : limit;
-                }
-                break;
-            case -3:
-            case -4:
-                if (item->enabled != 0) {
-                    VALUE(value) = (int32_t)((uint32_t)VALUE(value) - 1u);
-                    table = PAGE()->items;
-                    item = ITEM(table, STATE.selected_item);
-                    if (action == -4) {
-                        limit = item->minimum;
-                        value = item->value;
-                    } else {
-                        value = item->value;
-                        limit = item->minimum;
-                    }
-                    if (VALUE(value) < limit) VALUE(value) = action == -3 ? item->maximum : limit;
-                }
-                break;
-            case 5:
-                VALUE(value) = item->maximum;
-                break;
-            case -5:
-                VALUE(value) = item->minimum;
-                break;
-            case 6:
-                editor = item->editor;
-                if (editor == 0) {
-                    Menu_TransitionPage(item->callback == -1 ? -1 : 1);
-                } else if (MODE == 0) {
-                    if (item->enabled != 0) {
-                        editor_mode = EDITOR(editor)->mode;
-                        if (editor_mode == 1) {
-                            MODE = 1;
-                            table = *(volatile uint32_t *)(uintptr_t)items_slot;
-                            editor = ((volatile MenuTransitionItem *)(uintptr_t)(table + item_offset))->editor;
-                            destination = EDITOR(editor)->text;
-                            string_cursor = destination;
-                            copy_count = 0xffffffffu;
-                            while (copy_count != 0) {
-                                copy_count--;
-                                if (BYTE(string_cursor++) == 0) break;
-                            }
-                            copy_length = ~copy_count;
-                            copy_source = destination;
-                            copy_target = text;
-                            for (copy_count = copy_length >> 2; copy_count != 0; copy_count--) {
-                                *(volatile uint32_t *)(uintptr_t)copy_target = *(volatile uint32_t *)(uintptr_t)copy_source;
-                                copy_target += 4u;
-                                copy_source += 4u;
-                            }
-                            for (copy_count = copy_length & 3u; copy_count != 0; copy_count--) {
-                                BYTE(copy_target++) = BYTE(copy_source++);
-                            }
-                            string_cursor = text;
-                            copy_count = 0xffffffffu;
-                            while (copy_count != 0) {
-                                copy_count--;
-                                if (BYTE(string_cursor++) == 0) break;
-                            }
-                            copy_length = ~copy_count;
-                            STATE.editor_length = (int32_t)(copy_length - 1u);
-                        } else if (editor_mode == 3) {
-                            BYTE(text) = 0;
-                            STATE.editor_length = 0;
-                            MODE = 3;
-                        }
-                    }
-                } else if (MODE == 1) {
-                    editor_mode = 1;
-                    goto commit_text;
-                } else if (MODE == 2) {
-                    editor_mode = 2;
-commit_text:
-                    MODE = 0;
-                    BYTE(text + (uint32_t)STATE.editor_length) = 0;
-                    string_cursor = text;
-                    copy_count = 0xffffffffu;
-                    while (copy_count != 0) {
-                        copy_count--;
-                        if (BYTE(string_cursor++) == 0) break;
-                    }
-                    copy_length = ~copy_count;
+                    selected = STATE.selected_item;
                     table = *(volatile uint32_t *)(uintptr_t)items_slot;
-                    editor = ((volatile MenuTransitionItem *)(uintptr_t)(table + item_offset))->editor;
-                    destination = EDITOR(editor)->text;
-                    copy_source = text;
-                    copy_target = destination;
-                    for (copy_count = copy_length >> 2; copy_count != 0; copy_count--) {
-                        *(volatile uint32_t *)(uintptr_t)copy_target = *(volatile uint32_t *)(uintptr_t)copy_source;
-                        copy_target += 4u;
-                        copy_source += 4u;
-                    }
-                    for (copy_count = copy_length & 3u; copy_count != 0; copy_count--) {
-                        BYTE(copy_target++) = BYTE(copy_source++);
-                    }
-                    if (editor_mode == 2) {
-                        page = STATE.current_page;
-                        selected = STATE.selected_item;
-                        table = ((volatile MenuTransitionPageRecord *)(uintptr_t)page)->items;
-                        callback_index = ITEM(table, selected)->callback;
-                        Menu_TransitionPage(callback_index == -1 ? -1 : 1);
+                    if (ITEM(table, selected)->enabled != 0) break;
+                    attempts++;
+                } while (attempts < VALUE(count_slot));
+                if ((action == 2 || action == -2) && attempts == VALUE(count_slot))
+                    STATE.selected_item = (uint32_t)old_selection;
+            } else if ((action == 2 || action == -2) && count == 0) {
+                STATE.selected_item = (uint32_t)old_selection;
+            }
+        } else if (action == 3 || action == 4) {
+            if (item->enabled != 0) {
+                VALUE(value) = (int32_t)((uint32_t)VALUE(value) + 1u);
+                table = PAGE()->items;
+                item = ITEM(table, STATE.selected_item);
+                if (action == 4) {
+                    limit = item->maximum;
+                    value = item->value;
+                } else {
+                    value = item->value;
+                    limit = item->maximum;
+                }
+                if (VALUE(value) > limit) VALUE(value) = action == 3 ? item->minimum : limit;
+            }
+        } else if (action == -3 || action == -4) {
+            if (item->enabled != 0) {
+                VALUE(value) = (int32_t)((uint32_t)VALUE(value) - 1u);
+                table = PAGE()->items;
+                item = ITEM(table, STATE.selected_item);
+                if (action == -4) {
+                    limit = item->minimum;
+                    value = item->value;
+                } else {
+                    value = item->value;
+                    limit = item->minimum;
+                }
+                if (VALUE(value) < limit) VALUE(value) = action == -3 ? item->maximum : limit;
+            }
+        } else if (action == 5) {
+            VALUE(value) = item->maximum;
+        } else if (action == -5) {
+            VALUE(value) = item->minimum;
+        } else if (action == 6) {
+            editor = item->editor;
+            if (editor == 0) {
+                Menu_TransitionPage(item->callback == -1 ? -1 : 1);
+            } else if (MODE == 0) {
+                if (item->enabled != 0) {
+                    editor_mode = EDITOR(editor)->mode;
+                    if (editor_mode == 1) {
+                        MODE = 1;
+                        table = *(volatile uint32_t *)(uintptr_t)items_slot;
+                        editor = ((volatile MenuTransitionItem *)(uintptr_t)(table + item_offset))->editor;
+                        destination = EDITOR(editor)->text;
+                        string_cursor = destination;
+                        copy_count = 0xffffffffu;
+                        while (copy_count != 0) {
+                            copy_count--;
+                            if (BYTE(string_cursor++) == 0) break;
+                        }
+                        copy_length = ~copy_count;
+                        copy_source = destination;
+                        copy_target = text;
+                        for (copy_count = copy_length >> 2; copy_count != 0; copy_count--) {
+                            *(volatile uint32_t *)(uintptr_t)copy_target = *(volatile uint32_t *)(uintptr_t)copy_source;
+                            copy_target += 4u;
+                            copy_source += 4u;
+                        }
+                        for (copy_count = copy_length & 3u; copy_count != 0; copy_count--) {
+                            BYTE(copy_target++) = BYTE(copy_source++);
+                        }
+                        string_cursor = text;
+                        copy_count = 0xffffffffu;
+                        while (copy_count != 0) {
+                            copy_count--;
+                            if (BYTE(string_cursor++) == 0) break;
+                        }
+                        copy_length = ~copy_count;
+                        STATE.editor_length = (int32_t)(copy_length - 1u);
+                    } else if (editor_mode == 3) {
+                        BYTE(text) = 0;
+                        STATE.editor_length = 0;
+                        MODE = 3;
                     }
                 }
-                break;
-            case -6:
-                if (MODE == 0) {
-                    Menu_TransitionPage(-1);
-                } else if (MODE == 1) {
-                    MODE = 0;
-                } else if (MODE == 2) {
-                    MODE = 0;
-                    Menu_TransitionPage(-1);
+            } else if (MODE == 1) {
+                editor_mode = 1;
+                goto commit_text;
+            } else if (MODE == 2) {
+                editor_mode = 2;
+commit_text:
+                MODE = 0;
+                BYTE(text + (uint32_t)STATE.editor_length) = 0;
+                string_cursor = text;
+                copy_count = 0xffffffffu;
+                while (copy_count != 0) {
+                    copy_count--;
+                    if (BYTE(string_cursor++) == 0) break;
                 }
-                break;
+                copy_length = ~copy_count;
+                table = *(volatile uint32_t *)(uintptr_t)items_slot;
+                editor = ((volatile MenuTransitionItem *)(uintptr_t)(table + item_offset))->editor;
+                destination = EDITOR(editor)->text;
+                copy_source = text;
+                copy_target = destination;
+                for (copy_count = copy_length >> 2; copy_count != 0; copy_count--) {
+                    *(volatile uint32_t *)(uintptr_t)copy_target = *(volatile uint32_t *)(uintptr_t)copy_source;
+                    copy_target += 4u;
+                    copy_source += 4u;
+                }
+                for (copy_count = copy_length & 3u; copy_count != 0; copy_count--) {
+                    BYTE(copy_target++) = BYTE(copy_source++);
+                }
+                if (editor_mode == 2) {
+                    page = STATE.current_page;
+                    selected = STATE.selected_item;
+                    table = ((volatile MenuTransitionPageRecord *)(uintptr_t)page)->items;
+                    callback_index = ITEM(table, selected)->callback;
+                    Menu_TransitionPage(callback_index == -1 ? -1 : 1);
+                }
+            }
+        } else if (action == -6) {
+            if (MODE == 0) {
+                Menu_TransitionPage(-1);
+            } else if (MODE == 1) {
+                MODE = 0;
+            } else if (MODE == 2) {
+                MODE = 0;
+                Menu_TransitionPage(-1);
             }
         }
 refresh:
@@ -6389,11 +6366,9 @@ refresh:
         selected = STATE.selected_item;
         table = ((volatile MenuTransitionPageRecord *)(uintptr_t)page)->items;
         value = ITEM(table, selected)->value;
-        if (value != 0 && VALUE(value) != cached_value)
+        if (value != 0 && VALUE(value) != scratch[numeric_cache])
             Menu_RefreshWidgetSprite(SELECTED, 1, 1);
     }
-done:
-    *(volatile int32_t *)incoming_cache = cached_value;
 }
 #pragma optimize("y", on)
 
