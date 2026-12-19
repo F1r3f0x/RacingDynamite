@@ -1,5 +1,29 @@
 # Ghost-file completion and championship accumulation
 
+## Reviewed C behavior
+
+The [C saver](../../decomp/src/race_ghost_save.c) runs at the end of the
+viewport fade. The [review](../../tracking/behavior/0x222b0.json) covers
+19 comparisons against the Windows executable. With a best time of 200
+centiseconds and elapsed time of 2 seconds, the original and C both save
+at 64-bit x87 precision and skip at 53-bit precision. When the capture
+index is zero, both read the preceding record. Each fill copies six words
+and preserves progress. Serialization includes all seven words.
+
+Only a zero write result triggers the log and exit. The nonzero errors
+2000 and 2020 from [File_Write](../../decomp/src/file.c) therefore pass
+through to pool destruction and settings persistence. The
+[comparison](../../tests/ghost_save/run.py) scripts those results and
+checks ordered writes, championship updates and the complete file image.
+The [native test](../../tests/ghost_save/caller.c) runs the linked viewport
+call and exit-state store, verifies two championship places through the
+score and order fields, and reads back a 302,412-byte ghost. Changing the
+place calculation to 5 minus rank fails three comparisons and the native
+control. Fault register state, a complete viewport frame and a race finish
+remain outside this review.
+
+## Original investigation
+
 Complete796-byte Windows root222B0 belongs to race_ghost_save; original filename
 and translation-unit boundaries are unknown. The complete204-instruction SHA256
 is ac498414479ce9260a8cec5efcabf0687039f53cdac83b50606f405d31029963.
@@ -42,7 +66,7 @@ Reload count and base for the second phase, writing6-rank into the packed settin
 view at6394D3. No racer capacity or new index guard. The existing225D0 settings
 persistence child is unconditional on paths that return.
 
-## Source and assembly exception
+## Historical source and assembly exception
 
 The complete initial vintage C owner emits797 bytes/195 instructions. /G3, /G4
 and /GB retain797; /G5 emits811, all different under strict complete extents.
@@ -80,7 +104,7 @@ All packed settings, ghost records, player/racer views and shared-zero backing
 reuse existing canonical owners. File/image offsets, extent and14-byte record
 layout are asserted; no pre-existing assertion is changed.
 
-## Validation scope
+## Historical validation scope
 
 The diagnostic executes the real root, FTOL,225D0 persistence, normalized RNG and
 CRT RNG from complete units. Explicit service boundaries are pool create/allocate/

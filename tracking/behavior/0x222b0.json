@@ -1,0 +1,44 @@
+{
+  "rva": 139952,
+  "symbol": "sub_004222B0",
+  "owner": "decomp/src/race_ghost_save.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "ghost-save-v1",
+  "scope": "Compare ordered nonstack stores, file image, service sequence, scores and settings, returning ABI and x87 control/tags. Exercise time precision, index zero and full buffers, write statuses, rank neighbors and progress wrap. Mutate saved place from 6-rank to 5-rank.",
+  "assumptions": [
+    "Stable mapped buffers including a preceding record, separate zeroed allocation, ranks 0 through 8 and at most eight racers. Masked x87. Scripted pool, formatting, file, logging, exit and settings services in emulation. Native viewport CALL and exit-state span uses real services."
+  ],
+  "exclusions": [
+    "No fault context equivalence, allocation failures, filename overflow, concurrent changes, complete viewport or gameplay. Fatal path stops at exit entry."
+  ],
+  "fixtures": {
+    "tests/ghost_save/run.py": "c0b5326956a6b8ced02cc386dc6c7b0d5b901a1bfd7a4ffef27a6073099f2231",
+    "tests/ghost_save/caller.c": "53f0b682a8f9f1d9ed930e9e167377710cbad9e8c0a4e5a61726de4af781f93b",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tests/font_scan/contract.py": "cbf095437b152f8ff33f0a735545b43c35afc7266c56aa34692858ef423128f4",
+    "tools/port_harness_v2.py": "6d1d0b94e244847d7cf02e4edf0c2e385d6382aacfc1a9dddf38cfc4b44f2715",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82",
+    "tools/matching_core.py": "56bd7503aa01043143cef4193d8fdb48a2b4a35598776716fec28171c6c1d42c",
+    "tools/vendor_runtime.py": "746ce6e23d58a049150d14a811f75c2ea5fd51916817ee276c593271e7aca17b",
+    "tools/windows_tracking.py": "9c9c4fcf86246173048f5aab5f50ab1eba1218f6567c207fe91b8a574a701a38",
+    "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
+  },
+  "review": {
+    "commit": "2360a2d929803d1c1114104ba6d5407ea08e0343",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/ghost-save-v1/2360a2d929803d1c1114104ba6d5407ea08e0343",
+    "result": "build/ghost-save/39c3f73a2dbe44229bf5892559fbada9/result.json",
+    "result_sha256": "e09c50d20f1face191d6ccc35414a00966bf85a8d16594c61188c6410b9bbbd4",
+    "owner_sha256": "de390693795b5a5db1f35dca4c497a1660d27aa8a281b3768462151a12d021b0",
+    "link_report_sha256": "c4f5d0b836bb1a7b1f91fe08a477d80c1e3164e0bb2eb74479f8e7f3fd93dd37",
+    "cases_sha256": "b271ca898b68f19a42be0474cf522dac2d1dcd85260efd1065891f170c036c57",
+    "cases": 19,
+    "mutation_detections": 3,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 47
+    }
+  }
+}

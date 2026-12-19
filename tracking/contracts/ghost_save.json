@@ -1,0 +1,21 @@
+{
+  "ghost-save-v1": {
+    "rva": "0x222b0",
+    "coff_symbol": "_sub_004222B0",
+    "runner": "tests/ghost_save/run.py",
+    "fixtures": [
+      "tests/ghost_save/caller.c",
+      "tests/table_init/contract.py",
+      "tests/font_scan/contract.py",
+      "tools/port_harness_v2.py",
+      "tools/port_leaf_contract.py",
+      "tools/lisa_port_contract.py",
+      "tools/matching_core.py",
+      "tools/vendor_runtime.py",
+      "tools/windows_tracking.py",
+      "tools/build_directplay_imports.py"
+    ],
+    "evidence_dir": "build/ghost-save",
+    "negative_exit": 47
+  }
+}
