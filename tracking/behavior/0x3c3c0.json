@@ -1,0 +1,45 @@
+{
+  "rva": 246720,
+  "symbol": "sub_0043C3C0",
+  "owner": "decomp/src/race_results_helpers.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "results-prompt-v1",
+  "scope": "Compare rank scan, six-language custom-glyph tables, waiting/play-again/continue branches, g_SystemFonts[6] width lookup, font alignment resets, 320/640 surface configurations, network-4 precedence, mode-3 row positioning, overlapping result-row handles, and terminal dimension/shade restoration against 0x43c3c0.",
+  "assumptions": [
+    "Windows x86 cdecl ABI with empty x87 stack on entry and masked FP exceptions."
+  ],
+  "exclusions": [
+    "Caller-saved registers, condition flags and x87 residue.",
+    "Stubbed graphics, font, background and raster service boundaries; unmasked FP traps and full gameplay."
+  ],
+  "fixtures": {
+    "tests/race_results_helpers/run_prompt.py": "71eab4782b8157034a0536d41da5d7c13b851b0f4f30f27f864587432696d23c",
+    "tests/race_results_helpers/caller_prompt.c": "98139b31c547f8fff01d523c6bd55d2ed36c7616de4214751a48e923aa119ccd",
+    "tests/integer_edges/run.py": "358d6a88b96fca49e4da817f5f6766bd7e94ef09abccff1404cb66cbf3b25dfb",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_harness_v2.py": "6d1d0b94e244847d7cf02e4edf0c2e385d6382aacfc1a9dddf38cfc4b44f2715",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82",
+    "tools/matching_core.py": "56bd7503aa01043143cef4193d8fdb48a2b4a35598776716fec28171c6c1d42c",
+    "tools/vendor_runtime.py": "746ce6e23d58a049150d14a811f75c2ea5fd51916817ee276c593271e7aca17b",
+    "tools/windows_tracking.py": "9c9c4fcf86246173048f5aab5f50ab1eba1218f6567c207fe91b8a574a701a38",
+    "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
+  },
+  "review": {
+    "commit": "7de9d90d9cc86dac2f4c463292714448c24af017",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/race-results-helpers-v1",
+    "result": "build/results-prompt/b3854058d1214e1e967d3dd45c406db0/result.json",
+    "result_sha256": "c2fd0de348181632c49f55b21c410e9b12f8fbbdc94188f599691b9b0eff724f",
+    "owner_sha256": "bc8966f54974def10dc34ca0587879a29e3f47f110fcee2b978b67a548c3901d",
+    "link_report_sha256": "32ce583f76a4f9c58e506386679f62f887d5546dec453a1ff4472ba8ec969754",
+    "cases_sha256": "57d2f0ac18a4f6e3890d07df46dde1f3cbe955ebcf65c1a81c7f2c57512e42bf",
+    "cases": 5,
+    "mutation_detections": 3,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 86
+    }
+  }
+}
