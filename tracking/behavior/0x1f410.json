@@ -1,0 +1,45 @@
+{
+  "rva": 128016,
+  "symbol": "Race_RebuildHudAssets",
+  "owner": "decomp/src/race.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "hud-rebuild-v1",
+  "scope": "Compare 37 ordered HUD refresh requests, existing handles, global stores, sheet and pitch selection, skipped slots, null returns, stale layouts, the missing-table fault and redirects after each nonfinal request. Mutate compact pitch from 123 to 122.",
+  "assumptions": [
+    "Void cdecl call at 0x420fd1 through the Windows dispatcher with synthetic sheet addresses and a recording backend. Check nonvolatile registers, stack, direction flag and both untouched descriptor words on successful cases.",
+    "The native driver calls refresh for all three layouts and checks descriptor folds and handle slots. Verify all four linked hotkey call sites separately."
+  ],
+  "exclusions": [
+    "No full hotkey handler, actual allocation, pixel access, rendering, asynchronous changes, arbitrary aliasing or general invalid-pointer recovery."
+  ],
+  "fixtures": {
+    "tests/hud_rebuild/run.py": "2670d908f513fe9af24b74adf1635402475d95f9cbcf7cd4783182e4f69b2c84",
+    "tests/hud_rebuild/caller.c": "c963827ac12d9d1c1cc69b887954b5c2e614b35f29a30fa9e6a3046b060adbef",
+    "tests/hud_assets/run.py": "4f5c0ecbbea928688b5bfbb5a345f20c50d10798f979216c32f4c408c9fc9005",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_harness_v2.py": "6d1d0b94e244847d7cf02e4edf0c2e385d6382aacfc1a9dddf38cfc4b44f2715",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82",
+    "tools/matching_core.py": "56bd7503aa01043143cef4193d8fdb48a2b4a35598776716fec28171c6c1d42c",
+    "tools/vendor_runtime.py": "746ce6e23d58a049150d14a811f75c2ea5fd51916817ee276c593271e7aca17b",
+    "tools/windows_tracking.py": "9c9c4fcf86246173048f5aab5f50ab1eba1218f6567c207fe91b8a574a701a38",
+    "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
+  },
+  "review": {
+    "commit": "13e7d8c3d06f1cb9ed7c6f3d3fe494a538b522c7",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/hud-rebuild-v1/13e7d8c3d06f1cb9ed7c6f3d3fe494a538b522c7",
+    "result": "build/hud-rebuild/5bac787dff204c58a102915174c0edf6/result.json",
+    "result_sha256": "2640ed65698fda849a5fa3e3fac69b21e13e84a0d491269a2bc68653a6f25bf5",
+    "owner_sha256": "3aade829c11031b61961c40d0a501e8b165b51d17d443772a5a9a41f49ebefd3",
+    "link_report_sha256": "d22fe61e7122cec4a8973bd0a68e8ebb077c698f7e5114064bbe77e3f4753427",
+    "cases_sha256": "6a6757e6516b0061d38f8ac81a4bbef511ef2d0818548dd41ddc097b1565830d",
+    "cases": 47,
+    "mutation_detections": 2,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 47
+    }
+  }
+}

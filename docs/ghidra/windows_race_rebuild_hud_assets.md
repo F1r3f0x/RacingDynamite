@@ -158,3 +158,20 @@ last four words remains unknown. The same complete race translation unit now
 emits all three tables consecutively into writable .data.
 The diagnostic linker checks all 432 scalar words, both section boundaries
 and all six original selection sites. Absolute placement remains open.
+
+## Windows C refresh review at RVA 0x1F410
+
+The [hotkey call comparison](../../tests/hud_rebuild/run.py) starts at
+0x420FD1 and runs through the real dispatch wrapper to a recording callback.
+The first 14 calls ignore the returned handles. Slots 14–16 and 29–48
+receive even null returns. Slots 17–28 are skipped. The four requests for
+29–32 use the standard sheet at pitch 227 in all three layouts. Changing
+the table, sources, pitches and next handle between requests affects the
+following request. An out-of-range color retains the previous configuration.
+With a null retained table the first width read faults at address 8.
+
+The [native caller](../../tests/hud_rebuild/caller.c) checks all three
+layouts against descriptor checksums from the original and verifies the
+final slots. The link check covers all four hotkey calls. The
+[review](../../tracking/behavior/0x1f410.json) excludes live key handling,
+resource allocation, pixel reads and on-screen resolution changes.

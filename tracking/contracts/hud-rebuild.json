@@ -1,0 +1,21 @@
+{
+  "hud-rebuild-v1": {
+    "rva": "0x1f410",
+    "coff_symbol": "_Race_RebuildHudAssets",
+    "runner": "tests/hud_rebuild/run.py",
+    "fixtures": [
+      "tests/hud_rebuild/caller.c",
+      "tests/hud_assets/run.py",
+      "tests/table_init/contract.py",
+      "tools/port_harness_v2.py",
+      "tools/port_leaf_contract.py",
+      "tools/lisa_port_contract.py",
+      "tools/matching_core.py",
+      "tools/vendor_runtime.py",
+      "tools/windows_tracking.py",
+      "tools/build_directplay_imports.py"
+    ],
+    "evidence_dir": "build/hud-rebuild",
+    "negative_exit": 47
+  }
+}
