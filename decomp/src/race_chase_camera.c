@@ -287,18 +287,9 @@ void sub_0043C910(void)
         cfg->height.words.low = work.words.low;
     }
     cfg = CHASE_CONFIG();
-    /* Keep (400 - 2*lookahead) - old_distance in that order, and retain
-     * the exact FILD old_distance beneath the rounded expression. */
-    __asm {
-        mov eax, cfg
-        fld lookahead
-        fmul g_chaseNegativeTwo
-        fadd g_chaseDistanceTarget
-        fild dword ptr [eax + 54h]
-        fsub st(1), st(0)
-        fxch st(1)
-        fmul g_chaseDistanceRate
-        faddp st(1), st(0)
+    {
+        double old_distance = (double)cfg->distance;
+        cfg->distance = (int32_t)(((lookahead * g_chaseNegativeTwo + g_chaseDistanceTarget) -
+            old_distance) * g_chaseDistanceRate + old_distance);
     }
-    cfg->distance = (int32_t)_ftol();
 }

@@ -184,344 +184,42 @@ typedef char HudOverlayTextFields[(
 )?1:-1];
 
 /* @original sub_0041AF70 (IGN_WIN.EXE @ 0x0041AF70, original source unknown) */
-/* Complete native register/frame/publication schedule after whole-owner C
- * controls remain different; see windows_particle_ghost_hud_native.md. */
-__declspec(naked)
 void sub_0041AF70(void)
 {
-    typedef struct HudOverlayNativeFrame {
-        unsigned int saved_edi, saved_esi;
-        void *return_address;
-    } HudOverlayNativeFrame;
-    enum { HUD_WORD=sizeof(unsigned int) };
-    typedef char HudOverlayFrame12[(sizeof(HudOverlayNativeFrame)==12)?1:-1];
-    typedef char HudOverlaySaves[(offsetof(HudOverlayNativeFrame,return_address)==8 && HUD_WORD==4)?1:-1];
-    __asm {
-        push esi
-        push edi
-        push 0x8000
-        push offset g_hudOverlayText + HUD_TEXT_SMALL_PANEL_PATH
-        call _open
-        add esp, 2*HUD_WORD
-        mov esi, eax
-        test esi, esi
-        jge short overlay_open_ready_0
-        push offset g_hudOverlayText + HUD_TEXT_SMALL_PANEL_ERROR
-        call Log_Printf
-        add esp, HUD_WORD
-        push 1
-        call exit
-        add esp, HUD_WORD
-overlay_open_ready_0:
-        push esi
-        call _filelength
-        add esp, HUD_WORD
-        mov edi, eax
-        mov eax, dword ptr [g_variable55307C]
-        nop
-        push edi
-        push eax
-        call Mem_Alloc
-        add esp, 2*HUD_WORD
-        mov dword ptr [g_raceHudAssetSourceA], eax
-        add dword ptr [g_variable494980], edi
-        test eax, eax
-        jne short overlay_allocated_0
-        call Mem_FatalOutOfMemory
-        mov eax, dword ptr [g_raceHudAssetSourceA]
-overlay_allocated_0:
-        push edi
-        mov dword ptr [g_raceHudAssetSourceA], eax
-        push eax
-        push esi
-        call _read
-        add esp, 3*HUD_WORD
-        push esi
-        call _close
-        add esp, HUD_WORD
-        push 0x8000
-        push offset g_hudOverlayText + HUD_TEXT_STANDARD_PANEL_PATH
-        call _open
-        add esp, 2*HUD_WORD
-        mov esi, eax
-        test esi, esi
-        jge short overlay_open_ready_1
-        push offset g_hudOverlayText + HUD_TEXT_STANDARD_PANEL_ERROR
-        call Log_Printf
-        add esp, HUD_WORD
-        push 1
-        call exit
-        add esp, HUD_WORD
-overlay_open_ready_1:
-        push esi
-        call _filelength
-        add esp, HUD_WORD
-        mov edi, eax
-        mov eax, dword ptr [g_variable55307C]
-        nop
-        push edi
-        push eax
-        call Mem_Alloc
-        add esp, 2*HUD_WORD
-        mov dword ptr [g_raceHudAssetSourceB], eax
-        add dword ptr [g_variable494980], edi
-        test eax, eax
-        jne short overlay_allocated_1
-        call Mem_FatalOutOfMemory
-        mov eax, dword ptr [g_raceHudAssetSourceB]
-overlay_allocated_1:
-        push edi
-        mov dword ptr [g_raceHudAssetSourceB], eax
-        push eax
-        push esi
-        call _read
-        add esp, 3*HUD_WORD
-        push esi
-        call _close
-        add esp, HUD_WORD
-        push 0x8000
-        push offset g_hudOverlayText + HUD_TEXT_WIDE_PANEL1_PATH
-        call _open
-        add esp, 2*HUD_WORD
-        mov esi, eax
-        test esi, esi
-        jge short overlay_open_ready_2
-        push offset g_hudOverlayText + HUD_TEXT_WIDE_PANEL1_ERROR
-        call Log_Printf
-        add esp, HUD_WORD
-        push 1
-        call exit
-        add esp, HUD_WORD
-overlay_open_ready_2:
-        push esi
-        call _filelength
-        add esp, HUD_WORD
-        mov edi, eax
-        mov eax, dword ptr [g_variable55307C]
-        nop
-        push edi
-        push eax
-        call Mem_Alloc
-        add esp, 2*HUD_WORD
-        mov dword ptr [g_raceHudAssetSourceWideA], eax
-        add dword ptr [g_variable494980], edi
-        test eax, eax
-        jne short overlay_allocated_2
-        call Mem_FatalOutOfMemory
-        mov eax, dword ptr [g_raceHudAssetSourceWideA]
-overlay_allocated_2:
-        push edi
-        mov dword ptr [g_raceHudAssetSourceWideA], eax
-        push eax
-        push esi
-        call _read
-        add esp, 3*HUD_WORD
-        push esi
-        call _close
-        add esp, HUD_WORD
-        push 0x8000
-        push offset g_hudOverlayText + HUD_TEXT_WIDE_PANEL2_PATH
-        call _open
-        add esp, 2*HUD_WORD
-        mov esi, eax
-        test esi, esi
-        jge short overlay_open_ready_3
-        push offset g_hudOverlayText + HUD_TEXT_WIDE_PANEL2_ERROR
-        call Log_Printf
-        add esp, HUD_WORD
-        push 1
-        call exit
-        add esp, HUD_WORD
-overlay_open_ready_3:
-        push esi
-        call _filelength
-        add esp, HUD_WORD
-        mov edi, eax
-        mov eax, dword ptr [g_variable55307C]
-        nop
-        push edi
-        push eax
-        call Mem_Alloc
-        add esp, 2*HUD_WORD
-        mov dword ptr [g_raceHudAssetSourceWideB], eax
-        add dword ptr [g_variable494980], edi
-        test eax, eax
-        jne short overlay_allocated_3
-        call Mem_FatalOutOfMemory
-        mov eax, dword ptr [g_raceHudAssetSourceWideB]
-overlay_allocated_3:
-        push edi
-        mov dword ptr [g_raceHudAssetSourceWideB], eax
-        push eax
-        push esi
-        call _read
-        add esp, 3*HUD_WORD
-        push esi
-        call _close
-        add esp, HUD_WORD
-        push 0x8000
-        push offset g_hudOverlayText + HUD_TEXT_SMALL_SIGNS_PATH
-        call _open
-        add esp, 2*HUD_WORD
-        mov esi, eax
-        test esi, esi
-        jge short overlay_open_ready_4
-        push offset g_hudOverlayText + HUD_TEXT_SMALL_SIGNS_ERROR
-        call Log_Printf
-        add esp, HUD_WORD
-        push 1
-        call exit
-        add esp, HUD_WORD
-overlay_open_ready_4:
-        push esi
-        call _filelength
-        add esp, HUD_WORD
-        mov edi, eax
-        mov eax, dword ptr [g_variable55307C]
-        nop
-        push edi
-        push eax
-        call Mem_Alloc
-        add esp, 2*HUD_WORD
-        mov dword ptr [g_raceHudAssetSecondarySource], eax
-        add dword ptr [g_variable494980], edi
-        test eax, eax
-        jne short overlay_allocated_4
-        call Mem_FatalOutOfMemory
-        mov eax, dword ptr [g_raceHudAssetSecondarySource]
-overlay_allocated_4:
-        push edi
-        mov dword ptr [g_raceHudAssetSecondarySource], eax
-        push eax
-        push esi
-        call _read
-        add esp, 3*HUD_WORD
-        push esi
-        call _close
-        add esp, HUD_WORD
-        push 0x8000
-        push offset g_hudOverlayText + HUD_TEXT_STANDARD_SIGNS_PATH
-        call _open
-        add esp, 2*HUD_WORD
-        mov esi, eax
-        test esi, esi
-        jge short overlay_open_ready_5
-        push offset g_hudOverlayText + HUD_TEXT_STANDARD_SIGNS_ERROR
-        call Log_Printf
-        add esp, HUD_WORD
-        push 1
-        call exit
-        add esp, HUD_WORD
-overlay_open_ready_5:
-        push esi
-        call _filelength
-        add esp, HUD_WORD
-        mov edi, eax
-        mov eax, dword ptr [g_variable55307C]
-        nop
-        push edi
-        push eax
-        call Mem_Alloc
-        add esp, 2*HUD_WORD
-        mov dword ptr [g_raceHudAssetSecondarySourceStandard], eax
-        add dword ptr [g_variable494980], edi
-        test eax, eax
-        jne short overlay_allocated_5
-        call Mem_FatalOutOfMemory
-        mov eax, dword ptr [g_raceHudAssetSecondarySourceStandard]
-overlay_allocated_5:
-        push edi
-        mov dword ptr [g_raceHudAssetSecondarySourceStandard], eax
-        push eax
-        push esi
-        call _read
-        add esp, 3*HUD_WORD
-        push esi
-        call _close
-        add esp, HUD_WORD
-        push 0x8000
-        push offset g_hudOverlayText + HUD_TEXT_WIDE_SIGNS_PATH
-        call _open
-        add esp, 2*HUD_WORD
-        mov esi, eax
-        test esi, esi
-        jge short overlay_open_ready_6
-        push offset g_hudOverlayText + HUD_TEXT_WIDE_SIGNS_ERROR
-        call Log_Printf
-        add esp, HUD_WORD
-        push 1
-        call exit
-        add esp, HUD_WORD
-overlay_open_ready_6:
-        push esi
-        call _filelength
-        add esp, HUD_WORD
-        mov edi, eax
-        mov eax, dword ptr [g_variable55307C]
-        nop
-        push edi
-        push eax
-        call Mem_Alloc
-        add esp, 2*HUD_WORD
-        mov dword ptr [g_raceHudAssetSecondarySourceWide], eax
-        add dword ptr [g_variable494980], edi
-        test eax, eax
-        jne short overlay_allocated_6
-        call Mem_FatalOutOfMemory
-        mov eax, dword ptr [g_raceHudAssetSecondarySourceWide]
-overlay_allocated_6:
-        push edi
-        mov dword ptr [g_raceHudAssetSecondarySourceWide], eax
-        push eax
-        push esi
-        call _read
-        add esp, 3*HUD_WORD
-        push esi
-        call _close
-        add esp, HUD_WORD
-        push 0x8000
-        push offset g_hudOverlayText + HUD_TEXT_TROPHY_PATH
-        call _open
-        add esp, 2*HUD_WORD
-        mov edi, eax
-        test edi, edi
-        jge short overlay_open_ready_7
-        push offset g_hudOverlayText + HUD_TEXT_TROPHY_ERROR
-        call Log_Printf
-        add esp, HUD_WORD
-        push 1
-        call exit
-        add esp, HUD_WORD
-overlay_open_ready_7:
-        push edi
-        call _filelength
-        add esp, HUD_WORD
-        mov esi, eax
-        mov eax, dword ptr [g_variable55307C]
-        nop
-        push esi
-        push eax
-        call Mem_Alloc
-        add esp, 2*HUD_WORD
-        mov dword ptr [g_raceHudAlternateSource], eax
-        add dword ptr [g_variable494980], esi
-        test eax, eax
-        jne short overlay_allocated_7
-        call Mem_FatalOutOfMemory
-        mov eax, dword ptr [g_raceHudAlternateSource]
-overlay_allocated_7:
-        push esi
-        mov dword ptr [g_raceHudAlternateSource], eax
-        push eax
-        push edi
-        call _read
-        add esp, 3*HUD_WORD
-        push edi
-        call _close
-        add esp, HUD_WORD
-        pop edi
-        pop esi
-        ret
-    }
+    int file;
+    uint32_t size;
+    uint8_t *allocated;
+
+    file = _open(g_hudOverlayText.small_panel_path, 0x8000);
+    if (file < 0) { Log_Printf(g_hudOverlayText.small_panel_error); exit(1); }
+    LOAD_BYTES(g_raceHudAssetSourceA);
+
+    file = _open(g_hudOverlayText.standard_panel_path, 0x8000);
+    if (file < 0) { Log_Printf(g_hudOverlayText.standard_panel_error); exit(1); }
+    LOAD_BYTES(g_raceHudAssetSourceB);
+
+    file = _open(g_hudOverlayText.wide_panel1_path, 0x8000);
+    if (file < 0) { Log_Printf(g_hudOverlayText.wide_panel1_error); exit(1); }
+    LOAD_BYTES(g_raceHudAssetSourceWideA);
+
+    file = _open(g_hudOverlayText.wide_panel2_path, 0x8000);
+    if (file < 0) { Log_Printf(g_hudOverlayText.wide_panel2_error); exit(1); }
+    LOAD_BYTES(g_raceHudAssetSourceWideB);
+
+    file = _open(g_hudOverlayText.small_signs_path, 0x8000);
+    if (file < 0) { Log_Printf(g_hudOverlayText.small_signs_error); exit(1); }
+    LOAD_BYTES(g_raceHudAssetSecondarySource);
+
+    file = _open(g_hudOverlayText.standard_signs_path, 0x8000);
+    if (file < 0) { Log_Printf(g_hudOverlayText.standard_signs_error); exit(1); }
+    LOAD_BYTES(g_raceHudAssetSecondarySourceStandard);
+
+    file = _open(g_hudOverlayText.wide_signs_path, 0x8000);
+    if (file < 0) { Log_Printf(g_hudOverlayText.wide_signs_error); exit(1); }
+    LOAD_BYTES(g_raceHudAssetSecondarySourceWide);
+
+    file = _open(g_hudOverlayText.trophy_path, 0x8000);
+    if (file < 0) { Log_Printf(g_hudOverlayText.trophy_error); exit(1); }
+    LOAD_BYTES(g_raceHudAlternateSource);
 }
 #undef LOAD_BYTES

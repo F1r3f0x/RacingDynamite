@@ -54,13 +54,6 @@ void sub_004269A0(int32_t racer_index)
     Race_PlaySpatialSound(0, 2, 6, 0, 65536, 22000, 0, (float)x, (float)z);
 }
 
-/* _ftol consumes an unrounded ST(0) difference; C double spills would round it. */
-#define EDGE_DIFFERENCE(a,b) \
-    __asm {mov eax,first} \
-    __asm {mov ecx,second} \
-    __asm {fld qword ptr [eax+a]} \
-    __asm {fsub qword ptr [ecx+b]}
-
 /* @original sub_00428B90 (IGN_WIN.EXE @ 0x00428B90, original source unknown) */
 int32_t sub_00428B90(volatile double *output,int32_t x,int32_t y,int32_t z,int32_t mode)
 {
@@ -141,17 +134,13 @@ int32_t sub_00428B90(volatile double *output,int32_t x,int32_t y,int32_t z,int32
             j=i+1;
             if(j<=edge_count)do {
                 second=&g_raceClearanceEdges[j];
-                EDGE_DIFFERENCE(8,24);
-                difference=(int32_t)_ftol();
+                difference=(int32_t)(first->x1-second->x2);
                 if(ABS32(difference)<16) {
-                    EDGE_DIFFERENCE(16,32);
-                    difference=(int32_t)_ftol();
+                    difference=(int32_t)(first->z1-second->z2);
                     if(ABS32(difference)<16) {
-                        EDGE_DIFFERENCE(24,8);
-                        difference=(int32_t)_ftol();
+                        difference=(int32_t)(first->x2-second->x1);
                         if(ABS32(difference)<16) {
-                            EDGE_DIFFERENCE(32,16);
-                            difference=(int32_t)_ftol();
+                            difference=(int32_t)(first->z2-second->z1);
                             if(ABS32(difference)<16) {
                                 first->flag.words[0]=0;first->flag.words[1]=0x3ff00000u;
                                 second->flag.words[0]=0;second->flag.words[1]=0x3ff00000u;
@@ -177,6 +166,5 @@ int32_t sub_00428B90(volatile double *output,int32_t x,int32_t y,int32_t z,int32
     }while(i<edge_count);
     return output_count;
 }
-#undef EDGE_DIFFERENCE
 #undef ABS32
 #undef TRACK_INDEX

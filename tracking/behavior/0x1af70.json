@@ -1,0 +1,45 @@
+{
+  "rva": 110448,
+  "symbol": "sub_0041AF70",
+  "owner": "decomp/src/race_hud_load.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "race-hud-overlays-v1",
+  "scope": "Compare all 8 HUD overlay file opens, allocations, accounting, error exits, OOM paths, reads, and closes against 0x41af70. Mutate final pointer publication.",
+  "assumptions": [
+    "Windows x86 cdecl ABI with initialized memory pool and readable non-overlapping storage."
+  ],
+  "exclusions": [
+    "Full game startup, rendering, and gameplay."
+  ],
+  "fixtures": {
+    "tests/race_hud_overlays/run.py": "c299cf6a596ff522ba98772587890a4a5dd7571a0853d95b3ecd45d833daf390",
+    "tests/race_hud_overlays/caller.c": "5f7fb6bb650841d8430ccf85a1f559b7a5340cb8d7d894e476431f68420d91b2",
+    "tests/integer_edges/run.py": "358d6a88b96fca49e4da817f5f6766bd7e94ef09abccff1404cb66cbf3b25dfb",
+    "tests/font_scan/contract.py": "cbf095437b152f8ff33f0a735545b43c35afc7266c56aa34692858ef423128f4",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_harness_v2.py": "6d1d0b94e244847d7cf02e4edf0c2e385d6382aacfc1a9dddf38cfc4b44f2715",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82",
+    "tools/matching_core.py": "56bd7503aa01043143cef4193d8fdb48a2b4a35598776716fec28171c6c1d42c",
+    "tools/vendor_runtime.py": "746ce6e23d58a049150d14a811f75c2ea5fd51916817ee276c593271e7aca17b",
+    "tools/windows_tracking.py": "9c9c4fcf86246173048f5aab5f50ab1eba1218f6567c207fe91b8a574a701a38",
+    "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
+  },
+  "review": {
+    "commit": "75ccdef0cbda35729a7d0574c30686fa2a1ae97a",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/race-hud-overlays-v1",
+    "result": "build/race-hud-overlays/5a674bcab2614367b201f91666352c3e/result.json",
+    "result_sha256": "922719e5dcc4e543d81461e5cf7fb7fb1ad98da3607bd7b9bea9e0d309c438c1",
+    "owner_sha256": "c24189c3763c0edf8a2ef7d2a0fffd04bed734a95c13d5f3e126b8913f0287ea",
+    "link_report_sha256": "08dfd5390427206c59aeee2e18025123a81ff8b35503b4a36dd3a30392d2fd87",
+    "cases_sha256": "937f579401bc1faa634acfaafc2902fdc1838995b881ddd572d0d946ff6b1970",
+    "cases": 7,
+    "mutation_detections": 1,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 86
+    }
+  }
+}

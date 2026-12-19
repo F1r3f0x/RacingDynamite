@@ -24,11 +24,11 @@
     "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
   },
   "review": {
-    "commit": "b16769fd4f0ebd76f5f72dea4435fb2582e9a599",
-    "result": "build/hud-font-contract/41022c93c1b342a19faab6aad128cbf5/result.json",
-    "result_sha256": "20ce8ea974cd5395c1ce9ea4ea2d46cf09d59758b3b61d65c71eed7feb7f47d0",
-    "owner_sha256": "97ba0236104a8377ddf1dc7161e0c3a1410da4de1272daf796d746ecee961cea",
-    "link_report_sha256": "48a58e83169c36c0782881b9cf8dd72fcc6a2d12c96f3d75679f51d3c1423183",
+    "commit": "75ccdef0cbda35729a7d0574c30686fa2a1ae97a",
+    "result": "build/hud-font-contract/91bbc131e2084970a4202da4949952bf/result.json",
+    "result_sha256": "d6b5f89d10208f90d2520a4cb743f170bcb3614ee60ba892ebd830c00528ee87",
+    "owner_sha256": "c24189c3763c0edf8a2ef7d2a0fffd04bed734a95c13d5f3e126b8913f0287ea",
+    "link_report_sha256": "08dfd5390427206c59aeee2e18025123a81ff8b35503b4a36dd3a30392d2fd87",
     "cases_sha256": "ac2ddaf0de805719740ea8290226f2903dc14d299a18ed49652bab9c3cb86edb",
     "cases": 48,
     "mutation_detections": 43,
@@ -40,6 +40,8 @@
       "state": "different",
       "original_bytes": 802,
       "rebuilt_bytes": 801
-    }
+    },
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/hud-font-loader-v1/75ccdef0cbda35729a7d0574c30686fa2a1ae97a"
   }
 }
