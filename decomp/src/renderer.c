@@ -3130,88 +3130,6 @@ typedef char GfxEmissionCountAt16[(offsetof(GfxTriangleEdgeEmission, count)==16)
 
 #include "renderer_integer_edges.h"
 
-/* The original has two copies of this scan converter, each addressing its
- * own scratch. Keep the signed double-width divide and the 16-bit row loop.
- * ESI is the edge packet and EBX the output header on entry.
- */
-#define GFX_INTEGER_SLOPE(last, first, destination) \
-    __asm mov eax, [esi]GfxTriangleEdgePacket.last \
-    __asm sub eax, [esi]GfxTriangleEdgePacket.first \
-    __asm cdq \
-    __asm shld edx, eax, 16 \
-    __asm shl eax, 16 \
-    __asm idiv ecx \
-    __asm mov destination, eax
-
-#define GFX_INTEGER_TEXTURE_START(first, step, destination) \
-    __asm mov ecx, [esi]GfxTriangleEdgePacket.first \
-    __asm shl ecx, 8 \
-    __asm mov eax, edx \
-    __asm imul eax, step \
-    __asm sar eax, 8 \
-    __asm add eax, ecx \
-    __asm mov destination, eax
-
-#define GFX_INTEGER_EDGE_ROWS(state, done) \
-    __asm mov edx, [esi]GfxTriangleEdgePacket.y0 \
-    __asm sar edx, 8 \
-    __asm mov [ebx], edx \
-    __asm mov eax, [esi]GfxTriangleEdgePacket.y1 \
-    __asm sar eax, 8 \
-    __asm sub eax, edx \
-    __asm mov [ebx + 4], eax \
-    __asm test eax, eax \
-    __asm jz done \
-    __asm mov ecx, [esi]GfxTriangleEdgePacket.y1 \
-    __asm sub ecx, [esi]GfxTriangleEdgePacket.y0 \
-    __asm cmp ecx, 8 \
-    __asm ja short integer_slopes \
-    __asm xor eax, eax \
-    __asm mov state.step_u, eax \
-    __asm mov state.step_v, eax \
-    __asm mov state.step_x, eax \
-    __asm jmp short integer_starts \
-    __asm integer_slopes: \
-    GFX_INTEGER_SLOPE(texture_v1, texture_v0, state.step_v) \
-    GFX_INTEGER_SLOPE(texture_u1, texture_u0, state.step_u) \
-    GFX_INTEGER_SLOPE(x1, x0, state.step_x) \
-    __asm integer_starts: \
-    __asm mov eax, [esi]GfxTriangleEdgePacket.y0 \
-    __asm and eax, 0ffh \
-    __asm mov edx, 100h \
-    __asm sub edx, eax \
-    GFX_INTEGER_TEXTURE_START(texture_u0, state.step_u, state.initial_u) \
-    GFX_INTEGER_TEXTURE_START(texture_v0, state.step_v, state.initial_v) \
-    __asm mov ecx, [esi]GfxTriangleEdgePacket.x0 \
-    __asm shl ecx, 8 \
-    __asm imul edx, state.step_x \
-    __asm sar edx, 8 \
-    __asm add edx, ecx \
-    __asm mov state.initial_x, edx \
-    __asm mov eax, ebx \
-    __asm mov ecx, [eax + 4] \
-    __asm mov ebx, state.initial_v \
-    __asm mov edx, state.initial_x \
-    __asm mov esi, state.initial_u \
-    __asm add eax, 8 \
-    __asm integer_row: \
-    __asm mov ebp, esi \
-    __asm sar ebp, 16 \
-    __asm mov [eax]GfxTriangleSpanEdgeRecord.texture_u, ebp \
-    __asm add esi, state.step_u \
-    __asm mov ebp, ebx \
-    __asm sar ebp, 16 \
-    __asm mov [eax]GfxTriangleSpanEdgeRecord.texture_v, ebp \
-    __asm add ebx, state.step_v \
-    __asm mov edi, edx \
-    __asm sar edi, 16 \
-    __asm mov ebp, state.step_x \
-    __asm mov [eax]GfxTriangleSpanEdgeRecord.x, edi \
-    __asm add edx, ebp \
-    __asm add eax, 12 \
-    __asm dec cx \
-    __asm jg short integer_row
-
 typedef char GfxIntegerEdgeOffsets[
     (offsetof(GfxIntegerEdgeState, initial_v) == 4 &&
      offsetof(GfxIntegerEdgeState, step_u) == 8 &&
@@ -3221,102 +3139,196 @@ typedef char GfxIntegerEdgeOffsets[
 
 #pragma code_seg(".raster")
 /* @original Gfx_BuildIntegerTriangleEdge (IGN_WIN.EXE @ 0x0064EC80, original source unknown)
- * Private ESI/EBX entry and x86 divide/fault schedule, as in the adjacent
- * builders. See windows_renderer_integer_edges.md.
+ * Pure C conversion matching the adjacent cdecl edge builders. No direct or
+ * table callers exist in IGN_WIN.EXE; see windows_renderer_integer_edges.md.
  */
-__declspec(naked)
-void Gfx_BuildIntegerTriangleEdge(void)
+void Gfx_BuildIntegerTriangleEdge(volatile GfxTriangleEdgePacket *edge,
+        volatile GfxTriangleEdgeBufferHeader *output)
 {
-    __asm push ebp
-    GFX_INTEGER_EDGE_ROWS(g_triangleIntegerEdge, integer_done)
-    __asm integer_done:
-    __asm pop ebp
-    __asm ret
+    uint32_t start_y, end_y, count, dy, delta, quotient, fraction;
+    uint32_t u, v, x, initial;
+    int16_t remaining;
+    volatile GfxTriangleSpanEdgeRecord *row;
+
+    start_y = (uint32_t)edge->y0;
+    start_y = GFX_EDGE_SAR(start_y, 8);
+    output->start_y = start_y;
+    end_y = (uint32_t)edge->y1;
+    end_y = GFX_EDGE_SAR(end_y, 8);
+    count = end_y - start_y;
+    output->count = count;
+    if (count == 0)
+        return;
+
+    dy = (uint32_t)edge->y1 - (uint32_t)edge->y0;
+    if (dy <= 8u) {
+        g_triangleIntegerEdge.step_u = 0;
+        g_triangleIntegerEdge.step_v = 0;
+        g_triangleIntegerEdge.step_x = 0;
+    } else {
+        delta = (uint32_t)edge->texture_v1 - (uint32_t)edge->texture_v0;
+        GFX_EDGE_IDIV_WORDS(quotient, GFX_EDGE_SAR(delta, 16), delta << 16, dy);
+        g_triangleIntegerEdge.step_v = (int)quotient;
+        delta = (uint32_t)edge->texture_u1 - (uint32_t)edge->texture_u0;
+        GFX_EDGE_IDIV_WORDS(quotient, GFX_EDGE_SAR(delta, 16), delta << 16, dy);
+        g_triangleIntegerEdge.step_u = (int)quotient;
+        delta = (uint32_t)edge->x1 - (uint32_t)edge->x0;
+        GFX_EDGE_IDIV_WORDS(quotient, GFX_EDGE_SAR(delta, 16), delta << 16, dy);
+        g_triangleIntegerEdge.step_x = (int)quotient;
+    }
+
+    fraction = 256u - ((uint32_t)edge->y0 & 255u);
+    initial = (uint32_t)edge->texture_u0 << 8;
+    delta = (uint32_t)((int32_t)fraction * (int32_t)g_triangleIntegerEdge.step_u);
+    g_triangleIntegerEdge.initial_u = (int)(initial + GFX_EDGE_SAR(delta, 8));
+    initial = (uint32_t)edge->texture_v0 << 8;
+    delta = (uint32_t)((int32_t)fraction * (int32_t)g_triangleIntegerEdge.step_v);
+    g_triangleIntegerEdge.initial_v = (int)(initial + GFX_EDGE_SAR(delta, 8));
+    initial = (uint32_t)edge->x0 << 8;
+    delta = (uint32_t)((int32_t)fraction * (int32_t)g_triangleIntegerEdge.step_x);
+    g_triangleIntegerEdge.initial_x = (int)(initial + GFX_EDGE_SAR(delta, 8));
+
+    remaining = (int16_t)output->count;
+    v = (uint32_t)g_triangleIntegerEdge.initial_v;
+    x = (uint32_t)g_triangleIntegerEdge.initial_x;
+    u = (uint32_t)g_triangleIntegerEdge.initial_u;
+    row = (volatile GfxTriangleSpanEdgeRecord *)((uintptr_t)output + 8u);
+    do {
+        row->texture_u = (int32_t)GFX_EDGE_SAR(u, 16);
+        u += (uint32_t)g_triangleIntegerEdge.step_u;
+        row->texture_v = (int32_t)GFX_EDGE_SAR(v, 16);
+        v += (uint32_t)g_triangleIntegerEdge.step_v;
+        row->x = (int32_t)GFX_EDGE_SAR(x, 16);
+        x += (uint32_t)g_triangleIntegerEdge.step_x;
+        row = (volatile GfxTriangleSpanEdgeRecord *)((uintptr_t)row + 12u);
+        remaining = (int16_t)(remaining - 1);
+    } while (remaining > 0);
 }
 #pragma code_seg()
-
-/* ECX is the unsigned clipping fraction halved. IMUL consumes a signed
- * doubled coordinate delta and the endpoint takes its high DWORD.
- */
-#define GFX_INTEGER_CLIP_COMPONENT(first, last, operation, endpoint) \
-    __asm mov eax, [esi]GfxTriangleEdgePacket.last \
-    __asm sub eax, [esi]GfxTriangleEdgePacket.first \
-    __asm shl eax, 1 \
-    __asm imul ecx \
-    __asm operation [esi]GfxTriangleEdgePacket.endpoint, edx
 
 #pragma code_seg(".raster")
 /* @original Gfx_BuildClippedIntegerTriangleEdge (IGN_WIN.EXE @ 0x0064EDA0, original source unknown)
- * In-place top/bottom clipping followed by the private integer row emitter.
+ * In-place top/bottom clipping followed by the integer row emitter.
+ * Pure C conversion matching the adjacent cdecl edge builders.
  */
-__declspec(naked)
-void Gfx_BuildClippedIntegerTriangleEdge(void)
+void Gfx_BuildClippedIntegerTriangleEdge(volatile GfxTriangleEdgePacket *edge,
+        volatile GfxTriangleEdgeBufferHeader *output)
 {
-    __asm {
-        push ebp
-        mov eax, [esi]GfxTriangleEdgePacket.y1
-        cmp g_triangleViewportState.clip_top_fixed, eax
-        jl short integer_check_bottom
-        mov dword ptr [ebx + 4], 0
-        mov eax, g_triangleViewportState.clip_top_integer
-        mov [ebx], eax
-        jmp clipped_integer_done
-    integer_check_bottom:
-        mov eax, [esi]GfxTriangleEdgePacket.y0
-        cmp g_triangleViewportState.clip_bottom_fixed, eax
-        jg short integer_clip_top
-        mov dword ptr [ebx + 4], 0
-        mov eax, g_triangleViewportState.clip_bottom_integer
-        mov [ebx], eax
-        jmp clipped_integer_done
-    integer_clip_top:
-        mov eax, [esi]GfxTriangleEdgePacket.y0
-        cmp g_triangleViewportState.clip_top_fixed, eax
-        jle short integer_clip_bottom
-        mov ecx, [esi]GfxTriangleEdgePacket.y1
-        sub ecx, eax
-        mov edx, g_triangleViewportState.clip_top_fixed
-        sub edx, eax
-        xor eax, eax
-        div ecx
-        shr eax, 1
-        mov ecx, eax
+    uint32_t coordinate, denominator, distance, ratio, delta, correction;
+    uint32_t start_y, end_y, count, dy, quotient, fraction;
+    uint32_t u, v, x, initial;
+    int32_t bound;
+    int16_t remaining;
+    volatile GfxTriangleSpanEdgeRecord *row;
+
+    coordinate = (uint32_t)edge->y1;
+    bound = g_triangleViewportState.clip_top_fixed;
+    if (bound >= (int32_t)coordinate) {
+        output->count = 0;
+        output->start_y = g_triangleViewportState.clip_top_integer;
+        return;
     }
-    GFX_INTEGER_CLIP_COMPONENT(texture_v0, texture_v1, add, texture_v0)
-    GFX_INTEGER_CLIP_COMPONENT(texture_u0, texture_u1, add, texture_u0)
-    GFX_INTEGER_CLIP_COMPONENT(x0, x1, add, x0)
-    __asm {
-        mov edx, g_triangleViewportState.clip_top_fixed
-        mov [esi]GfxTriangleEdgePacket.y0, edx
-    integer_clip_bottom:
-        mov edx, [esi]GfxTriangleEdgePacket.y1
-        cmp g_triangleViewportState.clip_bottom_fixed, edx
-        jge short integer_clipped_rows
-        mov ecx, edx
-        sub ecx, [esi]GfxTriangleEdgePacket.y0
-        sub edx, g_triangleViewportState.clip_bottom_fixed
-        xor eax, eax
-        div ecx
-        shr eax, 1
-        mov ecx, eax
+    coordinate = (uint32_t)edge->y0;
+    bound = g_triangleViewportState.clip_bottom_fixed;
+    if (bound <= (int32_t)coordinate) {
+        output->count = 0;
+        output->start_y = g_triangleViewportState.clip_bottom_integer;
+        return;
     }
-    GFX_INTEGER_CLIP_COMPONENT(texture_v0, texture_v1, sub, texture_v1)
-    GFX_INTEGER_CLIP_COMPONENT(texture_u0, texture_u1, sub, texture_u1)
-    GFX_INTEGER_CLIP_COMPONENT(x0, x1, sub, x1)
-    __asm mov edx, g_triangleViewportState.clip_bottom_fixed
-    __asm mov [esi]GfxTriangleEdgePacket.y1, edx
-    __asm integer_clipped_rows:
-    GFX_INTEGER_EDGE_ROWS(g_triangleClippedIntegerEdge, clipped_integer_done)
-    __asm clipped_integer_done:
-    __asm pop ebp
-    __asm ret
+
+    coordinate = (uint32_t)edge->y0;
+    bound = g_triangleViewportState.clip_top_fixed;
+    if (bound > (int32_t)coordinate) {
+        denominator = (uint32_t)edge->y1 - coordinate;
+        distance = (uint32_t)bound - coordinate;
+        GFX_EDGE_UDIV_WORDS(ratio, distance, 0u, denominator);
+        ratio >>= 1;
+        delta = ((uint32_t)edge->texture_v1 - (uint32_t)edge->texture_v0) << 1;
+        GFX_EDGE_PRODUCT_HIGH(correction, delta, ratio);
+        edge->texture_v0 = (uint32_t)edge->texture_v0 + correction;
+        delta = ((uint32_t)edge->texture_u1 - (uint32_t)edge->texture_u0) << 1;
+        GFX_EDGE_PRODUCT_HIGH(correction, delta, ratio);
+        edge->texture_u0 = (uint32_t)edge->texture_u0 + correction;
+        delta = ((uint32_t)edge->x1 - (uint32_t)edge->x0) << 1;
+        GFX_EDGE_PRODUCT_HIGH(correction, delta, ratio);
+        edge->x0 = (uint32_t)edge->x0 + correction;
+        edge->y0 = g_triangleViewportState.clip_top_fixed;
+    }
+
+    coordinate = (uint32_t)edge->y1;
+    bound = g_triangleViewportState.clip_bottom_fixed;
+    if (bound < (int32_t)coordinate) {
+        denominator = coordinate - (uint32_t)edge->y0;
+        distance = coordinate - (uint32_t)bound;
+        GFX_EDGE_UDIV_WORDS(ratio, distance, 0u, denominator);
+        ratio >>= 1;
+        delta = ((uint32_t)edge->texture_v1 - (uint32_t)edge->texture_v0) << 1;
+        GFX_EDGE_PRODUCT_HIGH(correction, delta, ratio);
+        edge->texture_v1 = (uint32_t)edge->texture_v1 - correction;
+        delta = ((uint32_t)edge->texture_u1 - (uint32_t)edge->texture_u0) << 1;
+        GFX_EDGE_PRODUCT_HIGH(correction, delta, ratio);
+        edge->texture_u1 = (uint32_t)edge->texture_u1 - correction;
+        delta = ((uint32_t)edge->x1 - (uint32_t)edge->x0) << 1;
+        GFX_EDGE_PRODUCT_HIGH(correction, delta, ratio);
+        edge->x1 = (uint32_t)edge->x1 - correction;
+        edge->y1 = g_triangleViewportState.clip_bottom_fixed;
+    }
+
+    start_y = (uint32_t)edge->y0;
+    start_y = GFX_EDGE_SAR(start_y, 8);
+    output->start_y = start_y;
+    end_y = (uint32_t)edge->y1;
+    end_y = GFX_EDGE_SAR(end_y, 8);
+    count = end_y - start_y;
+    output->count = count;
+    if (count == 0)
+        return;
+
+    dy = (uint32_t)edge->y1 - (uint32_t)edge->y0;
+    if (dy <= 8u) {
+        g_triangleClippedIntegerEdge.step_u = 0;
+        g_triangleClippedIntegerEdge.step_v = 0;
+        g_triangleClippedIntegerEdge.step_x = 0;
+    } else {
+        delta = (uint32_t)edge->texture_v1 - (uint32_t)edge->texture_v0;
+        GFX_EDGE_IDIV_WORDS(quotient, GFX_EDGE_SAR(delta, 16), delta << 16, dy);
+        g_triangleClippedIntegerEdge.step_v = (int)quotient;
+        delta = (uint32_t)edge->texture_u1 - (uint32_t)edge->texture_u0;
+        GFX_EDGE_IDIV_WORDS(quotient, GFX_EDGE_SAR(delta, 16), delta << 16, dy);
+        g_triangleClippedIntegerEdge.step_u = (int)quotient;
+        delta = (uint32_t)edge->x1 - (uint32_t)edge->x0;
+        GFX_EDGE_IDIV_WORDS(quotient, GFX_EDGE_SAR(delta, 16), delta << 16, dy);
+        g_triangleClippedIntegerEdge.step_x = (int)quotient;
+    }
+
+    fraction = 256u - ((uint32_t)edge->y0 & 255u);
+    initial = (uint32_t)edge->texture_u0 << 8;
+    delta = (uint32_t)((int32_t)fraction * (int32_t)g_triangleClippedIntegerEdge.step_u);
+    g_triangleClippedIntegerEdge.initial_u = (int)(initial + GFX_EDGE_SAR(delta, 8));
+    initial = (uint32_t)edge->texture_v0 << 8;
+    delta = (uint32_t)((int32_t)fraction * (int32_t)g_triangleClippedIntegerEdge.step_v);
+    g_triangleClippedIntegerEdge.initial_v = (int)(initial + GFX_EDGE_SAR(delta, 8));
+    initial = (uint32_t)edge->x0 << 8;
+    delta = (uint32_t)((int32_t)fraction * (int32_t)g_triangleClippedIntegerEdge.step_x);
+    g_triangleClippedIntegerEdge.initial_x = (int)(initial + GFX_EDGE_SAR(delta, 8));
+
+    remaining = (int16_t)output->count;
+    v = (uint32_t)g_triangleClippedIntegerEdge.initial_v;
+    x = (uint32_t)g_triangleClippedIntegerEdge.initial_x;
+    u = (uint32_t)g_triangleClippedIntegerEdge.initial_u;
+    row = (volatile GfxTriangleSpanEdgeRecord *)((uintptr_t)output + 8u);
+    do {
+        row->texture_u = (int32_t)GFX_EDGE_SAR(u, 16);
+        u += (uint32_t)g_triangleClippedIntegerEdge.step_u;
+        row->texture_v = (int32_t)GFX_EDGE_SAR(v, 16);
+        v += (uint32_t)g_triangleClippedIntegerEdge.step_v;
+        row->x = (int32_t)GFX_EDGE_SAR(x, 16);
+        x += (uint32_t)g_triangleClippedIntegerEdge.step_x;
+        row = (volatile GfxTriangleSpanEdgeRecord *)((uintptr_t)row + 12u);
+        remaining = (int16_t)(remaining - 1);
+    } while (remaining > 0);
 }
 #pragma code_seg()
-
-#undef GFX_INTEGER_CLIP_COMPONENT
-#undef GFX_INTEGER_EDGE_ROWS
-#undef GFX_INTEGER_TEXTURE_START
-#undef GFX_INTEGER_SLOPE
 
 /* @original Gfx_InitSpriteWorkspaces (IGN_WIN.EXE @ 0x00465B94)
  * Preserve the register saves and the original register inputs to both calls. */

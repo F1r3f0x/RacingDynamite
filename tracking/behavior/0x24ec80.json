@@ -1,0 +1,45 @@
+{
+  "rva": 2419840,
+  "symbol": "Gfx_BuildIntegerTriangleEdge",
+  "owner": "decomp/src/renderer.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "integer-edge-v1",
+  "scope": "Compare unclipped integer triangle edge header, ordered scratch/output writes, dy<=8 zero-slope threshold, signed 64/32 slope divides, 16-bit row counter and preserved registers against 0x64EC80. Mutate dy <= 8u to dy <= 7u.",
+  "assumptions": [
+    "Windows x86 cdecl (volatile GfxTriangleEdgePacket *edge, volatile GfxTriangleEdgeBufferHeader *output).",
+    "No direct or table callers exist in IGN_WIN.EXE; original private ESI/EBX ABI is replaced to match adjacent edge builders."
+  ],
+  "exclusions": [
+    "Caller-saved registers and condition flags at return.",
+    "Private stack contents, fault recovery, rendering and gameplay."
+  ],
+  "fixtures": {
+    "tests/integer_edges/run.py": "358d6a88b96fca49e4da817f5f6766bd7e94ef09abccff1404cb66cbf3b25dfb",
+    "tests/integer_edges/caller.c": "9ce926b8a6c308473ac85f60b522893f55b0498c71604911a4788b4946a08585",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_harness_v2.py": "6d1d0b94e244847d7cf02e4edf0c2e385d6382aacfc1a9dddf38cfc4b44f2715",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82",
+    "tools/matching_core.py": "56bd7503aa01043143cef4193d8fdb48a2b4a35598776716fec28171c6c1d42c",
+    "tools/vendor_runtime.py": "746ce6e23d58a049150d14a811f75c2ea5fd51916817ee276c593271e7aca17b",
+    "tools/windows_tracking.py": "9c9c4fcf86246173048f5aab5f50ab1eba1218f6567c207fe91b8a574a701a38",
+    "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
+  },
+  "review": {
+    "commit": "29fd34c68686ba9604a1dd9b762c418f2ae97580",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/integer-edges-v1",
+    "result": "build/integer-edge/5e8819ef2dea4d738e3548701142f00b/result.json",
+    "result_sha256": "3038e5c6b93ef34f3e45477b19c42ae9c35bbc3fdc899fc16e9b798feff9d9e2",
+    "owner_sha256": "764ef40a78c6013ca8ddb74022af53031e0d5cf8d11699827cc4cb8186c07a7a",
+    "link_report_sha256": "0a36bb3cf16710a30c8d96933f7b58ff026c13326ceac079aac14ab56a020dbb",
+    "cases_sha256": "894b2adcc37e9b2bb54f436aa774f6fecab7f35e8faada706d713dc2f8b019ab",
+    "cases": 12,
+    "mutation_detections": 1,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 86
+    }
+  }
+}

@@ -37,3 +37,22 @@ The unclipped entry directly references scratch words at 0x4BAE5C, 60, 64,
 84, 88, 8C, 94 and 98. The two 28-byte views lie within the existing source-built
 432-byte initialized renderer span. Offset 16 in each view is unreferenced here.
 The base references at 0x64ED1B and 0x64EF12 bind the views independently.
+
+## Pure C port
+
+Both routines now have assembly-free C implementations in `decomp/src/renderer.c`
+using the same cdecl `(edge, output)` signature as the adjacent triangle edge
+builders (`Gfx_BuildRawTriangleEdge`, `Gfx_BuildClippedRawTriangleEdge`,
+`Gfx_BuildCorrectedTriangleEdge`, `Gfx_BuildClippedCorrectedTriangleEdge`).
+Slope divides preserve signed 64/32 `IDIV` ordering (V, U, X) and fault
+behavior via `GFX_EDGE_IDIV_WORDS`; clipping preserves unsigned 64/32 `DIV` and
+signed high-product interpolation via `GFX_EDGE_UDIV_WORDS` and
+`GFX_EDGE_PRODUCT_HIGH`, avoiding `__allmul`.
+
+Differential contracts `integer-edge-v1` (`tracking/behavior/0x24ec80.json`,
+12 cases, 1 mutation detection) and `integer-edge-clipped-v1`
+(`tracking/behavior/0x24eda0.json`, 15 cases, 6 mutation detections) compare
+ordered memory writes, final state/edge/output digests, fault outcomes, and
+native Wine callers. Limits: no direct or table callers exist in
+`IGN_WIN.EXE`; caller-saved registers and condition flags are excluded; full
+gameplay and visual output are outside this scope.
