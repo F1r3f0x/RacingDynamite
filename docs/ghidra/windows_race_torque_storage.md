@@ -106,3 +106,23 @@ unfinished, with its existing analyzed/unreviewed status unchanged.
 Later shared image-backing recovery: [windows_zero_fill_layout.md](windows_zero_fill_layout.md). The complete PE zero region supplies physical backing without assigning individual buffer capacities; the incomplete arrays/non-owning views and unchecked indexing remain. Historical linking limitations above are retained as prior results.
 
 Later complete builder source: [windows_vehicle_setup_children_matching.md](windows_vehicle_setup_children_matching.md). The734-byte builder is reconstructed in ordinary C but still differs; complete1D190 setup remains unsourced. Canonical torque storage, all dimensions and original native behavior remain unchanged.
+
+## C torque builder at 0x11dc0
+
+[Vehicle setup](../../decomp/src/race_vehicle_setup.c) passes all eight
+coordinates as full signed words of 32 bits each. In particular, the last
+height affects the second tangent and the third cubic before the endpoint
+store narrows it. With the first model's first row and a last height of
+65539, sample 100 is 21023 and sample 199 is 3.
+
+The [builder](../../decomp/src/race_torque_builder.c) rounds the two
+interior tangents and polynomial coefficients to binary32. It evaluates
+each segment from local sample zero, truncates through the CRT and appends
+the low 16 bits. A nonpositive span contributes no samples or padding.
+The endpoint is still written when all three spans are negative.
+
+The [review](../../tracking/behavior/0x11dc0.json) compares ordered stores
+and guarded outputs for all 36 original rows and synthetic inputs at two
+x87 precisions. The [native caller](../../tests/torque/caller.c) runs the
+model loop with zero racers and synthetic placements. This leaves the rest
+of vehicle setup, fault behavior and gameplay outside the review.

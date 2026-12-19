@@ -125,7 +125,7 @@ void sub_0041D190(void)
                 row=0;
                 do {
                     parameters=g_racePowertrainParameters[parameter_model][row];
-                    sub_00411DC0(parameters[0],parameters[1],parameters[2],parameters[3],parameters[4],parameters[5],parameters[6],(int16_t)parameters[7],g_raceTorqueCurves[model][row]);
+                    sub_00411DC0(parameters[0],parameters[1],parameters[2],parameters[3],parameters[4],parameters[5],parameters[6],parameters[7],g_raceTorqueCurves[model][row]);
                 }while(++row<3);
             }
             body_offset+=20;++body_index;
