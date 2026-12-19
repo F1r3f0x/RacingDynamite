@@ -14740,9 +14740,19 @@ volatile MenuTextBacking g_menuTextResources = {{
     }
 }};
 #pragma data_seg()
+typedef struct MenuFrameTimers {
+    double credit_time;
+    double zero;
+    double preview_time;
+} MenuFrameTimers;
+typedef char MenuFrameTimersSize24[(sizeof(MenuFrameTimers) == 24) ? 1 : -1];
+typedef char MenuFrameTimersZero08[(offsetof(MenuFrameTimers, zero) == 8) ? 1 : -1];
+typedef char MenuFrameTimersPreview16[(offsetof(MenuFrameTimers, preview_time) == 16) ? 1 : -1];
+extern const MenuFrameTimers g_menuFrameTimers;
+
 /*
  * @original Menu_DrawPageBackground (IGN_WIN.EXE @ 0x0040B820, menu.c)
- * @fidelity EXACT
+ * The page frame and background share the same credit threshold.
  * The original reuses five private stack words for offsets and text pointers.
  * Preserve the aliasing and uninitialized branches; do not zero this cache.
  */
@@ -14773,7 +14783,7 @@ void Menu_DrawPageBackground(void)
     const char *text;
     long double elapsed;
 #define BG_PAGE() ((volatile MenuResourcePage *)(uintptr_t)g_menuPageRuntime.saved_current_page)
-#define BG_CREDITS() (g_menuTimer598.value >= 1080.0)
+#define BG_CREDITS() (g_menuTimer598.value >= g_menuFrameTimers.credit_time)
 #define BG_TEXT(i) (g_menuTextResources.data.messages[g_menuLanguageIndex][(i)])
 #define BG_DRAW() do { \
     int32_t draw_resolution = (*(volatile int32_t *)&g_menuResolutionMode); \
@@ -14801,70 +14811,70 @@ void Menu_DrawPageBackground(void)
         if (page->count > 0) {
             cache.heading_offset.integer = 0;
             do {
-            page = BG_PAGE();
-            widget_offset = cache.heading_offset.integer;
-            item = (volatile MenuResourceItem *)((uint8_t *)page->items + (uint32_t)widget_offset);
-            visual = item->visuals;
-            if (visual == NULL) goto next_background_widget;
-            text = visual->text;
-            if (text != NULL) {
-                resolution = (*(volatile int32_t *)&g_menuResolutionMode);
-                font = visual->font;
-                width = ((volatile ScreenResolution *)g_screenResolutions)[resolution].width;
-                x = visual->text_x + width / 2 - 13;
-                height = ((volatile ScreenResolution *)g_screenResolutions)[resolution].height;
-                y = visual->text_y + height / 2;
-                offset = y % 19 - 12;
-                text_width = Font_GetTextWidth(text, g_SystemFonts[font]);
-                Menu_AddBackgroundNode(x, y / 19, text_width, offset, 0);
-            }
-            page = BG_PAGE();
-            widget_offset = cache.heading_offset.integer;
-            item = (volatile MenuResourceItem *)((uint8_t *)page->items + (uint32_t)widget_offset);
-            value_pointer = item->value;
-            if (value_pointer != NULL) {
-                value = *value_pointer;
+                page = BG_PAGE();
+                widget_offset = cache.heading_offset.integer;
+                item = (volatile MenuResourceItem *)((uint8_t *)page->items + (uint32_t)widget_offset);
                 visual = item->visuals;
-                minimum = item->minimum;
-                resolution = (*(volatile int32_t *)&g_menuResolutionMode);
-                delta = (uint32_t)value - (uint32_t)minimum;
-                visual = (volatile MenuResourceVisual *)((uint8_t *)visual + delta * 48u + 48u);
-                width = ((volatile ScreenResolution *)g_screenResolutions)[resolution].width;
-                font = visual->font;
-                y = visual->text_y;
-                x = visual->text_x + width / 2 - 13;
-                height = ((volatile ScreenResolution *)g_screenResolutions)[resolution].height;
-                y += height / 2;
-                offset = y % 19 - 12;
-                font = g_SystemFonts[font];
+                if (visual == NULL) goto next_background_widget;
                 text = visual->text;
-            } else {
-                editor = item->editor;
-                if (editor == NULL) goto next_background_widget;
-                if (editor->mode == 3) text = (const char *)g_menuKeyNames[*(volatile uint8_t *)editor->text];
-                else text = (const char *)editor->text;
-                resolution = (*(volatile int32_t *)&g_menuResolutionMode);
-                font = editor->selected_font;
-                width = ((volatile ScreenResolution *)g_screenResolutions)[resolution].width;
-                x = editor->text_x + width / 2 - 13;
-                height = ((volatile ScreenResolution *)g_screenResolutions)[resolution].height;
-                y = editor->text_y + height / 2;
-                if (g_menuPageRuntime.saved_editor_mode == 1) text = g_menuEditorWidthText;
-                offset = y % 19 - 12;
-                font = g_SystemFonts[font];
-            }
-            text_width = Font_GetTextWidth(text, font);
-            Menu_AddBackgroundNode(x, y / 19, text_width, offset, 1);
-next_background_widget:
-            widget_offset = (int32_t)((uint32_t)cache.heading_offset.integer + 28u);
-            widget_index = (int32_t)((uint32_t)cache.names_index[0].integer + 1u);
-            page = BG_PAGE();
-            cache.heading_offset.integer = widget_offset;
-            cache.names_index[0].integer = widget_index;
+                if (text != NULL) {
+                    resolution = (*(volatile int32_t *)&g_menuResolutionMode);
+                    font = visual->font;
+                    width = ((volatile ScreenResolution *)g_screenResolutions)[resolution].width;
+                    x = visual->text_x + width / 2 - 13;
+                    height = ((volatile ScreenResolution *)g_screenResolutions)[resolution].height;
+                    y = visual->text_y + height / 2;
+                    offset = y % 19 - 12;
+                    text_width = Font_GetTextWidth(text, g_SystemFonts[font]);
+                    Menu_AddBackgroundNode(x, y / 19, text_width, offset, 0);
+                }
+                page = BG_PAGE();
+                widget_offset = cache.heading_offset.integer;
+                item = (volatile MenuResourceItem *)((uint8_t *)page->items + (uint32_t)widget_offset);
+                value_pointer = item->value;
+                if (value_pointer != NULL) {
+                    value = *value_pointer;
+                    visual = item->visuals;
+                    minimum = item->minimum;
+                    resolution = (*(volatile int32_t *)&g_menuResolutionMode);
+                    delta = (uint32_t)value - (uint32_t)minimum;
+                    visual = (volatile MenuResourceVisual *)((uint8_t *)visual + delta * 48u + 48u);
+                    width = ((volatile ScreenResolution *)g_screenResolutions)[resolution].width;
+                    font = visual->font;
+                    y = visual->text_y;
+                    x = visual->text_x + width / 2 - 13;
+                    height = ((volatile ScreenResolution *)g_screenResolutions)[resolution].height;
+                    y += height / 2;
+                    offset = y % 19 - 12;
+                    font = g_SystemFonts[font];
+                    text = visual->text;
+                } else {
+                    editor = item->editor;
+                    if (editor == NULL) goto next_background_widget;
+                    if (editor->mode == 3) text = (const char *)g_menuKeyNames[*(volatile uint8_t *)editor->text];
+                    else text = (const char *)editor->text;
+                    resolution = (*(volatile int32_t *)&g_menuResolutionMode);
+                    font = editor->selected_font;
+                    width = ((volatile ScreenResolution *)g_screenResolutions)[resolution].width;
+                    x = editor->text_x + width / 2 - 13;
+                    height = ((volatile ScreenResolution *)g_screenResolutions)[resolution].height;
+                    y = editor->text_y + height / 2;
+                    if (g_menuPageRuntime.saved_editor_mode == 1) text = g_menuEditorWidthText;
+                    offset = y % 19 - 12;
+                    font = g_SystemFonts[font];
+                }
+                text_width = Font_GetTextWidth(text, font);
+                Menu_AddBackgroundNode(x, y / 19, text_width, offset, 1);
+    next_background_widget:
+                widget_offset = (int32_t)((uint32_t)cache.heading_offset.integer + 28u);
+                widget_index = (int32_t)((uint32_t)cache.names_index[0].integer + 1u);
+                page = BG_PAGE();
+                cache.heading_offset.integer = widget_offset;
+                cache.names_index[0].integer = widget_index;
             } while (page->count > widget_index);
         }
     } else {
-        elapsed = (long double)g_menuTimer598.value - 1080.0L;
+        elapsed = (long double)g_menuTimer598.value - (long double)g_menuFrameTimers.credit_time;
         cache.credit = (int32_t)(uint32_t)(int64_t)elapsed / 168;
         Menu_ClearBackgroundNodes();
         title = g_menuTextResources.data.credits[cache.credit][0];
@@ -14994,14 +15004,6 @@ typedef struct FrameWidget {
     int16_t enabled;
 } FrameWidget;
 #pragma pack(pop)
-typedef struct MenuFrameTimers {
-    double credit_time;
-    double zero;
-    double preview_time;
-} MenuFrameTimers;
-typedef char MenuFrameTimersSize24[(sizeof(MenuFrameTimers) == 24) ? 1 : -1];
-typedef char MenuFrameTimersZero08[(offsetof(MenuFrameTimers, zero) == 8) ? 1 : -1];
-typedef char MenuFrameTimersPreview16[(offsetof(MenuFrameTimers, preview_time) == 16) ? 1 : -1];
 const MenuFrameTimers g_menuFrameTimers = {1080.0, 0.0, 1278.0};
 typedef struct MenuFrameRotationFactors {
     double units;

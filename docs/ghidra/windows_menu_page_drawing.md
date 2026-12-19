@@ -189,3 +189,20 @@ executes a real CALL/cleanup boundary in the frame callback `0x9FB0` with the
 actual spatial, scene and raster-wrapper children. Earlier routing and argument
 construction remain outside that control; the full frame callback remains
 open. This is separate from the vehicle-preview update/control cache boundary.
+
+## Page background and preview timing
+
+The frame calls `Menu_DrawPageBackground` at VA `0x0040A3A8` after clearing
+the redraw flag. The routine updates audio and clears 16,000 DWORDs even
+when the preview timer suppresses drawing. Both signs of zero allow drawing.
+On that path the game switches dispatch to the background buffer, installs
+the game color lookup and finally restores the menu lookup and frame buffer.
+
+At 1080 the credit timer switches from widget labels to credits. Each block
+lasts 168 units. Names use slots 3, 2, 1 in that order, skipping negative
+indices. Ordinary pages 17–18 add four lines and pages 19–20 add five.
+The [review](../../tracking/behavior/0xb820.json) compares ordered calls
+and writes with [scripted children](../../tests/menu_background/run.py).
+The [native frame](../../tests/menu_background/caller.c) checks the guarded
+clear on a nonzero preview timer. Neither check establishes rendered pixels
+or behavior with uninitialized credit pointers after a mid-frame timer change.
