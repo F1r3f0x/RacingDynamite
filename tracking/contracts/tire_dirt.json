@@ -1,0 +1,21 @@
+{
+  "tire-dirt-v1": {
+    "rva": "0x333e0",
+    "coff_symbol": "_sub_004333E0",
+    "runner": "tests/tire_dirt/run.py",
+    "fixtures": [
+      "tests/tire_dirt/caller.c",
+      "tests/font_scan/contract.py",
+      "tests/table_init/contract.py",
+      "tools/port_harness_v2.py",
+      "tools/port_leaf_contract.py",
+      "tools/lisa_port_contract.py",
+      "tools/matching_core.py",
+      "tools/vendor_runtime.py",
+      "tools/windows_tracking.py",
+      "tools/build_directplay_imports.py"
+    ],
+    "evidence_dir": "build/tire-dirt",
+    "negative_exit": 86
+  }
+}

@@ -1,0 +1,45 @@
+{
+  "rva": 209888,
+  "symbol": "sub_004333E0",
+  "owner": "decomp/src/race.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "tire-dirt-v1",
+  "scope": "Compare the no-argument cdecl dirt producer, contact gates, wheel order, flag resets, shared reads and writes, random draws, conversions, packet snapshots, pool, preserved registers and x87 balance. Mutate type 8 to 7.",
+  "assumptions": [
+    "Mapped racer and player data with 32-bit index arithmetic. Exercise a live active-index change at draw two, full pools, distant particles and reversed wheel geometry.",
+    "Use the retail random stream and publisher with locked conversion code, an empty x87 stack and masked exceptions. Exercise three precisions and four rounding modes. The native dispatcher uses a single dirt contact at zero heading."
+  ],
+  "exclusions": [
+    "Invalid storage, unmasked traps, exhaustive transcendental inputs, private stack layout, volatile registers, arbitrary concurrent updates, rendering and gameplay."
+  ],
+  "fixtures": {
+    "tests/tire_dirt/run.py": "fed8a6dbfcfd9e174cdb837df5bf4733f6ed453e2eef3211d914e62fca36dc4c",
+    "tests/tire_dirt/caller.c": "aba788e22db252d72d2d0e981b2f38f988eba1a5a2b55087825cd0d5969d1db5",
+    "tests/font_scan/contract.py": "cbf095437b152f8ff33f0a735545b43c35afc7266c56aa34692858ef423128f4",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_harness_v2.py": "6d1d0b94e244847d7cf02e4edf0c2e385d6382aacfc1a9dddf38cfc4b44f2715",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82",
+    "tools/matching_core.py": "56bd7503aa01043143cef4193d8fdb48a2b4a35598776716fec28171c6c1d42c",
+    "tools/vendor_runtime.py": "746ce6e23d58a049150d14a811f75c2ea5fd51916817ee276c593271e7aca17b",
+    "tools/windows_tracking.py": "9c9c4fcf86246173048f5aab5f50ab1eba1218f6567c207fe91b8a574a701a38",
+    "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
+  },
+  "review": {
+    "commit": "f9ccb39381eb21b9045554a933ded9d1ed19a5d7",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/tire-dirt-v1/f9ccb39381eb21b9045554a933ded9d1ed19a5d7",
+    "result": "build/tire-dirt/ea3e547972534591847aa0963edb0834/result.json",
+    "result_sha256": "889c8d6386cc48fd054d107ec7cf73f286b9a9772b52e92b6baa72fafe9045b3",
+    "owner_sha256": "76612f1b22da8c43caffa77af661b3bc5fd93b9463882d4956cc1f9a87ae566a",
+    "link_report_sha256": "a6117c88a1a312096a029fcb20ef8dc7c0b245cf9a3f4eb493bde3fdc7e619e0",
+    "cases_sha256": "b74a2cb1ac6d99cec0454dddc81e7d4b2d03aca53a215f1351b9faab5252c057",
+    "cases": 121,
+    "mutation_detections": 95,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 86
+    }
+  }
+}

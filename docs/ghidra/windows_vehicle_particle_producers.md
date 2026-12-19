@@ -45,12 +45,28 @@ contact offsets, fixed1024 scaling, damping983, vertical acceleration-153,
 untouched and subsequently copied by the actual25-DWORD publisher. No automatic
 scratch initialization or discarded-field cleanup is added.
 
-The second noise value remains extended beneath three position conversions and
-the first velocity conversion. Hardware blocks express the original FCOS/FSIN,
-FILD, extended arithmetic and private ST0 `_ftol` boundary. Ordinary C binary64
-trigonometry/spills cannot express this live extended stack. C retains the loops,
-conditions, state selection, random sampling and publication. There are no byte
-emission directives or whole-function instruction arrays.
+The [C review](../../tracking/behavior/0x333e0.json) checks the complete producer
+through the [differential runner](../../tests/tire_dirt/run.py) and the
+[native effects dispatcher](../../tests/tire_dirt/caller.c). The pinned compiler
+keeps the trigonometric products extended until the volatile offset stores.
+The second noise sample stays on the x87 stack across the position and first
+velocity conversions. A volatile player pointer preserves the roster read
+before the active index. Switching cars at the second draw changes the
+position used for both particles while retaining the original contact offset.
+
+The runner compares ordered racer, player and wheel reads, game writes,
+conversion results, random state, packet snapshots and pool contents.
+It exercises three precision modes and four rounding modes with masked
+exceptions. The native control changes type 8 to 7. These tests exclude
+invalid storage, arbitrary concurrent changes, exhaustive trigonometric
+inputs, rendering and race completion.
+
+Keep the producer beside landing dust in `race.c`. In its old position VC4.2
+reordered multiplications in [type 3](../../tracking/behavior/0x2ed60.json).
+The first failing case, `precision-127-51`, changed the racer memory digest.
+Putting dirt last instead broke [impact emission](../../tracking/behavior/0x242b0.json)
+starting at `indices-(0, 1)`. Replay both when changing function order or
+floating-point expressions.
 
 ## Landing dust
 
@@ -99,7 +115,7 @@ used. A size assertion fixes the reconstructed view; compiled initialized bytes,
 section mutability and actual relocation addends are checked. Fifteen mappings
 are added; existing maps and original extent boundaries remain unchanged.
 
-## Current verification and limits
+## Historical reconstruction checks and limits
 
 `build/vehicle-particle-focus.json` builds the complete race unit and three actual
 runtime units. Source333E0 is1475 versus1262 original bytes;338D0 is1863 versus1727.

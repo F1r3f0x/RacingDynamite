@@ -3513,162 +3513,6 @@ extern const volatile double g_raceLandingNoiseRange;
 extern const volatile double g_raceLandingNoiseBias;
 extern const volatile double g_raceLandingSizeRange;
 
-/* @original sub_004333E0 (IGN_WIN.EXE @ 0x004333E0, original source unknown) */
-void sub_004333E0(void)
-{
-    uint32_t offset;
-    uint32_t racer;
-    uint32_t model;
-    volatile uint32_t players;
-    uint32_t player;
-    int32_t surface;
-    int32_t wheel;
-    int32_t count;
-    int32_t vertical;
-    const volatile int32_t *wheel_x;
-    const volatile int32_t *wheel_z;
-    double offset_x;
-    double offset_z;
-    double velocity_x;
-    double velocity_z;
-    double noise_x;
-    volatile uint32_t *output = (volatile uint32_t *)&g_raceParticleScratch;
-
-    offset = (uint32_t)g_ActiveVehicleIndex * 0x484cu;
-    racer = (uint32_t)g_pGameRacerStates + offset;
-    if (!(*(const volatile double *)(racer + 0x118u) > g_raceDirtMinimumSpeed)) return;
-    if (*(const volatile int32_t *)(racer + 0x270u) != 0) return;
-    for (wheel = 0; wheel < 4; ++wheel) {
-        offset = (uint32_t)g_ActiveVehicleIndex * 0x484cu;
-        racer = (uint32_t)g_pGameRacerStates + offset;
-        *(volatile int32_t *)(racer + 0x360u) = 0;
-        /* Native FCOS/FSIN and extended products precede the two binary64
-         * contact-offset spills. C double trigonometry would spill too early. */
-#define RACE_DIRT_CONTACT(SURFACE_OFFSET, WHEEL_WORD, WHEEL_NUMBER) \
-        offset = (uint32_t)g_ActiveVehicleIndex * 0x484cu; \
-        racer = (uint32_t)g_pGameRacerStates + offset; \
-        surface = *(const volatile int32_t *)(racer + SURFACE_OFFSET); \
-        if ((surface == 6 || surface == 16 || surface == 26 || g_raceForceDirtDebris == 1) && wheel == WHEEL_NUMBER) { \
-            __asm { mov eax, racer } \
-            __asm { fld qword ptr [eax + 0xf8] } \
-            __asm { fcos } \
-            players = (uint32_t)g_pGamePlayers; \
-            player = (uint32_t)g_ActiveVehicleIndex * 76u; \
-            model = *(const volatile uint32_t *)(players + player); \
-            wheel_x = &g_ghostWheelOffsetX5533B0[model][WHEEL_WORD]; \
-            wheel_z = &g_ghostWheelOffsetZ553300[model][WHEEL_WORD]; \
-            __asm { mov eax, wheel_x } \
-            __asm { fild dword ptr [eax] } \
-            __asm { mov eax, wheel_z } \
-            __asm { fild dword ptr [eax] } \
-            __asm { mov eax, racer } \
-            __asm { fld qword ptr [eax + 0xf8] } \
-            __asm { fsin } \
-            __asm { fld st(3) } \
-            __asm { fmul st, st(3) } \
-            __asm { fld st(1) } \
-            __asm { fmul st, st(3) } \
-            __asm { fxch st(2) } \
-            __asm { fmul st, st(4) } \
-            __asm { fxch st(2) } \
-            __asm { fsubp st(1), st } \
-            __asm { mov eax, racer } \
-            __asm { mov dword ptr [eax + 0x360], 1 } \
-            __asm { fxch st(3) } \
-            __asm { fstp st(0) } \
-            __asm { fxch st(2) } \
-            __asm { fstp offset_x } \
-            __asm { fld st(2) } \
-            __asm { fmulp st(1), st } \
-            __asm { fxch st(2) } \
-            __asm { fstp st(0) } \
-            __asm { faddp st(1), st } \
-            __asm { fstp offset_z } \
-        }
-        RACE_DIRT_CONTACT(0x150u, 3, 0)
-        RACE_DIRT_CONTACT(0x154u, 2, 1)
-        RACE_DIRT_CONTACT(0x158u, 1, 2)
-        RACE_DIRT_CONTACT(0x15cu, 0, 3)
-#undef RACE_DIRT_CONTACT
-        offset = (uint32_t)g_ActiveVehicleIndex * 0x484cu;
-        racer = (uint32_t)g_pGameRacerStates + offset;
-        if (*(const volatile int32_t *)(racer + 0x360u) == 1) {
-            /* Preserve the native velocity spills and live extended vertical
-             * expression at the private ST0 conversion boundary. */
-            __asm {
-                mov esi, racer
-                fld qword ptr [esi + 0x18]
-                fmul g_raceDirtVelocityScale
-                fld qword ptr [esi + 0x118]
-                fmul g_raceDirtVerticalScale
-                fld qword ptr [esi + 0x28]
-                fmul g_raceDirtVelocityScale
-                fxch st(1)
-                fadd g_raceDirtVerticalBias
-                fxch st(2)
-                fstp velocity_x
-                fstp velocity_z
-                fmul g_raceDirtFixedScale
-                call _ftol
-                mov vertical, eax
-            }
-            for (count = 0; count < 2; ++count) {
-                noise_x = (double)Random_GetUnitFloat() * g_raceDirtNoiseRange - g_raceDirtNoiseBias;
-                __asm call Random_GetUnitFloat
-                __asm fmul g_raceDirtNoiseRange
-                offset = (uint32_t)g_ActiveVehicleIndex * 0x484cu;
-                __asm fsub g_raceDirtNoiseBias
-                output[0] = 8;
-                racer = (uint32_t)g_pGameRacerStates + offset;
-                /* The second noise sample remains live beneath three position
-                 * conversions and the first velocity conversion. */
-                __asm {
-                    mov esi, racer
-                    fld qword ptr [esi]
-                    fadd offset_x
-                    fmul g_raceDirtFixedScale
-                    call _ftol
-                    mov dword ptr [g_raceParticleScratch + 4], eax
-                    fld qword ptr [esi + 8]
-                    fmul g_raceDirtFixedScale
-                    call _ftol
-                    mov dword ptr [g_raceParticleScratch + 8], eax
-                    fld qword ptr [esi + 16]
-                    fadd offset_z
-                    fmul g_raceDirtFixedScale
-                    call _ftol
-                    fld noise_x
-                    fadd velocity_x
-                    mov dword ptr [g_raceParticleScratch + 12], eax
-                    fmul g_raceDirtFixedScale
-                    call _ftol
-                    fadd velocity_z
-                    mov dword ptr [g_raceParticleScratch + 16], eax
-                    mov eax, vertical
-                    mov dword ptr [g_raceParticleScratch + 20], eax
-                    fmul g_raceDirtFixedScale
-                    call _ftol
-                    mov dword ptr [g_raceParticleScratch + 24], eax
-                }
-                output[12] = 0;
-                output[13] = 0;
-                output[14] = 0;
-                output[7] = 983;
-                output[8] = (uint32_t)-153;
-                output[9] = 125952;
-                output[10] = (uint32_t)-32;
-                output[11] = 1;
-                output[15] = (uint32_t)(int32_t)((double)Random_GetUnitFloat() * g_raceDirtRotationRange);
-                output[16] = (uint32_t)(int32_t)((double)Random_GetUnitFloat() * g_raceDirtRotationRange);
-                output[17] = (uint32_t)(int32_t)((double)Random_GetUnitFloat() * g_raceDirtRotationRange);
-                output[18] = 0;
-                output[19] = 60;
-                sub_00434380((const SceneryParticle *)&g_raceParticleScratch);
-            }
-        }
-    }
-}
-
 const volatile double g_raceDirtMinimumSpeed = 5.0; /* VA0047A380 */
 const volatile double g_raceDirtVelocityScale = 1.0 / 3.5; /* VA0047A388 */
 const volatile double g_raceDirtVerticalScale = 1.0 / 15.0; /* VA0047A390 */
@@ -8380,6 +8224,91 @@ advance_source:
 
 /* Keep landing dust after the volume update. Earlier placement makes
  * VC4.2 read the live timer three times in sub_0042AA00. */
+/* @original sub_004333E0 (IGN_WIN.EXE @ 0x004333E0, original source unknown) */
+void sub_004333E0(void)
+{
+    uint32_t offset = (uint32_t)g_ActiveVehicleIndex * 0x484cu;
+    uint8_t *racer = g_pGameRacerStates + offset;
+    volatile uint32_t *output = (volatile uint32_t *)&g_raceParticleScratch;
+    int32_t wheel, contact, surface, count, vertical;
+    uint32_t model, player;
+    uint8_t * volatile players;
+    int32_t x, z;
+    double cosine, sine, noise_z, rise;
+    volatile double offset_x, offset_z, velocity_x, velocity_z, noise_x;
+
+    if (!(*(const volatile double *)(racer + 0x118) > g_raceDirtMinimumSpeed))
+        return;
+    if (*(const volatile int32_t *)(racer + 0x270) != 0)
+        return;
+
+    for (wheel = 0; wheel < 4; ++wheel) {
+        offset = (uint32_t)g_ActiveVehicleIndex * 0x484cu;
+        racer = g_pGameRacerStates + offset;
+        *(volatile int32_t *)(racer + 0x360) = 0;
+
+        /* All four contacts are sampled on every pass, in forward order.
+         * The model geometry stores the wheel offsets in reverse order. */
+        for (contact = 0; contact < 4; ++contact) {
+            offset = (uint32_t)g_ActiveVehicleIndex * 0x484cu;
+            racer = g_pGameRacerStates + offset;
+            surface = *(const volatile int32_t *)(racer + 0x150 + 4 * contact);
+            if (surface != 6 && surface != 16 && surface != 26 && g_raceForceDirtDebris != 1)
+                continue;
+            if (wheel != contact)
+                continue;
+
+            cosine = cos(*(const volatile double *)(racer + 0xf8));
+            players = g_pGamePlayers;
+            player = (uint32_t)g_ActiveVehicleIndex * 76u;
+            model = *(const volatile uint32_t *)(players + player);
+            x = g_ghostWheelOffsetX5533B0[model][3 - wheel];
+            z = g_ghostWheelOffsetZ553300[model][3 - wheel];
+            sine = sin(*(const volatile double *)(racer + 0xf8));
+            *(volatile int32_t *)(racer + 0x360) = 1;
+            /* Round only the completed offsets to binary64. */
+            offset_x = cosine * x - sine * z;
+            offset_z = cosine * z + sine * x;
+        }
+
+        offset = (uint32_t)g_ActiveVehicleIndex * 0x484cu;
+        racer = g_pGameRacerStates + offset;
+        if (*(const volatile int32_t *)(racer + 0x360) == 1) {
+            velocity_x = *(const volatile double *)(racer + 0x18) * g_raceDirtVelocityScale;
+            rise = *(const volatile double *)(racer + 0x118) * g_raceDirtVerticalScale;
+            velocity_z = *(const volatile double *)(racer + 0x28) * g_raceDirtVelocityScale;
+            vertical = (int32_t)((rise + g_raceDirtVerticalBias) * g_raceDirtFixedScale);
+            for (count = 0; count < 2; ++count) {
+                noise_x = Random_GetUnitFloat() * g_raceDirtNoiseRange - g_raceDirtNoiseBias;
+                noise_z = Random_GetUnitFloat() * g_raceDirtNoiseRange - g_raceDirtNoiseBias;
+                offset = (uint32_t)g_ActiveVehicleIndex * 0x484cu;
+                output[0] = 8;
+                racer = g_pGameRacerStates + offset;
+                output[1] = (int32_t)((*(const volatile double *)racer + offset_x) * g_raceDirtFixedScale);
+                output[2] = (int32_t)(*(const volatile double *)(racer + 8) * g_raceDirtFixedScale);
+                output[3] = (int32_t)((*(const volatile double *)(racer + 16) + offset_z) * g_raceDirtFixedScale);
+                output[4] = (int32_t)((noise_x + velocity_x) * g_raceDirtFixedScale);
+                output[5] = vertical;
+                output[6] = (int32_t)((noise_z + velocity_z) * g_raceDirtFixedScale);
+                output[12] = 0;
+                output[13] = 0;
+                output[14] = 0;
+                output[7] = 983;
+                output[8] = (uint32_t)-153;
+                output[9] = 125952;
+                output[10] = (uint32_t)-32;
+                output[11] = 1;
+                output[15] = (uint32_t)(int32_t)((double)Random_GetUnitFloat() * g_raceDirtRotationRange);
+                output[16] = (uint32_t)(int32_t)((double)Random_GetUnitFloat() * g_raceDirtRotationRange);
+                output[17] = (uint32_t)(int32_t)((double)Random_GetUnitFloat() * g_raceDirtRotationRange);
+                output[18] = 0;
+                output[19] = 60;
+                sub_00434380((const SceneryParticle *)&g_raceParticleScratch);
+            }
+        }
+    }
+}
+
 /* @original sub_004338D0 (IGN_WIN.EXE @ 0x004338D0, original source unknown)
  * Landing dust. Test the surface once, but reload the car and wheel model
  * between publications. The publisher copies both stale trailing words. */
