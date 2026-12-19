@@ -2232,7 +2232,7 @@ extern void sub_0041AC40(void);
 extern void sub_0041AF70(void);
 
 /* @original sub_00418DD0 (IGN_WIN.EXE @ 0x00418DD0, original source unknown)
- * @fidelity EXACT
+ * See tracking/behavior/0x18dd0.json for the scoped Windows comparison.
  */
 void sub_00418DD0(void)
 {
@@ -2242,7 +2242,10 @@ void sub_00418DD0(void)
     int32_t size;
     uint8_t *buffer;
 
-#define LOAD_TRACK_FILE(extension, target, extra, mask) do { \
+    /* Charge a full alignment unit. Publish the raw allocation before
+     * checking it, then publish it again before rounding the read address.
+     * The loader ignores short reads and close errors. */
+#define LOAD_TRACK_FILE(extension, target, extra) do { \
     sprintf(path, "LEVELS\\%s%s." extension, g_variable553790, g_variable552F40); \
     file = _open(path, 0x8000); \
     if (file < 0) { Log_Printf("Error while trying to read %s\n", path); exit(1); } \
@@ -2253,15 +2256,15 @@ void sub_00418DD0(void)
     if (buffer == NULL) { Mem_FatalOutOfMemory(); buffer = (target); } \
     (target) = buffer; \
     if ((extra) != 0u) { \
-        buffer = (uint8_t *)(uintptr_t)(((uint32_t)(uintptr_t)buffer + (extra) - 1u) & (mask)); \
+        buffer = (uint8_t *)(uintptr_t)(((uint32_t)(uintptr_t)buffer + (extra) - 1u) & (0u - (extra))); \
         (target) = buffer; \
     } \
     (void)_read(file, buffer, (uint32_t)size); \
     (void)_close(file); \
 } while (0)
 
-    LOAD_TRACK_FILE("COL", g_pTrackCOL, 0u, 0xffffffffu);
-    LOAD_TRACK_FILE("PAN", g_pShadeTable5DFE64, 0x10000u, 0xffff0000u);
+    LOAD_TRACK_FILE("COL", g_pTrackCOL, 0u);
+    LOAD_TRACK_FILE("PAN", g_pShadeTable5DFE64, 0x10000u);
     sprintf(picture_path, "LEVELS\\%s%s.PIC", g_variable553790, g_variable552F40);
     g_variable525E94 = (uint8_t *)File_LoadToMemory(picture_path);
     if (g_variable525E94 == NULL) {
@@ -2279,9 +2282,9 @@ void sub_00418DD0(void)
         return;
     }
     sub_00418650();
-    LOAD_TRACK_FILE("SHD", g_raceTrackShading527F74, 0x10000u, 0xffff0000u);
+    LOAD_TRACK_FILE("SHD", g_raceTrackShading527F74, 0x10000u);
     g_lisaActiveShadeTable = g_raceTrackShading527F74;
-    LOAD_TRACK_FILE("TAB", g_pActiveTAB, 0x100u, 0xffffff00u);
+    LOAD_TRACK_FILE("TAB", g_pActiveTAB, 0x100u);
     Race_DrawLoadingProgress(5);
     sub_00419A90();
     Race_DrawLoadingProgress(12);
@@ -2289,7 +2292,7 @@ void sub_00418DD0(void)
     Race_DrawLoadingProgress(18);
     sub_00419D10();
     Race_DrawLoadingProgress(25);
-    LOAD_TRACK_FILE("POS", g_raceTrackPositions553064, 0u, 0xffffffffu);
+    LOAD_TRACK_FILE("POS", g_raceTrackPositions553064, 0u);
     sub_0041AC40();
     sub_0041AF70();
     Race_DrawLoadingProgress(30);
