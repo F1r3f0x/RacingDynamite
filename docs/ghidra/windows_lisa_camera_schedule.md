@@ -1,5 +1,27 @@
 # LISA camera and visibility matrix schedules
 
+## Visibility matrix in C
+
+[Lisa_BuildVisibilityMatrix](../../decomp/src/lisa3d.c) reads the active
+camera's pitch, yaw and roll at offsets 24, 32 and 40. The negative radians
+factor reverses the angle sign. The collector passes a pointer to nine stack
+words at VA 0x4492DB and pops the argument itself. Each coefficient is
+scaled by 16384 and truncated toward zero in row order. For example, a pitch
+of 900 with zero yaw and roll gives +16384 in word 5 and −16384 in word 7
+(counting from zero). Roll cosine and both products of pitch sine with the
+yaw terms round through binary64. Computing roll cosine first keeps VC4.2
+from also spilling roll sine.
+
+The [review](../../tracking/behavior/0x4b340.json) compares the original
+call with the compiled C body for single and combined rotations, including
+output overlapping the input angles. The [native caller](../../tests/lisa_matrix/caller.c)
+checks identity and the pitch sign. These checks cover the matrix boundary
+only. The collector's object tests, exceptional x87 inputs and precision
+differences between emulated and physical trigonometric instructions remain
+outside this review.
+
+## Historical matching
+
 For the current C owners see the [camera](windows_lisa_camera_viewport.md)
 and [scene](windows_race_graphics_scene.md) reviews. This note describes
 historical instruction matching.

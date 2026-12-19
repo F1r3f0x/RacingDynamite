@@ -1,0 +1,45 @@
+{
+  "rva": 308032,
+  "symbol": "Lisa_BuildVisibilityMatrix",
+  "owner": "decomp/src/lisa3d.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "lisa-matrix-v1",
+  "scope": "Compare nine ordered fixed-point stores, camera bytes, preserved registers, argument, stack balance, DF, x87 control and empty tags at the collector call. Exercise isolated and mixed rotations, truncation boundaries and overlapping output. Reverse pitch sine in word 7 for the mutation. Native C checks identity and quarter turn.",
+  "assumptions": [
+    "Readable camera, writable output, immutable constants, masked x87 at 53 or 64 bits with all four rounding modes, locked LIBC _ftol."
+  ],
+  "exclusions": [
+    "No complete collector, gameplay or pixel verdict. No invalid memory, nonfinite or out-of-range trigonometric inputs, unmasked exceptions, status flags, scratch registers, private stack writes or concurrent changes. Emulator comparisons do not establish physical x87 accuracy at every boundary."
+  ],
+  "fixtures": {
+    "tests/lisa_matrix/run.py": "3b41f29e54b53b6472ab2354f5ac4900f66c47fba47aa05845055b55d7faaf33",
+    "tests/lisa_matrix/caller.c": "e5ceb8d913eb135263f6f835ea2a963f38af0649e15ea5553808206f8b6dfd69",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tests/font_scan/contract.py": "cbf095437b152f8ff33f0a735545b43c35afc7266c56aa34692858ef423128f4",
+    "tools/port_harness_v2.py": "6d1d0b94e244847d7cf02e4edf0c2e385d6382aacfc1a9dddf38cfc4b44f2715",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_command_tables.py": "3a5591a1343d33b6a89f9cf0737dbe38f33d072ad4fae8b08d5824a1b44c36f2",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82",
+    "tools/matching_core.py": "56bd7503aa01043143cef4193d8fdb48a2b4a35598776716fec28171c6c1d42c",
+    "tools/vendor_runtime.py": "746ce6e23d58a049150d14a811f75c2ea5fd51916817ee276c593271e7aca17b",
+    "tools/windows_tracking.py": "9c9c4fcf86246173048f5aab5f50ab1eba1218f6567c207fe91b8a574a701a38",
+    "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
+  },
+  "review": {
+    "commit": "8ad0731b80452e7e141295425245f480bc9a942a",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/lisa-matrix-v1/8ad0731b80452e7e141295425245f480bc9a942a",
+    "result": "build/lisa-matrix/a96aec5d971a497bb3f398cee6284925/result.json",
+    "result_sha256": "78a2513dbd5d0cd8519f9b81a39591a35be2163890dc05c33a2ca9b145c5dee2",
+    "owner_sha256": "0f1aa7922d2f9a7f8b31b743db32c1e2e08010c0706ca14a2e2d103914a0d419",
+    "link_report_sha256": "7ec3cb5b3a0dd7c35fef5c29a102b9175d52ff6812492406aea89af63bcc80db",
+    "cases_sha256": "00b0982bdc2cea02fcbf52e5afa00a8588a9a714b6c0c4f7d7ade05fca7bb586",
+    "cases": 1576,
+    "mutation_detections": 1232,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 47
+    }
+  }
+}

@@ -811,31 +811,11 @@ int32_t Lisa_GenerateMipmaps(uint8_t * volatile *texture_handle,
     return 0;
 }
 
-/* The visibility matrix still uses a native frame with three binary64 spills. */
-#pragma pack(push,4)
-typedef struct LisaMatrixFrame {
-    uint32_t saved_esi;
-    double roll_cosine,pitch_yaw_sine,pitch_sine_yaw_cosine;
-    void *return_address;
-    int32_t *matrix;
-} LisaMatrixFrame;
-#pragma pack(pop)
-enum {
-    CV_SCALE_X=offsetof(LisaCamera,projection_scale_x),CV_SCALE_Y=offsetof(LisaCamera,projection_scale_y),
-    CV_DEPTH=offsetof(LisaCamera,depth_bias),CV_CENTER_X=offsetof(LisaCamera,screen_center_x),
-    CV_CENTER_Y=offsetof(LisaCamera,screen_center_y),MX_LOCAL=3*sizeof(double),
-    MX_ROLL=offsetof(LisaMatrixFrame,roll_cosine),MX_PITCH_YAW=offsetof(LisaMatrixFrame,pitch_yaw_sine),
-    MX_PITCH_SINE=offsetof(LisaMatrixFrame,pitch_sine_yaw_cosine),MX_OUTPUT=offsetof(LisaMatrixFrame,matrix),
-    MX_ROT_X=offsetof(LisaCamera,rotation),MX_ROT_Y=offsetof(LisaCamera,rotation)+sizeof(LisaCameraAngle),
-    MX_ROT_Z=offsetof(LisaCamera,rotation)+2*sizeof(LisaCameraAngle),MX_WORD=sizeof(int32_t)
-};
-typedef char LisaCameraNativeFrames[(sizeof(LisaMatrixFrame)==36 &&
-    sizeof(void *)==4 && sizeof(double)==8 && sizeof(LisaCameraAngle)==8 && MX_WORD==4 &&
-    MX_LOCAL==24 && MX_ROLL==4 && MX_PITCH_YAW==12 &&
-    MX_PITCH_SINE==20 && offsetof(LisaMatrixFrame,saved_esi)==0 &&
-    offsetof(LisaMatrixFrame,return_address)==28 && MX_OUTPUT==32 &&
-    CV_SCALE_X==128 && CV_SCALE_Y==132 && CV_DEPTH==136 && CV_CENTER_X==156 && CV_CENTER_Y==160 &&
-    MX_ROT_X==24 && MX_ROT_Y==32 && MX_ROT_Z==40) ? 1 : -1];
+typedef char LisaCameraRotationLayout[(sizeof(LisaCameraAngle) == 8 &&
+    offsetof(LisaCamera, projection_scale_x) == 128 && offsetof(LisaCamera, projection_scale_y) == 132 &&
+    offsetof(LisaCamera, depth_bias) == 136 && offsetof(LisaCamera, screen_center_x) == 156 &&
+    offsetof(LisaCamera, screen_center_y) == 160 &&
+    offsetof(LisaCamera, rotation) == 24) ? 1 : -1];
 /* @original Lisa_SetCameraViewport (IGN_WIN.EXE @ 0x004471E0, original source unknown) */
 int Lisa_SetCameraViewport(int32_t width, int32_t height)
 {
@@ -10060,108 +10040,34 @@ volatile int32_t g_lisaVisibilityOffsets[2592] = {
 /* Original visibility-region filter at VA63C5D8. */
 extern volatile int32_t g_lisaVisibilityRegion;
 
-/* @original Lisa_BuildVisibilityMatrix (IGN_WIN.EXE @ 0x0044B340, original source unknown)
- * @fidelity EXACT
- * Native late save/output argument and three binary64 x87 spill exception.
- * See windows_lisa_camera_schedule.md; every conversion uses real ftol.
- */
-__declspec(naked)
+const volatile double g_lisaVisibilityScale = 16384.0;
+
+#pragma intrinsic(sin, cos)
+/* @original Lisa_BuildVisibilityMatrix (IGN_WIN.EXE @ 0x0044B340, original source unknown) */
 void Lisa_BuildVisibilityMatrix(volatile int32_t *matrix)
 {
-    static const double fixed_scale = 16384.0;
-    static const double negative_fixed_scale = -16384.0;
-    __asm {
-        sub esp,MX_LOCAL
-        mov eax,g_lisaCamera
-        fld qword ptr [eax+MX_ROT_X]
-        fmul g_lisaSceneAngleScale
-        push esi
-        fld st(0)
-        fcos
-        fld qword ptr [eax+MX_ROT_Y]
-        fmul g_lisaSceneAngleScale
-        fld st(0)
-        fcos
-        fxch st(3)
-        fsin
-        fld qword ptr [eax+MX_ROT_Z]
-        fmul g_lisaSceneAngleScale
-        fxch st(2)
-        fsin
-        fld st(2)
-        fcos
-        fstp qword ptr [esp+MX_ROLL]
-        fxch st(2)
-        fsin
-        fld st(1)
-        fmul st(0),st(3)
-        fld qword ptr [esp+MX_ROLL]
-        fmul st(0),st(6)
-        fxch st(1)
-        fstp qword ptr [esp+MX_PITCH_YAW]
-        fld qword ptr [esp+MX_PITCH_YAW]
-        fmul st(0),st(2)
-        fsubp st(1),st(0)
-        fmul fixed_scale
-        call _ftol
-        mov esi,[esp+MX_OUTPUT]
-        mov [esi],eax
-        fld st(3)
-        fmul st(0),st(1)
-        fmul negative_fixed_scale
-        call _ftol
-        mov [esi+MX_WORD],eax
-        fld st(1)
-        fmul st(0),st(5)
-        fld qword ptr [esp+MX_ROLL]
-        fmul st(0),st(4)
-        fxch st(1)
-        fstp qword ptr [esp+MX_PITCH_SINE]
-        fld qword ptr [esp+MX_PITCH_SINE]
-        fmul st(0),st(2)
-        faddp st(1),st(0)
-        fmul fixed_scale
-        call _ftol
-        mov [esi+2*MX_WORD],eax
-        fld st(4)
-        fmul st(0),st(1)
-        fld qword ptr [esp+MX_ROLL]
-        fmul qword ptr [esp+MX_PITCH_YAW]
-        faddp st(1),st(0)
-        fmul fixed_scale
-        call _ftol
-        mov [esi+3*MX_WORD],eax
-        fld qword ptr [esp+MX_ROLL]
-        fmul st(0),st(4)
-        fmul fixed_scale
-        call _ftol
-        mov [esi+4*MX_WORD],eax
-        fld st(2)
-        fmulp st(1),st(0)
-        fld qword ptr [esp+MX_ROLL]
-        fmul qword ptr [esp+MX_PITCH_SINE]
-        fsubp st(1),st(0)
-        fmul fixed_scale
-        call _ftol
-        mov [esi+5*MX_WORD],eax
-        fld st(2)
-        fmul st(0),st(2)
-        fmul negative_fixed_scale
-        call _ftol
-        fmul fixed_scale
-        mov [esi+6*MX_WORD],eax
-        call _ftol
-        fxch st(2)
-        fmulp st(1),st(0)
-        mov [esi+7*MX_WORD],eax
-        fmul fixed_scale
-        call _ftol
-        fstp st(0)
-        mov [esi+8*MX_WORD],eax
-        pop esi
-        add esp,MX_LOCAL
-        ret
-    }
+    const LisaCamera *camera = g_lisaCamera;
+    double radians = *(const volatile double *)&g_lisaSceneAngleScale;
+    double pitch = camera->rotation[0].value * radians;
+    double yaw = camera->rotation[1].value * radians;
+    double roll = camera->rotation[2].value * radians;
+    double cx = cos(pitch), sx = sin(pitch);
+    double cy = cos(yaw), sy = sin(yaw);
+    /* These three intermediates pass through binary64 in the original. */
+    volatile double cz = cos(roll);
+    double sz = sin(roll);
+    volatile double sx_sy = sx * sy;
+    volatile double sx_cy = sx * cy;
+
+    matrix[0] = (int32_t)((cz * cy - sx_sy * sz) * g_lisaVisibilityScale);
+    matrix[1] = (int32_t)(-cx * sz * g_lisaVisibilityScale);
+    matrix[2] = (int32_t)((cz * sy + sx_cy * sz) * g_lisaVisibilityScale);
+    matrix[3] = (int32_t)((cy * sz + cz * sx_sy) * g_lisaVisibilityScale);
+    matrix[4] = (int32_t)(cz * cx * g_lisaVisibilityScale);
+    matrix[5] = (int32_t)((sy * sz - cz * sx_cy) * g_lisaVisibilityScale);
+    matrix[6] = (int32_t)(-cx * sy * g_lisaVisibilityScale);
+    matrix[7] = (int32_t)(sx * g_lisaVisibilityScale);
+    matrix[8] = (int32_t)(cx * cy * g_lisaVisibilityScale);
 }
 
 #include "lisa_orthographic_cull.h"
