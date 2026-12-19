@@ -3827,7 +3827,7 @@
       "va": 6305248,
       "evidence": "docs/ghidra/windows_race_recalculate_standings.md"
     },
-    "$T25149": {
+    "_g_inputHotkeyTimer": {
       "va": 4692512,
       "evidence": "docs/ghidra/windows_input_process_race_hotkeys.md"
     },

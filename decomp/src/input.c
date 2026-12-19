@@ -494,7 +494,8 @@ int Input_ConsumeRepeatNative(int scan_code) {
 /* End native DirectInput lifecycle implementation. */
 
 #include "input_race_hotkeys.h"
-/* Authenticated immutable1.0 cell479A28 used by the original x87 calculation. */
+/* Windows timer sentinel and one-based CD track bias. */
+const volatile double g_inputHotkeyTimer = -1.0;
 const double g_inputHotkeyOne = 1.0;
 /* @original Input_ProcessRaceHotkeys (IGN_WIN.EXE @ 0x00420EB0, original source unknown) */
 void Input_ProcessRaceHotkeys(void)
@@ -505,7 +506,11 @@ void Input_ProcessRaceHotkeys(void)
   uint32_t whole_words,frame_bytes;
   int32_t racer_index,racer_offset;
   uint32_t *clear_words;
-  __int64 converted;
+  int direction;
+  /* Sample the timer first to preserve the Windows x87 comparison order. */
+  double timer;
+  /* The camera stores are sequenced with the results and standings updates. */
+  volatile int32_t *camera = &g_CinematicCameraAngleState;
   saw_key = 0;
   held = Input_ReadHeldNative(0x19);
   if (held == 1) {
@@ -566,7 +571,7 @@ void Input_ProcessRaceHotkeys(void)
   }
   held = Input_ReadHeldNative(0xd);
   if (((held == 1) && (saw_key = 1, g_variable563C18 != 0xd)) &&
-     (g_RaceTimer == -1.0)) {
+     (timer = g_RaceTimer, timer == g_inputHotkeyTimer)) {
     g_variable563C18 = 0xd;
     g_ScreenSizeSetting = (int32_t)((uint32_t)g_ScreenSizeSetting + (uint32_t)(-1));
     if (g_ScreenSizeSetting < 0) {
@@ -581,7 +586,7 @@ void Input_ProcessRaceHotkeys(void)
   }
   held = Input_ReadHeldNative(0xc);
   if (((held == 1) && (saw_key = 1, g_variable563C18 != 0xc)) &&
-     (g_RaceTimer == -1.0)) {
+     (timer = g_RaceTimer, timer == g_inputHotkeyTimer)) {
     g_variable563C18 = 0xc;
     g_ScreenSizeSetting = (int32_t)((uint32_t)g_ScreenSizeSetting + (uint32_t)(1));
     if (g_ScreenSizeSetting < 4) {
@@ -699,13 +704,13 @@ void Input_ProcessRaceHotkeys(void)
     else if ((g_PlayerCarChoice == 3) && (g_gameMode527F6C == 0)) {
       if ((((volatile RaceStandingFields *)(void *)g_pGameRacerStates)->finish_order_group < 4) ||
          ((g_IsSplitScreen == 1 && (((volatile RaceStandingFields *)(void *)(g_pGameRacerStates + 0x484c))->finish_order_group < 4)))) {
-        g_resetRacePosition54F9D0 = g_NumRacers + -1;
-        g_CinematicCameraAngleState = (int32_t)((uint32_t)g_CinematicCameraAngleState + (uint32_t)(1));
         g_variable553070 = 0;
+        g_resetRacePosition54F9D0 = (int32_t)((uint32_t)g_NumRacers - 1u);
+        *camera = (int32_t)((uint32_t)*camera + (uint32_t)(1));
         g_PlayerCarChoice = 4;
         g_resetTurbo5DB038 = 0x13f;
-        if (3 < g_CinematicCameraAngleState) {
-          g_CinematicCameraAngleState = 0;
+        if (3 < *camera) {
+          *camera = 0;
         }
         Race_RecalculateStandings();
         racer_offset = 0;
@@ -730,17 +735,22 @@ void Input_ProcessRaceHotkeys(void)
       g_variable553070 = 0;
       g_PlayerCarChoice = 2;
       g_variable553280 = 6;
-      g_CinematicCameraAngleState = (int32_t)((uint32_t)g_CinematicCameraAngleState + (uint32_t)(1));
-      if (3 < g_CinematicCameraAngleState) {
-        g_CinematicCameraAngleState = 0;
+      *camera = (int32_t)((uint32_t)*camera + (uint32_t)(1));
+      if (3 < *camera) {
+        *camera = 0;
       }
     }
   }
-  held = Input_ReadHeldNative(0xf);
-  if ((((held == 1) && (saw_key = 1, g_variable563C18 != 0xf)) &&
-      (g_variable563C18 = 0xf, g_raceTrialLimitFlag563C60 == 0)) &&
-     (g_CinematicCameraAngleState = g_CinematicCameraAngleState + 1, 3 < g_CinematicCameraAngleState)) {
-    g_CinematicCameraAngleState = 0;
+  if (Input_ReadHeldNative(0xf) == 1) {
+    saw_key = 1;
+    if (g_variable563C18 != 0xf) {
+      g_variable563C18 = 0xf;
+      if (!g_raceTrialLimitFlag563C60) {
+        *camera = (int32_t)((uint32_t)*camera + 1u);
+        if (*camera > 3)
+          *camera = 0;
+      }
+    }
   }
   held = Input_ReadHeldNative(0x29);
   if ((held == 1) && (saw_key = 1, g_variable563C18 != 0x29)) {
@@ -790,64 +800,45 @@ void Input_ProcessRaceHotkeys(void)
         }
       }
       else {
-        held = Input_ReadHeldNative(0xcb);
-        if (held == 1) {
+        /* Left takes priority even when the key is still latched. */
+        direction = 0;
+        if (Input_ReadHeldNative(0xcb) == 1)
+          direction = -1;
+        else if (Input_ReadHeldNative(0xcd) == 1)
+          direction = 1;
+        if (direction != 0) {
+          int scan = direction < 0 ? 0xcb : 0xcd;
           saw_key = 1;
-          if (((g_variable563C18 != 0xcb) && (g_variable563C18 = 0xcb, g_pauseMenuSelection == 3)) &&
-             (Audio_CheckCDMediaPresent(), g_cdAudioMediaPresent == 1)) {
-            Audio_InitCDTracks();
-            if (-1 < g_AudioCdTrackMode) {
-              g_AudioCdTrackMode = (int32_t)((uint32_t)g_AudioCdTrackMode + (uint32_t)(-1));
-            }
-            if (g_AudioCdTrackMode == 0) {
-              g_CurrentCdTrackNumber = *(volatile int32_t *)(uintptr_t)((uint32_t)(uintptr_t)g_raceCdTrackTable497EB8 + (uint32_t)g_CurrentTrackIndex * 4u);
-              if (g_cdTrackCount < g_CurrentCdTrackNumber) {
-                g_CurrentCdTrackNumber = g_cdTrackCount;
+          if (g_variable563C18 != scan) {
+            g_variable563C18 = scan;
+            if (g_pauseMenuSelection == 3) {
+              Audio_CheckCDMediaPresent();
+              if (g_cdAudioMediaPresent == 1) {
+                Audio_InitCDTracks();
+                if (direction < 0) {
+                  if (g_AudioCdTrackMode >= 0)
+                    --g_AudioCdTrackMode;
+                }
+                else if (g_AudioCdTrackMode < g_cdTrackCount) {
+                  ++g_AudioCdTrackMode;
+                }
+
+                if (g_AudioCdTrackMode == 0) {
+                  g_CurrentCdTrackNumber = g_raceCdTrackTable497EB8[g_CurrentTrackIndex];
+                  if (g_cdTrackCount < g_CurrentCdTrackNumber)
+                    g_CurrentCdTrackNumber = g_cdTrackCount;
+                }
+                else if (g_AudioCdTrackMode == -1) {
+                  /* Keep the x87 result live until the truncating conversion. */
+                  g_CurrentCdTrackNumber = (int32_t)((double)Random_GetUnitFloat() *
+                      g_cdTrackCount + g_inputHotkeyOne);
+                }
+                else {
+                  g_CurrentCdTrackNumber = g_AudioCdTrackMode;
+                }
+                Audio_PlayCDTrack(g_CurrentCdTrackNumber);
               }
             }
-            else {
-              if (g_AudioCdTrackMode != -1) goto choose_fixed_music;
-              /* Original ST(0) computation; C float temporary would round early. */
-              __asm {call Random_GetUnitFloat}
-              __asm {fild g_cdTrackCount}
-              __asm {fmulp st(1),st(0)}
-              __asm {fadd g_inputHotkeyOne}
-              converted = _ftol();
-              g_CurrentCdTrackNumber = (int)converted;
-            }
-            goto play_music;
-          }
-        }
-        else {
-          held = Input_ReadHeldNative(0xcd);
-          if ((((held == 1) && (saw_key = 1, g_variable563C18 != 0xcd)) &&
-              (g_variable563C18 = 0xcd, g_pauseMenuSelection == 3)) && (Audio_CheckCDMediaPresent(), g_cdAudioMediaPresent == 1)) {
-            Audio_InitCDTracks();
-            if (g_AudioCdTrackMode < g_cdTrackCount) {
-              g_AudioCdTrackMode = (int32_t)((uint32_t)g_AudioCdTrackMode + (uint32_t)(1));
-            }
-            if (g_AudioCdTrackMode == 0) {
-              g_CurrentCdTrackNumber = *(volatile int32_t *)(uintptr_t)((uint32_t)(uintptr_t)g_raceCdTrackTable497EB8 + (uint32_t)g_CurrentTrackIndex * 4u);
-              if (g_cdTrackCount < g_CurrentCdTrackNumber) {
-                g_CurrentCdTrackNumber = g_cdTrackCount;
-              }
-            }
-            else if (g_AudioCdTrackMode == -1) {
-              /* Original ST(0) computation; C float temporary would round early. */
-              __asm {call Random_GetUnitFloat}
-              __asm {fild g_cdTrackCount}
-              __asm {fmulp st(1),st(0)}
-              __asm {fadd g_inputHotkeyOne}
-              converted = _ftol();
-              g_CurrentCdTrackNumber = (int)converted;
-            }
-            else {
-choose_fixed_music:
-              g_CurrentCdTrackNumber = g_AudioCdTrackMode;
-            }
-play_music:
-            saw_key = 1;
-            Audio_PlayCDTrack(g_CurrentCdTrackNumber);
           }
         }
       }
@@ -874,15 +865,13 @@ after_pause_navigation:
     }
   }
   if (g_variable5285C8 != 1) goto finish_hotkeys;
-  held = Input_ReadHeldNative(0x15);
-  if ((((((held == 1) && (g_gameLanguageId == 0)) ||
-        ((held = Input_ReadHeldNative(0x24), held == 1 && (g_gameLanguageId == 1))))
-       || ((held = Input_ReadHeldNative(0x1f), held == 1 && (g_gameLanguageId == 2))
-          )) || ((held = Input_ReadHeldNative(0x1f), held == 1 &&
-                 (g_gameLanguageId == 3)))) ||
-     (((held = Input_ReadHeldNative(0x24), held == 1 && (g_gameLanguageId == 4)) ||
-      ((held = Input_ReadHeldNative(0x18), held == 1 && (g_gameLanguageId == 5))))))
-  {
+  /* Preserve repeated scans and their short-circuit order across languages. */
+  if ((Input_ReadHeldNative(0x15) == 1 && g_gameLanguageId == 0) ||
+      (Input_ReadHeldNative(0x24) == 1 && g_gameLanguageId == 1) ||
+      (Input_ReadHeldNative(0x1f) == 1 && g_gameLanguageId == 2) ||
+      (Input_ReadHeldNative(0x1f) == 1 && g_gameLanguageId == 3) ||
+      (Input_ReadHeldNative(0x24) == 1 && g_gameLanguageId == 4) ||
+      (Input_ReadHeldNative(0x18) == 1 && g_gameLanguageId == 5)) {
     if ((1 < g_raceActivePhase552F18) && (g_raceActivePhase552F18 < 4)) {
       g_raceExitFlag563D88 = 1;
     }

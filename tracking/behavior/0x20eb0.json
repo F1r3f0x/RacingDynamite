@@ -1,0 +1,46 @@
+{
+  "rva": 134832,
+  "symbol": "Input_ProcessRaceHotkeys",
+  "owner": "decomp/src/input.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "race-hotkeys-v1",
+  "scope": "Compare both dispatcher calls across exact held bytes, key priority and latching, display and timer gates, resume clears, restart and quit prompts, camera, standings, results and CD choices. Compare ordered calls and writes, final state, x87 status and ABI. Change scan 0x29 toggle mask from 1 to 2.",
+  "assumptions": [
+    "Zero-argument void cdecl. Stable shared state, synthetic three-racer records and a seven-entry track table. Run the Windows held reader, random scaling with injected CRT samples and locked conversion. Model delta as zero, media presence and standings updates, record other service calls.",
+    "The native driver checks latch, toggle, extended Enter and prompt cancellation. Verify both linked dispatcher calls and the two double constants."
+  ],
+  "exclusions": [
+    "No full dispatcher, hardware input, actual audio, screenshot, timing, graphics or standings service effects. No asynchronous mutation, invalid pointers, exhaustive chords or hardware x87 exceptions."
+  ],
+  "fixtures": {
+    "tests/race_hotkeys/run.py": "5ff31b65e42efa31e139c84cbe23db3ab7d67f457ef592df5b1cfda1b913ebda",
+    "tests/race_hotkeys/caller.c": "8c5a324abfb7b7451c6d1a1e7c242cc1a1bfdc486f98699eca80ef29b2aac8e8",
+    "tests/font_scan/contract.py": "cbf095437b152f8ff33f0a735545b43c35afc7266c56aa34692858ef423128f4",
+    "tools/matching_build.py": "d6ad9db64c388a16a6c8c011e40fe208d1dec37080c99e68694155ddb17172e9",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_harness_v2.py": "6d1d0b94e244847d7cf02e4edf0c2e385d6382aacfc1a9dddf38cfc4b44f2715",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82",
+    "tools/matching_core.py": "56bd7503aa01043143cef4193d8fdb48a2b4a35598776716fec28171c6c1d42c",
+    "tools/vendor_runtime.py": "746ce6e23d58a049150d14a811f75c2ea5fd51916817ee276c593271e7aca17b",
+    "tools/windows_tracking.py": "9c9c4fcf86246173048f5aab5f50ab1eba1218f6567c207fe91b8a574a701a38",
+    "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
+  },
+  "review": {
+    "commit": "530b9e83b1cf3252ced1c9b2785e1f7f60cdc46b",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/race-hotkeys-v1/530b9e83b1cf3252ced1c9b2785e1f7f60cdc46b",
+    "result": "build/race-hotkeys/19837e03959345b8a2207290705ff159/result.json",
+    "result_sha256": "96d6ba52d964941eb312a520a8af9a31dd40c0dadcde2ecf234c17e2a6a4b781",
+    "owner_sha256": "ee8785a4530702d9fefe19c91e806d9325baf09bd1c6b262c918d5866ad81262",
+    "link_report_sha256": "605b1ac79373683439294d205fd5d4d90738976bbaaedee25e4db29aaa75b17e",
+    "cases_sha256": "3486943a109a69eec76902de6d77a0f677c847fc1c134a675cd4384713e7470d",
+    "cases": 627,
+    "mutation_detections": 3,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 47
+    }
+  }
+}

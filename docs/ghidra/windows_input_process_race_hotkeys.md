@@ -1,5 +1,27 @@
 # Windows race hotkey reconstruction
 
+## Pure C behavior at RVA 0x20EB0
+
+The [review](../../tracking/behavior/0x20eb0.json) and
+[dispatcher replay](../../tests/race_hotkeys/run.py) supersede the historical
+assembly exception below. Both arrows share one CD selection path. Left wins
+when both are held. With media present, mode zero selects the course track
+capped at the track count. Mode −1 truncates the scaled random sample plus
+one, even with zero tracks. The VC4.2 C expression keeps the product on the
+x87 stack until conversion.
+
+Sampling the race timer before comparing it to the named −1.0 sentinel
+preserves x87 C0 on either side of the threshold. Enter in results state 1
+stores state 2 and the value 6 at 0x553280 before advancing the camera.
+State 3 clears 0x553070 before writing the last racer index and camera.
+The replay checks these stores, held-key order, prompt responses, buffer
+clears and playback requests. It models external services and uses controlled
+random samples. The [native caller](../../tests/race_hotkeys/caller.c) checks
+repeat suppression, release, extended Enter and cancellation. Actual CD
+playback, graphics, timing and race completion remain outside this review.
+
+## Historical reconstruction
+
 Owner: input, complete production decomp/src/input.c. Scope is the complete
 RVA20EB0+3342 body, with shared state supplied by race, platform, game_state,
 audio, menu, race_state_reset and the existing packed game settings. Baseline
