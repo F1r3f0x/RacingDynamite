@@ -1,0 +1,45 @@
+{
+  "rva": 329363,
+  "symbol": "Lisa_DrawRasterFlatTriangle",
+  "owner": "decomp/src/lisa3d.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "lisa-flat-triangle-v1",
+  "scope": "Compare flat-shaded triangle rasterization (long-left, long-right, flat-top, flat-bottom, all-flat, clipped-box, outside-clip and tall-skip) against 0x450693 (stopping at tail-jump 0x44f17d). Mutate height guard 15000 to 10.",
+  "assumptions": [
+    "Windows x86 original enters with command pointer in ESI and exits via jmp 0x44f17d; pure C port takes command pointer via cdecl stack argument."
+  ],
+  "exclusions": [
+    "Tail jump into Lisa_ExecuteRasterCommands loop, caller-saved registers and flags.",
+    "Out-of-bounds reciprocal/lookup indices and full gameplay."
+  ],
+  "fixtures": {
+    "tests/lisa_flat_triangle/run.py": "3213ca0b529ab1059c5e8841eab6f01d9274bfc51540b55d06b09c3617b65293",
+    "tests/lisa_flat_triangle/caller.c": "70e2f9a81365d9c4f6253f0656ca7e199bab3a9ce9635a3be834169e2c78171d",
+    "tests/integer_edges/run.py": "358d6a88b96fca49e4da817f5f6766bd7e94ef09abccff1404cb66cbf3b25dfb",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_harness_v2.py": "6d1d0b94e244847d7cf02e4edf0c2e385d6382aacfc1a9dddf38cfc4b44f2715",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82",
+    "tools/matching_core.py": "56bd7503aa01043143cef4193d8fdb48a2b4a35598776716fec28171c6c1d42c",
+    "tools/vendor_runtime.py": "746ce6e23d58a049150d14a811f75c2ea5fd51916817ee276c593271e7aca17b",
+    "tools/windows_tracking.py": "9c9c4fcf86246173048f5aab5f50ab1eba1218f6567c207fe91b8a574a701a38",
+    "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
+  },
+  "review": {
+    "commit": "1af51571461d848d548b50ae97311783605b8196",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/lisa-flat-triangle-v1",
+    "result": "build/lisa-flat-triangle/140e3345f76e4ec5a7f9fcb88d2ba5e8/result.json",
+    "result_sha256": "b823aff5981e9b5426f42fa98ad78702bb4fbec75241c9a61678f4c6a1caed73",
+    "owner_sha256": "cf850e4b7de5838c42aa4ff4fcdf9f5a1de30c2a83a4016cdb8f0388e6b8cc40",
+    "link_report_sha256": "088afed2251448de6132e54a9d6f2f4cd176f824e5cc276fc8eef5ac68c09209",
+    "cases_sha256": "fa840aaa6d2438dfbfeab29f00ccc0d2d8b3424fca1742a283dc9ede55be136c",
+    "cases": 8,
+    "mutation_detections": 5,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 86
+    }
+  }
+}
