@@ -1,0 +1,43 @@
+{
+  "rva": 104096,
+  "symbol": "sub_004196A0",
+  "owner": "decomp/src/race_ai_setup.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "ai-setup-v1",
+  "scope": "Compare ordered model, name formatting, adjustment and tuning effects, guarded records, stack, preserved registers, DF and x87 control and empty tags. Cover nonpositive counts, all four styles, repeated reservations, duplicate AI models and alternate restarts. Mutate alternate slot 5 to 4.",
+  "assumptions": [
+    "Stable separate player and racer storage, valid indices, at most eight racers, masked x87. Emulation models sprintf for three-character codes. Native vehicle setup uses the real formatter and exits on the first missing mesh."
+  ],
+  "exclusions": [
+    "No unchecked overflow, invalid memory, concurrent mutation, fault frame, complete vehicle setup or gameplay coverage."
+  ],
+  "fixtures": {
+    "tests/ai_setup/run.py": "5f668788166e6c71dea64d5237484ed879ffe667a8ca82b1543448ba5d75b9f5",
+    "tests/ai_setup/caller.c": "9250dcb3c6d16bec825f0e2cd3358de0d5212e97190aaaad1a3994769fee81f6",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_harness_v2.py": "6d1d0b94e244847d7cf02e4edf0c2e385d6382aacfc1a9dddf38cfc4b44f2715",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82",
+    "tools/matching_core.py": "56bd7503aa01043143cef4193d8fdb48a2b4a35598776716fec28171c6c1d42c",
+    "tools/vendor_runtime.py": "746ce6e23d58a049150d14a811f75c2ea5fd51916817ee276c593271e7aca17b",
+    "tools/windows_tracking.py": "9c9c4fcf86246173048f5aab5f50ab1eba1218f6567c207fe91b8a574a701a38",
+    "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
+  },
+  "review": {
+    "commit": "cd882230130b5ffe9b131567d3b567a8b5684943",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/ai-setup-v1/cd882230130b5ffe9b131567d3b567a8b5684943",
+    "result": "build/ai-setup/be6a96922756411497901b6935de5152/result.json",
+    "result_sha256": "734bcc206deb837eac09a40ce547e92dd2b7648716f0228d7b17bdef42a9e5d5",
+    "owner_sha256": "cb329c2eb63fe69cdd32e2fd6b74681c7c9f9d1e7ca25f5473b46a48cb55f23d",
+    "link_report_sha256": "9769faa748e533ca0df4678da5efb281cdfcb7c0076dea5ba7d652265a87b24d",
+    "cases_sha256": "4c83619d11b9c294d3ded8d5b8166d8ac4b82fb537be8566e7ef8ae3d50affad",
+    "cases": 34,
+    "mutation_detections": 20,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 47
+    }
+  }
+}

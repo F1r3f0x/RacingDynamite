@@ -76,13 +76,25 @@ publication before allocation failure, mode-specific state, timer pair writes an
 both joystick-selection exits retain their original order and unchecked behavior.
 The three saved registers are EBX/ESI/EDI; no EBP save or local allocation is added.
 
-AI setup retains the original unchecked eight-slot occupied-model stack view,
-restart-at-minus-one alternate scan, live racer/style/player reads, model/name/rank
-publication and double tuning schedule. The four original tables, writable model
-codes and two explicit doubles remain unchanged. Sprintf is the real default-library
-callee, with the existing shared format. No replacement name formatter is introduced.
-The borrowed68-byte stack view binds four saves, four scalar words,32 occupied bytes
-and the return slot. Assertions retain the actual table widths without adding bounds.
+### AI model assignment in the C port
+
+[AI setup](../../decomp/src/race_ai_setup.c) saves up to eight reservations
+from types 0 and 2. Each type 1 racer consumes one primary preference.
+On a conflict the shared alternate cursor starts at slot 5 (zero-based)
+and each replacement is checked against all reservations. AI choices never
+become reservations. With style 0, a human in model 1 and seven AI drivers,
+the first and sixth AI drivers both get model 6.
+
+All model assignments precede the three-letter names. The last pass clears
+non-AI rank adjustments and writes each AI rank adjustment before setting
+the model's sixth tuning value to `style * 0.19 + 0.4`.
+The [review](../../tracking/behavior/0x196a0.json) compares ordered writes
+and formatting arguments across all four styles. Its [native vehicle setup
+test](../../tests/ai_setup/caller.c) uses the real formatter and checks
+the result at the first missing mesh. The original unchecked indices remain.
+The tests exclude overflows, invalid pointers and exact fault frames.
+
+### Historical assembly evidence
 
 Weather bounds retains six independent live type/track/vehicle tests and publication
 for viewport0 or viewport1 only when split-screen equals one. The native CDQ/XOR/SUB
