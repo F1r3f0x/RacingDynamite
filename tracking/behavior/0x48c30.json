@@ -1,0 +1,46 @@
+{
+  "rva": 298032,
+  "symbol": "sub_00448C30",
+  "owner": "decomp/src/lisa3d.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "lisa-cull-v1",
+  "scope": "Compare ordered external writes, heap digest, counts, return ABI and a bad child fault across signed tags, stale links, region and list redirection, row skips, original tables, coordinate wrapping and two x87 precision settings. Mutant forces child filtering in unfiltered mode.",
+  "assumptions": [
+    "Synthetic camera, writable grid and list, original call instructions with no stack arguments, locked LIBC _ftol. Check EAX, preserved registers, stack balance, DF, x87 control and empty tags on return."
+  ],
+  "exclusions": [
+    "No full race parents, gameplay, read timing, private stack layout, scratch registers or complete fault state.",
+    "No cycles, arbitrary pointer aliasing, exhaustive malformed tables or floating-point exceptions. Native driver invokes the linked C function directly."
+  ],
+  "fixtures": {
+    "tests/lisa_cull/run.py": "5058c408f235d13ed80a4548d6b796974126b7fc864e661e13f2fdc04498f622",
+    "tests/lisa_cull/caller.c": "72ef089767d6800725c65332f8898dd849afabdce8d94697265ef1755ca7d38f",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tests/font_scan/contract.py": "cbf095437b152f8ff33f0a735545b43c35afc7266c56aa34692858ef423128f4",
+    "tools/port_harness_v2.py": "6d1d0b94e244847d7cf02e4edf0c2e385d6382aacfc1a9dddf38cfc4b44f2715",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_command_tables.py": "3a5591a1343d33b6a89f9cf0737dbe38f33d072ad4fae8b08d5824a1b44c36f2",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82",
+    "tools/matching_core.py": "56bd7503aa01043143cef4193d8fdb48a2b4a35598776716fec28171c6c1d42c",
+    "tools/vendor_runtime.py": "746ce6e23d58a049150d14a811f75c2ea5fd51916817ee276c593271e7aca17b",
+    "tools/windows_tracking.py": "9c9c4fcf86246173048f5aab5f50ab1eba1218f6567c207fe91b8a574a701a38",
+    "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
+  },
+  "review": {
+    "commit": "e0d6e584dbe6a03f7f0da9f2e0b891903c569e4c",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/lisa-cull-v1/e0d6e584dbe6a03f7f0da9f2e0b891903c569e4c",
+    "result": "build/lisa-cull/7e42f6542f9447b0b5c6400bc466db05/result.json",
+    "result_sha256": "021a41f19103abffbf82a72248daea098671452f547a1749588f1c6de974a0be",
+    "owner_sha256": "37f19cdbdd6a79110c9190537c128e22346a90448d72eccd114b6155d3c63a80",
+    "link_report_sha256": "4b2fde5e37a2a0dbc10b5518664a0a02356e8536541b2fe85173be86fa7a1b7b",
+    "cases_sha256": "ffc870f64de181ffd7d7b1b707e8cfc7b756110175077fb9918744ad71d8d0c6",
+    "cases": 102,
+    "mutation_detections": 34,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 47
+    }
+  }
+}

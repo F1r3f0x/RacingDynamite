@@ -14172,215 +14172,82 @@ const LisaCullNumeric g_lisaCullNumeric = {
 };
 
 /* @original sub_00448C30 (IGN_WIN.EXE @ 0x00448C30, original source unknown)
- * @fidelity EXACT
- * Orthographic grid traversal without the later projection/clipping pass.
- * Native12-byte frame/ordered fault-state exception after complete-unit C trials.
- * Retain all four authenticated interior NOP instructions, not added padding.
- * See windows_lisa_orthographic_cull.md for producer and execution evidence.
+ * Orthographic grid walk shared by collision queries and road reset.
+ * See windows_lisa_orthographic_cull.md for the two publication orders.
  */
-__declspec(naked)
 int32_t sub_00448C30(void)
 {
-    enum {
-        CULL_ROW_INDEX = offsetof(LisaCullFrame, template_index),
-        CULL_CONTINUATION = offsetof(LisaCullFrame, continuation),
-        CULL_REMAINING = offsetof(LisaCullFrame, remaining)
-    };
-    __asm {
-        sub esp, 0xc
-        push ebx
-        push esi
-        push edi
-        mov esi, dword ptr [g_lisaCamera]
-        push ebp
-        fld qword ptr [esi + 0x18]
-        fmul qword ptr [g_lisaCullNumeric.template_factor]
-        mov dword ptr [esi + 0x60], 0
-        call _ftol
-        fld qword ptr [esi + 0x20]
-        fmul qword ptr [g_lisaCullNumeric.template_factor]
-        shl eax, 2
-        lea edi, [eax + eax*8]
-        call _ftol
-        fld qword ptr [esi + 0x10]
-        add edi, eax
-        call _ftol
-        cdq
-        shl edi, 3
-        and edx, 0xff
-        add eax, edx
-        fld qword ptr [esi]
-        sar eax, 8
-        mov ebx, dword ptr g_lisaVisibilityOffsets[edi + 4]
-        add ebx, eax
-        mov eax, dword ptr [g_lisaVisibilityRowTemplate + 4]
-        add ebx, eax
-        imul ebx, dword ptr [g_lisaGridColumns]
-        call _ftol
-        cdq
-        and edx, 0xff
-        mov ecx, dword ptr [g_lisaVisibilityRowTemplate + 8]
-        add eax, edx
-        sar eax, 8
-        add ebx, eax
-        mov edx, dword ptr [g_lisaVisibilityRegion]
-        add ebx, dword ptr g_lisaVisibilityOffsets[edi]
-        mov eax, dword ptr [g_lisaGridCells]
-        add ebx, ecx
-        test edx, edx
-        mov dword ptr [esp + CULL_ROW_INDEX + 16], 3
-        lea ecx, [eax + ebx*4]
-        mov eax, dword ptr [g_lisaVisibilityRowTemplate + 12]
-        jne filtered_rows
-        cmp eax, 0xffffec78
-        je publish_count
-        mov edx, dword ptr [g_lisaVisibleObjects]
-    unfiltered_row:
-        mov eax, dword ptr [esp + CULL_ROW_INDEX + 16]
-        mov eax, dword ptr g_lisaVisibilityRowTemplate[eax*4]
-        test eax, eax
-        jle next_unfiltered_row
-        xor ebp, ebp
-    unfiltered_cell:
-        mov ebx, dword ptr [ecx + 4]
-        add ecx, 4
-        test ebx, ebx
-        je next_unfiltered_cell
-        mov edi, dword ptr [ebx]
-        cmp edi, ebx
-        jne next_unfiltered_cell
-        mov edi, dword ptr [esi + 0x60]
-        inc edi
-        cmp dword ptr [ebx + 0x26], ebp
-        mov dword ptr [esi + 0x60], edi
-        /* Original interior instruction at VA00448D17. */
-        nop
-        mov dword ptr [edx + edi*4 - 4], ebx
-        je next_unfiltered_cell
-        lea edi, [edx + edi*4]
-        mov dword ptr [esp + CULL_CONTINUATION + 16], eax
-    unfiltered_child:
-        mov ebx, dword ptr [ebx + 0x26]
-        cmp dword ptr [ebx], ebx
-        jne next_unfiltered_child
-        mov dword ptr [edi], ebx
-        add edi, 4
-        inc dword ptr [esi + 0x60]
-    next_unfiltered_child:
-        mov eax, dword ptr [ebx + 0x26]
-        test eax, eax
-        jne unfiltered_child
-        mov eax, dword ptr [esp + CULL_CONTINUATION + 16]
-    next_unfiltered_cell:
-        dec eax
-        jne unfiltered_cell
-    next_unfiltered_row:
-        mov eax, dword ptr [esp + CULL_ROW_INDEX + 16]
-        mov ebx, dword ptr [g_lisaGridColumns]
-        inc eax
-        mov dword ptr [esp + CULL_ROW_INDEX + 16], eax
-        mov ebp, dword ptr [esp + CULL_ROW_INDEX + 16]
-        mov eax, dword ptr g_lisaVisibilityRowTemplate[eax*4]
-        add eax, ebx
-        inc ebp
-        mov dword ptr [esp + CULL_ROW_INDEX + 16], ebp
-        /* Original interior instruction at VA00448D63. */
-        nop
-        mov edi, dword ptr g_lisaVisibilityRowTemplate[ebp*4]
-        lea ecx, [ecx + eax*4]
-        cmp edi, 0xffffec78
-        jne unfiltered_row
-        jmp publish_count
-    filtered_rows:
-        cmp eax, 0xffffec78
-        je publish_count
-        mov edx, dword ptr [g_lisaVisibleObjects]
-    filtered_row:
-        mov eax, dword ptr [esp + CULL_ROW_INDEX + 16]
-        mov eax, dword ptr g_lisaVisibilityRowTemplate[eax*4]
-        test eax, eax
-        jle next_filtered_row
-        xor ebx, ebx
-        mov dword ptr [esp + CULL_REMAINING + 16], eax
-    filtered_cell:
-        mov edi, dword ptr [ecx + 4]
-        add ecx, 4
-        test edi, edi
-        je next_filtered_cell
-        mov eax, dword ptr [edi]
-        cmp eax, edi
-        jne next_filtered_cell
-        mov ax, word ptr [edi + 0x24]
-        test ax, ax
-        je publish_filtered_head
-        movsx eax, ax
-        cmp eax, dword ptr [g_lisaVisibilityRegion]
-        jne filtered_chain
-    publish_filtered_head:
-        mov eax, dword ptr [esi + 0x60]
-        inc eax
-        mov dword ptr [esi + 0x60], eax
-        /* Original interior instruction at VA00448DD4. */
-        nop
-        mov dword ptr [edx + eax*4 - 4], edi
-    filtered_chain:
-        mov eax, dword ptr [edi + 0x26]
-        test eax, eax
-        je next_filtered_cell
-        mov eax, dword ptr [esi + 0x60]
-        mov dword ptr [esp + CULL_CONTINUATION + 16], ecx
-        lea ebp, [edx + eax*4]
-    filtered_child:
-        mov edi, dword ptr [edi + 0x26]
-        cmp dword ptr [edi], edi
-        jne next_filtered_child
-        mov ax, word ptr [edi + 0x24]
-        test ax, ax
-        je publish_filtered_child
-        movsx eax, ax
-        cmp eax, dword ptr [g_lisaVisibilityRegion]
-        jne next_filtered_child
-    publish_filtered_child:
-        mov dword ptr [ebp], edi
-        add ebp, 4
-        inc dword ptr [esi + 0x60]
-    next_filtered_child:
-        mov ecx, dword ptr [edi + 0x26]
-        test ecx, ecx
-        jne filtered_child
-        mov ecx, dword ptr [esp + CULL_CONTINUATION + 16]
-    next_filtered_cell:
-        mov eax, dword ptr [esp + CULL_REMAINING + 16]
-        dec eax
-        mov dword ptr [esp + CULL_REMAINING + 16], eax
-        jne filtered_cell
-    next_filtered_row:
-        mov eax, dword ptr [esp + CULL_ROW_INDEX + 16]
-        mov ebx, dword ptr [g_lisaGridColumns]
-        inc eax
-        mov dword ptr [esp + CULL_ROW_INDEX + 16], eax
-        mov ebp, dword ptr [esp + CULL_ROW_INDEX + 16]
-        mov eax, dword ptr g_lisaVisibilityRowTemplate[eax*4]
-        add eax, ebx
-        inc ebp
-        mov dword ptr [esp + CULL_ROW_INDEX + 16], ebp
-        /* Original interior instruction at VA00448E45. */
-        nop
-        mov edi, dword ptr g_lisaVisibilityRowTemplate[ebp*4]
-        lea ecx, [ecx + eax*4]
-        cmp edi, 0xffffec78
-        jne filtered_row
-    publish_count:
-        mov eax, dword ptr [esi + 0x60]
-        pop ebp
-        pop edi
-        mov dword ptr [esi + 0x64], eax
-        xor eax, eax
-        pop esi
-        pop ebx
-        add esp, 0xc
-        ret
+    volatile LisaCamera *camera = g_lisaCamera;
+    uint32_t pitch, yaw, index, cell, cursor, row = 3;
+    volatile int32_t *offset;
+    int32_t x, z, filtered;
+    void *volatile *visible;
+
+    camera->visible_object_count = 0;
+    pitch = (int32_t)(camera->rotation[0].value * g_lisaCullNumeric.template_factor);
+    yaw = (int32_t)(camera->rotation[1].value * g_lisaCullNumeric.template_factor);
+    index = pitch * 36u + yaw;
+    offset = (volatile int32_t *)((uintptr_t)g_lisaVisibilityOffsets + index * 8u);
+    z = (int32_t)camera->position[2];
+    cell = (uint32_t)(z / 256) + offset[1];
+    cell += g_lisaVisibilityRowTemplate[1];
+    cell *= g_lisaGridColumns;
+    x = (int32_t)camera->position[0];
+    cell += (uint32_t)(x / 256) + g_lisaVisibilityRowTemplate[2];
+    filtered = g_lisaVisibilityRegion;
+    cell += offset[0];
+    cursor = (uintptr_t)g_lisaGridCells + cell * 4u;
+
+    if (g_lisaVisibilityRowTemplate[row] != -5000) {
+        visible = g_lisaVisibleObjects;
+        do {
+            int32_t left = g_lisaVisibilityRowTemplate[row];
+            for (; left > 0; --left) {
+                volatile LisaSpatialObject *object;
+                void *volatile *out;
+                int16_t tag = 0;
+                uint32_t has_child = 0;
+
+                cursor += 4;
+                object = *(LisaSpatialObject *volatile *)cursor;
+                if (!object || object->self != object)
+                    continue;
+
+                /* Region rejection, unlike a stale head, allows the chain. */
+                if (filtered)
+                    tag = (int16_t)object->option_c;
+                if (!tag || tag == g_lisaVisibilityRegion) {
+                    uint32_t count = (uint32_t)camera->visible_object_count + 1u;
+                    if (!filtered)
+                        has_child = object->spatial_link;
+                    camera->visible_object_count = count;
+                    visible[count - 1u] = (void *)object;
+                }
+
+                if (filtered)
+                    has_child = object->spatial_link;
+                if (!has_child)
+                    continue;
+                out = visible + camera->visible_object_count;
+                do {
+                    object = (LisaSpatialObject *)object->spatial_link;
+                    if (object->self == object) {
+                        tag = filtered ? (int16_t)object->option_c : 0;
+                        if (!tag || tag == g_lisaVisibilityRegion) {
+                            *out++ = (void *)object;
+                            camera->visible_object_count += 1u;
+                        }
+                    }
+                } while (object->spatial_link);
+            }
+            cell = g_lisaGridColumns;
+            cell += g_lisaVisibilityRowTemplate[row + 1];
+            cursor += cell * 4u;
+            row += 2;
+        } while (g_lisaVisibilityRowTemplate[row] != -5000);
     }
+    camera->unclassified_64 = camera->visible_object_count;
+    return 0;
 }
 
 /* Existing source views on authenticated canonical zero storage. */

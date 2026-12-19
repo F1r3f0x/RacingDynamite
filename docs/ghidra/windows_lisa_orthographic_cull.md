@@ -47,7 +47,25 @@ const `rotation_to_template` shared with the culler; no second coefficient or
 mutable backing is introduced. Authenticated original44906D/44907B FMUL operands
 use the same47AE40 cell as448C40/448C55. All existing global bindings remain.
 
-## Current native producer and previous C limit
+## Windows C port
+
+The [production walk](../../decomp/src/lisa3d.c) keeps the no-argument
+cdecl interface. A stale head hides its chain, while a stale child only
+skips that child. The region gate is chosen once. Changing the region
+after the first publication affects later filtered comparisons but leaves
+an unfiltered walk unfiltered. Redirecting the global output pointer at
+that point does not move the remaining writes.
+
+The [review](../../tracking/behavior/0x48c30.json) binds the
+[differential cases](../../tests/lisa_cull/run.py) and
+[native caller](../../tests/lisa_cull/caller.c). They check count and
+list writes in order, including the prefix before a bad child link faults.
+The runner enters at the original call instructions with synthetic state
+and stops on return. Full parents, cycles, protected stack faults and
+instruction scheduling remain outside this review. The historical frame
+and byte comparisons below apply to earlier implementations.
+
+## Historical native producer and previous C limit
 
 Commit f2f8a21 introduced a complete vintage C list/row traversal with a private
 ST0 inline-assembly setup. Its554-byte COFF was different from original572,
@@ -58,7 +76,7 @@ but that C result did not establish byte or complete machine-state equivalence.
 
 No exhaustive impossibility of an ordinary C lowering is claimed. The exception
 addresses the demonstrated complete-unit frame, scheduling and fault-state gap.
-The current documented assembly exception replaces that complete culler body
+The former assembly exception replaces that complete culler body
 with named phases, semantic globals/array references and measured local homes.
 `LisaCullFrame` has template index0, reused remaining-count/grid-cursor home4
 and filtered remaining count8, total12 bytes. Two new assertion groups enforce

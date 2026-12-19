@@ -646,7 +646,7 @@ int32_t Lisa_TransformObjectVerticesPanorama(int32_t x, int32_t y, int32_t z,
 void Lisa_BuildVisibilityMatrix(volatile int32_t *matrix);
 extern volatile int32_t g_lisaVisibilityRegion;
 extern volatile int32_t g_lisaVisibilityRowTemplate[46];
-extern volatile int32_t g_lisaVisibilityOffsets[2592]; /* RVA4A3D0; pending reconstruction. */
+extern volatile int32_t g_lisaVisibilityOffsets[2592]; /* Visibility offset pairs at VA0049A058. */
 void Lisa_EmitTexturedPolygonBatch(void);
 void Lisa_SelectScenePolygonHandlers(void);
 int32_t Lisa_RenderVisibleSubmeshes(void);

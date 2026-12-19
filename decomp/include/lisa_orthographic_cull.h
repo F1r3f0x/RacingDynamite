@@ -21,18 +21,4 @@ int32_t sub_00448C30(void);
 typedef char LisaCullCameraHomes[(offsetof(LisaCamera, rotation)==24 && offsetof(LisaCamera, unclassified_64)==100)?1:-1];
 typedef char LisaCullObjectHomes[(offsetof(LisaSpatialObject,self)==0 && offsetof(LisaSpatialObject,option_c)==36 && offsetof(LisaSpatialObject,spatial_link)==38 && sizeof(LisaSpatialObject)==42)?1:-1];
 typedef char LisaCullScalarWidths[(sizeof(void*)==4 && sizeof(int32_t)==4 && sizeof(double)==8 && sizeof(long double)==8)?1:-1];
-/* Twelve native local bytes after the four saved-register DWORDs. */
-#pragma pack(push, 4)
-typedef union LisaCullContinuation {
-    int32_t remaining;
-    LisaSpatialObject * volatile *cells;
-} LisaCullContinuation;
-typedef struct LisaCullFrame {
-    uint32_t template_index;
-    LisaCullContinuation continuation;
-    int32_t remaining;
-} LisaCullFrame;
-#pragma pack(pop)
-typedef char LisaCullFrame12[(sizeof(LisaCullFrame)==12)?1:-1];
-typedef char LisaCullFrameHomes[(offsetof(LisaCullFrame,template_index)==0 && offsetof(LisaCullFrame,continuation)==4 && offsetof(LisaCullFrame,remaining)==8)?1:-1];
 #endif
