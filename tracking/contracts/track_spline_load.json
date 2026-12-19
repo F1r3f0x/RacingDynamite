@@ -1,0 +1,22 @@
+{
+  "track-spline-load-v1": {
+    "rva": "0x14e40",
+    "coff_symbol": "_sub_00414E40",
+    "runner": "tests/track_spline_load/run.py",
+    "fixtures": [
+      "tests/track_spline_load/caller.c",
+      "tests/integer_edges/run.py",
+      "tests/font_scan/contract.py",
+      "tests/table_init/contract.py",
+      "tools/port_harness_v2.py",
+      "tools/port_leaf_contract.py",
+      "tools/lisa_port_contract.py",
+      "tools/matching_core.py",
+      "tools/vendor_runtime.py",
+      "tools/windows_tracking.py",
+      "tools/build_directplay_imports.py"
+    ],
+    "evidence_dir": "build/track-spline-load",
+    "negative_exit": 86
+  }
+}

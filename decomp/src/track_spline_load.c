@@ -8,6 +8,8 @@
 #include "file.h"
 #include <stdlib.h>
 #include <stdio.h>
+#include <math.h>
+#pragma intrinsic(atan2, sin, cos)
 
 /* Numeric source initializers, authenticated independently against VA493960. */
 #define MODEL_TUNING_ROW {{ {0.9}, {0.8}, {0.4}, {0.6}, {0.75}, {0.5}, {5.0}, {0.6}, {0.6} }}
@@ -71,27 +73,13 @@ extern int16_t g_SplineResultRail;
     NODE->end_z=TRACK_ADD(TRACK_ADD(g_pTrackVertexCoords[second_vertex*3+2],g_pTrackWorldCoords[2]),0x6400); \
     NODE->split=TRI(index)[109]
 
-/* Hardware FPATAN and live extended FCOS/FSIN -> _ftol sequences have no
- * ordinary VC4.2 C value equivalent: long double is only binary64. These
- * symbolic exceptions preserve original x87 operations without a math shim.
- * See windows_track_spline_load_matching.md. Integer/control work stays C. */
 #define WRITE_HEADING(offset,dy,dx) \
     direction_y=(dy); direction_x=(dx); \
-    __asm { fild direction_y } \
-    __asm { fild direction_x } \
-    __asm { fpatan } \
-    __asm { mov eax, node } \
-    __asm { fstp dword ptr [eax+offset] }
-#define WRITE_INSET(output_offset,coordinate_offset,heading_offset,trig_instruction) \
-    __asm { mov ecx, node } \
-    __asm { fild dword ptr [ecx+coordinate_offset] } \
-    __asm { fld dword ptr [ecx+heading_offset] } \
-    __asm { trig_instruction } \
-    __asm { fmul qword ptr g_trackSplineInsetRadius } \
-    __asm { faddp st(1), st(0) } \
-    __asm { call _ftol } \
-    __asm { mov ecx, node } \
-    __asm { mov dword ptr [ecx+output_offset], eax }
+    *(volatile float *)((volatile uint8_t *)node+(offset)) = (float)atan2((double)direction_y, (double)direction_x)
+#define WRITE_INSET(output_offset,coordinate_offset,heading_offset,trig_fn) \
+    *(volatile int32_t *)((volatile uint8_t *)node+(output_offset)) = (int32_t)( \
+        (double)(*(const volatile int32_t *)((const volatile uint8_t *)node+(coordinate_offset))) + \
+        trig_fn((double)(*(const volatile float *)((const volatile uint8_t *)node+(heading_offset)))) * g_trackSplineInsetRadius)
 #define COMPLETE_DIRECTIONS() \
     WRITE_HEADING(42,TRACK_SUB(next->z,node->z),TRACK_SUB(next->x,node->x)); \
     WRITE_HEADING(46,TRACK_ADD(TRACK_SUB(TRACK_ADD(TRACK_SUB(next->end_z,next->z)/2,TRACK_SUB(node->z,node->end_z)/2),node->z),next->z),TRACK_ADD(TRACK_SUB(TRACK_ADD(TRACK_SUB(node->x,node->end_x)/2,TRACK_SUB(next->end_x,next->x)/2),node->x),next->x)); \
@@ -101,8 +89,8 @@ extern int16_t g_SplineResultRail;
     WRITE_HEADING(62,TRACK_SUB(next->end_y,node->end_y),TRACK_SUB(next->end_x,node->end_x)); \
     WRITE_HEADING(66,TRACK_SUB(node->end_z,node->z),TRACK_SUB(node->end_x,node->x)); \
     WRITE_HEADING(70,TRACK_SUB(node->z,node->end_z),TRACK_SUB(node->x,node->end_x)); \
-    WRITE_INSET(26,2,66,fcos); WRITE_INSET(30,10,66,fsin); \
-    WRITE_INSET(34,14,70,fcos); WRITE_INSET(38,22,70,fsin)
+    WRITE_INSET(26,2,66,cos); WRITE_INSET(30,10,66,sin); \
+    WRITE_INSET(34,14,70,cos); WRITE_INSET(38,22,70,sin)
 
 /* @original sub_00414E40 (IGN_WIN.EXE @ 0x00414E40, original source unknown)
  * Complete4164-byte producer including its original switch-table region.
@@ -126,16 +114,14 @@ int32_t sub_00414E40(void)
     player_offset=76; stats_offset=124;
     for(racer=1;racer<g_NumRacers;++racer) {
         /* The selector is saved-settings+12, not its named difficulty+8. */
-        switch(g_gameSavedSettings.unknown_4bf58c) {
-        case 0: COPY_TUNING(0,0); break;
-        case 1:
+        if (g_gameSavedSettings.unknown_4bf58c == 0) {
+            COPY_TUNING(0,0);
+        } else if (g_gameSavedSettings.unknown_4bf58c == 1) {
             model=PLAYER_MODEL;
             *(volatile double *)(STATS+stats_offset)=g_trackSplineModelTuning[model].values[0].value*g_trackSplineDifficultyScaleA;
-            break;
-        case 2: case 3:
+        } else if (g_gameSavedSettings.unknown_4bf58c == 2 || g_gameSavedSettings.unknown_4bf58c == 3) {
             model=PLAYER_MODEL;
             *(volatile double *)(STATS+stats_offset)=g_trackSplineModelTuning[model].values[0].value*g_trackSplineDifficultyScaleB;
-            break;
         }
         COPY_TUNING(1,8); COPY_TUNING(2,16); COPY_TUNING(3,24);
         COPY_TUNING(4,32); COPY_TUNING(5,40); COPY_TUNING(6,56); COPY_TUNING(7,64);
@@ -152,7 +138,7 @@ int32_t sub_00414E40(void)
         *(volatile uint32_t *)(stats+stats_offset-8)=0;
         *(volatile uint32_t *)(stats+stats_offset-4)=0;
     }
-    Crt_SeedRandom((int16_t)(int32_t)*(const volatile double *)g_pGameRacerStates);
+    srand((int16_t)(int32_t)*(const volatile double *)g_pGameRacerStates);
     g_pTrackSplineNodes=(uint8_t *)calloc(1500,75);
     g_pTrackSplineBufferA=calloc(50,1);
     g_pTrackSplineBufferB=calloc(3000,4);

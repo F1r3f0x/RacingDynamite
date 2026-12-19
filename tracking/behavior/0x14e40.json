@@ -1,0 +1,45 @@
+{
+  "rva": 85568,
+  "symbol": "sub_00414E40",
+  "owner": "decomp/src/track_spline_load.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "track-spline-load-v1",
+  "scope": "Compare spline/tuning/AI loader initialization, difficulty selectors (0, 1, 2, 3, unsupported), seed conversion, and order table against 0x414e40. Mutate order table entry 3 from 6 to 7.",
+  "assumptions": [
+    "Windows x86 cdecl ABI with empty x87 stack on entry and masked FP exceptions."
+  ],
+  "exclusions": [
+    "Full mesh/split geometry traversal beyond 1-section fixture, allocation failure paths, and full gameplay."
+  ],
+  "fixtures": {
+    "tests/track_spline_load/run.py": "99376ceb438ba3ed0e75403dea6a081a932885e8d6bfa3f638a5f488c4534bef",
+    "tests/track_spline_load/caller.c": "f6e9d9e8d85ced534d6291142ca378d84e5a5f582f2bbf33388bcbc4d121c5f9",
+    "tests/integer_edges/run.py": "358d6a88b96fca49e4da817f5f6766bd7e94ef09abccff1404cb66cbf3b25dfb",
+    "tests/font_scan/contract.py": "cbf095437b152f8ff33f0a735545b43c35afc7266c56aa34692858ef423128f4",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_harness_v2.py": "6d1d0b94e244847d7cf02e4edf0c2e385d6382aacfc1a9dddf38cfc4b44f2715",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82",
+    "tools/matching_core.py": "56bd7503aa01043143cef4193d8fdb48a2b4a35598776716fec28171c6c1d42c",
+    "tools/vendor_runtime.py": "746ce6e23d58a049150d14a811f75c2ea5fd51916817ee276c593271e7aca17b",
+    "tools/windows_tracking.py": "9c9c4fcf86246173048f5aab5f50ab1eba1218f6567c207fe91b8a574a701a38",
+    "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
+  },
+  "review": {
+    "commit": "0979ec7e1f757298b7274073dc5594fa30866709",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/track-spline-load-v1",
+    "result": "build/track-spline-load/60fda3f030a94565b52bfcd24d2f9e32/result.json",
+    "result_sha256": "90aeb712ce5eddb58dd4dc1b175c1ec951d904eafe0b84b41164a23dc42db909",
+    "owner_sha256": "5bb2724921f3e0313c8a382d010efdc32c2d11337e1660cdddb0bcb9de353e17",
+    "link_report_sha256": "cb1bf73e7ad3370e4146a8be55f2962392dad0800eefb058e3f79e49a48048ac",
+    "cases_sha256": "fc8ca34c6adcb8b1dce3f7ca48c9ea308531629869d8cc7d16c4cc5a99dae040",
+    "cases": 6,
+    "mutation_detections": 6,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 86
+    }
+  }
+}
