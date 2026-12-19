@@ -651,7 +651,7 @@ void Lisa_EmitTexturedPolygonBatch(void);
 void Lisa_SelectScenePolygonHandlers(void);
 int32_t Lisa_RenderVisibleSubmeshes(void);
 uint32_t *Lisa_RenderScene(void);
-int32_t Lisa_CollectVisibleObjects(void); /* Pending visible-scene dependency. */
+int32_t Lisa_CollectVisibleObjects(void);
 
 #define LISA_MEMORY_TOUCH_REGIONS 500
 #define LISA_SINE_SAMPLE_COUNT 8100

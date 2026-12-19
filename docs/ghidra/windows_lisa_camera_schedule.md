@@ -1,5 +1,28 @@
 # LISA camera and visibility matrix schedules
 
+## Visible object collection
+
+The scene call at VA 0x446727 takes no arguments. With camera word 0xA4
+zero, [Lisa_CollectVisibleObjects](../../decomp/src/lisa3d.c) advances one
+cell before reading each template row. A positive word selects a square
+of that side length, shifted forward by a third of the side (integer
+division before rotation). A negative word visits no cells. A stale head
+skips the whole chain. A filtered head or stale child still allows later
+children. Region zero disables filtering, and tag zero passes every region.
+
+The collector saves the raw count at camera offset 0x64 and compacts the
+list in place, leaving the unused tail intact. At 0x4493CE the original
+skips the right comparison when the projected right edge reaches the left
+bound. Rejection therefore requires **both** horizontal misses. A sphere
+entirely off one side can survive. Either vertical miss rejects it,
+including equality. The [native caller](../../tests/lisa_collect/caller.c)
+checks this asymmetry and compaction with an identity matrix.
+
+The [collector review](../../tracking/behavior/0x48e70.json) compares grid
+reads and external writes at the scene call. Both emulated bodies call the
+original matrix routine. The native control uses the linked C routine.
+These tests do not establish pixel equivalence or race completion.
+
 ## Visibility matrix in C
 
 [Lisa_BuildVisibilityMatrix](../../decomp/src/lisa3d.c) reads the active

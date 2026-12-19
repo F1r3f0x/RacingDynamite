@@ -10072,525 +10072,129 @@ void Lisa_BuildVisibilityMatrix(volatile int32_t *matrix)
 
 #include "lisa_orthographic_cull.h"
 
-/* @original Lisa_CollectVisibleObjects (IGN_WIN.EXE @ 0x00448E70, original source unknown)
- * @fidelity EXACT
- */
-#pragma optimize("", on)
-#pragma optimize("s", on)
-__declspec(naked)
+/* @original Lisa_CollectVisibleObjects (IGN_WIN.EXE @ 0x00448E70, original source unknown) */
 int32_t Lisa_CollectVisibleObjects(void)
 {
-    __asm {
-        sub esp, 0x64
-        push ebx
-        push esi
-        push edi
-        mov esi, dword ptr [g_lisaCamera]
-        push ebp
-        mov dword ptr [esi + 0x60], 0
-        mov eax, dword ptr [esi + 0xa4]
-        test eax, eax
-        je collect_from_visibility_template
-        fld qword ptr [esi + 0x20]
-        fmul qword ptr [g_lisaCullNumeric+8]
-        cdq
-        mov ecx, 3
-        idiv ecx
-        mov dword ptr [esp + 0x14], eax
-        mov eax, dword ptr [esi + 0xa4]
-        fild dword ptr [esp + 0x14]
-        fld st(1)
-        fcos
-        cdq
-        sub eax, edx
-        sar eax, 1
-        mov edi, eax
-        fmul st(0), st(1)
-        call _ftol
-        fld qword ptr [esi + 0x10]
-        mov ebx, eax
-        call _ftol
-        cdq
-        and edx, 0xff
-        fxch st(1)
-        fsin
-        add eax, edx
-        sar eax, 8
-        add ebx, eax
-        sub ebx, edi
-        imul ebx, dword ptr [g_lisaGridColumns]
-        fmulp st(1), st(0)
-        call _ftol
-        fld qword ptr [esi]
-        add ebx, eax
-        call _ftol
-        cdq
-        and edx, 0xff
-        add eax, edx
-        sar eax, 8
-        add ebx, eax
-        mov eax, dword ptr [g_lisaGridCells]
-        sub ebx, edi
-        mov edi, dword ptr [g_lisaVisibilityRegion]
-        test edi, edi
-        nop
-        lea ecx, [eax + ebx*4]
-        mov eax, dword ptr [esi + 0xa4]
-        jne loc_143
-        test eax, eax
-        jle project_collected_objects
-        mov eax, dword ptr [g_lisaGridColumns]
-        mov edx, dword ptr [esi + 0xa4]
-        sub eax, edx
-        mov dword ptr [esp + 0x10], edx
-        shl eax, 2
-        mov edx, dword ptr [g_lisaVisibleObjects]
-        mov dword ptr [esp + 0x14], eax
-    loc_0db:
-        mov eax, dword ptr [esi + 0xa4]
-        test eax, eax
-        jle short loc_12d
-        mov edi, eax
-        xor ebp, ebp
-    loc_0e9:
-        mov eax, dword ptr [ecx]
-        test eax, eax
-        je short loc_127
-        mov ebx, dword ptr [eax]
-        cmp ebx, eax
-        jne short loc_127
-        mov ebx, dword ptr [esi + 0x60]
-        inc ebx
-        cmp dword ptr [eax + 0x26], ebp
-        mov dword ptr [esi + 0x60], ebx
-        nop
-        mov dword ptr [edx + ebx*4 - 4], eax
-        je short loc_127
-        lea ebx, [edx + ebx*4]
-        mov dword ptr [esp + 0x18], ecx
-    loc_10d:
-        mov eax, dword ptr [eax + 0x26]
-        cmp dword ptr [eax], eax
-        jne short loc_11c
-        mov dword ptr [ebx], eax
-        add ebx, 4
-        inc dword ptr [esi + 0x60]
-    loc_11c:
-        mov ecx, dword ptr [eax + 0x26]
-        test ecx, ecx
-        jne short loc_10d
-        mov ecx, dword ptr [esp + 0x18]
-    loc_127:
-        add ecx, 4
-        dec edi
-        jne short loc_0e9
-    loc_12d:
-        mov eax, dword ptr [esp + 0x14]
-        mov ebx, dword ptr [esp + 0x10]
-        add ecx, eax
-        dec ebx
-        mov dword ptr [esp + 0x10], ebx
-        jne short loc_0db
-        jmp project_collected_objects
-    loc_143:
-        test eax, eax
-        jle project_collected_objects
-        mov eax, dword ptr [g_lisaGridColumns]
-        mov edx, dword ptr [esi + 0xa4]
-        sub eax, edx
-        mov dword ptr [esp + 0x18], edx
-        shl eax, 2
-        mov edx, dword ptr [g_lisaVisibleObjects]
-        mov dword ptr [esp + 0x14], eax
-    loc_169:
-        mov eax, dword ptr [esi + 0xa4]
-        test eax, eax
-        jle short loc_1e0
-        mov dword ptr [esp + 0x10], eax
-    loc_177:
-        mov ebx, dword ptr [ecx]
-        test ebx, ebx
-        je short loc_1d2
-        mov eax, dword ptr [ebx]
-        cmp eax, ebx
-        jne short loc_1d2
-        mov ax, word ptr [ebx + 0x24]
-        test ax, ax
-        je short loc_193
-        movsx eax, ax
-        cmp eax, edi
-        jne short loc_19f
-    loc_193:
-        mov eax, dword ptr [esi + 0x60]
-        inc eax
-        mov dword ptr [esi + 0x60], eax
-        nop
-        mov dword ptr [edx + eax*4 - 4], ebx
-    loc_19f:
-        mov eax, dword ptr [ebx + 0x26]
-        test eax, eax
-        je short loc_1d2
-        mov eax, dword ptr [esi + 0x60]
-        lea eax, [edx + eax*4]
-    loc_1ac:
-        mov ebx, dword ptr [ebx + 0x26]
-        cmp dword ptr [ebx], ebx
-        jne short loc_1cb
-        mov bp, word ptr [ebx + 0x24]
-        test bp, bp
-        je short loc_1c3
-        movsx ebp, bp
-        cmp ebp, edi
-        jne short loc_1cb
-    loc_1c3:
-        mov dword ptr [eax], ebx
-        add eax, 4
-        inc dword ptr [esi + 0x60]
-    loc_1cb:
-        mov ebp, dword ptr [ebx + 0x26]
-        test ebp, ebp
-        jne short loc_1ac
-    loc_1d2:
-        add ecx, 4
-        mov eax, dword ptr [esp + 0x10]
-        dec eax
-        mov dword ptr [esp + 0x10], eax
-        jne short loc_177
-    loc_1e0:
-        mov eax, dword ptr [esp + 0x14]
-        mov ebx, dword ptr [esp + 0x18]
-        add ecx, eax
-        dec ebx
-        mov dword ptr [esp + 0x18], ebx
-        jne loc_169
-        jmp project_collected_objects
-    collect_from_visibility_template:
-        fld qword ptr [esi + 0x18]
-        fmul qword ptr [g_lisaCullNumeric]
-        call _ftol
-        fld qword ptr [esi + 0x20]
-        fmul qword ptr [g_lisaCullNumeric]
-        shl eax, 2
-        lea edi, [eax + eax*8]
-        call _ftol
-        fld qword ptr [esi + 0x10]
-        add edi, eax
-        call _ftol
-        cdq
-        shl edi, 3
-        and edx, 0xff
-        add eax, edx
-        fld qword ptr [esi]
-        sar eax, 8
-        mov ebx, dword ptr g_lisaVisibilityOffsets[edi+4]
-        add ebx, eax
-        mov eax, dword ptr [g_lisaVisibilityRowTemplate+4]
-        add ebx, eax
-        imul ebx, dword ptr [g_lisaGridColumns]
-        call _ftol
-        cdq
-        and edx, 0xff
-        mov ecx, dword ptr [g_lisaVisibilityRowTemplate+8]
-        add eax, edx
-        sar eax, 8
-        mov dword ptr [esp + 0x10], 3
-        add ebx, eax
-        mov eax, dword ptr g_lisaVisibilityOffsets[edi]
-        add ebx, eax
-        mov edi, dword ptr [g_lisaVisibilityRegion]
-        add ebx, ecx
-        mov eax, dword ptr [g_lisaGridCells]
-        test edi, edi
-        nop
-        lea ecx, [eax + ebx*4]
-        mov eax, dword ptr [g_lisaVisibilityRowTemplate+12]
-        jne loc_33a
-        cmp eax, 0xffffec78
-        je project_collected_objects
-        mov edx, dword ptr [g_lisaVisibleObjects]
-    loc_2a5:
-        mov eax, dword ptr [esp + 0x10]
-        mov edi, dword ptr g_lisaVisibilityRowTemplate[eax*4]
-        test edi, edi
-        jle short loc_2fd
-        xor ebx, ebx
-    loc_2b6:
-        mov ebp, dword ptr [ecx + 4]
-        add ecx, 4
-        test ebp, ebp
-        je short loc_2fa
-        mov eax, dword ptr [ebp]
-        cmp eax, ebp
-        jne short loc_2fa
-        mov eax, dword ptr [esi + 0x60]
-        inc eax
-        cmp dword ptr [ebp + 0x26], ebx
-        mov dword ptr [esi + 0x60], eax
-        nop
-        mov dword ptr [edx + eax*4 - 4], ebp
-        je short loc_2fa
-        lea eax, [edx + eax*4]
-        mov dword ptr [esp + 0x18], ecx
-    loc_2df:
-        mov ebp, dword ptr [ebp + 0x26]
-        cmp dword ptr [ebp], ebp
-        jne short loc_2ef
-        mov dword ptr [eax], ebp
-        add eax, 4
-        inc dword ptr [esi + 0x60]
-    loc_2ef:
-        mov ecx, dword ptr [ebp + 0x26]
-        test ecx, ecx
-        jne short loc_2df
-        mov ecx, dword ptr [esp + 0x18]
-    loc_2fa:
-        dec edi
-        jne short loc_2b6
-    loc_2fd:
-        mov eax, dword ptr [esp + 0x10]
-        mov ebx, dword ptr [g_lisaGridColumns]
-        inc eax
-        mov dword ptr [esp + 0x10], eax
-        mov ebp, dword ptr [esp + 0x10]
-        mov eax, dword ptr g_lisaVisibilityRowTemplate[eax*4]
-        add eax, ebx
-        inc ebp
-        mov dword ptr [esp + 0x10], ebp
-        nop
-        mov edi, dword ptr g_lisaVisibilityRowTemplate[ebp*4]
-        lea ecx, [ecx + eax*4]
-        cmp edi, 0xffffec78
-        jne loc_2a5
-        jmp project_collected_objects
-    loc_33a:
-        cmp eax, 0xffffec78
-        je project_collected_objects
-        mov edx, dword ptr [g_lisaVisibleObjects]
-    loc_34b:
-        mov eax, dword ptr [esp + 0x10]
-        mov eax, dword ptr g_lisaVisibilityRowTemplate[eax*4]
-        test eax, eax
-        jle short loc_3c8
-        mov dword ptr [esp + 0x14], eax
-    loc_35e:
-        mov ebx, dword ptr [ecx + 4]
-        add ecx, 4
-        test ebx, ebx
-        je short loc_3bd
-        mov eax, dword ptr [ebx]
-        cmp eax, ebx
-        jne short loc_3bd
-        mov ax, word ptr [ebx + 0x24]
-        test ax, ax
-        je short loc_37e
-        movsx eax, ax
-        cmp eax, edi
-        jne short loc_38a
-    loc_37e:
-        mov eax, dword ptr [esi + 0x60]
-        inc eax
-        mov dword ptr [esi + 0x60], eax
-        nop
-        mov dword ptr [edx + eax*4 - 4], ebx
-    loc_38a:
-        mov eax, dword ptr [ebx + 0x26]
-        test eax, eax
-        je short loc_3bd
-        mov eax, dword ptr [esi + 0x60]
-        lea eax, [edx + eax*4]
-    loc_397:
-        mov ebx, dword ptr [ebx + 0x26]
-        cmp dword ptr [ebx], ebx
-        jne short loc_3b6
-        mov bp, word ptr [ebx + 0x24]
-        test bp, bp
-        je short loc_3ae
-        movsx ebp, bp
-        cmp ebp, edi
-        jne short loc_3b6
-    loc_3ae:
-        mov dword ptr [eax], ebx
-        add eax, 4
-        inc dword ptr [esi + 0x60]
-    loc_3b6:
-        mov ebp, dword ptr [ebx + 0x26]
-        test ebp, ebp
-        jne short loc_397
-    loc_3bd:
-        mov eax, dword ptr [esp + 0x14]
-        dec eax
-        mov dword ptr [esp + 0x14], eax
-        jne short loc_35e
-    loc_3c8:
-        mov eax, dword ptr [esp + 0x10]
-        mov ebx, dword ptr [g_lisaGridColumns]
-        inc eax
-        mov dword ptr [esp + 0x10], eax
-        mov ebp, dword ptr [esp + 0x10]
-        mov eax, dword ptr g_lisaVisibilityRowTemplate[eax*4]
-        add eax, ebx
-        inc ebp
-        mov dword ptr [esp + 0x10], ebp
-        nop
-        mov ebx, dword ptr g_lisaVisibilityRowTemplate[ebp*4]
-        lea ecx, [ecx + eax*4]
-        cmp ebx, 0xffffec78
-        jne loc_34b
-    project_collected_objects:
-        mov eax, dword ptr [esi + 0x80]
-        mov ecx, dword ptr [esi + 0x88]
-        mov edx, dword ptr [esi + 0x9c]
-        mov dword ptr [esp + 0x1c], ecx
-        neg eax
-        mov dword ptr [esp + 0x34], eax
-        mov dword ptr [esp + 0x10], edx
-        mov eax, dword ptr [esi + 0x84]
-        neg eax
-        mov dword ptr [esp + 0x38], eax
-        mov eax, dword ptr [esi + 0xa0]
-        mov dword ptr [esp + 0x44], eax
-        mov eax, dword ptr [g_lisaRasterClipLeftFixed]
-        sar eax, 8
-        mov dword ptr [esp + 0x18], eax
-        mov eax, dword ptr [g_lisaRasterClipRightBound]
-        sar eax, 8
-        mov dword ptr [esp + 0x40], eax
-        mov eax, dword ptr [g_lisaRasterClipTopBound]
-        sar eax, 8
-        lea ecx, [esp + 0x50]
-        mov dword ptr [esp + 0x48], eax
-        push ecx
-        mov eax, dword ptr [g_lisaRasterClipBottomBound]
-        sar eax, 8
-        mov dword ptr [esp + 0x50], eax
-        call Lisa_BuildVisibilityMatrix
-        add esp, 4
-        mov esi, dword ptr [g_lisaCamera]
-        mov ecx, dword ptr [esi + 0x60]
-        mov dword ptr [esi + 0x64], ecx
-        test ecx, ecx
-        mov dword ptr [esi + 0x60], 0
-        jle finish_collection
-        mov eax, dword ptr [g_lisaVisibleObjects]
-        mov dword ptr [esp + 0x3c], ecx
-        mov dword ptr [esp + 0x2c], eax
-        mov dword ptr [esp + 0x30], eax
-    project_next_object:
-        mov eax, dword ptr [esp + 0x30]
-        mov edi, dword ptr [eax]
-        fild dword ptr [edi + 0xc]
-        fsub qword ptr [esi]
-        call _ftol
-        fild dword ptr [edi + 0x10]
-        mov dword ptr [esp + 0x24], eax
-        fsub qword ptr [esi + 8]
-        call _ftol
-        fild dword ptr [edi + 0x14]
-        mov dword ptr [esp + 0x20], eax
-        fsub qword ptr [esi + 0x10]
-        call _ftol
-        mov ecx, eax
-        mov dword ptr [esp + 0x14], eax
-        movsx edx, word ptr [edi + 0x22]
-        mov eax, dword ptr [esp + 0x20]
-        mov dword ptr [esp + 0x28], edx
-        imul ecx, dword ptr [esp + 0x70]
-        imul eax, dword ptr [esp + 0x6c]
-        add ecx, eax
-        mov eax, dword ptr [esp + 0x24]
-        imul eax, dword ptr [esp + 0x68]
-        add ecx, eax
-        sar ecx, 0xf
-        add ecx, dword ptr [esp + 0x1c]
-        mov eax, ecx
-        add eax, edx
-        js advance_projected_object
-        mov eax, dword ptr [esp + 0x1c]
-        cmp ecx, eax
-        jge short loc_511
-        mov ecx, eax
-    loc_511:
-        mov eax, dword ptr [esp + 0x14]
-        mov edx, dword ptr [esp + 0x20]
-        mov ebx, dword ptr [esp + 0x10]
-        mov ebp, 2
-        imul eax, dword ptr [esp + 0x58]
-        imul edx, dword ptr [esp + 0x54]
-        add eax, edx
-        mov edx, dword ptr [esp + 0x24]
-        imul edx, dword ptr [esp + 0x50]
-        add eax, edx
-        sar eax, 0xf
-        imul eax, dword ptr [esp + 0x34]
-        cdq
-        idiv ecx
-        add ebx, eax
-        mov eax, dword ptr [esp + 0x34]
-        imul eax, dword ptr [esp + 0x28]
-        cdq
-        idiv ecx
-        sub ebp, eax
-        mov edx, dword ptr [esp + 0x18]
-        lea eax, [ebp + ebx]
-        cmp eax, edx
-        jge short loc_56a
-        sub ebx, ebp
-        mov eax, dword ptr [esp + 0x40]
-        cmp ebx, eax
-        jg short advance_projected_object
-    loc_56a:
-        mov eax, dword ptr [esp + 0x14]
-        mov edx, dword ptr [esp + 0x20]
-        mov ebx, dword ptr [esp + 0x44]
-        mov ebp, 2
-        imul eax, dword ptr [esp + 0x64]
-        imul edx, dword ptr [esp + 0x60]
-        add eax, edx
-        mov edx, dword ptr [esp + 0x24]
-        imul edx, dword ptr [esp + 0x5c]
-        add eax, edx
-        sar eax, 0xf
-        imul eax, dword ptr [esp + 0x38]
-        cdq
-        idiv ecx
-        add ebx, eax
-        mov eax, dword ptr [esp + 0x38]
-        imul eax, dword ptr [esp + 0x28]
-        cdq
-        idiv ecx
-        sub ebp, eax
-        mov ecx, dword ptr [esp + 0x48]
-        lea eax, [ebx + ebp]
-        cmp eax, ecx
-        jle short advance_projected_object
-        sub ebx, ebp
-        mov eax, dword ptr [esp + 0x4c]
-        cmp ebx, eax
-        jge short advance_projected_object
-        mov eax, dword ptr [esp + 0x2c]
-        mov ecx, dword ptr [esi + 0x60]
-        add eax, 4
-        inc ecx
-        mov dword ptr [esp + 0x2c], eax
-        mov dword ptr [esi + 0x60], ecx
-        mov dword ptr [eax - 4], edi
-    advance_projected_object:
-        mov eax, dword ptr [esp + 0x30]
-        mov ecx, dword ptr [esp + 0x3c]
-        add eax, 4
-        dec ecx
-        mov dword ptr [esp + 0x30], eax
-        mov dword ptr [esp + 0x3c], ecx
-        jne project_next_object
-    finish_collection:
-        xor eax, eax
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, 0x64
-        ret
+    volatile LisaCamera *camera = g_lisaCamera;
+    void *volatile *visible;
+    volatile int32_t matrix[9];
+    int32_t side, rows, width, region, count, i;
+    int32_t bias, center_x, center_y, left, right, top, bottom;
+    uint32_t scale_x, scale_y, cell, stride, row = 3;
+
+    camera->visible_object_count = 0;
+    side = camera->projection_mode;
+    if (side) {
+        double yaw = camera->rotation[1].value * g_lisaCullNumeric.rotation_to_radians;
+        int32_t ahead = side / 3;
+        uint32_t z = (int32_t)(cos(yaw) * ahead);
+        uint32_t x;
+        z += (int32_t)camera->position[2] / 256 - side / 2;
+        stride = g_lisaGridColumns;
+        x = (int32_t)(sin(yaw) * ahead);
+        x += (int32_t)camera->position[0] / 256 - side / 2;
+        cell = z * stride + x;
+        stride -= side;
+        rows = side;
+    } else {
+        uint32_t pitch = (int32_t)(camera->rotation[0].value * g_lisaCullNumeric.template_factor);
+        uint32_t yaw = (int32_t)(camera->rotation[1].value * g_lisaCullNumeric.template_factor);
+        volatile int32_t *offset = (volatile int32_t *)((uintptr_t)g_lisaVisibilityOffsets
+                                  + (pitch * 36u + yaw) * 8u);
+        cell = (int32_t)camera->position[2] / 256;
+        cell += offset[1];
+        cell += g_lisaVisibilityRowTemplate[1];
+        cell *= g_lisaGridColumns;
+        cell += (int32_t)camera->position[0] / 256;
+        /* The template advances before reading the first cell. */
+        cell += g_lisaVisibilityRowTemplate[2] + 1u;
+        cell += offset[0];
+        rows = 1;
     }
+
+    region = g_lisaVisibilityRegion;
+    cell = (uintptr_t)g_lisaGridCells + cell * 4u;
+    visible = g_lisaVisibleObjects;
+    while (rows > 0) {
+        width = side ? camera->projection_mode : g_lisaVisibilityRowTemplate[row];
+        if (!side && width == -5000)
+            break;
+        for (; width > 0; --width, cell += 4u) {
+            volatile LisaSpatialObject *object = *(LisaSpatialObject *volatile *)cell;
+            if (!object || object->self != object)
+                continue;
+            /* A stale head suppresses its chain. Later stale nodes are skipped.
+             * Heads publish the count first, children publish their pointer first. */
+            if (!region || !object->option_c || (int16_t)object->option_c == region) {
+                count = camera->visible_object_count;
+                camera->visible_object_count = count + 1;
+                visible[count] = (void *)object;
+            }
+            while (object->spatial_link) {
+                object = (LisaSpatialObject *)object->spatial_link;
+                if (object->self == object &&
+                    (!region || !object->option_c || (int16_t)object->option_c == region)) {
+                    visible[camera->visible_object_count] = (void *)object;
+                    camera->visible_object_count++;
+                }
+            }
+        }
+        if (side) {
+            --rows;
+        } else {
+            stride = (uint32_t)g_lisaGridColumns + g_lisaVisibilityRowTemplate[row + 1];
+            row += 2;
+        }
+        cell += stride * 4u;
+    }
+
+    scale_x = 0u - camera->projection_scale_x;
+    scale_y = 0u - camera->projection_scale_y;
+    bias = camera->depth_bias;
+    center_x = camera->screen_center_x;
+    center_y = camera->screen_center_y;
+    left = g_lisaRasterClipLeftFixed >> 8;
+    right = g_lisaRasterClipRightBound >> 8;
+    top = g_lisaRasterClipTopBound >> 8;
+    bottom = g_lisaRasterClipBottomBound >> 8;
+    Lisa_BuildVisibilityMatrix(matrix);
+
+    camera = g_lisaCamera;
+    count = camera->visible_object_count;
+    camera->unclassified_64 = count;
+    camera->visible_object_count = 0;
+    visible = g_lisaVisibleObjects;
+    for (i = 0; i < count; ++i) {
+        const LisaSpatialObject *object = visible[i];
+        uint32_t x = (int32_t)(object->position_x - camera->position[0]);
+        uint32_t y = (int32_t)(object->position_y - camera->position[1]);
+        uint32_t z = (int32_t)(object->position_z - camera->position[2]);
+        int32_t radius = (int16_t)object->radius;
+        int32_t depth, horizontal, vertical;
+        uint32_t center, extent;
+
+        /* Keep the low 32 bits before each arithmetic shift and signed divide. */
+        depth = (int32_t)(x * matrix[6] + y * matrix[7] + z * matrix[8]) >> 15;
+        depth = (int32_t)((uint32_t)depth + bias);
+        if ((int32_t)((uint32_t)depth + radius) < 0)
+            continue;
+        if (depth < bias)
+            depth = bias;
+        horizontal = (int32_t)(x * matrix[0] + y * matrix[1] + z * matrix[2]) >> 15;
+        center = (uint32_t)center_x + (int32_t)(horizontal * scale_x) / depth;
+        extent = 2u - (int32_t)(radius * scale_x) / depth;
+        /* The original requires BOTH horizontal misses to reject an object. */
+        if ((int32_t)(center + extent) < left && (int32_t)(center - extent) > right)
+            continue;
+        vertical = (int32_t)(x * matrix[3] + y * matrix[4] + z * matrix[5]) >> 15;
+        center = (uint32_t)center_y + (int32_t)(vertical * scale_y) / depth;
+        extent = 2u - (int32_t)(radius * scale_y) / depth;
+        if ((int32_t)(center + extent) <= top || (int32_t)(center - extent) >= bottom)
+            continue;
+        camera->visible_object_count++;
+        visible[camera->visible_object_count - 1] = (void *)object;
+    }
+    return 0;
 }
 
 extern volatile int32_t g_lisaCullLeft;
