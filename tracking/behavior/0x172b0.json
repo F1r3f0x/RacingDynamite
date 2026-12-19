@@ -1,0 +1,46 @@
+{
+  "rva": 94896,
+  "symbol": "Game_StateDispatcher",
+  "owner": "decomp/src/game_state.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "game-state-dispatcher-v1",
+  "scope": "Compare top-level game state transitions (idle, CD prompt, menu init fail/ok, menu tick start race/exit, and race load stages 1, 2, 3) against 0x4172b0 with scoped callee hooks. Mutate final return 0 to return 1.",
+  "assumptions": [
+    "Windows x86 cdecl ABI with empty x87 stack on entry and masked FP exceptions."
+  ],
+  "exclusions": [
+    "Stubbed callee bodies (in-race tick, rendering, audio, network, file I/O) and full gameplay.",
+    "Caller-saved registers, condition flags and x87 residue."
+  ],
+  "fixtures": {
+    "tests/game_state_dispatcher/run.py": "d1669f831e4b3288b71c0875e820e2ba62cb77ece4ca62c17c7358f3ac631856",
+    "tests/game_state_dispatcher/caller.c": "780cb5619fc213e31f33c9bbba187e5aa5a0bd9f652d9028a76e74ac2e38436f",
+    "tests/integer_edges/run.py": "358d6a88b96fca49e4da817f5f6766bd7e94ef09abccff1404cb66cbf3b25dfb",
+    "tests/font_scan/contract.py": "cbf095437b152f8ff33f0a735545b43c35afc7266c56aa34692858ef423128f4",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_harness_v2.py": "6d1d0b94e244847d7cf02e4edf0c2e385d6382aacfc1a9dddf38cfc4b44f2715",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82",
+    "tools/matching_core.py": "56bd7503aa01043143cef4193d8fdb48a2b4a35598776716fec28171c6c1d42c",
+    "tools/vendor_runtime.py": "746ce6e23d58a049150d14a811f75c2ea5fd51916817ee276c593271e7aca17b",
+    "tools/windows_tracking.py": "9c9c4fcf86246173048f5aab5f50ab1eba1218f6567c207fe91b8a574a701a38",
+    "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
+  },
+  "review": {
+    "commit": "3e8d4eae8efe7a5e6df9e42739e5575dcff74399",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/game-state-dispatcher-v1",
+    "result": "build/game-state-dispatcher/e7a3eb639eb74cbe9f4e2c092ac7bfed/result.json",
+    "result_sha256": "526bb7e920e32fc14172007786178802b1abd7ffeb73c0bcc1832e08193e9e13",
+    "owner_sha256": "7f0355d9ee759b674a4f8b864dfd5f62e024d1d6b15c06588b55a2d90391e339",
+    "link_report_sha256": "d1ca2ae97d92c3a2daa995c4a04eea83fa70d395a7e9cfc4cd5c2771064f7924",
+    "cases_sha256": "210e9055e32070f596f3db742611ac91ba90d614a6ca0a5412a0203b546ba65c",
+    "cases": 9,
+    "mutation_detections": 7,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 86
+    }
+  }
+}

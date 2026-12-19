@@ -1,0 +1,22 @@
+{
+  "game-state-dispatcher-v1": {
+    "rva": "0x172b0",
+    "coff_symbol": "_Game_StateDispatcher",
+    "runner": "tests/game_state_dispatcher/run.py",
+    "fixtures": [
+      "tests/game_state_dispatcher/caller.c",
+      "tests/integer_edges/run.py",
+      "tests/font_scan/contract.py",
+      "tests/table_init/contract.py",
+      "tools/port_harness_v2.py",
+      "tools/port_leaf_contract.py",
+      "tools/lisa_port_contract.py",
+      "tools/matching_core.py",
+      "tools/vendor_runtime.py",
+      "tools/windows_tracking.py",
+      "tools/build_directplay_imports.py"
+    ],
+    "evidence_dir": "build/game-state-dispatcher",
+    "negative_exit": 86
+  }
+}
