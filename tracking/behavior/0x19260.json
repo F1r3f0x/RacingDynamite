@@ -1,0 +1,46 @@
+{
+  "rva": 103008,
+  "symbol": "sub_00419260",
+  "owner": "decomp/src/race.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "stage-settings-v1",
+  "scope": "Replay the stage-one settings call. Compare ordered calls, public writes, saved and player bytes, fallback order, RNG state and cdecl return. Change the random track addition to subtraction.",
+  "assumptions": [
+    "Model file services, logging, exit, track-name resolution and bounded name formatting. Short reads leave zeroed trailing settings. Exercise a racer count change during formatting.",
+    "Use retail RNG and locked CRT truncation across x87 precision and rounding modes. Native Race_LoadStage1 reads two split players and checks the zero-disc-count random result at missing asset exit."
+  ],
+  "exclusions": [
+    "Oversized files, more than eight racers, invalid table indices and pointers, unbounded names, arbitrary callbacks, volatile registers, x87 status flags, private stack layout, CD playback and gameplay."
+  ],
+  "fixtures": {
+    "tests/stage_settings/run.py": "661152f019e1d7c6f9a071e29246331ed1ff44e5473ff3559b010b45df34fd8f",
+    "tests/stage_settings/caller.c": "d5395350393bd9ef4474806d50d6ee125d5d17a56a148ce1ecd3fb752518ab5d",
+    "tools/matching_build.py": "d6ad9db64c388a16a6c8c011e40fe208d1dec37080c99e68694155ddb17172e9",
+    "tests/font_scan/contract.py": "cbf095437b152f8ff33f0a735545b43c35afc7266c56aa34692858ef423128f4",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_harness_v2.py": "6d1d0b94e244847d7cf02e4edf0c2e385d6382aacfc1a9dddf38cfc4b44f2715",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82",
+    "tools/matching_core.py": "56bd7503aa01043143cef4193d8fdb48a2b4a35598776716fec28171c6c1d42c",
+    "tools/vendor_runtime.py": "746ce6e23d58a049150d14a811f75c2ea5fd51916817ee276c593271e7aca17b",
+    "tools/windows_tracking.py": "9c9c4fcf86246173048f5aab5f50ab1eba1218f6567c207fe91b8a574a701a38",
+    "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
+  },
+  "review": {
+    "commit": "5272c2ce2ca979b05a0a1ced73972ee05cf69945",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/stage-settings-v1/5272c2ce2ca979b05a0a1ced73972ee05cf69945",
+    "result": "build/stage-settings/934bac01b9684e32b46cef662efde59f/result.json",
+    "result_sha256": "d4a5380cf2f3afef154ee0d5bcd84d4b4a59bce67a73d3be60fcd7500be856f6",
+    "owner_sha256": "baff2ca1896c83c4fe067c23c6d1fc325c4261e59b399f1047cfb69c66f7e311",
+    "link_report_sha256": "e104c61df2e68079c85872d0582b9ca838802c1b91283a0abb92ab2f8ef59f49",
+    "cases_sha256": "201f3aa7dea6ec5e26026521414070d4d535a6efde1ee08857e405882eb46d8f",
+    "cases": 197,
+    "mutation_detections": 97,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 47
+    }
+  }
+}

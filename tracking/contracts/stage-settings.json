@@ -1,0 +1,22 @@
+{
+  "stage-settings-v1": {
+    "rva": "0x19260",
+    "coff_symbol": "_sub_00419260",
+    "runner": "tests/stage_settings/run.py",
+    "fixtures": [
+      "tests/stage_settings/caller.c",
+      "tools/matching_build.py",
+      "tests/font_scan/contract.py",
+      "tests/table_init/contract.py",
+      "tools/port_harness_v2.py",
+      "tools/port_leaf_contract.py",
+      "tools/lisa_port_contract.py",
+      "tools/matching_core.py",
+      "tools/vendor_runtime.py",
+      "tools/windows_tracking.py",
+      "tools/build_directplay_imports.py"
+    ],
+    "evidence_dir": "build/stage-settings",
+    "negative_exit": 47
+  }
+}

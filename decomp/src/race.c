@@ -2304,14 +2304,15 @@ void sub_00418DD0(void)
 #define RACE_PLAYER_BYTE(offset) (*(volatile uint8_t *)(uintptr_t)((uint32_t)(uintptr_t)g_pGamePlayers + (uint32_t)(offset)))
 
 /* @original sub_00419260 (IGN_WIN.EXE @ 0x00419260, original source unknown)
- * @fidelity EXACT
+ * Race_LoadStage1 supplies zeroed player records. The file length and
+ * player count are trusted, including the original unchecked writes.
  */
 void sub_00419260(void)
 {
     int file, size;
     int32_t mode, index, count, track, converted;
     uint32_t player_offset, word_offset, name_offset, controls_offset;
-    static const double kRandomTrackOne = 1.0;
+    static const volatile double kRandomTrackOne = 1.0; /* VA 0x00479828 */
 
     file = _open(g_raceSettingsFilename494AD8, 0x8000);
     if (file < 0) {
@@ -2354,15 +2355,8 @@ void sub_00419260(void)
         g_CurrentCdTrackNumber = *(volatile int32_t *)(uintptr_t)((uint32_t)(uintptr_t)g_raceCdTrackTable497EB8 + (uint32_t)index * 4u);
         if (g_CurrentCdTrackNumber > *(volatile int32_t *)&g_cdTrackCount) g_CurrentCdTrackNumber = *(volatile int32_t *)&g_cdTrackCount;
     } else if (g_AudioCdTrackMode == -1) {
-        /* Keep the random return in ST(0), including its extended exponent.
-         * The original _ftol handles truncation and indefinite integer results. */
-        __asm {
-            call Random_GetUnitFloat
-            fild g_cdTrackCount
-            fmulp st(1), st(0)
-            fadd kRandomTrackOne
-        }
-        converted = (int32_t)_ftol();
+        /* Promote before scaling so the signed count is not rounded to float. */
+        converted = (int32_t)((double)Random_GetUnitFloat() * g_cdTrackCount + kRandomTrackOne);
         g_CurrentCdTrackNumber = converted;
     } else {
         g_CurrentCdTrackNumber = g_AudioCdTrackMode;

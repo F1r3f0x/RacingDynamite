@@ -1,6 +1,6 @@
 # Windows race saved-settings load
 
-The first native Single Race launch reaches the unresolved stage-one call at
+Race_LoadStage1 calls the saved-settings loader at
 RVA `0x19260`. The authenticated Windows FPO extent is 1,080 bytes, SHA-256
 `e778d1951b3fd13311dee49f8cdb79fd2a99213ffc8e779039b0d5a6326f674b`.
 Its direct track-name child at RVA `0x198d0` has a 448-byte FPO extent,
@@ -27,12 +27,29 @@ race-option and language aliases. Its backing is separate from the menu's
 save-source copy. The original-initialized fallback table at VA `0x004972B0`
 is shared with `Race_RecalculateStandings` and is writable by the loader.
 
-`tools/verify_race_load_config.py` compares the actual compiled race module
-against these authenticated original bodies in Unicorn. It exercises 670
-loader pairs and 12 direct track-name pairs, including file failures, partial
-loads, modes, racer records, randomized input, aliases, callback mutations,
-ordered effects and register preservation. External file, formatting and
-random boundaries are modeled; this is component evidence, not proof of a
-complete native race. The ordinary standings suite also varies the shared
-fallback values. The helper's known output strings fit their buffers; wider
-adjacent-global alias behavior and malformed oversized writes are not proven.
+## Stage-one settings contract
+
+In CD mode zero the loader copies the track's table entry, then overwrites
+it if it exceeds the disc count. In mode −1 it draws once, multiplies by
+the signed count, adds one and truncates. A zero count still selects track
+one in random mode. Other CD modes pass through unchanged.
+
+Style 3 swaps the first two control bytes for player one and, when split
+equals one, player two. More than one player whose type differs from one
+clears the ordering flag even in mode 2. The loader reads the racer count
+again after formatting each name.
+
+The [review](../../tracking/behavior/0x19260.json) and
+[comparison](../../tests/stage_settings/run.py) cover ordered writes and calls,
+the original random generator and CRT conversion, short input, failed opens
+and reads, ignored close failure and up to eight players. File access,
+formatting, logging, exit and track-name resolution are modeled.
+The [native stage-one test](../../tests/stage_settings/caller.c) reads a
+two-player file and checks the records, ordering and zero-count CD choice
+at the missing track asset exit. It does not exercise CD playback.
+
+The first C trial moved the constant to file scope and removed the local
+conversion temporary. VC4.2 then read the scale at `0x479c18` before the
+average at `0x479c00` in the [impact emitter](../../tests/impact_particles/run.py).
+Keeping both locals restored the reviewed order. Replay that contract after
+further edits to this owner.
