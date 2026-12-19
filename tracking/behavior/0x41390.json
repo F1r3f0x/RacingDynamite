@@ -1,0 +1,45 @@
+{
+  "rva": 267152,
+  "symbol": "sub_00441390",
+  "owner": "decomp/src/input.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "input-joystick-poll-v1",
+  "scope": "Compare joystick steering cosine mapping, trigger/gear-latch updates, pause navigation, and results selection against 0x441390. Mutate previous Y tracking.",
+  "assumptions": [
+    "Windows x86 cdecl ABI with empty x87 stack on entry and masked FP exceptions."
+  ],
+  "exclusions": [
+    "Downstream race physics callee (sub_00442030), live WinMM device polling, and full gameplay."
+  ],
+  "fixtures": {
+    "tests/input_joystick_poll/run.py": "a2d1149f9ef28f636b3339a469d6cc85884cb59f3b3ba11d65e6492e6cd7d5be",
+    "tests/input_joystick_poll/caller.c": "dce7a5d9757117ff7532fc2c2e9209937f6c807ac2cb56d25619dbb3493a6cb5",
+    "tests/integer_edges/run.py": "358d6a88b96fca49e4da817f5f6766bd7e94ef09abccff1404cb66cbf3b25dfb",
+    "tests/font_scan/contract.py": "cbf095437b152f8ff33f0a735545b43c35afc7266c56aa34692858ef423128f4",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_harness_v2.py": "6d1d0b94e244847d7cf02e4edf0c2e385d6382aacfc1a9dddf38cfc4b44f2715",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82",
+    "tools/matching_core.py": "56bd7503aa01043143cef4193d8fdb48a2b4a35598776716fec28171c6c1d42c",
+    "tools/vendor_runtime.py": "746ce6e23d58a049150d14a811f75c2ea5fd51916817ee276c593271e7aca17b",
+    "tools/windows_tracking.py": "9c9c4fcf86246173048f5aab5f50ab1eba1218f6567c207fe91b8a574a701a38",
+    "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
+  },
+  "review": {
+    "commit": "af8cb5192ebe0b862546df81f66139d2fc932052",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/input-joystick-poll-v1",
+    "result": "build/input-joystick-poll/2367abf826ac4b8d930459413e9f1883/result.json",
+    "result_sha256": "a43bf915166b6ad79dae67b81439996ab8e11440e75aa245145cc80c41b2e069",
+    "owner_sha256": "5ce05a1a2470fbc4f5094a0cb722449b44d20829eadc0d8d913897045a7958da",
+    "link_report_sha256": "f753e3749e86d93b28a0414b522bba4013ad32f30fd0aecd71c772d035e535f3",
+    "cases_sha256": "78c67871b6356b8824f714833ebbde475da828dd37cdbaf1bf55855342d00f38",
+    "cases": 8,
+    "mutation_detections": 2,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 86
+    }
+  }
+}

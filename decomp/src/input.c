@@ -3,6 +3,8 @@
  * State types are private; validation exports are explicit in the harness. */
 #include "input.h"
 #include <stddef.h>
+#include <math.h>
+#pragma intrinsic(cos)
 
 #ifdef __cplusplus
 extern "C" {
@@ -1176,18 +1178,10 @@ LABEL##_done: ; \
 /* Native low-word integer scratch and live X conversion, with nine outgoing slots. */
 #define JOY_GEAR_SOUND() \
     scratch.pointers.heading = scratch.pointers.racer; \
-    __asm { mov ecx, scratch.pointers.racer } \
-    __asm { fld qword ptr [ecx + 0x50] } \
-    __asm { call _ftol } \
-    __asm { mov scratch.integer, eax } \
-    __asm { mov ecx, scratch.pointers.heading } \
-    __asm { fld qword ptr [ecx + 0x48] } \
-    __asm { fild scratch.integer } \
-    __asm { fstp scratch.coordinates.z } \
-    __asm { call _ftol } \
-    __asm { mov scratch.integer, eax } \
-    __asm { fild scratch.integer } \
-    __asm { fstp scratch.coordinates.x } \
+    scratch.integer = (int32_t)(*(const volatile double *)(scratch.pointers.racer + 0x50)); \
+    scratch.coordinates.z = (float)scratch.integer; \
+    scratch.integer = (int32_t)(*(const volatile double *)(scratch.pointers.heading + 0x48)); \
+    scratch.coordinates.x = (float)scratch.integer; \
     (void)Race_PlaySpatialSound(0, 4, 2, 0, 0xd000, 22000, 0, scratch.coordinates.x, scratch.coordinates.z)
 
 /* @original sub_00441390 (IGN_WIN.EXE @ 0x00441390, original source unknown)
@@ -1215,21 +1209,12 @@ void sub_00441390(void)
     }
     scratch.integer = JOY_AXIS(0);
     if (scratch.integer >= 0) {
-        __asm { fild scratch.integer }
-        __asm { fmul g_inputJoystickAxisScale }
-        __asm { fmul g_inputJoystickAngleScale }
-        __asm { fcos }
-        __asm { fmul g_inputJoystickNegativeSpan }
-        __asm { fadd g_inputJoystickPositiveSpan }
+        steering = (int32_t)(cos((double)scratch.integer * g_inputJoystickAxisScale * g_inputJoystickAngleScale) *
+            g_inputJoystickNegativeSpan + g_inputJoystickPositiveSpan);
     } else {
-        __asm { fild scratch.integer }
-        __asm { fmul g_inputJoystickAxisScale }
-        __asm { fmul g_inputJoystickAngleScale }
-        __asm { fcos }
-        __asm { fmul g_inputJoystickPositiveSpan }
-        __asm { fsub g_inputJoystickPositiveSpan }
+        steering = (int32_t)(cos((double)scratch.integer * g_inputJoystickAxisScale * g_inputJoystickAngleScale) *
+            g_inputJoystickPositiveSpan - g_inputJoystickPositiveSpan);
     }
-    steering = (int32_t)_ftol();
     JOY_PLAYER();
     device = JOY_WORD(player, 8);
     if (device == 1) {
@@ -1271,14 +1256,8 @@ joystick_button_clear_action:
     JOY_WORD(JOY_RACER_PTR, 0x52c) = 0;
 joystick_button_action_ready:
     JOY_RACER();
-    __asm {
-        mov ecx, scratch.pointers.racer
-        fld qword ptr [ecx + 0x3a4]
-        fcomp g_inputJoystickEarlyTime
-        fnstsw ax
-        test ah, 1
-        jz joystick_button_early_done
-    }
+    if (!(*(const volatile double *)(scratch.pointers.racer + 0x3a4) < g_inputJoystickEarlyTime))
+        goto joystick_button_early_done;
     if (JOY_WORD(JOY_RACER_PTR, 0x52c) == 1 && JOY_WORD(JOY_RACER_PTR, 0x530) == 0 && JOY_WORD(JOY_RACER_PTR, 0x53c) == 0) JOY_WORD(JOY_RACER_PTR, 0x52c) = 2;
 joystick_button_early_done:
     value = JOY_BUTTON(1);
@@ -1306,14 +1285,8 @@ joystick_axis_clear_action:
     JOY_WORD(JOY_RACER_PTR, 0x52c) = 0;
 joystick_axis_action_ready:
     JOY_RACER();
-    __asm {
-        mov ecx, scratch.pointers.racer
-        fld qword ptr [ecx + 0x3a4]
-        fcomp g_inputJoystickEarlyTime
-        fnstsw ax
-        test ah, 1
-        jz joystick_axis_early_done
-    }
+    if (!(*(const volatile double *)(scratch.pointers.racer + 0x3a4) < g_inputJoystickEarlyTime))
+        goto joystick_axis_early_done;
     if (JOY_WORD(JOY_RACER_PTR, 0x52c) == 1 && JOY_WORD(JOY_RACER_PTR, 0x530) == 0 && JOY_WORD(JOY_RACER_PTR, 0x53c) == 0) JOY_WORD(JOY_RACER_PTR, 0x52c) = 2;
 joystick_axis_early_done:
     value = JOY_AXIS(1);
@@ -1409,11 +1382,7 @@ joystick_choose_track:
             g_CurrentCdTrackNumber = steering;
             if (steering > value) g_CurrentCdTrackNumber = value;
         } else if (g_AudioCdTrackMode == -1) {
-            __asm { call Random_GetUnitFloat }
-            __asm { fild g_cdTrackCount }
-            __asm { fmulp st(1),st(0) }
-            __asm { fadd g_inputJoystickTrackBias }
-            g_CurrentCdTrackNumber = (int32_t)_ftol();
+            g_CurrentCdTrackNumber = (int32_t)(Random_GetUnitFloat() * (double)g_cdTrackCount + g_inputJoystickTrackBias);
         } else g_CurrentCdTrackNumber = g_AudioCdTrackMode;
         Audio_PlayCDTrack(g_CurrentCdTrackNumber);
     }

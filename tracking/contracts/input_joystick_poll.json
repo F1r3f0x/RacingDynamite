@@ -1,0 +1,22 @@
+{
+  "input-joystick-poll-v1": {
+    "rva": "0x41390",
+    "coff_symbol": "_sub_00441390",
+    "runner": "tests/input_joystick_poll/run.py",
+    "fixtures": [
+      "tests/input_joystick_poll/caller.c",
+      "tests/integer_edges/run.py",
+      "tests/font_scan/contract.py",
+      "tests/table_init/contract.py",
+      "tools/port_harness_v2.py",
+      "tools/port_leaf_contract.py",
+      "tools/lisa_port_contract.py",
+      "tools/matching_core.py",
+      "tools/vendor_runtime.py",
+      "tools/windows_tracking.py",
+      "tools/build_directplay_imports.py"
+    ],
+    "evidence_dir": "build/input-joystick-poll",
+    "negative_exit": 86
+  }
+}
