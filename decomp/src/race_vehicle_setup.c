@@ -13,6 +13,8 @@
 #include "log.h"
 #include "crt_float_to_integer.h"
 #include "crt_exit.h"
+#include <math.h>
+#pragma intrinsic(sin, cos, fabs)
 extern int32_t g_TrackSplineCount;
 extern int32_t g_racePowertrainParameters[12][3][8];
 int32_t g_raceSetupModelMass[11]={500,570,750,570,600,1000,1000,500,1000,600,500};
@@ -62,7 +64,7 @@ void sub_0041D190(void)
     RaceSetupDoubleWords pair;
     double world_x,world_y,world_z,heading,angle_argument,position_x,position_z;
     double bound_min_x,bound_min_z,bound_max_x,bound_max_z;
-    unsigned char cosine[10],sine[10];
+    double cosine,sine;
 
     g_pGameRacerStates=(uint8_t *)Mem_Calloc(g_variable55307C,(uint32_t)g_NumRacers*0x484cu);
     g_variable494980=(int32_t)((uint32_t)g_variable494980+(uint32_t)g_NumRacers*0x484cu);
@@ -172,83 +174,37 @@ void sub_0041D190(void)
         iz=(int32_t)((uint32_t)placement[5]+25600u);
         world_x=(double)ix;world_y=(double)iy;world_z=(double)iz;
         road=(uint8_t *)g_pTrackRoadSequence;
-        __asm {mov eax,road}
-        __asm {fld qword ptr [eax+4]}
-        __asm {fsub qword ptr [g_raceSetupHalfPi]}
-        __asm {fstp qword ptr angle_argument}
+        angle_argument=*(const volatile double *)(road+4)-g_raceSetupHalfPi;
         heading=Math_NormalizeAngleRadians(angle_argument);
         road=(uint8_t *)g_pTrackRoadSequence;
-        __asm {mov eax,road}
-        __asm {fld qword ptr [eax+4]}
-        __asm {fsub qword ptr [g_raceSetupHalfPi]}
-        __asm {fld st(0)}
-        __asm {fcos}
-        __asm {fstp tbyte ptr cosine}
-        __asm {fsin}
-        __asm {fstp tbyte ptr sine}
+        angle_argument=*(const volatile double *)(road+4)-g_raceSetupHalfPi;
+        cosine=cos(angle_argument);
+        sine=sin(angle_argument);
         if(g_NumRacers==1) {
-            __asm {fld tbyte ptr cosine}
-            __asm {fmul qword ptr [g_raceSetupGridDistance]}
-            __asm {fadd qword ptr world_x}
-            __asm {fstp qword ptr position_x}
-            __asm {fld tbyte ptr sine}
-            __asm {fmul qword ptr [g_raceSetupGridDistance]}
-            __asm {fadd qword ptr world_z}
-            __asm {fstp qword ptr position_z}
+            position_x=cosine*g_raceSetupGridDistance+world_x;
+            position_z=sine*g_raceSetupGridDistance+world_z;
         }else {
             grid_row=g_raceFallbackOrder[model]/2;
             longitudinal=(int32_t)((uint32_t)grid_row*(uint32_t)-180-200u);
             lateral=((uint32_t)grid_row*2u==(uint32_t)g_raceFallbackOrder[model]?120:0)-60;
-            __asm {fld tbyte ptr cosine}
-            __asm {fimul dword ptr longitudinal}
-            __asm {fld tbyte ptr sine}
-            __asm {fimul dword ptr lateral}
-            __asm {fsubp st(1),st(0)}
-            __asm {fadd qword ptr world_x}
-            __asm {fstp qword ptr position_x}
-            __asm {fld tbyte ptr sine}
-            __asm {fimul dword ptr longitudinal}
-            __asm {fld tbyte ptr cosine}
-            __asm {fimul dword ptr lateral}
-            __asm {faddp st(1),st(0)}
-            __asm {fadd qword ptr world_z}
-            __asm {fstp qword ptr position_z}
+            position_x=(cosine*(double)longitudinal-sine*(double)lateral)+world_x;
+            position_z=(sine*(double)longitudinal+cosine*(double)lateral)+world_z;
         }
         R32(0x568)=0;
         RPOSITION(0,position_x);RPOSITION(8,world_y);RPOSITION(16,position_z);
         RPAIR(0x108,0,0);RPOSITION(0xf8,heading);RPAIR(0x100,0,0);RPAIR(0x110,0,0);
         /* The original indexes the local model extents by live racer here. */
         ix=rear_extent[model];iz=front_extent[model];
-        __asm {fld qword ptr heading}
-        __asm {fcos}
-        __asm {fstp tbyte ptr cosine}
-        __asm {fld qword ptr heading}
-        __asm {fsin}
-        __asm {fstp tbyte ptr sine}
+        cosine=cos(heading);
+        sine=sin(heading);
         racer=g_pGameRacerStates+racer_offset;
-        __asm {mov eax,racer}
-        __asm {fld tbyte ptr cosine}
-        __asm {fimul dword ptr ix}
-        __asm {fsubr qword ptr [eax]}
-        __asm {fstp qword ptr [eax+0x48]}
+        *(volatile double *)(racer+0x48)=*(const volatile double *)(racer)-cosine*(double)ix;
         racer=g_pGameRacerStates+racer_offset;
-        __asm {mov eax,racer}
-        __asm {fld tbyte ptr sine}
-        __asm {fimul dword ptr ix}
-        __asm {fsubr qword ptr [eax+16]}
-        __asm {fstp qword ptr [eax+0x50]}
+        *(volatile double *)(racer+0x50)=*(const volatile double *)(racer+16)-sine*(double)ix;
         racer=g_pGameRacerStates+racer_offset;
-        __asm {mov eax,racer}
-        __asm {fld tbyte ptr cosine}
-        __asm {fimul dword ptr iz}
-        __asm {fadd qword ptr [eax]}
-        __asm {fstp qword ptr [eax+0x68]}
+        *(volatile double *)(racer+0x68)=*(const volatile double *)(racer)+cosine*(double)iz;
         racer=g_pGameRacerStates+racer_offset;
-        __asm {mov eax,racer}
-        __asm {fld tbyte ptr sine}
-        __asm {fimul dword ptr iz}
-        __asm {fadd qword ptr [eax+16]}
-        __asm {fstp qword ptr [eax+0x70]}
+        *(volatile double *)(racer+0x70)=*(const volatile double *)(racer+16)+sine*(double)iz;
         RPAIR(0x58,0,0);
         RPAIR(0x60,0,0);
         RPAIR(0x78,0,0);
@@ -306,11 +262,7 @@ void sub_0041D190(void)
         R32(0x564)=0;
         racer=g_pGameRacerStates+racer_offset;
         divisor=(int32_t)(R32(0x568)+4u);
-        __asm {fild dword ptr [g_TrackSplineCount]}
-        __asm {fild dword ptr divisor}
-        __asm {fdivrp st(1),st(0)}
-        __asm {fmul qword ptr [g_raceSetupSectionScale]}
-        converted=(int32_t)_ftol();
+        converted=(int32_t)(((double)g_TrackSplineCount/(double)divisor)*g_raceSetupSectionScale);
         *(volatile int32_t *)(racer+0x378)=converted;
         R32(0x340)=0;
         RPAIR(0x4834,0,0);
@@ -333,21 +285,11 @@ void sub_0041D190(void)
         CD(0)=(double)g_raceSetupModelMass[PLAYER32(player_offset)];
         CPAIR(8,0,0x40bf4000u);CPAIR(0x10,0x33333333u,0x3fe33333u);
         ix=g_ghostWheelOffsetX5533B0[PLAYER32(player_offset)][0];
-        __asm {fild dword ptr ix}
-        __asm {fmul qword ptr [g_raceSetupWorldScale]}
-        __asm {fabs}
-        __asm {fmul qword ptr [g_raceSetupFrontScale]}
         racer=g_pVehicleCameraStates+camera_offset;
-        __asm {mov eax,racer}
-        __asm {fstp qword ptr [eax+0x18]}
+        *(volatile double *)(racer+0x18)=fabs((double)ix*g_raceSetupWorldScale)*g_raceSetupFrontScale;
         ix=g_ghostWheelOffsetX5533B0[PLAYER32(player_offset)][2];
-        __asm {fild dword ptr ix}
-        __asm {fmul qword ptr [g_raceSetupWorldScale]}
-        __asm {fabs}
-        __asm {fmul qword ptr [g_raceSetupRearScale]}
         racer=g_pVehicleCameraStates+camera_offset;
-        __asm {mov eax,racer}
-        __asm {fstp qword ptr [eax+0x20]}
+        *(volatile double *)(racer+0x20)=fabs((double)ix*g_raceSetupWorldScale)*g_raceSetupRearScale;
         pair.word[1]=R32(0xfc);pair.word[0]=R32(0xf8);
         words=(volatile uint32_t *)(g_pVehicleCameraStates+camera_offset+0x28);
         words[1]=pair.word[1];words[0]=pair.word[0];CPAIR(0x30,0,0);
@@ -374,17 +316,11 @@ void sub_0041D190(void)
         }
         if(racer_offset==0) {
             racer=g_pGameRacerStates;
-            __asm {mov eax,racer}
-            __asm {fld qword ptr [eax]}
-            g_raceFirstPositionX5530BC=(int32_t)_ftol();
+            g_raceFirstPositionX5530BC=(int32_t)(*(const volatile double *)racer);
             racer=g_pGameRacerStates;
-            __asm {mov eax,racer}
-            __asm {fld qword ptr [eax+8]}
-            g_raceFirstPositionY5530C0=(int32_t)_ftol();
+            g_raceFirstPositionY5530C0=(int32_t)(*(const volatile double *)(racer+8));
             racer=g_pGameRacerStates;
-            __asm {mov eax,racer}
-            __asm {fld qword ptr [eax+16]}
-            g_raceFirstPositionZ5530C4=(int32_t)_ftol();
+            g_raceFirstPositionZ5530C4=(int32_t)(*(const volatile double *)(racer+16));
         }
         min_x=1000;max_x=-1000;min_z=1000;max_z=-1000;
         mesh=(volatile int32_t *)(void *)g_ghostCarModels5DB000[PLAYER32(player_offset)];
