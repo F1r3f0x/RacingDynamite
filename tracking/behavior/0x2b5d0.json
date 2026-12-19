@@ -1,0 +1,45 @@
+{
+  "rva": 177616,
+  "symbol": "sub_0042B5D0",
+  "owner": "decomp/src/race.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "scenery-source-v1",
+  "scope": "Compare the cdecl scenery producer for kinds 302 and 305, ordered shared accesses, RNG and conversion order, packet bytes, pool, timer and phase, selected faults, preserved registers and x87 balance. Mutate burst field 0x2c from 399 to 398.",
+  "assumptions": [
+    "Use retail random draws and publisher with locked conversion code and empty x87 stack. Exercise masked exceptions, three precisions and four rounding modes.",
+    "Use 16-byte sources and 32-byte descriptors with wrapping indices. Change selected pointers, counts and timer at call boundaries. Native gateway uses two sources and seed 219."
+  ],
+  "exclusions": [
+    "Physical residue in empty x87 registers, private stack and fault register snapshots, arbitrary concurrent changes, unmasked traps, rendering and gameplay."
+  ],
+  "fixtures": {
+    "tests/scenery_source/run.py": "24bb374c74ce2a23773e72dc73796966557a611d30402503678a5ff95b908d8c",
+    "tests/scenery_source/caller.c": "66f8fa68cef81a380544ed5c44a7a4bd6beca2c28429f3a2dc68a26ac6510e93",
+    "tests/font_scan/contract.py": "cbf095437b152f8ff33f0a735545b43c35afc7266c56aa34692858ef423128f4",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_harness_v2.py": "6d1d0b94e244847d7cf02e4edf0c2e385d6382aacfc1a9dddf38cfc4b44f2715",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82",
+    "tools/matching_core.py": "56bd7503aa01043143cef4193d8fdb48a2b4a35598776716fec28171c6c1d42c",
+    "tools/vendor_runtime.py": "746ce6e23d58a049150d14a811f75c2ea5fd51916817ee276c593271e7aca17b",
+    "tools/windows_tracking.py": "9c9c4fcf86246173048f5aab5f50ab1eba1218f6567c207fe91b8a574a701a38",
+    "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
+  },
+  "review": {
+    "commit": "6dfc6c9faee4e6308ccfdabfaf6db1e0efd16391",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/scenery-source-v1/6dfc6c9faee4e6308ccfdabfaf6db1e0efd16391",
+    "result": "build/scenery-source/d003a1a6f8bf4fe6be1bf7ca3c1fec2c/result.json",
+    "result_sha256": "d032e6d7d8f9d66c395fe3b64fbf672ba1a683769ee77024ea712475347e8c0e",
+    "owner_sha256": "7e51adb3ca0d7af503c07a5f9497914d21a685209c5b48c7f343360013e7dac0",
+    "link_report_sha256": "01f83b0dc34b7fb05c90d83616b0de6306aafd8311b1747244720e3c3fedf48f",
+    "cases_sha256": "29a06dbc8ba3bec53912620f1f09857451798126e91f07b446d52bf90e603eab",
+    "cases": 106,
+    "mutation_detections": 24,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 86
+    }
+  }
+}

@@ -33,6 +33,23 @@ scratch through byte91 but preserves the last8 bytes. Spark writes only through
 byte79; the remaining20 bytes stay live/stale. Publisher arguments retain the same
 canonical scratch address and existing25-DWORD copy/priority behavior.
 
+## Pure C review
+
+The [review](../../tracking/behavior/0x2b5d0.json) replaces the six X/Z
+assembly blocks with C. Smoke and burst keep the Y descriptor for Z even if
+the base changes during the Z draw. Spark reloads it. Resetting the kind 302
+timer during the gate draw can suppress smoke while still allowing a spark.
+
+The [differential replay](../../tests/scenery_source/run.py) compares 106
+cases including ordered shared accesses, boundary faults, packet bytes, pool,
+seed, x87 control, exception flags and stack balance on return. Changing burst
+field 0x2c from 399 to 398 fails 24 cases. The [native gateway](../../tests/scenery_source/caller.c)
+with seed 219 consumes 24 draws for smoke, spark and burst in that order.
+It also rejects the mutation. These checks exclude residue in empty x87
+registers, private fault frames, rendering and whole-game equivalence.
+
+## Historical matching trials
+
 Integer control, pointer publication, comparisons, affine random arithmetic,
 the wrapped Y+200 expression and the deliberate discarded RNG use ordinary C.
 Only the six X/Z position blocks retain scoped x87 operations/FILD timing across

@@ -8692,19 +8692,7 @@ const volatile double g_raceSceneryZero = 0.0; /* VA0047A050. */
 
 #define SCENERY_SOURCE() ((volatile RaceSceneryParticleSource *)((uint32_t)g_raceSceneryParticleSources + offset))
 #define SCENERY_DESCRIPTOR() ((volatile LisaObjectDescriptor *)((uint32_t)g_posAnimatedDescriptors + descriptor_offset))
-/* Tested direct C position forms change physical x87 residue. Preserve these
- * scoped operations and FILD timing across actual RNG/FTOL calls; see
- * windows_race_scenery_source_particles.md. Other arithmetic/stores use C. */
-#define SCENERY_XZ(FIELD,SCALE,BIAS) \
-    __asm { call Random_GetUnitFloat } \
-    __asm { fmul SCALE } \
-    descriptor = SCENERY_DESCRIPTOR(); \
-    __asm { mov eax, descriptor } \
-    __asm { fild dword ptr [eax + FIELD] } \
-    __asm { faddp st(1), st(0) } \
-    __asm { fsub BIAS }
 /* @original sub_0042B5D0 (IGN_WIN.EXE @ 0x0042B5D0, original source unknown)
- * @fidelity EXACT
  * Two independent live-kind tests, unchecked index/record arithmetic, the
  * discarded RNG result and mode-dependent stale scratch tail are intentional.
  */
@@ -8721,17 +8709,13 @@ void sub_0042B5D0(void)
             row->timer = (int32_t)((uint32_t)row->timer + 1u);
             if ((double)SCENERY_SOURCE()->timer > (double)Random_GetUnitFloat() + g_raceSceneryOne) {
                 descriptor_offset = (uint32_t)index << 5;
-                SCENERY_XZ(4,g_raceScenerySmokeSpread,g_raceScenerySmokeBias)
-                x = (int32_t)_ftol();
+                x = (int32_t)((double)Random_GetUnitFloat() * g_raceScenerySmokeSpread
+                              + SCENERY_DESCRIPTOR()->position_x - g_raceScenerySmokeBias);
                 descriptor = SCENERY_DESCRIPTOR();
                 y = descriptor->position_y;
-                __asm { call Random_GetUnitFloat }
-                __asm { fmul g_raceScenerySmokeSpread }
-                __asm { mov eax, descriptor }
-                __asm { fild dword ptr [eax + 12] }
-                __asm { faddp st(1), st(0) }
-                __asm { fsub g_raceScenerySmokeBias }
-                z = (int32_t)_ftol();
+                /* Keep the Y descriptor across the Z draw. */
+                z = (int32_t)((double)Random_GetUnitFloat() * g_raceScenerySmokeSpread
+                              + descriptor->position_z - g_raceScenerySmokeBias);
                 g_raceParticleScratch.pos_y = (int32_t)((uint32_t)y << 10);
                 g_raceParticleScratch.pos_x = (int32_t)((uint32_t)x << 10);
                 g_raceParticleScratch.pos_z = (int32_t)((uint32_t)z << 10);
@@ -8760,11 +8744,11 @@ void sub_0042B5D0(void)
             converted = (int32_t)((double)Random_GetUnitFloat() * g_raceSceneryChance);
             if (converted == 1) {
                 descriptor_offset = (uint32_t)index << 5;
-                SCENERY_XZ(4,g_raceScenerySparkSpread,g_raceScenerySparkBias)
-                x = (int32_t)_ftol();
+                x = (int32_t)((double)Random_GetUnitFloat() * g_raceScenerySparkSpread
+                              + SCENERY_DESCRIPTOR()->position_x - g_raceScenerySparkBias);
                 y = (int32_t)((double)Random_GetUnitFloat() * g_raceScenerySparkSpread + (int32_t)((uint32_t)SCENERY_DESCRIPTOR()->position_y + 200u));
-                SCENERY_XZ(12,g_raceScenerySparkSpread,g_raceScenerySparkBias)
-                z = (int32_t)_ftol();
+                z = (int32_t)((double)Random_GetUnitFloat() * g_raceScenerySparkSpread
+                              + SCENERY_DESCRIPTOR()->position_z - g_raceScenerySparkBias);
                 g_raceParticleScratch.pos_x = (int32_t)((uint32_t)x << 10);
                 g_raceParticleScratch.pos_y = (int32_t)((uint32_t)y << 10);
                 g_raceParticleScratch.pos_z = (int32_t)((uint32_t)z << 10);
@@ -8794,17 +8778,13 @@ void sub_0042B5D0(void)
             row = SCENERY_SOURCE();
             if (row->phase > 0) {
                 descriptor_offset = (uint32_t)index << 5;
-                SCENERY_XZ(4,g_raceScenerySparkBias,g_raceSceneryBurstBias)
-                x = (int32_t)_ftol();
+                x = (int32_t)((double)Random_GetUnitFloat() * g_raceScenerySparkBias
+                              + SCENERY_DESCRIPTOR()->position_x - g_raceSceneryBurstBias);
                 descriptor = SCENERY_DESCRIPTOR();
                 y = descriptor->position_y;
-                __asm { call Random_GetUnitFloat }
-                __asm { fmul g_raceScenerySparkBias }
-                __asm { mov eax, descriptor }
-                __asm { fild dword ptr [eax + 12] }
-                __asm { faddp st(1), st(0) }
-                __asm { fsub g_raceSceneryBurstBias }
-                z = (int32_t)_ftol();
+                /* Keep the Y descriptor across the Z draw. */
+                z = (int32_t)((double)Random_GetUnitFloat() * g_raceScenerySparkBias
+                              + descriptor->position_z - g_raceSceneryBurstBias);
                 if (((uint32_t)SCENERY_SOURCE()->phase & 1u) == 0) {
                     g_raceParticleScratch.type = 1;
                     g_raceParticleScratch.pos_x = (int32_t)((uint32_t)x << 10);
@@ -8843,7 +8823,6 @@ void sub_0042B5D0(void)
         offset += 16u; ++slot;
     } while ((int32_t)slot < g_raceWeatherParticleCount552F78);
 }
-#undef SCENERY_XZ
 #undef SCENERY_SOURCE
 #undef SCENERY_DESCRIPTOR
 
