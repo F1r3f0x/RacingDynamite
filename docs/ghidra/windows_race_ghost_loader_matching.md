@@ -120,3 +120,19 @@ staged gate remain mandatory. The queue grows to816 reconstructed functions, wit
 one additional different function and no new match claim. Whole-image equality,
 production link completion, original layout and native whole-game acceptance
 remain unfinished; blocked/different entries do not count as completed work.
+
+## Pure C behavioral review
+
+[The loader review](../../tracking/behavior/0x20240.json) covers the existing C
+body called between the 90 and 95 percent progress updates in Race_LoadStage3.
+The [differential cases](../../tests/ghost_load/run.py) confirm that a missing
+or short read disables playback and sets the best time to 3,000,000. A track
+mismatch instead publishes the signed header and name before setting the
+mismatch flag. On a match, the copy skips the ten-byte header and final two
+bytes. Descriptor allocation charges 160 bytes even on failure. Oversized
+meshes and rejected creations exit without destroying the temporary pool.
+
+The [native caller](../../tests/ghost_load/caller.c) checks pool release on
+inactive and missing-file paths. Only the model exercises successful reads,
+mesh conversion and object creation. It substitutes file, formatting, pool,
+logging and scene services. No live ghost race or malformed file safety claim.

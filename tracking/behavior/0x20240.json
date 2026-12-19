@@ -1,0 +1,44 @@
+{
+  "rva": 131648,
+  "symbol": "sub_00420240",
+  "owner": "decomp/src/race_ghost_motion.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "ghost-load-v1",
+  "scope": "Compare ordered stores and service calls, full record copy, signed header, mesh compaction, wheel offsets, descriptor state, exact and exceeded capacities, allocation and creation failures and normal cdecl returns. Native inactive and missing file calls detect a one-unit change to the read failure time.",
+  "assumptions": [
+    "Separate mapped buffers, terminated names, finite racer coordinates and angles, masked x87 at 53 or 64 bits. Mode and flag can change during reads. Locked ftol."
+  ],
+  "exclusions": [
+    "Modeled pool, formatting, file, log, exit and scene boundaries. No malformed aliases, invalid matching IDs, initial allocation faults, full stage execution or live playback."
+  ],
+  "fixtures": {
+    "tests/ghost_load/run.py": "ea936d454f42267cf2fbd66847e243f5a669aa473e29d30efab276f40c448b18",
+    "tests/ghost_load/caller.c": "172dcb85734893e9e0bf7a50392fcfb95d5c446e8733092079c7d70ac0973efb",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tests/font_scan/contract.py": "cbf095437b152f8ff33f0a735545b43c35afc7266c56aa34692858ef423128f4",
+    "tools/port_harness_v2.py": "6d1d0b94e244847d7cf02e4edf0c2e385d6382aacfc1a9dddf38cfc4b44f2715",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82",
+    "tools/matching_core.py": "56bd7503aa01043143cef4193d8fdb48a2b4a35598776716fec28171c6c1d42c",
+    "tools/vendor_runtime.py": "746ce6e23d58a049150d14a811f75c2ea5fd51916817ee276c593271e7aca17b",
+    "tools/windows_tracking.py": "9c9c4fcf86246173048f5aab5f50ab1eba1218f6567c207fe91b8a574a701a38",
+    "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
+  },
+  "review": {
+    "commit": "fbd9e1367b2e4a442abfe060f1442cc7c72f1f4d",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/ghost-load-v1/fbd9e1367b2e4a442abfe060f1442cc7c72f1f4d",
+    "result": "build/ghost-load/cdf547e63c444004bd08c79bc13bcf57/result.json",
+    "result_sha256": "1edf551098f4d63e0a9927e11adb50d9c62291b9956f94fc8c5a7ca52f2e1028",
+    "owner_sha256": "eb57b70800d6a62a552419bba0048c47e756fc448984b0ac00557c3694e58c66",
+    "link_report_sha256": "b0440ee8e4599f16ea2e7e292e52a90935759c73d5a5612a5ffb3e964fe042f8",
+    "cases_sha256": "b642469f61ee533ba17cf845f7ec2863bac177199ad876e606f387b547c2b36c",
+    "cases": 15,
+    "mutation_detections": 2,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 47
+    }
+  }
+}
