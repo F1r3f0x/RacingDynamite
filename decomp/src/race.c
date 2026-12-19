@@ -6483,24 +6483,10 @@ const volatile double g_raceLightningPitchRange = 50.0; /* VA0047A240 */
 const volatile double g_raceLightningYawRange = 3599.0; /* VA0047A248 */
 typedef char RaceLightningError34[(sizeof(g_raceParticleErrors.lightning) == 34) ? 1 : -1];
 #define LIGHTNING_DESCRIPTOR() ((volatile LisaObjectDescriptor *)((uint32_t)g_pSceneryObjectDescriptors + (uint32_t)slot * 32u))
-/* Native immediate-double call slots avoid VC4.2 argument FLD/FSTP temporaries. */
-#define LIGHTNING_PALETTE(R, G, B, LOW, HIGH) \
-    __asm { push 0 } \
-    __asm { push HIGH } \
-    __asm { push LOW } \
-    __asm { push B } \
-    __asm { push G } \
-    __asm { push R } \
-    __asm { mov eax, g_pTrackCOL } \
-    __asm { add eax, 8 } \
-    __asm { push eax } \
-    __asm { call Race_FadePalette } \
-    __asm { add esp, 28 } \
-    __asm { push eax } \
-    __asm { call Gfx_SetPaletteNative } \
-    __asm { add esp, 4 }
+const double g_raceLightningFade[6] = {0.4, 0.8, 0.4, 0.0, 0.5, 0.5};
+
 /* @original sub_00430300 (IGN_WIN.EXE @ 0x00430300, original source unknown)
- * @fidelity EXACT
+ * Type 6 stores age and lifetime in the Y and Z velocity fields.
  */
 void sub_00430300(SceneryParticle *particle, int32_t slot)
 {
@@ -6514,51 +6500,50 @@ void sub_00430300(SceneryParticle *particle, int32_t slot)
         Lisa_SetDynamicObjectMesh(descriptor, (const volatile LisaObjectMesh *)&g_raceLightningMesh, NULL, 301, 0, 100, 0);
         i = 8;
         do {
-            g_raceParticleScratch.pos_x = x; g_raceParticleScratch.pos_y = y;
-            g_raceParticleScratch.type = 2; g_raceParticleScratch.pos_z = z;
-            __asm { call Random_GetUnitFloat }
-            __asm { fmul g_raceLightningSpread }
-            __asm { fsub g_raceLightningSpread }
-            __asm { fmul g_raceLightningFixedScale }
-            g_raceParticleScratch.vel_x = (int32_t)_ftol();
-            __asm { call Random_GetUnitFloat }
-            __asm { fmul g_raceLightningVerticalRange }
-            __asm { fadd g_raceLightningVerticalRange }
-            __asm { fmul g_raceLightningFixedScale }
-            g_raceParticleScratch.vel_y = (int32_t)_ftol();
-            __asm { call Random_GetUnitFloat }
-            __asm { fmul g_raceLightningSpread }
-            __asm { fsub g_raceLightningSpread }
-            __asm { fmul g_raceLightningFixedScale }
-            converted = (int32_t)_ftol();
-            g_raceParticleScratch.drag = 993; g_raceParticleScratch.gravity = -153;
+            g_raceParticleScratch.pos_x = x;
+            g_raceParticleScratch.pos_y = y;
+            g_raceParticleScratch.type = 2;
+            g_raceParticleScratch.pos_z = z;
+            g_raceParticleScratch.vel_x = (int32_t)(
+                (Random_GetUnitFloat() * g_raceLightningSpread - g_raceLightningSpread) * g_raceLightningFixedScale);
+            g_raceParticleScratch.vel_y = (int32_t)(
+                (Random_GetUnitFloat() * g_raceLightningVerticalRange + g_raceLightningVerticalRange) * g_raceLightningFixedScale);
+            converted = (int32_t)(
+                (Random_GetUnitFloat() * g_raceLightningSpread - g_raceLightningSpread) * g_raceLightningFixedScale);
+            g_raceParticleScratch.drag = 993;
+            g_raceParticleScratch.gravity = -153;
             g_raceParticleScratch.vel_z = converted;
-            __asm { call Random_GetUnitFloat }
-            __asm { fmul g_raceLightningSizeRange }
-            __asm { fadd g_raceLightningSizeBias }
-            __asm { fmul g_raceLightningFixedScale }
-            g_raceParticleScratch.field_24 = (int32_t)_ftol();
-            g_raceParticleScratch.field_28 = -614; g_raceParticleScratch.field_2c = 1;
-            g_raceParticleScratch.rot_x = 0; g_raceParticleScratch.rot_y = 15;
+            g_raceParticleScratch.field_24 = (int32_t)(
+                (Random_GetUnitFloat() * g_raceLightningSizeRange + g_raceLightningSizeBias) * g_raceLightningFixedScale);
+            g_raceParticleScratch.field_28 = -614;
+            g_raceParticleScratch.field_2c = 1;
+            g_raceParticleScratch.rot_x = 0;
+            g_raceParticleScratch.rot_y = 15;
             sub_00434380((const SceneryParticle *)&g_raceParticleScratch);
         } while (--i != 0);
         i = 4;
         do {
-            g_raceParticleScratch.pos_x = x; g_raceParticleScratch.pos_y = y; g_raceParticleScratch.pos_z = z;
-            g_raceParticleScratch.vel_x = 0; g_raceParticleScratch.type = 1;
-            __asm { call Random_GetUnitFloat }
-            __asm { fmul g_raceLightningVerticalRange }
-            __asm { fadd g_raceLightningSmokeBias }
-            __asm { fmul g_raceLightningFixedScale }
-            g_raceParticleScratch.vel_y = (int32_t)_ftol();
-            g_raceParticleScratch.vel_z = 0; g_raceParticleScratch.gravity = 0;
+            g_raceParticleScratch.pos_x = x;
+            g_raceParticleScratch.pos_y = y;
+            g_raceParticleScratch.pos_z = z;
+            g_raceParticleScratch.vel_x = 0;
+            g_raceParticleScratch.type = 1;
+            g_raceParticleScratch.vel_y = (int32_t)(
+                (Random_GetUnitFloat() * g_raceLightningVerticalRange + g_raceLightningSmokeBias) * g_raceLightningFixedScale);
+            g_raceParticleScratch.vel_z = 0;
+            g_raceParticleScratch.gravity = 0;
             g_raceParticleScratch.field_28 = 0;
-            g_raceParticleScratch.field_3c = 0; g_raceParticleScratch.field_40 = 0;
-            g_raceParticleScratch.field_44 = 0; g_raceParticleScratch.field_48 = 0;
-            g_raceParticleScratch.field_4c = 0; g_raceParticleScratch.life = 0;
+            g_raceParticleScratch.field_3c = 0;
+            g_raceParticleScratch.field_40 = 0;
+            g_raceParticleScratch.field_44 = 0;
+            g_raceParticleScratch.field_48 = 0;
+            g_raceParticleScratch.field_4c = 0;
+            g_raceParticleScratch.life = 0;
             g_raceParticleScratch.field_54 = 0;
-            g_raceParticleScratch.drag = 1024; g_raceParticleScratch.field_24 = 5;
-            g_raceParticleScratch.field_2c = 153; g_raceParticleScratch.rot_x = 0x19000;
+            g_raceParticleScratch.drag = 1024;
+            g_raceParticleScratch.field_24 = 5;
+            g_raceParticleScratch.field_2c = 153;
+            g_raceParticleScratch.rot_x = 0x19000;
             g_raceParticleScratch.rot_y = 0x1000;
             g_raceParticleScratch.rot_z = (int32_t)g_raceEffectFrames498118;
             g_raceParticleScratch.field_58 = 50;
@@ -6566,29 +6551,33 @@ void sub_00430300(SceneryParticle *particle, int32_t slot)
         } while (--i != 0);
         g_resetWord5285D0 = 1;
     }
-    descriptor = LIGHTNING_DESCRIPTOR(); descriptor->position_x = x / 1024;
-    descriptor = LIGHTNING_DESCRIPTOR(); descriptor->position_y = y / 1024;
-    descriptor = LIGHTNING_DESCRIPTOR(); descriptor->position_z = z / 1024;
-    __asm { call Random_GetUnitFloat }
-    __asm { fmul g_raceLightningPitchRange }
-    converted = (int32_t)_ftol();
-    descriptor = LIGHTNING_DESCRIPTOR(); descriptor->parameter_x = converted;
-    __asm { call Random_GetUnitFloat }
-    __asm { fmul g_raceLightningYawRange }
-    converted = (int32_t)_ftol();
-    descriptor = LIGHTNING_DESCRIPTOR(); descriptor->parameter_y = converted;
-    descriptor = LIGHTNING_DESCRIPTOR(); descriptor->parameter_z = 0;
+    descriptor = LIGHTNING_DESCRIPTOR();
+    descriptor->position_x = x / 1024;
+    descriptor = LIGHTNING_DESCRIPTOR();
+    descriptor->position_y = y / 1024;
+    descriptor = LIGHTNING_DESCRIPTOR();
+    descriptor->position_z = z / 1024;
+    converted = (int32_t)(Random_GetUnitFloat() * g_raceLightningPitchRange);
+    descriptor = LIGHTNING_DESCRIPTOR();
+    descriptor->parameter_x = converted;
+    converted = (int32_t)(Random_GetUnitFloat() * g_raceLightningYawRange);
+    descriptor = LIGHTNING_DESCRIPTOR();
+    descriptor->parameter_y = converted;
+    descriptor = LIGHTNING_DESCRIPTOR();
+    descriptor->parameter_z = 0;
     descriptor = LIGHTNING_DESCRIPTOR();
     if (descriptor->runtime_state != 0) {
         if (Lisa_UpdateObjectSpatialGrid(descriptor) != 0) Log_Printf(g_raceParticleErrors.lightning);
-    } else Lisa_MoveDynamicObject(descriptor);
-    if (g_WeatherViewportCount == 1) {
-        if (age == 0) { LIGHTNING_PALETTE(255,255,255,0x9999999a,0x3fd99999) }
-        if (age == 1) { LIGHTNING_PALETTE(255,255,255,0x9999999a,0x3fe99999) }
-        if (age == 2) { LIGHTNING_PALETTE(255,255,255,0x9999999a,0x3fd99999) }
-        if (age == 3) { LIGHTNING_PALETTE(255,255,255,0,0) }
-        if (age == 4) { LIGHTNING_PALETTE(34,34,49,0,0x3fe00000) }
-        if (age == 5) { LIGHTNING_PALETTE(34,34,49,0,0x3fe00000) }
+    } else {
+        Lisa_MoveDynamicObject(descriptor);
+    }
+    if (g_WeatherViewportCount == 1 && (uint32_t)age < 6u) {
+        const uint8_t *palette = g_pTrackCOL + 8;
+        double factor = g_raceLightningFade[age];
+        if (age < 4)
+            Gfx_SetPaletteNative(Race_FadePalette(palette, 255, 255, 255, factor, NULL));
+        else
+            Gfx_SetPaletteNative(Race_FadePalette(palette, 34, 34, 49, factor, NULL));
     }
     age = (int32_t)((uint32_t)age + 1u);
     if (age >= lifetime) {
@@ -6599,8 +6588,6 @@ void sub_00430300(SceneryParticle *particle, int32_t slot)
     p->vel_y = age;
 }
 #undef LIGHTNING_DESCRIPTOR
-
-#undef LIGHTNING_PALETTE
 
 #include "race_easing_lookup.h"
 const volatile double g_raceEasingInputScale = 200.0; /* VA0047A530 */

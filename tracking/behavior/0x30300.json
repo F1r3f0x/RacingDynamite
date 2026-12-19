@@ -1,0 +1,46 @@
+{
+  "rva": 197376,
+  "symbol": "sub_00430300",
+  "owner": "decomp/src/race.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "lightning-v1",
+  "scope": "Compare type-6 creation, descriptor updates, six flash ages, errors and signed expiry. Check cdecl preservation, ordered writes, packet snapshots, call arguments, random state and x87 balance. Mutate expiry from >= to >.",
+  "assumptions": [
+    "Retail random draws and locked CRT conversion start with an empty x87 stack. Exercise precision and rounding controls, shared scratch aliasing, descriptor redirection and callback changes to input and viewport state.",
+    "Model mesh, publication, grid, logger, palette and hide services as returning calls. The native dispatcher uses a real grid and two viewports for ages one and two."
+  ],
+  "exclusions": [
+    "Invalid pointers, unmasked floating exceptions, x87 status flags and occupied stacks, private stack layout, volatile registers, arbitrary callbacks, actual pool allocation, rendered colors and gameplay."
+  ],
+  "fixtures": {
+    "tests/lightning/run.py": "d9baa59d090dd94bb6f2970a64a3aeedb25e83a4141048be8d87d5474a615a53",
+    "tests/lightning/caller.c": "7a607573123dbe00405c11ee01c23da10b7aeaed8636bb1704039efd7b3168d8",
+    "tools/matching_build.py": "d6ad9db64c388a16a6c8c011e40fe208d1dec37080c99e68694155ddb17172e9",
+    "tests/font_scan/contract.py": "cbf095437b152f8ff33f0a735545b43c35afc7266c56aa34692858ef423128f4",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_harness_v2.py": "6d1d0b94e244847d7cf02e4edf0c2e385d6382aacfc1a9dddf38cfc4b44f2715",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82",
+    "tools/matching_core.py": "56bd7503aa01043143cef4193d8fdb48a2b4a35598776716fec28171c6c1d42c",
+    "tools/vendor_runtime.py": "746ce6e23d58a049150d14a811f75c2ea5fd51916817ee276c593271e7aca17b",
+    "tools/windows_tracking.py": "9c9c4fcf86246173048f5aab5f50ab1eba1218f6567c207fe91b8a574a701a38",
+    "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
+  },
+  "review": {
+    "commit": "665153c0c4e78b33030334d2fa3980d4135fd7ac",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/lightning-v1/665153c0c4e78b33030334d2fa3980d4135fd7ac",
+    "result": "build/lightning/d0817e8f41ff4b698c64732f2d0925a8/result.json",
+    "result_sha256": "b6d5e8202732ba7fe16507b66f9bfee3da8afaae8db9e8e8ed46cfc079632e66",
+    "owner_sha256": "cf0f6f99b66634d5377c7a819752d205197036bd7a2ccf5a1d706eb5c80fdd60",
+    "link_report_sha256": "d3d91e21a75636c883d839df56b1b58b18b6232021bcb448d9cd282882aacdcb",
+    "cases_sha256": "416e2ecab57eb6f7393de2a252bdef5155e79c71c9b40e4b8696b1beda78aef0",
+    "cases": 414,
+    "mutation_detections": 171,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 47
+    }
+  }
+}

@@ -88,3 +88,22 @@ race body byte for byte. The preservation audit protects all495 established matc
 69 other race bodies and98 other runtime units, previous headers/data and all
 750 new semantic initialized bytes (652 mutable mesh,98 readonly constants/error).
 No existing assertion, complete extent or strict comparison is weakened.
+
+## Windows C review at RVA 0x30300
+
+The [C handler](../../decomp/src/race.c) still calls the palette service at
+age 3 with factor zero. A failed grid update logs the error and continues
+through the flash and expiry checks. Expiry hides the descriptor before
+clearing type and reset state, then stores the incremented age even when
+the particle is inactive.
+
+The [review](../../tracking/behavior/0x30300.json) covers 414 comparisons.
+The [replay](../../tests/lightning/run.py) checks ordered writes, all twelve
+publication snapshots on creation, retail RNG and CRT truncation, service
+arguments, scratch aliasing and signed age wrap. Changing the expiry test
+from `>=` to `>` fails 171 cases and the [native dispatcher](../../tests/lightning/caller.c)
+on its second tick. The native test uses two viewports and a real grid.
+The replay models publication, rendering, palette and logging calls.
+It does not verify displayed colors, gameplay or saturated x87 stacks.
+The earlier instruction counts and probe results above describe the
+historical implementation.
