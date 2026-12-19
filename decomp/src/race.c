@@ -8859,164 +8859,42 @@ typedef char RaceReflectionPointer4[(sizeof(RaceCollisionReflection *) == 4) ? 1
 typedef char RaceReflectionYaw24[(offsetof(RaceReflectionFrame, yaw) == 24) ? 1 : -1];
 typedef char RaceReflectionLateral32[(offsetof(RaceReflectionFrame, lateral) == 32) ? 1 : -1];
 /* @original sub_0042A8D0 (IGN_WIN.EXE @ 0x0042A8D0, original source unknown)
- * @fidelity EXACT
- * Preserve the native yaw/pitch reflection, mixed precision and split X store.
+ * Pure C yaw/pitch reflection of velocity across a surface normal.
  */
-/* Hardware x87/ABI exception: preserve extended live values, selected spills,
- * register-stack effects and argument-read fault order through the typed frame;
- * see the Windows evidence and compiler trials. */
-__declspec(naked)
 void __cdecl sub_0042A8D0(RaceCollisionReflection *packet)
 {
-    enum {
-        REF_NX = offsetof(RaceCollisionReflection, normal),
-        REF_NY = offsetof(RaceCollisionReflection, normal) + sizeof(double),
-        REF_NZ = offsetof(RaceCollisionReflection, normal) + 2 * sizeof(double),
-        REF_VX = offsetof(RaceCollisionReflection, velocity),
-        REF_VY = offsetof(RaceCollisionReflection, velocity) + sizeof(double),
-        REF_VZ = offsetof(RaceCollisionReflection, velocity) + 2 * sizeof(double),
-        REF_ARG = sizeof(RaceCollisionReflection *),
-        REF_FRAME = sizeof(RaceReflectionFrame),
-        REF_SCRATCH = offsetof(RaceReflectionFrame, scratch),
-        REF_PERP = offsetof(RaceReflectionFrame, perpendicular),
-        REF_PITCH = offsetof(RaceReflectionFrame, pitch),
-        REF_YAW = offsetof(RaceReflectionFrame, yaw),
-        REF_LATERAL = offsetof(RaceReflectionFrame, lateral)
-    };
+    double vx = packet->velocity[0];
+    double vy = packet->velocity[1];
+    double vz = packet->velocity[2];
+    double nx = packet->normal[0];
+    double ny = packet->normal[1];
+    double nz = packet->normal[2];
+    double yaw = atan2(nz, nx);
+    double cos_ny = cos(-yaw);
+    double sin_ny = sin(-yaw);
+    double pitch = atan2(ny, nx * cos_ny - nz * sin_ny);
+    double rx = vx * cos_ny - vz * sin_ny;
+    double lateral = vz * cos_ny + vx * sin_ny;
+    double cos_np = cos(-pitch);
+    double sin_np = sin(-pitch);
+    double perp = rx * cos_np - vy * sin_np;
+    double vert = vy * cos_np + rx * sin_np;
+    double rperp, cp, sp, tx, ty, cy, sy;
 
-    /* Yaw and pitch of the normal; retain the three original velocity values
-     * on the x87 stack. scratch first holds rounded cos(-yaw). */
-    __asm {
-        mov ecx, dword ptr [esp + REF_ARG]
-        sub esp, REF_FRAME
-        fld qword ptr [ecx + REF_VX]
-        fld qword ptr [ecx + REF_VY]
-        fld qword ptr [ecx + REF_VZ]
-        fld qword ptr [ecx + REF_NZ]
-        fld qword ptr [ecx + REF_NX]
-        fpatan
-        fst qword ptr [esp + REF_YAW]
-        fchs
-        fld st(0)
-        fcos
-        fstp qword ptr [esp + REF_SCRATCH]
-        fsin
-        fld qword ptr [ecx + REF_NY]
-        fld qword ptr [ecx + REF_NX]
-        fmul qword ptr [esp + REF_SCRATCH]
-        fld qword ptr [ecx + REF_NZ]
-        fmul st(0), st(3)
-        fsubp st(1), st(0)
-        fld qword ptr [esp + REF_SCRATCH]
-        fmul st(0), st(6)
-        fxch st(2)
-        fxch st(1)
-        fpatan
-        fstp qword ptr [esp + REF_PITCH]
-        fld st(1)
-        fmul st(0), st(3)
-        fxch st(2)
-        fmul st(0), st(5)
-        fxch st(2)
-        fsubp st(1), st(0)
-        fxch st(2)
-        fmul qword ptr [esp + REF_SCRATCH]
-        fld qword ptr [esp + REF_PITCH]
-        fchs
-        fxch st(2)
-        faddp st(1), st(0)
-        fld st(1)
-        fcos
-        fxch st(1)
-        fstp qword ptr [esp + REF_LATERAL]
-        fxch st(1)
-        fsin
+    if (perp > 0.0) {
+        return;
     }
-    /* Project into the plane frame, rounding perpendicular and vertical
-     * components. scratch is now the rounded vertical component. */
-    __asm {
-        fld st(2)
-        fmul st(0), st(2)
-        fld st(1)
-        fmul st(0), st(5)
-        fxch st(3)
-        fmul st(0), st(5)
-        fxch st(3)
-        fsubp st(1), st(0)
-        fldz
-        fxch st(1)
-        fstp qword ptr [esp + REF_PERP]
-        fxch st(3)
-        fmul st(0), st(1)
-        faddp st(2), st(0)
-        fxch st(1)
-        fstp qword ptr [esp + REF_SCRATCH]
-        fxch st(1)
-        fcomp qword ptr [esp + REF_PERP]
-        fnstsw ax
-        fstp st(0)
-        fstp st(0)
-        fstp st(0)
-        test ah, 1
-        jnz short reflection_done
-    }
-    {
-        /* Reflect, undo pitch/yaw and preserve the native high-X/Y/low-X/Z
-         * publication order. scratch is reused for rounded sin(yaw). */
-        __asm {
-            fld qword ptr [esp + REF_PERP]
-            fchs
-            fld qword ptr [esp + REF_PITCH]
-            fcos
-            fld qword ptr [esp + REF_PITCH]
-            fsin
-            fld st(1)
-            fmul st(0), st(3)
-            fld qword ptr [esp + REF_SCRATCH]
-            fmul st(0), st(2)
-            fxch st(2)
-            fmul st(0), st(4)
-            fxch st(2)
-            fsubp st(1), st(0)
-            fld qword ptr [esp + REF_SCRATCH]
-            fmul st(0), st(3)
-            fld qword ptr [esp + REF_YAW]
-            fcos
-            fxch st(1)
-            faddp st(3), st(0)
-            fld qword ptr [esp + REF_YAW]
-            fsin
-            fstp qword ptr [esp + REF_SCRATCH]
-            fld st(1)
-            fmul st(0), st(1)
-            fxch st(2)
-            fmul qword ptr [esp + REF_SCRATCH]
-            fld qword ptr [esp + REF_SCRATCH]
-            fmul qword ptr [esp + REF_LATERAL]
-            fsubp st(3), st(0)
-            fld qword ptr [esp + REF_LATERAL]
-            fxch st(3)
-            fstp qword ptr [esp + REF_PERP]
-            fxch st(2)
-            fmul st(0), st(1)
-            mov eax, dword ptr [esp + REF_PERP + 4]
-            mov edx, dword ptr [esp + REF_PERP]
-            mov dword ptr [ecx + REF_VX + 4], eax
-            faddp st(2), st(0)
-            fstp st(0)
-            fxch st(3)
-            fstp st(0)
-            fstp qword ptr [ecx + REF_VY]
-            fstp st(0)
-            mov dword ptr [ecx + REF_VX], edx
-            fstp qword ptr [ecx + REF_VZ]
-        }
-    }
-    __asm {
-reflection_done:
-        add esp, REF_FRAME
-        ret
-    }
+
+    rperp = -perp;
+    cp = cos(pitch);
+    sp = sin(pitch);
+    tx = cp * rperp - vert * sp;
+    ty = sp * rperp + vert * cp;
+    cy = cos(yaw);
+    sy = sin(yaw);
+    packet->velocity[0] = tx * cy - lateral * sy;
+    packet->velocity[1] = ty;
+    packet->velocity[2] = lateral * cy + tx * sy;
 }
 
 /* Eight contact slots are bounded by the native byte-offset limit 0x20.
@@ -13490,349 +13368,92 @@ void sub_0040E6B0(RaceCollisionMathState *state,int32_t airborne,double gravity_
     }
 }
 
-/* @original sub_0040EC20 (IGN_WIN.EXE @ 0x0040EC20, original source unknown) */
-/* Native ST0/call/publication schedule exception: windows_race_collision_math.md. */
-__declspec(naked)
-int32_t sub_0040EC20(RaceCollisionMathState *a,RaceCollisionMathState *b,double x,double z,double angle)
+/* @original sub_0040EC20 (IGN_WIN.EXE @ 0x0040EC20, original source unknown)
+ * Pure C collision pair response math.
+ */
+int32_t sub_0040EC20(RaceCollisionMathState *a, RaceCollisionMathState *b, double x, double z, double angle)
 {
-    enum { CM_FRAME=sizeof(RaceCollisionPairResponseFrame) };
-    __asm {
-        fld qword ptr [esp + 0x1c]
-        sub esp, CM_FRAME
-        push ebx
-        push esi
-        mov esi, dword ptr [esp + 0x88]
-        push edi
-        mov edi, dword ptr [esp + 0x88]
-        fld qword ptr [edi + 0x10]
-        fmul qword ptr [esi + 0x10]
-        fld qword ptr [esp + 0x90]
-        fsub qword ptr [edi + 0x68]
-        fld qword ptr [esp + 0x98]
-        fsub qword ptr [edi + 0x70]
-        fxch st(2)
-        fstp qword ptr [esp + 0x1c]
-        fstp qword ptr [esp + 0x14]
-        fcom qword ptr [g_raceCollisionPairZero]
-        fstp qword ptr [esp + 0xc]
-        fnstsw ax
-        test ah, 0x40
-        je math_phase_0
-        mov eax, dword ptr [esp + 0x18]
-        mov ecx, dword ptr [esp + 0x14]
-        and eax, 0x7fffffff
-        or eax, ecx
-        jne math_phase_0
-        xor eax, eax
-        mov dword ptr [esp + 0x3c], eax
-        mov dword ptr [esp + 0x40], eax
-        jmp math_phase_1
-    math_phase_0:
-        fld qword ptr [esp + 0xc]
-        fld qword ptr [esp + 0x14]
-        fpatan
-        fstp qword ptr [esp + 0x3c]
-    math_phase_1:
-        fld qword ptr [esp + 0x14]
-        fmul qword ptr [esp + 0x14]
-        fld qword ptr [esp + 0xc]
-        fmul qword ptr [esp + 0xc]
-        faddp st(1), st(0)
-        fsqrt
-        fstp qword ptr [esp + 0x4c]
-        fld st(0)
-        fcos
-        fstp qword ptr [esp + 0x2c]
-        fld st(0)
-        fsin
-        sub esp, 8
-        fstp qword ptr [esp + 0x2c]
-        fld qword ptr [esp + 0x14]
-        fmul qword ptr [esp + 0x34]
-        fld qword ptr [esp + 0x1c]
-        fmul qword ptr [esp + 0x2c]
-        fsubp st(1), st(0)
-        fstp qword ptr [esp]
-        fstp st(0)
-        call Menu_SignDouble
-        fld qword ptr [esp + 0x98]
-        fsub qword ptr [esi + 0x68]
-        fstp qword ptr [esp + 0x1c]
-        fld qword ptr [esp + 0xa0]
-        fsub qword ptr [esi + 0x70]
-        fcom qword ptr [g_raceCollisionPairZero]
-        fstp qword ptr [esp + 0x14]
-        add esp, 8
-        mov ebx, eax
-        fnstsw ax
-        test ah, 0x40
-        je math_phase_2
-        mov eax, dword ptr [esp + 0x18]
-        mov ecx, dword ptr [esp + 0x14]
-        and eax, 0x7fffffff
-        or eax, ecx
-        jne math_phase_2
-        xor eax, eax
-        mov dword ptr [esp + 0x44], eax
-        mov dword ptr [esp + 0x48], eax
-        jmp math_phase_3
-    math_phase_2:
-        fld qword ptr [esp + 0xc]
-        fld qword ptr [esp + 0x14]
-        fpatan
-        fstp qword ptr [esp + 0x44]
-    math_phase_3:
-        fld qword ptr [esp + 0x14]
-        fmul qword ptr [esp + 0x14]
-        fld qword ptr [esp + 0xc]
-        fmul qword ptr [esp + 0xc]
-        fld qword ptr [esp + 0x3c]
-        fsin
-        fxch st(1)
-        faddp st(2), st(0)
-        fstp qword ptr [esp + 0x74]
-        fsqrt
-        fstp qword ptr [esp + 0x54]
-        fld qword ptr [edi + 0x30]
-        fmul qword ptr [esp + 0x4c]
-        fld qword ptr [esp + 0x3c]
-        fcos
-        fxch st(1)
-        fmul qword ptr [esp + 0x74]
-        fxch st(1)
-        fstp qword ptr [esp + 0x7c]
-        fsubr qword ptr [edi + 0x78]
-        fld qword ptr [edi + 0x30]
-        fmul qword ptr [esp + 0x4c]
-        fld qword ptr [esp + 0x44]
-        fsin
-        fxch st(1)
-        fmul qword ptr [esp + 0x7c]
-        fxch st(2)
-        fstp qword ptr [esp + 0x64]
-        fst qword ptr [esp + 0xc]
-        fmul qword ptr [esi + 0x30]
-        fxch st(1)
-        fadd qword ptr [edi + 0x80]
-        fld qword ptr [esp + 0x44]
-        fxch st(2)
-        fmul qword ptr [esp + 0x54]
-        fxch st(2)
-        fcos
-        fxch st(2)
-        fsubr qword ptr [esi + 0x78]
-        fxch st(1)
-        fstp qword ptr [esp + 0x6c]
-        fstp qword ptr [esp + 0x34]
-        fst qword ptr [esp + 0x14]
-        fmul qword ptr [esi + 0x30]
-        fld qword ptr [esp + 0x64]
-        fsub qword ptr [esp + 0x34]
-        fxch st(1)
-        fmul qword ptr [esp + 0x54]
-        fld qword ptr [esp + 0x6c]
-        fxch st(2)
-        fmul qword ptr [esp + 0x24]
-        fxch st(1)
-        fadd qword ptr [esi + 0x80]
-        sub esp, 8
-        fstp qword ptr [esp + 0x64]
-        fxch st(1)
-        fsub qword ptr [esp + 0x64]
-        fmul qword ptr [esp + 0x34]
-        fsubrp st(1), st(0)
-        fstp qword ptr [esp]
-        call Menu_SignDouble
-        add esp, 8
-        cmp eax, ebx
-        je math_phase_4
-        xor eax, eax
-        pop edi
-        pop esi
-        pop ebx
-        add esp, CM_FRAME
-        ret
-    math_phase_4:
-        fld qword ptr [esp + 0x34]
-        fmul qword ptr [esp + 0x24]
-        fld qword ptr [esp + 0x5c]
-        fmul qword ptr [esp + 0x2c]
-        fld qword ptr [esp + 0x24]
-        fmul qword ptr [esp + 0x64]
-        fxch st(1)
-        fsubp st(2), st(0)
-        fld qword ptr [esp + 0x2c]
-        fmul qword ptr [esp + 0x6c]
-        fld qword ptr [esp + 0xa0]
-        fsub qword ptr [esp + 0x3c]
-        fxch st(1)
-        fsubp st(2), st(0)
-        fcos
-        fxch st(1)
-        fsubr st(0), st(2)
-        fst st(2)
-        fabs
-        fld qword ptr [esp + 0xa0]
-        fsub qword ptr [esp + 0x44]
-        fxch st(1)
-        fst qword ptr [edi + 0x1b8]
-        fstp qword ptr [esi + 0x1b8]
-        fcos
-        fdiv qword ptr [esi + 8]
-        fmul qword ptr [esi]
-        fxch st(1)
-        fdiv qword ptr [edi + 8]
-        fmul qword ptr [edi]
-        fld qword ptr [esi]
-        fadd qword ptr [edi]
-        fxch st(1)
-        fmul qword ptr [esp + 0x4c]
-        fxch st(2)
-        fmul qword ptr [esp + 0x54]
-        fxch st(2)
-        fmul qword ptr [g_raceCollisionPairTwo]
-        fxch st(2)
-        fmul qword ptr [g_raceCollisionPairTwo]
-        fld1
-        fadd qword ptr [esp + 0x1c]
-        fxch st(1)
-        fstp qword ptr [esp + 0x34]
-        fld qword ptr [esp + 0x24]
-        fmul qword ptr [esp + 0x74]
-        fld qword ptr [esp + 0x7c]
-        fmul qword ptr [esp + 0x2c]
-        fld qword ptr [esi]
-        fdiv st(0), st(4)
-        fmul st(0), st(6)
-        fxch st(1)
-        faddp st(2), st(0)
-        fmul st(0), st(2)
-        fxch st(1)
-        fmul qword ptr [esp + 0x4c]
-        fxch st(1)
-        fchs
-        fxch st(1)
-        fmul st(0), st(4)
-        fld qword ptr [esp + 0xc]
-        fmul qword ptr [esp + 0x24]
-        fxch st(1)
-        fadd qword ptr [g_raceCollisionPairOne]
-        fdivp st(2), st(0)
-        fxch st(1)
-        fstp qword ptr [esp + 0x1c]
-        fld qword ptr [esp + 0x14]
-        fmul qword ptr [esp + 0x2c]
-        fld qword ptr [edi]
-        fdiv st(0), st(4)
-        fmul st(0), st(6)
-        fxch st(1)
-        faddp st(2), st(0)
-        fmul st(0), st(2)
-        fxch st(1)
-        fmul qword ptr [esp + 0x34]
-        fxch st(1)
-        fchs
-        fxch st(4)
-        fmul qword ptr [esp + 0x1c]
-        fxch st(1)
-        fmul qword ptr [esp + 0x54]
-        fxch st(1)
-        fadd qword ptr [edi + 0x30]
-        fxch st(1)
-        fadd qword ptr [g_raceCollisionPairOne]
-        fld qword ptr [esp + 0x24]
-        fmul qword ptr [esp + 0x1c]
-        fxch st(5)
-        fdivrp st(1), st(0)
-        fxch st(4)
-        fsubr qword ptr [edi + 0x78]
-        fxch st(4)
-        fstp qword ptr [esp + 0xc]
-        fstp qword ptr [edi + 0x30]
-        fxch st(2)
-        fstp qword ptr [edi + 0x78]
-        fld qword ptr [esp + 0x2c]
-        fmul qword ptr [esp + 0x1c]
-        fxch st(1)
-        fstp st(0)
-        mov eax, dword ptr [esp + 0x20]
-        mov ecx, dword ptr [esp + 0x1c]
-        fadd qword ptr [edi + 0x80]
-        fxch st(1)
-        fstp st(0)
-        fxch st(1)
-        fstp st(0)
-        fstp qword ptr [edi + 0x80]
-        push eax
-        push ecx
-        call Menu_SignDouble
-        mov dword ptr [esp + 0x1c], eax
-        add esp, 8
-        fild dword ptr [esp + 0x14]
-        mov ecx, dword ptr [esp + 0x20]
-        mov edx, dword ptr [esp + 0x1c]
-        push ecx
-        push edx
-        fmul qword ptr [esp + 0x2c]
-        fmul qword ptr [g_raceCollisionPairNegativeNudge]
-        fadd qword ptr [edi + 0x68]
-        fstp qword ptr [edi + 0x68]
-        call Menu_SignDouble
-        mov dword ptr [esp + 0x24], eax
-        add esp, 8
-        fild dword ptr [esp + 0x1c]
-        fld qword ptr [esp + 0xc]
-        fmul qword ptr [esp + 0x34]
-        fld qword ptr [esp + 0xc]
-        fmul qword ptr [esp + 0x24]
-        fxch st(2)
-        fmul qword ptr [esp + 0x2c]
-        fmul qword ptr [g_raceCollisionPairPositiveNudge]
-        fld qword ptr [esp + 0xc]
-        fmul qword ptr [esp + 0x2c]
-        fxch st(1)
-        fadd qword ptr [edi + 0x70]
-        fstp qword ptr [edi + 0x70]
-        fsubr qword ptr [esi + 0x80]
-        fxch st(1)
-        fsubr qword ptr [esi + 0x30]
-        fxch st(2)
-        fadd qword ptr [esi + 0x78]
-        fxch st(1)
-        fstp qword ptr [esi + 0x80]
-        fstp qword ptr [esi + 0x78]
-        fstp qword ptr [esi + 0x30]
-        mov ecx, dword ptr [esp + 0x10]
-        mov edx, dword ptr [esp + 0xc]
-        push ecx
-        push edx
-        call Menu_SignDouble
-        mov dword ptr [esp + 0x24], eax
-        add esp, 8
-        fild dword ptr [esp + 0x1c]
-        mov ecx, dword ptr [esp + 0x10]
-        mov edx, dword ptr [esp + 0xc]
-        push ecx
-        push edx
-        fmul qword ptr [esp + 0x2c]
-        fmul qword ptr [g_raceCollisionPairPositiveNudge]
-        fadd qword ptr [esi + 0x68]
-        fstp qword ptr [esi + 0x68]
-        call Menu_SignDouble
-        mov dword ptr [esp + 0x24], eax
-        add esp, 8
-        mov eax, 1
-        fild dword ptr [esp + 0x1c]
-        fmul qword ptr [esp + 0x2c]
-        pop edi
-        fmul qword ptr [g_raceCollisionPairNegativeNudge]
-        fadd qword ptr [esi + 0x70]
-        fstp qword ptr [esi + 0x70]
-        pop esi
-        pop ebx
-        add esp, CM_FRAME
-        ret
+    uint8_t *pa = (uint8_t *)a;
+    uint8_t *pb = (uint8_t *)b;
+    double restitution = *(double *)(pa + 0x10) * *(double *)(pb + 0x10);
+    double dx_a = x - *(double *)(pa + 0x68);
+    double dz_a = z - *(double *)(pa + 0x70);
+    double ang_a, rad_a, cos_n, sin_n, dx_b, dz_b, ang_b, rad_b;
+    double sin_a, cos_a, sin_b, cos_b;
+    double vax, vaz, vbx, vbz, rel, impact;
+    double ma, mb, ia, ib, msum, fa, fb, la, lb, imp_a, imp_b;
+    int sign_a, sign_b, sx, sz;
+
+    if (dz_a == g_raceCollisionPairZero && dx_a == g_raceCollisionPairZero) {
+        ang_a = 0.0;
+    } else {
+        ang_a = atan2(dz_a, dx_a);
     }
+    rad_a = sqrt(dx_a * dx_a + dz_a * dz_a);
+    cos_n = cos(angle);
+    sin_n = sin(angle);
+    sign_a = Menu_SignDouble(dx_a * sin_n - dz_a * cos_n);
+
+    dx_b = x - *(double *)(pb + 0x68);
+    dz_b = z - *(double *)(pb + 0x70);
+    if (dz_b == g_raceCollisionPairZero && dx_b == g_raceCollisionPairZero) {
+        ang_b = 0.0;
+    } else {
+        ang_b = atan2(dz_b, dx_b);
+    }
+    sin_a = sin(ang_a);
+    rad_b = sqrt(dx_b * dx_b + dz_b * dz_b);
+    cos_a = cos(ang_a);
+    sin_b = sin(ang_b);
+    cos_b = cos(ang_b);
+
+    vax = *(double *)(pa + 0x78) - *(double *)(pa + 0x30) * rad_a * sin_a;
+    vaz = *(double *)(pa + 0x80) + *(double *)(pa + 0x30) * rad_a * cos_a;
+    vbx = *(double *)(pb + 0x78) - *(double *)(pb + 0x30) * rad_b * sin_b;
+    vbz = *(double *)(pb + 0x80) + *(double *)(pb + 0x30) * rad_b * cos_b;
+
+    sign_b = Menu_SignDouble((vax - vbx) * sin_n - (vaz - vbz) * cos_n);
+    if (sign_b != sign_a) {
+        return 0;
+    }
+
+    rel = (vbx * sin_n - vbz * cos_n) - (vax * sin_n - vaz * cos_n);
+    impact = fabs(rel);
+    *(double *)(pa + 0x1b8) = impact;
+    *(double *)(pb + 0x1b8) = impact;
+
+    ma = *(double *)(pa + 0x00);
+    mb = *(double *)(pb + 0x00);
+    ia = *(double *)(pa + 0x08);
+    ib = *(double *)(pb + 0x08);
+    msum = mb + ma;
+
+    fa = cos(angle - ang_a) / ia * ma * rad_a * g_raceCollisionPairTwo;
+    fb = cos(angle - ang_b) / ib * mb * rad_b * g_raceCollisionPairTwo;
+    la = (sin_n * sin_a + cos_n * cos_a) * rad_a;
+    lb = (sin_n * sin_b + cos_n * cos_b) * rad_b;
+
+    imp_a = -(mb / msum * (1.0 + restitution) * rel) / (fa * la + g_raceCollisionPairOne);
+    imp_b = -(ma / msum * (1.0 + restitution) * rel) / (fb * lb + g_raceCollisionPairOne);
+
+    *(double *)(pa + 0x30) += fa * imp_a;
+    *(double *)(pa + 0x78) -= sin_n * imp_a;
+    *(double *)(pa + 0x80) += cos_n * imp_a;
+
+    sx = Menu_SignDouble(imp_a);
+    *(double *)(pa + 0x68) += (double)sx * sin_n * g_raceCollisionPairNegativeNudge;
+    sz = Menu_SignDouble(imp_a);
+    *(double *)(pa + 0x70) += (double)sz * cos_n * g_raceCollisionPairPositiveNudge;
+
+    *(double *)(pb + 0x30) -= fb * imp_b;
+    *(double *)(pb + 0x78) += sin_n * imp_b;
+    *(double *)(pb + 0x80) -= cos_n * imp_b;
+
+    sx = Menu_SignDouble(imp_b);
+    *(double *)(pb + 0x68) += (double)sx * sin_n * g_raceCollisionPairPositiveNudge;
+    sz = Menu_SignDouble(imp_b);
+    *(double *)(pb + 0x70) += (double)sz * cos_n * g_raceCollisionPairNegativeNudge;
+    return 1;
 }
 
 /* @original sub_0040F050 (IGN_WIN.EXE @ 0x0040F050, original source unknown) */

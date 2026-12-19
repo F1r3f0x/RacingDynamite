@@ -1,0 +1,40 @@
+{
+  "race-reflection-v1": {
+    "rva": "0x2a8d0",
+    "coff_symbol": "_sub_0042A8D0",
+    "runner": "tests/race_collision_math_batch/run_reflection.py",
+    "fixtures": [
+      "tests/race_collision_math_batch/caller_reflection.c",
+      "tests/integer_edges/run.py",
+      "tests/table_init/contract.py",
+      "tools/port_harness_v2.py",
+      "tools/port_leaf_contract.py",
+      "tools/lisa_port_contract.py",
+      "tools/matching_core.py",
+      "tools/vendor_runtime.py",
+      "tools/windows_tracking.py",
+      "tools/build_directplay_imports.py"
+    ],
+    "evidence_dir": "build/race-reflection",
+    "negative_exit": 86
+  },
+  "race-collision-pair-v1": {
+    "rva": "0xec20",
+    "coff_symbol": "_sub_0040EC20",
+    "runner": "tests/race_collision_math_batch/run_pair.py",
+    "fixtures": [
+      "tests/race_collision_math_batch/caller_pair.c",
+      "tests/integer_edges/run.py",
+      "tests/table_init/contract.py",
+      "tools/port_harness_v2.py",
+      "tools/port_leaf_contract.py",
+      "tools/lisa_port_contract.py",
+      "tools/matching_core.py",
+      "tools/vendor_runtime.py",
+      "tools/windows_tracking.py",
+      "tools/build_directplay_imports.py"
+    ],
+    "evidence_dir": "build/race-collision-pair",
+    "negative_exit": 86
+  }
+}
