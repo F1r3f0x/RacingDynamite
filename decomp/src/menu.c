@@ -1817,6 +1817,67 @@ void Menu_InitSceneResources(void)
 
 #define Menu_IsTimerActive(val) ((val) != 0.0)
 
+static int Menu_StoredDoubleNonZero(const volatile MenuStoredDouble *d)
+{
+    return (((d->words.high & 0x7fffffffu) | d->words.low) != 0u);
+}
+
+static int Menu_DoubleBitsNonZero(double val)
+{
+    volatile MenuStoredDouble d;
+    d.value = val;
+    return (((d.words.high & 0x7fffffffu) | d.words.low) != 0u);
+}
+
+static int Menu_IsNaNBits(uint32_t lo, uint32_t hi)
+{
+    return ((hi & 0x7ff00000u) == 0x7ff00000u) && (((hi & 0x000fffffu) != 0u) || (lo != 0u));
+}
+
+static int Menu_LtOrUnord(double a, double b)
+{
+    volatile MenuStoredDouble da, db;
+    da.value = a;
+    db.value = b;
+    if (Menu_IsNaNBits(da.words.low, da.words.high) || Menu_IsNaNBits(db.words.low, db.words.high))
+        return 1;
+    return a < b;
+}
+
+static int Menu_LeOrUnord(double a, double b)
+{
+    volatile MenuStoredDouble da, db;
+    da.value = a;
+    db.value = b;
+    if (Menu_IsNaNBits(da.words.low, da.words.high) || Menu_IsNaNBits(db.words.low, db.words.high))
+        return 1;
+    return a <= b;
+}
+
+static void Menu_PollAndStartCDTrack(void)
+{
+    Audio_SilenceOutputThunk();
+    Audio_CheckCDMediaPresent();
+    if (g_cdAudioMediaPresent == 1) {
+        int32_t track;
+        Audio_InitCDTracks();
+        track = *(const int32_t *)((const uint8_t *)&g_menuPersistentSettings + 0xf7);
+        if (track == -1) {
+            track = ((Crt_Random() * g_cdTrackCount) >> 15) + 1;
+        } else if (track == 0) {
+            track = 7;
+        }
+        Audio_PlayCDTrack(track);
+    }
+}
+
+static void Menu_FreeCdpBuffers(void)
+{
+    int32_t i;
+    for (i = 0; i < 6; ++i)
+        Crt_Delete(g_menuCdpFileBuffers[i]);
+}
+
 const double g_menuTickCoefficients[21] = {
     0.0, 28.8, 1278.0, 2.393103448275862,
     1312.56, 1335.6, 1079.9, 3780.0,
@@ -1825,1040 +1886,389 @@ const double g_menuTickCoefficients[21] = {
     25.5, 1.7361111111111112, 10.0
 };
 
-enum {
-    TickLocalBytes = sizeof(MenuStoredDouble),
-    TickScratch = 4 * sizeof(uint32_t),
-    TickScratchHigh = TickScratch + sizeof(uint32_t),
-    TickSavedPage = offsetof(MenuPageRuntime, saved_current_page),
-    TickSettingsControl = offsetof(MenuPageRuntime, settings_control),
-    TickIntroFlag = offsetof(MenuStartupResourceFields, flag_47dc48),
-    TickLoadSettings = offsetof(MenuStartupResourceFields, load_settings),
-    TickNetworkState = offsetof(MenuCarNetworkFields, network_state),
-    TickNetworkReady = TickNetworkState + sizeof(uint32_t) * 2,
-    TickCdpPalette = offsetof(MenuCdpStream, palette),
-    TickCdpFrame = offsetof(MenuCdpStream, current_frame),
-    TickJoystickAxes = offsetof(JoystickDeviceState, axes),
-    TickJoystickStride = sizeof(JoystickDeviceState)
-};
-
 /*
  * @original Menu_Tick (IGN_WIN.EXE @ 0x00402C00, menu.c)
  * @fidelity EXACT
  */
-/* The original x87, timer, input and release schedule differs from the
- * complete-owner C build. See the native tick evidence. */
-__declspec(naked)
 int32_t Menu_Tick(void)
 {
-    __asm {
-        sub esp, TickLocalBytes
-        mov eax, dword ptr [g_menuSubState]
-        push ebx
-        push esi
-        push edi
-        xor ebx, ebx
-        push ebp
-        cmp eax, ebx
-        jne return_tick_result
-        call Gfx_SurfaceRestoreDispatch
-        call Menu_GetDeltaTime
-        fstp qword ptr [g_menuDeltaTime]
-        call Joystick_PollDevices
-        fld qword ptr [g_menuDeltaTime]
-        mov dword ptr [g_menuTickStepIndex], ebx
-        call _ftol
-        test eax, eax
-        jl begin_frame_render
-
-    advance_tick:
-        /* Keep the signed integer conversion and binary64 store separate. */
-        fld qword ptr [g_menuDeltaTime]
-        call _ftol
-        mov ecx, dword ptr [g_menuTickStepIndex]
-        cmp eax, ecx
-        jne short use_whole_tick
-        mov dword ptr [esp + TickScratch], ecx
-        fild dword ptr [esp + TickScratch]
-        fsubr qword ptr [g_menuDeltaTime]
-        fstp qword ptr [g_menuStepDeltaTime]
-        jmp short begin_joystick_scan
-
-    use_whole_tick:
-        mov dword ptr [g_menuStepDeltaTime], ebx
-        mov dword ptr [g_menuStepDeltaTime + 0x4], 0x3ff00000
-
-    begin_joystick_scan:
-        xor edi, edi
-        mov esi, offset g_joystickDevices + TickJoystickAxes
-        mov ecx, 1
-
-    scan_joystick:
-        cmp esi, offset g_joystickDevices + TickJoystickAxes
-        jne short check_second_joystick
-        mov eax, dword ptr [g_menuPageRuntime + TickSavedPage]
-        mov edx, dword ptr [g_menuItemPointers + 0x14]
-        cmp edx, eax
-        je next_joystick
-
-    check_second_joystick:
-        cmp esi, offset g_joystickDevices + TickJoystickAxes + TickJoystickStride
-        jne short read_joystick
-        mov eax, dword ptr [g_menuPageRuntime + TickSavedPage]
-        mov edx, dword ptr [g_menuItemPointers + 0x10]
-        cmp edx, eax
-        je next_joystick
-
-    read_joystick:
-        mov eax, dword ptr [esi - 0x10]
-        test eax, eax
-        je next_joystick
-        mov eax, dword ptr [esi - 0xc]
-        test eax, eax
-        je next_joystick
-        mov al, byte ptr [esi + 0x10]
-        test al, al
-        je short clear_first_button
-        mov eax, dword ptr [g_menuUnknown4be830 + edi]
-        test eax, eax
-        jne short read_second_button
-        mov eax, dword ptr [g_menuPageRuntime + TickSettingsControl]
-        mov byte ptr [eax + 0x1c], cl
-        mov dword ptr [g_menuUnknown4be830 + edi], ecx
-        jmp short read_second_button
-
-    clear_first_button:
-        mov dword ptr [g_menuUnknown4be830 + edi], ebx
-
-    read_second_button:
-        mov al, byte ptr [esi + 0x11]
-        test al, al
-        je short clear_second_button
-        mov eax, dword ptr [g_menuUnknown4be838 + edi]
-        test eax, eax
-        jne short check_horizontal_axis
-        mov eax, dword ptr [g_menuPageRuntime + TickSettingsControl]
-        mov byte ptr [eax + 1], cl
-        mov dword ptr [g_menuUnknown4be838 + edi], ecx
-        jmp short check_horizontal_axis
-
-    clear_second_button:
-        mov dword ptr [g_menuUnknown4be838 + edi], ebx
-
-    check_horizontal_axis:
-        mov bp, word ptr [esi]
-        movsx eax, bp
-        cdq
-        xor eax, edx
-        sub eax, edx
-        cmp eax, 0x19
-        jle short clear_horizontal_latch
-        mov eax, dword ptr [g_menuUnknown4be5e0 + edi]
-        test eax, eax
-        jne short check_vertical_axis
-        test bp, bp
-        mov eax, dword ptr [g_menuPageRuntime + TickSettingsControl]
-        jge short signal_right
-        mov byte ptr [eax + 0xcb], cl
-        mov dword ptr [g_menuUnknown4be5e0 + edi], ecx
-        jmp short check_vertical_axis
-
-    signal_right:
-        mov byte ptr [eax + 0xcd], cl
-        mov dword ptr [g_menuUnknown4be5e0 + edi], ecx
-        jmp short check_vertical_axis
-
-    clear_horizontal_latch:
-        mov dword ptr [g_menuUnknown4be5e0 + edi], ebx
-
-    check_vertical_axis:
-        mov bp, word ptr [esi + 2]
-        movsx eax, bp
-        cdq
-        xor eax, edx
-        sub eax, edx
-        cmp eax, 0x19
-        jle short clear_vertical_latch
-        mov eax, dword ptr [g_menuUnknown4be5e8 + edi]
-        test eax, eax
-        jne short next_joystick
-        test bp, bp
-        mov eax, dword ptr [g_menuPageRuntime + TickSettingsControl]
-        jge short signal_down
-        mov byte ptr [eax + 0xc8], cl
-        mov dword ptr [g_menuUnknown4be5e8 + edi], ecx
-        jmp short next_joystick
-
-    signal_down:
-        mov byte ptr [eax + 0xd0], cl
-        mov dword ptr [g_menuUnknown4be5e8 + edi], ecx
-        jmp short next_joystick
-
-    clear_vertical_latch:
-        mov dword ptr [g_menuUnknown4be5e8 + edi], ebx
-
-    next_joystick:
-        add edi, 4
-        add esi, TickJoystickStride
-        cmp esi, offset g_joystickDevices + TickJoystickAxes + 2 * TickJoystickStride
-        jb scan_joystick
-        call Input_PollNative
-        call Menu_TickStub
-        mov eax, dword ptr [g_menuTimer850 + 0x4]
-        mov ecx, dword ptr [g_menuTimer850]
-        and eax, 0x7fffffff
-        or eax, ecx
-        je check_idle_animation
-        fld qword ptr [g_menuTimer850]
-        fadd qword ptr [g_menuStepDeltaTime]
-        fcom qword ptr [g_menuTickCoefficients + 0x8]
-        fstp qword ptr [g_menuTimer850]
-        fnstsw ax
-        test ah, 0x41
-        jne check_cdp_view_distance
-        fld qword ptr [g_menuTimer850]
-        fcomp qword ptr [g_menuTickCoefficients + 0x10]
-        fnstsw ax
-        test ah, 1
-        je check_cdp_view_distance
-        fld qword ptr [g_menuTimer560]
-        fadd qword ptr [g_menuStepDeltaTime]
-        fcom qword ptr [g_menuTickCoefficients + 0x18]
-        fstp qword ptr [g_menuTimer560]
-        fnstsw ax
-        test ah, 1
-        jne check_cdp_view_distance
-        fld qword ptr [g_menuTimer560]
-        fcomp qword ptr [g_menuTickCoefficients + 0x18]
-        fnstsw ax
-        test ah, 1
-        jne short decode_cdp_step
-        fld qword ptr [g_menuTimer560]
-
-    wrap_cdp_frame_time:
-        /* The wrap compares the x87 result before spilling it. */
-        fld qword ptr [g_menuTickCoefficients + 0x18]
-        fsubr st(0), st(1)
-        fcom qword ptr [g_menuTickCoefficients + 0x18]
-        fstp st(1)
-        fnstsw ax
-        test ah, 1
-        je short wrap_cdp_frame_time
-        fstp qword ptr [g_menuTimer560]
-
-    decode_cdp_step:
-        call Menu_UpdateAudio
-        push offset g_menuCdpStream
-        call Menu_CdpDecodeFrame
-        add esp, 4
-        test eax, eax
-        jne short apply_cdp_palette
-        mov eax, dword ptr [g_menuUnknown4be56c]
-        inc eax
-        mov dword ptr [g_menuUnknown4be56c], eax
-        cmp eax, 6
-        jne short open_next_cdp
-        mov dword ptr [g_menuTimer850], ebx
-        mov dword ptr [g_menuTimer850 + 0x4], 0x4093f800
-        jmp short apply_cdp_palette
-
-    open_next_cdp:
-        mov eax, dword ptr [g_menuUnknown4be56c]
-        push offset g_menuCdpStream
-        mov ecx, dword ptr [g_menuCdpFileBuffers + eax*4]
-        mov dword ptr [g_menuCdpStream], ecx
-        call Menu_CdpOpenFile
-        add esp, 4
-
-    apply_cdp_palette:
-        cmp word ptr [g_menuCdpStream + TickCdpFrame], 2
-        jne short check_cdp_view_distance
-        push offset g_menuCdpStream
-        call Game_SetPalette
-        add esp, 4
-
-    check_cdp_view_distance:
-        fld qword ptr [g_menuTimer850]
-        fcomp qword ptr [g_menuTickCoefficients + 0x20]
-        fnstsw ax
-        test ah, 0x41
-        jne short check_cdp_completion
-        push ebx
-        call Gfx_SetViewDistance
-        add esp, 4
-
-    check_cdp_completion:
-        fld qword ptr [g_menuTimer850]
-        fcomp qword ptr [g_menuTickCoefficients + 0x28]
-        fnstsw ax
-        test ah, 1
-        jne short check_idle_animation
-        mov eax, dword ptr [g_menuActivePalette]
-        mov dword ptr [g_menuTimer850], ebx
-        push eax
-        mov dword ptr [g_menuTimer850 + 0x4], ebx
-        call Gfx_SetPaletteNative
-        add esp, 4
-        mov eax, dword ptr [g_menuUnknown4be8b0]
-        push eax
-        call Audio_ResolveVoiceHandle
-        add esp, 4
-        mov dword ptr [g_menuUnknown4be584], eax
-        test eax, eax
-        je short release_second_cdp_voice
-        mov dword ptr [eax + 0x10], ebx
-
-    release_second_cdp_voice:
-        mov eax, dword ptr [g_menuUnknown4be8b4]
-        push eax
-        call Audio_ResolveVoiceHandle
-        add esp, 4
-        mov dword ptr [g_menuUnknown4be584], eax
-        test eax, eax
-        je short release_cdp_audio
-        mov dword ptr [eax + 0x10], ebx
-
-    release_cdp_audio:
-        call Audio_SilenceOutputThunk
-        push 3
-        push ebx
-        push ebx
-        call Audio_FreeSampleEntry
-        mov dword ptr [g_menuTimer598], 0x9999999a
-        mov dword ptr [g_menuTimer598 + 0x4], 0x4090df99
-        add esp, 0xc
-
-    check_idle_animation:
-        mov eax, dword ptr [g_menuTimer850 + 0x4]
-        mov ecx, dword ptr [g_menuTimer850]
-        and eax, 0x7fffffff
-        or eax, ecx
-        jne advance_wave_timer
-        mov eax, dword ptr [g_menuPageRuntime + TickSavedPage]
-        mov ecx, dword ptr [g_menuItemPointers + 0x54]
-        cmp ecx, eax
-        je short advance_wave_timer
-        mov ecx, dword ptr [g_menuItemPointers + 0x20]
-        cmp ecx, eax
-        je short advance_wave_timer
-        fld qword ptr [g_menuTimer598]
-        fadd qword ptr [g_menuStepDeltaTime]
-        fcom qword ptr [g_menuTickCoefficients + 0x38]
-        fstp qword ptr [g_menuTimer598]
-        fnstsw ax
-        test ah, 1
-        jne short check_idle_timeout
-        mov dword ptr [g_menuTimer598], ebx
-        mov dword ptr [g_menuTimer598 + 0x4], 0x4090e000
-
-    check_idle_timeout:
-        fld qword ptr [g_menuTimer598]
-        fcomp qword ptr [g_menuTickCoefficients + 0x40]
-        fnstsw ax
-        test ah, 1
-        jne short advance_wave_timer
-        fld qword ptr [g_menuTimer598]
-        fsub qword ptr [g_menuTickCoefficients + 0x40]
-        call _ftol
-        mov esi, eax
-        mov ecx, 0xa8
-        cdq
-        idiv ecx
-        test edx, edx
-        jne short advance_wave_timer
-        mov eax, esi
-        cdq
-        idiv ecx
-        cmp eax, 0x10
-        jge short advance_wave_timer
-        mov dword ptr [g_menuUnknown4be58c], 1
-
-    advance_wave_timer:
-        mov eax, dword ptr [g_menuTimer5a8 + 0x4]
-        mov ecx, dword ptr [g_menuTimer5a8]
-        and eax, 0x7fffffff
-        or eax, ecx
-        je short advance_settings_timer
-        fld qword ptr [g_menuTimer5a8]
-        fadd qword ptr [g_menuStepDeltaTime]
-        fcom qword ptr [g_menuTickCoefficients + 0x8]
-        fstp qword ptr [g_menuTimer5a8]
-        fnstsw ax
-        test ah, 1
-        jne short advance_settings_timer
-        mov dword ptr [g_menuTimer5a8], ebx
-        mov dword ptr [g_menuTimer5a8 + 0x4], ebx
-
-    advance_settings_timer:
-        mov eax, dword ptr [g_menuTransitionTimerA + 0x4]
-        mov ecx, dword ptr [g_menuTransitionTimerA]
-        and eax, 0x7fffffff
-        or eax, ecx
-        je short advance_multiplayer_timer
-        fld qword ptr [g_menuTransitionTimerA]
-        fadd qword ptr [g_menuStepDeltaTime]
-        fcom qword ptr [g_menuTickCoefficients + 0x8]
-        fstp qword ptr [g_menuTransitionTimerA]
-        fnstsw ax
-        test ah, 1
-        jne short advance_multiplayer_timer
-        call Menu_ApplySettings
-        push 0x597
-        push offset g_menuPersistentSettings
-        push offset g_menuSettingsText
-        call File_Write
-        mov dword ptr [g_menuUnknown4be828], 1
-        mov dword ptr [g_menuUnknown4be5a0], 3
-        add esp, 0xc
-
-    advance_multiplayer_timer:
-        mov eax, dword ptr [g_menuTransitionTimerStorageB + 0x4]
-        mov ecx, dword ptr [g_menuTransitionTimerStorageB]
-        and eax, 0x7fffffff
-        or eax, ecx
-        je advance_controller_timer
-        fld qword ptr [g_menuStepDeltaTime]
-        fadd qword ptr [g_menuTransitionTimerStorageB]
-        fcom qword ptr [g_menuTickCoefficients + 0x8]
-        fstp qword ptr [g_menuTransitionTimerStorageB]
-        fnstsw ax
-        test ah, 1
-        jne short advance_controller_timer
-        mov eax, dword ptr [g_menuCarNetworkState + TickNetworkState]
-        cmp eax, 2
-        jne short prepare_network_sync
-        call Menu_ApplySettings
-        mov eax, dword ptr [g_menuCarNetworkState + TickNetworkState]
-        cmp eax, 2
-        je short check_network_sync
-
-    prepare_network_sync:
-        /* The equality flags survive until the synchronization branch. */
-        mov eax, dword ptr [g_menuCarNetworkState + TickNetworkReady]
-        cmp eax, 1
-        jge short sync_if_ready
-        mov dword ptr [g_menuCarNetworkState + TickNetworkReady], 1
-
-    check_network_sync:
-        cmp dword ptr [g_menuCarNetworkState + TickNetworkReady], 1
-
-    sync_if_ready:
-        jne short save_multiplayer_settings
-        push offset g_menuPersistentSettings
-        push offset g_menuCarNetworkState + TickNetworkState
-        call Menu_SyncMultiplayerTransition
-        add esp, 8
-
-    save_multiplayer_settings:
-        push 0x597
-        push offset g_menuPersistentSettings
-        push offset g_menuSettingsText
-        call File_Write
-        add esp, 0xc
-        mov dword ptr [g_menuStartupTables + TickLoadSettings], ebx
-        mov dword ptr [g_menuUnknown4be828], 1
-        mov dword ptr [g_menuUnknown4be5a0], 2
-
-    advance_controller_timer:
-        mov eax, dword ptr [g_menuUnknown4be87c]
-        test eax, eax
-        jle short check_controller_page
-        add eax, 0x1b
-        mov dword ptr [g_menuUnknown4be87c], eax
-
-    check_controller_page:
-        mov eax, dword ptr [g_menuPageRuntime + TickSavedPage]
-        mov ecx, dword ptr [g_menuItemPointers + 0x10]
-        cmp ecx, eax
-        je short check_controller_prompt
-        mov ecx, dword ptr [g_menuItemPointers + 0x14]
-        cmp ecx, eax
-        jne short clear_controller_timer
-
-    check_controller_prompt:
-        fild dword ptr [g_menuUnknown4be87c]
-        fcom qword ptr [g_menuTickCoefficients + 0x48]
-        fstp qword ptr [esp + TickScratch]
-        fnstsw ax
-        test ah, 1
-        jne short check_controller_timeout
-        fld qword ptr [esp + TickScratch]
-        fcomp qword ptr [g_menuTickCoefficients + 0x50]
-        fnstsw ax
-        test ah, 1
-        je short check_controller_timeout
-        mov dword ptr [g_menuUnknown4bf554], 1
-        jmp short advance_first_notice_timer
-
-    check_controller_timeout:
-        mov eax, dword ptr [g_menuUnknown4be87c]
-        cmp eax, 0x190
-        jl short advance_first_notice_timer
-
-    clear_controller_timer:
-        mov dword ptr [g_menuUnknown4be87c], ebx
-        mov dword ptr [g_menuUnknown4be5fc], ebx
-
-    advance_first_notice_timer:
-        mov eax, dword ptr [g_menuUnknown4be594]
-        test eax, eax
-        jle short check_first_notice_timer
-        add eax, 0x1b
-        mov dword ptr [g_menuUnknown4be594], eax
-
-    check_first_notice_timer:
-        mov eax, dword ptr [g_menuUnknown4be594]
-        cmp eax, 0x258
-        jl short advance_second_notice_timer
-        mov dword ptr [g_menuUnknown4be594], ebx
-
-    advance_second_notice_timer:
-        mov eax, dword ptr [g_menuUnknown4be588]
-        test eax, eax
-        jle short check_second_notice_timer
-        add eax, 0x1b
-        mov dword ptr [g_menuUnknown4be588], eax
-
-    check_second_notice_timer:
-        mov eax, dword ptr [g_menuUnknown4be588]
-        cmp eax, 0x258
-        jl short advance_preview_notice_timer
-        mov dword ptr [g_menuUnknown4be588], ebx
-
-    advance_preview_notice_timer:
-        mov eax, dword ptr [g_menuUnknown4be724]
-        test eax, eax
-        jle short check_preview_notice
-        add eax, 0x1b
-        mov dword ptr [g_menuUnknown4be724], eax
-
-    check_preview_notice:
-        mov eax, dword ptr [g_menuPageRuntime + TickSavedPage]
-        mov ecx, dword ptr [g_menuItemPointers + 0x18]
-        cmp ecx, eax
-        jne short clear_preview_notice_timer
-        fild dword ptr [g_menuUnknown4be724]
-        fcom qword ptr [g_menuTickCoefficients + 0x58]
-        fstp qword ptr [esp + TickScratch]
-        fnstsw ax
-        test ah, 1
-        jne short check_preview_notice_timeout
-        fld qword ptr [esp + TickScratch]
-        fcomp qword ptr [g_menuTickCoefficients + 0x60]
-        fnstsw ax
-        test ah, 1
-        je short check_preview_notice_timeout
-        mov dword ptr [g_menuUnknown4be728], 1
-        jmp short check_cd_poll_enabled
-
-    check_preview_notice_timeout:
-        mov eax, dword ptr [g_menuUnknown4be724]
-        cmp eax, 0x190
-        jl short check_cd_poll_enabled
-
-    clear_preview_notice_timer:
-        mov dword ptr [g_menuUnknown4be724], ebx
-
-    check_cd_poll_enabled:
-        mov eax, dword ptr [g_menuPersistentSettings + 0xfb]
-        test eax, eax
-        je advance_idle_prompt_timer
-        mov eax, dword ptr [g_menuTimer850 + 0x4]
-        mov ecx, dword ptr [g_menuTimer850]
-        and eax, 0x7fffffff
-        or eax, ecx
-        je short poll_cd_playback
-        fld qword ptr [g_menuTimer850]
-        fcomp qword ptr [g_menuTickCoefficients + 0x10]
-        fnstsw ax
-        test ah, 1
-        jne advance_idle_prompt_timer
-
-    poll_cd_playback:
-        mov eax, dword ptr [g_menuPageRuntime + TickSavedPage]
-        mov ecx, dword ptr [g_menuItemPointers + 0x54]
-        cmp ecx, eax
-        je short advance_idle_prompt_timer
-        mov eax, dword ptr [g_menuUnknown4be608]
-        add eax, 0x1b
-        mov dword ptr [g_menuUnknown4be608], eax
-        cmp eax, 0x7d0
-        jle short advance_idle_prompt_timer
-        mov dword ptr [g_menuUnknown4be608], ebx
-        call Audio_IsCDPlaying
-        test eax, eax
-        jne short advance_idle_prompt_timer
-        call Audio_SilenceOutputThunk
-        call Audio_CheckCDMediaPresent
-        mov eax, dword ptr [g_cdAudioMediaPresent]
-        cmp eax, 1
-        jne short advance_idle_prompt_timer
-        call Audio_InitCDTracks
-        mov eax, dword ptr [g_menuPersistentSettings + 0xf7]
-        cmp eax, -1
-        jne short choose_configured_cd_track
-        call Crt_Random
-        imul eax, dword ptr [g_cdTrackCount]
-        cdq
-        and edx, 0x7fff
-        add eax, edx
-        sar eax, 0xf
-        inc eax
-        jmp short push_cd_track
-
-    choose_configured_cd_track:
-        mov eax, dword ptr [g_menuPersistentSettings + 0xf7]
-        test eax, eax
-        jne short read_configured_cd_track
-        push 7
-        jmp short play_cd_track
-
-    read_configured_cd_track:
-        mov eax, dword ptr [g_menuPersistentSettings + 0xf7]
-
-    push_cd_track:
-        push eax
-
-    play_cd_track:
-        call Audio_PlayCDTrack
-        add esp, 4
-
-    advance_idle_prompt_timer:
-        mov eax, dword ptr [g_menuUnknown4bf564]
-        test eax, eax
-        je short continue_tick_if_active
-        add eax, 0x1b
-        mov dword ptr [g_menuUnknown4bf564], eax
-        fild dword ptr [g_menuUnknown4bf564]
-        fcomp qword ptr [g_menuTickCoefficients + 0x68]
-        fnstsw ax
-        test ah, 0x41
-        jne short continue_tick_if_active
-        mov dword ptr [g_menuUnknown4be58c], 1
-        mov dword ptr [g_menuUnknown4bf564], ebx
-
-    continue_tick_if_active:
-        mov eax, dword ptr [g_menuUnknown4be828]
-        test eax, eax
-        jne return_tick_result
-        mov eax, dword ptr [g_menuSubState]
-        test eax, eax
-        jne return_tick_result
-        fld qword ptr [g_menuDeltaTime]
-        inc dword ptr [g_menuTickStepIndex]
-        call _ftol
-        cmp eax, dword ptr [g_menuTickStepIndex]
-        jge advance_tick
-
-    begin_frame_render:
-        /* Select the palette blend from the live CDP timer. */
-        mov eax, dword ptr [g_menuTimer850 + 0x4]
-        mov ecx, dword ptr [g_menuTimer850]
-        and eax, 0x7fffffff
-        or eax, ecx
-        je update_cd_volume
-        fld qword ptr [g_menuTimer850]
-        fcomp qword ptr [g_menuTickCoefficients + 0x8]
-        fnstsw ax
-        test ah, 1
-        jne short check_cdp_fade_out
-        fld qword ptr [g_menuTimer850]
-        fcomp qword ptr [g_menuTickCoefficients + 0x70]
-        fnstsw ax
-        test ah, 1
-        je short check_cdp_fade_out
-        fld qword ptr [g_menuTimer850]
-        fsub qword ptr [g_menuTickCoefficients + 0x8]
-        fmul qword ptr [g_menuTickCoefficients + 0x78]
-        call _ftol
-        push eax
-        mov ecx, dword ptr [g_menuCdpStream + TickCdpPalette]
-        mov eax, dword ptr [g_menuUnknown4be720]
-        mov edx, dword ptr [g_menuUnknown4be580]
-        push eax
-        push ecx
-        jmp short apply_cdp_blend
-
-    check_cdp_fade_out:
-        fld qword ptr [g_menuTimer850]
-        fcomp qword ptr [g_menuTickCoefficients + 0x80]
-        fnstsw ax
-        test ah, 1
-        jne short check_intro_fade_in
-        fld qword ptr [g_menuTimer850]
-        fcomp qword ptr [g_menuTickCoefficients + 0x10]
-        fnstsw ax
-        test ah, 1
-        je short check_intro_fade_in
-        fld qword ptr [g_menuTimer850]
-        fsub qword ptr [g_menuTickCoefficients + 0x80]
-        fmul qword ptr [g_menuTickCoefficients + 0x78]
-        call _ftol
-        push eax
-        mov ecx, dword ptr [g_menuUnknown4be580]
-        mov eax, dword ptr [g_menuUnknown4be720]
-        mov edx, dword ptr [g_menuCdpStream + TickCdpPalette]
-        push eax
-        push ecx
-
-    apply_cdp_blend:
-        push edx
-        call Color_BlendPalette
-        add esp, 0x10
-        mov ecx, dword ptr [g_menuUnknown4be720]
-        push ecx
-        call Gfx_SetPaletteNative
-        add esp, 4
-
-    check_intro_fade_in:
-        fld qword ptr [g_menuTimer850]
-        fcomp qword ptr [g_menuTickCoefficients + 0x8]
-        fnstsw ax
-        fld qword ptr [g_menuTimer850]
-        test ah, 1
-        je short check_intro_final_fade
-        fmul qword ptr [g_menuTickCoefficients + 0x78]
-        call _ftol
-        push eax
-        mov ecx, dword ptr [g_menuUnknown4be580]
-        mov eax, dword ptr [g_menuUnknown4be720]
-        mov edx, dword ptr [g_menuPaletteData]
-        push eax
-        push ecx
-        push edx
-        call Color_BlendPalette
-        add esp, 0x10
-        mov ecx, dword ptr [g_menuUnknown4be720]
-        push ecx
-        call Gfx_SetPaletteNative
-        add esp, 4
-        jmp update_cd_volume
-
-    check_intro_final_fade:
-        fcomp qword ptr [g_menuTickCoefficients + 0x88]
-        fnstsw ax
-        test ah, 1
-        jne short start_intro_voices
-        fld qword ptr [g_menuTimer850]
-        fsub qword ptr [g_menuTickCoefficients + 0x88]
-        fmul qword ptr [g_menuTickCoefficients + 0x78]
-        call _ftol
-        push eax
-        mov ecx, dword ptr [g_menuActivePalette]
-        mov eax, dword ptr [g_menuUnknown4be720]
-        mov edx, dword ptr [g_menuUnknown4be580]
-        push eax
-        push ecx
-        push edx
-        call Color_BlendPalette
-        add esp, 0x10
-        mov ecx, dword ptr [g_menuUnknown4be720]
-        push ecx
-        call Gfx_SetPaletteNative
-        add esp, 4
-        jmp short update_cd_volume
-
-    start_intro_voices:
-        mov eax, dword ptr [g_menuStartupTables + TickIntroFlag]
-        test eax, eax
-        je short update_cd_volume
-        mov edi, dword ptr [g_menuUnknown4be8b8]
-        xor eax, eax
-        mov dword ptr [g_menuStartupTables + TickIntroFlag], 0
-        mov ecx, 0x3e80
-        rep stosd
-        mov edi, dword ptr [g_menuFrameBuffer]
-        mov ecx, 0x3e80
-        rep stosd
-        push 0x5622
-        push 0xfde8
-        push 3
-        push eax
-        call Menu_PlaySound
-        add esp, 0x10
-        mov dword ptr [g_menuUnknown4be8b0], eax
-        push 0x5622
-        push 0xfde8
-        push 3
-        push 0
-        call Menu_PlaySound
-        add esp, 0x10
-        mov dword ptr [g_menuUnknown4be8b4], eax
-
-    update_cd_volume:
-        mov eax, dword ptr [g_menuPersistentSettings + 0xfb]
-        mov ecx, dword ptr [g_menuUnknown4be8bc]
-        cmp ecx, eax
-        je short check_cd_selection_enabled
-        mov dword ptr [g_menuUnknown4be8bc], eax
-        fild dword ptr [g_menuUnknown4be8bc]
-        fmul qword ptr [g_menuTickCoefficients + 0x90]
-        call _ftol
-        push eax
-        call Audio_SetCDAudioEnabled
-        add esp, 4
-
-    check_cd_selection_enabled:
-        mov eax, dword ptr [g_menuPersistentSettings + 0xfb]
-        test eax, eax
-        je update_master_volume
-        mov eax, dword ptr [g_menuTimer850 + 0x4]
-        mov ecx, dword ptr [g_menuTimer850]
-        and eax, 0x7fffffff
-        or eax, ecx
-        je short check_cd_selection
-        fld qword ptr [g_menuTimer850]
-        fcomp qword ptr [g_menuTickCoefficients + 0x10]
-        fnstsw ax
-        test ah, 0x41
-        jne short update_master_volume
-
-    check_cd_selection:
-        mov eax, dword ptr [g_menuPageRuntime + TickSavedPage]
-        mov ecx, dword ptr [g_menuItemPointers + 0x54]
-        cmp ecx, eax
-        je short update_master_volume
-        mov eax, dword ptr [g_menuPersistentSettings + 0xf7]
-        mov ecx, dword ptr [g_menuUnknown4be62c]
-        cmp ecx, eax
-        je short update_master_volume
-        mov dword ptr [g_menuUnknown4be62c], eax
-        call Audio_SilenceOutputThunk
-        call Audio_CheckCDMediaPresent
-        mov eax, dword ptr [g_cdAudioMediaPresent]
-        cmp eax, 1
-        jne short update_master_volume
-        call Audio_InitCDTracks
-        mov eax, dword ptr [g_menuPersistentSettings + 0xf7]
-        cmp eax, -1
-        jne short choose_changed_cd_track
-        call Crt_Random
-        imul eax, dword ptr [g_cdTrackCount]
-        cdq
-        and edx, 0x7fff
-        add eax, edx
-        sar eax, 0xf
-        inc eax
-        jmp short push_changed_cd_track
-
-    choose_changed_cd_track:
-        mov eax, dword ptr [g_menuPersistentSettings + 0xf7]
-        test eax, eax
-        jne short read_changed_cd_track
-        push 7
-        jmp short play_changed_cd_track
-
-    read_changed_cd_track:
-        mov eax, dword ptr [g_menuPersistentSettings + 0xf7]
-
-    push_changed_cd_track:
-        push eax
-
-    play_changed_cd_track:
-        call Audio_PlayCDTrack
-        add esp, 4
-
-    update_master_volume:
-        mov eax, dword ptr [g_menuPersistentSettings + 0xff]
-        mov ecx, eax
-        lea edx, [eax + eax*8]
-        lea eax, [edx + edx*4]
-        lea ebx, [ecx + eax*2]
-        lea edx, [ebx + ebx*8]
-        lea eax, [ecx + edx*8]
-        mov ecx, dword ptr [g_menuMasterVolume]
-        cmp eax, ecx
-        je short check_settings_control
-        mov dword ptr [g_menuMasterVolume], eax
-        test eax, eax
-        jne short enable_initialized_audio
-        mov dword ptr [g_menuAudioEnabled], 0
-        jmp short apply_master_volume
-
-    enable_initialized_audio:
-        mov ecx, dword ptr [g_menuAudioInitialized]
-        test ecx, ecx
-        je short apply_master_volume
-        mov dword ptr [g_menuAudioEnabled], 1
-
-    apply_master_volume:
-        mov ecx, dword ptr [g_menuAudioEnabled]
-        test ecx, ecx
-        je short check_settings_control
-        mov ecx, dword ptr [g_menuAudioInitialized]
-        test ecx, ecx
-        je short check_settings_control
-        push eax
-        call Audio_SetMasterVolume
-        add esp, 4
-
-    check_settings_control:
-        mov eax, dword ptr [g_menuPageRuntime + TickSavedPage]
-        mov ecx, dword ptr [g_menuItemPointers + 0x54]
-        cmp ecx, eax
-        jne short check_scene_initialization
-        mov eax, dword ptr [g_menuStartupTables + TickLoadSettings]
-        test eax, eax
-        jne short check_scene_initialization
-        mov eax, dword ptr [g_menuPageRuntime + TickSettingsControl]
-        mov byte ptr [eax + 0x1c], 1
-
-    check_scene_initialization:
-        fld qword ptr [g_menuTimer850]
-        fcomp qword ptr [g_menuTickCoefficients + 0x10]
-        fnstsw ax
-        test ah, 1
-        jne short update_vehicle_preview
-        mov eax, dword ptr [g_menuUnknown4bf550]
-        test eax, eax
-        je short update_vehicle_preview
-        mov dword ptr [g_menuUnknown4bf550], 0
-        mov esi, offset g_menuCdpFileBuffers
-
-    free_cdp_buffers:
-        /* The cursor stops at the adjacent state cell, past the six slots. */
-        mov eax, dword ptr [esi]
-        add esi, 4
-        push eax
-        call Crt_Delete
-        add esp, 4
-        cmp esi, offset g_menuUnknown4be898
-        jb short free_cdp_buffers
-        call Menu_InitSceneResources
-
-    update_vehicle_preview:
-        call Menu_UpdateVehiclePreview
-        cmp eax, -1
-        jne short check_preview_adjustment
-        push 6
-        push 0
-        call Menu_SetViewDistanceA
-        add esp, 8
-
-    return_tick_result:
-        mov eax, dword ptr [g_menuUnknown4be5a0]
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, TickLocalBytes
-        ret
-
-    check_preview_adjustment:
-        mov eax, dword ptr [g_menuPageRuntime + TickSavedPage]
-        mov ecx, dword ptr [g_menuItemPointers + 0x1c]
-        cmp ecx, eax
-        jne short draw_active_waves
-        mov eax, dword ptr [g_menuUnknown4be634]
-        test eax, eax
-        je short signal_preview_control
-        dec eax
-        mov ecx, dword ptr [g_menuPageRuntime + TickSavedPage]
-        mov dword ptr [ecx + 0x14], eax
-        mov edx, dword ptr [g_menuPageRuntime + TickSettingsControl]
-        mov byte ptr [edx + 0x1c], 1
-        call Menu_UpdateVehiclePreview
-        mov dword ptr [g_menuUnknown4be634], 0
-        jmp short draw_active_waves
-
-    signal_preview_control:
-        mov eax, dword ptr [g_menuPageRuntime + TickSettingsControl]
-        mov byte ptr [eax + 1], 1
-
-    draw_active_waves:
-        mov eax, dword ptr [g_menuTimer5a8 + 0x4]
-        mov ecx, dword ptr [g_menuTimer5a8]
-        and eax, 0x7fffffff
-        or eax, ecx
-        je short check_settings_wave
-        fld qword ptr [g_menuTimer5a8]
-        fmul qword ptr [g_menuTickCoefficients + 0x98]
-        fsub qword ptr [g_menuTickCoefficients + 0xa0]
-        fcom qword ptr [g_menuTickCoefficients]
-        fstp qword ptr [esp + TickScratch]
-        fnstsw ax
-        test ah, 1
-        je short draw_timed_wave
-        xor eax, eax
-        mov dword ptr [esp + TickScratch], eax
-        mov dword ptr [esp + TickScratchHigh], eax
-
-    draw_timed_wave:
-        mov eax, dword ptr [esp + TickScratchHigh]
-        mov ecx, dword ptr [esp + TickScratch]
-        push eax
-        push ecx
-        call Menu_DrawTransitionWave
-        add esp, 8
-
-    check_settings_wave:
-        mov eax, dword ptr [g_menuTransitionTimerA + 0x4]
-        mov ecx, dword ptr [g_menuTransitionTimerA]
-        and eax, 0x7fffffff
-        or eax, ecx
-        je short check_multiplayer_wave
-        fld qword ptr [g_menuTickCoefficients + 0x8]
-        fsub qword ptr [g_menuTransitionTimerA]
-        fmul qword ptr [g_menuTickCoefficients + 0x98]
-        fsub qword ptr [g_menuTickCoefficients + 0xa0]
-        fcom qword ptr [g_menuTickCoefficients]
-        fstp qword ptr [esp + TickScratch]
-        fnstsw ax
-        test ah, 1
-        je short draw_settings_wave
-        xor eax, eax
-        mov dword ptr [esp + TickScratch], eax
-        mov dword ptr [esp + TickScratchHigh], eax
-
-    draw_settings_wave:
-        mov eax, dword ptr [esp + TickScratchHigh]
-        mov ecx, dword ptr [esp + TickScratch]
-        push eax
-        push ecx
-        call Menu_DrawTransitionWave
-        add esp, 8
-
-    check_multiplayer_wave:
-        mov eax, dword ptr [g_menuTransitionTimerStorageB + 0x4]
-        mov ecx, dword ptr [g_menuTransitionTimerStorageB]
-        and eax, 0x7fffffff
-        or eax, ecx
-        je short present_tick_frame
-        fld qword ptr [g_menuTickCoefficients + 0x8]
-        fsub qword ptr [g_menuTransitionTimerStorageB]
-        fmul qword ptr [g_menuTickCoefficients + 0x98]
-        fsub qword ptr [g_menuTickCoefficients + 0xa0]
-        fcom qword ptr [g_menuTickCoefficients]
-        fstp qword ptr [esp + TickScratch]
-        fnstsw ax
-        test ah, 1
-        je short draw_multiplayer_wave
-        xor eax, eax
-        mov dword ptr [esp + TickScratch], eax
-        mov dword ptr [esp + TickScratchHigh], eax
-
-    draw_multiplayer_wave:
-        mov eax, dword ptr [esp + TickScratchHigh]
-        mov ecx, dword ptr [esp + TickScratch]
-        push eax
-        push ecx
-        call Menu_DrawTransitionWave
-        add esp, 8
-
-    present_tick_frame:
-        /* The counter update is interleaved with the register restores. */
-        call Menu_DrawNotifications
-        call Menu_FlipScreen
-        mov eax, dword ptr [g_menuUnknown4be72c]
-        pop ebp
-        inc eax
-        pop edi
-        pop esi
-        mov dword ptr [g_menuUnknown4be72c], eax
-        mov eax, dword ptr [g_menuUnknown4be5a0]
-        pop ebx
-        add esp, TickLocalBytes
-        ret
+    const double *c = g_menuTickCoefficients;
+    uint8_t *settings = (uint8_t *)&g_menuPersistentSettings;
+
+    if (g_menuSubState != 0)
+        return g_menuUnknown4be5a0;
+
+    Gfx_SurfaceRestoreDispatch();
+    g_menuDeltaTime = Menu_GetDeltaTime();
+    Joystick_PollDevices();
+    g_menuTickStepIndex = 0;
+
+    if ((int32_t)g_menuDeltaTime >= 0) {
+        do {
+            int32_t step = g_menuTickStepIndex;
+            int32_t total_steps = (int32_t)g_menuDeltaTime;
+            int32_t j;
+
+            if (total_steps == step) {
+                g_menuStepDeltaTime.value = g_menuDeltaTime - (double)step;
+            } else {
+                g_menuStepDeltaTime.value = 1.0;
+            }
+
+            for (j = 0; j < 2; ++j) {
+                volatile JoystickDeviceState *dev = &g_joystickDevices[j];
+                uint8_t *ctrl;
+                int16_t ax, ay;
+                int32_t abs_ax, abs_ay;
+
+                if (j == 0 && (uint32_t)g_menuItemPointers[5] == g_menuPageRuntime.saved_current_page)
+                    continue;
+                if (j == 1 && (uint32_t)g_menuItemPointers[4] == g_menuPageRuntime.saved_current_page)
+                    continue;
+                if (dev->present == 0 || dev->enabled == 0)
+                    continue;
+
+                if (dev->buttons.bytes[0] != 0) {
+                    if (g_menuUnknown4be830[j] == 0) {
+                        ctrl = g_menuPageRuntime.settings_control;
+                        ctrl[0x1c] = 1;
+                        g_menuUnknown4be830[j] = 1;
+                    }
+                } else {
+                    g_menuUnknown4be830[j] = 0;
+                }
+
+                if (dev->buttons.bytes[1] != 0) {
+                    if (g_menuUnknown4be838[j] == 0) {
+                        ctrl = g_menuPageRuntime.settings_control;
+                        ctrl[1] = 1;
+                        g_menuUnknown4be838[j] = 1;
+                    }
+                } else {
+                    g_menuUnknown4be838[j] = 0;
+                }
+
+                ax = dev->axes[0];
+                abs_ax = (ax < 0) ? -((int32_t)ax) : (int32_t)ax;
+                if (abs_ax > 0x19) {
+                    if (g_menuUnknown4be5e0[j] == 0) {
+                        ctrl = g_menuPageRuntime.settings_control;
+                        if (ax < 0)
+                            ctrl[0xcb] = 1;
+                        else
+                            ctrl[0xcd] = 1;
+                        g_menuUnknown4be5e0[j] = 1;
+                    }
+                } else {
+                    g_menuUnknown4be5e0[j] = 0;
+                }
+
+                ay = dev->axes[1];
+                abs_ay = (ay < 0) ? -((int32_t)ay) : (int32_t)ay;
+                if (abs_ay > 0x19) {
+                    if (g_menuUnknown4be5e8[j] == 0) {
+                        ctrl = g_menuPageRuntime.settings_control;
+                        if (ay < 0)
+                            ctrl[0xc8] = 1;
+                        else
+                            ctrl[0xd0] = 1;
+                        g_menuUnknown4be5e8[j] = 1;
+                    }
+                } else {
+                    g_menuUnknown4be5e8[j] = 0;
+                }
+            }
+
+            Input_PollNative();
+            Menu_TickStub();
+
+            if (Menu_StoredDoubleNonZero(&g_menuTimer850)) {
+                double t = g_menuTimer850.value + g_menuStepDeltaTime.value;
+                g_menuTimer850.value = t;
+                if (!Menu_LeOrUnord(t, c[1]) && Menu_LtOrUnord(g_menuTimer850.value, c[2])) {
+                    double ft = g_menuTimer560.value + g_menuStepDeltaTime.value;
+                    g_menuTimer560.value = ft;
+                    if (!Menu_LtOrUnord(ft, c[3])) {
+                        if (!Menu_LtOrUnord(g_menuTimer560.value, c[3])) {
+                            double w = g_menuTimer560.value;
+                            do {
+                                w -= c[3];
+                            } while (!Menu_LtOrUnord(w, c[3]));
+                            g_menuTimer560.value = w;
+                        }
+                        Menu_UpdateAudio();
+                        if (Menu_CdpDecodeFrame((MenuCdpStream *)&g_menuCdpStream) == 0) {
+                            g_menuUnknown4be56c++;
+                            if (g_menuUnknown4be56c == 6) {
+                                g_menuTimer850.words.low = 0;
+                                g_menuTimer850.words.high = 0x4093f800u;
+                            } else {
+                                g_menuCdpStream.file_data = g_menuCdpFileBuffers[g_menuUnknown4be56c];
+                                Menu_CdpOpenFile((MenuCdpStream *)&g_menuCdpStream);
+                            }
+                        }
+                        if (g_menuCdpStream.current_frame == 2)
+                            Game_SetPalette((const uint8_t *)&g_menuCdpStream);
+                    }
+                }
+
+                if (!Menu_LeOrUnord(g_menuTimer850.value, c[4]))
+                    Gfx_SetViewDistance(0);
+
+                if (!Menu_LtOrUnord(g_menuTimer850.value, c[5])) {
+                    g_menuTimer850.value = 0.0;
+                    Gfx_SetPaletteNative(g_menuActivePalette);
+                    g_menuUnknown4be584 = Audio_ResolveVoiceHandle(g_menuUnknown4be8b0);
+                    if (g_menuUnknown4be584 != NULL)
+                        *(int32_t *)((uint8_t *)g_menuUnknown4be584 + 0x10) = 0;
+                    g_menuUnknown4be584 = Audio_ResolveVoiceHandle(g_menuUnknown4be8b4);
+                    if (g_menuUnknown4be584 != NULL)
+                        *(int32_t *)((uint8_t *)g_menuUnknown4be584 + 0x10) = 0;
+                    Audio_SilenceOutputThunk();
+                    Audio_FreeSampleEntry(0, 0, 3);
+                    g_menuTimer598.words.low = 0x9999999au;
+                    g_menuTimer598.words.high = 0x4090df99u;
+                }
+            }
+
+            if (!Menu_StoredDoubleNonZero(&g_menuTimer850)) {
+                uint32_t page = g_menuPageRuntime.saved_current_page;
+                if ((uint32_t)g_menuItemPointers[0x54 / 4] != page && (uint32_t)g_menuItemPointers[0x20 / 4] != page) {
+                    double t = g_menuTimer598.value + g_menuStepDeltaTime.value;
+                    g_menuTimer598.value = t;
+                    if (!Menu_LtOrUnord(t, c[7]))
+                        g_menuTimer598.value = c[8];
+                    if (!Menu_LtOrUnord(g_menuTimer598.value, c[8])) {
+                        int32_t s = (int32_t)(g_menuTimer598.value - c[8]);
+                        if ((s % 0xa8) == 0 && (s / 0xa8) < 0x10)
+                            g_menuUnknown4be58c = 1;
+                    }
+                }
+            }
+
+            if (Menu_StoredDoubleNonZero(&g_menuTimer5a8)) {
+                double t = g_menuTimer5a8.value + g_menuStepDeltaTime.value;
+                g_menuTimer5a8.value = t;
+                if (!Menu_LtOrUnord(t, c[1]))
+                    g_menuTimer5a8.value = 0.0;
+            }
+
+            if (Menu_DoubleBitsNonZero(g_menuTransitionTimerA)) {
+                double t = g_menuTransitionTimerA + g_menuStepDeltaTime.value;
+                g_menuTransitionTimerA = t;
+                if (!Menu_LtOrUnord(t, c[1])) {
+                    Menu_ApplySettings();
+                    File_Write(g_menuSettingsText.filename, (void *)&g_menuPersistentSettings, 0x597);
+                    g_menuUnknown4be828 = 1;
+                    g_menuUnknown4be5a0 = 3;
+                }
+            }
+
+            if (Menu_StoredDoubleNonZero(&g_menuTransitionTimerStorageB)) {
+                double t = g_menuStepDeltaTime.value + g_menuTransitionTimerStorageB.value;
+                g_menuTransitionTimerStorageB.value = t;
+                if (!Menu_LtOrUnord(t, c[1])) {
+                    if (g_menuCarNetworkState.fields.network_state[0] == 2) {
+                        Menu_ApplySettings();
+                    }
+                    if (g_menuCarNetworkState.fields.network_state[0] != 2 &&
+                        (int32_t)g_menuCarNetworkState.fields.network_state[2] < 1) {
+                        g_menuCarNetworkState.fields.network_state[2] = 1;
+                    }
+                    if (g_menuCarNetworkState.fields.network_state[2] == 1) {
+                        Menu_SyncMultiplayerTransition(&g_menuCarNetworkState.fields.network_state[0],
+                                                       (void *)&g_menuPersistentSettings);
+                    }
+                    File_Write(g_menuSettingsText.filename, (void *)&g_menuPersistentSettings, 0x597);
+                    g_menuStartupTables.resources.load_settings = 0;
+                    g_menuUnknown4be828 = 1;
+                    g_menuUnknown4be5a0 = 2;
+                }
+            }
+
+            if (g_menuUnknown4be87c > 0)
+                g_menuUnknown4be87c += 0x1b;
+            {
+                uint32_t page = g_menuPageRuntime.saved_current_page;
+                if ((uint32_t)g_menuItemPointers[4] == page || (uint32_t)g_menuItemPointers[5] == page) {
+                    double v = (double)g_menuUnknown4be87c;
+                    if (!Menu_LtOrUnord(v, c[9]) && Menu_LtOrUnord(v, c[10])) {
+                        g_menuUnknown4bf554 = 1;
+                    } else if (g_menuUnknown4be87c >= 0x190) {
+                        g_menuUnknown4be87c = 0;
+                        g_menuUnknown4be5fc = 0;
+                    }
+                } else {
+                    g_menuUnknown4be87c = 0;
+                    g_menuUnknown4be5fc = 0;
+                }
+            }
+
+            if (g_menuUnknown4be594 > 0)
+                g_menuUnknown4be594 += 0x1b;
+            if (g_menuUnknown4be594 >= 0x258)
+                g_menuUnknown4be594 = 0;
+
+            if (g_menuUnknown4be588 > 0)
+                g_menuUnknown4be588 += 0x1b;
+            if (g_menuUnknown4be588 >= 0x258)
+                g_menuUnknown4be588 = 0;
+
+            if (g_menuUnknown4be724 > 0)
+                g_menuUnknown4be724 += 0x1b;
+            if ((uint32_t)g_menuItemPointers[6] == g_menuPageRuntime.saved_current_page) {
+                double v = (double)g_menuUnknown4be724;
+                if (!Menu_LtOrUnord(v, c[11]) && Menu_LtOrUnord(v, c[12])) {
+                    g_menuUnknown4be728 = 1;
+                } else if (g_menuUnknown4be724 >= 0x190) {
+                    g_menuUnknown4be724 = 0;
+                }
+            } else {
+                g_menuUnknown4be724 = 0;
+            }
+
+            if (*(const int32_t *)(settings + 0xfb) != 0 &&
+                (!Menu_StoredDoubleNonZero(&g_menuTimer850) || Menu_LtOrUnord(g_menuTimer850.value, c[2])) &&
+                (uint32_t)g_menuItemPointers[0x54 / 4] != g_menuPageRuntime.saved_current_page) {
+                g_menuUnknown4be608 += 0x1b;
+                if (g_menuUnknown4be608 > 0x7d0) {
+                    g_menuUnknown4be608 = 0;
+                    if (Audio_IsCDPlaying() == 0)
+                        Menu_PollAndStartCDTrack();
+                }
+            }
+
+            if (g_menuUnknown4bf564 != 0) {
+                g_menuUnknown4bf564 += 0x1b;
+                if (!Menu_LeOrUnord((double)g_menuUnknown4bf564, c[13])) {
+                    g_menuUnknown4be58c = 1;
+                    g_menuUnknown4bf564 = 0;
+                }
+            }
+
+            if (g_menuUnknown4be828 != 0 || g_menuSubState != 0)
+                return g_menuUnknown4be5a0;
+
+            g_menuTickStepIndex++;
+        } while ((int32_t)g_menuDeltaTime >= g_menuTickStepIndex);
     }
+
+    if (Menu_StoredDoubleNonZero(&g_menuTimer850)) {
+        if (!Menu_LtOrUnord(g_menuTimer850.value, c[1]) && Menu_LtOrUnord(g_menuTimer850.value, c[14])) {
+            Color_BlendPalette(g_menuUnknown4be580, g_menuCdpStream.palette, g_menuUnknown4be720,
+                               (int32_t)((g_menuTimer850.value - c[1]) * c[15]));
+            Gfx_SetPaletteNative(g_menuUnknown4be720);
+        } else if (!Menu_LtOrUnord(g_menuTimer850.value, c[16]) && Menu_LtOrUnord(g_menuTimer850.value, c[2])) {
+            Color_BlendPalette(g_menuCdpStream.palette, g_menuUnknown4be580, g_menuUnknown4be720,
+                               (int32_t)((g_menuTimer850.value - c[16]) * c[15]));
+            Gfx_SetPaletteNative(g_menuUnknown4be720);
+        }
+
+        if (Menu_LtOrUnord(g_menuTimer850.value, c[1])) {
+            Color_BlendPalette(g_menuPaletteData, g_menuUnknown4be580, g_menuUnknown4be720,
+                               (int32_t)(g_menuTimer850.value * c[15]));
+            Gfx_SetPaletteNative(g_menuUnknown4be720);
+        } else if (!Menu_LtOrUnord(g_menuTimer850.value, c[17])) {
+            Color_BlendPalette(g_menuUnknown4be580, g_menuActivePalette, g_menuUnknown4be720,
+                               (int32_t)((g_menuTimer850.value - c[17]) * c[15]));
+            Gfx_SetPaletteNative(g_menuUnknown4be720);
+        } else if (g_menuStartupTables.resources.flag_47dc48 != 0) {
+            uint32_t *dst1 = (uint32_t *)g_menuUnknown4be8b8;
+            uint32_t *dst2 = (uint32_t *)g_menuFrameBuffer;
+            int32_t i;
+            g_menuStartupTables.resources.flag_47dc48 = 0;
+            for (i = 0; i < 0x3e80; ++i)
+                dst1[i] = 0;
+            for (i = 0; i < 0x3e80; ++i)
+                dst2[i] = 0;
+            g_menuUnknown4be8b0 = Menu_PlaySound(0, 3, 0xfde8, 0x5622);
+            g_menuUnknown4be8b4 = Menu_PlaySound(0, 3, 0xfde8, 0x5622);
+        }
+    }
+
+    {
+        int32_t cd_en = *(const int32_t *)(settings + 0xfb);
+        if (g_menuUnknown4be8bc != cd_en) {
+            g_menuUnknown4be8bc = cd_en;
+            Audio_SetCDAudioEnabled((int32_t)((double)g_menuUnknown4be8bc * c[18]));
+        }
+    }
+
+    if (*(const int32_t *)(settings + 0xfb) != 0 &&
+        (!Menu_StoredDoubleNonZero(&g_menuTimer850) || !Menu_LeOrUnord(g_menuTimer850.value, c[2])) &&
+        (uint32_t)g_menuItemPointers[0x54 / 4] != g_menuPageRuntime.saved_current_page) {
+        int32_t cd_track = *(const int32_t *)(settings + 0xf7);
+        if (g_menuUnknown4be62c != cd_track) {
+            g_menuUnknown4be62c = cd_track;
+            Menu_PollAndStartCDTrack();
+        }
+    }
+
+    {
+        int32_t vol = *(const int32_t *)(settings + 0xff) * 6553;
+        if (vol != g_menuMasterVolume) {
+            g_menuMasterVolume = vol;
+            if (vol == 0)
+                g_menuAudioEnabled = 0;
+            else if (g_menuAudioInitialized != 0)
+                g_menuAudioEnabled = 1;
+            if (g_menuAudioEnabled != 0 && g_menuAudioInitialized != 0)
+                Audio_SetMasterVolume(vol);
+        }
+    }
+
+    if ((uint32_t)g_menuItemPointers[0x54 / 4] == g_menuPageRuntime.saved_current_page &&
+        g_menuStartupTables.resources.load_settings == 0) {
+        g_menuPageRuntime.settings_control[0x1c] = 1;
+    }
+
+    if (!Menu_LtOrUnord(g_menuTimer850.value, c[2]) && g_menuUnknown4bf550 != 0) {
+        g_menuUnknown4bf550 = 0;
+        Menu_FreeCdpBuffers();
+        Menu_InitSceneResources();
+    }
+
+    if (Menu_UpdateVehiclePreview() == -1) {
+        Menu_SetViewDistanceA(0, 6);
+        return g_menuUnknown4be5a0;
+    }
+
+    if ((uint32_t)g_menuItemPointers[0x1c / 4] == g_menuPageRuntime.saved_current_page) {
+        if (g_menuUnknown4be634 != 0) {
+            *(int32_t *)((uint8_t *)g_menuPageRuntime.saved_current_page + 0x14) = g_menuUnknown4be634 - 1;
+            g_menuPageRuntime.settings_control[0x1c] = 1;
+            Menu_UpdateVehiclePreview();
+            g_menuUnknown4be634 = 0;
+        } else {
+            g_menuPageRuntime.settings_control[1] = 1;
+        }
+    }
+
+    if (Menu_StoredDoubleNonZero(&g_menuTimer5a8)) {
+        double w = g_menuTimer5a8.value * c[19] - c[20];
+        if (Menu_LtOrUnord(w, c[0]))
+            w = 0.0;
+        Menu_DrawTransitionWave(w);
+    }
+
+    if (Menu_DoubleBitsNonZero(g_menuTransitionTimerA)) {
+        double w = (c[1] - g_menuTransitionTimerA) * c[19] - c[20];
+        if (Menu_LtOrUnord(w, c[0]))
+            w = 0.0;
+        Menu_DrawTransitionWave(w);
+    }
+
+    if (Menu_StoredDoubleNonZero(&g_menuTransitionTimerStorageB)) {
+        double w = (c[1] - g_menuTransitionTimerStorageB.value) * c[19] - c[20];
+        if (Menu_LtOrUnord(w, c[0]))
+            w = 0.0;
+        Menu_DrawTransitionWave(w);
+    }
+
+    Menu_DrawNotifications();
+    Menu_FlipScreen();
+    g_menuUnknown4be72c++;
+    return g_menuUnknown4be5a0;
 }
 
 /*
@@ -15033,15 +14443,13 @@ void Menu_DrawPageFrame(void)
     const volatile int32_t *sprite_descriptor;
 #define FRAME_FTOL(v, out) do { long double conversion = (v); \
     (out) = (int32_t)(uint32_t)(int64_t)conversion; } while (0)
-/* VC4.2 folds/reorders these C products or spills their intermediate. Keep
- * the native m64 reads and the real ST(0)-argument conversion for these five
- * paths. See windows_menu_rotation_numeric_schedule.md for complete-TU trials. */
+/* Pure C rotation factor product matching the documented binary64 schedule.
+ * See windows_menu_rotation_numeric_schedule.md. */
 #define FRAME_ROTATE(factor, out) do { \
-    __asm fld qword ptr [g_menuDeltaTime] \
-    __asm fmul qword ptr [g_menuFrameRotationFactors.units] \
-    __asm fmul qword ptr [factor] \
-    __asm call _ftol \
-    __asm mov out, eax \
+    volatile double _dt = g_menuDeltaTime; \
+    volatile double _step = _dt * g_menuFrameRotationFactors.units; \
+    volatile double _prod = _step * (factor); \
+    (out) = (int32_t)(uint32_t)(int64_t)_prod; \
 } while (0)
 
     editing = g_menuPageRuntime.saved_editor_mode;

@@ -1,0 +1,45 @@
+{
+  "rva": 11264,
+  "symbol": "Menu_Tick",
+  "owner": "decomp/src/menu.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "menu-tick-v1",
+  "scope": "Compare substate early return, multi-step delta loop, joystick page skips/latches, CDP timer decode/wrap/EOF/completion, idle animation, wave/settings/multiplayer timers and sync gate, notices, CD poll/track selection, master volume, intro voice flag and buffer clears, preview adjust, three clamped transition waves, and explicit NaN-bit float comparisons against 0x402c00. Mutate substate early return from g_menuUnknown4be5a0 to +1.",
+  "assumptions": [
+    "Windows x86 cdecl ABI with empty x87 stack on entry, masked FP exceptions, and valid pointers/table indices."
+  ],
+  "exclusions": [
+    "Unmasked FP exceptions, arbitrary faulting pointers, and end-to-end gameplay."
+  ],
+  "fixtures": {
+    "tests/menu_tick/run.py": "9d8940dbc43b8ca2dee3c725262a6662370de74afdf1ca7ff2302c5473b15f31",
+    "tests/menu_tick/caller.c": "9bd754a4330422c752dcbb384ca3a598cc2ac65400b0adfee46cc2ded5c05bad",
+    "tests/integer_edges/run.py": "358d6a88b96fca49e4da817f5f6766bd7e94ef09abccff1404cb66cbf3b25dfb",
+    "tests/font_scan/contract.py": "cbf095437b152f8ff33f0a735545b43c35afc7266c56aa34692858ef423128f4",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_harness_v2.py": "6d1d0b94e244847d7cf02e4edf0c2e385d6382aacfc1a9dddf38cfc4b44f2715",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82",
+    "tools/matching_core.py": "56bd7503aa01043143cef4193d8fdb48a2b4a35598776716fec28171c6c1d42c",
+    "tools/vendor_runtime.py": "746ce6e23d58a049150d14a811f75c2ea5fd51916817ee276c593271e7aca17b",
+    "tools/windows_tracking.py": "9c9c4fcf86246173048f5aab5f50ab1eba1218f6567c207fe91b8a574a701a38",
+    "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
+  },
+  "review": {
+    "commit": "cdb1a89d590f0b22aac23b23638c77c5f63167a8",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/menu-tick-frame-v1",
+    "result": "build/menu-tick/c03849a3e39546a4a05bc56993c047d8/result.json",
+    "result_sha256": "68b6620dafc8d600adf943c609949149aa1434f9590ccce82d78484a91991229",
+    "owner_sha256": "4edc7777984764e753246fff128ab61f539fc28f96168e4468ab0c325c485ea2",
+    "link_report_sha256": "62bfaabccd213fa3ac4a30e47b23d02da1c2c3eb532b3431f7777acfd5210360",
+    "cases_sha256": "1881632d70a39d3e0e61ce3a67bbf3be76dadfed8d8948205cbb78fb130b15e0",
+    "cases": 20,
+    "mutation_detections": 1,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 86
+    }
+  }
+}

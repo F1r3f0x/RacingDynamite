@@ -1,0 +1,22 @@
+{
+  "menu-draw-page-frame-v1": {
+    "rva": "0x9fb0",
+    "coff_symbol": "_Menu_DrawPageFrame",
+    "runner": "tests/menu_draw_page_frame/run.py",
+    "fixtures": [
+      "tests/menu_draw_page_frame/caller.c",
+      "tests/integer_edges/run.py",
+      "tests/font_scan/contract.py",
+      "tests/table_init/contract.py",
+      "tools/port_harness_v2.py",
+      "tools/port_leaf_contract.py",
+      "tools/lisa_port_contract.py",
+      "tools/matching_core.py",
+      "tools/vendor_runtime.py",
+      "tools/windows_tracking.py",
+      "tools/build_directplay_imports.py"
+    ],
+    "evidence_dir": "build/menu-draw-page-frame",
+    "negative_exit": 86
+  }
+}
