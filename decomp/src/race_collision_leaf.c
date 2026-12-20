@@ -35,7 +35,7 @@ const volatile RaceGroundCandidate *__cdecl Race_FindGroundTriangle(int32_t x, i
     *(volatile uint32_t *)(cam + 0x80) = *(const volatile uint32_t *)(config + 0x58);
     *(volatile uint32_t *)(cam + 0x84) = *(const volatile uint32_t *)(config + 0x5c);
     *(volatile int32_t *)(cam + 0x88) = (int32_t)(*(const volatile double *)(config + 0x60));
-    sub_00448C30();
+    Lisa_CollectOrthographicVisibleObjects();
 
     visible_count = (volatile int32_t *)(cam + 0x60);
     visible_cursor = (void * volatile *)g_lisaVisibleObjects;

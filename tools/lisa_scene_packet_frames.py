@@ -7,26 +7,26 @@ from matching_core import compare_function
 from windows_debug import FPO, bind_compiler_frame, debug_overlay
 
 REGIONS = {
-    '_Lisa_EmitPolygon4B5E0': (0x4b5e0, 165, 12),
-    '_Lisa_EmitPolygon4B690': (0x4b690, 210, 16),
-    '_Lisa_EmitPolygon4B770': (0x4b770, 513, 20),
-    '_Lisa_EmitPolygon4B980': (0x4b980, 527, 20),
-    '_Lisa_EmitPolygon4C2E0': (0x4c2e0, 815, 44),
-    '_Lisa_EmitPolygon4C610': (0x4c610, 1160, 44),
-    '_Lisa_EmitPolygon4CB20': (0x4cb20, 989, 44),
-    '_Lisa_EmitPolygon4CF00': (0x4cf00, 492, 20),
-    '_Lisa_EmitPolygon4D0F0': (0x4d0f0, 318, 36),
-    '_Lisa_EmitPolygon4D230': (0x4d230, 355, 36),
-    '_Lisa_EmitPolygon4D3A0': (0x4d3a0, 203, 16),
-    '_Lisa_EmitPolygon4D470': (0x4d470, 209, 24),
-    '_Lisa_EmitPolygon4DBB0': (0x4dbb0, 162, 12),
+    '_Lisa_EmitPointPacket': (0x4b5e0, 165, 12),
+    '_Lisa_EmitZeroTailLinePacket': (0x4b690, 210, 16),
+    '_Lisa_EmitIndexedTriangle48': (0x4b770, 513, 20),
+    '_Lisa_EmitIndexedTriangle56': (0x4b980, 527, 20),
+    '_Lisa_EmitDefaultTexturedBatch': (0x4c2e0, 815, 44),
+    '_Lisa_EmitMipTexturedBatch': (0x4c610, 1160, 44),
+    '_Lisa_EmitDepthBlendTriangle': (0x4cb20, 989, 44),
+    '_Lisa_EmitShadowTriangle': (0x4cf00, 492, 20),
+    '_Lisa_EmitShadedBillboard': (0x4d0f0, 318, 36),
+    '_Lisa_EmitLookupBillboard': (0x4d230, 355, 36),
+    '_Lisa_EmitLinePacket': (0x4d3a0, 203, 16),
+    '_Lisa_EmitPayloadLinePacket': (0x4d470, 209, 24),
+    '_Lisa_EmitShadedPointPacket': (0x4dbb0, 162, 12),
 }
-BILLBOARDS = frozenset({'_Lisa_EmitPolygon4D0F0', '_Lisa_EmitPolygon4D230'})
-SHADOW = '_Lisa_EmitPolygon4CF00'
-INDEXED = frozenset({'_Lisa_EmitPolygon4B770', '_Lisa_EmitPolygon4B980'})
-DEFAULT_BATCH = '_Lisa_EmitPolygon4C2E0'
-MIP_BATCH = '_Lisa_EmitPolygon4C610'
-BLEND = '_Lisa_EmitPolygon4CB20'
+BILLBOARDS = frozenset({'_Lisa_EmitShadedBillboard', '_Lisa_EmitLookupBillboard'})
+SHADOW = '_Lisa_EmitShadowTriangle'
+INDEXED = frozenset({'_Lisa_EmitIndexedTriangle48', '_Lisa_EmitIndexedTriangle56'})
+DEFAULT_BATCH = '_Lisa_EmitDefaultTexturedBatch'
+MIP_BATCH = '_Lisa_EmitMipTexturedBatch'
+BLEND = '_Lisa_EmitDepthBlendTriangle'
 BATCHES = frozenset({DEFAULT_BATCH, MIP_BATCH})
 CACHED = {DEFAULT_BATCH: '_g_lisaDefaultCachedVertices', MIP_BATCH: '_g_lisaMipBatchCachedVertices'}
 ARGUMENTS = {BLEND: 2}

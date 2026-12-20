@@ -19,16 +19,16 @@ TARGET_SHA256 = '7665e4e736bfd6c90790cedbb27e2de7e98a167374eb77933533c54ef0dc878
 REGIONS = {
     '_Lisa_InitRasterizerTables': (0x4f070, 121),
     '_Lisa_InitRasterizerWidthStepsC': (0x4f1e4, 23),
-    '_Lisa_InitRasterizerWorkspaceA': (0x4ff20, 56),
+    '_Lisa_InitRasterizerWorkspacePrimary': (0x4ff20, 56),
     '_Lisa_InitRasterizerReciprocalAddressA': (0x50684, 15),
     '_Lisa_InitRasterizerWidthStepsA': (0x51730, 23),
-    '_Lisa_InitRasterizerWorkspaceB': (0x52010, 56),
+    '_Lisa_InitRasterizerWorkspaceSecondary': (0x52010, 56),
     '_Lisa_InitRasterizerDispatch': (0x52770, 136),
     '_Lisa_InitRasterizerReciprocalAddressB': (0x52ebc, 15),
     '_Lisa_InitRasterizerPerspectiveTables': (0x53c33, 149),
     '_Lisa_InitRasterizerWidthStepsB': (0x5498c, 23),
 }
-PRESENT = frozenset({'_Lisa_InitRasterizerWorkspaceA', '_Lisa_InitRasterizerWorkspaceB',
+PRESENT = frozenset({'_Lisa_InitRasterizerWorkspacePrimary', '_Lisa_InitRasterizerWorkspaceSecondary',
                      '_Lisa_InitRasterizerDispatch'})
 ABSENT = frozenset(REGIONS) - PRESENT
 # These are established original correspondences, not inferred linked addresses.

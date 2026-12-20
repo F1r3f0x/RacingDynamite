@@ -8,13 +8,13 @@ from matching_core import compare_function
 from windows_debug import FPO, bind_compiler_frame, debug_overlay
 
 SOURCE = 'decomp/src/lisa3d.c'
-AFFINE = '_Lisa_EmitPolygon4DC60'
-SLOT21 = '_Lisa_EmitPolygon4D550'
+AFFINE = '_Lisa_EmitAdaptiveTexturedBatch'
+SLOT21 = '_Lisa_EmitDefaultExtendedTexturedBatch'
 EMITTERS = {
     SLOT21: (0x4d550, 1617),
     AFFINE: (0x4dc60, 1352),
-    '_Lisa_EmitPolygon4E1B0': (0x4e1b0, 1869),
-    '_Lisa_EmitPolygon4E900': (0x4e900, 1902),
+    '_Lisa_EmitAdaptivePerspectiveBatch': (0x4e1b0, 1869),
+    '_Lisa_EmitAdaptiveExtendedPerspectiveBatch': (0x4e900, 1902),
 }
 BLEND = '_g_lisaSceneDepthBlendStep'
 BLEND_RVA = 0x7aea0

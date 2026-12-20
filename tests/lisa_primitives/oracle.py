@@ -19,15 +19,15 @@ VERTICES, POLYGON, OBJECT, CURSOR, PACKET, BUCKETS = (
 CALLER, CALLER_SIZE = 0x44c1f0, 239
 CALLER_SHA = '0b26267f0070d184b76b16662b70832e01263e7dbb759af2ef580b83e948b8b4'
 SPECS = {
-    0x4b5e0: ('Lisa_EmitPolygon4B5E0', 165, 1, 12, 24,
+    0x4b5e0: ('Lisa_EmitPointPacket', 165, 1, 12, 24,
              '2693927d01abfc3a25067b1352815ff436b9f11910a1cf4a2ad986309d75ceda'),
-    0x4dbb0: ('Lisa_EmitPolygon4DBB0', 162, 2, 12, 20,
+    0x4dbb0: ('Lisa_EmitShadedPointPacket', 162, 2, 12, 20,
              'accf3ddcb7a2c36c5a1e77760ad4e34487beec81fa308e1faf0d944211bc2931'),
-    0x4d3a0: ('Lisa_EmitPolygon4D3A0', 203, 11, 16, 36,
+    0x4d3a0: ('Lisa_EmitLinePacket', 203, 11, 16, 36,
              'd1e29b263ee23d218996c021a1285576c11e2b30221f6c55804390ba6f1424f8'),
-    0x4b690: ('Lisa_EmitPolygon4B690', 210, 12, 16, 40,
+    0x4b690: ('Lisa_EmitZeroTailLinePacket', 210, 12, 16, 40,
              '0b58e13905dd9a1d585863dd7056bcd9a21255a47b4a9e09afd9c758008bfd8d'),
-    0x4d470: ('Lisa_EmitPolygon4D470', 209, 13, 24, 40,
+    0x4d470: ('Lisa_EmitPayloadLinePacket', 209, 13, 24, 40,
              'ffd27bea9043ad2622fefe9be7e09bc743b824783fcb65fd2e731ae5e4a6b0af'),
 }
 DATA = {'_g_lisaScenePolygon': 0x50dddc, '_g_lisaSceneVertices': 0x50dd8c,

@@ -3,16 +3,16 @@
 #define main batch_protocol_case
 #include "../lisa_batch/caller.c"
 #undef main
-extern void Lisa_EmitPolygon4C2E0(void);
-extern void Lisa_EmitPolygon4DC60(void);
-extern void Lisa_EmitPolygon4E1B0(void);
-extern void Lisa_EmitPolygon4D550(void);
-extern void Lisa_EmitPolygon4E900(void);
-extern void Lisa_EmitPolygon4C610(void);
+extern void Lisa_EmitDefaultTexturedBatch(void);
+extern void Lisa_EmitAdaptiveTexturedBatch(void);
+extern void Lisa_EmitAdaptivePerspectiveBatch(void);
+extern void Lisa_EmitDefaultExtendedTexturedBatch(void);
+extern void Lisa_EmitAdaptiveExtendedPerspectiveBatch(void);
+extern void Lisa_EmitMipTexturedBatch(void);
 typedef void (*Handler)(void);
-static Handler roles[7]={Lisa_EmitPolygon4C2E0,Lisa_EmitPolygon4DC60,
-    Lisa_EmitTexturedPolygonBatch,Lisa_EmitPolygon4E1B0,Lisa_EmitPolygon4D550,
-    Lisa_EmitPolygon4E900,Lisa_EmitPolygon4C610};
+static Handler roles[7]={Lisa_EmitDefaultTexturedBatch,Lisa_EmitAdaptiveTexturedBatch,
+    Lisa_EmitTexturedPolygonBatch,Lisa_EmitAdaptivePerspectiveBatch,Lisa_EmitDefaultExtendedTexturedBatch,
+    Lisa_EmitAdaptiveExtendedPerspectiveBatch,Lisa_EmitMipTexturedBatch};
 static LisaCamera selection_camera;
 static LisaDepthCommand empty_command[1];
 static uint32_t empty_packets[2];

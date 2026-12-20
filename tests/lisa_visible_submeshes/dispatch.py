@@ -61,11 +61,12 @@ def check(root, reference, image, names, caller_obj):
     relocation, = (off for off, n, kind in caller[1] if n == TABLE and kind == 6)
     site = signed_site(linked, relocation, table)
 
-    baseline = {BASE + r['rva']: '_' + r['symbol'] for r in
-                map(json.loads, (root / 'tracking/baseline.jsonl').read_text().splitlines())}
+    tracked = {BASE + r['rva']: '_' + r['symbol_name']
+               for p in sorted((root / 'tracking/records/functions').glob('*.jsonl'))
+               for r in map(json.loads, p.read_text().splitlines()) if r}
     retail_slots = struct.unpack('<24I', reference.get_data(0x9c8e0, 96))
     linked_slots = struct.unpack('<24I', image.get_data(table - base, 96))
-    assert linked_slots == tuple(names[baseline[value]]['address'] for value in retail_slots)
+    assert linked_slots == tuple(names[tracked[value]]['address'] for value in retail_slots)
     return dict(caller_rva=address - base, call_rva=address + site - base,
                 dispatch_rva=table - base, caller_body_sha256=digest(linked),
                 original_caller_sha256=ORIGINAL_SHA, initialized_dispatch_entries=24,

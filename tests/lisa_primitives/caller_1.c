@@ -1,4 +1,4 @@
-extern void Lisa_EmitPolygon4B5E0(void);
-#define PRIMITIVE_HANDLER Lisa_EmitPolygon4B5E0
+extern void Lisa_EmitPointPacket(void);
+#define PRIMITIVE_HANDLER Lisa_EmitPointPacket
 #include "expected_1.h"
 #include "caller.c"

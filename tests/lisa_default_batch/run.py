@@ -18,7 +18,7 @@ from vendor_runtime import game_map
 from windows_tracking import load_target
 
 OWNER = 'decomp/src/lisa3d.c'
-SYMBOL = '_Lisa_EmitPolygon4C2E0'
+SYMBOL = '_Lisa_EmitDefaultTexturedBatch'
 
 
 def check_native(image, map_path, function, caller_obj, caller_symbol, symbol, calls, data, runtime):

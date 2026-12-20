@@ -9,7 +9,7 @@ from vendor_runtime import game_map
 from windows_tracking import load_target
 from table_init.contract import digest
 _check=leaf.check_linked_call
-WRAPPERS=('_Lisa_EmitPolygon4CAA0','_Lisa_EmitPolygon4CAC0','_Lisa_EmitPolygon4CAE0','_Lisa_EmitPolygon4CB00')
+WRAPPERS=('_Lisa_EmitTransparentDepthBlendTriangle','_Lisa_EmitShadedDepthBlendTriangle','_Lisa_EmitBiasedTransparentDepthBlendTriangle','_Lisa_EmitBiasedShadedDepthBlendTriangle')
 def check(image,map_path,function,caller_obj,caller_symbol,symbol,targets,data_targets,runtime):
  result=_check(image,map_path,function,caller_obj,caller_symbol,symbol,targets,data_targets,runtime)
  names=game_map(map_path.read_text());p=pefile.PE(str(image),fast_load=True);base=p.OPTIONAL_HEADER.ImageBase

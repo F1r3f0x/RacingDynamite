@@ -1,6 +1,6 @@
 #include "lisa3d.h"
 
-extern void Lisa_EmitPolygon4DC60(void);
+extern void Lisa_EmitAdaptiveTexturedBatch(void);
 extern void (*g_lisaScenePolygonDispatch[])(void);
 extern volatile int32_t g_lisaScenePolygonsRemaining;
 extern volatile int32_t g_lisaAdaptiveBatchScreenArea;
@@ -84,7 +84,7 @@ int main(void)
     g_lisaSceneResetState = 1;
     g_lisaSceneOrientationMask = 0;
     packets[27] = 0xdeadbeef;
-    if (Lisa_RenderVisibleSubmeshes() != 0 || g_lisaScenePolygonDispatch[17] != Lisa_EmitPolygon4DC60)
+    if (Lisa_RenderVisibleSubmeshes() != 0 || g_lisaScenePolygonDispatch[17] != Lisa_EmitAdaptiveTexturedBatch)
         ExitProcess(11);
     if (camera.depth_command_count != 3 || g_lisaScenePolygonsRemaining != 0)
         ExitProcess(12);

@@ -1,4 +1,4 @@
-"""Check Lisa_InitRasterizerWorkspaceB through the rasterizer callback list."""
+"""Check Lisa_InitRasterizerWorkspaceSecondary through the rasterizer callback list."""
 from pathlib import Path
 import sys
 
@@ -11,7 +11,7 @@ from callbacks import CallbackOracle
 
 
 if __name__ == '__main__':
-    oracle = CallbackOracle(ROOT, '_Lisa_InitRasterizerWorkspaceB')
+    oracle = CallbackOracle(ROOT, '_Lisa_InitRasterizerWorkspaceSecondary')
     outputs = []
     run_contract('lisa-init-workspace-b-v1', oracle, Path(__file__).with_name('caller.c'),
                  'g_lisaRasterizerWorkspaceAllocated = 1;',

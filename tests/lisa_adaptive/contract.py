@@ -226,7 +226,11 @@ class Oracle:
 
 
 def check_native(oracle, image, map_path, function, caller_obj, caller_symbol, symbol, calls, data, runtime):
-    assert caller_symbol == CALLER and symbol == f'_Lisa_EmitPolygon{oracle.entry - BASE:X}' and calls == {'__ftol': FTOL}
+    expected_symbol = {
+        0x44e1b0: '_Lisa_EmitAdaptivePerspectiveBatch',
+        0x44e900: '_Lisa_EmitAdaptiveExtendedPerspectiveBatch',
+    }[oracle.entry]
+    assert caller_symbol == CALLER and symbol == expected_symbol and calls == {'__ftol': FTOL}
     names = game_map(map_path.read_text())
     linked = pefile.PE(str(image), fast_load=True)
     base, address = linked.OPTIONAL_HEADER.ImageBase, names[symbol]['address']

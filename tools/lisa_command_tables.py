@@ -30,7 +30,7 @@ ROLES = (
 )
 CALLBACKS = tuple('_Lisa_InitRasterizer' + name for name in (
     'WidthStepsA', 'WidthStepsB', 'ReciprocalAddressA', 'ReciprocalAddressB',
-    'WorkspaceA', 'Dispatch', 'WorkspaceB', 'WidthStepsC', 'PerspectiveTables'))
+    'WorkspacePrimary', 'Dispatch', 'WorkspaceSecondary', 'WidthStepsC', 'PerspectiveTables'))
 WRAPPED = {
     'DrawRasterTransformedQuad', 'DrawRasterTexturedTriangle', 'DrawRasterWrappedUvTriangle',
     'DrawRasterCompositedTriangle', 'DrawRasterLookupTriangle', 'DrawRasterPerspectiveTriangle',

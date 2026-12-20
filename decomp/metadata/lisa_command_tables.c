@@ -33,9 +33,9 @@ LisaRasterCommandTables g_lisaRasterCommandTables = {
         Lisa_InitRasterizerWidthStepsB,
         Lisa_InitRasterizerReciprocalAddressA,
         Lisa_InitRasterizerReciprocalAddressB,
-        Lisa_InitRasterizerWorkspaceA,
+        Lisa_InitRasterizerWorkspacePrimary,
         Lisa_InitRasterizerDispatch,
-        Lisa_InitRasterizerWorkspaceB,
+        Lisa_InitRasterizerWorkspaceSecondary,
         Lisa_InitRasterizerWidthStepsC,
         Lisa_InitRasterizerPerspectiveTables,
         NULL

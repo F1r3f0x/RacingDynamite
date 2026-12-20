@@ -37,7 +37,7 @@ class LoadOracle(OriginalImage):
                              0x418be0, 0x418bf4, 96, STAGE2)
             self.targets.update(_Mem_FatalOutOfMemory=FATAL, _Color_GenerateTransparencyTable=GENERATE)
             self.bindings.update(_g_variable563CF8=RAW, _g_variable494980=BYTES, _g_pShadeTable5DFE64=SHADE,
-                                 _g_pLisaTransparencyLUT=LISA_TABLE, _g_pLisaShadeTable63C5F4=LISA_SHADE)
+                                 _g_pLisaTransparencyLUT=LISA_TABLE, _g_pLisaShadeTable=LISA_SHADE)
         assert self.image[BYTES-BASE:BYTES-BASE+4] == words(0)
 
     def observe(self, code, mode, index, amount):

@@ -3100,12 +3100,12 @@
         "text": "extern const uint8_t * volatile g_pHudFontData525E58;"
       }
     },
-    "_g_pLisaShadeTable63C5F4": {
+    "_g_pLisaShadeTable": {
       "rva": 2344436,
       "evidence": "docs/ghidra/windows_game_race_state_matching.md",
       "declaration": {
         "source": "decomp/src/race.c",
-        "text": "extern uint8_t * volatile g_pLisaShadeTable63C5F4;"
+        "text": "extern uint8_t * volatile g_pLisaShadeTable;"
       }
     },
     "_g_pLisaTransparencyLUT": {

@@ -1,7 +1,7 @@
 {
   "lisa-cull-v1": {
     "rva": "0x48c30",
-    "coff_symbol": "_sub_00448C30",
+    "coff_symbol": "_Lisa_CollectOrthographicVisibleObjects",
     "runner": "tests/lisa_cull/run.py",
     "fixtures": [
       "tests/lisa_cull/caller.c",

@@ -2676,7 +2676,7 @@ void Race_InitTrackSegments(void)
 
 extern uint8_t * volatile g_variable563CF8;        /* VA 0x00563CF8 */
 extern uint8_t * volatile g_pLisaTransparencyLUT;  /* VA 0x0063C5B4 */
-extern uint8_t * volatile g_pLisaShadeTable63C5F4; /* VA 0x0063C5F4 */
+extern uint8_t * volatile g_pLisaShadeTable; /* VA 0x0063C5F4 */
 
 /* @original Race_InitTransparencyTable (IGN_WIN.EXE @ 0x0041B400, race.c) */
 void Race_InitTransparencyTable(void)
@@ -2701,7 +2701,7 @@ void Race_InitTransparencyTable(void)
     published_table = g_variable563CF8;
     published_shade = g_pShadeTable5DFE64;
     g_pLisaTransparencyLUT = published_table;
-    g_pLisaShadeTable63C5F4 = published_shade;
+    g_pLisaShadeTable = published_shade;
 }
 
 /* Some remaining assembly routines still use explicit x87 intermediates.
@@ -8974,7 +8974,7 @@ void Race_ResetVehicleToRoad(void)
     *(uint32_t *)(lisa_cam + 0x84) = *(const volatile uint32_t *)(config + 0x5c);
     *(int32_t *)(lisa_cam + 0x88) = (int32_t)(*(const volatile double *)(config + 0x60));
 
-    sub_00448C30();
+    Lisa_CollectOrthographicVisibleObjects();
 
     ground = Race_QueryGroundSurface(sum_x, sum_y, sum_z, -1, 0x32);
     if (ground->words[0] == -1) {

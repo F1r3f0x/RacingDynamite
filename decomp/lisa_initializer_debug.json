@@ -34,7 +34,7 @@
       "evidence": "docs/ghidra/windows_lisa_initializer_debug_absence.md"
     },
     {
-      "symbol": "_Lisa_InitRasterizerWorkspaceA",
+      "symbol": "_Lisa_InitRasterizerWorkspacePrimary",
       "rva": 327456,
       "byte_size": 56,
       "routine_sha256": "b3907b76c374cd99b39d2348368744697eb7a43ee49ad266f8f29fc127fc0443",
@@ -85,7 +85,7 @@
       "evidence": "docs/ghidra/windows_lisa_initializer_debug_absence.md"
     },
     {
-      "symbol": "_Lisa_InitRasterizerWorkspaceB",
+      "symbol": "_Lisa_InitRasterizerWorkspaceSecondary",
       "rva": 335888,
       "byte_size": 56,
       "routine_sha256": "bb1db25b8e6241f248ba828b20c8fab1f042f23f54ccc616bae85c7ed5ee5e9c",

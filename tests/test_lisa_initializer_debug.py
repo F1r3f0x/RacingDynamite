@@ -88,7 +88,7 @@ class LisaInitializerDebugTests(unittest.TestCase):
             (root/debug.EVIDENCE).write_text('test evidence fixture')
             for fault in ['scope', 'fingerprint', 'arity', 'boolean', 'target', 'extra', 'order', 'evidence']:
                 data = deepcopy(self.data)
-                if fault == 'scope': data['entries'][0]['symbol'] = '_Lisa_InitRasterizerWorkspaceA'
+                if fault == 'scope': data['entries'][0]['symbol'] = '_Lisa_InitRasterizerWorkspacePrimary'
                 elif fault == 'fingerprint': data['entries'][0]['routine_sha256'] = 'invalid'
                 elif fault == 'arity': data['entries'][0]['compiler_fpo'][3] = 0
                 elif fault == 'boolean': data['entries'][0]['compiler_fpo'][0] = False
@@ -160,7 +160,7 @@ class LisaInitializerDebugTests(unittest.TestCase):
         raw = fpo_fixture(flags=debug.FPO_FLAGS | debug.LNK_REMOVE)
         with self.assertRaisesRegex(ValueError, 'foreign source'):
             list(active_fpo_sections(Coff(raw), self.original, 'decomp/src/menu.c'))
-        for name in ['_Lisa_InitRasterizerWorkspaceA', '_Lisa_InitRasterizerDispatch', '_foreign']:
+        for name in ['_Lisa_InitRasterizerWorkspacePrimary', '_Lisa_InitRasterizerDispatch', '_foreign']:
             raw = fpo_fixture(entries=[(name, (0, 56))], flags=debug.FPO_FLAGS | debug.LNK_REMOVE)
             with self.subTest(symbol=name), patch.object(debug, 'verify_bodies'), self.assertRaises(ValueError):
                 list(active_fpo_sections(Coff(raw), self.original, debug.SOURCE))

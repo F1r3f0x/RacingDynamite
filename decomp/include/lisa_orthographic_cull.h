@@ -17,7 +17,7 @@ typedef char LisaCullNumericLayout[(sizeof(LisaCullNumeric) == 40 &&
     offsetof(LisaCullNumeric, plane_depth) == 24 &&
     offsetof(LisaCullNumeric, stored_1000) == 32 &&
     offsetof(LisaCullNumeric, normal_scale) == 36) ? 1 : -1];
-int32_t sub_00448C30(void);
+int32_t Lisa_CollectOrthographicVisibleObjects(void);
 typedef char LisaCullCameraHomes[(offsetof(LisaCamera, rotation)==24 && offsetof(LisaCamera, unclassified_64)==100)?1:-1];
 typedef char LisaCullObjectHomes[(offsetof(LisaSpatialObject,self)==0 && offsetof(LisaSpatialObject,option_c)==36 && offsetof(LisaSpatialObject,spatial_link)==38 && sizeof(LisaSpatialObject)==42)?1:-1];
 typedef char LisaCullScalarWidths[(sizeof(void*)==4 && sizeof(int32_t)==4 && sizeof(double)==8 && sizeof(long double)==8)?1:-1];

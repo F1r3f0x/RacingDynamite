@@ -2201,7 +2201,7 @@
     },
     {
       "source": "decomp/src/lisa3d.c",
-      "symbol": "_Lisa_InitRasterizerWorkspaceA",
+      "symbol": "_Lisa_InitRasterizerWorkspacePrimary",
       "rva": 327456,
       "byte_size": 56
     },
@@ -2267,7 +2267,7 @@
     },
     {
       "source": "decomp/src/lisa3d.c",
-      "symbol": "_Lisa_InitRasterizerWorkspaceB",
+      "symbol": "_Lisa_InitRasterizerWorkspaceSecondary",
       "rva": 335888,
       "byte_size": 56
     },

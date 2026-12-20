@@ -1,6 +1,6 @@
 {
   "rva": 316752,
-  "symbol": "Lisa_EmitPolygon4D550",
+  "symbol": "Lisa_EmitDefaultExtendedTexturedBatch",
   "owner": "decomp/src/lisa3d.c",
   "form": "c",
   "verdict": "accepted",
@@ -15,29 +15,29 @@
     "Other handlers, downstream rasterization, timing, audio and gameplay."
   ],
   "fixtures": {
-    "tests/lisa_op21_batch/run.py": "e9a3cb6f70e69b382578fc02a0d8607622673629752b10475f86971a35b22ee4",
+    "tests/lisa_op21_batch/run.py": "44de7ce4bfb1db1a143ee7437309b1122889547c9cb683d854d171e453489442",
     "tests/font_scan/contract.py": "cbf095437b152f8ff33f0a735545b43c35afc7266c56aa34692858ef423128f4",
     "tests/lisa_mip_batch/oracle.py": "6b90b6abd5837d5a61e7984cf3ca28a93b489fc6bb143ce877caa4d14e018ad4",
-    "tests/lisa_op21_batch/caller.c": "0e68f439a2018d960445526efc9f763dedb3c6f4977c71614b1f7cea577e8ead",
-    "tests/lisa_visible_submeshes/dispatch.py": "9c071dfd8f5df214d2a70b331e8d9e2a8d16a2a697a3166bb84d189707e0a181",
+    "tests/lisa_op21_batch/caller.c": "12642fe225054d1f689e2d5a074d8646736db8e7b6b54ae356ec3dd6cf45f1b7",
+    "tests/lisa_visible_submeshes/dispatch.py": "de61ebfda1af7bbf445d350c960d4b66cc780b5fb65afefcac7b8af1b64945ac",
     "tools/port_harness_v2.py": "6d1d0b94e244847d7cf02e4edf0c2e385d6382aacfc1a9dddf38cfc4b44f2715",
     "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
     "tests/memory_digest.py": "158eca48eb8feaa4dbb1d05f56eccdcce3d25e61347682f4d997a22282f9a2b2",
     "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
     "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82",
-    "tools/lisa_command_tables.py": "5fe7eb1a455e7cdc87d6480045e3d3a3808695e9baece1c2cbe0772db14c05ea",
+    "tools/lisa_command_tables.py": "4ab447a129d2586203fb4a6a82973a3dbdeaabf99cd201284ca337ac4b1502a8",
     "tools/matching_core.py": "56bd7503aa01043143cef4193d8fdb48a2b4a35598776716fec28171c6c1d42c",
     "tools/vendor_runtime.py": "746ce6e23d58a049150d14a811f75c2ea5fd51916817ee276c593271e7aca17b",
     "tools/windows_tracking.py": "9c9c4fcf86246173048f5aab5f50ab1eba1218f6567c207fe91b8a574a701a38"
   },
   "review": {
-    "commit": "6f6f5bd0358a6efd6c2eb95b0656f45100fc7d68",
+    "commit": "03c07274f12a6910850d5e1a69fcdd90b80b7ab3",
     "source_snapshot_kind": "tree",
-    "source_ref": "refs/candidates/raster-dispatcher-lines-v1",
-    "result": "build/lisa-op21-batch/218ef1459a114d7ba58e65c411bab11a/result.json",
-    "result_sha256": "e494897fd6462bad64a1fcdf457d79d3005a5b2329483b7f98357ce28c55e199",
-    "owner_sha256": "4773f288ca3d6b9117377083a1b3a594c5d8102864d00539897b3486725b2df1",
-    "link_report_sha256": "19cb2de1786cb336ecbdb77964973286be7b26f549d7fa11f8dc70f5afbdb200",
+    "source_ref": "refs/candidates/rename-lisa3d-v1",
+    "result": "build/lisa-op21-batch/5fba8cf3ad864853a1f60fb7e842cd3c/result.json",
+    "result_sha256": "065e0299ca923aa659d1f49b72ee5372cda147a0a9f14ce5941846aa39dd371a",
+    "owner_sha256": "dfbbba157d603f448ae7adc30798331dd6a035b1d76433845a3506bd7c0fc28c",
+    "link_report_sha256": "352e0f50291d560af25f6865e8246f94800cc8ca6e974b4abacd923db003884e",
     "cases_sha256": "51e4aca517a2392d776874fef3eb4b71aed5cfcfa325f96e41fa29697ead58b4",
     "cases": 536,
     "mutation_detections": 12,
@@ -45,5 +45,6 @@
       "candidate": 0,
       "negative": 187
     }
-  }
+  },
+  "baseline_symbol": "Lisa_EmitPolygon4D550"
 }

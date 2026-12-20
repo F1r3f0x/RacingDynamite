@@ -45,7 +45,7 @@ DATA = {
 }
 CALLS = {
     '__ftol': FTOL,
-    '_sub_00448C30': 0x448c30,
+    '_Lisa_CollectOrthographicVisibleObjects': 0x448c30,
 }
 
 CASES = [
@@ -72,7 +72,7 @@ class CollisionLeafOracle:
     def _hook_cull(self, uc, addr, size, _):
         esp = uc.reg_read(UC_X86_REG_ESP)
         ret = struct.unpack('<I', uc.mem_read(esp, 4))[0]
-        self.events.append('_sub_00448C30')
+        self.events.append('_Lisa_CollectOrthographicVisibleObjects')
         uc.reg_write(UC_X86_REG_EAX, 0)
         uc.reg_write(UC_X86_REG_EIP, ret)
         uc.reg_write(UC_X86_REG_ESP, esp + 4)

@@ -55,7 +55,7 @@ int main(void)
         return 44;
     if (records[1].size != 0x20000 || g_pLisaTransparencyLUT != g_variable563CF8 ||
         (uintptr_t)g_variable563CF8 != (((uintptr_t)records[1].pointer + 65535u) & 0xffff0000u) ||
-        g_pLisaShadeTable63C5F4 != &shade)
+        g_pLisaShadeTable != &shade)
         return 45;
     for (source = 0; source < 256; ++source)
         for (destination = 0; destination < 256; ++destination)

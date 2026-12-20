@@ -263,7 +263,7 @@ def compiled(recipe, manifest, root=ROOT):
             _, changes = align_raster_object(raw, raster_owners[source])
             raster_changes.update(changes)
         coff = Coff(raw)
-        if (source, '_sub_00448C30') in expected:
+        if (source, '_Lisa_CollectOrthographicVisibleObjects') in expected:
             lisa_cull_numeric.verify_object(coff)
         if addresses is None and source in (*lisa_scene_placement.SOURCES, network_host_frame.SOURCE,
                                             menu_background_frames.SOURCE, race_road_sequence_frame.SOURCE,

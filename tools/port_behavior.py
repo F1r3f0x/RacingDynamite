@@ -396,7 +396,7 @@ CONTRACTS = {
          'tools/lisa_command_tables.py'),
         Path('build/lisa-object-grid'), 181),
     'lisa-shadow-triangle-v1': Contract(
-        0x4cf00, '_Lisa_EmitPolygon4CF00', 'tests/lisa_shadow/run_shadow.py',
+        0x4cf00, '_Lisa_EmitShadowTriangle', 'tests/lisa_shadow/run_shadow.py',
         ('tests/lisa_shadow/oracle.py', 'tests/lisa_shadow/original_controls.py',
          'tests/lisa_shadow/native_calls.py',
          'tests/lisa_visible_submeshes/dispatch.py',
@@ -407,7 +407,7 @@ CONTRACTS = {
          'tools/vendor_runtime.py', 'tools/lisa_command_tables.py'),
         Path('build/lisa-shadow-triangle'), 181),
     'lisa-billboard-7-v1': Contract(
-        0x4d0f0, '_Lisa_EmitPolygon4D0F0', 'tests/lisa_billboards/run_7.py',
+        0x4d0f0, '_Lisa_EmitShadedBillboard', 'tests/lisa_billboards/run_7.py',
         ('tests/lisa_billboards/run_common.py', 'tests/lisa_billboards/oracle.py',
          'tests/lisa_billboards/original_controls.py', 'tests/lisa_billboards/native_calls.py',
          'tests/lisa_visible_submeshes/dispatch.py',
@@ -418,7 +418,7 @@ CONTRACTS = {
          'tools/matching_core.py', 'tools/vendor_runtime.py', 'tools/lisa_command_tables.py'),
         Path('build/lisa-billboard-7'), 181),
     'lisa-billboard-8-v1': Contract(
-        0x4d230, '_Lisa_EmitPolygon4D230', 'tests/lisa_billboards/run_8.py',
+        0x4d230, '_Lisa_EmitLookupBillboard', 'tests/lisa_billboards/run_8.py',
         ('tests/lisa_billboards/run_common.py', 'tests/lisa_billboards/oracle.py',
          'tests/lisa_billboards/original_controls.py', 'tests/lisa_billboards/native_calls.py',
          'tests/lisa_visible_submeshes/dispatch.py',
@@ -429,7 +429,7 @@ CONTRACTS = {
          'tools/matching_core.py', 'tools/vendor_runtime.py', 'tools/lisa_command_tables.py'),
         Path('build/lisa-billboard-8'), 181),
     'lisa-depth-blend-v1': Contract(
-        0x4cb20, '_Lisa_EmitPolygon4CB20', 'tests/lisa_depth_blend/run_blend.py',
+        0x4cb20, '_Lisa_EmitDepthBlendTriangle', 'tests/lisa_depth_blend/run_blend.py',
         ('tests/lisa_depth_blend/oracle.py', 'tests/lisa_depth_blend/original_controls.py',
          'tests/lisa_depth_blend/native_calls.py',
          'tests/lisa_visible_submeshes/dispatch.py',
@@ -441,7 +441,7 @@ CONTRACTS = {
          'tools/vendor_runtime.py', 'tools/lisa_command_tables.py'),
         Path('build/lisa-depth-blend'), 181),
     'lisa-indexed-15-v1': Contract(
-        0x4b770, '_Lisa_EmitPolygon4B770', 'tests/lisa_indexed/run_15.py',
+        0x4b770, '_Lisa_EmitIndexedTriangle48', 'tests/lisa_indexed/run_15.py',
         ('tests/lisa_indexed/run_common.py', 'tests/lisa_indexed/oracle.py',
          'tests/lisa_indexed/original_controls.py', 'tests/lisa_indexed/native_calls.py',
          'tests/lisa_visible_submeshes/dispatch.py',
@@ -451,7 +451,7 @@ CONTRACTS = {
          'tools/matching_core.py', 'tools/vendor_runtime.py', 'tools/lisa_command_tables.py'),
         Path('build/lisa-indexed-15'), 181),
     'lisa-indexed-16-v1': Contract(
-        0x4b980, '_Lisa_EmitPolygon4B980', 'tests/lisa_indexed/run_16.py',
+        0x4b980, '_Lisa_EmitIndexedTriangle56', 'tests/lisa_indexed/run_16.py',
         ('tests/lisa_indexed/run_common.py', 'tests/lisa_indexed/oracle.py',
          'tests/lisa_indexed/original_controls.py', 'tests/lisa_indexed/native_calls.py',
          'tests/lisa_visible_submeshes/dispatch.py',
@@ -461,7 +461,7 @@ CONTRACTS = {
          'tools/matching_core.py', 'tools/vendor_runtime.py', 'tools/lisa_command_tables.py'),
         Path('build/lisa-indexed-16'), 181),
     'lisa-primitive-1-v1': Contract(
-        0x4b5e0, '_Lisa_EmitPolygon4B5E0', 'tests/lisa_primitives/run_1.py',
+        0x4b5e0, '_Lisa_EmitPointPacket', 'tests/lisa_primitives/run_1.py',
         ('tests/lisa_primitives/run_common.py', 'tests/lisa_primitives/oracle.py',
          'tests/lisa_primitives/original_controls.py', 'tests/lisa_primitives/native_calls.py',
          'tests/lisa_visible_submeshes/dispatch.py',
@@ -472,7 +472,7 @@ CONTRACTS = {
          'tools/vendor_runtime.py', 'tools/lisa_command_tables.py'),
         Path('build/lisa-primitive-1'), 181),
     'lisa-primitive-2-v1': Contract(
-        0x4dbb0, '_Lisa_EmitPolygon4DBB0', 'tests/lisa_primitives/run_2.py',
+        0x4dbb0, '_Lisa_EmitShadedPointPacket', 'tests/lisa_primitives/run_2.py',
         ('tests/lisa_primitives/run_common.py', 'tests/lisa_primitives/oracle.py',
          'tests/lisa_primitives/original_controls.py', 'tests/lisa_primitives/native_calls.py',
          'tests/lisa_visible_submeshes/dispatch.py',
@@ -483,7 +483,7 @@ CONTRACTS = {
          'tools/vendor_runtime.py', 'tools/lisa_command_tables.py'),
         Path('build/lisa-primitive-2'), 181),
     'lisa-primitive-12-v1': Contract(
-        0x4b690, '_Lisa_EmitPolygon4B690', 'tests/lisa_primitives/run_12.py',
+        0x4b690, '_Lisa_EmitZeroTailLinePacket', 'tests/lisa_primitives/run_12.py',
         ('tests/lisa_primitives/run_common.py', 'tests/lisa_primitives/oracle.py',
          'tests/lisa_primitives/original_controls.py', 'tests/lisa_primitives/native_calls.py',
          'tests/lisa_visible_submeshes/dispatch.py',
@@ -494,7 +494,7 @@ CONTRACTS = {
          'tools/vendor_runtime.py', 'tools/lisa_command_tables.py'),
         Path('build/lisa-primitive-12'), 181),
     'lisa-primitive-11-v1': Contract(
-        0x4d3a0, '_Lisa_EmitPolygon4D3A0', 'tests/lisa_primitives/run_11.py',
+        0x4d3a0, '_Lisa_EmitLinePacket', 'tests/lisa_primitives/run_11.py',
         ('tests/lisa_primitives/run_common.py', 'tests/lisa_primitives/oracle.py',
          'tests/lisa_primitives/original_controls.py', 'tests/lisa_primitives/native_calls.py',
          'tests/lisa_visible_submeshes/dispatch.py',
@@ -505,7 +505,7 @@ CONTRACTS = {
          'tools/vendor_runtime.py', 'tools/lisa_command_tables.py'),
         Path('build/lisa-primitive-11'), 181),
     'lisa-primitive-13-v1': Contract(
-        0x4d470, '_Lisa_EmitPolygon4D470', 'tests/lisa_primitives/run_13.py',
+        0x4d470, '_Lisa_EmitPayloadLinePacket', 'tests/lisa_primitives/run_13.py',
         ('tests/lisa_primitives/run_common.py', 'tests/lisa_primitives/oracle.py',
          'tests/lisa_primitives/original_controls.py', 'tests/lisa_primitives/native_calls.py',
          'tests/lisa_visible_submeshes/dispatch.py',
@@ -516,7 +516,7 @@ CONTRACTS = {
          'tools/vendor_runtime.py', 'tools/lisa_command_tables.py'),
         Path('build/lisa-primitive-13'), 181),
     'lisa-default-batch-v1': Contract(
-        0x4c2e0, '_Lisa_EmitPolygon4C2E0', 'tests/lisa_default_batch/run.py',
+        0x4c2e0, '_Lisa_EmitDefaultTexturedBatch', 'tests/lisa_default_batch/run.py',
         ('tests/lisa_default_batch/oracle.py', 'tests/lisa_default_batch/caller.c',
          'tests/lisa_visible_submeshes/dispatch.py', 'tests/lisa_left_clamp/native_binding.py',
          'tests/table_init/contract.py', 'tests/memory_digest.py', 'tools/port_leaf_contract.py',
@@ -531,7 +531,7 @@ CONTRACTS = {
          'tools/vendor_runtime.py', 'tools/windows_tracking.py'),
         Path('build/lisa-perspective-sort'), 185),
     'lisa-adaptive-batch-v1': Contract(
-        0x4dc60, '_Lisa_EmitPolygon4DC60', 'tests/lisa_adaptive_batch/run.py',
+        0x4dc60, '_Lisa_EmitAdaptiveTexturedBatch', 'tests/lisa_adaptive_batch/run.py',
         ('tests/lisa_mip_batch/oracle.py', 'tests/lisa_adaptive_batch/caller.c',
          'tests/lisa_visible_submeshes/dispatch.py', 'tools/port_harness_v2.py',
          'tests/table_init/contract.py', 'tests/memory_digest.py', 'tools/port_leaf_contract.py',
@@ -539,7 +539,7 @@ CONTRACTS = {
          'tools/vendor_runtime.py', 'tools/windows_tracking.py'),
         Path('build/lisa-adaptive-batch'), 186),
     'lisa-op21-batch-v1': Contract(
-        0x4d550, '_Lisa_EmitPolygon4D550', 'tests/lisa_op21_batch/run.py',
+        0x4d550, '_Lisa_EmitDefaultExtendedTexturedBatch', 'tests/lisa_op21_batch/run.py',
         ('tests/font_scan/contract.py', 'tests/lisa_mip_batch/oracle.py', 'tests/lisa_op21_batch/caller.c',
          'tests/lisa_visible_submeshes/dispatch.py', 'tools/port_harness_v2.py',
          'tests/table_init/contract.py', 'tests/memory_digest.py', 'tools/port_leaf_contract.py',
@@ -547,7 +547,7 @@ CONTRACTS = {
          'tools/vendor_runtime.py', 'tools/windows_tracking.py'),
         Path('build/lisa-op21-batch'), 187),
     'lisa-adaptive-17-v1': Contract(
-        0x4e1b0, '_Lisa_EmitPolygon4E1B0', 'tests/lisa_adaptive/run17.py',
+        0x4e1b0, '_Lisa_EmitAdaptivePerspectiveBatch', 'tests/lisa_adaptive/run17.py',
         ('tests/font_scan/contract.py', 'tests/lisa_mip_batch/oracle.py', 'tests/lisa_adaptive/caller17.c',
          'tests/lisa_adaptive/caller.h', 'tests/lisa_adaptive/contract.py', 'tests/lisa_adaptive_batch/run.py',
          'tests/lisa_visible_submeshes/dispatch.py', 'tools/port_harness_v2.py',
@@ -556,7 +556,7 @@ CONTRACTS = {
          'tools/vendor_runtime.py', 'tools/windows_tracking.py'),
         Path('build/lisa-adaptive-17'), 187),
     'lisa-adaptive-21-v1': Contract(
-        0x4e900, '_Lisa_EmitPolygon4E900', 'tests/lisa_adaptive/run21.py',
+        0x4e900, '_Lisa_EmitAdaptiveExtendedPerspectiveBatch', 'tests/lisa_adaptive/run21.py',
         ('tests/font_scan/contract.py', 'tests/lisa_mip_batch/oracle.py', 'tests/lisa_adaptive/caller21.c',
          'tests/lisa_adaptive/caller.h', 'tests/lisa_adaptive/contract.py', 'tests/lisa_adaptive_batch/run.py',
          'tests/lisa_visible_submeshes/dispatch.py', 'tools/port_harness_v2.py',
@@ -565,7 +565,7 @@ CONTRACTS = {
          'tools/vendor_runtime.py', 'tools/windows_tracking.py'),
         Path('build/lisa-adaptive-21'), 187),
     'lisa-mip-batch-v1': Contract(
-        0x4c610, '_Lisa_EmitPolygon4C610', 'tests/lisa_mip_batch/run.py',
+        0x4c610, '_Lisa_EmitMipTexturedBatch', 'tests/lisa_mip_batch/run.py',
         ('tests/lisa_mip_batch/oracle.py', 'tests/lisa_mip_batch/caller.c',
          'tests/lisa_visible_submeshes/dispatch.py', 'tests/lisa_left_clamp/native_binding.py',
          'tests/table_init/contract.py', 'tests/memory_digest.py', 'tools/port_leaf_contract.py',
@@ -1354,7 +1354,7 @@ CONTRACTS = {
          'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
         Path('build/lisa-init-address-b-contract'), 62),
     'lisa-init-workspace-a-v1': Contract(
-        0x4FF20, '_Lisa_InitRasterizerWorkspaceA', 'tests/raster_init/run_workspace_a.py',
+        0x4FF20, '_Lisa_InitRasterizerWorkspacePrimary', 'tests/raster_init/run_workspace_a.py',
         ('tests/raster_init/callbacks.py', 'tests/raster_init/caller.c',
          'tests/table_init/contract.py', 'tools/lisa_command_tables.py',
          'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
@@ -1366,7 +1366,7 @@ CONTRACTS = {
          'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
         Path('build/lisa-init-dispatch-contract'), 64),
     'lisa-init-workspace-b-v1': Contract(
-        0x52010, '_Lisa_InitRasterizerWorkspaceB', 'tests/raster_init/run_workspace_b.py',
+        0x52010, '_Lisa_InitRasterizerWorkspaceSecondary', 'tests/raster_init/run_workspace_b.py',
         ('tests/raster_init/callbacks.py', 'tests/raster_init/caller.c',
          'tests/table_init/contract.py', 'tools/lisa_command_tables.py',
          'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),

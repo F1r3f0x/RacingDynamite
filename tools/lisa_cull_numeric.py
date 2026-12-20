@@ -8,7 +8,7 @@ from import_thunks import relocated_operands
 LABEL = '_g_lisaCullNumeric'
 ORIGINAL = 0x47ae40
 PAYLOAD = struct.pack('<4d2f', 0.01, 0.0017453292519943333, -256.0, 1000.0, 1000.0, 262144.0)
-CONSUMERS = (('_sub_00448C30', 0x48c30, 572, (0, 0)),
+CONSUMERS = (('_Lisa_CollectOrthographicVisibleObjects', 0x48c30, 572, (0, 0)),
              ('_Lisa_CollectVisibleObjects', 0x48e70, 1531, (8, 0, 0)),
              ('_Lisa_CullObjects', 0x49470, 2557, (8, 0, 0, 16, 24, 16, 24, 24, 24, 36, 36, 36, 8, 8, 8)))
 

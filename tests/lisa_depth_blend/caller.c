@@ -6,8 +6,8 @@
 
 extern void *volatile g_lisaActiveShadeTable;
 extern void *volatile g_pLisaTransparencyLUT;
-extern void Lisa_EmitPolygon4CAA0(void),Lisa_EmitPolygon4CAC0(void);
-extern void Lisa_EmitPolygon4CAE0(void),Lisa_EmitPolygon4CB00(void);
+extern void Lisa_EmitTransparentDepthBlendTriangle(void),Lisa_EmitShadedDepthBlendTriangle(void);
+extern void Lisa_EmitBiasedTransparentDepthBlendTriangle(void),Lisa_EmitBiasedShadedDepthBlendTriangle(void);
 struct LisaScenePolygon;
 extern struct LisaScenePolygon *volatile g_lisaScenePolygon;
 extern LisaObjectVertex *volatile g_lisaSceneVertices;
@@ -40,7 +40,7 @@ int main(void)
     uint32_t *poly;
     unsigned trial,i,j;
     unsigned int saved_control=_controlfp(0,0),control,status;
-    void (*wrappers[4])(void)={Lisa_EmitPolygon4CAA0,Lisa_EmitPolygon4CAC0,Lisa_EmitPolygon4CAE0,Lisa_EmitPolygon4CB00};
+    void (*wrappers[4])(void)={Lisa_EmitTransparentDepthBlendTriangle,Lisa_EmitShadedDepthBlendTriangle,Lisa_EmitBiasedTransparentDepthBlendTriangle,Lisa_EmitBiasedShadedDepthBlendTriangle};
     for(trial=0;trial<sizeof(blend_cases)/sizeof(blend_cases[0]);++trial) {
         test=blend_cases+trial;
         memset(&mesh,0xa5,sizeof(mesh));

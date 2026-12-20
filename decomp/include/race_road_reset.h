@@ -28,7 +28,7 @@ extern const double g_raceRoadResetQuarterTurn, g_raceRoadResetZero, g_raceRoadR
 extern const double g_raceRoadResetAngleDegrees, g_raceRoadResetAngleUnits, g_raceRoadResetCameraScale;
 extern char g_raceRoadResetMeshError[31], g_raceRoadResetGroundError[54];
 const volatile RaceRoadResetGroundView *__cdecl Race_QueryGroundSurface(int32_t x, int32_t y, int32_t z, int32_t mask, int32_t margin);
-int32_t __cdecl sub_00448C30(void);
+int32_t __cdecl Lisa_CollectOrthographicVisibleObjects(void);
 void Race_ResetVehicleToRoad(void);
 typedef char RaceRoadResetFrame52[(sizeof(RaceRoadResetFrame)==52)?1:-1];
 typedef char RaceRoadResetEarlyHomes[(offsetof(RaceRoadResetFrame,sum_x)==8 && offsetof(RaceRoadResetFrame,wheel)==12 && offsetof(RaceRoadResetFrame,section)==16)?1:-1];

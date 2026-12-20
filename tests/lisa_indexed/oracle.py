@@ -20,8 +20,8 @@ VERTICES, POLYGON, OBJECT, CURSOR, PACKET, BUCKETS = (
 CALLER, CALLER_SIZE = 0x44c1f0, 239
 CALLER_SHA = '0b26267f0070d184b76b16662b70832e01263e7dbb759af2ef580b83e948b8b4'
 SPECS = {
-    0x4b770: ('Lisa_EmitPolygon4B770',513,15,20,48,'7f2a02cd171d5238b049fc23d64fe1a0f5da0407471169a88e24c5d6962bdf99'),
-    0x4b980: ('Lisa_EmitPolygon4B980',527,16,20,56,'b65f0fa68db91ea872ea0ef8571d05bf4a8cb264d352445c99f53e974bc5351c'),
+    0x4b770: ('Lisa_EmitIndexedTriangle48',513,15,20,48,'7f2a02cd171d5238b049fc23d64fe1a0f5da0407471169a88e24c5d6962bdf99'),
+    0x4b980: ('Lisa_EmitIndexedTriangle56',527,16,20,56,'b65f0fa68db91ea872ea0ef8571d05bf4a8cb264d352445c99f53e974bc5351c'),
 }
 DATA = {'_g_lisaScenePolygon': 0x50dddc, '_g_lisaSceneVertices': 0x50dd8c,
         '_g_lisaSceneCommandCursor': 0x4cdc84, '_g_lisaSceneActiveObject': 0x50dd28,

@@ -26,7 +26,7 @@ from vendor_runtime import game_map, rename_imports
 from windows_tracking import load_target
 
 OWNER = 'decomp/src/lisa3d.c'
-SYMBOL = '_Lisa_EmitPolygon4D550'
+SYMBOL = '_Lisa_EmitDefaultExtendedTexturedBatch'
 SELECTOR = '_Lisa_SelectScenePolygonHandlers'
 ENTRY = 0x44d550
 BODY_HASH = 'fd2cc4443cf1c00896347877fc43624c47155024c3ec17a167adf300cd5312c1'

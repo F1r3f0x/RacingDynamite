@@ -84,9 +84,9 @@
       "header": "decomp/include/lisa3d.h",
       "symbol_prefixes": [
         "Lisa_",
-        "sub_00448C30",
-        "sub_0044B330",
-        "sub_0044B470"
+        "Lisa_CollectOrthographicVisibleObjects",
+        "Lisa_ReturnZeroStubA",
+        "Lisa_ReturnZeroStubB"
       ],
       "responsibility": "Authenticated Windows scene allocation/camera/spatial storage, rasterizer startup tables, textured and left-edge workspace builders, edge initializers/emitters and retained engine banner; full scene rendering remains pending; complete span consumers and perspective row pipeline with triangle phases and command20/21 wrapper",
       "state": [

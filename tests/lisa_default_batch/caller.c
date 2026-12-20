@@ -1,6 +1,6 @@
 #include "lisa3d.h"
 
-extern void Lisa_EmitPolygon4C2E0(void);
+extern void Lisa_EmitDefaultTexturedBatch(void);
 extern void (*g_lisaScenePolygonDispatch[])(void);
 extern volatile int32_t g_lisaScenePolygonsRemaining;
 extern volatile int32_t g_lisaDefaultDepth;
@@ -60,7 +60,7 @@ int main(void)
     g_lisaRasterClipRightBound = g_lisaRasterClipBottomBound = 4096;
     g_lisaSceneResetState = g_lisaTextureExpansionMode = g_lisaSceneOrientationMask = 0;
     packets[18] = 0xdeadbeef;
-    if (Lisa_RenderVisibleSubmeshes() != 0 || g_lisaScenePolygonDispatch[17] != Lisa_EmitPolygon4C2E0)
+    if (Lisa_RenderVisibleSubmeshes() != 0 || g_lisaScenePolygonDispatch[17] != Lisa_EmitDefaultTexturedBatch)
         ExitProcess(11);
     if (camera.depth_command_count != 2 || g_lisaScenePolygonsRemaining != 0)
         ExitProcess(12);

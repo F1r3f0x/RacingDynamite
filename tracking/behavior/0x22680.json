@@ -13,7 +13,7 @@
     "End-to-end gameplay and unmasked x87 exception traps."
   ],
   "fixtures": {
-    "tests/race_collision_coordinator/run.py": "34bd6e7e6e3d637f2745f4e176d3f3102839be491a05e0c51ca74f33666ff51e",
+    "tests/race_collision_coordinator/run.py": "46394e0ed9dea374bf95a16032e921deb3593e127367d96da2f008fc4bde8fe6",
     "tests/race_collision_coordinator/caller.c": "5b71287f8bac65a996ff0cda157612297860a90b7be373ad499c3856c256aa38",
     "tests/integer_edges/run.py": "358d6a88b96fca49e4da817f5f6766bd7e94ef09abccff1404cb66cbf3b25dfb",
     "tests/font_scan/contract.py": "cbf095437b152f8ff33f0a735545b43c35afc7266c56aa34692858ef423128f4",
@@ -27,13 +27,13 @@
     "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
   },
   "review": {
-    "commit": "45150c92bc81d1815958a1ca1e936721819859d9",
+    "commit": "03c07274f12a6910850d5e1a69fcdd90b80b7ab3",
     "source_snapshot_kind": "tree",
-    "source_ref": "refs/candidates/rename-small-and-race-v1",
-    "result": "build/race-collision-coordinator/480b2da523e94bf7bcd0fd2d27f55674/result.json",
-    "result_sha256": "54b27f5fff105a9810532b9a2bfb1f4351d5ed8145195dc87d2cbba15594ce08",
-    "owner_sha256": "7848431d6cd3bd9d1656c5cf852e6d5b02fc0c4d1f0a83614190dccfbe7a3973",
-    "link_report_sha256": "b6f8dce9c04496db2136995069892bde2775574d5d96984d89de5909a102a6ff",
+    "source_ref": "refs/candidates/rename-lisa3d-v1",
+    "result": "build/race-collision-coordinator/66547f45223e43549114e5f2f99c44a0/result.json",
+    "result_sha256": "b9b6021b36dbc964245c5ba83d39635e2e06bf7bfe17465dad3b6d47ffaaf6e9",
+    "owner_sha256": "fee78c04e516e87b99bf5c1a2b97c6508efe626050ef755e76cd6e4056347484",
+    "link_report_sha256": "79e480aff99bf2db539b96f6ee09b3eb8b85a290368137d967b64d478356abc1",
     "cases_sha256": "ff76da852a52cc4fd07893b75f372c90293c77faa45da798e608044c98c08e14",
     "cases": 10,
     "mutation_detections": 7,

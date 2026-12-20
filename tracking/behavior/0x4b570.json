@@ -26,11 +26,11 @@
     "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
   },
   "review": {
-    "commit": "b870c6e590750656b6c3821d7e0e2f11b1cb510f",
-    "result": "build/lisa-depth-contract/b549e2bee3024c56a9f53a62e5089c77/result.json",
-    "result_sha256": "230528c7b32809cdfba1722583c791d3976489a7329911d61831bb773f9a7f40",
-    "owner_sha256": "ac2d0f1bcf49dc4647ffc0e80d99ca914a856d38bd0bfbafd95231dbfcf7bd98",
-    "link_report_sha256": "5d4fdf818c85da954196505ff3933e1b75f72a2b6ecd390c2754f54a6c39019d",
+    "commit": "5bc3fcb6d7cf410fd142bde105207e9398478c0e",
+    "result": "build/lisa-depth-contract/ecd79af98edf469aafc70377dfb56c6c/result.json",
+    "result_sha256": "337f75adfa9839f066f7f49dd9b365e22845fdf9fdd8db1abeeea8dce47021fd",
+    "owner_sha256": "dfbbba157d603f448ae7adc30798331dd6a035b1d76433845a3506bd7c0fc28c",
+    "link_report_sha256": "79e480aff99bf2db539b96f6ee09b3eb8b85a290368137d967b64d478356abc1",
     "cases_sha256": "6715c0ecec3e1fd8f5877a626990c00ea5012a29dbd5a612d94a02fbe35be2ff",
     "cases": 33,
     "mutation_detections": 1,

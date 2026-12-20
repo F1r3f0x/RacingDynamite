@@ -1,6 +1,6 @@
 {
   "rva": 298032,
-  "symbol": "sub_00448C30",
+  "symbol": "Lisa_CollectOrthographicVisibleObjects",
   "owner": "decomp/src/lisa3d.c",
   "form": "c",
   "verdict": "accepted",
@@ -15,12 +15,12 @@
   ],
   "fixtures": {
     "tests/lisa_cull/run.py": "5058c408f235d13ed80a4548d6b796974126b7fc864e661e13f2fdc04498f622",
-    "tests/lisa_cull/caller.c": "72ef089767d6800725c65332f8898dd849afabdce8d94697265ef1755ca7d38f",
+    "tests/lisa_cull/caller.c": "2083afafbf82e1ee153a47646c872c68ba374d9b72aad8595adc1d4e1870138c",
     "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
     "tests/font_scan/contract.py": "cbf095437b152f8ff33f0a735545b43c35afc7266c56aa34692858ef423128f4",
     "tools/port_harness_v2.py": "6d1d0b94e244847d7cf02e4edf0c2e385d6382aacfc1a9dddf38cfc4b44f2715",
     "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
-    "tools/lisa_command_tables.py": "5fe7eb1a455e7cdc87d6480045e3d3a3808695e9baece1c2cbe0772db14c05ea",
+    "tools/lisa_command_tables.py": "4ab447a129d2586203fb4a6a82973a3dbdeaabf99cd201284ca337ac4b1502a8",
     "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82",
     "tools/matching_core.py": "56bd7503aa01043143cef4193d8fdb48a2b4a35598776716fec28171c6c1d42c",
     "tools/vendor_runtime.py": "746ce6e23d58a049150d14a811f75c2ea5fd51916817ee276c593271e7aca17b",
@@ -28,13 +28,13 @@
     "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
   },
   "review": {
-    "commit": "6f6f5bd0358a6efd6c2eb95b0656f45100fc7d68",
+    "commit": "03c07274f12a6910850d5e1a69fcdd90b80b7ab3",
     "source_snapshot_kind": "tree",
-    "source_ref": "refs/candidates/raster-dispatcher-lines-v1",
-    "result": "build/lisa-cull/d20efb6fd0ff47a19c31a36fdb9361fd/result.json",
-    "result_sha256": "6da1ebaa8292174be8a8e3146fb68da8b7d59272c7b086f70c07daf492d6bfa6",
-    "owner_sha256": "4773f288ca3d6b9117377083a1b3a594c5d8102864d00539897b3486725b2df1",
-    "link_report_sha256": "19cb2de1786cb336ecbdb77964973286be7b26f549d7fa11f8dc70f5afbdb200",
+    "source_ref": "refs/candidates/rename-lisa3d-v1",
+    "result": "build/lisa-cull/dab5e90df8c54abbab92be68d5c6eca5/result.json",
+    "result_sha256": "5e353198e2d70a40028e530511fc9afaf72bfd1f51371ede84058726cc6490f4",
+    "owner_sha256": "dfbbba157d603f448ae7adc30798331dd6a035b1d76433845a3506bd7c0fc28c",
+    "link_report_sha256": "352e0f50291d560af25f6865e8246f94800cc8ca6e974b4abacd923db003884e",
     "cases_sha256": "ffc870f64de181ffd7d7b1b707e8cfc7b756110175077fb9918744ad71d8d0c6",
     "cases": 102,
     "mutation_detections": 34,
@@ -42,5 +42,6 @@
       "candidate": 0,
       "negative": 47
     }
-  }
+  },
+  "baseline_symbol": "sub_00448C30"
 }

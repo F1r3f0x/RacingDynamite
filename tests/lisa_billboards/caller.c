@@ -4,7 +4,7 @@
 #include <float.h>
 #include <stdio.h>
 extern void *volatile g_lisaActiveShadeTable;
-extern uint8_t *volatile g_pLisaShadeTable63C5F4;
+extern uint8_t *volatile g_pLisaShadeTable;
 struct LisaScenePolygon;
 extern struct LisaScenePolygon *volatile g_lisaScenePolygon;
 extern LisaObjectVertex *volatile g_lisaSceneVertices;
@@ -59,7 +59,7 @@ int main(void)
         g_lisaDepthCommands=commands;g_lisaRasterPacketStorage=(uint8_t *)packets;
         g_lisaDepthBuckets=bucket_storage+BUCKET_PREFIX;
         g_lisaActiveShadeTable=(void *)(uintptr_t)0x776000u;
-        g_pLisaShadeTable63C5F4=(uint8_t *)(uintptr_t)0x777000u;
+        g_pLisaShadeTable=(uint8_t *)(uintptr_t)0x777000u;
         g_lisaTextureExpansionMode=g_lisaSceneResetState=0;
         if(g_lisaScenePolygonDispatch[BILLBOARD_SLOT]!=BILLBOARD_HANDLER)return 180;
         control=(test->control&0x300)==0?_PC_24:(test->control&0x300)==0x200?_PC_53:_PC_64;

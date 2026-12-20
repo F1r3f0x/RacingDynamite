@@ -87,11 +87,11 @@
       "va": 4978012,
       "evidence": "docs/ghidra/windows_menu_shutdown.md"
     },
-    "?billboardWidth@?1??Lisa_EmitPolygon4D230@@9@9": {
+    "?billboardWidth@?1??Lisa_EmitLookupBillboard@@9@9": {
       "va": 4697776,
       "evidence": "docs/ghidra/windows_lisa_billboard.md"
     },
-    "?billboardSize@?1??Lisa_EmitPolygon4D0F0@@9@9": {
+    "?billboardSize@?1??Lisa_EmitShadedBillboard@@9@9": {
       "va": 4697764,
       "evidence": "docs/ghidra/windows_lisa_billboard.md"
     },
@@ -1891,7 +1891,7 @@
       "va": 4802944,
       "evidence": "docs/ghidra/windows_game_race_state_matching.md"
     },
-    "_g_pLisaShadeTable63C5F4": {
+    "_g_pLisaShadeTable": {
       "va": 6538740,
       "evidence": "docs/ghidra/windows_game_race_state_matching.md"
     },
@@ -10891,7 +10891,7 @@
       "va": 4697768,
       "evidence": "docs/ghidra/windows_lisa_billboard.md"
     },
-    "?billboardHeight@?1??Lisa_EmitPolygon4D230@@9@9": {
+    "?billboardHeight@?1??Lisa_EmitLookupBillboard@@9@9": {
       "va": 4697784,
       "evidence": "docs/ghidra/windows_lisa_billboard.md"
     },

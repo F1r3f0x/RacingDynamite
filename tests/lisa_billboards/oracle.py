@@ -15,14 +15,14 @@ RAM,END=0x760000,0x780000
 VERTICES,POLYGON,OBJECT,CURSOR,PACKET,BUCKETS=0x761000,0x762000,0x763000,0x764000,0x765000,0x768000
 CAMERA,MIPS,LOOKUP=0x76e000,0x76f020,0x776000
 CALLER,CALLER_SIZE,CALLER_SHA=0x44c1f0,239,'0b26267f0070d184b76b16662b70832e01263e7dbb759af2ef580b83e948b8b4'
-SPECS={0x4d0f0:('Lisa_EmitPolygon4D0F0',318,7,'e1e5d0dd509422ac6e0f6a47f812c2fbdebc6508e001ef0be03e0b4cde8dd828'),
- 0x4d230:('Lisa_EmitPolygon4D230',355,8,'7cb57d5d7bf2b8ed3d5398de5cd72849b8395d8c2fa34e265dde48a7032703ba')}
+SPECS={0x4d0f0:('Lisa_EmitShadedBillboard',318,7,'e1e5d0dd509422ac6e0f6a47f812c2fbdebc6508e001ef0be03e0b4cde8dd828'),
+ 0x4d230:('Lisa_EmitLookupBillboard',355,8,'7cb57d5d7bf2b8ed3d5398de5cd72849b8395d8c2fa34e265dde48a7032703ba')}
 COMMON={'_g_lisaScenePolygon':0x50dddc,'_g_lisaSceneVertices':0x50dd8c,
  '_g_lisaSceneCommandCursor':0x4cdc84,'_g_lisaSceneMipBinding':0x4cdc28,
  '_g_lisaSceneActiveObject':0x50dd28,'_g_lisaDepthBuckets':0x63b5e8,'_g_lisaBillboardDepthScale':0x47aea8}
-SIZE='?billboardSize@?1??Lisa_EmitPolygon4D0F0@@9@9'
-WIDTH='?billboardWidth@?1??Lisa_EmitPolygon4D230@@9@9'
-HEIGHT='?billboardHeight@?1??Lisa_EmitPolygon4D230@@9@9'
+SIZE='?billboardSize@?1??Lisa_EmitShadedBillboard@@9@9'
+WIDTH='?billboardWidth@?1??Lisa_EmitLookupBillboard@@9@9'
+HEIGHT='?billboardHeight@?1??Lisa_EmitLookupBillboard@@9@9'
 CONSTANTS={SIZE:(0x47aea4,words(0x40800000)),WIDTH:(0x47aeb0,words(0x3b81848e)),
  HEIGHT:(0x47aeb8,struct.pack('<Q',0x3f73be5a4707089e)),
  '_g_lisaBillboardDepthScale':(0x47aea8,struct.pack('<Q',0x4006666666666666))}
@@ -32,7 +32,7 @@ class Oracle:
   self.rva=rva;self.name,self.extent,self.slot,expected=SPECS[rva]
   self.data_targets=dict(COMMON)
   if self.slot==7:self.data_targets.update({'_g_lisaActiveShadeTable':0x63b5f0,SIZE:0x47aea4})
-  else:self.data_targets.update({'_g_pLisaShadeTable63C5F4':0x63c5f4,'_g_lisaCamera':0x63c5f0,WIDTH:0x47aeb0,HEIGHT:0x47aeb8})
+  else:self.data_targets.update({'_g_pLisaShadeTable':0x63c5f4,'_g_lisaCamera':0x63c5f0,WIDTH:0x47aeb0,HEIGHT:0x47aeb8})
   self.target,raw=load_target(root);p=pefile.PE(data=raw);assert p.OPTIONAL_HEADER.ImageBase==BASE
   assert digest(raw)==self.target['sha256'].lower() and digest(p.get_data(rva,self.extent))==expected
   mapping=json.loads((root/'decomp/matching.json').read_bytes())['global_symbols']
@@ -48,7 +48,7 @@ class Oracle:
   roles=('_g_lisaScenePolygon','_g_lisaSceneVertices','_g_lisaSceneCommandCursor',SIZE,
     '_g_lisaActiveShadeTable','_g_lisaBillboardDepthScale','_g_lisaSceneMipBinding',
     '_g_lisaSceneActiveObject','_g_lisaDepthBuckets') if self.slot==7 else (
-    '_g_lisaScenePolygon','_g_lisaSceneVertices','_g_lisaSceneCommandCursor','_g_pLisaShadeTable63C5F4',
+    '_g_lisaScenePolygon','_g_lisaSceneVertices','_g_lisaSceneCommandCursor','_g_pLisaShadeTable',
     WIDTH,'_g_lisaCamera',HEIGHT,'_g_lisaBillboardDepthScale','_g_lisaSceneMipBinding',
     '_g_lisaSceneActiveObject','_g_lisaDepthBuckets')
   assert first==[self.data_targets[n] for n in roles],first
@@ -66,7 +66,7 @@ class Oracle:
   values=dict(_g_lisaScenePolygon=case.get('polygon',POLYGON),_g_lisaSceneVertices=case.get('vertices',VERTICES),
    _g_lisaSceneCommandCursor=case.get('cursor',CURSOR),_g_lisaSceneMipBinding=case.get('mips',MIPS),
    _g_lisaSceneActiveObject=case.get('object',OBJECT),_g_lisaDepthBuckets=case.get('buckets',BUCKETS),
-   _g_lisaActiveShadeTable=case.get('lookup',LOOKUP),_g_pLisaShadeTable63C5F4=case.get('lookup',LOOKUP+4096),
+   _g_lisaActiveShadeTable=case.get('lookup',LOOKUP),_g_pLisaShadeTable=case.get('lookup',LOOKUP+4096),
    _g_lisaCamera=case.get('camera',CAMERA))
   for n,a in self.data_targets.items():
    if n not in CONSTANTS:put(a,values[n])

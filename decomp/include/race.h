@@ -210,7 +210,7 @@ void Race_InitTransparencyTable(void); /* VA 0x0041B400 */
 #define sub_0041B400 Race_InitTransparencyTable
 extern uint8_t * volatile g_variable563CF8; /* VA 0x00563CF8 */
 extern uint8_t * volatile g_pLisaTransparencyLUT; /* VA 0x0063C5B4 */
-extern uint8_t * volatile g_pLisaShadeTable63C5F4; /* VA 0x0063C5F4 */
+extern uint8_t * volatile g_pLisaShadeTable; /* VA 0x0063C5F4 */
 void Race_SetupVehicles(void); /* VA 0x0041D190 */
 void Race_InitVehicleConfigs(void); /* VA 0x0041E740 */
 #define sub_0041E740 Race_InitVehicleConfigs

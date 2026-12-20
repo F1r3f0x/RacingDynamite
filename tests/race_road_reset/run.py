@@ -84,7 +84,7 @@ DATA = {
 
 CALLS = {
     '_Race_QueryGroundSurface': 0x427dc0,
-    '_sub_00448C30': 0x448c30,
+    '_Lisa_CollectOrthographicVisibleObjects': 0x448c30,
     '_Lisa_SetDynamicObjectMesh': 0x447070,
     '_Log_Printf': 0x45b5c0,
     '_Race_UpdateVehicleObjects': 0x43d540,

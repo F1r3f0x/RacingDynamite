@@ -281,7 +281,7 @@ void Race_StepPhysicsFrame(double elapsed_units)
                 *(uint32_t *)(lisa_cam + 0x84) = *(const uint32_t *)(cfg + 0x5c);
                 *(int32_t *)(lisa_cam + 0x88) = (int32_t)*(const double *)(cfg + 0x60);
 
-                sub_00448C30();
+                Lisa_CollectOrthographicVisibleObjects();
 
                 racer = g_pGameRacerStates + (uint32_t)i * 0x484cu;
                 if (!(fabs(*(double *)(racer + 0x00) - *(double *)(racer + 0x4834)) < g_coordinatorClearanceCacheDistance &&

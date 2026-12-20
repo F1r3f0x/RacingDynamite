@@ -24,7 +24,7 @@ int main(void)
     raw = records[0].pointer;
     table = g_pLisaTransparencyLUT;
     if (!raw || records[0].size != 0x20000 || !table
-            || table != g_variable563CF8 || g_pLisaShadeTable63C5F4 != &shade
+            || table != g_variable563CF8 || g_pLisaShadeTable != &shade
             || (uintptr_t)table != (((uintptr_t)raw + 0xFFFFu) & ~0xFFFFu)
             || g_variable494980 != 0x20300)
         ExitProcess(13);

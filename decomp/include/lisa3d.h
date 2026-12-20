@@ -913,9 +913,9 @@ void Lisa_InitRasterizerWidthStepsA(int32_t width, int32_t height, int32_t mode)
 void Lisa_InitRasterizerWidthStepsB(int32_t width, int32_t height, int32_t mode);
 void Lisa_InitRasterizerReciprocalAddressA(int32_t width, int32_t height, int32_t mode);
 void Lisa_InitRasterizerReciprocalAddressB(int32_t width, int32_t height, int32_t mode);
-void Lisa_InitRasterizerWorkspaceA(int32_t width, int32_t height, int32_t mode);
+void Lisa_InitRasterizerWorkspacePrimary(int32_t width, int32_t height, int32_t mode);
 void Lisa_InitRasterizerDispatch(int32_t width, int32_t height, int32_t mode);
-void Lisa_InitRasterizerWorkspaceB(int32_t width, int32_t height, int32_t mode);
+void Lisa_InitRasterizerWorkspaceSecondary(int32_t width, int32_t height, int32_t mode);
 void Lisa_InitRasterizerWidthStepsC(int32_t width, int32_t height, int32_t mode);
 void Lisa_InitRasterizerPerspectiveTables(int32_t width, int32_t height, int32_t mode);
 int32_t Lisa_InitRasterizerBridge(int32_t width, int32_t height, int32_t mode);

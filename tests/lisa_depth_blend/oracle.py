@@ -17,7 +17,7 @@ from windows_tracking import load_target
 RAM,END=0x760000,0x780000
 VERTICES,POLYGON,OBJECT,CURSOR,PACKET,BUCKETS=(0x761000,0x762000,0x763000,0x764000,0x765000,0x768000)
 CAMERA,MIPS,LOOKUP=0x76e000,0x76f020,0x776000
-RVA,NAME,EXTENT=0x4cb20,'Lisa_EmitPolygon4CB20',989
+RVA,NAME,EXTENT=0x4cb20,'Lisa_EmitDepthBlendTriangle',989
 SHA='ea8aaf53b5fdd73799f20fc8f4ac11d9962be2605f7e38c648d8edcfe952ad54'
 DATA={'_g_lisaScenePolygon':0x50dddc,'_g_lisaSceneVertices':0x50dd8c,
  '_g_lisaSceneCommandCursor':0x4cdc84,'_g_lisaSceneActiveObject':0x50dd28,

@@ -13,9 +13,9 @@ ENTRY,SIZE,SHA=0x44b480,213,'d873db15908346f060b65ee79e51727e7918b2f20e3e330a1ed
 CALLER,CALLER_SIZE,CALLER_SHA=0x44c1f0,239,'0b26267f0070d184b76b16662b70832e01263e7dbb759af2ef580b83e948b8b4'
 RAM,CAMERA,END=0x760000,0x760100,0x761000
 G_CAMERA,TABLE,QUARTER,REMAINDER,EXPANSION,RESET=0x63c5f0,0x49c8e0,0x63b5e4,0x63c5f8,0x49c9b4,0x49c9ac
-HANDLERS={'_Lisa_EmitPolygon4C2E0':0x44c2e0,'_Lisa_EmitPolygon4DC60':0x44dc60,
- '_Lisa_EmitTexturedPolygonBatch':0x44bb90,'_Lisa_EmitPolygon4E1B0':0x44e1b0,
- '_Lisa_EmitPolygon4D550':0x44d550,'_Lisa_EmitPolygon4E900':0x44e900,'_Lisa_EmitPolygon4C610':0x44c610}
+HANDLERS={'_Lisa_EmitDefaultTexturedBatch':0x44c2e0,'_Lisa_EmitAdaptiveTexturedBatch':0x44dc60,
+ '_Lisa_EmitTexturedPolygonBatch':0x44bb90,'_Lisa_EmitAdaptivePerspectiveBatch':0x44e1b0,
+ '_Lisa_EmitDefaultExtendedTexturedBatch':0x44d550,'_Lisa_EmitAdaptiveExtendedPerspectiveBatch':0x44e900,'_Lisa_EmitMipTexturedBatch':0x44c610}
 class Oracle:
  targets={};runtime={}
  data_targets={**HANDLERS,'_g_lisaCamera':G_CAMERA,'_g_lisaScenePolygonDispatch':TABLE,
@@ -23,8 +23,9 @@ class Oracle:
   '_g_lisaTextureExpansionMode':EXPANSION,'_g_lisaSceneResetState':RESET}
  def __init__(self,root):
   self.target,raw=load_target(root);p=pefile.PE(data=raw)
-  baseline={r['symbol']:r['rva'] for r in map(json.loads,(root/'tracking/baseline.jsonl').read_text().splitlines())}
-  assert all(BASE+baseline[name[1:]]==address for name,address in HANDLERS.items())
+  from pathlib import Path
+  tracked={r['symbol_name']:r['rva'] for p in sorted((root/'tracking/records/functions').glob('*.jsonl')) for r in map(json.loads,p.read_text().splitlines()) if r}
+  assert all(BASE+tracked[name[1:]]==address for name,address in HANDLERS.items())
   assert digest(p.get_data(ENTRY-BASE,SIZE))==SHA
   caller=p.get_data(CALLER-BASE,CALLER_SIZE);assert digest(caller)==CALLER_SHA
   self.calls=[CALLER+i for i in range(len(caller)-4) if caller[i]==0xe8 and CALLER+i+5+struct.unpack_from('<i',caller,i+1)[0]==ENTRY]

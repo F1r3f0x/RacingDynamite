@@ -1,6 +1,6 @@
 #include "lisa3d.h"
 
-extern void Lisa_EmitPolygon4D550(void);
+extern void Lisa_EmitDefaultExtendedTexturedBatch(void);
 extern void (*g_lisaScenePolygonDispatch[])(void);
 extern volatile int32_t g_lisaScenePolygonsRemaining;
 extern volatile int32_t g_lisaOp21BatchScreenArea;
@@ -86,7 +86,7 @@ int main(void)
     g_lisaSceneResetState = 1;
     g_lisaSceneOrientationMask = 0;
     packets[51] = 0xdeadbeef;
-    if (Lisa_RenderVisibleSubmeshes() || g_lisaScenePolygonDispatch[21] != Lisa_EmitPolygon4D550)
+    if (Lisa_RenderVisibleSubmeshes() || g_lisaScenePolygonDispatch[21] != Lisa_EmitDefaultExtendedTexturedBatch)
         ExitProcess(11);
     if (camera.depth_command_count != 3 || g_lisaScenePolygonsRemaining || commands[3].packet)
         ExitProcess(12);
@@ -118,7 +118,7 @@ int main(void)
     g_lisaSceneResetState = 0;
     camera.render_pass_options[8] = 0;
     packets[27] = 0xdeadbeef;
-    if (Lisa_RenderVisibleSubmeshes() || g_lisaScenePolygonDispatch[21] != Lisa_EmitPolygon4D550 ||
+    if (Lisa_RenderVisibleSubmeshes() || g_lisaScenePolygonDispatch[21] != Lisa_EmitDefaultExtendedTexturedBatch ||
         camera.depth_command_count != 3 || commands[3].packet || packets[27] != 0xdeadbeef)
         ExitProcess(19);
     for (i = 0; i < 3; ++i) {

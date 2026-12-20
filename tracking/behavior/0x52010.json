@@ -1,6 +1,6 @@
 {
   "rva": 335888,
-  "symbol": "Lisa_InitRasterizerWorkspaceB",
+  "symbol": "Lisa_InitRasterizerWorkspaceSecondary",
   "owner": "decomp/src/lisa3d.c",
   "form": "c",
   "verdict": "accepted",
@@ -14,22 +14,22 @@
     "No resumed faults, arbitrary callback replacement, corruption of the caller frame, unmasked floating exceptions, concurrent allocation or drawing with missing buffers."
   ],
   "fixtures": {
-    "tests/raster_init/run_workspace_b.py": "34a25452313d0e81227296822baa020d4ff562c4862af8f0162948d2dffbb91b",
+    "tests/raster_init/run_workspace_b.py": "f1bc46c3afd56b0aee84514ff1a6e7c9b154ee14c842e250504a70050868ec7f",
     "tests/raster_init/callbacks.py": "b358004bee9b5fb2d20d4bd970525b84566b1d6daae7dec2eb053c97486d517f",
     "tests/raster_init/caller.c": "9ef50119a0a41feb0eb13d285d8b04929e7648f21506d4f68de49bf1e5e09464",
     "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
-    "tools/lisa_command_tables.py": "5fe7eb1a455e7cdc87d6480045e3d3a3808695e9baece1c2cbe0772db14c05ea",
+    "tools/lisa_command_tables.py": "4ab447a129d2586203fb4a6a82973a3dbdeaabf99cd201284ca337ac4b1502a8",
     "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
     "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
   },
   "review": {
-    "commit": "6f6f5bd0358a6efd6c2eb95b0656f45100fc7d68",
+    "commit": "03c07274f12a6910850d5e1a69fcdd90b80b7ab3",
     "source_snapshot_kind": "tree",
-    "source_ref": "refs/candidates/raster-dispatcher-lines-v1",
-    "result": "build/lisa-init-workspace-b-contract/b4d69fdb03134ddba84b73be2bc813e5/result.json",
-    "result_sha256": "fe24cedc741f4d309b1b621dfe53a8ebcfcbb0d6e7dec62dd8c82b7ae78e3bfe",
-    "owner_sha256": "4773f288ca3d6b9117377083a1b3a594c5d8102864d00539897b3486725b2df1",
-    "link_report_sha256": "19cb2de1786cb336ecbdb77964973286be7b26f549d7fa11f8dc70f5afbdb200",
+    "source_ref": "refs/candidates/rename-lisa3d-v1",
+    "result": "build/lisa-init-workspace-b-contract/ef70addf9e7e4caa93a2b8f4fefebd8d/result.json",
+    "result_sha256": "159828da8cc2d79604e4ea7709965995dd492955918668d9757b36660c2c8f42",
+    "owner_sha256": "dfbbba157d603f448ae7adc30798331dd6a035b1d76433845a3506bd7c0fc28c",
+    "link_report_sha256": "352e0f50291d560af25f6865e8246f94800cc8ca6e974b4abacd923db003884e",
     "cases_sha256": "cb09c57b249854c818be6e51b057c7b0b45934cf39ecf8083041a7023d432702",
     "cases": 21,
     "mutation_detections": 9,
@@ -37,5 +37,6 @@
       "candidate": 0,
       "negative": 65
     }
-  }
+  },
+  "baseline_symbol": "Lisa_InitRasterizerWorkspaceB"
 }

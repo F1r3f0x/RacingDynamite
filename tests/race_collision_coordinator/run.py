@@ -101,7 +101,7 @@ CALLS = {
     '_Race_CaptureGhostFrame': 0x445c10,
     '_Math_NormalizeAngleRadians': 0x446330,
     '_Math_WrapRange': 0x446390,
-    '_sub_00448C30': 0x448c30,
+    '_Lisa_CollectOrthographicVisibleObjects': 0x448c30,
     '__ftol': FTOL,
 }
 

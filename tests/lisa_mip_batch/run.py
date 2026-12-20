@@ -18,7 +18,7 @@ from vendor_runtime import game_map
 from windows_tracking import load_target
 
 OWNER = 'decomp/src/lisa3d.c'
-SYMBOL = '_Lisa_EmitPolygon4C610'
+SYMBOL = '_Lisa_EmitMipTexturedBatch'
 SELECTOR = '_Lisa_SelectScenePolygonHandlers'
 
 

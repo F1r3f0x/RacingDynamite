@@ -1308,8 +1308,8 @@ void Lisa_InitRasterizerReciprocalAddressB(int32_t width, int32_t height, int32_
     g_lisaReciprocalTableAddressB = (uintptr_t)g_lisaReciprocalTable >> 2;
 }
 
-/* @original Lisa_InitRasterizerWorkspaceA (IGN_WIN.EXE @ 0x0044FF20, original source unknown) */
-void Lisa_InitRasterizerWorkspaceA(int32_t width, int32_t height, int32_t mode)
+/* @original Lisa_InitRasterizerWorkspacePrimary (IGN_WIN.EXE @ 0x0044FF20, original source unknown) */
+void Lisa_InitRasterizerWorkspacePrimary(int32_t width, int32_t height, int32_t mode)
 {
     if (!g_lisaRasterizerWorkspaceAllocated) {
         g_lisaRasterizerWorkspaceA = malloc(7208);
@@ -1346,8 +1346,8 @@ void Lisa_InitRasterizerDispatch(int32_t width, int32_t height, int32_t mode)
     g_lisaRasterizerDispatch[11] = span + PREFIX_THREE;
 }
 
-/* @original Lisa_InitRasterizerWorkspaceB (IGN_WIN.EXE @ 0x00452010, original source unknown) */
-void Lisa_InitRasterizerWorkspaceB(int32_t width, int32_t height, int32_t mode)
+/* @original Lisa_InitRasterizerWorkspaceSecondary (IGN_WIN.EXE @ 0x00452010, original source unknown) */
+void Lisa_InitRasterizerWorkspaceSecondary(int32_t width, int32_t height, int32_t mode)
 {
     if (!g_lisaRasterizerWorkspaceAllocated) {
         g_lisaRasterizerWorkspaceA = malloc(7208);
@@ -7016,10 +7016,10 @@ batch_culled_advance:
     goto batch_bounds;
 }
 
-/* @original Lisa_EmitPolygon4B560 (IGN_WIN.EXE @ 0x0044B560, original source unknown)
+/* @original Lisa_StopScenePolygons (IGN_WIN.EXE @ 0x0044B560, original source unknown)
  * @fidelity EXACT
  */
-void Lisa_EmitPolygon4B560(void)
+void Lisa_StopScenePolygons(void)
 {
     g_lisaScenePolygonsRemaining = 1;
 }
@@ -7029,10 +7029,10 @@ void Lisa_EmitPolygon4B560(void)
  */
 #pragma optimize("s", on)
 
-/* @original Lisa_EmitPolygon4B5E0 (IGN_WIN.EXE @ 0x0044B5E0, original source unknown)
+/* @original Lisa_EmitPointPacket (IGN_WIN.EXE @ 0x0044B5E0, original source unknown)
  * @fidelity ADAPTED
  */
-void Lisa_EmitPolygon4B5E0(void)
+void Lisa_EmitPointPacket(void)
 {
     volatile uint32_t * volatile polygon;
     volatile uint32_t * volatile vertices;
@@ -7073,10 +7073,10 @@ void Lisa_EmitPolygon4B5E0(void)
 /* VA0063B5F0 is loader-zeroed; the track asset loader supplies the table. */
 extern void *volatile g_lisaActiveShadeTable;
 
-/* @original Lisa_EmitPolygon4DBB0 (IGN_WIN.EXE @ 0x0044DBB0, original source unknown)
+/* @original Lisa_EmitShadedPointPacket (IGN_WIN.EXE @ 0x0044DBB0, original source unknown)
  * @fidelity ADAPTED
  */
-void Lisa_EmitPolygon4DBB0(void)
+void Lisa_EmitShadedPointPacket(void)
 {
     volatile uint32_t * volatile polygon;
     volatile uint32_t * volatile vertices;
@@ -7113,10 +7113,10 @@ void Lisa_EmitPolygon4DBB0(void)
         ((uint32_t)(uintptr_t)polygon + 12u);
 }
 
-/* @original Lisa_EmitPolygon4B690 (IGN_WIN.EXE @ 0x0044B690, original source unknown)
+/* @original Lisa_EmitZeroTailLinePacket (IGN_WIN.EXE @ 0x0044B690, original source unknown)
  * @fidelity ADAPTED
  */
-void Lisa_EmitPolygon4B690(void)
+void Lisa_EmitZeroTailLinePacket(void)
 {
     volatile uint32_t * volatile polygon;
     volatile uint32_t * volatile vertices;
@@ -7167,10 +7167,10 @@ void Lisa_EmitPolygon4B690(void)
         ((uint32_t)(uintptr_t)polygon + 16u);
 }
 
-/* @original Lisa_EmitPolygon4D3A0 (IGN_WIN.EXE @ 0x0044D3A0, original source unknown)
+/* @original Lisa_EmitLinePacket (IGN_WIN.EXE @ 0x0044D3A0, original source unknown)
  * @fidelity ADAPTED
  */
-void Lisa_EmitPolygon4D3A0(void)
+void Lisa_EmitLinePacket(void)
 {
     volatile uint32_t * volatile polygon;
     volatile uint32_t * volatile vertices;
@@ -7220,10 +7220,10 @@ void Lisa_EmitPolygon4D3A0(void)
         ((uint32_t)(uintptr_t)polygon + 16u);
 }
 
-/* @original Lisa_EmitPolygon4D470 (IGN_WIN.EXE @ 0x0044D470, original source unknown)
+/* @original Lisa_EmitPayloadLinePacket (IGN_WIN.EXE @ 0x0044D470, original source unknown)
  * @fidelity ADAPTED
  */
-void Lisa_EmitPolygon4D470(void)
+void Lisa_EmitPayloadLinePacket(void)
 {
     volatile uint32_t * volatile polygon;
     volatile uint32_t * volatile vertices;
@@ -7356,12 +7356,12 @@ typedef char LIFrame_x_delta[(offsetof(LisaIndexedPolygonFrame,x_delta) == 32) ?
 typedef char LIFrame_return_address[(offsetof(LisaIndexedPolygonFrame,return_address) == 36) ? 1 : -1];
 typedef char LIFrameLocals[(LIP_LOCALS == 20) ? 1 : -1];
 
-/* @original Lisa_EmitPolygon4B770 (IGN_WIN.EXE @ 0x0044B770, original source unknown)
+/* @original Lisa_EmitIndexedTriangle48 (IGN_WIN.EXE @ 0x0044B770, original source unknown)
  * @fidelity ADAPTED
  * Complete C packet schedule with live polygon/cursor reloads.
  * See docs/ports/lisa-indexed-triangles.md.
  */
-void Lisa_EmitPolygon4B770(void)
+void Lisa_EmitIndexedTriangle48(void)
 {
     volatile uint32_t * volatile polygon;
     volatile uint32_t * volatile vertices;
@@ -7458,12 +7458,12 @@ consume_polygon:
     g_lisaScenePolygon = (LisaScenePolygon *)(uintptr_t)((uint32_t)(uintptr_t)polygon + 20u);
 }
 
-/* @original Lisa_EmitPolygon4B980 (IGN_WIN.EXE @ 0x0044B980, original source unknown)
+/* @original Lisa_EmitIndexedTriangle56 (IGN_WIN.EXE @ 0x0044B980, original source unknown)
  * @fidelity ADAPTED
  * Complete C packet schedule with live polygon/cursor reloads.
  * See docs/ports/lisa-indexed-triangles.md.
  */
-void Lisa_EmitPolygon4B980(void)
+void Lisa_EmitIndexedTriangle56(void)
 {
     volatile uint32_t * volatile polygon;
     volatile uint32_t * volatile vertices;
@@ -7561,7 +7561,7 @@ consume_polygon:
     g_lisaScenePolygon = (LisaScenePolygon *)(uintptr_t)((uint32_t)(uintptr_t)polygon + 20u);
 }
 
-extern uint8_t * volatile g_pLisaShadeTable63C5F4;
+extern uint8_t * volatile g_pLisaShadeTable;
 
 /* Shared original binary64 operand at VA0047AEA8. */
 const volatile double g_lisaBillboardDepthScale = 2.8;
@@ -7599,12 +7599,12 @@ typedef char LisaBillboardPacket_zero0[(offsetof(LisaSceneBillboardPacket,zero0)
 typedef char LisaBillboardPacket_zero1[(offsetof(LisaSceneBillboardPacket,zero1)==60)?1:-1];
 typedef char LisaBillboardPacket_height[(offsetof(LisaSceneBillboardPacket,height)==64)?1:-1];
 
-/* @original Lisa_EmitPolygon4D0F0 (IGN_WIN.EXE @ 0x0044D0F0, original source unknown)
+/* @original Lisa_EmitShadedBillboard (IGN_WIN.EXE @ 0x0044D0F0, original source unknown)
  * @fidelity ADAPTED
  * Complete C billboard packet and extended products; see docs/ports/lisa-billboards.md.
  */
 #pragma optimize("s", on)
-void Lisa_EmitPolygon4D0F0(void)
+void Lisa_EmitShadedBillboard(void)
 {
     static const volatile float billboardSize = 4.0f;
     volatile uint32_t * volatile polygon;
@@ -7702,12 +7702,12 @@ consume_polygon:
 }
 #pragma optimize("", on)
 
-/* @original Lisa_EmitPolygon4D230 (IGN_WIN.EXE @ 0x0044D230, original source unknown)
+/* @original Lisa_EmitLookupBillboard (IGN_WIN.EXE @ 0x0044D230, original source unknown)
  * @fidelity ADAPTED
  * Complete C billboard packet and extended products; see docs/ports/lisa-billboards.md.
  */
 #pragma optimize("s", on)
-void Lisa_EmitPolygon4D230(void)
+void Lisa_EmitLookupBillboard(void)
 {
     static const volatile float billboardWidth = 0.003952569328248501f;
     static const volatile double billboardHeight = 0.004820206304829848;
@@ -7760,7 +7760,7 @@ void Lisa_EmitPolygon4D230(void)
     u0 = polygon[2];
     packet->u0 = u0;
     u1 = polygon[4];
-    shade = (uint32_t)(uintptr_t)g_pLisaShadeTable63C5F4;
+    shade = (uint32_t)(uintptr_t)g_pLisaShadeTable;
     packet->half_v = half;
     packet->u1 = u1;
     width_coefficient = (double)billboardWidth;
@@ -7812,7 +7812,7 @@ consume_polygon:
 #pragma optimize("", on)
 
 /* Original polygon handlers not yet reconstructed remain explicit dependencies. */
-void Lisa_EmitPolygon4C2E0(void);
+void Lisa_EmitDefaultTexturedBatch(void);
 /* Native packet and borrowed stack views; these types allocate no storage. */
 typedef struct LisaBatchTrianglePacket {
     uint32_t opcode;
@@ -7867,12 +7867,12 @@ typedef char LET_lookup[(offsetof(LisaExpandedTrianglePacket,lookup) == 68) ? 1 
 typedef char LET_UvSize[(sizeof(((LisaExpandedTrianglePacket *)0)->uv) == 24) ? 1 : -1];
 typedef char BATCH_POLYGON_BYTES_Check[(BATCH_POLYGON_BYTES == 44) ? 1 : -1];
 
-/* @original Lisa_EmitPolygon4CB20 (IGN_WIN.EXE @ 0x0044CB20, original source unknown)
+/* @original Lisa_EmitDepthBlendTriangle (IGN_WIN.EXE @ 0x0044CB20, original source unknown)
  * @fidelity ADAPTED
  * Complete C depth-blend helper; see docs/ports/lisa-depth-blend.md.
  */
 #pragma optimize("", on)
-void Lisa_EmitPolygon4CB20(void *lookup, int32_t bias)
+void Lisa_EmitDepthBlendTriangle(void *lookup, int32_t bias)
 {
     volatile LisaScenePolygon * volatile polygon;
     volatile LisaObjectVertex * volatile vertices;
@@ -8046,42 +8046,42 @@ consume_polygon:
     g_lisaScenePolygon = (LisaScenePolygon *)(uintptr_t)((uint32_t)(uintptr_t)polygon + sizeof(LisaScenePolygon));
 }
 
-/* @original Lisa_EmitPolygon4CAA0 (IGN_WIN.EXE @ 0x0044CAA0, original source unknown)
+/* @original Lisa_EmitTransparentDepthBlendTriangle (IGN_WIN.EXE @ 0x0044CAA0, original source unknown)
  * @fidelity EXACT
  */
-void Lisa_EmitPolygon4CAA0(void) { Lisa_EmitPolygon4CB20(g_pLisaTransparencyLUT, 0); }
-/* @original Lisa_EmitPolygon4CAC0 (IGN_WIN.EXE @ 0x0044CAC0, original source unknown)
+void Lisa_EmitTransparentDepthBlendTriangle(void) { Lisa_EmitDepthBlendTriangle(g_pLisaTransparencyLUT, 0); }
+/* @original Lisa_EmitShadedDepthBlendTriangle (IGN_WIN.EXE @ 0x0044CAC0, original source unknown)
  * @fidelity EXACT
  */
-void Lisa_EmitPolygon4CAC0(void) { Lisa_EmitPolygon4CB20(g_lisaActiveShadeTable, 0); }
-/* @original Lisa_EmitPolygon4CAE0 (IGN_WIN.EXE @ 0x0044CAE0, original source unknown)
+void Lisa_EmitShadedDepthBlendTriangle(void) { Lisa_EmitDepthBlendTriangle(g_lisaActiveShadeTable, 0); }
+/* @original Lisa_EmitBiasedTransparentDepthBlendTriangle (IGN_WIN.EXE @ 0x0044CAE0, original source unknown)
  * @fidelity EXACT
  */
-void Lisa_EmitPolygon4CAE0(void) { Lisa_EmitPolygon4CB20(g_pLisaTransparencyLUT, 80); }
-/* @original Lisa_EmitPolygon4CB00 (IGN_WIN.EXE @ 0x0044CB00, original source unknown)
+void Lisa_EmitBiasedTransparentDepthBlendTriangle(void) { Lisa_EmitDepthBlendTriangle(g_pLisaTransparencyLUT, 80); }
+/* @original Lisa_EmitBiasedShadedDepthBlendTriangle (IGN_WIN.EXE @ 0x0044CB00, original source unknown)
  * @fidelity EXACT
  */
-void Lisa_EmitPolygon4CB00(void) { Lisa_EmitPolygon4CB20(g_lisaActiveShadeTable, 80); }
-void Lisa_EmitPolygon4CF00(void);
-void Lisa_EmitPolygon4D550(void);
-void Lisa_EmitPolygon4CAE0(void);
-void Lisa_EmitPolygon4CB00(void);
-void Lisa_EmitPolygon4C610(void);
-void Lisa_EmitPolygon4DC60(void);
-void Lisa_EmitPolygon4E1B0(void);
-void Lisa_EmitPolygon4E900(void);
+void Lisa_EmitBiasedShadedDepthBlendTriangle(void) { Lisa_EmitDepthBlendTriangle(g_lisaActiveShadeTable, 80); }
+void Lisa_EmitShadowTriangle(void);
+void Lisa_EmitDefaultExtendedTexturedBatch(void);
+void Lisa_EmitBiasedTransparentDepthBlendTriangle(void);
+void Lisa_EmitBiasedShadedDepthBlendTriangle(void);
+void Lisa_EmitMipTexturedBatch(void);
+void Lisa_EmitAdaptiveTexturedBatch(void);
+void Lisa_EmitAdaptivePerspectiveBatch(void);
+void Lisa_EmitAdaptiveExtendedPerspectiveBatch(void);
 
 typedef void (*LisaScenePolygonHandler)(void);
 /* VA0049C8E0:24 original relocated pointers; slots17/21 are writable. */
 LisaScenePolygonHandler g_lisaScenePolygonDispatch[24] = {
-    Lisa_EmitPolygon4B560, Lisa_EmitPolygon4B5E0, Lisa_EmitPolygon4DBB0,
-    Lisa_EmitPolygon4B560, Lisa_EmitPolygon4B560, Lisa_EmitPolygon4B560,
-    Lisa_EmitPolygon4B560, Lisa_EmitPolygon4D0F0, Lisa_EmitPolygon4D230,
-    Lisa_EmitPolygon4B560, Lisa_EmitPolygon4B560, Lisa_EmitPolygon4D3A0,
-    Lisa_EmitPolygon4B690, Lisa_EmitPolygon4D470, Lisa_EmitPolygon4B560,
-    Lisa_EmitPolygon4B770, Lisa_EmitPolygon4B980, Lisa_EmitPolygon4C2E0,
-    Lisa_EmitPolygon4CAA0, Lisa_EmitPolygon4CAC0, Lisa_EmitPolygon4CF00,
-    Lisa_EmitPolygon4D550, Lisa_EmitPolygon4CAE0, Lisa_EmitPolygon4CB00
+    Lisa_StopScenePolygons, Lisa_EmitPointPacket, Lisa_EmitShadedPointPacket,
+    Lisa_StopScenePolygons, Lisa_StopScenePolygons, Lisa_StopScenePolygons,
+    Lisa_StopScenePolygons, Lisa_EmitShadedBillboard, Lisa_EmitLookupBillboard,
+    Lisa_StopScenePolygons, Lisa_StopScenePolygons, Lisa_EmitLinePacket,
+    Lisa_EmitZeroTailLinePacket, Lisa_EmitPayloadLinePacket, Lisa_StopScenePolygons,
+    Lisa_EmitIndexedTriangle48, Lisa_EmitIndexedTriangle56, Lisa_EmitDefaultTexturedBatch,
+    Lisa_EmitTransparentDepthBlendTriangle, Lisa_EmitShadedDepthBlendTriangle, Lisa_EmitShadowTriangle,
+    Lisa_EmitDefaultExtendedTexturedBatch, Lisa_EmitBiasedTransparentDepthBlendTriangle, Lisa_EmitBiasedShadedDepthBlendTriangle
 };
 
 /* @original Lisa_SelectScenePolygonHandlers (IGN_WIN.EXE @ 0x0044B480)
@@ -8111,27 +8111,27 @@ void Lisa_SelectScenePolygonHandlers(void)
         if (batch_mode != 0u) {
             dispatch[17] = Lisa_EmitTexturedPolygonBatch;
             if (reset != 0u)
-                dispatch[17] = Lisa_EmitPolygon4E1B0;
+                dispatch[17] = Lisa_EmitAdaptivePerspectiveBatch;
         } else if (reset != 0u) {
-            dispatch[17] = Lisa_EmitPolygon4DC60;
+            dispatch[17] = Lisa_EmitAdaptiveTexturedBatch;
         } else {
-            dispatch[17] = Lisa_EmitPolygon4C2E0;
+            dispatch[17] = Lisa_EmitDefaultTexturedBatch;
         }
         if (reset != 0u)
-            dispatch[21] = Lisa_EmitPolygon4E900;
+            dispatch[21] = Lisa_EmitAdaptiveExtendedPerspectiveBatch;
         else
-            dispatch[21] = Lisa_EmitPolygon4D550;
+            dispatch[21] = Lisa_EmitDefaultExtendedTexturedBatch;
     } else {
         if (batch_mode != 0u) {
             dispatch[17] = Lisa_EmitTexturedPolygonBatch;
         } else {
             reset = (uint32_t)g_lisaSceneResetState;
             if (reset != 0u)
-                dispatch[17] = Lisa_EmitPolygon4C610;
+                dispatch[17] = Lisa_EmitMipTexturedBatch;
             else
-                dispatch[17] = Lisa_EmitPolygon4C2E0;
+                dispatch[17] = Lisa_EmitDefaultTexturedBatch;
         }
-        dispatch[21] = Lisa_EmitPolygon4D550;
+        dispatch[21] = Lisa_EmitDefaultExtendedTexturedBatch;
     }
     camera->depth_command_count = 0;
     camera->secondary_command_count = 0;
@@ -8945,12 +8945,12 @@ typedef char Lisa_ShadowY2Offset[(offsetof(LisaShadowTrianglePacket, y2) == 24) 
 typedef char Lisa_ShadowPayloadOffset[(offsetof(LisaShadowTrianglePacket, payload) == 28) ? 1 : -1];
 typedef char Lisa_ShadowShadeOffset[(offsetof(LisaShadowTrianglePacket, shade) == 32) ? 1 : -1];
 
-/* @original Lisa_EmitPolygon4CF00 (IGN_WIN.EXE @ 0x0044CF00, original source unknown)
+/* @original Lisa_EmitShadowTriangle (IGN_WIN.EXE @ 0x0044CF00, original source unknown)
  * @fidelity ADAPTED
  * Complete C shadow packet, live vertex rereads and conditional depth bias76.
  * See docs/ports/lisa-shadow-triangle.md.
  */
-void Lisa_EmitPolygon4CF00(void)
+void Lisa_EmitShadowTriangle(void)
 {
     volatile uint32_t * volatile polygon;
     volatile LisaObjectVertex * volatile vertices;
@@ -9074,13 +9074,13 @@ extern volatile uint32_t g_lisaDefaultFirstVertexWord;            /* VA004CDBD8 
 extern volatile uint32_t *volatile g_lisaDefaultActivePacket;  /* VA0050DD78 */
 extern volatile int32_t g_lisaDefaultDepth;                       /* VA0050DDB4 */
 
-/* @original Lisa_EmitPolygon4C2E0 (IGN_WIN.EXE @ 0x0044C2E0, original source unknown)
+/* @original Lisa_EmitDefaultTexturedBatch (IGN_WIN.EXE @ 0x0044C2E0, original source unknown)
  * @fidelity ADAPTED
  * Default opcode-17 batch; see docs/ports/lisa-default-batch.md.
  */
 /* VC4.2 otherwise reschedules ordered reads across shared scratch writes. */
 #pragma optimize("g", off)
-void Lisa_EmitPolygon4C2E0(void)
+void Lisa_EmitDefaultTexturedBatch(void)
 {
     volatile int32_t *volatile vertices;
     volatile LisaScenePolygon *polygon;
@@ -9257,13 +9257,13 @@ extern volatile int32_t g_lisaMipBatchUvOrSelectedMip;             /* VA0050DD30
 extern volatile uint32_t *volatile g_lisaMipBatchActivePacket;  /* VA0050DDB0 */
 extern volatile int32_t g_lisaMipBatchDepth;                       /* VA004CDBC8 */
 
-/* @original Lisa_EmitPolygon4C610 (IGN_WIN.EXE @ 0x0044C610, original source unknown)
+/* @original Lisa_EmitMipTexturedBatch (IGN_WIN.EXE @ 0x0044C610, original source unknown)
  * @fidelity ADAPTED
  * Expanded/reset mip-selecting opcode-17 batch; see docs/ports/lisa-mip-batch.md.
  */
 /* VC4.2 otherwise reschedules ordered reads across shared scratch writes. */
 #pragma optimize("g", off)
-void Lisa_EmitPolygon4C610(void)
+void Lisa_EmitMipTexturedBatch(void)
 {
     volatile int32_t *volatile vertices;
     volatile LisaScenePolygon *polygon;
@@ -9488,13 +9488,13 @@ extern volatile int32_t g_lisaAdaptiveBatchDepth;                       /* VA004
 extern volatile int32_t g_lisaAdaptiveBatchQuantizedU;                  /* VA0050DD80 */
 extern volatile int32_t g_lisaAdaptiveBatchQuantizedV;                  /* VA0050DE08 */
 
-/* @original Lisa_EmitPolygon4DC60 (IGN_WIN.EXE @ 0x0044DC60, original source unknown)
+/* @original Lisa_EmitAdaptiveTexturedBatch (IGN_WIN.EXE @ 0x0044DC60, original source unknown)
  * @fidelity ADAPTED
  * Nonexpanded reset batch with a quantized opcode-22 path. See docs/ports/lisa-adaptive-batch.md.
  */
 /* VC4.2 otherwise reschedules ordered reads across shared scratch writes. */
 #pragma optimize("g", off)
-void Lisa_EmitPolygon4DC60(void)
+void Lisa_EmitAdaptiveTexturedBatch(void)
 {
     volatile int32_t *volatile vertices;
     volatile LisaScenePolygon *polygon;
@@ -9750,13 +9750,13 @@ extern volatile int32_t g_lisaOp21BatchMeanDepth; /* VA0050DD64 */
 extern volatile float g_lisaOp21BatchDepthBlend; /* VA0050DDE8 */
 extern volatile int32_t g_lisaOp21BatchThirdDepth; /* VA0050DD20 */
 
-/* @original Lisa_EmitPolygon4D550 (IGN_WIN.EXE @ 0x0044D550, original source unknown)
+/* @original Lisa_EmitDefaultExtendedTexturedBatch (IGN_WIN.EXE @ 0x0044D550, original source unknown)
  * @fidelity ADAPTED
  * Default slot 21. See docs/ports/lisa-op21-batch.md.
  */
 /* VC4.2 otherwise reschedules ordered reads across shared scratch writes. */
 #pragma optimize("g", off)
-void Lisa_EmitPolygon4D550(void)
+void Lisa_EmitDefaultExtendedTexturedBatch(void)
 {
     volatile int32_t *volatile vertices;
     volatile LisaScenePolygon *polygon;
@@ -10072,12 +10072,12 @@ extern volatile int32_t g_lisaAdaptivePerspectiveThirdDepth; /* VA004CDC90 */
 extern volatile int32_t g_lisaAdaptivePerspectiveQuantizedU; /* VA0050DD38 */
 extern volatile int32_t g_lisaAdaptivePerspectiveQuantizedV; /* VA0050DDEC */
 
-/* @original Lisa_EmitPolygon4E1B0 (IGN_WIN.EXE @ 0x0044E1B0, original source unknown)
+/* @original Lisa_EmitAdaptivePerspectiveBatch (IGN_WIN.EXE @ 0x0044E1B0, original source unknown)
  * @fidelity ADAPTED
  * Adaptive slot 17. See docs/ports/lisa-adaptive-perspective.md.
  */
 #pragma optimize("g", off)
-void Lisa_EmitPolygon4E1B0(void)
+void Lisa_EmitAdaptivePerspectiveBatch(void)
 {
     volatile int32_t *volatile vertices;
     volatile LisaScenePolygon *polygon;
@@ -10424,12 +10424,12 @@ extern volatile int32_t g_lisaAdaptivePerspective21ThirdDepth; /* VA004CDBF0 */
 extern volatile int32_t g_lisaAdaptivePerspective21QuantizedU; /* VA0050DD60 */
 extern volatile int32_t g_lisaAdaptivePerspective21QuantizedV; /* VA004CDBDC */
 
-/* @original Lisa_EmitPolygon4E900 (IGN_WIN.EXE @ 0x0044E900, original source unknown)
+/* @original Lisa_EmitAdaptiveExtendedPerspectiveBatch (IGN_WIN.EXE @ 0x0044E900, original source unknown)
  * @fidelity ADAPTED
  * Adaptive slot 21. See docs/ports/lisa-adaptive-perspective.md.
  */
 #pragma optimize("g", off)
-void Lisa_EmitPolygon4E900(void)
+void Lisa_EmitAdaptiveExtendedPerspectiveBatch(void)
 {
     volatile int32_t *volatile vertices;
     volatile LisaScenePolygon *polygon;
@@ -10825,11 +10825,11 @@ const LisaCullNumeric g_lisaCullNumeric = {
     0.01, 0.0017453292519943333, -256.0, 1000.0, 1000.0f, 262144.0f
 };
 
-/* @original sub_00448C30 (IGN_WIN.EXE @ 0x00448C30, original source unknown)
+/* @original Lisa_CollectOrthographicVisibleObjects (IGN_WIN.EXE @ 0x00448C30, original source unknown)
  * Orthographic grid walk shared by collision queries and road reset.
  * See windows_lisa_orthographic_cull.md for the two publication orders.
  */
-int32_t sub_00448C30(void)
+int32_t Lisa_CollectOrthographicVisibleObjects(void)
 {
     volatile LisaCamera *camera = g_lisaCamera;
     uint32_t pitch, yaw, index, cell, cursor, row = 3;
@@ -11007,14 +11007,14 @@ void Lisa_TouchRandomMemory(int32_t iterations)
 
 #pragma optimize("",on)
 
-/* @original sub_0044B330 (IGN_WIN.EXE @ 0x0044B330, original source unknown) */
-int32_t sub_0044B330(void)
+/* @original Lisa_ReturnZeroStubA (IGN_WIN.EXE @ 0x0044B330, original source unknown) */
+int32_t Lisa_ReturnZeroStubA(void)
 {
     return 0;
 }
 
-/* @original sub_0044B470 (IGN_WIN.EXE @ 0x0044B470, original source unknown) */
-int32_t sub_0044B470(void)
+/* @original Lisa_ReturnZeroStubB (IGN_WIN.EXE @ 0x0044B470, original source unknown) */
+int32_t Lisa_ReturnZeroStubB(void)
 {
     return 0;
 }
