@@ -932,3 +932,43 @@ section 21 at 199938 ms. `driving.txt` still advances to section 22 at
 200436 ms; `stalled.png` shows the active race. This is a pilot high-water
 artifact, not evidence of a frozen game. The qualified repeat did not
 change the guard, input policy, observer or executable.
+
+## Interactive play and ghost recording
+
+`port_smoke.py` enforces a 5–3600 s duration and runs inside `run-build-scratch.py`,
+which deletes its scratch game folder (including any saved ghosts) on exit. For
+open-ended play and recording persistent [`.GST` ghost files](formats/gst.md),
+use [`tools/port_play.py`](../tools/port_play.py):
+
+```sh
+# Run the authenticated original IGN_WIN.EXE and archive recorded ghosts to build/ghosts/original/
+uv run --frozen python tools/port_play.py
+
+# Load those original ghosts into the qualified pure C build (archives new saves to build/ghosts/build/)
+uv run --frozen python tools/port_play.py --target build --load-ghosts
+
+# Compare matching .GST files between build/ghosts/original/ and build/ghosts/build/
+uv run --frozen python tools/port_ghost_diff.py
+# Or compare two explicit files (add --json for structured output)
+uv run --frozen python tools/port_ghost_diff.py build/ghosts/original/MOOSEJAW.GST build/ghosts/build/MOOSEJAW.GST
+```
+
+- `port_play.py` stages disc assets once into `build/play-original/` (default) or
+  `build/play/` (`--target build`), uses a dedicated Wine prefix
+  (`build/play-wine`, refusing `runtime/wine-msvc420`), refuses to stage inside
+  `build/port-proofs/`, and launches under nested 1024×768 Xwayland on Wayland
+  (or `--display wine` for Wine's virtual desktop fallback).
+- On normal exit or `Ctrl+C`, any new or modified `.GST` files in `GHOSTS/` are
+  copied into `build/ghosts/<target>/` with size check (`0x49d4c` bytes),
+  header summary (`car`, `track`, `time_seconds`, `name`), and SHA-256.
+- Existing saves and ghosts are preserved across runs; pass `--restage` to
+  re-extract from `game.gog`, `--load-from DIR` for a custom ghost folder, or
+  `--stage-only` to prepare directories without launching Wine.
+- Because `port_play.py --target build` verifies a receipt for `HEAD^{tree}`,
+  commits made without a matching local receipt (for example with `--no-verify`)
+  will be refused until a receipt exists for `HEAD^{tree}`; previously staged
+  `build/play/IGN_WIN.EXE` remains runnable.
+- The local `build/ghosts/original/MOOSEJAW.GST` recording (see
+  [`gst.md`](formats/gst.md#recorded-original-sample)) loaded in the staged pure
+  C build for tree `82515167f8a5159756136e5dfcc92c01d1bedfbc`; this does not
+  verify full race parity or byte-identical ghost saving.

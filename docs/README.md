@@ -171,6 +171,7 @@ Detailed binary structure tables, byte offsets, and parser specifications for al
 * **[`.PAN` (Sky Panoramas)](formats/pan.md)**: 64KB raw 256x256 cylindrical horizon background textures.
 * **[`ENGINE.INF` (Engine Acoustic Curves)](formats/inf.md)**: 800-byte speed/RPM volume and pitch modulation tables.
 * **[`.CDP` (Cinematics & FMVs)](formats/cdp.md)**: RLE delta-frame animation format for intro sequences.
+* **[`.GST` (Ghost Car Recordings)](formats/gst.md)**: 302,412-byte Time Attack pose trajectory recordings (`GHOSTS\*.GST`).
 
 ### ⚙️ Engine Subsystems ([`docs/engine/`](engine))
 Architectural breakdowns of the core engine modules:

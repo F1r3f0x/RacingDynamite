@@ -96,3 +96,13 @@ qualified game in a private Wine session. They record startup, menu, loading,
 non-demo race and return transitions separately. Use `--through race --start-race` to
 exercise the default selections on an isolated Xwayland display. A complete
 race requires observing the graphics, sound, finish and results.
+
+For open-ended interactive play, recording [`.GST` ghost files](docs/formats/gst.md)
+in the original game, loading them into the pure C build, and diffing saved
+ghosts, see [interactive play and ghost recording](docs/game_smoke.md#interactive-play-and-ghost-recording):
+
+```sh
+uv run --frozen python tools/port_play.py
+uv run --frozen python tools/port_play.py --target build --load-ghosts
+uv run --frozen python tools/port_ghost_diff.py
+```

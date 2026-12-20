@@ -94,6 +94,21 @@ qualification.
 
 ### Behavioral replay
 
+When every changed file between `HEAD` and the staged tree is documentation
+(`docs/`, `README.md`, `CHANGELOG.md`, `AUTHORS`, `LICENSE`) or a top-level
+`tools/*.py` script outside the transitive import and `*.py` reference closure
+of the gate, hooks, CI workflows, `tests/`, `tracking/`, and `decomp/`,
+[`port_private.py`](../tools/port_private.py) skips rebuilding owners and
+replaying contracts. It still runs `port_check.check()` (with
+`IGNITION_HANDOFF_REPO` pointing at the checkout), `tests/test_port_*.py`, and
+fast proof checks on `HEAD`'s receipt, then publishes a receipt referencing
+`HEAD`'s proof via `proof_tree`, `reused_from_tree`, and `fast_non_decomp_paths`.
+[`port_evidence.py`](../tools/port_evidence.py) resolves `proof_tree` when
+present (validated as 40-char lowercase hex). Both `HEAD` and staged dependency
+closures are unioned so removing an import cannot bypass the gate, and syntax
+errors fail closed. Set `RACING_FORCE_FULL_GATE=1` to force a full rebuild and
+replay on any commit.
+
 The gate compiles complete owners and independent contract owners in parallel across isolated Wine workers (up to `RACING_REPLAY_WORKERS`, default up to 12 by host CPU count) and then runs the complete ledger against the fresh production link in the same warm worker prefixes. Each contract still runs its reviewed runner in a new process with a distinct output directory. The gate checks each case digest, mutation, native exit code, owner, production body and relocations. Results use ledger order regardless of completion order. Worker failures prevent publication. The gate waits for running workers and their Wine servers before releasing scratch. While `run-build-scratch.py` runs, full-workspace storage scans scale with available headroom (120 s when >= 20 GB below 295 GB, 45 s when >= 5 GB, 10 s below 5 GB) with 10 s scratch-growth checks in between.
 
 The memory-intensive models check the same SHA-256 digests over complete
