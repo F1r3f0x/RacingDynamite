@@ -27,11 +27,11 @@ This document records the authentic binary analysis and C89 reconstruction of `R
 
 | Virtual Address | Symbol | Type | Description |
 |---|---|---|---|
-| `0x00553000` | `g_gameWidth553000` | `volatile int32_t` | Screen width / row stride in pixels (typically 320) |
-| `0x00563C10` | `g_gameHeight563C10` | `volatile int32_t` | Screen height in pixels (typically 200) |
-| `0x00563DB0` | `g_gameSurfaceBuffer563DB0` | `uint8_t[]` | 8-bit palettized surface frame backbuffer in `.data` |
+| `0x00553000` | `g_gameWidth` | `volatile int32_t` | Screen width / row stride in pixels (typically 320) |
+| `0x00563C10` | `g_gameHeight` | `volatile int32_t` | Screen height in pixels (typically 200) |
+| `0x00563DB0` | `g_gameSurfaceBuffer` | `uint8_t[]` | 8-bit palettized surface frame backbuffer in `.data` |
 | `0x00553080` | `g_gameViewGradientTable` | `uint8_t *` | Horizontal gradient / wave distortion lookup table |
-| `0x005DFE64` | `g_pShadeTable5DFE64` | `uint8_t * volatile` | Active 64KB shade/lighting blend table (`grad * 256 + pixel`) |
+| `0x005DFE64` | `g_pShadeTable` | `uint8_t * volatile` | Active 64KB shade/lighting blend table (`grad * 256 + pixel`) |
 
 ### Floating-Point Literals (`.rdata`)
 
@@ -50,12 +50,12 @@ This document records the authentic binary analysis and C89 reconstruction of `R
 `Race_DrawTransitionWave` renders a sine/cosine-based distortion wave across the frame buffer, blending backbuffer pixels with an underlying wave gradient table via the active 64KB shade table:
 
 1. **Resolution & Scaling Setup**:
-   - `scale = g_gameWidth553000 / 320`.
+   - `scale = g_gameWidth / 320`.
    - `wave_width = (int32_t)((double)(progress * 4) * (double)scale)`.
    - `start_row = (int32_t)(-100.0 * (double)scale)`.
    - `end_row = 300.0 * (double)scale`.
-   - `half_height = g_gameHeight563C10 / 2`.
-   - `half_width = g_gameWidth553000 / 2`.
+   - `half_height = g_gameHeight / 2`.
+   - `half_width = g_gameWidth / 2`.
 2. **Scanline Loop (`start_row <= row < end_row`)**:
    - Compares `row` against the vertical wave boundaries:
      - If `row <= half_height - wave_width` or `row >= half_height + wave_width`: `offset_val = 0`.
@@ -63,18 +63,18 @@ This document records the authentic binary analysis and C89 reconstruction of `R
        - Normalizes the row position within the wave interval:
          `angle = (((double)(row - (half_height - wave_width))) / ((double)wave_width * 2.0) - 0.5) * 2.0`.
        - Computes horizontal wave offset via trigonometric mapping:
-         `offset_val = (int32_t)(cos(asin(angle)) / (double)g_gameHeight563C10 * (double)g_gameWidth553000 * (double)wave_width * 0.75)`.
+         `offset_val = (int32_t)(cos(asin(angle)) / (double)g_gameHeight * (double)g_gameWidth * (double)wave_width * 0.75)`.
        - Note: The authentic binary computes `(cos / height) * width` strictly left-to-right in the x87 FPU; preserving this evaluation order is required for exact arithmetic parity.
    - Clamps `offset_val` so it is non-negative (`if (offset_val < 0) offset_val = 0`).
 3. **Scanline Pixel Shading**:
-   - If `offset_val <= half_width + 4` and `0 <= row < g_gameHeight563C10`:
+   - If `offset_val <= half_width + 4` and `0 <= row < g_gameHeight`:
      - Computes gradient row stride: `offset_stride = offset_val * 800`.
-     - Iterates column `col` from `0` to `g_gameWidth553000 - 1`:
+     - Iterates column `col` from `0` to `g_gameWidth - 1`:
        - Reads backbuffer pixel: `pixel = dest[col]`.
        - Reads distortion gradient byte: `grad = g_gameViewGradientTable[offset_stride + 400 + col - half_width]`.
-       - Looks up shaded blended color: `dest[col] = g_pShadeTable5DFE64[(uint32_t)grad * 256 + pixel]`.
+       - Looks up shaded blended color: `dest[col] = g_pShadeTable[(uint32_t)grad * 256 + pixel]`.
 4. **Scanline Advancement**:
-   - Advances destination row pointer: `dest += g_gameWidth553000`.
+   - Advances destination row pointer: `dest += g_gameWidth`.
    - Increments `row` and repeats until `(double)row >= end_row`.
 
 ---
@@ -193,7 +193,7 @@ This document records the authentic binary analysis and C89 reconstruction of `R
 00438367: c1e008           shl      eax, 8                        ; grad << 8
 0043836a: 42               inc      edx                           ; col++
 0043836b: 03c1             add      eax, ecx                      ; (grad << 8) + pixel
-0043836d: 8b0d64fe5d00     mov      ecx, dword ptr [0x5dfe64]     ; g_pShadeTable5DFE64
+0043836d: 8b0d64fe5d00     mov      ecx, dword ptr [0x5dfe64]     ; g_pShadeTable
 00438373: 8a0408           mov      al, byte ptr [eax + ecx]      ; blended = shade_table[(grad << 8) + pixel]
 00438376: 888416af3d5600   mov      byte ptr [esi + edx + 0x563daf], al ; backbuffer[row_offset + col - 1] = blended
 0043837d: a100305500       mov      eax, dword ptr [0x553000]
@@ -235,13 +235,13 @@ void Race_DrawTransitionWave(int32_t progress)
     int32_t half_height;
     int32_t half_width;
 
-    scale = g_gameWidth553000 / 320;
+    scale = g_gameWidth / 320;
     wave_width = (int32_t)((double)(progress * 4) * (double)scale);
     start_row = (int32_t)(-100.0 * (double)scale);
     end_row = 300.0 * (double)scale;
 
-    half_height = g_gameHeight563C10 / 2;
-    half_width = g_gameWidth553000 / 2;
+    half_height = g_gameHeight / 2;
+    half_width = g_gameWidth / 2;
 
     for (row = start_row; (double)row < end_row; row++) {
         int32_t offset_val;
@@ -250,22 +250,22 @@ void Race_DrawTransitionWave(int32_t progress)
             offset_val = 0;
         } else {
             double angle = (((double)(row - (half_height - wave_width))) / ((double)wave_width * 2.0) - 0.5) * 2.0;
-            offset_val = (int32_t)(cos(asin(angle)) / (double)g_gameHeight563C10 * (double)g_gameWidth553000 * (double)wave_width * 0.75);
+            offset_val = (int32_t)(cos(asin(angle)) / (double)g_gameHeight * (double)g_gameWidth * (double)wave_width * 0.75);
         }
 
         if (offset_val < 0) {
             offset_val = 0;
         }
 
-        if (offset_val <= half_width + 4 && row >= 0 && row < g_gameHeight563C10) {
+        if (offset_val <= half_width + 4 && row >= 0 && row < g_gameHeight) {
             int32_t col;
             int32_t offset_stride = offset_val * 800;
-            uint8_t *dest = g_gameSurfaceBuffer563DB0 + row * g_gameWidth553000;
+            uint8_t *dest = g_gameSurfaceBuffer + row * g_gameWidth;
 
-            for (col = 0; col < g_gameWidth553000; col++) {
+            for (col = 0; col < g_gameWidth; col++) {
                 uint8_t pixel = dest[col];
                 uint8_t grad = g_gameViewGradientTable[offset_stride + 400 + col - half_width];
-                dest[col] = g_pShadeTable5DFE64[(uint32_t)grad * 256 + pixel];
+                dest[col] = g_pShadeTable[(uint32_t)grad * 256 + pixel];
             }
         }
     }
@@ -294,7 +294,7 @@ The original argument is an integer. The wave width goes through
 calculation uses the original x87 `_CIasin` and `_ftol` entries.
 The inner loop reads the gradient before the framebuffer pixel.
 It increments the column before writing through the authenticated
-`g_gameSurfaceBuffer563DB0 - 1` relocation, then rereads the width.
+`g_gameSurfaceBuffer - 1` relocation, then rereads the width.
 The scanline cursor advances by the current width even when the
 scanline is skipped.
 

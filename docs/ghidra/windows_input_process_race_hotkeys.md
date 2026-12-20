@@ -108,25 +108,25 @@ compiler literal identity is checked for uniqueness, not guessed from its name.
 | COFF symbol | Original VA |
 |---|---|
 | `_g_ScreenSizeSetting` | `0x00527F28` |
-| `_g_variable527F70` | `0x00527F70` |
-| `_g_variable5285C8` | `0x005285C8` |
+| `_g_raceExitRequested` | `0x00527F70` |
+| `_g_racePausePending` | `0x005285C8` |
 | `_g_gameQuittingPlayerIndex` | `0x0054F9A8` |
 | `_g_CurrentCdTrackNumber` | `0x00552E54` |
 | `_g_ChampionshipCredits` | `0x00552F28` |
 | `_g_gameHostQuitFlag` | `0x005532AC` |
-| `_g_variable563C18` | `0x00563C18` |
+| `_g_lastHotkeyScancode` | `0x00563C18` |
 | `_g_gameHostRestartFlag` | `0x00563CE4` |
 | `_g_CinematicCameraAngleState` | `0x00563D20` |
-| `_g_raceResultsSelection563D68` | `0x00563D68` |
-| `_g_raceExitFlag563D88` | `0x00563D88` |
-| `_g_variable5DAFF8` | `0x005DAFF8` |
-| `_g_raceCdTrackTable497EB8` | `0x00497EB8` |
+| `_g_raceResultsSelection` | `0x00563D68` |
+| `_g_raceExitFlag` | `0x00563D88` |
+| `_g_raceAudioMixEnabled` | `0x005DAFF8` |
+| `_g_raceCdTrackTable` | `0x00497EB8` |
 | `_g_inputHotkeyOne` | `0x00479A28` |
 | `_g_timerFrameDeltaAccumulator` | `0x00603AD0` |
 | `_g_timerFrameRateEstimate` | `0x00494984` |
-| `_g_raceTime553090` | `0x00553090` |
+| `_g_raceTime` | `0x00553090` |
 | `_g_raceFallbackOrder` | `0x004972B0` |
-| `_g_raceOrderingResult6035E0` | `0x006035E0` |
+| `_g_raceOrderingResult` | `0x006035E0` |
 | `$T25149` | `0x00479A20` |
 
 ## Verification and remaining work

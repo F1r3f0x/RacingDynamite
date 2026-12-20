@@ -16,7 +16,7 @@ using DOS code as Windows evidence.
 The fresh read-only identity-first session build/race-scene-init-ghidra.json
 checks original SHA2567665e4e736bfd6c90790cedbb27e2de7e98a167374eb77933533c54ef0dc8782,
 all6396 entry bytes in4096/2300-byte reads, and the caller window containing
-418C30 in sub_00418BE0. The original1557-instruction decode and decompilation
+418C30 in Race_LoadStage2. The original1557-instruction decode and decompilation
 are retained at build/race-scene-root-instructions.json and
 build/race-scene-root-decompiled.txt. Instruction operands, not the decompiler's
 extra arguments, establish the seven-slot Lisa_CreateDynamicObject calls.

@@ -37,16 +37,16 @@ throttle inputs into the physics loop.
 
 ## Save and Load Behavior
 
-In [`sub_004222B0`](../../decomp/src/race_ghost_save.c) (RVA `0x222B0`), a ghost
+In [`Race_SaveGhostAndStandings`](../../decomp/src/race_ghost_save.c) (RVA `0x222B0`), a ghost
 is written only when:
 
-1. `g_gameMode527F6C == 2` (Time Attack / Ghost mode),
-2. `g_variable5530B8 == 0`, and
+1. `g_gameMode == 2` (Time Attack / Ghost mode),
+2. `g_ghostDisabledFlag == 0`, and
 3. the new finish time (`*(double *)(g_pGameRacerStates + 0x3a4)`) is strictly
-   less than `g_ghostBestTime525E44 * 0.01`.
+   less than `g_ghostBestTime * 0.01`.
 
-Before writing, the saver fills entries `[g_raceOrderingTrackIndex552F54, 21600)`
-with the 12-byte pose (`x..roll`) from `g_raceOrderingTrackIndex552F54 - 1`,
+Before writing, the saver fills entries `[g_raceOrderingTrackIndex, 21600)`
+with the 12-byte pose (`x..roll`) from `g_raceOrderingTrackIndex - 1`,
 leaving each record's `progress` word untouched. (Index `0` deliberately reads
 the record before the buffer; this original quirk is preserved.) All seven
 `int16_t` words per record are then copied into the zeroed allocation and

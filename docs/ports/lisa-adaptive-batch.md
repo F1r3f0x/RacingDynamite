@@ -1,7 +1,7 @@
 # LISA adaptive texture batch
 
 The [selector](lisa-scene-handler-selection.md) puts
-[Lisa_EmitPolygon4DC60](../../tracking/behavior/0x4dc60.json) in slot 17
+[Lisa_EmitAdaptiveTexturedBatch](../../tracking/behavior/0x4dc60.json) in slot 17
 when expansion and camera option 8 are zero and scene reset is nonzero.
 The [submesh iterator](lisa-visible-submeshes.md) calls the zero-argument
 cdecl leaf through the signed opcode byte. Each input spans 44 bytes.

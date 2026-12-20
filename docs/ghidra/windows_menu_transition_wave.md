@@ -19,7 +19,7 @@ implementation status below do not describe the current source.
 
 `Menu_DrawTransitionWave` (`0x004043F0`) is the authentic Windows menu screen transition effect. During menu scene switches, `Menu_Tick` (`0x00402C00`) updates transition timers `g_menuTransitionTimerA` (`0x004BE8C0`) and `g_menuTransitionTimerB` (`0x004BE8A0`), passing the normalized progress (`double progress`) to `Menu_DrawTransitionWave`.
 
-The routine applies an elliptical wave deformation and transparency blend across scanlines in `g_menuFrameBuffer` (`0x004BE840`), using the 324,000-byte perspective gradient lookup table `g_gameViewGradientTable` (`0x00553080`) and transparency blending table `g_menuUnknown4be610` (`0x004BE610`).
+The routine applies an elliptical wave deformation and transparency blend across scanlines in `g_menuFrameBuffer` (`0x004BE840`), using the 324,000-byte perspective gradient lookup table `g_gameViewGradientTable` (`0x00553080`) and transparency blending table `g_menuShadeTablePtr` (`0x004BE610`).
 
 ### Disassembly
 
@@ -139,11 +139,11 @@ The routine applies an elliptical wave deformation and transparency blend across
 0040455D  add   ebx, esi                   ; + col
 0040455F  xor   eax, eax
 00404561  mov   al, byte ptr [ebx+edi+0x190] ; grad = g_gameViewGradientTable[offset_stride + 400 + col - width / 2]
-00404568  mov   ebx, dword ptr [0x004BE610] ; g_menuUnknown4be610 (transparency / blend table)
+00404568  mov   ebx, dword ptr [0x004BE610] ; g_menuShadeTablePtr (transparency / blend table)
 0040456E  shl   eax, 8                     ; grad * 256
 00404571  add   eax, edx                   ; + pixel
 00404573  inc   esi                        ; col++
-00404574  mov   al, byte ptr [eax+ebx]     ; blended = g_menuUnknown4be610[grad * 256 + pixel]
+00404574  mov   al, byte ptr [eax+ebx]     ; blended = g_menuShadeTablePtr[grad * 256 + pixel]
 00404577  mov   byte ptr [ecx], al         ; g_menuFrameBuffer[row * width + col] = blended
 00404579  mov   ecx, dword ptr [0x004BE730]
 0040457F  cmp   dword ptr [ecx*8+0x0047DC30], esi
@@ -187,7 +187,7 @@ The routine applies an elliptical wave deformation and transparency blend across
      - For `col = 0` to `width - 1`:
        - `pixel = g_menuFrameBuffer[row * width + col]`
        - `grad = g_gameViewGradientTable[offset_stride + 400 + col - width / 2]`
-       - `g_menuFrameBuffer[row * width + col] = g_menuUnknown4be610[(uint32_t)grad * 256 + pixel]`
+       - `g_menuFrameBuffer[row * width + col] = g_menuShadeTablePtr[(uint32_t)grad * 256 + pixel]`
 
 ### Signature
 

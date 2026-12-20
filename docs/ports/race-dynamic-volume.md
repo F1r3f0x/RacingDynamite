@@ -1,6 +1,6 @@
 # Dynamic-source volume update
 
-`sub_0042AA00` (original RVA `0x2aa00`, 681 bytes) updates voice volume;
+`Race_UpdateDynamicSourceVolumes` (original RVA `0x2aa00`, 681 bytes) updates voice volume;
 the historical Doppler name does not imply a frequency update. The complete C
 definition stays in [race.c](../../decomp/src/race.c), with its existing
 `void __cdecl(void)` interface and

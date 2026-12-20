@@ -1,6 +1,6 @@
 # Complete road-reset and camera/state publication root
 
-Existing race owner, sub_00435910 RVA35910/4210. Original source/TU names remain
+Existing race owner, Race_ResetVehicleToRoad RVA35910/4210. Original source/TU names remain
 unknown. Fresh identity-first read-only evidence is in build/race-overview-ghidra.json
 and race-overview-storage-ghidra.json; all original bytes and actual dispatcher
 calls4176a5/417904 are inspected. Original SHA256 is

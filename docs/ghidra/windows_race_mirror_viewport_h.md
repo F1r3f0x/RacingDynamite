@@ -24,8 +24,8 @@ This document records the authentic binary analysis and C89 reconstruction of `R
 | Virtual Address | Symbol | Type | Description |
 |---|---|---|---|
 | `0x00552FFC` | `g_pGamePlayers` | `uint8_t * volatile` | Pointer to array of player records (`sizeof == 76` / `0x4C`) |
-| `0x00553000` | `g_gameWidth553000` | `volatile int32_t` | Screen / surface stride in pixels (typically 320) |
-| `0x00563DB0` | `g_gameSurfaceBuffer563DB0` | `uint8_t[]` | 8-bit palettized surface frame backbuffer in `.data` |
+| `0x00553000` | `g_gameWidth` | `volatile int32_t` | Screen / surface stride in pixels (typically 320) |
+| `0x00563DB0` | `g_gameSurfaceBuffer` | `uint8_t[]` | 8-bit palettized surface frame backbuffer in `.data` |
 
 ### Player Viewport Offsets (`g_pGamePlayers + player_index * 76`)
 
@@ -48,14 +48,14 @@ This document records the authentic binary analysis and C89 reconstruction of `R
 2. **Vertical Bounds Check**:
    - Compares `bottom <= top`. If true, the viewport contains zero or negative height; returns immediately.
 3. **Horizontal Flipping Loop**:
-   - Initializes `row_offset = top * g_gameWidth553000`.
+   - Initializes `row_offset = top * g_gameWidth`.
    - Iterates row `y` from `top` up to `bottom - 1`:
      - Reads `left = player[0x2C]` and `right = player[0x34]`.
      - Computes `half_width = (right - left) / 2`.
      - If `half_width <= 0`, skips the pixel swap for this row.
      - Iterates column `x` from `0` to `half_width - 1`:
        - Swaps `buffer[row_offset + left + x]` with `buffer[row_offset + right - 1 - x]`.
-     - Increments `y` and advances `row_offset += g_gameWidth553000`.
+     - Increments `y` and advances `row_offset += g_gameWidth`.
 4. **Callee State Restoration**:
    - Pops saved registers `ebp`, `edi`, `esi`, `ebx` and executes `ret`.
 
@@ -77,7 +77,7 @@ This document records the authentic binary analysis and C89 reconstruction of `R
 0043819c: lea      esi, [ecx + esi*4]             ; esi = player pointer
 0043819f: cmp      edx, ebx                       ; bottom <= top ?
 004381a1: jle      0x438208                       ; if bottom <= top, return
-004381a3: mov      ecx, dword ptr [0x553000]      ; ecx = g_gameWidth553000
+004381a3: mov      ecx, dword ptr [0x553000]      ; ecx = g_gameWidth
 004381a9: imul     ecx, ebx                       ; ecx = row_offset (y * width)
 004381ac: xor      edi, edi                       ; edi = x = 0
 004381ae: mov      eax, dword ptr [esi + 0x34]    ; right
@@ -107,9 +107,9 @@ This document records the authentic binary analysis and C89 reconstruction of `R
 004381f3: sar      eax, 1                         ; (right - left) / 2
 004381f5: cmp      eax, edi                       ; x < (right - left) / 2 ?
 004381f7: jg       0x4381bd                       ; loop if more pixels on row
-004381f9: mov      eax, dword ptr [0x553000]      ; g_gameWidth553000
+004381f9: mov      eax, dword ptr [0x553000]      ; g_gameWidth
 004381fe: inc      ebx                            ; y++
-004381ff: add      ecx, eax                       ; row_offset += g_gameWidth553000
+004381ff: add      ecx, eax                       ; row_offset += g_gameWidth
 00438201: mov      edx, dword ptr [esi + 0x38]    ; bottom
 00438204: cmp      edx, ebx                       ; y < bottom ?
 00438206: jg       0x4381ac                       ; loop if more rows
@@ -149,17 +149,17 @@ void Race_MirrorViewportH(int32_t player_index)
         return;
     }
 
-    row_offset = g_gameWidth553000 * top;
+    row_offset = g_gameWidth * top;
     for (y = top; y < bottom; y++) {
         left = *(int32_t *)(player + 0x2C);
         right = *(int32_t *)(player + 0x34);
         half_width = (right - left) / 2;
         for (x = 0; x < half_width; x++) {
-            tmp = g_gameSurfaceBuffer563DB0[row_offset + left + x];
-            g_gameSurfaceBuffer563DB0[row_offset + left + x] = g_gameSurfaceBuffer563DB0[row_offset + right - 1 - x];
-            g_gameSurfaceBuffer563DB0[row_offset + right - 1 - x] = tmp;
+            tmp = g_gameSurfaceBuffer[row_offset + left + x];
+            g_gameSurfaceBuffer[row_offset + left + x] = g_gameSurfaceBuffer[row_offset + right - 1 - x];
+            g_gameSurfaceBuffer[row_offset + right - 1 - x] = tmp;
         }
-        row_offset += g_gameWidth553000;
+        row_offset += g_gameWidth;
     }
 }
 ```

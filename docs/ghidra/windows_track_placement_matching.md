@@ -1,6 +1,6 @@
 # Windows PLC placement-file loading
 
-Owner track_placements: sub_00419A90, RVA19a90, complete315-byte FPO extent.
+Owner track_placements: Race_LoadTrackPlacements, RVA19a90, complete315-byte FPO extent.
 Original source filename unknown. Authenticated IGN_WIN.EXE SHA256:
 7665e4e736bfd6c90790cedbb27e2de7e98a167374eb77933533c54ef0dc8782.
 Complete original routine SHA256:

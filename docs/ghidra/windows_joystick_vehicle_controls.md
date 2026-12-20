@@ -148,7 +148,7 @@ remain unfinished.
 
 The production-link diagnostic uses99 complete code objects, eight import
 libraries and one code-free SEH metadata object. Supplying this parent removes
-`_sub_00441390` from the unresolved set, reducing it from11 to10, with no duplicate
+`_Input_PollJoystickControls` from the unresolved set, reducing it from11 to10, with no duplicate
 definitions, substitute helpers or original instruction bytes. Linking still
 fails; neither production layout nor executable equality is certified. The
 reconstructed queue grows1001->1002, with495 matches unchanged, differences

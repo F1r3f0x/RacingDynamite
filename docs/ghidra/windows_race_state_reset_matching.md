@@ -1,6 +1,6 @@
 # Windows race-state initialization
 
-Owner race_state_reset: sub_0041FE60, RVA1fe60, complete556-byte FPO extent.
+Owner race_state_reset: Race_ResetState, RVA1fe60, complete556-byte FPO extent.
 Original source filename unknown. Authenticated IGN_WIN.EXE SHA256:
 7665e4e736bfd6c90790cedbb27e2de7e98a167374eb77933533c54ef0dc8782.
 Complete original routine SHA256:
@@ -74,51 +74,51 @@ and authenticated original memory. No existing backing is redefined.
 
 | Current symbol | Original VA | Bytes | Production owner |
 | --- | --- | --- | --- |
-| g_variable553280 | 00553280 | 4 | game_state |
-| g_variable553070 | 00553070 | 4 | game_state |
+| g_raceActiveRacerCount | 00553280 | 4 | game_state |
+| g_raceCountdownClearedFlag | 00553070 | 4 | game_state |
 | g_PlayerCarChoice | 005530a8 | 4 | race |
-| g_raceOrderingElapsedTime5285D8 | 005285d8 | 8 | race |
+| g_raceOrderingElapsedTime | 005285d8 | 8 | race |
 | g_CurrentTrackIndex | 00552fc4 | 4 | menu |
-| g_subTickAccumulator54F9A0 | 0054f9a0 | 8 | game_state |
-| g_leaderVehicle4949A4 | 004949a4 | 4 | race |
+| g_subTickAccumulator | 0054f9a0 | 8 | game_state |
+| g_leaderVehicle | 004949a4 | 4 | race |
 | g_racePaused | 00494990 | 4 | race |
 | g_pauseMenuSelection | 00563c04 | 4 | race |
 | g_gameNetworkEventCode | 0054f97c | 4 | platform |
 | g_IsAttractDemoMode | 005daff0 | 4 | race |
 | g_ConfirmationPromptType | 00601674 | 4 | race |
-| g_cameraTickAccumulator563BD0 | 00563bd0 | 8 | game_state |
-| g_cameraTickTimeElapsed563D48 | 00563d48 | 8 | game_state |
-| g_gameMode527F6C | 00527f6c | 4 | race |
+| g_cameraTickAccumulator | 00563bd0 | 8 | game_state |
+| g_cameraTickTimeElapsed | 00563d48 | 8 | game_state |
+| g_gameMode | 00527f6c | 4 | race |
 | g_gameSavedSettings | 006393a0 | 1431 | platform |
 | g_NumRacers | 006192f0 | 4 | menu |
 | g_gamePlayerQuitFlags | 006036f0 | 32 | platform |
-| g_variable5530B8 | 005530b8 | 4 | game_state |
-| g_raceOrderingTrackIndex552F54 | 00552f54 | 4 | race |
-| g_pRaceOrderingTrackRecords563D7C | 00563d7c | 4 | race |
+| g_ghostDisabledFlag | 005530b8 | 4 | game_state |
+| g_raceOrderingTrackIndex | 00552f54 | 4 | race |
+| g_pRaceOrderingTrackRecords | 00563d7c | 4 | race |
 | g_pGamePlayers | 00552ffc | 4 | platform |
 | g_joystickDevices | 004ba9f0 | 136 | joystick |
-| g_resetShake527F40 | 00527f40 | 8 | race_state_reset |
-| g_resetTrack619310 | 00619310 | 4 | race_state_reset |
-| g_resetBeep563C38 | 00563c38 | 4 | race_state_reset |
-| g_resetWord5285D0 | 005285d0 | 4 | race_state_reset |
-| g_resetWords54F948 | 0054f948 | 8 | race_state_reset |
-| g_resetWord5DB03C | 005db03c | 4 | race_state_reset |
-| g_resetHudPhase552F68 | 00552f68 | 8 | race_state_reset |
-| g_resetWord563CE0 | 00563ce0 | 4 | race_state_reset |
-| g_resetWord5531B8 | 005531b8 | 4 | race_state_reset |
-| g_resetWord54F988 | 0054f988 | 4 | race_state_reset |
-| g_resetWord525E2C | 00525e2c | 4 | race_state_reset |
-| g_resetFinish5531C0 | 005531c0 | 8 | race_state_reset |
-| g_resetWord563C64 | 00563c64 | 4 | race_state_reset |
-| g_resetMusicVolume552F4C | 00552f4c | 4 | race_state_reset |
-| g_resetWord54F978 | 0054f978 | 4 | race_state_reset |
-| g_resetSavedPositions563D00 | 00563d00 | 32 | race_state_reset |
-| g_resetPlayerWords553010 | 00553010 | 32 | race_state_reset |
-| g_resetWord563D44 | 00563d44 | 4 | race_state_reset |
-| g_resetEliminationCount527F24 | 00527f24 | 4 | race_state_reset |
-| g_resetRacePosition54F9D0 | 0054f9d0 | 4 | race_state_reset |
-| g_resetTurbo5DB038 | 005db038 | 4 | race_state_reset |
-| g_resetHudTimers6192A0 | 006192a0 | 80 | race_state_reset |
+| g_resetShake | 00527f40 | 8 | race_state_reset |
+| g_resetTrack | 00619310 | 4 | race_state_reset |
+| g_resetBeep | 00563c38 | 4 | race_state_reset |
+| g_raceEventPendingFlag | 005285d0 | 4 | race_state_reset |
+| g_physicsStepAccumulator | 0054f948 | 8 | race_state_reset |
+| g_raceResetStateWord | 005db03c | 4 | race_state_reset |
+| g_resetHudPhase | 00552f68 | 8 | race_state_reset |
+| g_resultsTransitionStarted | 00563ce0 | 4 | race_state_reset |
+| g_physicsStepToggle | 005531b8 | 4 | race_state_reset |
+| g_resultsCreditSpendDelay | 0054f988 | 4 | race_state_reset |
+| g_viewportWavePhase | 00525e2c | 4 | race_state_reset |
+| g_resetFinish | 005531c0 | 8 | race_state_reset |
+| g_raceResetSentinel | 00563c64 | 4 | race_state_reset |
+| g_resetMusicVolume | 00552f4c | 4 | race_state_reset |
+| g_resultsCarPreviewToggle | 0054f978 | 4 | race_state_reset |
+| g_resetSavedPositions | 00563d00 | 32 | race_state_reset |
+| g_resetPlayerWords | 00553010 | 32 | race_state_reset |
+| g_physicsStepRacerCursor | 00563d44 | 4 | race_state_reset |
+| g_resetEliminationCount | 00527f24 | 4 | race_state_reset |
+| g_resetRacePosition | 0054f9d0 | 4 | race_state_reset |
+| g_resetTurbo | 005db038 | 4 | race_state_reset |
+| g_resetHudTimers | 006192a0 | 80 | race_state_reset |
 
 All22 newly owned views (236 logical bytes) lie wholly beyond the original .data
 raw payload, in its loader-zero virtual tail. Final complete-TU build

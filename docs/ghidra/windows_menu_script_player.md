@@ -23,8 +23,8 @@ also executes; its additional entry is not promoted into this contract's scope.
 |Menu_UpdateModelBufferSizeA|`0x101f0`|`0x4101f0`|28|`70f61a5d32b8ce17c2ae0efeafa6ad52d8d992fb18c0230d8309db999b136873`|
 |Menu_UpdateModelBufferSizeB|`0x10210`|`0x410210`|25|`e4862559774b42bbe7f4f93f47aa853d1a11736fad6555367ac3d53e2afa5a7a`|
 |Menu_ParseModelChunks|`0x10170`|`0x410170`|123|`91c97ad1e50d89a5f7a325ebb9fe28f6c94ce644b4a0d0e3c48affe24c9acd81`|
-|Menu_ParseModelChunkLi02|`0x10230`|`0x410230`|242|`c99dc700968b50692382a37b7863374d81b7943f2670810bae40a9fd4d9c7929`|
-|Menu_ParseModelChunkLi03|`0x10330`|`0x410330`|270|`67e235f87849ca5a8ac131c0af914e49a19654faed44214ded68d6dadf892af6`|
+|Menu_ParseModelChunkSingleTable|`0x10230`|`0x410230`|242|`c99dc700968b50692382a37b7863374d81b7943f2670810bae40a9fd4d9c7929`|
+|Menu_ParseModelChunkDualTable|`0x10330`|`0x410330`|270|`67e235f87849ca5a8ac131c0af914e49a19654faed44214ded68d6dadf892af6`|
 |Menu_LoadTexturePages|`0xcd60`|`0x40cd60`|145|`3d736142178d7dd0bcc742597392fd14fa50618cb448a6bcca105dfedae277f8`|
 |Menu_LoadShadeTables|`0xce00`|`0x40ce00`|133|`16fc8f1b57126075e381e1931bdaa5342c60be686955d818e5923c1afff7158b`|
 |Menu_InitRasterizer|`0x2be0`|`0x402be0`|27|`37592fa9bbdb9645c1bdfa7eef5d8eda42a6f0ce146facdf652c2b0aae9b255a`|

@@ -20,45 +20,45 @@
 1. **Audio & Subsystem Teardown**:
    - `Audio_SilenceOutputThunk()` (`0x00457910`): Silences software mixer and DirectSound audio channels.
    - `Audio_StopCD()` (`0x00457FC0`): Stops background CD audio playback.
-   - `Gfx_SetPaletteNative(g_gamePaletteBuffer553470)` (`0x00456C40`): Re-applies the authentic zeroed palette buffer at `0x00553470`.
-   - `sub_00410D20()` (`0x00410D20`): Frees vehicle sprite table (`0x004C4CB0`..`0x004C4E40`) and associated storage (`0x004C5108`).
+   - `Gfx_SetPaletteNative(g_gamePaletteBuffer)` (`0x00456C40`): Re-applies the authentic zeroed palette buffer at `0x00553470`.
+   - `Menu_DestroyVehicleSprites()` (`0x00410D20`): Frees vehicle sprite table (`0x004C4CB0`..`0x004C4E40`) and associated storage (`0x004C5108`).
    - `Audio_ShutdownSoundSystem()` (`0x004578D0`): Shuts down sound driver and mixer voice resources.
    - Sets `g_menuAudioEnabled = 0` (`0x004BE874`).
-   - `sub_00410920()` (`0x00410920`): Shuts down auxiliary state buffer (`0x0063A300`).
+   - `Menu_DestroyPool()` (`0x00410920`): Shuts down auxiliary state buffer (`0x0063A300`).
    - `Lisa_FreeEngineMemory()` (`0x00446C30`): Releases Lisa 3D rasterizer engine memory structures.
 
 2. **Single Sprite Handle Destruction**:
    Destroys active non-zero sprite handles via `Gfx_HandleOpDispatch(NULL, handle)` (`0x00456D40`):
-   - `g_menuUnknown4be848` (`0x004BE848`)
-   - `g_menuUnknown4bf55c` (`0x004BF55C`)
+   - `g_menuStateSlot44` (`0x004BE848`)
+   - `g_menuStateSlot55` (`0x004BF55C`)
    - `g_menuSpriteHandleLogo` (`0x004BF558`)
-   - `g_menuSpriteHandle4be824` (`0x004BE824`)
-   - `g_menuSpriteHandle4be844` (`0x004BE844`)
-   - `g_menuSpriteHandle4be800` (`0x004BE800`)
+   - `g_menuSpriteHandleSecondary` (`0x004BE824`)
+   - `g_menuSpriteHandleTertiary` (`0x004BE844`)
+   - `g_menuSpriteHandlePrimary` (`0x004BE800`)
 
 3. **Array Sprite Handle Destruction**:
    - Iterates through 5-element handle array (`0x004BE618`..`0x004BE62C`):
-     `g_menuUnknown4be618`, `g_menuUnknown4be61c`, `g_menuUnknown4be620`, `g_menuUnknown4be624`, `g_menuUnknown4be628`.
+     `g_menuStateSlot24`, `g_menuStateSlot25`, `g_menuStateSlot26`, `g_menuStateSlot27`, `g_menuStateSlot28`.
      If non-zero, calls `Gfx_HandleOpDispatch(NULL, handle)`.
-   - Iterates through 12-element handle array `g_menuSpriteArray4be7d0[0..11]` (`0x004BE7D0`..`0x004BE800`).
+   - Iterates through 12-element handle array `g_menuSpriteArray[0..11]` (`0x004BE7D0`..`0x004BE800`).
      If non-zero, calls `Gfx_HandleOpDispatch(NULL, handle)`.
 
 4. **Buffer & Lookup Table Heap Deallocation**:
    Calls `Crt_Delete` at VA `0x4694c0` for 20 menu buffer pointers.
    - `g_menuPaletteData` (`0x004BEB38`)
-   - `g_menuUnknown4be580` (`0x004BE580`)
-   - `g_menuUnknown4be720` (`0x004BE720`)
+   - `g_menuPaletteBufferPrimary` (`0x004BE580`)
+   - `g_menuPaletteBufferSecondary` (`0x004BE720`)
    - `g_menuFrameBuffer` (`0x004BE840`)
-   - `g_menuUnknown4be81c` (`0x004BE81C`)
-   - `g_menuUnknown4be8b8` (`0x004BE8B8`)
+   - `g_menuBackdropPixelBuffer` (`0x004BE81C`)
+   - `g_menuStateSlot51` (`0x004BE8B8`)
    - `g_menuPalette` (`0x004BE614`)
-   - `g_menuUnknown4be5f8` (`0x004BE5F8`)
-   - `g_menuUnknown4be630` (`0x004BE630`)
-   - `g_menuUnknown4be898` (`0x004BE898`)
-   - `g_menuUnknown4be804` (`0x004BE804`)
-   - `g_menuUnknown4be604` (`0x004BE604`)
-   - `g_menuUnknown4be5f4` (`0x004BE5F4`)
-   - `g_menuUnknown4be658` (`0x004BE658`)
+   - `g_menuStateSlot20` (`0x004BE5F8`)
+   - `g_menuLoadedFileBuffer` (`0x004BE630`)
+   - `g_menuStateSlot48` (`0x004BE898`)
+   - `g_menuSceneScratchBuffer` (`0x004BE804`)
+   - `g_menuStateSlot22` (`0x004BE604`)
+   - `g_menuStateSlot19` (`0x004BE5F4`)
+   - `g_menuStateSlot31` (`0x004BE658`)
    - `g_menuCarsPic` (`0x004BE84C`)
    - `g_menuTrackSprPic` (`0x004BE820`)
    - `g_menuLogoPic` (`0x004BEB48`)
@@ -82,14 +82,14 @@ contain no base-relocation writes.
 
 | Declaration | Original VA | Original instruction VA | Span |
 | --- | --- | --- | --- |
-| `g_menuUnknown4be848` | `0x4be848` | `0x403926` | 4 |
-| `g_menuUnknown4bf55c` | `0x4bf55c` | `0x40393a` | 4 |
+| `g_menuStateSlot44` | `0x4be848` | `0x403926` | 4 |
+| `g_menuStateSlot55` | `0x4bf55c` | `0x40393a` | 4 |
 | `g_menuSpriteHandleLogo` | `0x4bf558` | `0x40394e` | 4 |
-| `g_menuSpriteHandle4be824` | `0x4be824` | `0x403962` | 4 |
-| `g_menuSpriteHandle4be844` | `0x4be844` | `0x403976` | 4 |
-| `g_menuSpriteHandle4be800` | `0x4be800` | `0x40398a` | 4 |
+| `g_menuSpriteHandleSecondary` | `0x4be824` | `0x403962` | 4 |
+| `g_menuSpriteHandleTertiary` | `0x4be844` | `0x403976` | 4 |
+| `g_menuSpriteHandlePrimary` | `0x4be800` | `0x40398a` | 4 |
 | `g_menuFlagHandles` | `0x4be618` | `0x40399e`, `0x4039b7` | 20 |
-| `g_menuSpriteArray4be7d0` | `0x4be7d0` | `0x4039bf`, `0x4039d8` | 48 |
+| `g_menuSpriteArray` | `0x4be7d0` | `0x4039bf`, `0x4039d8` | 48 |
 | `g_menuCarsPic` | `0x4be84c` | `0x403aa4` | 4 |
 | `g_menuTrackSprPic` | `0x4be820` | `0x403ab2` | 4 |
 | `g_menuLogoPic` | `0x4beb48` | `0x403ac0` | 4 |

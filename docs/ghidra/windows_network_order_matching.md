@@ -15,7 +15,7 @@ The original complete function starts/extents in ascending RVA order are:
 
 | RVA | Bytes | Function |
 | --- | ---: | --- |
-| 59D40 | 205 | sub_00459D40 |
+| 59D40 | 205 | Network_ResetSetupDialogState |
 | 59E10 | 97 | Network_CloseSession |
 | 59E80 | 683 | Network_PollPlayers |
 | 5A130 | 6 | Network_GetConstantTwo |

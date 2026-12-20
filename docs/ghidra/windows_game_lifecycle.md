@@ -29,7 +29,7 @@ These state variables belong to the direct `platform` module (`decomp/src/platfo
 | `g_gameMenuSelected` | `0x00563D9C` / `0x163D9C` | 4 | `int32_t` | `0` | Menu selection processed flag |
 | `g_gameRaceLoadStage` | `0x00553290` / `0x153290` | 4 | `int32_t` | `0` | Track and race asset load stage (1, 2, 3, 0) |
 | `g_gameInRace` | `0x00525E5C` / `0x125E5C` | 4 | `int32_t` | `0` | Active race simulation and driving loop flag |
-| `g_gameFlag563BF4` | `0x00563BF4` / `0x163BF4` | 4 | `int32_t` | `0` | Race completion / return-to-menu transition flag |
+| `g_gameFlag` | `0x00563BF4` / `0x163BF4` | 4 | `int32_t` | `0` | Race completion / return-to-menu transition flag |
 | `g_gameGraphicsInitErrorFlag` | `0x0054F970` / `0x14F970` | 4 | `int32_t` | `0` | Graphics initialization error indicator |
 
 All seven variables reside in the uninitialized (BSS) portion of `.data` and default to `0`.
@@ -53,7 +53,7 @@ Authentic game initialization called once by `Game_ProcessFrame` when `g_nativeS
 0x00417281: mov dword ptr [0x00563d9c], eax    ; g_gameMenuSelected = 0
 0x00417286: mov dword ptr [0x00553290], eax    ; g_gameRaceLoadStage = 0
 0x0041728b: mov dword ptr [0x00525e5c], eax    ; g_gameInRace = 0
-0x00417290: mov dword ptr [0x00563bf4], eax    ; g_gameFlag563BF4 = 0
+0x00417290: mov dword ptr [0x00563bf4], eax    ; g_gameFlag = 0
 0x00417295: mov dword ptr [0x0054f970], eax    ; g_gameGraphicsInitErrorFlag = 0
 0x0041729a: call 0x00417ea0                    ; Game_InitResources()
 0x0041729f: call 0x004184c0                    ; Game_InitState()
@@ -63,7 +63,7 @@ Authentic game initialization called once by `Game_ProcessFrame` when `g_nativeS
 
 Execution steps:
 1. Sets `g_gameMainState = 2` (initiates publisher intro logos sequence).
-2. Clears 6 game state flags to 0 (`g_gameMenuState`, `g_gameMenuSelected`, `g_gameRaceLoadStage`, `g_gameInRace`, `g_gameFlag563BF4`, `g_gameGraphicsInitErrorFlag`).
+2. Clears 6 game state flags to 0 (`g_gameMenuState`, `g_gameMenuSelected`, `g_gameRaceLoadStage`, `g_gameInRace`, `g_gameFlag`, `g_gameGraphicsInitErrorFlag`).
 3. Calls `Game_InitResources()` (`0x00417EA0`).
 4. Calls `Game_InitState()` (`0x004184C0`).
 5. Returns `1`.

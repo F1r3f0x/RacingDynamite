@@ -94,7 +94,7 @@ bounded fixtures are not general concurrency or original heap ownership proofs.
 Full and actual-index audits must preserve every504 established match and every
 existing race body/reference, all98 other runtime units, all prior data and all
 headers/profile flags. Only four mutable bytes (the source pointer) and128 numeric
-readonly bytes are introduced. A fresh link must remove only_sub_0042B5D0 from the
+readonly bytes are introduced. A fresh link must remove only_Race_SpawnScenerySourceParticles from the
 previous14 unresolved roots, without substitute helpers or duplicate definitions.
 Required tests, fidelity/import/data audits, current database/dashboard exports
 and a fresh staged rebuild remain mandatory. Matching and complete production

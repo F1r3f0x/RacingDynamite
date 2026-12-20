@@ -11,7 +11,7 @@ The starting snapshot 40e2fa0518df has 66 relocation-aware matches,
 | Function | RVA | Original bytes | Original complete-body SHA-256 |
 | --- | --- | ---: | --- |
 | Lisa_EmitTexturedPolygonBatch | 0x4BB90 | 1625 | 80fac63f7d6af73ebfd50efd92e57435fb0046ebc034178559f8a7f90f1d3d70 |
-| Lisa_EmitPolygon4CB20 | 0x4CB20 | 989 | ea8aaf53b5fdd73799f20fc8f4ac11d9962be2605f7e38c648d8edcfe952ad54 |
+| Lisa_EmitDepthBlendTriangle | 0x4CB20 | 989 | ea8aaf53b5fdd73799f20fc8f4ac11d9962be2605f7e38c648d8edcfe952ad54 |
 | Lisa_DrawPerspectiveTrianglePhases | 0x51470 | 629 | a5f7e68bfcfb22157ed2ab0fd8f3b6ac80b8a81d4465ed05e7da6cbb5e9b6f01 |
 
 ## Assembly exceptions and precision boundary

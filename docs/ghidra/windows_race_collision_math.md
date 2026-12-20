@@ -109,15 +109,15 @@ and exact executable equality remain unfinished.
 
 ## Pure C port (race-reflection-v1, race-collision-pair-v1)
 
-Both `sub_0042A8D0` (`0x2a8d0`) and `sub_0040EC20` (`0xec20`) in
+Both `Race_ReflectVelocityOnNormal` (`0x2a8d0`) and `Race_ResolveVehiclePairResponse` (`0xec20`) in
 `decomp/src/race.c` are now ported to readable, assembly-free pure C:
 
-- `sub_0042A8D0` preserves the yaw/pitch reflection across a surface normal
+- `Race_ReflectVelocityOnNormal` preserves the yaw/pitch reflection across a surface normal
   (using `atan2(nz, nx)` and `atan2(ny, nx * cos(-yaw) - nz * sin(-yaw))`),
   early return when `perp > 0.0`, and inverse rotation back to world velocity.
   Contract `race-reflection-v1` (`tests/race_collision_math_batch/run_reflection.py`)
   verifies 8 cases, 4 mutation detections, and the native caller.
-- `sub_0040EC20` preserves the zero-offset angle guard, `Menu_SignDouble` gate
+- `Race_ResolveVehiclePairResponse` preserves the zero-offset angle guard, `Menu_SignDouble` gate
   (`dx_a * sin_n - dz_a * cos_n` vs `(vax - vbx) * sin_n - (vaz - vbz) * cos_n`),
   `fabs(rel)` impact publication at `+0x1b8`, angular velocity updates without
   redundant `mass * 2` division, linear velocity updates, and unit-normal
@@ -125,5 +125,5 @@ Both `sub_0042A8D0` (`0x2a8d0`) and `sub_0040EC20` (`0xec20`) in
   `g_raceCollisionPairPositiveNudge`. Contract `race-collision-pair-v1`
   (`tests/race_collision_math_batch/run_pair.py`) verifies 5 cases, 2 mutation
   detections, and the native caller.
-- Limits: full-game integration and `sub_004292C0` (deferred after a `5e-8`
+- Limits: full-game integration and `Race_SolveCollisionImpulse` (deferred after a `5e-8`
   floating-point angular velocity difference) remain tracked separately.

@@ -35,9 +35,9 @@ This document records the authentic binary analysis and C89 reconstruction of `R
 | `0x005DAFFC` | `g_pGameRacerStates` | `uint8_t * volatile` | Pointer to array of racer state structures (`sizeof == 18508` / `0x484C`) |
 | `0x00552FFC` | `g_pGamePlayers` | `uint8_t * volatile` | Pointer to array of player state structures (`sizeof == 76` / `0x4C`) |
 | `0x00563D54` | `g_pVehicleCameraStates` | `uint8_t * volatile` | Pointer to array of camera state structures (`sizeof == 464` / `0x1D0`) |
-| `0x00492418` | `g_carSpeedThresholds492418` | `double[12]` | Per-car-model speed threshold for camera dynamic zoom scaling |
-| `0x00492478` | `g_carSpeedScales492478` | `double[12]` | Per-car-model speed divisor/scale factor |
-| `0x004924D8` | `g_carCameraDivisors4924D8` | `int32_t[12]` | Per-car-model camera smoothing filter time constants |
+| `0x00492418` | `g_carSpeedThresholds` | `double[12]` | Per-car-model speed threshold for camera dynamic zoom scaling |
+| `0x00492478` | `g_carSpeedScales` | `double[12]` | Per-car-model speed divisor/scale factor |
+| `0x004924D8` | `g_carCameraDivisors` | `int32_t[12]` | Per-car-model camera smoothing filter time constants |
 | `0x0047AC30` | Scale factor | `double` | `0.01` (milliseconds/ticks to seconds conversion) |
 | `0x0047AC38` | Factor multiplier | `double` | `4.0` |
 | `0x0047AC40` | Smoothing rate | `double` | `0.1` |
@@ -59,11 +59,11 @@ This document records the authentic binary analysis and C89 reconstruction of `R
 2. **Car Model & Parameter Selection**:
    - Accesses player state via `player = g_pGamePlayers + g_ActiveVehicleIndex * 0x4C`.
    - Reads car model index `car_model = *(int32_t *)player`.
-   - Divisor initialized from table: `divisor = (double)g_carCameraDivisors4924D8[car_model]`.
+   - Divisor initialized from table: `divisor = (double)g_carCameraDivisors[car_model]`.
    - If `player->field_4 == 1` (police pursuit mode):
      - Uses fixed police vehicle parameters: `speed_threshold = 40.0`, `speed_scale = 90.0` (matching car model index 11).
    - Else:
-     - Uses model tables: `speed_threshold = g_carSpeedThresholds492418[car_model]`, `speed_scale = g_carSpeedScales492478[car_model]`.
+     - Uses model tables: `speed_threshold = g_carSpeedThresholds[car_model]`, `speed_scale = g_carSpeedScales[car_model]`.
 3. **Speed Scaling Factor**:
    - If `abs(racer->speed) < speed_threshold`:
      `factor = (speed_threshold - racer->speed) / speed_scale + 0.3;`
@@ -119,7 +119,7 @@ This document records the authentic binary analysis and C89 reconstruction of `R
 0x00444C9F: mov      edx, dword ptr [ebx + ecx*4 + 4] ; player->field_4
 0x00444CA3: lea      ecx, [ebx + ecx*4]             ; player base
 0x00444CA6: cmp      edx, 1                         ; is_police == 1?
-0x00444CA9: fild     dword ptr [esi*4 + 0x4924d8]   ; (double)g_carCameraDivisors4924D8[car_model]
+0x00444CA9: fild     dword ptr [esi*4 + 0x4924d8]   ; (double)g_carCameraDivisors[car_model]
 0x00444CB0: je       0x444d01                       ; if police, goto 0x444d01
 0x00444CB2: fstp     qword ptr [esp + 0x18]         ; divisor
 0x00444CB6: mov      edi, dword ptr [0x5285c0]
@@ -132,14 +132,14 @@ This document records the authentic binary analysis and C89 reconstruction of `R
 0x00444CCE: shl      edi, 2                         ; edi = active_idx * 18508
 0x00444CD1: fld      qword ptr [eax + edi + 0x118]  ; racer->speed
 0x00444CD8: fabs                                    ; fabs(speed)
-0x00444CDA: fcomp    qword ptr [esi*8 + 0x492418]   ; compare with g_carSpeedThresholds492418[car_model]
+0x00444CDA: fcomp    qword ptr [esi*8 + 0x492418]   ; compare with g_carSpeedThresholds[car_model]
 0x00444CE1: lea      ebx, [eax + edi + 0x118]
 0x00444CE8: fnstsw   ax
 0x00444CEA: test     ah, 1                          ; C0 set if fabs(speed) < threshold
 0x00444CED: je       0x444d53                       ; if not less, skip factor recalculation
 0x00444CEF: fld      qword ptr [esi*8 + 0x492418]   ; threshold
 0x00444CF6: fsub     qword ptr [ebx]                ; threshold - racer->speed
-0x00444CF8: fdiv     qword ptr [esi*8 + 0x492478]   ; / g_carSpeedScales492478[car_model]
+0x00444CF8: fdiv     qword ptr [esi*8 + 0x492478]   ; / g_carSpeedScales[car_model]
 0x00444CFF: jmp      0x444d49
 0x00444D01: fstp     qword ptr [esp + 0x18]         ; divisor
 0x00444D05: mov      eax, dword ptr [0x5285c0]
@@ -226,13 +226,13 @@ This document records the authentic binary analysis and C89 reconstruction of `R
 ## 5. Reconstruction
 
 ```c
-double g_carSpeedThresholds492418[12] = {
+double g_carSpeedThresholds[12] = {
     20.0, 40.0, 40.0, 40.0, 40.0, 130.0, 40.0, 40.0, 130.0, 40.0, 40.0, 40.0
 }; /* VA 0x00492418 */
-double g_carSpeedScales492478[12] = {
+double g_carSpeedScales[12] = {
     90.0, 90.0, 90.0, 80.0, 80.0, 205.0, 90.0, 80.0, 205.0, 80.0, 80.0, 90.0
 }; /* VA 0x00492478 */
-int32_t g_carCameraDivisors4924D8[12] = {
+int32_t g_carCameraDivisors[12] = {
     14, 6, 16, 11, 9, 7, 10, 8, 9, 5, 5, 1
 }; /* VA 0x004924D8 */
 
@@ -261,14 +261,14 @@ void Race_UpdateCameraSmoothing(int32_t delta_time) {
     factor = 0.3;
     player = g_pGamePlayers + g_ActiveVehicleIndex * 0x4C;
     car_model = *(int32_t *)player;
-    divisor = (double)g_carCameraDivisors4924D8[car_model];
+    divisor = (double)g_carCameraDivisors[car_model];
 
     if (*(int32_t *)(player + 4) == 1) {
         speed_threshold = 40.0;
         speed_scale = 90.0;
     } else {
-        speed_threshold = g_carSpeedThresholds492418[car_model];
-        speed_scale = g_carSpeedScales492478[car_model];
+        speed_threshold = g_carSpeedThresholds[car_model];
+        speed_scale = g_carSpeedScales[car_model];
     }
 
     racer_speed = *(double *)(racer + 0x118);

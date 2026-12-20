@@ -6,7 +6,7 @@ Baseline2ffe177:232 relocation-aware matches,405 different,1 blocked among638
 reconstructed functions;30 complete production translation units compile.
 
 Owner crt_stdio, complete decomp/src/crt_stdio.c. Preflight covers original
-sub_00470D90 at RVA70d90/163 bytes and __filelength787c0/138 bytes. Original
+_open_osfhandle at RVA70d90/163 bytes and __filelength787c0/138 bytes. Original
 routine extents/hashes remain unchanged. Read-only Ghidra get_program_info first,
 then instructions/xrefs requests: build/crt-descriptor-dup-length-ghidra.json.
 That saved project has no function object at470d90: its function disassembly/xref

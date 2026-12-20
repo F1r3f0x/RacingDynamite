@@ -3,7 +3,7 @@
 ## Scope, provenance and behavior
 
 The existing complete race.c owner keeps Race_AddNotification41170/152 and its
-four-word cdecl signature. The matched tick caller sub_00434190 at34190/496
+four-word cdecl signature. The matched tick caller Race_UpdateSceneryParticles at34190/496
 requires an equivalent signed operand order; tick41210/54 and draw41250/260
 remain dependencies. No module boundary, header, ABI, profile, original extent,
 assertion, runtime library, asset or mutable backing changes.
@@ -96,7 +96,7 @@ frame, relocation and relative-placement checks remain in force. The interrupted
 test run and failed completion are retained under attempt-1 in the batch proofs;
 fresh validation covers the corrected frame requirement.
 Compiler context changes13 already-different instruction bodies:
-Race_RecalculateStandings, Race_InitGraphicsScene, sub_00418650, sub_00419D10, sub_00443640, sub_004452C0, sub_00442030, sub_0042FC80, sub_0042ED60, sub_0043D540, sub_00434840, sub_0042ACB0, sub_00432040.
+Race_RecalculateStandings, Race_InitGraphicsScene, Race_DrawLoadingScreen, Race_LoadTexturePages, Race_UpdateVehicleTransition, Race_UpdateEngineVoice, Race_ApplyVehicleControlSink, Race_UpdateFlyingPartParticleType5, Race_UpdateMovingParticleType3, Race_UpdateVehicleObjects, Race_UpdateWeatherGeometry, Race_SpawnEnvironmentalParticles, Race_UpdateWreckParticle.
 These sources are unedited and remain unfinished, with all resulting sizes/frames
 and private identities recorded explicitly. The additional50 identity-first
 context responses authenticate every original range and direct xref window for
@@ -109,17 +109,17 @@ original assembly or source language.
 |---|---|---:|---:|---:|
 |0x40c90|Race_RecalculateStandings|1066|1058|1060|
 |0x3e2a0|Race_InitGraphicsScene|1015|878|878|
-|0x18650|sub_00418650|1027|1040|1040|
-|0x19d10|sub_00419D10|3875|3879|3879|
-|0x43640|sub_00443640|3586|3463|3463|
-|0x452c0|sub_004452C0|1649|1686|1679|
-|0x42030|sub_00442030|1595|1610|1609|
-|0x2fc80|sub_0042FC80|1652|1409|1409|
-|0x2ed60|sub_0042ED60|3861|4080|4080|
-|0x3d540|sub_0043D540|2398|2586|2556|
-|0x34840|sub_00434840|2818|2986|2986|
-|0x2acb0|sub_0042ACB0|2322|2423|2423|
-|0x32040|sub_00432040|2927|3193|3193|
+|0x18650|Race_DrawLoadingScreen|1027|1040|1040|
+|0x19d10|Race_LoadTexturePages|3875|3879|3879|
+|0x43640|Race_UpdateVehicleTransition|3586|3463|3463|
+|0x452c0|Race_UpdateEngineVoice|1649|1686|1679|
+|0x42030|Race_ApplyVehicleControlSink|1595|1610|1609|
+|0x2fc80|Race_UpdateFlyingPartParticleType5|1652|1409|1409|
+|0x2ed60|Race_UpdateMovingParticleType3|3861|4080|4080|
+|0x3d540|Race_UpdateVehicleObjects|2398|2586|2556|
+|0x34840|Race_UpdateWeatherGeometry|2818|2986|2986|
+|0x2acb0|Race_SpawnEnvironmentalParticles|2322|2423|2423|
+|0x32040|Race_UpdateWreckParticle|2927|3193|3193|
 
 build/notification-insertion-c-adoption retains canonical/full preservation,
 25-case calibration, required tests, audits/exports, production linking,

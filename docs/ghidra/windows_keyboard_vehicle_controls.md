@@ -6,7 +6,7 @@ dispatcher20E60. Race owns the full sink42030 and gear selector44E20; scalar_mat
 owns461D0. This input body reuses their real production calls and the existing
 held-key reader56070. No joystick replacement or partial control sink is added.
 The original source filename and return value are unknown; the caller ignores
-the return. Existing reconstruction symbol sub_00421BC0 is retained.
+the return. Existing reconstruction symbol Input_ApplyKeyboardVehicleControls is retained.
 
 Identity-first read-only build/keyboard-vehicle-ghidra.json authenticates target
 SHA2567665e4e736bfd6c90790cedbb27e2de7e98a167374eb77933533c54ef0dc8782,

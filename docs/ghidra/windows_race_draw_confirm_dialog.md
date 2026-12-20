@@ -37,7 +37,7 @@ void Race_DrawConfirmDialog(void);
 
 | Variable | Address | Type | Description |
 |---|---|---|---|
-| `g_pGameSurfaceBuffer563D40` | `0x00563D40` | `uint8_t * volatile` | Scratch/offscreen surface base pointer (`+0x25800` is dialog temp surface) |
+| `g_pGameSurfaceBuffer` | `0x00563D40` | `uint8_t * volatile` | Scratch/offscreen surface base pointer (`+0x25800` is dialog temp surface) |
 | `g_pGameColorLookup` | `0x00525E64` | `uint8_t * volatile` | Active color palette / lookup table |
 | `g_spriteRenderLookup` | `0x0063F2D8` | `volatile unsigned int` | Active sprite/font render shade table pointer |
 | `g_ConfirmationPromptType` | `0x00601674` | `volatile int32_t` | Active dialog mode: `1` = Quit, `2` = Restart |
@@ -46,10 +46,10 @@ void Race_DrawConfirmDialog(void);
 | `g_restartConfirmStrings` | `0x00495300` | `const char[6][30]` | Localized "RESTART? (Y/N)" prompt strings |
 | `g_quitConfirmStrings` | `0x00495248` | `const char[6][30]` | Localized "QUIT? (Y/N)" prompt strings |
 | `g_fonts` | `0x0063F2E0` | `FontSlot[30]` | Font configuration table (stride 1600 bytes; `+0x04` is alignment) |
-| `g_pShadeTable5DFE64` | `0x005DFE64` | `uint8_t * volatile` | Master game shade table |
-| `g_gameWidth553000` | `0x00553000` | `int32_t` | Screen width in pixels (e.g. 320, 640) |
-| `g_gameHeight563C10` | `0x00563C10` | `int32_t` | Screen height in pixels (e.g. 200, 480) |
-| `g_gameSurfaceBuffer563DB0` | `0x00563DB0` | `uint8_t[]` | Main game render backbuffer |
+| `g_pShadeTable` | `0x005DFE64` | `uint8_t * volatile` | Master game shade table |
+| `g_gameWidth` | `0x00553000` | `int32_t` | Screen width in pixels (e.g. 320, 640) |
+| `g_gameHeight` | `0x00563C10` | `int32_t` | Screen height in pixels (e.g. 200, 480) |
+| `g_gameSurfaceBuffer` | `0x00563DB0` | `uint8_t[]` | Main game render backbuffer |
 
 ## Authentic Disassembly
 
@@ -58,7 +58,7 @@ void Race_DrawConfirmDialog(void);
 00438883: 53           push     ebx                          ; save callee registers
 00438884: 56           push     esi
 00438885: 57           push     edi
-00438886: 8b35403d5600 mov      esi, dword ptr [0x563d40]    ; esi = g_pGameSurfaceBuffer563D40
+00438886: 8b35403d5600 mov      esi, dword ptr [0x563d40]    ; esi = g_pGameSurfaceBuffer
 0043888C: 81c600580200 add      esi, 0x25800                 ; esi += 0x25800 (temp surface)
 00438892: 6a08         push     8                            ; option = 8
 00438894: 68e0010000   push     0x1e0                        ; height = 480
@@ -153,15 +153,15 @@ void Race_DrawConfirmDialog(void);
 004389BD: 83c410       add      esp, 0x10
 004389C0: a1d42f5500   mov      eax, dword ptr [0x552fd4]    ; g_FontId_Medium
 004389C5: 8d0c80       lea      ecx, [eax + eax*4]
-004389C8: 8b1564fe5d00 mov      edx, dword ptr [0x5dfe64]    ; g_pShadeTable5DFE64
+004389C8: 8b1564fe5d00 mov      edx, dword ptr [0x5dfe64]    ; g_pShadeTable
 004389CE: 8d0489       lea      eax, [ecx + ecx*4]
-004389D1: 8b0d00305500 mov      ecx, dword ptr [0x553000]    ; g_gameWidth553000
+004389D1: 8b0d00305500 mov      ecx, dword ptr [0x553000]    ; g_gameWidth
 004389D7: c1e006       shl      eax, 6
-004389DA: 51           push     ecx                          ; destStride = g_gameWidth553000
+004389DA: 51           push     ecx                          ; destStride = g_gameWidth
 004389DB: 6840010000   push     0x140                        ; srcStride = 320
-004389E0: 52           push     edx                          ; pShadeTable = g_pShadeTable5DFE64
+004389E0: 52           push     edx                          ; pShadeTable = g_pShadeTable
 004389E1: c780e4f2630000000000 mov      dword ptr [eax + 0x63f2e4], 0 ; g_fonts[font_id].alignment = 0 (reset)
-004389EB: a1103c5600   mov      eax, dword ptr [0x563c10]    ; g_gameHeight563C10
+004389EB: a1103c5600   mov      eax, dword ptr [0x563c10]    ; g_gameHeight
 004389F0: 99           cdq
 004389F1: 2bc2         sub      eax, edx
 004389F3: d1f8         sar      eax, 1                       ; height / 2
@@ -173,7 +173,7 @@ void Race_DrawConfirmDialog(void);
 004389FE: d1f8         sar      eax, 1                       ; width / 2
 00438A00: 2da0000000   sub      eax, 0xa0                    ; destX = (width / 2) - 160
 00438A05: 50           push     eax
-00438A06: 68b03d5600   push     0x563db0                     ; pDest = g_gameSurfaceBuffer563DB0
+00438A06: 68b03d5600   push     0x563db0                     ; pDest = g_gameSurfaceBuffer
 00438A0B: 6a22         push     0x22                         ; srcBottom = 34
 00438A0D: 6840010000   push     0x140                        ; srcRight = 320
 00438A12: 6a00         push     0                            ; srcTop = 0
@@ -185,14 +185,14 @@ void Race_DrawConfirmDialog(void);
 00438A25: 8b1500305500 mov      edx, dword ptr [0x553000]
 00438A2B: 90           nop
 00438A2C: 6a08         push     8                            ; option = 8
-00438A2E: 51           push     ecx                          ; height = g_gameHeight563C10
-00438A2F: 52           push     edx                          ; width = g_gameWidth553000
-00438A30: 52           push     edx                          ; stride = g_gameWidth553000
-00438A31: 68b03d5600   push     0x563db0                     ; pixels = g_gameSurfaceBuffer563DB0
+00438A2E: 51           push     ecx                          ; height = g_gameHeight
+00438A2F: 52           push     edx                          ; width = g_gameWidth
+00438A30: 52           push     edx                          ; stride = g_gameWidth
+00438A31: 68b03d5600   push     0x563db0                     ; pixels = g_gameSurfaceBuffer
 00438A36: e885e20100   call     0x456cc0                     ; Gfx_ConfigureDispatch(...)
 00438A3B: 83c414       add      esp, 0x14
-00438A3E: 8b0d64fe5d00 mov      ecx, dword ptr [0x5dfe64]    ; g_pShadeTable5DFE64
-00438A44: 890dd8f26300 mov      dword ptr [0x63f2d8], ecx    ; g_spriteRenderLookup = g_pShadeTable5DFE64
+00438A3E: 8b0d64fe5d00 mov      ecx, dword ptr [0x5dfe64]    ; g_pShadeTable
+00438A44: 890dd8f26300 mov      dword ptr [0x63f2d8], ecx    ; g_spriteRenderLookup = g_pShadeTable
 00438A4A: 90           nop
 00438A4B: 5f           pop      edi                          ; restore registers
 00438A4C: 5e           pop      esi
@@ -204,7 +204,7 @@ void Race_DrawConfirmDialog(void);
 ## Algorithmic Walkthrough
 
 1. **Temporary Surface Configuration**:
-   - Accesses offscreen scratch buffer at `g_pGameSurfaceBuffer563D40 + 0x25800`.
+   - Accesses offscreen scratch buffer at `g_pGameSurfaceBuffer + 0x25800`.
    - Configures Gfx dispatch on the 320x480 (8bpp, pitch 320) surface via `Gfx_ConfigureDispatch`.
    - Temporarily sets `g_spriteRenderLookup = (uint32_t)g_pGameColorLookup`.
    - Zero-initializes 8000 DWORDs (32000 bytes, or 320x100 pixels) on the temporary surface.
@@ -226,11 +226,11 @@ void Race_DrawConfirmDialog(void);
    - Restores font alignment back to default: `g_fonts[g_FontId_Medium].alignment = 0`.
 
 5. **Screen Shaded Blit**:
-   - Blits a 320x34 region from `temp_surface` (starting at `(0, 0)`) into `g_gameSurfaceBuffer563DB0` at `((width / 2) - 160, (height / 2) - 15)` using `Race_ShadeBlit` and `g_pShadeTable5DFE64`.
+   - Blits a 320x34 region from `temp_surface` (starting at `(0, 0)`) into `g_gameSurfaceBuffer` at `((width / 2) - 160, (height / 2) - 15)` using `Race_ShadeBlit` and `g_pShadeTable`.
 
 6. **State & Dispatch Restoration**:
-   - Restores Gfx dispatch to the primary game surface `g_gameSurfaceBuffer563DB0` (width = `g_gameWidth553000`, height = `g_gameHeight563C10`).
-   - Restores `g_spriteRenderLookup = (uint32_t)g_pShadeTable5DFE64`.
+   - Restores Gfx dispatch to the primary game surface `g_gameSurfaceBuffer` (width = `g_gameWidth`, height = `g_gameHeight`).
+   - Restores `g_spriteRenderLookup = (uint32_t)g_pShadeTable`.
 
 ## Verification Strategy
 

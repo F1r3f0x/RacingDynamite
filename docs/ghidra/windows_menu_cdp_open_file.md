@@ -90,8 +90,8 @@
 7. Restores registers and returns 1.
 
 ## Callers and Integration
-- Called at `0x00402EC8` in `sub_00402C00`
-- Called at `0x00409B6A` in `sub_00409610`
+- Called at `0x00402EC8` in `Menu_Tick`
+- Called at `0x00409B6A` in `Menu_ProcessPageKey`
 (during menu animation loading and playback initialization)
 
 ## Validation

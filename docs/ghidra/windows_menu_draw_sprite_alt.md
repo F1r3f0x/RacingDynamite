@@ -39,7 +39,7 @@
 4. Cleans up stack allocations and returns.
 
 ## Callers and Integration
-- Called at `0x00411A0B` inside `sub_00411960` during menu graphics presentation.
+- Called at `0x00411A0B` inside `Menu_DrawWidgetElement` during menu graphics presentation.
 
 ## Validation
 - Reconstructed in readable C89 in `decomp/src/menu.c` and declared in `decomp/include/menu.h`.

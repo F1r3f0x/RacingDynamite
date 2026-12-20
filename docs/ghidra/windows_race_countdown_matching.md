@@ -1,6 +1,6 @@
 # Windows countdown and finish update
 
-Owner race_countdown: sub_00420D10, RVA20d10, complete325-byte FPO extent.
+Owner race_countdown: Race_UpdateCountdown, RVA20d10, complete325-byte FPO extent.
 Original source filename unknown. Authenticated IGN_WIN.EXE SHA256:
 7665e4e736bfd6c90790cedbb27e2de7e98a167374eb77933533c54ef0dc8782.
 Complete original routine SHA256:
@@ -56,14 +56,14 @@ Their original operand addresses and actual old initializers are checked.
 | g_RaceTimer_P2 | 552e48 | race /8 |
 | g_nativeLastFrameTime | 49373c | platform /4 |
 | g_racePauseElapsedMilliseconds | 525e48 | race /4 |
-| g_variable5532C8 | 5532c8 | game_state /4 |
-| g_raceOrderingResetState5530E0 | 5530e0 | race /4 |
+| g_raceCountdownSkipFlag | 5532c8 | game_state /4 |
+| g_raceOrderingResetState | 5530e0 | race /4 |
 | g_IsSplitScreen | 55306c | race /4 |
 | g_SplitScreenMode | 552f58 | race /4 |
 | g_RaceTimer | 54f980 | race /8 |
 | g_TimeTrialActive | 563da0 | race /4 |
-| g_raceDeltaTime563D80 | 563d80 | game_state /8 |
-| g_raceTrialLimitFlag563C60 | 563c60 | new countdown owner /4 |
+| g_raceDeltaTime | 563d80 | game_state /8 |
+| g_raceTrialLimitFlag | 563c60 | new countdown owner /4 |
 
 All11 initial cell extents are zero in both authenticated image and actual
 owning COFF definition/COMMON storage. The only new mutable backing is the
@@ -74,11 +74,11 @@ Five new named const-volatile binary64 records preserve original memory operands
 
 | Current definition | Original VA | Value / full initialized bits |
 | --- | --- | --- |
-| g_countdownIdle4799F8 | 4799f8 | minus1 /000000000000f0bf |
-| g_countdownScale479A00 | 479a00 | .036 /3bdf4f8d976ea23f |
-| g_countdownStart479A08 | 479a08 | 200 /0000000000006940 |
-| g_countdownSkip479A10 | 479a10 | 5555.555555555556 /398ee3388eb3b540 |
-| g_countdownFinish479A18 | 479a18 | 120 /0000000000005e40 |
+| g_countdownIdle | 4799f8 | minus1 /000000000000f0bf |
+| g_countdownScale | 479a00 | .036 /3bdf4f8d976ea23f |
+| g_countdownStart | 479a08 | 200 /0000000000006940 |
+| g_countdownSkip | 479a10 | 5555.555555555556 /398ee3388eb3b540 |
+| g_countdownFinish | 479a18 | 120 /0000000000005e40 |
 
 These40 initialized bytes occupy one readonly48-byte source section. Its final
 eight bytes are a PRIVATE, UNREFERENCED minus1 literal ($T24273 at offset40),

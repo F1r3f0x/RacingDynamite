@@ -1,7 +1,7 @@
 # Windows scene billboard producers in C
 
-The complete cdecl `void(void)` producers `Lisa_EmitPolygon4D0F0` and
-`Lisa_EmitPolygon4D230` remain in [the C production owner](../../decomp/src/lisa3d.c).
+The complete cdecl `void(void)` producers `Lisa_EmitShadedBillboard` and
+`Lisa_EmitLookupBillboard` remain in [the C production owner](../../decomp/src/lisa3d.c).
 Their original scene slots are 7 and 8. Both consume one 36-byte polygon even
 when the indexed vertex Z is at most 200. Otherwise they emit a 68-byte opcode-7
 packet through the original `Lisa_RenderVisibleSubmeshes` caller.

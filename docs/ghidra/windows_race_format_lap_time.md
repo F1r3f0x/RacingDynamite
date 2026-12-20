@@ -23,7 +23,7 @@ This document records the authentic binary analysis and C89 reconstruction of `R
 
 | Virtual Address | Symbol / Literal | Type | Description |
 |---|---|---|---|
-| `0x004CD888` | `g_raceFormattedTime4CD888` | `char[16]` | Static output buffer holding the formatted `"MM:SS:CC"` null-terminated string |
+| `0x004CD888` | `g_raceFormattedTime` | `char[16]` | Static output buffer holding the formatted `"MM:SS:CC"` null-terminated string |
 | `0x0049210C` | Format string | `const char[]` | `"%.2d:%.2d:%.2d"` |
 | `0x0047A950` | Minute scale factor | `double` | `0.016666666666666666` (`1.0 / 60.0`) |
 | `0x0047A958` | Centisecond scale factor | `double` | `100.0` |
@@ -39,8 +39,8 @@ This document records the authentic binary analysis and C89 reconstruction of `R
 2. **Seconds within Minute**: Converts `seconds` to integer `whole_seconds` via `_ftol`.
    - Subtracts `minutes * 60` (computed using optimized shift-add sequence: `lea ecx, [edi*4]; lea edx, [ecx+ecx*2]; lea ecx, [edx+edx*4]`).
 3. **Centiseconds / Hundredths**: Computes fractional seconds `seconds - (double)whole_seconds`, multiplies by `100.0`, and converts to integer via `_ftol`.
-4. **Formatting**: Invokes `sprintf(g_raceFormattedTime4CD888, "%.2d:%.2d:%.2d", minutes, seconds_part, hundredths)`.
-5. Returns pointer to `g_raceFormattedTime4CD888`.
+4. **Formatting**: Invokes `sprintf(g_raceFormattedTime, "%.2d:%.2d:%.2d", minutes, seconds_part, hundredths)`.
+5. Returns pointer to `g_raceFormattedTime`.
 
 ---
 
@@ -73,10 +73,10 @@ This document records the authentic binary analysis and C89 reconstruction of `R
 0x00440813: push     esi                        ; arg 4: seconds
 0x00440814: push     edi                        ; arg 3: minutes
 0x00440815: push     0x49210c                   ; arg 2: "%.2d:%.2d:%.2d"
-0x0044081A: push     0x4cd888                   ; arg 1: g_raceFormattedTime4CD888
+0x0044081A: push     0x4cd888                   ; arg 1: g_raceFormattedTime
 0x0044081F: call     0x4695c0                   ; sprintf
 0x00440824: add      esp, 0x14                  ; clean 5 arguments
-0x00440827: mov      eax, 0x4cd888              ; return g_raceFormattedTime4CD888
+0x00440827: mov      eax, 0x4cd888              ; return g_raceFormattedTime
 0x0044082C: pop      edi
 0x0044082D: pop      esi
 0x0044082E: add      esp, 4
@@ -88,7 +88,7 @@ This document records the authentic binary analysis and C89 reconstruction of `R
 ## 5. Reconstruction
 
 ```c
-char g_raceFormattedTime4CD888[16] = {0}; /* VA 0x004CD888 */
+char g_raceFormattedTime[16] = {0}; /* VA 0x004CD888 */
 
 /*
  * @original Race_FormatLapTime (IGN_WIN.EXE @ 0x004407C0, race.c)
@@ -105,8 +105,8 @@ char *Race_FormatLapTime(double seconds) {
     }
     whole_seconds = (int32_t)seconds;
     hundredths = (int32_t)((seconds - (double)whole_seconds) * 100.0);
-    sprintf(g_raceFormattedTime4CD888, "%.2d:%.2d:%.2d", minutes, whole_seconds - minutes * 60, hundredths);
-    return g_raceFormattedTime4CD888;
+    sprintf(g_raceFormattedTime, "%.2d:%.2d:%.2d", minutes, whole_seconds - minutes * 60, hundredths);
+    return g_raceFormattedTime;
 }
 ```
 

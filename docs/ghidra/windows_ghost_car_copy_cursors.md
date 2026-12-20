@@ -1,7 +1,7 @@
 # Typed ghost car-copy cursors
 
 Owner: complete `decomp/src/race_ghost_motion.c`. The changed routine is
-`sub_00420240`, RVA `0x20240`, complete original1571 bytes. Its713-byte motion
+`Race_LoadGhostData`, RVA `0x20240`, complete original1571 bytes. Its713-byte motion
 sibling at `0x45940` remains protected. `Race_LoadStage3`, RVA `0x18C40`/386,
 calls the loader at `0x18CB0`; no caller, header or ownership changes.
 

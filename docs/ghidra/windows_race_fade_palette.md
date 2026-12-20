@@ -23,7 +23,7 @@ This document records the authentic binary analysis and C89 reconstruction of `R
 
 | Virtual Address | Symbol / Literal | Type | Description |
 |---|---|---|---|
-| `0x004CD8A8` | `g_raceFadedPalette4CD8A8` | `uint8_t[768]` | Static output buffer holding 256 RGB color triplets (768 bytes total) |
+| `0x004CD8A8` | `g_raceFadedPalette` | `uint8_t[768]` | Static output buffer holding 256 RGB color triplets (768 bytes total) |
 
 ---
 
@@ -32,7 +32,7 @@ This document records the authentic binary analysis and C89 reconstruction of `R
 `Race_FadePalette` performs smooth linear interpolation of a 256-color palette (RGB triplets) towards a target RGB color with a floating-point blend factor and optional color preservation mask:
 
 1. **Source Palette Copy**:
-   - Copies 768 bytes (`0x300` bytes = 256 colors × 3 bytes) from `src_palette` into the static destination buffer `g_raceFadedPalette4CD8A8`.
+   - Copies 768 bytes (`0x300` bytes = 256 colors × 3 bytes) from `src_palette` into the static destination buffer `g_raceFadedPalette`.
 2. **Color Channel Linear Interpolation**:
    - Loops through all 256 color entries (`i = 0..255`).
    - If `mask != NULL` and `mask[i] != 0`: skips color `i` without modification, preserving the copied triplet.
@@ -41,7 +41,7 @@ This document records the authentic binary analysis and C89 reconstruction of `R
      - Multiplies by floating-point factor: `delta = (int32_t)((double)diff * factor)` using the low bits of the signed 64-bit `_ftol` result.
      - Writes blended color: `new_channel = (uint8_t)(current_channel + delta)`.
 3. **Return Value**:
-   - Returns pointer to `g_raceFadedPalette4CD8A8` (which is typically passed directly to `Gfx_SetPaletteNative`).
+   - Returns pointer to `g_raceFadedPalette` (which is typically passed directly to `Gfx_SetPaletteNative`).
 
 ---
 
@@ -61,10 +61,10 @@ This document records the authentic binary analysis and C89 reconstruction of `R
 0x00445F31: inc      eax
 0x00445F32: cmp      eax, 0x300                     ; 768 bytes
 0x00445F37: nop
-0x00445F38: mov      byte ptr [eax + 0x4cd8a7], dl  ; store into g_raceFadedPalette4CD8A8
+0x00445F38: mov      byte ptr [eax + 0x4cd8a7], dl  ; store into g_raceFadedPalette
 0x00445F3E: jl       0x445f2e
 0x00445F40: fld      qword ptr [esp + 0x28]         ; st(0) = factor
-0x00445F44: mov      edi, 0x4cd8a8                  ; edi = g_raceFadedPalette4CD8A8
+0x00445F44: mov      edi, 0x4cd8a8                  ; edi = g_raceFadedPalette
 0x00445F49: mov      ebp, dword ptr [esp + 0x30]    ; ebp = mask
 0x00445F4D: mov      esi, ebp                       ; esi = mask
 0x00445F4F: test     ebp, ebp                       ; if (mask == NULL)
@@ -143,7 +143,7 @@ This document records the authentic binary analysis and C89 reconstruction of `R
 0x0044601B: cmp      edi, 0x4cdba8                  ; 256 colors processed?
 0x00446021: jb       0x445f4f                       ; loop back
 0x00446027: fstp     st(0)                          ; pop factor
-0x00446029: mov      eax, 0x4cd8a8                  ; return g_raceFadedPalette4CD8A8
+0x00446029: mov      eax, 0x4cd8a8                  ; return g_raceFadedPalette
 0x0044602E: pop      ebp
 0x0044602F: pop      edi
 0x00446030: pop      esi

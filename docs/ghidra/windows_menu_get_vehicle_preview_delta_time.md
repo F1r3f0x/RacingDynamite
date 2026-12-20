@@ -64,8 +64,8 @@
 7. Leaves the resulting delta time in x87 FPU top of stack `st(0)` upon return.
 
 ## Callers and Integration
-- Called at `0x0041099F` in `sub_00410930`
-- Called at `0x004109E4` in `sub_004109D0`
+- Called at `0x0041099F` in `Menu_InitVehiclePreview`
+- Called at `0x004109E4` in `Menu_UpdateVehiclePreview`
 
 ## Validation
 - Reconstructed in readable C89 in `decomp/src/menu.c` and declared in `decomp/include/menu.h`.

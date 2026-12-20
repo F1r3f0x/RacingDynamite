@@ -53,7 +53,7 @@ loads all three coordinates from the first frozen integer. These native bugs sta
 No allocation bounds or modern safety checks are inferred from observed views.
 
 Wave/orbit flags at 54F92C/54F934 use offsets12/20 of the existing canonical
-`g_gameStateArray54F920[10]`. The existing flyby/raster/shake/border-handle objects
+`g_gameStateArray[10]`. The existing flyby/raster/shake/border-handle objects
 likewise supply interior operands through real offsets, without duplicate storage.
 Six existing volatile double camera definitions and the exact existing sprite-table
 pointer definition become typed externs backed by the adopted whole shared-zero

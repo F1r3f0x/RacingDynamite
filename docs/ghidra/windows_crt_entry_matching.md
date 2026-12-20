@@ -170,11 +170,11 @@ establish __cinit and the other recovered C runtime identities.
 | `_g_crtCInitializersBegin` | `0x47c00c` |
 | `_g_crtStreamInitializer` | `0x47c010` |
 | `_g_crtCInitializersEnd` | `0x47c014` |
-| `_Crt_FloatingEntryBCE0` | `0x46bce0` |
-| `_Crt_FloatingEntryBD60` | `0x46bd60` |
-| `_Crt_FloatingEntryBC70` | `0x46bc70` |
-| `_Crt_FloatingEntryBD40` | `0x46bd40` |
-| `_Crt_FloatingEntryC100` | `0x46c100` |
+| `_Crt_TrimTrailingFractionZeros` | `0x46bce0` |
+| `_Crt_ParseFloatOrDoubleBits` | `0x46bd60` |
+| `_Crt_InsertDecimalSeparator` | `0x46bc70` |
+| `_Crt_IsDoubleNonNegativeOrUnordered` | `0x46bd40` |
+| `_Crt_DispatchFloatFormat` | `0x46c100` |
 | `_Crt_UninitializedFloatingEntry` | `0x471530` |
 | `__ms_p5_test_fdiv` | `0x46bbf0` |
 | `__imp__GetProcAddress@8` | `0x64c370` |
@@ -198,7 +198,7 @@ are not a claim about absence of indirect or uninventoried callers.
 - _cinit: 1 direct sites; 0x469a0b CRT_Entry.
 - _initterm: 4 direct sites; 0x4697c5 _cinit, 0x4697d7 _cinit, 0x4698b0 doexit.
 - CRT_Entry: 0 direct sites.
-- __setdefaultprecision: 2 direct sites; 0x46954f _fpmath, 0x471389 sub_00471380.
+- __setdefaultprecision: 2 direct sites; 0x46954f _fpmath, 0x471389 _fpreset.
 - _ms_p5_mp_test_fdiv: 1 direct sites; 0x469545 _fpmath.
 
 The later stack-probe batch's complete-TU rebuild renumbers the scope object

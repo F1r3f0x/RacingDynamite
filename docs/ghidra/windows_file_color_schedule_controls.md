@@ -11,7 +11,7 @@ different and assembly-backed functions remain unfinished reconstruction.
 
 | Owner / complete source under decomp/src/ | Routine | RVA /bytes |
 | --- | --- | --- |
-| track_placements / track_placements.c | sub_00419A90 | 19A90 /315 |
+| track_placements / track_placements.c | Race_LoadTrackPlacements | 19A90 /315 |
 | race / race.c | Race_LoadMeshFiles | 19BD0 /320 |
 | graphics_resources / graphics_resources.c | Gfx_LoadTgaImageResource | 633A0 /479 |
 | color / color.c | Color_InterpolateRGB | 2850 /76 |

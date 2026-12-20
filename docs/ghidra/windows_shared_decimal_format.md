@@ -11,8 +11,8 @@ belongs to the immediate operand of a PUSH.
 | --- | --- |
 | 0x14B6C | Menu_DrawDebugInt |
 | 0x38728 | Race_DrawPauseMenu |
-| 0x3A23F, 0x3A351 | sub_00438A60, race results |
-| 0x3F49D | sub_0043EF30, player HUD |
+| 0x3A23F, 0x3A351 | Race_UpdateResultsUi, race results |
+| 0x3F49D | Race_DrawPlayerHud, player HUD |
 | 0x61ED3 | Gfx_TextMeshLoad |
 
 The identity-first Ghidra capture covers the complete 1,228-byte pause menu,

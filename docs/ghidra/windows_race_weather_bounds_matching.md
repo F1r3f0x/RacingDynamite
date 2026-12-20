@@ -65,7 +65,7 @@ These are component-emulation checks, not native complete-game certification.
 The batch audit binds all complete runtime sections, relocations and COMMON
 extents in the other 75 units, and all 805 pre-existing code definitions. It also
 checks the six canonical storage owners and the absence of new data, callees or
-code-region mappings. The new definition should remove sub_00434580 from the
+code-region mappings. The new definition should remove Race_UpdateWeatherBounds from the
 production-link unresolved set; final executable layout and the remaining missing
 code stay unfinished.
 

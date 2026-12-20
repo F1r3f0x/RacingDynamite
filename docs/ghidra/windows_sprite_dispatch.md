@@ -50,25 +50,25 @@ located at VA `0x0050EBA0`..`0x0050EBF0` (80 bytes) in the `.data` section:
    - FPO: `(20, 0, 2, 0)`, 12 trailing padding bytes (`0xCC * 12`)
    - Relocations: 1 (`0x56D4C` -> `0x50EBC0`)
 
-8. `Gfx_UninstalledDispatch_56D60` (RVA `0x56D60`, VA `0x00456D60`):
+8. `Gfx_UninstalledSpriteCallback1` (RVA `0x56D60`, VA `0x00456D60`):
    - Extent: 20 bytes through RET `0x00456D73` (`call [0x50EBC4]`)
    - SHA256: `a4229314acee10caef57e12ca7628576757d95c5c13577d49df6b50ad6d007fe`
    - FPO: `(20, 0, 2, 0)`, 12 trailing padding bytes (`0xCC * 12`)
    - Relocations: 1 (`0x56D6C` -> `0x50EBC4`)
 
-9. `Gfx_UninstalledDispatch_56D80` (RVA `0x56D80`, VA `0x00456D80`):
+9. `Gfx_UninstalledSpriteCallback2` (RVA `0x56D80`, VA `0x00456D80`):
    - Extent: 15 bytes through RET `0x00456D8E` (`call [0x50EBC8]`)
    - SHA256: `5c64c5dbea01345484c79b6525b9279d4743a41e19e10ad7caf3c327dac204d2`
    - FPO: `(15, 0, 1, 0)`, 1 trailing padding byte (`0xCC * 1`)
    - Relocations: 1 (`0x56D87` -> `0x50EBC8`)
 
-10. `Gfx_UninstalledDispatch_56D90` (RVA `0x56D90`, VA `0x00456D90`):
+10. `Gfx_UninstalledSpriteCallback3` (RVA `0x56D90`, VA `0x00456D90`):
     - Extent: 20 bytes through RET `0x00456DA3` (`call [0x50EBCC]`)
     - SHA256: `47cac51c899a539e2fb9e21ea04f64c46ba0c964ca4d20b5f8f3101586364b1d`
     - FPO: `(20, 0, 2, 0)`, 12 trailing padding bytes (`0xCC * 12`)
     - Relocations: 1 (`0x56D9C` -> `0x50EBCC`)
 
-11. `Gfx_UninstalledDispatch_56DB0` (RVA `0x56DB0`, VA `0x00456DB0`):
+11. `Gfx_UninstalledSpriteCallback4` (RVA `0x56DB0`, VA `0x00456DB0`):
     - Extent: 15 bytes through RET `0x00456DBE` (`call [0x50EBD0]`)
     - SHA256: `8712df09524247c3b22eef18213a2c7d3289e0929ac9f3c54c221ead055087da`
     - FPO: `(15, 0, 1, 0)`, 1 trailing padding byte (`0xCC * 1`)

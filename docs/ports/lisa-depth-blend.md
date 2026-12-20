@@ -1,6 +1,6 @@
 # Windows lookup-triangle depth blending in C
 
-`Lisa_EmitPolygon4CB20` at RVA `0x4CB20` is a complete cdecl
+`Lisa_EmitDepthBlendTriangle` at RVA `0x4CB20` is a complete cdecl
 `void(void *lookup, int32_t bias)` function in
 [the C production owner](../../decomp/src/lisa3d.c). It consumes one 44-byte
 polygon. Four real wrappers occupy scene dispatch slots 18, 19, 22 and 23:

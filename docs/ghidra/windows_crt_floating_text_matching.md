@@ -13,7 +13,7 @@ preflight covers corrected typed callback addresses and return declaration.
 Read-only Ghidra get_program_info precedes function disassembly/xrefs, saved in
 build/crt-floating-text-ghidra.json; independent authenticated original instructions
 and caller/data inspection are retained under build/crt-floating-text-*.
-Existing generic address names Crt_FloatingEntryBC70/BCE0/C100 are retained as
+Existing generic address names Crt_InsertDecimalSeparator/BCE0/C100 are retained as
 source names at identical verified VAs, with actual parameterized declarations.
 Explicit redundant address bindings are removed only after confirming those VAs.
 Startup stores converted function pointers in its existing generic slots; no

@@ -49,7 +49,7 @@ instruction operands and source object extents, never guessed neighboring tails.
 | `g_menuNotificationTimeouts` | `0x0047e8d8` | 80 |
 | `g_menuDeltaTime` | `0x004beb40` | 8 |
 | `g_SystemFonts` | `0x00552fd0` | 32 |
-| `g_menuUnknown4be898` | `0x004be898` | 4 |
+| `g_menuStateSlot48` | `0x004be898` | 4 |
 | `g_menuTexturePages` | `0x004be660` | 128 |
 | `g_menuTextureFilePaths` | `0x004921a8` | 400 |
 | `g_menuMemoryPool` | `0x0063a300` | 4 |

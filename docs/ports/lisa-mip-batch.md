@@ -1,6 +1,6 @@
 # LISA mip-selecting textured batch
 
-[Lisa_EmitPolygon4C610](../../tracking/behavior/0x4c610.json) is the
+[Lisa_EmitMipTexturedBatch](../../tracking/behavior/0x4c610.json) is the
 1,160-byte, zero-argument cdecl leaf at retail VA `0x44c610`. The
 [handler selector](lisa-scene-handler-selection.md) places it in slot 17
 when texture expansion and scene reset are nonzero and camera option 8 is

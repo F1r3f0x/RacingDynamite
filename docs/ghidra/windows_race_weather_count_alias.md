@@ -2,7 +2,7 @@
 
 The settings loader at RVA `0x19260` and the weather paths use one original
 four-byte cell at VA `0x54F98C`. The source settings writer named it
-`g_raceSetting54F98C`; the existing weather view names it `g_WeatherViewportCount`.
+`g_raceViewportCount`; the existing weather view names it `g_WeatherViewportCount`.
 A separate initialized C definition for the settings name previously gave the
 writer its own storage. This batch turns that definition into a typed external
 view of the already reconstructed zero-fill cell. It adds one evidenced alias,
@@ -49,7 +49,7 @@ all count values. Existing behavior, including out-of-range handling, remains.
 
 ## Source, storage and compiler evidence
 
-The old race object defined `_g_raceSetting54F98C` as public initialized storage
+The old race object defined `_g_raceViewportCount` as public initialized storage
 at offset 468 in its ordinary data contribution, with a four-byte zero value.
 The accepted complete-owner trial instead has one undefined external data
 symbol with value zero. Its name remains in the real settings store.

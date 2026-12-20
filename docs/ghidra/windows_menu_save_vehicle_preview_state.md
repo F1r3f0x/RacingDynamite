@@ -15,20 +15,20 @@
 ## Relocations
 - `0x00411524`: `0x004C5140` (`g_menuVehicleStateA`)
 - `0x0041152A`: `0x004C4E88` (`g_menuVehicleStateB`)
-- `0x00411530`: `0x004C52A0` (`g_menuSavedVehicleStateA`)
-- `0x0041153D`: `0x004C52DC` (`g_menuSavedVehicleStateB - 4`)
-- `0x00411544`: `0x004C5298` (`g_menuVehicleState4c5298`)
-- `0x0041154A`: `0x004C4E40` (`g_menuVehicleState4c4e40`)
-- `0x00411550`: `0x004C529C` (`g_menuVehicleState4c529c`)
-- `0x00411555`: `0x004C5320` (`g_menuSavedVehicleState4c5320`)
-- `0x0041155A`: `0x004C50CC` (`g_menuVehicleState4c50cc`)
-- `0x00411560`: `0x004C5324` (`g_menuSavedVehicleState4c5324`)
-- `0x00411566`: `0x004C4E44` (`g_menuVehicleState4c4e44`)
-- `0x0041156C`: `0x004C5328` (`g_menuSavedVehicleState4c5328`)
-- `0x00411573`: `0x004C4E58` (`g_menuVehicleState4c4e58`)
-- `0x00411578`: `0x004C532C` (`g_menuSavedVehicleState4c532c`)
-- `0x0041157F`: `0x004C5334` (`g_menuSavedVehicleState4c5334`)
-- `0x00411585`: `0x004C5330` (`g_menuSavedVehicleState4c5330`)
+- `0x00411530`: `0x004C52A0` (`g_menuSavedVehicleSlot6`)
+- `0x0041153D`: `0x004C52DC` (`g_menuSavedVehicleSlot7 - 4`)
+- `0x00411544`: `0x004C5298` (`g_menuVehicleRootNode`)
+- `0x0041154A`: `0x004C4E40` (`g_menuVehiclePrevIndex`)
+- `0x00411550`: `0x004C529C` (`g_menuVehicleNodeCursor`)
+- `0x00411555`: `0x004C5320` (`g_menuSavedVehicleSlot0`)
+- `0x0041155A`: `0x004C50CC` (`g_menuVehicleModelWord`)
+- `0x00411560`: `0x004C5324` (`g_menuSavedVehicleSlot1`)
+- `0x00411566`: `0x004C4E44` (`g_menuVehiclePrevSelection`)
+- `0x0041156C`: `0x004C5328` (`g_menuSavedVehicleSlot2`)
+- `0x00411573`: `0x004C4E58` (`g_menuVehiclePreviewMode`)
+- `0x00411578`: `0x004C532C` (`g_menuSavedVehicleSlot3`)
+- `0x0041157F`: `0x004C5334` (`g_menuSavedVehicleSlot5`)
+- `0x00411585`: `0x004C5330` (`g_menuSavedVehicleSlot4`)
 
 ## Assembly Implementation
 ```x86asm
@@ -58,23 +58,23 @@
 
 ## Behavior and Semantics
 1. Loops 16 iterations (offset `0x00` through `0x3C`, 64 bytes):
-   - Copies 16 dwords from active matrix/buffer A `g_menuVehicleStateA` (`0x004C5140`) to saved buffer A `g_menuSavedVehicleStateA` (`0x004C52A0`).
-   - Copies 16 dwords from active matrix/buffer B `g_menuVehicleStateB` (`0x004C4E88`) to saved buffer B `g_menuSavedVehicleStateB` (`0x004C52E0`).
+   - Copies 16 dwords from active matrix/buffer A `g_menuVehicleStateA` (`0x004C5140`) to saved buffer A `g_menuSavedVehicleSlot6` (`0x004C52A0`).
+   - Copies 16 dwords from active matrix/buffer B `g_menuVehicleStateB` (`0x004C4E88`) to saved buffer B `g_menuSavedVehicleSlot7` (`0x004C52E0`).
 2. Snapshots 5 scalar 32-bit state variables and 1 scalar 16-bit state word into the saved state block:
-   - `g_menuSavedVehicleState4c5320 = g_menuVehicleState4c5298`
-   - `g_menuSavedVehicleState4c5324 = g_menuVehicleState4c4e40`
-   - `g_menuSavedVehicleState4c5328 = g_menuVehicleState4c529c`
-   - `g_menuSavedVehicleState4c532c = g_menuVehicleState4c50cc`
-   - `g_menuSavedVehicleState4c5330 = g_menuVehicleState4c4e44`
-   - `g_menuSavedVehicleState4c5334 = g_menuVehicleState4c4e58` (16-bit)
+   - `g_menuSavedVehicleSlot0 = g_menuVehicleRootNode`
+   - `g_menuSavedVehicleSlot1 = g_menuVehiclePrevIndex`
+   - `g_menuSavedVehicleSlot2 = g_menuVehicleNodeCursor`
+   - `g_menuSavedVehicleSlot3 = g_menuVehicleModelWord`
+   - `g_menuSavedVehicleSlot4 = g_menuVehiclePrevSelection`
+   - `g_menuSavedVehicleSlot5 = g_menuVehiclePreviewMode` (16-bit)
 3. Returns with no caller-saved registers modified other than `eax`, `ecx`, `edx`.
 
 ## Callers and Integration
 Called across 6 call sites in the vehicle preview subsystem:
-- `0x004109B0` in `sub_00410930`
-- `0x00410ACD`, `0x00410AD4` in `sub_004109D0`
-- `0x00410DCA`, `0x00410EF4` in `sub_00410D80`
-- `0x00411791` in `sub_00411640`
+- `0x004109B0` in `Menu_InitVehiclePreview`
+- `0x00410ACD`, `0x00410AD4` in `Menu_UpdateVehiclePreview`
+- `0x00410DCA`, `0x00410EF4` in `Menu_ProcessControls`
+- `0x00411791` in `Menu_TransitionPage`
 
 ## Validation
 - Reconstructed in readable C89 in `decomp/src/menu.c` and declared in `decomp/include/menu.h`.

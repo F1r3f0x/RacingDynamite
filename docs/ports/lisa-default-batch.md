@@ -1,6 +1,6 @@
 # LISA default textured batch
 
-[Lisa_EmitPolygon4C2E0](../../tracking/behavior/0x4c2e0.json) is the
+[Lisa_EmitDefaultTexturedBatch](../../tracking/behavior/0x4c2e0.json) is the
 815-byte, zero-argument cdecl leaf at retail VA `0x44c2e0`. The
 [handler selector](lisa-scene-handler-selection.md) places it in slot 17
 when camera option 8 and scene reset are clear. The

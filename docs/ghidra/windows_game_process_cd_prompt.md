@@ -4,7 +4,7 @@
 
 - Target: `Ignition/Ignition/IGN_WIN.EXE`, local SHA-256
   `7665e4e736bfd6c90790cedbb27e2de7e98a167374eb77933533c54ef0dc8782`.
-- Ghidra function: `sub_004182D0` / `Game_ProcessCDPrompt` at VA `0x004182D0`, RVA `0x182D0`.
+- Ghidra function: `Game_ProcessCDPrompt` / `Game_ProcessCDPrompt` at VA `0x004182D0`, RVA `0x182D0`.
 - Complete FPO body: 496 bytes, VA interval `0x004182D0` through
   `0x004184BF` inclusive; FPO record `(496, 14, 0, 276)`.
 - SHA-256 of the complete locally extracted extent:

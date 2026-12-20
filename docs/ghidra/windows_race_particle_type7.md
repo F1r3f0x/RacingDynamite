@@ -10,7 +10,7 @@ production-link symbols. The source-built executable remains unfinished.
 
 RVA307B0 is the complete5446-byte vehicle-wreck particle lifecycle. The existing
 race gateway at434190 passes particle and slot at4341E9; the body only consumes
-the particle pointer. Keep the existing sub_004307B0 symbol/two-argument cdecl ABI.
+the particle pointer. Keep the existing Race_UpdateWreckParticleType7 symbol/two-argument cdecl ABI.
 Race_vehicle_wreck is a new complete direct owner for this previously unsourced
 lifecycle; no prior source, routine or translation unit is moved or split. Existing
 race scratch/racer/player/descriptor owners and real callees are reused.
@@ -111,7 +111,7 @@ fresh complete102-unit build and the independent actual-index staged objects.
 Database history/data/ownership/provenance/export audits,171 tests, fidelity and
 strict regression checks remain required. DB, SQL, inventory, registry and both
 dashboards are exported together. The genuine new definition is expected to remove
-only _sub_004307B0 from the production-link unresolved set; a fresh link must prove
+only _Race_UpdateWreckParticleType7 from the production-link unresolved set; a fresh link must prove
 its actual result. The DIFFERENT root, LISA mapping, other unsourced game functions,
 unknown data backing and original linked layout remain unfinished reconstruction.
 
@@ -119,4 +119,4 @@ Fresh full proof at build/matching/6451b598f4e7403891a17add1373a612 executes all
 cases with one complete102-unit manifest and no mixed support. Its production link
 report build/production-link/8a9bc986606f42ab99f790f1a323ea96/result.json confirms
 11 unresolved symbols (12 before),0 duplicates and no new unresolved dependency.
-The removed definition is exactly _sub_004307B0. Linking still fails honestly.
+The removed definition is exactly _Race_UpdateWreckParticleType7. Linking still fails honestly.

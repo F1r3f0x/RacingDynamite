@@ -1,6 +1,6 @@
 # Automatic gear selection
 
-`sub_00444E20` remains in the complete [race C owner](../../decomp/src/race.c),
+`Race_SelectAutomaticGear` remains in the complete [race C owner](../../decomp/src/race.c),
 with its existing `void __cdecl(int32_t player_index)` interface in
 [the gear header](../../decomp/include/race_gear_selection.h). The keyboard,
 collision coordinator and joystick callers pass the player index. Ownership,

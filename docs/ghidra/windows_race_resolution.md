@@ -32,8 +32,8 @@ The function makes three successive comparisons against `g_gameResolutionMode` (
      - Returns 0.
    - If rebuilding succeeds:
      - Updates internal raster dimensions:
-       - `g_gameWidth553000  = 320`
-       - `g_gameHeight563C10 = 200`
+       - `g_gameWidth  = 320`
+       - `g_gameHeight = 200`
      - Iterates through active racers `i` from `0` to `g_NumRacers - 1`:
        - `config = g_pVehicleConfigs + i * 200`
        - `*(int32_t *)(config + 0x58) = 200`
@@ -60,8 +60,8 @@ The function makes three successive comparisons against `g_gameResolutionMode` (
      - Returns 0.
    - If rebuilding succeeds:
      - Updates internal raster dimensions:
-       - `g_gameWidth553000  = 640`
-       - `g_gameHeight563C10 = 480`
+       - `g_gameWidth  = 640`
+       - `g_gameHeight = 480`
      - Iterates through active racers `i` from `0` to `g_NumRacers - 1`:
        - `config = g_pVehicleConfigs + i * 200`
        - `*(int32_t *)(config + 0x58) = 425`
@@ -83,8 +83,8 @@ The function makes three successive comparisons against `g_gameResolutionMode` (
      - Returns 0.
    - If rebuilding succeeds:
      - Updates internal raster dimensions:
-       - `g_gameWidth553000  = 800`
-       - `g_gameHeight563C10 = 600`
+       - `g_gameWidth  = 800`
+       - `g_gameHeight = 600`
      - Iterates through active racers `i` from `0` to `g_NumRacers - 1`:
        - `config = g_pVehicleConfigs + i * 200`
        - `*(int32_t *)(config + 0x58) = 550`
@@ -97,10 +97,10 @@ The function makes three successive comparisons against `g_gameResolutionMode` (
 
 Following the mode branch (or if `g_gameResolutionMode` was invalid / unhandled):
 1. Configures the rendering target surface:
-   - `Gfx_ConfigureDispatch(g_gameSurfaceBuffer563DB0, g_gameWidth553000, g_gameWidth553000, g_gameHeight563C10, 8)`
+   - `Gfx_ConfigureDispatch(g_gameSurfaceBuffer, g_gameWidth, g_gameWidth, g_gameHeight, 8)`
 2. Zero-initializes the software backbuffer:
-   - `total_pixels = g_gameWidth553000 * g_gameHeight563C10`
-   - If `total_pixels > 0`: `memset(g_gameSurfaceBuffer563DB0, 0, total_pixels)`
+   - `total_pixels = g_gameWidth * g_gameHeight`
+   - If `total_pixels > 0`: `memset(g_gameSurfaceBuffer, 0, total_pixels)`
 3. Re-initializes 3D viewports and rasterizer context:
    - `Race_InitGraphicsScene()` (`0x0043E2A0`)
 4. Samples timer delta:
@@ -110,7 +110,7 @@ Following the mode branch (or if `g_gameResolutionMode` was invalid / unhandled)
 ## 3. Callers & Usage
 
 - `0x00418CF8`: From `Race_LoadStage3`.
-- `0x00420E1E`: From the split-screen finish path of `sub_00420D10`.
+- `0x00420E1E`: From the split-screen finish path of `Race_UpdateCountdown`.
 - `0x00420FC7` & `0x00421012`: In `Input_ProcessRaceHotkeys` when player presses resolution switch hotkeys.
 - `0x00438A7E`: In race loop update handler.
 

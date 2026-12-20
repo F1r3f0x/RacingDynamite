@@ -35,7 +35,7 @@ Ghidra MCP inspection corroborated the 55-byte extent, instructions, and caller 
 
 ## 3. Verification Plan
 
-1. Declare `Input_MatchCheatCode` in `decomp/include/input.h` with alias `sub_00456120`.
+1. Declare `Input_MatchCheatCode` in `decomp/include/input.h` with alias `Input_MatchCheatCode`.
 2. Implement exact C89 logic in `decomp/src/input.c`.
 3. Export `Input_MatchCheatCode` in the build and model its existing menu caller in the verifier.
 4. Run 50 differential Unicorn emulation trials in `tools/verify_input_cheat.py`:

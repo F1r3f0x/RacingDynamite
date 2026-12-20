@@ -27,8 +27,8 @@ The routine updates timing metrics for each active racer in `g_pGameRacerStates`
 |---|---|---|---|
 | `0x006192F0` | `g_NumRacers` | `int32_t` | Active racer count (typically 1 to 8) |
 | `0x005DAFFC` | `g_pGameRacerStates` | `uint8_t * volatile` | Base pointer to contiguous array of racer state structures |
-| `0x00527F6C` | `g_gameMode527F6C` | `volatile int32_t` | Game mode index (`3` = Time Attack / Practice mode) |
-| `0x00553090` | `g_raceTime553090` | `volatile double` | Master race elapsed time in seconds (8-byte IEEE 754 double) |
+| `0x00527F6C` | `g_gameMode` | `volatile int32_t` | Game mode index (`3` = Time Attack / Practice mode) |
+| `0x00553090` | `g_raceTime` | `volatile double` | Master race elapsed time in seconds (8-byte IEEE 754 double) |
 
 ### Racer State Structure Fields (stride `18,508` bytes / `0x484C` bytes):
 
@@ -36,7 +36,7 @@ The routine updates timing metrics for each active racer in `g_pGameRacerStates`
 |---|---|---|---|
 | `+0x374` | `int32_t` | `laps_completed` | Completed laps count (compared against 3 to stop timing once race is finished) |
 | `+0x3A4` | `double` | `current_race_time` | Total race elapsed time snapshot for this racer |
-| `+0x3AC` | `double` | `lap_elapsed_time` | Elapsed duration of current lap (`g_raceTime553090 - lap_start_time`) |
+| `+0x3AC` | `double` | `lap_elapsed_time` | Elapsed duration of current lap (`g_raceTime - lap_start_time`) |
 | `+0x3D4` | `double` | `lap_start_time` | Timestamp when current lap started |
 | `+0x528` | `int32_t` | `has_quit` | Quit/elimination flag (`0` = actively racing, `1` = quit/eliminated) |
 
@@ -62,8 +62,8 @@ For an eligible racer the routine reads and publishes the high clock word before
 0x004410D3: xor      ecx, ecx                   ; byte offset = 0
 0x004410D5: mov      esi, 3                     ; esi = 3 (lap threshold / Time Attack mode id)
 0x004410DA: xor      edi, edi
-0x004410DC: mov      eax, dword ptr [0x527f6c]  ; eax = g_gameMode527F6C
-0x004410E1: cmp      eax, esi                   ; if (g_gameMode527F6C == 3)
+0x004410DC: mov      eax, dword ptr [0x527f6c]  ; eax = g_gameMode
+0x004410E1: cmp      eax, esi                   ; if (g_gameMode == 3)
 0x004410E3: je       0x4410fc                   ; skip lap count check
 0x004410E5: mov      eax, dword ptr [0x5daffc]  ; eax = g_pGameRacerStates
 0x004410EA: cmp      dword ptr [eax+ecx+0x374], esi ; if (racer->laps_completed < 3)
@@ -80,11 +80,11 @@ For an eligible racer the routine reads and publishes the high clock word before
 0x00441114: mov      ebp, dword ptr [ebx+0x528]
 0x0044111A: test     ebp, ebp                   ; verify racer->has_quit == 0
 0x0044111C: jne      0x44114e                   ; skip timing update
-0x0044111E: mov      eax, dword ptr [0x553094]  ; high dword of g_raceTime553090
+0x0044111E: mov      eax, dword ptr [0x553094]  ; high dword of g_raceTime
 0x00441123: mov      dword ptr [ebx+0x3a8], eax ; racer->current_race_time high dword
-0x00441129: mov      ebp, dword ptr [0x553090]  ; low dword of g_raceTime553090
+0x00441129: mov      ebp, dword ptr [0x553090]  ; low dword of g_raceTime
 0x0044112F: mov      dword ptr [ebx+0x3a4], ebp ; racer->current_race_time low dword
-0x00441135: fld      qword ptr [0x553090]       ; st(0) = g_raceTime553090
+0x00441135: fld      qword ptr [0x553090]       ; st(0) = g_raceTime
 0x0044113B: mov      eax, dword ptr [0x5daffc]
 0x00441140: add      eax, ecx                   ; eax = racer pointer
 0x00441142: fsub     qword ptr [eax+0x3d4]      ; st(0) -= racer->lap_start_time
@@ -137,7 +137,7 @@ The recovered C loop uses the existing 0x484C-byte racer representation. The com
 
 Restoring the historical C source in the complete current race unit recovered all 166 bytes but caused a change in the heading function at RVA 0x29280. The difference was confined to the conditional sum. Both objects emitted FPATAN, the extended subtraction, FCOM and the binary64 spill in the original order. At VA 0x4292A4 the original reloads the stack slot, then adds the full-turn constant from memory. The first recovery loaded the constant and added the stack slot. Reversing the written operands of the sum, qualifying an individual access inside the expression and changing the placement of the heading definition did not preserve both complete functions. A separate C initialization now reads the rounded binary64 phase into a local before the sum. The initial phase remains an ordinary double. Making its earlier calculation volatile would move the rounding boundary.
 
-All 104 emitted functions in the race unit retain their complete instruction bytes. The local jump-table labels in sub_00434190 keep their section-relative addresses. Seven private numeric names used by four race routines change. Their readonly section, offsets, eight-byte values, relocation kinds and zero addends are unchanged. Original operand scans identify the addressed values at 0x47A848, 0x47A850, 0x47A858, 0x47A860, 0x47A950, 0x47A958 and 0x47A9B8. The other 64 game units contribute no conflicting definitions. The lap FPO record now agrees with the original 166-byte extent and saved-register flags 0x140D.
+All 104 emitted functions in the race unit retain their complete instruction bytes. The local jump-table labels in Race_UpdateSceneryParticles keep their section-relative addresses. Seven private numeric names used by four race routines change. Their readonly section, offsets, eight-byte values, relocation kinds and zero addends are unchanged. Original operand scans identify the addressed values at 0x47A848, 0x47A850, 0x47A858, 0x47A860, 0x47A950, 0x47A958 and 0x47A9B8. The other 64 game units contribute no conflicting definitions. The lap FPO record now agrees with the original 166-byte extent and saved-register flags 0x140D.
 
 Under pinned VC++ 4.2, the complete C owner matches both functions. Default C++ encounters conflicting math declarations. Loading the SDK's C++ headers first resolves those conflicts; both natural and explicit game C linkage then encounter error C2202 in the existing assembly-backed screen-resolution function. This diagnostic concerns the reconstructed sibling. It does not identify the language of either original function. Mixed C and C++ origins remain possible.
 

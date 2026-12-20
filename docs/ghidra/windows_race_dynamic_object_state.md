@@ -26,12 +26,12 @@ Semantic Ghidra labels/comments and retired DOS-source annotations are not proof
 
 | Original cell | Source backing | Native producer / use |
 | --- | --- | --- |
-| 5DB02C | g_pRaceCarDescriptors5DB02C | 41C2BD stores allocation of32*NumRacers bytes; body descriptors |
-| 552FBC | g_pRaceWheelDescriptors552FBC | 41C344 stores allocation of128*NumRacers bytes; four descriptors/racer |
-| 552F70 | g_pRaceModel7Descriptors552F70 | 41C386 stores allocation of32*NumRacers; model7 descriptors |
-| 552F20 | g_pRaceShadowDescriptors552F20 | 41C3C8 stores allocation of32*NumRacers; shadow descriptors |
-| 563DA4 | g_pRaceWheelModelGeometry563DA4 | 41D204 stores allocation of210h bytes;44 records of12 bytes |
-| 54F930 | g_raceObjectUpdateSuppression54F930 | Live reads gate body/model7/shadow spatial updates; wheels still update |
+| 5DB02C | g_pRaceCarDescriptors | 41C2BD stores allocation of32*NumRacers bytes; body descriptors |
+| 552FBC | g_pRaceWheelDescriptors | 41C344 stores allocation of128*NumRacers bytes; four descriptors/racer |
+| 552F70 | g_pRaceModel7Descriptors | 41C386 stores allocation of32*NumRacers; model7 descriptors |
+| 552F20 | g_pRaceShadowDescriptors | 41C3C8 stores allocation of32*NumRacers; shadow descriptors |
+| 563DA4 | g_pRaceWheelModelGeometry | 41D204 stores allocation of210h bytes;44 records of12 bytes |
+| 54F930 | g_raceObjectUpdateSuppression | Live reads gate body/model7/shadow spatial updates; wheels still update |
 
 Each is exactly one source-built4-byte zero initializer,24 bytes in total,
 matching the authenticated loader-initialized original image. All six VAs come
@@ -71,7 +71,7 @@ index builds must preserve runtime material in all78 other complete units,
 
 ## Concrete remaining reconstruction
 
-sub_0043D540 is a one-argument cdecl dynamic-object update, not a chase camera.
+Race_UpdateVehicleObjects is a one-argument cdecl dynamic-object update, not a chase camera.
 Its four callers are Game_StateDispatcher, the overview routine35910 and wreck/
 crash routines307B0/32040. Its only direct callees are the already source-built
 ftol, Lisa_UpdateObjectSpatialGrid, Lisa_MoveDynamicObject and Log_Printf. Fresh

@@ -2,8 +2,8 @@
 
 ## Scope and authenticated ownership
 
-Race owns complete `sub_004333E0`, RVA333E0,1262 original bytes, and
-`sub_004338D0`, RVA338D0,1727 original bytes. Both are no-argument ordinary-RET
+Race owns complete `Race_SpawnDirtParticles`, RVA333E0,1262 original bytes, and
+`Race_SpawnLandingPuffParticles`, RVA338D0,1727 original bytes. Both are no-argument ordinary-RET
 entries called at VA0042BC60/0042BC65 by the existing race effects dispatcher.
 Their observed callee-saved registers are EBX,ESI,EDI,EBP. The existing inventory
 names are retained; original source files and translation-unit boundaries remain

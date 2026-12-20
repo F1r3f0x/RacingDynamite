@@ -52,7 +52,7 @@ of the gate, the source of time snapshots or all multiplayer paths.
 ## Callers and observed behavior
 
 Ghidra's read-only xrefs report calls from `Input_ProcessRaceHotkeys` at
-`0x004214A3` and `sub_00422680` at `0x0042298A`. The body
+`0x004214A3` and `Race_StepPhysicsFrame` at `0x0042298A`. The body
 recalculates per-racer ordering from the live racer array at
 `g_pGameRacerStates` (`0x005DAFFC`) using its `0x484C` stride. It makes no
 external calls.

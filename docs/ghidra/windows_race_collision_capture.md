@@ -23,7 +23,7 @@ identity-first read-only build/race-collision-dependencies-ghidra.json authentic
 full403/703/516-byte bodies and every reported caller window. Original SHA256 is
 7665e4e736bfd6c90790cedbb27e2de7e98a167374eb77933533c54ef0dc8782.
 
-This batch sources complete sub_004242B0/703 and sub_00445C10/516. Mesh change269A0
+This batch sources complete Race_CaptureImpactParticles/703 and Race_CaptureGhostFrame/516. Mesh change269A0
 stays analyzed and unsourced: scratch603AE0 has8000-byte stride but no authenticated
 allocation end. No slot count, undersized backing or replacement is introduced.
 The coordinator22680 remains unsourced. These two recovered dependencies reduce

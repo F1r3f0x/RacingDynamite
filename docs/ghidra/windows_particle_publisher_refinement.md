@@ -1,7 +1,7 @@
 # Particle publisher stack and control-flow refinement
 
 Owner: existing complete production `race` translation unit, RVA34380,
-`sub_00434380`. Original IGN_WIN.EXE SHA-256:
+`Race_PublishSceneryParticle`. Original IGN_WIN.EXE SHA-256:
 `7665e4e736bfd6c90790cedbb27e2de7e98a167374eb77933533c54ef0dc8782`.
 Baseline a7b288a has988 reconstructed functions,492 relocation-aware matches,
 495 differences and one blocker. This refines one existing differing function;

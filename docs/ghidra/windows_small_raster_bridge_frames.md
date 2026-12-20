@@ -96,7 +96,7 @@ The independent32-byte Race_ExecuteRasterCommands at38030 was also tested with
 C-managed frame/result/return around its existing private ESI call. The wrapper
 matches exactly and naturally has no FPO row, agreeing with the original. It
 cannot be adopted: the complete owner loses the protected C-only particle updater
-sub_00434190/496 and a compiler-private lap-time numeric lookup.
+Race_UpdateSceneryParticles/496 and a compiler-private lap-time numeric lookup.
 
 Six actual compiler invocations and their source snapshots/objects are retained
 in race-frame, race-caller-scope, race-caller-predicate and race-caller-break.

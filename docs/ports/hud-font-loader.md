@@ -1,6 +1,6 @@
 # HUD font loader verification
 
-`sub_0041AC40` (RVA `0x1AC40`) already has an assembly-free C implementation in
+`Race_LoadHudFonts` (RVA `0x1AC40`) already has an assembly-free C implementation in
 `decomp/src/race_hud_load.c`. This change verifies that existing body; it does
 not convert another assembly body or claim a byte match. Its production owner
 also contains the historically matched 997-byte overlay loader. The original qualification also checked its overlay sibling. Both remain in the complete production owner.
@@ -9,7 +9,7 @@ The authenticated original font body is 802 bytes (SHA-256
 `a59011dd676d333f6ce11e167ee404d11b14ab782c70157220ca29b6152ffa2a`). The C body
 is 801 bytes. The original and C choose different registers for the file and
 length; the original also contains a NOP. These code-generation differences
-remain explicit. Original track loading (`sub_00418DD0`) calls the font loader
+remain explicit. Original track loading (`Race_LoadTrackAssets`) calls the font loader
 at VA `0x41923A`, immediately before the overlay loader. The fixture checks that
 original call's target directly.
 

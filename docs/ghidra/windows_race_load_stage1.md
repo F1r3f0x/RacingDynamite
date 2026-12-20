@@ -11,7 +11,7 @@ The authentic standard Windows release PE executable contains the Stage 1 race a
 |---|---|---:|---|---|
 | `Race_LoadStage1` | `0x18B70` / `0x00418B70` | 108 bytes | `(108, 0, 0, 0)` | `6e7390ff719c639af1262618e6f99f534817bc676c3793128ac1b4a2645ba64a` |
 
-The routine has 0 local variables, takes 0 arguments (`void`), preserves caller registers without standard prologue/epilogue frames, and performs a tail jump to `sub_00418DD0`.
+The routine has 0 local variables, takes 0 arguments (`void`), preserves caller registers without standard prologue/epilogue frames, and performs a tail jump to `Race_LoadTrackAssets`.
 
 ## 2. Disassembly & Algorithmic Breakdown
 
@@ -21,12 +21,12 @@ The routine has 0 local variables, takes 0 arguments (`void`), preserves caller 
 0x00418b77: mov        dword ptr [0x63f2d8], eax       ; g_spriteRenderLookup = g_pGameColorLookup
 0x00418b7c: call       0x45ad80                        ; Mem_CreatePool(NULL)
 0x00418b81: add        esp, 4
-0x00418b84: mov        dword ptr [0x55307c], eax       ; g_variable55307C = pool_id
+0x00418b84: mov        dword ptr [0x55307c], eax       ; g_raceMemoryPool = pool_id
 0x00418b89: push       0x77240                         ; 488000 bytes (surface buffer)
 0x00418b8e: push       eax                             ; pool_id
 0x00418b8f: call       0x45afb0                        ; Mem_Calloc(pool_id, 0x77240)
 0x00418b94: add        esp, 8
-0x00418b97: mov        dword ptr [0x563d40], eax       ; g_pGameSurfaceBuffer563D40 = eax
+0x00418b97: mov        dword ptr [0x563d40], eax       ; g_pGameSurfaceBuffer = eax
 0x00418b9c: mov        eax, dword ptr [0x55307c]       ; pool_id
 0x00418ba1: nop
 0x00418ba2: push       0x344                           ; 836 bytes (players structure)
@@ -34,24 +34,24 @@ The routine has 0 local variables, takes 0 arguments (`void`), preserves caller 
 0x00418ba8: call       0x45afb0                        ; Mem_Calloc(pool_id, 0x344)
 0x00418bad: add        esp, 8
 0x00418bb0: mov        dword ptr [0x552ffc], eax       ; g_pGamePlayers = eax
-0x00418bb5: add        dword ptr [0x494980], 0x344     ; g_variable494980 += 0x344
+0x00418bb5: add        dword ptr [0x494980], 0x344     ; g_raceMemoryBytesAllocated += 0x344
 0x00418bbf: test       eax, eax
 0x00418bc1: jne        0x418bc8
 0x00418bc3: call       0x446560                        ; Mem_FatalOutOfMemory()
 0x00418bc8: mov        dword ptr [0x55306c], 0         ; g_IsSplitScreen = 0
-0x00418bd2: call       0x419260                        ; sub_00419260()
-0x00418bd7: jmp        0x418dd0                        ; sub_00418DD0()
+0x00418bd2: call       0x419260                        ; Race_LoadSavedSettings()
+0x00418bd7: jmp        0x418dd0                        ; Race_LoadTrackAssets()
 ```
 
 ### Steps:
 1. Copy color lookup buffer pointer `g_pGameColorLookup` (`0x00525E64`) into `g_spriteRenderLookup` (`0x0063F2D8`).
-2. Create dedicated stage memory pool via `Mem_CreatePool(NULL)` (`0x0045AD80`) and store pool ID into `g_variable55307C` (`0x0055307C`).
-3. Allocate 0x77240 (488,000) bytes from this pool via `Mem_Calloc` (`0x0045AFB0`) and save pointer into `g_pGameSurfaceBuffer563D40` (`0x00563D40`).
+2. Create dedicated stage memory pool via `Mem_CreatePool(NULL)` (`0x0045AD80`) and store pool ID into `g_raceMemoryPool` (`0x0055307C`).
+3. Allocate 0x77240 (488,000) bytes from this pool via `Mem_Calloc` (`0x0045AFB0`) and save pointer into `g_pGameSurfaceBuffer` (`0x00563D40`).
 4. Allocate 0x344 (836) bytes for players array from this pool via `Mem_Calloc` and save pointer into `g_pGamePlayers` (`0x00552FFC`).
-5. Increment allocation accumulator `g_variable494980` (`0x00494980`) by `0x344`.
+5. Increment allocation accumulator `g_raceMemoryBytesAllocated` (`0x00494980`) by `0x344`.
 6. Validate `g_pGamePlayers`: if allocation failed (NULL pointer), trigger `Mem_FatalOutOfMemory()` (`0x00446560`).
 7. Reset `g_IsSplitScreen` (`0x0055306C`) to 0 (single screen mode default).
-8. Invoke initialization helper `sub_00419260()` (`0x00419260`).
+8. Invoke initialization helper `Race_LoadSavedSettings()` (`0x00419260`).
 
 The saved-settings initializer and its track-name child are now reconstructed;
 their authenticated extents and differential coverage are documented in
@@ -59,7 +59,7 @@ their authenticated extents and differential coverage are documented in
 The following track-asset parent is documented in
 [Windows race track asset loader](windows_race_track_assets.md); its own
 unresolved children remain separate work.
-9. Tail call `sub_00418DD0()` (`0x00418DD0`).
+9. Tail call `Race_LoadTrackAssets()` (`0x00418DD0`).
 
 ## Pinned compiler comparison
 

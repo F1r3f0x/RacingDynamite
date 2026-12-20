@@ -46,9 +46,9 @@ The original binary, assets and Ghidra project remain unchanged.
 
 | Producer | RVA / complete bytes | Original incoming call sites | Original SHA-256 |
 |---|---|---|---|
-| sub_00432BB0 / attached particle |32BB0 /880|43420D in434190|47a9a33ed94c5cf2ee797dccb820cd167819f383923c8d9ef35af30d1e5dcd32|
-| sub_00443320 / control burst |43320 /790|4423D7,4425C0 in442030;442EEF in442EC0|97fadb0bca2f041ba8ab51d3efe9453004aa89a116f037a66537211a06c91bca|
-| sub_00444FA0 / surface voice |44FA0 /790|442111 in442030|14aba9071001f31b50713e864dfddd7431ee1a305f724cfbe902dffd26bd5131|
+| Race_UpdateAttachedSpriteParticleType11 / attached particle |32BB0 /880|43420D in434190|47a9a33ed94c5cf2ee797dccb820cd167819f383923c8d9ef35af30d1e5dcd32|
+| Race_PlayAttachedBurstVoice / control burst |43320 /790|4423D7,4425C0 in442030;442EEF in442EC0|97fadb0bca2f041ba8ab51d3efe9453004aa89a116f037a66537211a06c91bca|
+| Race_UpdateSurfaceVoice / surface voice |44FA0 /790|442111 in442030|14aba9071001f31b50713e864dfddd7431ee1a305f724cfbe902dffd26bd5131|
 
 ## Complete-owner controls and symbolic assembly exceptions
 
@@ -200,7 +200,7 @@ data and old assertions/guards remain. Earlier measurements are historical.
 
 ## Surface voice in C
 
-`sub_00444FA0` (`0x44fa0`) now has an assembly-free C port in
+`Race_UpdateSurfaceVoice` (`0x44fa0`) now has an assembly-free C port in
 `decomp/src/race.c`. Contract `surface-voice-v1`
 (`tracking/behavior/0x44fa0.json`, 21 cases, 4 mutation detections) checks the
 mute path, cinematic/split-screen gates, second-listener X-twice read, selector

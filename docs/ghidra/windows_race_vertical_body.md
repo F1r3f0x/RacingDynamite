@@ -1,7 +1,7 @@
 # Vertical dynamics and body velocity
 
-Owner: existing complete race.c. Complete originals sub_00423AA0/1013 and
-sub_00423F70/825 use cdecl int32 racer indices. Identity-first read-only evidence
+Owner: existing complete race.c. Complete originals Race_IntegrateVerticalBody/1013 and
+Race_ClampBodyAcceleration/825 use cdecl int32 racer indices. Identity-first read-only evidence
 is build/race-vertical-dependencies-ghidra.json; additional numeric and projection
 xref evidence is build/race-vertical-body-data-ghidra.json. Original SHA256:
 7665e4e736bfd6c90790cedbb27e2de7e98a167374eb77933533c54ef0dc8782.
@@ -86,9 +86,9 @@ Later shared image-backing recovery: [windows_zero_fill_layout.md](windows_zero_
 
 ## Pure C ports
 
-`sub_00423AA0` (`0x23aa0`, vertical body update) and `sub_00423F70`
+`Race_IntegrateVerticalBody` (`0x23aa0`, vertical body update) and `Race_ClampBodyAcceleration`
 (`0x23f70`, body acceleration projection) now have assembly-free C
-implementations in `decomp/src/race.c`. `sub_00423F70` checks IEEE-754 NaN bits
+implementations in `decomp/src/race.c`. `Race_ClampBodyAcceleration` checks IEEE-754 NaN bits
 directly so unordered inputs clamp to `-0.5` matching the original x87 status
 gates under VC4.2 `/O2`. Contracts `race-vertical-body-v1` (18 cases, 15
 mutation detections) and `race-body-projection-v1` (7 cases, 6 mutation

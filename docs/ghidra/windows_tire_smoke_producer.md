@@ -14,8 +14,8 @@ and their evidenced data/correspondences, not a complete game or exact image.
 
 | RVA | Function | Original bytes | Rebuilt bytes | Result |
 | --- | --- | ---: | ---: | --- |
-| 33F90 | sub_00433F90 | 509 | 508 | different |
-| 34380 | sub_00434380 | 497 | 568 | different |
+| 33F90 | Race_SpawnTireSmokeParticles | 509 | 508 | different |
+| 34380 | Race_PublishSceneryParticle | 497 | 568 | different |
 
 No original ranges, public headers, compiler flags, layout assertions or
 established function implementation is changed. No original instructions,

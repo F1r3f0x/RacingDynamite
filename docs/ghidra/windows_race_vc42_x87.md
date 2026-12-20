@@ -14,7 +14,7 @@ functions. LISA's separate 89-function compilation blocker is unchanged.
 
 | Routine / race owner | RVA | Full original extent | Original callers inspected |
 | --- | --- | ---: | --- |
-| sub_00419260 | 0x19260 | 1080 | VA 0x418BD2, loader at 0x418B70 |
+| Race_LoadSavedSettings | 0x19260 | 1080 | VA 0x418BD2, loader at 0x418B70 |
 | Race_InitVehicleConfigs | 0x1E740 | 589 | VA 0x418C12, loading stage at 0x418BE0 |
 | Race_PlaySpatialSound | 0x3E710 | 673 | VA 0x41BF08,0x41D145/169, sound setup and collision/event callers |
 

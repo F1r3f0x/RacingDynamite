@@ -103,7 +103,7 @@ those entries use authenticated complete FPO ranges rather than invented xrefs.
 - 0x418d8f: Race_LoadStage3 -> Audio_CheckCDMediaPresent
 - 0x418d9e: Race_LoadStage3 -> Audio_InitCDTracks
 - 0x418da9: Race_LoadStage3 -> Audio_PlayCDTrack
-- 0x420891: sub_00420870 -> Audio_StopCD
+- 0x420891: Race_Teardown -> Audio_StopCD
 - 0x420b71: Game_CleanupResources -> Audio_StopCD
 - 0x420b7b: Game_CleanupResources -> Audio_CloseCD
 - 0x421775: Input_ProcessRaceHotkeys -> Audio_CheckCDMediaPresent
@@ -111,12 +111,12 @@ those entries use authenticated complete FPO ranges rather than invented xrefs.
 - 0x421837: Input_ProcessRaceHotkeys -> Audio_CheckCDMediaPresent
 - 0x421848: Input_ProcessRaceHotkeys -> Audio_InitCDTracks
 - 0x4218c5: Input_ProcessRaceHotkeys -> Audio_PlayCDTrack
-- 0x43b082: sub_00438A60 -> Audio_PlayCDTrack
-- 0x441c73: sub_00441390 -> Audio_CheckCDMediaPresent
-- 0x441c86: sub_00441390 -> Audio_InitCDTracks
-- 0x441d15: sub_00441390 -> Audio_CheckCDMediaPresent
-- 0x441d28: sub_00441390 -> Audio_InitCDTracks
-- 0x441da5: sub_00441390 -> Audio_PlayCDTrack
+- 0x43b082: Race_UpdateResultsUi -> Audio_PlayCDTrack
+- 0x441c73: Input_PollJoystickControls -> Audio_CheckCDMediaPresent
+- 0x441c86: Input_PollJoystickControls -> Audio_InitCDTracks
+- 0x441d15: Input_PollJoystickControls -> Audio_CheckCDMediaPresent
+- 0x441d28: Input_PollJoystickControls -> Audio_InitCDTracks
+- 0x441da5: Input_PollJoystickControls -> Audio_PlayCDTrack
 - 0x457bf1: Audio_CheckCDMediaPresent -> Audio_ParseMSFFrames
 - 0x457c03: Audio_CheckCDMediaPresent -> Audio_ParseMSFPacked
 - 0x457c4e: Audio_CheckCDMediaPresent -> Audio_IsCDPlaying

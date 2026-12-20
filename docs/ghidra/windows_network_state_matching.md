@@ -50,7 +50,7 @@ zero initializers. All listed virtual-tail state uses loader-zero definitions.
 | C object | Verified VA | Bytes | Owner |
 |---|---|---:|---|
 | `g_networkSession` | `0x004bab04` | 4 | network |
-| `g_networkState4bab00` | `0x004bab00` | 4 | network |
+| `g_networkSessionActive` | `0x004bab00` | 4 | network |
 | `g_networkLocalState` | `0x0050f810` | 200 | network |
 | `g_networkPlayerCount` | `0x0050f7a8` | 4 | network |
 | `g_networkPlayerIds` | `0x0050f7b0` | 92 | network |
@@ -60,8 +60,8 @@ zero initializers. All listed virtual-tail state uses loader-zero definitions.
 | `g_networkEnumRecords` | `0x0050f9f0` | 2300 | network |
 | `g_networkPlayerRecords` | `0x005102f0` | 2300 | network |
 | `g_networkEnumCount` | `0x00510bec` | 4 | network |
-| `g_networkState4baaf8` | `0x004baaf8` | 4 | network |
-| `g_networkState4baafc` | `0x004baafc` | 4 | network |
+| `g_networkFlagPrimary` | `0x004baaf8` | 4 | network |
+| `g_networkFlagSecondary` | `0x004baafc` | 4 | network |
 | `g_networkDialogBusy` | `0x004bab08` | 4 | network |
 | `g_networkDialogInstance` | `0x0050f9e8` | 4 | network |
 | `g_networkSessionDescription` | `0x0050f938` | 80 | network |

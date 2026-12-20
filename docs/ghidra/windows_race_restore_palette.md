@@ -28,8 +28,8 @@ The routine interacts with track resource pointers, software rendering state, an
 | `0x0054F900` | `g_pTrackCOL` | `uint8_t * volatile` | Pointer to loaded track `.COL` palette resource file buffer |
 | `0x00563BE4` | `g_pActiveTAB` | `uint8_t * volatile` | Pointer to loaded track `.TAB` lookup table |
 | `0x0063C5BC` | `g_lisaDrawCommands` | `uint32_t * volatile` | Active Lisa 3D draw command list buffer |
-| `0x0049873C` | `g_menuRenderPacket49873c` | `uint8_t * volatile` | Active render packet lookup pointer |
-| `0x00498730` | `g_menuRenderPacket498730` | `volatile int32_t` | Active render packet command queue pointer |
+| `0x0049873C` | `g_menuRenderPacketWord3` | `uint8_t * volatile` | Active render packet lookup pointer |
+| `0x00498730` | `g_menuRenderPacketWord0` | `volatile int32_t` | Active render packet command queue pointer |
 
 ---
 
@@ -48,7 +48,7 @@ The routine interacts with track resource pointers, software rendering state, an
 - `Gfx_SetPaletteNative` (`0x00456C40`, RVA `0x56C40`) in [graphics_dispatch.c](../../decomp/src/graphics_dispatch.c).
 
 ### Callers
-- Called by `sub_00418650` at `0x00418680` after graphics display mode transitions.
+- Called by `Race_DrawLoadingScreen` at `0x00418680` after graphics display mode transitions.
 - Called by `Race_ConfigureScreenResolution` at `0x0043DF65`, `0x0043E099`, and `0x0043E1CE`.
 
 ---
@@ -63,8 +63,8 @@ The routine interacts with track resource pointers, software rendering state, an
 0x0044136E: add      esp, 4                     ; cdecl caller cleanup
 0x00441371: mov      ecx, dword ptr [0x563be4]  ; ecx = g_pActiveTAB
 0x00441377: mov      edx, dword ptr [0x63c5bc]  ; edx = g_lisaDrawCommands
-0x0044137D: mov      dword ptr [0x49873c], ecx  ; g_menuRenderPacket49873c = g_pActiveTAB
-0x00441383: mov      dword ptr [0x498730], edx  ; g_menuRenderPacket498730 = g_lisaDrawCommands
+0x0044137D: mov      dword ptr [0x49873c], ecx  ; g_menuRenderPacketWord3 = g_pActiveTAB
+0x00441383: mov      dword ptr [0x498730], edx  ; g_menuRenderPacketWord0 = g_lisaDrawCommands
 0x00441389: ret
 ```
 

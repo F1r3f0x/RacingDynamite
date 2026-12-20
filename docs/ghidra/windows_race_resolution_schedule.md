@@ -98,7 +98,7 @@ The timer's original adjacency to the spatial quartet remains outside the
 qualification, as before.
 
 Only one other reference spelling changes: the first switch-table label in
-sub_00434190. It remains a LABEL-class definition at the same offset in the same
+Race_UpdateSceneryParticles. It remains a LABEL-class definition at the same offset in the same
 complete code section, with the same encoded branch/table bytes. It is not
 promoted to a guessed original global address. All other 104 complete race code
 bodies and their resolved identities are unchanged. All established matches

@@ -1,6 +1,6 @@
 # Native countdown register and x87 schedule
 
-Owner: `decomp/src/race_countdown.c`, `sub_00420D10`, RVA `0x20D10`, VA
+Owner: `decomp/src/race_countdown.c`, `Race_UpdateCountdown`, RVA `0x20D10`, VA
 `0x420D10`, complete 325-byte cdecl procedure. Authenticated executable SHA-256:
 `7665e4e736bfd6c90790cedbb27e2de7e98a167374eb77933533c54ef0dc8782`.
 Complete original procedure SHA-256:
@@ -104,7 +104,7 @@ precision, call order and failure behavior remain in the complete code.
 The compiler emits the native four-byte frame automatically. Original FPO:
 `(RVA=0x20D10, size=325, locals=1, parameters=0, flags=15)`.
 The source .debug$F row is `(0,325,1,0,15)` with its real DIR32NB relocation
-to `_sub_00420D10`. No frame metadata producer, code patch, label mapping,
+to `_Race_UpdateCountdown`. No frame metadata producer, code patch, label mapping,
 range truncation, address correspondence or weakened assertion is added.
 
 A focused relocation-aware function match establishes this complete procedure,

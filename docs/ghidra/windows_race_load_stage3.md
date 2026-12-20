@@ -45,10 +45,10 @@ The routine allocates 52 bytes (`0x34`) of stack frame for a local SRF path buff
 ```assembly
 00418C40:  sub     esp, 0x34
 00418C43:  push    edi
-00418C44:  call    0x4356d0          ; sub_004356D0()
-00418C49:  call    0x414e40          ; sub_00414E40()
+00418C44:  call    0x4356d0          ; PosAnim_PrepareKeyframes()
+00418C49:  call    0x414e40          ; Race_LoadTrackSplines()
 00418C4E:  push    0x4b              ; 75%
-00418C50:  call    0x418a60          ; sub_00418A60(75)
+00418C50:  call    0x418a60          ; Race_DrawLoadingProgress(75)
 00418C55:  add     esp, 4
 00418C58:  mov     eax, 0x5531d0
 00418C5D:  xor     ecx, ecx
@@ -59,29 +59,29 @@ The routine allocates 52 bytes (`0x34`) of stack frame for a local SRF path buff
 00418C6C:  mov     dword ptr [eax - 8], ecx
 00418C6F:  mov     dword ptr [eax - 4], ecx
 00418C72:  jb      0x418c5f          ; Zero 176 bytes at 0x005531D0
-00418C74:  call    0x41cd70          ; sub_0041CD70()
+00418C74:  call    0x41cd70          ; Race_InitSceneryObjects()
 00418C79:  push    0x4e              ; 78%
-00418C7B:  call    0x418a60          ; sub_00418A60(78)
+00418C7B:  call    0x418a60          ; Race_DrawLoadingProgress(78)
 00418C80:  add     esp, 4
 00418C83:  call    0x41e990          ; Race_InitHudAssets()
 00418C88:  push    0x51              ; 81%
-00418C8A:  call    0x418a60          ; sub_00418A60(81)
+00418C8A:  call    0x418a60          ; Race_DrawLoadingProgress(81)
 00418C8F:  add     esp, 4
-00418C92:  call    0x41fe60          ; sub_0041FE60()
+00418C92:  call    0x41fe60          ; Race_ResetState()
 00418C97:  push    0x54              ; 84%
-00418C99:  call    0x418a60          ; sub_00418A60(84)
+00418C99:  call    0x418a60          ; Race_DrawLoadingProgress(84)
 00418C9E:  add     esp, 4
-00418CA1:  call    0x420090          ; sub_00420090()
+00418CA1:  call    0x420090          ; Race_InitTrackModelGroups()
 00418CA6:  push    0x5a              ; 90%
-00418CA8:  call    0x418a60          ; sub_00418A60(90)
+00418CA8:  call    0x418a60          ; Race_DrawLoadingProgress(90)
 00418CAD:  add     esp, 4
-00418CB0:  call    0x420240          ; sub_00420240()
+00418CB0:  call    0x420240          ; Race_LoadGhostData()
 00418CB5:  push    0x5f              ; 95%
-00418CB7:  call    0x418a60          ; sub_00418A60(95)
+00418CB7:  call    0x418a60          ; Race_DrawLoadingProgress(95)
 00418CBC:  lea     eax, [esp + 8]
 00418CC0:  add     esp, 4
-00418CC3:  push    0x552f40          ; g_variable552F40 (track suffix)
-00418CC8:  push    0x553790          ; g_variable553790 (track prefix)
+00418CC3:  push    0x552f40          ; g_currentTrackBaseName (track suffix)
+00418CC8:  push    0x553790          ; g_currentTrackDir (track prefix)
 00418CCD:  push    0x4989fc          ; "LEVELS\\%s%s.SRF"
 00418CD2:  push    eax               ; srf_path buffer
 00418CD3:  call    0x4695c0          ; sprintf
@@ -93,16 +93,16 @@ The routine allocates 52 bytes (`0x34`) of stack frame for a local SRF path buff
 00418CE6:  call    0x412670          ; Menu_LoadSpatialGrid
 00418CEB:  add     esp, 8
 00418CEE:  push    0x64              ; 100%
-00418CF0:  call    0x418a60          ; sub_00418A60(100)
+00418CF0:  call    0x418a60          ; Race_DrawLoadingProgress(100)
 00418CF5:  add     esp, 4
 00418CF8:  call    0x43dea0          ; Race_ConfigureScreenResolution()
 00418CFD:  push    0x258             ; 600 bytes
-00418D02:  mov     ecx, dword ptr [0x55307c] ; g_variable55307C
+00418D02:  mov     ecx, dword ptr [0x55307c] ; g_raceMemoryPool
 00418D08:  push    ecx
-00418D09:  call    0x45afb0          ; Mem_Calloc(g_variable55307C, 600)
+00418D09:  call    0x45afb0          ; Mem_Calloc(g_raceMemoryPool, 600)
 00418D0E:  add     esp, 8
 00418D11:  mov     dword ptr [0x552f24], eax ; g_pRaceNotifications
-00418D16:  add     dword ptr [0x494980], 0x258 ; g_variable494980 += 600
+00418D16:  add     dword ptr [0x494980], 0x258 ; g_raceMemoryBytesAllocated += 600
 00418D20:  test    eax, eax
 00418D22:  jne     0x418d29
 00418D24:  call    0x446560          ; Mem_FatalOutOfMemory()
@@ -114,15 +114,15 @@ The routine allocates 52 bytes (`0x34`) of stack frame for a local SRF path buff
 00418D3E:  je      0x418d58
 00418D40:  mov     edi, 0x63a470     ; g_menuCarModelActiveSlots
 00418D45:  mov     ecx, 0x17         ; 23 dwords
-00418D4A:  mov     dword ptr [0x552f18], 2 ; g_raceActivePhase552F18 = 2
+00418D4A:  mov     dword ptr [0x552f18], 2 ; g_raceActivePhase = 2
 00418D54:  rep stosd dword ptr es:[edi], eax
 00418D56:  jmp     0x418d6e
-00418D58:  mov     dword ptr [0x552f18], 4 ; g_raceActivePhase552F18 = 4
+00418D58:  mov     dword ptr [0x552f18], 4 ; g_raceActivePhase = 4
 00418D62:  xor     eax, eax
 00418D64:  mov     dword ptr [0x552e48], eax ; g_RaceTimer_P2 = 0.0
 00418D69:  mov     dword ptr [0x552e4c], eax
 00418D6E:  xor     eax, eax
-00418D70:  mov     ecx, dword ptr [0x552f18] ; g_raceActivePhase552F18
+00418D70:  mov     ecx, dword ptr [0x552f18] ; g_raceActivePhase
 00418D76:  mov     dword ptr [0x54f97c], eax ; g_gameNetworkEventCode = 0
 00418D7B:  mov     dword ptr [0x54f9a8], eax ; g_gameQuittingPlayerIndex = 0
 00418D80:  mov     dword ptr [0x5532ac], eax ; g_gameHostQuitFlag = 0
@@ -140,7 +140,7 @@ The routine allocates 52 bytes (`0x34`) of stack frame for a local SRF path buff
 00418DAE:  add     esp, 4
 00418DB1:  call    0x420c00          ; Timer_GetDeltaTime()
 00418DB6:  fstp    st(0)             ; Discard return value
-00418DB8:  call    0x41f8f0          ; sub_0041F8F0()
+00418DB8:  call    0x41f8f0          ; Race_ResetRacerTiming()
 00418DBD:  pop     edi
 00418DBE:  add     esp, 0x34
 00418DC1:  ret
@@ -154,7 +154,7 @@ The function finalizes race loading:
 5. Updates game phase and multiplayer modes: phase 4 + reset timer for mode 2, phase 2 + zero car active slots otherwise.
 6. Clears network flags (`g_gameNetworkEventCode`, `g_gameQuittingPlayerIndex`, `g_gameHostQuitFlag`, `g_gameHostRestartFlag`).
 7. Starts CD audio track playback if CD media is present and in active phase 4.
-8. Calibrates delta timer and calls `sub_0041F8F0`.
+8. Calibrates delta timer and calls `Race_ResetRacerTiming`.
 
 ## 3. Historical C89 Behavioral Reconstruction (Retired)
 
@@ -168,12 +168,12 @@ void Race_LoadStage3(void) {
     volatile uint32_t *p_clear;
     int32_t i;
 
-    sub_004356D0();
-    sub_00414E40();
-    sub_00418A60(75);
+    PosAnim_PrepareKeyframes();
+    Race_LoadTrackSplines();
+    Race_DrawLoadingProgress(75);
 
-    p_clear = (volatile uint32_t *)(void *)g_variable5531D0;
-    while ((uintptr_t)p_clear < (uintptr_t)(g_variable5531D0 + 176)) {
+    p_clear = (volatile uint32_t *)(void *)g_raceControlCache;
+    while ((uintptr_t)p_clear < (uintptr_t)(g_raceControlCache + 176)) {
         p_clear[0] = 0;
         p_clear[1] = 0;
         p_clear[2] = 0;
@@ -181,37 +181,37 @@ void Race_LoadStage3(void) {
         p_clear += 4;
     }
 
-    sub_0041CD70();
-    sub_00418A60(78);
+    Race_InitSceneryObjects();
+    Race_DrawLoadingProgress(78);
     Race_InitHudAssets();
-    sub_00418A60(81);
-    sub_0041FE60();
-    sub_00418A60(84);
-    sub_00420090();
-    sub_00418A60(90);
-    sub_00420240();
-    sub_00418A60(95);
+    Race_DrawLoadingProgress(81);
+    Race_ResetState();
+    Race_DrawLoadingProgress(84);
+    Race_InitTrackModelGroups();
+    Race_DrawLoadingProgress(90);
+    Race_LoadGhostData();
+    Race_DrawLoadingProgress(95);
 
-    sprintf(srf_path, "LEVELS\\%s%s.SRF", g_variable553790, g_variable552F40);
+    sprintf(srf_path, "LEVELS\\%s%s.SRF", g_currentTrackDir, g_currentTrackBaseName);
     Menu_LoadSpatialGrid(srf_path, (int32_t)(uintptr_t)g_lisaSpatialObjects);
 
-    sub_00418A60(100);
+    Race_DrawLoadingProgress(100);
     Race_ConfigureScreenResolution();
 
-    g_pRaceNotifications = (RaceNotification *)Mem_Calloc(g_variable55307C, 600);
-    g_variable494980 += 600;
+    g_pRaceNotifications = (RaceNotification *)Mem_Calloc(g_raceMemoryPool, 600);
+    g_raceMemoryBytesAllocated += 600;
     if (g_pRaceNotifications == NULL) {
         Mem_FatalOutOfMemory();
     }
 
-    g_variable563C18 = 0;
-    g_raceExitFlag563D88 = 0;
+    g_lastHotkeyScancode = 0;
+    g_raceExitFlag = 0;
 
     if (g_MultiplayerMode == 2) {
-        g_raceActivePhase552F18 = 4;
+        g_raceActivePhase = 4;
         g_RaceTimer_P2 = 0.0;
     } else {
-        g_raceActivePhase552F18 = 2;
+        g_raceActivePhase = 2;
         for (i = 0; i < 23; i++) {
             g_menuCarModelActiveSlots[i] = 0;
         }
@@ -222,7 +222,7 @@ void Race_LoadStage3(void) {
     g_gameHostQuitFlag = 0;
     g_gameHostRestartFlag = 0;
 
-    if (g_raceActivePhase552F18 == 4) {
+    if (g_raceActivePhase == 4) {
         Audio_CheckCDMediaPresent();
         if (g_cdAudioMediaPresent == 1) {
             Audio_InitCDTracks();
@@ -231,7 +231,7 @@ void Race_LoadStage3(void) {
     }
 
     (void)Timer_GetDeltaTime();
-    sub_0041F8F0();
+    Race_ResetRacerTiming();
 }
 ```
 

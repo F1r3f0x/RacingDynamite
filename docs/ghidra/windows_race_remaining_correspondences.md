@@ -10,7 +10,7 @@ different; an address correspondence is not an instruction or image match.
 
 | Function | RVA | Complete original bytes |
 | --- | --- | ---: |
-| sub_00419260 | `0x19260` | 1080 |
+| Race_LoadSavedSettings | `0x19260` | 1080 |
 | Race_InitVehicleConfigs | `0x1E740` | 589 |
 | Race_DrawPauseMenu | `0x383B0` | 1228 |
 | Race_ConfigureScreenResolution (investigation only) | `0x3DEA0` | 1021 |
@@ -39,7 +39,7 @@ storage without base fixups. Similar constants elsewhere are not substituted.
 | `$T30156` | `0x47A848` | 0.5 | FMUL m64 at `0x43E2D0` |
 | `$T30157` | `0x47A850` | 204.796875 | FMUL m64 at `0x43E313` |
 | `$T30158` | `0x47A858` | 327.675 | FMUL m64 at `0x43E329` |
-| `?kRandomTrackOne@?1??sub_00419260@@9@9` | `0x479828` | 1.0 | FADD m64 at `0x419465` |
+| `?kRandomTrackOne@?1??Race_LoadSavedSettings@@9@9` | `0x479828` | 1.0 | FADD m64 at `0x419465` |
 | `?kVehicleHeight@?1??Race_InitVehicleConfigs@@9@9` | `0x479960` | 1400.0 | FADD m64 at `0x41E7F4` |
 | `?kVehicleOffsetScale@?1??Race_InitVehicleConfigs@@9@9` | `0x479978` | -0.5 | FMUL m64 at `0x41E885`, `0x41E8CE` |
 
@@ -53,8 +53,8 @@ meaning or included in a new aggregate. No source storage is reordered here.
 | --- | --- | --- |
 | g_CameraViewportWidth | `0x5285C4` | store `0x43E2F8`; six loads at `0x43E379`, `0x43E3C1`, `0x43E44E`, `0x43E482`, `0x43E4F2`, `0x43E528` |
 | g_CameraViewportHeight | `0x552F50` | store `0x43E30E`; six loads at `0x43E39B`, `0x43E3D6`, `0x43E46E`, `0x43E4AA`, `0x43E513`, `0x43E549` |
-| g_raceSetting527F30 | `0x527F30` | store `0x4194BA` |
-| g_raceTrackSequence4984A0 | `0x4984A0` | indexed DWORD load `0x41934F` |
+| g_raceCdAudioVolume | `0x527F30` | store `0x4194BA` |
+| g_raceTrackSequence | `0x4984A0` | indexed DWORD load `0x41934F` |
 
 Ghidra's xrefs and the whole-image HIGHLOW census agree on the fifteen scalar
 references and the one indexed table reference. All three scalar VAs lie in

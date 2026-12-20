@@ -17,7 +17,7 @@
 
 ### Operation Flow
 
-1. Calls `sub_00459E10()` to terminate active multiplayer/network connections if open.
+1. Calls `Network_CloseSession()` to terminate active multiplayer/network connections if open.
 2. Checks whether the low byte of `event` is 6 (activation/click):
    - If `event != 6`, returns immediately.
 3. If `event == 6`:
@@ -31,25 +31,25 @@
    - Reinitializes native input devices (`Input_ReinitializeNative` at `0x00455EB0`).
    - Resumes sound processing (`Audio_ResumeSound` at `0x00457950`).
    - Clears `g_nativeIsChangingDisplayMode = 0`.
-   - Calls `sub_00459D40()` to reset multiplayer buffers.
+   - Calls `Network_ResetSetupDialogState()` to reset multiplayer buffers.
    - Repeats the complete teardown and reinitialization cycle a second time (toggling `g_nativeFullscreen` again), fully recycling the DirectDraw exclusive-mode cooperative level and restoring pristine display state.
    - If `g_multiplayerMode` (`0x0050F9E4`) is 3 or 4:
-     - Reinitializes communication buffers via `sub_00459E80()`.
-     - Sets `g_menuUnknown4be634 = 1` (or `2` if mode 4).
-     - Clears `g_menuUnknown4be718 = 0`.
+     - Reinitializes communication buffers via `Network_PollPlayers()`.
+     - Sets `g_menuStateSlot30 = 1` (or `2` if mode 4).
+     - Clears `g_menuStateSlot34 = 0`.
    - Else:
      - Sets `g_menuSettingsControl[1] = 1`.
    - Sets `g_menuSkipInitPresentation = 1` (`0x004BE65C`).
    - Reinitializes display mode and camera (`Menu_InitDisplayMode` at `0x00403B10`).
    - Applies active menu palette (`Gfx_SetPaletteNative(g_menuActivePalette)` at `0x00456C40`).
-   - Resets state structures via `sub_0040CE90(&g_menuUnknown4be710)` (`0x0040CE90`).
+   - Resets state structures via `Menu_ResetCarPreviewState(&g_menuStateSlot33)` (`0x0040CE90`).
 
 ### Annotated Disassembly
 
 ```x86asm
 00404610  push   ebx
 00404611  push   esi
-00404612  call   0x00459E10                 ; sub_00459E10() - multiplayer shutdown
+00404612  call   0x00459E10                 ; Network_CloseSession() - multiplayer shutdown
 00404617  mov    al, byte ptr [esp+0x10]    ; event parameter
 0040461B  cmp    al, 6
 0040461D  jne    0x0040472F                 ; exit if event != 6
@@ -70,7 +70,7 @@
 0040465F  call   0x00455EB0                 ; Input_ReinitializeNative()
 00404664  call   0x00457950                 ; Audio_ResumeSound()
 00404669  mov    dword ptr [0x0049372C], 0   ; g_nativeIsChangingDisplayMode = 0
-00404673  call   0x00459D40                 ; sub_00459D40()
+00404673  call   0x00459D40                 ; Network_ResetSetupDialogState()
 00404678  mov    dword ptr [0x0049372C], ebx ; g_nativeIsChangingDisplayMode = 1
 0040467E  call   0x00457920                 ; Audio_SuspendSound()
 00404683  call   0x00455EA0                 ; Input_ShutdownNativeEntry()
@@ -94,21 +94,21 @@
 004046CE  mov    eax, dword ptr [0x004C50E0] ; g_menuSettingsControl
 004046D3  mov    byte ptr [eax+1], bl       ; g_menuSettingsControl[1] = 1
 004046D6  jmp    0x00404705
-004046D8  call   0x00459E80                 ; sub_00459E80()
-004046DD  mov    dword ptr [0x004BE634], 1   ; g_menuUnknown4be634 = 1
+004046D8  call   0x00459E80                 ; Network_PollPlayers()
+004046DD  mov    dword ptr [0x004BE634], 1   ; g_menuStateSlot30 = 1
 004046E7  mov    eax, dword ptr [0x0050F9E4]
 004046EC  cmp    eax, 3
 004046EF  je     0x004046FB
-004046F1  mov    dword ptr [0x004BE634], 2   ; g_menuUnknown4be634 = 2
-004046FB  mov    dword ptr [0x004BE718], 0   ; g_menuUnknown4be718 = 0
+004046F1  mov    dword ptr [0x004BE634], 2   ; g_menuStateSlot30 = 2
+004046FB  mov    dword ptr [0x004BE718], 0   ; g_menuStateSlot34 = 0
 00404705  mov    dword ptr [0x004BE65C], 1   ; g_menuSkipInitPresentation = 1
 0040470F  call   0x00403B10                 ; Menu_InitDisplayMode()
 00404714  mov    eax, dword ptr [0x004BE5B0] ; g_menuActivePalette
 00404719  push   eax
 0040471A  call   0x00456C40                 ; Gfx_SetPaletteNative(g_menuActivePalette)
 0040471F  add    esp, 4
-00404722  push   0x004BE710                 ; &g_menuUnknown4be710
-00404727  call   0x0040CE90                 ; sub_0040CE90(&g_menuUnknown4be710)
+00404722  push   0x004BE710                 ; &g_menuStateSlot33
+00404727  call   0x0040CE90                 ; Menu_ResetCarPreviewState(&g_menuStateSlot33)
 0040472C  add    esp, 4
 0040472F  pop    esi
 00404730  pop    ebx

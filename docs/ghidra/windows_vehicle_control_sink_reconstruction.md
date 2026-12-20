@@ -13,7 +13,7 @@ build/control-sink-recovery-original.txt. build/control-sink-recovery-data-ghidr
 authenticates five64-byte caller windows, the176-byte cache and raw input DWORDs,
 plus the seven-double operand window. Read-only analysis discards changes.
 
-The canonical176-byte g_variable5531D0 backing already exists and is cleared by
+The canonical176-byte g_raceControlCache backing already exists and is cleared by
 the original race initializer. It contains eleven16-byte records; no second
 cache, inferred allocation or new capacity is supplied. The active index is read
 before publication of raw first/second words at563D58/563D5C. Sentinel1F02 then

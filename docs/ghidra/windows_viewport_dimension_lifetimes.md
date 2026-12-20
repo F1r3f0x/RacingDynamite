@@ -14,7 +14,7 @@ The historical language and original declaration qualifiers remain unknown.
 
 The shared dimension declarations belong to platform.h/platform.c, with consistent
 retained declarations in game_state.c and screenshot.c and the zero-fill recipe.
-Race_InitGraphicsScene, sub_00418650 and Race_DrawPauseMenu belong to race.c;
+Race_InitGraphicsScene, Race_DrawLoadingScreen and Race_DrawPauseMenu belong to race.c;
 Game_StateDispatcher and Race_InitSceneAndCars retain their complete existing
 game_state.c and race_scene_init.c owners. No function is moved or split.
 
@@ -82,7 +82,7 @@ The declaration-only control changes four other already-different C bodies:
 | Consumer RVA | Original extent | Previous C | Ordinary dimension C |
 |---|---:|---:|---:|
 | Game_StateDispatcher172B0 |2664|2690|2676|
-| sub_00418650 |1027|1040|1030|
+| Race_DrawLoadingScreen |1027|1040|1030|
 | Race_InitSceneAndCars1B470 |6396|5975|5969|
 | Race_DrawPauseMenu383B0 |1228|1187|1181|
 

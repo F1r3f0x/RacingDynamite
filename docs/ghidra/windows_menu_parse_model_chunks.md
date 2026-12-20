@@ -84,7 +84,7 @@
 6. Restores preserved registers and returns.
 
 ## Callers and Integration
-- Called at `0x0041015E` in `sub_0040FFE0` (menu vehicle model loading pipeline)
+- Called at `0x0041015E` in `Menu_LoadModelChunks` (menu vehicle model loading pipeline)
 
 ## Validation
 - Reconstructed in readable C89 in `decomp/src/menu.c` and declared in `decomp/include/menu.h`.

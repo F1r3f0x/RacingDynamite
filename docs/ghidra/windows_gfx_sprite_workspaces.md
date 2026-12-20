@@ -11,8 +11,8 @@ FPO extents and HIGHLOW operands. No DOS evidence or legacy type supplies a layo
 
 | Routine | VA / RVA | Bytes; FPO | SHA-256 |
 | --- | --- | --- | --- |
-| Gfx_InitSpriteWorkspaceA | 0x0045D840 / 0x5D840 | 84; (84,0,0,0) | 445faf9112110b216014f95c057ab6d572a81fec3fa64a867b9d5f03739c1d43 |
-| Gfx_InitSpriteWorkspaceB | 0x0045C9F0 / 0x5C9F0 | 84; (84,0,0,0) | 922d88eb43e5d8b7ede3d71df0d81a543dc389bfad921e3faa13815d0ac5468e |
+| Gfx_InitSpriteWorkspacePrimary | 0x0045D840 / 0x5D840 | 84; (84,0,0,0) | 445faf9112110b216014f95c057ab6d572a81fec3fa64a867b9d5f03739c1d43 |
+| Gfx_InitSpriteWorkspaceSecondary | 0x0045C9F0 / 0x5C9F0 | 84; (84,0,0,0) | 922d88eb43e5d8b7ede3d71df0d81a543dc389bfad921e3faa13815d0ac5468e |
 
 Both bodies decode to seventeen instructions and end in ordinary RET at VAs
 0x0045D893/0x0045CA43, followed by twelve INT3 bytes. Each has six HIGHLOW

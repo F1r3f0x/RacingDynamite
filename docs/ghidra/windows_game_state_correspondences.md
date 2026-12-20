@@ -62,9 +62,9 @@ is involved.
 
 | Source name | Original VA | Original instruction VAs | Storage decision |
 | --- | --- | --- | --- |
-| g_variable54F9C8 | `0x54F9C8` | writes at `0x417374`, `0x417CCA`, `0x417CF2` | exact typed extern into existing shared virtual zero backing |
-| g_variable4949B8 | `0x4949B8` | write at `0x41739B` | retain existing initialized int32 zero definition |
-| g_variable4949A0 | `0x4949A0` | read at `0x417A12`, write at `0x417A29` | retain existing initialized int32 zero definition |
+| g_raceActiveFlag | `0x54F9C8` | writes at `0x417374`, `0x417CCA`, `0x417CF2` | exact typed extern into existing shared virtual zero backing |
+| g_raceLoadCompleted | `0x4949B8` | write at `0x41739B` | retain existing initialized int32 zero definition |
+| g_cdCheckLastTime | `0x4949A0` | read at `0x417A12`, write at `0x417A29` | retain existing initialized int32 zero definition |
 
 Ghidra xrefs and a whole-image relocation census agree on all six operand sites.
 The two initialized cells are writable, file-backed original zero dwords; their

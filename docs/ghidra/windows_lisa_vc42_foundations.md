@@ -128,7 +128,7 @@ unit becomes compilable. Historical behavioral harnesses/receipts are not reused
 Twelve precision-dependent functions remain: Lisa_InitPerspectiveGradients,
 Lisa_DrawPerspectiveRows, Lisa_DrawPerspectiveTrianglePhases,
 Lisa_UpdateCameraOrientation, Lisa_TransformObjectVertices,
-Lisa_TransformVertices, Lisa_EmitTexturedPolygonBatch, Lisa_EmitPolygon4CB20,
+Lisa_TransformVertices, Lisa_EmitTexturedPolygonBatch, Lisa_EmitDepthBlendTriangle,
 Lisa_BuildVisibilityMatrix, Lisa_CollectVisibleObjects,
 Lisa_TransformObjectVerticesPanorama and Lisa_TransformVerticesPanorama.
 The complete-unit guard must stay until all have evidence-backed replacements.

@@ -34,7 +34,7 @@
    - If non-zero, jumps directly to `Audio_MixCallback` (`0x00457890`), returning its mixer result.
 
 ## Callers and Integration
-- `sub_004109D0` at `0x00410ABD` polls audio during menu presentations and UI cycles.
+- `Menu_UpdateVehiclePreview` at `0x00410ABD` polls audio during menu presentations and UI cycles.
 
 ## Validation
 - Tested via differential Unicorn emulation in `tools/verify_menu.py` (Test 45).

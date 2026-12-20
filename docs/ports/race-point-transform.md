@@ -1,6 +1,6 @@
 # Four-point camera transform
 
-The complete C implementation of `sub_0040FEE0` (RVA `0x0FEE0`) stays in
+The complete C implementation of `Race_TransformFourPoints` (RVA `0x0FEE0`) stays in
 [race.c](../../decomp/src/race.c). It reuses the existing caller-cleaned
 `void(camera *, double scale)` declaration and
 [asserted 464-byte camera view](../../decomp/include/race_dynamics_leaves.h).
@@ -61,13 +61,13 @@ calls or absolute data operands to relocate. Generated reference instructions
 are private test inputs and never production code.
 
 The direct route tests by-value arbitrary scales. The actual game route enters
-`sub_0040F050` at original `0x40F6CD`, pushes its unit scale and seeded ECX camera,
+`Race_FindVehiclePairContacts` at original `0x40F6CD`, pushes its unit scale and seeded ECX camera,
 runs its real CALL and stack cleanup, then temporarily returns at `0x40F6DD`.
 Only the CALL displacement changes in the original-reference phase; the C phase
 restores the measured production call. [Binding checks](../../tests/race_point/native_calls.py)
 authenticate all 1,693 original caller bytes, the linked caller and complete C
 body. Both translation and forced-rounding mutations fail native comparison.
-The other original callers are `sub_0040F960` and the race coordinator; all four
+The other original callers are `Race_FindSegmentQuadContacts` and the race coordinator; all four
 reported CALL sites were authenticated in the
 [retained complete-caller inspection](../../build/race-point-next/caller-windows.json).
 

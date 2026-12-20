@@ -7,13 +7,13 @@ At VA 0x4920E8 the Windows executable contains the three bytes for the percent-s
 | Menu_DrawPageFrame | 0x9FB0 | 1 |
 | Menu_NetworkLobbyTick | 0xCEC0 | 3 |
 | Menu_SyncMultiplayerTransition | 0xD200 | 1 |
-| sub_00418650 | 0x18650 | 2 |
-| sub_00419260 | 0x19260 | 1 |
-| sub_004196A0 | 0x196A0 | 1 |
-| sub_00420240 | 0x20240 | 1 |
-| sub_004222B0 | 0x222B0 | 1 |
+| Race_DrawLoadingScreen | 0x18650 | 2 |
+| Race_LoadSavedSettings | 0x19260 | 1 |
+| Race_SetupAiOpponents | 0x196A0 | 1 |
+| Race_LoadGhostData | 0x20240 | 1 |
+| Race_SaveGhostAndStandings | 0x222B0 | 1 |
 | Race_DrawPauseMenu | 0x383B0 | 2 |
-| sub_00438A60 | 0x38A60 | 27 |
+| Race_UpdateResultsUi | 0x38A60 | 27 |
 | Race_AddNotification | 0x41170 | 1 |
 | Log_Printf | 0x5B5C0 | 2 |
 

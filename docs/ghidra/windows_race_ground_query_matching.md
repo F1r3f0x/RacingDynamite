@@ -1,6 +1,6 @@
 # Complete ground-query reconstruction in progress
 
-Declared direct owner race_ground_query, whole sub_00427DC0 RVA27DC0/2406.
+Declared direct owner race_ground_query, whole Race_QueryGroundSurface RVA27DC0/2406.
 Fresh identity-first instructions, four callers, complete decompilation and all
 references to the result/scratch/candidate bases are retained in
 build/race-ground-query-ghidra.json. Original source filename is unknown;

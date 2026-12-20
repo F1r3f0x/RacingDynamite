@@ -26,7 +26,7 @@ VC4.2 compiler. Failed candidates do not establish original assembly.
 | race / `0x18DD0` | 1,156 / 1,174 | File/size declaration order; accounting expression; returned-picture lifetime; CPU and size policies | Declaration order does not recover the native registers. Three G5 accounting forms remain different. Capturing the returned picture buffer removes the extra five-byte global reload, producing 1,169 bytes while preserving every sibling tuple and frame. CPU/size controls below also fail qualification. |
 
 The spatial candidates change later owner code, including the protected
-`sub_00434190` extent from 496 to 500 bytes. The formatter's unchanged instruction
+`Race_UpdateSceneryParticles` extent from 496 to 500 bytes. The formatter's unchanged instruction
 body also references a newly numbered private constant without its established
 correspondence. Neither failure is suppressed. Both zero-test expressions lower
 to integer tests; the ordinary double comparison introduces no x87 comparison.

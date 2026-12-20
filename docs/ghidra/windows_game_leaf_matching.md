@@ -8,8 +8,8 @@ and caller declarations remain compatible; no old source/header/asset is edited.
 
 | Entry | Owner | Original extent | Original routine SHA256 |
 | --- | --- | --- | --- |
-| sub_00427D70 | race_midpoint | RVA27d70/74 | f10209ecc5a92cc400ca5a3a8bf4f1fd086297696909bafefb15a274187005fc |
-| sub_00447150 | lisa_object_visibility | RVA47150/112 | 14d67fc9d73ef8c4289f7959cd0bc8e21f7a07ec0196f693022dfce6a2d147a4 |
+| Race_UpdateRacerMidpoint | race_midpoint | RVA27d70/74 | f10209ecc5a92cc400ca5a3a8bf4f1fd086297696909bafefb15a274187005fc |
+| Lisa_RemoveObjectFromCell | lisa_object_visibility | RVA47150/112 | 14d67fc9d73ef8c4289f7959cd0bc8e21f7a07ec0196f693022dfce6a2d147a4 |
 
 Read-only Ghidra get_program_info authenticates the same target before successful
 metadata, decompile, complete disassembly and caller queries in

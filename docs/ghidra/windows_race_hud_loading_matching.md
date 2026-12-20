@@ -7,8 +7,8 @@ metadata, instructions, decompilation and callers. Complete original ranges:
 
 | Routine | RVA | Bytes | SHA256 |
 | --- | --- | ---: | --- |
-| sub_0041AC40, HUD font loading | 1AC40 | 802 | a59011dd676d333f6ce11e167ee404d11b14ab782c70157220ca29b6152ffa2a |
-| sub_0041AF70, overlay loading | 1AF70 | 997 | c98323c2e598a8e7752b552f15f39d5148e2ccf8af9ea993801f318d311e75d6 |
+| Race_LoadHudFonts, HUD font loading | 1AC40 | 802 | a59011dd676d333f6ce11e167ee404d11b14ab782c70157220ca29b6152ffa2a |
+| Race_LoadHudOverlays, overlay loading | 1AF70 | 997 | c98323c2e598a8e7752b552f15f39d5148e2ccf8af9ea993801f318d311e75d6 |
 
 Calls at41923A/41923F occur consecutively in the existing track-asset loader.
 The new direct `race_hud_load` owner contains both complete functions; original

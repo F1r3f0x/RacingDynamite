@@ -36,7 +36,7 @@
    - If non-zero, clears byte to `0` and returns `1` in `al`.
 
 ## Callers and Integration
-- `sub_00410D80` at `0x00410DAE` consumes menu input control flags.
+- `Menu_ProcessControls` at `0x00410DAE` consumes menu input control flags.
 
 ## Validation
 - Tested via differential Unicorn emulation in `tools/verify_menu.py` (Test 48).

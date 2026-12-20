@@ -2,7 +2,7 @@
 
 ## Scope and original evidence
 
-Race owns `sub_00444450`, RVA44450,1073 contiguous original bytes at
+Race owns `Race_SpawnPeriodicExhaustParticles`, RVA44450,1073 contiguous original bytes at
 VA00444450..00444881. The complete no-stack-argument body ends in ordinary RET,
 preserving EBX/EDI/EBP; ESI is untouched. Ghidra's inferred fastcall argument is
 not consumed by the original body. The only two direct callers are VA004178DE

@@ -11,9 +11,9 @@ entries.
 
 | RVA | Function | Bytes | Original SHA-256 |
 | --- | --- | ---: | --- |
-| 0x4C2E0 | Lisa_EmitPolygon4C2E0 | 815 | 6333c02ff7ef7b699f6b8fbdd143316e953ca68cafdc0240a16dc54ff606d5a5 |
-| 0x4C610 | Lisa_EmitPolygon4C610 | 1160 | 941e65d53dbcc551b9a75c2813ba04415775a496d43ffc70de018fb0cc65a91a |
-| 0x4CB20 | Lisa_EmitPolygon4CB20 | 989 | ea8aaf53b5fdd73799f20fc8f4ac11d9962be2605f7e38c648d8edcfe952ad54 |
+| 0x4C2E0 | Lisa_EmitDefaultTexturedBatch | 815 | 6333c02ff7ef7b699f6b8fbdd143316e953ca68cafdc0240a16dc54ff606d5a5 |
+| 0x4C610 | Lisa_EmitMipTexturedBatch | 1160 | 941e65d53dbcc551b9a75c2813ba04415775a496d43ffc70de018fb0cc65a91a |
+| 0x4CB20 | Lisa_EmitDepthBlendTriangle | 989 | ea8aaf53b5fdd73799f20fc8f4ac11d9962be2605f7e38c648d8edcfe952ad54 |
 
 The target remains the authenticated915968-byte Windows executable, SHA-256
 `7665e4e736bfd6c90790cedbb27e2de7e98a167374eb77933533c54ef0dc8782`.

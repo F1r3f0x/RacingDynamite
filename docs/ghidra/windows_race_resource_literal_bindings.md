@@ -1,7 +1,7 @@
 # Race resource filename and load-error bindings
 
 Owner: `decomp/src/race.c`. Affected consumers are `Race_LoadStage3` at
-RVA `0x18C40`, `sub_00418DD0` at `0x18DD0` and `sub_00419260` at `0x19260`.
+RVA `0x18C40`, `Race_LoadTrackAssets` at `0x18DD0` and `Race_LoadSavedSettings` at `0x19260`.
 This batch adds eight missing pooled-literal address correspondences; it changes
 no C statement, storage initializer, compiler flag, code region or comparison.
 All three functions remain different in their complete comparisons.

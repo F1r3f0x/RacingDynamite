@@ -3,7 +3,7 @@
 Existing race owner: complete line-intersection accumulator RVA290a0/466.
 Original source and TU ownership are unknown; the custom collision geometry is
 placed with the existing race collision algorithms and neighboring coefficient
-block. Source retains the existing original sub_004290A0 symbol.
+block. Source retains the existing original Race_TestSegmentIntersection symbol.
 
 Identity-first read-only whole-range evidence is in build/race-frame-math-ghidra.json,
 with coefficients and dispatcher call windows in race-line-math-data-ghidra.json.
@@ -230,9 +230,9 @@ explicit C operand spellings were rejected. See
 
 The [lap-clock recovery](windows_race_update_lap_times.md#complete-c-recovery-of-the-lap-update) preserves the original conditional sum by reading the rounded phase in a separate C initialization. Both functions retain their full native extents in the same translation unit.
 
-## Pure C ports of `sub_004290A0` and `sub_0040F6F0`
+## Pure C ports of `Race_TestSegmentIntersection` and `Race_ApplySceneCollisionResponse`
 
-`sub_004290A0` (`0x290a0`) and `sub_0040F6F0` (`0xf6f0`) now have assembly-free
+`Race_TestSegmentIntersection` (`0x290a0`) and `Race_ApplySceneCollisionResponse` (`0xf6f0`) now have assembly-free
 C implementations in `decomp/src/race.c`. Contracts `line-intersect-v1`
 (`tracking/behavior/0x290a0.json`, 10 cases, 5 mutation detections) and
 `collision-scene-math-v1` (`tracking/behavior/0xf6f0.json`, 8 cases, 2 mutation

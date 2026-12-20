@@ -49,7 +49,7 @@ only when the signed result is positive. The original inline REP STOSD/STOSB,
 subsequent graphics-scene initialization and timer call remain in scope.
 
 The source keeps the existing width/height argument locals and forms the clear
-count from fresh `g_gameWidth553000` and `g_gameHeight563C10` accesses after
+count from fresh `g_gameWidth` and `g_gameHeight` accesses after
 dispatch. It retains the original zero return and unchecked buffer/count behavior.
 It does not reuse argument values across a service call that may change the
 shared dimensions. All four original/current DWORD reads are checked on their

@@ -1,6 +1,6 @@
 # Race settings persistence
 
-`sub_004225D0` (original RVA `0x225d0`, 172 bytes) conditionally exchanges saved
+`Race_SaveSettings` (original RVA `0x225d0`, 172 bytes) conditionally exchanges saved
 order words, then persists the complete packed settings object. The complete
 original SHA-256 is
 `57f9eaa98e4c07ff02ef184a61fa53f70cf65ac8b4e54461dfa05f27c5e1e2ff`.

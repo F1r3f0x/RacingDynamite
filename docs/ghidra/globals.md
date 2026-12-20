@@ -94,7 +94,7 @@ This table documents the global memory addresses in the data segments (`.data`, 
 | `0x00563db0` | `uint8_t*`   | `g_VirtualFramebuffer` | Active virtual rendering surface / double-buffer page. |
 | `0x00563d40` | `int32_t`    | `g_RenderTargetSurface` | Active 2D rendering target surface index. |
 | `0x0055306c` | `int32_t`    | `g_IsSplitScreen` | Split-screen multiplayer mode toggle flag. |
-| `0x00527f2c` | `int32_t`    | `g_raceHudFontLayoutIndex527F2C` | HUD system-font/layout slot; race-scene initialization writes 6/7 from resolution mode, and `Race_SelectHudLayout` refreshes it. |
+| `0x00527f2c` | `int32_t`    | `g_raceHudFontLayoutIndex` | HUD system-font/layout slot; race-scene initialization writes 6/7 from resolution mode, and `Race_SelectHudLayout` refreshes it. |
 | `0x00639933` | `int32_t`    | `g_LanguageId` | Active localization language index (German, English, French, etc.). |
 | `0x00552fd0` | `int32_t`    | `g_FontId_Large` | Font handle for large header and title font. |
 | `0x00552fd4` | `int32_t`    | `g_FontId_Medium` | Font handle for standard medium menu font. |
@@ -135,7 +135,7 @@ This table documents the global memory addresses in the data segments (`.data`, 
 | `0x00525e30` | `double[2]`  | `g_SnowflakeAngle` | Angular phase accumulator for sinusoidal snowflake oscillation. |
 | `0x00553030` | `uint8_t[576]`| `g_WeatherGridObjects` | 3x3 spatial grid dynamic objects for weather volume placement. |
 | `0x00525e50` | `int32_t[2]` | `g_WeatherAudioVoices` | Audio voice channel handles for weather ambient loops per player. |
-| `0x00525e58` | `uint8_t*`    | `g_pHudFontData525E58` | Loaded IGNITION.FNT font buffer pointer for debug HUD text overlay. |
+| `0x00525e58` | `uint8_t*`    | `g_pHudFontData` | Loaded IGNITION.FNT font buffer pointer for debug HUD text overlay. |
 | `0x00563cf4` | `int32_t`    | `g_WeatherAnimTick` | Weather animation tick timer (updates every 2 frames). |
 | `0x005285d8` | `int32_t`    | `g_GlobalFrameCount` | Master engine frame/tick counter. |
 | `0x00527f74` | `int32_t`    | `g_RainTextureId` | Texture page ID for rain streak rendering. |

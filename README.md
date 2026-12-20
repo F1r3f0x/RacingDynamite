@@ -20,6 +20,7 @@ The following notes describe what each test covers and where coverage ends.
   [Window procedure](docs/ports/window-procedure.md) · [Backend selection](docs/ports/startup-backend.md) · [Chunk-tail predicate](docs/ports/chunk-remaining.md)
 
 For the game's engine, file formats and Windows reverse-engineering notes, see the [Ignition technical documentation](docs/README.md).
+For the repo-wide function and global rename remediation (mapping old `sub_*` and placeholder names to canonical names via [`tracking/renames.json`](tracking/renames.json)), see [symbol rename remediation](docs/symbol_renames.md).
 
 ## Check the project
 

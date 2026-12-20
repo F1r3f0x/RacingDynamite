@@ -1,6 +1,6 @@
 # Chunk resource parser
 
-`sub_00468300` parses the resource families inside a memory chunk. Its complete
+`ChunkInput_ParseResourceEntries` parses the resource families inside a memory chunk. Its complete
 original RVA `0x68300`, 2,125 bytes, has SHA-256
 `ef8e5205a8ed9f781d5a3a8f15f2146aae732f2ec6733829a1339c5f5b3b4865`.
 That extent includes 2,038 instruction bytes, two alignment bytes, a five-entry

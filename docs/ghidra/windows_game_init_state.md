@@ -25,7 +25,7 @@ These state variables belong to the direct `platform` module (`decomp/src/platfo
 | `g_cdAudioMediaPresent` | `0x0050EF4C` / `0x10EF4C` | 4 | `int32_t` | `0` | CD-ROM media present flag (`1` = audio CD available) |
 | `g_gameConfigValues` | `0x0050F2CC` / `0x10F2CC` | 16 | `int32_t[4]` | `{0, 0, 0, 0}` | Core configuration and display options table |
 | `g_CameraShakeActive` | `0x004949E0` / `0x0949E0` | 4 | `int32_t` | `0` | Camera elevation clamp and shake toggle flag |
-| `g_gameStateFlag5530DC` | `0x005530DC` / `0x1530DC` | 4 | `int32_t` | `0` | State initialization flag |
+| `g_gameStateFlag` | `0x005530DC` / `0x1530DC` | 4 | `int32_t` | `0` | State initialization flag |
 | `g_gameMainState` | `0x00639394` / `0x239394` | 4 | `int32_t` | `0` | Intro sequence / game mode: set to `1` (menus initialized) |
 
 All five variables reside in the `.data` section and default to `0`.
@@ -53,7 +53,7 @@ Authentic game state initialization called by `Game_InitGame`:
 0x004184e7: cmp ecx, 0x10                   ; loop until ecx == 16 (indices 2 and 3)
 0x004184ea: jl 0x4184d9
 0x004184ec: mov eax, 1                      ; eax = 1
-0x004184f1: mov dword ptr [0x5530dc], eax   ; g_gameStateFlag5530DC = 1
+0x004184f1: mov dword ptr [0x5530dc], eax   ; g_gameStateFlag = 1
 0x004184f6: mov dword ptr [0x639394], eax   ; g_gameMainState = 1
 0x004184fb: ret                             ; return 1
 ```
@@ -62,6 +62,6 @@ Execution steps:
 1. Calls `Audio_CheckCDMediaPresent()` to probe CD media status via MCI.
 2. Checks `g_cdAudioMediaPresent`. If equal to 1, calls `Audio_InitCDTracks()` to discover available audio tracks.
 3. Loops over configuration offsets 8 and 12 (`g_gameConfigValues[2]` and `g_gameConfigValues[3]`), storing into `g_CameraShakeActive`.
-4. Sets `g_gameStateFlag5530DC = 1`.
+4. Sets `g_gameStateFlag = 1`.
 5. Sets `g_gameMainState = 1` (advancing intro/menu state from publisher logos to menu initialization).
 6. Returns `1`.

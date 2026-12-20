@@ -3,7 +3,7 @@
 Baseline `8e017ce6` has803 source functions,730 relocation-aware matches,
 73 differences and zero comparison blockers. Matched forms are315 C/C++ without
 assembly,24 hybrid and391 assembly bodies. The complete race owner contains104
-functions,75 of which already match. This batch targets sub_00434190 at RVA34190,
+functions,75 of which already match. This batch targets Race_UpdateSceneryParticles at RVA34190,
 496 complete bytes. The production frontend remains C; historical language and
 original source spelling remain unknown.
 

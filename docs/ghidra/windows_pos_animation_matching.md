@@ -8,7 +8,7 @@ and matching notes below describe earlier source and evidence.
 
 ## Historical reconstruction
 
-Owner pos_animation: sub_004356D0, RVA356d0, complete193-byte FPO extent.
+Owner pos_animation: PosAnim_PrepareKeyframes, RVA356d0, complete193-byte FPO extent.
 Original source filename unknown. Target IGN_WIN.EXE SHA256
 7665e4e736bfd6c90790cedbb27e2de7e98a167374eb77933533c54ef0dc8782.
 Complete original routine SHA256
@@ -20,7 +20,7 @@ Read-only program identity, metadata, complete instructions, decompilation and
 callers are retained in build/game-closure-leaves-next-ghidra.json and
 build/pos-animation-caller-next-ghidra.json. Both sessions authenticate the
 program first. Original418c44 calls4356d0 before the actual spline/scenery
-loading sequence. The source-backed caller is sub_00418C40 in race.c. The
+loading sequence. The source-backed caller is Race_LoadStage3 in race.c. The
 no-argument leaf has no calls, returns with unadjusted RET, and preserves
 EBX/ESI/EDI/EBP. Ghidra's inferred stdcall/cdecl distinction for no arguments
 is not separate stack-cleanup evidence.
@@ -29,7 +29,7 @@ Original4356d5/43577c load the active PLC pointer cell54f9cc and read its first
 signed count, initially and after every object. Original4356e9/4356fc load the
 POS pointer cell553064 before reading the index entry and forming its relative
 DWORD address. Both cells already have production storage owned by race.c:
-g_pActivePLC is a four-byte COMMON; g_raceTrackPositions553064 is a four-byte
+g_pActivePLC is a four-byte COMMON; g_raceTrackPositions is a four-byte
 zero-initialized definition at actual race COFF section4 offset1868. Neither is
 redefined in the new unit. The existing PLC correspondence is retained. The
 new POS correspondence follows these two literal original address operands and

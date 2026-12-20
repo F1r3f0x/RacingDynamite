@@ -37,7 +37,7 @@
    - If current is less, updates `g_menuModelBufferSizeB = required`.
 
 ## Callers and Integration
-- `sub_0040FFE0` at `0x0041007F` invokes this routine when processing 3D mesh chunks to dynamically scale buffer capacity.
+- `Menu_LoadModelChunks` at `0x0041007F` invokes this routine when processing 3D mesh chunks to dynamically scale buffer capacity.
 
 ## Validation
 - Tested via differential Unicorn emulation in `tools/verify_menu.py` (Test 47).

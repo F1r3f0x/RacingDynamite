@@ -1,6 +1,6 @@
 # Elimination coordinator
 
-Owner: existing complete race.c. sub_00423620 is a void cdecl routine occupying
+Owner: existing complete race.c. Race_UpdateElimination is a void cdecl routine occupying
 all1144 original bytes (312 instructions). Identity-first read-only evidence in
 build/race-elimination-ghidra.json authenticates the full body/caller and complete
 5552-byte mesh-unpack1D190 writer in4096/1456-byte chunks. Numeric/string evidence
@@ -92,7 +92,7 @@ has missing storage/roots; exact executable equality remains unfinished.
 
 ## Pure C port
 
-`sub_00423620` (`0x23620`, race elimination check) now has an assembly-free C
+`Race_UpdateElimination` (`0x23620`, race elimination check) now has an assembly-free C
 implementation in `decomp/src/race.c`, reading `g_raceNetworkState[0]` and
 preserving the `g_RaceTimer < 0.0` reset gates, localized notifications,
 last-survivor finish and blowup emission. Contract `race-elimination-check-v1`

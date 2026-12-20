@@ -54,8 +54,8 @@ Original absolute/indexed instruction operands establish:
 | COFF name | Original VA | Evidence |
 | --- | --- | --- |
 | _g_menuActiveKeys | 4c4e54 | pointer load410dcf/410eae |
-| _g_menuVehicleState4c4e44 | 4c4e44 | DWORD selection publication410ec5 |
-| _g_menuVehicleState4c4e58 | 4c4e58 | word mode comparisons410e18/410e22/410ea0 |
+| _g_menuVehiclePrevSelection | 4c4e44 | DWORD selection publication410ec5 |
+| _g_menuVehiclePreviewMode | 4c4e58 | word mode comparisons410e18/410e22/410ea0 |
 | _g_menuScanText | 4932c8 | indexed byte lookup410e35 |
 
 Initial values are four zero bytes, four zero bytes, two zero bytes, and the

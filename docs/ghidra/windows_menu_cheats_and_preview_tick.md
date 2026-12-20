@@ -30,13 +30,13 @@ This document records the reverse engineering and verified C89 reconstruction of
   - `[5]`: `"SVINPOLE"`
   - `[6]`: `"STRINGS"`
 - For each index `i` in `0..6`:
-  - Calls `sub_00456120(g_menuCheatStrings[i])`.
-  - When `sub_00456120` returns non-zero:
-    - Toggles `g_gameStateArray54F920[i] ^= 1u` (`0x0054F920 + i * 4`).
+  - Calls `Input_MatchCheatCode(g_menuCheatStrings[i])`.
+  - When `Input_MatchCheatCode` returns non-zero:
+    - Toggles `g_gameStateArray[i] ^= 1u` (`0x0054F920 + i * 4`).
     - Plays confirmation sound `Menu_PlaySound(0, 0, 0xFDE8, 0x55F0)`.
 - After polling all 7 strings:
-  - If `g_gameStateArray54F920[1] != 0` (`"SURMULE"`): sets `g_menuItemPointers[15]->sub_data[2] = 3`, `g_menuUnknown4be58c = 1`, and `g_menuUnknown4be728 = 1`.
-  - If `g_gameStateArray54F920[2] != 0` (`"SLASKTRATT"`): populates `g_carIndexMap[0..10] = 0..10`, sets `g_menuAvailableCarCount = 11` (`0x004BE858`), `g_menuItemPointers[4]->sub_data[2] = 10`, `g_menuItemPointers[5]->sub_data[2] = g_menuAvailableCarCount - 1`, and `g_menuUnknown4be58c = 1`.
+  - If `g_gameStateArray[1] != 0` (`"SURMULE"`): sets `g_menuItemPointers[15]->sub_data[2] = 3`, `g_menuStateSlot08 = 1`, and `g_menuStateSlot37 = 1`.
+  - If `g_gameStateArray[2] != 0` (`"SLASKTRATT"`): populates `g_carIndexMap[0..10] = 0..10`, sets `g_menuAvailableCarCount = 11` (`0x004BE858`), `g_menuItemPointers[4]->sub_data[2] = 10`, `g_menuItemPointers[5]->sub_data[2] = g_menuAvailableCarCount - 1`, and `g_menuStateSlot08 = 1`.
 
 ### Reviewed menu polling
 
@@ -90,9 +90,9 @@ lifetime of unlocked options across page changes.
 
 ### Behavior & Data Layout
 - Polls audio via `Menu_UpdateAudio()`.
-- Indexes sequence table `entry = (const int32_t *)g_menuUnknown4be630 + g_menuScriptSeqIndex * 3` (`g_menuScriptSeqIndex` at `0x004BE5DC`), computes `frame = entry[0] + g_menuScriptFrameOffset` (`g_menuScriptFrameOffset` at `0x004BE75C`), and increments `g_menuScriptFrameOffset`.
+- Indexes sequence table `entry = (const int32_t *)g_menuLoadedFileBuffer + g_menuScriptSeqIndex * 3` (`g_menuScriptSeqIndex` at `0x004BE5DC`), computes `frame = entry[0] + g_menuScriptFrameOffset` (`g_menuScriptFrameOffset` at `0x004BE75C`), and increments `g_menuScriptFrameOffset`.
 - When `entry[1] == g_menuScriptFrameOffset`, resets `g_menuScriptFrameOffset = 0`, increments `g_menuScriptSeqIndex`, and wraps `g_menuScriptSeqIndex = 0` when `g_menuScriptSeqIndex == g_menuScriptTableByteSize / 12` (`g_menuScriptTableByteSize` at `0x004BE760`).
-- Resolves `g_menuRenderPacket498730 = sub_00410440(frame)` (`0x00498730`), populates `g_menuRenderPacket498738..0x0049874C` and `g_menuRenderScale49ca34 = 0x13F00` (`0x0049CA34`), and dispatches `sub_0040C720(&g_menuRenderPacket498730)`.
+- Resolves `g_menuRenderPacketWord0 = Menu_BuildScriptFrameCommands(frame)` (`0x00498730`), populates `g_menuRenderPacketWord2..0x0049874C` and `g_menuRenderScale = 0x13F00` (`0x0049CA34`), and dispatches `Menu_ExecuteRasterCommands(&g_menuRenderPacketWord0)`.
 
 ---
 
@@ -106,12 +106,12 @@ lifetime of unlocked options across page changes.
 - **Calling Convention**: `__cdecl` (`int32_t Menu_UpdateVehiclePreview(void)`)
 
 ### Behavior & Data Layout
-- Copies `g_menuVehicleState4c50cc = *(const uint32_t *)(g_menuVehicleState4c5298 + 0x14)`.
+- Copies `g_menuVehicleModelWord = *(const uint32_t *)(g_menuVehicleRootNode + 0x14)`.
 - Computes `g_menuVehiclePreviewDeltaTime = Menu_GetVehiclePreviewDeltaTime()` (`0x004C5180`).
-- Clears `g_menuVehiclePreviewField4c5336 = 0` (`0x004C5336`) when `g_menuVehiclePreviewFirstFrame == 0` (`0x004C4E80`).
-- Loops `g_menuVehiclePreviewStepIndex` (`0x004C5138`) from `0` while `(int32_t)g_menuVehiclePreviewDeltaTime >= g_menuVehiclePreviewStepIndex`, updating `g_menuVehiclePreviewStepFraction` (`0x004C4E48`) and either decrementing `g_viewDistance` by `25` (clamped at `0`) or calling `sub_00410D80()`.
+- Clears `g_menuVehiclePreviewField = 0` (`0x004C5336`) when `g_menuVehiclePreviewFirstFrame == 0` (`0x004C4E80`).
+- Loops `g_menuVehiclePreviewStepIndex` (`0x004C5138`) from `0` while `(int32_t)g_menuVehiclePreviewDeltaTime >= g_menuVehiclePreviewStepIndex`, updating `g_menuVehiclePreviewStepFraction` (`0x004C4E48`) and either decrementing `g_viewDistance` by `25` (clamped at `0`) or calling `Menu_ProcessControls()`.
 - If `g_menuVehiclePreviewExitFlag != 0` (`0x004C5134`), clears `g_menuVehiclePreviewExitFlag = 0` and returns `-1`.
-- Otherwise calls `Menu_PollAudio()`, invokes the optional callback at `*(void (**)(void))g_menuVehicleState4c5298` bracketed by `Menu_SaveVehiclePreviewState()`, clears `g_menuVehiclePreviewFirstFrame = 0`, and returns `1`.
+- Otherwise calls `Menu_PollAudio()`, invokes the optional callback at `*(void (**)(void))g_menuVehicleRootNode` bracketed by `Menu_SaveVehiclePreviewState()`, clears `g_menuVehiclePreviewFirstFrame = 0`, and returns `1`.
 
 ---
 

@@ -80,8 +80,8 @@ run in the stated order after every slot has been installed.
 
 | Semantic boundary | RVA / bytes | SHA-256 | Contract |
 | --- | --- | --- | --- |
-| Gfx_InitSpriteWorkspaceA | 0x5D840 / 84 | 445faf9112110b216014f95c057ab6d572a81fec3fa64a867b9d5f03739c1d43 | void, EAX not stable/consumed |
-| Gfx_InitSpriteWorkspaceB | 0x5C9F0 / 84 | 922d88eb43e5d8b7ede3d71df0d81a543dc389bfad921e3faa13815d0ac5468e | void, EAX not stable/consumed |
+| Gfx_InitSpriteWorkspacePrimary | 0x5D840 / 84 | 445faf9112110b216014f95c057ab6d572a81fec3fa64a867b9d5f03739c1d43 | void, EAX not stable/consumed |
+| Gfx_InitSpriteWorkspaceSecondary | 0x5C9F0 / 84 | 922d88eb43e5d8b7ede3d71df0d81a543dc389bfad921e3faa13815d0ac5468e | void, EAX not stable/consumed |
 | Gfx_InitSpriteHandles | 0x5C7F0 / 62 | 41862be4869238f9f9261e170ab377306cd2aa18afbbd6761a59bf2f32a5b132 | int, EAX=1 |
 
 A unconditionally zeros VA 0x0051AA50, tests lazy flag VA 0x004BACE8 for zero,

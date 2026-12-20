@@ -1,7 +1,7 @@
 # LISA default opcode 21 batch
 
 The [selector](lisa-scene-handler-selection.md) installs
-[Lisa_EmitPolygon4D550](../../tracking/behavior/0x4d550.json) in slot 21
+[Lisa_EmitDefaultExtendedTexturedBatch](../../tracking/behavior/0x4d550.json) in slot 21
 when texture expansion is enabled or reset is zero. The
 [submesh iterator](lisa-visible-submeshes.md) dispatches on a signed byte and
 decrements the count on return. The handler reads the next low byte before

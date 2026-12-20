@@ -12,7 +12,7 @@ Current source snapshots and unfinished compiler matching are documented in
 3. **QUIT** (returns to main menu)
 4. **CD TRACK** (selects CD audio track mode or track number)
 
-The routine configures off-screen rendering dispatch to a temporary scratch surface buffer (`g_pGameSurfaceBuffer563D40 + 0x25800`), clears a 320x100 pixel canvas (32,000 bytes), measures localized string widths across 6 supported languages (`g_pauseMenuStrings[6][7][30]`), adds background layout nodes, renders the option strings in active/unselected typography, formats and draws the CD track indicator ("DEFAULT", "RANDOM", or track number "%d"), renders championship credit token sprites when applicable, and composites the final pause box onto the main game backbuffer via `Race_ShadeBlit` (`0x00446240`).
+The routine configures off-screen rendering dispatch to a temporary scratch surface buffer (`g_pGameSurfaceBuffer + 0x25800`), clears a 320x100 pixel canvas (32,000 bytes), measures localized string widths across 6 supported languages (`g_pauseMenuStrings[6][7][30]`), adds background layout nodes, renders the option strings in active/unselected typography, formats and draws the CD track indicator ("DEFAULT", "RANDOM", or track number "%d"), renders championship credit token sprites when applicable, and composites the final pause box onto the main game backbuffer via `Race_ShadeBlit` (`0x00446240`).
 
 ## Binary Provenance
 
@@ -40,7 +40,7 @@ void Race_DrawPauseMenu(void);
 
 | Variable | Address | Type | Description |
 |---|---|---|---|
-| `g_pGameSurfaceBuffer563D40` | `0x00563D40` | `uint8_t * volatile` | Scratch/offscreen surface base pointer (`+0x25800` is pause menu surface) |
+| `g_pGameSurfaceBuffer` | `0x00563D40` | `uint8_t * volatile` | Scratch/offscreen surface base pointer (`+0x25800` is pause menu surface) |
 | `g_pGameColorLookup` | `0x00525E64` | `uint8_t * volatile` | Active color palette / lookup table |
 | `g_spriteRenderLookup` | `0x0063F2D8` | `volatile unsigned int` | Active sprite/font render shade table pointer |
 | `g_MultiplayerMode` | `0x00552F10` | `volatile int32_t` | Active multiplayer mode (restart allowed for mode 2 or 3) |
@@ -56,12 +56,12 @@ void Race_DrawPauseMenu(void);
 | `g_AudioCdTrackMode` | `0x00639497` | `volatile int32_t` | CD audio track mode (0 = Default, -1 = Random, other = track number) |
 | `g_CurrentCdTrackNumber` | `0x00552E54` | `volatile int32_t` | Numeric index of currently playing CD audio track |
 | `g_pCreditIconSprite` | `0x005287E8` | `GfxSpriteHandle * volatile` | Sprite handle for championship credit icons |
-| `g_gameMode527F6C` | `0x00527F6C` | `volatile int32_t` | Game mode (0 = Championship, where credit tokens are drawn) |
+| `g_gameMode` | `0x00527F6C` | `volatile int32_t` | Game mode (0 = Championship, where credit tokens are drawn) |
 | `g_fonts` | `0x0063F2E0` | `FontSlot[30]` | Font configuration table (stride 1600 bytes; `+0x04` is alignment) |
-| `g_pShadeTable5DFE64` | `0x005DFE64` | `uint8_t * volatile` | Master game shade table |
-| `g_gameWidth553000` | `0x00553000` | `int32_t` | Screen width in pixels (e.g. 320, 640) |
-| `g_gameHeight563C10` | `0x00563C10` | `int32_t` | Screen height in pixels (e.g. 200, 480) |
-| `g_gameSurfaceBuffer563DB0` | `0x00563DB0` | `uint8_t[]` | Main game render backbuffer |
+| `g_pShadeTable` | `0x005DFE64` | `uint8_t * volatile` | Master game shade table |
+| `g_gameWidth` | `0x00553000` | `int32_t` | Screen width in pixels (e.g. 320, 640) |
+| `g_gameHeight` | `0x00563C10` | `int32_t` | Screen height in pixels (e.g. 200, 480) |
+| `g_gameSurfaceBuffer` | `0x00563DB0` | `uint8_t[]` | Main game render backbuffer |
 
 ## String Table Structure (`0x00494D58`)
 
@@ -82,7 +82,7 @@ The string table `g_pauseMenuStrings[6][7][30]` comprises 7 items across 6 langu
 ## Logic Description
 
 1. **Scratch Surface Configuration**:
-   - Computes temporary surface pointer: `temp_surface = g_pGameSurfaceBuffer563D40 + 0x25800`.
+   - Computes temporary surface pointer: `temp_surface = g_pGameSurfaceBuffer + 0x25800`.
    - Directs sprite/graphics dispatch to `temp_surface` with width 320, stride 320, height 480, option 8 via `Gfx_ConfigureDispatch`.
    - Sets `g_spriteRenderLookup = (uint32_t)g_pGameColorLookup`.
    - Clears 32,000 bytes (8,000 DWORDs = 320x100 pixels) of `temp_surface` to 0.
@@ -119,16 +119,16 @@ The string table `g_pauseMenuStrings[6][7][30]` comprises 7 items across 6 langu
    - Resets `g_fonts[g_SystemFonts[3]].alignment = 0`.
 
 6. **Championship Credits Rendering**:
-   - In championship mode (`g_gameMode527F6C == 0`), if `g_ChampionshipCredits > 0`:
+   - In championship mode (`g_gameMode == 0`), if `g_ChampionshipCredits > 0`:
      - Re-measures restart option text width `restart_text_w`.
      - Loops for `i = 0 .. g_ChampionshipCredits - 1`:
        - Fixed-point position: `pos.x = ((restart_text_w + 103) << 8) + (i * 0x1A00)`, `pos.y = 0x1B00`.
        - Renders credit icon sprite: `Gfx_DrawDispatch(g_pCreditIconSprite, &pos, NULL)`.
 
 7. **Compositing and Dispatch Restoration**:
-   - Blits 320x100 canvas onto `g_gameSurfaceBuffer563DB0` centered at `((width / 2) - 160, (height / 2) - 50)` via `Race_ShadeBlit`.
-   - Reconfigures graphics dispatch back to main game buffer: `Gfx_ConfigureDispatch(g_gameSurfaceBuffer563DB0, width, width, height, 8)`.
-   - Restores `g_spriteRenderLookup = (uint32_t)g_pShadeTable5DFE64`.
+   - Blits 320x100 canvas onto `g_gameSurfaceBuffer` centered at `((width / 2) - 160, (height / 2) - 50)` via `Race_ShadeBlit`.
+   - Reconfigures graphics dispatch back to main game buffer: `Gfx_ConfigureDispatch(g_gameSurfaceBuffer, width, width, height, 8)`.
+   - Restores `g_spriteRenderLookup = (uint32_t)g_pShadeTable`.
 
 ## Validation and limits
 

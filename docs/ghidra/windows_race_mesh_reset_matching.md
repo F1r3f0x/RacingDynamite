@@ -24,7 +24,7 @@ capacity, audible output or a collision in gameplay.
 The assembly and stack metadata below describe the archived implementation.
 
 
-Owner: `decomp/src/race_dynamics.c`, `sub_004269A0`, RVA0x269A0,
+Owner: `decomp/src/race_dynamics.c`, `Race_ResetVehicleMesh`, RVA0x269A0,
 complete403-byte cdecl entry. Original routine SHA-256:
 `ccbdfb8563cea47716de63d047deff5f17d25485059aefb89ec4c9f5d3b58882`.
 The authenticated executable SHA-256 remains

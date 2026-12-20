@@ -129,7 +129,7 @@ are still unfinished.
 
 ## Pure C behavioral port (0x3ef30)
 
-`sub_0043EF30` in `decomp/src/race_player_hud.c` has been ported from inline
+`Race_DrawPlayerHud` in `decomp/src/race_player_hud.c` has been ported from inline
 x86 assembly to pure assembly-free C compiled under pinned VC4.2 `/TC /O2 /Gy
 /Z7 /G5`. The `.RTEXT$V5` adjacency between `g_raceHudAssetCoordinateWide[28]`
 and `g_hudRoadIcons[80]` is preserved so the base-1 road-icon lookup continues
@@ -151,8 +151,8 @@ Preserved behaviors and edge cases:
   (`HUD_IS_NAN(g_RaceTimer) || g_RaceTimer >= 0.0`, caught during differential
   testing), shared `g_hudFinishTransform`, six particle timer slots, and
   unconditional `Race_DrawNotifications()`.
-- `sub_00440840` receives `player_index` (its sole consumed parameter); the
-  unused `forwarded_word` parameter is retained on `sub_0043EF30` for ABI
+- `Race_DrawSpeedometer` receives `player_index` (its sole consumed parameter); the
+  unused `forwarded_word` parameter is retained on `Race_DrawPlayerHud` for ABI
   compatibility.
 
 Verified under contract `race-player-hud-v1`
@@ -161,7 +161,7 @@ Verified under contract `race-player-hud-v1`
 `tracking/behavior/0x3ef30.json`): 13/13 differential cases passed against
 `0x43ef30` (including NaN timer/power finish gating, shake, smoothing,
 warnings, road icons, mode 3 elimination, and finish particles), 11/13 detected
-the `g_pShadeTable5DFE64 + 1` mutation, and the native caller passed
+the `g_pShadeTable + 1` mutation, and the native caller passed
 (candidate exit `0`, negative exit `86`).
 Evidence: `build/race-player-hud/a22a719839f2444b87b0d7a1714e9540/result.json`
 linked against `build/production-link/cb24385438534121a4b582c7f4c3d16a/result.json`.

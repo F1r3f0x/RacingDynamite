@@ -6,7 +6,7 @@ No candidate in this investigation is installed or declared matched.
 
 | Routine | RVA /bytes | Original SHA-256 | Current result |
 | --- | --- | --- | --- |
-| sub_00419A90 | 0x19A90 /315 | `e33a7448671a9d3a3705e739f806488e5e708ea3a8ccc2229a5923bc518268e6` | 315 /18 differing bytes |
+| Race_LoadTrackPlacements | 0x19A90 /315 | `e33a7448671a9d3a3705e739f806488e5e708ea3a8ccc2229a5923bc518268e6` | 315 /18 differing bytes |
 | Race_LoadMeshFiles | 0x19BD0 /320 | `5d9af046fcff87f36b7f45d7761e2ea31bafc086b43eab705d83dabbe72f2ef1` | 320 /18 differing bytes |
 
 Fresh identity-first Ghidra reads authenticate the standard Windows target hash

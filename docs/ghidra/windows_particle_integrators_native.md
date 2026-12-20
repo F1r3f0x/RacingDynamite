@@ -18,9 +18,9 @@ No program/original binary/asset changes are saved.
 
 | Function / role | RVA | Complete bytes | Caller in34190 | Original SHA-256 |
 |---|---|---:|---|---|
-| sub_0042E2E0 / integer sprite |2E2E0|703|4341B3|4f9df09d49652dcf6e2ee6ea3602888a4dacff54c283d2f31504e820a621cd9e|
-| sub_0042E5A0 / floating sprite |2E5A0|695|4341CE|825f93566190445d14ab3a7605e715824f7b6c1c5e8ab329ca8f72310a2bd977|
-| sub_0042EA60 / billboard point |2EA60|767|4341F2|7c002f6bb241ac00928857628b759de35ae308be828435bdd5ecabb0b38081d6|
+| Race_UpdateSpriteParticleType1 / integer sprite |2E2E0|703|4341B3|4f9df09d49652dcf6e2ee6ea3602888a4dacff54c283d2f31504e820a621cd9e|
+| Race_UpdateSpriteParticleType4 / floating sprite |2E5A0|695|4341CE|825f93566190445d14ab3a7605e715824f7b6c1c5e8ab329ca8f72310a2bd977|
+| Race_UpdateMeshParticleType8 / billboard point |2EA60|767|4341F2|7c002f6bb241ac00928857628b759de35ae308be828435bdd5ecabb0b38081d6|
 
 Whole-owner controls remain different. Their commands, compiler/source/object
 hashes and results are in build/particle-integrators-native/c-controls/results.json.

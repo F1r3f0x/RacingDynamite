@@ -45,7 +45,7 @@ The unchanged-control and candidate complete-owner builds are retained at
 `preliminary-review.json` verifies all 272 bytes, SHA-256
 `019dfd478fe5d85022fabd33aeb9ac209bcc4843a7187d5ddaacd69ec2711fc4`.
 All previous function matches and frames are preserved. Two already-different
-bodies, Input_ProcessRaceHotkeys and sub_00441390, change integer register
+bodies, Input_ProcessRaceHotkeys and Input_PollJoystickControls, change integer register
 allocation/scheduling with unchanged extents (3506 and 3297 bytes), identical
 floating-point instruction tuples and callee-reference sequences. Their source
 statements are unchanged; `code-context-review.json` retains that comparison.

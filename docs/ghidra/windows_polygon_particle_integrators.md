@@ -25,8 +25,8 @@ No synthetic success boundary, DOS implementation or partial function is added.
 
 | Definition | Original VA | Source/data evidence |
 |---|---|---|
-| g_raceProjectionWidth552D80 | 00552D80 | existing volatile signed DWORD, graphics-scene producer3E2A0 and handler operands |
-| g_raceProjectionHeight552F5C | 00552F5C | existing volatile signed DWORD, same producer and handler operands |
+| g_raceProjectionWidth | 00552D80 | existing volatile signed DWORD, graphics-scene producer3E2A0 and handler operands |
+| g_raceProjectionHeight | 00552F5C | existing volatile signed DWORD, same producer and handler operands |
 | g_raceSpriteParticleScale | 0047A0E8 | new distinct immutable double1/1024, all8 bytes authenticated |
 | g_raceSpriteParticleMoveError | 004993B4 | new35-byte immutable diagnostic including newline and NUL |
 

@@ -3,8 +3,8 @@
 The authenticated Windows PE contains a complete 33-byte routine between
 Vec3d_Add and Gfx_RasterizeSpritePacket. Three INT3 alignment bytes follow
 the return of Vec3d_Add. At 0x465B94 PUSHAD saves the general registers,
-then the routine loads 4096 into EAX and EBX and calls Gfx_InitSpriteWorkspaceA
-at 0x45D840. It repeats both loads and calls Gfx_InitSpriteWorkspaceB at
+then the routine loads 4096 into EAX and EBX and calls Gfx_InitSpriteWorkspacePrimary
+at 0x45D840. It repeats both loads and calls Gfx_InitSpriteWorkspaceSecondary at
 0x45C9F0. POPAD and RET end the routine at 0x465BB5 exclusive, the entry of
 the following sprite rasterizer. The complete extent has SHA-256
 8328bf715a062fdaa74d1bfeaddc79b694fc44b69158b8f81ec84ce27601ece5.

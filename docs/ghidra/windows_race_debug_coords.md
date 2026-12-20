@@ -27,26 +27,26 @@ When enabled, formats and renders 5 lines of debug overlay text using `sprintf` 
 
 1. **Camera X Position**:
    - `sprintf(buf, "X %.0f", g_CameraPosX)` (format string at `0x00499688`, value at `0x005532C0`)
-   - `Menu_DrawHUDText(0, 0, buf, g_gameSurfaceBuffer563DB0, g_gameWidth553000, g_pHudFontData525E58, 20)`
+   - `Menu_DrawHUDText(0, 0, buf, g_gameSurfaceBuffer, g_gameWidth, g_pHudFontData, 20)`
 2. **Camera Y Position**:
    - `sprintf(buf, "Y %.0f", g_CameraPosY)` (format string at `0x00499680`, value at `0x005532B8`)
-   - `Menu_DrawHUDText(0, 10, buf, g_gameSurfaceBuffer563DB0, g_gameWidth553000, g_pHudFontData525E58, 20)`
+   - `Menu_DrawHUDText(0, 10, buf, g_gameSurfaceBuffer, g_gameWidth, g_pHudFontData, 20)`
 3. **Camera Z Position**:
    - `sprintf(buf, "Z %.0f", g_CameraPosZ)` (format string at `0x00499678`, value at `0x00553288`)
-   - `Menu_DrawHUDText(0, 20, buf, g_gameSurfaceBuffer563DB0, g_gameWidth553000, g_pHudFontData525E58, 20)`
+   - `Menu_DrawHUDText(0, 20, buf, g_gameSurfaceBuffer, g_gameWidth, g_pHudFontData, 20)`
 4. **Camera X Angle (Pitch/Yaw)**:
    - `sprintf(buf, "X VIN %.2f", g_CameraAngleX)` (format string at `0x0049966C`, value at `0x006192F8`)
-   - `Menu_DrawHUDText(0, 30, buf, g_gameSurfaceBuffer563DB0, g_gameWidth553000, g_pHudFontData525E58, 20)`
+   - `Menu_DrawHUDText(0, 30, buf, g_gameSurfaceBuffer, g_gameWidth, g_pHudFontData, 20)`
 5. **Camera Y Angle (Roll/Yaw)**:
    - `sprintf(buf, "Y VIN %.2f", g_CameraAngleY)` (format string at `0x00499660`, value at `0x00619318`)
-   - `Menu_DrawHUDText(0, 40, buf, g_gameSurfaceBuffer563DB0, g_gameWidth553000, g_pHudFontData525E58, 20)`
+   - `Menu_DrawHUDText(0, 40, buf, g_gameSurfaceBuffer, g_gameWidth, g_pHudFontData, 20)`
 
 All five invocations render with:
 - X coordinate `0`
 - Y coordinates stepped by 10 (`0`, `10`, `20`, `30`, `40`)
-- Primary backbuffer `g_gameSurfaceBuffer563DB0` (`0x00563DB0`)
-- Pitch `g_gameWidth553000` (`0x00553000`)
-- Font buffer `g_pHudFontData525E58` (`0x00525E58`, loaded from `FONTS\IGNITION.FNT`)
+- Primary backbuffer `g_gameSurfaceBuffer` (`0x00563DB0`)
+- Pitch `g_gameWidth` (`0x00553000`)
+- Font buffer `g_pHudFontData` (`0x00525E58`, loaded from `FONTS\IGNITION.FNT`)
 - Font palette color offset `20` (`0x14`)
 
 ## 3. Verification Plan

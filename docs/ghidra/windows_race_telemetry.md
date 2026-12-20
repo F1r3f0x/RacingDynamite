@@ -68,7 +68,7 @@ language or make a concurrent-update/atomic-access guarantee.
 Six complete-owner typed-view/lifetime controls retain678-byte bodies. Three
 cell-view controls (byte, existing struct, native DWORD) recover679 bytes with
 all74 prior race-owner matches preserved. A declaration-free repeated expression
-also matches the target but regresses sub_00429280 and is rejected. The reviewed
+also matches the target but regresses Race_ComputeHeadingAngle and is rejected. The reviewed
 struct spelling is recompiled after formatting/comment cleanup. Its103 sibling
 code/reference tuples and all3588 readonly race bytes, public storage and prior
 layout assertions are unchanged; no private numeric identity is renewed.

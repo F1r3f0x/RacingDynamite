@@ -48,11 +48,11 @@ sensitivity to stack contents. Their frequency during a race is unknown.
 
 | Virtual Address | Symbol / Literal | Type | Description |
 |---|---|---|---|
-| `0x00527F6C` | `g_gameMode527F6C` | `volatile int32_t` | Active game mode (0: Championship, 1: Single, 2: Multiplayer, 3: Time Trial) |
+| `0x00527F6C` | `g_gameMode` | `volatile int32_t` | Active game mode (0: Championship, 1: Single, 2: Multiplayer, 3: Time Trial) |
 | `0x006192F0` | `g_NumRacers` | `int32_t` | Total number of participating vehicles in current race |
 | `0x005DAFFC` | `g_pGameRacerStates` | `uint8_t * volatile` | Pointer to array of racer state structures (`sizeof == 18508` / `0x484C`) |
-| `0x004949A4` | `g_leaderVehicle4949A4` | `int32_t` | Zero-based index of the confirmed current race leader vehicle |
-| `0x004949A8` | `g_leaderDebounceTimer4949A8` | `int32_t` | Debounce tick counter (requires 20 consecutive ticks to switch leader) |
+| `0x004949A4` | `g_leaderVehicle` | `int32_t` | Zero-based index of the confirmed current race leader vehicle |
+| `0x004949A8` | `g_leaderDebounceTimer` | `int32_t` | Debounce tick counter (requires 20 consecutive ticks to switch leader) |
 
 ---
 
@@ -61,21 +61,21 @@ sensitivity to stack contents. Their frequency during a race is unknown.
 `Race_UpdateLeader` identifies the leading racer and filters momentary position flickering via a 20-tick debounce filter:
 
 1. **Leader Search by Game Mode**:
-   - **Standard Modes (`g_gameMode527F6C != 3`)**:
+   - **Standard Modes (`g_gameMode != 3`)**:
      - Initial best rank is set to `g_NumRacers + 1`.
      - Scans active racers (`racer->has_quit` at `+0x528 == 0`).
      - Finds the active racer with the minimum rank (`+0x39C < best_rank`).
      - Updates `best_rank = rank` and records `leader_idx = i`.
-   - **Time Trial Mode (`g_gameMode527F6C == 3`)**:
+   - **Time Trial Mode (`g_gameMode == 3`)**:
      - Initial best rank is set to `1`.
      - Scans active racers (`+0x528 == 0`).
      - Finds the active racer with the maximum rank (`+0x39C > best_rank`).
      - Updates `best_rank = rank` and records `leader_idx = i`.
      - If `best_rank == 1`: resets `best_rank = g_NumRacers + 1`.
 2. **20-Tick Debounce Filter**:
-   - Compares candidate `leader_idx` against confirmed leader `g_leaderVehicle4949A4`:
-     - If equal: resets debounce counter `g_leaderDebounceTimer4949A8 = 0`.
-     - If different: increments `g_leaderDebounceTimer4949A8`. If the timer exceeds 20 ticks (`> 20`), confirms leader change: `g_leaderVehicle4949A4 = leader_idx`.
+   - Compares candidate `leader_idx` against confirmed leader `g_leaderVehicle`:
+     - If equal: resets debounce counter `g_leaderDebounceTimer = 0`.
+     - If different: increments `g_leaderDebounceTimer`. If the timer exceeds 20 ticks (`> 20`), confirms leader change: `g_leaderVehicle = leader_idx`.
 3. **Return Value**:
    - Returns `best_rank` in `EAX`.
 
@@ -85,7 +85,7 @@ sensitivity to stack contents. Their frequency during a race is unknown.
 
 ```asm
 0x00438050: sub      esp, 4
-0x00438053: mov      eax, dword ptr [0x527f6c]      ; g_gameMode527F6C
+0x00438053: mov      eax, dword ptr [0x527f6c]      ; g_gameMode
 0x00438058: cmp      eax, 3                         ; Time Trial mode?
 0x0043805B: nop
 0x0043805C: push     ebx
@@ -119,21 +119,21 @@ sensitivity to stack contents. Their frequency during a race is unknown.
 0x004380AC: jmp      0x4380b2
 0x004380AE: mov      edi, dword ptr [esp + 0xc]
 ; Debounce logic:
-0x004380B2: mov      ecx, dword ptr [0x4949a4]      ; g_leaderVehicle4949A4
-0x004380B8: cmp      edi, ecx                       ; leader_idx == g_leaderVehicle4949A4?
+0x004380B2: mov      ecx, dword ptr [0x4949a4]      ; g_leaderVehicle
+0x004380B8: cmp      edi, ecx                       ; leader_idx == g_leaderVehicle?
 0x004380BA: je       0x4380df                       ; if equal, reset debounce timer
-0x004380BC: mov      ecx, dword ptr [0x4949a8]      ; g_leaderDebounceTimer4949A8
+0x004380BC: mov      ecx, dword ptr [0x4949a8]      ; g_leaderDebounceTimer
 0x004380C2: inc      ecx                            ; timer++
 0x004380C3: mov      dword ptr [0x4949a8], ecx
 0x004380C9: cmp      ecx, 0x14                      ; timer > 20?
 0x004380CC: jle      0x438178                       ; if timer <= 20, return
-0x004380D2: mov      dword ptr [0x4949a4], edi      ; g_leaderVehicle4949A4 = leader_idx
+0x004380D2: mov      dword ptr [0x4949a4], edi      ; g_leaderVehicle = leader_idx
 0x004380D8: pop      edi
 0x004380D9: pop      esi
 0x004380DA: pop      ebx
 0x004380DB: add      esp, 4
 0x004380DE: ret
-0x004380DF: mov      dword ptr [0x4949a8], 0        ; g_leaderDebounceTimer4949A8 = 0
+0x004380DF: mov      dword ptr [0x4949a8], 0        ; g_leaderDebounceTimer = 0
 0x004380E9: pop      edi
 0x004380EA: pop      esi
 0x004380EB: pop      ebx
@@ -195,8 +195,8 @@ sensitivity to stack contents. Their frequency during a race is unknown.
 ## 5. Reconstruction
 
 ```c
-int32_t g_leaderVehicle4949A4 = 0; /* VA 0x004949A4 */
-int32_t g_leaderDebounceTimer4949A8 = 0; /* VA 0x004949A8 */
+int32_t g_leaderVehicle = 0; /* VA 0x004949A4 */
+int32_t g_leaderDebounceTimer = 0; /* VA 0x004949A8 */
 
 /*
  * @original Race_UpdateLeader (IGN_WIN.EXE @ 0x00438050, race.c)
@@ -209,7 +209,7 @@ int32_t Race_UpdateLeader(void) {
     int32_t rank;
     uint8_t *racer;
 
-    if (g_gameMode527F6C == 3) {
+    if (g_gameMode == 3) {
         best_rank = 1;
         leader_idx = 0;
         for (i = 0; i < g_NumRacers; i++) {
@@ -240,12 +240,12 @@ int32_t Race_UpdateLeader(void) {
         }
     }
 
-    if (leader_idx == g_leaderVehicle4949A4) {
-        g_leaderDebounceTimer4949A8 = 0;
+    if (leader_idx == g_leaderVehicle) {
+        g_leaderDebounceTimer = 0;
     } else {
-        g_leaderDebounceTimer4949A8++;
-        if (g_leaderDebounceTimer4949A8 > 20) {
-            g_leaderVehicle4949A4 = leader_idx;
+        g_leaderDebounceTimer++;
+        if (g_leaderDebounceTimer > 20) {
+            g_leaderVehicle = leader_idx;
         }
     }
 
@@ -259,12 +259,12 @@ int32_t Race_UpdateLeader(void) {
 
 - **Differential Emulation**: Certified by 30 randomized trials in `tools/verify_race.py`.
 - **Validation Scope**:
-  - Championship and single race modes (`g_gameMode527F6C in {0, 1, 2}`) selecting minimum rank.
-  - Time Trial mode (`g_gameMode527F6C == 3`) selecting maximum rank with fallback to `g_NumRacers + 1`.
+  - Championship and single race modes (`g_gameMode in {0, 1, 2}`) selecting minimum rank.
+  - Time Trial mode (`g_gameMode == 3`) selecting maximum rank with fallback to `g_NumRacers + 1`.
   - Quitting racer exclusion (`racer + 0x528 != 0`).
-  - Debounce reset (`leader_idx == g_leaderVehicle4949A4` setting `timer = 0`).
+  - Debounce reset (`leader_idx == g_leaderVehicle` setting `timer = 0`).
   - Debounce advance (`timer <= 20` incrementing counter without leader switch).
-  - Debounce switch (`timer > 20` committing new `g_leaderVehicle4949A4`).
+  - Debounce switch (`timer > 20` committing new `g_leaderVehicle`).
   - Preserved registers (`ebx`, `esi`, `edi`, `ebp`) verified intact.
   - Return value `EAX == best_rank` verified against authentic binary.
 

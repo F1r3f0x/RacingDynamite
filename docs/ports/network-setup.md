@@ -1,6 +1,6 @@
 # Multiplayer setup reset and dialog
 
-`sub_00459D40` (RVA `0x59D40`, 205 original bytes) resets selected network
+`Network_ResetSetupDialogState` (RVA `0x59D40`, 205 original bytes) resets selected network
 state before opening the multiplayer setup dialog. The observable original
 caller is `Menu_ToggleScreenModeCallback`, with its call at `0x404673`.
 The complete implementation is in [network.c](../../decomp/src/network.c);

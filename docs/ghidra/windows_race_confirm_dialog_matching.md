@@ -93,7 +93,7 @@ payload bytes on a complete-owner link copy. Instructions, symbols, sections,
 relocations and data remain intact. The linked game-code and debug-overlay
 checks verify the complete body and final native frame. The existing relative
 layout audit additionally requires the original fourteen INT3 bytes before the
-next source owner, sub_00438A60. Original absolute placement remains open.
+next source owner, Race_UpdateResultsUi. Original absolute placement remains open.
 
 ### Compiler-private numeric identities
 

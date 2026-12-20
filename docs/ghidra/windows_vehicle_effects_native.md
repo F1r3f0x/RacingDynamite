@@ -20,8 +20,8 @@ and Ghidra analysis remain unchanged.
 | Producer | RVA / complete bytes | Original incoming calls | Complete original SHA-256 |
 |---|---|---|---|
 | Race_InitVehicleConfigs |1E740 /589|418C12 in418BE0|ad5bf4b2fdbb6c442bebcbe79b23996a42f33243cd0f557aecdcb0fc6d3204ed|
-| sub_00435350 / visual frame |35350 /885|41781B in4172B0|ce0aba729a1223a06cedce94d481c33c4fbf2e62661f72dd6fe6c09589080552|
-| sub_00444450 / periodic particles |44450 /1073|4178DE in4172B0;44210C in442030|ede1af84bb39ba73fc0f5ffa838e10cd818ff891b215c1ee1acfacfbdaf0f561|
+| Race_UpdateVehicleVisualEffects / visual frame |35350 /885|41781B in4172B0|ce0aba729a1223a06cedce94d481c33c4fbf2e62661f72dd6fe6c09589080552|
+| Race_SpawnPeriodicExhaustParticles / periodic particles |44450 /1073|4178DE in4172B0;44210C in442030|ede1af84bb39ba73fc0f5ffa838e10cd818ff891b215c1ee1acfacfbdaf0f561|
 
 ## Complete-owner C controls and native exceptions
 

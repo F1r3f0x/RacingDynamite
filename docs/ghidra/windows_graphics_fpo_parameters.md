@@ -7,9 +7,9 @@ assembly, 24 hybrid and 391 assembly bodies. The owner is the complete
 
 | Entry | RVA | Complete bytes | Compiler parameter words | Original parameter words |
 | --- | --- | ---: | ---: | ---: |
-| Gfx_ResourceZero61510 | 0x61510 | 3 | 0 | 2 |
-| Gfx_ResourceNoop61520 | 0x61520 | 1 | 0 | 2 |
-| sub_00463730 | 0x63730 | 45 | 3 | 4 |
+| Gfx_ResourceReturnZero | 0x61510 | 3 | 0 | 2 |
+| Gfx_ResourceReturnVoid | 0x61520 | 1 | 0 | 2 |
+| Gfx_FindOrAllocKeyedRecord | 0x63730 | 45 | 3 | 4 |
 
 ## Authenticated evidence and limits
 

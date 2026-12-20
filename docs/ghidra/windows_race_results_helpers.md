@@ -36,17 +36,17 @@ racer/player/config/camera indices, font IDs and layout pointers remain unchecke
 
 ## Pure C port (results-prompt-v1, results-speedo-v1)
 
-Both `sub_0043C3C0` (`0x3c3c0`) and `sub_00440840` (`0x40840`) are now ported
+Both `Race_DrawResultsPrompt` (`0x3c3c0`) and `Race_DrawSpeedometer` (`0x40840`) are now ported
 to readable, assembly-free pure C in `decomp/src/race_results_helpers.c`,
 replacing the earlier inline-assembly exception. No ABI, declaration, or shared
 global ownership changes were required.
 
-- `sub_0043C3C0` preserves the rank scan, six-language custom-glyph tables,
+- `Race_DrawResultsPrompt` preserves the rank scan, six-language custom-glyph tables,
   waiting/play-again/continue branches, `g_SystemFonts[6]` width lookup, live
   font-alignment resets, 320/640 surface configurations, network-4 precedence,
   mode-3 row positioning, overlapping result-row handles, and terminal
   dimension/shade restoration.
-- `sub_00440840` preserves the config signed-zero bit test, pause==1 gate,
+- `Race_DrawSpeedometer` preserves the config signed-zero bit test, pause==1 gate,
   RNG jitter selection (`g_speedJitterMinus` / `g_speedJitterPlus`) with the
   drift product inlined into both `px`/`py` expressions to match x87
   extended-precision rounding in the jitter-plus case, target speed smoothing

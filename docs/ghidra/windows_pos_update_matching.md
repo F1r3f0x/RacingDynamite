@@ -8,7 +8,7 @@ and matching notes below describe earlier source and evidence.
 
 ## Historical reconstruction
 
-Owner pos_animation: sub_004357A0, RVA357a0, complete317-byte FPO extent.
+Owner pos_animation: PosAnim_UpdatePlayback, RVA357a0, complete317-byte FPO extent.
 The existing193-byte preparation routine remains in this complete production
 owner. Original source filename unknown. Authenticated IGN_WIN.EXE SHA256:
 7665e4e736bfd6c90790cedbb27e2de7e98a167374eb77933533c54ef0dc8782.

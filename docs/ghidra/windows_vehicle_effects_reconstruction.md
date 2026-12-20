@@ -225,7 +225,7 @@ recovery while retaining these concrete exclusions.
 
 ## Pure C behavioral port (0x2bc80)
 
-`sub_0042BC80` in `decomp/src/race_vehicle_effects.c` has been ported from
+`Race_UpdateVehicleEffects` in `decomp/src/race_vehicle_effects.c` has been ported from
 inline x86 assembly to pure assembly-free C compiled under pinned VC4.2 `/TC
 /O2 /Gy /Z7 /G5`.
 

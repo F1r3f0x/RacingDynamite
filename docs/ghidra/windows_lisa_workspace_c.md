@@ -11,7 +11,7 @@ source language, return declarations and compiland boundaries remain unknown.
 ## Ownership and original interface
 
 The complete owner remains `decomp/src/lisa3d.c`. The two entries are
-Lisa_InitRasterizerWorkspaceA RVA4FF20/56 and B52010/56. Their header declarations
+Lisa_InitRasterizerWorkspacePrimary RVA4FF20/56 and B52010/56. Their header declarations
 and two address-only entries in `decomp/metadata/lisa_command_tables.c` belong
 to this scope. The native dispatcher4F070/121 and already-differing consumers
 4BB90,4FF60,50693,51470,52050,52800,52ECB are inspected dependencies. No complete

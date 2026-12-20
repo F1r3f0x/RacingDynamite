@@ -9,8 +9,8 @@ it adds no byte matches and does not certify a complete link or game execution.
 
 | RVA | Function | Owner | Original bytes | Rebuilt bytes | Result |
 | --- | --- | --- | ---: | ---: | --- |
-| 20E60 | sub_00420E60 | input | 65 | 60 | different |
-| 2BC20 | sub_0042BC20 | race | 81 | 75 | different |
+| 20E60 | Input_DispatchActiveControl | input | 65 | 60 | different |
+| 2BC20 | Race_DispatchVehicleEffects | race | 81 | 75 | different |
 
 No original ranges, symbol addresses, public headers, layout assertions,
 compiler configuration or existing function bodies change. All62 previous

@@ -26,9 +26,9 @@ The routine iterates over the 5 notification slots and renders active ones using
 | Virtual Address | Symbol Name | Type | Description |
 |---|---|---|---|
 | `0x00552F24` | `g_pRaceNotifications` | `RaceNotification * volatile` | Pointer to array of 5 `RaceNotification` structures (120 bytes each) |
-| `0x00553000` | `g_gameWidth553000` | `int32_t` | Active screen rendering width (e.g. `320` or `640`) |
+| `0x00553000` | `g_gameWidth` | `int32_t` | Active screen rendering width (e.g. `320` or `640`) |
 | `0x00552FFC` | `g_pGamePlayers` | `uint8_t * volatile` | Base pointer to array of player viewport telemetry structures (stride `76` / `0x4C` bytes) |
-| `0x00527F2C` | `g_raceHudFontLayoutIndex527F2C` | `volatile int32_t` | HUD system-font/layout slot. `Race_InitSceneAndCars` writes `6`, then writes `7` when resolution mode is nonzero; `Race_SelectHudLayout` refreshes the same value. |
+| `0x00527F2C` | `g_raceHudFontLayoutIndex` | `volatile int32_t` | HUD system-font/layout slot. `Race_InitSceneAndCars` writes `6`, then writes `7` when resolution mode is nonzero; `Race_SelectHudLayout` refreshes the same value. |
 | `0x00552FD0` | `g_SystemFonts` | `volatile int[8]` | Loaded system font IDs array (`g_SystemFonts[0]` = single player, `g_SystemFonts[1]` = split-screen) |
 | `0x0063F2E0` | `g_fonts` | `FontSlot[30]` | Font descriptor table (stride `1600` / `0x640` bytes, `alignment` mode at `+0x04`) |
 
@@ -63,11 +63,11 @@ The routine iterates over the 5 notification slots and renders active ones using
    - Compares against half-period: `fmod(...) <= y_offset`.
    - When `fmod > y_offset`, the notification is in its "off" cycle: skip drawing.
 3. **Horizontal Positioning (`x`)**:
-   - If `target_player == -1` (broadcast): `x = g_gameWidth553000 / 2` (screen center).
+   - If `target_player == -1` (broadcast): `x = g_gameWidth / 2` (screen center).
    - If `target_player != -1`: retrieves player viewport:
      `x = viewport->x_min + (viewport->x_max - viewport->x_min) / 2` (viewport horizontal center).
 4. **Font Selection and Alignment**:
-   - `hud_font_layout_index = g_raceHudFontLayoutIndex527F2C;`
+   - `hud_font_layout_index = g_raceHudFontLayoutIndex;`
    - `font_id = g_SystemFonts[hud_font_layout_index];`
    - Sets centered alignment: `g_fonts[font_id].alignment = 1;` (Center).
 5. **Vertical Spacing (`y`)**:
@@ -110,10 +110,10 @@ The routine iterates over the 5 notification slots and renders active ones using
 0x0044129B: mov      ecx, dword ptr [ebx + 0x74]; ecx = slot->target_player
 0x0044129E: cmp      ecx, -1                    ; if (target_player == -1)
 0x004412A1: jne      0x4412af
-0x004412A3: mov      eax, dword ptr [0x553000]  ; eax = g_gameWidth553000
+0x004412A3: mov      eax, dword ptr [0x553000]  ; eax = g_gameWidth
 0x004412A8: cdq
 0x004412A9: sub      eax, edx
-0x004412AB: sar      eax, 1                     ; eax = g_gameWidth553000 / 2
+0x004412AB: sar      eax, 1                     ; eax = g_gameWidth / 2
 0x004412AD: jmp      0x4412cd
 0x004412AF: lea      eax, [ecx + ecx*8]         ; eax = target_player * 9
 0x004412B2: lea      eax, [ecx + eax*2]         ; eax = target_player * 19
@@ -126,12 +126,12 @@ The routine iterates over the 5 notification slots and renders active ones using
 0x004412C7: sub      eax, edx
 0x004412C9: sar      eax, 1                     ; (x_max - x_min) / 2
 0x004412CB: add      eax, ecx                   ; x = x_min + (x_max - x_min) / 2
-0x004412CD: mov      ecx, dword ptr [0x527f2c]  ; ecx = g_raceHudFontLayoutIndex527F2C
+0x004412CD: mov      ecx, dword ptr [0x527f2c]  ; ecx = g_raceHudFontLayoutIndex
 0x004412D3: add      ebx, 4                     ; ebx = slot->text
 0x004412D6: mov      edx, dword ptr [ecx*4 + 0x552fd0] ; edx = g_SystemFonts[hud_font_layout_index]
 0x004412DD: lea      ebp, [edx + edx*4]         ; ebp = font_id * 5
 0x004412E0: lea      ecx, [ebp + ebp*4]         ; ecx = font_id * 25
-0x004412E4: mov      ebp, dword ptr [0x527f2c]  ; ebp = g_raceHudFontLayoutIndex527F2C
+0x004412E4: mov      ebp, dword ptr [0x527f2c]  ; ebp = g_raceHudFontLayoutIndex
 0x004412EA: shl      ecx, 6                     ; ecx = font_id * 1600 (stride of FontSlot)
 0x004412ED: mov      dword ptr [ecx + 0x63f2e4], 1 ; g_fonts[font_id].alignment = 1 (Center)
 0x004412F7: mov      ecx, 5
@@ -147,7 +147,7 @@ The routine iterates over the 5 notification slots and renders active ones using
 0x00441313: push     ebx                        ; arg 1: text pointer
 0x00441314: call     0x456660                   ; Font_DrawText(text, font_id, x, y)
 0x00441319: add      esp, 0x10
-0x0044131C: mov      ecx, dword ptr [0x527f2c]  ; ecx = g_raceHudFontLayoutIndex527F2C
+0x0044131C: mov      ecx, dword ptr [0x527f2c]  ; ecx = g_raceHudFontLayoutIndex
 0x00441322: mov      eax, dword ptr [ecx*4 + 0x552fd0] ; eax = g_SystemFonts[hud_font_layout_index]
 0x00441329: lea      edx, [eax + eax*4]
 0x0044132C: lea      eax, [edx + edx*4]
@@ -191,12 +191,12 @@ void Race_DrawNotifications(void) {
             continue;
         }
         if (g_pRaceNotifications[i].target_player == -1) {
-            x = g_gameWidth553000 / 2;
+            x = g_gameWidth / 2;
         } else {
             viewport = g_pGamePlayers + g_pRaceNotifications[i].target_player * 0x4C;
             x = *(int32_t *)(viewport + 0x2C) + (*(int32_t *)(viewport + 0x34) - *(int32_t *)(viewport + 0x2C)) / 2;
         }
-        hud_font_layout_index = g_raceHudFontLayoutIndex527F2C;
+        hud_font_layout_index = g_raceHudFontLayoutIndex;
         font_id = g_SystemFonts[hud_font_layout_index];
         g_fonts[font_id].alignment = 1;
         y = *(int32_t *)(g_pGamePlayers + 0x38) +

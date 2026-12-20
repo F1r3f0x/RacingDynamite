@@ -35,7 +35,7 @@ This document records the authentic binary analysis and C89 reconstruction of `R
 | `0x00563D54` | `g_pVehicleCameraStates` | `uint8_t * volatile` | Pointer to array of camera state structures (`sizeof == 464` / `0x1D0`) |
 | `0x005DAFFC` | `g_pGameRacerStates` | `uint8_t * volatile` | Pointer to array of racer state structures (`sizeof == 18508` / `0x484C`) |
 | `0x006192F0` | `g_NumRacers` | `int32_t` | Total number of racers participating in current race |
-| `0x00553090` | `g_raceTime553090` | `volatile double` | Total elapsed race time in seconds |
+| `0x00553090` | `g_raceTime` | `volatile double` | Total elapsed race time in seconds |
 | `0x00552E48` | `g_RaceTimer_P2` | `volatile double` | Player 2 race timer / countdown (`-1.0` if inactive) |
 | `0x0047AAB8` | Scale factor | `double` | `0.4` |
 | `0x0047AAC0` | P2 timer threshold | `double` | `-1.0` |
@@ -51,7 +51,7 @@ This document records the authentic binary analysis and C89 reconstruction of `R
    - Accesses active racer state via `racer = g_pGameRacerStates + g_ActiveVehicleIndex * 0x484C`.
    - If the racer has quit (`racer->has_quit` at `+0x528 == 1`) and `racer->field_604 == 0`:
      - Calculates projected time limit: `limit = (double)(g_NumRacers - racer->field_3A0) * 0.4 + racer->field_3A4`.
-     - If `limit < g_raceTime553090`: overrides `progress` to `100`.
+     - If `limit < g_raceTime`: overrides `progress` to `100`.
 2. **Rear-View Mirror Toggle**:
    - Accesses active camera state via `camera = g_pVehicleCameraStates + g_ActiveVehicleIndex * 0x1D0`.
    - If `progress > 50`: sets rear-view mirror flag `*(int32_t *)(camera + 0xD4) = 1`.
@@ -90,9 +90,9 @@ This document records the authentic binary analysis and C89 reconstruction of `R
 0x00442DB6: fild     dword ptr [esp + 4]            ; (double)(g_NumRacers - rank)
 0x00442DBA: fmul     qword ptr [0x47aab8]           ; * 0.4
 0x00442DC0: fadd     qword ptr [ecx + 0x3a4]        ; + racer->field_3a4
-0x00442DC6: fcomp    qword ptr [0x553090]           ; compare against g_raceTime553090
+0x00442DC6: fcomp    qword ptr [0x553090]           ; compare against g_raceTime
 0x00442DCC: fnstsw   ax
-0x00442DCE: test     ah, 1                          ; C0 set if ST(0) < g_raceTime553090
+0x00442DCE: test     ah, 1                          ; C0 set if ST(0) < g_raceTime
 0x00442DD1: je       0x442dda                       ; if not less, skip override
 0x00442DD3: mov      ecx, 0x64                      ; progress = 100
 0x00442DD8: jmp      0x442dde
@@ -173,7 +173,7 @@ void Race_UpdateVehicleCamera(int32_t progress) {
 
     racer = g_pGameRacerStates + g_ActiveVehicleIndex * 0x484C;
     if (*(int32_t *)(racer + 0x528) == 1 && *(int32_t *)(racer + 0x604) == 0) {
-        if ((double)(g_NumRacers - *(int32_t *)(racer + 0x3A0)) * 0.4 + *(double *)(racer + 0x3A4) < g_raceTime553090) {
+        if ((double)(g_NumRacers - *(int32_t *)(racer + 0x3A0)) * 0.4 + *(double *)(racer + 0x3A4) < g_raceTime) {
             progress = 100;
         }
     }

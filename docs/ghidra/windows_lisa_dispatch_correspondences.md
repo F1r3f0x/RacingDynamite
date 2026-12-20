@@ -20,13 +20,13 @@ against the original PE. The existing scene-pipeline evidence establishes the
 
 | Original target VA | Source name | Evidence |
 | --- | --- | --- |
-| 44C2E0 | Lisa_EmitPolygon4C2E0 | default slot17; selector stores44B4B9/44B520 |
-| 44C610 | Lisa_EmitPolygon4C610 | selector store44B52C, nonzero expansion/reset and zero option |
-| 44CF00 | Lisa_EmitPolygon4CF00 | default slot20 and full original handler492 bytes |
-| 44D550 | Lisa_EmitPolygon4D550 | default slot21; stores44B4ED/44B542 |
-| 44DC60 | Lisa_EmitPolygon4DC60 | store44B4C5, zero expansion/option and nonzero reset |
-| 44E1B0 | Lisa_EmitPolygon4E1B0 | store44B4DF after the earlier textured slot17 store |
-| 44E900 | Lisa_EmitPolygon4E900 | store44B500, zero expansion and nonzero reset |
+| 44C2E0 | Lisa_EmitDefaultTexturedBatch | default slot17; selector stores44B4B9/44B520 |
+| 44C610 | Lisa_EmitMipTexturedBatch | selector store44B52C, nonzero expansion/reset and zero option |
+| 44CF00 | Lisa_EmitShadowTriangle | default slot20 and full original handler492 bytes |
+| 44D550 | Lisa_EmitDefaultExtendedTexturedBatch | default slot21; stores44B4ED/44B542 |
+| 44DC60 | Lisa_EmitAdaptiveTexturedBatch | store44B4C5, zero expansion/option and nonzero reset |
+| 44E1B0 | Lisa_EmitAdaptivePerspectiveBatch | store44B4DF after the earlier textured slot17 store |
+| 44E900 | Lisa_EmitAdaptiveExtendedPerspectiveBatch | store44B500, zero expansion and nonzero reset |
 
 Six handlers remain analyzed without source bodies; their address identities do
 not establish a reconstructed ABI, function match or completed production link.

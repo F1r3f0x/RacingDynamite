@@ -18,9 +18,9 @@ No analysis/original asset changes are saved.
 
 | Function | RVA / complete bytes | Incoming call | Original complete SHA-256 |
 |---|---|---|---|
-| sub_0042E860 | 2E860 /497 | 4341BC in34190 | 1bb5f85369c742eb5491b7dcfb970d6111adb9d5861121eda491b59467980407 |
-| sub_00445940 | 45940 /713 | 4177EE in172B0 | 8236d03323dacbf68a9cadffac4a49ea3f41f6daaa09abf2f56fcde1d38a71ef |
-| sub_0041AF70 | 1AF70 /997 | 41923F in18DD0 | c98323c2e598a8e7752b552f15f39d5148e2ccf8af9ea993801f318d311e75d6 |
+| Race_UpdatePointParticleType2 | 2E860 /497 | 4341BC in34190 | 1bb5f85369c742eb5491b7dcfb970d6111adb9d5861121eda491b59467980407 |
+| Race_UpdateGhostMotion | 45940 /713 | 4177EE in172B0 | 8236d03323dacbf68a9cadffac4a49ea3f41f6daaa09abf2f56fcde1d38a71ef |
+| Race_LoadHudOverlays | 1AF70 /997 | 41923F in18DD0 | c98323c2e598a8e7752b552f15f39d5148e2ccf8af9ea993801f318d311e75d6 |
 
 ## Native schedules and compiler controls
 

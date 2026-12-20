@@ -100,14 +100,14 @@ Disassembly:
 0x0043E6DD:  xor      ecx, ecx                      ; ecx = 0
 0x0043E6DF:  mov      edx, dword ptr [0x63c5bc]     ; edx = g_lisaDrawCommands
 0x0043E6E5:  mov      dword ptr [edx + 4], ecx      ; g_lisaDrawCommands[1] = 0 (NULL terminator)
-0x0043E6E8:  push     0x498730                      ; push &g_menuRenderPacket498730
+0x0043E6E8:  push     0x498730                      ; push &g_menuRenderPacketWord0
 0x0043E6ED:  mov      eax, dword ptr [0x63c600]     ; eax = g_lisaRasterPacketStorage
 0x0043E6F2:  mov      dword ptr [eax], ecx          ; packet[0] = 0
 0x0043E6F4:  mov      eax, dword ptr [0x63c600]     ; eax = g_lisaRasterPacketStorage
 0x0043E6F9:  mov      dword ptr [eax + 4], ecx      ; packet[1] = 0
 0x0043E6FC:  mov      eax, dword ptr [0x63c600]     ; eax = g_lisaRasterPacketStorage
 0x0043E701:  mov      dword ptr [eax + 8], ecx      ; packet[2] = 0
-0x0043E704:  call     0x438030                      ; Race_ExecuteRasterCommands(&g_menuRenderPacket498730)
+0x0043E704:  call     0x438030                      ; Race_ExecuteRasterCommands(&g_menuRenderPacketWord0)
 0x0043E709:  add      esp, 4                        ; cdecl caller stack cleanup
 0x0043E70C:  ret
 ```
@@ -121,7 +121,7 @@ Algorithmic steps:
    `((uint32_t *)g_lisaRasterPacketStorage)[0] = 0;`
    `((uint32_t *)g_lisaRasterPacketStorage)[1] = 0;`
    `((uint32_t *)g_lisaRasterPacketStorage)[2] = 0;`
-4. Dispatches raster commands by calling `Race_ExecuteRasterCommands(&g_menuRenderPacket498730)`.
+4. Dispatches raster commands by calling `Race_ExecuteRasterCommands(&g_menuRenderPacketWord0)`.
 
 ### 2.2 `Race_ExecuteRasterCommands` (`0x00438030`)
 
@@ -156,7 +156,7 @@ This is the authentic standard cdecl wrapper supplying `ESI = context` to the pr
 
 ## 3. Callers & Usage
 
-- `Race_SceneReset` (`0x0043E6D0`): Called at `0x0043E62B` by `sub_0043E2A0` during viewport and scene setup before each race frame render.
+- `Race_SceneReset` (`0x0043E6D0`): Called at `0x0043E62B` by `Race_InitGraphicsScene` during viewport and scene setup before each race frame render.
 - `Race_ExecuteRasterCommands` (`0x00438030`): Called at `0x00437B4B`, `0x00437DBA`, `0x0043E704` (`Race_SceneReset`), `0x0043F8E9`, `0x00440BC6`, `0x00445E9F`, `0x00445F17`.
 
 ## 4. Verification Plan

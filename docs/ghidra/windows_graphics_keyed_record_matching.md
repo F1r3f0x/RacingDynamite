@@ -1,8 +1,8 @@
 # Graphics keyed-record lookup and allocation wrapper
 
 Declared owner: existing complete `graphics_resources` translation unit.
-Authenticated original extents: `sub_00463730`, RVA63730/45 bytes, and
-`sub_00463760`, RVA63760/38 bytes. Their original inventory names, boundaries
+Authenticated original extents: `Gfx_FindOrAllocKeyedRecord`, RVA63730/45 bytes, and
+`Gfx_FindKeyedRecord`, RVA63760/38 bytes. Their original inventory names, boundaries
 and fingerprints remain unchanged. This batch adds ordinary vintage C and a
 borrowed record-prefix type; no assembly exception or new storage is needed.
 

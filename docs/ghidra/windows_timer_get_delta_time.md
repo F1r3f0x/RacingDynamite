@@ -17,7 +17,7 @@ The race branch of `Game_StateDispatcher` calls the timer at VA `0x0041740E`. Th
 
 For an accepted sample, the frame-rate conversion divides 36 by the rounded delta. The original publishes the scaled accumulator high DWORD first and low DWORD second, before truncating the rate through the CRT. It reads the pause flag, then writes the rate estimate, its running sum and sample count. The two counters use 32-bit wraparound.
 
-When the pause flag is 1 and multiplayer mode is 2, the timer captures the current pause milliseconds before scaling the delta, adds the scaled delta and truncates the result. It reads the pause milliseconds again for the race clock. Subtraction from the second tick wraps at 32 bits, then the signed result is multiplied by 0.001 and stored in `g_raceTime553090`.
+When the pause flag is 1 and multiplayer mode is 2, the timer captures the current pause milliseconds before scaling the delta, adds the scaled delta and truncates the result. It reads the pause milliseconds again for the race clock. Subtraction from the second tick wraps at 32 bits, then the signed result is multiplied by 0.001 and stored in `g_raceTime`.
 
 The update path caps the returned delta at the binary64 value `0x4025999999999999` stored at VA `0x004799F0`. This is one representable value below the nearest binary64 representation of 10.8. The zero fallback to 0.01 sits inside the update path, after the earlier threshold test.
 

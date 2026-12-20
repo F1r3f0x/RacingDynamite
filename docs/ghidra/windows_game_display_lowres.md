@@ -25,9 +25,9 @@ The routine interacts with display dimension globals and the primary software re
 
 | Virtual Address | Symbol Name | Type | Description |
 |---|---|---|---|
-| `0x00553000` | `g_gameWidth553000` | `volatile int32_t` | Active game display width in pixels (set to 320) |
-| `0x00563C10` | `g_gameHeight563C10` | `volatile int32_t` | Active game display height in pixels (set to 200) |
-| `0x00563DB0` | `g_gameSurfaceBuffer563DB0` | `uint8_t[64000]` | Direct software backbuffer surface memory (320x200 bytes) |
+| `0x00553000` | `g_gameWidth` | `volatile int32_t` | Active game display width in pixels (set to 320) |
+| `0x00563C10` | `g_gameHeight` | `volatile int32_t` | Active game display height in pixels (set to 200) |
+| `0x00563DB0` | `g_gameSurfaceBuffer` | `uint8_t[64000]` | Direct software backbuffer surface memory (320x200 bytes) |
 
 ---
 
@@ -35,10 +35,10 @@ The routine interacts with display dimension globals and the primary software re
 
 `Game_SetDisplayLowRes` directly initializes low-resolution 320x200x8 software rendering mode:
 
-1. Writes `320` (`0x140`) to `g_gameWidth553000` (`0x00553000`).
-2. Writes `200` (`0xC8`) to `g_gameHeight563C10` (`0x00563C10`).
-3. Calls `Gfx_ConfigureDispatch(g_gameSurfaceBuffer563DB0, 320, 320, 200, 8)` (`0x00456CC0`):
-   - `pixels`: `0x00563DB0` (`g_gameSurfaceBuffer563DB0`)
+1. Writes `320` (`0x140`) to `g_gameWidth` (`0x00553000`).
+2. Writes `200` (`0xC8`) to `g_gameHeight` (`0x00563C10`).
+3. Calls `Gfx_ConfigureDispatch(g_gameSurfaceBuffer, 320, 320, 200, 8)` (`0x00456CC0`):
+   - `pixels`: `0x00563DB0` (`g_gameSurfaceBuffer`)
    - `stride`: `320` (`0x140`)
    - `width`: `320` (`0x140`)
    - `height`: `200` (`0xC8`)
@@ -49,20 +49,20 @@ The routine interacts with display dimension globals and the primary software re
 - `Gfx_ConfigureDispatch` (`0x00456CC0`, RVA `0x56CC0`) in `geputget.c`.
 
 ### Callers
-- Called by `sub_00418DD0` at `0x00418F84` when initializing or switching into software low-resolution rendering mode during game setup.
+- Called by `Race_LoadTrackAssets` at `0x00418F84` when initializing or switching into software low-resolution rendering mode during game setup.
 
 ---
 
 ## 4. Disassembly Analysis
 
 ```asm
-0x00418610: mov      dword ptr [0x553000], 0x140   ; g_gameWidth553000 = 320
-0x0041861A: mov      dword ptr [0x563c10], 0xc8    ; g_gameHeight563C10 = 200
+0x00418610: mov      dword ptr [0x553000], 0x140   ; g_gameWidth = 320
+0x0041861A: mov      dword ptr [0x563c10], 0xc8    ; g_gameHeight = 200
 0x00418624: push     8                             ; option = 8 bpp
 0x00418626: push     0xc8                          ; height = 200
 0x0041862B: push     0x140                         ; width = 320
 0x00418630: push     0x140                         ; stride = 320
-0x00418635: push     0x563db0                      ; pixels = g_gameSurfaceBuffer563DB0
+0x00418635: push     0x563db0                      ; pixels = g_gameSurfaceBuffer
 0x0041863A: call     0x456cc0                      ; Gfx_ConfigureDispatch
 0x0041863F: add      esp, 0x14                     ; cdecl cleanup of 5 arguments (20 bytes)
 0x00418642: ret
@@ -78,9 +78,9 @@ The routine interacts with display dimension globals and the primary software re
  * @fidelity EXACT
  */
 void Game_SetDisplayLowRes(void) {
-    g_gameWidth553000 = 320;
-    g_gameHeight563C10 = 200;
-    Gfx_ConfigureDispatch(g_gameSurfaceBuffer563DB0, 320, 320, 200, 8);
+    g_gameWidth = 320;
+    g_gameHeight = 200;
+    Gfx_ConfigureDispatch(g_gameSurfaceBuffer, 320, 320, 200, 8);
 }
 ```
 
@@ -91,6 +91,6 @@ void Game_SetDisplayLowRes(void) {
 - **Compilation**: Verified under Clang 19.1.1 direct compilation into `build/platform_validation.dll`.
 - **Differential Emulation**: 30 random randomized-seed trials in `tools/verify_platform.py` comparing `IGN_WIN.EXE` against `platform_validation.dll` in Unicorn emulation.
 - **Assertions**:
-  - Global variables `g_gameWidth553000` and `g_gameHeight563C10` updated to `320` and `200`.
+  - Global variables `g_gameWidth` and `g_gameHeight` updated to `320` and `200`.
   - Dispatch call arguments verified byte-for-byte: `('Gfx_ConfigureDispatch', 0x563DB0, 320, 320, 200, 8)`.
   - Preserved register integrity (`EBX`, `ESI`, `EDI`, `EBP`) verified across all trials.

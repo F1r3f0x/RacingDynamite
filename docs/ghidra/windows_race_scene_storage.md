@@ -14,7 +14,7 @@ build/race-scene-storage-ghidra.json. All reads are at most4096 bytes. The targe
 SHA256 is7665e4e736bfd6c90790cedbb27e2de7e98a167374eb77933533c54ef0dc8782.
 The1557-instruction complete root decode is retained in
 build/race-scene-root-instructions.json and agrees with its entire PE extent.
-The caller window at418C10 includes the call at418C30 in sub_00418BE0.
+The caller window at418C10 includes the call at418C30 in Race_LoadStage2.
 All17 direct callees already have complete source owners. No Ghidra program
 changes, original assets, instruction copies or comparator changes are involved.
 
@@ -24,19 +24,19 @@ their typed externs replace independent storage where it previously existed.
 
 | VA | Canonical label | Original root evidence |
 |---|---|---|
-|525E68|g_raceSetting525E68|read41B486 before camera field store|
+|525E68|g_raceDetailLevel|read41B486 before camera field store|
 |63C5C8|g_lisaTextureSheets|pointer loads41B4C6/41B50D/41B572/41B5A0|
-|527F78|g_raceSetting527F78|mode reads41B4F6/41B537|
+|527F78|g_raceSkyMode|mode reads41B4F6/41B537|
 |563C80|g_raceHudLayoutSelectorTable|24 DWORD writes41B5D5..41B668; indexed read41B687|
-|527F2C|g_raceHudFontLayoutIndex527F2C|stores6/7 at41B679/41B696|
+|527F2C|g_raceHudFontLayoutIndex|stores6/7 at41B679/41B696|
 |54F9D4|g_ActiveFontColor|indexed HUD result store41B68E|
-|54F9B8|g_sceneLensFlareCount54F9B8|zero41B730, increment41BAE8, allocation reads|
-|553460|g_sceneLensFlareDescriptors553460|pointer store41BF9C and live reloads|
-|639940|g_sceneCarNameMeshes639940|base41C401;60-byte per-racer walk|
-|552F80|g_sceneArrowMesh552F80|numeric stores from41CA20 and mesh arguments41CB30/41CC22|
+|54F9B8|g_sceneLensFlareCount|zero41B730, increment41BAE8, allocation reads|
+|553460|g_sceneLensFlareDescriptors|pointer store41BF9C and live reloads|
+|639940|g_sceneCarNameMeshes|base41C401;60-byte per-racer walk|
+|552F80|g_sceneArrowMesh|numeric stores from41CA20 and mesh arguments41CB30/41CC22|
 |525E64|g_pGameColorLookup|read41CC8C|
 |63F2D8|g_spriteRenderLookup|lookup publication41CC9C/41CD0B|
-|563D98|g_scenePostInitState563D98|zero41CD2F|
+|563D98|g_scenePostInitState|zero41CD2F|
 
 The HUD table is writable and initially96 zero bytes. Its old const initializer
 was a historical component workaround, not original loader behavior. Keep the

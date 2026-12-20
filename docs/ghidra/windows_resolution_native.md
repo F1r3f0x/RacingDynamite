@@ -57,7 +57,7 @@ and all three graphics-failure returns remain.
 
 The original writable32-byte error string at4989DC has seven push references:
 operand RVAs18541/18594/185E8 in platform Game_SetDisplayResolution,
-18FB7 in race sub_00418DD0, and3DEE8/3E01B/3E150 in this function.
+18FB7 in race Race_LoadTrackAssets, and3DEE8/3E01B/3E150 in this function.
 One ordinary C char array g_graphicsModeErrorText owns that exact text and NUL.
 All consumers use the canonical name; compiler-pooled duplicates are retired.
 The strengthened resolution guard requires its sole writable pointer-free owner,

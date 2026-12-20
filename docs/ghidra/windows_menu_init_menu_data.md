@@ -24,7 +24,7 @@ The routine initializes primary menu graphics, palettes, fonts, screen configura
    - Otherwise, defaults `g_menuLanguageIndex = 0`.
    - Iterates fonts 0 through 9, initializing `is_proportional = 1` and `extra_spacing = 0`.
 7. Uses `Crt_New` to allocate 131,071 bytes (`0x1FFFF`) for `g_menuTabRawBuffer` (`0x004BE870`), computes 64KB-aligned buffer `g_menuTabBuffer` (`0x004BE86C`), and reads 65,536 bytes (`0x10000`) from `"baltazar\\data\\menu.tab"` at offset 0.
-8. Stores aligned buffer into `g_menuUnknown4be610` (`0x004BE610`) and `g_spriteRenderLookup` (`0x0063F2D8`).
+8. Stores aligned buffer into `g_menuShadeTablePtr` (`0x004BE610`) and `g_spriteRenderLookup` (`0x0063F2D8`).
 9. Configures surface stride/dimensions via `Gfx_ConfigureDispatch(g_menuFrameBuffer, width, width, height, 8)` (`0x00456CC0`).
 10. Clears framebuffer (`memset(g_menuFrameBuffer, 0, 64000)`), measures `"LOADING"` text for current language via `Font_GetTextWidth`, renders centered text at `(160 - width / 2, 94)` with `g_SystemFonts[7]`, and calls `Menu_FlipScreen()` (`0x00403DA0`).
 11. Initializes Lisa spatial grid via `Lisa_InitSpatialGrid(2000, 2000, 11)` (`0x00446CA0`).
@@ -48,7 +48,7 @@ The routine initializes primary menu graphics, palettes, fonts, screen configura
 - `0x0063F2EC`: `g_fonts[0].is_proportional` (`int32_t`)
 - `0x004BE870`: `g_menuTabRawBuffer` (`uint8_t * volatile`)
 - `0x004BE86C`: `g_menuTabBuffer` (`uint8_t * volatile`)
-- `0x004BE610`: `g_menuUnknown4be610` (`uint8_t * volatile`)
+- `0x004BE610`: `g_menuShadeTablePtr` (`uint8_t * volatile`)
 - `0x0063F2D8`: `g_spriteRenderLookup` (`volatile unsigned int`)
 - `0x0047DC30`: `g_screenResolutions` (`ScreenResolution[3]`)
 - `0x00552FEC`: `g_SystemFonts[7]` (`volatile int`)

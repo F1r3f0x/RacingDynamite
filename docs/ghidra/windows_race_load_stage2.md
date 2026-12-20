@@ -16,30 +16,30 @@ The routine has 0 local variables, takes 0 arguments (`void`), preserves caller 
 ## 2. Disassembly & Algorithmic Breakdown
 
 ```assembly
-0x00418be0: call    0x41b360          ; sub_0041B360()
-0x00418be5: call    0x416250          ; sub_00416250()
+0x00418be0: call    0x41b360          ; Race_InitTrackSegments()
+0x00418be5: call    0x416250          ; Race_BuildRoadSequence()
 0x00418bea: push    0x22              ; 34%
-0x00418bec: call    0x418a60          ; sub_00418A60(34)
+0x00418bec: call    0x418a60          ; Race_DrawLoadingProgress(34)
 0x00418bf1: add     esp, 4
-0x00418bf4: call    0x41b400          ; sub_0041B400()
+0x00418bf4: call    0x41b400          ; Race_InitTransparencyTable()
 0x00418bf9: push    0x28              ; 40%
-0x00418bfb: call    0x418a60          ; sub_00418A60(40)
+0x00418bfb: call    0x418a60          ; Race_DrawLoadingProgress(40)
 0x00418c00: add     esp, 4
-0x00418c03: call    0x41d190          ; sub_0041D190()
+0x00418c03: call    0x41d190          ; Race_SetupVehicles()
 0x00418c08: push    0x2e              ; 46%
-0x00418c0a: call    0x418a60          ; sub_00418A60(46)
+0x00418c0a: call    0x418a60          ; Race_DrawLoadingProgress(46)
 0x00418c0f: add     esp, 4
-0x00418c12: call    0x41e740          ; sub_0041E740()
+0x00418c12: call    0x41e740          ; Race_InitVehicleConfigs()
 0x00418c17: push    0x34              ; 52%
-0x00418c19: call    0x418a60          ; sub_00418A60(52)
+0x00418c19: call    0x418a60          ; Race_DrawLoadingProgress(52)
 0x00418c1e: add     esp, 4
-0x00418c21: call    0x41f9b0          ; sub_0041F9B0()
+0x00418c21: call    0x41f9b0          ; Race_InitSoundSystem()
 0x00418c26: push    0x3c              ; 60%
-0x00418c28: call    0x418a60          ; sub_00418A60(60)
+0x00418c28: call    0x418a60          ; Race_DrawLoadingProgress(60)
 0x00418c2d: add     esp, 4
 0x00418c30: call    0x41b470          ; Race_InitSceneAndCars()
 0x00418c35: push    0x46              ; 70%
-0x00418c37: call    0x418a60          ; sub_00418A60(70)
+0x00418c37: call    0x418a60          ; Race_DrawLoadingProgress(70)
 0x00418c3c: add     esp, 4
 0x00418c3f: ret
 ```
@@ -54,19 +54,19 @@ The function orchestrates stage 2 race loading by sequentially initializing race
  * @fidelity EXACT
  */
 void Race_LoadStage2(void) {
-    sub_0041B360();
-    sub_00416250();
-    sub_00418A60(34);
-    sub_0041B400();
-    sub_00418A60(40);
-    sub_0041D190();
-    sub_00418A60(46);
-    sub_0041E740();
-    sub_00418A60(52);
-    sub_0041F9B0();
-    sub_00418A60(60);
+    Race_InitTrackSegments();
+    Race_BuildRoadSequence();
+    Race_DrawLoadingProgress(34);
+    Race_InitTransparencyTable();
+    Race_DrawLoadingProgress(40);
+    Race_SetupVehicles();
+    Race_DrawLoadingProgress(46);
+    Race_InitVehicleConfigs();
+    Race_DrawLoadingProgress(52);
+    Race_InitSoundSystem();
+    Race_DrawLoadingProgress(60);
     Race_InitSceneAndCars();
-    sub_00418A60(70);
+    Race_DrawLoadingProgress(70);
 }
 ```
 

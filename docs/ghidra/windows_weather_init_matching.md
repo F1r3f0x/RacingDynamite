@@ -2,7 +2,7 @@
 
 The authenticated Windows image SHA256 is
 `7665e4e736bfd6c90790cedbb27e2de7e98a167374eb77933533c54ef0dc8782`.
-`sub_0041CEA0`, called at VA41CE0E by scenery initialization, owns the complete
+`Race_InitWeather`, called at VA41CE0E by scenery initialization, owns the complete
 740-byte FPO extent VA41CEA0..41D184. Its SHA256 is
 `95299fc76be86c2405f70a5c75eaa05ef9d5a4d0e0f4f691d962e873b6ac760e`.
 `build/weather-init-next-ghidra.json` retains program identity, instructions,

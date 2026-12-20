@@ -196,6 +196,7 @@ Tracking reverse engineered symbols and memory addresses:
 Historical methodology, provenance standards and divergence tracking:
 
 * **[FCTS Master Plan](tracking/fidelity_system_plan.md)**: Master technical specification for Phase 4, covering tooling hygiene, Lisa3D software authenticity vs multi-backend, granular per-category game fixes, and automated parity audits.
+* **[Symbol Rename Remediation](symbol_renames.md)**: Summary of the four-commit rename series, [`tracking/renames.json`](../tracking/renames.json), `baseline_symbol` rules, and VC4.2 ordering pins.
 
 ---
 

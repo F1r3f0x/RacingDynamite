@@ -41,10 +41,10 @@ function inventory. Null/uninstalled entries remain zero until original writes.
 | `_g_spriteDrawList` | `0x50ebb8` | 0x456d15 call dword ptr [0x50ebb8]; 0x456e9c mov dword ptr [0x50ebb8], 0x457250 |
 | `_g_spriteDraw` | `0x50ebbc` | 0x456d2f call dword ptr [0x50ebbc]; 0x456ea6 mov dword ptr [0x50ebbc], 0x4571b0 |
 | `_g_spriteHandleOp` | `0x50ebc0` | 0x456d4a call dword ptr [0x50ebc0]; 0x456eb0 mov dword ptr [0x50ebc0], 0x45c830 |
-| `_g_spriteUninstalled56D60` | `0x50ebc4` | 0x456d6a call dword ptr [0x50ebc4] |
-| `_g_spriteUninstalled56D80` | `0x50ebc8` | 0x456d85 call dword ptr [0x50ebc8] |
-| `_g_spriteUninstalled56D90` | `0x50ebcc` | 0x456d9a call dword ptr [0x50ebcc] |
-| `_g_spriteUninstalled56DB0` | `0x50ebd0` | 0x456db5 call dword ptr [0x50ebd0] |
+| `_g_spriteUninstalledCallback1` | `0x50ebc4` | 0x456d6a call dword ptr [0x50ebc4] |
+| `_g_spriteUninstalledCallback2` | `0x50ebc8` | 0x456d85 call dword ptr [0x50ebc8] |
+| `_g_spriteUninstalledCallback3` | `0x50ebcc` | 0x456d9a call dword ptr [0x50ebcc] |
+| `_g_spriteUninstalledCallback4` | `0x50ebd0` | 0x456db5 call dword ptr [0x50ebd0] |
 | `_g_spriteImageOp` | `0x50ebd8` | 0x456dca call dword ptr [0x50ebd8]; 0x456eba mov dword ptr [0x50ebd8], 0x461360 |
 | `_g_spriteCreateDescriptor` | `0x50ebd4` | 0x456dea call dword ptr [0x50ebd4]; 0x456ec4 mov dword ptr [0x50ebd4], 0x45c920 |
 | `_g_spriteFreeDescriptor` | `0x50ebdc` | 0x456e05 call dword ptr [0x50ebdc]; 0x456ece mov dword ptr [0x50ebdc], 0x45c940 |
@@ -81,14 +81,14 @@ This scan does not claim absence of indirect or uninventoried callers.
 - Gfx_CloseDispatch: 0 direct sites.
 - Gfx_OptionDispatch: 0 direct sites.
 - Gfx_ConfigureDispatch: 53 direct sites; 0x402b0d Menu_InitMenuData, 0x40afae Menu_DrawPageFrame, 0x40b6b1 Menu_DrawPageFrame.
-- Gfx_SetClipDispatch: 2 direct sites; 0x438ae9 sub_00438A60, 0x43ef63 sub_0043EF30.
-- Gfx_DrawListDispatch: 1 direct sites; 0x45f478 sub_0045F3E0.
+- Gfx_SetClipDispatch: 2 direct sites; 0x438ae9 Race_UpdateResultsUi, 0x43ef63 Race_DrawPlayerHud.
+- Gfx_DrawListDispatch: 1 direct sites; 0x45f478 Gfx_FlushResourceDrawQueue.
 - Gfx_DrawDispatch: 53 direct sites; 0x40b7c6 Menu_DrawSprite, 0x40b809 Menu_DrawSpriteTransformed, 0x411b36 Menu_DrawSpriteAlt.
 - Gfx_HandleOpDispatch: 82 direct sites; 0x403932 Menu_Shutdown, 0x403946 Menu_Shutdown, 0x40395a Menu_Shutdown.
-- Gfx_UninstalledDispatch_56D60: 0 direct sites.
-- Gfx_UninstalledDispatch_56D80: 0 direct sites.
-- Gfx_UninstalledDispatch_56D90: 0 direct sites.
-- Gfx_UninstalledDispatch_56DB0: 0 direct sites.
+- Gfx_UninstalledSpriteCallback1: 0 direct sites.
+- Gfx_UninstalledSpriteCallback2: 0 direct sites.
+- Gfx_UninstalledSpriteCallback3: 0 direct sites.
+- Gfx_UninstalledSpriteCallback4: 0 direct sites.
 - Gfx_ImageOpDispatch: 0 direct sites.
 - Gfx_CreateDescriptorDispatch: 0 direct sites.
 - Gfx_FreeDescriptorDispatch: 0 direct sites.

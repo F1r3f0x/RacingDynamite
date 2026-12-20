@@ -25,7 +25,7 @@ The routine manages an array of 5 HUD notification slots referenced via a global
 
 | Virtual Address | Symbol Name | Type | Description |
 |---|---|---|---|
-| `0x00552F24` | `g_pRaceNotifications` | `RaceNotification * volatile` | Pointer to dynamically allocated array of 5 `RaceNotification` structures (600 bytes total, allocated via `Mem_Calloc` in `sub_00418C40` at `0x00418D11`) |
+| `0x00552F24` | `g_pRaceNotifications` | `RaceNotification * volatile` | Pointer to dynamically allocated array of 5 `RaceNotification` structures (600 bytes total, allocated via `Mem_Calloc` in `Race_LoadStage3` at `0x00418D11`) |
 
 ### Notification Slot Structure (`RaceNotification`, 120 bytes / `0x78` bytes):
 

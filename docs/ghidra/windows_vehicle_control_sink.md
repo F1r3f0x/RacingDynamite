@@ -9,7 +9,7 @@ larger control sink or its other children. Original source names are unknown.
 
 | RVA | Source entry | Original bytes | Retained source bytes | Result |
 | --- | --- | ---: | ---: | --- |
-| 43320 | sub_00443320 | 790 | 851 | different |
+| 43320 | Race_PlayAttachedBurstVoice | 790 | 851 | different |
 
 ## Authenticated parent and child evidence
 

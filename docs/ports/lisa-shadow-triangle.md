@@ -1,6 +1,6 @@
 # Windows shadow-triangle producer in C
 
-`Lisa_EmitPolygon4CF00` (RVA `0x4CF00`) is a complete zero-argument cdecl
+`Lisa_EmitShadowTriangle` (RVA `0x4CF00`) is a complete zero-argument cdecl
 function in [the C production owner](../../decomp/src/lisa3d.c). Original scene
 dispatch slot 20 consumes a 20-byte polygon and emits a 36-byte opcode-19
 packet. The original `Lisa_RenderVisibleSubmeshes` caller supplies projected

@@ -26,7 +26,7 @@
 
 ### Callers in IGN_WIN.EXE
 
-1. **`sub_00402C00` (Menu Main Loop @ `0x00402EFB`)**: Sets initial view distance during menu state initialization.
+1. **`Menu_Tick` (Menu Main Loop @ `0x00402EFB`)**: Sets initial view distance during menu state initialization.
 2. **`Menu_SetViewDistanceA` (`0x004045B0`)**: Menu item callback; sets view distance to 800 (`push 0x320; call Gfx_SetViewDistance`).
 3. **`Menu_SetViewDistanceB` (`0x004045E0`)**: Menu item callback; sets view distance to 800 (`push 0x320; call Gfx_SetViewDistance`).
-4. **`sub_00409610` (Menu Options/Settings @ `0x00409D09`, `0x00409D43`, `0x00409E2A`, `0x00409E5D`, `0x00409E97`)**: View distance option selection (presets: 400 (`0x190`), 800 (`0x320`), 1100 (`0x44c`)).
+4. **`Menu_ProcessPageKey` (Menu Options/Settings @ `0x00409D09`, `0x00409D43`, `0x00409E2A`, `0x00409E5D`, `0x00409E97`)**: View distance option selection (presets: 400 (`0x190`), 800 (`0x320`), 1100 (`0x44c`)).

@@ -1,6 +1,6 @@
 # Racer-attached sprite update
 
-`sub_00432BB0` (original RVA `0x32BB0`) updates type 11 particles through the
+`Race_UpdateAttachedSpriteParticleType11` (original RVA `0x32BB0`) updates type 11 particles through the
 native particle gateway, whose original call is at `0x43420D`. The complete
 880-byte original has SHA-256
 `47a9a33ed94c5cf2ee797dccb820cd167819f383923c8d9ef35af30d1e5dcd32`.

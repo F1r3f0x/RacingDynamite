@@ -9,7 +9,7 @@ constraining the C compiler's incidental registers, frame or code sizes.
 # Vehicle collision dependency leaves
 
 Owner: existing complete race.c, original source filename unknown. The unchanged
-caller interface sub_00422680(double) remains unsourced; no coordinator stub is
+caller interface Race_StepPhysicsFrame(double) remains unsourced; no coordinator stub is
 introduced. Fresh identity-first read-only race-update-22680-ghidra.json reads
 all3989 original bytes, its dispatcher caller and untruncated decompilation.
 Independent full decoding covers1010 instruction starts and every CFG stack

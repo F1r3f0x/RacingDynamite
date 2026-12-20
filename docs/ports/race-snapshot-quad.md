@@ -1,6 +1,6 @@
 # Snapshot quad particles
 
-`sub_00431D00` (original RVA `0x31d00`, 831 bytes) is the type9 quad update in
+`Race_UpdateSnapshotQuadParticleType9` (original RVA `0x31d00`, 831 bytes) is the type9 quad update in
 [race.c](../../decomp/src/race.c). Its complete C definition keeps the existing
 `void __cdecl(SceneryParticle *, int32_t)` interface. The
 [behavioral record](../../tracking/behavior/0x31d00.json) links the reviewed

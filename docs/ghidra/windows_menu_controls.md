@@ -47,7 +47,7 @@ Changes to selection refresh both old and new widget handles. Numeric changes
 refresh the secondary handle. These calls execute the existing real refresh,
 transition, state-save and flag-consumer bodies, rather than replacement menu
 interfaces. The shared and focused link builders no longer supply a fake
-`sub_00410D80` body. Existing isolated preview tests explicitly intercept the
+`Menu_ProcessControls` body. Existing isolated preview tests explicitly intercept the
 new symbol; the dedicated controls contract executes it and its real caller.
 
 ## Preserved incoming-stack cache

@@ -19,9 +19,9 @@ objects, logs, receipts and reviews remain at the build paths below.
 | Owner / routine | RVA | Native bytes | Retained research directory |
 | --- | --- | ---: | --- |
 | platform / Game_InitResources | 0x17EA0 |655|build/resource-init-loop-lifetimes-20261129|
-| race / sub_00418650 | 0x18650 |1027|build/race-loading-screen-c-order-20261129|
-| race_hud_load / sub_0041AC40 | 0x1AC40 |802|build/hud-font-handle-lifetime-20261129|
-| race_sound_init / sub_0041F9B0 | 0x1F9B0 |1193|build/race-sound-call-arguments-20261129|
+| race / Race_DrawLoadingScreen | 0x18650 |1027|build/race-loading-screen-c-order-20261129|
+| race_hud_load / Race_LoadHudFonts | 0x1AC40 |802|build/hud-font-handle-lifetime-20261129|
+| race_sound_init / Race_InitSoundSystem | 0x1F9B0 |1193|build/race-sound-call-arguments-20261129|
 
 ## Actual outcomes and exclusions
 
@@ -36,7 +36,7 @@ See the earlier [scalar lifetime recovery](windows_resource_init_lifetimes.md).
 The loading-screen source emits1040 bytes against1027 native. Two original
 dispatch calls each snapshot width once for two arguments; current C reads it
 twice. Explicit lookup/height/width snapshots shorten the candidate to1029,
-but still do not match and regress protected sub_00434190 from496 to500 bytes.
+but still do not match and regress protected Race_UpdateSceneryParticles from496 to500 bytes.
 Race_FormatLapTime also receives an unresolved private numeric identity.
 These are rejections, never accepted matching results or new production blockers.
 Moving only the copy-index initialization before the pixel-count reads keeps1040

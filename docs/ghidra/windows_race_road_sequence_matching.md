@@ -134,7 +134,7 @@ is inferred. Invalid graphs' uninitialized stack-slot identity and out-of-range
 visited writes also remain unproven; the routine is different, not certified.
 
 Full completion, required tests/fidelity/DB provenance/exports and the normal actual-
-index gate remain required. A fresh production link must resolve sub_00416250 with
+index gate remain required. A fresh production link must resolve Race_BuildRoadSequence with
 no new missing callee; other roots, both discontiguous-function blockers, original
 non-code placement and whole-executable equality remain unfinished.
 
@@ -161,13 +161,13 @@ and whole-file verification remain open.
 
 ## Pure C behavioral port (0x16250)
 
-`sub_00416250` in `decomp/src/race_road_sequence.c` has been ported from inline
+`Race_BuildRoadSequence` in `decomp/src/race_road_sequence.c` has been ported from inline
 x86 assembly to pure assembly-free C compiled under pinned VC4.2 `/TC /O2 /Gy
 /Z7 /G5`, completing the migration of `race_road_sequence.c`.
 
 Preserved behaviors:
 - Type-300 (`0x12c`) mesh shift/unshift pass, `Mem_Calloc` allocation of
-  `g_roadPlacementLookup553784` (`0x4650`) and `g_pTrackRoadSequence`
+  `g_roadPlacementLookup` (`0x4650`) and `g_pTrackRoadSequence`
   (`0x8ca0`), and `type <= 50` centroid recentering across all three fallback
   tiers (`mat < 40 ? mat % 10 : mat` in `{0..4, 6}`, `mat < 40`, all faces).
 - Visited clear (`1500` bytes), lookup initialization (`10000`), unchecked
@@ -175,7 +175,7 @@ Preserved behaviors:
   `-atan2(dx, dz)` angle normalization against `g_roadAngleZero` /
   `g_roadAngleTurn` with NaN-safe raw C0 checks, split-rail `type 3 -> 4/5 -> 6`
   forward and negative-indexed reverse sequencing, `type 7` jump/bridge pairs,
-  final loop-closure back to `type == 0`, and `g_roadCandidateCount553074` /
+  final loop-closure back to `type == 0`, and `g_roadCandidateCount` /
   `g_TrackSplineCount` stores.
 - Zero compiler-generated temp relocations (`ROAD_DIST_INIT` and
   `ROAD_SET_DOUBLE_BITS` emit exact IEEE-754 bit patterns `0x4197d783fc000000`,

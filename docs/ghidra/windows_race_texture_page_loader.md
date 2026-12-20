@@ -6,7 +6,7 @@ source emits3919/3875 bytes and remains different. Earlier source settings,
 figures and modeled-probe descriptions below are historical, not current proof.
 
 Owner `race`, complete existing `decomp/src/race.c`, RVA19D10/3875 bytes.
-Semantic identity: Texture_LoadAllPages; retain existing source symbol sub_00419D10.
+Semantic identity: Texture_LoadAllPages; retain existing source symbol Race_LoadTexturePages.
 Caller RVA18DD0/1156 bytes is inspected and unchanged. Target Windows EXE SHA256:
 `7665e4e736bfd6c90790cedbb27e2de7e98a167374eb77933533c54ef0dc8782`.
 Identity-first Ghidra evidence: `build/race-texture-page-loader-ghidra-next.json`.
@@ -21,8 +21,8 @@ GENERAL LIGHT,SMOKE,DARKSMOK,BOOM,EXSMOKE,DIVSPR. Track size is rounded once;
 every other file has separate length queries for its rounded allocation and its
 read count. Do not fold those repeated calls: file size can change between them.
 Each rounded size is wrap32(length+FFFF)&FFFF0000. Total+1FFFF is requested from
-real Mem_Calloc using the already canonical g_variable55307C pool ID. That request
-is added modulo32 to the already canonical accounting cell g_variable494980.
+real Mem_Calloc using the already canonical g_raceMemoryPool pool ID. That request
+is added modulo32 to the already canonical accounting cell g_raceMemoryBytesAllocated.
 The raw base is published before the failure test. If Mem_FatalOutOfMemory returns,
 the global base is reloaded. The aligned base is wrap32(base+FFFF)&FFFF0000;
 offset cells are rebased, retaining the original ordered loads/publication.
@@ -43,18 +43,18 @@ Ten new zero-initialized original DWORD cells, holding size or offset/address:
 
 | Source | Original VA |
 | --- | --- |
-| `g_raceTrackTextureBytes54F974` | 0054F974 |
-| `g_raceTrackTexture5530F0` | 005530F0 |
-| `g_raceCarsTexture5530F4` | 005530F4 |
-| `g_raceDivSpriteTexture5530F8` | 005530F8 |
-| `g_raceLightTexture5530FC` | 005530FC |
-| `g_raceSmokeTexture553100` | 00553100 |
-| `g_raceDarkSmokeTexture553104` | 00553104 |
-| `g_raceBoomTexture553108` | 00553108 |
-| `g_raceExSmokeTexture55310C` | 0055310C |
-| `g_raceTextureEnd553110` | 00553110 |
+| `g_raceTrackTextureBytes` | 0054F974 |
+| `g_raceTrackTexture` | 005530F0 |
+| `g_raceCarsTexture` | 005530F4 |
+| `g_raceDivSpriteTexture` | 005530F8 |
+| `g_raceLightTexture` | 005530FC |
+| `g_raceSmokeTexture` | 00553100 |
+| `g_raceDarkSmokeTexture` | 00553104 |
+| `g_raceBoomTexture` | 00553108 |
+| `g_raceExSmokeTexture` | 0055310C |
+| `g_raceTextureEnd` | 00553110 |
 
-The existing32-byte g_variable552F40 track identifier is reused, not redeclared;
+The existing32-byte g_currentTrackBaseName track identifier is reused, not redeclared;
 its missing552F40 correspondence is recovered from original pushed operands and
 the already reconstructed canonical track-state producer. Both identifier arrays,
 the pool ID and accounting retain existing storage. Shared pooled CARS/GENERAL/

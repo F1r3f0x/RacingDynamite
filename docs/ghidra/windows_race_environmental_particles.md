@@ -95,7 +95,7 @@ Full and actual-index audits must preserve every504 prior match,81 existing race
 bodies/references, all98 other runtime units, prior data/headers/profile flags.
 Only a four-byte COMMON pointer and112 numeric readonly bytes are introduced;
 the additional settings correspondence reuses existing storage. Fresh linking
-must remove only_sub_0042ACB0 from the previous13 unresolved roots, with no duplicate
+must remove only_Race_SpawnEnvironmentalParticles from the previous13 unresolved roots, with no duplicate
 definition or substitute helper. Required tests, fidelity/import/data checks,
 current database/both dashboards and the normal staged rebuild remain mandatory.
 No exact-function or executable-equality certification is claimed.

@@ -23,11 +23,11 @@ The routine allocates no stack frame (`locals = 0`), preserves `EBX`, `ESI`, `ED
 0041B368:  push    ebp
 0041B369:  mov     ecx, [eax]         ; count = g_pActivePLC[0]
 0041B36B:  lea     eax, [ecx + ecx*2] ; count * 3
-0041B36E:  mov     ecx, [0x55307c]    ; g_variable55307C (allocation pool id)
+0041B36E:  mov     ecx, [0x55307c]    ; g_raceMemoryPool (allocation pool id)
 0041B374:  shl     eax, 2             ; eax = count * 12 bytes
 0041B377:  xor     esi, esi           ; i = 0
 0041B379:  push    eax                ; size = count * 12
-0041B37A:  push    ecx                ; pool = g_variable55307C
+0041B37A:  push    ecx                ; pool = g_raceMemoryPool
 0041B37B:  call    0x45afb0           ; Mem_Calloc(pool, count * 12)
 0041B380:  mov     [0x552e40], eax    ; g_TrackSegmentTable = allocated buffer
 0041B385:  mov     eax, [0x54f9cc]

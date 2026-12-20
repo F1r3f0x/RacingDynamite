@@ -111,6 +111,6 @@ must all pass. Explicit allocator/NLS/process-service fixtures are bounded tests
 not replacement production callees or native environment/game certification.
 A CRT-only archive link retains the two application-entry dependencies. Including
 all108 current source owners resolves those names but the native observer still
-cannot link: sub_00422680, sub_0042BC80 and sub_00436990 are not sourced. No native
+cannot link: Race_StepPhysicsFrame, Race_UpdateVehicleEffects and Race_RenderViewportFrame are not sourced. No native
 observer executable is run, forced-unresolved image produced, or helper/global
 substitute supplied. Exact executable layout and equality remain unfinished.

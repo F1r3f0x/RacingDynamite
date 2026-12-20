@@ -65,7 +65,7 @@ All other called services are modeled, including sound devices and file loading.
 NULL curve loading is tested as a terminal exit, not as speculative recovery.
 
 These are component checks, not native audio-device or complete-game acceptance.
-The production linker should resolve the previously missing sub_0041F9B0 definition;
+The production linker should resolve the previously missing Race_InitSoundSystem definition;
 remaining game/CRT definitions, full executable layout and two reproducible native
 builds are still unfinished. Relocation-aware function matches do not establish
 whole-executable equality.

@@ -20,17 +20,17 @@ the1333-instruction full-range decode in `build/race-setup-producer-original.jso
 Original files and Ghidra analysis are unchanged.
 
 The root's reported direct caller is418C03 inside the existing complete
-`sub_00418BE0` owner. Its call sequence invokes the root between progress22h
+`Race_LoadStage2` owner. Its call sequence invokes the root between progress22h
 and progress28h. The new correspondences follow actual instruction operands:
 
 | Source symbol | Original VA | Instruction evidence |
 | --- | --- | --- |
 | `g_pCarsMSH` | 527F34 | 419CD8/419CF2 stores and419CEC reload in `Race_LoadMeshFiles`; root reads41D2F4,41D3BA,41D7B2 |
-| `g_gameStateArray54F920` | 54F920 | 409F06/409F1B indexed read/write in `Menu_UpdateCheatCodes`; 4180D8/4180F8 ten-DWORD initialization in `Game_InitResources`; root41D347 reads element0 |
+| `g_gameStateArray` | 54F920 | 409F06/409F1B indexed read/write in `Menu_UpdateCheatCodes`; 4180D8/4180F8 ten-DWORD initialization in `Game_InitResources`; root41D347 reads element0 |
 | `g_raceSetupProjection` | 527F80 | 41D8CC loads the output base intoESI; 41E338 begins the model7 header writes; record advance is200 bytes |
-| `g_raceFirstPositionX5530BC` | 5530BC | 41E412 loads first-racer double+0; real46950C `_ftol` call at41E414; EAX store41E419 |
-| `g_raceFirstPositionY5530C0` | 5530C0 | 41E423 loads double+8; `_ftol` call41E426; EAX store41E42B |
-| `g_raceFirstPositionZ5530C4` | 5530C4 | 41E435 loads double+10h; `_ftol` call41E438; EAX store41E43D |
+| `g_raceFirstPositionX` | 5530BC | 41E412 loads first-racer double+0; real46950C `_ftol` call at41E414; EAX store41E419 |
+| `g_raceFirstPositionY` | 5530C0 | 41E423 loads double+8; `_ftol` call41E426; EAX store41E42B |
+| `g_raceFirstPositionZ` | 5530C4 | 41E435 loads double+10h; `_ftol` call41E438; EAX store41E43D |
 
 The last three stores execute only when the live racer byte offset is zero.
 Each source cell is an exact signed32-bit, volatile view of the published low

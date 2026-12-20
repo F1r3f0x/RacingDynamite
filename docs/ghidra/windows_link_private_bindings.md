@@ -3,7 +3,7 @@
 This tooling batch concerns audio.c at RVA67920 (Audio_InitDirectSound),
 game_state.c at172B0 (Game_StateDispatcher), joystick.c at596A0/59A20
 (Joystick_InitDevices/PollDevices), network.c at5A830
-(Network_DialogCreateSession), and race_midpoint.c at27D70 (sub_00427D70).
+(Network_DialogCreateSession), and race_midpoint.c at27D70 (Race_UpdateRacerMidpoint).
 Preflight includes each unchanged source owner and the three linker audit tools.
 Identity-first authenticated Ghidra reads and callers are retained in
 build/link-private-symbols-ghidra.json; decoded original instructions and direct
@@ -60,7 +60,7 @@ The12 symbols are Audio_InitDirectSound's bits/rates/channels arrays;
 Game_StateDispatcher's $T2783 through $T2787; Joystick_InitDevices's
 _s_joystickPercentSpan$S22221; Joystick_PollDevices's $T22353;
 Network_DialogCreateSession's _g_networkDirectPlay2aInterface$S25494; and
-sub_00427D70's $T106. These are readonly arrays, doubles or a GUID.
+Race_UpdateRacerMidpoint's $T106. These are readonly arrays, doubles or a GUID.
 
 The production linker now emits an authenticated companion only when its initial
 complete-code audit has unresolved operands. Both images must then pass strict

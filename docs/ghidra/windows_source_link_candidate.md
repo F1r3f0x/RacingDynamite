@@ -1,7 +1,7 @@
 # First source-built production-link candidate
 
 The coordinator reconstruction resolves the last reported production external,
-_sub_00422680. Pinned CL10.20.6166 and LINK4.20.6164 link all119 complete code
+_Race_StepPhysicsFrame. Pinned CL10.20.6166 and LINK4.20.6164 link all119 complete code
 owners, the separate complete numeric zero producer, code-free zero/SEH metadata
 and eight original-DLL import libraries. The diagnostic reports zero unresolved
 symbols and zero duplicates, with /NODEFAULTLIB and real CRT_Entry. No original

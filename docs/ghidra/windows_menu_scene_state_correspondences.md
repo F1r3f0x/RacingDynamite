@@ -57,22 +57,22 @@ Sizes describe the existing typed source view, not an inferred allocation.
 
 | Source symbol | Original VA | Bytes | Original PC |
 | --- | --- | ---: | --- |
-| _g_menuUnknown4be804 | 0x4be804 | 4 | 0x40ca83 |
+| _g_menuSceneScratchBuffer | 0x4be804 | 4 | 0x40ca83 |
 | _g_menuScriptTableByteSize | 0x4be760 | 4 | 0x40ca95 |
-| _g_menuUnknown4be630 | 0x4be630 | 4 | 0x40cab1 |
+| _g_menuLoadedFileBuffer | 0x4be630 | 4 | 0x40cab1 |
 | _g_menuScriptSeqIndex | 0x4be5dc | 4 | 0x40cad1 |
 | _g_menuScriptFrameOffset | 0x4be75c | 4 | 0x40cad7 |
 | _g_menuScriptModelByteSize | 0x4be734 | 4 | 0x40caeb |
-| _g_menuUnknown4be5f8 | 0x4be5f8 | 4 | 0x40cb0f |
+| _g_menuStateSlot20 | 0x4be5f8 | 4 | 0x40cb0f |
 | _g_menuShadeLookupPages | 0x4be860 | 12 | 0x40cb2f |
 | _g_menuPreviewPhase | 0x4bf570 | 8 | 0x40cb48 |
 | _g_menuCarPlacementByteSize | 0x4be758 | 4 | 0x40cb62 |
-| _g_menuUnknown4be604 | 0x4be604 | 4 | 0x40cb86 |
+| _g_menuStateSlot22 | 0x4be604 | 4 | 0x40cb86 |
 | _g_menuCarMeshByteSize | 0x4bf578 | 4 | 0x40cba9 |
-| _g_menuUnknown4be5f4 | 0x4be5f4 | 4 | 0x40cbcd |
+| _g_menuStateSlot19 | 0x4be5f4 | 4 | 0x40cbcd |
 | _g_menuCarTextureByteSize | 0x4be814 | 4 | 0x40cbf0 |
-| _g_menuUnknown4be658 | 0x4be658 | 4 | 0x40cc09 |
-| _g_menuUnknown4be610 | 0x4be610 | 4 | 0x40cc3e |
+| _g_menuStateSlot31 | 0x4be658 | 4 | 0x40cc09 |
+| _g_menuShadeTablePtr | 0x4be610 | 4 | 0x40cc3e |
 
 ## Storage preservation and validation
 

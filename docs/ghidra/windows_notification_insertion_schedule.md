@@ -123,24 +123,24 @@ their complete matches. All other entries remain different.
 |0x3d410|Race_UpdateIntroCamera|297|190|190|references|
 |0x3edf0|Race_UpdateWrongWayWarning|311|297|297|references|
 |0x18a60|Race_DrawLoadingProgress|257|251|251|references|
-|0x19260|sub_00419260|1080|1055|1055|bytes|
+|0x19260|Race_LoadSavedSettings|1080|1055|1055|bytes|
 |0x3e710|Race_PlaySpatialSound|673|680|680|references|
-|0x42ec0|sub_00442EC0|1119|1194|1192|bytes|
-|0x44e20|sub_00444E20|378|405|405|bytes|
-|0x2e860|sub_0042E860|497|544|544|bytes|
-|0x2e2e0|sub_0042E2E0|703|655|655|bytes|
-|0x2e5a0|sub_0042E5A0|695|747|747|bytes|
-|0x31d00|sub_00431D00|831|740|740|bytes|
-|0x32bb0|sub_00432BB0|880|859|859|bytes|
-|0x2fc80|sub_0042FC80|1652|1409|1409|bytes|
-|0x30300|sub_00430300|1192|1198|1198|bytes|
-|0x2ed60|sub_0042ED60|3861|4055|4055|bytes|
-|0x3d540|sub_0043D540|2398|2558|2558|bytes|
-|0x34840|sub_00434840|2818|2986|2986|bytes|
-|0x34190|sub_00434190|496|524|524|bytes|
-|0x44890|sub_00444890|898|992|990|bytes|
-|0x2acb0|sub_0042ACB0|2322|2423|2423|bytes|
-|0x32040|sub_00432040|2927|3181|3181|bytes|
+|0x42ec0|Race_UpdateVehicleTransitionParent|1119|1194|1192|bytes|
+|0x44e20|Race_SelectAutomaticGear|378|405|405|bytes|
+|0x2e860|Race_UpdatePointParticleType2|497|544|544|bytes|
+|0x2e2e0|Race_UpdateSpriteParticleType1|703|655|655|bytes|
+|0x2e5a0|Race_UpdateSpriteParticleType4|695|747|747|bytes|
+|0x31d00|Race_UpdateSnapshotQuadParticleType9|831|740|740|bytes|
+|0x32bb0|Race_UpdateAttachedSpriteParticleType11|880|859|859|bytes|
+|0x2fc80|Race_UpdateFlyingPartParticleType5|1652|1409|1409|bytes|
+|0x30300|Race_UpdatePaletteParticleType6|1192|1198|1198|bytes|
+|0x2ed60|Race_UpdateMovingParticleType3|3861|4055|4055|bytes|
+|0x3d540|Race_UpdateVehicleObjects|2398|2558|2558|bytes|
+|0x34840|Race_UpdateWeatherGeometry|2818|2986|2986|bytes|
+|0x34190|Race_UpdateSceneryParticles|496|524|524|bytes|
+|0x44890|Race_SpawnEliminationParticles|898|992|990|bytes|
+|0x2acb0|Race_SpawnEnvironmentalParticles|2322|2423|2423|bytes|
+|0x32040|Race_UpdateWreckParticle|2927|3181|3181|bytes|
 
 
 ## Current complete-owner C recovery

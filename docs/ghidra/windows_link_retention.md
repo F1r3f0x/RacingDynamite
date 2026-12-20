@@ -52,7 +52,7 @@ Of1086 functions,1080 have complete independently bound linked-byte proofs.
 Six remain explicitly blocked by unanchored private data operands:
 Audio_InitDirectSound (audio.c), Game_StateDispatcher (game_state.c),
 Joystick_InitDevices and Joystick_PollDevices (joystick.c),
-Network_DialogCreateSession (network.c), and sub_00427D70 (race_midpoint.c).
+Network_DialogCreateSession (network.c), and Race_UpdateRacerMidpoint (race_midpoint.c).
 All other bytes in those six are still checked. An unresolved operand never
 receives a verified result. These are source-to-linked-image proof blockers,
 separate from the original comparison's one LISA complete-region blocker.

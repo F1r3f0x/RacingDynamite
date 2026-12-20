@@ -28,9 +28,9 @@ No original binary, assets or Ghidra changes are saved.
 
 | Function | RVA / complete bytes | Caller in34190 | Original SHA-256 |
 |---|---|---|---|
-| sub_0042AA00 / dynamic-source volume |2AA00 /681|4342A6|b57b73486d04d9c344e89e3e3ec94fd73fc08cef43a780cc179c1a6978a4bf6d|
-| sub_00431D00 / snapshot quad |31D00 /831|4341FB|fe17242695d4b2aae45d30eac6b74485d569978ae70137379f851ba7bf761cac|
-| sub_00444890 / elimination particles |44890 /898|43432D|bdc98c468a305c5cd7f319e8fcbc9bdf83ef0332d6cb32c1c7efc1c95f37dff7|
+| Race_UpdateDynamicSourceVolumes / dynamic-source volume |2AA00 /681|4342A6|b57b73486d04d9c344e89e3e3ec94fd73fc08cef43a780cc179c1a6978a4bf6d|
+| Race_UpdateSnapshotQuadParticleType9 / snapshot quad |31D00 /831|4341FB|fe17242695d4b2aae45d30eac6b74485d569978ae70137379f851ba7bf761cac|
+| Race_SpawnEliminationParticles / elimination particles |44890 /898|43432D|bdc98c468a305c5cd7f319e8fcbc9bdf83ef0332d6cb32c1c7efc1c95f37dff7|
 
 ## Complete-owner compiler controls and symbolic exceptions
 

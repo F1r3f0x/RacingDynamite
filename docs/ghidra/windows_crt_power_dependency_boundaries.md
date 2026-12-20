@@ -152,8 +152,8 @@ prior match/different state;only the new CRT return changes source coverage.
 |0x3edf0|Race_UpdateWrongWayWarning|311|297|297|private references only|
 |0x18a60|Race_DrawLoadingProgress|257|251|251|private references only|
 |0x3e710|Race_PlaySpatialSound|673|680|680|private references only|
-|0x34840|sub_00434840|2818|2986|2986|compiler instructions|
-|0x34190|sub_00434190|496|524|524|compiler instructions|
-|0x44890|sub_00444890|898|992|990|compiler instructions|
-|0x2acb0|sub_0042ACB0|2322|2423|2423|compiler instructions|
-|0x32040|sub_00432040|2927|3181|3187|compiler instructions|
+|0x34840|Race_UpdateWeatherGeometry|2818|2986|2986|compiler instructions|
+|0x34190|Race_UpdateSceneryParticles|496|524|524|compiler instructions|
+|0x44890|Race_SpawnEliminationParticles|898|992|990|compiler instructions|
+|0x2acb0|Race_SpawnEnvironmentalParticles|2322|2423|2423|compiler instructions|
+|0x32040|Race_UpdateWreckParticle|2927|3181|3187|compiler instructions|
