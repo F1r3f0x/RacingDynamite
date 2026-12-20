@@ -3,6 +3,7 @@
 #include "race.h"
 #include "menu.h"
 #include "mem.h"
+#include <math.h>
 
 extern volatile RaceRoadPlacementIndex * volatile g_roadPlacementLookup553784;
 extern volatile int32_t g_roadCandidateCount553074;
@@ -39,1254 +40,413 @@ typedef char RoadVisited1500[(sizeof(RoadVisited) == 1500) ? 1 : -1];
 typedef char RoadDouble8[(sizeof(double) == 8) ? 1 : -1];
 typedef char RoadPointer4[(sizeof(void *) == 4) ? 1 : -1];
 
-enum {
-    ROAD_FRAME_PREFIX = 0x38,
-    ROAD_FRAME_BYTES = ROAD_FRAME_PREFIX + sizeof(RoadVisited),
-    ROAD_VISITED_HOME = ROAD_FRAME_PREFIX + 4 * sizeof(uint32_t),
-    ROAD_VISITED_WORDS = sizeof(RoadVisited) / sizeof(uint32_t)
-};
+#define ROAD_PLC_COUNT() (*(const int32_t *)g_pActivePLC)
+#define ROAD_PLCS()      ((RoadPlacement *)((uint8_t *)g_pActivePLC + 4))
+#define ROAD_MESH(word)  ((int32_t *)g_pActiveMSH + (word))
+
+#define ROAD_IS_NAN_BITS(u0, u1) \
+    ((((u1) & 0x7ff00000u) == 0x7ff00000u) && (((u1) & 0x000fffffu) != 0 || (u0) != 0))
+#define ROAD_LT_OR_UNORD(a, b) \
+    ((cmp_a.d = (a)), (cmp_b.d = (b)), \
+     (ROAD_IS_NAN_BITS(cmp_a.u[0], cmp_a.u[1]) || ROAD_IS_NAN_BITS(cmp_b.u[0], cmp_b.u[1]) || (cmp_a.d < cmp_b.d)))
+
+#define ROAD_COMPUTE_ANGLE(from_idx, to_idx, out_angle) \
+    do { \
+        const RoadPlacement *a_p0 = &ROAD_PLCS()[(from_idx)]; \
+        const RoadPlacement *a_p1 = &ROAD_PLCS()[(to_idx)]; \
+        double a_dx = (double)(a_p0->x - a_p1->x); \
+        double a_dz = (double)(a_p0->z - a_p1->z); \
+        double a_val = -atan2(a_dx, a_dz); \
+        if (ROAD_LT_OR_UNORD(a_val, g_roadAngleZero)) { \
+            a_val += g_roadAngleTurn; \
+        } \
+        if (!ROAD_LT_OR_UNORD(a_val, g_roadAngleTurn)) { \
+            a_val -= g_roadAngleTurn; \
+        } \
+        (out_angle) = a_val; \
+    } while (0)
+
+#define ROAD_SET_DOUBLE_BITS(dst, lo, hi) \
+    do { \
+        volatile uint32_t *db_p = (volatile uint32_t *)&(dst); \
+        db_p[0] = (lo); \
+        db_p[1] = (hi); \
+    } while (0)
+
+#define ROAD_DIST_INIT(best_var) \
+    do { \
+        volatile union { double d; uint32_t u[2]; } init_d; \
+        init_d.u[0] = 0xfc000000u; \
+        init_d.u[1] = 0x4197d783u; \
+        (best_var) = init_d.d; \
+    } while (0)
+
+#define ROAD_DIST_CALC(from_idx, to_idx, out_dist) \
+    do { \
+        const RoadPlacement *d_p0 = &ROAD_PLCS()[(from_idx)]; \
+        const RoadPlacement *d_p1 = &ROAD_PLCS()[(to_idx)]; \
+        double d_x = (double)(d_p0->x - d_p1->x); \
+        double d_y = (double)((d_p0->y - d_p1->y) * 2); \
+        double d_z = (double)(d_p0->z - d_p1->z); \
+        (out_dist) = sqrt(d_x * d_x + d_y * d_y + d_z * d_z); \
+    } while (0)
 
 /* @original sub_00416250 (IGN_WIN.EXE @ 0x00416250, original source unknown)
- * Native road builder, including unchecked graph searches and original faults.
- * See windows_race_road_sequence_matching.md for scope and hardware exceptions.
- */
-#pragma optimize("", on)
-#pragma optimize("s", on)
-__declspec(naked)
+ * Pure C behavioral port; preserves vertex shift/unshift ordering, face
+ * centroid fallback rules, doubled Y distance metric, split-rail reverse
+ * sequencing, jump/bridge pairs, and original angle normalization. */
 int32_t sub_00416250(void)
 {
-    __asm {
-        sub esp, ROAD_FRAME_BYTES
-        xor ecx, ecx
-        mov eax, dword ptr [g_pActivePLC]
-        nop
-        mov dword ptr [esp + 0x2c], ecx
-        push ebx
-        push esi
-        mov edx, dword ptr [eax]
-        mov dword ptr [esp + 0x18], ecx
-        push edi
-        push ebp
-        cmp edx, ecx
-        jle loc_17a
-    loc_024:
-        mov eax, dword ptr [g_pActivePLC]
-        add eax, ecx
-        mov edx, dword ptr [eax + 8]
-        cmp edx, 0x12c
-        jne loc_15e
-        mov esi, dword ptr [g_pActiveMSH]
-        xor edx, edx
-        mov eax, dword ptr [eax + 4]
-        cmp dword ptr [esi + eax*4], edx
-        jle short loc_0af
-        xor esi, esi
-    loc_04c:
-        mov eax, dword ptr [g_pActivePLC]
-        mov edi, dword ptr [g_pActiveMSH]
-        add eax, ecx
-        inc edx
-        mov ebx, dword ptr [eax + 4]
-        mov eax, dword ptr [eax + 0xc]
-        add ebx, esi
-        add dword ptr [edi + ebx*4 + 8], eax
-        mov ebx, dword ptr [g_pActiveMSH]
-        mov eax, dword ptr [g_pActivePLC]
-        add eax, ecx
-        mov edi, dword ptr [eax + 4]
-        mov eax, dword ptr [eax + 0x10]
-        add edi, esi
-        sub dword ptr [ebx + edi*4 + 0xc], eax
-        mov edi, dword ptr [g_pActiveMSH]
-        mov eax, dword ptr [g_pActivePLC]
-        add eax, ecx
-        mov ebx, dword ptr [eax + 4]
-        mov eax, dword ptr [eax + 0x14]
-        add ebx, esi
-        add esi, 3
-        add dword ptr [edi + ebx*4 + 0x10], eax
-        mov edi, dword ptr [g_pActiveMSH]
-        mov eax, dword ptr [g_pActivePLC]
-        mov ebx, dword ptr [eax + ecx + 4]
-        cmp dword ptr [edi + ebx*4], edx
-        jg short loc_04c
-    loc_0af:
-        xor edx, edx
-        mov eax, dword ptr [g_pActivePLC]
-        mov ebp, dword ptr [g_pActiveMSH]
-        mov ebx, dword ptr [eax + ecx + 4]
-        xor edi, edi
-        xor esi, esi
-        mov eax, dword ptr [ebp + ebx*4]
-        lea ebx, [ebp + ebx*4]
-        cmp eax, edx
-        jle short loc_0f1
-        lea eax, [ebx + 8]
-        mov ebp, dword ptr [ebx]
-        mov dword ptr [esp + ROAD_VISITED_HOME], ecx
-    loc_0d9:
-        mov ecx, dword ptr [eax]
-        add eax, 0xc
-        add edi, ecx
-        mov ecx, dword ptr [eax - 8]
-        sub esi, ecx
-        mov ecx, dword ptr [eax - 4]
-        add edx, ecx
-        dec ebp
-        jne short loc_0d9
-        mov ecx, dword ptr [esp + ROAD_VISITED_HOME]
-    loc_0f1:
-        xor edx, edx
-        mov eax, dword ptr [ebx]
-        cmp eax, edx
-        jle short loc_15e
-        xor esi, esi
-    loc_0fb:
-        mov eax, dword ptr [g_pActivePLC]
-        mov edi, dword ptr [g_pActiveMSH]
-        add eax, ecx
-        inc edx
-        mov ebx, dword ptr [eax + 4]
-        mov eax, dword ptr [eax + 0xc]
-        add ebx, esi
-        sub dword ptr [edi + ebx*4 + 8], eax
-        mov ebx, dword ptr [g_pActiveMSH]
-        mov eax, dword ptr [g_pActivePLC]
-        add eax, ecx
-        mov edi, dword ptr [eax + 4]
-        mov eax, dword ptr [eax + 0x10]
-        add edi, esi
-        add dword ptr [ebx + edi*4 + 0xc], eax
-        mov edi, dword ptr [g_pActiveMSH]
-        mov eax, dword ptr [g_pActivePLC]
-        add eax, ecx
-        mov ebx, dword ptr [eax + 4]
-        mov eax, dword ptr [eax + 0x14]
-        add ebx, esi
-        add esi, 3
-        sub dword ptr [edi + ebx*4 + 0x10], eax
-        mov ebx, dword ptr [g_pActiveMSH]
-        mov eax, dword ptr [g_pActivePLC]
-        mov edi, dword ptr [eax + ecx + 4]
-        cmp dword ptr [ebx + edi*4], edx
-        jg short loc_0fb
-    loc_15e:
-        add ecx, 0x14
-        mov eax, dword ptr [esp + 0x20]
-        inc eax
-        mov edx, dword ptr [g_pActivePLC]
-        mov dword ptr [esp + 0x20], eax
-        mov ebx, dword ptr [edx]
-        cmp ebx, eax
-        jg loc_024
-    loc_17a:
-        push 0x4650
-        mov eax, dword ptr [g_variable55307C]
-        push eax
-        call Mem_Calloc
-        add esp, 8
-        mov dword ptr [g_roadPlacementLookup553784], eax
-        mov eax, dword ptr [g_variable55307C]
-        nop
-        push 0x8ca0
-        push eax
-        call Mem_Calloc
-        add esp, 8
-        xor ecx, ecx
-        mov dword ptr [g_pTrackRoadSequence], eax
-        mov eax, dword ptr [g_pActivePLC]
-        mov dword ptr [esp + 0x20], ecx
-        mov edx, dword ptr [eax]
-        cmp edx, ecx
-        jle clear_visited_nodes
-    recenter_next_placement:
-        mov eax, dword ptr [g_pActivePLC]
-        add eax, ecx
-        mov edx, dword ptr [eax + 8]
-        cmp edx, 0x32
-        jg loc_59b
-        xor edx, edx
-        mov esi, dword ptr [eax + 4]
-        mov eax, dword ptr [g_pActiveMSH]
-        cmp dword ptr [eax + esi*4], edx
-        jle short loc_247
-        xor esi, esi
-    loc_1e4:
-        mov eax, dword ptr [g_pActivePLC]
-        mov ebx, dword ptr [g_pActiveMSH]
-        add eax, ecx
-        inc edx
-        mov edi, dword ptr [eax + 4]
-        mov eax, dword ptr [eax + 0xc]
-        add edi, esi
-        add dword ptr [ebx + edi*4 + 8], eax
-        mov ebx, dword ptr [g_pActiveMSH]
-        mov eax, dword ptr [g_pActivePLC]
-        add eax, ecx
-        mov edi, dword ptr [eax + 4]
-        mov eax, dword ptr [eax + 0x10]
-        add edi, esi
-        sub dword ptr [ebx + edi*4 + 0xc], eax
-        mov ebx, dword ptr [g_pActiveMSH]
-        mov eax, dword ptr [g_pActivePLC]
-        add eax, ecx
-        mov edi, dword ptr [eax + 4]
-        mov eax, dword ptr [eax + 0x14]
-        add edi, esi
-        add esi, 3
-        add dword ptr [ebx + edi*4 + 0x10], eax
-        mov edi, dword ptr [g_pActiveMSH]
-        mov eax, dword ptr [g_pActivePLC]
-        mov ebx, dword ptr [eax + ecx + 4]
-        cmp dword ptr [edi + ebx*4], edx
-        jg short loc_1e4
-    loc_247:
-        mov eax, dword ptr [g_pActivePLC]
-        mov esi, dword ptr [g_pActiveMSH]
-        add eax, ecx
-        mov dword ptr [esp + 0x38], eax
-        mov ebx, dword ptr [eax + 4]
-        mov ebp, ebx
-        mov dword ptr [esp + 0x2c], ebx
-        mov eax, dword ptr [esp + 0x2c]
-        nop
-        mov edx, dword ptr [esi + ebp*4]
-        lea ebp, [esi + ebp*4]
-        lea ebx, [edx + edx*2]
-        xor esi, esi
-        xor edi, edi
-        lea edx, [ebx + eax + 2]
-        xor ebx, ebx
-        mov eax, dword ptr [ebp + 4]
-        mov dword ptr [esp + 0x30], edx
-        mov dword ptr [esp + 0x1c], ebx
-        mov dword ptr [esp + 0x24], eax
-        test eax, eax
-        jle loc_348
-        mov eax, dword ptr [g_pActiveMSH]
-        lea ebp, [eax + edx*4 + 4]
-        mov eax, dword ptr [esp + 0x24]
-        mov dword ptr [esp + 0x10], eax
-    loc_2a1:
-        mov eax, dword ptr [ebp - 4]
-        shr eax, 0x10
-        cmp eax, 0x28
-        jge short loc_2bb
-        cdq
-        mov dword ptr [esp + ROAD_VISITED_HOME], 0xa
-        idiv dword ptr [esp + ROAD_VISITED_HOME]
-        mov eax, edx
-    loc_2bb:
-        cmp eax, 5
-        jl short loc_2c5
-        cmp eax, 6
-        jne short loc_336
-    loc_2c5:
-        mov eax, dword ptr [ebp]
-        mov edx, dword ptr [esp + 0x2c]
-        lea eax, [eax + eax*2]
-        add eax, edx
-        mov edx, dword ptr [g_pActiveMSH]
-        lea eax, [edx + eax*4]
-        add ebx, dword ptr [eax + 8]
-        mov edx, dword ptr [eax + 0xc]
-        add esi, edx
-        mov edx, dword ptr [eax + 0x10]
-        add edi, edx
-        mov eax, dword ptr [ebp + 4]
-        mov edx, dword ptr [esp + 0x2c]
-        lea eax, [eax + eax*2]
-        add eax, edx
-        mov edx, dword ptr [g_pActiveMSH]
-        lea eax, [edx + eax*4]
-        add ebx, dword ptr [eax + 8]
-        mov edx, dword ptr [eax + 0xc]
-        add esi, edx
-        mov edx, dword ptr [eax + 0x10]
-        add edi, edx
-        mov eax, dword ptr [ebp + 8]
-        mov edx, dword ptr [esp + 0x2c]
-        lea eax, [eax + eax*2]
-        add eax, edx
-        mov edx, dword ptr [g_pActiveMSH]
-        lea eax, [edx + eax*4]
-        add ebx, dword ptr [eax + 8]
-        mov edx, dword ptr [eax + 0xc]
-        add esi, edx
-        mov edx, dword ptr [eax + 0x10]
-        add edi, edx
-        mov eax, dword ptr [esp + 0x1c]
-        add eax, 3
-        mov dword ptr [esp + 0x1c], eax
-    loc_336:
-        add ebp, 0x2c
-        mov eax, dword ptr [esp + 0x10]
-        dec eax
-        mov dword ptr [esp + 0x10], eax
-        jne loc_2a1
-    loc_348:
-        xor eax, eax
-        mov edx, dword ptr [esp + 0x1c]
-        cmp edx, eax
-        jne loc_40a
-        xor ebx, ebx
-        xor esi, esi
-        xor edi, edi
-        mov edx, dword ptr [esp + 0x24]
-        mov dword ptr [esp + 0x1c], eax
-        cmp edx, eax
-        jle loc_40a
-        mov eax, dword ptr [g_pActiveMSH]
-        mov edx, dword ptr [esp + 0x30]
-        mov ebp, dword ptr [esp + 0x24]
-        mov dword ptr [esp + ROAD_VISITED_HOME], ecx
-        lea edx, [eax + edx*4 + 4]
-    loc_381:
-        mov eax, dword ptr [edx - 4]
-        shr eax, 0x10
-        cmp eax, 0x28
-        jge short loc_3fc
-        mov eax, dword ptr [edx]
-        mov ecx, dword ptr [esp + 0x2c]
-        lea eax, [eax + eax*2]
-        add eax, ecx
-        mov ecx, dword ptr [g_pActiveMSH]
-        lea eax, [ecx + eax*4]
-        add ebx, dword ptr [eax + 8]
-        mov ecx, dword ptr [eax + 0xc]
-        add esi, ecx
-        mov ecx, dword ptr [eax + 0x10]
-        add edi, ecx
-        mov eax, dword ptr [edx + 4]
-        mov ecx, dword ptr [esp + 0x2c]
-        lea eax, [eax + eax*2]
-        add eax, ecx
-        mov ecx, dword ptr [g_pActiveMSH]
-        lea eax, [ecx + eax*4]
-        add ebx, dword ptr [eax + 8]
-        mov ecx, dword ptr [eax + 0xc]
-        add esi, ecx
-        mov ecx, dword ptr [eax + 0x10]
-        add edi, ecx
-        mov eax, dword ptr [edx + 8]
-        mov ecx, dword ptr [esp + 0x2c]
-        lea eax, [eax + eax*2]
-        add eax, ecx
-        mov ecx, dword ptr [g_pActiveMSH]
-        lea eax, [ecx + eax*4]
-        add ebx, dword ptr [eax + 8]
-        mov ecx, dword ptr [eax + 0xc]
-        add esi, ecx
-        mov ecx, dword ptr [eax + 0x10]
-        add edi, ecx
-        mov eax, dword ptr [esp + 0x1c]
-        add eax, 3
-        mov dword ptr [esp + 0x1c], eax
-    loc_3fc:
-        add edx, 0x2c
-        dec ebp
-        jne loc_381
-        mov ecx, dword ptr [esp + ROAD_VISITED_HOME]
-    loc_40a:
-        mov eax, dword ptr [esp + 0x1c]
-        test eax, eax
-        je short loc_438
-        mov eax, ebx
-        cdq
-        idiv dword ptr [esp + 0x1c]
-        mov edx, dword ptr [esp + 0x38]
-        mov dword ptr [edx + 0xc], eax
-        mov eax, esi
-        cdq
-        mov ebx, dword ptr [g_pActivePLC]
-        idiv dword ptr [esp + 0x1c]
-        mov dword ptr [ebx + ecx + 0x10], eax
-        mov eax, edi
-        jmp loc_4fa
-    loc_438:
-        xor eax, eax
-        xor edi, edi
-        xor esi, esi
-        mov edx, dword ptr [esp + 0x24]
-        mov dword ptr [esp + 0x1c], eax
-        cmp edx, eax
-        jle loc_4db
-        mov ebx, dword ptr [g_pActiveMSH]
-        mov edx, dword ptr [esp + 0x30]
-        mov ebp, dword ptr [esp + 0x24]
-        mov dword ptr [esp + ROAD_VISITED_HOME], ecx
-        lea edx, [ebx + edx*4 + 4]
-        lea ebx, [ebp + ebp*2]
-        mov dword ptr [esp + 0x1c], ebx
-    loc_46c:
-        mov ebx, dword ptr [edx]
-        mov ecx, dword ptr [esp + 0x2c]
-        add edx, 0x2c
-        lea ebx, [ebx + ebx*2]
-        add ebx, ecx
-        mov ecx, dword ptr [g_pActiveMSH]
-        lea ebx, [ecx + ebx*4]
-        add eax, dword ptr [ebx + 8]
-        mov ecx, dword ptr [ebx + 0xc]
-        add edi, ecx
-        mov ecx, dword ptr [ebx + 0x10]
-        add esi, ecx
-        mov ebx, dword ptr [edx - 0x28]
-        mov ecx, dword ptr [esp + 0x2c]
-        lea ebx, [ebx + ebx*2]
-        add ebx, ecx
-        mov ecx, dword ptr [g_pActiveMSH]
-        lea ebx, [ecx + ebx*4]
-        add eax, dword ptr [ebx + 8]
-        mov ecx, dword ptr [ebx + 0xc]
-        add edi, ecx
-        mov ecx, dword ptr [ebx + 0x10]
-        add esi, ecx
-        mov ebx, dword ptr [edx - 0x24]
-        mov ecx, dword ptr [esp + 0x2c]
-        lea ebx, [ebx + ebx*2]
-        add ebx, ecx
-        mov ecx, dword ptr [g_pActiveMSH]
-        lea ebx, [ecx + ebx*4]
-        add eax, dword ptr [ebx + 8]
-        mov ecx, dword ptr [ebx + 0xc]
-        add edi, ecx
-        mov ecx, dword ptr [ebx + 0x10]
-        add esi, ecx
-        dec ebp
-        jne short loc_46c
-        mov ecx, dword ptr [esp + ROAD_VISITED_HOME]
-    loc_4db:
-        cdq
-        idiv dword ptr [esp + 0x1c]
-        mov edx, dword ptr [esp + 0x38]
-        mov dword ptr [edx + 0xc], eax
-        mov eax, edi
-        cdq
-        mov ebx, dword ptr [g_pActivePLC]
-        idiv dword ptr [esp + 0x1c]
-        mov dword ptr [ebx + ecx + 0x10], eax
-        mov eax, esi
-    loc_4fa:
-        mov ebx, dword ptr [g_pActivePLC]
-        xor esi, esi
-        cdq
-        idiv dword ptr [esp + 0x1c]
-        xor edx, edx
-        mov dword ptr [ebx + ecx + 0x14], eax
-        mov eax, dword ptr [g_pActivePLC]
-        mov edi, dword ptr [g_pActiveMSH]
-        mov ebx, dword ptr [eax + ecx + 4]
-        cmp dword ptr [edi + ebx*4], edx
-        jle short loc_584
-    loc_521:
-        mov eax, dword ptr [g_pActivePLC]
-        mov edi, dword ptr [g_pActiveMSH]
-        add eax, ecx
-        inc edx
-        mov ebx, dword ptr [eax + 4]
-        mov eax, dword ptr [eax + 0xc]
-        add ebx, esi
-        sub dword ptr [edi + ebx*4 + 8], eax
-        mov ebx, dword ptr [g_pActiveMSH]
-        mov eax, dword ptr [g_pActivePLC]
-        add eax, ecx
-        mov edi, dword ptr [eax + 4]
-        mov eax, dword ptr [eax + 0x10]
-        add edi, esi
-        add dword ptr [ebx + edi*4 + 0xc], eax
-        mov edi, dword ptr [g_pActiveMSH]
-        mov eax, dword ptr [g_pActivePLC]
-        add eax, ecx
-        mov ebx, dword ptr [eax + 4]
-        mov eax, dword ptr [eax + 0x14]
-        add ebx, esi
-        add esi, 3
-        sub dword ptr [edi + ebx*4 + 0x10], eax
-        mov edi, dword ptr [g_pActiveMSH]
-        mov eax, dword ptr [g_pActivePLC]
-        mov ebx, dword ptr [eax + ecx + 4]
-        cmp dword ptr [edi + ebx*4], edx
-        jg short loc_521
-    loc_584:
-        mov eax, dword ptr [g_pActivePLC]
-        mov eax, dword ptr [eax + ecx + 8]
-        cmp eax, 0x32
-        jge short loc_59b
-        cmp eax, 8
-        je short loc_59b
-        inc dword ptr [esp + 0x3c]
-    loc_59b:
-        add ecx, 0x14
-        mov eax, dword ptr [esp + 0x20]
-        inc eax
-        mov edx, dword ptr [g_pActivePLC]
-        mov dword ptr [esp + 0x20], eax
-        mov ebx, dword ptr [edx]
-        cmp ebx, eax
-        jg recenter_next_placement
-    clear_visited_nodes:
-        lea edi, [esp + ROAD_VISITED_HOME]
-        xor eax, eax
-        mov ecx, ROAD_VISITED_WORDS
-        rep stosd
-    initialize_lookup_sections:
-        mov ecx, dword ptr [g_roadPlacementLookup553784]
-        add eax, 0xc
-        cmp eax, 0x4650
-        mov dword ptr [ecx + eax - 0xc], 0x2710
-        jl short initialize_lookup_sections
-        xor edx, edx
-        xor ecx, ecx
-        mov esi, dword ptr [g_pActivePLC]
-        mov edi, dword ptr [esi + 8]
-        add esi, 8
-        test edi, edi
-        je short loc_5fd
-        mov eax, esi
-    find_type_zero:
-        mov ebx, dword ptr [eax + 0x14]
-        add eax, 0x14
-        inc edx
-        test ebx, ebx
-        jne short find_type_zero
-    loc_5fd:
-        cmp edi, 1
-        je short calculate_initial_angle
-    find_type_one:
-        mov eax, dword ptr [esi + 0x14]
-        add esi, 0x14
-        inc ecx
-        cmp eax, 1
-        jne short find_type_one
-    calculate_initial_angle:
-        lea eax, [edx*4]
-        mov ebx, dword ptr [g_pActivePLC]
-        lea edi, [ecx*4]
-        lea eax, [eax + eax*4]
-        add eax, ebx
-        lea edi, [edi + edi*4]
-        add edi, ebx
-        nop
-        mov esi, dword ptr [eax + 0xc]
-        mov eax, dword ptr [eax + 0x14]
-        mov ebp, dword ptr [edi + 0xc]
-        mov ebx, dword ptr [edi + 0x14]
-        sub esi, ebp
-        sub eax, ebx
-        mov dword ptr [esp + 0x10], esi
-        fild dword ptr [esp + 0x10]
-        mov dword ptr [esp + 0x10], eax
-        fild dword ptr [esp + 0x10]
-        fpatan
-        fchs
-        fcom qword ptr [g_roadAngleZero]
-        fstp qword ptr [esp + 0x10]
-        fnstsw ax
-        test ah, 1
-        je short loc_670
-        fld qword ptr [esp + 0x10]
-        fadd qword ptr [g_roadAngleTurn]
-        fstp qword ptr [esp + 0x10]
-    loc_670:
-        fld qword ptr [esp + 0x10]
-        fcomp qword ptr [g_roadAngleTurn]
-        fnstsw ax
-        test ah, 1
-        jne short publish_initial_sequence_entry
-        fld qword ptr [esp + 0x10]
-        fsub qword ptr [g_roadAngleTurn]
-        fstp qword ptr [esp + 0x10]
-    publish_initial_sequence_entry:
-        lea eax, [edx + edx*2]
-        mov ebx, dword ptr [g_roadPlacementLookup553784]
-        lea edi, [eax*4]
-        mov eax, dword ptr [esp + 0x14]
-        mov byte ptr [esp + edx + ROAD_VISITED_HOME], 1
-        mov dword ptr [ebx + edi], 0
-        mov ebx, dword ptr [esp + 0x10]
-        mov esi, dword ptr [g_roadPlacementLookup553784]
-        mov dword ptr [esi + edi + 8], eax
-        mov dword ptr [esi + edi + 4], ebx
-        mov ebp, dword ptr [g_pTrackRoadSequence]
-        mov dword ptr [ebp], edx
-        mov edx, dword ptr [g_pTrackRoadSequence]
-        mov dword ptr [edx + 8], eax
-        mov dword ptr [edx + 4], ebx
-        mov edx, dword ptr [g_pTrackRoadSequence]
-        mov dword ptr [esp + 0x20], 0
-        mov dword ptr [edx + 0xc], 0xffffffff
-        mov eax, dword ptr [g_pTrackRoadSequence]
-        mov dword ptr [esp + 0x18], 1
-        mov dword ptr [eax + 0x10], 0
-        mov dword ptr [eax + 0x14], 0xbff00000
-        mov eax, dword ptr [esp + 0x3c]
-        sub eax, 3
-        mov dword ptr [esp + 0x44], eax
-        test eax, eax
-        jle loc_ecf
-    loc_719:
-        xor esi, esi
-        mov eax, dword ptr [g_pActivePLC]
-        mov dword ptr [esp + 0x30], 0xfc000000
-        mov dword ptr [esp + 0x34], 0x4197d783
-        mov edx, dword ptr [eax]
-        cmp edx, esi
-        jle loc_7e8
-        lea edi, [eax + 8]
-    loc_73d:
-        cmp esi, ecx
-        je loc_7dc
-        mov al, byte ptr [esp + esi + ROAD_VISITED_HOME]
-        test al, al
-        jne loc_7dc
-        mov eax, dword ptr [edi]
-        cmp eax, 2
-        je short loc_767
-        cmp eax, 3
-        je short loc_767
-        cmp eax, 7
-        je short loc_767
-        cmp eax, 9
-        jne short loc_7dc
-    loc_767:
-        lea eax, [ecx*4]
-        mov ebx, dword ptr [g_pActivePLC]
-        mov ebp, dword ptr [edi + 4]
-        lea eax, [eax + eax*4]
-        add eax, ebx
-        mov ebx, dword ptr [eax + 0xc]
-        sub ebx, ebp
-        mov ebp, dword ptr [eax + 0x10]
-        sub ebp, dword ptr [edi + 8]
-        mov eax, dword ptr [eax + 0x14]
-        add ebp, ebp
-        sub eax, dword ptr [edi + 0xc]
-        mov dword ptr [esp + 0x10], ebx
-        fild dword ptr [esp + 0x10]
-        mov dword ptr [esp + 0x10], ebp
-        fild dword ptr [esp + 0x10]
-        fxch st(1)
-        fmul st(0), st(0)
-        fxch st(1)
-        fmul st(0), st(0)
-        mov dword ptr [esp + 0x10], eax
-        fild dword ptr [esp + 0x10]
-        fxch st(1)
-        faddp st(2), st(0)
-        fmul st(0), st(0)
-        faddp st(1), st(0)
-        fsqrt
-        fcom qword ptr [esp + 0x30]
-        fstp qword ptr [esp + 0x10]
-        fnstsw ax
-        test ah, 1
-        je short loc_7dc
-        mov eax, dword ptr [esp + 0x14]
-        mov ebx, dword ptr [esp + 0x10]
-        mov dword ptr [esp + 0x34], eax
-        mov dword ptr [esp + 0x28], esi
-        mov dword ptr [esp + 0x30], ebx
-    loc_7dc:
-        add edi, 0x14
-        inc esi
-        cmp esi, edx
-        jl loc_73d
-    loc_7e8:
-        lea edi, [ecx*4]
-        mov eax, dword ptr [g_pActivePLC]
-        mov esi, dword ptr [g_pActivePLC]
-        lea edi, [edi + edi*4]
-        add edi, eax
-        mov eax, dword ptr [esp + 0x28]
-        shl eax, 2
-        lea edx, [eax + eax*4]
-        mov eax, dword ptr [edi + 0xc]
-        add esi, edx
-        mov ebp, dword ptr [esi + 0xc]
-        mov ebx, dword ptr [esi + 0x14]
-        sub eax, ebp
-        mov dword ptr [esp + 0x10], eax
-        mov eax, dword ptr [edi + 0x14]
-        fild dword ptr [esp + 0x10]
-        sub eax, ebx
-        mov dword ptr [esp + 0x10], eax
-        fild dword ptr [esp + 0x10]
-        fpatan
-        fchs
-        fcom qword ptr [g_roadAngleZero]
-        fstp qword ptr [esp + 0x10]
-        fnstsw ax
-        test ah, 1
-        je short loc_84e
-        fld qword ptr [esp + 0x10]
-        fadd qword ptr [g_roadAngleTurn]
-        fstp qword ptr [esp + 0x10]
-    loc_84e:
-        fld qword ptr [esp + 0x10]
-        fcomp qword ptr [g_roadAngleTurn]
-        fnstsw ax
-        test ah, 1
-        jne short loc_86d
-        fld qword ptr [esp + 0x10]
-        fsub qword ptr [g_roadAngleTurn]
-        fstp qword ptr [esp + 0x10]
-    loc_86d:
-        lea eax, [ecx + ecx*2]
-        mov ebx, dword ptr [g_roadPlacementLookup553784]
-        mov byte ptr [esp + ecx + ROAD_VISITED_HOME], 1
-        lea esi, [eax*4]
-        mov edi, dword ptr [esp + 0x18]
-        mov eax, dword ptr [esp + 0x14]
-        nop
-        mov dword ptr [ebx + esi], edi
-        mov edi, dword ptr [g_roadPlacementLookup553784]
-        mov ebx, dword ptr [esp + 0x10]
-        mov dword ptr [edi + esi + 8], eax
-        mov dword ptr [edi + esi + 4], ebx
-        mov edi, dword ptr [esp + 0x18]
-        mov ebx, dword ptr [g_pTrackRoadSequence]
-        lea eax, [edi + edi*2]
-        mov dword ptr [ebx + eax*8], ecx
-        lea esi, [eax*8]
-        mov ecx, dword ptr [g_pTrackRoadSequence]
-        mov eax, dword ptr [esp + 0x14]
-        mov ebx, dword ptr [esp + 0x10]
-        nop
-        mov dword ptr [ecx + esi + 8], eax
-        inc edi
-        mov dword ptr [ecx + esi + 4], ebx
-        mov dword ptr [esp + 0x18], edi
-        mov ecx, dword ptr [g_pTrackRoadSequence]
-        mov dword ptr [ecx + esi + 0xc], 0xffffffff
-        mov eax, dword ptr [g_pTrackRoadSequence]
-        mov ecx, dword ptr [esp + 0x28]
-        mov dword ptr [eax + esi + 0x10], 0
-        mov dword ptr [eax + esi + 0x14], 0xbff00000
-        mov eax, dword ptr [g_pActivePLC]
-        mov ebp, dword ptr [eax + edx + 8]
-        cmp ebp, 3
-        jne loc_d06
-        lea eax, [edi + edi*2]
-        mov dword ptr [esp + 0x24], ecx
-        shl eax, 3
-        mov dword ptr [esp + 0x2c], edi
-        mov edx, eax
-        mov dword ptr [esp + 0x40], eax
-    loc_920:
-        xor esi, esi
-        mov eax, dword ptr [g_pActivePLC]
-        mov dword ptr [esp + 0x30], 0xfc000000
-        mov dword ptr [esp + 0x34], 0x4197d783
-        mov ebx, dword ptr [eax]
-        mov dword ptr [esp + 0x1c], ebx
-        test ebx, ebx
-        jle loc_9f7
-        lea edi, [eax + 8]
-        mov dword ptr [esp + 0x38], edx
-    loc_94c:
-        cmp esi, ecx
-        je loc_9e5
-        mov eax, dword ptr [edi]
-        cmp eax, 4
-        je short loc_964
-        cmp eax, 6
-        jne loc_9e5
-    loc_964:
-        mov al, byte ptr [esp + esi + ROAD_VISITED_HOME]
-        test al, al
-        jne short loc_9e5
-        lea eax, [ecx*4]
-        mov ebx, dword ptr [g_pActivePLC]
-        lea eax, [eax + eax*4]
-        add eax, ebx
-        mov ebp, dword ptr [edi + 4]
-        mov edx, dword ptr [edi + 8]
-        mov ebx, dword ptr [eax + 0xc]
-        sub ebx, ebp
-        mov ebp, dword ptr [eax + 0x10]
-        sub ebp, edx
-        mov eax, dword ptr [eax + 0x14]
-        add ebp, ebp
-        mov edx, dword ptr [edi + 0xc]
-        sub eax, edx
-        mov dword ptr [esp + 0x10], ebx
-        fild dword ptr [esp + 0x10]
-        mov dword ptr [esp + 0x10], ebp
-        fild dword ptr [esp + 0x10]
-        fxch st(1)
-        fmul st(0), st(0)
-        fxch st(1)
-        fmul st(0), st(0)
-        mov dword ptr [esp + 0x10], eax
-        fild dword ptr [esp + 0x10]
-        fxch st(1)
-        faddp st(2), st(0)
-        fmul st(0), st(0)
-        faddp st(1), st(0)
-        fsqrt
-        fcom qword ptr [esp + 0x30]
-        fstp qword ptr [esp + 0x10]
-        fnstsw ax
-        test ah, 1
-        je short loc_9e5
-        mov eax, dword ptr [esp + 0x14]
-        mov edx, dword ptr [esp + 0x10]
-        mov dword ptr [esp + 0x34], eax
-        mov dword ptr [esp + 0x28], esi
-        mov dword ptr [esp + 0x30], edx
-    loc_9e5:
-        add edi, 0x14
-        inc esi
-        cmp esi, dword ptr [esp + 0x1c]
-        jl loc_94c
-        mov edx, dword ptr [esp + 0x38]
-    loc_9f7:
-        lea edi, [ecx*4]
-        mov eax, dword ptr [g_pActivePLC]
-        mov ebp, dword ptr [g_pActivePLC]
-        lea edi, [edi + edi*4]
-        add edi, eax
-        mov eax, dword ptr [esp + 0x28]
-        shl eax, 2
-        lea esi, [eax + eax*4]
-        mov eax, dword ptr [edi + 0xc]
-        lea ebx, [ebp + esi]
-        mov ebp, dword ptr [ebp + esi + 0xc]
-        sub eax, ebp
-        mov dword ptr [esp + 0x10], eax
-        mov ebp, dword ptr [ebx + 0x14]
-        fild dword ptr [esp + 0x10]
-        mov eax, dword ptr [edi + 0x14]
-        sub eax, ebp
-        mov dword ptr [esp + 0x10], eax
-        fild dword ptr [esp + 0x10]
-        fpatan
-        fchs
-        fcom qword ptr [g_roadAngleZero]
-        fstp qword ptr [esp + 0x10]
-        fnstsw ax
-        test ah, 1
-        je short loc_a60
-        fld qword ptr [esp + 0x10]
-        fadd qword ptr [g_roadAngleTurn]
-        fstp qword ptr [esp + 0x10]
-    loc_a60:
-        fld qword ptr [esp + 0x10]
-        fcomp qword ptr [g_roadAngleTurn]
-        fnstsw ax
-        test ah, 1
-        jne short loc_a7f
-        fld qword ptr [esp + 0x10]
-        fsub qword ptr [g_roadAngleTurn]
-        fstp qword ptr [esp + 0x10]
-    loc_a7f:
-        lea eax, [ecx + ecx*2]
-        mov ebp, dword ptr [g_roadPlacementLookup553784]
-        mov byte ptr [esp + ecx + ROAD_VISITED_HOME], 1
-        lea ebx, [eax*4]
-        mov edi, dword ptr [esp + 0x18]
-        mov eax, dword ptr [esp + 0x14]
-        nop
-        mov dword ptr [ebp + ebx], edi
-        mov edi, dword ptr [g_roadPlacementLookup553784]
-        mov ebp, dword ptr [esp + 0x10]
-        mov dword ptr [edi + ebx + 8], eax
-        mov dword ptr [edi + ebx + 4], ebp
-        mov ebx, dword ptr [g_pTrackRoadSequence]
-        mov dword ptr [ebx + edx], ecx
-        mov ecx, dword ptr [g_pTrackRoadSequence]
-        mov dword ptr [ecx + edx + 8], eax
-        mov dword ptr [ecx + edx + 4], ebp
-        add edx, 0x18
-        mov ecx, dword ptr [g_pTrackRoadSequence]
-        mov dword ptr [ecx + edx - 0xc], 0xfffffffe
-        mov eax, dword ptr [g_pTrackRoadSequence]
-        mov ecx, dword ptr [esp + 0x28]
-        mov dword ptr [eax + edx - 8], 0
-        mov dword ptr [eax + edx - 4], 0xc0000000
-        mov eax, dword ptr [esp + 0x18]
-        mov ebx, dword ptr [g_pActivePLC]
-        inc eax
-        mov dword ptr [esp + 0x18], eax
-        mov eax, dword ptr [ebx + esi + 8]
-        cmp eax, 6
-        je short loc_b1a
-        mov eax, dword ptr [esp + 0x20]
-        inc eax
-        mov dword ptr [esp + 0x20], eax
-        jmp loc_920
-    loc_b1a:
-        mov ecx, dword ptr [esp + 0x24]
-        mov eax, dword ptr [esp + 0x18]
-        mov edx, dword ptr [esp + 0x2c]
-        mov esi, dword ptr [esp + 0x40]
-        mov dword ptr [esp + 0x38], eax
-        mov dword ptr [esp + 0x18], edx
-        mov dword ptr [esp + 0x24], esi
-    loc_b36:
-        xor esi, esi
-        mov eax, dword ptr [g_pActivePLC]
-        mov dword ptr [esp + 0x30], 0xfc000000
-        mov dword ptr [esp + 0x34], 0x4197d783
-        mov edx, dword ptr [eax]
-        cmp edx, esi
-        jle loc_bf7
-        lea edi, [eax + 8]
-    loc_b5a:
-        cmp esi, ecx
-        je loc_beb
-        mov eax, dword ptr [edi]
-        cmp eax, 5
-        je short loc_b6e
-        cmp eax, 6
-        jne short loc_beb
-    loc_b6e:
-        mov al, byte ptr [esp + esi + ROAD_VISITED_HOME]
-        test al, al
-        jne short loc_beb
-        lea eax, [ecx*4]
-        mov ebx, dword ptr [g_pActivePLC]
-        mov ebp, dword ptr [edi + 4]
-        lea eax, [eax + eax*4]
-        add eax, ebx
-        mov ebx, dword ptr [eax + 0xc]
-        sub ebx, ebp
-        mov ebp, dword ptr [eax + 0x10]
-        sub ebp, dword ptr [edi + 8]
-        mov eax, dword ptr [eax + 0x14]
-        add ebp, ebp
-        sub eax, dword ptr [edi + 0xc]
-        mov dword ptr [esp + 0x10], ebx
-        fild dword ptr [esp + 0x10]
-        mov dword ptr [esp + 0x10], ebp
-        fild dword ptr [esp + 0x10]
-        fxch st(1)
-        fmul st(0), st(0)
-        fxch st(1)
-        fmul st(0), st(0)
-        mov dword ptr [esp + 0x10], eax
-        fild dword ptr [esp + 0x10]
-        fxch st(1)
-        faddp st(2), st(0)
-        fmul st(0), st(0)
-        faddp st(1), st(0)
-        fsqrt
-        fcom qword ptr [esp + 0x30]
-        fstp qword ptr [esp + 0x10]
-        fnstsw ax
-        test ah, 1
-        je short loc_beb
-        mov eax, dword ptr [esp + 0x14]
-        mov ebx, dword ptr [esp + 0x10]
-        mov dword ptr [esp + 0x34], eax
-        mov dword ptr [esp + 0x28], esi
-        mov dword ptr [esp + 0x30], ebx
-    loc_beb:
-        add edi, 0x14
-        inc esi
-        cmp esi, edx
-        jl loc_b5a
-    loc_bf7:
-        lea edi, [ecx*4]
-        mov eax, dword ptr [g_pActivePLC]
-        mov esi, dword ptr [g_pActivePLC]
-        lea edi, [edi + edi*4]
-        add edi, eax
-        mov eax, dword ptr [esp + 0x28]
-        shl eax, 2
-        lea edx, [eax + eax*4]
-        mov eax, dword ptr [edi + 0xc]
-        add esi, edx
-        mov ebp, dword ptr [esi + 0xc]
-        mov ebx, dword ptr [esi + 0x14]
-        sub eax, ebp
-        mov dword ptr [esp + 0x10], eax
-        mov eax, dword ptr [edi + 0x14]
-        fild dword ptr [esp + 0x10]
-        sub eax, ebx
-        mov dword ptr [esp + 0x10], eax
-        fild dword ptr [esp + 0x10]
-        fpatan
-        fchs
-        fcom qword ptr [g_roadAngleZero]
-        fstp qword ptr [esp + 0x10]
-        fnstsw ax
-        test ah, 1
-        je short loc_c5d
-        fld qword ptr [esp + 0x10]
-        fadd qword ptr [g_roadAngleTurn]
-        fstp qword ptr [esp + 0x10]
-    loc_c5d:
-        fld qword ptr [esp + 0x10]
-        fcomp qword ptr [g_roadAngleTurn]
-        fnstsw ax
-        test ah, 1
-        jne short loc_c7c
-        fld qword ptr [esp + 0x10]
-        fsub qword ptr [g_roadAngleTurn]
-        fstp qword ptr [esp + 0x10]
-    loc_c7c:
-        lea eax, [ecx + ecx*2]
-        mov esi, dword ptr [g_roadPlacementLookup553784]
-        lea edi, [eax*4]
-        mov eax, dword ptr [esp + 0x18]
-        neg eax
-        mov ebx, dword ptr [esp + 0x10]
-        mov dword ptr [esi + edi], eax
-        mov esi, dword ptr [g_roadPlacementLookup553784]
-        mov eax, dword ptr [esp + 0x14]
-        mov byte ptr [esp + ecx + ROAD_VISITED_HOME], 1
-        mov dword ptr [esi + edi + 8], eax
-        mov dword ptr [esi + edi + 4], ebx
-        mov esi, dword ptr [esp + 0x24]
-        mov ebp, dword ptr [g_pTrackRoadSequence]
-        add esi, 0x18
-        mov dword ptr [ebp + esi - 0xc], ecx
-        mov ecx, dword ptr [g_pTrackRoadSequence]
-        mov dword ptr [esp + 0x24], esi
-        nop
-        mov dword ptr [ecx + esi - 4], eax
-        mov eax, dword ptr [esp + 0x18]
-        inc eax
-        mov dword ptr [ecx + esi - 8], ebx
-        mov ecx, dword ptr [esp + 0x28]
-        mov ebx, dword ptr [g_pActivePLC]
-        mov dword ptr [esp + 0x18], eax
-        mov eax, dword ptr [ebx + edx + 8]
-        cmp eax, 6
-        je short loc_cfe
-        mov eax, dword ptr [esp + 0x20]
-        inc eax
-        mov dword ptr [esp + 0x20], eax
-        jmp loc_b36
-    loc_cfe:
-        mov eax, dword ptr [esp + 0x38]
-        mov dword ptr [esp + 0x18], eax
-    loc_d06:
-        lea edx, [ecx*4]
-        mov eax, dword ptr [g_pActivePLC]
-        lea edx, [edx + edx*4]
-        add edx, eax
-        mov ebx, dword ptr [edx + 8]
-        cmp ebx, 7
-        jne loc_eba
-        xor esi, esi
-        mov ebx, dword ptr [eax]
-        mov dword ptr [esp + 0x38], ebx
-        test ebx, ebx
-        mov dword ptr [esp + 0x30], 0xfc000000
-        mov dword ptr [esp + 0x34], 0x4197d783
-        jle loc_dc4
-        lea edi, [eax + 8]
-    loc_d46:
-        cmp esi, ecx
-        je short loc_dba
-        mov eax, dword ptr [edi]
-        cmp eax, 7
-        jne short loc_dba
-        mov al, byte ptr [esp + esi + ROAD_VISITED_HOME]
-        test al, al
-        jne short loc_dba
-        mov ebx, dword ptr [edx + 0xc]
-        mov eax, dword ptr [edi + 4]
-        sub ebx, eax
-        mov ebp, dword ptr [edx + 0x10]
-        mov eax, dword ptr [edi + 8]
-        mov dword ptr [esp + 0x10], ebx
-        fild dword ptr [esp + 0x10]
-        sub ebp, eax
-        mov eax, dword ptr [edx + 0x14]
-        add ebp, ebp
-        sub eax, dword ptr [edi + 0xc]
-        fmul st(0), st(0)
-        mov dword ptr [esp + 0x10], ebp
-        fild dword ptr [esp + 0x10]
-        mov dword ptr [esp + 0x10], eax
-        fild dword ptr [esp + 0x10]
-        fxch st(1)
-        fmul st(0), st(0)
-        faddp st(2), st(0)
-        fmul st(0), st(0)
-        faddp st(1), st(0)
-        fsqrt
-        fcom qword ptr [esp + 0x30]
-        fstp qword ptr [esp + 0x10]
-        fnstsw ax
-        test ah, 1
-        je short loc_dba
-        mov eax, dword ptr [esp + 0x14]
-        mov ebx, dword ptr [esp + 0x10]
-        mov dword ptr [esp + 0x34], eax
-        mov dword ptr [esp + 0x28], esi
-        mov dword ptr [esp + 0x30], ebx
-    loc_dba:
-        add edi, 0x14
-        inc esi
-        cmp esi, dword ptr [esp + 0x38]
-        jl short loc_d46
-    loc_dc4:
-        mov esi, dword ptr [esp + 0x28]
-        mov eax, dword ptr [g_pActivePLC]
-        shl esi, 2
-        lea esi, [esi + esi*4]
-        add esi, eax
-        mov eax, dword ptr [edx + 0xc]
-        sub eax, dword ptr [esi + 0xc]
-        mov dword ptr [esp + 0x10], eax
-        mov eax, dword ptr [edx + 0x14]
-        fild dword ptr [esp + 0x10]
-        sub eax, dword ptr [esi + 0x14]
-        mov dword ptr [esp + 0x10], eax
-        fild dword ptr [esp + 0x10]
-        fpatan
-        fchs
-        fcom qword ptr [g_roadAngleZero]
-        fstp qword ptr [esp + 0x10]
-        fnstsw ax
-        test ah, 1
-        je short loc_e14
-        fld qword ptr [esp + 0x10]
-        fadd qword ptr [g_roadAngleTurn]
-        fstp qword ptr [esp + 0x10]
-    loc_e14:
-        fld qword ptr [esp + 0x10]
-        fcomp qword ptr [g_roadAngleTurn]
-        fnstsw ax
-        test ah, 1
-        jne short loc_e33
-        fld qword ptr [esp + 0x10]
-        fsub qword ptr [g_roadAngleTurn]
-        fstp qword ptr [esp + 0x10]
-    loc_e33:
-        lea eax, [ecx + ecx*2]
-        mov edx, dword ptr [g_roadPlacementLookup553784]
-        mov byte ptr [esp + ecx + ROAD_VISITED_HOME], 1
-        lea esi, [eax*4]
-        mov edi, dword ptr [esp + 0x18]
-        mov dword ptr [edx + esi], edi
-        mov edx, dword ptr [g_roadPlacementLookup553784]
-        mov eax, dword ptr [esp + 0x14]
-        mov ebx, dword ptr [esp + 0x10]
-        mov dword ptr [edx + esi + 8], eax
-        lea eax, [edi + edi*2]
-        mov dword ptr [edx + esi + 4], ebx
-        mov ebx, dword ptr [g_pTrackRoadSequence]
-        mov dword ptr [ebx + eax*8], ecx
-        mov ecx, dword ptr [g_pTrackRoadSequence]
-        mov ebx, dword ptr [esp + 0x10]
-        lea edx, [eax*8]
-        mov eax, dword ptr [esp + 0x14]
-        mov dword ptr [ecx + edx + 8], eax
-        inc edi
-        mov dword ptr [ecx + edx + 4], ebx
-        mov dword ptr [esp + 0x18], edi
-        mov ecx, dword ptr [g_pTrackRoadSequence]
-        mov dword ptr [ecx + edx + 0xc], 0xffffffff
-        mov eax, dword ptr [g_pTrackRoadSequence]
-        mov ecx, dword ptr [esp + 0x28]
-        mov dword ptr [eax + edx + 0x10], 0
-        mov dword ptr [eax + edx + 0x14], 0xbff00000
-    loc_eba:
-        mov eax, dword ptr [esp + 0x20]
-        mov edx, dword ptr [esp + 0x44]
-        inc eax
-        mov dword ptr [esp + 0x20], eax
-        cmp edx, eax
-        jg loc_719
-    loc_ecf:
-        xor esi, esi
-        mov eax, dword ptr [g_pActivePLC]
-        mov edx, dword ptr [eax]
-        cmp edx, esi
-        jle short loc_ef3
-        add eax, 8
-    find_final_type_zero:
-        mov ebx, dword ptr [eax]
-        test ebx, ebx
-        je short loc_eef
-        add eax, 0x14
-        inc esi
-        cmp esi, edx
-        jl short find_final_type_zero
-        jmp short loc_ef3
-    loc_eef:
-        mov dword ptr [esp + 0x28], esi
-    loc_ef3:
-        lea eax, [ecx*4]
-        mov edx, dword ptr [g_pActivePLC]
-        mov esi, dword ptr [esp + 0x28]
-        shl esi, 2
-        lea eax, [eax + eax*4]
-        add eax, edx
-        lea esi, [esi + esi*4]
-        add esi, edx
-        mov edx, dword ptr [eax + 0xc]
-        mov eax, dword ptr [eax + 0x14]
-        nop
-        mov ebp, dword ptr [esi + 0x14]
-        mov ebx, dword ptr [esi + 0xc]
-        sub edx, ebx
-        sub eax, ebp
-        mov dword ptr [esp + 0x10], edx
-        fild dword ptr [esp + 0x10]
-        mov dword ptr [esp + 0x10], eax
-        fild dword ptr [esp + 0x10]
-        fpatan
-        fchs
-        fcom qword ptr [g_roadAngleZero]
-        fstp qword ptr [esp + 0x10]
-        fnstsw ax
-        test ah, 1
-        je short loc_f55
-        fld qword ptr [esp + 0x10]
-        fadd qword ptr [g_roadAngleTurn]
-        fstp qword ptr [esp + 0x10]
-    loc_f55:
-        fld qword ptr [esp + 0x10]
-        fcomp qword ptr [g_roadAngleTurn]
-        fnstsw ax
-        test ah, 1
-        jne short publish_final_sequence_entry
-        fld qword ptr [esp + 0x10]
-        fsub qword ptr [g_roadAngleTurn]
-        fstp qword ptr [esp + 0x10]
-    publish_final_sequence_entry:
-        lea eax, [ecx + ecx*2]
-        mov edx, dword ptr [g_roadPlacementLookup553784]
-        mov byte ptr [esp + ecx + ROAD_VISITED_HOME], 1
-        lea esi, [eax*4]
-        mov edi, dword ptr [esp + 0x18]
-        mov dword ptr [edx + esi], edi
-        mov edx, dword ptr [g_roadPlacementLookup553784]
-        mov eax, dword ptr [esp + 0x14]
-        mov ebx, dword ptr [esp + 0x10]
-        mov dword ptr [edx + esi + 8], eax
-        lea eax, [edi + edi*2]
-        mov dword ptr [edx + esi + 4], ebx
-        mov ebx, dword ptr [g_pTrackRoadSequence]
-        mov dword ptr [ebx + eax*8], ecx
-        mov ecx, dword ptr [g_pTrackRoadSequence]
-        mov ebx, dword ptr [esp + 0x10]
-        lea edx, [eax*8]
-        mov eax, dword ptr [esp + 0x14]
-        mov dword ptr [ecx + edx + 8], eax
-        mov dword ptr [ecx + edx + 4], ebx
-        mov ecx, dword ptr [g_pTrackRoadSequence]
-        mov dword ptr [ecx + edx + 0xc], 0xffffffff
-        mov eax, dword ptr [g_pTrackRoadSequence]
-        mov dword ptr [eax + edx + 0x10], 0
-        mov dword ptr [eax + edx + 0x14], 0xbff00000
-        mov edx, dword ptr [esp + 0x3c]
-        lea eax, [edi + 1]
-        pop ebp
-        mov dword ptr [g_roadCandidateCount553074], edx
-        pop edi
-        mov dword ptr [g_TrackSplineCount], eax
-        xor eax, eax
-        pop esi
-        pop ebx
-        add esp, ROAD_FRAME_BYTES
-        ret
+    RoadVisited visited;
+    volatile union {
+        double d;
+        uint32_t u[2];
+    } cmp_a, cmp_b;
+    int32_t count;
+    int32_t i, v;
+    int32_t road_count = 0;
+    int32_t type0_idx = 0;
+    int32_t cur_idx = 0;
+    int32_t next_idx = 0;
+    int32_t out_idx = 1;
+    int32_t step = 0;
+    double angle;
+    RaceRoadAngle angle_bits;
+    volatile RaceRoadPlacementIndex *lookup;
+    RoadSequence *seq;
+
+    /* Pass 1: temporarily shift/unshift type-300 meshes. */
+    count = ROAD_PLC_COUNT();
+    for (i = 0; i < count; ++i) {
+        RoadPlacement *p = &ROAD_PLCS()[i];
+        if (p->type == 0x12c) {
+            int32_t *mesh = ROAD_MESH(p->mesh_word);
+            int32_t vcnt = mesh[0];
+            for (v = 0; v < vcnt; ++v) {
+                int32_t *m = ROAD_MESH(ROAD_PLCS()[i].mesh_word + v * 3);
+                m[2] += ROAD_PLCS()[i].x;
+                m[3] -= ROAD_PLCS()[i].y;
+                m[4] += ROAD_PLCS()[i].z;
+            }
+            for (v = 0; v < vcnt; ++v) {
+                int32_t *m = ROAD_MESH(ROAD_PLCS()[i].mesh_word + v * 3);
+                m[2] -= ROAD_PLCS()[i].x;
+                m[3] += ROAD_PLCS()[i].y;
+                m[4] -= ROAD_PLCS()[i].z;
+            }
+        }
+        count = ROAD_PLC_COUNT();
     }
+
+    g_roadPlacementLookup553784 = (volatile RaceRoadPlacementIndex *)Mem_Calloc(g_variable55307C, 0x4650);
+    g_pTrackRoadSequence = (void *)Mem_Calloc(g_variable55307C, 0x8ca0);
+
+    /* Pass 2: recenter placements with type <= 50 using triangle face centroids. */
+    count = ROAD_PLC_COUNT();
+    for (i = 0; i < count; ++i) {
+        RoadPlacement *p = &ROAD_PLCS()[i];
+        if (p->type <= 50) {
+            uint32_t mesh_word = p->mesh_word;
+            int32_t *mesh = ROAD_MESH(mesh_word);
+            int32_t vcnt = mesh[0];
+            int32_t fcnt = mesh[1];
+            int32_t faces_off = mesh_word + 2 + vcnt * 3;
+            int32_t sum_x = 0, sum_y = 0, sum_z = 0;
+            int32_t used = 0;
+            int32_t f;
+
+            for (v = 0; v < vcnt; ++v) {
+                int32_t *m = ROAD_MESH(ROAD_PLCS()[i].mesh_word + v * 3);
+                m[2] += ROAD_PLCS()[i].x;
+                m[3] -= ROAD_PLCS()[i].y;
+                m[4] += ROAD_PLCS()[i].z;
+            }
+
+            /* Tier 1: faces whose (tex_word >> 16) < 40 gives %10 in {0..4, 6}, or >= 40. */
+            for (f = 0; f < fcnt; ++f) {
+                int32_t *face = (int32_t *)((uint8_t *)ROAD_MESH(faces_off) + f * 0x2c);
+                int32_t mat = (int32_t)((uint32_t)face[0] >> 16);
+                if (mat < 40) {
+                    mat %= 10;
+                }
+                if (mat < 5 || mat == 6) {
+                    int32_t k;
+                    for (k = 1; k <= 3; ++k) {
+                        int32_t *vt = ROAD_MESH(mesh_word + face[k] * 3);
+                        sum_x += vt[2];
+                        sum_y += vt[3];
+                        sum_z += vt[4];
+                    }
+                    used += 3;
+                }
+            }
+
+            /* Tier 2: fallback to all faces with (tex_word >> 16) < 40. */
+            if (used == 0) {
+                sum_x = 0;
+                sum_y = 0;
+                sum_z = 0;
+                for (f = 0; f < fcnt; ++f) {
+                    int32_t *face = (int32_t *)((uint8_t *)ROAD_MESH(faces_off) + f * 0x2c);
+                    uint32_t mat = (uint32_t)face[0] >> 16;
+                    if (mat < 40u) {
+                        int32_t k;
+                        for (k = 1; k <= 3; ++k) {
+                            int32_t *vt = ROAD_MESH(mesh_word + face[k] * 3);
+                            sum_x += vt[2];
+                            sum_y += vt[3];
+                            sum_z += vt[4];
+                        }
+                        used += 3;
+                    }
+                }
+            }
+
+            /* Tier 3: fallback to all faces. */
+            if (used == 0) {
+                sum_x = 0;
+                sum_y = 0;
+                sum_z = 0;
+                used = fcnt * 3;
+                for (f = 0; f < fcnt; ++f) {
+                    int32_t *face = (int32_t *)((uint8_t *)ROAD_MESH(faces_off) + f * 0x2c);
+                    int32_t k;
+                    for (k = 1; k <= 3; ++k) {
+                        int32_t *vt = ROAD_MESH(mesh_word + face[k] * 3);
+                        sum_x += vt[2];
+                        sum_y += vt[3];
+                        sum_z += vt[4];
+                    }
+                }
+            }
+
+            p = &ROAD_PLCS()[i];
+            p->x = sum_x / used;
+            p->y = sum_y / used;
+            p->z = sum_z / used;
+
+            for (v = 0; v < vcnt; ++v) {
+                int32_t *m = ROAD_MESH(ROAD_PLCS()[i].mesh_word + v * 3);
+                m[2] -= ROAD_PLCS()[i].x;
+                m[3] += ROAD_PLCS()[i].y;
+                m[4] -= ROAD_PLCS()[i].z;
+            }
+
+            if (ROAD_PLCS()[i].type < 50 && ROAD_PLCS()[i].type != 8) {
+                ++road_count;
+            }
+        }
+        count = ROAD_PLC_COUNT();
+    }
+
+    for (i = 0; i < 375; ++i) {
+        visited.words[i] = 0;
+    }
+
+    lookup = g_roadPlacementLookup553784;
+    for (i = 0; i < 1500; ++i) {
+        *(volatile int32_t *)((volatile uint8_t *)lookup + i * 12) = 10000;
+    }
+
+    /* Locate starting type-0 and type-1 placements (original unchecked scans). */
+    while (ROAD_PLCS()[type0_idx].type != 0) {
+        ++type0_idx;
+    }
+    while (ROAD_PLCS()[cur_idx].type != 1) {
+        ++cur_idx;
+    }
+
+    ROAD_COMPUTE_ANGLE(type0_idx, cur_idx, angle);
+    *(double *)&angle_bits = angle;
+    visited.bytes[type0_idx] = 1;
+
+    lookup = g_roadPlacementLookup553784;
+    *(volatile int32_t *)((volatile uint8_t *)lookup + type0_idx * 12) = 0;
+    *(volatile RaceRoadAngle *)((volatile uint8_t *)lookup + type0_idx * 12 + 4) = angle_bits;
+
+    seq = (RoadSequence *)g_pTrackRoadSequence;
+    seq[0].forward_node = type0_idx;
+    seq[0].forward_angle = angle_bits;
+    seq[0].reverse_node = -1;
+    ROAD_SET_DOUBLE_BITS(seq[0].reverse_angle, 0x00000000u, 0xbff00000u);
+
+    /* Main sequence chaining loop. */
+    while (step < road_count - 3) {
+        double best_dist;
+        int32_t j;
+        ROAD_DIST_INIT(best_dist);
+        count = ROAD_PLC_COUNT();
+        for (j = 0; j < count; ++j) {
+            if (j != cur_idx && !visited.bytes[j]) {
+                int32_t t = ROAD_PLCS()[j].type;
+                if (t == 2 || t == 3 || t == 7 || t == 9) {
+                    double d;
+                    ROAD_DIST_CALC(cur_idx, j, d);
+                    if (ROAD_LT_OR_UNORD(d, best_dist)) {
+                        best_dist = d;
+                        next_idx = j;
+                    }
+                }
+            }
+        }
+
+        ROAD_COMPUTE_ANGLE(cur_idx, next_idx, angle);
+        *(double *)&angle_bits = angle;
+        visited.bytes[cur_idx] = 1;
+
+        lookup = g_roadPlacementLookup553784;
+        *(volatile int32_t *)((volatile uint8_t *)lookup + cur_idx * 12) = out_idx;
+        *(volatile RaceRoadAngle *)((volatile uint8_t *)lookup + cur_idx * 12 + 4) = angle_bits;
+
+        seq = (RoadSequence *)g_pTrackRoadSequence;
+        seq[out_idx].forward_node = cur_idx;
+        seq[out_idx].forward_angle = angle_bits;
+        seq[out_idx].reverse_node = -1;
+        ROAD_SET_DOUBLE_BITS(seq[out_idx].reverse_angle, 0x00000000u, 0xbff00000u);
+        ++out_idx;
+        cur_idx = next_idx;
+
+        if (ROAD_PLCS()[cur_idx].type == 3) {
+            int32_t branch_start_node = cur_idx;
+            int32_t branch_start_out = out_idx;
+            int32_t resume_out;
+
+            /* Forward split rail (types 4 / 6). */
+            for (;;) {
+                ROAD_DIST_INIT(best_dist);
+                count = ROAD_PLC_COUNT();
+                for (j = 0; j < count; ++j) {
+                    if (j != cur_idx && !visited.bytes[j]) {
+                        int32_t t = ROAD_PLCS()[j].type;
+                        if (t == 4 || t == 6) {
+                            double d;
+                            ROAD_DIST_CALC(cur_idx, j, d);
+                            if (ROAD_LT_OR_UNORD(d, best_dist)) {
+                                best_dist = d;
+                                next_idx = j;
+                            }
+                        }
+                    }
+                }
+                ROAD_COMPUTE_ANGLE(cur_idx, next_idx, angle);
+                *(double *)&angle_bits = angle;
+                visited.bytes[cur_idx] = 1;
+
+                lookup = g_roadPlacementLookup553784;
+                *(volatile int32_t *)((volatile uint8_t *)lookup + cur_idx * 12) = out_idx;
+                *(volatile RaceRoadAngle *)((volatile uint8_t *)lookup + cur_idx * 12 + 4) = angle_bits;
+
+                seq = (RoadSequence *)g_pTrackRoadSequence;
+                seq[out_idx].forward_node = cur_idx;
+                seq[out_idx].forward_angle = angle_bits;
+                seq[out_idx].reverse_node = -2;
+                ROAD_SET_DOUBLE_BITS(seq[out_idx].reverse_angle, 0x00000000u, 0xc0000000u);
+                ++out_idx;
+                cur_idx = next_idx;
+                if (ROAD_PLCS()[next_idx].type == 6) {
+                    break;
+                }
+                ++step;
+            }
+
+            /* Reverse split rail (types 5 / 6). */
+            resume_out = out_idx;
+            cur_idx = branch_start_node;
+            out_idx = branch_start_out;
+            for (;;) {
+                ROAD_DIST_INIT(best_dist);
+                count = ROAD_PLC_COUNT();
+                for (j = 0; j < count; ++j) {
+                    if (j != cur_idx && !visited.bytes[j]) {
+                        int32_t t = ROAD_PLCS()[j].type;
+                        if (t == 5 || t == 6) {
+                            double d;
+                            ROAD_DIST_CALC(cur_idx, j, d);
+                            if (ROAD_LT_OR_UNORD(d, best_dist)) {
+                                best_dist = d;
+                                next_idx = j;
+                            }
+                        }
+                    }
+                }
+                ROAD_COMPUTE_ANGLE(cur_idx, next_idx, angle);
+                *(double *)&angle_bits = angle;
+                visited.bytes[cur_idx] = 1;
+
+                lookup = g_roadPlacementLookup553784;
+                *(volatile int32_t *)((volatile uint8_t *)lookup + cur_idx * 12) = -out_idx;
+                *(volatile RaceRoadAngle *)((volatile uint8_t *)lookup + cur_idx * 12 + 4) = angle_bits;
+
+                seq = (RoadSequence *)g_pTrackRoadSequence;
+                seq[out_idx].reverse_node = cur_idx;
+                seq[out_idx].reverse_angle = angle_bits;
+                ++out_idx;
+                cur_idx = next_idx;
+                if (ROAD_PLCS()[next_idx].type == 6) {
+                    break;
+                }
+                ++step;
+            }
+            out_idx = resume_out;
+        }
+
+        if (ROAD_PLCS()[cur_idx].type == 7) {
+            ROAD_DIST_INIT(best_dist);
+            count = ROAD_PLC_COUNT();
+            for (j = 0; j < count; ++j) {
+                if (j != cur_idx && ROAD_PLCS()[j].type == 7 && !visited.bytes[j]) {
+                    double d;
+                    ROAD_DIST_CALC(cur_idx, j, d);
+                    if (ROAD_LT_OR_UNORD(d, best_dist)) {
+                        best_dist = d;
+                        next_idx = j;
+                    }
+                }
+            }
+            ROAD_COMPUTE_ANGLE(cur_idx, next_idx, angle);
+            *(double *)&angle_bits = angle;
+            visited.bytes[cur_idx] = 1;
+
+            lookup = g_roadPlacementLookup553784;
+            *(volatile int32_t *)((volatile uint8_t *)lookup + cur_idx * 12) = out_idx;
+            *(volatile RaceRoadAngle *)((volatile uint8_t *)lookup + cur_idx * 12 + 4) = angle_bits;
+
+            seq = (RoadSequence *)g_pTrackRoadSequence;
+            seq[out_idx].forward_node = cur_idx;
+            seq[out_idx].forward_angle = angle_bits;
+            seq[out_idx].reverse_node = -1;
+            ROAD_SET_DOUBLE_BITS(seq[out_idx].reverse_angle, 0x00000000u, 0xbff00000u);
+            ++out_idx;
+            cur_idx = next_idx;
+        }
+
+        ++step;
+    }
+
+    /* Final link back to the first type-0 placement. */
+    count = ROAD_PLC_COUNT();
+    for (i = 0; i < count; ++i) {
+        if (ROAD_PLCS()[i].type == 0) {
+            next_idx = i;
+            break;
+        }
+    }
+
+    ROAD_COMPUTE_ANGLE(cur_idx, next_idx, angle);
+    *(double *)&angle_bits = angle;
+    visited.bytes[cur_idx] = 1;
+
+    lookup = g_roadPlacementLookup553784;
+    *(volatile int32_t *)((volatile uint8_t *)lookup + cur_idx * 12) = out_idx;
+    *(volatile RaceRoadAngle *)((volatile uint8_t *)lookup + cur_idx * 12 + 4) = angle_bits;
+
+    seq = (RoadSequence *)g_pTrackRoadSequence;
+    seq[out_idx].forward_node = cur_idx;
+    seq[out_idx].forward_angle = angle_bits;
+    seq[out_idx].reverse_node = -1;
+    ROAD_SET_DOUBLE_BITS(seq[out_idx].reverse_angle, 0x00000000u, 0xbff00000u);
+
+    g_roadCandidateCount553074 = road_count;
+    g_TrackSplineCount = out_idx + 1;
+    return 0;
 }

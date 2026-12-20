@@ -1,0 +1,45 @@
+{
+  "rva": 90704,
+  "symbol": "sub_00416250",
+  "owner": "decomp/src/race_road_sequence.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "race-road-sequence-v1",
+  "scope": "Compare road sequence builder (type-300 shift/unshift pass, Mem_Calloc table allocations, type<=50 three-tier centroid recentering, visited clear, lookup initialization to 10000, initial type-0/1 scans, doubled-Y distance metric, -atan2(dx,dz) angle normalization with NaN-safe C0 checks, split-rail type 3->4/5->6 forward/reverse chaining, type-7 jump/bridge pairs, final loop closure to type 0, and count stores) against 0x416250. Mutate g_TrackSplineCount = out_idx + 1 to out_idx + 2.",
+  "assumptions": [
+    "Windows x86 cdecl ABI with empty x87 stack on entry and masked FP exceptions."
+  ],
+  "exclusions": [
+    "End-to-end gameplay, unmasked x87 exception traps, and invalid graphs with missing start/merge nodes or out-of-range visited indices."
+  ],
+  "fixtures": {
+    "tests/race_road_sequence/run.py": "cb45f7380275f15106e366634527fe277c68e8b710d99b103d1190f13c2fe4b2",
+    "tests/race_road_sequence/caller.c": "5e0bbe3b2b8564c5608b220b8f611a1a3f727a17a3dc2d46701f98893b6b0e2f",
+    "tests/integer_edges/run.py": "358d6a88b96fca49e4da817f5f6766bd7e94ef09abccff1404cb66cbf3b25dfb",
+    "tests/font_scan/contract.py": "cbf095437b152f8ff33f0a735545b43c35afc7266c56aa34692858ef423128f4",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_harness_v2.py": "6d1d0b94e244847d7cf02e4edf0c2e385d6382aacfc1a9dddf38cfc4b44f2715",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82",
+    "tools/matching_core.py": "56bd7503aa01043143cef4193d8fdb48a2b4a35598776716fec28171c6c1d42c",
+    "tools/vendor_runtime.py": "746ce6e23d58a049150d14a811f75c2ea5fd51916817ee276c593271e7aca17b",
+    "tools/windows_tracking.py": "9c9c4fcf86246173048f5aab5f50ab1eba1218f6567c207fe91b8a574a701a38",
+    "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
+  },
+  "review": {
+    "commit": "adf86804810f2274ff09de6850db1ecfe9374cd3",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/road-seq-16250-v1",
+    "result": "build/race-road-sequence/ca5d30311b104d28a9e6139c8c043e8d/result.json",
+    "result_sha256": "cb8a87d43790a7f81040a8c1d88b5b24bd1c3bbbf69e7f08818cb727df4b3029",
+    "owner_sha256": "8a05245c83bd8db263856620074ab8ed0765a8d8c7ceff54ae55eada2c6e1d37",
+    "link_report_sha256": "ca869b902645b1c1ca1a764f304369910f46fe1645d1d3c3b83f8bcc3968961a",
+    "cases_sha256": "e8f9878890498cca40e45714a03bcb8a7ca9d758170eb782b1d0f09bcde71bf8",
+    "cases": 6,
+    "mutation_detections": 6,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 86
+    }
+  }
+}

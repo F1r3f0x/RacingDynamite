@@ -158,3 +158,39 @@ The previous C build emitted 1,281 extra instruction bytes before the
 scene range. The source-built correction substantially reduces the start-address
 error of the downstream 33-function LISA range. Its absolute placement
 and whole-file verification remain open.
+
+## Pure C behavioral port (0x16250)
+
+`sub_00416250` in `decomp/src/race_road_sequence.c` has been ported from inline
+x86 assembly to pure assembly-free C compiled under pinned VC4.2 `/TC /O2 /Gy
+/Z7 /G5`, completing the migration of `race_road_sequence.c`.
+
+Preserved behaviors:
+- Type-300 (`0x12c`) mesh shift/unshift pass, `Mem_Calloc` allocation of
+  `g_roadPlacementLookup553784` (`0x4650`) and `g_pTrackRoadSequence`
+  (`0x8ca0`), and `type <= 50` centroid recentering across all three fallback
+  tiers (`mat < 40 ? mat % 10 : mat` in `{0..4, 6}`, `mat < 40`, all faces).
+- Visited clear (`1500` bytes), lookup initialization (`10000`), unchecked
+  initial `type == 0` / `type == 1` scans, doubled-Y distance metric,
+  `-atan2(dx, dz)` angle normalization against `g_roadAngleZero` /
+  `g_roadAngleTurn` with NaN-safe raw C0 checks, split-rail `type 3 -> 4/5 -> 6`
+  forward and negative-indexed reverse sequencing, `type 7` jump/bridge pairs,
+  final loop-closure back to `type == 0`, and `g_roadCandidateCount553074` /
+  `g_TrackSplineCount` stores.
+- Zero compiler-generated temp relocations (`ROAD_DIST_INIT` and
+  `ROAD_SET_DOUBLE_BITS` emit exact IEEE-754 bit patterns `0x4197d783fc000000`,
+  `-1.0`, and `-2.0`).
+
+Verified under contract `race-road-sequence-v1`
+(`tests/race_road_sequence/{caller.c,run.py}`,
+`tracking/contracts/race_road_sequence.json`,
+`tracking/behavior/0x16250.json`): 6/6 differential cases passed against
+`0x416250`, 6/6 detected the `g_TrackSplineCount = out_idx + 2` mutation, and
+the native caller passed (candidate exit `0`, negative exit `86`).
+Evidence:
+`build/race-road-sequence/ca5d30311b104d28a9e6139c8c043e8d/result.json` linked
+against
+`build/production-link/2799eda8686345b8a36d12bd6a17082f/result.json`.
+
+Exclusions: end-to-end gameplay, unmasked x87 exception traps, and invalid
+graphs with missing start/merge nodes or out-of-range visited indices.
