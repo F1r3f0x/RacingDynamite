@@ -1,7 +1,4 @@
-/* Complete Windows vehicle-effects driver; original source filename unknown.
- * The private x87/cursor/fault schedule is documented in
- * windows_vehicle_effects_reconstruction.md. No instruction-byte producer.
- */
+/* Complete Windows vehicle-effects driver; original source filename unknown. */
 #include "race_vehicle_effects.h"
 #include "platform.h"
 #include "race_object_state.h"
@@ -12,6 +9,7 @@
 #include "log.h"
 #include "crt_float_to_integer.h"
 #include "crt_fmod.h"
+#include <math.h>
 
 extern volatile int32_t g_raceSetting563BE0;
 extern int32_t g_raceSmokeFrames[18][4];
@@ -49,2506 +47,403 @@ int32_t g_skidMaterialAudioData[57]={
 char g_skidSecondMoveError[]="FEL VID LI_MOVEOBJECT SLADD OBJ 2\n"; /* VA 0049936C */
 char g_skidFirstMoveError[]="FEL VID LI_MOVEOBJECT SLADD OBJ 1\n"; /* VA 00499390 */
 
+#define SKID_RACER_STRIDE  0x484c
+#define SKID_PLAYER_STRIDE 0x4c
+#define SKID_IS_NAN_BITS(u0, u1) \
+    ((((u1) & 0x7ff00000u) == 0x7ff00000u) && (((u1) & 0x000fffffu) != 0 || (u0) != 0))
+#define SKID_IS_NAN(val) \
+    ((cmp_a.d = (val)), SKID_IS_NAN_BITS(cmp_a.u[0], cmp_a.u[1]))
+#define SKID_GT(a, b) \
+    ((cmp_a.d = (a)), (cmp_b.d = (b)), \
+     (!SKID_IS_NAN_BITS(cmp_a.u[0], cmp_a.u[1]) && !SKID_IS_NAN_BITS(cmp_b.u[0], cmp_b.u[1]) && (cmp_a.d > cmp_b.d)))
+#define SKID_LT_OR_UNORD(a, b) \
+    ((cmp_a.d = (a)), (cmp_b.d = (b)), \
+     (SKID_IS_NAN_BITS(cmp_a.u[0], cmp_a.u[1]) || SKID_IS_NAN_BITS(cmp_b.u[0], cmp_b.u[1]) || (cmp_a.d < cmp_b.d)))
+#define SKID_EQ_OR_UNORD(a, b) \
+    ((cmp_a.d = (a)), (cmp_b.d = (b)), \
+     (SKID_IS_NAN_BITS(cmp_a.u[0], cmp_a.u[1]) || SKID_IS_NAN_BITS(cmp_b.u[0], cmp_b.u[1]) || (cmp_a.d == cmp_b.d)))
+
+#define SKID_ACTIVE_RACER() (g_pGameRacerStates + g_ActiveVehicleIndex * SKID_RACER_STRIDE)
+#define SKID_ACTIVE_MODEL() (*(int32_t *)(g_pGamePlayers + g_ActiveVehicleIndex * SKID_PLAYER_STRIDE))
+#define SKID_WHEEL_GEOM(model) (g_pRaceWheelModelGeometry563DA4[(model) * 4])
+
+#define EMIT_SKID_PARTICLE(pos_x_off, pos_z_off, angle_expr) \
+    do { \
+        double p_angle = (angle_expr); \
+        int32_t p_model = SKID_ACTIVE_MODEL(); \
+        double p_w = (double)SKID_WHEEL_GEOM(p_model).unclassified_08; \
+        double p_ox = cos(p_angle) * p_w; \
+        double p_oz = sin(p_angle) * p_w; \
+        double p_scale = Random_GetUnitFloat() * g_skidRandomSpan + g_skidRandomBase; \
+        uint8_t *p_r = SKID_ACTIVE_RACER(); \
+        volatile int32_t *p_s = (volatile int32_t *)&g_raceParticleScratch; \
+        p_s[0] = 1; \
+        p_s[1] = (int32_t)((*(double *)(p_r + (pos_x_off)) + p_ox) * g_skidPositionScale); \
+        p_s[2] = (int32_t)(*(double *)(p_r + 0x08) * g_skidPositionScale); \
+        p_s[3] = (int32_t)((*(double *)(p_r + (pos_z_off)) + p_oz) * g_skidPositionScale); \
+        p_s[4] = (int32_t)(Random_GetUnitFloat() * g_skidRandomVelocityScale); \
+        p_s[5] = 0x400; \
+        p_s[6] = (int32_t)(Random_GetUnitFloat() * g_skidRandomVelocityScale); \
+        p_s[7] = 0x200; \
+        p_s[8] = 0; \
+        p_s[9] = 4; \
+        p_s[10] = 0; \
+        p_s[11] = (int32_t)(p_scale * g_skidPositionScale); \
+        p_s[12] = (int32_t)((Random_GetUnitFloat() * g_skidAudioSpeedScale + g_skidParticleVerticalBase) * g_skidPositionScale); \
+        { \
+            volatile double p_drag = Random_GetUnitFloat() * g_skidParticleDrag; \
+            p_s[13] = (int32_t)((p_drag + g_skidParticleDrag) * g_skidPositionScale); \
+        } \
+        p_s[14] = (int32_t)g_raceSmokeFrames; \
+        p_s[15] = 0; \
+        p_s[16] = 0; \
+        p_s[17] = 0; \
+        p_s[18] = 0; \
+        p_s[19] = 0; \
+        p_s[20] = 0; \
+        p_s[21] = 0; \
+        p_s[22] = (int32_t)(g_skidSpeedThreshold / p_scale); \
+        sub_00434380((const SceneryParticle *)&g_raceParticleScratch); \
+    } while (0)
+
+#define SAVE_SKID_CORNERS(px_off, pz_off, c0x_off, c1x_off, c2x_off, c3x_off, y_off, c0z_off, c1z_off, c2z_off, c3z_off, lx_off, lz_off) \
+    do { \
+        uint8_t *sc_r = SKID_ACTIVE_RACER(); \
+        *(int32_t *)(sc_r + (y_off)) = (int32_t)(sin(*(double *)(sc_r + 0x110)) * g_skidHeightOffset + *(double *)(sc_r + 0x08)); \
+        sc_r = SKID_ACTIVE_RACER(); \
+        *(int32_t *)(sc_r + (c0x_off)) = (int32_t)((double)SKID_WHEEL_GEOM(SKID_ACTIVE_MODEL()).unclassified_04 * mc + (double)p1x) + (int32_t)*(double *)(sc_r + (px_off)); \
+        sc_r = SKID_ACTIVE_RACER(); \
+        *(int32_t *)(sc_r + (c0z_off)) = (int32_t)((double)SKID_WHEEL_GEOM(SKID_ACTIVE_MODEL()).unclassified_04 * ms + (double)p1z) + (int32_t)*(double *)(sc_r + (pz_off)); \
+        sc_r = SKID_ACTIVE_RACER(); \
+        *(int32_t *)(sc_r + (c1x_off)) = (int32_t)((double)p1x - (double)SKID_WHEEL_GEOM(SKID_ACTIVE_MODEL()).unclassified_04 * mc) + (int32_t)*(double *)(sc_r + (px_off)); \
+        sc_r = SKID_ACTIVE_RACER(); \
+        *(int32_t *)(sc_r + (c1z_off)) = (int32_t)((double)p1z - (double)SKID_WHEEL_GEOM(SKID_ACTIVE_MODEL()).unclassified_04 * ms) + (int32_t)*(double *)(sc_r + (pz_off)); \
+        sc_r = SKID_ACTIVE_RACER(); \
+        *(int32_t *)(sc_r + (c2x_off)) = (int32_t)((double)SKID_WHEEL_GEOM(SKID_ACTIVE_MODEL()).unclassified_04 * mc + (double)p2x) + (int32_t)*(double *)(sc_r + (px_off)); \
+        sc_r = SKID_ACTIVE_RACER(); \
+        *(int32_t *)(sc_r + (c2z_off)) = (int32_t)((double)SKID_WHEEL_GEOM(SKID_ACTIVE_MODEL()).unclassified_04 * ms + (double)p2z) + (int32_t)*(double *)(sc_r + (pz_off)); \
+        sc_r = SKID_ACTIVE_RACER(); \
+        *(int32_t *)(sc_r + (c3x_off)) = (int32_t)((double)p2x - (double)SKID_WHEEL_GEOM(SKID_ACTIVE_MODEL()).unclassified_04 * mc) + (int32_t)*(double *)(sc_r + (px_off)); \
+        sc_r = SKID_ACTIVE_RACER(); \
+        *(int32_t *)(sc_r + (c3z_off)) = (int32_t)((double)p2z - (double)SKID_WHEEL_GEOM(SKID_ACTIVE_MODEL()).unclassified_04 * ms) + (int32_t)*(double *)(sc_r + (pz_off)); \
+        sc_r = SKID_ACTIVE_RACER(); \
+        *(int32_t *)(sc_r + (lx_off)) = (int32_t)*(double *)(sc_r + (px_off)); \
+        sc_r = SKID_ACTIVE_RACER(); \
+        *(int32_t *)(sc_r + (lz_off)) = (int32_t)*(double *)(sc_r + (pz_off)); \
+    } while (0)
+
+#define PUBLISH_SKID_QUAD(px_off, pz_off, c0x_off, c1x_off, c2x_off, c3x_off, y_off, c0z_off, c1z_off, c2z_off, c3z_off, err_msg) \
+    do { \
+        int32_t cur_idx = g_skidObjectCursor; \
+        RaceSkidGeneratedMesh *mesh = (RaceSkidGeneratedMesh *)&g_skidGeometryRecords[cur_idx]; \
+        double hw; \
+        int32_t rel_y = (int32_t)(sin(*(double *)(racer + 0x110)) * g_skidHeightOffset + *(double *)(racer + 0x08)) - *(int32_t *)(racer + (y_off)); \
+        int32_t base_xi, base_zi; \
+        volatile LisaObjectDescriptor *desc; \
+        double ma = atan2(dz, dx) + g_skidHalfPi; \
+        mc = cos(ma); \
+        ms = sin(ma); \
+        mesh->vertex_count = 8; \
+        mesh->polygon_count = 4; \
+        hw = (double)SKID_WHEEL_GEOM(SKID_ACTIVE_MODEL()).unclassified_04; \
+        mesh->vertices[0].x = (int32_t)(hw * mc + (double)p1x); \
+        mesh->vertices[0].y = 0; \
+        mesh->vertices[0].z = (int32_t)(hw * ms + (double)p1z); \
+        hw = (double)SKID_WHEEL_GEOM(SKID_ACTIVE_MODEL()).unclassified_04; \
+        mesh->vertices[1].x = (int32_t)((double)p1x - hw * mc); \
+        mesh->vertices[1].y = 0; \
+        mesh->vertices[1].z = (int32_t)((double)p1z - hw * ms); \
+        base_xi = (int32_t)*(double *)(racer + (px_off)); \
+        mesh->vertices[2].x = *(int32_t *)(racer + (c0x_off)) - base_xi; \
+        mesh->vertices[2].y = rel_y; \
+        base_zi = (int32_t)*(double *)(racer + (pz_off)); \
+        mesh->vertices[2].z = *(int32_t *)(racer + (c0z_off)) - base_zi; \
+        base_xi = (int32_t)*(double *)(racer + (px_off)); \
+        mesh->vertices[3].x = *(int32_t *)(racer + (c1x_off)) - base_xi; \
+        mesh->vertices[3].y = rel_y; \
+        base_zi = (int32_t)*(double *)(racer + (pz_off)); \
+        mesh->vertices[3].z = *(int32_t *)(racer + (c1z_off)) - base_zi; \
+        hw = (double)SKID_WHEEL_GEOM(SKID_ACTIVE_MODEL()).unclassified_04; \
+        mesh->vertices[4].x = (int32_t)(hw * mc + (double)p2x); \
+        mesh->vertices[4].y = 0; \
+        mesh->vertices[4].z = (int32_t)(hw * ms + (double)p2z); \
+        hw = (double)SKID_WHEEL_GEOM(SKID_ACTIVE_MODEL()).unclassified_04; \
+        mesh->vertices[5].x = (int32_t)((double)p2x - hw * mc); \
+        mesh->vertices[5].y = 0; \
+        mesh->vertices[5].z = (int32_t)((double)p2z - hw * ms); \
+        base_xi = (int32_t)*(double *)(racer + (px_off)); \
+        mesh->vertices[6].x = *(int32_t *)(racer + (c2x_off)) - base_xi; \
+        mesh->vertices[6].y = rel_y; \
+        base_zi = (int32_t)*(double *)(racer + (pz_off)); \
+        mesh->vertices[6].z = *(int32_t *)(racer + (c2z_off)) - base_zi; \
+        base_xi = (int32_t)*(double *)(racer + (px_off)); \
+        mesh->vertices[7].x = *(int32_t *)(racer + (c3x_off)) - base_xi; \
+        mesh->vertices[7].y = rel_y; \
+        base_zi = (int32_t)*(double *)(racer + (pz_off)); \
+        mesh->vertices[7].z = *(int32_t *)(racer + (c3z_off)) - base_zi; \
+        mesh->triangles[0].style = 20; \
+        mesh->triangles[0].a = 0; \
+        mesh->triangles[0].b = 1; \
+        mesh->triangles[0].c = 2; \
+        mesh->triangles[0].material = skid_mat; \
+        mesh->triangles[1].style = 20; \
+        mesh->triangles[1].a = 2; \
+        mesh->triangles[1].b = 1; \
+        mesh->triangles[1].c = 3; \
+        mesh->triangles[1].material = skid_mat; \
+        mesh->triangles[2].style = 20; \
+        mesh->triangles[2].a = 4; \
+        mesh->triangles[2].b = 5; \
+        mesh->triangles[2].c = 6; \
+        mesh->triangles[2].material = skid_mat; \
+        mesh->triangles[3].style = 20; \
+        mesh->triangles[3].a = 6; \
+        mesh->triangles[3].b = 5; \
+        mesh->triangles[3].c = 7; \
+        mesh->triangles[3].material = skid_mat; \
+        Lisa_SetDynamicObjectMesh(&g_pSkidObjectDescriptors[g_skidObjectCursor], \
+            (const volatile LisaObjectMesh *)mesh, 0, 200, 0, 20, 0); \
+        { \
+            uint8_t *dr = SKID_ACTIVE_RACER(); \
+            int32_t dx_i = (int32_t)*(double *)(dr + (px_off)); \
+            ((volatile int32_t *)&g_pSkidObjectDescriptors[g_skidObjectCursor])[1] = dx_i; \
+        } \
+        { \
+            uint8_t *dr = SKID_ACTIVE_RACER(); \
+            double dy_sin = sin(*(double *)(dr + 0x110)) * g_skidHeightOffset; \
+            int32_t dy_base = (int32_t)*(double *)(dr + 0x08); \
+            ((volatile int32_t *)&g_pSkidObjectDescriptors[g_skidObjectCursor])[2] = (int32_t)(dy_sin + (double)dy_base); \
+        } \
+        { \
+            uint8_t *dr = SKID_ACTIVE_RACER(); \
+            int32_t dz_i = (int32_t)*(double *)(dr + (pz_off)); \
+            ((volatile int32_t *)&g_pSkidObjectDescriptors[g_skidObjectCursor])[3] = dz_i; \
+        } \
+        ((volatile int32_t *)&g_pSkidObjectDescriptors[g_skidObjectCursor])[4] = 0; \
+        ((volatile int32_t *)&g_pSkidObjectDescriptors[g_skidObjectCursor])[5] = 0; \
+        ((volatile int32_t *)&g_pSkidObjectDescriptors[g_skidObjectCursor])[6] = 0; \
+        desc = &g_pSkidObjectDescriptors[g_skidObjectCursor]; \
+        if (((volatile int32_t *)desc)[7] != 0) { \
+            if (Lisa_UpdateObjectSpatialGrid(desc) != 0) { \
+                Log_Printf(err_msg); \
+            } \
+        } else { \
+            Lisa_MoveDynamicObject(desc); \
+        } \
+        cur_idx = g_skidObjectCursor + 1; \
+        g_skidObjectCursor = cur_idx; \
+        if (cur_idx >= 700) { \
+            g_skidObjectCursor = 0; \
+        } \
+    } while (0)
+
 /* @original sub_0042BC80 (IGN_WIN.EXE @ 0x0042BC80, original source unknown)
- * Documented assembly exception: 179 private _ftol calls, three _CIfmod
- * boundaries and live extended stacks are interleaved with ordered memory
- * publications. VC4.2 long double is binary64. Preserve the whole schedule.
- */
-__declspec(naked)
+ * Pure C behavioral port; preserves the 7 ordered g_skidMaterialAudioData
+ * operand reads required by race_surface_voice_layout.py, both independent
+ * wheel-pair paths, fmod(9.0) vs fmod(10.0) (9->4) voice logic and corner history. */
 void __cdecl sub_0042BC80(void)
 {
-    __asm {
-        sub esp, 0x3c
-        push ebx
-        push esi
-        push edi
-        mov ebx, dword ptr [g_ActiveVehicleIndex]
-        push ebp
-        mov eax, ebx
-        shl ebx, 8
-        add ebx, eax
-        lea ecx, [ebx + ebx*8]
-        lea ebx, [eax + ecx*2]
-        mov eax, dword ptr [g_pGameRacerStates]
-        mov ecx, dword ptr [eax + ebx*4 + 0x158]
-        lea ebx, [eax + ebx*4]
-        test ecx, ecx
-        jl first_invalid_material
-        cmp ecx, 0x28
-        jge first_invalid_material
-        mov edx, dword ptr [g_skidMaterialAudioData + ecx*4]
-        mov dword ptr [esp + 0x2c], edx
-        jmp first_slip_gate
-    first_invalid_material:
-        mov dword ptr [esp + 0x2c], 0xffffffff
-    first_slip_gate:
-        fld qword ptr [ebx + 0x90]
-        fcomp qword ptr [g_skidSlipFirstLow]
-        fnstsw ax
-        test ah, 0x41
-        jne first_second_slip_window
-        fld qword ptr [ebx + 0x90]
-        fcomp qword ptr [g_skidSlipFirstHigh]
-        fnstsw ax
-        test ah, 1
-        jne first_speed_gate
-    first_second_slip_window:
-        fld qword ptr [ebx + 0x90]
-        fcomp qword ptr [g_skidSlipSecondLow]
-        fnstsw ax
-        test ah, 0x41
-        jne first_force_gate
-        fld qword ptr [ebx + 0x90]
-        fcomp qword ptr [g_skidSlipSecondHigh]
-        fnstsw ax
-        test ah, 1
-        je first_force_gate
-    first_speed_gate:
-        fld qword ptr [ebx + 0x118]
-        fcomp qword ptr [g_skidSpeedThreshold]
-        fnstsw ax
-        test ah, 0x41
-        je first_enable_gate
-    first_force_gate:
-        mov eax, dword ptr [ebx + 0x2f8]
-        test eax, eax
-        je first_stop_skid
-    first_enable_gate:
-        xor edi, edi
-        mov eax, dword ptr [ebx + 0x270]
-        cmp eax, edi
-        jne first_stop_skid
-        mov eax, dword ptr [esp + 0x2c]
-        cmp eax, -1
-        je first_stop_skid
-        mov eax, dword ptr [ebx + 0x298]
-        lea esi, [ebx + 0x298]
-        mov ebp, 1
-        cmp eax, ebp
-        jne first_begin_skid
-        cmp ecx, 5
-        je first_segment_distance
-        mov eax, dword ptr [ebx + 0x15c]
-        cmp eax, 5
-        je first_segment_distance
-        cmp ecx, 0xf
-        je first_segment_distance
-        cmp eax, 0xf
-        je first_segment_distance
-        cmp ecx, 0x19
-        je first_segment_distance
-        cmp eax, 0x19
-        je first_segment_distance
-        mov eax, dword ptr [g_raceSetting563BE0]
-        cmp eax, ebp
-        jne first_segment_distance
-        /* First pair: emit the two randomized wheel particles. Ten RNG calls; private ST0 conversions. */
-        fld qword ptr [ebx + 0xf8]
-        fadd qword ptr [g_skidHalfPi]
-        mov ecx, dword ptr [g_ActiveVehicleIndex]
-        mov eax, dword ptr [g_pGamePlayers]
-        lea edx, [ecx + ecx*8]
-        fld st(0)
-        fcos
-        lea ecx, [ecx + edx*2]
-        mov ecx, dword ptr [eax + ecx*4]
-        shl ecx, 4
-        mov eax, dword ptr [g_pRaceWheelModelGeometry563DA4]
-        lea edx, [ecx + ecx*2]
-        fild dword ptr [edx + eax + 8]
-        fxch st(2)
-        fsin
-        fxch st(1)
-        fmul st(0), st(2)
-        fstp qword ptr [esp + 0x10]
-        fmulp st(1), st(0)
-        fstp qword ptr [esp + 0x24]
-        call Random_GetUnitFloat
-        fmul qword ptr [g_skidRandomSpan]
-        mov esi, dword ptr [g_ActiveVehicleIndex]
-        mov dword ptr [g_raceParticleScratch], ebp
-        mov eax, esi
-        fadd qword ptr [g_skidRandomBase]
-        shl esi, 8
-        add esi, eax
-        fstp qword ptr [esp + 0x1c]
-        lea ecx, [esi + esi*8]
-        lea esi, [eax + ecx*2]
-        mov eax, dword ptr [g_pGameRacerStates]
-        fld qword ptr [eax + esi*4 + 0x48]
-        fadd qword ptr [esp + 0x10]
-        lea esi, [eax + esi*4]
-        fmul qword ptr [g_skidPositionScale]
-        call _ftol
-        mov dword ptr [g_raceParticleScratch + 4], eax
-        fld qword ptr [esi + 8]
-        fmul qword ptr [g_skidPositionScale]
-        call _ftol
-        mov dword ptr [g_raceParticleScratch + 8], eax
-        fld qword ptr [esi + 0x50]
-        fadd qword ptr [esp + 0x24]
-        fmul qword ptr [g_skidPositionScale]
-        mov esi, 0x400
-        call _ftol
-        mov dword ptr [g_raceParticleScratch + 12], eax
-        call Random_GetUnitFloat
-        fmul qword ptr [g_skidRandomVelocityScale]
-        call _ftol
-        mov dword ptr [g_raceParticleScratch + 16], eax
-        mov dword ptr [g_raceParticleScratch + 20], esi
-        call Random_GetUnitFloat
-        fmul qword ptr [g_skidRandomVelocityScale]
-        call _ftol
-        mov dword ptr [g_raceParticleScratch + 24], eax
-        mov dword ptr [g_raceParticleScratch + 32], edi
-        fld qword ptr [esp + 0x1c]
-        fmul qword ptr [g_skidPositionScale]
-        mov dword ptr [g_raceParticleScratch + 28], 0x200
-        mov dword ptr [g_raceParticleScratch + 36], 4
-        mov dword ptr [g_raceParticleScratch + 40], edi
-        call _ftol
-        mov dword ptr [g_raceParticleScratch + 44], eax
-        call Random_GetUnitFloat
-        fmul qword ptr [g_skidAudioSpeedScale]
-        fadd qword ptr [g_skidParticleVerticalBase]
-        fmul qword ptr [g_skidPositionScale]
-        call _ftol
-        mov dword ptr [g_raceParticleScratch + 48], eax
-        call Random_GetUnitFloat
-        fmul qword ptr [g_skidParticleDrag]
-        fadd qword ptr [g_skidParticleDrag]
-        fmul qword ptr [g_skidPositionScale]
-        call _ftol
-        mov dword ptr [g_raceParticleScratch + 52], eax
-        mov dword ptr [g_raceParticleScratch + 60], edi
-        mov dword ptr [g_raceParticleScratch + 64], edi
-        mov dword ptr [g_raceParticleScratch + 68], edi
-        mov dword ptr [g_raceParticleScratch + 72], edi
-        mov dword ptr [g_raceParticleScratch + 76], edi
-        fld qword ptr [g_skidSpeedThreshold]
-        fdiv qword ptr [esp + 0x1c]
-        mov dword ptr [g_raceParticleScratch + 84], edi
-        mov dword ptr [g_raceParticleScratch + 80], edi
-        mov dword ptr [g_raceParticleScratch + 56], offset g_raceSmokeFrames
-        call _ftol
-        push offset g_raceParticleScratch
-        mov dword ptr [g_raceParticleScratch + 88], eax
-        call sub_00434380
-        add esp, 4
-        mov ecx, dword ptr [g_ActiveVehicleIndex]
-        mov eax, ecx
-        shl ecx, 8
-        add ecx, eax
-        lea edx, [ecx + ecx*8]
-        mov ecx, dword ptr [g_ActiveVehicleIndex]
-        lea ebx, [eax + edx*2]
-        mov eax, dword ptr [g_pGameRacerStates]
-        mov edx, dword ptr [g_pGamePlayers]
-        fld qword ptr [eax + ebx*4 + 0xf8]
-        fsub qword ptr [g_skidHalfPi]
-        lea eax, [ecx + ecx*8]
-        fld st(0)
-        fcos
-        lea ecx, [ecx + eax*2]
-        mov eax, dword ptr [edx + ecx*4]
-        shl eax, 4
-        mov ecx, dword ptr [g_pRaceWheelModelGeometry563DA4]
-        lea edx, [eax + eax*2]
-        fild dword ptr [edx + ecx + 8]
-        fxch st(2)
-        fsin
-        fxch st(1)
-        fmul st(0), st(2)
-        fstp qword ptr [esp + 0x10]
-        fmulp st(1), st(0)
-        fstp qword ptr [esp + 0x24]
-        call Random_GetUnitFloat
-        fmul qword ptr [g_skidRandomSpan]
-        mov ebx, dword ptr [g_ActiveVehicleIndex]
-        mov dword ptr [g_raceParticleScratch], ebp
-        mov eax, ebx
-        fadd qword ptr [g_skidRandomBase]
-        fstp qword ptr [esp + 0x1c]
-        shl ebx, 8
-        add ebx, eax
-        lea ecx, [ebx + ebx*8]
-        lea ebx, [eax + ecx*2]
-        mov eax, dword ptr [g_pGameRacerStates]
-        fld qword ptr [eax + ebx*4 + 0x48]
-        fadd qword ptr [esp + 0x10]
-        lea ebx, [eax + ebx*4]
-        fmul qword ptr [g_skidPositionScale]
-        call _ftol
-        mov dword ptr [g_raceParticleScratch + 4], eax
-        fld qword ptr [ebx + 8]
-        fmul qword ptr [g_skidPositionScale]
-        call _ftol
-        mov dword ptr [g_raceParticleScratch + 8], eax
-        fld qword ptr [ebx + 0x50]
-        fadd qword ptr [esp + 0x24]
-        fmul qword ptr [g_skidPositionScale]
-        call _ftol
-        mov dword ptr [g_raceParticleScratch + 12], eax
-        call Random_GetUnitFloat
-        fmul qword ptr [g_skidRandomVelocityScale]
-        call _ftol
-        mov dword ptr [g_raceParticleScratch + 16], eax
-        mov dword ptr [g_raceParticleScratch + 20], esi
-        call Random_GetUnitFloat
-        fmul qword ptr [g_skidRandomVelocityScale]
-        call _ftol
-        mov dword ptr [g_raceParticleScratch + 24], eax
-        mov dword ptr [g_raceParticleScratch + 32], edi
-        fld qword ptr [esp + 0x1c]
-        fmul qword ptr [g_skidPositionScale]
-        mov dword ptr [g_raceParticleScratch + 28], 0x200
-        mov dword ptr [g_raceParticleScratch + 36], 4
-        mov dword ptr [g_raceParticleScratch + 40], edi
-        call _ftol
-        mov dword ptr [g_raceParticleScratch + 44], eax
-        call Random_GetUnitFloat
-        fmul qword ptr [g_skidAudioSpeedScale]
-        fadd qword ptr [g_skidParticleVerticalBase]
-        fmul qword ptr [g_skidPositionScale]
-        call _ftol
-        mov dword ptr [g_raceParticleScratch + 48], eax
-        call Random_GetUnitFloat
-        fmul qword ptr [g_skidParticleDrag]
-        fadd qword ptr [g_skidParticleDrag]
-        fmul qword ptr [g_skidPositionScale]
-        call _ftol
-        mov dword ptr [g_raceParticleScratch + 52], eax
-        mov dword ptr [g_raceParticleScratch + 60], edi
-        mov dword ptr [g_raceParticleScratch + 64], edi
-        mov dword ptr [g_raceParticleScratch + 68], edi
-        mov dword ptr [g_raceParticleScratch + 72], edi
-        mov dword ptr [g_raceParticleScratch + 76], edi
-        mov dword ptr [g_raceParticleScratch + 80], edi
-        mov dword ptr [g_raceParticleScratch + 84], edi
-        mov dword ptr [g_raceParticleScratch + 56], offset g_raceSmokeFrames
-        fld qword ptr [g_skidSpeedThreshold]
-        fdiv qword ptr [esp + 0x1c]
-        call _ftol
-        mov dword ptr [g_raceParticleScratch + 88], eax
-        push offset g_raceParticleScratch
-        call sub_00434380
-        add esp, 4
-        /* First pair: compare movement, produce eight vertices and four triangles, publish the ring record. */
-    first_segment_distance:
-        mov esi, dword ptr [g_ActiveVehicleIndex]
-        mov eax, esi
-        shl esi, 8
-        add esi, eax
-        lea ecx, [esi + esi*8]
-        lea esi, [eax + ecx*2]
-        mov eax, dword ptr [g_pGameRacerStates]
-        fild dword ptr [eax + esi*4 + 0x2c4]
-        fild dword ptr [eax + esi*4 + 0x2c8]
-        fxch st(1)
-        fsubr qword ptr [eax + esi*4 + 0x48]
-        fxch st(1)
-        fsubr qword ptr [eax + esi*4 + 0x50]
-        lea esi, [eax + esi*4]
-        fxch st(1)
-        fst qword ptr [esp + 0x24]
-        fmul st(0), st(0)
-        fxch st(1)
-        fst qword ptr [esp + 0x10]
-        fmul st(0), st(0)
-        faddp st(1), st(0)
-        fsqrt
-        fcomp qword ptr [g_skidSegmentDistance]
-        fnstsw ax
-        test ah, 0x41
-        jne first_update_sound
-        mov eax, dword ptr [g_raceSetting552E58]
-        cmp eax, 1
-        jne first_update_sound
-        fld qword ptr [esi + 0xf8]
-        fadd qword ptr [g_skidHalfPi]
-        mov ebx, dword ptr [g_ActiveVehicleIndex]
-        mov eax, dword ptr [g_pGamePlayers]
-        lea ecx, [ebx + ebx*8]
-        lea ebx, [ebx + ecx*2]
-        fld st(0)
-        fcos
-        lea ebx, [eax + ebx*4]
-        mov ecx, dword ptr [ebx]
-        mov eax, dword ptr [g_pRaceWheelModelGeometry563DA4]
-        shl ecx, 4
-        lea edx, [ecx + ecx*2]
-        fild dword ptr [edx + eax + 8]
-        fmul st(1), st(0)
-        fld st(1)
-        call _ftol
-        fxch st(2)
-        fsin
-        mov ebp, eax
-        fmul st(0), st(2)
-        fst st(2)
-        call _ftol
-        fchs
-        mov dword ptr [esp + 0x1c], eax
-        call _ftol
-        fchs
-        mov dword ptr [esp + 0x30], eax
-        call _ftol
-        mov dword ptr [esp + 0x18], eax
-        fld qword ptr [esp + 0x10]
-        fld qword ptr [esp + 0x24]
-        fpatan
-        fld qword ptr [esi + 0x110]
-        fsin
-        fmul qword ptr [g_skidHeightOffset]
-        fadd qword ptr [esi + 8]
-        call _ftol
-        sub eax, dword ptr [esi + 0x2b0]
-        mov dword ptr [esp + 0x38], eax
-        mov eax, dword ptr [g_skidObjectCursor]
-        mov edx, eax
-        fadd qword ptr [g_skidHalfPi]
-        shl eax, 2
-        lea ecx, [eax + eax*2]
-        lea edx, [edx + ecx*4]
-        mov dword ptr [esp + 0x10], ebp
-        lea edi, [edx*4]
-        mov dword ptr [g_skidGeometryRecords + edi], 8
-        mov dword ptr [g_skidGeometryRecords + edi + 4], 4
-        mov ecx, dword ptr [ebx]
-        shl ecx, 4
-        mov eax, dword ptr [g_pRaceWheelModelGeometry563DA4]
-        lea edx, [ecx + ecx*2]
-        fild dword ptr [esp + 0x10]
-        fild dword ptr [edx + eax + 4]
-        fld st(2)
-        fcos
-        fstp qword ptr [esp + 0x3c]
-        fmul qword ptr [esp + 0x3c]
-        fxch st(1)
-        fstp qword ptr [esp + 0x10]
-        fadd qword ptr [esp + 0x10]
-        call _ftol
-        fsin
-        mov dword ptr [g_skidGeometryRecords + edi + 8], eax
-        mov dword ptr [g_skidGeometryRecords + edi + 12], 0
-        fild dword ptr [esp + 0x1c]
-        fxch st(1)
-        fstp qword ptr [esp + 0x44]
-        fstp qword ptr [esp + 0x24]
-        mov eax, dword ptr [ebx]
-        shl eax, 4
-        mov ecx, dword ptr [g_pRaceWheelModelGeometry563DA4]
-        lea edx, [eax + eax*2]
-        fild dword ptr [edx + ecx + 4]
-        fmul qword ptr [esp + 0x44]
-        fadd qword ptr [esp + 0x24]
-        call _ftol
-        mov ecx, dword ptr [g_pRaceWheelModelGeometry563DA4]
-        mov dword ptr [g_skidGeometryRecords + edi + 16], eax
-        mov eax, dword ptr [ebx]
-        shl eax, 4
-        lea edx, [eax + eax*2]
-        fild dword ptr [edx + ecx + 4]
-        fmul qword ptr [esp + 0x3c]
-        fsubr qword ptr [esp + 0x10]
-        call _ftol
-        mov dword ptr [g_skidGeometryRecords + edi + 20], eax
-        mov eax, dword ptr [g_pRaceWheelModelGeometry563DA4]
-        mov dword ptr [g_skidGeometryRecords + edi + 24], 0
-        mov ecx, dword ptr [ebx]
-        shl ecx, 4
-        lea edx, [ecx + ecx*2]
-        fild dword ptr [edx + eax + 4]
-        fmul qword ptr [esp + 0x44]
-        fsubr qword ptr [esp + 0x24]
-        call _ftol
-        mov dword ptr [g_skidGeometryRecords + edi + 28], eax
-        fld qword ptr [esi + 0x48]
-        mov ebp, dword ptr [esi + 0x2a0]
-        call _ftol
-        sub ebp, eax
-        mov eax, dword ptr [esp + 0x38]
-        mov dword ptr [g_skidGeometryRecords + edi + 32], ebp
-        mov dword ptr [g_skidGeometryRecords + edi + 36], eax
-        mov ebp, dword ptr [esi + 0x2b4]
-        fld qword ptr [esi + 0x50]
-        call _ftol
-        sub ebp, eax
-        mov dword ptr [g_skidGeometryRecords + edi + 40], ebp
-        mov ebp, dword ptr [esi + 0x2a4]
-        fld qword ptr [esi + 0x48]
-        call _ftol
-        sub ebp, eax
-        mov eax, dword ptr [esp + 0x38]
-        mov dword ptr [g_skidGeometryRecords + edi + 44], ebp
-        mov dword ptr [g_skidGeometryRecords + edi + 48], eax
-        mov ebp, dword ptr [esi + 0x2b8]
-        fld qword ptr [esi + 0x50]
-        call _ftol
-        sub ebp, eax
-        mov ecx, dword ptr [g_pRaceWheelModelGeometry563DA4]
-        mov dword ptr [g_skidGeometryRecords + edi + 52], ebp
-        mov eax, dword ptr [ebx]
-        shl eax, 4
-        lea edx, [eax + eax*2]
-        fild dword ptr [esp + 0x30]
-        fild dword ptr [edx + ecx + 4]
-        fmul qword ptr [esp + 0x3c]
-        fxch st(1)
-        fstp qword ptr [esp + 0x1c]
-        fadd qword ptr [esp + 0x1c]
-        call _ftol
-        mov dword ptr [g_skidGeometryRecords + edi + 56], eax
-        fild dword ptr [esp + 0x18]
-        mov dword ptr [g_skidGeometryRecords + edi + 60], 0
-        mov eax, dword ptr [ebx]
-        mov ecx, dword ptr [g_pRaceWheelModelGeometry563DA4]
-        shl eax, 4
-        fstp qword ptr [esp + 0x30]
-        lea edx, [eax + eax*2]
-        fild dword ptr [edx + ecx + 4]
-        fmul qword ptr [esp + 0x44]
-        fadd qword ptr [esp + 0x30]
-        call _ftol
-        mov dword ptr [g_skidGeometryRecords + edi + 64], eax
-        mov eax, dword ptr [g_pRaceWheelModelGeometry563DA4]
-        mov ecx, dword ptr [ebx]
-        shl ecx, 4
-        lea edx, [ecx + ecx*2]
-        fild dword ptr [edx + eax + 4]
-        fmul qword ptr [esp + 0x3c]
-        fsubr qword ptr [esp + 0x1c]
-        call _ftol
-        mov ecx, dword ptr [g_pRaceWheelModelGeometry563DA4]
-        mov dword ptr [g_skidGeometryRecords + edi + 68], eax
-        mov dword ptr [g_skidGeometryRecords + edi + 72], 0
-        mov eax, dword ptr [ebx]
-        shl eax, 4
-        lea edx, [eax + eax*2]
-        fild dword ptr [edx + ecx + 4]
-        fmul qword ptr [esp + 0x44]
-        fsubr qword ptr [esp + 0x30]
-        call _ftol
-        mov dword ptr [g_skidGeometryRecords + edi + 76], eax
-        fld qword ptr [esi + 0x48]
-        mov ebx, dword ptr [esi + 0x2a8]
-        call _ftol
-        sub ebx, eax
-        mov eax, dword ptr [esp + 0x38]
-        mov dword ptr [g_skidGeometryRecords + edi + 80], ebx
-        mov dword ptr [g_skidGeometryRecords + edi + 84], eax
-        mov ebx, dword ptr [esi + 0x2bc]
-        fld qword ptr [esi + 0x50]
-        call _ftol
-        sub ebx, eax
-        mov dword ptr [g_skidGeometryRecords + edi + 88], ebx
-        mov ebx, dword ptr [esi + 0x2ac]
-        fld qword ptr [esi + 0x48]
-        call _ftol
-        sub ebx, eax
-        mov eax, dword ptr [esp + 0x38]
-        mov dword ptr [g_skidGeometryRecords + edi + 92], ebx
-        mov dword ptr [g_skidGeometryRecords + edi + 96], eax
-        mov ebx, dword ptr [esi + 0x2c0]
-        fld qword ptr [esi + 0x50]
-        mov esi, 0x14
-        call _ftol
-        sub ebx, eax
-        mov eax, 2
-        mov dword ptr [g_skidGeometryRecords + edi + 100], ebx
-        mov dword ptr [g_skidGeometryRecords + edi + 104], esi
-        mov dword ptr [g_skidGeometryRecords + edi + 108], 0
-        mov dword ptr [g_skidGeometryRecords + edi + 112], 1
-        mov dword ptr [g_skidGeometryRecords + edi + 116], eax
-        mov edx, dword ptr [esp + 0x2c]
-        mov dword ptr [g_skidGeometryRecords + edi + 120], edx
-        mov dword ptr [g_skidGeometryRecords + edi + 124], esi
-        mov dword ptr [g_skidGeometryRecords + edi + 128], eax
-        mov eax, 5
-        mov dword ptr [g_skidGeometryRecords + edi + 132], 1
-        mov dword ptr [g_skidGeometryRecords + edi + 136], 3
-        mov ecx, 6
-        mov dword ptr [g_skidGeometryRecords + edi + 140], edx
-        mov dword ptr [g_skidGeometryRecords + edi + 144], esi
-        mov dword ptr [g_skidGeometryRecords + edi + 148], 4
-        mov dword ptr [g_skidGeometryRecords + edi + 152], eax
-        mov dword ptr [g_skidGeometryRecords + edi + 156], ecx
-        push 0
-        push esi
-        mov dword ptr [g_skidGeometryRecords + edi + 160], edx
-        push 0
-        mov dword ptr [g_skidGeometryRecords + edi + 164], esi
-        push 0xc8
-        mov dword ptr [g_skidGeometryRecords + edi + 168], ecx
-        push 0
-        mov dword ptr [g_skidGeometryRecords + edi + 172], eax
-        mov eax, dword ptr [g_skidObjectCursor]
-        mov ecx, dword ptr [g_pSkidObjectDescriptors]
-        mov dword ptr [g_skidGeometryRecords + edi + 176], 7
-        shl eax, 5
-        mov dword ptr [g_skidGeometryRecords + edi + 180], edx
-        add edi, offset g_skidGeometryRecords
-        add eax, ecx
-        push edi
-        push eax
-        call Lisa_SetDynamicObjectMesh
-        add esp, 0x1c
-        mov ecx, dword ptr [g_ActiveVehicleIndex]
-        mov eax, ecx
-        shl ecx, 8
-        add ecx, eax
-        lea edx, [ecx + ecx*8]
-        lea ebx, [eax + edx*2]
-        mov eax, dword ptr [g_pGameRacerStates]
-        fld qword ptr [eax + ebx*4 + 0x48]
-        call _ftol
-        mov edx, dword ptr [g_skidObjectCursor]
-        mov ecx, dword ptr [g_pSkidObjectDescriptors]
-        shl edx, 5
-        mov dword ptr [edx + ecx + 4], eax
-        mov eax, dword ptr [g_ActiveVehicleIndex]
-        mov ecx, eax
-        shl eax, 8
-        add eax, ecx
-        lea edx, [eax + eax*8]
-        lea eax, [ecx + edx*2]
-        mov ecx, dword ptr [g_pGameRacerStates]
-        fld qword ptr [ecx + eax*4 + 0x110]
-        fsin
-        lea eax, [ecx + eax*4]
-        fmul qword ptr [g_skidHeightOffset]
-        fld qword ptr [eax + 8]
-        call _ftol
-        mov dword ptr [esp + 0x18], eax
-        fild dword ptr [esp + 0x18]
-        faddp st(1), st(0)
-        call _ftol
-        mov ecx, dword ptr [g_skidObjectCursor]
-        shl ecx, 5
-        mov edx, dword ptr [g_pSkidObjectDescriptors]
-        mov dword ptr [ecx + edx + 8], eax
-        mov ecx, dword ptr [g_ActiveVehicleIndex]
-        mov eax, ecx
-        shl ecx, 8
-        add ecx, eax
-        lea edx, [ecx + ecx*8]
-        lea ebx, [eax + edx*2]
-        mov eax, dword ptr [g_pGameRacerStates]
-        fld qword ptr [eax + ebx*4 + 0x50]
-        call _ftol
-        mov ecx, dword ptr [g_skidObjectCursor]
-        mov edx, dword ptr [g_pSkidObjectDescriptors]
-        shl ecx, 5
-        mov dword ptr [ecx + edx + 0xc], eax
-        mov ecx, dword ptr [g_skidObjectCursor]
-        shl ecx, 5
-        mov edx, dword ptr [g_pSkidObjectDescriptors]
-        mov dword ptr [ecx + edx + 0x10], 0
-        mov ecx, dword ptr [g_skidObjectCursor]
-        mov edx, dword ptr [g_pSkidObjectDescriptors]
-        shl ecx, 5
-        mov dword ptr [ecx + edx + 0x14], 0
-        mov ecx, dword ptr [g_skidObjectCursor]
-        mov edx, dword ptr [g_pSkidObjectDescriptors]
-        shl ecx, 5
-        mov dword ptr [ecx + edx + 0x18], 0
-        mov eax, dword ptr [g_skidObjectCursor]
-        mov edx, dword ptr [g_pSkidObjectDescriptors]
-        shl eax, 5
-        add eax, edx
-        push eax
-        mov ecx, dword ptr [eax + 0x1c]
-        test ecx, ecx
-        je first_move_object
-        call Lisa_UpdateObjectSpatialGrid
-        add esp, 4
-        test eax, eax
-        je first_advance_cursor
-        push offset g_skidFirstMoveError
-        call Log_Printf
-        jmp first_move_cleanup
-    first_move_object:
-        call Lisa_MoveDynamicObject
-    first_move_cleanup:
-        add esp, 4
-    first_advance_cursor:
-        mov eax, dword ptr [g_skidObjectCursor]
-        inc eax
-        mov dword ptr [g_skidObjectCursor], eax
-        cmp eax, 0x2bc
-        jl first_save_corners
-        mov dword ptr [g_skidObjectCursor], 0
-        /* First pair: save four new corners and the last integer X/Z position. */
-    first_save_corners:
-        mov esi, dword ptr [g_ActiveVehicleIndex]
-        mov eax, esi
-        shl esi, 8
-        add esi, eax
-        lea ecx, [esi + esi*8]
-        lea esi, [eax + ecx*2]
-        mov eax, dword ptr [g_pGameRacerStates]
-        fld qword ptr [eax + esi*4 + 0x110]
-        fsin
-        lea esi, [eax + esi*4]
-        fmul qword ptr [g_skidHeightOffset]
-        fadd qword ptr [esi + 8]
-        call _ftol
-        mov dword ptr [esi + 0x2b0], eax
-        mov esi, dword ptr [g_ActiveVehicleIndex]
-        mov eax, esi
-        mov edx, dword ptr [g_pGameRacerStates]
-        shl esi, 8
-        add esi, eax
-        lea ecx, [esi + esi*8]
-        lea esi, [eax + ecx*2]
-        mov ecx, dword ptr [g_ActiveVehicleIndex]
-        lea esi, [edx + esi*4]
-        lea edx, [ecx + ecx*8]
-        mov eax, dword ptr [g_pGamePlayers]
-        lea ecx, [ecx + edx*2]
-        mov eax, dword ptr [eax + ecx*4]
-        mov ecx, dword ptr [g_pRaceWheelModelGeometry563DA4]
-        shl eax, 4
-        lea edx, [eax + eax*2]
-        fild dword ptr [edx + ecx + 4]
-        fmul qword ptr [esp + 0x3c]
-        fadd qword ptr [esp + 0x10]
-        call _ftol
-        fld qword ptr [esi + 0x48]
-        mov edi, eax
-        call _ftol
-        add edi, eax
-        mov dword ptr [esi + 0x2a0], edi
-        mov esi, dword ptr [g_ActiveVehicleIndex]
-        mov eax, esi
-        shl esi, 8
-        add esi, eax
-        lea ecx, [esi + esi*8]
-        lea esi, [eax + ecx*2]
-        mov eax, dword ptr [g_pGameRacerStates]
-        mov ecx, dword ptr [g_ActiveVehicleIndex]
-        nop
-        lea edx, [ecx + ecx*8]
-        lea esi, [eax + esi*4]
-        mov eax, dword ptr [g_pGamePlayers]
-        lea ecx, [ecx + edx*2]
-        mov eax, dword ptr [eax + ecx*4]
-        mov ecx, dword ptr [g_pRaceWheelModelGeometry563DA4]
-        shl eax, 4
-        lea edx, [eax + eax*2]
-        fild dword ptr [edx + ecx + 4]
-        fmul qword ptr [esp + 0x44]
-        fadd qword ptr [esp + 0x24]
-        call _ftol
-        mov edi, eax
-        fld qword ptr [esi + 0x50]
-        call _ftol
-        add edi, eax
-        mov dword ptr [esi + 0x2b4], edi
-        mov esi, dword ptr [g_ActiveVehicleIndex]
-        mov eax, esi
-        shl esi, 8
-        add esi, eax
-        lea ecx, [esi + esi*8]
-        lea esi, [eax + ecx*2]
-        mov eax, dword ptr [g_pGameRacerStates]
-        mov ecx, dword ptr [g_ActiveVehicleIndex]
-        nop
-        lea edx, [ecx + ecx*8]
-        lea esi, [eax + esi*4]
-        mov eax, dword ptr [g_pGamePlayers]
-        lea ecx, [ecx + edx*2]
-        mov eax, dword ptr [eax + ecx*4]
-        mov ecx, dword ptr [g_pRaceWheelModelGeometry563DA4]
-        shl eax, 4
-        lea edx, [eax + eax*2]
-        fild dword ptr [edx + ecx + 4]
-        fmul qword ptr [esp + 0x3c]
-        fsubr qword ptr [esp + 0x10]
-        call _ftol
-        fld qword ptr [esi + 0x48]
-        mov edi, eax
-        call _ftol
-        add edi, eax
-        mov dword ptr [esi + 0x2a4], edi
-        mov esi, dword ptr [g_ActiveVehicleIndex]
-        mov eax, esi
-        shl esi, 8
-        add esi, eax
-        lea ecx, [esi + esi*8]
-        lea esi, [eax + ecx*2]
-        mov eax, dword ptr [g_pGameRacerStates]
-        mov ecx, dword ptr [g_ActiveVehicleIndex]
-        nop
-        lea edx, [ecx + ecx*8]
-        lea esi, [eax + esi*4]
-        mov eax, dword ptr [g_pGamePlayers]
-        lea ecx, [ecx + edx*2]
-        mov eax, dword ptr [eax + ecx*4]
-        mov ecx, dword ptr [g_pRaceWheelModelGeometry563DA4]
-        shl eax, 4
-        lea edx, [eax + eax*2]
-        fild dword ptr [edx + ecx + 4]
-        fmul qword ptr [esp + 0x44]
-        fsubr qword ptr [esp + 0x24]
-        call _ftol
-        fld qword ptr [esi + 0x50]
-        mov edi, eax
-        call _ftol
-        add edi, eax
-        mov dword ptr [esi + 0x2b8], edi
-        mov esi, dword ptr [g_ActiveVehicleIndex]
-        mov eax, esi
-        shl esi, 8
-        add esi, eax
-        lea ecx, [esi + esi*8]
-        lea esi, [eax + ecx*2]
-        mov eax, dword ptr [g_pGameRacerStates]
-        mov ecx, dword ptr [g_ActiveVehicleIndex]
-        nop
-        lea esi, [eax + esi*4]
-        lea edx, [ecx + ecx*8]
-        lea ecx, [ecx + edx*2]
-        mov eax, dword ptr [g_pGamePlayers]
-        mov eax, dword ptr [eax + ecx*4]
-        mov ecx, dword ptr [g_pRaceWheelModelGeometry563DA4]
-        shl eax, 4
-        lea edx, [eax + eax*2]
-        fild dword ptr [edx + ecx + 4]
-        fmul qword ptr [esp + 0x3c]
-        fadd qword ptr [esp + 0x1c]
-        call _ftol
-        fld qword ptr [esi + 0x48]
-        mov edi, eax
-        call _ftol
-        add edi, eax
-        mov dword ptr [esi + 0x2a8], edi
-        mov esi, dword ptr [g_ActiveVehicleIndex]
-        mov eax, esi
-        shl esi, 8
-        add esi, eax
-        lea ecx, [esi + esi*8]
-        lea esi, [eax + ecx*2]
-        mov eax, dword ptr [g_pGameRacerStates]
-        mov ecx, dword ptr [g_ActiveVehicleIndex]
-        nop
-        lea edx, [ecx + ecx*8]
-        lea esi, [eax + esi*4]
-        mov eax, dword ptr [g_pGamePlayers]
-        lea ecx, [ecx + edx*2]
-        mov eax, dword ptr [eax + ecx*4]
-        mov ecx, dword ptr [g_pRaceWheelModelGeometry563DA4]
-        shl eax, 4
-        lea edx, [eax + eax*2]
-        fild dword ptr [edx + ecx + 4]
-        fmul qword ptr [esp + 0x44]
-        fadd qword ptr [esp + 0x30]
-        call _ftol
-        fld qword ptr [esi + 0x50]
-        mov edi, eax
-        call _ftol
-        add edi, eax
-        mov dword ptr [esi + 0x2bc], edi
-        mov esi, dword ptr [g_ActiveVehicleIndex]
-        mov eax, esi
-        shl esi, 8
-        add esi, eax
-        lea ecx, [esi + esi*8]
-        lea esi, [eax + ecx*2]
-        mov eax, dword ptr [g_pGameRacerStates]
-        mov ecx, dword ptr [g_ActiveVehicleIndex]
-        nop
-        lea edx, [ecx + ecx*8]
-        lea esi, [eax + esi*4]
-        mov eax, dword ptr [g_pGamePlayers]
-        lea ecx, [ecx + edx*2]
-        mov eax, dword ptr [eax + ecx*4]
-        mov ecx, dword ptr [g_pRaceWheelModelGeometry563DA4]
-        shl eax, 4
-        lea edx, [eax + eax*2]
-        fild dword ptr [edx + ecx + 4]
-        fmul qword ptr [esp + 0x3c]
-        fsubr qword ptr [esp + 0x1c]
-        call _ftol
-        mov edi, eax
-        fld qword ptr [esi + 0x48]
-        call _ftol
-        add edi, eax
-        mov dword ptr [esi + 0x2ac], edi
-        mov esi, dword ptr [g_ActiveVehicleIndex]
-        mov eax, esi
-        shl esi, 8
-        add esi, eax
-        lea ecx, [esi + esi*8]
-        lea esi, [eax + ecx*2]
-        mov eax, dword ptr [g_pGameRacerStates]
-        mov ecx, dword ptr [g_ActiveVehicleIndex]
-        nop
-        lea edx, [ecx + ecx*8]
-        lea esi, [eax + esi*4]
-        mov eax, dword ptr [g_pGamePlayers]
-        lea ecx, [ecx + edx*2]
-        mov ecx, dword ptr [eax + ecx*4]
-        mov eax, dword ptr [g_pRaceWheelModelGeometry563DA4]
-        shl ecx, 4
-        lea edx, [ecx + ecx*2]
-        fild dword ptr [edx + eax + 4]
-        fmul qword ptr [esp + 0x44]
-        fsubr qword ptr [esp + 0x30]
-        call _ftol
-        fld qword ptr [esi + 0x50]
-        mov edi, eax
-        call _ftol
-        add edi, eax
-        mov dword ptr [esi + 0x2c0], edi
-        mov esi, dword ptr [g_ActiveVehicleIndex]
-        mov eax, esi
-        shl esi, 8
-        add esi, eax
-        lea ecx, [esi + esi*8]
-        lea esi, [eax + ecx*2]
-        mov eax, dword ptr [g_pGameRacerStates]
-        fld qword ptr [eax + esi*4 + 0x48]
-        lea esi, [eax + esi*4]
-        call _ftol
-        mov dword ptr [esi + 0x2c4], eax
-        mov esi, dword ptr [g_ActiveVehicleIndex]
-        mov eax, esi
-        mov edx, dword ptr [g_pGameRacerStates]
-        shl esi, 8
-        add esi, eax
-        lea ecx, [esi + esi*8]
-        lea esi, [eax + ecx*2]
-        lea esi, [edx + esi*4]
-        fld qword ptr [esi + 0x50]
-        call _ftol
-        mov dword ptr [esi + 0x2c8], eax
-        /* Audio continuation uses surface modulo nine and preserves the original equality status gate. */
-    first_update_sound:
-        mov edi, dword ptr [g_ActiveVehicleIndex]
-        mov eax, edi
-        shl edi, 8
-        fld qword ptr [g_skidUpdateRemainder]
-        add edi, eax
-        lea ecx, [edi + edi*8]
-        lea edi, [eax + ecx*2]
-        mov eax, dword ptr [g_pGameRacerStates]
-        fild dword ptr [eax + edi*4 + 0x158]
-        lea edi, [eax + edi*4]
-        fxch st(1)
-        call _CIfmod
-        call _ftol
-        fild dword ptr [edi + 0x168]
-        fld qword ptr [g_skidUpdateRemainder]
-        mov esi, eax
-        call _CIfmod
-        mov dword ptr [esp + 0x10], esi
-        fild dword ptr [esp + 0x10]
-        fcompp
-        fnstsw ax
-        test ah, 0x40
-        mov eax, dword ptr [edi + 0x99c]
-        push eax
-        je first_replace_voice
-        call Audio_ResolveVoiceHandle
-        add esp, 4
-        mov edi, eax
-        test edi, edi
-        je second_material
-        mov ecx, dword ptr [g_ActiveVehicleIndex]
-        mov eax, ecx
-        shl ecx, 8
-        fild dword ptr [g_skidMaterialAudioData + esi*4 + 152]
-        add ecx, eax
-        lea edx, [ecx + ecx*8]
-        lea ebx, [eax + edx*2]
-        mov eax, dword ptr [g_pGameRacerStates]
-        fld qword ptr [eax + ebx*4 + 0x118]
-        fmul qword ptr [g_skidAudioUpdateScale]
-        faddp st(1), st(0)
-        call _ftol
-        mov dword ptr [edi + 0x10], eax
-        jmp second_material
-    first_replace_voice:
-        call Audio_ResolveVoiceHandle
-        add esp, 4
-        test eax, eax
-        je first_start_sound
-        mov dword ptr [eax + 0x10], 0
-    first_start_sound:
-        mov edi, dword ptr [g_ActiveVehicleIndex]
-        mov eax, edi
-        shl edi, 8
-        add edi, eax
-        lea ecx, [edi + edi*8]
-        lea edi, [eax + ecx*2]
-        mov eax, dword ptr [g_pGameRacerStates]
-        fld qword ptr [eax + edi*4 + 0x50]
-        lea edi, [eax + edi*4]
-        call _ftol
-        mov dword ptr [esp + 0x10], eax
-        sub esp, 4
-        fld qword ptr [edi + 0x48]
-        fild dword ptr [esp + 0x14]
-        fstp dword ptr [esp]
-        call _ftol
-        fld qword ptr [edi + 0x118]
-        fmul qword ptr [g_skidAudioSpeedScale]
-        fild dword ptr [g_skidMaterialAudioData + esi*4 + 152]
-        mov dword ptr [esp + 0x14], eax
-        sub esp, 4
-        push 0
-        fild dword ptr [esp + 0x1c]
-        fstp dword ptr [esp + 4]
-        faddp st(1), st(0)
-        call _ftol
-        push eax
-        mov eax, dword ptr [g_skidMaterialAudioData + esi*4 + 192]
-        push eax
-        push -1
-        push esi
-        push 1
-        push 0
-        call Race_PlaySpatialSound
-        add esp, 0x24
-        mov dword ptr [edi + 0x99c], eax
-        jmp second_material
-        /* First activation: seed corners with live extended operands, start sound (sample nine becomes four). */
-    first_begin_skid:
-        fld qword ptr [ebx + 0xf8]
-        fadd qword ptr [g_skidHalfPi]
-        mov ecx, dword ptr [g_ActiveVehicleIndex]
-        mov eax, dword ptr [g_pGamePlayers]
-        lea edx, [ecx + ecx*8]
-        fld st(0)
-        fcos
-        lea ecx, [ecx + edx*2]
-        mov eax, dword ptr [eax + ecx*4]
-        shl eax, 4
-        mov ecx, dword ptr [g_pRaceWheelModelGeometry563DA4]
-        lea edx, [eax + eax*2]
-        fild dword ptr [edx + ecx + 8]
-        fmul st(1), st(0)
-        fld st(1)
-        call _ftol
-        fxch st(2)
-        fsin
-        mov ebp, eax
-        fmul st(0), st(2)
-        fst st(2)
-        call _ftol
-        fchs
-        mov edi, eax
-        call _ftol
-        fchs
-        mov dword ptr [esp + 0x30], eax
-        call _ftol
-        mov dword ptr [esp + 0x18], eax
-        fild dword ptr [ebx + 0x2c8]
-        fild dword ptr [ebx + 0x2c4]
-        fxch st(1)
-        fsubr qword ptr [ebx + 0x50]
-        fxch st(1)
-        fsubr qword ptr [ebx + 0x48]
-        mov dword ptr [esi], 1
-        mov esi, dword ptr [g_ActiveVehicleIndex]
-        mov eax, esi
-        mov edx, dword ptr [g_pGameRacerStates]
-        fpatan
-        shl esi, 8
-        add esi, eax
-        lea ecx, [esi + esi*8]
-        lea esi, [eax + ecx*2]
-        lea esi, [edx + esi*4]
-        fld qword ptr [esi + 0x110]
-        fsin
-        fmul qword ptr [g_skidHeightOffset]
-        fadd qword ptr [esi + 8]
-        call _ftol
-        mov dword ptr [esi + 0x2b0], eax
-        mov esi, dword ptr [g_ActiveVehicleIndex]
-        mov eax, esi
-        mov edx, dword ptr [g_pGameRacerStates]
-        fadd qword ptr [g_skidHalfPi]
-        shl esi, 8
-        mov dword ptr [esp + 0x10], ebp
-        add esi, eax
-        lea ecx, [esi + esi*8]
-        lea esi, [eax + ecx*2]
-        mov ecx, dword ptr [g_ActiveVehicleIndex]
-        lea esi, [edx + esi*4]
-        lea edx, [ecx + ecx*8]
-        mov eax, dword ptr [g_pGamePlayers]
-        lea ecx, [ecx + edx*2]
-        mov eax, dword ptr [eax + ecx*4]
-        mov ecx, dword ptr [g_pRaceWheelModelGeometry563DA4]
-        shl eax, 4
-        lea edx, [eax + eax*2]
-        fild dword ptr [esp + 0x10]
-        fild dword ptr [edx + ecx + 4]
-        fld st(2)
-        fcos
-        fmul st(1), st(0)
-        fxch st(1)
-        fadd st(0), st(2)
-        call _ftol
-        mov ebx, eax
-        fld qword ptr [esi + 0x48]
-        call _ftol
-        add ebx, eax
-        mov dword ptr [esi + 0x2a0], ebx
-        mov esi, dword ptr [g_ActiveVehicleIndex]
-        mov eax, esi
-        shl esi, 8
-        fxch st(2)
-        fsin
-        add esi, eax
-        mov dword ptr [esp + 0x10], edi
-        lea ecx, [esi + esi*8]
-        lea esi, [eax + ecx*2]
-        mov eax, dword ptr [g_pGameRacerStates]
-        mov ecx, dword ptr [g_ActiveVehicleIndex]
-        lea esi, [eax + esi*4]
-        lea edx, [ecx + ecx*8]
-        mov eax, dword ptr [g_pGamePlayers]
-        lea ecx, [ecx + edx*2]
-        mov eax, dword ptr [eax + ecx*4]
-        shl eax, 4
-        mov ecx, dword ptr [g_pRaceWheelModelGeometry563DA4]
-        lea edx, [eax + eax*2]
-        fild dword ptr [esp + 0x10]
-        fild dword ptr [edx + ecx + 4]
-        fmul st(0), st(2)
-        fadd st(0), st(1)
-        call _ftol
-        mov edi, eax
-        fld qword ptr [esi + 0x50]
-        call _ftol
-        add edi, eax
-        mov dword ptr [esi + 0x2b4], edi
-        mov esi, dword ptr [g_ActiveVehicleIndex]
-        mov eax, esi
-        shl esi, 8
-        add esi, eax
-        lea ecx, [esi + esi*8]
-        lea esi, [eax + ecx*2]
-        mov eax, dword ptr [g_pGameRacerStates]
-        mov ecx, dword ptr [g_ActiveVehicleIndex]
-        nop
-        lea edx, [ecx + ecx*8]
-        lea esi, [eax + esi*4]
-        mov eax, dword ptr [g_pGamePlayers]
-        lea ecx, [ecx + edx*2]
-        mov eax, dword ptr [eax + ecx*4]
-        mov ecx, dword ptr [g_pRaceWheelModelGeometry563DA4]
-        shl eax, 4
-        lea edx, [eax + eax*2]
-        fild dword ptr [edx + ecx + 4]
-        fmul st(0), st(4)
-        fsubr st(0), st(3)
-        call _ftol
-        mov edi, eax
-        fld qword ptr [esi + 0x48]
-        call _ftol
-        add edi, eax
-        mov dword ptr [esi + 0x2a4], edi
-        mov esi, dword ptr [g_ActiveVehicleIndex]
-        mov eax, esi
-        shl esi, 8
-        add esi, eax
-        lea ecx, [esi + esi*8]
-        lea esi, [eax + ecx*2]
-        mov eax, dword ptr [g_pGameRacerStates]
-        mov ecx, dword ptr [g_ActiveVehicleIndex]
-        nop
-        lea edx, [ecx + ecx*8]
-        lea esi, [eax + esi*4]
-        mov eax, dword ptr [g_pGamePlayers]
-        lea ecx, [ecx + edx*2]
-        mov eax, dword ptr [eax + ecx*4]
-        mov ecx, dword ptr [g_pRaceWheelModelGeometry563DA4]
-        shl eax, 4
-        lea edx, [eax + eax*2]
-        fild dword ptr [edx + ecx + 4]
-        fmul st(0), st(2)
-        fsubp st(1), st(0)
-        call _ftol
-        mov edi, eax
-        fld qword ptr [esi + 0x50]
-        call _ftol
-        add edi, eax
-        mov dword ptr [esi + 0x2b8], edi
-        mov esi, dword ptr [g_ActiveVehicleIndex]
-        mov eax, esi
-        shl esi, 8
-        add esi, eax
-        lea ecx, [esi + esi*8]
-        lea esi, [eax + ecx*2]
-        mov eax, dword ptr [g_pGameRacerStates]
-        mov ecx, dword ptr [g_ActiveVehicleIndex]
-        nop
-        lea edx, [ecx + ecx*8]
-        lea esi, [eax + esi*4]
-        mov eax, dword ptr [g_pGamePlayers]
-        lea ecx, [ecx + edx*2]
-        mov eax, dword ptr [eax + ecx*4]
-        mov ecx, dword ptr [g_pRaceWheelModelGeometry563DA4]
-        shl eax, 4
-        lea edx, [eax + eax*2]
-        fild dword ptr [esp + 0x30]
-        fild dword ptr [edx + ecx + 4]
-        fmul st(0), st(4)
-        fadd st(0), st(1)
-        call _ftol
-        mov edi, eax
-        fld qword ptr [esi + 0x48]
-        call _ftol
-        add edi, eax
-        mov dword ptr [esi + 0x2a8], edi
-        mov esi, dword ptr [g_ActiveVehicleIndex]
-        mov eax, esi
-        shl esi, 8
-        add esi, eax
-        lea ecx, [esi + esi*8]
-        lea esi, [eax + ecx*2]
-        mov eax, dword ptr [g_pGameRacerStates]
-        mov ecx, dword ptr [g_ActiveVehicleIndex]
-        nop
-        lea edx, [ecx + ecx*8]
-        lea esi, [eax + esi*4]
-        mov eax, dword ptr [g_pGamePlayers]
-        lea ecx, [ecx + edx*2]
-        mov eax, dword ptr [eax + ecx*4]
-        mov ecx, dword ptr [g_pRaceWheelModelGeometry563DA4]
-        shl eax, 4
-        lea edx, [eax + eax*2]
-        fild dword ptr [esp + 0x18]
-        fild dword ptr [edx + ecx + 4]
-        fmul st(0), st(3)
-        fxch st(1)
-        fstp qword ptr [esp + 0x10]
-        fadd qword ptr [esp + 0x10]
-        call _ftol
-        mov edi, eax
-        fld qword ptr [esi + 0x50]
-        call _ftol
-        add edi, eax
-        mov dword ptr [esi + 0x2bc], edi
-        mov esi, dword ptr [g_ActiveVehicleIndex]
-        mov eax, esi
-        shl esi, 8
-        add esi, eax
-        lea ecx, [esi + esi*8]
-        lea esi, [eax + ecx*2]
-        mov eax, dword ptr [g_pGameRacerStates]
-        mov ecx, dword ptr [g_ActiveVehicleIndex]
-        nop
-        lea edx, [ecx + ecx*8]
-        lea esi, [eax + esi*4]
-        mov eax, dword ptr [g_pGamePlayers]
-        lea ecx, [ecx + edx*2]
-        mov ecx, dword ptr [eax + ecx*4]
-        mov eax, dword ptr [g_pRaceWheelModelGeometry563DA4]
-        shl ecx, 4
-        lea edx, [ecx + ecx*2]
-        fxch st(3)
-        fimul dword ptr [edx + eax + 4]
-        fsubr st(0), st(3)
-        call _ftol
-        mov edi, eax
-        fld qword ptr [esi + 0x48]
-        call _ftol
-        add edi, eax
-        mov dword ptr [esi + 0x2ac], edi
-        mov esi, dword ptr [g_ActiveVehicleIndex]
-        mov eax, esi
-        shl esi, 8
-        add esi, eax
-        lea ecx, [esi + esi*8]
-        lea esi, [eax + ecx*2]
-        mov eax, dword ptr [g_pGameRacerStates]
-        mov ecx, dword ptr [g_ActiveVehicleIndex]
-        nop
-        lea edx, [ecx + ecx*8]
-        lea esi, [eax + esi*4]
-        mov eax, dword ptr [g_pGamePlayers]
-        lea ecx, [ecx + edx*2]
-        mov ecx, dword ptr [eax + ecx*4]
-        mov eax, dword ptr [g_pRaceWheelModelGeometry563DA4]
-        shl ecx, 4
-        lea edx, [ecx + ecx*2]
-        fild dword ptr [edx + eax + 4]
-        fmulp st(1), st(0)
-        fsubr qword ptr [esp + 0x10]
-        call _ftol
-        mov edi, eax
-        fld qword ptr [esi + 0x50]
-        call _ftol
-        add edi, eax
-        mov dword ptr [esi + 0x2c0], edi
-        mov esi, dword ptr [g_ActiveVehicleIndex]
-        mov eax, esi
-        shl esi, 8
-        add esi, eax
-        lea ecx, [esi + esi*8]
-        lea esi, [eax + ecx*2]
-        mov eax, dword ptr [g_pGameRacerStates]
-        lea esi, [eax + esi*4]
-        fld qword ptr [esi + 0x48]
-        call _ftol
-        mov dword ptr [esi + 0x2c4], eax
-        mov esi, dword ptr [g_ActiveVehicleIndex]
-        mov eax, esi
-        mov edx, dword ptr [g_pGameRacerStates]
-        shl esi, 8
-        add esi, eax
-        lea ecx, [esi + esi*8]
-        lea esi, [eax + ecx*2]
-        lea esi, [edx + esi*4]
-        fld qword ptr [esi + 0x50]
-        call _ftol
-        mov dword ptr [esi + 0x2c8], eax
-        mov esi, dword ptr [g_ActiveVehicleIndex]
-        mov eax, esi
-        mov edx, dword ptr [g_pGameRacerStates]
-        shl esi, 8
-        add esi, eax
-        lea ecx, [esi + esi*8]
-        lea esi, [eax + ecx*2]
-        lea esi, [edx + esi*4]
-        fld qword ptr [g_skidInitialRemainder]
-        fild dword ptr [esi + 0x158]
-        fxch st(1)
-        call _CIfmod
-        call _ftol
-        fstp st(0)
-        fstp st(0)
-        cmp eax, 9
-        mov edi, eax
-        jne first_initial_sample
-        mov edi, 4
-    first_initial_sample:
-        fld qword ptr [esi + 0x50]
-        call _ftol
-        fld qword ptr [esi + 0x48]
-        mov dword ptr [esp + 0x10], eax
-        sub esp, 4
-        fild dword ptr [esp + 0x14]
-        fstp dword ptr [esp]
-        call _ftol
-        fld qword ptr [esi + 0x118]
-        fmul qword ptr [g_skidAudioSpeedScale]
-        fild dword ptr [g_skidMaterialAudioData + edi*4 + 152]
-        mov dword ptr [esp + 0x14], eax
-        sub esp, 4
-        push 0
-        fild dword ptr [esp + 0x1c]
-        fstp dword ptr [esp + 4]
-        faddp st(1), st(0)
-        call _ftol
-        push eax
-        mov eax, dword ptr [g_skidMaterialAudioData + edi*4 + 192]
-        push eax
-        push -1
-        push edi
-        push 1
-        push 0
-        call Race_PlaySpatialSound
-        add esp, 0x24
-        mov dword ptr [esi + 0x99c], eax
-        jmp second_material
-    first_stop_skid:
-        mov eax, dword ptr [ebx + 0x298]
-        cmp eax, 1
-        jne first_clear_skid
-        mov eax, dword ptr [ebx + 0x99c]
-        push eax
-        call Audio_ResolveVoiceHandle
-        add esp, 4
-        test eax, eax
-        je first_clear_skid
-        mov dword ptr [eax + 0x10], 0
-    first_clear_skid:
-        mov ecx, dword ptr [g_ActiveVehicleIndex]
-        mov eax, ecx
-        shl ecx, 8
-        add ecx, eax
-        lea edx, [ecx + ecx*8]
-        lea ebx, [eax + edx*2]
-        mov eax, dword ptr [g_pGameRacerStates]
-        mov dword ptr [eax + ebx*4 + 0x298], 0
-        /* Second pair: an independent material/slip path; no first-pair force flag override. */
-    second_material:
-        mov ebx, dword ptr [g_ActiveVehicleIndex]
-        mov eax, ebx
-        shl ebx, 8
-        add ebx, eax
-        lea ecx, [ebx + ebx*8]
-        lea ebx, [eax + ecx*2]
-        mov eax, dword ptr [g_pGameRacerStates]
-        mov ecx, dword ptr [eax + ebx*4 + 0x150]
-        lea ebx, [eax + ebx*4]
-        test ecx, ecx
-        jl second_invalid_material
-        cmp ecx, 0x28
-        jge second_invalid_material
-        mov edx, dword ptr [g_skidMaterialAudioData + ecx*4]
-        mov dword ptr [esp + 0x2c], edx
-        jmp second_slip_gate
-    second_invalid_material:
-        mov dword ptr [esp + 0x2c], 0xffffffff
-    second_slip_gate:
-        fld qword ptr [ebx + 0xa0]
-        fcomp qword ptr [g_skidSlipFirstLow]
-        fnstsw ax
-        test ah, 0x41
-        jne second_enable_gate
-        fld qword ptr [ebx + 0xa0]
-        fcomp qword ptr [g_skidSlipFirstHigh]
-        fnstsw ax
-        test ah, 1
-        jne second_active_skid
-    second_enable_gate:
-        fld qword ptr [ebx + 0xa0]
-        fcomp qword ptr [g_skidSlipSecondLow]
-        fnstsw ax
-        test ah, 0x41
-        jne second_stop_skid
-        fld qword ptr [ebx + 0xa0]
-        fcomp qword ptr [g_skidSlipSecondHigh]
-        fnstsw ax
-        test ah, 1
-        je second_stop_skid
-        /* Second active pair: optional two particles, with the original random and store order. */
-    second_active_skid:
-        fld qword ptr [ebx + 0x118]
-        fcomp qword ptr [g_skidInitialRemainder]
-        fnstsw ax
-        test ah, 0x41
-        jne second_stop_skid
-        xor esi, esi
-        mov eax, dword ptr [ebx + 0x270]
-        cmp eax, esi
-        jne second_stop_skid
-        mov eax, dword ptr [esp + 0x2c]
-        cmp eax, -1
-        je second_stop_skid
-        mov eax, dword ptr [ebx + 0x29c]
-        lea ebp, [ebx + 0x29c]
-        mov edi, 1
-        cmp eax, edi
-        jne second_begin_skid
-        cmp ecx, 5
-        je second_segment_distance
-        mov eax, dword ptr [ebx + 0x154]
-        cmp eax, 5
-        je second_segment_distance
-        cmp ecx, 0xf
-        je second_segment_distance
-        cmp eax, 0xf
-        je second_segment_distance
-        cmp ecx, 0x19
-        je second_segment_distance
-        cmp eax, 0x19
-        je second_segment_distance
-        mov eax, dword ptr [g_raceSetting563BE0]
-        cmp eax, edi
-        jne second_segment_distance
-        fld qword ptr [ebx + 0xf8]
-        fadd qword ptr [g_skidHalfPi]
-        mov ecx, dword ptr [g_ActiveVehicleIndex]
-        mov eax, dword ptr [g_pGamePlayers]
-        lea edx, [ecx + ecx*8]
-        fld st(0)
-        fcos
-        lea ecx, [ecx + edx*2]
-        mov ecx, dword ptr [eax + ecx*4]
-        shl ecx, 4
-        mov eax, dword ptr [g_pRaceWheelModelGeometry563DA4]
-        lea edx, [ecx + ecx*2]
-        fild dword ptr [edx + eax + 8]
-        fxch st(2)
-        fsin
-        fxch st(1)
-        fmul st(0), st(2)
-        fstp qword ptr [esp + 0x10]
-        fmulp st(1), st(0)
-        fstp qword ptr [esp + 0x24]
-        call Random_GetUnitFloat
-        fmul qword ptr [g_skidRandomSpan]
-        mov ebx, dword ptr [g_ActiveVehicleIndex]
-        mov dword ptr [g_raceParticleScratch], edi
-        mov eax, ebx
-        fadd qword ptr [g_skidRandomBase]
-        shl ebx, 8
-        add ebx, eax
-        fstp qword ptr [esp + 0x1c]
-        lea ecx, [ebx + ebx*8]
-        lea ebx, [eax + ecx*2]
-        mov eax, dword ptr [g_pGameRacerStates]
-        fld qword ptr [eax + ebx*4 + 0x68]
-        fadd qword ptr [esp + 0x10]
-        lea ebx, [eax + ebx*4]
-        fmul qword ptr [g_skidPositionScale]
-        call _ftol
-        mov dword ptr [g_raceParticleScratch + 4], eax
-        fld qword ptr [ebx + 8]
-        fmul qword ptr [g_skidPositionScale]
-        call _ftol
-        mov dword ptr [g_raceParticleScratch + 8], eax
-        fld qword ptr [ebx + 0x70]
-        fadd qword ptr [esp + 0x24]
-        fmul qword ptr [g_skidPositionScale]
-        mov ebx, 0x400
-        call _ftol
-        mov dword ptr [g_raceParticleScratch + 12], eax
-        call Random_GetUnitFloat
-        fmul qword ptr [g_skidRandomVelocityScale]
-        call _ftol
-        mov dword ptr [g_raceParticleScratch + 16], eax
-        mov dword ptr [g_raceParticleScratch + 20], ebx
-        call Random_GetUnitFloat
-        fmul qword ptr [g_skidRandomVelocityScale]
-        call _ftol
-        mov dword ptr [g_raceParticleScratch + 24], eax
-        mov dword ptr [g_raceParticleScratch + 32], esi
-        fld qword ptr [esp + 0x1c]
-        fmul qword ptr [g_skidPositionScale]
-        mov dword ptr [g_raceParticleScratch + 28], 0x200
-        mov dword ptr [g_raceParticleScratch + 36], 4
-        mov dword ptr [g_raceParticleScratch + 40], esi
-        call _ftol
-        mov dword ptr [g_raceParticleScratch + 44], eax
-        call Random_GetUnitFloat
-        fmul qword ptr [g_skidAudioSpeedScale]
-        fadd qword ptr [g_skidParticleVerticalBase]
-        fmul qword ptr [g_skidPositionScale]
-        call _ftol
-        mov dword ptr [g_raceParticleScratch + 48], eax
-        call Random_GetUnitFloat
-        fmul qword ptr [g_skidParticleDrag]
-        fadd qword ptr [g_skidParticleDrag]
-        fmul qword ptr [g_skidPositionScale]
-        call _ftol
-        mov dword ptr [g_raceParticleScratch + 52], eax
-        mov dword ptr [g_raceParticleScratch + 60], esi
-        mov dword ptr [g_raceParticleScratch + 64], esi
-        mov dword ptr [g_raceParticleScratch + 68], esi
-        mov dword ptr [g_raceParticleScratch + 72], esi
-        mov dword ptr [g_raceParticleScratch + 76], esi
-        fld qword ptr [g_skidSpeedThreshold]
-        fdiv qword ptr [esp + 0x1c]
-        mov dword ptr [g_raceParticleScratch + 84], esi
-        mov dword ptr [g_raceParticleScratch + 80], esi
-        mov dword ptr [g_raceParticleScratch + 56], offset g_raceSmokeFrames
-        call _ftol
-        push offset g_raceParticleScratch
-        mov dword ptr [g_raceParticleScratch + 88], eax
-        call sub_00434380
-        add esp, 4
-        mov ecx, dword ptr [g_ActiveVehicleIndex]
-        mov eax, ecx
-        shl ecx, 8
-        add ecx, eax
-        lea edx, [ecx + ecx*8]
-        mov ecx, dword ptr [g_ActiveVehicleIndex]
-        lea ebp, [eax + edx*2]
-        mov eax, dword ptr [g_pGameRacerStates]
-        mov edx, dword ptr [g_pGamePlayers]
-        fld qword ptr [eax + ebp*4 + 0xf8]
-        fsub qword ptr [g_skidHalfPi]
-        lea eax, [ecx + ecx*8]
-        fld st(0)
-        fcos
-        lea ecx, [ecx + eax*2]
-        mov ecx, dword ptr [edx + ecx*4]
-        mov eax, dword ptr [g_pRaceWheelModelGeometry563DA4]
-        shl ecx, 4
-        lea edx, [ecx + ecx*2]
-        fild dword ptr [edx + eax + 8]
-        fxch st(2)
-        fsin
-        fxch st(1)
-        fmul st(0), st(2)
-        fstp qword ptr [esp + 0x10]
-        fmulp st(1), st(0)
-        fstp qword ptr [esp + 0x24]
-        call Random_GetUnitFloat
-        fmul qword ptr [g_skidRandomSpan]
-        mov dword ptr [g_raceParticleScratch], edi
-        mov edi, dword ptr [g_ActiveVehicleIndex]
-        mov eax, edi
-        fadd qword ptr [g_skidRandomBase]
-        fstp qword ptr [esp + 0x1c]
-        shl edi, 8
-        add edi, eax
-        lea ecx, [edi + edi*8]
-        lea edi, [eax + ecx*2]
-        mov eax, dword ptr [g_pGameRacerStates]
-        fld qword ptr [eax + edi*4 + 0x68]
-        fadd qword ptr [esp + 0x10]
-        lea edi, [eax + edi*4]
-        fmul qword ptr [g_skidPositionScale]
-        call _ftol
-        mov dword ptr [g_raceParticleScratch + 4], eax
-        fld qword ptr [edi + 8]
-        fmul qword ptr [g_skidPositionScale]
-        call _ftol
-        mov dword ptr [g_raceParticleScratch + 8], eax
-        fld qword ptr [edi + 0x70]
-        fadd qword ptr [esp + 0x24]
-        fmul qword ptr [g_skidPositionScale]
-        call _ftol
-        mov dword ptr [g_raceParticleScratch + 12], eax
-        call Random_GetUnitFloat
-        fmul qword ptr [g_skidRandomVelocityScale]
-        call _ftol
-        mov dword ptr [g_raceParticleScratch + 16], eax
-        mov dword ptr [g_raceParticleScratch + 20], ebx
-        call Random_GetUnitFloat
-        fmul qword ptr [g_skidRandomVelocityScale]
-        call _ftol
-        mov dword ptr [g_raceParticleScratch + 24], eax
-        mov dword ptr [g_raceParticleScratch + 32], esi
-        fld qword ptr [esp + 0x1c]
-        fmul qword ptr [g_skidPositionScale]
-        mov dword ptr [g_raceParticleScratch + 28], 0x200
-        mov dword ptr [g_raceParticleScratch + 36], 4
-        mov dword ptr [g_raceParticleScratch + 40], esi
-        call _ftol
-        mov dword ptr [g_raceParticleScratch + 44], eax
-        call Random_GetUnitFloat
-        fmul qword ptr [g_skidAudioSpeedScale]
-        fadd qword ptr [g_skidParticleVerticalBase]
-        fmul qword ptr [g_skidPositionScale]
-        call _ftol
-        mov dword ptr [g_raceParticleScratch + 48], eax
-        call Random_GetUnitFloat
-        fmul qword ptr [g_skidParticleDrag]
-        fadd qword ptr [g_skidParticleDrag]
-        fmul qword ptr [g_skidPositionScale]
-        call _ftol
-        mov dword ptr [g_raceParticleScratch + 52], eax
-        mov dword ptr [g_raceParticleScratch + 60], esi
-        mov dword ptr [g_raceParticleScratch + 64], esi
-        mov dword ptr [g_raceParticleScratch + 68], esi
-        mov dword ptr [g_raceParticleScratch + 72], esi
-        mov dword ptr [g_raceParticleScratch + 76], esi
-        mov dword ptr [g_raceParticleScratch + 80], esi
-        mov dword ptr [g_raceParticleScratch + 84], esi
-        mov dword ptr [g_raceParticleScratch + 56], offset g_raceSmokeFrames
-        fld qword ptr [g_skidSpeedThreshold]
-        fdiv qword ptr [esp + 0x1c]
-        call _ftol
-        mov dword ptr [g_raceParticleScratch + 88], eax
-        push offset g_raceParticleScratch
-        call sub_00434380
-        add esp, 4
-        /* Second movement/ring path; its x87 retained operands differ from the first path. */
-    second_segment_distance:
-        mov esi, dword ptr [g_ActiveVehicleIndex]
-        mov eax, esi
-        shl esi, 8
-        add esi, eax
-        lea ecx, [esi + esi*8]
-        lea esi, [eax + ecx*2]
-        mov eax, dword ptr [g_pGameRacerStates]
-        fild dword ptr [eax + esi*4 + 0x2f4]
-        fild dword ptr [eax + esi*4 + 0x2f0]
-        fxch st(1)
-        fsubr qword ptr [eax + esi*4 + 0x70]
-        fxch st(1)
-        fsubr qword ptr [eax + esi*4 + 0x68]
-        lea esi, [eax + esi*4]
-        fxch st(1)
-        fst qword ptr [esp + 0x10]
-        fmul st(0), st(0)
-        fxch st(1)
-        fst qword ptr [esp + 0x24]
-        fmul st(0), st(0)
-        faddp st(1), st(0)
-        fsqrt
-        fcomp qword ptr [g_skidSegmentDistance]
-        fnstsw ax
-        test ah, 0x41
-        jne effects_return
-        mov eax, dword ptr [g_raceSetting552E58]
-        cmp eax, 1
-        jne effects_return
-        fld qword ptr [esi + 0xf8]
-        fadd qword ptr [g_skidHalfPi]
-        mov ebx, dword ptr [g_ActiveVehicleIndex]
-        mov eax, dword ptr [g_pGamePlayers]
-        lea ecx, [ebx + ebx*8]
-        lea ebx, [ebx + ecx*2]
-        mov ecx, dword ptr [g_pRaceWheelModelGeometry563DA4]
-        fld st(0)
-        fcos
-        lea ebx, [eax + ebx*4]
-        mov eax, dword ptr [ebx]
-        shl eax, 4
-        lea edx, [eax + eax*2]
-        fild dword ptr [edx + ecx + 8]
-        fmul st(1), st(0)
-        fld st(1)
-        call _ftol
-        fxch st(2)
-        fsin
-        mov ebp, eax
-        fmul st(0), st(2)
-        fst st(2)
-        call _ftol
-        fchs
-        mov dword ptr [esp + 0x1c], eax
-        call _ftol
-        fchs
-        mov dword ptr [esp + 0x30], eax
-        call _ftol
-        mov dword ptr [esp + 0x18], eax
-        fld qword ptr [esp + 0x10]
-        fld qword ptr [esp + 0x24]
-        fpatan
-        fld qword ptr [esi + 0x110]
-        fsin
-        fmul qword ptr [g_skidHeightOffset]
-        fadd qword ptr [esi + 8]
-        call _ftol
-        sub eax, dword ptr [esi + 0x2dc]
-        mov dword ptr [esp + 0x38], eax
-        mov eax, dword ptr [g_skidObjectCursor]
-        mov edx, eax
-        fadd qword ptr [g_skidHalfPi]
-        shl eax, 2
-        lea ecx, [eax + eax*2]
-        lea edx, [edx + ecx*4]
-        mov dword ptr [esp + 0x10], ebp
-        lea edi, [edx*4]
-        mov dword ptr [g_skidGeometryRecords + edi], 8
-        mov dword ptr [g_skidGeometryRecords + edi + 4], 4
-        mov eax, dword ptr [ebx]
-        shl eax, 4
-        mov ecx, dword ptr [g_pRaceWheelModelGeometry563DA4]
-        lea edx, [eax + eax*2]
-        fild dword ptr [esp + 0x10]
-        fild dword ptr [edx + ecx + 4]
-        fld st(2)
-        fcos
-        fstp qword ptr [esp + 0x3c]
-        fmul qword ptr [esp + 0x3c]
-        fxch st(1)
-        fstp qword ptr [esp + 0x10]
-        fadd qword ptr [esp + 0x10]
-        call _ftol
-        fsin
-        mov dword ptr [g_skidGeometryRecords + edi + 8], eax
-        mov dword ptr [g_skidGeometryRecords + edi + 12], 0
-        fild dword ptr [esp + 0x1c]
-        fxch st(1)
-        fstp qword ptr [esp + 0x44]
-        fstp qword ptr [esp + 0x24]
-        mov ecx, dword ptr [ebx]
-        shl ecx, 4
-        mov eax, dword ptr [g_pRaceWheelModelGeometry563DA4]
-        lea edx, [ecx + ecx*2]
-        fild dword ptr [edx + eax + 4]
-        fmul qword ptr [esp + 0x44]
-        fadd qword ptr [esp + 0x24]
-        call _ftol
-        mov dword ptr [g_skidGeometryRecords + edi + 16], eax
-        mov eax, dword ptr [g_pRaceWheelModelGeometry563DA4]
-        mov ecx, dword ptr [ebx]
-        shl ecx, 4
-        lea edx, [ecx + ecx*2]
-        fild dword ptr [edx + eax + 4]
-        fmul qword ptr [esp + 0x3c]
-        fsubr qword ptr [esp + 0x10]
-        call _ftol
-        mov dword ptr [g_skidGeometryRecords + edi + 20], eax
-        mov eax, dword ptr [g_pRaceWheelModelGeometry563DA4]
-        mov dword ptr [g_skidGeometryRecords + edi + 24], 0
-        mov ecx, dword ptr [ebx]
-        shl ecx, 4
-        lea edx, [ecx + ecx*2]
-        fild dword ptr [edx + eax + 4]
-        fmul qword ptr [esp + 0x44]
-        fsubr qword ptr [esp + 0x24]
-        call _ftol
-        mov dword ptr [g_skidGeometryRecords + edi + 28], eax
-        fld qword ptr [esi + 0x68]
-        mov ebp, dword ptr [esi + 0x2cc]
-        call _ftol
-        sub ebp, eax
-        mov eax, dword ptr [esp + 0x38]
-        mov dword ptr [g_skidGeometryRecords + edi + 32], ebp
-        mov dword ptr [g_skidGeometryRecords + edi + 36], eax
-        mov ebp, dword ptr [esi + 0x2e0]
-        fld qword ptr [esi + 0x70]
-        call _ftol
-        sub ebp, eax
-        mov dword ptr [g_skidGeometryRecords + edi + 40], ebp
-        mov ebp, dword ptr [esi + 0x2d0]
-        fld qword ptr [esi + 0x68]
-        call _ftol
-        sub ebp, eax
-        mov eax, dword ptr [esp + 0x38]
-        mov dword ptr [g_skidGeometryRecords + edi + 44], ebp
-        mov dword ptr [g_skidGeometryRecords + edi + 48], eax
-        mov ebp, dword ptr [esi + 0x2e4]
-        fld qword ptr [esi + 0x70]
-        call _ftol
-        sub ebp, eax
-        mov eax, dword ptr [g_pRaceWheelModelGeometry563DA4]
-        mov dword ptr [g_skidGeometryRecords + edi + 52], ebp
-        mov ecx, dword ptr [ebx]
-        shl ecx, 4
-        lea edx, [ecx + ecx*2]
-        fild dword ptr [esp + 0x30]
-        fild dword ptr [edx + eax + 4]
-        fmul qword ptr [esp + 0x3c]
-        fxch st(1)
-        fstp qword ptr [esp + 0x1c]
-        fadd qword ptr [esp + 0x1c]
-        call _ftol
-        mov dword ptr [g_skidGeometryRecords + edi + 56], eax
-        fild dword ptr [esp + 0x18]
-        mov dword ptr [g_skidGeometryRecords + edi + 60], 0
-        mov ecx, dword ptr [ebx]
-        mov eax, dword ptr [g_pRaceWheelModelGeometry563DA4]
-        shl ecx, 4
-        fstp qword ptr [esp + 0x30]
-        lea edx, [ecx + ecx*2]
-        fild dword ptr [edx + eax + 4]
-        fmul qword ptr [esp + 0x44]
-        fadd qword ptr [esp + 0x30]
-        call _ftol
-        mov dword ptr [g_skidGeometryRecords + edi + 64], eax
-        mov eax, dword ptr [g_pRaceWheelModelGeometry563DA4]
-        mov ecx, dword ptr [ebx]
-        shl ecx, 4
-        lea edx, [ecx + ecx*2]
-        fild dword ptr [edx + eax + 4]
-        fmul qword ptr [esp + 0x3c]
-        fsubr qword ptr [esp + 0x1c]
-        call _ftol
-        mov dword ptr [g_skidGeometryRecords + edi + 68], eax
-        mov eax, dword ptr [g_pRaceWheelModelGeometry563DA4]
-        mov dword ptr [g_skidGeometryRecords + edi + 72], 0
-        mov ecx, dword ptr [ebx]
-        shl ecx, 4
-        lea edx, [ecx + ecx*2]
-        fild dword ptr [edx + eax + 4]
-        fmul qword ptr [esp + 0x44]
-        fsubr qword ptr [esp + 0x30]
-        call _ftol
-        mov dword ptr [g_skidGeometryRecords + edi + 76], eax
-        fld qword ptr [esi + 0x68]
-        mov ebx, dword ptr [esi + 0x2d4]
-        call _ftol
-        sub ebx, eax
-        mov eax, dword ptr [esp + 0x38]
-        mov dword ptr [g_skidGeometryRecords + edi + 80], ebx
-        mov dword ptr [g_skidGeometryRecords + edi + 84], eax
-        mov ebx, dword ptr [esi + 0x2e8]
-        fld qword ptr [esi + 0x70]
-        call _ftol
-        sub ebx, eax
-        mov dword ptr [g_skidGeometryRecords + edi + 88], ebx
-        mov ebx, dword ptr [esi + 0x2d8]
-        fld qword ptr [esi + 0x68]
-        call _ftol
-        sub ebx, eax
-        mov eax, dword ptr [esp + 0x38]
-        mov dword ptr [g_skidGeometryRecords + edi + 92], ebx
-        mov dword ptr [g_skidGeometryRecords + edi + 96], eax
-        mov ebx, dword ptr [esi + 0x2ec]
-        fld qword ptr [esi + 0x70]
-        mov esi, 0x14
-        call _ftol
-        sub ebx, eax
-        mov eax, 2
-        mov dword ptr [g_skidGeometryRecords + edi + 100], ebx
-        mov dword ptr [g_skidGeometryRecords + edi + 104], esi
-        mov dword ptr [g_skidGeometryRecords + edi + 108], 0
-        mov dword ptr [g_skidGeometryRecords + edi + 112], 1
-        mov dword ptr [g_skidGeometryRecords + edi + 116], eax
-        mov edx, dword ptr [esp + 0x2c]
-        mov dword ptr [g_skidGeometryRecords + edi + 120], edx
-        mov dword ptr [g_skidGeometryRecords + edi + 124], esi
-        mov dword ptr [g_skidGeometryRecords + edi + 128], eax
-        mov eax, 5
-        mov dword ptr [g_skidGeometryRecords + edi + 132], 1
-        mov dword ptr [g_skidGeometryRecords + edi + 136], 3
-        mov ecx, 6
-        mov dword ptr [g_skidGeometryRecords + edi + 140], edx
-        mov dword ptr [g_skidGeometryRecords + edi + 144], esi
-        mov dword ptr [g_skidGeometryRecords + edi + 148], 4
-        mov dword ptr [g_skidGeometryRecords + edi + 152], eax
-        mov dword ptr [g_skidGeometryRecords + edi + 156], ecx
-        push 0
-        push esi
-        mov dword ptr [g_skidGeometryRecords + edi + 160], edx
-        push 0
-        mov dword ptr [g_skidGeometryRecords + edi + 164], esi
-        push 0xc8
-        mov dword ptr [g_skidGeometryRecords + edi + 168], ecx
-        push 0
-        mov dword ptr [g_skidGeometryRecords + edi + 172], eax
-        mov eax, dword ptr [g_skidObjectCursor]
-        mov ecx, dword ptr [g_pSkidObjectDescriptors]
-        mov dword ptr [g_skidGeometryRecords + edi + 176], 7
-        shl eax, 5
-        mov dword ptr [g_skidGeometryRecords + edi + 180], edx
-        add edi, offset g_skidGeometryRecords
-        add eax, ecx
-        push edi
-        push eax
-        call Lisa_SetDynamicObjectMesh
-        add esp, 0x1c
-        mov ecx, dword ptr [g_ActiveVehicleIndex]
-        mov eax, ecx
-        shl ecx, 8
-        add ecx, eax
-        lea edx, [ecx + ecx*8]
-        lea ebx, [eax + edx*2]
-        mov eax, dword ptr [g_pGameRacerStates]
-        fld qword ptr [eax + ebx*4 + 0x68]
-        call _ftol
-        mov edx, dword ptr [g_skidObjectCursor]
-        mov ecx, dword ptr [g_pSkidObjectDescriptors]
-        shl edx, 5
-        mov dword ptr [edx + ecx + 4], eax
-        mov eax, dword ptr [g_ActiveVehicleIndex]
-        mov ecx, eax
-        shl eax, 8
-        add eax, ecx
-        lea edx, [eax + eax*8]
-        lea eax, [ecx + edx*2]
-        mov ecx, dword ptr [g_pGameRacerStates]
-        fld qword ptr [ecx + eax*4 + 0x110]
-        fsin
-        lea eax, [ecx + eax*4]
-        fmul qword ptr [g_skidHeightOffset]
-        fld qword ptr [eax + 8]
-        call _ftol
-        mov dword ptr [esp + 0x18], eax
-        fild dword ptr [esp + 0x18]
-        faddp st(1), st(0)
-        call _ftol
-        mov edx, dword ptr [g_skidObjectCursor]
-        shl edx, 5
-        mov ecx, dword ptr [g_pSkidObjectDescriptors]
-        mov dword ptr [edx + ecx + 8], eax
-        mov ecx, dword ptr [g_ActiveVehicleIndex]
-        mov eax, ecx
-        shl ecx, 8
-        add ecx, eax
-        lea edx, [ecx + ecx*8]
-        lea ebx, [eax + edx*2]
-        mov eax, dword ptr [g_pGameRacerStates]
-        fld qword ptr [eax + ebx*4 + 0x70]
-        call _ftol
-        mov edx, dword ptr [g_skidObjectCursor]
-        mov ecx, dword ptr [g_pSkidObjectDescriptors]
-        shl edx, 5
-        mov dword ptr [edx + ecx + 0xc], eax
-        mov eax, dword ptr [g_skidObjectCursor]
-        shl eax, 5
-        mov ecx, dword ptr [g_pSkidObjectDescriptors]
-        mov dword ptr [eax + ecx + 0x10], 0
-        mov eax, dword ptr [g_skidObjectCursor]
-        mov ecx, dword ptr [g_pSkidObjectDescriptors]
-        shl eax, 5
-        mov dword ptr [eax + ecx + 0x14], 0
-        mov ecx, dword ptr [g_skidObjectCursor]
-        mov eax, dword ptr [g_pSkidObjectDescriptors]
-        shl ecx, 5
-        mov dword ptr [ecx + eax + 0x18], 0
-        mov eax, dword ptr [g_skidObjectCursor]
-        mov ecx, dword ptr [g_pSkidObjectDescriptors]
-        shl eax, 5
-        add eax, ecx
-        push eax
-        mov ecx, dword ptr [eax + 0x1c]
-        test ecx, ecx
-        je second_move_object
-        call Lisa_UpdateObjectSpatialGrid
-        add esp, 4
-        test eax, eax
-        je second_advance_cursor
-        push offset g_skidSecondMoveError
-        call Log_Printf
-        jmp second_move_cleanup
-    second_move_object:
-        call Lisa_MoveDynamicObject
-    second_move_cleanup:
-        add esp, 4
-    second_advance_cursor:
-        mov eax, dword ptr [g_skidObjectCursor]
-        inc eax
-        mov dword ptr [g_skidObjectCursor], eax
-        cmp eax, 0x2bc
-        jl second_save_corners
-        mov dword ptr [g_skidObjectCursor], 0
-        /* Second pair: save corners after publishing and wrapping the ring cursor. */
-    second_save_corners:
-        mov esi, dword ptr [g_ActiveVehicleIndex]
-        mov eax, esi
-        shl esi, 8
-        add esi, eax
-        lea ecx, [esi + esi*8]
-        lea esi, [eax + ecx*2]
-        mov eax, dword ptr [g_pGameRacerStates]
-        fld qword ptr [eax + esi*4 + 0x110]
-        fsin
-        lea esi, [eax + esi*4]
-        fmul qword ptr [g_skidHeightOffset]
-        fadd qword ptr [esi + 8]
-        call _ftol
-        mov dword ptr [esi + 0x2dc], eax
-        mov esi, dword ptr [g_ActiveVehicleIndex]
-        mov eax, esi
-        mov edx, dword ptr [g_pGameRacerStates]
-        shl esi, 8
-        add esi, eax
-        lea ecx, [esi + esi*8]
-        lea esi, [eax + ecx*2]
-        mov ecx, dword ptr [g_ActiveVehicleIndex]
-        lea esi, [edx + esi*4]
-        lea edx, [ecx + ecx*8]
-        mov eax, dword ptr [g_pGamePlayers]
-        lea ecx, [ecx + edx*2]
-        mov ecx, dword ptr [eax + ecx*4]
-        mov eax, dword ptr [g_pRaceWheelModelGeometry563DA4]
-        shl ecx, 4
-        lea edx, [ecx + ecx*2]
-        fild dword ptr [edx + eax + 4]
-        fmul qword ptr [esp + 0x3c]
-        fadd qword ptr [esp + 0x10]
-        call _ftol
-        fld qword ptr [esi + 0x68]
-        mov edi, eax
-        call _ftol
-        add edi, eax
-        mov dword ptr [esi + 0x2cc], edi
-        mov esi, dword ptr [g_ActiveVehicleIndex]
-        mov eax, esi
-        shl esi, 8
-        add esi, eax
-        lea ecx, [esi + esi*8]
-        lea esi, [eax + ecx*2]
-        mov eax, dword ptr [g_pGameRacerStates]
-        mov ecx, dword ptr [g_ActiveVehicleIndex]
-        nop
-        lea edx, [ecx + ecx*8]
-        lea esi, [eax + esi*4]
-        mov eax, dword ptr [g_pGamePlayers]
-        lea ecx, [ecx + edx*2]
-        mov ecx, dword ptr [eax + ecx*4]
-        mov eax, dword ptr [g_pRaceWheelModelGeometry563DA4]
-        shl ecx, 4
-        lea edx, [ecx + ecx*2]
-        fild dword ptr [edx + eax + 4]
-        fmul qword ptr [esp + 0x44]
-        fadd qword ptr [esp + 0x24]
-        call _ftol
-        mov edi, eax
-        fld qword ptr [esi + 0x70]
-        call _ftol
-        add edi, eax
-        mov dword ptr [esi + 0x2e0], edi
-        mov esi, dword ptr [g_ActiveVehicleIndex]
-        mov eax, esi
-        shl esi, 8
-        add esi, eax
-        lea ecx, [esi + esi*8]
-        lea esi, [eax + ecx*2]
-        mov eax, dword ptr [g_pGameRacerStates]
-        mov ecx, dword ptr [g_ActiveVehicleIndex]
-        nop
-        lea edx, [ecx + ecx*8]
-        lea esi, [eax + esi*4]
-        mov eax, dword ptr [g_pGamePlayers]
-        lea ecx, [ecx + edx*2]
-        mov ecx, dword ptr [eax + ecx*4]
-        mov eax, dword ptr [g_pRaceWheelModelGeometry563DA4]
-        shl ecx, 4
-        lea edx, [ecx + ecx*2]
-        fild dword ptr [edx + eax + 4]
-        fmul qword ptr [esp + 0x3c]
-        fsubr qword ptr [esp + 0x10]
-        call _ftol
-        fld qword ptr [esi + 0x68]
-        mov edi, eax
-        call _ftol
-        add edi, eax
-        mov dword ptr [esi + 0x2d0], edi
-        mov esi, dword ptr [g_ActiveVehicleIndex]
-        mov eax, esi
-        shl esi, 8
-        add esi, eax
-        lea ecx, [esi + esi*8]
-        lea esi, [eax + ecx*2]
-        mov eax, dword ptr [g_pGameRacerStates]
-        mov ecx, dword ptr [g_ActiveVehicleIndex]
-        nop
-        lea edx, [ecx + ecx*8]
-        lea esi, [eax + esi*4]
-        mov eax, dword ptr [g_pGamePlayers]
-        lea ecx, [ecx + edx*2]
-        mov eax, dword ptr [eax + ecx*4]
-        mov ecx, dword ptr [g_pRaceWheelModelGeometry563DA4]
-        shl eax, 4
-        lea edx, [eax + eax*2]
-        fild dword ptr [edx + ecx + 4]
-        fmul qword ptr [esp + 0x44]
-        fsubr qword ptr [esp + 0x24]
-        call _ftol
-        fld qword ptr [esi + 0x70]
-        mov edi, eax
-        call _ftol
-        add edi, eax
-        mov dword ptr [esi + 0x2e4], edi
-        mov esi, dword ptr [g_ActiveVehicleIndex]
-        mov eax, esi
-        shl esi, 8
-        add esi, eax
-        lea ecx, [esi + esi*8]
-        lea esi, [eax + ecx*2]
-        mov eax, dword ptr [g_pGameRacerStates]
-        mov ecx, dword ptr [g_ActiveVehicleIndex]
-        nop
-        lea esi, [eax + esi*4]
-        lea edx, [ecx + ecx*8]
-        lea ecx, [ecx + edx*2]
-        mov eax, dword ptr [g_pGamePlayers]
-        mov ecx, dword ptr [eax + ecx*4]
-        mov eax, dword ptr [g_pRaceWheelModelGeometry563DA4]
-        shl ecx, 4
-        lea edx, [ecx + ecx*2]
-        fild dword ptr [edx + eax + 4]
-        fmul qword ptr [esp + 0x3c]
-        fadd qword ptr [esp + 0x1c]
-        call _ftol
-        fld qword ptr [esi + 0x68]
-        mov edi, eax
-        call _ftol
-        add edi, eax
-        mov dword ptr [esi + 0x2d4], edi
-        mov esi, dword ptr [g_ActiveVehicleIndex]
-        mov eax, esi
-        shl esi, 8
-        add esi, eax
-        lea ecx, [esi + esi*8]
-        lea esi, [eax + ecx*2]
-        mov eax, dword ptr [g_pGameRacerStates]
-        mov ecx, dword ptr [g_ActiveVehicleIndex]
-        nop
-        lea edx, [ecx + ecx*8]
-        lea esi, [eax + esi*4]
-        mov eax, dword ptr [g_pGamePlayers]
-        lea ecx, [ecx + edx*2]
-        mov eax, dword ptr [eax + ecx*4]
-        mov ecx, dword ptr [g_pRaceWheelModelGeometry563DA4]
-        shl eax, 4
-        lea edx, [eax + eax*2]
-        fild dword ptr [edx + ecx + 4]
-        fmul qword ptr [esp + 0x44]
-        fadd qword ptr [esp + 0x30]
-        call _ftol
-        fld qword ptr [esi + 0x70]
-        mov edi, eax
-        call _ftol
-        add edi, eax
-        mov dword ptr [esi + 0x2e8], edi
-        mov esi, dword ptr [g_ActiveVehicleIndex]
-        mov eax, esi
-        shl esi, 8
-        add esi, eax
-        lea ecx, [esi + esi*8]
-        lea esi, [eax + ecx*2]
-        mov eax, dword ptr [g_pGameRacerStates]
-        mov ecx, dword ptr [g_ActiveVehicleIndex]
-        nop
-        lea edx, [ecx + ecx*8]
-        lea esi, [eax + esi*4]
-        mov eax, dword ptr [g_pGamePlayers]
-        lea ecx, [ecx + edx*2]
-        mov ecx, dword ptr [eax + ecx*4]
-        mov eax, dword ptr [g_pRaceWheelModelGeometry563DA4]
-        shl ecx, 4
-        lea edx, [ecx + ecx*2]
-        fild dword ptr [edx + eax + 4]
-        fmul qword ptr [esp + 0x3c]
-        fsubr qword ptr [esp + 0x1c]
-        call _ftol
-        mov edi, eax
-        fld qword ptr [esi + 0x68]
-        call _ftol
-        add edi, eax
-        mov dword ptr [esi + 0x2d8], edi
-        mov esi, dword ptr [g_ActiveVehicleIndex]
-        mov eax, esi
-        shl esi, 8
-        add esi, eax
-        lea ecx, [esi + esi*8]
-        lea esi, [eax + ecx*2]
-        mov eax, dword ptr [g_pGameRacerStates]
-        mov ecx, dword ptr [g_ActiveVehicleIndex]
-        nop
-        lea edx, [ecx + ecx*8]
-        lea esi, [eax + esi*4]
-        mov eax, dword ptr [g_pGamePlayers]
-        lea ecx, [ecx + edx*2]
-        mov ecx, dword ptr [eax + ecx*4]
-        mov eax, dword ptr [g_pRaceWheelModelGeometry563DA4]
-        shl ecx, 4
-        lea edx, [ecx + ecx*2]
-        fild dword ptr [edx + eax + 4]
-        fmul qword ptr [esp + 0x44]
-        fsubr qword ptr [esp + 0x30]
-        call _ftol
-        fld qword ptr [esi + 0x70]
-        mov edi, eax
-        call _ftol
-        add edi, eax
-        mov dword ptr [esi + 0x2ec], edi
-        mov esi, dword ptr [g_ActiveVehicleIndex]
-        mov eax, esi
-        shl esi, 8
-        add esi, eax
-        lea ecx, [esi + esi*8]
-        lea esi, [eax + ecx*2]
-        mov eax, dword ptr [g_pGameRacerStates]
-        fld qword ptr [eax + esi*4 + 0x68]
-        lea esi, [eax + esi*4]
-        call _ftol
-        mov dword ptr [esi + 0x2f0], eax
-        mov esi, dword ptr [g_ActiveVehicleIndex]
-        mov eax, esi
-        mov edx, dword ptr [g_pGameRacerStates]
-        shl esi, 8
-        add esi, eax
-        lea ecx, [esi + esi*8]
-        lea esi, [eax + ecx*2]
-        lea esi, [edx + esi*4]
-        fld qword ptr [esi + 0x70]
-        call _ftol
-        pop ebp
-        mov dword ptr [esi + 0x2f4], eax
-        pop edi
-        pop esi
-        pop ebx
-        add esp, 0x3c
-        ret
-        /* Second activation initializes its own corner history, then returns. */
-    second_begin_skid:
-        fld qword ptr [ebx + 0xf8]
-        fadd qword ptr [g_skidHalfPi]
-        mov ecx, dword ptr [g_ActiveVehicleIndex]
-        mov eax, dword ptr [g_pGamePlayers]
-        lea edx, [ecx + ecx*8]
-        fld st(0)
-        fcos
-        lea ecx, [ecx + edx*2]
-        mov eax, dword ptr [eax + ecx*4]
-        shl eax, 4
-        mov ecx, dword ptr [g_pRaceWheelModelGeometry563DA4]
-        lea edx, [eax + eax*2]
-        fild dword ptr [edx + ecx + 8]
-        fmul st(1), st(0)
-        fld st(1)
-        call _ftol
-        fxch st(2)
-        fsin
-        mov esi, eax
-        fmul st(0), st(2)
-        fst st(2)
-        call _ftol
-        fchs
-        mov edi, eax
-        call _ftol
-        fchs
-        mov dword ptr [esp + 0x30], eax
-        call _ftol
-        mov dword ptr [esp + 0x18], eax
-        fild dword ptr [ebx + 0x2f4]
-        fild dword ptr [ebx + 0x2f0]
-        fxch st(1)
-        fsubr qword ptr [ebx + 0x70]
-        fxch st(1)
-        fsubr qword ptr [ebx + 0x68]
-        mov dword ptr [ebp], 1
-        mov ebx, dword ptr [g_ActiveVehicleIndex]
-        mov edx, dword ptr [g_pGameRacerStates]
-        fpatan
-        mov eax, ebx
-        shl ebx, 8
-        add ebx, eax
-        lea ecx, [ebx + ebx*8]
-        lea ebx, [eax + ecx*2]
-        lea ebx, [edx + ebx*4]
-        fld qword ptr [ebx + 0x110]
-        fsin
-        fmul qword ptr [g_skidHeightOffset]
-        fadd qword ptr [ebx + 8]
-        call _ftol
-        mov dword ptr [ebx + 0x2dc], eax
-        mov ebx, dword ptr [g_ActiveVehicleIndex]
-        mov eax, ebx
-        mov edx, dword ptr [g_pGameRacerStates]
-        fadd qword ptr [g_skidHalfPi]
-        shl ebx, 8
-        mov dword ptr [esp + 0x10], esi
-        add ebx, eax
-        lea ecx, [ebx + ebx*8]
-        lea ebx, [eax + ecx*2]
-        mov ecx, dword ptr [g_ActiveVehicleIndex]
-        lea ebx, [edx + ebx*4]
-        lea edx, [ecx + ecx*8]
-        mov eax, dword ptr [g_pGamePlayers]
-        lea ecx, [ecx + edx*2]
-        mov ecx, dword ptr [eax + ecx*4]
-        mov eax, dword ptr [g_pRaceWheelModelGeometry563DA4]
-        shl ecx, 4
-        lea edx, [ecx + ecx*2]
-        fild dword ptr [esp + 0x10]
-        fild dword ptr [edx + eax + 4]
-        fld st(2)
-        fcos
-        fmul st(1), st(0)
-        fxch st(1)
-        fadd st(0), st(2)
-        call _ftol
-        mov esi, eax
-        fld qword ptr [ebx + 0x68]
-        call _ftol
-        add esi, eax
-        mov dword ptr [ebx + 0x2cc], esi
-        mov esi, dword ptr [g_ActiveVehicleIndex]
-        mov eax, esi
-        shl esi, 8
-        fxch st(2)
-        fsin
-        add esi, eax
-        mov dword ptr [esp + 0x10], edi
-        lea ecx, [esi + esi*8]
-        lea esi, [eax + ecx*2]
-        mov eax, dword ptr [g_pGameRacerStates]
-        mov ecx, dword ptr [g_ActiveVehicleIndex]
-        lea esi, [eax + esi*4]
-        lea edx, [ecx + ecx*8]
-        mov eax, dword ptr [g_pGamePlayers]
-        lea ecx, [ecx + edx*2]
-        mov eax, dword ptr [eax + ecx*4]
-        shl eax, 4
-        mov ecx, dword ptr [g_pRaceWheelModelGeometry563DA4]
-        lea edx, [eax + eax*2]
-        fild dword ptr [esp + 0x10]
-        fild dword ptr [edx + ecx + 4]
-        fmul st(0), st(2)
-        fadd st(0), st(1)
-        call _ftol
-        mov edi, eax
-        fld qword ptr [esi + 0x70]
-        call _ftol
-        add edi, eax
-        mov dword ptr [esi + 0x2e0], edi
-        mov esi, dword ptr [g_ActiveVehicleIndex]
-        mov eax, esi
-        shl esi, 8
-        add esi, eax
-        lea ecx, [esi + esi*8]
-        lea esi, [eax + ecx*2]
-        mov eax, dword ptr [g_pGameRacerStates]
-        mov ecx, dword ptr [g_ActiveVehicleIndex]
-        nop
-        lea edx, [ecx + ecx*8]
-        lea esi, [eax + esi*4]
-        mov eax, dword ptr [g_pGamePlayers]
-        lea ecx, [ecx + edx*2]
-        mov ecx, dword ptr [eax + ecx*4]
-        mov eax, dword ptr [g_pRaceWheelModelGeometry563DA4]
-        shl ecx, 4
-        lea edx, [ecx + ecx*2]
-        fild dword ptr [edx + eax + 4]
-        fmul st(0), st(4)
-        fsubr st(0), st(3)
-        call _ftol
-        mov edi, eax
-        fld qword ptr [esi + 0x68]
-        call _ftol
-        add edi, eax
-        mov dword ptr [esi + 0x2d0], edi
-        mov esi, dword ptr [g_ActiveVehicleIndex]
-        mov eax, esi
-        shl esi, 8
-        add esi, eax
-        lea ecx, [esi + esi*8]
-        lea esi, [eax + ecx*2]
-        mov eax, dword ptr [g_pGameRacerStates]
-        mov ecx, dword ptr [g_ActiveVehicleIndex]
-        nop
-        lea edx, [ecx + ecx*8]
-        lea esi, [eax + esi*4]
-        mov eax, dword ptr [g_pGamePlayers]
-        lea ecx, [ecx + edx*2]
-        mov eax, dword ptr [eax + ecx*4]
-        mov ecx, dword ptr [g_pRaceWheelModelGeometry563DA4]
-        shl eax, 4
-        lea edx, [eax + eax*2]
-        fild dword ptr [edx + ecx + 4]
-        fmul st(0), st(2)
-        fsubp st(1), st(0)
-        call _ftol
-        mov edi, eax
-        fld qword ptr [esi + 0x70]
-        call _ftol
-        add edi, eax
-        mov dword ptr [esi + 0x2e4], edi
-        mov esi, dword ptr [g_ActiveVehicleIndex]
-        mov eax, esi
-        shl esi, 8
-        add esi, eax
-        lea ecx, [esi + esi*8]
-        lea esi, [eax + ecx*2]
-        mov eax, dword ptr [g_pGameRacerStates]
-        mov ecx, dword ptr [g_ActiveVehicleIndex]
-        nop
-        lea edx, [ecx + ecx*8]
-        lea esi, [eax + esi*4]
-        mov eax, dword ptr [g_pGamePlayers]
-        lea ecx, [ecx + edx*2]
-        mov eax, dword ptr [eax + ecx*4]
-        mov ecx, dword ptr [g_pRaceWheelModelGeometry563DA4]
-        shl eax, 4
-        lea edx, [eax + eax*2]
-        fild dword ptr [esp + 0x30]
-        fild dword ptr [edx + ecx + 4]
-        fmul st(0), st(4)
-        fadd st(0), st(1)
-        call _ftol
-        mov edi, eax
-        fld qword ptr [esi + 0x68]
-        call _ftol
-        add edi, eax
-        mov dword ptr [esi + 0x2d4], edi
-        mov esi, dword ptr [g_ActiveVehicleIndex]
-        mov eax, esi
-        shl esi, 8
-        add esi, eax
-        lea ecx, [esi + esi*8]
-        lea esi, [eax + ecx*2]
-        mov eax, dword ptr [g_pGameRacerStates]
-        mov ecx, dword ptr [g_ActiveVehicleIndex]
-        nop
-        lea edx, [ecx + ecx*8]
-        lea esi, [eax + esi*4]
-        mov eax, dword ptr [g_pGamePlayers]
-        lea ecx, [ecx + edx*2]
-        mov eax, dword ptr [eax + ecx*4]
-        mov ecx, dword ptr [g_pRaceWheelModelGeometry563DA4]
-        shl eax, 4
-        lea edx, [eax + eax*2]
-        fild dword ptr [esp + 0x18]
-        fild dword ptr [edx + ecx + 4]
-        fmul st(0), st(3)
-        fadd st(0), st(1)
-        call _ftol
-        mov edi, eax
-        fld qword ptr [esi + 0x70]
-        call _ftol
-        add edi, eax
-        mov dword ptr [esi + 0x2e8], edi
-        mov esi, dword ptr [g_ActiveVehicleIndex]
-        mov eax, esi
-        shl esi, 8
-        add esi, eax
-        lea ecx, [esi + esi*8]
-        lea esi, [eax + ecx*2]
-        mov eax, dword ptr [g_pGameRacerStates]
-        mov ecx, dword ptr [g_ActiveVehicleIndex]
-        nop
-        lea edx, [ecx + ecx*8]
-        lea esi, [eax + esi*4]
-        mov eax, dword ptr [g_pGamePlayers]
-        lea ecx, [ecx + edx*2]
-        mov eax, dword ptr [eax + ecx*4]
-        mov ecx, dword ptr [g_pRaceWheelModelGeometry563DA4]
-        shl eax, 4
-        lea edx, [eax + eax*2]
-        fxch st(4)
-        fimul dword ptr [edx + ecx + 4]
-        fsubp st(1), st(0)
-        call _ftol
-        mov edi, eax
-        fld qword ptr [esi + 0x68]
-        call _ftol
-        add edi, eax
-        mov dword ptr [esi + 0x2d8], edi
-        mov esi, dword ptr [g_ActiveVehicleIndex]
-        mov eax, esi
-        shl esi, 8
-        add esi, eax
-        lea ecx, [esi + esi*8]
-        lea esi, [eax + ecx*2]
-        mov eax, dword ptr [g_pGameRacerStates]
-        mov ecx, dword ptr [g_ActiveVehicleIndex]
-        nop
-        lea edx, [ecx + ecx*8]
-        lea esi, [eax + esi*4]
-        mov eax, dword ptr [g_pGamePlayers]
-        lea ecx, [ecx + edx*2]
-        mov eax, dword ptr [eax + ecx*4]
-        mov ecx, dword ptr [g_pRaceWheelModelGeometry563DA4]
-        shl eax, 4
-        lea edx, [eax + eax*2]
-        fild dword ptr [edx + ecx + 4]
-        fmulp st(1), st(0)
-        fsubp st(2), st(0)
-        fxch st(1)
-        call _ftol
-        mov edi, eax
-        fld qword ptr [esi + 0x70]
-        call _ftol
-        add edi, eax
-        mov dword ptr [esi + 0x2ec], edi
-        mov esi, dword ptr [g_ActiveVehicleIndex]
-        mov eax, esi
-        shl esi, 8
-        add esi, eax
-        lea ecx, [esi + esi*8]
-        lea esi, [eax + ecx*2]
-        mov eax, dword ptr [g_pGameRacerStates]
-        lea esi, [eax + esi*4]
-        fld qword ptr [esi + 0x68]
-        call _ftol
-        mov dword ptr [esi + 0x2f0], eax
-        mov esi, dword ptr [g_ActiveVehicleIndex]
-        mov eax, esi
-        mov edx, dword ptr [g_pGameRacerStates]
-        shl esi, 8
-        add esi, eax
-        lea ecx, [esi + esi*8]
-        lea esi, [eax + ecx*2]
-        lea esi, [edx + esi*4]
-        fld qword ptr [esi + 0x70]
-        call _ftol
-        fstp st(0)
-        mov dword ptr [esi + 0x2f4], eax
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, 0x3c
-        ret
-    second_stop_skid:
-        mov dword ptr [ebx + 0x29c], 0
-    effects_return:
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, 0x3c
-        ret
+    volatile union {
+        double d;
+        uint32_t u[2];
+    } cmp_a, cmp_b;
+    uint8_t *racer;
+    int32_t mat;
+    int32_t skid_mat;
+    double slip;
+    int slip_ok;
+
+    /* First wheel pair (material +0x158/+0x15c, slip +0x90, pos +0x48/+0x50). */
+    racer = SKID_ACTIVE_RACER();
+    mat = *(int32_t *)(racer + 0x158);
+    if (mat >= 0 && mat < 40) {
+        skid_mat = g_skidMaterialAudioData[mat];
+    } else {
+        skid_mat = -1;
+    }
+
+    slip = *(double *)(racer + 0x90);
+    slip_ok = (SKID_GT(slip, g_skidSlipFirstLow) && SKID_LT_OR_UNORD(slip, g_skidSlipFirstHigh)) ||
+              (SKID_GT(slip, g_skidSlipSecondLow) && SKID_LT_OR_UNORD(slip, g_skidSlipSecondHigh));
+
+    if (((slip_ok && SKID_GT(*(double *)(racer + 0x118), g_skidSpeedThreshold)) ||
+         *(int32_t *)(racer + 0x2f8) != 0) &&
+        *(int32_t *)(racer + 0x270) == 0 &&
+        skid_mat != -1) {
+        if (*(int32_t *)(racer + 0x298) == 1) {
+            if (mat != 5 && *(int32_t *)(racer + 0x15c) != 5 &&
+                mat != 15 && *(int32_t *)(racer + 0x15c) != 15 &&
+                mat != 25 && *(int32_t *)(racer + 0x15c) != 25 &&
+                g_raceSetting563BE0 == 1) {
+                EMIT_SKID_PARTICLE(0x48, 0x50, *(double *)(racer + 0xf8) + g_skidHalfPi);
+                EMIT_SKID_PARTICLE(0x48, 0x50, *(double *)(SKID_ACTIVE_RACER() + 0xf8) - g_skidHalfPi);
+            }
+
+            {
+                double dx, dz, dist;
+                racer = SKID_ACTIVE_RACER();
+                dx = *(double *)(racer + 0x48) - (double)*(int32_t *)(racer + 0x2c4);
+                dz = *(double *)(racer + 0x50) - (double)*(int32_t *)(racer + 0x2c8);
+                dist = sqrt(dx * dx + dz * dz);
+                if (SKID_GT(dist, g_skidSegmentDistance) && g_raceSetting552E58 == 1) {
+                    double yaw_p = *(double *)(racer + 0xf8) + g_skidHalfPi;
+                    double w = (double)SKID_WHEEL_GEOM(SKID_ACTIVE_MODEL()).unclassified_08;
+                    int32_t p1x = (int32_t)(w * cos(yaw_p));
+                    int32_t p1z = (int32_t)(w * sin(yaw_p));
+                    int32_t p2x = (int32_t)(-(w * cos(yaw_p)));
+                    int32_t p2z = (int32_t)(-(w * sin(yaw_p)));
+                    double mc, ms;
+
+                    PUBLISH_SKID_QUAD(0x48, 0x50, 0x2a0, 0x2a4, 0x2a8, 0x2ac, 0x2b0,
+                                      0x2b4, 0x2b8, 0x2bc, 0x2c0, g_skidFirstMoveError);
+                    SAVE_SKID_CORNERS(0x48, 0x50, 0x2a0, 0x2a4, 0x2a8, 0x2ac, 0x2b0,
+                                      0x2b4, 0x2b8, 0x2bc, 0x2c0, 0x2c4, 0x2c8);
+                }
+            }
+
+            {
+                int32_t cur_sample;
+                double prev_rem;
+                racer = SKID_ACTIVE_RACER();
+                cur_sample = (int32_t)fmod((double)*(int32_t *)(racer + 0x158), g_skidUpdateRemainder);
+                prev_rem = fmod((double)*(int32_t *)(racer + 0x168), g_skidUpdateRemainder);
+                if (SKID_EQ_OR_UNORD((double)cur_sample, prev_rem)) {
+                    SoundVoice *voice = Audio_ResolveVoiceHandle(*(int32_t *)(racer + 0x99c));
+                    if (voice != 0) {
+                        volatile const int32_t *freq_tbl = (volatile const int32_t *)((const uint8_t *)g_skidMaterialAudioData + 152);
+                        int32_t base_freq = freq_tbl[cur_sample];
+                        uint8_t *vr = SKID_ACTIVE_RACER();
+                        *(int32_t *)((uint8_t *)voice + 0x10) =
+                            (int32_t)((double)base_freq + *(double *)(vr + 0x118) * g_skidAudioUpdateScale);
+                    }
+                } else {
+                    SoundVoice *voice = Audio_ResolveVoiceHandle(*(int32_t *)(racer + 0x99c));
+                    if (voice != 0) {
+                        *(int32_t *)((uint8_t *)voice + 0x10) = 0;
+                    }
+                    {
+                        uint8_t *sr = SKID_ACTIVE_RACER();
+                        volatile const int32_t *freq_tbl = (volatile const int32_t *)((const uint8_t *)g_skidMaterialAudioData + 152);
+                        volatile const int32_t *vol_tbl = (volatile const int32_t *)((const uint8_t *)g_skidMaterialAudioData + 192);
+                        float rz = (float)(int32_t)*(double *)(sr + 0x50);
+                        float rx = (float)(int32_t)*(double *)(sr + 0x48);
+                        int32_t freq = (int32_t)((double)freq_tbl[cur_sample] + *(double *)(sr + 0x118) * g_skidAudioSpeedScale);
+                        int32_t vol = vol_tbl[cur_sample];
+                        *(int32_t *)(sr + 0x99c) =
+                            Race_PlaySpatialSound(0, 1, cur_sample, -1, vol, freq, 0, rx, rz);
+                    }
+                }
+            }
+        } else {
+            double yaw_p = *(double *)(racer + 0xf8) + g_skidHalfPi;
+            double w = (double)SKID_WHEEL_GEOM(SKID_ACTIVE_MODEL()).unclassified_08;
+            int32_t p1x = (int32_t)(w * cos(yaw_p));
+            int32_t p1z = (int32_t)(w * sin(yaw_p));
+            int32_t p2x = (int32_t)(-(w * cos(yaw_p)));
+            int32_t p2z = (int32_t)(-(w * sin(yaw_p)));
+            double dx = *(double *)(racer + 0x48) - (double)*(int32_t *)(racer + 0x2c4);
+            double dz = *(double *)(racer + 0x50) - (double)*(int32_t *)(racer + 0x2c8);
+            double ma = atan2(dz, dx) + g_skidHalfPi;
+            double mc = cos(ma);
+            double ms = sin(ma);
+            int32_t sample;
+
+            *(int32_t *)(racer + 0x298) = 1;
+            SAVE_SKID_CORNERS(0x48, 0x50, 0x2a0, 0x2a4, 0x2a8, 0x2ac, 0x2b0,
+                              0x2b4, 0x2b8, 0x2bc, 0x2c0, 0x2c4, 0x2c8);
+            {
+                uint8_t *sr = SKID_ACTIVE_RACER();
+                sample = (int32_t)fmod((double)*(int32_t *)(sr + 0x158), g_skidInitialRemainder);
+                if (sample == 9) {
+                    sample = 4;
+                }
+                {
+                    volatile const int32_t *freq_tbl = (volatile const int32_t *)((const uint8_t *)g_skidMaterialAudioData + 152);
+                    volatile const int32_t *vol_tbl = (volatile const int32_t *)((const uint8_t *)g_skidMaterialAudioData + 192);
+                    float rz = (float)(int32_t)*(double *)(sr + 0x50);
+                    float rx = (float)(int32_t)*(double *)(sr + 0x48);
+                    int32_t freq = (int32_t)((double)freq_tbl[sample] + *(double *)(sr + 0x118) * g_skidAudioSpeedScale);
+                    int32_t vol = vol_tbl[sample];
+                    *(int32_t *)(sr + 0x99c) =
+                        Race_PlaySpatialSound(0, 1, sample, -1, vol, freq, 0, rx, rz);
+                }
+            }
+        }
+    } else {
+        if (*(int32_t *)(racer + 0x298) == 1) {
+            SoundVoice *voice = Audio_ResolveVoiceHandle(*(int32_t *)(racer + 0x99c));
+            if (voice != 0) {
+                *(int32_t *)((uint8_t *)voice + 0x10) = 0;
+            }
+        }
+        *(int32_t *)(SKID_ACTIVE_RACER() + 0x298) = 0;
+    }
+
+    /* Second wheel pair (material +0x150/+0x154, slip +0xa0, pos +0x68/+0x70). */
+    racer = SKID_ACTIVE_RACER();
+    mat = *(int32_t *)(racer + 0x150);
+    if (mat >= 0 && mat < 40) {
+        skid_mat = g_skidMaterialAudioData[mat];
+    } else {
+        skid_mat = -1;
+    }
+
+    slip = *(double *)(racer + 0xa0);
+    slip_ok = (SKID_GT(slip, g_skidSlipFirstLow) && SKID_LT_OR_UNORD(slip, g_skidSlipFirstHigh)) ||
+              (SKID_GT(slip, g_skidSlipSecondLow) && SKID_LT_OR_UNORD(slip, g_skidSlipSecondHigh));
+
+    if (slip_ok &&
+        SKID_GT(*(double *)(racer + 0x118), g_skidInitialRemainder) &&
+        *(int32_t *)(racer + 0x270) == 0 &&
+        skid_mat != -1) {
+        if (*(int32_t *)(racer + 0x29c) == 1) {
+            if (mat != 5 && *(int32_t *)(racer + 0x154) != 5 &&
+                mat != 15 && *(int32_t *)(racer + 0x154) != 15 &&
+                mat != 25 && *(int32_t *)(racer + 0x154) != 25 &&
+                g_raceSetting563BE0 == 1) {
+                EMIT_SKID_PARTICLE(0x68, 0x70, *(double *)(racer + 0xf8) + g_skidHalfPi);
+                EMIT_SKID_PARTICLE(0x68, 0x70, *(double *)(SKID_ACTIVE_RACER() + 0xf8) - g_skidHalfPi);
+            }
+
+            {
+                double dx, dz, dist;
+                racer = SKID_ACTIVE_RACER();
+                dx = *(double *)(racer + 0x68) - (double)*(int32_t *)(racer + 0x2f0);
+                dz = *(double *)(racer + 0x70) - (double)*(int32_t *)(racer + 0x2f4);
+                dist = sqrt(dx * dx + dz * dz);
+                if (SKID_GT(dist, g_skidSegmentDistance) && g_raceSetting552E58 == 1) {
+                    double yaw_p = *(double *)(racer + 0xf8) + g_skidHalfPi;
+                    double w = (double)SKID_WHEEL_GEOM(SKID_ACTIVE_MODEL()).unclassified_08;
+                    int32_t p1x = (int32_t)(w * cos(yaw_p));
+                    int32_t p1z = (int32_t)(w * sin(yaw_p));
+                    int32_t p2x = (int32_t)(-(w * cos(yaw_p)));
+                    int32_t p2z = (int32_t)(-(w * sin(yaw_p)));
+                    double mc, ms;
+
+                    PUBLISH_SKID_QUAD(0x68, 0x70, 0x2cc, 0x2d0, 0x2d4, 0x2d8, 0x2dc,
+                                      0x2e0, 0x2e4, 0x2e8, 0x2ec, g_skidSecondMoveError);
+                    SAVE_SKID_CORNERS(0x68, 0x70, 0x2cc, 0x2d0, 0x2d4, 0x2d8, 0x2dc,
+                                      0x2e0, 0x2e4, 0x2e8, 0x2ec, 0x2f0, 0x2f4);
+                }
+            }
+        } else {
+            double yaw_p = *(double *)(racer + 0xf8) + g_skidHalfPi;
+            double w = (double)SKID_WHEEL_GEOM(SKID_ACTIVE_MODEL()).unclassified_08;
+            int32_t p1x = (int32_t)(w * cos(yaw_p));
+            int32_t p1z = (int32_t)(w * sin(yaw_p));
+            int32_t p2x = (int32_t)(-(w * cos(yaw_p)));
+            int32_t p2z = (int32_t)(-(w * sin(yaw_p)));
+            double dx = *(double *)(racer + 0x68) - (double)*(int32_t *)(racer + 0x2f0);
+            double dz = *(double *)(racer + 0x70) - (double)*(int32_t *)(racer + 0x2f4);
+            double ma = atan2(dz, dx) + g_skidHalfPi;
+            double mc = cos(ma);
+            double ms = sin(ma);
+
+            *(int32_t *)(racer + 0x29c) = 1;
+            SAVE_SKID_CORNERS(0x68, 0x70, 0x2cc, 0x2d0, 0x2d4, 0x2d8, 0x2dc,
+                              0x2e0, 0x2e4, 0x2e8, 0x2ec, 0x2f0, 0x2f4);
+        }
+    } else {
+        *(int32_t *)(racer + 0x29c) = 0;
     }
 }

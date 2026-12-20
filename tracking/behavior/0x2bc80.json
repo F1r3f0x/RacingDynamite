@@ -1,0 +1,45 @@
+{
+  "rva": 179328,
+  "symbol": "sub_0042BC80",
+  "owner": "decomp/src/race_vehicle_effects.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "race-vehicle-effects-v1",
+  "scope": "Compare vehicle skid/smoke/audio driver (both independent wheel-pair paths, slip windows, speed thresholds 8.0/10.0, force gate, material lookup with 7 ordered g_skidMaterialAudioData reads, smoke particle emission, 8-vertex/4-triangle skid mesh publication, cursor wrap at 700, spatial-grid error logging, saved corner history, fmod(9.0) continuation comparing racer+0x168, and fmod(10.0) 9->4 initial sound) against 0x42bc80. Mutate *(int32_t *)(racer + 0x29c) = 0 to = 2.",
+  "assumptions": [
+    "Windows x86 cdecl ABI with empty x87 stack on entry and masked FP exceptions."
+  ],
+  "exclusions": [
+    "End-to-end gameplay rendering/audio and unmasked x87 exception traps."
+  ],
+  "fixtures": {
+    "tests/race_vehicle_effects/run.py": "138f7d774829c58222599a810e7aab5ba50952ded182c831c8d2bd6bba657979",
+    "tests/race_vehicle_effects/caller.c": "f91f3b5c6c4db4567046b408739b2a3dfa098401452f024ada05be0e578908b4",
+    "tests/integer_edges/run.py": "358d6a88b96fca49e4da817f5f6766bd7e94ef09abccff1404cb66cbf3b25dfb",
+    "tests/font_scan/contract.py": "cbf095437b152f8ff33f0a735545b43c35afc7266c56aa34692858ef423128f4",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_harness_v2.py": "6d1d0b94e244847d7cf02e4edf0c2e385d6382aacfc1a9dddf38cfc4b44f2715",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82",
+    "tools/matching_core.py": "56bd7503aa01043143cef4193d8fdb48a2b4a35598776716fec28171c6c1d42c",
+    "tools/vendor_runtime.py": "746ce6e23d58a049150d14a811f75c2ea5fd51916817ee276c593271e7aca17b",
+    "tools/windows_tracking.py": "9c9c4fcf86246173048f5aab5f50ab1eba1218f6567c207fe91b8a574a701a38",
+    "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
+  },
+  "review": {
+    "commit": "66feea1cd5422568d48bbdda182ecbbcdbfe0b80",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/vehicle-effects-2bc80-v1",
+    "result": "build/race-vehicle-effects/2643f986b1dd4fdbb60f02dfaf40c437/result.json",
+    "result_sha256": "8ba29d2a530fe0b992ae5037d95aff1365335e40c3e45eaa37569e8201d11311",
+    "owner_sha256": "f734d9c971de939c12fddbb62b87e8130f7aa5040ac16c0af0e151db0068906c",
+    "link_report_sha256": "86c7f11ccf056d5f0d80a0b39583772c99c5c9f7dece0ce0547576ad3a425b6f",
+    "cases_sha256": "87f38f29b1b76ebb7f2a8c093858410cd4ae6c4fc5a517a7e40a5e3233a05f08",
+    "cases": 12,
+    "mutation_detections": 9,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 86
+    }
+  }
+}

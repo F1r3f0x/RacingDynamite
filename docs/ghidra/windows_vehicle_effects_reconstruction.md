@@ -222,3 +222,44 @@ neither the accepted full match nor the native FP/read schedule; no fault, alias
 nonfinite-value or callback-equivalence claim follows. No extent is shortened,
 comparison weakened, padding added or source match credited. Continue independent
 recovery while retaining these concrete exclusions.
+
+## Pure C behavioral port (0x2bc80)
+
+`sub_0042BC80` in `decomp/src/race_vehicle_effects.c` has been ported from
+inline x86 assembly to pure assembly-free C compiled under pinned VC4.2 `/TC
+/O2 /Gy /Z7 /G5`.
+
+Preserved behaviors and layout constraints:
+- All 7 ordered operand reads into `g_skidMaterialAudioData` at offsets
+  `(0, 152, 152, 192, 152, 192, 0)` required by
+  `tools/race_surface_voice_layout.py`, plus the `.RTEXT$V0` data segment
+  placement.
+- Both independent wheel-pair paths (pair 1 with force gate `+0x2f8`, speed
+  threshold `8.0`, voice start/update/stop; pair 2 with speed threshold `10.0`,
+  no force gate, no voice stop).
+- `fmod(mat, 9.0)` compared against `fmod(*(int32_t *)(racer + 0x168), 9.0)`
+  (caught during differential testing — NOT `+0x15c`!) for voice continuation vs
+  replacement, and `fmod(mat, 10.0)` with `9 -> 4` remapping for initial sound
+  playback.
+- `volatile double p_drag` prevents VC4.2 from factoring
+  `Random_GetUnitFloat() * g_skidParticleDrag + g_skidParticleDrag` into a
+  `$T` temporary constant relocation, leaving zero compiler-generated temp
+  relocations.
+- Explicit IEEE-754 NaN bit checks (`SKID_GT`, `SKID_LT_OR_UNORD`,
+  `SKID_EQ_OR_UNORD`), `atan2(dz, dx) + g_skidHalfPi` quad orientation, 8-vertex
+  / 4-triangle mesh publication with descriptor cursor wrapping at `700`,
+  spatial-grid error logging (`g_skidFirstMoveError` / `g_skidSecondMoveError`),
+  and saved corner history.
+
+Verified under contract `race-vehicle-effects-v1`
+(`tests/race_vehicle_effects/{caller.c,run.py}`,
+`tracking/contracts/race_vehicle_effects.json`,
+`tracking/behavior/0x2bc80.json`): 12/12 differential cases passed against
+`0x42bc80`, 9/12 detected the `*(int32_t *)(racer + 0x29c) = 2` mutation, and
+the native caller passed (candidate exit `0`, negative exit `86`).
+Evidence:
+`build/race-vehicle-effects/2643f986b1dd4fdbb60f02dfaf40c437/result.json`
+linked against
+`build/production-link/0c66458b91c745098cb2e8dc6271ffe3/result.json`.
+
+Exclusions: end-to-end gameplay rendering/audio and unmasked x87 exception traps.
