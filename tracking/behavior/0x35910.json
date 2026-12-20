@@ -1,0 +1,45 @@
+{
+  "rva": 219408,
+  "symbol": "sub_00435910",
+  "owner": "decomp/src/race.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "race-road-reset-v1",
+  "scope": "Compare road reset, centroid averaging, Lisa camera/visibility publish, ground query retry/error logging, plane Y interpolation, wrecked body/wheel rebuild, and racer/camera state reset against 0x435910. Mutate centroid Y offset +0xfa to +0xfb.",
+  "assumptions": [
+    "Windows x86 cdecl ABI with empty x87 stack on entry and masked FP exceptions."
+  ],
+  "exclusions": [
+    "End-to-end gameplay and unmasked x87 exception traps."
+  ],
+  "fixtures": {
+    "tests/race_road_reset/run.py": "bb51f9a20526e7711ba8f9265bd9b629c0d1bfb59bae5cd5e2d6e1a0fabee7a1",
+    "tests/race_road_reset/caller.c": "23e115e3e3b184a75cf3c74f301ba60963958900230f5931ad12b45cfa129c94",
+    "tests/integer_edges/run.py": "358d6a88b96fca49e4da817f5f6766bd7e94ef09abccff1404cb66cbf3b25dfb",
+    "tests/font_scan/contract.py": "cbf095437b152f8ff33f0a735545b43c35afc7266c56aa34692858ef423128f4",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_harness_v2.py": "6d1d0b94e244847d7cf02e4edf0c2e385d6382aacfc1a9dddf38cfc4b44f2715",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82",
+    "tools/matching_core.py": "56bd7503aa01043143cef4193d8fdb48a2b4a35598776716fec28171c6c1d42c",
+    "tools/vendor_runtime.py": "746ce6e23d58a049150d14a811f75c2ea5fd51916817ee276c593271e7aca17b",
+    "tools/windows_tracking.py": "9c9c4fcf86246173048f5aab5f50ab1eba1218f6567c207fe91b8a574a701a38",
+    "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
+  },
+  "review": {
+    "commit": "7001db1ce783e6165679ddb76b9a2a51bd66b503",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/race-batch-e6b0-35910-v1",
+    "result": "build/race-road-reset/75b0f4db8e6c4ee9a843b329df874f65/result.json",
+    "result_sha256": "424705916b7fc73c7f17524c721cb541f8e5fa7d98e9dd55a7a70f74a8623fde",
+    "owner_sha256": "f5f79f7bae56da2c13125e5d6c278361f0f25fa4b148a6f8f1ca5b0b1bb0eadb",
+    "link_report_sha256": "201f3caaee0dfc8a98eeef1d21aa9421620d97b88e741afadcf854494b173504",
+    "cases_sha256": "ad9fb0959cf6482ba374354df73b5da87e3f902e659d48050bf039bb30103f7f",
+    "cases": 10,
+    "mutation_detections": 10,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 86
+    }
+  }
+}

@@ -1,0 +1,44 @@
+{
+  "rva": 59056,
+  "symbol": "sub_0040E6B0",
+  "owner": "decomp/src/race.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "race-collision-integrate-v1",
+  "scope": "Compare vehicle dynamics integration step (airborne step, ground grip acceleration, traction limiting, yaw clamping, small lateral velocity, drift moving/stationary, and drag clamping) against 0x40E6B0. Mutate state->x += to state->x -=.",
+  "assumptions": [
+    "Windows x86 cdecl ABI with empty x87 stack on entry and masked FP exceptions."
+  ],
+  "exclusions": [
+    "End-to-end gameplay and unmasked x87 exception traps."
+  ],
+  "fixtures": {
+    "tests/race_collision_integrate/run.py": "78173865e8e27ffbed5855c67eb8e10ae420a7fb04f138cd81c41bba54f76c2e",
+    "tests/race_collision_integrate/caller.c": "31179c0643f243ee09dd79bcdaf3d1d827be4e0908e79ea2e72b169ba10adb0d",
+    "tests/integer_edges/run.py": "358d6a88b96fca49e4da817f5f6766bd7e94ef09abccff1404cb66cbf3b25dfb",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_harness_v2.py": "6d1d0b94e244847d7cf02e4edf0c2e385d6382aacfc1a9dddf38cfc4b44f2715",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82",
+    "tools/matching_core.py": "56bd7503aa01043143cef4193d8fdb48a2b4a35598776716fec28171c6c1d42c",
+    "tools/vendor_runtime.py": "746ce6e23d58a049150d14a811f75c2ea5fd51916817ee276c593271e7aca17b",
+    "tools/windows_tracking.py": "9c9c4fcf86246173048f5aab5f50ab1eba1218f6567c207fe91b8a574a701a38",
+    "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
+  },
+  "review": {
+    "commit": "7001db1ce783e6165679ddb76b9a2a51bd66b503",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/race-batch-e6b0-35910-v1",
+    "result": "build/race-collision-integrate/3274b6a36d624681aaf56d4097e7240d/result.json",
+    "result_sha256": "da0d424a3d54d0f0d3aa9b4cd87b7a96a9bda0e5a2cf00e6e64a156dbf0a770f",
+    "owner_sha256": "f5f79f7bae56da2c13125e5d6c278361f0f25fa4b148a6f8f1ca5b0b1bb0eadb",
+    "link_report_sha256": "201f3caaee0dfc8a98eeef1d21aa9421620d97b88e741afadcf854494b173504",
+    "cases_sha256": "52957766cc370ae5a5382d0e81d792c773369b52afa33604d5ff31259f6a7c34",
+    "cases": 9,
+    "mutation_detections": 7,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 86
+    }
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "race-road-reset-v1": {
+    "rva": "0x35910",
+    "coff_symbol": "_sub_00435910",
+    "runner": "tests/race_road_reset/run.py",
+    "fixtures": [
+      "tests/race_road_reset/caller.c",
+      "tests/integer_edges/run.py",
+      "tests/font_scan/contract.py",
+      "tests/table_init/contract.py",
+      "tools/port_harness_v2.py",
+      "tools/port_leaf_contract.py",
+      "tools/lisa_port_contract.py",
+      "tools/matching_core.py",
+      "tools/vendor_runtime.py",
+      "tools/windows_tracking.py",
+      "tools/build_directplay_imports.py"
+    ],
+    "evidence_dir": "build/race-road-reset",
+    "negative_exit": 86
+  }
+}
