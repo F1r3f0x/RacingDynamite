@@ -4,6 +4,8 @@
 #include "random.h"
 #include "menu.h"
 #include "platform.h"
+#include <math.h>
+#pragma intrinsic(fabs)
 
 const volatile double g_raceWreck7FixedScale = 1024.0; /* VA0047A278 */
 const volatile double g_raceWreck7AngleRange = 359.0; /* VA0047A280 */
@@ -22,24 +24,13 @@ typedef char RaceWreck7Frames176[(sizeof(g_raceWreck7Frames) == 176) ? 1 : -1];
 #define WRECK7_ADD(a,b) ((int32_t)((uint32_t)(a) + (uint32_t)(b)))
 #define WRECK7_SUB(a,b) ((int32_t)((uint32_t)(a) - (uint32_t)(b)))
 #define WRECK7_DESCRIPTOR(base, off) ((volatile LisaObjectDescriptor *)((uint32_t)(base) + (off)))
-#define WRECK7_ROAD_ANGLE() \
-    __asm { mov ecx, angle_address } \
-    __asm { fld qword ptr [ecx] } \
-    __asm { fsub g_raceWreck7HalfPi } \
-    __asm { fcom g_raceWreck7Zero }
-#define WRECK7_SAVE_ROAD_ANGLE() \
-    __asm { fstp angle.value } \
-    __asm { fnstsw status }
-#define WRECK7_ADD_TURN() \
-    __asm { fld angle.value } \
-    __asm { fadd g_raceWreck7FullTurn } \
-    __asm { fstp angle.value }
-#define WRECK7_EASE() \
-    __asm { lea eax, fraction } \
-    __asm { push dword ptr [eax + 4] } \
-    __asm { push dword ptr [eax] } \
-    __asm { call sub_004358E0 } \
-    __asm { add esp, 8 }
+#define WRECK7_ROAD_ANGLE() do { \
+    angle.value = *(const volatile double *)angle_address - g_raceWreck7HalfPi; \
+    status = (angle.value < g_raceWreck7Zero) ? 0x100 : 0; \
+} while (0)
+#define WRECK7_SAVE_ROAD_ANGLE() ((void)0)
+#define WRECK7_ADD_TURN() (angle.value += g_raceWreck7FullTurn)
+#define WRECK7_EASE() sub_004358E0(fraction.value)
 /* @original sub_004307B0 (IGN_WIN.EXE @ 0x004307B0, original source unknown)
  * @fidelity EXACT
  * Complete vehicle-wreck effect. Private x87 conversion/easing uses live ST0.
@@ -119,21 +110,9 @@ void sub_004307B0(SceneryParticle *particle, int32_t slot)
         WRECK7_WORD(&g_raceParticleScratch,48) = -40;
         WRECK7_WORD(&g_raceParticleScratch,52) = (int32_t)(uint32_t)g_raceWreck7Frames;
         WRECK7_WORD(&g_raceParticleScratch,56) = 3;
-        __asm { mov ecx, racer }
-        __asm { fld qword ptr [ecx] }
-        __asm { fmul g_raceWreck7FixedScale }
-        __asm { call _ftol }
-        __asm { mov dword ptr [g_raceParticleScratch + 60], eax }
-        __asm { mov ecx, racer }
-        __asm { fld qword ptr [ecx + 8] }
-        __asm { fmul g_raceWreck7FixedScale }
-        __asm { call _ftol }
-        __asm { mov dword ptr [g_raceParticleScratch + 64], eax }
-        __asm { mov ecx, racer }
-        __asm { fld qword ptr [ecx + 16] }
-        __asm { fmul g_raceWreck7FixedScale }
-        __asm { call _ftol }
-        __asm { mov dword ptr [g_raceParticleScratch + 68], eax }
+        *(volatile int32_t *)((uint8_t *)&g_raceParticleScratch + 60) = (int32_t)(*(const volatile double *)racer * g_raceWreck7FixedScale);
+        *(volatile int32_t *)((uint8_t *)&g_raceParticleScratch + 64) = (int32_t)(*(const volatile double *)(racer + 8) * g_raceWreck7FixedScale);
+        *(volatile int32_t *)((uint8_t *)&g_raceParticleScratch + 68) = (int32_t)(*(const volatile double *)(racer + 16) * g_raceWreck7FixedScale);
         WRECK7_WORD(&g_raceParticleScratch,72) = 0;
         WRECK7_WORD(&g_raceParticleScratch,80) = 0;
         WRECK7_WORD(&g_raceParticleScratch,76) = 358;
@@ -155,21 +134,9 @@ void sub_004307B0(SceneryParticle *particle, int32_t slot)
         WRECK7_WORD(&g_raceParticleScratch,48) = -40;
         WRECK7_WORD(&g_raceParticleScratch,52) = (int32_t)(uint32_t)g_raceWreck7Frames;
         WRECK7_WORD(&g_raceParticleScratch,56) = 3;
-        __asm { mov ecx, racer }
-        __asm { fld qword ptr [ecx] }
-        __asm { fmul g_raceWreck7FixedScale }
-        __asm { call _ftol }
-        __asm { mov dword ptr [g_raceParticleScratch + 60], eax }
-        __asm { mov ecx, racer }
-        __asm { fld qword ptr [ecx + 8] }
-        __asm { fmul g_raceWreck7FixedScale }
-        __asm { call _ftol }
-        __asm { mov dword ptr [g_raceParticleScratch + 64], eax }
-        __asm { mov ecx, racer }
-        __asm { fld qword ptr [ecx + 16] }
-        __asm { fmul g_raceWreck7FixedScale }
-        __asm { call _ftol }
-        __asm { mov dword ptr [g_raceParticleScratch + 68], eax }
+        *(volatile int32_t *)((uint8_t *)&g_raceParticleScratch + 60) = (int32_t)(*(const volatile double *)racer * g_raceWreck7FixedScale);
+        *(volatile int32_t *)((uint8_t *)&g_raceParticleScratch + 64) = (int32_t)(*(const volatile double *)(racer + 8) * g_raceWreck7FixedScale);
+        *(volatile int32_t *)((uint8_t *)&g_raceParticleScratch + 68) = (int32_t)(*(const volatile double *)(racer + 16) * g_raceWreck7FixedScale);
         WRECK7_WORD(&g_raceParticleScratch,72) = 0;
         WRECK7_WORD(&g_raceParticleScratch,80) = 0;
         WRECK7_WORD(&g_raceParticleScratch,76) = 358;
@@ -191,21 +158,9 @@ void sub_004307B0(SceneryParticle *particle, int32_t slot)
         WRECK7_WORD(&g_raceParticleScratch,40) = -40;
         WRECK7_WORD(&g_raceParticleScratch,52) = (int32_t)(uint32_t)g_raceWreck7Frames;
         WRECK7_WORD(&g_raceParticleScratch,56) = 3;
-        __asm { mov ecx, racer }
-        __asm { fld qword ptr [ecx] }
-        __asm { fmul g_raceWreck7FixedScale }
-        __asm { call _ftol }
-        __asm { mov dword ptr [g_raceParticleScratch + 60], eax }
-        __asm { mov ecx, racer }
-        __asm { fld qword ptr [ecx + 8] }
-        __asm { fmul g_raceWreck7FixedScale }
-        __asm { call _ftol }
-        __asm { mov dword ptr [g_raceParticleScratch + 64], eax }
-        __asm { mov ecx, racer }
-        __asm { fld qword ptr [ecx + 16] }
-        __asm { fmul g_raceWreck7FixedScale }
-        __asm { call _ftol }
-        __asm { mov dword ptr [g_raceParticleScratch + 68], eax }
+        *(volatile int32_t *)((uint8_t *)&g_raceParticleScratch + 60) = (int32_t)(*(const volatile double *)racer * g_raceWreck7FixedScale);
+        *(volatile int32_t *)((uint8_t *)&g_raceParticleScratch + 64) = (int32_t)(*(const volatile double *)(racer + 8) * g_raceWreck7FixedScale);
+        *(volatile int32_t *)((uint8_t *)&g_raceParticleScratch + 68) = (int32_t)(*(const volatile double *)(racer + 16) * g_raceWreck7FixedScale);
         WRECK7_WORD(&g_raceParticleScratch,72) = 0;
         WRECK7_WORD(&g_raceParticleScratch,80) = 0;
         WRECK7_WORD(&g_raceParticleScratch,76) = 358;
@@ -227,21 +182,9 @@ void sub_004307B0(SceneryParticle *particle, int32_t slot)
         WRECK7_WORD(&g_raceParticleScratch,52) = (int32_t)(uint32_t)g_raceWreck7Frames;
         WRECK7_WORD(&g_raceParticleScratch,56) = 3;
         racer = WRECK7_RACER();
-        __asm { mov ecx, racer }
-        __asm { fld qword ptr [ecx] }
-        __asm { fmul g_raceWreck7FixedScale }
-        __asm { call _ftol }
-        __asm { mov dword ptr [g_raceParticleScratch + 60], eax }
-        __asm { mov ecx, racer }
-        __asm { fld qword ptr [ecx + 8] }
-        __asm { fmul g_raceWreck7FixedScale }
-        __asm { call _ftol }
-        __asm { mov dword ptr [g_raceParticleScratch + 64], eax }
-        __asm { mov ecx, racer }
-        __asm { fld qword ptr [ecx + 16] }
-        __asm { fmul g_raceWreck7FixedScale }
-        __asm { call _ftol }
-        __asm { mov dword ptr [g_raceParticleScratch + 68], eax }
+        *(volatile int32_t *)((uint8_t *)&g_raceParticleScratch + 60) = (int32_t)(*(const volatile double *)racer * g_raceWreck7FixedScale);
+        *(volatile int32_t *)((uint8_t *)&g_raceParticleScratch + 64) = (int32_t)(*(const volatile double *)(racer + 8) * g_raceWreck7FixedScale);
+        *(volatile int32_t *)((uint8_t *)&g_raceParticleScratch + 68) = (int32_t)(*(const volatile double *)(racer + 16) * g_raceWreck7FixedScale);
         WRECK7_WORD(&g_raceParticleScratch,72) = 0;
         WRECK7_WORD(&g_raceParticleScratch,80) = 0;
         WRECK7_WORD(&g_raceParticleScratch,76) = 358;
@@ -263,21 +206,9 @@ void sub_004307B0(SceneryParticle *particle, int32_t slot)
         WRECK7_WORD(&g_raceParticleScratch,48) = 40;
         WRECK7_WORD(&g_raceParticleScratch,52) = (int32_t)(uint32_t)g_raceWreck7Frames;
         WRECK7_WORD(&g_raceParticleScratch,56) = 3;
-        __asm { mov ecx, racer }
-        __asm { fld qword ptr [ecx] }
-        __asm { fmul g_raceWreck7FixedScale }
-        __asm { call _ftol }
-        __asm { mov dword ptr [g_raceParticleScratch + 60], eax }
-        __asm { mov ecx, racer }
-        __asm { fld qword ptr [ecx + 8] }
-        __asm { fmul g_raceWreck7FixedScale }
-        __asm { call _ftol }
-        __asm { mov dword ptr [g_raceParticleScratch + 64], eax }
-        __asm { mov ecx, racer }
-        __asm { fld qword ptr [ecx + 16] }
-        __asm { fmul g_raceWreck7FixedScale }
-        __asm { call _ftol }
-        __asm { mov dword ptr [g_raceParticleScratch + 68], eax }
+        *(volatile int32_t *)((uint8_t *)&g_raceParticleScratch + 60) = (int32_t)(*(const volatile double *)racer * g_raceWreck7FixedScale);
+        *(volatile int32_t *)((uint8_t *)&g_raceParticleScratch + 64) = (int32_t)(*(const volatile double *)(racer + 8) * g_raceWreck7FixedScale);
+        *(volatile int32_t *)((uint8_t *)&g_raceParticleScratch + 68) = (int32_t)(*(const volatile double *)(racer + 16) * g_raceWreck7FixedScale);
         WRECK7_WORD(&g_raceParticleScratch,72) = 0;
         WRECK7_WORD(&g_raceParticleScratch,80) = 0;
         WRECK7_WORD(&g_raceParticleScratch,76) = 358;
@@ -299,21 +230,9 @@ void sub_004307B0(SceneryParticle *particle, int32_t slot)
         WRECK7_WORD(&g_raceParticleScratch,52) = (int32_t)(uint32_t)g_raceWreck7Frames;
         WRECK7_WORD(&g_raceParticleScratch,56) = 3;
         racer = WRECK7_RACER();
-        __asm { mov ecx, racer }
-        __asm { fld qword ptr [ecx] }
-        __asm { fmul g_raceWreck7FixedScale }
-        __asm { call _ftol }
-        __asm { mov dword ptr [g_raceParticleScratch + 60], eax }
-        __asm { mov ecx, racer }
-        __asm { fld qword ptr [ecx + 8] }
-        __asm { fmul g_raceWreck7FixedScale }
-        __asm { call _ftol }
-        __asm { mov dword ptr [g_raceParticleScratch + 64], eax }
-        __asm { mov ecx, racer }
-        __asm { fld qword ptr [ecx + 16] }
-        __asm { fmul g_raceWreck7FixedScale }
-        __asm { call _ftol }
-        __asm { mov dword ptr [g_raceParticleScratch + 68], eax }
+        *(volatile int32_t *)((uint8_t *)&g_raceParticleScratch + 60) = (int32_t)(*(const volatile double *)racer * g_raceWreck7FixedScale);
+        *(volatile int32_t *)((uint8_t *)&g_raceParticleScratch + 64) = (int32_t)(*(const volatile double *)(racer + 8) * g_raceWreck7FixedScale);
+        *(volatile int32_t *)((uint8_t *)&g_raceParticleScratch + 68) = (int32_t)(*(const volatile double *)(racer + 16) * g_raceWreck7FixedScale);
         WRECK7_WORD(&g_raceParticleScratch,72) = 0;
         WRECK7_WORD(&g_raceParticleScratch,80) = 0;
         WRECK7_WORD(&g_raceParticleScratch,76) = 358;
@@ -335,21 +254,9 @@ void sub_004307B0(SceneryParticle *particle, int32_t slot)
         WRECK7_WORD(&g_raceParticleScratch,40) = 40;
         WRECK7_WORD(&g_raceParticleScratch,52) = (int32_t)(uint32_t)g_raceWreck7Frames;
         WRECK7_WORD(&g_raceParticleScratch,56) = 3;
-        __asm { mov ecx, racer }
-        __asm { fld qword ptr [ecx] }
-        __asm { fmul g_raceWreck7FixedScale }
-        __asm { call _ftol }
-        __asm { mov dword ptr [g_raceParticleScratch + 60], eax }
-        __asm { mov ecx, racer }
-        __asm { fld qword ptr [ecx + 8] }
-        __asm { fmul g_raceWreck7FixedScale }
-        __asm { call _ftol }
-        __asm { mov dword ptr [g_raceParticleScratch + 64], eax }
-        __asm { mov ecx, racer }
-        __asm { fld qword ptr [ecx + 16] }
-        __asm { fmul g_raceWreck7FixedScale }
-        __asm { call _ftol }
-        __asm { mov dword ptr [g_raceParticleScratch + 68], eax }
+        *(volatile int32_t *)((uint8_t *)&g_raceParticleScratch + 60) = (int32_t)(*(const volatile double *)racer * g_raceWreck7FixedScale);
+        *(volatile int32_t *)((uint8_t *)&g_raceParticleScratch + 64) = (int32_t)(*(const volatile double *)(racer + 8) * g_raceWreck7FixedScale);
+        *(volatile int32_t *)((uint8_t *)&g_raceParticleScratch + 68) = (int32_t)(*(const volatile double *)(racer + 16) * g_raceWreck7FixedScale);
         WRECK7_WORD(&g_raceParticleScratch,72) = 0;
         WRECK7_WORD(&g_raceParticleScratch,76) = 358;
         WRECK7_WORD(&g_raceParticleScratch,84) = 31;
@@ -371,21 +278,9 @@ void sub_004307B0(SceneryParticle *particle, int32_t slot)
         WRECK7_WORD(&g_raceParticleScratch,40) = 40;
         WRECK7_WORD(&g_raceParticleScratch,52) = (int32_t)(uint32_t)g_raceWreck7Frames;
         WRECK7_WORD(&g_raceParticleScratch,56) = 3;
-        __asm { mov ecx, racer }
-        __asm { fld qword ptr [ecx] }
-        __asm { fmul g_raceWreck7FixedScale }
-        __asm { call _ftol }
-        __asm { mov dword ptr [g_raceParticleScratch + 60], eax }
-        __asm { mov ecx, racer }
-        __asm { fld qword ptr [ecx + 8] }
-        __asm { fmul g_raceWreck7FixedScale }
-        __asm { call _ftol }
-        __asm { mov dword ptr [g_raceParticleScratch + 64], eax }
-        __asm { mov ecx, racer }
-        __asm { fld qword ptr [ecx + 16] }
-        __asm { fmul g_raceWreck7FixedScale }
-        __asm { call _ftol }
-        __asm { mov dword ptr [g_raceParticleScratch + 68], eax }
+        *(volatile int32_t *)((uint8_t *)&g_raceParticleScratch + 60) = (int32_t)(*(const volatile double *)racer * g_raceWreck7FixedScale);
+        *(volatile int32_t *)((uint8_t *)&g_raceParticleScratch + 64) = (int32_t)(*(const volatile double *)(racer + 8) * g_raceWreck7FixedScale);
+        *(volatile int32_t *)((uint8_t *)&g_raceParticleScratch + 68) = (int32_t)(*(const volatile double *)(racer + 16) * g_raceWreck7FixedScale);
         WRECK7_WORD(&g_raceParticleScratch,72) = 0;
         WRECK7_WORD(&g_raceParticleScratch,80) = 0;
         WRECK7_WORD(&g_raceParticleScratch,76) = 358;
@@ -407,21 +302,9 @@ void sub_004307B0(SceneryParticle *particle, int32_t slot)
         WRECK7_WORD(&g_raceParticleScratch,44) = 10;
         WRECK7_WORD(&g_raceParticleScratch,52) = (int32_t)(uint32_t)g_raceWreck7Frames;
         WRECK7_WORD(&g_raceParticleScratch,56) = 3;
-        __asm { mov ecx, racer }
-        __asm { fld qword ptr [ecx] }
-        __asm { fmul g_raceWreck7FixedScale }
-        __asm { call _ftol }
-        __asm { mov dword ptr [g_raceParticleScratch + 60], eax }
-        __asm { mov ecx, racer }
-        __asm { fld qword ptr [ecx + 8] }
-        __asm { fmul g_raceWreck7FixedScale }
-        __asm { call _ftol }
-        __asm { mov dword ptr [g_raceParticleScratch + 64], eax }
-        __asm { mov ecx, racer }
-        __asm { fld qword ptr [ecx + 16] }
-        __asm { fmul g_raceWreck7FixedScale }
-        __asm { call _ftol }
-        __asm { mov dword ptr [g_raceParticleScratch + 68], eax }
+        *(volatile int32_t *)((uint8_t *)&g_raceParticleScratch + 60) = (int32_t)(*(const volatile double *)racer * g_raceWreck7FixedScale);
+        *(volatile int32_t *)((uint8_t *)&g_raceParticleScratch + 64) = (int32_t)(*(const volatile double *)(racer + 8) * g_raceWreck7FixedScale);
+        *(volatile int32_t *)((uint8_t *)&g_raceParticleScratch + 68) = (int32_t)(*(const volatile double *)(racer + 16) * g_raceWreck7FixedScale);
         WRECK7_WORD(&g_raceParticleScratch,72) = 0;
         WRECK7_WORD(&g_raceParticleScratch,80) = 0;
         WRECK7_WORD(&g_raceParticleScratch,76) = 358;
@@ -443,21 +326,9 @@ void sub_004307B0(SceneryParticle *particle, int32_t slot)
         WRECK7_WORD(&g_raceParticleScratch,44) = 10;
         WRECK7_WORD(&g_raceParticleScratch,52) = (int32_t)(uint32_t)g_raceWreck7Frames;
         WRECK7_WORD(&g_raceParticleScratch,56) = 3;
-        __asm { mov ecx, racer }
-        __asm { fld qword ptr [ecx] }
-        __asm { fmul g_raceWreck7FixedScale }
-        __asm { call _ftol }
-        __asm { mov dword ptr [g_raceParticleScratch + 60], eax }
-        __asm { mov ecx, racer }
-        __asm { fld qword ptr [ecx + 8] }
-        __asm { fmul g_raceWreck7FixedScale }
-        __asm { call _ftol }
-        __asm { mov dword ptr [g_raceParticleScratch + 64], eax }
-        __asm { mov ecx, racer }
-        __asm { fld qword ptr [ecx + 16] }
-        __asm { fmul g_raceWreck7FixedScale }
-        __asm { call _ftol }
-        __asm { mov dword ptr [g_raceParticleScratch + 68], eax }
+        *(volatile int32_t *)((uint8_t *)&g_raceParticleScratch + 60) = (int32_t)(*(const volatile double *)racer * g_raceWreck7FixedScale);
+        *(volatile int32_t *)((uint8_t *)&g_raceParticleScratch + 64) = (int32_t)(*(const volatile double *)(racer + 8) * g_raceWreck7FixedScale);
+        *(volatile int32_t *)((uint8_t *)&g_raceParticleScratch + 68) = (int32_t)(*(const volatile double *)(racer + 16) * g_raceWreck7FixedScale);
         WRECK7_WORD(&g_raceParticleScratch,72) = 0;
         WRECK7_WORD(&g_raceParticleScratch,80) = 0;
         WRECK7_WORD(&g_raceParticleScratch,76) = 358;
@@ -479,21 +350,9 @@ void sub_004307B0(SceneryParticle *particle, int32_t slot)
         WRECK7_WORD(&g_raceParticleScratch,52) = (int32_t)(uint32_t)g_raceWreck7Frames;
         WRECK7_WORD(&g_raceParticleScratch,56) = 3;
         racer = WRECK7_RACER();
-        __asm { mov ecx, racer }
-        __asm { fld qword ptr [ecx] }
-        __asm { fmul g_raceWreck7FixedScale }
-        __asm { call _ftol }
-        __asm { mov dword ptr [g_raceParticleScratch + 60], eax }
-        __asm { mov ecx, racer }
-        __asm { fld qword ptr [ecx + 8] }
-        __asm { fmul g_raceWreck7FixedScale }
-        __asm { call _ftol }
-        __asm { mov dword ptr [g_raceParticleScratch + 64], eax }
-        __asm { mov ecx, racer }
-        __asm { fld qword ptr [ecx + 16] }
-        __asm { fmul g_raceWreck7FixedScale }
-        __asm { call _ftol }
-        __asm { mov dword ptr [g_raceParticleScratch + 68], eax }
+        *(volatile int32_t *)((uint8_t *)&g_raceParticleScratch + 60) = (int32_t)(*(const volatile double *)racer * g_raceWreck7FixedScale);
+        *(volatile int32_t *)((uint8_t *)&g_raceParticleScratch + 64) = (int32_t)(*(const volatile double *)(racer + 8) * g_raceWreck7FixedScale);
+        *(volatile int32_t *)((uint8_t *)&g_raceParticleScratch + 68) = (int32_t)(*(const volatile double *)(racer + 16) * g_raceWreck7FixedScale);
         WRECK7_WORD(&g_raceParticleScratch,72) = 0;
         WRECK7_WORD(&g_raceParticleScratch,80) = 0;
         WRECK7_WORD(&g_raceParticleScratch,76) = 358;
@@ -515,21 +374,9 @@ void sub_004307B0(SceneryParticle *particle, int32_t slot)
         WRECK7_WORD(&g_raceParticleScratch,56) = 3;
         WRECK7_WORD(&g_raceParticleScratch,48) = -60;
         racer = WRECK7_RACER();
-        __asm { mov ecx, racer }
-        __asm { fld qword ptr [ecx] }
-        __asm { fmul g_raceWreck7FixedScale }
-        __asm { call _ftol }
-        __asm { mov dword ptr [g_raceParticleScratch + 60], eax }
-        __asm { mov ecx, racer }
-        __asm { fld qword ptr [ecx + 8] }
-        __asm { fmul g_raceWreck7FixedScale }
-        __asm { call _ftol }
-        __asm { mov dword ptr [g_raceParticleScratch + 64], eax }
-        __asm { mov ecx, racer }
-        __asm { fld qword ptr [ecx + 16] }
-        __asm { fmul g_raceWreck7FixedScale }
-        __asm { call _ftol }
-        __asm { mov dword ptr [g_raceParticleScratch + 68], eax }
+        *(volatile int32_t *)((uint8_t *)&g_raceParticleScratch + 60) = (int32_t)(*(const volatile double *)racer * g_raceWreck7FixedScale);
+        *(volatile int32_t *)((uint8_t *)&g_raceParticleScratch + 64) = (int32_t)(*(const volatile double *)(racer + 8) * g_raceWreck7FixedScale);
+        *(volatile int32_t *)((uint8_t *)&g_raceParticleScratch + 68) = (int32_t)(*(const volatile double *)(racer + 16) * g_raceWreck7FixedScale);
         WRECK7_WORD(&g_raceParticleScratch,72) = 0;
         WRECK7_WORD(&g_raceParticleScratch,80) = 0;
         WRECK7_WORD(&g_raceParticleScratch,76) = 358;
@@ -542,40 +389,18 @@ void sub_004307B0(SceneryParticle *particle, int32_t slot)
         i = 10;
         do {
             g_raceParticleScratch.type = 11; g_raceParticleScratch.pos_x = index; g_raceParticleScratch.pos_y = 0;
-            __asm { call Random_GetUnitFloat }
-            __asm { fmul g_raceWreck7AngleRange }
-            __asm { fmul g_raceWreck7FixedScale }
-            g_raceParticleScratch.pos_z = (int32_t)_ftol();
-            __asm { call Random_GetUnitFloat }
-            __asm { fmul g_raceWreck7AngleRange }
-            __asm { fmul g_raceWreck7FixedScale }
-            g_raceParticleScratch.vel_x = (int32_t)_ftol();
+            g_raceParticleScratch.pos_z = (int32_t)(Random_GetUnitFloat() * g_raceWreck7AngleRange * g_raceWreck7FixedScale);
+            g_raceParticleScratch.vel_x = (int32_t)(Random_GetUnitFloat() * g_raceWreck7AngleRange * g_raceWreck7FixedScale);
             g_raceParticleScratch.vel_y = 0; g_raceParticleScratch.vel_z = 0;
             g_raceParticleScratch.drag = 0x2800; g_raceParticleScratch.gravity = 0; g_raceParticleScratch.field_24 = 60;
             sub_00434380((const SceneryParticle *)&g_raceParticleScratch);
         } while (--i != 0);
         racer = WRECK7_RACER();
-        __asm { mov ecx, racer }
-        __asm { fld qword ptr [ecx + 16] }
-        __asm { call _ftol }
-        __asm { mov ecx, racer }
-        __asm { fld qword ptr [ecx] }
-        __asm { push eax }
-        __asm { fild dword ptr [esp] }
-        __asm { fstp dword ptr [esp] }
-        __asm { call _ftol }
-        __asm { push eax }
-        __asm { fild dword ptr [esp] }
-        __asm { push 0 }
-        __asm { push 0 }
-        __asm { push 0xe000 }
-        __asm { push 0 }
-        __asm { push 3 }
-        __asm { push 4 }
-        __asm { fstp dword ptr [esp + 24] }
-        __asm { push 0 }
-        __asm { call Race_PlaySpatialSound }
-        __asm { add esp, 36 }
+        {
+            float sx = (float)(int32_t)(*(const volatile double *)racer);
+            float sz = (float)(int32_t)(*(const volatile double *)(racer + 16));
+            Race_PlaySpatialSound(0, 4, 3, 0, 0xe000, 0, 0, sx, sz);
+        }
     }
     if (age > WRECK7_SUB(lifetime,40)) {
         racer = WRECK7_RACER(); /* Retained through the first easing call. */
@@ -624,12 +449,9 @@ void sub_004307B0(SceneryParticle *particle, int32_t slot)
         } else {
             road = (volatile uint8_t *)g_pTrackRoadSequence; angle_address = road + 4;
             /* Native fallback fetches the section before the FP comparison. */
-            __asm { mov ecx, angle_address }
-            __asm { fld qword ptr [ecx] }
-            __asm { fsub g_raceWreck7HalfPi }
+            angle.value = *(const volatile double *)angle_address - g_raceWreck7HalfPi;
             section = WRECK7_WORD(road,0);
-            __asm { fcom g_raceWreck7Zero }
-            WRECK7_SAVE_ROAD_ANGLE();
+            status = (angle.value < g_raceWreck7Zero) ? 0x100 : 0;
             if (status & 0x100) { WRECK7_ADD_TURN(); }
         }
         placement = (volatile RaceMovingPlacementView *)((uint32_t)g_pActivePLC + (uint32_t)section * 20u);
@@ -662,98 +484,46 @@ void sub_004307B0(SceneryParticle *particle, int32_t slot)
             } while (--polygons != 0);
         }
         mean_x = sum_x / count; mean_y = WRECK7_ADD(sum_y / count,250);
-        __asm { fldz }
-        __asm { fcomp angle.value }
         mean_z = sum_z / count;
-        target_angle.words.high = angle.words.high;
-        __asm { fnstsw status }
-        target_angle.words.low = angle.words.low;
-        if (!(status & 0x4100)) {
-            __asm { fld angle.value }
-            __asm { fadd g_raceWreck7FullTurn }
-            __asm { fstp target_angle.value }
+        target_angle.value = angle.value;
+        if (0.0 > angle.value) {
+            target_angle.value = angle.value + g_raceWreck7FullTurn;
         }
         temporary = WRECK7_ADD(WRECK7_SUB(age,lifetime),40);
-        __asm { fild temporary }
-        __asm { fst step.value }
-        __asm { fmul g_raceWreck7PhaseScale }
-        __asm { fstp fraction.value }
-        WRECK7_EASE();
-        __asm { fild mean_x }
-        __asm { mov ecx, racer }
-        __asm { fsub qword ptr [ecx + 0x384] }
-        __asm { fild mean_y }
-        __asm { fxch st(1) }
-        __asm { fmulp st(2),st(0) }
-        __asm { fxch st(1) }
-        __asm { fadd qword ptr [ecx + 0x384] }
-        __asm { fstp qword ptr [ecx] }
-        racer = WRECK7_RACER();
-        __asm { mov eax, racer }
-        __asm { fsub qword ptr [eax + 0x38c] }
-        __asm { fmul step.value }
-        __asm { fmul g_raceWreck7PhaseScale }
-        __asm { fadd qword ptr [eax + 0x38c] }
-        __asm { fstp qword ptr [eax + 8] }
-        racer = WRECK7_RACER();
-        WRECK7_EASE();
-        __asm { fild mean_z }
-        __asm { fld target_angle.value }
-        __asm { fsub g_raceWreck7FullTurn }
-        __asm { fxch st(1) }
-        __asm { mov edi, racer }
-        __asm { fsub qword ptr [edi + 0x394] }
-        __asm { fld target_angle.value }
-        __asm { fxch st(1) }
-        __asm { fmulp st(3),st(0) }
-        __asm { fxch st(1) }
-        __asm { fstp alternate_angle.value }
-        __asm { fld alternate_angle.value }
-        __asm { fxch st(2) }
-        __asm { fadd qword ptr [edi + 0x394] }
-        __asm { fstp qword ptr [edi + 16] }
-        racer = WRECK7_RACER();
-        __asm { mov ecx, racer }
-        __asm { fsub qword ptr [ecx + 0x37c] }
-        __asm { fxch st(1) }
-        __asm { fsub qword ptr [ecx + 0x37c] }
-        __asm { fxch st(1) }
-        __asm { fabs }
-        __asm { fxch st(1) }
-        __asm { fabs }
-        __asm { fcompp }
-        __asm { fnstsw status }
-        if (status & 0x100) {
-            target_angle.words.high = alternate_angle.words.high; target_angle.words.low = alternate_angle.words.low;
-        }
-        __asm { fld target_angle.value }
-        __asm { mov ecx, racer }
-        __asm { fsub qword ptr [ecx + 0x37c] }
-        __asm { fmul step.value }
-        __asm { fmul g_raceWreck7PhaseScale }
-        __asm { fadd qword ptr [ecx + 0x37c] }
-        __asm { fstp qword ptr [ecx + 0xf8] }
-        racer = WRECK7_RACER();
-        __asm { mov ecx, racer }
-        __asm { fld qword ptr [ecx + 0xf8] }
-        __asm { fcomp g_raceWreck7Pi }
-        __asm { fnstsw status }
-        if (!(status & 0x4100)) {
-            __asm { mov ecx, racer }
-            __asm { fld qword ptr [ecx + 0xf8] }
-            __asm { fsub g_raceWreck7FullTurn }
-            __asm { fstp qword ptr [ecx + 0xf8] }
-        }
-        racer = WRECK7_RACER();
-        __asm { mov ecx, racer }
-        __asm { fld qword ptr [ecx + 0xf8] }
-        __asm { fcomp g_raceWreck7NegativePi }
-        __asm { fnstsw status }
-        if (status & 0x100) {
-            __asm { mov ecx, racer }
-            __asm { fld qword ptr [ecx + 0xf8] }
-            __asm { fadd g_raceWreck7FullTurn }
-            __asm { fstp qword ptr [ecx + 0xf8] }
+        step.value = (double)temporary;
+        fraction.value = step.value * g_raceWreck7PhaseScale;
+        {
+            double ease = sub_004358E0(fraction.value);
+            double start_x = *(const volatile double *)(racer + 0x384);
+            *(volatile double *)racer = ((double)mean_x - start_x) * ease + start_x;
+            racer = WRECK7_RACER();
+            {
+                double start_y = *(const volatile double *)(racer + 0x38c);
+                *(volatile double *)(racer + 8) = ((double)mean_y - start_y) * step.value * g_raceWreck7PhaseScale + start_y;
+            }
+            racer = WRECK7_RACER();
+            ease = sub_004358E0(fraction.value);
+            alternate_angle.value = target_angle.value - g_raceWreck7FullTurn;
+            {
+                double start_z = *(const volatile double *)(racer + 0x394);
+                *(volatile double *)(racer + 16) = ((double)mean_z - start_z) * ease + start_z;
+            }
+            racer = WRECK7_RACER();
+            {
+                double start_yaw = *(const volatile double *)(racer + 0x37c);
+                if (fabs(alternate_angle.value - start_yaw) < fabs(target_angle.value - start_yaw)) {
+                    target_angle.value = alternate_angle.value;
+                }
+                *(volatile double *)(racer + 0xf8) = (target_angle.value - start_yaw) * step.value * g_raceWreck7PhaseScale + start_yaw;
+            }
+            racer = WRECK7_RACER();
+            if (*(const volatile double *)(racer + 0xf8) > g_raceWreck7Pi) {
+                *(volatile double *)(racer + 0xf8) = *(const volatile double *)(racer + 0xf8) - g_raceWreck7FullTurn;
+            }
+            racer = WRECK7_RACER();
+            if (*(const volatile double *)(racer + 0xf8) < g_raceWreck7NegativePi) {
+                *(volatile double *)(racer + 0xf8) = *(const volatile double *)(racer + 0xf8) + g_raceWreck7FullTurn;
+            }
         }
     }
     age = WRECK7_ADD(age,1);
@@ -764,31 +534,11 @@ void sub_004307B0(SceneryParticle *particle, int32_t slot)
             do {
                 if (i != index) {
                     racer = WRECK7_RACER();
-                    __asm { mov edi, other }
-                    __asm { mov ecx, racer }
-                    __asm { fld qword ptr [edi] }
-                    __asm { fsub qword ptr [ecx] }
-                    __asm { fabs }
-                    __asm { fcomp g_raceWreck7Separation }
-                    __asm { fnstsw status }
-                    if (status & 0x100) {
-                        __asm { mov edi, other }
-                        __asm { mov ecx, racer }
-                        __asm { fld qword ptr [edi + 8] }
-                        __asm { fsub qword ptr [ecx + 8] }
-                        __asm { fabs }
-                        __asm { fcomp g_raceWreck7Separation }
-                        __asm { fnstsw status }
-                        if (status & 0x100) {
-                            __asm { mov edi, other }
-                            __asm { mov ecx, racer }
-                            __asm { fld qword ptr [edi + 16] }
-                            __asm { fsub qword ptr [ecx + 16] }
-                            __asm { fabs }
-                            __asm { fcomp g_raceWreck7Separation }
-                            __asm { fnstsw status }
-                            if ((status & 0x100) && WRECK7_WORD(other,0x354) == 0 && WRECK7_WORD(other,0x358) == 0 && WRECK7_WORD(other,0x35c) == 0) blocked = 1;
-                        }
+                    if (fabs(*(const volatile double *)other - *(const volatile double *)racer) < g_raceWreck7Separation &&
+                        fabs(*(const volatile double *)(other + 8) - *(const volatile double *)(racer + 8)) < g_raceWreck7Separation &&
+                        fabs(*(const volatile double *)(other + 16) - *(const volatile double *)(racer + 16)) < g_raceWreck7Separation &&
+                        WRECK7_WORD(other,0x354) == 0 && WRECK7_WORD(other,0x358) == 0 && WRECK7_WORD(other,0x35c) == 0) {
+                        blocked = 1;
                     }
                 }
                 other += 0x484c; ++i;
