@@ -1,0 +1,46 @@
+{
+  "rva": 158528,
+  "symbol": "sub_00426B40",
+  "owner": "decomp/src/race_vehicle_contacts.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "race-vehicle-contacts-v1",
+  "scope": "Compare four-wheel contact raycast sampling, plane height averaging, special w==0 query, lap advance and split-screen finish, tracking word guard and quarter-track stage machine, ground/player/AI grip averaging (referencing g_raceGhostStyleScores), events -1/-2/-3/1/2/3, car mesh scale/restore, wheel offset restore, and smoke particle spawning against 0x426b40. Mutate event-2 sound cooldown assignment from 0x0f to 0x01.",
+  "assumptions": [
+    "Windows x86 cdecl ABI with empty x87 stack on entry and masked FP exceptions."
+  ],
+  "exclusions": [
+    "End-to-end gameplay and unmasked x87 exception traps.",
+    "Dead original FPU comparison against g_contactsSupportMargin (20.0) at 0x426fb3 whose flags are overwritten without branching, and unused front/rear/left/right wheel height sums."
+  ],
+  "fixtures": {
+    "tests/race_vehicle_contacts/run.py": "b4f42efedba44e5d240271d2069e6d7ad579559c69dbc5795c1637fa06867099",
+    "tests/race_vehicle_contacts/caller.c": "593ff5bdbf3264f1e1485b1c0134ab16ce670932863f1b256584dc8868a93ba2",
+    "tests/integer_edges/run.py": "358d6a88b96fca49e4da817f5f6766bd7e94ef09abccff1404cb66cbf3b25dfb",
+    "tests/font_scan/contract.py": "cbf095437b152f8ff33f0a735545b43c35afc7266c56aa34692858ef423128f4",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_harness_v2.py": "6d1d0b94e244847d7cf02e4edf0c2e385d6382aacfc1a9dddf38cfc4b44f2715",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82",
+    "tools/matching_core.py": "56bd7503aa01043143cef4193d8fdb48a2b4a35598776716fec28171c6c1d42c",
+    "tools/vendor_runtime.py": "746ce6e23d58a049150d14a811f75c2ea5fd51916817ee276c593271e7aca17b",
+    "tools/windows_tracking.py": "9c9c4fcf86246173048f5aab5f50ab1eba1218f6567c207fe91b8a574a701a38",
+    "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
+  },
+  "review": {
+    "commit": "9489310273109d14da08c26a79b4beb31ce284b4",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/contacts-26b40-v1",
+    "result": "build/race-vehicle-contacts/138cf958ccff4e9c810ddd65f2fb5c0c/result.json",
+    "result_sha256": "dbe27a8334a4f60ec90cfe0e25300fef6aa6280366857e44b9604008f5b9f7e6",
+    "owner_sha256": "cc853d8784271396e6956bd71ab685f35564cc29ae47b429a2d3be02a41188c8",
+    "link_report_sha256": "75a90fabf76b131ed4bc8741658dbd4b78d79d9eff3707050392f3a9e72b700d",
+    "cases_sha256": "25a9bd6c420d96603110f2523b54fb28f104b88c8f7934bd3c2c03472eda2d52",
+    "cases": 12,
+    "mutation_detections": 1,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 86
+    }
+  }
+}
