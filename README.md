@@ -90,18 +90,7 @@ Use `python tools/workflow.py targets --batch-size 2` to find ports sharing
 an owner. [Qualify a group of ports](docs/workflow.md#qualify-a-group-of-ports)
 with separate reviews and one full staged gate.
 
-The staged gate uses up to 12 isolated Wine workers by default, depending
-on CPU count. Set `RACING_REPLAY_WORKERS` to a value from 1 to 16 to tune
-concurrency. The optional `port_preflight.py --changed` check caches SQLite
-and unchanged objects in launcher scratch on Linux with bubblewrap. Pass
-`--no-cache` to disable reuse. The staged gate always rebuilds all owners.
-Parallel runs start
-new and slow contracts early and still replay every contract. The gate
-verifies a lossless gzip round trip before retaining compressed replay JSON.
-Use `RACING_REPLAY_WORKERS=1` for a serial run. New proofs share read-only
-copies of identical native linker inputs within one run. Keep each proof
-intact and use scratch copies for experiments. See the [workflow](docs/workflow.md)
-for isolation, verification and storage details.
+The staged gate (`behavior-v2`) compiles all C owners in parallel (default up to 8 isolated Wine workers; override with `RACING_REPLAY_WORKERS`), links `Ign_win.exe`, and incrementally replays only contracts whose compiled COFF body/relocations, test fixtures, or verdict record changed vs `HEAD`. Set `RACING_FORCE_FULL_GATE=1` to force a full replay of all accepted contracts. Contract replays run inside disposable scratch and retain only the compact production proof (~10.6 MB/commit) under `build/port-proofs/<tree>/run-*`. Use `python tools/port_retention.py --prune` to remove unreferenced historical proof runs and standalone `build/*` trial artifacts while preserving active worktree `HEAD`s, tagged receipts, doc references, `review.result` JSONs, and play/smoke directories.
 
 For an optional [HUD bitmap comparison](docs/formats/lft.md#2-windows-ignitionfnt-layout),
 run the following in the prepared workspace. Supply the installed font and a

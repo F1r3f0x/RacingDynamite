@@ -134,14 +134,14 @@ def _fast_qualify(root, tree, parent_rev, parent_tree, changed, copy, staged_pat
     """Publish a receipt reusing HEAD's verified proof when only non-decomp files changed."""
     from port_behavior import records, verify_behavioral_proofs
     from port_check import check
-    from port_evidence import find_receipt, read_receipt
+    from port_evidence import BEHAVIOR_POLICIES, find_receipt, read_receipt
 
     receipt_path = find_receipt(root, parent_tree)
     if receipt_path is None:
         return False
     raw_parent = json.loads(receipt_path.read_bytes())
     parent_receipt = read_receipt(receipt_path)
-    if (parent_receipt.get('port_policy') != 'behavior-v1'
+    if (parent_receipt.get('port_policy') not in BEHAVIOR_POLICIES
             or parent_receipt.get('tree') != parent_tree
             or parent_receipt.get('pending_behavioral_rvas')):
         return False
@@ -208,6 +208,38 @@ def publish(destination, tree, receipt, dashboard):
     return current
 
 
+def _copy_compact_proof(source_root, recorded_root, proof_root, raw_receipt):
+    """Copy only the production manifest, objects, logs, inventory, and link products."""
+    rels = {
+        Path(raw_receipt['inventory']),
+        Path(raw_receipt['production_manifest']),
+        Path(raw_receipt['production_link']).relative_to(recorded_root),
+    }
+    manifest = json.loads((source_root / raw_receipt['production_manifest']).read_bytes())
+    for item in manifest['objects'].values():
+        rels.add(Path(item['object']))
+        rels.add(Path(item['log']))
+    abi = manifest.get('runtime_abi')
+    if abi is not None:
+        rels.add(Path(abi['object']))
+        rels.add(Path(abi['log']))
+    link_rel = Path(raw_receipt['production_link']).relative_to(recorded_root)
+    link = json.loads((source_root / link_rel).read_bytes())
+    for name in link['artifact_hashes']:
+        path = Path(name)
+        if path.is_relative_to(recorded_root):
+            rels.add(path.relative_to(recorded_root))
+    for rel in sorted(rels):
+        if rel.is_absolute() or '..' in rel.parts:
+            raise ValueError(f'Proof artifact outside root: {rel}')
+        src = source_root / rel
+        if src.is_symlink() or not src.is_file():
+            raise ValueError(f'Missing or symlinked proof artifact: {src}')
+        dst = proof_root / rel
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(src, dst)
+
+
 def staged(root):
     from port_dedup import seal
     from port_behavior import records, verify_behavioral_proofs
@@ -220,7 +252,9 @@ def staged(root):
         preserve(root, parent.stdout.decode().strip(), tree)
     elif parent.returncode != 1:
         parent.check_returncode()
-    with tempfile.TemporaryDirectory(prefix='port-index-') as tmp:
+    scratch_env = os.environ.get('RACING_BUILD_SCRATCH')
+    tmp_parent = scratch_env if scratch_env and Path(scratch_env).is_dir() else None
+    with tempfile.TemporaryDirectory(dir=tmp_parent, prefix='port-index-') as tmp:
         copy = Path(tmp)
         subprocess.run([*git,'checkout-index','--all','--prefix='+tmp+'/'], check=True)
         names = subprocess.check_output([*git,'ls-tree','-r','--name-only','-z',tree])
@@ -240,38 +274,41 @@ def staged(root):
         env = os.environ | {'IGNITION_VC42':str(Path(os.environ.get('IGNITION_VC42',root.parent/'toolchain/msvc420')).resolve())}
         command = [sys.executable,'tools/port_private.py','verify',tree,
                    'import' if parent.returncode else 'preserve',str(root)]
-        # Leave room for the longest LINK.EXE input in a native runner.
         layout = proof_layout(root)
         directory = proof_parent(root, tree, layout)
-        directory.mkdir(exist_ok=True, parents=True)
-        proof = Path(tempfile.mkdtemp(dir=directory, prefix='run-'))
-        (proof/'build').mkdir()
-        (copy/'build').mkdir(exist_ok=True)
-        if sys.platform.startswith('linux') and shutil.which('bwrap'):
-            # Overlay command-lifetime source at a stable evidence path. Only build products persist.
-            command = ['bwrap','--die-with-parent','--bind','/','/','--dev-bind','/dev','/dev',
-                       '--bind',str(copy),str(proof),'--bind',str(proof/'build'),str(proof/'build'),
-                       '--chdir',str(proof),'--',*command]
+        if tmp_parent is not None and sys.platform.startswith('linux') and shutil.which('bwrap'):
+            # Run completely in disposable scratch via a short mount path so failed runs leave no proof dirs.
+            env['IGNITION_HANDOFF_REPO'] = str(root)
+            mount_base = Path(tmp_parent).resolve()
+            if mount_base.name == 'work':
+                mount_base = mount_base.parent
+            mount = mount_base/'m'
+            mount.mkdir(exist_ok=True)
+            try:
+                command = ['bwrap','--die-with-parent','--bind','/','/','--dev-bind','/dev','/dev',
+                           '--bind',str(copy),str(mount),'--chdir',str(mount),'--',*command]
+                subprocess.run(command,cwd=copy,env=env,check=True)
+            finally:
+                try:
+                    mount.rmdir()
+                except OSError:
+                    pass
         else:
             env['IGNITION_HANDOFF_REPO'] = str(root)
-            # Preserve a path mapping for hosts without mount namespaces.
-            (proof/'path-map.json').write_text(json.dumps({str(copy):str(proof)}))
-        try:
             subprocess.run(command,cwd=copy,env=env,check=True)
-        finally:
-            if (copy/'build').is_dir() and any((copy/'build').iterdir()):
-                shutil.copytree(copy/'build',proof/'build',dirs_exist_ok=True)
-            if (copy/'database/decomp.db').is_file():
-                (proof/'database').mkdir(exist_ok=True)
-                shutil.copyfile(copy/'database/decomp.db',proof/'database/decomp.db')
-        # Only publish after products have reached their durable paths.
-        receipt = relocate(json.loads((copy/'qualified.json').read_bytes()), proof)
+        # Only create and populate the durable compact proof directory after verification succeeds.
+        raw_receipt = json.loads((copy/'qualified.json').read_bytes())
+        recorded_root = Path(raw_receipt['proof'])
+        directory.mkdir(exist_ok=True, parents=True)
+        proof = Path(tempfile.mkdtemp(dir=directory, prefix='run-'))
+        _copy_compact_proof(copy, recorded_root, proof, raw_receipt)
+        receipt = relocate(raw_receipt, proof)
         receipt['proof_layout'] = layout
         accepted = records(copy)
         verify_behavioral_proofs(receipt, accepted)
         verify_artifacts(receipt)
         receipt['proof_contents'] = seal(receipt)
-        print('Verified proof storage:', receipt['proof_contents'], flush=True)
+        print('Verified compact proof storage:', receipt['proof_contents'], flush=True)
         verify_behavioral_proofs(receipt, accepted)
         verify_artifacts(receipt)
         current = subprocess.run([*git, 'rev-parse', '--verify', '-q', 'HEAD'], capture_output=True)
@@ -285,10 +322,10 @@ def staged(root):
 
 def verify(tree, mode, repo):
     from port_behavior import (MAX_REPLAY_WORKERS, compiled_language, cpp_owners,
-                               default_replay_workers, records, replay_contracts, replay_costs,
-                               require_promotion, sha)
-    from port_batch import changed_records, check_members, review_batch
-    from matching_build import build as compile_units, toolchain, write_json
+                               default_replay_workers, plan_incremental_replays, records,
+                               replay_contracts, replay_costs, require_promotion, sha)
+    from port_batch import changed_records, check_members
+    from matching_build import toolchain, write_json
     from port_compile import compile_units_parallel
     from port_check import check
     from port_doctor import prerequisites
@@ -324,7 +361,8 @@ def verify(tree, mode, repo):
         enforce_c_first(before, current_forms)
     accepted = records(ROOT)
     changes = changed_records(repo, tree, accepted, initial=mode == 'import')
-    check_members(changes, os.environ.get('RACING_PORT_BATCH'))
+    if os.environ.get('RACING_PORT_BATCH') is not None:
+        check_members(changes, os.environ['RACING_PORT_BATCH'])
     manifest = compile_units_parallel(ROOT, sorted({r['owner'] for r in rows}), workers=workers)
     build = json.loads(manifest.read_bytes())
     compiler = toolchain(ROOT)
@@ -347,23 +385,35 @@ def verify(tree, mode, repo):
     linked = json.loads(result.read_bytes())
     if records(ROOT) != accepted:
         raise ValueError('Behavioral ledger changed during production build')
-    batch = review_batch(repo, changes, target['sha256'].lower())
-    write_json(ROOT/'build/review-batch.json', batch)
-    print(f'Verified {len(batch)} staged reviews for one qualification', flush=True)
-    print(f'Replaying {len(accepted)} contracts with up to {workers} workers', flush=True)
-    costs = replay_costs(repo) if workers > 1 and mode != 'import' else {}
-    print(f'Previous durations for {len(costs)} contracts', flush=True)
-    proofs = replay_contracts(ROOT, accepted, manifest, result, workers=workers, costs=costs)
-    inherited = inherited_credit(ROOT, rows)
+    changed_rvas = [item['rva'] for item in changes]
+    to_replay, reused_proofs = plan_incremental_replays(
+        ROOT, repo, tree, accepted, manifest,
+        changed_verdict_rvas=changed_rvas, force_full=(mode == 'import'))
+    print(f'Incremental replay plan: {len(to_replay)} to replay, {len(reused_proofs)} reused '
+          f'(out of {len(accepted)} contracts)', flush=True)
+    if to_replay:
+        costs = replay_costs(repo) if workers > 1 and mode != 'import' else {}
+        selected = {rva: accepted[rva] for rva in accepted if rva in to_replay}
+        fresh = replay_contracts(ROOT, selected, manifest, result, workers=workers, costs=costs,
+                                 compact=True, verified_tree=tree)
+        fresh_by_rva = {p['rva']: p for p in fresh}
+    else:
+        fresh_by_rva = {}
+    proofs = [fresh_by_rva[rva] if rva in fresh_by_rva else reused_proofs[rva] for rva in accepted]
+    inherited = inherited_credit(ROOT, rows, manifest_path=manifest, functions=funcs)
     pending = pending_reviews(baseline, rows, inherited, accepted)
     inventory_file = manifest.with_name('port-inventory.json')
     write_json(inventory_file, rows)
-    receipt = dict(port_policy='behavior-v1', tree=tree, proof=str(ROOT), production_link=str(result),
+    receipt = dict(port_policy='behavior-v2', tree=tree, proof=str(ROOT), production_link=str(result),
+                   production_manifest=manifest.relative_to(ROOT).as_posix(),
+                   production_manifest_sha256=sha(manifest),
                    linked=linked['image_sha256'], original=target['sha256'].lower(),
                    snapshot=sha(inventory_file), inventory=inventory_file.relative_to(ROOT).as_posix(),
                    inherited_c_rvas=sorted(inherited), behavioral_acceptances=len(proofs),
-                   review_batch=[item['rva'] for item in batch],
-                   behavioral_proofs=proofs, replay_workers=min(workers, len(accepted)),
+                   replayed_contracts=len(to_replay), reused_contracts=len(reused_proofs),
+                   replayed_rvas=sorted(to_replay),
+                   review_batch=changed_rvas,
+                   behavioral_proofs=proofs, replay_workers=min(workers, len(to_replay)) if to_replay else 0,
                    pending_behavioral_rvas=pending, cpp_migration_rvas=sorted(current_cpp))
     branch = subprocess.run(['git','symbolic-ref','-q','--short','HEAD'],cwd=repo,
                             capture_output=True,text=True)

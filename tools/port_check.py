@@ -10,7 +10,7 @@ import subprocess
 import sys
 from port_records import ROOT, populate, read_rows, validate
 from port_handoff import recover
-from port_behavior import records
+from port_behavior import load_modular_contracts, records
 
 MAX_FILE = 2_000_000
 MAX_TOTAL = 25_000_000
@@ -55,6 +55,19 @@ def ci_base(before, root=ROOT):
     return before
 
 
+def _fixture_paths(root):
+    contracts = load_modular_contracts(root)
+    paths = set()
+    for record in records(root).values():
+        paths.update(record.get('fixtures', ()))
+        cid = record.get('contract')
+        spec = contracts.get(cid) if cid else None
+        if spec is not None:
+            paths.add(spec.runner)
+            paths.update(spec.fixtures)
+    return paths
+
+
 def check_files(root, names, *, fixtures=None):
     total = 0
     tests = {}
@@ -75,9 +88,9 @@ def check_files(root, names, *, fixtures=None):
         if name.startswith('tests/'):
             tests[name] = len(raw)
     # Validate tracked paths and payloads before parsing contracts. Only
-    # hash-validated test fixtures get a separate budget in the real gate.
+    # reviewed contract test fixtures get a separate budget in the real gate.
     if fixtures is None:
-        fixtures = {name for record in records(root).values() for name in record['fixtures']}
+        fixtures = _fixture_paths(root)
     fixture_bytes = sum(size for name, size in tests.items() if name in fixtures)
     for label, size, limit in [('project', total - fixture_bytes, MAX_TOTAL),
                                ('reviewed tests', fixture_bytes, MAX_FIXTURES)]:
@@ -112,7 +125,7 @@ def check(root, names):
 
 def budget_report(root, names):
     from collections import defaultdict
-    fixtures = {name for record in records(root).values() for name in record['fixtures']}
+    fixtures = _fixture_paths(root)
     by_bucket = defaultdict(lambda: [0, 0])
     unreferenced_tests = []
     total = fixture_bytes = 0

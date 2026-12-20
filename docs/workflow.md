@@ -10,7 +10,7 @@ On local master run `python tools/port_status.py --remaining` for the qualified 
 2. Write readable assembly-free C in a complete production `.c` owner. Update ownership, declarations and consumers when moving C++ code. Keep the pinned VC4.2 compiler, explicit `/TC`, production linker and hash-locked runtime. Preserve return values, caller-visible registers, side effects, error paths and evidenced bugs.
 3. Test the original and candidate on identical inputs. Compare observable results and ordering, add a function-scoped mutation that the tests detect, and exercise a native caller. Register the contract in `tools/port_behavior.py` or a modular manifest under `tracking/contracts/*.json` (new ports can use `tools/port_harness_v2.py` with reusable dirty-page Unicorn state and address-scoped hooks). Store its reviewed scope, exclusions, fixtures and private evidence hashes in `tracking/behavior/<rva>.json`. Keep incomplete work partial. Record the first observable difference and the evidence needed to revisit it. For quick iteration on the prepared Linux workspace, run `python ../run-build-scratch.py --private-wine -- uv run --frozen python tools/run_pinned_renderer.py -- python tools/port_preflight.py --changed`. This leaves `build/` untouched. With bubblewrap, the launcher scratch parent caches SQLite and unchanged objects unless you pass `--no-cache`. Selected owners always rebuild.
 4. Update the relevant game docs in the same commit when a port establishes or corrects a behavioral fact. Link the evidence and describe its limits. Update the README when project scope, setup, commands or verification instructions change.
-5. Stage explicit files and use the normal commit hook (`git config core.hooksPath .githooks`). Run under the workspace storage launcher with authenticated inputs and pinned tools. For a standalone staged check use `python ../run-build-scratch.py --private-wine -- sh .githooks/pre-commit`. The hook selects the shared renderer runtime before invoking `tools/workflow.py check --staged`. It rebuilds all owners, verifies the actual compiler frontend, links the game, and replays every accepted contract using the fresh production link. Contracts sharing an owner reuse one independent build. The tested body and relocations must belong to the production code. Failed behavioral controls, build or ABI failures, and regressions toward assembly block qualification.
+5. Stage explicit files and use the normal commit hook (`git config core.hooksPath .githooks`). Run under the workspace storage launcher with authenticated inputs and pinned tools. For a standalone staged check use `python ../run-build-scratch.py --private-wine -- sh .githooks/pre-commit`. The hook selects the shared renderer runtime before invoking `tools/workflow.py check --staged`. Under `behavior-v2` (default after the completed initial C port), it compiles all owners with `/TC`, verifies the compiler frontend, links `Ign_win.exe`, and incrementally replays only contracts whose compiled COFF body/relocations, test fixtures, or behavioral verdict changed relative to `HEAD` (carrying forward digest-verified results for unchanged contracts). Set `RACING_FORCE_FULL_GATE=1` to force a full replay of all accepted contracts. Contract replays run in disposable launcher scratch; only the compact production manifest, objects, logs, inventory, and production link artifacts (~10.6 MB/commit) are retained in `build/port-proofs/<tree>/run-*` alongside the receipt and HTML dashboard in `build/port-receipts/`. Refactors and symbol renames are verified directly by the gate without requiring a separate candidate commit or retained `build/<contract>/result.json`, and `inherited_credit()` falls back to compiled COFF relocation-matching against `IGN_WIN.EXE` when a renamed or cleaned-up inherited C body still emits identical relocated machine code. Failed behavioral controls, build or ABI failures, and regressions toward assembly block qualification.
 6. Promote a clean qualified topic with `python tools/port_behavior.py --merge-master /path/to/master-worktree`, or verify the local master commit with `python tools/port_behavior.py`. Refresh status after promotion.
 
 Apply the same behavioral standard to every new conversion, including previously machine-code-identical assembly and C++. Changes to compiler register allocation, instruction selection, code size, and image layout are acceptable. Preserve real dependencies such as interior dispatch targets while their callers still use them.
@@ -109,7 +109,7 @@ closures are unioned so removing an import cannot bypass the gate, and syntax
 errors fail closed. Set `RACING_FORCE_FULL_GATE=1` to force a full rebuild and
 replay on any commit.
 
-The gate compiles complete owners and independent contract owners in parallel across isolated Wine workers (up to `RACING_REPLAY_WORKERS`, default up to 12 by host CPU count) and then runs the complete ledger against the fresh production link in the same warm worker prefixes. Each contract still runs its reviewed runner in a new process with a distinct output directory. The gate checks each case digest, mutation, native exit code, owner, production body and relocations. Results use ledger order regardless of completion order. Worker failures prevent publication. The gate waits for running workers and their Wine servers before releasing scratch. While `run-build-scratch.py` runs, full-workspace storage scans scale with available headroom (120 s when >= 20 GB below 295 GB, 45 s when >= 5 GB, 10 s below 5 GB) with 10 s scratch-growth checks in between.
+The gate compiles complete owners and independent contract owners in parallel across isolated Wine workers (up to `RACING_REPLAY_WORKERS`, default up to 8 by host CPU count) and then runs the selected contracts against the fresh production link in the same warm worker prefixes. Under `behavior-v2`, unchanged contracts whose compiled COFF COMDAT digest, test fixtures, and verdict record match `HEAD`'s receipt are reused by digest (set `RACING_FORCE_FULL_GATE=1` to replay all contracts). Each replayed contract runs its reviewed runner in a new process inside disposable scratch, verifies native image digests, case digests, mutation detections, production body and relocations, and deletes transient `smoke.exe`/`.obj`/`result.json` files immediately after verification. Results use ledger order regardless of completion order. Worker failures prevent publication. The gate waits for running workers and their Wine servers before releasing scratch. While `run-build-scratch.py` runs, full-workspace storage scans scale with available headroom (120 s when >= 20 GB below 295 GB, 45 s when >= 5 GB, 10 s below 5 GB) with 10 s scratch-growth checks in between.
 
 The memory-intensive models check the same SHA-256 digests over complete
 emulator regions. The ten menu and race reviews that list
@@ -163,15 +163,16 @@ again to verify the result.
 ## Private evidence
 
 `python tools/port_evidence.py` checks the committed receipt, linked image,
-production artifact hashes, complete-owner objects and native control images.
-It reports allocated bytes and logical bytes in byte-identical extra copies
-inside that proof directory. Hard links count once. Logical duplicates
-do not predict physical savings on a copy-on-write filesystem. The command
-never packs, replaces or removes files. Keep the qualifying worktree and its
-private build directory available after promotion. Status and promotion search
-linked worktrees. On hosts without mount namespaces, the gate copies products
-before publishing the receipt and resolves recorded paths against that stable
-directory. Hashed reports keep their original bytes.
+production artifact hashes, and complete-owner objects (plus native control
+images for historical `behavior-v1` proofs). For `behavior-v2` receipts, only
+the production manifest, objects, logs, inventory, and production link files
+are retained (~10.6 MB per proof). Run `python tools/port_retention.py` for a
+read-only classification of retained vs. historical proof runs, or
+`python tools/port_retention.py --prune` to delete historical/orphan proof runs,
+dangling receipts, and unreferenced `build/*` trial artifacts while preserving
+active worktree `HEAD`s, tagged receipts, transitive `docs/` references,
+`tracking/behavior/*.json` `review.result` JSON reports, and play/ghost/smoke
+directories.
 
 Each fresh runner writes `result.json`. Once the replay checks pass, the
 gate stores `result.json.gz` if smaller and likewise losslessly gzip-compresses

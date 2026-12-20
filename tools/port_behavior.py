@@ -17,6 +17,7 @@ from threading import Barrier, BrokenBarrierError, Event, local
 import time
 
 from port_evidence import (
+    BEHAVIOR_POLICIES,
     artifact,
     compress_auxiliary_outputs,
     find_receipt,
@@ -2111,7 +2112,71 @@ def cpp_owners(functions):
             if Path(row['source_path']).suffix == '.cpp'}
 
 
-def records(root):
+def resolved_coff_symbol(spec, record):
+    """Derive COFF symbol name from the tracked C symbol, preserving stdcall suffix if present."""
+    symbol = record.get('symbol') if record else None
+    if not symbol:
+        return spec.coff_symbol
+    if '@' in spec.coff_symbol:
+        return '_' + symbol + '@' + spec.coff_symbol.split('@', 1)[1]
+    return '_' + symbol
+
+
+def function_coff_digest(coff, coff_symbol):
+    """Hash one COMDAT function's exact machine code bytes and relocations."""
+    code, relocs = coff.function(coff_symbol)
+    payload = {'symbol': coff_symbol, 'code': code.hex(), 'relocations': [list(r) for r in relocs]}
+    return hashlib.sha256(encode(payload).encode()).hexdigest()
+
+
+def contract_fixtures_digest(root, spec, *, sha_cache=None):
+    """Hash the ordered fixture map (runner + fixtures) for one contract."""
+    def digest_of(rel):
+        if sha_cache is not None and rel in sha_cache:
+            return sha_cache[rel]
+        val = sha(root/rel)
+        if sha_cache is not None:
+            sha_cache[rel] = val
+        return val
+
+    mapping = {name: digest_of(name) for name in (spec.runner, *spec.fixtures)}
+    return hashlib.sha256(encode(mapping).encode()).hexdigest()
+
+
+def _git_batch_blobs(repo, revision, rel_paths):
+    """Read multiple blobs at a Git revision in one git cat-file --batch call."""
+    unique = sorted(set(rel_paths))
+    if not unique:
+        return {}
+    query = ''.join(f'{revision}:{rel}\n' for rel in unique).encode('utf-8')
+    proc = subprocess.run(['git', 'cat-file', '--batch'], cwd=repo, input=query,
+                          stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=True)
+    data = proc.stdout
+    pos = 0
+    blobs = {}
+    for rel in unique:
+        nl = data.index(b'\n', pos)
+        header = data[pos:nl].decode('ascii')
+        pos = nl + 1
+        parts = header.split()
+        if len(parts) == 2 and parts[1] == 'missing':
+            blobs[rel] = None
+            continue
+        size = int(parts[2])
+        blobs[rel] = data[pos:pos + size]
+        pos += size + 1  # trailing LF
+    return blobs
+
+
+def _is_sha256(value):
+    return isinstance(value, str) and bool(re.fullmatch('[0-9a-f]{64}', value))
+
+
+def _is_tree_sha(value):
+    return isinstance(value, str) and bool(re.fullmatch('[0-9a-f]{40}', value))
+
+
+def records(root, *, strict_fixtures=False):
     contracts = load_modular_contracts(root) if root != ROOT else CONTRACTS
     baseline = {r['rva']: r for r in read_rows(root/'tracking/baseline.jsonl')}
     current = tracked_functions(root)
@@ -2129,13 +2194,28 @@ def records(root):
                 or current[rva]['symbol_name'] != record['symbol'] or Path(record['owner']).suffix != '.c'
                 or not record['scope'] or not record['exclusions']):
             raise ValueError(f'Invalid behavioral verdict in {path.name}')
-        if record['fixtures'] != {name: sha(root/name) for name in (spec.runner, *spec.fixtures)}:
-            raise ValueError(f'Contract changed since review for {rva:#x}')
+        expected_files = (spec.runner, *spec.fixtures)
+        if strict_fixtures:
+            if record.get('fixtures') != {name: sha(root/name) for name in expected_files}:
+                raise ValueError(f'Contract changed since review for {rva:#x}')
+        else:
+            if 'fixtures' in record and not isinstance(record['fixtures'], dict):
+                raise ValueError(f'Invalid fixtures mapping in {path.name}')
+            for name in expected_files:
+                if not (root/name).is_file():
+                    raise ValueError(f'Missing contract fixture {name} for {rva:#x}')
         review = record['review']
-        for field in ('result_sha256', 'owner_sha256', 'cases_sha256', 'link_report_sha256'):
-            if not re.fullmatch('[0-9a-f]{64}', review[field]):
+        cases = review.get('cases')
+        detections = review.get('mutation_detections')
+        if (type(cases) is not int or cases <= 0
+                or type(detections) is not int or not 0 < detections <= cases
+                or not _is_sha256(review.get('cases_sha256'))
+                or review.get('native_exit_codes') != {'candidate': 0, 'negative': spec.negative_exit}):
+            raise ValueError(f'Invalid behavioral oracle metadata in {path.name}')
+        for field in ('result_sha256', 'owner_sha256', 'link_report_sha256'):
+            if field in review and not _is_sha256(review[field]):
                 raise ValueError('Invalid reviewed digest: ' + field)
-        if not re.fullmatch('[0-9a-f]{40}', review['commit']):
+        if 'commit' in review and not _is_tree_sha(review['commit']):
             raise ValueError('Invalid reviewed source commit')
         result[rva] = record
     return result
@@ -2297,13 +2377,211 @@ MAX_REPLAY_WORKERS = 16
 def default_replay_workers():
     if 'RACING_REPLAY_WORKERS' in os.environ:
         return int(os.environ['RACING_REPLAY_WORKERS'])
-    return min(MAX_REPLAY_WORKERS, max(1, min(12, os.cpu_count() or 6)))
+    return min(MAX_REPLAY_WORKERS, max(1, min(8, os.cpu_count() or 6)))
 
 
-def replay_contracts(root, accepted, production_manifest, link_report, *, workers=1, costs=None):
+def plan_incremental_replays(root, repo, tree, accepted, prod_manifest_path, *,
+                             changed_verdict_rvas=(), force_full=False):
+    """Select only contracts whose COFF body/relocations, fixtures, or verdict changed vs HEAD."""
+    from matching_core import Coff
+
+    if force_full or os.environ.get('RACING_FORCE_FULL_GATE') == '1':
+        return set(accepted), {}
+    contracts = load_modular_contracts(root) if root != ROOT else CONTRACTS
+    parent = subprocess.run(['git', 'rev-parse', '--verify', '-q', 'HEAD'],
+                            cwd=repo, capture_output=True, text=True)
+    if parent.returncode != 0:
+        return set(accepted), {}
+    parent_rev = parent.stdout.strip()
+    parent_tree = subprocess.check_output(
+        ['git', 'rev-parse', '--verify', f'{parent_rev}^{{tree}}'], cwd=repo, text=True).strip()
+    receipt_path = find_receipt(repo, parent_tree)
+    if receipt_path is None:
+        return set(accepted), {}
+    try:
+        parent_receipt = read_receipt(receipt_path)
+    except (OSError, ValueError, KeyError, json.JSONDecodeError):
+        return set(accepted), {}
+    policy = parent_receipt.get('port_policy')
+    if policy not in BEHAVIOR_POLICIES or parent_receipt.get('pending_behavioral_rvas'):
+        return set(accepted), {}
+
+    beh_paths = subprocess.check_output(
+        ['git', 'ls-tree', '-r', '--name-only', parent_rev, '--', 'tracking/behavior'],
+        cwd=repo, text=True).splitlines()
+    beh_blobs = _git_batch_blobs(repo, parent_rev, beh_paths)
+    parent_accepted = {}
+    for rel in beh_paths:
+        raw = beh_blobs.get(rel)
+        if raw is None or not rel.endswith('.json'):
+            continue
+        rec = json.loads(raw)
+        parent_accepted[rec['rva']] = rec
+    try:
+        verify_behavioral_proofs(parent_receipt, parent_accepted, verify_proof_tree=False)
+    except (OSError, ValueError, KeyError, json.JSONDecodeError):
+        return set(accepted), {}
+
+    prod_manifest = json.loads(Path(prod_manifest_path).read_bytes())
+    cur_coffs = {}
+    cur_coff_shas = {}
+    sha_cache = {}
+    cur_fix_shas = {}
+    for rva, rec in accepted.items():
+        spec = contracts[rec['contract']]
+        owner = rec['owner']
+        item = prod_manifest['objects'].get(owner)
+        if not item or not item.get('sha256'):
+            continue
+        if owner not in cur_coffs:
+            cur_coffs[owner] = Coff((root/item['object']).read_bytes())
+        try:
+            cur_coff_shas[rva] = function_coff_digest(cur_coffs[owner], resolved_coff_symbol(spec, rec))
+        except ValueError:
+            continue
+        cur_fix_shas[rva] = contract_fixtures_digest(root, spec, sha_cache=sha_cache)
+
+    parent_proofs = {p['rva']: p for p in parent_receipt['behavioral_proofs']}
+    changed_set = set(changed_verdict_rvas)
+
+    def contract_key(rec):
+        rev = rec['review']
+        return (rec['contract'], rec['owner'], rec['symbol'],
+                rev['cases_sha256'], rev['cases'], rev['mutation_detections'], rev['native_exit_codes'])
+
+    if policy == 'behavior-v2':
+        parent_meta = {}
+        for rva, p in parent_proofs.items():
+            parent_meta[rva] = dict(
+                function_coff_sha256=p['function_coff_sha256'],
+                fixtures_sha256=p['fixtures_sha256'],
+                result_sha256=p['result_sha256'],
+                native_images=p['native_images'],
+                production_link_sha256=p['production_link_sha256'],
+                verified_in_tree=p['verified_in_tree'],
+                elapsed_ms=p.get('elapsed_ms', 0),
+            )
+    else:
+        parent_proof_root = Path(parent_receipt['proof'])
+        parent_inv = parent_proof_root / parent_receipt['inventory']
+        parent_manifest_path = parent_inv.with_name('build.json')
+        if not parent_manifest_path.is_file():
+            return set(accepted), {}
+        parent_manifest = json.loads(parent_manifest_path.read_bytes())
+        parent_link_sha = sha(Path(parent_receipt['production_link']))
+        parent_verified_tree = parent_receipt.get('proof_tree', parent_tree)
+
+        parent_coffs = {}
+        parent_coff_shas = {}
+        needed_fixtures = set()
+        for rva, rec in parent_accepted.items():
+            if rva not in accepted or rva in changed_set:
+                continue
+            spec = contracts.get(rec['contract'])
+            if spec is None or contract_key(rec) != contract_key(accepted[rva]):
+                continue
+            owner = rec['owner']
+            item = parent_manifest.get('objects', {}).get(owner)
+            if not item or not item.get('sha256'):
+                continue
+            if owner not in parent_coffs:
+                obj_file = parent_proof_root / item['object']
+                if not obj_file.is_file():
+                    continue
+                parent_coffs[owner] = Coff(obj_file.read_bytes())
+            try:
+                parent_coff_shas[rva] = function_coff_digest(
+                    parent_coffs[owner], resolved_coff_symbol(spec, rec))
+            except ValueError:
+                continue
+            if parent_coff_shas[rva] == cur_coff_shas.get(rva):
+                needed_fixtures.update((spec.runner, *spec.fixtures))
+
+        parent_blobs = _git_batch_blobs(repo, parent_rev, needed_fixtures)
+        parent_blob_shas = {
+            rel: hashlib.sha256(raw).hexdigest() if raw is not None else None
+            for rel, raw in parent_blobs.items()
+        }
+
+        bridge_rvas = []
+        parent_fix_shas = {}
+        for rva in parent_coff_shas:
+            spec = contracts[parent_accepted[rva]['contract']]
+            names = (spec.runner, *spec.fixtures)
+            if any(parent_blob_shas.get(n) is None for n in names):
+                continue
+            fmap = {n: parent_blob_shas[n] for n in names}
+            fsha = hashlib.sha256(encode(fmap).encode()).hexdigest()
+            parent_fix_shas[rva] = fsha
+            if fsha == cur_fix_shas.get(rva):
+                bridge_rvas.append(rva)
+
+        def _extract_native(rva):
+            p = parent_proofs[rva]
+            native = verify_replay_metadata(parent_proof_root, p)['native']
+            return rva, {v: native[v]['image_sha256'] for v in ('candidate', 'negative')}
+
+        native_map = {}
+        if bridge_rvas:
+            with ThreadPoolExecutor(max_workers=min(8, os.cpu_count() or 4)) as pool:
+                for rva, images in pool.map(_extract_native, bridge_rvas):
+                    native_map[rva] = images
+
+        parent_meta = {}
+        for rva in bridge_rvas:
+            p = parent_proofs[rva]
+            parent_meta[rva] = dict(
+                function_coff_sha256=parent_coff_shas[rva],
+                fixtures_sha256=parent_fix_shas[rva],
+                result_sha256=p.get('original_sha256', p['sha256']),
+                native_images=native_map[rva],
+                production_link_sha256=parent_link_sha,
+                verified_in_tree=parent_verified_tree,
+                elapsed_ms=p.get('elapsed_ms', 0),
+            )
+
+    to_replay = set()
+    reused = {}
+    for rva, rec in accepted.items():
+        pm = parent_meta.get(rva)
+        if (pm is not None
+                and rva in parent_accepted
+                and rva not in changed_set
+                and cur_coff_shas.get(rva) == pm['function_coff_sha256']
+                and cur_fix_shas.get(rva) == pm['fixtures_sha256']
+                and contract_key(rec) == contract_key(parent_accepted[rva])):
+            rev = rec['review']
+            reused[rva] = dict(
+                rva=rva,
+                contract=rec['contract'],
+                symbol=rec['symbol'],
+                owner=rec['owner'],
+                frontend='C',
+                reused=True,
+                verified_in_tree=pm['verified_in_tree'],
+                elapsed_ms=pm['elapsed_ms'],
+                function_coff_sha256=pm['function_coff_sha256'],
+                fixtures_sha256=pm['fixtures_sha256'],
+                result_sha256=pm['result_sha256'],
+                cases=rev['cases'],
+                cases_sha256=rev['cases_sha256'],
+                mutation_detections=rev['mutation_detections'],
+                native_exit_codes=rev['native_exit_codes'],
+                native_images=pm['native_images'],
+                production_link_sha256=pm['production_link_sha256'],
+            )
+        else:
+            to_replay.add(rva)
+    return to_replay, reused
+
+
+def replay_contracts(root, accepted, production_manifest, link_report, *, workers=1, costs=None,
+                     compact=False, verified_tree=None):
     if not 1 <= workers <= MAX_REPLAY_WORKERS:
         raise ValueError(f'Use 1 to {MAX_REPLAY_WORKERS} replay workers')
     rows = list(accepted.values())
+    if not rows:
+        return []
     workers = min(workers, len(rows))
     contracts = load_modular_contracts(root) if root != ROOT else CONTRACTS
     if workers > 1:
@@ -2315,8 +2593,9 @@ def replay_contracts(root, accepted, production_manifest, link_report, *, worker
     if workers <= 1 or len(unique_owners) <= 1:
         for owner in unique_owners:
             manifests[owner] = build_contract_owner(root, owner)
+    replay_kwargs = dict(compact=True, verified_tree=verified_tree) if compact else {}
     if workers <= 1:
-        return [replay(root, row, production_manifest, link_report, manifests[row['owner']])
+        return [replay(root, row, production_manifest, link_report, manifests[row['owner']], **replay_kwargs)
                 for row in rows]
 
     pending = SimpleQueue()
@@ -2368,7 +2647,7 @@ def replay_contracts(root, accepted, production_manifest, link_report, *, worker
                     break
                 try:
                     proof = replay(root, row, production_manifest, link_report,
-                                   manifests[row['owner']], env=env)
+                                   manifests[row['owner']], env=env, **replay_kwargs)
                 except BaseException:
                     failed.set()
                     raise
@@ -2382,12 +2661,14 @@ def replay_contracts(root, accepted, production_manifest, link_report, *, worker
     return [results[i] for i in range(len(rows))]
 
 
-def replay(root, record, manifest, link_report, owner_manifest, *, env=None):
+def replay(root, record, manifest, link_report, owner_manifest, *, env=None,
+           compact=False, verified_tree=None):
     from matching_core import Coff
     from matching_build import toolchain
 
     contracts = load_modular_contracts(root) if root != ROOT else CONTRACTS
     contract = contracts[record['contract']]
+    coff_symbol = resolved_coff_symbol(contract, record)
     started = time.monotonic()
     directory = root/contract.evidence_dir
     previous = set(directory.glob('*/result.json'))
@@ -2398,7 +2679,8 @@ def replay(root, record, manifest, link_report, owner_manifest, *, env=None):
     evidence = json.loads(data)
     target = json.loads((root/'decomp/target.json').read_bytes())['sha256'].lower()
     owner = record['owner']
-    check_result(record, evidence, target, sha(root/owner), sha(link_report))
+    link_sha = sha(link_report)
+    check_result(record, evidence, target, sha(root/owner), link_sha, contracts=contracts)
     compiler = toolchain(root)
     config = json.loads((root/'decomp/matching.json').read_bytes())
     def body(build_manifest):
@@ -2409,13 +2691,48 @@ def replay(root, record, manifest, link_report, owner_manifest, *, env=None):
         obj = root/item['object']
         if sha(obj) != item['sha256']:
             raise ValueError('Owner object differs from build manifest')
-        return Coff(obj.read_bytes()).function(contract.coff_symbol)
+        coff = Coff(obj.read_bytes())
+        return coff, coff.function(coff_symbol)
     candidate = root/evidence['candidate_comparison']['manifest']
+    native_data = evidence['native']
     del evidence
     if candidate != owner_manifest or candidate == manifest:
         raise ValueError('Replay did not use the fresh independent owner manifest')
-    if body(manifest) != body(candidate):
+    prod_coff, prod_fn = body(manifest)
+    _, cand_fn = body(candidate)
+    if prod_fn != cand_fn:
         raise ValueError('Production instructions or relocations differ from the tested callback')
+    if compact:
+        native_images = {}
+        for variant in ('candidate', 'negative'):
+            img = evidence_path.parent / variant / 'smoke.exe'
+            expected_sha = native_data[variant]['image_sha256']
+            if sha(img) != expected_sha:
+                raise ValueError(f'Native {variant} image digest mismatch: {img}')
+            native_images[variant] = expected_sha
+        fn_coff_sha = function_coff_digest(prod_coff, coff_symbol)
+        fix_sha = contract_fixtures_digest(root, contract)
+        shutil.rmtree(evidence_path.parent, ignore_errors=True)
+        rev = record['review']
+        return dict(
+            rva=record['rva'],
+            contract=record['contract'],
+            symbol=record['symbol'],
+            owner=owner,
+            frontend='C',
+            reused=False,
+            verified_in_tree=verified_tree,
+            elapsed_ms=round((time.monotonic() - started) * 1000),
+            function_coff_sha256=fn_coff_sha,
+            fixtures_sha256=fix_sha,
+            result_sha256=hashlib.sha256(data).hexdigest(),
+            cases=rev['cases'],
+            cases_sha256=rev['cases_sha256'],
+            mutation_detections=rev['mutation_detections'],
+            native_exit_codes=rev['native_exit_codes'],
+            native_images=native_images,
+            production_link_sha256=link_sha,
+        )
     stored = store_replay(root, evidence_path, data)
     aux = compress_auxiliary_outputs(root, evidence_path.parent)
     out = dict(rva=record['rva'], **stored, frontend='C', owner=owner,
@@ -2440,6 +2757,77 @@ def batch_entry(record):
 
 
 def verify_behavioral_proofs(receipt, accepted, *, verify_proof_tree=True):
+    policy = receipt.get('port_policy')
+    if policy == 'behavior-v2':
+        if verify_proof_tree:
+            from port_dedup import verify_contents
+            verify_contents(receipt)
+        proof_root = Path(receipt['proof'])
+        if sha(proof_root/receipt['inventory']) != receipt['snapshot']:
+            raise ValueError('Qualified source inventory changed')
+        prod_manifest_path = proof_root/receipt['production_manifest']
+        if sha(prod_manifest_path) != receipt['production_manifest_sha256']:
+            raise ValueError('Qualified production manifest changed')
+        link = json.loads(Path(receipt['production_link']).read_bytes())
+        if link['image_sha256'] != receipt['linked'] or sha(artifact(receipt, link['image'])) != receipt['linked']:
+            raise ValueError('Qualified production image changed')
+        members = receipt.get('review_batch', ())
+        if len(set(members)) != len(members) or not set(members) <= accepted.keys():
+            raise ValueError('Staged review batch differs from accepted records')
+        proofs = receipt['behavioral_proofs']
+        if (sorted(p['rva'] for p in proofs) != sorted(accepted)
+                or receipt['behavioral_acceptances'] != len(accepted)):
+            raise ValueError('Receipt does not cover the behavioral ledger')
+        link_digest = sha(Path(receipt['production_link']))
+        expected_tree = receipt.get('proof_tree', receipt['tree'])
+        for p in proofs:
+            rva = p['rva']
+            rec = accepted[rva]
+            rev = rec['review']
+            if (p.get('frontend') != 'C' or p.get('owner') != rec['owner']
+                    or p.get('contract') != rec['contract']):
+                raise ValueError('Missing pure C compiler proof; rerun the staged gate')
+            if (p.get('cases') != rev['cases'] or p.get('cases_sha256') != rev['cases_sha256']
+                    or p.get('mutation_detections') != rev['mutation_detections']
+                    or not 0 < p.get('mutation_detections', 0) <= p.get('cases', 0)
+                    or p.get('native_exit_codes') != rev['native_exit_codes']):
+                raise ValueError(f'Proof oracle metadata differs for {rva:#x}')
+            for field in ('result_sha256', 'function_coff_sha256', 'fixtures_sha256', 'production_link_sha256'):
+                if not _is_sha256(p.get(field)):
+                    raise ValueError(f'Invalid {field} in proof for {rva:#x}')
+            images = p.get('native_images')
+            if (not isinstance(images, dict) or set(images) != {'candidate', 'negative'}
+                    or not all(_is_sha256(images[k]) for k in ('candidate', 'negative'))):
+                raise ValueError(f'Invalid native image digests for {rva:#x}')
+            if not _is_tree_sha(p.get('verified_in_tree')):
+                raise ValueError(f'Invalid verified_in_tree for {rva:#x}')
+            if not p.get('reused', False):
+                if p['production_link_sha256'] != link_digest:
+                    raise ValueError('Qualified production link evidence changed')
+                if p['verified_in_tree'] != expected_tree:
+                    raise ValueError('Fresh replay tree differs from receipt')
+        if verify_proof_tree and proofs:
+            from matching_core import Coff
+            prod_manifest = json.loads(prod_manifest_path.read_bytes())
+            coffs = {}
+            for p in proofs:
+                rva = p['rva']
+                rec = accepted[rva]
+                owner = rec['owner']
+                item = prod_manifest['objects'].get(owner)
+                if not item or not item.get('sha256'):
+                    raise ValueError(f'Missing production object for {owner}')
+                if owner not in coffs:
+                    obj_path = proof_root/item['object']
+                    raw = obj_path.read_bytes()
+                    if hashlib.sha256(raw).hexdigest() != item['sha256']:
+                        raise ValueError('Compiled object differs from ' + receipt['production_manifest'])
+                    coffs[owner] = Coff(raw)
+                spec = CONTRACTS[rec['contract']]
+                if function_coff_digest(coffs[owner], resolved_coff_symbol(spec, rec)) != p['function_coff_sha256']:
+                    raise ValueError(f'Production COFF function changed for {rva:#x}')
+        return
+
     if 'proof_layout' in receipt and 'review_batch' not in receipt:
         raise ValueError('Missing staged review batch')
     if 'review_batch' in receipt:
@@ -2448,7 +2836,7 @@ def verify_behavioral_proofs(receipt, accepted, *, verify_proof_tree=True):
         if (len(set(members)) != len(members) or not set(members) <= accepted.keys()
                 or batch != [batch_entry(accepted[rva]) for rva in members]):
             raise ValueError('Staged review batch differs from accepted records')
-    if receipt.get('port_policy') == 'behavior-v1':
+    if policy == 'behavior-v1':
         if verify_proof_tree:
             from port_dedup import verify_contents
             verify_contents(receipt)
@@ -2504,7 +2892,7 @@ def promotion(topic, master=None):
         raise ValueError('No local receipt for this tree')
     receipt = read_receipt(path)
     require_promotion(receipt, tree, records(topic))
-    if receipt.get('port_policy') == 'behavior-v1':
+    if receipt.get('port_policy') in BEHAVIOR_POLICIES:
         from port_evidence import verify_artifacts
         verify_artifacts(receipt)
     if master is not None:

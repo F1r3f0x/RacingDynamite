@@ -8,7 +8,7 @@ from pathlib import Path
 import subprocess
 
 from port_behavior import sha, verify_behavioral_proofs
-from port_evidence import find_receipt, locations, read_receipt
+from port_evidence import BEHAVIOR_POLICIES, find_receipt, locations, read_receipt
 from port_records import ROOT, encode, read_rows
 
 MATCHED = {'relocation_match', 'exact_function'}
@@ -128,7 +128,7 @@ def status(root, number=None, *, baseline=False, remaining=False, fast=False):
         return dict(result, qualification='unavailable', reason='No local qualification receipt for this tree',
                     historical_view='--baseline')
     receipt = read_receipt(receipt_path)
-    if receipt.get('port_policy') == 'behavior-v1':
+    if receipt.get('port_policy') in BEHAVIOR_POLICIES:
         inventory = Path(receipt['proof'])/receipt['inventory']
         if sha(inventory) != receipt['snapshot']:
             raise ValueError('Qualified source inventory changed')
@@ -164,18 +164,22 @@ def status(root, number=None, *, baseline=False, remaining=False, fast=False):
     verify_behavioral_proofs(receipt, accepted, verify_proof_tree=not fast)
     raw = git(root, 'grep', '-h', '-F', '"analysis_stage":"reconstructed"', commit, '--', 'tracking/records/functions')
     owners = {r['rva']: r['source_path'] for r in map(json.loads, raw.splitlines())}
-    summarize = port_progress if receipt.get('port_policy') == 'behavior-v1' else progress
+    summarize = port_progress if receipt.get('port_policy') in BEHAVIOR_POLICIES else progress
     summary, rows = summarize(rows, owners, receipt, accepted)
-    result.update(qualification='verified', snapshot=receipt['snapshot'],
+    result.update(qualification='verified', port_policy=receipt.get('port_policy'),
+                  snapshot=receipt['snapshot'],
                   pending_behavioral_rvas=receipt['pending_behavioral_rvas'],
                   proof_contents_checked=not fast)
+    if 'replayed_contracts' in receipt:
+        result['replayed_contracts'] = receipt['replayed_contracts']
+        result['reused_contracts'] = receipt['reused_contracts']
     if number is not None:
         for row in rows:
             if row['rva'] == number:
                 return dict(result, function=row, behavioral_record=accepted.get(number))
         raise ValueError(f'RVA outside the qualified comparison: {number:#x}')
     dashboard = receipt_path.with_suffix('.html')
-    if receipt.get('port_policy') == 'behavior-v1' and dashboard.is_file():
+    if receipt.get('port_policy') in BEHAVIOR_POLICIES and dashboard.is_file():
         result['dashboard'] = str(dashboard)
     result.update(summary, cpp_migration_targets=[r for r in rows if r['category'] == 'cpp'])
     if remaining:

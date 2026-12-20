@@ -141,6 +141,8 @@ def seal(receipt):
     """Share only replay copies backed by separate authenticated production or owner files."""
     root = Path(receipt['proof'])
     before = snapshot(root)
+    if receipt.get('port_policy') == 'behavior-v2':
+        return dict(sha256=digest(before), shared_copies=0, allocated_bytes_saved=0)
     link = json.loads(Path(receipt['production_link']).read_bytes())
     vendor = Path(link['image']).parent
     bound_owners = _bound_owner_objects(root, receipt, before)

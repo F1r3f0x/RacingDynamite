@@ -41,11 +41,14 @@ def proof_parent(root, tree, layout):
     return root/'build'/('p' if layout == 'compact' else 'port-proofs')/tree
 
 
+BEHAVIOR_POLICIES = ('behavior-v1', 'behavior-v2')
+
+
 def read_receipt(path):
     receipt = json.loads(path.read_bytes())
     if receipt['tree'] != path.stem:
         raise ValueError('Qualification receipt belongs to another tree')
-    if receipt.get('port_policy') != 'behavior-v1':
+    if receipt.get('port_policy') not in BEHAVIOR_POLICIES:
         return receipt
     # Resolve both moved worktrees, reused non-decomp receipts, and pre-existing non-namespace receipts.
     receipts = path.parent
@@ -436,6 +439,34 @@ def verify_artifacts(receipt):
                 raise ValueError('Compiled object differs from ' + name)
 
     proofs = receipt['behavioral_proofs']
+    if receipt.get('port_policy') == 'behavior-v2':
+        prod_manifest_rel = receipt['production_manifest']
+        prod_manifest_path = proof_root / prod_manifest_rel
+        if not prod_manifest_path.is_file() or _file_sha256(prod_manifest_path) != receipt['production_manifest_sha256']:
+            raise ValueError('Missing or changed production build manifest: ' + prod_manifest_rel)
+        manifest = json.loads(prod_manifest_path.read_bytes())
+
+        def check_prod_obj(obj):
+            obj_path = proof_root / obj['object']
+            log_path = proof_root / obj['log']
+            if _file_sha256(obj_path) != obj['sha256']:
+                raise ValueError('Compiled object differs from ' + prod_manifest_rel)
+            if not log_path.is_file():
+                raise ValueError('Missing compiler log: ' + obj['log'])
+
+        workers = min(12, os.cpu_count() or 4)
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            list(pool.map(check_link_artifact, link['artifact_hashes'].items()))
+            list(pool.map(check_prod_obj, manifest['objects'].values()))
+        abi = manifest.get('runtime_abi')
+        if abi is not None:
+            if _file_sha256(proof_root / abi['object']) != abi['sha256']:
+                raise ValueError('Runtime ABI object differs from ' + prod_manifest_rel)
+            if _file_sha256(proof_root / abi['log']) != abi['log_sha256']:
+                raise ValueError('Runtime ABI log differs from ' + prod_manifest_rel)
+        return dict(link_artifacts=len(link['artifact_hashes']), native_images=0,
+                    compiler_manifests=1, production_objects=len(manifest['objects']))
+
     manifests = sorted({m for proof in proofs for m in proof['compiler_manifests']})
     if len(proofs) >= 8:
         workers = min(12, os.cpu_count() or 4)
@@ -496,8 +527,19 @@ def audit(root):
     if result['qualification'] != 'verified':
         raise ValueError(result['reason'])
     receipt = read_receipt(find_receipt(root, result['tree']))
-    if receipt.get('port_policy') != 'behavior-v1':
+    if receipt.get('port_policy') not in BEHAVIOR_POLICIES:
         raise ValueError('A behavioral qualification is required')
+    if receipt.get('port_policy') == 'behavior-v2':
+        proofs = receipt['behavioral_proofs']
+        return dict(tree=result['tree'], proof=receipt['proof'], port_policy='behavior-v2',
+                    replay_workers=receipt.get('replay_workers', 1),
+                    replayed_contracts=sum(not p.get('reused', False) for p in proofs),
+                    reused_contracts=sum(bool(p.get('reused', False)) for p in proofs),
+                    compressed_reports=0, original_json_bytes=0, gzip_bytes=0,
+                    compressed_aux_files=0, original_aux_bytes=0, gzip_aux_bytes=0,
+                    proof_contents=receipt.get('proof_contents'),
+                    **verify_artifacts(receipt),
+                    **storage(Path(receipt['proof'])))
     packed = [p for p in receipt['behavioral_proofs'] if p.get('encoding') == 'gzip']
     aux = [item for p in receipt['behavioral_proofs'] for item in p.get('compressed_aux', ())]
     return dict(tree=result['tree'], proof=receipt['proof'], replay_workers=receipt.get('replay_workers', 1),
