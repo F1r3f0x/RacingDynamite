@@ -1,6 +1,35 @@
 # Racing Dynamite
 
-Racing Dynamite is a work-in-progress pure C port of the Windows version of *Ignition* (1997). The target is the original `IGN_WIN.EXE`, built for 32-bit x86. Assembly and hybrid bodies still need porting, and some existing C implementations await behavioral review. New ports qualify by reproducing observable behavior with pinned VC4.2. Compiler instruction choices and code sizes may differ. End-to-end gameplay verification remains open.
+Racing Dynamite is a pure C port of the Windows version of *Ignition* (1997). The target is the original `IGN_WIN.EXE`, built for 32-bit x86. All **803/803** reconstructed game functions are now pure C (compiled with pinned VC4.2 and verified against the original executable), and the repo-wide symbol rename remediation is complete. Compiler instruction choices and code sizes may differ. Full end-to-end gameplay, display, audio, and multiplayer parity verification remains open.
+
+## Project status
+
+| Area | Status | Notes |
+| --- | --- | --- |
+| Pure C port | **803 / 803 complete** | `355` inherited pure C, `448` behaviorally accepted, `0` remaining (`0` assembly, hybrid, C++, or unreviewed C). |
+| Tracked binary inventory | **1,152 functions** | `803` reconstructed (`783` game, `19` unknown, `1` thunk) + `349` analyzed CRT functions. |
+| Symbol readability | **Complete** | `0` raw `sub_*`, hex-suffixed partial names, or placeholder globals in `decomp/` or tracked `symbol_name` entries; `456` symbols mapped in [`tracking/renames.json`](tracking/renames.json). See [symbol rename remediation](docs/symbol_renames.md). |
+| Documentation sync | **Complete** | `docs/ghidra/`, `docs/ports/`, and `docs/formats/` updated to canonical names; `docs/symbol_renames.md` summarizes the 4-commit series and VC4.2 `/O2` pins. |
+| Gameplay smoke testing | **In progress** | Earlier paired runs completed a Championship race (`fafe6a2`, `3144784`) and loaded an original `.GST` ghost (`82515167`); full parity at current `HEAD` remains open. See [Windows gameplay smoke tests](docs/game_smoke.md). |
+| Build & contract verification | **Verified** | Full staged pre-commit hook qualifies all 803 functions via VC4.2 `/TC` compilation, full link, and 448 differential/native replays (`project_bytes` ~79.4%, `fixture_bytes` ~27.5%). |
+
+## Roadmap
+
+1. **Gameplay & parity verification at current `HEAD`** ([`docs/game_smoke.md`](docs/game_smoke.md))
+   - Run paired original vs. pure C smoke tests through full race completion, results, Championship progression, and menu return.
+   - Investigate the capture/display-mode difference (`320×200` original vs. `1024×768` with `320×200` upper-left game region) with display mode/window/surface tracing.
+   - Perform human listening checks for audio fidelity, verify `.GST` ghost save/load parity with `tools/port_ghost_diff.py`, and expand coverage across tracks, vehicles, weather, and multiplayer.
+2. **Final naming & codebase hygiene**
+   - Assign domain names to the remaining indexed menu globals (`60` `g_menuStateSlot*`, `34` `g_menuSettingSlot*`) and `19` `unknown`-classified functions as their semantics are confirmed (original VAs/offsets are preserved in `menu.h` and `menu_settings.h`).
+   - Remove the unused header `decomp/src/lisa_attribute_line_body.h`.
+   - Keep `decomp/src/` clean and readable without altering verified VC4.2 `/O2` behavior (mindful of the two ordering pins documented in [`docs/symbol_renames.md`](docs/symbol_renames.md#vc42-o2-ordering-pins)).
+3. **Cross-platform portability & future enhancements**
+   - Build an optional modern platform backend (e.g., native Linux / SDL2 audio, input, and display) while preserving the VC4.2 Windows pure C port as the verified behavioral reference.
+   - Keep any enhancements (higher resolutions, widescreen, bug fixes, modding support) strictly separate from faithful original-behavior mode.
+
+Historical planning notes live in [`docs/roadmap.md`](docs/roadmap.md) and [`docs/windows_playable_roadmap.md`](docs/windows_playable_roadmap.md).
+
+## Behavioral coverage notes
 
 Run `python tools/port_status.py` in a qualified checkout for live progress counts.
 Each behavioral acceptance includes comparisons with the original executable and a native caller test.
