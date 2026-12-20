@@ -1,0 +1,46 @@
+{
+  "rva": 339659,
+  "symbol": "Lisa_DrawRasterShadedTriangle",
+  "owner": "decomp/src/lisa3d.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "lisa-shaded-triangle-v1",
+  "scope": "Compare shaded triangle parent (long-left, long-right, permuted vertex sorting, flat-top, flat-bottom, all-flat, >15000 height early return, clipped edges, and extreme coordinate clamping) calling pure C Lisa_DrawShadedTriangleRows against 0x452ecb (threaded ESI/0x44f17d ABI). Mutate copy->color_index_word = packet->color_index_word to packet->color_index_word ^ 1u.",
+  "assumptions": [
+    "Original 0x452ecb uses threaded ESI input returning to 0x44f17d; candidate uses Windows x86 cdecl ABI with empty x87 stack and masked FP exceptions."
+  ],
+  "exclusions": [
+    "End-to-end gameplay and unmasked hardware fault contexts."
+  ],
+  "fixtures": {
+    "tests/lisa_shaded_triangle/run.py": "a10bdd16e23d87aca40e5805cea5e1c52fa2a1ae8708e4cf5dc035b1e0811bc9",
+    "tests/lisa_shaded_triangle/caller.c": "066553be569baa2916cac6aa82758624be4c0a9adf896b8259ab272e9bd740b5",
+    "tests/lisa_shaded_rows/run.py": "2beff645c31380e65adc87e9c23dedb7e5365689f48febd2358dfc22d769c13b",
+    "tests/integer_edges/run.py": "358d6a88b96fca49e4da817f5f6766bd7e94ef09abccff1404cb66cbf3b25dfb",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_harness_v2.py": "6d1d0b94e244847d7cf02e4edf0c2e385d6382aacfc1a9dddf38cfc4b44f2715",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82",
+    "tools/lisa_command_tables.py": "3a5591a1343d33b6a89f9cf0737dbe38f33d072ad4fae8b08d5824a1b44c36f2",
+    "tools/matching_core.py": "56bd7503aa01043143cef4193d8fdb48a2b4a35598776716fec28171c6c1d42c",
+    "tools/vendor_runtime.py": "746ce6e23d58a049150d14a811f75c2ea5fd51916817ee276c593271e7aca17b",
+    "tools/windows_tracking.py": "9c9c4fcf86246173048f5aab5f50ab1eba1218f6567c207fe91b8a574a701a38",
+    "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
+  },
+  "review": {
+    "commit": "73952a4fe2ff3885d62c72f27117dcdb97c10c8d",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/lisa-shaded-batch-v1",
+    "result": "build/lisa-shaded-triangle/a934eedd47744d2ca41fc1967b6d3c5f/result.json",
+    "result_sha256": "2cc7f9074469e2f81d4807b14921c5be884f8be0b3135e3716e859ec7a7163d0",
+    "owner_sha256": "f30dc1b02f9104bf0bc778769d06ad66ca432516a3c2e725e3cf0d7523301cd2",
+    "link_report_sha256": "4dfce46e92a3d069c7b955283251a8ff09e3bc9583fc2ea609992991de731a5c",
+    "cases_sha256": "ffb9073158a1902f792f78a8533ea1b0c322b1872d8a28a6d68f69096cfc1a01",
+    "cases": 10,
+    "mutation_detections": 10,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 86
+    }
+  }
+}

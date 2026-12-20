@@ -140,3 +140,32 @@ preserves all993 prior matches, gains only the485-byte kernel and resolves every
 reference. Its index is
 `build/lisa-shaded-rows-native/candidate-regression-proof.json`. No global address,
 private-name correspondence, compiler flag or unrelated C body is changed.
+
+## Pure C behavioral port (`0x535ab`, `0x52ecb`)
+
+Replaced the naked assembly `Lisa_DrawShadedTriangleRows` (`0x535ab`, 485B) and
+the five inline `LISA_DRAW_SHADED_TRIANGLE_ROWS()` bridges in
+`Lisa_DrawRasterShadedTriangle` (`0x52ecb`, 1760B) with pure assembly-free C
+under pinned VC4.2 `/TC`, passing `&g_lisaShadedTrianglePacket` as an explicit
+typed `const volatile LisaRasterShadedTriangleWorkPacket *` parameter.
+
+Preserved behaviors:
+- Partial/overlapping 6-byte fixed-point clears and reads, top/bottom clipping,
+  signed 32-bit `IDIV`, stale `shade_step` preservation when `diff == 0`, and
+  live `EAX` (`right_shade` or quotient) used during right-clip adjustment.
+- 16-bit signed horizontal clip compares, unaligned lookup table high-byte
+  masking, `ROR 8` + `ADC` carry rotation, and inclusive 16-bit `DEC CX` loop.
+- Complete triangle vertex clamping, sorting, flat-top/flat-bottom/all-flat
+  branches, `> 15000` height early exit, and all shared global packet/work
+  outputs in `Lisa_DrawRasterShadedTriangle`.
+
+Verified against `build/production-link/5bf7644a52084a0785963d1603548ffe/result.json`:
+- `lisa-shaded-rows-v1` (`0x535ab`): 10/10 passed, 10/10 detected the
+  `row->right_shade = live_eax + 256u` mutation, native exit `0` / `86`.
+  Evidence: `build/lisa-shaded-rows/e6bd62fabcd04c5282f129c98d94b7cf/result.json`.
+- `lisa-shaded-triangle-v1` (`0x52ecb`): 10/10 passed, 10/10 detected the
+  `copy->color_index_word = packet->color_index_word ^ 1u` mutation, native
+  exit `0` / `86`.
+  Evidence: `build/lisa-shaded-triangle/a934eedd47744d2ca41fc1967b6d3c5f/result.json`.
+
+Exclusions: end-to-end gameplay and unmasked hardware fault contexts.

@@ -4974,143 +4974,106 @@ typedef char Lisa_ShadedRowsStep[(offsetof(LisaRasterShadedTriangleRow,shade_ste
 typedef char Lisa_ShadedRowsColor[(offsetof(LisaRasterShadedTriangleWorkPacket,color_index_word)==52) ? 1 : -1];
 
 /* @original Lisa_DrawShadedTriangleRows (IGN_WIN.EXE @ 0x004535AB, original source unknown)
- * Native ESI packet input, ordinary RET and volatile integer registers.
- * Retain partial/overlapping reads, true IDIV, inclusive pixels and ADC carry.
- * The adapted C parent uses the inline bridge below. See
- * docs/ghidra/windows_lisa_shaded_rows_matching.md.
- * @fidelity EXACT
+ * Pure C behavioral port of the shaded triangle row builder and drawer.
+ * Retains partial/overlapping fixed-point reads, signed IDIV, stale zero-width
+ * shade_step slot, 16-bit signed horizontal clip compares, unaligned lookup
+ * high-byte base masking, ADC carry rotation, and inclusive DEC CX pixels.
  */
-__declspec(naked)
-void Lisa_DrawShadedTriangleRows(void)
+void Lisa_DrawShadedTriangleRows(const volatile LisaRasterShadedTriangleWorkPacket *packet)
 {
-    __asm {
-        mov word ptr [g_lisaShadedTriangleWork.left.fixed.integer_extension], 0
-        mov word ptr [g_lisaShadedTriangleWork.right.fixed.integer_extension], 0
-        mov edi, g_lisaShadedTriangleWork.top_y
-        cmp edi, g_lisaRasterCommandClip.top
-        jge shaded_rows_bottom_clip
-        sub edi, g_lisaRasterCommandClip.top
-        neg edi
-        sub g_lisaShadedTriangleWork.rows_remaining, edi
-        js shaded_rows_return
-        mov eax, g_lisaShadedTriangleWork.right_step
-        imul eax, edi
-        add g_lisaShadedTriangleWork.right.fixed.value16_16, eax
-        mov eax, g_lisaShadedTriangleWork.left_step
-        imul eax, edi
-        add g_lisaShadedTriangleWork.left.fixed.value16_16, eax
-        mov eax, g_lisaShadedTriangleWork.left_shade_step
-        imul eax, edi
-        add g_lisaShadedTriangleWork.left_shade, eax
-        mov eax, g_lisaShadedTriangleWork.right_shade_step
-        imul eax, edi
-        add g_lisaShadedTriangleWork.right_shade, eax
-        mov edi, g_lisaRasterCommandClip.top
-        mov g_lisaShadedTriangleWork.top_y, edi
-shaded_rows_bottom_clip:
-        add edi, g_lisaShadedTriangleWork.rows_remaining
-        cmp edi, g_lisaRasterCommandClip.bottom
-        jle shaded_rows_begin
-        sub edi, g_lisaRasterCommandClip.bottom
-        sub g_lisaShadedTriangleWork.rows_remaining, edi
-        js shaded_rows_return
-shaded_rows_begin:
-        mov g_lisaShadedTriangleWork.previous_frame_offset, 0
-        mov g_lisaShadedTriangleWork.packet_count, 0
-        mov eax, g_lisaShadedTriangleWork.top_y
-        imul g_lisaRasterizerWidth
-        mov g_lisaShadedTriangleWork.frame_row_offset, eax
-        mov edi, offset g_lisaShadedTriangleRows
-shaded_rows_build:
-        mov eax, g_lisaShadedTriangleWork.right_shade
-        mov [edi+8], eax
-        mov ebx, g_lisaShadedTriangleWork.right.parts.integer_word
-        sub ebx, g_lisaShadedTriangleWork.left.parts.integer_word
-        jz shaded_rows_left_clip
-        mov eax, g_lisaShadedTriangleWork.left_shade
-        sub eax, g_lisaShadedTriangleWork.right_shade
-        cdq
-        idiv ebx
-        mov [edi+12], eax
-shaded_rows_left_clip:
-        mov ebx, g_lisaShadedTriangleWork.left.parts.integer_word
-        mov ecx, g_lisaShadedTriangleWork.right.parts.integer_word
-        cmp bx, word ptr [g_lisaRasterCommandClip.left]
-        jge shaded_rows_right_clip
-        cmp cx, word ptr [g_lisaRasterCommandClip.left]
-        jl shaded_rows_next
-        mov ebx, g_lisaRasterCommandClip.left
-shaded_rows_right_clip:
-        cmp cx, word ptr [g_lisaRasterCommandClip.right]
-        jle shaded_rows_publish
-        cmp bx, word ptr [g_lisaRasterCommandClip.right]
-        jg shaded_rows_next
-        sub ecx, g_lisaRasterCommandClip.right
-        imul ecx
-        add [edi+8], eax
-        mov ecx, g_lisaRasterCommandClip.right
-shaded_rows_publish:
-        mov eax, ecx
-        sub eax, ebx
-        mov [edi+4], eax
-        mov eax, ebx
-        add eax, g_lisaShadedTriangleWork.frame_row_offset
-        mov ebx, eax
-        sub eax, g_lisaShadedTriangleWork.previous_frame_offset
-        mov g_lisaShadedTriangleWork.previous_frame_offset, ebx
-        mov [edi], eax
-        add edi, 16
-        inc g_lisaShadedTriangleWork.packet_count
-shaded_rows_next:
-        mov eax, g_lisaRasterizerWidth
-        add g_lisaShadedTriangleWork.frame_row_offset, eax
-        mov eax, g_lisaShadedTriangleWork.left_shade_step
-        add g_lisaShadedTriangleWork.left_shade, eax
-        mov eax, g_lisaShadedTriangleWork.right_shade_step
-        add g_lisaShadedTriangleWork.right_shade, eax
-        mov eax, g_lisaShadedTriangleWork.right_step
-        add g_lisaShadedTriangleWork.right.fixed.value16_16, eax
-        mov eax, g_lisaShadedTriangleWork.left_step
-        add g_lisaShadedTriangleWork.left.fixed.value16_16, eax
-        dec g_lisaShadedTriangleWork.rows_remaining
-        jns shaded_rows_build
-        cmp g_lisaShadedTriangleWork.packet_count, 0
-        je shaded_rows_return
-        xor eax, eax
-        mov ah, [esi+52]
-        add eax, g_lisaRasterCommandLookup
-        mov edx, offset g_lisaShadedTriangleRows
-        mov edi, g_lisaRasterCommandFrame
-shaded_rows_draw:
-        add edi, [edx]
-        mov ebx, [edx+8]
-        mov esi, [edx+12]
-        ror ebx, 8
-        ror esi, 8
-        mov ecx, [edx+4]
-        add edx, 16
-        mov al, bh
-shaded_rows_pixel:
-        mov al, [eax]
-        adc ebx, esi
-        mov [edi+ecx], al
-        dec cx
-        mov al, bh
-        jns shaded_rows_pixel
-        dec g_lisaShadedTriangleWork.packet_count
-        jne shaded_rows_draw
-shaded_rows_return:
-        ret
-    }
-}
+    volatile LisaRasterShadedTriangleWork *work = &g_lisaShadedTriangleWork;
+    const volatile LisaRasterCommandRect *clip = &g_lisaRasterCommandClip;
+    volatile LisaRasterShadedTriangleRow *row;
+    int32_t top_y, bottom_y, skip, diff, excess;
+    uint32_t live_eax, left_x, right_x, frame_offset, width_diff, delta;
+    uint32_t lookup_hi, shade, step, count, carry, next_shade;
+    uint8_t *dst;
+    uint8_t pixel;
 
-/* The single adapted C parent always supplies the prepared global packet.
- * PUSHAD/POPAD preserve its C register contract; the native leaf consumes ESI. */
-#define LISA_DRAW_SHADED_TRIANGLE_ROWS() \
-    __asm pushad \
-    __asm mov esi, offset g_lisaShadedTrianglePacket \
-    __asm call Lisa_DrawShadedTriangleRows \
-    __asm popad
+    work->left.fixed.integer_extension = 0;
+    work->right.fixed.integer_extension = 0;
+    top_y = (int32_t)work->top_y;
+    if (top_y < (int32_t)clip->top) {
+        skip = (int32_t)(clip->top - (uint32_t)top_y);
+        work->rows_remaining -= (uint32_t)skip;
+        if ((int32_t)work->rows_remaining < 0) return;
+        work->right.fixed.value16_16 += work->right_step * (uint32_t)skip;
+        work->left.fixed.value16_16 += work->left_step * (uint32_t)skip;
+        work->left_shade += work->left_shade_step * (uint32_t)skip;
+        work->right_shade += work->right_shade_step * (uint32_t)skip;
+        top_y = (int32_t)clip->top;
+        work->top_y = (uint32_t)top_y;
+    }
+    bottom_y = (int32_t)((uint32_t)top_y + work->rows_remaining);
+    if (bottom_y > (int32_t)clip->bottom) {
+        work->rows_remaining -= (uint32_t)(bottom_y - (int32_t)clip->bottom);
+        if ((int32_t)work->rows_remaining < 0) return;
+    }
+    work->previous_frame_offset = 0;
+    work->packet_count = 0;
+    work->frame_row_offset = (uint32_t)((int32_t)work->top_y * g_lisaRasterizerWidth);
+    row = g_lisaShadedTriangleRows;
+    do {
+        live_eax = work->right_shade;
+        row->right_shade = live_eax;
+        diff = (int32_t)(work->right.parts.integer_word - work->left.parts.integer_word);
+        if (diff != 0) {
+            live_eax = (uint32_t)((int32_t)(work->left_shade - work->right_shade) / diff);
+            row->shade_step = live_eax;
+        }
+        left_x = work->left.parts.integer_word;
+        right_x = work->right.parts.integer_word;
+        if ((int16_t)(uint16_t)left_x < (int16_t)(uint16_t)clip->left) {
+            if ((int16_t)(uint16_t)right_x < (int16_t)(uint16_t)clip->left) goto shaded_rows_next;
+            left_x = (uint32_t)clip->left;
+        }
+        if ((int16_t)(uint16_t)right_x > (int16_t)(uint16_t)clip->right) {
+            if ((int16_t)(uint16_t)left_x > (int16_t)(uint16_t)clip->right) goto shaded_rows_next;
+            excess = (int32_t)(right_x - (uint32_t)clip->right);
+            row->right_shade += live_eax * (uint32_t)excess;
+            right_x = (uint32_t)clip->right;
+        }
+        width_diff = right_x - left_x;
+        row->width_difference = width_diff;
+        frame_offset = left_x + work->frame_row_offset;
+        delta = frame_offset - work->previous_frame_offset;
+        work->previous_frame_offset = frame_offset;
+        row->frame_delta = delta;
+        ++row;
+        ++work->packet_count;
+shaded_rows_next:
+        work->frame_row_offset += (uint32_t)g_lisaRasterizerWidth;
+        work->left_shade += work->left_shade_step;
+        work->right_shade += work->right_shade_step;
+        work->right.fixed.value16_16 += work->right_step;
+        work->left.fixed.value16_16 += work->left_step;
+        work->rows_remaining -= 1u;
+    } while ((int32_t)work->rows_remaining >= 0);
+    if (work->packet_count == 0) return;
+    lookup_hi = (uint32_t)(((uintptr_t)g_lisaRasterCommandLookup +
+        ((uint32_t)(packet->color_index_word & 0xffu) << 8)) & 0xffffff00u);
+    row = g_lisaShadedTriangleRows;
+    dst = g_lisaRasterCommandFrame;
+    do {
+        dst += (int32_t)row->frame_delta;
+        shade = row->right_shade;
+        step = row->shade_step;
+        shade = (shade >> 8) | (shade << 24);
+        step = (step >> 8) | (step << 24);
+        count = row->width_difference;
+        ++row;
+        carry = 0;
+        do {
+            pixel = *(const uint8_t *)(uintptr_t)(lookup_hi | ((shade >> 8) & 0xffu));
+            next_shade = shade + step + carry;
+            carry = (next_shade < shade || (carry && next_shade == shade)) ? 1u : 0u;
+            shade = next_shade;
+            dst[(int32_t)count] = pixel;
+            count = (count & 0xffff0000u) | ((count - 1u) & 0xffffu);
+        } while ((int16_t)(uint16_t)count >= 0);
+        work->packet_count -= 1u;
+    } while (work->packet_count != 0);
+}
 
 
 
@@ -5286,7 +5249,7 @@ long_right:
     value *= LISA_TRI_RECIP_PREVIOUS(index); value = (uint32_t)((int32_t)value >> 8);
     work->next_left_shade_step = value;
 first_half:
-    LISA_DRAW_SHADED_TRIANGLE_ROWS();
+    Lisa_DrawShadedTriangleRows(&g_lisaShadedTrianglePacket);
     work->top_y = work->middle_y;
     work->rows_remaining = work->lower_rows;
     work->left.parts.integer_word = work->next_left.parts.integer_word;
@@ -5299,7 +5262,7 @@ first_half:
     work->right_shade_step = work->next_right_shade_step;
     work->left_shade = work->next_left_shade;
     work->right_shade = work->next_right_shade;
-    LISA_DRAW_SHADED_TRIANGLE_ROWS();
+    Lisa_DrawShadedTriangleRows(&g_lisaShadedTrianglePacket);
     return;
 all_flat:
     value = top->x; other = middle->x;
@@ -5317,7 +5280,7 @@ all_flat:
     work->rows_remaining = 0;
     value = top->shade8_8; value <<= 8; shade <<= 8;
     work->right_shade = shade; work->left_shade = value;
-    LISA_DRAW_SHADED_TRIANGLE_ROWS();
+    Lisa_DrawShadedTriangleRows(&g_lisaShadedTrianglePacket);
     return;
 flat_top:
     value = top->x; other = middle->x;
@@ -5344,7 +5307,7 @@ flat_top:
     value *= LISA_TRI_RECIP(index); value = (uint32_t)((int32_t)value >> 8); work->left_shade_step = value;
     value = bottom->shade8_8; value -= middle->shade8_8;
     value *= LISA_TRI_RECIP(index); value = (uint32_t)((int32_t)value >> 8); work->right_shade_step = value;
-    LISA_DRAW_SHADED_TRIANGLE_ROWS();
+    Lisa_DrawShadedTriangleRows(&g_lisaShadedTrianglePacket);
     return;
 flat_bottom:
     value = middle->x; other = bottom->x;
@@ -5369,7 +5332,7 @@ flat_bottom:
     value *= LISA_TRI_RECIP(index); value = (uint32_t)((int32_t)value >> 8); work->left_shade_step = value;
     value = bottom->shade8_8; value -= top->shade8_8;
     value *= LISA_TRI_RECIP(index); value = (uint32_t)((int32_t)value >> 8); work->right_shade_step = value;
-    LISA_DRAW_SHADED_TRIANGLE_ROWS();
+    Lisa_DrawShadedTriangleRows(&g_lisaShadedTrianglePacket);
 }
 
 
@@ -7035,7 +6998,6 @@ void Lisa_DrawRasterPerspectiveTriangle(const LisaRasterPerspectiveTriangleComma
 #undef LISA_TRI_HALF_SIGNED
 #undef LISA_TRI_RECIP
 #undef LISA_TRI_RECIP_PREVIOUS
-#undef LISA_DRAW_SHADED_TRIANGLE_ROWS
 #undef LISA_ATTR_SIGNED_DIVIDE
 
 #undef LISA_LOOKUP_SAR8

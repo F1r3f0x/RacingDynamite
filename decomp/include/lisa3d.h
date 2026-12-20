@@ -360,10 +360,7 @@ extern volatile LisaRasterShadedTriangleWork g_lisaShadedTriangleWork;
 extern volatile LisaRasterShadedTriangleRow g_lisaShadedTriangleRows[600];
 void Lisa_DrawRasterFlatTriangle(const LisaRasterFlatTriangleCommand *command);
 void Lisa_DrawRasterShadedTriangle(const LisaRasterShadedTriangleCommand *command);
-/* Private ESI packet input; clobbers EAX/ECX/EDX/EBX/ESI/EDI; ordinary RET.
- * Address declaration only; adapted C callers must use the inline register bridge. */
-typedef void LisaShadedTriangleRowsEntry(void);
-extern LisaShadedTriangleRowsEntry Lisa_DrawShadedTriangleRows;
+void Lisa_DrawShadedTriangleRows(const volatile LisaRasterShadedTriangleWorkPacket *packet);
 
 typedef struct LisaRasterPerspectivePosition {
     uint32_t x8_8;
