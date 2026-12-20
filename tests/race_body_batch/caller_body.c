@@ -15,8 +15,8 @@ int main(void)
     memset(s_players, 0, sizeof(s_players));
     g_pGameRacerStates = s_racers;
     g_pGamePlayers = s_players;
-    g_raceProjectionWidth552D80 = 6;
-    g_raceProjectionHeight552F5C = 4;
+    g_raceProjectionWidth = 6;
+    g_raceProjectionHeight = 4;
 
     /* Player type 7 writes projection table entries */
     *(int32_t *)(s_players + 0x00) = 7;

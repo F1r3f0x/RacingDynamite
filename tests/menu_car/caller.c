@@ -126,8 +126,8 @@ static void setup(const CarInput *in)
  for(i=0;i<8;i++){visible[i]=(void *)(0x11110000u+i);guard[i]=0x1badcafeu^(i*0x1234567u);}
  commands[0]=0;commands[1]=0x22222222;commands[2]=0x33333333;commands[3]=0x44444444;
  memset(frame,0x5a,sizeof(frame));
- g_menuUnknown4be604=(uint8_t *)placements;g_menuModelObjects=models;g_menuCameraObject=&camera;g_lisaCamera=&camera;
- g_lisaVisibleObjects=visible;g_lisaDrawCommands=commands;g_menuResolutionMode=(int32_t)in->mode;g_menuFrameBuffer=frame;g_menuUnknown4be610=frame;
+ g_menuStateSlot22=(uint8_t *)placements;g_menuModelObjects=models;g_menuCameraObject=&camera;g_lisaCamera=&camera;
+ g_lisaVisibleObjects=visible;g_lisaDrawCommands=commands;g_menuResolutionMode=(int32_t)in->mode;g_menuFrameBuffer=frame;g_menuShadeTablePtr=frame;
  g_lisaWorldWidth=511;g_lisaWorldHeight=255;g_lisaMemoryTouchIteration=0;g_lisaMemoryTouchWordCount=0;
  memset((void *)&g_menuRasterContext,0xcc,sizeof(g_menuRasterContext));
  g_lisaRasterClipLeftFixed=0x11111111;g_lisaRasterClipTopBound=0x22222222;g_lisaRasterClipRightBound=0x33333333;g_lisaRasterClipBottomBound=0x44444444;
@@ -141,7 +141,7 @@ static void observe(CarResult *out,const CarInput *in)
  if(memcmp(before_fp,after_fp,2)||((*(uint16_t *)(before_fp+4)^*(uint16_t *)(after_fp+4))&0x3800)||memcmp(before_fp+8,after_fp+8,2))fail(2);
  if(incoming_depth&&memcmp(before_fp+28,after_fp+28,20))fail(3);
  if(memcmp(placements,initial_placements,sizeof(placements))||memcmp(&g_menuStartupTables,&startup_case,sizeof(startup_case))||memcmp(frame,initial_frame,sizeof(frame)))fail(4);
- if(g_menuUnknown4be604!=(uint8_t *)placements||g_menuModelObjects!=models||g_menuCameraObject!=&camera||g_lisaCamera!=&camera||g_lisaVisibleObjects!=visible||g_lisaDrawCommands!=commands||g_menuResolutionMode!=(int32_t)in->mode||g_menuFrameBuffer!=frame||g_menuUnknown4be610!=frame)fail(5);
+ if(g_menuStateSlot22!=(uint8_t *)placements||g_menuModelObjects!=models||g_menuCameraObject!=&camera||g_lisaCamera!=&camera||g_lisaVisibleObjects!=visible||g_lisaDrawCommands!=commands||g_menuResolutionMode!=(int32_t)in->mode||g_menuFrameBuffer!=frame||g_menuShadeTablePtr!=frame)fail(5);
  if(g_lisaWorldWidth!=511||g_lisaWorldHeight!=255||g_lisaMemoryTouchIteration||g_lisaMemoryTouchWordCount||memcmp(g_menuCarCameraCoefficients,original_coefficients,24))fail(6);
  memset(out,0,sizeof(*out));out->result=actual_result;
  memcpy(out->models,models,sizeof(models));memcpy(out->objects,objects,sizeof(objects));memcpy(out->camera,&camera,sizeof(camera));memcpy(out->context,(const void *)&g_menuRasterContext,sizeof(g_menuRasterContext));

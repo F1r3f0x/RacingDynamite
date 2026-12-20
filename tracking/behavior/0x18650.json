@@ -13,8 +13,8 @@
     "Modeled palette, dispatch, formatting, font, menu, progress and presentation calls in the differential. No live assets, display timing, invalid pointers, allocation faults or full stage execution."
   ],
   "fixtures": {
-    "tests/loading_screen/run.py": "8b3fc0fdcb3c9c6816294ef56ff94dc65860d625bddf2067df687dfcb22a7c45",
-    "tests/loading_screen/caller.c": "07751afd161e2c3fd7c9338dc99b8a3b4d3ca0af001f734a8c18d9ec9997ed32",
+    "tests/loading_screen/run.py": "5af1517260e1e69ecf1a7fda9ba733cd8c8f57c03aae40317ebad8d0c1adc51a",
+    "tests/loading_screen/caller.c": "6e684e0eec483ffd5994aea22f044cca16cc35aa5d45fc35f2cc734b5956456a",
     "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
     "tools/port_harness_v2.py": "6d1d0b94e244847d7cf02e4edf0c2e385d6382aacfc1a9dddf38cfc4b44f2715",
     "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
@@ -25,13 +25,13 @@
     "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
   },
   "review": {
-    "commit": "03c07274f12a6910850d5e1a69fcdd90b80b7ab3",
+    "commit": "01e57e087234991544a8d7fa58b29ab7a9f112ab",
     "source_snapshot_kind": "tree",
-    "source_ref": "refs/candidates/rename-lisa3d-v1",
-    "result": "build/loading-screen/8f890e97569d4d8e9bb41b0322f909e4/result.json",
-    "result_sha256": "1c543a5da0f223667ecfe2bce24903f83a5e612bc20bd855a078748a82dff07b",
-    "owner_sha256": "56e8090166620fb03315095edcea6b734aa52669d05e173b6fe0b38fd7c0fa6d",
-    "link_report_sha256": "79e480aff99bf2db539b96f6ee09b3eb8b85a290368137d967b64d478356abc1",
+    "source_ref": "refs/candidates/rename-final-v1",
+    "result": "build/loading-screen/d507eba05db4441f9f3d971b532ca16d/result.json",
+    "result_sha256": "c634aa742f1239381ac927ea50bb2103825a8d26d1b8e4547ae3635e26a1e4d8",
+    "owner_sha256": "b7302b034c9e5ced8c95bd53473ac398fff3691d65d247fda353230c0ea70c8a",
+    "link_report_sha256": "7f99052a826a807e1902304cb38fe13690ab4a282bf108625874455eb51c32d1",
     "cases_sha256": "c610fdbe24eeeccdcd72952d103c7092a6f333108fd94efe7db83eb184df8d66",
     "cases": 4,
     "mutation_detections": 4,

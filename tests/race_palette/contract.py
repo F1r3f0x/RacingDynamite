@@ -80,7 +80,7 @@ class FadeOracle(OriginalImage):
                          CONFIGURE, 0x43dfca, 1021, CONFIGURE_SHA)
         self.targets = {'__ftol': FTOL}
         self.runtime = locked_conversion(root, self.image)
-        self.bindings = {'_g_raceFadedPalette4CD8A8': OUTPUT}
+        self.bindings = {'_g_raceFadedPalette': OUTPUT}
         assert self.image[OUTPUT - BASE:OUTPUT - BASE + 768] == bytes(768)
 
     def observe(self, code, mode, factor, control=0x037f, target=(34, 34, 49)):
@@ -199,11 +199,11 @@ class ResolutionOracle(OriginalImage):
                             _Timer_GetDeltaTime=TIMER)
         self.bindings = dict(_g_gameResolutionMode=MODE, _g_nativeSurfaceWidth=SURFACE,
                              _g_nativeSurfaceHeight=SURFACE+4, _g_nativeSurfaceBitDepth=SURFACE+8,
-                             _g_nativeBackbufferCount=SURFACE+12, _g_gameHeight563C10=HEIGHT,
-                             _g_gameWidth553000=WIDTH, _g_NumRacers=COUNT, _g_pVehicleConfigs=CONFIG,
+                             _g_nativeBackbufferCount=SURFACE+12, _g_gameHeight=HEIGHT,
+                             _g_gameWidth=WIDTH, _g_NumRacers=COUNT, _g_pVehicleConfigs=CONFIG,
                              _g_WeatherActive=ACTIVE, _g_IsSplitScreen=SPLIT, _g_WeatherViewportCount=VIEWS,
                              _g_WeatherType=WEATHER, _g_pRainMesh_P2=RAIN, _g_pTrackCOL=TRACK,
-                             _g_gameSurfaceBuffer563DB0=BUFFER, _g_graphicsModeErrorText=ERROR,
+                             _g_gameSurfaceBuffer=BUFFER, _g_graphicsModeErrorText=ERROR,
                              _g_gameErrorMessage=MESSAGE, _g_gameGraphicsInitErrorFlag=FAILED,
                              _g_raceResolutionRainFactors=FACTORS)
         self.runtime = {}

@@ -5,7 +5,7 @@
 #include "audio.h"
 #include "race_surface_voice.h"
 
-extern int32_t g_leaderVehicle4949A4;
+extern int32_t g_leaderVehicle;
 extern int32_t g_CurrentTrackIndex;
 extern int32_t g_CinematicCameraAngleState;
 extern int32_t g_raceSurfaceVoiceRates[9];
@@ -24,7 +24,7 @@ int main(void)
     g_soundInitialized = 0;
     g_pGameRacerStates = s_racers;
     g_ActiveVehicleIndex = 0;
-    g_leaderVehicle4949A4 = 1;
+    g_leaderVehicle = 1;
     g_IsSplitScreen = 0;
     g_SplitScreenMode = 0;
     g_CurrentTrackIndex = 0;

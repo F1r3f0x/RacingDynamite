@@ -5,8 +5,8 @@
 #include "mem.h"
 #include <math.h>
 
-extern volatile RaceRoadPlacementIndex * volatile g_roadPlacementLookup553784;
-extern volatile int32_t g_roadCandidateCount553074;
+extern volatile RaceRoadPlacementIndex * volatile g_roadPlacementLookup;
+extern volatile int32_t g_roadCandidateCount;
 const volatile double g_roadAngleZero = 0.0; /* VA004797A0 */
 const volatile double g_roadAngleTurn = 6.2831853071796; /* VA004797A8 */
 
@@ -138,8 +138,8 @@ int32_t Race_BuildRoadSequence(void)
         count = ROAD_PLC_COUNT();
     }
 
-    g_roadPlacementLookup553784 = (volatile RaceRoadPlacementIndex *)Mem_Calloc(g_variable55307C, 0x4650);
-    g_pTrackRoadSequence = (void *)Mem_Calloc(g_variable55307C, 0x8ca0);
+    g_roadPlacementLookup = (volatile RaceRoadPlacementIndex *)Mem_Calloc(g_raceMemoryPool, 0x4650);
+    g_pTrackRoadSequence = (void *)Mem_Calloc(g_raceMemoryPool, 0x8ca0);
 
     /* Pass 2: recenter placements with type <= 50 using triangle face centroids. */
     count = ROAD_PLC_COUNT();
@@ -243,7 +243,7 @@ int32_t Race_BuildRoadSequence(void)
         visited.words[i] = 0;
     }
 
-    lookup = g_roadPlacementLookup553784;
+    lookup = g_roadPlacementLookup;
     for (i = 0; i < 1500; ++i) {
         *(volatile int32_t *)((volatile uint8_t *)lookup + i * 12) = 10000;
     }
@@ -260,7 +260,7 @@ int32_t Race_BuildRoadSequence(void)
     *(double *)&angle_bits = angle;
     visited.bytes[type0_idx] = 1;
 
-    lookup = g_roadPlacementLookup553784;
+    lookup = g_roadPlacementLookup;
     *(volatile int32_t *)((volatile uint8_t *)lookup + type0_idx * 12) = 0;
     *(volatile RaceRoadAngle *)((volatile uint8_t *)lookup + type0_idx * 12 + 4) = angle_bits;
 
@@ -294,7 +294,7 @@ int32_t Race_BuildRoadSequence(void)
         *(double *)&angle_bits = angle;
         visited.bytes[cur_idx] = 1;
 
-        lookup = g_roadPlacementLookup553784;
+        lookup = g_roadPlacementLookup;
         *(volatile int32_t *)((volatile uint8_t *)lookup + cur_idx * 12) = out_idx;
         *(volatile RaceRoadAngle *)((volatile uint8_t *)lookup + cur_idx * 12 + 4) = angle_bits;
 
@@ -332,7 +332,7 @@ int32_t Race_BuildRoadSequence(void)
                 *(double *)&angle_bits = angle;
                 visited.bytes[cur_idx] = 1;
 
-                lookup = g_roadPlacementLookup553784;
+                lookup = g_roadPlacementLookup;
                 *(volatile int32_t *)((volatile uint8_t *)lookup + cur_idx * 12) = out_idx;
                 *(volatile RaceRoadAngle *)((volatile uint8_t *)lookup + cur_idx * 12 + 4) = angle_bits;
 
@@ -373,7 +373,7 @@ int32_t Race_BuildRoadSequence(void)
                 *(double *)&angle_bits = angle;
                 visited.bytes[cur_idx] = 1;
 
-                lookup = g_roadPlacementLookup553784;
+                lookup = g_roadPlacementLookup;
                 *(volatile int32_t *)((volatile uint8_t *)lookup + cur_idx * 12) = -out_idx;
                 *(volatile RaceRoadAngle *)((volatile uint8_t *)lookup + cur_idx * 12 + 4) = angle_bits;
 
@@ -407,7 +407,7 @@ int32_t Race_BuildRoadSequence(void)
             *(double *)&angle_bits = angle;
             visited.bytes[cur_idx] = 1;
 
-            lookup = g_roadPlacementLookup553784;
+            lookup = g_roadPlacementLookup;
             *(volatile int32_t *)((volatile uint8_t *)lookup + cur_idx * 12) = out_idx;
             *(volatile RaceRoadAngle *)((volatile uint8_t *)lookup + cur_idx * 12 + 4) = angle_bits;
 
@@ -436,7 +436,7 @@ int32_t Race_BuildRoadSequence(void)
     *(double *)&angle_bits = angle;
     visited.bytes[cur_idx] = 1;
 
-    lookup = g_roadPlacementLookup553784;
+    lookup = g_roadPlacementLookup;
     *(volatile int32_t *)((volatile uint8_t *)lookup + cur_idx * 12) = out_idx;
     *(volatile RaceRoadAngle *)((volatile uint8_t *)lookup + cur_idx * 12 + 4) = angle_bits;
 
@@ -446,7 +446,7 @@ int32_t Race_BuildRoadSequence(void)
     seq[out_idx].reverse_node = -1;
     ROAD_SET_DOUBLE_BITS(seq[out_idx].reverse_angle, 0x00000000u, 0xbff00000u);
 
-    g_roadCandidateCount553074 = road_count;
+    g_roadCandidateCount = road_count;
     g_TrackSplineCount = out_idx + 1;
     return 0;
 }

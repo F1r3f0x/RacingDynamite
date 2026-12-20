@@ -10,7 +10,7 @@ TEXTURES = ('Light', 'Smoke', 'DarkSmoke', 'Boom', 'Exhaust', 'DivSprite')
 FIELDS = (
     ('g_viewportScreenScaleTable', 'race.obj', START),
     ('g_testSplineFilenamePtr', 'race.obj', 0x494ad4),
-    ('g_raceSettingsFilename494AD8', 'race.obj', 0x494ad8),
+    ('g_raceSettingsFilename', 'race.obj', 0x494ad8),
     ('g_raceAiModelCodes', 'race_ai_setup.obj', 0x497200),
     *(('g_race' + name + 'TextureName', 'race.obj', 0x497230 + 16 * i)
       for i, name in enumerate(TEXTURES)),
@@ -21,7 +21,7 @@ FIELDS = (
     ('g_viewportTrackBackground', 'race_viewport.obj', 0x497ed8),
     ('g_raceCheckpointTextureRects', 'race.obj', 0x497ef8),
     ('g_raceSmokeFrames', 'race.obj', 0x497ff8),
-    ('g_raceEffectFrames498118', 'race.obj', 0x498118),
+    ('g_raceEffectFrames', 'race.obj', 0x498118),
     ('g_raceMovingFrames', 'race.obj', 0x4981a8),
     ('g_raceRandomParticleFrames', 'race.obj', 0x4982a8),
     ('g_raceTransitionFramesA', 'race.obj', 0x4983a8),

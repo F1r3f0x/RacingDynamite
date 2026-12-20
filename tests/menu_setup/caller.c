@@ -157,7 +157,7 @@ static int restore(void)
     CHECK(event==6 && g_menuPalette!=g_menuActivePalette &&
           !memcmp(g_menuPalette,data+8,768), 16);
     for (i=0; i<768; i++)
-        CHECK(!g_menuPaletteData[i] && g_menuUnknown4be580[i]==255, 17);
+        CHECK(!g_menuPaletteData[i] && g_menuPaletteBufferPrimary[i]==255, 17);
     CHECK(!memcmp(g_menuCarsPic,data+0x34e,0x1e786) &&
           !memcmp(g_menuTrackSprPic,data+0x34e,0x1374f) &&
           !memcmp(g_menuLogoPic,data+0x34e,0x2685) &&
@@ -210,18 +210,18 @@ static void startup(void)
     methods.GetDeviceData=poll;
     g_nativeKeyboardDevice=&keyboard;
     handles=event=0;
-    g_menuUnknown4be58c=0;
+    g_menuStateSlot08=0;
     for (i=0; i<6; ++i) {
         g_menuResourceGuards[i].flags=(uint8_t)(profile*85);
         memset(g_menuResourceGuards[i].untouched,0xc5,3);
     }
     CHECK(Menu_InitMenuData()==1, 26);
-    CHECK(event==7 && handles==16 && g_menuUnknown4be58c==1, 27);
+    CHECK(event==7 && handles==16 && g_menuStateSlot08==1, 27);
     CHECK(g_lisaOwnedAllocationCount==12 && g_lisaNextFreeObjectSlot==g_lisaFreeObjectSlots &&
           !g_menuCameraObject->render_pass_options[1], 28);
-    CHECK(g_menuSpriteHandleLogo==0x12340000 && g_menuSpriteHandle4be824==0x12340001 &&
-          g_menuSpriteHandle4be844==0x12340002 && g_menuSpriteHandle4be800==0x1234000f, 29);
-    for (i=0; i<12; ++i) CHECK(g_menuSpriteArray4be7d0[i]==0x12340003+i, 30);
+    CHECK(g_menuSpriteHandleLogo==0x12340000 && g_menuSpriteHandleSecondary==0x12340001 &&
+          g_menuSpriteHandleTertiary==0x12340002 && g_menuSpriteHandlePrimary==0x1234000f, 29);
+    for (i=0; i<12; ++i) CHECK(g_menuSpriteArray[i]==0x12340003+i, 30);
     CHECK(g_menuPageRuntime.root_page && g_menuPageRuntime.screen_width==320 &&
           g_menuPageRuntime.screen_height==200 && g_menuPageRuntime.center_flag==1 &&
           g_menuPageRuntime.remember_selection==1 && g_menuVehiclePreviewFirstFrame==1, 31);
@@ -233,10 +233,10 @@ static void startup(void)
         CHECK(g_menuLocalizedPages.tables[i] && g_menuLocalizedPages.items[i][0], 33);
     }
     if (profile==3)
-        CHECK(g_field4bf58c==3 && g_menuSettingPlayerCount==3 && g_menuLapCount==1, 34);
+        CHECK(g_menuSettingSlot02==3 && g_menuSettingPlayerCount==3 && g_menuLapCount==1, 34);
     else
-        CHECK(g_field4bf58c!=7 && g_menuLapCount==(int)(3u-(uint32_t)g_field4bf687), 35);
-    if (profile==1) CHECK((uint8_t)g_field4bf580==30,36);
+        CHECK(g_menuSettingSlot02!=7 && g_menuLapCount==(int)(3u-(uint32_t)g_menuInverseLapCount), 35);
+    if (profile==1) CHECK((uint8_t)g_menuSettingSlot01==30,36);
 }
 
 static void scene(void)
@@ -250,7 +250,7 @@ static void scene(void)
     g_menuModelBufferSizeA=24;
     g_menuModelBufferSizeB=16;
     g_menuMemoryPool=42;
-    g_menuUnknown4be610=0; /* use the single-plane texture path */
+    g_menuShadeTablePtr=0; /* use the single-plane texture path */
     g_menuPageRuntime.saved_current_page=(uint32_t)g_menuItemPointers[21];
     g_menuSettingPlayerCount=4;
     g_menuSettingPlayerMode=0;
@@ -274,14 +274,14 @@ static void scene(void)
         LisaObjectDescriptor *d=&checked.objects[i];
         LisaSpatialObject *o=g_lisaFreeObjectSlots[i];
         CHECK(d->object==o && o->self==o && o->radius==13 && !o->auxiliary &&
-              o->mesh==(LisaObjectMesh *)g_menuUnknown4be5f4, 42);
+              o->mesh==(LisaObjectMesh *)g_menuStateSlot19, 42);
         CHECK(d->position_x==1000 && d->position_y==1000 && d->position_z==1000 &&
               !d->parameter_x && !d->parameter_y && !d->parameter_z && !d->runtime_state, 43);
     }
     CHECK(g_lisaOwnedAllocationCount==13, 44);
     binding=(LisaTextureBinding *)g_lisaOwnedAllocations[12];
     CHECK(binding && g_lisaTextureSheets[0]==(uint8_t *)binding->expanded_planes &&
-          binding->expanded_planes[0]==(uint8_t *)(((uint32_t)g_menuUnknown4be658+65535u)&~65535u) &&
+          binding->expanded_planes[0]==(uint8_t *)(((uint32_t)g_menuStateSlot31+65535u)&~65535u) &&
           *binding->expanded_planes[0]==0x5a, 45);
     for (i=0; i<5; ++i) CHECK(binding->mip_levels[i]==binding->expanded_planes[0], 46);
     for (i=0; i<8; ++i) CHECK(g_menuTexturePages[i] && g_menuTexturePages[i][0]==0x10+i, 47);

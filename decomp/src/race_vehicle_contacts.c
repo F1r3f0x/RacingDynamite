@@ -15,25 +15,25 @@ extern int32_t g_CinematicCameraAngleState;
 extern volatile int32_t g_IsSplitScreen;
 extern volatile double g_RaceTimer;
 extern int32_t g_TrackSplineCount;
-extern volatile int32_t g_gameMode527F6C;
-extern const volatile LisaObjectMesh * volatile g_ghostCarModels5DB000[11];
-extern volatile LisaObjectMesh * volatile g_ghostWheelModels552E60[11][4];
-extern volatile int32_t g_ghostWheelOffsetX5533B0[11][4];
-extern volatile int32_t g_ghostWheelOffsetZ553300[11][4];
+extern volatile int32_t g_gameMode;
+extern const volatile LisaObjectMesh * volatile g_ghostCarModels[11];
+extern volatile LisaObjectMesh * volatile g_ghostWheelModels[11][4];
+extern volatile int32_t g_ghostWheelOffsetX[11][4];
+extern volatile int32_t g_ghostWheelOffsetZ[11][4];
 extern uint8_t * volatile g_pGamePlayers;
 extern uint8_t * volatile g_pGameRacerStates;
-extern volatile LisaObjectDescriptor * volatile g_pRaceCarDescriptors5DB02C;
-extern volatile RaceWheelModelGeometry * volatile g_pRaceWheelModelGeometry563DA4;
+extern volatile LisaObjectDescriptor * volatile g_pRaceCarDescriptors;
+extern volatile RaceWheelModelGeometry * volatile g_pRaceWheelModelGeometry;
 extern uint8_t * volatile g_pVehicleCameraStates;
 extern volatile int32_t g_physicsTransformSoundCooldown;
 extern volatile uint8_t g_raceChangedCarMeshScratch[];
 extern volatile SceneryParticle g_raceParticleScratch;
-extern volatile double g_raceTime553090;
-extern volatile int32_t g_raceTrackStyle563CE8;
-extern volatile uint32_t g_resetShake527F40[2];
-extern volatile uint32_t g_resetWord5285D0;
-extern volatile int32_t g_variable553280;
-extern int32_t g_leaderDebounceTimer4949A8;
+extern volatile double g_raceTime;
+extern volatile int32_t g_raceTrackStyle;
+extern volatile uint32_t g_resetShake[2];
+extern volatile uint32_t g_raceEventPendingFlag;
+extern volatile int32_t g_raceActiveRacerCount;
+extern int32_t g_leaderDebounceTimer;
 extern double g_physicsModelGrip[12], g_physicsGroundGrip[30], g_physicsAiGrip[44];
 extern int32_t g_raceAiModelRankIndex[11];
 extern int32_t g_raceSmokeFrames[18][4];
@@ -94,7 +94,7 @@ void Race_ResolveVehicleContacts(int32_t racer_index, int32_t contact_event)
 
         pkt = (const volatile int32_t *)Menu_RaycastSpatialGrid((int32_t)wx, ry, (int32_t)wz);
 
-        if (w == 0 && g_resetWord5285D0 == 1) {
+        if (w == 0 && g_raceEventPendingFlag == 1) {
             const volatile RaceRoadResetGroundView *special;
             racer = g_pGameRacerStates + racer_off;
             special = Race_QueryGroundSurface(
@@ -116,15 +116,15 @@ void Race_ResolveVehicleContacts(int32_t racer_index, int32_t contact_event)
             *(int32_t *)(racer + 0x374) += 1;
             *(int32_t *)(racer + 0x378) = 0;
             laps = *(int32_t *)(racer + 0x374);
-            if (laps >= 3 && g_gameMode527F6C != 3) {
+            if (laps >= 3 && g_gameMode != 3) {
                 *(int32_t *)(racer + 0x528) = 1;
                 *(int32_t *)(racer + 0x3a0) = *(int32_t *)(racer + 0x39c);
-                g_variable553280 += 1;
+                g_raceActiveRacerCount += 1;
                 if (racer_index == 0 || (racer_index == 1 && g_IsSplitScreen == 1)) {
                     g_RaceTimer = 0.0;
                     g_CinematicCameraAngleState = 3;
-                    g_leaderDebounceTimer4949A8 = 0x64;
-                    g_resetShake527F40[racer_index] = 0;
+                    g_leaderDebounceTimer = 0x64;
+                    g_resetShake[racer_index] = 0;
                 }
             }
             *(int32_t *)(racer + 0x3b4) = *(int32_t *)(racer + 0x3ac);
@@ -134,7 +134,7 @@ void Race_ResolveVehicleContacts(int32_t racer_index, int32_t contact_event)
                 *(int32_t *)(racer + slot + 0x3b4) = *(int32_t *)(racer + 0x3ac);
                 *(int32_t *)(racer + slot + 0x3b8) = *(int32_t *)(racer + 0x3b0);
             }
-            *(double *)(racer + 0x3d4) = g_raceTime553090;
+            *(double *)(racer + 0x3d4) = g_raceTime;
         }
 
         if (pkt[14] != 0x2710) {
@@ -223,10 +223,10 @@ void Race_ResolveVehicleContacts(int32_t racer_index, int32_t contact_event)
         if (*(int32_t *)(player + 4) != 1) {
             double model_grip = g_physicsModelGrip[model_id];
             *(double *)(cam + 0xc4) = avg_grip * model_grip;
-            *(double *)(cam + 0xcc) = (model_grip * avg_grip) * ((const double *)&g_raceGhostStyleScores)[g_raceTrackStyle563CE8];
+            *(double *)(cam + 0xcc) = (model_grip * avg_grip) * ((const double *)&g_raceGhostStyleScores)[g_raceTrackStyle];
         } else {
             double base_grip = g_physicsModelGrip[11];
-            int32_t ai_idx = g_raceAiModelRankIndex[model_id] + g_raceTrackStyle563CE8 * 11;
+            int32_t ai_idx = g_raceAiModelRankIndex[model_id] + g_raceTrackStyle * 11;
             *(double *)(cam + 0xc4) = avg_grip * base_grip;
             *(double *)(cam + 0xcc) = (g_physicsAiGrip[ai_idx] * avg_grip) * base_grip;
         }
@@ -333,7 +333,7 @@ void Race_ResolveVehicleContacts(int32_t racer_index, int32_t contact_event)
         *(int32_t *)(racer + 0x558) = 1;
 
         car_id = *(int32_t *)player;
-        src = (const int32_t *)g_ghostCarModels5DB000[car_id];
+        src = (const int32_t *)g_ghostCarModels[car_id];
         vcount = src[0];
         pcount = src[1];
         word_count = vcount * 3 + pcount * 11 + 2;
@@ -349,7 +349,7 @@ void Race_ResolveVehicleContacts(int32_t racer_index, int32_t contact_event)
 
         option_a = ((uint32_t)racer_index & 0xffff0000u) | ((uint32_t)(racer_index + 0x64) & 0xffffu);
         if (Lisa_SetDynamicObjectMesh(
-                g_pRaceCarDescriptors5DB02C + racer_index,
+                g_pRaceCarDescriptors + racer_index,
                 (const LisaObjectMesh *)dst,
                 (void *)1,
                 option_a,
@@ -378,8 +378,8 @@ void Race_ResolveVehicleContacts(int32_t racer_index, int32_t contact_event)
             car_id = *(int32_t *)player;
             option_a = ((uint32_t)racer_index & 0xffff0000u) | ((uint32_t)(racer_index + 0x64) & 0xffffu);
             if (Lisa_SetDynamicObjectMesh(
-                    g_pRaceCarDescriptors5DB02C + racer_index,
-                    g_ghostCarModels5DB000[car_id],
+                    g_pRaceCarDescriptors + racer_index,
+                    g_ghostCarModels[car_id],
                     (void *)1,
                     option_a,
                     0,
@@ -391,14 +391,14 @@ void Race_ResolveVehicleContacts(int32_t racer_index, int32_t contact_event)
             dst = (volatile int32_t *)(g_raceWheelGeometryScratch + (uint32_t)racer_index * 0x2080u + 8);
             for (wheel = 0; wheel < 4; ++wheel) {
                 int32_t cid = *(int32_t *)player;
-                int32_t vcount_w = g_pRaceWheelModelGeometry563DA4[cid * 4 + wheel].vertex_count;
-                const int32_t *src = (const int32_t *)((const uint8_t *)g_ghostWheelModels552E60[cid][wheel] + 8);
+                int32_t vcount_w = g_pRaceWheelModelGeometry[cid * 4 + wheel].vertex_count;
+                const int32_t *src = (const int32_t *)((const uint8_t *)g_ghostWheelModels[cid][wheel] + 8);
                 int32_t v;
                 for (v = 0; v < vcount_w; ++v) {
                     int32_t c2 = *(int32_t *)player;
-                    dst[v * 3 + 0] = g_ghostWheelOffsetX5533B0[c2][wheel] + src[v * 3 + 0];
+                    dst[v * 3 + 0] = g_ghostWheelOffsetX[c2][wheel] + src[v * 3 + 0];
                     dst[v * 3 + 1] = src[v * 3 + 1];
-                    dst[v * 3 + 2] = g_ghostWheelOffsetZ553300[c2][wheel] + src[v * 3 + 2];
+                    dst[v * 3 + 2] = g_ghostWheelOffsetZ[c2][wheel] + src[v * 3 + 2];
                 }
                 dst += 0x820 / 4;
             }

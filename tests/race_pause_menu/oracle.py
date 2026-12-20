@@ -7,7 +7,7 @@ from port_leaf_contract import bind_body
 from memory_digest import memory_digest
 from table_init.contract import OriginalImage,words,digest,CANDIDATE,STACK,STOP,PRESERVED,VALUES
 DATA=0xa10000;SURFACE=DATA+0x10000
-public={'_g_pShadeTable5DFE64': 6159972, '_g_gameSavedSettings': 6525856, '_g_raceNetworkState': 5582608, '_g_pGameSurfaceBuffer563D40': 5651776, '_g_pauseMenuSelection': 5651460, '_g_gameWidth553000': 5582848, '??_C@_02EEGL@00?$AA@': 4822276, '_g_pCreditIconSprite': 5408744, '_g_gameSurfaceBuffer563DB0': 5651888, '_g_gameMode527F6C': 5406572, '_g_spriteRenderLookup': 6550232, '_g_logStringFormat': 4792552, '_g_CurrentCdTrackNumber': 5582420, '_g_pauseMenuStrings': 4803928, '_g_pGameColorLookup': 5398116, '_g_PlayerCarChoice': 5583016, '_g_hudPositionFormat': 4799608, '_g_IsAttractDemoMode': 6139888, '_g_ChampionshipCredits': 5582632, '_g_fonts': 6550240, '_g_gameHeight563C10': 5651472, '_g_TimeTrialActive': 5651872, '_g_SystemFonts': 5582800}
+public={'_g_pShadeTable': 6159972, '_g_gameSavedSettings': 6525856, '_g_raceNetworkState': 5582608, '_g_pGameSurfaceBuffer': 5651776, '_g_pauseMenuSelection': 5651460, '_g_gameWidth': 5582848, '??_C@_02EEGL@00?$AA@': 4822276, '_g_pCreditIconSprite': 5408744, '_g_gameSurfaceBuffer': 5651888, '_g_gameMode': 5406572, '_g_spriteRenderLookup': 6550232, '_g_logStringFormat': 4792552, '_g_CurrentCdTrackNumber': 5582420, '_g_pauseMenuStrings': 4803928, '_g_pGameColorLookup': 5398116, '_g_PlayerCarChoice': 5583016, '_g_hudPositionFormat': 4799608, '_g_IsAttractDemoMode': 6139888, '_g_ChampionshipCredits': 5582632, '_g_fonts': 6550240, '_g_gameHeight': 5651472, '_g_TimeTrialActive': 5651872, '_g_SystemFonts': 5582800}
 calls={'_Font_DrawText': 4548192, '_Font_GetTextWidth': 4547792, '_Gfx_ConfigureDispatch': 4549824, '_Gfx_DrawDispatch': 4549920, '_Menu_AddBackgroundNode': 4198720, '_Menu_ClearBackgroundNodes': 4198640, '_Menu_DrawBackground': 4198800, '_Race_ShadeBlit': 4481600, '_sprintf': 4625856}
 nargs={'_Gfx_ConfigureDispatch':5,'_Font_GetTextWidth':2,'_Menu_AddBackgroundNode':5,'_Menu_DrawBackground':2,'_Menu_ClearBackgroundNodes':0,'_Font_DrawText':4,'_Gfx_DrawDispatch':3,'_Race_ShadeBlit':11,'_sprintf':3}
 
@@ -20,10 +20,10 @@ class Oracle(OriginalImage):
         e = self.mapped((), code)
         e.mem_map(DATA, 327680)
         e.mem_write(DATA, b'\x9b' * 327680)
-        for n, v in [('_g_pGameSurfaceBuffer563D40', DATA), ('_g_pGameColorLookup', DATA + 8192), ('_g_pShadeTable5DFE64', DATA + 12288), ('_g_pCreditIconSprite', DATA + 16384), ('_g_gameWidth553000', 320), ('_g_gameHeight563C10', 200), ('_g_pauseMenuSelection', c['selection']), ('_g_gameMode527F6C', c['mode']), ('_g_ChampionshipCredits', c['credits']), ('_g_CurrentCdTrackNumber', 7), ('_g_TimeTrialActive', c.get('tt', 0)), ('_g_IsAttractDemoMode', c.get('demo', 0)), ('_g_PlayerCarChoice', c.get('car', 0)), ('_g_raceNetworkState', c.get('network', 2))]:
+        for n, v in [('_g_pGameSurfaceBuffer', DATA), ('_g_pGameColorLookup', DATA + 8192), ('_g_pShadeTable', DATA + 12288), ('_g_pCreditIconSprite', DATA + 16384), ('_g_gameWidth', 320), ('_g_gameHeight', 200), ('_g_pauseMenuSelection', c['selection']), ('_g_gameMode', c['mode']), ('_g_ChampionshipCredits', c['credits']), ('_g_CurrentCdTrackNumber', 7), ('_g_TimeTrialActive', c.get('tt', 0)), ('_g_IsAttractDemoMode', c.get('demo', 0)), ('_g_PlayerCarChoice', c.get('car', 0)), ('_g_raceNetworkState', c.get('network', 2))]:
             e.mem_write(public[n], words(v))
         if c.get('fault') == 'surface':
-            e.mem_write(public['_g_pGameSurfaceBuffer563D40'], words(11534336 - 153600))
+            e.mem_write(public['_g_pGameSurfaceBuffer'], words(11534336 - 153600))
         e.mem_write(6527283, words(c['language']))
         e.mem_write(6526103, words(c['cd']))
         e.mem_write(public['_g_SystemFonts'], words(*range(8)))

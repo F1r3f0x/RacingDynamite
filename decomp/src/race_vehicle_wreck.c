@@ -59,20 +59,20 @@ void Race_UpdateWreckParticleType7(SceneryParticle *particle, int32_t slot)
     racer = WRECK7_RACER(); WRECK7_WORD(racer,0x53c) = 0;
     descriptor_offset = (uint32_t)index * 32u; wheel_offset = (uint32_t)index * 128u;
     if (age == 0) {
-        descriptor = WRECK7_DESCRIPTOR(g_pRaceCarDescriptors5DB02C,descriptor_offset);
-        if (descriptor->runtime_state != 0 && g_raceObjectUpdateSuppression54F930 == 0) Lisa_RemoveObjectFromCell((uint8_t *)descriptor);
-        descriptor = WRECK7_DESCRIPTOR(g_pRaceWheelDescriptors552FBC,wheel_offset);
+        descriptor = WRECK7_DESCRIPTOR(g_pRaceCarDescriptors,descriptor_offset);
+        if (descriptor->runtime_state != 0 && g_raceObjectUpdateSuppression == 0) Lisa_RemoveObjectFromCell((uint8_t *)descriptor);
+        descriptor = WRECK7_DESCRIPTOR(g_pRaceWheelDescriptors,wheel_offset);
         if (descriptor->runtime_state != 0) Lisa_RemoveObjectFromCell((uint8_t *)descriptor);
-        descriptor = WRECK7_DESCRIPTOR(g_pRaceWheelDescriptors552FBC,wheel_offset + 32u);
+        descriptor = WRECK7_DESCRIPTOR(g_pRaceWheelDescriptors,wheel_offset + 32u);
         if (descriptor->runtime_state != 0) Lisa_RemoveObjectFromCell((uint8_t *)descriptor);
-        descriptor = WRECK7_DESCRIPTOR(g_pRaceWheelDescriptors552FBC,wheel_offset + 64u);
+        descriptor = WRECK7_DESCRIPTOR(g_pRaceWheelDescriptors,wheel_offset + 64u);
         if (descriptor->runtime_state != 0) Lisa_RemoveObjectFromCell((uint8_t *)descriptor);
-        descriptor = WRECK7_DESCRIPTOR(g_pRaceWheelDescriptors552FBC,wheel_offset + 96u);
+        descriptor = WRECK7_DESCRIPTOR(g_pRaceWheelDescriptors,wheel_offset + 96u);
         if (descriptor->runtime_state != 0) Lisa_RemoveObjectFromCell((uint8_t *)descriptor);
-        descriptor = WRECK7_DESCRIPTOR(g_pRaceShadowDescriptors552F20,descriptor_offset);
-        if (descriptor->runtime_state != 0 && g_raceObjectUpdateSuppression54F930 == 0) Lisa_RemoveObjectFromCell((uint8_t *)descriptor);
-        if (*(volatile int32_t *)((uint32_t)g_pGamePlayers + (uint32_t)index * 76u) == 7 && g_raceObjectUpdateSuppression54F930 == 0) {
-            descriptor = WRECK7_DESCRIPTOR(g_pRaceModel7Descriptors552F70,descriptor_offset);
+        descriptor = WRECK7_DESCRIPTOR(g_pRaceShadowDescriptors,descriptor_offset);
+        if (descriptor->runtime_state != 0 && g_raceObjectUpdateSuppression == 0) Lisa_RemoveObjectFromCell((uint8_t *)descriptor);
+        if (*(volatile int32_t *)((uint32_t)g_pGamePlayers + (uint32_t)index * 76u) == 7 && g_raceObjectUpdateSuppression == 0) {
+            descriptor = WRECK7_DESCRIPTOR(g_pRaceModel7Descriptors,descriptor_offset);
             if (descriptor->runtime_state != 0) Lisa_RemoveObjectFromCell((uint8_t *)descriptor);
         }
         racer = WRECK7_RACER(); temporary = WRECK7_WORD(racer,4); WRECK7_WORD(racer,0x388) = temporary; temporary = WRECK7_WORD(racer,0); WRECK7_WORD(racer,0x384) = temporary;
@@ -554,20 +554,20 @@ void Race_UpdateWreckParticleType7(SceneryParticle *particle, int32_t slot)
             racer = WRECK7_RACER(); WRECK7_WORD(racer,0x350) = 1;
             racer = WRECK7_RACER(); WRECK7_WORD(racer,0x358) = 0;
             racer = WRECK7_RACER(); WRECK7_WORD(racer,0x534) = 0; WRECK7_WORD(racer,0x538) = 0x40590000;
-            descriptor = WRECK7_DESCRIPTOR(g_pRaceCarDescriptors5DB02C,descriptor_offset);
-            if (descriptor->runtime_state == 0 && g_raceObjectUpdateSuppression54F930 == 0) Lisa_MoveDynamicObject(descriptor);
-            descriptor = WRECK7_DESCRIPTOR(g_pRaceWheelDescriptors552FBC,wheel_offset + 0u);
+            descriptor = WRECK7_DESCRIPTOR(g_pRaceCarDescriptors,descriptor_offset);
+            if (descriptor->runtime_state == 0 && g_raceObjectUpdateSuppression == 0) Lisa_MoveDynamicObject(descriptor);
+            descriptor = WRECK7_DESCRIPTOR(g_pRaceWheelDescriptors,wheel_offset + 0u);
             if (descriptor->runtime_state == 0) Lisa_MoveDynamicObject(descriptor);
-            descriptor = WRECK7_DESCRIPTOR(g_pRaceWheelDescriptors552FBC,wheel_offset + 32u);
+            descriptor = WRECK7_DESCRIPTOR(g_pRaceWheelDescriptors,wheel_offset + 32u);
             if (descriptor->runtime_state == 0) Lisa_MoveDynamicObject(descriptor);
-            descriptor = WRECK7_DESCRIPTOR(g_pRaceWheelDescriptors552FBC,wheel_offset + 64u);
+            descriptor = WRECK7_DESCRIPTOR(g_pRaceWheelDescriptors,wheel_offset + 64u);
             if (descriptor->runtime_state == 0) Lisa_MoveDynamicObject(descriptor);
-            descriptor = WRECK7_DESCRIPTOR(g_pRaceWheelDescriptors552FBC,wheel_offset + 96u);
+            descriptor = WRECK7_DESCRIPTOR(g_pRaceWheelDescriptors,wheel_offset + 96u);
             if (descriptor->runtime_state == 0) Lisa_MoveDynamicObject(descriptor);
-            descriptor = WRECK7_DESCRIPTOR(g_pRaceShadowDescriptors552F20,descriptor_offset);
-            if (descriptor->runtime_state == 0 && g_raceObjectUpdateSuppression54F930 == 0) Lisa_MoveDynamicObject(descriptor);
-            if (*(volatile int32_t *)((uint32_t)g_pGamePlayers + (uint32_t)index * 76u) == 7 && g_raceObjectUpdateSuppression54F930 == 0) {
-                descriptor = WRECK7_DESCRIPTOR(g_pRaceModel7Descriptors552F70,descriptor_offset);
+            descriptor = WRECK7_DESCRIPTOR(g_pRaceShadowDescriptors,descriptor_offset);
+            if (descriptor->runtime_state == 0 && g_raceObjectUpdateSuppression == 0) Lisa_MoveDynamicObject(descriptor);
+            if (*(volatile int32_t *)((uint32_t)g_pGamePlayers + (uint32_t)index * 76u) == 7 && g_raceObjectUpdateSuppression == 0) {
+                descriptor = WRECK7_DESCRIPTOR(g_pRaceModel7Descriptors,descriptor_offset);
                 if (descriptor->runtime_state == 0) Lisa_MoveDynamicObject(descriptor);
             }
             Race_UpdateVehicleObjects(index);

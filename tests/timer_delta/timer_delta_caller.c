@@ -33,7 +33,7 @@ int main(void)
     g_nativeKeyboardDevice = &keyboard;
     g_surfaceRestore = restore;
     g_gameInRace = 1;
-    g_raceActivePhase552F18 = 0;
+    g_raceActivePhase = 0;
     g_TimeTrialActive = 1;
     g_racePauseElapsedMilliseconds = 12;
     g_timerFrameDeltaAccumulator = 0.0;
@@ -52,15 +52,15 @@ int main(void)
     if (polls != 2 || g_frameRateSampleCount != 100)
         return 54;
     if (g_timerFrameRateEstimate != 20 || g_frameRateEstimateSum != 230 ||
-        g_raceTime553090 < 0.03799 || g_raceTime553090 > 0.03801 ||
+        g_raceTime < 0.03799 || g_raceTime > 0.03801 ||
         g_racePauseElapsedMilliseconds != 12)
         return 42;
 
     g_nativeLastFrameTime = 250;
     Game_StateDispatcher();
     if (polls != 3 || g_frameRateSampleCount != 101 || g_timerFrameRateEstimate != 5 ||
-        g_frameRateEstimateSum != 235 || g_raceTime553090 < 0.23799 ||
-        g_raceTime553090 > 0.23801 || g_timerFrameDeltaAccumulator < 8.999 ||
+        g_frameRateEstimateSum != 235 || g_raceTime < 0.23799 ||
+        g_raceTime > 0.23801 || g_timerFrameDeltaAccumulator < 8.999 ||
         g_timerFrameDeltaAccumulator > 9.001)
         return 43;
     return 0;

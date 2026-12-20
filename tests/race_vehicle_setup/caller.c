@@ -49,19 +49,19 @@ int main(void)
 
     Mem_InitPools();
     Mem_InitHandles();
-    g_variable55307C = Mem_CreatePool("setup fixture");
+    g_raceMemoryPool = Mem_CreatePool("setup fixture");
     g_NumRacers = 1;
     g_TrackSplineCount = 10;
-    g_variable494980 = 0;
+    g_raceMemoryBytesAllocated = 0;
     g_pGamePlayers = s_players;
     g_trackCarsPlacements = (uint32_t *)s_car_plc;
     g_pCarsMSH = (uint32_t *)s_cars_msh;
     g_pActivePLC = s_act_plc;
     g_pTrackRoadSequence = s_roads;
-    g_raceProjectionWidth552D80 = 64;
-    g_raceProjectionHeight552F5C = 48;
+    g_raceProjectionWidth = 64;
+    g_raceProjectionHeight = 48;
 
     Race_SetupVehicles();
-    if (g_variable494980 != (0x484c + 0x30 + 0x1d0)) return 86;
+    if (g_raceMemoryBytesAllocated != (0x484c + 0x30 + 0x1d0)) return 86;
     return 0;
 }

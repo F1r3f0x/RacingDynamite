@@ -13,8 +13,8 @@
     "Non-terminating multi-racer ghost-ordering loop (>1 racer when ghost*0.01 <= r0_time), uninitialized stack slot when player rank is absent from ranked_players[0..5], unmasked FP exceptions, and end-to-end gameplay."
   ],
   "fixtures": {
-    "tests/race_results_ui/run.py": "fd79217dbb214509798e7235ff21644157c1b8687f4f95c8e9278b52f00c2db4",
-    "tests/race_results_ui/caller.c": "dc5e850267ba01ccaca258d26b646679463ce68367a6cd6bb27e3c6a1f1d3c70",
+    "tests/race_results_ui/run.py": "91bb74ddbeb90191393369a4c4cf29f130c445684edb36890d37969e0ad1924a",
+    "tests/race_results_ui/caller.c": "2ca1122c579a3dac23d3b6ac0316d07d2ac78e96273c5d192562bfe8e10328e3",
     "tests/integer_edges/run.py": "358d6a88b96fca49e4da817f5f6766bd7e94ef09abccff1404cb66cbf3b25dfb",
     "tests/font_scan/contract.py": "cbf095437b152f8ff33f0a735545b43c35afc7266c56aa34692858ef423128f4",
     "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
@@ -27,13 +27,13 @@
     "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
   },
   "review": {
-    "commit": "45150c92bc81d1815958a1ca1e936721819859d9",
+    "commit": "01e57e087234991544a8d7fa58b29ab7a9f112ab",
     "source_snapshot_kind": "tree",
-    "source_ref": "refs/candidates/rename-small-and-race-v1",
-    "result": "build/race-results-ui/02f44bcacb5a45e0834abb3de1495d71/result.json",
-    "result_sha256": "e62c9b3bf41222386cffa852c9934e6537ae14373da569bb442903d3563898e5",
-    "owner_sha256": "61b813975588c533470961e24bd65dab6c7cbed43ee99630c1ae89a9bc31d5eb",
-    "link_report_sha256": "b6f8dce9c04496db2136995069892bde2775574d5d96984d89de5909a102a6ff",
+    "source_ref": "refs/candidates/rename-final-v1",
+    "result": "build/race-results-ui/d0a348c4fdc44032b943ef4a5bef423e/result.json",
+    "result_sha256": "a076af6b69a6610d0cd567d1a1c34b576a0f3db4669a2811c07beeae72f26801",
+    "owner_sha256": "5dd10d80dd7051bcff4fd0ed6e0af501142ea436a1c7b169afd30c99a14c25b8",
+    "link_report_sha256": "1a4b9ac265f85ea8172589249b3cc1ef4f97c9e3b0806e4e798196946346ce9f",
     "cases_sha256": "9f766f8759c5f9ba083e0a30ae87b9ef5e8721689eb34dceb45eab36fd29f672",
     "cases": 20,
     "mutation_detections": 19,

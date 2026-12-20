@@ -10,11 +10,11 @@ int main(void)
     RaceCaptureRecord *last = &records[21599];
 
     g_pGameRacerStates = (uint8_t *)&car;
-    g_pRaceOrderingTrackRecords563D7C = (uint8_t *)records;
-    g_raceOrderingTrackIndex552F54 = 21599;
-    g_raceTrialLimitFlag563C60 = 2;
-    g_raceOrderingElapsedTime5285D8 = 0.0;
-    g_variable5530B8 = 0;
+    g_pRaceOrderingTrackRecords = (uint8_t *)records;
+    g_raceOrderingTrackIndex = 21599;
+    g_raceTrialLimitFlag = 2;
+    g_raceOrderingElapsedTime = 0.0;
+    g_ghostDisabledFlag = 0;
     g_TrackSplineCount = 100;
     car.x = 25598.25;
     car.y = -3.75;
@@ -28,7 +28,7 @@ int main(void)
     Race_CaptureGhostFrame();
     if (last->x != -1 || last->y != 4996 || last->z != 2) return 1;
     if (last->pitch != 512 || last->heading != 1024 || last->roll != 2048) return 2;
-    if (g_raceOrderingTrackIndex552F54 || g_variable5530B8 != 1) return 3;
+    if (g_raceOrderingTrackIndex || g_ghostDisabledFlag != 1) return 3;
     if (last->progress != 354) return 86;
     return 0;
 }

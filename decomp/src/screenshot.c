@@ -7,8 +7,8 @@
 #include "mem.h"
 /* Preserve the pinned compiler's original width-first multiply operands.
  * These declarations agree with platform.h; see the schedule evidence. */
-extern int32_t g_gameHeight563C10;
-extern int32_t g_gameWidth553000;
+extern int32_t g_gameHeight;
+extern int32_t g_gameWidth;
 #include "platform.h"
 #include "race.h"
 
@@ -16,7 +16,7 @@ typedef char Screenshot_PointerMustBe32Bits[(sizeof(void *) == 4) ? 1 : -1];
 typedef char Screenshot_IntMustBe32Bits[(sizeof(int) == 4) ? 1 : -1];
 typedef char Screenshot_WordMustBe16Bits[(sizeof(uint16_t) == 2) ? 1 : -1];
 
-volatile uint32_t g_screenshotSequence4949C8 = 0; /* VA 0x004949C8 */
+volatile uint32_t g_screenshotSequence = 0; /* VA 0x004949C8 */
 
 /* @original Screenshot_SaveTGA (IGN_WIN.EXE @ 0x00446040, original source unknown)
  * @fidelity EXACT
@@ -40,11 +40,11 @@ void Screenshot_SaveTGA(void)
     volatile uint8_t *palette_output;
 
     pool_id = Mem_CreatePool((const char *)0);
-    previous_sequence = g_screenshotSequence4949C8;
-    g_screenshotSequence4949C8 = previous_sequence + 1U;
+    previous_sequence = g_screenshotSequence;
+    g_screenshotSequence = previous_sequence + 1U;
     sprintf(filename, "IGN%d.TGA", (int32_t)previous_sequence);
 
-    frame_bytes = (uint32_t)(g_gameWidth553000) * (uint32_t)(g_gameHeight563C10);
+    frame_bytes = (uint32_t)(g_gameWidth) * (uint32_t)(g_gameHeight);
     allocation_size = frame_bytes + 0x312U;
     allocation = (uint8_t *)Mem_Calloc(pool_id, allocation_size);
     output = (volatile uint8_t *)allocation;
@@ -68,9 +68,9 @@ void Screenshot_SaveTGA(void)
     output[15] = 0;
     output[16] = 8;
     output[17] = 0x20;
-    header_width = (uint32_t)g_gameWidth553000;
+    header_width = (uint32_t)g_gameWidth;
     *(volatile uint16_t *)(output + 12) = (uint16_t)header_width;
-    header_height = (uint32_t)g_gameHeight563C10;
+    header_height = (uint32_t)g_gameHeight;
     *(volatile uint16_t *)(output + 14) = (uint16_t)header_height;
 
     palette_output = output + 0x14;
@@ -81,12 +81,12 @@ void Screenshot_SaveTGA(void)
         palette_output += 3;
     }
 
-    framebuffer = (volatile uint8_t *)g_gameSurfaceBuffer563DB0;
-    for (index = 0; (int32_t)((uint32_t)(g_gameWidth553000) * (uint32_t)(g_gameHeight563C10)) > index; ++index)
+    framebuffer = (volatile uint8_t *)g_gameSurfaceBuffer;
+    for (index = 0; (int32_t)((uint32_t)(g_gameWidth) * (uint32_t)(g_gameHeight)) > index; ++index)
         /* Explicit checked-width address arithmetic retains the original SIB. */
         *(volatile uint8_t *)((uint32_t)output + (uint32_t)index + 0x312) = framebuffer[index];
 
-    frame_bytes = (uint32_t)(g_gameWidth553000) * (uint32_t)(g_gameHeight563C10);
+    frame_bytes = (uint32_t)(g_gameWidth) * (uint32_t)(g_gameHeight);
     allocation_size = frame_bytes + 0x312U;
     File_Write(filename, (const void *)output, allocation_size);
     Mem_DestroyPool(pool_id);

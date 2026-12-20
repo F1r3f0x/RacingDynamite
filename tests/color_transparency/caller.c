@@ -15,18 +15,18 @@ int main(void)
     if (Mem_InitPools() != 1) ExitProcess(11);
     pool = Mem_CreatePool("Transparency contract");
     if (pool < 0) ExitProcess(12);
-    g_variable55307C = pool;
-    g_variable494980 = 0x300;
-    g_pShadeTable5DFE64 = &shade;
+    g_raceMemoryPool = pool;
+    g_raceMemoryBytesAllocated = 0x300;
+    g_pShadeTable = &shade;
 
     Race_InitTransparencyTable();
     records = g_memPools[pool]->pages[0]->blocks[0];
     raw = records[0].pointer;
     table = g_pLisaTransparencyLUT;
     if (!raw || records[0].size != 0x20000 || !table
-            || table != g_variable563CF8 || g_pLisaShadeTable != &shade
+            || table != g_pRaceTextureRawBuffer || g_pLisaShadeTable != &shade
             || (uintptr_t)table != (((uintptr_t)raw + 0xFFFFu) & ~0xFFFFu)
-            || g_variable494980 != 0x20300)
+            || g_raceMemoryBytesAllocated != 0x20300)
         ExitProcess(13);
 
     for (src = 0; src < 256; ++src)

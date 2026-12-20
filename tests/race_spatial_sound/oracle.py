@@ -15,7 +15,7 @@ RVA,SIZE,SHA=storage.RVA,storage.SIZE,storage.BODY_HASH
 RAM,END,RACERS,ALTERNATE=0x770000,0x7b0000,0x772000,0x782000
 TIMER,SPLIT,ROOT,TRACK,CAMERA,LEADER,MODE,TABLE,REQUEST=0x54f980,0x55306c,0x5daffc,0x552fc4,0x563d20,0x4949a4,0x552f58,0x498538,0x5532d0
 CALLS={'__ftol':0x46950c,'_Audio_PlaySoundRequest':0x4579b0}
-PUBLIC={'_g_RaceTimer':TIMER,'_g_IsSplitScreen':SPLIT,'_g_pGameRacerStates':ROOT,'_g_CurrentTrackIndex':TRACK,'_g_CinematicCameraAngleState':CAMERA,'_g_leaderVehicle4949A4':LEADER,'_g_SplitScreenMode':MODE,'_g_TrackFlybyCameras':TABLE,'_g_raceSpatialSoundRequest':REQUEST}
+PUBLIC={'_g_RaceTimer':TIMER,'_g_IsSplitScreen':SPLIT,'_g_pGameRacerStates':ROOT,'_g_CurrentTrackIndex':TRACK,'_g_CinematicCameraAngleState':CAMERA,'_g_leaderVehicle':LEADER,'_g_SplitScreenMode':MODE,'_g_TrackFlybyCameras':TABLE,'_g_raceSpatialSoundRequest':REQUEST}
 def db(v):return struct.unpack('<Q',struct.pack('<d',v))[0]
 def fb(v):return struct.unpack('<I',struct.pack('<f',v))[0]
 def fvalue(v):return struct.unpack('<f',struct.pack('<I',v))[0]

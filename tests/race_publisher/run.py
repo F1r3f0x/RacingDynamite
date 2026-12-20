@@ -22,9 +22,9 @@ TIME, LIMIT, OVERRIDE = 0x54f980, 0x47a440, 0x5532b0
 PACKET, CARS, OTHER, END = 0x710000, 0x711000, 0x720000, 0x730000
 STRIDE = 18508
 DATA = dict(_g_SceneryParticles=POOL, _g_raceParticlePriorities=TABLE,
-            _g_leaderVehicle4949A4=LEADER, _g_pGameRacerStates=RACERS,
+            _g_leaderVehicle=LEADER, _g_pGameRacerStates=RACERS,
             _g_IsSplitScreen=SPLIT, _g_RaceTimer=TIME,
-            _g_raceParticleFarTime=LIMIT, _g_variable5532B0=OVERRIDE)
+            _g_raceParticleFarTime=LIMIT, _g_raceConfirmDialogActive=OVERRIDE)
 
 
 class Publisher(OriginalImage):

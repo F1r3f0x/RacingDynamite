@@ -15,11 +15,11 @@ typedef char RaceWheelModelGeometry12[(sizeof(RaceWheelModelGeometry) == 12) ? 1
 typedef char RaceWheelModelCount0[(offsetof(RaceWheelModelGeometry, vertex_count) == 0) ? 1 : -1];
 typedef char RaceWheelModelField4[(offsetof(RaceWheelModelGeometry, unclassified_04) == 4) ? 1 : -1];
 typedef char RaceWheelModelField8[(offsetof(RaceWheelModelGeometry, unclassified_08) == 8) ? 1 : -1];
-extern volatile LisaObjectDescriptor * volatile g_pRaceCarDescriptors5DB02C;
-extern volatile LisaObjectDescriptor * volatile g_pRaceWheelDescriptors552FBC;
-extern volatile LisaObjectDescriptor * volatile g_pRaceModel7Descriptors552F70;
-extern volatile LisaObjectDescriptor * volatile g_pRaceShadowDescriptors552F20;
-extern volatile RaceWheelModelGeometry * volatile g_pRaceWheelModelGeometry563DA4;
-extern volatile int32_t g_raceObjectUpdateSuppression54F930;
+extern volatile LisaObjectDescriptor * volatile g_pRaceCarDescriptors;
+extern volatile LisaObjectDescriptor * volatile g_pRaceWheelDescriptors;
+extern volatile LisaObjectDescriptor * volatile g_pRaceModel7Descriptors;
+extern volatile LisaObjectDescriptor * volatile g_pRaceShadowDescriptors;
+extern volatile RaceWheelModelGeometry * volatile g_pRaceWheelModelGeometry;
+extern volatile int32_t g_raceObjectUpdateSuppression;
 
 #endif

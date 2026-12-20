@@ -21,7 +21,7 @@ extern int32_t g_NumRacers;
 extern volatile double g_RaceTimer;
 extern volatile double g_RaceTimer_P2;
 extern int32_t * volatile g_TrackSegmentTable;
-extern volatile int32_t g_gameMode527F6C;
+extern volatile int32_t g_gameMode;
 extern LisaCamera * volatile g_lisaCamera;
 extern volatile int32_t g_lisaVisibilityRegion;
 extern uint8_t * volatile g_pGamePlayers;
@@ -30,10 +30,10 @@ extern void *g_pTrackRoadSequence;
 extern uint8_t * volatile g_pVehicleCameraStates;
 extern uint8_t * volatile g_pVehicleConfigs;
 extern volatile int32_t g_raceNetworkState[3];
-extern volatile uint32_t g_resetWord5531B8;
-extern volatile uint32_t g_resetWord563D44;
-extern volatile uint32_t g_resetWords54F948[2];
-extern volatile int32_t g_variable5530B8;
+extern volatile uint32_t g_physicsStepToggle;
+extern volatile uint32_t g_physicsStepRacerCursor;
+extern volatile uint32_t g_physicsStepAccumulator[2];
+extern volatile int32_t g_ghostDisabledFlag;
 const double g_coordinatorStep=0.5;
 const double g_coordinatorSpeedScale=0.004545454545454545;
 const double g_coordinatorScaleBase=1.0;
@@ -61,8 +61,8 @@ const double g_coordinatorGhostTimerSentinel=-1.0;
  */
 void Race_StepPhysicsFrame(double elapsed_units)
 {
-    double accum = *(volatile double *)g_resetWords54F948 + elapsed_units;
-    *(volatile double *)g_resetWords54F948 = accum;
+    double accum = *(volatile double *)g_physicsStepAccumulator + elapsed_units;
+    *(volatile double *)g_physicsStepAccumulator = accum;
     if (!(accum > g_coordinatorStep)) {
         return;
     }
@@ -149,7 +149,7 @@ void Race_StepPhysicsFrame(double elapsed_units)
         }
 
         Race_RecalculateStandings();
-        if (g_gameMode527F6C == 3) {
+        if (g_gameMode == 3) {
             Race_UpdateElimination();
         }
         for (i = 0; i < g_NumRacers; ++i) {
@@ -415,7 +415,7 @@ void Race_StepPhysicsFrame(double elapsed_units)
                     6.2831853071796);
             }
 
-            if (g_resetWord5531B8 == 1) {
+            if (g_physicsStepToggle == 1) {
                 player = g_pGamePlayers + (uint32_t)i * 0x4cu;
                 racer = g_pGameRacerStates + (uint32_t)i * 0x484cu;
                 if (*(int32_t *)(player + 4) == 1 || *(int32_t *)(racer + 0x604) == 1) {
@@ -425,7 +425,7 @@ void Race_StepPhysicsFrame(double elapsed_units)
                             *(int32_t *)(racer + 0x604) == 1) {
                             Race_SelectAutomaticGear(i);
                         }
-                        if (g_resetWord563D44 == (uint32_t)i &&
+                        if (g_physicsStepRacerCursor == (uint32_t)i &&
                             (g_RaceTimer_P2 < 0.0 || g_RaceTimer_P2 > g_coordinatorAiTimerLimit)) {
                             Race_UpdateAiController((int8_t)i);
                         } else {
@@ -436,21 +436,21 @@ void Race_StepPhysicsFrame(double elapsed_units)
             }
         }
 
-        if (g_resetWord5531B8 == 0) {
-            g_resetWord563D44 += 1;
-            if ((int32_t)g_resetWord563D44 >= g_NumRacers) {
-                g_resetWord563D44 = 0;
+        if (g_physicsStepToggle == 0) {
+            g_physicsStepRacerCursor += 1;
+            if ((int32_t)g_physicsStepRacerCursor >= g_NumRacers) {
+                g_physicsStepRacerCursor = 0;
             }
         }
 
-        if (g_gameMode527F6C == 2 &&
+        if (g_gameMode == 2 &&
             !(g_RaceTimer_P2 != g_coordinatorGhostTimerSentinel) &&
-            g_variable5530B8 == 0) {
+            g_ghostDisabledFlag == 0) {
             Race_CaptureGhostFrame();
         }
 
-        accum = *(volatile double *)g_resetWords54F948 - g_coordinatorStep;
-        g_resetWord5531B8 ^= 1;
-        *(volatile double *)g_resetWords54F948 = accum;
+        accum = *(volatile double *)g_physicsStepAccumulator - g_coordinatorStep;
+        g_physicsStepToggle ^= 1;
+        *(volatile double *)g_physicsStepAccumulator = accum;
     } while (accum > g_coordinatorStep);
 }

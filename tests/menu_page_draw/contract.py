@@ -17,7 +17,7 @@ class PageOracle(OriginalImage):
     def __init__(self, root):
         super().__init__(root, DRAW, 556, DRAW_SHA, BACKGROUND, 0x40bbe5, 2481, BACKGROUND_SHA)
         self.bindings = dict(_g_menuPageRuntime=STATE, _g_menuVehicleSpriteTable=HANDLES,
-                             _g_menuVehicleState4c4e58=MODE, _g_menuKeyNames=KEYS, _g_nativeLastFrameTime=TIME)
+                             _g_menuVehiclePreviewMode=MODE, _g_menuKeyNames=KEYS, _g_nativeLastFrameTime=TIME)
         self.targets = dict(_Menu_DrawWidgetElement=ELEMENT)
         assert digest(self.image[KEYS - BASE:KEYS - BASE + 1024]) == (
             '77aae4ff3c7017a4221827154c23080c8f67a6dd6d2ea1671ae41030cef3f294')

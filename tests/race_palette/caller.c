@@ -52,7 +52,7 @@ static int palette(const unsigned char *rgb)
     if (g_menuRasterContext.lookup != lookup + mode ||
         g_menuRasterContext.command_list != (int32_t)(uintptr_t)(commands + mode))
         ExitProcess(44);
-    if (rgb != g_raceFadedPalette4CD8A8)
+    if (rgb != g_raceFadedPalette)
         ExitProcess(45);
     for (i = 0; i < 768; ++i) {
         int value = track[8 + i];
@@ -85,7 +85,7 @@ int main(void)
         g_menuRasterContext.right != 319 || g_menuRasterContext.bottom != 199)
         return 52;
     for (i = 0; i < 768; ++i)
-        if (g_raceFadedPalette4CD8A8[i])
+        if (g_raceFadedPalette[i])
             return 53;
     for (i = 0; i < sizeof(track); ++i)
         track[i] = (uint8_t)(i * 137 + 23);
@@ -93,7 +93,7 @@ int main(void)
     g_NumRacers = 2;
     g_pVehicleConfigs = (uint8_t *)configs;
     g_gameResolutionMode = 1;
-    g_variable563C18 = g_IsSplitScreen = 0;
+    g_lastHotkeyScancode = g_IsSplitScreen = 0;
     g_nativeKeyboardHeld.bytes[0x4a] = 1;
     g_WeatherActive[0] = g_WeatherViewportCount = g_WeatherType = 1;
     g_pRainMesh_P2 = rain;

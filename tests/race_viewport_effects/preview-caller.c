@@ -1,7 +1,7 @@
 #include "menu.h"
 
 extern volatile uint32_t g_menuCarModelActiveSlots[23];
-extern volatile int32_t g_menuUnknown63a458, g_menuUnknown63a464, g_menuUnknown63a3dc;
+extern volatile int32_t g_menuStateSlot59, g_menuStateSlot60, g_menuStateSlot58;
 extern volatile int32_t g_menuSelectedCarPreviewIndex;
 
 int PreviewFixture(void)
@@ -10,9 +10,9 @@ int PreviewFixture(void)
     uint32_t direction;
     for (i = 0; i < 23; ++i)
         g_menuCarModelActiveSlots[i] = 0x12345678u;
-    g_menuUnknown63a458 = g_menuUnknown63a464 = g_menuUnknown63a3dc = g_menuSelectedCarPreviewIndex = 29;
+    g_menuStateSlot59 = g_menuStateSlot60 = g_menuStateSlot58 = g_menuSelectedCarPreviewIndex = 29;
     Menu_ResetCarPreviewState((void *)1);
-    if (g_menuUnknown63a458 || g_menuUnknown63a464 || g_menuUnknown63a3dc != -1 || g_menuSelectedCarPreviewIndex)
+    if (g_menuStateSlot59 || g_menuStateSlot60 || g_menuStateSlot58 != -1 || g_menuSelectedCarPreviewIndex)
         return 68;
     for (i = 0; i < 23; ++i)
         if (g_menuCarModelActiveSlots[i] != 0)

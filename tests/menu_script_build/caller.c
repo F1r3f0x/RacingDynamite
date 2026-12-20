@@ -130,9 +130,9 @@ static void setup(const FrameInput *in)
  memset(commands,0xa5,sizeof(commands));memset(packets,0x66,sizeof(packets));memset(points,0x77,sizeof(points));
  memset(framebuffer,0x5a,sizeof(framebuffer));
  for(i=0;i<8;i++)guard[i]=0x1badcafeu^(i*0x1234567u);
- g_menuUnknown4be630=(uint8_t *)&sequences[8];g_menuScriptSeqIndex=(int32_t)in->seq;g_menuScriptFrameOffset=(int32_t)in->offset;g_menuScriptTableByteSize=(int32_t)in->bytes;
- g_menuModelChunkTable=frames;g_menuModelBuffer4c4c5c=commands;g_menuModelBuffer4c4cac=packets;g_menuModelBuffer4c4c60=points;
- g_menuAudioEnabled=0;g_menuResolutionMode=(int32_t)in->mode;g_menuUnknown4be81c=framebuffer;g_menuUnknown4be610=lookup;
+ g_menuLoadedFileBuffer=(uint8_t *)&sequences[8];g_menuScriptSeqIndex=(int32_t)in->seq;g_menuScriptFrameOffset=(int32_t)in->offset;g_menuScriptTableByteSize=(int32_t)in->bytes;
+ g_menuModelChunkTable=frames;g_menuModelBufferPrimary=commands;g_menuModelBufferAuxiliary=packets;g_menuModelBufferSecondary=points;
+ g_menuAudioEnabled=0;g_menuResolutionMode=(int32_t)in->mode;g_menuBackdropPixelBuffer=framebuffer;g_menuShadeTablePtr=lookup;
  memset((void *)&g_menuRasterContext,0xcc,sizeof(g_menuRasterContext));
  g_lisaRasterActiveContext=0;g_lisaRasterInitialList=0;g_lisaRasterActiveCommand=0;g_lisaRasterCommandFrame=0;g_lisaRasterCommandLookup=0;
  memset((void *)&g_lisaRasterCommandClip,0xa5,sizeof(g_lisaRasterCommandClip));memset((void *)&g_lisaRasterPointClip,0xa5,sizeof(g_lisaRasterPointClip));
@@ -148,7 +148,7 @@ static void observe(FrameResult *out,const FrameInput *in)
  if(memcmp(before_fp,after_fp,2)||((*(uint16_t *)(before_fp+4)^*(uint16_t *)(after_fp+4))&0x3800)||memcmp(before_fp+8,after_fp+8,2))fail(2);
  if(incoming_depth&&memcmp(before_fp+28,after_fp+28,20))fail(3);
  if(memcmp(sequences,initial_sequences,sizeof(sequences))||memcmp(frames,initial_frames,sizeof(frames))||memcmp(coordinates,initial_coordinates,sizeof(coordinates))||memcmp(scripts,initial_scripts,sizeof(scripts))||memcmp(&g_menuStartupTables,&startup_case,sizeof(startup_case)))fail(4);
- if(g_menuUnknown4be630!=(uint8_t *)&sequences[8]||g_menuScriptTableByteSize!=(int32_t)in->bytes||g_menuModelChunkTable!=frames||g_menuModelBuffer4c4c5c!=commands||g_menuModelBuffer4c4cac!=packets||g_menuModelBuffer4c4c60!=points||g_menuAudioEnabled||g_menuResolutionMode!=(int32_t)in->mode||g_menuUnknown4be81c!=framebuffer||g_menuUnknown4be610!=lookup)fail(5);
+ if(g_menuLoadedFileBuffer!=(uint8_t *)&sequences[8]||g_menuScriptTableByteSize!=(int32_t)in->bytes||g_menuModelChunkTable!=frames||g_menuModelBufferPrimary!=commands||g_menuModelBufferAuxiliary!=packets||g_menuModelBufferSecondary!=points||g_menuAudioEnabled||g_menuResolutionMode!=(int32_t)in->mode||g_menuBackdropPixelBuffer!=framebuffer||g_menuShadeTablePtr!=lookup)fail(5);
  for(i=0;i<sizeof(lookup);i++)if(lookup[i]!=(unsigned char)((i*13+7)&255))fail(6);
  if(in->count&&in->opcode==11&&!in->profile&&!memcmp(framebuffer,initial_framebuffer,sizeof(framebuffer)))fail(20);
  memset(out,0,sizeof(*out));out->sequence=g_menuScriptSeqIndex;out->offset=g_menuScriptFrameOffset;

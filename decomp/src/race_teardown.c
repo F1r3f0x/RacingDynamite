@@ -15,11 +15,11 @@
 #include <string.h>
 
 #include "menu_settings_text.h"
-extern volatile int32_t g_raceScreenSizeShadow563C6C;
-extern volatile int32_t g_variable55307C;
+extern volatile int32_t g_raceScreenSizeShadow;
+extern volatile int32_t g_raceMemoryPool;
 extern volatile int32_t g_raceNetworkState[3];
 
-typedef char Teardown_SurfaceExtent[(sizeof(g_gameSurfaceBuffer563DB0) == 480000) ? 1 : -1];
+typedef char Teardown_SurfaceExtent[(sizeof(g_gameSurfaceBuffer) == 480000) ? 1 : -1];
 typedef char Teardown_SettingsExtent[(sizeof(g_gameSavedSettings) == 0x597) ? 1 : -1];
 typedef char Teardown_ScreenSizeOffset[(offsetof(MenuPersistentSettings, unknown_4bf687) == 0x107) ? 1 : -1];
 typedef char Teardown_ResolutionOffset[(offsetof(MenuPersistentSettings, unknown_4bf68b) == 0x10b) ? 1 : -1];
@@ -39,7 +39,7 @@ void Race_SaveSettings(void)
     volatile uint32_t *order = (volatile uint32_t *)((uint8_t *)&g_gameSavedSettings +
         offsetof(MenuPersistentSettings, unknown_4bf6b3));
 
-    if (g_gameMode527F6C != 0) {
+    if (g_gameMode != 0) {
         count = *racer_count;
         if (count > 1 && g_raceNetworkState[0] == 2) {
             turn = 0;
@@ -59,7 +59,7 @@ void Race_SaveSettings(void)
         }
     }
     /* Capture both inputs before either persistence field is published. */
-    screen = g_raceScreenSizeShadow563C6C;
+    screen = g_raceScreenSizeShadow;
     resolution = g_gameResolutionMode;
     *(volatile int32_t *)((uint8_t *)&g_gameSavedSettings +
         offsetof(MenuPersistentSettings, unknown_4bf687)) = screen;
@@ -72,8 +72,8 @@ void Race_SaveSettings(void)
 /* @original Race_Teardown (IGN_WIN.EXE @ 0x00420870, original source unknown) */
 void Race_Teardown(void)
 {
-    Gfx_SetPaletteNative(g_gamePaletteBuffer553470);
-    memset(g_gameSurfaceBuffer563DB0, 0, sizeof(g_gameSurfaceBuffer563DB0));
+    Gfx_SetPaletteNative(g_gamePaletteBuffer);
+    memset(g_gameSurfaceBuffer, 0, sizeof(g_gameSurfaceBuffer));
     Race_PresentScreenThunk();
     Audio_StopCD();
     Menu_FreeSpatialGrid();
@@ -82,7 +82,7 @@ void Race_Teardown(void)
     Lisa_FreeEngineMemory();
     Audio_ShutdownSoundSystem();
     Race_SaveSettings();
-    Mem_Free(0, g_variable525E94);
+    Mem_Free(0, g_pLoadingScreenPicture);
     Font_Unload((int)(uintptr_t)g_raceHudAssetHandles[17]);
     Font_Unload((int)(uintptr_t)g_raceHudAssetHandles[23]);
     Font_Unload((int)(uintptr_t)g_raceHudAssetHandles[26]);
@@ -94,7 +94,7 @@ void Race_Teardown(void)
     Font_Unload((int)(uintptr_t)g_raceHudAssetHandles[28]);
     Menu_ClearItemGroupsAlt();
     File_Write(g_menuSettingsFilename, (const void *)&g_gameSavedSettings, 0x597u);
-    memset(g_gameSurfaceBuffer563DB0, 0, sizeof(g_gameSurfaceBuffer563DB0));
+    memset(g_gameSurfaceBuffer, 0, sizeof(g_gameSurfaceBuffer));
     Race_PresentScreenThunk();
-    Mem_DestroyPool(g_variable55307C);
+    Mem_DestroyPool(g_raceMemoryPool);
 }

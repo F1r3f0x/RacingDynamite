@@ -17,7 +17,7 @@
  */
 #define LOAD_BYTES(target) do { \
     size = (uint32_t)_filelength(file); \
-    allocated = (uint8_t *)Mem_Alloc(g_variable55307C, size); \
+    allocated = (uint8_t *)Mem_Alloc(g_raceMemoryPool, size); \
     (target) = allocated; \
     RACE_LIVE_ALLOCATION_BYTES = (int32_t)((uint32_t)RACE_LIVE_ALLOCATION_BYTES + size); \
     if (allocated == NULL) { Mem_FatalOutOfMemory(); allocated = (uint8_t *)(target); } \
@@ -36,7 +36,7 @@ void Race_LoadHudFonts(void)
     sprintf(path, "%s\\IGNITION.FNT", g_raceFontAssetDirectory);
     file = _open(path, 0x8000);
     if (file < 0) { Log_Printf("Error while trying to read %s\n", path); exit(1); }
-    LOAD_BYTES(g_pHudFontData525E58);
+    LOAD_BYTES(g_pHudFontData);
     sprintf(path, "%s\\yellow_s.lft", g_raceFontAssetDirectory);
     handle = Font_Load(path, 0);
     g_raceHudAssetHandles[17] = (GfxSpriteHandle *)(uintptr_t)(uint32_t)handle;

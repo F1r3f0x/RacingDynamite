@@ -9,11 +9,11 @@
 #include <stddef.h>
 #include <stdio.h>
 
-extern volatile int32_t g_raceSetting527F20, g_raceSetting54F958;
-extern volatile int32_t g_raceSetting601668;
+extern volatile int32_t g_raceAudioChannels, g_raceAudioVoices;
+extern volatile int32_t g_raceMasterVolumeSetting;
 
-extern volatile SoundInitConfig g_raceSoundInit5530D0; /* VA005530D0. */
-extern volatile int32_t g_raceOptionalVoice603AD8; /* VA00603AD8. */
+extern volatile SoundInitConfig g_raceSoundInit; /* VA005530D0. */
+extern volatile int32_t g_raceOptionalVoice; /* VA00603AD8. */
 #include "race_asset_paths.h"
 
 /* Observed fields only; this does not declare the full 0x484c-byte racer ABI. */
@@ -56,12 +56,12 @@ void Race_InitSoundSystem(void)
     volatile RaceSoundRacerView *racer;
 
     /* Sample both settings before publishing either config field. */
-    channels = g_raceSetting527F20;
-    voices = g_raceSetting54F958;
-    g_raceSoundInit5530D0.channels = channels;
-    g_raceSoundInit5530D0.max_voices = (int16_t)voices;
-    g_raceSoundInit5530D0.latency_ticks = 10;
-    if (Audio_InitSoundSystem((const SoundInitConfig *)(const void *)&g_raceSoundInit5530D0) == 0) {
+    channels = g_raceAudioChannels;
+    voices = g_raceAudioVoices;
+    g_raceSoundInit.channels = channels;
+    g_raceSoundInit.max_voices = (int16_t)voices;
+    g_raceSoundInit.latency_ticks = 10;
+    if (Audio_InitSoundSystem((const SoundInitConfig *)(const void *)&g_raceSoundInit) == 0) {
         Log_Printf("Error while initiating sound\n"); exit(1);
     }
     LOAD_BANK("%sSOUND\\ROLL", g_raceGeneralAssetDirectory, 0, 0);
@@ -69,7 +69,7 @@ void Race_InitSoundSystem(void)
     LOAD_BANK("%sSOUND\\COLL", g_raceGeneralAssetDirectory, 0, 2);
     LOAD_BANK("%sSOUND\\BOOST", g_raceGeneralAssetDirectory, 0, 3);
     LOAD_BANK("%sSOUND\\DIV", g_raceGeneralAssetDirectory, 0, 4);
-    LOAD_BANK("LEVELS\\%sSOUND", g_variable553790, 1, 0);
+    LOAD_BANK("LEVELS\\%sSOUND", g_currentTrackDir, 1, 0);
 
     /* The car choice can change during the group load. Read it again
      * before constructing the curve path. */
@@ -77,12 +77,12 @@ void Race_InitSoundSystem(void)
     player_offset = racer_offset = 0;
     while (index < *(volatile int32_t *)&g_NumRacers) {
         car = *(volatile int32_t *)(g_pGamePlayers + player_offset);
-        sprintf(path, "%s%s\\SOUND", g_raceCarAssetDirectory, g_raceCarDirectories494A70[car]);
+        sprintf(path, "%s%s\\SOUND", g_raceCarAssetDirectory, g_raceCarDirectories[car]);
         if (Audio_LoadSampleGroup(path, 2, index) == 0) {
             Log_Printf("Error while loading sound\n"); exit(1);
         }
         car = *(volatile int32_t *)(g_pGamePlayers + player_offset);
-        sprintf(path, "%s%s\\SOUND\\ENGINE.INF", g_raceCarAssetDirectory, g_raceCarDirectories494A70[car]);
+        sprintf(path, "%s%s\\SOUND\\ENGINE.INF", g_raceCarAssetDirectory, g_raceCarDirectories[car]);
         curves = (volatile uint8_t *)File_LoadToMemory(path);
         if (curves == NULL) { Log_Printf("Error while loading %s\n", path); exit(1); }
         for (byte = 0; byte < 200u; ++byte) {
@@ -101,7 +101,7 @@ void Race_InitSoundSystem(void)
         Mem_Free(0, (void *)curves);
     }
     Audio_InitSoundRequest((SoundRequest *)(void *)&g_raceSpatialSoundRequest);
-    Audio_SetMasterVolume((int32_t)((uint32_t)g_raceSetting601668 * 655u));
+    Audio_SetMasterVolume((int32_t)((uint32_t)g_raceMasterVolumeSetting * 655u));
 
     /* Engine handles use the pre-call racer. Surface handles use the
      * live racer pointer after each sound request. */
@@ -129,8 +129,8 @@ void Race_InitSoundSystem(void)
         racer_offset += 0x484cu;
         ++index;
     }
-    if (g_raceOrderingModeFlag553068 == 1) {
-        g_raceOptionalVoice603AD8 = Race_PlaySpatialSound(0, 4, 4, -1, 0x5000, 22000, 0, 5000.0f, 5000.0f);
+    if (g_raceOrderingModeFlag == 1) {
+        g_raceOptionalVoice = Race_PlaySpatialSound(0, 4, 4, -1, 0x5000, 22000, 0, 5000.0f, 5000.0f);
     }
 }
 #undef LOAD_BANK

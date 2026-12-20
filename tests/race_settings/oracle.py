@@ -17,7 +17,7 @@ MODE,COUNT,NETWORK=0x527f6c,0x6192f0,0x552f10
 SETTINGS,ORDER,SCREEN,RESOLUTION,FILENAME=0x6393a0,0x6394d3,0x563c6c,0x552fc0,0x47e940
 RAND=0x4694e0
 CALLS={'_Random_GetUnitFloat':0x446180,'__ftol':0x46950c,'_File_Write':0x457590}
-PUBLIC={'_g_gameMode527F6C':MODE,'_g_NumRacers':COUNT,'_g_raceNetworkState':NETWORK,'_g_gameSavedSettings':SETTINGS,'_g_raceScreenSizeShadow563C6C':SCREEN,'_g_gameResolutionMode':RESOLUTION,'_g_menuSettingsText':FILENAME}
+PUBLIC={'_g_gameMode':MODE,'_g_NumRacers':COUNT,'_g_raceNetworkState':NETWORK,'_g_gameSavedSettings':SETTINGS,'_g_raceScreenSizeShadow':SCREEN,'_g_gameResolutionMode':RESOLUTION,'_g_menuSettingsText':FILENAME}
 class Oracle:
  def __init__(self,root):
   self.root=root;self.target,raw=load_target(root);assert digest(raw)==self.target['sha256'].lower()=='7665e4e736bfd6c90790cedbb27e2de7e98a167374eb77933533c54ef0dc8782'

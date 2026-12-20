@@ -45,8 +45,8 @@ int main(void)
     p->field_3c = -1024;
     p->field_4c = 2;
 #else
-    g_raceProjectionWidth552D80 = 320;
-    g_raceProjectionHeight552F5C = 200;
+    g_raceProjectionWidth = 320;
+    g_raceProjectionHeight = 200;
     p->field_24 = 19;
     p->field_2c = 1024;
     p->rot_x = 64;

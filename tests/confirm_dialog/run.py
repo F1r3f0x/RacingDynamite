@@ -24,12 +24,12 @@ CALLS = dict(_Gfx_ConfigureDispatch=CONFIG, _Font_GetTextWidth=MEASURE,
              _Menu_ClearBackgroundNodes=CLEAR, _Font_DrawText=TEXT, _Race_ShadeBlit=BLIT)
 SURFACE, COLOR, LOOKUP, PROMPT = 0x563d40, 0x525e64, 0x63f2d8, 0x601674
 FONT, LANG, FONTS, SHADE, W, H = 0x552fd4, 0x639933, 0x63f2e0, 0x5dfe64, 0x553000, 0x563c10
-DATA = dict(_g_pGameSurfaceBuffer563D40=SURFACE, _g_pGameColorLookup=COLOR,
+DATA = dict(_g_pGameSurfaceBuffer=SURFACE, _g_pGameColorLookup=COLOR,
             _g_spriteRenderLookup=LOOKUP, _g_ConfirmationPromptType=PROMPT,
             _g_SystemFonts=FONT-4, _g_gameSavedSettings=LANG-0x593, _g_fonts=FONTS,
             _g_restartConfirmStrings=0x495300, _g_quitConfirmStrings=0x495248,
-            _g_pShadeTable5DFE64=SHADE, _g_gameWidth553000=W, _g_gameHeight563C10=H,
-            _g_gameSurfaceBuffer563DB0=0x563db0)
+            _g_pShadeTable=SHADE, _g_gameWidth=W, _g_gameHeight=H,
+            _g_gameSurfaceBuffer=0x563db0)
 
 
 class Dialog(OriginalImage):

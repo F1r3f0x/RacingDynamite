@@ -49,7 +49,7 @@ void Race_SetupAiOpponents(void)
         player = (volatile int32_t *)(g_pGamePlayers + i * 0x4c);
         if (player[1] != 1)
             continue;
-        preferences = g_raceAiPreferredModels[g_raceTrackStyle563CE8];
+        preferences = g_raceAiPreferredModels[g_raceTrackStyle];
         model = preferences[primary++];
         for (j = 0; j < count; ++j) {
             if (occupied[j] == model) {
@@ -74,11 +74,11 @@ void Race_SetupAiOpponents(void)
             continue;
         }
         model = player[0];
-        style = g_raceTrackStyle563CE8;
+        style = g_raceTrackStyle;
         rank = g_raceAiModelRankIndex[model];
         *adjustment = g_raceAiRankAdjustments[style][rank];
         player = (volatile int32_t *)(g_pGamePlayers + i * 0x4c);
-        style = g_raceTrackStyle563CE8;
+        style = g_raceTrackStyle;
         g_trackSplineModelTuning[player[0]].values[5].value =
             style * g_raceAiTuningStyleStep + g_raceAiTuningBase;
     }

@@ -15,7 +15,7 @@ from table_init.contract import BASE, CANDIDATE, STACK, STOP, OriginalImage, dig
 ENTRY, SPRINTF = 0x4196a0, 0x4695c0
 PLAYERS, RACERS, TUNING = 0x700010, 0x701010, 0x493960
 DATA = dict(_g_NumRacers=0x6192f0, _g_pGamePlayers=0x552ffc, _g_pGameRacerStates=0x5daffc,
-            _g_raceTrackStyle563CE8=0x563ce8, _g_raceAiPreferredModels=0x4997e0,
+            _g_raceTrackStyle=0x563ce8, _g_raceAiPreferredModels=0x4997e0,
             _g_raceAiModelCodes=0x497200, _g_logStringFormat=0x4920e8,
             _g_raceAiTuningBase=0x479838, _g_raceAiTuningStyleStep=0x479830,
             _g_raceAiModelRankIndex=0x499a90, _g_raceAiRankAdjustments=0x499880,

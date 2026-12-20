@@ -30,7 +30,7 @@ DATA = dict(_g_menuSubState=0x4be600, _g_menuResolutionMode=0x4be730, _g_menuPal
             _g_menuSkipInitPresentation=0x4be65c, _g_menuCameraObject=0x4be818,
             _g_menuStartupTables=0x47dc30, _g_menuLanguageIndex=0x4be60c, _g_fonts=0x63f2e0,
             _g_menuTabRawBuffer=0x4be870, _g_menuTabBuffer=0x4be86c, _g_menuLookupFilename=0x47e928,
-            _g_menuUnknown4be610=0x4be610, _g_spriteRenderLookup=0x63f2d8, _g_SystemFonts=0x552fd0,
+            _g_menuShadeTablePtr=0x4be610, _g_spriteRenderLookup=0x63f2d8, _g_SystemFonts=0x552fd0,
             _g_menuTextResources=0x47dfe8, _g_menuRasterContext=0x498730)
 OWNER = 'decomp/src/menu.c'
 

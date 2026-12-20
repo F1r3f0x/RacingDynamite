@@ -7,7 +7,7 @@ from table_init.contract import OriginalImage,words,execute,CANDIDATE,digest,row
 from matching_core import Coff
 from port_leaf_contract import bind_body
 ENTRY=0x40c1e0;DATA=0x710000
-PUBLIC={'_g_menuKeyOptionLabels': 4792200, '_g_menuResolutionMode': 4974384, '_g_menuStartupTables': 4709424, '_g_menuUnknown4be8b8': 4974776, '_g_pGameColorLookup': 5398116, '_g_spriteRenderLookup': 6550232, '_g_menuPersistentSettings': 4978048, '_g_SystemFonts': 5582800, '_g_fonts': 6550240, '_g_menuUnknown4be610': 4974096, '_g_menuFrameBuffer': 4974656}
+PUBLIC={'_g_menuKeyOptionLabels': 4792200, '_g_menuResolutionMode': 4974384, '_g_menuStartupTables': 4709424, '_g_menuStateSlot51': 4974776, '_g_pGameColorLookup': 5398116, '_g_spriteRenderLookup': 6550232, '_g_menuPersistentSettings': 4978048, '_g_SystemFonts': 5582800, '_g_fonts': 6550240, '_g_menuShadeTablePtr': 4974096, '_g_menuFrameBuffer': 4974656}
 CALLS={'_Gfx_ConfigureDispatch': 4549824, '_Menu_ClearBackgroundNodes': 4198640, '_Menu_AddBackgroundNode': 4198720, '_Menu_DrawBackground': 4198800, '_Font_DrawText': 4548192, '_Menu_FormatLapTime': 4244768}
 S=PUBLIC['_g_menuPersistentSettings'];FONTS=PUBLIC['_g_fonts'];SYS=PUBLIC['_g_SystemFonts'];MODE=PUBLIC['_g_menuResolutionMode'];LOOKUP=PUBLIC['_g_spriteRenderLookup']
 class Oracle(OriginalImage):
@@ -27,7 +27,7 @@ class Oracle(OriginalImage):
   def fp():return [e.reg_read(reg) for reg in (UC_X86_REG_FPCW,UC_X86_REG_FPSW,UC_X86_REG_FPTAG,UC_X86_REG_FP7,UC_X86_REG_FP6)]
   before_fp=fp()
   e.mem_write(FONTS,b'\x88'*(30*1600));e.mem_write(SYS+8,words(c['font']));e.mem_write(MODE,words(c['resolution']))
-  for name,value in [('_g_menuUnknown4be8b8',DATA+0x1000),('_g_menuFrameBuffer',DATA+0x2000),('_g_pGameColorLookup',DATA+0x3000),('_g_menuUnknown4be610',DATA+0x4000)]:e.mem_write(PUBLIC[name],words(value))
+  for name,value in [('_g_menuStateSlot51',DATA+0x1000),('_g_menuFrameBuffer',DATA+0x2000),('_g_pGameColorLookup',DATA+0x3000),('_g_menuShadeTablePtr',DATA+0x4000)]:e.mem_write(PUBLIC[name],words(value))
   if c.get('readonly'):e.mem_protect(c['readonly'],4096,UC_PROT_READ)
   accesses=[];calls=[];faults=[];fired=set();reads={}
   def access(uc,kind,a,n,v,op):

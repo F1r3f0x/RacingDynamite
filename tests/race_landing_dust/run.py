@@ -25,7 +25,7 @@ CARS, OTHER, END, STRIDE = 0x710000, 0x720000, 0x730000, 18508
 ROSTER, GEOMETRY = 0x71e000, 0x71f000
 OFFSET = 1.5707963267949
 DATA = dict(_g_ActiveVehicleIndex=ACTIVE, _g_pGameRacerStates=RACERS,
-            _g_pGamePlayers=PLAYERS, _g_pRaceWheelModelGeometry563DA4=WHEELS,
+            _g_pGamePlayers=PLAYERS, _g_pRaceWheelModelGeometry=WHEELS,
             _g_skidMaterialAudioData=SURFACES-120, _g_raceSmokeFrames=FRAMES,
             _g_raceParticleScratch=SCRATCH)
 for i, name in enumerate(('AngleOffset', 'FixedScale', 'NoiseRange', 'NoiseBias', 'SizeRange')):

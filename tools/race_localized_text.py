@@ -8,11 +8,11 @@ from import_thunks import relocated_operands
 
 # Original VA and the relocated operands of original text consumers.
 TABLES = (
-    ('_g_raceLocalizedTrackNames494AE0', 'race.obj', 0x494ae0, (0x187a4,)),
+    ('_g_raceLocalizedTrackNames', 'race.obj', 0x494ae0, (0x187a4,)),
     ('_g_pauseMenuStrings', 'race.obj', 0x494d58, (0x38450, 0x385d9, 0x385f8)),
     ('_g_quitConfirmStrings', 'race.obj', 0x495248, (0x3890c, 0x389b3)),
     ('_g_restartConfirmStrings', 'race.obj', 0x495300, (0x388df, 0x38988)),
-    ('_g_variable4953B8', 'race.obj', 0x4953b8, (0x188be, 0x18aaf)),
+    ('_g_raceLocalizedLoadingLabels', 'race.obj', 0x4953b8, (0x188be, 0x18aaf)),
     ('_g_resultsTitle', 'race_results_helpers.obj', 0x495470, (0x38b69, 0x3c42a)),
     ('_g_resultsTrackScore', 'race_results_ui.obj', 0x495528, (0x3913c,)),
     ('_g_resultsTotalScore', 'race_results_ui.obj', 0x4955e0, (0x3946f,)),
@@ -106,7 +106,7 @@ def verify_asset_directories(original, linked, symbols, functions):
     original_start = 0x4949f0
     scales = symbols['_g_viewportScreenScaleTable']
     prefix = symbols['_g_raceAssetDirectories']
-    names = symbols['_g_raceCarDirectories494A70']
+    names = symbols['_g_raceCarDirectories']
     start = scales['address']
     if (any(s['function'] or s['owner'] != 'race.obj' for s in (scales, prefix, names))
             or prefix['address'] != start + cars or names['address'] != start + names_offset):
@@ -147,8 +147,8 @@ def verify_spline_path_pointers(original, linked, symbols, functions):
     declarations = (
         ('_g_viewportScreenScaleTable', 'race.obj', 0x4949f0),
         ('_g_testSplineFilenamePtr', 'race.obj', 0x494ad4),
-        ('_g_raceSettingsFilename494AD8', 'race.obj', 0x494ad8),
-        ('_g_raceLocalizedTrackNames494AE0', 'race.obj', 0x494ae0),
+        ('_g_raceSettingsFilename', 'race.obj', 0x494ad8),
+        ('_g_raceLocalizedTrackNames', 'race.obj', 0x494ae0),
         ('_g_menuSplineDumpText', 'menu.obj', 0x493c90),
         ('_g_menuSettingsText', 'menu.obj', 0x47e940),
     )

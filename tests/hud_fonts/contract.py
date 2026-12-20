@@ -30,8 +30,8 @@ stack,stop=0x8fe000,0x8ffff0
 services={mapped[n]:n for n in ('_sprintf','__open','__filelength','_Mem_Alloc',
     '_Mem_FatalOutOfMemory','__read','__close','_Font_Load','_Log_Printf','_exit')}
 directory=mapped['_g_raceAssetDirectories']+32
-pointer=mapped['_g_pHudFontData525E58']
-account=mapped['_g_variable494980']
+pointer=mapped['_g_pHudFontData']
+account=mapped['_g_raceMemoryBytesAllocated']
 handles=mapped['_g_raceHudAssetHandles']
 slots=(17,23,26,18,24,27,19,25,28)
 names=('yellow_s.lft','pos_s.lft','speed_s.lft','yellow.lft','pos.lft',
@@ -90,7 +90,7 @@ def one(body,spec):
     def visible(a):return base<=a<base+image_size or arena<=a<arena+arena_size
     def set_directory(value):u.mem_write(directory,value.encode()+b'\0'+b'\0'*(31-len(value)))
     set_directory(spec.get('directory','FONTS\\'));put(pointer,0xdeadbeef)
-    put(account,spec.get('account',0x1234));put(mapped['_g_variable55307C'],7)
+    put(account,spec.get('account',0x1234));put(mapped['_g_raceMemoryPool'],7)
     for i in range(49):put(handles+4*i,0xa5000000+i)
     put(stack,stop);u.reg_write(UC_X86_REG_ESP,stack)
     registers=(UC_X86_REG_EBX,UC_X86_REG_ESI,UC_X86_REG_EDI,UC_X86_REG_EBP)

@@ -18,8 +18,8 @@ class PresentOracle(OriginalImage):
         super().__init__(root, PRESENT, 99, 'c082c75f6884e0f48cead6dba69d532eeaacaf618ea53c56b891015742f529d5',
                          PROGRESS, 0x418b55, 257, PROGRESS_SHA)
         self.targets = dict(_Gfx_SurfaceCopyPixelsDispatch=COPY_PIXELS, _Gfx_PresentSurfaceNative=SHOW)
-        self.bindings = dict(_g_raceViewportMode4949C4=MODE, _g_gameWidth553000=WIDTH,
-                             _g_gameHeight563C10=HEIGHT, _g_gameSurfaceBuffer563DB0=FRAME,
+        self.bindings = dict(_g_raceViewportMode=MODE, _g_gameWidth=WIDTH,
+                             _g_gameHeight=HEIGHT, _g_gameSurfaceBuffer=FRAME,
                              _g_nativePrimarySurface=PRIMARY, _g_nativeType1Surfaces=TYPE1)
         assert self.image[MODE - 0x400000:MODE - 0x400000 + 4] == words(0)
 

@@ -110,7 +110,7 @@ static void setup(const GearInput *in)
  for(i=0;i<200;i++){g_raceGearCurveOne[i]=(int16_t)in->first;g_raceGearCurveTwo[i]=(int16_t)in->second;}
  for(i=0;i<8;i++)guard[i]=0x1badcafeu^(i*0x1234567u);
  g_pGameRacerStates=racers;g_pGamePlayers=players;g_pVehicleCameraStates=camera;
- g_RaceTimer=0.;g_IsSplitScreen=0;g_SplitScreenMode=0;g_leaderVehicle4949A4=0;g_soundDisabled=1;g_soundInitialized=1;
+ g_RaceTimer=0.;g_IsSplitScreen=0;g_SplitScreenMode=0;g_leaderVehicle=0;g_soundDisabled=1;g_soundInitialized=1;
  memset((void *)&g_raceSpatialSoundRequest,0x7b,32);
  invoke_word=in->index;invoke_entry=caller+boundary.entry;
 }
@@ -120,7 +120,7 @@ static void observe(GearResult *out)
  if(!actual_abi)fail(1);
  if(memcmp(before_fp,after_fp,2)||((*(uint16_t *)(before_fp+4)^*(uint16_t *)(after_fp+4))&0x3800)||memcmp(before_fp+8,after_fp+8,2))fail(2);
  if(incoming_depth&&memcmp(before_fp+28,after_fp+28,20))fail(3);
- if(g_pGameRacerStates!=racers||g_pGamePlayers!=players||g_pVehicleCameraStates!=camera||g_RaceTimer!=0.||g_IsSplitScreen||g_SplitScreenMode||g_leaderVehicle4949A4||g_soundDisabled!=1||g_soundInitialized!=1)fail(5);
+ if(g_pGameRacerStates!=racers||g_pGamePlayers!=players||g_pVehicleCameraStates!=camera||g_RaceTimer!=0.||g_IsSplitScreen||g_SplitScreenMode||g_leaderVehicle||g_soundDisabled!=1||g_soundInitialized!=1)fail(5);
  if(memcmp((const void *)&g_raceGearSpeedScale,original_coefficients,8)||memcmp((const void *)&g_raceGearAngleLow,original_coefficients+8,8)||memcmp((const void *)&g_raceGearAngleMiddle,original_coefficients+16,8)||memcmp((const void *)&g_raceGearAngleHigh,original_coefficients+24,8))fail(6);
  memset(out,0,sizeof(*out));memcpy(out->racers,racers,sizeof(racers));memcpy(out->players,players,sizeof(players));memcpy(out->camera,camera,sizeof(camera));memcpy(out->curves,g_raceTorqueCurves,sizeof(g_raceTorqueCurves));memcpy(out->request,(const void *)&g_raceSpatialSoundRequest,32);
  out->roots[0]=(uint32_t)(uintptr_t)g_pGameRacerStates;out->roots[1]=(uint32_t)(uintptr_t)g_pGamePlayers;out->roots[2]=(uint32_t)(uintptr_t)g_pVehicleCameraStates;

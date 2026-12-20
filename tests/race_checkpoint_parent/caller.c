@@ -4,7 +4,7 @@
 #include "platform.h"
 #include <string.h>
 
-extern int32_t g_raceCheckpointCount54F954;
+extern int32_t g_raceCheckpointCount;
 
 static uint8_t s_cps[0x98 * 2];
 static uint8_t s_descs[32 * 2];
@@ -25,7 +25,7 @@ int main(void)
     g_pGameRacerStates = s_racers;
     g_pVehicleCameraStates = s_cams;
     g_NumRacers = 0;
-    g_raceCheckpointCount54F954 = 1;
+    g_raceCheckpointCount = 1;
 
     /* Kind 4 inactive checkpoint: anim_frame=0.0f, anim_limit=20 (limit/5 = 4 > 0) */
     *(int32_t *)(s_cps + 0x00) = 4;

@@ -15,7 +15,7 @@ RAM,END=0x770000,0x7c0000
 PARTICLE,DESC,OTHER,RACERS,ALTERNATE=0x772000,0x776000,0x777000,0x782000,0x792000
 GEOMETRY,ROOT,ERRORS,RACER_ROOT,WIDTH,HEIGHT=0x528800,0x54f994,0x4993b4,0x5daffc,0x552d80,0x552f5c
 CALLS={'_Lisa_SetDynamicObjectMesh':0x447070,'_Lisa_MoveDynamicObject':0x446eb0,'_Lisa_UpdateObjectSpatialGrid':0x446f30,'_Lisa_RemoveObjectFromCell':0x447150,'_Log_Printf':0x45b5c0,'__ftol':0x46950c}
-PUBLIC={'_g_sceneryGeometryRecords':GEOMETRY,'_g_pSceneryObjectDescriptors':ROOT,'_g_raceParticleErrors':ERRORS,'_g_pGameRacerStates':RACER_ROOT,'_g_raceProjectionWidth552D80':WIDTH,'_g_raceProjectionHeight552F5C':HEIGHT}
+PUBLIC={'_g_sceneryGeometryRecords':GEOMETRY,'_g_pSceneryObjectDescriptors':ROOT,'_g_raceParticleErrors':ERRORS,'_g_pGameRacerStates':RACER_ROOT,'_g_raceProjectionWidth':WIDTH,'_g_raceProjectionHeight':HEIGHT}
 def db(v):return struct.unpack('<Q',struct.pack('<d',v))[0]
 class Oracle:
  def __init__(self,root):

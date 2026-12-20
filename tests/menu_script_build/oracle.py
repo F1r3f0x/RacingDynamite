@@ -5,8 +5,8 @@ from unicorn.x86_const import UC_X86_REG_EAX
 from table_init.contract import OriginalImage,CANDIDATE,execute,words,digest
 ENTRY,STATE,DATA,END=0x410440,0x4c4c50,0x710000,0x730000
 FRAME,SOURCE,COORD,POINT,ALT_POINT,LIST,PACKET,LI02,LI03,ALT_LI03=[DATA+n for n in (0x100,0x1000,0x3000,0x4000,0x5000,0x6000,0x8000,0xe000,0x10000,0x12000)]
-PUBLIC={'_g_menuModelChunkTable':STATE,'_g_menuModelBuffer4c4c60':STATE+16,
- '_g_menuModelBuffer4c4c5c':STATE+12,'_g_menuModelBuffer4c4cac':STATE+92,
+PUBLIC={'_g_menuModelChunkTable':STATE,'_g_menuModelBufferSecondary':STATE+16,
+ '_g_menuModelBufferPrimary':STATE+12,'_g_menuModelBufferAuxiliary':STATE+92,
  '_g_menuModelChunkLi02Table':STATE+20,'_g_menuModelChunkLi03Table':STATE+8,'_g_menuModelSprites':STATE+24}
 class Oracle(OriginalImage):
  def __init__(self,root):

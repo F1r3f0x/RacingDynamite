@@ -6,11 +6,11 @@
 #include "log.h"
 #include <stddef.h>
 
-extern volatile LisaObjectDescriptor * volatile g_ghostDescriptors525E40;
-extern volatile int32_t g_ghostCarId563D30;
-extern volatile int32_t g_ghostCarMesh6016A0[2000];
-extern volatile int32_t g_ghostWheelMeshes525EA0[4][0x208];
-extern volatile LisaObjectMesh * volatile g_ghostWheelModels552E60[11][4];
+extern volatile LisaObjectDescriptor * volatile g_ghostDescriptors;
+extern volatile int32_t g_ghostCarId;
+extern volatile int32_t g_ghostCarMesh[2000];
+extern volatile int32_t g_ghostWheelMeshes[4][0x208];
+extern volatile LisaObjectMesh * volatile g_ghostWheelModels[11][4];
 
 /* Original numeric constants; hardware FSIN must retain extended intermediates. */
 const volatile double g_ghostRecordAngleScale = 0.0009765625;
@@ -31,9 +31,9 @@ typedef char GhostTrack14[(sizeof(GhostTrackRecord) == 14) ? 1 : -1];
 typedef char GhostRotationY8[(offsetof(GhostTrackRecord, rotation_y) == 8) ? 1 : -1];
 typedef char GhostDescriptor32[(sizeof(LisaObjectDescriptor) == 32) ? 1 : -1];
 typedef char GhostMeshFaces4[(offsetof(LisaObjectMesh, polygon_count) == 4) ? 1 : -1];
-typedef char GhostCarScratch8000[(sizeof(g_ghostCarMesh6016A0) == 8000) ? 1 : -1];
-typedef char GhostWheelScratch8320[(sizeof(g_ghostWheelMeshes525EA0) == 8320) ? 1 : -1];
-typedef char GhostWheelTable176[(sizeof(g_ghostWheelModels552E60) == 176) ? 1 : -1];
+typedef char GhostCarScratch8000[(sizeof(g_ghostCarMesh) == 8000) ? 1 : -1];
+typedef char GhostWheelScratch8320[(sizeof(g_ghostWheelMeshes) == 8320) ? 1 : -1];
+typedef char GhostWheelTable176[(sizeof(g_ghostWheelModels) == 176) ? 1 : -1];
 
 
 typedef struct GhostDiagnosticText {
@@ -69,66 +69,66 @@ void Race_UpdateGhostMotion(void)
     int32_t x, y, z, rx, ry, rz, shade;
     uint32_t wheel, face, car;
 
-    if (g_raceTrialLimitFlag563C60 == 1)
+    if (g_raceTrialLimitFlag == 1)
         return;
 
-    record = (const volatile GhostTrackRecord *)((uintptr_t)g_pRaceOrderingTrackRecords563D7C +
-                                                  (uint32_t)g_raceOrderingTrackIndex552F54 * 14u);
+    record = (const volatile GhostTrackRecord *)((uintptr_t)g_pRaceOrderingTrackRecords +
+                                                  (uint32_t)g_raceOrderingTrackIndex * 14u);
     py = record->y;
     px = record->x + 25600;
     pz = record->z + 25600;
     pitch = record->rotation_x * g_ghostRecordAngleScale;
     roll = record->rotation_z * g_ghostRecordAngleScale;
-    elapsed = g_raceOrderingElapsedTime5285D8;
+    elapsed = g_raceOrderingElapsedTime;
     yaw = record->rotation_y * g_ghostRecordAngleScale;
 
     /* Faces follow the vertex triples. Update only the final DWORD of each face. */
     shade = 49u + (int32_t)(sin(elapsed * g_ghostAnimationScale) *
                             g_ghostAnimationAmplitude);
-    for (face = 0; (int32_t)face < (int32_t)(5u * g_ghostCarMesh6016A0[1]); face += 5)
-        g_ghostCarMesh6016A0[6 + 3u * g_ghostCarMesh6016A0[0] + face] = shade;
+    for (face = 0; (int32_t)face < (int32_t)(5u * g_ghostCarMesh[1]); face += 5)
+        g_ghostCarMesh[6 + 3u * g_ghostCarMesh[0] + face] = shade;
 
-    shade = 49u + (int32_t)(sin((g_raceOrderingElapsedTime5285D8 + g_ghostWheelPhaseShift) *
+    shade = 49u + (int32_t)(sin((g_raceOrderingElapsedTime + g_ghostWheelPhaseShift) *
                                 g_ghostAnimationScale) * g_ghostAnimationAmplitude);
-    car = g_ghostCarId563D30;
+    car = g_ghostCarId;
     for (wheel = 0; wheel < 4; ++wheel) {
-        model = g_ghostWheelModels552E60[car][wheel];
+        model = g_ghostWheelModels[car][wheel];
         for (face = 0; (int32_t)face < (int32_t)(5u * model->polygon_count); face += 5)
-            g_ghostWheelMeshes525EA0[wheel][6 + 3u * model->vertex_count + face] = shade;
+            g_ghostWheelMeshes[wheel][6 + 3u * model->vertex_count + face] = shade;
     }
 
     /* Keep the pose across callbacks, but reload the destination for each field. */
     x = (int32_t)px;
-    g_ghostDescriptors525E40->position_x = x;
+    g_ghostDescriptors->position_x = x;
     y = (int32_t)py;
-    g_ghostDescriptors525E40->position_y = y;
+    g_ghostDescriptors->position_y = y;
     z = (int32_t)pz;
-    g_ghostDescriptors525E40->position_z = z;
+    g_ghostDescriptors->position_z = z;
     /* Separate products keep VC4.2 from regrouping the x87 scales. */
     degrees = pitch * g_ghostRadiansToDegrees;
     rx = (int32_t)(degrees * g_ghostDescriptorAngleScale);
-    g_ghostDescriptors525E40->parameter_x = rx;
+    g_ghostDescriptors->parameter_x = rx;
     degrees = yaw * g_ghostRadiansToDegrees;
     ry = (int32_t)(degrees * g_ghostDescriptorAngleScale);
-    g_ghostDescriptors525E40->parameter_y = ry;
+    g_ghostDescriptors->parameter_y = ry;
     degrees = roll * g_ghostRadiansToDegrees;
     rz = (int32_t)(degrees * g_ghostDescriptorAngleScale);
-    g_ghostDescriptors525E40->parameter_z = rz;
+    g_ghostDescriptors->parameter_z = rz;
 
-    descriptor = g_ghostDescriptors525E40;
+    descriptor = g_ghostDescriptors;
     if (!descriptor->runtime_state)
         Lisa_MoveDynamicObject(descriptor);
-    else if (Lisa_UpdateObjectSpatialGrid(g_ghostDescriptors525E40))
+    else if (Lisa_UpdateObjectSpatialGrid(g_ghostDescriptors))
         Log_Printf(g_ghostDiagnosticText.car_error);
 
     for (wheel = 1; wheel <= 4; ++wheel) {
-        g_ghostDescriptors525E40[wheel].position_x = x;
-        g_ghostDescriptors525E40[wheel].position_y = y;
-        g_ghostDescriptors525E40[wheel].position_z = z;
-        g_ghostDescriptors525E40[wheel].parameter_x = rx;
-        g_ghostDescriptors525E40[wheel].parameter_y = ry;
-        g_ghostDescriptors525E40[wheel].parameter_z = rz;
-        descriptor = &g_ghostDescriptors525E40[wheel];
+        g_ghostDescriptors[wheel].position_x = x;
+        g_ghostDescriptors[wheel].position_y = y;
+        g_ghostDescriptors[wheel].position_z = z;
+        g_ghostDescriptors[wheel].parameter_x = rx;
+        g_ghostDescriptors[wheel].parameter_y = ry;
+        g_ghostDescriptors[wheel].parameter_z = rz;
+        descriptor = &g_ghostDescriptors[wheel];
         if (!descriptor->runtime_state)
             Lisa_MoveDynamicObject(descriptor);
         else if (Lisa_UpdateObjectSpatialGrid(descriptor))
@@ -141,15 +141,15 @@ void Race_UpdateGhostMotion(void)
 #include "file.h"
 extern void exit(int status);
 extern int32_t g_CurrentTrackIndex;
-extern char g_raceTrackDisplayName5532A0[12];
+extern char g_raceTrackDisplayName[12];
 extern char g_ghostSaveFilenameFormat[];
-extern volatile int32_t g_variable5530B8;
+extern volatile int32_t g_ghostDisabledFlag;
 
-extern const volatile LisaObjectMesh * volatile g_ghostCarModels5DB000[11];
-extern volatile int32_t g_ghostWheelOffsetZ553300[11][4];
-extern volatile int32_t g_ghostWheelOffsetX5533B0[11][4];
-extern volatile int32_t g_ghostBestTime525E44;
-extern char g_ghostDisplayName601680[32];
+extern const volatile LisaObjectMesh * volatile g_ghostCarModels[11];
+extern volatile int32_t g_ghostWheelOffsetZ[11][4];
+extern volatile int32_t g_ghostWheelOffsetX[11][4];
+extern volatile int32_t g_ghostBestTime;
+extern char g_ghostDisplayName[32];
 const volatile double g_ghostLoaderAngleScale = 572.957795130822;
 
 #pragma pack(push, 1)
@@ -164,9 +164,9 @@ typedef struct GhostFileImage {
 #pragma pack(pop)
 typedef char GhostFileBytes[(sizeof(GhostFileImage) == 0x49d4c) ? 1 : -1];
 typedef char GhostFileRecords10[(offsetof(GhostFileImage, records) == 10) ? 1 : -1];
-typedef char GhostCarModelTable44[(sizeof(g_ghostCarModels5DB000) == 44) ? 1 : -1];
-typedef char GhostWheelOffsetTable176[(sizeof(g_ghostWheelOffsetZ553300) == 176) ? 1 : -1];
-typedef char GhostWheelOffsetXTable176[(sizeof(g_ghostWheelOffsetX5533B0) == 176) ? 1 : -1];
+typedef char GhostCarModelTable44[(sizeof(g_ghostCarModels) == 44) ? 1 : -1];
+typedef char GhostWheelOffsetTable176[(sizeof(g_ghostWheelOffsetZ) == 176) ? 1 : -1];
+typedef char GhostWheelOffsetXTable176[(sizeof(g_ghostWheelOffsetX) == 176) ? 1 : -1];
 
 #define GHOST_LOAD_RACER_DOUBLE(offset) (*(volatile double *)(uintptr_t)( \
     (uint32_t)(uintptr_t)g_pGameRacerStates + (uint32_t)(offset)))
@@ -192,7 +192,7 @@ typedef char GhostPolygonFields[(offsetof(GhostSourcePolygon, values) == 4 &&
     offsetof(GhostOutputPolygon, flag) == 16) ? 1 : -1];
 
 #define GHOST_LOAD_WHEEL_WORD(index) (*(volatile int32_t *)(uintptr_t)( \
-    (uint32_t)(uintptr_t)g_ghostWheelMeshes525EA0 + (uint32_t)wheel_bytes + (uint32_t)(index) * 4u))
+    (uint32_t)(uintptr_t)g_ghostWheelMeshes + (uint32_t)wheel_bytes + (uint32_t)(index) * 4u))
 
 /* @original Race_LoadGhostData (IGN_WIN.EXE @ 0x00420240, original source unknown)
  * Loads a fixed-size ghost image, preserving native failures and in-place mesh
@@ -210,53 +210,53 @@ void Race_LoadGhostData(void)
 
     pool = Mem_CreatePool((const char *)0);
     image = (volatile GhostFileImage *)Mem_Calloc(pool, 0x49d4cu);
-    if (g_gameMode527F6C == 2) {
-        if (g_raceOrderingModeFlag553068 == 1) {
-            sprintf(filename, g_ghostSaveFilenameFormat, g_raceTrackDisplayName5532A0);
+    if (g_gameMode == 2) {
+        if (g_raceOrderingModeFlag == 1) {
+            sprintf(filename, g_ghostSaveFilenameFormat, g_raceTrackDisplayName);
             if (File_ReadAt(filename, (void *)image, 0x49d4cu, 0) != 1) {
-                g_raceOrderingModeFlag553068 = 0;
-                g_ghostBestTime525E44 = 3000000;
+                g_raceOrderingModeFlag = 0;
+                g_ghostBestTime = 3000000;
             }
         }
-        if (g_gameMode527F6C == 2 && g_raceOrderingModeFlag553068 == 1) {
+        if (g_gameMode == 2 && g_raceOrderingModeFlag == 1) {
             extern char g_logStringFormat[];
             int32_t track_id;
-            g_ghostCarId563D30 = image->car_id;
+            g_ghostCarId = image->car_id;
             track_id = image->track_id;
-            g_ghostBestTime525E44 = image->time;
-            sprintf(g_ghostDisplayName601680, g_logStringFormat, (const char *)image->name);
+            g_ghostBestTime = image->time;
+            sprintf(g_ghostDisplayName, g_logStringFormat, (const char *)image->name);
             if (track_id == g_CurrentTrackIndex) {
                 const GhostTrackRecord *record = (const GhostTrackRecord *)(const void *)image->records;
                 record_offset = 0;
                 do {
-                    *(volatile int16_t *)(void *)(g_pRaceOrderingTrackRecords563D7C + record_offset + 0u) =
+                    *(volatile int16_t *)(void *)(g_pRaceOrderingTrackRecords + record_offset + 0u) =
                         record->x;
-                    *(volatile int16_t *)(void *)(g_pRaceOrderingTrackRecords563D7C + record_offset + 2u) =
+                    *(volatile int16_t *)(void *)(g_pRaceOrderingTrackRecords + record_offset + 2u) =
                         record->y;
-                    *(volatile int16_t *)(void *)(g_pRaceOrderingTrackRecords563D7C + record_offset + 4u) =
+                    *(volatile int16_t *)(void *)(g_pRaceOrderingTrackRecords + record_offset + 4u) =
                         record->z;
-                    *(volatile int16_t *)(void *)(g_pRaceOrderingTrackRecords563D7C + record_offset + 6u) =
+                    *(volatile int16_t *)(void *)(g_pRaceOrderingTrackRecords + record_offset + 6u) =
                         record->rotation_x;
-                    *(volatile int16_t *)(void *)(g_pRaceOrderingTrackRecords563D7C + record_offset + 8u) =
+                    *(volatile int16_t *)(void *)(g_pRaceOrderingTrackRecords + record_offset + 8u) =
                         record->rotation_y;
-                    *(volatile int16_t *)(void *)(g_pRaceOrderingTrackRecords563D7C + record_offset + 10u) =
+                    *(volatile int16_t *)(void *)(g_pRaceOrderingTrackRecords + record_offset + 10u) =
                         record->rotation_z;
-                    *(volatile int16_t *)(void *)(g_pRaceOrderingTrackRecords563D7C + record_offset + 12u) =
+                    *(volatile int16_t *)(void *)(g_pRaceOrderingTrackRecords + record_offset + 12u) =
                         record->opaque_0c;
                     ++record;
                     record_offset += sizeof(GhostTrackRecord);
                 } while (record_offset < 0x49d40);
-                g_ghostDescriptors525E40 = (volatile LisaObjectDescriptor *)Mem_Calloc(g_variable55307C, 0xa0u);
-                g_variable494980 = (int32_t)((uint32_t)g_variable494980 + 0xa0u);
-                if (g_ghostDescriptors525E40 == 0) Mem_FatalOutOfMemory();
-                g_ghostDescriptors525E40[0].position_x = (int32_t)GHOST_LOAD_RACER_DOUBLE(0);
-                g_ghostDescriptors525E40[0].position_y = (int32_t)GHOST_LOAD_RACER_DOUBLE(8);
-                g_ghostDescriptors525E40[0].position_z = (int32_t)GHOST_LOAD_RACER_DOUBLE(16);
-                g_ghostDescriptors525E40[0].parameter_x = (int32_t)(GHOST_LOAD_RACER_DOUBLE(0x108) * g_ghostLoaderAngleScale);
-                g_ghostDescriptors525E40[0].parameter_y = (int32_t)(GHOST_LOAD_RACER_DOUBLE(0xf8) * g_ghostLoaderAngleScale);
-                g_ghostDescriptors525E40[0].parameter_z = (int32_t)(GHOST_LOAD_RACER_DOUBLE(0x110) * g_ghostLoaderAngleScale);
+                g_ghostDescriptors = (volatile LisaObjectDescriptor *)Mem_Calloc(g_raceMemoryPool, 0xa0u);
+                g_raceMemoryBytesAllocated = (int32_t)((uint32_t)g_raceMemoryBytesAllocated + 0xa0u);
+                if (g_ghostDescriptors == 0) Mem_FatalOutOfMemory();
+                g_ghostDescriptors[0].position_x = (int32_t)GHOST_LOAD_RACER_DOUBLE(0);
+                g_ghostDescriptors[0].position_y = (int32_t)GHOST_LOAD_RACER_DOUBLE(8);
+                g_ghostDescriptors[0].position_z = (int32_t)GHOST_LOAD_RACER_DOUBLE(16);
+                g_ghostDescriptors[0].parameter_x = (int32_t)(GHOST_LOAD_RACER_DOUBLE(0x108) * g_ghostLoaderAngleScale);
+                g_ghostDescriptors[0].parameter_y = (int32_t)(GHOST_LOAD_RACER_DOUBLE(0xf8) * g_ghostLoaderAngleScale);
+                g_ghostDescriptors[0].parameter_z = (int32_t)(GHOST_LOAD_RACER_DOUBLE(0x110) * g_ghostLoaderAngleScale);
                 model = *(const volatile LisaObjectMesh * volatile *)(uintptr_t)(
-                    (uint32_t)(uintptr_t)g_ghostCarModels5DB000 + (uint32_t)g_ghostCarId563D30 * 4u);
+                    (uint32_t)(uintptr_t)g_ghostCarModels + (uint32_t)g_ghostCarId * 4u);
                 if (GHOST_LOAD_MODEL_WORDS() > 2000) {
                     Log_Printf("TO LITTLE CAR MSH MEMORY!!\n");
                     exit(1);
@@ -264,7 +264,7 @@ void Race_LoadGhostData(void)
                 index = 0;
                 if (GHOST_LOAD_MODEL_WORDS() > 0) {
                     const volatile int32_t *source_cursor = (const volatile int32_t *)model;
-                    volatile int32_t *destination_cursor = g_ghostCarMesh6016A0;
+                    volatile int32_t *destination_cursor = g_ghostCarMesh;
                     do {
                         *destination_cursor++ = *source_cursor++;
                         ++index;
@@ -273,31 +273,31 @@ void Race_LoadGhostData(void)
                 for (index = 0; (int32_t)index < GHOST_LOAD_MODEL_WORD(1); ++index) {
                     uint32_t vertex_bytes;
                     vertex_bytes = (uint32_t)GHOST_LOAD_MODEL_WORD(0) * 12u;
-                    ((volatile GhostOutputPolygon *)((volatile uint8_t *)g_ghostCarMesh6016A0 + 8u + vertex_bytes))[index].kind = 0x14;
+                    ((volatile GhostOutputPolygon *)((volatile uint8_t *)g_ghostCarMesh + 8u + vertex_bytes))[index].kind = 0x14;
                     vertex_bytes = (uint32_t)GHOST_LOAD_MODEL_WORD(0) * 12u;
-                    ((volatile GhostOutputPolygon *)((volatile uint8_t *)g_ghostCarMesh6016A0 + 8u + vertex_bytes))[index].values[0] =
-                        ((volatile GhostSourcePolygon *)((volatile uint8_t *)g_ghostCarMesh6016A0 + 8u + vertex_bytes))[index].values[0];
+                    ((volatile GhostOutputPolygon *)((volatile uint8_t *)g_ghostCarMesh + 8u + vertex_bytes))[index].values[0] =
+                        ((volatile GhostSourcePolygon *)((volatile uint8_t *)g_ghostCarMesh + 8u + vertex_bytes))[index].values[0];
                     vertex_bytes = (uint32_t)GHOST_LOAD_MODEL_WORD(0) * 12u;
-                    ((volatile GhostOutputPolygon *)((volatile uint8_t *)g_ghostCarMesh6016A0 + 8u + vertex_bytes))[index].values[1] =
-                        ((volatile GhostSourcePolygon *)((volatile uint8_t *)g_ghostCarMesh6016A0 + 8u + vertex_bytes))[index].values[1];
+                    ((volatile GhostOutputPolygon *)((volatile uint8_t *)g_ghostCarMesh + 8u + vertex_bytes))[index].values[1] =
+                        ((volatile GhostSourcePolygon *)((volatile uint8_t *)g_ghostCarMesh + 8u + vertex_bytes))[index].values[1];
                     vertex_bytes = (uint32_t)GHOST_LOAD_MODEL_WORD(0) * 12u;
-                    ((volatile GhostOutputPolygon *)((volatile uint8_t *)g_ghostCarMesh6016A0 + 8u + vertex_bytes))[index].values[2] =
-                        ((volatile GhostSourcePolygon *)((volatile uint8_t *)g_ghostCarMesh6016A0 + 8u + vertex_bytes))[index].values[2];
+                    ((volatile GhostOutputPolygon *)((volatile uint8_t *)g_ghostCarMesh + 8u + vertex_bytes))[index].values[2] =
+                        ((volatile GhostSourcePolygon *)((volatile uint8_t *)g_ghostCarMesh + 8u + vertex_bytes))[index].values[2];
                     vertex_bytes = (uint32_t)GHOST_LOAD_MODEL_WORD(0) * 12u;
-                    ((volatile GhostOutputPolygon *)((volatile uint8_t *)g_ghostCarMesh6016A0 + 8u + vertex_bytes))[index].flag = 1;
+                    ((volatile GhostOutputPolygon *)((volatile uint8_t *)g_ghostCarMesh + 8u + vertex_bytes))[index].flag = 1;
                 }
-                if (Lisa_CreateDynamicObject(g_ghostDescriptors525E40,
-                    (const volatile LisaObjectMesh *)g_ghostCarMesh6016A0, (void *)0,
+                if (Lisa_CreateDynamicObject(g_ghostDescriptors,
+                    (const volatile LisaObjectMesh *)g_ghostCarMesh, (void *)0,
                     0x6eu, 0, 0xffffffffu, 0) != 0) {
                     Log_Printf("Error while creating ghostcar\n");
                     exit(1);
                 }
                 wheel = 0;
-                for (wheel_bytes = 0; wheel_bytes < (int32_t)sizeof(g_ghostWheelMeshes525EA0);
-                     wheel_bytes += (int32_t)sizeof(g_ghostWheelMeshes525EA0[0]), ++wheel) {
+                for (wheel_bytes = 0; wheel_bytes < (int32_t)sizeof(g_ghostWheelMeshes);
+                     wheel_bytes += (int32_t)sizeof(g_ghostWheelMeshes[0]), ++wheel) {
                     model = *(volatile LisaObjectMesh * volatile *)(uintptr_t)(
-                        (uint32_t)(uintptr_t)g_ghostWheelModels552E60 +
-                        ((uint32_t)g_ghostCarId563D30 * 4u + wheel) * 4u);
+                        (uint32_t)(uintptr_t)g_ghostWheelModels +
+                        ((uint32_t)g_ghostCarId * 4u + wheel) * 4u);
                     if (GHOST_LOAD_MODEL_WORDS() > 0x208) {
                         Log_Printf("TO LITTLE WHEEL MSH MEMORY!!\n");
                         exit(1);
@@ -306,9 +306,9 @@ void Race_LoadGhostData(void)
                         GHOST_LOAD_WHEEL_WORD(index) = GHOST_LOAD_MODEL_WORD(index);
                     if (GHOST_LOAD_MODEL_WORD(0) > 0) {
                         uint32_t offset_bytes;
-                        offset_bytes = ((uint32_t)g_ghostCarId563D30 * 4u + wheel) * 4u;
-                        offset_x = *(volatile int32_t *)((volatile uint8_t *)g_ghostWheelOffsetX5533B0 + offset_bytes);
-                        offset_z = *(volatile int32_t *)((volatile uint8_t *)g_ghostWheelOffsetZ553300 + offset_bytes);
+                        offset_bytes = ((uint32_t)g_ghostCarId * 4u + wheel) * 4u;
+                        offset_x = *(volatile int32_t *)((volatile uint8_t *)g_ghostWheelOffsetX + offset_bytes);
+                        offset_z = *(volatile int32_t *)((volatile uint8_t *)g_ghostWheelOffsetZ + offset_bytes);
                         for (index = 0; (int32_t)index < GHOST_LOAD_MODEL_WORD(0); ++index) {
                             GHOST_LOAD_WHEEL_WORD(2u + index * 3u) = (int32_t)(
                                 (uint32_t)GHOST_LOAD_WHEEL_WORD(2u + index * 3u) + (uint32_t)offset_x);
@@ -319,34 +319,34 @@ void Race_LoadGhostData(void)
                     for (index = 0; (int32_t)index < GHOST_LOAD_MODEL_WORD(1); ++index) {
                         uint32_t vertex_bytes;
                         vertex_bytes = (uint32_t)GHOST_LOAD_MODEL_WORD(0) * 12u;
-                        ((volatile GhostOutputPolygon *)((volatile uint8_t *)g_ghostWheelMeshes525EA0 + (uint32_t)wheel_bytes + 8u + vertex_bytes))[index].kind = 0x14;
+                        ((volatile GhostOutputPolygon *)((volatile uint8_t *)g_ghostWheelMeshes + (uint32_t)wheel_bytes + 8u + vertex_bytes))[index].kind = 0x14;
                         vertex_bytes = (uint32_t)GHOST_LOAD_MODEL_WORD(0) * 12u;
-                        ((volatile GhostOutputPolygon *)((volatile uint8_t *)g_ghostWheelMeshes525EA0 + (uint32_t)wheel_bytes + 8u + vertex_bytes))[index].values[0] =
-                            ((volatile GhostSourcePolygon *)((volatile uint8_t *)g_ghostWheelMeshes525EA0 + (uint32_t)wheel_bytes + 8u + vertex_bytes))[index].values[0];
+                        ((volatile GhostOutputPolygon *)((volatile uint8_t *)g_ghostWheelMeshes + (uint32_t)wheel_bytes + 8u + vertex_bytes))[index].values[0] =
+                            ((volatile GhostSourcePolygon *)((volatile uint8_t *)g_ghostWheelMeshes + (uint32_t)wheel_bytes + 8u + vertex_bytes))[index].values[0];
                         vertex_bytes = (uint32_t)GHOST_LOAD_MODEL_WORD(0) * 12u;
-                        ((volatile GhostOutputPolygon *)((volatile uint8_t *)g_ghostWheelMeshes525EA0 + (uint32_t)wheel_bytes + 8u + vertex_bytes))[index].values[1] =
-                            ((volatile GhostSourcePolygon *)((volatile uint8_t *)g_ghostWheelMeshes525EA0 + (uint32_t)wheel_bytes + 8u + vertex_bytes))[index].values[1];
+                        ((volatile GhostOutputPolygon *)((volatile uint8_t *)g_ghostWheelMeshes + (uint32_t)wheel_bytes + 8u + vertex_bytes))[index].values[1] =
+                            ((volatile GhostSourcePolygon *)((volatile uint8_t *)g_ghostWheelMeshes + (uint32_t)wheel_bytes + 8u + vertex_bytes))[index].values[1];
                         vertex_bytes = (uint32_t)GHOST_LOAD_MODEL_WORD(0) * 12u;
-                        ((volatile GhostOutputPolygon *)((volatile uint8_t *)g_ghostWheelMeshes525EA0 + (uint32_t)wheel_bytes + 8u + vertex_bytes))[index].values[2] =
-                            ((volatile GhostSourcePolygon *)((volatile uint8_t *)g_ghostWheelMeshes525EA0 + (uint32_t)wheel_bytes + 8u + vertex_bytes))[index].values[2];
+                        ((volatile GhostOutputPolygon *)((volatile uint8_t *)g_ghostWheelMeshes + (uint32_t)wheel_bytes + 8u + vertex_bytes))[index].values[2] =
+                            ((volatile GhostSourcePolygon *)((volatile uint8_t *)g_ghostWheelMeshes + (uint32_t)wheel_bytes + 8u + vertex_bytes))[index].values[2];
                         vertex_bytes = (uint32_t)GHOST_LOAD_MODEL_WORD(0) * 12u;
-                        ((volatile GhostOutputPolygon *)((volatile uint8_t *)g_ghostWheelMeshes525EA0 + (uint32_t)wheel_bytes + 8u + vertex_bytes))[index].flag = 1;
+                        ((volatile GhostOutputPolygon *)((volatile uint8_t *)g_ghostWheelMeshes + (uint32_t)wheel_bytes + 8u + vertex_bytes))[index].flag = 1;
                     }
-                    g_ghostDescriptors525E40[wheel + 1u].position_x = (int32_t)GHOST_LOAD_RACER_DOUBLE(0);
-                    g_ghostDescriptors525E40[wheel + 1u].position_y = (int32_t)GHOST_LOAD_RACER_DOUBLE(8);
-                    g_ghostDescriptors525E40[wheel + 1u].position_z = (int32_t)GHOST_LOAD_RACER_DOUBLE(16);
-                    g_ghostDescriptors525E40[wheel + 1u].parameter_x = (int32_t)(GHOST_LOAD_RACER_DOUBLE(0x108) * g_ghostLoaderAngleScale);
-                    g_ghostDescriptors525E40[wheel + 1u].parameter_y = (int32_t)(GHOST_LOAD_RACER_DOUBLE(0xf8) * g_ghostLoaderAngleScale);
-                    g_ghostDescriptors525E40[wheel + 1u].parameter_z = (int32_t)(GHOST_LOAD_RACER_DOUBLE(0x110) * g_ghostLoaderAngleScale);
-                    if (Lisa_CreateDynamicObject(g_ghostDescriptors525E40 + wheel + 1u,
-                        (const volatile LisaObjectMesh *)((volatile uint8_t *)g_ghostWheelMeshes525EA0 + (uint32_t)wheel_bytes), (void *)1,
+                    g_ghostDescriptors[wheel + 1u].position_x = (int32_t)GHOST_LOAD_RACER_DOUBLE(0);
+                    g_ghostDescriptors[wheel + 1u].position_y = (int32_t)GHOST_LOAD_RACER_DOUBLE(8);
+                    g_ghostDescriptors[wheel + 1u].position_z = (int32_t)GHOST_LOAD_RACER_DOUBLE(16);
+                    g_ghostDescriptors[wheel + 1u].parameter_x = (int32_t)(GHOST_LOAD_RACER_DOUBLE(0x108) * g_ghostLoaderAngleScale);
+                    g_ghostDescriptors[wheel + 1u].parameter_y = (int32_t)(GHOST_LOAD_RACER_DOUBLE(0xf8) * g_ghostLoaderAngleScale);
+                    g_ghostDescriptors[wheel + 1u].parameter_z = (int32_t)(GHOST_LOAD_RACER_DOUBLE(0x110) * g_ghostLoaderAngleScale);
+                    if (Lisa_CreateDynamicObject(g_ghostDescriptors + wheel + 1u,
+                        (const volatile LisaObjectMesh *)((volatile uint8_t *)g_ghostWheelMeshes + (uint32_t)wheel_bytes), (void *)1,
                         200, 0, 0xffffffffu, 0) != 0) {
                         Log_Printf("Error while creating ghost wheel\n");
                         exit(1);
                     }
                 }
             } else {
-                g_variable5530B8 = 1;
+                g_ghostDisabledFlag = 1;
             }
         }
     }

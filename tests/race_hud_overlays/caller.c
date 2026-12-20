@@ -25,8 +25,8 @@ int main(void)
 
     Mem_InitPools();
     Mem_InitHandles();
-    g_variable55307C = Mem_CreatePool("HUD fixture");
-    if (g_variable55307C != 1) return 11;
+    g_raceMemoryPool = Mem_CreatePool("HUD fixture");
+    if (g_raceMemoryPool != 1) return 11;
     RACE_LIVE_ALLOCATION_BYTES = 0;
     g_raceHudAssetSourceA = 0;
     g_raceHudAlternateSource = 0;

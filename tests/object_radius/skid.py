@@ -19,7 +19,7 @@ class SkidOracle(OriginalImage):
         super().__init__(root, SKID, 128, SKID_SHA, SCENERY, 0x41cd73, 167, SCENERY_SHA)
         self.targets = dict(_Mem_Calloc=CALLOC, _Lisa_CreateDynamicObject=CREATE,
                             _Mem_FatalOutOfMemory=FATAL, _Log_Printf=LOG, _exit=EXIT)
-        self.bindings = dict(_g_variable55307C=POOL, _g_variable494980=TOTAL,
+        self.bindings = dict(_g_raceMemoryPool=POOL, _g_raceMemoryBytesAllocated=TOTAL,
                              _g_pSkidObjectDescriptors=TABLE, _g_skidGeometryRecords=MESH,
                              _g_skidObjectLimitMessage=MESSAGE, _g_skidObjectCursor=CURSOR)
         assert self.image[MESSAGE - BASE:MESSAGE - BASE + 29] == b'Maximum of objects reached!\n\0'

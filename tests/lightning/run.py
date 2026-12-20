@@ -27,10 +27,10 @@ CALLS = dict(_Lisa_SetDynamicObjectMesh=SET, _Lisa_MoveDynamicObject=MOVE,
 PACKET, DESC, OTHER, FACTORS = 0x710000, 0x710100, 0x710200, 0x710300
 SCRATCH, SEED, RESET, VIEWS, ROOT_PTR, TRACK = 0x639330, 0x4bb08c, 0x5285d0, 0x54f98c, 0x54f994, 0x54f900
 FLASH = struct.pack('<6d', .4, .8, .4, 0, .5, .5)
-DATA = dict(_g_raceParticleScratch=SCRATCH, _g_resetWord5285D0=RESET, _g_pTrackCOL=TRACK,
+DATA = dict(_g_raceParticleScratch=SCRATCH, _g_raceEventPendingFlag=RESET, _g_pTrackCOL=TRACK,
             _g_WeatherViewportCount=VIEWS, _g_pSceneryObjectDescriptors=ROOT_PTR,
             _g_raceLightningFade=FACTORS, _g_raceLightningMesh=0x493cf0,
-            _g_raceEffectFrames498118=0x498118, _g_raceParticleErrors=0x4993b4)
+            _g_raceEffectFrames=0x498118, _g_raceParticleErrors=0x4993b4)
 SCALES = 'Spread FixedScale VerticalRange SizeRange SizeBias SmokeBias PitchRange YawRange'.split()
 for i, name in enumerate(SCALES):
     DATA['_g_raceLightning' + name] = 0x47a210 + i * 8

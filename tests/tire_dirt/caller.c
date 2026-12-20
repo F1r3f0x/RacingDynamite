@@ -15,10 +15,10 @@ int main(void)
 
     g_pGameRacerStates = racer;
     g_pGamePlayers = player;
-    g_ActiveVehicleIndex = g_leaderVehicle4949A4 = g_IsSplitScreen = 0;
+    g_ActiveVehicleIndex = g_leaderVehicle = g_IsSplitScreen = 0;
     player[0] = 1;
-    g_ghostWheelOffsetX5533B0[1][3] = 7;
-    g_ghostWheelOffsetZ553300[1][3] = -3;
+    g_ghostWheelOffsetX[1][3] = 7;
+    g_ghostWheelOffsetZ[1][3] = -3;
     racer[0x150] = 6;
     memcpy(racer + 0x118, &speed, 8);
     memset((void *)&g_raceParticleScratch, 0x5a, 100);

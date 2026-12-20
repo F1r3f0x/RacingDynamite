@@ -240,7 +240,7 @@ CONTRACTS = {
          'tools/vendor_runtime.py', 'tools/windows_tracking.py'),
         Path('build/menu-start-ready'), 181),
     'network-setup-v1': Contract(
-        0x59d40, '_sub_00459D40', 'tests/network_setup/run.py',
+        0x59d40, '_Network_ResetSetupDialogState', 'tests/network_setup/run.py',
         ('tests/memory_digest.py', 'tests/network_setup/oracle.py', 'tests/network_setup/original_controls.py', 'tests/network_setup/native_reference.py', 'tests/network_setup/native_controls.py', 'tests/network_setup/caller.c', 'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py', 'tools/matching_core.py', 'tools/vendor_runtime.py', 'tools/windows_tracking.py'),
         Path('build/network-setup'), 181),
     'race-pause-menu-v1': Contract(
@@ -1590,12 +1590,12 @@ CONTRACTS = {
          'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
         Path('build/menu-model-descriptors-contract'), 41),
     'menu-model-li02-v1': Contract(
-        0x10230, '_Menu_ParseModelChunkLi02', 'tests/menu_model_records/run_li02.py',
+        0x10230, '_Menu_ParseModelChunkSingleTable', 'tests/menu_model_records/run_li02.py',
         ('tests/menu_model_records/contract.py', 'tests/menu_model_records/caller.c',
          'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
         Path('build/menu-model-li02-contract'), 41),
     'menu-model-li03-v1': Contract(
-        0x10330, '_Menu_ParseModelChunkLi03', 'tests/menu_model_records/run_li03.py',
+        0x10330, '_Menu_ParseModelChunkDualTable', 'tests/menu_model_records/run_li03.py',
         ('tests/menu_model_records/contract.py', 'tests/menu_model_records/caller.c',
          'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
         Path('build/menu-model-li03-contract'), 42),

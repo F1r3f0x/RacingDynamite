@@ -15,8 +15,8 @@
     "Synthetic data and service boundaries exclude full loader, rendering and audio behavior. Native case skips mipmaps, world creation and font drawing."
   ],
   "fixtures": {
-    "tests/scene_init/scene.py": "3852e749692440f822e7ca3f431c0e239657e2d57c92551e41c3b1ab527ef243",
-    "tests/scene_init/caller.c": "8717ab63bccb2eead83efbf9121a85b255a351cffeae0b48d7c84868087a0029",
+    "tests/scene_init/scene.py": "3aa6485ae62d5f6e38dad77a4e31979f11d0b8b54014a5d6f9b964608db9b8ad",
+    "tests/scene_init/caller.c": "5108789160f21154700b20628bd39e5bfff59942e86a3f095a0b3d2d4d344f0f",
     "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
     "tools/port_harness_v2.py": "6d1d0b94e244847d7cf02e4edf0c2e385d6382aacfc1a9dddf38cfc4b44f2715",
     "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
@@ -27,13 +27,13 @@
     "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
   },
   "review": {
-    "commit": "1a36af53afa5ac02759e544c5ba597fe275fe897",
+    "commit": "01e57e087234991544a8d7fa58b29ab7a9f112ab",
     "source_snapshot_kind": "tree",
-    "source_ref": "refs/candidates/scene-init-v1/1a36af53afa5ac02759e544c5ba597fe275fe897",
-    "result": "build/scene-init/12238dac225f4bf9a207f74641287a4c/result.json",
-    "result_sha256": "83db5f72672dbe69467e9dd00daae39fe633ecb86d6200b8f12977440b38dfcc",
-    "owner_sha256": "300749e7f6a05804a781b7599bdfa732f311e23e50871902f4eeedde05db5d01",
-    "link_report_sha256": "7f20ee993e0f5439608cd0355c86c9dd073dbe4eca051fccf96e3201f1cf0dc3",
+    "source_ref": "refs/candidates/rename-final-v1",
+    "result": "build/scene-init/88abeca565984a6b864ae2ce07d7e3ed/result.json",
+    "result_sha256": "138c2c82d84b4ab98d841b01df4862edc4818a5774a996d5798ce9a9d178feda",
+    "owner_sha256": "c46504ffd3d445717c078eba12426f457c62b3c18f8f9f3322776f9e034f8e84",
+    "link_report_sha256": "1a4b9ac265f85ea8172589249b3cc1ef4f97c9e3b0806e4e798196946346ce9f",
     "cases_sha256": "82f45b6fb75ba2373c6d988a5fb710a66f79e0e1f86f14ea36e24b2eae0db9d9",
     "cases": 67,
     "mutation_detections": 34,

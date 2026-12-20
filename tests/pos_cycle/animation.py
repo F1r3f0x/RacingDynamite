@@ -16,7 +16,7 @@ HEADER, OTHER = DATA + 64, DATA + 1024
 class Animation(OriginalImage):
     def __init__(self, root, entry):
         self.entry = entry
-        self.bindings = dict(_g_pActivePLC=PLC, _g_raceTrackPositions553064=POS)
+        self.bindings = dict(_g_pActivePLC=PLC, _g_raceTrackPositions=POS)
         self.targets = {}
         if entry == PREPARE:
             super().__init__(root, PREPARE, 193, '3e9842be0efc9a7022322e86ba7e2dfe22e4cded633cbf948605a95614c283a3',

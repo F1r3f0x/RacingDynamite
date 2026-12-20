@@ -14,8 +14,8 @@
     "Stubbed Audio_ResolveVoiceHandle hook and full gameplay."
   ],
   "fixtures": {
-    "tests/race_control_voice_batch/run_engine.py": "921e930d191e0af102b9b84d6fdd7fe2746fafd383230791ec7a1c76bbf47f82",
-    "tests/race_control_voice_batch/caller_engine.c": "ed4f77f51c43dc97be16b2db2ca216a6450d5e9d3482342eef92260bd6b64b3b",
+    "tests/race_control_voice_batch/run_engine.py": "5d084e4ed43ab7ec08fcf0f22a63c0ed8e34b2d93fe5c344b919ec16b9d27136",
+    "tests/race_control_voice_batch/caller_engine.c": "575072f99f64c346f6c75a28ac64d6f86f53076390b5b9ebc22ec7c6fe133fb0",
     "tests/integer_edges/run.py": "358d6a88b96fca49e4da817f5f6766bd7e94ef09abccff1404cb66cbf3b25dfb",
     "tests/font_scan/contract.py": "cbf095437b152f8ff33f0a735545b43c35afc7266c56aa34692858ef423128f4",
     "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
@@ -28,13 +28,13 @@
     "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
   },
   "review": {
-    "commit": "03c07274f12a6910850d5e1a69fcdd90b80b7ab3",
+    "commit": "01e57e087234991544a8d7fa58b29ab7a9f112ab",
     "source_snapshot_kind": "tree",
-    "source_ref": "refs/candidates/rename-lisa3d-v1",
-    "result": "build/race-engine-voice/aa7fa745805b4f9ea15817a938ca99f5/result.json",
-    "result_sha256": "d5e9b0353bcfd5155144110570bba911558baa6a335ab1111ca4ef32434dd91c",
-    "owner_sha256": "56e8090166620fb03315095edcea6b734aa52669d05e173b6fe0b38fd7c0fa6d",
-    "link_report_sha256": "79e480aff99bf2db539b96f6ee09b3eb8b85a290368137d967b64d478356abc1",
+    "source_ref": "refs/candidates/rename-final-v1",
+    "result": "build/race-engine-voice/323af1d112594a999e3d50195703318e/result.json",
+    "result_sha256": "1087130e018c534f4d7dd843a0e42dbdc53c6b7b5afc5e640804e1624ff5222e",
+    "owner_sha256": "b7302b034c9e5ced8c95bd53473ac398fff3691d65d247fda353230c0ea70c8a",
+    "link_report_sha256": "7f99052a826a807e1902304cb38fe13690ab4a282bf108625874455eb51c32d1",
     "cases_sha256": "7cbf0d498917e3bd8e104de21798725a00224ee907d433bd1d27231fac8ef0a8",
     "cases": 15,
     "mutation_detections": 1,

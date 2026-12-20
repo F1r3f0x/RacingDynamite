@@ -18,8 +18,8 @@ int main(void)
     double position[3] = {99.5, -75.625, 201.875};
     if (stage != Race_LoadStage3 || !Mem_InitPools())
         return 40;
-    g_variable55307C = Mem_CreatePool("Weather");
-    g_variable494980 = -100;
+    g_raceMemoryPool = Mem_CreatePool("Weather");
+    g_raceMemoryBytesAllocated = -100;
     g_CurrentTrackIndex = 4;
     g_WeatherViewportCount = 2;
     g_NumRacers = 2;
@@ -35,7 +35,7 @@ int main(void)
     g_lisaGridCells = grid;
     memset(g_SceneryParticles, 0x66, sizeof(g_SceneryParticles));
     Race_InitSceneryObjects();
-    if (g_lisaNextFreeObjectSlot != slots + 918 || g_variable494980 != 29276 ||
+    if (g_lisaNextFreeObjectSlot != slots + 918 || g_raceMemoryBytesAllocated != 29276 ||
         g_WeatherType != 2 || grid[0] != objects + 917)
         return 41;
     for (i = 0; i < 200; ++i) {
@@ -47,8 +47,8 @@ int main(void)
     }
     for (i = 0; i < 18; ++i) {
         const LisaSpatialObject *object = &objects[900+i];
-        const void *mesh = i < 9 ? g_pRainMesh_P2 : g_weatherMesh563C30;
-        if (g_weatherDescriptors553030[i].object != object || object->position_x != 99 ||
+        const void *mesh = i < 9 ? g_pRainMesh_P2 : g_weatherMesh;
+        if (g_weatherDescriptors[i].object != object || object->position_x != 99 ||
             object->position_y != -75 || object->position_z != 201 || object->radius != 1000 ||
             object->mesh != mesh || object->option_a != 200 || object->auxiliary != (void *)2 ||
             object->spatial_link != (i ? (uintptr_t)(object - 1) : 0))

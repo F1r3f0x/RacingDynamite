@@ -22,13 +22,13 @@ int main(void)
 
     g_pGameRacerStates = s_racers;
     g_pGamePlayers = s_players;
-    g_pRaceCarDescriptors5DB02C = (LisaObjectDescriptor *)s_body;
-    g_pRaceWheelDescriptors552FBC = (LisaObjectDescriptor *)s_wheels;
-    g_pRaceShadowDescriptors552F20 = (LisaObjectDescriptor *)s_shadow;
-    g_pRaceModel7Descriptors552F70 = (LisaObjectDescriptor *)s_model7;
-    g_pCarNameHandles553788 = s_names;
-    g_pRaceWheelModelGeometry563DA4 = (void *)s_wheel_geom;
-    g_raceObjectUpdateSuppression54F930 = 1;
+    g_pRaceCarDescriptors = (LisaObjectDescriptor *)s_body;
+    g_pRaceWheelDescriptors = (LisaObjectDescriptor *)s_wheels;
+    g_pRaceShadowDescriptors = (LisaObjectDescriptor *)s_shadow;
+    g_pRaceModel7Descriptors = (LisaObjectDescriptor *)s_model7;
+    g_pCarNameHandles = s_names;
+    g_pRaceWheelModelGeometry = (void *)s_wheel_geom;
+    g_raceObjectUpdateSuppression = 1;
 
     *(double *)(s_racers + 0x00) = -100.0;
     *(double *)(s_racers + 0x08) = 50.0;

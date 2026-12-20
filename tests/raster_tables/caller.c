@@ -52,8 +52,8 @@ int main(void)
         return 84;
     g_NumRacers = 0;
     g_ScreenSizeSetting = g_IsSplitScreen = 0;
-    g_gameWidth553000 = 320;
-    g_gameHeight563C10 = 200;
+    g_gameWidth = 320;
+    g_gameHeight = 200;
     g_lisaCamera = &camera;
     g_lisaDrawCommands = commands;
     g_lisaRasterPacketStorage = (uint8_t *)packet;

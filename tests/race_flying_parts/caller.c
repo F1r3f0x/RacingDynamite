@@ -21,7 +21,7 @@ int main(void)
     int i, next;
 
     g_pRaceNotifications = notices;
-    g_CurrentTrackIndex = g_leaderVehicle4949A4 = g_IsSplitScreen = 0;
+    g_CurrentTrackIndex = g_leaderVehicle = g_IsSplitScreen = 0;
     g_pGameRacerStates = racer;
     g_lisaWorldWidth = 511;
     g_lisaWorldHeight = 255;

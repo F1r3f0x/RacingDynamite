@@ -11,7 +11,7 @@ int main(void)
     g_menuPageRuntime.current_page = (uint32_t)page;
     g_menuSettingsControl = keys;
     g_menuActiveKeys = (uint32_t)actions;
-    g_menuVehicleState4c4e58 = 0;
+    g_menuVehiclePreviewMode = 0;
     *(int32_t **)item = &number;
     *(int32_t *)(item + 4) = -3;
     *(int32_t *)(item + 8) = 9;
@@ -31,8 +31,8 @@ int main(void)
         return 42;
     *(uint8_t **)(item + 22) = editor;
     *(uint8_t **)(editor + 4) = &captured;
-    g_menuVehicleState4c4e58 = 3;
+    g_menuVehiclePreviewMode = 3;
     keys[83] = keys[255] = 1;
     Menu_ProcessControls();
-    return captured == 83 && !keys[83] && keys[255] && !g_menuVehicleState4c4e58 ? 0 : 43;
+    return captured == 83 && !keys[83] && keys[255] && !g_menuVehiclePreviewMode ? 0 : 43;
 }

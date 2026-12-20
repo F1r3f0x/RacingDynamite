@@ -8,13 +8,13 @@
 
 extern int32_t g_CurrentTrackIndex;
 
-extern volatile uint32_t g_weatherTick563CF4; /* VA 0x00563CF4. */
-extern int32_t * volatile g_weatherMesh563C30; /* VA 0x00563C30. */
-extern volatile LisaObjectDescriptor * volatile g_weatherDescriptors553030; /* VA 0x00553030. */
-extern volatile uint32_t g_weatherWords563D28[2]; /* VA 0x00563D28. */
-extern volatile uint32_t g_weatherWords563D38[2]; /* VA 0x00563D38. */
-extern volatile uint32_t g_weatherWords525E30[4]; /* VA 0x00525E30. */
-extern volatile int32_t g_weatherVoices525E50[2]; /* VA 0x00525E50; observed two-viewport view. */
+extern volatile uint32_t g_weatherTick; /* VA 0x00563CF4. */
+extern int32_t * volatile g_weatherMesh; /* VA 0x00563C30. */
+extern volatile LisaObjectDescriptor * volatile g_weatherDescriptors; /* VA 0x00553030. */
+extern volatile uint32_t g_weatherParticleCountersA[2]; /* VA 0x00563D28. */
+extern volatile uint32_t g_weatherParticleCountersB[2]; /* VA 0x00563D38. */
+extern volatile uint32_t g_weatherResetBounds[4]; /* VA 0x00525E30. */
+extern volatile int32_t g_weatherVoices[2]; /* VA 0x00525E50; observed two-viewport view. */
 
 typedef char Weather_DescriptorSize[(sizeof(LisaObjectDescriptor) == 32) ? 1 : -1];
 typedef char Weather_PositionOffset[(offsetof(LisaObjectDescriptor, position_x) == 4) ? 1 : -1];
@@ -51,7 +51,7 @@ void Race_InitWeather(void)
     uint32_t index = 0;
     volatile int32_t *voice;
 
-    g_weatherTick563CF4 = 0;
+    g_weatherTick = 0;
     g_WeatherType = 0;
     if (first_track == 0)
         g_WeatherType = 1;
@@ -70,22 +70,22 @@ void Race_InitWeather(void)
 
         /* Both meshes are allocated even for one viewport. Only the
          * descriptors contribute to the original allocation counter. */
-        g_pRainMesh_P2 = (int32_t *)Mem_Calloc(g_variable55307C, 40000u);
-        secondary = (int32_t *)Mem_Calloc(g_variable55307C, 40000u);
+        g_pRainMesh_P2 = (int32_t *)Mem_Calloc(g_raceMemoryPool, 40000u);
+        secondary = (int32_t *)Mem_Calloc(g_raceMemoryPool, 40000u);
         views = g_WeatherViewportCount;
-        g_weatherMesh563C30 = secondary;
+        g_weatherMesh = secondary;
         for (view = 0; view < views; ++view) {
-            volatile int32_t *mesh = view ? g_weatherMesh563C30 : g_pRainMesh_P2;
+            volatile int32_t *mesh = view ? g_weatherMesh : g_pRainMesh_P2;
             mesh[0] = 0;
             mesh[1] = 0;
             views = g_WeatherViewportCount;
         }
         requested = (uint32_t)g_WeatherViewportCount * VIEW_BYTES;
-        allocated = (LisaObjectDescriptor *)Mem_Calloc(g_variable55307C, requested);
+        allocated = (LisaObjectDescriptor *)Mem_Calloc(g_raceMemoryPool, requested);
         charge = (uint32_t)g_WeatherViewportCount * VIEW_BYTES;
         total = (uint32_t)RACE_LIVE_ALLOCATION_BYTES;
-        g_weatherDescriptors553030 = allocated;
-        published = g_weatherDescriptors553030;
+        g_weatherDescriptors = allocated;
+        published = g_weatherDescriptors;
         RACE_LIVE_ALLOCATION_BYTES = (int32_t)(total + charge);
         if (!published)
             Mem_FatalOutOfMemory();
@@ -99,8 +99,8 @@ void Race_InitWeather(void)
                     Log_Printf(g_weatherErrorText.unsupported_cameras);
                     exit(1);
                 } else {
-                    int32_t *volatile mesh = view ? g_weatherMesh563C30 : g_pRainMesh_P2;
-                    if (Lisa_CreateDynamicObject(g_weatherDescriptors553030 + index,
+                    int32_t *volatile mesh = view ? g_weatherMesh : g_pRainMesh_P2;
+                    if (Lisa_CreateDynamicObject(g_weatherDescriptors + index,
                             (const LisaObjectMesh *)mesh, (void *)2, 200, 0, 1000, 0) == -1) {
                         Log_Printf(g_weatherErrorText.create_failure);
                         exit(1);
@@ -108,32 +108,32 @@ void Race_InitWeather(void)
                 }
                 /* Both viewports start from the first racer's position. */
                 x = (int32_t)(__int64)((volatile double *)g_pGameRacerStates)[0];
-                g_weatherDescriptors553030[index].position_x = x;
+                g_weatherDescriptors[index].position_x = x;
                 y = (int32_t)(__int64)((volatile double *)g_pGameRacerStates)[1];
-                g_weatherDescriptors553030[index].position_y = y;
+                g_weatherDescriptors[index].position_y = y;
                 z = (int32_t)(__int64)((volatile double *)g_pGameRacerStates)[2];
-                g_weatherDescriptors553030[index].position_z = z;
-                g_weatherDescriptors553030[index].parameter_x = 0;
-                g_weatherDescriptors553030[index].parameter_y = 0;
-                g_weatherDescriptors553030[index].parameter_z = 0;
-                Lisa_MoveDynamicObject(g_weatherDescriptors553030 + index);
+                g_weatherDescriptors[index].position_z = z;
+                g_weatherDescriptors[index].parameter_x = 0;
+                g_weatherDescriptors[index].parameter_y = 0;
+                g_weatherDescriptors[index].parameter_z = 0;
+                Lisa_MoveDynamicObject(g_weatherDescriptors + index);
             }
         }
-        g_weatherWords563D28[0] = 0;
-        g_weatherWords563D28[1] = 0;
-        g_weatherWords563D38[0] = 0;
-        g_weatherWords563D38[1] = 0;
+        g_weatherParticleCountersA[0] = 0;
+        g_weatherParticleCountersA[1] = 0;
+        g_weatherParticleCountersB[0] = 0;
+        g_weatherParticleCountersB[1] = 0;
         g_WeatherActive[0] = 0;
         g_WeatherActive[1] = 0;
-        g_weatherWords525E30[0] = 0;
-        g_weatherWords525E30[2] = 0;
-        g_weatherWords525E30[1] = 0;
-        g_weatherWords525E30[3] = 0;
+        g_weatherResetBounds[0] = 0;
+        g_weatherResetBounds[2] = 0;
+        g_weatherResetBounds[1] = 0;
+        g_weatherResetBounds[3] = 0;
     }
 
     type = g_WeatherType;
     if (type == 1 || type == 2 || type == 3) {
-        voice = g_weatherVoices525E50;
+        voice = g_weatherVoices;
         for (view = 0; view < g_WeatherViewportCount; ++view, ++voice) {
             if (g_WeatherType == 1)
                 *voice = Race_PlaySpatialSound(1, 0, 0, -1, 0, 0, 0, 0.0f, 0.0f);

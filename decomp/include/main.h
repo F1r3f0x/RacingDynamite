@@ -346,37 +346,31 @@ void Game_StateDispatcher(void);
 #endif
 
 /* Windows game-state dispatcher globals and child prototypes */
-extern volatile int32_t g_variable54F9C8;            /* VA 0x0054F9C8 */
-extern volatile int32_t g_variable527F70;            /* VA 0x00527F70 */
-extern volatile int32_t g_variable5285C8;            /* VA 0x005285C8 */
-extern volatile int32_t g_variable4949B8;            /* VA 0x004949B8 */
-extern volatile double g_raceDeltaTime563D80;        /* VA 0x00563D80 */
-extern volatile int32_t g_raceExitFlag563D88;        /* VA 0x00563D88 */
-extern volatile int32_t g_variable5532C8;            /* VA 0x005532C8 */
-extern volatile int32_t g_variable553070;            /* VA 0x00553070 */
-extern volatile int32_t g_variable553280;            /* VA 0x00553280 */
-extern uint8_t * volatile g_pCarNameHandles553788;   /* VA 0x00553788 */
-extern volatile int32_t g_variable5DAFF8;            /* VA 0x005DAFF8 */
-extern volatile int32_t g_variable5530B8;            /* VA 0x005530B8 */
-extern volatile double g_subTickAccumulator54F9A0;   /* VA 0x0054F9A0 */
-extern volatile double g_cameraTickAccumulator563BD0; /* VA 0x00563BD0 */
-extern volatile double g_cameraTickTimeElapsed563D48; /* VA 0x00563D48 */
-extern volatile int32_t g_variable4949A0;            /* VA 0x004949A0 */
-extern volatile int32_t g_variable5532B0;            /* VA 0x005532B0 */
+extern volatile int32_t g_raceActiveFlag;            /* VA 0x0054F9C8 */
+extern volatile int32_t g_raceExitRequested;            /* VA 0x00527F70 */
+extern volatile int32_t g_racePausePending;            /* VA 0x005285C8 */
+extern volatile int32_t g_raceLoadCompleted;            /* VA 0x004949B8 */
+extern volatile double g_raceDeltaTime;        /* VA 0x00563D80 */
+extern volatile int32_t g_raceExitFlag;        /* VA 0x00563D88 */
+extern volatile int32_t g_raceCountdownSkipFlag;            /* VA 0x005532C8 */
+extern volatile int32_t g_raceCountdownClearedFlag;            /* VA 0x00553070 */
+extern volatile int32_t g_raceActiveRacerCount;            /* VA 0x00553280 */
+extern uint8_t * volatile g_pCarNameHandles;   /* VA 0x00553788 */
+extern volatile int32_t g_raceAudioMixEnabled;            /* VA 0x005DAFF8 */
+extern volatile int32_t g_ghostDisabledFlag;            /* VA 0x005530B8 */
+extern volatile double g_subTickAccumulator;   /* VA 0x0054F9A0 */
+extern volatile double g_cameraTickAccumulator; /* VA 0x00563BD0 */
+extern volatile double g_cameraTickTimeElapsed; /* VA 0x00563D48 */
+extern volatile int32_t g_cdCheckLastTime;            /* VA 0x004949A0 */
+extern volatile int32_t g_raceConfirmDialogActive;            /* VA 0x005532B0 */
 
 void Game_ProcessCDPrompt(void);
-#define sub_004182D0 Game_ProcessCDPrompt
 void Race_LoadStage3(void);
-#define sub_00418C40 Race_LoadStage3
 void Race_LoadStage2(void);
-#define sub_00418BE0 Race_LoadStage2
 void Race_LoadStage1(void);
-#define sub_00418B70 Race_LoadStage1
 void Race_UpdateCountdown(void);
 void Menu_SendRaceState(int32_t *p_multiplayer_mode, uint8_t *p_racer_states, uint8_t *session);
-#define sub_0040E0A0 Menu_SendRaceState
 void Menu_ReceiveRaceState(int32_t *p_multiplayer_mode, uint8_t *p_racer_states, uint8_t *session, double elapsed_time);
-#define sub_0040D7A0 Menu_ReceiveRaceState
 void Race_UpdateRacerMidpoint(int32_t racer_index);
 void Race_StepPhysicsFrame(double delta_time);
 void Race_ResetVehicleToRoad(void);
@@ -399,9 +393,7 @@ void PosAnim_UpdatePlayback(void);
 void Race_RenderViewportFrame(double delta_time);
 void Input_PollJoystickControls(void);
 void Menu_WaitForLoadReady(int32_t *p_multiplayer_mode);
-#define sub_0040D3D0 Menu_WaitForLoadReady
 void Menu_WaitForStartReady(int32_t *p_multiplayer_mode);
-#define sub_0040D5C0 Menu_WaitForStartReady
 void Race_ResetRacerTiming(void); /* Windows VA 0x0041F8F0 */
 void Race_Teardown(void);
 int sprintf(char *buffer, const char *format, ...);

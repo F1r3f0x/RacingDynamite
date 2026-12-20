@@ -26,7 +26,7 @@ class Oracle:
         assert digest(raw)==self.target['sha256'].lower()=='7665e4e736bfd6c90790cedbb27e2de7e98a167374eb77933533c54ef0dc8782'
         pe=pefile.PE(data=raw);assert pe.OPTIONAL_HEADER.ImageBase==BASE and digest(pe.get_data(RVA,SIZE))==SHA
         self.image,self.size=pe.get_memory_mapped_image(),pe.OPTIONAL_HEADER.SizeOfImage
-        self.bindings={'_g_menuUnknown4be604': 4974084, '_g_lisaDrawCommands': 6538684, '_g_menuRasterContext': 4818736, '_g_menuResolutionMode': 4974384, '_g_menuStartupTables': 4709424, '_g_menuFrameBuffer': 4974656, '_g_menuUnknown4be610': 4974096, '_g_menuCarCameraCoefficients': 4690568, '_g_menuCameraObject': 4974616, '_g_menuModelObjects': 4973936, '_g_lisaVisibleObjects': 6538700, '_g_lisaRasterClipRightBound': 4835892}
+        self.bindings={'_g_menuStateSlot22': 4974084, '_g_lisaDrawCommands': 6538684, '_g_menuRasterContext': 4818736, '_g_menuResolutionMode': 4974384, '_g_menuStartupTables': 4709424, '_g_menuFrameBuffer': 4974656, '_g_menuShadeTablePtr': 4974096, '_g_menuCarCameraCoefficients': 4690568, '_g_menuCameraObject': 4974616, '_g_menuModelObjects': 4973936, '_g_lisaVisibleObjects': 6538700, '_g_lisaRasterClipRightBound': 4835892}
         assert pe.get_data(COEFFICIENTS-BASE,24)==struct.pack('<3d',240.,1000.,-460.)
         self._vms={}
         ram_buf=bytearray(b'\xa5'*(END-RAM))

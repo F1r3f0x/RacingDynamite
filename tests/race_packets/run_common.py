@@ -49,8 +49,8 @@ def verify(entry, env):
         assert sorted(relocations) == [
             (1, '_g_pVehicleCameraStates', 6), (8, '_g_pGameRacerStates', 6),
             (14, '_g_raceNetworkState', 6), (19, NAMES[TX], 20),
-            (28, '_g_raceOrderingElapsedTime5285D8', 6),
-            (34, '_g_raceOrderingElapsedTime5285D8', 6),
+            (28, '_g_raceOrderingElapsedTime', 6),
+            (34, '_g_raceOrderingElapsedTime', 6),
             (39, '_g_pVehicleCameraStates', 6), (47, '_g_pGameRacerStates', 6),
             (54, '_g_raceNetworkState', 6), (59, NAMES[RX], 20)]
         assert span[23:26] == b'\x83\xc4\x0c' and span[63:66] == b'\x83\xc4\x14'

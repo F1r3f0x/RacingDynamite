@@ -16,7 +16,7 @@ SOURCES,DESCS,POSITIONS,RACERS,ALTERNATE=0x772000,0x774000,0x776000,0x782000,0x7
 COUNT,SOURCE_ROOT,DESC_ROOT,POS_ROOT,SETTING,TIMER,SPLIT,ROOT,TRACK,CAMERA,LEADER,TABLE,NUMBERS=0x563cf0,0x553078,0x54f908,0x553064,0x553084,0x54f980,0x55306c,0x5daffc,0x552fc4,0x563d20,0x4949a4,0x498538,0x479f30
 DISABLED,INITIALIZED,GENERATIONS,POOL=0x50ed40,0x4ba7a4,0x50ed48,0x63caa0
 CALLS={'__ftol':0x46950c,'_Audio_ResolveVoiceHandle':0x457aa0}
-PUBLIC={'_g_raceDopplerCount563CF0':COUNT,'_g_raceDopplerSources553078':SOURCE_ROOT,'_g_posAnimatedDescriptors':DESC_ROOT,'_g_raceTrackPositions553064':POS_ROOT,'_g_raceSetting553084':SETTING,'_g_RaceTimer':TIMER,'_g_IsSplitScreen':SPLIT,'_g_pGameRacerStates':ROOT,'_g_CurrentTrackIndex':TRACK,'_g_CinematicCameraAngleState':CAMERA,'_g_leaderVehicle4949A4':LEADER,'_g_TrackFlybyCameras':TABLE,'_g_raceDopplerNumbers':NUMBERS}
+PUBLIC={'_g_raceDopplerCount':COUNT,'_g_raceDopplerSources':SOURCE_ROOT,'_g_posAnimatedDescriptors':DESC_ROOT,'_g_raceTrackPositions':POS_ROOT,'_g_raceSceneryDetailEnabled':SETTING,'_g_RaceTimer':TIMER,'_g_IsSplitScreen':SPLIT,'_g_pGameRacerStates':ROOT,'_g_CurrentTrackIndex':TRACK,'_g_CinematicCameraAngleState':CAMERA,'_g_leaderVehicle':LEADER,'_g_TrackFlybyCameras':TABLE,'_g_raceDopplerNumbers':NUMBERS}
 def db(v):return struct.unpack('<Q',struct.pack('<d',v))[0]
 def fb(v):return struct.unpack('<I',struct.pack('<f',v))[0]
 class Oracle:

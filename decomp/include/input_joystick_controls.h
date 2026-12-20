@@ -10,7 +10,7 @@ extern volatile int32_t g_inputJoystickAxisX; /* VA004949CC */
 extern volatile int32_t g_inputJoystickAxisY; /* VA004949D0 */
 extern volatile int32_t g_inputJoystickPreviousX; /* VA004949D4 */
 extern volatile int32_t g_inputJoystickPreviousY; /* VA004949D8 */
-extern volatile int32_t g_raceTrackStyle563CE8; /* VA00563CE8, race-owned */
+extern volatile int32_t g_raceTrackStyle; /* VA00563CE8, race-owned */
 typedef struct InputJoystickCoordinates {
     volatile float x, z;
 } InputJoystickCoordinates;

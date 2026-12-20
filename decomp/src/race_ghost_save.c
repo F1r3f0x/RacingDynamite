@@ -11,7 +11,7 @@
 #include "crt_exit.h"
 #include <stdio.h>
 extern int32_t g_CurrentTrackIndex;
-extern char g_raceTrackDisplayName5532A0[12];
+extern char g_raceTrackDisplayName[12];
 extern char g_logStringFormat[];
 const double g_ghostSaveSecondsPerCentisecond=0.01; /* VA00479A40 */
 const double g_ghostSaveCentisecondsPerSecond=100.0; /* VA00479A48 */
@@ -33,20 +33,20 @@ void Race_SaveGhostAndStandings(void)
     uint8_t *racer;
     const volatile int32_t *racer_count = &g_NumRacers;
 
-    if (g_gameMode527F6C == 2 && !g_variable5530B8 &&
-        g_ghostBestTime525E44 * g_ghostSaveSecondsPerCentisecond >
+    if (g_gameMode == 2 && !g_ghostDisabledFlag &&
+        g_ghostBestTime * g_ghostSaveSecondsPerCentisecond >
             *(double *)(g_pGameRacerStates + 0x3a4)) {
         /* Fill only the pose, leaving each progress word in place. Index
          * zero deliberately reads the record before the buffer. */
-        i = g_raceOrderingTrackIndex552F54;
+        i = g_raceOrderingTrackIndex;
         if (i < 21600) {
             offset = (uint32_t)i * sizeof(RaceCaptureRecord);
             do {
                 for (component = 0; component < 12; component += 2) {
-                    source = ((uint32_t)g_raceOrderingTrackIndex552F54 - 1u)
+                    source = ((uint32_t)g_raceOrderingTrackIndex - 1u)
                         * sizeof(RaceCaptureRecord);
-                    sample = *(volatile int16_t *)(g_pRaceOrderingTrackRecords563D7C + source + component);
-                    *(volatile int16_t *)(g_pRaceOrderingTrackRecords563D7C + offset + component) = sample;
+                    sample = *(volatile int16_t *)(g_pRaceOrderingTrackRecords + source + component);
+                    *(volatile int16_t *)(g_pRaceOrderingTrackRecords + offset + component) = sample;
                 }
                 offset += sizeof(RaceCaptureRecord);
             } while ((int32_t)offset < 21600 * 14);
@@ -61,10 +61,10 @@ void Race_SaveGhostAndStandings(void)
         sprintf(image->name, g_logStringFormat, g_pGamePlayers + 0x3c);
         /* Serialize all seven words, retaining the final calloc padding. */
         for (offset = 0; offset < sizeof(image->records); offset += 2) {
-            sample = *(volatile int16_t *)(g_pRaceOrderingTrackRecords563D7C + offset);
+            sample = *(volatile int16_t *)(g_pRaceOrderingTrackRecords + offset);
             *(volatile int16_t *)((uint8_t *)image->records + offset) = sample;
         }
-        sprintf(filename, g_ghostSaveFilenameFormat, g_raceTrackDisplayName5532A0);
+        sprintf(filename, g_ghostSaveFilenameFormat, g_raceTrackDisplayName);
         if (!File_Write(filename, image, sizeof(*image))) {
             Log_Printf(g_ghostSaveError);
             exit(1);
@@ -72,7 +72,7 @@ void Race_SaveGhostAndStandings(void)
         Mem_DestroyPool(pool);
     }
 
-    if (!g_gameMode527F6C && (int32_t)g_resetTrack619310 > g_CurrentTrackIndex) {
+    if (!g_gameMode && (int32_t)g_resetTrack > g_CurrentTrackIndex) {
         progress = (int32_t)((uint32_t)g_gameSavedSettings.unknown_4bf673 + 1u);
         g_gameSavedSettings.unknown_4bf673 = progress;
         if (progress > 6)
@@ -83,7 +83,7 @@ void Race_SaveGhostAndStandings(void)
             racer = g_pGameRacerStates;
             for (i = 0; i < count; ++i, racer += 0x484c) {
                 rank = *(int32_t *)(racer + 0x3a0);
-                g_resetSavedPositions563D00[i] += (uint32_t)g_ghostSavePointWords[rank];
+                g_resetSavedPositions[i] += (uint32_t)g_ghostSavePointWords[rank];
             }
             if (*racer_count > 0) {
                 racer = g_pGameRacerStates;

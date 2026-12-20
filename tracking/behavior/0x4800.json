@@ -28,7 +28,7 @@
     "Whole-game coverage onbcb7c5e predates this settings port. No complete game/menu, allassets/tracks, multiplayer, Championship progression, fullphysics/timing/pixel/audio fidelity or later-commit equivalence follows from this record."
   ],
   "fixtures": {
-    "tests/menu_apply_settings/run.py": "229edfad30f46694dbf4e42d22ced33d957be17d8d6d1468e38549402bb312d9",
+    "tests/menu_apply_settings/run.py": "22e2f80da7ccf306078528f8704e48179f9e3f8a7f1d75f648ae1b6e58491685",
     "tests/memory_digest.py": "158eca48eb8feaa4dbb1d05f56eccdcce3d25e61347682f4d997a22282f9a2b2",
     "tests/menu_apply_settings/oracle.py": "fabcf852ee8c40e7da3e9a12e62a1027dd2bb8fc18aa3cf2d7362e22e7d3cba3",
     "tests/menu_apply_settings/original_controls.py": "4ac091cf5a7c98e076080e17f3bbacad3fdc9bf96b9fa86ac58ca15a472ce0f1",
@@ -42,13 +42,13 @@
     "tools/vendor_runtime.py": "746ce6e23d58a049150d14a811f75c2ea5fd51916817ee276c593271e7aca17b"
   },
   "review": {
-    "commit": "235c0af73cea0a692715cbce5d65ac33d5bc2ece",
+    "commit": "01e57e087234991544a8d7fa58b29ab7a9f112ab",
     "source_snapshot_kind": "tree",
-    "source_ref": "refs/candidates/port-menu-settings-pair/formal-v1",
-    "result": "build/menu-apply-settings/f677f9a41b2544a887f251a3a608370e/result.json",
-    "result_sha256": "69202d28ef646da033a9902de4375aa0735a6970e49870482a3139d1054a5d83",
-    "owner_sha256": "8e793143ef2d088252b4f0ac84c89865c74a7b61e7f7a0ae8ca738b0944e4dd3",
-    "link_report_sha256": "974af054ae5d9421895261dfdd678b75733b5e53db0a06aac983d8d53dbcf578",
+    "source_ref": "refs/candidates/rename-final-v1",
+    "result": "build/menu-apply-settings/19a902f5d20943afbd39dfd916bd3f95/result.json",
+    "result_sha256": "f8d0aba65d7b32bc67e8ac8bb958b87c4d2aac1a2e4781046bb29ae702c74e05",
+    "owner_sha256": "fd0e7e41870141f58c96838d43dc93e0ca960d314b52923e09e859e20e87f0a5",
+    "link_report_sha256": "1a4b9ac265f85ea8172589249b3cc1ef4f97c9e3b0806e4e798196946346ce9f",
     "cases_sha256": "bf84958a686f15e78dfe46ad35ea4d4d55a8891a753efea2122ade0b398bf6f8",
     "cases": 418,
     "mutation_detections": 408,

@@ -1525,7 +1525,7 @@
     {
       "member_evidence": "docs/ghidra/windows_manual_crt_retirement.md",
       "rva": 441456,
-      "symbol_name": "Crt_FloatingEntryBC70",
+      "symbol_name": "Crt_InsertDecimalSeparator",
       "byte_size": 101,
       "code_ranges": [
         {
@@ -1540,7 +1540,7 @@
     {
       "member_evidence": "docs/ghidra/windows_manual_crt_retirement.md",
       "rva": 441568,
-      "symbol_name": "Crt_FloatingEntryBCE0",
+      "symbol_name": "Crt_TrimTrailingFractionZeros",
       "byte_size": 89,
       "code_ranges": [
         {
@@ -1555,7 +1555,7 @@
     {
       "member_evidence": "docs/ghidra/windows_manual_crt_retirement.md",
       "rva": 441664,
-      "symbol_name": "Crt_FloatingEntryBD40",
+      "symbol_name": "Crt_IsDoubleNonNegativeOrUnordered",
       "byte_size": 23,
       "code_ranges": [
         {
@@ -1570,7 +1570,7 @@
     {
       "member_evidence": "docs/ghidra/windows_manual_crt_retirement.md",
       "rva": 441696,
-      "symbol_name": "Crt_FloatingEntryBD60",
+      "symbol_name": "Crt_ParseFloatOrDoubleBits",
       "byte_size": 76,
       "code_ranges": [
         {
@@ -1660,7 +1660,7 @@
     {
       "member_evidence": "docs/ghidra/windows_manual_crt_retirement.md",
       "rva": 442624,
-      "symbol_name": "Crt_FloatingEntryC100",
+      "symbol_name": "Crt_DispatchFloatFormat",
       "byte_size": 101,
       "code_ranges": [
         {
@@ -5856,25 +5856,25 @@
       "rva": 441456,
       "byte_size": 101,
       "sha256": "53b1742dd4fef869079678303082f53cdabe8bfdda069e6c4269fe43bd532650",
-      "symbol": "_Crt_FloatingEntryBC70"
+      "symbol": "_Crt_InsertDecimalSeparator"
     },
     {
       "rva": 441568,
       "byte_size": 89,
       "sha256": "8ef46ba5fbe79a8e9bcc55b5594ce751a986c4ccf7ec2335261ff040806eff07",
-      "symbol": "_Crt_FloatingEntryBCE0"
+      "symbol": "_Crt_TrimTrailingFractionZeros"
     },
     {
       "rva": 441664,
       "byte_size": 23,
       "sha256": "9573bd8582c1ac0e612f75240ab5a8635200dcb4e3489787e941b3473ba14c42",
-      "symbol": "_Crt_FloatingEntryBD40"
+      "symbol": "_Crt_IsDoubleNonNegativeOrUnordered"
     },
     {
       "rva": 441696,
       "byte_size": 76,
       "sha256": "86c8ab87cfdfff3383167b952ce5a1feb28c4cfc02149c480e9782469a61763b",
-      "symbol": "_Crt_FloatingEntryBD60"
+      "symbol": "_Crt_ParseFloatOrDoubleBits"
     },
     {
       "rva": 441776,
@@ -5910,7 +5910,7 @@
       "rva": 442624,
       "byte_size": 101,
       "sha256": "5aa2c156649930365f884bba9d9f077e4dc7816e7ed5592e262e48c24e5a79b9",
-      "symbol": "_Crt_FloatingEntryC100"
+      "symbol": "_Crt_DispatchFloatFormat"
     },
     {
       "rva": 442736,

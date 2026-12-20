@@ -42,11 +42,11 @@ DATA = {
     "_g_nativeBackbufferCount": COUNT, "_g_nativeSurfaceWidth": WIDTH,
     "_g_nativeSurfaceHeight": HEIGHT, "_g_nativeSurfaceBitDepth": DEPTH,
     "_g_gameStartupText": STARTUP_TEXT, "_g_gameErrorMessage": ERROR, "_g_gameGraphicsInitErrorFlag": GRAPHICS_ERROR,
-    "_g_gamePaletteBuffer553470": PALETTE, "_g_gameWidth553000": GAME_WIDTH, "_g_gameHeight563C10": GAME_HEIGHT,
-    "_g_gameSurfaceBuffer563DB0": BUFFER, "_g_pSysGfxSpriteTable": TABLE_SLOT, "_g_sysGfxSpriteTableData": TABLE,
+    "_g_gamePaletteBuffer": PALETTE, "_g_gameWidth": GAME_WIDTH, "_g_gameHeight": GAME_HEIGHT,
+    "_g_gameSurfaceBuffer": BUFFER, "_g_pSysGfxSpriteTable": TABLE_SLOT, "_g_sysGfxSpriteTableData": TABLE,
     "_g_gameVersionNumber": VERSION, "_g_logEchoToStdout": ECHO, "_g_logWriteToFile": LOG_FILE,
     "_g_pSysGfxPic": PICTURE_SLOT, "_g_gameSysGfxHandles": HANDLES, "_g_gameMouseCursorHandle": CURSOR,
-    "_g_gameStateArray54F920": STARTUP_WORDS, "_g_pSysCol": COLOR_SLOT,
+    "_g_gameStateArray": STARTUP_WORDS, "_g_pSysCol": COLOR_SLOT,
 }
 CALLER_WORDS = (0x639394, 0x563C3C, 0x563D9C, 0x553290, 0x525E5C, 0x563BF4, GRAPHICS_ERROR)
 OBSERVED = (

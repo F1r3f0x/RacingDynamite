@@ -1,6 +1,6 @@
 {
   "rva": 367936,
-  "symbol": "sub_00459D40",
+  "symbol": "Network_ResetSetupDialogState",
   "owner": "decomp/src/network.c",
   "form": "c",
   "verdict": "accepted",
@@ -21,13 +21,13 @@
     "Modeled faults establish first protected address/width, attempted operation and partial state, not native exception PC, private frames, asynchronous recovery or native exception handling. Arbitrary aliases, MMIO/concurrency, unmapped cases beyond those selected, unmasked FP traps and arbitrary incoming states remain outside coverage. Whole-game controls separately documented on a9ae24d predate this setup change and do not establish its call count."
   ],
   "fixtures": {
-    "tests/network_setup/run.py": "f3beb1a1341850a0c94bf22263461e1a91ebb825ec8a9ffd2ed6f4adc019edfe",
+    "tests/network_setup/run.py": "fecb8adca1b147d9c9dd084b1c1474b392b36cd707dcff441996c903e4e1ca2f",
     "tests/memory_digest.py": "158eca48eb8feaa4dbb1d05f56eccdcce3d25e61347682f4d997a22282f9a2b2",
-    "tests/network_setup/oracle.py": "eb93bb45b6f401c2890705c2bdd45464f79c58594ae9dea735724dc28f862ca8",
+    "tests/network_setup/oracle.py": "5d6e7af06e879f889412481f7ae4ae2872c3a74a39bc642179b77f0891736313",
     "tests/network_setup/original_controls.py": "fbd3a0161031903a3fccb90aa87a10d65795142c85eb55aa9bbf7f77f6e3aaa3",
-    "tests/network_setup/native_reference.py": "80f6c4d268f819350ae9327e1c4669fd5d44f3b2e0e44400cee1ef27d2d843d9",
-    "tests/network_setup/native_controls.py": "67c5780f588b58703150e9dd7dc3b494102b333a19e68b1cdc6c4354864793a9",
-    "tests/network_setup/caller.c": "dd0443bc09f1b7b25cfa01fa174a2cca4a5850cb24fafa084e70c12b1cf8d727",
+    "tests/network_setup/native_reference.py": "ae9010b42e922377329bca507d9ee342e129a256025258adeadc88c72963376d",
+    "tests/network_setup/native_controls.py": "32c2b8b5e0158102b3fe8858bab810376e4716b9473d60f32a1ea56f51141303",
+    "tests/network_setup/caller.c": "6b5f21602a418e5231e686a24715d146ba6a77f9d92f15c4d70f2c8b4eb46c5b",
     "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
     "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
     "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82",
@@ -36,13 +36,13 @@
     "tools/windows_tracking.py": "9c9c4fcf86246173048f5aab5f50ab1eba1218f6567c207fe91b8a574a701a38"
   },
   "review": {
-    "commit": "c10202a4b1d6089c77d153631bd05231e32c5a9f",
+    "commit": "01e57e087234991544a8d7fa58b29ab7a9f112ab",
     "source_snapshot_kind": "tree",
-    "source_ref": "refs/candidates/network-setup/formal-v1",
-    "result": "build/network-setup/06791274cc144b87a2ca16e6b4a940f7/result.json",
-    "result_sha256": "7ea5acd3487c17b70816cd0491811f11fa02cd0839c512dfac851485b29a4e00",
-    "owner_sha256": "327cbc75b5d51cc5e85b47e4bf52a9f0613b37b024bff1844759668da159eed8",
-    "link_report_sha256": "bc3a532a9b39d36b027720d176c092c6fabdcd001128dbdfaa267c37beff5685",
+    "source_ref": "refs/candidates/rename-final-v1",
+    "result": "build/network-setup/3c1171911a2a432483929c836d15c0ce/result.json",
+    "result_sha256": "c8c4a8091cd14fb1fbed476f4b42b0cd6313a36135c59c6df7756a216136101e",
+    "owner_sha256": "7d7d36bf60fb20122075f6fcd5561ea7619c06e33a8c3ab9e14f7c0b9739b7ad",
+    "link_report_sha256": "1a4b9ac265f85ea8172589249b3cc1ef4f97c9e3b0806e4e798196946346ce9f",
     "cases_sha256": "5df9542c17980d8ed861aa26c276ac5ff2c582410bf2b513e94541cb56563aed",
     "cases": 102,
     "mutation_detections": 94,
@@ -50,5 +50,6 @@
       "candidate": 0,
       "negative": 181
     }
-  }
+  },
+  "baseline_symbol": "sub_00459D40"
 }

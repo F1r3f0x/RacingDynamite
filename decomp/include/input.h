@@ -24,7 +24,6 @@ void Input_PollNative(void); /* VA0x00455EF0 */
 void Input_DispatchKeyNative(int pressed, int scan_code); /* VA0x004560C0 */
 void Input_QueueCharacterNative(int unused, int scan_code); /* VA0x004560E0 */
 char *Input_MatchCheatCode(char *code); /* VA0x00456120 */
-#define sub_00456120 Input_MatchCheatCode
 void __stdcall Input_TimerCallbackNative(unsigned int timer_id, unsigned int message,
     unsigned long user, unsigned long value1, unsigned long value2); /* VA0x00456160 */
 

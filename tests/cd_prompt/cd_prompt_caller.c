@@ -60,7 +60,7 @@ static int present(const unsigned char *source, int pitch, int x, int y, int wid
     unsigned i;
     unsigned expected = presents == 1 ? 0 : 0xa5;
 
-    if (presents > 2 || source != g_gameSurfaceBuffer563DB0 || pitch != 33 ||
+    if (presents > 2 || source != g_gameSurfaceBuffer || pitch != 33 ||
         x != 0 || y != 0 || width != 33 || height != 31 ||
         destination != &g_nativePrimarySurface || dx != 0 || dy != 0 ||
         glyphs != (presents == 0 ? 2u : presents == 1 ? 3u : 5u) ||
@@ -105,23 +105,23 @@ int main(void)
     g_gameLanguageId = 0;
     g_spriteDraw = draw;
     g_surfaceCopyPixels = present;
-    g_raceViewportMode4949C4 = 1;
-    g_gameWidth553000 = 33;
-    g_gameHeight563C10 = 31;
+    g_raceViewportMode = 1;
+    g_gameWidth = 33;
+    g_gameHeight = 31;
     g_gameMainState = 2;
     g_nativeStage = 1;
-    g_gameStateFlag5530DC = 1;
-    memset(g_gameSurfaceBuffer563DB0, 0xA5, 33 * 31 + 1);
+    g_gameStateFlag = 1;
+    memset(g_gameSurfaceBuffer, 0xA5, 33 * 31 + 1);
     Game_StateDispatcher();
     if (glyphs != 3 || presents != 2 || polls != 1 || g_gameMainState != 2 ||
-        g_nativeStage != 1 || g_gameStateFlag5530DC != 1)
+        g_nativeStage != 1 || g_gameStateFlag != 1)
         return 46;
 
     escape = 1;
-    memset(g_gameSurfaceBuffer563DB0, 0xA5, 33 * 31 + 1);
+    memset(g_gameSurfaceBuffer, 0xA5, 33 * 31 + 1);
     Game_StateDispatcher();
     if (glyphs != 5 || presents != 3 || polls != 2 || g_gameMainState != 0 ||
-        g_nativeStage != 2 || g_gameStateFlag5530DC != 0 || g_gameSurfaceBuffer563DB0[0] != 0xa5 ||
+        g_nativeStage != 2 || g_gameStateFlag != 0 || g_gameSurfaceBuffer[0] != 0xa5 ||
         g_nativeCharacterQueueCursor != queue + 1)
         return 47;
     return 0;

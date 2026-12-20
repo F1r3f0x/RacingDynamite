@@ -16,7 +16,7 @@ int main(void)
     g_pGamePlayers = player;
     g_pGameRacerStates = car;
     g_pVehicleCameraStates = camera;
-    g_ActiveVehicleIndex = g_leaderVehicle4949A4 = g_IsSplitScreen = 0;
+    g_ActiveVehicleIndex = g_leaderVehicle = g_IsSplitScreen = 0;
     g_soundDisabled = 1;
     memset(g_SceneryParticles, 0, sizeof(g_SceneryParticles));
     memset((void *)&g_raceParticleScratch, 0x5a, 100);

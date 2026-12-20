@@ -41,7 +41,7 @@ static void __cdecl race_wave_timer(int32_t a, int32_t b, int32_t c, double d)
 static void __cdecl race_wave_volume(int32_t a, int32_t b, int32_t c, double d)
 {
     (void)a; (void)b; (void)c; (void)d;
-    Race_DrawTransitionWave((int32_t)g_resetMusicVolume552F4C);
+    Race_DrawTransitionWave((int32_t)g_resetMusicVolume);
 }
 
 static CallWindow window(int menu, int offset, int index)
@@ -92,9 +92,9 @@ static void init(void)
     for (i=0; i<sizeof(lookup); ++i)
         lookup[i] = (uint8_t)(i*7+((i>>8)^0x6a)*5+31);
     g_gameViewGradientTable = gradient;
-    g_pShadeTable5DFE64 = lookup;
-    g_menuUnknown4be610 = lookup;
-    g_menuFrameBuffer = g_gameSurfaceBuffer563DB0;
+    g_pShadeTable = lookup;
+    g_menuShadeTablePtr = lookup;
+    g_menuFrameBuffer = g_gameSurfaceBuffer;
     g_menuAudioEnabled = 0;
 }
 
@@ -102,7 +102,7 @@ static uint32_t signature(void)
 {
     uint32_t i, value = 0xffffffff;
     for (i=0; i<sizeof(initial); ++i)
-        value = (value >> 8) ^ crc_table[(value ^ g_gameSurfaceBuffer563DB0[i]) & 255];
+        value = (value >> 8) ^ crc_table[(value ^ g_gameSurfaceBuffer[i]) & 255];
     return ~value;
 }
 
@@ -122,14 +122,14 @@ int main(void)
             const Example *p = frames+i;
             int mode = p->width == 320 ? 0 : p->width == 640 ? 1 : 2;
             g_menuResolutionMode = mode;
-            g_gameWidth553000 = g_screenResolutions[mode].width = p->width;
-            g_gameHeight563C10 = g_screenResolutions[mode].height = p->height;
+            g_gameWidth = g_screenResolutions[mode].width = p->width;
+            g_gameHeight = g_screenResolutions[mode].height = p->height;
             g_RaceTimer_P2 = p->progress;
-            g_resetMusicVolume552F4C = p->progress;
+            g_resetMusicVolume = p->progress;
             for (pc=0; pc<2; ++pc) {
                 uint32_t crc;
                 unsigned int flags = pc ? _PC_53 : _PC_64;
-                memcpy(g_gameSurfaceBuffer563DB0, initial, sizeof(initial));
+                memcpy(g_gameSurfaceBuffer, initial, sizeof(initial));
                 _controlfp(flags, _MCW_PC | _MCW_RC);
                 _clearfp();
                 run(0, 0, 0, (double)p->progress);

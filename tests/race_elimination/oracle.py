@@ -18,7 +18,7 @@ RACERS,ALTERNATE,SEED=0x782000,0x792000,0x7b0000
 SCRATCH,ROOT,NUMBERS=0x639330,0x5daffc,0x47abe8
 RAND=0x4694e0
 CALLS={'_Random_GetUnitFloat':0x446180,'__ftol':0x46950c,'_Race_PublishSceneryParticle':0x434380}
-PUBLIC={'_g_pGameRacerStates':ROOT,'_g_raceParticleScratch':SCRATCH,'_g_raceRandomParticleFrames':0x4982a8,'_g_raceEffectFrames498118':0x498118}
+PUBLIC={'_g_pGameRacerStates':ROOT,'_g_raceParticleScratch':SCRATCH,'_g_raceRandomParticleFrames':0x4982a8,'_g_raceEffectFrames':0x498118}
 for i,name in enumerate(['Fixed','Velocity','FrameJitter','SpinRange','SpinBias','AngleScale','Chance','ExtraSpinRange','ExtraSpinBias']):PUBLIC['_g_raceElimination'+name]=NUMBERS+8*i
 def db(v):return struct.unpack('<Q',struct.pack('<d',v))[0]
 def locked_crt_rng(root,image):

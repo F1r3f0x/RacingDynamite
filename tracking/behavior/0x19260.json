@@ -14,8 +14,8 @@
     "Oversized files, more than eight racers, invalid table indices and pointers, unbounded names, arbitrary callbacks, volatile registers, x87 status flags, private stack layout, CD playback and gameplay."
   ],
   "fixtures": {
-    "tests/stage_settings/run.py": "0e9918a94a58af7b738ca1a8ea612d84630980de02c07faef590ba236363dbaf",
-    "tests/stage_settings/caller.c": "d5395350393bd9ef4474806d50d6ee125d5d17a56a148ce1ecd3fb752518ab5d",
+    "tests/stage_settings/run.py": "5028e1a2cb2537d344c435d452e78aa7d374ee1d202cfb4a788be4e03eccb641",
+    "tests/stage_settings/caller.c": "e92c62181f1a58baed680d7c72cba75a451bb6c07244b4426aefb1ffd4dcbd02",
     "tools/matching_build.py": "d6ad9db64c388a16a6c8c011e40fe208d1dec37080c99e68694155ddb17172e9",
     "tests/font_scan/contract.py": "cbf095437b152f8ff33f0a735545b43c35afc7266c56aa34692858ef423128f4",
     "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
@@ -28,14 +28,14 @@
     "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
   },
   "review": {
-    "commit": "03c07274f12a6910850d5e1a69fcdd90b80b7ab3",
+    "commit": "01e57e087234991544a8d7fa58b29ab7a9f112ab",
     "source_snapshot_kind": "tree",
-    "source_ref": "refs/candidates/rename-lisa3d-v1",
-    "result": "build/stage-settings/b3678aa05ef84e2d872a514b3baa181e/result.json",
-    "result_sha256": "2a483c5a309251e17d827dcdbf5e06243cfb7e8835ba557cf05ba0127c28d010",
-    "owner_sha256": "56e8090166620fb03315095edcea6b734aa52669d05e173b6fe0b38fd7c0fa6d",
-    "link_report_sha256": "79e480aff99bf2db539b96f6ee09b3eb8b85a290368137d967b64d478356abc1",
-    "cases_sha256": "201f3aa7dea6ec5e26026521414070d4d535a6efde1ee08857e405882eb46d8f",
+    "source_ref": "refs/candidates/rename-final-v1",
+    "result": "build/stage-settings/4451c324786c4abeb9ac80283a5980c8/result.json",
+    "result_sha256": "e3a8b07b13311572c1cf03e29515605eea100fbdf53e70ae20bbc2a1275aaaa5",
+    "owner_sha256": "b7302b034c9e5ced8c95bd53473ac398fff3691d65d247fda353230c0ea70c8a",
+    "link_report_sha256": "7f99052a826a807e1902304cb38fe13690ab4a282bf108625874455eb51c32d1",
+    "cases_sha256": "39aff60eec94658e605b872da43cbc3df78bc576b390d961ba25d18e842b86fa",
     "cases": 197,
     "mutation_detections": 97,
     "native_exit_codes": {

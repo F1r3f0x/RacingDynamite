@@ -3258,7 +3258,7 @@ extern int Unknown_558d0(void);
 extern int Timer_Init(void);
 extern void Unknown_558ec(void);
 
-int g_MainFlag_E73B0 = 0;
+int g_mainInitFlag = 0;
 
 /**
  * @original main (MAINDOS.EXE @ 0x00010010, main.c)
@@ -3274,7 +3274,7 @@ int main(int argc, char **argv) {
         BootLog("[MAINDOS] Engine core subsystems initialized.");
         if (Input_InitKeyboard(0x15e, 0x46) != 0) {
             BootLog("[MAINDOS] Display mode set (320x200 8bpp). Starting high-resolution PIT timer...");
-            g_MainFlag_E73B0 = 1;
+            g_mainInitFlag = 1;
             
             Timer_Init();
             BootLog("[MAINDOS] Entering main loop dispatcher...");

@@ -13,8 +13,8 @@
     "Unmasked FP exceptions, arbitrary faulting pointers, and end-to-end gameplay."
   ],
   "fixtures": {
-    "tests/menu_tick/run.py": "9d8940dbc43b8ca2dee3c725262a6662370de74afdf1ca7ff2302c5473b15f31",
-    "tests/menu_tick/caller.c": "9bd754a4330422c752dcbb384ca3a598cc2ac65400b0adfee46cc2ded5c05bad",
+    "tests/menu_tick/run.py": "9f57c9980140727d771f54dcf98793ed717fbc6dedcd35c1a21a2ff7b75ed65f",
+    "tests/menu_tick/caller.c": "32d932e3b2d365b1232fccb0afbb67bfbd670807a4e9f134d3e339abfa1fa85d",
     "tests/integer_edges/run.py": "358d6a88b96fca49e4da817f5f6766bd7e94ef09abccff1404cb66cbf3b25dfb",
     "tests/font_scan/contract.py": "cbf095437b152f8ff33f0a735545b43c35afc7266c56aa34692858ef423128f4",
     "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
@@ -27,13 +27,13 @@
     "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
   },
   "review": {
-    "commit": "cdb1a89d590f0b22aac23b23638c77c5f63167a8",
+    "commit": "01e57e087234991544a8d7fa58b29ab7a9f112ab",
     "source_snapshot_kind": "tree",
-    "source_ref": "refs/candidates/menu-tick-frame-v1",
-    "result": "build/menu-tick/c03849a3e39546a4a05bc56993c047d8/result.json",
-    "result_sha256": "68b6620dafc8d600adf943c609949149aa1434f9590ccce82d78484a91991229",
-    "owner_sha256": "4edc7777984764e753246fff128ab61f539fc28f96168e4468ab0c325c485ea2",
-    "link_report_sha256": "62bfaabccd213fa3ac4a30e47b23d02da1c2c3eb532b3431f7777acfd5210360",
+    "source_ref": "refs/candidates/rename-final-v1",
+    "result": "build/menu-tick/61277a76d00e443d8b8e383ea88afd4d/result.json",
+    "result_sha256": "cebd64a4c7a2ef378d5bd57eec03a6f570610ae57a6dffea31b0667991a4ed0c",
+    "owner_sha256": "fd0e7e41870141f58c96838d43dc93e0ca960d314b52923e09e859e20e87f0a5",
+    "link_report_sha256": "1a4b9ac265f85ea8172589249b3cc1ef4f97c9e3b0806e4e798196946346ce9f",
     "cases_sha256": "1881632d70a39d3e0e61ce3a67bbf3be76dadfed8d8948205cbb78fb130b15e0",
     "cases": 20,
     "mutation_detections": 1,

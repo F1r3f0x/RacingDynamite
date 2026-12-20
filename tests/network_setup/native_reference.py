@@ -11,7 +11,7 @@ def render(root):
  assert digest(body)=='605c37e7aefabf0a4ed43779b7f95562ea58ccede176a92805b6d75387350c00'
  assert digest(pe.get_data(0x4610,290))=='f700152c6fb9fc9e1952464ea062ee0dbeba544a3cea1323b659c706019c04ff'
  op,disp=struct.unpack('<Bi',pe.get_data(0x4673,5));assert op==0xe8 and 0x404678+disp==entry
- exact={0x50f9e4:'g_multiplayerMode',0x4baaf8:'g_networkState4baaf8',0x4baafc:'g_networkState4baafc',0x50f7a8:'g_networkPlayerCount',0x510bec:'g_networkEnumCount',0x4bab00:'g_networkState4bab00',0x4c5398:'g_nativeWindowInstance',0x45a3c0:'Network_DialogProcedure',0x64c3f4:'DIALOG_IAT'}
+ exact={0x50f9e4:'g_multiplayerMode',0x4baaf8:'g_networkFlagPrimary',0x4baafc:'g_networkFlagSecondary',0x50f7a8:'g_networkPlayerCount',0x510bec:'g_networkEnumCount',0x4bab00:'g_networkSessionActive',0x4c5398:'g_nativeWindowInstance',0x45a3c0:'Network_DialogProcedure',0x64c3f4:'DIALOG_IAT'}
  ranges=[(0x50f810,200,'g_networkLocalState'),(0x50f7b0,92,'g_networkPlayerIds'),(0x50f988,92,'g_networkEnumActive'),(0x50f8d8,92,'g_networkEnumPlayerIds'),(0x50f9f0,2300,'g_networkEnumRecords'),(0x5102f0,2300,'g_networkPlayerRecords')]
  def resolve(addr):
   if addr in exact:return exact[addr],0

@@ -23,7 +23,7 @@ assert os.environ.get('RACING_BUILD_SCRATCH') and __debug__
 owner='decomp/src/network.c';spec=CONTRACTS['network-setup-v1'];oracle=Oracle(ROOT)
 out=ROOT/spec.evidence_dir/uuid4().hex;out.mkdir(parents=True)
 print('Contract evidence:',out,flush=True)
-source=(ROOT/owner).read_bytes();negative=mutate_statement(source,'sub_00459D40','g_networkState4bab00 = 1;','1','2')
+source=(ROOT/owner).read_bytes();negative=mutate_statement(source,'Network_ResetSetupDialogState','g_networkSessionActive = 1;','1','2')
 manifest_path=args.owner_manifest.resolve() if args.owner_manifest else build_contract_owner(ROOT,owner)
 manifest=json.loads(manifest_path.read_bytes());candidate=manifest['objects'][owner]
 receipt=owner_evidence(ROOT,manifest_path,owner,spec.rva);assert manifest['inputs'][owner]==digest(source)

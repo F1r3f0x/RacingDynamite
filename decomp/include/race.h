@@ -28,15 +28,15 @@ extern uint8_t * volatile g_pTrackCOL; /* VA 0x0054F900 */
 extern uint8_t * volatile g_pActiveTAB; /* VA 0x00563BE4 */
 extern uint8_t * volatile g_pGameRacerStates; /* VA 0x005DAFFC */
 extern int32_t g_NumRacers; /* VA 0x006192F0 */
-extern volatile double g_raceOrderingElapsedTime5285D8; /* VA 0x005285D8; 250-second standings branch input */
-extern volatile int32_t g_raceOrderingModeFlag553068; /* VA 0x00553068; exact trigger value is 1 */
-extern volatile int32_t g_raceOrderingTrackIndex552F54; /* VA 0x00552F54 */
-extern uint8_t * volatile g_pRaceOrderingTrackRecords563D7C; /* VA 0x00563D7C */
-extern volatile int32_t g_raceOrderingResult6035E0; /* VA 0x006035E0; output codes 1 or 2 */
-extern volatile int32_t g_raceOrderingResetState5530E0; /* VA 0x005530E0; reset to zero on entry */
-extern volatile int32_t g_gameMode527F6C; /* VA 0x00527F6C */
-extern volatile double g_raceTime553090; /* VA 0x00553090 */
-extern volatile int32_t g_raceHudFontLayoutIndex527F2C; /* VA 0x00527F2C */
+extern volatile double g_raceOrderingElapsedTime; /* VA 0x005285D8; 250-second standings branch input */
+extern volatile int32_t g_raceOrderingModeFlag; /* VA 0x00553068; exact trigger value is 1 */
+extern volatile int32_t g_raceOrderingTrackIndex; /* VA 0x00552F54 */
+extern uint8_t * volatile g_pRaceOrderingTrackRecords; /* VA 0x00563D7C */
+extern volatile int32_t g_raceOrderingResult; /* VA 0x006035E0; output codes 1 or 2 */
+extern volatile int32_t g_raceOrderingResetState; /* VA 0x005530E0; reset to zero on entry */
+extern volatile int32_t g_gameMode; /* VA 0x00527F6C */
+extern volatile double g_raceTime; /* VA 0x00553090 */
+extern volatile int32_t g_raceHudFontLayoutIndex; /* VA 0x00527F2C */
 extern volatile int32_t g_ScreenSizeSetting; /* VA 0x00527F28 */
 extern volatile int32_t g_IsSplitScreen; /* VA 0x0055306C */
 extern int32_t g_ActiveFontColor; /* VA 0x0054F9D4 */
@@ -71,22 +71,22 @@ extern GfxSpriteHandle * volatile g_raceHudAlternateHandles[4][3]; /* VA 0x00528
 extern GfxSpriteHandle * volatile g_raceHudTallHandle; /* VA 0x005287EC */
 extern GfxSpriteHandle * volatile g_raceHudWideTallHandle; /* VA 0x005287F0 */
 extern GfxSpriteHandle * volatile g_raceHudMarkerHandle; /* VA 0x005287F4 */
-extern char g_raceFormattedTime4CD888[16]; /* VA 0x004CD888 */
-extern uint8_t g_raceFadedPalette4CD8A8[768]; /* VA 0x004CD8A8 */
-extern int32_t g_leaderVehicle4949A4; /* VA 0x004949A4 */
-extern int32_t g_leaderDebounceTimer4949A8; /* VA 0x004949A8 */
+extern char g_raceFormattedTime[16]; /* VA 0x004CD888 */
+extern uint8_t g_raceFadedPalette[768]; /* VA 0x004CD8A8 */
+extern int32_t g_leaderVehicle; /* VA 0x004949A4 */
+extern int32_t g_leaderDebounceTimer; /* VA 0x004949A8 */
 extern volatile int32_t g_ActiveVehicleIndex; /* VA 0x005285C0 */
 extern uint8_t * volatile g_pVehicleCameraStates; /* VA 0x00563D54 */
 extern volatile double g_RaceTimer_P2; /* VA 0x00552E48 */
-extern double g_carSpeedThresholds492418[12]; /* VA 0x00492418 */
-extern double g_carSpeedScales492478[12]; /* VA 0x00492478 */
-extern int32_t g_carCameraDivisors4924D8[12]; /* VA 0x004924D8 */
-extern uint8_t * volatile g_pShadeTable5DFE64; /* VA 0x005DFE64 */
-extern uint8_t * volatile g_pGameSurfaceBuffer563D40; /* VA 0x00563D40 */
-extern volatile int32_t g_variable55307C; /* VA 0x0055307C */
-extern int32_t g_variable494980; /* VA 0x00494980 */
+extern double g_carSpeedThresholds[12]; /* VA 0x00492418 */
+extern double g_carSpeedScales[12]; /* VA 0x00492478 */
+extern int32_t g_carCameraDivisors[12]; /* VA 0x004924D8 */
+extern uint8_t * volatile g_pShadeTable; /* VA 0x005DFE64 */
+extern uint8_t * volatile g_pGameSurfaceBuffer; /* VA 0x00563D40 */
+extern volatile int32_t g_raceMemoryPool; /* VA 0x0055307C */
+extern int32_t g_raceMemoryBytesAllocated; /* VA 0x00494980 */
 /* These callers observe or publish the live accounting word between other stores. */
-#define RACE_LIVE_ALLOCATION_BYTES (*(volatile int32_t *)&g_variable494980)
+#define RACE_LIVE_ALLOCATION_BYTES (*(volatile int32_t *)&g_raceMemoryBytesAllocated)
 extern volatile int32_t g_ConfirmationPromptType; /* VA 0x00601674 */
 extern volatile int32_t g_racePaused; /* VA 0x00494990 */
 extern volatile int32_t g_racePauseElapsedMilliseconds; /* VA 0x00525E48 */
@@ -153,7 +153,7 @@ void Race_ShadeBlit(
 ); /* VA 0x00446240 */
 void Race_DrawPauseMenu(void); /* VA 0x004383B0 */
 void Race_DrawConfirmDialog(void); /* VA 0x00438880 */
-extern volatile int32_t g_raceViewportMode4949C4; /* VA 0x004949C4 */
+extern volatile int32_t g_raceViewportMode; /* VA 0x004949C4 */
 void Race_PresentScreen(void); /* VA 0x00446410 */
 void Race_PresentScreenThunk(void); /* VA 0x0043E6C0 */
 int32_t Race_ExecuteRasterCommands(const volatile MenuRasterContext *context); /* VA 0x00438030 */
@@ -168,10 +168,10 @@ extern ScreenScaleFactor g_viewportScreenScaleTable[4]; /* VA 0x004949F0 */
 extern volatile int32_t g_SplitScreenMode; /* VA 0x00552F58 */
 extern volatile int32_t g_CameraViewportWidth; /* VA 0x005285C4 */
 extern volatile int32_t g_CameraViewportHeight; /* VA 0x00552F50 */
-extern volatile int32_t g_raceProjectionWidth552D80; /* VA 0x00552D80 */
-extern volatile int32_t g_raceProjectionHeight552F5C; /* VA 0x00552F5C */
-extern volatile int32_t g_raceProjectionScaleX498478; /* VA 0x00498478 */
-extern volatile int32_t g_raceProjectionScaleY49847C; /* VA 0x0049847C */
+extern volatile int32_t g_raceProjectionWidth; /* VA 0x00552D80 */
+extern volatile int32_t g_raceProjectionHeight; /* VA 0x00552F5C */
+extern volatile int32_t g_raceProjectionScaleX; /* VA 0x00498478 */
+extern volatile int32_t g_raceProjectionScaleY; /* VA 0x0049847C */
 extern uint8_t * volatile g_pVehicleConfigs; /* VA 0x005DAFF4 */
 extern volatile int32_t g_WeatherActive[2]; /* VA 0x00552F30 */
 extern volatile int32_t g_WeatherViewportCount; /* VA 0x0054F98C */
@@ -192,8 +192,8 @@ extern volatile double g_CameraPosZ; /* VA 0x00553288 */
 extern volatile double g_CameraAngleX; /* VA 0x006192F8 */
 extern volatile double g_CameraAngleY; /* VA 0x00619318 */
 extern volatile double g_CameraAngleZ; /* VA 0x00619308 */
-extern volatile int32_t g_variable5532B0; /* VA 0x005532B0 */
-extern const uint8_t * volatile g_pHudFontData525E58; /* VA 0x00525E58 */
+extern volatile int32_t g_raceConfirmDialogActive; /* VA 0x005532B0 */
+extern const uint8_t * volatile g_pHudFontData; /* VA 0x00525E58 */
 void Race_DrawDebugCoords(void); /* VA 0x0043EC70 */
 void Race_LoadStage1(void); /* VA 0x00418B70 */
 void Race_LoadSavedSettings(void); /* VA 0x00419260 */
@@ -202,18 +202,14 @@ extern volatile int32_t g_raceFallbackOrder[8]; /* VA 0x004972B0 */
 void Race_LoadTrackAssets(void); /* VA 0x00418DD0 */
 void Race_LoadStage2(void); /* VA 0x00418BE0 */
 void Race_InitTrackSegments(void); /* VA 0x0041B360 */
-#define sub_0041B360 Race_InitTrackSegments
 int32_t Race_BuildRoadSequence(void); /* VA 0x00416250 */
 void Race_DrawLoadingProgress(int32_t progress); /* VA 0x00418A60 */
-#define sub_00418A60 Race_DrawLoadingProgress
 void Race_InitTransparencyTable(void); /* VA 0x0041B400 */
-#define sub_0041B400 Race_InitTransparencyTable
-extern uint8_t * volatile g_variable563CF8; /* VA 0x00563CF8 */
+extern uint8_t * volatile g_pRaceTextureRawBuffer; /* VA 0x00563CF8 */
 extern uint8_t * volatile g_pLisaTransparencyLUT; /* VA 0x0063C5B4 */
 extern uint8_t * volatile g_pLisaShadeTable; /* VA 0x0063C5F4 */
 void Race_SetupVehicles(void); /* VA 0x0041D190 */
 void Race_InitVehicleConfigs(void); /* VA 0x0041E740 */
-#define sub_0041E740 Race_InitVehicleConfigs
 void Race_InitSoundSystem(void); /* VA 0x0041F9B0 */
 void Race_InitSceneAndCars(void); /* VA 0x0041B470 */
 void PosAnim_PrepareKeyframes(void); /* VA 0x004356D0 */
@@ -240,25 +236,21 @@ int32_t Race_PlaySpatialSound(int32_t bank, int32_t group, int32_t sample,
     int32_t loops, int32_t volume, int32_t frequency, int32_t priority,
     float source_x, float source_z); /* VA 0x0043E710 */
 void Race_InitSceneryObjects(void); /* VA 0x0041CD70 */
-#define sub_0041CD70 Race_InitSceneryObjects
 void Race_InitWeather(void); /* VA 0x0041CEA0; weather_init.c */
 void Race_ResetState(void); /* VA 0x0041FE60 */
 void Race_InitTrackModelGroups(void); /* VA 0x00420090 */
-#define sub_00420090 Race_InitTrackModelGroups
 void Race_LoadGhostData(void); /* VA 0x00420240 */
 void Race_ResetRacerTiming(void); /* VA 0x0041F8F0 */
-#define sub_0041F8F0 Race_ResetRacerTiming
 extern volatile uint32_t g_raceTrackBestTimeWords[2]; /* VA 0x0054F9B0 */
 void Race_LoadStage3(void); /* VA 0x00418C40 */
-#define sub_00418C40 Race_LoadStage3
 
-extern volatile uint8_t g_variable5531D0[176]; /* VA 0x005531D0 */
-extern char g_variable553790[32];              /* VA 0x00553790 */
-extern char g_variable552F40[32];              /* VA 0x00552F40 */
-extern volatile int32_t g_variable563C18;      /* VA 0x00563C18 */
-extern volatile int32_t g_raceExitFlag563D88;    /* VA 0x00563D88 */
-extern uint8_t * volatile g_variable525E94;       /* VA 0x00525E94 */
-extern char g_variable4953B8[6][30];         /* VA 0x004953B8 */
+extern volatile uint8_t g_raceControlCache[176]; /* VA 0x005531D0 */
+extern char g_currentTrackDir[32];              /* VA 0x00553790 */
+extern char g_currentTrackBaseName[32];              /* VA 0x00552F40 */
+extern volatile int32_t g_lastHotkeyScancode;      /* VA 0x00563C18 */
+extern volatile int32_t g_raceExitFlag;    /* VA 0x00563D88 */
+extern uint8_t * volatile g_pLoadingScreenPicture;       /* VA 0x00525E94 */
+extern char g_raceLocalizedLoadingLabels[6][30];         /* VA 0x004953B8 */
 extern uint32_t * volatile g_pActivePLC;           /* VA 0x0054F9CC */
 extern uint32_t * volatile g_pActiveMSH;            /* VA 0x00525E60 */
 extern uint32_t * volatile g_pCarsMSH;              /* VA 0x00527F34 */

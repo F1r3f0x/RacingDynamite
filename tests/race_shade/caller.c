@@ -12,7 +12,7 @@ static int capture(const unsigned char *pixels, int stride, int sx, int sy, int 
                    GfxSurfaceRecord *surface, int dx, int dy)
 {
     int x, y;
-    if (pixels != g_gameSurfaceBuffer563DB0 || stride != 320 || width != 320 || height != 200 ||
+    if (pixels != g_gameSurfaceBuffer || stride != 320 || width != 320 || height != 200 ||
         sx || sy || dx || dy || surface != &g_nativePrimarySurface)
         ExitProcess(40);
     for (y = 0; y < 200; ++y) {
@@ -41,13 +41,13 @@ int main(void)
     for (i = 0; i < sizeof(shades); ++i)
         shades[i] = (uint8_t)((i >> 8) * 3 + i);
 
-    memset(g_gameSurfaceBuffer563DB0, 0x53, 320 * 200);
-    g_pGameSurfaceBuffer563D40 = source;
-    g_variable525E94 = background;
-    g_pShadeTable5DFE64 = shades;
-    g_gameWidth553000 = 320;
-    g_gameHeight563C10 = 200;
-    g_raceViewportMode4949C4 = 1;
+    memset(g_gameSurfaceBuffer, 0x53, 320 * 200);
+    g_pGameSurfaceBuffer = source;
+    g_pLoadingScreenPicture = background;
+    g_pShadeTable = shades;
+    g_gameWidth = 320;
+    g_gameHeight = 200;
+    g_raceViewportMode = 1;
     g_surfaceCopyPixels = capture;
     g_SystemFonts[1] = 0;
     g_fonts[0].in_use = 1;

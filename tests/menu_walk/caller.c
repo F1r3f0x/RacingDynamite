@@ -13,7 +13,7 @@ static int configure(unsigned char *data, int stride, int width, int height, uns
         if (data != pixels + 0x25800 || height != 480)
             ExitProcess(45);
     } else {
-        if (data != g_gameSurfaceBuffer563DB0 || height != 200)
+        if (data != g_gameSurfaceBuffer || height != 200)
             ExitProcess(46);
         if (g_menuDrawPitch != 320 || g_menuDrawSurface != pixels + 0x25800)
             ExitProcess(41);
@@ -35,11 +35,11 @@ int main(void)
     g_fonts[0].in_use = 1;
     g_fonts[0].field_08 = 1;
     g_spriteConfigure = configure;
-    g_pGameSurfaceBuffer563D40 = pixels;
-    g_pShadeTable5DFE64 = shades;
-    g_gameWidth553000 = 320;
-    g_gameHeight563C10 = 200;
-    g_gameMode527F6C = 1;
+    g_pGameSurfaceBuffer = pixels;
+    g_pShadeTable = shades;
+    g_gameWidth = 320;
+    g_gameHeight = 200;
+    g_gameMode = 1;
     g_gameLanguageId = 0;
     g_AudioCdTrackMode = 0;
     Menu_ClearBackgroundNodes();

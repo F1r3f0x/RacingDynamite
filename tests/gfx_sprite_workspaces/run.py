@@ -106,11 +106,11 @@ if __name__ == '__main__':
             'gfx-sprite-workspaces-v1', owner, owner, '_Gfx_InitSpriteWorkspaces',
             Path(__file__).with_name('caller.c'), oracle,
             {'negative': (
-                '    Gfx_InitSpriteWorkspaceB();',
-                'Gfx_InitSpriteWorkspaceB();',
+                '    Gfx_InitSpriteWorkspaceSecondary();',
+                'Gfx_InitSpriteWorkspaceSecondary();',
                 '',
             )},
             emulated_entry=CANDIDATE,
-            targets={'_Gfx_InitSpriteWorkspaceA': STUB_A, '_Gfx_InitSpriteWorkspaceB': STUB_B},
+            targets={'_Gfx_InitSpriteWorkspacePrimary': STUB_A, '_Gfx_InitSpriteWorkspaceSecondary': STUB_B},
             check_linked_hook=linked_body,
         )

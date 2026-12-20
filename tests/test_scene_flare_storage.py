@@ -25,7 +25,7 @@ def scene_object(flags=0xc0000040, moved=False, duplicate=False, wrong=False, re
     for name, (value, _) in symbols:
         offset = len(names)
         names += name.encode() + b'\0'
-        if moved and name == '_g_racePathIntervals498480':
+        if moved and name == '_g_racePathIntervals':
             value += 4
         table += struct.pack('<IIIhHBB', 0, offset, value, 1, 0, 2, 0)
     struct.pack_into('<I', names, 0, len(names))

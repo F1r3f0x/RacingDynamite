@@ -898,7 +898,7 @@ void Menu_DrawTransitionWave(volatile double progress)
             pixel = surface + (uint32_t)row * width + column;
             color = *pixel;
             lighting = gradient[800 * shift + 400 - width / 2 + column];
-            shade = g_menuUnknown4be610;
+            shade = g_menuShadeTablePtr;
             *pixel = shade[(lighting << 8) + color];
             ++column;
         } while (modes[*mode].width > column);
@@ -1075,10 +1075,10 @@ void Menu_SetViewDistanceB(void *item, uint8_t event) {
 
 extern int32_t g_multiplayerMode;                        /* VA 0x0050F9E4 */
 extern MenuCarNetworkState g_menuCarNetworkState; /* VA 0x004BE6E0 */
-extern volatile int32_t g_menuUnknown63a3d8;               /* VA 0x0063A3D8 */
+extern volatile int32_t g_menuStateSlot57;               /* VA 0x0063A3D8 */
 extern volatile int32_t g_menuTickStepIndex;               /* VA 0x004BE878 */
 extern volatile MenuStoredDouble g_menuStepDeltaTime;    /* VA 0x004BE578 */
-extern void * volatile g_menuUnknown4be584;             /* VA 0x004BE584 */
+extern void * volatile g_menuAudioVoiceHandle;             /* VA 0x004BE584 */
 extern volatile MenuCdpStream g_menuCdpStream;           /* VA 0x004BE5B8 */
 extern uint8_t * volatile g_menuCdpFileBuffers[6];       /* VA 0x004BE880 */
 extern volatile uint32_t g_menuNetworkPacketBuffer[256]; /* VA 0x004C0B50 */
@@ -1102,7 +1102,7 @@ void Menu_ToggleScreenModeCallback(void *item, uint8_t event) {
         Audio_ResumeSound();
         g_nativeIsChangingDisplayMode = 0;
 
-        sub_00459D40();
+        Network_ResetSetupDialogState();
 
         g_nativeIsChangingDisplayMode = 1;
         Audio_SuspendSound();
@@ -1117,11 +1117,11 @@ void Menu_ToggleScreenModeCallback(void *item, uint8_t event) {
 
         if (g_multiplayerMode == 3 || g_multiplayerMode == 4) {
             Network_PollPlayers();
-            g_menuUnknown4be634 = 1;
+            g_menuStateSlot30 = 1;
             if (g_multiplayerMode != 3) {
-                g_menuUnknown4be634 = 2;
+                g_menuStateSlot30 = 2;
             }
-            g_menuUnknown4be718 = 0;
+            g_menuStateSlot34 = 0;
         } else {
             g_menuSettingsControl[1] = 1;
         }
@@ -1129,7 +1129,7 @@ void Menu_ToggleScreenModeCallback(void *item, uint8_t event) {
         g_menuSkipInitPresentation = 1;
         Menu_InitDisplayMode();
         Gfx_SetPaletteNative(g_menuActivePalette);
-        sub_0040CE90(g_menuUnknown4be710);
+        Menu_ResetCarPreviewState(g_menuStateSlot33);
     }
 }
 
@@ -1225,7 +1225,7 @@ extern uint8_t * volatile g_menuActivePalette;               /* VA 0x004BE5B0 */
 extern volatile int32_t g_menuLanguageIndex;                   /* VA 0x004BE60C */
 extern uint8_t * volatile g_menuTabRawBuffer; /* VA 0x004BE870 */
 extern uint8_t * volatile g_menuTabBuffer; /* VA 0x004BE86C */
-extern uint8_t * volatile g_menuUnknown4be610; /* Canonical zero view;original VA004BE610. */
+extern uint8_t * volatile g_menuShadeTablePtr; /* Canonical zero view;original VA004BE610. */
 
 
 #pragma data_seg(".MHEAD$P3")
@@ -1277,7 +1277,7 @@ int32_t Menu_InitMenuData(void)
     File_ReadAt(g_menuLookupFilename, lookup, 65536, 0);
     lookup = g_menuTabBuffer;
     mode = g_menuResolutionMode;
-    g_menuUnknown4be610 = lookup;
+    g_menuShadeTablePtr = lookup;
     g_spriteRenderLookup = lookup;
     width = g_screenResolutions[mode].width;
     Gfx_ConfigureDispatch(g_menuFrameBuffer, width, width, g_screenResolutions[mode].height, 8);
@@ -1304,51 +1304,51 @@ extern volatile MenuStoredDouble g_menuTimer598; /* VA 0x004BE598 */
 extern volatile MenuStoredDouble g_menuTimer5a8; /* VA 0x004BE5A8 */
 extern volatile MenuStoredDouble g_menuTimer850; /* VA 0x004BE850 */
 
-extern volatile int32_t g_menuUnknown4be828;                 /* VA 0x004BE828 */
-extern volatile int32_t g_menuUnknown4be72c;                 /* VA 0x004BE72C */
-extern volatile int32_t g_menuUnknown4be634;                 /* VA 0x004BE634 */
-extern volatile int32_t g_menuUnknown4be5a0;                 /* VA 0x004BE5A0 */
-extern uint8_t * volatile g_menuUnknown4be580;            /* VA 0x004BE580 */
-extern uint8_t * volatile g_menuUnknown4be720;            /* VA 0x004BE720 */
-extern uint8_t * volatile g_menuUnknown4be81c;            /* VA 0x004BE81C */
-extern uint8_t * volatile g_menuUnknown4be8b8;            /* VA 0x004BE8b8 */
+extern volatile int32_t g_menuStateSlot39;                 /* VA 0x004BE828 */
+extern volatile int32_t g_menuStateSlot38;                 /* VA 0x004BE72C */
+extern volatile int32_t g_menuStateSlot30;                 /* VA 0x004BE634 */
+extern volatile int32_t g_menuStateSlot12;                 /* VA 0x004BE5A0 */
+extern uint8_t * volatile g_menuPaletteBufferPrimary;            /* VA 0x004BE580 */
+extern uint8_t * volatile g_menuPaletteBufferSecondary;            /* VA 0x004BE720 */
+extern uint8_t * volatile g_menuBackdropPixelBuffer;            /* VA 0x004BE81C */
+extern uint8_t * volatile g_menuStateSlot51;            /* VA 0x004BE8b8 */
 extern uint8_t * volatile g_menuCarsPic;                  /* VA 0x004BE84C */
 extern uint8_t * volatile g_menuTrackSprPic;              /* VA 0x004BE820 */
 extern uint8_t * volatile g_menuLogoPic;                  /* VA 0x004BEB48 */
 extern uint8_t * volatile g_menuCarSelPic;                /* VA 0x004BF560 */
 extern uint8_t * volatile g_menuFlagsPic;                 /* VA 0x004BE8A8 */
-extern volatile int32_t g_menuUnknown4be56c;                 /* VA 0x004BE56C */
-extern volatile int32_t g_menuUnknown4be608;                 /* VA 0x004BE608 */
-extern volatile int32_t g_menuUnknown4be62c;                 /* VA 0x004BE62C */
-extern volatile int32_t g_menuUnknown4be8bc;                 /* VA 0x004BE8BC */
-extern volatile int32_t g_menuUnknown4be8b0;                 /* VA 0x004BE8B0 */
-extern volatile int32_t g_menuUnknown4be8b4;                 /* VA 0x004BE8B4 */
-extern volatile int32_t g_menuUnknown4bf564;                 /* VA 0x004BF564 */
-extern volatile int32_t g_menuUnknown4be848;                 /* VA 0x004BE848 */
-extern volatile int32_t g_menuUnknown4bf554;                 /* VA 0x004BF554 */
-extern volatile int32_t g_menuUnknown4bf55c;                 /* VA 0x004BF55C */
-extern volatile int32_t g_menuUnknown4be728;                 /* VA 0x004BE728 */
-extern volatile int32_t g_menuUnknown4be724;                 /* VA 0x004BE724 */
+extern volatile int32_t g_menuStateSlot04;                 /* VA 0x004BE56C */
+extern volatile int32_t g_menuStateSlot23;                 /* VA 0x004BE608 */
+extern volatile int32_t g_menuStateSlot29;                 /* VA 0x004BE62C */
+extern volatile int32_t g_menuStateSlot52;                 /* VA 0x004BE8BC */
+extern volatile int32_t g_menuStateSlot49;                 /* VA 0x004BE8B0 */
+extern volatile int32_t g_menuStateSlot50;                 /* VA 0x004BE8B4 */
+extern volatile int32_t g_menuStateSlot56;                 /* VA 0x004BF564 */
+extern volatile int32_t g_menuStateSlot44;                 /* VA 0x004BE848 */
+extern volatile int32_t g_menuStateSlot54;                 /* VA 0x004BF554 */
+extern volatile int32_t g_menuStateSlot55;                 /* VA 0x004BF55C */
+extern volatile int32_t g_menuStateSlot37;                 /* VA 0x004BE728 */
+extern volatile int32_t g_menuStateSlot36;                 /* VA 0x004BE724 */
 extern volatile SpriteDesc g_menuSpriteDesc; /* VA 0x004BE738 */
-extern volatile int32_t g_menuUnknown4bf550;                 /* VA 0x004BF550 */
+extern volatile int32_t g_menuStateSlot53;                 /* VA 0x004BF550 */
 extern volatile int32_t g_menuSpriteHandleLogo;              /* VA 0x004BF558 */
-extern volatile int32_t g_menuSpriteHandle4be824;            /* VA 0x004BE824 */
-extern volatile int32_t g_menuSpriteHandle4be844;            /* VA 0x004BE844 */
-extern volatile int32_t g_menuSpriteArray4be7d0[12];       /* VA 0x004BE7D0 */
-extern volatile int32_t g_menuSpriteHandle4be800;            /* VA 0x004BE800 */
-extern volatile int32_t g_menuUnknown4be87c;                 /* VA 0x004BE87C */
-extern volatile int32_t g_menuUnknown4be5fc;                 /* VA 0x004BE5FC */
-extern volatile int32_t g_menuUnknown4be58c;                 /* VA 0x004BE58C */
-extern volatile int32_t g_menuUnknown4be5e0[2];                 /* VA 0x004BE5E0 */
-extern volatile int32_t g_menuUnknown4be5e4;                 /* VA 0x004BE5E4 */
-extern volatile int32_t g_menuUnknown4be5e8[2];                 /* VA 0x004BE5E8 */
-extern volatile int32_t g_menuUnknown4be5ec;                 /* VA 0x004BE5EC */
-extern volatile int32_t g_menuUnknown4be594;                 /* VA 0x004BE594 */
-extern volatile int32_t g_menuUnknown4be588;                 /* VA 0x004BE588 */
-extern volatile int32_t g_menuUnknown4be830[2];                 /* VA 0x004BE830 */
-extern volatile int32_t g_menuUnknown4be834;                 /* VA 0x004BE834 */
-extern volatile int32_t g_menuUnknown4be838[2];                 /* VA 0x004BE838 */
-extern volatile int32_t g_menuUnknown4be83c;                 /* VA 0x004BE83C */
+extern volatile int32_t g_menuSpriteHandleSecondary;            /* VA 0x004BE824 */
+extern volatile int32_t g_menuSpriteHandleTertiary;            /* VA 0x004BE844 */
+extern volatile int32_t g_menuSpriteArray[12];       /* VA 0x004BE7D0 */
+extern volatile int32_t g_menuSpriteHandlePrimary;            /* VA 0x004BE800 */
+extern volatile int32_t g_menuStateSlot47;                 /* VA 0x004BE87C */
+extern volatile int32_t g_menuStateSlot21;                 /* VA 0x004BE5FC */
+extern volatile int32_t g_menuStateSlot08;                 /* VA 0x004BE58C */
+extern volatile int32_t g_menuStateSlot15[2];                 /* VA 0x004BE5E0 */
+extern volatile int32_t g_menuStateSlot16;                 /* VA 0x004BE5E4 */
+extern volatile int32_t g_menuStateSlot17[2];                 /* VA 0x004BE5E8 */
+extern volatile int32_t g_menuStateSlot18;                 /* VA 0x004BE5EC */
+extern volatile int32_t g_menuStateSlot09;                 /* VA 0x004BE594 */
+extern volatile int32_t g_menuStateSlot07;                 /* VA 0x004BE588 */
+extern volatile int32_t g_menuStateSlot40[2];                 /* VA 0x004BE830 */
+extern volatile int32_t g_menuStateSlot41;                 /* VA 0x004BE834 */
+extern volatile int32_t g_menuStateSlot42[2];                 /* VA 0x004BE838 */
+extern volatile int32_t g_menuStateSlot43;                 /* VA 0x004BE83C */
 
 enum {
     AssetTimerHigh = sizeof(uint32_t),
@@ -1377,26 +1377,26 @@ int32_t Menu_InitAssets(void)
     uint8_t * volatile pixels;
     int32_t i, row, column;
 
-    g_menuUnknown4be828 = 0;
-    g_menuUnknown4be72c = 0;
+    g_menuStateSlot39 = 0;
+    g_menuStateSlot38 = 0;
     g_menuTimer5a8.words.low = 0;
     g_menuTimer5a8.words.high = 0;
     a->words.low = 0;
     a->words.high = 0;
     g_menuTransitionTimerStorageB.words.low = 0;
-    g_menuUnknown4be634 = 0;
-    g_menuUnknown4be5a0 = 1;
+    g_menuStateSlot30 = 0;
+    g_menuStateSlot12 = 1;
     g_menuTransitionTimerStorageB.words.high = 0;
 
     *black = Crt_New(0x300);
-    g_menuUnknown4be580 = Crt_New(0x300);
-    g_menuUnknown4be720 = Crt_New(0x300);
-    g_menuUnknown4be81c = Crt_New(0xfb41);
-    g_menuUnknown4be8b8 = Crt_New(0xfb41);
+    g_menuPaletteBufferPrimary = Crt_New(0x300);
+    g_menuPaletteBufferSecondary = Crt_New(0x300);
+    g_menuBackdropPixelBuffer = Crt_New(0xfb41);
+    g_menuStateSlot51 = Crt_New(0xfb41);
     for (i = 0; i < 768; ++i)
         ((volatile uint8_t *)*black)[i] = 0;
     for (i = 0; i < 768; ++i)
-        ((volatile uint8_t *)g_menuUnknown4be580)[i] = 255;
+        ((volatile uint8_t *)g_menuPaletteBufferPrimary)[i] = 255;
 
     pixels = Crt_New(0x300);
     g_menuPalette = pixels;
@@ -1420,18 +1420,18 @@ int32_t Menu_InitAssets(void)
     g_menuTimer560.words.high = 0;
     g_menuTimer598.words.low = 0;
     g_menuTimer598.words.high = 0;
-    g_menuUnknown4be56c = 0;
-    g_menuUnknown4be608 = 0;
-    g_menuUnknown4be62c = -99;
-    g_menuUnknown4be8bc = -99;
-    g_menuUnknown4be8b0 = 0;
-    g_menuUnknown4be8b4 = 0;
-    g_menuUnknown4bf564 = 0;
-    g_menuUnknown4be848 = 0;
-    g_menuUnknown4bf554 = 0;
-    g_menuUnknown4bf55c = 0;
-    g_menuUnknown4be728 = 0;
-    g_menuUnknown4be724 = 0;
+    g_menuStateSlot04 = 0;
+    g_menuStateSlot23 = 0;
+    g_menuStateSlot29 = -99;
+    g_menuStateSlot52 = -99;
+    g_menuStateSlot49 = 0;
+    g_menuStateSlot50 = 0;
+    g_menuStateSlot56 = 0;
+    g_menuStateSlot44 = 0;
+    g_menuStateSlot54 = 0;
+    g_menuStateSlot55 = 0;
+    g_menuStateSlot37 = 0;
+    g_menuStateSlot36 = 0;
 
     /* Each handle operation may update the source of the next sprite. */
     g_menuSpriteDesc.width = 173;
@@ -1440,7 +1440,7 @@ int32_t Menu_InitAssets(void)
     g_menuSpriteDesc.field_18 = 0;
     g_menuSpriteDesc.field_1c = 0;
     g_menuSpriteDesc.pixels = pixels;
-    g_menuUnknown4bf550 = 1;
+    g_menuStateSlot53 = 1;
     g_menuSpriteDesc.height = 57;
     g_menuSpriteHandleLogo = (int32_t)Gfx_HandleOpDispatch(request, NULL);
 
@@ -1451,7 +1451,7 @@ int32_t Menu_InitAssets(void)
     g_menuSpriteDesc.field_18 = 0x7e80;
     g_menuSpriteDesc.field_1c = 0x1d00;
     g_menuSpriteDesc.pixels = pixels;
-    g_menuSpriteHandle4be824 = (int32_t)Gfx_HandleOpDispatch(request, NULL);
+    g_menuSpriteHandleSecondary = (int32_t)Gfx_HandleOpDispatch(request, NULL);
 
     g_menuSpriteDesc.width = 126;
     g_menuSpriteDesc.height = 106;
@@ -1459,7 +1459,7 @@ int32_t Menu_InitAssets(void)
     g_menuSpriteDesc.field_18 = 0x3f00;
     g_menuSpriteDesc.field_1c = 0x3500;
     g_menuSpriteDesc.pixels = *system + 0x1354e;
-    g_menuSpriteHandle4be844 = (int32_t)Gfx_HandleOpDispatch(request, NULL);
+    g_menuSpriteHandleTertiary = (int32_t)Gfx_HandleOpDispatch(request, NULL);
 
     for (row = 0; row < 3; ++row) {
         for (column = 0; column < 4; ++column) {
@@ -1469,7 +1469,7 @@ int32_t Menu_InitAssets(void)
             g_menuSpriteDesc.stride = 256;
             g_menuSpriteDesc.field_18 = 0x1900;
             g_menuSpriteDesc.field_1c = 0x1600;
-            g_menuSpriteArray4be7d0[row*4+column] = (int32_t)Gfx_HandleOpDispatch(request, NULL);
+            g_menuSpriteArray[row*4+column] = (int32_t)Gfx_HandleOpDispatch(request, NULL);
         }
     }
     g_menuSpriteDesc.width = 255;
@@ -1479,27 +1479,27 @@ int32_t Menu_InitAssets(void)
     g_menuSpriteDesc.field_1c = 0;
     g_menuSpriteDesc.pixels = pixels;
     g_menuSpriteDesc.height = 74;
-    g_menuSpriteHandle4be800 = (int32_t)Gfx_HandleOpDispatch(request, NULL);
+    g_menuSpriteHandlePrimary = (int32_t)Gfx_HandleOpDispatch(request, NULL);
 
     g_menuFlagHandles[0] = 0;
-    g_menuUnknown4be6d8 = 0;
-    g_menuUnknown4be87c = 0;
+    g_menuStateSlot32 = 0;
+    g_menuStateSlot47 = 0;
     g_menuFlagHandles[1] = 0;
-    g_menuUnknown4be5fc = 0;
-    g_menuUnknown4be58c = 1;
+    g_menuStateSlot21 = 0;
+    g_menuStateSlot08 = 1;
     g_menuFlagHandles[2] = 0;
-    g_menuUnknown4be5e0[0] = 0;
+    g_menuStateSlot15[0] = 0;
     g_menuFlagHandles[3] = 0;
-    g_menuUnknown4be5e4 = 0;
+    g_menuStateSlot16 = 0;
     g_menuFlagHandles[4] = 0;
-    g_menuUnknown4be5e8[0] = 0;
-    g_menuUnknown4be5ec = 0;
-    g_menuUnknown4be594 = -1;
-    g_menuUnknown4be588 = -1;
-    g_menuUnknown4be830[0] = 0;
-    g_menuUnknown4be834 = 0;
-    g_menuUnknown4be838[0] = 0;
-    g_menuUnknown4be83c = 0;
+    g_menuStateSlot17[0] = 0;
+    g_menuStateSlot18 = 0;
+    g_menuStateSlot09 = -1;
+    g_menuStateSlot07 = -1;
+    g_menuStateSlot40[0] = 0;
+    g_menuStateSlot41 = 0;
+    g_menuStateSlot42[0] = 0;
+    g_menuStateSlot43 = 0;
     Menu_GetDeltaTime();
     return 1;
 }
@@ -1597,55 +1597,55 @@ void Menu_ApplySettings(void) {
         destination += word_step;
     }
 
-    g_field4bf6df = 0;
-    if (((const volatile int32_t *)g_menuUnknown4be710)[0] != 2) {
-        g_field4bf6df = 2;
+    g_menuSettingSlot24 = 0;
+    if (((const volatile int32_t *)g_menuStateSlot33)[0] != 2) {
+        g_menuSettingSlot24 = 2;
     }
 
-    g_field4bf6e3 = 0;
+    g_menuSettingSlot25 = 0;
     if (g_gameSplitscreen != 1) {
-        g_field4bf6e3 = 1;
+        g_menuSettingSlot25 = 1;
     }
 
-    destination = (uintptr_t)&g_field4bf6e7[0];
+    destination = (uintptr_t)&g_menuSettingSlot26[0];
     for (i = 0; i < 6; i++) {
         *(volatile uint32_t *)destination = 1;
         destination += word_step;
     }
 
     if (g_gameDifficulty == 0) {
-        g_field4bf673 = 0;
+        g_menuSettingSlot07 = 0;
     } else {
-        g_field4bf673 = g_menuSettingChoice[6];
+        g_menuSettingSlot07 = g_menuSettingChoice[6];
     }
 
     /* The original reads difficulty before publishing the wrapped lap result. */
     laps = g_menuLapCount;
     difficulty = g_gameDifficulty;
-    g_field4bf687 = (int32_t)(3u - (uint32_t)laps);
+    g_menuInverseLapCount = (int32_t)(3u - (uint32_t)laps);
     if (difficulty != 2) {
-        g_field4bf6d3 = 6;
+        g_menuSettingSlot21 = 6;
     } else {
-        g_field4bf6d3 = 2;
+        g_menuSettingSlot21 = 2;
         if (!g_gameSplitscreen)
-            g_field4bf6d3 = 1;
+            g_menuSettingSlot21 = 1;
     }
 
     for (i = 0; i < 8; i++) {
-        g_field4bf6b3[i] = i;
+        g_menuDriverOrderTable[i] = i;
     }
 
-    g_field4bf717 = (int32_t)((const volatile int32_t *)g_menuUnknown4be710)[0];
-    g_field4bfb0f = 0;
+    g_menuSettingSlot29 = (int32_t)((const volatile int32_t *)g_menuStateSlot33)[0];
+    g_menuSettingSlot34 = 0;
 }
 
-extern uint8_t * volatile g_menuUnknown4be5f8; /* Canonical zero view;original VA004BE5F8. */
-extern uint8_t * volatile g_menuUnknown4be630; /* Canonical zero view;original VA004BE630. */
-extern uint8_t * volatile g_menuUnknown4be898;                 /* VA 0x004BE898 */
-extern uint8_t * volatile g_menuUnknown4be804; /* Canonical zero view;original VA004BE804. */
-extern uint8_t * volatile g_menuUnknown4be604; /* Canonical zero view;original VA004BE604. */
-extern uint8_t * volatile g_menuUnknown4be5f4; /* Canonical zero view;original VA004BE5F4. */
-extern uint8_t * volatile g_menuUnknown4be658; /* Canonical zero view;original VA004BE658. */
+extern uint8_t * volatile g_menuStateSlot20; /* Canonical zero view;original VA004BE5F8. */
+extern uint8_t * volatile g_menuLoadedFileBuffer; /* Canonical zero view;original VA004BE630. */
+extern uint8_t * volatile g_menuStateSlot48;                 /* VA 0x004BE898 */
+extern uint8_t * volatile g_menuSceneScratchBuffer; /* Canonical zero view;original VA004BE804. */
+extern uint8_t * volatile g_menuStateSlot22; /* Canonical zero view;original VA004BE604. */
+extern uint8_t * volatile g_menuStateSlot19; /* Canonical zero view;original VA004BE5F4. */
+extern uint8_t * volatile g_menuStateSlot31; /* Canonical zero view;original VA004BE658. */
 
 extern volatile int32_t g_menuScriptModelByteSize; /* Canonical zero view;original VA004BE734. */
 extern volatile int32_t g_menuCarPlacementByteSize; /* Canonical zero view;original VA004BE758. */
@@ -1728,13 +1728,13 @@ void Menu_InitSceneResources(void)
     volatile int32_t length, width, mode;
     int32_t i;
 
-    g_menuUnknown4be898 = Crt_New(0x1dffff);
-    g_menuUnknown4be804 = Crt_New(0x2ffff);
+    g_menuStateSlot48 = Crt_New(0x1dffff);
+    g_menuSceneScratchBuffer = Crt_New(0x2ffff);
     length = File_GetSize(g_menuSceneResourcePaths.script_table);
     g_menuScriptTableByteSize = length;
-    g_menuUnknown4be630 = Crt_New((uint32_t)(length / 4) * 4);
+    g_menuLoadedFileBuffer = Crt_New((uint32_t)(length / 4) * 4);
     length = g_menuScriptTableByteSize;
-    buffer = g_menuUnknown4be630;
+    buffer = g_menuLoadedFileBuffer;
     File_ReadAt(g_menuSceneResourcePaths.script_table, buffer, length, 0);
     g_menuScriptSeqIndex = 0;
     g_menuScriptFrameOffset = 0;
@@ -1743,11 +1743,11 @@ void Menu_InitSceneResources(void)
     g_menuScriptModelByteSize = length;
     buffer = Crt_New((uint32_t)(length / 4) * 4 + 4);
     length = g_menuScriptModelByteSize;
-    g_menuUnknown4be5f8 = buffer;
+    g_menuStateSlot20 = buffer;
     File_ReadAt(g_menuSceneResourcePaths.script_models, buffer, length, 0);
     Menu_LoadTexturePages();
     Menu_LoadShadeTables();
-    Menu_LoadModelChunks(g_menuUnknown4be5f8, (const uint32_t *)g_menuTexturePages,
+    Menu_LoadModelChunks(g_menuStateSlot20, (const uint32_t *)g_menuTexturePages,
                          (const uint32_t *)g_menuShadeLookupPages);
     g_menuPreviewPhase.words.low = 0;
     g_menuPreviewPhase.words.high = 0;
@@ -1756,26 +1756,26 @@ void Menu_InitSceneResources(void)
     g_menuCarPlacementByteSize = length;
     buffer = Crt_New((uint32_t)(length / 4) * 4 + 4);
     length = g_menuCarPlacementByteSize;
-    g_menuUnknown4be604 = buffer;
+    g_menuStateSlot22 = buffer;
     File_ReadAt(g_menuSceneResourcePaths.placements, buffer, length, 0);
     length = File_GetSize(g_menuSceneResourcePaths.mesh);
     g_menuCarMeshByteSize = length;
     buffer = Crt_New((uint32_t)(length / 4) * 4 + 4);
     length = g_menuCarMeshByteSize;
-    g_menuUnknown4be5f4 = buffer;
+    g_menuStateSlot19 = buffer;
     File_ReadAt(g_menuSceneResourcePaths.mesh, buffer, length, 0);
 
     length = File_GetSize(g_menuSceneResourcePaths.texture);
     g_menuCarTextureByteSize = length;
     buffer = Crt_New((uint32_t)length + 65536u);
     sheets = g_lisaTextureSheets;
-    g_menuUnknown4be658 = buffer;
+    g_menuStateSlot31 = buffer;
     sheets[0] = (uint8_t *)(((uint32_t)buffer + 65535u) & 0xffff0000u);
     length = g_menuCarTextureByteSize;
     sheets = g_lisaTextureSheets;
     File_ReadAt(g_menuSceneResourcePaths.texture, sheets[0], length, 0);
     palette = g_menuActivePalette;
-    option = (uint32_t)g_menuUnknown4be610;
+    option = (uint32_t)g_menuShadeTablePtr;
     Lisa_GenerateMipmaps(g_lisaTextureSheets, 500, 0, 0, 64, 64, 100, option, palette);
 
     /* Capture once per binary64 value, reload between stores to distinct fields. */
@@ -1806,8 +1806,8 @@ void Menu_InitSceneResources(void)
         ((volatile LisaObjectDescriptor *)g_menuModelObjects)[i].parameter_x = 0;
         ((volatile LisaObjectDescriptor *)g_menuModelObjects)[i].parameter_y = 0;
         ((volatile LisaObjectDescriptor *)g_menuModelObjects)[i].parameter_z = 0;
-        placement = (const volatile uint32_t *)g_menuUnknown4be604;
-        mesh = g_menuUnknown4be5f4;
+        placement = (const volatile uint32_t *)g_menuStateSlot22;
+        mesh = g_menuStateSlot19;
         index = placement[i*5+1];
         object = (volatile LisaObjectDescriptor *)g_menuModelObjects + i;
         Lisa_CreateDynamicObject(object, (const volatile LisaObjectMesh *)(mesh + index*4),
@@ -1896,7 +1896,7 @@ int32_t Menu_Tick(void)
     uint8_t *settings = (uint8_t *)&g_menuPersistentSettings;
 
     if (g_menuSubState != 0)
-        return g_menuUnknown4be5a0;
+        return g_menuStateSlot12;
 
     Gfx_SurfaceRestoreDispatch();
     g_menuDeltaTime = Menu_GetDeltaTime();
@@ -1929,53 +1929,53 @@ int32_t Menu_Tick(void)
                     continue;
 
                 if (dev->buttons.bytes[0] != 0) {
-                    if (g_menuUnknown4be830[j] == 0) {
+                    if (g_menuStateSlot40[j] == 0) {
                         ctrl = g_menuPageRuntime.settings_control;
                         ctrl[0x1c] = 1;
-                        g_menuUnknown4be830[j] = 1;
+                        g_menuStateSlot40[j] = 1;
                     }
                 } else {
-                    g_menuUnknown4be830[j] = 0;
+                    g_menuStateSlot40[j] = 0;
                 }
 
                 if (dev->buttons.bytes[1] != 0) {
-                    if (g_menuUnknown4be838[j] == 0) {
+                    if (g_menuStateSlot42[j] == 0) {
                         ctrl = g_menuPageRuntime.settings_control;
                         ctrl[1] = 1;
-                        g_menuUnknown4be838[j] = 1;
+                        g_menuStateSlot42[j] = 1;
                     }
                 } else {
-                    g_menuUnknown4be838[j] = 0;
+                    g_menuStateSlot42[j] = 0;
                 }
 
                 ax = dev->axes[0];
                 abs_ax = (ax < 0) ? -((int32_t)ax) : (int32_t)ax;
                 if (abs_ax > 0x19) {
-                    if (g_menuUnknown4be5e0[j] == 0) {
+                    if (g_menuStateSlot15[j] == 0) {
                         ctrl = g_menuPageRuntime.settings_control;
                         if (ax < 0)
                             ctrl[0xcb] = 1;
                         else
                             ctrl[0xcd] = 1;
-                        g_menuUnknown4be5e0[j] = 1;
+                        g_menuStateSlot15[j] = 1;
                     }
                 } else {
-                    g_menuUnknown4be5e0[j] = 0;
+                    g_menuStateSlot15[j] = 0;
                 }
 
                 ay = dev->axes[1];
                 abs_ay = (ay < 0) ? -((int32_t)ay) : (int32_t)ay;
                 if (abs_ay > 0x19) {
-                    if (g_menuUnknown4be5e8[j] == 0) {
+                    if (g_menuStateSlot17[j] == 0) {
                         ctrl = g_menuPageRuntime.settings_control;
                         if (ay < 0)
                             ctrl[0xc8] = 1;
                         else
                             ctrl[0xd0] = 1;
-                        g_menuUnknown4be5e8[j] = 1;
+                        g_menuStateSlot17[j] = 1;
                     }
                 } else {
-                    g_menuUnknown4be5e8[j] = 0;
+                    g_menuStateSlot17[j] = 0;
                 }
             }
 
@@ -1998,12 +1998,12 @@ int32_t Menu_Tick(void)
                         }
                         Menu_UpdateAudio();
                         if (Menu_CdpDecodeFrame((MenuCdpStream *)&g_menuCdpStream) == 0) {
-                            g_menuUnknown4be56c++;
-                            if (g_menuUnknown4be56c == 6) {
+                            g_menuStateSlot04++;
+                            if (g_menuStateSlot04 == 6) {
                                 g_menuTimer850.words.low = 0;
                                 g_menuTimer850.words.high = 0x4093f800u;
                             } else {
-                                g_menuCdpStream.file_data = g_menuCdpFileBuffers[g_menuUnknown4be56c];
+                                g_menuCdpStream.file_data = g_menuCdpFileBuffers[g_menuStateSlot04];
                                 Menu_CdpOpenFile((MenuCdpStream *)&g_menuCdpStream);
                             }
                         }
@@ -2018,12 +2018,12 @@ int32_t Menu_Tick(void)
                 if (!Menu_LtOrUnord(g_menuTimer850.value, c[5])) {
                     g_menuTimer850.value = 0.0;
                     Gfx_SetPaletteNative(g_menuActivePalette);
-                    g_menuUnknown4be584 = Audio_ResolveVoiceHandle(g_menuUnknown4be8b0);
-                    if (g_menuUnknown4be584 != NULL)
-                        *(int32_t *)((uint8_t *)g_menuUnknown4be584 + 0x10) = 0;
-                    g_menuUnknown4be584 = Audio_ResolveVoiceHandle(g_menuUnknown4be8b4);
-                    if (g_menuUnknown4be584 != NULL)
-                        *(int32_t *)((uint8_t *)g_menuUnknown4be584 + 0x10) = 0;
+                    g_menuAudioVoiceHandle = Audio_ResolveVoiceHandle(g_menuStateSlot49);
+                    if (g_menuAudioVoiceHandle != NULL)
+                        *(int32_t *)((uint8_t *)g_menuAudioVoiceHandle + 0x10) = 0;
+                    g_menuAudioVoiceHandle = Audio_ResolveVoiceHandle(g_menuStateSlot50);
+                    if (g_menuAudioVoiceHandle != NULL)
+                        *(int32_t *)((uint8_t *)g_menuAudioVoiceHandle + 0x10) = 0;
                     Audio_SilenceOutputThunk();
                     Audio_FreeSampleEntry(0, 0, 3);
                     g_menuTimer598.words.low = 0x9999999au;
@@ -2041,7 +2041,7 @@ int32_t Menu_Tick(void)
                     if (!Menu_LtOrUnord(g_menuTimer598.value, c[8])) {
                         int32_t s = (int32_t)(g_menuTimer598.value - c[8]);
                         if ((s % 0xa8) == 0 && (s / 0xa8) < 0x10)
-                            g_menuUnknown4be58c = 1;
+                            g_menuStateSlot08 = 1;
                     }
                 }
             }
@@ -2059,8 +2059,8 @@ int32_t Menu_Tick(void)
                 if (!Menu_LtOrUnord(t, c[1])) {
                     Menu_ApplySettings();
                     File_Write(g_menuSettingsText.filename, (void *)&g_menuPersistentSettings, 0x597);
-                    g_menuUnknown4be828 = 1;
-                    g_menuUnknown4be5a0 = 3;
+                    g_menuStateSlot39 = 1;
+                    g_menuStateSlot12 = 3;
                 }
             }
 
@@ -2081,73 +2081,73 @@ int32_t Menu_Tick(void)
                     }
                     File_Write(g_menuSettingsText.filename, (void *)&g_menuPersistentSettings, 0x597);
                     g_menuStartupTables.resources.load_settings = 0;
-                    g_menuUnknown4be828 = 1;
-                    g_menuUnknown4be5a0 = 2;
+                    g_menuStateSlot39 = 1;
+                    g_menuStateSlot12 = 2;
                 }
             }
 
-            if (g_menuUnknown4be87c > 0)
-                g_menuUnknown4be87c += 0x1b;
+            if (g_menuStateSlot47 > 0)
+                g_menuStateSlot47 += 0x1b;
             {
                 uint32_t page = g_menuPageRuntime.saved_current_page;
                 if ((uint32_t)g_menuItemPointers[4] == page || (uint32_t)g_menuItemPointers[5] == page) {
-                    double v = (double)g_menuUnknown4be87c;
+                    double v = (double)g_menuStateSlot47;
                     if (!Menu_LtOrUnord(v, c[9]) && Menu_LtOrUnord(v, c[10])) {
-                        g_menuUnknown4bf554 = 1;
-                    } else if (g_menuUnknown4be87c >= 0x190) {
-                        g_menuUnknown4be87c = 0;
-                        g_menuUnknown4be5fc = 0;
+                        g_menuStateSlot54 = 1;
+                    } else if (g_menuStateSlot47 >= 0x190) {
+                        g_menuStateSlot47 = 0;
+                        g_menuStateSlot21 = 0;
                     }
                 } else {
-                    g_menuUnknown4be87c = 0;
-                    g_menuUnknown4be5fc = 0;
+                    g_menuStateSlot47 = 0;
+                    g_menuStateSlot21 = 0;
                 }
             }
 
-            if (g_menuUnknown4be594 > 0)
-                g_menuUnknown4be594 += 0x1b;
-            if (g_menuUnknown4be594 >= 0x258)
-                g_menuUnknown4be594 = 0;
+            if (g_menuStateSlot09 > 0)
+                g_menuStateSlot09 += 0x1b;
+            if (g_menuStateSlot09 >= 0x258)
+                g_menuStateSlot09 = 0;
 
-            if (g_menuUnknown4be588 > 0)
-                g_menuUnknown4be588 += 0x1b;
-            if (g_menuUnknown4be588 >= 0x258)
-                g_menuUnknown4be588 = 0;
+            if (g_menuStateSlot07 > 0)
+                g_menuStateSlot07 += 0x1b;
+            if (g_menuStateSlot07 >= 0x258)
+                g_menuStateSlot07 = 0;
 
-            if (g_menuUnknown4be724 > 0)
-                g_menuUnknown4be724 += 0x1b;
+            if (g_menuStateSlot36 > 0)
+                g_menuStateSlot36 += 0x1b;
             if ((uint32_t)g_menuItemPointers[6] == g_menuPageRuntime.saved_current_page) {
-                double v = (double)g_menuUnknown4be724;
+                double v = (double)g_menuStateSlot36;
                 if (!Menu_LtOrUnord(v, c[11]) && Menu_LtOrUnord(v, c[12])) {
-                    g_menuUnknown4be728 = 1;
-                } else if (g_menuUnknown4be724 >= 0x190) {
-                    g_menuUnknown4be724 = 0;
+                    g_menuStateSlot37 = 1;
+                } else if (g_menuStateSlot36 >= 0x190) {
+                    g_menuStateSlot36 = 0;
                 }
             } else {
-                g_menuUnknown4be724 = 0;
+                g_menuStateSlot36 = 0;
             }
 
             if (*(const int32_t *)(settings + 0xfb) != 0 &&
                 (!Menu_StoredDoubleNonZero(&g_menuTimer850) || Menu_LtOrUnord(g_menuTimer850.value, c[2])) &&
                 (uint32_t)g_menuItemPointers[0x54 / 4] != g_menuPageRuntime.saved_current_page) {
-                g_menuUnknown4be608 += 0x1b;
-                if (g_menuUnknown4be608 > 0x7d0) {
-                    g_menuUnknown4be608 = 0;
+                g_menuStateSlot23 += 0x1b;
+                if (g_menuStateSlot23 > 0x7d0) {
+                    g_menuStateSlot23 = 0;
                     if (Audio_IsCDPlaying() == 0)
                         Menu_PollAndStartCDTrack();
                 }
             }
 
-            if (g_menuUnknown4bf564 != 0) {
-                g_menuUnknown4bf564 += 0x1b;
-                if (!Menu_LeOrUnord((double)g_menuUnknown4bf564, c[13])) {
-                    g_menuUnknown4be58c = 1;
-                    g_menuUnknown4bf564 = 0;
+            if (g_menuStateSlot56 != 0) {
+                g_menuStateSlot56 += 0x1b;
+                if (!Menu_LeOrUnord((double)g_menuStateSlot56, c[13])) {
+                    g_menuStateSlot08 = 1;
+                    g_menuStateSlot56 = 0;
                 }
             }
 
-            if (g_menuUnknown4be828 != 0 || g_menuSubState != 0)
-                return g_menuUnknown4be5a0;
+            if (g_menuStateSlot39 != 0 || g_menuSubState != 0)
+                return g_menuStateSlot12;
 
             g_menuTickStepIndex++;
         } while ((int32_t)g_menuDeltaTime >= g_menuTickStepIndex);
@@ -2155,25 +2155,25 @@ int32_t Menu_Tick(void)
 
     if (Menu_StoredDoubleNonZero(&g_menuTimer850)) {
         if (!Menu_LtOrUnord(g_menuTimer850.value, c[1]) && Menu_LtOrUnord(g_menuTimer850.value, c[14])) {
-            Color_BlendPalette(g_menuUnknown4be580, g_menuCdpStream.palette, g_menuUnknown4be720,
+            Color_BlendPalette(g_menuPaletteBufferPrimary, g_menuCdpStream.palette, g_menuPaletteBufferSecondary,
                                (int32_t)((g_menuTimer850.value - c[1]) * c[15]));
-            Gfx_SetPaletteNative(g_menuUnknown4be720);
+            Gfx_SetPaletteNative(g_menuPaletteBufferSecondary);
         } else if (!Menu_LtOrUnord(g_menuTimer850.value, c[16]) && Menu_LtOrUnord(g_menuTimer850.value, c[2])) {
-            Color_BlendPalette(g_menuCdpStream.palette, g_menuUnknown4be580, g_menuUnknown4be720,
+            Color_BlendPalette(g_menuCdpStream.palette, g_menuPaletteBufferPrimary, g_menuPaletteBufferSecondary,
                                (int32_t)((g_menuTimer850.value - c[16]) * c[15]));
-            Gfx_SetPaletteNative(g_menuUnknown4be720);
+            Gfx_SetPaletteNative(g_menuPaletteBufferSecondary);
         }
 
         if (Menu_LtOrUnord(g_menuTimer850.value, c[1])) {
-            Color_BlendPalette(g_menuPaletteData, g_menuUnknown4be580, g_menuUnknown4be720,
+            Color_BlendPalette(g_menuPaletteData, g_menuPaletteBufferPrimary, g_menuPaletteBufferSecondary,
                                (int32_t)(g_menuTimer850.value * c[15]));
-            Gfx_SetPaletteNative(g_menuUnknown4be720);
+            Gfx_SetPaletteNative(g_menuPaletteBufferSecondary);
         } else if (!Menu_LtOrUnord(g_menuTimer850.value, c[17])) {
-            Color_BlendPalette(g_menuUnknown4be580, g_menuActivePalette, g_menuUnknown4be720,
+            Color_BlendPalette(g_menuPaletteBufferPrimary, g_menuActivePalette, g_menuPaletteBufferSecondary,
                                (int32_t)((g_menuTimer850.value - c[17]) * c[15]));
-            Gfx_SetPaletteNative(g_menuUnknown4be720);
+            Gfx_SetPaletteNative(g_menuPaletteBufferSecondary);
         } else if (g_menuStartupTables.resources.flag_47dc48 != 0) {
-            uint32_t *dst1 = (uint32_t *)g_menuUnknown4be8b8;
+            uint32_t *dst1 = (uint32_t *)g_menuStateSlot51;
             uint32_t *dst2 = (uint32_t *)g_menuFrameBuffer;
             int32_t i;
             g_menuStartupTables.resources.flag_47dc48 = 0;
@@ -2181,16 +2181,16 @@ int32_t Menu_Tick(void)
                 dst1[i] = 0;
             for (i = 0; i < 0x3e80; ++i)
                 dst2[i] = 0;
-            g_menuUnknown4be8b0 = Menu_PlaySound(0, 3, 0xfde8, 0x5622);
-            g_menuUnknown4be8b4 = Menu_PlaySound(0, 3, 0xfde8, 0x5622);
+            g_menuStateSlot49 = Menu_PlaySound(0, 3, 0xfde8, 0x5622);
+            g_menuStateSlot50 = Menu_PlaySound(0, 3, 0xfde8, 0x5622);
         }
     }
 
     {
         int32_t cd_en = *(const int32_t *)(settings + 0xfb);
-        if (g_menuUnknown4be8bc != cd_en) {
-            g_menuUnknown4be8bc = cd_en;
-            Audio_SetCDAudioEnabled((int32_t)((double)g_menuUnknown4be8bc * c[18]));
+        if (g_menuStateSlot52 != cd_en) {
+            g_menuStateSlot52 = cd_en;
+            Audio_SetCDAudioEnabled((int32_t)((double)g_menuStateSlot52 * c[18]));
         }
     }
 
@@ -2198,8 +2198,8 @@ int32_t Menu_Tick(void)
         (!Menu_StoredDoubleNonZero(&g_menuTimer850) || !Menu_LeOrUnord(g_menuTimer850.value, c[2])) &&
         (uint32_t)g_menuItemPointers[0x54 / 4] != g_menuPageRuntime.saved_current_page) {
         int32_t cd_track = *(const int32_t *)(settings + 0xf7);
-        if (g_menuUnknown4be62c != cd_track) {
-            g_menuUnknown4be62c = cd_track;
+        if (g_menuStateSlot29 != cd_track) {
+            g_menuStateSlot29 = cd_track;
             Menu_PollAndStartCDTrack();
         }
     }
@@ -2222,23 +2222,23 @@ int32_t Menu_Tick(void)
         g_menuPageRuntime.settings_control[0x1c] = 1;
     }
 
-    if (!Menu_LtOrUnord(g_menuTimer850.value, c[2]) && g_menuUnknown4bf550 != 0) {
-        g_menuUnknown4bf550 = 0;
+    if (!Menu_LtOrUnord(g_menuTimer850.value, c[2]) && g_menuStateSlot53 != 0) {
+        g_menuStateSlot53 = 0;
         Menu_FreeCdpBuffers();
         Menu_InitSceneResources();
     }
 
     if (Menu_UpdateVehiclePreview() == -1) {
         Menu_SetViewDistanceA(0, 6);
-        return g_menuUnknown4be5a0;
+        return g_menuStateSlot12;
     }
 
     if ((uint32_t)g_menuItemPointers[0x1c / 4] == g_menuPageRuntime.saved_current_page) {
-        if (g_menuUnknown4be634 != 0) {
-            *(int32_t *)((uint8_t *)g_menuPageRuntime.saved_current_page + 0x14) = g_menuUnknown4be634 - 1;
+        if (g_menuStateSlot30 != 0) {
+            *(int32_t *)((uint8_t *)g_menuPageRuntime.saved_current_page + 0x14) = g_menuStateSlot30 - 1;
             g_menuPageRuntime.settings_control[0x1c] = 1;
             Menu_UpdateVehiclePreview();
-            g_menuUnknown4be634 = 0;
+            g_menuStateSlot30 = 0;
         } else {
             g_menuPageRuntime.settings_control[1] = 1;
         }
@@ -2267,8 +2267,8 @@ int32_t Menu_Tick(void)
 
     Menu_DrawNotifications();
     Menu_FlipScreen();
-    g_menuUnknown4be72c++;
-    return g_menuUnknown4be5a0;
+    g_menuStateSlot38++;
+    return g_menuStateSlot12;
 }
 
 /*
@@ -2280,20 +2280,20 @@ int32_t Menu_Shutdown(void) {
 
     Audio_SilenceOutputThunk();
     Audio_StopCD();
-    Gfx_SetPaletteNative(g_gamePaletteBuffer553470);
-    sub_00410D20();
+    Gfx_SetPaletteNative(g_gamePaletteBuffer);
+    Menu_DestroyVehicleSprites();
     Audio_ShutdownSoundSystem();
     g_menuAudioEnabled = 0;
-    sub_00410920();
+    Menu_DestroyPool();
     Lisa_FreeEngineMemory();
 
     {
-        int32_t handle = g_menuUnknown4be848;
+        int32_t handle = g_menuStateSlot44;
         if (handle != 0)
             Gfx_HandleOpDispatch(NULL, (GfxSpriteHandle *)(uintptr_t)handle);
     }
     {
-        int32_t handle = g_menuUnknown4bf55c;
+        int32_t handle = g_menuStateSlot55;
         if (handle != 0)
             Gfx_HandleOpDispatch(NULL, (GfxSpriteHandle *)(uintptr_t)handle);
     }
@@ -2303,17 +2303,17 @@ int32_t Menu_Shutdown(void) {
             Gfx_HandleOpDispatch(NULL, (GfxSpriteHandle *)(uintptr_t)handle);
     }
     {
-        int32_t handle = g_menuSpriteHandle4be824;
+        int32_t handle = g_menuSpriteHandleSecondary;
         if (handle != 0)
             Gfx_HandleOpDispatch(NULL, (GfxSpriteHandle *)(uintptr_t)handle);
     }
     {
-        int32_t handle = g_menuSpriteHandle4be844;
+        int32_t handle = g_menuSpriteHandleTertiary;
         if (handle != 0)
             Gfx_HandleOpDispatch(NULL, (GfxSpriteHandle *)(uintptr_t)handle);
     }
     {
-        int32_t handle = g_menuSpriteHandle4be800;
+        int32_t handle = g_menuSpriteHandlePrimary;
         if (handle != 0)
             Gfx_HandleOpDispatch(NULL, (GfxSpriteHandle *)(uintptr_t)handle);
     }
@@ -2324,25 +2324,25 @@ int32_t Menu_Shutdown(void) {
             Gfx_HandleOpDispatch(NULL, (GfxSpriteHandle *)(uintptr_t)handle);
     }
     for (i = 0; i < 12; ++i) {
-        int32_t handle = g_menuSpriteArray4be7d0[i];
+        int32_t handle = g_menuSpriteArray[i];
         if (handle != 0)
             Gfx_HandleOpDispatch(NULL, (GfxSpriteHandle *)(uintptr_t)handle);
     }
 
     Crt_Delete(g_menuPaletteData);
-    Crt_Delete(g_menuUnknown4be580);
-    Crt_Delete(g_menuUnknown4be720);
+    Crt_Delete(g_menuPaletteBufferPrimary);
+    Crt_Delete(g_menuPaletteBufferSecondary);
     Crt_Delete(g_menuFrameBuffer);
-    Crt_Delete(g_menuUnknown4be81c);
-    Crt_Delete(g_menuUnknown4be8b8);
+    Crt_Delete(g_menuBackdropPixelBuffer);
+    Crt_Delete(g_menuStateSlot51);
     Crt_Delete(g_menuPalette);
-    Crt_Delete(g_menuUnknown4be5f8);
-    Crt_Delete(g_menuUnknown4be630);
-    Crt_Delete(g_menuUnknown4be898);
-    Crt_Delete(g_menuUnknown4be804);
-    Crt_Delete(g_menuUnknown4be604);
-    Crt_Delete(g_menuUnknown4be5f4);
-    Crt_Delete(g_menuUnknown4be658);
+    Crt_Delete(g_menuStateSlot20);
+    Crt_Delete(g_menuLoadedFileBuffer);
+    Crt_Delete(g_menuStateSlot48);
+    Crt_Delete(g_menuSceneScratchBuffer);
+    Crt_Delete(g_menuStateSlot22);
+    Crt_Delete(g_menuStateSlot19);
+    Crt_Delete(g_menuStateSlot31);
     Crt_Delete(g_menuCarsPic);
     Crt_Delete(g_menuTrackSprPic);
     Crt_Delete(g_menuLogoPic);
@@ -2381,9 +2381,9 @@ void Menu_DrawSpriteTransformed(GfxSpriteHandle *handle, int32_t x, int32_t y, f
 }
 
 extern volatile uint32_t g_menuCarModelActiveSlots[23];    /* VA 0x0063A470 */
-extern volatile int32_t g_menuUnknown63a458;               /* VA 0x0063A458 */
-extern volatile int32_t g_menuUnknown63a464;               /* VA 0x0063A464 */
-extern volatile int32_t g_menuUnknown63a3dc;               /* VA 0x0063A3DC */
+extern volatile int32_t g_menuStateSlot59;               /* VA 0x0063A458 */
+extern volatile int32_t g_menuStateSlot60;               /* VA 0x0063A464 */
+extern volatile int32_t g_menuStateSlot58;               /* VA 0x0063A3DC */
 extern volatile int32_t g_menuSelectedCarPreviewIndex;     /* VA 0x0063A45C */
 
 #pragma intrinsic(memcmp)
@@ -2404,9 +2404,9 @@ void Menu_ResetCarPreviewState(void *unused)
         *(volatile uint32_t *)slot = 0;
         slot += step;
     }
-    g_menuUnknown63a458 = 0;
-    g_menuUnknown63a464 = 0;
-    g_menuUnknown63a3dc = -1;
+    g_menuStateSlot59 = 0;
+    g_menuStateSlot60 = 0;
+    g_menuStateSlot58 = -1;
     g_menuSelectedCarPreviewIndex = 0;
 }
 
@@ -2445,15 +2445,15 @@ void Menu_SyncMultiplayerTransition(uint32_t *state, volatile MenuPersistentSett
     if (network[0] != 4)
         return;
     Network_PollPlayers();
-    message.sender = g_menuUnknown63a3dc;
+    message.sender = g_menuStateSlot58;
     message.size = sizeof(g_menuNetworkPacketBuffer);
     if (Network_Receive(&message.sender, (void *)g_menuNetworkPacketBuffer,
                         &message.size, 0) != 1)
         return;
     if (g_menuNetworkPacketBuffer[0] == 6) {
-        g_menuUnknown63a3d8 = g_menuNetworkPacketBuffer[5];
+        g_menuStateSlot57 = g_menuNetworkPacketBuffer[5];
         network[3] = g_menuNetworkPacketBuffer[6];
-        for (i = 0; i < g_menuUnknown63a3d8; ++i) {
+        for (i = 0; i < g_menuStateSlot57; ++i) {
             /* The selection is read anew on every mapping, even for option 0. */
             if (Menu_FilterCarIndex(i) != 0) {
                 car = Menu_FilterCarIndex(i);
@@ -2467,7 +2467,7 @@ void Menu_SyncMultiplayerTransition(uint32_t *state, volatile MenuPersistentSett
             car = Menu_FilterCarIndex(i);
             settings->unknown_4bf6b3[car] = g_menuNetworkPacketBuffer[23 + i];
         }
-        settings->unknown_4bf6d3 = g_menuUnknown63a3d8;
+        settings->unknown_4bf6d3 = g_menuStateSlot57;
         settings->game_difficulty = g_menuNetworkPacketBuffer[4];
         settings->unknown_4bf673 = g_menuNetworkPacketBuffer[1];
         settings->unknown_4bf58c = g_menuNetworkPacketBuffer[2];
@@ -2604,9 +2604,9 @@ void Menu_DrawSpriteAlt(GfxSpriteHandle *handle, int32_t x, int32_t y) {
     Gfx_DrawDispatch(handle,&frame.position,NULL);
 }
 
-extern volatile uint32_t g_menuVehicleState4c4e40;                   /* VA 0x004C4E40 */
-extern volatile uint32_t g_menuVehicleState4c4e44;                   /* VA 0x004C4E44 */
-extern volatile uint16_t g_menuVehicleState4c4e58;                   /* VA 0x004C4E58 */
+extern volatile uint32_t g_menuVehiclePrevIndex;                   /* VA 0x004C4E40 */
+extern volatile uint32_t g_menuVehiclePrevSelection;                   /* VA 0x004C4E44 */
+extern volatile uint16_t g_menuVehiclePreviewMode;                   /* VA 0x004C4E58 */
 
 /* @original Menu_SaveVehiclePreviewState (IGN_WIN.EXE @ 0x00411520, menu.c) */
 void Menu_SaveVehiclePreviewState(void)
@@ -2625,14 +2625,14 @@ void Menu_SaveVehiclePreviewState(void)
     }
 
     page = state->current_page;
-    previous = g_menuVehicleState4c4e40;
+    previous = g_menuVehiclePrevIndex;
     depth = state->depth;
     state->saved_current_page = page;
     selection = state->selected_item;
     state->saved_previous_page = previous;
-    previous_selection = g_menuVehicleState4c4e44;
+    previous_selection = g_menuVehiclePrevSelection;
     state->saved_depth = depth;
-    mode = g_menuVehicleState4c4e58;
+    mode = g_menuVehiclePreviewMode;
     state->saved_selection = selection;
     state->saved_editor_mode = mode;
     state->saved_previous_selection = previous_selection;
@@ -2760,13 +2760,13 @@ void Menu_ParseModelChunks(const void *chunk)
 
 extern void * volatile g_menuModelChunkLi02Table;                  /* VA 0x004C4C64 */
 extern void * volatile g_menuModelChunkLi03Table;                  /* VA 0x004C4C58 */
-extern void * volatile g_menuModelBuffer4c4c5c; /* Canonical model-loader view;original VA004C4C5C. */
-extern void * volatile g_menuModelBuffer4c4cac; /* Canonical model-loader view;original VA004C4CAC. */
-extern void * volatile g_menuModelBuffer4c4c60; /* Canonical model-loader view;original VA004C4C60. */
+extern void * volatile g_menuModelBufferPrimary; /* Canonical model-loader view;original VA004C4C5C. */
+extern void * volatile g_menuModelBufferAuxiliary; /* Canonical model-loader view;original VA004C4CAC. */
+extern void * volatile g_menuModelBufferSecondary; /* Canonical model-loader view;original VA004C4C60. */
 extern volatile uint32_t g_menuModelSprites[16]; /* Canonical model-loader view;original VA004C4C68. */
 
-/* @original Menu_ParseModelChunkLi02 (IGN_WIN.EXE @ 0x00410230) */
-int32_t Menu_ParseModelChunkLi02(const void *chunk, const uint32_t *lookup_table)
+/* @original Menu_ParseModelChunkSingleTable (IGN_WIN.EXE @ 0x00410230) */
+int32_t Menu_ParseModelChunkSingleTable(const void *chunk, const uint32_t *lookup_table)
 {
     const volatile uint16_t *src = (const volatile uint16_t *)chunk + 4;
     int32_t count = ((const volatile int32_t *)chunk)[1] / 16;
@@ -2803,8 +2803,8 @@ int32_t Menu_ParseModelChunkLi02(const void *chunk, const uint32_t *lookup_table
     return 0;
 }
 
-/* @original Menu_ParseModelChunkLi03 (IGN_WIN.EXE @ 0x00410330) */
-int32_t Menu_ParseModelChunkLi03(const void *chunk, const uint32_t *table_a, const uint32_t *table_b)
+/* @original Menu_ParseModelChunkDualTable (IGN_WIN.EXE @ 0x00410330) */
+int32_t Menu_ParseModelChunkDualTable(const void *chunk, const uint32_t *table_a, const uint32_t *table_b)
 {
     const volatile uint16_t *src = (const volatile uint16_t *)chunk + 4;
     int32_t count = ((const volatile int32_t *)chunk)[1] / 16;
@@ -2844,7 +2844,7 @@ int32_t Menu_ParseModelChunkLi03(const void *chunk, const uint32_t *table_a, con
 
 /* Existing canonical model-state views. */
 typedef char Menu_ModelSpriteView64[(sizeof(g_menuModelSprites) == 64) ? 1 : -1];
-typedef char Menu_ModelPointerViews16[((sizeof(g_menuModelChunkTable) + sizeof(g_menuModelBuffer4c4c5c) + sizeof(g_menuModelBuffer4c4cac) + sizeof(g_menuModelBuffer4c4c60)) == 16) ? 1 : -1];
+typedef char Menu_ModelPointerViews16[((sizeof(g_menuModelChunkTable) + sizeof(g_menuModelBufferPrimary) + sizeof(g_menuModelBufferAuxiliary) + sizeof(g_menuModelBufferSecondary)) == 16) ? 1 : -1];
 
 /* @original Menu_LoadModelChunks (IGN_WIN.EXE @ 0x0040FFE0, menu.c) */
 int32_t Menu_LoadModelChunks(const void *chunk_stream,
@@ -2886,10 +2886,10 @@ int32_t Menu_LoadModelChunks(const void *chunk_stream,
                 Menu_UpdateModelBufferSizeB((const void *)header);
                 break;
             case 0x3230696cu: /* li02 */
-                Menu_ParseModelChunkLi02((const void *)header, lookup_table);
+                Menu_ParseModelChunkSingleTable((const void *)header, lookup_table);
                 break;
             case 0x3330696cu: /* li03 */
-                Menu_ParseModelChunkLi03((const void *)header, lookup_table,
+                Menu_ParseModelChunkDualTable((const void *)header, lookup_table,
                     (const uint32_t *)g_menuModelSprites);
                 break;
             default:
@@ -2906,21 +2906,21 @@ int32_t Menu_LoadModelChunks(const void *chunk_stream,
     size = (uint32_t)((int32_t)g_menuModelBufferSizeA / 4);
     pool = g_menuMemoryPool;
     buffer = Mem_Alloc(pool, size);
-    g_menuModelBuffer4c4c5c = buffer;
+    g_menuModelBufferPrimary = buffer;
     if (!buffer)
         return -1;
 
     size = g_menuModelBufferSizeA;
     pool = g_menuMemoryPool;
     buffer = Mem_Alloc(pool, size);
-    g_menuModelBuffer4c4cac = buffer;
+    g_menuModelBufferAuxiliary = buffer;
     if (!buffer)
         return -1;
 
     size = g_menuModelBufferSizeB;
     pool = g_menuMemoryPool;
     buffer = Mem_Alloc(pool, size);
-    g_menuModelBuffer4c4c60 = buffer;
+    g_menuModelBufferSecondary = buffer;
     if (!buffer)
         return -1;
 
@@ -3065,13 +3065,13 @@ void Menu_InitDefaultSettings(void) {
     volatile uint32_t word_step;
     int32_t i;
 
-    g_field4bf580 = 30;
+    g_menuSettingSlot01 = 30;
     g_gameSplitscreen = 0;
     g_gameDifficulty = 0;
-    g_field4bf58c = 0;
-    g_field4bf590 = 1;
-    g_field4bf594 = 1;
-    g_field4bf598 = 1;
+    g_menuSettingSlot02 = 0;
+    g_menuSettingSlot03 = 1;
+    g_menuSettingSlot04 = 1;
+    g_menuSettingSlot05 = 1;
     g_playerCarIds[0] = 0;
     g_playerCarIds[2] = 3;
     g_playerCarIds[1] = 2;
@@ -3086,7 +3086,7 @@ void Menu_InitDefaultSettings(void) {
 
     /* Original REP stores inherit DF and may overwrite prior defaults. */
     word_step = memcmp(reverse_marker + 1, forward_marker + 1, 2) == 0 ? 4u : 0u - 4u;
-    destination = (uintptr_t)&g_field4bf5c8;
+    destination = (uintptr_t)&g_menuSettingSlot06;
     for (i = 0; i < 9; i++) {
         *(volatile uint32_t *)destination = 1;
         destination += word_step;
@@ -3096,66 +3096,66 @@ void Menu_InitDefaultSettings(void) {
     g_player2CustomName[0] = 'P';
     g_player1CustomName[1] = 'L';
     g_player2CustomName[3] = 0;
-    g_field4bf673 = 0;
-    g_field4bf677 = 0;
-    g_field4bf67b = 1;
+    g_menuSettingSlot07 = 0;
+    g_menuSettingSlot08 = 0;
+    g_menuSettingSlot09 = 1;
     g_player1CustomName[2] = '1';
     g_player2CustomName[1] = 'L';
-    g_field4bf687 = 0;
-    g_field4bf68b = 0;
-    g_field4bf6db = 0;
-    g_field4bf68f = 0;
-    g_field4bf693 = 1;
-    g_field4bf697 = 1;
-    g_field4bf69b = 2;
-    g_field4bf69f = 2;
-    g_field4bf6a3 = 0;
-    g_field4bf6a7 = 0;
-    g_field4bf6ab = 0;
-    g_field4bf6af = 0;
+    g_menuInverseLapCount = 0;
+    g_menuSettingSlot11 = 0;
+    g_menuSettingSlot23 = 0;
+    g_menuSettingSlot12 = 0;
+    g_menuSettingSlot13 = 1;
+    g_menuSettingSlot14 = 1;
+    g_menuSettingSlot15 = 2;
+    g_menuSettingSlot16 = 2;
+    g_menuSettingSlot17 = 0;
+    g_menuSettingSlot18 = 0;
+    g_menuSettingSlot19 = 0;
+    g_menuSettingSlot20 = 0;
     g_player2CustomName[2] = '2';
-    g_field4bf67f = 10;
+    g_menuSettingSlot10 = 10;
     g_menuLapCount = 3;
     for (i = 0; i < 8; i++)
-        g_field4bf6b3[i] = i;
-    g_field4bf6d7 = 0;
-    g_field4bf6df = 0;
-    g_field4bf6d3 = 1;
-    destination = (uintptr_t)&g_field4bf6e3;
+        g_menuDriverOrderTable[i] = i;
+    g_menuSettingSlot22 = 0;
+    g_menuSettingSlot24 = 0;
+    g_menuSettingSlot21 = 1;
+    destination = (uintptr_t)&g_menuSettingSlot25;
     for (i = 0; i < 7; i++) {
         *(volatile uint32_t *)destination = 1;
         destination += word_step;
     }
-    g_field4bf6ff[0] = 0xcb;
-    g_field4bf6ff[1] = 0xcd;
-    g_field4bf6ff[2] = 0xc8;
-    g_field4bf6ff[3] = 0xd0;
-    g_field4bf6ff[4] = 0x35;
-    g_field4bf6ff[5] = 0x34;
-    g_field4bf6ff[6] = 0x36;
-    g_field4bf6ff[7] = 0x28;
-    g_field4bf6ff[8] = 0x2e;
-    g_field4bf6ff[9] = 0x30;
-    g_field4bf6ff[10] = 0x21;
-    g_field4bf6ff[11] = 0x2f;
-    g_field4bf6ff[12] = 0x2b;
-    g_field4bf70f = 0;
-    g_field4bf713 = 0;
-    g_field4bf6ff[13] = 0x2a;
-    g_field4bf71b[2] = 0;
-    g_field4bf71b[1] = '1';
-    g_field4bf72a[0] = '1';
-    g_field4bf6ff[14] = 0x2c;
-    g_field4bf72a[2] = 0;
-    g_field4bfaff = 0;
-    g_field4bfb03 = 0;
+    g_menuDefaultKeyBindings[0] = 0xcb;
+    g_menuDefaultKeyBindings[1] = 0xcd;
+    g_menuDefaultKeyBindings[2] = 0xc8;
+    g_menuDefaultKeyBindings[3] = 0xd0;
+    g_menuDefaultKeyBindings[4] = 0x35;
+    g_menuDefaultKeyBindings[5] = 0x34;
+    g_menuDefaultKeyBindings[6] = 0x36;
+    g_menuDefaultKeyBindings[7] = 0x28;
+    g_menuDefaultKeyBindings[8] = 0x2e;
+    g_menuDefaultKeyBindings[9] = 0x30;
+    g_menuDefaultKeyBindings[10] = 0x21;
+    g_menuDefaultKeyBindings[11] = 0x2f;
+    g_menuDefaultKeyBindings[12] = 0x2b;
+    g_menuSettingSlot27 = 0;
+    g_menuSettingSlot28 = 0;
+    g_menuDefaultKeyBindings[13] = 0x2a;
+    g_menuSettingSlot30[2] = 0;
+    g_menuSettingSlot30[1] = '1';
+    g_menuSettingSlot31[0] = '1';
+    g_menuDefaultKeyBindings[14] = 0x2c;
+    g_menuSettingSlot31[2] = 0;
+    g_menuSettingSlot32 = 0;
+    g_menuSettingSlot33 = 0;
     g_menuSettingPlayerCount = 0;
     g_menuSettingPlayerMode = 0;
-    g_field4bfb0f = 0;
+    g_menuSettingSlot34 = 0;
     g_menuSettingDifficulty = 0;
-    g_field4bf6ff[15] = 0x1f;
-    g_field4bf71b[0] = 'G';
-    g_field4bf72a[1] = '2';
+    g_menuDefaultKeyBindings[15] = 0x1f;
+    g_menuSettingSlot30[0] = 'G';
+    g_menuSettingSlot31[1] = '2';
 }
 
 
@@ -3169,7 +3169,7 @@ int32_t Menu_LoadTexturePages(void) {
     int32_t file_idx;
     int32_t page_count = 0;
 
-    dest = (uint8_t *)(((uintptr_t)g_menuUnknown4be898 + 0xFFFFu) & ~0xFFFFu);
+    dest = (uint8_t *)(((uintptr_t)g_menuStateSlot48 + 0xFFFFu) & ~0xFFFFu);
     for (file_idx = 0; file_idx < 8; file_idx++) {
         const char *path = g_menuTextureFilePaths[file_idx];
         size = File_GetSize(path);
@@ -3205,7 +3205,7 @@ int32_t Menu_LoadShadeTables(void) {
     int32_t i;
     int32_t row;
 
-    ptr = (uint8_t *)(((uintptr_t)g_menuUnknown4be804 + 0xFFFFu) & ~0xFFFFu);
+    ptr = (uint8_t *)(((uintptr_t)g_menuSceneScratchBuffer + 0xFFFFu) & ~0xFFFFu);
     g_menuShadeLookupPages[0] = ptr;
     File_ReadAt(g_menuCanadaShadeFile, ptr, 0x10000, 0);
     ptr += 0x10000;
@@ -3232,17 +3232,17 @@ int32_t Menu_InitVehiclePreview(void) {
     int32_t i;
 
     allocation = Crt_New(0x300);
-    g_menuVehicleState4c4e58 = 0;
+    g_menuVehiclePreviewMode = 0;
     g_menuVehicleModelData = allocation;
     root = (uint32_t)(uintptr_t)g_menuVehicleConfigRoot;
     g_menuVehiclePreviewExitFlag = 0;
     g_menuVehicleStateA[0] = root;
     g_menuVehiclePreviewSubIndex = 0;
-    g_menuVehicleState4c529c = 0;
+    g_menuVehicleNodeCursor = 0;
     g_menuVehicleStateB[0] = 0;
-    g_menuVehicleState4c5298 = root;
-    g_menuVehicleState4c4e40 = root;
-    g_menuVehicleState4c50cc = *(const uint32_t *)((const uint8_t *)(uintptr_t)root + 0x14);
+    g_menuVehicleRootNode = root;
+    g_menuVehiclePrevIndex = root;
+    g_menuVehicleModelWord = *(const uint32_t *)((const uint8_t *)(uintptr_t)root + 0x14);
 
     for (i = 0; i < 50; i++) {
         g_menuVehicleSpriteTable[i][0] = 0;
@@ -3278,20 +3278,20 @@ void Menu_UpdateCheatCodes(void)
 
     for (i = 0; i < 7; ++i) {
         if (Input_MatchCheatCode(g_menuCheatStrings[i])) {
-            g_gameStateArray54F920[i] ^= 1u;
+            g_gameStateArray[i] ^= 1u;
             Menu_PlaySound(0, 0, 0xFDE8, 0x55F0);
         }
     }
 
     /* Active codes reapply their limits on every poll. Switching one off
      * leaves the previous limits in place. */
-    if (g_gameStateArray54F920[1]) {
+    if (g_gameStateArray[1]) {
         g_menuItemPointers[15]->sub_data[2] = 3;
-        g_menuUnknown4be58c = 1;
-        g_menuUnknown4be728 = 1;
+        g_menuStateSlot08 = 1;
+        g_menuStateSlot37 = 1;
     }
 
-    if (g_gameStateArray54F920[2]) {
+    if (g_gameStateArray[2]) {
         volatile MenuItem * volatile first;
         volatile uint32_t count;
 
@@ -3304,7 +3304,7 @@ void Menu_UpdateCheatCodes(void)
         /* The second limit uses the count after the first write. */
         count = (uint32_t)g_menuAvailableCarCount;
         g_menuItemPointers[5]->sub_data[2] = (int32_t)(count - 1u);
-        g_menuUnknown4be58c = 1;
+        g_menuStateSlot08 = 1;
     }
 }
 
@@ -3368,7 +3368,7 @@ void Menu_RenderScriptPlayerFrame(void)
     /* Keep shared captures before the cursor/context publications. */
     Menu_UpdateAudio();
     sequence_index = g_menuScriptSeqIndex;
-    table = (uintptr_t)g_menuUnknown4be630;
+    table = (uintptr_t)g_menuLoadedFileBuffer;
     next_offset = (uint32_t)g_menuScriptFrameOffset;
     frame = next_offset;
     row = table + (uint32_t)sequence_index * (uint32_t)sizeof(MenuScriptSequenceView);
@@ -3386,10 +3386,10 @@ void Menu_RenderScriptPlayerFrame(void)
     }
 
     commands = Menu_BuildScriptFrameCommands((int32_t)frame);
-    lookup = g_menuUnknown4be610;
+    lookup = g_menuShadeTablePtr;
     g_menuRasterContext.command_list = commands;
     g_menuRasterContext.lookup = lookup;
-    framebuffer = g_menuUnknown4be81c;
+    framebuffer = g_menuBackdropPixelBuffer;
     g_menuRasterContext.framebuffer = framebuffer;
     g_menuRasterContext.secondary_buffer = framebuffer;
     g_menuRasterContext.left = 0;
@@ -3514,7 +3514,7 @@ void Menu_RegisterSpatialTreeNodes(void *node) {
         Menu_RegisterSpatialTreeNodes(child);
     }
     if (*(const int16_t *)(bytes + 0x1E) < 100) {
-        sub_00412D70(
+        Menu_EmitSpatialTreeNodeTriangles(
             *(const int32_t *)(bytes + 0x04),
             *(const int32_t *)(bytes + 0x0C),
             *(const int32_t *)(bytes + 0x10),
@@ -4532,7 +4532,7 @@ int32_t Menu_ExecuteRasterCommands(const volatile MenuRasterContext *context)
 int32_t Menu_BuildScriptFrameCommands(int32_t frame_index)
 {
     uint32_t table_address = (uint32_t)(uintptr_t)g_menuModelChunkTable;
-    uint32_t point_output = (uint32_t)(uintptr_t)g_menuModelBuffer4c4c60;
+    uint32_t point_output = (uint32_t)(uintptr_t)g_menuModelBufferSecondary;
     const volatile MenuScriptFrame *frame = (const volatile MenuScriptFrame *)(uintptr_t)(
         table_address + (uint32_t)frame_index * 12u);
     uint32_t source = (uint32_t)(uintptr_t)frame->commands;
@@ -4553,7 +4553,7 @@ int32_t Menu_BuildScriptFrameCommands(int32_t frame_index)
 #define MENU_SCRIPT_READ_POINT(destination, member) \
     do { \
         point = (const volatile MenuScriptPoint *)(uintptr_t)( \
-            (uint32_t)(uintptr_t)g_menuModelBuffer4c4c60 + (index << 3)); \
+            (uint32_t)(uintptr_t)g_menuModelBufferSecondary + (index << 3)); \
         (destination) = point->member; \
     } while (0)
 
@@ -4566,8 +4566,8 @@ int32_t Menu_BuildScriptFrameCommands(int32_t frame_index)
             remaining--;
         } while (remaining != 0);
     }
-    list = (uint32_t)(uintptr_t)g_menuModelBuffer4c4c5c;
-    packet = (uint32_t)(uintptr_t)g_menuModelBuffer4c4cac;
+    list = (uint32_t)(uintptr_t)g_menuModelBufferPrimary;
+    packet = (uint32_t)(uintptr_t)g_menuModelBufferAuxiliary;
     while (*(const volatile uint8_t *)(uintptr_t)source != 0xffu) {
         opcode = *(const volatile uint8_t *)(uintptr_t)source;
         count = *(const volatile uint8_t *)(uintptr_t)(source + 1u);
@@ -4599,7 +4599,7 @@ int32_t Menu_BuildScriptFrameCommands(int32_t frame_index)
                 quad->matrix.v_axis_x16_16 = 0;
                 value = *(const volatile uint16_t *)(uintptr_t)(source + 4u);
                 quad->matrix.v_axis_y16_16 = value << 8;
-                point_table = (uint32_t)(uintptr_t)g_menuModelBuffer4c4c60;
+                point_table = (uint32_t)(uintptr_t)g_menuModelBufferSecondary;
                 index = (uint32_t)(int32_t)*(const volatile int16_t *)(uintptr_t)(source + 6u);
                 point = (const volatile MenuScriptPoint *)(uintptr_t)(point_table + (index << 3));
                 quad->command.translate_x8_8 = point->x8_8;
@@ -4607,7 +4607,7 @@ int32_t Menu_BuildScriptFrameCommands(int32_t frame_index)
             } else if (opcode == 11) {
                 line = (volatile LisaRasterFlatLineCommand *)(uintptr_t)packet;
                 for (vertex = 0; vertex < 2; vertex++) {
-                    point_table = (uint32_t)(uintptr_t)g_menuModelBuffer4c4c60;
+                    point_table = (uint32_t)(uintptr_t)g_menuModelBufferSecondary;
                     index = (uint32_t)(int32_t)*(const volatile int16_t *)(uintptr_t)(source + vertex * 2u);
                     point = (const volatile MenuScriptPoint *)(uintptr_t)(point_table + (index << 3));
                     line->endpoints[vertex].x8_8 = point->x8_8;
@@ -4619,7 +4619,7 @@ int32_t Menu_BuildScriptFrameCommands(int32_t frame_index)
             } else if (opcode == 15) {
                 flat = (volatile LisaRasterFlatTriangleCommand *)(uintptr_t)packet;
                 for (vertex = 0; vertex < 3; vertex++) {
-                    point_table = (uint32_t)(uintptr_t)g_menuModelBuffer4c4c60;
+                    point_table = (uint32_t)(uintptr_t)g_menuModelBufferSecondary;
                     index = (uint32_t)(int32_t)*(const volatile int16_t *)(uintptr_t)(source + vertex * 2u);
                     point = (const volatile MenuScriptPoint *)(uintptr_t)(point_table + (index << 3));
                     flat->vertices[vertex].x8_8 = point->x8_8;
@@ -4631,7 +4631,7 @@ int32_t Menu_BuildScriptFrameCommands(int32_t frame_index)
             } else {
                 textured = (volatile LisaRasterTexturedCommand *)(uintptr_t)packet;
                 for (vertex = 0; vertex < 3; vertex++) {
-                    point_table = (uint32_t)(uintptr_t)g_menuModelBuffer4c4c60;
+                    point_table = (uint32_t)(uintptr_t)g_menuModelBufferSecondary;
                     index = (uint32_t)(int32_t)*(const volatile int16_t *)(uintptr_t)(source + vertex * 2u);
                     point = (const volatile MenuScriptPoint *)(uintptr_t)(point_table + (index << 3));
                     textured->vertices[vertex].x8_8 = point->x8_8;
@@ -4667,7 +4667,7 @@ int32_t Menu_BuildScriptFrameCommands(int32_t frame_index)
         }
     }
     *(volatile uint32_t *)(uintptr_t)list = 0;
-    return (int32_t)(uintptr_t)g_menuModelBuffer4c4c5c;
+    return (int32_t)(uintptr_t)g_menuModelBufferPrimary;
 #undef MENU_SCRIPT_READ_POINT
 }
 
@@ -4877,7 +4877,7 @@ int32_t Menu_TransitionPage(int16_t direction)
                     volatile uint32_t next;
                     volatile int32_t remember;
 
-                    g_menuVehicleState4c4e40 = old_page;
+                    g_menuVehiclePrevIndex = old_page;
                     dest = *(volatile int16_t *)(STATE.routes + 64u * selected + 4u * level + 2);
                     next = ((volatile uint32_t *)STATE.pages)[dest];
                     remember = STATE.remember_selection;
@@ -4900,7 +4900,7 @@ int32_t Menu_TransitionPage(int16_t direction)
         volatile uint32_t old_page = STATE.current_page;
         volatile int32_t remember = STATE.remember_selection;
         volatile uint32_t level, prior;
-        g_menuVehicleState4c4e40 = old_page;
+        g_menuVehiclePrevIndex = old_page;
         level = STATE.depth;
         prior = STATE.page_history[level - 1];
         STATE.current_page = prior;
@@ -4916,7 +4916,7 @@ int32_t Menu_TransitionPage(int16_t direction)
 publish_selection:
     selection = (uint32_t)PAGE()->selected;
     STATE.selected_item = selection;
-    g_menuVehicleState4c4e44 = selection;
+    g_menuVehiclePrevSelection = selection;
 
 publish_page:
     depth = STATE.depth;
@@ -4934,7 +4934,7 @@ publish_page:
     editor = (volatile MenuTransitionEditor *)ITEM(items, selection)->editor;
     if (editor && editor->mode == 2) {
         /* The original does not check the 256-byte editor buffer limit. */
-        g_menuVehicleState4c4e58 = 2;
+        g_menuVehiclePreviewMode = 2;
         editor = (volatile MenuTransitionEditor *)ITEM(page->items, selection)->editor;
         strcpy((char *)STATE.editor_text, (const char *)editor->text);
         STATE.editor_length = (int32_t)strlen((const char *)STATE.editor_text);
@@ -5430,7 +5430,7 @@ int32_t Menu_DrawPageWidgets(void)
             continue;
         label.picture = 0;
         editor = (volatile MenuTransitionEditor *)ITEM(page->items, i)->editor;
-        if (editor->mode == 3 && (!g_menuVehicleState4c4e58 || STATE.selected_item != (uint32_t)i)) {
+        if (editor->mode == 3 && (!g_menuVehiclePreviewMode || STATE.selected_item != (uint32_t)i)) {
             uint8_t key = *(volatile uint8_t *)editor->text;
             label.text = (uint32_t)g_menuKeyNames[key];
         } else {
@@ -5445,7 +5445,7 @@ int32_t Menu_DrawPageWidgets(void)
              * into the next runtime field when the length is 255. */
             volatile char *buffer = (volatile char *)&STATE;
             uint32_t length;
-            if (g_menuVehicleState4c4e58) {
+            if (g_menuVehiclePreviewMode) {
                 volatile uint32_t handle = g_menuVehicleSpriteTable[i][1];
                 editor = (volatile MenuTransitionEditor *)ITEM(page->items, i)->editor;
                 Menu_DrawWidgetElement((const void *)editor->visual, (GfxSpriteHandle *)handle);
@@ -5487,7 +5487,7 @@ int32_t Menu_DrawPageWidgets(void)
 #define BYTE(address) (*(volatile uint8_t *)(uintptr_t)(address))
 #define ACTION(scan) ((int32_t)(int8_t)BYTE(g_menuActiveKeys + (scan)))
 #define SELECTED ((int32_t)STATE.selected_item)
-#define MODE g_menuVehicleState4c4e58
+#define MODE g_menuVehiclePreviewMode
 
 /*
  * @original Menu_ProcessControls (IGN_WIN.EXE @ 0x00410D80, menu.c)
@@ -5563,7 +5563,7 @@ void Menu_ProcessControls(void)
             }
         }
         if (ACTION(scan) == 0) continue;
-        g_menuVehicleState4c4e44 = STATE.selected_item;
+        g_menuVehiclePrevSelection = STATE.selected_item;
         table = *(volatile uint32_t *)(uintptr_t)items_slot;
         item = (volatile MenuTransitionItem *)(uintptr_t)(table + item_offset);
         value = item->value;
@@ -5750,11 +5750,11 @@ commit_text:
         }
 refresh:
         selected = STATE.selected_item;
-        previous = g_menuVehicleState4c4e44;
+        previous = g_menuVehiclePrevSelection;
         if (previous != selected) {
             PAGE()->selected = (int32_t)selected;
-            Menu_RefreshWidgetSprite((int32_t)g_menuVehicleState4c4e44, 0, 0);
-            Menu_RefreshWidgetSprite((int32_t)g_menuVehicleState4c4e44, 1, 0);
+            Menu_RefreshWidgetSprite((int32_t)g_menuVehiclePrevSelection, 0, 0);
+            Menu_RefreshWidgetSprite((int32_t)g_menuVehiclePrevSelection, 1, 0);
             Menu_RefreshWidgetSprite(SELECTED, 0, 1);
             Menu_RefreshWidgetSprite(SELECTED, 1, 1);
         }
@@ -5798,7 +5798,7 @@ static double Menu_ReadKeyTimer(const volatile double *timer)
 
 static double Menu_ReadKeyDelay(void)
 {
-    return (double)g_menuUnknown4be724;
+    return (double)g_menuStateSlot36;
 }
 
 /* @original Menu_ProcessPageKey (IGN_WIN.EXE @ 0x00409610, original source unknown)
@@ -5832,22 +5832,22 @@ const int8_t excluded_cars[4] = {10, 9, 6, 1};
         g_menuTimer598.words.low = 0;
         g_menuTimer598.words.high = 0;
         if (value) {
-            g_menuUnknown4be58c = 1;
+            g_menuStateSlot08 = 1;
             return 0x441;
         }
     }
     if (!(g_menuTimer850.value <= 0.0) && !(Menu_ReadKeyTimer(&g_menuTimer850.value) >= g_menuPageKeyTimers.preview_time)) {
-        buffer = g_menuUnknown4be580;
+        buffer = g_menuPaletteBufferPrimary;
         g_menuTimer850.words.low = 0;
         g_menuTimer850.words.high = 0x4093f800;
         Gfx_SetPaletteNative((const uint8_t *)buffer);
-        buffer = Audio_ResolveVoiceHandle(g_menuUnknown4be8b0);
-        g_menuUnknown4be584 = buffer;
+        buffer = Audio_ResolveVoiceHandle(g_menuStateSlot49);
+        g_menuAudioVoiceHandle = buffer;
         if (buffer) {
             ((volatile SoundVoice *)buffer)->frequency = 0;
         }
-        buffer = Audio_ResolveVoiceHandle(g_menuUnknown4be8b4);
-        g_menuUnknown4be584 = buffer;
+        buffer = Audio_ResolveVoiceHandle(g_menuStateSlot50);
+        g_menuAudioVoiceHandle = buffer;
         if (buffer) {
             ((volatile SoundVoice *)buffer)->frequency = 0;
         }
@@ -5857,16 +5857,16 @@ const int8_t excluded_cars[4] = {10, 9, 6, 1};
     current = KEY_CURRENT();
     page = KEY_PAGE(8);
     if (current == page) {
-        if (action == -6 && (*(volatile uint32_t *)&g_menuUnknown4be710[0] == 4 || *(volatile uint32_t *)&g_menuUnknown4be710[0] == 3)) {
+        if (action == -6 && (*(volatile uint32_t *)&g_menuStateSlot33[0] == 4 || *(volatile uint32_t *)&g_menuStateSlot33[0] == 3)) {
             return 0x441;
         }
-        if (action != 6 || *(volatile uint32_t *)&g_menuUnknown4be710[0] != 3 || g_networkPlayerCount <= 0) {
+        if (action != 6 || *(volatile uint32_t *)&g_menuStateSlot33[0] != 3 || g_networkPlayerCount <= 0) {
             return 0x441;
         }
     }
     magnitude = action < 0 ? -(int32_t)action : action;
     if (magnitude || g_menuPageRuntime.saved_editor_mode) {
-        g_menuUnknown4be58c = 1;
+        g_menuStateSlot08 = 1;
     }
     current = KEY_CURRENT();
     page = KEY_PAGE(15);
@@ -5883,24 +5883,24 @@ const int8_t excluded_cars[4] = {10, 9, 6, 1};
     current = KEY_CURRENT();
     page = KEY_PAGE(11);
     if (current == page && g_menuPageRuntime.saved_selection == 2) {
-        value = g_field4bf6a7;
+        value = g_menuSettingSlot18;
         if (value == 1 || value == 2) {
-            if (g_field4bf6a3 == 0 && action == 3) {
-                g_field4bf6a3 = 2;
-            } else if (g_field4bf6a3 == 3 && action == -3) {
-                g_field4bf6a3 = 1;
+            if (g_menuSettingSlot17 == 0 && action == 3) {
+                g_menuSettingSlot17 = 2;
+            } else if (g_menuSettingSlot17 == 3 && action == -3) {
+                g_menuSettingSlot17 = 1;
             }
         }
     }
     current = KEY_CURRENT();
     page = KEY_PAGE(12);
     if (current == page && g_menuPageRuntime.saved_selection == 2) {
-        value = g_field4bf6a3;
+        value = g_menuSettingSlot17;
         if (value == 1 || value == 2) {
-            if (g_field4bf6a7 == 0 && action == 3) {
-                g_field4bf6a7 = 2;
-            } else if (g_field4bf6a7 == 3 && action == -3) {
-                g_field4bf6a7 = 1;
+            if (g_menuSettingSlot18 == 0 && action == 3) {
+                g_menuSettingSlot18 = 2;
+            } else if (g_menuSettingSlot18 == 3 && action == -3) {
+                g_menuSettingSlot18 = 1;
             }
         }
     }
@@ -5908,7 +5908,7 @@ const int8_t excluded_cars[4] = {10, 9, 6, 1};
     page = KEY_PAGE(21);
     if (current == page) {
         if (action) {
-            g_menuUnknown4be6d8 = 1;
+            g_menuStateSlot32 = 1;
         }
         if ((g_menuSettingDifficulty == 0 && action == 3) ||
             (g_menuSettingDifficulty == 2 && action == -3)) {
@@ -5982,7 +5982,7 @@ const int8_t excluded_cars[4] = {10, 9, 6, 1};
                 pixels = (volatile uint32_t *)(void *)*(uint8_t * volatile *)&g_menuFrameBuffer;
                 g_menuTimer560.words.low = 0;
                 g_menuTimer560.words.high = 0;
-                g_menuUnknown4be56c = 0;
+                g_menuStateSlot04 = 0;
                 g_menuTimer850.words.low = 0x47ae147b;
                 g_menuTimer850.words.high = 0x3f847ae1;
                 copy_target = (uintptr_t)pixels;
@@ -6047,13 +6047,13 @@ const int8_t excluded_cars[4] = {10, 9, 6, 1};
     current = KEY_CURRENT();
     page = KEY_PAGE(6);
     if (current == page && (magnitude == 1 || magnitude == 2)) {
-        if (g_menuUnknown4be724 == 0) {
-            g_menuUnknown4be724 = 1;
+        if (g_menuStateSlot36 == 0) {
+            g_menuStateSlot36 = 1;
         } else if (Menu_ReadKeyDelay() > g_menuPageKeyDelayLimit) {
-            if (g_menuUnknown4be724 == 0) {
-                g_menuUnknown4be724 = 1;
+            if (g_menuStateSlot36 == 0) {
+                g_menuStateSlot36 = 1;
             } else {
-                g_menuUnknown4be728 = 1;
+                g_menuStateSlot37 = 1;
             }
         }
     }
@@ -6074,7 +6074,7 @@ const int8_t excluded_cars[4] = {10, 9, 6, 1};
                     item = KEY_ITEM(KEY_PAGE(own), index);
                     editor = (volatile MenuTransitionEditor *)(uintptr_t)item->editor;
                     if (*(volatile uint8_t *)(uintptr_t)editor->text == scan) {
-                        g_menuUnknown4bf564 = 1;
+                        g_menuStateSlot56 = 1;
                         Gfx_SetViewDistance(1100);
                         Menu_PlaySound(0, 2, 65000, 22000);
                         return 0x441;
@@ -6083,7 +6083,7 @@ const int8_t excluded_cars[4] = {10, 9, 6, 1};
                 item = KEY_ITEM(KEY_PAGE(other), index);
                 editor = (volatile MenuTransitionEditor *)(uintptr_t)item->editor;
                 if (*(volatile uint8_t *)(uintptr_t)editor->text == scan) {
-                    g_menuUnknown4bf564 = 1;
+                    g_menuStateSlot56 = 1;
                     Gfx_SetViewDistance(1100);
                     Menu_PlaySound(0, 2, 65000, 22000);
                     return 0x441;
@@ -6094,9 +6094,9 @@ const int8_t excluded_cars[4] = {10, 9, 6, 1};
     current = KEY_CURRENT();
     if ((current == KEY_PAGE(4) || current == KEY_PAGE(5)) &&
         (magnitude == 3 || magnitude == 4)) {
-        g_menuUnknown4be87c = 1;
+        g_menuStateSlot47 = 1;
         Gfx_SetViewDistance(400);
-        g_menuUnknown4be5fc = action < 0 ? -1 : 1;
+        g_menuStateSlot21 = action < 0 ? -1 : 1;
     }
     return 0;
 #undef KEY_PAGE
@@ -13071,12 +13071,12 @@ void *Menu_InitConfiguration(void)
             File_ReadAt(g_menuSettingsFilename, (void *)&g_menuPersistentSettings, 1431, 0);
         }
     }
-    value = (int32_t)(3u - (uint32_t)g_field4bf687);
-    choice = g_field4bf58c;
+    value = (int32_t)(3u - (uint32_t)g_menuInverseLapCount);
+    choice = g_menuSettingSlot02;
     limit = (int32_t)g_menuSettingPlayerCount;
     g_menuLapCount = value;
     if (limit < choice) {
-        g_field4bf58c = limit;
+        g_menuSettingSlot02 = limit;
     }
     for (language = 0; language < 6; language++) {
         for (index = 0; index < 25; index++) {
@@ -13144,10 +13144,10 @@ void Menu_DrawTrackRecords(void)
     address = (uint32_t)(uintptr_t)g_screenResolutions + (uint32_t)resolution * 8u;
     width = *(const volatile int32_t *)(uintptr_t)address;
     height = *(const volatile int32_t *)(uintptr_t)(address + 4u);
-    buffer = g_menuUnknown4be8b8;
+    buffer = g_menuStateSlot51;
     Gfx_ConfigureDispatch(buffer, width, width, height, 8);
     lookup = g_pGameColorLookup;
-    mode = g_field4bfb03;
+    mode = g_menuSettingSlot33;
     *(const uint8_t * volatile *)&g_spriteRenderLookup = lookup;
     kind = mode != 0;
     Menu_ClearBackgroundNodes();
@@ -13159,7 +13159,7 @@ void Menu_DrawTrackRecords(void)
         Menu_AddBackgroundNode(153, cell, 102, offset, 1);
     }
     resolution = *(volatile int32_t *)&g_menuResolutionMode;
-    buffer = g_menuUnknown4be8b8;
+    buffer = g_menuStateSlot51;
     address = (uint32_t)(uintptr_t)g_screenResolutions + (uint32_t)resolution * 8u;
     width = *(const volatile int32_t *)(uintptr_t)address;
     Menu_DrawBackground(buffer, width);
@@ -13170,14 +13170,14 @@ void Menu_DrawTrackRecords(void)
         ((volatile FontSlot *)g_fonts)[alignment_font].alignment = 1;
         Font_DrawText(name, font, 59, y);
         font = g_SystemFonts[2];
-        track = g_field4bfaff;
+        track = g_menuSettingSlot32;
         address = (uint32_t)(uintptr_t)&g_menuPersistentSettings.track_records;
         address += (uint32_t)track * sizeof(g_menuPersistentSettings.track_records[0])
                  + kind * sizeof(MenuTrackRecord);
         name = (const char *)(uintptr_t)(address + (uint32_t)row * 4u);
         Font_DrawText(name, font, 116, y);
         font = g_SystemFonts[2];
-        track = g_field4bfaff;
+        track = g_menuSettingSlot32;
         address = (uint32_t)(uintptr_t)&g_menuPersistentSettings.track_records;
         address += (uint32_t)track * sizeof(g_menuPersistentSettings.track_records[0])
                  + kind * sizeof(MenuTrackRecord) + offsetof(MenuTrackRecord, times)
@@ -13188,7 +13188,7 @@ void Menu_DrawTrackRecords(void)
         alignment_font = g_SystemFonts[2];
         ((volatile FontSlot *)g_fonts)[alignment_font].alignment = 0;
     }
-    lookup = g_menuUnknown4be610;
+    lookup = g_menuShadeTablePtr;
     *(const uint8_t * volatile *)&g_spriteRenderLookup = lookup;
     resolution = *(volatile int32_t *)&g_menuResolutionMode;
     address = (uint32_t)(uintptr_t)g_screenResolutions + (uint32_t)resolution * 8u;
@@ -13236,7 +13236,7 @@ int32_t Menu_DrawCarModel(int32_t car_id, int32_t rotation_delta,
     volatile double y_scale, z_scale, z_bias;
     double z_value;
 
-    placement_base = (uintptr_t)g_menuUnknown4be604;
+    placement_base = (uintptr_t)g_menuStateSlot22;
     for (index = 0; index < 11; ++index) {
         placement = (const volatile MenuModelPlacement *)
             (placement_base + (uint32_t)index * 20u);
@@ -13259,7 +13259,7 @@ int32_t Menu_DrawCarModel(int32_t car_id, int32_t rotation_delta,
     row_offset -= (uint32_t)(width / 2);
     frame_address = (uintptr_t)*(uint8_t * volatile *)&g_menuFrameBuffer;
     frame_address += row_offset + (uint32_t)center_x;
-    g_menuRasterContext.lookup = g_menuUnknown4be610;
+    g_menuRasterContext.lookup = g_menuShadeTablePtr;
     g_menuRasterContext.framebuffer = (uint8_t *)frame_address;
     g_menuRasterContext.secondary_buffer = (uint8_t *)frame_address;
 
@@ -13338,7 +13338,7 @@ void Menu_ReceiveRaceState(int32_t *mode_state, uint8_t *racer_states,
         if (initial <= 0)
             return;
     } else if (mode == 4) {
-        initial = g_menuUnknown63a3dc;
+        initial = g_menuStateSlot58;
         in->type = 0;
     } else {
         return;
@@ -13351,14 +13351,14 @@ void Menu_ReceiveRaceState(int32_t *mode_state, uint8_t *racer_states,
         sender = host ? peer : initial;
         size = sizeof(g_menuIncomingRaceBuffer);
         while (Network_Receive(&sender, (void *)in, &size, 0) == 1) {
-            if (!host && g_menuUnknown63a3dc != sender)
+            if (!host && g_menuStateSlot58 != sender)
                 return;
             g_menuIncomingRacePacket = in;
             if (in->type == 5) {
                 player = (int16_t)in->player_index;
                 if (!host)
                     player = Menu_FilterCarIndex(player);
-                if (player >= (host ? 0 : 1) && player < g_menuUnknown63a3d8) {
+                if (player >= (host ? 0 : 1) && player < g_menuStateSlot57) {
                     racer = &racers[player];
                     camera = &cameras[player];
                     packet = host ? in : g_menuIncomingRacePacket;
@@ -13488,7 +13488,7 @@ void Menu_ReceiveRaceState(int32_t *mode_state, uint8_t *racer_states,
                     racer->field_4848 = 1;
                 }
             }
-            sender = host ? peer : g_menuUnknown63a3dc;
+            sender = host ? peer : g_menuStateSlot58;
             size = sizeof(g_menuIncomingRaceBuffer);
         }
     } while (host && ++peer < g_networkPlayerCount);
@@ -13515,7 +13515,7 @@ void Menu_SendRaceState(int32_t *mode_state, uint8_t *racer_states, uint8_t *cam
         for (peer = 0; host ? peer < g_networkPlayerCount : peer == 0; ++peer) {
             if (host && !g_networkPlayerActive[peer])
                 continue;
-            for (i = 0; host ? i < g_menuUnknown63a3d8 : i == 0; ++i) {
+            for (i = 0; host ? i < g_menuStateSlot57 : i == 0; ++i) {
                 racer = &racers[i];
                 camera = &cameras[i];
                 player = host ? i : g_menuSelectedCarPreviewIndex;
@@ -13586,7 +13586,7 @@ void Menu_SendRaceState(int32_t *mode_state, uint8_t *racer_states, uint8_t *cam
                 packet->racer_00c4 = racer->field_00c4;
                 packet->racer_00c0 = racer->field_00c0;
                 packet->racer_0560 = racer->field_0560.byte;
-                slot = host ? peer : g_menuUnknown63a3dc;
+                slot = host ? peer : g_menuStateSlot58;
                 packet->racer_053c = racer->field_053c.byte;
                 Network_Send(slot, (void *)packet, sizeof(*packet));
             }
@@ -13595,7 +13595,7 @@ void Menu_SendRaceState(int32_t *mode_state, uint8_t *racer_states, uint8_t *cam
     }
 
     /* Even a non-network tick clears queued commands, not the event. */
-    for (i = 0; i < g_menuUnknown63a3d8; ++i)
+    for (i = 0; i < g_menuStateSlot57; ++i)
         racers[i].field_4844 = 0;
 }
 
@@ -13648,20 +13648,20 @@ static __inline int32_t Menu_CollectReadyPeers(volatile uint32_t *packet, uint32
 static __inline int Menu_CheckReadyReply(volatile uint32_t *packet, int32_t threshold,
     uint32_t request, uint32_t reply)
 {
-    int32_t sender, ticks = (int32_t)((uint32_t)g_menuUnknown63a464 + 1u);
+    int32_t sender, ticks = (int32_t)((uint32_t)g_menuStateSlot60 + 1u);
     uint32_t size;
 
-    g_menuUnknown63a464 = ticks;
+    g_menuStateSlot60 = ticks;
     if (ticks > threshold) {
-        sender = g_menuUnknown63a3dc;
-        g_menuUnknown63a464 = 0;
+        sender = g_menuStateSlot58;
+        g_menuStateSlot60 = 0;
         packet[0] = request;
         (void)Network_Send(sender, (void *)packet, sizeof(packet[0]));
     }
-    sender = g_menuUnknown63a3dc;
+    sender = g_menuStateSlot58;
     size = 1024;
     return Network_Receive(&sender, (void *)packet, &size, 0) == 1 &&
-        packet[0] == reply && g_menuUnknown63a3dc == sender;
+        packet[0] == reply && g_menuStateSlot58 == sender;
 }
 
 /* @original Menu_WaitForLoadReady (IGN_WIN.EXE @ 0x0040D3D0)
@@ -14158,13 +14158,13 @@ void Menu_DrawPageBackground(void)
 #define BG_TEXT(i) (g_menuTextResources.data.messages[g_menuLanguageIndex][(i)])
 #define BG_DRAW() do { \
     int32_t draw_resolution = (*(volatile int32_t *)&g_menuResolutionMode); \
-    uint8_t *draw_buffer = g_menuUnknown4be8b8; \
+    uint8_t *draw_buffer = g_menuStateSlot51; \
     int32_t draw_pitch = ((volatile ScreenResolution *)g_screenResolutions)[draw_resolution].width; \
     Menu_DrawBackground(draw_buffer, draw_pitch); \
 } while (0)
     cache.credit = 0;
     Menu_UpdateAudio();
-    pixels = (volatile uint32_t *)(void *)g_menuUnknown4be8b8;
+    pixels = (volatile uint32_t *)(void *)g_menuStateSlot51;
     for (index = 0; index < 16000; index++) pixels[index] = 0;
     high = g_menuTimer850.words.high;
     low = g_menuTimer850.words.low;
@@ -14172,7 +14172,7 @@ void Menu_DrawPageBackground(void)
     resolution = (*(volatile int32_t *)&g_menuResolutionMode);
     width = ((volatile ScreenResolution *)g_screenResolutions)[resolution].width;
     height = ((volatile ScreenResolution *)g_screenResolutions)[resolution].height;
-    Gfx_ConfigureDispatch(g_menuUnknown4be8b8, width, width, height, 8);
+    Gfx_ConfigureDispatch(g_menuStateSlot51, width, width, height, 8);
     credits_active = BG_CREDITS();
     g_spriteRenderLookup = g_pGameColorLookup;
     if (!credits_active) {
@@ -14267,7 +14267,7 @@ void Menu_DrawPageBackground(void)
         }
         BG_DRAW();
     }
-    if (g_menuUnknown4bf564 != 0 || BG_CREDITS()) {
+    if (g_menuStateSlot56 != 0 || BG_CREDITS()) {
         if (BG_CREDITS()) {
             if (g_menuTextResources.data.credits[cache.credit][0] >= 0) Font_DrawText(cache.heading_offset.text, g_SystemFonts[1], 24, 74);
             for (index = 0, y = 123; index < 3; index++, y += 19) {
@@ -14287,7 +14287,7 @@ void Menu_DrawPageBackground(void)
         Menu_DrawPageWidgets();
     }
     if (!BG_CREDITS()) {
-        if (g_menuUnknown4bf564 != 0) {
+        if (g_menuStateSlot56 != 0) {
             Menu_ClearBackgroundNodes();
             text_width = Font_GetTextWidth(BG_TEXT(0), g_SystemFonts[1]);
             x = text_width / 2;
@@ -14330,7 +14330,7 @@ void Menu_DrawPageBackground(void)
             }
         }
     }
-    g_spriteRenderLookup = g_menuUnknown4be610;
+    g_spriteRenderLookup = g_menuShadeTablePtr;
     resolution = (*(volatile int32_t *)&g_menuResolutionMode);
     width = ((volatile ScreenResolution *)g_screenResolutions)[resolution].width;
     height = ((volatile ScreenResolution *)g_screenResolutions)[resolution].height;
@@ -14495,11 +14495,11 @@ void Menu_DrawPageFrame(void)
         g_joystickDevices[1].enabled = 0;
 
     dirty = g_menuPageRuntime.page_changed;
-    if (dirty != 0 || g_menuUnknown4bf554 != 0) {
+    if (dirty != 0 || g_menuStateSlot54 != 0) {
         page = g_menuPageRuntime.saved_current_page;
         if ((uint32_t)(uintptr_t)g_menuItemPointers[4] == page ||
             (uint32_t)(uintptr_t)g_menuItemPointers[5] == page) {
-            g_menuUnknown4bf554 = 0;
+            g_menuStateSlot54 = 0;
             item = (volatile MenuItem *)(uintptr_t)g_menuPageRuntime.saved_current_page;
             g_menuSpriteDesc.width = 186;
             g_menuSpriteDesc.stride = 186;
@@ -14512,9 +14512,9 @@ void Menu_DrawPageFrame(void)
             value = g_carIndexMap[value];
             picture = g_menuCarsPic;
             offset = (uint32_t)value * 11346u;
-            handle = g_menuUnknown4be848;
+            handle = g_menuStateSlot44;
             g_menuSpriteDesc.pixels = (uint8_t *)((uintptr_t)picture + offset);
-            g_menuUnknown4be848 = (int32_t)(uintptr_t)Gfx_HandleOpDispatch(
+            g_menuStateSlot44 = (int32_t)(uintptr_t)Gfx_HandleOpDispatch(
                 (const GfxSpriteDescriptor *)&g_menuSpriteDesc,
                 (GfxSpriteHandle *)(uintptr_t)handle);
         }
@@ -14524,7 +14524,7 @@ void Menu_DrawPageFrame(void)
         page = g_menuPageRuntime.saved_current_page;
         if ((uint32_t)(uintptr_t)g_menuItemPointers[6] == page) dirty = 1;
     }
-    if (dirty != 0 || g_menuUnknown4be728 != 0) {
+    if (dirty != 0 || g_menuStateSlot37 != 0) {
         item = g_menuItemPointers[6];
         ((volatile FrameWidget *)item->sub_data)[5].enabled = 1;
         item = g_menuItemPointers[6];
@@ -14537,7 +14537,7 @@ void Menu_DrawPageFrame(void)
             count++;
             item = g_menuItemPointers[15];
         }
-        g_menuUnknown4be728 = 0;
+        g_menuStateSlot37 = 0;
         g_menuSpriteDesc.height = 99;
         item = g_menuItemPointers[6];
         g_menuSpriteDesc.width = 115;
@@ -14546,10 +14546,10 @@ void Menu_DrawPageFrame(void)
         g_menuSpriteDesc.field_18 = 0x3980;
         g_menuSpriteDesc.field_1c = 0x3980;
         selected = item->selected_index;
-        handle = g_menuUnknown4bf55c;
+        handle = g_menuStateSlot55;
         pixels = ((const volatile uint32_t *)g_menuTrackPixelOffsets)[selected];
         g_menuSpriteDesc.pixels = (uint8_t *)((uintptr_t)picture + pixels);
-        g_menuUnknown4bf55c = (int32_t)(uintptr_t)Gfx_HandleOpDispatch(
+        g_menuStateSlot55 = (int32_t)(uintptr_t)Gfx_HandleOpDispatch(
             (const GfxSpriteDescriptor *)&g_menuSpriteDesc,
             (GfxSpriteHandle *)(uintptr_t)handle);
     }
@@ -14558,8 +14558,8 @@ void Menu_DrawPageFrame(void)
         page = g_menuPageRuntime.saved_current_page;
         if ((uint32_t)(uintptr_t)g_menuItemPointers[21] == page) dirty = 1;
     }
-    if (dirty != 0 || g_menuUnknown4be6d8 != 0) {
-        g_menuUnknown4be6d8 = 0;
+    if (dirty != 0 || g_menuStateSlot32 != 0) {
+        g_menuStateSlot32 = 0;
         g_menuSpriteDesc.width = 61;
         g_menuSpriteDesc.stride = 61;
         g_menuSpriteDesc.field_18 = 0;
@@ -14580,8 +14580,8 @@ void Menu_DrawPageFrame(void)
         }
     }
 
-    if (g_menuUnknown4be58c != 0) {
-        g_menuUnknown4be58c = 0;
+    if (g_menuStateSlot08 != 0) {
+        g_menuStateSlot08 = 0;
         Menu_DrawPageBackground();
         page = g_menuPageRuntime.saved_current_page;
         if ((uint32_t)(uintptr_t)g_menuItemPointers[16] == page) {
@@ -14612,7 +14612,7 @@ void Menu_DrawPageFrame(void)
                 }
                 Menu_RenderScriptPlayerFrame();
             }
-            source = (volatile uint32_t *)g_menuUnknown4be81c;
+            source = (volatile uint32_t *)g_menuBackdropPixelBuffer;
             destination = (volatile uint32_t *)g_menuFrameBuffer;
             for (index = 0; index < 16000; index++)
                 destination[index] = source[index];
@@ -14639,10 +14639,10 @@ void Menu_DrawPageFrame(void)
     title = (int16_t)g_menuTextResources.words[
         (int32_t)(636u + (uint32_t)credit * 4u)];
     if (title == -2) {
-        handle = g_menuSpriteHandle4be824;
+        handle = g_menuSpriteHandleSecondary;
         Menu_DrawSprite((GfxSpriteHandle *)(uintptr_t)handle, 160, 125);
     } else if (title == -3) {
-        handle = g_menuSpriteHandle4be844;
+        handle = g_menuSpriteHandleTertiary;
         Menu_DrawSprite((GfxSpriteHandle *)(uintptr_t)handle, 160, 125);
     }
     page = g_menuPageRuntime.saved_current_page;
@@ -14654,7 +14654,7 @@ void Menu_DrawPageFrame(void)
     if (g_menuTimer598.value > g_menuFrameTimers.credit_time) {
         remainder = (int32_t)g_nativeLastFrameTime % 809;
         resolution = *(volatile int32_t *)&g_menuResolutionMode;
-        shade = g_menuUnknown4be610;
+        shade = g_menuShadeTablePtr;
         buffer = *(uint8_t * volatile *)&g_menuFrameBuffer;
         width = ((volatile ScreenResolution *)g_screenResolutions)[resolution].width;
         left = 10; top = 68; right = 319;
@@ -14710,7 +14710,7 @@ void Menu_DrawPageFrame(void)
     top = ((volatile ScreenResolution *)g_screenResolutions)[resolution].height;
     top = (int32_t)((uint32_t)height + (uint32_t)(top / 2) - 4u);
     width = ((volatile ScreenResolution *)g_screenResolutions)[resolution].width;
-    shade = g_menuUnknown4be610;
+    shade = g_menuShadeTablePtr;
     buffer = *(uint8_t * volatile *)&g_menuFrameBuffer;
     current = (volatile FramePage *)(uintptr_t)g_menuPageRuntime.saved_current_page;
     count = current->count;
@@ -14719,11 +14719,11 @@ void Menu_DrawPageFrame(void)
     goto frame_shade_call;
 frame_load_shade:
     resolution = *(volatile int32_t *)&g_menuResolutionMode;
-    shade = g_menuUnknown4be610;
+    shade = g_menuShadeTablePtr;
     buffer = *(uint8_t * volatile *)&g_menuFrameBuffer;
     width = ((volatile ScreenResolution *)g_screenResolutions)[resolution].width;
 frame_shade_call:
-    picture = g_menuUnknown4be8b8;
+    picture = g_menuStateSlot51;
     Race_ShadeBlit(picture, left, top, right, bottom, buffer,
         left, top, shade, width, width);
 frame_shade_done:
@@ -14747,19 +14747,19 @@ frame_shade_done:
         page = g_menuPageRuntime.saved_current_page;
         if ((uint32_t)(uintptr_t)g_menuItemPointers[4] == page ||
             (uint32_t)(uintptr_t)g_menuItemPointers[5] == page) {
-            phase = (long double)g_menuUnknown4be87c * (long double)-0.00625 + 1.0L;
+            phase = (long double)g_menuStateSlot47 * (long double)-0.00625 + 1.0L;
             scale = (double)phase;
             if (!(phase >= (long double)g_menuFrameTimers.zero)) scale = -scale;
             if (!(1.0 >= scale)) scale = 1.0;
-            if (g_menuUnknown4be87c == 0) {
-                handle = g_menuUnknown4be848;
+            if (g_menuStateSlot47 == 0) {
+                handle = g_menuStateSlot44;
                 Menu_DrawSprite((GfxSpriteHandle *)(uintptr_t)handle, 160, 90);
             } else {
-                handle = g_menuUnknown4be848;
+                handle = g_menuStateSlot44;
                 Menu_DrawSpriteTransformed((GfxSpriteHandle *)(uintptr_t)handle,
                     160, 90, (float)scale, 0.0f);
             }
-            handle = g_menuSpriteHandle4be800;
+            handle = g_menuSpriteHandlePrimary;
             Menu_DrawSprite((GfxSpriteHandle *)(uintptr_t)handle, 32, 122);
             item = g_menuItemPointers[0];
             if (item->selected_index == 1) {
@@ -14783,15 +14783,15 @@ frame_shade_done:
 
         page = g_menuPageRuntime.saved_current_page;
         if ((uint32_t)(uintptr_t)g_menuItemPointers[6] == page) {
-            phase = (long double)g_menuUnknown4be724 * (long double)-0.005 + 1.0L;
+            phase = (long double)g_menuStateSlot36 * (long double)-0.005 + 1.0L;
             scale = (double)phase;
             if (!(phase >= (long double)g_menuFrameTimers.zero)) scale = -scale;
             if (!(1.0 >= scale)) scale = 1.0;
-            if (g_menuUnknown4be724 == 0) {
-                handle = g_menuUnknown4bf55c;
+            if (g_menuStateSlot36 == 0) {
+                handle = g_menuStateSlot55;
                 Menu_DrawSprite((GfxSpriteHandle *)(uintptr_t)handle, 251, 136);
             } else {
-                handle = g_menuUnknown4bf55c;
+                handle = g_menuStateSlot55;
                 Menu_DrawSpriteTransformed((GfxSpriteHandle *)(uintptr_t)handle,
                     251, 136, (float)scale, 0.0f);
             }
@@ -14799,9 +14799,9 @@ frame_shade_done:
                 item = g_menuItemPointers[0];
                 if (item->selected_index == 1) {
                     item = g_menuItemPointers[2];
-                    if (item->selected_index == 0) g_menuUnknown4be588 = 1;
-                    else g_menuUnknown4be594 = 1;
-                } else g_menuUnknown4be594 = 1;
+                    if (item->selected_index == 0) g_menuStateSlot07 = 1;
+                    else g_menuStateSlot09 = 1;
+                } else g_menuStateSlot09 = 1;
             }
         }
 
@@ -14812,11 +14812,11 @@ frame_shade_done:
             if ((uint32_t)(uintptr_t)g_menuItemPointers[4] == page) player = 0;
             else {
                 player = 1;
-                if (g_menuPageRuntime.page_changed != 0) g_menuUnknown4be588 = 1;
+                if (g_menuPageRuntime.page_changed != 0) g_menuStateSlot07 = 1;
             }
-            moving = g_menuUnknown4be87c;
+            moving = g_menuStateSlot47;
             direction = 0;
-            if (moving > 0) direction = g_menuUnknown4be5fc;
+            if (moving > 0) direction = g_menuStateSlot21;
             selected_car = g_menuPersistentSettings.player_selected_car[player];
             count = moving > 0 ? 4 : 3;
             for (index = 0; index < count; index++) {
@@ -14837,7 +14837,7 @@ frame_shade_done:
                 FRAME_ROTATE(g_menuFrameCenterRotationFactor, rotation);
                 Menu_DrawCarModel(car_indices[1], rotation, 1.61, 159, 158);
             } else {
-                phase = (long double)g_menuUnknown4be87c;
+                phase = (long double)g_menuStateSlot47;
                 rotation_value = (long double)g_menuDeltaTime;
                 rotation_value *= (long double)g_menuFrameRotationFactors.units;
                 wave = sin(phase * (long double)0.00392699081698725);
@@ -14847,21 +14847,21 @@ frame_shade_done:
                 center = direction < 0 ? 78 : 240;
                 Menu_DrawCarModel(model, rotation, distance, center, 158);
                 if (direction < 0) {
-                    phase = (long double)g_menuUnknown4be87c;
+                    phase = (long double)g_menuStateSlot47;
                     rotation_value = (long double)g_menuDeltaTime;
                     rotation_value *= (long double)g_menuFrameRotationFactors.units;
                     wave = sin(phase * (long double)0.00392699081698725);
                     distance = (double)((long double)1.01 - wave);
                     FRAME_FTOL(rotation_value * (long double)g_menuFrameRotationFactors.side, rotation);
                     Menu_DrawCarModel(car_indices[3], rotation, distance, 240, 158);
-                    wave = sin((long double)g_menuUnknown4be87c *
+                    wave = sin((long double)g_menuStateSlot47 *
                         (long double)0.00392699081698725);
                     FRAME_FTOL(wave * 81.0L + 78.0L, center);
                     distance = (double)(wave * (long double)0.6000000000000001 + (long double)1.01);
                     FRAME_ROTATE(g_menuFrameRotationFactors.side, rotation);
                     Menu_DrawCarModel(car_indices[1], rotation, distance, center, 158);
                 } else {
-                    wave = sin((long double)g_menuUnknown4be87c *
+                    wave = sin((long double)g_menuStateSlot47 *
                         (long double)0.00392699081698725);
                     FRAME_FTOL(wave * -81.0L + 240.0L, center);
                     rotation_value = (long double)g_menuDeltaTime;
@@ -14869,7 +14869,7 @@ frame_shade_done:
                     distance = (double)(wave * (long double)0.6000000000000001 + (long double)1.01);
                     FRAME_FTOL(rotation_value * (long double)g_menuFrameRotationFactors.side, rotation);
                     Menu_DrawCarModel(car_indices[2], rotation, distance, center, 158);
-                    wave = sin((long double)g_menuUnknown4be87c *
+                    wave = sin((long double)g_menuStateSlot47 *
                         (long double)0.00392699081698725);
                     rotation_value = (long double)g_menuDeltaTime;
                     rotation_value *= (long double)g_menuFrameRotationFactors.units;
@@ -14877,7 +14877,7 @@ frame_shade_done:
                     FRAME_FTOL(rotation_value * (long double)g_menuFrameRotationFactors.side, rotation);
                     Menu_DrawCarModel(car_indices[0], rotation, distance, 78, 158);
                 }
-                wave = sin((long double)g_menuUnknown4be87c *
+                wave = sin((long double)g_menuStateSlot47 *
                     (long double)0.00392699081698725);
                 FRAME_FTOL(wave * (direction < 0 ? 81.0L : -81.0L) + 159.0L, center);
                 distance = (double)(wave * (long double)-0.6000000000000001 + (long double)1.61);
@@ -14892,24 +14892,24 @@ frame_shade_done:
 
     page = g_menuPageRuntime.saved_current_page;
     if (page != (uint32_t)(uintptr_t)g_menuItemPointers[8]) {
-        ((volatile uint32_t *)g_menuUnknown4be710)[0] = 2;
+        ((volatile uint32_t *)g_menuStateSlot33)[0] = 2;
         g_menuNetworkPageFrames = 0;
         goto frame_border;
     }
     value = (int32_t)((uint32_t)g_menuNetworkPageFrames + 1u);
     count = *(volatile int32_t *)&g_multiplayerMode;
-    network = (volatile uint32_t *)g_menuUnknown4be710;
+    network = (volatile uint32_t *)g_menuStateSlot33;
     network[0] = (uint32_t)count;
     g_menuNetworkPageFrames = value;
     if (g_menuNetworkPageFrames == 1) Menu_ApplySettings();
     for (index = 0; index < 64000; index++) {
-        buffer = g_menuUnknown4be8b8;
+        buffer = g_menuStateSlot51;
         ((volatile uint8_t *)buffer)[index] = 0;
     }
     resolution = *(volatile int32_t *)&g_menuResolutionMode;
     width = ((volatile ScreenResolution *)g_screenResolutions)[resolution].width;
     height = ((volatile ScreenResolution *)g_screenResolutions)[resolution].height;
-    buffer = g_menuUnknown4be8b8;
+    buffer = g_menuStateSlot51;
     Gfx_ConfigureDispatch(buffer, width, width, height, 8);
     shade = g_pGameColorLookup;
     value = (int32_t)network[0];
@@ -14935,7 +14935,7 @@ frame_shade_done:
     Menu_AddBackgroundNode((int32_t)((uint32_t)label_width + 38u), 1, text_width, -2, 1);
     resolution = *(volatile int32_t *)&g_menuResolutionMode;
     width = ((volatile ScreenResolution *)g_screenResolutions)[resolution].width;
-    buffer = g_menuUnknown4be8b8;
+    buffer = g_menuStateSlot51;
     Menu_DrawBackground(buffer, width);
     font = g_SystemFonts[1];
     language = g_menuLanguageIndex;
@@ -15046,7 +15046,7 @@ frame_shade_done:
                 player_y = (int32_t)((uint32_t)position_cursor[1] + 105u);
                 selected_car = *(const volatile int32_t *)((const volatile uint8_t *)flags - 0x143);
                 position_cursor += 2;
-                handle = g_menuSpriteArray4be7d0[selected_car];
+                handle = g_menuSpriteArray[selected_car];
                 Menu_DrawSprite((GfxSpriteHandle *)(uintptr_t)(uint32_t)handle, player_x, player_y);
                 sprintf(displayed_name, g_logStringFormat, (const char *)player_name);
                 player_y = (int32_t)((uint32_t)position_cursor[-1] + 127u);
@@ -15063,7 +15063,7 @@ frame_shade_done:
     resolution = *(volatile int32_t *)&g_menuResolutionMode;
     width = ((volatile ScreenResolution *)g_screenResolutions)[resolution].width;
     ((volatile FontSlot *)g_fonts)[font].alignment = 0;
-    buffer = g_menuUnknown4be8b8;
+    buffer = g_menuStateSlot51;
     Menu_DrawBackground(buffer, width);
 
     if (network[2] == 0) {
@@ -15083,7 +15083,7 @@ frame_shade_done:
             Menu_AddBackgroundNode((int32_t)(147u - (uint32_t)(title_width / 2)), 9, title_width, -9, 0);
         }
         resolution = *(volatile int32_t *)&g_menuResolutionMode;
-        buffer = g_menuUnknown4be8b8;
+        buffer = g_menuStateSlot51;
         width = ((volatile ScreenResolution *)g_screenResolutions)[resolution].width;
         Menu_DrawBackground(buffer, width);
         if (network[0] == 3) {
@@ -15110,7 +15110,7 @@ frame_shade_done:
             title_half = title_width / 2;
             Menu_AddBackgroundNode((int32_t)(147u - (uint32_t)title_half), 9, title_width, -9, 0);
             resolution = *(volatile int32_t *)&g_menuResolutionMode;
-            buffer = g_menuUnknown4be8b8;
+            buffer = g_menuStateSlot51;
             width = ((volatile ScreenResolution *)g_screenResolutions)[resolution].width;
             Menu_DrawBackground(buffer, width);
             font = g_SystemFonts[1];
@@ -15126,7 +15126,7 @@ frame_shade_done:
         if (((high & 0x7fffffffu) | low) == 0)
             Menu_SetViewDistanceB(NULL, 6);
     }
-    shade = g_menuUnknown4be610;
+    shade = g_menuShadeTablePtr;
     g_spriteRenderLookup = shade;
     resolution = *(volatile int32_t *)&g_menuResolutionMode;
     width = ((volatile ScreenResolution *)g_screenResolutions)[resolution].width;
@@ -15208,14 +15208,14 @@ int32_t Menu_NetworkLobbyTick(volatile uint32_t *state,
 
     mode = state[0];
     if (mode == 3) {
-        tick = (int32_t)((uint32_t)g_menuUnknown63a458 + 1);
+        tick = (int32_t)((uint32_t)g_menuStateSlot59 + 1);
         work.changed = 0;
-        g_menuUnknown63a458 = tick;
+        g_menuStateSlot59 = tick;
         if (tick <= 5)
             return work.changed;
 
         work.size = sizeof(g_menuLobbyPacket);
-        g_menuUnknown63a458 = 0;
+        g_menuStateSlot59 = 0;
         Network_PollPlayers();
         slots = g_networkPlayerCount;
         ready = 0;
@@ -15236,7 +15236,7 @@ int32_t Menu_NetworkLobbyTick(volatile uint32_t *state,
 
         work.host.type = 6;
         work.host.players = settings->unknown_4bf6d3;
-        g_menuUnknown63a3d8 = work.host.players;
+        g_menuStateSlot57 = work.host.players;
         work.host.active_count = state[3];
         work.host.track = settings->unknown_4bf673;
         work.host.field_0c = settings->unknown_4bf58c;
@@ -15272,24 +15272,24 @@ int32_t Menu_NetworkLobbyTick(volatile uint32_t *state,
     if (mode != 4)
         return mode;
 
-    g_menuUnknown63a458 = (int32_t)((uint32_t)g_menuUnknown63a458 + 1);
+    g_menuStateSlot59 = (int32_t)((uint32_t)g_menuStateSlot59 + 1);
     Network_PollPlayers();
     /* Keep the pre-reset snapshots: these loads can fault before the stores. */
-    work.changed = g_menuUnknown63a458;
+    work.changed = g_menuStateSlot59;
     g_menuSelectedCarPreviewIndex = 0;
     if (work.changed <= 5)
         return 0;
     work.changed = g_networkPlayerCount;
-    g_menuUnknown63a458 = 0;
+    g_menuStateSlot59 = 0;
     if (work.changed > 0) {
         i = 0;
         do {
             work.sender = i;
             work.size = sizeof(g_menuLobbyPacket);
             if (Network_Receive(&work.sender, (void *)g_menuLobbyPacket, &work.size, 1) == 1 &&
-                g_menuLobbyPacket[0] == 1 && g_menuUnknown63a3dc == -1) {
+                g_menuLobbyPacket[0] == 1 && g_menuStateSlot58 == -1) {
                 work.changed = g_menuLobbyPacket[1];
-                g_menuUnknown63a3dc = work.sender;
+                g_menuStateSlot58 = work.sender;
                 g_menuSelectedCarPreviewIndex = work.changed;
                 state[2] = 1;
             }
@@ -15298,7 +15298,7 @@ int32_t Menu_NetworkLobbyTick(volatile uint32_t *state,
             work.player.flag = 2;
             sprintf(work.player.name, g_logStringFormat, (const char *)settings->player1_custom_name);
             work.size = 27;
-            Network_Send(g_menuUnknown63a3dc, &work.player, 27);
+            Network_Send(g_menuStateSlot58, &work.player, 27);
             ++i;
         } while (i < g_networkPlayerCount);
     }
@@ -15639,7 +15639,7 @@ typedef char Menu_SpanNodeFrameLayout[(
     offsetof(MenuSpanFrame,return_address)==4 && offsetof(MenuSpanFrame,destination)==SPAN_DESTINATION &&
     offsetof(MenuSpanFrame,count)==SPAN_COUNT && offsetof(MenuSpanFrame,color)==SPAN_COLOR) ? 1 : -1];
 
-typedef char Menu_SpriteFrameLayout[(sizeof(MenuSpritePositionFrame)==12 && offsetof(MenuSpritePositionFrame,position)==0 && offsetof(MenuSpritePositionFrame,untouched)==8 && sizeof(MenuSpriteTransformedFrame)==20 && offsetof(MenuSpriteTransformedFrame,transform)==0 && offsetof(MenuSpriteTransformedFrame,coordinate)==8 && sizeof(Point2D)==8 && sizeof(GfxSpriteTransform)==8 && sizeof(void *)==4 && sizeof(int32_t)==4 && offsetof(MenuItem,sub_data)==16 && sizeof(g_menuItemPointers[0])==4 && sizeof(g_menuCheatStrings)==28 && sizeof(g_gameStateArray54F920[0])==4 && sizeof(MenuCdpStream)==34 && offsetof(MenuCdpStream,file_data)==0 && offsetof(MenuCdpStream,palette)==16 && offsetof(MenuCdpStream,frame_count)==8 && offsetof(MenuCdpStream,loop_flag)==10 && offsetof(MenuCdpStream,width)==12 && offsetof(MenuCdpStream,height)==14 && offsetof(MenuCdpStream,current_frame)==20 && offsetof(MenuCdpStream,is_open)==22 && offsetof(MenuCdpStream,frame_data_start)==26 && offsetof(MenuCdpStream,cur_frame_ptr)==30 && sizeof(g_menuCdpDecodeStream)==4 && sizeof(uint16_t)==2) ? 1 : -1];
+typedef char Menu_SpriteFrameLayout[(sizeof(MenuSpritePositionFrame)==12 && offsetof(MenuSpritePositionFrame,position)==0 && offsetof(MenuSpritePositionFrame,untouched)==8 && sizeof(MenuSpriteTransformedFrame)==20 && offsetof(MenuSpriteTransformedFrame,transform)==0 && offsetof(MenuSpriteTransformedFrame,coordinate)==8 && sizeof(Point2D)==8 && sizeof(GfxSpriteTransform)==8 && sizeof(void *)==4 && sizeof(int32_t)==4 && offsetof(MenuItem,sub_data)==16 && sizeof(g_menuItemPointers[0])==4 && sizeof(g_menuCheatStrings)==28 && sizeof(g_gameStateArray[0])==4 && sizeof(MenuCdpStream)==34 && offsetof(MenuCdpStream,file_data)==0 && offsetof(MenuCdpStream,palette)==16 && offsetof(MenuCdpStream,frame_count)==8 && offsetof(MenuCdpStream,loop_flag)==10 && offsetof(MenuCdpStream,width)==12 && offsetof(MenuCdpStream,height)==14 && offsetof(MenuCdpStream,current_frame)==20 && offsetof(MenuCdpStream,is_open)==22 && offsetof(MenuCdpStream,frame_data_start)==26 && offsetof(MenuCdpStream,cur_frame_ptr)==30 && sizeof(g_menuCdpDecodeStream)==4 && sizeof(uint16_t)==2) ? 1 : -1];
 
 /* Compile the complete owner before checking the initialized span views. */
 typedef char Menu_ScenePaths134[sizeof(MenuSceneResourcePaths)==134?1:-1];

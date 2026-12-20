@@ -31,16 +31,16 @@ void Race_LoadTrackPlacements(void)
     int32_t size;
     uint32_t *buffer;
 
-    sprintf(path, g_racePlacementFormats[1], g_variable553790, g_variable552F40);
+    sprintf(path, g_racePlacementFormats[1], g_currentTrackDir, g_currentTrackBaseName);
     file = _open(path, 0x8000);
     if (file < 0) {
         Log_Printf("Error while trying to read %s\n", path);
         exit(1);
     }
     size = (int32_t)_filelength(file);
-    buffer = (uint32_t *)Mem_Alloc(g_variable55307C, (uint32_t)size);
+    buffer = (uint32_t *)Mem_Alloc(g_raceMemoryPool, (uint32_t)size);
     g_pActivePLC = buffer;
-    g_variable494980 = (int32_t)((uint32_t)g_variable494980 + (uint32_t)size);
+    g_raceMemoryBytesAllocated = (int32_t)((uint32_t)g_raceMemoryBytesAllocated + (uint32_t)size);
     if (buffer == 0) {
         Mem_FatalOutOfMemory();
         buffer = g_pActivePLC;
@@ -56,9 +56,9 @@ void Race_LoadTrackPlacements(void)
         exit(1);
     }
     size = (int32_t)_filelength(file);
-    buffer = (uint32_t *)Mem_Alloc(g_variable55307C, (uint32_t)size);
+    buffer = (uint32_t *)Mem_Alloc(g_raceMemoryPool, (uint32_t)size);
     g_trackCarsPlacements = buffer;
-    g_variable494980 = (int32_t)((uint32_t)g_variable494980 + (uint32_t)size);
+    g_raceMemoryBytesAllocated = (int32_t)((uint32_t)g_raceMemoryBytesAllocated + (uint32_t)size);
     if (buffer == 0) {
         Mem_FatalOutOfMemory();
         buffer = g_trackCarsPlacements;
@@ -79,16 +79,16 @@ void Race_LoadMeshFiles(void)
     int32_t size;
     uint32_t *buffer;
 
-    sprintf(path, g_raceMeshFormats.track, g_variable553790, g_variable552F40);
+    sprintf(path, g_raceMeshFormats.track, g_currentTrackDir, g_currentTrackBaseName);
     file = _open(path, 0x8000);
     if (file < 0) {
         Log_Printf("Error while trying to read %s\n", path);
         exit(1);
     }
     size = (int32_t)_filelength(file);
-    buffer = (uint32_t *)Mem_Alloc(g_variable55307C, (uint32_t)size);
+    buffer = (uint32_t *)Mem_Alloc(g_raceMemoryPool, (uint32_t)size);
     g_pActiveMSH = buffer;
-    g_variable494980 = (int32_t)((uint32_t)g_variable494980 + (uint32_t)size);
+    g_raceMemoryBytesAllocated = (int32_t)((uint32_t)g_raceMemoryBytesAllocated + (uint32_t)size);
     if (buffer == NULL) {
         Mem_FatalOutOfMemory();
         buffer = g_pActiveMSH;
@@ -104,9 +104,9 @@ void Race_LoadMeshFiles(void)
         exit(1);
     }
     size = (int32_t)_filelength(file);
-    buffer = (uint32_t *)Mem_Alloc(g_variable55307C, (uint32_t)size);
+    buffer = (uint32_t *)Mem_Alloc(g_raceMemoryPool, (uint32_t)size);
     g_pCarsMSH = buffer;
-    g_variable494980 = (int32_t)((uint32_t)g_variable494980 + (uint32_t)size);
+    g_raceMemoryBytesAllocated = (int32_t)((uint32_t)g_raceMemoryBytesAllocated + (uint32_t)size);
     if (buffer == NULL) {
         Mem_FatalOutOfMemory();
         buffer = g_pCarsMSH;

@@ -14,11 +14,11 @@ EVIDENCE = 'docs/ghidra/windows_graphics_fpo_parameters.md'
 TARGET_SHA256 = '7665e4e736bfd6c90790cedbb27e2de7e98a167374eb77933533c54ef0dc8782'
 # Complete, already matched native extents. These are debug data, not prototypes.
 REGIONS = {
-    '_Gfx_ResourceZero61510': (0x61510, 3, (0, 3, 0, 0, 0), (0, 3, 0, 2, 0)),
-    '_Gfx_ResourceNoop61520': (0x61520, 1, (0, 1, 0, 0, 0), (0, 1, 0, 2, 0)),
-    '_sub_00463730': (0x63730, 45, (0, 45, 0, 3, 261), (0, 45, 0, 4, 261)),
+    '_Gfx_ResourceReturnZero': (0x61510, 3, (0, 3, 0, 0, 0), (0, 3, 0, 2, 0)),
+    '_Gfx_ResourceReturnVoid': (0x61520, 1, (0, 1, 0, 0, 0), (0, 1, 0, 2, 0)),
+    '_Gfx_FindOrAllocKeyedRecord': (0x63730, 45, (0, 45, 0, 3, 261), (0, 45, 0, 4, 261)),
 }
-BINDINGS = {'_sub_00463760': 0x463760, '_Gfx_AllocBytes': 0x45f4a0}
+BINDINGS = {'_Gfx_FindKeyedRecord': 0x463760, '_Gfx_AllocBytes': 0x45f4a0}
 FPO_FLAGS = 0x42101048
 
 

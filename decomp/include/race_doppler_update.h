@@ -9,6 +9,6 @@ typedef struct RaceDopplerSource { int32_t descriptor, voice; } RaceDopplerSourc
 typedef char RaceDopplerSource8[(sizeof(RaceDopplerSource) == 8) ? 1 : -1];
 typedef char RaceDopplerVoice4[(offsetof(RaceDopplerSource, voice) == 4) ? 1 : -1];
 typedef char RaceDopplerVolume12[(offsetof(SoundVoice, volume) == 12) ? 1 : -1];
-extern volatile RaceDopplerSource * volatile g_raceDopplerSources553078;
+extern volatile RaceDopplerSource * volatile g_raceDopplerSources;
 void Race_UpdateDynamicSourceVolumes(void);
 #endif

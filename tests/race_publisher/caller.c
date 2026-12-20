@@ -12,9 +12,9 @@ int main(void)
     double far_x = 4000.0;
 
     g_pGameRacerStates = racers;
-    g_leaderVehicle4949A4 = 0;
+    g_leaderVehicle = 0;
     g_RaceTimer = 0.0;
-    g_variable5532B0 = 0;
+    g_raceConfirmDialogActive = 0;
     for (mode = 0; mode < 5; ++mode) {
         memset(racers, 0, sizeof(racers));
         if (mode >= 3)

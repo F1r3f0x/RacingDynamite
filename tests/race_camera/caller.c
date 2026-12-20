@@ -88,13 +88,13 @@ static void setup(const CameraInput *in,uint32_t index)
   memcpy(c+0x98,&in->velocity,8);memcpy(c+0xac,&in->steering,8);put32(c+0xd4,in->drift);
   put32(p,in->model);put32(p+4,in->kind);put32(p+8,in->override);
  }
- memcpy(g_carSpeedThresholds492418,original_tables,96);memcpy(g_carSpeedScales492478,original_tables+96,96);memcpy(g_carCameraDivisors4924D8,original_tables+192,48);
- if(in->table_flags&1)memcpy((unsigned char *)g_carSpeedThresholds492418+parameter*8,&in->threshold,8);
- if(in->table_flags&2)memcpy((unsigned char *)g_carSpeedScales492478+parameter*8,&in->scale,8);
- if(in->table_flags&4)memcpy((unsigned char *)g_carCameraDivisors4924D8+in->model*4,&in->divisor,4);
- memcpy(initial_tables,g_carSpeedThresholds492418,96);memcpy(initial_tables+96,g_carSpeedScales492478,96);memcpy(initial_tables+192,g_carCameraDivisors4924D8,48);
+ memcpy(g_carSpeedThresholds,original_tables,96);memcpy(g_carSpeedScales,original_tables+96,96);memcpy(g_carCameraDivisors,original_tables+192,48);
+ if(in->table_flags&1)memcpy((unsigned char *)g_carSpeedThresholds+parameter*8,&in->threshold,8);
+ if(in->table_flags&2)memcpy((unsigned char *)g_carSpeedScales+parameter*8,&in->scale,8);
+ if(in->table_flags&4)memcpy((unsigned char *)g_carCameraDivisors+in->model*4,&in->divisor,4);
+ memcpy(initial_tables,g_carSpeedThresholds,96);memcpy(initial_tables+96,g_carSpeedScales,96);memcpy(initial_tables+192,g_carCameraDivisors,48);
  g_ActiveVehicleIndex=(int32_t)index;g_NumRacers=(int32_t)in->count;g_pGameRacerStates=racers[1];g_pVehicleCameraStates=cameras[1];g_pGamePlayers=players[1];
- memcpy((void *)&g_raceTime553090,&in->elapsed,8);memcpy((void *)&g_RaceTimer_P2,&in->timer,8);
+ memcpy((void *)&g_raceTime,&in->elapsed,8);memcpy((void *)&g_RaceTimer_P2,&in->timer,8);
  memcpy(initial_racers,racers,sizeof(racers));memcpy(initial_cameras,cameras,sizeof(cameras));memcpy(initial_players,players,sizeof(players));
  slot=index==0xffffffffu?0:index==1?2:1;
  if((uint32_t)g_pGameRacerStates+index*0x484cu!=(uint32_t)racers[slot]||(uint32_t)g_pVehicleCameraStates+index*464u!=(uint32_t)cameras[slot]||(uint32_t)g_pGamePlayers+index*76u!=(uint32_t)players[slot])fail(1);
@@ -111,8 +111,8 @@ static void observe(CameraResult *out,const CameraInput *in)
  if(memcmp(r,initial_racers,start)||memcmp(r+end,initial_racers+end,sizeof(racers)-end))fail(5);
  start=slot*464u+(in->helper?0xacu:0xd4u);end=start+(in->helper?8:4);
  if(memcmp(c,initial_cameras,start)||memcmp(c+end,initial_cameras+end,sizeof(cameras)-end)||memcmp(players,initial_players,sizeof(players)))fail(6);
- if((uint32_t)g_ActiveVehicleIndex!=invoke_index||(uint32_t)g_NumRacers!=in->count||g_pGameRacerStates!=racers[1]||g_pVehicleCameraStates!=cameras[1]||g_pGamePlayers!=players[1]||memcmp((void *)&g_raceTime553090,&in->elapsed,8)||memcmp((void *)&g_RaceTimer_P2,&in->timer,8))fail(7);
- if(memcmp(initial_tables,g_carSpeedThresholds492418,96)||memcmp(initial_tables+96,g_carSpeedScales492478,96)||memcmp(initial_tables+192,g_carCameraDivisors4924D8,48))fail(8);
+ if((uint32_t)g_ActiveVehicleIndex!=invoke_index||(uint32_t)g_NumRacers!=in->count||g_pGameRacerStates!=racers[1]||g_pVehicleCameraStates!=cameras[1]||g_pGamePlayers!=players[1]||memcmp((void *)&g_raceTime,&in->elapsed,8)||memcmp((void *)&g_RaceTimer_P2,&in->timer,8))fail(7);
+ if(memcmp(initial_tables,g_carSpeedThresholds,96)||memcmp(initial_tables+96,g_carSpeedScales,96)||memcmp(initial_tables+192,g_carCameraDivisors,48))fail(8);
  memset(out,0,sizeof(*out));memcpy(&out->filtered,racers[slot]+0xb0,8);memcpy(&out->steering,cameras[slot]+0xac,8);memcpy(&out->event,racers[slot]+0x2f8,4);memcpy(&out->drift,cameras[slot]+0xd4,4);
  out->cw=*(uint16_t *)after_fp;out->sw=*(uint16_t *)(after_fp+4)&0x383fu;out->tag=*(uint16_t *)(after_fp+8);if(incoming_depth)memcpy(out->live_fp,after_fp+28,20);
 }

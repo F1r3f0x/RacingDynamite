@@ -100,7 +100,7 @@ static void setup(const SpatialInput *in)
  for(i=0;i<3;i++){
   memcpy(racers+i*18508,in->words+16+2*i,8);memcpy(racers+i*18508+16,in->words+22+2*i,8);*(uint32_t *)(racers+i*18508+0x528)=in->words[28+i];
  }
- memcpy((void *)&g_RaceTimer,in->words+9,8);g_IsSplitScreen=(int32_t)in->words[11];g_SplitScreenMode=(int32_t)in->words[12];g_leaderVehicle4949A4=(int32_t)in->words[13];g_CurrentTrackIndex=(int32_t)in->words[14];g_CinematicCameraAngleState=(int32_t)in->words[15];g_pGameRacerStates=racers;
+ memcpy((void *)&g_RaceTimer,in->words+9,8);g_IsSplitScreen=(int32_t)in->words[11];g_SplitScreenMode=(int32_t)in->words[12];g_leaderVehicle=(int32_t)in->words[13];g_CurrentTrackIndex=(int32_t)in->words[14];g_CinematicCameraAngleState=(int32_t)in->words[15];g_pGameRacerStates=racers;
  memcpy(g_TrackFlybyCameras,original_camera,420);
  for(i=0;i<32;i++)((volatile unsigned char *)&g_raceSpatialSoundRequest)[i]=(unsigned char)(0x70+i);
  g_raceSpatialSoundRequest.retention_mode=(int32_t)in->words[31];g_soundDisabled=1;g_soundInitialized=1;
@@ -114,9 +114,9 @@ static void observe(SpatialResult *out,const SpatialInput *in)
  if(!actual_abi)fail(1);
  if(memcmp(before_fp,after_fp,2)||((*(uint16_t *)(before_fp+4)^*(uint16_t *)(after_fp+4))&0x3800)||memcmp(before_fp+8,after_fp+8,2))fail(2);
  if(incoming_depth&&memcmp(before_fp+28,after_fp+28,20))fail(3);
- if(g_pGameRacerStates!=racers||memcmp((const void *)&g_RaceTimer,in->words+9,8)||g_IsSplitScreen!=(int32_t)in->words[11]||g_SplitScreenMode!=(int32_t)in->words[12]||g_leaderVehicle4949A4!=(int32_t)in->words[13]||g_CurrentTrackIndex!=(int32_t)in->words[14]||g_CinematicCameraAngleState!=(int32_t)in->words[15]||g_soundDisabled!=1||g_soundInitialized!=1)fail(5);
+ if(g_pGameRacerStates!=racers||memcmp((const void *)&g_RaceTimer,in->words+9,8)||g_IsSplitScreen!=(int32_t)in->words[11]||g_SplitScreenMode!=(int32_t)in->words[12]||g_leaderVehicle!=(int32_t)in->words[13]||g_CurrentTrackIndex!=(int32_t)in->words[14]||g_CinematicCameraAngleState!=(int32_t)in->words[15]||g_soundDisabled!=1||g_soundInitialized!=1)fail(5);
  for(i=0;i<5;i++)if(memcmp((const void *)numbers[i],original_coefficients+8*i,8))fail(6);
- memset(out,0,sizeof(*out));out->result=actual_result;memcpy(out->request,(const void *)&g_raceSpatialSoundRequest,32);memcpy(out->racers,racers,sizeof(racers));memcpy(out->camera,g_TrackFlybyCameras,420);out->root=(uint32_t)(uintptr_t)g_pGameRacerStates;memcpy(out->config,(const void *)&g_RaceTimer,8);out->config[2]=g_IsSplitScreen;out->config[3]=g_SplitScreenMode;out->config[4]=g_leaderVehicle4949A4;out->config[5]=g_CurrentTrackIndex;out->config[6]=g_CinematicCameraAngleState;
+ memset(out,0,sizeof(*out));out->result=actual_result;memcpy(out->request,(const void *)&g_raceSpatialSoundRequest,32);memcpy(out->racers,racers,sizeof(racers));memcpy(out->camera,g_TrackFlybyCameras,420);out->root=(uint32_t)(uintptr_t)g_pGameRacerStates;memcpy(out->config,(const void *)&g_RaceTimer,8);out->config[2]=g_IsSplitScreen;out->config[3]=g_SplitScreenMode;out->config[4]=g_leaderVehicle;out->config[5]=g_CurrentTrackIndex;out->config[6]=g_CinematicCameraAngleState;
  out->cw=*(uint16_t *)after_fp;out->sw=*(uint16_t *)(after_fp+4)&0x383f;out->tag=*(uint16_t *)(after_fp+8);if(incoming_depth)memcpy(out->live_fp,after_fp+28,20);
 }
 static uint32_t environment_word(const char *name)

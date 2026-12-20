@@ -13,8 +13,8 @@
     "No fault context equivalence, allocation failures, filename overflow, concurrent changes, complete viewport or gameplay. Fatal path stops at exit entry."
   ],
   "fixtures": {
-    "tests/ghost_save/run.py": "f468a9c66f055936146f094d76bbc41f1f8576e2babbaf0aabf8661c69132d10",
-    "tests/ghost_save/caller.c": "17e61cb9ce9fd3062d11845b68195a8dc61f5c35a1b9424a1018e1bfcfb2f3ca",
+    "tests/ghost_save/run.py": "b8bbd0617f5f5d4cdbecb5a933ca9d333fb30d578215e396d768766ec949253d",
+    "tests/ghost_save/caller.c": "c4e6adb01d9e45e5184ad3598f11a23826a70398c545d31468540810c3042316",
     "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
     "tests/font_scan/contract.py": "cbf095437b152f8ff33f0a735545b43c35afc7266c56aa34692858ef423128f4",
     "tools/port_harness_v2.py": "6d1d0b94e244847d7cf02e4edf0c2e385d6382aacfc1a9dddf38cfc4b44f2715",
@@ -26,13 +26,13 @@
     "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
   },
   "review": {
-    "commit": "45150c92bc81d1815958a1ca1e936721819859d9",
+    "commit": "01e57e087234991544a8d7fa58b29ab7a9f112ab",
     "source_snapshot_kind": "tree",
-    "source_ref": "refs/candidates/rename-small-and-race-v1",
-    "result": "build/ghost-save/0fd361e65d054e748da93d48e4d322f9/result.json",
-    "result_sha256": "87f6a4852c18ac32e195317449108a65f795935c32da40d8f11ade692a2028cf",
-    "owner_sha256": "428df39b5b367eb64768e6b6b95e3fd2c56b015f55dab42aa33345c412143845",
-    "link_report_sha256": "b6f8dce9c04496db2136995069892bde2775574d5d96984d89de5909a102a6ff",
+    "source_ref": "refs/candidates/rename-final-v1",
+    "result": "build/ghost-save/37a1ac3cbca047d9b53b6b64d54e7cdd/result.json",
+    "result_sha256": "209bcf9bd234cf02202a051484dfe9212903483c51a4393250512f74789b0d6b",
+    "owner_sha256": "42bfd1c4cb61649b8d1f96dbbd1afa90c0179ca8354e09a829086cdc8cea3923",
+    "link_report_sha256": "1a4b9ac265f85ea8172589249b3cc1ef4f97c9e3b0806e4e798196946346ce9f",
     "cases_sha256": "d67c9f046b86791921d7ab2bf62b2723d81098ebfde87d30bb10ea3431747977",
     "cases": 19,
     "mutation_detections": 3,

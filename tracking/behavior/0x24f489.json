@@ -18,7 +18,7 @@
   "fixtures": {
     "tests/raster_right_endpoint/run.py": "852d84c36284ac0d0d1f68e441814df469234f155f94b4fd1aa95543bf2f93d8",
     "tests/raster_right_endpoint/oracle.py": "ca8ccb8a44861887eaec4ff5c826b8af49955cfa4467b1ba5bc0c9a84a884a2b",
-    "tests/raster_right_endpoint/caller.c": "5c2d37a77b7641653b255e0f000ec6811a6fad10317c7e8c7fc2f50f34a031c9",
+    "tests/raster_right_endpoint/caller.c": "95f9a901a66918d55ad47e1d5b308ae0e69181cce540e2ad1f1453ce7d9276a8",
     "tests/raster_gradients/original_pixels.py": "62f799a72c610f15f9f0be9316c9b0ac536567d8ac8b96ac0bca02ec68fab332",
     "tests/raster_gradients/expected_pixels.h": "ab25cd4c3bc87705f705b803ff27c8fdc92342c7adf1f26ad6b50d24ecfdafb5",
     "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
@@ -26,13 +26,13 @@
     "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
   },
   "review": {
-    "commit": "23aaca40a729fd8e64ae7f10fe08eb9f388c0724",
+    "commit": "01e57e087234991544a8d7fa58b29ab7a9f112ab",
     "source_snapshot_kind": "tree",
-    "source_ref": "refs/candidates/port-raster-clipping/reviewed",
-    "result": "build/raster-right-endpoint-contract/ec41752384c342e0bc8c0dbf882fd4a0/result.json",
-    "result_sha256": "698a29d22a436161b4817ed536bc63cd9b2a01ef68b45c30a722a4e6bfc4ab54",
-    "owner_sha256": "97f31491f450ea68f2c6a24e22963c0f667c1ccb509c2b1ceed73d2c57016de6",
-    "link_report_sha256": "2b9d66a3989a94a814a049b84208b6c484a13762e4e6c08f243b94f055711923",
+    "source_ref": "refs/candidates/rename-final-v1",
+    "result": "build/raster-right-endpoint-contract/d3ecaf71a36248afab55b7d0b425c9b8/result.json",
+    "result_sha256": "d2505e6d1babd0783b08f95755e6ed5bf4147a80a7e9dcc4e0c05e1c3d6db73b",
+    "owner_sha256": "46c14d953ce8c05afeaa4d1dda0fcd031f804e1b2a14b6fdc5fb82ef2f15d4e4",
+    "link_report_sha256": "1a4b9ac265f85ea8172589249b3cc1ef4f97c9e3b0806e4e798196946346ce9f",
     "cases_sha256": "1d906793923a24eb9eb83fb3a08b9b9c57f0822b117218eedb879a12443d7fe7",
     "cases": 159,
     "mutation_detections": 89,

@@ -8,8 +8,8 @@ int main(void)
 {
     MemAllocationRecord *first;
     Mem_InitPools();
-    g_variable55307C = Mem_CreatePool("Track");
-    if (g_variable55307C != 1)
+    g_raceMemoryPool = Mem_CreatePool("Track");
+    if (g_raceMemoryPool != 1)
         ExitProcess(44);
     g_pActivePLC = placement;
     Race_InitTrackSegments();

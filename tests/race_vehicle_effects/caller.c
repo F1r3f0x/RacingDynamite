@@ -6,7 +6,7 @@
 #include "platform.h"
 #include <string.h>
 
-extern volatile int32_t g_raceSetting563BE0;
+extern volatile int32_t g_raceTireSmokeEnabled;
 
 static uint8_t s_racers[2 * 0x484c];
 static uint8_t s_players[2 * 0x4c];
@@ -31,11 +31,11 @@ int main(void)
     g_ActiveVehicleIndex = 0;
     g_pGameRacerStates = s_racers;
     g_pGamePlayers = s_players;
-    g_pRaceWheelModelGeometry563DA4 = s_wheels;
+    g_pRaceWheelModelGeometry = s_wheels;
     g_pSkidObjectDescriptors = (LisaObjectDescriptor *)s_descs;
     g_skidObjectCursor = 0;
-    g_raceSetting552E58 = 0;
-    g_raceSetting563BE0 = 0;
+    g_raceSkidMarksEnabled = 0;
+    g_raceTireSmokeEnabled = 0;
 
     /* Pair 1 forced skid, valid material 0 -> activates active1 = 1 and saves corners. */
     *(int32_t *)(s_racers + 0x158) = 0;

@@ -6,7 +6,7 @@
 #include "menu.h"
 #include "network.h"
 #include "platform.h"
-extern volatile uint32_t g_networkState4baaf8,g_networkState4baafc;
+extern volatile uint32_t g_networkFlagPrimary,g_networkFlagSecondary;
 BOOL CALLBACK Network_DialogProcedure(HWND,UINT,WPARAM,LPARAM);
 typedef struct ReferenceOperand {uint32_t offset;const void *address;uint32_t addend,initial,is_iat;} ReferenceOperand;
 #include "reference.h"
@@ -27,7 +27,7 @@ static int WINAPI dialog_stub(HINSTANCE instance,LPCSTR name,HWND parent,DLGPROC
 {
  uint32_t i;volatile unsigned char *state=(volatile unsigned char *)&g_networkPlayerCount-0xa8;
  for(i=0;i<REGION_BYTES;i++)callback_area[i]=state[i];
- callback_scalar[0]=g_networkState4baaf8;callback_scalar[1]=g_networkState4baafc;callback_scalar[2]=g_networkState4bab00;
+ callback_scalar[0]=g_networkFlagPrimary;callback_scalar[1]=g_networkFlagSecondary;callback_scalar[2]=g_networkSessionActive;
  actual_args[0]=(uint32_t)instance;actual_args[1]=(uint32_t)name;actual_args[2]=(uint32_t)parent;actual_args[3]=(uint32_t)proc;actual_args[4]=(uint32_t)value;++api_calls;
  if(api_changes){*(volatile int32_t *)&g_multiplayerMode=3;g_networkPlayerCount=7;}
  return (int)api_return;
@@ -96,7 +96,7 @@ __declspec(naked) static void invoke(void)
 static unsigned char *region(void){return (unsigned char *)&g_networkPlayerCount-0xa8;}
 static void setup(uint32_t seed)
 {
- uint32_t i;memset(region(),(int)seed,REGION_BYTES);g_networkState4baaf8=seed*0x01010101u;g_networkState4baafc=seed*0x01010101u;g_networkState4bab00=seed*0x01010101u;
+ uint32_t i;memset(region(),(int)seed,REGION_BYTES);g_networkFlagPrimary=seed*0x01010101u;g_networkFlagSecondary=seed*0x01010101u;g_networkSessionActive=seed*0x01010101u;
  g_nativeWindowInstance=(HINSTANCE)0x31415926u;api_calls=0;memset(actual_args,0,sizeof(actual_args));
  for(i=0;i<8;i++)guards[i]=0x81352749u^(i*0x10203245u);
  __asm {fninit} __asm {fldcw control_word}
@@ -110,7 +110,7 @@ static void snapshot(unsigned char *area,unsigned char *at_call,uint32_t *scalar
  if(memcmp(fp_before,fp_after,2)||memcmp(fp_before+4,fp_after+4,2)||memcmp(fp_before+8,fp_after+8,2)||memcmp(fp_before+28,fp_after+28,80))fail(101);
  expected_args[0]=0x31415926u;expected_args[1]=0x66;expected_args[2]=0;expected_args[3]=(uint32_t)Network_DialogProcedure;expected_args[4]=0x31415926u;
  if(api_calls!=1||memcmp(expected_args,actual_args,sizeof(actual_args)))fail(102);
- memcpy(area,region(),REGION_BYTES);memcpy(at_call,(const void *)callback_area,REGION_BYTES);memcpy(scalar_at_call,callback_scalar,sizeof(callback_scalar));scalar[0]=g_networkState4baaf8;scalar[1]=g_networkState4baafc;scalar[2]=g_networkState4bab00;
+ memcpy(area,region(),REGION_BYTES);memcpy(at_call,(const void *)callback_area,REGION_BYTES);memcpy(scalar_at_call,callback_scalar,sizeof(callback_scalar));scalar[0]=g_networkFlagPrimary;scalar[1]=g_networkFlagSecondary;scalar[2]=g_networkSessionActive;
 }
 static void patch(int original)
 {
@@ -121,7 +121,7 @@ int main(void)
  uint32_t i,pc,rc,depth,df,seed,ret,changed,round,number=0,iat_rva;DWORD protection,old,iat_protection;const char *env;unsigned char *base=(unsigned char *)GetModuleHandle(NULL);
  env=getenv("RACING_NET_CALL_RVA");if(!env)return 190;call_site=base+strtoul(env,0,10);if(*call_site!=0xe8)return 191;
  env=getenv("RACING_NET_IAT_RVA");if(!env)return 192;iat_rva=(uint32_t)strtoul(env,0,10);iat_cell=(void **)(base+iat_rva);
- memcpy(&saved_operand,call_site+1,4);if(call_site+5+(int32_t)saved_operand!=(unsigned char *)sub_00459D40)return 193;
+ memcpy(&saved_operand,call_site+1,4);if(call_site+5+(int32_t)saved_operand!=(unsigned char *)Network_ResetSetupDialogState)return 193;
  reference=(unsigned char *)VirtualAlloc(0,sizeof(reference_bytes),MEM_COMMIT|MEM_RESERVE,PAGE_EXECUTE_READWRITE);if(!reference)return 194;memcpy(reference,reference_bytes,sizeof(reference_bytes));
  for(i=0;i<sizeof(reference_operands)/sizeof(reference_operands[0]);i++){
   const ReferenceOperand *r=&reference_operands[i];uint32_t v,initial;memcpy(&initial,reference+r->offset,4);if(initial!=r->initial)return 195;

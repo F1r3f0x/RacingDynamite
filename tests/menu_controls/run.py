@@ -22,8 +22,8 @@ PAGE_KEY, ITEM_KEY = 0x710900, 0x710910
 REFRESH, SAVE, TRANSITION = 0x411b40, 0x411520, 0x411640
 CALLS = dict(_Menu_ConsumeControlFlag=0x411590, _Menu_RefreshWidgetSprite=REFRESH,
              _Menu_SaveVehiclePreviewState=SAVE, _Menu_TransitionPage=TRANSITION)
-DATA = dict(_g_menuPageRuntime=STATE, _g_menuVehicleState4c4e58=MODE,
-            _g_menuVehicleState4c4e44=0x4c4e44, _g_menuActiveKeys=ACTIVE, _g_menuScanText=0x4932c8)
+DATA = dict(_g_menuPageRuntime=STATE, _g_menuVehiclePreviewMode=MODE,
+            _g_menuVehiclePrevSelection=0x4c4e44, _g_menuActiveKeys=ACTIVE, _g_menuScanText=0x4932c8)
 
 
 class Controls(OriginalImage):

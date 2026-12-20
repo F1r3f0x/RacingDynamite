@@ -1,6 +1,6 @@
 {
   "rva": 66352,
-  "symbol": "Menu_ParseModelChunkLi03",
+  "symbol": "Menu_ParseModelChunkDualTable",
   "owner": "decomp/src/menu.c",
   "form": "c",
   "verdict": "accepted",
@@ -15,7 +15,7 @@
     "Full assets, the separate pre-sequence descriptor stack word and downstream rasterization."
   ],
   "fixtures": {
-    "tests/menu_model_records/run_li03.py": "36f0ced1c1dab6b0031c7bd4786c0ee780b1bc1f98053a42a6a3aa2155ba7938",
+    "tests/menu_model_records/run_li03.py": "50dc8c3d1830fc91122f9d25ff927b846fb866637c75ade4925c7c6dec1260e4",
     "tests/menu_model_records/contract.py": "7a2e2fcc68f180d3e2920400bb68f6ccdc5cd6cfb7bbad5646302aaab7211954",
     "tests/menu_model_records/caller.c": "92bcb41297420953b06148cf7a3915265e8b37ab28193764cee5a46af0579778",
     "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
@@ -23,13 +23,13 @@
     "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
   },
   "review": {
-    "commit": "187a9e8308fb14953b589eb9e56e4af1220518a3",
+    "commit": "01e57e087234991544a8d7fa58b29ab7a9f112ab",
     "source_snapshot_kind": "tree",
-    "source_ref": "refs/candidates/port-menu-model-records/reviewed",
-    "result": "build/menu-model-li03-contract/724809630d77496181de56e0e793a1b4/result.json",
-    "result_sha256": "f8474a5fc837ddfb68ad3036a29499fa5a7a4e70ab5b9afadfdf96c8940bfc0b",
-    "owner_sha256": "8f24e9a3036700ae21b47d3152fef21c49b62cc75ceb5fc19d09e303d5507f71",
-    "link_report_sha256": "9c62df00bf7af9c29b67ea5d12ee5e7dbcd3570483dc5a7010b3ab99d29f3a02",
+    "source_ref": "refs/candidates/rename-final-v1",
+    "result": "build/menu-model-li03-contract/24e1aa88525e4c7687b62eaf36224da9/result.json",
+    "result_sha256": "d5de05ec6381a92bca7bd2d24e56c469cc3527369072625d6413c82cbb8cd9b1",
+    "owner_sha256": "fd0e7e41870141f58c96838d43dc93e0ca960d314b52923e09e859e20e87f0a5",
+    "link_report_sha256": "1a4b9ac265f85ea8172589249b3cc1ef4f97c9e3b0806e4e798196946346ce9f",
     "cases_sha256": "b650553dec6383f358036be2224083eac82ae475589ba8cdfc64b52316514522",
     "cases": 36,
     "mutation_detections": 23,
@@ -37,5 +37,6 @@
       "candidate": 0,
       "negative": 42
     }
-  }
+  },
+  "baseline_symbol": "Menu_ParseModelChunkLi03"
 }

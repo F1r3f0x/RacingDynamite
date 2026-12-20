@@ -908,7 +908,7 @@
       "header": "decomp/include/network.h",
       "symbol_prefixes": [
         "Network_",
-        "sub_00459D40"
+        "Network_ResetSetupDialogState"
       ],
       "responsibility": "Authentic Windows multiplayer session lifecycle, player polling and modal configuration dialog",
       "state": [
@@ -1028,8 +1028,8 @@
       "source": "decomp/src/graphics_resources.c",
       "header": "decomp/include/geputget.h",
       "symbol_prefixes": [
-        "Gfx_InitSpriteWorkspaceA",
-        "Gfx_InitSpriteWorkspaceB",
+        "Gfx_InitSpriteWorkspacePrimary",
+        "Gfx_InitSpriteWorkspaceSecondary",
         "Gfx_InitPairStorageControl",
         "Gfx_InitGraphicsPairStorage",
         "Gfx_EnablePrimitiveControl",
@@ -1102,9 +1102,9 @@
         "Gfx_PrimitiveResourceOpNative",
         "Gfx_FreePrimitiveBytes",
         "Gfx_TransformMeshSecondaryResources",
-        "sub_00463720",
-        "sub_00463730",
-        "sub_00463760",
+        "Gfx_ResourceNoopTwoArg",
+        "Gfx_FindOrAllocKeyedRecord",
+        "Gfx_FindKeyedRecord",
         "Gfx_ConvertRgb24To565",
         "Gfx_BuildResourceColorCube",
         "Gfx_InitResourceSquares",
@@ -1118,8 +1118,8 @@
         "Gfx_BuildResourceRotation",
         "Gfx_TickNamedPrimitivePrefix",
         "Gfx_CopyNamedPrimitiveByStem",
-        "Gfx_ResourceZero61510",
-        "Gfx_ResourceNoop61520",
+        "Gfx_ResourceReturnZero",
+        "Gfx_ResourceReturnVoid",
         "Gfx_FormatPrimitiveNameList",
         "Gfx_LegacyNamedPrimitiveOpNative",
         "Gfx_PrimitiveNameListOpNative",

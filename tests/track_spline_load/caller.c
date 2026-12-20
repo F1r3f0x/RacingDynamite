@@ -46,8 +46,8 @@ int main(void)
     *(int32_t *)(s_roads + 0) = 0;
     *(int32_t *)(s_roads + 12) = -1;
 
-    g_variable553790[0] = 'T'; g_variable553790[1] = 'R'; g_variable553790[2] = 'K'; g_variable553790[3] = 0;
-    g_variable552F40[0] = '0'; g_variable552F40[1] = '1'; g_variable552F40[2] = 0;
+    g_currentTrackDir[0] = 'T'; g_currentTrackDir[1] = 'R'; g_currentTrackDir[2] = 'K'; g_currentTrackDir[3] = 0;
+    g_currentTrackBaseName[0] = '0'; g_currentTrackBaseName[1] = '1'; g_currentTrackBaseName[2] = 0;
 
     g_NumRacers = 2;
     g_TrackSplineCount = 1;

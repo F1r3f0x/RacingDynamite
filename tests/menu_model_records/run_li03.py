@@ -1,4 +1,4 @@
-"""Check Menu_ParseModelChunkLi03 through Menu_LoadModelChunks."""
+"""Check Menu_ParseModelChunkDualTable through Menu_LoadModelChunks."""
 from pathlib import Path
 import sys
 

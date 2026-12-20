@@ -119,7 +119,7 @@ int main(void)
     g_menuResolutionMode = 0;
     g_menuStartupTables.resolution_slots[0].width = 64;
     g_menuStartupTables.resolution_slots[0].height = 64;
-    g_menuUnknown4be604 = (uint8_t *)placements;
+    g_menuStateSlot22 = (uint8_t *)placements;
     placements[0][2] = 42;
     descriptor[0].object = &object;
     object.self = &object;
@@ -137,7 +137,7 @@ int main(void)
     g_lisaTextureExpansionMode = g_lisaSceneResetState = 0;
     g_lisaWorldWidth = g_lisaWorldHeight = 511;
     g_menuFrameBuffer = frame;
-    g_menuUnknown4be610 = lookup;
+    g_menuShadeTablePtr = lookup;
     lookup[0x3100] = 0x4c;
     lookup[0x7200] = 0x92;
     for (i = 0; i < sizeof(trials) / sizeof(trials[0]); ++i) {

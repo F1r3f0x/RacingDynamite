@@ -16,13 +16,13 @@ int main(void)
     for (i = 0; i < (int)sizeof(s_racers); ++i) s_racers[i] = 0;
     for (i = 0; i < (int)sizeof(s_cams); ++i) s_cams[i] = 0;
     for (i = 0; i < (int)sizeof(s_players); ++i) s_players[i] = 0;
-    for (i = 0; i < 176; ++i) g_variable5531D0[i] = 0;
+    for (i = 0; i < 176; ++i) g_raceControlCache[i] = 0;
 
     g_ActiveVehicleIndex = 0;
     g_pGameRacerStates = s_racers;
     g_pVehicleCameraStates = s_cams;
     g_pGamePlayers = s_players;
-    g_raceTrackStyle563CE8 = 0;
+    g_raceTrackStyle = 0;
     g_racePowertrainBoostEnabled = 0;
     g_RaceTimer_P2 = -1.0;
     *(int32_t *)(s_players + 4) = 1;
@@ -30,7 +30,7 @@ int main(void)
     *(int32_t *)(s_racers + 0x5a8) = 0;
 
     Race_ApplyVehicleControlSink(60, 0, 0, 0);
-    if (*(int32_t *)(s_racers + 0x5a8) != 1 || *(uint32_t *)(g_variable5531D0) != 60) {
+    if (*(int32_t *)(s_racers + 0x5a8) != 1 || *(uint32_t *)(g_raceControlCache) != 60) {
         return 86;
     }
     return 0;

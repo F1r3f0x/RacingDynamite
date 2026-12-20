@@ -15,8 +15,8 @@
     "Excludes private stack layout, volatile registers, instruction timing and full level-loader execution."
   ],
   "fixtures": {
-    "tests/texture_pages/pages.py": "5bb2938114cbbb289e740b8db2b27d03d94e2687acda91caf6a9a7f085e7bdc0",
-    "tests/texture_pages/caller.c": "a3e1333af0da99ead33b685142d6cd42488e4a31a017a6417698db65e07d91c8",
+    "tests/texture_pages/pages.py": "01efc07fabeae9a7414132d4d7438ee8cb973a99e2ad1641481499647d71a9a4",
+    "tests/texture_pages/caller.c": "17b29660a34a89fb84e05aada3b259ba0d3b53ddc9cf0a6f7d9fac03ab192a7c",
     "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
     "tools/port_harness_v2.py": "6d1d0b94e244847d7cf02e4edf0c2e385d6382aacfc1a9dddf38cfc4b44f2715",
     "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
@@ -27,13 +27,13 @@
     "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
   },
   "review": {
-    "commit": "03c07274f12a6910850d5e1a69fcdd90b80b7ab3",
+    "commit": "01e57e087234991544a8d7fa58b29ab7a9f112ab",
     "source_snapshot_kind": "tree",
-    "source_ref": "refs/candidates/rename-lisa3d-v1",
-    "result": "build/texture-pages/62be016aa014410daf3442482ec14fef/result.json",
-    "result_sha256": "291d1f47ad656ba4ffd52b9e42fea12ff778de7f5d55647b01e25036cadeb319",
-    "owner_sha256": "56e8090166620fb03315095edcea6b734aa52669d05e173b6fe0b38fd7c0fa6d",
-    "link_report_sha256": "79e480aff99bf2db539b96f6ee09b3eb8b85a290368137d967b64d478356abc1",
+    "source_ref": "refs/candidates/rename-final-v1",
+    "result": "build/texture-pages/0ac9ee84260345c2b762bdfd1a71d195/result.json",
+    "result_sha256": "e893726047b25202d0f952e16db281dd9e04ef601c3698abb455268b08a13a66",
+    "owner_sha256": "b7302b034c9e5ced8c95bd53473ac398fff3691d65d247fda353230c0ea70c8a",
+    "link_report_sha256": "7f99052a826a807e1902304cb38fe13690ab4a282bf108625874455eb51c32d1",
     "cases_sha256": "c9d16fc85a13af2cd5aa9120872095f82242b8547db777b262b9a3c31c58fcdc",
     "cases": 23,
     "mutation_detections": 15,

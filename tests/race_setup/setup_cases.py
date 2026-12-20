@@ -26,7 +26,7 @@ class Setup(OriginalImage):
         self.runtime = {}
         self.targets = dict(_Mem_Calloc=CALLOC, _Mem_FatalOutOfMemory=FATAL, _Lisa_CreateDynamicObject=CREATE,
                             _Log_Printf=LOG, _exit=EXIT)
-        self.bindings = dict(_g_variable55307C=POOL, _g_variable494980=BYTES)
+        self.bindings = dict(_g_raceMemoryPool=POOL, _g_raceMemoryBytesAllocated=BYTES)
         if entry == TIMING:
             super().__init__(root, TIMING, 189, '5660167fa0befbb29bd35480ab10bacd92fa892330fa444502d10f707ad5f4fb',
                              0x418c40, 0x418db8, 386, PARENT)
@@ -47,10 +47,10 @@ class Setup(OriginalImage):
             self.runtime = locked_conversion(root, self.image)
             self.targets.update(__ftol=FTOL, _Lisa_MoveDynamicObject=MOVE, _Race_PlaySpatialSound=SOUND)
             self.bindings.update(_g_CurrentTrackIndex=TRACK, _g_WeatherType=TYPE, _g_WeatherViewportCount=VIEWS,
-                                 _g_weatherTick563CF4=TICK, _g_pRainMesh_P2=FIRST, _g_weatherMesh563C30=SECOND,
-                                 _g_weatherDescriptors553030=OBJECTS, _g_weatherErrorText=TEXT, _g_pGameRacerStates=RACERS,
-                                 _g_weatherWords563D28=PAIR_A, _g_weatherWords563D38=PAIR_B, _g_WeatherActive=ACTIVE,
-                                 _g_weatherWords525E30=FLAGS, _g_weatherVoices525E50=VOICES)
+                                 _g_weatherTick=TICK, _g_pRainMesh_P2=FIRST, _g_weatherMesh=SECOND,
+                                 _g_weatherDescriptors=OBJECTS, _g_weatherErrorText=TEXT, _g_pGameRacerStates=RACERS,
+                                 _g_weatherParticleCountersA=PAIR_A, _g_weatherParticleCountersB=PAIR_B, _g_WeatherActive=ACTIVE,
+                                 _g_weatherResetBounds=FLAGS, _g_weatherVoices=VOICES)
             assert self.image[TEXT-BASE:TEXT-BASE+84] == (
                 b'Error, does not support more than 2 cameras!!!\n\0Error while creating the weather\0\0\0\0')
 

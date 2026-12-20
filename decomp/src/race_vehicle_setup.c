@@ -66,15 +66,15 @@ void Race_SetupVehicles(void)
     double bound_min_x,bound_min_z,bound_max_x,bound_max_z;
     double cosine,sine;
 
-    g_pGameRacerStates=(uint8_t *)Mem_Calloc(g_variable55307C,(uint32_t)g_NumRacers*0x484cu);
-    g_variable494980=(int32_t)((uint32_t)g_variable494980+(uint32_t)g_NumRacers*0x484cu);
+    g_pGameRacerStates=(uint8_t *)Mem_Calloc(g_raceMemoryPool,(uint32_t)g_NumRacers*0x484cu);
+    g_raceMemoryBytesAllocated=(int32_t)((uint32_t)g_raceMemoryBytesAllocated+(uint32_t)g_NumRacers*0x484cu);
     if(g_pGameRacerStates==0)Mem_FatalOutOfMemory();
-    g_pRaceWheelModelGeometry563DA4=(volatile RaceWheelModelGeometry *)Mem_Calloc(g_variable55307C,0x210u);
+    g_pRaceWheelModelGeometry=(volatile RaceWheelModelGeometry *)Mem_Calloc(g_raceMemoryPool,0x210u);
     /* The original accounts by live racer count for this fixed528-byte request. */
-    g_variable494980=(int32_t)((uint32_t)g_variable494980+(uint32_t)g_NumRacers*0x30u);
-    if(g_pRaceWheelModelGeometry563DA4==0)Mem_FatalOutOfMemory();
-    g_pVehicleCameraStates=(uint8_t *)Mem_Calloc(g_variable55307C,(uint32_t)g_NumRacers*0x1d0u);
-    g_variable494980=(int32_t)((uint32_t)g_variable494980+(uint32_t)g_NumRacers*0x1d0u);
+    g_raceMemoryBytesAllocated=(int32_t)((uint32_t)g_raceMemoryBytesAllocated+(uint32_t)g_NumRacers*0x30u);
+    if(g_pRaceWheelModelGeometry==0)Mem_FatalOutOfMemory();
+    g_pVehicleCameraStates=(uint8_t *)Mem_Calloc(g_raceMemoryPool,(uint32_t)g_NumRacers*0x1d0u);
+    g_raceMemoryBytesAllocated=(int32_t)((uint32_t)g_raceMemoryBytesAllocated+(uint32_t)g_NumRacers*0x1d0u);
     if(g_pVehicleCameraStates==0)Mem_FatalOutOfMemory();
     Race_SetupAiOpponents();
     model=0;tag=0;
@@ -83,13 +83,13 @@ void Race_SetupVehicles(void)
         if(PLC32(0)>0)do {
             if(PLC32(body_offset+8)==tag) {
                 found_body=1;
-                g_ghostCarModels5DB000[model]=(const volatile LisaObjectMesh *)(g_pCarsMSH+(uint32_t)PLC32(body_offset+4));
+                g_ghostCarModels[model]=(const volatile LisaObjectMesh *)(g_pCarsMSH+(uint32_t)PLC32(body_offset+4));
                 mesh=(volatile int32_t *)(g_pCarsMSH+(uint32_t)PLC32(body_offset+4));
                 maximum=-1000;remaining=mesh[0];vertex=mesh+3;
                 if(remaining>0)do {vertex_count=*vertex;if(maximum<vertex_count)maximum=vertex_count;vertex+=3;}while(--remaining!=0);
                 j=0;vertex=mesh+3;
                 if(mesh[0]>0)do {*vertex=(int32_t)((uint32_t)*vertex-(uint32_t)maximum);vertex+=3;++j;}while(j<mesh[0]);
-                if(g_gameStateArray54F920[0]==1) {
+                if(g_gameStateArray[0]==1) {
                     j=0;vertex=mesh+3;
                     if(mesh[0]>0)do {*vertex=(int32_t)((uint32_t)*vertex*3u);vertex+=3;++j;}while(j<mesh[0]);
                 }
@@ -99,27 +99,27 @@ void Race_SetupVehicles(void)
                     if(PLC32(0)>0)do {
                         if((int32_t)((uint32_t)PLC32(scan_offset+8)-(uint32_t)wheel-(uint32_t)tag)==1) {
                             found_wheel=1;
-                            g_ghostWheelModels552E60[model][wheel]=(volatile LisaObjectMesh *)(g_pCarsMSH+(uint32_t)PLC32(scan_offset+4));
+                            g_ghostWheelModels[model][wheel]=(volatile LisaObjectMesh *)(g_pCarsMSH+(uint32_t)PLC32(scan_offset+4));
                             mesh=(volatile int32_t *)(g_pCarsMSH+(uint32_t)PLC32(scan_offset+4));
                             if((int32_t)((uint32_t)mesh[1]*11u+(uint32_t)mesh[0]*3u+2u)>520) {
                                 Log_Printf(g_raceSetupWheelMemory);exit(1);
                             }
                             wheel_maximum=-1000;
-                            g_ghostWheelOffsetX5533B0[model][wheel]=(int32_t)((uint32_t)PLC32(scan_offset+12)-(uint32_t)PLC32(body_offset+12));
-                            g_ghostWheelOffsetZ553300[model][wheel]=(int32_t)((uint32_t)PLC32(scan_offset+20)-(uint32_t)PLC32(body_offset+20));
+                            g_ghostWheelOffsetX[model][wheel]=(int32_t)((uint32_t)PLC32(scan_offset+12)-(uint32_t)PLC32(body_offset+12));
+                            g_ghostWheelOffsetZ[model][wheel]=(int32_t)((uint32_t)PLC32(scan_offset+20)-(uint32_t)PLC32(body_offset+20));
                             remaining=mesh[0];vertex=mesh+4;
                             if(remaining>0)do {vertex_count=*vertex;if(wheel_maximum<vertex_count)wheel_maximum=vertex_count;vertex+=3;}while(--remaining!=0);
                         }
                         scan_offset+=20;++scan;
                     }while(scan<PLC32(0));
                     /* Original publishes these even before the missing-wheel exit. */
-                    maximum=g_ghostWheelOffsetX5533B0[model][2];rear_extent[model]=ABS32(maximum);
-                    maximum=g_ghostWheelOffsetX5533B0[model][0];front_extent[model]=ABS32(maximum);
-                    g_pRaceWheelModelGeometry563DA4[model*4+wheel].vertex_count=mesh[0];
+                    maximum=g_ghostWheelOffsetX[model][2];rear_extent[model]=ABS32(maximum);
+                    maximum=g_ghostWheelOffsetX[model][0];front_extent[model]=ABS32(maximum);
+                    g_pRaceWheelModelGeometry[model*4+wheel].vertex_count=mesh[0];
                     maximum=wheel_maximum;
-                    g_pRaceWheelModelGeometry563DA4[model*4+wheel].unclassified_04=ABS32(maximum);
-                    maximum=g_ghostWheelOffsetZ553300[model][wheel];
-                    g_pRaceWheelModelGeometry563DA4[model*4+wheel].unclassified_08=ABS32(maximum);
+                    g_pRaceWheelModelGeometry[model*4+wheel].unclassified_04=ABS32(maximum);
+                    maximum=g_ghostWheelOffsetZ[model][wheel];
+                    g_pRaceWheelModelGeometry[model*4+wheel].unclassified_08=ABS32(maximum);
                     if(!found_wheel){Log_Printf(g_raceSetupMissingWheel,wheel,PLAYER32(model*76));exit(1);}
                     ++wheel;
                 }while(wheel<4);
@@ -152,8 +152,8 @@ void Race_SetupVehicles(void)
                         }while(j<(int32_t)((uint32_t)mesh[0]*3u+(uint32_t)mesh[1]*11u+2u));
                         j=0;vertex=copy+2;
                         if(mesh[0]>0)do {
-                            vertex[0]=(int32_t)((uint32_t)vertex[0]+(uint32_t)g_ghostWheelOffsetX5533B0[*player][wheel]);
-                            vertex[2]=(int32_t)((uint32_t)vertex[2]+(uint32_t)g_ghostWheelOffsetZ553300[*player][wheel]);
+                            vertex[0]=(int32_t)((uint32_t)vertex[0]+(uint32_t)g_ghostWheelOffsetX[*player][wheel]);
+                            vertex[2]=(int32_t)((uint32_t)vertex[2]+(uint32_t)g_ghostWheelOffsetZ[*player][wheel]);
                             vertex+=3;++j;
                         }while(j<mesh[0]);
                     }
@@ -284,10 +284,10 @@ void Race_SetupVehicles(void)
         RPAIR(0x62c,0,0);
         CD(0)=(double)g_raceSetupModelMass[PLAYER32(player_offset)];
         CPAIR(8,0,0x40bf4000u);CPAIR(0x10,0x33333333u,0x3fe33333u);
-        ix=g_ghostWheelOffsetX5533B0[PLAYER32(player_offset)][0];
+        ix=g_ghostWheelOffsetX[PLAYER32(player_offset)][0];
         racer=g_pVehicleCameraStates+camera_offset;
         *(volatile double *)(racer+0x18)=fabs((double)ix*g_raceSetupWorldScale)*g_raceSetupFrontScale;
-        ix=g_ghostWheelOffsetX5533B0[PLAYER32(player_offset)][2];
+        ix=g_ghostWheelOffsetX[PLAYER32(player_offset)][2];
         racer=g_pVehicleCameraStates+camera_offset;
         *(volatile double *)(racer+0x20)=fabs((double)ix*g_raceSetupWorldScale)*g_raceSetupRearScale;
         pair.word[1]=R32(0xfc);pair.word[0]=R32(0xf8);
@@ -309,21 +309,21 @@ void Race_SetupVehicles(void)
             projection[14]=11;projection[15]=0;projection[16]=1;projection[17]=244;
             projection[18]=11;projection[19]=1;projection[20]=2;projection[21]=244;
             projection[22]=11;projection[23]=2;projection[24]=3;projection[25]=244;
-            projection[26]=7;ix=g_raceProjectionWidth552D80;
+            projection[26]=7;ix=g_raceProjectionWidth;
             projection[27]=3;projection[28]=0;projection[29]=0x7500;projection[30]=0x1f00;
-            projection[31]=0x9400;projection[32]=0;iz=g_raceProjectionHeight552F5C;
+            projection[31]=0x9400;projection[32]=0;iz=g_raceProjectionHeight;
             projection[33]=(uint32_t)ix*50u;projection[34]=(uint32_t)iz*50u;
         }
         if(racer_offset==0) {
             racer=g_pGameRacerStates;
-            g_raceFirstPositionX5530BC=(int32_t)(*(const volatile double *)racer);
+            g_raceFirstPositionX=(int32_t)(*(const volatile double *)racer);
             racer=g_pGameRacerStates;
-            g_raceFirstPositionY5530C0=(int32_t)(*(const volatile double *)(racer+8));
+            g_raceFirstPositionY=(int32_t)(*(const volatile double *)(racer+8));
             racer=g_pGameRacerStates;
-            g_raceFirstPositionZ5530C4=(int32_t)(*(const volatile double *)(racer+16));
+            g_raceFirstPositionZ=(int32_t)(*(const volatile double *)(racer+16));
         }
         min_x=1000;max_x=-1000;min_z=1000;max_z=-1000;
-        mesh=(volatile int32_t *)(void *)g_ghostCarModels5DB000[PLAYER32(player_offset)];
+        mesh=(volatile int32_t *)(void *)g_ghostCarModels[PLAYER32(player_offset)];
         remaining=mesh[0];vertex=mesh+2;
         if(remaining>0)do {
             ix=vertex[0];iz=vertex[2];

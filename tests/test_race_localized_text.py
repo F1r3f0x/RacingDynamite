@@ -37,7 +37,7 @@ class RaceLocalizedTextTests(unittest.TestCase):
         symbols = {name: dict(function=False, owner='race.obj', address=address)
                    for name, address in (('_g_viewportScreenScaleTable', 0x4949f0),
                                          ('_g_raceAssetDirectories', 0x494a30),
-                                         ('_g_raceCarDirectories494A70', 0x494a70))}
+                                         ('_g_raceCarDirectories', 0x494a70))}
         functions = [dict(symbol='_' + f['symbol_name'], linked_va=0x400000 + f['rva'],
                           complete_bytes=f['code_ranges'][0]['byte_size'])
                      for f in inventory() if f['rva'] in (0x3e2a0, 0x19bd0, 0x19d10, 0x1ac40, 0x1f9b0)]
@@ -55,8 +55,8 @@ class RaceLocalizedTextTests(unittest.TestCase):
         symbols = {name: dict(address=va, function=False, owner=owner) for name, va, owner in (
             ('_g_viewportScreenScaleTable', 0x4949f0, 'race.obj'),
             ('_g_testSplineFilenamePtr', 0x494ad4, 'race.obj'),
-            ('_g_raceSettingsFilename494AD8', 0x494ad8, 'race.obj'),
-            ('_g_raceLocalizedTrackNames494AE0', 0x494ae0, 'race.obj'),
+            ('_g_raceSettingsFilename', 0x494ad8, 'race.obj'),
+            ('_g_raceLocalizedTrackNames', 0x494ae0, 'race.obj'),
             ('_g_menuSplineDumpText', 0x493c90, 'menu.obj'),
             ('_g_menuSettingsText', 0x47e940, 'menu.obj'))}
         f, = (row for row in inventory() if row['rva'] == 0x19260)

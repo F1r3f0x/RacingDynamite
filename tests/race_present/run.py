@@ -13,5 +13,5 @@ if __name__ == '__main__':
     oracle = PresentOracle(ROOT)
     run('race-present-v1', 'decomp/src/race.c', 'decomp/src/race.c',
         '_Race_DrawLoadingProgress', Path(__file__).with_name('caller.c'), oracle,
-        {'negative': ('int primary = g_raceViewportMode4949C4 == 1;', '1', '0')},
+        {'negative': ('int primary = g_raceViewportMode == 1;', '1', '0')},
         emulated_entry=CANDIDATE, data_targets=oracle.bindings, targets=oracle.targets)

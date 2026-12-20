@@ -17,8 +17,8 @@
     "Stop at the first inaccessible field. No recovery, arbitrary aliasing, true concurrency, native retail run of the fixtures, loader capacity, rendered output or gameplay verdict."
   ],
   "fixtures": {
-    "tests/race_environment/run.py": "06f3188ce634cb57fc2d978769e0e1147b43330c06c534dd46d487ca43234dc8",
-    "tests/race_environment/caller.c": "3782309c1a176a7e6009dd93b8ac0385281d6f6aa785246742695005edf9b364",
+    "tests/race_environment/run.py": "0ed5bb6ea1bd375cd9ff3bc8f252d8661bd1f5854a4df1354450ad9bd8b1b328",
+    "tests/race_environment/caller.c": "f61c89e31f16322285912fe7cefafde8a965b0263472bce6b989868475444a36",
     "tests/font_scan/contract.py": "cbf095437b152f8ff33f0a735545b43c35afc7266c56aa34692858ef423128f4",
     "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
     "tools/port_harness_v2.py": "6d1d0b94e244847d7cf02e4edf0c2e385d6382aacfc1a9dddf38cfc4b44f2715",
@@ -30,13 +30,13 @@
     "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
   },
   "review": {
-    "commit": "03c07274f12a6910850d5e1a69fcdd90b80b7ab3",
+    "commit": "01e57e087234991544a8d7fa58b29ab7a9f112ab",
     "source_snapshot_kind": "tree",
-    "source_ref": "refs/candidates/rename-lisa3d-v1",
-    "result": "build/race-environment/36508c0ce53c4d3483ae834f07e17f27/result.json",
-    "result_sha256": "b6f424f32c7205eb1f6c3c8906da54358a1389771619058743d2e7f19cfdebed",
-    "owner_sha256": "56e8090166620fb03315095edcea6b734aa52669d05e173b6fe0b38fd7c0fa6d",
-    "link_report_sha256": "79e480aff99bf2db539b96f6ee09b3eb8b85a290368137d967b64d478356abc1",
+    "source_ref": "refs/candidates/rename-final-v1",
+    "result": "build/race-environment/1806c9d2dc194bfe885a01c7b301f3a6/result.json",
+    "result_sha256": "4d5893e34e8b154c5b57287ccac31d301f1ffe0cce7dc41a16e28b7775308df7",
+    "owner_sha256": "b7302b034c9e5ced8c95bd53473ac398fff3691d65d247fda353230c0ea70c8a",
+    "link_report_sha256": "7f99052a826a807e1902304cb38fe13690ab4a282bf108625874455eb51c32d1",
     "cases_sha256": "f9a9d4cff01aed4688f1e53a7e2354cb98dcb8909ee90d2b80359c3e2b830233",
     "cases": 1002,
     "mutation_detections": 87,

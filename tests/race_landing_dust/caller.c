@@ -20,9 +20,9 @@ int main(void)
     g_pGameRacerStates = racer;
     g_pGamePlayers = player;
     player[0] = 1;
-    g_pRaceWheelModelGeometry563DA4 = wheels;
+    g_pRaceWheelModelGeometry = wheels;
     wheels[4].unclassified_08 = 3;
-    g_ActiveVehicleIndex = g_leaderVehicle4949A4 = g_IsSplitScreen = 0;
+    g_ActiveVehicleIndex = g_leaderVehicle = g_IsSplitScreen = 0;
     memcpy(racer + 0x68, first, 16);
     memcpy(racer + 0x48, second, 16);
     memcpy(racer + 8, &y, 8);

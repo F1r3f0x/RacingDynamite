@@ -14,8 +14,8 @@
     "Other compilers, arbitrary stack history, unused private scratch, malformed pointers, exhaustive callback effects, drawing and whole-game behavior."
   ],
   "fixtures": {
-    "tests/menu_controls/run.py": "2150c0b7e9c720df76d8c919aebaaa34200ff4edd57fbfb2e6812d4db57e0ccd",
-    "tests/menu_controls/caller.c": "72fe931f65724446a5fe6ed2cc28c6601d5f37a74d96550f05d33b1a461621d9",
+    "tests/menu_controls/run.py": "8ff5ac6985e53eac13cf7aeaf6daf611d3bc9a8fcdf218200ecdfb598338b94b",
+    "tests/menu_controls/caller.c": "ae2ae13d788871525f53d12dab44caaf1f2c9026a99a84563ff3c9df9af86052",
     "tools/matching_build.py": "d6ad9db64c388a16a6c8c011e40fe208d1dec37080c99e68694155ddb17172e9",
     "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
     "tools/port_harness_v2.py": "6d1d0b94e244847d7cf02e4edf0c2e385d6382aacfc1a9dddf38cfc4b44f2715",
@@ -27,13 +27,13 @@
     "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
   },
   "review": {
-    "commit": "21d463f065782cc49caac710cd92647e0a5e0592",
+    "commit": "01e57e087234991544a8d7fa58b29ab7a9f112ab",
     "source_snapshot_kind": "tree",
-    "source_ref": "refs/candidates/menu-controls-v1/21d463f065782cc49caac710cd92647e0a5e0592",
-    "result": "build/menu-controls/8731b8c5dbb341a8a0786789dec49f57/result.json",
-    "result_sha256": "15d853465fd1e87d4a2ea2d7c5dd2319d151c16c2ec7a1059e3dc16285aac833",
-    "owner_sha256": "a0cf6c3eae54750900b7e2ff01f51bbc40971b2e344e864c9e88469c70e54000",
-    "link_report_sha256": "9da7232bad77d6842010bd167fd3c1b6f4fbe05e66cc629318c194909f22a756",
+    "source_ref": "refs/candidates/rename-final-v1",
+    "result": "build/menu-controls/910a5063c9e74835806c9b5513524a89/result.json",
+    "result_sha256": "7c473d705ee7006892b5c4d206a5f180d264cf2ef6fc5e9b01e35147e88a7410",
+    "owner_sha256": "fd0e7e41870141f58c96838d43dc93e0ca960d314b52923e09e859e20e87f0a5",
+    "link_report_sha256": "1a4b9ac265f85ea8172589249b3cc1ef4f97c9e3b0806e4e798196946346ce9f",
     "cases_sha256": "7d10d689c4a4fd381040b9094f080742b1b9b458ebd0ff86652054066fc17721",
     "cases": 1074,
     "mutation_detections": 10,

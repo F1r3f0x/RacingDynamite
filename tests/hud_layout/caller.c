@@ -10,7 +10,7 @@ static GfxSpriteHandle *capture(const GfxSpriteDescriptor *desc, GfxSpriteHandle
 {
     if (g_ActiveFontColor != selected || g_SpeedoPosition != positions[selected])
         ExitProcess(41);
-    if (g_raceHudFontLayoutIndex527F2C != 7 || !desc || handle)
+    if (g_raceHudFontLayoutIndex != 7 || !desc || handle)
         ExitProcess(42);
     if (!calls && desc->words[5] != 123)
         ExitProcess(43);

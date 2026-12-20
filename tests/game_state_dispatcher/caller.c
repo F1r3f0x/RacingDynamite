@@ -7,7 +7,7 @@ extern int32_t g_gameMenuState;
 extern int32_t g_gameMenuSelected;
 extern int32_t g_gameRaceLoadStage;
 extern int32_t g_gameInRace;
-extern int32_t g_gameFlag563BF4;
+extern int32_t g_gameFlag;
 
 int main(void)
 {
@@ -18,7 +18,7 @@ int main(void)
     g_gameMenuSelected = 0;
     g_gameRaceLoadStage = 0;
     g_gameInRace = 0;
-    g_gameFlag563BF4 = 0;
+    g_gameFlag = 0;
     rc = Game_StateDispatcher();
     if (rc != 0) {
         return 86;

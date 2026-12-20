@@ -5,7 +5,7 @@
 #include "race_vehicle_wreck.h"
 #include "input_race_hotkeys.h"
 
-extern volatile float g_racePathTimer563D64;
+extern volatile float g_racePathTimer;
 extern int32_t g_TrackSplineCount;
 static RaceNotification notices[RACE_MAX_NOTIFICATIONS];
 static uint8_t racer[0x484c], player[76];
@@ -20,8 +20,8 @@ int main(void)
     SceneryParticle *p = &g_SceneryParticles[199];
     int i, next;
     g_pRaceNotifications = notices;
-    g_CurrentTrackIndex = g_gameMode527F6C = g_IsSplitScreen = 0;
-    g_racePathTimer563D64 = -1000.0f;
+    g_CurrentTrackIndex = g_gameMode = g_IsSplitScreen = 0;
+    g_racePathTimer = -1000.0f;
     g_pGamePlayers = player;
     g_pGameRacerStates = racer;
     g_NumRacers = 1;
@@ -29,9 +29,9 @@ int main(void)
     g_pTrackRoadSequence = road;
     g_pActivePLC = placement;
     g_pActiveMSH = mesh;
-    g_pRaceCarDescriptors5DB02C = &body;
-    g_pRaceShadowDescriptors552F20 = &shadow;
-    g_pRaceWheelDescriptors552FBC = wheels;
+    g_pRaceCarDescriptors = &body;
+    g_pRaceShadowDescriptors = &shadow;
+    g_pRaceWheelDescriptors = wheels;
     body.runtime_state = shadow.runtime_state = 1;
     for (i = 0; i < 4; ++i)
         wheels[i].runtime_state = 1;

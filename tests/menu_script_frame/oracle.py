@@ -19,7 +19,7 @@ class Oracle:
   self.root=root;self.target,raw=load_target(root);assert digest(raw)==self.target['sha256'].lower()=='7665e4e736bfd6c90790cedbb27e2de7e98a167374eb77933533c54ef0dc8782'
   pe=pefile.PE(data=raw);assert pe.OPTIONAL_HEADER.ImageBase==BASE and digest(pe.get_data(RVA,SIZE))==SHA
   self.image,self.size=pe.get_memory_mapped_image(),pe.OPTIONAL_HEADER.SizeOfImage
-  self.bindings={'_g_menuScriptSeqIndex':SEQ,'_g_menuUnknown4be630':ROOT,'_g_menuScriptFrameOffset':OFFSET,'_g_menuScriptTableByteSize':BYTES,'_g_menuUnknown4be610':0x4be610,'_g_menuRasterContext':CTX,'_g_menuUnknown4be81c':0x4be81c,'_g_menuResolutionMode':MODE,'_g_lisaRasterClipRightBound':0x49ca34,'_g_menuStartupTables':RESOLUTIONS}
+  self.bindings={'_g_menuScriptSeqIndex':SEQ,'_g_menuLoadedFileBuffer':ROOT,'_g_menuScriptFrameOffset':OFFSET,'_g_menuScriptTableByteSize':BYTES,'_g_menuShadeTablePtr':0x4be610,'_g_menuRasterContext':CTX,'_g_menuBackdropPixelBuffer':0x4be81c,'_g_menuResolutionMode':MODE,'_g_lisaRasterClipRightBound':0x49ca34,'_g_menuStartupTables':RESOLUTIONS}
  def linked_body(self,raw):return bind_body(Coff(raw).function('_Menu_RenderScriptPlayerFrame'),CANDIDATE,CALLS,self.bindings)
  def fp(self,e,c):return [e.reg_read(UC_X86_REG_FPCW),e.reg_read(UC_X86_REG_FPSW),e.reg_read(UC_X86_REG_FPTAG),[e.reg_read(UC_X86_REG_FP7-i) for i in range(c.get('depth',0))]]
  def capture(self,body,c):

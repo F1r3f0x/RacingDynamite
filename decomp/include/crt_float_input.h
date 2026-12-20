@@ -8,8 +8,8 @@ typedef struct CrtFloatingExtended {
     uint32_t words[3];
 } CrtFloatingExtended;
 
-int __cdecl Crt_FloatingEntryBD40(const double *value);
-void __cdecl Crt_FloatingEntryBD60(int is_double, void *destination, const char *number);
+int __cdecl Crt_IsDoubleNonNegativeOrUnordered(const double *value);
+void __cdecl Crt_ParseFloatOrDoubleBits(int is_double, void *destination, const char *number);
 int __cdecl Crt_ParseFloatingDouble(void *destination, const char *number);
 int __cdecl Crt_ParseFloatingSingle(void *destination, const char *number);
 

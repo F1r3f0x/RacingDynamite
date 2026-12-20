@@ -35,9 +35,9 @@ DATA = {
     '_g_pTrackRoadSequence': 0x552f60,
     '_g_roadAngleTurn': 0x4797a8,
     '_g_roadAngleZero': 0x4797a0,
-    '_g_roadCandidateCount553074': 0x553074,
-    '_g_roadPlacementLookup553784': 0x553784,
-    '_g_variable55307C': 0x55307c,
+    '_g_roadCandidateCount': 0x553074,
+    '_g_roadPlacementLookup': 0x553784,
+    '_g_raceMemoryPool': 0x55307c,
 }
 
 CALLS = {

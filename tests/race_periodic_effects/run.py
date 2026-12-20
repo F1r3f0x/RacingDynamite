@@ -34,11 +34,11 @@ DATA = {
     '_g_raceEffectChanceRange': 0x47abb8,
     '_g_raceEffectChanceScale': 0x47abc0,
     '_g_raceEffectFixedScale': 0x47abc8,
-    '_g_raceEffectFrames498118': 0x498118,
+    '_g_raceEffectFrames': 0x498118,
     '_g_raceEffectNoiseBias': 0x47abd0,
     '_g_raceEffectPeriod': 0x47abb0,
     '_g_raceEffectVelocityScale': 0x47abd8,
-    '_g_raceOrderingElapsedTime5285D8': 0x5285d8,
+    '_g_raceOrderingElapsedTime': 0x5285d8,
     '_g_raceParticleScratch': 0x639330,
 }
 CALLS = {

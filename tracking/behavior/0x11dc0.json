@@ -14,7 +14,7 @@
   ],
   "fixtures": {
     "tests/torque/run.py": "34e938edb29f93a17625d9494141836bbba0ace535b28b0bd9f2e426e408bb0a",
-    "tests/torque/caller.c": "08cb2e0c0585b4612ec5a586cfcbda70580fb7c738e21cb0e5a9fe5a436de4a7",
+    "tests/torque/caller.c": "94d2175530437c31852e686e9f7572919e77f5d799fbb40a5c8cc86829eceded",
     "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
     "tests/font_scan/contract.py": "cbf095437b152f8ff33f0a735545b43c35afc7266c56aa34692858ef423128f4",
     "tools/port_harness_v2.py": "6d1d0b94e244847d7cf02e4edf0c2e385d6382aacfc1a9dddf38cfc4b44f2715",
@@ -26,13 +26,13 @@
     "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
   },
   "review": {
-    "commit": "45150c92bc81d1815958a1ca1e936721819859d9",
+    "commit": "01e57e087234991544a8d7fa58b29ab7a9f112ab",
     "source_snapshot_kind": "tree",
-    "source_ref": "refs/candidates/rename-small-and-race-v1",
-    "result": "build/torque/6cee6a83fafb41faa7f38fec5043bbf6/result.json",
-    "result_sha256": "a4556d0ac3d7da96f593630c3fdddbfe0766d0ece65921fb1a1913f151edf6c5",
+    "source_ref": "refs/candidates/rename-final-v1",
+    "result": "build/torque/ce700d7842cd47f99cb10c8fd1d8a0a6/result.json",
+    "result_sha256": "86c6fb74d4208c02f115e76bee0f9773ed2401f4fb92c6facc6b000bc0bb2aff",
     "owner_sha256": "6c9bc01e6e0193aba4914ebd0b1fac41fa712a03be627a876254ae40dc06e507",
-    "link_report_sha256": "b6f8dce9c04496db2136995069892bde2775574d5d96984d89de5909a102a6ff",
+    "link_report_sha256": "1a4b9ac265f85ea8172589249b3cc1ef4f97c9e3b0806e4e798196946346ce9f",
     "cases_sha256": "386f3edf03ad4d4b30c308fc3a6021757d0a7932a32bef0713d49a110e78d881",
     "cases": 84,
     "mutation_detections": 84,

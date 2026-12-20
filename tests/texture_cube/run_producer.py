@@ -57,7 +57,7 @@ def verify(entry, env, ftol):
         offset = start - edges[MIP]['caller_rva']
         span = code[offset:offset+61]
         reloc = [(i-offset, n, k) for i, n, k in refs if offset <= i < offset+61]
-        assert sorted(reloc) == [(1, '_g_pTrackCOL', 6), (11, '_g_raceTrackTextureBytes54F974', 6),
+        assert sorted(reloc) == [(1, '_g_pTrackCOL', 6), (11, '_g_raceTrackTextureBytes', 6),
                                  (29, '_g_lisaTextureSheets', 6), (54, NAMES[MIP], 20)]
         assert span.hex() == ('a10000000083c0085056a1000000009981e2ff00000003c2c1f8088b0d00000000'
                               '506a406a406a036a00bb04000000682003000051e80000000083c424')

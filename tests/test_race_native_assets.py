@@ -39,7 +39,7 @@ class NativeAssetTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         _,cls.original=load_target();cls.pe=pefile.PE(data=cls.original)
-        cls.addresses={'_g_raceTrialLimitFlag563C60':0x563c60,'__close':0x46a9d0,
+        cls.addresses={'_g_raceTrialLimitFlag':0x563c60,'__close':0x46a9d0,
                        **{s.symbol:0x400000+s.rva for s in f.TEXTS}}
         cls.codes={n:cls.pe.get_data(r.rva,r.size)for n,r in f.REGIONS.items()}
         cls.symbols={n:dict(address=0x400000+r.rva,function=True,owner=Path(r.source).stem+'.obj')
@@ -73,7 +73,7 @@ class NativeAssetTests(unittest.TestCase):
                     f.original_frame(name,bytes(raw),0x400000+r.rva,self.addresses)
 
     def test_wrong_global_callee_and_partial_body_cannot_describe_a_frame(self):
-        for name,key in [(f.GHOST,'_g_raceTrialLimitFlag563C60'),(f.HUD,'__close')]:
+        for name,key in [(f.GHOST,'_g_raceTrialLimitFlag'),(f.HUD,'__close')]:
             addresses=dict(self.addresses);addresses[key]+=4;r=f.REGIONS[name]
             with self.assertRaises(ValueError):f.original_frame(name,self.codes[name],0x400000+r.rva,addresses)
         for name,r in f.REGIONS.items():

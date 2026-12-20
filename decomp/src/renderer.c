@@ -3334,6 +3334,6 @@ void Gfx_BuildClippedIntegerTriangleEdge(volatile GfxTriangleEdgePacket *edge,
  * Pure C behavioral port; initializes both sprite workspaces in order. */
 void Gfx_InitSpriteWorkspaces(void)
 {
-    Gfx_InitSpriteWorkspaceA();
-    Gfx_InitSpriteWorkspaceB();
+    Gfx_InitSpriteWorkspacePrimary();
+    Gfx_InitSpriteWorkspaceSecondary();
 }

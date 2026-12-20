@@ -151,7 +151,7 @@ int32_t Race_LoadTrackSplines(void)
     Menu_ComputeTrackCentroid();
     g_trackSplinePreviousX=g_AverageTrackPositionX;
     g_trackSplinePreviousZ=g_AverageTrackPositionZ;
-    sprintf(g_trackSplineFileName,g_trackSplineTriPathFormat,g_variable553790,g_variable552F40);
+    sprintf(g_trackSplineFileName,g_trackSplineTriPathFormat,g_currentTrackDir,g_currentTrackBaseName);
     g_trackSplineTriByteSize=g_pActivePLC[0]*500u+4u;
     g_trackSplineTriData=(uint8_t *)malloc(g_trackSplineTriByteSize);
     g_trackSplineTriLookup=(uint8_t **)malloc(g_pActivePLC[0]<<2);

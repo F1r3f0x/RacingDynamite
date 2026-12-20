@@ -13,8 +13,8 @@
     "No malformed resources, out-of-range credits, uninitialized cache reads across timer transitions, concurrent changes, unmasked faults, child internals, pixel rendering or gameplay."
   ],
   "fixtures": {
-    "tests/menu_background/run.py": "737290190837a18a6433ed1f5eaf63e87a4671acaaa74572574a24a435517de6",
-    "tests/menu_background/caller.c": "6d0bf77f5e2dbfa1a89eb51e326b5e253520deb666733fb77dfc800c22f72813",
+    "tests/menu_background/run.py": "41b57172e13f9df2932a64fb1c49d1550be30f0c3d7f4b4212baa85e10dba513",
+    "tests/menu_background/caller.c": "0de610ce16e655ee2101499e246bb1c48f582a10880fb0a1c44f7b8398be61b8",
     "tests/font_scan/contract.py": "cbf095437b152f8ff33f0a735545b43c35afc7266c56aa34692858ef423128f4",
     "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
     "tools/port_harness_v2.py": "6d1d0b94e244847d7cf02e4edf0c2e385d6382aacfc1a9dddf38cfc4b44f2715",
@@ -26,13 +26,13 @@
     "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
   },
   "review": {
-    "commit": "52c33679b2cd14267c923c4320ce068807a31189",
+    "commit": "01e57e087234991544a8d7fa58b29ab7a9f112ab",
     "source_snapshot_kind": "tree",
-    "source_ref": "refs/candidates/menu-background-v1/52c33679b2cd14267c923c4320ce068807a31189",
-    "result": "build/menu-background/1a10425fd7bd4478a522f3b5b96b35c2/result.json",
-    "result_sha256": "920dcde59bf98d7e591e2e7c84945d778cfb7275520a0be3a16f00bab968005f",
-    "owner_sha256": "26e04703a4111a8229526f4967bb810e476ecd66c33b327f490b208277725223",
-    "link_report_sha256": "e26c927beafe210f578ef916c0ef3b9bfa993ea61ee7ad522b540d3fe52d5b55",
+    "source_ref": "refs/candidates/rename-final-v1",
+    "result": "build/menu-background/3888e43c9d414e85bdd16448cf937797/result.json",
+    "result_sha256": "9f14e0cead741a5ee2bc551fda829d8566d2d46010e804fd8ef3c160cb20ecf1",
+    "owner_sha256": "fd0e7e41870141f58c96838d43dc93e0ca960d314b52923e09e859e20e87f0a5",
+    "link_report_sha256": "1a4b9ac265f85ea8172589249b3cc1ef4f97c9e3b0806e4e798196946346ce9f",
     "cases_sha256": "a0a061f312c37dd0c0697fbd6324ef3880b2b28b211829323bc752c480ed4edc",
     "cases": 32,
     "mutation_detections": 32,

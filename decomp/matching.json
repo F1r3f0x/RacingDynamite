@@ -55,19 +55,19 @@
       "va": 4975432,
       "evidence": "docs/ghidra/windows_menu_shutdown.md"
     },
-    "_g_menuSpriteArray4be7d0": {
+    "_g_menuSpriteArray": {
       "va": 4974544,
       "evidence": "docs/ghidra/windows_menu_shutdown.md"
     },
-    "_g_menuSpriteHandle4be800": {
+    "_g_menuSpriteHandlePrimary": {
       "va": 4974592,
       "evidence": "docs/ghidra/windows_menu_shutdown.md"
     },
-    "_g_menuSpriteHandle4be824": {
+    "_g_menuSpriteHandleSecondary": {
       "va": 4974628,
       "evidence": "docs/ghidra/windows_menu_shutdown.md"
     },
-    "_g_menuSpriteHandle4be844": {
+    "_g_menuSpriteHandleTertiary": {
       "va": 4974660,
       "evidence": "docs/ghidra/windows_menu_shutdown.md"
     },
@@ -79,11 +79,11 @@
       "va": 4974624,
       "evidence": "docs/ghidra/windows_menu_shutdown.md"
     },
-    "_g_menuUnknown4be848": {
+    "_g_menuStateSlot44": {
       "va": 4974664,
       "evidence": "docs/ghidra/windows_menu_shutdown.md"
     },
-    "_g_menuUnknown4bf55c": {
+    "_g_menuStateSlot55": {
       "va": 4978012,
       "evidence": "docs/ghidra/windows_menu_shutdown.md"
     },
@@ -111,35 +111,35 @@
       "va": 4835860,
       "evidence": "docs/ghidra/windows_lisa_lookup_triangle.md"
     },
-    "_g_menuUnknown4be5e0": {
+    "_g_menuStateSlot15": {
       "va": 4974048,
       "evidence": "docs/ghidra/windows_menu_state_matching.md"
     },
-    "_g_menuUnknown4be5e4": {
+    "_g_menuStateSlot16": {
       "va": 4974052,
       "evidence": "docs/ghidra/windows_menu_state_matching.md"
     },
-    "_g_menuUnknown4be5e8": {
+    "_g_menuStateSlot17": {
       "va": 4974056,
       "evidence": "docs/ghidra/windows_menu_state_matching.md"
     },
-    "_g_menuUnknown4be5ec": {
+    "_g_menuStateSlot18": {
       "va": 4974060,
       "evidence": "docs/ghidra/windows_menu_state_matching.md"
     },
-    "_g_menuUnknown4be830": {
+    "_g_menuStateSlot40": {
       "va": 4974640,
       "evidence": "docs/ghidra/windows_menu_state_matching.md"
     },
-    "_g_menuUnknown4be834": {
+    "_g_menuStateSlot41": {
       "va": 4974644,
       "evidence": "docs/ghidra/windows_menu_state_matching.md"
     },
-    "_g_menuUnknown4be838": {
+    "_g_menuStateSlot42": {
       "va": 4974648,
       "evidence": "docs/ghidra/windows_menu_state_matching.md"
     },
-    "_g_menuUnknown4be83c": {
+    "_g_menuStateSlot43": {
       "va": 4974652,
       "evidence": "docs/ghidra/windows_menu_state_matching.md"
     },
@@ -1679,7 +1679,7 @@
       "va": 5582800,
       "evidence": "docs/ghidra/windows_menu_state_matching.md"
     },
-    "_g_menuUnknown4be898": {
+    "_g_menuStateSlot48": {
       "va": 4974744,
       "evidence": "docs/ghidra/windows_menu_state_matching.md"
     },
@@ -1731,7 +1731,7 @@
       "va": 4958980,
       "evidence": "docs/ghidra/windows_network_state_matching.md"
     },
-    "_g_networkState4bab00": {
+    "_g_networkSessionActive": {
       "va": 4958976,
       "evidence": "docs/ghidra/windows_network_state_matching.md"
     },
@@ -1771,11 +1771,11 @@
       "va": 5311468,
       "evidence": "docs/ghidra/windows_network_state_matching.md"
     },
-    "_g_networkState4baaf8": {
+    "_g_networkFlagPrimary": {
       "va": 4958968,
       "evidence": "docs/ghidra/windows_network_state_matching.md"
     },
-    "_g_networkState4baafc": {
+    "_g_networkFlagSecondary": {
       "va": 4958972,
       "evidence": "docs/ghidra/windows_network_state_matching.md"
     },
@@ -1831,7 +1831,7 @@
       "va": 5398108,
       "evidence": "docs/ghidra/windows_game_race_state_matching.md"
     },
-    "_g_gameFlag563BF4": {
+    "_g_gameFlag": {
       "va": 5651444,
       "evidence": "docs/ghidra/windows_game_race_state_matching.md"
     },
@@ -1843,7 +1843,7 @@
       "va": 4803040,
       "evidence": "docs/ghidra/windows_game_race_state_matching.md"
     },
-    "_g_gameStateFlag5530DC": {
+    "_g_gameStateFlag": {
       "va": 5583068,
       "evidence": "docs/ghidra/windows_game_race_state_matching.md"
     },
@@ -1859,15 +1859,15 @@
       "va": 5583080,
       "evidence": "docs/ghidra/windows_game_race_state_matching.md"
     },
-    "_g_gameWidth553000": {
+    "_g_gameWidth": {
       "va": 5582848,
       "evidence": "docs/ghidra/windows_game_race_state_matching.md"
     },
-    "_g_gameHeight563C10": {
+    "_g_gameHeight": {
       "va": 5651472,
       "evidence": "docs/ghidra/windows_game_race_state_matching.md"
     },
-    "_g_gameSurfaceBuffer563DB0": {
+    "_g_gameSurfaceBuffer": {
       "va": 5651888,
       "evidence": "docs/ghidra/windows_game_race_state_matching.md"
     },
@@ -1879,15 +1879,15 @@
       "va": 4802956,
       "evidence": "docs/ghidra/windows_game_race_state_matching.md"
     },
-    "_g_variable55307C": {
+    "_g_raceMemoryPool": {
       "va": 5582972,
       "evidence": "docs/ghidra/windows_game_race_state_matching.md"
     },
-    "_g_variable563CF8": {
+    "_g_pRaceTextureRawBuffer": {
       "va": 5651704,
       "evidence": "docs/ghidra/windows_game_race_state_matching.md"
     },
-    "_g_variable494980": {
+    "_g_raceMemoryBytesAllocated": {
       "va": 4802944,
       "evidence": "docs/ghidra/windows_game_race_state_matching.md"
     },
@@ -1895,7 +1895,7 @@
       "va": 6538740,
       "evidence": "docs/ghidra/windows_game_race_state_matching.md"
     },
-    "_g_pShadeTable5DFE64": {
+    "_g_pShadeTable": {
       "va": 6159972,
       "evidence": "docs/ghidra/windows_game_race_state_matching.md"
     },
@@ -1955,7 +1955,7 @@
       "va": 5002140,
       "evidence": "docs/ghidra/windows_menu_display_matching.md"
     },
-    "_g_menuUnknown4be634": {
+    "_g_menuStateSlot30": {
       "va": 4974132,
       "evidence": "docs/ghidra/windows_menu_display_matching.md"
     },
@@ -2311,7 +2311,7 @@
       "va": 4699076,
       "evidence": "docs/ghidra/windows_crt_runtime_error_matching.md"
     },
-    "_g_crtRuntimeUnknownProgram": {
+    "_g_crtRuntimeProgramName": {
       "va": 4699080,
       "evidence": "docs/ghidra/windows_crt_runtime_error_matching.md"
     },
@@ -2635,11 +2635,11 @@
       "va": 5000788,
       "evidence": "docs/ghidra/windows_menu_control_cache_matching.md"
     },
-    "_g_menuVehicleState4c4e44": {
+    "_g_menuVehiclePrevSelection": {
       "va": 5000772,
       "evidence": "docs/ghidra/windows_menu_control_cache_matching.md"
     },
-    "_g_menuVehicleState4c4e58": {
+    "_g_menuVehiclePreviewMode": {
       "va": 5000792,
       "evidence": "docs/ghidra/windows_menu_control_cache_matching.md"
     },
@@ -2663,7 +2663,7 @@
       "va": 6534636,
       "evidence": "docs/ghidra/windows_game_leaf_matching.md"
     },
-    "_g_raceTrackPositions553064": {
+    "_g_raceTrackPositions": {
       "va": 5582948,
       "evidence": "docs/ghidra/windows_pos_animation_matching.md"
     },
@@ -2703,11 +2703,11 @@
       "va": 5398088,
       "evidence": "docs/ghidra/windows_race_countdown_matching.md"
     },
-    "_g_variable5532C8": {
+    "_g_raceCountdownSkipFlag": {
       "va": 5583560,
       "evidence": "docs/ghidra/windows_race_countdown_matching.md"
     },
-    "_g_raceOrderingResetState5530E0": {
+    "_g_raceOrderingResetState": {
       "va": 5583072,
       "evidence": "docs/ghidra/windows_race_countdown_matching.md"
     },
@@ -2731,39 +2731,39 @@
       "va": 5651872,
       "evidence": "docs/ghidra/windows_race_countdown_matching.md"
     },
-    "_g_raceDeltaTime563D80": {
+    "_g_raceDeltaTime": {
       "va": 5651840,
       "evidence": "docs/ghidra/windows_race_countdown_matching.md"
     },
-    "_g_raceTrialLimitFlag563C60": {
+    "_g_raceTrialLimitFlag": {
       "va": 5651552,
       "evidence": "docs/ghidra/windows_race_countdown_matching.md"
     },
-    "_g_countdownIdle4799F8": {
+    "_g_countdownIdle": {
       "va": 4692472,
       "evidence": "docs/ghidra/windows_race_countdown_matching.md"
     },
-    "_g_countdownScale479A00": {
+    "_g_countdownScale": {
       "va": 4692480,
       "evidence": "docs/ghidra/windows_race_countdown_matching.md"
     },
-    "_g_countdownStart479A08": {
+    "_g_countdownStart": {
       "va": 4692488,
       "evidence": "docs/ghidra/windows_race_countdown_matching.md"
     },
-    "_g_countdownSkip479A10": {
+    "_g_countdownSkip": {
       "va": 4692496,
       "evidence": "docs/ghidra/windows_race_countdown_matching.md"
     },
-    "_g_countdownFinish479A18": {
+    "_g_countdownFinish": {
       "va": 4692504,
       "evidence": "docs/ghidra/windows_race_countdown_matching.md"
     },
-    "_g_variable553280": {
+    "_g_raceActiveRacerCount": {
       "va": 5583488,
       "evidence": "docs/ghidra/windows_race_state_reset_matching.md"
     },
-    "_g_variable553070": {
+    "_g_raceCountdownClearedFlag": {
       "va": 5582960,
       "evidence": "docs/ghidra/windows_race_state_reset_matching.md"
     },
@@ -2771,7 +2771,7 @@
       "va": 5583016,
       "evidence": "docs/ghidra/windows_race_state_reset_matching.md"
     },
-    "_g_raceOrderingElapsedTime5285D8": {
+    "_g_raceOrderingElapsedTime": {
       "va": 5408216,
       "evidence": "docs/ghidra/windows_race_state_reset_matching.md"
     },
@@ -2779,11 +2779,11 @@
       "va": 5582788,
       "evidence": "docs/ghidra/windows_race_state_reset_matching.md"
     },
-    "_g_subTickAccumulator54F9A0": {
+    "_g_subTickAccumulator": {
       "va": 5568928,
       "evidence": "docs/ghidra/windows_race_state_reset_matching.md"
     },
-    "_g_leaderVehicle4949A4": {
+    "_g_leaderVehicle": {
       "va": 4802980,
       "evidence": "docs/ghidra/windows_race_state_reset_matching.md"
     },
@@ -2807,15 +2807,15 @@
       "va": 6297204,
       "evidence": "docs/ghidra/windows_race_state_reset_matching.md"
     },
-    "_g_cameraTickAccumulator563BD0": {
+    "_g_cameraTickAccumulator": {
       "va": 5651408,
       "evidence": "docs/ghidra/windows_race_state_reset_matching.md"
     },
-    "_g_cameraTickTimeElapsed563D48": {
+    "_g_cameraTickTimeElapsed": {
       "va": 5651784,
       "evidence": "docs/ghidra/windows_race_state_reset_matching.md"
     },
-    "_g_gameMode527F6C": {
+    "_g_gameMode": {
       "va": 5406572,
       "evidence": "docs/ghidra/windows_race_state_reset_matching.md"
     },
@@ -2831,15 +2831,15 @@
       "va": 6305520,
       "evidence": "docs/ghidra/windows_race_state_reset_matching.md"
     },
-    "_g_variable5530B8": {
+    "_g_ghostDisabledFlag": {
       "va": 5583032,
       "evidence": "docs/ghidra/windows_race_state_reset_matching.md"
     },
-    "_g_raceOrderingTrackIndex552F54": {
+    "_g_raceOrderingTrackIndex": {
       "va": 5582676,
       "evidence": "docs/ghidra/windows_race_state_reset_matching.md"
     },
-    "_g_pRaceOrderingTrackRecords563D7C": {
+    "_g_pRaceOrderingTrackRecords": {
       "va": 5651836,
       "evidence": "docs/ghidra/windows_race_state_reset_matching.md"
     },
@@ -2851,119 +2851,119 @@
       "va": 4958704,
       "evidence": "docs/ghidra/windows_race_state_reset_matching.md"
     },
-    "_g_resetShake527F40": {
+    "_g_resetShake": {
       "va": 5406528,
       "evidence": "docs/ghidra/windows_race_state_reset_matching.md"
     },
-    "_g_resetTrack619310": {
+    "_g_resetTrack": {
       "va": 6394640,
       "evidence": "docs/ghidra/windows_race_state_reset_matching.md"
     },
-    "_g_resetBeep563C38": {
+    "_g_resetBeep": {
       "va": 5651512,
       "evidence": "docs/ghidra/windows_race_state_reset_matching.md"
     },
-    "_g_resetWord5285D0": {
+    "_g_raceEventPendingFlag": {
       "va": 5408208,
       "evidence": "docs/ghidra/windows_race_state_reset_matching.md"
     },
-    "_g_resetWords54F948": {
+    "_g_physicsStepAccumulator": {
       "va": 5568840,
       "evidence": "docs/ghidra/windows_race_state_reset_matching.md"
     },
-    "_g_resetWord5DB03C": {
+    "_g_raceResetStateWord": {
       "va": 6139964,
       "evidence": "docs/ghidra/windows_race_state_reset_matching.md"
     },
-    "_g_resetHudPhase552F68": {
+    "_g_resetHudPhase": {
       "va": 5582696,
       "evidence": "docs/ghidra/windows_race_state_reset_matching.md"
     },
-    "_g_resetWord563CE0": {
+    "_g_resultsTransitionStarted": {
       "va": 5651680,
       "evidence": "docs/ghidra/windows_race_state_reset_matching.md"
     },
-    "_g_resetWord5531B8": {
+    "_g_physicsStepToggle": {
       "va": 5583288,
       "evidence": "docs/ghidra/windows_race_state_reset_matching.md"
     },
-    "_g_resetWord54F988": {
+    "_g_resultsCreditSpendDelay": {
       "va": 5568904,
       "evidence": "docs/ghidra/windows_race_state_reset_matching.md"
     },
-    "_g_resetWord525E2C": {
+    "_g_viewportWavePhase": {
       "va": 5398060,
       "evidence": "docs/ghidra/windows_race_state_reset_matching.md"
     },
-    "_g_resetFinish5531C0": {
+    "_g_resetFinish": {
       "va": 5583296,
       "evidence": "docs/ghidra/windows_race_state_reset_matching.md"
     },
-    "_g_resetWord563C64": {
+    "_g_raceResetSentinel": {
       "va": 5651556,
       "evidence": "docs/ghidra/windows_race_state_reset_matching.md"
     },
-    "_g_resetMusicVolume552F4C": {
+    "_g_resetMusicVolume": {
       "va": 5582668,
       "evidence": "docs/ghidra/windows_race_state_reset_matching.md"
     },
-    "_g_resetWord54F978": {
+    "_g_resultsCarPreviewToggle": {
       "va": 5568888,
       "evidence": "docs/ghidra/windows_race_state_reset_matching.md"
     },
-    "_g_resetSavedPositions563D00": {
+    "_g_resetSavedPositions": {
       "va": 5651712,
       "evidence": "docs/ghidra/windows_race_state_reset_matching.md"
     },
-    "_g_resetPlayerWords553010": {
+    "_g_resetPlayerWords": {
       "va": 5582864,
       "evidence": "docs/ghidra/windows_race_state_reset_matching.md"
     },
-    "_g_resetWord563D44": {
+    "_g_physicsStepRacerCursor": {
       "va": 5651780,
       "evidence": "docs/ghidra/windows_race_state_reset_matching.md"
     },
-    "_g_resetEliminationCount527F24": {
+    "_g_resetEliminationCount": {
       "va": 5406500,
       "evidence": "docs/ghidra/windows_race_state_reset_matching.md"
     },
-    "_g_resetRacePosition54F9D0": {
+    "_g_resetRacePosition": {
       "va": 5568976,
       "evidence": "docs/ghidra/windows_race_state_reset_matching.md"
     },
-    "_g_resetTurbo5DB038": {
+    "_g_resetTurbo": {
       "va": 6139960,
       "evidence": "docs/ghidra/windows_race_state_reset_matching.md"
     },
-    "_g_resetHudTimers6192A0": {
+    "_g_resetHudTimers": {
       "va": 6394528,
       "evidence": "docs/ghidra/windows_race_state_reset_matching.md"
     },
-    "_g_weatherTick563CF4": {
+    "_g_weatherTick": {
       "va": 5651700,
       "evidence": "docs/ghidra/windows_weather_init_matching.md"
     },
-    "_g_weatherMesh563C30": {
+    "_g_weatherMesh": {
       "va": 5651504,
       "evidence": "docs/ghidra/windows_weather_init_matching.md"
     },
-    "_g_weatherDescriptors553030": {
+    "_g_weatherDescriptors": {
       "va": 5582896,
       "evidence": "docs/ghidra/windows_weather_init_matching.md"
     },
-    "_g_weatherWords563D28": {
+    "_g_weatherParticleCountersA": {
       "va": 5651752,
       "evidence": "docs/ghidra/windows_weather_init_matching.md"
     },
-    "_g_weatherWords563D38": {
+    "_g_weatherParticleCountersB": {
       "va": 5651768,
       "evidence": "docs/ghidra/windows_weather_init_matching.md"
     },
-    "_g_weatherWords525E30": {
+    "_g_weatherResetBounds": {
       "va": 5398064,
       "evidence": "docs/ghidra/windows_weather_init_matching.md"
     },
-    "_g_weatherVoices525E50": {
+    "_g_weatherVoices": {
       "va": 5398096,
       "evidence": "docs/ghidra/windows_weather_init_matching.md"
     },
@@ -3003,7 +3003,7 @@
       "va": 4697488,
       "evidence": "docs/ghidra/windows_scalar_c_recovery.md"
     },
-    "_g_gamePaletteBuffer553470": {
+    "_g_gamePaletteBuffer": {
       "va": 5583984,
       "evidence": "docs/ghidra/windows_race_teardown_matching.md"
     },
@@ -3011,7 +3011,7 @@
       "va": 5408224,
       "evidence": "docs/ghidra/windows_race_teardown_matching.md"
     },
-    "_g_variable525E94": {
+    "_g_pLoadingScreenPicture": {
       "va": 5398164,
       "evidence": "docs/ghidra/windows_race_teardown_matching.md"
     },
@@ -3023,7 +3023,7 @@
       "va": 5582608,
       "evidence": "docs/ghidra/windows_race_teardown_matching.md"
     },
-    "_g_raceScreenSizeShadow563C6C": {
+    "_g_raceScreenSizeShadow": {
       "va": 5651564,
       "evidence": "docs/ghidra/windows_race_teardown_matching.md"
     },
@@ -3139,7 +3139,7 @@
       "va": 4820540,
       "evidence": "docs/ghidra/windows_race_hud_loading_matching.md"
     },
-    "_g_pHudFontData525E58": {
+    "_g_pHudFontData": {
       "va": 5398104,
       "evidence": "docs/ghidra/windows_race_hud_loading_matching.md"
     },
@@ -3231,31 +3231,31 @@
       "va": 4803120,
       "evidence": "docs/ghidra/windows_race_msh_load.md"
     },
-    "_g_raceCarDirectories494A70": {
+    "_g_raceCarDirectories": {
       "va": 4803184,
       "evidence": "docs/ghidra/windows_race_sound_init_matching.md"
     },
-    "_g_raceSoundInit5530D0": {
+    "_g_raceSoundInit": {
       "va": 5583056,
       "evidence": "docs/ghidra/windows_race_sound_init_matching.md"
     },
-    "_g_raceOptionalVoice603AD8": {
+    "_g_raceOptionalVoice": {
       "va": 6306520,
       "evidence": "docs/ghidra/windows_race_sound_init_matching.md"
     },
-    "_g_raceOrderingModeFlag553068": {
+    "_g_raceOrderingModeFlag": {
       "va": 5582952,
       "evidence": "docs/ghidra/windows_race_sound_init_matching.md"
     },
-    "_g_raceSetting527F20": {
+    "_g_raceAudioChannels": {
       "va": 5406496,
       "evidence": "docs/ghidra/windows_race_sound_init_matching.md"
     },
-    "_g_raceSetting54F958": {
+    "_g_raceAudioVoices": {
       "va": 5568856,
       "evidence": "docs/ghidra/windows_race_sound_init_matching.md"
     },
-    "_g_raceSetting601668": {
+    "_g_raceMasterVolumeSetting": {
       "va": 6297192,
       "evidence": "docs/ghidra/windows_race_sound_init_matching.md"
     },
@@ -3263,7 +3263,7 @@
       "va": 5583568,
       "evidence": "docs/ghidra/windows_race_sound_init_matching.md"
     },
-    "_g_variable553790": {
+    "_g_currentTrackDir": {
       "va": 5584784,
       "evidence": "docs/ghidra/windows_race_sound_init_matching.md"
     },
@@ -3271,23 +3271,23 @@
       "va": 5408192,
       "evidence": "docs/ghidra/windows_race_weather_bounds_matching.md"
     },
-    "_g_ghostDescriptors525E40": {
+    "_g_ghostDescriptors": {
       "va": 5398080,
       "evidence": "docs/ghidra/windows_race_ghost_motion_matching.md"
     },
-    "_g_ghostCarId563D30": {
+    "_g_ghostCarId": {
       "va": 5651760,
       "evidence": "docs/ghidra/windows_race_ghost_motion_matching.md"
     },
-    "_g_ghostCarMesh6016A0": {
+    "_g_ghostCarMesh": {
       "va": 6297248,
       "evidence": "docs/ghidra/windows_race_ghost_motion_matching.md"
     },
-    "_g_ghostWheelMeshes525EA0": {
+    "_g_ghostWheelMeshes": {
       "va": 5398176,
       "evidence": "docs/ghidra/windows_race_ghost_motion_matching.md"
     },
-    "_g_ghostWheelModels552E60": {
+    "_g_ghostWheelModels": {
       "va": 5582432,
       "evidence": "docs/ghidra/windows_race_ghost_motion_matching.md"
     },
@@ -3355,23 +3355,23 @@
       "va": 4698080,
       "evidence": "docs/ghidra/windows_crt_entry_native_frame_matching.md"
     },
-    "_g_ghostCarModels5DB000": {
+    "_g_ghostCarModels": {
       "va": 6139904,
       "evidence": "docs/ghidra/windows_race_ghost_loader_matching.md"
     },
-    "_g_ghostWheelOffsetZ553300": {
+    "_g_ghostWheelOffsetZ": {
       "va": 5583616,
       "evidence": "docs/ghidra/windows_race_ghost_loader_matching.md"
     },
-    "_g_ghostWheelOffsetX5533B0": {
+    "_g_ghostWheelOffsetX": {
       "va": 5583792,
       "evidence": "docs/ghidra/windows_race_ghost_loader_matching.md"
     },
-    "_g_ghostBestTime525E44": {
+    "_g_ghostBestTime": {
       "va": 5398084,
       "evidence": "docs/ghidra/windows_race_ghost_loader_matching.md"
     },
-    "_g_ghostDisplayName601680": {
+    "_g_ghostDisplayName": {
       "va": 6297216,
       "evidence": "docs/ghidra/windows_race_ghost_loader_matching.md"
     },
@@ -3379,7 +3379,7 @@
       "va": 4692400,
       "evidence": "docs/ghidra/windows_race_ghost_loader_matching.md"
     },
-    "_g_raceTrackDisplayName5532A0": {
+    "_g_raceTrackDisplayName": {
       "va": 5583520,
       "evidence": "docs/ghidra/windows_race_ghost_loader_matching.md"
     },
@@ -3523,35 +3523,35 @@
       "va": 5582400,
       "evidence": "docs/ghidra/windows_race_chase_camera_matching.md"
     },
-    "_g_pRaceCarDescriptors5DB02C": {
+    "_g_pRaceCarDescriptors": {
       "va": 6139948,
       "evidence": "docs/ghidra/windows_race_dynamic_object_state.md"
     },
-    "_g_pRaceWheelDescriptors552FBC": {
+    "_g_pRaceWheelDescriptors": {
       "va": 5582780,
       "evidence": "docs/ghidra/windows_race_dynamic_object_state.md"
     },
-    "_g_pRaceModel7Descriptors552F70": {
+    "_g_pRaceModel7Descriptors": {
       "va": 5582704,
       "evidence": "docs/ghidra/windows_race_dynamic_object_state.md"
     },
-    "_g_pRaceShadowDescriptors552F20": {
+    "_g_pRaceShadowDescriptors": {
       "va": 5582624,
       "evidence": "docs/ghidra/windows_race_dynamic_object_state.md"
     },
-    "_g_pRaceWheelModelGeometry563DA4": {
+    "_g_pRaceWheelModelGeometry": {
       "va": 5651876,
       "evidence": "docs/ghidra/windows_race_dynamic_object_state.md"
     },
-    "_g_raceObjectUpdateSuppression54F930": {
+    "_g_raceObjectUpdateSuppression": {
       "va": 5568816,
       "evidence": "docs/ghidra/windows_race_dynamic_object_state.md"
     },
-    "_g_roadPlacementLookup553784": {
+    "_g_roadPlacementLookup": {
       "va": 5584772,
       "evidence": "docs/ghidra/windows_race_road_sequence_matching.md"
     },
-    "_g_roadCandidateCount553074": {
+    "_g_roadCandidateCount": {
       "va": 5582964,
       "evidence": "docs/ghidra/windows_race_road_sequence_matching.md"
     },
@@ -3683,7 +3683,7 @@
       "va": 4966464,
       "evidence": "docs/ghidra/windows_crt_math_error_matching.md"
     },
-    "_g_crtMathPolicy4BC918": {
+    "_g_crtMathPolicy": {
       "va": 4966680,
       "evidence": "docs/ghidra/windows_crt_math_error_matching.md"
     },
@@ -3739,11 +3739,11 @@
       "va": 5406504,
       "evidence": "docs/ghidra/windows_input_process_race_hotkeys.md"
     },
-    "_g_variable527F70": {
+    "_g_raceExitRequested": {
       "va": 5406576,
       "evidence": "docs/ghidra/windows_input_process_race_hotkeys.md"
     },
-    "_g_variable5285C8": {
+    "_g_racePausePending": {
       "va": 5408200,
       "evidence": "docs/ghidra/windows_input_process_race_hotkeys.md"
     },
@@ -3763,7 +3763,7 @@
       "va": 5583532,
       "evidence": "docs/ghidra/windows_input_process_race_hotkeys.md"
     },
-    "_g_variable563C18": {
+    "_g_lastHotkeyScancode": {
       "va": 5651480,
       "evidence": "docs/ghidra/windows_input_process_race_hotkeys.md"
     },
@@ -3775,19 +3775,19 @@
       "va": 5651744,
       "evidence": "docs/ghidra/windows_input_process_race_hotkeys.md"
     },
-    "_g_raceResultsSelection563D68": {
+    "_g_raceResultsSelection": {
       "va": 5651816,
       "evidence": "docs/ghidra/windows_input_process_race_hotkeys.md"
     },
-    "_g_raceExitFlag563D88": {
+    "_g_raceExitFlag": {
       "va": 5651848,
       "evidence": "docs/ghidra/windows_input_process_race_hotkeys.md"
     },
-    "_g_variable5DAFF8": {
+    "_g_raceAudioMixEnabled": {
       "va": 6139896,
       "evidence": "docs/ghidra/windows_input_process_race_hotkeys.md"
     },
-    "_g_raceCdTrackTable497EB8": {
+    "_g_raceCdTrackTable": {
       "va": 4816568,
       "evidence": "docs/ghidra/windows_input_process_race_hotkeys.md"
     },
@@ -3811,7 +3811,7 @@
       "va": 4802948,
       "evidence": "docs/ghidra/windows_timer_get_delta_time.md"
     },
-    "_g_raceTime553090": {
+    "_g_raceTime": {
       "va": 5582992,
       "evidence": "docs/ghidra/windows_timer_get_delta_time.md"
     },
@@ -3823,7 +3823,7 @@
       "va": 4813488,
       "evidence": "docs/ghidra/windows_race_recalculate_standings.md"
     },
-    "_g_raceOrderingResult6035E0": {
+    "_g_raceOrderingResult": {
       "va": 6305248,
       "evidence": "docs/ghidra/windows_race_recalculate_standings.md"
     },
@@ -4215,47 +4215,47 @@
       "va": 5037020,
       "evidence": "docs/ghidra/windows_lisa_adaptive_perspective_emitter.md"
     },
-    "_g_raceTrackTextureBytes54F974": {
+    "_g_raceTrackTextureBytes": {
       "va": 5568884,
       "evidence": "docs/ghidra/windows_race_texture_page_loader.md"
     },
-    "_g_raceTrackTexture5530F0": {
+    "_g_raceTrackTexture": {
       "va": 5583088,
       "evidence": "docs/ghidra/windows_race_texture_page_loader.md"
     },
-    "_g_raceCarsTexture5530F4": {
+    "_g_raceCarsTexture": {
       "va": 5583092,
       "evidence": "docs/ghidra/windows_race_texture_page_loader.md"
     },
-    "_g_raceDivSpriteTexture5530F8": {
+    "_g_raceDivSpriteTexture": {
       "va": 5583096,
       "evidence": "docs/ghidra/windows_race_texture_page_loader.md"
     },
-    "_g_raceLightTexture5530FC": {
+    "_g_raceLightTexture": {
       "va": 5583100,
       "evidence": "docs/ghidra/windows_race_texture_page_loader.md"
     },
-    "_g_raceSmokeTexture553100": {
+    "_g_raceSmokeTexture": {
       "va": 5583104,
       "evidence": "docs/ghidra/windows_race_texture_page_loader.md"
     },
-    "_g_raceDarkSmokeTexture553104": {
+    "_g_raceDarkSmokeTexture": {
       "va": 5583108,
       "evidence": "docs/ghidra/windows_race_texture_page_loader.md"
     },
-    "_g_raceBoomTexture553108": {
+    "_g_raceBoomTexture": {
       "va": 5583112,
       "evidence": "docs/ghidra/windows_race_texture_page_loader.md"
     },
-    "_g_raceExSmokeTexture55310C": {
+    "_g_raceExSmokeTexture": {
       "va": 5583116,
       "evidence": "docs/ghidra/windows_race_texture_page_loader.md"
     },
-    "_g_raceTextureEnd553110": {
+    "_g_raceTextureEnd": {
       "va": 5583120,
       "evidence": "docs/ghidra/windows_race_texture_page_loader.md"
     },
-    "_g_variable552F40": {
+    "_g_currentTrackBaseName": {
       "va": 5582656,
       "evidence": "docs/ghidra/windows_race_texture_page_loader.md"
     },
@@ -4371,7 +4371,7 @@
       "va": 4818656,
       "evidence": "docs/ghidra/windows_tire_smoke_producer.md"
     },
-    "_g_variable5532B0": {
+    "_g_raceConfirmDialogActive": {
       "va": 5583536,
       "evidence": "docs/ghidra/windows_tire_smoke_producer.md"
     },
@@ -4471,7 +4471,7 @@
       "va": 4697056,
       "evidence": "docs/ghidra/windows_vehicle_impact_particles.md"
     },
-    "_g_raceEffectFrames498118": {
+    "_g_raceEffectFrames": {
       "va": 4817176,
       "evidence": "docs/ghidra/windows_vehicle_impact_particles.md"
     },
@@ -4835,7 +4835,7 @@
       "va": 4803008,
       "evidence": "docs/ghidra/windows_race_powertrain.md"
     },
-    "_g_raceTrackStyle563CE8": {
+    "_g_raceTrackStyle": {
       "va": 5651688,
       "evidence": "docs/ghidra/windows_race_powertrain.md"
     },
@@ -4871,19 +4871,19 @@
       "va": 5651804,
       "evidence": "docs/ghidra/windows_vehicle_control_sink_reconstruction.md"
     },
-    "_g_variable5531D0": {
+    "_g_raceControlCache": {
       "va": 5583312,
       "evidence": "docs/ghidra/windows_vehicle_control_sink_reconstruction.md"
     },
-    "_g_carCameraDivisors4924D8": {
+    "_g_carCameraDivisors": {
       "va": 4793560,
       "evidence": "docs/ghidra/windows_vehicle_control_sink_reconstruction.md"
     },
-    "_g_carSpeedThresholds492418": {
+    "_g_carSpeedThresholds": {
       "va": 4793368,
       "evidence": "docs/ghidra/windows_vehicle_control_sink_reconstruction.md"
     },
-    "_g_carSpeedScales492478": {
+    "_g_carSpeedScales": {
       "va": 4793464,
       "evidence": "docs/ghidra/windows_vehicle_control_sink_reconstruction.md"
     },
@@ -5019,11 +5019,11 @@
       "va": 4821976,
       "evidence": "docs/ghidra/windows_particle_integrator_2e860.md"
     },
-    "_g_raceProjectionWidth552D80": {
+    "_g_raceProjectionWidth": {
       "va": 5582208,
       "evidence": "docs/ghidra/windows_polygon_particle_integrators.md"
     },
-    "_g_raceProjectionHeight552F5C": {
+    "_g_raceProjectionHeight": {
       "va": 5582684,
       "evidence": "docs/ghidra/windows_polygon_particle_integrators.md"
     },
@@ -5135,7 +5135,7 @@
       "va": 4822084,
       "evidence": "docs/ghidra/windows_palette_particle.md"
     },
-    "_g_raceFadedPalette4CD8A8": {
+    "_g_raceFadedPalette": {
       "va": 5036200,
       "evidence": "docs/ghidra/windows_palette_particle.md"
     },
@@ -5315,7 +5315,7 @@
       "va": 6305552,
       "evidence": "docs/ghidra/windows_race_vehicle_object_update.md"
     },
-    "_g_pCarNameHandles553788": {
+    "_g_pCarNameHandles": {
       "va": 5584776,
       "evidence": "docs/ghidra/windows_race_vehicle_object_update.md"
     },
@@ -5463,35 +5463,35 @@
       "va": 4822156,
       "evidence": "docs/ghidra/windows_race_weather_geometry.md"
     },
-    "_g_raceTrackShading527F74": {
+    "_g_raceTrackShading": {
       "va": 5406580,
       "evidence": "docs/ghidra/windows_race_weather_geometry.md"
     },
-    "_g_raceSetting553084": {
+    "_g_raceSceneryDetailEnabled": {
       "va": 5582980,
       "evidence": "docs/ghidra/windows_race_weather_geometry.md"
     },
-    "_g_racePathTimer563D64": {
+    "_g_racePathTimer": {
       "va": 5651812,
       "evidence": "docs/ghidra/windows_race_particle_gateway.md"
     },
-    "_g_raceCheckpointCount54F954": {
+    "_g_raceCheckpointCount": {
       "va": 5568852,
       "evidence": "docs/ghidra/windows_race_particle_gateway.md"
     },
-    "_g_raceDopplerCount563CF0": {
+    "_g_raceDopplerCount": {
       "va": 5651696,
       "evidence": "docs/ghidra/windows_race_particle_gateway.md"
     },
-    "_g_raceEnvironmentalCount563D78": {
+    "_g_raceEnvironmentalCount": {
       "va": 5651832,
       "evidence": "docs/ghidra/windows_race_particle_gateway.md"
     },
-    "_g_raceWeatherParticleCount552F78": {
+    "_g_raceWeatherParticleCount": {
       "va": 5582712,
       "evidence": "docs/ghidra/windows_race_particle_gateway.md"
     },
-    "_g_racePathIntervals498480": {
+    "_g_racePathIntervals": {
       "va": 4818048,
       "evidence": "docs/ghidra/windows_race_particle_gateway.md"
     },
@@ -5499,7 +5499,7 @@
       "va": 4695088,
       "evidence": "docs/ghidra/windows_race_particle_gateway.md"
     },
-    "_g_raceDopplerSources553078": {
+    "_g_raceDopplerSources": {
       "va": 5582968,
       "evidence": "docs/ghidra/windows_race_doppler_update.md"
     },
@@ -5631,7 +5631,7 @@
       "va": 5651560,
       "evidence": "docs/ghidra/windows_race_environmental_particles.md"
     },
-    "_g_raceSetting563BE0": {
+    "_g_raceTireSmokeEnabled": {
       "va": 5651424,
       "evidence": "docs/ghidra/windows_race_environmental_particles.md"
     },
@@ -6343,7 +6343,7 @@
       "va": 4821548,
       "evidence": "docs/ghidra/windows_race_elimination.md"
     },
-    "_g_leaderDebounceTimer4949A8": {
+    "_g_leaderDebounceTimer": {
       "va": 4802984,
       "evidence": "docs/ghidra/windows_race_elimination.md"
     },
@@ -6599,7 +6599,7 @@
       "va": 5406516,
       "evidence": "docs/ghidra/windows_vehicle_setup_data_matching.md"
     },
-    "_g_gameStateArray54F920": {
+    "_g_gameStateArray": {
       "va": 5568800,
       "evidence": "docs/ghidra/windows_vehicle_setup_data_matching.md"
     },
@@ -6607,15 +6607,15 @@
       "va": 5406592,
       "evidence": "docs/ghidra/windows_vehicle_setup_data_matching.md"
     },
-    "_g_raceFirstPositionX5530BC": {
+    "_g_raceFirstPositionX": {
       "va": 5583036,
       "evidence": "docs/ghidra/windows_vehicle_setup_data_matching.md"
     },
-    "_g_raceFirstPositionY5530C0": {
+    "_g_raceFirstPositionY": {
       "va": 5583040,
       "evidence": "docs/ghidra/windows_vehicle_setup_data_matching.md"
     },
-    "_g_raceFirstPositionZ5530C4": {
+    "_g_raceFirstPositionZ": {
       "va": 5583044,
       "evidence": "docs/ghidra/windows_vehicle_setup_data_matching.md"
     },
@@ -6695,7 +6695,7 @@
       "va": 4693360,
       "evidence": "docs/ghidra/windows_race_dynamics_children_matching.md"
     },
-    "_g_raceHudFontLayoutIndex527F2C": {
+    "_g_raceHudFontLayoutIndex": {
       "va": 5406508,
       "evidence": "docs/ghidra/windows_race_scene_storage.md"
     },
@@ -6707,11 +6707,11 @@
       "va": 5651584,
       "evidence": "docs/ghidra/windows_race_scene_storage.md"
     },
-    "_g_raceSetting527F78": {
+    "_g_raceSkyMode": {
       "va": 5406584,
       "evidence": "docs/ghidra/windows_race_scene_storage.md"
     },
-    "_g_raceSetting525E68": {
+    "_g_raceDetailLevel": {
       "va": 5398120,
       "evidence": "docs/ghidra/windows_race_scene_storage.md"
     },
@@ -6727,23 +6727,23 @@
       "va": 6550232,
       "evidence": "docs/ghidra/windows_race_scene_storage.md"
     },
-    "_g_sceneLensFlareCount54F9B8": {
+    "_g_sceneLensFlareCount": {
       "va": 5568952,
       "evidence": "docs/ghidra/windows_race_scene_storage.md"
     },
-    "_g_sceneLensFlareDescriptors553460": {
+    "_g_sceneLensFlareDescriptors": {
       "va": 5583968,
       "evidence": "docs/ghidra/windows_race_scene_storage.md"
     },
-    "_g_scenePostInitState563D98": {
+    "_g_scenePostInitState": {
       "va": 5651864,
       "evidence": "docs/ghidra/windows_race_scene_storage.md"
     },
-    "_g_sceneArrowMesh552F80": {
+    "_g_sceneArrowMesh": {
       "va": 5582720,
       "evidence": "docs/ghidra/windows_race_scene_storage.md"
     },
-    "_g_sceneCarNameMeshes639940": {
+    "_g_sceneCarNameMeshes": {
       "va": 6527296,
       "evidence": "docs/ghidra/windows_race_scene_storage.md"
     },
@@ -6751,11 +6751,11 @@
       "va": 4817992,
       "evidence": "docs/ghidra/windows_race_scene_storage.md"
     },
-    "_g_raceProjectionScaleX498478": {
+    "_g_raceProjectionScaleX": {
       "va": 4818040,
       "evidence": "docs/ghidra/windows_race_scene_storage.md"
     },
-    "_g_raceProjectionScaleY49847C": {
+    "_g_raceProjectionScaleY": {
       "va": 4818044,
       "evidence": "docs/ghidra/windows_race_scene_storage.md"
     },
@@ -6899,7 +6899,7 @@
       "va": 4821904,
       "evidence": "docs/ghidra/windows_vehicle_effects_reconstruction.md"
     },
-    "_g_raceSetting552E58": {
+    "_g_raceSkidMarksEnabled": {
       "va": 5582424,
       "evidence": "docs/ghidra/windows_vehicle_effects_reconstruction.md"
     },
@@ -6951,7 +6951,7 @@
       "va": 5584768,
       "evidence": "docs/ghidra/windows_race_results_helpers.md"
     },
-    "_g_pGameSurfaceBuffer563D40": {
+    "_g_pGameSurfaceBuffer": {
       "va": 5651776,
       "evidence": "docs/ghidra/windows_race_results_helpers.md"
     },
@@ -7167,7 +7167,7 @@
       "va": 4822824,
       "evidence": "docs/ghidra/windows_race_player_hud.md"
     },
-    "_g_hudUnknownTime": {
+    "_g_hudBlankLapTime": {
       "va": 4822832,
       "evidence": "docs/ghidra/windows_race_player_hud.md"
     },
@@ -7359,7 +7359,7 @@
       "va": 5582912,
       "evidence": "docs/ghidra/windows_race_results_ui.md"
     },
-    "_g_resultsState601664": {
+    "_g_resultsState": {
       "va": 6297188,
       "evidence": "docs/ghidra/windows_race_results_ui.md"
     },
@@ -7367,7 +7367,7 @@
       "va": 5408744,
       "evidence": "docs/ghidra/windows_race_results_ui.md"
     },
-    "_g_raceLocalizedTrackNames494AE0": {
+    "_g_raceLocalizedTrackNames": {
       "va": 4803296,
       "evidence": "docs/ghidra/windows_race_localized_loading.md"
     },
@@ -7379,7 +7379,7 @@
       "va": 4805376,
       "evidence": "docs/ghidra/windows_race_localized_loading.md"
     },
-    "_g_variable4953B8": {
+    "_g_raceLocalizedLoadingLabels": {
       "va": 4805560,
       "evidence": "docs/ghidra/windows_race_localized_loading.md"
     },
@@ -8495,15 +8495,15 @@
       "va": 6530160,
       "evidence": "docs/ghidra/windows_menu_preview_reset_matching.md"
     },
-    "_g_menuUnknown63a458": {
+    "_g_menuStateSlot59": {
       "va": 6530136,
       "evidence": "docs/ghidra/windows_menu_preview_reset_matching.md"
     },
-    "_g_menuUnknown63a464": {
+    "_g_menuStateSlot60": {
       "va": 6530148,
       "evidence": "docs/ghidra/windows_menu_preview_reset_matching.md"
     },
-    "_g_menuUnknown63a3dc": {
+    "_g_menuStateSlot58": {
       "va": 6530012,
       "evidence": "docs/ghidra/windows_menu_preview_reset_matching.md"
     },
@@ -8611,15 +8611,15 @@
       "va": 4974440,
       "evidence": "docs/ghidra/windows_menu_sprite_wrappers_matching.md"
     },
-    "_g_menuUnknown4be58c": {
+    "_g_menuStateSlot08": {
       "va": 4973964,
       "evidence": "docs/ghidra/windows_menu_sprite_wrappers_matching.md"
     },
-    "_g_menuUnknown4be728": {
+    "_g_menuStateSlot37": {
       "va": 4974376,
       "evidence": "docs/ghidra/windows_menu_sprite_wrappers_matching.md"
     },
-    "_g_menuVehicleState4c4e40": {
+    "_g_menuVehiclePrevIndex": {
       "va": 5000768,
       "evidence": "docs/ghidra/windows_menu_sprite_wrappers_matching.md"
     },
@@ -8727,7 +8727,7 @@
       "va": 4979504,
       "evidence": "docs/ghidra/windows_lap_time_matching.md"
     },
-    "_g_raceFormattedTime4CD888": {
+    "_g_raceFormattedTime": {
       "va": 5036168,
       "evidence": "docs/ghidra/windows_lap_time_matching.md"
     },
@@ -8979,7 +8979,7 @@
       "va": 4978048,
       "evidence": "docs/ghidra/windows_menu_settings_event_schedule.md"
     },
-    "_g_menuUnknown4be804": {
+    "_g_menuSceneScratchBuffer": {
       "va": 4974596,
       "evidence": "docs/ghidra/windows_menu_scene_state_correspondences.md"
     },
@@ -8987,7 +8987,7 @@
       "va": 4974432,
       "evidence": "docs/ghidra/windows_menu_scene_state_correspondences.md"
     },
-    "_g_menuUnknown4be630": {
+    "_g_menuLoadedFileBuffer": {
       "va": 4974128,
       "evidence": "docs/ghidra/windows_menu_scene_state_correspondences.md"
     },
@@ -9003,7 +9003,7 @@
       "va": 4974388,
       "evidence": "docs/ghidra/windows_menu_scene_state_correspondences.md"
     },
-    "_g_menuUnknown4be5f8": {
+    "_g_menuStateSlot20": {
       "va": 4974072,
       "evidence": "docs/ghidra/windows_menu_scene_state_correspondences.md"
     },
@@ -9019,7 +9019,7 @@
       "va": 4974424,
       "evidence": "docs/ghidra/windows_menu_scene_state_correspondences.md"
     },
-    "_g_menuUnknown4be604": {
+    "_g_menuStateSlot22": {
       "va": 4974084,
       "evidence": "docs/ghidra/windows_menu_scene_state_correspondences.md"
     },
@@ -9027,7 +9027,7 @@
       "va": 4978040,
       "evidence": "docs/ghidra/windows_menu_scene_state_correspondences.md"
     },
-    "_g_menuUnknown4be5f4": {
+    "_g_menuStateSlot19": {
       "va": 4974068,
       "evidence": "docs/ghidra/windows_menu_scene_state_correspondences.md"
     },
@@ -9035,11 +9035,11 @@
       "va": 4974612,
       "evidence": "docs/ghidra/windows_menu_scene_state_correspondences.md"
     },
-    "_g_menuUnknown4be658": {
+    "_g_menuStateSlot31": {
       "va": 4974168,
       "evidence": "docs/ghidra/windows_menu_scene_state_correspondences.md"
     },
-    "_g_menuUnknown4be610": {
+    "_g_menuShadeTablePtr": {
       "va": 4974096,
       "evidence": "docs/ghidra/windows_menu_scene_state_correspondences.md"
     },
@@ -9055,11 +9055,11 @@
       "va": 5000272,
       "evidence": "docs/ghidra/windows_menu_scene_loader_schedule.md"
     },
-    "_g_menuModelBuffer4c4c5c": {
+    "_g_menuModelBufferPrimary": {
       "va": 5000284,
       "evidence": "docs/ghidra/windows_menu_scene_loader_schedule.md"
     },
-    "_g_menuModelBuffer4c4c60": {
+    "_g_menuModelBufferSecondary": {
       "va": 5000288,
       "evidence": "docs/ghidra/windows_menu_scene_loader_schedule.md"
     },
@@ -9067,7 +9067,7 @@
       "va": 5000296,
       "evidence": "docs/ghidra/windows_menu_scene_loader_schedule.md"
     },
-    "_g_menuModelBuffer4c4cac": {
+    "_g_menuModelBufferAuxiliary": {
       "va": 5000364,
       "evidence": "docs/ghidra/windows_menu_scene_loader_schedule.md"
     },
@@ -9083,7 +9083,7 @@
       "va": 5000292,
       "evidence": "docs/ghidra/windows_menu_model_parser_schedule.md"
     },
-    "_g_menuUnknown4be81c": {
+    "_g_menuBackdropPixelBuffer": {
       "va": 4974620,
       "evidence": "docs/ghidra/windows_menu_model_parser_schedule.md"
     },
@@ -9095,7 +9095,7 @@
       "va": 4974656,
       "evidence": "docs/ghidra/windows_frame_presentation_schedule.md"
     },
-    "_g_raceViewportMode4949C4": {
+    "_g_raceViewportMode": {
       "va": 4803012,
       "evidence": "docs/ghidra/windows_frame_presentation_schedule.md"
     },
@@ -9107,7 +9107,7 @@
       "va": 4696408,
       "evidence": "docs/ghidra/windows_race_load_stage1.md"
     },
-    "_g_screenshotSequence4949C8": {
+    "_g_screenshotSequence": {
       "va": 4803016,
       "evidence": "docs/ghidra/windows_screenshot_schedule_matching.md"
     },
@@ -10199,7 +10199,7 @@
       "va": 4803284,
       "evidence": "docs/ghidra/windows_menu_track_splines.md"
     },
-    "_g_raceSettingsFilename494AD8": {
+    "_g_raceSettingsFilename": {
       "va": 4803288,
       "evidence": "docs/ghidra/windows_menu_track_splines.md"
     },
@@ -10211,7 +10211,7 @@
       "va": 4963616,
       "evidence": "docs/ghidra/windows_crt_intrinsic_dispatch_matching.md"
     },
-    "_g_menuUnknown63a3d8": {
+    "_g_menuStateSlot57": {
       "va": 6530008,
       "evidence": "docs/ghidra/windows_menu_network_state.md"
     },
@@ -10283,7 +10283,7 @@
       "va": 4973920,
       "evidence": "docs/ghidra/windows_menu_tick.md"
     },
-    "_g_menuUnknown4be56c": {
+    "_g_menuStateSlot04": {
       "va": 4973932,
       "evidence": "docs/ghidra/windows_menu_tick.md"
     },
@@ -10291,19 +10291,19 @@
       "va": 4973944,
       "evidence": "docs/ghidra/windows_menu_tick.md"
     },
-    "_g_menuUnknown4be580": {
+    "_g_menuPaletteBufferPrimary": {
       "va": 4973952,
       "evidence": "docs/ghidra/windows_menu_tick.md"
     },
-    "_g_menuUnknown4be584": {
+    "_g_menuAudioVoiceHandle": {
       "va": 4973956,
       "evidence": "docs/ghidra/windows_menu_tick.md"
     },
-    "_g_menuUnknown4be588": {
+    "_g_menuStateSlot07": {
       "va": 4973960,
       "evidence": "docs/ghidra/windows_menu_tick.md"
     },
-    "_g_menuUnknown4be594": {
+    "_g_menuStateSlot09": {
       "va": 4973972,
       "evidence": "docs/ghidra/windows_menu_tick.md"
     },
@@ -10311,7 +10311,7 @@
       "va": 4973976,
       "evidence": "docs/ghidra/windows_menu_tick.md"
     },
-    "_g_menuUnknown4be5a0": {
+    "_g_menuStateSlot12": {
       "va": 4973984,
       "evidence": "docs/ghidra/windows_menu_tick.md"
     },
@@ -10323,7 +10323,7 @@
       "va": 4974008,
       "evidence": "docs/ghidra/windows_menu_tick.md"
     },
-    "_g_menuUnknown4be5fc": {
+    "_g_menuStateSlot21": {
       "va": 4974076,
       "evidence": "docs/ghidra/windows_menu_tick.md"
     },
@@ -10331,27 +10331,27 @@
       "va": 4974080,
       "evidence": "docs/ghidra/windows_menu_tick.md"
     },
-    "_g_menuUnknown4be608": {
+    "_g_menuStateSlot23": {
       "va": 4974088,
       "evidence": "docs/ghidra/windows_menu_tick.md"
     },
-    "_g_menuUnknown4be62c": {
+    "_g_menuStateSlot29": {
       "va": 4974124,
       "evidence": "docs/ghidra/windows_menu_tick.md"
     },
-    "_g_menuUnknown4be720": {
+    "_g_menuPaletteBufferSecondary": {
       "va": 4974368,
       "evidence": "docs/ghidra/windows_menu_tick.md"
     },
-    "_g_menuUnknown4be724": {
+    "_g_menuStateSlot36": {
       "va": 4974372,
       "evidence": "docs/ghidra/windows_menu_tick.md"
     },
-    "_g_menuUnknown4be72c": {
+    "_g_menuStateSlot38": {
       "va": 4974380,
       "evidence": "docs/ghidra/windows_menu_tick.md"
     },
-    "_g_menuUnknown4be828": {
+    "_g_menuStateSlot39": {
       "va": 4974632,
       "evidence": "docs/ghidra/windows_menu_tick.md"
     },
@@ -10363,7 +10363,7 @@
       "va": 4974712,
       "evidence": "docs/ghidra/windows_menu_tick.md"
     },
-    "_g_menuUnknown4be87c": {
+    "_g_menuStateSlot47": {
       "va": 4974716,
       "evidence": "docs/ghidra/windows_menu_tick.md"
     },
@@ -10371,35 +10371,35 @@
       "va": 4974720,
       "evidence": "docs/ghidra/windows_menu_tick.md"
     },
-    "_g_menuUnknown4be8b0": {
+    "_g_menuStateSlot49": {
       "va": 4974768,
       "evidence": "docs/ghidra/windows_menu_tick.md"
     },
-    "_g_menuUnknown4be8b4": {
+    "_g_menuStateSlot50": {
       "va": 4974772,
       "evidence": "docs/ghidra/windows_menu_tick.md"
     },
-    "_g_menuUnknown4be8b8": {
+    "_g_menuStateSlot51": {
       "va": 4974776,
       "evidence": "docs/ghidra/windows_menu_tick.md"
     },
-    "_g_menuUnknown4be8bc": {
+    "_g_menuStateSlot52": {
       "va": 4974780,
       "evidence": "docs/ghidra/windows_menu_tick.md"
     },
-    "_g_menuUnknown4bf550": {
+    "_g_menuStateSlot53": {
       "va": 4978000,
       "evidence": "docs/ghidra/windows_menu_tick.md"
     },
-    "_g_menuUnknown4bf554": {
+    "_g_menuStateSlot54": {
       "va": 4978004,
       "evidence": "docs/ghidra/windows_menu_tick.md"
     },
-    "_g_menuUnknown4bf564": {
+    "_g_menuStateSlot56": {
       "va": 4978020,
       "evidence": "docs/ghidra/windows_menu_tick.md"
     },
-    "_g_menuUnknown4be6d8": {
+    "_g_menuStateSlot32": {
       "va": 4974296,
       "evidence": "docs/ghidra/windows_menu_page_key.md"
     },
@@ -10483,7 +10483,7 @@
       "va": 4819620,
       "evidence": "docs/ghidra/windows_race_resource_literal_bindings.md"
     },
-    "_g_raceSetting54F98C": {
+    "_g_raceViewportCount": {
       "va": 5568908,
       "evidence": "docs/ghidra/windows_race_weather_count_alias.md"
     },
@@ -10555,15 +10555,15 @@
       "va": 4691920,
       "evidence": "docs/ghidra/windows_game_state_correspondences.md"
     },
-    "_g_variable54F9C8": {
+    "_g_raceActiveFlag": {
       "va": 5568968,
       "evidence": "docs/ghidra/windows_game_state_correspondences.md"
     },
-    "_g_variable4949B8": {
+    "_g_raceLoadCompleted": {
       "va": 4803000,
       "evidence": "docs/ghidra/windows_game_state_correspondences.md"
     },
-    "_g_variable4949A0": {
+    "_g_cdCheckLastTime": {
       "va": 4802976,
       "evidence": "docs/ghidra/windows_game_state_correspondences.md"
     },
@@ -10615,7 +10615,7 @@
       "va": 4822472,
       "evidence": "docs/ghidra/windows_race_remaining_correspondences.md"
     },
-    "_g_raceTrackSequence4984A0": {
+    "_g_raceTrackSequence": {
       "va": 4818080,
       "evidence": "docs/ghidra/windows_race_remaining_correspondences.md"
     },
@@ -10623,7 +10623,7 @@
       "va": 4692008,
       "evidence": "docs/ghidra/windows_race_remaining_correspondences.md"
     },
-    "_g_raceSetting527F30": {
+    "_g_raceCdAudioVolume": {
       "va": 5406512,
       "evidence": "docs/ghidra/windows_race_remaining_correspondences.md"
     },

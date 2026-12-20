@@ -14,8 +14,8 @@
     "Stubbed graphics, font, background and raster service boundaries; unmasked FP traps and full gameplay."
   ],
   "fixtures": {
-    "tests/race_results_helpers/run_speed.py": "a7dab5c49b8e43f00a5d5572b44caddf4b094aeb110cc52c797fd7664994a061",
-    "tests/race_results_helpers/caller_speed.c": "aafd4130d224dc49fada0909bed0b6d315b79bc3de4e6f40bd86d38e9e984021",
+    "tests/race_results_helpers/run_speed.py": "984827818df9ea494a3c2c88d143bfe3009ed8500b225e41d5542c511370d322",
+    "tests/race_results_helpers/caller_speed.c": "20158ec57ebe43a96b525f724087a49428cb456e74d2efe19fccc12aed2aab96",
     "tests/integer_edges/run.py": "358d6a88b96fca49e4da817f5f6766bd7e94ef09abccff1404cb66cbf3b25dfb",
     "tests/font_scan/contract.py": "cbf095437b152f8ff33f0a735545b43c35afc7266c56aa34692858ef423128f4",
     "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
@@ -28,13 +28,13 @@
     "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
   },
   "review": {
-    "commit": "45150c92bc81d1815958a1ca1e936721819859d9",
+    "commit": "01e57e087234991544a8d7fa58b29ab7a9f112ab",
     "source_snapshot_kind": "tree",
-    "source_ref": "refs/candidates/rename-small-and-race-v1",
-    "result": "build/results-speedo/76119700a8054da89134c6174b8bfbe8/result.json",
-    "result_sha256": "3c09f985e9777a6cca4aa30e61315c03057b6ae6b924fe760860f0c445f3ceb8",
-    "owner_sha256": "784d2277c7cefd0ec1ee84932a1dd1c434b9a68e14120e04abaa956420ea5695",
-    "link_report_sha256": "b6f8dce9c04496db2136995069892bde2775574d5d96984d89de5909a102a6ff",
+    "source_ref": "refs/candidates/rename-final-v1",
+    "result": "build/results-speedo/4646b30eaf8b4510b75143de9b5781bb/result.json",
+    "result_sha256": "6b06c23aed5adc9690541de61b4d8501c747a628d1a9291af0e0bb77fec5a165",
+    "owner_sha256": "5a235a6c623c39c0f68001b43e8e720074f7bb6cdc35b8a19ea04221feef6350",
+    "link_report_sha256": "1a4b9ac265f85ea8172589249b3cc1ef4f97c9e3b0806e4e798196946346ce9f",
     "cases_sha256": "7815a1fe36821ba19ef25bd11b976607c504d41c4283d60a37f6318bf2b6f016",
     "cases": 6,
     "mutation_detections": 6,

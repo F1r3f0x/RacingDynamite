@@ -275,8 +275,8 @@ extern GfxSpriteWorkspaceBuffer *volatile g_spriteWorkspaceBBuffer0; /* VA 0x005
 extern GfxSpriteWorkspaceBuffer *volatile g_spriteWorkspaceBBuffer1; /* VA 0x0051A9DC */
 extern GfxSpriteWorkspaceBuffer *volatile g_spriteWorkspaceBBuffer2; /* VA 0x0051A9E0 */
 /* No stack arguments or consumed result. Null allocations remain installed. */
-void Gfx_InitSpriteWorkspaceA(void); /* VA 0x0045D840 */
-void Gfx_InitSpriteWorkspaceB(void); /* VA 0x0045C9F0 */
+void Gfx_InitSpriteWorkspacePrimary(void); /* VA 0x0045D840 */
+void Gfx_InitSpriteWorkspaceSecondary(void); /* VA 0x0045C9F0 */
 
 /* Reconstructed static handle pool initializer; the installer ignores EAX. */
 int Gfx_InitSpriteHandles(void); /* VA 0x0045C7F0; EAX=1 */

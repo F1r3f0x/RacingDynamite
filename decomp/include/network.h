@@ -146,7 +146,7 @@ extern volatile NetworkLocalState g_networkLocalState; /* VA 0x0050F810..0x0050F
 #define g_networkPlayerActive (g_networkLocalState.player_active)
 
 extern NetworkSession *g_networkSession;      /* VA 0x004BAB04 */
-extern volatile uint32_t g_networkState4bab00;          /* VA 0x004BAB00 */
+extern volatile uint32_t g_networkSessionActive;          /* VA 0x004BAB00 */
 extern volatile int32_t g_networkPlayerCount;           /* VA 0x0050F7A8 */
 extern volatile uint32_t g_networkPlayerIds[23];        /* VA 0x0050F7B0 */
 extern volatile int32_t g_networkPlayerLimitReached;    /* VA 0x0050F80C */

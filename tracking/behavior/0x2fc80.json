@@ -16,8 +16,8 @@
     "Faults stop at a missing camera or truncated descriptor. No recovery, arbitrary aliasing, races, unmasked traps, volatile register or private stack equivalence. No rendering, playback or whole-race verdict."
   ],
   "fixtures": {
-    "tests/race_flying_parts/run.py": "22b7782540085724457c7bd6fee3e216402ee31e0afd30070fe2986eca043fd4",
-    "tests/race_flying_parts/caller.c": "532ce6aec51e4eadd99d548b4a93ab3c5baa87d54a10838c1155823a6c80bcb3",
+    "tests/race_flying_parts/run.py": "393e5fca74742f0f3aca2bce63782db76224c6848268a9d1a8fe1ff565bb0c72",
+    "tests/race_flying_parts/caller.c": "457ffa026c1ec051a2532551467859e9f1d3f504fcf938bf3707e8b0a8cb7989",
     "tests/font_scan/contract.py": "cbf095437b152f8ff33f0a735545b43c35afc7266c56aa34692858ef423128f4",
     "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
     "tools/port_harness_v2.py": "6d1d0b94e244847d7cf02e4edf0c2e385d6382aacfc1a9dddf38cfc4b44f2715",
@@ -29,13 +29,13 @@
     "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
   },
   "review": {
-    "commit": "03c07274f12a6910850d5e1a69fcdd90b80b7ab3",
+    "commit": "01e57e087234991544a8d7fa58b29ab7a9f112ab",
     "source_snapshot_kind": "tree",
-    "source_ref": "refs/candidates/rename-lisa3d-v1",
-    "result": "build/race-flying-parts/612ec264729e4d769efc444f935457c3/result.json",
-    "result_sha256": "faa12f1d59302215f0f312f57632df2f7de2f2b76be3ae5b8ae78085ebbd0abb",
-    "owner_sha256": "56e8090166620fb03315095edcea6b734aa52669d05e173b6fe0b38fd7c0fa6d",
-    "link_report_sha256": "79e480aff99bf2db539b96f6ee09b3eb8b85a290368137d967b64d478356abc1",
+    "source_ref": "refs/candidates/rename-final-v1",
+    "result": "build/race-flying-parts/494225a501e744189618d2d738ad6600/result.json",
+    "result_sha256": "5ed5f3103677b91de6c2cd41dcdb43e3e39fcc1aea48f0c364108abfe0af8ee1",
+    "owner_sha256": "b7302b034c9e5ced8c95bd53473ac398fff3691d65d247fda353230c0ea70c8a",
+    "link_report_sha256": "7f99052a826a807e1902304cb38fe13690ab4a282bf108625874455eb51c32d1",
     "cases_sha256": "5974548d17d8f33d1c508dd62a1fd1c27ee2435459b580a3ce218ba152ff1d4f",
     "cases": 122,
     "mutation_detections": 77,

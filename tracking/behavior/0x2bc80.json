@@ -13,8 +13,8 @@
     "End-to-end gameplay rendering/audio and unmasked x87 exception traps."
   ],
   "fixtures": {
-    "tests/race_vehicle_effects/run.py": "dc08ae7d9e132a474a4aa174597dafb69dc105f6404312d790d2f6057f4e0b1c",
-    "tests/race_vehicle_effects/caller.c": "63c2288c3b6dd1e74831c9e9c8c325f5064f8d177ff969fc4f5c2674e2f9f147",
+    "tests/race_vehicle_effects/run.py": "d0e15d328df80dde646c8509f2f6bb95a8c1bd834115aac1782065840201699f",
+    "tests/race_vehicle_effects/caller.c": "55a277cf9f9f59114db4244f7f363dad17c52f1220ae3b56066dc80592249267",
     "tests/integer_edges/run.py": "358d6a88b96fca49e4da817f5f6766bd7e94ef09abccff1404cb66cbf3b25dfb",
     "tests/font_scan/contract.py": "cbf095437b152f8ff33f0a735545b43c35afc7266c56aa34692858ef423128f4",
     "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
@@ -27,13 +27,13 @@
     "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
   },
   "review": {
-    "commit": "45150c92bc81d1815958a1ca1e936721819859d9",
+    "commit": "01e57e087234991544a8d7fa58b29ab7a9f112ab",
     "source_snapshot_kind": "tree",
-    "source_ref": "refs/candidates/rename-small-and-race-v1",
-    "result": "build/race-vehicle-effects/164c794c29644f789d0a542f186e0fe3/result.json",
-    "result_sha256": "59aa041bdbd92b0497307ad5523aa6effe8e1be801b8a2476512b6f048e64272",
-    "owner_sha256": "2d9183ebf63a9460b67d969778181fac7b0146a98a0909d70c4dbbe1a6c4fe6a",
-    "link_report_sha256": "b6f8dce9c04496db2136995069892bde2775574d5d96984d89de5909a102a6ff",
+    "source_ref": "refs/candidates/rename-final-v1",
+    "result": "build/race-vehicle-effects/6c9bdfd695694a2583f254e23c7d6ecb/result.json",
+    "result_sha256": "8d9a9155ebc1591d2988ca99995b8e2a8fdb4c40866e6dfb75c292f4c4987532",
+    "owner_sha256": "1dbd5a3bc73fd38ab5d790291b80afd4d68c1cdfd6a5cdacfc852c9a9cd3cddf",
+    "link_report_sha256": "1a4b9ac265f85ea8172589249b3cc1ef4f97c9e3b0806e4e798196946346ce9f",
     "cases_sha256": "87f38f29b1b76ebb7f2a8c093858410cd4ae6c4fc5a517a7e40a5e3233a05f08",
     "cases": 12,
     "mutation_detections": 9,

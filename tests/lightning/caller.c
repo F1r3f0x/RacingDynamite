@@ -22,7 +22,7 @@ int main(void)
     descriptors[1].object = &object;
     g_pSceneryObjectDescriptors = descriptors;
     g_WeatherViewportCount = 2;
-    g_resetWord5285D0 = 1;
+    g_raceEventPendingFlag = 1;
     p->type = 6;
     p->pos_x = 300 * 1024 + 7;
     p->pos_y = -7 * 1024 - 23;
@@ -32,10 +32,10 @@ int main(void)
     Race_UpdateSceneryParticles();
     if (descriptors[1].runtime_state != 1 || cells[1] != &object ||
         object.position_x != 300 || object.position_y != -7 || object.position_z != 1 ||
-        p->type != 6 || p->vel_y != 2 || g_resetWord5285D0 != 1)
+        p->type != 6 || p->vel_y != 2 || g_raceEventPendingFlag != 1)
         ExitProcess(46);
     Race_UpdateSceneryParticles();
-    if (p->type || descriptors[1].runtime_state || cells[1] || g_resetWord5285D0)
+    if (p->type || descriptors[1].runtime_state || cells[1] || g_raceEventPendingFlag)
         ExitProcess(47);
     return p->vel_y == 3 ? 0 : 48;
 }

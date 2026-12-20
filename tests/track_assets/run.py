@@ -26,14 +26,14 @@ CALLS = dict(_sprintf=0x4695c0, __open=0x470e90, _Log_Printf=0x45b5c0, _exit=0x4
              _Race_LoadHudFonts=0x41ac40, _Race_LoadHudOverlays=0x41af70)
 ARITY = dict(__open=2, _Log_Printf=2, _exit=1, __filelength=1, _Mem_Alloc=2,
              __read=3, __close=1, _File_LoadToMemory=1, _Race_DrawLoadingProgress=1)
-GLOBALS = dict(_g_pTrackCOL=0x54f900, _g_pShadeTable5DFE64=0x5dfe64,
-               _g_variable525E94=0x525e94, _g_raceTrackShading527F74=0x527f74,
+GLOBALS = dict(_g_pTrackCOL=0x54f900, _g_pShadeTable=0x5dfe64,
+               _g_pLoadingScreenPicture=0x525e94, _g_raceTrackShading=0x527f74,
                _g_lisaActiveShadeTable=0x63b5f0, _g_pActiveTAB=0x563be4,
-               _g_raceTrackPositions553064=0x553064, _g_variable494980=0x494980,
+               _g_raceTrackPositions=0x553064, _g_raceMemoryBytesAllocated=0x494980,
                _g_nativeSurfaceWidth=0x4ba6e0, _g_nativeSurfaceHeight=0x4ba6e4,
                _g_nativeSurfaceBitDepth=0x4ba6e8, _g_nativeBackbufferCount=0x4ba6ec,
-               _g_gameGraphicsInitErrorFlag=0x54f970, _g_variable55307C=0x55307c)
-DATA = dict(GLOBALS, _g_variable552F40=0x552f40, _g_variable553790=0x553790,
+               _g_gameGraphicsInitErrorFlag=0x54f970, _g_raceMemoryPool=0x55307c)
+DATA = dict(GLOBALS, _g_currentTrackBaseName=0x552f40, _g_currentTrackDir=0x553790,
             _g_graphicsModeErrorText=0x4989dc, _g_gameErrorMessage=0x6035f0)
 DATA.update({
     '??_C@_0BA@PFOL@LEVELS?2?$CFs?$CFs?4COL?$AA@': 0x498a94,
@@ -175,6 +175,6 @@ if __name__ == '__main__':
     loader = Loader()
     run_contract_v2('track-assets-v1', 'decomp/src/race.c', 'decomp/src/race.c',
                     '_Race_LoadStage1', Path(__file__).with_name('caller.c'), loader,
-                    {'negative': ('LOAD_TRACK_FILE(, g_pShadeTable5DFE64, 0x10000u);', '0x10000u', '0x200u')},
+                    {'negative': ('LOAD_TRACK_FILE(, g_pShadeTable, 0x10000u);', '0x10000u', '0x200u')},
                     emulated_entry=CANDIDATE, targets=CALLS, data_targets=DATA,
                     check_linked_hook=loader.linked)

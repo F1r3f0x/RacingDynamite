@@ -114,13 +114,13 @@ static void setup(const PageInput *in)
  pages[own].key=(KeyCallback)(phase<=2?reference_function:(void *)Menu_ProcessPageKey);
  g_menuPageRuntime.current_page=(uint32_t)&pages[own];g_menuPageRuntime.selected_item=0;g_menuPageRuntime.depth=1;
  g_menuPageRuntime.settings_control=flags;g_menuActiveKeys=(uint32_t)actions;
- g_menuVehicleState4c4e40=0x13572468;g_menuVehicleState4c4e44=0;g_menuVehicleState4c4e58=(uint16_t)(in->kind==3?3:0);
+ g_menuVehiclePrevIndex=0x13572468;g_menuVehiclePrevSelection=0;g_menuVehiclePreviewMode=(uint16_t)(in->kind==3?3:0);
  for(i=0;i<16;i++){g_menuPageRuntime.page_history[i]=0x12340000+i;g_menuSelectionHistory.items[i]=100+i;}
  g_menuTimer598.words.low=in->credit_low;g_menuTimer598.words.high=in->credit_high;g_menuTimer850.words.low=0;g_menuTimer850.words.high=0;
  g_menuCarNetworkState.car_indices[12]=(int32_t)in->network_mode;g_networkPlayerCount=(int32_t)in->network_count;
- g_menuUnknown4be58c=0;g_menuUnknown4bf564=0;g_menuUnknown4be724=0;g_menuUnknown4be728=0;g_menuUnknown4be87c=0;g_menuUnknown4be5fc=0;g_menuUnknown4be6d8=0;
+ g_menuStateSlot08=0;g_menuStateSlot56=0;g_menuStateSlot36=0;g_menuStateSlot37=0;g_menuStateSlot47=0;g_menuStateSlot21=0;g_menuStateSlot32=0;
  g_menuAudioEnabled=0;g_viewDistance=19;
- for(i=0;i<10;i++)g_gameStateArray54F920[i]=0;
+ for(i=0;i<10;i++)g_gameStateArray[i]=0;
  for(i=0;i<64;i++)g_nativeCharacterQueue.bytes[i]=0xff;g_nativeCharacterQueueEnd=0;
  flags[in->scan]=1;actions[in->scan]=(unsigned char)in->action;
  for(i=0;i<8;i++)guard[i]=0x1badcafeu^(i*0x1234567u);
@@ -134,20 +134,20 @@ static void observe(KeyResult *out,const PageInput *in)
  if(memcmp(before_fp,after_fp,2)||((*(uint16_t *)(before_fp+4)^*(uint16_t *)(after_fp+4))&0x3800)||memcmp(before_fp+8,after_fp+8,2))fail(2);
  if(incoming_depth&&memcmp(before_fp+28,after_fp+28,20))fail(3);
  for(i=0;i<256;i++)if(flags[i])fail(4);
- for(i=0;i<10;i++)if(g_gameStateArray54F920[i])fail(5);
- if(in->kind==0&&g_menuUnknown4be58c!=1)fail(6);
- if(in->kind==1&&(g_menuUnknown4be58c||g_viewDistance!=19||g_menuUnknown4bf564))fail(7);
- if(in->kind==2&&(g_menuUnknown4be58c||g_viewDistance!=19||g_menuUnknown4bf564))fail(8);
- if(in->kind==3&&(g_menuUnknown4be58c!=1||g_menuUnknown4bf564!=1||g_viewDistance!=1100))fail(9);
+ for(i=0;i<10;i++)if(g_gameStateArray[i])fail(5);
+ if(in->kind==0&&g_menuStateSlot08!=1)fail(6);
+ if(in->kind==1&&(g_menuStateSlot08||g_viewDistance!=19||g_menuStateSlot56))fail(7);
+ if(in->kind==2&&(g_menuStateSlot08||g_viewDistance!=19||g_menuStateSlot56))fail(8);
+ if(in->kind==3&&(g_menuStateSlot08!=1||g_menuStateSlot56!=1||g_viewDistance!=1100))fail(9);
  memset(out,0,sizeof(*out));
  memcpy(out->state,(const void *)&g_menuPageRuntime,sizeof(out->state));memcpy(out->history,(const void *)&g_menuSelectionHistory,sizeof(out->history));
  memcpy(out->settings,(const void *)&g_menuPersistentSettings,sizeof(out->settings));memcpy(out->network,(const void *)&g_menuCarNetworkState,64);memcpy(out->flags,flags,256);
  for(p=0;p<25;p++){out->pointers[p]=(uint32_t)g_menuItemPointers[p];out->page_fields[p][0]=pages[p].count;out->page_fields[p][1]=pages[p].selected;for(i=0;i<3;i++)out->enabled[p][i]=items[p][i].enabled;}
- memcpy(out->bindings,binding_keys,sizeof(binding_keys));memcpy(out->cheats,(const void *)g_gameStateArray54F920,sizeof(out->cheats));
+ memcpy(out->bindings,binding_keys,sizeof(binding_keys));memcpy(out->cheats,(const void *)g_gameStateArray,sizeof(out->cheats));
  memcpy(out->credit,(const void *)&g_menuTimer598,8);memcpy(out->preview,(const void *)&g_menuTimer850,8);
- out->extra[0]=g_menuUnknown4be58c;out->extra[1]=g_menuUnknown4bf564;out->extra[2]=g_viewDistance;out->extra[3]=g_menuUnknown4be724;
- out->extra[4]=g_menuUnknown4be728;out->extra[5]=g_menuUnknown4be87c;out->extra[6]=g_menuUnknown4be5fc;out->extra[7]=g_menuUnknown4be6d8;
- out->extra[8]=g_menuVehicleState4c4e40;out->extra[9]=g_menuVehicleState4c4e44;out->extra[10]=g_menuVehicleState4c4e58;
+ out->extra[0]=g_menuStateSlot08;out->extra[1]=g_menuStateSlot56;out->extra[2]=g_viewDistance;out->extra[3]=g_menuStateSlot36;
+ out->extra[4]=g_menuStateSlot37;out->extra[5]=g_menuStateSlot47;out->extra[6]=g_menuStateSlot21;out->extra[7]=g_menuStateSlot32;
+ out->extra[8]=g_menuVehiclePrevIndex;out->extra[9]=g_menuVehiclePrevSelection;out->extra[10]=g_menuVehiclePreviewMode;
  out->cw=*(uint16_t *)after_fp;out->sw=*(uint16_t *)(after_fp+4);out->tag=*(uint16_t *)(after_fp+8);if(incoming_depth)memcpy(out->live_fp,after_fp+28,20);
 }
 static void *reference(void)

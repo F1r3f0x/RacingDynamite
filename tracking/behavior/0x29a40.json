@@ -13,8 +13,8 @@
     "End-to-end gameplay and unmasked x87 exception traps."
   ],
   "fixtures": {
-    "tests/race_checkpoint_parent/run.py": "ec070fd782c0103f495f4dd892193e04b3bedfd52883868e7fcefaa683585a07",
-    "tests/race_checkpoint_parent/caller.c": "d61801df1b3c4c5591f9d34e2455b61210a45fb24e5a913a87223921de698f7a",
+    "tests/race_checkpoint_parent/run.py": "674cabd3536dfa2088137a912db87143eaefd9d33e50b7969cdaf315dcd091d0",
+    "tests/race_checkpoint_parent/caller.c": "c67250e8b625384049a838778189fb946363629c80d453728964c5b89b0a032e",
     "tests/integer_edges/run.py": "358d6a88b96fca49e4da817f5f6766bd7e94ef09abccff1404cb66cbf3b25dfb",
     "tests/font_scan/contract.py": "cbf095437b152f8ff33f0a735545b43c35afc7266c56aa34692858ef423128f4",
     "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
@@ -27,13 +27,13 @@
     "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
   },
   "review": {
-    "commit": "03c07274f12a6910850d5e1a69fcdd90b80b7ab3",
+    "commit": "01e57e087234991544a8d7fa58b29ab7a9f112ab",
     "source_snapshot_kind": "tree",
-    "source_ref": "refs/candidates/rename-lisa3d-v1",
-    "result": "build/race-checkpoint-parent/2dd5b5ef41ae4c8589253d247217b294/result.json",
-    "result_sha256": "6f4c2677fa9244c00519d3124ebedc8e4309fc669e79744d716cfbc78fa27664",
-    "owner_sha256": "56e8090166620fb03315095edcea6b734aa52669d05e173b6fe0b38fd7c0fa6d",
-    "link_report_sha256": "79e480aff99bf2db539b96f6ee09b3eb8b85a290368137d967b64d478356abc1",
+    "source_ref": "refs/candidates/rename-final-v1",
+    "result": "build/race-checkpoint-parent/6b508f2759294bbea25f846aa9a9817d/result.json",
+    "result_sha256": "c7baa2eb47c191ea9024be9c10515706fc4c2e75eea9e0a94ff89c2a7b20a01a",
+    "owner_sha256": "b7302b034c9e5ced8c95bd53473ac398fff3691d65d247fda353230c0ea70c8a",
+    "link_report_sha256": "7f99052a826a807e1902304cb38fe13690ab4a282bf108625874455eb51c32d1",
     "cases_sha256": "d9f8157be6db3ff09537d28298d1114e257f32044841e04636349b413343436d",
     "cases": 10,
     "mutation_detections": 3,

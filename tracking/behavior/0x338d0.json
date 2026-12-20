@@ -16,8 +16,8 @@
     "Fault cases stop at the first inaccessible field. No recovery, private stack, intermediate x87 state, volatile registers, unmasked traps, arbitrary aliasing, concurrent writes, rendered appearance or whole-game verdict."
   ],
   "fixtures": {
-    "tests/race_landing_dust/run.py": "b53291ed623a44578f65f9361febff3387f0237691eaf19c6b26916b17c2e9e0",
-    "tests/race_landing_dust/caller.c": "edb2d75437eed9fb9d1d5c7c6b60842090d8e3e52a2744016ef2908984cc3159",
+    "tests/race_landing_dust/run.py": "5abd9267ee9a70eb9ba197c881230e120e6ddec5bedfdb35006561ffbebb8dc8",
+    "tests/race_landing_dust/caller.c": "c8299135635cfb90c22beb696c8f8fe6f69677f954df296fb0be7674248b966d",
     "tests/font_scan/contract.py": "cbf095437b152f8ff33f0a735545b43c35afc7266c56aa34692858ef423128f4",
     "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
     "tools/port_harness_v2.py": "6d1d0b94e244847d7cf02e4edf0c2e385d6382aacfc1a9dddf38cfc4b44f2715",
@@ -29,13 +29,13 @@
     "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
   },
   "review": {
-    "commit": "03c07274f12a6910850d5e1a69fcdd90b80b7ab3",
+    "commit": "01e57e087234991544a8d7fa58b29ab7a9f112ab",
     "source_snapshot_kind": "tree",
-    "source_ref": "refs/candidates/rename-lisa3d-v1",
-    "result": "build/race-landing-dust/6d7a0e7df9f7404ca529e00dae6056d7/result.json",
-    "result_sha256": "9e5c255a47e2a256dc78ea42a3467fbdf7014b7829c1c958f49745f8e447e49e",
-    "owner_sha256": "56e8090166620fb03315095edcea6b734aa52669d05e173b6fe0b38fd7c0fa6d",
-    "link_report_sha256": "79e480aff99bf2db539b96f6ee09b3eb8b85a290368137d967b64d478356abc1",
+    "source_ref": "refs/candidates/rename-final-v1",
+    "result": "build/race-landing-dust/fdc657c35baf4631bb5612ce1e5d379d/result.json",
+    "result_sha256": "52cb79e2226ccdc507611f065db90cb95303572c0d3ddabab8cd09c422e8657d",
+    "owner_sha256": "b7302b034c9e5ced8c95bd53473ac398fff3691d65d247fda353230c0ea70c8a",
+    "link_report_sha256": "7f99052a826a807e1902304cb38fe13690ab4a282bf108625874455eb51c32d1",
     "cases_sha256": "2a8a560b1b08ca7d2d1b027ce8399c5dcd80a9f28213f5af97ed75f6ba47b8f3",
     "cases": 179,
     "mutation_detections": 70,

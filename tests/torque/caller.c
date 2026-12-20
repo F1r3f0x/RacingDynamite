@@ -15,7 +15,7 @@ int main(void)
     int32_t *parameters;
     if (!Mem_InitPools())
         return 41;
-    g_variable55307C = 0;
+    g_raceMemoryPool = 0;
     g_pGamePlayers = players;
     players[10 * 76 + 4] = 1;
     g_NumRacers = 0;

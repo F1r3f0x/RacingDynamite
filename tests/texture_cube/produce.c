@@ -6,7 +6,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-extern volatile uint32_t g_raceTrackTextureBytes54F974;
+extern volatile uint32_t g_raceTrackTextureBytes;
 typedef int32_t (__cdecl *Build)(void);
 static uint8_t *sheets[9], track[776], pixels[256*128];
 static void *owned[16];
@@ -82,7 +82,7 @@ static int run(Build build, int test, int height)
     g_lisaTextureSheets = sheets;
     sheets[0] = pixels;
     g_pTrackCOL = track;
-    g_raceTrackTextureBytes54F974 = height*256;
+    g_raceTrackTextureBytes = height*256;
     if (build() != 0)
         return 190;
     n = expand ? 7 : 3;

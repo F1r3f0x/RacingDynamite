@@ -13,9 +13,9 @@
 #include "crt_float_to_integer.h"
 #include <math.h>
 #include <string.h>
-extern volatile uint32_t g_gameStateArray54F920[10];
-extern uint8_t * volatile g_pCarNameHandles553788;
-extern volatile int32_t g_raceTrialLimitFlag563C60;
+extern volatile uint32_t g_gameStateArray[10];
+extern uint8_t * volatile g_pCarNameHandles;
+extern volatile int32_t g_raceTrialLimitFlag;
 extern int32_t g_CurrentTrackIndex;
 int32_t Lisa_RemoveObjectFromCell(uint8_t *car_name_handle);
 extern volatile int32_t g_viewportFrozenPosition[3];
@@ -62,20 +62,20 @@ void Race_RenderViewportFrame(double delta_time)
     int32_t leader;
     int32_t split_active;
 
-    if (g_gameStateArray54F920[3] == 1) {
-        volatile float phase = *(volatile float *)&g_resetWord525E2C + (float)g_viewportWaveStep;
-        *(volatile float *)&g_resetWord525E2C = phase;
+    if (g_gameStateArray[3] == 1) {
+        volatile float phase = *(volatile float *)&g_viewportWavePhase + (float)g_viewportWaveStep;
+        *(volatile float *)&g_viewportWavePhase = phase;
         *(double *)((uint8_t *)g_lisaCamera + 0x30) = sin((double)phase);
     }
 
     if (g_racePaused == 1) {
-        int32_t total = g_gameWidth553000 * g_gameHeight563C10;
+        int32_t total = g_gameWidth * g_gameHeight;
         if (total > 0) {
-            memset(g_gameSurfaceBuffer563DB0, 0, (uint32_t)total);
+            memset(g_gameSurfaceBuffer, 0, (uint32_t)total);
         }
     }
 
-    leader = g_leaderVehicle4949A4;
+    leader = g_leaderVehicle;
     leader_off = (uint32_t)leader * 0x484cu;
     lisa_cam = (uint8_t *)g_lisaCamera;
 
@@ -92,16 +92,16 @@ void Race_RenderViewportFrame(double delta_time)
             *(int32_t *)(lisa_cam + 0xa4) = 0;
         }
     } else if (g_CurrentTrackIndex == 2) {
-        int32_t strip_h = (g_gameHeight563C10 / 200) * 25;
+        int32_t strip_h = (g_gameHeight / 200) * 25;
         uint8_t *p = g_pGamePlayers + (uint32_t)leader * 0x4cu;
         int32_t y0 = *(int32_t *)(p + 0x30);
         int32_t x0 = *(int32_t *)(p + 0x2c);
         int32_t x1 = *(int32_t *)(p + 0x34);
         int32_t y, x;
         for (y = y0; y < y0 + strip_h; ++y) {
-            int32_t row_off = y * g_gameWidth553000;
+            int32_t row_off = y * g_gameWidth;
             for (x = x0; x < x1; ++x) {
-                g_gameSurfaceBuffer563DB0[row_off + x] = 0x72;
+                g_gameSurfaceBuffer[row_off + x] = 0x72;
             }
         }
         if (g_IsSplitScreen == 1 && g_SplitScreenMode == 0) {
@@ -110,9 +110,9 @@ void Race_RenderViewportFrame(double delta_time)
             int32_t p1x0 = *(int32_t *)(p1 + 0x78);
             int32_t p1x1 = *(int32_t *)(p1 + 0x80);
             for (y = p1y0; y < p1y0 + strip_h; ++y) {
-                int32_t row_off = y * g_gameWidth553000;
+                int32_t row_off = y * g_gameWidth;
                 for (x = p1x0; x < p1x1; ++x) {
-                    g_gameSurfaceBuffer563DB0[row_off + x] = 0x72;
+                    g_gameSurfaceBuffer[row_off + x] = 0x72;
                 }
             }
         }
@@ -133,16 +133,16 @@ void Race_RenderViewportFrame(double delta_time)
         *(int32_t *)(lisa_cam + 0xa4) = (sec > 6 && sec < 0x0e) ? 0x23 : 0;
     }
 
-    if (g_gameStateArray54F920[5] == 1) {
+    if (g_gameStateArray[5] == 1) {
         uint8_t bg = (uint8_t)g_viewportTrackBackground[g_CurrentTrackIndex];
         uint8_t *p = g_pGamePlayers + (uint32_t)leader * 0x4cu;
         int32_t y0 = *(int32_t *)(p + 0x30), y1 = *(int32_t *)(p + 0x38);
         int32_t x0 = *(int32_t *)(p + 0x2c), x1 = *(int32_t *)(p + 0x34);
         int32_t y, x;
         for (y = y0; y < y1; ++y) {
-            int32_t row_off = y * g_gameWidth553000;
+            int32_t row_off = y * g_gameWidth;
             for (x = x0; x < x1; ++x) {
-                g_gameSurfaceBuffer563DB0[row_off + x] = bg;
+                g_gameSurfaceBuffer[row_off + x] = bg;
             }
         }
         if (g_IsSplitScreen == 1 && g_SplitScreenMode == 0) {
@@ -150,9 +150,9 @@ void Race_RenderViewportFrame(double delta_time)
             int32_t p1y0 = *(int32_t *)(p1 + 0x7c), p1y1 = *(int32_t *)(p1 + 0x84);
             int32_t p1x0 = *(int32_t *)(p1 + 0x78), p1x1 = *(int32_t *)(p1 + 0x80);
             for (y = p1y0; y < p1y1; ++y) {
-                int32_t row_off = y * g_gameWidth553000;
+                int32_t row_off = y * g_gameWidth;
                 for (x = p1x0; x < p1x1; ++x) {
-                    g_gameSurfaceBuffer563DB0[row_off + x] = bg;
+                    g_gameSurfaceBuffer[row_off + x] = bg;
                 }
             }
         }
@@ -174,7 +174,7 @@ void Race_RenderViewportFrame(double delta_time)
         prim_yaw = *(double *)(cfg + 0x70);
     }
 
-    if (g_gameStateArray54F920[5] == 1) {
+    if (g_gameStateArray[5] == 1) {
         double heading = *(double *)(racer0 + 0xf8);
         prim_x = cos(heading) * g_viewportOrbitDistance + *(double *)(racer0 + 0x00);
         prim_y = sin(heading) * g_viewportOrbitDistance + *(double *)(racer0 + 0x10);
@@ -209,7 +209,7 @@ void Race_RenderViewportFrame(double delta_time)
             sec_pitch = *(double *)(cfg1 + 0x40) + *(double *)(cfg1 + 0x30) + *(double *)(cfg1 + 0x48);
             sec_yaw = *(double *)(cfg1 + 0x70);
         }
-        if (g_gameStateArray54F920[5] == 1) {
+        if (g_gameStateArray[5] == 1) {
             uint8_t *r1 = g_pGameRacerStates + 0x484cu;
             double heading = *(double *)(r1 + 0xf8);
             sec_x = cos(heading) * g_viewportOrbitDistance + *(double *)(r1 + 0x00);
@@ -230,11 +230,11 @@ void Race_RenderViewportFrame(double delta_time)
         }
     }
 
-    if (g_resetShake527F40[0] < 0x78u) {
-        g_resetShake527F40[0] = (uint32_t)(int32_t)((double)(int32_t)g_resetShake527F40[0] + delta_time);
+    if (g_resetShake[0] < 0x78u) {
+        g_resetShake[0] = (uint32_t)(int32_t)((double)(int32_t)g_resetShake[0] + delta_time);
     }
-    if (g_resetShake527F40[1] < 0x78u) {
-        g_resetShake527F40[1] = (uint32_t)(int32_t)((double)(int32_t)g_resetShake527F40[1] + delta_time);
+    if (g_resetShake[1] < 0x78u) {
+        g_resetShake[1] = (uint32_t)(int32_t)((double)(int32_t)g_resetShake[1] + delta_time);
     }
 
     if (g_RaceTimer > 0.0 && g_RaceTimer < g_viewportFinishThreshold) {
@@ -258,7 +258,7 @@ void Race_RenderViewportFrame(double delta_time)
         if (ready) {
             if (g_CinematicCameraAngleState != 3) {
                 int32_t idx = (g_CurrentTrackIndex * 3 + g_CinematicCameraAngleState) * 5;
-                double bob = sin(g_raceOrderingElapsedTime5285D8 * g_viewportFlybyPhaseScale) * g_viewportFlybyAmplitude;
+                double bob = sin(g_raceOrderingElapsedTime * g_viewportFlybyPhaseScale) * g_viewportFlybyAmplitude;
                 prim_x = (double)g_TrackFlybyCameras[idx + 0];
                 prim_z = (double)g_TrackFlybyCameras[idx + 1] + bob;
                 prim_y = (double)g_TrackFlybyCameras[idx + 2];
@@ -273,14 +273,14 @@ void Race_RenderViewportFrame(double delta_time)
                     sec_yaw = (double)(g_TrackFlybyCameras[sidx + 4] * g_viewportFlybyDegrees) * g_viewportFlybyAngleScale;
                 }
             } else {
-                g_resultsState601664 = (uint32_t)Race_UpdateLeader();
-                if ((int32_t)(g_NumRacers - g_resultsState601664) == -1) {
+                g_resultsState = (uint32_t)Race_UpdateLeader();
+                if ((int32_t)(g_NumRacers - g_resultsState) == -1) {
                     int32_t sidx = g_CurrentTrackIndex * 15;
                     double bob;
                     g_CinematicCameraAngleState = 0;
-                    g_leaderVehicle4949A4 = 0;
+                    g_leaderVehicle = 0;
                     prim_x = (double)g_TrackFlybyCameras[sidx + 0];
-                    bob = sin(g_raceOrderingElapsedTime5285D8 * g_viewportFlybyPhaseScale) * g_viewportFlybyAmplitude;
+                    bob = sin(g_raceOrderingElapsedTime * g_viewportFlybyPhaseScale) * g_viewportFlybyAmplitude;
                     prim_z = (double)g_TrackFlybyCameras[sidx + 1] + bob;
                     prim_y = (double)g_TrackFlybyCameras[sidx + 2];
                     prim_pitch = (double)(g_TrackFlybyCameras[sidx + 3] * g_viewportFlybyDegrees) * g_viewportFlybyAngleScale;
@@ -293,7 +293,7 @@ void Race_RenderViewportFrame(double delta_time)
                         sec_yaw = prim_yaw;
                     }
                 } else {
-                    uint8_t *lcfg = g_pVehicleConfigs + (uint32_t)g_leaderVehicle4949A4 * 0xc8u;
+                    uint8_t *lcfg = g_pVehicleConfigs + (uint32_t)g_leaderVehicle * 0xc8u;
                     prim_x = *(double *)(lcfg + 0x90);
                     prim_y = *(double *)(lcfg + 0xa0);
                     prim_z = *(double *)(lcfg + 0x38) + *(double *)(lcfg + 0x00);
@@ -304,7 +304,7 @@ void Race_RenderViewportFrame(double delta_time)
         }
     }
 
-    if (g_variable5532B0 == 1) {
+    if (g_raceConfirmDialogActive == 1) {
         prim_x = g_CameraPosX;
         prim_z = g_CameraPosY;
         prim_y = g_CameraPosZ;
@@ -321,19 +321,19 @@ void Race_RenderViewportFrame(double delta_time)
     *(double *)(lisa_cam + 0x20) = prim_yaw;
     *(double *)(lisa_cam + 0x28) = 0.0;
     *(int32_t *)(lisa_cam + 0x7c) = 0;
-    cfg = g_pVehicleConfigs + (uint32_t)g_leaderVehicle4949A4 * 0xc8u;
+    cfg = g_pVehicleConfigs + (uint32_t)g_leaderVehicle * 0xc8u;
     *(double *)(lisa_cam + 0x80) = *(double *)(cfg + 0x58);
     *(int32_t *)(lisa_cam + 0x88) = (int32_t)*(double *)(cfg + 0x60);
     if (g_IsSplitScreen == 0) {
-        *(int32_t *)(lisa_cam + 0x9c) = g_gameWidth553000 / 2;
+        *(int32_t *)(lisa_cam + 0x9c) = g_gameWidth / 2;
     } else if (g_IsSplitScreen == 1) {
-        *(int32_t *)(lisa_cam + 0x9c) = (g_gameWidth553000 / 4) * 3;
+        *(int32_t *)(lisa_cam + 0x9c) = (g_gameWidth / 4) * 3;
     }
     if (g_SplitScreenMode == 1) {
-        *(int32_t *)(lisa_cam + 0x9c) = g_gameWidth553000 / 2;
+        *(int32_t *)(lisa_cam + 0x9c) = g_gameWidth / 2;
     }
 
-    if (g_variable5532B0 == 1) {
+    if (g_raceConfirmDialogActive == 1) {
         *(uint32_t *)(lisa_cam + 0x7c) = g_viewportDebugFlags;
         if (g_viewportDebugMode == 1) {
             uint8_t *tr = g_pGameRacerStates + (uint32_t)g_viewportTrackedRacer * 0x484cu;
@@ -377,16 +377,16 @@ void Race_RenderViewportFrame(double delta_time)
     if (g_RaceTimer_P2 >= g_viewportBlinkBegin &&
         g_RaceTimer_P2 < g_viewportBlinkEnd &&
         ((int32_t)(g_RaceTimer_P2 * g_viewportBlinkScale) % 2) == 0) {
-        uint8_t *desc = g_pCarNameHandles553788 + (uint32_t)g_NumRacers * 32u;
+        uint8_t *desc = g_pCarNameHandles + (uint32_t)g_NumRacers * 32u;
         if (*(int32_t *)(desc + 0x1c) == 0) {
             Lisa_MoveDynamicObject((volatile LisaObjectDescriptor *)desc);
         }
     }
 
-    players = g_pGamePlayers + (uint32_t)g_leaderVehicle4949A4 * 0x4cu;
+    players = g_pGamePlayers + (uint32_t)g_leaderVehicle * 0x4cu;
     g_menuRasterContext.command_list = (int32_t)g_lisaDrawCommands;
-    g_menuRasterContext.framebuffer = g_gameSurfaceBuffer563DB0;
-    g_menuRasterContext.secondary_buffer = g_gameSurfaceBuffer563DB0;
+    g_menuRasterContext.framebuffer = g_gameSurfaceBuffer;
+    g_menuRasterContext.secondary_buffer = g_gameSurfaceBuffer;
     g_menuRasterContext.lookup = g_pActiveTAB;
     g_menuRasterContext.left = *(int32_t *)(players + 0x2c);
     g_menuRasterContext.top = *(int32_t *)(players + 0x30);
@@ -394,7 +394,7 @@ void Race_RenderViewportFrame(double delta_time)
     g_menuRasterContext.bottom = *(int32_t *)(players + 0x38) - 1;
 
     if (g_RaceTimer < g_viewportFinishThreshold) {
-        int32_t sec = *(int32_t *)(g_pGameRacerStates + (uint32_t)g_leaderVehicle4949A4 * 0x484cu + 0x364);
+        int32_t sec = *(int32_t *)(g_pGameRacerStates + (uint32_t)g_leaderVehicle * 0x484cu + 0x364);
         int32_t reg;
         if (sec >= 0) {
             reg = *(int32_t *)((const uint8_t *)g_pTrackRoadSequence + sec * 24);
@@ -410,15 +410,15 @@ void Race_RenderViewportFrame(double delta_time)
     Race_ExecuteRasterCommands(&g_menuRasterContext);
 
     {
-        uint8_t *desc = g_pCarNameHandles553788 + (uint32_t)g_NumRacers * 32u;
+        uint8_t *desc = g_pCarNameHandles + (uint32_t)g_NumRacers * 32u;
         if (*(int32_t *)(desc + 0x1c) == 1) {
             Lisa_RemoveObjectFromCell(desc);
         }
     }
 
     if ((*(int32_t *)(g_pGameRacerStates + 0x528) == 0 || g_RaceTimer <= g_viewportFinishThreshold) &&
-        g_variable5532B0 == 0) {
-        Race_DrawPlayerHud(g_leaderVehicle4949A4, 0);
+        g_raceConfirmDialogActive == 0) {
+        Race_DrawPlayerHud(g_leaderVehicle, 0);
     }
 
     if (split_active) {
@@ -438,11 +438,11 @@ void Race_RenderViewportFrame(double delta_time)
         *(int32_t *)(lisa_cam + 0x7c) = 0;
         *(double *)(lisa_cam + 0x80) = *(double *)(cfg1 + 0x58);
         *(int32_t *)(lisa_cam + 0x88) = (int32_t)*(double *)(cfg1 + 0x60);
-        *(int32_t *)(lisa_cam + 0x9c) = g_gameWidth553000 / (g_IsSplitScreen * 2 + 2);
+        *(int32_t *)(lisa_cam + 0x9c) = g_gameWidth / (g_IsSplitScreen * 2 + 2);
 
         g_menuRasterContext.command_list = (int32_t)g_lisaDrawCommands;
-        g_menuRasterContext.framebuffer = g_gameSurfaceBuffer563DB0;
-        g_menuRasterContext.secondary_buffer = g_gameSurfaceBuffer563DB0;
+        g_menuRasterContext.framebuffer = g_gameSurfaceBuffer;
+        g_menuRasterContext.secondary_buffer = g_gameSurfaceBuffer;
         g_menuRasterContext.lookup = g_pActiveTAB;
         g_menuRasterContext.left = *(int32_t *)(p1 + 0x78);
         g_menuRasterContext.top = *(int32_t *)(p1 + 0x7c);
@@ -452,7 +452,7 @@ void Race_RenderViewportFrame(double delta_time)
         if (g_RaceTimer_P2 >= g_viewportBlinkBegin &&
             g_RaceTimer_P2 < g_viewportBlinkEnd &&
             ((int32_t)(g_RaceTimer_P2 * g_viewportBlinkScale) % 2) == 0) {
-            desc1 = g_pCarNameHandles553788 + (uint32_t)g_NumRacers * 32u + 32u;
+            desc1 = g_pCarNameHandles + (uint32_t)g_NumRacers * 32u + 32u;
             if (*(int32_t *)(desc1 + 0x1c) == 0) {
                 Lisa_MoveDynamicObject((volatile LisaObjectDescriptor *)desc1);
             }
@@ -468,7 +468,7 @@ void Race_RenderViewportFrame(double delta_time)
         Lisa_RenderScene();
         Race_ExecuteRasterCommands(&g_menuRasterContext);
 
-        desc1 = g_pCarNameHandles553788 + (uint32_t)g_NumRacers * 32u + 32u;
+        desc1 = g_pCarNameHandles + (uint32_t)g_NumRacers * 32u + 32u;
         if (*(int32_t *)(desc1 + 0x1c) == 1) {
             Lisa_RemoveObjectFromCell(desc1);
         }
@@ -493,7 +493,7 @@ void Race_RenderViewportFrame(double delta_time)
             all_done = 1;
         }
         if (all_done && g_RaceTimer >= g_viewportFinishThreshold &&
-            g_raceTrialLimitFlag563C60 == 0 && g_variable5532B0 == 0) {
+            g_raceTrialLimitFlag == 0 && g_raceConfirmDialogActive == 0) {
             Race_UpdateResultsUi();
         }
     }
@@ -516,24 +516,24 @@ void Race_RenderViewportFrame(double delta_time)
         Gfx_DrawDispatch((GfxSpriteHandle *)g_gameSysGfxHandles[3], &pos, 0);
     }
 
-    if (g_raceTrialLimitFlag563C60 == 1) {
-        g_resetMusicVolume552F4C = (uint32_t)(int32_t)((double)(int32_t)g_resetMusicVolume552F4C - delta_time);
-        if ((int32_t)g_resetMusicVolume552F4C <= 0) {
+    if (g_raceTrialLimitFlag == 1) {
+        g_resetMusicVolume = (uint32_t)(int32_t)((double)(int32_t)g_resetMusicVolume - delta_time);
+        if ((int32_t)g_resetMusicVolume <= 0) {
             Race_SaveGhostAndStandings();
-            g_raceExitFlag563D88 = 2;
+            g_raceExitFlag = 2;
         }
-        Race_DrawTransitionWave((int32_t)g_resetMusicVolume552F4C);
+        Race_DrawTransitionWave((int32_t)g_resetMusicVolume);
     }
 
     if (split_active) {
-        int32_t mid = g_gameWidth553000 / 2;
+        int32_t mid = g_gameWidth / 2;
         int32_t x, y;
         for (x = mid - 1; x < mid + 1; ++x) {
-            int32_t h = g_gameHeight563C10;
-            uint8_t *dst = g_gameSurfaceBuffer563DB0 + x;
+            int32_t h = g_gameHeight;
+            uint8_t *dst = g_gameSurfaceBuffer + x;
             for (y = 0; y < h; ++y) {
                 *dst = 0;
-                dst += g_gameWidth553000;
+                dst += g_gameWidth;
             }
         }
     }

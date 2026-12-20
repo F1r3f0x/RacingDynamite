@@ -23,14 +23,14 @@ class SceneOracle(OriginalImage):
         self.targets = dict(__ftol=FTOL, _Lisa_SetCameraViewport=VIEWPORT, _Lisa_InitRasterizerBridge=BRIDGE,
                             _Race_SceneReset=RESET, _Log_Printf=LOG, _exit=EXIT)
         self.runtime = locked_conversion(root, self.image)
-        self.bindings = dict(_g_IsSplitScreen=SPLIT, _g_SplitScreenMode=MODE, _g_gameWidth553000=WIDTH,
+        self.bindings = dict(_g_IsSplitScreen=SPLIT, _g_SplitScreenMode=MODE, _g_gameWidth=WIDTH,
                              _g_ScreenSizeSetting=SIZE, _g_viewportScreenScaleTable=TABLE,
-                             _g_raceSceneFactors=FACTORS, _g_gameHeight563C10=HEIGHT, _g_CameraViewportWidth=VIEW_W,
-                             _g_CameraViewportHeight=VIEW_H, _g_raceProjectionWidth552D80=PROJ_W,
-                             _g_raceProjectionHeight552F5C=PROJ_H, _g_NumRacers=COUNT, _g_pGamePlayers=PLAYERS,
+                             _g_raceSceneFactors=FACTORS, _g_gameHeight=HEIGHT, _g_CameraViewportWidth=VIEW_W,
+                             _g_CameraViewportHeight=VIEW_H, _g_raceProjectionWidth=PROJ_W,
+                             _g_raceProjectionHeight=PROJ_H, _g_NumRacers=COUNT, _g_pGamePlayers=PLAYERS,
                              _g_pVehicleConfigs=CONFIGS, _g_menuRasterContext=CONTEXT, _g_lisaDrawCommands=COMMANDS,
-                             _g_pActiveTAB=LOOKUP, _g_gameSurfaceBuffer563DB0=BUFFER,
-                             _g_raceProjectionScaleX498478=SCALE_X, _g_raceProjectionScaleY49847C=SCALE_Y)
+                             _g_pActiveTAB=LOOKUP, _g_gameSurfaceBuffer=BUFFER,
+                             _g_raceProjectionScaleX=SCALE_X, _g_raceProjectionScaleY=SCALE_Y)
         self.bindings[ERROR] = 0x4995c8
         for a, value in ((0x4995c8, b'Error while initializing lisaGM\n\0'), (SCALE_X, words(6553500, 6553500)),
                          (TABLE, struct.pack('<8d', 1, 1, .8, 1, .6, 1, .5, .83)),

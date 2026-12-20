@@ -47,7 +47,7 @@ int main(void)
     pool = Mem_CreatePool("teardown fixture");
     if (pool != 1)
         return 40;
-    g_variable55307C = pool;
+    g_raceMemoryPool = pool;
 
     g_menuGroups = (MenuItemGroup **)malloc(sizeof(*g_menuGroups));
     group = (MenuItemGroup *)malloc(sizeof(*group));

@@ -6,8 +6,8 @@
 #include "menu.h"
 #include "renderer.h"
 
-extern volatile int32_t g_variable553280;
-extern volatile int32_t g_variable5285C8;
+extern volatile int32_t g_raceActiveRacerCount;
+extern volatile int32_t g_racePausePending;
 
 static int dummy_cfg(unsigned char *pixels, int stride, int width, int height, unsigned int option) {
     (void)pixels; (void)stride; (void)width; (void)height; (void)option;
@@ -26,22 +26,22 @@ int main(void)
     ((int32_t *)g_fonts)[2] = 1; /* font->field_08 = 1: skip glyph lookup */
     g_pGameRacerStates = s_racers;
     g_spriteConfigure = (GfxSpriteConfigureProc)dummy_cfg;
-    g_pGameSurfaceBuffer563D40 = s_surface;
+    g_pGameSurfaceBuffer = s_surface;
     g_pGameColorLookup = s_lookup;
-    g_pShadeTable5DFE64 = s_shade;
+    g_pShadeTable = s_shade;
     g_NumRacers = 0;
-    g_variable553280 = 0;
-    g_variable5285C8 = 0;
+    g_raceActiveRacerCount = 0;
+    g_racePausePending = 0;
     g_raceNetworkState[0] = 0;
-    g_gameMode527F6C = 1; /* play again branch sets g_variable5285C8 = 1 */
+    g_gameMode = 1; /* play again branch sets g_racePausePending = 1 */
     g_SystemFonts[1] = 0;
     g_SystemFonts[6] = 0;
     g_SystemFonts[7] = 0;
-    g_gameWidth553000 = 320;
-    g_gameHeight563C10 = 200;
+    g_gameWidth = 320;
+    g_gameHeight = 200;
 
     Race_DrawResultsPrompt();
-    if (g_variable5285C8 != 1)
+    if (g_racePausePending != 1)
         return 86;
     if (g_spriteRenderLookup != s_shade)
         return 87;

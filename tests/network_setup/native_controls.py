@@ -38,7 +38,7 @@ def native(out,variants,report,fixture,compiler,env):
   env['RACING_NET_CALL_RVA']=str(entry+at-1-ib);env['RACING_NET_IAT_RVA']=str(iat-ib)
   return dict(leaf_rva=target-ib,caller_rva=entry-ib,call_rva=entry+at-1-ib,iat_rva=iat-ib,providers=providers,layout=original,scope='Complete caller and target authenticated; actual call span terminates before continuation. Win32 dialog is a controlled IAT stub.')
  old=leaf.check_linked_call;leaf.check_linked_call=checked
- try:results=leaf.native(out,variants,report,driver,'decomp/src/network.c','decomp/src/menu.c','_Menu_ToggleScreenModeCallback','_sub_00459D40',compiler,env,{}, {},{})
+ try:results=leaf.native(out,variants,report,driver,'decomp/src/network.c','decomp/src/menu.c','_Menu_ToggleScreenModeCallback','_Network_ResetSetupDialogState',compiler,env,{}, {},{})
  finally:leaf.check_linked_call=old
  for name,result in results.items():
   result.update(lines=(out/name/'run.log').read_text().splitlines(),reference=reference,fixture_sha256=digest(fixture.read_bytes()))

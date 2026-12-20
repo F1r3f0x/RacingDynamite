@@ -63,11 +63,11 @@ static void present_frame(int width, int primary)
     target->locked = 1;
     target->lock_mode = 1;
     target->surface = &device;
-    g_raceViewportMode4949C4 = primary;
-    g_gameWidth553000 = width;
-    g_gameHeight563C10 = Rows;
+    g_raceViewportMode = primary;
+    g_gameWidth = width;
+    g_gameHeight = Rows;
     for (index = 0; index < (unsigned int)(Rows * width); ++index)
-        g_gameSurfaceBuffer563DB0[index] = (unsigned char)((index * 29u) ^ (index / 7u));
+        g_gameSurfaceBuffer[index] = (unsigned char)((index * 29u) ^ (index / 7u));
 
     Race_PresentScreen();
     if (locks != 2 || unlocks != 2 || losses != 2 || presents != !primary ||
@@ -81,7 +81,7 @@ static void present_frame(int width, int primary)
         unsigned int x = offset % Pitch;
         unsigned char expected = 0xad;
         if (row < Rows && x < (unsigned int)width)
-            expected = g_gameSurfaceBuffer563DB0[row * width + x];
+            expected = g_gameSurfaceBuffer[row * width + x];
         if (pixels[index] != expected)
             ExitProcess(47);
     }
@@ -93,7 +93,7 @@ int main(void)
     callbacks.Lock = lock_pixels;
     callbacks.Unlock = unlock_pixels;
     device.lpVtbl = &callbacks;
-    if (((uintptr_t)g_gameSurfaceBuffer563DB0 & 3u) != 0 ||
+    if (((uintptr_t)g_gameSurfaceBuffer & 3u) != 0 ||
         !Gfx_InstallSurfaceDispatch() || g_surfaceCopyPixels != Gfx_SurfaceCopyPixelsNative)
         ExitProcess(15);
     g_surfacePresent = presented;

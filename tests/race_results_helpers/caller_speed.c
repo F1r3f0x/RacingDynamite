@@ -44,7 +44,7 @@ int main(void)
     g_SpeedoPosition = s_speedo;
     g_lisaDrawCommands = (uint32_t *)s_cmd;
     g_lisaRasterPacketStorage = s_pkt;
-    g_pShadeTable5DFE64 = s_shade;
+    g_pShadeTable = s_shade;
     memset((void *)g_fonts, 0, sizeof(g_fonts));
     ((int32_t *)g_fonts)[2] = 1;
     g_racePaused = 1;

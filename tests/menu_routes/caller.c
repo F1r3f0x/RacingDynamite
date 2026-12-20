@@ -22,7 +22,7 @@ int main(void)
     page[4] = (uint32_t)items;
     page[5] = 1;
     g_menuPageRuntime.root_page = page;
-    g_menuVehicleState4c4e44 = 71;
+    g_menuVehiclePrevSelection = 71;
     for (i = 0; i < 16; ++i) {
         g_menuPageRuntime.page_history[i] = 10 + i;
         g_menuSelectionHistory.items[i] = 100 + i;
@@ -45,7 +45,7 @@ int main(void)
     g_menuPageRuntime.routes = (uint32_t)route;
     g_menuPageRuntime.route_count = 1;
     g_menuPageRuntime.callbacks = (uint32_t)callbacks;
-    g_menuVehicleState4c4e58 = 0x8234;
+    g_menuVehiclePreviewMode = 0x8234;
     if (!Menu_TransitionPage(0) || called != 1)
         ExitProcess(45);
     if (Menu_TransitionPage(-1) || !g_menuPageRuntime.exit_flag)

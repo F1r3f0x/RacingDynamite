@@ -104,7 +104,7 @@ static void setup(const DefaultsInput *in)
  case 3:g_menuSettingsControl=(uint8_t *)&g_menuSettingDifficulty+2;break;
  case 4:g_menuSettingsControl=(uint8_t *)&g_menuPersistentSettings-1;break;
  case 5:g_menuSettingsControl=(uint8_t *)&g_menuSettingsControl;break;
- default:g_menuSettingsControl=(uint8_t *)&g_field4bf5c8-1;break;
+ default:g_menuSettingsControl=(uint8_t *)&g_menuSettingSlot06-1;break;
  }
  event_value=in->event;fp_start();
 }

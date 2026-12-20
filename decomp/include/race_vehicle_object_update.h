@@ -8,7 +8,7 @@
 /* Original image backing: windows_zero_fill_layout.md; individual end unknown. */
 extern volatile uint8_t g_raceWheelGeometryScratch[]; /* VA005537D0 */
 extern volatile uint8_t g_raceShadowGeometryScratch[]; /* VA00603710 */
-extern uint8_t * volatile g_pCarNameHandles553788; /* game_state-owned cell */
+extern uint8_t * volatile g_pCarNameHandles; /* game_state-owned cell */
 typedef struct RaceVehicleWheelScratchSpan { uint8_t bytes[0x820]; } RaceVehicleWheelScratchSpan;
 typedef struct RaceVehicleShadowScratchSpan { uint8_t bytes[0x78]; } RaceVehicleShadowScratchSpan;
 typedef char RaceVehicleWheelSpan2080[(sizeof(RaceVehicleWheelScratchSpan) == 2080) ? 1 : -1];

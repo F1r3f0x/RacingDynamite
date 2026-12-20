@@ -30,13 +30,13 @@ FREQ = 0x63caa4+36+16
 CALLS = dict(_Random_GetUnitFloat=RNG, __ftol=FTOL, _Race_PublishSceneryParticle=PUBLISH,
              _Race_PlaySpatialSound=SOUND, _Lisa_MoveDynamicObject=MOVE,
              _Lisa_RemoveObjectFromCell=HIDE, _Audio_ResolveVoiceHandle=VOICE, _Race_LookupEasingSample=EASE)
-DATA = dict(_g_pRaceCarDescriptors5DB02C=CARS, _g_pRaceWheelDescriptors552FBC=WHEELS,
-            _g_pRaceModel7Descriptors552F70=SPECIAL, _g_pRaceShadowDescriptors552F20=SHADOWS,
+DATA = dict(_g_pRaceCarDescriptors=CARS, _g_pRaceWheelDescriptors=WHEELS,
+            _g_pRaceModel7Descriptors=SPECIAL, _g_pRaceShadowDescriptors=SHADOWS,
             _g_pGameRacerStates=RACERS, _g_ActiveVehicleIndex=ACTIVE, _g_NumRacers=COUNT,
             _g_pVehicleConfigs=CONFIG, _g_pGamePlayers=PLAYERS, _g_TrackSplineCount=NODES,
             _g_pTrackRoadSequence=ROAD, _g_pActivePLC=PLC, _g_pActiveMSH=MSH,
-            _g_raceObjectUpdateSuppression54F930=SUPPRESS, _g_raceParticleScratch=SCRATCH,
-            _g_raceMovingFrames=FRAMES, _g_raceEffectFrames498118=0x498118)
+            _g_raceObjectUpdateSuppression=SUPPRESS, _g_raceParticleScratch=SCRATCH,
+            _g_raceMovingFrames=FRAMES, _g_raceEffectFrames=0x498118)
 for i, name in enumerate(('Range', 'Spread', 'Bias', 'FixedScale', 'VerticalRange', 'HalfRange',
                           'SmokeSpread', 'FlareRange', 'FlareBias', 'ProbabilityAge',
                           'ProbabilityBias', 'SmokeOffset', 'VelocityRange', 'VelocityBias',

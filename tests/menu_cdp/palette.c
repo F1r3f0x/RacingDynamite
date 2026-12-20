@@ -36,9 +36,9 @@ int main(void)
     g_menuLastTime = 2.0; /* Negative delta enters rendering immediately. */
     g_menuSubState = 0;
     g_menuTimer850.value = 42.5; /* (42.5 - 28.8) * 9.375 truncates to 128. */
-    g_menuUnknown4be580 = from;
+    g_menuPaletteBufferPrimary = from;
     g_menuCdpStream.palette = to;
-    g_menuUnknown4be720 = output;
+    g_menuPaletteBufferSecondary = output;
     Menu_Tick();
     return 42;
 }

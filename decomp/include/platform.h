@@ -42,7 +42,7 @@ extern volatile int32_t g_gameMenuState; /* VA 0x00563C3C */
 extern volatile int32_t g_gameMenuSelected; /* VA 0x00563D9C */
 extern volatile int32_t g_gameRaceLoadStage; /* VA 0x00553290 */
 extern volatile int32_t g_gameInRace; /* VA 0x00525E5C */
-extern volatile int32_t g_gameFlag563BF4; /* VA 0x00563BF4 */
+extern volatile int32_t g_gameFlag; /* VA 0x00563BF4 */
 extern volatile int32_t g_gameGraphicsInitErrorFlag; /* VA 0x0054F970 */
 extern volatile int32_t g_cdAudioMediaPresent; /* VA 0x0050EF4C */
 /* Original InitState reads the first four CD length words at50f2cc. */
@@ -50,7 +50,7 @@ extern int32_t g_cdTrackLengths[150];
 typedef volatile int32_t GameCdLengthStateView[4];
 #define g_gameConfigValues (*(GameCdLengthStateView *)(void *)g_cdTrackLengths)
 extern volatile int32_t g_CameraShakeActive; /* VA 0x004949E0 */
-extern volatile int32_t g_gameStateFlag5530DC; /* VA 0x005530DC */
+extern volatile int32_t g_gameStateFlag; /* VA 0x005530DC */
 extern volatile int32_t g_gameSysGfxHandles[4]; /* VA 0x0054F960 */
 extern volatile int32_t g_gameMouseCursorHandle; /* VA 0x00552D84 */
 extern volatile int32_t g_gameMainPoolId; /* VA 0x005530E8 */
@@ -81,14 +81,14 @@ extern volatile int32_t g_gameResolutionMode; /* VA 0x00552FC0 */
 extern uint8_t *g_gameViewGradientTable; /* VA 0x00553080 */
 extern uint8_t g_gameColorLookupBuffer[131072]; /* VA 0x00619330 */
 extern uint8_t * volatile g_pGameColorLookup; /* VA 0x00525E64 */
-extern uint8_t g_gamePaletteBuffer553470[768]; /* VA 0x00553470 */
-extern int32_t g_gameWidth553000; /* VA 0x00553000 */
-extern int32_t g_gameHeight563C10; /* VA 0x00563C10 */
-extern uint8_t g_gameSurfaceBuffer563DB0[480000]; /* VA 0x00563DB0 */
+extern uint8_t g_gamePaletteBuffer[768]; /* VA 0x00553470 */
+extern int32_t g_gameWidth; /* VA 0x00553000 */
+extern int32_t g_gameHeight; /* VA 0x00563C10 */
+extern uint8_t g_gameSurfaceBuffer[480000]; /* VA 0x00563DB0 */
 extern int32_t g_sysGfxSpriteTableData[4]; /* VA 0x00497BB8 */
 extern const int32_t * volatile g_pSysGfxSpriteTable; /* VA 0x00563C58 */
 extern double g_gameVersionNumber; /* VA 0x00494978 */
-extern volatile uint32_t g_gameStateArray54F920[10]; /* VA 0x0054F920 */
+extern volatile uint32_t g_gameStateArray[10]; /* VA 0x0054F920 */
 extern volatile int32_t g_gameNetworkEventCode; /* VA 0x0054F97C */
 extern volatile int32_t g_gameHostQuitFlag; /* VA 0x005532AC */
 extern volatile int32_t g_gameHostRestartFlag; /* VA 0x00563CE4 */

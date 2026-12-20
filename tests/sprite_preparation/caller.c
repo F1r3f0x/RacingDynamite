@@ -21,8 +21,8 @@ int main(void)
     g_nativeSpriteDefault.words[2]=3;
     g_nativeSpriteDefault.words[4]=(uint32_t)(uintptr_t)texture;
     g_spriteRenderLookup=lookup;
-    Gfx_InitSpriteWorkspaceA();
-    Gfx_InitSpriteWorkspaceB();
+    Gfx_InitSpriteWorkspacePrimary();
+    Gfx_InitSpriteWorkspaceSecondary();
     Gfx_SpriteConfigureNative(pixels,64,64,64,8);
     memset(pixels,9,sizeof(pixels));
     if (Gfx_DrawSpriteNative(&handle,&position,0)!=1 ||

@@ -36,8 +36,8 @@ DATA = {
     '_g_raceBodyProjectionX': 0x479be8,
     '_g_raceBodyProjectionY': 0x479bf0,
     '_g_raceBodyTurn': 0x479bc8,
-    '_g_raceProjectionHeight552F5C': 0x552f5c,
-    '_g_raceProjectionWidth552D80': 0x552d80,
+    '_g_raceProjectionHeight': 0x552f5c,
+    '_g_raceProjectionWidth': 0x552d80,
 }
 CALLS = {'__ftol': FTOL}
 
@@ -124,7 +124,7 @@ if __name__ == '__main__':
     run_contract_v2(
         'race-body-projection-v1', owner, owner, '_Race_ClampBodyAcceleration',
         Path(__file__).with_name('caller_body.c'), oracle,
-        {'negative': ('proj[28] = g_raceProjectionWidth552D80 * 50;', '* 50', '* 49')},
+        {'negative': ('proj[28] = g_raceProjectionWidth * 50;', '* 50', '* 49')},
         emulated_entry=CANDIDATE, data_targets=DATA, runtime=oracle.runtime,
         targets=CALLS, check_linked_hook=linked_body,
     )

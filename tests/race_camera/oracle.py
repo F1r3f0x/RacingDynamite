@@ -15,7 +15,7 @@ SPECS={0x42d70:('Race_UpdateVehicleCamera',322,'45b96e2d710b20a31c8db0350940cab5
 RAM,END=0x770000,0x794000
 RACER,CAMERA,PLAYER=0x77494c,0x7902d0,0x79214c
 ALT_RACER,ALT_CAMERA,ALT_PLAYER=0x78294c,0x7912d0,0x79314c
-BINDINGS={'_g_ActiveVehicleIndex':0x5285c0,'_g_pGameRacerStates':0x5daffc,'_g_NumRacers':0x6192f0,'_g_raceCameraFinishDelay':0x47aab8,'_g_raceTime553090':0x553090,'_g_pVehicleCameraStates':0x563d54,'_g_RaceTimer_P2':0x552e48,'_g_raceCameraTimerSentinel':0x47aac0,'_g_raceCameraSpeedLimit':0x47aac8,'_g_raceSmoothingTimeScale':0x47ac30,'_g_raceSmoothingResponse':0x47ac38,'_g_raceSmoothingBlend':0x47ac40,'_g_pGamePlayers':0x552ffc,'_g_carCameraDivisors4924D8':0x4924d8,'_g_carSpeedThresholds492418':0x492418,'_g_carSpeedScales492478':0x492478,'_g_raceSmoothingBase':0x47ac48,'_g_raceSmoothingNumerator':0x47ac50,'_g_raceSmoothingZero':0x47ac58,'_g_raceSmoothingHalf':0x47ac60}
+BINDINGS={'_g_ActiveVehicleIndex':0x5285c0,'_g_pGameRacerStates':0x5daffc,'_g_NumRacers':0x6192f0,'_g_raceCameraFinishDelay':0x47aab8,'_g_raceTime':0x553090,'_g_pVehicleCameraStates':0x563d54,'_g_RaceTimer_P2':0x552e48,'_g_raceCameraTimerSentinel':0x47aac0,'_g_raceCameraSpeedLimit':0x47aac8,'_g_raceSmoothingTimeScale':0x47ac30,'_g_raceSmoothingResponse':0x47ac38,'_g_raceSmoothingBlend':0x47ac40,'_g_pGamePlayers':0x552ffc,'_g_carCameraDivisors':0x4924d8,'_g_carSpeedThresholds':0x492418,'_g_carSpeedScales':0x492478,'_g_raceSmoothingBase':0x47ac48,'_g_raceSmoothingNumerator':0x47ac50,'_g_raceSmoothingZero':0x47ac58,'_g_raceSmoothingHalf':0x47ac60}
 RO={'_g_raceCameraFinishDelay':.4,'_g_raceCameraTimerSentinel':-1.,'_g_raceCameraSpeedLimit':2.,'_g_raceSmoothingTimeScale':.01,'_g_raceSmoothingResponse':4.,'_g_raceSmoothingBlend':.1,'_g_raceSmoothingBase':.3,'_g_raceSmoothingNumerator':5.,'_g_raceSmoothingZero':0.,'_g_raceSmoothingHalf':.5}
 def bits(v):return struct.unpack('<Q',struct.pack('<d',v))[0]
 def pos(base,index,stride):return (base+(index*stride&0xffffffff))&0xffffffff
@@ -23,10 +23,10 @@ class Oracle:
  def __init__(self,root,rva):
   self.root=root;self.rva=rva;self.name,self.size,self.sha=SPECS[rva];self.target,raw=load_target(root);p=pefile.PE(data=raw);assert p.OPTIONAL_HEADER.ImageBase==BASE and digest(raw)==self.target['sha256'].lower() and digest(p.get_data(rva,self.size))==self.sha
   self.image=p.get_memory_mapped_image();self.image_size=p.OPTIONAL_HEADER.SizeOfImage
-  names=['_g_ActiveVehicleIndex','_g_pGameRacerStates','_g_pVehicleCameraStates']+(['_g_NumRacers','_g_raceTime553090','_g_RaceTimer_P2','_g_raceCameraFinishDelay','_g_raceCameraTimerSentinel','_g_raceCameraSpeedLimit'] if rva==0x42d70 else ['_g_pGamePlayers','_g_carCameraDivisors4924D8','_g_carSpeedThresholds492418','_g_carSpeedScales492478']+[n for n in RO if n.startswith('_g_raceSmoothing')])
+  names=['_g_ActiveVehicleIndex','_g_pGameRacerStates','_g_pVehicleCameraStates']+(['_g_NumRacers','_g_raceTime','_g_RaceTimer_P2','_g_raceCameraFinishDelay','_g_raceCameraTimerSentinel','_g_raceCameraSpeedLimit'] if rva==0x42d70 else ['_g_pGamePlayers','_g_carCameraDivisors','_g_carSpeedThresholds','_g_carSpeedScales']+[n for n in RO if n.startswith('_g_raceSmoothing')])
   self.bindings={n:BINDINGS[n] for n in names}
   for n,v in RO.items():assert p.get_data(BINDINGS[n]-BASE,8)==struct.pack('<d',v) and not p.get_section_by_rva(BINDINGS[n]-BASE).Characteristics&0x80000000
-  self._spans=[(a,8 if n in RO or n in ['_g_raceTime553090','_g_RaceTimer_P2'] else 4) for n,a in BINDINGS.items() if not n.startswith('_g_car')]+[(0x492418,240)]
+  self._spans=[(a,8 if n in RO or n in ['_g_raceTime','_g_RaceTimer_P2'] else 4) for n,a in BINDINGS.items() if not n.startswith('_g_car')]+[(0x492418,240)]
   self._vms={}
   ram_buf=bytearray(b'\xa5'*(END-RAM))
   for rb,cb,pb in [(RACER,CAMERA,PLAYER),(ALT_RACER,ALT_CAMERA,ALT_PLAYER)]:
@@ -153,7 +153,7 @@ class Oracle:
   e.reg_write(UC_X86_REG_FPTAG,0xffff>>(2*depth));e.reg_write(UC_X86_REG_FPSW,((8-depth)%8)<<11|c.get('sticky',0))
   for r,v in zip(PRESERVED,VALUES):e.reg_write(r,v)
   if body is not None:e.mem_map(CANDIDATE,4096);e.mem_write(CANDIDATE,body)
-  spans=[(a,8 if n in RO or n in ['_g_raceTime553090','_g_RaceTimer_P2'] else 4) for n,a in BINDINGS.items() if not n.startswith('_g_car')]+[(0x492418,240)];trace=[]
+  spans=[(a,8 if n in RO or n in ['_g_raceTime','_g_RaceTimer_P2'] else 4) for n,a in BINDINGS.items() if not n.startswith('_g_car')]+[(0x492418,240)];trace=[]
   def access(uc,kind,a,size,value,op):
    if not (RAM<=a<END or any(lo<=a<lo+n for lo,n in spans)):return
    if op=='r':value=int.from_bytes(uc.mem_read(a,size),'little')

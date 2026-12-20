@@ -24,15 +24,15 @@ STRIDE = 0x484c
 COEFF = struct.pack('<4d', 30., 120., -.5, -1./30)
 NAMES = {LEADER: '_Race_UpdateLeader', INTRO: '_Race_UpdateIntroCamera'}
 DATA = {
-    LEADER: {'_g_NumRacers': COUNT, '_g_gameMode527F6C': MODE,
-             '_g_pGameRacerStates': RACERS, '_g_leaderVehicle4949A4': LEAD,
-             '_g_leaderDebounceTimer4949A8': WAIT},
+    LEADER: {'_g_NumRacers': COUNT, '_g_gameMode': MODE,
+             '_g_pGameRacerStates': RACERS, '_g_leaderVehicle': LEAD,
+             '_g_leaderDebounceTimer': WAIT},
     INTRO: {'_g_RaceTimer': CLOCK, '_g_ActiveVehicleIndex': ACTIVE,
             '_g_pGameRacerStates': RACERS, '_g_pVehicleConfigs': CONFIG,
             '_g_raceIntroCameraCoefficients': PARAM},
 }
 VIEW_DATA = {'_g_CurrentTrackIndex': TRACK, '_g_CinematicCameraAngleState': CAMERA,
-             '_g_resultsState601664': RESULT}
+             '_g_resultsState': RESULT}
 
 
 def real(x):

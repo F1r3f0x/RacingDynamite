@@ -539,13 +539,13 @@
     },
     {
       "source": "decomp/src/menu.c",
-      "symbol": "_Menu_ParseModelChunkLi02",
+      "symbol": "_Menu_ParseModelChunkSingleTable",
       "rva": 66096,
       "byte_size": 242
     },
     {
       "source": "decomp/src/menu.c",
-      "symbol": "_Menu_ParseModelChunkLi03",
+      "symbol": "_Menu_ParseModelChunkDualTable",
       "rva": 66352,
       "byte_size": 270
     },
@@ -3173,7 +3173,7 @@
     },
     {
       "source": "decomp/src/network.c",
-      "symbol": "_sub_00459D40",
+      "symbol": "_Network_ResetSetupDialogState",
       "rva": 367936,
       "byte_size": 205
     },
@@ -3581,7 +3581,7 @@
     },
     {
       "source": "decomp/src/graphics_resources.c",
-      "symbol": "_Gfx_InitSpriteWorkspaceB",
+      "symbol": "_Gfx_InitSpriteWorkspaceSecondary",
       "rva": 379376,
       "byte_size": 84
     },
@@ -3623,7 +3623,7 @@
     },
     {
       "source": "decomp/src/graphics_resources.c",
-      "symbol": "_Gfx_InitSpriteWorkspaceA",
+      "symbol": "_Gfx_InitSpriteWorkspacePrimary",
       "rva": 383040,
       "byte_size": 84
     },
@@ -4061,13 +4061,13 @@
     },
     {
       "source": "decomp/src/graphics_resources.c",
-      "symbol": "_Gfx_ResourceZero61510",
+      "symbol": "_Gfx_ResourceReturnZero",
       "rva": 398608,
       "byte_size": 3
     },
     {
       "source": "decomp/src/graphics_resources.c",
-      "symbol": "_Gfx_ResourceNoop61520",
+      "symbol": "_Gfx_ResourceReturnVoid",
       "rva": 398624,
       "byte_size": 1
     },
@@ -4235,19 +4235,19 @@
     },
     {
       "source": "decomp/src/graphics_resources.c",
-      "symbol": "_sub_00463720",
+      "symbol": "_Gfx_ResourceNoopTwoArg",
       "rva": 407328,
       "byte_size": 1
     },
     {
       "source": "decomp/src/graphics_resources.c",
-      "symbol": "_sub_00463730",
+      "symbol": "_Gfx_FindOrAllocKeyedRecord",
       "rva": 407344,
       "byte_size": 45
     },
     {
       "source": "decomp/src/graphics_resources.c",
-      "symbol": "_sub_00463760",
+      "symbol": "_Gfx_FindKeyedRecord",
       "rva": 407392,
       "byte_size": 38
     },

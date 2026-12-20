@@ -6,11 +6,11 @@
 #include <string.h>
 
 extern volatile int32_t g_physicsTransformSoundCooldown;
-extern volatile uint32_t g_resetWord5285D0;
+extern volatile uint32_t g_raceEventPendingFlag;
 extern int32_t g_TrackSplineCount;
-extern volatile int32_t g_gameMode527F6C;
+extern volatile int32_t g_gameMode;
 extern volatile int32_t g_IsSplitScreen;
-extern volatile int32_t g_raceTrackStyle563CE8;
+extern volatile int32_t g_raceTrackStyle;
 
 static uint8_t s_racers[0x484c];
 static uint8_t s_players[0x4c];
@@ -36,11 +36,11 @@ int main(void)
     g_pGameRacerStates = s_racers;
     g_pGamePlayers = s_players;
     g_pVehicleCameraStates = s_cams;
-    g_resetWord5285D0 = 0;
+    g_raceEventPendingFlag = 0;
     g_TrackSplineCount = 40;
-    g_gameMode527F6C = 0;
+    g_gameMode = 0;
     g_IsSplitScreen = 0;
-    g_raceTrackStyle563CE8 = 0;
+    g_raceTrackStyle = 0;
 
     g_menuSpatialGridCellW = 100;
     g_menuSpatialGridCellH = 100;

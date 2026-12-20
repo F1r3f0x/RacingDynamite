@@ -6,8 +6,8 @@ static int32_t viewport[19];
 int MirrorFixture(void)
 {
     int row, column;
-    uint8_t *frame = g_gameSurfaceBuffer563DB0;
-    g_gameWidth553000 = 16;
+    uint8_t *frame = g_gameSurfaceBuffer;
+    g_gameWidth = 16;
     g_pGamePlayers = (uint8_t *)viewport;
     viewport[0x2c / 4] = 1;
     viewport[0x30 / 4] = 1;

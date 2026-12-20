@@ -16,7 +16,7 @@
   ],
   "fixtures": {
     "tests/control_burst/run.py": "38b0e9a6fe90353ed8644a1d901dd2bf9acb91e9aa0ad682d8f143ee000d9a82",
-    "tests/control_burst/caller.c": "7abd48e376e842f2dcca996e6dd151ef4615dd277fdbc85ab21081d8fd5335de",
+    "tests/control_burst/caller.c": "d69319ef10be8fdd0ef8302ff08c367b891c07559790df138d8095f4a90c275a",
     "tests/font_scan/contract.py": "cbf095437b152f8ff33f0a735545b43c35afc7266c56aa34692858ef423128f4",
     "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
     "tools/port_harness_v2.py": "6d1d0b94e244847d7cf02e4edf0c2e385d6382aacfc1a9dddf38cfc4b44f2715",
@@ -28,13 +28,13 @@
     "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
   },
   "review": {
-    "commit": "03c07274f12a6910850d5e1a69fcdd90b80b7ab3",
+    "commit": "01e57e087234991544a8d7fa58b29ab7a9f112ab",
     "source_snapshot_kind": "tree",
-    "source_ref": "refs/candidates/rename-lisa3d-v1",
-    "result": "build/control-burst/b137f17c7b3646f090b0123e6d10dbae/result.json",
-    "result_sha256": "162045c9108e61b437490aa4b4386d0313b7a50b62d5e2dea367a816317fcfdb",
-    "owner_sha256": "56e8090166620fb03315095edcea6b734aa52669d05e173b6fe0b38fd7c0fa6d",
-    "link_report_sha256": "79e480aff99bf2db539b96f6ee09b3eb8b85a290368137d967b64d478356abc1",
+    "source_ref": "refs/candidates/rename-final-v1",
+    "result": "build/control-burst/f8b12e4c31d740c094617440738050cf/result.json",
+    "result_sha256": "32984926b1f0c3a65a661e59132fda7d7bf03efd7ab8d8b63b8f4ddf3c88d52e",
+    "owner_sha256": "b7302b034c9e5ced8c95bd53473ac398fff3691d65d247fda353230c0ea70c8a",
+    "link_report_sha256": "7f99052a826a807e1902304cb38fe13690ab4a282bf108625874455eb51c32d1",
     "cases_sha256": "64a539a94a1d8ca8ed464d423b4e574ebbb1c3a3a28f66b34691831cc4847170",
     "cases": 28,
     "mutation_detections": 27,

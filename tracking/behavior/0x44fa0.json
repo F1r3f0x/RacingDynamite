@@ -14,8 +14,8 @@
     "Unmasked FP traps, arbitrary concurrent modifications and full gameplay."
   ],
   "fixtures": {
-    "tests/race_math_batch/run_surface.py": "d9dde93094767897389c274e341817dd0a3eec6487893449ae189f5434739505",
-    "tests/race_math_batch/caller_surface.c": "4add6cf67d9894961a27d8049ebd21e2f53fa4d4c42c062cadfa8a3f3d9a2cc8",
+    "tests/race_math_batch/run_surface.py": "e8291d577fec81d393830161150fff6d3173d8dec44986f9de48bd43ef9b3ab0",
+    "tests/race_math_batch/caller_surface.c": "dd8f7c27dc8c69f2aabf62475467434b75cb4dc52ddfe2bc199ea186ac6ae92f",
     "tests/integer_edges/run.py": "358d6a88b96fca49e4da817f5f6766bd7e94ef09abccff1404cb66cbf3b25dfb",
     "tests/font_scan/contract.py": "cbf095437b152f8ff33f0a735545b43c35afc7266c56aa34692858ef423128f4",
     "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
@@ -28,13 +28,13 @@
     "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
   },
   "review": {
-    "commit": "03c07274f12a6910850d5e1a69fcdd90b80b7ab3",
+    "commit": "01e57e087234991544a8d7fa58b29ab7a9f112ab",
     "source_snapshot_kind": "tree",
-    "source_ref": "refs/candidates/rename-lisa3d-v1",
-    "result": "build/surface-voice/1789c611d4bf4edfad4fe5a204cb7a17/result.json",
-    "result_sha256": "d10f375d5649609c633cbb0c2a26b23741268615c620430af31700e47c24cba0",
-    "owner_sha256": "56e8090166620fb03315095edcea6b734aa52669d05e173b6fe0b38fd7c0fa6d",
-    "link_report_sha256": "79e480aff99bf2db539b96f6ee09b3eb8b85a290368137d967b64d478356abc1",
+    "source_ref": "refs/candidates/rename-final-v1",
+    "result": "build/surface-voice/8ed29a38c4344aca815b9dfa38d472d0/result.json",
+    "result_sha256": "884159c0ea42c00c5ef82cde4632dab6eb7655226b71bd65561767b7e946b3be",
+    "owner_sha256": "b7302b034c9e5ced8c95bd53473ac398fff3691d65d247fda353230c0ea70c8a",
+    "link_report_sha256": "7f99052a826a807e1902304cb38fe13690ab4a282bf108625874455eb51c32d1",
     "cases_sha256": "25745efda0adc8fec1c8e313d88bd9d6701f534cf08723244337487490358c4e",
     "cases": 21,
     "mutation_detections": 4,

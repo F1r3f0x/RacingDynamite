@@ -7,11 +7,11 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-extern volatile float g_racePathTimer563D64;
-extern volatile int32_t g_raceCheckpointCount54F954,g_raceDopplerCount563CF0;
-extern volatile int32_t g_raceEnvironmentalCount563D78,g_raceWeatherParticleCount552F78;
+extern volatile float g_racePathTimer;
+extern volatile int32_t g_raceCheckpointCount,g_raceDopplerCount;
+extern volatile int32_t g_raceEnvironmentalCount,g_raceWeatherParticleCount;
 extern unsigned char g_raceParticleErrors[248];
-extern volatile int32_t g_raceProjectionWidth552D80,g_raceProjectionHeight552F5C;
+extern volatile int32_t g_raceProjectionWidth,g_raceProjectionHeight;
 typedef struct ReferenceOperand {uint32_t offset;const void *address;uint32_t addend,kind;} ReferenceOperand;
 #include "reference.h"
 typedef struct AttachedResult {
@@ -101,12 +101,12 @@ static void setup(const AttachedInput *in)
  memset(descriptors,0,sizeof(descriptors));memset(&point,0,sizeof(point));memset(&other,0,sizeof(other));memset(cells,0,sizeof(cells));memset(notices,0,sizeof(notices));
  memset(racers,0,sizeof(racers));for(i=0;i<3;i++)memcpy(racers+i*18508,in->coordinates+i*6,24);
  p=&g_SceneryParticles[in->slot];memcpy(p,in->words,100);
- g_pGameRacerStates=racers;g_NumRacers=3;g_IsSplitScreen=0;g_raceProjectionWidth552D80=(int32_t)in->width;g_raceProjectionHeight552F5C=(int32_t)in->height;
+ g_pGameRacerStates=racers;g_NumRacers=3;g_IsSplitScreen=0;g_raceProjectionWidth=(int32_t)in->width;g_raceProjectionHeight=(int32_t)in->height;
  point.self=&point;other.self=&other;other.position_x=301;other.position_z=1;cells[1]=&other;
  descriptors[in->slot].object=&point;g_pSceneryObjectDescriptors=descriptors;
  g_lisaWorldWidth=511;g_lisaWorldHeight=255;g_lisaGridColumns=2;g_lisaGridCells=cells;
- g_pRaceNotifications=notices;g_CurrentTrackIndex=0;g_gameMode527F6C=0;
- g_racePathTimer563D64=-1000.0f;g_raceCheckpointCount54F954=0;g_raceDopplerCount563CF0=0;g_raceEnvironmentalCount563D78=0;g_raceWeatherParticleCount552F78=0;
+ g_pRaceNotifications=notices;g_CurrentTrackIndex=0;g_gameMode=0;
+ g_racePathTimer=-1000.0f;g_raceCheckpointCount=0;g_raceDopplerCount=0;g_raceEnvironmentalCount=0;g_raceWeatherParticleCount=0;
  g_RaceTimer=0.0;g_RaceTimer_P2=0.0;
  for(i=0;i<8;i++)guard[i]=0x1badcafeu^(i*0x1234567u);
 }
@@ -121,8 +121,8 @@ static void observe(AttachedResult *out)
  memcpy(out->descriptors,descriptors,sizeof(descriptors));memcpy(out->objects,&point,sizeof(point));memcpy(out->objects+sizeof(point),&other,sizeof(other));memcpy(out->notices,notices,sizeof(notices));
  memcpy(out->cells,cells,sizeof(cells));memcpy(out->racers,racers,sizeof(racers));
  out->roots[0]=(uint32_t)(uintptr_t)g_pSceneryObjectDescriptors;out->roots[1]=(uint32_t)(uintptr_t)g_lisaGridCells;out->roots[2]=(uint32_t)(uintptr_t)g_pRaceNotifications;out->roots[3]=(uint32_t)(uintptr_t)g_pGameRacerStates;
- out->config[0]=g_lisaWorldWidth;out->config[1]=g_lisaWorldHeight;out->config[2]=g_lisaGridColumns;out->config[3]=g_CurrentTrackIndex;out->config[4]=g_gameMode527F6C;
- memcpy(out->config+5,(const void *)&g_racePathTimer563D64,4);out->config[6]=g_raceCheckpointCount54F954;out->config[7]=g_raceDopplerCount563CF0;out->config[8]=g_raceEnvironmentalCount563D78;out->config[9]=g_raceWeatherParticleCount552F78;out->config[10]=g_raceProjectionWidth552D80;out->config[11]=g_raceProjectionHeight552F5C;out->config[12]=g_NumRacers;out->config[13]=g_IsSplitScreen;
+ out->config[0]=g_lisaWorldWidth;out->config[1]=g_lisaWorldHeight;out->config[2]=g_lisaGridColumns;out->config[3]=g_CurrentTrackIndex;out->config[4]=g_gameMode;
+ memcpy(out->config+5,(const void *)&g_racePathTimer,4);out->config[6]=g_raceCheckpointCount;out->config[7]=g_raceDopplerCount;out->config[8]=g_raceEnvironmentalCount;out->config[9]=g_raceWeatherParticleCount;out->config[10]=g_raceProjectionWidth;out->config[11]=g_raceProjectionHeight;out->config[12]=g_NumRacers;out->config[13]=g_IsSplitScreen;
  out->cw=*(uint16_t *)after_fp;out->sw=*(uint16_t *)(after_fp+4)&0x383f;out->tag=*(uint16_t *)(after_fp+8);if(incoming_depth)memcpy(out->live_fp,after_fp+28,20);
 }
 static uint32_t environment_word(const char *name)

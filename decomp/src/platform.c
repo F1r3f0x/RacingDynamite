@@ -38,7 +38,7 @@ volatile int32_t g_nativeShutdownGuard = 0; /* VA 0x004937B4 */
 uint32_t g_nativeLastActiveTime = 0; /* VA 0x004937B8 */
 extern volatile double g_timerFrameDeltaAccumulator; /* VA 0x00603AD0 */
 double g_gameVersionNumber = 6.53; /* VA 0x00494978 */
-int32_t g_variable494980 = 0; /* VA 0x00494980 */
+int32_t g_raceMemoryBytesAllocated = 0; /* VA 0x00494980 */
 volatile int32_t g_timerFrameRateEstimate = 0; /* VA 0x00494984 */
 volatile int32_t g_frameRateEstimateSum = 0; /* VA 0x00494988 */
 volatile int32_t g_frameRateSampleCount = 0; /* VA 0x0049498C */
@@ -49,11 +49,11 @@ extern volatile int32_t g_gameMenuState; /* VA 0x00563C3C */
 extern volatile int32_t g_gameMenuSelected; /* VA 0x00563D9C */
 extern volatile int32_t g_gameRaceLoadStage; /* VA 0x00553290 */
 extern volatile int32_t g_gameInRace; /* VA 0x00525E5C */
-extern volatile int32_t g_gameFlag563BF4; /* VA 0x00563BF4 */
+extern volatile int32_t g_gameFlag; /* VA 0x00563BF4 */
 extern volatile int32_t g_gameGraphicsInitErrorFlag; /* VA 0x0054F970 */
 extern volatile int32_t g_cdAudioMediaPresent; /* VA 0x0050EF4C */
 volatile int32_t g_CameraShakeActive = 0; /* VA 0x004949E0 */
-extern volatile int32_t g_gameStateFlag5530DC; /* VA 0x005530DC */
+extern volatile int32_t g_gameStateFlag; /* VA 0x005530DC */
 
 /*
  * @original WinMain (IGN_WIN.EXE @ 0x004120A0, platform.c)
@@ -305,7 +305,7 @@ double Timer_GetDeltaTime(void)
             elapsed * factors->milliseconds_per_unit);
     }
     race_tick = (int32_t)((uint32_t)race_tick - (uint32_t)g_racePauseElapsedMilliseconds);
-    g_raceTime553090 = (double)race_tick * factors->seconds_per_tick;
+    g_raceTime = (double)race_tick * factors->seconds_per_tick;
     /* Keep the original binary64 fallback and cap. */
     if (elapsed == 0.0) {
         bound.words.low = 0x47ae147b;
@@ -373,7 +373,7 @@ int32_t Game_InitGame(void) {
     g_gameMenuSelected = 0;
     g_gameRaceLoadStage = 0;
     g_gameInRace = 0;
-    g_gameFlag563BF4 = 0;
+    g_gameFlag = 0;
     g_gameGraphicsInitErrorFlag = 0;
     Game_InitResources();
     Game_InitState();
@@ -429,8 +429,8 @@ void Game_ProcessCDPrompt(void)
     uint8_t * volatile lookup;
     volatile int32_t font;
     const CdPromptStringEntry *prompts;
-    volatile int32_t *width_cell = &g_gameWidth553000;
-    volatile int32_t *height_cell = &g_gameHeight563C10;
+    volatile int32_t *width_cell = &g_gameWidth;
+    volatile int32_t *height_cell = &g_gameHeight;
     const volatile double *scale = g_cdPromptScale;
 
     /* Capture both reads before publishing the lookup used by the sprite renderer. */
@@ -464,17 +464,17 @@ void Game_ProcessCDPrompt(void)
         g_gameMainState = 0;
         show_loading = 0;
     } else {
-        show_loading = g_gameStateFlag5530DC;
+        show_loading = g_gameStateFlag;
     }
     /* The original writes the flag even on the path that just reread it. */
-    g_gameStateFlag5530DC = show_loading;
+    g_gameStateFlag = show_loading;
     if (show_loading != 1)
         return;
 
     width = *width_cell;
     clear_bytes = (int32_t)((uint32_t)width * (uint32_t)*height_cell);
     if (clear_bytes > 0)
-        memset(g_gameSurfaceBuffer563DB0, 0, clear_bytes);
+        memset(g_gameSurfaceBuffer, 0, clear_bytes);
 
     g_fonts[g_SystemFonts[CD_PROMPT_FONT]].alignment = 1;
     sprintf(text, (const char *)&g_menuExtraTextStorage + CD_LOADING_TEXT);
@@ -507,7 +507,7 @@ int32_t Game_InitState(void) {
         offset += INIT_STATE_WORD;
         g_CameraShakeActive = value;
     } while (offset < INIT_STATE_END);
-    g_gameStateFlag5530DC = 1;
+    g_gameStateFlag = 1;
     g_gameMainState = 1;
     return 1;
 }
@@ -593,9 +593,9 @@ int32_t Game_SetDisplayResolution(void) {
  * @fidelity EXACT
  */
 void Game_SetDisplayLowRes(void) {
-    g_gameWidth553000 = 320;
-    g_gameHeight563C10 = 200;
-    Gfx_ConfigureDispatch(g_gameSurfaceBuffer563DB0, 320, 320, 200, 8);
+    g_gameWidth = 320;
+    g_gameHeight = 200;
+    Gfx_ConfigureDispatch(g_gameSurfaceBuffer, 320, 320, 200, 8);
 }
 
 extern uint8_t *g_gameViewGradientTable; /* VA 0x00553080 */
@@ -673,12 +673,12 @@ void Game_InitViewGradientTable(void) {
 
 extern uint8_t g_gameColorLookupBuffer[131072]; /* VA 0x00619330 */
 extern uint8_t * volatile g_pGameColorLookup; /* VA 0x00525E64; shared PE zero region */
-extern uint8_t g_gamePaletteBuffer553470[768]; /* VA 0x00553470 */
-extern int32_t g_gameWidth553000; /* VA 0x00553000 */
-extern int32_t g_gameHeight563C10; /* VA 0x00563C10 */
-extern uint8_t g_gameSurfaceBuffer563DB0[480000]; /* VA 0x00563DB0 */
+extern uint8_t g_gamePaletteBuffer[768]; /* VA 0x00553470 */
+extern int32_t g_gameWidth; /* VA 0x00553000 */
+extern int32_t g_gameHeight; /* VA 0x00563C10 */
+extern uint8_t g_gameSurfaceBuffer[480000]; /* VA 0x00563DB0 */
 extern const int32_t * volatile g_pSysGfxSpriteTable; /* VA 0x00563C58 */
-extern volatile uint32_t g_gameStateArray54F920[10]; /* VA 0x0054F920, shared PE zero region */
+extern volatile uint32_t g_gameStateArray[10]; /* VA 0x0054F920, shared PE zero region */
 
 /*
  * @original Game_InitResources (IGN_WIN.EXE @ 0x00417EA0, platform.c)
@@ -720,11 +720,11 @@ int32_t Game_InitResources(void) {
         exit(0);
     }
 
-    memset(g_gamePaletteBuffer553470, 0, sizeof(g_gamePaletteBuffer553470));
-    Gfx_SetPaletteNative(g_gamePaletteBuffer553470);
-    g_gameWidth553000 = 320;
-    g_gameHeight563C10 = 200;
-    Gfx_ConfigureDispatch(g_gameSurfaceBuffer563DB0, 320, 320, 200, 8);
+    memset(g_gamePaletteBuffer, 0, sizeof(g_gamePaletteBuffer));
+    Gfx_SetPaletteNative(g_gamePaletteBuffer);
+    g_gameWidth = 320;
+    g_gameHeight = 200;
+    Gfx_ConfigureDispatch(g_gameSurfaceBuffer, 320, 320, 200, 8);
 
     g_pSysGfxSpriteTable = g_sysGfxSpriteTableData;
     Log_Init();
@@ -774,7 +774,7 @@ int32_t Game_InitResources(void) {
     Game_SetDisplayResolution();
 
     for (i = 0; i < 10; i++) {
-        g_gameStateArray54F920[i] = 0;
+        g_gameStateArray[i] = 0;
     }
 
     Joystick_InitDevices();

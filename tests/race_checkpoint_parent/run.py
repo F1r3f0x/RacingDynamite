@@ -30,7 +30,7 @@ GROUND = 0x765600
 END = 0x766000
 
 DATA = {
-    '_g_raceCheckpointCount54F954': 0x54f954,
+    '_g_raceCheckpointCount': 0x54f954,
     '_g_raceCheckpointRecords': 0x54f904,
     '_g_NumRacers': 0x6192f0,
     '_g_pGameRacerStates': 0x5daffc,

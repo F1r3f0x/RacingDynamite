@@ -13,8 +13,8 @@
     "Modeled pool, formatting, file, log, exit and scene boundaries. No malformed aliases, invalid matching IDs, initial allocation faults, full stage execution or live playback."
   ],
   "fixtures": {
-    "tests/ghost_load/run.py": "ea936d454f42267cf2fbd66847e243f5a669aa473e29d30efab276f40c448b18",
-    "tests/ghost_load/caller.c": "6185cfdad99525c537ca374d36642ba4d569d4d4b3d5333a4629792a51e85317",
+    "tests/ghost_load/run.py": "0cd859846c57d12459b834c94a186e996124644e96f55326232fbd46d54881c3",
+    "tests/ghost_load/caller.c": "e5976e1f96962f42ef2f19bd5fc746344da58e57dbb6f2e2bf90bc46666ff721",
     "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
     "tests/font_scan/contract.py": "cbf095437b152f8ff33f0a735545b43c35afc7266c56aa34692858ef423128f4",
     "tools/port_harness_v2.py": "6d1d0b94e244847d7cf02e4edf0c2e385d6382aacfc1a9dddf38cfc4b44f2715",
@@ -26,13 +26,13 @@
     "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
   },
   "review": {
-    "commit": "45150c92bc81d1815958a1ca1e936721819859d9",
+    "commit": "01e57e087234991544a8d7fa58b29ab7a9f112ab",
     "source_snapshot_kind": "tree",
-    "source_ref": "refs/candidates/rename-small-and-race-v1",
-    "result": "build/ghost-load/b52b25389c334c778172ae8d26db8b43/result.json",
-    "result_sha256": "e2db15dc10fbc89e06e4a3e6a21f9b3f61b61eb036b5fe4fa99c2612fdb4768a",
-    "owner_sha256": "a3b03e24dacf60841ed538bfa8a619fd3a520c270838dc3d335a79e9462ab8b9",
-    "link_report_sha256": "b6f8dce9c04496db2136995069892bde2775574d5d96984d89de5909a102a6ff",
+    "source_ref": "refs/candidates/rename-final-v1",
+    "result": "build/ghost-load/28ff73e3e5d840cf943babeb8fe1aa8f/result.json",
+    "result_sha256": "6541c6bc72fec2c42446992af8b8428384b9279df5bee5b10074d7d5c15df645",
+    "owner_sha256": "29cad5ed9631c7bc89167007338fd80b8042d5e28004363c8540cb92922afaa4",
+    "link_report_sha256": "1a4b9ac265f85ea8172589249b3cc1ef4f97c9e3b0806e4e798196946346ce9f",
     "cases_sha256": "b642469f61ee533ba17cf845f7ec2863bac177199ad876e606f387b547c2b36c",
     "cases": 15,
     "mutation_detections": 2,

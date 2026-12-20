@@ -14,13 +14,13 @@ int main(void)
 {
     volatile int32_t *mesh = (volatile int32_t *)(g_raceChangedCarMeshScratch + 8000);
     g_soundDisabled = 1;
-    g_leaderVehicle4949A4 = 0;
+    g_leaderVehicle = 0;
     g_pGamePlayers = players[0];
     players[1][0] = 3;
-    g_ghostCarModels5DB000[3] = (const volatile LisaObjectMesh *)model;
+    g_ghostCarModels[3] = (const volatile LisaObjectMesh *)model;
     g_pGameRacerStates = racers[0];
     *(double *)racers[1] = 10000.5;
-    g_pRaceCarDescriptors5DB02C = descriptors;
+    g_pRaceCarDescriptors = descriptors;
     descriptors[1].object = &object;
     Race_ResetVehicleMesh(1);
     if (object.option_a != 101) return 83;

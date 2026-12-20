@@ -8,7 +8,7 @@ from matching_core import Coff
 from port_leaf_contract import bind_body
 
 TARGET=0x459d40;CALLER=0x404610;CALL=0x404673;API=0x710000;IAT=0x64c3f4
-PUBLIC={'_g_multiplayerMode':0x50f9e4,'_g_networkState4baaf8':0x4baaf8,'_g_networkState4baafc':0x4baafc,'_g_networkPlayerCount':0x50f7a8,'_g_networkEnumCount':0x510bec,'_g_networkState4bab00':0x4bab00,'_g_networkLocalState':0x50f810,'_g_networkPlayerIds':0x50f7b0,'_g_networkEnumActive':0x50f988,'_g_networkEnumPlayerIds':0x50f8d8,'_g_networkEnumRecords':0x50f9f0,'_g_networkPlayerRecords':0x5102f0,'_g_nativeWindowInstance':0x4c5398,'_Network_DialogProcedure@16':0x45a3c0,'__imp__DialogBoxParamA@20':IAT}
+PUBLIC={'_g_multiplayerMode':0x50f9e4,'_g_networkFlagPrimary':0x4baaf8,'_g_networkFlagSecondary':0x4baafc,'_g_networkPlayerCount':0x50f7a8,'_g_networkEnumCount':0x510bec,'_g_networkSessionActive':0x4bab00,'_g_networkLocalState':0x50f810,'_g_networkPlayerIds':0x50f7b0,'_g_networkEnumActive':0x50f988,'_g_networkEnumPlayerIds':0x50f8d8,'_g_networkEnumRecords':0x50f9f0,'_g_networkPlayerRecords':0x5102f0,'_g_nativeWindowInstance':0x4c5398,'_Network_DialogProcedure@16':0x45a3c0,'__imp__DialogBoxParamA@20':IAT}
 class Oracle(OriginalImage):
  def __init__(self,root):
   super().__init__(root,TARGET,205,'605c37e7aefabf0a4ed43779b7f95562ea58ccede176a92805b6d75387350c00',CALLER,CALL,290,'f700152c6fb9fc9e1952464ea062ee0dbeba544a3cea1323b659c706019c04ff')
@@ -64,4 +64,4 @@ class Oracle(OriginalImage):
    assert tuple(e.reg_read(r) for r in PRESERVED)==VALUES and (e.reg_read(UC_X86_REG_EFLAGS)>>10)&1==c['df']
   return dict(final=dict(faults=faults,eax=e.reg_read(UC_X86_REG_EAX) if not faults else None,flags=e.reg_read(UC_X86_REG_EFLAGS)&0x400 if not faults else None,fp=([e.reg_read(r) for r in (UC_X86_REG_FPCW,UC_X86_REG_FPSW,UC_X86_REG_FPTAG)]+[e.reg_read(UC_X86_REG_FP7-i) for i in range(c.get('depth',0))]) if not faults else None,memory=memory_digest(e,0x400000,self.size),network_region=bytes(e.mem_read(0x50f700,0x1500)).hex(),scalar_region=bytes(e.mem_read(0x4baaf8,12)).hex()),accesses=trace)
 def linked_body(raw):
- return bind_body(Coff(raw).function('_sub_00459D40'),CANDIDATE,{},PUBLIC)
+ return bind_body(Coff(raw).function('_Network_ResetSetupDialogState'),CANDIDATE,{},PUBLIC)

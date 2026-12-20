@@ -4,7 +4,7 @@
 #include "race_weather_geometry.h"
 #include "surface.h"
 
-extern volatile int32_t g_weatherVoices525E50[2];
+extern volatile int32_t g_weatherVoices[2];
 extern void Race_UpdateWeatherGeometry(void);
 
 static int noop_set_palette(const unsigned char *rgb) { (void)rgb; return 0; }
@@ -25,7 +25,7 @@ int main(void)
     g_pTrackCOL = s_col;
     g_pGameRacerStates = s_racers;
     g_pRainMesh_P2 = (int32_t *)s_rain;
-    g_weatherMesh563C30 = (int32_t *)s_snow;
+    g_weatherMesh = (int32_t *)s_snow;
     g_WeatherType = 1;
     g_WeatherViewportCount = 0;
     g_IsSplitScreen = 0;

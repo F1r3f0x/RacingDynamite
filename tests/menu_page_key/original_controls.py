@@ -20,7 +20,7 @@ def check(case,observation):
     credit=1080. if case.get('effect')=='cheat-credit' else case.get('credit',0.)
     if credit>=1080.:
         assert final['result']==0x441 and calls==[['call','_Menu_UpdateCheatCodes',[]]]
-        assert writes[:3]==[['write',CREDIT,4,0],['write',CREDIT+4,4,0],['write',PUBLIC['_g_menuUnknown4be58c'],4,1]]
+        assert writes[:3]==[['write',CREDIT,4,0],['write',CREDIT+4,4,0],['write',PUBLIC['_g_menuStateSlot08'],4,1]]
         controls['credit_suppression']=1
         return controls
     preview=case.get('preview',0.)
@@ -28,7 +28,7 @@ def check(case,observation):
         assert final['result']==0x441
         assert [e[1] for e in calls]==['_Menu_UpdateCheatCodes','_Gfx_SetPaletteNative','_Audio_ResolveVoiceHandle','_Audio_ResolveVoiceHandle','_Audio_SilenceOutputThunk']
         assert calls[1][2]==[DATA+0xd000] and [e[2] for e in calls[2:4]]==[[1],[2]]
-        at=next(i for i,e in enumerate(trace) if e[:3]==['read',PUBLIC['_g_menuUnknown4be580'],4])
+        at=next(i for i,e in enumerate(trace) if e[:3]==['read',PUBLIC['_g_menuPaletteBufferPrimary'],4])
         assert trace[at+1:at+3]==[['write',PREVIEW,4,0],['write',PREVIEW+4,4,0x4093f800]]
         for handle in (1,2):
             expected=[] if case.get('null_voice')==handle else [['write',DATA+0xb000+handle*64+16,4,0]]

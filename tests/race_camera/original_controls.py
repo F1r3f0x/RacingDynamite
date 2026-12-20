@@ -47,7 +47,7 @@ def render(root,candidate):
     if op.type!=CS_OP_MEM or not i.disp_size:continue
     a=op.mem.disp&0xffffffff
     if not 0x400000<=a<0x400000+p.OPTIONAL_HEADER.SizeOfImage:continue
-    choices=[(n,va) for n,va in BINDINGS.items() if a==va or n=='_g_carSpeedThresholds492418' and va<=a<va+96 or n=='_g_carSpeedScales492478' and va<=a<va+96 or n=='_g_carCameraDivisors4924D8' and va<=a<va+48];assert len(choices)==1 and i.disp_size==4
+    choices=[(n,va) for n,va in BINDINGS.items() if a==va or n=='_g_carSpeedThresholds' and va<=a<va+96 or n=='_g_carSpeedScales' and va<=a<va+96 or n=='_g_carCameraDivisors' and va<=a<va+48];assert len(choices)==1 and i.disp_size==4
     n,va=choices[0];off=i.address-(0x400000+rva)+i.disp_offset;assert struct.unpack_from('<I',code,off)[0]==a;refs.append((off,n,a-va))
   assert {n for off,n,delta in refs}==set(Oracle(root,rva).bindings)
   tag='vehicle' if helper==0 else 'smoothing';lines += ['static const unsigned char original_'+tag+'[] = {'+','.join(str(v) for v in code)+'};','static const ReferenceOperand operands_'+tag+'[] = {'+','.join('{'+str(off)+',(const void *)&'+n[1:]+','+str(delta)+'}' for off,n,delta in refs)+'};'];functions[tag]=dict(rva=rva,bytes=size,sha256=sha,absolute_operands=refs)

@@ -14,8 +14,8 @@
     "Dead original FPU comparison against g_contactsSupportMargin (20.0) at 0x426fb3 whose flags are overwritten without branching, and unused front/rear/left/right wheel height sums."
   ],
   "fixtures": {
-    "tests/race_vehicle_contacts/run.py": "1f638b2aef48904910a672fc61a4cc4fe00f29bd63110759c5f5dd819855f261",
-    "tests/race_vehicle_contacts/caller.c": "57b2e4d641d14534183bcc9a25099a82a5548bbcb8e59ff757b6fd94238eaa3d",
+    "tests/race_vehicle_contacts/run.py": "7116eabfd27d6ee93f6d172aec498a9896f6d9b73383fa35c13cab94185608d3",
+    "tests/race_vehicle_contacts/caller.c": "354132e035f3a3abd33f60b2dc2570b1621f08e99a5fb7ae34c7c69472a32977",
     "tests/integer_edges/run.py": "358d6a88b96fca49e4da817f5f6766bd7e94ef09abccff1404cb66cbf3b25dfb",
     "tests/font_scan/contract.py": "cbf095437b152f8ff33f0a735545b43c35afc7266c56aa34692858ef423128f4",
     "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
@@ -28,13 +28,13 @@
     "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
   },
   "review": {
-    "commit": "45150c92bc81d1815958a1ca1e936721819859d9",
+    "commit": "01e57e087234991544a8d7fa58b29ab7a9f112ab",
     "source_snapshot_kind": "tree",
-    "source_ref": "refs/candidates/rename-small-and-race-v1",
-    "result": "build/race-vehicle-contacts/0845087c8e9d492d9690b5b45dcb6a09/result.json",
-    "result_sha256": "84d0cbb2ede1f957991f1af1dc0dd1249671772bed1d7d21c8ad9664783a49da",
-    "owner_sha256": "26696c9f23fd9d9c7c0c669f89e3f0ea8fad68b42e782021780da503f99f8844",
-    "link_report_sha256": "b6f8dce9c04496db2136995069892bde2775574d5d96984d89de5909a102a6ff",
+    "source_ref": "refs/candidates/rename-final-v1",
+    "result": "build/race-vehicle-contacts/dd72c7dc759440c2bfd4eda784f3ceb9/result.json",
+    "result_sha256": "83a9afd230a81322c3824bc425e6d1e35411653de704d7f642de3e8d875936cd",
+    "owner_sha256": "a69ca43ecc5b894cf5fb6c50c5ffcdca44c9a557740e44988a36a7539399d93e",
+    "link_report_sha256": "1a4b9ac265f85ea8172589249b3cc1ef4f97c9e3b0806e4e798196946346ce9f",
     "cases_sha256": "25a9bd6c420d96603110f2523b54fb28f104b88c8f7934bd3c2c03472eda2d52",
     "cases": 12,
     "mutation_detections": 1,

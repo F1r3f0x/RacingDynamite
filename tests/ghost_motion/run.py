@@ -21,10 +21,10 @@ CAR, WHEELS, MODELS, DESC = 0x6016a0, 0x525ea0, 0x552e60, 0x525e40
 HEAP, ARRAY, SAMPLE, END = 0x800000, 0x801000, 0x802000, 0x803000
 CALLS = dict(__ftol=FTOL, _Lisa_MoveDynamicObject=MOVE, _Lisa_UpdateObjectSpatialGrid=UPDATE,
              _Log_Printf=LOG)
-DATA = dict(_g_raceTrialLimitFlag563C60=0x563c60, _g_raceOrderingElapsedTime5285D8=0x5285d8,
-            _g_raceOrderingTrackIndex552F54=0x552f54, _g_pRaceOrderingTrackRecords563D7C=0x563d7c,
-            _g_ghostCarId563D30=0x563d30, _g_ghostDescriptors525E40=DESC, _g_ghostCarMesh6016A0=CAR,
-            _g_ghostWheelMeshes525EA0=WHEELS, _g_ghostWheelModels552E60=MODELS,
+DATA = dict(_g_raceTrialLimitFlag=0x563c60, _g_raceOrderingElapsedTime=0x5285d8,
+            _g_raceOrderingTrackIndex=0x552f54, _g_pRaceOrderingTrackRecords=0x563d7c,
+            _g_ghostCarId=0x563d30, _g_ghostDescriptors=DESC, _g_ghostCarMesh=CAR,
+            _g_ghostWheelMeshes=WHEELS, _g_ghostWheelModels=MODELS,
             _g_ghostRecordAngleScale=0x47ad00, _g_ghostAnimationScale=0x47ad08,
             _g_ghostAnimationAmplitude=0x47ad10, _g_ghostWheelPhaseShift=0x47ad18,
             _g_ghostRadiansToDegrees=0x47ad20, _g_ghostDescriptorAngleScale=0x47ad28,

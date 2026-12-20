@@ -10,9 +10,9 @@
 #include <stdlib.h>
 #include <string.h>
 extern int32_t g_raceParticlePriorities[12];
-extern int32_t g_raceRandomParticleFrames[][4],g_raceEffectFrames498118[][4];
-extern volatile float g_racePathTimer563D64;
-extern volatile int32_t g_raceCheckpointCount54F954,g_raceDopplerCount563CF0,g_raceEnvironmentalCount563D78,g_raceWeatherParticleCount552F78;
+extern int32_t g_raceRandomParticleFrames[][4],g_raceEffectFrames[][4];
+extern volatile float g_racePathTimer;
+extern volatile int32_t g_raceCheckpointCount,g_raceDopplerCount,g_raceEnvironmentalCount,g_raceWeatherParticleCount;
 extern const volatile double g_raceEliminationFixed,g_raceEliminationVelocity,g_raceEliminationFrameJitter,g_raceEliminationSpinRange,g_raceEliminationSpinBias,g_raceEliminationAngleScale,g_raceEliminationChance,g_raceEliminationExtraSpinRange,g_raceEliminationExtraSpinBias;
 typedef struct ReferenceOperand {uint32_t offset;const void *address;uint32_t addend,kind;} ReferenceOperand;
 #include "reference.h"
@@ -163,9 +163,9 @@ static void setup(const EliminationInput *in)
  *(uint32_t *)(racers+in->index*18508+0x39c)=0;
  if(pool_mode)for(i=0;i<200;i++)g_SceneryParticles[i].type=pool_mode==1?9:2;
  active_index=in->index;
- g_pGameRacerStates=racers;g_NumRacers=3;g_resetEliminationCount527F24=0;
- g_leaderVehicle4949A4=0;g_IsSplitScreen=0;g_pRaceNotifications=notices;g_CurrentTrackIndex=0;g_gameMode527F6C=3;
- g_racePathTimer563D64=-1000.0f;g_raceCheckpointCount54F954=0;g_raceDopplerCount563CF0=0;g_raceEnvironmentalCount563D78=0;g_raceWeatherParticleCount552F78=0;
+ g_pGameRacerStates=racers;g_NumRacers=3;g_resetEliminationCount=0;
+ g_leaderVehicle=0;g_IsSplitScreen=0;g_pRaceNotifications=notices;g_CurrentTrackIndex=0;g_gameMode=3;
+ g_racePathTimer=-1000.0f;g_raceCheckpointCount=0;g_raceDopplerCount=0;g_raceEnvironmentalCount=0;g_raceWeatherParticleCount=0;
  g_RaceTimer=0.0;g_RaceTimer_P2=-1.0;
  srand(in->seed);
  for(i=0;i<8;i++)guard[i]=0x1badcafeu^(i*0x1234567u);
@@ -185,11 +185,11 @@ static void observe(EliminationResult *out,const EliminationInput *in)
   if(pool_mode==1||i>=in->packets)continue;
   if(q->vel_y!=1024||q->drag!=1024||q->gravity||q->field_28||q->field_40||q->field_54||q->field_5c!=0x6b6b6b6b||q->field_60!=0x6b6b6b6b)fail(23);
   if(i<2){if(q->field_24!=7||q->field_2c!=512||q->rot_x!=0x3e800||q->rot_y!=-6144||q->rot_z!=(int32_t)(uintptr_t)g_raceRandomParticleFrames||q->field_58!=14)fail(24);}
-  else if(q->field_24!=5||q->field_2c!=0x133||q->rot_x!=0x25800||q->rot_y!=0x1000||q->rot_z!=(int32_t)(uintptr_t)g_raceEffectFrames498118||q->field_58!=25)fail(25);
+  else if(q->field_24!=5||q->field_2c!=0x133||q->rot_x!=0x25800||q->rot_y!=0x1000||q->rot_z!=(int32_t)(uintptr_t)g_raceEffectFrames||q->field_58!=25)fail(25);
  }
  memset(out,0,sizeof(*out));memcpy(out->particles,g_SceneryParticles,sizeof(g_SceneryParticles));memcpy(out->scratch,(const void *)&g_raceParticleScratch,100);memcpy(out->racers,racers,sizeof(racers));memcpy(out->notices,notices,sizeof(notices));memcpy(out->priorities,g_raceParticlePriorities,48);out->next_random=next;out->seed_before_next=seed_before;out->seed_after_next=seed_after;
  out->roots[0]=(uint32_t)(uintptr_t)g_pGameRacerStates;out->roots[1]=(uint32_t)(uintptr_t)g_pRaceNotifications;
- out->config[0]=g_NumRacers;out->config[1]=g_resetEliminationCount527F24;out->config[2]=g_leaderVehicle4949A4;out->config[3]=g_IsSplitScreen;out->config[4]=g_CurrentTrackIndex;out->config[5]=g_gameMode527F6C;memcpy(out->config+6,(const void *)&g_racePathTimer563D64,4);memcpy(out->config+7,(const void *)&g_RaceTimer,8);memcpy(out->config+9,(const void *)&g_RaceTimer_P2,8);out->config[11]=g_raceCheckpointCount54F954;out->config[12]=g_raceDopplerCount563CF0;out->config[13]=g_raceEnvironmentalCount563D78;out->config[14]=g_raceWeatherParticleCount552F78;
+ out->config[0]=g_NumRacers;out->config[1]=g_resetEliminationCount;out->config[2]=g_leaderVehicle;out->config[3]=g_IsSplitScreen;out->config[4]=g_CurrentTrackIndex;out->config[5]=g_gameMode;memcpy(out->config+6,(const void *)&g_racePathTimer,4);memcpy(out->config+7,(const void *)&g_RaceTimer,8);memcpy(out->config+9,(const void *)&g_RaceTimer_P2,8);out->config[11]=g_raceCheckpointCount;out->config[12]=g_raceDopplerCount;out->config[13]=g_raceEnvironmentalCount;out->config[14]=g_raceWeatherParticleCount;
  out->cw=*(uint16_t *)after_fp;out->sw=*(uint16_t *)(after_fp+4)&0x383f;out->tag=*(uint16_t *)(after_fp+8);if(incoming_depth)memcpy(out->live_fp,after_fp+28,20);
 }
 static uint32_t environment_word(const char *name)

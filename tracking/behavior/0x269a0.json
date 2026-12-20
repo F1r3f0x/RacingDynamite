@@ -15,8 +15,8 @@
     "No scratch capacity inference, exhaustive aliasing, unmasked exceptions, fault context, private stack bytes, volatile registers or arithmetic and x87 condition flags."
   ],
   "fixtures": {
-    "tests/mesh_reset/run.py": "ec11c506df7bd8945eb9f688d4c38cb6a3bc46620f3c128f6053948428044b8f",
-    "tests/mesh_reset/caller.c": "8c9f41f859398a3b89b509907e3188779938dbf4bcba68c49c3f1738fd4ddaf1",
+    "tests/mesh_reset/run.py": "5480cdcf6db10d0af502e1bb49397400d7fe09117e54d5064fdfe8ecafdb40e2",
+    "tests/mesh_reset/caller.c": "25add7584d5c4f419c8f451453c6d28da071eba1350b492d4b86309a746bac0e",
     "tests/font_scan/contract.py": "cbf095437b152f8ff33f0a735545b43c35afc7266c56aa34692858ef423128f4",
     "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
     "tools/port_harness_v2.py": "6d1d0b94e244847d7cf02e4edf0c2e385d6382aacfc1a9dddf38cfc4b44f2715",
@@ -28,13 +28,13 @@
     "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
   },
   "review": {
-    "commit": "45150c92bc81d1815958a1ca1e936721819859d9",
+    "commit": "01e57e087234991544a8d7fa58b29ab7a9f112ab",
     "source_snapshot_kind": "tree",
-    "source_ref": "refs/candidates/rename-small-and-race-v1",
-    "result": "build/mesh-reset/85ea2bf1f03547a6972e9db1f1114414/result.json",
-    "result_sha256": "5156bcec4ab3b91e2c3c296315aad0b4a9d1518ab2d27c845e771fca00a461c8",
-    "owner_sha256": "4ffe5846b10304048857aed3c55bd7d1d37f7d6875dd014dbd65caa79277c57b",
-    "link_report_sha256": "b6f8dce9c04496db2136995069892bde2775574d5d96984d89de5909a102a6ff",
+    "source_ref": "refs/candidates/rename-final-v1",
+    "result": "build/mesh-reset/aa8707ae421a4287beeba7277e8aba5b/result.json",
+    "result_sha256": "baf423855fbe52f9599c8e9da3fe3aa2e23cddbeafe6af259be2f7ddedbe3be3",
+    "owner_sha256": "a36f2454ebe0750f7e14b2721571d49986bb811628c500e9eb90a463e46f288a",
+    "link_report_sha256": "1a4b9ac265f85ea8172589249b3cc1ef4f97c9e3b0806e4e798196946346ce9f",
     "cases_sha256": "63efe46f6e62a184e240b8343d0b084dfdfb00142304e36b8debf39892e1e8c0",
     "cases": 156,
     "mutation_detections": 155,

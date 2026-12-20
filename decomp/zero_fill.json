@@ -348,20 +348,20 @@
         "text": "extern volatile GfxSpriteRequest *volatile g_activeSpriteRequest;"
       }
     },
-    "_g_cameraTickAccumulator563BD0": {
+    "_g_cameraTickAccumulator": {
       "rva": 1457104,
       "evidence": "docs/ghidra/windows_race_state_reset_matching.md",
       "declaration": {
         "source": "decomp/src/game_state.c",
-        "text": "extern volatile double g_cameraTickAccumulator563BD0;"
+        "text": "extern volatile double g_cameraTickAccumulator;"
       }
     },
-    "_g_cameraTickTimeElapsed563D48": {
+    "_g_cameraTickTimeElapsed": {
       "rva": 1457480,
       "evidence": "docs/ghidra/windows_race_state_reset_matching.md",
       "declaration": {
         "source": "decomp/src/game_state.c",
-        "text": "extern volatile double g_cameraTickTimeElapsed563D48;"
+        "text": "extern volatile double g_cameraTickTimeElapsed;"
       }
     },
     "_g_cdAudioMediaPresent": {
@@ -684,12 +684,12 @@
         "text": "extern FontSlot g_fonts[MAX_FONTS];"
       }
     },
-    "_g_gameFlag563BF4": {
+    "_g_gameFlag": {
       "rva": 1457140,
       "evidence": "docs/ghidra/windows_game_race_state_matching.md",
       "declaration": {
         "source": "decomp/src/platform.c",
-        "text": "extern volatile int32_t g_gameFlag563BF4;"
+        "text": "extern volatile int32_t g_gameFlag;"
       }
     },
     "_g_gameGraphicsInitErrorFlag": {
@@ -700,12 +700,12 @@
         "text": "extern volatile int32_t g_gameGraphicsInitErrorFlag;"
       }
     },
-    "_g_gameHeight563C10": {
+    "_g_gameHeight": {
       "rva": 1457168,
       "evidence": "docs/ghidra/windows_game_race_state_matching.md",
       "declaration": {
         "source": "decomp/src/platform.c",
-        "text": "extern int32_t g_gameHeight563C10;"
+        "text": "extern int32_t g_gameHeight;"
       }
     },
     "_g_gameHostQuitFlag": {
@@ -764,12 +764,12 @@
         "text": "extern volatile int32_t g_gameMenuState;"
       }
     },
-    "_g_gameMode527F6C": {
+    "_g_gameMode": {
       "rva": 1212268,
       "evidence": "docs/ghidra/windows_race_state_reset_matching.md",
       "declaration": {
         "source": "decomp/src/race.c",
-        "text": "extern volatile int32_t g_gameMode527F6C;"
+        "text": "extern volatile int32_t g_gameMode;"
       }
     },
     "_g_gameMouseCursorHandle": {
@@ -788,12 +788,12 @@
         "text": "extern volatile int32_t g_gameNetworkEventCode;"
       }
     },
-    "_g_gamePaletteBuffer553470": {
+    "_g_gamePaletteBuffer": {
       "rva": 1389680,
       "evidence": "docs/ghidra/windows_race_teardown_matching.md",
       "declaration": {
         "source": "decomp/src/platform.c",
-        "text": "extern uint8_t g_gamePaletteBuffer553470[768];"
+        "text": "extern uint8_t g_gamePaletteBuffer[768];"
       }
     },
     "_g_gamePlayerQuitFlags": {
@@ -836,28 +836,28 @@
         "text": "extern volatile MenuPersistentSettings g_gameSavedSettings;"
       }
     },
-    "_g_gameStateArray54F920": {
+    "_g_gameStateArray": {
       "rva": 1374496,
       "evidence": "docs/ghidra/windows_vehicle_setup_data_matching.md",
       "declaration": {
         "source": "decomp/src/platform.c",
-        "text": "extern volatile uint32_t g_gameStateArray54F920[10];"
+        "text": "extern volatile uint32_t g_gameStateArray[10];"
       }
     },
-    "_g_gameStateFlag5530DC": {
+    "_g_gameStateFlag": {
       "rva": 1388764,
       "evidence": "docs/ghidra/windows_game_race_state_matching.md",
       "declaration": {
         "source": "decomp/src/platform.c",
-        "text": "extern volatile int32_t g_gameStateFlag5530DC;"
+        "text": "extern volatile int32_t g_gameStateFlag;"
       }
     },
-    "_g_gameSurfaceBuffer563DB0": {
+    "_g_gameSurfaceBuffer": {
       "rva": 1457584,
       "evidence": "docs/ghidra/windows_game_race_state_matching.md",
       "declaration": {
         "source": "decomp/src/platform.c",
-        "text": "extern uint8_t g_gameSurfaceBuffer563DB0[480000];"
+        "text": "extern uint8_t g_gameSurfaceBuffer[480000];"
       }
     },
     "_g_gameSysGfxHandles": {
@@ -868,12 +868,12 @@
         "text": "extern volatile int32_t g_gameSysGfxHandles[4];"
       }
     },
-    "_g_gameWidth553000": {
+    "_g_gameWidth": {
       "rva": 1388544,
       "evidence": "docs/ghidra/windows_game_race_state_matching.md",
       "declaration": {
         "source": "decomp/src/platform.c",
-        "text": "extern int32_t g_gameWidth553000;"
+        "text": "extern int32_t g_gameWidth;"
       }
     },
     "_g_gfxMeshReadCursor": {
@@ -884,84 +884,84 @@
         "text": "extern uint8_t * volatile g_gfxMeshReadCursor;"
       }
     },
-    "_g_ghostBestTime525E44": {
+    "_g_ghostBestTime": {
       "rva": 1203780,
       "evidence": "docs/ghidra/windows_race_ghost_loader_matching.md",
       "declaration": {
         "source": "decomp/src/race_ghost_motion.c",
-        "text": "extern volatile int32_t g_ghostBestTime525E44;"
+        "text": "extern volatile int32_t g_ghostBestTime;"
       }
     },
-    "_g_ghostCarId563D30": {
+    "_g_ghostCarId": {
       "rva": 1457456,
       "evidence": "docs/ghidra/windows_race_ghost_motion_matching.md",
       "declaration": {
         "source": "decomp/src/race_ghost_motion.c",
-        "text": "extern volatile int32_t g_ghostCarId563D30;"
+        "text": "extern volatile int32_t g_ghostCarId;"
       }
     },
-    "_g_ghostCarMesh6016A0": {
+    "_g_ghostCarMesh": {
       "rva": 2102944,
       "evidence": "docs/ghidra/windows_race_ghost_motion_matching.md",
       "declaration": {
         "source": "decomp/src/race_ghost_motion.c",
-        "text": "extern volatile int32_t g_ghostCarMesh6016A0[2000];"
+        "text": "extern volatile int32_t g_ghostCarMesh[2000];"
       }
     },
-    "_g_ghostCarModels5DB000": {
+    "_g_ghostCarModels": {
       "rva": 1945600,
       "evidence": "docs/ghidra/windows_race_ghost_loader_matching.md",
       "declaration": {
         "source": "decomp/src/race_ghost_motion.c",
-        "text": "extern const volatile LisaObjectMesh * volatile g_ghostCarModels5DB000[11];"
+        "text": "extern const volatile LisaObjectMesh * volatile g_ghostCarModels[11];"
       }
     },
-    "_g_ghostDescriptors525E40": {
+    "_g_ghostDescriptors": {
       "rva": 1203776,
       "evidence": "docs/ghidra/windows_race_ghost_motion_matching.md",
       "declaration": {
         "source": "decomp/src/race_ghost_motion.c",
-        "text": "extern volatile LisaObjectDescriptor * volatile g_ghostDescriptors525E40;"
+        "text": "extern volatile LisaObjectDescriptor * volatile g_ghostDescriptors;"
       }
     },
-    "_g_ghostDisplayName601680": {
+    "_g_ghostDisplayName": {
       "rva": 2102912,
       "evidence": "docs/ghidra/windows_race_ghost_loader_matching.md",
       "declaration": {
         "source": "decomp/src/race_ghost_motion.c",
-        "text": "extern char g_ghostDisplayName601680[32];"
+        "text": "extern char g_ghostDisplayName[32];"
       }
     },
-    "_g_ghostWheelMeshes525EA0": {
+    "_g_ghostWheelMeshes": {
       "rva": 1203872,
       "evidence": "docs/ghidra/windows_race_ghost_motion_matching.md",
       "declaration": {
         "source": "decomp/src/race_ghost_motion.c",
-        "text": "extern volatile int32_t g_ghostWheelMeshes525EA0[4][0x208];"
+        "text": "extern volatile int32_t g_ghostWheelMeshes[4][0x208];"
       }
     },
-    "_g_ghostWheelModels552E60": {
+    "_g_ghostWheelModels": {
       "rva": 1388128,
       "evidence": "docs/ghidra/windows_race_ghost_motion_matching.md",
       "declaration": {
         "source": "decomp/src/race_ghost_motion.c",
-        "text": "extern volatile LisaObjectMesh * volatile g_ghostWheelModels552E60[11][4];"
+        "text": "extern volatile LisaObjectMesh * volatile g_ghostWheelModels[11][4];"
       }
     },
-    "_g_ghostWheelOffsetX5533B0": {
+    "_g_ghostWheelOffsetX": {
       "rva": 1389488,
       "evidence": "docs/ghidra/windows_race_ghost_loader_matching.md",
       "declaration": {
         "source": "decomp/src/race_ghost_motion.c",
-        "text": "extern volatile int32_t g_ghostWheelOffsetX5533B0[11][4];"
+        "text": "extern volatile int32_t g_ghostWheelOffsetX[11][4];"
       }
     },
-    "_g_ghostWheelOffsetZ553300": {
+    "_g_ghostWheelOffsetZ": {
       "rva": 1389312,
       "evidence": "docs/ghidra/windows_race_ghost_loader_matching.md",
       "declaration": {
         "source": "decomp/src/race_ghost_motion.c",
-        "text": "extern volatile int32_t g_ghostWheelOffsetZ553300[11][4];"
+        "text": "extern volatile int32_t g_ghostWheelOffsetZ[11][4];"
       }
     },
     "_g_hudFinishTransform": {
@@ -2348,36 +2348,36 @@
         "text": "extern uint8_t * volatile g_menuTexturePages[32];"
       }
     },
-    "_g_menuUnknown4be634": {
+    "_g_menuStateSlot30": {
       "rva": 779828,
       "evidence": "docs/ghidra/windows_menu_display_matching.md",
       "declaration": {
         "source": "decomp/src/menu.c",
-        "text": "extern volatile int32_t g_menuUnknown4be634;"
+        "text": "extern volatile int32_t g_menuStateSlot30;"
       }
     },
-    "_g_menuUnknown4be898": {
+    "_g_menuStateSlot48": {
       "rva": 780440,
       "evidence": "docs/ghidra/windows_menu_state_matching.md",
       "declaration": {
         "source": "decomp/src/menu.c",
-        "text": "extern uint8_t * volatile g_menuUnknown4be898;"
+        "text": "extern uint8_t * volatile g_menuStateSlot48;"
       }
     },
-    "_g_menuVehicleState4c4e44": {
+    "_g_menuVehiclePrevSelection": {
       "rva": 806468,
       "evidence": "docs/ghidra/windows_menu_control_cache_matching.md",
       "declaration": {
         "source": "decomp/src/menu.c",
-        "text": "extern volatile uint32_t g_menuVehicleState4c4e44;"
+        "text": "extern volatile uint32_t g_menuVehiclePrevSelection;"
       }
     },
-    "_g_menuVehicleState4c4e58": {
+    "_g_menuVehiclePreviewMode": {
       "rva": 806488,
       "evidence": "docs/ghidra/windows_menu_control_cache_matching.md",
       "declaration": {
         "source": "decomp/src/menu.c",
-        "text": "extern volatile uint16_t g_menuVehicleState4c4e58;"
+        "text": "extern volatile uint16_t g_menuVehiclePreviewMode;"
       }
     },
     "_g_mixerBinding": {
@@ -3036,12 +3036,12 @@
         "text": "extern uint8_t * volatile g_pActiveTAB;"
       }
     },
-    "_g_pCarNameHandles553788": {
+    "_g_pCarNameHandles": {
       "rva": 1390472,
       "evidence": "docs/ghidra/windows_race_vehicle_object_update.md",
       "declaration": {
         "source": "decomp/src/game_state.c",
-        "text": "extern uint8_t * volatile g_pCarNameHandles553788;"
+        "text": "extern uint8_t * volatile g_pCarNameHandles;"
       }
     },
     "_g_pCarsMSH": {
@@ -3084,20 +3084,20 @@
         "text": "extern uint8_t * volatile g_pGameRacerStates;"
       }
     },
-    "_g_pGameSurfaceBuffer563D40": {
+    "_g_pGameSurfaceBuffer": {
       "rva": 1457472,
       "evidence": "docs/ghidra/windows_race_results_helpers.md",
       "declaration": {
         "source": "decomp/src/race.c",
-        "text": "extern uint8_t * volatile g_pGameSurfaceBuffer563D40;"
+        "text": "extern uint8_t * volatile g_pGameSurfaceBuffer;"
       }
     },
-    "_g_pHudFontData525E58": {
+    "_g_pHudFontData": {
       "rva": 1203800,
       "evidence": "docs/ghidra/windows_race_hud_loading_matching.md",
       "declaration": {
         "source": "decomp/src/race.c",
-        "text": "extern const uint8_t * volatile g_pHudFontData525E58;"
+        "text": "extern const uint8_t * volatile g_pHudFontData;"
       }
     },
     "_g_pLisaShadeTable": {
@@ -3116,52 +3116,52 @@
         "text": "extern uint8_t * volatile g_pLisaTransparencyLUT;"
       }
     },
-    "_g_pRaceCarDescriptors5DB02C": {
+    "_g_pRaceCarDescriptors": {
       "rva": 1945644,
       "evidence": "docs/ghidra/windows_race_dynamic_object_state.md",
       "declaration": {
         "source": "decomp/src/race.c",
-        "text": "extern volatile LisaObjectDescriptor * volatile g_pRaceCarDescriptors5DB02C;"
+        "text": "extern volatile LisaObjectDescriptor * volatile g_pRaceCarDescriptors;"
       }
     },
-    "_g_pRaceModel7Descriptors552F70": {
+    "_g_pRaceModel7Descriptors": {
       "rva": 1388400,
       "evidence": "docs/ghidra/windows_race_dynamic_object_state.md",
       "declaration": {
         "source": "decomp/src/race.c",
-        "text": "extern volatile LisaObjectDescriptor * volatile g_pRaceModel7Descriptors552F70;"
+        "text": "extern volatile LisaObjectDescriptor * volatile g_pRaceModel7Descriptors;"
       }
     },
-    "_g_pRaceOrderingTrackRecords563D7C": {
+    "_g_pRaceOrderingTrackRecords": {
       "rva": 1457532,
       "evidence": "docs/ghidra/windows_race_state_reset_matching.md",
       "declaration": {
         "source": "decomp/src/race.c",
-        "text": "extern uint8_t * volatile g_pRaceOrderingTrackRecords563D7C;"
+        "text": "extern uint8_t * volatile g_pRaceOrderingTrackRecords;"
       }
     },
-    "_g_pRaceShadowDescriptors552F20": {
+    "_g_pRaceShadowDescriptors": {
       "rva": 1388320,
       "evidence": "docs/ghidra/windows_race_dynamic_object_state.md",
       "declaration": {
         "source": "decomp/src/race.c",
-        "text": "extern volatile LisaObjectDescriptor * volatile g_pRaceShadowDescriptors552F20;"
+        "text": "extern volatile LisaObjectDescriptor * volatile g_pRaceShadowDescriptors;"
       }
     },
-    "_g_pRaceWheelDescriptors552FBC": {
+    "_g_pRaceWheelDescriptors": {
       "rva": 1388476,
       "evidence": "docs/ghidra/windows_race_dynamic_object_state.md",
       "declaration": {
         "source": "decomp/src/race.c",
-        "text": "extern volatile LisaObjectDescriptor * volatile g_pRaceWheelDescriptors552FBC;"
+        "text": "extern volatile LisaObjectDescriptor * volatile g_pRaceWheelDescriptors;"
       }
     },
-    "_g_pRaceWheelModelGeometry563DA4": {
+    "_g_pRaceWheelModelGeometry": {
       "rva": 1457572,
       "evidence": "docs/ghidra/windows_race_dynamic_object_state.md",
       "declaration": {
         "source": "decomp/src/race.c",
-        "text": "extern volatile RaceWheelModelGeometry * volatile g_pRaceWheelModelGeometry563DA4;"
+        "text": "extern volatile RaceWheelModelGeometry * volatile g_pRaceWheelModelGeometry;"
       }
     },
     "_g_pRacerStats": {
@@ -3188,12 +3188,12 @@
         "text": "extern LisaObjectDescriptor * volatile g_pSceneryObjectDescriptors;"
       }
     },
-    "_g_pShadeTable5DFE64": {
+    "_g_pShadeTable": {
       "rva": 1965668,
       "evidence": "docs/ghidra/windows_game_race_state_matching.md",
       "declaration": {
         "source": "decomp/src/race.c",
-        "text": "extern uint8_t * volatile g_pShadeTable5DFE64;"
+        "text": "extern uint8_t * volatile g_pShadeTable;"
       }
     },
     "_g_pSkidObjectDescriptors": {
@@ -3372,20 +3372,20 @@
         "text": "extern volatile unsigned char g_raceBodyProjection[];"
       }
     },
-    "_g_raceBoomTexture553108": {
+    "_g_raceBoomTexture": {
       "rva": 1388808,
       "evidence": "docs/ghidra/windows_race_texture_page_loader.md",
       "declaration": {
         "source": "decomp/src/race.c",
-        "text": "extern uint8_t * volatile g_raceBoomTexture553108;"
+        "text": "extern uint8_t * volatile g_raceBoomTexture;"
       }
     },
-    "_g_raceCarsTexture5530F4": {
+    "_g_raceCarsTexture": {
       "rva": 1388788,
       "evidence": "docs/ghidra/windows_race_texture_page_loader.md",
       "declaration": {
         "source": "decomp/src/race.c",
-        "text": "extern uint8_t * volatile g_raceCarsTexture5530F4;"
+        "text": "extern uint8_t * volatile g_raceCarsTexture;"
       }
     },
     "_g_raceChangedCarMeshScratch": {
@@ -3404,12 +3404,12 @@
         "text": "extern volatile float g_raceCheckpointCarPolygon[4][2];"
       }
     },
-    "_g_raceCheckpointCount54F954": {
+    "_g_raceCheckpointCount": {
       "rva": 1374548,
       "evidence": "docs/ghidra/windows_race_particle_gateway.md",
       "declaration": {
         "source": "decomp/src/race.c",
-        "text": "extern volatile int32_t g_raceCheckpointCount54F954;"
+        "text": "extern volatile int32_t g_raceCheckpointCount;"
       }
     },
     "_g_raceCheckpointObjectPolygon": {
@@ -3532,52 +3532,52 @@
         "text": "extern volatile uint32_t g_raceControlRawSecond;"
       }
     },
-    "_g_raceDarkSmokeTexture553104": {
+    "_g_raceDarkSmokeTexture": {
       "rva": 1388804,
       "evidence": "docs/ghidra/windows_race_texture_page_loader.md",
       "declaration": {
         "source": "decomp/src/race.c",
-        "text": "extern uint8_t * volatile g_raceDarkSmokeTexture553104;"
+        "text": "extern uint8_t * volatile g_raceDarkSmokeTexture;"
       }
     },
-    "_g_raceDeltaTime563D80": {
+    "_g_raceDeltaTime": {
       "rva": 1457536,
       "evidence": "docs/ghidra/windows_race_countdown_matching.md",
       "declaration": {
         "source": "decomp/src/game_state.c",
-        "text": "extern volatile double g_raceDeltaTime563D80;"
+        "text": "extern volatile double g_raceDeltaTime;"
       }
     },
-    "_g_raceDivSpriteTexture5530F8": {
+    "_g_raceDivSpriteTexture": {
       "rva": 1388792,
       "evidence": "docs/ghidra/windows_race_texture_page_loader.md",
       "declaration": {
         "source": "decomp/src/race.c",
-        "text": "extern uint8_t * volatile g_raceDivSpriteTexture5530F8;"
+        "text": "extern uint8_t * volatile g_raceDivSpriteTexture;"
       }
     },
-    "_g_raceDopplerCount563CF0": {
+    "_g_raceDopplerCount": {
       "rva": 1457392,
       "evidence": "docs/ghidra/windows_race_particle_gateway.md",
       "declaration": {
         "source": "decomp/src/race.c",
-        "text": "extern volatile int32_t g_raceDopplerCount563CF0;"
+        "text": "extern volatile int32_t g_raceDopplerCount;"
       }
     },
-    "_g_raceDopplerSources553078": {
+    "_g_raceDopplerSources": {
       "rva": 1388664,
       "evidence": "docs/ghidra/windows_race_doppler_update.md",
       "declaration": {
         "source": "decomp/src/race.c",
-        "text": "extern volatile RaceDopplerSource * volatile g_raceDopplerSources553078;"
+        "text": "extern volatile RaceDopplerSource * volatile g_raceDopplerSources;"
       }
     },
-    "_g_raceEnvironmentalCount563D78": {
+    "_g_raceEnvironmentalCount": {
       "rva": 1457528,
       "evidence": "docs/ghidra/windows_race_particle_gateway.md",
       "declaration": {
         "source": "decomp/src/race.c",
-        "text": "extern volatile int32_t g_raceEnvironmentalCount563D78;"
+        "text": "extern volatile int32_t g_raceEnvironmentalCount;"
       }
     },
     "_g_raceEnvironmentalSources": {
@@ -3588,52 +3588,52 @@
         "text": "extern volatile RaceEnvironmentalSource * volatile g_raceEnvironmentalSources;"
       }
     },
-    "_g_raceExSmokeTexture55310C": {
+    "_g_raceExSmokeTexture": {
       "rva": 1388812,
       "evidence": "docs/ghidra/windows_race_texture_page_loader.md",
       "declaration": {
         "source": "decomp/src/race.c",
-        "text": "extern uint8_t * volatile g_raceExSmokeTexture55310C;"
+        "text": "extern uint8_t * volatile g_raceExSmokeTexture;"
       }
     },
-    "_g_raceExitFlag563D88": {
+    "_g_raceExitFlag": {
       "rva": 1457544,
       "evidence": "docs/ghidra/windows_input_process_race_hotkeys.md",
       "declaration": {
         "source": "decomp/src/game_state.c",
-        "text": "extern volatile int32_t g_raceExitFlag563D88;"
+        "text": "extern volatile int32_t g_raceExitFlag;"
       }
     },
-    "_g_raceFadedPalette4CD8A8": {
+    "_g_raceFadedPalette": {
       "rva": 841896,
       "evidence": "docs/ghidra/windows_palette_particle.md",
       "declaration": {
         "source": "decomp/src/race.c",
-        "text": "extern uint8_t g_raceFadedPalette4CD8A8[768];"
+        "text": "extern uint8_t g_raceFadedPalette[768];"
       }
     },
-    "_g_raceFirstPositionX5530BC": {
+    "_g_raceFirstPositionX": {
       "rva": 1388732,
       "evidence": "docs/ghidra/windows_vehicle_setup_data_matching.md",
       "declaration": {
         "source": "decomp/include/race_vehicle_setup.h",
-        "text": "extern volatile int32_t g_raceFirstPositionX5530BC;"
+        "text": "extern volatile int32_t g_raceFirstPositionX;"
       }
     },
-    "_g_raceFirstPositionY5530C0": {
+    "_g_raceFirstPositionY": {
       "rva": 1388736,
       "evidence": "docs/ghidra/windows_vehicle_setup_data_matching.md",
       "declaration": {
         "source": "decomp/include/race_vehicle_setup.h",
-        "text": "extern volatile int32_t g_raceFirstPositionY5530C0;"
+        "text": "extern volatile int32_t g_raceFirstPositionY;"
       }
     },
-    "_g_raceFirstPositionZ5530C4": {
+    "_g_raceFirstPositionZ": {
       "rva": 1388740,
       "evidence": "docs/ghidra/windows_vehicle_setup_data_matching.md",
       "declaration": {
         "source": "decomp/include/race_vehicle_setup.h",
-        "text": "extern volatile int32_t g_raceFirstPositionZ5530C4;"
+        "text": "extern volatile int32_t g_raceFirstPositionZ;"
       }
     },
     "_g_raceGroundQueryState": {
@@ -3748,12 +3748,12 @@
         "text": "extern const int32_t * volatile g_raceHudCoordinateTable;"
       }
     },
-    "_g_raceHudFontLayoutIndex527F2C": {
+    "_g_raceHudFontLayoutIndex": {
       "rva": 1212204,
       "evidence": "docs/ghidra/windows_race_scene_storage.md",
       "declaration": {
         "source": "decomp/src/race.c",
-        "text": "extern volatile int32_t g_raceHudFontLayoutIndex527F2C;"
+        "text": "extern volatile int32_t g_raceHudFontLayoutIndex;"
       }
     },
     "_g_raceHudLayoutSelectorTable": {
@@ -3828,12 +3828,12 @@
         "text": "extern GfxSpriteHandle * volatile g_raceHudWideTallHandle;"
       }
     },
-    "_g_raceLightTexture5530FC": {
+    "_g_raceLightTexture": {
       "rva": 1388796,
       "evidence": "docs/ghidra/windows_race_texture_page_loader.md",
       "declaration": {
         "source": "decomp/src/race.c",
-        "text": "extern uint8_t * volatile g_raceLightTexture5530FC;"
+        "text": "extern uint8_t * volatile g_raceLightTexture;"
       }
     },
     "_g_raceNetworkState": {
@@ -3844,60 +3844,60 @@
         "text": "extern volatile int32_t g_raceNetworkState[3];"
       }
     },
-    "_g_raceObjectUpdateSuppression54F930": {
+    "_g_raceObjectUpdateSuppression": {
       "rva": 1374512,
       "evidence": "docs/ghidra/windows_race_dynamic_object_state.md",
       "declaration": {
         "source": "decomp/src/race.c",
-        "text": "extern volatile int32_t g_raceObjectUpdateSuppression54F930;"
+        "text": "extern volatile int32_t g_raceObjectUpdateSuppression;"
       }
     },
-    "_g_raceOptionalVoice603AD8": {
+    "_g_raceOptionalVoice": {
       "rva": 2112216,
       "evidence": "docs/ghidra/windows_race_sound_init_matching.md",
       "declaration": {
         "source": "decomp/src/race_sound_init.c",
-        "text": "extern volatile int32_t g_raceOptionalVoice603AD8;"
+        "text": "extern volatile int32_t g_raceOptionalVoice;"
       }
     },
-    "_g_raceOrderingElapsedTime5285D8": {
+    "_g_raceOrderingElapsedTime": {
       "rva": 1213912,
       "evidence": "docs/ghidra/windows_race_state_reset_matching.md",
       "declaration": {
         "source": "decomp/src/race.c",
-        "text": "extern volatile double g_raceOrderingElapsedTime5285D8;"
+        "text": "extern volatile double g_raceOrderingElapsedTime;"
       }
     },
-    "_g_raceOrderingModeFlag553068": {
+    "_g_raceOrderingModeFlag": {
       "rva": 1388648,
       "evidence": "docs/ghidra/windows_race_sound_init_matching.md",
       "declaration": {
         "source": "decomp/src/race.c",
-        "text": "extern volatile int32_t g_raceOrderingModeFlag553068;"
+        "text": "extern volatile int32_t g_raceOrderingModeFlag;"
       }
     },
-    "_g_raceOrderingResetState5530E0": {
+    "_g_raceOrderingResetState": {
       "rva": 1388768,
       "evidence": "docs/ghidra/windows_race_countdown_matching.md",
       "declaration": {
         "source": "decomp/src/race.c",
-        "text": "extern volatile int32_t g_raceOrderingResetState5530E0;"
+        "text": "extern volatile int32_t g_raceOrderingResetState;"
       }
     },
-    "_g_raceOrderingResult6035E0": {
+    "_g_raceOrderingResult": {
       "rva": 2110944,
       "evidence": "docs/ghidra/windows_race_recalculate_standings.md",
       "declaration": {
         "source": "decomp/src/race.c",
-        "text": "extern volatile int32_t g_raceOrderingResult6035E0;"
+        "text": "extern volatile int32_t g_raceOrderingResult;"
       }
     },
-    "_g_raceOrderingTrackIndex552F54": {
+    "_g_raceOrderingTrackIndex": {
       "rva": 1388372,
       "evidence": "docs/ghidra/windows_race_state_reset_matching.md",
       "declaration": {
         "source": "decomp/src/race.c",
-        "text": "extern volatile int32_t g_raceOrderingTrackIndex552F54;"
+        "text": "extern volatile int32_t g_raceOrderingTrackIndex;"
       }
     },
     "_g_raceParticleScratch": {
@@ -3908,12 +3908,12 @@
         "text": "extern volatile SceneryParticle g_raceParticleScratch;"
       }
     },
-    "_g_racePathTimer563D64": {
+    "_g_racePathTimer": {
       "rva": 1457508,
       "evidence": "docs/ghidra/windows_race_particle_gateway.md",
       "declaration": {
         "source": "decomp/src/race.c",
-        "text": "extern volatile float g_racePathTimer563D64;"
+        "text": "extern volatile float g_racePathTimer;"
       }
     },
     "_g_racePauseElapsedMilliseconds": {
@@ -3924,28 +3924,28 @@
         "text": "extern volatile int32_t g_racePauseElapsedMilliseconds;"
       }
     },
-    "_g_raceProjectionHeight552F5C": {
+    "_g_raceProjectionHeight": {
       "rva": 1388380,
       "evidence": "docs/ghidra/windows_polygon_particle_integrators.md",
       "declaration": {
         "source": "decomp/src/race.c",
-        "text": "extern volatile int32_t g_raceProjectionHeight552F5C;"
+        "text": "extern volatile int32_t g_raceProjectionHeight;"
       }
     },
-    "_g_raceProjectionWidth552D80": {
+    "_g_raceProjectionWidth": {
       "rva": 1387904,
       "evidence": "docs/ghidra/windows_polygon_particle_integrators.md",
       "declaration": {
         "source": "decomp/src/race.c",
-        "text": "extern volatile int32_t g_raceProjectionWidth552D80;"
+        "text": "extern volatile int32_t g_raceProjectionWidth;"
       }
     },
-    "_g_raceResultsSelection563D68": {
+    "_g_raceResultsSelection": {
       "rva": 1457512,
       "evidence": "docs/ghidra/windows_input_process_race_hotkeys.md",
       "declaration": {
         "source": "decomp/src/race.c",
-        "text": "extern volatile int32_t g_raceResultsSelection563D68;"
+        "text": "extern volatile int32_t g_raceResultsSelection;"
       }
     },
     "_g_raceSceneryParticleSources": {
@@ -3956,76 +3956,76 @@
         "text": "extern volatile RaceSceneryParticleSource * volatile g_raceSceneryParticleSources;"
       }
     },
-    "_g_raceScreenSizeShadow563C6C": {
+    "_g_raceScreenSizeShadow": {
       "rva": 1457260,
       "evidence": "docs/ghidra/windows_race_teardown_matching.md",
       "declaration": {
         "source": "decomp/src/race.c",
-        "text": "extern volatile int32_t g_raceScreenSizeShadow563C6C;"
+        "text": "extern volatile int32_t g_raceScreenSizeShadow;"
       }
     },
-    "_g_raceSetting525E68": {
+    "_g_raceDetailLevel": {
       "rva": 1203816,
       "evidence": "docs/ghidra/windows_race_scene_storage.md",
       "declaration": {
         "source": "decomp/src/race.c",
-        "text": "extern volatile int32_t g_raceSetting525E68;"
+        "text": "extern volatile int32_t g_raceDetailLevel;"
       }
     },
-    "_g_raceSetting527F20": {
+    "_g_raceAudioChannels": {
       "rva": 1212192,
       "evidence": "docs/ghidra/windows_race_sound_init_matching.md",
       "declaration": {
         "source": "decomp/src/race.c",
-        "text": "extern volatile int32_t g_raceSetting527F20;"
+        "text": "extern volatile int32_t g_raceAudioChannels;"
       }
     },
-    "_g_raceSetting527F78": {
+    "_g_raceSkyMode": {
       "rva": 1212280,
       "evidence": "docs/ghidra/windows_race_scene_storage.md",
       "declaration": {
         "source": "decomp/src/race.c",
-        "text": "extern volatile int32_t g_raceSetting527F78;"
+        "text": "extern volatile int32_t g_raceSkyMode;"
       }
     },
-    "_g_raceSetting54F958": {
+    "_g_raceAudioVoices": {
       "rva": 1374552,
       "evidence": "docs/ghidra/windows_race_sound_init_matching.md",
       "declaration": {
         "source": "decomp/src/race.c",
-        "text": "extern volatile int32_t g_raceSetting54F958;"
+        "text": "extern volatile int32_t g_raceAudioVoices;"
       }
     },
-    "_g_raceSetting552E58": {
+    "_g_raceSkidMarksEnabled": {
       "rva": 1388120,
       "evidence": "docs/ghidra/windows_vehicle_effects_reconstruction.md",
       "declaration": {
         "source": "decomp/src/race.c",
-        "text": "extern volatile int32_t g_raceSetting552E58;"
+        "text": "extern volatile int32_t g_raceSkidMarksEnabled;"
       }
     },
-    "_g_raceSetting553084": {
+    "_g_raceSceneryDetailEnabled": {
       "rva": 1388676,
       "evidence": "docs/ghidra/windows_race_weather_geometry.md",
       "declaration": {
         "source": "decomp/src/race.c",
-        "text": "extern volatile int32_t g_raceSetting553084;"
+        "text": "extern volatile int32_t g_raceSceneryDetailEnabled;"
       }
     },
-    "_g_raceSetting563BE0": {
+    "_g_raceTireSmokeEnabled": {
       "rva": 1457120,
       "evidence": "docs/ghidra/windows_race_environmental_particles.md",
       "declaration": {
         "source": "decomp/src/race.c",
-        "text": "extern volatile int32_t g_raceSetting563BE0;"
+        "text": "extern volatile int32_t g_raceTireSmokeEnabled;"
       }
     },
-    "_g_raceSetting601668": {
+    "_g_raceMasterVolumeSetting": {
       "rva": 2102888,
       "evidence": "docs/ghidra/windows_race_sound_init_matching.md",
       "declaration": {
         "source": "decomp/src/race.c",
-        "text": "extern volatile int32_t g_raceSetting601668;"
+        "text": "extern volatile int32_t g_raceMasterVolumeSetting;"
       }
     },
     "_g_raceSetupProjection": {
@@ -4044,20 +4044,20 @@
         "text": "extern volatile uint8_t g_raceShadowGeometryScratch[];"
       }
     },
-    "_g_raceSmokeTexture553100": {
+    "_g_raceSmokeTexture": {
       "rva": 1388800,
       "evidence": "docs/ghidra/windows_race_texture_page_loader.md",
       "declaration": {
         "source": "decomp/src/race.c",
-        "text": "extern uint8_t * volatile g_raceSmokeTexture553100;"
+        "text": "extern uint8_t * volatile g_raceSmokeTexture;"
       }
     },
-    "_g_raceSoundInit5530D0": {
+    "_g_raceSoundInit": {
       "rva": 1388752,
       "evidence": "docs/ghidra/windows_race_sound_init_matching.md",
       "declaration": {
         "source": "decomp/src/race_sound_init.c",
-        "text": "extern volatile SoundInitConfig g_raceSoundInit5530D0;"
+        "text": "extern volatile SoundInitConfig g_raceSoundInit;"
       }
     },
     "_g_raceSpatialSoundRequest": {
@@ -4068,20 +4068,20 @@
         "text": "extern volatile SoundRequest g_raceSpatialSoundRequest;"
       }
     },
-    "_g_raceTextureEnd553110": {
+    "_g_raceTextureEnd": {
       "rva": 1388816,
       "evidence": "docs/ghidra/windows_race_texture_page_loader.md",
       "declaration": {
         "source": "decomp/src/race.c",
-        "text": "extern uint8_t * volatile g_raceTextureEnd553110;"
+        "text": "extern uint8_t * volatile g_raceTextureEnd;"
       }
     },
-    "_g_raceTime553090": {
+    "_g_raceTime": {
       "rva": 1388688,
       "evidence": "docs/ghidra/windows_timer_get_delta_time.md",
       "declaration": {
         "source": "decomp/src/race.c",
-        "text": "extern volatile double g_raceTime553090;"
+        "text": "extern volatile double g_raceTime;"
       }
     },
     "_g_raceTorqueCurves": {
@@ -4100,68 +4100,68 @@
         "text": "extern volatile uint32_t g_raceTrackBestTimeWords[2];"
       }
     },
-    "_g_raceTrackDisplayName5532A0": {
+    "_g_raceTrackDisplayName": {
       "rva": 1389216,
       "evidence": "docs/ghidra/windows_race_ghost_loader_matching.md",
       "declaration": {
         "source": "decomp/src/race.c",
-        "text": "extern char g_raceTrackDisplayName5532A0[12];"
+        "text": "extern char g_raceTrackDisplayName[12];"
       }
     },
-    "_g_raceTrackPositions553064": {
+    "_g_raceTrackPositions": {
       "rva": 1388644,
       "evidence": "docs/ghidra/windows_pos_animation_matching.md",
       "declaration": {
         "source": "decomp/src/race.c",
-        "text": "extern uint8_t * volatile g_raceTrackPositions553064;"
+        "text": "extern uint8_t * volatile g_raceTrackPositions;"
       }
     },
-    "_g_raceTrackShading527F74": {
+    "_g_raceTrackShading": {
       "rva": 1212276,
       "evidence": "docs/ghidra/windows_race_weather_geometry.md",
       "declaration": {
         "source": "decomp/src/race.c",
-        "text": "extern uint8_t * volatile g_raceTrackShading527F74;"
+        "text": "extern uint8_t * volatile g_raceTrackShading;"
       }
     },
-    "_g_raceTrackStyle563CE8": {
+    "_g_raceTrackStyle": {
       "rva": 1457384,
       "evidence": "docs/ghidra/windows_race_powertrain.md",
       "declaration": {
         "source": "decomp/src/race.c",
-        "text": "extern volatile int32_t g_raceTrackStyle563CE8;"
+        "text": "extern volatile int32_t g_raceTrackStyle;"
       }
     },
-    "_g_raceTrackTexture5530F0": {
+    "_g_raceTrackTexture": {
       "rva": 1388784,
       "evidence": "docs/ghidra/windows_race_texture_page_loader.md",
       "declaration": {
         "source": "decomp/src/race.c",
-        "text": "extern uint8_t * volatile g_raceTrackTexture5530F0;"
+        "text": "extern uint8_t * volatile g_raceTrackTexture;"
       }
     },
-    "_g_raceTrackTextureBytes54F974": {
+    "_g_raceTrackTextureBytes": {
       "rva": 1374580,
       "evidence": "docs/ghidra/windows_race_texture_page_loader.md",
       "declaration": {
         "source": "decomp/src/race.c",
-        "text": "extern volatile uint32_t g_raceTrackTextureBytes54F974;"
+        "text": "extern volatile uint32_t g_raceTrackTextureBytes;"
       }
     },
-    "_g_raceTrialLimitFlag563C60": {
+    "_g_raceTrialLimitFlag": {
       "rva": 1457248,
       "evidence": "docs/ghidra/windows_race_countdown_matching.md",
       "declaration": {
         "source": "decomp/src/race_countdown.c",
-        "text": "extern volatile int32_t g_raceTrialLimitFlag563C60;"
+        "text": "extern volatile int32_t g_raceTrialLimitFlag;"
       }
     },
-    "_g_raceWeatherParticleCount552F78": {
+    "_g_raceWeatherParticleCount": {
       "rva": 1388408,
       "evidence": "docs/ghidra/windows_race_particle_gateway.md",
       "declaration": {
         "source": "decomp/src/race.c",
-        "text": "extern volatile int32_t g_raceWeatherParticleCount552F78;"
+        "text": "extern volatile int32_t g_raceWeatherParticleCount;"
       }
     },
     "_g_raceWheelGeometryScratch": {
@@ -4172,180 +4172,180 @@
         "text": "extern volatile uint8_t g_raceWheelGeometryScratch[];"
       }
     },
-    "_g_resetBeep563C38": {
+    "_g_resetBeep": {
       "rva": 1457208,
       "evidence": "docs/ghidra/windows_race_state_reset_matching.md",
       "declaration": {
         "source": "decomp/src/race_state_reset.c",
-        "text": "extern volatile uint32_t g_resetBeep563C38;"
+        "text": "extern volatile uint32_t g_resetBeep;"
       }
     },
-    "_g_resetEliminationCount527F24": {
+    "_g_resetEliminationCount": {
       "rva": 1212196,
       "evidence": "docs/ghidra/windows_race_state_reset_matching.md",
       "declaration": {
         "source": "decomp/src/race_state_reset.c",
-        "text": "extern uint32_t g_resetEliminationCount527F24;"
+        "text": "extern uint32_t g_resetEliminationCount;"
       }
     },
-    "_g_resetFinish5531C0": {
+    "_g_resetFinish": {
       "rva": 1388992,
       "evidence": "docs/ghidra/windows_race_state_reset_matching.md",
       "declaration": {
         "source": "decomp/src/race_state_reset.c",
-        "text": "extern volatile uint32_t g_resetFinish5531C0[2];"
+        "text": "extern volatile uint32_t g_resetFinish[2];"
       }
     },
-    "_g_resetHudPhase552F68": {
+    "_g_resetHudPhase": {
       "rva": 1388392,
       "evidence": "docs/ghidra/windows_race_state_reset_matching.md",
       "declaration": {
         "source": "decomp/src/race_state_reset.c",
-        "text": "extern volatile uint32_t g_resetHudPhase552F68[2];"
+        "text": "extern volatile uint32_t g_resetHudPhase[2];"
       }
     },
-    "_g_resetHudTimers6192A0": {
+    "_g_resetHudTimers": {
       "rva": 2200224,
       "evidence": "docs/ghidra/windows_race_state_reset_matching.md",
       "declaration": {
         "source": "decomp/src/race_state_reset.c",
-        "text": "extern volatile uint32_t g_resetHudTimers6192A0[20];"
+        "text": "extern volatile uint32_t g_resetHudTimers[20];"
       }
     },
-    "_g_resetMusicVolume552F4C": {
+    "_g_resetMusicVolume": {
       "rva": 1388364,
       "evidence": "docs/ghidra/windows_race_state_reset_matching.md",
       "declaration": {
         "source": "decomp/src/race_state_reset.c",
-        "text": "extern volatile uint32_t g_resetMusicVolume552F4C;"
+        "text": "extern volatile uint32_t g_resetMusicVolume;"
       }
     },
-    "_g_resetPlayerWords553010": {
+    "_g_resetPlayerWords": {
       "rva": 1388560,
       "evidence": "docs/ghidra/windows_race_state_reset_matching.md",
       "declaration": {
         "source": "decomp/src/race_state_reset.c",
-        "text": "extern volatile uint32_t g_resetPlayerWords553010[8];"
+        "text": "extern volatile uint32_t g_resetPlayerWords[8];"
       }
     },
-    "_g_resetRacePosition54F9D0": {
+    "_g_resetRacePosition": {
       "rva": 1374672,
       "evidence": "docs/ghidra/windows_race_state_reset_matching.md",
       "declaration": {
         "source": "decomp/src/race_state_reset.c",
-        "text": "extern volatile uint32_t g_resetRacePosition54F9D0;"
+        "text": "extern volatile uint32_t g_resetRacePosition;"
       }
     },
-    "_g_resetSavedPositions563D00": {
+    "_g_resetSavedPositions": {
       "rva": 1457408,
       "evidence": "docs/ghidra/windows_race_state_reset_matching.md",
       "declaration": {
         "source": "decomp/src/race_state_reset.c",
-        "text": "extern volatile uint32_t g_resetSavedPositions563D00[8];"
+        "text": "extern volatile uint32_t g_resetSavedPositions[8];"
       }
     },
-    "_g_resetShake527F40": {
+    "_g_resetShake": {
       "rva": 1212224,
       "evidence": "docs/ghidra/windows_race_state_reset_matching.md",
       "declaration": {
         "source": "decomp/src/race_state_reset.c",
-        "text": "extern volatile uint32_t g_resetShake527F40[2];"
+        "text": "extern volatile uint32_t g_resetShake[2];"
       }
     },
-    "_g_resetTrack619310": {
+    "_g_resetTrack": {
       "rva": 2200336,
       "evidence": "docs/ghidra/windows_race_state_reset_matching.md",
       "declaration": {
         "source": "decomp/src/race_state_reset.c",
-        "text": "extern volatile uint32_t g_resetTrack619310;"
+        "text": "extern volatile uint32_t g_resetTrack;"
       }
     },
-    "_g_resetTurbo5DB038": {
+    "_g_resetTurbo": {
       "rva": 1945656,
       "evidence": "docs/ghidra/windows_race_state_reset_matching.md",
       "declaration": {
         "source": "decomp/src/race_state_reset.c",
-        "text": "extern volatile uint32_t g_resetTurbo5DB038;"
+        "text": "extern volatile uint32_t g_resetTurbo;"
       }
     },
-    "_g_resetWord525E2C": {
+    "_g_viewportWavePhase": {
       "rva": 1203756,
       "evidence": "docs/ghidra/windows_race_state_reset_matching.md",
       "declaration": {
         "source": "decomp/src/race_state_reset.c",
-        "text": "extern volatile uint32_t g_resetWord525E2C;"
+        "text": "extern volatile uint32_t g_viewportWavePhase;"
       }
     },
-    "_g_resetWord5285D0": {
+    "_g_raceEventPendingFlag": {
       "rva": 1213904,
       "evidence": "docs/ghidra/windows_race_state_reset_matching.md",
       "declaration": {
         "source": "decomp/src/race_state_reset.c",
-        "text": "extern volatile uint32_t g_resetWord5285D0;"
+        "text": "extern volatile uint32_t g_raceEventPendingFlag;"
       }
     },
-    "_g_resetWord54F978": {
+    "_g_resultsCarPreviewToggle": {
       "rva": 1374584,
       "evidence": "docs/ghidra/windows_race_state_reset_matching.md",
       "declaration": {
         "source": "decomp/src/race_state_reset.c",
-        "text": "extern volatile uint32_t g_resetWord54F978;"
+        "text": "extern volatile uint32_t g_resultsCarPreviewToggle;"
       }
     },
-    "_g_resetWord54F988": {
+    "_g_resultsCreditSpendDelay": {
       "rva": 1374600,
       "evidence": "docs/ghidra/windows_race_state_reset_matching.md",
       "declaration": {
         "source": "decomp/src/race_state_reset.c",
-        "text": "extern volatile uint32_t g_resetWord54F988;"
+        "text": "extern volatile uint32_t g_resultsCreditSpendDelay;"
       }
     },
-    "_g_resetWord5531B8": {
+    "_g_physicsStepToggle": {
       "rva": 1388984,
       "evidence": "docs/ghidra/windows_race_state_reset_matching.md",
       "declaration": {
         "source": "decomp/src/race_state_reset.c",
-        "text": "extern volatile uint32_t g_resetWord5531B8;"
+        "text": "extern volatile uint32_t g_physicsStepToggle;"
       }
     },
-    "_g_resetWord563C64": {
+    "_g_raceResetSentinel": {
       "rva": 1457252,
       "evidence": "docs/ghidra/windows_race_state_reset_matching.md",
       "declaration": {
         "source": "decomp/src/race_state_reset.c",
-        "text": "extern volatile uint32_t g_resetWord563C64;"
+        "text": "extern volatile uint32_t g_raceResetSentinel;"
       }
     },
-    "_g_resetWord563CE0": {
+    "_g_resultsTransitionStarted": {
       "rva": 1457376,
       "evidence": "docs/ghidra/windows_race_state_reset_matching.md",
       "declaration": {
         "source": "decomp/src/race_state_reset.c",
-        "text": "extern volatile uint32_t g_resetWord563CE0;"
+        "text": "extern volatile uint32_t g_resultsTransitionStarted;"
       }
     },
-    "_g_resetWord563D44": {
+    "_g_physicsStepRacerCursor": {
       "rva": 1457476,
       "evidence": "docs/ghidra/windows_race_state_reset_matching.md",
       "declaration": {
         "source": "decomp/src/race_state_reset.c",
-        "text": "extern volatile uint32_t g_resetWord563D44;"
+        "text": "extern volatile uint32_t g_physicsStepRacerCursor;"
       }
     },
-    "_g_resetWord5DB03C": {
+    "_g_raceResetStateWord": {
       "rva": 1945660,
       "evidence": "docs/ghidra/windows_race_state_reset_matching.md",
       "declaration": {
         "source": "decomp/src/race_state_reset.c",
-        "text": "extern volatile uint32_t g_resetWord5DB03C;"
+        "text": "extern volatile uint32_t g_raceResetStateWord;"
       }
     },
-    "_g_resetWords54F948": {
+    "_g_physicsStepAccumulator": {
       "rva": 1374536,
       "evidence": "docs/ghidra/windows_race_state_reset_matching.md",
       "declaration": {
         "source": "decomp/src/race_state_reset.c",
-        "text": "extern volatile uint32_t g_resetWords54F948[2];"
+        "text": "extern volatile uint32_t g_physicsStepAccumulator[2];"
       }
     },
     "_g_resultsRankedPlayers": {
@@ -4356,12 +4356,12 @@
         "text": "extern volatile int32_t g_resultsRankedPlayers[];"
       }
     },
-    "_g_resultsState601664": {
+    "_g_resultsState": {
       "rva": 2102884,
       "evidence": "docs/ghidra/windows_race_results_ui.md",
       "declaration": {
         "source": "decomp/src/race_results_ui.c",
-        "text": "extern volatile uint32_t g_resultsState601664;"
+        "text": "extern volatile uint32_t g_resultsState;"
       }
     },
     "_g_resultsTotalPoints": {
@@ -4372,60 +4372,60 @@
         "text": "extern volatile int32_t g_resultsTotalPoints[];"
       }
     },
-    "_g_roadCandidateCount553074": {
+    "_g_roadCandidateCount": {
       "rva": 1388660,
       "evidence": "docs/ghidra/windows_race_road_sequence_matching.md",
       "declaration": {
         "source": "decomp/src/race_road_sequence.c",
-        "text": "extern volatile int32_t g_roadCandidateCount553074;"
+        "text": "extern volatile int32_t g_roadCandidateCount;"
       }
     },
-    "_g_roadPlacementLookup553784": {
+    "_g_roadPlacementLookup": {
       "rva": 1390468,
       "evidence": "docs/ghidra/windows_race_road_sequence_matching.md",
       "declaration": {
         "source": "decomp/src/race_road_sequence.c",
-        "text": "extern volatile RaceRoadPlacementIndex * volatile g_roadPlacementLookup553784;"
+        "text": "extern volatile RaceRoadPlacementIndex * volatile g_roadPlacementLookup;"
       }
     },
-    "_g_sceneArrowMesh552F80": {
+    "_g_sceneArrowMesh": {
       "rva": 1388416,
       "evidence": "docs/ghidra/windows_race_scene_storage.md",
       "declaration": {
         "source": "decomp/include/race_scene_init.h",
-        "text": "extern volatile uint8_t g_sceneArrowMesh552F80[];"
+        "text": "extern volatile uint8_t g_sceneArrowMesh[];"
       }
     },
-    "_g_sceneCarNameMeshes639940": {
+    "_g_sceneCarNameMeshes": {
       "rva": 2332992,
       "evidence": "docs/ghidra/windows_race_scene_storage.md",
       "declaration": {
         "source": "decomp/include/race_scene_init.h",
-        "text": "extern volatile uint8_t g_sceneCarNameMeshes639940[];"
+        "text": "extern volatile uint8_t g_sceneCarNameMeshes[];"
       }
     },
-    "_g_sceneLensFlareCount54F9B8": {
+    "_g_sceneLensFlareCount": {
       "rva": 1374648,
       "evidence": "docs/ghidra/windows_race_scene_storage.md",
       "declaration": {
         "source": "decomp/include/race_scene_init.h",
-        "text": "extern volatile int32_t g_sceneLensFlareCount54F9B8;"
+        "text": "extern volatile int32_t g_sceneLensFlareCount;"
       }
     },
-    "_g_sceneLensFlareDescriptors553460": {
+    "_g_sceneLensFlareDescriptors": {
       "rva": 1389664,
       "evidence": "docs/ghidra/windows_race_scene_storage.md",
       "declaration": {
         "source": "decomp/include/race_scene_init.h",
-        "text": "extern volatile LisaObjectDescriptor * volatile g_sceneLensFlareDescriptors553460;"
+        "text": "extern volatile LisaObjectDescriptor * volatile g_sceneLensFlareDescriptors;"
       }
     },
-    "_g_scenePostInitState563D98": {
+    "_g_scenePostInitState": {
       "rva": 1457560,
       "evidence": "docs/ghidra/windows_race_scene_storage.md",
       "declaration": {
         "source": "decomp/include/race_scene_init.h",
-        "text": "extern volatile int32_t g_scenePostInitState563D98;"
+        "text": "extern volatile int32_t g_scenePostInitState;"
       }
     },
     "_g_sceneryGeometryRecords": {
@@ -4828,12 +4828,12 @@
         "text": "extern volatile uint32_t g_spriteWorkspaceBCount;"
       }
     },
-    "_g_subTickAccumulator54F9A0": {
+    "_g_subTickAccumulator": {
       "rva": 1374624,
       "evidence": "docs/ghidra/windows_race_state_reset_matching.md",
       "declaration": {
         "source": "decomp/src/game_state.c",
-        "text": "extern volatile double g_subTickAccumulator54F9A0;"
+        "text": "extern volatile double g_subTickAccumulator;"
       }
     },
     "_g_surfaceBlit": {
@@ -5060,124 +5060,124 @@
         "text": "extern volatile GfxTriangleViewportState g_triangleViewportState;"
       }
     },
-    "_g_variable525E94": {
+    "_g_pLoadingScreenPicture": {
       "rva": 1203860,
       "evidence": "docs/ghidra/windows_race_teardown_matching.md",
       "declaration": {
         "source": "decomp/src/race.c",
-        "text": "extern uint8_t * volatile g_variable525E94;"
+        "text": "extern uint8_t * volatile g_pLoadingScreenPicture;"
       }
     },
-    "_g_variable527F70": {
+    "_g_raceExitRequested": {
       "rva": 1212272,
       "evidence": "docs/ghidra/windows_input_process_race_hotkeys.md",
       "declaration": {
         "source": "decomp/src/game_state.c",
-        "text": "extern volatile int32_t g_variable527F70;"
+        "text": "extern volatile int32_t g_raceExitRequested;"
       }
     },
-    "_g_variable5285C8": {
+    "_g_racePausePending": {
       "rva": 1213896,
       "evidence": "docs/ghidra/windows_input_process_race_hotkeys.md",
       "declaration": {
         "source": "decomp/src/game_state.c",
-        "text": "extern volatile int32_t g_variable5285C8;"
+        "text": "extern volatile int32_t g_racePausePending;"
       }
     },
-    "_g_variable552F40": {
+    "_g_currentTrackBaseName": {
       "rva": 1388352,
       "evidence": "docs/ghidra/windows_race_texture_page_loader.md",
       "declaration": {
         "source": "decomp/src/race.c",
-        "text": "extern char g_variable552F40[32];"
+        "text": "extern char g_currentTrackBaseName[32];"
       }
     },
-    "_g_variable553070": {
+    "_g_raceCountdownClearedFlag": {
       "rva": 1388656,
       "evidence": "docs/ghidra/windows_race_state_reset_matching.md",
       "declaration": {
         "source": "decomp/src/game_state.c",
-        "text": "extern volatile int32_t g_variable553070;"
+        "text": "extern volatile int32_t g_raceCountdownClearedFlag;"
       }
     },
-    "_g_variable55307C": {
+    "_g_raceMemoryPool": {
       "rva": 1388668,
       "evidence": "docs/ghidra/windows_game_race_state_matching.md",
       "declaration": {
         "source": "decomp/src/race.c",
-        "text": "extern volatile int32_t g_variable55307C;"
+        "text": "extern volatile int32_t g_raceMemoryPool;"
       }
     },
-    "_g_variable5530B8": {
+    "_g_ghostDisabledFlag": {
       "rva": 1388728,
       "evidence": "docs/ghidra/windows_race_state_reset_matching.md",
       "declaration": {
         "source": "decomp/src/game_state.c",
-        "text": "extern volatile int32_t g_variable5530B8;"
+        "text": "extern volatile int32_t g_ghostDisabledFlag;"
       }
     },
-    "_g_variable5531D0": {
+    "_g_raceControlCache": {
       "rva": 1389008,
       "evidence": "docs/ghidra/windows_vehicle_control_sink_reconstruction.md",
       "declaration": {
         "source": "decomp/src/race.c",
-        "text": "extern volatile uint8_t g_variable5531D0[176];"
+        "text": "extern volatile uint8_t g_raceControlCache[176];"
       }
     },
-    "_g_variable553280": {
+    "_g_raceActiveRacerCount": {
       "rva": 1389184,
       "evidence": "docs/ghidra/windows_race_state_reset_matching.md",
       "declaration": {
         "source": "decomp/src/game_state.c",
-        "text": "extern volatile int32_t g_variable553280;"
+        "text": "extern volatile int32_t g_raceActiveRacerCount;"
       }
     },
-    "_g_variable5532B0": {
+    "_g_raceConfirmDialogActive": {
       "rva": 1389232,
       "evidence": "docs/ghidra/windows_tire_smoke_producer.md",
       "declaration": {
         "source": "decomp/src/race.c",
-        "text": "extern volatile int32_t g_variable5532B0;"
+        "text": "extern volatile int32_t g_raceConfirmDialogActive;"
       }
     },
-    "_g_variable5532C8": {
+    "_g_raceCountdownSkipFlag": {
       "rva": 1389256,
       "evidence": "docs/ghidra/windows_race_countdown_matching.md",
       "declaration": {
         "source": "decomp/src/game_state.c",
-        "text": "extern volatile int32_t g_variable5532C8;"
+        "text": "extern volatile int32_t g_raceCountdownSkipFlag;"
       }
     },
-    "_g_variable553790": {
+    "_g_currentTrackDir": {
       "rva": 1390480,
       "evidence": "docs/ghidra/windows_race_sound_init_matching.md",
       "declaration": {
         "source": "decomp/src/race.c",
-        "text": "extern char g_variable553790[32];"
+        "text": "extern char g_currentTrackDir[32];"
       }
     },
-    "_g_variable563C18": {
+    "_g_lastHotkeyScancode": {
       "rva": 1457176,
       "evidence": "docs/ghidra/windows_input_process_race_hotkeys.md",
       "declaration": {
         "source": "decomp/src/race.c",
-        "text": "extern volatile int32_t g_variable563C18;"
+        "text": "extern volatile int32_t g_lastHotkeyScancode;"
       }
     },
-    "_g_variable563CF8": {
+    "_g_pRaceTextureRawBuffer": {
       "rva": 1457400,
       "evidence": "docs/ghidra/windows_game_race_state_matching.md",
       "declaration": {
         "source": "decomp/src/race.c",
-        "text": "extern uint8_t * volatile g_variable563CF8;"
+        "text": "extern uint8_t * volatile g_pRaceTextureRawBuffer;"
       }
     },
-    "_g_variable5DAFF8": {
+    "_g_raceAudioMixEnabled": {
       "rva": 1945592,
       "evidence": "docs/ghidra/windows_input_process_race_hotkeys.md",
       "declaration": {
         "source": "decomp/src/game_state.c",
-        "text": "extern volatile int32_t g_variable5DAFF8;"
+        "text": "extern volatile int32_t g_raceAudioMixEnabled;"
       }
     },
     "_g_viewDistance": {
@@ -5252,60 +5252,60 @@
         "text": "extern SoundVoicePool g_voicePool;"
       }
     },
-    "_g_weatherDescriptors553030": {
+    "_g_weatherDescriptors": {
       "rva": 1388592,
       "evidence": "docs/ghidra/windows_weather_init_matching.md",
       "declaration": {
         "source": "decomp/src/weather_init.c",
-        "text": "extern volatile LisaObjectDescriptor * volatile g_weatherDescriptors553030;"
+        "text": "extern volatile LisaObjectDescriptor * volatile g_weatherDescriptors;"
       }
     },
-    "_g_weatherMesh563C30": {
+    "_g_weatherMesh": {
       "rva": 1457200,
       "evidence": "docs/ghidra/windows_weather_init_matching.md",
       "declaration": {
         "source": "decomp/src/weather_init.c",
-        "text": "extern int32_t * volatile g_weatherMesh563C30;"
+        "text": "extern int32_t * volatile g_weatherMesh;"
       }
     },
-    "_g_weatherTick563CF4": {
+    "_g_weatherTick": {
       "rva": 1457396,
       "evidence": "docs/ghidra/windows_weather_init_matching.md",
       "declaration": {
         "source": "decomp/src/weather_init.c",
-        "text": "extern volatile uint32_t g_weatherTick563CF4;"
+        "text": "extern volatile uint32_t g_weatherTick;"
       }
     },
-    "_g_weatherVoices525E50": {
+    "_g_weatherVoices": {
       "rva": 1203792,
       "evidence": "docs/ghidra/windows_weather_init_matching.md",
       "declaration": {
         "source": "decomp/src/weather_init.c",
-        "text": "extern volatile int32_t g_weatherVoices525E50[2];"
+        "text": "extern volatile int32_t g_weatherVoices[2];"
       }
     },
-    "_g_weatherWords525E30": {
+    "_g_weatherResetBounds": {
       "rva": 1203760,
       "evidence": "docs/ghidra/windows_weather_init_matching.md",
       "declaration": {
         "source": "decomp/src/weather_init.c",
-        "text": "extern volatile uint32_t g_weatherWords525E30[4];"
+        "text": "extern volatile uint32_t g_weatherResetBounds[4];"
       }
     },
-    "_g_weatherWords563D28": {
+    "_g_weatherParticleCountersA": {
       "rva": 1457448,
       "evidence": "docs/ghidra/windows_weather_init_matching.md",
       "declaration": {
         "source": "decomp/src/weather_init.c",
-        "text": "extern volatile uint32_t g_weatherWords563D28[2];"
+        "text": "extern volatile uint32_t g_weatherParticleCountersA[2];"
       }
     },
-    "_g_weatherWords563D38": {
+    "_g_weatherParticleCountersB": {
       "rva": 1457464,
       "evidence": "docs/ghidra/windows_weather_init_matching.md",
       "declaration": {
         "source": "decomp/src/weather_init.c",
-        "text": "extern volatile uint32_t g_weatherWords563D38[2];"
+        "text": "extern volatile uint32_t g_weatherParticleCountersB[2];"
       }
     },
     "_s_tableOfSquaresStorage": {
@@ -5468,28 +5468,28 @@
         "text": "extern volatile uint32_t g_menuCarModelActiveSlots[23];"
       }
     },
-    "_g_menuUnknown63a458": {
+    "_g_menuStateSlot59": {
       "rva": 2335832,
       "evidence": "docs/ghidra/windows_menu_preview_reset_matching.md",
       "declaration": {
         "source": "decomp/src/menu.c",
-        "text": "extern volatile int32_t g_menuUnknown63a458;"
+        "text": "extern volatile int32_t g_menuStateSlot59;"
       }
     },
-    "_g_menuUnknown63a464": {
+    "_g_menuStateSlot60": {
       "rva": 2335844,
       "evidence": "docs/ghidra/windows_menu_preview_reset_matching.md",
       "declaration": {
         "source": "decomp/src/menu.c",
-        "text": "extern volatile int32_t g_menuUnknown63a464;"
+        "text": "extern volatile int32_t g_menuStateSlot60;"
       }
     },
-    "_g_menuUnknown63a3dc": {
+    "_g_menuStateSlot58": {
       "rva": 2335708,
       "evidence": "docs/ghidra/windows_menu_preview_reset_matching.md",
       "declaration": {
         "source": "decomp/src/menu.c",
-        "text": "extern volatile int32_t g_menuUnknown63a3dc;"
+        "text": "extern volatile int32_t g_menuStateSlot58;"
       }
     },
     "_g_nativeInitialized": {
@@ -5564,28 +5564,28 @@
         "text": "extern MenuItem * volatile g_menuItemPointers[25];"
       }
     },
-    "_g_menuUnknown4be58c": {
+    "_g_menuStateSlot08": {
       "rva": 779660,
       "evidence": "docs/ghidra/windows_menu_sprite_wrappers_matching.md",
       "declaration": {
         "source": "decomp/src/menu.c",
-        "text": "extern volatile int32_t g_menuUnknown4be58c;"
+        "text": "extern volatile int32_t g_menuStateSlot08;"
       }
     },
-    "_g_menuUnknown4be728": {
+    "_g_menuStateSlot37": {
       "rva": 780072,
       "evidence": "docs/ghidra/windows_menu_sprite_wrappers_matching.md",
       "declaration": {
         "source": "decomp/src/menu.c",
-        "text": "extern volatile int32_t g_menuUnknown4be728;"
+        "text": "extern volatile int32_t g_menuStateSlot37;"
       }
     },
-    "_g_menuVehicleState4c4e40": {
+    "_g_menuVehiclePrevIndex": {
       "rva": 806464,
       "evidence": "docs/ghidra/windows_menu_sprite_wrappers_matching.md",
       "declaration": {
         "source": "decomp/src/menu.c",
-        "text": "extern volatile uint32_t g_menuVehicleState4c4e40;"
+        "text": "extern volatile uint32_t g_menuVehiclePrevIndex;"
       }
     },
     "_g_menuVehicleSpriteTable": {
@@ -5724,12 +5724,12 @@
         "text": "extern volatile char g_menuFormattedTime[32];"
       }
     },
-    "_g_raceFormattedTime4CD888": {
+    "_g_raceFormattedTime": {
       "rva": 841864,
       "evidence": "docs/ghidra/windows_lap_time_matching.md",
       "declaration": {
         "source": "decomp/src/race.c",
-        "text": "extern char g_raceFormattedTime4CD888[16];"
+        "text": "extern char g_raceFormattedTime[16];"
       }
     },
     "_g_lisaCosineBacking": {
@@ -5796,12 +5796,12 @@
         "text": "extern volatile MenuPersistentSettings g_menuPersistentSettings;"
       }
     },
-    "_g_menuUnknown4be804": {
+    "_g_menuSceneScratchBuffer": {
       "rva": 780292,
       "evidence": "docs/ghidra/windows_menu_scene_state_correspondences.md",
       "declaration": {
         "source": "decomp/src/menu.c",
-        "text": "extern uint8_t * volatile g_menuUnknown4be804;"
+        "text": "extern uint8_t * volatile g_menuSceneScratchBuffer;"
       }
     },
     "_g_menuScriptTableByteSize": {
@@ -5812,12 +5812,12 @@
         "text": "extern volatile int32_t g_menuScriptTableByteSize;"
       }
     },
-    "_g_menuUnknown4be630": {
+    "_g_menuLoadedFileBuffer": {
       "rva": 779824,
       "evidence": "docs/ghidra/windows_menu_scene_state_correspondences.md",
       "declaration": {
         "source": "decomp/src/menu.c",
-        "text": "extern uint8_t * volatile g_menuUnknown4be630;"
+        "text": "extern uint8_t * volatile g_menuLoadedFileBuffer;"
       }
     },
     "_g_menuScriptSeqIndex": {
@@ -5844,12 +5844,12 @@
         "text": "extern volatile int32_t g_menuScriptModelByteSize;"
       }
     },
-    "_g_menuUnknown4be5f8": {
+    "_g_menuStateSlot20": {
       "rva": 779768,
       "evidence": "docs/ghidra/windows_menu_scene_state_correspondences.md",
       "declaration": {
         "source": "decomp/src/menu.c",
-        "text": "extern uint8_t * volatile g_menuUnknown4be5f8;"
+        "text": "extern uint8_t * volatile g_menuStateSlot20;"
       }
     },
     "_g_menuShadeLookupPages": {
@@ -5876,12 +5876,12 @@
         "text": "extern volatile int32_t g_menuCarPlacementByteSize;"
       }
     },
-    "_g_menuUnknown4be604": {
+    "_g_menuStateSlot22": {
       "rva": 779780,
       "evidence": "docs/ghidra/windows_menu_scene_state_correspondences.md",
       "declaration": {
         "source": "decomp/src/menu.c",
-        "text": "extern uint8_t * volatile g_menuUnknown4be604;"
+        "text": "extern uint8_t * volatile g_menuStateSlot22;"
       }
     },
     "_g_menuCarMeshByteSize": {
@@ -5892,12 +5892,12 @@
         "text": "extern volatile int32_t g_menuCarMeshByteSize;"
       }
     },
-    "_g_menuUnknown4be5f4": {
+    "_g_menuStateSlot19": {
       "rva": 779764,
       "evidence": "docs/ghidra/windows_menu_scene_state_correspondences.md",
       "declaration": {
         "source": "decomp/src/menu.c",
-        "text": "extern uint8_t * volatile g_menuUnknown4be5f4;"
+        "text": "extern uint8_t * volatile g_menuStateSlot19;"
       }
     },
     "_g_menuCarTextureByteSize": {
@@ -5908,20 +5908,20 @@
         "text": "extern volatile int32_t g_menuCarTextureByteSize;"
       }
     },
-    "_g_menuUnknown4be658": {
+    "_g_menuStateSlot31": {
       "rva": 779864,
       "evidence": "docs/ghidra/windows_menu_scene_state_correspondences.md",
       "declaration": {
         "source": "decomp/src/menu.c",
-        "text": "extern uint8_t * volatile g_menuUnknown4be658;"
+        "text": "extern uint8_t * volatile g_menuStateSlot31;"
       }
     },
-    "_g_menuUnknown4be610": {
+    "_g_menuShadeTablePtr": {
       "rva": 779792,
       "evidence": "docs/ghidra/windows_menu_scene_state_correspondences.md",
       "declaration": {
         "source": "decomp/src/menu.c",
-        "text": "extern uint8_t * volatile g_menuUnknown4be610;"
+        "text": "extern uint8_t * volatile g_menuShadeTablePtr;"
       }
     },
     "_g_menuModelChunkTable": {
@@ -5932,20 +5932,20 @@
         "text": "extern volatile void *g_menuModelChunkTable;"
       }
     },
-    "_g_menuModelBuffer4c4c5c": {
+    "_g_menuModelBufferPrimary": {
       "rva": 805980,
       "evidence": "docs/ghidra/windows_menu_scene_loader_schedule.md",
       "declaration": {
         "source": "decomp/src/menu.c",
-        "text": "extern void * volatile g_menuModelBuffer4c4c5c;"
+        "text": "extern void * volatile g_menuModelBufferPrimary;"
       }
     },
-    "_g_menuModelBuffer4c4c60": {
+    "_g_menuModelBufferSecondary": {
       "rva": 805984,
       "evidence": "docs/ghidra/windows_menu_scene_loader_schedule.md",
       "declaration": {
         "source": "decomp/src/menu.c",
-        "text": "extern void * volatile g_menuModelBuffer4c4c60;"
+        "text": "extern void * volatile g_menuModelBufferSecondary;"
       }
     },
     "_g_menuModelSprites": {
@@ -5956,12 +5956,12 @@
         "text": "extern volatile uint32_t g_menuModelSprites[16];"
       }
     },
-    "_g_menuModelBuffer4c4cac": {
+    "_g_menuModelBufferAuxiliary": {
       "rva": 806060,
       "evidence": "docs/ghidra/windows_menu_scene_loader_schedule.md",
       "declaration": {
         "source": "decomp/src/menu.c",
-        "text": "extern void * volatile g_menuModelBuffer4c4cac;"
+        "text": "extern void * volatile g_menuModelBufferAuxiliary;"
       }
     },
     "_g_menuModelChunkLi03Table": {
@@ -5980,12 +5980,12 @@
         "text": "extern void * volatile g_menuModelChunkLi02Table;"
       }
     },
-    "_g_menuUnknown4be81c": {
+    "_g_menuBackdropPixelBuffer": {
       "rva": 780316,
       "evidence": "docs/ghidra/windows_menu_model_parser_schedule.md",
       "declaration": {
         "source": "decomp/src/menu.c",
-        "text": "extern uint8_t * volatile g_menuUnknown4be81c;"
+        "text": "extern uint8_t * volatile g_menuBackdropPixelBuffer;"
       }
     },
     "_g_menuFrameBuffer": {
@@ -6668,76 +6668,76 @@
         "text": "extern int32_t g_dsBufferByteSize;"
       }
     },
-    "_g_menuUnknown4be5e0": {
+    "_g_menuStateSlot15": {
       "rva": 779744,
       "evidence": "docs/ghidra/windows_menu_state_matching.md",
       "declaration": {
         "source": "decomp/src/menu.c",
-        "text": "extern volatile int32_t g_menuUnknown4be5e0[2];"
+        "text": "extern volatile int32_t g_menuStateSlot15[2];"
       }
     },
-    "_g_menuUnknown4be5e4": {
+    "_g_menuStateSlot16": {
       "rva": 779748,
       "evidence": "docs/ghidra/windows_menu_state_matching.md",
       "declaration": {
         "source": "decomp/src/menu.c",
-        "text": "extern volatile int32_t g_menuUnknown4be5e4;"
+        "text": "extern volatile int32_t g_menuStateSlot16;"
       }
     },
-    "_g_menuUnknown4be5e8": {
+    "_g_menuStateSlot17": {
       "rva": 779752,
       "evidence": "docs/ghidra/windows_menu_state_matching.md",
       "declaration": {
         "source": "decomp/src/menu.c",
-        "text": "extern volatile int32_t g_menuUnknown4be5e8[2];"
+        "text": "extern volatile int32_t g_menuStateSlot17[2];"
       }
     },
-    "_g_menuUnknown4be5ec": {
+    "_g_menuStateSlot18": {
       "rva": 779756,
       "evidence": "docs/ghidra/windows_menu_state_matching.md",
       "declaration": {
         "source": "decomp/src/menu.c",
-        "text": "extern volatile int32_t g_menuUnknown4be5ec;"
+        "text": "extern volatile int32_t g_menuStateSlot18;"
       }
     },
-    "_g_menuUnknown4be830": {
+    "_g_menuStateSlot40": {
       "rva": 780336,
       "evidence": "docs/ghidra/windows_menu_state_matching.md",
       "declaration": {
         "source": "decomp/src/menu.c",
-        "text": "extern volatile int32_t g_menuUnknown4be830[2];"
+        "text": "extern volatile int32_t g_menuStateSlot40[2];"
       }
     },
-    "_g_menuUnknown4be834": {
+    "_g_menuStateSlot41": {
       "rva": 780340,
       "evidence": "docs/ghidra/windows_menu_state_matching.md",
       "declaration": {
         "source": "decomp/src/menu.c",
-        "text": "extern volatile int32_t g_menuUnknown4be834;"
+        "text": "extern volatile int32_t g_menuStateSlot41;"
       }
     },
-    "_g_menuUnknown4be838": {
+    "_g_menuStateSlot42": {
       "rva": 780344,
       "evidence": "docs/ghidra/windows_menu_state_matching.md",
       "declaration": {
         "source": "decomp/src/menu.c",
-        "text": "extern volatile int32_t g_menuUnknown4be838[2];"
+        "text": "extern volatile int32_t g_menuStateSlot42[2];"
       }
     },
-    "_g_menuUnknown4be83c": {
+    "_g_menuStateSlot43": {
       "rva": 780348,
       "evidence": "docs/ghidra/windows_menu_state_matching.md",
       "declaration": {
         "source": "decomp/src/menu.c",
-        "text": "extern volatile int32_t g_menuUnknown4be83c;"
+        "text": "extern volatile int32_t g_menuStateSlot43;"
       }
     },
-    "_g_menuUnknown63a3d8": {
+    "_g_menuStateSlot57": {
       "rva": 2335704,
       "evidence": "docs/ghidra/windows_menu_network_state.md",
       "declaration": {
         "source": "decomp/src/menu.c",
-        "text": "extern volatile int32_t g_menuUnknown63a3d8;"
+        "text": "extern volatile int32_t g_menuStateSlot57;"
       }
     },
     "_g_menuIncomingRacePacket": {
@@ -6788,12 +6788,12 @@
         "text": "extern volatile MenuStoredDouble g_menuTimer560;"
       }
     },
-    "_g_menuUnknown4be56c": {
+    "_g_menuStateSlot04": {
       "rva": 779628,
       "evidence": "docs/ghidra/windows_menu_tick.md",
       "declaration": {
         "source": "decomp/src/menu.c",
-        "text": "extern volatile int32_t g_menuUnknown4be56c;"
+        "text": "extern volatile int32_t g_menuStateSlot04;"
       }
     },
     "_g_menuStepDeltaTime": {
@@ -6804,36 +6804,36 @@
         "text": "extern volatile MenuStoredDouble g_menuStepDeltaTime;"
       }
     },
-    "_g_menuUnknown4be580": {
+    "_g_menuPaletteBufferPrimary": {
       "rva": 779648,
       "evidence": "docs/ghidra/windows_menu_tick.md",
       "declaration": {
         "source": "decomp/src/menu.c",
-        "text": "extern uint8_t * volatile g_menuUnknown4be580;"
+        "text": "extern uint8_t * volatile g_menuPaletteBufferPrimary;"
       }
     },
-    "_g_menuUnknown4be584": {
+    "_g_menuAudioVoiceHandle": {
       "rva": 779652,
       "evidence": "docs/ghidra/windows_menu_tick.md",
       "declaration": {
         "source": "decomp/src/menu.c",
-        "text": "extern void * volatile g_menuUnknown4be584;"
+        "text": "extern void * volatile g_menuAudioVoiceHandle;"
       }
     },
-    "_g_menuUnknown4be588": {
+    "_g_menuStateSlot07": {
       "rva": 779656,
       "evidence": "docs/ghidra/windows_menu_tick.md",
       "declaration": {
         "source": "decomp/src/menu.c",
-        "text": "extern volatile int32_t g_menuUnknown4be588;"
+        "text": "extern volatile int32_t g_menuStateSlot07;"
       }
     },
-    "_g_menuUnknown4be594": {
+    "_g_menuStateSlot09": {
       "rva": 779668,
       "evidence": "docs/ghidra/windows_menu_tick.md",
       "declaration": {
         "source": "decomp/src/menu.c",
-        "text": "extern volatile int32_t g_menuUnknown4be594;"
+        "text": "extern volatile int32_t g_menuStateSlot09;"
       }
     },
     "_g_menuTimer598": {
@@ -6844,12 +6844,12 @@
         "text": "extern volatile MenuStoredDouble g_menuTimer598;"
       }
     },
-    "_g_menuUnknown4be5a0": {
+    "_g_menuStateSlot12": {
       "rva": 779680,
       "evidence": "docs/ghidra/windows_menu_tick.md",
       "declaration": {
         "source": "decomp/src/menu.c",
-        "text": "extern volatile int32_t g_menuUnknown4be5a0;"
+        "text": "extern volatile int32_t g_menuStateSlot12;"
       }
     },
     "_g_menuTimer5a8": {
@@ -6868,12 +6868,12 @@
         "text": "extern volatile MenuCdpStream g_menuCdpStream;"
       }
     },
-    "_g_menuUnknown4be5fc": {
+    "_g_menuStateSlot21": {
       "rva": 779772,
       "evidence": "docs/ghidra/windows_menu_tick.md",
       "declaration": {
         "source": "decomp/src/menu.c",
-        "text": "extern volatile int32_t g_menuUnknown4be5fc;"
+        "text": "extern volatile int32_t g_menuStateSlot21;"
       }
     },
     "_g_menuSubState": {
@@ -6884,52 +6884,52 @@
         "text": "extern volatile int32_t g_menuSubState;"
       }
     },
-    "_g_menuUnknown4be608": {
+    "_g_menuStateSlot23": {
       "rva": 779784,
       "evidence": "docs/ghidra/windows_menu_tick.md",
       "declaration": {
         "source": "decomp/src/menu.c",
-        "text": "extern volatile int32_t g_menuUnknown4be608;"
+        "text": "extern volatile int32_t g_menuStateSlot23;"
       }
     },
-    "_g_menuUnknown4be62c": {
+    "_g_menuStateSlot29": {
       "rva": 779820,
       "evidence": "docs/ghidra/windows_menu_tick.md",
       "declaration": {
         "source": "decomp/src/menu.c",
-        "text": "extern volatile int32_t g_menuUnknown4be62c;"
+        "text": "extern volatile int32_t g_menuStateSlot29;"
       }
     },
-    "_g_menuUnknown4be720": {
+    "_g_menuPaletteBufferSecondary": {
       "rva": 780064,
       "evidence": "docs/ghidra/windows_menu_tick.md",
       "declaration": {
         "source": "decomp/src/menu.c",
-        "text": "extern uint8_t * volatile g_menuUnknown4be720;"
+        "text": "extern uint8_t * volatile g_menuPaletteBufferSecondary;"
       }
     },
-    "_g_menuUnknown4be724": {
+    "_g_menuStateSlot36": {
       "rva": 780068,
       "evidence": "docs/ghidra/windows_menu_tick.md",
       "declaration": {
         "source": "decomp/src/menu.c",
-        "text": "extern volatile int32_t g_menuUnknown4be724;"
+        "text": "extern volatile int32_t g_menuStateSlot36;"
       }
     },
-    "_g_menuUnknown4be72c": {
+    "_g_menuStateSlot38": {
       "rva": 780076,
       "evidence": "docs/ghidra/windows_menu_tick.md",
       "declaration": {
         "source": "decomp/src/menu.c",
-        "text": "extern volatile int32_t g_menuUnknown4be72c;"
+        "text": "extern volatile int32_t g_menuStateSlot38;"
       }
     },
-    "_g_menuUnknown4be828": {
+    "_g_menuStateSlot39": {
       "rva": 780328,
       "evidence": "docs/ghidra/windows_menu_tick.md",
       "declaration": {
         "source": "decomp/src/menu.c",
-        "text": "extern volatile int32_t g_menuUnknown4be828;"
+        "text": "extern volatile int32_t g_menuStateSlot39;"
       }
     },
     "_g_menuTimer850": {
@@ -6948,12 +6948,12 @@
         "text": "extern volatile int32_t g_menuTickStepIndex;"
       }
     },
-    "_g_menuUnknown4be87c": {
+    "_g_menuStateSlot47": {
       "rva": 780412,
       "evidence": "docs/ghidra/windows_menu_tick.md",
       "declaration": {
         "source": "decomp/src/menu.c",
-        "text": "extern volatile int32_t g_menuUnknown4be87c;"
+        "text": "extern volatile int32_t g_menuStateSlot47;"
       }
     },
     "_g_menuCdpFileBuffers": {
@@ -6964,68 +6964,68 @@
         "text": "extern uint8_t * volatile g_menuCdpFileBuffers[6];"
       }
     },
-    "_g_menuUnknown4be8b0": {
+    "_g_menuStateSlot49": {
       "rva": 780464,
       "evidence": "docs/ghidra/windows_menu_tick.md",
       "declaration": {
         "source": "decomp/src/menu.c",
-        "text": "extern volatile int32_t g_menuUnknown4be8b0;"
+        "text": "extern volatile int32_t g_menuStateSlot49;"
       }
     },
-    "_g_menuUnknown4be8b4": {
+    "_g_menuStateSlot50": {
       "rva": 780468,
       "evidence": "docs/ghidra/windows_menu_tick.md",
       "declaration": {
         "source": "decomp/src/menu.c",
-        "text": "extern volatile int32_t g_menuUnknown4be8b4;"
+        "text": "extern volatile int32_t g_menuStateSlot50;"
       }
     },
-    "_g_menuUnknown4be8b8": {
+    "_g_menuStateSlot51": {
       "rva": 780472,
       "evidence": "docs/ghidra/windows_menu_tick.md",
       "declaration": {
         "source": "decomp/src/menu.c",
-        "text": "extern uint8_t * volatile g_menuUnknown4be8b8;"
+        "text": "extern uint8_t * volatile g_menuStateSlot51;"
       }
     },
-    "_g_menuUnknown4be8bc": {
+    "_g_menuStateSlot52": {
       "rva": 780476,
       "evidence": "docs/ghidra/windows_menu_tick.md",
       "declaration": {
         "source": "decomp/src/menu.c",
-        "text": "extern volatile int32_t g_menuUnknown4be8bc;"
+        "text": "extern volatile int32_t g_menuStateSlot52;"
       }
     },
-    "_g_menuUnknown4bf550": {
+    "_g_menuStateSlot53": {
       "rva": 783696,
       "evidence": "docs/ghidra/windows_menu_tick.md",
       "declaration": {
         "source": "decomp/src/menu.c",
-        "text": "extern volatile int32_t g_menuUnknown4bf550;"
+        "text": "extern volatile int32_t g_menuStateSlot53;"
       }
     },
-    "_g_menuUnknown4bf554": {
+    "_g_menuStateSlot54": {
       "rva": 783700,
       "evidence": "docs/ghidra/windows_menu_tick.md",
       "declaration": {
         "source": "decomp/src/menu.c",
-        "text": "extern volatile int32_t g_menuUnknown4bf554;"
+        "text": "extern volatile int32_t g_menuStateSlot54;"
       }
     },
-    "_g_menuUnknown4bf564": {
+    "_g_menuStateSlot56": {
       "rva": 783716,
       "evidence": "docs/ghidra/windows_menu_tick.md",
       "declaration": {
         "source": "decomp/src/menu.c",
-        "text": "extern volatile int32_t g_menuUnknown4bf564;"
+        "text": "extern volatile int32_t g_menuStateSlot56;"
       }
     },
-    "_g_menuUnknown4be6d8": {
+    "_g_menuStateSlot32": {
       "rva": 779992,
       "evidence": "docs/ghidra/windows_menu_page_key.md",
       "declaration": {
         "source": "decomp/include/menu.h",
-        "text": "extern volatile int32_t g_menuUnknown4be6d8;"
+        "text": "extern volatile int32_t g_menuStateSlot32;"
       }
     },
     "_g_menuCarSelPic": {
@@ -7068,36 +7068,36 @@
         "text": "extern uint8_t * volatile g_menuLogoPic;"
       }
     },
-    "_g_menuSpriteArray4be7d0": {
+    "_g_menuSpriteArray": {
       "rva": 780240,
       "evidence": "docs/ghidra/windows_menu_shutdown.md",
       "declaration": {
         "source": "decomp/src/menu.c",
-        "text": "extern volatile int32_t g_menuSpriteArray4be7d0[12];"
+        "text": "extern volatile int32_t g_menuSpriteArray[12];"
       }
     },
-    "_g_menuSpriteHandle4be800": {
+    "_g_menuSpriteHandlePrimary": {
       "rva": 780288,
       "evidence": "docs/ghidra/windows_menu_shutdown.md",
       "declaration": {
         "source": "decomp/src/menu.c",
-        "text": "extern volatile int32_t g_menuSpriteHandle4be800;"
+        "text": "extern volatile int32_t g_menuSpriteHandlePrimary;"
       }
     },
-    "_g_menuSpriteHandle4be824": {
+    "_g_menuSpriteHandleSecondary": {
       "rva": 780324,
       "evidence": "docs/ghidra/windows_menu_shutdown.md",
       "declaration": {
         "source": "decomp/src/menu.c",
-        "text": "extern volatile int32_t g_menuSpriteHandle4be824;"
+        "text": "extern volatile int32_t g_menuSpriteHandleSecondary;"
       }
     },
-    "_g_menuSpriteHandle4be844": {
+    "_g_menuSpriteHandleTertiary": {
       "rva": 780356,
       "evidence": "docs/ghidra/windows_menu_shutdown.md",
       "declaration": {
         "source": "decomp/src/menu.c",
-        "text": "extern volatile int32_t g_menuSpriteHandle4be844;"
+        "text": "extern volatile int32_t g_menuSpriteHandleTertiary;"
       }
     },
     "_g_menuSpriteHandleLogo": {
@@ -7116,20 +7116,20 @@
         "text": "extern uint8_t * volatile g_menuTrackSprPic;"
       }
     },
-    "_g_menuUnknown4be848": {
+    "_g_menuStateSlot44": {
       "rva": 780360,
       "evidence": "docs/ghidra/windows_menu_shutdown.md",
       "declaration": {
         "source": "decomp/src/menu.c",
-        "text": "extern volatile int32_t g_menuUnknown4be848;"
+        "text": "extern volatile int32_t g_menuStateSlot44;"
       }
     },
-    "_g_menuUnknown4bf55c": {
+    "_g_menuStateSlot55": {
       "rva": 783708,
       "evidence": "docs/ghidra/windows_menu_shutdown.md",
       "declaration": {
         "source": "decomp/src/menu.c",
-        "text": "extern volatile int32_t g_menuUnknown4bf55c;"
+        "text": "extern volatile int32_t g_menuStateSlot55;"
       }
     },
     "_g_menuVehiclePreviewStepFraction": {
@@ -7140,12 +7140,12 @@
         "text": "extern volatile double g_menuVehiclePreviewStepFraction;"
       }
     },
-    "_g_raceSetting54F98C": {
+    "_g_raceViewportCount": {
       "rva": 1374604,
       "evidence": "docs/ghidra/windows_race_weather_count_alias.md",
       "declaration": {
         "source": "decomp/src/race.c",
-        "text": "extern volatile int32_t g_raceSetting54F98C;"
+        "text": "extern volatile int32_t g_raceViewportCount;"
       }
     },
     "_g_lisaSceneSelectedMip": {
@@ -7260,12 +7260,12 @@
         "text": "extern volatile uint32_t *volatile g_lisaSceneActivePacket;"
       }
     },
-    "_g_variable54F9C8": {
+    "_g_raceActiveFlag": {
       "rva": 1374664,
       "evidence": "docs/ghidra/windows_game_state_correspondences.md",
       "declaration": {
         "source": "decomp/src/game_state.c",
-        "text": "extern volatile int32_t g_variable54F9C8;"
+        "text": "extern volatile int32_t g_raceActiveFlag;"
       }
     },
     "_g_CameraViewportWidth": {
@@ -7284,12 +7284,12 @@
         "text": "extern volatile int32_t g_CameraViewportHeight;"
       }
     },
-    "_g_raceSetting527F30": {
+    "_g_raceCdAudioVolume": {
       "rva": 1212208,
       "evidence": "docs/ghidra/windows_race_remaining_correspondences.md",
       "declaration": {
         "source": "decomp/src/race.c",
-        "text": "extern volatile int32_t g_raceSetting527F30;"
+        "text": "extern volatile int32_t g_raceCdAudioVolume;"
       }
     },
     "_g_menuLocalizedPages": {

@@ -10,9 +10,9 @@ int main(void)
 {
     int i;
     Mem_InitPools();
-    g_variable55307C = Mem_CreatePool("Track");
+    g_raceMemoryPool = Mem_CreatePool("Track");
     g_CurrentTrackIndex = 2;
-    g_variable494980 = -100;
+    g_raceMemoryBytesAllocated = -100;
     g_skidObjectCursor = 53;
     for (i = 0; i < 900; ++i)
         slots[i] = &objects[i];
@@ -23,7 +23,7 @@ int main(void)
     g_skidGeometryRecords[0].mesh.vertices[0].z = -4;
 
     Race_InitSceneryObjects();
-    if (g_lisaNextFreeObjectSlot != slots + 900 || g_variable494980 != 28700 ||
+    if (g_lisaNextFreeObjectSlot != slots + 900 || g_raceMemoryBytesAllocated != 28700 ||
         g_skidObjectCursor != 0)
         ExitProcess(41);
     for (i = 0; i < 700; ++i) {

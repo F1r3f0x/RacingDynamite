@@ -26,7 +26,7 @@ int main(void)
     uint8_t *bindings = (uint8_t *)player;
     uint8_t *page, *car;
     int32_t *gear = (int32_t *)(racer + 0x27c);
-    volatile int32_t *controls = (volatile int32_t *)g_variable5531D0;
+    volatile int32_t *controls = (volatile int32_t *)g_raceControlCache;
     DWORD protection;
     int i;
 

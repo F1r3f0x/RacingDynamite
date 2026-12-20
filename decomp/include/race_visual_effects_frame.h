@@ -8,5 +8,5 @@
 void Race_SpawnWaterSplashParticles(void);
 void Race_UpdateWeatherGeometry(void);
 void Race_UpdateVehicleVisualEffects(void);
-extern volatile int32_t g_variable553280;
+extern volatile int32_t g_raceActiveRacerCount;
 #endif

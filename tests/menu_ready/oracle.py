@@ -39,8 +39,8 @@ class Barrier:
     @property
     def data(self):
         return {'_g_networkLocalState': ACTIVE - 0x68, '_g_networkPlayerCount': COUNT,
-                '_g_menuCarModelActiveSlots': READY, '_g_menuUnknown63a464': TICKS,
-                '_g_menuUnknown63a3dc': HOST, f'_g_menu{self.name}ReadyPacket': self.packet}
+                '_g_menuCarModelActiveSlots': READY, '_g_menuStateSlot60': TICKS,
+                '_g_menuStateSlot58': HOST, f'_g_menu{self.name}ReadyPacket': self.packet}
 
 
 LOAD = Barrier('Load', 0x40d3d0, 492, 'f228938d3cf8051ed6a32e0044165a98b29f92ff91ab05214b56ca27fd035916',

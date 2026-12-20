@@ -45,13 +45,13 @@ class Sound(OriginalImage):
                             _Audio_LoadSampleGroup=LOAD, _File_LoadToMemory=FILE, _Mem_Free=FREE,
                             _Audio_InitSoundRequest=REQUEST, _Audio_SetMasterVolume=VOLUME,
                             _Race_PlaySpatialSound=PLAY, __ftol=FTOL)
-        self.bindings = dict(LITERALS, _g_raceSetting527F20=CHANNELS, _g_raceSetting54F958=VOICES,
-                             _g_raceSetting601668=LEVEL, _g_raceSoundInit5530D0=CONFIG,
-                             _g_raceOrderingModeFlag553068=MODE, _g_variable553790=TRACK,
-                             _g_raceSpatialSoundRequest=SPATIAL, _g_raceOptionalVoice603AD8=OPTIONAL,
+        self.bindings = dict(LITERALS, _g_raceAudioChannels=CHANNELS, _g_raceAudioVoices=VOICES,
+                             _g_raceMasterVolumeSetting=LEVEL, _g_raceSoundInit=CONFIG,
+                             _g_raceOrderingModeFlag=MODE, _g_currentTrackDir=TRACK,
+                             _g_raceSpatialSoundRequest=SPATIAL, _g_raceOptionalVoice=OPTIONAL,
                              _g_NumRacers=COUNT, _g_pGamePlayers=PLAYERS, _g_pGameRacerStates=RACERS,
                              _g_raceGeneralAssetDirectory=GENERAL, _g_raceAssetDirectories=PREFIX,
-                             _g_raceCarDirectories494A70=NAMES)
+                             _g_raceCarDirectories=NAMES)
 
     def observe(self, code, mode, count=2, value=1, x=-123.875, z=456.75, cw=0x37f):
         e = self.mapped((), code)

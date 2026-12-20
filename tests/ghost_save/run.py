@@ -20,15 +20,15 @@ TRACK, IMAGE, SIZE = 0x780020, 0x800020, 302412
 CALLS = dict(_Mem_CreatePool=0x45ad80, _Mem_Calloc=0x45afb0, __ftol=0x46950c,
              _sprintf=0x4695c0, _File_Write=0x457590, _Log_Printf=0x45b5c0,
              _exit=0x4697e0, _Mem_DestroyPool=0x45b080, _Race_SaveSettings=0x4225d0)
-DATA = dict(_g_gameMode527F6C=0x527f6c, _g_variable5530B8=0x5530b8,
-            _g_ghostBestTime525E44=0x525e44, _g_pGameRacerStates=0x5daffc,
+DATA = dict(_g_gameMode=0x527f6c, _g_ghostDisabledFlag=0x5530b8,
+            _g_ghostBestTime=0x525e44, _g_pGameRacerStates=0x5daffc,
             _g_ghostSaveSecondsPerCentisecond=0x479a40, _g_ghostSaveCentisecondsPerSecond=0x479a48,
-            _g_raceOrderingTrackIndex552F54=0x552f54, _g_pRaceOrderingTrackRecords563D7C=0x563d7c,
+            _g_raceOrderingTrackIndex=0x552f54, _g_pRaceOrderingTrackRecords=0x563d7c,
             _g_pGamePlayers=0x552ffc, _g_CurrentTrackIndex=0x552fc4, _g_logStringFormat=0x4920e8,
-            _g_raceTrackDisplayName5532A0=0x5532a0, _g_ghostSaveFilenameFormat=0x499164,
-            _g_ghostSaveError=0x4991b0, _g_resetTrack619310=0x619310,
+            _g_raceTrackDisplayName=0x5532a0, _g_ghostSaveFilenameFormat=0x499164,
+            _g_ghostSaveError=0x4991b0, _g_resetTrack=0x619310,
             _g_gameSavedSettings=0x6393a0, _g_NumRacers=0x6192f0,
-            _g_resetSavedPositions563D00=0x563d00, _g_raceGhostStyleScores=0x492a08)
+            _g_resetSavedPositions=0x563d00, _g_raceGhostStyleScores=0x492a08)
 
 
 class Save(OriginalImage):

@@ -29,10 +29,10 @@ int main(void)
     g_logEchoToStdout = 1;
     if (!Mem_InitPools() || !Log_Init())
         return 40;
-    g_variable55307C = Mem_CreatePool("AI");
+    g_raceMemoryPool = Mem_CreatePool("AI");
     g_pGamePlayers = (uint8_t *)players;
     g_NumRacers = 3;
-    g_raceTrackStyle563CE8 = 0;
+    g_raceTrackStyle = 0;
     players[0][0] = 1;
     players[1][1] = 1;
     players[2][0] = 6;

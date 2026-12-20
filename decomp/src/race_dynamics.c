@@ -20,7 +20,7 @@ void Race_ResetVehicleMesh(int32_t racer_index)
 {
     uint32_t index = (uint32_t)racer_index;
     uint32_t model = *(const volatile uint32_t *)((uintptr_t)g_pGamePlayers + index * 76u);
-    const volatile int32_t *source = (const volatile int32_t *)g_ghostCarModels5DB000[model];
+    const volatile int32_t *source = (const volatile int32_t *)g_ghostCarModels[model];
     volatile int32_t *mesh = (volatile int32_t *)((uintptr_t)g_raceChangedCarMeshScratch + index * 8000u);
     uint32_t vertices, polygons, option;
     int32_t i, x, z;
@@ -44,7 +44,7 @@ void Race_ResetVehicleMesh(int32_t racer_index)
 
     /* ADD AX leaves the upper half of the argument intact. */
     option = (index & 0xffff0000u) | (uint16_t)(index + 100u);
-    if (Lisa_SetDynamicObjectMesh(g_pRaceCarDescriptors5DB02C + index,
+    if (Lisa_SetDynamicObjectMesh(g_pRaceCarDescriptors + index,
             (const volatile LisaObjectMesh *)mesh, (void *)1, option, 0, 0xffffffffu, 0))
         Log_Printf(g_raceRoadResetMeshError);
 

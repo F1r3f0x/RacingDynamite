@@ -12,15 +12,15 @@
 #include "log.h"
 #include "crt_exit.h"
 #include <stdlib.h>
-extern volatile int32_t g_raceSetting525E68, g_raceSetting527F78;
-extern volatile int32_t g_raceSetting553084, g_raceTrackStyle563CE8;
-extern volatile int32_t g_raceHudFontLayoutIndex527F2C;
-extern volatile int32_t g_raceCheckpointCount54F954, g_raceDopplerCount563CF0;
-extern volatile int32_t g_raceEnvironmentalCount563D78, g_raceWeatherParticleCount552F78;
-extern volatile uint32_t g_raceTrackTextureBytes54F974;
-extern uint8_t *volatile g_raceTrackTexture5530F0;
-extern uint8_t *volatile g_raceTextureEnd553110;
-extern uint8_t *volatile g_raceTrackPositions553064;
+extern volatile int32_t g_raceDetailLevel, g_raceSkyMode;
+extern volatile int32_t g_raceSceneryDetailEnabled, g_raceTrackStyle;
+extern volatile int32_t g_raceHudFontLayoutIndex;
+extern volatile int32_t g_raceCheckpointCount, g_raceDopplerCount;
+extern volatile int32_t g_raceEnvironmentalCount, g_raceWeatherParticleCount;
+extern volatile uint32_t g_raceTrackTextureBytes;
+extern uint8_t *volatile g_raceTrackTexture;
+extern uint8_t *volatile g_raceTextureEnd;
+extern uint8_t *volatile g_raceTrackPositions;
 extern const unsigned char *volatile g_spriteRenderLookup;
 extern int32_t g_CurrentTrackIndex;
 /* Same C record tags/layout as the existing complete race.c consumers. Only
@@ -50,14 +50,14 @@ char g_sceneCheckpointError[] = "Ingen info om kollisions objektet!!\n";
 char g_sceneWorldError[] = "Error while creating the world";
 char g_sceneSurfaceFormat[] = "LEVELS\\%s%s.SRF";
 #define PLC(o) (*(volatile int32_t *)((uint8_t *)g_pActivePLC + (uint32_t)(o)))
-#define POS(o) (*(volatile int32_t *)(g_raceTrackPositions553064 + (uint32_t)(o)))
+#define POS(o) (*(volatile int32_t *)(g_raceTrackPositions + (uint32_t)(o)))
 #define PLAYER(o) (*(volatile int32_t *)(g_pGamePlayers + (uint32_t)(o)))
 #define RACER(o) (*(volatile double *)(g_pGameRacerStates + racer_offset + (uint32_t)(o)))
 #define LIVE_COUNT (*(volatile int32_t *)&g_NumRacers)
 #define TRACK (*(volatile int32_t *)&g_CurrentTrackIndex)
 #define DESC(base, off) ((volatile LisaObjectDescriptor *)((uint8_t *)(base) + (uint32_t)(off)))
 #define ADD32(a, b) ((int32_t)((uint32_t)(a) + (uint32_t)(b)))
-#define ACCOUNT(bytes) (g_variable494980 = ADD32(g_variable494980, (bytes)))
+#define ACCOUNT(bytes) (g_raceMemoryBytesAllocated = ADD32(g_raceMemoryBytesAllocated, (bytes)))
 /* Ordinary C casts use the compiler's real private ST(0) _ftol. Keep the low
  * DWORD of its signed64 result, including invalid/overflow conversions. */
 #define CONVERT(base, off, field, value)                                                                \
@@ -94,7 +94,7 @@ char g_sceneSurfaceFormat[] = "LEVELS\\%s%s.SRF";
     Lisa_CreateDynamicObject(                                                                           \
         DESC(g_posAnimatedDescriptors, descriptor_offset),                                              \
         (const volatile LisaObjectMesh *)(g_pActiveMSH + (uint32_t)PLC(plc_offset + 4)), 0,             \
-        (uint32_t)tag, (uint32_t)g_roadPlacementLookup553784[index].section, 0xffffffffu,               \
+        (uint32_t)tag, (uint32_t)g_roadPlacementLookup[index].section, 0xffffffffu,               \
         (uint32_t)g_TrackSegmentTable[(uint32_t)index * 3u])
 /* @original Race_InitSceneAndCars (IGN_WIN.EXE @ 0x0041B470, original source unknown) */
 void Race_InitSceneAndCars(void)
@@ -108,9 +108,9 @@ void Race_InitSceneAndCars(void)
     char surface_path[52];
 
     Lisa_InitEngineMemory();
-    *(volatile int32_t *)((uint8_t *)g_lisaCamera + 0x58) = g_raceSetting525E68;
+    *(volatile int32_t *)((uint8_t *)g_lisaCamera + 0x58) = g_raceDetailLevel;
     camera_words = (volatile uint32_t *)((uint8_t *)g_lisaCamera + 0x30);
-    if (g_raceTrackStyle563CE8 < 3) {
+    if (g_raceTrackStyle < 3) {
         camera_words[0] = 0;
         camera_words[1] = 0x3ff00000u;
     } else {
@@ -120,24 +120,24 @@ void Race_InitSceneAndCars(void)
     offset = 0;
     do {
         g_lisaTextureSheets[offset / 4] =
-            *(uint8_t *volatile *)((uint8_t *)&g_raceTrackTexture5530F0 + offset);
+            *(uint8_t *volatile *)((uint8_t *)&g_raceTrackTexture + offset);
         offset += 4;
     } while (offset < 36);
 
     /* Align the scratch page even if calloc returned NULL. */
     temporary = calloc(0x20000, 1);
     aligned = ((uint32_t)temporary + 0xffffu) & 0xffff0000u;
-    if (g_raceSetting527F78 == 0) {
+    if (g_raceSkyMode == 0) {
         offset = 0;
         do {
             Lisa_GenerateMipmaps(g_lisaTextureSheets + offset / 4, 500, 0, 0, 64, 64, 100, aligned,
                                  g_pTrackCOL + 8);
             offset += 4;
         } while (offset < 36);
-    } else if (g_raceSetting527F78 == 1) {
+    } else if (g_raceSkyMode == 1) {
         Lisa_LoadOrCreateShadingTable(aligned, g_pTrackCOL + 8);
         Lisa_GenerateMipmaps(g_lisaTextureSheets, 800, 0, 3, 64, 64,
-                             (int32_t)g_raceTrackTextureBytes54F974 / 256, aligned, g_pTrackCOL + 8);
+                             (int32_t)g_raceTrackTextureBytes / 256, aligned, g_pTrackCOL + 8);
         offset = 4;
         do {
             Lisa_GenerateMipmaps(g_lisaTextureSheets + offset / 4, 500, 0, 0, 64, 64, 100, aligned,
@@ -170,28 +170,28 @@ void Race_InitSceneAndCars(void)
     g_raceHudLayoutSelectorTable[21] = 1;
     g_raceHudLayoutSelectorTable[22] = 1;
     g_raceHudLayoutSelectorTable[23] = 0;
-    g_raceHudFontLayoutIndex527F2C = 6;
+    g_raceHudFontLayoutIndex = 6;
     g_ActiveFontColor =
         g_raceHudLayoutSelectorTable[(uint32_t)g_IsSplitScreen + ((uint32_t)g_ScreenSizeSetting +
                                                                   (uint32_t)g_gameResolutionMode * 4u) *
                                                                      2u];
     if (g_gameResolutionMode != 0) {
-        g_raceHudFontLayoutIndex527F2C = 7;
+        g_raceHudFontLayoutIndex = 7;
     }
     if (Lisa_InitSpatialGrid(51200, 51200, 1500) == -1) {
         Mem_FatalOutOfMemory();
     }
     g_posAnimatedDescriptors =
-        (LisaObjectDescriptor *)Mem_Calloc(g_variable55307C, (uint32_t)PLC(0) * 32u);
+        (LisaObjectDescriptor *)Mem_Calloc(g_raceMemoryPool, (uint32_t)PLC(0) * 32u);
     ACCOUNT((uint32_t)PLC(0) * 32u);
     if (g_posAnimatedDescriptors == 0) {
         Mem_FatalOutOfMemory();
     }
-    g_raceCheckpointCount54F954 = 0;
-    g_raceDopplerCount563CF0 = 0;
-    g_raceEnvironmentalCount563D78 = 0;
-    g_raceWeatherParticleCount552F78 = 0;
-    g_sceneLensFlareCount54F9B8 = 0;
+    g_raceCheckpointCount = 0;
+    g_raceDopplerCount = 0;
+    g_raceEnvironmentalCount = 0;
+    g_raceWeatherParticleCount = 0;
+    g_sceneLensFlareCount = 0;
     index = 0;
     plc_offset = 0;
     descriptor_offset = 0;
@@ -213,18 +213,18 @@ void Race_InitSceneAndCars(void)
     }
 
     /* Only the second pass applies the scenery filters. */
-    sprintf(surface_path, g_sceneSurfaceFormat, g_variable553790, g_variable552F40);
+    sprintf(surface_path, g_sceneSurfaceFormat, g_currentTrackDir, g_currentTrackBaseName);
     index = 0;
     descriptor_offset = 0;
     plc_offset = 0;
     if (PLC(0) > 0) {
         do {
             tag = PLC(plc_offset + 8);
-            if (tag > 99 && (tag < 300 || tag > 349 || g_raceSetting553084 != 0) &&
-                (tag < 150 || tag > 199 || g_raceSetting553084 != 0) &&
-                (tag != 357 || g_raceSetting553084 != 0) &&
+            if (tag > 99 && (tag < 300 || tag > 349 || g_raceSceneryDetailEnabled != 0) &&
+                (tag < 150 || tag > 199 || g_raceSceneryDetailEnabled != 0) &&
+                (tag != 357 || g_raceSceneryDetailEnabled != 0) &&
                 ((tag != 350 && tag != 351) || POS((uint32_t)index * 4u) == -1 ||
-                 g_raceSetting553084 != 0)) {
+                 g_raceSceneryDetailEnabled != 0)) {
                 if (WORLD_CREATE() == -1) {
                     Log_Printf(g_sceneWorldError);
                     exit(1);
@@ -233,27 +233,27 @@ void Race_InitSceneAndCars(void)
                 Lisa_MoveDynamicObject(DESC(g_posAnimatedDescriptors, descriptor_offset));
                 tag = PLC(plc_offset + 8);
                 if (tag > 149 && tag < 200) {
-                    g_raceCheckpointCount54F954 = ADD32(g_raceCheckpointCount54F954, 1);
+                    g_raceCheckpointCount = ADD32(g_raceCheckpointCount, 1);
                 }
                 tag = PLC(plc_offset + 8);
-                if (tag > 399 && tag < 500 && (tag != 406 || TRACK != 1 || g_raceSetting553084 != 0)) {
-                    g_raceDopplerCount563CF0 = ADD32(g_raceDopplerCount563CF0, 1);
+                if (tag > 399 && tag < 500 && (tag != 406 || TRACK != 1 || g_raceSceneryDetailEnabled != 0)) {
+                    g_raceDopplerCount = ADD32(g_raceDopplerCount, 1);
                 }
                 tag = PLC(plc_offset + 8);
                 if (((tag > 349 && tag < 360) || tag == 304) &&
-                    (tag != 357 || g_raceSetting553084 != 0)) {
-                    g_raceEnvironmentalCount563D78 = ADD32(g_raceEnvironmentalCount563D78, 1);
+                    (tag != 357 || g_raceSceneryDetailEnabled != 0)) {
+                    g_raceEnvironmentalCount = ADD32(g_raceEnvironmentalCount, 1);
                     if (PLC(plc_offset + 8) == 357 && remembered == -1) {
-                        g_raceDopplerCount563CF0 = ADD32(g_raceDopplerCount563CF0, 1);
+                        g_raceDopplerCount = ADD32(g_raceDopplerCount, 1);
                         remembered = index;
                     }
                 }
                 tag = PLC(plc_offset + 8);
-                if (tag > 299 && tag < 350 && (tag != 302 || TRACK != 1 || g_raceSetting553084 != 0)) {
-                    g_raceWeatherParticleCount552F78 = ADD32(g_raceWeatherParticleCount552F78, 1);
+                if (tag > 299 && tag < 350 && (tag != 302 || TRACK != 1 || g_raceSceneryDetailEnabled != 0)) {
+                    g_raceWeatherParticleCount = ADD32(g_raceWeatherParticleCount, 1);
                 }
                 if (PLC(plc_offset + 8) == 354) {
-                    g_sceneLensFlareCount54F9B8 = ADD32(g_sceneLensFlareCount54F9B8, 1);
+                    g_sceneLensFlareCount = ADD32(g_sceneLensFlareCount, 1);
                 }
             }
             descriptor_offset += 32;
@@ -262,10 +262,10 @@ void Race_InitSceneAndCars(void)
         } while (index < PLC(0));
     }
     phase = 0;
-    if (g_raceCheckpointCount54F954 > 0) {
+    if (g_raceCheckpointCount > 0) {
         g_raceCheckpointRecords = (RaceCheckpointRecord *)Mem_Calloc(
-            g_variable55307C, (uint32_t)g_raceCheckpointCount54F954 * 152u);
-        ACCOUNT((uint32_t)g_raceCheckpointCount54F954 * 152u);
+            g_raceMemoryPool, (uint32_t)g_raceCheckpointCount * 152u);
+        ACCOUNT((uint32_t)g_raceCheckpointCount * 152u);
         if (g_raceCheckpointRecords == 0) {
             Mem_FatalOutOfMemory();
         }
@@ -284,7 +284,7 @@ void Race_InitSceneAndCars(void)
             } while (index < PLC(0));
         }
         index = 0;
-        if (g_raceCheckpointCount54F954 > 0) {
+        if (g_raceCheckpointCount > 0) {
             do {
                 plc_offset = (uint32_t)g_raceCheckpointRecords[index].descriptor_index * 20u;
                 g_raceCheckpointRecords[index].kind = ADD32(PLC(plc_offset + 8), -150);
@@ -322,16 +322,16 @@ void Race_InitSceneAndCars(void)
                     exit(0);
                 }
                 index = ADD32(index, 1);
-            } while (index < g_raceCheckpointCount54F954);
+            } while (index < g_raceCheckpointCount);
         }
     }
 
     /* Tag 499 reserves a slot above but does not start a voice. */
-    if (g_raceDopplerCount563CF0 > 0) {
-        g_raceDopplerSources553078 = (volatile RaceDopplerSource *)Mem_Calloc(
-            g_variable55307C, (uint32_t)g_raceDopplerCount563CF0 * 8u);
-        ACCOUNT((uint32_t)g_raceDopplerCount563CF0 * 8u);
-        if (g_raceDopplerSources553078 == 0) {
+    if (g_raceDopplerCount > 0) {
+        g_raceDopplerSources = (volatile RaceDopplerSource *)Mem_Calloc(
+            g_raceMemoryPool, (uint32_t)g_raceDopplerCount * 8u);
+        ACCOUNT((uint32_t)g_raceDopplerCount * 8u);
+        if (g_raceDopplerSources == 0) {
             Mem_FatalOutOfMemory();
         }
         index = 0;
@@ -341,10 +341,10 @@ void Race_InitSceneAndCars(void)
             do {
                 tag = PLC(plc_offset + 8);
                 if (((tag > 399 && tag < 499) || index == remembered) &&
-                    (tag != 406 || TRACK != 1 || g_raceSetting553084 != 0 || index == remembered)) {
-                    g_raceDopplerSources553078[slot].descriptor = index;
+                    (tag != 406 || TRACK != 1 || g_raceSceneryDetailEnabled != 0 || index == remembered)) {
+                    g_raceDopplerSources[slot].descriptor = index;
                     tag = index == remembered ? 0 : ADD32(PLC(plc_offset + 8), -400);
-                    g_raceDopplerSources553078[slot].voice =
+                    g_raceDopplerSources[slot].voice =
                         Race_PlaySpatialSound(1, 0, tag, -1, 0, 11000, 0, 0.0f, 0.0f);
                     slot = ADD32(slot, 1);
                 }
@@ -353,18 +353,18 @@ void Race_InitSceneAndCars(void)
             } while (index < PLC(0));
         }
     }
-    if (g_raceEnvironmentalCount563D78 > 0) {
+    if (g_raceEnvironmentalCount > 0) {
         g_raceEnvironmentalSources = (volatile RaceEnvironmentalSource *)Mem_Calloc(
-            g_variable55307C, (uint32_t)g_raceEnvironmentalCount563D78 * 12u);
-        ACCOUNT((uint32_t)g_raceEnvironmentalCount563D78 * 12u);
+            g_raceMemoryPool, (uint32_t)g_raceEnvironmentalCount * 12u);
+        ACCOUNT((uint32_t)g_raceEnvironmentalCount * 12u);
         if (g_raceEnvironmentalSources == 0) {
             Mem_FatalOutOfMemory();
         }
-        if (g_sceneLensFlareCount54F9B8 > 0) {
-            g_sceneLensFlareDescriptors553460 = (volatile LisaObjectDescriptor *)Mem_Calloc(
-                g_variable55307C, (uint32_t)g_sceneLensFlareCount54F9B8 * 32u);
-            ACCOUNT((uint32_t)g_sceneLensFlareCount54F9B8 * 32u);
-            if (g_sceneLensFlareDescriptors553460 == 0) {
+        if (g_sceneLensFlareCount > 0) {
+            g_sceneLensFlareDescriptors = (volatile LisaObjectDescriptor *)Mem_Calloc(
+                g_raceMemoryPool, (uint32_t)g_sceneLensFlareCount * 32u);
+            ACCOUNT((uint32_t)g_sceneLensFlareCount * 32u);
+            if (g_sceneLensFlareDescriptors == 0) {
                 Mem_FatalOutOfMemory();
             }
         }
@@ -375,29 +375,29 @@ void Race_InitSceneAndCars(void)
         if (PLC(0) > 0) {
             do {
                 tag = PLC(plc_offset + 8);
-                if (tag > 349 && tag < 360 && (tag != 357 || g_raceSetting553084 != 0) &&
+                if (tag > 349 && tag < 360 && (tag != 357 || g_raceSceneryDetailEnabled != 0) &&
                     ((tag != 350 && tag != 351) || POS((uint32_t)index * 4u) == -1 ||
-                     g_raceSetting553084 != 0)) {
+                     g_raceSceneryDetailEnabled != 0)) {
                     g_raceEnvironmentalSources[slot].descriptor = index;
                     g_raceEnvironmentalSources[slot].kind = ADD32(PLC(plc_offset + 8), -350);
-                    if (g_raceEnvironmentalSources[slot].kind == 4 && g_sceneLensFlareCount54F9B8 > 0) {
+                    if (g_raceEnvironmentalSources[slot].kind == 4 && g_sceneLensFlareCount > 0) {
                         if (Lisa_CreateDynamicObject(
-                                DESC(g_sceneLensFlareDescriptors553460, descriptor_offset),
+                                DESC(g_sceneLensFlareDescriptors, descriptor_offset),
                                 (const volatile LisaObjectMesh *)g_sceneFlareMeshPrefix, (void *)3, 200,
                                 0, 0xffffffffu, 0) == -1) {
                             Log_Printf(g_sceneFlareError);
                             exit(1);
                         }
-                        WORLD_POSITION(g_sceneLensFlareDescriptors553460, descriptor_offset, 80);
+                        WORLD_POSITION(g_sceneLensFlareDescriptors, descriptor_offset, 80);
                         Lisa_MoveDynamicObject(
-                            DESC(g_sceneLensFlareDescriptors553460, descriptor_offset));
+                            DESC(g_sceneLensFlareDescriptors, descriptor_offset));
                         descriptor_offset += 32;
                     }
                     slot = ADD32(slot, 1);
                 }
 
                 /* The count accepts any nonzero override. Filling requires exactly one. */
-                if (PLC(plc_offset + 8) == 304 && g_raceSetting553084 == 1) {
+                if (PLC(plc_offset + 8) == 304 && g_raceSceneryDetailEnabled == 1) {
                     g_raceEnvironmentalSources[slot].descriptor = index;
                     g_raceEnvironmentalSources[slot].kind = ADD32(PLC(plc_offset + 8), -350);
                     slot = ADD32(slot, 1);
@@ -407,10 +407,10 @@ void Race_InitSceneAndCars(void)
             } while (index < PLC(0));
         }
     }
-    if (g_raceWeatherParticleCount552F78 > 0) {
+    if (g_raceWeatherParticleCount > 0) {
         g_raceSceneryParticleSources = (volatile RaceSceneryParticleSource *)Mem_Calloc(
-            g_variable55307C, (uint32_t)g_raceWeatherParticleCount552F78 * 16u);
-        ACCOUNT((uint32_t)g_raceWeatherParticleCount552F78 * 16u);
+            g_raceMemoryPool, (uint32_t)g_raceWeatherParticleCount * 16u);
+        ACCOUNT((uint32_t)g_raceWeatherParticleCount * 16u);
         if (g_raceSceneryParticleSources == 0) {
             Mem_FatalOutOfMemory();
         }
@@ -421,7 +421,7 @@ void Race_InitSceneAndCars(void)
         if (PLC(0) > 0) {
             do {
                 tag = PLC(plc_offset + 8);
-                if (tag > 299 && tag < 350 && (tag != 302 || TRACK != 1 || g_raceSetting553084 != 0)) {
+                if (tag > 299 && tag < 350 && (tag != 302 || TRACK != 1 || g_raceSceneryDetailEnabled != 0)) {
                     g_raceSceneryParticleSources[slot].descriptor = index;
                     g_raceSceneryParticleSources[slot].kind = PLC(plc_offset + 8);
                     if (PLC(plc_offset + 8) == 305) {
@@ -441,35 +441,35 @@ void Race_InitSceneAndCars(void)
             } while (index < PLC(0));
         }
     }
-    g_pRaceCarDescriptors5DB02C =
-        (volatile LisaObjectDescriptor *)Mem_Calloc(g_variable55307C, (uint32_t)LIVE_COUNT * 32u);
+    g_pRaceCarDescriptors =
+        (volatile LisaObjectDescriptor *)Mem_Calloc(g_raceMemoryPool, (uint32_t)LIVE_COUNT * 32u);
     ACCOUNT((uint32_t)LIVE_COUNT * 32u);
-    if (g_pRaceCarDescriptors5DB02C == 0) {
+    if (g_pRaceCarDescriptors == 0) {
         Mem_FatalOutOfMemory();
     }
 
     /* Both arrow slots are allocated but excluded from load accounting. */
-    g_pCarNameHandles553788 = (uint8_t *)Mem_Calloc(g_variable55307C, ((uint32_t)LIVE_COUNT + 2u) * 32u);
+    g_pCarNameHandles = (uint8_t *)Mem_Calloc(g_raceMemoryPool, ((uint32_t)LIVE_COUNT + 2u) * 32u);
     ACCOUNT((uint32_t)LIVE_COUNT * 32u);
-    if (g_pCarNameHandles553788 == 0) {
+    if (g_pCarNameHandles == 0) {
         Mem_FatalOutOfMemory();
     }
-    g_pRaceWheelDescriptors552FBC =
-        (volatile LisaObjectDescriptor *)Mem_Calloc(g_variable55307C, (uint32_t)LIVE_COUNT * 128u);
+    g_pRaceWheelDescriptors =
+        (volatile LisaObjectDescriptor *)Mem_Calloc(g_raceMemoryPool, (uint32_t)LIVE_COUNT * 128u);
     ACCOUNT((uint32_t)LIVE_COUNT * 128u);
-    if (g_pRaceWheelDescriptors552FBC == 0) {
+    if (g_pRaceWheelDescriptors == 0) {
         Mem_FatalOutOfMemory();
     }
-    g_pRaceModel7Descriptors552F70 =
-        (volatile LisaObjectDescriptor *)Mem_Calloc(g_variable55307C, (uint32_t)LIVE_COUNT * 32u);
+    g_pRaceModel7Descriptors =
+        (volatile LisaObjectDescriptor *)Mem_Calloc(g_raceMemoryPool, (uint32_t)LIVE_COUNT * 32u);
     ACCOUNT((uint32_t)LIVE_COUNT * 32u);
-    if (g_pRaceModel7Descriptors552F70 == 0) {
+    if (g_pRaceModel7Descriptors == 0) {
         Mem_FatalOutOfMemory();
     }
-    g_pRaceShadowDescriptors552F20 =
-        (volatile LisaObjectDescriptor *)Mem_Calloc(g_variable55307C, (uint32_t)LIVE_COUNT * 32u);
+    g_pRaceShadowDescriptors =
+        (volatile LisaObjectDescriptor *)Mem_Calloc(g_raceMemoryPool, (uint32_t)LIVE_COUNT * 32u);
     ACCOUNT((uint32_t)LIVE_COUNT * 32u);
-    if (g_pRaceShadowDescriptors552F20 == 0) {
+    if (g_pRaceShadowDescriptors == 0) {
         Mem_FatalOutOfMemory();
     }
     index = 0;
@@ -478,65 +478,65 @@ void Race_InitSceneAndCars(void)
     player_offset = 0;
     wheel_offset = 0;
     name_texture = 0;
-    name_mesh = g_sceneCarNameMeshes639940;
+    name_mesh = g_sceneCarNameMeshes;
     wheel_mesh = g_raceWheelGeometryScratch;
     shadow_mesh = g_raceShadowGeometryScratch;
     projection_mesh = g_raceSetupProjection;
     if (LIVE_COUNT > 0) {
         do {
-            POSITION(g_pRaceCarDescriptors5DB02C, descriptor_offset);
-            ANGLES(g_pRaceCarDescriptors5DB02C, descriptor_offset);
+            POSITION(g_pRaceCarDescriptors, descriptor_offset);
+            ANGLES(g_pRaceCarDescriptors, descriptor_offset);
             option = index;
             *(uint16_t *)&option = (uint16_t)((uint16_t)option + 100u);
-            if (Lisa_CreateDynamicObject(DESC(g_pRaceCarDescriptors5DB02C, descriptor_offset),
-                                         g_ghostCarModels5DB000[PLAYER(player_offset)], (void *)1,
+            if (Lisa_CreateDynamicObject(DESC(g_pRaceCarDescriptors, descriptor_offset),
+                                         g_ghostCarModels[PLAYER(player_offset)], (void *)1,
                                          (uint32_t)option, 0, 0xffffffffu, 0) != 0) {
                 Log_Printf(g_sceneCarError);
                 exit(1);
             }
-            if (g_raceObjectUpdateSuppression54F930 == 0) {
-                Lisa_MoveDynamicObject(DESC(g_pRaceCarDescriptors5DB02C, descriptor_offset));
+            if (g_raceObjectUpdateSuppression == 0) {
+                Lisa_MoveDynamicObject(DESC(g_pRaceCarDescriptors, descriptor_offset));
             }
             wheel = 4;
             do {
-                POSITION(g_pRaceWheelDescriptors552FBC, wheel_offset);
-                ANGLES(g_pRaceWheelDescriptors552FBC, wheel_offset);
-                if (Lisa_CreateDynamicObject(DESC(g_pRaceWheelDescriptors552FBC, wheel_offset),
+                POSITION(g_pRaceWheelDescriptors, wheel_offset);
+                ANGLES(g_pRaceWheelDescriptors, wheel_offset);
+                if (Lisa_CreateDynamicObject(DESC(g_pRaceWheelDescriptors, wheel_offset),
                                              (const volatile LisaObjectMesh *)wheel_mesh, (void *)1, 210,
                                              0, 0xffffffffu, 0) != 0) {
                     Log_Printf(g_sceneWheelError);
                     exit(1);
                 }
-                Lisa_MoveDynamicObject(DESC(g_pRaceWheelDescriptors552FBC, wheel_offset));
+                Lisa_MoveDynamicObject(DESC(g_pRaceWheelDescriptors, wheel_offset));
                 wheel_offset += 32;
                 wheel_mesh += 2080;
                 --wheel;
             } while (wheel != 0);
-            if (PLAYER(player_offset) == 7 && g_raceObjectUpdateSuppression54F930 == 0) {
-                POSITION(g_pRaceModel7Descriptors552F70, descriptor_offset);
-                ANGLES(g_pRaceModel7Descriptors552F70, descriptor_offset);
-                if (Lisa_CreateDynamicObject(DESC(g_pRaceModel7Descriptors552F70, descriptor_offset),
+            if (PLAYER(player_offset) == 7 && g_raceObjectUpdateSuppression == 0) {
+                POSITION(g_pRaceModel7Descriptors, descriptor_offset);
+                ANGLES(g_pRaceModel7Descriptors, descriptor_offset);
+                if (Lisa_CreateDynamicObject(DESC(g_pRaceModel7Descriptors, descriptor_offset),
                                              (const volatile LisaObjectMesh *)projection_mesh, (void *)2,
                                              200, 0, 0xffffffffu, 0) != 0) {
                     Log_Printf(g_sceneCarError);
                     exit(1);
                 }
-                Lisa_MoveDynamicObject(DESC(g_pRaceModel7Descriptors552F70, descriptor_offset));
+                Lisa_MoveDynamicObject(DESC(g_pRaceModel7Descriptors, descriptor_offset));
             }
-            POSITION(g_pRaceShadowDescriptors552F20, descriptor_offset);
-            ANGLES(g_pRaceShadowDescriptors552F20, descriptor_offset);
-            if (Lisa_CreateDynamicObject(DESC(g_pRaceShadowDescriptors552F20, descriptor_offset),
+            POSITION(g_pRaceShadowDescriptors, descriptor_offset);
+            ANGLES(g_pRaceShadowDescriptors, descriptor_offset);
+            if (Lisa_CreateDynamicObject(DESC(g_pRaceShadowDescriptors, descriptor_offset),
                                          (const volatile LisaObjectMesh *)shadow_mesh, 0, 200, 0,
                                          0xffffffffu, 0) != 0) {
                 Log_Printf(g_sceneShadowError);
                 exit(1);
             }
-            if (g_raceObjectUpdateSuppression54F930 == 0) {
-                Lisa_MoveDynamicObject(DESC(g_pRaceShadowDescriptors552F20, descriptor_offset));
+            if (g_raceObjectUpdateSuppression == 0) {
+                Lisa_MoveDynamicObject(DESC(g_pRaceShadowDescriptors, descriptor_offset));
             }
             if (PLAYER(player_offset + 4) == 2 && descriptor_offset != 0) {
-                POSITION(g_pCarNameHandles553788, descriptor_offset);
-                ZERO_ANGLES(g_pCarNameHandles553788, descriptor_offset);
+                POSITION(g_pCarNameHandles, descriptor_offset);
+                ZERO_ANGLES(g_pCarNameHandles, descriptor_offset);
                 mesh = (volatile uint32_t *)name_mesh;
                 mesh[0] = 1;
                 mesh[1] = 1;
@@ -552,13 +552,13 @@ void Race_InitSceneAndCars(void)
                 mesh[11] = 0;
                 mesh[12] = 0x18000;
                 mesh[13] = 0x16666;
-                if (Lisa_CreateDynamicObject(DESC(g_pCarNameHandles553788, descriptor_offset),
+                if (Lisa_CreateDynamicObject(DESC(g_pCarNameHandles, descriptor_offset),
                                              (const volatile LisaObjectMesh *)name_mesh, (void *)8, 200,
                                              0, 100, 0) != 0) {
                     Log_Printf(g_sceneNameError);
                     exit(1);
                 }
-                Lisa_MoveDynamicObject(DESC(g_pCarNameHandles553788, descriptor_offset));
+                Lisa_MoveDynamicObject(DESC(g_pCarNameHandles, descriptor_offset));
             }
             name_mesh += 60;
             name_texture += 0x1800;
@@ -572,7 +572,7 @@ void Race_InitSceneAndCars(void)
     }
 
     /* The first arrow reads racer zero even when the loop was skipped. */
-    mesh = (volatile uint32_t *)g_sceneArrowMesh552F80;
+    mesh = (volatile uint32_t *)g_sceneArrowMesh;
     mesh[0] = 1;
     mesh[1] = 1;
     mesh[2] = 0;
@@ -588,31 +588,31 @@ void Race_InitSceneAndCars(void)
     mesh[12] = 0xc000;
     mesh[13] = 0xb333;
     racer_offset = 0;
-    CONVERT(g_pCarNameHandles553788, (uint32_t)LIVE_COUNT * 32u, position_x, RACER(0));
-    CONVERT(g_pCarNameHandles553788, (uint32_t)LIVE_COUNT * 32u, position_y, RACER(8));
-    CONVERT(g_pCarNameHandles553788, (uint32_t)LIVE_COUNT * 32u, position_z, RACER(16));
-    ZERO_ANGLES(g_pCarNameHandles553788, (uint32_t)LIVE_COUNT * 32u);
-    if (Lisa_CreateDynamicObject(DESC(g_pCarNameHandles553788, (uint32_t)LIVE_COUNT * 32u),
-                                 (const volatile LisaObjectMesh *)g_sceneArrowMesh552F80, (void *)2, 200,
+    CONVERT(g_pCarNameHandles, (uint32_t)LIVE_COUNT * 32u, position_x, RACER(0));
+    CONVERT(g_pCarNameHandles, (uint32_t)LIVE_COUNT * 32u, position_y, RACER(8));
+    CONVERT(g_pCarNameHandles, (uint32_t)LIVE_COUNT * 32u, position_z, RACER(16));
+    ZERO_ANGLES(g_pCarNameHandles, (uint32_t)LIVE_COUNT * 32u);
+    if (Lisa_CreateDynamicObject(DESC(g_pCarNameHandles, (uint32_t)LIVE_COUNT * 32u),
+                                 (const volatile LisaObjectMesh *)g_sceneArrowMesh, (void *)2, 200,
                                  0, 100, 0) != 0) {
         Log_Printf(g_sceneArrowError);
         exit(1);
     }
     if (g_IsSplitScreen == 1) {
         racer_offset = 0x484c;
-        CONVERT(g_pCarNameHandles553788, ((uint32_t)LIVE_COUNT + 1u) * 32u, position_x, RACER(0));
-        CONVERT(g_pCarNameHandles553788, ((uint32_t)LIVE_COUNT + 1u) * 32u, position_y, RACER(8));
-        CONVERT(g_pCarNameHandles553788, ((uint32_t)LIVE_COUNT + 1u) * 32u, position_z, RACER(16));
-        ZERO_ANGLES(g_pCarNameHandles553788, ((uint32_t)LIVE_COUNT + 1u) * 32u);
-        if (Lisa_CreateDynamicObject(DESC(g_pCarNameHandles553788, ((uint32_t)LIVE_COUNT + 1u) * 32u),
-                                     (const volatile LisaObjectMesh *)g_sceneArrowMesh552F80, (void *)2,
+        CONVERT(g_pCarNameHandles, ((uint32_t)LIVE_COUNT + 1u) * 32u, position_x, RACER(0));
+        CONVERT(g_pCarNameHandles, ((uint32_t)LIVE_COUNT + 1u) * 32u, position_y, RACER(8));
+        CONVERT(g_pCarNameHandles, ((uint32_t)LIVE_COUNT + 1u) * 32u, position_z, RACER(16));
+        ZERO_ANGLES(g_pCarNameHandles, ((uint32_t)LIVE_COUNT + 1u) * 32u);
+        if (Lisa_CreateDynamicObject(DESC(g_pCarNameHandles, ((uint32_t)LIVE_COUNT + 1u) * 32u),
+                                     (const volatile LisaObjectMesh *)g_sceneArrowMesh, (void *)2,
                                      200, 0, 100, 0) != 0) {
             Log_Printf(g_sceneArrowError);
             exit(1);
         }
     }
     if (g_raceNetworkState[0] != 2) {
-        Gfx_ConfigureDispatch(g_raceTextureEnd553110, 256, 256, 10, 8);
+        Gfx_ConfigureDispatch(g_raceTextureEnd, 256, 256, 10, 8);
         g_spriteRenderLookup = g_pGameColorLookup;
         *(volatile int32_t *)&g_fonts[g_SystemFonts[6]].alignment = 1;
         index = 0;
@@ -626,11 +626,11 @@ void Race_InitSceneAndCars(void)
                 index = ADD32(index, 1);
             } while (index < LIVE_COUNT);
         }
-        g_spriteRenderLookup = g_pShadeTable5DFE64;
+        g_spriteRenderLookup = g_pShadeTable;
         *(volatile int32_t *)&g_fonts[g_SystemFonts[6]].alignment = 0;
-        Gfx_ConfigureDispatch(g_gameSurfaceBuffer563DB0, g_gameWidth553000, g_gameWidth553000,
-                              g_gameHeight563C10, 8);
+        Gfx_ConfigureDispatch(g_gameSurfaceBuffer, g_gameWidth, g_gameWidth,
+                              g_gameHeight, 8);
     }
-    g_scenePostInitState563D98 = 0;
+    g_scenePostInitState = 0;
     g_lisaCamera->projection_mode = TRACK == 2 ? 25 : 0;
 }

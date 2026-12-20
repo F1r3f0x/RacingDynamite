@@ -13,7 +13,7 @@
     "Downstream Audio_ResolveVoiceHandle, Lisa_MoveDynamicObject, Race_PlaySpatialSound, sub_00434380, sub_0043D540, and sub_00447150 bodies (stubbed in Unicorn oracle; exercised natively via age 5 path in caller.c) and end-to-end gameplay."
   ],
   "fixtures": {
-    "tests/race_vehicle_wreck_full/run.py": "a326eefaa0890d5a3b20f772c7bbdd4c34d0369881c8afc6ce3088e01866c0b4",
+    "tests/race_vehicle_wreck_full/run.py": "dfa087b53845fec556a9d4a962063c8c8f4512734dda34cf90d55730258a01e3",
     "tests/race_vehicle_wreck_full/caller.c": "fffd0e3833cde62bab7ff52784f309f33f79afc294f2c83eb129ba68874ed60c",
     "tests/integer_edges/run.py": "358d6a88b96fca49e4da817f5f6766bd7e94ef09abccff1404cb66cbf3b25dfb",
     "tests/font_scan/contract.py": "cbf095437b152f8ff33f0a735545b43c35afc7266c56aa34692858ef423128f4",
@@ -27,13 +27,13 @@
     "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
   },
   "review": {
-    "commit": "03c07274f12a6910850d5e1a69fcdd90b80b7ab3",
+    "commit": "01e57e087234991544a8d7fa58b29ab7a9f112ab",
     "source_snapshot_kind": "tree",
-    "source_ref": "refs/candidates/rename-lisa3d-v1",
-    "result": "build/race-vehicle-wreck-full/eba0db190fb64d02b8a69f1a8dc8eecf/result.json",
-    "result_sha256": "7442378eb9711b1f60bb8c1a7f7b8379784ac80a16ed51553468e4bc2514ab6f",
-    "owner_sha256": "56e8090166620fb03315095edcea6b734aa52669d05e173b6fe0b38fd7c0fa6d",
-    "link_report_sha256": "79e480aff99bf2db539b96f6ee09b3eb8b85a290368137d967b64d478356abc1",
+    "source_ref": "refs/candidates/rename-final-v1",
+    "result": "build/race-vehicle-wreck-full/a8d72f81796440798c83abfcb7c0beac/result.json",
+    "result_sha256": "2cb78cf3388476011a4abc88f130f4f0b5faa27a3f388c7b12d5392462f8d21c",
+    "owner_sha256": "b7302b034c9e5ced8c95bd53473ac398fff3691d65d247fda353230c0ea70c8a",
+    "link_report_sha256": "7f99052a826a807e1902304cb38fe13690ab4a282bf108625874455eb51c32d1",
     "cases_sha256": "8409379dd5651bcd3e7f50ac0f4aa9c3b5c964f29b3a58615ced199bb305ca43",
     "cases": 7,
     "mutation_detections": 6,

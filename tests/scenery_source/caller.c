@@ -11,8 +11,8 @@ typedef struct RaceSceneryParticleSource {
     int32_t descriptor, kind, timer, phase;
 } RaceSceneryParticleSource;
 extern volatile RaceSceneryParticleSource * volatile g_raceSceneryParticleSources;
-extern volatile int32_t g_raceWeatherParticleCount552F78;
-extern volatile float g_racePathTimer563D64;
+extern volatile int32_t g_raceWeatherParticleCount;
+extern volatile float g_racePathTimer;
 extern int32_t g_raceSmokeFrames[18][4];
 
 static RaceNotification notices[RACE_MAX_NOTIFICATIONS];
@@ -25,10 +25,10 @@ int main(void)
     int i, next;
     const SceneryParticle *p = g_SceneryParticles;
     g_pRaceNotifications = notices;
-    g_CurrentTrackIndex = g_gameMode527F6C = g_IsSplitScreen = 0;
-    g_racePathTimer563D64 = -1000.0f;
+    g_CurrentTrackIndex = g_gameMode = g_IsSplitScreen = 0;
+    g_racePathTimer = -1000.0f;
     g_pGameRacerStates = racer;
-    g_leaderVehicle4949A4 = 0;
+    g_leaderVehicle = 0;
     g_posAnimatedDescriptors = objects;
     objects[1].position_x = -10;
     objects[1].position_y = 7;
@@ -40,7 +40,7 @@ int main(void)
         rand();
     next = rand();
     srand(219);
-    g_raceWeatherParticleCount552F78 = 2;
+    g_raceWeatherParticleCount = 2;
     Race_UpdateSceneryParticles();
     if (p[2].field_2c != 399)
         return 86;

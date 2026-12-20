@@ -65,8 +65,8 @@ def original_frame(symbol, code, va, addresses):
     restore = [('pop', register) for register in reversed(r.saved)]
     if symbol == RESET:
         prologue = [('push', 'ebx'), ('xor', 'eax, eax'), ('push', 'esi'),
-                    ('mov', memory('_g_variable553280') + ', eax'), ('push', 'edi'),
-                    ('mov', memory('_g_variable553070') + ', eax')]
+                    ('mov', memory('_g_raceActiveRacerCount') + ', eax'), ('push', 'edi'),
+                    ('mov', memory('_g_raceCountdownClearedFlag') + ', eax')]
         epilogues = [
             [('mov', memory('_g_joystickDevices', 4) + ', 1'),
              ('mov', memory('_g_joystickDevices', 72) + ', 0'), *restore, ('ret', '')],
@@ -86,7 +86,7 @@ def original_frame(symbol, code, va, addresses):
     elif symbol == WEATHER:
         prologue = [('push', 'ebx'), ('xor', 'eax, eax'), ('push', 'esi'),
                     ('mov', 'ecx, ' + memory('_g_CurrentTrackIndex')), ('push', 'edi'),
-                    ('mov', memory('_g_weatherTick563CF4') + ', eax'), ('push', 'ebp'),
+                    ('mov', memory('_g_weatherTick') + ', eax'), ('push', 'ebp'),
                     ('mov', memory('_g_WeatherType') + ', eax')]
         epilogues = [[*restore, ('ret', '')]]
     else:

@@ -16,7 +16,7 @@ typedef struct RaceEliminationRacerView {
 /* Original100-byte union: candidate starts uninitialized, then text reuses it. */
 typedef union RaceEliminationFrame { char text[100]; int32_t selected; } RaceEliminationFrame;
 #pragma pack(pop)
-extern volatile int32_t g_variable553280;
+extern volatile int32_t g_raceActiveRacerCount;
 extern const double g_raceEliminationSpawnScale;
 extern char g_raceEliminationFrench[],g_raceEliminationSwedish[],g_raceEliminationSpanish[],g_raceEliminationItalian[],g_raceEliminationGerman[],g_raceEliminationEnglish[],g_raceEliminationLogFormat[];
 void Race_UpdateElimination(void);

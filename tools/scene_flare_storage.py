@@ -12,9 +12,9 @@ SOURCE = 'decomp/src/race.c'
 HEADER = 'decomp/include/race_scene_init.h'
 BASE_VA = 0x498448
 FIELDS = {'_g_sceneFlareMeshPrefix': (0, 48),
-          '_g_raceProjectionScaleX498478': (48, 4),
-          '_g_raceProjectionScaleY49847C': (52, 4),
-          '_g_racePathIntervals498480': (56, 28)}
+          '_g_raceProjectionScaleX': (48, 4),
+          '_g_raceProjectionScaleY': (52, 4),
+          '_g_racePathIntervals': (56, 28)}
 WORDS = (1, 1, 0, 0, 0, 7, 0, 0, 0, 16384, 16384, 0,
          6553500, 6553500, 6, 20, 2, 4, 12, 9, 12)
 

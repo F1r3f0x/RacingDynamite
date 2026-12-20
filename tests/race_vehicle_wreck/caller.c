@@ -27,10 +27,10 @@ int main(void)
     g_NumRacers = 1;
     g_pGamePlayers = s_players;
     g_pGameRacerStates = s_racers;
-    g_pRaceCarDescriptors5DB02C = (LisaObjectDescriptor *)s_descs;
-    g_pRaceWheelDescriptors552FBC = (LisaObjectDescriptor *)s_descs;
-    g_pRaceShadowDescriptors552F20 = (LisaObjectDescriptor *)s_descs;
-    g_pRaceModel7Descriptors552F70 = (LisaObjectDescriptor *)s_descs;
+    g_pRaceCarDescriptors = (LisaObjectDescriptor *)s_descs;
+    g_pRaceWheelDescriptors = (LisaObjectDescriptor *)s_descs;
+    g_pRaceShadowDescriptors = (LisaObjectDescriptor *)s_descs;
+    g_pRaceModel7Descriptors = (LisaObjectDescriptor *)s_descs;
 
     Race_UpdateWreckParticleType7(&p, 0);
     if (p.vel_y != 51) return 86;

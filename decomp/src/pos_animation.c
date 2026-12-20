@@ -5,7 +5,7 @@
 #include "log.h"
 
 extern uint32_t * volatile g_pActivePLC; /* VA 0x0054F9CC; race owner. */
-extern uint8_t * volatile g_raceTrackPositions553064; /* VA 0x00553064; race owner. */
+extern uint8_t * volatile g_raceTrackPositions; /* VA 0x00553064; race owner. */
 typedef char Pos_WordSize[(sizeof(uint32_t) == 4) ? 1 : -1];
 typedef char Pos_PointerSize[(sizeof(void *) == 4) ? 1 : -1];
 
@@ -15,14 +15,14 @@ void PosAnim_PrepareKeyframes(void)
     int32_t i;
 
     for (i = 0; i < *(volatile int32_t *)g_pActivePLC; ++i) {
-        uint32_t offset = ((volatile uint32_t *)g_raceTrackPositions553064)[i];
+        uint32_t offset = ((volatile uint32_t *)g_raceTrackPositions)[i];
         volatile uint32_t *track, *frame;
         volatile uint32_t x, y, z;
         int32_t j;
 
         if (offset == 0xffffffffu)
             continue;
-        track = (volatile uint32_t *)((uintptr_t)g_raceTrackPositions553064 + 4u * (offset + i));
+        track = (volatile uint32_t *)((uintptr_t)g_raceTrackPositions + 4u * (offset + i));
         frame = track + 2;
         x = frame[0];
         y = frame[1];
@@ -60,7 +60,7 @@ void PosAnim_UpdatePlayback(void)
     int32_t i;
 
     for (i = 0; i < *(volatile int32_t *)g_pActivePLC; ++i) {
-        uint32_t offset = ((volatile uint32_t *)g_raceTrackPositions553064)[i];
+        uint32_t offset = ((volatile uint32_t *)g_raceTrackPositions)[i];
         volatile uint32_t *track, *frame;
         volatile LisaObjectDescriptor *volatile object;
         volatile uint32_t cursor, delta;
@@ -68,7 +68,7 @@ void PosAnim_UpdatePlayback(void)
 
         if (offset == 0xffffffffu || g_posAnimatedDescriptors[i].runtime_state != 1)
             continue;
-        track = (volatile uint32_t *)((uintptr_t)g_raceTrackPositions553064 + 4u * (offset + i));
+        track = (volatile uint32_t *)((uintptr_t)g_raceTrackPositions + 4u * (offset + i));
         cursor = track[1];
         if (cursor == track[0])
             track[1] = 0;

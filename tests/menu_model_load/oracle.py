@@ -180,12 +180,12 @@ class Oracle(OriginalImage):
 
 CALLS={'_Mem_CreatePool':CREATE,'_Mem_Alloc':ALLOC,'_Menu_ParseModelChunks':PARSE,
  '_Menu_UpdateModelBufferSizeA':0x4101f0,'_Menu_UpdateModelBufferSizeB':0x410210,
- '_Menu_ParseModelChunkLi02':0x410230,'_Menu_ParseModelChunkLi03':0x410330}
+ '_Menu_ParseModelChunkSingleTable':0x410230,'_Menu_ParseModelChunkDualTable':0x410330}
 LITERAL='??_C@_0O@EBMD@Script?5Player?$AA@'
 PUBLIC={LITERAL:NAME,'_g_menuMemoryPool':POOL,'_g_menuModelSprites':SPRITES,
  '_g_menuModelBufferSizeA':STATE+0x58,'_g_menuModelBufferSizeB':STATE+4,
- '_g_menuModelBuffer4c4c5c':STATE+12,'_g_menuModelBuffer4c4cac':STATE+0x5c,
- '_g_menuModelBuffer4c4c60':STATE+16,'_g_menuModelChunkTable':STATE}
+ '_g_menuModelBufferPrimary':STATE+12,'_g_menuModelBufferAuxiliary':STATE+0x5c,
+ '_g_menuModelBufferSecondary':STATE+16,'_g_menuModelChunkTable':STATE}
 def linked_body(raw):
  from matching_core import Coff
  from port_leaf_contract import bind_body

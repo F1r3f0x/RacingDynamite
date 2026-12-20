@@ -9,8 +9,8 @@
 
 typedef struct RaceEnvironmentalSource { int32_t descriptor, kind, timer; } RaceEnvironmentalSource;
 extern volatile RaceEnvironmentalSource * volatile g_raceEnvironmentalSources;
-extern volatile int32_t g_raceEnvironmentalCount563D78, g_raceSetting563BE0, g_raceSetting553084;
-extern volatile float g_racePathTimer563D64;
+extern volatile int32_t g_raceEnvironmentalCount, g_raceTireSmokeEnabled, g_raceSceneryDetailEnabled;
+extern volatile float g_racePathTimer;
 extern int32_t g_raceSmokeFrames[18][4];
 
 static RaceNotification notices[RACE_MAX_NOTIFICATIONS];
@@ -25,27 +25,27 @@ int main(void)
     int i, next;
     const SceneryParticle *p = g_SceneryParticles;
     g_pRaceNotifications = notices;
-    g_CurrentTrackIndex = g_gameMode527F6C = g_IsSplitScreen = 0;
-    g_racePathTimer563D64 = -1000.0f;
+    g_CurrentTrackIndex = g_gameMode = g_IsSplitScreen = 0;
+    g_racePathTimer = -1000.0f;
     g_pGameRacerStates = racer;
-    g_leaderVehicle4949A4 = 0;
+    g_leaderVehicle = 0;
     g_posAnimatedDescriptors = objects;
     objects[1].position_x = -10;
     objects[1].position_y = 7;
     objects[1].position_z = 20;
     g_raceEnvironmentalSources = rows;
-    g_raceSetting563BE0 = g_raceSetting553084 = 1;
+    g_raceTireSmokeEnabled = g_raceSceneryDetailEnabled = 1;
     memset((void *)&g_raceParticleScratch, 0x5a, 100);
     srand(1);
     for (i = 0; i < 33; ++i)
         rand();
     next = rand();
     srand(1);
-    g_raceEnvironmentalCount563D78 = 0;
+    g_raceEnvironmentalCount = 0;
     Race_UpdateSceneryParticles();
     if (rows[0].timer != 31 || p->type || g_raceParticleScratch.type != 0x5a5a5a5a)
         return 85;
-    g_raceEnvironmentalCount563D78 = 7;
+    g_raceEnvironmentalCount = 7;
     Race_UpdateSceneryParticles();
     if (p->field_2c != 53)
         return 86;

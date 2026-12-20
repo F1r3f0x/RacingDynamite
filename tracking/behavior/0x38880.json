@@ -15,8 +15,8 @@
     "No exhaustive aliasing, private stack beyond stale width, volatile registers, other flags or fault context."
   ],
   "fixtures": {
-    "tests/confirm_dialog/run.py": "c9e98cd2a19616075da59cb4fa76e40a6501e5a43283bd9e272fa4359edf1e8f",
-    "tests/confirm_dialog/caller.c": "4ab0256e0d137698588887df3700cd107859a538a194a4a570f8dde0f895b481",
+    "tests/confirm_dialog/run.py": "cc9c2a0ae5d8a8652d7d36c6b9da8e8ecc0127faad3d1aff783e3f5a010f9153",
+    "tests/confirm_dialog/caller.c": "ed12c4f8960e2d60027eecf7ad3f87aa0e224062cce92f8c5fbfad1f63a90d63",
     "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
     "tools/port_harness_v2.py": "6d1d0b94e244847d7cf02e4edf0c2e385d6382aacfc1a9dddf38cfc4b44f2715",
     "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
@@ -27,13 +27,13 @@
     "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
   },
   "review": {
-    "commit": "03c07274f12a6910850d5e1a69fcdd90b80b7ab3",
+    "commit": "01e57e087234991544a8d7fa58b29ab7a9f112ab",
     "source_snapshot_kind": "tree",
-    "source_ref": "refs/candidates/rename-lisa3d-v1",
-    "result": "build/confirm-dialog/c57916fe00ba4e68bc4aad33fcadb159/result.json",
-    "result_sha256": "db68105d6ee35c86ba0f146a1718a71d7193705ff004b82c0dc69562872f03a8",
-    "owner_sha256": "56e8090166620fb03315095edcea6b734aa52669d05e173b6fe0b38fd7c0fa6d",
-    "link_report_sha256": "79e480aff99bf2db539b96f6ee09b3eb8b85a290368137d967b64d478356abc1",
+    "source_ref": "refs/candidates/rename-final-v1",
+    "result": "build/confirm-dialog/a54c504cf7f34dcfb18dcc0116cf6d03/result.json",
+    "result_sha256": "7665145ba1ffabd806391704d14ed3fefc091795ec7b4751375485d5b7668f0d",
+    "owner_sha256": "b7302b034c9e5ced8c95bd53473ac398fff3691d65d247fda353230c0ea70c8a",
+    "link_report_sha256": "7f99052a826a807e1902304cb38fe13690ab4a282bf108625874455eb51c32d1",
     "cases_sha256": "e0886b28bce0d512512205281f06a664793ce2dc7a51f36dd370aa47efe95688",
     "cases": 23,
     "mutation_detections": 23,

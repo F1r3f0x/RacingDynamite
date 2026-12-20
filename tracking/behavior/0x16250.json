@@ -13,8 +13,8 @@
     "End-to-end gameplay, unmasked x87 exception traps, and invalid graphs with missing start/merge nodes or out-of-range visited indices."
   ],
   "fixtures": {
-    "tests/race_road_sequence/run.py": "e4528d88333fa913c9a0c2df1383850ad63525d6a5cefb60ba3f8ac32c01b755",
-    "tests/race_road_sequence/caller.c": "75d1200c7714ca9403463e1742a941b4e4b91845d0c468ebbb5b303e43e89887",
+    "tests/race_road_sequence/run.py": "c5b7414f27a7c8a6cc30606232c16ccf4702109da4c3aef367f63c4c189ae11a",
+    "tests/race_road_sequence/caller.c": "39238a83300baa53894be2066e01bd8d89d3c4dea74c2769840889e9f97e2729",
     "tests/integer_edges/run.py": "358d6a88b96fca49e4da817f5f6766bd7e94ef09abccff1404cb66cbf3b25dfb",
     "tests/font_scan/contract.py": "cbf095437b152f8ff33f0a735545b43c35afc7266c56aa34692858ef423128f4",
     "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
@@ -27,13 +27,13 @@
     "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
   },
   "review": {
-    "commit": "45150c92bc81d1815958a1ca1e936721819859d9",
+    "commit": "01e57e087234991544a8d7fa58b29ab7a9f112ab",
     "source_snapshot_kind": "tree",
-    "source_ref": "refs/candidates/rename-small-and-race-v1",
-    "result": "build/race-road-sequence/483aeec733d14ff1b2dfd0f88ad7cf83/result.json",
-    "result_sha256": "a6d3f75a9a180fd372be5dc1a53a194cf7a6c62a3dcf919832f59281107c6e6d",
-    "owner_sha256": "22065f2f25f531984eeee56b7e1d71097c821185452dc759d701edbf62d4fed6",
-    "link_report_sha256": "b6f8dce9c04496db2136995069892bde2775574d5d96984d89de5909a102a6ff",
+    "source_ref": "refs/candidates/rename-final-v1",
+    "result": "build/race-road-sequence/bfe0f19c9e0e434dbc6e3de6b4f7d27a/result.json",
+    "result_sha256": "eee36bbe45ab80a5e7cbc2bf471735506e287a7eff93ef8cd7a39f3aed18ddf4",
+    "owner_sha256": "b535b94a6e7827a1a38c203042a3fe46fd213339bd978ac5f8cb86d6c3338d12",
+    "link_report_sha256": "1a4b9ac265f85ea8172589249b3cc1ef4f97c9e3b0806e4e798196946346ce9f",
     "cases_sha256": "e8f9878890498cca40e45714a03bcb8a7ca9d758170eb782b1d0f09bcde71bf8",
     "cases": 6,
     "mutation_detections": 6,

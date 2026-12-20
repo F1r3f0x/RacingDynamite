@@ -17,7 +17,7 @@ static int draws, copies, configs, cursor_x;
 static int configure(unsigned char *pixels, int stride, int width, int height, unsigned int option)
 {
     if (stride != 320 || width != 320 || height != (configs == 1 ? 480 : 200) ||
-        pixels != (configs == 1 ? workspace : g_gameSurfaceBuffer563DB0) || option != 8)
+        pixels != (configs == 1 ? workspace : g_gameSurfaceBuffer) || option != 8)
         ExitProcess(40);
     ++configs;
     return 0;
@@ -48,7 +48,7 @@ static int set_palette(const unsigned char *rgb)
 static int capture(const unsigned char *src, int stride, int sx, int sy, int width, int height,
                    GfxSurfaceRecord *surface, int dx, int dy)
 {
-    if (draws != 5 || configs != 3 || src != g_gameSurfaceBuffer563DB0 || src[63999] != 37)
+    if (draws != 5 || configs != 3 || src != g_gameSurfaceBuffer || src[63999] != 37)
         ExitProcess(44);
     ++copies;
     return 1;
@@ -56,19 +56,19 @@ static int capture(const unsigned char *src, int stride, int sx, int sy, int wid
 
 int main(void)
 {
-    g_pGameSurfaceBuffer563D40 = workspace;
+    g_pGameSurfaceBuffer = workspace;
     workspace[479999] = workspace[480000] = 99;
-    g_variable525E94 = picture;
+    g_pLoadingScreenPicture = picture;
     picture[63999 + 0x34e] = 23;
     shades[23] = 37;
-    g_pShadeTable5DFE64 = shades;
+    g_pShadeTable = shades;
     g_pGameColorLookup = shades;
     g_pTrackCOL = palette;
     g_menuBackgroundBuffer = tiles;
     g_pSysGfxSpriteTable = table;
-    g_gameWidth553000 = 320;
-    g_gameHeight563C10 = 200;
-    g_raceViewportMode4949C4 = 1;
+    g_gameWidth = 320;
+    g_gameHeight = 200;
+    g_raceViewportMode = 1;
     g_gameLanguageId = 0;
     g_CurrentTrackIndex = 0;
     g_surfaceSetPalette = set_palette;

@@ -29,7 +29,7 @@ CALLS = dict(_Random_GetUnitFloat=RNG, __ftol=FTOL, _Race_PublishSceneryParticle
              _Log_Printf=LOG, _Lisa_RemoveObjectFromCell=HIDE)
 DATA = dict(_g_sceneryGeometryRecords=GEOMETRY, _g_pSceneryObjectDescriptors=POINTER,
             _g_raceParticleErrors=ERRORS, _g_raceParticleScratch=SCRATCH,
-            _g_raceEffectFrames498118=0x498118, _g_raceRandomParticleFrames=0x4982a8)
+            _g_raceEffectFrames=0x498118, _g_raceRandomParticleFrames=0x4982a8)
 for i, name in enumerate(('PositiveRange', 'FirstBias', 'NegativeRange', 'VertexBias',
                           'EmissionLimit', 'VelocityBias', 'FixedScale', 'SoundRange',
                           'SoundLimit', 'DragScale')):

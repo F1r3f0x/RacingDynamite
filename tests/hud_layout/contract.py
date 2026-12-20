@@ -20,7 +20,7 @@ class LayoutOracle(OriginalImage):
     def __init__(self, root):
         super().__init__(root, SELECT, 107, SELECT_SHA, ASSETS, 0x41ea80, 2574, ASSETS_SHA)
         self.bindings = dict(_g_gameResolutionMode=MODE, _g_ScreenSizeSetting=SIZE,
-                             _g_IsSplitScreen=SPLIT, _g_raceHudFontLayoutIndex527F2C=FONT,
+                             _g_IsSplitScreen=SPLIT, _g_raceHudFontLayoutIndex=FONT,
                              _g_raceHudLayoutSelectorTable=TABLE, _g_ActiveFontColor=COLOR,
                              _g_SpeedoPosition=POSITION, _g_raceHudPositionCompact=COMPACT,
                              _g_raceHudPositionStandard=STANDARD, _g_raceHudPositionWide=WIDE)

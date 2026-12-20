@@ -2,7 +2,7 @@
 #define IGNITION_RACE_SOUND_INIT_H
 #include "audio.h"
 void Race_InitSoundSystem(void);
-extern volatile SoundInitConfig g_raceSoundInit5530D0;
-extern volatile int32_t g_raceOptionalVoice603AD8;
-extern char g_raceCarDirectories494A70[11][9];
+extern volatile SoundInitConfig g_raceSoundInit;
+extern volatile int32_t g_raceOptionalVoice;
+extern char g_raceCarDirectories[11][9];
 #endif

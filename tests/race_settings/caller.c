@@ -10,7 +10,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-extern volatile int32_t g_raceScreenSizeShadow563C6C,g_raceNetworkState[3];
+extern volatile int32_t g_raceScreenSizeShadow,g_raceNetworkState[3];
 typedef struct ReferenceOperand {uint32_t offset;const void *address;uint32_t addend,kind;} ReferenceOperand;
 #include "reference.h"
 typedef struct SettingsResult {
@@ -100,11 +100,11 @@ static void setup(const SettingsInput *in)
  for(i=0;i<11;i++){value=0x13570000u+i;memcpy((unsigned char *)&g_gameSavedSettings+0x133+i*4,&value,4);}
  memset(racers,0,sizeof(racers));
  for(i=0;i<11;i++){value=i%6+1;memcpy(racers+i*18508+0x3a0,&value,4);}
- for(i=0;i<8;i++)g_resetSavedPositions563D00[i]=100+i;
- g_pGameRacerStates=racers;g_gameMode527F6C=(int32_t)in->mode;g_NumRacers=(int32_t)in->count;
+ for(i=0;i<8;i++)g_resetSavedPositions[i]=100+i;
+ g_pGameRacerStates=racers;g_gameMode=(int32_t)in->mode;g_NumRacers=(int32_t)in->count;
  g_raceNetworkState[0]=(int32_t)in->network;g_raceNetworkState[1]=0x12345678;g_raceNetworkState[2]=0x23456789;
- g_raceScreenSizeShadow563C6C=(int32_t)in->screen;g_gameResolutionMode=(int32_t)in->resolution;
- g_CurrentTrackIndex=0;g_resetTrack619310=1;g_variable5530B8=1;
+ g_raceScreenSizeShadow=(int32_t)in->screen;g_gameResolutionMode=(int32_t)in->resolution;
+ g_CurrentTrackIndex=0;g_resetTrack=1;g_ghostDisabledFlag=1;
  srand(in->seed);
  for(i=0;i<8;i++)guard[i]=0x1badcafeu^(i*0x1234567u);
 }
@@ -131,9 +131,9 @@ static void observe(SettingsResult *out,const SettingsInput *in)
  out->seed_before=*crt_seed;if(out->seed_before!=in->seed_state)fail(31);
  out->next_random=(uint32_t)rand();out->seed_after=*crt_seed;
  if(out->next_random!=in->next_random||out->seed_after!=in->next_state)fail(32);
- memcpy(out->racers,racers,sizeof(racers));for(i=0;i<8;i++)out->scores[i]=g_resetSavedPositions563D00[i];
- out->config[0]=g_gameMode527F6C;out->config[1]=g_NumRacers;out->config[2]=g_raceNetworkState[0];out->config[3]=g_raceNetworkState[1];out->config[4]=g_raceNetworkState[2];
- out->config[5]=g_raceScreenSizeShadow563C6C;out->config[6]=g_gameResolutionMode;out->config[7]=g_CurrentTrackIndex;out->config[8]=g_resetTrack619310;out->config[9]=g_variable5530B8;out->config[10]=(uint32_t)(uintptr_t)g_pGameRacerStates;
+ memcpy(out->racers,racers,sizeof(racers));for(i=0;i<8;i++)out->scores[i]=g_resetSavedPositions[i];
+ out->config[0]=g_gameMode;out->config[1]=g_NumRacers;out->config[2]=g_raceNetworkState[0];out->config[3]=g_raceNetworkState[1];out->config[4]=g_raceNetworkState[2];
+ out->config[5]=g_raceScreenSizeShadow;out->config[6]=g_gameResolutionMode;out->config[7]=g_CurrentTrackIndex;out->config[8]=g_resetTrack;out->config[9]=g_ghostDisabledFlag;out->config[10]=(uint32_t)(uintptr_t)g_pGameRacerStates;
  out->cw=*(uint16_t *)after_fp;out->sw=*(uint16_t *)(after_fp+4)&0x383f;out->tag=*(uint16_t *)(after_fp+8);if(incoming_depth)memcpy(out->live_fp,after_fp+28,20);
 }
 static uint32_t environment_word(const char *name)

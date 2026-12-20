@@ -8,8 +8,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-extern volatile int32_t g_raceDopplerCount563CF0,g_raceSetting553084;
-extern uint8_t * volatile g_raceTrackPositions553064;
+extern volatile int32_t g_raceDopplerCount,g_raceSceneryDetailEnabled;
+extern uint8_t * volatile g_raceTrackPositions;
 /* Byte inspection view of the private production aggregate; no new backing. */
 extern const volatile unsigned char g_raceDopplerNumbers[56];
 typedef struct ReferenceOperand {uint32_t offset;const void *address;uint32_t addend,kind;} ReferenceOperand;
@@ -88,8 +88,8 @@ static void fp_start(void)
 }
 static void config(uint32_t *out)
 {
- out[0]=g_raceDopplerCount563CF0;out[1]=g_raceSetting553084;out[2]=g_soundDisabled;out[3]=g_soundInitialized;
- out[4]=g_IsSplitScreen;out[5]=g_leaderVehicle4949A4;out[6]=g_CurrentTrackIndex;out[7]=g_CinematicCameraAngleState;memcpy(out+8,(const void *)&g_RaceTimer,8);
+ out[0]=g_raceDopplerCount;out[1]=g_raceSceneryDetailEnabled;out[2]=g_soundDisabled;out[3]=g_soundInitialized;
+ out[4]=g_IsSplitScreen;out[5]=g_leaderVehicle;out[6]=g_CurrentTrackIndex;out[7]=g_CinematicCameraAngleState;memcpy(out+8,(const void *)&g_RaceTimer,8);
 }
 static void setup(const DopplerInput *in)
 {
@@ -101,8 +101,8 @@ static void setup(const DopplerInput *in)
  for(i=0;i<3;i++){
   row=in->words+34+5*i;memcpy(racers+i*18508,row,8);memcpy(racers+i*18508+16,row+2,8);memcpy(racers+i*18508+0x528,row+4,4);
  }
- g_raceDopplerCount563CF0=(int32_t)in->words[0];g_raceSetting553084=(int32_t)in->words[1];g_soundDisabled=(int32_t)in->words[2];g_soundInitialized=(int32_t)in->words[3];g_IsSplitScreen=(int32_t)in->words[4];g_leaderVehicle4949A4=(int32_t)in->words[5];g_CurrentTrackIndex=(int32_t)in->words[6];g_CinematicCameraAngleState=(int32_t)in->words[7];memcpy((void *)&g_RaceTimer,in->words+8,8);
- g_pGameRacerStates=racers;g_posAnimatedDescriptors=(LisaObjectDescriptor *)descriptors;g_raceDopplerSources553078=sources;g_raceTrackPositions553064=(uint8_t *)positions;memcpy(g_TrackFlybyCameras,original_camera,420);
+ g_raceDopplerCount=(int32_t)in->words[0];g_raceSceneryDetailEnabled=(int32_t)in->words[1];g_soundDisabled=(int32_t)in->words[2];g_soundInitialized=(int32_t)in->words[3];g_IsSplitScreen=(int32_t)in->words[4];g_leaderVehicle=(int32_t)in->words[5];g_CurrentTrackIndex=(int32_t)in->words[6];g_CinematicCameraAngleState=(int32_t)in->words[7];memcpy((void *)&g_RaceTimer,in->words+8,8);
+ g_pGameRacerStates=racers;g_posAnimatedDescriptors=(LisaObjectDescriptor *)descriptors;g_raceDopplerSources=sources;g_raceTrackPositions=(uint8_t *)positions;memcpy(g_TrackFlybyCameras,original_camera,420);
  for(i=0;i<8;i++)guard[i]=0x1badcafeu^(i*0x1234567u);invoke_entry=caller+boundary.entry;
 }
 static void observe(DopplerResult *out,const DopplerInput *in)
@@ -113,10 +113,10 @@ static void observe(DopplerResult *out,const DopplerInput *in)
  if(memcmp(before_fp,after_fp,2)||((*(uint16_t *)(before_fp+4)^*(uint16_t *)(after_fp+4))&0x3800)||memcmp(before_fp+8,after_fp+8,2))fail(2);
  if(incoming_depth&&memcmp(before_fp+28,after_fp+28,20))fail(3);
  config(values);
- if(memcmp(values,in->words,40)||g_pGameRacerStates!=racers||g_posAnimatedDescriptors!=(LisaObjectDescriptor *)descriptors||g_raceDopplerSources553078!=sources||g_raceTrackPositions553064!=(uint8_t *)positions)fail(5);
+ if(memcmp(values,in->words,40)||g_pGameRacerStates!=racers||g_posAnimatedDescriptors!=(LisaObjectDescriptor *)descriptors||g_raceDopplerSources!=sources||g_raceTrackPositions!=(uint8_t *)positions)fail(5);
  if(memcmp((const void *)g_raceDopplerNumbers,original_numbers,56))fail(6);
  memset(out,0,sizeof(*out));memcpy(out->pool,&g_voicePool,sizeof(g_voicePool));memcpy(out->generations,g_voiceGenerationIds,sizeof(g_voiceGenerationIds));memcpy(out->sources,sources,sizeof(sources));memcpy(out->descriptors,descriptors,sizeof(descriptors));memcpy(out->positions,positions,sizeof(positions));memcpy(out->racers,racers,sizeof(racers));memcpy(out->camera,g_TrackFlybyCameras,420);
- out->roots[0]=(uint32_t)(uintptr_t)g_pGameRacerStates;out->roots[1]=(uint32_t)(uintptr_t)g_posAnimatedDescriptors;out->roots[2]=(uint32_t)(uintptr_t)g_raceDopplerSources553078;out->roots[3]=(uint32_t)(uintptr_t)g_raceTrackPositions553064;memcpy(out->config,values,40);
+ out->roots[0]=(uint32_t)(uintptr_t)g_pGameRacerStates;out->roots[1]=(uint32_t)(uintptr_t)g_posAnimatedDescriptors;out->roots[2]=(uint32_t)(uintptr_t)g_raceDopplerSources;out->roots[3]=(uint32_t)(uintptr_t)g_raceTrackPositions;memcpy(out->config,values,40);
  out->cw=*(uint16_t *)after_fp;out->sw=*(uint16_t *)(after_fp+4)&0x383f;out->tag=*(uint16_t *)(after_fp+8);if(incoming_depth)memcpy(out->live_fp,after_fp+28,20);
 }
 static uint32_t environment_word(const char *name)

@@ -25,9 +25,9 @@ CALLS = {
 }
 DATA = {
     MENU: {'_g_menuResolutionMode': MODE, '_g_menuStartupTables': TABLE, '_g_menuFrameBuffer': MENU_FB,
-           '_g_gameViewGradientTable': LIGHT, '_g_menuUnknown4be610': BLEND, '_g_menuWaveCoefficients': FACTORS[MENU]},
-    RACE: {'_g_gameWidth553000': WIDTH, '_g_gameHeight563C10': HEIGHT, '_g_gameViewGradientTable': LIGHT,
-           '_g_gameSurfaceBuffer563DB0': SCREEN, '_g_pShadeTable5DFE64': SHADE, '_g_raceWaveCoefficients': FACTORS[RACE]},
+           '_g_gameViewGradientTable': LIGHT, '_g_menuShadeTablePtr': BLEND, '_g_menuWaveCoefficients': FACTORS[MENU]},
+    RACE: {'_g_gameWidth': WIDTH, '_g_gameHeight': HEIGHT, '_g_gameViewGradientTable': LIGHT,
+           '_g_gameSurfaceBuffer': SCREEN, '_g_pShadeTable': SHADE, '_g_raceWaveCoefficients': FACTORS[RACE]},
 }
 BODIES = {
     MENU: (MENU, 440, 'f9a88c5ff37057cccbca769a2533edb470e2c71df27c981fa3811de830c8f9fd',

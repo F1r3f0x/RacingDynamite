@@ -25,8 +25,8 @@ EARLY_STARTUP = {
 INSTALLERS = {
     SURFACE: 'Gfx_InstallSurfaceDispatch',
     SPRITE: 'Gfx_InstallSpriteDispatch',
-    0x45D840: 'Gfx_InitSpriteWorkspaceA',
-    0x45C9F0: 'Gfx_InitSpriteWorkspaceB',
+    0x45D840: 'Gfx_InitSpriteWorkspacePrimary',
+    0x45C9F0: 'Gfx_InitSpriteWorkspaceSecondary',
     0x45C7F0: 'Gfx_InitSpriteHandles',
     0x4612E0: 'Gfx_CopySpriteDescriptor',
 }

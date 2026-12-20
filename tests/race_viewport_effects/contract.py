@@ -22,13 +22,13 @@ A, B, P, Q = 0x760100, 0x761100, 0x762100, 0x763100
 RACE = {
     'Race_DrawNotifications': (
         0x41250, {'_Font_DrawText': FONT_DRAW, '__CIfmod': FMOD},
-        {'_g_pRaceNotifications': NOTICES, '_g_raceHudFontLayoutIndex527F2C': LAYOUT, '_g_SystemFonts': SYSTEM_FONTS,
-         '_g_fonts': FONTS, '_g_pGamePlayers': PLAYERS, '_g_gameWidth553000': WIDTH}),
+        {'_g_pRaceNotifications': NOTICES, '_g_raceHudFontLayoutIndex': LAYOUT, '_g_SystemFonts': SYSTEM_FONTS,
+         '_g_fonts': FONTS, '_g_pGamePlayers': PLAYERS, '_g_gameWidth': WIDTH}),
     'Race_MirrorViewportH': (0x38180, {}, {
-        '_g_pGamePlayers': PLAYERS, '_g_gameWidth553000': WIDTH, '_g_gameSurfaceBuffer563DB0': BUFFER}),
+        '_g_pGamePlayers': PLAYERS, '_g_gameWidth': WIDTH, '_g_gameSurfaceBuffer': BUFFER}),
     'Menu_ResetCarPreviewState': (0xCE90, {}, {
         '_g_menuCarModelActiveSlots': WIDGETS, '_g_menuSelectedCarPreviewIndex': SELECTED,
-        '_g_menuUnknown63a458': CAR_OTHER, '_g_menuUnknown63a464': TRANSLATION, '_g_menuUnknown63a3dc': OLD_RECORD})
+        '_g_menuStateSlot59': CAR_OTHER, '_g_menuStateSlot60': TRANSLATION, '_g_menuStateSlot58': OLD_RECORD})
 }
 SIGN_MASK = 0x80000000
 

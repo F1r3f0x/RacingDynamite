@@ -44,7 +44,7 @@ class ParticleOracle(OriginalImage):
                              _g_raceParticleErrors=ERRORS)
         self.runtime = {}
         if kind != 8:
-            self.bindings.update(_g_raceProjectionWidth552D80=WIDTH, _g_raceProjectionHeight552F5C=HEIGHT)
+            self.bindings.update(_g_raceProjectionWidth=WIDTH, _g_raceProjectionHeight=HEIGHT)
         if kind != 1:
             self.runtime = locked_conversion(ROOT, self.image)
             self.targets['__ftol'] = FTOL

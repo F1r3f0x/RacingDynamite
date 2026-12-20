@@ -103,8 +103,8 @@ int32_t Network_HandleSystemMessage(const uint32_t *data, uint32_t *size, int32_
         return 0xC58;
     }
     switch (*data) {
-    case 0x31u: g_networkState4bab00 = 0; return 0xC8A;
-    case 0x101u: g_networkState4bab00 = 0; return 0xC80;
+    case 0x31u: g_networkSessionActive = 0; return 0xC8A;
+    case 0x101u: g_networkSessionActive = 0; return 0xC80;
     default: return 1;
     }
 }

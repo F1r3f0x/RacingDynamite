@@ -24,8 +24,8 @@ SCRATCH, ERROR, SCALE = 0x603ae0, 0x499248, 0x479d60
 PLAYER, MODEL, CAR, END = 0x710000, 0x710100, 0x710300, 0x711000
 CALLS = dict(__ftol=FTOL, _Lisa_SetDynamicObjectMesh=SET, _Log_Printf=LOG,
              _Race_PlaySpatialSound=SOUND)
-DATA = dict(_g_pGamePlayers=PLAYERS, _g_ghostCarModels5DB000=MODELS,
-            _g_pRaceCarDescriptors5DB02C=DESC, _g_pGameRacerStates=RACERS,
+DATA = dict(_g_pGamePlayers=PLAYERS, _g_ghostCarModels=MODELS,
+            _g_pRaceCarDescriptors=DESC, _g_pGameRacerStates=RACERS,
             _g_raceChangedCarMeshScratch=SCRATCH, _g_raceRoadResetMeshError=ERROR,
             _g_raceChangedMeshScaleX=SCALE, _g_raceChangedMeshScaleY=SCALE+8,
             _g_raceChangedMeshScaleZ=SCALE+16)

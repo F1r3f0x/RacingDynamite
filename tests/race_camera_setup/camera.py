@@ -19,8 +19,8 @@ class Config(OriginalImage):
         super().__init__(root, ENTRY, 589, 'ad5bf4b2fdbb6c442bebcbe79b23996a42f33243cd0f557aecdcb0fc6d3204ed',
                          STAGE, 0x418c12, 96, '0e262c486030b369fec444623715996f812baa919ef15c119f30bde95d145ead')
         self.targets = dict(_Mem_Calloc=CALLOC, _Mem_FatalOutOfMemory=FATAL)
-        self.bindings = dict(_g_NumRacers=COUNT, _g_variable55307C=POOL, _g_variable494980=TOTAL,
-                             _g_pGameRacerStates=RACERS, _g_pVehicleConfigs=CONFIGS, _g_variable5532B0=RESET,
+        self.bindings = dict(_g_NumRacers=COUNT, _g_raceMemoryPool=POOL, _g_raceMemoryBytesAllocated=TOTAL,
+                             _g_pGameRacerStates=RACERS, _g_pVehicleConfigs=CONFIGS, _g_raceConfirmDialogActive=RESET,
                              _g_CameraPosX=VIEW[0], _g_CameraPosY=VIEW[1], _g_CameraPosZ=VIEW[2],
                              _g_CameraAngleX=VIEW[3], _g_CameraAngleY=VIEW[4], _g_CameraAngleZ=VIEW[5],
                              _g_raceVehicleConfigNumbers=NUMBERS)

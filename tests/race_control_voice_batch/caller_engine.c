@@ -5,11 +5,11 @@
 #include "audio.h"
 
 extern void Race_UpdateEngineVoice(void);
-extern int32_t g_leaderVehicle4949A4;
+extern int32_t g_leaderVehicle;
 extern int32_t g_CurrentTrackIndex;
 extern int32_t g_CinematicCameraAngleState;
-extern int32_t g_raceOptionalVoice603AD8;
-extern uint8_t * volatile g_ghostDescriptors525E40;
+extern int32_t g_raceOptionalVoice;
+extern uint8_t * volatile g_ghostDescriptors;
 extern int32_t g_soundDisabled;
 extern int32_t g_soundInitialized;
 extern int16_t g_voiceGenerationIds[256];
@@ -26,17 +26,17 @@ int main(void)
     g_soundDisabled = 0;
     g_soundInitialized = 0;
     g_pGameRacerStates = s_racers;
-    g_ghostDescriptors525E40 = s_ghost;
+    g_ghostDescriptors = s_ghost;
     g_ActiveVehicleIndex = 0;
-    g_leaderVehicle4949A4 = 1;
+    g_leaderVehicle = 1;
     g_IsSplitScreen = 0;
     g_SplitScreenMode = 0;
     g_CurrentTrackIndex = 0;
     g_CinematicCameraAngleState = 0;
     g_RaceTimer = 10.0;
-    g_raceOrderingModeFlag553068 = 0;
-    g_gameMode527F6C = 0;
-    g_raceOptionalVoice603AD8 = 0;
+    g_raceOrderingModeFlag = 0;
+    g_gameMode = 0;
+    g_raceOptionalVoice = 0;
 
     g_voiceGenerationIds[1] = 7;
     g_voiceGenerationIds[2] = 9;

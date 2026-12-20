@@ -27,7 +27,7 @@ PLAYERS, FORCE, X, Z = 0x552ffc, 0x4949b0, 0x5533b0, 0x553300
 CARS, END, STRIDE, ROSTER = 0x710000, 0x730000, 18508, 0x71e000
 DATA = dict(_g_ActiveVehicleIndex=ACTIVE, _g_pGameRacerStates=RACERS,
             _g_pGamePlayers=PLAYERS, _g_raceForceDirtDebris=FORCE,
-            _g_ghostWheelOffsetX5533B0=X, _g_ghostWheelOffsetZ553300=Z,
+            _g_ghostWheelOffsetX=X, _g_ghostWheelOffsetZ=Z,
             _g_raceParticleScratch=SCRATCH)
 for i, name in enumerate(('MinimumSpeed', 'VelocityScale', 'VerticalScale', 'VerticalBias',
                           'FixedScale', 'NoiseRange', 'NoiseBias', 'RotationRange')):

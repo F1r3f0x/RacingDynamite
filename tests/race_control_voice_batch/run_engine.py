@@ -33,9 +33,9 @@ DATA = {
     '_g_RaceTimer': 0x54f980,
     '_g_SplitScreenMode': 0x552f58,
     '_g_TrackFlybyCameras': CAMERAS,
-    '_g_gameMode527F6C': 0x527f6c,
-    '_g_ghostDescriptors525E40': 0x525e40,
-    '_g_leaderVehicle4949A4': 0x4949a4,
+    '_g_gameMode': 0x527f6c,
+    '_g_ghostDescriptors': 0x525e40,
+    '_g_leaderVehicle': 0x4949a4,
     '_g_pGameRacerStates': 0x5daffc,
     '_g_raceEngineVoiceAttenuationScale': 0x47ace0,
     '_g_raceEngineVoiceCinematicTime': 0x47acc0,
@@ -43,8 +43,8 @@ DATA = {
     '_g_raceEngineVoiceGhostVolumeScale': 0x47acf8,
     '_g_raceEngineVoiceRadius': 0x47acd8,
     '_g_raceEngineVoiceVolumeScale': 0x47acf0,
-    '_g_raceOptionalVoice603AD8': 0x603ad8,
-    '_g_raceOrderingModeFlag553068': 0x553068,
+    '_g_raceOptionalVoice': 0x603ad8,
+    '_g_raceOrderingModeFlag': 0x553068,
 }
 CALLS = {'__ftol': FTOL, '_Audio_ResolveVoiceHandle': RESOLVE}
 

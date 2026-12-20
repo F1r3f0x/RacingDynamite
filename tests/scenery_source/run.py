@@ -21,7 +21,7 @@ RACERS, LEADER, SEED = 0x5daffc, 0x4949a4, 0x4bb08c
 SCRATCH, POOL, FRAMES, COEFF = 0x639330, 0x5db040, 0x497ff8, 0x479fd8
 COUNT, SOURCE, OBJECTS = 0x552f78, 0x525e6c, 0x54f908
 ROWS, OTHER, DESCS, CAR, END = 0x710000, 0x711000, 0x712000, 0x714000, 0x715000
-DATA = dict(_g_raceWeatherParticleCount552F78=COUNT, _g_raceSceneryParticleSources=SOURCE,
+DATA = dict(_g_raceWeatherParticleCount=COUNT, _g_raceSceneryParticleSources=SOURCE,
             _g_posAnimatedDescriptors=OBJECTS, _g_raceSmokeFrames=FRAMES, _g_raceParticleScratch=SCRATCH)
 for i, name in enumerate(('One', 'SmokeSpread', 'SmokeBias', 'Half', 'Fixed', 'Growth',
                           'Chance', 'SparkSpread', 'SparkBias', 'VelocitySpread', 'Five',

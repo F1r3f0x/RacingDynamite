@@ -16,7 +16,7 @@ typedef struct RaceCollisionFrame { uint32_t first_camera_offset, second_racer_o
 typedef struct RaceCollisionEntry { void *return_address; int32_t first_index, second_index; } RaceCollisionEntry;
 typedef struct RaceCaptureRecord { int16_t x,y,z,pitch,heading,roll,progress; } RaceCaptureRecord;
 #pragma pack(pop)
-extern volatile int32_t g_variable5530B8; /* game_state-owned VA005530B8 */
+extern volatile int32_t g_ghostDisabledFlag; /* game_state-owned VA005530B8 */
 extern const volatile double g_raceCollisionAverage;
 extern const volatile double g_raceCollisionVolumeScale;
 extern const volatile double g_raceCollisionContactFixed;

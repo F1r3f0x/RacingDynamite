@@ -13,8 +13,8 @@
     "Unmasked FP exceptions, invalid item pointers, and end-to-end gameplay."
   ],
   "fixtures": {
-    "tests/menu_draw_page_frame/run.py": "6009fdc59b8a0fe9230dec196e59483adab8198e463ab78c6d18ff5e4a8bce8b",
-    "tests/menu_draw_page_frame/caller.c": "f8e94ca4cd84dae6005b38e2fd182fa3fe01b04feffc30c3213dd5d18864a48e",
+    "tests/menu_draw_page_frame/run.py": "96d78370ea580f5d1bc117388590f21a256cce1ae19c9138440a768707a97365",
+    "tests/menu_draw_page_frame/caller.c": "cc9a77246f70ed5a6be3b9ed6933818b1c9bf836d9dea74fa06e7a0a6b22dea6",
     "tests/integer_edges/run.py": "358d6a88b96fca49e4da817f5f6766bd7e94ef09abccff1404cb66cbf3b25dfb",
     "tests/font_scan/contract.py": "cbf095437b152f8ff33f0a735545b43c35afc7266c56aa34692858ef423128f4",
     "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
@@ -27,13 +27,13 @@
     "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
   },
   "review": {
-    "commit": "cdb1a89d590f0b22aac23b23638c77c5f63167a8",
+    "commit": "01e57e087234991544a8d7fa58b29ab7a9f112ab",
     "source_snapshot_kind": "tree",
-    "source_ref": "refs/candidates/menu-tick-frame-v1",
-    "result": "build/menu-draw-page-frame/a2ab8ac3e2494670bd59d707524d2fd5/result.json",
-    "result_sha256": "ff12988621d5e0ba6aa6003e0420f9009763e3fc2d197b009f4d2b4ca3364d99",
-    "owner_sha256": "4edc7777984764e753246fff128ab61f539fc28f96168e4468ab0c325c485ea2",
-    "link_report_sha256": "62bfaabccd213fa3ac4a30e47b23d02da1c2c3eb532b3431f7777acfd5210360",
+    "source_ref": "refs/candidates/rename-final-v1",
+    "result": "build/menu-draw-page-frame/c38455259a5e41db9fdbaed28a7c8831/result.json",
+    "result_sha256": "080d38b8ff04f436a88a9b332f04c10302a58252a4c43dadffb67bf1d452c539",
+    "owner_sha256": "fd0e7e41870141f58c96838d43dc93e0ca960d314b52923e09e859e20e87f0a5",
+    "link_report_sha256": "1a4b9ac265f85ea8172589249b3cc1ef4f97c9e3b0806e4e798196946346ce9f",
     "cases_sha256": "62e82d2b6c4c4e893e1fd75058e0992b9870a89cfdcc3cfc5df2d28b88a60691",
     "cases": 15,
     "mutation_detections": 14,

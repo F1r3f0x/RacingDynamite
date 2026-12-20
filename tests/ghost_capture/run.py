@@ -19,13 +19,13 @@ CAR, BUFFER, END = 0x800000, 0x801000, 0x850000
 INDEX, POINTER = 0x552f54, 0x563d7c
 CALLS = {'__ftol': FTOL, '_Math_NormalizeAngleRadians': NORMALIZE}
 DATA = {
-    '_g_raceTrialLimitFlag563C60': 0x563c60,
-    '_g_raceOrderingElapsedTime5285D8': 0x5285d8,
+    '_g_raceTrialLimitFlag': 0x563c60,
+    '_g_raceOrderingElapsedTime': 0x5285d8,
     '_g_pGameRacerStates': 0x5daffc,
-    '_g_raceOrderingTrackIndex552F54': INDEX,
-    '_g_pRaceOrderingTrackRecords563D7C': POINTER,
+    '_g_raceOrderingTrackIndex': INDEX,
+    '_g_pRaceOrderingTrackRecords': POINTER,
     '_g_TrackSplineCount': 0x5287f8,
-    '_g_variable5530B8': 0x5530b8,
+    '_g_ghostDisabledFlag': 0x5530b8,
     '_g_raceCaptureOrigin': 0x47ad38,
     '_g_raceCaptureHeightOffset': 0x47ad40,
     '_g_raceCaptureAngleScale': 0x47ad48,

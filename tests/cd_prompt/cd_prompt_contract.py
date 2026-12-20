@@ -21,9 +21,9 @@ CALLS = dict(_sprintf=SPRINTF, __ftol=FTOL, _Font_DrawText=DRAW, _Race_PresentSc
              _Input_PollNative=POLL, _Input_ReadHeldNative=HELD, _Game_InitState=RECHECK)
 DATA = dict(_g_pGameColorLookup=LOOKUP, _g_spriteRenderLookup=SPRITE_LOOKUP,
             _g_SystemFonts=FONT_ARRAY, _g_fonts=FONTS, _g_gameSavedSettings=SETTINGS,
-            _g_cdPromptStrings=LINES, _g_cdPromptScale=SCALE, _g_gameWidth553000=WIDTH,
-            _g_gameHeight563C10=HEIGHT, _g_gameSurfaceBuffer563DB0=FRAME, _g_nativeStage=STAGE,
-            _g_gameMainState=STATE, _g_gameStateFlag5530DC=LOADING, _g_menuExtraTextStorage=TEXT_BASE)
+            _g_cdPromptStrings=LINES, _g_cdPromptScale=SCALE, _g_gameWidth=WIDTH,
+            _g_gameHeight=HEIGHT, _g_gameSurfaceBuffer=FRAME, _g_nativeStage=STAGE,
+            _g_gameMainState=STATE, _g_gameStateFlag=LOADING, _g_menuExtraTextStorage=TEXT_BASE)
 STAGES = (LOOKUP, SPRITE_LOOKUP, FONT_SLOT, LANGUAGE, WIDTH, HEIGHT, STAGE, STATE, LOADING)
 ALIGNMENTS = tuple(FONTS + FONT_SIZE * i + 4 for i in range(4))
 PATCH_LIMIT = 96

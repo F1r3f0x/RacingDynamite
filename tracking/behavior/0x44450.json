@@ -13,8 +13,8 @@
     "Downstream sub_00434380 particle insert body (stubbed in Unicorn oracle; linked and exercised natively in caller.c) and end-to-end gameplay."
   ],
   "fixtures": {
-    "tests/race_periodic_effects/run.py": "6285267ed4f06b119a3d6b573bcee1853b4b361c0b0d9f093128f1f346aa270d",
-    "tests/race_periodic_effects/caller.c": "9d5aa0a84a8ba49c5ddbd44741b90371a1f9db22924fc89e6d681ce857796d49",
+    "tests/race_periodic_effects/run.py": "ec384c8e8acdf76e7b8d69a3e74762e975c75ffc5a0e8cca59fe0eb1f34a0b49",
+    "tests/race_periodic_effects/caller.c": "71042216ca98e938e208c6989825c7c0b2440d44cf33c2971b779700b1ff1d4c",
     "tests/integer_edges/run.py": "358d6a88b96fca49e4da817f5f6766bd7e94ef09abccff1404cb66cbf3b25dfb",
     "tests/font_scan/contract.py": "cbf095437b152f8ff33f0a735545b43c35afc7266c56aa34692858ef423128f4",
     "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
@@ -27,13 +27,13 @@
     "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
   },
   "review": {
-    "commit": "03c07274f12a6910850d5e1a69fcdd90b80b7ab3",
+    "commit": "01e57e087234991544a8d7fa58b29ab7a9f112ab",
     "source_snapshot_kind": "tree",
-    "source_ref": "refs/candidates/rename-lisa3d-v1",
-    "result": "build/race-periodic-effects/523eb6e3987e4f1aac7e149db5b382b4/result.json",
-    "result_sha256": "1225b4ef190e9fe0f726c4db8c05b0171d898bf60b71389b44b5f66f1da3ea4f",
-    "owner_sha256": "56e8090166620fb03315095edcea6b734aa52669d05e173b6fe0b38fd7c0fa6d",
-    "link_report_sha256": "79e480aff99bf2db539b96f6ee09b3eb8b85a290368137d967b64d478356abc1",
+    "source_ref": "refs/candidates/rename-final-v1",
+    "result": "build/race-periodic-effects/bf90380e637f48e99824e5996d49a571/result.json",
+    "result_sha256": "55a7fdc4317c568dbdf7720cca590902ba25bf4b92c5dc072eb3df31b8a6cbe9",
+    "owner_sha256": "b7302b034c9e5ced8c95bd53473ac398fff3691d65d247fda353230c0ea70c8a",
+    "link_report_sha256": "7f99052a826a807e1902304cb38fe13690ab4a282bf108625874455eb51c32d1",
     "cases_sha256": "ec48dfe947567fffabfcd5f67d70d30293bb12fb461ccf19eda1d7bf3ec4e5b0",
     "cases": 5,
     "mutation_detections": 1,

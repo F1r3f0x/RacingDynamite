@@ -61,10 +61,10 @@ typedef char Gfx_ResourceSineTableSize[(sizeof(g_nativeSineTable) == 16384) ? 1 
 
 
 /*
- * @original Gfx_InitSpriteWorkspaceA (IGN_WIN.EXE @ 0x0045D840, geputget.c)
+ * @original Gfx_InitSpriteWorkspacePrimary (IGN_WIN.EXE @ 0x0045D840, geputget.c)
  * @fidelity EXACT
  */
-void Gfx_InitSpriteWorkspaceA(void) {
+void Gfx_InitSpriteWorkspacePrimary(void) {
     g_spriteWorkspaceACount = 0;
     if (g_spriteWorkspaceAAllocated == 0) {
         g_spriteWorkspaceABuffer0 = (GfxSpriteWorkspaceBuffer *)malloc(0x20D8);
@@ -75,10 +75,10 @@ void Gfx_InitSpriteWorkspaceA(void) {
 }
 
 /*
- * @original Gfx_InitSpriteWorkspaceB (IGN_WIN.EXE @ 0x0045C9F0, geputget.c)
+ * @original Gfx_InitSpriteWorkspaceSecondary (IGN_WIN.EXE @ 0x0045C9F0, geputget.c)
  * @fidelity EXACT
  */
-void Gfx_InitSpriteWorkspaceB(void) {
+void Gfx_InitSpriteWorkspaceSecondary(void) {
     g_spriteWorkspaceBCount = 0;
     if (g_spriteWorkspaceBAllocated == 0) {
         g_spriteWorkspaceBBuffer0 = (GfxSpriteWorkspaceBuffer *)malloc(0x20D8);
@@ -2402,12 +2402,12 @@ typedef char Gfx_KeyedRecordKey0[(offsetof(GfxKeyedRecordHeader, key) == 0) ? 1 
 typedef char Gfx_KeyedRecordNext4[(offsetof(GfxKeyedRecordHeader, next) == 4) ? 1 : -1];
 typedef char Gfx_KeyedRecordPrefix12[(sizeof(GfxKeyedRecordHeader) == 12) ? 1 : -1];
 
-/* @original sub_00463760 (IGN_WIN.EXE @ 0x00463760, original source unknown)
+/* @original Gfx_FindKeyedRecord (IGN_WIN.EXE @ 0x00463760, original source unknown)
  * @fidelity EXACT
  * The first record starts four bytes into storage; later links point directly
  * to records. Preserve wrapped addresses, including storage == 0xFFFFFFFC.
  */
-void *sub_00463760(void *storage, uint32_t key)
+void *Gfx_FindKeyedRecord(void *storage, uint32_t key)
 {
     GfxKeyedRecordHeader *entry;
     if (storage == 0) return 0;
@@ -2419,14 +2419,14 @@ void *sub_00463760(void *storage, uint32_t key)
     return 0;
 }
 
-/* @original sub_00463730 (IGN_WIN.EXE @ 0x00463730, original source unknown)
+/* @original Gfx_FindOrAllocKeyedRecord (IGN_WIN.EXE @ 0x00463730, original source unknown)
  * @fidelity EXACT
  * A hit returns its payload; a miss publishes/returns the allocation base.
  * The allocation remains uninitialized, and size + 12 wraps without checks.
  */
-void *sub_00463730(uint32_t key, void **storage, uint32_t size)
+void *Gfx_FindOrAllocKeyedRecord(uint32_t key, void **storage, uint32_t size)
 {
-    void *result = sub_00463760(*storage, key);
+    void *result = Gfx_FindKeyedRecord(*storage, key);
     if (result == 0) {
         result = Gfx_AllocBytes(size + 12u);
         *storage = result;
@@ -2853,11 +2853,11 @@ void Gfx_CopyNamedPrimitiveByStem(GfxNamedPrimitiveDescriptor *volatile output, 
     }
 }
 
-/* @original Gfx_ResourceZero61510 (IGN_WIN.EXE @ 0x00461510, original source unknown) */
-int32_t Gfx_ResourceZero61510(void) { return 0; }
+/* @original Gfx_ResourceReturnZero (IGN_WIN.EXE @ 0x00461510, original source unknown) */
+int32_t Gfx_ResourceReturnZero(void) { return 0; }
 
-/* @original Gfx_ResourceNoop61520 (IGN_WIN.EXE @ 0x00461520, original source unknown) */
-void Gfx_ResourceNoop61520(void) { }
+/* @original Gfx_ResourceReturnVoid (IGN_WIN.EXE @ 0x00461520, original source unknown) */
+void Gfx_ResourceReturnVoid(void) { }
 
 
 /* @original Gfx_FormatPrimitiveNameList (IGN_WIN.EXE @ 0x004607D0, original source unknown) */
@@ -3206,11 +3206,11 @@ int32_t Gfx_PrimitiveNameListOpNative(char *names, int32_t id)
     return id;
 }
 
-/* @original sub_00463720 (IGN_WIN.EXE @ 0x00463720, original source unknown)
+/* @original Gfx_ResourceNoopTwoArg (IGN_WIN.EXE @ 0x00463720, original source unknown)
  * @fidelity EXACT
  * The FPO record lists two argument words. The entry returns immediately.
  */
-void __cdecl sub_00463720(uint32_t arg0, uint32_t arg1)
+void __cdecl Gfx_ResourceNoopTwoArg(uint32_t arg0, uint32_t arg1)
 {
 }
 

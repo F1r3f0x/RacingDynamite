@@ -13,8 +13,8 @@
     "Downstream Lisa_UpdateObjectSpatialGrid, Lisa_MoveDynamicObject, and Log_Printf bodies (stubbed in Unicorn oracle; Lisa_UpdateObjectSpatialGrid linked and exercised natively in caller.c) and end-to-end gameplay."
   ],
   "fixtures": {
-    "tests/race_vehicle_objects/run.py": "ae0e9182de1dffd6ff1800c48711b296415c286b003fffe911df3ed5ec04921d",
-    "tests/race_vehicle_objects/caller.c": "088d021189be923d12a3d2fdf2c355f7a477ef74a44b9d81bb602ff93f67cd8c",
+    "tests/race_vehicle_objects/run.py": "7abb3c94863b1b0209cf4f1b5f5fa80aafd99cb298cab6cd6c076f3b39e137d3",
+    "tests/race_vehicle_objects/caller.c": "277a0be8d566b45368daca33a3f2ccaa8018332208fd50746b4cb04d1760d663",
     "tests/integer_edges/run.py": "358d6a88b96fca49e4da817f5f6766bd7e94ef09abccff1404cb66cbf3b25dfb",
     "tests/font_scan/contract.py": "cbf095437b152f8ff33f0a735545b43c35afc7266c56aa34692858ef423128f4",
     "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
@@ -27,13 +27,13 @@
     "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
   },
   "review": {
-    "commit": "03c07274f12a6910850d5e1a69fcdd90b80b7ab3",
+    "commit": "01e57e087234991544a8d7fa58b29ab7a9f112ab",
     "source_snapshot_kind": "tree",
-    "source_ref": "refs/candidates/rename-lisa3d-v1",
-    "result": "build/race-vehicle-objects/fa42edfd32de41d1ae9464983e3a0fff/result.json",
-    "result_sha256": "9e8c1090de94940bd3c1806c010189491eba32b221414ac2045d423ab17d68e6",
-    "owner_sha256": "56e8090166620fb03315095edcea6b734aa52669d05e173b6fe0b38fd7c0fa6d",
-    "link_report_sha256": "79e480aff99bf2db539b96f6ee09b3eb8b85a290368137d967b64d478356abc1",
+    "source_ref": "refs/candidates/rename-final-v1",
+    "result": "build/race-vehicle-objects/e8b263c9950547e49675e19bc2e76794/result.json",
+    "result_sha256": "5faf69c117f21c898b9f0a11628b13be5f7c5e65fe2d5926a8c5cca716fcb59e",
+    "owner_sha256": "b7302b034c9e5ced8c95bd53473ac398fff3691d65d247fda353230c0ea70c8a",
+    "link_report_sha256": "7f99052a826a807e1902304cb38fe13690ab4a282bf108625874455eb51c32d1",
     "cases_sha256": "bab09b37c20dc0350f818660498d099bb68f788edb25ac6d2215032ff35f3727",
     "cases": 5,
     "mutation_detections": 1,

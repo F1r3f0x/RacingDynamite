@@ -5,12 +5,12 @@
 #include "menu.h"
 #include "platform.h"
 extern uint8_t * volatile g_pGamePlayers;
-extern volatile double g_raceDeltaTime563D80;
+extern volatile double g_raceDeltaTime;
 #include "random.h"
 #include "crt_float_to_integer.h"
 #include <stdio.h>
 #include <math.h>
-extern volatile int32_t g_raceTrackStyle563CE8;
+extern volatile int32_t g_raceTrackStyle;
 extern volatile int32_t g_hudFinishX[];
 extern volatile int32_t g_hudFinishY[];
 extern volatile GfxSpriteTransform g_hudFinishTransform;
@@ -37,7 +37,7 @@ char g_hudWarningItalian[24]="ATTENZIONE, SEI ULTIMO";
 char g_hudWarningGerman[20]="SIE SIND LETZTER!";
 char g_hudWarningEnglish[24]="WARNING, YOU'RE LAST!";
 char g_hudPositionTotalFormat[8]="%d/%d";
-char g_hudUnknownTime[12]="--:--:--";
+char g_hudBlankLapTime[12]="--:--:--";
 
 #pragma data_seg(".RTEXT$V5")
 int32_t g_raceHudAssetCoordinateWide[28] = {
@@ -132,7 +132,7 @@ void Race_DrawPlayerHud(int32_t player_index, uint32_t forwarded_word)
     }
 
     /* Lap-clock panels snapshot font/coordinates before each formatter call. */
-    if (g_gameMode527F6C != 3) {
+    if (g_gameMode != 3) {
         int32_t text_x = left + 7;
         int32_t draw_y;
         int32_t draw_font;
@@ -144,7 +144,7 @@ void Race_DrawPlayerHud(int32_t player_index, uint32_t forwarded_word)
         position.y = (top + 7) << 8;
         Gfx_DrawDispatch(g_raceHudAssetHandles[0], &position, 0);
 
-        g_spriteRenderLookup = g_pShadeTable5DFE64;
+        g_spriteRenderLookup = g_pShadeTable;
         if (HUD_EQ_OR_UNORD(g_RaceTimer_P2, g_hudNoCountdown)) {
             draw_y = g_SpeedoPosition[0] + top;
             draw_font = (int32_t)g_raceHudAssetHandles[g_ActiveFontColor + 17];
@@ -153,7 +153,7 @@ void Race_DrawPlayerHud(int32_t player_index, uint32_t forwarded_word)
         } else {
             draw_y = g_SpeedoPosition[0] + top;
             draw_font = (int32_t)g_raceHudAssetHandles[g_ActiveFontColor + 17];
-            label = g_hudUnknownTime;
+            label = g_hudBlankLapTime;
         }
         Font_DrawText(label, draw_font, text_x, draw_y);
 
@@ -174,7 +174,7 @@ void Race_DrawPlayerHud(int32_t player_index, uint32_t forwarded_word)
         } else {
             draw_y = g_SpeedoPosition[1] + top;
             draw_font = (int32_t)g_raceHudAssetHandles[g_ActiveFontColor + 17];
-            label = g_hudUnknownTime;
+            label = g_hudBlankLapTime;
         }
         Font_DrawText(label, draw_font, text_x, draw_y);
 
@@ -208,14 +208,14 @@ void Race_DrawPlayerHud(int32_t player_index, uint32_t forwarded_word)
     }
 
     /* Live standings branch; mode 3 displays current/total and keeps original rank field. */
-    if (g_NumRacers > 1 || g_raceOrderingModeFlag553068 == 1) {
+    if (g_NumRacers > 1 || g_raceOrderingModeFlag == 1) {
         uint8_t *racer;
         int32_t rank;
         int32_t draw_y;
         int32_t draw_x;
         int32_t draw_font;
 
-        if (g_gameMode527F6C != 3) {
+        if (g_gameMode != 3) {
             position.x = (g_raceHudCoordinateTable[1] + left) << 8;
             position.y = (g_raceHudCoordinateTable[2] + bottom) << 8;
             Gfx_DrawDispatch(g_raceHudAssetHandles[2], &position, 0);
@@ -226,7 +226,7 @@ void Race_DrawPlayerHud(int32_t player_index, uint32_t forwarded_word)
             racer = g_pGameRacerStates + racer_offset;
             if (*(int32_t *)(racer + 0x528) == 0) {
                 sprintf(text, g_hudPositionTotalFormat,
-                        *(int32_t *)(racer + 0x39c), g_resetEliminationCount527F24);
+                        *(int32_t *)(racer + 0x39c), g_resetEliminationCount);
             } else {
                 sprintf(text, g_hudPositionFormat, *(int32_t *)(racer + 0x39c));
             }
@@ -250,7 +250,7 @@ void Race_DrawPlayerHud(int32_t player_index, uint32_t forwarded_word)
         divisor_bits.u[1] = 0;
 
         if (!HUD_IS_NAN(level) && target > level) {
-            *(double *)(racer + 0x280) = level + g_raceDeltaTime563D80 * g_hudHalf;
+            *(double *)(racer + 0x280) = level + g_raceDeltaTime * g_hudHalf;
             racer = g_pGameRacerStates + racer_offset;
             target_int = *(int32_t *)(racer + 0x27c) << 2;
             target = (double)target_int;
@@ -266,7 +266,7 @@ void Race_DrawPlayerHud(int32_t player_index, uint32_t forwarded_word)
         target = (double)target_int;
         divisor_bits.u[0] = (uint32_t)target_int;
         if (HUD_LT_OR_UNORD(target, *(double *)(racer + 0x280))) {
-            *(double *)(racer + 0x280) = *(double *)(racer + 0x280) + g_raceDeltaTime563D80 * g_hudDecrease;
+            *(double *)(racer + 0x280) = *(double *)(racer + 0x280) + g_raceDeltaTime * g_hudDecrease;
             racer = g_pGameRacerStates + racer_offset;
             target_int = *(int32_t *)(racer + 0x27c) << 2;
             target = (double)target_int;
@@ -437,7 +437,7 @@ void Race_DrawPlayerHud(int32_t player_index, uint32_t forwarded_word)
                             clamped_icon = 16;
                         }
                         /* Road-icon lookup begins one DWORD before its canonical initialized table. */
-                        handle_idx = g_hudRoadIcons[g_raceTrackStyle563CE8 * 20 + clamped_icon - 1];
+                        handle_idx = g_hudRoadIcons[g_raceTrackStyle * 20 + clamped_icon - 1];
                         Gfx_DrawDispatch(g_raceHudAssetHandles[handle_idx + 33], &position, 0);
                     }
                 } else {
@@ -448,12 +448,12 @@ void Race_DrawPlayerHud(int32_t player_index, uint32_t forwarded_word)
     }
 
     /* Mode 3 last-place warning and elimination progress bar. */
-    if (g_gameMode527F6C == 3) {
+    if (g_gameMode == 3) {
         uint8_t *racer = g_pGameRacerStates + racer_offset;
         int32_t progress_height;
         int32_t i;
 
-        if (*(int32_t *)(racer + 0x39c) == (int32_t)g_resetEliminationCount527F24 &&
+        if (*(int32_t *)(racer + 0x39c) == (int32_t)g_resetEliminationCount &&
             *(int32_t *)(racer + 0x528) == 0 &&
             (g_racePaused == 0 || g_raceNetworkState[0] != 2)) {
             int32_t lang = *(const int32_t *)((const uint8_t *)&g_gameSavedSettings + 0x593);
@@ -494,7 +494,7 @@ void Race_DrawPlayerHud(int32_t player_index, uint32_t forwarded_word)
         for (i = g_NumRacers - 1; i >= 0; --i) {
             int32_t r_off = i * HUD_RACER_STRIDE;
             int32_t p_off = i * HUD_PLAYER_STRIDE;
-            if (!HUD_LT_OR_UNORD(g_raceOrderingElapsedTime5285D8, g_hudProgressDelay)) {
+            if (!HUD_LT_OR_UNORD(g_raceOrderingElapsedTime, g_hudProgressDelay)) {
                 double sec_abs = fabs((double)*(int32_t *)(g_pGameRacerStates + r_off + 0x364));
                 progress[i] = sec_abs / (double)g_TrackSplineCount;
             } else {
@@ -540,7 +540,7 @@ void Race_DrawPlayerHud(int32_t player_index, uint32_t forwarded_word)
             double prog1;
             int32_t dy;
             uint8_t *vp;
-            if (!HUD_LT_OR_UNORD(g_raceOrderingElapsedTime5285D8, g_hudProgressDelay)) {
+            if (!HUD_LT_OR_UNORD(g_raceOrderingElapsedTime, g_hudProgressDelay)) {
                 double sec_abs = fabs((double)*(int32_t *)(g_pGameRacerStates + 0x4bb0));
                 prog1 = sec_abs / (double)g_TrackSplineCount;
             } else {
@@ -570,12 +570,12 @@ void Race_DrawPlayerHud(int32_t player_index, uint32_t forwarded_word)
         uint8_t *p;
         int32_t p_left;
         int32_t cx;
-        if (g_resetBeep563C38 == 0) {
+        if (g_resetBeep == 0) {
             uint8_t *racer = g_pGameRacerStates + racer_offset;
             float rx = (float)(int32_t)*(double *)(racer + 0x48);
             float rz = (float)(int32_t)*(double *)(racer + 0x50);
             Race_PlaySpatialSound(0, 4, 0, 0, 0x10000, 0x55f0, 0, rx, rz);
-            g_resetBeep563C38 = 1;
+            g_resetBeep = 1;
         }
         p = g_pGamePlayers + player_offset;
         p_left = *(int32_t *)(p + 0x2c);
@@ -588,12 +588,12 @@ void Race_DrawPlayerHud(int32_t player_index, uint32_t forwarded_word)
         uint8_t *p;
         int32_t p_left;
         int32_t cx;
-        if (g_resetBeep563C38 == 1) {
+        if (g_resetBeep == 1) {
             uint8_t *racer = g_pGameRacerStates + racer_offset;
             float rx = (float)(int32_t)*(double *)(racer + 0x48);
             float rz = (float)(int32_t)*(double *)(racer + 0x50);
             Race_PlaySpatialSound(0, 4, 0, 0, 0x10000, 0x55f0, 0, rx, rz);
-            g_resetBeep563C38 = 2;
+            g_resetBeep = 2;
         }
         p = g_pGamePlayers + player_offset;
         p_left = *(int32_t *)(p + 0x2c);
@@ -602,16 +602,16 @@ void Race_DrawPlayerHud(int32_t player_index, uint32_t forwarded_word)
         position.y = (g_raceHudCoordinateTable[0x19] + top) << 8;
         Gfx_DrawDispatch(g_raceHudAssetHandles[31], &position, 0);
     } else if (HUD_EQ_OR_UNORD(g_RaceTimer_P2, g_hudNoCountdown) &&
-               HUD_LT_OR_UNORD(g_raceOrderingElapsedTime5285D8, g_hudProgressDelay)) {
+               HUD_LT_OR_UNORD(g_raceOrderingElapsedTime, g_hudProgressDelay)) {
         uint8_t *p;
         int32_t p_left;
         int32_t cx;
-        if (g_resetBeep563C38 == 2) {
+        if (g_resetBeep == 2) {
             uint8_t *racer = g_pGameRacerStates + racer_offset;
             float rx = (float)(int32_t)*(double *)(racer + 0x48);
             float rz = (float)(int32_t)*(double *)(racer + 0x50);
             Race_PlaySpatialSound(0, 4, 1, 0, 0x10000, 0x55f0, 0, rx, rz);
-            g_resetBeep563C38 = 3;
+            g_resetBeep = 3;
         }
         p = g_pGamePlayers + player_offset;
         p_left = *(int32_t *)(p + 0x2c);
@@ -623,10 +623,10 @@ void Race_DrawPlayerHud(int32_t player_index, uint32_t forwarded_word)
 
     /* Finish panel gating and six timer/particle slots (40-byte player stride). */
     if ((HUD_IS_NAN(g_RaceTimer) || g_RaceTimer >= 0.0) &&
-        (int32_t)g_resetShake527F40[player_index] < 120 &&
-        !(g_gameMode527F6C == 2 && g_NumRacers <= 1)) {
+        (int32_t)g_resetShake[player_index] < 120 &&
+        !(g_gameMode == 2 && g_NumRacers <= 1)) {
         int32_t rank_fin = *(int32_t *)(g_pGameRacerStates + racer_offset + 0x3a0);
-        int32_t rank_ok = (g_gameMode527F6C == 3) ? (rank_fin < 2) : (rank_fin < 4);
+        int32_t rank_ok = (g_gameMode == 3) ? (rank_fin < 2) : (rank_fin < 4);
         if (rank_ok && *(int32_t *)(g_pGameRacerStates + racer_offset + 0x528) == 1) {
             uint8_t *racer = g_pGameRacerStates + racer_offset;
             int32_t timer_5d4 = *(int32_t *)(racer + 0x5d4);
@@ -635,7 +635,7 @@ void Race_DrawPlayerHud(int32_t player_index, uint32_t forwarded_word)
 
             if (timer_5d4 > 0 &&
                 *(int32_t *)(racer + 0x3a0) < 4 &&
-                !(g_gameMode527F6C == 2 && g_NumRacers <= 1)) {
+                !(g_gameMode == 2 && g_NumRacers <= 1)) {
                 uint8_t *p = g_pGamePlayers + player_offset;
                 int32_t p_left = *(int32_t *)(p + 0x2c);
                 const GfxSpriteTransform *xf;
@@ -647,20 +647,20 @@ void Race_DrawPlayerHud(int32_t player_index, uint32_t forwarded_word)
                 xf = (*(int32_t *)(racer + 0x5d4) < 25) ? (const GfxSpriteTransform *)&g_hudFinishTransform : 0;
                 Gfx_DrawDispatch((&g_raceHudPanelHandle)[*(int32_t *)(racer + 0x3a0)], &position, xf);
 
-                if ((int32_t)g_resetHudTimers6192A0[base_slot] >= 100 &&
-                    g_resetFinish5531C0[player_index] == 0) {
+                if ((int32_t)g_resetHudTimers[base_slot] >= 100 &&
+                    g_resetFinish[player_index] == 0) {
                     uint8_t *r2 = g_pGameRacerStates + racer_offset;
                     float rx = (float)(int32_t)*(double *)(r2 + 0x48);
                     float rz = (float)(int32_t)*(double *)(r2 + 0x50);
                     Race_PlaySpatialSound(0, 4, 5, 0, 0x10000, 0x55f0, 0, rx, rz);
-                    g_resetFinish5531C0[player_index] = 1;
+                    g_resetFinish[player_index] = 1;
                 }
             }
 
             for (k = 0; k < 6; ++k) {
                 int32_t slot = base_slot + k;
-                if ((int32_t)g_resetHudTimers6192A0[slot] > 12 &&
-                    (int32_t)g_resetShake527F40[player_index] < 40) {
+                if ((int32_t)g_resetHudTimers[slot] > 12 &&
+                    (int32_t)g_resetShake[player_index] < 40) {
                     uint8_t *p = g_pGamePlayers + player_offset;
                     int32_t p_left = *(int32_t *)(p + 0x2c);
                     double rx_val = Random_GetUnitFloat() * g_hudJitterRange - g_hudJitterCenter;
@@ -673,13 +673,13 @@ void Race_DrawPlayerHud(int32_t player_index, uint32_t forwarded_word)
                     cy = (bottom - top) / 2;
                     g_hudFinishY[slot] = (int32_t)(ry_val * (double)g_hudFinishTransform.scale + (double)cy);
 
-                    if ((int32_t)g_resetHudTimers6192A0[slot] >= 100) {
-                        g_resetHudTimers6192A0[slot] = (uint32_t)(int32_t)(Random_GetUnitFloat() * g_hudFinishFrameRange);
+                    if ((int32_t)g_resetHudTimers[slot] >= 100) {
+                        g_resetHudTimers[slot] = (uint32_t)(int32_t)(Random_GetUnitFloat() * g_hudFinishFrameRange);
                     } else {
-                        g_resetHudTimers6192A0[slot] = 0;
+                        g_resetHudTimers[slot] = 0;
                     }
                 }
-                if ((int32_t)g_resetHudTimers6192A0[slot] < 13) {
+                if ((int32_t)g_resetHudTimers[slot] < 13) {
                     g_hudFinishTransform.scale = 0.5f;
                     g_hudFinishTransform.angle_radians = 0.0f;
                     position.x = g_hudFinishX[slot] << 8;

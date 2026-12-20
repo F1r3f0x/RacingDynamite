@@ -13,7 +13,7 @@
     "Downstream race physics callee (sub_00442030), live WinMM device polling, and full gameplay."
   ],
   "fixtures": {
-    "tests/input_joystick_poll/run.py": "14918a91ad83552204b27a58a1203155ea5f6b5820c3eca1d0529684fafea336",
+    "tests/input_joystick_poll/run.py": "97078971f882d609acf68eab1fe717bf48f32fde1144631de6be13d612f8d779",
     "tests/input_joystick_poll/caller.c": "f893b50ec55eb0154b824ee59e0075c63135227bfc441bd0de467731bbf2333d",
     "tests/integer_edges/run.py": "358d6a88b96fca49e4da817f5f6766bd7e94ef09abccff1404cb66cbf3b25dfb",
     "tests/font_scan/contract.py": "cbf095437b152f8ff33f0a735545b43c35afc7266c56aa34692858ef423128f4",
@@ -27,13 +27,13 @@
     "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
   },
   "review": {
-    "commit": "45150c92bc81d1815958a1ca1e936721819859d9",
+    "commit": "01e57e087234991544a8d7fa58b29ab7a9f112ab",
     "source_snapshot_kind": "tree",
-    "source_ref": "refs/candidates/rename-small-and-race-v1",
-    "result": "build/input-joystick-poll/92e7844e010e4e02881c10c6eb30138d/result.json",
-    "result_sha256": "959e39b1de97575ee8f2f10d4cd8b3c671786fa72c5eab379e07e9fe5f2e0108",
-    "owner_sha256": "6028db84df3f200e68f951afd87cf07b6f459f7785f4f61ff4630c0a5a2a3958",
-    "link_report_sha256": "b6f8dce9c04496db2136995069892bde2775574d5d96984d89de5909a102a6ff",
+    "source_ref": "refs/candidates/rename-final-v1",
+    "result": "build/input-joystick-poll/11f89db9649d47f0946dc8f941bf6d4b/result.json",
+    "result_sha256": "8e1e7e9643b36e0fbe65aec62e24328ac090a7cdd25041915b8a5e04ae6ba46b",
+    "owner_sha256": "58e72849c1f5294953f79a97c3f749ea85cf2eed1647abf9ebf1b824e9d2bcff",
+    "link_report_sha256": "1a4b9ac265f85ea8172589249b3cc1ef4f97c9e3b0806e4e798196946346ce9f",
     "cases_sha256": "de8d9bda11f1f30de80b386b0b8dde4f1b7c75e0e2d4efae5b7fd972b2407063",
     "cases": 8,
     "mutation_detections": 2,

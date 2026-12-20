@@ -20,11 +20,11 @@ class StandingOracle(OriginalImage):
         assert self.image[LIMIT - BASE:LIMIT - BASE + 8] == struct.pack('<d', 250)
         assert self.image[FALLBACK - BASE:FALLBACK - BASE + 32] == words(*range(8))
         self.bindings = dict(_g_NumRacers=COUNT, _g_pGameRacerStates=RACERS, _g_TrackSplineCount=NODES,
-                             _g_gameMode527F6C=MODE, _g_raceOrderingElapsedTime5285D8=TIME,
+                             _g_gameMode=MODE, _g_raceOrderingElapsedTime=TIME,
                              _g_raceStandingsThreshold=LIMIT, _g_raceFallbackOrder=FALLBACK,
-                             _g_raceOrderingModeFlag553068=FLAG, _g_raceOrderingTrackIndex552F54=INDEX,
-                             _g_pRaceOrderingTrackRecords563D7C=TABLE, _g_raceOrderingResult6035E0=RESULT,
-                             _g_raceOrderingResetState5530E0=RESET)
+                             _g_raceOrderingModeFlag=FLAG, _g_raceOrderingTrackIndex=INDEX,
+                             _g_pRaceOrderingTrackRecords=TABLE, _g_raceOrderingResult=RESULT,
+                             _g_raceOrderingResetState=RESET)
 
     def observe(self, code, mode, count=4, clock=250.0, game=0, nodes=400):
         e = self.mapped((), code)

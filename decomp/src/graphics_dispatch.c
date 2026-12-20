@@ -201,8 +201,8 @@ int Gfx_InstallSpriteDispatch(void) {
     g_spriteReserved = Gfx_SpriteReservedNative;
     g_spriteGetState = Gfx_SpriteGetStateNative;
     g_spriteSetState = Gfx_SpriteSetStateNative;
-    Gfx_InitSpriteWorkspaceA();
-    Gfx_InitSpriteWorkspaceB();
+    Gfx_InitSpriteWorkspacePrimary();
+    Gfx_InitSpriteWorkspaceSecondary();
     Gfx_InitSpriteHandles();
     return 1;
 }

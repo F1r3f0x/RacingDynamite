@@ -36,7 +36,7 @@ DATA = {
     '_g_gameNetworkEventCode': 0x54f97c,
     '_g_gameQuittingPlayerIndex': 0x54f9a8,
     '_g_gameSavedSettings': 0x6393a0,
-    '_g_leaderDebounceTimer4949A8': 0x4949a8,
+    '_g_leaderDebounceTimer': 0x4949a8,
     '_g_pGamePlayers': 0x552ffc,
     '_g_pGameRacerStates': 0x5daffc,
     '_g_raceEliminationEnglish': 0x499220,
@@ -49,9 +49,9 @@ DATA = {
     '_g_raceEliminationSwedish': 0x4991e0,
     '_g_raceNetworkState': 0x552f10,
     '_g_raceParticleScratch': SCRATCH,
-    '_g_resetEliminationCount527F24': 0x527f24,
-    '_g_resetShake527F40': 0x527f40,
-    '_g_variable553280': 0x553280,
+    '_g_resetEliminationCount': 0x527f24,
+    '_g_resetShake': 0x527f40,
+    '_g_raceActiveRacerCount': 0x553280,
 }
 CALLS = {
     '_Log_Printf': LOG,

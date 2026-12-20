@@ -11,7 +11,7 @@
 #include "crt_fmod.h"
 #include <math.h>
 
-extern volatile int32_t g_raceSetting563BE0;
+extern volatile int32_t g_raceTireSmokeEnabled;
 extern int32_t g_raceSmokeFrames[18][4];
 const double g_skidSlipFirstLow=0.392699081698725; /* VA 0047A058 */
 const double g_skidSlipFirstHigh=2.748893571891075; /* VA 0047A060 */
@@ -65,7 +65,7 @@ char g_skidFirstMoveError[]="FEL VID LI_MOVEOBJECT SLADD OBJ 1\n"; /* VA 0049939
 
 #define SKID_ACTIVE_RACER() (g_pGameRacerStates + g_ActiveVehicleIndex * SKID_RACER_STRIDE)
 #define SKID_ACTIVE_MODEL() (*(int32_t *)(g_pGamePlayers + g_ActiveVehicleIndex * SKID_PLAYER_STRIDE))
-#define SKID_WHEEL_GEOM(model) (g_pRaceWheelModelGeometry563DA4[(model) * 4])
+#define SKID_WHEEL_GEOM(model) (g_pRaceWheelModelGeometry[(model) * 4])
 
 #define EMIT_SKID_PARTICLE(pos_x_off, pos_z_off, angle_expr) \
     do { \
@@ -274,7 +274,7 @@ void __cdecl Race_UpdateVehicleEffects(void)
             if (mat != 5 && *(int32_t *)(racer + 0x15c) != 5 &&
                 mat != 15 && *(int32_t *)(racer + 0x15c) != 15 &&
                 mat != 25 && *(int32_t *)(racer + 0x15c) != 25 &&
-                g_raceSetting563BE0 == 1) {
+                g_raceTireSmokeEnabled == 1) {
                 EMIT_SKID_PARTICLE(0x48, 0x50, *(double *)(racer + 0xf8) + g_skidHalfPi);
                 EMIT_SKID_PARTICLE(0x48, 0x50, *(double *)(SKID_ACTIVE_RACER() + 0xf8) - g_skidHalfPi);
             }
@@ -285,7 +285,7 @@ void __cdecl Race_UpdateVehicleEffects(void)
                 dx = *(double *)(racer + 0x48) - (double)*(int32_t *)(racer + 0x2c4);
                 dz = *(double *)(racer + 0x50) - (double)*(int32_t *)(racer + 0x2c8);
                 dist = sqrt(dx * dx + dz * dz);
-                if (SKID_GT(dist, g_skidSegmentDistance) && g_raceSetting552E58 == 1) {
+                if (SKID_GT(dist, g_skidSegmentDistance) && g_raceSkidMarksEnabled == 1) {
                     double yaw_p = *(double *)(racer + 0xf8) + g_skidHalfPi;
                     double w = (double)SKID_WHEEL_GEOM(SKID_ACTIVE_MODEL()).unclassified_08;
                     int32_t p1x = (int32_t)(w * cos(yaw_p));
@@ -400,7 +400,7 @@ void __cdecl Race_UpdateVehicleEffects(void)
             if (mat != 5 && *(int32_t *)(racer + 0x154) != 5 &&
                 mat != 15 && *(int32_t *)(racer + 0x154) != 15 &&
                 mat != 25 && *(int32_t *)(racer + 0x154) != 25 &&
-                g_raceSetting563BE0 == 1) {
+                g_raceTireSmokeEnabled == 1) {
                 EMIT_SKID_PARTICLE(0x68, 0x70, *(double *)(racer + 0xf8) + g_skidHalfPi);
                 EMIT_SKID_PARTICLE(0x68, 0x70, *(double *)(SKID_ACTIVE_RACER() + 0xf8) - g_skidHalfPi);
             }
@@ -411,7 +411,7 @@ void __cdecl Race_UpdateVehicleEffects(void)
                 dx = *(double *)(racer + 0x68) - (double)*(int32_t *)(racer + 0x2f0);
                 dz = *(double *)(racer + 0x70) - (double)*(int32_t *)(racer + 0x2f4);
                 dist = sqrt(dx * dx + dz * dz);
-                if (SKID_GT(dist, g_skidSegmentDistance) && g_raceSetting552E58 == 1) {
+                if (SKID_GT(dist, g_skidSegmentDistance) && g_raceSkidMarksEnabled == 1) {
                     double yaw_p = *(double *)(racer + 0xf8) + g_skidHalfPi;
                     double w = (double)SKID_WHEEL_GEOM(SKID_ACTIVE_MODEL()).unclassified_08;
                     int32_t p1x = (int32_t)(w * cos(yaw_p));

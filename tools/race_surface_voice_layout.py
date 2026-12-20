@@ -14,7 +14,7 @@ FIELDS = {
         ('g_raceHudAssetTableWide', 0x497978), ('g_sysGfxSpriteTableData', 0x497bb8),
         ('g_raceHudPositionCompact', 0x497bc8), ('g_raceHudPositionStandard', 0x497be8),
         ('g_raceHudPositionWide', 0x497c08), ('g_raceHudAssetCoordinateCompact', 0x497c28),
-        ('g_raceHudAssetCoordinateStandard', 0x497c98), ('g_raceCdTrackTable497EB8', 0x497eb8),
+        ('g_raceHudAssetCoordinateStandard', 0x497c98), ('g_raceCdTrackTable', 0x497eb8),
     ),
     'race_player_hud.obj': (('g_raceHudAssetCoordinateWide', 0x497d08), ('g_hudRoadIcons', 0x497d78)),
 }

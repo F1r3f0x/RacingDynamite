@@ -8,7 +8,7 @@ static uint8_t lookup[65536];
 
 static int configure(unsigned char *buf, int stride, int width, int height, unsigned option)
 {
-    if (buf != g_gameSurfaceBuffer563DB0 || width != 320 || height != 200 || stride != 320 || option != 8)
+    if (buf != g_gameSurfaceBuffer || width != 320 || height != 200 || stride != 320 || option != 8)
         ExitProcess(54);
     return 1;
 }
@@ -17,8 +17,8 @@ int main(void)
 {
     g_NumRacers = 0;
     g_ScreenSizeSetting = g_IsSplitScreen = 0;
-    g_gameWidth553000 = 320;
-    g_gameHeight563C10 = 200;
+    g_gameWidth = 320;
+    g_gameHeight = 200;
     g_lisaCamera = &camera;
     g_lisaDrawCommands = commands;
     g_lisaRasterPacketStorage = (uint8_t *)packet;

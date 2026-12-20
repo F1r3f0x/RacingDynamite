@@ -42,7 +42,7 @@ DATA = {
     '_g_raceControlRawSecond': 0x563d5c,
     '_g_raceControlSpeedLimit': 0x47aa08,
     '_g_raceControlWarningLimit': 0x47aa20,
-    '_g_variable5531D0': 0x5531d0,
+    '_g_raceControlCache': 0x5531d0,
 }
 CALLS = {
     '_Audio_ResolveVoiceHandle': 0x457aa0,

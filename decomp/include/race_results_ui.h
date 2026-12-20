@@ -24,5 +24,5 @@ typedef char ResultsUiNoExtendedC[(sizeof(long double)==8)?1:-1];
 int32_t Race_UpdateResultsUi(void);
 extern volatile int32_t g_resultsRankedPlayers[];
 extern volatile int32_t g_resultsTotalPoints[];
-extern volatile uint32_t g_resultsState601664;
+extern volatile uint32_t g_resultsState;
 #endif

@@ -3,10 +3,10 @@
 #include "platform.h"
 #include <string.h>
 
-extern volatile uint32_t g_resetWords54F948[2];
-extern volatile uint32_t g_resetWord5531B8;
-extern volatile uint32_t g_resetWord563D44;
-extern volatile int32_t g_gameMode527F6C;
+extern volatile uint32_t g_physicsStepAccumulator[2];
+extern volatile uint32_t g_physicsStepToggle;
+extern volatile uint32_t g_physicsStepRacerCursor;
+extern volatile int32_t g_gameMode;
 
 static uint8_t s_racers[0x484c];
 static uint8_t s_players[0x4c];
@@ -27,31 +27,31 @@ int main(void)
     g_pGamePlayers = s_players;
     g_pVehicleCameraStates = s_cams;
     g_pVehicleConfigs = s_cfgs;
-    g_gameMode527F6C = 0;
+    g_gameMode = 0;
 
     /* Early exit when accumulator + elapsed <= 0.5 */
-    *(volatile double *)g_resetWords54F948 = 0.0;
+    *(volatile double *)g_physicsStepAccumulator = 0.0;
     g_NumRacers = 0;
-    g_resetWord5531B8 = 0;
-    g_resetWord563D44 = 0;
+    g_physicsStepToggle = 0;
+    g_physicsStepRacerCursor = 0;
     Race_StepPhysicsFrame(0.25);
-    accum = *(volatile double *)g_resetWords54F948;
+    accum = *(volatile double *)g_physicsStepAccumulator;
     if (accum != 0.25) return fail(1);
-    if (g_resetWord5531B8 != 0) return fail(2);
+    if (g_physicsStepToggle != 0) return fail(2);
 
     /* One full step with 0 racers: toggles parity and subtracts 0.5 */
-    *(volatile double *)g_resetWords54F948 = 0.25;
+    *(volatile double *)g_physicsStepAccumulator = 0.25;
     Race_StepPhysicsFrame(0.5);
-    accum = *(volatile double *)g_resetWords54F948;
+    accum = *(volatile double *)g_physicsStepAccumulator;
     if (accum != 0.25) return fail(3);
-    if (g_resetWord5531B8 != 1) return fail(4);
+    if (g_physicsStepToggle != 1) return fail(4);
 
     /* Two full steps: toggles twice (1 -> 0 -> 1) and leaves 0.4 */
-    *(volatile double *)g_resetWords54F948 = 0.4;
+    *(volatile double *)g_physicsStepAccumulator = 0.4;
     Race_StepPhysicsFrame(1.0);
-    accum = *(volatile double *)g_resetWords54F948;
+    accum = *(volatile double *)g_physicsStepAccumulator;
     if (accum < 0.399 || accum > 0.401) return fail(5);
-    if (g_resetWord5531B8 != 1) return fail(6);
+    if (g_physicsStepToggle != 1) return fail(6);
 
     return 0;
 }

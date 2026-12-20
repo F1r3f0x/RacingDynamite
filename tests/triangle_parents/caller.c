@@ -20,7 +20,7 @@ static int draw_list_cases(void)
     texture=VirtualAlloc(0,65536,MEM_COMMIT|MEM_RESERVE,PAGE_READWRITE);
     if (!texture) return 150;
     memset(texture,42,65536);
-    Gfx_InitSpriteWorkspaceA();
+    Gfx_InitSpriteWorkspacePrimary();
     Gfx_SpriteConfigureNative(framebuffer,64,64,64,8);
     if (Gfx_InstallSpriteDispatch()!=1) return 151;
     attrs[0]=(unsigned int)(uintptr_t)texture;attrs[1]=0;

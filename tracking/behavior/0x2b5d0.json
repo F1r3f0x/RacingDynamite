@@ -14,8 +14,8 @@
     "Physical residue in empty x87 registers, private stack and fault register snapshots, arbitrary concurrent changes, unmasked traps, rendering and gameplay."
   ],
   "fixtures": {
-    "tests/scenery_source/run.py": "f928342662bf685eb97625e100c22f1b4bb6ce7b23d1f9b2889b2852fa800c11",
-    "tests/scenery_source/caller.c": "3581b44d8946615d6f8fd0d246725b9a33cefaafe05ec9579975d701655098e1",
+    "tests/scenery_source/run.py": "1b302f1a5af7ca13b87b785439d7a2dfc878e0024d51135398c5832b1b4bf4c5",
+    "tests/scenery_source/caller.c": "bf6f231eb568938031dd58a39b46fa16e21933ab8416825803b08f664d4a3cb2",
     "tests/font_scan/contract.py": "cbf095437b152f8ff33f0a735545b43c35afc7266c56aa34692858ef423128f4",
     "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
     "tools/port_harness_v2.py": "6d1d0b94e244847d7cf02e4edf0c2e385d6382aacfc1a9dddf38cfc4b44f2715",
@@ -27,13 +27,13 @@
     "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
   },
   "review": {
-    "commit": "03c07274f12a6910850d5e1a69fcdd90b80b7ab3",
+    "commit": "01e57e087234991544a8d7fa58b29ab7a9f112ab",
     "source_snapshot_kind": "tree",
-    "source_ref": "refs/candidates/rename-lisa3d-v1",
-    "result": "build/scenery-source/15f74e6615434bdbbb1a38b07cfc83de/result.json",
-    "result_sha256": "920a41d47e0bbac0b1a9bbdd21da49c40d53805e0897164bbd47a03926ef43d5",
-    "owner_sha256": "56e8090166620fb03315095edcea6b734aa52669d05e173b6fe0b38fd7c0fa6d",
-    "link_report_sha256": "79e480aff99bf2db539b96f6ee09b3eb8b85a290368137d967b64d478356abc1",
+    "source_ref": "refs/candidates/rename-final-v1",
+    "result": "build/scenery-source/e59f5de6ae234481b083a85ae56bcc58/result.json",
+    "result_sha256": "dd4ec7299fa4cc6ab887a5a4ec198d8825702929f00ca68f921cf7caed07e7b3",
+    "owner_sha256": "b7302b034c9e5ced8c95bd53473ac398fff3691d65d247fda353230c0ea70c8a",
+    "link_report_sha256": "7f99052a826a807e1902304cb38fe13690ab4a282bf108625874455eb51c32d1",
     "cases_sha256": "29a06dbc8ba3bec53912620f1f09857451798126e91f07b446d52bf90e603eab",
     "cases": 106,
     "mutation_detections": 24,

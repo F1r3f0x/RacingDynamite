@@ -16,8 +16,8 @@
     "No subsequent particle updates, rendering, sound, gameplay call counts or race progression."
   ],
   "fixtures": {
-    "tests/race_publisher/run.py": "5eca747a6f43aa1f4a96eafcdb1022b680bbf7a0511d7d260703999151e53891",
-    "tests/race_publisher/caller.c": "0dc897c51c74bc0b3cb9cb6c5a4d181ab409d4de3d68e947d26189440295ecf6",
+    "tests/race_publisher/run.py": "cf75aaad47a290f04674db217b47c54fbcc750f02413ba5925309cd7c60f3198",
+    "tests/race_publisher/caller.c": "d1d6c31c9c89f321fd6a830ad5e4793712242f516b12ff59eeda79ca2ca6bf87",
     "tests/font_scan/contract.py": "cbf095437b152f8ff33f0a735545b43c35afc7266c56aa34692858ef423128f4",
     "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
     "tools/port_harness_v2.py": "6d1d0b94e244847d7cf02e4edf0c2e385d6382aacfc1a9dddf38cfc4b44f2715",
@@ -29,13 +29,13 @@
     "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
   },
   "review": {
-    "commit": "03c07274f12a6910850d5e1a69fcdd90b80b7ab3",
+    "commit": "01e57e087234991544a8d7fa58b29ab7a9f112ab",
     "source_snapshot_kind": "tree",
-    "source_ref": "refs/candidates/rename-lisa3d-v1",
-    "result": "build/race-publisher/42a0e177ca6347e9b7316fa43e0662b2/result.json",
-    "result_sha256": "21ecf4c9047f36116f6fd4b726b63b584bf1c0046099b927bd54487e7ae34ee1",
-    "owner_sha256": "56e8090166620fb03315095edcea6b734aa52669d05e173b6fe0b38fd7c0fa6d",
-    "link_report_sha256": "79e480aff99bf2db539b96f6ee09b3eb8b85a290368137d967b64d478356abc1",
+    "source_ref": "refs/candidates/rename-final-v1",
+    "result": "build/race-publisher/b3db57d3d5d9487bb5207441c7fb8a60/result.json",
+    "result_sha256": "b87d046dbd107b3261ba7ccfa92c5386b105f1e6fa126f52ee9464eed6b0073a",
+    "owner_sha256": "b7302b034c9e5ced8c95bd53473ac398fff3691d65d247fda353230c0ea70c8a",
+    "link_report_sha256": "7f99052a826a807e1902304cb38fe13690ab4a282bf108625874455eb51c32d1",
     "cases_sha256": "e592d67cd344bfd0b25a7c1025ef3fdf4fe7fd8e0fc907bca69ee2b26ca340e7",
     "cases": 175,
     "mutation_detections": 10,

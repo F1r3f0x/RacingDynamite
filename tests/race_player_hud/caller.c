@@ -68,13 +68,13 @@ int main(void)
     g_TrackSegmentTable = s_segs;
     g_TrackSplineCount = 16;
     g_pRaceNotifications = s_notices;
-    g_pShadeTable5DFE64 = s_shade;
+    g_pShadeTable = s_shade;
     g_lisaDrawCommands = s_cmds;
     g_lisaRasterPacketStorage = (uint8_t *)s_pkt;
     g_SpeedoPosition = s_speedo;
     g_raceHudCoordinateTable = s_coords;
     g_raceHudAssetTable = s_assets;
-    g_gameMode527F6C = 1;
+    g_gameMode = 1;
     g_gameResolutionMode = 0;
     g_NumRacers = 1;
     g_RaceTimer = 0.0;

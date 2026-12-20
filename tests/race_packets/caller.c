@@ -5,7 +5,7 @@
 #include <stdlib.h>
 
 extern uint8_t * volatile g_pVehicleCameraStates;
-extern volatile double g_raceOrderingElapsedTime5285D8;
+extern volatile double g_raceOrderingElapsedTime;
 typedef void (__cdecl *Dispatch)(void);
 enum Case {
     PK_BASIC, PK_NO_EVENT, PK_INACTIVE, PK_ERROR, PK_INVALID, PK_FIRST, PK_NEGATIVE,
@@ -111,7 +111,7 @@ static Dispatch entry(void)
 static void prepare(void)
 {
     int i;
-    uint32_t *time_words = (uint32_t *)&g_raceOrderingElapsedTime5285D8;
+    uint32_t *time_words = (uint32_t *)&g_raceOrderingElapsedTime;
     sends = requests[0] = requests[1] = wrong = bad = 0;
     memset((void *)&g_menuIncomingRaceBuffer, 0, sizeof(g_menuIncomingRaceBuffer));
     memset((void *)&g_menuOutgoingRacePacket, 0x55, sizeof(g_menuOutgoingRacePacket));
@@ -123,8 +123,8 @@ static void prepare(void)
     g_networkSession = &session;
     g_networkPlayerCount = 2;
     g_networkLocalPlayer = 300;
-    g_menuUnknown63a3d8 = 3;
-    g_menuUnknown63a3dc = 1;
+    g_menuStateSlot57 = 3;
+    g_menuStateSlot58 = 1;
     g_menuSelectedCarPreviewIndex = 1;
     g_gameNetworkEventCode = test == PK_NO_EVENT ? 0 : test == PK_HIGH_EVENT ? 0x10000 : 7;
     g_gameQuittingPlayerIndex = 1;

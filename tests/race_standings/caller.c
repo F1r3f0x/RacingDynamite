@@ -16,19 +16,19 @@ int main(void)
     g_NumRacers = 3;
     g_pGameRacerStates = racers[0];
     g_TrackSplineCount = 400;
-    g_raceOrderingElapsedTime5285D8 = 250.0;
-    g_raceOrderingResetState5530E0 = 123;
-    g_gameMode527F6C = 0;
+    g_raceOrderingElapsedTime = 250.0;
+    g_raceOrderingResetState = 123;
+    g_gameMode = 0;
     g_racePaused = 0;
     g_PlayerCarChoice = 3;
-    g_variable563C18 = 0;
+    g_lastHotkeyScancode = 0;
     g_nativeKeyboardHeld.bytes[0x1c] = 1;
     ((RaceStandingFields *)racers[0])->current_road_node_index = 100;
     ((RaceStandingFields *)racers[1])->current_road_node_index = -91;
     ((RaceStandingFields *)racers[2])->current_road_node_index = 91;
 
     Input_ProcessRaceHotkeys();
-    if (g_PlayerCarChoice != 4 || g_raceOrderingResetState5530E0 != 0)
+    if (g_PlayerCarChoice != 4 || g_raceOrderingResetState != 0)
         ExitProcess(41);
     for (i = 0; i < 3; ++i) {
         RaceStandingFields *racer = (RaceStandingFields *)racers[i];

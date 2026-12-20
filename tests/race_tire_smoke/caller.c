@@ -12,7 +12,7 @@ int main(void)
     const SceneryParticle *p = &g_SceneryParticles[0];
 
     g_pGameRacerStates = racer;
-    g_ActiveVehicleIndex = g_leaderVehicle4949A4 = 0;
+    g_ActiveVehicleIndex = g_leaderVehicle = 0;
     g_IsSplitScreen = 0;
     for (mode = 0; mode < 4; ++mode) {
         memset(racer, 0, sizeof(racer));

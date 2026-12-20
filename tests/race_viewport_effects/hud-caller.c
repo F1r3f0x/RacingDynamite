@@ -52,10 +52,10 @@ int main(void)
     notices[0].target_player = -1;
     notices[1] = notices[0];
     notices[1].elapsed_ticks = 6;
-    g_gameWidth553000 = 320;
-    g_raceHudFontLayoutIndex527F2C = 6;
+    g_gameWidth = 320;
+    g_raceHudFontLayoutIndex = 6;
     g_TimeTrialActive = 0;
-    g_gameMode527F6C = 1;
+    g_gameMode = 1;
     g_gameResolutionMode = 0;
     g_SpeedoPosition = g_raceHudPositionCompact;
     g_raceHudCoordinateTable = g_raceHudAssetCoordinateCompact;
@@ -67,7 +67,7 @@ int main(void)
     g_pVehicleCameraStates = camera;
     if (Lisa_InitRasterizerBridge(320, 200, 8) != 1)
         ExitProcess(70);
-    g_pShadeTable5DFE64 = shade;
+    g_pShadeTable = shade;
     g_lisaDrawCommands = commands;
     g_lisaRasterPacketStorage = (uint8_t *)packet;
     viewport[0x34 / 4] = 320;

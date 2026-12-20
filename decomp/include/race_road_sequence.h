@@ -14,7 +14,7 @@ typedef struct RaceRoadPlacementIndex {
 #pragma pack(pop)
 typedef char RaceRoadPlacement12[(sizeof(RaceRoadPlacementIndex) == 12) ? 1 : -1];
 typedef char RaceRoadPlacementAngle4[(offsetof(RaceRoadPlacementIndex, angle) == 4) ? 1 : -1];
-extern volatile RaceRoadPlacementIndex * volatile g_roadPlacementLookup553784;
-extern volatile int32_t g_roadCandidateCount553074;
+extern volatile RaceRoadPlacementIndex * volatile g_roadPlacementLookup;
+extern volatile int32_t g_roadCandidateCount;
 int32_t Race_BuildRoadSequence(void);
 #endif

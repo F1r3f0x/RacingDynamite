@@ -35,7 +35,7 @@ DATA = {
     '_g_RaceTimer': 0x54f980,
     '_g_SplitScreenMode': 0x552f58,
     '_g_TrackFlybyCameras': CAMERAS,
-    '_g_leaderVehicle4949A4': 0x4949a4,
+    '_g_leaderVehicle': 0x4949a4,
     '_g_pGameRacerStates': 0x5daffc,
     '_g_raceSurfaceVoiceAttenuationScale': 0x47aca0,
     '_g_raceSurfaceVoiceCinematicTime': 0x47ac88,

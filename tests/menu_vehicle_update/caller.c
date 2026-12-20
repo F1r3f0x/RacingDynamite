@@ -125,7 +125,7 @@ static void setup(const PreviewInput *in)
  g_menuPageRuntime.page_changed=17;g_menuPageRuntime.preview_time=10.0-in->dt;
  g_menuPageRuntime.exit_flag=in->exit;
  for(i=0;i<16;i++){g_menuPageRuntime.page_history[i]=0x12340000u+i;g_menuSelectionHistory.items[i]=100+i;}
- g_menuVehicleState4c4e40=0x12345678;g_menuVehicleState4c4e44=0x9abcdef0;g_menuVehicleState4c4e58=3;
+ g_menuVehiclePrevIndex=0x12345678;g_menuVehiclePrevSelection=0x9abcdef0;g_menuVehiclePreviewMode=3;
  g_menuPageRuntime.depth=2;g_menuVehiclePreviewFirstFrame=in->first;
  memset((void *)&g_menuVehiclePreviewStepFraction,0x77,8);
  g_viewDistance=in->distance;g_nativeLastFrameTime=250;g_menuTransitionTimerA=0.0;

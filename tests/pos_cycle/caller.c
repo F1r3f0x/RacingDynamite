@@ -3,7 +3,7 @@
 #include "pos_animation.h"
 #include "race.h"
 
-extern uint8_t * volatile g_raceTrackPositions553064;
+extern uint8_t * volatile g_raceTrackPositions;
 static void (*volatile stage)(void) = Race_LoadStage3;
 static int32_t (*volatile dispatch)(void) = Game_StateDispatcher;
 static uint32_t placements[1] = {2};
@@ -21,7 +21,7 @@ int main(void)
     if (stage != Race_LoadStage3 || dispatch != Game_StateDispatcher)
         return 40;
     g_pActivePLC = placements;
-    g_raceTrackPositions553064 = (uint8_t *)animation;
+    g_raceTrackPositions = (uint8_t *)animation;
     g_posAnimatedDescriptors = descriptors;
     g_lisaGridCells = cells;
     g_lisaGridColumns = 2;

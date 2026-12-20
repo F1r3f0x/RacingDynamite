@@ -39,8 +39,8 @@ SLOTS = [
 
 DATA = {
     '_g_hudOverlayText': TEXT_VA,
-    '_g_variable55307C': POOL_VA,
-    '_g_variable494980': LIVE_VA,
+    '_g_raceMemoryPool': POOL_VA,
+    '_g_raceMemoryBytesAllocated': LIVE_VA,
     '_g_raceHudAssetSourceA': 0x563c08,
     '_g_raceHudAssetSourceB': 0x563c00,
     '_g_raceHudAssetSourceWideA': 0x601660,

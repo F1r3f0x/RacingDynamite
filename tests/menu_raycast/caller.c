@@ -4,7 +4,7 @@
 #include "race_checkpoint_collision.h"
 #include "race_particle_gateway.h"
 
-extern volatile int32_t g_raceCheckpointCount54F954;
+extern volatile int32_t g_raceCheckpointCount;
 
 static LisaSpatialObject object, before, after, other;
 static LisaSpatialObject *columns[2];
@@ -48,7 +48,7 @@ int main(void)
     checkpoint.position[2] = 7;
     checkpoint.angles[1] = 23;
     g_raceCheckpointRecords = &checkpoint;
-    g_raceCheckpointCount54F954 = 1;
+    g_raceCheckpointCount = 1;
 
     Race_UpdateCheckpointCollisions();
     if (g_menuSpatialRayResult.kind != 7 || g_menuSpatialRayResult.owner != &ground ||

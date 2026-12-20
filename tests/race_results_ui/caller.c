@@ -7,7 +7,7 @@
 #include "platform.h"
 #include <string.h>
 
-extern volatile int32_t g_variable553070, g_variable553280;
+extern volatile int32_t g_raceCountdownClearedFlag, g_raceActiveRacerCount;
 
 static uint8_t s_players[2 * 0x4c];
 static uint8_t s_racers[2 * 0x484c];
@@ -49,21 +49,21 @@ int main(void)
 
     g_pGamePlayers = s_players;
     g_pGameRacerStates = s_racers;
-    g_pGameSurfaceBuffer563D40 = s_surface;
-    g_pShadeTable5DFE64 = s_shade;
+    g_pGameSurfaceBuffer = s_surface;
+    g_pShadeTable = s_shade;
     g_pGameColorLookup = s_lut;
     g_pActiveTAB = s_tab;
     g_lisaDrawCommands = s_cmds;
-    g_gameWidth553000 = 320;
-    g_gameHeight563C10 = 200;
+    g_gameWidth = 320;
+    g_gameHeight = 200;
     g_gameResolutionMode = 0;
     g_NumRacers = 1;
     g_ScreenSizeSetting = 0;
     g_PlayerCarChoice = 1;
     g_raceNetworkState[0] = 2;
-    g_variable553280 = 0;
-    g_variable553070 = 0;
-    g_resetWord54F978 = 0;
+    g_raceActiveRacerCount = 0;
+    g_raceCountdownClearedFlag = 0;
+    g_resultsCarPreviewToggle = 0;
     g_spriteSetClip = test_clip;
 
     s_clip_calls = 0;
@@ -72,7 +72,7 @@ int main(void)
 
     /* Finished racer restores all 8 raster context fields and returns height - 1. */
     *(int32_t *)(s_racers + 0x528) = 1;
-    g_resetPlayerWords553010[0] = 1;
+    g_resetPlayerWords[0] = 1;
     g_menuRasterContext.command_list = 0;
     g_menuRasterContext.framebuffer = 0;
     g_menuRasterContext.secondary_buffer = 0;
@@ -87,8 +87,8 @@ int main(void)
     if (rc != 199) return fail(3);
     if (s_clip_calls != 1) return fail(4);
     if (g_menuRasterContext.command_list != (int32_t)(uint32_t)s_cmds) return fail(5);
-    if (g_menuRasterContext.framebuffer != g_gameSurfaceBuffer563DB0) return fail(6);
-    if (g_menuRasterContext.secondary_buffer != g_gameSurfaceBuffer563DB0) return fail(7);
+    if (g_menuRasterContext.framebuffer != g_gameSurfaceBuffer) return fail(6);
+    if (g_menuRasterContext.secondary_buffer != g_gameSurfaceBuffer) return fail(7);
     if (g_menuRasterContext.lookup != s_tab) return fail(8);
     if (g_menuRasterContext.left != 0 || g_menuRasterContext.top != 0) return fail(9);
     if (g_menuRasterContext.right != 319 || g_menuRasterContext.bottom != 199) return fail(10);

@@ -18,15 +18,15 @@ class LoadOracle(OriginalImage):
     def __init__(self, root, entry):
         self.entry = entry
         self.targets = {'_Mem_Calloc': CALLOC}
-        self.bindings = {'_g_variable55307C': POOL}
+        self.bindings = {'_g_raceMemoryPool': POOL}
         if entry == STAGE:
             super().__init__(root, STAGE, 108, '6e7390ff719c639af1262618e6f99f534817bc676c3793128ac1b4a2645ba64a',
                              0x4172b0, 0x4173e0, 2664, 'cede02b6a866b89a80c5459fdda69148eaa8ee5a1fcfc73e5493cd5a614987f2')
             self.targets.update(_Mem_CreatePool=CREATE, _Mem_FatalOutOfMemory=FATAL,
                                 _Race_LoadSavedSettings=SETTINGS, _Race_LoadTrackAssets=ASSETS)
             self.bindings.update(_g_pGameColorLookup=LOOKUP, _g_spriteRenderLookup=RENDER,
-                                 _g_pGameSurfaceBuffer563D40=SCREEN, _g_pGamePlayers=PLAYERS,
-                                 _g_variable494980=BYTES, _g_IsSplitScreen=SPLIT)
+                                 _g_pGameSurfaceBuffer=SCREEN, _g_pGamePlayers=PLAYERS,
+                                 _g_raceMemoryBytesAllocated=BYTES, _g_IsSplitScreen=SPLIT)
         elif entry == SEGMENTS:
             super().__init__(root, SEGMENTS, 150, 'b256cd74b4cc5bae9c457874738a7ba2fc60bcc97c468ea9b3f7633d9aad78a2',
                              0x418be0, 0x418be0, 96, STAGE2)
@@ -36,7 +36,7 @@ class LoadOracle(OriginalImage):
             super().__init__(root, LUT, 102, '7f87649dac7f01cff687c6e097aa407a63e05eeaebed14d85850814e2457a762',
                              0x418be0, 0x418bf4, 96, STAGE2)
             self.targets.update(_Mem_FatalOutOfMemory=FATAL, _Color_GenerateTransparencyTable=GENERATE)
-            self.bindings.update(_g_variable563CF8=RAW, _g_variable494980=BYTES, _g_pShadeTable5DFE64=SHADE,
+            self.bindings.update(_g_pRaceTextureRawBuffer=RAW, _g_raceMemoryBytesAllocated=BYTES, _g_pShadeTable=SHADE,
                                  _g_pLisaTransparencyLUT=LISA_TABLE, _g_pLisaShadeTable=LISA_SHADE)
         assert self.image[BYTES-BASE:BYTES-BASE+4] == words(0)
 

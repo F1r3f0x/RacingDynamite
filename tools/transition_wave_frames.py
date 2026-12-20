@@ -17,9 +17,9 @@ GEAR_FIELDS = tuple(('_g_raceGear' + name, index * 8) for index, name in enumera
     ('SpeedScale', 'AngleLow', 'AngleMiddle', 'AngleHigh')))
 SMOOTHING_FIELDS = tuple(('_g_raceSmoothing' + name, index * 8) for index, name in enumerate(
     ('TimeScale', 'Response', 'Blend', 'Base', 'Numerator', 'Zero', 'Half')))
-CAMERA_TABLES = (('_g_carSpeedThresholds492418', 0x92418, 96),
-                 ('_g_carSpeedScales492478', 0x92478, 96),
-                 ('_g_carCameraDivisors4924D8', 0x924d8, 48))
+CAMERA_TABLES = (('_g_carSpeedThresholds', 0x92418, 96),
+                 ('_g_carSpeedScales', 0x92478, 96),
+                 ('_g_carCameraDivisors', 0x924d8, 48))
 WARNING_ANGLES = ('_g_raceWrongWayAngles', 0x7a888, 4 * 8)
 RACE_SOURCE = 'decomp/src/race.c'
 RACE_SYMBOL = '_Race_DrawTransitionWave'
@@ -199,7 +199,7 @@ def verify_race_object(coff, original, addresses):
                 or len(definitions) != 1 or definitions[0]['section'] != camera_base['section']
                 or definitions[0]['value'] != camera_base['value'] + offset):
             raise ValueError('Vehicle camera numeric field placement differs: ' + name)
-    width = addresses['_g_gameWidth553000']
+    width = addresses['_g_gameWidth']
     racers = addresses['_g_NumRacers']
     wave_prologue = [
         ('sub', 'esp, 0x1c'), ('mov', 'ecx, 0x140'), ('mov', f'eax, dword ptr [{width:#x}]'),
@@ -231,7 +231,7 @@ def verify_race_object(coff, original, addresses):
     ]
     leader_saved = SAVED[:3]
     leader_prologue = [
-        ('sub', 'esp, 4'), ('mov', f"eax, dword ptr [{addresses['_g_gameMode527F6C']:#x}]"),
+        ('sub', 'esp, 4'), ('mov', f"eax, dword ptr [{addresses['_g_gameMode']:#x}]"),
         ('cmp', 'eax, 3'), ('nop', ''), *(('push', register) for register in leader_saved),
     ]
     intro_prologue = [
@@ -270,7 +270,7 @@ def verify_race_object(coff, original, addresses):
     leader_epilogue = [*(('pop', register) for register in reversed(leader_saved)), *finish]
     confirm_prologue = [
         ('sub', 'esp, 4'), ('push', 'ebx'), ('push', 'esi'), ('push', 'edi'),
-        ('mov', f"esi, dword ptr [{addresses['_g_pGameSurfaceBuffer563D40']:#x}]"),
+        ('mov', f"esi, dword ptr [{addresses['_g_pGameSurfaceBuffer']:#x}]"),
     ]
     records = list(FPO.iter_unpack(debug_overlay(original)[2]))
     frames = {

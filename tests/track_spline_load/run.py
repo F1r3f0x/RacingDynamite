@@ -66,8 +66,8 @@ DATA = {
     '_g_trackSplineTriData': 0x639c0c,
     '_g_trackSplineTriLookup': 0x639c08,
     '_g_trackSplineTriPathFormat': 0x493c80,
-    '_g_variable552F40': 0x552f40,
-    '_g_variable553790': 0x553790,
+    '_g_currentTrackBaseName': 0x552f40,
+    '_g_currentTrackDir': 0x553790,
 }
 CALLS = {
     '_srand': 0x4694d0,

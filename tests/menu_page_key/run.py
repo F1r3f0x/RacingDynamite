@@ -26,7 +26,7 @@ out=ROOT/spec.evidence_dir/uuid4().hex;out.mkdir(parents=True)
 print('Contract evidence:',out,flush=True)
 source=(ROOT/owner).read_bytes()
 negative=mutate_statement(source,'Menu_ProcessPageKey',
- 'g_menuUnknown4be58c = 1; return 0x441;','1','2')
+ 'g_menuStateSlot08 = 1; return 0x441;','1','2')
 manifest_path=args.owner_manifest.resolve() if args.owner_manifest else build_contract_owner(ROOT,owner)
 manifest=json.loads(manifest_path.read_bytes());candidate=manifest['objects'][owner]
 receipt=owner_evidence(ROOT,manifest_path,owner,spec.rva)

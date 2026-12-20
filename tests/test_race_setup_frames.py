@@ -44,10 +44,10 @@ class RaceSetupFramesTests(unittest.TestCase):
         _,cls.original=load_target()
         cls.image=pefile.PE(data=cls.original)
         cls.rows=list(FPO.iter_unpack(debug_overlay(cls.original)[2]))
-        cls.addresses={'_g_variable553280':0x553280,'_g_variable553070':0x553070,
+        cls.addresses={'_g_raceActiveRacerCount':0x553280,'_g_raceCountdownClearedFlag':0x553070,
                        '_g_joystickDevices':0x4ba9f0,'_g_NumRacers':0x6192f0,
                        '_g_WeatherType':0x553774,'_g_CurrentTrackIndex':0x552fc4,
-                       '_g_weatherTick563CF4':0x563cf4,'_g_WeatherActive':0x552f30,
+                       '_g_weatherTick':0x563cf4,'_g_WeatherActive':0x552f30,
                        f.TEXT_SYMBOL:0x498f78}
         cls.codes={n:cls.image.get_data(r.rva,r.size) for n,r in f.REGIONS.items()}
         cls.symbols={n:dict(address=0x400000+r.rva,function=True,
@@ -93,9 +93,9 @@ class RaceSetupFramesTests(unittest.TestCase):
             with self.assertRaises(ValueError):self.derive(name,bytes(raw))
 
     def test_entry_global_and_interleaved_joystick_identity_is_required(self):
-        for name,keys in [(f.RESET,['_g_variable553280','_g_variable553070','_g_joystickDevices']),
+        for name,keys in [(f.RESET,['_g_raceActiveRacerCount','_g_raceCountdownClearedFlag','_g_joystickDevices']),
                           (f.AI,['_g_NumRacers']),(f.BOUNDS,['_g_WeatherType','_g_WeatherActive']),
-                          (f.WEATHER,['_g_CurrentTrackIndex','_g_weatherTick563CF4','_g_WeatherType'])]:
+                          (f.WEATHER,['_g_CurrentTrackIndex','_g_weatherTick','_g_WeatherType'])]:
             for key in keys:
                 addresses=dict(self.addresses);addresses[key]+=4
                 with self.subTest(name=name,key=key),self.assertRaises(ValueError):

@@ -13,8 +13,8 @@
     "Downstream Audio_ResolveVoiceHandle, Gfx_SetPaletteNative, Lisa_UpdateObjectSpatialGrid, Log_Printf, Race_FadePalette, Race_PlaySpatialSound, and sub_00434380 bodies (stubbed in Unicorn oracle; Gfx_SetPaletteNative wired via no-op palette hook in caller.c) and end-to-end gameplay."
   ],
   "fixtures": {
-    "tests/race_weather_update/run.py": "00b96eb0d5eb1a75b5c92d5b2aa27558caaa7cf116a4fbcc12fd458a892a9a85",
-    "tests/race_weather_update/caller.c": "4e27d7db7731e087d2b03f0340f08945b8a5cce3d8449e2a0b03e51dcf95dadb",
+    "tests/race_weather_update/run.py": "94d34bf8e8b452e6b9b211bb30e2e10b9f927653aced00810fb1b301dcb6f990",
+    "tests/race_weather_update/caller.c": "87a3079d637fa2dec32b87b84de34f215a728a18cc0cf700a91586b937bbc66d",
     "tests/integer_edges/run.py": "358d6a88b96fca49e4da817f5f6766bd7e94ef09abccff1404cb66cbf3b25dfb",
     "tests/font_scan/contract.py": "cbf095437b152f8ff33f0a735545b43c35afc7266c56aa34692858ef423128f4",
     "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
@@ -27,13 +27,13 @@
     "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
   },
   "review": {
-    "commit": "03c07274f12a6910850d5e1a69fcdd90b80b7ab3",
+    "commit": "01e57e087234991544a8d7fa58b29ab7a9f112ab",
     "source_snapshot_kind": "tree",
-    "source_ref": "refs/candidates/rename-lisa3d-v1",
-    "result": "build/race-weather-update/82534055721742f886f7b0fce86cfdc6/result.json",
-    "result_sha256": "08bd5f6c29ae6aefbbb11a5c73832c8ea5070a0fbb2f507f8089a8faeabe9678",
-    "owner_sha256": "56e8090166620fb03315095edcea6b734aa52669d05e173b6fe0b38fd7c0fa6d",
-    "link_report_sha256": "79e480aff99bf2db539b96f6ee09b3eb8b85a290368137d967b64d478356abc1",
+    "source_ref": "refs/candidates/rename-final-v1",
+    "result": "build/race-weather-update/eeec5935f4d5439797631537bc9a7054/result.json",
+    "result_sha256": "0f81a3228a5247471fd8648f3de1f0929ba99da3128fc6b4b508206f7e8ee736",
+    "owner_sha256": "b7302b034c9e5ced8c95bd53473ac398fff3691d65d247fda353230c0ea70c8a",
+    "link_report_sha256": "7f99052a826a807e1902304cb38fe13690ab4a282bf108625874455eb51c32d1",
     "cases_sha256": "af48fe6fd6e4f23639675e8fa63aebd021bd8546e148cb4b9de92a4615277c90",
     "cases": 8,
     "mutation_detections": 1,

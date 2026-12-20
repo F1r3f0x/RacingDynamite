@@ -4,7 +4,7 @@
 #include "mem.h"
 
 extern int32_t g_CurrentTrackIndex;
-extern volatile int32_t g_raceSetting527F78;
+extern volatile int32_t g_raceSkyMode;
 
 int main(void)
 {
@@ -15,7 +15,7 @@ int main(void)
     /* Skip scenery, mipmaps and text. Use the real engine, grid and pool. */
     Mem_InitPools();
     Mem_InitHandles();
-    g_variable55307C = Mem_CreatePool("Scene");
+    g_raceMemoryPool = Mem_CreatePool("Scene");
     g_pActivePLC = plc;
     g_pGameRacerStates = (uint8_t *)racers;
     racers[0] = -13.875;
@@ -23,11 +23,11 @@ int main(void)
     g_NumRacers = 0;
     g_IsSplitScreen = 1;
     g_raceNetworkState[0] = 2;
-    g_raceSetting527F78 = 2;
+    g_raceSkyMode = 2;
     g_CurrentTrackIndex = 2;
     RACE_LIVE_ALLOCATION_BYTES = 0;
     Race_InitSceneAndCars();
-    arrows = (LisaObjectDescriptor *)g_pCarNameHandles553788;
+    arrows = (LisaObjectDescriptor *)g_pCarNameHandles;
     if (!arrows[0].object || !arrows[1].object || arrows[0].position_x != -13 ||
         arrows[1].position_x != 87) return 2;
     if (RACE_LIVE_ALLOCATION_BYTES != 32) return 3;

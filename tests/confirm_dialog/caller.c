@@ -10,7 +10,7 @@ static int setups, draws, bad;
 
 static int configure(unsigned char *p, int stride, int w, int h, unsigned option)
 {
-    if (p != (setups ? g_gameSurfaceBuffer563DB0 : pixels + 0x25800) ||
+    if (p != (setups ? g_gameSurfaceBuffer : pixels + 0x25800) ||
         stride != 320 || w != 320 || h != (setups ? 200 : 480) || option != 8)
         bad = 1;
     ++setups;
@@ -41,12 +41,12 @@ int main(void)
     memset(shade, 9, sizeof(shade));
     g_spriteConfigure = configure;
     g_spriteDraw = draw;
-    g_pGameSurfaceBuffer563D40 = pixels;
+    g_pGameSurfaceBuffer = pixels;
     g_pGameColorLookup = lookup;
-    g_pShadeTable5DFE64 = shade;
+    g_pShadeTable = shade;
     g_menuBackgroundBuffer = tiles;
-    g_gameWidth553000 = 320;
-    g_gameHeight563C10 = 200;
+    g_gameWidth = 320;
+    g_gameHeight = 200;
     g_gameLanguageId = 0;
     g_SystemFonts[1] = 1;
     for (prompt = 1; prompt <= 2; ++prompt) {

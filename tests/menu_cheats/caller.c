@@ -42,21 +42,21 @@ int main(void)
     for (i = 0; i < 7; ++i) {
         poll(codes[i]);
         for (j = 0; j < 7; ++j)
-            if (g_gameStateArray54F920[j] != (uint32_t)(j == i))
+            if (g_gameStateArray[j] != (uint32_t)(j == i))
                 ExitProcess(44);
         poll(codes[i]);
-        if (g_gameStateArray54F920[i])
+        if (g_gameStateArray[i])
             ExitProcess(45);
     }
     if (g_menuAvailableCarCount != 11 || limits[0][2] != 10 || limits[1][2] != 10)
         ExitProcess(41);
-    if (limits[2][2] != 3 || !g_menuUnknown4be728)
+    if (limits[2][2] != 3 || !g_menuStateSlot37)
         ExitProcess(46);
     for (i = 0; i < 11; ++i)
         if (g_carIndexMap[i] != i)
             ExitProcess(47);
     poll("SLASKTRATT SURMULE");
-    if (!g_gameStateArray54F920[1] || g_gameStateArray54F920[2])
+    if (!g_gameStateArray[1] || g_gameStateArray[2])
         ExitProcess(48);
     return 0;
 }

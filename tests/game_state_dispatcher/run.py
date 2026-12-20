@@ -76,52 +76,52 @@ DATA = {
     '_g_RaceTimer_P2': 0x552e48,
     '_g_SystemFonts': 0x552fd0,
     '_g_TimeTrialActive': 0x563da0,
-    '_g_cameraTickAccumulator563BD0': 0x563bd0,
-    '_g_cameraTickTimeElapsed563D48': 0x563d48,
+    '_g_cameraTickAccumulator': 0x563bd0,
+    '_g_cameraTickTimeElapsed': 0x563d48,
     '_g_cdAudioMediaPresent': 0x50ef4c,
     '_g_fonts': 0x63f2e0,
-    '_g_gameFlag563BF4': 0x563bf4,
-    '_g_gameHeight563C10': 0x563c10,
+    '_g_gameFlag': 0x563bf4,
+    '_g_gameHeight': 0x563c10,
     '_g_gameHostQuitFlag': 0x5532ac,
     '_g_gameHostRestartFlag': 0x563ce4,
     '_g_gameInRace': 0x525e5c,
     '_g_gameMainState': 0x639394,
     '_g_gameMenuSelected': 0x563d9c,
     '_g_gameMenuState': 0x563c3c,
-    '_g_gameMode527F6C': 0x527f6c,
+    '_g_gameMode': 0x527f6c,
     '_g_gameNetworkEventCode': 0x54f97c,
     '_g_gameRaceLoadStage': 0x553290,
     '_g_gameSavedSettings': 0x6393a0,
-    '_g_gameSurfaceBuffer563DB0': 0x563db0,
-    '_g_gameWidth553000': 0x553000,
+    '_g_gameSurfaceBuffer': 0x563db0,
+    '_g_gameWidth': 0x553000,
     '_g_multiplayerMode': 0x50f9e4,
     '_g_nativeLastFrameTime': 0x49373c,
     '_g_nativeStage': 0x493734,
-    '_g_pCarNameHandles553788': 0x553788,
+    '_g_pCarNameHandles': 0x553788,
     '_g_pGamePlayers': 0x552ffc,
     '_g_pGameRacerStates': 0x5daffc,
     '_g_pVehicleCameraStates': 0x563d54,
-    '_g_raceDeltaTime563D80': 0x563d80,
-    '_g_raceExitFlag563D88': 0x563d88,
+    '_g_raceDeltaTime': 0x563d80,
+    '_g_raceExitFlag': 0x563d88,
     '_g_raceNetworkState': 0x552f10,
-    '_g_raceOrderingElapsedTime5285D8': 0x5285d8,
-    '_g_raceOrderingModeFlag553068': 0x553068,
+    '_g_raceOrderingElapsedTime': 0x5285d8,
+    '_g_raceOrderingModeFlag': 0x553068,
     '_g_racePauseElapsedMilliseconds': 0x525e48,
     '_g_racePaused': 0x494990,
-    '_g_raceTime553090': 0x553090,
+    '_g_raceTime': 0x553090,
     '_g_stateDispatcherNumeric': 0x4797d0,
-    '_g_subTickAccumulator54F9A0': 0x54f9a0,
-    '_g_variable4949A0': 0x4949a0,
-    '_g_variable4949B8': 0x4949b8,
-    '_g_variable527F70': 0x527f70,
-    '_g_variable5285C8': 0x5285c8,
-    '_g_variable54F9C8': 0x54f9c8,
-    '_g_variable553070': 0x553070,
-    '_g_variable5530B8': 0x5530b8,
-    '_g_variable553280': 0x553280,
-    '_g_variable5532B0': 0x5532b0,
-    '_g_variable5532C8': 0x5532c8,
-    '_g_variable5DAFF8': 0x5daff8,
+    '_g_subTickAccumulator': 0x54f9a0,
+    '_g_cdCheckLastTime': 0x4949a0,
+    '_g_raceLoadCompleted': 0x4949b8,
+    '_g_raceExitRequested': 0x527f70,
+    '_g_racePausePending': 0x5285c8,
+    '_g_raceActiveFlag': 0x54f9c8,
+    '_g_raceCountdownClearedFlag': 0x553070,
+    '_g_ghostDisabledFlag': 0x5530b8,
+    '_g_raceActiveRacerCount': 0x553280,
+    '_g_raceConfirmDialogActive': 0x5532b0,
+    '_g_raceCountdownSkipFlag': 0x5532c8,
+    '_g_raceAudioMixEnabled': 0x5daff8,
 }
 
 CALLS = {
@@ -221,12 +221,12 @@ class DispatcherOracle:
         vm.write(self.data['_g_gameMenuSelected'], words(menu_sel))
         vm.write(self.data['_g_gameRaceLoadStage'], words(load_stage))
         vm.write(self.data['_g_gameInRace'], words(in_race))
-        vm.write(self.data['_g_gameFlag563BF4'], words(1))
+        vm.write(self.data['_g_gameFlag'], words(1))
         vm.write(self.data['_g_ChampionshipCredits'], words(0))
-        vm.write(self.data['_g_variable54F9C8'], words(9))
-        vm.write(self.data['_g_variable527F70'], words(9))
-        vm.write(self.data['_g_variable5285C8'], words(9))
-        vm.write(self.data['_g_variable4949B8'], words(9))
+        vm.write(self.data['_g_raceActiveFlag'], words(9))
+        vm.write(self.data['_g_raceExitRequested'], words(9))
+        vm.write(self.data['_g_racePausePending'], words(9))
+        vm.write(self.data['_g_raceLoadCompleted'], words(9))
         vm.write(self.data['_g_multiplayerMode'], words(5))
         vm.write(STACK, words(STOP))
         faults = execute_reusable(uc, ENTRY if original else CANDIDATE)
@@ -243,7 +243,7 @@ class DispatcherOracle:
             'menu_sel': struct.unpack('<i', uc.mem_read(self.data['_g_gameMenuSelected'], 4))[0],
             'load_stage': struct.unpack('<i', uc.mem_read(self.data['_g_gameRaceLoadStage'], 4))[0],
             'in_race': struct.unpack('<i', uc.mem_read(self.data['_g_gameInRace'], 4))[0],
-            'flag563bf4': struct.unpack('<i', uc.mem_read(self.data['_g_gameFlag563BF4'], 4))[0],
+            'flag563bf4': struct.unpack('<i', uc.mem_read(self.data['_g_gameFlag'], 4))[0],
             'credits': struct.unpack('<i', uc.mem_read(self.data['_g_ChampionshipCredits'], 4))[0],
             'mp': struct.unpack('<i', uc.mem_read(self.data['_g_multiplayerMode'], 4))[0],
         }

@@ -18,7 +18,7 @@ CALLS = dict(__ftol=FTOL)
 DATA = dict(_g_nativeLastFrameTime=TICK, _g_timerFrameDeltaAccumulator=ACCUMULATOR,
             _g_timerFrameRateEstimate=RATE, _g_frameRateEstimateSum=SUM, _g_frameRateSampleCount=COUNT,
             _g_racePaused=PAUSE, _g_raceNetworkState=MODE, _g_racePauseElapsedMilliseconds=MILLISECONDS,
-            _g_raceTime553090=RACE_TIME, _g_timerDeltaFactors=FACTORS, _g_timerMaximumDelta=CAP)
+            _g_raceTime=RACE_TIME, _g_timerDeltaFactors=FACTORS, _g_timerMaximumDelta=CAP)
 STATE_WORDS = ((TICK, 4), (ACCUMULATOR, 8), (RATE, 4), (SUM, 4), (COUNT, 4),
                (PAUSE, 4), (MODE, 4), (MILLISECONDS, 4), (RACE_TIME, 8))
 OBSERVED = (*STATE_WORDS, (FACTORS, 40))

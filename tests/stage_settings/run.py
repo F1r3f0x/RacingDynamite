@@ -24,17 +24,19 @@ SERVICES = {
     '_Race_ResolveTrackNames': (0x4198d0, 0), '_sprintf': (0x4695c0, 3)
 }
 CALLS = dict({k: v[0] for k, v in SERVICES.items()}, _Random_GetUnitFloat=0x446180, __ftol=FTOL)
-STATE = dict(_g_gameMode527F6C=0x527f6c, _g_CurrentTrackIndex=0x552fc4, _g_NumRacers=0x6192f0,
+STATE = dict(_g_gameMode=0x527f6c, _g_CurrentTrackIndex=0x552fc4, _g_NumRacers=0x6192f0,
              _g_gameResolutionMode=0x552fc0, _g_ScreenSizeSetting=0x527f28,
-             _g_raceScreenSizeShadow563C6C=0x563c6c, _g_IsSplitScreen=0x55306c,
-             _g_raceNetworkState=0x552f10, _g_raceOrderingModeFlag553068=0x553068,
-             _g_raceTrackStyle563CE8=0x563ce8, _g_CurrentCdTrackNumber=0x552e54,
-             _g_variable5DAFF8=0x5daff8, _g_pGamePlayers=0x552ffc, _g_cdTrackCount=0x50f070)
-for address in (0x527f78, 0x525e68, 0x552e58, 0x563be0, 0x553084, 0x54f958,
-                0x527f20, 0x601668, 0x527f30, 0x54f98c):
-    STATE[f'_g_raceSetting{address:X}'] = address
-DATA = dict(STATE, _g_gameSavedSettings=SETTINGS, _g_raceSettingsFilename494AD8=0x494ad8,
-            _g_raceTrackSequence4984A0=0x4984a0, _g_raceCdTrackTable497EB8=0x497eb8,
+             _g_raceScreenSizeShadow=0x563c6c, _g_IsSplitScreen=0x55306c,
+             _g_raceNetworkState=0x552f10, _g_raceOrderingModeFlag=0x553068,
+             _g_raceTrackStyle=0x563ce8, _g_CurrentCdTrackNumber=0x552e54,
+             _g_raceAudioMixEnabled=0x5daff8, _g_pGamePlayers=0x552ffc, _g_cdTrackCount=0x50f070,
+             _g_raceSkyMode=0x527f78, _g_raceDetailLevel=0x525e68,
+             _g_raceSkidMarksEnabled=0x552e58, _g_raceTireSmokeEnabled=0x563be0,
+             _g_raceSceneryDetailEnabled=0x553084, _g_raceAudioVoices=0x54f958,
+             _g_raceAudioChannels=0x527f20, _g_raceMasterVolumeSetting=0x601668,
+             _g_raceCdAudioVolume=0x527f30, _g_raceViewportCount=0x54f98c)
+DATA = dict(STATE, _g_gameSavedSettings=SETTINGS, _g_raceSettingsFilename=0x494ad8,
+            _g_raceTrackSequence=0x4984a0, _g_raceCdTrackTable=0x497eb8,
             _g_raceFallbackOrder=0x4972b0, _g_logStringFormat=0x4920e8)
 ONE = '?kRandomTrackOne@?1??Race_LoadSavedSettings@@9@9'
 DATA[ONE] = 0x479828
@@ -68,8 +70,8 @@ class Settings:
         info = check_linked_call(exe, mapping, (resolved, public), obj, caller, symbol, calls,
                                  {k: v for k, v in data.items() if k != ONE}, runtime)
         info['data_targets'][ONE] = address-base
-        for name, length in [('_g_raceCdTrackTable497EB8', 28),
-                             ('_g_raceTrackSequence4984A0', 112), ('_g_logStringFormat', 3),
+        for name, length in [('_g_raceCdTrackTable', 28),
+                             ('_g_raceTrackSequence', 112), ('_g_logStringFormat', 3),
                              *[(n, None) for n in DATA if n.startswith('??')]]:
             source = self.image[DATA[name]-BASE:]
             expected = source[:length] if length else source.split(b'\0', 1)[0] + b'\0'

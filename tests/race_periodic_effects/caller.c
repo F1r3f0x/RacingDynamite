@@ -17,7 +17,7 @@ int main(void)
     g_ActiveVehicleIndex = 0;
     g_pGameRacerStates = s_racers;
     g_pVehicleCameraStates = s_cams;
-    g_raceOrderingElapsedTime5285D8 = 3.0;
+    g_raceOrderingElapsedTime = 3.0;
     *(double *)(s_cams + 0x98) = 0.0;
     *(int32_t *)(s_racers + 0x5a8) = 1;
 

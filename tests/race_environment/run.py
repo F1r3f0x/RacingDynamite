@@ -22,9 +22,9 @@ SCRATCH, POOL, FRAMES, COEFF = 0x639330, 0x5db040, 0x497ff8, 0x479f68
 COUNT, SOURCE, OBJECTS, POS = 0x563d78, 0x563c68, 0x54f908, 0x553064
 PRIMARY, SECONDARY, MODE = 0x563be0, 0x553084, 0x527f6c
 ROWS, OTHER, DESCS, FLAGS, CAR, END = 0x710000, 0x711000, 0x712000, 0x713000, 0x714000, 0x715000
-DATA = dict(_g_raceEnvironmentalCount563D78=COUNT, _g_raceEnvironmentalSources=SOURCE,
-            _g_posAnimatedDescriptors=OBJECTS, _g_raceTrackPositions553064=POS,
-            _g_raceSetting563BE0=PRIMARY, _g_raceSetting553084=SECONDARY, _g_gameMode527F6C=MODE,
+DATA = dict(_g_raceEnvironmentalCount=COUNT, _g_raceEnvironmentalSources=SOURCE,
+            _g_posAnimatedDescriptors=OBJECTS, _g_raceTrackPositions=POS,
+            _g_raceTireSmokeEnabled=PRIMARY, _g_raceSceneryDetailEnabled=SECONDARY, _g_gameMode=MODE,
             _g_raceSmokeFrames=FRAMES, _g_raceParticleScratch=SCRATCH)
 for i, name in enumerate(('GateRange', 'GateBase', 'JitterRange', 'JitterBias', 'SizeRange',
                           'Half', 'Fixed', 'One', 'SpurRange', 'SpurBias', 'DropRange',

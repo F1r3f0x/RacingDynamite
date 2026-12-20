@@ -28,7 +28,7 @@ static void *invoke_entry,*reference_function;static unsigned char *caller;
 static void fail(uint32_t field){printf("pause-failure %lu %lu %lu\n",(unsigned long)active_case,(unsigned long)phase,(unsigned long)field);fflush(stdout);ExitProcess(181);}
 static int configure(unsigned char *buffer,int stride,int width,int height,unsigned option)
 {
- uint32_t i=configure_count++;if(i>=2)fail(20);configures[i][0]=(buffer==pixels+0x25800)?1:(buffer==g_gameSurfaceBuffer563DB0)?2:0;configures[i][1]=stride;configures[i][2]=width;configures[i][3]=height;configures[i][4]=option;return 1;
+ uint32_t i=configure_count++;if(i>=2)fail(20);configures[i][0]=(buffer==pixels+0x25800)?1:(buffer==g_gameSurfaceBuffer)?2:0;configures[i][1]=stride;configures[i][2]=width;configures[i][3]=height;configures[i][4]=option;return 1;
 }
 static int draw(GfxSpriteHandle *handle,Point2D *position,const GfxSpriteTransform *transform)
 {
@@ -93,7 +93,7 @@ __declspec(naked) static void invoke(void)
 static void fp_start(void){__asm {fninit} __asm {fldcw cw} if(incoming_depth){__asm {fld1} __asm {fldz}} __asm {fnsave before_fp} __asm {frstor before_fp}}
 static void setup(uint32_t lang,uint32_t selection,int32_t cd,uint32_t span)
 {
- uint32_t i,j;Menu_ClearBackgroundNodes();boundary=boundaries[span];memset(pixels,0x5a,sizeof(pixels));memset(g_gameSurfaceBuffer563DB0,0x3b,64000);memset((void *)&g_gameSavedSettings,0,sizeof(g_gameSavedSettings));memset(g_fonts,0,sizeof(g_fonts));
+ uint32_t i,j;Menu_ClearBackgroundNodes();boundary=boundaries[span];memset(pixels,0x5a,sizeof(pixels));memset(g_gameSurfaceBuffer,0x3b,64000);memset((void *)&g_gameSavedSettings,0,sizeof(g_gameSavedSettings));memset(g_fonts,0,sizeof(g_fonts));
  for(i=0;i<30;i++){
   g_fonts[i].in_use=1;g_fonts[i].is_proportional=1;g_fonts[i].height=8;
   for(j=0;j<FONT_GLYPH_COUNT;j++){g_fonts[i].glyph_present[j]=1;g_fonts[i].glyph_handles[j]=&glyph;g_fonts[i].widths[j]=(uint16_t)(4+j%4);}
@@ -102,8 +102,8 @@ static void setup(uint32_t lang,uint32_t selection,int32_t cd,uint32_t span)
  for(i=0;i<65536;i++){lookup[i]=(uint8_t)(i&255);shade[i]=(uint8_t)(i>>8);}
  for(i=0;i<sizeof(tiles);i++)tiles[i]=(uint8_t)(1+i%251);
  for(i=0;i<256;i++)g_menuCharRemapTable[i]=(uint8_t)i;
- g_spriteConfigure=configure;g_spriteDraw=draw;g_pGameSurfaceBuffer563D40=pixels;g_pGameColorLookup=lookup;g_pShadeTable5DFE64=shade;g_menuBackgroundBuffer=tiles;
- g_gameWidth553000=320;g_gameHeight563C10=200;g_gameMode527F6C=0;g_gameLanguageId=lang;g_pauseMenuSelection=selection;g_AudioCdTrackMode=cd;g_CurrentCdTrackNumber=7;g_MultiplayerMode=2;g_TimeTrialActive=0;g_IsAttractDemoMode=0;g_ChampionshipCredits=2;g_PlayerCarChoice=0;g_pCreditIconSprite=&credit;
+ g_spriteConfigure=configure;g_spriteDraw=draw;g_pGameSurfaceBuffer=pixels;g_pGameColorLookup=lookup;g_pShadeTable=shade;g_menuBackgroundBuffer=tiles;
+ g_gameWidth=320;g_gameHeight=200;g_gameMode=0;g_gameLanguageId=lang;g_pauseMenuSelection=selection;g_AudioCdTrackMode=cd;g_CurrentCdTrackNumber=7;g_MultiplayerMode=2;g_TimeTrialActive=0;g_IsAttractDemoMode=0;g_ChampionshipCredits=2;g_PlayerCarChoice=0;g_pCreditIconSprite=&credit;
  configure_count=draw_count=credit_count=0;memset(draws,0,sizeof(draws));memset(configures,0,sizeof(configures));for(i=0;i<8;i++)guards[i]=0x1badcafeu^(i*0x1234567u);invoke_entry=caller+boundary.entry;
 }
 static void snapshot(PauseResult *out)
@@ -111,7 +111,7 @@ static void snapshot(PauseResult *out)
  uint32_t i;__asm {fnsave after_fp}
  if(!actual_abi)fail(1);if(memcmp(before_fp,after_fp,2)||((*(uint16_t *)(before_fp+4)^*(uint16_t *)(after_fp+4))&0x3800)||memcmp(before_fp+8,after_fp+8,2))fail(2);if(incoming_depth&&memcmp(before_fp+28,after_fp+28,20))fail(3);
  if(configure_count!=2||credit_count!=2||g_spriteRenderLookup!=shade)fail(4);
- memset(out,0,sizeof(*out));memcpy(out->scratch,pixels+0x25800,32000);memcpy(out->frame,g_gameSurfaceBuffer563DB0,64000);memcpy(out->fonts,g_fonts,sizeof(g_fonts));
+ memset(out,0,sizeof(*out));memcpy(out->scratch,pixels+0x25800,32000);memcpy(out->frame,g_gameSurfaceBuffer,64000);memcpy(out->fonts,g_fonts,sizeof(g_fonts));
  out->draw_count=draw_count;out->credit_count=credit_count;for(i=0;i<draw_count;i++)memcpy(out->draws[i],draws[i],sizeof(draws[i]));out->configure_count=configure_count;memcpy(out->configures,configures,sizeof(configures));out->lookup=(uint32_t)g_spriteRenderLookup;
  out->cw=*(uint16_t *)after_fp;out->sw=*(uint16_t *)(after_fp+4);out->tag=*(uint16_t *)(after_fp+8);if(incoming_depth)memcpy(out->live_fp,after_fp+28,20);
 }

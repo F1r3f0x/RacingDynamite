@@ -9,7 +9,7 @@ def wrong(source,symbol):
 def spill(source,symbol):
  if symbol=='Race_UpdateVehicleCamera':
   source=mutate_statement(source,symbol,'int32_t gap;','int32_t gap','int32_t gap; volatile double finish_product')
-  return mutate_statement(source,symbol,'if (!((double)gap * g_raceCameraFinishDelay + racer->finish_time >= g_raceTime553090))','(double)gap * g_raceCameraFinishDelay','(finish_product = (double)gap * g_raceCameraFinishDelay, finish_product)')
+  return mutate_statement(source,symbol,'if (!((double)gap * g_raceCameraFinishDelay + racer->finish_time >= g_raceTime))','(double)gap * g_raceCameraFinishDelay','(finish_product = (double)gap * g_raceCameraFinishDelay, finish_product)')
  assert symbol=='Race_UpdateCameraSmoothing'
  old='zero_or_unordered = raw_zoom == g_raceSmoothingZero; delta.value = raw_zoom;'
  new='delta.value = raw_zoom; zero_or_unordered = delta.value == g_raceSmoothingZero;'

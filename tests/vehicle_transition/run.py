@@ -26,7 +26,7 @@ CARS, PLAYER, END, STRIDE = 0x710000, 0x720000, 0x730000, 18508
 DATA = dict(_g_ActiveVehicleIndex=ACTIVE, _g_pGameRacerStates=RACERS, _g_pGamePlayers=PLAYERS,
             _g_raceParticleScratch=SCRATCH, _g_raceSmokeFrames=0x497ff8,
             _g_raceTransitionFramesA=0x4983a8, _g_raceTransitionFramesB=0x4983e8,
-            _g_raceTransitionBaseFrame=0x498438, _g_raceEffectFrames498118=0x498118)
+            _g_raceTransitionBaseFrame=0x498438, _g_raceEffectFrames=0x498118)
 for i, name in enumerate(('Fixed', 'Bias', 'SizeRange', 'AngleRange', 'AngleBias', 'AngleScale',
                           'BurstSpread', 'BurstBias', 'BurstSize', 'BurstAngle', 'FramePeriod',
                           'FrameScale', 'ChanceRange', 'VelocityScale')):

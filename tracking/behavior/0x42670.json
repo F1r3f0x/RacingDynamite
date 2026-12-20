@@ -13,8 +13,8 @@
     "End-to-end gameplay and unmasked x87 exception traps."
   ],
   "fixtures": {
-    "tests/race_powertrain/run.py": "26cc78870887eca5100e51fbb2633f7ab7ae36a238312a26b2ab53bed6dc1857",
-    "tests/race_powertrain/caller.c": "61805bea5c574235beec14c68458aaef9f7a0bde679bfd3abcaab2e8439301c7",
+    "tests/race_powertrain/run.py": "0bdeb86ad9c37a42feb3eaf4c592d8e07449d95caa9995d4fc628814b4c259ec",
+    "tests/race_powertrain/caller.c": "39536f9d1a4e4df846b906b91d3cfc71fe393fa9c07148b4102dde505a49b9e1",
     "tests/integer_edges/run.py": "358d6a88b96fca49e4da817f5f6766bd7e94ef09abccff1404cb66cbf3b25dfb",
     "tests/font_scan/contract.py": "cbf095437b152f8ff33f0a735545b43c35afc7266c56aa34692858ef423128f4",
     "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
@@ -27,13 +27,13 @@
     "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
   },
   "review": {
-    "commit": "03c07274f12a6910850d5e1a69fcdd90b80b7ab3",
+    "commit": "01e57e087234991544a8d7fa58b29ab7a9f112ab",
     "source_snapshot_kind": "tree",
-    "source_ref": "refs/candidates/rename-lisa3d-v1",
-    "result": "build/race-powertrain/8d40b397eb5e455b9f505d7e09d021f7/result.json",
-    "result_sha256": "6d94c30204743018daaadac1e45f9f85d113603f15f1063af670841c9bcfae38",
-    "owner_sha256": "56e8090166620fb03315095edcea6b734aa52669d05e173b6fe0b38fd7c0fa6d",
-    "link_report_sha256": "79e480aff99bf2db539b96f6ee09b3eb8b85a290368137d967b64d478356abc1",
+    "source_ref": "refs/candidates/rename-final-v1",
+    "result": "build/race-powertrain/fc2b3b32b4b24fe18381566ae88b6555/result.json",
+    "result_sha256": "4fe3524c36c89ce0976aee5808a451162aea1d783fe4fdb31b8fe93352bbc9ea",
+    "owner_sha256": "b7302b034c9e5ced8c95bd53473ac398fff3691d65d247fda353230c0ea70c8a",
+    "link_report_sha256": "7f99052a826a807e1902304cb38fe13690ab4a282bf108625874455eb51c32d1",
     "cases_sha256": "6ae793773296061dc2a1226a1397426a33a932f922ec4f3ec17b762efa48945c",
     "cases": 8,
     "mutation_detections": 5,

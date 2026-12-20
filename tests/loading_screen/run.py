@@ -23,14 +23,14 @@ CALLS = dict(_Race_RestorePalette=0x441360, _Gfx_ConfigureDispatch=0x456cc0,
              _Menu_DrawBackground=0x401190, _Font_DrawText=0x456660,
              _Race_DrawLoadingProgress=0x418a60, _Race_PresentScreen=0x446410)
 ARITY = dict(zip(CALLS, (0, 5, 3, 3, 2, 0, 5, 2, 4, 1, 0)))
-DATA = dict(_g_gameWidth553000=0x553000, _g_gameHeight563C10=0x563c10,
-            _g_variable525E94=0x525e94, _g_gameSurfaceBuffer563DB0=FRAME,
-            _g_pShadeTable5DFE64=0x5dfe64, _g_spriteRenderLookup=0x63f2d8,
+DATA = dict(_g_gameWidth=0x553000, _g_gameHeight=0x563c10,
+            _g_pLoadingScreenPicture=0x525e94, _g_gameSurfaceBuffer=FRAME,
+            _g_pShadeTable=0x5dfe64, _g_spriteRenderLookup=0x63f2d8,
             _g_gameSysGfxHandles=0x54f960, _g_pSysGfxSpriteTable=0x563c58,
-            _g_pGameSurfaceBuffer563D40=0x563d40, _g_pGameColorLookup=0x525e64,
+            _g_pGameSurfaceBuffer=0x563d40, _g_pGameColorLookup=0x525e64,
             _g_gameSavedSettings=0x6393a0, _g_CurrentTrackIndex=0x552fc4,
-            _g_raceLocalizedTrackNames494AE0=0x494ae0, _g_logStringFormat=0x4920e8,
-            _g_SystemFonts=0x552fd0, _g_variable4953B8=0x4953b8,
+            _g_raceLocalizedTrackNames=0x494ae0, _g_logStringFormat=0x4920e8,
+            _g_SystemFonts=0x552fd0, _g_raceLocalizedLoadingLabels=0x4953b8,
             _g_gameMouseCursorHandle=0x552d84)
 
 

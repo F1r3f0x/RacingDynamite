@@ -13,8 +13,8 @@
     "Full mesh/split geometry traversal beyond 1-section fixture, allocation failure paths, and full gameplay."
   ],
   "fixtures": {
-    "tests/track_spline_load/run.py": "ad0e0a99a34aa85468d73683f01dbdad3eb796f33284e08baeabffac9da23ecb",
-    "tests/track_spline_load/caller.c": "57a01d30e9fe8c8b9920377ae0e6433854b6085973dd00b993ae856359f5f972",
+    "tests/track_spline_load/run.py": "8ad3658901016e626a3eb30e5c7255aea6c1c39e7096beca66e6872a9a3f100a",
+    "tests/track_spline_load/caller.c": "4835492d76817905d56856e3d421f52037dbf26f4a83e2f413369a305aa68b04",
     "tests/integer_edges/run.py": "358d6a88b96fca49e4da817f5f6766bd7e94ef09abccff1404cb66cbf3b25dfb",
     "tests/font_scan/contract.py": "cbf095437b152f8ff33f0a735545b43c35afc7266c56aa34692858ef423128f4",
     "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
@@ -27,13 +27,13 @@
     "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
   },
   "review": {
-    "commit": "45150c92bc81d1815958a1ca1e936721819859d9",
+    "commit": "01e57e087234991544a8d7fa58b29ab7a9f112ab",
     "source_snapshot_kind": "tree",
-    "source_ref": "refs/candidates/rename-small-and-race-v1",
-    "result": "build/track-spline-load/3130ba5ab9424288a0996b9a8d642806/result.json",
-    "result_sha256": "c560c08fa761f3bc8c08399ddcabf11eee0dbe0404ce6e9d0411506751316f4a",
-    "owner_sha256": "f8f96a7eb27fb251906a493d274bafb4eb4fa5f4dec69df47f418bdb581c4194",
-    "link_report_sha256": "b6f8dce9c04496db2136995069892bde2775574d5d96984d89de5909a102a6ff",
+    "source_ref": "refs/candidates/rename-final-v1",
+    "result": "build/track-spline-load/0c3d1e00579e4eb9960d2e1eebf495b8/result.json",
+    "result_sha256": "d3f5bf6cefd9e7957f5b3c96bda82eae3538698b4bb7f6f3072ecf8dbc6350a5",
+    "owner_sha256": "3a74a41c022aa709743831a26c23c858a26d92abd5d4759062c56af5a48e4b56",
+    "link_report_sha256": "1a4b9ac265f85ea8172589249b3cc1ef4f97c9e3b0806e4e798196946346ce9f",
     "cases_sha256": "fc8ca34c6adcb8b1dce3f7ca48c9ea308531629869d8cc7d16c4cc5a99dae040",
     "cases": 6,
     "mutation_detections": 6,

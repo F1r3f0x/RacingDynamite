@@ -79,8 +79,8 @@ int main(void)
     memset(texture,42,65536);
     for(i=0;i<65536;++i)
         lookup[i]=(uint8_t)(i>>8);
-    Gfx_InitSpriteWorkspaceA();
-    Gfx_InitSpriteWorkspaceB();
+    Gfx_InitSpriteWorkspacePrimary();
+    Gfx_InitSpriteWorkspaceSecondary();
     Gfx_SpriteConfigureNative(framebuffer,64,64,64,8);
     memset(framebuffer,9,sizeof(framebuffer));
     __try {

@@ -24,10 +24,10 @@ static void (*volatile s_keep_viewport)(double) = Race_RenderViewportFrame;
 
 static void __cdecl run_leader_update(void)
 {
-    g_resultsState601664 = (uint32_t)Race_UpdateLeader();
-    if ((int32_t)(g_NumRacers - g_resultsState601664) == -1) {
+    g_resultsState = (uint32_t)Race_UpdateLeader();
+    if ((int32_t)(g_NumRacers - g_resultsState) == -1) {
         g_CinematicCameraAngleState = 0;
-        g_leaderVehicle4949A4 = 0;
+        g_leaderVehicle = 0;
     }
 }
 
@@ -41,9 +41,9 @@ static int test_leader(int offset)
 
     g_NumRacers = 4;
     for (pass=0; pass<2; ++pass) {
-        g_gameMode527F6C = pass ? 3 : 0;
-        g_leaderVehicle4949A4 = 3;
-        g_leaderDebounceTimer4949A8 = 0;
+        g_gameMode = pass ? 3 : 0;
+        g_leaderVehicle = 3;
+        g_leaderDebounceTimer = 0;
         g_CinematicCameraAngleState = 777;
         for (i=0; i<4; ++i) {
             *(int32_t *)(racers+Stride*i+0x39c) = i ? (i==2 ? 1 : 4) : (pass ? 10 : -10);
@@ -54,9 +54,9 @@ static int test_leader(int offset)
         memcpy(original, racers, sizeof(racers));
         for (step=1; step<=23; ++step) {
             run();
-            if (g_resultsState601664 != (uint32_t)rank || g_CinematicCameraAngleState != 777 ||
-                g_leaderVehicle4949A4 != (step > 20 ? choice : 3) ||
-                g_leaderDebounceTimer4949A8 != (step > 21 ? 0 : step) ||
+            if (g_resultsState != (uint32_t)rank || g_CinematicCameraAngleState != 777 ||
+                g_leaderVehicle != (step > 20 ? choice : 3) ||
+                g_leaderDebounceTimer != (step > 21 ? 0 : step) ||
                 memcmp(original, racers, sizeof(racers)))
                 fail(pass, step);
             ++count;
@@ -64,7 +64,7 @@ static int test_leader(int offset)
         for (i=0; i<4; ++i)
             *(int32_t *)(racers+Stride*i+0x528) = -1;
         run();
-        if (g_resultsState601664 != 5 || g_leaderVehicle4949A4 || g_CinematicCameraAngleState)
+        if (g_resultsState != 5 || g_leaderVehicle || g_CinematicCameraAngleState)
             fail(pass, 24);
         ++count;
     }

@@ -24,17 +24,17 @@ CALLS = dict(_Mem_CreatePool=0x45ad80, _Mem_Calloc=0x45afb0, __ftol=0x46950c,
              _sprintf=0x4695c0, _File_ReadAt=0x457420, _Log_Printf=0x45b5c0,
              _exit=0x4697e0, _Mem_DestroyPool=0x45b080, _Mem_FatalOutOfMemory=0x446560,
              _Lisa_CreateDynamicObject=0x446d90)
-DATA = dict(_g_gameMode527F6C=0x527f6c, _g_variable5530B8=0x5530b8,
-            _g_ghostBestTime525E44=0x525e44, _g_pGameRacerStates=0x5daffc,
-            _g_raceOrderingModeFlag553068=0x553068, _g_pRaceOrderingTrackRecords563D7C=0x563d7c,
+DATA = dict(_g_gameMode=0x527f6c, _g_ghostDisabledFlag=0x5530b8,
+            _g_ghostBestTime=0x525e44, _g_pGameRacerStates=0x5daffc,
+            _g_raceOrderingModeFlag=0x553068, _g_pRaceOrderingTrackRecords=0x563d7c,
             _g_CurrentTrackIndex=0x552fc4, _g_logStringFormat=0x4920e8,
-            _g_raceTrackDisplayName5532A0=0x5532a0, _g_ghostSaveFilenameFormat=0x499164,
-            _g_ghostCarId563D30=0x563d30, _g_ghostDescriptors525E40=0x525e40,
-            _g_ghostWheelMeshes525EA0=0x525ea0, _g_ghostCarMesh6016A0=0x6016a0,
-            _g_ghostWheelModels552E60=0x552e60, _g_ghostCarModels5DB000=0x5db000,
-            _g_ghostWheelOffsetX5533B0=0x5533b0, _g_ghostWheelOffsetZ553300=0x553300,
-            _g_ghostDisplayName601680=0x601680, _g_ghostLoaderAngleScale=0x4799b0,
-            _g_variable55307C=0x55307c, _g_variable494980=0x494980)
+            _g_raceTrackDisplayName=0x5532a0, _g_ghostSaveFilenameFormat=0x499164,
+            _g_ghostCarId=0x563d30, _g_ghostDescriptors=0x525e40,
+            _g_ghostWheelMeshes=0x525ea0, _g_ghostCarMesh=0x6016a0,
+            _g_ghostWheelModels=0x552e60, _g_ghostCarModels=0x5db000,
+            _g_ghostWheelOffsetX=0x5533b0, _g_ghostWheelOffsetZ=0x553300,
+            _g_ghostDisplayName=0x601680, _g_ghostLoaderAngleScale=0x4799b0,
+            _g_raceMemoryPool=0x55307c, _g_raceMemoryBytesAllocated=0x494980)
 DATA.update({
     '??_C@_0BM@BKEG@TO?5LITTLE?5CAR?5MSH?5MEMORY?$CB?$CB?6?$AA@': 0x499148,
     '??_C@_0BP@DIP@Error?5while?5creating?5ghostcar?6?$AA@': 0x499128,
@@ -187,6 +187,6 @@ if __name__ == '__main__':
     oracle = Load()
     owner = 'decomp/src/race_ghost_motion.c'
     run_contract_v2('ghost-load-v1', owner, owner, '_main', Path(__file__).with_name('caller.c'), oracle,
-                    {'negative': ('g_ghostBestTime525E44 = 3000000;', '3000000', '3000001')},
+                    {'negative': ('g_ghostBestTime = 3000000;', '3000000', '3000001')},
                     emulated_entry=CANDIDATE, targets=CALLS, data_targets=DATA,
                     runtime=locked_conversion(ROOT, oracle.image), check_linked_hook=oracle.linked)

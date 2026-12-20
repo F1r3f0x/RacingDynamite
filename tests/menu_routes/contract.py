@@ -11,8 +11,8 @@ SAVE_SHA = 'c65385e40565ca7b5084efcfdeb5add6dc8ae6daf256871dd397541622b95aeb'
 TRANSITION_SHA = '8c8a0961dcda67d691f9880bb39fb5076931fa254b330033cbc5ce97c4cf86be'
 INIT_SHA = '17f184bddf7d3e01353e56e6e618a576d156a03ba618d30edb5d0570d56af23c'
 STATE, HISTORY, PREVIOUS, ACTIVE, MODE, DEFAULT = 0x4c4fc8, 0x4c4e84, 0x4c4e40, 0x4c4e54, 0x4c4e58, 0x4931c8
-COMMON = dict(_g_menuPageRuntime=STATE, _g_menuSelectionHistory=HISTORY, _g_menuVehicleState4c4e40=PREVIOUS,
-              _g_menuVehicleState4c4e44=PREVIOUS + 4, _g_menuVehicleState4c4e58=MODE)
+COMMON = dict(_g_menuPageRuntime=STATE, _g_menuSelectionHistory=HISTORY, _g_menuVehiclePrevIndex=PREVIOUS,
+              _g_menuVehiclePrevSelection=PREVIOUS + 4, _g_menuVehiclePreviewMode=MODE)
 PAGE, NEXT, ITEMS, ROUTES, CALLBACK, EDITOR, PATH, END = [0x710000 + n * 512 for n in range(8)]
 REFRESH, ALLOC, DELTA = 0x411b40, 0x4694b0, 0x4115b0
 

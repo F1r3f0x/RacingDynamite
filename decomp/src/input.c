@@ -517,17 +517,17 @@ void Input_ProcessRaceHotkeys(void)
   held = Input_ReadHeldNative(0x19);
   if (held == 1) {
     saw_key = 1;
-    if (g_variable563C18 != 0x19) {
+    if (g_lastHotkeyScancode != 0x19) {
       g_racePaused = g_racePaused ^ 1;
-      if (((g_racePaused != 0) && (g_variable5DAFF8 == 1)) && (g_MultiplayerMode == 2)) {
+      if (((g_racePaused != 0) && (g_raceAudioMixEnabled == 1)) && (g_MultiplayerMode == 2)) {
         Audio_SilenceOutputThunk();
       }
       Timer_GetDeltaTime();
       g_pauseMenuSelection = 0;
       g_ConfirmationPromptType = 0;
       if (((g_racePaused == 0) && (g_ScreenSizeSetting != 0)) &&
-         (frame_bytes = (uint32_t)g_gameWidth553000 * (uint32_t)g_gameHeight563C10, 0 < (int)frame_bytes)) {
-        clear_words = (uint32_t *)(void *)g_gameSurfaceBuffer563DB0;
+         (frame_bytes = (uint32_t)g_gameWidth * (uint32_t)g_gameHeight, 0 < (int)frame_bytes)) {
+        clear_words = (uint32_t *)(void *)g_gameSurfaceBuffer;
         for (whole_words = frame_bytes >> 2; whole_words != 0; whole_words = whole_words - 1) {
           *clear_words = 0;
           clear_words = clear_words + 1;
@@ -538,16 +538,16 @@ void Input_ProcessRaceHotkeys(void)
         }
       }
     }
-    g_variable563C18 = 0x19;
+    g_lastHotkeyScancode = 0x19;
   }
   held = Input_ReadHeldNative(0x58);
-  if ((held == 1) && (saw_key = 1, g_variable563C18 != 0x58)) {
-    g_variable563C18 = 0x58;
+  if ((held == 1) && (saw_key = 1, g_lastHotkeyScancode != 0x58)) {
+    g_lastHotkeyScancode = 0x58;
     Screenshot_SaveTGA();
   }
   held = Input_ReadHeldNative(0x4e);
-  if ((held == 1) && (saw_key = 1, g_variable563C18 != 0x4e)) {
-    g_variable563C18 = 0x4e;
+  if ((held == 1) && (saw_key = 1, g_lastHotkeyScancode != 0x4e)) {
+    g_lastHotkeyScancode = 0x4e;
     g_gameResolutionMode = (int32_t)((uint32_t)g_gameResolutionMode + (uint32_t)(1));
     if (g_gameResolutionMode < 3) {
       Race_ConfigureScreenResolution();
@@ -559,8 +559,8 @@ void Input_ProcessRaceHotkeys(void)
     }
   }
   held = Input_ReadHeldNative(0x4a);
-  if ((held == 1) && (saw_key = 1, g_variable563C18 != 0x4a)) {
-    g_variable563C18 = 0x4a;
+  if ((held == 1) && (saw_key = 1, g_lastHotkeyScancode != 0x4a)) {
+    g_lastHotkeyScancode = 0x4a;
     g_gameResolutionMode = (int32_t)((uint32_t)g_gameResolutionMode + (uint32_t)(-1));
     if (g_gameResolutionMode < 0) {
       g_gameResolutionMode = 0;
@@ -572,9 +572,9 @@ void Input_ProcessRaceHotkeys(void)
     }
   }
   held = Input_ReadHeldNative(0xd);
-  if (((held == 1) && (saw_key = 1, g_variable563C18 != 0xd)) &&
+  if (((held == 1) && (saw_key = 1, g_lastHotkeyScancode != 0xd)) &&
      (timer = g_RaceTimer, timer == g_inputHotkeyTimer)) {
-    g_variable563C18 = 0xd;
+    g_lastHotkeyScancode = 0xd;
     g_ScreenSizeSetting = (int32_t)((uint32_t)g_ScreenSizeSetting + (uint32_t)(-1));
     if (g_ScreenSizeSetting < 0) {
       g_ScreenSizeSetting = 0;
@@ -584,12 +584,12 @@ void Input_ProcessRaceHotkeys(void)
       Race_SelectHudLayout();
       Race_RebuildHudAssets();
     }
-    g_raceScreenSizeShadow563C6C = g_ScreenSizeSetting;
+    g_raceScreenSizeShadow = g_ScreenSizeSetting;
   }
   held = Input_ReadHeldNative(0xc);
-  if (((held == 1) && (saw_key = 1, g_variable563C18 != 0xc)) &&
+  if (((held == 1) && (saw_key = 1, g_lastHotkeyScancode != 0xc)) &&
      (timer = g_RaceTimer, timer == g_inputHotkeyTimer)) {
-    g_variable563C18 = 0xc;
+    g_lastHotkeyScancode = 0xc;
     g_ScreenSizeSetting = (int32_t)((uint32_t)g_ScreenSizeSetting + (uint32_t)(1));
     if (g_ScreenSizeSetting < 4) {
       Race_InitGraphicsScene();
@@ -599,27 +599,27 @@ void Input_ProcessRaceHotkeys(void)
     else {
       g_ScreenSizeSetting = 3;
     }
-    g_raceScreenSizeShadow563C6C = g_ScreenSizeSetting;
+    g_raceScreenSizeShadow = g_ScreenSizeSetting;
   }
   held = Input_ReadHeldNative(1);
   if (held == 1) {
     saw_key = 1;
     if (g_ConfirmationPromptType == 0) {
-      if (g_variable5285C8 == 1) {
-        g_variable527F70 = 2;
-        g_raceTrialLimitFlag563C60 = 1;
+      if (g_racePausePending == 1) {
+        g_raceExitRequested = 2;
+        g_raceTrialLimitFlag = 1;
       }
-      else if (g_variable563C18 != 1) {
+      else if (g_lastHotkeyScancode != 1) {
         g_racePaused = g_racePaused ^ 1;
         g_ConfirmationPromptType = 0;
         g_pauseMenuSelection = 0;
-        if (((g_racePaused != 0) && (g_variable5DAFF8 == 1)) && (g_MultiplayerMode == 2)) {
+        if (((g_racePaused != 0) && (g_raceAudioMixEnabled == 1)) && (g_MultiplayerMode == 2)) {
           Audio_SilenceOutputThunk();
         }
         Timer_GetDeltaTime();
         if (((g_racePaused == 0) && (g_ScreenSizeSetting != 0)) &&
-           (frame_bytes = (uint32_t)g_gameWidth553000 * (uint32_t)g_gameHeight563C10, 0 < (int)frame_bytes)) {
-          clear_words = (uint32_t *)(void *)g_gameSurfaceBuffer563DB0;
+           (frame_bytes = (uint32_t)g_gameWidth * (uint32_t)g_gameHeight, 0 < (int)frame_bytes)) {
+          clear_words = (uint32_t *)(void *)g_gameSurfaceBuffer;
           for (whole_words = frame_bytes >> 2; whole_words != 0; whole_words = whole_words - 1) {
             *clear_words = 0;
             clear_words = clear_words + 1;
@@ -633,20 +633,20 @@ void Input_ProcessRaceHotkeys(void)
     }
     else {
       g_ConfirmationPromptType = 0;
-      g_variable5285C8 = 0;
+      g_racePausePending = 0;
     }
-    g_variable563C18 = 1;
+    g_lastHotkeyScancode = 1;
   }
   held = Input_ReadHeldNative(0x1c);
   if (((held == 1) ||
       (held = Input_ReadHeldNative(0x9c), held == 1)) &&
-     (saw_key = 1, g_variable563C18 != 0x1c)) {
-    g_variable563C18 = 0x1c;
+     (saw_key = 1, g_lastHotkeyScancode != 0x1c)) {
+    g_lastHotkeyScancode = 0x1c;
     if (g_racePaused == 1) {
       if (g_pauseMenuSelection == 0) {
         g_racePaused = 0;
-        if ((g_ScreenSizeSetting != 0) && (frame_bytes = (uint32_t)g_gameWidth553000 * (uint32_t)g_gameHeight563C10, 0 < (int)frame_bytes)) {
-          clear_words = (uint32_t *)(void *)g_gameSurfaceBuffer563DB0;
+        if ((g_ScreenSizeSetting != 0) && (frame_bytes = (uint32_t)g_gameWidth * (uint32_t)g_gameHeight, 0 < (int)frame_bytes)) {
+          clear_words = (uint32_t *)(void *)g_gameSurfaceBuffer;
           for (whole_words = frame_bytes >> 2; whole_words != 0; whole_words = whole_words - 1) {
             *clear_words = 0;
             clear_words = clear_words + 1;
@@ -658,43 +658,43 @@ void Input_ProcessRaceHotkeys(void)
         }
       }
       else if (g_pauseMenuSelection == 1) {
-        if ((((g_gameMode527F6C != 0) || (0 < g_ChampionshipCredits)) || (g_TimeTrialActive != 0)) ||
+        if ((((g_gameMode != 0) || (0 < g_ChampionshipCredits)) || (g_TimeTrialActive != 0)) ||
            (g_IsAttractDemoMode != 0)) {
           g_ConfirmationPromptType = 2;
-          g_variable5285C8 = 1;
+          g_racePausePending = 1;
         }
       }
       else if (g_pauseMenuSelection == 2) {
         g_ConfirmationPromptType = 1;
-        g_variable5285C8 = 1;
+        g_racePausePending = 1;
       }
     }
     else if (g_PlayerCarChoice == 8) {
-      g_variable527F70 = 0;
-      g_raceTrialLimitFlag563C60 = 1;
+      g_raceExitRequested = 0;
+      g_raceTrialLimitFlag = 1;
     }
-    else if (((g_PlayerCarChoice == 7) && (g_raceTrialLimitFlag563C60 == 0)) &&
-            ((g_gameMode527F6C == 0 && (g_ConfirmationPromptType == 0)))) {
-      if (g_raceResultsSelection563D68 == 1) {
-        if ((g_ChampionshipCredits < 1) || (g_resetWord54F988 != 0)) {
-          g_variable527F70 = 0;
-          g_raceTrialLimitFlag563C60 = 1;
+    else if (((g_PlayerCarChoice == 7) && (g_raceTrialLimitFlag == 0)) &&
+            ((g_gameMode == 0 && (g_ConfirmationPromptType == 0)))) {
+      if (g_raceResultsSelection == 1) {
+        if ((g_ChampionshipCredits < 1) || (g_resultsCreditSpendDelay != 0)) {
+          g_raceExitRequested = 0;
+          g_raceTrialLimitFlag = 1;
         }
         else if (g_TimeTrialActive == 0) {
-          g_variable527F70 = 1;
+          g_raceExitRequested = 1;
           g_TimeTrialActive = 1;
           g_ChampionshipCredits = (int32_t)((uint32_t)g_ChampionshipCredits + (uint32_t)(-1));
         }
       }
       else {
-        g_variable527F70 = 0;
-        g_raceTrialLimitFlag563C60 = 1;
+        g_raceExitRequested = 0;
+        g_raceTrialLimitFlag = 1;
       }
     }
-    else if (((g_PlayerCarChoice == 5) && (g_raceTrialLimitFlag563C60 == 0)) && (g_gameMode527F6C == 0)) {
-      if (g_raceResultsSelection563D68 == 1) {
-        g_variable527F70 = 1;
-        g_raceTrialLimitFlag563C60 = 1;
+    else if (((g_PlayerCarChoice == 5) && (g_raceTrialLimitFlag == 0)) && (g_gameMode == 0)) {
+      if (g_raceResultsSelection == 1) {
+        g_raceExitRequested = 1;
+        g_raceTrialLimitFlag = 1;
       }
       else if (g_IsSplitScreen == 0) {
         g_PlayerCarChoice = 6;
@@ -703,14 +703,14 @@ void Input_ProcessRaceHotkeys(void)
         g_PlayerCarChoice = 8;
       }
     }
-    else if ((g_PlayerCarChoice == 3) && (g_gameMode527F6C == 0)) {
+    else if ((g_PlayerCarChoice == 3) && (g_gameMode == 0)) {
       if ((((volatile RaceStandingFields *)(void *)g_pGameRacerStates)->finish_order_group < 4) ||
          ((g_IsSplitScreen == 1 && (((volatile RaceStandingFields *)(void *)(g_pGameRacerStates + 0x484c))->finish_order_group < 4)))) {
-        g_variable553070 = 0;
-        g_resetRacePosition54F9D0 = (int32_t)((uint32_t)g_NumRacers - 1u);
+        g_raceCountdownClearedFlag = 0;
+        g_resetRacePosition = (int32_t)((uint32_t)g_NumRacers - 1u);
         *camera = (int32_t)((uint32_t)*camera + (uint32_t)(1));
         g_PlayerCarChoice = 4;
-        g_resetTurbo5DB038 = 0x13f;
+        g_resetTurbo = 0x13f;
         if (3 < *camera) {
           *camera = 0;
         }
@@ -733,10 +733,10 @@ void Input_ProcessRaceHotkeys(void)
         g_PlayerCarChoice = 6;
       }
     }
-    else if ((g_PlayerCarChoice == 1) && (g_gameMode527F6C == 0)) {
-      g_variable553070 = 0;
+    else if ((g_PlayerCarChoice == 1) && (g_gameMode == 0)) {
+      g_raceCountdownClearedFlag = 0;
       g_PlayerCarChoice = 2;
-      g_variable553280 = 6;
+      g_raceActiveRacerCount = 6;
       *camera = (int32_t)((uint32_t)*camera + (uint32_t)(1));
       if (3 < *camera) {
         *camera = 0;
@@ -745,9 +745,9 @@ void Input_ProcessRaceHotkeys(void)
   }
   if (Input_ReadHeldNative(0xf) == 1) {
     saw_key = 1;
-    if (g_variable563C18 != 0xf) {
-      g_variable563C18 = 0xf;
-      if (!g_raceTrialLimitFlag563C60) {
+    if (g_lastHotkeyScancode != 0xf) {
+      g_lastHotkeyScancode = 0xf;
+      if (!g_raceTrialLimitFlag) {
         *camera = (int32_t)((uint32_t)*camera + 1u);
         if (*camera > 3)
           *camera = 0;
@@ -755,16 +755,16 @@ void Input_ProcessRaceHotkeys(void)
     }
   }
   held = Input_ReadHeldNative(0x29);
-  if ((held == 1) && (saw_key = 1, g_variable563C18 != 0x29)) {
-    g_variable563C18 = 0x29;
-    g_resetWord54F978 = g_resetWord54F978 ^ 1;
+  if ((held == 1) && (saw_key = 1, g_lastHotkeyScancode != 0x29)) {
+    g_lastHotkeyScancode = 0x29;
+    g_resultsCarPreviewToggle = g_resultsCarPreviewToggle ^ 1;
   }
   if ((g_racePaused == 1) && (g_ConfirmationPromptType == 0)) {
     held = Input_ReadHeldNative(200);
     if (held == 1) {
       saw_key = 1;
-      if (g_variable563C18 != 200) {
-        g_variable563C18 = 200;
+      if (g_lastHotkeyScancode != 200) {
+        g_lastHotkeyScancode = 200;
         g_pauseMenuSelection = (int32_t)((uint32_t)g_pauseMenuSelection + (uint32_t)(-1));
         if (g_pauseMenuSelection < 0) {
           g_pauseMenuSelection = 3;
@@ -784,8 +784,8 @@ void Input_ProcessRaceHotkeys(void)
       held = Input_ReadHeldNative(0xd0);
       if (held == 1) {
         saw_key = 1;
-        if (g_variable563C18 != 0xd0) {
-          g_variable563C18 = 0xd0;
+        if (g_lastHotkeyScancode != 0xd0) {
+          g_lastHotkeyScancode = 0xd0;
           g_pauseMenuSelection = (int32_t)((uint32_t)g_pauseMenuSelection + (uint32_t)(1));
           if (3 < g_pauseMenuSelection) {
             g_pauseMenuSelection = 0;
@@ -811,8 +811,8 @@ void Input_ProcessRaceHotkeys(void)
         if (direction != 0) {
           int scan = direction < 0 ? 0xcb : 0xcd;
           saw_key = 1;
-          if (g_variable563C18 != scan) {
-            g_variable563C18 = scan;
+          if (g_lastHotkeyScancode != scan) {
+            g_lastHotkeyScancode = scan;
             if (g_pauseMenuSelection == 3) {
               Audio_CheckCDMediaPresent();
               if (g_cdAudioMediaPresent == 1) {
@@ -826,7 +826,7 @@ void Input_ProcessRaceHotkeys(void)
                 }
 
                 if (g_AudioCdTrackMode == 0) {
-                  g_CurrentCdTrackNumber = g_raceCdTrackTable497EB8[g_CurrentTrackIndex];
+                  g_CurrentCdTrackNumber = g_raceCdTrackTable[g_CurrentTrackIndex];
                   if (g_cdTrackCount < g_CurrentCdTrackNumber)
                     g_CurrentCdTrackNumber = g_cdTrackCount;
                 }
@@ -848,25 +848,25 @@ void Input_ProcessRaceHotkeys(void)
   }
 after_pause_navigation:
   if (((g_PlayerCarChoice == 7) && (g_ConfirmationPromptType == 0)) &&
-     ((g_racePaused == 0 && ((g_raceTrialLimitFlag563C60 == 0 && (g_gameMode527F6C == 0)))))) {
+     ((g_racePaused == 0 && ((g_raceTrialLimitFlag == 0 && (g_gameMode == 0)))))) {
     held = Input_ReadHeldNative(200);
-    if ((held == 1) && (saw_key = 1, g_variable563C18 != 200)) {
-      g_variable563C18 = 200;
-      g_resetWord54F988 = (int32_t)((uint32_t)g_resetWord54F988 + (uint32_t)(-1));
-      if ((int32_t)g_resetWord54F988 < 0) {
-        g_resetWord54F988 = 1;
+    if ((held == 1) && (saw_key = 1, g_lastHotkeyScancode != 200)) {
+      g_lastHotkeyScancode = 200;
+      g_resultsCreditSpendDelay = (int32_t)((uint32_t)g_resultsCreditSpendDelay + (uint32_t)(-1));
+      if ((int32_t)g_resultsCreditSpendDelay < 0) {
+        g_resultsCreditSpendDelay = 1;
       }
     }
     held = Input_ReadHeldNative(0xd0);
-    if ((held == 1) && (saw_key = 1, g_variable563C18 != 0xd0)) {
-      g_variable563C18 = 0xd0;
-      g_resetWord54F988 = (int32_t)((uint32_t)g_resetWord54F988 + (uint32_t)(1));
-      if (1 < (int32_t)g_resetWord54F988) {
-        g_resetWord54F988 = 0;
+    if ((held == 1) && (saw_key = 1, g_lastHotkeyScancode != 0xd0)) {
+      g_lastHotkeyScancode = 0xd0;
+      g_resultsCreditSpendDelay = (int32_t)((uint32_t)g_resultsCreditSpendDelay + (uint32_t)(1));
+      if (1 < (int32_t)g_resultsCreditSpendDelay) {
+        g_resultsCreditSpendDelay = 0;
       }
     }
   }
-  if (g_variable5285C8 != 1) goto finish_hotkeys;
+  if (g_racePausePending != 1) goto finish_hotkeys;
   /* Preserve repeated scans and their short-circuit order across languages. */
   if ((Input_ReadHeldNative(0x15) == 1 && g_gameLanguageId == 0) ||
       (Input_ReadHeldNative(0x24) == 1 && g_gameLanguageId == 1) ||
@@ -874,8 +874,8 @@ after_pause_navigation:
       (Input_ReadHeldNative(0x1f) == 1 && g_gameLanguageId == 3) ||
       (Input_ReadHeldNative(0x24) == 1 && g_gameLanguageId == 4) ||
       (Input_ReadHeldNative(0x18) == 1 && g_gameLanguageId == 5)) {
-    if ((1 < g_raceActivePhase552F18) && (g_raceActivePhase552F18 < 4)) {
-      g_raceExitFlag563D88 = 1;
+    if ((1 < g_raceActivePhase) && (g_raceActivePhase < 4)) {
+      g_raceExitFlag = 1;
     }
     if (g_ConfirmationPromptType == 0) {
       if (g_MultiplayerMode == 3) {
@@ -885,26 +885,26 @@ after_pause_navigation:
       }
       else {
         saw_key = 1;
-        g_variable527F70 = 1;
-        g_raceTrialLimitFlag563C60 = 1;
+        g_raceExitRequested = 1;
+        g_raceTrialLimitFlag = 1;
       }
     }
     else if (g_ConfirmationPromptType == 2) {
-      g_variable527F70 = 1;
+      g_raceExitRequested = 1;
       if (g_MultiplayerMode == 3) {
         g_gameNetworkEventCode = 0x65;
       }
-      if (g_gameMode527F6C == 0) {
+      if (g_gameMode == 0) {
         g_IsAttractDemoMode = 1;
         g_ChampionshipCredits = (int32_t)((uint32_t)g_ChampionshipCredits + (uint32_t)(-1));
       }
       else if (g_MultiplayerMode != 3) {
 confirmation_set_exit:
-        g_raceExitFlag563D88 = 1;
+        g_raceExitFlag = 1;
       }
     }
     else if (g_ConfirmationPromptType == 1) {
-      g_variable527F70 = 0;
+      g_raceExitRequested = 0;
       if (g_MultiplayerMode == 3) {
         g_gameNetworkEventCode = 100;
       }
@@ -916,7 +916,7 @@ confirmation_set_exit:
     }
   }
   held = Input_ReadHeldNative(0x31);
-  if ((held == 1) && (g_variable563C18 != 0x31)) {
+  if ((held == 1) && (g_lastHotkeyScancode != 0x31)) {
     if (g_ConfirmationPromptType == 0) {
       if (g_MultiplayerMode == 3) {
         g_gameNetworkEventCode = 100;
@@ -924,19 +924,19 @@ confirmation_set_exit:
         saw_key = 1;
       }
       else {
-        g_variable527F70 = 2;
-        g_raceTrialLimitFlag563C60 = 1;
+        g_raceExitRequested = 2;
+        g_raceTrialLimitFlag = 1;
         saw_key = 1;
       }
     }
     else {
       g_ConfirmationPromptType = 0;
-      g_variable5285C8 = 0;
+      g_racePausePending = 0;
     }
   }
 finish_hotkeys:
   if (!saw_key) {
-    g_variable563C18 = 0;
+    g_lastHotkeyScancode = 0;
   }
   return;
 }
@@ -1342,7 +1342,7 @@ joystick_automatic:
     if (JOY_WORD(player, 0x18) == 1 && second == 0) first = 100;
     JOY_RACER();
     if (JOY_WORD(JOY_RACER_PTR, 0x558) > 0) steering = (int32_t)(0u - (uint32_t)steering);
-    if (g_raceTrackStyle563CE8 == 3) steering = (int32_t)(0u - (uint32_t)steering);
+    if (g_raceTrackStyle == 3) steering = (int32_t)(0u - (uint32_t)steering);
     value = JOY_WORD(JOY_RACER_PTR, 0x52c);
     Race_ApplyVehicleControlSink((uint32_t)first, (uint32_t)second, steering, value);
     goto joystick_results;
@@ -1378,7 +1378,7 @@ joystick_choose_track:
         if (g_AudioCdTrackMode == 0) {
             device = g_CurrentTrackIndex;
             value = g_cdTrackCount;
-            steering = *(const volatile int32_t *)((uint32_t)g_raceCdTrackTable497EB8 + (uint32_t)device * 4u);
+            steering = *(const volatile int32_t *)((uint32_t)g_raceCdTrackTable + (uint32_t)device * 4u);
             g_CurrentCdTrackNumber = steering;
             if (steering > value) g_CurrentCdTrackNumber = value;
         } else if (g_AudioCdTrackMode == -1) {
@@ -1396,9 +1396,9 @@ joystick_pause_ready:
     if (g_pauseMenuSelection == 0) {
         g_racePaused = 0;
         if (g_ScreenSizeSetting != 0) {
-            frame_bytes = (uint32_t)g_gameWidth553000 * (uint32_t)g_gameHeight563C10;
+            frame_bytes = (uint32_t)g_gameWidth * (uint32_t)g_gameHeight;
             if ((int32_t)frame_bytes > 0) {
-                clear_words = (uint32_t *)(void *)g_gameSurfaceBuffer563DB0;
+                clear_words = (uint32_t *)(void *)g_gameSurfaceBuffer;
                 for (whole_words = frame_bytes >> 2; whole_words != 0; whole_words--) *clear_words++ = 0;
                 for (frame_bytes &= 3u; frame_bytes != 0; frame_bytes--) {
                     *(uint8_t *)clear_words = 0;
@@ -1407,31 +1407,31 @@ joystick_pause_ready:
             }
         }
     } else if (g_pauseMenuSelection == 1) {
-        if (g_gameMode527F6C != 0 || g_ChampionshipCredits > 0 || g_TimeTrialActive != 0 || g_IsAttractDemoMode != 0) {
+        if (g_gameMode != 0 || g_ChampionshipCredits > 0 || g_TimeTrialActive != 0 || g_IsAttractDemoMode != 0) {
             g_ConfirmationPromptType = 2;
-            g_variable5285C8 = 1;
+            g_racePausePending = 1;
         }
     } else if (g_pauseMenuSelection == 2) {
         g_ConfirmationPromptType = 1;
-        g_variable5285C8 = 1;
+        g_racePausePending = 1;
     }
 joystick_results:
     if (g_PlayerCarChoice != 7) return;
     if (g_racePaused == 0) {
-        if (g_raceTrialLimitFlag563C60 != 0) return;
-        if (g_gameMode527F6C == 0) {
+        if (g_raceTrialLimitFlag != 0) return;
+        if (g_gameMode == 0) {
             JOY_EDGE(g_joystickDevices[0].axes[1],g_inputJoystickAxisY,g_inputJoystickPreviousY,results_y);
-            if (g_inputJoystickAxisY == 1 && g_inputJoystickPreviousY == 0 && g_variable563C18 != 200) {
-                g_variable563C18 = 200;
-                value = (int32_t)(g_resetWord54F988 - 1u);
-                g_resetWord54F988 = (uint32_t)value;
-                if (value < 0) g_resetWord54F988 = 1;
+            if (g_inputJoystickAxisY == 1 && g_inputJoystickPreviousY == 0 && g_lastHotkeyScancode != 200) {
+                g_lastHotkeyScancode = 200;
+                value = (int32_t)(g_resultsCreditSpendDelay - 1u);
+                g_resultsCreditSpendDelay = (uint32_t)value;
+                if (value < 0) g_resultsCreditSpendDelay = 1;
             }
-            if (g_inputJoystickAxisY == -1 && g_inputJoystickPreviousY == 0 && g_variable563C18 != 208) {
-                g_variable563C18 = 208;
-                value = (int32_t)(g_resetWord54F988 + 1u);
-                g_resetWord54F988 = (uint32_t)value;
-                if (value > 1) g_resetWord54F988 = 0;
+            if (g_inputJoystickAxisY == -1 && g_inputJoystickPreviousY == 0 && g_lastHotkeyScancode != 208) {
+                g_lastHotkeyScancode = 208;
+                value = (int32_t)(g_resultsCreditSpendDelay + 1u);
+                g_resultsCreditSpendDelay = (uint32_t)value;
+                if (value > 1) g_resultsCreditSpendDelay = 0;
             }
             device = g_inputJoystickAxisX;
             value = g_inputJoystickAxisY;
@@ -1439,17 +1439,17 @@ joystick_results:
             g_inputJoystickPreviousY = value;
         }
     }
-    if (g_raceTrialLimitFlag563C60 != 0 || g_gameMode527F6C != 0 || g_joystickDevices[0].buttons.bytes[0] != 1 || g_raceResultsSelection563D68 != 1) return;
-    if (g_ChampionshipCredits > 0 && g_resetWord54F988 == 0) {
+    if (g_raceTrialLimitFlag != 0 || g_gameMode != 0 || g_joystickDevices[0].buttons.bytes[0] != 1 || g_raceResultsSelection != 1) return;
+    if (g_ChampionshipCredits > 0 && g_resultsCreditSpendDelay == 0) {
         if (g_TimeTrialActive == 0) {
-            g_variable527F70 = 1;
+            g_raceExitRequested = 1;
             g_TimeTrialActive = 1;
             g_ChampionshipCredits = (int32_t)((uint32_t)g_ChampionshipCredits - 1u);
             return;
         }
     } else if (g_TimeTrialActive == 0) {
-        g_variable527F70 = 0;
-        g_raceTrialLimitFlag563C60 = 1;
+        g_raceExitRequested = 0;
+        g_raceTrialLimitFlag = 1;
     }
 }
 #undef JOY_GEAR_SOUND

@@ -6,7 +6,7 @@ static int calls, restores;
 
 static int palette(const unsigned char *rgb)
 {
-    if (rgb != g_gamePaletteBuffer553470)
+    if (rgb != g_gamePaletteBuffer)
         ExitProcess(50);
     ++restores;
     return 1;

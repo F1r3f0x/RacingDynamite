@@ -13,7 +13,7 @@
     "Allocation internals of WorkspaceA/WorkspaceB (separately verified pure C) and end-to-end gameplay."
   ],
   "fixtures": {
-    "tests/gfx_sprite_workspaces/run.py": "e2a3e694aa8bab8dd3b71819b36a8d76d55c803d8f81522d8054ebc487ca5c48",
+    "tests/gfx_sprite_workspaces/run.py": "ef4d3631e90a3f0fd6910731c86bcfdea63a0c1c1ca27000439ab11605402895",
     "tests/gfx_sprite_workspaces/caller.c": "2663c583a269f92fa8f9ce38b9b9b25b1676552f33d40c58977671643ef42df1",
     "tests/integer_edges/run.py": "358d6a88b96fca49e4da817f5f6766bd7e94ef09abccff1404cb66cbf3b25dfb",
     "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
@@ -21,13 +21,13 @@
     "tools/windows_tracking.py": "9c9c4fcf86246173048f5aab5f50ab1eba1218f6567c207fe91b8a574a701a38"
   },
   "review": {
-    "commit": "4ceb86a8a017aef21204a7d209b50bc3e691ff81",
+    "commit": "01e57e087234991544a8d7fa58b29ab7a9f112ab",
     "source_snapshot_kind": "tree",
-    "source_ref": "refs/candidates/cull-ws-batch-v1",
-    "result": "build/gfx-sprite-workspaces/c3c1e24cfd914b35aa3de05fd060e8b7/result.json",
-    "result_sha256": "f3c350af46975dae431b896ffab64a765d94d48f3ab23bc28f01ff480c7d154e",
-    "owner_sha256": "692774a76cc6dbfd42e9d7db9b902719f91467b9cc44bcef32bb4e897a141499",
-    "link_report_sha256": "133799b31194d0d4b4eb01c7c635ec4b879e0a4d100f8d1b5bb29b1ea63941ae",
+    "source_ref": "refs/candidates/rename-final-v1",
+    "result": "build/gfx-sprite-workspaces/ea79294f80934bd58bbd3a68bceb3c25/result.json",
+    "result_sha256": "fb1e5286d5ed0999f54b11619d8baed85f178ef566c06e0a4c14ae1476d21e48",
+    "owner_sha256": "46c14d953ce8c05afeaa4d1dda0fcd031f804e1b2a14b6fdc5fb82ef2f15d4e4",
+    "link_report_sha256": "1a4b9ac265f85ea8172589249b3cc1ef4f97c9e3b0806e4e798196946346ce9f",
     "cases_sha256": "2aeb514ca70c0e14dbd5971de13b9b48af226ce70d83cdc9f48e43145b5f0aef",
     "cases": 2,
     "mutation_detections": 2,

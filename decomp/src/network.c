@@ -11,7 +11,7 @@ extern HINSTANCE volatile g_nativeWindowInstance;
 extern const GUID * volatile g_nativeApplicationGuidPtr;
 
 NetworkSession *g_networkSession = 0; /* VA 0x004BAB04 */
-volatile uint32_t g_networkState4bab00 = 0;     /* VA 0x004BAB00 */
+volatile uint32_t g_networkSessionActive = 0;     /* VA 0x004BAB00 */
 extern volatile NetworkLocalState g_networkLocalState; /* VA 0x0050F810 */
 
 extern volatile int32_t g_networkPlayerCount;              /* VA 0x0050F7A8 */
@@ -23,8 +23,8 @@ extern NetworkPlayerRecord g_networkEnumRecords[23];           /* VA 0x0050F9F0 
 extern NetworkPlayerRecord g_networkPlayerRecords[23];         /* VA 0x005102F0 */
 extern volatile int32_t g_networkEnumCount;                /* VA 0x00510BEC */
 
-volatile uint32_t g_networkState4baaf8 = 0;      /* VA 0x004BAAF8 */
-volatile uint32_t g_networkState4baafc = 0;      /* VA 0x004BAAFC */
+volatile uint32_t g_networkFlagPrimary = 0;      /* VA 0x004BAAF8 */
+volatile uint32_t g_networkFlagSecondary = 0;      /* VA 0x004BAAFC */
 volatile int32_t g_networkDialogBusy = 0;             /* VA 0x004BAB08 */
 extern HINSTANCE volatile g_networkDialogInstance;        /* VA 0x0050F9E8 */
 extern NetworkSessionDesc g_networkSessionDescription;        /* VA 0x0050F938 */
@@ -74,7 +74,7 @@ int32_t Network_DialogHost(HWND dialog);
 int32_t Network_DialogEnumerateSessions(HWND dialog);
 void Network_DialogFreeListItems(HWND dialog);
 BOOL CALLBACK Network_DialogProcedure(HWND dialog, UINT message, WPARAM word, LPARAM parameter);
-int32_t sub_00459D40(void);
+int32_t Network_ResetSetupDialogState(void);
 int32_t __stdcall Network_EnumPlayersCallback(
     uint32_t player_id,
     uint32_t player_type,
@@ -84,20 +84,20 @@ int32_t __stdcall Network_EnumPlayersCallback(
 int32_t Network_PollPlayers(void);
 int32_t Network_GetConstantTwo(void);
 
-/* @original sub_00459D40 (IGN_WIN.EXE @ 0x00459D40)
+/* @original Network_ResetSetupDialogState (IGN_WIN.EXE @ 0x00459D40)
  * Reset the selected network state before opening the setup dialog.
  * Behavioral review: tracking/behavior/0x59d40.json.
  */
-int32_t sub_00459D40(void)
+int32_t Network_ResetSetupDialogState(void)
 {
     int32_t i;
     HINSTANCE instance;
     *(volatile int32_t *)&g_multiplayerMode = 0;
-    g_networkState4baaf8 = 0;
-    g_networkState4baafc = 0;
+    g_networkFlagPrimary = 0;
+    g_networkFlagSecondary = 0;
     g_networkPlayerCount = 0;
     g_networkEnumCount = 0;
-    g_networkState4bab00 = 1;
+    g_networkSessionActive = 1;
     /* The pinned C string intrinsic inherits DF, as the four original clears did. */
     memset((void *)g_networkLocalState.player_active, 0, 23 * sizeof(uint32_t));
     memset((void *)g_networkPlayerIds, 0, 23 * sizeof(uint32_t));
@@ -141,7 +141,7 @@ int32_t Network_CloseSession(void)
         g_networkSession = 0;
     }
     g_multiplayerMode = 0;
-    g_networkState4bab00 = 0;
+    g_networkSessionActive = 0;
     return 1;
 }
 

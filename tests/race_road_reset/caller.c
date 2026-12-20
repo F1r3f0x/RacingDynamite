@@ -91,14 +91,14 @@ int main(void)
     g_pActivePLC = (uint32_t *)s_plc;
     g_pActiveMSH = (uint32_t *)s_msh;
     g_TrackSegmentTable = s_seg;
-    g_roadPlacementLookup553784 = (volatile RaceRoadPlacementIndex *)s_place;
-    g_pRaceCarDescriptors5DB02C = s_body;
-    g_pRaceWheelDescriptors552FBC = s_wheels;
-    g_pRaceShadowDescriptors552F20 = s_shadow;
-    g_pRaceModel7Descriptors552F70 = s_model7;
-    g_pCarNameHandles553788 = s_names;
-    g_pRaceWheelModelGeometry563DA4 = s_wheel_geom;
-    g_raceObjectUpdateSuppression54F930 = 1;
+    g_roadPlacementLookup = (volatile RaceRoadPlacementIndex *)s_place;
+    g_pRaceCarDescriptors = s_body;
+    g_pRaceWheelDescriptors = s_wheels;
+    g_pRaceShadowDescriptors = s_shadow;
+    g_pRaceModel7Descriptors = s_model7;
+    g_pCarNameHandles = s_names;
+    g_pRaceWheelModelGeometry = s_wheel_geom;
+    g_raceObjectUpdateSuppression = 1;
 
     /* Valid sentinel result so Race_QueryGroundSurface skips undefined memory without crashing */
     memset(&g_raceGroundQueryState, 0, sizeof(g_raceGroundQueryState));

@@ -6,5 +6,5 @@
  * address and write phase through word2; both views must share storage. */
 extern volatile int32_t g_raceNetworkState[3];
 #define g_MultiplayerMode (g_raceNetworkState[0])
-#define g_raceActivePhase552F18 (g_raceNetworkState[2])
+#define g_raceActivePhase (g_raceNetworkState[2])
 #endif

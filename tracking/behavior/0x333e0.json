@@ -14,8 +14,8 @@
     "Invalid storage, unmasked traps, exhaustive transcendental inputs, private stack layout, volatile registers, arbitrary concurrent updates, rendering and gameplay."
   ],
   "fixtures": {
-    "tests/tire_dirt/run.py": "70506f73e33759aec584f6e80a2877b6b20e5164d8e499743d24057ff38f03d5",
-    "tests/tire_dirt/caller.c": "08158801e421b6a5a3ce3934648c6d04cd6ed330270a346b20671cf903e3a310",
+    "tests/tire_dirt/run.py": "e1fdfdd655322084861f6545f065341b949776b4efc477ce8f6617ed05ddcdb1",
+    "tests/tire_dirt/caller.c": "45d7eb696535b2b3eb4b13879537fc1447558b5db36670ba3c431e92961f2734",
     "tests/font_scan/contract.py": "cbf095437b152f8ff33f0a735545b43c35afc7266c56aa34692858ef423128f4",
     "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
     "tools/port_harness_v2.py": "6d1d0b94e244847d7cf02e4edf0c2e385d6382aacfc1a9dddf38cfc4b44f2715",
@@ -27,13 +27,13 @@
     "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
   },
   "review": {
-    "commit": "03c07274f12a6910850d5e1a69fcdd90b80b7ab3",
+    "commit": "01e57e087234991544a8d7fa58b29ab7a9f112ab",
     "source_snapshot_kind": "tree",
-    "source_ref": "refs/candidates/rename-lisa3d-v1",
-    "result": "build/tire-dirt/217e08f1da694330b028795e45f3a3ae/result.json",
-    "result_sha256": "028b2556aeb4dd841fe8bda7ddc0bf0a96b1c9389911e5bc2554d531975eb75e",
-    "owner_sha256": "56e8090166620fb03315095edcea6b734aa52669d05e173b6fe0b38fd7c0fa6d",
-    "link_report_sha256": "79e480aff99bf2db539b96f6ee09b3eb8b85a290368137d967b64d478356abc1",
+    "source_ref": "refs/candidates/rename-final-v1",
+    "result": "build/tire-dirt/f0eb7a8a7eef45d6afed57b7fb2d97fa/result.json",
+    "result_sha256": "3d110ba521b633d0f852d8b0f51cd4de03bfb991ee76cbbcc15b47558a4c7029",
+    "owner_sha256": "b7302b034c9e5ced8c95bd53473ac398fff3691d65d247fda353230c0ea70c8a",
+    "link_report_sha256": "7f99052a826a807e1902304cb38fe13690ab4a282bf108625874455eb51c32d1",
     "cases_sha256": "b74a2cb1ac6d99cec0454dddc81e7d4b2d03aca53a215f1351b9faab5252c057",
     "cases": 121,
     "mutation_detections": 95,

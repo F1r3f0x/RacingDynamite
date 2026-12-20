@@ -29,10 +29,10 @@ class Stage(OriginalImage):
             _Audio_InitCDTracks=INIT, _Audio_PlayCDTrack=PLAY, _Timer_GetDeltaTime=TICK,
             _Race_ResetRacerTiming=TIMING)
         self.bindings = dict(
-            _g_variable5531D0=CONTROLS, _g_variable552F40=NAME, _g_variable553790=FOLDER,
-            _g_sceneSurfaceFormat=PATTERN, _g_lisaSpatialObjects=OBJECTS, _g_variable55307C=POOL,
-            _g_pRaceNotifications=NOTICES, _g_variable494980=BYTES, _g_raceNetworkState=MODE,
-            _g_variable563C18=0x563c18, _g_raceExitFlag563D88=0x563d88,
+            _g_raceControlCache=CONTROLS, _g_currentTrackBaseName=NAME, _g_currentTrackDir=FOLDER,
+            _g_sceneSurfaceFormat=PATTERN, _g_lisaSpatialObjects=OBJECTS, _g_raceMemoryPool=POOL,
+            _g_pRaceNotifications=NOTICES, _g_raceMemoryBytesAllocated=BYTES, _g_raceNetworkState=MODE,
+            _g_lastHotkeyScancode=0x563c18, _g_raceExitFlag=0x563d88,
             _g_menuCarModelActiveSlots=SLOTS, _g_RaceTimer_P2=TIMER,
             _g_gameNetworkEventCode=0x54f97c, _g_gameQuittingPlayerIndex=0x54f9a8,
             _g_gameHostQuitFlag=0x5532ac, _g_gameHostRestartFlag=0x563ce4,

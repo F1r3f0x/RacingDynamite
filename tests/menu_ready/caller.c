@@ -85,7 +85,7 @@ static void record(NetworkSession *self, uint32_t sending, uint32_t id, void *da
     event->marker = PACKET[0];
     event->size = size;
     event->phase = g_raceNetworkState[2];
-    event->ticks = g_menuUnknown63a464;
+    event->ticks = g_menuStateSlot60;
     event->count = g_networkPlayerCount;
     for (i = 0; i < 23; ++i)
         if (g_menuCarModelActiveSlots[i] == 1)
@@ -116,7 +116,7 @@ static int32_t __stdcall receive(NetworkSession *self, uint32_t *from, uint32_t 
         if (script == WRONG_PEER)
             *from = 0x100;
         if (script == CHANGE_ON_RECEIVE) {
-            g_menuUnknown63a3dc = 2;
+            g_menuStateSlot58 = 2;
             *from = 0x102;
         }
         PACKET[0] = script == OTHER_MARKER ? REQUEST : REPLY;
@@ -132,7 +132,7 @@ static int32_t __stdcall send_packet(NetworkSession *self, uint32_t from, uint32
     record(self, 1, to, data, size);
     ++current.sent;
     if (scenario->script == CHANGE_ON_SEND)
-        g_menuUnknown63a3dc = 2;
+        g_menuStateSlot58 = 2;
     if (scenario->script == SHRINK_SEND)
         g_networkPlayerCount = 1;
     if (scenario->script == GROW_SEND) {
@@ -166,8 +166,8 @@ static void observe(int reference, int seed)
     g_raceNetworkState[0] = scenario->mode;
     g_raceNetworkState[1] = 0x13572468;
     g_raceNetworkState[2] = PHASE - 1;
-    g_menuUnknown63a3dc = 1;
-    g_menuUnknown63a464 = scenario->ticks;
+    g_menuStateSlot58 = 1;
+    g_menuStateSlot60 = scenario->ticks;
     g_fileErrorLine = 0x314159;
     for (i = 0; i < 23; ++i) {
         g_networkPlayerActive[i] = 1;
@@ -190,8 +190,8 @@ static void observe(int reference, int seed)
     memcpy(current.flags, (const void *)g_menuCarModelActiveSlots, sizeof(current.flags));
     memcpy(current.ids, (const void *)g_networkPlayerIds, sizeof(current.ids));
     memcpy(&current.local, (const void *)&g_networkLocalState, sizeof(current.local));
-    current.host = g_menuUnknown63a3dc;
-    current.ticks = g_menuUnknown63a464;
+    current.host = g_menuStateSlot58;
+    current.ticks = g_menuStateSlot60;
     current.count = g_networkPlayerCount;
     current.last_result = g_fileErrorLine;
     if (reference && scenario == scenarios) {

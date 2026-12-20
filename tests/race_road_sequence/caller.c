@@ -4,8 +4,8 @@
 #include "mem.h"
 #include <string.h>
 
-extern volatile RaceRoadPlacementIndex * volatile g_roadPlacementLookup553784;
-extern volatile int32_t g_roadCandidateCount553074;
+extern volatile RaceRoadPlacementIndex * volatile g_roadPlacementLookup;
+extern volatile int32_t g_roadCandidateCount;
 
 static int32_t s_plc[1 + 4 * 5];
 static int32_t s_msh[4 * 24];
@@ -48,11 +48,11 @@ int main(void)
 
     g_pActivePLC = s_plc;
     g_pActiveMSH = s_msh;
-    g_roadCandidateCount553074 = 0;
+    g_roadCandidateCount = 0;
     g_TrackSplineCount = 0;
 
     if (Race_BuildRoadSequence() != 0) return fail(3);
-    if (g_roadCandidateCount553074 != 4) return fail(4);
+    if (g_roadCandidateCount != 4) return fail(4);
     if (g_TrackSplineCount != 3) return fail(5);
     return 0;
 }

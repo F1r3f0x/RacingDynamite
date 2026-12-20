@@ -11,9 +11,9 @@
 #include "audio.h"
 #include <math.h>
 #include <stdio.h>
-extern volatile int32_t g_variable553070, g_variable553280, g_raceTrackStyle563CE8;
+extern volatile int32_t g_raceCountdownClearedFlag, g_raceActiveRacerCount, g_raceTrackStyle;
 extern int32_t g_CurrentTrackIndex;
-extern volatile int32_t g_raceTrialLimitFlag563C60, g_raceResultsSelection563D68, g_variable5285C8;
+extern volatile int32_t g_raceTrialLimitFlag, g_raceResultsSelection, g_racePausePending;
 extern char g_logStringFormat[];
 #include "race_ghost_scores.h"
 extern char g_hudPositionFormat[3];
@@ -21,7 +21,7 @@ extern char g_resultsTitle[6][30], g_resultsWaitingHost[6][30];
 extern char g_resultsPlayAgain[6][45], g_resultsContinue[6][50];
 extern volatile int32_t g_resultsRankedPlayers[];
 extern volatile int32_t g_resultsTotalPoints[];
-extern volatile uint32_t g_resultsState601664;
+extern volatile uint32_t g_resultsState;
 const double g_resultsCentiseconds=0.01;
 const double g_resultsRejectWaveScale=0.6;
 const double g_resultsRejectWaveOrigin=51.0;
@@ -111,15 +111,15 @@ static void results_clear_surface(void)
 {
     int32_t i;
     for (i = 0; i < RESULTS_SURFACE_BYTES; ++i)
-        g_pGameSurfaceBuffer563D40[i] = 0;
+        g_pGameSurfaceBuffer[i] = 0;
 }
 
 static void results_restore_display(void)
 {
-    int32_t w = g_gameWidth553000;
-    int32_t h = g_gameHeight563C10;
-    Gfx_ConfigureDispatch(g_gameSurfaceBuffer563DB0, w, w, h, 8);
-    g_spriteRenderLookup = g_pShadeTable5DFE64;
+    int32_t w = g_gameWidth;
+    int32_t h = g_gameHeight;
+    Gfx_ConfigureDispatch(g_gameSurfaceBuffer, w, w, h, 8);
+    g_spriteRenderLookup = g_pShadeTable;
 }
 
 static void results_draw_prompt_banner(const char *text, int32_t measure_font)
@@ -132,13 +132,13 @@ static void results_draw_prompt_banner(const char *text, int32_t measure_font)
     Font_DrawText(text, f6, 0xa0, 0x19c);
     f6 = g_SystemFonts[6];
     RESULTS_FONT_ALIGN(f6) = 0;
-    Gfx_ConfigureDispatch(g_pGameSurfaceBuffer563D40, 0x280, 0x280, 0xf0, 8);
+    Gfx_ConfigureDispatch(g_pGameSurfaceBuffer, 0x280, 0x280, 0xf0, 8);
     f7 = g_SystemFonts[7];
     RESULTS_FONT_ALIGN(f7) = 1;
     Font_DrawText(text, f7, 0x140, 0xd3);
     f7 = g_SystemFonts[7];
     RESULTS_FONT_ALIGN(f7) = 0;
-    Gfx_ConfigureDispatch(g_pGameSurfaceBuffer563D40, 0x140, 0x140, 0x1e0, 8);
+    Gfx_ConfigureDispatch(g_pGameSurfaceBuffer, 0x140, 0x140, 0x1e0, 8);
 }
 
 static void results_draw_points_rows(Point2D *pos)
@@ -151,10 +151,10 @@ static void results_draw_points_rows(Point2D *pos)
         pos->y = y_pos;
         Gfx_DrawDispatch(g_raceHudResultHandles[i], pos, 0);
         Menu_AddBackgroundNode(0x73, 0, 0x28, row_y, 0);
-        Menu_DrawBackground(g_pGameSurfaceBuffer563D40, 0x140);
+        Menu_DrawBackground(g_pGameSurfaceBuffer, 0x140);
         Menu_ClearBackgroundNodes();
         Menu_AddBackgroundNode(0xb7, 0, 0x16, row_y, 0);
-        Menu_DrawBackground(g_pGameSurfaceBuffer563D40, 0x140);
+        Menu_DrawBackground(g_pGameSurfaceBuffer, 0x140);
         Menu_ClearBackgroundNodes();
         row_y += 0x3c;
         y_pos += 0x3c00;
@@ -165,7 +165,7 @@ static void results_draw_points_rows(Point2D *pos)
 static void results_capture_rank_order(volatile int32_t *ranked_players)
 {
     int32_t i, j;
-    for (i = 0; i < g_variable553280; ++i) {
+    for (i = 0; i < g_raceActiveRacerCount; ++i) {
         for (j = 0; j < g_NumRacers; ++j) {
             int32_t place = *(int32_t *)((uint8_t *)g_pGameRacerStates + (uint32_t)j * RESULTS_RACER_STRIDE + 0x3a0);
             if (place - i == 1) {
@@ -202,7 +202,7 @@ int32_t Race_UpdateResultsUi(void)
     for (i = 0; i < 8; ++i)
         frame.ranked_players[i] = 100;
 
-    Gfx_SetClipDispatch(0, 0, g_gameWidth553000, g_gameHeight563C10);
+    Gfx_SetClipDispatch(0, 0, g_gameWidth, g_gameHeight);
 
     /* Page 0 -> 1: track results header, prompt, and row backgrounds. */
     if (g_PlayerCarChoice == 0) {
@@ -213,10 +213,10 @@ int32_t Race_UpdateResultsUi(void)
         lang = *(int32_t *)(settings + 0x593);
         title_w = Font_GetTextWidth(g_resultsTitle[lang], g_SystemFonts[1]);
         results_clear_surface();
-        Gfx_ConfigureDispatch(g_pGameSurfaceBuffer563D40, 0x140, 0x140, 0x1e0, 8);
+        Gfx_ConfigureDispatch(g_pGameSurfaceBuffer, 0x140, 0x140, 0x1e0, 8);
         g_spriteRenderLookup = g_pGameColorLookup;
         Menu_AddBackgroundNode(0x93 - title_w / 2, 0, title_w, 1, 0);
-        Menu_DrawBackground(g_pGameSurfaceBuffer563D40, 0x140);
+        Menu_DrawBackground(g_pGameSurfaceBuffer, 0x140);
         Menu_ClearBackgroundNodes();
 
         RESULTS_FONT_ALIGN(g_SystemFonts[1]) = 1;
@@ -227,10 +227,10 @@ int32_t Race_UpdateResultsUi(void)
         if (g_raceNetworkState[0] == 4) {
             lang = *(int32_t *)(settings + 0x593);
             results_draw_prompt_banner(g_resultsWaitingHost[lang], -1);
-        } else if (g_gameMode527F6C != 0) {
+        } else if (g_gameMode != 0) {
             lang = *(int32_t *)(settings + 0x593);
             results_draw_prompt_banner(g_resultsPlayAgain[lang], -1);
-            g_variable5285C8 = 1;
+            g_racePausePending = 1;
         } else {
             lang = *(int32_t *)(settings + 0x593);
             results_draw_prompt_banner(g_resultsContinue[lang], g_SystemFonts[6]);
@@ -239,32 +239,32 @@ int32_t Race_UpdateResultsUi(void)
         row_y = 0x28;
         y_pos = 0x3000;
         for (i = 0; i < g_NumRacers; ++i) {
-            if (g_gameMode527F6C == 3) {
+            if (g_gameMode == 3) {
                 frame.position.x = 0x7000;
                 frame.position.y = y_pos;
                 Gfx_DrawDispatch(g_raceHudResultHandles[i], &frame.position, 0);
                 Menu_AddBackgroundNode(0x8b, 0, 0x28, row_y, 0);
-                Menu_DrawBackground(g_pGameSurfaceBuffer563D40, 0x140);
+                Menu_DrawBackground(g_pGameSurfaceBuffer, 0x140);
                 Menu_ClearBackgroundNodes();
             } else {
                 frame.position.x = 0x3400;
                 frame.position.y = y_pos;
                 Gfx_DrawDispatch(g_raceHudResultHandles[i], &frame.position, 0);
                 Menu_AddBackgroundNode(0x4f, 0, 0x28, row_y, 0);
-                Menu_DrawBackground(g_pGameSurfaceBuffer563D40, 0x140);
+                Menu_DrawBackground(g_pGameSurfaceBuffer, 0x140);
                 Menu_ClearBackgroundNodes();
                 Menu_AddBackgroundNode(0x92, 0, 0x5f, row_y, 0);
-                Menu_DrawBackground(g_pGameSurfaceBuffer563D40, 0x140);
+                Menu_DrawBackground(g_pGameSurfaceBuffer, 0x140);
                 Menu_ClearBackgroundNodes();
-                if (g_raceOrderingModeFlag553068 == 1) {
+                if (g_raceOrderingModeFlag == 1) {
                     frame.position.x = 0x3400;
                     frame.position.y = y_pos + 0x3c00;
                     Gfx_DrawDispatch(g_raceHudResultHandles[i + 1], &frame.position, 0);
                     Menu_AddBackgroundNode(0x4f, 0, 0x28, row_y + 0x3c, 0);
-                    Menu_DrawBackground(g_pGameSurfaceBuffer563D40, 0x140);
+                    Menu_DrawBackground(g_pGameSurfaceBuffer, 0x140);
                     Menu_ClearBackgroundNodes();
                     Menu_AddBackgroundNode(0x92, 0, 0x5f, row_y + 0x3c, 0);
-                    Menu_DrawBackground(g_pGameSurfaceBuffer563D40, 0x140);
+                    Menu_DrawBackground(g_pGameSurfaceBuffer, 0x140);
                     Menu_ClearBackgroundNodes();
                 }
             }
@@ -283,10 +283,10 @@ int32_t Race_UpdateResultsUi(void)
         lang = *(int32_t *)(settings + 0x593);
         title_w = Font_GetTextWidth(g_resultsTrackScore[lang], g_SystemFonts[1]);
         results_clear_surface();
-        Gfx_ConfigureDispatch(g_pGameSurfaceBuffer563D40, 0x140, 0x140, 0x1e0, 8);
+        Gfx_ConfigureDispatch(g_pGameSurfaceBuffer, 0x140, 0x140, 0x1e0, 8);
         g_spriteRenderLookup = g_pGameColorLookup;
         Menu_AddBackgroundNode(0x93 - title_w / 2, 0, title_w, 1, 0);
-        Menu_DrawBackground(g_pGameSurfaceBuffer563D40, 0x140);
+        Menu_DrawBackground(g_pGameSurfaceBuffer, 0x140);
         Menu_ClearBackgroundNodes();
 
         RESULTS_FONT_ALIGN(g_SystemFonts[1]) = 1;
@@ -308,10 +308,10 @@ int32_t Race_UpdateResultsUi(void)
         lang = *(int32_t *)(settings + 0x593);
         title_w = Font_GetTextWidth(g_resultsTotalScore[lang], g_SystemFonts[1]);
         results_clear_surface();
-        Gfx_ConfigureDispatch(g_pGameSurfaceBuffer563D40, 0x140, 0x140, 0x1e0, 8);
+        Gfx_ConfigureDispatch(g_pGameSurfaceBuffer, 0x140, 0x140, 0x1e0, 8);
         g_spriteRenderLookup = g_pGameColorLookup;
         Menu_AddBackgroundNode(0x93 - title_w / 2, 0, title_w, 1, 0);
-        Menu_DrawBackground(g_pGameSurfaceBuffer563D40, 0x140);
+        Menu_DrawBackground(g_pGameSurfaceBuffer, 0x140);
         Menu_ClearBackgroundNodes();
 
         RESULTS_FONT_ALIGN(g_SystemFonts[1]) = 1;
@@ -341,19 +341,19 @@ int32_t Race_UpdateResultsUi(void)
             if (completed) {
                 lang = *(int32_t *)(settings + 0x593);
                 results_draw_prompt_banner(g_resultsCompleted[lang], -1);
-                g_raceResultsSelection563D68 = 0;
+                g_raceResultsSelection = 0;
             } else {
                 lang = *(int32_t *)(settings + 0x593);
                 results_draw_prompt_banner(g_resultsAdvance[lang], -1);
-                g_raceResultsSelection563D68 = 1;
-                g_resetTrack619310 = (uint32_t)(g_CurrentTrackIndex + 1);
+                g_raceResultsSelection = 1;
+                g_resetTrack = (uint32_t)(g_CurrentTrackIndex + 1);
             }
         } else {
             lang = *(int32_t *)(settings + 0x593);
             sprintf(frame.text, g_resultsContinue[lang]);
             results_draw_prompt_banner(frame.text, g_SystemFonts[6]);
-            g_raceResultsSelection563D68 = 0;
-            g_variable5285C8 = 0;
+            g_raceResultsSelection = 0;
+            g_racePausePending = 0;
         }
         results_draw_points_rows(&frame.position);
     }
@@ -362,7 +362,7 @@ int32_t Race_UpdateResultsUi(void)
     if (g_PlayerCarChoice == 6) {
         int32_t qualifies = 0;
         results_clear_surface();
-        g_raceResultsSelection563D68 = 1;
+        g_raceResultsSelection = 1;
         g_PlayerCarChoice = 7;
 
         for (i = 0; i < g_NumRacers; ++i) {
@@ -377,22 +377,22 @@ int32_t Race_UpdateResultsUi(void)
             uint8_t *r0 = (uint8_t *)g_pGameRacerStates;
             *(int32_t *)(r0 + 0x5d4) = 0;
             *(int32_t *)(r0 + RESULTS_RACER_STRIDE + 0x5d4) = 0;
-            g_raceResultsSelection563D68 = 0;
-            g_resultsState601664 = 0;
-            g_leaderVehicle4949A4 = 0;
+            g_raceResultsSelection = 0;
+            g_resultsState = 0;
+            g_leaderVehicle = 0;
             *(int32_t *)(r0 + 0x604) = 1;
             if (g_IsSplitScreen == 1)
                 *(int32_t *)(r0 + RESULTS_RACER_STRIDE + 0x604) = 1;
 
             for (i = 0; i < 6; ++i) {
-                g_resetHudTimers6192A0[i] = 100u;
-                g_resetHudTimers6192A0[i + 10] = 100u;
+                g_resetHudTimers[i] = 100u;
+                g_resetHudTimers[i + 10] = 100u;
             }
 
             for (i = 0; i < g_NumRacers; ++i) {
                 uint8_t *racer = (uint8_t *)g_pGameRacerStates + (uint32_t)i * RESULTS_RACER_STRIDE;
                 int32_t place = *(int32_t *)(racer + 0x3a0);
-                uint32_t saved = g_resetSavedPositions563D00[i];
+                uint32_t saved = g_resetSavedPositions[i];
                 uint32_t pts = (uint32_t)g_ghostSavePointWords[place];
                 g_resultsRankedPlayers[i] = i;
                 g_resultsTotalPoints[i] = (int32_t)(pts + saved);
@@ -436,17 +436,17 @@ int32_t Race_UpdateResultsUi(void)
     }
 
     /* Refresh standings rows when cached finish count lags. */
-    if (g_PlayerCarChoice > 0 && g_variable553280 > g_variable553070) {
+    if (g_PlayerCarChoice > 0 && g_raceActiveRacerCount > g_raceCountdownClearedFlag) {
         for (i = 0; i < g_NumRacers; ++i) {
             uint8_t *racer = (uint8_t *)g_pGameRacerStates + (uint32_t)i * RESULTS_RACER_STRIDE;
             int32_t place = *(int32_t *)(racer + 0x3a0);
-            uint32_t saved = g_resetSavedPositions563D00[i];
+            uint32_t saved = g_resetSavedPositions[i];
             uint32_t pts = (uint32_t)g_ghostSavePointWords[place];
             frame.score_work[i + 1] = (int32_t)(pts + saved);
             frame.ranked_players[i] = i;
         }
 
-        if (g_variable553280 > g_variable553070 && g_PlayerCarChoice == 5) {
+        if (g_raceActiveRacerCount > g_raceCountdownClearedFlag && g_PlayerCarChoice == 5) {
             for (pass = g_NumRacers; pass >= 0; --pass) {
                 for (j = 0; j < g_NumRacers - 1; ++j) {
                     int32_t a = frame.score_work[j + 1];
@@ -464,7 +464,7 @@ int32_t Race_UpdateResultsUi(void)
         }
 
         for (i = 0; i < g_NumRacers; ++i) {
-            if (g_gameMode527F6C == 3) {
+            if (g_gameMode == 3) {
                 for (j = 0; j < g_NumRacers; ++j) {
                     int32_t place = *(int32_t *)((uint8_t *)g_pGameRacerStates + (uint32_t)j * RESULTS_RACER_STRIDE + 0x3a0);
                     if (place + i == 6)
@@ -472,7 +472,7 @@ int32_t Race_UpdateResultsUi(void)
                 }
                 if (j < g_NumRacers) {
                     uint8_t *player = (uint8_t *)g_pGamePlayers + (uint32_t)j * RESULTS_PLAYER_STRIDE;
-                    Gfx_ConfigureDispatch(g_pGameSurfaceBuffer563D40, 0x140, 0x140, 0x1e0, 8);
+                    Gfx_ConfigureDispatch(g_pGameSurfaceBuffer, 0x140, 0x140, 0x1e0, 8);
                     g_spriteRenderLookup = g_pGameColorLookup;
                     frame.position.x = (i & 1) ? 0x3b00 : 0xd300;
                     frame.position.y = 0x15100 - i * 0x3c00;
@@ -491,14 +491,14 @@ int32_t Race_UpdateResultsUi(void)
                 if (place - i == 1)
                     break;
             }
-            if (j >= g_NumRacers && g_raceOrderingModeFlag553068 != 1)
+            if (j >= g_NumRacers && g_raceOrderingModeFlag != 1)
                 continue;
 
-            Gfx_ConfigureDispatch(g_pGameSurfaceBuffer563D40, 0x140, 0x140, 0x1e0, 8);
+            Gfx_ConfigureDispatch(g_pGameSurfaceBuffer, 0x140, 0x140, 0x1e0, 8);
             g_spriteRenderLookup = g_pGameColorLookup;
 
             if (g_PlayerCarChoice == 1) {
-                if (g_raceOrderingModeFlag553068 == 0) {
+                if (g_raceOrderingModeFlag == 0) {
                     uint8_t *player = (uint8_t *)g_pGamePlayers + (uint32_t)j * RESULTS_PLAYER_STRIDE;
                     uint8_t *racer = (uint8_t *)g_pGameRacerStates + (uint32_t)j * RESULTS_RACER_STRIDE;
                     int32_t text_y = i * 0x3c + 0x34;
@@ -519,7 +519,7 @@ int32_t Race_UpdateResultsUi(void)
                 } else {
                     uint8_t *player = (uint8_t *)g_pGamePlayers;
                     uint8_t *racer = (uint8_t *)g_pGameRacerStates;
-                    int32_t slot = results_le_or_unord((double)g_ghostBestTime525E44 * g_resultsCentiseconds,
+                    int32_t slot = results_le_or_unord((double)g_ghostBestTime * g_resultsCentiseconds,
                                                        *(double *)(racer + 0x3a4)) ? 1 : 0;
                     int32_t text_y;
                     char *time_str;
@@ -542,12 +542,12 @@ int32_t Race_UpdateResultsUi(void)
                     frame.position.x = (slot & 1) ? 0x10d00 : 0x100;
                     frame.position.y = slot * 0x3c00 + 0x2500;
                     Gfx_DrawDispatch(g_raceHudSystemGridHandles[11], &frame.position, 0);
-                    sprintf(frame.text, g_logStringFormat, g_ghostDisplayName601680);
+                    sprintf(frame.text, g_logStringFormat, g_ghostDisplayName);
                     text_y = slot * 0x3c + 0x34;
                     RESULTS_FONT_ALIGN(g_SystemFonts[1]) = 1;
                     Font_DrawText(frame.text, g_SystemFonts[1], 0x71, text_y);
                     RESULTS_FONT_ALIGN(g_SystemFonts[1]) = 0;
-                    time_str = Race_FormatLapTime((double)g_ghostBestTime525E44 * g_resultsCentiseconds);
+                    time_str = Race_FormatLapTime((double)g_ghostBestTime * g_resultsCentiseconds);
                     sprintf(frame.text, g_logStringFormat, time_str);
                     RESULTS_FONT_ALIGN(g_SystemFonts[1]) = 1;
                     Font_DrawText(frame.text, g_SystemFonts[1], 0xce, text_y);
@@ -590,20 +590,20 @@ int32_t Race_UpdateResultsUi(void)
                 results_restore_display();
             }
         }
-        g_variable553070 = g_variable553280;
+        g_raceCountdownClearedFlag = g_raceActiveRacerCount;
     }
 
     /* Record publication in packed game saved settings (unaligned split-word swaps). */
     for (i = 0; i < g_NumRacers; ++i) {
         uint8_t *racer = (uint8_t *)g_pGameRacerStates + (uint32_t)i * RESULTS_RACER_STRIDE;
         char *player_name = (char *)(settings + 0x6c + i * 15);
-        if (*(int32_t *)(racer + 0x528) != 1 || g_resetPlayerWords553010[i] != 0 ||
+        if (*(int32_t *)(racer + 0x528) != 1 || g_resetPlayerWords[i] != 0 ||
             *(int32_t *)((uint8_t *)g_pGamePlayers + 4) != 0)
             continue;
         if (i != 0 && !(i == 1 && g_IsSplitScreen == 1))
             continue;
 
-        g_resetPlayerWords553010[i] = 1;
+        g_resetPlayerWords[i] = 1;
 
         /* Best race time record table (+0x1bf names, +0x1d3 times). */
         if (results_lt_or_unord(*(double *)(racer + 0x3a4),
@@ -725,18 +725,18 @@ int32_t Race_UpdateResultsUi(void)
     }
 
     /* Pages 1..5: top and bottom banner shade blits. */
-    if (g_PlayerCarChoice > 0 && g_PlayerCarChoice < 6 && g_resetWord54F978 == 1) {
-        Race_ShadeBlit(g_pGameSurfaceBuffer563D40, 0, 8, 0x140, 0x25,
-                       g_gameSurfaceBuffer563DB0, g_gameWidth553000 / 2 - 0xa0, 0,
-                       g_pShadeTable5DFE64, 0x140, g_gameWidth553000);
+    if (g_PlayerCarChoice > 0 && g_PlayerCarChoice < 6 && g_resultsCarPreviewToggle == 1) {
+        Race_ShadeBlit(g_pGameSurfaceBuffer, 0, 8, 0x140, 0x25,
+                       g_gameSurfaceBuffer, g_gameWidth / 2 - 0xa0, 0,
+                       g_pShadeTable, 0x140, g_gameWidth);
         if (g_gameResolutionMode == 0) {
-            Race_ShadeBlit(g_pGameSurfaceBuffer563D40, 0, 0x19c, 0x140, 0x1a4,
-                           g_gameSurfaceBuffer563DB0, g_gameWidth553000 / 2 - 0xa0, g_gameHeight563C10 - 8,
-                           g_pShadeTable5DFE64, 0x140, g_gameWidth553000);
+            Race_ShadeBlit(g_pGameSurfaceBuffer, 0, 0x19c, 0x140, 0x1a4,
+                           g_gameSurfaceBuffer, g_gameWidth / 2 - 0xa0, g_gameHeight - 8,
+                           g_pShadeTable, 0x140, g_gameWidth);
         } else {
-            Race_ShadeBlit(g_pGameSurfaceBuffer563D40, 0, 0xd3, 0x280, 0xe3,
-                           g_gameSurfaceBuffer563DB0, g_gameWidth553000 / 2 - 0x140, g_gameHeight563C10 - 0x10,
-                           g_pShadeTable5DFE64, 0x280, g_gameWidth553000);
+            Race_ShadeBlit(g_pGameSurfaceBuffer, 0, 0xd3, 0x280, 0xe3,
+                           g_gameSurfaceBuffer, g_gameWidth / 2 - 0x140, g_gameHeight - 0x10,
+                           g_pShadeTable, 0x280, g_gameWidth);
         }
     }
 
@@ -746,13 +746,13 @@ int32_t Race_UpdateResultsUi(void)
         int32_t won = (*(int32_t *)(r0 + 0x3a0) < 4) ? 1 : 0;
 
         if (!won) {
-            if (g_ChampionshipCredits > 0 || g_raceTrialLimitFlag563C60 != 0 || g_TimeTrialActive != 0) {
+            if (g_ChampionshipCredits > 0 || g_raceTrialLimitFlag != 0 || g_TimeTrialActive != 0) {
                 int32_t y, x, lang, retry_w, c;
                 for (y = 0x2580; y < 0xaf00; y += 0x140) {
                     for (x = 0; x < 0x140; ++x)
-                        g_pGameSurfaceBuffer563D40[y + x] = 0;
+                        g_pGameSurfaceBuffer[y + x] = 0;
                 }
-                Gfx_ConfigureDispatch(g_pGameSurfaceBuffer563D40, 0x140, 0x140, g_gameHeight563C10, 8);
+                Gfx_ConfigureDispatch(g_pGameSurfaceBuffer, 0x140, 0x140, g_gameHeight, 8);
                 g_spriteRenderLookup = g_pGameColorLookup;
                 RESULTS_FONT_ALIGN(g_SystemFonts[7]) = 1;
                 lang = *(int32_t *)(settings + 0x593);
@@ -769,11 +769,11 @@ int32_t Race_UpdateResultsUi(void)
                 lang = *(int32_t *)(settings + 0x593);
                 sprintf(frame.quit, g_pauseMenuStrings[lang][2]);
                 Menu_AddBackgroundNode(0x32, 1, Font_GetTextWidth(frame.quit, g_SystemFonts[1]), 0x50, 0);
-                Menu_DrawBackground(g_pGameSurfaceBuffer563D40, 0x140);
+                Menu_DrawBackground(g_pGameSurfaceBuffer, 0x140);
                 Menu_ClearBackgroundNodes();
 
-                Font_DrawText(frame.retry, (g_resetWord54F988 == 0) ? g_SystemFonts[1] : g_SystemFonts[0], 0x40, 0x5c);
-                Font_DrawText(frame.quit, (g_resetWord54F988 == 1) ? g_SystemFonts[1] : g_SystemFonts[0], 0x40, 0x6f);
+                Font_DrawText(frame.retry, (g_resultsCreditSpendDelay == 0) ? g_SystemFonts[1] : g_SystemFonts[0], 0x40, 0x5c);
+                Font_DrawText(frame.quit, (g_resultsCreditSpendDelay == 1) ? g_SystemFonts[1] : g_SystemFonts[0], 0x40, 0x6f);
                 retry_w = Font_GetTextWidth(frame.retry, g_SystemFonts[1]);
                 for (c = 0; c < g_ChampionshipCredits; ++c) {
                     frame.position.x = (retry_w + 0x5a + c * 0x19) << 8;
@@ -781,13 +781,13 @@ int32_t Race_UpdateResultsUi(void)
                     Gfx_DrawDispatch(g_pCreditIconSprite, &frame.position, 0);
                 }
                 results_restore_display();
-                Race_ShadeBlit(g_pGameSurfaceBuffer563D40, 0, 0x1e, 0x13f, 0x8c,
-                               g_gameSurfaceBuffer563DB0, g_gameWidth553000 / 2 - 0xa0, g_gameHeight563C10 / 2 - 0x46,
-                               g_pShadeTable5DFE64, 0x140, g_gameWidth553000);
+                Race_ShadeBlit(g_pGameSurfaceBuffer, 0, 0x1e, 0x13f, 0x8c,
+                               g_gameSurfaceBuffer, g_gameWidth / 2 - 0xa0, g_gameHeight / 2 - 0x46,
+                               g_pShadeTable, 0x140, g_gameWidth);
             } else {
-                double phase = *(const volatile double *)(const volatile void *)g_resetHudPhase552F68;
-                frame.position.x = (g_gameWidth553000 / 2 - 0x4c) << 8;
-                frame.position.y = (int32_t)((sin(phase) * (double)g_gameHeight563C10 * g_resultsRejectWaveScale
+                double phase = *(const volatile double *)(const volatile void *)g_resetHudPhase;
+                frame.position.x = (g_gameWidth / 2 - 0x4c) << 8;
+                frame.position.y = (int32_t)((sin(phase) * (double)g_gameHeight * g_resultsRejectWaveScale
                                               - g_resultsRejectWaveOrigin) * g_resultsFixedScale);
                 Gfx_DrawDispatch(g_raceHudPanelHandle, &frame.position, 0);
             }
@@ -795,14 +795,14 @@ int32_t Race_UpdateResultsUi(void)
             int32_t lang, trophy_slot = -1;
             int32_t anim_timer;
             double p0_score;
-            frame.position.x = (g_gameWidth553000 / 2 - 0x6c) << 8;
-            frame.position.y = (int32_t)((double)g_gameHeight563C10 * g_resultsAwardScale);
+            frame.position.x = (g_gameWidth / 2 - 0x6c) << 8;
+            frame.position.y = (int32_t)((double)g_gameHeight * g_resultsAwardScale);
             g_hudFinishTransform.angle_radians = 0.0f;
             anim_timer = *(int32_t *)(r0 + 0x5d4);
             g_hudFinishTransform.scale = (float)((double)anim_timer * g_resultsPanelScale);
-            if (g_resetWord563CE0 == 0) {
+            if (g_resultsTransitionStarted == 0) {
                 Audio_PlayCDTrack(8);
-                g_resetWord563CE0 = 1;
+                g_resultsTransitionStarted = 1;
             }
 
             if (g_resultsRankedPlayers[0] == 0 ||
@@ -819,73 +819,73 @@ int32_t Race_UpdateResultsUi(void)
             if (trophy_slot >= 0) {
                 const GfxSpriteTransform *xf = (*(int32_t *)(r0 + 0x5d4) < 0x19)
                     ? (const GfxSpriteTransform *)&g_hudFinishTransform : 0;
-                Gfx_DrawDispatch(g_raceHudAlternateHandles[g_raceTrackStyle563CE8][trophy_slot],
+                Gfx_DrawDispatch(g_raceHudAlternateHandles[g_raceTrackStyle][trophy_slot],
                                  &frame.position, xf);
             }
 
             lang = *(int32_t *)(settings + 0x593);
             sprintf(frame.text, g_resultsCongratulations[lang][0]);
-            Font_DrawText(frame.text, g_SystemFonts[7], g_gameWidth553000 / 2 - 0x44,
-                          (int32_t)((double)g_gameHeight563C10 * g_resultsTextScale - g_resultsTextTop));
+            Font_DrawText(frame.text, g_SystemFonts[7], g_gameWidth / 2 - 0x44,
+                          (int32_t)((double)g_gameHeight * g_resultsTextScale - g_resultsTextTop));
 
             lang = *(int32_t *)(settings + 0x593);
             sprintf(frame.text, g_resultsCongratulations[lang][1]);
-            Font_DrawText(frame.text, g_SystemFonts[7], g_gameWidth553000 / 2 - 0x44,
-                          (int32_t)((double)g_gameHeight563C10 * g_resultsTextScale - g_resultsTextSecond));
+            Font_DrawText(frame.text, g_SystemFonts[7], g_gameWidth / 2 - 0x44,
+                          (int32_t)((double)g_gameHeight * g_resultsTextScale - g_resultsTextSecond));
 
             lang = *(int32_t *)(settings + 0x593);
             sprintf(frame.text, g_resultsCongratulations[lang][2],
-                    g_resultsLeagues[lang][g_raceTrackStyle563CE8]);
-            Font_DrawText(frame.text, g_SystemFonts[7], g_gameWidth553000 / 2 - 0x44,
-                          (int32_t)((double)g_gameHeight563C10 * g_resultsTextScale - g_resultsTextThird));
+                    g_resultsLeagues[lang][g_raceTrackStyle]);
+            Font_DrawText(frame.text, g_SystemFonts[7], g_gameWidth / 2 - 0x44,
+                          (int32_t)((double)g_gameHeight * g_resultsTextScale - g_resultsTextThird));
 
             if (g_resultsRankedPlayers[0] == 0) {
-                int32_t pts = g_ghostSavePointWords[*(int32_t *)(r0 + 0x3a0)] + (int32_t)g_resetSavedPositions563D00[0];
+                int32_t pts = g_ghostSavePointWords[*(int32_t *)(r0 + 0x3a0)] + (int32_t)g_resetSavedPositions[0];
                 lang = *(int32_t *)(settings + 0x593);
                 sprintf(frame.text, g_resultsCongratulations[lang][3], pts);
             } else if (g_resultsRankedPlayers[1] == 0) {
-                int32_t pts = g_ghostSavePointWords[*(int32_t *)(r0 + 0x3a0)] + (int32_t)g_resetSavedPositions563D00[0];
+                int32_t pts = g_ghostSavePointWords[*(int32_t *)(r0 + 0x3a0)] + (int32_t)g_resetSavedPositions[0];
                 lang = *(int32_t *)(settings + 0x593);
                 sprintf(frame.text, g_resultsCongratulations[lang][4], pts);
             } else if (g_resultsRankedPlayers[2] == 0) {
-                int32_t pts = g_ghostSavePointWords[*(int32_t *)(r0 + 0x3a0)] + (int32_t)g_resetSavedPositions563D00[0];
+                int32_t pts = g_ghostSavePointWords[*(int32_t *)(r0 + 0x3a0)] + (int32_t)g_resetSavedPositions[0];
                 lang = *(int32_t *)(settings + 0x593);
                 sprintf(frame.text, g_resultsCongratulations[lang][5], pts);
             }
-            Font_DrawText(frame.text, g_SystemFonts[7], g_gameWidth553000 / 2 - 0x44,
-                          (int32_t)((double)g_gameHeight563C10 * g_resultsTextScale + g_resultsTextFourth));
+            Font_DrawText(frame.text, g_SystemFonts[7], g_gameWidth / 2 - 0x44,
+                          (int32_t)((double)g_gameHeight * g_resultsTextScale + g_resultsTextFourth));
 
             p0_score = 0.0;
             (void)p0_score;
             {
-                int32_t pts = g_ghostSavePointWords[*(int32_t *)(r0 + 0x3a0)] + (int32_t)g_resetSavedPositions563D00[0];
+                int32_t pts = g_ghostSavePointWords[*(int32_t *)(r0 + 0x3a0)] + (int32_t)g_resetSavedPositions[0];
                 lang = *(int32_t *)(settings + 0x593);
                 sprintf(frame.text, g_resultsCongratulations[lang][6], pts);
             }
-            Font_DrawText(frame.text, g_SystemFonts[7], g_gameWidth553000 / 2 - 0x44,
-                          (int32_t)((double)g_gameHeight563C10 * g_resultsTextScale + g_resultsTextFifth));
+            Font_DrawText(frame.text, g_SystemFonts[7], g_gameWidth / 2 - 0x44,
+                          (int32_t)((double)g_gameHeight * g_resultsTextScale + g_resultsTextFifth));
 
             if (g_IsSplitScreen == 0) {
                 if (g_resultsRankedPlayers[0] == 0) {
-                    if (g_raceTrackStyle563CE8 < 3) {
+                    if (g_raceTrackStyle < 3) {
                         lang = *(int32_t *)(settings + 0x593);
                         sprintf(frame.text, g_resultsNextLeague[lang],
-                                g_resultsLeagues[lang][g_raceTrackStyle563CE8 + 1]);
+                                g_resultsLeagues[lang][g_raceTrackStyle + 1]);
                         RESULTS_FONT_ALIGN(g_SystemFonts[7]) = 1;
-                        Font_DrawText(frame.text, g_SystemFonts[7], g_gameWidth553000 / 2,
-                                      (int32_t)((double)g_gameHeight563C10 * g_resultsTextScale + g_resultsNextLeagueLine));
+                        Font_DrawText(frame.text, g_SystemFonts[7], g_gameWidth / 2,
+                                      (int32_t)((double)g_gameHeight * g_resultsTextScale + g_resultsNextLeagueLine));
                         RESULTS_FONT_ALIGN(g_SystemFonts[7]) = 0;
                     }
                 } else {
                     RESULTS_FONT_ALIGN(g_SystemFonts[7]) = 1;
                     lang = *(int32_t *)(settings + 0x593);
                     sprintf(frame.text, g_resultsGoldRequired[lang][0]);
-                    Font_DrawText(frame.text, g_SystemFonts[7], g_gameWidth553000 / 2,
-                                  (int32_t)((double)g_gameHeight563C10 * g_resultsTextScale + g_resultsGoldFirst));
+                    Font_DrawText(frame.text, g_SystemFonts[7], g_gameWidth / 2,
+                                  (int32_t)((double)g_gameHeight * g_resultsTextScale + g_resultsGoldFirst));
                     lang = *(int32_t *)(settings + 0x593);
                     sprintf(frame.text, g_resultsGoldRequired[lang][1]);
-                    Font_DrawText(frame.text, g_SystemFonts[7], g_gameWidth553000 / 2,
-                                  (int32_t)((double)g_gameHeight563C10 * g_resultsTextScale + g_resultsGoldSecond));
+                    Font_DrawText(frame.text, g_SystemFonts[7], g_gameWidth / 2,
+                                  (int32_t)((double)g_gameHeight * g_resultsTextScale + g_resultsGoldSecond));
                     RESULTS_FONT_ALIGN(g_SystemFonts[7]) = 0;
                 }
             }
@@ -894,18 +894,18 @@ int32_t Race_UpdateResultsUi(void)
                 RESULTS_FONT_ALIGN(g_SystemFonts[6]) = 1;
                 lang = *(int32_t *)(settings + 0x593);
                 Font_DrawText(g_resultsContinue[lang], g_SystemFonts[6],
-                              g_gameWidth553000 / 2, g_gameHeight563C10 - 0xa);
+                              g_gameWidth / 2, g_gameHeight - 0xa);
                 RESULTS_FONT_ALIGN(g_SystemFonts[6]) = 0;
             } else {
                 RESULTS_FONT_ALIGN(g_SystemFonts[7]) = 1;
                 lang = *(int32_t *)(settings + 0x593);
                 Font_DrawText(g_resultsContinue[lang], g_SystemFonts[7],
-                              g_gameWidth553000 / 2, g_gameHeight563C10 - 0x14);
+                              g_gameWidth / 2, g_gameHeight - 0x14);
                 RESULTS_FONT_ALIGN(g_SystemFonts[7]) = 0;
             }
 
             for (i = 0; i < 6; ++i) {
-                if (g_resetHudTimers6192A0[i] > 12 && *(int32_t *)(r0 + 0x5d4) < 20) {
+                if (g_resetHudTimers[i] > 12 && *(int32_t *)(r0 + 0x5d4) < 20) {
                     uint8_t *p0;
                     int32_t px, py;
                     double rx, ry;
@@ -917,12 +917,12 @@ int32_t Race_UpdateResultsUi(void)
                     p0 = (uint8_t *)g_pGamePlayers;
                     py = (*(int32_t *)(p0 + 0x38) - *(int32_t *)(p0 + 0x30)) / 2;
                     g_hudFinishY[i] = (int32_t)(ry * (double)g_hudFinishTransform.scale + (double)py);
-                    if (g_resetHudTimers6192A0[i] >= 100u)
-                        g_resetHudTimers6192A0[i] = (uint32_t)(int32_t)((double)Random_GetUnitFloat() * g_resultsParticleFrames);
+                    if (g_resetHudTimers[i] >= 100u)
+                        g_resetHudTimers[i] = (uint32_t)(int32_t)((double)Random_GetUnitFloat() * g_resultsParticleFrames);
                     else
-                        g_resetHudTimers6192A0[i] = 0;
+                        g_resetHudTimers[i] = 0;
                 }
-                if (g_resetHudTimers6192A0[i] < 13u) {
+                if (g_resetHudTimers[i] < 13u) {
                     g_hudFinishTransform.angle_radians = 0.0f;
                     g_hudFinishTransform.scale = 0.5f;
                     frame.position.x = g_hudFinishX[i] << 8;
@@ -939,12 +939,12 @@ int32_t Race_UpdateResultsUi(void)
         uint8_t *r0, *player_ptr, *racer_ptr;
 
         results_clear_surface();
-        Gfx_ConfigureDispatch(g_pGameSurfaceBuffer563D40, 0x140, 0x140, 0x1e0, 8);
+        Gfx_ConfigureDispatch(g_pGameSurfaceBuffer, 0x140, 0x140, 0x1e0, 8);
         g_spriteRenderLookup = g_pGameColorLookup;
         lang = *(int32_t *)(settings + 0x593);
         title_w = Font_GetTextWidth(g_resultsTotalScore[lang], g_SystemFonts[1]);
         Menu_AddBackgroundNode(0x93 - title_w / 2, 0, title_w, 1, 0);
-        Menu_DrawBackground(g_pGameSurfaceBuffer563D40, 0x140);
+        Menu_DrawBackground(g_pGameSurfaceBuffer, 0x140);
         Menu_ClearBackgroundNodes();
 
         RESULTS_FONT_ALIGN(g_SystemFonts[1]) = 1;
@@ -956,7 +956,7 @@ int32_t Race_UpdateResultsUi(void)
             racer_ptr = (uint8_t *)g_pGameRacerStates + (uint32_t)i * RESULTS_RACER_STRIDE;
             g_resultsRankedPlayers[i] = i;
             g_resultsTotalPoints[i] = (int32_t)((uint32_t)g_ghostSavePointWords[*(int32_t *)(racer_ptr + 0x3a0)] +
-                                                g_resetSavedPositions563D00[i]);
+                                                g_resetSavedPositions[i]);
         }
 
         for (pass = g_NumRacers; pass >= 0; --pass) {
@@ -974,13 +974,13 @@ int32_t Race_UpdateResultsUi(void)
             }
         }
 
-        half_h = g_gameHeight563C10 / 2;
-        eighth_h = g_gameHeight563C10 / 8;
+        half_h = g_gameHeight / 2;
+        eighth_h = g_gameHeight / 8;
         r0 = (uint8_t *)g_pGameRacerStates;
         p2_total = (int32_t)((uint32_t)g_ghostSavePointWords[*(int32_t *)(r0 + RESULTS_RACER_STRIDE + 0x3a0)] +
-                             g_resetSavedPositions563D00[1]);
+                             g_resetSavedPositions[1]);
         p1_total = (int32_t)((uint32_t)g_ghostSavePointWords[*(int32_t *)(r0 + 0x3a0)] +
-                             g_resetSavedPositions563D00[0]);
+                             g_resetSavedPositions[0]);
         if (p2_total > p1_total) {
             top_player = 1;
             bot_player = 0;
@@ -1003,7 +1003,7 @@ int32_t Race_UpdateResultsUi(void)
         g_hudFinishTransform.scale = (g_gameResolutionMode == 0) ? 0.5f : 1.0f;
         g_hudFinishTransform.angle_radians = 0.0f;
         if (top_rank < 3) {
-            Gfx_DrawDispatch(g_raceHudAlternateHandles[g_raceTrackStyle563CE8][top_rank],
+            Gfx_DrawDispatch(g_raceHudAlternateHandles[g_raceTrackStyle][top_rank],
                              &frame.position, (const GfxSpriteTransform *)&g_hudFinishTransform);
         }
 
@@ -1011,7 +1011,7 @@ int32_t Race_UpdateResultsUi(void)
         frame.position.y = (y_mid - 0xf) << 8;
         Gfx_DrawDispatch(g_raceHudResultHandles[top_rank], &frame.position, 0);
         Menu_AddBackgroundNode(0x64, 0, 0x2d, y_mid - 0x17, 0);
-        Menu_DrawBackground(g_pGameSurfaceBuffer563D40, 0x140);
+        Menu_DrawBackground(g_pGameSurfaceBuffer, 0x140);
         Menu_ClearBackgroundNodes();
 
         player_ptr = (uint8_t *)g_pGamePlayers + (uint32_t)top_player * RESULTS_PLAYER_STRIDE;
@@ -1024,10 +1024,10 @@ int32_t Race_UpdateResultsUi(void)
         lang = *(int32_t *)(settings + 0x593);
         sprintf(frame.text, g_resultsPointsFormat[lang],
                 (int32_t)((uint32_t)g_ghostSavePointWords[*(int32_t *)(racer_ptr + 0x3a0)] +
-                          g_resetSavedPositions563D00[top_player]));
+                          g_resetSavedPositions[top_player]));
         text_w = Font_GetTextWidth(frame.text, g_SystemFonts[1]);
         Menu_AddBackgroundNode(0xaf, 0, text_w, y_mid - 0x17, 0);
-        Menu_DrawBackground(g_pGameSurfaceBuffer563D40, 0x140);
+        Menu_DrawBackground(g_pGameSurfaceBuffer, 0x140);
         Menu_ClearBackgroundNodes();
         RESULTS_FONT_ALIGN(g_SystemFonts[1]) = 1;
         Font_DrawText(frame.text, g_SystemFonts[1], text_w / 2 + 0xbc, y_mid - 0xb);
@@ -1046,7 +1046,7 @@ int32_t Race_UpdateResultsUi(void)
         g_hudFinishTransform.scale = (g_gameResolutionMode == 0) ? 0.5f : 1.0f;
         g_hudFinishTransform.angle_radians = 0.0f;
         if (bot_rank < 3) {
-            Gfx_DrawDispatch(g_raceHudAlternateHandles[g_raceTrackStyle563CE8][bot_rank],
+            Gfx_DrawDispatch(g_raceHudAlternateHandles[g_raceTrackStyle][bot_rank],
                              &frame.position, (const GfxSpriteTransform *)&g_hudFinishTransform);
         }
 
@@ -1055,7 +1055,7 @@ int32_t Race_UpdateResultsUi(void)
         Gfx_DrawDispatch(g_raceHudResultHandles[bot_rank], &frame.position, 0);
         y_mid = half_h + eighth_h + 7;
         Menu_AddBackgroundNode(0x64, 0, 0x2d, y_mid, 0);
-        Menu_DrawBackground(g_pGameSurfaceBuffer563D40, 0x140);
+        Menu_DrawBackground(g_pGameSurfaceBuffer, 0x140);
         Menu_ClearBackgroundNodes();
 
         player_ptr = (uint8_t *)g_pGamePlayers + (uint32_t)bot_player * RESULTS_PLAYER_STRIDE;
@@ -1068,30 +1068,30 @@ int32_t Race_UpdateResultsUi(void)
         lang = *(int32_t *)(settings + 0x593);
         sprintf(frame.text, g_resultsPointsFormat[lang],
                 (int32_t)((uint32_t)g_ghostSavePointWords[*(int32_t *)(racer_ptr + 0x3a0)] +
-                          g_resetSavedPositions563D00[bot_player]));
+                          g_resetSavedPositions[bot_player]));
         text_w = Font_GetTextWidth(frame.text, g_SystemFonts[1]);
         Menu_AddBackgroundNode(0xaf, 0, text_w, y_mid, 0);
-        Menu_DrawBackground(g_pGameSurfaceBuffer563D40, 0x140);
+        Menu_DrawBackground(g_pGameSurfaceBuffer, 0x140);
         Menu_ClearBackgroundNodes();
         RESULTS_FONT_ALIGN(g_SystemFonts[1]) = 1;
         Font_DrawText(frame.text, g_SystemFonts[1], text_w / 2 + 0xbc, half_h + eighth_h + 0x13);
         RESULTS_FONT_ALIGN(g_SystemFonts[1]) = 0;
 
         results_restore_display();
-        Race_ShadeBlit(g_pGameSurfaceBuffer563D40, 0, 0, 0x140, g_gameHeight563C10,
-                       g_gameSurfaceBuffer563DB0, g_gameWidth553000 / 2 - 0xa0, 0,
-                       g_pShadeTable5DFE64, 0x140, g_gameWidth553000);
+        Race_ShadeBlit(g_pGameSurfaceBuffer, 0, 0, 0x140, g_gameHeight,
+                       g_gameSurfaceBuffer, g_gameWidth / 2 - 0xa0, 0,
+                       g_pShadeTable, 0x140, g_gameWidth);
 
         if (g_gameResolutionMode == 0) {
             RESULTS_FONT_ALIGN(g_SystemFonts[6]) = 1;
             lang = *(int32_t *)(settings + 0x593);
-            Font_DrawText(g_resultsContinue[lang], g_SystemFonts[6], 0xa0, g_gameHeight563C10 - 0xa);
+            Font_DrawText(g_resultsContinue[lang], g_SystemFonts[6], 0xa0, g_gameHeight - 0xa);
             RESULTS_FONT_ALIGN(g_SystemFonts[6]) = 0;
         } else {
             RESULTS_FONT_ALIGN(g_SystemFonts[7]) = 1;
             lang = *(int32_t *)(settings + 0x593);
             Font_DrawText(g_resultsContinue[lang], g_SystemFonts[7],
-                          g_gameWidth553000 / 2, g_gameHeight563C10 - 0x10);
+                          g_gameWidth / 2, g_gameHeight - 0x10);
             RESULTS_FONT_ALIGN(g_SystemFonts[7]) = 0;
         }
     }
@@ -1102,8 +1102,8 @@ int32_t Race_UpdateResultsUi(void)
         int32_t y2 = 0x57;
         int32_t sy = row_y - 0x1a;
 
-        if (g_raceOrderingModeFlag553068 == 1 &&
-            results_le_or_unord((double)(g_ghostBestTime525E44 / 100), g_raceTime553090)) {
+        if (g_raceOrderingModeFlag == 1 &&
+            results_le_or_unord((double)(g_ghostBestTime / 100), g_raceTime)) {
             rows++;
         }
 
@@ -1113,63 +1113,63 @@ int32_t Race_UpdateResultsUi(void)
                 if (place - i == 1)
                     break;
             }
-            if (g_raceOrderingModeFlag553068 == 1 && j == g_NumRacers)
+            if (g_raceOrderingModeFlag == 1 && j == g_NumRacers)
                 j = 0;
 
-            if (j < g_NumRacers && g_PlayerCarChoice > 0 && g_PlayerCarChoice < 6 && g_resetWord54F978 == 1) {
-                int32_t w = g_gameWidth553000;
-                int32_t pos = (int32_t)g_resetRacePosition54F9D0;
-                if (g_gameMode527F6C == 3) {
+            if (j < g_NumRacers && g_PlayerCarChoice > 0 && g_PlayerCarChoice < 6 && g_resultsCarPreviewToggle == 1) {
+                int32_t w = g_gameWidth;
+                int32_t pos = (int32_t)g_resetRacePosition;
+                if (g_gameMode == 3) {
                     if (pos == i) {
-                        Race_ShadeBlit(g_pGameSurfaceBuffer563D40, 0, y2 - 0x36, g_resetTurbo5DB038, y2,
-                                       g_gameSurfaceBuffer563DB0, w / 2 - 0xa0, sy,
-                                       g_pShadeTable5DFE64, 0x140, w);
+                        Race_ShadeBlit(g_pGameSurfaceBuffer, 0, y2 - 0x36, g_resetTurbo, y2,
+                                       g_gameSurfaceBuffer, w / 2 - 0xa0, sy,
+                                       g_pShadeTable, 0x140, w);
                     } else if (pos < i) {
                         if ((i & 1) == 0) {
-                            Race_ShadeBlit(g_pGameSurfaceBuffer563D40, 0x37, y2 - 0x36, 0x73, y2,
-                                           g_gameSurfaceBuffer563DB0, w / 2 - 0x69, sy,
-                                           g_pShadeTable5DFE64, 0x140, w);
+                            Race_ShadeBlit(g_pGameSurfaceBuffer, 0x37, y2 - 0x36, 0x73, y2,
+                                           g_gameSurfaceBuffer, w / 2 - 0x69, sy,
+                                           g_pShadeTable, 0x140, w);
                         } else {
-                            Race_ShadeBlit(g_pGameSurfaceBuffer563D40, 0xcd, y2 - 0x36, 0x109, y2,
-                                           g_gameSurfaceBuffer563DB0, w / 2 + 0x2d, sy,
-                                           g_pShadeTable5DFE64, 0x140, w);
+                            Race_ShadeBlit(g_pGameSurfaceBuffer, 0xcd, y2 - 0x36, 0x109, y2,
+                                           g_gameSurfaceBuffer, w / 2 + 0x2d, sy,
+                                           g_pShadeTable, 0x140, w);
                         }
-                        Race_ShadeBlit(g_pGameSurfaceBuffer563D40, 0x69, y2 - 0x27, 0xd7, y2 - 0xf,
-                                       g_gameSurfaceBuffer563DB0, g_gameWidth553000 / 2 - 0x37, sy + 0xf,
-                                       g_pShadeTable5DFE64, 0x140, g_gameWidth553000);
+                        Race_ShadeBlit(g_pGameSurfaceBuffer, 0x69, y2 - 0x27, 0xd7, y2 - 0xf,
+                                       g_gameSurfaceBuffer, g_gameWidth / 2 - 0x37, sy + 0xf,
+                                       g_pShadeTable, 0x140, g_gameWidth);
                     }
                 } else {
                     if (pos == i) {
-                        Race_ShadeBlit(g_pGameSurfaceBuffer563D40, 0, y2 - 0x36, g_resetTurbo5DB038, y2,
-                                       g_gameSurfaceBuffer563DB0, w / 2 - 0xa0, sy,
-                                       g_pShadeTable5DFE64, 0x140, w);
+                        Race_ShadeBlit(g_pGameSurfaceBuffer, 0, y2 - 0x36, g_resetTurbo, y2,
+                                       g_gameSurfaceBuffer, w / 2 - 0xa0, sy,
+                                       g_pShadeTable, 0x140, w);
                     } else if (pos > i) {
                         if (g_PlayerCarChoice == 1) {
                             if ((i & 1) == 0) {
-                                Race_ShadeBlit(g_pGameSurfaceBuffer563D40, 0, y2 - 0x36, 0x32, y2,
-                                               g_gameSurfaceBuffer563DB0, w / 2 - 0xa0, sy,
-                                               g_pShadeTable5DFE64, 0x140, w);
+                                Race_ShadeBlit(g_pGameSurfaceBuffer, 0, y2 - 0x36, 0x32, y2,
+                                               g_gameSurfaceBuffer, w / 2 - 0xa0, sy,
+                                               g_pShadeTable, 0x140, w);
                             } else {
-                                Race_ShadeBlit(g_pGameSurfaceBuffer563D40, 0x10e, y2 - 0x36, 0x140, y2,
-                                               g_gameSurfaceBuffer563DB0, w / 2 + 0x6e, sy,
-                                               g_pShadeTable5DFE64, 0x140, w);
+                                Race_ShadeBlit(g_pGameSurfaceBuffer, 0x10e, y2 - 0x36, 0x140, y2,
+                                               g_gameSurfaceBuffer, w / 2 + 0x6e, sy,
+                                               g_pShadeTable, 0x140, w);
                             }
-                            Race_ShadeBlit(g_pGameSurfaceBuffer563D40, 0x32, y2 - 0x27, 0x10e, y2 - 0xf,
-                                           g_gameSurfaceBuffer563DB0, g_gameWidth553000 / 2 - 0x6e, sy + 0xf,
-                                           g_pShadeTable5DFE64, 0x140, g_gameWidth553000);
+                            Race_ShadeBlit(g_pGameSurfaceBuffer, 0x32, y2 - 0x27, 0x10e, y2 - 0xf,
+                                           g_gameSurfaceBuffer, g_gameWidth / 2 - 0x6e, sy + 0xf,
+                                           g_pShadeTable, 0x140, g_gameWidth);
                         } else if (g_PlayerCarChoice == 3 || g_PlayerCarChoice == 5) {
                             if ((i & 1) == 0) {
-                                Race_ShadeBlit(g_pGameSurfaceBuffer563D40, 0x1e, y2 - 0x36, 0x50, y2,
-                                               g_gameSurfaceBuffer563DB0, w / 2 - 0x82, sy,
-                                               g_pShadeTable5DFE64, 0x140, w);
+                                Race_ShadeBlit(g_pGameSurfaceBuffer, 0x1e, y2 - 0x36, 0x50, y2,
+                                               g_gameSurfaceBuffer, w / 2 - 0x82, sy,
+                                               g_pShadeTable, 0x140, w);
                             } else {
-                                Race_ShadeBlit(g_pGameSurfaceBuffer563D40, 0xed, y2 - 0x36, 0x122, y2,
-                                               g_gameSurfaceBuffer563DB0, w / 2 + 0x4d, sy,
-                                               g_pShadeTable5DFE64, 0x140, w);
+                                Race_ShadeBlit(g_pGameSurfaceBuffer, 0xed, y2 - 0x36, 0x122, y2,
+                                               g_gameSurfaceBuffer, w / 2 + 0x4d, sy,
+                                               g_pShadeTable, 0x140, w);
                             }
-                            Race_ShadeBlit(g_pGameSurfaceBuffer563D40, 0x50, y2 - 0x27, 0xed, y2 - 0xf,
-                                           g_gameSurfaceBuffer563DB0, g_gameWidth553000 / 2 - 0x50, sy + 0xf,
-                                           g_pShadeTable5DFE64, 0x140, g_gameWidth553000);
+                            Race_ShadeBlit(g_pGameSurfaceBuffer, 0x50, y2 - 0x27, 0xed, y2 - 0xf,
+                                           g_gameSurfaceBuffer, g_gameWidth / 2 - 0x50, sy + 0xf,
+                                           g_pShadeTable, 0x140, g_gameWidth);
                         }
                     }
                 }
@@ -1184,12 +1184,12 @@ int32_t Race_UpdateResultsUi(void)
         Race_DrawResultsPrompt();
 
     g_menuRasterContext.command_list = (int32_t)(uint32_t)g_lisaDrawCommands;
-    g_menuRasterContext.framebuffer = g_gameSurfaceBuffer563DB0;
-    g_menuRasterContext.secondary_buffer = g_gameSurfaceBuffer563DB0;
+    g_menuRasterContext.framebuffer = g_gameSurfaceBuffer;
+    g_menuRasterContext.secondary_buffer = g_gameSurfaceBuffer;
     g_menuRasterContext.lookup = g_pActiveTAB;
     g_menuRasterContext.left = 0;
     g_menuRasterContext.top = 0;
-    g_menuRasterContext.right = g_gameWidth553000 - 1;
-    g_menuRasterContext.bottom = g_gameHeight563C10 - 1;
-    return g_gameHeight563C10 - 1;
+    g_menuRasterContext.right = g_gameWidth - 1;
+    g_menuRasterContext.bottom = g_gameHeight - 1;
+    return g_gameHeight - 1;
 }

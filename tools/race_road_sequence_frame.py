@@ -25,7 +25,7 @@ def verify_object(coff, original, addresses):
         raise ValueError('Road-sequence FPO requires the complete matching body')
 
     plc = addresses['_g_pActivePLC']
-    candidates = addresses['_g_roadCandidateCount553074']
+    candidates = addresses['_g_roadCandidateCount']
     splines = addresses['_g_TrackSplineCount']
     instructions = list(Cs(CS_ARCH_X86, CS_MODE_32).disasm(code, va))
     operations = [(i.mnemonic, i.op_str) for i in instructions]

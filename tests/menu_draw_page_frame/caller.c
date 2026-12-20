@@ -6,10 +6,10 @@
 
 extern volatile int32_t g_menuAudioEnabled;
 extern volatile int32_t g_menuNetworkPageFrames;
-extern volatile int32_t g_menuUnknown4be58c;
-extern volatile int32_t g_menuUnknown4bf554;
-extern volatile int32_t g_menuUnknown4be728;
-extern volatile int32_t g_menuUnknown4be6d8;
+extern volatile int32_t g_menuStateSlot08;
+extern volatile int32_t g_menuStateSlot54;
+extern volatile int32_t g_menuStateSlot37;
+extern volatile int32_t g_menuStateSlot32;
 extern volatile MenuStoredDouble g_menuTimer850;
 extern volatile MenuStoredDouble g_menuTimer598;
 extern volatile uint8_t g_menuResourceKeys[256];
@@ -46,12 +46,12 @@ int main(void)
     g_menuTimer598.value = 0.0;
     g_menuAudioEnabled = 0;
     g_cdTrackCount = 0;
-    g_menuUnknown4be58c = 0;
-    g_menuUnknown4bf554 = 0;
-    g_menuUnknown4be728 = 0;
-    g_menuUnknown4be6d8 = 0;
+    g_menuStateSlot08 = 0;
+    g_menuStateSlot54 = 0;
+    g_menuStateSlot37 = 0;
+    g_menuStateSlot32 = 0;
     g_menuNetworkPageFrames = 5;
-    g_menuUnknown4be710[0] = 0;
+    g_menuStateSlot33[0] = 0;
     g_menuPersistentSettings.player1_custom_name[0] = 0;
     g_menuPersistentSettings.driver_names[0][0] = 0;
     g_menuPersistentSettings.unknown_4bf6a3 = 1;
@@ -63,7 +63,7 @@ int main(void)
     if (g_menuPersistentSettings.player1_custom_name[0] != ' ') return fail(3);
     if (g_menuPersistentSettings.driver_names[0][0] != ' ') return fail(4);
     if (g_joystickDevices[0].enabled != 1 || g_joystickDevices[1].enabled != 0) return fail(5);
-    if (g_menuUnknown4be710[0] != 2 || g_menuNetworkPageFrames != 0) return fail(6);
+    if (g_menuStateSlot33[0] != 2 || g_menuNetworkPageFrames != 0) return fail(6);
 
     g_menuPageRuntime.saved_editor_mode = 1;
     Menu_DrawPageFrame();

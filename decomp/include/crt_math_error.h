@@ -19,7 +19,7 @@ typedef char CrtMathRecordArgument1[(offsetof(CrtMathErrorRecord,argument1)==8)?
 typedef char CrtMathRecordArgument2[(offsetof(CrtMathErrorRecord,argument2)==16)?1:-1];
 typedef char CrtMathRecordResult[(offsetof(CrtMathErrorRecord,result)==24)?1:-1];
 extern CrtMathFunctionName g_crtMathFunctionNames[27];
-extern volatile unsigned int g_crtMathPolicy4BC918;
+extern volatile unsigned int g_crtMathPolicy;
 int __cdecl __errcode(unsigned int flags);
 int __cdecl __set_errno(int type);
 const char *__cdecl __get_fname(int operation);

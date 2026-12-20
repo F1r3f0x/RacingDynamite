@@ -21,7 +21,7 @@ int main(void)
     g_pGameRacerStates = s_racers;
     g_pVehicleCameraStates = s_cams;
     g_pGamePlayers = s_players;
-    g_raceTrackStyle563CE8 = 0;
+    g_raceTrackStyle = 0;
     g_racePowertrainBoostEnabled = 0;
     g_RaceTimer_P2 = -1.0;
     *(int32_t *)(s_racers + 0x27c) = 1;

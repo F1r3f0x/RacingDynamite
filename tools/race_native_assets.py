@@ -234,7 +234,7 @@ def original_frame(name, code, va, addresses):
                     ('pop','edi'), ('pop','esi'), ('pop','ebx'), ('add','esp, 8'), ('ret','')]
     elif name == GHOST:
         prologue = [('sub','esp, 0x30'),
-                    ('mov',f"eax, dword ptr [{addresses['_g_raceTrialLimitFlag563C60']:#x}]"),
+                    ('mov',f"eax, dword ptr [{addresses['_g_raceTrialLimitFlag']:#x}]"),
                     ('cmp','eax, 1'), ('nop',''), *(('push',reg) for reg in r.saved)]
         epilogue = [*restore, ('add','esp, 0x30'), ('ret','')]
     else:

@@ -6,7 +6,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-extern char * volatile g_raceSettingsFilename494AD8;
+extern char * volatile g_raceSettingsFilename;
 extern int32_t g_cdTrackCount;
 static unsigned char settings[0x1bb];
 
@@ -17,7 +17,7 @@ static void inspect_settings(void)
     if (!p || strcmp((const char *)p + 60, "Pilot") ||
         strcmp((const char *)p + 76 + 60, "Copilot") ||
         p[28] != 22 || p[29] != 11 || p[76 + 28] != 44 || p[76 + 29] != 33 ||
-        g_raceFallbackOrder[0] != 7 || g_raceOrderingModeFlag553068 != 1)
+        g_raceFallbackOrder[0] != 7 || g_raceOrderingModeFlag != 1)
         ExitProcess(46);
     ExitProcess(g_CurrentCdTrackNumber == 1 ? 0 : 47);
 }
@@ -40,9 +40,9 @@ int main(void)
     settings[0x187] = 33;
     settings[0x188] = 44;
     g_cdTrackCount = 0;
-    g_raceSettingsFilename494AD8 = "settings.bin";
+    g_raceSettingsFilename = "settings.bin";
     g_logEchoToStdout = 1;
-    file = fopen(g_raceSettingsFilename494AD8, "wb");
+    file = fopen(g_raceSettingsFilename, "wb");
     if (!file || fwrite(settings, 1, sizeof(settings), file) != sizeof(settings) ||
         fclose(file) || !Mem_InitPools() || !Log_Init() || atexit(inspect_settings))
         return 45;

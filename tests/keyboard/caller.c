@@ -130,7 +130,7 @@ int main(void)
     g_pGamePlayers = NULL;
     g_raceControlRawFirst = g_raceControlRawSecond = 77;
     for (i = 0; i < 16; ++i)
-        g_variable5531D0[i] = 0xff;
+        g_raceControlCache[i] = 0xff;
     __try {
         Input_DispatchActiveControl();
         return 46;
@@ -138,7 +138,7 @@ int main(void)
         if (g_raceControlRawFirst || g_raceControlRawSecond)
             return 43;
         for (i = 0; i < 16; ++i)
-            if (g_variable5531D0[i])
+            if (g_raceControlCache[i])
                 return 47;
     }
     return 0;

@@ -22,11 +22,11 @@ class ProgressOracle(OriginalImage):
         self.targets = dict(_Font_GetTextWidth=WIDTH, __ftol=FTOL, _Race_ShadeBlit=BLIT,
                             _Race_PresentScreen=PRESENT)
         self.runtime = locked_conversion(root, self.image)
-        self.bindings = dict(_g_variable525E94=BACKGROUND, _g_gameWidth553000=STRIDE,
-                             _g_gameSurfaceBuffer563DB0=FRAME, _g_SystemFonts=FONT,
-                             _g_gameSavedSettings=SETTINGS, _g_variable4953B8=LABELS,
-                             _g_raceLoadingProgressFactor=FACTOR, _g_pGameSurfaceBuffer563D40=SOURCE,
-                             _g_pShadeTable5DFE64=SHADE)
+        self.bindings = dict(_g_pLoadingScreenPicture=BACKGROUND, _g_gameWidth=STRIDE,
+                             _g_gameSurfaceBuffer=FRAME, _g_SystemFonts=FONT,
+                             _g_gameSavedSettings=SETTINGS, _g_raceLocalizedLoadingLabels=LABELS,
+                             _g_raceLoadingProgressFactor=FACTOR, _g_pGameSurfaceBuffer=SOURCE,
+                             _g_pShadeTable=SHADE)
         assert self.image[FACTOR-BASE:FACTOR-BASE+8] == struct.pack('<Q', 0x3f885f06f6944673)
         labels = (b'LOADING', b'LADE...', b'CARICAMENTO', b'CARGANDO', b'LADDAR', b'CHARGEMENT')
         assert self.image[LABELS-BASE:LABELS-BASE+180] == b''.join(s.ljust(30, b'\0') for s in labels)

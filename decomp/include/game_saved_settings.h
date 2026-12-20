@@ -11,7 +11,7 @@
  */
 extern volatile MenuPersistentSettings g_gameSavedSettings;
 #define g_AudioCdTrackMode (g_gameSavedSettings.unknown_4bf677) /* VA00639497 */
-#define g_variable63949B (g_gameSavedSettings.unknown_4bf67b)  /* VA0063949B */
+#define g_savedCdAudioEnabled (g_gameSavedSettings.unknown_4bf67b)  /* VA0063949B */
 #define g_raceTrackResults ((volatile uint8_t *)(void *)&g_gameSavedSettings + 0x1bbu) /* VA0063955B */
 #define g_gameLanguageId (*(volatile int32_t *)(void *)&g_gameSavedSettings.menu_setting_difficulty) /* VA00639933 */
 
