@@ -1,0 +1,45 @@
+{
+  "rva": 251200,
+  "symbol": "sub_0043D540",
+  "owner": "decomp/src/race.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "race-vehicle-objects-v1",
+  "scope": "Compare vehicle body/wheel/shadow/name descriptor update (wheel vertex transforms for 2-wheel and 4-wheel articulated branches, model 7 branch, shadow bounds clamping, and remote name placement/update) against 0x43D540. Mutate shadow_x = 28000.0 clamp to 12345.0.",
+  "assumptions": [
+    "Windows x86 cdecl ABI with empty x87 stack on entry and masked FP exceptions."
+  ],
+  "exclusions": [
+    "Downstream Lisa_UpdateObjectSpatialGrid, Lisa_MoveDynamicObject, and Log_Printf bodies (stubbed in Unicorn oracle; Lisa_UpdateObjectSpatialGrid linked and exercised natively in caller.c) and end-to-end gameplay."
+  ],
+  "fixtures": {
+    "tests/race_vehicle_objects/run.py": "0dc016de01dba47ab7151617b0fe60e549a25d2dd9d158d35791ed150683e27c",
+    "tests/race_vehicle_objects/caller.c": "3e322a4311ec81e00f8d68a559798198a4ea3f9326d7e32375278efce7db9109",
+    "tests/integer_edges/run.py": "358d6a88b96fca49e4da817f5f6766bd7e94ef09abccff1404cb66cbf3b25dfb",
+    "tests/font_scan/contract.py": "cbf095437b152f8ff33f0a735545b43c35afc7266c56aa34692858ef423128f4",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_harness_v2.py": "6d1d0b94e244847d7cf02e4edf0c2e385d6382aacfc1a9dddf38cfc4b44f2715",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82",
+    "tools/matching_core.py": "56bd7503aa01043143cef4193d8fdb48a2b4a35598776716fec28171c6c1d42c",
+    "tools/vendor_runtime.py": "746ce6e23d58a049150d14a811f75c2ea5fd51916817ee276c593271e7aca17b",
+    "tools/windows_tracking.py": "9c9c4fcf86246173048f5aab5f50ab1eba1218f6567c207fe91b8a574a701a38",
+    "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
+  },
+  "review": {
+    "commit": "0143561a970891a386de56541b3186f4e647f757",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/race-batch-3-v1",
+    "result": "build/race-vehicle-objects/9bd62436655f4353a025706e1503d7b4/result.json",
+    "result_sha256": "e66ec20ef6141554faeaa2755887123ae3804d87ee612cdcb750cc3ddf242f97",
+    "owner_sha256": "f512241208ab8aa409187e03ee5139eca328de4bc96ea95490177129dabff4c2",
+    "link_report_sha256": "42aff7bef67fa7e31a36d75500749589f57697f94ef0fdf7e4820fb9e24f11fc",
+    "cases_sha256": "bab09b37c20dc0350f818660498d099bb68f788edb25ac6d2215032ff35f3727",
+    "cases": 5,
+    "mutation_detections": 1,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 86
+    }
+  }
+}

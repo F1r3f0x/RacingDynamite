@@ -3540,272 +3540,58 @@ extern int32_t g_raceEffectFrames498118[9][4];
 typedef char RaceEffectFrameView144[(sizeof(g_raceEffectFrames498118) == 144) ? 1 : -1];
 
 /* @original sub_00444450 (IGN_WIN.EXE @ 0x00444450, original source unknown)
- * Private x87 exception: preserve intrinsic remainder input order, unordered
- * probability acceptance and extended velocity arithmetic at the _ftol calls.
+ * Pure C behavioral port of periodic exhaust/smoke particle spawner.
  */
-/* Complete native schedule; see windows_vehicle_effects_native.md. */
-__declspec(naked)
 void sub_00444450(void)
 {
-    /* Borrowed native stack view; no C runtime storage is allocated. */
-    typedef struct PeriodicEffectNativeFrame {
-        unsigned int saved_ebp, saved_edi, saved_ebx;
-        void *return_address;
-    } PeriodicEffectNativeFrame;
-    enum {
-        PE_WORD=sizeof(unsigned int),
-        PE_FRAME_BYTES=offsetof(PeriodicEffectNativeFrame,return_address),
-        PE_LOCAL_BYTES=PE_FRAME_BYTES-3*PE_WORD,
-        PE_S_TYPE=offsetof(SceneryParticle,type),
-        PE_S_POS_X=offsetof(SceneryParticle,pos_x),
-        PE_S_POS_Y=offsetof(SceneryParticle,pos_y),
-        PE_S_POS_Z=offsetof(SceneryParticle,pos_z),
-        PE_S_VEL_X=offsetof(SceneryParticle,vel_x),
-        PE_S_VEL_Y=offsetof(SceneryParticle,vel_y),
-        PE_S_VEL_Z=offsetof(SceneryParticle,vel_z),
-        PE_S_DRAG=offsetof(SceneryParticle,drag),
-        PE_S_GRAVITY=offsetof(SceneryParticle,gravity),
-        PE_S_FIELD_24=offsetof(SceneryParticle,field_24),
-        PE_S_FIELD_28=offsetof(SceneryParticle,field_28),
-        PE_S_FIELD_2C=offsetof(SceneryParticle,field_2c),
-        PE_S_ROT_X=offsetof(SceneryParticle,rot_x),
-        PE_S_ROT_Y=offsetof(SceneryParticle,rot_y),
-        PE_S_ROT_Z=offsetof(SceneryParticle,rot_z),
-        PE_S_FIELD_3C=offsetof(SceneryParticle,field_3c),
-        PE_S_FIELD_40=offsetof(SceneryParticle,field_40),
-        PE_S_FIELD_44=offsetof(SceneryParticle,field_44),
-        PE_S_FIELD_48=offsetof(SceneryParticle,field_48),
-        PE_S_FIELD_4C=offsetof(SceneryParticle,field_4c),
-        PE_S_LIFE=offsetof(SceneryParticle,life),
-        PE_S_FIELD_54=offsetof(SceneryParticle,field_54),
-        PE_S_FIELD_58=offsetof(SceneryParticle,field_58)
-    };
-    typedef char PeriodicEffectNativeFrameSize[(sizeof(PeriodicEffectNativeFrame)==16)?1:-1];
-    typedef char PeriodicEffectNativeFrameFrame[(PE_WORD==4 && PE_FRAME_BYTES==12 && PE_LOCAL_BYTES==0)?1:-1];
-    typedef char PeriodicEffectNativeFrameParticle[(sizeof(SceneryParticle)==100 && sizeof(g_raceEffectFrames498118)==144 && PE_S_TYPE==0 && PE_S_POS_X==4 && PE_S_POS_Y==8 && PE_S_POS_Z==12 && PE_S_VEL_X==16 && PE_S_VEL_Y==20 && PE_S_VEL_Z==24 && PE_S_DRAG==28 && PE_S_GRAVITY==32 && PE_S_FIELD_24==36 && PE_S_FIELD_28==40 && PE_S_FIELD_2C==44 && PE_S_ROT_X==48 && PE_S_ROT_Y==52 && PE_S_ROT_Z==56 && PE_S_FIELD_3C==60 && PE_S_FIELD_40==64 && PE_S_FIELD_44==68 && PE_S_FIELD_48==72 && PE_S_FIELD_4C==76 && PE_S_LIFE==80 && PE_S_FIELD_54==84 && PE_S_FIELD_58==88)?1:-1];
-    __asm {
-        fld qword ptr [g_raceOrderingElapsedTime5285D8]
-        fld qword ptr [g_raceEffectPeriod]
-        push ebx
-        push edi
-        push ebp
-        call _CIfmod
-        call _ftol
-        mov edi, eax
-        test edi, edi
-        jne pe_return
-        call Random_GetUnitFloat
-        fmul qword ptr [g_raceEffectChanceRange]
-        mov ecx, dword ptr [g_ActiveVehicleIndex]
-        mov eax, ecx
-        shl ecx, 3
-        sub ecx, eax
-        lea ecx, [eax + ecx*4]
-        mov eax, dword ptr [g_pVehicleCameraStates]
-        shl ecx, 4
-        fld qword ptr [ecx + eax + 0x98]
-        fmul qword ptr [g_raceEffectChanceScale]
-        fcompp
-        fnstsw ax
-        test ah, 1
-        je pe_second_attempt
-        mov ebx, dword ptr [g_ActiveVehicleIndex]
-        mov eax, ebx
-        shl ebx, 8
-        add ebx, eax
-        lea ecx, [ebx + ebx*8]
-        lea ebx, [eax + ecx*2]
-        mov eax, dword ptr [g_pGameRacerStates]
-        mov edx, dword ptr [eax + ebx*4 + 0x5a8]
-        lea ebx, [eax + ebx*4]
-        cmp edx, 1
-        jne pe_second_attempt
-        mov dword ptr [g_raceParticleScratch + PE_S_TYPE], 1
-        fld qword ptr [ebx]
-        fmul qword ptr [g_raceEffectFixedScale]
-        call _ftol
-        mov dword ptr [g_raceParticleScratch + PE_S_POS_X], eax
-        fld qword ptr [ebx + 8]
-        fmul qword ptr [g_raceEffectFixedScale]
-        call _ftol
-        mov dword ptr [g_raceParticleScratch + PE_S_POS_Y], eax
-        fld qword ptr [ebx + 0x10]
-        fmul qword ptr [g_raceEffectFixedScale]
-        call _ftol
-        mov dword ptr [g_raceParticleScratch + PE_S_POS_Z], eax
-        call Random_GetUnitFloat
-        fmul qword ptr [g_raceEffectFixedScale]
-        fld qword ptr [ebx + 0x18]
-        fmul qword ptr [g_raceEffectVelocityScale]
-        fxch st(1)
-        fsub qword ptr [g_raceEffectNoiseBias]
-        mov ebx, 0x400
-        faddp st(1), st(0)
-        call _ftol
-        mov dword ptr [g_raceParticleScratch + PE_S_VEL_X], eax
-        mov dword ptr [g_raceParticleScratch + PE_S_VEL_Y], ebx
-        call Random_GetUnitFloat
-        fmul qword ptr [g_raceEffectFixedScale]
-        mov ecx, dword ptr [g_ActiveVehicleIndex]
-        mov eax, ecx
-        fsub qword ptr [g_raceEffectNoiseBias]
-        shl ecx, 8
-        add ecx, eax
-        lea edx, [ecx + ecx*8]
-        lea ebp, [eax + edx*2]
-        mov eax, dword ptr [g_pGameRacerStates]
-        fld qword ptr [eax + ebp*4 + 0x28]
-        fmul qword ptr [g_raceEffectVelocityScale]
-        faddp st(1), st(0)
-        call _ftol
-        mov dword ptr [g_raceParticleScratch + PE_S_VEL_Z], eax
-        mov dword ptr [g_raceParticleScratch + PE_S_DRAG], ebx
-        mov dword ptr [g_raceParticleScratch + PE_S_GRAVITY], 0
-        mov dword ptr [g_raceParticleScratch + PE_S_FIELD_24], 5
-        mov dword ptr [g_raceParticleScratch + PE_S_FIELD_2C], 0x3d
-        mov dword ptr [g_raceParticleScratch + PE_S_ROT_X], 0x19000
-        mov dword ptr [g_raceParticleScratch + PE_S_ROT_Z], offset g_raceEffectFrames498118
-        mov eax, 0x1000
-        mov ebx, dword ptr [g_ActiveVehicleIndex]
-        mov dword ptr [g_raceParticleScratch + PE_S_FIELD_28], eax
-        mov dword ptr [g_raceParticleScratch + PE_S_ROT_Y], eax
-        mov dword ptr [g_raceParticleScratch + PE_S_FIELD_3C], 0xffffffe7
-        mov eax, ebx
-        mov edx, dword ptr [g_pGameRacerStates]
-        shl ebx, 8
-        add ebx, eax
-        mov dword ptr [g_raceParticleScratch + PE_S_FIELD_44], 0x16
-        lea ecx, [ebx + ebx*8]
-        mov dword ptr [g_raceParticleScratch + PE_S_FIELD_40], 0xffffffce
-        lea ebx, [eax + ecx*2]
-        fld qword ptr [edx + ebx*4 + 0x108]
-        fmul qword ptr [g_raceEffectAngleScale]
-        lea ebx, [edx + ebx*4]
-        call _ftol
-        mov dword ptr [g_raceParticleScratch + PE_S_FIELD_48], eax
-        fld qword ptr [ebx + 0xf8]
-        fmul qword ptr [g_raceEffectAngleScale]
-        call _ftol
-        mov dword ptr [g_raceParticleScratch + PE_S_FIELD_4C], eax
-        fld qword ptr [ebx + 0x110]
-        fmul qword ptr [g_raceEffectAngleScale]
-        call _ftol
-        push offset g_raceParticleScratch
-        mov dword ptr [g_raceParticleScratch + PE_S_LIFE], eax
-        mov dword ptr [g_raceParticleScratch + PE_S_FIELD_54], 0
-        mov dword ptr [g_raceParticleScratch + PE_S_FIELD_58], 0x32
-        call sub_00434380
-        add esp, 4
-pe_second_attempt:
-        test edi, edi
-        jne pe_return
-        call Random_GetUnitFloat
-        fmul qword ptr [g_raceEffectChanceRange]
-        mov ecx, dword ptr [g_ActiveVehicleIndex]
-        mov eax, ecx
-        shl ecx, 3
-        sub ecx, eax
-        lea ecx, [eax + ecx*4]
-        mov eax, dword ptr [g_pVehicleCameraStates]
-        shl ecx, 4
-        fld qword ptr [ecx + eax + 0x98]
-        fmul qword ptr [g_raceEffectChanceScale]
-        fcompp
-        fnstsw ax
-        test ah, 1
-        je pe_return
-        mov edi, dword ptr [g_ActiveVehicleIndex]
-        mov eax, edi
-        shl edi, 8
-        add edi, eax
-        lea ecx, [edi + edi*8]
-        lea edi, [eax + ecx*2]
-        mov eax, dword ptr [g_pGameRacerStates]
-        mov edx, dword ptr [eax + edi*4 + 0x5a8]
-        lea edi, [eax + edi*4]
-        cmp edx, 1
-        jne pe_return
-        mov dword ptr [g_raceParticleScratch + PE_S_TYPE], 1
-        fld qword ptr [edi]
-        fmul qword ptr [g_raceEffectFixedScale]
-        call _ftol
-        mov dword ptr [g_raceParticleScratch + PE_S_POS_X], eax
-        fld qword ptr [edi + 8]
-        fmul qword ptr [g_raceEffectFixedScale]
-        call _ftol
-        mov dword ptr [g_raceParticleScratch + PE_S_POS_Y], eax
-        fld qword ptr [edi + 0x10]
-        fmul qword ptr [g_raceEffectFixedScale]
-        call _ftol
-        mov dword ptr [g_raceParticleScratch + PE_S_POS_Z], eax
-        call Random_GetUnitFloat
-        fmul qword ptr [g_raceEffectFixedScale]
-        fld qword ptr [edi + 0x18]
-        fmul qword ptr [g_raceEffectVelocityScale]
-        fxch st(1)
-        fsub qword ptr [g_raceEffectNoiseBias]
-        mov edi, 0x400
-        faddp st(1), st(0)
-        call _ftol
-        mov dword ptr [g_raceParticleScratch + PE_S_VEL_X], eax
-        mov dword ptr [g_raceParticleScratch + PE_S_VEL_Y], edi
-        call Random_GetUnitFloat
-        fmul qword ptr [g_raceEffectFixedScale]
-        mov ecx, dword ptr [g_ActiveVehicleIndex]
-        mov eax, ecx
-        fsub qword ptr [g_raceEffectNoiseBias]
-        shl ecx, 8
-        add ecx, eax
-        lea edx, [ecx + ecx*8]
-        lea ebx, [eax + edx*2]
-        mov eax, dword ptr [g_pGameRacerStates]
-        fld qword ptr [eax + ebx*4 + 0x28]
-        fmul qword ptr [g_raceEffectVelocityScale]
-        faddp st(1), st(0)
-        call _ftol
-        mov dword ptr [g_raceParticleScratch + PE_S_VEL_Z], eax
-        mov dword ptr [g_raceParticleScratch + PE_S_DRAG], edi
-        mov dword ptr [g_raceParticleScratch + PE_S_GRAVITY], 0
-        mov dword ptr [g_raceParticleScratch + PE_S_FIELD_24], 5
-        mov dword ptr [g_raceParticleScratch + PE_S_FIELD_2C], 0x3d
-        mov dword ptr [g_raceParticleScratch + PE_S_ROT_X], 0x19000
-        mov dword ptr [g_raceParticleScratch + PE_S_ROT_Z], offset g_raceEffectFrames498118
-        mov eax, 0x1000
-        mov edi, dword ptr [g_ActiveVehicleIndex]
-        mov dword ptr [g_raceParticleScratch + PE_S_FIELD_28], eax
-        mov dword ptr [g_raceParticleScratch + PE_S_ROT_Y], eax
-        mov dword ptr [g_raceParticleScratch + PE_S_FIELD_3C], 0xffffffe7
-        mov eax, edi
-        mov edx, dword ptr [g_pGameRacerStates]
-        shl edi, 8
-        add edi, eax
-        mov dword ptr [g_raceParticleScratch + PE_S_FIELD_44], 0xffffffea
-        lea ecx, [edi + edi*8]
-        mov dword ptr [g_raceParticleScratch + PE_S_FIELD_40], 0xffffffce
-        lea edi, [eax + ecx*2]
-        fld qword ptr [edx + edi*4 + 0x108]
-        fmul qword ptr [g_raceEffectAngleScale]
-        lea edi, [edx + edi*4]
-        call _ftol
-        mov dword ptr [g_raceParticleScratch + PE_S_FIELD_48], eax
-        fld qword ptr [edi + 0xf8]
-        fmul qword ptr [g_raceEffectAngleScale]
-        call _ftol
-        mov dword ptr [g_raceParticleScratch + PE_S_FIELD_4C], eax
-        fld qword ptr [edi + 0x110]
-        fmul qword ptr [g_raceEffectAngleScale]
-        call _ftol
-        push offset g_raceParticleScratch
-        mov dword ptr [g_raceParticleScratch + PE_S_LIFE], eax
-        mov dword ptr [g_raceParticleScratch + PE_S_FIELD_54], 0
-        mov dword ptr [g_raceParticleScratch + PE_S_FIELD_58], 0x32
-        call sub_00434380
-        add esp, 4
-pe_return:
-        pop ebp
-        pop edi
-        pop ebx
-        ret
+    int32_t pass;
+
+    if ((int32_t)fmod(g_raceOrderingElapsedTime5285D8, g_raceEffectPeriod) != 0) {
+        return;
+    }
+
+    for (pass = 0; pass < 2; ++pass) {
+        int32_t idx = g_ActiveVehicleIndex;
+        volatile uint8_t *cam = g_pVehicleCameraStates + (uint32_t)idx * 0x1d0u;
+        volatile uint8_t *racer = g_pGameRacerStates + (uint32_t)idx * 0x484cu;
+        double speed_scaled = *(const volatile double *)(cam + 0x98) * g_raceEffectChanceScale;
+        double roll = Random_GetUnitFloat() * g_raceEffectChanceRange;
+
+        if (!(speed_scaled < roll)) {
+            continue;
+        }
+        if (*(const volatile int32_t *)(racer + 0x5a8) != 1) {
+            continue;
+        }
+
+        g_raceParticleScratch.type = 1;
+        g_raceParticleScratch.pos_x = (int32_t)(*(const volatile double *)(racer + 0x00) * g_raceEffectFixedScale);
+        g_raceParticleScratch.pos_y = (int32_t)(*(const volatile double *)(racer + 0x08) * g_raceEffectFixedScale);
+        g_raceParticleScratch.pos_z = (int32_t)(*(const volatile double *)(racer + 0x10) * g_raceEffectFixedScale);
+        g_raceParticleScratch.vel_x = (int32_t)(
+            (Random_GetUnitFloat() * g_raceEffectFixedScale - g_raceEffectNoiseBias) +
+            *(const volatile double *)(racer + 0x18) * g_raceEffectVelocityScale);
+        g_raceParticleScratch.vel_y = 0x400;
+        g_raceParticleScratch.vel_z = (int32_t)(
+            (Random_GetUnitFloat() * g_raceEffectFixedScale - g_raceEffectNoiseBias) +
+            *(const volatile double *)(racer + 0x28) * g_raceEffectVelocityScale);
+        g_raceParticleScratch.drag = 0x400;
+        g_raceParticleScratch.gravity = 0;
+        g_raceParticleScratch.field_24 = 5;
+        g_raceParticleScratch.field_28 = 0x1000;
+        g_raceParticleScratch.field_2c = 0x3d;
+        g_raceParticleScratch.rot_x = 0x19000;
+        g_raceParticleScratch.rot_y = 0x1000;
+        g_raceParticleScratch.rot_z = (int32_t)g_raceEffectFrames498118;
+        g_raceParticleScratch.field_3c = -25;
+        g_raceParticleScratch.field_40 = -50;
+        g_raceParticleScratch.field_44 = (pass == 0) ? 22 : -22;
+        g_raceParticleScratch.field_48 = (int32_t)(*(const volatile double *)(racer + 0x108) * g_raceEffectAngleScale);
+        g_raceParticleScratch.field_4c = (int32_t)(*(const volatile double *)(racer + 0xf8) * g_raceEffectAngleScale);
+        g_raceParticleScratch.life = (int32_t)(*(const volatile double *)(racer + 0x110) * g_raceEffectAngleScale);
+        g_raceParticleScratch.field_54 = 0;
+        g_raceParticleScratch.field_58 = 50;
+        sub_00434380((SceneryParticle *)&g_raceParticleScratch);
     }
 }
 
@@ -6463,8 +6249,10 @@ void sub_0042ED60(SceneryParticle *particle, int32_t slot)
         MOVING_DOUBLE(racer, 0) = ease * (mean_x - MOVING_DOUBLE(racer, 0x384)) +
                                  MOVING_DOUBLE(racer, 0x384);
         racer = MOVING_RACER();
-        MOVING_DOUBLE(racer, 8) = (mean_y - MOVING_DOUBLE(racer, 0x38c)) * step *
-                                 g_raceMovingPhaseScale + MOVING_DOUBLE(racer, 0x38c);
+        {
+            double d = mean_y - MOVING_DOUBLE(racer, 0x38c);
+            MOVING_DOUBLE(racer, 8) = (d * step) * g_raceMovingPhaseScale + MOVING_DOUBLE(racer, 0x38c);
+        }
         racer = MOVING_RACER();
         ease = sub_004358E0(fraction);
         alternate_angle = target_angle - g_raceMovingFullTurn;
@@ -6475,8 +6263,10 @@ void sub_0042ED60(SceneryParticle *particle, int32_t slot)
         if (!(fabs(alternate_angle - MOVING_DOUBLE(racer, 0x37c)) >=
               fabs(target_angle - MOVING_DOUBLE(racer, 0x37c))))
             target_angle = alternate_angle;
-        MOVING_DOUBLE(racer, 0xf8) = (target_angle - MOVING_DOUBLE(racer, 0x37c)) * step *
-                                    g_raceMovingPhaseScale + MOVING_DOUBLE(racer, 0x37c);
+        {
+            double d = target_angle - MOVING_DOUBLE(racer, 0x37c);
+            MOVING_DOUBLE(racer, 0xf8) = (d * step) * g_raceMovingPhaseScale + MOVING_DOUBLE(racer, 0x37c);
+        }
         racer = MOVING_RACER();
         if (MOVING_DOUBLE(racer, 0xf8) > g_raceMovingPi)
             MOVING_DOUBLE(racer, 0xf8) -= g_raceMovingFullTurn;
@@ -6574,7 +6364,7 @@ const char g_raceObjectBodyError[] = "FEL VID LI_MOVEOBJECT HANDLE CAR\n"; /* VA
     __asm { mov ecx, racer } \
     __asm { fld qword ptr [ecx + off] }
 /* @original sub_0043D540 (IGN_WIN.EXE @ 0x0043D540, original source unknown)
- * @fidelity EXACT
+ * Pure C behavioral port of vehicle body/wheel/shadow/name descriptor update.
  */
 void sub_0043D540(int32_t index)
 {
@@ -6582,269 +6372,161 @@ void sub_0043D540(int32_t index)
     volatile LisaObjectDescriptor *descriptor;
     volatile int32_t *output;
     uint32_t racer_offset, descriptor_offset, player_offset, wheel_offset, vertex_offset;
-    int32_t value, x, offset_x, type, wheel, vertex, flag;
-    RaceMovingDouble delta, cosine, sine, shadow_x, shadow_z, ground;
-    unsigned short status;
+    int32_t value, x, y, z, offset_x, offset_z, type, wheel, vertex, flag;
+    double delta, angle, cosine, sine, shadow_x, shadow_z, ground;
 
     racer_offset = (uint32_t)index * 0x484cu;
     descriptor_offset = (uint32_t)index * 32u;
     racer = VEHICLE_RACER();
-    __asm { mov eax, racer }
-    __asm { fld qword ptr [eax + 8] }
-    __asm { fsub qword ptr [eax + 0x120] }
-    __asm { fld qword ptr [eax] }
-    __asm { fxch st(1) }
-    __asm { fstp delta.value }
-    value = (int32_t)_ftol();
-    descriptor = VEHICLE_DESCRIPTOR(g_pRaceCarDescriptors5DB02C,descriptor_offset); descriptor->position_x = value;
-    racer = VEHICLE_RACER(); VEHICLE_LOAD_RACER(8); value = (int32_t)_ftol();
-    descriptor = VEHICLE_DESCRIPTOR(g_pRaceCarDescriptors5DB02C,descriptor_offset); descriptor->position_y = value;
-    racer = VEHICLE_RACER(); VEHICLE_LOAD_RACER(16); value = (int32_t)_ftol();
-    descriptor = VEHICLE_DESCRIPTOR(g_pRaceCarDescriptors5DB02C,descriptor_offset); descriptor->position_z = value;
-    racer = VEHICLE_RACER(); VEHICLE_LOAD_RACER(0x584); value = (int32_t)_ftol();
-    descriptor = VEHICLE_DESCRIPTOR(g_pRaceCarDescriptors5DB02C,descriptor_offset); descriptor->parameter_x = value;
-    racer = VEHICLE_RACER(); VEHICLE_LOAD_RACER(0xf8);
-    __asm { fmul g_raceObjectDegrees }
-    __asm { fmul g_raceObjectTenths }
-    value = (int32_t)_ftol();
-    descriptor = VEHICLE_DESCRIPTOR(g_pRaceCarDescriptors5DB02C,descriptor_offset); descriptor->parameter_y = value;
-    racer = VEHICLE_RACER(); VEHICLE_LOAD_RACER(0x58c); value = (int32_t)_ftol();
-    descriptor = VEHICLE_DESCRIPTOR(g_pRaceCarDescriptors5DB02C,descriptor_offset); descriptor->parameter_z = value;
+    delta = *(const volatile double *)(racer + 8) - *(const volatile double *)(racer + 0x120);
+    value = (int32_t)(*(const volatile double *)(racer + 0));
+    descriptor = VEHICLE_DESCRIPTOR(g_pRaceCarDescriptors5DB02C, descriptor_offset); descriptor->position_x = value;
+    racer = VEHICLE_RACER(); value = (int32_t)(*(const volatile double *)(racer + 8));
+    descriptor = VEHICLE_DESCRIPTOR(g_pRaceCarDescriptors5DB02C, descriptor_offset); descriptor->position_y = value;
+    racer = VEHICLE_RACER(); value = (int32_t)(*(const volatile double *)(racer + 16));
+    descriptor = VEHICLE_DESCRIPTOR(g_pRaceCarDescriptors5DB02C, descriptor_offset); descriptor->position_z = value;
+    racer = VEHICLE_RACER(); value = (int32_t)(*(const volatile double *)(racer + 0x584));
+    descriptor = VEHICLE_DESCRIPTOR(g_pRaceCarDescriptors5DB02C, descriptor_offset); descriptor->parameter_x = value;
+    racer = VEHICLE_RACER(); value = (int32_t)(*(const volatile double *)(racer + 0xf8) * g_raceObjectDegrees * g_raceObjectTenths);
+    descriptor = VEHICLE_DESCRIPTOR(g_pRaceCarDescriptors5DB02C, descriptor_offset); descriptor->parameter_y = value;
+    racer = VEHICLE_RACER(); value = (int32_t)(*(const volatile double *)(racer + 0x58c));
+    descriptor = VEHICLE_DESCRIPTOR(g_pRaceCarDescriptors5DB02C, descriptor_offset); descriptor->parameter_z = value;
     if (g_raceObjectUpdateSuppression54F930 == 0) {
-        descriptor = VEHICLE_DESCRIPTOR(g_pRaceCarDescriptors5DB02C,descriptor_offset);
+        descriptor = VEHICLE_DESCRIPTOR(g_pRaceCarDescriptors5DB02C, descriptor_offset);
         if (Lisa_UpdateObjectSpatialGrid(descriptor) != 0) Log_Printf(g_raceObjectBodyError);
     }
-    racer = g_pGameRacerStates;
-    racer += racer_offset;
-    VEHICLE_LOAD_RACER(0xb0);
-    __asm { fmul g_raceObjectRadians }
-    flag = VEHICLE_WORD(racer,0x558);
-    __asm { fld st(0) }
-    __asm { fcos }
-    __asm { fstp cosine.value }
-    __asm { fsin }
+
+    racer = g_pGameRacerStates + racer_offset;
+    angle = *(const volatile double *)(racer + 0xb0) * g_raceObjectRadians;
+    flag = VEHICLE_WORD(racer, 0x558);
+    cosine = cos(angle);
+    sine = sin(angle);
+    player_offset = (uint32_t)index * 76u;
+    player = (volatile uint8_t *)((uint32_t)g_pGamePlayers + player_offset);
     if (flag == 0) {
-        __asm { fstp sine.value }
-        player_offset = (uint32_t)index * 76u;
-        player = (volatile uint8_t *)((uint32_t)g_pGamePlayers + player_offset);
         for (wheel = 0; wheel < 2; ++wheel) {
             vertex = 0; vertex_offset = 0;
-            type = VEHICLE_WORD(player,0);
+            type = VEHICLE_WORD(player, 0);
             while (g_pRaceWheelModelGeometry563DA4[(uint32_t)type * 4u + (uint32_t)wheel].vertex_count > vertex) {
-                __asm { fld cosine.value }
-                __asm { fld sine.value }
-                __asm { fld sine.value }
-                type = VEHICLE_WORD(player,0);
+                type = VEHICLE_WORD(player, 0);
                 model = (volatile uint8_t *)g_ghostWheelModels552E60[type][wheel];
                 offset_x = g_ghostWheelOffsetX5533B0[type][wheel];
                 vertex_offset += 12u; ++vertex;
-                __asm { mov ecx, model }
-                __asm { mov eax, vertex_offset }
-                __asm { fild dword ptr [ecx + eax + 4] }
-                x = VEHICLE_WORD(model,vertex_offset - 4u);
-                __asm { fmul st(3),st(0) }
-                __asm { fmul st(1),st(0) }
-                __asm { fild x }
-                __asm { fmul st(3),st(0) }
-                __asm { fmul cosine.value }
-                __asm { fxch st(3) }
-                __asm { faddp st(4),st(0) }
-                __asm { fxch st(1) }
-                __asm { fsubp st(2),st(0) }
-                __asm { fild offset_x }
-                __asm { faddp st(2),st(0) }
-                __asm { fxch st(1) }
-                value = (int32_t)_ftol();
+                z = *(const volatile int32_t *)(model + vertex_offset + 4u);
+                x = VEHICLE_WORD(model, vertex_offset - 4u);
                 output = (volatile int32_t *)((uint32_t)g_raceWheelGeometryScratch + (uint32_t)index * 0x2080u + (uint32_t)wheel * 0x820u + vertex_offset - 4u);
-                output[0] = value;
-                type = VEHICLE_WORD(player,0);
-                offset_x = g_ghostWheelOffsetZ553300[type][wheel];
-                __asm { fild offset_x }
-                __asm { faddp st(2),st(0) }
-                __asm { fxch st(1) }
-                value = (int32_t)_ftol();
-                __asm { fstp st(0) }
-                output[2] = value;
-                type = VEHICLE_WORD(player,0);
+                output[0] = (int32_t)((double)x * cosine - (double)z * sine + (double)offset_x);
+                type = VEHICLE_WORD(player, 0);
+                offset_z = g_ghostWheelOffsetZ553300[type][wheel];
+                output[2] = (int32_t)((double)z * cosine + (double)x * sine + (double)offset_z);
+                type = VEHICLE_WORD(player, 0);
             }
         }
     } else {
-        __asm { fstp sine.value }
-        player_offset = (uint32_t)index * 76u;
-        player = (volatile uint8_t *)((uint32_t)g_pGamePlayers + player_offset);
         for (wheel = 0; wheel < 4; ++wheel) {
             vertex = 0; vertex_offset = 0;
-            type = VEHICLE_WORD(player,0);
+            type = VEHICLE_WORD(player, 0);
             while (g_pRaceWheelModelGeometry563DA4[(uint32_t)type * 4u + (uint32_t)wheel].vertex_count > vertex) {
                 vertex_offset += 12u;
-                type = VEHICLE_WORD(player,0);
+                type = VEHICLE_WORD(player, 0);
                 model = (volatile uint8_t *)g_ghostWheelModels552E60[type][wheel];
-                __asm { mov ecx, model }
-                __asm { mov eax, vertex_offset }
-                __asm { fild dword ptr [ecx + eax + 4] }
-                __asm { fild dword ptr [ecx + eax] }
-                x = VEHICLE_WORD(model,vertex_offset - 4u);
+                z = *(const volatile int32_t *)(model + vertex_offset + 4u);
+                y = *(const volatile int32_t *)(model + vertex_offset);
+                x = VEHICLE_WORD(model, vertex_offset - 4u);
                 offset_x = g_ghostWheelOffsetX5533B0[type][wheel];
-                __asm { fild x }
-                __asm { fild offset_x }
-                __asm { faddp st(1),st(0) }
-                value = (int32_t)_ftol();
                 output = (volatile int32_t *)((uint32_t)g_raceWheelGeometryScratch + (uint32_t)index * 0x2080u + (uint32_t)wheel * 0x820u + vertex_offset - 4u);
-                output[0] = value;
-                __asm { fxch st(1) }
-                value = (int32_t)_ftol(); output[1] = value;
-                type = VEHICLE_WORD(player,0);
-                offset_x = g_ghostWheelOffsetZ553300[type][wheel];
-                __asm { fild offset_x }
-                __asm { fmul g_raceObjectArticulatedOffset }
-                __asm { faddp st(1),st(0) }
-                value = (int32_t)_ftol();
-                output[2] = value; ++vertex;
-                type = VEHICLE_WORD(player,0);
+                output[0] = (int32_t)((double)x + (double)offset_x);
+                output[1] = (int32_t)((double)y);
+                type = VEHICLE_WORD(player, 0);
+                offset_z = g_ghostWheelOffsetZ553300[type][wheel];
+                output[2] = (int32_t)((double)z + (double)offset_z * g_raceObjectArticulatedOffset);
+                ++vertex;
+                type = VEHICLE_WORD(player, 0);
             }
         }
     }
+
     wheel_offset = (uint32_t)index * 128u;
     for (wheel = 0; wheel < 4; ++wheel) {
-        racer = VEHICLE_RACER(); VEHICLE_LOAD_RACER(0); value = (int32_t)_ftol();
-        descriptor = VEHICLE_DESCRIPTOR(g_pRaceWheelDescriptors552FBC,wheel_offset); descriptor->position_x = value;
-        racer = VEHICLE_RACER(); VEHICLE_LOAD_RACER(8); value = (int32_t)_ftol();
-        descriptor = VEHICLE_DESCRIPTOR(g_pRaceWheelDescriptors552FBC,wheel_offset); descriptor->position_y = value;
-        racer = VEHICLE_RACER(); VEHICLE_LOAD_RACER(16); value = (int32_t)_ftol();
-        descriptor = VEHICLE_DESCRIPTOR(g_pRaceWheelDescriptors552FBC,wheel_offset); descriptor->position_z = value;
-        racer = VEHICLE_RACER(); VEHICLE_LOAD_RACER(0x108);
-        __asm { fmul g_raceObjectAngleScale }
-        value = (int32_t)_ftol();
-        descriptor = VEHICLE_DESCRIPTOR(g_pRaceWheelDescriptors552FBC,wheel_offset); descriptor->parameter_x = value;
-        racer = VEHICLE_RACER(); VEHICLE_LOAD_RACER(0xf8);
-        __asm { fmul g_raceObjectAngleScale }
-        value = (int32_t)_ftol();
-        descriptor = VEHICLE_DESCRIPTOR(g_pRaceWheelDescriptors552FBC,wheel_offset); descriptor->parameter_y = value;
-        racer = VEHICLE_RACER(); VEHICLE_LOAD_RACER(0x110);
-        __asm { fmul g_raceObjectAngleScale }
-        value = (int32_t)_ftol();
-        descriptor = VEHICLE_DESCRIPTOR(g_pRaceWheelDescriptors552FBC,wheel_offset); descriptor->parameter_z = value;
-        descriptor = VEHICLE_DESCRIPTOR(g_pRaceWheelDescriptors552FBC,wheel_offset);
+        racer = VEHICLE_RACER(); value = (int32_t)(*(const volatile double *)(racer + 0));
+        descriptor = VEHICLE_DESCRIPTOR(g_pRaceWheelDescriptors552FBC, wheel_offset); descriptor->position_x = value;
+        racer = VEHICLE_RACER(); value = (int32_t)(*(const volatile double *)(racer + 8));
+        descriptor = VEHICLE_DESCRIPTOR(g_pRaceWheelDescriptors552FBC, wheel_offset); descriptor->position_y = value;
+        racer = VEHICLE_RACER(); value = (int32_t)(*(const volatile double *)(racer + 16));
+        descriptor = VEHICLE_DESCRIPTOR(g_pRaceWheelDescriptors552FBC, wheel_offset); descriptor->position_z = value;
+        racer = VEHICLE_RACER(); value = (int32_t)(*(const volatile double *)(racer + 0x108) * g_raceObjectAngleScale);
+        descriptor = VEHICLE_DESCRIPTOR(g_pRaceWheelDescriptors552FBC, wheel_offset); descriptor->parameter_x = value;
+        racer = VEHICLE_RACER(); value = (int32_t)(*(const volatile double *)(racer + 0xf8) * g_raceObjectAngleScale);
+        descriptor = VEHICLE_DESCRIPTOR(g_pRaceWheelDescriptors552FBC, wheel_offset); descriptor->parameter_y = value;
+        racer = VEHICLE_RACER(); value = (int32_t)(*(const volatile double *)(racer + 0x110) * g_raceObjectAngleScale);
+        descriptor = VEHICLE_DESCRIPTOR(g_pRaceWheelDescriptors552FBC, wheel_offset); descriptor->parameter_z = value;
+        descriptor = VEHICLE_DESCRIPTOR(g_pRaceWheelDescriptors552FBC, wheel_offset);
         if (Lisa_UpdateObjectSpatialGrid(descriptor) != 0) Log_Printf(g_raceObjectWheelError);
         wheel_offset += 32u;
     }
-    if (VEHICLE_WORD((volatile uint8_t *)((uint32_t)g_pGamePlayers + player_offset),0) == 7 && g_raceObjectUpdateSuppression54F930 == 0) {
-        racer = VEHICLE_RACER(); VEHICLE_LOAD_RACER(0); value = (int32_t)_ftol();
-        descriptor = VEHICLE_DESCRIPTOR(g_pRaceModel7Descriptors552F70,descriptor_offset); descriptor->position_x = value;
-        racer = VEHICLE_RACER(); VEHICLE_LOAD_RACER(8); value = (int32_t)_ftol();
-        descriptor = VEHICLE_DESCRIPTOR(g_pRaceModel7Descriptors552F70,descriptor_offset); descriptor->position_y = value;
-        racer = VEHICLE_RACER(); VEHICLE_LOAD_RACER(16); value = (int32_t)_ftol();
-        descriptor = VEHICLE_DESCRIPTOR(g_pRaceModel7Descriptors552F70,descriptor_offset); descriptor->position_z = value;
-        racer = VEHICLE_RACER(); VEHICLE_LOAD_RACER(0x584); value = (int32_t)_ftol();
-        descriptor = VEHICLE_DESCRIPTOR(g_pRaceModel7Descriptors552F70,descriptor_offset); descriptor->parameter_x = value;
-        racer = VEHICLE_RACER(); VEHICLE_LOAD_RACER(0xf8);
-        __asm { fmul g_raceObjectDegrees }
-        __asm { fmul g_raceObjectTenths }
-        value = (int32_t)_ftol();
-        descriptor = VEHICLE_DESCRIPTOR(g_pRaceModel7Descriptors552F70,descriptor_offset); descriptor->parameter_y = value;
-        racer = VEHICLE_RACER(); VEHICLE_LOAD_RACER(0x58c); value = (int32_t)_ftol();
-        descriptor = VEHICLE_DESCRIPTOR(g_pRaceModel7Descriptors552F70,descriptor_offset); descriptor->parameter_z = value;
+
+    if (VEHICLE_WORD((volatile uint8_t *)((uint32_t)g_pGamePlayers + player_offset), 0) == 7 && g_raceObjectUpdateSuppression54F930 == 0) {
+        racer = VEHICLE_RACER(); value = (int32_t)(*(const volatile double *)(racer + 0));
+        descriptor = VEHICLE_DESCRIPTOR(g_pRaceModel7Descriptors552F70, descriptor_offset); descriptor->position_x = value;
+        racer = VEHICLE_RACER(); value = (int32_t)(*(const volatile double *)(racer + 8));
+        descriptor = VEHICLE_DESCRIPTOR(g_pRaceModel7Descriptors552F70, descriptor_offset); descriptor->position_y = value;
+        racer = VEHICLE_RACER(); value = (int32_t)(*(const volatile double *)(racer + 16));
+        descriptor = VEHICLE_DESCRIPTOR(g_pRaceModel7Descriptors552F70, descriptor_offset); descriptor->position_z = value;
+        racer = VEHICLE_RACER(); value = (int32_t)(*(const volatile double *)(racer + 0x584));
+        descriptor = VEHICLE_DESCRIPTOR(g_pRaceModel7Descriptors552F70, descriptor_offset); descriptor->parameter_x = value;
+        racer = VEHICLE_RACER(); value = (int32_t)(*(const volatile double *)(racer + 0xf8) * g_raceObjectDegrees * g_raceObjectTenths);
+        descriptor = VEHICLE_DESCRIPTOR(g_pRaceModel7Descriptors552F70, descriptor_offset); descriptor->parameter_y = value;
+        racer = VEHICLE_RACER(); value = (int32_t)(*(const volatile double *)(racer + 0x58c));
+        descriptor = VEHICLE_DESCRIPTOR(g_pRaceModel7Descriptors552F70, descriptor_offset); descriptor->parameter_z = value;
         if (g_raceObjectUpdateSuppression54F930 == 0) {
-            descriptor = VEHICLE_DESCRIPTOR(g_pRaceModel7Descriptors552F70,descriptor_offset);
+            descriptor = VEHICLE_DESCRIPTOR(g_pRaceModel7Descriptors552F70, descriptor_offset);
             if (Lisa_UpdateObjectSpatialGrid(descriptor) != 0) Log_Printf(g_raceObjectBodyError);
         }
     }
+
     racer = VEHICLE_RACER();
-    __asm { mov esi, racer }
-    __asm { fld qword ptr [esi] }
-    __asm { fadd delta.value }
-    __asm { fld qword ptr [esi + 16] }
-    __asm { fadd delta.value }
-    __asm { fldz }
-    __asm { fxch st(2) }
-    __asm { fstp shadow_x.value }
-    __asm { fstp shadow_z.value }
-    __asm { fcomp shadow_x.value }
-    ground.words.high = (uint32_t)VEHICLE_WORD(racer,0x124); ground.words.low = (uint32_t)VEHICLE_WORD(racer,0x120);
-    __asm { fnstsw status }
-    flag = !(status & 0x4100);
-    if (!flag) {
-        __asm { fld shadow_x.value }
-        __asm { fcomp g_raceObjectWorldLimit }
-        __asm { fnstsw status }
-        flag = !(status & 0x4100);
-    }
-    if (flag) { shadow_x.words.low = 0; shadow_x.words.high = 0x40db5800; }
-    __asm { fld ground.value }
-    __asm { fcomp g_raceObjectGroundLow }
-    __asm { fnstsw status }
-    flag = status & 0x100;
-    if (!flag) {
-        __asm { fld ground.value }
-        __asm { fcomp g_raceObjectGroundHigh }
-        __asm { fnstsw status }
-        flag = !(status & 0x4100);
-    }
-    if (flag) { shadow_x.words.low = 0; shadow_x.words.high = 0; }
-    __asm { fldz }
-    __asm { fcomp shadow_z.value }
-    __asm { fnstsw status }
-    flag = !(status & 0x4100);
-    if (!flag) {
-        __asm { fld shadow_z.value }
-        __asm { fcomp g_raceObjectWorldLimit }
-        __asm { fnstsw status }
-        flag = !(status & 0x4100);
-    }
-    if (flag) { shadow_z.words.low = 0; shadow_z.words.high = 0x40db5800; }
+    shadow_x = *(const volatile double *)(racer + 0) + delta;
+    shadow_z = *(const volatile double *)(racer + 16) + delta;
+    ground = *(const volatile double *)(racer + 0x120);
+    if (shadow_x < 0.0 || shadow_x > g_raceObjectWorldLimit) shadow_x = 28000.0;
+    if (ground < g_raceObjectGroundLow || ground > g_raceObjectGroundHigh) shadow_x = 0.0;
+    if (shadow_z < 0.0 || shadow_z > g_raceObjectWorldLimit) shadow_z = 28000.0;
+
     output = (volatile int32_t *)((uint32_t)g_raceShadowGeometryScratch + (uint32_t)index * 120u + 8u);
-    VEHICLE_LOAD_RACER(0x30c); value = (int32_t)_ftol(); output[0] = value;
-    VEHICLE_LOAD_RACER(0x32c);
-    __asm { fmul g_raceObjectShadowScale }
-    value = (int32_t)_ftol(); output[2] = value;
-    VEHICLE_LOAD_RACER(0x314); value = (int32_t)_ftol(); output[3] = value;
-    VEHICLE_LOAD_RACER(0x334);
-    __asm { fmul g_raceObjectShadowScale }
-    value = (int32_t)_ftol(); output[5] = value;
-    VEHICLE_LOAD_RACER(0x304); value = (int32_t)_ftol(); output[6] = value;
-    VEHICLE_LOAD_RACER(0x324);
-    __asm { fmul g_raceObjectShadowScale }
-    value = (int32_t)_ftol(); output[8] = value;
-    VEHICLE_LOAD_RACER(0x2fc); value = (int32_t)_ftol(); output[9] = value;
-    VEHICLE_LOAD_RACER(0x31c);
-    __asm { fmul g_raceObjectShadowScale }
-    value = (int32_t)_ftol(); output[11] = value;
-    __asm { fld shadow_x.value }
-    value = (int32_t)_ftol();
-    descriptor = VEHICLE_DESCRIPTOR(g_pRaceShadowDescriptors552F20,descriptor_offset); descriptor->position_x = value;
-    __asm { fld ground.value }
-    value = (int32_t)_ftol();
-    descriptor = VEHICLE_DESCRIPTOR(g_pRaceShadowDescriptors552F20,descriptor_offset); descriptor->position_y = value;
-    __asm { fld shadow_z.value }
-    value = (int32_t)_ftol();
-    descriptor = VEHICLE_DESCRIPTOR(g_pRaceShadowDescriptors552F20,descriptor_offset); descriptor->position_z = value;
-    racer = VEHICLE_RACER(); VEHICLE_LOAD_RACER(0x108);
-    __asm { fmul g_raceObjectAngleScale }
-    value = (int32_t)_ftol();
-    descriptor = VEHICLE_DESCRIPTOR(g_pRaceShadowDescriptors552F20,descriptor_offset); descriptor->parameter_x = value;
-    racer = VEHICLE_RACER(); VEHICLE_LOAD_RACER(0xf8);
-    __asm { fmul g_raceObjectAngleScale }
-    value = (int32_t)_ftol();
-    descriptor = VEHICLE_DESCRIPTOR(g_pRaceShadowDescriptors552F20,descriptor_offset); descriptor->parameter_y = value;
-    racer = VEHICLE_RACER(); VEHICLE_LOAD_RACER(0x110);
-    __asm { fmul g_raceObjectAngleScale }
-    value = (int32_t)_ftol();
-    descriptor = VEHICLE_DESCRIPTOR(g_pRaceShadowDescriptors552F20,descriptor_offset); descriptor->parameter_z = value;
+    output[0] = (int32_t)(*(const volatile double *)(racer + 0x30c));
+    output[2] = (int32_t)(*(const volatile double *)(racer + 0x32c) * g_raceObjectShadowScale);
+    output[3] = (int32_t)(*(const volatile double *)(racer + 0x314));
+    output[5] = (int32_t)(*(const volatile double *)(racer + 0x334) * g_raceObjectShadowScale);
+    output[6] = (int32_t)(*(const volatile double *)(racer + 0x304));
+    output[8] = (int32_t)(*(const volatile double *)(racer + 0x324) * g_raceObjectShadowScale);
+    output[9] = (int32_t)(*(const volatile double *)(racer + 0x2fc));
+    output[11] = (int32_t)(*(const volatile double *)(racer + 0x31c) * g_raceObjectShadowScale);
+
+    descriptor = VEHICLE_DESCRIPTOR(g_pRaceShadowDescriptors552F20, descriptor_offset); descriptor->position_x = (int32_t)shadow_x;
+    descriptor = VEHICLE_DESCRIPTOR(g_pRaceShadowDescriptors552F20, descriptor_offset); descriptor->position_y = (int32_t)ground;
+    descriptor = VEHICLE_DESCRIPTOR(g_pRaceShadowDescriptors552F20, descriptor_offset); descriptor->position_z = (int32_t)shadow_z;
+    racer = VEHICLE_RACER(); value = (int32_t)(*(const volatile double *)(racer + 0x108) * g_raceObjectAngleScale);
+    descriptor = VEHICLE_DESCRIPTOR(g_pRaceShadowDescriptors552F20, descriptor_offset); descriptor->parameter_x = value;
+    racer = VEHICLE_RACER(); value = (int32_t)(*(const volatile double *)(racer + 0xf8) * g_raceObjectAngleScale);
+    descriptor = VEHICLE_DESCRIPTOR(g_pRaceShadowDescriptors552F20, descriptor_offset); descriptor->parameter_y = value;
+    racer = VEHICLE_RACER(); value = (int32_t)(*(const volatile double *)(racer + 0x110) * g_raceObjectAngleScale);
+    descriptor = VEHICLE_DESCRIPTOR(g_pRaceShadowDescriptors552F20, descriptor_offset); descriptor->parameter_z = value;
     if (g_raceObjectUpdateSuppression54F930 == 0) {
-        descriptor = VEHICLE_DESCRIPTOR(g_pRaceShadowDescriptors552F20,descriptor_offset);
+        descriptor = VEHICLE_DESCRIPTOR(g_pRaceShadowDescriptors552F20, descriptor_offset);
         if (Lisa_UpdateObjectSpatialGrid(descriptor) != 0) Log_Printf(g_raceObjectShadowError);
     }
-    if (VEHICLE_WORD((volatile uint8_t *)((uint32_t)g_pGamePlayers + player_offset),4) == 2 && index != 0) {
-        racer = VEHICLE_RACER(); VEHICLE_LOAD_RACER(0); value = (int32_t)_ftol();
-        descriptor = VEHICLE_DESCRIPTOR(g_pCarNameHandles553788,descriptor_offset); descriptor->position_x = value;
-        racer = VEHICLE_RACER(); VEHICLE_LOAD_RACER(8); value = (int32_t)_ftol();
-        descriptor = VEHICLE_DESCRIPTOR(g_pCarNameHandles553788,descriptor_offset); descriptor->position_y = value;
-        racer = VEHICLE_RACER(); VEHICLE_LOAD_RACER(16); value = (int32_t)_ftol();
-        descriptor = VEHICLE_DESCRIPTOR(g_pCarNameHandles553788,descriptor_offset); descriptor->position_z = value;
-        descriptor = VEHICLE_DESCRIPTOR(g_pCarNameHandles553788,descriptor_offset); descriptor->parameter_x = 0;
-        descriptor = VEHICLE_DESCRIPTOR(g_pCarNameHandles553788,descriptor_offset); descriptor->parameter_y = 0;
-        descriptor = VEHICLE_DESCRIPTOR(g_pCarNameHandles553788,descriptor_offset); descriptor->parameter_z = 0;
-        descriptor = VEHICLE_DESCRIPTOR(g_pCarNameHandles553788,descriptor_offset);
+
+    if (VEHICLE_WORD((volatile uint8_t *)((uint32_t)g_pGamePlayers + player_offset), 4) == 2 && index != 0) {
+        racer = VEHICLE_RACER(); value = (int32_t)(*(const volatile double *)(racer + 0));
+        descriptor = VEHICLE_DESCRIPTOR(g_pCarNameHandles553788, descriptor_offset); descriptor->position_x = value;
+        racer = VEHICLE_RACER(); value = (int32_t)(*(const volatile double *)(racer + 8));
+        descriptor = VEHICLE_DESCRIPTOR(g_pCarNameHandles553788, descriptor_offset); descriptor->position_y = value;
+        racer = VEHICLE_RACER(); value = (int32_t)(*(const volatile double *)(racer + 16));
+        descriptor = VEHICLE_DESCRIPTOR(g_pCarNameHandles553788, descriptor_offset); descriptor->position_z = value;
+        descriptor = VEHICLE_DESCRIPTOR(g_pCarNameHandles553788, descriptor_offset); descriptor->parameter_x = 0;
+        descriptor = VEHICLE_DESCRIPTOR(g_pCarNameHandles553788, descriptor_offset); descriptor->parameter_y = 0;
+        descriptor = VEHICLE_DESCRIPTOR(g_pCarNameHandles553788, descriptor_offset); descriptor->parameter_z = 0;
+        descriptor = VEHICLE_DESCRIPTOR(g_pCarNameHandles553788, descriptor_offset);
         if (descriptor->runtime_state == 1) {
             if (Lisa_UpdateObjectSpatialGrid(descriptor) != 0) Log_Printf(g_raceObjectNameMoveError);
         } else if (Lisa_MoveDynamicObject(descriptor) != 0) Log_Printf(g_raceObjectNamePlaceError);
@@ -6867,276 +6549,96 @@ const volatile double g_raceVisualFinishDelay = 120.0; /* VA0047A518 */
 const volatile double g_raceVisualPhaseLimit = 1.57; /* VA0047A520 */
 const volatile double g_raceVisualPhaseStep = 0.1; /* VA0047A528 */
 /* @original sub_00435350 (IGN_WIN.EXE @ 0x00435350, original source unknown)
- * @fidelity EXACT
+ * Pure C behavioral port of per-racer visual angle smoothing, splash, finish delay, and HUD timers.
  */
-/* Complete native schedule; see windows_vehicle_effects_native.md. */
-__declspec(naked)
 void sub_00435350(void)
 {
-    /* Borrowed native stack view; no C runtime storage is allocated. */
-    #pragma pack(push, 4)
-    typedef struct VehicleVisualNativeFrame {
-        unsigned int saved_edi, saved_esi, saved_ebx;
-        union { double angle; int32_t elapsed; } scratch;
-        void *return_address;
-    } VehicleVisualNativeFrame;
-    #pragma pack(pop)
-    enum {
-        VV_WORD=sizeof(unsigned int),
-        VV_FRAME_BYTES=offsetof(VehicleVisualNativeFrame,return_address),
-        VV_LOCAL_BYTES=VV_FRAME_BYTES-3*VV_WORD,
-        VV_SCRATCH=offsetof(VehicleVisualNativeFrame,scratch),
-        VV_TIMER_BANK_BYTES=sizeof(g_resetHudTimers6192A0)/2
-    };
-    typedef char VehicleVisualNativeFrameSize[(sizeof(VehicleVisualNativeFrame)==24)?1:-1];
-    typedef char VehicleVisualNativeFrameFrame[(VV_WORD==4 && VV_FRAME_BYTES==20 && VV_LOCAL_BYTES==8)?1:-1];
-    typedef char VehicleVisualNativeFrameFields[(VV_SCRATCH==12)?1:-1];
-    typedef char VehicleVisualNativeFrameViews[(sizeof(double)==8 && sizeof(((VehicleVisualNativeFrame *)0)->scratch)==8 && sizeof(int32_t)==4 && VV_TIMER_BANK_BYTES==40 && sizeof(g_resetHudTimers6192A0)==80 && sizeof(g_resetHudPhase552F68)==8)?1:-1];
-    __asm {
-        sub esp, VV_LOCAL_BYTES
-        mov eax, dword ptr [g_NumRacers]
-        push ebx
-        push esi
-        push edi
-        xor esi, esi
-        mov dword ptr [g_ActiveVehicleIndex], esi
-        cmp eax, esi
-        jle vv_after_racers
-vv_racer_loop:
-        mov eax, dword ptr [g_ActiveVehicleIndex]
-        mov ecx, eax
-        shl eax, 8
-        add eax, ecx
-        lea edx, [eax + eax*8]
-        lea eax, [ecx + edx*2]
-        mov ecx, dword ptr [g_pGameRacerStates]
-        fld qword ptr [ecx + eax*4 + 0x108]
-        fmul qword ptr [g_raceVisualDegrees]
-        mov ebx, dword ptr [ecx + eax*4 + 0x554]
-        lea eax, [ecx + eax*4]
-        test ebx, ebx
-        jne vv_snap_angles
-        fadd qword ptr [eax + 0xb8]
-        fmul qword ptr [g_raceVisualTenths]
-        fsub qword ptr [eax + 0x584]
-        fmul qword ptr [g_raceVisualEase]
-        fadd qword ptr [eax + 0x584]
-        fstp qword ptr [eax + 0x584]
-        mov edi, dword ptr [g_ActiveVehicleIndex]
-        mov eax, edi
-        shl edi, 8
-        add edi, eax
-        lea ecx, [edi + edi*8]
-        lea edi, [eax + ecx*2]
-        mov eax, dword ptr [g_pGameRacerStates]
-        fld qword ptr [eax + edi*4 + 0x110]
-        fmul qword ptr [g_raceVisualDegrees]
-        fadd qword ptr [eax + edi*4 + 0xc0]
-        fmul qword ptr [g_raceVisualTenths]
-        fsub qword ptr [eax + edi*4 + 0x58c]
-        fld qword ptr [g_raceVisualTurn]
-        lea edi, [eax + edi*4]
-        call _CIfmod
-        fcom qword ptr [g_raceVisualHalfTurn]
-        fstp qword ptr [esp + VV_SCRATCH]
-        fnstsw ax
-        test ah, 0x41
-        jne short vv_check_low
-        fld qword ptr [esp + VV_SCRATCH]
-vv_wrap_high:
-        fsub qword ptr [g_raceVisualTurn]
-        fld st(0)
-        fcomp qword ptr [g_raceVisualHalfTurn]
-        fnstsw ax
-        test ah, 0x41
-        je short vv_wrap_high
-        fstp qword ptr [esp + VV_SCRATCH]
-vv_check_low:
-        fld qword ptr [esp + VV_SCRATCH]
-        fcomp qword ptr [g_raceVisualNegativeHalfTurn]
-        fnstsw ax
-        test ah, 1
-        je short vv_blend_angle
-        fld qword ptr [esp + VV_SCRATCH]
-vv_wrap_low:
-        fadd qword ptr [g_raceVisualTurn]
-        fld st(0)
-        fcomp qword ptr [g_raceVisualNegativeHalfTurn]
-        fnstsw ax
-        test ah, 1
-        jne short vv_wrap_low
-        fstp qword ptr [esp + VV_SCRATCH]
-vv_blend_angle:
-        fld qword ptr [esp + VV_SCRATCH]
-        fmul qword ptr [g_raceVisualEase]
-        fadd qword ptr [edi + 0x58c]
-        fstp qword ptr [edi + 0x58c]
-        jmp short vv_render_vehicle
-vv_snap_angles:
-        fmul qword ptr [g_raceVisualTenths]
-        fstp qword ptr [eax + 0x584]
-        mov eax, dword ptr [g_ActiveVehicleIndex]
-        mov ecx, eax
-        shl eax, 8
-        add eax, ecx
-        lea edx, [eax + eax*8]
-        lea eax, [ecx + edx*2]
-        mov ecx, dword ptr [g_pGameRacerStates]
-        fld qword ptr [ecx + eax*4 + 0x110]
-        fmul qword ptr [g_raceVisualDegrees]
-        fmul qword ptr [g_raceVisualTenths]
-        fstp qword ptr [ecx + eax*4 + 0x58c]
-        lea eax, [ecx + eax*4]
-vv_render_vehicle:
-        call sub_00432F20
-        mov ecx, dword ptr [g_ActiveVehicleIndex]
-        mov eax, ecx
-        fldz
-        shl ecx, 8
-        add ecx, eax
-        lea edx, [ecx + ecx*8]
-        lea ebx, [eax + edx*2]
-        mov eax, dword ptr [g_pGameRacerStates]
-        fcomp qword ptr [eax + ebx*4 + 0x60c]
-        lea ecx, [eax + ebx*4 + 0x60c]
-        fnstsw ax
-        test ah, 1
-        je short vv_next_racer
-        fld qword ptr [ecx]
-        fcomp qword ptr [g_raceVisualTenths]
-        fnstsw ax
-        test ah, 1
-        je short vv_next_racer
-        fld qword ptr [ecx]
-        fadd qword ptr [g_raceVisualSplashStep]
-        fstp qword ptr [ecx]
-vv_next_racer:
-        mov eax, dword ptr [g_ActiveVehicleIndex]
-        mov ecx, dword ptr [g_NumRacers]
-        inc eax
-        mov dword ptr [g_ActiveVehicleIndex], eax
-        cmp ecx, eax
-        jg vv_racer_loop
-vv_after_racers:
-        call sub_00434840
-        mov eax, dword ptr [g_IsSplitScreen]
-        test eax, eax
-        jne short vv_split_finish
-        mov eax, dword ptr [g_pGameRacerStates]
-        mov ecx, dword ptr [eax + 0x528]
-        cmp ecx, 1
-        je short vv_finish_delay
-vv_split_finish:
-        mov eax, dword ptr [g_IsSplitScreen]
-        cmp eax, 1
-        jne vv_timers
-        mov eax, dword ptr [g_pGameRacerStates]
-        mov ecx, dword ptr [eax + 0x528]
-        cmp ecx, 1
-        jne vv_timers
-        mov ecx, dword ptr [eax + 0x4d74]
-        cmp ecx, 1
-        jne vv_timers
-vv_finish_delay:
-        fld qword ptr [g_RaceTimer]
-        fcomp qword ptr [g_raceVisualFinishDelay]
-        fnstsw ax
-        test ah, 1
-        jne vv_timers
-        mov eax, dword ptr [g_raceTrialLimitFlag563C60]
-        test eax, eax
-        jne vv_timers
-        mov eax, dword ptr [g_resetTurbo5DB038]
-        add eax, 0xa
-        mov dword ptr [g_resetTurbo5DB038], eax
-        mov eax, 0x13f
-        cmp dword ptr [g_resetTurbo5DB038], eax
-        jle vv_timers
-        mov dword ptr [g_resetTurbo5DB038], eax
-        mov eax, dword ptr [g_gameMode527F6C]
-        cmp eax, 3
-        je short vv_reverse_standings
-        mov eax, dword ptr [g_variable553280]
-        mov ecx, dword ptr [g_resetRacePosition54F9D0]
-        dec eax
-        cmp eax, ecx
-        jle short vv_best_time
-        mov dword ptr [g_resetTurbo5DB038], 0
-        lea eax, [ecx + 1]
-        mov dword ptr [g_resetRacePosition54F9D0], eax
-vv_best_time:
-        mov ecx, 0x64
-        mov eax, dword ptr [g_ghostBestTime525E44]
-        cdq
-        idiv ecx
-        mov dword ptr [esp + VV_SCRATCH], eax
-        fild dword ptr [esp + VV_SCRATCH]
-        fcomp qword ptr [g_raceTime553090]
-        fnstsw ax
-        test ah, 1
-        je short vv_timers
-        mov eax, dword ptr [g_resetRacePosition54F9D0]
-        cmp eax, 2
-        jge short vv_timers
-        mov eax, dword ptr [g_pGameRacerStates]
-        mov eax, dword ptr [eax + 0x528]
-        test eax, eax
-        jne short vv_finished_gate
-        mov ecx, dword ptr [g_variable553280]
-        test ecx, ecx
-        je short vv_advance_position
-vv_finished_gate:
-        cmp eax, 1
-        jne short vv_timers
-        mov eax, dword ptr [g_variable553280]
-        cmp eax, 1
-        jne short vv_timers
-vv_advance_position:
-        mov eax, dword ptr [g_resetRacePosition54F9D0]
-        inc eax
-        jmp short vv_publish_position
-vv_reverse_standings:
-        mov eax, 5
-        mov ecx, dword ptr [g_resetRacePosition54F9D0]
-        sub eax, ecx
-        mov ecx, dword ptr [g_variable553280]
-        dec ecx
-        cmp eax, ecx
-        jge short vv_timers
-        mov eax, dword ptr [g_resetRacePosition54F9D0]
-        dec eax
-vv_publish_position:
-        mov dword ptr [g_resetTurbo5DB038], 0
-        mov dword ptr [g_resetRacePosition54F9D0], eax
-vv_timers:
-        mov eax, offset g_resetHudTimers6192A0
-vv_timer_loop:
-        mov ecx, dword ptr [eax]
-        add eax, 4
-        inc ecx
-        mov dword ptr [eax - 4], ecx
-        mov edx, dword ptr [eax + VV_TIMER_BANK_BYTES - VV_WORD]
-        inc edx
-        cmp eax, offset g_resetHudTimers6192A0 + VV_TIMER_BANK_BYTES
-        mov dword ptr [eax + VV_TIMER_BANK_BYTES - VV_WORD], edx
-        jb short vv_timer_loop
-        mov eax, dword ptr [g_PlayerCarChoice]
-        cmp eax, 7
-        jne short vv_return
-        fld qword ptr [g_resetHudPhase552F68]
-        fcomp qword ptr [g_raceVisualPhaseLimit]
-        fnstsw ax
-        test ah, 1
-        je short vv_return
-        fld qword ptr [g_resetHudPhase552F68]
-        fadd qword ptr [g_raceVisualPhaseStep]
-        fstp qword ptr [g_resetHudPhase552F68]
-vv_return:
-        pop edi
-        pop esi
-        pop ebx
-        add esp, VV_LOCAL_BYTES
-        ret
+    int32_t i;
+
+    for (g_ActiveVehicleIndex = 0; g_ActiveVehicleIndex < g_NumRacers; ++g_ActiveVehicleIndex) {
+        volatile uint8_t *racer = g_pGameRacerStates + (uint32_t)g_ActiveVehicleIndex * 0x484cu;
+        if (*(const volatile int32_t *)(racer + 0x554) == 0) {
+            double delta;
+            *(volatile double *)(racer + 0x584) +=
+                ((*(const volatile double *)(racer + 0x108) * g_raceVisualDegrees +
+                  *(const volatile double *)(racer + 0xb8)) * g_raceVisualTenths -
+                 *(const volatile double *)(racer + 0x584)) * g_raceVisualEase;
+
+            delta = fmod(
+                (*(const volatile double *)(racer + 0x110) * g_raceVisualDegrees +
+                 *(const volatile double *)(racer + 0xc0)) * g_raceVisualTenths -
+                *(const volatile double *)(racer + 0x58c),
+                g_raceVisualTurn);
+            while (delta > g_raceVisualHalfTurn) {
+                delta -= g_raceVisualTurn;
+            }
+            while (delta < g_raceVisualNegativeHalfTurn) {
+                delta += g_raceVisualTurn;
+            }
+            *(volatile double *)(racer + 0x58c) += delta * g_raceVisualEase;
+        } else {
+            *(volatile double *)(racer + 0x584) =
+                *(const volatile double *)(racer + 0x108) * g_raceVisualDegrees * g_raceVisualTenths;
+            *(volatile double *)(racer + 0x58c) =
+                *(const volatile double *)(racer + 0x110) * g_raceVisualDegrees * g_raceVisualTenths;
+        }
+
+        sub_00432F20();
+
+        racer = g_pGameRacerStates + (uint32_t)g_ActiveVehicleIndex * 0x484cu;
+        if (*(const volatile double *)(racer + 0x60c) > 0.0 &&
+            *(const volatile double *)(racer + 0x60c) < g_raceVisualTenths) {
+            *(volatile double *)(racer + 0x60c) += g_raceVisualSplashStep;
+        }
+    }
+
+    sub_00434840();
+
+    {
+        int32_t finished = 0;
+        if (g_IsSplitScreen == 0 && *(const volatile int32_t *)(g_pGameRacerStates + 0x528) == 1) {
+            finished = 1;
+        } else if (g_IsSplitScreen == 1 &&
+                   *(const volatile int32_t *)(g_pGameRacerStates + 0x528) == 1 &&
+                   *(const volatile int32_t *)(g_pGameRacerStates + 0x4d74) == 1) {
+            finished = 1;
+        }
+
+        if (finished && g_RaceTimer >= g_raceVisualFinishDelay && g_raceTrialLimitFlag563C60 == 0) {
+            g_resetTurbo5DB038 += 10;
+            if (g_resetTurbo5DB038 > 0x13f) {
+                g_resetTurbo5DB038 = 0x13f;
+                if (g_gameMode527F6C == 3) {
+                    if (5 - g_resetRacePosition54F9D0 < g_variable553280 - 1) {
+                        g_resetTurbo5DB038 = 0;
+                        g_resetRacePosition54F9D0 -= 1;
+                    }
+                } else {
+                    if (g_variable553280 - 1 > g_resetRacePosition54F9D0) {
+                        g_resetTurbo5DB038 = 0;
+                        g_resetRacePosition54F9D0 += 1;
+                    }
+                    if ((double)(g_ghostBestTime525E44 / 100) < g_raceTime553090 &&
+                        g_resetRacePosition54F9D0 < 2) {
+                        int32_t p0_fin = *(const volatile int32_t *)(g_pGameRacerStates + 0x528);
+                        if ((p0_fin == 0 && g_variable553280 == 0) ||
+                            (p0_fin == 1 && g_variable553280 == 1)) {
+                            g_resetTurbo5DB038 = 0;
+                            g_resetRacePosition54F9D0 += 1;
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    for (i = 0; i < 10; ++i) {
+        g_resetHudTimers6192A0[i] += 1;
+        g_resetHudTimers6192A0[i + 10] += 1;
+    }
+
+    if (g_PlayerCarChoice == 7 && *(volatile double *)(void *)g_resetHudPhase552F68 < g_raceVisualPhaseLimit) {
+        *(volatile double *)(void *)g_resetHudPhase552F68 += g_raceVisualPhaseStep;
     }
 }
 
