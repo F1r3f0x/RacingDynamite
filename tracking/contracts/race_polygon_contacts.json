@@ -1,0 +1,22 @@
+{
+  "race-polygon-contacts-v1": {
+    "rva": "0x295e0",
+    "coff_symbol": "_sub_004295E0",
+    "runner": "tests/race_polygon_contacts/run.py",
+    "fixtures": [
+      "tests/race_polygon_contacts/caller.c",
+      "tests/integer_edges/run.py",
+      "tests/font_scan/contract.py",
+      "tests/table_init/contract.py",
+      "tools/port_harness_v2.py",
+      "tools/port_leaf_contract.py",
+      "tools/lisa_port_contract.py",
+      "tools/matching_core.py",
+      "tools/vendor_runtime.py",
+      "tools/windows_tracking.py",
+      "tools/build_directplay_imports.py"
+    ],
+    "evidence_dir": "build/race-polygon-contacts",
+    "negative_exit": 86
+  }
+}

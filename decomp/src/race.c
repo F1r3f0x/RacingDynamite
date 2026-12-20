@@ -7938,388 +7938,95 @@ typedef char RacePolygonLast92[(offsetof(RacePolygonFrame, difference_ab_x) == 9
  * Edge crossings only; containment and ninth-contact failure are unchanged.
  * See docs/ghidra/windows_race_polygon_state_matching.md.
  */
-__declspec(naked)
+/* @original sub_004295E0 (IGN_WIN.EXE @ 0x004295E0, original source unknown)
+ * Pure C behavioral port of 2D polygon-edge collision contact finder.
+ */
 int __cdecl sub_004295E0(const volatile RaceCollisionPoint *a, int countA,
     const volatile RaceCollisionPoint *b, int countB)
 {
-    enum {
-        POLY_FRAME = sizeof(RacePolygonFrame),
-        POLY_SAVED = 4 * sizeof(uint32_t),
-        POLY_WORD = sizeof(uint32_t),
-        POLY_POINT = sizeof(RaceCollisionPoint),
-        POLY_LIMIT = sizeof(g_raceCollisionContactX),
-        POLY_A = POLY_FRAME + POLY_SAVED + sizeof(void *),
-        POLY_COUNT_A = POLY_A + sizeof(void *),
-        POLY_B = POLY_COUNT_A + sizeof(int),
-        POLY_COUNT_B = POLY_B + sizeof(void *),
-        POLY_X = POLY_SAVED + offsetof(RacePolygonFrame, x_work),
-        POLY_EDGE = POLY_SAVED + offsetof(RacePolygonFrame, edge_work),
-        POLY_COUNT = POLY_SAVED + offsetof(RacePolygonFrame, contacts),
-        POLY_Z = POLY_SAVED + offsetof(RacePolygonFrame, z_work),
-        POLY_DZ = POLY_SAVED + offsetof(RacePolygonFrame, dz_work),
-        POLY_DX = POLY_SAVED + offsetof(RacePolygonFrame, dx_work),
-        POLY_SIDE = POLY_SAVED + offsetof(RacePolygonFrame, side_work),
-        POLY_BX = POLY_SAVED + offsetof(RacePolygonFrame, edge_bx_work),
-        POLY_AX = POLY_SAVED + offsetof(RacePolygonFrame, from_a_x),
-        POLY_CX = POLY_SAVED + offsetof(RacePolygonFrame, from_b_x),
-        POLY_AZ = POLY_SAVED + offsetof(RacePolygonFrame, from_a_z),
-        POLY_CZ = POLY_SAVED + offsetof(RacePolygonFrame, from_b_z),
-        POLY_CURSOR = POLY_SAVED + offsetof(RacePolygonFrame, a_cursor),
-        POLY_INDEX = POLY_SAVED + offsetof(RacePolygonFrame, a_index),
-        POLY_EDGE_AX = POLY_SAVED + offsetof(RacePolygonFrame, edge_a_x),
-        POLY_EDGE_AZ = POLY_SAVED + offsetof(RacePolygonFrame, edge_a_z),
-        POLY_PRODUCT_A = POLY_SAVED + offsetof(RacePolygonFrame, product_a),
-        POLY_PRODUCT_B = POLY_SAVED + offsetof(RacePolygonFrame, product_b),
-        POLY_DENOM = POLY_SAVED + offsetof(RacePolygonFrame, denominator),
-        POLY_FAR_A = POLY_SAVED + offsetof(RacePolygonFrame, far_a),
-        POLY_FAR_B = POLY_SAVED + offsetof(RacePolygonFrame, far_b),
-        POLY_TO_AX = POLY_SAVED + offsetof(RacePolygonFrame, to_a_x),
-        POLY_TO_AZ = POLY_SAVED + offsetof(RacePolygonFrame, to_a_z),
-        POLY_AB_X = POLY_SAVED + offsetof(RacePolygonFrame, difference_ab_x),
-        POLY_POINT_Z = offsetof(RaceCollisionPoint, z)
-    };
-    /* The interleaved frame publications and register saves determine fault
-     * state. Read A endpoints before checking whether B has any edges. */
-    __asm {
-        sub esp, POLY_FRAME
-        xor ecx, ecx
-        mov dword ptr [esp + POLY_FAR_A - POLY_SAVED], ecx
-        push ebx
-        mov eax, dword ptr [esp + POLY_COUNT_A - 3 * POLY_WORD]
-        push esi
-        mov dword ptr [esp + POLY_FAR_B - 2 * POLY_WORD], ecx
-        push edi
-        mov dword ptr [esp + POLY_COUNT - POLY_WORD], ecx
-        push ebp
-        cmp eax, ecx
-        jle polygon_finish_edges
-        mov eax, dword ptr [esp + POLY_A]
-        mov esi, dword ptr [esp + POLY_B]
-        mov dword ptr [esp + POLY_CURSOR], eax
-polygon_a_edge:
-        inc ecx
-        mov edx, dword ptr [esp + POLY_COUNT_A]
-        mov dword ptr [esp + POLY_INDEX], ecx
-        cmp ecx, edx
-        jl polygon_a_next_ready
-        xor ecx, ecx
-polygon_a_next_ready:
-        mov eax, dword ptr [esp + POLY_CURSOR]
-        mov edx, dword ptr [eax]
-        mov ebx, dword ptr [eax + POLY_POINT_Z]
-        mov dword ptr [esp + POLY_AX], edx
-        mov dword ptr [esp + POLY_AZ], ebx
-        mov edx, dword ptr [esp + POLY_A]
-        xor ebx, ebx
-        cmp dword ptr [esp + POLY_COUNT_B], ebx
-        mov eax, dword ptr [edx + ecx * POLY_POINT]
-        mov ecx, dword ptr [edx + ecx * POLY_POINT + POLY_POINT_Z]
-        mov dword ptr [esp + POLY_TO_AX], eax
-        mov dword ptr [esp + POLY_TO_AZ], ecx
-        jle polygon_advance_a
-        fld dword ptr [esp + POLY_AX]
-        fsub dword ptr [esp + POLY_TO_AX]
-        fld dword ptr [esp + POLY_AZ]
-        fsub dword ptr [esp + POLY_TO_AZ]
-        fxch st(1)
-        fstp dword ptr [esp + POLY_EDGE_AX]
-        fstp dword ptr [esp + POLY_EDGE_AZ]
-        mov ebp, dword ptr [esp + POLY_COUNT]
-        mov edi, esi
-        shl ebp, 2
-polygon_b_edge:
-        inc ebx
-        mov eax, dword ptr [esp + POLY_COUNT_B]
-        mov ecx, ebx
-        cmp ebx, eax
-        jl polygon_b_next_ready
-        xor ecx, ecx
-polygon_b_next_ready:
-        /* First two signed cross products. Preserve binary32 differences and
-         * binary64 arguments, then consume real ST0 returns through FTOL. */
-        fld dword ptr [esp + POLY_AX]
-        fld dword ptr [esp + POLY_AZ]
-        fld dword ptr [esp + POLY_AX]
-        fld dword ptr [esp + POLY_AZ]
-        mov eax, dword ptr [edi]
-        mov edx, dword ptr [edi + POLY_POINT_Z]
-        mov dword ptr [esp + POLY_CX], eax
-        mov dword ptr [esp + POLY_CZ], edx
-        fxch st(2)
-        fsub dword ptr [esp + POLY_CZ]
-        fxch st(3)
-        fsub dword ptr [esp + POLY_CX]
-        mov eax, dword ptr [esi + ecx * POLY_POINT]
-        sub esp, 8
-        fxch st(3)
-        fstp dword ptr [esp + POLY_Z + 8]
-        fld dword ptr [esp + POLY_Z + 8]
-        fmul dword ptr [esp + POLY_EDGE_AX + 8]
-        fxch st(3)
-        fstp dword ptr [esp + POLY_AB_X + 8]
-        fld dword ptr [esp + POLY_AB_X + 8]
-        fmul dword ptr [esp + POLY_EDGE_AZ + 8]
-        mov ecx, dword ptr [esi + ecx * POLY_POINT + POLY_POINT_Z]
-        mov dword ptr [esp + POLY_EDGE + 8], eax
-        fxch st(1)
-        fsub dword ptr [esp + POLY_EDGE + 8]
-        mov dword ptr [esp + POLY_X + 8], ecx
-        fxch st(2)
-        fsub dword ptr [esp + POLY_X + 8]
-        fxch st(2)
-        fstp dword ptr [esp + POLY_DX + 8]
-        fxch st(1)
-        fstp dword ptr [esp + POLY_DZ + 8]
-        fsubp st(1), st(0)
-        fstp qword ptr [esp]
-        call Math_SignDouble
-        add esp, 8
-        call _ftol
-        fld dword ptr [esp + POLY_DZ]
-        fmul dword ptr [esp + POLY_EDGE_AX]
-        fld dword ptr [esp + POLY_DX]
-        fmul dword ptr [esp + POLY_EDGE_AZ]
-        mov dword ptr [esp + POLY_SIDE], eax
-        sub esp, 8
-        fsubp st(1), st(0)
-        fstp qword ptr [esp]
-        call Math_SignDouble
-        add esp, 8
-        call _ftol
-        cmp dword ptr [esp + POLY_SIDE], eax
-        je polygon_advance_b
-        /* The second edge's two cross products retain extended differences
-         * where the original has no spill, then round the saved differences. */
-        fld dword ptr [esp + POLY_CX]
-        fsub dword ptr [esp + POLY_EDGE]
-        fld dword ptr [esp + POLY_CZ]
-        fsub dword ptr [esp + POLY_X]
-        fld dword ptr [esp + POLY_CX]
-        fsub dword ptr [esp + POLY_AX]
-        fxch st(2)
-        fstp dword ptr [esp + POLY_BX]
-        fstp dword ptr [esp + POLY_EDGE]
-        fmul dword ptr [esp + POLY_EDGE]
-        fld dword ptr [esp + POLY_CZ]
-        fsub dword ptr [esp + POLY_AZ]
-        fld dword ptr [esp + POLY_CX]
-        fsub dword ptr [esp + POLY_TO_AX]
-        fxch st(1)
-        fmul dword ptr [esp + POLY_BX]
-        fld dword ptr [esp + POLY_CZ]
-        fsub dword ptr [esp + POLY_TO_AZ]
-        fxch st(2)
-        fstp dword ptr [esp + POLY_DX]
-        fxch st(1)
-        fstp dword ptr [esp + POLY_DZ]
-        fsubrp st(1), st(0)
-        sub esp, 8
-        fstp qword ptr [esp]
-        call Math_SignDouble
-        add esp, 8
-        call _ftol
-        fld dword ptr [esp + POLY_DZ]
-        fmul dword ptr [esp + POLY_BX]
-        fld dword ptr [esp + POLY_DX]
-        fmul dword ptr [esp + POLY_EDGE]
-        mov dword ptr [esp + POLY_SIDE], eax
-        sub esp, 8
-        fsubp st(1), st(0)
-        fstp qword ptr [esp]
-        call Math_SignDouble
-        add esp, 8
-        call _ftol
-        cmp dword ptr [esp + POLY_SIDE], eax
-        je polygon_advance_b
-        /* Rounded edge products feed ordered zero/unordered denominator tests.
-         * Compute both point coordinates before rejecting a ninth contact. */
-        mov eax, dword ptr [esp + POLY_EDGE]
-        mov ecx, dword ptr [esp + POLY_EDGE_AX]
-        mov dword ptr [esp + POLY_SIDE], eax
-        mov dword ptr [esp + POLY_X], ecx
-        fld dword ptr [esp + POLY_SIDE]
-        fmul dword ptr [esp + POLY_X]
-        mov eax, dword ptr [esp + POLY_BX]
-        mov ecx, dword ptr [esp + POLY_EDGE_AZ]
-        mov dword ptr [esp + POLY_EDGE], eax
-        mov dword ptr [esp + POLY_BX], ecx
-        fld dword ptr [esp + POLY_EDGE]
-        fmul dword ptr [esp + POLY_BX]
-        fxch st(1)
-        fstp dword ptr [esp + POLY_PRODUCT_A]
-        fstp dword ptr [esp + POLY_PRODUCT_B]
-        mov edx, dword ptr [esp + POLY_PRODUCT_A]
-        mov dword ptr [esp + POLY_DX], edx
-        mov edx, dword ptr [esp + POLY_PRODUCT_B]
-        fld dword ptr [esp + POLY_DX]
-        mov dword ptr [esp + POLY_DZ], edx
-        fsub dword ptr [esp + POLY_DZ]
-        fcom g_raceCollisionParallelZero
-        fstp dword ptr [esp + POLY_DENOM]
-        fnstsw ax
-        test ah, 040h
-        jnz polygon_advance_b
-        fld dword ptr [esp + POLY_Z]
-        fmul dword ptr [esp + POLY_EDGE]
-        fld dword ptr [esp + POLY_AX]
-        fmul dword ptr [esp + POLY_PRODUCT_B]
-        fld dword ptr [esp + POLY_CX]
-        fmul dword ptr [esp + POLY_PRODUCT_A]
-        fld dword ptr [esp + POLY_DZ]
-        fsub dword ptr [esp + POLY_DX]
-        fxch st(3)
-        fmul dword ptr [esp + POLY_X]
-        fsubrp st(2), st(0)
-        faddp st(1), st(0)
-        fdiv dword ptr [esp + POLY_DENOM]
-        fstp dword ptr [esp + POLY_X]
-        fcom g_raceCollisionParallelZero
-        fstp dword ptr [esp + POLY_DENOM]
-        fnstsw ax
-        test ah, 040h
-        jnz polygon_advance_b
-        fld dword ptr [esp + POLY_AB_X]
-        fmul dword ptr [esp + POLY_SIDE]
-        fld dword ptr [esp + POLY_AZ]
-        fmul dword ptr [esp + POLY_PRODUCT_A]
-        fld dword ptr [esp + POLY_CZ]
-        fmul dword ptr [esp + POLY_PRODUCT_B]
-        fxch st(2)
-        fmul dword ptr [esp + POLY_BX]
-        cmp ebp, POLY_LIMIT
-        fsubrp st(1), st(0)
-        faddp st(1), st(0)
-        fdiv dword ptr [esp + POLY_DENOM]
-        fstp dword ptr [esp + POLY_Z]
-        jge polygon_overflow
-        mov eax, dword ptr [esp + POLY_X]
-        mov ecx, dword ptr [esp + POLY_Z]
-        mov dword ptr g_raceCollisionContactX[ebp], eax
-        mov dword ptr g_raceCollisionContactZ[ebp], ecx
-        add ebp, POLY_WORD
-        mov edx, dword ptr [esp + POLY_COUNT]
-        inc edx
-        mov dword ptr [esp + POLY_COUNT], edx
-polygon_advance_b:
-        add edi, POLY_POINT
-        mov eax, dword ptr [esp + POLY_COUNT_B]
-        cmp ebx, eax
-        jl polygon_b_edge
-polygon_advance_a:
-        mov eax, dword ptr [esp + POLY_CURSOR]
-        mov ecx, dword ptr [esp + POLY_INDEX]
-        add eax, POLY_POINT
-        mov ebx, dword ptr [esp + POLY_COUNT_A]
-        mov dword ptr [esp + POLY_CURSOR], eax
-        cmp ecx, ebx
-        jl polygon_a_edge
-polygon_finish_edges:
-        mov eax, dword ptr [esp + POLY_COUNT]
-        cmp eax, 1
-        jge polygon_centroid
-        xor eax, eax
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, POLY_FRAME
-        ret
-polygon_overflow:
-        xor eax, eax
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, POLY_FRAME
-        ret
+    int i, j, next_i, next_j, contacts = 0, far_a = 0, far_b = 0;
+    float sum_x = 0.0f, sum_z = 0.0f, max_d2 = 0.0f;
+
+    for (i = 0; i < countA; ++i) {
+        float ax, az, to_ax, to_az, edge_ax, edge_az;
+        next_i = (i + 1 < countA) ? i + 1 : 0;
+        ax = a[i].x;
+        az = a[i].z;
+        to_ax = a[next_i].x;
+        to_az = a[next_i].z;
+        if (countB <= 0) {
+            continue;
+        }
+        edge_ax = ax - to_ax;
+        edge_az = az - to_az;
+        for (j = 0; j < countB; ++j) {
+            float cx, cz, to_cx, to_cz, edge_bx, edge_bz;
+            float z_work, ab_x, prod_a, prod_b, denom1, denom2, ix, iz;
+            int s1, s2, s3, s4;
+            next_j = (j + 1 < countB) ? j + 1 : 0;
+            cx = b[j].x;
+            cz = b[j].z;
+            to_cx = b[next_j].x;
+            to_cz = b[next_j].z;
+            z_work = az - cz;
+            ab_x = ax - cx;
+            s1 = (int)Math_SignDouble((double)(z_work * edge_ax - ab_x * edge_az));
+            s2 = (int)Math_SignDouble((double)((az - to_cz) * edge_ax - (ax - to_cx) * edge_az));
+            if (s1 == s2) {
+                continue;
+            }
+            edge_bx = cx - to_cx;
+            edge_bz = cz - to_cz;
+            s3 = (int)Math_SignDouble((double)((cz - az) * edge_bx - (cx - ax) * edge_bz));
+            s4 = (int)Math_SignDouble((double)((cz - to_az) * edge_bx - (cx - to_ax) * edge_bz));
+            if (s3 == s4) {
+                continue;
+            }
+            prod_a = edge_bz * edge_ax;
+            prod_b = edge_bx * edge_az;
+            denom1 = prod_a - prod_b;
+            if (denom1 == g_raceCollisionParallelZero) {
+                continue;
+            }
+            ix = (cx * prod_a - ax * prod_b + z_work * edge_bx * edge_ax) / denom1;
+            denom2 = prod_b - prod_a;
+            if (denom2 == g_raceCollisionParallelZero) {
+                continue;
+            }
+            iz = (cz * prod_b - az * prod_a + ab_x * edge_bz * edge_az) / denom2;
+            if (contacts >= 8) {
+                return 0;
+            }
+            g_raceCollisionContactX[contacts] = ix;
+            g_raceCollisionContactZ[contacts] = iz;
+            ++contacts;
+        }
     }
-    /* Keep X/Z accumulators extended through the entire traversal. Round once
-     * to binary32, divide by the integer contact count, then publish X followed Z. */
-    __asm {
-polygon_centroid:
-        xor ecx, ecx
-        mov eax, dword ptr [esp + POLY_COUNT]
-        mov dword ptr [esp + POLY_X], ecx
-        mov dword ptr [esp + POLY_Z], ecx
-        cmp eax, ecx
-        jle polygon_sum_done
-        fld dword ptr [esp + POLY_X]
-        fld dword ptr [esp + POLY_Z]
-polygon_sum:
-        fld dword ptr g_raceCollisionContactX[ecx]
-        faddp st(2), st(0)
-        fadd dword ptr g_raceCollisionContactZ[ecx]
-        add ecx, POLY_WORD
-        dec eax
-        jnz polygon_sum
-        fstp dword ptr [esp + POLY_Z]
-        fstp dword ptr [esp + POLY_X]
-polygon_sum_done:
-        fild dword ptr [esp + POLY_COUNT]
-        fld dword ptr [esp + POLY_X]
-        mov eax, dword ptr [esp + POLY_COUNT]
-        xor ebx, ebx
-        fdiv st(0), st(1)
-        mov dword ptr [esp + POLY_X], ebx
-        xor edi, edi
-        mov esi, eax
-        sub esi, 2
-        fstp g_raceCollisionCenterX
-        fdivr dword ptr [esp + POLY_Z]
-        fstp g_raceCollisionCenterZ
-        js polygon_yaw
-        lea ecx, [eax - 1]
-polygon_pair_a:
-        mov ebp, edi
-        cmp edi, ecx
-        jg polygon_pair_advance_a
-        mov edx, ebx
-polygon_pair_b:
-        fld dword ptr g_raceCollisionContactX[ebx]
-        fsub dword ptr g_raceCollisionContactX[edx]
-        fld dword ptr g_raceCollisionContactZ[ebx]
-        fsub dword ptr g_raceCollisionContactZ[edx]
-        fxch st(1)
-        fmul st(0), st(0)
-        fxch st(1)
-        fmul st(0), st(0)
-        faddp st(1), st(0)
-        fcom dword ptr [esp + POLY_X]
-        fstp dword ptr [esp + POLY_EDGE]
-        fnstsw ax
-        test ah, 041h
-        jnz polygon_pair_advance_b
-        mov eax, dword ptr [esp + POLY_EDGE]
-        mov dword ptr [esp + POLY_FAR_A], edi
-        mov dword ptr [esp + POLY_X], eax
-        mov dword ptr [esp + POLY_FAR_B], ebp
-polygon_pair_advance_b:
-        add edx, POLY_WORD
-        inc ebp
-        cmp ecx, ebp
-        jge polygon_pair_b
-polygon_pair_advance_a:
-        add ebx, POLY_WORD
-        inc edi
-        cmp edi, esi
-        jle polygon_pair_a
-polygon_yaw:
-        mov eax, dword ptr [esp + POLY_FAR_A]
-        mov ecx, dword ptr [esp + POLY_FAR_B]
-        fld dword ptr g_raceCollisionContactZ[eax * 4]
-        fsub dword ptr g_raceCollisionContactZ[ecx * 4]
-        fld dword ptr g_raceCollisionContactX[eax * 4]
-        fsub dword ptr g_raceCollisionContactX[ecx * 4]
-        mov eax, 1
-        pop ebp
-        pop edi
-        pop esi
-        fpatan
-        pop ebx
-        add esp, POLY_FRAME
-        fstp g_raceCollisionAngle
-        ret
+    if (contacts < 1) {
+        return 0;
     }
+    for (i = 0; i < contacts; ++i) {
+        sum_x += g_raceCollisionContactX[i];
+        sum_z += g_raceCollisionContactZ[i];
+    }
+    g_raceCollisionCenterX = sum_x / (float)contacts;
+    g_raceCollisionCenterZ = sum_z / (float)contacts;
+    for (i = 0; i <= contacts - 2; ++i) {
+        for (j = i; j <= contacts - 1; ++j) {
+            float dx = g_raceCollisionContactX[i] - g_raceCollisionContactX[j];
+            float dz = g_raceCollisionContactZ[i] - g_raceCollisionContactZ[j];
+            float d2 = dx * dx + dz * dz;
+            if (d2 > max_d2) {
+                max_d2 = d2;
+                far_a = i;
+                far_b = j;
+            }
+        }
+    }
+    g_raceCollisionAngle = atan2(
+        (double)(g_raceCollisionContactZ[far_a] - g_raceCollisionContactZ[far_b]),
+        (double)(g_raceCollisionContactX[far_a] - g_raceCollisionContactX[far_b]));
+    return 1;
 }
 
 /* @original Race_CollisionFloatSignBits (IGN_WIN.EXE @ 0x00429A10, original source unknown)
@@ -8403,321 +8110,77 @@ typedef char RaceImpulseCosB80[(offsetof(RaceImpulseFrame, cos_b) == 80) ? 1 : -
  * values across real calls, ordinary cdecl frame and partial publication faults.
  * See docs/ghidra/windows_race_collision_impulse_body.md.
  */
-__declspec(naked)
+/* @original sub_004292C0 (IGN_WIN.EXE @ 0x004292C0, original source unknown)
+ * Pure C behavioral port of 2D rigid-body collision impulse solver.
+ */
 int sub_004292C0(volatile RaceCollisionImpulseBody *a, volatile RaceCollisionImpulseBody *b)
 {
-    enum {
-        IMP_FRAME = sizeof(RaceImpulseFrame),
-        IMP_SAVED = 3 * sizeof(uint32_t),
-        IMP_A = IMP_FRAME + IMP_SAVED + sizeof(void *),
-        IMP_B = IMP_A + sizeof(void *),
-        IMP_X = offsetof(RaceCollisionImpulseBody, position),
-        IMP_Z = offsetof(RaceCollisionImpulseBody, position) + sizeof(double),
-        IMP_VX = offsetof(RaceCollisionImpulseBody, velocity),
-        IMP_VZ = offsetof(RaceCollisionImpulseBody, velocity) + sizeof(double),
-        IMP_ANGULAR = offsetof(RaceCollisionImpulseBody, angular_velocity),
-        IMP_MASS = offsetof(RaceCollisionImpulseBody, mass),
-        IMP_INERTIA = offsetof(RaceCollisionImpulseBody, inertia),
-        IMP_IMPACT = offsetof(RaceCollisionImpulseBody, impact),
-        IMP_WORK = IMP_SAVED + offsetof(RaceImpulseFrame, work),
-        IMP_ANGLE_A = IMP_SAVED + offsetof(RaceImpulseFrame, angle_a),
-        IMP_ANGLE_B = IMP_SAVED + offsetof(RaceImpulseFrame, angle_b),
-        IMP_DISTANCE_A = IMP_SAVED + offsetof(RaceImpulseFrame, distance_a),
-        IMP_DISTANCE_B = IMP_SAVED + offsetof(RaceImpulseFrame, distance_b_or_mass_sum),
-        IMP_VBX = IMP_SAVED + offsetof(RaceImpulseFrame, contact_vx_b),
-        IMP_VBZ = IMP_SAVED + offsetof(RaceImpulseFrame, contact_vz_b),
-        IMP_VAX = IMP_SAVED + offsetof(RaceImpulseFrame, contact_vx_a),
-        IMP_VAZ = IMP_SAVED + offsetof(RaceImpulseFrame, contact_vz_a),
-        IMP_RADIUS_A = IMP_SAVED + offsetof(RaceImpulseFrame, radius_a),
-        IMP_RADIUS_B = IMP_SAVED + offsetof(RaceImpulseFrame, radius_b),
-        IMP_COS_A = IMP_SAVED + offsetof(RaceImpulseFrame, cos_a_or_impulse_a),
-        IMP_SIN_A = IMP_SAVED + offsetof(RaceImpulseFrame, sin_a),
-        IMP_SIN_B = IMP_SAVED + offsetof(RaceImpulseFrame, sin_b),
-        IMP_COS_B = IMP_SAVED + offsetof(RaceImpulseFrame, cos_b)
-    };
-    /* Contact A geometry: load shared center before allocating the local frame.
-     * Keep coordinate differences extended; round angle/radius to binary32 and
-     * the first normal projection to binary64 before the raw-float sign call. */
-    __asm {
-        fld g_raceCollisionCenterX
-        fld g_raceCollisionCenterZ
-        sub esp, IMP_FRAME
-        push ebx
-        push esi
-        push edi
-        mov edi, dword ptr [esp + IMP_A]
-        fsub qword ptr [edi + IMP_Z]
-        fxch st(1)
-        fsub qword ptr [edi + IMP_X]
-        fld st(1)
-        fld st(1)
-        fxch st(2)
-        fmul st(0), st(0)
-        fld st(1)
-        fld st(3)
-        fpatan
-        fstp dword ptr [esp + IMP_ANGLE_A]
-        fld st(3)
-        fmul st(0), st(4)
-        fld g_raceCollisionAngle
-        fcos
-        fxch st(1)
-        faddp st(2), st(0)
-        fmulp st(2), st(0)
-        fsqrt
-        sub esp, 4
-        fstp dword ptr [esp + IMP_RADIUS_A + 4]
-        fstp qword ptr [esp + IMP_WORK + 4]
-        fld g_raceCollisionAngle
-        fsin
-        fmul st(0), st(1)
-        fxch st(2)
-        fstp st(0)
-        fstp st(0)
-        fsubr qword ptr [esp + IMP_WORK + 4]
-        fstp dword ptr [esp]
-        call Race_CollisionFloatSignBits
+    double dx_a, dz_a, dx_b, dz_b, sin_a, cos_a, sin_b, cos_b, sin_col, cos_col;
+    double dist_a, dist_b, rel, mass_sum, da, db, denom_a, denom_b, imp_b;
+    float impact;
+    volatile float angle_a, angle_b, radius_a, radius_b, vax, vaz, vbx, vbz, imp_a;
+    int sign_a, sign_b, rel_int;
+
+    dx_a = g_raceCollisionCenterX - a->position[0];
+    dz_a = g_raceCollisionCenterZ - a->position[1];
+    angle_a = (float)atan2(dz_a, dx_a);
+    radius_a = (float)sqrt(dx_a * dx_a + dz_a * dz_a);
+    sign_a = Race_CollisionFloatSignBits(
+        (float)(cos(g_raceCollisionAngle) * dz_a - sin(g_raceCollisionAngle) * dx_a));
+
+    dx_b = g_raceCollisionCenterX - b->position[0];
+    dz_b = g_raceCollisionCenterZ - b->position[1];
+    angle_b = (float)atan2(dz_b, dx_b);
+    radius_b = (float)sqrt(dx_b * dx_b + dz_b * dz_b);
+
+    sin_a = sin((double)angle_a);
+    cos_a = cos((double)angle_a);
+    dist_a = (double)radius_a;
+    vax = (float)(a->velocity[0] - a->angular_velocity * sin_a * dist_a);
+    vaz = (float)(a->velocity[1] + a->angular_velocity * cos_a * dist_a);
+
+    sin_b = sin((double)angle_b);
+    cos_b = cos((double)angle_b);
+    dist_b = (double)radius_b;
+    vbx = (float)(b->velocity[0] - b->angular_velocity * sin_b * dist_b);
+    vbz = (float)(b->velocity[1] + b->angular_velocity * cos_b * dist_b);
+
+    sin_col = sin(g_raceCollisionAngle);
+    cos_col = cos(g_raceCollisionAngle);
+    sign_b = Race_CollisionFloatSignBits(
+        (float)(cos_col * ((double)vaz - (double)vbz) - sin_col * ((double)vax - (double)vbx)));
+    if (sign_a != sign_b) {
+        return 0;
     }
-    /* Contact B geometry, then both contact velocities. Retain rounded sin/cos
-     * cells for later denominators without forcing their live twins to round. */
-    __asm {
-        fld g_raceCollisionCenterX
-        fld g_raceCollisionCenterZ
-        mov ebx, dword ptr [esp + IMP_B + 4]
-        add esp, 4
-        mov esi, eax
-        fsub qword ptr [ebx + IMP_Z]
-        fxch st(1)
-        fsub qword ptr [ebx + IMP_X]
-        fld st(1)
-        fxch st(2)
-        fmul st(0), st(0)
-        fld st(1)
-        fxch st(2)
-        fmul st(0), st(0)
-        fxch st(3)
-        fxch st(1)
-        fxch st(2)
-        fpatan
-        fstp dword ptr [esp + IMP_ANGLE_B]
-        faddp st(1), st(0)
-        fld dword ptr [esp + IMP_ANGLE_A]
-        fsin
-        fstp qword ptr [esp + IMP_SIN_A]
-        fsqrt
-        fstp dword ptr [esp + IMP_RADIUS_B]
-        fld dword ptr [esp + IMP_RADIUS_A]
-        fld qword ptr [edi + IMP_ANGULAR]
-        fmul qword ptr [esp + IMP_SIN_A]
-        fxch st(1)
-        fstp qword ptr [esp + IMP_DISTANCE_A]
-        fmul qword ptr [esp + IMP_DISTANCE_A]
-        fld dword ptr [esp + IMP_ANGLE_A]
-        fcos
-        fxch st(1)
-        fsubr qword ptr [edi + IMP_VX]
-        fxch st(1)
-        fst qword ptr [esp + IMP_COS_A]
-        fmul qword ptr [edi + IMP_ANGULAR]
-        fld dword ptr [esp + IMP_ANGLE_B]
-        fsin
-        fxch st(1)
-        fmul qword ptr [esp + IMP_DISTANCE_A]
-        fxch st(2)
-        fstp dword ptr [esp + IMP_VAX]
-        fstp qword ptr [esp + IMP_SIN_B]
-        fadd qword ptr [edi + IMP_VZ]
-        fld dword ptr [esp + IMP_RADIUS_B]
-        fld qword ptr [ebx + IMP_ANGULAR]
-        fmul qword ptr [esp + IMP_SIN_B]
-        fxch st(2)
-        fstp dword ptr [esp + IMP_VAZ]
-        fstp qword ptr [esp + IMP_DISTANCE_B]
-        fmul qword ptr [esp + IMP_DISTANCE_B]
-        fld dword ptr [esp + IMP_ANGLE_B]
-        fcos
-        fxch st(1)
-        fsubr qword ptr [ebx + IMP_VX]
-        fxch st(1)
-        fst qword ptr [esp + IMP_COS_B]
-        fmul qword ptr [ebx + IMP_ANGULAR]
-        fld dword ptr [esp + IMP_VAX]
-        fxch st(2)
-        fstp dword ptr [esp + IMP_VBX]
-        fmul qword ptr [esp + IMP_DISTANCE_B]
-        fxch st(1)
-        fsub dword ptr [esp + IMP_VBX]
-        fld dword ptr [esp + IMP_VAZ]
-        fxch st(2)
-        fadd qword ptr [ebx + IMP_VZ]
-        fld g_raceCollisionAngle
-        fcos
-        fxch st(1)
-        fstp dword ptr [esp + IMP_VBZ]
-        fld g_raceCollisionAngle
-        fxch st(3)
-        fsub dword ptr [esp + IMP_VBZ]
-        fxch st(3)
-        fsin
-        sub esp, 4
-        fxch st(1)
-        fmulp st(3), st(0)
-        fmulp st(1), st(0)
-        fxch st(1)
-        fstp qword ptr [esp + IMP_WORK + 4]
-        fsubr qword ptr [esp + IMP_WORK + 4]
-        fstp dword ptr [esp]
-        call Race_CollisionFloatSignBits
-        add esp, 4
-        cmp esi, eax
-        je impulse_apply
-        xor eax, eax
-        pop edi
-        pop esi
-        pop ebx
-        add esp, IMP_FRAME
-        ret
+
+    rel = ((double)vbx * sin_col - (double)vbz * cos_col) -
+          ((double)vax * sin_col - (double)vaz * cos_col);
+    rel_int = (int)rel;
+    if (rel_int < 0) {
+        rel_int = (int)(0u - (uint32_t)rel_int);
     }
-    /* Retain the extended relative impact under FTOL's consumed ST0. The
-     * integer absolute-value wraps INT_MIN. Publish A then B before reading
-     * masses/inertias, preserving aliased packets and partial faults. */
-    __asm {
-impulse_apply:
-        fld g_raceCollisionAngle
-        fsin
-        fld g_raceCollisionAngle
-        fcos
-        fld dword ptr [esp + IMP_VBX]
-        fmul st(0), st(2)
-        fld dword ptr [esp + IMP_VBZ]
-        fmul st(0), st(2)
-        fld dword ptr [esp + IMP_VAX]
-        fmul st(0), st(4)
-        fxch st(1)
-        fsubp st(2), st(0)
-        fld dword ptr [esp + IMP_VAZ]
-        fmul st(0), st(3)
-        fsubp st(1), st(0)
-        fsubr st(0), st(1)
-        fst st(1)
-        call _ftol
-        cdq
-        xor eax, edx
-        sub eax, edx
-        mov dword ptr [esp + IMP_WORK], eax
-        fild dword ptr [esp + IMP_WORK]
-        fst dword ptr [edi + IMP_IMPACT]
-        fstp dword ptr [ebx + IMP_IMPACT]
-        fld g_raceCollisionAngle
-        fsub dword ptr [esp + IMP_ANGLE_A]
-        fld g_raceCollisionAngle
-        fsub dword ptr [esp + IMP_ANGLE_B]
-        fxch st(1)
-        fcos
-        fdiv dword ptr [edi + IMP_INERTIA]
-        fmul dword ptr [edi + IMP_MASS]
-        fxch st(1)
-        fcos
-        fxch st(1)
-        fmul qword ptr [esp + IMP_DISTANCE_A]
-        fxch st(1)
-        fdiv dword ptr [ebx + IMP_INERTIA]
-        fmul dword ptr [ebx + IMP_MASS]
-        fld dword ptr [ebx + IMP_MASS]
-        fadd dword ptr [edi + IMP_MASS]
-        fxch st(1)
-        fmul qword ptr [esp + IMP_DISTANCE_B]
-        fld g_raceCollisionAngle
-        fsin
-        fstp qword ptr [esp + IMP_WORK]
-        fxch st(1)
-        fstp dword ptr [esp + IMP_DISTANCE_B]
-        fld g_raceCollisionAngle
-        fcos
-        fstp qword ptr [esp + IMP_DISTANCE_A]
-        fld qword ptr [esp + IMP_SIN_A]
-        fmul qword ptr [esp + IMP_WORK]
-        fld qword ptr [esp + IMP_COS_A]
-        fmul qword ptr [esp + IMP_DISTANCE_A]
-        faddp st(1), st(0)
-        fld dword ptr [esp + IMP_RADIUS_A]
-        fmul st(0), st(3)
-        fmulp st(1), st(0)
-        fld dword ptr [ebx + IMP_MASS]
-        fdiv dword ptr [esp + IMP_DISTANCE_B]
-        fmul st(0), st(4)
-        fxch st(1)
-        fadd g_raceImpulseOne
-        fxch st(1)
-        fmul g_raceImpulseRestitution
-        fdivrp st(1), st(0)
-        fstp dword ptr [esp + IMP_COS_A]
-    }
-    /* B's impulse remains extended while A angular and X/Z updates are
-     * published. Spill B only for its final two linear-velocity operations. */
-    __asm {
-        fld qword ptr [esp + IMP_WORK]
-        fmul qword ptr [esp + IMP_SIN_B]
-        fld qword ptr [esp + IMP_DISTANCE_A]
-        fmul qword ptr [esp + IMP_COS_B]
-        faddp st(1), st(0)
-        fld dword ptr [esp + IMP_RADIUS_B]
-        fmul st(0), st(2)
-        fmulp st(1), st(0)
-        fld dword ptr [edi + IMP_MASS]
-        fxch st(3)
-        fmul dword ptr [esp + IMP_COS_A]
-        fxch st(1)
-        fadd g_raceImpulseOne
-        fxch st(3)
-        fdiv dword ptr [esp + IMP_DISTANCE_B]
-        fmul st(0), st(4)
-        fxch st(1)
-        fadd qword ptr [edi + IMP_ANGULAR]
-        fxch st(1)
-        fmul g_raceImpulseRestitution
-        fdivrp st(3), st(0)
-        fstp qword ptr [edi + IMP_ANGULAR]
-        fld dword ptr [esp + IMP_COS_A]
-        fld g_raceCollisionAngle
-        fsin
-        fmul st(0), st(1)
-        fsubr qword ptr [edi + IMP_VX]
-        fxch st(2)
-        fmul st(0), st(3)
-        fxch st(2)
-        fstp qword ptr [edi + IMP_VX]
-        fld g_raceCollisionAngle
-        fcos
-        fmulp st(1), st(0)
-        fxch st(2)
-        fstp qword ptr [esp + IMP_WORK]
-        fxch st(1)
-        fadd qword ptr [edi + IMP_VZ]
-        fstp qword ptr [edi + IMP_VZ]
-        fsubr qword ptr [ebx + IMP_ANGULAR]
-        fstp qword ptr [ebx + IMP_ANGULAR]
-        fld g_raceCollisionAngle
-        fsin
-        fmul qword ptr [esp + IMP_WORK]
-        fadd qword ptr [ebx + IMP_VX]
-        mov eax, 1
-        fxch st(1)
-        fstp st(0)
-        fstp qword ptr [ebx + IMP_VX]
-        fstp st(0)
-        fstp st(0)
-        fld g_raceCollisionAngle
-        fcos
-        fmul qword ptr [esp + IMP_WORK]
-        fsubr qword ptr [ebx + IMP_VZ]
-        fstp qword ptr [ebx + IMP_VZ]
-        pop edi
-        pop esi
-        pop ebx
-        add esp, IMP_FRAME
-        ret
-    }
+    impact = (float)rel_int;
+    a->impact = impact;
+    b->impact = impact;
+
+    da = (cos(g_raceCollisionAngle - (double)angle_a) / (double)a->inertia) * (double)a->mass * dist_a;
+    db = (cos(g_raceCollisionAngle - (double)angle_b) / (double)b->inertia) * (double)b->mass * dist_b;
+    mass_sum = (double)(b->mass + a->mass);
+
+    denom_a = (sin_a * sin_col + cos_a * cos_col) * ((double)radius_a * da) + g_raceImpulseOne;
+    imp_a = (float)((((double)b->mass / mass_sum) * rel * g_raceImpulseRestitution) / denom_a);
+
+    denom_b = (sin_b * sin_col + cos_b * cos_col) * ((double)radius_b * db) + g_raceImpulseOne;
+    imp_b = (((double)a->mass / mass_sum) * rel * g_raceImpulseRestitution) / denom_b;
+
+    a->angular_velocity += (double)imp_a * da;
+    a->velocity[0] -= sin_col * (double)imp_a;
+    a->velocity[1] += cos_col * (double)imp_a;
+
+    b->angular_velocity -= imp_b * db;
+    b->velocity[0] += sin_col * imp_b;
+    b->velocity[1] -= cos_col * imp_b;
+    return 1;
 }
 
 const volatile double g_raceWreckRise = 4.0; /* VA0047A2C8 */
@@ -12792,405 +12255,96 @@ int32_t sub_0040F6F0(RaceCollisionMathState *state, double x, double z, double a
     return 1;
 }
 
-/* @original sub_0040F960 (IGN_WIN.EXE @ 0x0040F960, original source unknown) */
-/* Native ST0/call/publication schedule exception: windows_race_collision_math.md. */
-__declspec(naked)
+/* @original sub_0040F960 (IGN_WIN.EXE @ 0x0040F960, original source unknown)
+ * Pure C behavioral port of 2D segment-vs-vehicle-quad collision contact finder.
+ */
 int32_t sub_0040F960(RaceCollisionMathState *state,const RaceCollisionMathSegment *segments,int32_t count)
 {
-    enum { CM_FRAME=sizeof(RaceCollisionContactFrame) };
-    __asm {
-        sub esp, CM_FRAME
-        push ebx
-        push esi
-        push edi
-        xor esi, esi
-        mov edi, dword ptr [esp + 0xb0]
-        push ebp
-        add edi, 0x178
-        mov ecx, dword ptr [esp + 0xbc]
-        mov dword ptr [esp + 0x5c], esi
-        cmp ecx, esi
-        jle math_phase_3
-        mov eax, dword ptr [esp + 0xb8]
-        mov dword ptr [esp + 0x30], eax
-    math_phase_0:
-        mov eax, dword ptr [esp + 0x30]
-        fld qword ptr [eax]
-        fmul qword ptr [g_raceCollisionSegmentScale]
-        fld qword ptr [eax + 8]
-        fmul qword ptr [g_raceCollisionSegmentScale]
-        fld qword ptr [eax + 0x10]
-        fmul qword ptr [g_raceCollisionSegmentScale]
-        fxch st(2)
-        fstp qword ptr [esp + 0x78]
-        fstp qword ptr [esp + 0x80]
-        fstp qword ptr [esp + 0x20]
-        fld qword ptr [eax + 0x18]
-        fmul qword ptr [g_raceCollisionSegmentScale]
-        fld qword ptr [esp + 0x78]
-        fsub qword ptr [esp + 0x20]
-        fld qword ptr [esp + 0x80]
-        fxch st(2)
-        fstp qword ptr [esp + 0x70]
-        fstp qword ptr [esp + 0x88]
-        fsub qword ptr [esp + 0x70]
-        lea ebx, [esi*8]
-        mov ebp, offset g_raceCollisionSceneEdges
-        fstp qword ptr [esp + 0x90]
-    math_phase_1:
-        fld qword ptr [esp + 0x78]
-        fld qword ptr [esp + 0x80]
-        fld qword ptr [esp + 0x78]
-        fld qword ptr [esp + 0x80]
-        mov eax, dword ptr [ebp]
-        sub esp, 8
-        shl eax, 4
-        mov edx, dword ptr [eax + edi + 4]
-        lea ecx, [eax + edi]
-        mov dword ptr [esp + 0x6c], edx
-        /* Authenticated original scheduling NOP at0040FA2C; not extent padding. */
-        nop
-        mov edx, dword ptr [ecx + 0xc]
-        mov eax, dword ptr [ecx]
-        mov ecx, dword ptr [ecx + 8]
-        mov dword ptr [esp + 0x68], eax
-        fxch st(3)
-        fsub qword ptr [esp + 0x68]
-        mov eax, dword ptr [ebp + 4]
-        mov dword ptr [esp + 0x74], edx
-        shl eax, 4
-        mov dword ptr [esp + 0x70], ecx
-        fxch st(2)
-        fsub qword ptr [esp + 0x70]
-        fxch st(2)
-        fstp qword ptr [esp + 0x20]
-        fxch st(1)
-        fstp qword ptr [esp + 0x30]
-        fld qword ptr [esp + 0x30]
-        fmul qword ptr [esp + 0x90]
-        fld qword ptr [esp + 0x20]
-        fmul qword ptr [esp + 0x98]
-        mov edx, dword ptr [eax + edi + 4]
-        lea ecx, [eax + edi]
-        mov dword ptr [esp + 0x1c], edx
-        /* Authenticated original scheduling NOP at0040FA80; not extent padding. */
-        nop
-        mov edx, dword ptr [ecx + 0xc]
-        mov eax, dword ptr [ecx]
-        mov ecx, dword ptr [ecx + 8]
-        mov dword ptr [esp + 0x18], eax
-        fxch st(2)
-        fsub qword ptr [esp + 0x18]
-        mov dword ptr [esp + 0x40], edx
-        mov dword ptr [esp + 0x3c], ecx
-        fxch st(3)
-        fsub qword ptr [esp + 0x3c]
-        fxch st(3)
-        fstp qword ptr [esp + 0x54]
-        fxch st(2)
-        fstp qword ptr [esp + 0x4c]
-        fsubp st(1), st(0)
-        fstp qword ptr [esp]
-        call Menu_SignDouble
-        fld qword ptr [esp + 0x4c]
-        fmul qword ptr [esp + 0x90]
-        fld qword ptr [esp + 0x54]
-        fmul qword ptr [esp + 0x98]
-        mov dword ptr [esp + 0x5c], eax
-        add esp, 8
-        sub esp, 8
-        fsubp st(1), st(0)
-        fstp qword ptr [esp]
-        call Menu_SignDouble
-        mov ecx, dword ptr [esp + 0x5c]
-        add esp, 8
-        cmp ecx, eax
-        je math_phase_2
-        fld qword ptr [esp + 0x60]
-        fsub qword ptr [esp + 0x10]
-        fld qword ptr [esp + 0x68]
-        fsub qword ptr [esp + 0x34]
-        fld qword ptr [esp + 0x60]
-        fsub qword ptr [esp + 0x78]
-        fxch st(2)
-        fstp qword ptr [esp + 0x3c]
-        fstp qword ptr [esp + 0x10]
-        fmul qword ptr [esp + 0x10]
-        fld qword ptr [esp + 0x68]
-        fsub qword ptr [esp + 0x80]
-        fld qword ptr [esp + 0x60]
-        fsub qword ptr [esp + 0x20]
-        fxch st(1)
-        fmul qword ptr [esp + 0x3c]
-        fld qword ptr [esp + 0x68]
-        fsub qword ptr [esp + 0x70]
-        fxch st(2)
-        fstp qword ptr [esp + 0x4c]
-        fxch st(1)
-        fstp qword ptr [esp + 0x44]
-        fsubrp st(1), st(0)
-        sub esp, 8
-        fstp qword ptr [esp]
-        call Menu_SignDouble
-        fld qword ptr [esp + 0x4c]
-        fmul qword ptr [esp + 0x44]
-        fld qword ptr [esp + 0x54]
-        fmul qword ptr [esp + 0x18]
-        mov dword ptr [esp + 0x5c], eax
-        add esp, 8
-        sub esp, 8
-        fsubp st(1), st(0)
-        fstp qword ptr [esp]
-        call Menu_SignDouble
-        mov ecx, dword ptr [esp + 0x5c]
-        add esp, 8
-        cmp ecx, eax
-        je math_phase_2
-        mov eax, dword ptr [esp + 0x8c]
-        mov ecx, dword ptr [esp + 0x88]
-        mov edx, dword ptr [esp + 0x14]
-        mov dword ptr [esp + 0x38], eax
-        mov eax, dword ptr [esp + 0x10]
-        mov dword ptr [esp + 0x34], ecx
-        fld qword ptr [esp + 0x34]
-        mov dword ptr [esp + 0x58], edx
-        mov dword ptr [esp + 0x54], eax
-        mov eax, dword ptr [esp + 0x40]
-        fmul qword ptr [esp + 0x54]
-        mov dword ptr [esp + 0x14], eax
-        mov eax, dword ptr [esp + 0x90]
-        fstp qword ptr [esp + 0x98]
-        mov ecx, dword ptr [esp + 0x9c]
-        mov edx, dword ptr [esp + 0x98]
-        mov dword ptr [esp + 0x50], ecx
-        mov ecx, dword ptr [esp + 0x3c]
-        mov dword ptr [esp + 0x4c], edx
-        mov dword ptr [esp + 0x10], ecx
-        fld qword ptr [esp + 0x10]
-        fld qword ptr [esp + 0x4c]
-        mov edx, dword ptr [esp + 0x94]
-        mov dword ptr [esp + 0x40], edx
-        mov dword ptr [esp + 0x3c], eax
-        fxch st(1)
-        fmul qword ptr [esp + 0x3c]
-        fstp qword ptr [esp + 0xa0]
-        mov ecx, dword ptr [esp + 0xa4]
-        mov edx, dword ptr [esp + 0xa0]
-        mov dword ptr [esp + 0x48], ecx
-        mov dword ptr [esp + 0x44], edx
-        fsub qword ptr [esp + 0x44]
-        fcom qword ptr [g_raceCollisionSceneContactZero]
-        fstp qword ptr [esp + 0xa8]
-        fnstsw ax
-        test ah, 0x40
-        jne math_phase_2
-        fld qword ptr [esp + 0x28]
-        fmul qword ptr [esp + 0x10]
-        fld qword ptr [esp + 0x78]
-        fmul qword ptr [esp + 0xa0]
-        fld qword ptr [esp + 0x98]
-        fmul qword ptr [esp + 0x60]
-        fld qword ptr [esp + 0x44]
-        fsub qword ptr [esp + 0x4c]
-        fxch st(3)
-        fmul qword ptr [esp + 0x34]
-        fsubrp st(2), st(0)
-        faddp st(1), st(0)
-        fdiv qword ptr [esp + 0xa8]
-        fstp qword ptr [esp + 0x28]
-        fcom qword ptr [g_raceCollisionSceneContactZero]
-        fstp qword ptr [esp + 0xa8]
-        fnstsw ax
-        test ah, 0x40
-        jne math_phase_2
-        fld qword ptr [esp + 0x18]
-        fmul qword ptr [esp + 0x54]
-        fld qword ptr [esp + 0x80]
-        fmul qword ptr [esp + 0x98]
-        fld qword ptr [esp + 0xa0]
-        fmul qword ptr [esp + 0x68]
-        fxch st(2)
-        fmul qword ptr [esp + 0x3c]
-        cmp ebx, 0x40
-        fsubrp st(1), st(0)
-        faddp st(1), st(0)
-        fdiv qword ptr [esp + 0xa8]
-        fstp qword ptr [esp + 0x18]
-        jge math_phase_4
-        mov eax, dword ptr [esp + 0x2c]
-        mov ecx, dword ptr [esp + 0x28]
-        mov dword ptr [g_raceCollisionSceneX + ebx + 4], eax
-        mov edx, dword ptr [esp + 0x1c]
-        mov dword ptr [g_raceCollisionSceneX + ebx], ecx
-        mov dword ptr [g_raceCollisionSceneZ + ebx + 4], edx
-        mov eax, dword ptr [esp + 0x18]
-        add ebx, 8
-        inc esi
-        mov dword ptr [g_raceCollisionSceneZ + ebx - 8], eax
-    math_phase_2:
-        add ebp, 8
-        cmp ebp, offset g_raceCollisionSceneEdges + 32
-        jb math_phase_1
-        mov eax, dword ptr [esp + 0x30]
-        mov ecx, dword ptr [esp + 0x5c]
-        add eax, 0x20
-        inc ecx
-        mov edx, dword ptr [esp + 0xbc]
-        mov dword ptr [esp + 0x30], eax
-        mov dword ptr [esp + 0x5c], ecx
-        cmp ecx, edx
-        jl math_phase_0
-    math_phase_3:
-        cmp esi, 1
-        jg math_phase_5
-        xor eax, eax
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, CM_FRAME
-        ret
-    math_phase_4:
-        xor eax, eax
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, CM_FRAME
-        ret
-    math_phase_5:
-        xor ecx, ecx
-        test esi, esi
-        mov dword ptr [esp + 0x28], ecx
-        mov dword ptr [esp + 0x18], ecx
-        mov dword ptr [esp + 0x2c], ecx
-        mov dword ptr [esp + 0x1c], ecx
-        jle math_phase_7
-        fld qword ptr [esp + 0x28]
-        fld qword ptr [esp + 0x18]
-        mov eax, esi
-    math_phase_6:
-        fld qword ptr [g_raceCollisionSceneX + ecx]
-        faddp st(2), st(0)
-        fadd qword ptr [g_raceCollisionSceneZ + ecx]
-        add ecx, 8
-        dec eax
-        jne math_phase_6
-        fstp qword ptr [esp + 0x18]
-        fstp qword ptr [esp + 0x28]
-    math_phase_7:
-        fld qword ptr [esp + 0x28]
-        xor ebx, ebx
-        mov dword ptr [esp + 0x20], esi
-        fild dword ptr [esp + 0x20]
-        xor edi, edi
-        lea eax, [esi - 2]
-        test eax, eax
-        fdiv st(1), st(0)
-        fdivr qword ptr [esp + 0x18]
-        mov dword ptr [esp + 0x18], ebx
-        mov dword ptr [esp + 0x1c], ebx
-        fstp qword ptr [esp + 0x70]
-        fstp qword ptr [esp + 0x28]
-        jl math_phase_12
-        lea edx, [esi - 1]
-    math_phase_8:
-        mov ecx, edi
-        cmp edi, edx
-        jg math_phase_11
-        mov ebp, ebx
-    math_phase_9:
-        fld qword ptr [g_raceCollisionSceneX + ebx]
-        fsub qword ptr [g_raceCollisionSceneX + ebp]
-        fld qword ptr [g_raceCollisionSceneZ + ebx]
-        fsub qword ptr [g_raceCollisionSceneZ + ebp]
-        fxch st(1)
-        fmul st(0), st(0)
-        fxch st(1)
-        fmul st(0), st(0)
-        faddp st(1), st(0)
-        fcom qword ptr [esp + 0x18]
-        fstp qword ptr [esp + 0x20]
-        fnstsw ax
-        test ah, 0x41
-        jne math_phase_10
-        mov eax, dword ptr [esp + 0x24]
-        mov dword ptr [esp + 0x10], edi
-        mov dword ptr [esp + 0x1c], eax
-        mov dword ptr [esp + 0x34], ecx
-        mov eax, dword ptr [esp + 0x20]
-        mov dword ptr [esp + 0x18], eax
-    math_phase_10:
-        add ebp, 8
-        inc ecx
-        cmp ecx, edx
-        jle math_phase_9
-    math_phase_11:
-        add ebx, 8
-        inc edi
-        lea eax, [esi - 2]
-        cmp edi, eax
-        jle math_phase_8
-    math_phase_12:
-        mov eax, dword ptr [esp + 0x10]
-        mov ecx, dword ptr [esp + 0x34]
-        fld qword ptr [g_raceCollisionSceneZ + eax*8]
-        fsub qword ptr [g_raceCollisionSceneZ + ecx*8]
-        fcom qword ptr [g_raceCollisionSceneContactZero]
-        fstp qword ptr [esp + 0x20]
-        fnstsw ax
-        test ah, 0x40
-        je math_phase_13
-        mov eax, dword ptr [esp + 0x10]
-        fld qword ptr [g_raceCollisionSceneX + eax*8]
-        fsub qword ptr [g_raceCollisionSceneX + ecx*8]
-        fcomp qword ptr [g_raceCollisionSceneContactZero]
-        fnstsw ax
-        test ah, 0x40
-        je math_phase_13
-        xor eax, eax
-        mov dword ptr [esp + 0x20], eax
-        mov dword ptr [esp + 0x24], eax
-        jmp math_phase_14
-    math_phase_13:
-        fld qword ptr [esp + 0x20]
-        mov eax, dword ptr [esp + 0x10]
-        mov ecx, dword ptr [esp + 0x34]
-        fld qword ptr [g_raceCollisionSceneX + eax*8]
-        fsub qword ptr [g_raceCollisionSceneX + ecx*8]
-        fpatan
-        fstp qword ptr [esp + 0x20]
-    math_phase_14:
-        mov eax, dword ptr [esp + 0x24]
-        mov ecx, dword ptr [esp + 0x20]
-        mov edx, dword ptr [esp + 0x74]
-        push eax
-        mov eax, dword ptr [esp + 0x74]
-        push ecx
-        mov ecx, dword ptr [esp + 0x34]
-        push edx
-        mov edx, dword ptr [esp + 0x34]
-        push eax
-        mov eax, dword ptr [esp + 0xc4]
-        push ecx
-        push edx
-        push eax
-        call sub_0040F6F0
-        mov ecx, dword ptr [esp + 0xd0]
-        add esp, 0x1c
-        push 0x3ff00000
-        push 0
-        push ecx
-        call sub_0040FEE0
-        add esp, 0xc
-        mov eax, 1
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, CM_FRAME
-        ret
+    int32_t i, e, j, contacts = 0, far_a = 0, far_b = 0;
+    double sum_x = 0.0, sum_z = 0.0, cx, cz, max_d2 = 0.0, angle;
+
+    for (i = 0; i < count; ++i) {
+        double x1 = segments[i].x1 * g_raceCollisionSegmentScale;
+        double z1 = segments[i].z1 * g_raceCollisionSegmentScale;
+        double x2 = segments[i].x2 * g_raceCollisionSegmentScale;
+        double z2 = segments[i].z2 * g_raceCollisionSegmentScale;
+        double dx1 = x1 - x2;
+        double dz1 = z1 - z2;
+        for (e = 0; e < 4; ++e) {
+            int32_t i0 = g_raceCollisionSceneEdges[e][0];
+            int32_t i1 = g_raceCollisionSceneEdges[e][1];
+            double ax = state->scaled[i0].x;
+            double az = state->scaled[i0].z;
+            double bx = state->scaled[i1].x;
+            double bz = state->scaled[i1].z;
+            double dx2, dz2, prod_a, prod_b, denom1, denom2, ix, iz;
+            double s1, s2, s3, s4;
+
+            s1 = Menu_SignDouble((z1 - az) * dx1 - (x1 - ax) * dz1);
+            s2 = Menu_SignDouble((z1 - bz) * dx1 - (x1 - bx) * dz1);
+            if ((int32_t)s1 == (int32_t)s2) {
+                continue;
+            }
+            dx2 = ax - bx;
+            dz2 = az - bz;
+            s3 = Menu_SignDouble((az - z1) * dx2 - (ax - x1) * dz2);
+            s4 = Menu_SignDouble((az - z2) * dx2 - (ax - x2) * dz2);
+            if ((int32_t)s3 == (int32_t)s4) {
+                continue;
+            }
+            prod_a = dz2 * dx1;
+            prod_b = dx2 * dz1;
+            denom1 = prod_a - prod_b;
+            if (denom1 == g_raceCollisionSceneContactZero) {
+                continue;
+            }
+            ix = (ax * prod_a - x1 * prod_b + (z1 - az) * dx2 * dx1) / denom1;
+            denom2 = prod_b - prod_a;
+            if (denom2 == g_raceCollisionSceneContactZero) {
+                continue;
+            }
+            iz = (az * prod_b - z1 * prod_a + (x1 - ax) * dz2 * dz1) / denom2;
+            if (contacts >= 8) {
+                return 0;
+            }
+            g_raceCollisionSceneX[contacts] = ix;
+            g_raceCollisionSceneZ[contacts] = iz;
+            ++contacts;
+        }
     }
+    if (contacts <= 1) {
+        return 0;
+    }
+    for (i = 0; i < contacts; ++i) {
+        sum_x += g_raceCollisionSceneX[i];
+        sum_z += g_raceCollisionSceneZ[i];
+    }
+    cx = sum_x / (double)contacts;
+    cz = sum_z / (double)contacts;
+    for (i = 0; i <= contacts - 2; ++i) {
+        for (j = i; j <= contacts - 1; ++j) {
+            double dx = g_raceCollisionSceneX[i] - g_raceCollisionSceneX[j];
+            double dz = g_raceCollisionSceneZ[i] - g_raceCollisionSceneZ[j];
+            double d2 = dx * dx + dz * dz;
+            if (d2 > max_d2) {
+                max_d2 = d2;
+                far_a = i;
+                far_b = j;
+            }
+        }
+    }
+    {
+        double dz = g_raceCollisionSceneZ[far_a] - g_raceCollisionSceneZ[far_b];
+        double dx = g_raceCollisionSceneX[far_a] - g_raceCollisionSceneX[far_b];
+        if (dz == g_raceCollisionSceneContactZero && dx == g_raceCollisionSceneContactZero) {
+            angle = 0.0;
+        } else {
+            angle = atan2(dz, dx);
+        }
+    }
+    sub_0040F6F0(state, cx, cz, angle);
+    sub_0040FEE0(state, 1.0);
+    return 1;
 }
 
 typedef char RaceNotificationNativeLayout[(sizeof(RaceNotification)==120 && offsetof(RaceNotification,active)==0 && offsetof(RaceNotification,duration_ticks)==104 && offsetof(RaceNotification,elapsed_ticks)==112 && sizeof(g_pRaceNotifications)==4 && RACE_MAX_NOTIFICATIONS==5)?1:-1];
