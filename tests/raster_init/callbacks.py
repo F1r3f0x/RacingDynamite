@@ -55,15 +55,14 @@ class CallbackOracle(OriginalImage):
         table = addresses[TABLE] - base + 92
         assert pe.get_data(table, 40) == words(*(addresses[s] for s in CALLBACKS), 0)
         assert pe.get_section_by_rva(table).Characteristics & 0x80000000
-        for symbol, calls, data in ((self.symbol, self.targets, self.bindings), (ROWS, {}, ORIGINAL_ROWS)):
-            body = obj.function(symbol)
-            if symbol == ROWS:
-                # While the consumer uses internal jumps, all eight offsets must
-                # still enter the original loop after rebinding its global data.
-                assert bind_body(body, SPAN, {}, data) == self.image[SPAN-BASE:SPAN-BASE+258]
-            start = addresses[symbol]
-            linked = bind_body(body, start, {s: addresses[s] for s in calls}, {s: addresses[s] for s in data})
-            assert pe.get_data(start-base, len(linked)) == linked
+        body = obj.function(self.symbol)
+        start = addresses[self.symbol]
+        linked = bind_body(body, start, {s: addresses[s] for s in self.targets},
+                           {s: addresses[s] for s in self.bindings})
+        assert pe.get_data(start-base, len(linked)) == linked
+        # Lisa_DrawOpaqueSpanRows is now pure C (verified by lisa-opaque-spans-v1)
+        # and no longer retains the 258-byte original internal-jump loop.
+        assert symbols[ROWS]['function']
         if self.targets:
             assert symbols['_malloc']['owner'].lower() == 'libc:malloc.obj'
         return dict(slot=self.slot, callback=addresses[self.symbol], list_va=table+base)

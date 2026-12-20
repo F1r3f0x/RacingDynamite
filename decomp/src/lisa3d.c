@@ -1460,27 +1460,7 @@ typedef char Lisa_OpaqueRight8[(offsetof(LisaOpaqueSpanPacket, right_x) == 8) ? 
 typedef char Lisa_OpaqueCursor24[(sizeof(LisaOpaqueSpanCursor) == 24) ? 1 : -1];
 
 
-/* In-place private-register call; no extra runtime function or backing state. */
-#define LISA_DRAW_SPAN_CURSOR(value, routine) \
-    __asm lea edx, value \
-    __asm pushad \
-    __asm mov ebp, edx \
-    __asm mov eax, [ebp] \
-    __asm mov esi, [ebp+4] \
-    __asm mov edi, [ebp+8] \
-    __asm mov edx, [ebp+12] \
-    __asm mov ebx, [ebp+16] \
-    __asm mov ecx, [ebp+20] \
-    __asm call routine \
-    __asm mov [ebp], eax \
-    __asm mov [ebp+4], esi \
-    __asm mov [ebp+8], edi \
-    __asm mov [ebp+12], edx \
-    __asm mov [ebp+16], ebx \
-    __asm mov [ebp+20], ecx \
-    __asm popad
-
-/* Required cursor layout for the register-call adapter. */
+/* Required cursor layout for opaque and composited span producers. */
 typedef char Lisa_OpaqueCursor_left_edges[(offsetof(LisaOpaqueSpanCursor, left_edges) == 0) ? 1 : -1];
 typedef char Lisa_OpaqueCursor_packets[(offsetof(LisaOpaqueSpanCursor, packets) == 4) ? 1 : -1];
 typedef char Lisa_OpaqueCursor_frame_row[(offsetof(LisaOpaqueSpanCursor, frame_row) == 8) ? 1 : -1];
@@ -1489,127 +1469,129 @@ typedef char Lisa_OpaqueCursor_texture_cursor[(offsetof(LisaOpaqueSpanCursor, te
 typedef char Lisa_OpaqueCursor_fraction[(offsetof(LisaOpaqueSpanCursor, fraction) == 20) ? 1 : -1];
 
 /* @original Lisa_DrawOpaqueSpanRows (IGN_WIN.EXE @ 0x004559A8, original source unknown)
- * @fidelity EXACT
- */
-__declspec(naked)
+ * Pure C behavioral port; preserves right-to-left texel stepping, 8-bit
+ * texture coordinate wrapping, carry into column step, and cursor outputs. */
 void Lisa_DrawOpaqueSpanRows(LisaOpaqueSpanCursor *cursor)
 {
-    /* Private EAX/ESI/EDI/EDX inputs and EBX/ECX outputs. The argument names
-     * only the existing caller cursor view; no C stack argument is consumed. */
-    __asm {
-        dec edx
-        js opaque_finished
-        shl edx, 16
-        push ebp
-        mov ebx, g_lisaOpaqueTexturePage
-        mov dl, g_lisaOpaqueColumnStep
-        mov ebp, g_lisaOpaqueFractionStep
-    opaque_row:
-        mov ecx, [esi+4]
-        push eax
-        shl ecx, 16
-        push esi
-        mov cl, [esi+1]
-        push edi
-        mov ch, [esi+2]
-        mov bl, [esi+6]
-        mov eax, [eax]
-        mov esi, [esi+8]
-        sub esi, eax
-        js opaque_row_done
-        sub esi, 4
-        lea edi, [eax+edi]
-        mov bh, ch
-        js opaque_tail
-        lea eax, [edi+esi]
-        cmp esi, 8
-        js opaque_four
-        and eax, 3
-        mov eax, g_lisaRasterizerDispatch[eax*4+32]
-        jmp eax
-    opaque_prefix_one:
-        dec esi
-        add ecx, ebp
-        mov al, [ebx]
-        mov bh, ch
-        mov [edi+esi+4], al
-        adc bl, dl
-        jmp opaque_four
-    opaque_prefix_three:
-        add ecx, ebp
-        mov al, [ebx]
-        mov bh, ch
-        mov [edi+esi+3], al
-        adc bl, dl
-        dec esi
-    opaque_prefix_two:
-        add ecx, ebp
-        lea esi, [esi-2]
-        mov ah, [ebx]
-        mov bh, ch
-        adc bl, dl
-        add ecx, ebp
-        mov al, [ebx]
-        mov [edi+esi+4], ax
-        mov bh, ch
-        adc bl, dl
-    opaque_four:
-        add ecx, ebp
-        mov ah, [ebx]
-        mov bh, ch
-        adc bl, dl
-        add ecx, ebp
-        mov al, [ebx]
-        mov bh, ch
-        adc bl, dl
-        shl eax, 16
-        add ecx, ebp
-        mov ah, [ebx]
-        mov bh, ch
-        adc bl, dl
-        add ecx, ebp
-        mov al, [ebx]
-        mov bh, ch
-        adc bl, dl
-        mov [edi+esi], eax
-        sub esi, 4
-        jns opaque_four
-    opaque_tail:
-        add ecx, ebp
-        mov eax, g_lisaRasterizerDispatch[esi*4+16]
-        jmp eax
-    opaque_one:
-        mov al, [ebx]
-        mov [edi], al
-        jmp opaque_row_done
-    opaque_three:
-        mov al, [ebx]
-        mov bh, ch
-        adc bl, dl
-        nop /* Original instruction at455A78, inside the complete region. */
-        add ecx, ebp
-        mov [edi+2], al
-    opaque_two:
-        mov ah, [ebx]
-        mov bh, ch
-        adc bl, dl
-        mov al, [ebx]
-        mov [edi], ax
-    opaque_row_done:
-        pop edi
-        mov eax, g_lisaRasterizerWidth
-        pop esi
-        add edi, eax
-        pop eax
-        sub edx, 65536
-        mov cl, [esi+24]
-        lea esi, [esi+12]
-        lea eax, [eax+4]
-        jns opaque_row
-        pop ebp
-    opaque_finished:
-        ret
+    uint32_t left_address = (uint32_t)(uintptr_t)cursor->left_edges;
+    uint32_t packet_address = (uint32_t)(uintptr_t)cursor->packets;
+    uint32_t row_address = (uint32_t)(uintptr_t)cursor->frame_row;
+    uint32_t counter = cursor->row_counter;
+    uint32_t texture_address = (uint32_t)(uintptr_t)cursor->texture_cursor;
+    uint32_t fraction = cursor->fraction;
+    uint32_t col_step;
+    uint32_t fraction_step;
+    uint32_t pitch;
+    const volatile LisaOpaqueSpanPacket *packet;
+
+    counter--;
+    if (counter & 0x80000000u) {
+        cursor->row_counter = counter;
+        return;
     }
+    counter <<= 16;
+    texture_address = (uint32_t)(uintptr_t)g_lisaOpaqueTexturePage;
+    col_step = (uint32_t)(uint8_t)g_lisaOpaqueColumnStep;
+    counter = (counter & 0xffffff00u) | col_step;
+    fraction_step = g_lisaOpaqueFractionStep;
+    pitch = (uint32_t)g_lisaRasterizerWidth;
+
+    do {
+        int32_t left_x;
+        int32_t count;
+        uint32_t frame_work;
+        uint32_t old_fraction;
+        uint32_t carry;
+
+        packet = (const volatile LisaOpaqueSpanPacket *)(uintptr_t)packet_address;
+        fraction = packet->sampling.packed << 16;
+        fraction = (fraction & 0xffffff00u) | packet->fraction_low;
+        fraction = (fraction & 0xffff00ffu) | ((uint32_t)packet->fraction_high << 8);
+        texture_address = (texture_address & 0xffffff00u) | packet->sampling.fields.texture_column;
+        left_x = *(const volatile int32_t *)(uintptr_t)left_address;
+        count = packet->right_x - left_x;
+        if (count >= 0) {
+            frame_work = row_address + (uint32_t)left_x;
+            texture_address = (texture_address & 0xffff00ffu) | (fraction & 0x0000ff00u);
+            if (count == 0) {
+                fraction += fraction_step;
+            } else {
+                int32_t rem = count - 4;
+                int32_t pos = count;
+                if (rem >= 0) {
+                    /* Match prefix + 4-pixel loop + tail carry schedule. */
+                    if (rem >= 8) {
+                        uint32_t align = (frame_work + (uint32_t)rem) & 3u;
+                        uint32_t prefix = (align == 1u) ? 1u : (align == 2u) ? 2u : (align == 3u) ? 3u : 0u;
+                        while (prefix-- > 0u) {
+                            old_fraction = fraction;
+                            fraction += fraction_step;
+                            carry = (fraction < old_fraction) ? 1u : 0u;
+                            *(uint8_t *)(uintptr_t)(frame_work + (uint32_t)(--pos)) =
+                                *(const uint8_t *)(uintptr_t)texture_address;
+                            texture_address = (texture_address & 0xffff0000u) |
+                                              (fraction & 0x0000ff00u) |
+                                              ((texture_address + col_step + carry) & 0xffu);
+                        }
+                    }
+                    while (pos >= 4) {
+                        int32_t k;
+                        for (k = 0; k < 4; ++k) {
+                            old_fraction = fraction;
+                            fraction += fraction_step;
+                            carry = (fraction < old_fraction) ? 1u : 0u;
+                            *(uint8_t *)(uintptr_t)(frame_work + (uint32_t)(--pos)) =
+                                *(const uint8_t *)(uintptr_t)texture_address;
+                            texture_address = (texture_address & 0xffff0000u) |
+                                              (fraction & 0x0000ff00u) |
+                                              ((texture_address + col_step + carry) & 0xffu);
+                        }
+                    }
+                }
+                old_fraction = fraction;
+                fraction += fraction_step;
+                carry = (fraction < old_fraction) ? 1u : 0u;
+                if (pos == 1) {
+                    *(uint8_t *)(uintptr_t)frame_work = *(const uint8_t *)(uintptr_t)texture_address;
+                } else if (pos == 2) {
+                    uint8_t hi = *(const uint8_t *)(uintptr_t)texture_address;
+                    texture_address = (texture_address & 0xffff0000u) |
+                                      (fraction & 0x0000ff00u) |
+                                      ((texture_address + col_step + carry) & 0xffu);
+                    *(uint8_t *)(uintptr_t)(frame_work + 1u) = hi;
+                    *(uint8_t *)(uintptr_t)frame_work = *(const uint8_t *)(uintptr_t)texture_address;
+                } else if (pos == 3) {
+                    uint8_t hi2 = *(const uint8_t *)(uintptr_t)texture_address;
+                    uint8_t hi1;
+                    texture_address = (texture_address & 0xffff0000u) |
+                                      (fraction & 0x0000ff00u) |
+                                      ((texture_address + col_step + carry) & 0xffu);
+                    old_fraction = fraction;
+                    fraction += fraction_step;
+                    carry = (fraction < old_fraction) ? 1u : 0u;
+                    *(uint8_t *)(uintptr_t)(frame_work + 2u) = hi2;
+                    hi1 = *(const uint8_t *)(uintptr_t)texture_address;
+                    texture_address = (texture_address & 0xffff0000u) |
+                                      (fraction & 0x0000ff00u) |
+                                      ((texture_address + col_step + carry) & 0xffu);
+                    *(uint8_t *)(uintptr_t)(frame_work + 1u) = hi1;
+                    *(uint8_t *)(uintptr_t)frame_work = *(const uint8_t *)(uintptr_t)texture_address;
+                }
+            }
+        }
+        row_address += pitch;
+        counter -= 0x10000u;
+        fraction = (fraction & 0xffffff00u) | *(const volatile uint8_t *)(uintptr_t)(packet_address + 24u);
+        packet_address += 12u;
+        left_address += 4u;
+    } while (!(counter & 0x80000000u));
+
+    cursor->left_edges = (const int32_t *)(uintptr_t)left_address;
+    cursor->packets = (const LisaOpaqueSpanPacket *)(uintptr_t)packet_address;
+    cursor->frame_row = (uint8_t *)(uintptr_t)row_address;
+    cursor->row_counter = counter;
+    cursor->texture_cursor = (uint8_t *)(uintptr_t)texture_address;
+    cursor->fraction = fraction;
 }
 
 #pragma code_seg(".raster")
@@ -3406,7 +3388,7 @@ void Lisa_DrawRasterWrappedUvTriangle(const LisaRasterTexturedCommand *command)
         cursor.packets = (const LisaOpaqueSpanPacket *)(packet_workspace + 2);
         cursor.texture_cursor = (uint8_t *)left_workspace;
         cursor.fraction = pitch;
-        LISA_DRAW_SPAN_CURSOR(cursor, Lisa_DrawOpaqueSpanRows);
+        Lisa_DrawOpaqueSpanRows(&cursor);
         if (!clipped) g_lisaRasterParentFrameRow = cursor.frame_row;
         left_workspace = (uint32_t *)g_lisaRasterizerWorkspaceB;
         x = g_lisaRasterTriangle.x1;
@@ -3429,7 +3411,7 @@ void Lisa_DrawRasterWrappedUvTriangle(const LisaRasterTexturedCommand *command)
         cursor.row_counter = *(const volatile uint32_t *)(left_workspace + 1);
         cursor.left_edges = (const int32_t *)(left_workspace + 2);
         cursor.texture_cursor = (uint8_t *)left_workspace;
-        LISA_DRAW_SPAN_CURSOR(cursor, Lisa_DrawOpaqueSpanRows);
+        Lisa_DrawOpaqueSpanRows(&cursor);
     } else {
         x = g_lisaRasterTriangle.x0;
         y = g_lisaRasterTriangle.y0;
@@ -3480,7 +3462,7 @@ void Lisa_DrawRasterWrappedUvTriangle(const LisaRasterTexturedCommand *command)
         cursor.packets = (const LisaOpaqueSpanPacket *)(packet_workspace + 2);
         cursor.texture_cursor = (uint8_t *)left_workspace;
         cursor.fraction = pitch;
-        LISA_DRAW_SPAN_CURSOR(cursor, Lisa_DrawOpaqueSpanRows);
+        Lisa_DrawOpaqueSpanRows(&cursor);
         packet_workspace = (uint32_t *)g_lisaRasterizerWorkspaceA;
         x = g_lisaRasterTriangle.x1;
         y = g_lisaRasterTriangle.y1;
@@ -3509,7 +3491,7 @@ void Lisa_DrawRasterWrappedUvTriangle(const LisaRasterTexturedCommand *command)
         cursor.row_counter = *(const volatile uint32_t *)(packet_workspace + 1);
         cursor.packets = (const LisaOpaqueSpanPacket *)(packet_workspace + 2);
         cursor.texture_cursor = (uint8_t *)packet_workspace;
-        LISA_DRAW_SPAN_CURSOR(cursor, Lisa_DrawOpaqueSpanRows);
+        Lisa_DrawOpaqueSpanRows(&cursor);
     }
 }
 
@@ -3679,7 +3661,7 @@ void Lisa_DrawRasterTexturedTriangle(const LisaRasterTexturedCommand *command)
         cursor.packets = (const LisaOpaqueSpanPacket *)(packet_workspace + 2);
         cursor.texture_cursor = (uint8_t *)left_workspace;
         cursor.fraction = pitch;
-        LISA_DRAW_SPAN_CURSOR(cursor, Lisa_DrawOpaqueSpanRows);
+        Lisa_DrawOpaqueSpanRows(&cursor);
         if (!clipped) g_lisaRasterParentFrameRow = cursor.frame_row;
         left_workspace = (uint32_t *)g_lisaRasterizerWorkspaceB;
         x = g_lisaRasterTriangle.x1;
@@ -3702,7 +3684,7 @@ void Lisa_DrawRasterTexturedTriangle(const LisaRasterTexturedCommand *command)
         cursor.row_counter = *(const volatile uint32_t *)(left_workspace + 1);
         cursor.left_edges = (const int32_t *)(left_workspace + 2);
         cursor.texture_cursor = (uint8_t *)left_workspace;
-        LISA_DRAW_SPAN_CURSOR(cursor, Lisa_DrawOpaqueSpanRows);
+        Lisa_DrawOpaqueSpanRows(&cursor);
     } else {
         x = g_lisaRasterTriangle.x0;
         y = g_lisaRasterTriangle.y0;
@@ -3753,7 +3735,7 @@ void Lisa_DrawRasterTexturedTriangle(const LisaRasterTexturedCommand *command)
         cursor.packets = (const LisaOpaqueSpanPacket *)(packet_workspace + 2);
         cursor.texture_cursor = (uint8_t *)left_workspace;
         cursor.fraction = pitch;
-        LISA_DRAW_SPAN_CURSOR(cursor, Lisa_DrawOpaqueSpanRows);
+        Lisa_DrawOpaqueSpanRows(&cursor);
         packet_workspace = (uint32_t *)g_lisaRasterizerWorkspaceA;
         x = g_lisaRasterTriangle.x1;
         y = g_lisaRasterTriangle.y1;
@@ -3782,7 +3764,7 @@ void Lisa_DrawRasterTexturedTriangle(const LisaRasterTexturedCommand *command)
         cursor.row_counter = *(const volatile uint32_t *)(packet_workspace + 1);
         cursor.packets = (const LisaOpaqueSpanPacket *)(packet_workspace + 2);
         cursor.texture_cursor = (uint8_t *)packet_workspace;
-        LISA_DRAW_SPAN_CURSOR(cursor, Lisa_DrawOpaqueSpanRows);
+        Lisa_DrawOpaqueSpanRows(&cursor);
     }
 }
 

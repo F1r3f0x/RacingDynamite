@@ -1,0 +1,45 @@
+{
+  "rva": 350632,
+  "symbol": "Lisa_DrawOpaqueSpanRows",
+  "owner": "decomp/src/lisa3d.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "lisa-opaque-spans-v1",
+  "scope": "Compare opaque span row rasterizer (zero/negative row decrement wrap, empty/negative spans, right-to-left texel stepping, all 4 destination alignments, prefix/4-pixel/tail carry cadence, 8-bit u/v wrapping, pitch stride, and cursor outputs) against 0x4559a8. Mutate right_x - left_x to right_x - left_x - 1.",
+  "assumptions": [
+    "Windows x86 cdecl ABI with empty x87 stack on entry and masked FP exceptions."
+  ],
+  "exclusions": [
+    "End-to-end gameplay and unmasked hardware fault contexts."
+  ],
+  "fixtures": {
+    "tests/lisa_opaque_spans/run.py": "1163f3b1b0bc67a2a7010b6a2493d2d8f2149e69a16eb21d0053b1f43a99bf3d",
+    "tests/lisa_opaque_spans/caller.c": "9a9e8935284d168051ab0fd18e284d8d0b708fc7bf8f3bf1dd3957c4a088c393",
+    "tests/integer_edges/run.py": "358d6a88b96fca49e4da817f5f6766bd7e94ef09abccff1404cb66cbf3b25dfb",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_harness_v2.py": "6d1d0b94e244847d7cf02e4edf0c2e385d6382aacfc1a9dddf38cfc4b44f2715",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82",
+    "tools/lisa_command_tables.py": "3a5591a1343d33b6a89f9cf0737dbe38f33d072ad4fae8b08d5824a1b44c36f2",
+    "tools/matching_core.py": "56bd7503aa01043143cef4193d8fdb48a2b4a35598776716fec28171c6c1d42c",
+    "tools/vendor_runtime.py": "746ce6e23d58a049150d14a811f75c2ea5fd51916817ee276c593271e7aca17b",
+    "tools/windows_tracking.py": "9c9c4fcf86246173048f5aab5f50ab1eba1218f6567c207fe91b8a574a701a38",
+    "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
+  },
+  "review": {
+    "commit": "b06d18b38201efe9483f54f985656c0a8dc4c0e1",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/lisa-opaque-batch-v1",
+    "result": "build/lisa-opaque-spans/f003b156f4274eb69e70e7871fe058b4/result.json",
+    "result_sha256": "e51ee204da06f2d1ac65524872dcf00832c9bf7a118faaeee89417853b698660",
+    "owner_sha256": "3b469a83aa8c8f25907fc008a8debc8888fbd9985874d95bc09f2d53c9fa2f47",
+    "link_report_sha256": "8f7ba5460022072151b4b086eabece4c39ff50d3d7772030d681fe819583fe0b",
+    "cases_sha256": "66107401acbdbfcaa234bbd3f47d275e82caf0832fd8731aee9bdacc671fcea1",
+    "cases": 7,
+    "mutation_detections": 6,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 86
+    }
+  }
+}

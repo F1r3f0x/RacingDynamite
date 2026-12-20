@@ -77,3 +77,47 @@ Actual reconstruction/verification and its final limitations are pending.
 The three triangle parents use the same 32-byte edge input. In the textured parent, VA `0x4529B7` loads its base `0x63B4F0` into ESI. Stores at `0x4529CB` and `0x4529CD` write the first coordinate pair. All three parents address the eight DWORDs at byte offsets 0 through 28 and reload the same base across edge-builder calls. The textured parent saves the frame row to `0x63B510` at `0x452A5C` and reloads it at `0x452A8A`.
 
 The shared zero-filled region supplies the minimum and maximum X values, the edge input, the saved frame row, and the last and middle indices at the addresses listed above. The two workspace pointers and the dispatch table retain their original positions relative to these six fields. Each complete parent has 63 COFF references to the six fields.
+
+## Pure C behavioral port (0x559a8, 0x52050, 0x52800)
+
+`Lisa_DrawOpaqueSpanRows` (`0x559a8`) has been ported from naked inline x86
+assembly to pure C in `decomp/src/lisa3d.c`, matching the sibling design of
+`Lisa_DrawCompositedSpanRows` (`0x558c0`). All eight
+`LISA_DRAW_SPAN_CURSOR(cursor, Lisa_DrawOpaqueSpanRows)` calls inside
+`Lisa_DrawRasterWrappedUvTriangle` (`0x52050`) and
+`Lisa_DrawRasterTexturedTriangle` (`0x52800`) have been replaced with direct
+`Lisa_DrawOpaqueSpanRows(&cursor)` calls, eliminating the macro and converting
+all three routines to pure assembly-free C under pinned VC4.2 `/TC`.
+
+Preserved behaviors:
+- Right-to-left texel stepping, 8-bit `u` carry and `v` byte wrapping from
+  `fraction` (`(fraction & 0xff00)`), prefix/4-pixel/tail carry cadence,
+  zero-row signed decrement wrap, and all six cursor outputs.
+- Full triangle clipping, sorting, gradient setup, UV wrapping (`0x52050`),
+  raw UV sampling (`0x52800`), and shared global state updates.
+- `Lisa_InitRasterizerDispatch` (`0x52770`) retains its address-offset writes
+  for compatibility; the pure C loop no longer jumps through those slots.
+
+Verified against `build/production-link/a4d0b3c739a449959c07976387a358c2/result.json`:
+- `lisa-opaque-spans-v1` (`0x559a8`): 7/7 passed, 6/7 detected the
+  `right_x - left_x - 1` mutation, native exit `0` / `86`.
+  Evidence: `build/lisa-opaque-spans/f003b156f4274eb69e70e7871fe058b4/result.json`.
+- `lisa-wrapped-uv-triangle-v1` (`0x52050`): 8/8 passed, 7/8 detected the
+  `x0 = value + 256u` mutation, native exit `0` / `86`.
+  Evidence: `build/lisa-wrapped-uv-triangle/eb1e26de72934e8da545c68371dfef4f/result.json`.
+- `lisa-textured-triangle-v1` (`0x52800`): 8/8 passed, 7/8 detected the
+  `x0 = value + 256u` mutation, native exit `0` / `86`.
+  Evidence: `build/lisa-textured-triangle/c33edf4972c84774ae2ae87a53e119cc/result.json`.
+
+Updated `tests/raster_init/callbacks.py` so `verify_link` still byte-checks the
+callback under test and asserts `_Lisa_DrawOpaqueSpanRows` is linked as a
+function instead of requiring the retired 258-byte internal-jump assembly loop.
+Refreshed all five `raster_init` reviews against the same production link
+(`refs/candidates/lisa-opaque-batch-v2`):
+- `0x50684` (`lisa-init-address-a-v1`): 13/13 passed, 11/13 mut, native `0` / `61`.
+- `0x52ebc` (`lisa-init-address-b-v1`): 13/13 passed, 11/13 mut, native `0` / `62`.
+- `0x4ff20` (`lisa-init-workspace-a-v1`): 21/21 passed, 14/21 mut, native `0` / `63`.
+- `0x52010` (`lisa-init-workspace-b-v1`): 21/21 passed, 9/21 mut, native `0` / `65`.
+- `0x52770` (`lisa-init-dispatch-v1`): 21/21 passed, 19/21 mut, native `0` / `64`.
+
+Exclusions: end-to-end gameplay and unmasked hardware fault contexts.

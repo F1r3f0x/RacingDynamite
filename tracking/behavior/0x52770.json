@@ -15,7 +15,7 @@
   ],
   "fixtures": {
     "tests/raster_init/run_dispatch.py": "8c8f1db4ff396e95a74512e249a978cc8e350838bce89a2f3845bd20cef6345f",
-    "tests/raster_init/callbacks.py": "085a9fca040ada7e2bd632f648bb05bb18fb6ccd3155857fe7055f67ee6dc5f8",
+    "tests/raster_init/callbacks.py": "b358004bee9b5fb2d20d4bd970525b84566b1d6daae7dec2eb053c97486d517f",
     "tests/raster_init/caller.c": "9ef50119a0a41feb0eb13d285d8b04929e7648f21506d4f68de49bf1e5e09464",
     "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
     "tools/lisa_command_tables.py": "3a5591a1343d33b6a89f9cf0737dbe38f33d072ad4fae8b08d5824a1b44c36f2",
@@ -23,13 +23,13 @@
     "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
   },
   "review": {
-    "commit": "bb0c9806816f61a6f5d80c57b8967c9ff3ce37c6",
+    "commit": "142e459e2aa0c14d1335f97611903ec0de323001",
     "source_snapshot_kind": "tree",
-    "source_ref": "refs/candidates/port-raster-init/reviewed",
-    "result": "build/lisa-init-dispatch-contract/e48a58acb4fa4b8996fbea3c0f3a2cdd/result.json",
-    "result_sha256": "8c2742779f18435e6a1ce907a8a6fde73022d7466a3377bfdb3d6beaf2286386",
-    "owner_sha256": "64be4010d760f6aefa6b2cdcd2415afdee41ce135d538192efa34ed23527577d",
-    "link_report_sha256": "c05a85f4b277329a1af208526d90d489402c7a717a3805ab9687adfe0c96095a",
+    "source_ref": "refs/candidates/lisa-opaque-batch-v2",
+    "result": "build/lisa-init-dispatch-contract/b193b7119fdf4504931e5de99cf11820/result.json",
+    "result_sha256": "9d38bcf55020aa1299e76462292e7b7206bd33c5488fc8584d6fe3a7bfa964d8",
+    "owner_sha256": "3b469a83aa8c8f25907fc008a8debc8888fbd9985874d95bc09f2d53c9fa2f47",
+    "link_report_sha256": "8f7ba5460022072151b4b086eabece4c39ff50d3d7772030d681fe819583fe0b",
     "cases_sha256": "422a5cf56263dc559edecb9e3f1ba374eef3bf48308de2114d7b8c16697192c6",
     "cases": 21,
     "mutation_detections": 19,

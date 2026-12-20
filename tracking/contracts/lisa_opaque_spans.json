@@ -1,0 +1,22 @@
+{
+  "lisa-opaque-spans-v1": {
+    "rva": "0x559a8",
+    "coff_symbol": "_Lisa_DrawOpaqueSpanRows",
+    "runner": "tests/lisa_opaque_spans/run.py",
+    "fixtures": [
+      "tests/lisa_opaque_spans/caller.c",
+      "tests/integer_edges/run.py",
+      "tests/table_init/contract.py",
+      "tools/port_harness_v2.py",
+      "tools/port_leaf_contract.py",
+      "tools/lisa_port_contract.py",
+      "tools/lisa_command_tables.py",
+      "tools/matching_core.py",
+      "tools/vendor_runtime.py",
+      "tools/windows_tracking.py",
+      "tools/build_directplay_imports.py"
+    ],
+    "evidence_dir": "build/lisa-opaque-spans",
+    "negative_exit": 86
+  }
+}

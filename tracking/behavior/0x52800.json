@@ -1,0 +1,47 @@
+{
+  "rva": 337920,
+  "symbol": "Lisa_DrawRasterTexturedTriangle",
+  "owner": "decomp/src/lisa3d.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "lisa-textured-triangle-v1",
+  "scope": "Compare raw UV textured triangle parent (general, flat-top, flat-bottom, permuted, clipped, subrect, negative UV, and offscreen triangles) calling pure C Lisa_DrawOpaqueSpanRows against 0x452800. Mutate g_lisaRasterTriangle.x0 = value to value + 256u.",
+  "assumptions": [
+    "Windows x86 cdecl ABI with empty x87 stack on entry and masked FP exceptions."
+  ],
+  "exclusions": [
+    "End-to-end gameplay and unmasked hardware fault contexts."
+  ],
+  "fixtures": {
+    "tests/lisa_textured_triangle/run.py": "1ac1b40e2a771d9a9b5713c546a81a02f514a4440b6e49798cafa9336e493a05",
+    "tests/lisa_textured_triangle/caller.c": "a8290cc4d9f487162781d45ae124c55c949287ccdc79eb67d81552e039ed8f7c",
+    "tests/lisa_opaque_spans/triangle_oracle.py": "dd301e18c4397f7cb8f17c322cc91a149321707cbaa5d56771d7cee200c87575",
+    "tests/integer_edges/run.py": "358d6a88b96fca49e4da817f5f6766bd7e94ef09abccff1404cb66cbf3b25dfb",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tests/lisa_gradient/runtime.py": "43cf9d402324042febb2ad375f5df7ad5a3f4a1359b91b697b79876eb3154d25",
+    "tools/port_harness_v2.py": "6d1d0b94e244847d7cf02e4edf0c2e385d6382aacfc1a9dddf38cfc4b44f2715",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82",
+    "tools/lisa_command_tables.py": "3a5591a1343d33b6a89f9cf0737dbe38f33d072ad4fae8b08d5824a1b44c36f2",
+    "tools/matching_core.py": "56bd7503aa01043143cef4193d8fdb48a2b4a35598776716fec28171c6c1d42c",
+    "tools/vendor_runtime.py": "746ce6e23d58a049150d14a811f75c2ea5fd51916817ee276c593271e7aca17b",
+    "tools/windows_tracking.py": "9c9c4fcf86246173048f5aab5f50ab1eba1218f6567c207fe91b8a574a701a38",
+    "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
+  },
+  "review": {
+    "commit": "b06d18b38201efe9483f54f985656c0a8dc4c0e1",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/lisa-opaque-batch-v1",
+    "result": "build/lisa-textured-triangle/c33edf4972c84774ae2ae87a53e119cc/result.json",
+    "result_sha256": "f5eb619c926fd3a7fa56a216eb7a73a4bbf892f975d511c7f4669ad2b9f8b545",
+    "owner_sha256": "3b469a83aa8c8f25907fc008a8debc8888fbd9985874d95bc09f2d53c9fa2f47",
+    "link_report_sha256": "8f7ba5460022072151b4b086eabece4c39ff50d3d7772030d681fe819583fe0b",
+    "cases_sha256": "263561235495095a1f63a59c0a2c4ccbc2e39ac99ad16777c184ab0ec9b01963",
+    "cases": 8,
+    "mutation_detections": 7,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 86
+    }
+  }
+}

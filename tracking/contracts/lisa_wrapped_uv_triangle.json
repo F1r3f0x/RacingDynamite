@@ -1,0 +1,24 @@
+{
+  "lisa-wrapped-uv-triangle-v1": {
+    "rva": "0x52050",
+    "coff_symbol": "_Lisa_DrawRasterWrappedUvTriangle",
+    "runner": "tests/lisa_wrapped_uv_triangle/run.py",
+    "fixtures": [
+      "tests/lisa_wrapped_uv_triangle/caller.c",
+      "tests/lisa_opaque_spans/triangle_oracle.py",
+      "tests/integer_edges/run.py",
+      "tests/table_init/contract.py",
+      "tests/lisa_gradient/runtime.py",
+      "tools/port_harness_v2.py",
+      "tools/port_leaf_contract.py",
+      "tools/lisa_port_contract.py",
+      "tools/lisa_command_tables.py",
+      "tools/matching_core.py",
+      "tools/vendor_runtime.py",
+      "tools/windows_tracking.py",
+      "tools/build_directplay_imports.py"
+    ],
+    "evidence_dir": "build/lisa-wrapped-uv-triangle",
+    "negative_exit": 86
+  }
+}
