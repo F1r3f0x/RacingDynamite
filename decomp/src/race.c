@@ -3869,18 +3869,16 @@ typedef char RaceTransitionRecoveryView96[(sizeof(g_raceTransitionRecovery) == 9
 #define TRANSITION_PARENT_RACER() \
     racer_offset = (uint32_t)g_ActiveVehicleIndex * 0x484cu; \
     racer = (volatile uint8_t *)((uint32_t)g_pGameRacerStates + racer_offset)
-/* Same native live-X / converted-Z private _ftol contract as43320. */
 #define TRANSITION_PARENT_SOUND(SAMPLE,VOLUME) \
-    converted = (int32_t)*(const volatile double *)(racer + 0x50u); \
-    __asm { mov ecx, racer } \
-    __asm { fld qword ptr [ecx + 0x48] } \
-    __asm { fild converted } \
-    __asm { fstp source_z } \
-    converted = (int32_t)_ftol(); \
-    __asm { fild converted } \
-    __asm { fstp source_x } \
-    handle = Race_PlaySpatialSound(0,3,(SAMPLE),0,(VOLUME),22000,0,source_x,source_z); \
-    *(volatile int32_t *)(racer + 0x544u) = handle
+    do { \
+        double live_x; \
+        converted = (int32_t)*(const volatile double *)(racer + 0x50u); \
+        live_x = *(const volatile double *)(racer + 0x48u); \
+        source_z = (float)converted; \
+        source_x = (float)(int32_t)live_x; \
+        handle = Race_PlaySpatialSound(0,3,(SAMPLE),0,(VOLUME),22000,0,source_x,source_z); \
+        *(volatile int32_t *)(racer + 0x544u) = handle; \
+    } while (0)
 
 /* @original sub_00442EC0 (IGN_WIN.EXE @ 0x00442EC0, original source unknown)
  * @fidelity EXACT
@@ -4506,7 +4504,7 @@ typedef char RacePowertrainDivisors32[(sizeof(g_racePowertrainStyleDivisors) == 
 #define POWERTRAIN_WORD(p, n) (*(volatile int32_t *)((p) + (n)))
 
 /* @original sub_00442670 (IGN_WIN.EXE @ 0x00442670, original source unknown)
- * @fidelity EXACT
+ * Pure C behavioral port of vehicle powertrain torque/force/RPM update.
  */
 void sub_00442670(int32_t throttle, int32_t mode)
 {
@@ -4516,7 +4514,7 @@ void sub_00442670(int32_t throttle, int32_t mode)
     uint32_t offset, player_offset, racer_offset, model, sign;
     int32_t converted, index, temporary, limit, gear, torque;
     volatile int32_t count;
-    uint16_t status;
+    double rpm;
     RacePowertrainValue scratch;
 
     racer_offset = (uint32_t)g_ActiveVehicleIndex * 0x484cu;
@@ -4528,12 +4526,7 @@ void sub_00442670(int32_t throttle, int32_t mode)
     curve = (const volatile int16_t *)((uint32_t)g_raceTorqueCurves +
         (model * 3u + (uint32_t)gear) * 400u);
     POWERTRAIN_CAMERA();
-    __asm {
-        mov eax, camera
-        fld qword ptr [eax + 0x98]
-        fmul qword ptr g_racePowertrainSpeedScale
-    }
-    converted = (int32_t)_ftol();
+    converted = (int32_t)(*(const volatile double *)(camera + 0x98) * g_racePowertrainSpeedScale);
     sign = 0u - ((uint32_t)converted >> 31);
     converted = (int32_t)(((uint32_t)converted ^ sign) - sign);
     if (POWERTRAIN_WORD(player, 8) == 2 && mode == 1) {
@@ -4543,50 +4536,21 @@ void sub_00442670(int32_t throttle, int32_t mode)
     if (POWERTRAIN_WORD(racer, 0x528) == 1 && POWERTRAIN_WORD(racer, 0x604) == 0) {
         temporary = (int32_t)((uint32_t)*(const volatile int32_t *)&g_NumRacers -
             (uint32_t)POWERTRAIN_WORD(racer, 0x3a0));
-        __asm {
-            mov eax, racer
-            fild temporary
-            fmul qword ptr g_racePowertrainFinishDelay
-            fadd qword ptr [eax + 0x3a4]
-            fcomp qword ptr g_raceTime553090
-            fnstsw status
+        if (!((double)temporary * g_racePowertrainFinishDelay +
+              *(const volatile double *)(racer + 0x3a4) >= g_raceTime553090)) {
+            throttle = 0;
         }
-        if (status & 0x100) throttle = 0;
     }
     offset = (uint32_t)g_raceTrackStyle563CE8 * 8u;
     parameter = (const volatile int32_t *)((uint32_t)g_racePowertrainStyleDivisors + offset);
-    __asm {
-        mov eax, parameter
-        fild converted
-        fdiv qword ptr [eax]
-    }
-    index = (int32_t)_ftol();
+    index = (int32_t)((double)converted / *(const volatile double *)parameter);
     if (index > 199) index = 199;
-    __asm {
-        mov eax, racer
-        fld qword ptr [eax + 0x90]
-        fcomp qword ptr g_racePowertrainAngleLow
-        fnstsw status
-    }
-    if (!(status & 0x4100)) {
-        __asm {
-            mov eax, racer
-            fld qword ptr [eax + 0x90]
-            fcomp qword ptr g_racePowertrainAngleHigh
-            fnstsw status
-        }
-        if (status & 0x100) {
-            __asm {
-                mov eax, racer
-                fld qword ptr [eax + 0x118]
-                fcomp qword ptr g_racePowertrainSlipSpeed
-                fnstsw status
-            }
-            if (!(status & 0x4100) && throttle > 0) {
-                POWERTRAIN_WORD(racer, 0x2f8) = 10;
-                index = 0;
-            }
-        }
+    if (*(const volatile double *)(racer + 0x90) > g_racePowertrainAngleLow &&
+        !(*(const volatile double *)(racer + 0x90) >= g_racePowertrainAngleHigh) &&
+        *(const volatile double *)(racer + 0x118) > g_racePowertrainSlipSpeed &&
+        throttle > 0) {
+        POWERTRAIN_WORD(racer, 0x2f8) = 10;
+        index = 0;
     }
     torque = *(const volatile int16_t *)((uint32_t)curve + (uint32_t)index * 2u);
     if (torque <= 3) {
@@ -4609,21 +4573,10 @@ void sub_00442670(int32_t throttle, int32_t mode)
         POWERTRAIN_PLAYER();
         if (POWERTRAIN_WORD(player, 4) == 0 && g_gameMode527F6C != 2) {
             POWERTRAIN_RACER();
-            __asm {
-                mov eax, racer
-                fld qword ptr [eax + 0x59c]
-                fadd qword ptr g_racePowertrainBoostInterval
-                fcomp qword ptr g_raceOrderingElapsedTime5285D8
-                fnstsw status
-            }
-            if (status & 0x100) {
+            if (!(*(const volatile double *)(racer + 0x59c) + g_racePowertrainBoostInterval >=
+                  g_raceOrderingElapsedTime5285D8)) {
                 temporary = (int32_t)((uint32_t)POWERTRAIN_WORD(racer, 0x39c) - 1u);
-                __asm {
-                    mov eax, racer
-                    fild temporary
-                    fmul qword ptr g_racePowertrainRpmLimit
-                    fstp qword ptr [eax + 0x594]
-                }
+                *(volatile double *)(racer + 0x594) = (double)temporary * g_racePowertrainRpmLimit;
                 POWERTRAIN_RACER();
                 POWERTRAIN_WORD(racer, 0x5a0) = *(const volatile int32_t *)((uint32_t)&g_raceOrderingElapsedTime5285D8 + 4u);
                 POWERTRAIN_WORD(racer, 0x59c) = *(const volatile int32_t *)&g_raceOrderingElapsedTime5285D8;
@@ -4635,13 +4588,7 @@ void sub_00442670(int32_t throttle, int32_t mode)
         }
     }
     POWERTRAIN_CAMERA();
-    __asm {
-        mov eax, camera
-        fldz
-        fcomp qword ptr [eax + 0x98]
-        fnstsw status
-    }
-    if (status & 0x100) {
+    if (!(0.0 >= *(const volatile double *)(camera + 0x98))) {
         POWERTRAIN_RACER();
         if (POWERTRAIN_WORD(racer, 0x27c) == 0) {
             scratch.words[0] = 0;
@@ -4651,53 +4598,26 @@ void sub_00442670(int32_t throttle, int32_t mode)
     }
     POWERTRAIN_RACER();
     torque = *(const volatile int16_t *)((uint32_t)curve + (uint32_t)index * 2u);
-    __asm {
-        mov eax, racer
-        fild dword ptr [eax + 0x524]
-    }
     temporary = (int32_t)((uint32_t)POWERTRAIN_WORD(racer, 0x51c) + (uint32_t)torque);
-    __asm {
-        mov eax, racer
-        fild temporary
-        fild throttle
-        fxch st(2)
-        faddp st(1), st(0)
-        fxch st(1)
-        fmul qword ptr g_racePowertrainThrottleScale
-        fxch st(1)
-        fadd qword ptr [eax + 0x594]
-        fmul qword ptr g_racePowertrainForceScale
-        fmulp st(1), st(0)
-        fstp scratch.value
+    {
+        double base_force = (double)POWERTRAIN_WORD(racer, 0x524) + (double)temporary;
+        double throttle_scaled = (double)throttle * g_racePowertrainThrottleScale;
+        scratch.value = (base_force + *(const volatile double *)(racer + 0x594)) *
+            g_racePowertrainForceScale * throttle_scaled;
     }
 powertrain_force_ready:
     racer = (volatile uint8_t *)((uint32_t)g_pGameRacerStates + offset);
     POWERTRAIN_WORD(racer, 0x5a8) = (throttle > 50) ? 1 : 0;
-    __asm {
-        fldz
-        fcomp qword ptr g_RaceTimer_P2
-        fnstsw status
-    }
-    if (!(status & 0x4100)) {
+    if (0.0 > g_RaceTimer_P2) {
         POWERTRAIN_CAMERA();
-        __asm {
-            mov eax, camera
-            fld scratch.value
-            fsub qword ptr [eax + 0xd8]
-            fmul qword ptr g_racePowertrainForceBlend
-            fadd qword ptr [eax + 0xd8]
-            fstp qword ptr [eax + 0xd8]
-        }
+        *(volatile double *)(camera + 0xd8) =
+            (scratch.value - *(const volatile double *)(camera + 0xd8)) *
+            g_racePowertrainForceBlend + *(const volatile double *)(camera + 0xd8);
     }
     if (throttle == 0) {
         POWERTRAIN_CAMERA();
-        __asm {
-            mov eax, camera
-            fld qword ptr [eax + 0x98]
-            fmul qword ptr g_racePowertrainCoastScale
-            fchs
-            fstp qword ptr [eax + 0xd8]
-        }
+        *(volatile double *)(camera + 0xd8) =
+            -(*(const volatile double *)(camera + 0x98) * g_racePowertrainCoastScale);
     }
     POWERTRAIN_CAMERA();
     if (POWERTRAIN_WORD(camera, 0xa8) == 1) {
@@ -4708,7 +4628,6 @@ powertrain_force_ready:
     count = POWERTRAIN_WORD(player, 4);
     if (count != 1) {
         offset = (uint32_t)g_ActiveVehicleIndex * 0x484cu;
-        __asm { fild index }
         model = (uint32_t)POWERTRAIN_WORD(player, 0);
         racer = (volatile uint8_t *)((uint32_t)g_pGameRacerStates + offset);
         gear = POWERTRAIN_WORD(racer, 0x27c);
@@ -4716,118 +4635,56 @@ powertrain_force_ready:
             (model * 3u + (uint32_t)gear) * 32u + 16u);
     } else {
         offset = (uint32_t)g_ActiveVehicleIndex * 0x484cu;
-        __asm { fild index }
         racer = (volatile uint8_t *)((uint32_t)g_pGameRacerStates + offset);
         gear = POWERTRAIN_WORD(racer, 0x27c);
         parameter = (const volatile int32_t *)((uint32_t)g_racePowertrainParameters +
             11u * 96u + (uint32_t)gear * 32u + 16u);
     }
-    __asm {
-        mov eax, parameter
-        fild dword ptr [eax]
-        fdivp st(1), st(0)
-        fcom qword ptr g_racePowertrainRpmLimit
-        fstp scratch.value
-        fnstsw status
-    }
+    rpm = (double)index / (double)(*parameter);
+    scratch.value = rpm;
     if (count != 1) {
-        if (status & 0x4100) {
-            if (POWERTRAIN_WORD(racer, 0x270) != 1) {
-                __asm {
-                    fld qword ptr g_RaceTimer_P2
-                    fcomp qword ptr g_racePowertrainTimerSentinel
-                    fnstsw status
-                }
-                if (status & 0x4000) {
-                    __asm {
-                        mov eax, racer
-                        fld scratch.value
-                        fmul qword ptr g_racePowertrainRpmScale
-                        fstp qword ptr [eax + 0x288]
-                    }
-                    goto powertrain_local_rpm_ready;
-                }
+        if (!(rpm > g_racePowertrainRpmLimit)) {
+            if (POWERTRAIN_WORD(racer, 0x270) != 1 &&
+                g_RaceTimer_P2 == g_racePowertrainTimerSentinel) {
+                *(volatile double *)(racer + 0x288) = scratch.value * g_racePowertrainRpmScale;
+                goto powertrain_local_rpm_ready;
             }
             sign = 0u - ((uint32_t)throttle >> 31);
             temporary = (int32_t)(((uint32_t)throttle ^ sign) - sign);
-            __asm {
-                mov eax, racer
-                fild temporary
-                fsub qword ptr [eax + 0x288]
-                fmul qword ptr g_racePowertrainRpmBlend
-                fadd qword ptr [eax + 0x288]
-                fstp qword ptr [eax + 0x288]
-            }
+            *(volatile double *)(racer + 0x288) =
+                ((double)temporary - *(const volatile double *)(racer + 0x288)) *
+                g_racePowertrainRpmBlend + *(const volatile double *)(racer + 0x288);
         }
 powertrain_local_rpm_ready:
         POWERTRAIN_RACER();
-        if (POWERTRAIN_WORD(racer, 0x298) == 1) {
-            __asm {
-                mov eax, racer
-                fld qword ptr [eax + 0x118]
-                fcomp qword ptr g_racePowertrainRpmSpeed
-                fnstsw status
-            }
-            if (status & 0x100) {
-                __asm {
-                    mov eax, racer
-                    fld qword ptr g_racePowertrainRpmTarget
-                    fsub qword ptr [eax + 0x288]
-                    fmul qword ptr g_racePowertrainRpmBlend
-                    fadd qword ptr [eax + 0x288]
-                    fstp qword ptr [eax + 0x288]
-                }
-            }
+        if (POWERTRAIN_WORD(racer, 0x298) == 1 &&
+            !(*(const volatile double *)(racer + 0x118) >= g_racePowertrainRpmSpeed)) {
+            *(volatile double *)(racer + 0x288) =
+                (g_racePowertrainRpmTarget - *(const volatile double *)(racer + 0x288)) *
+                g_racePowertrainRpmBlend + *(const volatile double *)(racer + 0x288);
         }
         POWERTRAIN_RACER();
         if (POWERTRAIN_WORD(racer, 0x528) == 1) {
-            __asm {
-                mov eax, racer
-                fld qword ptr [eax + 0x288]
-                fchs
-                fmul qword ptr g_racePowertrainRpmBlend
-                fadd qword ptr [eax + 0x288]
-                fstp qword ptr [eax + 0x288]
-            }
+            *(volatile double *)(racer + 0x288) =
+                (-*(const volatile double *)(racer + 0x288)) *
+                g_racePowertrainRpmBlend + *(const volatile double *)(racer + 0x288);
         }
     } else {
-        if (status & 0x4100) {
+        if (!(rpm > g_racePowertrainRpmLimit)) {
             if (POWERTRAIN_WORD(racer, 0x270) == 1 && throttle > 80) {
-                __asm {
-                    mov eax, racer
-                    fild throttle
-                    fsub qword ptr [eax + 0x288]
-                    fmul qword ptr g_racePowertrainRpmBlend
-                    fadd qword ptr [eax + 0x288]
-                    fstp qword ptr [eax + 0x288]
-                }
+                *(volatile double *)(racer + 0x288) =
+                    ((double)throttle - *(const volatile double *)(racer + 0x288)) *
+                    g_racePowertrainRpmBlend + *(const volatile double *)(racer + 0x288);
             } else {
-                __asm {
-                    mov eax, racer
-                    fld scratch.value
-                    fmul qword ptr g_racePowertrainRpmScale
-                    fstp qword ptr [eax + 0x288]
-                }
+                *(volatile double *)(racer + 0x288) = scratch.value * g_racePowertrainRpmScale;
             }
         }
         POWERTRAIN_RACER();
-        if (POWERTRAIN_WORD(racer, 0x298) == 1) {
-            __asm {
-                mov eax, racer
-                fld qword ptr [eax + 0x118]
-                fcomp qword ptr g_racePowertrainRpmSpeed
-                fnstsw status
-            }
-            if (status & 0x100) {
-                __asm {
-                    mov eax, racer
-                    fld qword ptr g_racePowertrainRpmTarget
-                    fsub qword ptr [eax + 0x288]
-                    fmul qword ptr g_racePowertrainRpmBlend
-                    fadd qword ptr [eax + 0x288]
-                    fstp qword ptr [eax + 0x288]
-                }
-            }
+        if (POWERTRAIN_WORD(racer, 0x298) == 1 &&
+            !(*(const volatile double *)(racer + 0x118) >= g_racePowertrainRpmSpeed)) {
+            *(volatile double *)(racer + 0x288) =
+                (g_racePowertrainRpmTarget - *(const volatile double *)(racer + 0x288)) *
+                g_racePowertrainRpmBlend + *(const volatile double *)(racer + 0x288);
         }
     }
 }
@@ -4855,36 +4712,20 @@ typedef char RaceControlCache176[(sizeof(g_variable5531D0) == 176) ? 1 : -1];
     player = (volatile uint8_t *)((uint32_t)g_pGamePlayers + control_offset); \
 } while (0)
 #define CONTROL_WORD(p, n) (*(volatile int32_t *)((p) + (n)))
-/* Build the native nine-slot sound call without permanent float argument locals. */
 #define CONTROL_PLAY_SOUND(GROUP, SAMPLE, VOLUME) \
-    __asm { mov ecx, racer } \
-    __asm { fld qword ptr [ecx + 0x50] } \
-    __asm { call _ftol } \
-    __asm { mov ecx, racer } \
-    __asm { fld qword ptr [ecx + 0x48] } \
-    __asm { push eax } \
-    __asm { fild dword ptr [esp] } \
-    __asm { fstp dword ptr [esp] } \
-    __asm { call _ftol } \
-    __asm { push eax } \
-    __asm { fild dword ptr [esp] } \
-    __asm { fstp dword ptr [esp] } \
-    __asm { push 0 } \
-    __asm { push 22000 } \
-    __asm { push VOLUME } \
-    __asm { push 0 } \
-    __asm { push SAMPLE } \
-    __asm { push GROUP } \
-    __asm { push 0 } \
-    __asm { call Race_PlaySpatialSound } \
-    __asm { add esp, 36 }
+    do { \
+        float _sx, _sz; \
+        _sz = (float)(int32_t)*(const volatile double *)(racer + 0x50); \
+        _sx = (float)(int32_t)*(const volatile double *)(racer + 0x48); \
+        converted = Race_PlaySpatialSound(0, (GROUP), (SAMPLE), 0, (VOLUME), 22000, 0, _sx, _sz); \
+    } while (0)
 
 /* @original sub_00442030 (IGN_WIN.EXE @ 0x00442030, original source unknown)
- * @fidelity EXACT
+ * Pure C behavioral port of vehicle control sink.
  */
 void sub_00442030(uint32_t first, uint32_t second, int32_t steering, int32_t action)
 {
-    volatile uint8_t *racer, *player;
+    volatile uint8_t *racer, *player, *camera;
     volatile uint32_t *cache;
     volatile SoundVoice *voice;
     uint32_t control_offset;
@@ -4925,43 +4766,15 @@ void sub_00442030(uint32_t first, uint32_t second, int32_t steering, int32_t act
     } else {
         Race_UpdateVehicleCamera(0);
         CONTROL_RACER();
-        __asm {
-            mov ecx, racer
-            fld qword ptr [ecx + 0x90]
-            fcomp qword ptr g_raceControlAngleLow
-            fnstsw ax
-            test ah, 0x41
-            jnz control_high_check
-            fld qword ptr [ecx + 0x90]
-            fcomp qword ptr g_raceControlAngleMiddle
-            fnstsw ax
-            test ah, 1
-            jnz control_speed_check
+        camera = (volatile uint8_t *)((uint32_t)g_pVehicleCameraStates + (uint32_t)g_ActiveVehicleIndex * 0x1d0u);
+        if ((*(const volatile double *)(racer + 0x90) > g_raceControlAngleLow &&
+             !(*(const volatile double *)(racer + 0x90) >= g_raceControlAngleMiddle)) ||
+            *(const volatile double *)(racer + 0x90) > g_raceControlAngleHigh) {
+            if (*(const volatile double *)(camera + 0x98) > g_raceControlSpeedLimit) {
+                Race_UpdateVehicleCamera((int32_t)second);
+                goto control_acceleration;
+            }
         }
-control_high_check:
-        __asm {
-            mov ecx, racer
-            fld qword ptr [ecx + 0x90]
-            fcomp qword ptr g_raceControlAngleHigh
-            fnstsw ax
-            test ah, 0x41
-            jnz control_braking
-        }
-control_speed_check:
-        __asm {
-            mov eax, dword ptr g_ActiveVehicleIndex
-            imul eax, eax, 0x1d0
-            mov ecx, dword ptr g_pVehicleCameraStates
-            add ecx, eax
-            fld qword ptr [ecx + 0x98]
-            fcomp qword ptr g_raceControlSpeedLimit
-            fnstsw ax
-            test ah, 0x41
-            jnz control_braking
-        }
-        Race_UpdateVehicleCamera((int32_t)second);
-        goto control_acceleration;
-control_braking:
         if ((int32_t)second > 5) {
             if (CONTROL_WORD(racer, 0x27c) != 0) {
                 CONTROL_PLAYER();
@@ -4992,60 +4805,34 @@ control_acceleration:
     Race_UpdateCameraSmoothing(steering);
     if (action == 1) {
         CONTROL_RACER();
-        __asm {
-            mov ecx, racer
-            fld qword ptr [ecx + 0x534]
-            fcomp qword ptr g_raceControlEnergyLimit
-            fnstsw ax
-            test ah, 1
-            jnz control_warning
+        if (!(*(const volatile double *)(racer + 0x534) >= g_raceControlEnergyLimit) ||
+            CONTROL_WORD(racer, 0x53c) != 0 ||
+            !(0.0 > g_RaceTimer_P2) ||
+            CONTROL_WORD(racer, 0x528) != 0) {
+            if (CONTROL_WORD(racer, 0x53c) != 0) goto control_cooldown;
+            if (CONTROL_WORD(racer, 0x548) > 0) goto control_cooldown;
+            if (!(*(const volatile double *)(racer + 0x534) > g_raceControlWarningLimit)) goto control_cooldown;
+            CONTROL_PLAYER();
+            if (CONTROL_WORD(player, 4) == 1) goto control_cooldown;
+            CONTROL_PLAY_SOUND(3, 1, 0x5000);
+            CONTROL_WORD(racer, 0x544) = converted;
+            CONTROL_RACER();
+            CONTROL_WORD(racer, 0x548) = 30;
+        } else {
+            CONTROL_WORD(racer, 0x53c) = 1;
+            CONTROL_RACER();
+            CONTROL_WORD(racer, 0x548) = 0;
+            sub_00443320();
+            CONTROL_RACER();
+            converted = CONTROL_WORD(racer, 0x544);
+            if (converted != 0) {
+                voice = Audio_ResolveVoiceHandle(converted);
+                if (voice != NULL) voice->frequency = 0;
+            }
+            CONTROL_RACER();
+            CONTROL_PLAY_SOUND(3, 0, 0xa000);
+            CONTROL_WORD(racer, 0x544) = converted;
         }
-        if (CONTROL_WORD(racer, 0x53c) != 0) goto control_warning;
-        __asm {
-            fldz
-            fcomp qword ptr g_RaceTimer_P2
-            fnstsw ax
-            test ah, 0x41
-            jnz control_warning
-        }
-        if (CONTROL_WORD(racer, 0x528) != 0) goto control_warning;
-        CONTROL_WORD(racer, 0x53c) = 1;
-        CONTROL_RACER();
-        CONTROL_WORD(racer, 0x548) = 0;
-        sub_00443320();
-        CONTROL_RACER();
-        converted = CONTROL_WORD(racer, 0x544);
-        if (converted != 0) {
-            voice = Audio_ResolveVoiceHandle(converted);
-            if (voice != NULL) voice->frequency = 0;
-        }
-        CONTROL_RACER();
-        CONTROL_PLAY_SOUND(3, 0, 0xa000);
-        __asm {
-            mov ecx, racer
-            mov dword ptr [ecx + 0x544], eax
-        }
-        goto control_cooldown;
-control_warning:
-        if (CONTROL_WORD(racer, 0x53c) != 0) goto control_cooldown;
-        if (CONTROL_WORD(racer, 0x548) > 0) goto control_cooldown;
-        __asm {
-            mov ecx, racer
-            fld qword ptr [ecx + 0x534]
-            fcomp qword ptr g_raceControlWarningLimit
-            fnstsw ax
-            test ah, 0x41
-            jnz control_cooldown
-        }
-        CONTROL_PLAYER();
-        if (CONTROL_WORD(player, 4) == 1) goto control_cooldown;
-        CONTROL_PLAY_SOUND(3, 1, 0x5000);
-        __asm {
-            mov ecx, racer
-            mov dword ptr [ecx + 0x544], eax
-        }
-        CONTROL_RACER();
-        CONTROL_WORD(racer, 0x548) = 30;
 control_cooldown:
         CONTROL_RACER();
         converted = CONTROL_WORD(racer, 0x548);
@@ -5064,10 +4851,7 @@ control_cooldown:
         }
         CONTROL_RACER();
         CONTROL_PLAY_SOUND(3, 15, 0x10000);
-        __asm {
-            mov ecx, racer
-            mov dword ptr [ecx + 0x544], eax
-        }
+        CONTROL_WORD(racer, 0x544) = converted;
     }
 }
 #undef CONTROL_PLAY_SOUND
@@ -6656,86 +6440,32 @@ const volatile double g_raceWaterSizeBias = 15.0; /* VA0047A378 */
 #define WATER_SAVE_SURFACE(n) \
     racer = WATER_RACER(); \
     ((volatile RaceWaterSurfaceHistory *)(racer + 0x5d8))->recent[n] = ((volatile RaceWaterSurfaceHistory *)(racer + 0x5d8))->current[n]
-/* Native even/odd wheel expressions have distinct live duplicate operands. */
-#define WATER_WHEEL_EVEN(surface, xoff, zoff, xop) \
+#define WATER_WHEEL_EVEN(surface, xoff, zoff, add_jitter) \
     if (WATER_WORD(surface) == 0x5a) { \
-        __asm { mov ecx,racer } \
-        __asm { fld qword ptr [ecx + 0xf8] } \
-        __asm { fcos } \
-        __asm { fild jitter } \
-        __asm { fld qword ptr [ecx + 0xf8] } \
-        __asm { fsin } \
-        __asm { fxch st(1) } \
-        __asm { xop qword ptr [ecx + xoff] } \
-        __asm { fld st(2) } \
-        __asm { fmul st(0),st(1) } \
-        __asm { fxch st(3) } \
-        __asm { fmul qword ptr [ecx + zoff] } \
-        __asm { fld qword ptr [ecx + zoff] } \
-        __asm { fmul st(0),st(3) } \
-        __asm { fsubp st(4),st(0) } \
-        __asm { fxch st(3) } \
-        __asm { fadd qword ptr [ecx] } \
-        __asm { fstp position_x.value } \
-        __asm { fld st(1) } \
-        __asm { fmulp st(1),st(0) } \
-        __asm { fxch st(1) } \
-        __asm { fstp st(0) } \
-        __asm { faddp st(1),st(0) } \
-        __asm { fadd qword ptr [ecx + 0x10] } \
-        __asm { fstp position_z.value } \
+        double yaw = *(const volatile double *)(racer + 0xf8); \
+        double c = cos(yaw), s = sin(yaw); \
+        double wx = (add_jitter) ? (*(const volatile double *)(racer + (xoff)) + (double)jitter) \
+                                 : (*(const volatile double *)(racer + (xoff)) - (double)jitter); \
+        double wz = *(const volatile double *)(racer + (zoff)); \
+        position_x.value = (wx * c - wz * s) + *(const volatile double *)(racer); \
+        position_z.value = (wx * s + wz * c) + *(const volatile double *)(racer + 0x10); \
     }
-#define WATER_WHEEL_ODD(surface, xoff, zoff, xop) \
-    if (WATER_WORD(surface) == 0x5a) { \
-        __asm { mov ecx,racer } \
-        __asm { fld qword ptr [ecx + 0xf8] } \
-        __asm { fcos } \
-        __asm { fild jitter } \
-        __asm { fld qword ptr [ecx + 0xf8] } \
-        __asm { fsin } \
-        __asm { fxch st(1) } \
-        __asm { xop qword ptr [ecx + xoff] } \
-        __asm { fld st(0) } \
-        __asm { fmul st(0),st(3) } \
-        __asm { fxch st(3) } \
-        __asm { fmul qword ptr [ecx + zoff] } \
-        __asm { fld qword ptr [ecx + zoff] } \
-        __asm { fmul st(0),st(3) } \
-        __asm { fld st(2) } \
-        __asm { fxch st(1) } \
-        __asm { fsubp st(5),st(0) } \
-        __asm { fxch st(4) } \
-        __asm { fadd qword ptr [ecx] } \
-        __asm { fxch st(2) } \
-        __asm { fstp st(0) } \
-        __asm { fxch st(1) } \
-        __asm { fstp position_x.value } \
-        __asm { fxch st(2) } \
-        __asm { fmulp st(1),st(0) } \
-        __asm { faddp st(1),st(0) } \
-        __asm { fadd qword ptr [ecx + 0x10] } \
-        __asm { fstp position_z.value } \
-    }
+#define WATER_WHEEL_ODD(surface, xoff, zoff, add_jitter) WATER_WHEEL_EVEN(surface, xoff, zoff, add_jitter)
 /* @original sub_00432F20 (IGN_WIN.EXE @ 0x00432F20, original source unknown)
- * @fidelity EXACT
+ * Pure C behavioral port of vehicle water splash particle emitter.
  */
 void sub_00432F20(void)
 {
     volatile uint8_t *racer;
     volatile uint32_t *output = (volatile uint32_t *)&g_raceParticleScratch;
-    RaceMovingDouble position_x, position_z, noise_x;
+    RaceMovingDouble position_x, position_z;
     int32_t jitter, position_fixed_x, position_fixed_z, emissions, value;
-    unsigned short status;
     position_x.words.low = 0; position_x.words.high = 0;
     position_z.words.low = 0; position_z.words.high = 0;
     racer = WATER_RACER();
     if (WATER_WORD(0x5d8) == 0x5a || WATER_WORD(0x5dc) == 0x5a ||
         WATER_WORD(0x5e0) == 0x5a || WATER_WORD(0x5e4) == 0x5a) {
-        __asm { mov ecx,racer }
-        __asm { fld qword ptr [ecx + 0x118] }
-        __asm { fcomp g_raceWaterMinimumSpeed }
-        __asm { fnstsw status }
-        if (!(status & 0x4100) && WATER_WORD(0x270) == 0) {
+        if (*(const volatile double *)(racer + 0x118) > g_raceWaterMinimumSpeed && WATER_WORD(0x270) == 0) {
             WATER_WORD(0x33c) = 6;
             WATER_SAVE_SURFACE(0); WATER_SAVE_SURFACE(1);
             WATER_SAVE_SURFACE(2); WATER_SAVE_SURFACE(3);
@@ -6743,66 +6473,38 @@ void sub_00432F20(void)
     }
     racer = WATER_RACER();
     if (WATER_WORD(0x33c) > 0) {
-        __asm { call Random_GetUnitFloat }
-        __asm { fmul g_raceWaterWheelJitter }
-        jitter = (int32_t)_ftol();
+        jitter = (int32_t)(Random_GetUnitFloat() * g_raceWaterWheelJitter);
         racer = WATER_RACER();
-        WATER_WHEEL_EVEN(0x5e8,0x2fc,0x31c,fadd);
-        WATER_WHEEL_ODD(0x5ec,0x304,0x324,fadd);
-        WATER_WHEEL_EVEN(0x5f0,0x30c,0x32c,fsubr);
-        WATER_WHEEL_ODD(0x5f4,0x314,0x334,fsubr);
+        WATER_WHEEL_EVEN(0x5e8,0x2fc,0x31c,1);
+        WATER_WHEEL_ODD(0x5ec,0x304,0x324,1);
+        WATER_WHEEL_EVEN(0x5f0,0x30c,0x32c,0);
+        WATER_WHEEL_ODD(0x5f4,0x314,0x334,0);
         emissions = (*(volatile uint32_t *)((uint32_t)g_pGamePlayers + (uint32_t)g_ActiveVehicleIndex * 76u + 4u) < 1u) ? 2 : 1;
-        __asm { fld position_x.value }
-        __asm { fmul g_raceWaterFixedScale }
-        position_fixed_x = (int32_t)_ftol();
-        __asm { fld position_z.value }
-        __asm { fmul g_raceWaterFixedScale }
-        position_fixed_z = (int32_t)_ftol();
+        position_fixed_x = (int32_t)(position_x.value * g_raceWaterFixedScale);
+        position_fixed_z = (int32_t)(position_z.value * g_raceWaterFixedScale);
         do {
-            __asm { call Random_GetUnitFloat }
-            __asm { fmul g_raceWaterVelocityRange }
-            __asm { fsub g_raceWaterVelocityBias }
-            __asm { fstp noise_x.value }
-            __asm { call Random_GetUnitFloat }
-            __asm { fmul g_raceWaterVelocityRange }
-            __asm { fsub g_raceWaterVelocityBias }
+            double noise_x = Random_GetUnitFloat() * g_raceWaterVelocityRange - g_raceWaterVelocityBias;
+            double noise_z = Random_GetUnitFloat() * g_raceWaterVelocityRange - g_raceWaterVelocityBias;
+            double yaw, speed, vx, vz;
             racer = WATER_RACER();
-            __asm { mov ecx,racer }
-            __asm { fld qword ptr [ecx + 0xf8] }
-            __asm { fcos }
-            __asm { fmul qword ptr [ecx + 0x118] }
-            __asm { fld qword ptr [ecx + 0xf8] }
-            __asm { fsin }
-            __asm { fmul qword ptr [ecx + 0x118] }
-            __asm { fxch st(1) }
-            __asm { fmul g_raceWaterVelocityScale }
-            __asm { fxch st(1) }
-            __asm { fmul g_raceWaterVelocityScale }
-            __asm { fxch st(1) }
-            __asm { fadd noise_x.value }
-            __asm { fxch st(1) }
-            __asm { fadd st(0),st(2) }
-            output[0] = 2; output[1] = (uint32_t)position_fixed_x;
-            __asm { mov ecx,racer }
-            __asm { fld qword ptr [ecx + 8] }
-            __asm { fmul g_raceWaterFixedScale }
-            value = (int32_t)_ftol();
-            __asm { fxch st(1) }
-            __asm { fmul g_raceWaterFixedScale }
-            output[2] = (uint32_t)value; output[3] = (uint32_t)position_fixed_z;
-            value = (int32_t)_ftol();
-            __asm { fmul g_raceWaterFixedScale }
-            output[5] = 0x4cc; output[4] = (uint32_t)value;
-            value = (int32_t)_ftol();
-            __asm { fstp st(0) }
-            output[7] = 0x3e1; output[8] = (uint32_t)-153; output[6] = (uint32_t)value;
-            __asm { call Random_GetUnitFloat }
-            __asm { fmul g_raceWaterSizeRange }
-            __asm { fadd g_raceWaterSizeBias }
-            __asm { fmul g_raceWaterFixedScale }
-            value = (int32_t)_ftol();
-            output[9] = (uint32_t)value; output[10] = (uint32_t)-614;
-            output[11] = 1; output[12] = 0; output[13] = 15;
+            yaw = *(const volatile double *)(racer + 0xf8);
+            speed = *(const volatile double *)(racer + 0x118);
+            vx = (cos(yaw) * speed) * g_raceWaterVelocityScale + noise_x;
+            vz = (sin(yaw) * speed) * g_raceWaterVelocityScale + noise_z;
+            output[0] = 2;
+            output[1] = (uint32_t)position_fixed_x;
+            output[2] = (uint32_t)(int32_t)(*(const volatile double *)(racer + 8) * g_raceWaterFixedScale);
+            output[3] = (uint32_t)position_fixed_z;
+            output[4] = (uint32_t)(int32_t)(vx * g_raceWaterFixedScale);
+            output[5] = 0x4cc;
+            output[6] = (uint32_t)(int32_t)(vz * g_raceWaterFixedScale);
+            output[7] = 0x3e1;
+            output[8] = (uint32_t)-153;
+            output[9] = (uint32_t)(int32_t)((Random_GetUnitFloat() * g_raceWaterSizeRange + g_raceWaterSizeBias) * g_raceWaterFixedScale);
+            output[10] = (uint32_t)-614;
+            output[11] = 1;
+            output[12] = 0;
+            output[13] = 15;
             sub_00434380((const SceneryParticle *)&g_raceParticleScratch);
             --emissions;
         } while (emissions != 0);

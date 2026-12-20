@@ -1,0 +1,22 @@
+{
+  "race-transition-parent-v1": {
+    "rva": "0x42ec0",
+    "coff_symbol": "_sub_00442EC0",
+    "runner": "tests/race_transition_parent/run.py",
+    "fixtures": [
+      "tests/race_transition_parent/caller.c",
+      "tests/integer_edges/run.py",
+      "tests/font_scan/contract.py",
+      "tests/table_init/contract.py",
+      "tools/port_harness_v2.py",
+      "tools/port_leaf_contract.py",
+      "tools/lisa_port_contract.py",
+      "tools/matching_core.py",
+      "tools/vendor_runtime.py",
+      "tools/windows_tracking.py",
+      "tools/build_directplay_imports.py"
+    ],
+    "evidence_dir": "build/race-transition-parent",
+    "negative_exit": 86
+  }
+}

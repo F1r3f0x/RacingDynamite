@@ -1,0 +1,45 @@
+{
+  "rva": 270384,
+  "symbol": "sub_00442030",
+  "owner": "decomp/src/race.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "race-control-sink-v1",
+  "scope": "Compare control sink input caching/0x1f02 replay, powertrain dispatch, car 8 periodic hook, auto-brake/shift-down and shift-up, action 1 boost/timer-gate/low-energy warning, and action 2 secondary boost against 0x442030. Mutate cache[0] = first to first + 1.",
+  "assumptions": [
+    "Windows x86 cdecl ABI with empty x87 stack on entry and masked FP exceptions."
+  ],
+  "exclusions": [
+    "Downstream callees stubbed in Unicorn oracle (linked and exercised natively in caller.c) and end-to-end gameplay."
+  ],
+  "fixtures": {
+    "tests/race_control_sink/run.py": "bec1fc15da05e75b455db33edc9e8b4ea6b2e0b6fcd0b642520b9f5be1433cf1",
+    "tests/race_control_sink/caller.c": "1c272db6c5614388d53dd6796990e41168d36247fe9ea61696dca7a76957b4b9",
+    "tests/integer_edges/run.py": "358d6a88b96fca49e4da817f5f6766bd7e94ef09abccff1404cb66cbf3b25dfb",
+    "tests/font_scan/contract.py": "cbf095437b152f8ff33f0a735545b43c35afc7266c56aa34692858ef423128f4",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_harness_v2.py": "6d1d0b94e244847d7cf02e4edf0c2e385d6382aacfc1a9dddf38cfc4b44f2715",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82",
+    "tools/matching_core.py": "56bd7503aa01043143cef4193d8fdb48a2b4a35598776716fec28171c6c1d42c",
+    "tools/vendor_runtime.py": "746ce6e23d58a049150d14a811f75c2ea5fd51916817ee276c593271e7aca17b",
+    "tools/windows_tracking.py": "9c9c4fcf86246173048f5aab5f50ab1eba1218f6567c207fe91b8a574a701a38",
+    "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
+  },
+  "review": {
+    "commit": "d34e21014e8cbafe4751761ad837989c4308e086",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/race-batch-4-v1",
+    "result": "build/race-control-sink/6066d592812148f0ac42d534b8705742/result.json",
+    "result_sha256": "d9acf5c1ca364f5970b6eaa57fa18b271bf988d4bcd4640a8301323959e959af",
+    "owner_sha256": "ef3b40e668913ab3ea0c16cc3b54101c4146702453ab5b0646a377e2377eb78d",
+    "link_report_sha256": "361562e74432bde2292f54a226ab273266c26a240bfac5b4e696bcddd1c19453",
+    "cases_sha256": "cb08160735c5e59fcf770c2876e96a1b68e1e7289e59294a053a4793c26c87bf",
+    "cases": 9,
+    "mutation_detections": 8,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 86
+    }
+  }
+}

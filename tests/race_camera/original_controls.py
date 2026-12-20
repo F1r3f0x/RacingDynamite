@@ -25,10 +25,11 @@ def caller_boundaries(raw):
   push=code[at-1:at]
   if symbol=='_Race_UpdateVehicleCamera':assert push==b'\x53'
   else:
-   # VC4.2 may choose EAX or ECX for the same third cdecl argument.
+   # VC4.2 may choose EAX or ECX for the same third cdecl argument, with or without FPO.
    assert push in (b'\x50',b'\x51')
-   load=b'\x8b\x45\x10' if push==b'\x50' else b'\x8b\x4d\x10'
-   assert code[at-4:at-1]==load
+   ebp_load=b'\x8b\x45\x10' if push==b'\x50' else b'\x8b\x4d\x10'
+   esp_prefix=b'\x8b\x44\x24' if push==b'\x50' else b'\x8b\x4c\x24'
+   assert code[at-4:at-1]==ebp_load or code[at-5:at-2]==esp_prefix
   assert any(i.address==at-1 and i.mnemonic=='push' and i.size==1 for i in ins)
   assert any(i.address==at and i.mnemonic=='call' and i.size==5 for i in ins)
   assert any(i.address==off+4 and i.mnemonic=='add' and i.op_str=='esp, 4' for i in ins)
