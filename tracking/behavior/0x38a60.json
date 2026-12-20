@@ -1,0 +1,45 @@
+{
+  "rva": 232032,
+  "symbol": "sub_00438A60",
+  "owner": "decomp/src/race_results_ui.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "race-results-ui-v1",
+  "scope": "Compare optional screen-size reset, active-human early-return 0, page transitions 0->1/2->3/4->5/6->7/8, font alignment toggles, 0x25800 surface clears, 320/640 dispatch configs, network-4 waiting-host and mode-3 elimination branches, ghost-ordering ebx reset, live track-index unaligned split-word record swaps, inline fsin rejection wave, trophy scaling/particles, difficulty unlocks, 12 g_raceGhostStyleScores(+28) reads, 27 push-offset g_logStringFormat sites, row shade blits, network-2 child suppression, 8-field g_menuRasterContext restoration, and height-1 return against 0x438a60. Mutate final return from height-1 to height.",
+  "assumptions": [
+    "Windows x86 cdecl ABI with empty x87 stack on entry, masked FP exceptions, and valid string/table indices."
+  ],
+  "exclusions": [
+    "Non-terminating multi-racer ghost-ordering loop (>1 racer when ghost*0.01 <= r0_time), uninitialized stack slot when player rank is absent from ranked_players[0..5], unmasked FP exceptions, and end-to-end gameplay."
+  ],
+  "fixtures": {
+    "tests/race_results_ui/run.py": "6384991803b08f6de01c6735b1838b9d0e87c79fdc696a28dc349f629a356f08",
+    "tests/race_results_ui/caller.c": "deec4946ad325fd6b460b4da466047dab5549e54e1f2078129efbcca3ed8ff75",
+    "tests/integer_edges/run.py": "358d6a88b96fca49e4da817f5f6766bd7e94ef09abccff1404cb66cbf3b25dfb",
+    "tests/font_scan/contract.py": "cbf095437b152f8ff33f0a735545b43c35afc7266c56aa34692858ef423128f4",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_harness_v2.py": "6d1d0b94e244847d7cf02e4edf0c2e385d6382aacfc1a9dddf38cfc4b44f2715",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82",
+    "tools/matching_core.py": "56bd7503aa01043143cef4193d8fdb48a2b4a35598776716fec28171c6c1d42c",
+    "tools/vendor_runtime.py": "746ce6e23d58a049150d14a811f75c2ea5fd51916817ee276c593271e7aca17b",
+    "tools/windows_tracking.py": "9c9c4fcf86246173048f5aab5f50ab1eba1218f6567c207fe91b8a574a701a38",
+    "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
+  },
+  "review": {
+    "commit": "f82469b1eb05f41139905abf1a0a3b40ad913a3c",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/race-results-ui-v1",
+    "result": "build/race-results-ui/0caf65b24fff492c80e0d05929dffbd6/result.json",
+    "result_sha256": "f7091b0cc6c272ba8b908127ed00e092fd1f38d9bd1d1c61312bcac5f1bdc709",
+    "owner_sha256": "dca74494a3178fbfa879c89bc017e5a1603e70d27a11e11b41c0ef0ec61cde1c",
+    "link_report_sha256": "ece74f9562b852c125104bf65d39fc4626b62e473b0a67b6a0d8a8c1c9cb7b7c",
+    "cases_sha256": "9f766f8759c5f9ba083e0a30ae87b9ef5e8721689eb34dceb45eab36fd29f672",
+    "cases": 20,
+    "mutation_detections": 19,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 86
+    }
+  }
+}

@@ -110,3 +110,23 @@ body remains unsourced. Collision coordinator22680/3989 also remains unsourced.
 Lisa_DrawPerspectiveRows537DC is still the sole unproved complete-region map.
 Complete linking, original executable layout/metadata, whole-image equality,
 two independent clean links and native game acceptance remain unfinished.
+
+## Pure C port
+
+`sub_00438A60` (`0x38a60`) is now implemented in readable assembly-free pure C in
+`decomp/src/race_results_ui.c` (12,200 bytes compiled under pinned VC4.2 `/TC`,
+down from 14,688 bytes of original assembly and 4,297 source lines to 1,195 lines).
+The port preserves:
+
+- Optional `g_ScreenSizeSetting` reset and `Race_ConfigureScreenResolution` call before the active-human early-return `0` gate.
+- Page transitions `0 -> 1`, `2 -> 3`, `4 -> 5`, `6 -> 7`, and `8` two-player totals, including font alignment toggles, `0x25800`-byte surface clears, `320`/`640` dispatch reconfigurations, `g_raceNetworkState[0] == 4` waiting-host banner, `g_gameMode527F6C == 3` elimination layout, and `g_SystemFonts[6]` measurement on the `game_mode == 0` continue prompt.
+- Live `g_CurrentTrackIndex` reads, unaligned split-word 32-bit record swaps, and overlapping 4-byte `sprintf` name copies in `g_gameSavedSettings`.
+- All 12 `_g_raceGhostStyleScores` (+28) consumers checked by `tools/ghost_scores_storage.py` and all 27 `push offset _g_logStringFormat` sites checked by `tools/menu_label_layout.py`.
+- x87 unordered (`<` and `<=`) float comparisons via explicit NaN bit checks, inline `fsin` rejection-wave calculation (zero external `_sin` import), trophy scaling, particle loop side effects, and the original `ebx` loop-cursor reset (`i = slot;`) inside the ghost-ordering branch.
+- Full 8-field `g_menuRasterContext` restoration, `g_raceNetworkState[0] == 2` suppression of `sub_0043C3C0`, and native `g_gameHeight563C10 - 1` return value.
+
+Differential verification (`race-results-ui-v1`, `tests/race_results_ui/run.py`)
+binds the 7 static helper routines out of the compiled `race_results_ui.obj` alongside
+`_sub_00438A60` and passes 20/20 cases byte-for-byte against original `0x438a60`,
+19/20 mutation detections (return `height - 1` vs `height`; the early-return case
+is unaffected), and native caller `0`/`86`.
