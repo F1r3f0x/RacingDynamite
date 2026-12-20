@@ -157,3 +157,43 @@ class BehavioralGateTests(unittest.TestCase):
             owner = cpp
             item['command'] = ['/TP' if arg == '/TC' else arg for arg in args[:-1]] + [windows_path(root/cpp)]
             self.assertEqual(language(), 'C++')
+
+    def test_records_allows_renamed_symbol_with_baseline_symbol(self):
+        from unittest import mock
+        import port_behavior
+
+        rva = 0x4bb90
+        base_record = copy.deepcopy(records(ROOT)[rva])
+        orig_symbol = base_record['symbol']
+        spec = port_behavior.CONTRACTS[base_record['contract']]
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root/'tracking/behavior').mkdir(parents=True)
+            (root/'tracking/baseline.jsonl').write_text(
+                json.dumps(dict(rva=rva, symbol=orig_symbol)) + '\n'
+            )
+            for rel in (spec.runner, *spec.fixtures):
+                dest = root/rel
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(ROOT/rel, dest)
+            renamed = copy.deepcopy(base_record)
+            renamed['symbol'] = 'Renamed_TestSymbol'
+            renamed['baseline_symbol'] = orig_symbol
+            beh_path = root/f'tracking/behavior/{hex(rva)}.json'
+            beh_path.write_text(json.dumps(renamed))
+            current = {rva: dict(source_path=renamed['owner'], symbol_name='Renamed_TestSymbol')}
+            with mock.patch.object(port_behavior, 'load_modular_contracts', return_value={base_record['contract']: spec}), \
+                 mock.patch.object(port_behavior, 'tracked_functions', return_value=current):
+                loaded = records(root)
+                self.assertEqual(loaded[rva]['symbol'], 'Renamed_TestSymbol')
+                self.assertEqual(loaded[rva]['baseline_symbol'], orig_symbol)
+                bad = copy.deepcopy(renamed)
+                bad['baseline_symbol'] = 'Wrong_BaselineSymbol'
+                beh_path.write_text(json.dumps(bad))
+                with self.assertRaisesRegex(ValueError, 'Invalid behavioral verdict'):
+                    records(root)
+                missing = copy.deepcopy(renamed)
+                missing.pop('baseline_symbol')
+                beh_path.write_text(json.dumps(missing))
+                with self.assertRaisesRegex(ValueError, 'Invalid behavioral verdict'):
+                    records(root)

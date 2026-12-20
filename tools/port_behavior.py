@@ -2120,10 +2120,12 @@ def records(root):
         record = json.loads(path.read_bytes())
         rva = record['rva']
         spec = contracts.get(record['contract'])
+        baseline_symbol = record.get('baseline_symbol', record['symbol'])
         if (not spec or spec.rva != rva or path.stem != hex(rva) or rva in result
+                or rva not in baseline or rva not in current
                 or record['verdict'] != 'accepted' or record['form'] != 'c'
-                or (record['owner'], record['symbol']) !=
-                (current[rva]['source_path'], baseline[rva]['symbol'])
+                or record['owner'] != current[rva]['source_path']
+                or baseline_symbol != baseline[rva]['symbol']
                 or current[rva]['symbol_name'] != record['symbol'] or Path(record['owner']).suffix != '.c'
                 or not record['scope'] or not record['exclusions']):
             raise ValueError(f'Invalid behavioral verdict in {path.name}')
