@@ -6561,16 +6561,12 @@ const volatile double g_raceWeatherFixedScale = 1024.0; /* VA0047A4D0 */
     } while ((int32_t)weather_line < (int32_t)weather_total); \
 }
 #define WEATHER_FADE(pairs) { \
-    converted = (int32_t)(pairs); \
-    __asm { fild converted } \
-    __asm { fmul g_raceWeatherFadeScale } \
-    __asm { fmul g_raceWeatherFadeHalf } \
-    __asm { fstp factor } \
+    factor = (double)(int32_t)(pairs) * g_raceWeatherFadeScale * g_raceWeatherFadeHalf; \
     Gfx_SetPaletteNative(Race_FadePalette(g_pTrackCOL + 8,34,34,49,factor,NULL)); \
 }
 /* @original sub_00434840 (IGN_WIN.EXE @ 0x00434840, original source unknown)
- * @fidelity EXACT
- * Preserve the native lightning path's overwrite of the viewport loop index.
+ * Pure C behavioral port of weather mesh/particle/voice update.
+ * Preserves the native lightning path's overwrite of the viewport loop index.
  */
 void sub_00434840(void)
 {
@@ -6582,31 +6578,22 @@ void sub_00434840(void)
     uint32_t pairs, viewport, vehicle_offset, descriptor_offset;
     uint32_t x, y, z, dx, dz, row, col, road, sign, px, pz;
     int32_t vehicle, converted, finish, gate, type;
-    unsigned short status;
     double factor;
     float sound_x, sound_z;
 
     finish = *(volatile int32_t *)(g_pGameRacerStates + 0x528);
     if (finish == 1) {
-        __asm { fld g_RaceTimer }
-        __asm { fcomp g_raceWeatherFinishDelay }
-        __asm { fnstsw status }
-        if (!(status & 0x100) && ((type = g_WeatherType) == 1 || type == 2)) {
+        if (g_RaceTimer >= g_raceWeatherFinishDelay && ((type = g_WeatherType) == 1 || type == 2)) {
             if ((int32_t)WEATHER_WORD(g_pRainMesh_P2,4) > 0 ||
                 (int32_t)WEATHER_WORD(g_weatherMesh563C30,4) > 0) {
                 gate = 0;
-                if (g_IsSplitScreen == 0 && finish == 1) {
-                    __asm { fld g_RaceTimer }
-                    __asm { fcomp g_raceWeatherFinishDelay }
-                    __asm { fnstsw status }
-                    if (!(status & 0x100)) gate = 1;
+                if (g_IsSplitScreen == 0 && finish == 1 && g_RaceTimer >= g_raceWeatherFinishDelay) {
+                    gate = 1;
                 }
                 if (!gate && g_IsSplitScreen == 1 && finish == 1 &&
-                    *(volatile int32_t *)(g_pGameRacerStates + 0x4d74) == 1) {
-                    __asm { fld g_RaceTimer }
-                    __asm { fcomp g_raceWeatherFinishDelay }
-                    __asm { fnstsw status }
-                    if (!(status & 0x100)) gate = 1;
+                    *(volatile int32_t *)(g_pGameRacerStates + 0x4d74) == 1 &&
+                    g_RaceTimer >= g_raceWeatherFinishDelay) {
+                    gate = 1;
                 }
                 if (gate) {
                     Gfx_SetPaletteNative(g_pTrackCOL + 8);
@@ -6624,35 +6611,18 @@ void sub_00434840(void)
             if (viewport == 0) { vehicle = g_leaderVehicle4949A4; mesh = (volatile uint32_t *)g_pRainMesh_P2; }
             else { vehicle = 1; mesh = (volatile uint32_t *)g_weatherMesh563C30; }
             converted = (int32_t)(g_weatherTick563CF4 + 2u);
-            __asm { fild converted }
-            __asm { fcomp g_raceOrderingElapsedTime5285D8 }
-            __asm { fnstsw status }
-            if (status & 0x100) {
+            if (!((double)converted >= g_raceOrderingElapsedTime5285D8)) {
                 gate = 0;
-                if (g_WeatherActive[viewport] == 1) {
-                    __asm { fldz }
-                    __asm { fcomp g_RaceTimer }
-                    __asm { fnstsw status }
-                    if (!(status & 0x4100)) {
-                        converted = (int32_t)mesh[1];
-                        __asm { fild converted }
-                        __asm { fcomp g_raceWeatherLimit }
-                        __asm { fnstsw status }
-                        if (status & 0x100) gate = 1;
-                    }
+                if (g_WeatherActive[viewport] == 1 && 0.0 > g_RaceTimer) {
+                    converted = (int32_t)mesh[1];
+                    if (!((double)converted >= g_raceWeatherLimit)) gate = 1;
                 }
                 if (gate) {
                     pairs = (uint32_t)(converted / 2);
                     if (g_WeatherViewportCount == 1 && g_WeatherType == 1) { WEATHER_FADE(pairs) }
-                    __asm { call Random_GetUnitFloat }
-                    __asm { fmul g_raceWeatherHorizontalRange }
-                    x = (uint32_t)_ftol();
-                    __asm { call Random_GetUnitFloat }
-                    __asm { fmul g_raceWeatherVerticalRange }
-                    y = (uint32_t)_ftol();
-                    __asm { call Random_GetUnitFloat }
-                    __asm { fmul g_raceWeatherHorizontalRange }
-                    z = (uint32_t)_ftol();
+                    x = (uint32_t)(int32_t)(Random_GetUnitFloat() * g_raceWeatherHorizontalRange);
+                    y = (uint32_t)(int32_t)(Random_GetUnitFloat() * g_raceWeatherVerticalRange);
+                    z = (uint32_t)(int32_t)(Random_GetUnitFloat() * g_raceWeatherHorizontalRange);
                     if (g_WeatherType == 1) {
                         mesh[0] += 4u; mesh[1] += 2u; vertices = mesh + pairs * 12u + 2u;
                         vertices[0] = x; vertices[1] = 0u-y; vertices[2] = z;
@@ -6666,13 +6636,7 @@ void sub_00434840(void)
                     }
                     WEATHER_REBUILD_POLYGONS(pairs,1u)
                 }
-                gate = g_WeatherActive[viewport] == 0;
-                if (!gate) {
-                    __asm { fldz }
-                    __asm { fcomp g_RaceTimer }
-                    __asm { fnstsw status }
-                    if (status & 0x4100) gate = 1;
-                }
+                gate = (g_WeatherActive[viewport] == 0) || !(0.0 > g_RaceTimer);
                 if (gate && (int32_t)mesh[1] > 0) {
                     if (g_WeatherType == 1) { mesh[0] -= 4u; mesh[1] -= 2u; }
                     else if (g_WeatherType == 2) { mesh[0] -= 2u; mesh[1] -= 2u; }
@@ -6683,69 +6647,27 @@ void sub_00434840(void)
             }
             if (g_WeatherType == 1 && (int32_t)mesh[0] > 0) {
                 g_weatherWords563D28[viewport] += 5u; g_weatherWords563D38[viewport] -= 25u;
-                __asm { call Random_GetUnitFloat }
-                __asm { fmul g_raceWeatherLimit }
-                converted = (int32_t)_ftol();
-                if (converted == 0) {
-                    __asm { fldz }
-                    __asm { fcomp g_RaceTimer }
-                    __asm { fnstsw status }
-                    if (!(status & 0x4100)) {
-                        racer = WEATHER_RACER((uint32_t)vehicle * 0x484cu);
-                        __asm { mov ecx,racer }
-                        __asm { fld qword ptr [ecx + 0x50] }
-                        converted = (int32_t)_ftol();
-                        __asm { mov ecx,racer }
-                        __asm { fld qword ptr [ecx + 0x48] }
-                        __asm { fild converted }
-                        __asm { fstp sound_z }
-                        converted = (int32_t)_ftol();
-                        __asm { fild converted }
-                        __asm { fstp sound_x }
-                        Race_PlaySpatialSound(1,0,1,0,0x10000,0,0,sound_x,sound_z);
-                    }
+                converted = (int32_t)(Random_GetUnitFloat() * g_raceWeatherLimit);
+                if (converted == 0 && 0.0 > g_RaceTimer) {
+                    racer = WEATHER_RACER((uint32_t)vehicle * 0x484cu);
+                    sound_z = (float)(int32_t)*(const volatile double *)(racer + 0x50);
+                    sound_x = (float)(int32_t)*(const volatile double *)(racer + 0x48);
+                    Race_PlaySpatialSound(1,0,1,0,0x10000,0,0,sound_x,sound_z);
                 }
             } else if (g_WeatherType == 2 && (int32_t)mesh[0] > 0) {
+                double vel, ang;
                 phase = (volatile double *)((uint32_t)g_weatherWords525E30 + viewport * 8u);
-                __asm { mov ecx,phase }
-                __asm { fld qword ptr [ecx] }
-                __asm { fadd g_raceWeatherPhaseStep }
-                __asm { fstp qword ptr [ecx] }
-                __asm { fld qword ptr [ecx] }
-                __asm { fcomp g_raceWeatherPhaseTurn }
-                __asm { fnstsw status }
-                if (!(status & 0x4100)) {
-                    __asm { mov ecx,phase }
-                    __asm { fld qword ptr [ecx] }
-                    __asm { fsub g_raceWeatherPhaseTurn }
-                    __asm { fstp qword ptr [ecx] }
+                *phase += g_raceWeatherPhaseStep;
+                if (*phase > g_raceWeatherPhaseTurn) {
+                    *phase -= g_raceWeatherPhaseTurn;
                 }
-                __asm { mov ecx,phase }
-                __asm { fld qword ptr [ecx] }
-                __asm { fsin }
-                __asm { fmul g_raceWeatherSwayRange }
-                converted = (int32_t)_ftol();
+                converted = (int32_t)(sin(*phase) * g_raceWeatherSwayRange);
                 g_weatherWords563D28[viewport] = (uint32_t)converted; g_weatherWords563D38[viewport] -= 5u;
                 racer = WEATHER_RACER((uint32_t)vehicle * 0x484cu);
-                __asm {
-                    mov ecx,racer
-                    fld qword ptr [ecx + 0x118]
-                    fmul g_raceWeatherVelocityScale
-                    fld qword ptr [ecx + 0x100]
-                    fcos
-                    fxch st(1)
-                    fadd g_raceWeatherVelocityBias
-                    fmul st(1),st(0)
-                    fxch st(1)
-                    fchs
-                }
-                dx = (uint32_t)_ftol();
-                __asm { mov ecx,racer }
-                __asm { fld qword ptr [ecx + 0x100] }
-                __asm { fsin }
-                __asm { fmulp st(1),st(0) }
-                __asm { fchs }
-                dz = (uint32_t)_ftol();
+                vel = *(const volatile double *)(racer + 0x118) * g_raceWeatherVelocityScale + g_raceWeatherVelocityBias;
+                ang = *(const volatile double *)(racer + 0x100);
+                dx = (uint32_t)(int32_t)(-(cos(ang) * vel));
+                dz = (uint32_t)(int32_t)(-(sin(ang) * vel));
                 converted = (int32_t)mesh[1] / 2;
                 if (converted > 0) {
                     vertices = mesh + 2;
@@ -6765,18 +6687,9 @@ void sub_00434840(void)
                 col = 0;
                 do {
                     racer = WEATHER_RACER(vehicle_offset);
-                    __asm { mov ecx,racer }
-                    __asm { fld qword ptr [ecx + 8] }
-                    __asm { fsub g_raceWeatherCellHeight }
-                    y = (uint32_t)_ftol();
-                    __asm { mov ecx,racer }
-                    __asm { fld qword ptr [ecx + 16] }
-                    __asm { fmul g_raceWeatherCellScale }
-                    z = row + (uint32_t)_ftol();
-                    __asm { mov ecx,racer }
-                    __asm { fld qword ptr [ecx] }
-                    __asm { fmul g_raceWeatherCellScale }
-                    x = (uint32_t)_ftol() + col;
+                    y = (uint32_t)(int32_t)(*(const volatile double *)(racer + 8) - g_raceWeatherCellHeight);
+                    z = row + (uint32_t)(int32_t)(*(const volatile double *)(racer + 16) * g_raceWeatherCellScale);
+                    x = (uint32_t)(int32_t)(*(const volatile double *)(racer) * g_raceWeatherCellScale) + col;
                     x = g_weatherWords563D28[viewport] + (x*5u-5u)*200u;
                     descriptor = WEATHER_DESCRIPTOR(descriptor_offset); descriptor->position_x = x;
                     y += *vertical;
@@ -6793,20 +6706,12 @@ void sub_00434840(void)
             } while (row < 3u);
             voice = Audio_ResolveVoiceHandle(g_weatherVoices525E50[viewport]);
             if (voice != NULL) {
-                converted = (int32_t)mesh[0];
-                __asm { fild converted }
-                __asm { fmul g_raceWeatherVolumeScale }
-                __asm { fmul g_raceWeatherVolumeFixed }
-                voice->volume = (int32_t)_ftol();
+                voice->volume = (int32_t)((double)(int32_t)mesh[0] * g_raceWeatherVolumeScale * g_raceWeatherVolumeFixed);
             }
             if (g_WeatherType == 1 && g_WeatherActive[viewport] == 1 && g_raceSetting553084 == 1) {
-                __asm { call Random_GetUnitFloat }
-                __asm { fmul g_raceWeatherCellHeight }
-                converted = (int32_t)_ftol();
+                converted = (int32_t)(Random_GetUnitFloat() * g_raceWeatherCellHeight);
                 if (converted == 0) {
-                    __asm { call Random_GetUnitFloat }
-                    __asm { fmul g_raceWeatherRoadRange }
-                    viewport = (uint32_t)_ftol(); /* Original loop-index overwrite. */
+                    viewport = (uint32_t)(int32_t)(Random_GetUnitFloat() * g_raceWeatherRoadRange); /* Original loop-index overwrite. */
                     road = WEATHER_WORD(WEATHER_RACER(vehicle_offset),0x364);
                     sign = (uint32_t)((int32_t)road >> 31);
                     road = (road ^ sign) - sign + viewport;
@@ -6817,48 +6722,22 @@ void sub_00434840(void)
                     y = 0u-WEATHER_WORD(racer,16);
                     pz = WEATHER_WORD(racer,20) + 0x6400u;
                     g_raceParticleScratch.type = 6;
-                    __asm { call Random_GetUnitFloat }
-                    __asm { fmul g_raceWeatherCellHeight }
-                    converted = (int32_t)px;
-                    __asm { fild converted }
-                    __asm { faddp st(1),st(0) }
-                    __asm { fsub g_raceWeatherLimit }
-                    __asm { fmul g_raceWeatherFixedScale }
-                    g_raceParticleScratch.pos_x = (int32_t)_ftol();
+                    g_raceParticleScratch.pos_x = (int32_t)(((double)(int32_t)px + Random_GetUnitFloat() * g_raceWeatherCellHeight - g_raceWeatherLimit) * g_raceWeatherFixedScale);
                     g_raceParticleScratch.pos_y = (int32_t)(y << 10);
-                    __asm { call Random_GetUnitFloat }
-                    __asm { fmul g_raceWeatherCellHeight }
-                    converted = (int32_t)pz;
-                    __asm { fild converted }
-                    __asm { faddp st(1),st(0) }
-                    __asm { fsub g_raceWeatherLimit }
-                    __asm { fmul g_raceWeatherFixedScale }
-                    g_raceParticleScratch.pos_z = (int32_t)_ftol();
+                    g_raceParticleScratch.pos_z = (int32_t)(((double)(int32_t)pz + Random_GetUnitFloat() * g_raceWeatherCellHeight - g_raceWeatherLimit) * g_raceWeatherFixedScale);
                     g_raceParticleScratch.vel_z = 6; g_raceParticleScratch.vel_y = 0; g_raceParticleScratch.vel_x = vehicle;
                     sub_00434380((const SceneryParticle *)&g_raceParticleScratch);
                     racer = WEATHER_RACER(vehicle_offset);
-                    __asm { mov ecx,racer }
-                    __asm { fld qword ptr [ecx + 0x50] }
-                    converted = (int32_t)_ftol();
-                    __asm { mov ecx,racer }
-                    __asm { fld qword ptr [ecx + 0x48] }
-                    __asm { fild converted }
-                    __asm { fstp sound_z }
-                    converted = (int32_t)_ftol();
-                    __asm { fild converted }
-                    __asm { fstp sound_x }
+                    sound_z = (float)(int32_t)*(const volatile double *)(racer + 0x50);
+                    sound_x = (float)(int32_t)*(const volatile double *)(racer + 0x48);
                     Race_PlaySpatialSound(1,0,2,0,0x10000,0,0,sound_x,sound_z);
                 }
             }
             ++viewport;
         } while ((int32_t)viewport < g_WeatherViewportCount);
         converted = (int32_t)(g_weatherTick563CF4 + 2u);
-        __asm { fild converted }
-        __asm { fcomp g_raceOrderingElapsedTime5285D8 }
-        __asm { fnstsw status }
-        if (status & 0x100) {
-            __asm { fld g_raceOrderingElapsedTime5285D8 }
-            g_weatherTick563CF4 = (uint32_t)_ftol();
+        if (!((double)converted >= g_raceOrderingElapsedTime5285D8)) {
+            g_weatherTick563CF4 = (uint32_t)(int32_t)g_raceOrderingElapsedTime5285D8;
         }
     }
 weather_voice_ramp:
@@ -8861,42 +8740,29 @@ const volatile double g_raceWreckSeparation = 120.0; /* VA0047A330 */
 #define WRECK_SUB(a,b) ((int32_t)((uint32_t)(a) - (uint32_t)(b)))
 #define WRECK_DESCRIPTOR(base, off) ((volatile LisaObjectDescriptor *)((uint32_t)(base) + (off)))
 #define WRECK_ROAD_ANGLE() \
-    __asm { mov ecx, angle_address } \
-    __asm { fld qword ptr [ecx] } \
-    __asm { fsub g_raceWreckHalfPi } \
-    __asm { fcom g_raceWreckZero }
-#define WRECK_SAVE_ROAD_ANGLE() \
-    __asm { fstp angle.value } \
-    __asm { fnstsw status }
+    angle.value = *(const volatile double *)angle_address - g_raceWreckHalfPi
+#define WRECK_SAVE_ROAD_ANGLE() do { } while (0)
 #define WRECK_ADD_TURN() \
-    __asm { fld angle.value } \
-    __asm { fadd g_raceWreckFullTurn } \
-    __asm { fstp angle.value }
-#define WRECK_EASE() \
-    __asm { lea eax, fraction } \
-    __asm { push dword ptr [eax + 4] } \
-    __asm { push dword ptr [eax] } \
-    __asm { call sub_004358E0 } \
-    __asm { add esp, 8 }
+    do { if (!(angle.value >= g_raceWreckZero)) angle.value += g_raceWreckFullTurn; } while (0)
+#define WRECK_EASE() sub_004358E0(fraction.value)
 /* @original sub_00432040 (IGN_WIN.EXE @ 0x00432040, original source unknown)
- * @fidelity EXACT
- * Complete crash timeline; selected x87 expressions retain native live precision.
+ * Pure C behavioral port of vehicle wreck/crash timeline.
  */
 void sub_00432040(SceneryParticle *particle, int32_t slot)
 {
     volatile SceneryParticle *p = particle;
     volatile uint8_t *racer, *other, *vertices, *polygon, *road, *angle_address, *reverse_address;
-    /* VC4.2 otherwise delays the MSH-base read past the guarded PLC z read. */
     volatile uint8_t * volatile mesh;
     volatile RaceMovingPlacementView *placement;
     volatile LisaObjectDescriptor *descriptor;
     SoundVoice *voice;
     uint32_t racer_offset, descriptor_offset, wheel_offset, model_offset;
-    int32_t x, y, z, index, age, lifetime, i, temporary, sound_x, sound_z;
+    int32_t x, y, z, index, age, lifetime, i, temporary;
     int32_t node, magnitude, section, skipped, sum_x, sum_y, sum_z, count;
     int32_t base_x, base_y, base_z, polygons, a, b, c, vx, vz, mean_x, mean_y, mean_z, blocked;
     RaceMovingDouble angle, target_angle, alternate_angle, step, fraction;
-    unsigned short status;
+    float sound_x, sound_z;
+    (void)slot;
 
     sum_x = 0; sum_z = 0; count = 0; sum_y = 0;
     x = p->pos_x; y = p->pos_y; z = p->pos_z;
@@ -8929,70 +8795,21 @@ void sub_00432040(SceneryParticle *particle, int32_t slot)
     if (age <= 30) {
         temporary = WRECK_SUB(30,age);
         if (temporary > 10) temporary = 10;
+        step.value = (double)temporary;
+        racer = WRECK_RACER(); *(volatile double *)(racer + 0x384) += step.value;
+        racer = WRECK_RACER(); *(volatile double *)(racer + 0x394) += step.value;
+        racer = WRECK_RACER(); *(volatile double *)(racer) += step.value;
         racer = WRECK_RACER();
-        __asm { fild temporary }
-        __asm { fst step.value }
-        __asm { mov ecx, racer }
-        __asm { fadd qword ptr [ecx + 0x384] }
-        __asm { fstp qword ptr [ecx + 0x384] }
-        racer = WRECK_RACER();
-        __asm { mov ecx, racer }
-        __asm { fld qword ptr [ecx + 0x394] }
-        __asm { fadd step.value }
-        __asm { fstp qword ptr [ecx + 0x394] }
-        racer = WRECK_RACER();
-        __asm { mov ecx, racer }
-        __asm { fld qword ptr [ecx] }
-        __asm { fadd step.value }
-        __asm { fstp qword ptr [ecx] }
-        racer = WRECK_RACER();
-        __asm { mov ecx, racer }
-        __asm { fld qword ptr [ecx + 8] }
-        if (age < 10) { __asm { fadd g_raceWreckRise } }
-        else { __asm { fsub g_raceWreckFall } }
-        __asm { mov ecx, racer }
-        __asm { fstp qword ptr [ecx + 8] }
-        racer = WRECK_RACER();
-        __asm { mov ecx, racer }
-        __asm { fld qword ptr [ecx + 16] }
-        __asm { fadd step.value }
-        __asm { fstp qword ptr [ecx + 16] }
-        racer = WRECK_RACER();
-        __asm { mov ecx, racer }
-        __asm { fld qword ptr [ecx + 0x108] }
-        __asm { fadd g_raceWreckPitch }
-        __asm { fstp qword ptr [ecx + 0x108] }
-        racer = WRECK_RACER();
-        __asm { mov ecx, racer }
-        __asm { fld qword ptr [ecx + 0x110] }
-        __asm { fadd g_raceWreckRoll }
-        __asm { fstp qword ptr [ecx + 0x110] }
-        __asm { call Random_GetUnitFloat }
-        __asm { fcomp g_raceWreckTrigger }
-        __asm { fnstsw status }
-        if (status & 0x4000) {
+        if (age < 10) *(volatile double *)(racer + 8) += g_raceWreckRise;
+        else *(volatile double *)(racer + 8) -= g_raceWreckFall;
+        racer = WRECK_RACER(); *(volatile double *)(racer + 16) += step.value;
+        racer = WRECK_RACER(); *(volatile double *)(racer + 0x108) += g_raceWreckPitch;
+        racer = WRECK_RACER(); *(volatile double *)(racer + 0x110) += g_raceWreckRoll;
+        if (Random_GetUnitFloat() == g_raceWreckTrigger) {
             racer = WRECK_RACER();
-            __asm { mov ecx, racer }
-            __asm { fld qword ptr [ecx + 16] }
-            __asm { call _ftol }
-            __asm { mov ecx, racer }
-            __asm { fld qword ptr [ecx] }
-            __asm { push eax }
-            __asm { fild dword ptr [esp] }
-            __asm { fstp dword ptr [esp] }
-            __asm { call _ftol }
-            __asm { push eax }
-            __asm { fild dword ptr [esp] }
-            __asm { push 0 }
-            __asm { push 22000 }
-            __asm { push 0x10000 }
-            __asm { push 0 }
-            __asm { push 1 }
-            __asm { push 2 }
-            __asm { fstp dword ptr [esp + 24] }
-            __asm { push 0 }
-            __asm { call Race_PlaySpatialSound }
-            __asm { add esp, 36 }
+            sound_z = (float)(int32_t)*(const volatile double *)(racer + 16);
+            sound_x = (float)(int32_t)*(const volatile double *)(racer);
+            Race_PlaySpatialSound(0,2,1,0,0x10000,22000,0,sound_x,sound_z);
         }
         if (age == 30) {
             descriptor = WRECK_DESCRIPTOR(g_pRaceCarDescriptors5DB02C,descriptor_offset);
@@ -9017,43 +8834,20 @@ void sub_00432040(SceneryParticle *particle, int32_t slot)
         i = 10;
         do {
             g_raceParticleScratch.type = 11; g_raceParticleScratch.pos_x = index; g_raceParticleScratch.pos_y = 0;
-            __asm { call Random_GetUnitFloat }
-            __asm { fmul g_raceWreckAngleRange }
-            __asm { fmul g_raceWreckFixedScale }
-            g_raceParticleScratch.pos_z = (int32_t)_ftol();
-            __asm { call Random_GetUnitFloat }
-            __asm { fmul g_raceWreckAngleRange }
-            __asm { fmul g_raceWreckFixedScale }
-            g_raceParticleScratch.vel_x = (int32_t)_ftol();
+            g_raceParticleScratch.pos_z = (int32_t)(Random_GetUnitFloat() * g_raceWreckAngleRange * g_raceWreckFixedScale);
+            g_raceParticleScratch.vel_x = (int32_t)(Random_GetUnitFloat() * g_raceWreckAngleRange * g_raceWreckFixedScale);
             g_raceParticleScratch.vel_y = 0; g_raceParticleScratch.vel_z = 0;
             g_raceParticleScratch.drag = 0x2800; g_raceParticleScratch.field_24 = 60; g_raceParticleScratch.gravity = 0;
             sub_00434380((const SceneryParticle *)&g_raceParticleScratch);
         } while (--i != 0);
         racer = WRECK_RACER();
-        __asm { mov ecx, racer }
-        __asm { fld qword ptr [ecx + 16] }
-        __asm { call _ftol }
-        __asm { mov ecx, racer }
-        __asm { fld qword ptr [ecx] }
-        __asm { push eax }
-        __asm { fild dword ptr [esp] }
-        __asm { fstp dword ptr [esp] }
-        __asm { call _ftol }
-        __asm { push eax }
-        __asm { fild dword ptr [esp] }
-        __asm { push 0 }
-        __asm { push 0 }
-        __asm { push 0xe000 }
-        __asm { push 0 }
-        __asm { push 3 }
-        __asm { push 4 }
-        __asm { fstp dword ptr [esp + 24] }
-        __asm { push 0 }
-        __asm { call Race_PlaySpatialSound }
-        __asm { add esp, 36 }
+        sound_z = (float)(int32_t)*(const volatile double *)(racer + 16);
+        sound_x = (float)(int32_t)*(const volatile double *)(racer);
+        Race_PlaySpatialSound(0,4,3,0,0xe000,0,0,sound_x,sound_z);
     }
     if (age > WRECK_SUB(lifetime,40)) {
-        racer = WRECK_RACER(); /* Retained through the first easing call. */
+        double ease;
+        racer = WRECK_RACER();
         node = WRECK_WORD(racer,0x364);
         temporary = node >> 31;
         magnitude = WRECK_SUB((uint32_t)node ^ (uint32_t)temporary,temporary);
@@ -9064,22 +8858,19 @@ void sub_00432040(SceneryParticle *particle, int32_t slot)
                 angle_address = road + 52;
                 WRECK_ROAD_ANGLE();
                 section = WRECK_WORD(road,48);
-                WRECK_SAVE_ROAD_ANGLE();
-                if (status & 0x100) { WRECK_ADD_TURN(); }
+                WRECK_ADD_TURN();
             } else {
                 road = (volatile uint8_t *)((uint32_t)g_pTrackRoadSequence + (uint32_t)magnitude * 24u);
                 angle_address = road + 64; reverse_address = road + 60;
                 WRECK_ROAD_ANGLE();
                 section = WRECK_WORD(reverse_address,0);
-                WRECK_SAVE_ROAD_ANGLE();
-                if (status & 0x100) { WRECK_ADD_TURN(); }
+                WRECK_ADD_TURN();
                 if (section == 10000) {
                     road = (volatile uint8_t *)((uint32_t)g_pTrackRoadSequence + (uint32_t)node * 24u);
                     angle_address = road + 52;
                     WRECK_ROAD_ANGLE();
                     section = WRECK_WORD(road,48);
-                    WRECK_SAVE_ROAD_ANGLE();
-                    if (status & 0x100) { WRECK_ADD_TURN(); }
+                    WRECK_ADD_TURN();
                 }
                 if (section == -2) {
                     skipped = 0;
@@ -9092,20 +8883,14 @@ void sub_00432040(SceneryParticle *particle, int32_t slot)
                     angle_address = road + 52;
                     WRECK_ROAD_ANGLE();
                     section = WRECK_WORD(road,48);
-                    WRECK_SAVE_ROAD_ANGLE();
-                    if (status & 0x100) { WRECK_ADD_TURN(); }
+                    WRECK_ADD_TURN();
                 }
             }
         } else {
             road = (volatile uint8_t *)g_pTrackRoadSequence; angle_address = road + 4;
-            /* Native fallback fetches the section before the FP comparison. */
-            __asm { mov ecx, angle_address }
-            __asm { fld qword ptr [ecx] }
-            __asm { fsub g_raceWreckHalfPi }
+            WRECK_ROAD_ANGLE();
             section = WRECK_WORD(road,0);
-            __asm { fcom g_raceWreckZero }
-            WRECK_SAVE_ROAD_ANGLE();
-            if (status & 0x100) { WRECK_ADD_TURN(); }
+            WRECK_ADD_TURN();
         }
         placement = (volatile RaceMovingPlacementView *)((uint32_t)g_pActivePLC + (uint32_t)section * 20u);
         base_x = WRECK_ADD(placement->x,25600); base_y = placement->y;
@@ -9137,98 +8922,41 @@ void sub_00432040(SceneryParticle *particle, int32_t slot)
             } while (--polygons != 0);
         }
         mean_x = sum_x / count; mean_y = WRECK_ADD(sum_y / count,250);
-        __asm { fldz }
-        __asm { fcomp angle.value }
         mean_z = sum_z / count;
-        target_angle.words.high = angle.words.high;
-        __asm { fnstsw status }
-        target_angle.words.low = angle.words.low;
-        if (!(status & 0x4100)) {
-            __asm { fld angle.value }
-            __asm { fadd g_raceWreckFullTurn }
-            __asm { fstp target_angle.value }
+        target_angle.value = angle.value;
+        if (0.0 > angle.value) {
+            target_angle.value = angle.value + g_raceWreckFullTurn;
         }
         temporary = WRECK_ADD(WRECK_SUB(age,lifetime),40);
-        __asm { fild temporary }
-        __asm { fst step.value }
-        __asm { fmul g_raceWreckPhaseScale }
-        __asm { fstp fraction.value }
-        WRECK_EASE();
-        __asm { fild mean_x }
-        __asm { mov ecx, racer }
-        __asm { fsub qword ptr [ecx + 0x384] }
-        __asm { fild mean_y }
-        __asm { fxch st(1) }
-        __asm { fmulp st(2),st(0) }
-        __asm { fxch st(1) }
-        __asm { fadd qword ptr [ecx + 0x384] }
-        __asm { fstp qword ptr [ecx] }
+        step.value = (double)temporary;
+        fraction.value = step.value * g_raceWreckPhaseScale;
+        ease = WRECK_EASE();
+        *(volatile double *)(racer) = ((double)mean_x - *(const volatile double *)(racer + 0x384)) * ease + *(const volatile double *)(racer + 0x384);
         racer = WRECK_RACER();
-        __asm { mov eax, racer }
-        __asm { fsub qword ptr [eax + 0x38c] }
-        __asm { fmul step.value }
-        __asm { fmul g_raceWreckPhaseScale }
-        __asm { fadd qword ptr [eax + 0x38c] }
-        __asm { fstp qword ptr [eax + 8] }
-        racer = WRECK_RACER();
-        WRECK_EASE();
-        __asm { fild mean_z }
-        __asm { fld target_angle.value }
-        __asm { fsub g_raceWreckFullTurn }
-        __asm { fxch st(1) }
-        __asm { mov edi, racer }
-        __asm { fsub qword ptr [edi + 0x394] }
-        __asm { fld target_angle.value }
-        __asm { fxch st(1) }
-        __asm { fmulp st(3),st(0) }
-        __asm { fxch st(1) }
-        __asm { fstp alternate_angle.value }
-        __asm { fld alternate_angle.value }
-        __asm { fxch st(2) }
-        __asm { fadd qword ptr [edi + 0x394] }
-        __asm { fstp qword ptr [edi + 16] }
-        racer = WRECK_RACER();
-        __asm { mov ecx, racer }
-        __asm { fsub qword ptr [ecx + 0x37c] }
-        __asm { fxch st(1) }
-        __asm { fsub qword ptr [ecx + 0x37c] }
-        __asm { fxch st(1) }
-        __asm { fabs }
-        __asm { fxch st(1) }
-        __asm { fabs }
-        __asm { fcompp }
-        __asm { fnstsw status }
-        if (status & 0x100) {
-            target_angle.words.high = alternate_angle.words.high; target_angle.words.low = alternate_angle.words.low;
-        }
-        __asm { fld target_angle.value }
-        __asm { mov ecx, racer }
-        __asm { fsub qword ptr [ecx + 0x37c] }
-        __asm { fmul step.value }
-        __asm { fmul g_raceWreckPhaseScale }
-        __asm { fadd qword ptr [ecx + 0x37c] }
-        __asm { fstp qword ptr [ecx + 0xf8] }
-        racer = WRECK_RACER();
-        __asm { mov ecx, racer }
-        __asm { fld qword ptr [ecx + 0xf8] }
-        __asm { fcomp g_raceWreckPi }
-        __asm { fnstsw status }
-        if (!(status & 0x4100)) {
-            __asm { mov ecx, racer }
-            __asm { fld qword ptr [ecx + 0xf8] }
-            __asm { fsub g_raceWreckFullTurn }
-            __asm { fstp qword ptr [ecx + 0xf8] }
+        {
+            double dy = (double)mean_y - *(const volatile double *)(racer + 0x38c);
+            *(volatile double *)(racer + 8) = (dy * step.value) * g_raceWreckPhaseScale + *(const volatile double *)(racer + 0x38c);
         }
         racer = WRECK_RACER();
-        __asm { mov ecx, racer }
-        __asm { fld qword ptr [ecx + 0xf8] }
-        __asm { fcomp g_raceWreckNegativePi }
-        __asm { fnstsw status }
-        if (status & 0x100) {
-            __asm { mov ecx, racer }
-            __asm { fld qword ptr [ecx + 0xf8] }
-            __asm { fadd g_raceWreckFullTurn }
-            __asm { fstp qword ptr [ecx + 0xf8] }
+        ease = WRECK_EASE();
+        alternate_angle.value = target_angle.value - g_raceWreckFullTurn;
+        *(volatile double *)(racer + 16) = ((double)mean_z - *(const volatile double *)(racer + 0x394)) * ease + *(const volatile double *)(racer + 0x394);
+        racer = WRECK_RACER();
+        if (!(fabs(alternate_angle.value - *(const volatile double *)(racer + 0x37c)) >=
+              fabs(target_angle.value - *(const volatile double *)(racer + 0x37c)))) {
+            target_angle.value = alternate_angle.value;
+        }
+        {
+            double da = target_angle.value - *(const volatile double *)(racer + 0x37c);
+            *(volatile double *)(racer + 0xf8) = (da * step.value) * g_raceWreckPhaseScale + *(const volatile double *)(racer + 0x37c);
+        }
+        racer = WRECK_RACER();
+        if (*(const volatile double *)(racer + 0xf8) > g_raceWreckPi) {
+            *(volatile double *)(racer + 0xf8) -= g_raceWreckFullTurn;
+        }
+        racer = WRECK_RACER();
+        if (!(*(const volatile double *)(racer + 0xf8) >= g_raceWreckNegativePi)) {
+            *(volatile double *)(racer + 0xf8) += g_raceWreckFullTurn;
         }
     }
     age = WRECK_ADD(age,1);
@@ -9239,31 +8967,11 @@ void sub_00432040(SceneryParticle *particle, int32_t slot)
             do {
                 if (i != index) {
                     racer = WRECK_RACER();
-                    __asm { mov edi, other }
-                    __asm { mov ecx, racer }
-                    __asm { fld qword ptr [edi] }
-                    __asm { fsub qword ptr [ecx] }
-                    __asm { fabs }
-                    __asm { fcomp g_raceWreckSeparation }
-                    __asm { fnstsw status }
-                    if (status & 0x100) {
-                        __asm { mov edi, other }
-                        __asm { mov ecx, racer }
-                        __asm { fld qword ptr [edi + 8] }
-                        __asm { fsub qword ptr [ecx + 8] }
-                        __asm { fabs }
-                        __asm { fcomp g_raceWreckSeparation }
-                        __asm { fnstsw status }
-                        if (status & 0x100) {
-                            __asm { mov edi, other }
-                            __asm { mov ecx, racer }
-                            __asm { fld qword ptr [edi + 16] }
-                            __asm { fsub qword ptr [ecx + 16] }
-                            __asm { fabs }
-                            __asm { fcomp g_raceWreckSeparation }
-                            __asm { fnstsw status }
-                            if ((status & 0x100) && WRECK_WORD(other,0x354) == 0 && WRECK_WORD(other,0x358) == 0 && WRECK_WORD(other,0x35c) == 0) blocked = 1;
-                        }
+                    if (!(fabs(*(const volatile double *)(other) - *(const volatile double *)(racer)) >= g_raceWreckSeparation) &&
+                        !(fabs(*(const volatile double *)(other + 8) - *(const volatile double *)(racer + 8)) >= g_raceWreckSeparation) &&
+                        !(fabs(*(const volatile double *)(other + 16) - *(const volatile double *)(racer + 16)) >= g_raceWreckSeparation) &&
+                        WRECK_WORD(other,0x354) == 0 && WRECK_WORD(other,0x358) == 0 && WRECK_WORD(other,0x35c) == 0) {
+                        blocked = 1;
                     }
                 }
                 other += 0x484c; ++i;

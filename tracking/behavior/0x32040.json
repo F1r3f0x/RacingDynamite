@@ -1,0 +1,45 @@
+{
+  "rva": 204864,
+  "symbol": "sub_00432040",
+  "owner": "decomp/src/race.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "race-vehicle-wreck-full-v1",
+  "scope": "Compare full vehicle wreck timeline (age 0 init and voice stop, rise/fall and pitch/roll step, age 30 hide, debris burst, road-node recovery easing and yaw wrap, expiry blocker check, and object reset) against 0x432040. Mutate initial energy high word from 0x40590000 to 0x40590001.",
+  "assumptions": [
+    "Windows x86 cdecl ABI with empty x87 stack on entry and masked FP exceptions."
+  ],
+  "exclusions": [
+    "Downstream Audio_ResolveVoiceHandle, Lisa_MoveDynamicObject, Race_PlaySpatialSound, sub_00434380, sub_0043D540, and sub_00447150 bodies (stubbed in Unicorn oracle; exercised natively via age 5 path in caller.c) and end-to-end gameplay."
+  ],
+  "fixtures": {
+    "tests/race_vehicle_wreck_full/run.py": "5cbdeeb8a0f1627efb981412fa125227c541043ee0e6370190f794a0a5dbff21",
+    "tests/race_vehicle_wreck_full/caller.c": "f00fd711e12dbb3855cfc70c62f61e292e761de6e39f76393fc7b9e2eb738100",
+    "tests/integer_edges/run.py": "358d6a88b96fca49e4da817f5f6766bd7e94ef09abccff1404cb66cbf3b25dfb",
+    "tests/font_scan/contract.py": "cbf095437b152f8ff33f0a735545b43c35afc7266c56aa34692858ef423128f4",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_harness_v2.py": "6d1d0b94e244847d7cf02e4edf0c2e385d6382aacfc1a9dddf38cfc4b44f2715",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82",
+    "tools/matching_core.py": "56bd7503aa01043143cef4193d8fdb48a2b4a35598776716fec28171c6c1d42c",
+    "tools/vendor_runtime.py": "746ce6e23d58a049150d14a811f75c2ea5fd51916817ee276c593271e7aca17b",
+    "tools/windows_tracking.py": "9c9c4fcf86246173048f5aab5f50ab1eba1218f6567c207fe91b8a574a701a38",
+    "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
+  },
+  "review": {
+    "commit": "228b2146dda4da9568ed3a19eb9069ecb7cd9ab3",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/race-batch-2h-v1",
+    "result": "build/race-vehicle-wreck-full/3af35c8ed6e84b1b880e959b6203c9ba/result.json",
+    "result_sha256": "f687a447162e1a000989ce860bb992cb047c53436b327705a872ce1ac140b650",
+    "owner_sha256": "30d6676f5425e0e42d218924390b8b5d29798140b199b9ba1bc6f8cbde46b802",
+    "link_report_sha256": "19980a7347c330462d5bdc060377a33980c1b4d7214b6c29a6a782b8d773e2da",
+    "cases_sha256": "8409379dd5651bcd3e7f50ac0f4aa9c3b5c964f29b3a58615ced199bb305ca43",
+    "cases": 7,
+    "mutation_detections": 6,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 86
+    }
+  }
+}
