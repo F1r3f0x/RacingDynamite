@@ -126,3 +126,45 @@ collision coordinator22680/3989. Lisa_DrawPerspectiveRows537DC remains the sole
 region-map blocker. Complete production linking, original absolute layout,
 whole-image equality, two independent clean links and native game acceptance
 are still unfinished.
+
+## Pure C behavioral port (0x3ef30)
+
+`sub_0043EF30` in `decomp/src/race_player_hud.c` has been ported from inline
+x86 assembly to pure assembly-free C compiled under pinned VC4.2 `/TC /O2 /Gy
+/Z7 /G5`. The `.RTEXT$V5` adjacency between `g_raceHudAssetCoordinateWide[28]`
+and `g_hudRoadIcons[80]` is preserved so the base-1 road-icon lookup continues
+to read immediately before `g_hudRoadIcons` when needed.
+
+Preserved behaviors and edge cases:
+- Signed-zero shake config or exact `g_racePaused == 1` suppression, live
+  `g_pGamePlayers` reloads, and x87 C0/C3 unordered comparisons via explicit
+  IEEE-754 NaN bit checks (`HUD_IS_NAN`, `HUD_NONZERO`, `HUD_EQ_OR_UNORD`,
+  `HUD_LT_OR_UNORD`).
+- Lap-clock coordinate/font snapshots before `Race_FormatLapTime`, mode 3
+  current/total standings and rank selection, sequential power-level smoothing
+  with split DWORD clamps, font-color divisor overlay (`0`, `1`, `2`), and
+  ordered live writes for the two 48-byte power triangles.
+- Warning flash animation with `g_racePaused == 0 || g_raceNetworkState[0] != 2`
+  gating, signed road direction lookup and icon clamping, mode 3 last-place
+  localized notifications, elimination progress bars, player-1 extra progress
+  publication, countdown panels and spatial sounds, finish-panel gating
+  (`HUD_IS_NAN(g_RaceTimer) || g_RaceTimer >= 0.0`, caught during differential
+  testing), shared `g_hudFinishTransform`, six particle timer slots, and
+  unconditional `Race_DrawNotifications()`.
+- `sub_00440840` receives `player_index` (its sole consumed parameter); the
+  unused `forwarded_word` parameter is retained on `sub_0043EF30` for ABI
+  compatibility.
+
+Verified under contract `race-player-hud-v1`
+(`tests/race_player_hud/{caller.c,run.py}`,
+`tracking/contracts/race_player_hud.json`,
+`tracking/behavior/0x3ef30.json`): 13/13 differential cases passed against
+`0x43ef30` (including NaN timer/power finish gating, shake, smoothing,
+warnings, road icons, mode 3 elimination, and finish particles), 11/13 detected
+the `g_pShadeTable5DFE64 + 1` mutation, and the native caller passed
+(candidate exit `0`, negative exit `86`).
+Evidence: `build/race-player-hud/a22a719839f2444b87b0d7a1714e9540/result.json`
+linked against `build/production-link/cb24385438534121a4b582c7f4c3d16a/result.json`.
+
+Exclusions: end-to-end gameplay rendering/audio, unmasked x87 exception traps,
+and intentional stack-overflowing progress arrays (`>= 9` racers).

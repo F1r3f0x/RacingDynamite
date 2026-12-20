@@ -1,0 +1,45 @@
+{
+  "rva": 257840,
+  "symbol": "sub_0043EF30",
+  "owner": "decomp/src/race_player_hud.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "race-player-hud-v1",
+  "scope": "Compare player HUD (viewport clip, jitter/shake, lap-clock snapshots, mode 3 standings, power-level smoothing with split DWORD clamps, font-color divisor overlay, ordered two-triangle power bar writes, warning flash gating, signed road-direction base-1 icon lookup, mode 3 last-place localized warnings and elimination progress bars, player-1 extra marker, countdown panels and spatial sounds, finish panel gating including NaN/zero g_RaceTimer, shared g_hudFinishTransform, six particle slots, and unconditional Race_DrawNotifications) against 0x43ef30. Mutate g_spriteRenderLookup = g_pShadeTable5DFE64 to g_pShadeTable5DFE64 + 1.",
+  "assumptions": [
+    "Windows x86 cdecl ABI with empty x87 stack on entry and masked FP exceptions."
+  ],
+  "exclusions": [
+    "End-to-end gameplay rendering/audio, unmasked x87 exception traps, and intentional stack-overflowing progress arrays (>= 9 racers)."
+  ],
+  "fixtures": {
+    "tests/race_player_hud/run.py": "0ed1b1cd4906d63c330a415623247d19396afc3b372f1e414f4fb1cc88e27c22",
+    "tests/race_player_hud/caller.c": "6ef293bcc562cf44a06980c1f4d80cf4ce5e6053085574eda719cbd672124810",
+    "tests/integer_edges/run.py": "358d6a88b96fca49e4da817f5f6766bd7e94ef09abccff1404cb66cbf3b25dfb",
+    "tests/font_scan/contract.py": "cbf095437b152f8ff33f0a735545b43c35afc7266c56aa34692858ef423128f4",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_harness_v2.py": "6d1d0b94e244847d7cf02e4edf0c2e385d6382aacfc1a9dddf38cfc4b44f2715",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82",
+    "tools/matching_core.py": "56bd7503aa01043143cef4193d8fdb48a2b4a35598776716fec28171c6c1d42c",
+    "tools/vendor_runtime.py": "746ce6e23d58a049150d14a811f75c2ea5fd51916817ee276c593271e7aca17b",
+    "tools/windows_tracking.py": "9c9c4fcf86246173048f5aab5f50ab1eba1218f6567c207fe91b8a574a701a38",
+    "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
+  },
+  "review": {
+    "commit": "e8931bfd920fc9df366194bb4ca00839162f0449",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/player-hud-3ef30-v1",
+    "result": "build/race-player-hud/a22a719839f2444b87b0d7a1714e9540/result.json",
+    "result_sha256": "8f7d402c134ce3f914065d87a6a5d8c79c684fb9ba1a8a03848bb63985fc641e",
+    "owner_sha256": "e52afbdbb4367c9805ea04809173f553e96cca183ebccd70f9302df81168fa30",
+    "link_report_sha256": "4d87ca73693ade19305c7136a32859208c002e85b0559c8dfa84f4eee91af0bf",
+    "cases_sha256": "94eb1454b1fd6bbd0f525e0a5789d95ebfb6ebdcd452f950c98e4bd9e6abe29e",
+    "cases": 13,
+    "mutation_detections": 11,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 86
+    }
+  }
+}
