@@ -1,0 +1,46 @@
+{
+  "rva": 300144,
+  "symbol": "Lisa_CullObjects",
+  "owner": "decomp/src/lisa3d.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "lisa-cull-objects-v1",
+  "scope": "Compare grid walk (square and row-template), region filter, stale-head suppression, 6-word clip cache rebuild, 5x3 normal buffer, camera matrix (including sp*sy entry at index 2), 4-plane bias/test loop, signed radius<<18, and or_acc>0 acceptance against 0x449470. Mutate cm[2] from sp*sy to cp*sy.",
+  "assumptions": [
+    "Windows x86 cdecl ABI with empty x87 stack on entry, finite angles, and masked FP exceptions."
+  ],
+  "exclusions": [
+    "Non-finite angles, unmasked FP exceptions, and end-to-end gameplay."
+  ],
+  "fixtures": {
+    "tests/lisa_cull_objects/run.py": "d92a0d3fe2b0bc6c4375be0e0b618793802c656522e56f45cb95869c7f71deaa",
+    "tests/lisa_cull_objects/oracle.py": "fa9367565aa363c0f66344f750b3e572819625f67e04197a42dccb53ff5f85ce",
+    "tests/lisa_cull_objects/caller.c": "ee1c039a1f8ad4ad894e91be0e1922a8720409b75374f03fdbcad60aefd07e2a",
+    "tests/integer_edges/run.py": "358d6a88b96fca49e4da817f5f6766bd7e94ef09abccff1404cb66cbf3b25dfb",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_harness_v2.py": "6d1d0b94e244847d7cf02e4edf0c2e385d6382aacfc1a9dddf38cfc4b44f2715",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82",
+    "tools/lisa_command_tables.py": "3a5591a1343d33b6a89f9cf0737dbe38f33d072ad4fae8b08d5824a1b44c36f2",
+    "tools/matching_core.py": "56bd7503aa01043143cef4193d8fdb48a2b4a35598776716fec28171c6c1d42c",
+    "tools/vendor_runtime.py": "746ce6e23d58a049150d14a811f75c2ea5fd51916817ee276c593271e7aca17b",
+    "tools/windows_tracking.py": "9c9c4fcf86246173048f5aab5f50ab1eba1218f6567c207fe91b8a574a701a38",
+    "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
+  },
+  "review": {
+    "commit": "4ceb86a8a017aef21204a7d209b50bc3e691ff81",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/cull-ws-batch-v1",
+    "result": "build/lisa-cull-objects/f2b1e3f68f5044e8af30f284f46126f5/result.json",
+    "result_sha256": "e2f83263a9e93fcabda2a7d83194af0d1a8cf646a4cf735dcf2c9447823b4fac",
+    "owner_sha256": "32cb092636daad3c8f48915258f2fece12f8eb48a256479e48ef428d55b62cff",
+    "link_report_sha256": "133799b31194d0d4b4eb01c7c635ec4b879e0a4d100f8d1b5bb29b1ea63941ae",
+    "cases_sha256": "4c57651480232f1bb356e31637ccbd1949961dd96529cabe941498666f64b4f9",
+    "cases": 7,
+    "mutation_detections": 5,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 86
+    }
+  }
+}

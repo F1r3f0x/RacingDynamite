@@ -1,0 +1,16 @@
+{
+  "gfx-sprite-workspaces-v1": {
+    "rva": "0x65b94",
+    "coff_symbol": "_Gfx_InitSpriteWorkspaces",
+    "runner": "tests/gfx_sprite_workspaces/run.py",
+    "fixtures": [
+      "tests/gfx_sprite_workspaces/caller.c",
+      "tests/integer_edges/run.py",
+      "tests/table_init/contract.py",
+      "tools/port_harness_v2.py",
+      "tools/windows_tracking.py"
+    ],
+    "evidence_dir": "build/gfx-sprite-workspaces",
+    "negative_exit": 86
+  }
+}

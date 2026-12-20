@@ -33,3 +33,20 @@ The complete source remains instruction-different. Execution fixtures cover
 both projections, cache reuse, signed radius and masked floating-point
 exceptions. They compare output pointers, camera counts, cache, matrix,
 normal storage and x87 state.
+
+## Pure C behavioral port (`0x49470`)
+
+`Lisa_CullObjects` (`decomp/src/lisa3d.c`) is now assembly-free pure C, verified
+by `lisa-cull-objects-v1` (`tests/lisa_cull_objects/run.py`) against original
+`0x449470`:
+
+- Preserves both grid walks (`projection_mode != 0` square grid and row-template
+  walk terminated by `-5000`), stale-head chain suppression, and `region` filter.
+- Preserves the 6-word frustum clip cache, `g_lisaCullClipDirty == 1` trigger,
+  exact corner normalization to `262144.0f`, and zeroed 5th normal slot.
+- Preserves the original binary32 spills (`cr`, `sp_sy`) and the `IGN_WIN.EXE`
+  `g_lisaSceneCameraMatrix[2] = sp * sy` entry (verified by mutation control).
+- Preserves computing biases and testing only the first 4 planes (`p < 4`),
+  signed `radius << 18`, wrapping 32-bit dot products, and `or_acc > 0` acceptance.
+- Evidence: `build/lisa-cull-objects/f2b1e3f68f5044e8af30f284f46126f5/result.json`
+  (7/7 cases passed, 5/7 mutation detections, native caller exit `0` / negative `86`).

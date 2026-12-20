@@ -1,0 +1,39 @@
+{
+  "rva": 416660,
+  "symbol": "Gfx_InitSpriteWorkspaces",
+  "owner": "decomp/src/renderer.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "gfx-sprite-workspaces-v1",
+  "scope": "Verify ordered initialization calls to Gfx_InitSpriteWorkspaceA and Gfx_InitSpriteWorkspaceB against 0x465b94. Mutate by removing the WorkspaceB call.",
+  "assumptions": [
+    "Windows x86 cdecl ABI with empty x87 stack on entry."
+  ],
+  "exclusions": [
+    "Allocation internals of WorkspaceA/WorkspaceB (separately verified pure C) and end-to-end gameplay."
+  ],
+  "fixtures": {
+    "tests/gfx_sprite_workspaces/run.py": "e2a3e694aa8bab8dd3b71819b36a8d76d55c803d8f81522d8054ebc487ca5c48",
+    "tests/gfx_sprite_workspaces/caller.c": "2663c583a269f92fa8f9ce38b9b9b25b1676552f33d40c58977671643ef42df1",
+    "tests/integer_edges/run.py": "358d6a88b96fca49e4da817f5f6766bd7e94ef09abccff1404cb66cbf3b25dfb",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_harness_v2.py": "6d1d0b94e244847d7cf02e4edf0c2e385d6382aacfc1a9dddf38cfc4b44f2715",
+    "tools/windows_tracking.py": "9c9c4fcf86246173048f5aab5f50ab1eba1218f6567c207fe91b8a574a701a38"
+  },
+  "review": {
+    "commit": "4ceb86a8a017aef21204a7d209b50bc3e691ff81",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/cull-ws-batch-v1",
+    "result": "build/gfx-sprite-workspaces/c3c1e24cfd914b35aa3de05fd060e8b7/result.json",
+    "result_sha256": "f3c350af46975dae431b896ffab64a765d94d48f3ab23bc28f01ff480c7d154e",
+    "owner_sha256": "692774a76cc6dbfd42e9d7db9b902719f91467b9cc44bcef32bb4e897a141499",
+    "link_report_sha256": "133799b31194d0d4b4eb01c7c635ec4b879e0a4d100f8d1b5bb29b1ea63941ae",
+    "cases_sha256": "2aeb514ca70c0e14dbd5971de13b9b48af226ce70d83cdc9f48e43145b5f0aef",
+    "cases": 2,
+    "mutation_detections": 2,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 86
+    }
+  }
+}

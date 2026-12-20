@@ -8953,807 +8953,228 @@ extern volatile int32_t g_lisaCullScaleX;
 extern volatile int32_t g_lisaCullScaleY;
 volatile int32_t g_lisaCullClipDirty = 1;
 extern volatile float g_lisaCullNormals[5][3];
-/* @original Lisa_CullObjects (IGN_WIN.EXE @ 0x00449470, original source unknown) */
-#pragma optimize("", on)
-#pragma optimize("s", on)
-__declspec(naked)
+typedef struct LisaCullClipPlane {
+    int32_t nx;
+    int32_t ny;
+    int32_t nz;
+    int32_t d;
+} LisaCullClipPlane;
+
+#pragma intrinsic(sqrt)
+/* @original Lisa_CullObjects (IGN_WIN.EXE @ 0x00449470, original source unknown)
+ * Pure C behavioral port preserving grid traversal, cached frustum normals,
+ * camera matrix (including the original sp*sy entry at index 2), and plane test. */
 int32_t Lisa_CullObjects(void)
 {
-    __asm {
-        sub esp, 0x70
-        push ebx
-        push esi
-        push edi
-        mov ebx, dword ptr [g_lisaCamera]
-        push ebp
-        mov eax, dword ptr [ebx + 0xa4]
-        mov dword ptr [esp + 0x18], eax
-        test eax, eax
-        mov ebx, dword ptr [g_lisaCamera]
-        je collect_from_visibility_template
-        mov dword ptr [ebx + 0x60], 0
-        add ebx, 0x60
-        mov ecx, dword ptr [g_lisaCamera]
-        mov dword ptr [esp + 0x14], ebx
-        add ecx, 0x20
-        mov ebx, 3
-        cdq
-        fld qword ptr [ecx]
-        fmul qword ptr [g_lisaCullNumeric+8]
-        idiv ebx
-        mov dword ptr [esp + 0x28], ecx
-        mov dword ptr [esp + 0x30], eax
-        fild dword ptr [esp + 0x30]
-        mov eax, dword ptr [esp + 0x18]
-        mov ecx, dword ptr [g_lisaCamera]
-        fld st(1)
-        fcos
-        add ecx, 0x10
-        cdq
-        mov dword ptr [esp + 0x2c], ecx
-        sub eax, edx
-        sar eax, 1
-        mov edi, eax
-        fmul st(0), st(1)
-        call _ftol
-        mov esi, eax
-        mov ecx, dword ptr [esp + 0x2c]
-        fld qword ptr [ecx]
-        call _ftol
-        cdq
-        and edx, 0xff
-        fxch st(1)
-        fsin
-        add eax, edx
-        sar eax, 8
-        add esi, eax
-        sub esi, edi
-        imul esi, dword ptr [g_lisaGridColumns]
-        fmulp st(1), st(0)
-        call _ftol
-        add esi, eax
-        mov ebx, dword ptr [g_lisaCamera]
-        fld qword ptr [ebx]
-        call _ftol
-        cdq
-        and edx, 0xff
-        add eax, edx
-        mov edx, dword ptr [g_lisaVisibilityRegion]
-        sar eax, 8
-        add esi, eax
-        mov eax, dword ptr [g_lisaGridCells]
-        sub esi, edi
-        test edx, edx
-        lea ecx, [eax + esi*4]
-        mov eax, dword ptr [esp + 0x18]
-        jne loc_182
-        test eax, eax
-        jle loc_4b9
-        mov ebx, dword ptr [esp + 0x18]
-        mov dword ptr [esp + 0x1c], eax
-        mov eax, dword ptr [g_lisaGridColumns]
-        mov edx, dword ptr [esp + 0x1c]
-        sub eax, edx
-        mov esi, dword ptr [g_lisaVisibleObjects]
-        shl eax, 2
-        mov dword ptr [esp + 0x20], ebx
-        mov dword ptr [esp + 0x10], eax
-        mov dword ptr [esp + 0x18], ebx
-    loc_113:
-        mov eax, dword ptr [esp + 0x1c]
-        test eax, eax
-        jle short loc_16c
-        mov eax, dword ptr [esp + 0x20]
-        xor edx, edx
-    loc_121:
-        mov ebp, dword ptr [ecx]
-        test ebp, ebp
-        je short loc_166
-        mov ebx, dword ptr [ebp]
-        cmp ebx, ebp
-        jne short loc_166
-        mov ebx, dword ptr [esp + 0x14]
-        mov edi, dword ptr [ebx]
-        mov dword ptr [esi + edi*4], ebp
-        inc edi
-        mov dword ptr [ebx], edi
-        mov ebx, dword ptr [ebp + 0x26]
-        test ebx, ebx
-        je short loc_166
-        lea edi, [esi + edi*4]
-        mov dword ptr [esp + 0x30], eax
-    loc_148:
-        mov ebp, dword ptr [ebp + 0x26]
-        cmp dword ptr [ebp], ebp
-        jne short loc_15b
-        mov ebx, dword ptr [esp + 0x14]
-        mov dword ptr [edi], ebp
-        add edi, 4
-        inc dword ptr [ebx]
-    loc_15b:
-        mov eax, dword ptr [ebp + 0x26]
-        test eax, eax
-        jne short loc_148
-        mov eax, dword ptr [esp + 0x30]
-    loc_166:
-        add ecx, 4
-        dec eax
-        jne short loc_121
-    loc_16c:
-        mov eax, dword ptr [esp + 0x10]
-        mov edx, dword ptr [esp + 0x18]
-        add ecx, eax
-        dec edx
-        mov dword ptr [esp + 0x18], edx
-        jne short loc_113
-        jmp check_cached_frustum
-    loc_182:
-        test eax, eax
-        jle loc_4b1
-        mov dword ptr [esp + 0x10], eax
-        mov eax, dword ptr [g_lisaGridColumns]
-        mov ebx, dword ptr [esp + 0x10]
-        mov esi, dword ptr [g_lisaVisibleObjects]
-        sub eax, ebx
-        shl eax, 2
-        mov dword ptr [esp + 0x30], eax
-        mov ebp, dword ptr [esp + 0x18]
-        mov dword ptr [esp + 0x20], ebp
-        mov dword ptr [esp + 0x18], ebp
-    loc_1b2:
-        mov eax, dword ptr [esp + 0x10]
-        test eax, eax
-        jle loc_241
-        mov eax, dword ptr [esp + 0x20]
-        xor edi, edi
-        mov dword ptr [esp + 0x1c], eax
-    loc_1c8:
-        mov ebp, dword ptr [ecx]
-        test ebp, ebp
-        je short loc_233
-        mov eax, dword ptr [ebp]
-        cmp eax, ebp
-        jne short loc_233
-        mov ax, word ptr [ebp + 0x24]
-        test ax, ax
-        je short loc_1e5
-        movsx eax, ax
-        cmp eax, edx
-        jne short loc_1f1
-    loc_1e5:
-        mov ebx, dword ptr [esp + 0x14]
-        mov eax, dword ptr [ebx]
-        mov dword ptr [esi + eax*4], ebp
-        inc eax
-        mov dword ptr [ebx], eax
-    loc_1f1:
-        mov eax, dword ptr [ebp + 0x26]
-        test eax, eax
-        je short loc_233
-        mov ebx, dword ptr [esp + 0x14]
-        mov dword ptr [esp + 0x24], ecx
-        mov eax, dword ptr [ebx]
-        lea eax, [esi + eax*4]
-    loc_205:
-        mov ebp, dword ptr [ebp + 0x26]
-        cmp dword ptr [ebp], ebp
-        jne short loc_228
-        mov bx, word ptr [ebp + 0x24]
-        test bx, bx
-        je short loc_21d
-        movsx ebx, bx
-        cmp ebx, edx
-        jne short loc_228
-    loc_21d:
-        mov ebx, dword ptr [esp + 0x14]
-        mov dword ptr [eax], ebp
-        add eax, 4
-        inc dword ptr [ebx]
-    loc_228:
-        mov ecx, dword ptr [ebp + 0x26]
-        test ecx, ecx
-        jne short loc_205
-        mov ecx, dword ptr [esp + 0x24]
-    loc_233:
-        add ecx, 4
-        mov eax, dword ptr [esp + 0x1c]
-        dec eax
-        mov dword ptr [esp + 0x1c], eax
-        jne short loc_1c8
-    loc_241:
-        mov eax, dword ptr [esp + 0x30]
-        mov ebx, dword ptr [esp + 0x18]
-        add ecx, eax
-        dec ebx
-        mov dword ptr [esp + 0x18], ebx
-        jne loc_1b2
-        jmp check_cached_frustum
-    collect_from_visibility_template:
-        mov dword ptr [ebx + 0x60], 0
-        add ebx, 0x60
-        mov ecx, dword ptr [g_lisaCamera]
-        mov dword ptr [esp + 0x14], ebx
-        add ecx, 0x20
-        mov ebx, dword ptr [g_lisaCamera]
-        mov dword ptr [esp + 0x28], ecx
-        fld qword ptr [ebx + 0x18]
-        fmul qword ptr [g_lisaCullNumeric]
-        call _ftol
-        shl eax, 2
-        mov ecx, dword ptr [esp + 0x28]
-        fld qword ptr [ecx]
-        fmul qword ptr [g_lisaCullNumeric]
-        lea esi, [eax + eax*8]
-        call _ftol
-        add esi, eax
-        mov ebx, dword ptr [g_lisaCamera]
-        shl esi, 3
-        add ebx, 0x10
-        mov dword ptr [esp + 0x2c], ebx
-        fld qword ptr [ebx]
-        call _ftol
-        cdq
-        and edx, 0xff
-        mov edi, dword ptr g_lisaVisibilityOffsets[esi+4]
-        add eax, edx
-        mov ebx, dword ptr [g_lisaCamera]
-        sar eax, 8
-        fld qword ptr [ebx]
-        add edi, eax
-        mov eax, dword ptr [g_lisaVisibilityRowTemplate+4]
-        add edi, eax
-        imul edi, dword ptr [g_lisaGridColumns]
-        call _ftol
-        cdq
-        and edx, 0xff
-        mov ecx, dword ptr [g_lisaVisibilityRowTemplate+8]
-        add eax, edx
-        sar eax, 8
-        add edi, eax
-        mov edx, dword ptr [g_lisaVisibilityRegion]
-        add edi, dword ptr g_lisaVisibilityOffsets[esi]
-        mov eax, dword ptr [g_lisaGridCells]
-        add edi, ecx
-        test edx, edx
-        mov dword ptr [esp + 0x10], 3
-        lea ecx, [eax + edi*4]
-        mov eax, dword ptr [g_lisaVisibilityRowTemplate+12]
-        jne loc_3d3
-        mov esi, dword ptr [g_lisaVisibleObjects]
-        cmp eax, 0xffffec78
-        je check_cached_frustum
-    loc_339:
-        mov eax, dword ptr [esp + 0x10]
-        mov edi, dword ptr g_lisaVisibilityRowTemplate[eax*4]
-        test edi, edi
-        jle short loc_396
-        xor edx, edx
-    loc_34a:
-        mov ebp, dword ptr [ecx + 4]
-        add ecx, 4
-        test ebp, ebp
-        je short loc_393
-        mov eax, dword ptr [ebp]
-        cmp eax, ebp
-        jne short loc_393
-        mov ebx, dword ptr [esp + 0x14]
-        mov eax, dword ptr [ebx]
-        mov dword ptr [esi + eax*4], ebp
-        inc eax
-        mov dword ptr [ebx], eax
-        mov ebx, dword ptr [ebp + 0x26]
-        test ebx, ebx
-        je short loc_393
-        lea eax, [esi + eax*4]
-        mov dword ptr [esp + 0x24], ecx
-    loc_375:
-        mov ebp, dword ptr [ebp + 0x26]
-        cmp dword ptr [ebp], ebp
-        jne short loc_388
-        mov ebx, dword ptr [esp + 0x14]
-        mov dword ptr [eax], ebp
-        add eax, 4
-        inc dword ptr [ebx]
-    loc_388:
-        mov ecx, dword ptr [ebp + 0x26]
-        test ecx, ecx
-        jne short loc_375
-        mov ecx, dword ptr [esp + 0x24]
-    loc_393:
-        dec edi
-        jne short loc_34a
-    loc_396:
-        mov eax, dword ptr [esp + 0x10]
-        mov edx, dword ptr [g_lisaGridColumns]
-        inc eax
-        mov dword ptr [esp + 0x10], eax
-        mov ebx, dword ptr [esp + 0x10]
-        mov eax, dword ptr g_lisaVisibilityRowTemplate[eax*4]
-        add eax, edx
-        inc ebx
-        mov dword ptr [esp + 0x10], ebx
-        nop
-        mov ebp, dword ptr g_lisaVisibilityRowTemplate[ebx*4]
-        lea ecx, [ecx + eax*4]
-        cmp ebp, 0xffffec78
-        jne loc_339
-        jmp check_cached_frustum
-    loc_3d3:
-        mov esi, dword ptr [g_lisaVisibleObjects]
-        cmp eax, 0xffffec78
-        je check_cached_frustum
-    loc_3e4:
-        mov eax, dword ptr [esp + 0x10]
-        mov eax, dword ptr g_lisaVisibilityRowTemplate[eax*4]
-        test eax, eax
-        jle loc_477
-        xor edi, edi
-        mov dword ptr [esp + 0x30], eax
-    loc_3fd:
-        mov ebp, dword ptr [ecx + 4]
-        add ecx, 4
-        test ebp, ebp
-        je short loc_46c
-        mov eax, dword ptr [ebp]
-        cmp eax, ebp
-        jne short loc_46c
-        mov ax, word ptr [ebp + 0x24]
-        test ax, ax
-        je short loc_41e
-        movsx eax, ax
-        cmp eax, edx
-        jne short loc_42a
-    loc_41e:
-        mov ebx, dword ptr [esp + 0x14]
-        mov eax, dword ptr [ebx]
-        mov dword ptr [esi + eax*4], ebp
-        inc eax
-        mov dword ptr [ebx], eax
-    loc_42a:
-        mov eax, dword ptr [ebp + 0x26]
-        test eax, eax
-        je short loc_46c
-        mov ebx, dword ptr [esp + 0x14]
-        mov dword ptr [esp + 0x24], ecx
-        mov eax, dword ptr [ebx]
-        lea eax, [esi + eax*4]
-    loc_43e:
-        mov ebp, dword ptr [ebp + 0x26]
-        cmp dword ptr [ebp], ebp
-        jne short loc_461
-        mov bx, word ptr [ebp + 0x24]
-        test bx, bx
-        je short loc_456
-        movsx ebx, bx
-        cmp ebx, edx
-        jne short loc_461
-    loc_456:
-        mov ebx, dword ptr [esp + 0x14]
-        mov dword ptr [eax], ebp
-        add eax, 4
-        inc dword ptr [ebx]
-    loc_461:
-        mov ecx, dword ptr [ebp + 0x26]
-        test ecx, ecx
-        jne short loc_43e
-        mov ecx, dword ptr [esp + 0x24]
-    loc_46c:
-        mov eax, dword ptr [esp + 0x30]
-        dec eax
-        mov dword ptr [esp + 0x30], eax
-        jne short loc_3fd
-    loc_477:
-        mov eax, dword ptr [esp + 0x10]
-        mov ebx, dword ptr [g_lisaGridColumns]
-        inc eax
-        mov dword ptr [esp + 0x10], eax
-        mov ebp, dword ptr [esp + 0x10]
-        mov eax, dword ptr g_lisaVisibilityRowTemplate[eax*4]
-        add eax, ebx
-        inc ebp
-        mov dword ptr [esp + 0x10], ebp
-        nop
-        mov edi, dword ptr g_lisaVisibilityRowTemplate[ebp*4]
-        lea ecx, [ecx + eax*4]
-        cmp edi, 0xffffec78
-        jne loc_3e4
-        jmp short check_cached_frustum
-    loc_4b1:
-        mov esi, dword ptr [g_lisaVisibleObjects]
-        jmp short check_cached_frustum
-    loc_4b9:
-        mov esi, dword ptr [g_lisaVisibleObjects]
-    check_cached_frustum:
-        mov ebx, dword ptr [g_lisaCamera]
-        mov ebp, dword ptr [g_lisaRasterClipLeftFixed]
-        mov edi, ebp
-        mov ecx, dword ptr [g_lisaCullLeft]
-        mov edx, dword ptr [ebx + 0x9c]
-        mov eax, edx
-        shl eax, 8
-        sub edi, eax
-        cmp ecx, edi
-        jne short rebuild_clip_normals
-        mov ebx, dword ptr [g_lisaRasterClipRightBound]
-        mov ecx, dword ptr [g_lisaCullRight]
-        sub ebx, eax
-        cmp ebx, ecx
-        jne short rebuild_clip_normals
-        mov ebx, dword ptr [g_lisaCamera]
-        mov ecx, dword ptr [ebx + 0xa0]
-        mov ebx, dword ptr [g_lisaRasterClipTopBound]
-        shl ecx, 8
-        sub ebx, ecx
-        cmp ebx, dword ptr [g_lisaCullTop]
-        jne short rebuild_clip_normals
-        mov ebx, dword ptr [g_lisaRasterClipBottomBound]
-        sub ebx, ecx
-        mov ecx, dword ptr [g_lisaCullBottom]
-        cmp ebx, ecx
-        jne short rebuild_clip_normals
-        mov ecx, dword ptr [g_lisaCullScaleX]
-        mov ebx, dword ptr [g_lisaCamera]
-        cmp dword ptr [ebx + 0x80], ecx
-        jne short rebuild_clip_normals
-        mov ecx, dword ptr [g_lisaCullScaleY]
-        cmp dword ptr [ebx + 0x84], ecx
-        jne short rebuild_clip_normals
-        mov ecx, dword ptr [g_lisaCullClipDirty]
-        cmp ecx, 1
-        jne build_camera_matrix
-    rebuild_clip_normals:
-        xor ecx, ecx
-        mov ebx, dword ptr [g_lisaCamera]
-        mov dword ptr [g_lisaCullClipDirty], ecx
-        mov dword ptr [g_lisaCullLeft], edi
-        mov edi, dword ptr [g_lisaRasterClipRightBound]
-        sub edi, eax
-        mov dword ptr [g_lisaCullRight], edi
-        mov edi, dword ptr [ebx + 0xa0]
-        mov eax, edi
-        mov ebx, dword ptr [g_lisaRasterClipTopBound]
-        shl eax, 8
-        sub ebx, eax
-        mov dword ptr [g_lisaCullTop], ebx
-        mov ebx, dword ptr [g_lisaRasterClipBottomBound]
-        sub ebx, eax
-        mov dword ptr [g_lisaCullBottom], ebx
-        mov ebx, dword ptr [g_lisaCamera]
-        mov eax, dword ptr [ebx + 0x80]
-        mov ebx, dword ptr [ebx + 0x84]
-        mov dword ptr [g_lisaCullScaleX], eax
-        mov dword ptr [g_lisaCullScaleY], ebx
-        fild dword ptr [g_lisaCullScaleX]
-        mov eax, 0xffffffff
-        sub eax, edx
-        fmul qword ptr [g_lisaCullNumeric+16]
-        shl eax, 8
-        add eax, ebp
-        mov dword ptr [esp + 0x30], eax
-        mov eax, 1
-        fild dword ptr [esp + 0x30]
-        sub eax, edx
-        mov edx, dword ptr [g_lisaRasterClipRightBound]
-        shl eax, 8
-        fmul qword ptr [g_lisaCullNumeric+24]
-        fild dword ptr [g_lisaCullScaleY]
-        fxch st(1)
-        fdiv st(0), st(2)
-        add eax, edx
-        mov dword ptr [esp + 0x30], eax
-        mov eax, 0xffffffff
-        sub eax, edi
-        mov ebp, dword ptr [g_lisaRasterClipTopBound]
-        shl eax, 8
-        add eax, ebp
-        fxch st(1)
-        fmul qword ptr [g_lisaCullNumeric+16]
-        fild dword ptr [esp + 0x30]
-        mov dword ptr [esp + 0x30], eax
-        mov eax, 1
-        sub eax, edi
-        mov edx, dword ptr [g_lisaRasterClipBottomBound]
-        fmul qword ptr [g_lisaCullNumeric+24]
-        shl eax, 8
-        add eax, edx
-        fdiv st(0), st(3)
-        fild dword ptr [esp + 0x30]
-        mov dword ptr [esp + 0x30], eax
-        fmul qword ptr [g_lisaCullNumeric+24]
-        fild dword ptr [esp + 0x30]
-        fxch st(1)
-        fdiv st(0), st(3)
-        mov eax, 0x447a0000
-        fxch st(1)
-        fmul qword ptr [g_lisaCullNumeric+24]
-        fld st(4)
-        fxch st(1)
-        fdiv st(0), st(4)
-        fxch st(1)
-        fstp dword ptr [esp + 0x30]
-        fld st(1)
-        fstp dword ptr [esp + 0x34]
-        mov dword ptr [esp + 0x38], eax
-        fld st(2)
-        fstp dword ptr [esp + 0x3c]
-        fxch st(1)
-        fstp dword ptr [esp + 0x40]
-        mov dword ptr [esp + 0x44], eax
-        fxch st(1)
-        fstp dword ptr [esp + 0x48]
-        fld st(0)
-        xor edx, edx
-        fstp dword ptr [esp + 0x4c]
-        fxch st(3)
-        fstp st(0)
-        mov dword ptr [esp + 0x50], eax
-        fstp st(0)
-        fstp dword ptr [esp + 0x54]
-        fstp dword ptr [esp + 0x58]
-        mov dword ptr [esp + 0x5c], eax
-        jmp short calculate_clip_normal
-    loc_6af:
-        fstp dword ptr g_lisaCullNormals[edx-4]
-    calculate_clip_normal:
-        inc ecx
-        add edx, 0xc
-        mov eax, ecx
-        and eax, 3
-        lea eax, [eax + eax*2]
-        shl eax, 2
-        cmp edx, 0x30
-        fld dword ptr [esp + eax + 0x38]
-        fmul dword ptr [esp + edx + 0x28]
-        fld dword ptr [esp + eax + 0x34]
-        fmul dword ptr [esp + edx + 0x2c]
-        fld dword ptr [esp + eax + 0x30]
-        fmul dword ptr [esp + edx + 0x2c]
-        fxch st(1)
-        fsubp st(2), st(0)
-        fld dword ptr [esp + eax + 0x38]
-        fmul dword ptr [esp + edx + 0x24]
-        fld dword ptr [esp + eax + 0x34]
-        fmul dword ptr [esp + edx + 0x24]
-        fxch st(3)
-        fstp dword ptr g_lisaCullNormals[edx-12]
-        fsubp st(1), st(0)
-        fld dword ptr [esp + eax + 0x30]
-        fmul dword ptr [esp + edx + 0x28]
-        fxch st(1)
-        fstp dword ptr g_lisaCullNormals[edx-8]
-        fsubp st(1), st(0)
-        fstp dword ptr g_lisaCullNormals[edx-4]
-        fld dword ptr g_lisaCullNormals[edx-4]
-        fmul dword ptr g_lisaCullNormals[edx-4]
-        fld dword ptr g_lisaCullNormals[edx-8]
-        fmul dword ptr g_lisaCullNormals[edx-8]
-        fld dword ptr g_lisaCullNormals[edx-12]
-        fmul dword ptr g_lisaCullNormals[edx-12]
-        fxch st(1)
-        faddp st(2), st(0)
-        fld dword ptr g_lisaCullNormals[edx-12]
-        fxch st(1)
-        faddp st(2), st(0)
-        fxch st(1)
-        fsqrt
-        fdiv st(1), st(0)
-        fxch st(1)
-        fmul dword ptr [g_lisaCullNumeric+36]
-        fstp dword ptr g_lisaCullNormals[edx-12]
-        fld dword ptr g_lisaCullNormals[edx-8]
-        fdiv st(0), st(1)
-        fmul dword ptr [g_lisaCullNumeric+36]
-        fstp dword ptr g_lisaCullNormals[edx-8]
-        fdivr dword ptr g_lisaCullNormals[edx-4]
-        fmul dword ptr [g_lisaCullNumeric+36]
-        jl loc_6af
-        fstp dword ptr g_lisaCullNormals[edx-4]
-    build_camera_matrix:
-        mov ebx, dword ptr [g_lisaCamera]
-        mov eax, dword ptr [esp + 0x28]
-        fld qword ptr [ebx + 0x18]
-        fmul qword ptr [g_lisaCullNumeric+8]
-        fld st(0)
-        fcos
-        fld qword ptr [eax]
-        fmul qword ptr [g_lisaCullNumeric+8]
-        fld st(0)
-        fcos
-        fxch st(3)
-        fsin
-        fld qword ptr [ebx + 0x28]
-        fmul qword ptr [g_lisaCullNumeric+8]
-        fxch st(2)
-        fsin
-        fld st(2)
-        fcos
-        fstp dword ptr [esp + 0x30]
-        fxch st(2)
-        fsin
-        fld st(1)
-        fmul st(0), st(3)
-        fld dword ptr [esp + 0x30]
-        fmul st(0), st(6)
-        fxch st(1)
-        fstp dword ptr [esp + 0x10]
-        fld dword ptr [esp + 0x10]
-        fmul st(0), st(2)
-        faddp st(1), st(0)
-        fstp dword ptr [g_lisaSceneCameraMatrix]
-        mov ecx, dword ptr [esp + 0x10]
-        fld dword ptr [esp + 0x30]
-        fmul dword ptr [esp + 0x10]
-        fld st(5)
-        fmul st(0), st(2)
-        fsubp st(1), st(0)
-        fld st(4)
-        fmul st(0), st(2)
-        fxch st(1)
-        fstp dword ptr [g_lisaSceneCameraMatrix+4]
-        mov dword ptr [g_lisaSceneCameraMatrix+8], ecx
-        fstp dword ptr [g_lisaSceneCameraMatrix+12]
-        fld dword ptr [esp + 0x30]
-        fmul st(0), st(4)
-        fld st(2)
-        fxch st(3)
-        fmul st(0), st(6)
-        fxch st(3)
-        fchs
-        fxch st(1)
-        fstp dword ptr [g_lisaSceneCameraMatrix+16]
-        fstp dword ptr [g_lisaSceneCameraMatrix+20]
-        fld st(0)
-        fmul st(0), st(2)
-        fld dword ptr [esp + 0x30]
-        fmul st(0), st(4)
-        fxch st(4)
-        fmul st(0), st(2)
-        fxch st(4)
-        fsubp st(1), st(0)
-        fstp dword ptr [g_lisaSceneCameraMatrix+24]
-        fld dword ptr [esp + 0x30]
-        fmul st(0), st(2)
-        xor eax, eax
-        mov dword ptr [g_lisaCullNormals+48], eax
-        mov dword ptr [g_lisaCullNormals+52], eax
-        faddp st(3), st(0)
-        lea ebx, [esp + 0x30]
-        mov edi, offset g_lisaCullNormals+8
-        fstp st(0)
-        fstp st(0)
-        fstp dword ptr [g_lisaSceneCameraMatrix+28]
-        fmul st(0), st(1)
-        fxch st(1)
-        fstp st(0)
-        mov dword ptr [g_lisaCullNormals+56], eax
-        fstp dword ptr [g_lisaSceneCameraMatrix+32]
-    rotate_clip_normal:
-        fld dword ptr [edi]
-        fmul dword ptr [esp + 0x10]
-        fld dword ptr [edi - 4]
-        fmul dword ptr [g_lisaSceneCameraMatrix+4]
-        fld dword ptr [edi - 8]
-        fmul dword ptr [g_lisaSceneCameraMatrix]
-        fxch st(1)
-        faddp st(2), st(0)
-        add ebx, 0x10
-        add edi, 0xc
-        faddp st(1), st(0)
-        call _ftol
-        fld dword ptr [edi - 0xc]
-        fld dword ptr [edi - 0x10]
-        fld dword ptr [edi - 0x14]
-        mov dword ptr [ebx - 0x10], eax
-        fmul dword ptr [g_lisaSceneCameraMatrix+12]
-        fxch st(1)
-        fmul dword ptr [g_lisaSceneCameraMatrix+16]
-        fxch st(2)
-        fmul dword ptr [g_lisaSceneCameraMatrix+20]
-        faddp st(2), st(0)
-        faddp st(1), st(0)
-        call _ftol
-        fld dword ptr [edi - 0x10]
-        fld dword ptr [edi - 0xc]
-        mov dword ptr [ebx - 0xc], eax
-        fmul dword ptr [g_lisaSceneCameraMatrix+32]
-        fxch st(1)
-        fmul dword ptr [g_lisaSceneCameraMatrix+28]
-        fld dword ptr [edi - 0x14]
-        fmul dword ptr [g_lisaSceneCameraMatrix+24]
-        fxch st(2)
-        faddp st(1), st(0)
-        faddp st(1), st(0)
-        call _ftol
-        mov dword ptr [ebx - 8], eax
-        cmp edi, offset g_lisaCullNormals+68
-        jb rotate_clip_normal
-        fild dword ptr [esp + 0x70]
-        mov ebx, dword ptr [g_lisaCamera]
-        fsubr qword ptr [ebx]
-        call _ftol
-        fild dword ptr [esp + 0x74]
-        mov ebx, dword ptr [g_lisaCamera]
-        mov dword ptr [esp + 0x1c], eax
-        fsubr qword ptr [ebx + 8]
-        call _ftol
-        fild dword ptr [esp + 0x78]
-        mov edi, eax
-        mov ecx, dword ptr [esp + 0x2c]
-        fsubr qword ptr [ecx]
-        call _ftol
-        mov ebx, dword ptr [esp + 0x14]
-        mov ecx, dword ptr [g_lisaCamera]
-        mov edx, dword ptr [ebx]
-        mov dword ptr [ecx + 0x64], edx
-        mov dword ptr [ebx], 0
-        lea ebx, [esp + 0x3c]
-    translate_clip_plane:
-        mov ecx, dword ptr [ebx - 4]
-        mov ebp, dword ptr [ebx - 8]
-        imul ecx, eax
-        imul ebp, edi
-        add ecx, ebp
-        mov ebp, dword ptr [ebx - 0xc]
-        add ebx, 0x10
-        imul ebp, dword ptr [esp + 0x1c]
-        add ecx, ebp
-        lea ebp, [esp + 0x7c]
-        neg ecx
-        mov dword ptr [ebx - 0x10], ecx
-        cmp ebx, ebp
-        jb short translate_clip_plane
-        test edx, edx
-        jle short finish_culling
-        mov dword ptr [esp + 0x1c], esi
-        mov dword ptr [esp + 0x10], edx
-    test_next_object:
-        mov edi, dword ptr [esi]
-        xor edx, edx
-        movsx ecx, word ptr [edi + 0x22]
-        shl ecx, 0x12
-        lea ebx, [esp + 0x38]
-    test_clip_plane:
-        mov ebp, dword ptr [ebx - 4]
-        mov eax, dword ptr [ebx - 8]
-        imul ebp, dword ptr [edi + 0x10]
-        imul eax, dword ptr [edi + 0xc]
-        add ebp, eax
-        mov eax, dword ptr [ebx]
-        imul eax, dword ptr [edi + 0x14]
-        add ebp, eax
-        mov eax, dword ptr [ebx + 4]
-        add ebp, eax
-        add ebp, ecx
-        or edx, ebp
-        jl short accept_visible_object
-        add ebx, 0x10
-        lea eax, [esp + 0x78]
-        cmp ebx, eax
-        jb short test_clip_plane
-    accept_visible_object:
-        test edx, edx
-        jle short advance_candidate
-        mov eax, dword ptr [esp + 0x1c]
-        mov ebx, dword ptr [esp + 0x14]
-        add eax, 4
-        mov dword ptr [esp + 0x1c], eax
-        mov dword ptr [eax - 4], edi
-        inc dword ptr [ebx]
-    advance_candidate:
-        add esi, 4
-        mov eax, dword ptr [esp + 0x10]
-        dec eax
-        mov dword ptr [esp + 0x10], eax
-        jne short test_next_object
-    finish_culling:
-        xor eax, eax
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, 0x70
-        ret
+    volatile LisaCamera *camera = g_lisaCamera;
+    void *volatile *visible;
+    LisaCullClipPlane planes[5];
+    int32_t side, rows, width, region, count, i;
+    int32_t center_x, center_y, left, right, top, bottom;
+    int32_t scale_x, scale_y, origin_x, origin_y, origin_z;
+    uint32_t cell, stride = 0, row = 3;
+    double pitch_rad, yaw_rad, roll_rad, cp, sp, cy, sy, sr;
+    volatile float cr, sp_sy;
+    volatile float *cm;
+
+    camera->visible_object_count = 0;
+    side = camera->projection_mode;
+    if (side) {
+        double yaw = camera->rotation[1].value * g_lisaCullNumeric.rotation_to_radians;
+        int32_t ahead = side / 3;
+        uint32_t z = (uint32_t)(int32_t)(cos(yaw) * (double)ahead);
+        uint32_t x;
+        z += (uint32_t)((int32_t)camera->position[2] / 256) - (uint32_t)(side / 2);
+        stride = (uint32_t)g_lisaGridColumns;
+        x = (uint32_t)(int32_t)(sin(yaw) * (double)ahead);
+        x += (uint32_t)((int32_t)camera->position[0] / 256) - (uint32_t)(side / 2);
+        cell = z * stride + x;
+        stride -= (uint32_t)side;
+        rows = side;
+    } else {
+        uint32_t pitch = (uint32_t)(int32_t)(camera->rotation[0].value * g_lisaCullNumeric.template_factor);
+        uint32_t yaw = (uint32_t)(int32_t)(camera->rotation[1].value * g_lisaCullNumeric.template_factor);
+        volatile int32_t *offset = (volatile int32_t *)((uintptr_t)g_lisaVisibilityOffsets
+                                  + (pitch * 36u + yaw) * 8u);
+        cell = (uint32_t)((int32_t)camera->position[2] / 256);
+        cell += (uint32_t)offset[1];
+        cell += (uint32_t)g_lisaVisibilityRowTemplate[1];
+        cell *= (uint32_t)g_lisaGridColumns;
+        cell += (uint32_t)((int32_t)camera->position[0] / 256);
+        cell += (uint32_t)g_lisaVisibilityRowTemplate[2] + 1u;
+        cell += (uint32_t)offset[0];
+        rows = 1;
     }
+
+    region = g_lisaVisibilityRegion;
+    cell = (uintptr_t)g_lisaGridCells + cell * 4u;
+    visible = g_lisaVisibleObjects;
+    while (rows > 0) {
+        width = side ? camera->projection_mode : g_lisaVisibilityRowTemplate[row];
+        if (!side && width == -5000)
+            break;
+        for (; width > 0; --width, cell += 4u) {
+            volatile LisaSpatialObject *object = *(LisaSpatialObject *volatile *)cell;
+            if (!object || object->self != object)
+                continue;
+            if (!region || !object->option_c || (int16_t)object->option_c == region) {
+                count = camera->visible_object_count;
+                visible[count] = (void *)object;
+                camera->visible_object_count = count + 1;
+            }
+            while (object->spatial_link) {
+                object = (LisaSpatialObject *)object->spatial_link;
+                if (object->self == object &&
+                    (!region || !object->option_c || (int16_t)object->option_c == region)) {
+                    visible[camera->visible_object_count] = (void *)object;
+                    camera->visible_object_count++;
+                }
+            }
+        }
+        if (side) {
+            --rows;
+        } else {
+            stride = (uint32_t)g_lisaGridColumns + (uint32_t)g_lisaVisibilityRowTemplate[row + 1];
+            row += 2;
+        }
+        cell += stride * 4u;
+    }
+
+    camera = g_lisaCamera;
+    center_x = camera->screen_center_x;
+    center_y = camera->screen_center_y;
+    left = g_lisaRasterClipLeftFixed - (center_x << 8);
+    right = g_lisaRasterClipRightBound - (center_x << 8);
+    top = g_lisaRasterClipTopBound - (center_y << 8);
+    bottom = g_lisaRasterClipBottomBound - (center_y << 8);
+    scale_x = camera->projection_scale_x;
+    scale_y = camera->projection_scale_y;
+
+    if (g_lisaCullLeft != left ||
+        g_lisaCullRight != right ||
+        g_lisaCullTop != top ||
+        g_lisaCullBottom != bottom ||
+        g_lisaCullScaleX != scale_x ||
+        g_lisaCullScaleY != scale_y ||
+        g_lisaCullClipDirty == 1) {
+        double neg_sx, neg_sy, depth_d;
+        float corners[4][3];
+        float x_left, x_right, y_top, y_bottom;
+        int32_t c_idx;
+
+        g_lisaCullClipDirty = 0;
+        g_lisaCullLeft = left;
+        g_lisaCullRight = right;
+        g_lisaCullTop = top;
+        g_lisaCullBottom = bottom;
+        g_lisaCullScaleX = scale_x;
+        g_lisaCullScaleY = scale_y;
+
+        neg_sx = (double)scale_x * g_lisaCullNumeric.negative_projection_scale;
+        neg_sy = (double)scale_y * g_lisaCullNumeric.negative_projection_scale;
+        depth_d = g_lisaCullNumeric.plane_depth;
+
+        x_left = (float)(((double)(g_lisaRasterClipLeftFixed + ((-1 - center_x) << 8)) * depth_d) / neg_sx);
+        x_right = (float)(((double)(g_lisaRasterClipRightBound + ((1 - center_x) << 8)) * depth_d) / neg_sx);
+        y_top = (float)(((double)(g_lisaRasterClipTopBound + ((-1 - center_y) << 8)) * depth_d) / neg_sy);
+        y_bottom = (float)(((double)(g_lisaRasterClipBottomBound + ((1 - center_y) << 8)) * depth_d) / neg_sy);
+
+        corners[0][0] = x_left;  corners[0][1] = y_top;    corners[0][2] = 1000.0f;
+        corners[1][0] = x_right; corners[1][1] = y_top;    corners[1][2] = 1000.0f;
+        corners[2][0] = x_right; corners[2][1] = y_bottom; corners[2][2] = 1000.0f;
+        corners[3][0] = x_left;  corners[3][1] = y_bottom; corners[3][2] = 1000.0f;
+
+        for (c_idx = 0; c_idx < 4; ++c_idx) {
+            int32_t next_idx = (c_idx + 1) & 3;
+            float nx = corners[next_idx][2] * corners[c_idx][1] - corners[next_idx][1] * corners[c_idx][2];
+            float ny = corners[next_idx][0] * corners[c_idx][2] - corners[next_idx][2] * corners[c_idx][0];
+            float nz = corners[next_idx][1] * corners[c_idx][0] - corners[next_idx][0] * corners[c_idx][1];
+            double len;
+            g_lisaCullNormals[c_idx][0] = nx;
+            g_lisaCullNormals[c_idx][1] = ny;
+            g_lisaCullNormals[c_idx][2] = nz;
+            len = sqrt((double)g_lisaCullNormals[c_idx][2] * g_lisaCullNormals[c_idx][2]
+                       + (double)g_lisaCullNormals[c_idx][1] * g_lisaCullNormals[c_idx][1]
+                       + (double)g_lisaCullNormals[c_idx][0] * g_lisaCullNormals[c_idx][0]);
+            g_lisaCullNormals[c_idx][0] = (float)(((double)g_lisaCullNormals[c_idx][0] / len) * g_lisaCullNumeric.normal_scale);
+            g_lisaCullNormals[c_idx][1] = (float)(((double)g_lisaCullNormals[c_idx][1] / len) * g_lisaCullNumeric.normal_scale);
+            g_lisaCullNormals[c_idx][2] = (float)(((double)g_lisaCullNormals[c_idx][2] / len) * g_lisaCullNumeric.normal_scale);
+        }
+    }
+
+    camera = g_lisaCamera;
+    pitch_rad = camera->rotation[0].value * g_lisaCullNumeric.rotation_to_radians;
+    yaw_rad = camera->rotation[1].value * g_lisaCullNumeric.rotation_to_radians;
+    roll_rad = camera->rotation[2].value * g_lisaCullNumeric.rotation_to_radians;
+    cp = cos(pitch_rad);
+    sp = sin(pitch_rad);
+    cy = cos(yaw_rad);
+    sy = sin(yaw_rad);
+    cr = (float)cos(roll_rad);
+    sr = sin(roll_rad);
+    sp_sy = (float)(sp * sy);
+
+    cm = g_lisaSceneCameraMatrix;
+    cm[0] = (float)((double)cr * cy + (double)sp_sy * sr);
+    cm[1] = (float)((double)cr * (double)sp_sy - cy * sr);
+    /* Preserve original IGN_WIN.EXE value (sp * sy spilled at [esp+0x10]). */
+    cm[2] = sp_sy;
+    cm[3] = (float)(cp * sr);
+    cm[4] = (float)((double)cr * cp);
+    cm[5] = (float)(-sp);
+    cm[6] = (float)(sr * (sp * cy) - (double)cr * sy);
+    cm[7] = (float)(sy * sr + (double)cr * (sp * cy));
+    cm[8] = (float)(cp * cy);
+
+    g_lisaCullNormals[4][0] = 0.0f;
+    g_lisaCullNormals[4][1] = 0.0f;
+    g_lisaCullNormals[4][2] = 0.0f;
+
+    for (i = 0; i < 5; ++i) {
+        float nx = g_lisaCullNormals[i][0];
+        float ny = g_lisaCullNormals[i][1];
+        float nz = g_lisaCullNormals[i][2];
+        planes[i].nx = (int32_t)((double)nz * sp_sy + (double)ny * cm[1] + (double)nx * cm[0]);
+        planes[i].ny = (int32_t)((double)nx * cm[3] + (double)ny * cm[4] + (double)nz * cm[5]);
+        planes[i].nz = (int32_t)((double)nz * cm[8] + (double)ny * cm[7] + (double)nx * cm[6]);
+    }
+
+    origin_x = (int32_t)(camera->position[0] - (double)planes[4].nx);
+    origin_y = (int32_t)(camera->position[1] - (double)planes[4].ny);
+    origin_z = (int32_t)(camera->position[2] - (double)planes[4].nz);
+
+    count = camera->visible_object_count;
+    camera->unclassified_64 = count;
+    camera->visible_object_count = 0;
+
+    for (i = 0; i < 4; ++i) {
+        planes[i].d = -(planes[i].nz * origin_z + planes[i].ny * origin_y + planes[i].nx * origin_x);
+    }
+
+    if (count > 0) {
+        void *volatile *out = visible;
+        for (i = 0; i < count; ++i) {
+            const LisaSpatialObject *object = (const LisaSpatialObject *)visible[i];
+            int32_t radius_shifted = (int32_t)((uint32_t)(int32_t)(int16_t)object->radius << 18);
+            int32_t or_acc = 0;
+            int32_t p;
+            for (p = 0; p < 4; ++p) {
+                int32_t dist = (int32_t)((uint32_t)(planes[p].ny * object->position_y)
+                                         + (uint32_t)(planes[p].nx * object->position_x)
+                                         + (uint32_t)(planes[p].nz * object->position_z)
+                                         + (uint32_t)planes[p].d
+                                         + (uint32_t)radius_shifted);
+                or_acc |= dist;
+                if (or_acc < 0)
+                    break;
+            }
+            if (or_acc > 0) {
+                *out++ = (void *)object;
+                camera->visible_object_count++;
+            }
+        }
+    }
+    return 0;
 }
 
 /* @original Lisa_TransformObjectVerticesPanorama (IGN_WIN.EXE @ 0x0044AE20, original source unknown)

@@ -3331,19 +3331,9 @@ void Gfx_BuildClippedIntegerTriangleEdge(volatile GfxTriangleEdgePacket *edge,
 #pragma code_seg()
 
 /* @original Gfx_InitSpriteWorkspaces (IGN_WIN.EXE @ 0x00465B94)
- * Preserve the register saves and the original register inputs to both calls. */
-__declspec(naked)
+ * Pure C behavioral port; initializes both sprite workspaces in order. */
 void Gfx_InitSpriteWorkspaces(void)
 {
-    __asm {
-        pushad
-        mov eax, 4096
-        mov ebx, 4096
-        call Gfx_InitSpriteWorkspaceA
-        mov eax, 4096
-        mov ebx, 4096
-        call Gfx_InitSpriteWorkspaceB
-        popad
-        ret
-    }
+    Gfx_InitSpriteWorkspaceA();
+    Gfx_InitSpriteWorkspaceB();
 }
