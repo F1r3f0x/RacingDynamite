@@ -4518,25 +4518,11 @@ void Menu_ComputeTrackCentroid(void)
 }
 
 /* @original Menu_ExecuteRasterCommands (IGN_WIN.EXE @ 0x0040C720, original source unknown)
- * @fidelity ADAPTED
- * @deviation DEV-007
+ * Behavioral review: tracking/behavior/0xc720.json
  */
-/* The callee consumes the context in ESI. Keep its original private saves;
- * the compiler owns the C result home, outer saves, frame and return. */
 int32_t Menu_ExecuteRasterCommands(const volatile MenuRasterContext *context)
 {
-    int32_t result;
-
-    __asm {
-        push esi
-        push edi
-        mov esi, context
-        call Lisa_ExecuteRasterCommands
-        mov result, eax
-        pop edi
-        pop esi
-    }
-    return result;
+    return Lisa_ExecuteRasterCommands(context);
 }
 
 /* @original Menu_BuildScriptFrameCommands (IGN_WIN.EXE @ 0x00410440)

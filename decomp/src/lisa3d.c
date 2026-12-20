@@ -4065,885 +4065,661 @@ void Lisa_DrawRasterLookupPoint(const LisaRasterLookupPointCommand *command)
 }
 
 
-/* @original Lisa_DrawRasterTransformedQuad (IGN_WIN.EXE @ 0x00455648, original source unknown) */
-__declspec(naked)
+static int32_t Lisa_Sar8(uint32_t value)
+{
+    return (int32_t)((value >> 8) | ((value & 0x80000000u) ? 0xff000000u : 0u));
+}
+
+/* Exact signed 32x32->hi32 multiply without VC4.2 __int64 runtime calls. */
+static int32_t Lisa_MulHi32(int32_t a, int32_t b)
+{
+    uint32_t ua = (uint32_t)a;
+    uint32_t ub = (uint32_t)b;
+    uint32_t a0 = ua & 0xffffu;
+    uint32_t a1 = ua >> 16;
+    uint32_t b0 = ub & 0xffffu;
+    uint32_t b1 = ub >> 16;
+    uint32_t p00 = a0 * b0;
+    uint32_t p01 = a0 * b1;
+    uint32_t p10 = a1 * b0;
+    uint32_t p11 = a1 * b1;
+    uint32_t mid = (p00 >> 16) + (p01 & 0xffffu) + (p10 & 0xffffu);
+    uint32_t hi = p11 + (p01 >> 16) + (p10 >> 16) + (mid >> 16);
+
+    if (a < 0) {
+        hi -= ub;
+    }
+    if (b < 0) {
+        hi -= ua;
+    }
+    return (int32_t)hi;
+}
+
+/* Exact signed 32x32 middle-word ((int64_t)a * (int64_t)b) >> 16. */
+static int32_t Lisa_Mul16_16(int32_t a, int32_t b)
+{
+    uint32_t ua = (uint32_t)a;
+    uint32_t ub = (uint32_t)b;
+    uint32_t a0 = ua & 0xffffu;
+    uint32_t a1 = ua >> 16;
+    uint32_t b0 = ub & 0xffffu;
+    uint32_t b1 = ub >> 16;
+    uint32_t p00 = a0 * b0;
+    uint32_t p01 = a0 * b1;
+    uint32_t p10 = a1 * b0;
+    uint32_t p11 = a1 * b1;
+    uint32_t lo_mid = (p00 >> 16) + (p01 & 0xffffu) + (p10 & 0xffffu);
+    uint32_t lo = (p00 & 0xffffu) | (lo_mid << 16);
+    uint32_t hi = p11 + (p01 >> 16) + (p10 >> 16) + (lo_mid >> 16);
+
+    if (a < 0) {
+        hi -= ub;
+    }
+    if (b < 0) {
+        hi -= ua;
+    }
+    return (int32_t)((hi << 16) | (lo >> 16));
+}
+
+/* Exact ((uint64_t)numer << 32) / denom >> 1 for 0 <= numer < denom. */
+static uint32_t Lisa_ClipRatio31(uint32_t numer, uint32_t denom)
+{
+    uint32_t quotient = 0u;
+    uint32_t remainder = numer;
+    int i;
+
+    for (i = 0; i < 32; ++i) {
+        uint32_t carry = remainder >> 31;
+        remainder <<= 1;
+        quotient <<= 1;
+        if (carry || remainder >= denom) {
+            remainder -= denom;
+            quotient |= 1u;
+        }
+    }
+    return quotient >> 1;
+}
+
+static void Lisa_SubmitQuadTriangle(int i0, int i1, int i2,
+    uint32_t u0, uint32_t v0,
+    uint32_t u1, uint32_t v1,
+    uint32_t u2, uint32_t v2)
+{
+    volatile LisaRasterQuadTemporary *temp = &g_lisaRasterQuadTemporary;
+
+    temp->command.triangle.vertices[0].x8_8 = g_lisaRasterQuadWork.vertices[i0].x8_8;
+    temp->command.triangle.vertices[0].y8_8 = g_lisaRasterQuadWork.vertices[i0].y8_8;
+    temp->command.triangle.vertices[1].x8_8 = g_lisaRasterQuadWork.vertices[i1].x8_8;
+    temp->command.triangle.vertices[1].y8_8 = g_lisaRasterQuadWork.vertices[i1].y8_8;
+    temp->command.triangle.vertices[2].x8_8 = g_lisaRasterQuadWork.vertices[i2].x8_8;
+    temp->command.triangle.vertices[2].y8_8 = g_lisaRasterQuadWork.vertices[i2].y8_8;
+    temp->command.triangle.uv = (const LisaRasterTexCoord *)temp->uv;
+    temp->uv[0].u = u0;
+    temp->uv[0].v = v0;
+    temp->uv[1].u = u1;
+    temp->uv[1].v = v1;
+    temp->uv[2].u = u2;
+    temp->uv[2].v = v2;
+    temp->command.triangle.texture_page = g_lisaRasterQuadWork.texture_page;
+    temp->command.lookup_page = g_lisaRasterQuadWork.lookup_page;
+    Lisa_DrawRasterCompositedTriangle((const LisaRasterCompositedCommand *)&temp->command);
+}
+
+/* @original Lisa_DrawRasterTransformedQuad (IGN_WIN.EXE @ 0x00455648, original source unknown)
+ * Behavioral review: tracking/behavior/0x55648.json
+ */
 void Lisa_DrawRasterTransformedQuad(const LisaRasterQuadCommand *command)
 {
-    enum {
-        QUAD_VERTEX_SIZE = sizeof(LisaRasterVertex8),
-        X_POS = offsetof(LisaRasterVertex8, x8_8),
-        Y_POS = offsetof(LisaRasterVertex8, y8_8),
-        TRI_VERTICES = offsetof(LisaRasterTexturedCommand, vertices),
-        UV_POINTER = offsetof(LisaRasterTexturedCommand, uv),
-        TEXTURE_PAGE = offsetof(LisaRasterTexturedCommand, texture_page),
-        LOOKUP_PAGE = offsetof(LisaRasterCompositedCommand, lookup_page),
-        UV = offsetof(LisaRasterQuadTemporary, uv),
-        UV_SIZE = sizeof(LisaRasterTexCoord),
-        U = offsetof(LisaRasterTexCoord, u),
-        V = offsetof(LisaRasterTexCoord, v)
-    };
-/* The private packet entry preserves EDI and passes the two constructed
- * packets to the ordinary composited-triangle callee on the stack. */
-#define QUAD_VERTEX(index, axis) g_lisaRasterQuadWork[index * QUAD_VERTEX_SIZE + axis]
-#define QUAD_PRODUCT() \
-    __asm imul ebx \
-    __asm mov ax, dx \
-    __asm rol eax, 16
-#define QUAD_TRANSLATE(index, axis, translation) \
-    __asm mov eax, QUAD_VERTEX(index, axis) \
-    __asm add eax, [esi]LisaRasterQuadCommand.translation \
-    __asm mov QUAD_VERTEX(index, axis), eax
-#define QUAD_COPY_VERTEX(from, to) \
-    __asm mov eax, QUAD_VERTEX(from, X_POS) \
-    __asm mov [esi + TRI_VERTICES + to * QUAD_VERTEX_SIZE + X_POS], eax \
-    __asm mov eax, QUAD_VERTEX(from, Y_POS) \
-    __asm mov [esi + TRI_VERTICES + to * QUAD_VERTEX_SIZE + Y_POS], eax
-#define QUAD_SUBMIT() \
-    __asm mov eax, g_lisaRasterQuadWork.texture_page \
-    __asm mov [esi + TEXTURE_PAGE], eax \
-    __asm mov eax, g_lisaRasterQuadWork.lookup_page \
-    __asm mov [esi + LOOKUP_PAGE], eax \
-    __asm mov eax, esi \
-    __asm push eax \
-    __asm call Lisa_DrawRasterCompositedTriangle \
-    __asm pop eax
+    const LisaRasterQuadSource *source = command->source;
+    const LisaRasterQuadMatrix *matrix = command->matrix;
+    int32_t neg_ox, neg_oy;
+    int32_t du, dv;
+    int32_t x0, y0, x1, y1, x2, y2, x3, y3;
+    uint32_t u_left, u_right, v_top, v_bottom;
 
-    __asm {
-        push edi
-        mov ebp, [esi]LisaRasterQuadCommand.source
-        mov eax, [ebp]LisaRasterQuadSource.v_top
-        mov g_lisaRasterQuadWork.v_top, eax
-        mov eax, [ebp]LisaRasterQuadSource.v_bottom
-        mov g_lisaRasterQuadWork.v_bottom, eax
-        mov eax, [ebp]LisaRasterQuadSource.u_left
-        mov g_lisaRasterQuadWork.u_left, eax
-        mov eax, [ebp]LisaRasterQuadSource.u_right
-        mov g_lisaRasterQuadWork.u_right, eax
-        mov eax, [ebp]LisaRasterQuadSource.lookup_page
-        mov g_lisaRasterQuadWork.lookup_page, eax
-        mov eax, [ebp]LisaRasterQuadSource.texture_page
-        mov g_lisaRasterQuadWork.texture_page, eax
-        mov ecx, [esi]LisaRasterQuadCommand.matrix
-        mov eax, [ebp]LisaRasterQuadSource.origin_x
-        neg eax
-        mov ebx, [ecx]LisaRasterQuadMatrix.u_axis_x16_16
-    }
-    QUAD_PRODUCT()
-    __asm {
-        mov QUAD_VERTEX(0, X_POS), eax
-        mov eax, [ebp]LisaRasterQuadSource.origin_y
-        neg eax
-        mov ebx, [ecx]LisaRasterQuadMatrix.v_axis_x16_16
-    }
-    QUAD_PRODUCT()
-    __asm {
-        add QUAD_VERTEX(0, X_POS), eax
-        mov eax, [ebp]LisaRasterQuadSource.origin_x
-        neg eax
-        mov ebx, [ecx]LisaRasterQuadMatrix.u_axis_y16_16
-    }
-    QUAD_PRODUCT()
-    __asm {
-        mov QUAD_VERTEX(0, Y_POS), eax
-        mov eax, [ebp]LisaRasterQuadSource.origin_y
-        neg eax
-        mov ebx, [ecx]LisaRasterQuadMatrix.v_axis_y16_16
-    }
-    QUAD_PRODUCT()
-    __asm {
-        add QUAD_VERTEX(0, Y_POS), eax
-        mov ebx, [ebp]LisaRasterQuadSource.u_right
-        sub ebx, [ebp]LisaRasterQuadSource.u_left
-        mov eax, [ecx]LisaRasterQuadMatrix.u_axis_y16_16
-    }
-    QUAD_PRODUCT()
-    __asm {
-        mov QUAD_VERTEX(1, Y_POS), eax
-        mov eax, [ecx]LisaRasterQuadMatrix.u_axis_x16_16
-    }
-    QUAD_PRODUCT()
-    __asm {
-        mov QUAD_VERTEX(1, X_POS), eax
-        mov ebx, [ebp]LisaRasterQuadSource.v_bottom
-        sub ebx, [ebp]LisaRasterQuadSource.v_top
-        mov eax, [ecx]LisaRasterQuadMatrix.v_axis_y16_16
-    }
-    QUAD_PRODUCT()
-    __asm {
-        add eax, QUAD_VERTEX(0, Y_POS)
-        mov QUAD_VERTEX(2, Y_POS), eax
-        add eax, QUAD_VERTEX(1, Y_POS)
-        mov QUAD_VERTEX(3, Y_POS), eax
-        mov eax, QUAD_VERTEX(1, Y_POS)
-        add eax, QUAD_VERTEX(0, Y_POS)
-        mov QUAD_VERTEX(1, Y_POS), eax
-        mov eax, [ecx]LisaRasterQuadMatrix.v_axis_x16_16
-    }
-    QUAD_PRODUCT()
-    __asm {
-        add eax, QUAD_VERTEX(0, X_POS)
-        mov QUAD_VERTEX(2, X_POS), eax
-        add eax, QUAD_VERTEX(1, X_POS)
-        mov QUAD_VERTEX(3, X_POS), eax
-        mov eax, QUAD_VERTEX(1, X_POS)
-        add eax, QUAD_VERTEX(0, X_POS)
-        mov QUAD_VERTEX(1, X_POS), eax
-    }
-    QUAD_TRANSLATE(0, X_POS, translate_x8_8)
-    QUAD_TRANSLATE(0, Y_POS, translate_y8_8)
-    QUAD_TRANSLATE(1, X_POS, translate_x8_8)
-    QUAD_TRANSLATE(1, Y_POS, translate_y8_8)
-    QUAD_TRANSLATE(2, X_POS, translate_x8_8)
-    QUAD_TRANSLATE(2, Y_POS, translate_y8_8)
-    QUAD_TRANSLATE(3, X_POS, translate_x8_8)
-    QUAD_TRANSLATE(3, Y_POS, translate_y8_8)
+    v_top = source->v_top;
+    v_bottom = source->v_bottom;
+    u_left = source->u_left;
+    u_right = source->u_right;
+    g_lisaRasterQuadWork.v_top = v_top;
+    g_lisaRasterQuadWork.v_bottom = v_bottom;
+    g_lisaRasterQuadWork.u_left = u_left;
+    g_lisaRasterQuadWork.u_right = u_right;
+    g_lisaRasterQuadWork.lookup_page = source->lookup_page;
+    g_lisaRasterQuadWork.texture_page = source->texture_page;
 
-    __asm mov esi, offset g_lisaRasterQuadTemporary
-    QUAD_COPY_VERTEX(0, 0)
-    QUAD_COPY_VERTEX(1, 1)
-    QUAD_COPY_VERTEX(2, 2)
-    __asm {
-        lea eax, [esi + UV]
-        mov [esi + UV_POINTER], eax
-        mov eax, g_lisaRasterQuadWork.v_top
-        mov [esi + UV + V], eax
-        mov [esi + UV + UV_SIZE + V], eax
-        mov eax, g_lisaRasterQuadWork.v_bottom
-        mov [esi + UV + 2 * UV_SIZE + V], eax
-        mov eax, g_lisaRasterQuadWork.u_left
-        mov [esi + UV + U], eax
-        mov [esi + UV + 2 * UV_SIZE + U], eax
-        mov eax, g_lisaRasterQuadWork.u_right
-        mov [esi + UV + UV_SIZE + U], eax
-    }
-    QUAD_SUBMIT()
-    __asm mov esi, offset g_lisaRasterQuadTemporary
-    QUAD_COPY_VERTEX(1, 0)
-    QUAD_COPY_VERTEX(2, 1)
-    QUAD_COPY_VERTEX(3, 2)
-    __asm {
-        lea eax, [esi + UV]
-        mov [esi + UV_POINTER], eax
-        mov eax, g_lisaRasterQuadWork.v_top
-        mov [esi + UV + V], eax
-        mov eax, g_lisaRasterQuadWork.v_bottom
-        mov [esi + UV + UV_SIZE + V], eax
-        mov [esi + UV + 2 * UV_SIZE + V], eax
-        mov eax, g_lisaRasterQuadWork.u_right
-        mov [esi + UV + U], eax
-        mov [esi + UV + 2 * UV_SIZE + U], eax
-        mov eax, g_lisaRasterQuadWork.u_left
-        mov [esi + UV + UV_SIZE + U], eax
-    }
-    QUAD_SUBMIT()
-    __asm pop edi
-    __asm ret
+    neg_ox = -(int32_t)source->origin_x;
+    neg_oy = -(int32_t)source->origin_y;
+    x0 = Lisa_Mul16_16(neg_ox, (int32_t)matrix->u_axis_x16_16);
+    x0 = (int32_t)((uint32_t)x0 + (uint32_t)Lisa_Mul16_16(neg_oy, (int32_t)matrix->v_axis_x16_16));
+    y0 = Lisa_Mul16_16(neg_ox, (int32_t)matrix->u_axis_y16_16);
+    y0 = (int32_t)((uint32_t)y0 + (uint32_t)Lisa_Mul16_16(neg_oy, (int32_t)matrix->v_axis_y16_16));
+
+    du = (int32_t)(u_right - u_left);
+    y1 = Lisa_Mul16_16((int32_t)matrix->u_axis_y16_16, du);
+    x1 = Lisa_Mul16_16((int32_t)matrix->u_axis_x16_16, du);
+
+    dv = (int32_t)(v_bottom - v_top);
+    y2 = (int32_t)((uint32_t)Lisa_Mul16_16((int32_t)matrix->v_axis_y16_16, dv) + (uint32_t)y0);
+    y3 = (int32_t)((uint32_t)y2 + (uint32_t)y1);
+    y1 = (int32_t)((uint32_t)y1 + (uint32_t)y0);
+
+    x2 = (int32_t)((uint32_t)Lisa_Mul16_16((int32_t)matrix->v_axis_x16_16, dv) + (uint32_t)x0);
+    x3 = (int32_t)((uint32_t)x2 + (uint32_t)x1);
+    x1 = (int32_t)((uint32_t)x1 + (uint32_t)x0);
+
+    g_lisaRasterQuadWork.vertices[0].x8_8 = (uint32_t)x0 + command->translate_x8_8;
+    g_lisaRasterQuadWork.vertices[0].y8_8 = (uint32_t)y0 + command->translate_y8_8;
+    g_lisaRasterQuadWork.vertices[1].x8_8 = (uint32_t)x1 + command->translate_x8_8;
+    g_lisaRasterQuadWork.vertices[1].y8_8 = (uint32_t)y1 + command->translate_y8_8;
+    g_lisaRasterQuadWork.vertices[2].x8_8 = (uint32_t)x2 + command->translate_x8_8;
+    g_lisaRasterQuadWork.vertices[2].y8_8 = (uint32_t)y2 + command->translate_y8_8;
+    g_lisaRasterQuadWork.vertices[3].x8_8 = (uint32_t)x3 + command->translate_x8_8;
+    g_lisaRasterQuadWork.vertices[3].y8_8 = (uint32_t)y3 + command->translate_y8_8;
+
+    u_left = g_lisaRasterQuadWork.u_left;
+    u_right = g_lisaRasterQuadWork.u_right;
+    v_top = g_lisaRasterQuadWork.v_top;
+    v_bottom = g_lisaRasterQuadWork.v_bottom;
+    Lisa_SubmitQuadTriangle(0, 1, 2, u_left, v_top, u_right, v_top, u_left, v_bottom);
+
+    u_left = g_lisaRasterQuadWork.u_left;
+    u_right = g_lisaRasterQuadWork.u_right;
+    v_top = g_lisaRasterQuadWork.v_top;
+    v_bottom = g_lisaRasterQuadWork.v_bottom;
+    Lisa_SubmitQuadTriangle(1, 2, 3, u_right, v_top, u_left, v_bottom, u_right, v_bottom);
 }
 
-#undef QUAD_SUBMIT
-#undef QUAD_COPY_VERTEX
-#undef QUAD_TRANSLATE
-#undef QUAD_PRODUCT
-#undef QUAD_VERTEX
-
-#define FLAT_SAVE_ENDPOINTS() \
-    __asm mov dword ptr g_lisaFlatLineClipWork.first_x, eax \
-    __asm mov dword ptr g_lisaFlatLineClipWork.first_y, ebx \
-    __asm mov dword ptr g_lisaFlatLineClipWork.last_x, ecx \
-    __asm mov dword ptr g_lisaFlatLineClipWork.last_y, edx
-#define FLAT_RELOAD_ENDPOINTS() \
-    __asm mov eax, dword ptr g_lisaFlatLineClipWork.first_x \
-    __asm mov ebx, dword ptr g_lisaFlatLineClipWork.first_y \
-    __asm mov ecx, dword ptr g_lisaFlatLineClipWork.last_x \
-    __asm mov edx, dword ptr g_lisaFlatLineClipWork.last_y
-
-#pragma optimize("s", on)
-extern void Lisa_RasterPacketLoop(void);
-extern unsigned long g_lisaFlatLineTables[];
-enum {
-    FLAT_SHADE_BYTE = offsetof(LisaRasterFlatLineCommand, shading_word) + 1,
-    FLAT_COLOR_BYTE = offsetof(LisaRasterFlatLineCommand, color_index_word),
-    LINE_BANK_DOWN_STEEP = 0,
-    LINE_BANK_DOWN_SHALLOW = 605 * 4,
-    LINE_BANK_UP_STEEP = (605 + 1405) * 4,
-    LINE_BANK_UP_SHALLOW = (605 + 1405 + 605) * 4
-};
-/* @original Lisa_DrawRasterFlatLine (IGN_WIN.EXE @ 0x00451747, threaded ESI entry)
- * Writable quotient dispatch and cross-handler exits require the private register ABI.
- * See windows_lisa_attribute_lines.md. */
-__declspec(naked)
-void Lisa_DrawRasterFlatLine(void)
+/* @original Lisa_DrawRasterFlatLine (IGN_WIN.EXE @ 0x00451747, original source unknown)
+ * Behavioral review: tracking/behavior/0x51747.json
+ */
+void Lisa_DrawRasterFlatLine(const LisaRasterFlatLineCommand *command)
 {
-    __asm {
-        /* ESI supplies the packet. EDI remains the live list cursor. */
-        xor ebx, ebx
-        mov bl, byte ptr [esi + FLAT_SHADE_BYTE]
-        mov bh, byte ptr [esi + FLAT_COLOR_BYTE]
-        add ebx, dword ptr g_lisaRasterCommandLookup
-        mov bl, byte ptr [ebx]
-        mov byte ptr g_lisaFlatLineColor, bl
-        mov eax, dword ptr [esi + 4]
-        mov ebx, dword ptr [esi + 8]
-        sar eax, 8
-        sar ebx, 8
-        mov ecx, dword ptr [esi + 0x10]
-        mov edx, dword ptr [esi + 0x14]
-        sar ecx, 8
-        sar edx, 8
-        cmp eax, ecx
-        jle check_left
-        xchg ecx, eax
-        xchg ebx, edx
-check_left:
-        cmp eax, dword ptr g_lisaRasterCommandClip.left
-        jl clip_left
-check_right:
-        cmp ecx, dword ptr g_lisaRasterCommandClip.right
-        jg clip_right
-sort_y:
-        cmp ebx, edx
-        jg up_check_bottom
-        cmp edx, dword ptr g_lisaRasterCommandClip.bottom
-        jg clip_down_bottom
-down_check_top:
-        cmp ebx, dword ptr g_lisaRasterCommandClip.top
-        jge draw
-        jmp clip_down_top
-up_check_bottom:
-        cmp ebx, dword ptr g_lisaRasterCommandClip.bottom
-        jg clip_up_bottom
+    volatile LisaRasterFlatLineClipWork *work = &g_lisaFlatLineClipWork;
+    volatile LisaRasterFlatLineSteps *steps = &g_lisaFlatLineSteps;
+    int32_t clip_left = g_lisaRasterCommandClip.left;
+    int32_t clip_right = g_lisaRasterCommandClip.right;
+    int32_t clip_top = g_lisaRasterCommandClip.top;
+    int32_t clip_bottom = g_lisaRasterCommandClip.bottom;
+    uint32_t lookup_off;
+    uint8_t color;
+    int32_t x0, y0, x1, y1;
+    int32_t dx, dy_signed, major, minor;
+    int32_t major_step, minor_step;
+    uint32_t ratio31, delta, div_u;
+    uint16_t major_per_minor, fraction, minor_remaining, err;
+    uint8_t *pixel;
+
+    lookup_off = (command->shading_word >> 8) & 0xffu;
+    lookup_off |= (command->color_index_word & 0xffu) << 8;
+    color = *(const volatile uint8_t *)((uintptr_t)g_lisaRasterCommandLookup + lookup_off);
+    g_lisaFlatLineColor = color;
+
+    x0 = Lisa_Sar8(command->endpoints[0].x8_8);
+    y0 = Lisa_Sar8(command->endpoints[0].y8_8);
+    x1 = Lisa_Sar8(command->endpoints[1].x8_8);
+    y1 = Lisa_Sar8(command->endpoints[1].y8_8);
+    if (x0 > x1) {
+        int32_t tmp;
+        tmp = x0; x0 = x1; x1 = tmp;
+        tmp = y0; y0 = y1; y1 = tmp;
     }
-up_check_top:
-    __asm {
-        cmp edx, dword ptr g_lisaRasterCommandClip.top
-        jl clip_up_top
+
+    if (x0 < clip_left) {
+        if (x1 < clip_left) {
+            return;
+        }
+        work->first_x = (uint32_t)x0;
+        work->first_y = (uint32_t)y0;
+        work->last_x = (uint32_t)x1;
+        work->last_y = (uint32_t)y1;
+        ratio31 = Lisa_ClipRatio31((uint32_t)(x1 - clip_left + 1),
+                                   (uint32_t)(x1 - x0 + 1));
+        work->ratio31 = ratio31;
+        delta = (uint32_t)y1 - (uint32_t)y0;
+        y0 = (int32_t)((uint32_t)y0 +
+            (delta - (uint32_t)Lisa_MulHi32((int32_t)(delta << 1), (int32_t)ratio31)));
+        x0 = clip_left;
+        work->first_x = (uint32_t)x0;
+        work->first_y = (uint32_t)y0;
     }
-draw:
-    __asm {
-        mov esi, dword ptr g_lisaRowOffsets[ebx*4]
-        add esi, eax
-        add esi, dword ptr g_lisaRasterCommandFrame
-        sub ecx, eax
-        sub edx, ebx
-        inc ecx
-        cmp edx, 0
-        jl up_line
-        inc edx
-        cmp ecx, edx
-        jg down_shallow
-        mov eax, edx
-        xor edx, edx
-        div cx
-        mov word ptr g_lisaFlatLineSteps.major_per_minor, ax
-        xor ax, ax
-        div cx
-        mov word ptr g_lisaFlatLineSteps.minor_remaining, cx
-        mov word ptr g_lisaFlatLineSteps.fraction, ax
-        mov dh, byte ptr g_lisaFlatLineColor
-        mov bx, word ptr g_lisaFlatLineSteps.major_per_minor
-        mov ecx, 0x7fff
-        jmp dword ptr g_lisaFlatLineTables[ebx*4 + LINE_BANK_DOWN_STEEP]
-down_shallow:
-        mov eax, ecx
-        mov word ptr g_lisaFlatLineSteps.minor_remaining, dx
-        mov bx, dx
-        xor edx, edx
-        div bx
-        mov word ptr g_lisaFlatLineSteps.major_per_minor, ax
-        xor ax, ax
-        div bx
-        mov word ptr g_lisaFlatLineSteps.fraction, ax
-        mov dh, byte ptr g_lisaFlatLineColor
-        mov bx, word ptr g_lisaFlatLineSteps.major_per_minor
-        mov ecx, 0x7fff
-        jmp dword ptr g_lisaFlatLineTables[ebx*4 + LINE_BANK_DOWN_SHALLOW]
-up_line:
-        neg edx
-        inc edx
-        cmp ecx, edx
-        jg up_shallow
-        mov eax, edx
-        xor edx, edx
-        div cx
-        mov word ptr g_lisaFlatLineSteps.major_per_minor, ax
-        mov word ptr g_lisaFlatLineSteps.minor_remaining, cx
-        xor ax, ax
-        div cx
-        mov word ptr g_lisaFlatLineSteps.fraction, ax
-        mov dh, byte ptr g_lisaFlatLineColor
-        mov bx, word ptr g_lisaFlatLineSteps.major_per_minor
-        mov ecx, 0x7fff
-        jmp dword ptr g_lisaFlatLineTables[ebx*4 + LINE_BANK_UP_STEEP]
-up_shallow:
-        mov eax, ecx
-        mov word ptr g_lisaFlatLineSteps.minor_remaining, dx
-        mov bx, dx
-        xor edx, edx
-        div bx
-        mov word ptr g_lisaFlatLineSteps.major_per_minor, ax
-        xor ax, ax
-        div bx
-        mov word ptr g_lisaFlatLineSteps.fraction, ax
-        mov dh, byte ptr g_lisaFlatLineColor
-        mov bx, word ptr g_lisaFlatLineSteps.major_per_minor
-        mov ecx, 0x7fff
-        jmp dword ptr g_lisaFlatLineTables[ebx*4 + LINE_BANK_UP_SHALLOW]
-clip_right:
-        cmp eax, dword ptr g_lisaRasterCommandClip.right
-        jg Lisa_RasterPacketLoop
+    if (x1 > clip_right) {
+        if (x0 > clip_right) {
+            return;
+        }
+        work->first_x = (uint32_t)x0;
+        work->first_y = (uint32_t)y0;
+        work->last_x = (uint32_t)x1;
+        work->last_y = (uint32_t)y1;
+        ratio31 = Lisa_ClipRatio31((uint32_t)(clip_right - x0 + 1),
+                                   (uint32_t)(x1 - x0 + 1));
+        work->ratio31 = ratio31;
+        delta = (uint32_t)y1 - (uint32_t)y0;
+        y1 = (int32_t)((uint32_t)y0 +
+            (uint32_t)Lisa_MulHi32((int32_t)(delta << 1), (int32_t)ratio31));
+        x1 = clip_right;
+        work->last_x = (uint32_t)x1;
+        work->last_y = (uint32_t)y1;
     }
-    FLAT_SAVE_ENDPOINTS()
-    __asm {
-        mov edx, dword ptr g_lisaRasterCommandClip.right
-        sub edx, dword ptr g_lisaFlatLineClipWork.first_x
-        inc edx
-        mov ebx, dword ptr g_lisaFlatLineClipWork.last_x
-        sub ebx, dword ptr g_lisaFlatLineClipWork.first_x
-        inc ebx
-        xor eax, eax
-        div ebx
-        shr eax, 1
-        mov dword ptr g_lisaFlatLineClipWork.ratio31, eax
-        mov eax, dword ptr g_lisaFlatLineClipWork.last_y
-        sub eax, dword ptr g_lisaFlatLineClipWork.first_y
-        add eax, eax
-        imul dword ptr g_lisaFlatLineClipWork.ratio31
-        add edx, dword ptr g_lisaFlatLineClipWork.first_y
-        mov dword ptr g_lisaFlatLineClipWork.last_y, edx
-        mov eax, dword ptr g_lisaRasterCommandClip.right
-        mov dword ptr g_lisaFlatLineClipWork.last_x, eax
+
+    if (y0 <= y1) {
+        if (y1 > clip_bottom) {
+            if (y0 > clip_bottom) {
+                return;
+            }
+            work->first_x = (uint32_t)x0;
+            work->first_y = (uint32_t)y0;
+            work->last_x = (uint32_t)x1;
+            work->last_y = (uint32_t)y1;
+            ratio31 = Lisa_ClipRatio31((uint32_t)(clip_bottom - y0 + 1),
+                                       (uint32_t)(y1 - y0 + 1));
+            work->ratio31 = ratio31;
+            delta = (uint32_t)x1 - (uint32_t)x0;
+            x1 = (int32_t)((uint32_t)x0 +
+                (uint32_t)Lisa_MulHi32((int32_t)(delta << 1), (int32_t)ratio31));
+            y1 = clip_bottom;
+            work->last_x = (uint32_t)x1;
+            work->last_y = (uint32_t)y1;
+        }
+        if (y0 < clip_top) {
+            if (y1 < clip_top) {
+                return;
+            }
+            work->first_x = (uint32_t)x0;
+            work->first_y = (uint32_t)y0;
+            work->last_x = (uint32_t)x1;
+            work->last_y = (uint32_t)y1;
+            ratio31 = Lisa_ClipRatio31((uint32_t)(y1 - clip_top + 1),
+                                       (uint32_t)(y1 - y0 + 1));
+            work->ratio31 = ratio31;
+            delta = (uint32_t)x1 - (uint32_t)x0;
+            x0 = (int32_t)((uint32_t)x1 -
+                (uint32_t)Lisa_MulHi32((int32_t)(delta << 1), (int32_t)ratio31));
+            y0 = clip_top;
+            work->first_x = (uint32_t)x0;
+            work->first_y = (uint32_t)y0;
+        }
+    } else {
+        if (y0 > clip_bottom) {
+            if (y1 > clip_bottom) {
+                return;
+            }
+            work->first_x = (uint32_t)x0;
+            work->first_y = (uint32_t)y0;
+            work->last_x = (uint32_t)x1;
+            work->last_y = (uint32_t)y1;
+            ratio31 = Lisa_ClipRatio31((uint32_t)(clip_bottom - y1 + 1),
+                                       (uint32_t)(y0 - y1 + 1));
+            work->ratio31 = ratio31;
+            delta = (uint32_t)x1 - (uint32_t)x0;
+            x0 = (int32_t)((uint32_t)x1 -
+                (uint32_t)Lisa_MulHi32((int32_t)(delta << 1), (int32_t)ratio31));
+            y0 = clip_bottom;
+            work->first_x = (uint32_t)x0;
+            work->first_y = (uint32_t)y0;
+        }
+        if (y1 < clip_top) {
+            if (y0 < clip_top) {
+                return;
+            }
+            work->first_x = (uint32_t)x0;
+            work->first_y = (uint32_t)y0;
+            work->last_x = (uint32_t)x1;
+            work->last_y = (uint32_t)y1;
+            ratio31 = Lisa_ClipRatio31((uint32_t)(y0 - clip_top + 1),
+                                       (uint32_t)(y0 - y1 + 1));
+            work->ratio31 = ratio31;
+            delta = (uint32_t)x1 - (uint32_t)x0;
+            x1 = (int32_t)((uint32_t)x0 +
+                (uint32_t)Lisa_MulHi32((int32_t)(delta << 1), (int32_t)ratio31));
+            y1 = clip_top;
+            work->last_x = (uint32_t)x1;
+            work->last_y = (uint32_t)y1;
+        }
     }
-    FLAT_RELOAD_ENDPOINTS()
-    __asm {
-        jmp sort_y
-clip_left:
-        cmp ecx, dword ptr g_lisaRasterCommandClip.left
-        jl Lisa_RasterPacketLoop
+
+    pixel = g_lisaRasterCommandFrame + g_lisaRowOffsets[y0] + x0;
+    dx = (int32_t)((uint32_t)x1 - (uint32_t)x0 + 1u);
+    dy_signed = (int32_t)((uint32_t)y1 - (uint32_t)y0);
+    if (dy_signed >= 0) {
+        int32_t dy = dy_signed + 1;
+        if (dx > dy) {
+            major = dx;
+            minor = dy;
+            major_step = 1;
+            minor_step = g_lisaRasterizerWidth;
+        } else {
+            major = dy;
+            minor = dx;
+            major_step = g_lisaRasterizerWidth;
+            minor_step = 1;
+        }
+    } else {
+        int32_t dy = -dy_signed + 1;
+        if (dx > dy) {
+            major = dx;
+            minor = dy;
+            major_step = 1;
+            minor_step = -g_lisaRasterizerWidth;
+        } else {
+            major = dy;
+            minor = dx;
+            major_step = -g_lisaRasterizerWidth;
+            minor_step = 1;
+        }
     }
-    FLAT_SAVE_ENDPOINTS()
-    __asm {
-        mov edx, dword ptr g_lisaFlatLineClipWork.last_x
-        sub edx, dword ptr g_lisaRasterCommandClip.left
-        inc edx
-        mov ebx, dword ptr g_lisaFlatLineClipWork.last_x
-        sub ebx, dword ptr g_lisaFlatLineClipWork.first_x
-        inc ebx
-        xor eax, eax
-        div ebx
-        shr eax, 1
-        mov dword ptr g_lisaFlatLineClipWork.ratio31, eax
-        mov eax, dword ptr g_lisaFlatLineClipWork.last_y
-        sub eax, dword ptr g_lisaFlatLineClipWork.first_y
-        mov ebx, eax
-        add eax, eax
-        imul dword ptr g_lisaFlatLineClipWork.ratio31
-        sub ebx, edx
-        add dword ptr g_lisaFlatLineClipWork.first_y, ebx
-        mov eax, dword ptr g_lisaRasterCommandClip.left
-        mov dword ptr g_lisaFlatLineClipWork.first_x, eax
-    }
-    FLAT_RELOAD_ENDPOINTS()
-    __asm {
-        jmp check_right
-clip_up_top:
-        cmp ebx, dword ptr g_lisaRasterCommandClip.top
-        jl Lisa_RasterPacketLoop
-    }
-    FLAT_SAVE_ENDPOINTS()
-    __asm {
-        mov edx, dword ptr g_lisaFlatLineClipWork.first_y
-        sub edx, dword ptr g_lisaRasterCommandClip.top
-        inc edx
-        mov ebx, dword ptr g_lisaFlatLineClipWork.first_y
-        sub ebx, dword ptr g_lisaFlatLineClipWork.last_y
-        inc ebx
-        xor eax, eax
-        div ebx
-        shr eax, 1
-        mov dword ptr g_lisaFlatLineClipWork.ratio31, eax
-        mov eax, dword ptr g_lisaFlatLineClipWork.last_x
-        sub eax, dword ptr g_lisaFlatLineClipWork.first_x
-        add eax, eax
-        imul dword ptr g_lisaFlatLineClipWork.ratio31
-        add edx, dword ptr g_lisaFlatLineClipWork.first_x
-        mov dword ptr g_lisaFlatLineClipWork.last_x, edx
-        mov eax, dword ptr g_lisaRasterCommandClip.top
-        mov dword ptr g_lisaFlatLineClipWork.last_y, eax
-    }
-    FLAT_RELOAD_ENDPOINTS()
-    __asm {
-        jmp draw
-clip_up_bottom:
-        cmp edx, dword ptr g_lisaRasterCommandClip.bottom
-        jg Lisa_RasterPacketLoop
-    }
-    FLAT_SAVE_ENDPOINTS()
-    __asm {
-        mov edx, dword ptr g_lisaRasterCommandClip.bottom
-        sub edx, dword ptr g_lisaFlatLineClipWork.last_y
-        inc edx
-        mov ebx, dword ptr g_lisaFlatLineClipWork.first_y
-        sub ebx, dword ptr g_lisaFlatLineClipWork.last_y
-        inc ebx
-        xor eax, eax
-        div ebx
-        shr eax, 1
-        mov dword ptr g_lisaFlatLineClipWork.ratio31, eax
-        mov eax, dword ptr g_lisaFlatLineClipWork.last_x
-        sub eax, dword ptr g_lisaFlatLineClipWork.first_x
-        add eax, eax
-        imul dword ptr g_lisaFlatLineClipWork.ratio31
-        neg edx
-        add edx, dword ptr g_lisaFlatLineClipWork.last_x
-        mov dword ptr g_lisaFlatLineClipWork.first_x, edx
-        mov eax, dword ptr g_lisaRasterCommandClip.bottom
-        mov dword ptr g_lisaFlatLineClipWork.first_y, eax
-    }
-    FLAT_RELOAD_ENDPOINTS()
-    __asm {
-        jmp up_check_top
-clip_down_bottom:
-        cmp ebx, dword ptr g_lisaRasterCommandClip.bottom
-        jg Lisa_RasterPacketLoop
-    }
-    FLAT_SAVE_ENDPOINTS()
-    __asm {
-        mov edx, dword ptr g_lisaRasterCommandClip.bottom
-        sub edx, dword ptr g_lisaFlatLineClipWork.first_y
-        inc edx
-        mov ebx, dword ptr g_lisaFlatLineClipWork.last_y
-        sub ebx, dword ptr g_lisaFlatLineClipWork.first_y
-        inc ebx
-        xor eax, eax
-        div ebx
-        shr eax, 1
-        mov dword ptr g_lisaFlatLineClipWork.ratio31, eax
-        mov eax, dword ptr g_lisaFlatLineClipWork.last_x
-        sub eax, dword ptr g_lisaFlatLineClipWork.first_x
-        add eax, eax
-        imul dword ptr g_lisaFlatLineClipWork.ratio31
-        add edx, dword ptr g_lisaFlatLineClipWork.first_x
-        mov dword ptr g_lisaFlatLineClipWork.last_x, edx
-        mov eax, dword ptr g_lisaRasterCommandClip.bottom
-        mov dword ptr g_lisaFlatLineClipWork.last_y, eax
-    }
-    FLAT_RELOAD_ENDPOINTS()
-    __asm {
-        jmp down_check_top
-clip_down_top:
-        cmp edx, dword ptr g_lisaRasterCommandClip.top
-        jl Lisa_RasterPacketLoop
-    }
-    FLAT_SAVE_ENDPOINTS()
-    __asm {
-        mov edx, dword ptr g_lisaFlatLineClipWork.last_y
-        sub edx, dword ptr g_lisaRasterCommandClip.top
-        inc edx
-        mov ebx, dword ptr g_lisaFlatLineClipWork.last_y
-        sub ebx, dword ptr g_lisaFlatLineClipWork.first_y
-        inc ebx
-        xor eax, eax
-        div ebx
-        shr eax, 1
-        mov dword ptr g_lisaFlatLineClipWork.ratio31, eax
-        mov eax, dword ptr g_lisaFlatLineClipWork.last_x
-        sub eax, dword ptr g_lisaFlatLineClipWork.first_x
-        add eax, eax
-        imul dword ptr g_lisaFlatLineClipWork.ratio31
-        neg edx
-        add edx, dword ptr g_lisaFlatLineClipWork.last_x
-        mov dword ptr g_lisaFlatLineClipWork.first_x, edx
-        mov eax, dword ptr g_lisaRasterCommandClip.top
-        mov dword ptr g_lisaFlatLineClipWork.first_y, eax
-    }
-    FLAT_RELOAD_ENDPOINTS()
-    __asm {
-        jmp draw
-        /* The four writable tables enter these pixel loops directly. */
-down_steep_general_run:
-        add cx, word ptr g_lisaFlatLineSteps.fraction
-        jae down_steep_general_no_carry
-        mov byte ptr [esi], dh
-        add esi, dword ptr g_lisaRasterizerWidth
-down_steep_general_no_carry:
-        mov bx, word ptr g_lisaFlatLineSteps.major_per_minor
-down_steep_general_repeat:
-        mov byte ptr [esi], dh
-        add esi, dword ptr g_lisaRasterizerWidth
-        dec bx
-        jne down_steep_general_repeat
-        inc esi
-        dec word ptr g_lisaFlatLineSteps.minor_remaining
-        jne down_steep_general_run
-        jmp Lisa_ExecuteRasterCommands + LISA_PACKET_LOOP_OFFSET
-down_steep1_run:
-        add cx, word ptr g_lisaFlatLineSteps.fraction
-        jae down_steep1_no_carry
-        mov byte ptr [esi], dh
-        add esi, dword ptr g_lisaRasterizerWidth
-down_steep1_no_carry:
-        mov byte ptr [esi], dh
-        add esi, dword ptr g_lisaWidthStepsA.step_forward
-        dec word ptr g_lisaFlatLineSteps.minor_remaining
-        jne down_steep1_run
-        jmp Lisa_ExecuteRasterCommands + LISA_PACKET_LOOP_OFFSET
-        mov eax, dword ptr g_lisaRasterizerWidth
-down_steep2_run:
-        add cx, word ptr g_lisaFlatLineSteps.fraction
-        jae down_steep2_no_carry
-        mov byte ptr [esi], dh
-        add esi, eax
-down_steep2_no_carry:
-        mov byte ptr [esi], dh
-        add esi, eax
-        mov byte ptr [esi], dh
-        add esi, dword ptr g_lisaWidthStepsA.step_forward
-        dec word ptr g_lisaFlatLineSteps.minor_remaining
-        jne down_steep2_run
-        jmp Lisa_ExecuteRasterCommands + LISA_PACKET_LOOP_OFFSET
-        mov eax, dword ptr g_lisaRasterizerWidth
-down_steep3_run:
-        add cx, word ptr g_lisaFlatLineSteps.fraction
-        jae down_steep3_no_carry
-        mov byte ptr [esi], dh
-        add esi, eax
-down_steep3_no_carry:
-        mov byte ptr [esi], dh
-        add esi, eax
-        mov byte ptr [esi], dh
-        add esi, eax
-        mov byte ptr [esi], dh
-        add esi, dword ptr g_lisaWidthStepsA.step_forward
-        dec word ptr g_lisaFlatLineSteps.minor_remaining
-        jne down_steep3_run
-        jmp Lisa_ExecuteRasterCommands + LISA_PACKET_LOOP_OFFSET
-        mov eax, dword ptr g_lisaRasterizerWidth
-down_steep4_run:
-        add cx, word ptr g_lisaFlatLineSteps.fraction
-        jae down_steep4_no_carry
-        mov byte ptr [esi], dh
-        add esi, eax
-down_steep4_no_carry:
-        mov byte ptr [esi], dh
-        add esi, eax
-        mov byte ptr [esi], dh
-        add esi, eax
-        mov byte ptr [esi], dh
-        add esi, eax
-        mov byte ptr [esi], dh
-        add esi, dword ptr g_lisaWidthStepsA.step_forward
-        dec word ptr g_lisaFlatLineSteps.minor_remaining
-        jne down_steep4_run
-        jmp Lisa_ExecuteRasterCommands + LISA_PACKET_LOOP_OFFSET
-down_shallow_general_run:
-        add cx, word ptr g_lisaFlatLineSteps.fraction
-        jae down_shallow_general_no_carry
-        mov byte ptr [esi], dh
-        inc esi
-down_shallow_general_no_carry:
-        mov bx, word ptr g_lisaFlatLineSteps.major_per_minor
-down_shallow_general_repeat:
-        mov byte ptr [esi], dh
-        inc esi
-        dec bx
-        jne down_shallow_general_repeat
-        add esi, dword ptr g_lisaRasterizerWidth
-        dec word ptr g_lisaFlatLineSteps.minor_remaining
-        jne down_shallow_general_run
-        jmp Lisa_ExecuteRasterCommands + LISA_PACKET_LOOP_OFFSET
-        mov dl, dh
-        mov eax, dword ptr g_lisaWidthStepsA.step_forward
-        inc eax
-down_shallow1_run:
-        add cx, word ptr g_lisaFlatLineSteps.fraction
-        jae down_shallow1_no_carry
-        mov word ptr [esi], dx
-        add esi, eax
-        dec word ptr g_lisaFlatLineSteps.minor_remaining
-        jne down_shallow1_run
-        jmp Lisa_ExecuteRasterCommands + LISA_PACKET_LOOP_OFFSET
-down_shallow1_no_carry:
-        mov byte ptr [esi], dh
-        add esi, dword ptr g_lisaWidthStepsA.step_forward
-        dec word ptr g_lisaFlatLineSteps.minor_remaining
-        jne down_shallow1_run
-        jmp Lisa_ExecuteRasterCommands + LISA_PACKET_LOOP_OFFSET
-        mov dl, dh
-down_shallow2_run:
-        add cx, word ptr g_lisaFlatLineSteps.fraction
-        jae down_shallow2_no_carry
-        mov byte ptr [esi], dh
-        mov word ptr [esi + 1], dx
-        add esi, 2
-        add esi, dword ptr g_lisaWidthStepsA.step_forward
-        dec word ptr g_lisaFlatLineSteps.minor_remaining
-        jne down_shallow2_run
-        jmp Lisa_ExecuteRasterCommands + LISA_PACKET_LOOP_OFFSET
-down_shallow2_no_carry:
-        mov word ptr [esi], dx
-        inc esi
-        add esi, dword ptr g_lisaWidthStepsA.step_forward
-        dec word ptr g_lisaFlatLineSteps.minor_remaining
-        jne down_shallow2_run
-        jmp Lisa_ExecuteRasterCommands + LISA_PACKET_LOOP_OFFSET
-        mov dl, dh
-down_shallow3_run:
-        add cx, word ptr g_lisaFlatLineSteps.fraction
-        jae down_shallow3_no_carry
-        mov byte ptr [esi], dh
-        inc esi
-down_shallow3_no_carry:
-        mov word ptr [esi], dx
-        add esi, 2
-        mov byte ptr [esi], dh
-        add esi, dword ptr g_lisaWidthStepsA.step_forward
-        dec word ptr g_lisaFlatLineSteps.minor_remaining
-        jne down_shallow3_run
-        jmp Lisa_ExecuteRasterCommands + LISA_PACKET_LOOP_OFFSET
-        mov dl, dh
-        mov eax, dword ptr g_lisaRasterizerWidth
-        add eax, 4
-down_shallow4_run:
-        add cx, word ptr g_lisaFlatLineSteps.fraction
-        jae down_shallow4_no_carry
-        mov byte ptr [esi], dh
-        inc esi
-down_shallow4_no_carry:
-        mov word ptr [esi], dx
-        mov word ptr [esi + 2], dx
-        add esi, eax
-        dec word ptr g_lisaFlatLineSteps.minor_remaining
-        jne down_shallow4_run
-        jmp Lisa_ExecuteRasterCommands + LISA_PACKET_LOOP_OFFSET
-up_steep_general_run:
-        add cx, word ptr g_lisaFlatLineSteps.fraction
-        jae up_steep_general_no_carry
-        mov byte ptr [esi], dh
-        sub esi, dword ptr g_lisaRasterizerWidth
-up_steep_general_no_carry:
-        mov bx, word ptr g_lisaFlatLineSteps.major_per_minor
-up_steep_general_repeat:
-        mov byte ptr [esi], dh
-        sub esi, dword ptr g_lisaRasterizerWidth
-        dec bx
-        jne up_steep_general_repeat
-        inc esi
-        dec word ptr g_lisaFlatLineSteps.minor_remaining
-        jne up_steep_general_run
-        jmp Lisa_ExecuteRasterCommands + LISA_PACKET_LOOP_OFFSET
-up_steep1_run:
-        add cx, word ptr g_lisaFlatLineSteps.fraction
-        jae up_steep1_no_carry
-        mov byte ptr [esi], dh
-        sub esi, dword ptr g_lisaRasterizerWidth
-up_steep1_no_carry:
-        mov byte ptr [esi], dh
-        add esi, dword ptr g_lisaWidthStepsA.step_backward
-        dec word ptr g_lisaFlatLineSteps.minor_remaining
-        jne up_steep1_run
-        jmp Lisa_ExecuteRasterCommands + LISA_PACKET_LOOP_OFFSET
-        mov eax, dword ptr g_lisaRasterizerWidth
-up_steep2_run:
-        add cx, word ptr g_lisaFlatLineSteps.fraction
-        jae up_steep2_no_carry
-        mov byte ptr [esi], dh
-        sub esi, eax
-up_steep2_no_carry:
-        mov byte ptr [esi], dh
-        sub esi, eax
-        mov byte ptr [esi], dh
-        add esi, dword ptr g_lisaWidthStepsA.step_backward
-        dec word ptr g_lisaFlatLineSteps.minor_remaining
-        jne up_steep2_run
-        jmp Lisa_ExecuteRasterCommands + LISA_PACKET_LOOP_OFFSET
-        mov eax, dword ptr g_lisaRasterizerWidth
-up_steep3_run:
-        add cx, word ptr g_lisaFlatLineSteps.fraction
-        jae up_steep3_no_carry
-        mov byte ptr [esi], dh
-        sub esi, eax
-up_steep3_no_carry:
-        mov byte ptr [esi], dh
-        sub esi, eax
-        mov byte ptr [esi], dh
-        sub esi, eax
-        mov byte ptr [esi], dh
-        add esi, dword ptr g_lisaWidthStepsA.step_backward
-        dec word ptr g_lisaFlatLineSteps.minor_remaining
-        jne up_steep3_run
-        jmp Lisa_ExecuteRasterCommands + LISA_PACKET_LOOP_OFFSET
-        mov eax, dword ptr g_lisaRasterizerWidth
-up_steep4_run:
-        add cx, word ptr g_lisaFlatLineSteps.fraction
-        jae up_steep4_no_carry
-        mov byte ptr [esi], dh
-        sub esi, eax
-up_steep4_no_carry:
-        mov byte ptr [esi], dh
-        sub esi, eax
-        mov byte ptr [esi], dh
-        sub esi, eax
-        mov byte ptr [esi], dh
-        sub esi, eax
-        mov byte ptr [esi], dh
-        add esi, dword ptr g_lisaWidthStepsA.step_backward
-        dec word ptr g_lisaFlatLineSteps.minor_remaining
-        jne up_steep4_run
-        jmp Lisa_ExecuteRasterCommands + LISA_PACKET_LOOP_OFFSET
-up_shallow_general_run:
-        add cx, word ptr g_lisaFlatLineSteps.fraction
-        jae up_shallow_general_no_carry
-        mov byte ptr [esi], dh
-        inc esi
-up_shallow_general_no_carry:
-        mov bx, word ptr g_lisaFlatLineSteps.major_per_minor
-up_shallow_general_repeat:
-        mov byte ptr [esi], dh
-        inc esi
-        dec bx
-        jne up_shallow_general_repeat
-        sub esi, dword ptr g_lisaRasterizerWidth
-        dec word ptr g_lisaFlatLineSteps.minor_remaining
-        jne up_shallow_general_run
-        jmp Lisa_ExecuteRasterCommands + LISA_PACKET_LOOP_OFFSET
-        mov dl, dh
-        mov eax, 2
-        sub eax, dword ptr g_lisaRasterizerWidth
-up_shallow1_run:
-        add cx, word ptr g_lisaFlatLineSteps.fraction
-        jae up_shallow1_no_carry
-        mov word ptr [esi], dx
-        add esi, eax
-        dec word ptr g_lisaFlatLineSteps.minor_remaining
-        jne up_shallow1_run
-        jmp Lisa_ExecuteRasterCommands + LISA_PACKET_LOOP_OFFSET
-up_shallow1_no_carry:
-        mov byte ptr [esi], dh
-        add esi, dword ptr g_lisaWidthStepsA.step_backward
-        dec word ptr g_lisaFlatLineSteps.minor_remaining
-        jne up_shallow1_run
-        jmp Lisa_ExecuteRasterCommands + LISA_PACKET_LOOP_OFFSET
-        mov dl, dh
-        mov eax, 2
-        sub eax, dword ptr g_lisaRasterizerWidth
-up_shallow2_run:
-        add cx, word ptr g_lisaFlatLineSteps.fraction
-        jae up_shallow2_no_carry
-        mov byte ptr [esi], dh
-        inc esi
-up_shallow2_no_carry:
-        mov word ptr [esi], dx
-        add esi, eax
-        dec word ptr g_lisaFlatLineSteps.minor_remaining
-        jne up_shallow2_run
-        jmp Lisa_ExecuteRasterCommands + LISA_PACKET_LOOP_OFFSET
-        mov dl, dh
-        mov eax, 4
-        sub eax, dword ptr g_lisaRasterizerWidth
-up_shallow3_run:
-        add cx, word ptr g_lisaFlatLineSteps.fraction
-        jae up_shallow3_no_carry
-        mov word ptr [esi], dx
-        mov word ptr [esi + 2], dx
-        add esi, eax
-        dec word ptr g_lisaFlatLineSteps.minor_remaining
-        jne up_shallow3_run
-        jmp Lisa_ExecuteRasterCommands + LISA_PACKET_LOOP_OFFSET
-up_shallow3_no_carry:
-        mov word ptr [esi], dx
-        add esi, 2
-        mov byte ptr [esi], dh
-        add esi, dword ptr g_lisaWidthStepsA.step_backward
-        dec word ptr g_lisaFlatLineSteps.minor_remaining
-        jne up_shallow3_run
-        jmp Lisa_ExecuteRasterCommands + LISA_PACKET_LOOP_OFFSET
-        mov dl, dh
-up_shallow4_run:
-        add cx, word ptr g_lisaFlatLineSteps.fraction
-        jae up_shallow4_no_carry
-        mov byte ptr [esi], dh
-        inc esi
-up_shallow4_no_carry:
-        mov word ptr [esi], dx
-        mov word ptr [esi + 2], dx
-        add esi, 3
-        add esi, dword ptr g_lisaWidthStepsA.step_backward
-        dec word ptr g_lisaFlatLineSteps.minor_remaining
-        jne up_shallow4_run
-        jmp Lisa_ExecuteRasterCommands + LISA_PACKET_LOOP_OFFSET
-    }
+
+    div_u = (uint32_t)(uint16_t)minor;
+    major_per_minor = (uint16_t)((uint32_t)(uint16_t)major / div_u);
+    fraction = (uint16_t)((((uint32_t)(uint16_t)major % div_u) << 16) / div_u);
+    minor_remaining = (uint16_t)minor;
+    steps->major_per_minor = major_per_minor;
+    steps->minor_remaining = minor_remaining;
+    steps->fraction = fraction;
+
+    color = g_lisaFlatLineColor;
+    err = 0x7fffu;
+    do {
+        uint32_t sum = (uint32_t)err + (uint32_t)fraction;
+        uint16_t count;
+
+        err = (uint16_t)sum;
+        if (sum > 0xffffu) {
+            *pixel = color;
+            pixel += major_step;
+        }
+        count = major_per_minor;
+        do {
+            *pixel = color;
+            pixel += major_step;
+        } while (--count != 0);
+        pixel += minor_step;
+    } while (--minor_remaining != 0);
+    steps->minor_remaining = 0u;
 }
-#undef FLAT_SAVE_ENDPOINTS
-#undef FLAT_RELOAD_ENDPOINTS
-#pragma optimize("", on)
 
-
-#define LISA_ATTR_SIGNED_DIVIDE(n, d, result) \
-    do { \
-        uint32_t attr_n = (n), attr_d = (d); \
-        uint32_t attr_nm = (attr_n & 0x80000000u) ? 0u - attr_n : attr_n; \
-        uint32_t attr_dm = (attr_d & 0x80000000u) ? 0u - attr_d : attr_d; \
-        uint32_t attr_negative = (attr_n ^ attr_d) & 0x80000000u; \
-        uint32_t attr_q; \
-        if (attr_dm == 0) LISA_RAISE_INTEGER_DIVIDE_FAULT(); \
-        attr_q = attr_nm / attr_dm; \
-        if (attr_q > (attr_negative ? 0x80000000u : 0x7fffffffu)) \
-            LISA_RAISE_INTEGER_DIVIDE_FAULT(); \
-        (result) = attr_negative ? 0u - attr_q : attr_q; \
-    } while (0)
-#define LINE_WORK g_lisaShadedLineWork
-#define LINE_STEPS g_lisaShadedLineSteps
-#define LINE_TABLES g_lisaShadedLineTables
-#define WIDTH_STEPS g_lisaWidthStepsB
-#define LINE_PALETTE_BASE() \
-    __asm mov bh, byte ptr [esi + 0x1c] \
-    __asm add ebx, g_lisaRasterCommandLookup
-#define LINE_PIXEL() \
-    __asm mov dl, bh \
-    __asm mov dl, [edx] \
-    __asm mov [esi], dl \
-    __asm add bx, LINE_STEPS.shade_step
-#pragma optimize("s", on)
-/* @original Lisa_DrawRasterShadedLine (IGN_WIN.EXE @ 0x004549A3, threaded ESI entry) */
-__declspec(naked)
-void Lisa_DrawRasterShadedLine(void)
+static void Lisa_DrawAttributeLine(
+    const LisaRasterLineEndpoint endpoints[2],
+    uint32_t shade_start,
+    uint32_t shade_end,
+    uint32_t lookup_word,
+    int is_lookup,
+    volatile LisaRasterAttributeLineWork *work,
+    volatile LisaRasterAttributeLineSteps *steps)
 {
-#include "lisa_attribute_line_body.h"
-}
-#pragma optimize("", on)
-#undef LINE_WORK
-#undef LINE_STEPS
-#undef LINE_TABLES
-#undef WIDTH_STEPS
-#undef LINE_PALETTE_BASE
-#undef LINE_PIXEL
+    int32_t clip_left = g_lisaRasterCommandClip.left;
+    int32_t clip_right = g_lisaRasterCommandClip.right;
+    int32_t clip_top = g_lisaRasterCommandClip.top;
+    int32_t clip_bottom = g_lisaRasterCommandClip.bottom;
+    int32_t x0, y0, x1, y1;
+    uint32_t shade0, shade1, base;
+    uint32_t ratio31, delta, end_shade, new_delta, div_u;
+    int32_t dx, dy_signed, major, minor;
+    int32_t major_step, minor_step;
+    uint16_t major_per_minor, fraction, minor_remaining, shade_step, err;
+    uint32_t shade;
+    uint8_t *pixel;
 
-#define LINE_WORK g_lisaLookupLineWork
-#define LINE_STEPS g_lisaLookupLineSteps
-#define LINE_TABLES g_lisaLookupLineTables
-#define WIDTH_STEPS g_lisaWidthStepsC
-#define LINE_PALETTE_BASE() \
-    __asm mov ebx, [esi + 0x1c]
-#define LINE_PIXEL() \
-    __asm mov dh, bh \
-    __asm mov dl, [esi] \
-    __asm mov dl, [edx] \
-    __asm mov [esi], dl \
-    __asm add bx, LINE_STEPS.shade_step
-#pragma optimize("s", on)
-/* @original Lisa_DrawRasterLookupLine (IGN_WIN.EXE @ 0x0044F1FB, threaded ESI entry) */
-__declspec(naked)
-void Lisa_DrawRasterLookupLine(void)
-{
-#include "lisa_attribute_line_body.h"
+    x0 = Lisa_Sar8(endpoints[0].x8_8);
+    x1 = Lisa_Sar8(endpoints[1].x8_8);
+    shade0 = shade_start;
+    shade1 = shade_end;
+    if (x0 > x1) {
+        uint32_t tmp_shade = shade0;
+        shade0 = shade1;
+        shade1 = tmp_shade;
+    }
+    work->shade_delta = shade1 - shade0;
+    steps->current_shade = shade0;
+    if (is_lookup) {
+        base = lookup_word;
+    } else {
+        base = ((shade0 & 0xffff00ffu) | ((lookup_word & 0xffu) << 8)) +
+               (uint32_t)(uintptr_t)g_lisaRasterCommandLookup;
+    }
+    work->lookup_base = (uint8_t *)(uintptr_t)base;
+
+    y0 = Lisa_Sar8(endpoints[0].y8_8);
+    y1 = Lisa_Sar8(endpoints[1].y8_8);
+    if (x0 > x1) {
+        int32_t tmp;
+        tmp = x0; x0 = x1; x1 = tmp;
+        tmp = y0; y0 = y1; y1 = tmp;
+    }
+
+    if (x0 < clip_left) {
+        if (x1 < clip_left) {
+            return;
+        }
+        work->first_x = (uint32_t)x0;
+        work->first_y = (uint32_t)y0;
+        work->last_x = (uint32_t)x1;
+        work->last_y = (uint32_t)y1;
+        ratio31 = Lisa_ClipRatio31((uint32_t)(x1 - clip_left + 1),
+                                   (uint32_t)(x1 - x0 + 1));
+        work->ratio31 = ratio31;
+        delta = (uint32_t)y1 - (uint32_t)y0;
+        y0 = (int32_t)((uint32_t)y0 +
+            (delta - (uint32_t)Lisa_MulHi32((int32_t)(delta << 1), (int32_t)ratio31)));
+        x0 = clip_left;
+        work->first_x = (uint32_t)x0;
+        work->first_y = (uint32_t)y0;
+        end_shade = steps->current_shade + work->shade_delta;
+        new_delta = (uint32_t)Lisa_MulHi32((int32_t)(work->shade_delta << 1), (int32_t)ratio31);
+        work->shade_delta = new_delta;
+        steps->current_shade = end_shade - new_delta;
+    }
+    if (x1 > clip_right) {
+        if (x0 > clip_right) {
+            return;
+        }
+        work->first_x = (uint32_t)x0;
+        work->first_y = (uint32_t)y0;
+        work->last_x = (uint32_t)x1;
+        work->last_y = (uint32_t)y1;
+        ratio31 = Lisa_ClipRatio31((uint32_t)(clip_right - x0 + 1),
+                                   (uint32_t)(x1 - x0 + 1));
+        work->ratio31 = ratio31;
+        delta = (uint32_t)y1 - (uint32_t)y0;
+        y1 = (int32_t)((uint32_t)y0 +
+            (uint32_t)Lisa_MulHi32((int32_t)(delta << 1), (int32_t)ratio31));
+        x1 = clip_right;
+        work->last_x = (uint32_t)x1;
+        work->last_y = (uint32_t)y1;
+        work->shade_delta = (uint32_t)Lisa_MulHi32(
+            (int32_t)(work->shade_delta << 1), (int32_t)ratio31);
+    }
+
+    if (y0 <= y1) {
+        if (y1 > clip_bottom) {
+            if (y0 > clip_bottom) {
+                return;
+            }
+            work->first_x = (uint32_t)x0;
+            work->first_y = (uint32_t)y0;
+            work->last_x = (uint32_t)x1;
+            work->last_y = (uint32_t)y1;
+            ratio31 = Lisa_ClipRatio31((uint32_t)(clip_bottom - y0 + 1),
+                                       (uint32_t)(y1 - y0 + 1));
+            work->ratio31 = ratio31;
+            delta = (uint32_t)x1 - (uint32_t)x0;
+            x1 = (int32_t)((uint32_t)x0 +
+                (uint32_t)Lisa_MulHi32((int32_t)(delta << 1), (int32_t)ratio31));
+            y1 = clip_bottom;
+            work->last_x = (uint32_t)x1;
+            work->last_y = (uint32_t)y1;
+            work->shade_delta = (uint32_t)Lisa_MulHi32(
+                (int32_t)(work->shade_delta << 1), (int32_t)ratio31);
+        }
+        if (y0 < clip_top) {
+            if (y1 < clip_top) {
+                return;
+            }
+            work->first_x = (uint32_t)x0;
+            work->first_y = (uint32_t)y0;
+            work->last_x = (uint32_t)x1;
+            work->last_y = (uint32_t)y1;
+            ratio31 = Lisa_ClipRatio31((uint32_t)(y1 - clip_top + 1),
+                                       (uint32_t)(y1 - y0 + 1));
+            work->ratio31 = ratio31;
+            delta = (uint32_t)x1 - (uint32_t)x0;
+            x0 = (int32_t)((uint32_t)x1 -
+                (uint32_t)Lisa_MulHi32((int32_t)(delta << 1), (int32_t)ratio31));
+            y0 = clip_top;
+            work->first_x = (uint32_t)x0;
+            work->first_y = (uint32_t)y0;
+            end_shade = steps->current_shade + work->shade_delta;
+            new_delta = (uint32_t)Lisa_MulHi32(
+                (int32_t)(work->shade_delta << 1), (int32_t)ratio31);
+            work->shade_delta = new_delta;
+            steps->current_shade = end_shade - new_delta;
+        }
+    } else {
+        if (y0 > clip_bottom) {
+            if (y1 > clip_bottom) {
+                return;
+            }
+            work->first_x = (uint32_t)x0;
+            work->first_y = (uint32_t)y0;
+            work->last_x = (uint32_t)x1;
+            work->last_y = (uint32_t)y1;
+            ratio31 = Lisa_ClipRatio31((uint32_t)(clip_bottom - y1 + 1),
+                                       (uint32_t)(y0 - y1 + 1));
+            work->ratio31 = ratio31;
+            delta = (uint32_t)x1 - (uint32_t)x0;
+            x0 = (int32_t)((uint32_t)x1 -
+                (uint32_t)Lisa_MulHi32((int32_t)(delta << 1), (int32_t)ratio31));
+            y0 = clip_bottom;
+            work->first_x = (uint32_t)x0;
+            work->first_y = (uint32_t)y0;
+            end_shade = steps->current_shade + work->shade_delta;
+            new_delta = (uint32_t)Lisa_MulHi32(
+                (int32_t)(work->shade_delta << 1), (int32_t)ratio31);
+            work->shade_delta = new_delta;
+            steps->current_shade = end_shade - new_delta;
+        }
+        if (y1 < clip_top) {
+            if (y0 < clip_top) {
+                return;
+            }
+            work->first_x = (uint32_t)x0;
+            work->first_y = (uint32_t)y0;
+            work->last_x = (uint32_t)x1;
+            work->last_y = (uint32_t)y1;
+            ratio31 = Lisa_ClipRatio31((uint32_t)(y0 - clip_top + 1),
+                                       (uint32_t)(y0 - y1 + 1));
+            work->ratio31 = ratio31;
+            delta = (uint32_t)x1 - (uint32_t)x0;
+            x1 = (int32_t)((uint32_t)x0 +
+                (uint32_t)Lisa_MulHi32((int32_t)(delta << 1), (int32_t)ratio31));
+            y1 = clip_top;
+            work->last_x = (uint32_t)x1;
+            work->last_y = (uint32_t)y1;
+            work->shade_delta = (uint32_t)Lisa_MulHi32(
+                (int32_t)(work->shade_delta << 1), (int32_t)ratio31);
+        }
+    }
+
+    pixel = g_lisaRasterCommandFrame + g_lisaRowOffsets[y0] + x0;
+    dx = (int32_t)((uint32_t)x1 - (uint32_t)x0 + 1u);
+    dy_signed = (int32_t)((uint32_t)y1 - (uint32_t)y0);
+    if (dy_signed >= 0) {
+        int32_t dy = dy_signed + 1;
+        if (dx > dy) {
+            major = dx;
+            minor = dy;
+            major_step = 1;
+            minor_step = g_lisaRasterizerWidth;
+        } else {
+            major = dy;
+            minor = dx;
+            major_step = g_lisaRasterizerWidth;
+            minor_step = 1;
+        }
+    } else {
+        int32_t dy = -dy_signed + 1;
+        if (dx > dy) {
+            major = dx;
+            minor = dy;
+            major_step = 1;
+            minor_step = -g_lisaRasterizerWidth;
+        } else {
+            major = dy;
+            minor = dx;
+            major_step = -g_lisaRasterizerWidth;
+            minor_step = 1;
+        }
+    }
+
+    shade_step = (uint16_t)((int32_t)work->shade_delta / major);
+    div_u = (uint32_t)(uint16_t)minor;
+    major_per_minor = (uint16_t)((uint32_t)(uint16_t)major / div_u);
+    fraction = (uint16_t)((((uint32_t)(uint16_t)major % div_u) << 16) / div_u);
+    minor_remaining = (uint16_t)minor;
+    steps->shade_step = shade_step;
+    steps->major_per_minor = major_per_minor;
+    steps->minor_remaining = minor_remaining;
+    steps->fraction = fraction;
+
+    shade = steps->current_shade;
+    base = (uint32_t)(uintptr_t)work->lookup_base;
+    err = 0x7fffu;
+    do {
+        uint32_t sum = (uint32_t)err + (uint32_t)fraction;
+        uint16_t count;
+
+        err = (uint16_t)sum;
+        if (sum > 0xffffu) {
+            uint32_t addr = is_lookup
+                ? ((base & 0xffff0000u) | (((shade >> 8) & 0xffu) << 8) | *pixel)
+                : ((base & 0xffffff00u) | ((shade >> 8) & 0xffu));
+            *pixel = *(const volatile uint8_t *)(uintptr_t)addr;
+            shade = (shade & 0xffff0000u) | ((shade + shade_step) & 0xffffu);
+            pixel += major_step;
+        }
+        count = major_per_minor;
+        do {
+            uint32_t addr = is_lookup
+                ? ((base & 0xffff0000u) | (((shade >> 8) & 0xffu) << 8) | *pixel)
+                : ((base & 0xffffff00u) | ((shade >> 8) & 0xffu));
+            *pixel = *(const volatile uint8_t *)(uintptr_t)addr;
+            shade = (shade & 0xffff0000u) | ((shade + shade_step) & 0xffffu);
+            pixel += major_step;
+        } while (--count != 0);
+        pixel += minor_step;
+    } while (--minor_remaining != 0);
+    steps->minor_remaining = 0u;
 }
-#pragma optimize("", on)
-#undef LINE_WORK
-#undef LINE_STEPS
-#undef LINE_TABLES
-#undef WIDTH_STEPS
-#undef LINE_PALETTE_BASE
-#undef LINE_PIXEL
+
+/* @original Lisa_DrawRasterShadedLine (IGN_WIN.EXE @ 0x004549A3, original source unknown)
+ * Behavioral review: tracking/behavior/0x549a3.json
+ */
+void Lisa_DrawRasterShadedLine(const LisaRasterShadedLineCommand *command)
+{
+    Lisa_DrawAttributeLine(
+        command->endpoints,
+        command->shade_start,
+        command->shade_end,
+        command->color_index_word,
+        0,
+        &g_lisaShadedLineWork,
+        &g_lisaShadedLineSteps);
+}
+
+/* @original Lisa_DrawRasterLookupLine (IGN_WIN.EXE @ 0x0044F1FB, original source unknown)
+ * Behavioral review: tracking/behavior/0x4f1fb.json
+ */
+void Lisa_DrawRasterLookupLine(const LisaRasterLookupLineCommand *command)
+{
+    Lisa_DrawAttributeLine(
+        command->endpoints,
+        command->shade_start,
+        command->shade_end,
+        (uint32_t)(uintptr_t)command->lookup_base,
+        1,
+        &g_lisaLookupLineWork,
+        &g_lisaLookupLineSteps);
+}
 
 #define LISA_TRI_HALF_SIGNED(v) (((v) & 0x8000u) ? ((v) & 0xffffu) | 0xffff0000u : (v) & 0xffffu)
 #define LISA_TRI_RECIP(i) (*(const volatile uint32_t *)(uintptr_t)((i) << 2))
@@ -6421,154 +6197,110 @@ void Lisa_ClearRasterCommand(LisaRasterClearCursor *cursor)
 #undef LISA_PACKET_LOOP_OFFSET
 
 /* @original Lisa_ExecuteRasterCommands (IGN_WIN.EXE @ 0x0044F0E9, original source unknown)
- * @fidelity ADAPTED
- * @deviation DEV-007
- * @deviation DEV-009
+ * Behavioral review: tracking/behavior/0x4f0e9.json
  */
-__declspec(naked)
-int32_t Lisa_ExecuteRasterCommands(void)
+int32_t Lisa_ExecuteRasterCommands(const volatile MenuRasterContext *context)
 {
-    enum { CLEAR_RESULT_BYTES = offsetof(LisaRasterClearCursor, next_command) -
-                                offsetof(LisaRasterClearCursor, output) };
-    /* ESI carries the context, then the packet. EDI carries the next list
-     * slot. PUSHAD remains live across every indirect threaded transfer. */
-    __asm {
-        pushad
-        mov g_lisaRasterActiveContext, esi
-        mov edi, [esi]MenuRasterContext.command_list
-        mov g_lisaRasterInitialList, edi
-        mov eax, [esi]MenuRasterContext.framebuffer
-        mov ebx, [esi]MenuRasterContext.lookup
-        mov g_lisaRasterCommandFrame, eax
-        mov g_lisaRasterCommandLookup, ebx
-        mov eax, [esi]MenuRasterContext.left
-        mov ebx, [esi]MenuRasterContext.top
-        mov g_lisaRasterCommandClip.left, eax
-        mov g_lisaRasterCommandClip.top, ebx
-        mov g_lisaRasterClipLeftBound, eax
-        shl eax, 8
-        mov g_lisaRasterClipTopRow, ebx
-        shl ebx, 8
-        mov g_lisaRasterPointClip.left8_8, eax
-        mov g_lisaRasterPointClip.top8_8, ebx
-        mov g_lisaRasterClipLeftFixed, eax
-        mov g_lisaRasterClipTopBound, ebx
-        mov eax, [esi]MenuRasterContext.right
-        mov ebx, [esi]MenuRasterContext.bottom
-        mov g_lisaRasterCommandClip.right, eax
-        mov g_lisaRasterCommandClip.bottom, ebx
-        inc eax
-        inc ebx
-        mov g_lisaRasterClipRightEnd, eax
-        shl eax, 8
-        mov g_lisaRasterClipBottomRow, ebx
-        mov g_lisaRasterClipRightBound, eax
-        dec eax
-        shl ebx, 8
-        mov g_lisaRasterPointClip.right8_8, eax
-        mov g_lisaRasterClipBottomBound, ebx
-        dec ebx
-        mov g_lisaRasterPointClip.bottom8_8, ebx
-    next_command:
-        mov esi, [edi]
-        mov g_lisaRasterActiveCommand, esi
-        add edi, 4
-        cmp esi, 0
-        je short list_finished
-        mov eax, [esi]
-        jmp dword ptr g_lisaRasterCommandDispatch[eax*4]
-    list_finished:
-        popad
-        xor eax, eax
-        ret
-    invalid_command:
-        popad
-        mov eax, -1
-        ret
-    draw_quad:
-        call Lisa_DrawRasterTransformedQuad
-        jmp next_command
-    draw_textured:
-        push edi
-        mov eax, esi
-        push esi
-        call Lisa_DrawRasterTexturedTriangle
-        pop eax
-        pop edi
-        jmp next_command
-    draw_wrapped:
-        push edi
-        mov eax, esi
-        push esi
-        call Lisa_DrawRasterWrappedUvTriangle
-        pop eax
-        pop edi
-        jmp next_command
-    draw_composited:
-        push edi
-        mov eax, esi
-        push esi
-        call Lisa_DrawRasterCompositedTriangle
-        pop eax
-        pop edi
-        jmp next_command
-    draw_lookup_triangle:
-        push esi
-        call Lisa_DrawRasterLookupTriangle
-        pop eax
-        jmp next_command
-    draw_perspective:
-        push edi
-        mov eax, esi
-        push esi
-        call Lisa_DrawRasterPerspectiveTriangle
-        pop eax
-        pop edi
-        jmp next_command
-    draw_flat_triangle:
-        push esi
-        call Lisa_DrawRasterFlatTriangle
-        pop eax
-        jmp next_command
-    draw_shaded_triangle:
-        push esi
-        call Lisa_DrawRasterShadedTriangle
-        pop eax
-        jmp next_command
-        /* The remaining threaded loop owns the private command ABI. Restore
-         * its live registers around the typed point and clear entries. */
-    draw_point:
-        push edx
-        push ecx
-        push esi
-        call Lisa_DrawRasterPoint
-        pop esi
-        pop ecx
-        pop edx
-        jmp next_command
-    draw_lookup_point:
-        push edx
-        push ecx
-        push esi
-        call Lisa_DrawRasterLookupPoint
-        pop esi
-        pop ecx
-        pop edx
-        jmp next_command
-    clear_rectangle:
-        push edi
-        sub esp, CLEAR_RESULT_BYTES
-        push esi
-        push esp
-        call Lisa_ClearRasterCommand
-        pop eax
-        pop esi
-        pop eax
-        pop ebx
-        pop edx
-        pop ecx
-        pop edi
-        jmp next_command
+    const void * const *list;
+    int32_t left, top, right, bottom;
+    uint32_t right_end, bottom_end;
+    int32_t right_fixed, bottom_fixed;
+
+    g_lisaRasterActiveContext = context;
+    list = (const void * const *)(uintptr_t)context->command_list;
+    g_lisaRasterInitialList = list;
+    g_lisaRasterCommandFrame = context->framebuffer;
+    g_lisaRasterCommandLookup = context->lookup;
+
+    left = context->left;
+    top = context->top;
+    g_lisaRasterCommandClip.left = left;
+    g_lisaRasterCommandClip.top = top;
+    g_lisaRasterClipLeftBound = left;
+    g_lisaRasterClipTopRow = top;
+    g_lisaRasterPointClip.left8_8 = (int32_t)((uint32_t)left << 8);
+    g_lisaRasterPointClip.top8_8 = (int32_t)((uint32_t)top << 8);
+    g_lisaRasterClipLeftFixed = (int32_t)((uint32_t)left << 8);
+    g_lisaRasterClipTopBound = (int32_t)((uint32_t)top << 8);
+
+    right = context->right;
+    bottom = context->bottom;
+    g_lisaRasterCommandClip.right = right;
+    g_lisaRasterCommandClip.bottom = bottom;
+    right_end = (uint32_t)right + 1u;
+    bottom_end = (uint32_t)bottom + 1u;
+    g_lisaRasterClipRightEnd = (int32_t)right_end;
+    g_lisaRasterClipBottomRow = (int32_t)bottom_end;
+    right_fixed = (int32_t)(right_end << 8);
+    bottom_fixed = (int32_t)(bottom_end << 8);
+    g_lisaRasterClipRightBound = right_fixed;
+    g_lisaRasterPointClip.right8_8 = (int32_t)((uint32_t)right_fixed - 1u);
+    g_lisaRasterClipBottomBound = bottom_fixed;
+    g_lisaRasterPointClip.bottom8_8 = (int32_t)((uint32_t)bottom_fixed - 1u);
+
+    for (;;) {
+        const void *command = *list;
+        g_lisaRasterActiveCommand = command;
+        ++list;
+        if (command == NULL) {
+            return 0;
+        }
+        switch (*(const uint32_t *)command) {
+        case 0:
+            {
+                LisaRasterClearCursor cursor;
+                cursor.command = (const LisaRasterClearCommand *)command;
+                cursor.output = NULL;
+                cursor.color_word = 0u;
+                cursor.block_remaining = 0u;
+                cursor.shade = NULL;
+                cursor.next_command = (const LisaRasterClearCommand * const *)list;
+                Lisa_ClearRasterCommand(&cursor);
+            }
+            break;
+        case 1:
+            Lisa_DrawRasterPoint((const LisaRasterPointCommand *)command);
+            break;
+        case 2:
+            Lisa_DrawRasterLookupPoint((const LisaRasterLookupPointCommand *)command);
+            break;
+        case 7:
+            Lisa_DrawRasterTransformedQuad((const LisaRasterQuadCommand *)command);
+            break;
+        case 11:
+            Lisa_DrawRasterFlatLine((const LisaRasterFlatLineCommand *)command);
+            break;
+        case 12:
+            Lisa_DrawRasterShadedLine((const LisaRasterShadedLineCommand *)command);
+            break;
+        case 13:
+            Lisa_DrawRasterLookupLine((const LisaRasterLookupLineCommand *)command);
+            break;
+        case 15:
+            Lisa_DrawRasterFlatTriangle((const LisaRasterFlatTriangleCommand *)command);
+            break;
+        case 16:
+            Lisa_DrawRasterShadedTriangle((const LisaRasterShadedTriangleCommand *)command);
+            break;
+        case 17:
+            Lisa_DrawRasterTexturedTriangle((const LisaRasterTexturedCommand *)command);
+            break;
+        case 18:
+            Lisa_DrawRasterCompositedTriangle((const LisaRasterCompositedCommand *)command);
+            break;
+        case 19:
+            Lisa_DrawRasterLookupTriangle((const LisaRasterLookupTriangleCommand *)command);
+            break;
+        case 20:
+        case 21:
+            Lisa_DrawRasterPerspectiveTriangle((const LisaRasterPerspectiveTriangleCommand *)command);
+            break;
+        case 22:
+            Lisa_DrawRasterWrappedUvTriangle((const LisaRasterTexturedCommand *)command);
+            break;
+        default:
+            return -1;
+        }
     }
 }
 

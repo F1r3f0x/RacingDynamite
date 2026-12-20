@@ -2113,33 +2113,11 @@ void Race_DrawDebugCoords(void)
 }
 
 /* @original Race_ExecuteRasterCommands (IGN_WIN.EXE @ 0x00438030, original source unknown)
- * @fidelity ADAPTED
- * @deviation DEV-007
+ * Behavioral review: tracking/behavior/0x38030.json
  */
-/* The inner pair of saves brackets the private ESI call in both wrappers. */
-__declspec(naked)
 int32_t Race_ExecuteRasterCommands(const volatile MenuRasterContext *context)
 {
-    __asm {
-        push ebp
-        mov ebp, esp
-        sub esp, 4
-        push esi
-        push edi
-        push esi
-        push edi
-        mov esi, [ebp + 8]
-        call Lisa_ExecuteRasterCommands
-        mov [ebp - 4], eax
-        pop edi
-        pop esi
-        mov eax, [ebp - 4]
-        pop edi
-        pop esi
-        mov esp, ebp
-        pop ebp
-        ret
-    }
+    return Lisa_ExecuteRasterCommands(context);
 }
 
 extern uint8_t * volatile g_variable525E94; /* VA 0x00525E94 */

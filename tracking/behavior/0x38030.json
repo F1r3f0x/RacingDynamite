@@ -1,0 +1,44 @@
+{
+  "rva": 229424,
+  "symbol": "Race_ExecuteRasterCommands",
+  "owner": "decomp/src/race.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "race-execute-raster-v1",
+  "scope": "Compare cdecl-to-ESI forwarding of MenuRasterContext and exact return status propagation (0, -1, positive, negative, NULL context) against 0x438030. Mutate return value by +1.",
+  "assumptions": [
+    "Windows x86 cdecl ABI with valid pointers and masked FP exceptions."
+  ],
+  "exclusions": [
+    "Arbitrary faulting pointers and end-to-end gameplay."
+  ],
+  "fixtures": {
+    "tests/race_raster_bridge/run.py": "a96e8f9365dce54ff858e85b013f78b6453cf99480b4170c020df5c6902f3900",
+    "tests/race_raster_bridge/caller.c": "c1f9f01467a0a5d7b9cb11b00f93a1617eb680d6d6f5c16455ba6e3f1e1eaafe",
+    "tests/integer_edges/run.py": "358d6a88b96fca49e4da817f5f6766bd7e94ef09abccff1404cb66cbf3b25dfb",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_harness_v2.py": "6d1d0b94e244847d7cf02e4edf0c2e385d6382aacfc1a9dddf38cfc4b44f2715",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82",
+    "tools/matching_core.py": "56bd7503aa01043143cef4193d8fdb48a2b4a35598776716fec28171c6c1d42c",
+    "tools/vendor_runtime.py": "746ce6e23d58a049150d14a811f75c2ea5fd51916817ee276c593271e7aca17b",
+    "tools/windows_tracking.py": "9c9c4fcf86246173048f5aab5f50ab1eba1218f6567c207fe91b8a574a701a38",
+    "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
+  },
+  "review": {
+    "commit": "6f6f5bd0358a6efd6c2eb95b0656f45100fc7d68",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/raster-dispatcher-lines-v1",
+    "result": "build/race-raster-bridge/d8786e91d2f94fc1a7a49c2674ff2348/result.json",
+    "result_sha256": "92fba6857ba24ddff4879b8bb171d5cc11c867cb3a3364df843e88aa38f38941",
+    "owner_sha256": "0a862ac254d2c18a6f776f45bda08a34690cf62958019d6698d0348afce84ba8",
+    "link_report_sha256": "19cb2de1786cb336ecbdb77964973286be7b26f549d7fa11f8dc70f5afbdb200",
+    "cases_sha256": "d6954f0fd3081540cac959db9730da01008d0c840da3f754c7c8cd190df3105b",
+    "cases": 4,
+    "mutation_detections": 4,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 1
+    }
+  }
+}

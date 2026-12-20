@@ -1,0 +1,21 @@
+{
+  "menu-execute-raster-v1": {
+    "rva": "0xc720",
+    "coff_symbol": "_Menu_ExecuteRasterCommands",
+    "runner": "tests/menu_raster_bridge/run.py",
+    "fixtures": [
+      "tests/menu_raster_bridge/caller.c",
+      "tests/integer_edges/run.py",
+      "tests/table_init/contract.py",
+      "tools/port_harness_v2.py",
+      "tools/port_leaf_contract.py",
+      "tools/lisa_port_contract.py",
+      "tools/matching_core.py",
+      "tools/vendor_runtime.py",
+      "tools/windows_tracking.py",
+      "tools/build_directplay_imports.py"
+    ],
+    "evidence_dir": "build/menu-raster-bridge",
+    "negative_exit": 1
+  }
+}

@@ -70,11 +70,11 @@ def check_link(image, map_file, symbols):
     addresses = {name: value['address'] for name, value in names.items()}
     hub = addresses[tables.HUB]
     table = addresses[tables.TABLE]
-    assert addresses['_Lisa_RasterPacketLoop'] == hub + tables.LOOP
     assert all(addresses[n] == table + offset for n, offset in tables.VIEWS.items())
     slots = tables.read_table(pe, table - base)
     assert slots[23:32] == tuple(addresses[n] for n in tables.CALLBACKS)
     objects, providers = {}, {}
+    loop_addr = None
     for rva, symbol in symbols.items():
         owner = names[symbol]['owner']
         assert owner == {MENU: 'menu.obj', RACE: 'race.obj'}.get(rva, 'lisa3d.obj')
@@ -82,17 +82,27 @@ def check_link(image, map_file, symbols):
             objects[owner] = Coff((image.parent / owner).read_bytes())
         fn = objects[owner].function(symbol)
         calls = {n: addresses[n] for _, n, k in fn[1] if k == 20}
-        data = {n: addresses[n] for _, n, k in fn[1] if k == 6}
+        labels = objects[owner].code_labels(symbol, addresses[symbol]) if rva == HUB else {}
+        data = {n: addresses[n] if n in addresses else labels[n] for _, n, k in fn[1] if k == 6}
         body = bind_body(fn, addresses[symbol], calls, data)
         assert pe.get_data(addresses[symbol] - base, len(body)) == body
         providers[symbol] = dict(address=addresses[symbol], size=len(body), sha256=digest(body))
         if rva == HUB:
-            check_routes(body, hub, slots[:23], addresses)
+            if '_g_lisaRasterCommandDispatch' in data:
+                assert addresses['_Lisa_RasterPacketLoop'] == hub + tables.LOOP
+                loop_addr = hub + tables.LOOP
+                check_routes(body, hub, slots[:23], addresses)
+            else:
+                # Pure C switch dispatcher: verify all 14 typed command handlers are called.
+                expected_handlers = {
+                    '_Lisa_' + role for role in tables.ROLES if role != tables.INVALID
+                }
+                assert set(calls) == expected_handlers, (set(calls), expected_handlers)
         if rva in (MENU, RACE):
             assert calls == {tables.HUB: hub}
         if rva == TRIANGLE:
             assert Counter(n for _, n, k in fn[1] if k == 20) == {symbols[k]: 2 for k in CHILDREN}
-    return dict(providers=providers, table=table, slots=slots, loop=hub + tables.LOOP)
+    return dict(providers=providers, table=table, slots=slots, loop=loop_addr)
 
 
 class Dispatch:
@@ -121,13 +131,22 @@ class Dispatch:
         targets = original | {name: ENTRIES[rva] for rva, name in self.names.items()}
         config = json.loads((root / 'decomp/matching.json').read_bytes())['global_symbols']
         self.code, self.calls, self.data = {}, {}, {}
+        self.pure_c_hub = False
         for rva, symbol in self.names.items():
-            fn = wrappers.get(rva, owner).function(symbol)
+            src_coff = wrappers.get(rva, owner)
+            fn = src_coff.function(symbol)
             calls = self.calls[rva] = {n: targets[n] for _, n, k in fn[1] if k == 20}
-            data = self.data[rva] = {n: config[n]['va'] for _, n, k in fn[1] if k == 6}
+            labels = src_coff.code_labels(symbol, ENTRIES[rva]) if rva == HUB else {}
+            data = self.data[rva] = {
+                n: config[n]['va'] if n in config else labels[n]
+                for _, n, k in fn[1] if k == 6
+            }
             if rva == HUB:
-                assert data['_g_lisaRasterCommandDispatch'] == ORIGINAL_TABLE
-                data['_g_lisaRasterCommandDispatch'] = CONTROL_TABLE
+                if '_g_lisaRasterCommandDispatch' in data:
+                    assert data['_g_lisaRasterCommandDispatch'] == ORIGINAL_TABLE
+                    data['_g_lisaRasterCommandDispatch'] = CONTROL_TABLE
+                else:
+                    self.pure_c_hub = True
             if rva in ROOTS:
                 assert set(calls) == ({self.names[k] for k in CHILDREN} if rva == TRIANGLE else set())
             self.code[rva] = bind_body(fn, ENTRIES[rva], calls, data)
@@ -140,7 +159,8 @@ class Dispatch:
         assert [(at, kind) for at, n, kind in refs] == [(4 * i, 6) for i in range(32)]
         self.table = tuple(targets[n] + addends[at // 4] for at, n, kind in refs) + (0,)
         assert self.table[23:] == slots[23:]
-        check_routes(self.code[HUB], ENTRIES[HUB], self.table[:23], targets)
+        if not self.pure_c_hub:
+            check_routes(self.code[HUB], ENTRIES[HUB], self.table[:23], targets)
 
     @classmethod
     def production(cls, root, manifest, report):

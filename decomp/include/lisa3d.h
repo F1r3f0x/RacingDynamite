@@ -203,9 +203,7 @@ extern volatile LisaRasterFlatLineSteps g_lisaFlatLineSteps;
 extern volatile uint8_t g_lisaFlatLineColor;
 extern unsigned long g_lisaLookupLineTables[];
 extern unsigned long g_lisaShadedLineTables[];
-/* Threaded command ABI: ESI supplies the packet and EDI the command-list cursor. */
-typedef void LisaFlatLineEntry(void);
-extern LisaFlatLineEntry Lisa_DrawRasterFlatLine;
+void Lisa_DrawRasterFlatLine(const LisaRasterFlatLineCommand *command);
 
 typedef struct LisaRasterShadedLineCommand {
     uint32_t opcode;
@@ -245,10 +243,8 @@ extern volatile LisaRasterAttributeLineWork g_lisaShadedLineWork;
 extern volatile LisaRasterAttributeLineSteps g_lisaShadedLineSteps;
 extern volatile LisaRasterAttributeLineWork g_lisaLookupLineWork;
 extern volatile LisaRasterAttributeLineSteps g_lisaLookupLineSteps;
-typedef void LisaShadedLineEntry(void);
-extern LisaShadedLineEntry Lisa_DrawRasterShadedLine;
-typedef void LisaLookupLineEntry(void);
-extern LisaLookupLineEntry Lisa_DrawRasterLookupLine;
+void Lisa_DrawRasterShadedLine(const LisaRasterShadedLineCommand *command);
+void Lisa_DrawRasterLookupLine(const LisaRasterLookupLineCommand *command);
 
 #pragma pack(push, 1)
 typedef union LisaRasterTriangleX {
@@ -714,12 +710,10 @@ extern const volatile MenuRasterContext * volatile g_lisaRasterActiveContext;
 extern const void * const * volatile g_lisaRasterInitialList;
 extern const void * volatile g_lisaRasterActiveCommand;
 extern volatile uint32_t g_lisaRasterCommandDispatch[23];
-/* Private register entry. ESI supplies the context and EAX returns status. */
-typedef int32_t LisaRasterDispatcherEntry(void);
 #ifdef LISA_RASTER_DISPATCH_BYTE_VIEW
 extern const unsigned char Lisa_ExecuteRasterCommands[];
 #else
-extern LisaRasterDispatcherEntry Lisa_ExecuteRasterCommands;
+int32_t Lisa_ExecuteRasterCommands(const volatile MenuRasterContext *context);
 #endif
 
 extern uint8_t * volatile g_lisaRasterCommandFrame;

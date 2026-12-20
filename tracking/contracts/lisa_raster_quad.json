@@ -1,0 +1,21 @@
+{
+  "lisa-raster-quad-v1": {
+    "rva": "0x55648",
+    "coff_symbol": "_Lisa_DrawRasterTransformedQuad",
+    "runner": "tests/lisa_raster_quad/run.py",
+    "fixtures": [
+      "tests/lisa_raster_quad/caller.c",
+      "tests/integer_edges/run.py",
+      "tests/table_init/contract.py",
+      "tools/port_harness_v2.py",
+      "tools/port_leaf_contract.py",
+      "tools/lisa_port_contract.py",
+      "tools/matching_core.py",
+      "tools/vendor_runtime.py",
+      "tools/windows_tracking.py",
+      "tools/build_directplay_imports.py"
+    ],
+    "evidence_dir": "build/lisa-raster-quad",
+    "negative_exit": 1
+  }
+}

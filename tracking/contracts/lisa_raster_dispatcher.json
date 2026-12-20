@@ -1,0 +1,21 @@
+{
+  "lisa-raster-dispatcher-v1": {
+    "rva": "0x4f0e9",
+    "coff_symbol": "_Lisa_ExecuteRasterCommands",
+    "runner": "tests/lisa_raster_dispatcher/run.py",
+    "fixtures": [
+      "tests/lisa_raster_dispatcher/caller.c",
+      "tests/integer_edges/run.py",
+      "tests/table_init/contract.py",
+      "tools/port_harness_v2.py",
+      "tools/port_leaf_contract.py",
+      "tools/lisa_port_contract.py",
+      "tools/matching_core.py",
+      "tools/vendor_runtime.py",
+      "tools/windows_tracking.py",
+      "tools/build_directplay_imports.py"
+    ],
+    "evidence_dir": "build/lisa-raster-dispatcher",
+    "negative_exit": 2
+  }
+}

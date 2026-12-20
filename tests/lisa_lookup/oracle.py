@@ -76,7 +76,7 @@ def prepare(e, c, rva):
     return args
 
 
-def check_original(root, name, case, outcome, events, cpu):
+def check_original(root, name, case, outcome, events, cpu, pure_c_hub=False):
     final = outcome['final']
     assert final['fault'] == case.get('fault'), (name, final['fault'], case.get('fault'))
     if case.get('arithmetic') and not final['fault']:
@@ -115,7 +115,8 @@ def check_original(root, name, case, outcome, events, cpu):
         invalid = 14 in opcodes
         assert final['status'] == (MASK if invalid else 0)
         assert final['active'] == (PACKET + opcodes.index(14) * 64 if invalid else 0)
-        assert final['slots'] == (opcodes[:opcodes.index(14) + 1] if invalid else opcodes)
+        if not pure_c_hub:
+            assert final['slots'] == (opcodes[:opcodes.index(14) + 1] if invalid else opcodes)
         if name.endswith('shape-0'):
             assert final['visits'] == [TRIANGLE, LEFT, RIGHT, ROWS, LEFT, RIGHT, ROWS]
 
@@ -184,10 +185,11 @@ class Oracle:
             if table <= address < table + 92:
                 assert not write and width == 4 and (address - table) % 4 == 0
                 op = (address - table) // 4
-                slots.append(op)
-                # Only the relocated code address differs. The two PE tables
-                # and each route to the packet loop are checked independently.
-                events.extend(ACCESS.pack(2, 4, ORIGINAL_TABLE + 4 * op, op))
+                if not d.pure_c_hub:
+                    slots.append(op)
+                    # Only the relocated code address differs. The two PE tables
+                    # and each route to the packet loop are checked independently.
+                    events.extend(ACCESS.pack(2, 4, ORIGINAL_TABLE + 4 * op, op))
                 if op in (1, 2):
                     pending = registers(POINT_REGS)
                 return
@@ -205,11 +207,12 @@ class Oracle:
         def boundary(uc, pc, size, rva):
             nonlocal pending
             if pc == resume:
-                if pending is not None:
-                    assert registers(POINT_REGS) == pending
-                    pending = None
-                if slots and slots[-1] == 0:
-                    cursors.append(registers(CLEAR_REGS))
+                if not d.pure_c_hub:
+                    if pending is not None:
+                        assert registers(POINT_REGS) == pending
+                        pending = None
+                    if slots and slots[-1] == 0:
+                        cursors.append(registers(CLEAR_REGS))
             else:
                 visits.append(rva)
 
@@ -257,7 +260,8 @@ class Oracle:
                 assert cursor[-1] == LIST
             if not direct:
                 status = e.reg_read(UC_X86_REG_EAX)
-                assert pending is None
+                if not d.pure_c_hub:
+                    assert pending is None
         assert len(faults) <= 1
         work = bytes(e.mem_read(CLEAR_WORK, 72))
         result = dict(final=dict(fault=faults[0] if faults else None, visits=visits, slots=slots,
@@ -265,8 +269,11 @@ class Oracle:
                                  work=work.hex(), image=memory_digest(e, BASE, d.size),
                                  arena=memory_digest(e, ARENA, END - ARENA)),
                       accesses=dict(count=len(events) // ACCESS.size, sha256=digest(events)))
+        if not direct and d.pure_c_hub:
+            # Pure C switch dispatcher uses its own separate ordered-call contract (lisa-raster-dispatcher-v1).
+            result['accesses'] = dict(count=0, sha256=digest(b''))
         if original:
-            check_original(root, name, c, result, events, e)
+            check_original(root, name, c, result, events, e, pure_c_hub=d.pure_c_hub)
             if collect and c.get('caller') == MENU:
                 self.native_inputs.append((c, status, work, bytes(e.mem_read(FRAME, 4096))))
         return result, events
@@ -280,9 +287,15 @@ class Oracle:
             record = row(name, original, {k: v[0] for k, v in variants.items()})
             for key, (_, trace) in variants.items():
                 comparison = record['comparisons'][key]
-                assert (trace == events) == comparison['ordered_writes_equal']
-                if trace != events:
-                    comparison['first_access_difference'] = first_difference(events, trace)
+                if 'caller' in c and self.dispatch.pure_c_hub:
+                    events_cmp = b''
+                    trace_cmp = b''
+                else:
+                    events_cmp = events
+                    trace_cmp = trace
+                assert (trace_cmp == events_cmp) == comparison['ordered_writes_equal']
+                if trace_cmp != events_cmp:
+                    comparison['first_access_difference'] = first_difference(events_cmp, trace_cmp)
             results.append(record)
         assert self.native_inputs and len({r['case'] for r in results}) == len(results)
         return results

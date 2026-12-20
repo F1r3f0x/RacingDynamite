@@ -1,0 +1,44 @@
+{
+  "rva": 323817,
+  "symbol": "Lisa_ExecuteRasterCommands",
+  "owner": "decomp/src/lisa3d.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "lisa-raster-dispatcher-v1",
+  "scope": "Compare all 15 clip/context global writes (including negative bounds), NULL termination, all 8 invalid opcodes (3..6, 8..10, 14), and ordered calls across all 15 valid opcodes (0..22) including cursor->command on opcode 0 against 0x44f0e9. Mutate invalid return from -1 to -2.",
+  "assumptions": [
+    "Windows x86 cdecl ABI with valid pointers and masked FP exceptions."
+  ],
+  "exclusions": [
+    "Arbitrary faulting pointers and end-to-end gameplay."
+  ],
+  "fixtures": {
+    "tests/lisa_raster_dispatcher/run.py": "baef8614d44470a9a4b465ba108d03a9911d72d5983928fd6e72db65e078d5f0",
+    "tests/lisa_raster_dispatcher/caller.c": "a4e5869e2a39b33e01d7c6f6602131a7061d79b170937da11f90c50e7a392ae0",
+    "tests/integer_edges/run.py": "358d6a88b96fca49e4da817f5f6766bd7e94ef09abccff1404cb66cbf3b25dfb",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_harness_v2.py": "6d1d0b94e244847d7cf02e4edf0c2e385d6382aacfc1a9dddf38cfc4b44f2715",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82",
+    "tools/matching_core.py": "56bd7503aa01043143cef4193d8fdb48a2b4a35598776716fec28171c6c1d42c",
+    "tools/vendor_runtime.py": "746ce6e23d58a049150d14a811f75c2ea5fd51916817ee276c593271e7aca17b",
+    "tools/windows_tracking.py": "9c9c4fcf86246173048f5aab5f50ab1eba1218f6567c207fe91b8a574a701a38",
+    "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
+  },
+  "review": {
+    "commit": "6f6f5bd0358a6efd6c2eb95b0656f45100fc7d68",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/raster-dispatcher-lines-v1",
+    "result": "build/lisa-raster-dispatcher/ef73ca2d2f68405190ed6243c47b3e64/result.json",
+    "result_sha256": "13bf7d72ce13e31aa06ae0dd364c9dca220447507bf3ea86dad982ccc1d3fc09",
+    "owner_sha256": "4773f288ca3d6b9117377083a1b3a594c5d8102864d00539897b3486725b2df1",
+    "link_report_sha256": "19cb2de1786cb336ecbdb77964973286be7b26f549d7fa11f8dc70f5afbdb200",
+    "cases_sha256": "be7dc806efbb8a5b55afcaf3fdf63900e40954652d7432a3087268ca296a5c8b",
+    "cases": 12,
+    "mutation_detections": 9,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 2
+    }
+  }
+}

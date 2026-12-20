@@ -1,0 +1,45 @@
+{
+  "rva": 333639,
+  "symbol": "Lisa_DrawRasterFlatLine",
+  "owner": "decomp/src/lisa3d.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "lisa-flat-line-v1",
+  "scope": "Compare 41 flat-line cases (single pixel, horizontal/vertical, down/up steep/shallow quotients 1..4 and general, reversed x0>x1, subpixel negative endpoints, alternate width, all 6 clip/multi-edge clip and 4 cull branches) against 0x451747 including full framebuffer, g_lisaFlatLineColor, g_lisaFlatLineClipWork, and g_lisaFlatLineSteps. Mutate initial Bresenham err from 0x7fffu to 0x0000u.",
+  "assumptions": [
+    "Windows x86 cdecl ABI with valid pointers and masked FP exceptions."
+  ],
+  "exclusions": [
+    "Arbitrary faulting pointers and end-to-end gameplay."
+  ],
+  "fixtures": {
+    "tests/lisa_flat_line/run.py": "4c49bdf100d4ab1d1d4cb03f7f9d83b5d075c9f9eea0610a48f0158459be3eae",
+    "tests/lisa_flat_line/caller.c": "971e8e851d2f7c1f9c91a4902825e4449ae188f006017183ea20ee77d37d37ba",
+    "tests/lisa_line_common.py": "baba6c7109becddada66cd19579b6b44dfd83d7e66a2987d0f7ead2ba68b5092",
+    "tests/integer_edges/run.py": "358d6a88b96fca49e4da817f5f6766bd7e94ef09abccff1404cb66cbf3b25dfb",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_harness_v2.py": "6d1d0b94e244847d7cf02e4edf0c2e385d6382aacfc1a9dddf38cfc4b44f2715",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82",
+    "tools/matching_core.py": "56bd7503aa01043143cef4193d8fdb48a2b4a35598776716fec28171c6c1d42c",
+    "tools/vendor_runtime.py": "746ce6e23d58a049150d14a811f75c2ea5fd51916817ee276c593271e7aca17b",
+    "tools/windows_tracking.py": "9c9c4fcf86246173048f5aab5f50ab1eba1218f6567c207fe91b8a574a701a38",
+    "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
+  },
+  "review": {
+    "commit": "6f6f5bd0358a6efd6c2eb95b0656f45100fc7d68",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/raster-dispatcher-lines-v1",
+    "result": "build/lisa-flat-line/9deabdded62a46c28fc4d5764a42366c/result.json",
+    "result_sha256": "f6c22645ab3ae75d6f48482d687f5bc7673042714b72da9e289804309392f0f1",
+    "owner_sha256": "4773f288ca3d6b9117377083a1b3a594c5d8102864d00539897b3486725b2df1",
+    "link_report_sha256": "19cb2de1786cb336ecbdb77964973286be7b26f549d7fa11f8dc70f5afbdb200",
+    "cases_sha256": "bd05907501c7f8bb4c9e2da0020650f798af8757199f59251974e15e38ca6ab5",
+    "cases": 41,
+    "mutation_detections": 23,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 1
+    }
+  }
+}

@@ -39,16 +39,16 @@
     "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82",
     "tools/matching_core.py": "56bd7503aa01043143cef4193d8fdb48a2b4a35598776716fec28171c6c1d42c",
     "tools/vendor_runtime.py": "746ce6e23d58a049150d14a811f75c2ea5fd51916817ee276c593271e7aca17b",
-    "tools/lisa_command_tables.py": "3a5591a1343d33b6a89f9cf0737dbe38f33d072ad4fae8b08d5824a1b44c36f2"
+    "tools/lisa_command_tables.py": "5fe7eb1a455e7cdc87d6480045e3d3a3808695e9baece1c2cbe0772db14c05ea"
   },
   "review": {
-    "commit": "f2b201d9b62d24836d9c75655e75721f4208ea1a",
+    "commit": "6f6f5bd0358a6efd6c2eb95b0656f45100fc7d68",
     "source_snapshot_kind": "tree",
-    "source_ref": "refs/candidates/lisa-visible-submeshes/f2b201d9b62d24836d9c75655e75721f4208ea1a",
-    "result": "build/lisa-depth-blend/cce0f8c7710b463aa241b661bcd3d29d/result.json",
-    "result_sha256": "f74767dc2e621771fc8418c94f2dce6aa62e74cf1d9fb3a8c9871ebd64b28445",
-    "owner_sha256": "9e1a80740bedbf7182764b19e68c1d142127962e6731427a7e9948359c351527",
-    "link_report_sha256": "2cd5e482c2e90b670e00e4ffe9cca6fb85daa46d9c6c902e56051d1376199c89",
+    "source_ref": "refs/candidates/raster-dispatcher-lines-v1",
+    "result": "build/lisa-depth-blend/eb8b4b80d2cb4186bb1be33badc14255/result.json",
+    "result_sha256": "642d1c93ef0dd5126021095bec2196d0a6ebf256c8498e3a9e9c2e08681bf8c0",
+    "owner_sha256": "4773f288ca3d6b9117377083a1b3a594c5d8102864d00539897b3486725b2df1",
+    "link_report_sha256": "19cb2de1786cb336ecbdb77964973286be7b26f549d7fa11f8dc70f5afbdb200",
     "cases_sha256": "c71c6074877d5c3846d645359a26ba9f51fc3991ad723f755c4b95cf84659e0b",
     "cases": 1982,
     "mutation_detections": 277,

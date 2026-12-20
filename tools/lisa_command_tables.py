@@ -208,10 +208,14 @@ def bind_packet_loop(raw):
     coff = Coff(raw)
     records = [(i, s) for i, s in coff.symbols.items()]
     hub, = [s for _, s in records if s['name'] == HUB and s['section'] > 0]
-    label, = [s for _, s in records if s['name'].startswith('$next_command$')
+    labels = [s for _, s in records if s['name'].startswith('$next_command$')
               and s['section'] == hub['section'] and s['storage'] == 6]
-    index, = [i for i, s in records if s['name'] == '_Lisa_RasterPacketLoop'
-              and s['section'] == 0 and s['value'] == 0 and s['storage'] == 2 and not s['aux']]
+    indices = [i for i, s in records if s['name'] == '_Lisa_RasterPacketLoop'
+               and s['section'] == 0 and s['value'] == 0 and s['storage'] == 2 and not s['aux']]
+    if not labels and not indices:
+        return bytes(raw)
+    label, = labels
+    index, = indices
     if label['value'] != hub['value'] + LOOP:
         raise ValueError('Packet-loop label disagrees with the verified dispatcher')
     # LINK 4.2 requires the dispatcher key to be the first public in its COMDAT.
