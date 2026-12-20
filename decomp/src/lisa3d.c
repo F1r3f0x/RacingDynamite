@@ -5864,960 +5864,336 @@ typedef char Lisa_RowAsm_VertexWork_x8_8[(offsetof(LisaRasterPerspectiveVertexWo
  * These offsets name original instruction starts, not callable C entry points.
  * See windows_lisa_perspective_native_matching.md for ABI/CFG/FP evidence.
  */
-#define LISA_PERSPECTIVE_ROW_ADVANCE 475
-#define LISA_PERSPECTIVE_COMPOSITE_ENTRY 1084
 void Lisa_DrawPerspectiveRowsSampling(void);
 
-/* @original Lisa_DrawPerspectiveRows (IGN_WIN.EXE @ 0x004537DC, original source unknown)
- * @fidelity EXACT
- * Original private ABI: EBP is preserved; EBX/ESI/EDI are working registers.
- * Integer carries, x87 stack/rounding and fault order require symbolic assembly.
- */
-__declspec(naked)
-void Lisa_DrawPerspectiveRows(void)
+static int32_t Lisa_PerspectiveRoundEven(float value)
 {
-    volatile LisaRasterPerspectiveRowWork *row;
-    volatile LisaRasterPerspectiveRowProgress *progress;
-    const volatile LisaRasterPerspectiveGradientWork *gradient;
-    const volatile LisaRasterPerspectiveVertexWork *current;
-    uint32_t value, other, u, v, old_u, old_v;
-    uint32_t output, page, lookup, width, blocks, tail, packed, step;
-    uint32_t next_u, next_v, u_step, v_step, index, pixel, group, groups, word;
-    uint32_t sample_address, old_fraction, fraction, integer_step, carry;
-    uint32_t sample0, sample1, destination0, destination1, result0, result1;
-    uint32_t composite;
-    __asm {
-        push ebp
-        fwait
-        fninit
-        fnstcw word ptr [g_lisaSavedControlWord]
-        mov ax, word ptr [g_lisaSavedControlWord]
-        and ax, 0xfcff
-        mov word ptr [g_lisaPrecisionControlWord], ax
-        fldcw word ptr [g_lisaPrecisionControlWord]
-        mov eax, dword ptr [g_lisaPerspectiveShortY]
-        cmp eax, dword ptr [g_lisaPerspectiveRowProgress + 12]
-        jg perspective_done
-        mov eax, dword ptr [g_lisaPerspectiveRowProgress + 16]
-        add eax, dword ptr [g_lisaPerspectiveCurrentVertex + 4]
-        shr eax, 8
-        mul dword ptr [g_lisaRasterizerWidth]
-        add eax, dword ptr [g_lisaRasterCommandFrame]
-        sub eax, dword ptr [g_lisaRasterizerWidth]
-        mov dword ptr [g_lisaPerspectiveRowWork + 12], eax
-        jmp short perspective_row_start
-perspective_next_row:
-        mov eax, dword ptr [g_lisaRasterizerWidth]
-        add dword ptr [g_lisaPerspectiveRowWork + 12], eax
-/* Interpolate both edges and depth at the current long/short fractions. */
-perspective_row_start:
-        fld dword ptr [g_lisaPerspectiveRowProgress + 20]
-        fld st(0)
-        fild dword ptr [g_lisaPerspectiveShortY]
-        fild dword ptr [g_lisaPerspectiveRowProgress + 16]
-        fmul dword ptr [g_lisaPerspectiveGradientWork]
-        fxch st(1)
-        fmul dword ptr [g_lisaPerspectiveGradientWork + 4]
-        fxch st(1)
-        fiadd dword ptr [g_lisaPerspectiveCurrentVertex]
-        fxch st(1)
-        fiadd dword ptr [g_lisaPerspectiveShortEdge]
-        fxch st(1)
-        fistp dword ptr [g_lisaPerspectiveRowWork + 24]
-        fistp dword ptr [g_lisaPerspectiveRowWork + 68]
-        fmul dword ptr [g_lisaPerspectiveGradientWork + 12]
-        fadd dword ptr [g_lisaPerspectiveGradientWork + 8]
-        fdivp st(1), st(0)
-        test dword ptr [g_lisaPerspectiveGradientWork + 48], 0xffffffff
-        jne short perspective_upper_on_left
-        mov eax, dword ptr [g_lisaPerspectiveRowWork + 24]
-        mov ebx, dword ptr [g_lisaRasterClipLeftFixed]
-        cmp eax, dword ptr [g_lisaRasterClipRightBound]
-        jge perspective_skip_fraction
-        cmp ebx, dword ptr [g_lisaPerspectiveRowWork + 68]
-        jg perspective_skip_fraction
-        jmp short perspective_measure_span
-perspective_upper_on_left:
-        mov eax, dword ptr [g_lisaPerspectiveRowWork + 24]
-        mov ebx, dword ptr [g_lisaRasterClipRightBound]
-        cmp eax, dword ptr [g_lisaRasterClipLeftFixed]
-        jl perspective_skip_fraction
-        cmp ebx, dword ptr [g_lisaPerspectiveRowWork + 68]
-        jle perspective_skip_fraction
-perspective_measure_span:
-        sar eax, 8
-        mov ebx, dword ptr [g_lisaPerspectiveRowWork + 68]
-        sar ebx, 8
-        sub eax, ebx
-        je perspective_skip_fraction
-        fild dword ptr [g_lisaPerspectiveGradientWork + 40]
-        fild dword ptr [g_lisaPerspectiveGradientWork + 28]
-        fild dword ptr [g_lisaPerspectiveGradientWork + 24]
-        fmul st(0), st(3)
-        fild dword ptr [g_lisaPerspectiveCurrentVertex + 12]
-        fxch st(2)
-        fmul st(0), st(4)
-        fild dword ptr [g_lisaPerspectiveCurrentVertex + 16]
-        fxch st(4)
-        fmul st(0), st(5)
-        fild dword ptr [g_lisaPerspectiveCurrentVertex + 8]
-        fxch st(4)
-        faddp st(3), st(0)
-        fxch st(1)
-        faddp st(4), st(0)
-        faddp st(2), st(0)
-        fistp dword ptr [g_lisaPerspectiveStartUv]
-        fxch st(1)
-        fistp dword ptr [g_lisaPerspectiveStartUv + 4]
-        fistp dword ptr [g_lisaPerspectiveRowWork + 52]
-        fstp dword ptr [g_lisaPerspectiveScratch]
-        fld dword ptr [g_lisaPerspectiveShortFraction]
-        fld st(0)
-        fmul dword ptr [g_lisaPerspectiveGradientWork + 20]
-        fadd dword ptr [g_lisaPerspectiveGradientWork + 16]
-        fdivp st(1), st(0)
-        fild dword ptr [g_lisaPerspectiveGradientWork + 44]
-        fild dword ptr [g_lisaPerspectiveGradientWork + 36]
-        fild dword ptr [g_lisaPerspectiveGradientWork + 32]
-        fmul st(0), st(3)
-        fild dword ptr [g_lisaPerspectiveShortEdge + 12]
-        fxch st(2)
-        fmul st(0), st(4)
-        fild dword ptr [g_lisaPerspectiveShortEdge + 16]
-        fxch st(4)
-        fmul st(0), st(5)
-        fild dword ptr [g_lisaPerspectiveShortEdge + 8]
-        fxch st(4)
-        faddp st(3), st(0)
-        fxch st(1)
-        faddp st(4), st(0)
-        faddp st(2), st(0)
-        fistp dword ptr [g_lisaPerspectiveRowWork]
-        fxch st(1)
-        fistp dword ptr [g_lisaPerspectiveRowWork + 4]
-        fistp dword ptr [g_lisaPerspectiveRowWork + 56]
-        fstp dword ptr [g_lisaPerspectiveScratch]
-        jmp short perspective_orient_edges
-perspective_skip_fraction:
-        fstp dword ptr [g_lisaPerspectiveScratch]
-perspective_advance:
-        add dword ptr [g_lisaPerspectiveRowProgress + 16], 0x100
-        add dword ptr [g_lisaPerspectiveShortY], 0x100
-        fild dword ptr [g_lisaPerspectiveRowProgress + 16]
-        fmul dword ptr [g_lisaPerspectiveLongEdgeScale]
-        fstp dword ptr [g_lisaPerspectiveRowProgress + 20]
-        fild dword ptr [g_lisaPerspectiveShortY]
-        fmul dword ptr [g_lisaPerspectiveUpperEdgeScale]
-        fstp dword ptr [g_lisaPerspectiveShortFraction]
-        mov eax, dword ptr [g_lisaPerspectiveShortY]
-        cmp eax, dword ptr [g_lisaPerspectiveRowProgress + 12]
-        jg short perspective_done
-        jmp perspective_next_row
-perspective_done:
-        fwait
-        fninit
-        fldcw word ptr [g_lisaSavedControlWord]
-        fwait
-        pop ebp
-        ret
-/* Reorient the two real edges before left/right clip correction. */
-perspective_orient_edges:
-        test dword ptr [g_lisaPerspectiveGradientWork + 48], 0xffffffff
-        jne short perspective_oriented_edges
-        mov eax, dword ptr [g_lisaPerspectiveRowWork + 52]
-        mov ebx, dword ptr [g_lisaPerspectiveRowWork + 56]
-        mov dword ptr [g_lisaPerspectiveRowWork + 52], ebx
-        mov dword ptr [g_lisaPerspectiveRowWork + 56], eax
-        mov eax, dword ptr [g_lisaPerspectiveRowWork + 24]
-        mov ecx, dword ptr [g_lisaPerspectiveRowWork + 68]
-        mov dword ptr [g_lisaPerspectiveRowWork + 24], ecx
-        mov dword ptr [g_lisaPerspectiveRowWork + 68], eax
-        mov eax, dword ptr [g_lisaPerspectiveStartUv]
-        mov ebx, dword ptr [g_lisaPerspectiveStartUv + 4]
-        mov ecx, dword ptr [g_lisaPerspectiveRowWork]
-        mov edx, dword ptr [g_lisaPerspectiveRowWork + 4]
-        mov dword ptr [g_lisaPerspectiveStartUv], ecx
-        mov dword ptr [g_lisaPerspectiveStartUv + 4], edx
-        mov dword ptr [g_lisaPerspectiveRowWork], eax
-        mov dword ptr [g_lisaPerspectiveRowWork + 4], ebx
-perspective_oriented_edges:
-        mov eax, dword ptr [g_lisaPerspectiveRowWork + 24]
-        sub eax, dword ptr [g_lisaPerspectiveRowWork + 68]
-        mov dword ptr [g_lisaPerspectiveRowWork + 76], eax
-        mov eax, dword ptr [g_lisaPerspectiveStartUv]
-        mov ebx, dword ptr [g_lisaPerspectiveStartUv + 4]
-        mov dword ptr [g_lisaPerspectiveBaseUv], eax
-        mov dword ptr [g_lisaPerspectiveBaseUv + 4], ebx
-        fild dword ptr [g_lisaPerspectiveRowWork + 56]
-        fidiv dword ptr [g_lisaPerspectiveRowWork + 52]
-        mov eax, dword ptr [g_lisaPerspectiveRowWork]
-        mov ebx, dword ptr [g_lisaPerspectiveRowWork + 4]
-        sub eax, dword ptr [g_lisaPerspectiveStartUv]
-        sub ebx, dword ptr [g_lisaPerspectiveStartUv + 4]
-        mov dword ptr [g_lisaPerspectiveRowProgress + 4], eax
-        mov dword ptr [g_lisaPerspectiveRowProgress + 8], ebx
-        mov eax, dword ptr [g_lisaPerspectiveRowWork + 56]
-        sub eax, dword ptr [g_lisaPerspectiveRowWork + 52]
-        mov dword ptr [g_lisaPerspectiveRowWork + 88], eax
-        mov eax, dword ptr [g_lisaPerspectiveRowWork + 24]
-        mov ebx, dword ptr [g_lisaPerspectiveRowWork + 68]
-        mov ecx, dword ptr [g_lisaRasterClipLeftFixed]
-        cmp ebx, ecx
-        jg short perspective_left_clipped
-        mov ebx, ecx
-        add ebx, 0x10
-perspective_left_clipped:
-        mov dword ptr [g_lisaPerspectiveRowWork + 68], ebx
-        and ebx, 0xffffff00
-        add ebx, 0x100
-        sub eax, ebx
-        mov dword ptr [g_lisaPerspectiveRowWork + 48], eax
-        fld st(0)
-        fimul dword ptr [g_lisaPerspectiveRowWork + 76]
-        fstp dword ptr [g_lisaPerspectiveRowWork + 80]
-        fchs
-        fld1
-        faddp st(1), st(0)
-        fstp dword ptr [g_lisaPerspectiveRowWork + 84]
-        mov eax, dword ptr [g_lisaPerspectiveRowWork + 24]
-        mov ebx, eax
-        and eax, 0xff
-        mov dword ptr [g_lisaPerspectiveRowWork + 44], eax
-        mov ecx, dword ptr [g_lisaRasterClipRightBound]
-        cmp ebx, ecx
-        jl short perspective_right_clipped
-        mov eax, dword ptr [g_lisaPerspectiveRowWork + 24]
-        mov dword ptr [g_lisaPerspectiveRowWork + 24], ecx
-        and ecx, 0xffffff00
-        sub eax, ecx
-        mov dword ptr [g_lisaPerspectiveRowWork + 44], eax
-perspective_right_clipped:
-        fild dword ptr [g_lisaPerspectiveRowWork + 44]
-        fld st(0)
-        fmul dword ptr [g_lisaPerspectiveRowWork + 84]
-        fadd dword ptr [g_lisaPerspectiveRowWork + 80]
-        fdivp st(1), st(0)
-        mov eax, dword ptr [g_lisaPerspectiveRowWork + 24]
-        shr eax, 8
-        mov ebx, dword ptr [g_lisaPerspectiveRowWork + 68]
-        shr ebx, 8
-        sub eax, ebx
-        jle perspective_skip_fraction
-        mov dword ptr [g_lisaPerspectiveRowWork + 32], eax
-        mov eax, dword ptr [g_lisaPerspectiveRowWork + 24]
-        and eax, 0xffffff00
-        sub eax, 0x100
-        mov dword ptr [g_lisaPerspectiveRowWork + 24], eax
-        fild dword ptr [g_lisaPerspectiveRowProgress + 4]
-        fild dword ptr [g_lisaPerspectiveRowProgress + 8]
-        fxch st(1)
-        fmul st(0), st(2)
-        fild dword ptr [g_lisaPerspectiveBaseUv]
-        fxch st(2)
-        fmul st(0), st(3)
-        fild dword ptr [g_lisaPerspectiveBaseUv + 4]
-        fxch st(2)
-        faddp st(3), st(0)
-        faddp st(1), st(0)
-        fxch st(1)
-        fistp dword ptr [g_lisaPerspectiveStartUv]
-        fistp dword ptr [g_lisaPerspectiveStartUv + 4]
-        fstp dword ptr [g_lisaPerspectiveScratch]
-        mov eax, dword ptr [g_lisaPerspectiveStartUv]
-        mov ebx, dword ptr [g_lisaPerspectiveStartUv + 4]
-        shl eax, 0x10
-        and ebx, 0xffff
-        or eax, ebx
-        mov dword ptr [g_lisaPerspectiveRowWork + 8], eax
-        mov eax, dword ptr [g_lisaPerspectiveTextureContext]
-        mov dword ptr [g_lisaPerspectiveRowWork + 20], eax
-        mov eax, dword ptr [g_lisaPerspectiveRowWork + 24]
-        cmp eax, dword ptr [g_lisaRasterClipRightBound]
-        jg short perspective_skip_pixels
-        mov eax, dword ptr [g_lisaPerspectiveRowWork + 32]
-        cmp eax, dword ptr [g_lisaRasterizerWidth]
-        jg short perspective_skip_pixels
-        test dword ptr [g_lisaPerspectiveTextureContext + 8], 1
-        jne short perspective_dispatch_composite
-        jmp Lisa_DrawPerspectiveRowsSampling
-perspective_dispatch_composite:
-        jmp Lisa_DrawPerspectiveRowsSampling + LISA_PERSPECTIVE_COMPOSITE_ENTRY
-perspective_skip_pixels:
-        jmp perspective_advance
-    }
+    /* Matches x87 FISTP round-to-nearest-even without calling __ftol. */
+    volatile LisaRasterPerspectiveScratch biased;
+    biased.real = value + (float)g_lisaPerspectiveRoundingBias;
+    return (int32_t)biased.bits - 0x4b400000;
 }
 
-/* Second complete region at453CC8, owned by Lisa_DrawPerspectiveRows. This
- * fragment shares the entry's saved EBP/return stack and returns only through
- * the first fragment; it is not a second conventional function or C API.
+static uint32_t Lisa_PerspectiveMagicBits(float value)
+{
+    volatile LisaRasterPerspectiveScratch biased;
+    biased.real = value + (float)g_lisaPerspectiveRoundingBias;
+    return biased.bits;
+}
+
+/* @original Lisa_DrawPerspectiveRows (IGN_WIN.EXE @ 0x004537DC, original source unknown)
+ * Pure C behavioral port of perspective-correct triangle row rasterization.
+ * Uses CRT 24-bit x87 precision matching Lisa_InitRasterizerPerspectiveTables.
  */
-__declspec(naked)
+void Lisa_DrawPerspectiveRows(void)
+{
+    volatile LisaRasterPerspectiveRowWork *row = &g_lisaPerspectiveRowWork;
+    volatile LisaRasterPerspectiveRowProgress *progress = &g_lisaPerspectiveRowProgress;
+    const volatile LisaRasterPerspectiveGradientWork *gradient = &g_lisaPerspectiveGradientWork;
+    const volatile LisaRasterPerspectiveVertexWork *current = &g_lisaPerspectiveCurrentVertex;
+    const volatile LisaRasterPerspectiveShortEdge *short_edge = &g_lisaPerspectiveShortEdge;
+    unsigned flags;
+    uint16_t word;
+    int32_t pixels, right_x, left_x;
+    uint32_t tmp, tmp2, rf;
+    float long_frac, short_frac, long_t, short_t, z_ratio, t_right;
+
+    flags = _control87(0, 0);
+    word = 0x0040;
+    if (flags & CrtFpInvalid)      word |= 0x0001;
+    if (flags & CrtFpDenormal)     word |= 0x0002;
+    if (flags & CrtFpDivideByZero) word |= 0x0004;
+    if (flags & CrtFpOverflow)     word |= 0x0008;
+    if (flags & CrtFpUnderflow)    word |= 0x0010;
+    if (flags & CrtFpInexact)      word |= 0x0020;
+    if (flags & CrtFpInfinity)     word |= 0x1000;
+    word |= (uint16_t)((flags & CrtFpRoundingMask) << 2);
+    if ((flags & CrtFpPrecisionMask) == CrtFpPrecision53)
+        word |= 0x0200;
+    else if ((flags & CrtFpPrecisionMask) != CrtFpPrecision24)
+        word |= 0x0300;
+    g_lisaSavedControlWord = word;
+    g_lisaPrecisionControlWord = (uint16_t)(word & 0xfcffu);
+    _control87(Lisa_CrtPrecision(g_lisaPrecisionControlWord), CrtFpPrecisionMask);
+
+    if ((int32_t)g_lisaPerspectiveShortY > (int32_t)progress->last_y8_8)
+        goto perspective_done;
+    row->frame_row = g_lisaRasterCommandFrame +
+        (int32_t)(((progress->long_y8_8 + current->y8_8) >> 8) * (uint32_t)g_lisaRasterizerWidth) -
+        g_lisaRasterizerWidth;
+
+    for (;;) {
+        long_frac = progress->long_fraction;
+        row->left_x8_8 = (uint32_t)Lisa_PerspectiveRoundEven(
+            (float)(int32_t)g_lisaPerspectiveShortY * gradient->upper_x_slope.real +
+            (float)(int32_t)short_edge->x8_8);
+        row->right_x8_8 = (uint32_t)Lisa_PerspectiveRoundEven(
+            (float)(int32_t)progress->long_y8_8 * gradient->long_x_slope +
+            (float)(int32_t)current->x8_8);
+        long_t = long_frac / (long_frac * gradient->long_depth_delta + gradient->long_depth_length);
+
+        if (gradient->upper_is_left == 0) {
+            if ((int32_t)row->right_x8_8 >= g_lisaRasterClipRightBound ||
+                g_lisaRasterClipLeftFixed > (int32_t)row->left_x8_8)
+                goto perspective_advance;
+        } else {
+            if ((int32_t)row->right_x8_8 < g_lisaRasterClipLeftFixed ||
+                g_lisaRasterClipRightBound <= (int32_t)row->left_x8_8)
+                goto perspective_advance;
+        }
+        if (((int32_t)row->right_x8_8 >> 8) == ((int32_t)row->left_x8_8 >> 8))
+            goto perspective_advance;
+
+        g_lisaPerspectiveStartUv.u = (uint32_t)Lisa_PerspectiveRoundEven(
+            long_t * (float)(int32_t)gradient->long_u_delta + (float)(int32_t)current->u_word);
+        g_lisaPerspectiveStartUv.v = (uint32_t)Lisa_PerspectiveRoundEven(
+            long_t * (float)(int32_t)gradient->long_v_delta + (float)(int32_t)current->v_word);
+        row->left_depth = (uint32_t)Lisa_PerspectiveRoundEven(
+            long_t * (float)(int32_t)gradient->long_z_delta + (float)(int32_t)current->depth_word);
+
+        short_frac = g_lisaPerspectiveShortFraction;
+        short_t = short_frac /
+            (short_frac * gradient->upper_depth_delta.real + gradient->upper_depth_length.real);
+        row->other_u = (uint32_t)Lisa_PerspectiveRoundEven(
+            short_t * (float)(int32_t)gradient->upper_u_delta + (float)(int32_t)short_edge->u_word);
+        row->other_v = (uint32_t)Lisa_PerspectiveRoundEven(
+            short_t * (float)(int32_t)gradient->upper_v_delta + (float)(int32_t)short_edge->v_word);
+        row->right_depth = (uint32_t)Lisa_PerspectiveRoundEven(
+            short_t * (float)(int32_t)gradient->upper_z_delta + (float)(int32_t)short_edge->depth_word);
+
+        if (gradient->upper_is_left == 0) {
+            tmp = row->left_depth; row->left_depth = row->right_depth; row->right_depth = tmp;
+            tmp = row->right_x8_8; row->right_x8_8 = row->left_x8_8; row->left_x8_8 = tmp;
+            tmp = g_lisaPerspectiveStartUv.u; tmp2 = g_lisaPerspectiveStartUv.v;
+            g_lisaPerspectiveStartUv.u = row->other_u; g_lisaPerspectiveStartUv.v = row->other_v;
+            row->other_u = tmp; row->other_v = tmp2;
+        }
+
+        row->span8_8 = row->right_x8_8 - row->left_x8_8;
+        g_lisaPerspectiveBaseUv.u = g_lisaPerspectiveStartUv.u;
+        g_lisaPerspectiveBaseUv.v = g_lisaPerspectiveStartUv.v;
+        z_ratio = (float)(int32_t)row->right_depth / (float)(int32_t)row->left_depth;
+        progress->u_delta = row->other_u - g_lisaPerspectiveStartUv.u;
+        progress->v_delta = row->other_v - g_lisaPerspectiveStartUv.v;
+        row->depth_delta = row->right_depth - row->left_depth;
+
+        left_x = (int32_t)row->left_x8_8;
+        if (left_x <= g_lisaRasterClipLeftFixed)
+            left_x = g_lisaRasterClipLeftFixed + 0x10;
+        row->left_x8_8 = (uint32_t)left_x;
+        row->left_fraction = row->right_x8_8 - (((uint32_t)left_x & 0xffffff00u) + 0x100u);
+
+        row->depth_span = z_ratio * (float)(int32_t)row->span8_8;
+        row->depth_scale = g_lisaPerspectiveUnitScale - z_ratio;
+
+        right_x = (int32_t)row->right_x8_8;
+        rf = (uint32_t)right_x & 0xffu;
+        if (right_x >= g_lisaRasterClipRightBound) {
+            rf = row->right_x8_8 - ((uint32_t)g_lisaRasterClipRightBound & 0xffffff00u);
+            right_x = g_lisaRasterClipRightBound;
+            row->right_x8_8 = (uint32_t)right_x;
+        }
+        row->right_fraction = rf;
+        t_right = (float)(int32_t)rf /
+            ((float)(int32_t)rf * row->depth_scale + row->depth_span);
+
+        pixels = (int32_t)(((uint32_t)right_x >> 8) - ((uint32_t)left_x >> 8));
+        if (pixels <= 0)
+            goto perspective_advance;
+        row->pixels = (uint32_t)pixels;
+        row->right_x8_8 = ((uint32_t)right_x & 0xffffff00u) - 0x100u;
+
+        g_lisaPerspectiveStartUv.u = (uint32_t)Lisa_PerspectiveRoundEven(
+            t_right * (float)(int32_t)progress->u_delta + (float)(int32_t)g_lisaPerspectiveBaseUv.u);
+        g_lisaPerspectiveStartUv.v = (uint32_t)Lisa_PerspectiveRoundEven(
+            t_right * (float)(int32_t)progress->v_delta + (float)(int32_t)g_lisaPerspectiveBaseUv.v);
+        row->packed_uv = (g_lisaPerspectiveStartUv.u << 16) | (g_lisaPerspectiveStartUv.v & 0xffffu);
+        row->texture_page = g_lisaPerspectiveTextureContext.page;
+
+        if ((int32_t)row->right_x8_8 <= g_lisaRasterClipRightBound &&
+            (int32_t)row->pixels <= g_lisaRasterizerWidth) {
+            Lisa_DrawPerspectiveRowsSampling();
+        }
+
+perspective_advance:
+        progress->long_y8_8 += 0x100u;
+        g_lisaPerspectiveShortY += 0x100u;
+        progress->long_fraction = (float)(int32_t)progress->long_y8_8 * g_lisaPerspectiveLongEdgeScale;
+        g_lisaPerspectiveShortFraction = (float)(int32_t)g_lisaPerspectiveShortY * g_lisaPerspectiveUpperEdgeScale.real;
+        if ((int32_t)g_lisaPerspectiveShortY > (int32_t)progress->last_y8_8)
+            break;
+        row->frame_row += g_lisaRasterizerWidth;
+    }
+
+perspective_done:
+    _control87(Lisa_CrtPrecision(g_lisaSavedControlWord), CrtFpPrecisionMask);
+}
+
+/* Second region (0x453CC8), owned by Lisa_DrawPerspectiveRows.
+ * Kept as a named C symbol to match decomp/code_order.json.
+ */
 void Lisa_DrawPerspectiveRowsSampling(void)
 {
-    __asm {
-/* Opaque full blocks retain interleaved x87 work and four-byte stores. */
-perspective_opaque_start:
-        mov edx, dword ptr [g_lisaPerspectiveRowWork + 8]
-        mov esi, dword ptr [g_lisaPerspectiveRowWork + 20]
-        mov ecx, dword ptr [g_lisaPerspectiveRowWork + 32]
-        mov edi, dword ptr [g_lisaPerspectiveRowWork + 12]
-        mov eax, dword ptr [g_lisaPerspectiveRowWork + 24]
-        shr eax, 8
-        add edi, eax
-        cmp ecx, 0x10
-        jle perspective_opaque_short_span
-        fild dword ptr [g_lisaPerspectiveRoundingBias]
-        fild dword ptr [g_lisaPerspectiveRowProgress + 8]
-        fild dword ptr [g_lisaPerspectiveRowProgress + 4]
-        fld dword ptr [g_lisaPerspectiveRowWork + 84]
-        fld dword ptr [g_lisaPerspectiveRowWork + 80]
-        fild dword ptr [g_lisaPerspectiveRowWork + 44]
-        fadd dword ptr [g_lisaPerspectiveScale]
-        dec ecx
-        fld st(0)
-        fmul st(0), st(3)
-        mov eax, ecx
-        and ecx, 0xf
-        fld st(1)
-        fxch st(1)
-        fadd st(0), st(3)
-        shr eax, 4
-        fdivp st(1), st(0)
-        cmp al, byte ptr [edi - 0x10]
-        fld st(0)
-        fmul st(0), st(5)
-        fxch st(1)
-        inc ecx
-        mov dword ptr [g_lisaPerspectiveRowProgress], ecx
-        mov dword ptr [g_lisaPerspectiveBlocks], eax
-        fmul st(0), st(6)
-        fxch st(1)
-        fistp dword ptr [g_lisaPerspectiveScratch]
-        inc edi
-        mov ebx, dword ptr [g_lisaPerspectiveScratch]
-        fistp dword ptr [g_lisaPerspectiveScratch]
-        mov ecx, dword ptr [g_lisaPerspectiveScratch]
-        add ebx, dword ptr [g_lisaPerspectiveBaseUv]
-        add ecx, dword ptr [g_lisaPerspectiveBaseUv + 4]
-        shl eax, 0xc
-        mov edx, dword ptr [g_lisaPerspectiveRowWork + 48]
-        add eax, dword ptr [g_lisaPerspectiveRowWork + 44]
-        sub edx, eax
-        mov dword ptr [g_lisaPerspectiveBlockRemainder], edx
-        mov edx, dword ptr [g_lisaPerspectiveRowWork + 8]
-        jmp perspective_opaque_check_blocks
-perspective_opaque_last_block:
-        fiadd dword ptr [g_lisaPerspectiveBlockRemainder]
-        jmp short perspective_opaque_block_parameters
-perspective_opaque_full_block:
-        fadd dword ptr [g_lisaPerspectiveScale]
-perspective_opaque_block_parameters:
-        mov dword ptr [g_lisaPerspectiveScratch], edx
-        mov eax, ebx
-        shl eax, 0x10
-        and ecx, 0xffff
-        or eax, ecx
-        mov dword ptr [g_lisaPerspectiveNextPackedUv], eax
-        mov eax, edx
-        shr eax, 0x10
-        and edx, 0xffff
-        sub ebx, eax
-        sub ecx, edx
-        sar ebx, 4
-        sar ecx, 4
-        shl ebx, 0x10
-        and ecx, 0xffff
-        or ebx, ecx
-        mov edx, dword ptr [g_lisaPerspectiveScratch]
-        mov ebp, ebx
-        sub dx, bx
-        mov ebx, edx
-        add edx, ebp
-        shr ebx, 0x18
-        mov bh, dh
-        fld st(0)
-        fld st(0)
-        fmul st(0), st(4)
-        mov ecx, edx
-        add edx, ebp
-        shr ecx, 0x18
-        mov ah, byte ptr [esi + ebx]
-        fadd st(0), st(3)
-        mov ch, dh
-        mov ebx, edx
-        shr ebx, 0x18
-        add edx, ebp
-        mov al, byte ptr [esi + ecx]
-        mov bh, dh
-        fdivp st(1), st(0)
-        shl eax, 0x10
-        mov ecx, edx
-        shr ecx, 0x18
-        add edx, ebp
-        mov ah, byte ptr [esi + ebx]
-        mov ch, dh
-        mov ebx, edx
-        add edx, ebp
-        shr ebx, 0x18
-        mov al, byte ptr [esi + ecx]
-        mov dword ptr [edi - 4], eax
-        mov bh, dh
-        mov ecx, edx
-        add edx, ebp
-        shr ecx, 0x18
-        mov ah, byte ptr [esi + ebx]
-        mov ch, dh
-        mov ebx, edx
-        shr ebx, 0x18
-        add edx, ebp
-        mov al, byte ptr [esi + ecx]
-        mov bh, dh
-        shl eax, 0x10
-        mov ecx, edx
-        shr ecx, 0x18
-        add edx, ebp
-        mov ah, byte ptr [esi + ebx]
-        mov ch, dh
-        mov ebx, edx
-        add edx, ebp
-        shr ebx, 0x18
-        mov al, byte ptr [esi + ecx]
-        mov bh, dh
-        mov dword ptr [edi - 8], eax
-        mov ecx, edx
-        add edx, ebp
-        fld st(0)
-        fmul st(0), st(5)
-        shr ecx, 0x18
-        mov ah, byte ptr [esi + ebx]
-        mov ch, dh
-        mov ebx, edx
-        fadd st(0), st(7)
-        shr ebx, 0x18
-        add edx, ebp
-        mov al, byte ptr [esi + ecx]
-        mov bh, dh
-        shl eax, 0x10
-        mov ecx, edx
-        fstp dword ptr [g_lisaPerspectiveScratch]
-        shr ecx, 0x18
-        add edx, ebp
-        fmul st(0), st(5)
-        mov ah, byte ptr [esi + ebx]
-        mov ch, dh
-        mov ebx, edx
-        add edx, ebp
-        shr ebx, 0x18
-        mov al, byte ptr [esi + ecx]
-        fadd st(0), st(6)
-        mov dword ptr [edi - 0xc], eax
-        mov bh, dh
-        mov ecx, edx
-        add edx, ebp
-        shr ecx, 0x18
-        mov ah, byte ptr [esi + ebx]
-        mov ch, dh
-        mov ebx, edx
-        shr ebx, 0x18
-        add edx, ebp
-        mov al, byte ptr [esi + ecx]
-        mov bh, dh
-        shl eax, 0x10
-        mov ecx, edx
-        shr ecx, 0x18
-        add edx, ebp
-        mov ah, byte ptr [esi + ebx]
-        mov ebx, dword ptr [g_lisaPerspectiveScratch]
-        add ebx, dword ptr [g_lisaPerspectiveBaseUv]
-        mov ch, dh
-        fstp dword ptr [g_lisaPerspectiveScratch]
-        mov edx, dword ptr [g_lisaPerspectiveNextPackedUv]
-        mov al, byte ptr [esi + ecx]
-        mov ecx, dword ptr [g_lisaPerspectiveScratch]
-        add ecx, dword ptr [g_lisaPerspectiveBaseUv + 4]
-        mov dword ptr [edi - 0x10], eax
-        sub edi, 0x10
-perspective_opaque_check_blocks:
-        dec dword ptr [g_lisaPerspectiveBlocks]
-        jg perspective_opaque_full_block
-        je perspective_opaque_last_block
-        mov dword ptr [g_lisaPerspectiveRowWork + 8], edx
-        mov eax, edx
-        shr eax, 0x10
-        and edx, 0xffff
-        and ebx, 0xffff
-        and ecx, 0xffff
-        sub ebx, eax
-        sub ecx, edx
-        mov dword ptr [g_lisaPerspectiveRowProgress + 4], ebx
-        mov dword ptr [g_lisaPerspectiveRowProgress + 8], ecx
-        mov ecx, dword ptr [g_lisaPerspectiveRowProgress]
-        dec edi
-        mov ebx, offset g_lisaPerspectiveReciprocals
-        fild dword ptr [g_lisaPerspectiveRowProgress + 4]
-        fmul dword ptr [ebx + ecx*4]
-        fild dword ptr [g_lisaPerspectiveRowProgress + 8]
-        fmul dword ptr [ebx + ecx*4]
-        fxch st(1)
-        mov eax, ecx
-        and eax, 0xfffffffc
-        sub ecx, eax
-        shl ecx, 8
-        fadd st(0), st(7)
-        fxch st(1)
-        fadd st(0), st(7)
-        shr eax, 2
-        mov cl, al
-        shl ecx, 8
-        fxch st(1)
-        fstp dword ptr [g_lisaPerspectiveScratch]
-        mov ebx, dword ptr [g_lisaPerspectiveScratch]
-        mov cl, bh
-        fstp dword ptr [g_lisaPerspectiveScratch]
-        shl ebx, 0x18
-        mov edx, dword ptr [g_lisaPerspectiveScratch]
-        and edx, 0xffff
-        mov ebp, ebx
-        or ebp, edx
-        mov edx, dword ptr [g_lisaPerspectiveRowWork + 8]
-        shl edx, 8
-        mov ebx, dword ptr [g_lisaPerspectiveRowWork + 20]
-        mov dx, word ptr [g_lisaPerspectiveRowWork + 8]
-        mov bh, byte ptr [g_lisaPerspectiveRowWork + 9]
-        mov bl, byte ptr [g_lisaPerspectiveRowWork + 11]
-        jmp perspective_opaque_check_quads
-/* The short opaque path retains its otherwise dead DWORD texture read. */
-perspective_opaque_short_span:
-        fild dword ptr [g_lisaPerspectiveRoundingBias]
-        fild dword ptr [g_lisaPerspectiveRowWork + 48]
-        fld st(0)
-        fmul dword ptr [g_lisaPerspectiveRowWork + 84]
-        fadd dword ptr [g_lisaPerspectiveRowWork + 80]
-        fdivp st(1), st(0)
-        cmp eax, dword ptr [esi + ebx]
-        fild dword ptr [g_lisaPerspectiveRowProgress + 4]
-        mov eax, ecx
-        mov edx, ecx
-        and edx, 0xfffffffc
-        fmul st(0), st(1)
-        fild dword ptr [g_lisaPerspectiveRowProgress + 8]
-        and eax, 3
-        shr edx, 2
-        fmul st(0), st(2)
-        fxch st(1)
-        fistp dword ptr [g_lisaPerspectiveRowProgress + 4]
-        fistp dword ptr [g_lisaPerspectiveRowProgress + 8]
-        mov ebx, dword ptr [g_lisaPerspectiveBaseUv]
-        sub ebx, dword ptr [g_lisaPerspectiveStartUv]
-        add dword ptr [g_lisaPerspectiveRowProgress + 4], ebx
-        mov ebx, dword ptr [g_lisaPerspectiveBaseUv + 4]
-        sub ebx, dword ptr [g_lisaPerspectiveStartUv + 4]
-        add dword ptr [g_lisaPerspectiveRowProgress + 8], ebx
-        mov dh, al
-        shl edx, 8
-        mov ebx, offset g_lisaPerspectiveReciprocals
-        fild dword ptr [g_lisaPerspectiveRowProgress + 4]
-        fild dword ptr [g_lisaPerspectiveRowProgress + 8]
-        fxch st(1)
-        fmul dword ptr [ebx + ecx*4]
-        fxch st(1)
-        fmul dword ptr [ebx + ecx*4]
-        fxch st(1)
-        fistp dword ptr [g_lisaPerspectiveScratch]
-        mov ecx, edx
-        mov ebx, dword ptr [g_lisaPerspectiveScratch]
-        mov cl, bh
-        fistp dword ptr [g_lisaPerspectiveScratch]
-        shl ebx, 0x18
-        mov edx, dword ptr [g_lisaPerspectiveScratch]
-        and edx, 0xffff
-        mov ebp, ebx
-        or ebp, edx
-        mov edx, dword ptr [g_lisaPerspectiveRowWork + 8]
-        shl edx, 8
-        mov ebx, dword ptr [g_lisaPerspectiveRowWork + 20]
-        mov dx, word ptr [g_lisaPerspectiveRowWork + 8]
-        mov bh, byte ptr [g_lisaPerspectiveRowWork + 9]
-        and edx, 0xff00ffff
-        mov bl, byte ptr [g_lisaPerspectiveRowWork + 11]
-perspective_opaque_check_quads:
-        dec ch
-        jl short perspective_opaque_prepare_tail
-        inc edi
-/* Capture four source bytes before publishing the DWORD. */
-perspective_opaque_quad:
-        add edx, ebp
-        mov ah, byte ptr [ebx]
-        adc bl, cl
-        sub edi, 4
-        mov bh, dh
-        add edx, ebp
-        mov esi, ebx
-        mov bh, dh
-        adc bl, cl
-        /* Authenticated native NOP at4540BC, inside the live opaque quad. */
-        nop
-        mov al, byte ptr [esi]
-        mov esi, ebx
-        shl eax, 0x10
-        add edx, ebp
-        adc bl, cl
-        mov ah, byte ptr [esi]
-        mov bh, dh
-        add edx, ebp
-        mov esi, ebx
-        mov bh, dh
-        adc bl, cl
-        dec ch
-        mov al, byte ptr [esi]
-        mov dword ptr [edi], eax
-        jge short perspective_opaque_quad
-        dec edi
-perspective_opaque_prepare_tail:
-        mov al, cl
-        shr ecx, 8
-        mov cl, al
-        jmp short perspective_opaque_check_tail
-perspective_opaque_tail_pixel:
-        mov al, byte ptr [ebx]
-        add edx, ebp
-        adc bl, cl
-        mov byte ptr [edi], al
-        mov bh, dh
-        dec edi
-perspective_opaque_check_tail:
-        dec ch
-        jge short perspective_opaque_tail_pixel
-        fwait
-        fninit
-        fldcw word ptr [g_lisaPrecisionControlWord]
-        fwait
-        jmp Lisa_DrawPerspectiveRows + LISA_PERSPECTIVE_ROW_ADVANCE
-/* Composited blocks retain two texel/destination reads before paired stores. */
-perspective_composite_start:
-        mov edx, dword ptr [g_lisaPerspectiveRowWork + 8]
-        mov esi, dword ptr [g_lisaPerspectiveRowWork + 20]
-        mov ecx, dword ptr [g_lisaPerspectiveRowWork + 32]
-        mov edi, dword ptr [g_lisaPerspectiveRowWork + 12]
-        mov eax, dword ptr [g_lisaPerspectiveRowWork + 24]
-        shr eax, 8
-        add edi, eax
-        cmp ecx, 0x10
-        jle perspective_composite_short_span
-        fild dword ptr [g_lisaPerspectiveRoundingBias]
-        fild dword ptr [g_lisaPerspectiveRowProgress + 8]
-        fild dword ptr [g_lisaPerspectiveRowProgress + 4]
-        fld dword ptr [g_lisaPerspectiveRowWork + 84]
-        fld dword ptr [g_lisaPerspectiveRowWork + 80]
-        fild dword ptr [g_lisaPerspectiveRowWork + 44]
-        fadd dword ptr [g_lisaPerspectiveScale]
-        dec ecx
-        fld st(0)
-        fmul st(0), st(3)
-        mov eax, ecx
-        and ecx, 0xf
-        fld st(1)
-        fxch st(1)
-        fadd st(0), st(3)
-        shr eax, 4
-        fdivp st(1), st(0)
-        fld st(0)
-        fmul st(0), st(5)
-        fxch st(1)
-        inc ecx
-        mov dword ptr [g_lisaPerspectiveRowProgress], ecx
-        mov dword ptr [g_lisaPerspectiveBlocks], eax
-        fmul st(0), st(6)
-        fxch st(1)
-        fistp dword ptr [g_lisaPerspectiveScratch]
-        mov ebx, dword ptr [g_lisaPerspectiveScratch]
-        fistp dword ptr [g_lisaPerspectiveScratch]
-        mov ecx, dword ptr [g_lisaPerspectiveScratch]
-        add ebx, dword ptr [g_lisaPerspectiveBaseUv]
-        add ecx, dword ptr [g_lisaPerspectiveBaseUv + 4]
-        shl eax, 0xc
-        mov edx, dword ptr [g_lisaPerspectiveRowWork + 48]
-        add eax, dword ptr [g_lisaPerspectiveRowWork + 44]
-        sub edx, eax
-        mov dword ptr [g_lisaPerspectiveBlockRemainder], edx
-        mov edx, dword ptr [g_lisaPerspectiveRowWork + 8]
-        jmp perspective_composite_check_blocks
-perspective_composite_last_block:
-        fiadd dword ptr [g_lisaPerspectiveBlockRemainder]
-        jmp short perspective_composite_block_parameters
-perspective_composite_full_block:
-        fadd dword ptr [g_lisaPerspectiveScale]
-perspective_composite_block_parameters:
-        mov dword ptr [g_lisaPerspectiveScratch], edx
-        mov eax, ebx
-        shl eax, 0x10
-        and ecx, 0xffff
-        or eax, ecx
-        mov dword ptr [g_lisaPerspectiveNextPackedUv], eax
-        mov eax, edx
-        shr eax, 0x10
-        and edx, 0xffff
-        sub ebx, eax
-        sub ecx, edx
-        sar ebx, 4
-        sar ecx, 4
-        shl ebx, 0x10
-        and ecx, 0xffff
-        or ebx, ecx
-        mov edx, dword ptr [g_lisaPerspectiveScratch]
-        mov ebp, ebx
-        sub dx, bx
-        mov ebx, dword ptr [g_lisaPerspectiveTextureContext + 4]
-        mov ecx, edx
-        fld st(0)
-        fld st(0)
-        fmul st(0), st(4)
-        shr ecx, 0x18
-        add edx, ebp
-        mov ch, dh
-        mov eax, edx
-        shr eax, 0x18
-        add edx, ebp
-        mov ch, byte ptr [esi + ecx]
-        mov ah, dh
-        mov cl, byte ptr [edi]
-        mov ah, byte ptr [esi + eax]
-        mov al, byte ptr [edi - 1]
-        mov cl, byte ptr [ebx + ecx]
-        mov al, byte ptr [ebx + eax]
-        mov byte ptr [edi], cl
-        mov byte ptr [edi - 1], al
-        mov ecx, edx
-        shr ecx, 0x18
-        add edx, ebp
-        mov ch, dh
-        mov eax, edx
-        shr eax, 0x18
-        add edx, ebp
-        mov ch, byte ptr [esi + ecx]
-        mov ah, dh
-        mov cl, byte ptr [edi - 2]
-        mov ah, byte ptr [esi + eax]
-        mov al, byte ptr [edi - 3]
-        mov cl, byte ptr [ebx + ecx]
-        mov al, byte ptr [ebx + eax]
-        mov byte ptr [edi - 2], cl
-        mov byte ptr [edi - 3], al
-        mov ecx, edx
-        shr ecx, 0x18
-        add edx, ebp
-        mov ch, dh
-        mov eax, edx
-        fadd st(0), st(3)
-        shr eax, 0x18
-        add edx, ebp
-        mov ch, byte ptr [esi + ecx]
-        mov ah, dh
-        mov cl, byte ptr [edi - 4]
-        mov ah, byte ptr [esi + eax]
-        fdivp st(1), st(0)
-        mov al, byte ptr [edi - 5]
-        mov cl, byte ptr [ebx + ecx]
-        mov al, byte ptr [ebx + eax]
-        mov byte ptr [edi - 4], cl
-        mov byte ptr [edi - 5], al
-        mov ecx, edx
-        shr ecx, 0x18
-        add edx, ebp
-        mov ch, dh
-        mov eax, edx
-        shr eax, 0x18
-        add edx, ebp
-        mov ch, byte ptr [esi + ecx]
-        mov ah, dh
-        mov cl, byte ptr [edi - 6]
-        mov ah, byte ptr [esi + eax]
-        mov al, byte ptr [edi - 7]
-        mov cl, byte ptr [ebx + ecx]
-        mov al, byte ptr [ebx + eax]
-        mov byte ptr [edi - 6], cl
-        mov byte ptr [edi - 7], al
-        mov ecx, edx
-        shr ecx, 0x18
-        add edx, ebp
-        mov ch, dh
-        mov eax, edx
-        shr eax, 0x18
-        add edx, ebp
-        mov ch, byte ptr [esi + ecx]
-        mov ah, dh
-        mov cl, byte ptr [edi - 8]
-        mov ah, byte ptr [esi + eax]
-        fld st(0)
-        mov al, byte ptr [edi - 9]
-        mov cl, byte ptr [ebx + ecx]
-        mov al, byte ptr [ebx + eax]
-        mov byte ptr [edi - 8], cl
-        mov byte ptr [edi - 9], al
-        mov ecx, edx
-        shr ecx, 0x18
-        add edx, ebp
-        mov ch, dh
-        mov eax, edx
-        shr eax, 0x18
-        add edx, ebp
-        mov ch, byte ptr [esi + ecx]
-        mov ah, dh
-        mov cl, byte ptr [edi - 0xa]
-        mov ah, byte ptr [esi + eax]
-        fmul st(0), st(5)
-        mov al, byte ptr [edi - 0xb]
-        mov cl, byte ptr [ebx + ecx]
-        mov al, byte ptr [ebx + eax]
-        mov byte ptr [edi - 0xa], cl
-        mov byte ptr [edi - 0xb], al
-        mov ecx, edx
-        fadd st(0), st(7)
-        shr ecx, 0x18
-        add edx, ebp
-        mov ch, dh
-        mov eax, edx
-        shr eax, 0x18
-        add edx, ebp
-        mov ch, byte ptr [esi + ecx]
-        mov ah, dh
-        mov cl, byte ptr [edi - 0xc]
-        mov ah, byte ptr [esi + eax]
-        fstp dword ptr [g_lisaPerspectiveScratch]
-        mov al, byte ptr [edi - 0xd]
-        mov cl, byte ptr [ebx + ecx]
-        mov al, byte ptr [ebx + eax]
-        mov byte ptr [edi - 0xc], cl
-        mov byte ptr [edi - 0xd], al
-        mov ecx, edx
-        fmul st(0), st(5)
-        shr ecx, 0x18
-        add edx, ebp
-        mov ch, dh
-        mov eax, edx
-        shr eax, 0x18
-        add edx, ebp
-        fadd st(0), st(6)
-        mov ch, byte ptr [esi + ecx]
-        mov ah, dh
-        mov cl, byte ptr [edi - 0xe]
-        mov ah, byte ptr [esi + eax]
-        mov al, byte ptr [edi - 0xf]
-        mov edx, dword ptr [g_lisaPerspectiveNextPackedUv]
-        mov cl, byte ptr [ebx + ecx]
-        mov al, byte ptr [ebx + eax]
-        mov byte ptr [edi - 0xe], cl
-        mov byte ptr [edi - 0xf], al
-        mov ebx, dword ptr [g_lisaPerspectiveScratch]
-        add ebx, dword ptr [g_lisaPerspectiveBaseUv]
-        fstp dword ptr [g_lisaPerspectiveScratch]
-        mov ecx, dword ptr [g_lisaPerspectiveScratch]
-        sub edi, 0x10
-        add ecx, dword ptr [g_lisaPerspectiveBaseUv + 4]
-perspective_composite_check_blocks:
-        dec dword ptr [g_lisaPerspectiveBlocks]
-        jg perspective_composite_full_block
-        je perspective_composite_last_block
-        mov dword ptr [g_lisaPerspectiveRowWork + 8], edx
-        mov eax, edx
-        shr eax, 0x10
-        and edx, 0xffff
-        and ebx, 0xffff
-        and ecx, 0xffff
-        sub ebx, eax
-        sub ecx, edx
-        mov dword ptr [g_lisaPerspectiveRowProgress + 4], ebx
-        mov dword ptr [g_lisaPerspectiveRowProgress + 8], ecx
-        mov ecx, dword ptr [g_lisaPerspectiveRowProgress]
-        cmp ecx, 0
-        je short perspective_composite_row_done
-        mov ebx, offset g_lisaPerspectiveReciprocals
-        fild dword ptr [g_lisaPerspectiveRowProgress + 4]
-        fmul dword ptr [ebx + ecx*4]
-        fild dword ptr [g_lisaPerspectiveRowProgress + 8]
-        fmul dword ptr [ebx + ecx*4]
-        sub edi, ecx
-        fxch st(1)
-        fistp dword ptr [g_lisaPerspectiveScratch]
-        mov esi, dword ptr [g_lisaPerspectiveRowWork + 20]
-        mov ebx, dword ptr [g_lisaPerspectiveScratch]
-        fistp dword ptr [g_lisaPerspectiveScratch]
-        shl ebx, 0x10
-        mov edx, dword ptr [g_lisaPerspectiveScratch]
-        and edx, 0xffff
-        mov ebp, ebx
-        or ebp, edx
-        mov edx, dword ptr [g_lisaPerspectiveRowWork + 8]
-        mov ebx, dword ptr [g_lisaPerspectiveTextureContext + 4]
-perspective_composite_tail_pixel:
-        mov eax, edx
-        shr eax, 0x18
-        mov ah, dh
-        mov ah, byte ptr [esi + eax]
-        mov al, byte ptr [edi + ecx]
-        add edx, ebp
-        mov al, byte ptr [ebx + eax]
-        mov byte ptr [edi + ecx], al
-        dec ecx
-        jg short perspective_composite_tail_pixel
-perspective_composite_row_done:
-        fwait
-        fninit
-        fldcw word ptr [g_lisaSavedControlWord]
-        fwait
-        jmp Lisa_DrawPerspectiveRows + LISA_PERSPECTIVE_ROW_ADVANCE
-/* Short composited conversion is FISTP; both final FSTP stores stay live. */
-perspective_composite_short_span:
-        fild dword ptr [g_lisaPerspectiveRoundingBias]
-        cmp ecx, 0
-        je short perspective_composite_row_done
-        fild dword ptr [g_lisaPerspectiveRowWork + 48]
-        fld st(0)
-        fmul dword ptr [g_lisaPerspectiveRowWork + 84]
-        fadd dword ptr [g_lisaPerspectiveRowWork + 80]
-        fdivp st(1), st(0)
-        cmp eax, dword ptr [esi + ebx]
-        fild dword ptr [g_lisaPerspectiveRowProgress + 4]
-        fmul st(0), st(1)
-        fild dword ptr [g_lisaPerspectiveRowProgress + 8]
-        fmul st(0), st(2)
-        fxch st(1)
-        fistp dword ptr [g_lisaPerspectiveRowProgress + 4]
-        fistp dword ptr [g_lisaPerspectiveRowProgress + 8]
-        mov ebx, dword ptr [g_lisaPerspectiveBaseUv]
-        sub ebx, dword ptr [g_lisaPerspectiveStartUv]
-        add dword ptr [g_lisaPerspectiveRowProgress + 4], ebx
-        mov ebx, dword ptr [g_lisaPerspectiveBaseUv + 4]
-        sub ebx, dword ptr [g_lisaPerspectiveStartUv + 4]
-        add dword ptr [g_lisaPerspectiveRowProgress + 8], ebx
-        mov ebx, offset g_lisaPerspectiveReciprocals
-        fild dword ptr [g_lisaPerspectiveRowProgress + 4]
-        fild dword ptr [g_lisaPerspectiveRowProgress + 8]
-        fxch st(1)
-        fmul dword ptr [ebx + ecx*4]
-        fxch st(1)
-        fmul dword ptr [ebx + ecx*4]
-        fxch st(1)
-        fistp dword ptr [g_lisaPerspectiveScratch]
-        mov ebx, dword ptr [g_lisaPerspectiveScratch]
-        fistp dword ptr [g_lisaPerspectiveScratch]
-        shl ebx, 0x10
-        mov edx, dword ptr [g_lisaPerspectiveScratch]
-        and edx, 0xffff
-        mov ebp, ebx
-        or ebp, edx
-        mov edx, dword ptr [g_lisaPerspectiveRowWork + 8]
-        mov ebx, dword ptr [g_lisaPerspectiveRowWork + 20]
-        fstp dword ptr [g_lisaPerspectiveScratch]
-        fstp dword ptr [g_lisaPerspectiveScratch]
-        mov ebx, dword ptr [g_lisaPerspectiveTextureContext + 4]
-        mov esi, dword ptr [g_lisaPerspectiveRowWork + 20]
-        sub edi, ecx
-        jmp perspective_composite_tail_pixel
+    volatile LisaRasterPerspectiveRowWork *row = &g_lisaPerspectiveRowWork;
+    volatile LisaRasterPerspectiveRowProgress *progress = &g_lisaPerspectiveRowProgress;
+    const uint8_t *tex = row->texture_page;
+    const uint8_t *lookup = g_lisaPerspectiveTextureContext.lookup;
+    uint8_t *dst = row->frame_row + (row->right_x8_8 >> 8);
+    int32_t count = (int32_t)row->pixels;
+    uint32_t cur_uv = row->packed_uv;
+    int32_t composited = (g_lisaPerspectiveTextureContext.flags & 1u) != 0;
+    float depth_span = row->depth_span;
+    float depth_scale = row->depth_scale;
+    float u_delta = (float)(int32_t)progress->u_delta;
+    float v_delta = (float)(int32_t)progress->v_delta;
+    float scale = g_lisaPerspectiveScale;
+    uint32_t next_u, next_v, du_step, dv_step, step, uv, tail_count, i;
+    uint32_t u_bits, v_bits, frac, frac_step, next_frac, carry;
+    uint8_t u_int, v_int, u_int_step, t0, t1;
+    int32_t blocks, rem, rem_u, rem_v;
+    float pos_f, t;
+
+    if (!composited) {
+        if (count > 16) {
+            pos_f = (float)(int32_t)row->right_fraction + scale;
+            blocks = (count - 1) >> 4;
+            tail_count = (uint32_t)(((count - 1) & 15) + 1);
+            progress->tail_pixels = tail_count;
+            g_lisaPerspectiveBlocks = (uint32_t)blocks;
+            t = pos_f / (pos_f * depth_scale + depth_span);
+            next_u = (uint32_t)Lisa_PerspectiveRoundEven(t * u_delta) + g_lisaPerspectiveBaseUv.u;
+            next_v = (uint32_t)Lisa_PerspectiveRoundEven(t * v_delta) + g_lisaPerspectiveBaseUv.v;
+            g_lisaPerspectiveBlockRemainder = row->left_fraction - (((uint32_t)blocks << 12) + row->right_fraction);
+            dst += 1;
+
+            for (;;) {
+                blocks = (int32_t)g_lisaPerspectiveBlocks - 1;
+                g_lisaPerspectiveBlocks = (uint32_t)blocks;
+                if (blocks < 0)
+                    break;
+                pos_f += (blocks == 0) ? (float)(int32_t)g_lisaPerspectiveBlockRemainder : scale;
+                g_lisaPerspectiveNextPackedUv = (next_u << 16) | (next_v & 0xffffu);
+                du_step = (uint32_t)(((int32_t)(next_u - (cur_uv >> 16))) >> 4);
+                dv_step = (uint32_t)(((int32_t)(next_v - (cur_uv & 0xffffu))) >> 4);
+                step = (du_step << 16) | (dv_step & 0xffffu);
+                uv = (cur_uv & 0xffff0000u) | ((cur_uv - step) & 0xffffu);
+                for (i = 0; i < 16; ++i) {
+                    uint32_t u_byte = uv >> 24;
+                    uv += step;
+                    dst[-(int32_t)(i + 1)] = tex[(uv & 0xff00u) | u_byte];
+                }
+                dst -= 16;
+                t = pos_f / (pos_f * depth_scale + depth_span);
+                next_u = Lisa_PerspectiveMagicBits(t * u_delta) + g_lisaPerspectiveBaseUv.u;
+                next_v = Lisa_PerspectiveMagicBits(t * v_delta) + g_lisaPerspectiveBaseUv.v;
+                cur_uv = g_lisaPerspectiveNextPackedUv;
+            }
+            row->packed_uv = cur_uv;
+            rem_u = (int32_t)((next_u & 0xffffu) - (cur_uv >> 16));
+            rem_v = (int32_t)((next_v & 0xffffu) - (cur_uv & 0xffffu));
+            progress->u_delta = (uint32_t)rem_u;
+            progress->v_delta = (uint32_t)rem_v;
+            u_bits = Lisa_PerspectiveMagicBits((float)rem_u * g_lisaPerspectiveReciprocals[tail_count]);
+            v_bits = Lisa_PerspectiveMagicBits((float)rem_v * g_lisaPerspectiveReciprocals[tail_count]);
+            dst -= 1;
+        } else {
+            pos_f = (float)(int32_t)row->left_fraction;
+            t = pos_f / (pos_f * depth_scale + depth_span);
+            rem_u = Lisa_PerspectiveRoundEven(t * u_delta) + (int32_t)(g_lisaPerspectiveBaseUv.u - g_lisaPerspectiveStartUv.u);
+            rem_v = Lisa_PerspectiveRoundEven(t * v_delta) + (int32_t)(g_lisaPerspectiveBaseUv.v - g_lisaPerspectiveStartUv.v);
+            progress->u_delta = (uint32_t)rem_u;
+            progress->v_delta = (uint32_t)rem_v;
+            tail_count = (uint32_t)count;
+            u_bits = (uint32_t)Lisa_PerspectiveRoundEven((float)rem_u * g_lisaPerspectiveReciprocals[tail_count]);
+            v_bits = (uint32_t)Lisa_PerspectiveRoundEven((float)rem_v * g_lisaPerspectiveReciprocals[tail_count]);
+        }
+
+        frac_step = (u_bits << 24) | (v_bits & 0xffffu);
+        u_int_step = (uint8_t)(u_bits >> 8);
+        frac = ((row->packed_uv << 8) & 0xff000000u) | (row->packed_uv & 0xffffu);
+        u_int = (uint8_t)((row->packed_uv >> 24) & 0xffu);
+        v_int = (uint8_t)((row->packed_uv >> 8) & 0xffu);
+        for (i = 0; i < tail_count; ++i) {
+            dst[-(int32_t)i] = tex[((uint32_t)v_int << 8) | u_int];
+            next_frac = frac + frac_step;
+            carry = (next_frac < frac) ? 1u : 0u;
+            frac = next_frac;
+            u_int = (uint8_t)(u_int + u_int_step + carry);
+            v_int = (uint8_t)(frac >> 8);
+        }
+        return;
+    }
+
+    /* Composited path (lookup table blending against destination pixel). */
+    if (count > 16) {
+        pos_f = (float)(int32_t)row->right_fraction + scale;
+        blocks = (count - 1) >> 4;
+        tail_count = (uint32_t)(((count - 1) & 15) + 1);
+        progress->tail_pixels = tail_count;
+        g_lisaPerspectiveBlocks = (uint32_t)blocks;
+        t = pos_f / (pos_f * depth_scale + depth_span);
+        next_u = (uint32_t)Lisa_PerspectiveRoundEven(t * u_delta) + g_lisaPerspectiveBaseUv.u;
+        next_v = (uint32_t)Lisa_PerspectiveRoundEven(t * v_delta) + g_lisaPerspectiveBaseUv.v;
+        g_lisaPerspectiveBlockRemainder = row->left_fraction - (((uint32_t)blocks << 12) + row->right_fraction);
+
+        for (;;) {
+            blocks = (int32_t)g_lisaPerspectiveBlocks - 1;
+            g_lisaPerspectiveBlocks = (uint32_t)blocks;
+            if (blocks < 0)
+                break;
+            pos_f += (blocks == 0) ? (float)(int32_t)g_lisaPerspectiveBlockRemainder : scale;
+            g_lisaPerspectiveNextPackedUv = (next_u << 16) | (next_v & 0xffffu);
+            du_step = (uint32_t)(((int32_t)(next_u - (cur_uv >> 16))) >> 4);
+            dv_step = (uint32_t)(((int32_t)(next_v - (cur_uv & 0xffffu))) >> 4);
+            step = (du_step << 16) | (dv_step & 0xffffu);
+            uv = (cur_uv & 0xffff0000u) | ((cur_uv - step) & 0xffffu);
+            for (i = 0; i < 16; ++i) {
+                uint32_t u_byte = uv >> 24;
+                uv += step;
+                t0 = tex[(uv & 0xff00u) | u_byte];
+                t1 = dst[-(int32_t)i];
+                dst[-(int32_t)i] = lookup[((uint32_t)t0 << 8) | t1];
+            }
+            dst -= 16;
+            t = pos_f / (pos_f * depth_scale + depth_span);
+            next_u = Lisa_PerspectiveMagicBits(t * u_delta) + g_lisaPerspectiveBaseUv.u;
+            next_v = Lisa_PerspectiveMagicBits(t * v_delta) + g_lisaPerspectiveBaseUv.v;
+            cur_uv = g_lisaPerspectiveNextPackedUv;
+        }
+        row->packed_uv = cur_uv;
+        rem_u = (int32_t)((next_u & 0xffffu) - (cur_uv >> 16));
+        rem_v = (int32_t)((next_v & 0xffffu) - (cur_uv & 0xffffu));
+        progress->u_delta = (uint32_t)rem_u;
+        progress->v_delta = (uint32_t)rem_v;
+        if (tail_count == 0)
+            return;
+        du_step = (uint32_t)Lisa_PerspectiveRoundEven((float)rem_u * g_lisaPerspectiveReciprocals[tail_count]);
+        dv_step = (uint32_t)Lisa_PerspectiveRoundEven((float)rem_v * g_lisaPerspectiveReciprocals[tail_count]);
+        rem = (int32_t)tail_count;
+    } else {
+        if (count == 0)
+            return;
+        pos_f = (float)(int32_t)row->left_fraction;
+        t = pos_f / (pos_f * depth_scale + depth_span);
+        rem_u = Lisa_PerspectiveRoundEven(t * u_delta) + (int32_t)(g_lisaPerspectiveBaseUv.u - g_lisaPerspectiveStartUv.u);
+        rem_v = Lisa_PerspectiveRoundEven(t * v_delta) + (int32_t)(g_lisaPerspectiveBaseUv.v - g_lisaPerspectiveStartUv.v);
+        progress->u_delta = (uint32_t)rem_u;
+        progress->v_delta = (uint32_t)rem_v;
+        du_step = (uint32_t)Lisa_PerspectiveRoundEven((float)rem_u * g_lisaPerspectiveReciprocals[count]);
+        dv_step = (uint32_t)Lisa_PerspectiveRoundEven((float)rem_v * g_lisaPerspectiveReciprocals[count]);
+        rem = count;
+    }
+    step = (du_step << 16) | (dv_step & 0xffffu);
+    uv = row->packed_uv;
+    dst -= rem;
+    while (rem > 0) {
+        t0 = tex[(uv & 0xff00u) | ((uv >> 24) & 0xffu)];
+        t1 = dst[rem];
+        dst[rem] = lookup[((uint32_t)t0 << 8) | t1];
+        uv += step;
+        --rem;
     }
 }
-#undef LISA_PERSPECTIVE_ROW_ADVANCE
-#undef LISA_PERSPECTIVE_COMPOSITE_ENTRY
 
 /* @original Lisa_DrawPerspectiveTrianglePhases (IGN_WIN.EXE @ 0x00451470, original source unknown)
  * @fidelity ADAPTED
@@ -6867,20 +6243,9 @@ void Lisa_DrawPerspectiveTrianglePhases(void)
     edge->upper_delta_y8_8 = upper_length;
     progress->long_y8_8 = top_skip;
     g_lisaPerspectiveShortY = top_skip;
-    __asm {
-        fild dword ptr g_lisaPerspectiveShortY
-        fild dword ptr g_lisaPerspectiveShortY
-        fxch st(1)
-        fmul dword ptr g_lisaPerspectiveUpperEdgeScale
-        fxch st(1)
-        fmul g_lisaPerspectiveLongEdgeScale
-    }
+    g_lisaPerspectiveShortFraction = (float)(int32_t)g_lisaPerspectiveShortY * g_lisaPerspectiveUpperEdgeScale.real;
+    progress->long_fraction = (float)(int32_t)g_lisaPerspectiveShortY * g_lisaPerspectiveLongEdgeScale;
     value = sorted->vertices[0].x8_8;
-    __asm {
-        fxch st(1)
-        fstp g_lisaPerspectiveShortFraction
-        fstp dword ptr [g_lisaPerspectiveRowProgress + 14h]
-    }
     short_edge->x8_8 = value;
     value = sorted->vertices[0].y8_8;
     short_edge->y8_8 = value;
@@ -6895,12 +6260,7 @@ void Lisa_DrawPerspectiveTrianglePhases(void)
         upper_length--;
         progress->last_y8_8 = upper_length;
     }
-    /* Native rows clobber private EBX/ESI/EDI; retain this C phase's locals. */
-    __asm {
-        pushad
-        call Lisa_DrawPerspectiveRows
-        popad
-    }
+    Lisa_DrawPerspectiveRows();
     bottom_skip = clip->bottom_skip8_8;
     top_skip = clip->top_skip8_8;
     upper_length = edge->upper_delta_y8_8;
@@ -6929,23 +6289,12 @@ perspective_lower_phase:
     }
     clip->bottom_skip8_8 = bottom_skip;
     progress->long_y8_8 = long_y;
-    __asm fild dword ptr [g_lisaPerspectiveRowProgress + 10h]
     lower_length -= bottom_skip;
     g_lisaPerspectiveShortY = short_y;
-    __asm {
-        fild dword ptr g_lisaPerspectiveShortY
-        fxch st(1)
-        fmul g_lisaPerspectiveLongEdgeScale
-        fxch st(1)
-        fmul dword ptr [g_lisaPerspectiveLowerGradients + 4]
-    }
+    progress->long_fraction = (float)(int32_t)progress->long_y8_8 * g_lisaPerspectiveLongEdgeScale;
+    g_lisaPerspectiveShortFraction = (float)(int32_t)g_lisaPerspectiveShortY * lower->length_scale.real;
     value = sorted->vertices[1].x8_8;
     edge->lower_delta_y8_8 = lower_length;
-    __asm {
-        fxch st(1)
-        fstp dword ptr [g_lisaPerspectiveRowProgress + 14h]
-        fstp g_lisaPerspectiveShortFraction
-    }
     short_edge->x8_8 = value;
     value = sorted->vertices[1].y8_8;
     short_edge->y8_8 = value;
@@ -6963,12 +6312,7 @@ perspective_lower_phase:
     gradient->upper_depth_delta.bits = lower->depth_delta.bits;
     edge->upper_delta_y8_8 = lower_length;
     progress->last_y8_8 = lower_length;
-    /* Native rows clobber private EBX/ESI/EDI; retain this C phase's locals. */
-    __asm {
-        pushad
-        call Lisa_DrawPerspectiveRows
-        popad
-    }
+    Lisa_DrawPerspectiveRows();
 }
 
 /* @original Lisa_DrawRasterPerspectiveTriangle (IGN_WIN.EXE @ 0x004516F0, original source unknown)

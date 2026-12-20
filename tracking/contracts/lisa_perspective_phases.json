@@ -1,0 +1,23 @@
+{
+  "lisa-perspective-phases-v1": {
+    "rva": "0x51470",
+    "coff_symbol": "_Lisa_DrawPerspectiveTrianglePhases",
+    "runner": "tests/lisa_perspective_phases/run.py",
+    "fixtures": [
+      "tests/lisa_perspective_phases/caller.c",
+      "tests/lisa_perspective_rows/run.py",
+      "tests/integer_edges/run.py",
+      "tests/table_init/contract.py",
+      "tools/port_harness_v2.py",
+      "tools/port_leaf_contract.py",
+      "tools/lisa_port_contract.py",
+      "tools/lisa_command_tables.py",
+      "tools/matching_core.py",
+      "tools/vendor_runtime.py",
+      "tools/windows_tracking.py",
+      "tools/build_directplay_imports.py"
+    ],
+    "evidence_dir": "build/lisa-perspective-phases",
+    "negative_exit": 86
+  }
+}

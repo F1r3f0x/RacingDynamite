@@ -142,3 +142,34 @@ fidelity/export/history/preservation audits and the normal staged rebuild gate.
 Zero blockers is a comparison-state milestone:405 different and46 unreviewed
 functions, original code/data layout, complete non-code provenance, two clean
 identical executable builds and native whole-game acceptance remain unfinished.
+
+## Pure C behavioral port (`0x537dc`, `0x51470`)
+
+Replaced the naked assembly `Lisa_DrawPerspectiveRows` (`0x537dc`, 3285B) and
+its owned sampling region `Lisa_DrawPerspectiveRowsSampling` (`0x453cc8`, kept
+as a named pure C symbol to preserve `decomp/code_order.json`), plus the four
+inline assembly blocks in `Lisa_DrawPerspectiveTrianglePhases` (`0x51470`,
+629B), with pure assembly-free C under pinned VC4.2 `/TC` (net -658 lines).
+
+Preserved behaviors:
+- 24-bit x87 precision control via `_control87` and `Lisa_CrtPrecision`
+  matching `Lisa_InitRasterizerPerspectiveTables`, restoring `g_lisaSavedControlWord`.
+- IEEE-754 single-precision round-to-nearest-even via `g_lisaPerspectiveRoundingBias`
+  (`12582912.0f`) matching `FISTP` without calling `__ftol`, plus raw magic-bit
+  UV deltas on opaque multi-block tails.
+- Uses `g_lisaPerspectiveUnitScale - z_ratio` to avoid compiler constant temps.
+- Exact 16-pixel block pipelining quirk in both opaque and composited paths:
+  each pixel samples `u` before `uv += step` and `v` after `uv += step`.
+- Short-span (`<= 16`), exact-16, multi-block + tail, upper-on-left vs
+  upper-on-right edge orientation swap, left/right/top/bottom clipping,
+  subpixel fractional `y`, and both upper/lower triangle phases.
+
+Verified against `build/production-link/150d5000634145cc93742291dc7e310d/result.json`:
+- `lisa-perspective-rows-v1` (`0x537dc`): 11/11 passed, 10/11 detected the
+  `row->pixels = (uint32_t)(pixels - 1)` mutation, native exit `0` / `86`.
+  Evidence: `build/lisa-perspective-rows/b6fa32b83f814314a32dfca634cfda9f/result.json`.
+- `lisa-perspective-phases-v1` (`0x51470`): 8/8 passed, 6/8 detected the
+  `edge->lower_delta_y8_8 = lower_length + 1u` mutation, native exit `0` / `86`.
+  Evidence: `build/lisa-perspective-phases/48db932825454baea93f056b98b2f6bc/result.json`.
+
+Exclusions: end-to-end gameplay and unmasked hardware fault contexts.

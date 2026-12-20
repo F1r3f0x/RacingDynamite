@@ -1,0 +1,22 @@
+{
+  "lisa-perspective-rows-v1": {
+    "rva": "0x537dc",
+    "coff_symbol": "_Lisa_DrawPerspectiveRows",
+    "runner": "tests/lisa_perspective_rows/run.py",
+    "fixtures": [
+      "tests/lisa_perspective_rows/caller.c",
+      "tests/integer_edges/run.py",
+      "tests/table_init/contract.py",
+      "tools/port_harness_v2.py",
+      "tools/port_leaf_contract.py",
+      "tools/lisa_port_contract.py",
+      "tools/lisa_command_tables.py",
+      "tools/matching_core.py",
+      "tools/vendor_runtime.py",
+      "tools/windows_tracking.py",
+      "tools/build_directplay_imports.py"
+    ],
+    "evidence_dir": "build/lisa-perspective-rows",
+    "negative_exit": 86
+  }
+}

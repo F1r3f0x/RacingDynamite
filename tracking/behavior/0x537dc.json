@@ -1,0 +1,45 @@
+{
+  "rva": 341980,
+  "symbol": "Lisa_DrawPerspectiveRows",
+  "owner": "decomp/src/lisa3d.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "lisa-perspective-rows-v1",
+  "scope": "Compare perspective-correct triangle row rasterizer (opaque and composited, short spans <=16, exact 16, 17 block+tail, multi-block, upper-on-left vs upper-on-right, left/right clipping, empty early exit, x87 24-bit precision control restoration, and exact block u-before-step/v-after-step sampling) against 0x4537dc. Mutate row->pixels = (uint32_t)pixels to (uint32_t)(pixels - 1).",
+  "assumptions": [
+    "Windows x86 cdecl ABI with empty x87 stack on entry, masked FP exceptions, and MSVCRT _control87 precision control."
+  ],
+  "exclusions": [
+    "End-to-end gameplay and unmasked hardware fault contexts."
+  ],
+  "fixtures": {
+    "tests/lisa_perspective_rows/run.py": "e3bd0d26115332e3e585e459168bd721f5d3c4b2860edb85cd0a76a0457ffe06",
+    "tests/lisa_perspective_rows/caller.c": "28f31639d4b3df00ec3fd86709bcf55c741787c2963a40af8a6a187b886b6251",
+    "tests/integer_edges/run.py": "358d6a88b96fca49e4da817f5f6766bd7e94ef09abccff1404cb66cbf3b25dfb",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_harness_v2.py": "6d1d0b94e244847d7cf02e4edf0c2e385d6382aacfc1a9dddf38cfc4b44f2715",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82",
+    "tools/lisa_command_tables.py": "3a5591a1343d33b6a89f9cf0737dbe38f33d072ad4fae8b08d5824a1b44c36f2",
+    "tools/matching_core.py": "56bd7503aa01043143cef4193d8fdb48a2b4a35598776716fec28171c6c1d42c",
+    "tools/vendor_runtime.py": "746ce6e23d58a049150d14a811f75c2ea5fd51916817ee276c593271e7aca17b",
+    "tools/windows_tracking.py": "9c9c4fcf86246173048f5aab5f50ab1eba1218f6567c207fe91b8a574a701a38",
+    "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
+  },
+  "review": {
+    "commit": "bd55e47891c1a5e13a6933d3b1c392f59a9db0eb",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/lisa-perspective-batch-v1",
+    "result": "build/lisa-perspective-rows/b6fa32b83f814314a32dfca634cfda9f/result.json",
+    "result_sha256": "0a7fac86eecf796ff432a56a544c107a9ea50620b2210dbe6f81e448974a41e2",
+    "owner_sha256": "0ede71d032ffbd321f10d4b4670d22973ee8a35788799086c41f0aaf5486d966",
+    "link_report_sha256": "c2f16bc9a39d9643902147638192ae3a8916d875622aaa94c8b0e44889eec8d1",
+    "cases_sha256": "edb0a09dbf50dd3269251816a7eb0a0d9cd9df6f9113fd372d6eb77d5ae3c28d",
+    "cases": 11,
+    "mutation_detections": 10,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 86
+    }
+  }
+}
