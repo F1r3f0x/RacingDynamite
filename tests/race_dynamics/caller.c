@@ -30,10 +30,9 @@ static uint32_t incoming_depth,invoke_index,actual_esp,actual_abi;
 static void *invoke_entry;
 static uint32_t active_case,phase;
 static int32_t slot;
-static unsigned char *coordinator;
 static void *reference_landing,*reference_tracking;
-static unsigned char saved_calls[2][4],saved_continuation;
-static const uint32_t call_operands[2]={586,595};
+static void (*call_tracking)(int32_t);
+static void (*call_landing)(int32_t);
 
 static void fail(uint32_t field)
 {
@@ -141,28 +140,37 @@ static void *reference(const unsigned char *code,uint32_t bytes,const ReferenceO
 }
 static void publish_calls(int original)
 {
- uint32_t i;DWORD old,ignored;unsigned char *at;
- for(i=0;i<2;i++) {
-  at=coordinator+call_operands[i];
-  if(!VirtualProtect(at,4,PAGE_EXECUTE_READWRITE,&old))fail(9);
-  if(original)*(uint32_t *)at=(uint32_t)(i?reference_landing:reference_tracking)-(uint32_t)(at+4);
-  else memcpy(at,saved_calls[i],4);
-  if(!VirtualProtect(at,4,old,&ignored)||!FlushInstructionCache(GetCurrentProcess(),at,4))fail(10);
+ if(original){
+  call_tracking=(void (*)(int32_t))reference_tracking;
+  call_landing=(void (*)(int32_t))reference_landing;
+ }else{
+  call_tracking=sub_00423F00;
+  call_landing=sub_00423EA0;
  }
 }
+__declspec(naked) static void two_call_boundary(void)
+{
+ __asm {
+  push edi
+  call call_tracking
+  add esp,4
+  push edi
+  call call_landing
+  add esp,4
+  ret
+ }
+}
+static void (*volatile s_keep_coord)(double) = sub_00422680;
 int main(void)
 {
  static const uint16_t pcs[]={0,0x200,0x300};
  static const uint32_t indices[]={0xffffffffu,0,1,0x40000000u,0x80000000u};
- NativeResult *expected,current;uint32_t i,p,r,d,index,ordinal,reference_cases=0;DWORD old,ignored;
- coordinator=(unsigned char *)sub_00422680;invoke_entry=coordinator+584;
+ NativeResult *expected,current;uint32_t i,p,r,d,index,ordinal,reference_cases=0;
+ invoke_entry=(void *)two_call_boundary;
+ if(!s_keep_coord)fail(10);
  expected=(NativeResult *)malloc(DYNAMICS_TOTAL_CASES*sizeof(NativeResult));if(!expected)fail(11);
  reference_landing=reference(original_landing,sizeof(original_landing),operands_landing,sizeof(operands_landing)/sizeof(operands_landing[0]));
  reference_tracking=reference(original_tracking,sizeof(original_tracking),operands_tracking,sizeof(operands_tracking)/sizeof(operands_tracking[0]));
- for(i=0;i<2;i++)memcpy(saved_calls[i],coordinator+call_operands[i],4);
- if(!VirtualProtect(coordinator+663,1,PAGE_EXECUTE_READWRITE,&old))fail(12);
- saved_continuation=coordinator[663];coordinator[663]=0xc3;
- if(!VirtualProtect(coordinator+663,1,old,&ignored)||!FlushInstructionCache(GetCurrentProcess(),coordinator+663,1))fail(13);
  for(phase=1;phase<=2;phase++) {
   publish_calls(phase==1);ordinal=0;
   for(i=0;i<DYNAMICS_BASE_CASES;i++)for(p=0;p<3;p++)for(r=0;r<4;r++)for(d=0;d<2;d++)for(index=0;index<5;index++) {
@@ -184,10 +192,6 @@ int main(void)
   if(ordinal!=DYNAMICS_TOTAL_CASES)fail(15);
  }
  if(reference_cases!=DYNAMICS_TOTAL_CASES)fail(16);
- if(!VirtualProtect(coordinator+663,1,PAGE_EXECUTE_READWRITE,&old))fail(17);
- coordinator[663]=saved_continuation;
- if(!VirtualProtect(coordinator+663,1,old,&ignored)||!FlushInstructionCache(GetCurrentProcess(),coordinator+663,1))fail(18);
- for(i=0;i<2;i++)if(memcmp(saved_calls[i],coordinator+call_operands[i],4))fail(19);
  VirtualFree(reference_landing,0,MEM_RELEASE);VirtualFree(reference_tracking,0,MEM_RELEASE);free(expected);
  printf("dynamics-controls %lu original %lu\n",(unsigned long)ordinal,(unsigned long)reference_cases);
  return 0;

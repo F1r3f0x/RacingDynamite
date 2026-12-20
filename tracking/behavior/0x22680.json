@@ -1,0 +1,45 @@
+{
+  "rva": 140928,
+  "symbol": "sub_00422680",
+  "owner": "decomp/src/race_collision_coordinator.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "race-collision-coordinator-v1",
+  "scope": "Compare accumulator-driven contact, integration, standings, AI/control sink, and ghost capture coordinator (early exits, single local racer, low grip, pair wreck/impact sound, scenery cache hit/miss, remote player, ghost sentinel == -1.0, and multi-step accumulator loop) against 0x422680. Mutate parity toggle ^= 1 to ^= 0.",
+  "assumptions": [
+    "Windows x86 cdecl ABI with empty x87 stack on entry and masked FP exceptions."
+  ],
+  "exclusions": [
+    "End-to-end gameplay and unmasked x87 exception traps."
+  ],
+  "fixtures": {
+    "tests/race_collision_coordinator/run.py": "8571cb07dfe6cdd77351678fc0abe43e93223afde456c6461de2d040917b2b45",
+    "tests/race_collision_coordinator/caller.c": "47e030603edd27c5753ae8ff11403e0ad1e0eb01e4c37877e55821225210c347",
+    "tests/integer_edges/run.py": "358d6a88b96fca49e4da817f5f6766bd7e94ef09abccff1404cb66cbf3b25dfb",
+    "tests/font_scan/contract.py": "cbf095437b152f8ff33f0a735545b43c35afc7266c56aa34692858ef423128f4",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_harness_v2.py": "6d1d0b94e244847d7cf02e4edf0c2e385d6382aacfc1a9dddf38cfc4b44f2715",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82",
+    "tools/matching_core.py": "56bd7503aa01043143cef4193d8fdb48a2b4a35598776716fec28171c6c1d42c",
+    "tools/vendor_runtime.py": "746ce6e23d58a049150d14a811f75c2ea5fd51916817ee276c593271e7aca17b",
+    "tools/windows_tracking.py": "9c9c4fcf86246173048f5aab5f50ab1eba1218f6567c207fe91b8a574a701a38",
+    "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
+  },
+  "review": {
+    "commit": "3688c6aec12dcbc030cd7250926feb1475eb429f",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/coord-22680-v1",
+    "result": "build/race-collision-coordinator/a98ff2e879de4bcd9e7a9aebc9d96fef/result.json",
+    "result_sha256": "1f5a155abc9cf067a3c5929284b7d8066787ed41c6d7dd327c37110e5e2366d1",
+    "owner_sha256": "b937f8ecc13819c2b52db24cd8406aee7a64f8e719ad6500d79adb66f842f5e1",
+    "link_report_sha256": "338b5427c6f11133b6de003f2598a259c9fb7693a6ef2cf0cf93f75ad993ab5a",
+    "cases_sha256": "ff76da852a52cc4fd07893b75f372c90293c77faa45da798e608044c98c08e14",
+    "cases": 10,
+    "mutation_detections": 7,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 86
+    }
+  }
+}
