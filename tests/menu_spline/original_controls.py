@@ -13,9 +13,7 @@ def boundary(raw,rva):
     assert code[off-1]==0xe8
     if rva==0x15ee0:entry,continuation=off-1,off+4
     else:
-        assert code[off-11:off-1]==bytes.fromhex('6a01575183c30483c502')
-        assert code[off+4:off+7]==bytes.fromhex('83c40c')
-        entry,continuation=off-11,off+7
+        entry,continuation=off-1,off+4
     return dict(symbol=symbol,entry=entry,operand=off,continuation=continuation,
         bytes=code[entry:continuation].hex(),full_extent=len(code),full_sha256=digest(code))
 

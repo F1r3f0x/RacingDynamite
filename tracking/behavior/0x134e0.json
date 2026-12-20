@@ -1,0 +1,45 @@
+{
+  "rva": 79072,
+  "symbol": "sub_004134E0",
+  "owner": "decomp/src/race_ai_control.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "race-ai-control-v1",
+  "scope": "Compare AI track-following controller (section wrap/clamp, rail switching, decision point rand(), 6 lookahead spline lookups, crossed-edge progress ratio, curvature squared, slope factor, unrolled 8-entry speed limits preserving 22 AI-table operands, brake/special action, atan2(dz,dx) heading/overtake steering, turn-side correction, reverse timer, recovery window, and sub_00442030 control sink) against 0x4134e0. Mutate g_menuDebugY = 0 to = 1.",
+  "assumptions": [
+    "Windows x86 cdecl ABI with empty x87 stack on entry and masked FP exceptions."
+  ],
+  "exclusions": [
+    "End-to-end gameplay and unmasked x87 exception traps."
+  ],
+  "fixtures": {
+    "tests/race_ai_control/run.py": "b4b45ed0aa6201b48785d2038856a9f3771cccabc03ce2429261c0687f52a10e",
+    "tests/race_ai_control/caller.c": "df6fccb5eaec2f1d50a51c9d30ba2439a0bd84a13a5294e831914b4e34d848b7",
+    "tests/integer_edges/run.py": "358d6a88b96fca49e4da817f5f6766bd7e94ef09abccff1404cb66cbf3b25dfb",
+    "tests/font_scan/contract.py": "cbf095437b152f8ff33f0a735545b43c35afc7266c56aa34692858ef423128f4",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_harness_v2.py": "6d1d0b94e244847d7cf02e4edf0c2e385d6382aacfc1a9dddf38cfc4b44f2715",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82",
+    "tools/matching_core.py": "56bd7503aa01043143cef4193d8fdb48a2b4a35598776716fec28171c6c1d42c",
+    "tools/vendor_runtime.py": "746ce6e23d58a049150d14a811f75c2ea5fd51916817ee276c593271e7aca17b",
+    "tools/windows_tracking.py": "9c9c4fcf86246173048f5aab5f50ab1eba1218f6567c207fe91b8a574a701a38",
+    "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
+  },
+  "review": {
+    "commit": "e607a3addb1cb2a539d62ce558178c3ac76a7421",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/ai-134e0-v1",
+    "result": "build/race-ai-control/ebabcfe41945429da8a516764bdd4272/result.json",
+    "result_sha256": "aa811efde8b7be36d0bc40436fe2b86a699022061d9fea5ceb9a58fddacb4077",
+    "owner_sha256": "8bf590679a49ec7a8ea475573817ed5db9322fb75caf032b708014bf5b65a420",
+    "link_report_sha256": "8795c747ca4ba1cd50a83f08b9af1421c3c25d50294050b5cbce72cf0271dd8c",
+    "cases_sha256": "3ea3845ae78bf87791e1d0a068c9ddac6c9895f018bcec6d83c5b6289660882c",
+    "cases": 12,
+    "mutation_detections": 12,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 86
+    }
+  }
+}

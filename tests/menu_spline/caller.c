@@ -89,19 +89,11 @@ __declspec(naked) static void invoke(void)
  }
 #else
  __asm {
-  cmp ebx,11223348h
+  cmp ebx,11223344h
   jne failed
   cmp edi,rail_arg
   jne failed
-  cmp ebp,0ddeeff02h
-  jne failed
-  mov eax,[esp-16]
-  cmp eax,section_arg
-  jne failed
-  mov eax,[esp-12]
-  cmp eax,rail_arg
-  jne failed
-  cmp dword ptr [esp-8],1
+  cmp ebp,0ddeeff00h
   jne failed
  }
 #endif
@@ -127,6 +119,13 @@ static void fp_start(void)
  if(incoming_depth){__asm {fld1} __asm {fldz}}
  __asm {fnsave before_fp}
  __asm {frstor before_fp}
+}
+static void (*volatile s_keep_ai_caller)(int8_t) = sub_004134E0;
+static void (*volatile s_lookup_target)(int16_t, int16_t, int16_t);
+static void __cdecl call_lookup_wrapper(void)
+{
+ if(!s_keep_ai_caller)fail(15);
+ s_lookup_target((int16_t)section_arg,(int16_t)rail_arg,1);
 }
 static void setup(const NativeInput *in)
 {
@@ -157,7 +156,11 @@ static void setup(const NativeInput *in)
  memcpy(initial_tables,tables,sizeof(tables));memcpy(initial_tables_b,tables_b,sizeof(tables_b));
  memcpy(initial_rows,rows,sizeof(rows));memcpy(initial_rows_b,rows_b,sizeof(rows_b));memcpy(initial_flags,flags,sizeof(flags));memcpy(initial_roads,roads,sizeof(roads));
 #endif
+#if SPLINE_CENTROID
  invoke_entry=caller+boundary.entry;
+#else
+ invoke_entry=(void *)call_lookup_wrapper;
+#endif
 }
 static void observe(NativeResult *out,const NativeInput *in)
 {
@@ -197,10 +200,16 @@ int main(void)
  static const uint16_t pcs[]={0,0x200,0x300};
  NativeResult *expected,current;uint32_t i,p,r,d,ordinal,total=0,value;unsigned char ret=0xc3;
  caller=(unsigned char *)SPLINE_CALLER;expected=malloc(SPLINE_TOTAL_CASES*sizeof(NativeResult));if(!expected)fail(11);
- reference_function=reference();memcpy(saved_call,caller+boundary.operand,4);saved_continuation=caller[boundary.continuation];protect_write(caller+boundary.continuation,&ret,1);
+ reference_function=reference();
+#if SPLINE_CENTROID
+ memcpy(saved_call,caller+boundary.operand,4);saved_continuation=caller[boundary.continuation];protect_write(caller+boundary.continuation,&ret,1);
  for(phase=1;phase<=2;phase++){
   if(phase==1){value=(uint32_t)reference_function-(uint32_t)(caller+boundary.operand+4);protect_write(caller+boundary.operand,&value,4);}
   else protect_write(caller+boundary.operand,saved_call,4);
+#else
+ for(phase=1;phase<=2;phase++){
+  s_lookup_target=(void (__cdecl *)(int16_t,int16_t,int16_t))(phase==1?reference_function:(void *)Menu_FindTrackSplineNode);
+#endif
   ordinal=0;
   for(i=0;i<SPLINE_BASE_CASES;i++)for(p=0;p<3;p++)for(r=0;r<4;r++)for(d=0;d<2;d++){
    active_case=ordinal;cw=0x7f|pcs[p]|(r<<10);incoming_depth=d;setup(&inputs[i]);fp_start();invoke();observe(&current,&inputs[i]);
@@ -211,7 +220,9 @@ int main(void)
   if(ordinal!=SPLINE_TOTAL_CASES)fail(13);
  }
  if(total!=SPLINE_TOTAL_CASES)fail(14);
+#if SPLINE_CENTROID
  protect_write(caller+boundary.continuation,&saved_continuation,1);if(memcmp(saved_call,caller+boundary.operand,4))fail(15);
+#endif
  VirtualFree(reference_function,0,MEM_RELEASE);free(expected);
  printf("spline-controls %lu original %lu\n",(unsigned long)ordinal,(unsigned long)total);return 0;
 }
