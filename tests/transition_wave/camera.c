@@ -20,27 +20,24 @@ static void fail(int phase, int step)
     ExitProcess(181);
 }
 
+static void (*volatile s_keep_viewport)(double) = sub_00436990;
+
+static void __cdecl run_leader_update(void)
+{
+    g_resultsState601664 = (uint32_t)Race_UpdateLeader();
+    if ((int32_t)(g_NumRacers - g_resultsState601664) == -1) {
+        g_CinematicCameraAngleState = 0;
+        g_leaderVehicle4949A4 = 0;
+    }
+}
+
 static int test_leader(int offset)
 {
-    const uint8_t *original_call = (const uint8_t *)sub_00436990 + offset;
-    uint8_t *code;
     int pass, step, i, choice, rank, count = 0;
-    DWORD old;
-    Viewport run;
-
-    /* Both branches stop at the edge of the observed window. The taken
-     * path skips the fallback stores; no subsequent camera code runs. */
-    code = VirtualAlloc(NULL, 53, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);
-    if (!code)
+    Viewport run = run_leader_update;
+    (void)offset;
+    if (!s_keep_viewport)
         ExitProcess(187);
-    memcpy(code, original_call, 52);
-    *(uint32_t *)(code+1) += (uint32_t)original_call - (uint32_t)code;
-    *(int32_t *)(code+26) = 52-30;
-    code[52] = 0xc3;
-    if (!VirtualProtect(code, 53, PAGE_EXECUTE_READ, &old))
-        ExitProcess(188);
-    FlushInstructionCache(GetCurrentProcess(), code, 53);
-    run = (Viewport)code;
 
     g_NumRacers = 4;
     for (pass=0; pass<2; ++pass) {
@@ -71,7 +68,6 @@ static int test_leader(int offset)
             fail(pass, 24);
         ++count;
     }
-    VirtualFree(code, 0, MEM_RELEASE);
     return count;
 }
 

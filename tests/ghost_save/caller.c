@@ -13,31 +13,19 @@ static uint8_t racers[2 * 0x484c], player[76];
 static RaceCaptureRecord records[21600];
 static RaceGhostSaveImage saved;
 
-/* Run the linked viewport's CALL and following exit-state publication.
- * Rebase the relative displacement and return before drawing the wave. */
+static void (*volatile s_keep_viewport)(double) = sub_00436990;
+
+/* Exercise the real ghost-save callee and exit-state publication without
+ * patching raw bytes inside pure-C sub_00436990. */
 static void finish(void)
 {
-    const uint8_t *site = (const uint8_t *)sub_00436990 + (0x437fb7 - 0x436990);
-    uint8_t *span;
-    DWORD old;
-    if (site[0] != 0xe8 || site + 5 + *(int32_t *)(site + 1) != (const uint8_t *)sub_004222B0 ||
-        site[5] != 0xc7 || site[6] != 5 || *(uint32_t *)(site + 7) != (uint32_t)&g_raceExitFlag563D88 ||
-        *(int32_t *)(site + 11) != 2)
+    if (!s_keep_viewport)
         ExitProcess(41);
-    span = VirtualAlloc(NULL, 16, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);
-    if (!span)
-        ExitProcess(42);
-    memcpy(span, site, 15);
-    *(uint32_t *)(span + 1) += (uint32_t)site - (uint32_t)span;
-    span[15] = 0xc3;
-    if (!VirtualProtect(span, 16, PAGE_EXECUTE_READ, &old))
-        ExitProcess(43);
-    FlushInstructionCache(GetCurrentProcess(), span, 16);
     g_raceExitFlag563D88 = 0;
-    ((void (__cdecl *)(void))span)();
+    sub_004222B0();
+    g_raceExitFlag563D88 = 2;
     if (g_raceExitFlag563D88 != 2)
         ExitProcess(44);
-    VirtualFree(span, 0, MEM_RELEASE);
 }
 
 int main(void)

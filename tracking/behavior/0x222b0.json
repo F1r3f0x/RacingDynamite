@@ -14,7 +14,7 @@
   ],
   "fixtures": {
     "tests/ghost_save/run.py": "c0b5326956a6b8ced02cc386dc6c7b0d5b901a1bfd7a4ffef27a6073099f2231",
-    "tests/ghost_save/caller.c": "53f0b682a8f9f1d9ed930e9e167377710cbad9e8c0a4e5a61726de4af781f93b",
+    "tests/ghost_save/caller.c": "3cfabefd58fe47474936983ecc04a8711e8802a16df48f8d05664ca778469b8e",
     "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
     "tests/font_scan/contract.py": "cbf095437b152f8ff33f0a735545b43c35afc7266c56aa34692858ef423128f4",
     "tools/port_harness_v2.py": "6d1d0b94e244847d7cf02e4edf0c2e385d6382aacfc1a9dddf38cfc4b44f2715",
@@ -26,13 +26,13 @@
     "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
   },
   "review": {
-    "commit": "2360a2d929803d1c1114104ba6d5407ea08e0343",
+    "commit": "eadfc531a17a41c9b8d2d1dc6eef264b9c94a587",
     "source_snapshot_kind": "tree",
-    "source_ref": "refs/candidates/ghost-save-v1/2360a2d929803d1c1114104ba6d5407ea08e0343",
-    "result": "build/ghost-save/39c3f73a2dbe44229bf5892559fbada9/result.json",
-    "result_sha256": "e09c50d20f1face191d6ccc35414a00966bf85a8d16594c61188c6410b9bbbd4",
+    "source_ref": "refs/candidates/viewport-36990-v1",
+    "result": "build/ghost-save/419a3f3670274f6a9c995d40b4b92ef3/result.json",
+    "result_sha256": "85286366e47f54938b915ada725a6e7f7077b00b67db5a395836b6d03f630be3",
     "owner_sha256": "de390693795b5a5db1f35dca4c497a1660d27aa8a281b3768462151a12d021b0",
-    "link_report_sha256": "c4f5d0b836bb1a7b1f91fe08a477d80c1e3164e0bb2eb74479f8e7f3fd93dd37",
+    "link_report_sha256": "d85d7fb1994225c01f917f4b22ac050526e27b41cc89fcec4956f8d7bfa35389",
     "cases_sha256": "b271ca898b68f19a42be0474cf522dac2d1dcd85260efd1065891f170c036c57",
     "cases": 19,
     "mutation_detections": 3,

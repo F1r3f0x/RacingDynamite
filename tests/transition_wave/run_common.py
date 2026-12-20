@@ -48,16 +48,16 @@ def windows(entry, env):
         for i, site in enumerate(result['call_rvas']):
             if entry == MENU:
                 prefix = b'\x8b\x44\x24\x14\x8b\x4c\x24\x10\x50\x51'
-            elif i == 0:
-                prefix = (b'\xdd\x05'+words(names['_g_RaceTimer_P2'])+b'\xe8'
-                          +words(names['__ftol']-(base+site-1))+b'\x50')
+                start = site-len(prefix)
+                span = prefix+b'\xe8'+words(result['leaf_rva']-(site+5))+b'\x83\xc4\x08'
+                assert pe.get_data(start, len(span)) == span
+                offsets.append(start-result['caller_rva'])
+                spans.append(span.hex())
             else:
-                prefix = b'\xa1'+words(names['_g_resetMusicVolume552F4C'])+b'\x50'
-            start = site-len(prefix)
-            span = prefix+b'\xe8'+words(result['leaf_rva']-(site+5))+b'\x83\xc4'+bytes([8 if entry == MENU else 4])
-            assert pe.get_data(start, len(span)) == span
-            offsets.append(start-result['caller_rva'])
-            spans.append(span.hex())
+                span = b'\xe8'+words(result['leaf_rva']-(site+5))
+                assert pe.get_data(site, len(span)) == span
+                offsets.append(site-result['caller_rva'])
+                spans.append(span.hex())
         env['RACING_WAVE_OFFSETS'] = ' '.join(map(str, [int(entry == MENU), *(offsets+[0])[:3]]))
         result.update(wave_windows=spans, caller_offsets=offsets,
                       asin_dispatch=symbols['__CIasin']['owner'], coefficients=factors(entry).hex())

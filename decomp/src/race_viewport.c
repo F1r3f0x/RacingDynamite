@@ -1,12 +1,18 @@
-/* Complete Windows viewport/render coordinator; original filename unknown. */
+/* Complete pure C viewport/render coordinator; original filename unknown. */
 #include "race_viewport.h"
 #include "race_player_hud.h"
 #include "race_results_ui.h"
 #include "race_ghost_save.h"
 #include "race_state_reset.h"
+#include "race_road_reset.h"
 #include "menu.h"
 #include "platform.h"
+#include "lisa3d.h"
+#include "geputget.h"
+#include "raster_context.h"
 #include "crt_float_to_integer.h"
+#include <math.h>
+#include <string.h>
 extern volatile uint32_t g_gameStateArray54F920[10];
 extern uint8_t * volatile g_pCarNameHandles553788;
 extern volatile int32_t g_raceTrialLimitFlag563C60;
@@ -40,1572 +46,495 @@ int32_t g_viewportTrackBackground[7] = {189,41,121,103,114,190,229};
 #pragma data_seg()
 
 /* @original sub_00436990 (IGN_WIN.EXE @ 0x00436990, original source unknown)
- * Complete native frame/access/private-x87 exception; see windows_race_viewport.md. */
-__declspec(naked)
+ * Pure C viewport/render coordinator: paused clear, track projection/sky strip/fill,
+ * primary/split cameras with orbit override, finish flyby/leader focus, debug
+ * tracking/frozen fallback, blink toggles, scene/HUD/results/border/fade dispatch.
+ */
 void sub_00436990(double delta_time)
 {
-    RaceViewportFrame frame; /* Exact132-byte consumed frame, including untouched gap. */
-    __asm {
-        /* Native132-byte frame and inherited direction flag. Optional wave uses the unrounded extended sum. */
-        sub esp, 0x84
-        mov eax, dword ptr [g_gameStateArray54F920 + 12]
-        cmp eax, 1
-        nop
-        push ebx
-        push esi
-        push edi
-        push ebp
-        jne viewport_4369c1
-        fld dword ptr [g_resetWord525E2C]
-        fadd qword ptr [g_viewportWaveStep]
-        mov eax, dword ptr [g_lisaCamera]
-        fst dword ptr [g_resetWord525E2C]
-        fsin
-        fstp qword ptr [eax + 0x30]
-        /* Paused framebuffer clear keeps wrapped signed extent and REP STOSD/STOSB order. */
-    viewport_4369c1:
-        mov eax, dword ptr [g_racePaused]
-        cmp eax, 1
-        jne viewport_4369f1
-        mov edx, dword ptr [g_gameWidth553000]
-        imul edx, dword ptr [g_gameHeight563C10]
-        test edx, edx
-        jle viewport_4369f1
-        mov edi, OFFSET g_gameSurfaceBuffer563DB0
-        xor eax, eax
-        mov ecx, edx
-        shr ecx, 2
-        rep stosd
-        mov ecx, edx
-        and ecx, 3
-        rep stosb
-        /* Track-specific projection mode intervals; track2 sky strip bypasses projection-mode reset. */
-    viewport_4369f1:
-        mov eax, dword ptr [g_CurrentTrackIndex]
-        cmp eax, 5
-        jne viewport_436a40
-        mov ecx, dword ptr [g_leaderVehicle4949A4]
-        mov eax, ecx
-        shl ecx, 8
-        add ecx, eax
-        lea edx, [ecx + ecx*8]
-        lea ebx, [eax + edx*2]
-        mov eax, dword ptr [g_pGameRacerStates]
-        mov eax, dword ptr [eax + ebx*4 + 0x364]
-        cmp eax, 0x1b
-        jle viewport_436c8d
-        cmp eax, 0x46
-        jge viewport_436c8d
-        mov eax, dword ptr [g_lisaCamera]
-        mov dword ptr [eax + 0xa4], 0x1e
-        jmp viewport_436c9c
-    viewport_436a40:
-        mov eax, dword ptr [g_CurrentTrackIndex]
-        cmp eax, 3
-        jne viewport_436ab0
-        mov ecx, dword ptr [g_leaderVehicle4949A4]
-        mov eax, ecx
-        shl ecx, 8
-        add ecx, eax
-        lea edx, [ecx + ecx*8]
-        lea ebx, [eax + edx*2]
-        mov eax, dword ptr [g_pGameRacerStates]
-        mov eax, dword ptr [eax + ebx*4 + 0x364]
-        test eax, eax
-        jle viewport_436a86
-        cmp eax, 0x1e
-        jge viewport_436a86
-        mov eax, dword ptr [g_lisaCamera]
-        mov dword ptr [eax + 0xa4], 0x19
-        jmp viewport_436c9c
-    viewport_436a86:
-        cmp eax, 0xbb
-        jle viewport_436c8d
-        cmp eax, 0xc5
-        jge viewport_436c8d
-        mov eax, dword ptr [g_lisaCamera]
-        mov dword ptr [eax + 0xa4], 0x1e
-        jmp viewport_436c9c
-    viewport_436ab0:
-        mov eax, dword ptr [g_CurrentTrackIndex]
-        cmp eax, 2
-        jne viewport_436ba9
-        mov ecx, dword ptr [g_leaderVehicle4949A4]
-        mov eax, dword ptr [g_pGamePlayers]
-        mov esi, 0xc8
-        lea edx, [ecx + ecx*8]
-        lea ecx, [ecx + edx*2]
-        mov edi, dword ptr [eax + ecx*4 + 0x30]
-        lea ecx, [eax + ecx*4]
-        mov eax, dword ptr [g_gameHeight563C10]
-        cdq
-        idiv esi
-        lea eax, [eax + eax*4]
-        lea esi, [eax + eax*4]
-        lea edx, [esi + edi]
-        cmp edx, edi
-        jle viewport_436b26
-        mov ebx, dword ptr [g_gameWidth553000]
-        imul ebx, edi
-    viewport_436af9:
-        mov edx, dword ptr [ecx + 0x2c]
-        mov eax, dword ptr [ecx + 0x34]
-        cmp eax, edx
-        jle viewport_436b15
-        mov eax, 0x72
-    viewport_436b08:
-        mov byte ptr [g_gameSurfaceBuffer563DB0 + ebx + edx], al
-        inc edx
-        cmp dword ptr [ecx + 0x34], edx
-        jg viewport_436b08
-    viewport_436b15:
-        mov eax, dword ptr [g_gameWidth553000]
-        inc edi
-        add ebx, eax
-        mov eax, dword ptr [ecx + 0x30]
-        add eax, esi
-        cmp eax, edi
-        jg viewport_436af9
-    viewport_436b26:
-        mov eax, dword ptr [g_IsSplitScreen]
-        cmp eax, 1
-        jne viewport_436c9c
-        mov eax, dword ptr [g_SplitScreenMode]
-        test eax, eax
-        jne viewport_436c9c
-        mov ebx, dword ptr [g_pGamePlayers]
-        mov edi, dword ptr [ebx + 0x7c]
-        add ebx, 0x7c
-        lea eax, [edi + esi]
-        cmp eax, edi
-        jle viewport_436c9c
-        mov ecx, dword ptr [g_gameWidth553000]
-        mov ebp, dword ptr [g_pGamePlayers]
-        add ebp, 0x78
-        mov edx, dword ptr [g_pGamePlayers]
-        add edx, 0x80
-        mov dword ptr [esp + 0x10], ebx
-        imul ecx, edi
-    viewport_436b7a:
-        mov eax, dword ptr [ebp]
-        cmp dword ptr [edx], eax
-        jle viewport_436b94
-    viewport_436b81:
-        mov byte ptr [g_gameSurfaceBuffer563DB0 + ecx + eax], 0x72
-        inc eax
-        mov ebx, dword ptr [edx]
-        cmp ebx, eax
-        jg viewport_436b81
-        mov ebx, dword ptr [esp + 0x10]
-    viewport_436b94:
-        mov eax, dword ptr [g_gameWidth553000]
-        inc edi
-        add ecx, eax
-        mov eax, dword ptr [ebx]
-        add eax, esi
-        cmp eax, edi
-        jg viewport_436b7a
-        jmp viewport_436c9c
-    viewport_436ba9:
-        mov eax, dword ptr [g_CurrentTrackIndex]
-        cmp eax, 1
-        jne viewport_436bf8
-        mov ecx, dword ptr [g_leaderVehicle4949A4]
-        mov eax, ecx
-        shl ecx, 8
-        add ecx, eax
-        lea edx, [ecx + ecx*8]
-        lea ebx, [eax + edx*2]
-        mov eax, dword ptr [g_pGameRacerStates]
-        mov eax, dword ptr [eax + ebx*4 + 0x364]
-        cmp eax, -0x7c
-        jle viewport_436c8d
-        cmp eax, -0x71
-        jge viewport_436c8d
-        mov eax, dword ptr [g_lisaCamera]
-        mov dword ptr [eax + 0xa4], 0x1e
-        jmp viewport_436c9c
-    viewport_436bf8:
-        mov eax, dword ptr [g_CurrentTrackIndex]
-        test eax, eax
-        jne viewport_436c49
-        mov ecx, dword ptr [g_leaderVehicle4949A4]
-        mov eax, ecx
-        shl ecx, 8
-        add ecx, eax
-        lea edx, [ecx + ecx*8]
-        lea ebx, [eax + edx*2]
-        mov eax, dword ptr [g_pGameRacerStates]
-        mov eax, dword ptr [eax + ebx*4 + 0x364]
-        cmp eax, 0x24
-        jle viewport_436c3b
-        cmp eax, 0x2e
-        jge viewport_436c3b
-        mov eax, dword ptr [g_lisaCamera]
-        mov dword ptr [eax + 0xa4], 0x1e
-        jmp viewport_436c9c
-    viewport_436c3b:
-        cmp eax, 0x7c
-        jle viewport_436c8d
-        cmp eax, 0x8c
-        jge viewport_436c8d
-        jmp viewport_436c7c
-    viewport_436c49:
-        mov eax, dword ptr [g_CurrentTrackIndex]
-        cmp eax, 4
-        jne viewport_436c9c
-        mov ecx, dword ptr [g_leaderVehicle4949A4]
-        mov eax, ecx
-        shl ecx, 8
-        add ecx, eax
-        lea edx, [ecx + ecx*8]
-        lea ebx, [eax + edx*2]
-        mov eax, dword ptr [g_pGameRacerStates]
-        mov eax, dword ptr [eax + ebx*4 + 0x364]
-        cmp eax, 6
-        jle viewport_436c8d
-        cmp eax, 0xe
-        jge viewport_436c8d
-    viewport_436c7c:
-        mov eax, dword ptr [g_lisaCamera]
-        mov dword ptr [eax + 0xa4], 0x23
-        jmp viewport_436c9c
-    viewport_436c8d:
-        mov eax, dword ptr [g_lisaCamera]
-        mov dword ptr [eax + 0xa4], 0
-        /* Optional track-palette fill reads live viewport bounds and preserves unchecked indices. */
-    viewport_436c9c:
-        mov eax, dword ptr [g_gameStateArray54F920 + 20]
-        cmp eax, 1
-        jne viewport_436d81
-        mov edi, dword ptr [g_leaderVehicle4949A4]
-        mov eax, dword ptr [g_pGamePlayers]
-        lea ecx, [edi + edi*8]
-        lea edi, [edi + ecx*2]
-        mov ecx, dword ptr [eax + edi*4 + 0x30]
-        mov edx, dword ptr [eax + edi*4 + 0x38]
-        lea edi, [eax + edi*4]
-        cmp edx, ecx
-        jle viewport_436d06
-        mov eax, dword ptr [g_gameWidth553000]
-        imul eax, ecx
-    viewport_436cd2:
-        mov edx, dword ptr [edi + 0x2c]
-        mov ebx, dword ptr [edi + 0x34]
-        cmp ebx, edx
-        jle viewport_436cf6
-        mov esi, dword ptr [g_CurrentTrackIndex]
-        mov bl, byte ptr [g_viewportTrackBackground + esi*4]
-    viewport_436ce9:
-        mov byte ptr [g_gameSurfaceBuffer563DB0 + eax + edx], bl
-        inc edx
-        cmp dword ptr [edi + 0x34], edx
-        jg viewport_436ce9
-    viewport_436cf6:
-        mov edx, dword ptr [g_gameWidth553000]
-        inc ecx
-        add eax, edx
-        mov ebx, dword ptr [edi + 0x38]
-        cmp ebx, ecx
-        jg viewport_436cd2
-    viewport_436d06:
-        mov eax, dword ptr [g_IsSplitScreen]
-        cmp eax, 1
-        jne viewport_436d81
-        mov eax, dword ptr [g_SplitScreenMode]
-        test eax, eax
-        jne viewport_436d81
-        mov eax, dword ptr [g_pGamePlayers]
-        mov ecx, dword ptr [eax + 0x84]
-        mov edx, dword ptr [eax + 0x7c]
-        lea edi, [eax + 0x84]
-        cmp ecx, edx
-        jle viewport_436d81
-        mov esi, dword ptr [g_gameWidth553000]
-        add eax, 0x78
-        mov ecx, dword ptr [g_pGamePlayers]
-        mov dword ptr [esp + 0x10], eax
-        imul esi, edx
-        add ecx, 0x80
-    viewport_436d4d:
-        mov ebp, dword ptr [eax]
-        mov ebx, dword ptr [ecx]
-        cmp ebx, ebp
-        jle viewport_436d72
-        mov ebx, dword ptr [g_CurrentTrackIndex]
-        mov bl, byte ptr [g_viewportTrackBackground + ebx*4]
-    viewport_436d62:
-        mov byte ptr [g_gameSurfaceBuffer563DB0 + esi + ebp], bl
-        inc ebp
-        cmp dword ptr [ecx], ebp
-        jg viewport_436d62
-        mov eax, dword ptr [esp + 0x10]
-    viewport_436d72:
-        mov ebx, dword ptr [g_gameWidth553000]
-        inc edx
-        add esi, ebx
-        mov ebp, dword ptr [edi]
-        cmp ebp, edx
-        jg viewport_436d4d
-        /* Select primary configuration camera. Alternate coordinates retain the original split-word order. */
-    viewport_436d81:
-        mov ecx, dword ptr [g_leaderVehicle4949A4]
-        mov eax, ecx
-        shl ecx, 8
-        add ecx, eax
-        lea edx, [ecx + ecx*8]
-        lea ecx, [eax + edx*2]
-        mov eax, dword ptr [g_pGameRacerStates]
-        mov edx, dword ptr [g_leaderVehicle4949A4]
-        nop
-        mov ebx, dword ptr [eax + ecx*4 + 0x5a4]
-        lea ecx, [eax + ecx*4]
-        lea eax, [edx + edx*4]
-        test ebx, ebx
-        mov ebx, dword ptr [g_pVehicleConfigs]
-        lea edx, [eax + eax*4]
-        lea edx, [ebx + edx*8]
-        jne viewport_436e03
-        fld qword ptr [edx + 0x38]
-        fadd qword ptr [edx]
-        mov eax, dword ptr [edx + 0x7c]
-        mov ebx, dword ptr [edx + 0x78]
-        mov ebp, dword ptr [edx + 0x8c]
-        mov dword ptr [esp + 0x2c], eax
-        fld qword ptr [edx + 0x48]
-        fadd qword ptr [edx + 0x40]
-        fxch st(1)
-        fstp qword ptr [esp + 0x38]
-        fadd qword ptr [edx + 0x30]
-        mov eax, dword ptr [edx + 0x88]
-        mov dword ptr [esp + 0x28], ebx
-        mov ebx, dword ptr [edx + 0x6c]
-        mov dword ptr [esp + 0x34], ebp
-        mov edx, dword ptr [edx + 0x68]
-        mov dword ptr [esp + 0x30], eax
-        fstp qword ptr [esp + 0x40]
-        mov dword ptr [esp + 0x1c], ebx
-        jmp viewport_436e4d
-    viewport_436e03:
-        fld qword ptr [edx + 0x38]
-        fadd qword ptr [edx]
-        mov eax, dword ptr [edx + 0x94]
-        mov ebx, dword ptr [edx + 0x90]
-        mov ebp, dword ptr [edx + 0xa4]
-        mov dword ptr [esp + 0x2c], eax
-        fld qword ptr [edx + 0x48]
-        fadd qword ptr [edx + 0x40]
-        fxch st(1)
-        fstp qword ptr [esp + 0x38]
-        fadd qword ptr [edx + 0x30]
-        mov eax, dword ptr [edx + 0xa0]
-        mov dword ptr [esp + 0x28], ebx
-        mov ebx, dword ptr [edx + 0x74]
-        mov dword ptr [esp + 0x34], ebp
-        mov edx, dword ptr [edx + 0x70]
-        mov dword ptr [esp + 0x30], eax
-        fstp qword ptr [esp + 0x40]
-        mov dword ptr [esp + 0x1c], ebx
-        /* Orbit override retains extended trigonometry and native C0/C3 angle loops. */
-    viewport_436e4d:
-        mov eax, dword ptr [g_gameStateArray54F920 + 20]
-        mov dword ptr [esp + 0x18], edx
-        cmp eax, 1
-        jne viewport_436f19
-        fld qword ptr [ecx + 0xf8]
-        fcos
-        fmul qword ptr [g_viewportOrbitDistance]
-        fld qword ptr [ecx + 8]
-        fadd qword ptr [g_viewportOrbitHeight]
-        fxch st(1)
-        fadd qword ptr [ecx]
-        fld qword ptr [ecx + 0xf8]
-        fsin
-        mov dword ptr [esp + 0x40], 0
-        mov dword ptr [esp + 0x44], 0x4062c000
-        fmul qword ptr [g_viewportOrbitDistance]
-        fxch st(1)
-        fstp qword ptr [esp + 0x28]
-        fadd qword ptr [ecx + 0x10]
-        fxch st(1)
-        fstp qword ptr [esp + 0x38]
-        fstp qword ptr [esp + 0x30]
-        fld qword ptr [ecx + 0xf8]
-        fmul qword ptr [g_viewportNegativeAngleScale]
-        fadd qword ptr [g_viewportQuarterTurn]
-        fcom qword ptr [g_viewportAngleZero]
-        fstp qword ptr [esp + 0x18]
-        fnstsw ax
-        test ah, 1
-        je viewport_436eeb
-        fld qword ptr [esp + 0x18]
-    viewport_436ed2:
-        fadd qword ptr [g_viewportFullTurn]
-        fld st(0)
-        fcomp qword ptr [g_viewportAngleZero]
-        fnstsw ax
-        test ah, 1
-        jne viewport_436ed2
-        fstp qword ptr [esp + 0x18]
-    viewport_436eeb:
-        fld qword ptr [esp + 0x18]
-        fcomp qword ptr [g_viewportAngleMaximum]
-        fnstsw ax
-        test ah, 0x41
-        jne viewport_436f19
-        fld qword ptr [esp + 0x18]
-    viewport_436f00:
-        fsub qword ptr [g_viewportFullTurn]
-        fld st(0)
-        fcomp qword ptr [g_viewportAngleMaximum]
-        fnstsw ax
-        test ah, 0x41
-        je viewport_436f00
-        fstp qword ptr [esp + 0x18]
-        /* Second viewport configuration and optional orbit override. */
-    viewport_436f19:
-        mov eax, dword ptr [g_IsSplitScreen]
-        cmp eax, 1
-        jne viewport_4370f6
-        mov eax, dword ptr [g_SplitScreenMode]
-        test eax, eax
-        jne viewport_4370f6
-        mov eax, dword ptr [g_pGameRacerStates]
-        mov ecx, dword ptr [eax + 0x4df0]
-        test ecx, ecx
-        jne viewport_436fb0
-        mov eax, dword ptr [g_pVehicleConfigs]
-        fld qword ptr [eax + 0xc8]
-        fadd qword ptr [eax + 0x100]
-        mov ecx, dword ptr [eax + 0x144]
-        mov edx, dword ptr [eax + 0x140]
-        mov dword ptr [esp + 0x4c], ecx
-        mov ecx, dword ptr [eax + 0x154]
-        fld qword ptr [eax + 0x108]
-        fadd qword ptr [eax + 0xf8]
-        fxch st(1)
-        fstp qword ptr [esp + 0x6c]
-        fadd qword ptr [eax + 0x110]
-        mov dword ptr [esp + 0x48], edx
-        mov dword ptr [esp + 0x54], ecx
-        mov edx, dword ptr [eax + 0x150]
-        mov ecx, eax
-        mov dword ptr [esp + 0x50], edx
-        fstp qword ptr [esp + 0x58]
-        mov edx, dword ptr [ecx + 0x134]
-        mov eax, dword ptr [ecx + 0x130]
-        mov dword ptr [esp + 0x24], edx
-        mov dword ptr [esp + 0x20], eax
-        jmp viewport_43701f
-    viewport_436fb0:
-        mov ecx, dword ptr [g_pVehicleConfigs]
-        fld qword ptr [ecx + 0xc8]
-        fadd qword ptr [ecx + 0x100]
-        mov eax, dword ptr [ecx + 0x15c]
-        mov edx, dword ptr [ecx + 0x158]
-        mov dword ptr [esp + 0x4c], eax
-        mov eax, ecx
-        mov dword ptr [esp + 0x48], edx
-        fstp qword ptr [esp + 0x6c]
-        mov edx, dword ptr [eax + 0x16c]
-        mov ecx, dword ptr [eax + 0x168]
-        mov eax, dword ptr [g_pVehicleConfigs]
-        mov dword ptr [esp + 0x54], edx
-        mov dword ptr [esp + 0x50], ecx
-        fld qword ptr [eax + 0x108]
-        fadd qword ptr [eax + 0xf8]
-        mov ecx, dword ptr [eax + 0x13c]
-        mov edx, dword ptr [eax + 0x138]
-        mov dword ptr [esp + 0x24], ecx
-        fadd qword ptr [eax + 0x110]
-        mov dword ptr [esp + 0x20], edx
-        fstp qword ptr [esp + 0x58]
-    viewport_43701f:
-        mov eax, dword ptr [g_gameStateArray54F920 + 20]
-        cmp eax, 1
-        jne viewport_4370f6
-        mov ecx, dword ptr [g_pGameRacerStates]
-        mov eax, dword ptr [g_pGameRacerStates]
-        add ecx, 0x4944
-        fld qword ptr [ecx]
-        fcos
-        fmul qword ptr [g_viewportOrbitDistance]
-        fld qword ptr [eax + 0x4854]
-        fadd qword ptr [g_viewportOrbitHeight]
-        fxch st(1)
-        fadd qword ptr [eax + 0x484c]
-        fld qword ptr [ecx]
-        fsin
-        mov dword ptr [esp + 0x58], 0
-        mov dword ptr [esp + 0x5c], 0x4062c000
-        fmul qword ptr [g_viewportOrbitDistance]
-        fxch st(1)
-        fstp qword ptr [esp + 0x48]
-        fadd qword ptr [eax + 0x485c]
-        fxch st(1)
-        fstp qword ptr [esp + 0x6c]
-        fstp qword ptr [esp + 0x50]
-        fld qword ptr [ecx]
-        fmul qword ptr [g_viewportNegativeAngleScale]
-        fadd qword ptr [g_viewportQuarterTurn]
-        fcom qword ptr [g_viewportAngleZero]
-        fstp qword ptr [esp + 0x20]
-        fnstsw ax
-        test ah, 1
-        je viewport_4370c8
-        fld qword ptr [esp + 0x20]
-    viewport_4370af:
-        fadd qword ptr [g_viewportFullTurn]
-        fld st(0)
-        fcomp qword ptr [g_viewportAngleZero]
-        fnstsw ax
-        test ah, 1
-        jne viewport_4370af
-        fstp qword ptr [esp + 0x20]
-    viewport_4370c8:
-        fld qword ptr [esp + 0x20]
-        fcomp qword ptr [g_viewportAngleMaximum]
-        fnstsw ax
-        test ah, 0x41
-        jne viewport_4370f6
-        fld qword ptr [esp + 0x20]
-    viewport_4370dd:
-        fsub qword ptr [g_viewportFullTurn]
-        fld st(0)
-        fcomp qword ptr [g_viewportAngleMaximum]
-        fnstsw ax
-        test ah, 0x41
-        je viewport_4370dd
-        fstp qword ptr [esp + 0x20]
-        /* Shake counters use the compiler-private extended ST(0) conversion ABI. */
-    viewport_4370f6:
-        mov eax, dword ptr [g_resetShake527F40]
-        test eax, eax
-        jl viewport_43711b
-        cmp eax, 0x78
-        jge viewport_43711b
-        fild dword ptr [g_resetShake527F40]
-        fadd qword ptr [esp + 0x98]
-        call _ftol
-        mov dword ptr [g_resetShake527F40], eax
-    viewport_43711b:
-        mov eax, dword ptr [g_resetShake527F40 + 4]
-        test eax, eax
-        jl viewport_437140
-        cmp eax, 0x78
-        jge viewport_437140
-        fild dword ptr [g_resetShake527F40 + 4]
-        fadd qword ptr [esp + 0x98]
-        call _ftol
-        mov dword ptr [g_resetShake527F40 + 4], eax
-        /* Finish timer, local completion ages and cinematic selection retain all native comparison outcomes. */
-    viewport_437140:
-        fldz
-        fcomp qword ptr [g_RaceTimer]
-        fnstsw ax
-        test ah, 0x41
-        je viewport_437166
-        fld qword ptr [g_RaceTimer]
-        fcomp qword ptr [g_viewportFinishThreshold]
-        fnstsw ax
-        test ah, 1
-        jne viewport_4374ca
-    viewport_437166:
-        mov eax, dword ptr [g_PlayerCarChoice]
-        cmp eax, 7
-        je viewport_4374ca
-        fld qword ptr [g_RaceTimer]
-        fcomp qword ptr [g_viewportFinishThreshold]
-        fnstsw ax
-        test ah, 1
-        jne viewport_43753f
-        mov eax, dword ptr [g_IsSplitScreen]
-        test eax, eax
-        jne viewport_4371a4
-        mov eax, dword ptr [g_pGameRacerStates]
-        mov ecx, dword ptr [eax + 0x528]
-        cmp ecx, 1
-        je viewport_4371d5
-    viewport_4371a4:
-        mov eax, dword ptr [g_IsSplitScreen]
-        cmp eax, 1
-        jne viewport_43753f
-        mov eax, dword ptr [g_pGameRacerStates]
-        mov ecx, dword ptr [eax + 0x528]
-        cmp ecx, 1
-        jne viewport_43753f
-        mov ecx, dword ptr [eax + 0x4d74]
-        cmp ecx, 1
-        jne viewport_43753f
-        /* Flyby camera records use the existing105-float canonical table; secondary vertical phase spills separately. */
-    viewport_4371d5:
-        mov eax, dword ptr [g_CinematicCameraAngleState]
-        cmp eax, 3
-        je viewport_4372e8
-        mov eax, dword ptr [g_CurrentTrackIndex]
-        mov ecx, dword ptr [g_CinematicCameraAngleState]
-        lea eax, [eax + eax*2]
-        add eax, ecx
-        shl eax, 2
-        fld dword ptr [g_TrackFlybyCameras + eax + eax*4]
-        fld qword ptr [g_raceOrderingElapsedTime5285D8]
-        fmul qword ptr [g_viewportFlybyPhaseScale]
-        fxch st(1)
-        fstp qword ptr [esp + 0x28]
-        fsin
-        lea eax, [eax + eax*4]
-        fmul qword ptr [g_viewportFlybyAmplitude]
-        fld dword ptr [g_TrackFlybyCameras + eax + 8]
-        fld dword ptr [g_TrackFlybyCameras + eax + 12]
-        fmul dword ptr [g_viewportFlybyDegrees]
-        fxch st(2)
-        fst qword ptr [esp + 0x10]
-        fadd dword ptr [g_TrackFlybyCameras + eax + 4]
-        fxch st(2)
-        fmul qword ptr [g_viewportFlybyAngleScale]
-        fxch st(1)
-        fstp qword ptr [esp + 0x30]
-        fstp qword ptr [esp + 0x40]
-        fstp qword ptr [esp + 0x38]
-        fld dword ptr [g_TrackFlybyCameras + eax + 16]
-        fmul dword ptr [g_viewportFlybyDegrees]
-        cmp dword ptr [g_IsSplitScreen], 1
-        fmul qword ptr [g_viewportFlybyAngleScale]
-        fstp qword ptr [esp + 0x18]
-        jne viewport_43753f
-        mov eax, dword ptr [g_SplitScreenMode]
-        test eax, eax
-        jne viewport_43753f
-        mov eax, dword ptr [g_CurrentTrackIndex]
-        shl eax, 2
-        lea ecx, [eax + eax*2]
-        fld dword ptr [g_TrackFlybyCameras + ecx + ecx*4]
-        fld dword ptr [g_TrackFlybyCameras + ecx + ecx*4 + 4]
-        fadd qword ptr [esp + 0x10]
-        fld dword ptr [g_TrackFlybyCameras + ecx + ecx*4 + 8]
-        fld dword ptr [g_TrackFlybyCameras + ecx + ecx*4 + 12]
-        fmul dword ptr [g_viewportFlybyDegrees]
-        fxch st(3)
-        fstp qword ptr [esp + 0x48]
-        fstp qword ptr [esp + 0x50]
-        fstp qword ptr [esp + 0x6c]
-        fmul qword ptr [g_viewportFlybyAngleScale]
-        fld dword ptr [g_TrackFlybyCameras + ecx + ecx*4 + 16]
-        fmul dword ptr [g_viewportFlybyDegrees]
-        fxch st(1)
-        fstp qword ptr [esp + 0x58]
-        fmul qword ptr [g_viewportFlybyAngleScale]
-        lea eax, [ecx + ecx*4]
-        fstp qword ptr [esp + 0x20]
-        jmp viewport_43753f
-        /* Update focused leader through the real production callee; all-finished selection falls back to flyby0. */
-    viewport_4372e8:
-        call Race_UpdateLeader
-        mov dword ptr [g_resultsState601664], eax
-        mov eax, dword ptr [g_NumRacers]
-        sub eax, dword ptr [g_resultsState601664]
-        cmp eax, -1
-        jne viewport_437463
-        xor ecx, ecx
-        mov eax, dword ptr [g_CurrentTrackIndex]
-        shl eax, 2
-        mov dword ptr [g_CinematicCameraAngleState], ecx
-        mov dword ptr [g_leaderVehicle4949A4], ecx
-        lea ebx, [eax + eax*2]
-        fld dword ptr [g_TrackFlybyCameras + ebx + ebx*4]
-        fld qword ptr [g_raceOrderingElapsedTime5285D8]
-        fmul qword ptr [g_viewportFlybyPhaseScale]
-        fxch st(1)
-        fstp qword ptr [esp + 0x10]
-        fsin
-        mov eax, dword ptr [esp + 0x14]
-        lea edx, [ebx + ebx*4]
-        mov dword ptr [esp + 0x2c], eax
-        mov ebx, dword ptr [esp + 0x10]
-        mov dword ptr [esp + 0x28], ebx
-        fmul qword ptr [g_viewportFlybyAmplitude]
-        fld dword ptr [g_TrackFlybyCameras + edx + 8]
-        fxch st(1)
-        fadd dword ptr [g_TrackFlybyCameras + edx + 4]
-        fxch st(1)
-        fstp qword ptr [esp + 0x7c]
-        fstp qword ptr [esp + 0x74]
-        mov ebp, dword ptr [esp + 0x78]
-        mov eax, dword ptr [esp + 0x74]
-        fld dword ptr [g_TrackFlybyCameras + edx + 12]
-        fmul dword ptr [g_viewportFlybyDegrees]
-        mov ebx, dword ptr [esp + 0x80]
-        mov dword ptr [esp + 0x3c], ebp
-        mov ebp, dword ptr [esp + 0x7c]
-        mov dword ptr [esp + 0x38], eax
-        fmul qword ptr [g_viewportFlybyAngleScale]
-        mov dword ptr [esp + 0x34], ebx
-        fld dword ptr [g_TrackFlybyCameras + edx + 16]
-        fmul dword ptr [g_viewportFlybyDegrees]
-        fxch st(1)
-        fstp qword ptr [esp + 0x84]
-        fmul qword ptr [g_viewportFlybyAngleScale]
-        mov eax, dword ptr [esp + 0x88]
-        mov ebx, dword ptr [esp + 0x84]
-        mov dword ptr [esp + 0x30], ebp
-        mov dword ptr [esp + 0x44], eax
-        mov esi, dword ptr [g_IsSplitScreen]
-        mov dword ptr [esp + 0x40], ebx
-        fstp qword ptr [esp + 0x8c]
-        mov edx, dword ptr [esp + 0x90]
-        mov eax, dword ptr [esp + 0x8c]
-        mov dword ptr [esp + 0x1c], edx
-        cmp esi, 1
-        mov dword ptr [esp + 0x18], eax
-        jne viewport_43753f
-        mov eax, dword ptr [g_SplitScreenMode]
-        cmp eax, ecx
-        jne viewport_43753f
-        mov eax, dword ptr [esp + 0x14]
-        mov ecx, dword ptr [esp + 0x10]
-        mov edx, dword ptr [esp + 0x78]
-        mov dword ptr [esp + 0x4c], eax
-        mov eax, dword ptr [esp + 0x74]
-        mov dword ptr [esp + 0x48], ecx
-        mov ecx, dword ptr [esp + 0x80]
-        mov dword ptr [esp + 0x70], edx
-        mov edx, dword ptr [esp + 0x90]
-        mov dword ptr [esp + 0x6c], eax
-        mov eax, dword ptr [esp + 0x88]
-        mov dword ptr [esp + 0x54], ecx
-        mov dword ptr [esp + 0x50], ebp
-        mov dword ptr [esp + 0x5c], eax
-        mov eax, dword ptr [esp + 0x8c]
-        mov dword ptr [esp + 0x58], ebx
-        mov dword ptr [esp + 0x24], edx
-        mov dword ptr [esp + 0x20], eax
-        jmp viewport_43753f
-    viewport_437463:
-        mov ecx, dword ptr [g_leaderVehicle4949A4]
-        mov edx, dword ptr [g_pVehicleConfigs]
-        lea eax, [ecx + ecx*4]
-        lea ecx, [eax + eax*4]
-        fld qword ptr [edx + ecx*8 + 0x38]
-        fadd qword ptr [edx + ecx*8]
-        mov eax, dword ptr [edx + ecx*8 + 0x94]
-        mov ebx, dword ptr [edx + ecx*8 + 0xa4]
-        lea ecx, [edx + ecx*8]
-        mov dword ptr [esp + 0x2c], eax
-        mov dword ptr [esp + 0x34], ebx
-        fstp qword ptr [esp + 0x38]
-        fld qword ptr [ecx + 0x48]
-        fadd qword ptr [ecx + 0x40]
-        mov edx, dword ptr [ecx + 0x90]
-        mov eax, dword ptr [ecx + 0xa0]
-        mov dword ptr [esp + 0x28], edx
-        mov dword ptr [esp + 0x30], eax
-        fadd qword ptr [ecx + 0x30]
-        mov edx, dword ptr [ecx + 0x74]
-        mov ecx, dword ptr [ecx + 0x70]
-        mov dword ptr [esp + 0x1c], edx
-        mov dword ptr [esp + 0x18], ecx
-        fstp qword ptr [esp + 0x40]
-        jmp viewport_43753f
-        /* Live finish-age increments retain their exact local-player gates. */
-    viewport_4374ca:
-        fld qword ptr [g_RaceTimer]
-        fadd qword ptr [esp + 0x98]
-        mov eax, dword ptr [g_pGameRacerStates]
-        fstp qword ptr [g_RaceTimer]
-        mov ecx, dword ptr [eax + 0x528]
-        cmp ecx, 1
-        jne viewport_43750e
-        lea esi, [eax + 0x5d4]
-        mov eax, dword ptr [eax + 0x5d4]
-        cmp eax, 0x19
-        jge viewport_43750e
-        fild dword ptr [esi]
-        fadd qword ptr [esp + 0x98]
-        call _ftol
-        mov dword ptr [esi], eax
-    viewport_43750e:
-        mov eax, dword ptr [g_pGameRacerStates]
-        mov ecx, dword ptr [eax + 0x4d74]
-        cmp ecx, 1
-        jne viewport_43753f
-        lea esi, [eax + 0x4e20]
-        mov eax, dword ptr [eax + 0x4e20]
-        cmp eax, 0x19
-        jge viewport_43753f
-        fild dword ptr [esi]
-        fadd qword ptr [esp + 0x98]
-        call _ftol
-        mov dword ptr [esi], eax
-        /* Debug override uses canonical shared position and angle cells. */
-    viewport_43753f:
-        mov eax, dword ptr [g_variable5532B0]
-        cmp eax, 1
-        jne viewport_4375a5
-        mov eax, dword ptr [g_CameraPosX + 4]
-        mov ecx, dword ptr [g_CameraPosX]
-        mov edx, dword ptr [g_CameraPosY + 4]
-        mov dword ptr [esp + 0x2c], eax
-        mov eax, dword ptr [g_CameraPosY]
-        mov dword ptr [esp + 0x28], ecx
-        fld qword ptr [g_CameraAngleX]
-        fmul qword ptr [g_viewportPositiveAngleScale]
-        mov ecx, dword ptr [g_CameraPosZ + 4]
-        mov dword ptr [esp + 0x3c], edx
-        fld qword ptr [g_CameraAngleY]
-        fmul qword ptr [g_viewportPositiveAngleScale]
-        fxch st(1)
-        fstp qword ptr [esp + 0x40]
-        fstp qword ptr [esp + 0x18]
-        mov edx, dword ptr [g_CameraPosZ]
-        mov dword ptr [esp + 0x38], eax
-        mov dword ptr [esp + 0x34], ecx
-        mov dword ptr [esp + 0x30], edx
-        /* Publish camera through native ordered DWORD writes; clear only the observed option words. */
-    viewport_4375a5:
-        mov eax, dword ptr [g_lisaCamera]
-        xor esi, esi
-        mov dword ptr [eax + 0x38], esi
-        mov eax, dword ptr [esp + 0x2c]
-        mov ecx, dword ptr [g_lisaCamera]
-        mov edx, dword ptr [esp + 0x28]
-        nop
-        mov dword ptr [ecx + 4], eax
-        mov eax, dword ptr [esp + 0x3c]
-        mov dword ptr [ecx], edx
-        mov ecx, dword ptr [g_lisaCamera]
-        mov edx, dword ptr [esp + 0x38]
-        nop
-        mov dword ptr [ecx + 0xc], eax
-        mov eax, dword ptr [esp + 0x34]
-        mov dword ptr [ecx + 8], edx
-        mov ecx, dword ptr [g_lisaCamera]
-        mov edx, dword ptr [esp + 0x30]
-        nop
-        mov dword ptr [ecx + 0x14], eax
-        mov eax, dword ptr [esp + 0x44]
-        mov dword ptr [ecx + 0x10], edx
-        mov ecx, dword ptr [g_lisaCamera]
-        mov edx, dword ptr [esp + 0x40]
-        nop
-        mov dword ptr [ecx + 0x1c], eax
-        mov eax, dword ptr [esp + 0x1c]
-        mov dword ptr [ecx + 0x18], edx
-        mov ecx, dword ptr [g_lisaCamera]
-        mov edx, dword ptr [esp + 0x18]
-        mov dword ptr [ecx + 0x24], eax
-        mov dword ptr [ecx + 0x20], edx
-        mov eax, dword ptr [g_lisaCamera]
-        mov dword ptr [eax + 0x28], esi
-        mov dword ptr [eax + 0x2c], esi
-        mov eax, dword ptr [g_lisaCamera]
-        mov dword ptr [eax + 0x7c], esi
-        mov eax, dword ptr [g_pVehicleConfigs]
-        mov ecx, dword ptr [g_leaderVehicle4949A4]
-        lea edx, [ecx + ecx*4]
-        mov ecx, dword ptr [g_lisaCamera]
-        lea ebx, [edx + edx*4]
-        mov edx, dword ptr [eax + ebx*8 + 0x58]
-        mov dword ptr [ecx + 0x80], edx
-        mov ecx, dword ptr [g_lisaCamera]
-        mov eax, dword ptr [g_leaderVehicle4949A4]
-        lea edx, [eax + eax*4]
-        mov eax, dword ptr [g_pVehicleConfigs]
-        lea ebx, [edx + edx*4]
-        mov edx, dword ptr [eax + ebx*8 + 0x5c]
-        mov dword ptr [ecx + 0x84], edx
-        mov eax, dword ptr [g_leaderVehicle4949A4]
-        lea edx, [eax + eax*4]
-        mov eax, dword ptr [g_pVehicleConfigs]
-        lea ebx, [edx + edx*4]
-        fld qword ptr [eax + ebx*8 + 0x60]
-        call _ftol
-        mov ecx, dword ptr [g_lisaCamera]
-        mov dword ptr [ecx + 0x88], eax
-        mov edx, dword ptr [g_IsSplitScreen]
-        cmp edx, esi
-        jne viewport_4376b6
-        lea ebx, [edx*2 + 2]
-        mov eax, dword ptr [g_gameWidth553000]
-        cdq
-        idiv ebx
-        mov edx, dword ptr [g_lisaCamera]
-        mov dword ptr [edx + 0x9c], eax
-        jmp viewport_4376dd
-    viewport_4376b6:
-        mov eax, dword ptr [g_IsSplitScreen]
-        cmp eax, 1
-        jne viewport_4376dd
-        mov eax, dword ptr [g_gameWidth553000]
-        mov ecx, dword ptr [g_lisaCamera]
-        cdq
-        and edx, 3
-        add eax, edx
-        sar eax, 2
-        lea eax, [eax + eax*2]
-        mov dword ptr [ecx + 0x9c], eax
-    viewport_4376dd:
-        mov eax, dword ptr [g_SplitScreenMode]
-        cmp eax, 1
-        jne viewport_4376fd
-        mov eax, dword ptr [g_gameWidth553000]
-        mov ecx, dword ptr [g_lisaCamera]
-        cdq
-        sub eax, edx
-        sar eax, 1
-        mov dword ptr [ecx + 0x9c], eax
-        /* Debug tracking/frozen fallback. Preserve repeated first-coordinate and first-angle bugs. */
-    viewport_4376fd:
-        mov eax, dword ptr [g_variable5532B0]
-        cmp eax, 1
-        jne viewport_437a09
-        mov eax, dword ptr [g_viewportDebugFlags]
-        mov ecx, dword ptr [g_lisaCamera]
-        mov dword ptr [ecx + 0x7c], eax
-        mov edx, dword ptr [g_viewportDebugMode]
-        cmp edx, 1
-        jne viewport_4377b1
-        mov eax, dword ptr [g_lisaCamera]
-        mov dword ptr [eax + 0x38], 1
-        mov ecx, dword ptr [g_viewportTrackedRacer]
-        mov eax, ecx
-        shl ecx, 8
-        add ecx, eax
-        lea edx, [ecx + ecx*8]
-        lea ebx, [eax + edx*2]
-        mov eax, dword ptr [g_pGameRacerStates]
-        fld qword ptr [eax + ebx*4]
-        call _ftol
-        mov ecx, dword ptr [g_lisaCamera]
-        mov dword ptr [ecx + 0x70], eax
-        mov ecx, dword ptr [g_viewportTrackedRacer]
-        mov eax, ecx
-        shl ecx, 8
-        add ecx, eax
-        lea edx, [ecx + ecx*8]
-        lea ebx, [eax + edx*2]
-        mov eax, dword ptr [g_pGameRacerStates]
-        fld qword ptr [eax + ebx*4 + 8]
-        call _ftol
-        mov ecx, dword ptr [g_lisaCamera]
-        mov dword ptr [ecx + 0x74], eax
-        mov ecx, dword ptr [g_viewportTrackedRacer]
-        mov eax, ecx
-        shl ecx, 8
-        add ecx, eax
-        lea edx, [ecx + ecx*8]
-        lea ebx, [eax + edx*2]
-        mov eax, dword ptr [g_pGameRacerStates]
-        fld qword ptr [eax + ebx*4 + 0x10]
-        call _ftol
-        mov ecx, dword ptr [g_lisaCamera]
-        mov dword ptr [ecx + 0x78], eax
-    viewport_4377b1:
-        mov eax, dword ptr [g_viewportDebugMode]
-        cmp eax, 2
-        jne viewport_437a09
-        mov eax, dword ptr [g_viewportTrackedRacer]
-        mov ecx, eax
-        shl eax, 8
-        add eax, ecx
-        lea edx, [eax + eax*8]
-        lea eax, [ecx + edx*2]
-        mov ecx, dword ptr [g_pGameRacerStates]
-        mov ebx, dword ptr [ecx + eax*4 + 0x354]
-        lea eax, [ecx + eax*4]
-        test ebx, ebx
-        jne viewport_4379aa
-        mov ecx, dword ptr [eax + 0x358]
-        test ecx, ecx
-        jne viewport_4379aa
-        mov ecx, dword ptr [eax + 0x35c]
-        test ecx, ecx
-        jne viewport_4379aa
-        mov eax, dword ptr [g_lisaCamera]
-        mov dword ptr [eax + 0x38], 1
-        mov ecx, dword ptr [g_viewportTrackedRacer]
-        mov eax, ecx
-        shl ecx, 8
-        add ecx, eax
-        lea edx, [ecx + ecx*8]
-        mov ecx, dword ptr [g_lisaCamera]
-        lea ebx, [eax + edx*2]
-        mov eax, dword ptr [g_pGameRacerStates]
-        fld qword ptr [eax + ebx*4]
-        fadd qword ptr [g_viewportTrackingOffsets + 8]
-        fstp qword ptr [ecx]
-        mov ecx, dword ptr [g_lisaCamera]
-        mov eax, dword ptr [ecx + 4]
-        mov dword ptr [g_CameraPosX + 4], eax
-        mov edx, dword ptr [ecx]
-        mov ecx, dword ptr [g_viewportTrackedRacer]
-        mov eax, ecx
-        mov dword ptr [g_CameraPosX], edx
-        shl ecx, 8
-        add ecx, eax
-        lea edx, [ecx + ecx*8]
-        mov ecx, dword ptr [g_lisaCamera]
-        lea ebx, [eax + edx*2]
-        mov eax, dword ptr [g_pGameRacerStates]
-        fld qword ptr [eax + ebx*4 + 8]
-        fadd qword ptr [g_viewportTrackingOffsets]
-        fstp qword ptr [ecx + 8]
-        mov ecx, dword ptr [g_lisaCamera]
-        mov eax, dword ptr [ecx + 0xc]
-        mov dword ptr [g_CameraPosY + 4], eax
-        mov edx, dword ptr [ecx + 8]
-        mov ecx, dword ptr [g_viewportTrackedRacer]
-        mov eax, ecx
-        mov dword ptr [g_CameraPosY], edx
-        shl ecx, 8
-        add ecx, eax
-        lea edx, [ecx + ecx*8]
-        mov ecx, dword ptr [g_lisaCamera]
-        lea ebx, [eax + edx*2]
-        mov eax, dword ptr [g_pGameRacerStates]
-        fld qword ptr [eax + ebx*4 + 0x10]
-        fadd qword ptr [g_viewportTrackingOffsets + 16]
-        fstp qword ptr [ecx + 0x10]
-        mov eax, dword ptr [g_lisaCamera]
-        mov edx, dword ptr [eax + 0x14]
-        mov dword ptr [g_CameraPosZ + 4], edx
-        mov ecx, dword ptr [eax + 0x10]
-        mov dword ptr [g_CameraPosZ], ecx
-        mov ecx, dword ptr [g_viewportTrackedRacer]
-        mov eax, ecx
-        shl ecx, 8
-        add ecx, eax
-        lea edx, [ecx + ecx*8]
-        lea ebx, [eax + edx*2]
-        mov eax, dword ptr [g_pGameRacerStates]
-        fld qword ptr [eax + ebx*4]
-        call _ftol
-        mov ecx, dword ptr [g_lisaCamera]
-        mov dword ptr [ecx + 0x70], eax
-        mov ecx, dword ptr [g_viewportTrackedRacer]
-        mov eax, ecx
-        shl ecx, 8
-        add ecx, eax
-        lea edx, [ecx + ecx*8]
-        lea ebx, [eax + edx*2]
-        mov eax, dword ptr [g_pGameRacerStates]
-        fld qword ptr [eax + ebx*4 + 8]
-        call _ftol
-        mov ecx, dword ptr [g_lisaCamera]
-        mov dword ptr [ecx + 0x74], eax
-        mov ecx, dword ptr [g_viewportTrackedRacer]
-        mov eax, ecx
-        shl ecx, 8
-        add ecx, eax
-        lea edx, [ecx + ecx*8]
-        lea ebx, [eax + edx*2]
-        mov eax, dword ptr [g_pGameRacerStates]
-        fld qword ptr [eax + ebx*4 + 0x10]
-        call _ftol
-        mov ecx, dword ptr [g_lisaCamera]
-        mov dword ptr [ecx + 0x78], eax
-        mov ecx, dword ptr [g_lisaCamera]
-        fld qword ptr [ecx]
-        call _ftol
-        mov ecx, dword ptr [g_lisaCamera]
-        mov dword ptr [g_viewportFrozenPosition], eax
-        fld qword ptr [ecx + 8]
-        call _ftol
-        mov ecx, dword ptr [g_lisaCamera]
-        mov dword ptr [g_viewportFrozenPosition + 4], eax
-        fld qword ptr [ecx + 0x10]
-        call _ftol
-        mov ecx, dword ptr [g_lisaCamera]
-        mov dword ptr [g_viewportFrozenPosition + 8], eax
-        mov eax, dword ptr [ecx + 0x70]
-        add ecx, 0x70
-        mov dword ptr [g_viewportFrozenAngles], eax
-        mov eax, dword ptr [ecx]
-        mov dword ptr [g_viewportFrozenAngles + 8], eax
-        mov eax, dword ptr [ecx]
-        mov dword ptr [g_viewportFrozenAngles + 4], eax
-        jmp viewport_437a09
-    viewport_4379aa:
-        mov eax, dword ptr [g_lisaCamera]
-        mov dword ptr [eax + 0x38], 1
-        fild dword ptr [g_viewportFrozenPosition]
-        mov eax, dword ptr [g_lisaCamera]
-        fstp qword ptr [eax]
-        fild dword ptr [g_viewportFrozenPosition]
-        mov eax, dword ptr [g_lisaCamera]
-        fstp qword ptr [eax + 8]
-        fild dword ptr [g_viewportFrozenPosition]
-        mov eax, dword ptr [g_lisaCamera]
-        fstp qword ptr [eax + 0x10]
-        mov edx, dword ptr [g_viewportFrozenAngles]
-        mov eax, dword ptr [g_lisaCamera]
-        mov dword ptr [eax + 0x70], edx
-        mov eax, dword ptr [g_lisaCamera]
-        mov ebx, dword ptr [g_viewportFrozenAngles + 8]
-        mov dword ptr [eax + 0x74], ebx
-        mov eax, dword ptr [g_lisaCamera]
-        mov edx, dword ptr [g_viewportFrozenAngles + 4]
-        mov dword ptr [eax + 0x78], edx
-        /* Blink descriptor0 through real move/visibility callees, then publish full raster context. */
-    viewport_437a09:
-        fld qword ptr [g_RaceTimer_P2]
-        fcomp qword ptr [g_viewportBlinkBegin]
-        fnstsw ax
-        test ah, 1
-        jne viewport_437a6e
-        fld qword ptr [g_RaceTimer_P2]
-        fcomp qword ptr [g_viewportBlinkEnd]
-        fnstsw ax
-        test ah, 1
-        je viewport_437a6e
-        fld qword ptr [g_RaceTimer_P2]
-        fmul qword ptr [g_viewportBlinkScale]
-        call _ftol
-        cdq
-        xor eax, edx
-        sub eax, edx
-        and eax, 1
-        xor eax, edx
-        sub eax, edx
-        jne viewport_437a6e
-        mov eax, dword ptr [g_NumRacers]
-        mov ecx, dword ptr [g_pCarNameHandles553788]
-        shl eax, 5
-        add eax, ecx
-        mov edx, dword ptr [eax + 0x1c]
-        test edx, edx
-        jne viewport_437a6e
-        push eax
-        call Lisa_MoveDynamicObject
-        add esp, 4
-    viewport_437a6e:
-        mov eax, dword ptr [g_lisaDrawCommands]
-        mov esi, OFFSET g_gameSurfaceBuffer563DB0
-        mov ecx, dword ptr [g_pActiveTAB]
-        mov dword ptr [g_menuRasterContext], eax
-        mov dword ptr [g_menuRasterContext + 8], esi
-        mov dword ptr [g_menuRasterContext + 12], ecx
-        mov ecx, dword ptr [g_leaderVehicle4949A4]
-        mov ebx, dword ptr [g_pGamePlayers]
-        mov dword ptr [g_menuRasterContext + 4], esi
-        lea edx, [ecx + ecx*8]
-        lea ecx, [ecx + edx*2]
-        mov eax, dword ptr [ebx + ecx*4 + 0x2c]
-        lea ecx, [ebx + ecx*4]
-        mov dword ptr [g_menuRasterContext + 16], eax
-        mov edx, dword ptr [ecx + 0x30]
-        mov dword ptr [g_menuRasterContext + 20], edx
-        mov eax, dword ptr [ecx + 0x34]
-        dec eax
-        mov dword ptr [g_menuRasterContext + 24], eax
-        mov eax, dword ptr [ecx + 0x38]
-        dec eax
-        mov ecx, dword ptr [g_leaderVehicle4949A4]
-        mov dword ptr [g_menuRasterContext + 28], eax
-        mov eax, ecx
-        shl ecx, 8
-        add ecx, eax
-        lea edx, [ecx + ecx*8]
-        lea ebx, [eax + edx*2]
-        mov eax, dword ptr [g_pGameRacerStates]
-        mov eax, dword ptr [eax + ebx*4 + 0x364]
-        test eax, eax
-        jl viewport_437aff
-        lea eax, [eax + eax*2]
-        mov ecx, dword ptr [g_pTrackRoadSequence]
-        mov ecx, dword ptr [ecx + eax*8]
-        jmp viewport_437b10
-    viewport_437aff:
-        cdq
-        xor eax, edx
-        sub eax, edx
-        lea ecx, [eax + eax*2]
-        mov eax, dword ptr [g_pTrackRoadSequence]
-        mov ecx, dword ptr [eax + ecx*8 + 0xc]
-    viewport_437b10:
-        fld qword ptr [g_RaceTimer]
-        fcomp qword ptr [g_viewportFinishThreshold]
-        fnstsw ax
-        test ah, 1
-        je viewport_437b37
-        lea eax, [ecx + ecx*2]
-        mov ecx, dword ptr [g_TrackSegmentTable]
-        mov edx, dword ptr [ecx + eax*4]
-        mov dword ptr [g_lisaVisibilityRegion], edx
-        jmp viewport_437b41
-    viewport_437b37:
-        mov dword ptr [g_lisaVisibilityRegion], 0
-    viewport_437b41:
-        call Lisa_RenderScene
-        push OFFSET g_menuRasterContext
-        call Race_ExecuteRasterCommands
-        add esp, 4
-        mov eax, dword ptr [g_NumRacers]
-        shl eax, 5
-        mov ecx, dword ptr [g_pCarNameHandles553788]
-        add eax, ecx
-        mov edx, dword ptr [eax + 0x1c]
-        cmp edx, 1
-        jne viewport_437b74
-        push eax
-        call sub_00447150
-        add esp, 4
-    viewport_437b74:
-        mov eax, dword ptr [g_pGameRacerStates]
-        mov ecx, dword ptr [eax + 0x528]
-        test ecx, ecx
-        je viewport_437b96
-        fld qword ptr [g_RaceTimer]
-        fcomp qword ptr [g_viewportFinishThreshold]
-        fnstsw ax
-        test ah, 0x41
-        je viewport_437baf
-    viewport_437b96:
-        mov eax, dword ptr [g_variable5532B0]
-        test eax, eax
-        jne viewport_437baf
-        push 0
-        mov eax, dword ptr [g_leaderVehicle4949A4]
-        push eax
-        call sub_0043EF30
-        add esp, 8
-        /* Second viewport has its own visibility rule, camera, blink descriptor and HUD gate. */
-    viewport_437baf:
-        mov eax, dword ptr [g_IsSplitScreen]
-        cmp eax, 1
-        jne viewport_437e14
-        xor edi, edi
-        mov eax, dword ptr [g_SplitScreenMode]
-        cmp eax, edi
-        jne viewport_437e14
-        mov eax, dword ptr [g_lisaCamera]
-        mov edx, dword ptr [esp + 0x4c]
-        mov dword ptr [eax + 0x38], edi
-        mov eax, dword ptr [esp + 0x48]
-        mov ecx, dword ptr [g_lisaCamera]
-        mov dword ptr [ecx + 4], edx
-        mov edx, dword ptr [esp + 0x70]
-        mov dword ptr [ecx], eax
-        mov ecx, dword ptr [g_lisaCamera]
-        mov eax, dword ptr [esp + 0x6c]
-        nop
-        mov dword ptr [ecx + 0xc], edx
-        mov edx, dword ptr [esp + 0x54]
-        mov dword ptr [ecx + 8], eax
-        mov ecx, dword ptr [g_lisaCamera]
-        mov eax, dword ptr [esp + 0x50]
-        nop
-        mov dword ptr [ecx + 0x14], edx
-        mov edx, dword ptr [esp + 0x5c]
-        mov dword ptr [ecx + 0x10], eax
-        mov ecx, dword ptr [g_lisaCamera]
-        mov eax, dword ptr [esp + 0x58]
-        nop
-        mov dword ptr [ecx + 0x1c], edx
-        mov edx, dword ptr [esp + 0x24]
-        mov dword ptr [ecx + 0x18], eax
-        mov ecx, dword ptr [g_lisaCamera]
-        mov eax, dword ptr [esp + 0x20]
-        mov dword ptr [ecx + 0x24], edx
-        mov dword ptr [ecx + 0x20], eax
-        mov eax, dword ptr [g_lisaCamera]
-        mov dword ptr [eax + 0x28], edi
-        mov dword ptr [eax + 0x2c], edi
-        mov eax, dword ptr [g_lisaCamera]
-        mov dword ptr [eax + 0x7c], edi
-        mov eax, dword ptr [g_lisaCamera]
-        mov ecx, dword ptr [g_pVehicleConfigs]
-        mov edx, dword ptr [ecx + 0x120]
-        mov dword ptr [eax + 0x80], edx
-        mov eax, dword ptr [g_lisaCamera]
-        mov ecx, dword ptr [g_pVehicleConfigs]
-        mov edx, dword ptr [ecx + 0x124]
-        mov dword ptr [eax + 0x84], edx
-        mov ecx, dword ptr [g_pVehicleConfigs]
-        fld qword ptr [ecx + 0x128]
-        call _ftol
-        mov ecx, dword ptr [g_lisaCamera]
-        mov dword ptr [ecx + 0x88], eax
-        mov eax, dword ptr [g_gameWidth553000]
-        mov edx, dword ptr [g_IsSplitScreen]
-        mov ecx, dword ptr [g_lisaCamera]
-        lea ebx, [edx*2 + 2]
-        cdq
-        idiv ebx
-        mov dword ptr [ecx + 0x9c], eax
-        mov eax, dword ptr [g_lisaDrawCommands]
-        mov edx, dword ptr [g_pActiveTAB]
-        mov ecx, dword ptr [g_pGamePlayers]
-        mov dword ptr [g_menuRasterContext], eax
-        mov dword ptr [g_menuRasterContext + 4], esi
-        mov dword ptr [g_menuRasterContext + 8], esi
-        mov dword ptr [g_menuRasterContext + 12], edx
-        mov eax, dword ptr [ecx + 0x78]
-        mov dword ptr [g_menuRasterContext + 16], eax
-        mov edx, dword ptr [ecx + 0x7c]
-        mov dword ptr [g_menuRasterContext + 20], edx
-        fld qword ptr [g_RaceTimer_P2]
-        fcomp qword ptr [g_viewportBlinkBegin]
-        mov eax, dword ptr [ecx + 0x80]
-        dec eax
-        mov dword ptr [g_menuRasterContext + 24], eax
-        mov eax, dword ptr [ecx + 0x84]
-        dec eax
-        mov dword ptr [g_menuRasterContext + 28], eax
-        fnstsw ax
-        test ah, 1
-        jne viewport_437d70
-        fld qword ptr [g_RaceTimer_P2]
-        fcomp qword ptr [g_viewportBlinkEnd]
-        fnstsw ax
-        test ah, 1
-        je viewport_437d70
-        fld qword ptr [g_RaceTimer_P2]
-        fmul qword ptr [g_viewportBlinkScale]
-        call _ftol
-        cdq
-        xor eax, edx
-        sub eax, edx
-        and eax, 1
-        xor eax, edx
-        sub eax, edx
-        jne viewport_437d70
-        mov eax, dword ptr [g_NumRacers]
-        mov ecx, dword ptr [g_pCarNameHandles553788]
-        shl eax, 5
-        add eax, ecx
-        cmp dword ptr [eax + 0x3c], edi
-        jne viewport_437d70
-        add eax, 0x20
-        push eax
-        call Lisa_MoveDynamicObject
-        add esp, 4
-    viewport_437d70:
-        mov eax, dword ptr [g_pGameRacerStates]
-        mov eax, dword ptr [eax + 0x4bb0]
-        test eax, eax
-        jl viewport_437d8d
-        lea eax, [eax + eax*2]
-        mov ecx, dword ptr [g_pTrackRoadSequence]
-        mov eax, dword ptr [ecx + eax*8]
-        jmp viewport_437d9f
-    viewport_437d8d:
-        cdq
-        xor eax, edx
-        mov ecx, dword ptr [g_pTrackRoadSequence]
-        sub eax, edx
-        lea eax, [eax + eax*2]
-        mov eax, dword ptr [ecx + eax*8 + 0xc]
-    viewport_437d9f:
-        lea ecx, [eax + eax*2]
-        mov eax, dword ptr [g_TrackSegmentTable]
-        mov edx, dword ptr [eax + ecx*4]
-        mov dword ptr [g_lisaVisibilityRegion], edx
-        call Lisa_RenderScene
-        push OFFSET g_menuRasterContext
-        call Race_ExecuteRasterCommands
-        add esp, 4
-        mov eax, dword ptr [g_NumRacers]
-        shl eax, 5
-        mov ecx, dword ptr [g_pCarNameHandles553788]
-        add eax, ecx
-        mov edx, dword ptr [eax + 0x3c]
-        cmp edx, 1
-        jne viewport_437de6
-        add eax, 0x20
-        push eax
-        call sub_00447150
-        add esp, 4
-    viewport_437de6:
-        mov eax, dword ptr [g_pGameRacerStates]
-        mov ecx, dword ptr [eax + 0x4d74]
-        test ecx, ecx
-        je viewport_437e08
-        fld qword ptr [g_RaceTimer]
-        fcomp qword ptr [g_viewportFinishThreshold]
-        fnstsw ax
-        test ah, 0x41
-        je viewport_437e14
-    viewport_437e08:
-        push 1
-        push 1
-        call sub_0043EF30
-        add esp, 8
-        /* Debug overlay, initial transition, results gate and four border dispatches. */
-    viewport_437e14:
-        call Race_DrawDebugCoords
-        fldz
-        fcomp qword ptr [g_RaceTimer_P2]
-        fnstsw ax
-        test ah, 0x41
-        je viewport_437e4f
-        fld qword ptr [g_RaceTimer_P2]
-        fcomp qword ptr [g_viewportOrbitHeight]
-        fnstsw ax
-        test ah, 1
-        je viewport_437e4f
-        fld qword ptr [g_RaceTimer_P2]
-        call _ftol
-        push eax
-        call Race_DrawTransitionWave
-        add esp, 4
-    viewport_437e4f:
-        mov eax, dword ptr [g_IsSplitScreen]
-        test eax, eax
-        jne viewport_437e68
-        mov eax, dword ptr [g_pGameRacerStates]
-        mov ecx, dword ptr [eax + 0x528]
-        cmp ecx, 1
-        je viewport_437e8d
-    viewport_437e68:
-        mov eax, dword ptr [g_IsSplitScreen]
-        cmp eax, 1
-        jne viewport_437eb7
-        mov eax, dword ptr [g_pGameRacerStates]
-        mov ecx, dword ptr [eax + 0x528]
-        cmp ecx, 1
-        jne viewport_437eb7
-        mov ecx, dword ptr [eax + 0x4d74]
-        cmp ecx, 1
-        jne viewport_437eb7
-    viewport_437e8d:
-        fld qword ptr [g_RaceTimer]
-        fcomp qword ptr [g_viewportFinishThreshold]
-        fnstsw ax
-        test ah, 1
-        jne viewport_437eb7
-        mov eax, dword ptr [g_raceTrialLimitFlag563C60]
-        test eax, eax
-        jne viewport_437eb7
-        mov eax, dword ptr [g_variable5532B0]
-        test eax, eax
-        jne viewport_437eb7
-        call sub_00438A60
-    viewport_437eb7:
-        mov eax, dword ptr [g_pGamePlayers]
-        mov ecx, dword ptr [g_ScreenSizeSetting]
-        test ecx, ecx
-        nop
-        mov ebx, dword ptr [eax + 0x38]
-        mov edi, dword ptr [eax + 0x34]
-        jne viewport_437f92
-        mov eax, dword ptr [g_IsSplitScreen]
-        test eax, eax
-        je viewport_437ee8
-        mov eax, dword ptr [g_SplitScreenMode]
-        cmp eax, 1
-        jne viewport_437f92
-    viewport_437ee8:
-        xor esi, esi
-        lea eax, [esp + 0x60]
-        push esi
-        mov ecx, dword ptr [g_gameSysGfxHandles]
-        mov dword ptr [esp + 0x64], esi
-        push eax
-        mov dword ptr [esp + 0x6c], esi
-        push ecx
-        call Gfx_DrawDispatch
-        add esp, 0xc
-        mov eax, edi
-        mov ecx, dword ptr [g_pSysGfxSpriteTable]
-        nop
-        push esi
-        nop
-        mov edx, dword ptr [ecx + 8]
-        mov ecx, dword ptr [g_gameSysGfxHandles + 4]
-        sub eax, edx
-        mov dword ptr [esp + 0x68], esi
-        shl eax, 8
-        mov dword ptr [esp + 0x64], eax
-        lea eax, [esp + 0x64]
-        push eax
-        push ecx
-        call Gfx_DrawDispatch
-        mov dword ptr [esp + 0x6c], esi
-        add esp, 0xc
-        mov eax, ebx
-        mov ecx, dword ptr [g_pSysGfxSpriteTable]
-        push esi
-        nop
-        mov edx, dword ptr [ecx + 0xc]
-        lea ecx, [esp + 0x64]
-        sub eax, edx
-        push ecx
-        shl eax, 8
-        mov edx, dword ptr [g_gameSysGfxHandles + 8]
-        mov dword ptr [esp + 0x6c], eax
-        push edx
-        call Gfx_DrawDispatch
-        add esp, 0xc
-        mov ecx, dword ptr [g_pSysGfxSpriteTable]
-        sub edi, dword ptr [ecx + 8]
-        push esi
-        shl edi, 8
-        lea esi, [esp + 0x64]
-        push esi
-        mov eax, dword ptr [g_gameSysGfxHandles + 12]
-        mov dword ptr [esp + 0x68], edi
-        push eax
-        sub ebx, dword ptr [ecx + 0xc]
-        shl ebx, 8
-        mov dword ptr [esp + 0x70], ebx
-        call Gfx_DrawDispatch
-        add esp, 0xc
-        /* Trial fade subtracts delta through private FTOL; nonpositive volume saves ghost and requests exit2. */
-    viewport_437f92:
-        mov eax, dword ptr [g_raceTrialLimitFlag563C60]
-        cmp eax, 1
-        jne viewport_437fd4
-        fild dword ptr [g_resetMusicVolume552F4C]
-        fsub qword ptr [esp + 0x98]
-        call _ftol
-        mov dword ptr [g_resetMusicVolume552F4C], eax
-        test eax, eax
-        jg viewport_437fc6
-        call sub_004222B0
-        mov dword ptr [g_raceExitFlag563D88], 2
-    viewport_437fc6:
-        mov eax, dword ptr [g_resetMusicVolume552F4C]
-        push eax
-        call Race_DrawTransitionWave
-        add esp, 4
-        /* Vertical split clears exactly the two native center columns, with live width and height reads. */
-    viewport_437fd4:
-        mov eax, dword ptr [g_IsSplitScreen]
-        cmp eax, 1
-        jne viewport_43801d
-        mov eax, dword ptr [g_SplitScreenMode]
-        test eax, eax
-        jne viewport_43801d
-        mov eax, dword ptr [g_gameWidth553000]
-        cdq
-        sub eax, edx
-        sar eax, 1
-        lea ecx, [eax - 1]
-        inc eax
-        cmp eax, ecx
-        jle viewport_43801d
-        xor ebx, ebx
-    viewport_437ffb:
-        mov edx, dword ptr [g_gameHeight563C10]
-        test edx, edx
-        jle viewport_438018
-        lea esi, [g_gameSurfaceBuffer563DB0 + ecx]
-    viewport_43800b:
-        mov ebp, dword ptr [g_gameWidth553000]
-        mov byte ptr [esi], bl
-        add esi, ebp
-        dec edx
-        jne viewport_43800b
-    viewport_438018:
-        inc ecx
-        cmp eax, ecx
-        jg viewport_437ffb
-    viewport_43801d:
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, 0x84
-        ret
+    double prim_x, prim_y, prim_z, prim_pitch, prim_yaw;
+    double sec_x = 0.0, sec_y = 0.0, sec_z = 0.0, sec_pitch = 0.0, sec_yaw = 0.0;
+    uint8_t *lisa_cam;
+    uint8_t *racer0;
+    uint8_t *cfg;
+    uint8_t *players;
+    uint32_t leader_off;
+    int32_t leader;
+    int32_t split_active;
+
+    if (g_gameStateArray54F920[3] == 1) {
+        volatile float phase = *(volatile float *)&g_resetWord525E2C + (float)g_viewportWaveStep;
+        *(volatile float *)&g_resetWord525E2C = phase;
+        *(double *)((uint8_t *)g_lisaCamera + 0x30) = sin((double)phase);
+    }
+
+    if (g_racePaused == 1) {
+        int32_t total = g_gameWidth553000 * g_gameHeight563C10;
+        if (total > 0) {
+            memset(g_gameSurfaceBuffer563DB0, 0, (uint32_t)total);
+        }
+    }
+
+    leader = g_leaderVehicle4949A4;
+    leader_off = (uint32_t)leader * 0x484cu;
+    lisa_cam = (uint8_t *)g_lisaCamera;
+
+    if (g_CurrentTrackIndex == 5) {
+        int32_t sec = *(int32_t *)(g_pGameRacerStates + leader_off + 0x364);
+        *(int32_t *)(lisa_cam + 0xa4) = (sec > 0x1b && sec < 0x46) ? 0x1e : 0;
+    } else if (g_CurrentTrackIndex == 3) {
+        int32_t sec = *(int32_t *)(g_pGameRacerStates + leader_off + 0x364);
+        if (sec > 0 && sec < 0x1e) {
+            *(int32_t *)(lisa_cam + 0xa4) = 0x19;
+        } else if (sec > 0xbb && sec < 0xc5) {
+            *(int32_t *)(lisa_cam + 0xa4) = 0x1e;
+        } else {
+            *(int32_t *)(lisa_cam + 0xa4) = 0;
+        }
+    } else if (g_CurrentTrackIndex == 2) {
+        int32_t strip_h = (g_gameHeight563C10 / 200) * 25;
+        uint8_t *p = g_pGamePlayers + (uint32_t)leader * 0x4cu;
+        int32_t y0 = *(int32_t *)(p + 0x30);
+        int32_t x0 = *(int32_t *)(p + 0x2c);
+        int32_t x1 = *(int32_t *)(p + 0x34);
+        int32_t y, x;
+        for (y = y0; y < y0 + strip_h; ++y) {
+            int32_t row_off = y * g_gameWidth553000;
+            for (x = x0; x < x1; ++x) {
+                g_gameSurfaceBuffer563DB0[row_off + x] = 0x72;
+            }
+        }
+        if (g_IsSplitScreen == 1 && g_SplitScreenMode == 0) {
+            uint8_t *p1 = g_pGamePlayers;
+            int32_t p1y0 = *(int32_t *)(p1 + 0x7c);
+            int32_t p1x0 = *(int32_t *)(p1 + 0x78);
+            int32_t p1x1 = *(int32_t *)(p1 + 0x80);
+            for (y = p1y0; y < p1y0 + strip_h; ++y) {
+                int32_t row_off = y * g_gameWidth553000;
+                for (x = p1x0; x < p1x1; ++x) {
+                    g_gameSurfaceBuffer563DB0[row_off + x] = 0x72;
+                }
+            }
+        }
+    } else if (g_CurrentTrackIndex == 1) {
+        int32_t sec = *(int32_t *)(g_pGameRacerStates + leader_off + 0x364);
+        *(int32_t *)(lisa_cam + 0xa4) = (sec > -0x7c && sec < -0x71) ? 0x1e : 0;
+    } else if (g_CurrentTrackIndex == 0) {
+        int32_t sec = *(int32_t *)(g_pGameRacerStates + leader_off + 0x364);
+        if (sec > 0x24 && sec < 0x2e) {
+            *(int32_t *)(lisa_cam + 0xa4) = 0x1e;
+        } else if (sec > 0x7c && sec < 0x8c) {
+            *(int32_t *)(lisa_cam + 0xa4) = 0x23;
+        } else {
+            *(int32_t *)(lisa_cam + 0xa4) = 0;
+        }
+    } else if (g_CurrentTrackIndex == 4) {
+        int32_t sec = *(int32_t *)(g_pGameRacerStates + leader_off + 0x364);
+        *(int32_t *)(lisa_cam + 0xa4) = (sec > 6 && sec < 0x0e) ? 0x23 : 0;
+    }
+
+    if (g_gameStateArray54F920[5] == 1) {
+        uint8_t bg = (uint8_t)g_viewportTrackBackground[g_CurrentTrackIndex];
+        uint8_t *p = g_pGamePlayers + (uint32_t)leader * 0x4cu;
+        int32_t y0 = *(int32_t *)(p + 0x30), y1 = *(int32_t *)(p + 0x38);
+        int32_t x0 = *(int32_t *)(p + 0x2c), x1 = *(int32_t *)(p + 0x34);
+        int32_t y, x;
+        for (y = y0; y < y1; ++y) {
+            int32_t row_off = y * g_gameWidth553000;
+            for (x = x0; x < x1; ++x) {
+                g_gameSurfaceBuffer563DB0[row_off + x] = bg;
+            }
+        }
+        if (g_IsSplitScreen == 1 && g_SplitScreenMode == 0) {
+            uint8_t *p1 = g_pGamePlayers;
+            int32_t p1y0 = *(int32_t *)(p1 + 0x7c), p1y1 = *(int32_t *)(p1 + 0x84);
+            int32_t p1x0 = *(int32_t *)(p1 + 0x78), p1x1 = *(int32_t *)(p1 + 0x80);
+            for (y = p1y0; y < p1y1; ++y) {
+                int32_t row_off = y * g_gameWidth553000;
+                for (x = p1x0; x < p1x1; ++x) {
+                    g_gameSurfaceBuffer563DB0[row_off + x] = bg;
+                }
+            }
+        }
+    }
+
+    racer0 = g_pGameRacerStates + leader_off;
+    cfg = g_pVehicleConfigs + (uint32_t)leader * 0xc8u;
+    if (*(int32_t *)(racer0 + 0x5a4) == 0) {
+        prim_x = *(double *)(cfg + 0x78);
+        prim_y = *(double *)(cfg + 0x88);
+        prim_z = *(double *)(cfg + 0x38) + *(double *)(cfg + 0x00);
+        prim_pitch = *(double *)(cfg + 0x48) + *(double *)(cfg + 0x40) + *(double *)(cfg + 0x30);
+        prim_yaw = *(double *)(cfg + 0x68);
+    } else {
+        prim_x = *(double *)(cfg + 0x90);
+        prim_y = *(double *)(cfg + 0xa0);
+        prim_z = *(double *)(cfg + 0x38) + *(double *)(cfg + 0x00);
+        prim_pitch = *(double *)(cfg + 0x48) + *(double *)(cfg + 0x40) + *(double *)(cfg + 0x30);
+        prim_yaw = *(double *)(cfg + 0x70);
+    }
+
+    if (g_gameStateArray54F920[5] == 1) {
+        double heading = *(double *)(racer0 + 0xf8);
+        prim_x = cos(heading) * g_viewportOrbitDistance + *(double *)(racer0 + 0x00);
+        prim_y = sin(heading) * g_viewportOrbitDistance + *(double *)(racer0 + 0x10);
+        prim_z = *(double *)(racer0 + 0x08) + g_viewportOrbitHeight;
+        prim_pitch = 150.0;
+        prim_yaw = heading * g_viewportNegativeAngleScale + g_viewportQuarterTurn;
+        if (prim_yaw < g_viewportAngleZero) {
+            do {
+                prim_yaw += g_viewportFullTurn;
+            } while (prim_yaw < g_viewportAngleZero);
+        }
+        if (prim_yaw >= g_viewportAngleMaximum) {
+            do {
+                prim_yaw -= g_viewportFullTurn;
+            } while (prim_yaw >= g_viewportAngleMaximum);
+        }
+    }
+
+    split_active = (g_IsSplitScreen == 1 && g_SplitScreenMode == 0) ? 1 : 0;
+    if (split_active) {
+        uint8_t *cfg1 = g_pVehicleConfigs + 0xc8u;
+        if (*(int32_t *)(g_pGameRacerStates + 0x4df0) == 0) {
+            sec_x = *(double *)(cfg1 + 0x78);
+            sec_y = *(double *)(cfg1 + 0x88);
+            sec_z = *(double *)(cfg1 + 0x38) + *(double *)(cfg1 + 0x00);
+            sec_pitch = *(double *)(cfg1 + 0x40) + *(double *)(cfg1 + 0x30) + *(double *)(cfg1 + 0x48);
+            sec_yaw = *(double *)(cfg1 + 0x68);
+        } else {
+            sec_x = *(double *)(cfg1 + 0x90);
+            sec_y = *(double *)(cfg1 + 0xa0);
+            sec_z = *(double *)(cfg1 + 0x38) + *(double *)(cfg1 + 0x00);
+            sec_pitch = *(double *)(cfg1 + 0x40) + *(double *)(cfg1 + 0x30) + *(double *)(cfg1 + 0x48);
+            sec_yaw = *(double *)(cfg1 + 0x70);
+        }
+        if (g_gameStateArray54F920[5] == 1) {
+            uint8_t *r1 = g_pGameRacerStates + 0x484cu;
+            double heading = *(double *)(r1 + 0xf8);
+            sec_x = cos(heading) * g_viewportOrbitDistance + *(double *)(r1 + 0x00);
+            sec_y = sin(heading) * g_viewportOrbitDistance + *(double *)(r1 + 0x10);
+            sec_z = *(double *)(r1 + 0x08) + g_viewportOrbitHeight;
+            sec_pitch = 150.0;
+            sec_yaw = heading * g_viewportNegativeAngleScale + g_viewportQuarterTurn;
+            if (sec_yaw < g_viewportAngleZero) {
+                do {
+                    sec_yaw += g_viewportFullTurn;
+                } while (sec_yaw < g_viewportAngleZero);
+            }
+            if (sec_yaw >= g_viewportAngleMaximum) {
+                do {
+                    sec_yaw -= g_viewportFullTurn;
+                } while (sec_yaw >= g_viewportAngleMaximum);
+            }
+        }
+    }
+
+    if (g_resetShake527F40[0] < 0x78u) {
+        g_resetShake527F40[0] = (uint32_t)(int32_t)((double)(int32_t)g_resetShake527F40[0] + delta_time);
+    }
+    if (g_resetShake527F40[1] < 0x78u) {
+        g_resetShake527F40[1] = (uint32_t)(int32_t)((double)(int32_t)g_resetShake527F40[1] + delta_time);
+    }
+
+    if (g_RaceTimer > 0.0 && g_RaceTimer < g_viewportFinishThreshold) {
+        uint8_t *rs = g_pGameRacerStates;
+        g_RaceTimer += delta_time;
+        if (*(int32_t *)(rs + 0x528) == 1 && *(int32_t *)(rs + 0x5d4) < 0x19) {
+            *(int32_t *)(rs + 0x5d4) = (int32_t)((double)*(int32_t *)(rs + 0x5d4) + delta_time);
+        }
+        rs = g_pGameRacerStates;
+        if (*(int32_t *)(rs + 0x4d74) == 1 && *(int32_t *)(rs + 0x4e20) < 0x19) {
+            *(int32_t *)(rs + 0x4e20) = (int32_t)((double)*(int32_t *)(rs + 0x4e20) + delta_time);
+        }
+    } else if (g_PlayerCarChoice != 7 && g_RaceTimer >= g_viewportFinishThreshold) {
+        int32_t ready = 0;
+        uint8_t *rs = g_pGameRacerStates;
+        if (g_IsSplitScreen == 0 && *(int32_t *)(rs + 0x528) == 1) {
+            ready = 1;
+        } else if (g_IsSplitScreen == 1 && *(int32_t *)(rs + 0x528) == 1 && *(int32_t *)(rs + 0x4d74) == 1) {
+            ready = 1;
+        }
+        if (ready) {
+            if (g_CinematicCameraAngleState != 3) {
+                int32_t idx = (g_CurrentTrackIndex * 3 + g_CinematicCameraAngleState) * 5;
+                double bob = sin(g_raceOrderingElapsedTime5285D8 * g_viewportFlybyPhaseScale) * g_viewportFlybyAmplitude;
+                prim_x = (double)g_TrackFlybyCameras[idx + 0];
+                prim_z = (double)g_TrackFlybyCameras[idx + 1] + bob;
+                prim_y = (double)g_TrackFlybyCameras[idx + 2];
+                prim_pitch = (double)(g_TrackFlybyCameras[idx + 3] * g_viewportFlybyDegrees) * g_viewportFlybyAngleScale;
+                prim_yaw = (double)(g_TrackFlybyCameras[idx + 4] * g_viewportFlybyDegrees) * g_viewportFlybyAngleScale;
+                if (split_active) {
+                    int32_t sidx = g_CurrentTrackIndex * 15;
+                    sec_x = (double)g_TrackFlybyCameras[sidx + 0];
+                    sec_z = (double)g_TrackFlybyCameras[sidx + 1] + bob;
+                    sec_y = (double)g_TrackFlybyCameras[sidx + 2];
+                    sec_pitch = (double)(g_TrackFlybyCameras[sidx + 3] * g_viewportFlybyDegrees) * g_viewportFlybyAngleScale;
+                    sec_yaw = (double)(g_TrackFlybyCameras[sidx + 4] * g_viewportFlybyDegrees) * g_viewportFlybyAngleScale;
+                }
+            } else {
+                g_resultsState601664 = (uint32_t)Race_UpdateLeader();
+                if ((int32_t)(g_NumRacers - g_resultsState601664) == -1) {
+                    int32_t sidx = g_CurrentTrackIndex * 15;
+                    double bob;
+                    g_CinematicCameraAngleState = 0;
+                    g_leaderVehicle4949A4 = 0;
+                    prim_x = (double)g_TrackFlybyCameras[sidx + 0];
+                    bob = sin(g_raceOrderingElapsedTime5285D8 * g_viewportFlybyPhaseScale) * g_viewportFlybyAmplitude;
+                    prim_z = (double)g_TrackFlybyCameras[sidx + 1] + bob;
+                    prim_y = (double)g_TrackFlybyCameras[sidx + 2];
+                    prim_pitch = (double)(g_TrackFlybyCameras[sidx + 3] * g_viewportFlybyDegrees) * g_viewportFlybyAngleScale;
+                    prim_yaw = (double)(g_TrackFlybyCameras[sidx + 4] * g_viewportFlybyDegrees) * g_viewportFlybyAngleScale;
+                    if (split_active) {
+                        sec_x = prim_x;
+                        sec_y = prim_y;
+                        sec_z = prim_z;
+                        sec_pitch = prim_pitch;
+                        sec_yaw = prim_yaw;
+                    }
+                } else {
+                    uint8_t *lcfg = g_pVehicleConfigs + (uint32_t)g_leaderVehicle4949A4 * 0xc8u;
+                    prim_x = *(double *)(lcfg + 0x90);
+                    prim_y = *(double *)(lcfg + 0xa0);
+                    prim_z = *(double *)(lcfg + 0x38) + *(double *)(lcfg + 0x00);
+                    prim_pitch = *(double *)(lcfg + 0x48) + *(double *)(lcfg + 0x40) + *(double *)(lcfg + 0x30);
+                    prim_yaw = *(double *)(lcfg + 0x70);
+                }
+            }
+        }
+    }
+
+    if (g_variable5532B0 == 1) {
+        prim_x = g_CameraPosX;
+        prim_z = g_CameraPosY;
+        prim_y = g_CameraPosZ;
+        prim_pitch = g_CameraAngleX * g_viewportPositiveAngleScale;
+        prim_yaw = g_CameraAngleY * g_viewportPositiveAngleScale;
+    }
+
+    lisa_cam = (uint8_t *)g_lisaCamera;
+    *(int32_t *)(lisa_cam + 0x38) = 0;
+    *(double *)(lisa_cam + 0x00) = prim_x;
+    *(double *)(lisa_cam + 0x08) = prim_z;
+    *(double *)(lisa_cam + 0x10) = prim_y;
+    *(double *)(lisa_cam + 0x18) = prim_pitch;
+    *(double *)(lisa_cam + 0x20) = prim_yaw;
+    *(double *)(lisa_cam + 0x28) = 0.0;
+    *(int32_t *)(lisa_cam + 0x7c) = 0;
+    cfg = g_pVehicleConfigs + (uint32_t)g_leaderVehicle4949A4 * 0xc8u;
+    *(double *)(lisa_cam + 0x80) = *(double *)(cfg + 0x58);
+    *(int32_t *)(lisa_cam + 0x88) = (int32_t)*(double *)(cfg + 0x60);
+    if (g_IsSplitScreen == 0) {
+        *(int32_t *)(lisa_cam + 0x9c) = g_gameWidth553000 / 2;
+    } else if (g_IsSplitScreen == 1) {
+        *(int32_t *)(lisa_cam + 0x9c) = (g_gameWidth553000 / 4) * 3;
+    }
+    if (g_SplitScreenMode == 1) {
+        *(int32_t *)(lisa_cam + 0x9c) = g_gameWidth553000 / 2;
+    }
+
+    if (g_variable5532B0 == 1) {
+        *(uint32_t *)(lisa_cam + 0x7c) = g_viewportDebugFlags;
+        if (g_viewportDebugMode == 1) {
+            uint8_t *tr = g_pGameRacerStates + (uint32_t)g_viewportTrackedRacer * 0x484cu;
+            *(int32_t *)(lisa_cam + 0x38) = 1;
+            *(int32_t *)(lisa_cam + 0x70) = (int32_t)*(double *)(tr + 0x00);
+            *(int32_t *)(lisa_cam + 0x74) = (int32_t)*(double *)(tr + 0x08);
+            *(int32_t *)(lisa_cam + 0x78) = (int32_t)*(double *)(tr + 0x10);
+        } else if (g_viewportDebugMode == 2) {
+            uint8_t *tr = g_pGameRacerStates + (uint32_t)g_viewportTrackedRacer * 0x484cu;
+            if (*(int32_t *)(tr + 0x354) == 0 &&
+                *(int32_t *)(tr + 0x358) == 0 &&
+                *(int32_t *)(tr + 0x35c) == 0) {
+                *(int32_t *)(lisa_cam + 0x38) = 1;
+                *(double *)(lisa_cam + 0x00) = *(double *)(tr + 0x00) + g_viewportTrackingOffsets[1];
+                g_CameraPosX = *(double *)(lisa_cam + 0x00);
+                *(double *)(lisa_cam + 0x08) = *(double *)(tr + 0x08) + g_viewportTrackingOffsets[0];
+                g_CameraPosY = *(double *)(lisa_cam + 0x08);
+                *(double *)(lisa_cam + 0x10) = *(double *)(tr + 0x10) + g_viewportTrackingOffsets[2];
+                g_CameraPosZ = *(double *)(lisa_cam + 0x10);
+                *(int32_t *)(lisa_cam + 0x70) = (int32_t)*(double *)(tr + 0x00);
+                *(int32_t *)(lisa_cam + 0x74) = (int32_t)*(double *)(tr + 0x08);
+                *(int32_t *)(lisa_cam + 0x78) = (int32_t)*(double *)(tr + 0x10);
+                g_viewportFrozenPosition[0] = (int32_t)*(double *)(lisa_cam + 0x00);
+                g_viewportFrozenPosition[1] = (int32_t)*(double *)(lisa_cam + 0x08);
+                g_viewportFrozenPosition[2] = (int32_t)*(double *)(lisa_cam + 0x10);
+                g_viewportFrozenAngles[0] = *(int32_t *)(lisa_cam + 0x70);
+                g_viewportFrozenAngles[2] = *(int32_t *)(lisa_cam + 0x70);
+                g_viewportFrozenAngles[1] = *(int32_t *)(lisa_cam + 0x70);
+            } else {
+                *(int32_t *)(lisa_cam + 0x38) = 1;
+                *(double *)(lisa_cam + 0x00) = (double)g_viewportFrozenPosition[0];
+                *(double *)(lisa_cam + 0x08) = (double)g_viewportFrozenPosition[0];
+                *(double *)(lisa_cam + 0x10) = (double)g_viewportFrozenPosition[0];
+                *(int32_t *)(lisa_cam + 0x70) = g_viewportFrozenAngles[0];
+                *(int32_t *)(lisa_cam + 0x74) = g_viewportFrozenAngles[2];
+                *(int32_t *)(lisa_cam + 0x78) = g_viewportFrozenAngles[1];
+            }
+        }
+    }
+
+    if (g_RaceTimer_P2 >= g_viewportBlinkBegin &&
+        g_RaceTimer_P2 < g_viewportBlinkEnd &&
+        ((int32_t)(g_RaceTimer_P2 * g_viewportBlinkScale) % 2) == 0) {
+        uint8_t *desc = g_pCarNameHandles553788 + (uint32_t)g_NumRacers * 32u;
+        if (*(int32_t *)(desc + 0x1c) == 0) {
+            Lisa_MoveDynamicObject((volatile LisaObjectDescriptor *)desc);
+        }
+    }
+
+    players = g_pGamePlayers + (uint32_t)g_leaderVehicle4949A4 * 0x4cu;
+    g_menuRasterContext.command_list = (int32_t)g_lisaDrawCommands;
+    g_menuRasterContext.framebuffer = g_gameSurfaceBuffer563DB0;
+    g_menuRasterContext.secondary_buffer = g_gameSurfaceBuffer563DB0;
+    g_menuRasterContext.lookup = g_pActiveTAB;
+    g_menuRasterContext.left = *(int32_t *)(players + 0x2c);
+    g_menuRasterContext.top = *(int32_t *)(players + 0x30);
+    g_menuRasterContext.right = *(int32_t *)(players + 0x34) - 1;
+    g_menuRasterContext.bottom = *(int32_t *)(players + 0x38) - 1;
+
+    if (g_RaceTimer < g_viewportFinishThreshold) {
+        int32_t sec = *(int32_t *)(g_pGameRacerStates + (uint32_t)g_leaderVehicle4949A4 * 0x484cu + 0x364);
+        int32_t reg;
+        if (sec >= 0) {
+            reg = *(int32_t *)((const uint8_t *)g_pTrackRoadSequence + sec * 24);
+        } else {
+            reg = *(int32_t *)((const uint8_t *)g_pTrackRoadSequence + (-sec) * 24 + 12);
+        }
+        g_lisaVisibilityRegion = *(int32_t *)((const uint8_t *)g_TrackSegmentTable + reg * 12);
+    } else {
+        g_lisaVisibilityRegion = 0;
+    }
+
+    Lisa_RenderScene();
+    Race_ExecuteRasterCommands(&g_menuRasterContext);
+
+    {
+        uint8_t *desc = g_pCarNameHandles553788 + (uint32_t)g_NumRacers * 32u;
+        if (*(int32_t *)(desc + 0x1c) == 1) {
+            sub_00447150(desc);
+        }
+    }
+
+    if ((*(int32_t *)(g_pGameRacerStates + 0x528) == 0 || g_RaceTimer <= g_viewportFinishThreshold) &&
+        g_variable5532B0 == 0) {
+        sub_0043EF30(g_leaderVehicle4949A4, 0);
+    }
+
+    if (split_active) {
+        uint8_t *cfg1 = g_pVehicleConfigs + 0xc8u;
+        uint8_t *p1 = g_pGamePlayers;
+        uint8_t *desc1;
+        int32_t sec1, reg1;
+
+        lisa_cam = (uint8_t *)g_lisaCamera;
+        *(int32_t *)(lisa_cam + 0x38) = 0;
+        *(double *)(lisa_cam + 0x00) = sec_x;
+        *(double *)(lisa_cam + 0x08) = sec_z;
+        *(double *)(lisa_cam + 0x10) = sec_y;
+        *(double *)(lisa_cam + 0x18) = sec_pitch;
+        *(double *)(lisa_cam + 0x20) = sec_yaw;
+        *(double *)(lisa_cam + 0x28) = 0.0;
+        *(int32_t *)(lisa_cam + 0x7c) = 0;
+        *(double *)(lisa_cam + 0x80) = *(double *)(cfg1 + 0x58);
+        *(int32_t *)(lisa_cam + 0x88) = (int32_t)*(double *)(cfg1 + 0x60);
+        *(int32_t *)(lisa_cam + 0x9c) = g_gameWidth553000 / (g_IsSplitScreen * 2 + 2);
+
+        g_menuRasterContext.command_list = (int32_t)g_lisaDrawCommands;
+        g_menuRasterContext.framebuffer = g_gameSurfaceBuffer563DB0;
+        g_menuRasterContext.secondary_buffer = g_gameSurfaceBuffer563DB0;
+        g_menuRasterContext.lookup = g_pActiveTAB;
+        g_menuRasterContext.left = *(int32_t *)(p1 + 0x78);
+        g_menuRasterContext.top = *(int32_t *)(p1 + 0x7c);
+        g_menuRasterContext.right = *(int32_t *)(p1 + 0x80) - 1;
+        g_menuRasterContext.bottom = *(int32_t *)(p1 + 0x84) - 1;
+
+        if (g_RaceTimer_P2 >= g_viewportBlinkBegin &&
+            g_RaceTimer_P2 < g_viewportBlinkEnd &&
+            ((int32_t)(g_RaceTimer_P2 * g_viewportBlinkScale) % 2) == 0) {
+            desc1 = g_pCarNameHandles553788 + (uint32_t)g_NumRacers * 32u + 32u;
+            if (*(int32_t *)(desc1 + 0x1c) == 0) {
+                Lisa_MoveDynamicObject((volatile LisaObjectDescriptor *)desc1);
+            }
+        }
+
+        sec1 = *(int32_t *)(g_pGameRacerStates + 0x4bb0);
+        if (sec1 >= 0) {
+            reg1 = *(int32_t *)((const uint8_t *)g_pTrackRoadSequence + sec1 * 24);
+        } else {
+            reg1 = *(int32_t *)((const uint8_t *)g_pTrackRoadSequence + (-sec1) * 24 + 12);
+        }
+        g_lisaVisibilityRegion = *(int32_t *)((const uint8_t *)g_TrackSegmentTable + reg1 * 12);
+        Lisa_RenderScene();
+        Race_ExecuteRasterCommands(&g_menuRasterContext);
+
+        desc1 = g_pCarNameHandles553788 + (uint32_t)g_NumRacers * 32u + 32u;
+        if (*(int32_t *)(desc1 + 0x1c) == 1) {
+            sub_00447150(desc1);
+        }
+
+        if (*(int32_t *)(g_pGameRacerStates + 0x4d74) == 0 || g_RaceTimer <= g_viewportFinishThreshold) {
+            sub_0043EF30(1, 1);
+        }
+    }
+
+    Race_DrawDebugCoords();
+
+    if (!(0.0 > g_RaceTimer_P2) && g_RaceTimer_P2 < g_viewportOrbitHeight) {
+        Race_DrawTransitionWave((int32_t)g_RaceTimer_P2);
+    }
+
+    {
+        uint8_t *rs = g_pGameRacerStates;
+        int32_t all_done = 0;
+        if (g_IsSplitScreen == 0 && *(int32_t *)(rs + 0x528) == 1) {
+            all_done = 1;
+        } else if (g_IsSplitScreen == 1 && *(int32_t *)(rs + 0x528) == 1 && *(int32_t *)(rs + 0x4d74) == 1) {
+            all_done = 1;
+        }
+        if (all_done && g_RaceTimer >= g_viewportFinishThreshold &&
+            g_raceTrialLimitFlag563C60 == 0 && g_variable5532B0 == 0) {
+            sub_00438A60();
+        }
+    }
+
+    if (g_ScreenSizeSetting == 0 && (g_IsSplitScreen == 0 || g_SplitScreenMode == 1)) {
+        Point2D pos;
+        int32_t right = *(int32_t *)(g_pGamePlayers + 0x34);
+        int32_t bottom = *(int32_t *)(g_pGamePlayers + 0x38);
+        pos.x = 0;
+        pos.y = 0;
+        Gfx_DrawDispatch((GfxSpriteHandle *)g_gameSysGfxHandles[0], &pos, 0);
+        pos.x = (right - g_pSysGfxSpriteTable[2]) << 8;
+        pos.y = 0;
+        Gfx_DrawDispatch((GfxSpriteHandle *)g_gameSysGfxHandles[1], &pos, 0);
+        pos.x = 0;
+        pos.y = (bottom - g_pSysGfxSpriteTable[3]) << 8;
+        Gfx_DrawDispatch((GfxSpriteHandle *)g_gameSysGfxHandles[2], &pos, 0);
+        pos.x = (right - g_pSysGfxSpriteTable[2]) << 8;
+        pos.y = (bottom - g_pSysGfxSpriteTable[3]) << 8;
+        Gfx_DrawDispatch((GfxSpriteHandle *)g_gameSysGfxHandles[3], &pos, 0);
+    }
+
+    if (g_raceTrialLimitFlag563C60 == 1) {
+        g_resetMusicVolume552F4C = (uint32_t)(int32_t)((double)(int32_t)g_resetMusicVolume552F4C - delta_time);
+        if ((int32_t)g_resetMusicVolume552F4C <= 0) {
+            sub_004222B0();
+            g_raceExitFlag563D88 = 2;
+        }
+        Race_DrawTransitionWave((int32_t)g_resetMusicVolume552F4C);
+    }
+
+    if (split_active) {
+        int32_t mid = g_gameWidth553000 / 2;
+        int32_t x, y;
+        for (x = mid - 1; x < mid + 1; ++x) {
+            int32_t h = g_gameHeight563C10;
+            uint8_t *dst = g_gameSurfaceBuffer563DB0 + x;
+            for (y = 0; y < h; ++y) {
+                *dst = 0;
+                dst += g_gameWidth553000;
+            }
+        }
     }
 }

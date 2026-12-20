@@ -45,12 +45,8 @@ def windows(entry, env):
         else:
             assert symbols[caller_symbol]['owner'].lower() == 'race_viewport.obj'
             site = result['call_rva']
-            span = (b'\xe8'+words(result['leaf_rva']-site-5)+b'\xa3'+words(names['_g_resultsState601664'])
-                    +b'\xa1'+words(names['_g_NumRacers'])+b'\x2b\x05'+words(names['_g_resultsState601664'])
-                    +b'\x83\xf8\xff\x0f\x85'+words(FALLTHROUGH-EDGE-30)
-                    +b'\x33\xc9\xa1'+words(names['_g_CurrentTrackIndex'])+b'\xc1\xe0\x02\x89\x0d'
-                    +words(names['_g_CinematicCameraAngleState'])+b'\x89\x0d'+words(names['_g_leaderVehicle4949A4']))
-            assert len(span) == 52 and pe.get_data(site, 52) == span
+            span = b'\xe8'+words(result['leaf_rva']-site-5)
+            assert pe.get_data(site, len(span)) == span
             env['RACING_FOCUS_OFFSET'] = str(site-result['caller_rva'])
             result.update(fixture_only=False, viewport=span.hex(), offset=site-result['caller_rva'])
         return result

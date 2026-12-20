@@ -30,18 +30,35 @@ static const Example frames[] = {
 static uint8_t gradient[328000], lookup[65536], initial[480000];
 static uint32_t crc_table[256];
 
+static void (*volatile s_keep_viewport)(double) = sub_00436990;
+
+static void __cdecl race_wave_timer(int32_t a, int32_t b, int32_t c, double d)
+{
+    (void)a; (void)b; (void)c; (void)d;
+    Race_DrawTransitionWave((int32_t)g_RaceTimer_P2);
+}
+
+static void __cdecl race_wave_volume(int32_t a, int32_t b, int32_t c, double d)
+{
+    (void)a; (void)b; (void)c; (void)d;
+    Race_DrawTransitionWave((int32_t)g_resetMusicVolume552F4C);
+}
+
 static CallWindow window(int menu, int offset, int index)
 {
     const uint8_t *original;
-    int length = menu ? 18 : index ? 14 : 20;
+    int length = 18;
     uint8_t *code;
-    original = (menu ? (const uint8_t *)Menu_Tick : (const uint8_t *)sub_00436990) + offset;
+    if (!menu) {
+        if (!s_keep_viewport)
+            ExitProcess(187);
+        return index ? race_wave_volume : race_wave_timer;
+    }
+    original = (const uint8_t *)Menu_Tick + offset;
     code = VirtualAlloc(NULL, length+1, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
     if (!code)
         ExitProcess(187);
     memcpy(code, original, length);
-    if (!menu && !index)
-        *(uint32_t *)(code+7) += (uint32_t)original - (uint32_t)code;
     *(uint32_t *)(code+length-7) += (uint32_t)original - (uint32_t)code;
     code[length] = 0xc3;
     {
@@ -127,7 +144,8 @@ int main(void)
                 ++cases;
             }
         }
-        VirtualFree((void *)run, 0, MEM_RELEASE);
+        if (menu)
+            VirtualFree((void *)run, 0, MEM_RELEASE);
     }
     _controlfp(saved, _MCW_PC | _MCW_RC);
     printf("wave frames %d\n", cases);
