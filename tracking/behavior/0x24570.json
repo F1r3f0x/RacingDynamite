@@ -1,0 +1,45 @@
+{
+  "rva": 148848,
+  "symbol": "sub_00424570",
+  "owner": "decomp/src/race_physics_tick.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "race-physics-tick-v1",
+  "scope": "Compare four-wheel contact raycast sampling, surface/scenery event handling, lap/track record localization and notifications, wall/elevation state (including corrected above_margin <= comparison), half-scale fallback raycast, negative-material packet reuse, pitch/roll asin solve, spin-timer fmod/reset, grip averaging (referencing g_raceGhostStyleScores and .RTEXT g_physicsGroundGrip), particle spawning, transformation audio cooldown fallthrough, and mesh restoration/blocking against 0x424570. Mutate cooldown decrement -= 1 to += 0.",
+  "assumptions": [
+    "Windows x86 cdecl ABI with empty x87 stack on entry and masked FP exceptions."
+  ],
+  "exclusions": [
+    "End-to-end gameplay and unmasked x87 exception traps."
+  ],
+  "fixtures": {
+    "tests/race_physics_tick/run.py": "cec8853d1f123e1fc8de757859045f7d735ae8216ba02abf5098f8269e6b391e",
+    "tests/race_physics_tick/caller.c": "a204ea3b65245fc34e80506bbfa62deb893b05cd3c54a615320e3a49d8de2ba6",
+    "tests/integer_edges/run.py": "358d6a88b96fca49e4da817f5f6766bd7e94ef09abccff1404cb66cbf3b25dfb",
+    "tests/font_scan/contract.py": "cbf095437b152f8ff33f0a735545b43c35afc7266c56aa34692858ef423128f4",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_harness_v2.py": "6d1d0b94e244847d7cf02e4edf0c2e385d6382aacfc1a9dddf38cfc4b44f2715",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82",
+    "tools/matching_core.py": "56bd7503aa01043143cef4193d8fdb48a2b4a35598776716fec28171c6c1d42c",
+    "tools/vendor_runtime.py": "746ce6e23d58a049150d14a811f75c2ea5fd51916817ee276c593271e7aca17b",
+    "tools/windows_tracking.py": "9c9c4fcf86246173048f5aab5f50ab1eba1218f6567c207fe91b8a574a701a38",
+    "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
+  },
+  "review": {
+    "commit": "b0f9f996a79b61400ffc40f0c3a572819d3a0169",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/physics-24570-v1",
+    "result": "build/race-physics-tick/947caf132fc445e29e19816dd641d0b3/result.json",
+    "result_sha256": "a242313d14b0d97bbe6e6a18b2c6228dfb0cbd55025d006d2bf3e944b0342efa",
+    "owner_sha256": "dff7b4d1cd594f18441ac29dc19902585aa51f92b5fe70b1f7fce1b7e07357d2",
+    "link_report_sha256": "1bb7cd9822216c915c9cc4a5fd948d6f4647d6e887f0ae11323797b6debbf575",
+    "cases_sha256": "3af8ddc49a69d31d4e5f748ce375bcd03ddd267438b7e2872b6809467a29879f",
+    "cases": 15,
+    "mutation_detections": 15,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 86
+    }
+  }
+}
