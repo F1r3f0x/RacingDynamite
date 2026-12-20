@@ -1,0 +1,21 @@
+{
+  "race-pair-contacts-v1": {
+    "rva": "0xf050",
+    "coff_symbol": "_sub_0040F050",
+    "runner": "tests/race_pair_contacts/run.py",
+    "fixtures": [
+      "tests/race_pair_contacts/caller.c",
+      "tests/integer_edges/run.py",
+      "tests/table_init/contract.py",
+      "tools/port_harness_v2.py",
+      "tools/port_leaf_contract.py",
+      "tools/lisa_port_contract.py",
+      "tools/matching_core.py",
+      "tools/vendor_runtime.py",
+      "tools/windows_tracking.py",
+      "tools/build_directplay_imports.py"
+    ],
+    "evidence_dir": "build/race-pair-contacts",
+    "negative_exit": 86
+  }
+}

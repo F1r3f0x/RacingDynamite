@@ -1,0 +1,44 @@
+{
+  "rva": 61520,
+  "symbol": "sub_0040F050",
+  "owner": "decomp/src/race.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "race-pair-contacts-v1",
+  "scope": "Compare vehicle-vs-vehicle quad collision contact finder and impulse/transform dispatch (radius early-out, no-edge-hit, head-on, corner oblique, and deep cross overlaps) against 0x40F050. Mutate return 1 to return 0.",
+  "assumptions": [
+    "Windows x86 cdecl ABI with empty x87 stack on entry and masked FP exceptions."
+  ],
+  "exclusions": [
+    "End-to-end gameplay and unmasked x87 exception traps."
+  ],
+  "fixtures": {
+    "tests/race_pair_contacts/run.py": "7e82248242b597204fcc2b79f4f8561e6b9e9d7102050aeb7349ff542da4ac18",
+    "tests/race_pair_contacts/caller.c": "93a9e41e0b6aa8adb15a5ea37e48104cbca17fea654ba470c47476f08b133c99",
+    "tests/integer_edges/run.py": "358d6a88b96fca49e4da817f5f6766bd7e94ef09abccff1404cb66cbf3b25dfb",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_harness_v2.py": "6d1d0b94e244847d7cf02e4edf0c2e385d6382aacfc1a9dddf38cfc4b44f2715",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82",
+    "tools/matching_core.py": "56bd7503aa01043143cef4193d8fdb48a2b4a35598776716fec28171c6c1d42c",
+    "tools/vendor_runtime.py": "746ce6e23d58a049150d14a811f75c2ea5fd51916817ee276c593271e7aca17b",
+    "tools/windows_tracking.py": "9c9c4fcf86246173048f5aab5f50ab1eba1218f6567c207fe91b8a574a701a38",
+    "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
+  },
+  "review": {
+    "commit": "a4d6db9da34720f5eaf821aa488c2246f05571f1",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/race-batch-f050-29a40-v1",
+    "result": "build/race-pair-contacts/28446f0a94694750b663b6e8e1e5adbf/result.json",
+    "result_sha256": "6a51e9765241342b606b7883c4e38e5b67e8cb297414542db168ae182bea723d",
+    "owner_sha256": "4eee75f16fa07a2336f8a3e3519d526bbbdeb7ac0d35eecc5b84ea83eb9dcb34",
+    "link_report_sha256": "bc0ef20994421be383056157dee665128e9526c5516ba2ebaf19c1fd19e7507b",
+    "cases_sha256": "8b7bf0cdf519381fa6c6bd2df092d85a5942e3164eae2178a7b0b3b806520370",
+    "cases": 5,
+    "mutation_detections": 3,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 86
+    }
+  }
+}
