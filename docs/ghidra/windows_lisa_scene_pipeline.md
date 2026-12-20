@@ -327,3 +327,33 @@ control uses the real three game children with scene passes disabled and an
 empty command list; it does not establish the full frame or scene pipeline,
 rendered pixels, audio or whole-game fidelity. Those dependencies retain their
 separate open/accepted dispositions in `python tools/port_status.py`.
+
+## Pure C scene and object transforms (`0x4a900`, `0x4ae20`, `0x49e70`, `0x4a3d0`)
+
+Replaced all four naked assembly scene/object transform functions in
+`decomp/src/lisa3d.c` with pure assembly-free C under pinned VC4.2 `/TC` via
+two shared static helpers (`Lisa_TransformObjectVerticesCore` and
+`Lisa_TransformVerticesCore`), reducing `lisa3d.c` by 1,297 net lines with zero
+warnings and zero compiler constant temporaries.
+
+Preserved behaviors:
+- Signed 16-bit angle wrapping into `[0, 3600]`, exact Euler rotation matrix
+  multiplication using `g_lisaCosineBacking`/`g_lisaSineBacking` (object) and
+  `cos`/`sin` (`fcos`/`fsin`, camera).
+- Fractional camera-origin transform via `g_lisaSceneScale4096` and `/ 4096`.
+- Unrotated object `ry - vy` negation quirk, rotated object child dispatch,
+  `g_lisaSceneOrientationMask`, `scale_x > 300` delegation to panorama mode,
+  `g_lisaSceneScale256` + 4x X/Y projection in panorama mode, depth clamping,
+  and `g_lisaVisibleSubmeshes` / `g_lisaVertexStorage` updates.
+
+Verified against `build/production-link/0d66f2539ea641e5bba98710fdff560c/result.json`:
+- `lisa-transform-obj-v1` (`0x4a900`): 5/5 passed, 4/5 mut, native `0` / `86`.
+  Evidence: `build/lisa-transform-obj/be984ec277144efc81bcf3aa0fa4f8d3/result.json`.
+- `lisa-transform-obj-pano-v1` (`0x4ae20`): 5/5 passed, 4/5 mut, native `0` / `86`.
+  Evidence: `build/lisa-transform-obj-pano/dc1d0208330c47c6a49fa36553350091/result.json`.
+- `lisa-transform-verts-v1` (`0x49e70`): 4/4 passed, 4/4 mut, native `0` / `86`.
+  Evidence: `build/lisa-transform-verts/5cd0847aadce4af3bcf36a3d7ad35dec/result.json`.
+- `lisa-transform-verts-pano-v1` (`0x4a3d0`): 4/4 passed, 4/4 mut, native `0` / `86`.
+  Evidence: `build/lisa-transform-verts-pano/ab45c03d644d4b1a87dd6fc67089c2bf/result.json`.
+
+Exclusions: non-finite angles, unmasked FP exceptions, and end-to-end gameplay.

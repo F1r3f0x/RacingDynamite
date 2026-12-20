@@ -1,0 +1,46 @@
+{
+  "rva": 304080,
+  "symbol": "Lisa_TransformVerticesPanorama",
+  "owner": "decomp/src/lisa3d.c",
+  "form": "c",
+  "verdict": "accepted",
+  "contract": "lisa-transform-verts-pano-v1",
+  "scope": "Compare panorama scene camera vertex transform (256.0 camera scale, 4x X/Y projection, mixed unrotated/rotated objects, and zero objects) against 0x44a3d0. Mutate panorama flag 1 to 0.",
+  "assumptions": [
+    "Windows x86 cdecl ABI with empty x87 stack on entry, finite angles, and masked FP exceptions."
+  ],
+  "exclusions": [
+    "Non-finite angles, unmasked FP exceptions, and end-to-end gameplay."
+  ],
+  "fixtures": {
+    "tests/lisa_transforms/run_verts_pano.py": "67aedc97ecbbac5e4342dfbf64cf026202664b8a2cffe76bdcb541cf0239c15f",
+    "tests/lisa_transforms/oracle.py": "5e0581fca8a0cd6248ae218ed6c3abddb7916b6653b1a65303beaa46023811e8",
+    "tests/lisa_transforms/caller_verts_pano.c": "8159da550005027bae734d984c6f1a1054357a571cdba23dc63e66f038ebaa33",
+    "tests/integer_edges/run.py": "358d6a88b96fca49e4da817f5f6766bd7e94ef09abccff1404cb66cbf3b25dfb",
+    "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
+    "tools/port_harness_v2.py": "6d1d0b94e244847d7cf02e4edf0c2e385d6382aacfc1a9dddf38cfc4b44f2715",
+    "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
+    "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82",
+    "tools/lisa_command_tables.py": "3a5591a1343d33b6a89f9cf0737dbe38f33d072ad4fae8b08d5824a1b44c36f2",
+    "tools/matching_core.py": "56bd7503aa01043143cef4193d8fdb48a2b4a35598776716fec28171c6c1d42c",
+    "tools/vendor_runtime.py": "746ce6e23d58a049150d14a811f75c2ea5fd51916817ee276c593271e7aca17b",
+    "tools/windows_tracking.py": "9c9c4fcf86246173048f5aab5f50ab1eba1218f6567c207fe91b8a574a701a38",
+    "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
+  },
+  "review": {
+    "commit": "79e5815902a312260ab16769e09286076d459095",
+    "source_snapshot_kind": "tree",
+    "source_ref": "refs/candidates/lisa-transforms-batch-v1",
+    "result": "build/lisa-transform-verts-pano/ab45c03d644d4b1a87dd6fc67089c2bf/result.json",
+    "result_sha256": "039ee2f59b93a30be56a1de0a2681817d0b88d0643b50b260dcfd67f31f34084",
+    "owner_sha256": "00264c09f8f214cd5a2b9c11576cfabf87a13ba7c99ed007a1274c7868d28960",
+    "link_report_sha256": "43d476c6f92b2fe81d597c358a92e07f5314d15b7fe5cc4812ab8eaedfd96ee3",
+    "cases_sha256": "b73b097dcd96e7c58f970f26be5bc617551346a5b6f78fa81cd334962ed9fc42",
+    "cases": 4,
+    "mutation_detections": 4,
+    "native_exit_codes": {
+      "candidate": 0,
+      "negative": 86
+    }
+  }
+}

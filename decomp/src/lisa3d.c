@@ -6656,794 +6656,254 @@ const double g_lisaSceneScale262144 = 262144.0;
 const double g_lisaSceneScale4096 = 4096.0;
 const double g_lisaSceneScale256 = 256.0;
 
+static int32_t Lisa_TransformObjectVerticesCore(int32_t x, int32_t y, int32_t z,
+                                              volatile LisaSpatialObject *object,
+                                              const volatile LisaObjectMesh *mesh,
+                                              int32_t panorama)
+{
+    volatile int32_t *tm = g_lisaSceneTranslationMatrix;
+    volatile float *cm = g_lisaSceneCameraMatrix;
+    uint8_t *obj = (uint8_t *)(uintptr_t)object;
+    int32_t ox, oy, oz;
+    int16_t yaw, roll, pitch;
+    float cy, cr, cp, sy, sr, sp, t0, t1;
+    float r00, r01, r02, r10, r11, r12, r20, r21, r22;
+    int32_t m00, m01, m02, m10, m11, m12, m20, m21, m22;
+    int32_t count, i, vx, vy, vz, ex, ey, ez, depth, min_depth, sx, sy_px;
+    const int32_t *verts;
+    uint8_t *cam;
+    int32_t *dst;
+    int32_t vindex;
+
+    ox = tm[0] * x + tm[1] * y + tm[2] * z - g_lisaSceneOriginX;
+    oy = tm[3] * x + tm[4] * y + tm[5] * z - g_lisaSceneOriginY;
+    oz = tm[6] * x + tm[7] * y + tm[8] * z - g_lisaSceneOriginZ;
+
+    yaw = *(volatile int16_t *)(obj + 0x18);
+    roll = *(volatile int16_t *)(obj + 0x1a);
+    pitch = *(volatile int16_t *)(obj + 0x1c);
+    if ((uint32_t)(int32_t)(int16_t)(yaw | roll | pitch) > 3600u) {
+        if (yaw < 0) yaw = (int16_t)(yaw + (int16_t)(((uint16_t)(3599 - yaw) / 3600u) * 3600u));
+        if (roll < 0) roll = (int16_t)(roll + (int16_t)(((uint16_t)(3599 - roll) / 3600u) * 3600u));
+        if (pitch < 0) pitch = (int16_t)(pitch + (int16_t)(((uint16_t)(3599 - pitch) / 3600u) * 3600u));
+        if (yaw > 3600) yaw = (int16_t)(yaw - (int16_t)(((uint16_t)(yaw - 1) / 3600u) * 3600u));
+        if (roll > 3600) roll = (int16_t)(roll - (int16_t)(((uint16_t)(roll - 1) / 3600u) * 3600u));
+        if (pitch > 3600) pitch = (int16_t)(pitch - (int16_t)(((uint16_t)(pitch - 1) / 3600u) * 3600u));
+        *(volatile int16_t *)(obj + 0x18) = yaw;
+        *(volatile int16_t *)(obj + 0x1a) = roll;
+        *(volatile int16_t *)(obj + 0x1c) = pitch;
+    }
+
+    cy = g_lisaCosineBacking[5400 - (int32_t)yaw];
+    cr = g_lisaCosineBacking[5400 - (int32_t)roll];
+    cp = g_lisaCosineBacking[1800 + (int32_t)pitch];
+    sy = g_lisaSineBacking[5400 - (int32_t)yaw];
+    sr = g_lisaSineBacking[5400 - (int32_t)roll];
+    sp = g_lisaSineBacking[1800 + (int32_t)pitch];
+
+    t0 = sy * sr;
+    r00 = cr * cp + sp * t0;
+    r01 = t0 * cp - sp * cr;
+    r02 = cy * sr;
+    r10 = -(sp * cy);
+    r11 = -(cy * cp);
+    r12 = sy;
+    t1 = sy * cr;
+    r20 = t1 * sp - sr * cp;
+    r21 = sr * sp + t1 * cp;
+    r22 = cy * cr;
+
+    m00 = (int32_t)(r20 * cm[2] + r10 * cm[1] + r00 * cm[0]);
+    m01 = (int32_t)(r21 * cm[2] + r11 * cm[1] + r01 * cm[0]);
+    m02 = (int32_t)(r22 * cm[2] + r12 * cm[1] + r02 * cm[0]);
+    m10 = (int32_t)(r20 * cm[5] + r10 * cm[4] + r00 * cm[3]);
+    m11 = (int32_t)(r21 * cm[5] + r11 * cm[4] + r01 * cm[3]);
+    m12 = (int32_t)(r22 * cm[5] + r12 * cm[4] + r02 * cm[3]);
+    m20 = (int32_t)(r20 * cm[8] + r10 * cm[7] + r00 * cm[6]);
+    m21 = (int32_t)(r21 * cm[8] + r11 * cm[7] + r01 * cm[6]);
+    m22 = (int32_t)(r22 * cm[8] + r12 * cm[7] + r02 * cm[6]);
+
+    count = *(const volatile int32_t *)(const volatile void *)mesh;
+    if (count <= 0)
+        return 0;
+
+    cam = (uint8_t *)(uintptr_t)g_lisaCamera;
+    vindex = *(int32_t *)(cam + 0x5c);
+    *(int32_t *)(cam + 0x5c) = vindex + count;
+    dst = (int32_t *)(uintptr_t)g_lisaVertexStorage + vindex * 3;
+    verts = (const int32_t *)(uintptr_t)mesh + 2;
+    min_depth = g_lisaSceneProjectionDepth;
+
+    for (i = 0; i < count; ++i) {
+        vx = verts[0];
+        vy = verts[1];
+        vz = verts[2];
+        verts += 3;
+        ex = ox + vx * m00 + vy * m01 + vz * m02;
+        ey = oy + vx * m10 + vy * m11 + vz * m12;
+        ez = oz + vx * m20 + vy * m21 + vz * m22;
+        depth = min_depth + (ez >> 16);
+        if (depth < min_depth)
+            depth = min_depth;
+        sx = ex / depth;
+        sy_px = ey / depth;
+        if (panorama) {
+            dst[0] = g_lisaSceneScreenX + sx * 4;
+            dst[1] = g_lisaSceneScreenY + sy_px * 4;
+        } else {
+            dst[0] = g_lisaSceneScreenX + sx;
+            dst[1] = g_lisaSceneScreenY + sy_px;
+        }
+        dst[2] = depth;
+        dst += 3;
+    }
+    return 0;
+}
+
+static int32_t Lisa_TransformVerticesCore(int32_t panorama)
+{
+    uint8_t *cam = (uint8_t *)(uintptr_t)g_lisaCamera;
+    volatile float *cm = g_lisaSceneCameraMatrix;
+    volatile int32_t *tm = g_lisaSceneTranslationMatrix;
+    double scale_const = panorama ? g_lisaSceneScale256 : g_lisaSceneScale1024;
+    double ax, ay, az, cx, sx, cy, sy, cz, sz;
+    double cam_x, cam_y, cam_z;
+    float sx_scale, sy_scale, sx_sy, sx_cy, cz_f;
+    int32_t cam_ix, cam_iy, cam_iz, fx, fy, fz;
+    int32_t obj_count, oi, vindex, count, i;
+    int32_t rx, ry, rz, vx, vy, vz, ex, ey, ez, depth, min_depth, qx, qy;
+    uint8_t *obj;
+    const void *mesh;
+    const int32_t *verts;
+    int32_t *dst;
+    uint32_t *submesh_entry;
+
+    *(int32_t *)(cam + 0x5c) = 0;
+    min_depth = *(int32_t *)(cam + 0x88) << 2;
+    g_lisaSceneProjectionDepth = min_depth;
+    g_lisaSceneScreenX = *(int32_t *)(cam + 0x9c) << 8;
+    g_lisaSceneScreenY = *(int32_t *)(cam + 0xa0) << 8;
+
+    ax = *(double *)(cam + 0x18) * g_lisaSceneAngleScale;
+    ay = *(double *)(cam + 0x20) * g_lisaSceneAngleScale;
+    az = *(double *)(cam + 0x28) * g_lisaSceneAngleScale;
+    cx = cos(ax); sx = sin(ax);
+    cy = cos(ay); sy = sin(ay);
+    cz = cos(az); sz = sin(az);
+
+    sx_scale = (float)((double)(-(*(int32_t *)(cam + 0x80))) * (*(double *)(cam + 0x30)) * scale_const);
+    sy_scale = (float)((double)(-(*(int32_t *)(cam + 0x84))) * scale_const);
+    sx_sy = (float)(sx * sy);
+    sx_cy = (float)(sx * cy);
+    cz_f = (float)cz;
+
+    cm[0] = (float)((cz_f * cy - sx_sy * sz) * sx_scale);
+    cm[1] = (float)(-((sx_scale * cx) * sz));
+    cm[2] = (float)((cz_f * sy + sx_cy * sz) * sx_scale);
+    cm[3] = (float)((cy * sz + sx_sy * cz_f) * sy_scale);
+    cm[4] = (float)((sy_scale * cx) * cz_f);
+    cm[5] = (float)((sz * sy - sx_cy * cz_f) * sy_scale);
+    cm[6] = (float)(-(sy * cx) * g_lisaSceneScale262144);
+    cm[7] = (float)(sx * g_lisaSceneScale262144);
+    cm[8] = (float)((cy * cx) * g_lisaSceneScale262144);
+
+    for (i = 0; i < 9; ++i)
+        tm[i] = (int32_t)cm[i];
+
+    cam_x = *(double *)(cam + 0x00);
+    cam_y = *(double *)(cam + 0x08);
+    cam_z = *(double *)(cam + 0x10);
+    cam_ix = (int32_t)cam_x;
+    cam_iy = (int32_t)cam_y;
+    cam_iz = (int32_t)cam_z;
+    fx = (int32_t)((cam_x - (double)cam_ix) * g_lisaSceneScale4096);
+    fy = (int32_t)((cam_y - (double)cam_iy) * g_lisaSceneScale4096);
+    fz = (int32_t)((cam_z - (double)cam_iz) * g_lisaSceneScale4096);
+    g_lisaSceneOriginX = (tm[0] * fx + tm[1] * fy + tm[2] * fz) / 4096;
+    g_lisaSceneOriginY = (tm[3] * fx + tm[4] * fy + tm[5] * fz) / 4096;
+    g_lisaSceneOriginZ = (tm[6] * fx + tm[7] * fy + tm[8] * fz) / 4096;
+
+    obj_count = *(int32_t *)(cam + 0x60);
+    for (oi = 0; oi < obj_count; ++oi) {
+        obj = ((uint8_t * const *)(uintptr_t)g_lisaVisibleObjects)[oi];
+        mesh = *(const void * const *)(obj + 0x04);
+        vindex = *(int32_t *)(cam + 0x5c);
+        dst = (int32_t *)(uintptr_t)g_lisaVertexStorage + vindex * 3;
+        submesh_entry = (uint32_t *)(uintptr_t)g_lisaVisibleSubmeshes + oi * 2;
+        submesh_entry[0] = (uint32_t)(uintptr_t)mesh;
+        submesh_entry[1] = (uint32_t)(uintptr_t)dst;
+
+        rx = *(int32_t *)(obj + 0x0c) - cam_ix;
+        ry = *(int32_t *)(obj + 0x10) - cam_iy;
+        rz = *(int32_t *)(obj + 0x14) - cam_iz;
+        if ((*(int16_t *)(obj + 0x18) | *(int16_t *)(obj + 0x1a) | *(int16_t *)(obj + 0x1c)) != 0) {
+            if (panorama) {
+                Lisa_TransformObjectVerticesPanorama(
+                    rx, ry, rz,
+                    (volatile LisaSpatialObject *)(uintptr_t)obj,
+                    (const volatile LisaObjectMesh *)(uintptr_t)mesh);
+            } else {
+                Lisa_TransformObjectVertices(
+                    rx, ry, rz,
+                    (volatile LisaSpatialObject *)(uintptr_t)obj,
+                    (const volatile LisaObjectMesh *)(uintptr_t)mesh);
+            }
+            continue;
+        }
+        count = *(const int32_t *)mesh;
+        if (count <= 0)
+            continue;
+        *(int32_t *)(cam + 0x5c) = vindex + count;
+        verts = (const int32_t *)mesh + 2;
+        for (i = 0; i < count; ++i) {
+            vx = rx + verts[0];
+            vy = ry - verts[1];
+            vz = rz + verts[2];
+            verts += 3;
+            ex = tm[0] * vx + tm[1] * vy + tm[2] * vz - g_lisaSceneOriginX;
+            ey = tm[3] * vx + tm[4] * vy + tm[5] * vz - g_lisaSceneOriginY;
+            ez = tm[6] * vx + tm[7] * vy + tm[8] * vz - g_lisaSceneOriginZ;
+            depth = min_depth + (ez >> 16);
+            if (depth < min_depth)
+                depth = min_depth;
+            qx = ex / depth;
+            qy = ey / depth;
+            if (panorama) {
+                dst[0] = g_lisaSceneScreenX + qx * 4;
+                dst[1] = g_lisaSceneScreenY + qy * 4;
+            } else {
+                dst[0] = g_lisaSceneScreenX + qx;
+                dst[1] = g_lisaSceneScreenY + qy;
+            }
+            dst[2] = depth;
+            dst += 3;
+        }
+    }
+    return 0;
+}
+
 /* @original Lisa_TransformObjectVertices (IGN_WIN.EXE @ 0x0044A900, original source unknown)
- * @fidelity EXACT
- * Native x87 and integer schedule. See windows_lisa_scene_pipeline.md.
+ * Pure C behavioral port; preserves Euler matrix, angle wrap, and projection.
  */
-__declspec(naked)
 int32_t Lisa_TransformObjectVertices(int32_t x, int32_t y, int32_t z,
                                      volatile LisaSpatialObject *object,
                                      const volatile LisaObjectMesh *mesh)
 {
-    __asm {
-        sub esp, 0x5c
-        push ebx
-        push esi
-        mov esi, dword ptr [esp + 0x70]
-        push edi
-        push ebp
-        mov edi, dword ptr [g_lisaSceneTranslationMatrix+8]
-        mov eax, dword ptr [g_lisaSceneTranslationMatrix+4]
-        mov edx, dword ptr [esp + 0x74]
-        imul edi, esi
-        imul eax, edx
-        add edi, eax
-        mov ecx, dword ptr [esp + 0x70]
-        mov eax, dword ptr [g_lisaSceneTranslationMatrix]
-        mov ebx, dword ptr [g_lisaSceneOriginX]
-        imul eax, ecx
-        add edi, eax
-        mov eax, dword ptr [g_lisaSceneTranslationMatrix+16]
-        sub edi, ebx
-        mov dword ptr [esp + 0x60], edi
-        mov edi, dword ptr [g_lisaSceneTranslationMatrix+20]
-        imul eax, edx
-        imul edi, esi
-        add edi, eax
-        mov ebx, dword ptr [g_lisaSceneOriginY]
-        mov eax, dword ptr [g_lisaSceneTranslationMatrix+12]
-        imul eax, ecx
-        add edi, eax
-        mov eax, dword ptr [g_lisaSceneTranslationMatrix+28]
-        sub edi, ebx
-        mov dword ptr [esp + 0x64], edi
-        mov edi, dword ptr [g_lisaSceneTranslationMatrix+32]
-        imul eax, edx
-        imul edi, esi
-        add edi, eax
-        mov eax, dword ptr [g_lisaSceneTranslationMatrix+24]
-        imul eax, ecx
-        add edi, eax
-        mov ecx, dword ptr [g_lisaSceneOriginZ]
-        sub edi, ecx
-        mov ecx, dword ptr [esp + 0x7c]
-        mov si, word ptr [ecx + 0x1a]
-        mov dword ptr [esp + 0x68], edi
-        mov di, word ptr [ecx + 0x18]
-        mov bx, word ptr [ecx + 0x1c]
-        mov ax, di
-        or ax, si
-        or ax, bx
-        movsx edx, ax
-        cmp edx, 0xe10
-        jbe object_load_angles
-        test di, di
-        jge short object_wrap_negative_yaw
-        mov ax, 0xe0f
-        sub ax, di
-        mov bp, 0xe10
-        sub dx, dx
-        div bp
-        imul ax, bp
-        add ax, di
-        mov word ptr [ecx + 0x18], ax
-object_wrap_negative_yaw:
-        test si, si
-        jge short object_wrap_negative_roll
-        mov ax, 0xe0f
-        sub ax, si
-        mov di, 0xe10
-        sub dx, dx
-        div di
-        imul ax, di
-        add ax, si
-        mov word ptr [ecx + 0x1a], ax
-object_wrap_negative_roll:
-        test bx, bx
-        jge short object_wrap_pitch_upper
-        mov ax, 0xe0f
-        sub ax, bx
-        mov si, 0xe10
-        sub dx, dx
-        div si
-        imul ax, si
-        add ax, bx
-        mov word ptr [ecx + 0x1c], ax
-object_wrap_pitch_upper:
-        mov si, word ptr [ecx + 0x18]
-        cmp si, 0xe10
-        jle short object_wrap_yaw_upper
-        mov di, 0xe10
-        lea eax, [esi - 1]
-        sub dx, dx
-        div di
-        imul ax, ax, 0xf1f0
-        add ax, si
-        mov word ptr [ecx + 0x18], ax
-object_wrap_yaw_upper:
-        mov si, word ptr [ecx + 0x1a]
-        cmp si, 0xe10
-        jle short object_wrap_roll_upper
-        mov di, 0xe10
-        lea eax, [esi - 1]
-        sub dx, dx
-        div di
-        imul ax, ax, 0xf1f0
-        add ax, si
-        mov word ptr [ecx + 0x1a], ax
-object_wrap_roll_upper:
-        mov si, word ptr [ecx + 0x1c]
-        cmp si, 0xe10
-        jle short object_load_angles
-        mov di, 0xe10
-        lea eax, [esi - 1]
-        sub dx, dx
-        div di
-        imul ax, ax, 0xf1f0
-        add ax, si
-        mov word ptr [ecx + 0x1c], ax
-object_load_angles:
-        movsx eax, word ptr [ecx + 0x18]
-        movsx ebx, word ptr [ecx + 0x1a]
-        lea edx, [eax*4]
-        mov edi, dword ptr [g_lisaCosineBacking]
-        mov eax, edi
-        lea esi, [ebx*4]
-        movsx ecx, word ptr [ecx + 0x1c]
-        sub eax, edx
-        nop
-        lea ebx, [ecx*4]
-        mov ecx, dword ptr [g_lisaSineBacking]
-        fld dword ptr [eax + 0x5460]
-        mov eax, edi
-        sub eax, esi
-        fld dword ptr [eax + 0x5460]
-        fld dword ptr [ebx + edi + 0x1c20]
-        mov eax, ecx
-        sub eax, edx
-        fld dword ptr [eax + 0x5460]
-        mov eax, ecx
-        mov ecx, dword ptr [ebx + ecx + 0x1c20]
-        sub eax, esi
-        mov dword ptr [esp + 0x10], ecx
-        fld dword ptr [eax + 0x5460]
-        fld st(1)
-        fmul st(0), st(1)
-        fld st(4)
-        fmul st(0), st(4)
-        fxch st(1)
-        fstp dword ptr [esp + 0x3c]
-        fld dword ptr [esp + 0x10]
-        fmul dword ptr [esp + 0x3c]
-        faddp st(1), st(0)
-        fld dword ptr [esp + 0x3c]
-        fmul st(0), st(4)
-        fxch st(1)
-        fstp dword ptr [esp + 0x18]
-        fld dword ptr [esp + 0x10]
-        fmul st(0), st(5)
-        fsubp st(1), st(0)
-        fld st(5)
-        fmul st(0), st(2)
-        fxch st(1)
-        fstp dword ptr [esp + 0x1c]
-        fstp dword ptr [esp + 0x20]
-        fld dword ptr [esp + 0x10]
-        fmul st(0), st(5)
-        fld st(5)
-        fmul st(0), st(4)
-        fxch st(1)
-        fchs
-        fxch st(1)
-        fchs
-        fxch st(1)
-        fstp dword ptr [esp + 0x24]
-        fstp dword ptr [esp + 0x28]
-        fld st(1)
-        fmul st(0), st(4)
-        fld st(1)
-        fmul st(0), st(4)
-        fxch st(1)
-        fst dword ptr [esp + 0x3c]
-        fmul dword ptr [esp + 0x10]
-        fxch st(2)
-        fmul dword ptr [esp + 0x10]
-        fxch st(1)
-        fsubp st(2), st(0)
-        fxch st(5)
-        fmul st(0), st(4)
-        fld dword ptr [esp + 0x3c]
-        fmul st(0), st(4)
-        fxch st(2)
-        fstp dword ptr [esp + 0x30]
-        fxch st(1)
-        faddp st(5), st(0)
-        fxch st(4)
-        fstp dword ptr [esp + 0x34]
-        fxch st(3)
-        fstp dword ptr [esp + 0x38]
-        fld dword ptr [esp + 0x30]
-        fmul dword ptr [g_lisaSceneCameraMatrix+8]
-        fld dword ptr [esp + 0x24]
-        fmul dword ptr [g_lisaSceneCameraMatrix+4]
-        fld dword ptr [esp + 0x18]
-        fmul dword ptr [g_lisaSceneCameraMatrix]
-        fxch st(1)
-        faddp st(2), st(0)
-        faddp st(1), st(0)
-        call _ftol
-        mov dword ptr [esp + 0x3c], eax
-        fld dword ptr [esp + 0x34]
-        fmul dword ptr [g_lisaSceneCameraMatrix+8]
-        fld dword ptr [esp + 0x28]
-        fmul dword ptr [g_lisaSceneCameraMatrix+4]
-        fld dword ptr [esp + 0x1c]
-        fmul dword ptr [g_lisaSceneCameraMatrix]
-        fxch st(1)
-        faddp st(2), st(0)
-        faddp st(1), st(0)
-        call _ftol
-        mov dword ptr [esp + 0x40], eax
-        fld dword ptr [esp + 0x38]
-        fmul dword ptr [g_lisaSceneCameraMatrix+8]
-        fld dword ptr [esp + 0x20]
-        fmul dword ptr [g_lisaSceneCameraMatrix]
-        fld dword ptr [g_lisaSceneCameraMatrix+4]
-        fmul st(0), st(5)
-        fxch st(1)
-        faddp st(2), st(0)
-        faddp st(1), st(0)
-        call _ftol
-        mov dword ptr [esp + 0x44], eax
-        fld dword ptr [esp + 0x30]
-        fmul dword ptr [g_lisaSceneCameraMatrix+20]
-        fld dword ptr [esp + 0x24]
-        fmul dword ptr [g_lisaSceneCameraMatrix+16]
-        fld dword ptr [esp + 0x18]
-        fmul dword ptr [g_lisaSceneCameraMatrix+12]
-        fxch st(1)
-        faddp st(2), st(0)
-        faddp st(1), st(0)
-        call _ftol
-        mov dword ptr [esp + 0x48], eax
-        fld dword ptr [esp + 0x34]
-        fmul dword ptr [g_lisaSceneCameraMatrix+20]
-        fld dword ptr [esp + 0x1c]
-        fmul dword ptr [g_lisaSceneCameraMatrix+12]
-        fld dword ptr [esp + 0x28]
-        fmul dword ptr [g_lisaSceneCameraMatrix+16]
-        fxch st(1)
-        faddp st(2), st(0)
-        faddp st(1), st(0)
-        call _ftol
-        mov dword ptr [esp + 0x4c], eax
-        fld dword ptr [esp + 0x38]
-        fmul dword ptr [g_lisaSceneCameraMatrix+20]
-        fld dword ptr [esp + 0x20]
-        fmul dword ptr [g_lisaSceneCameraMatrix+12]
-        fld dword ptr [g_lisaSceneCameraMatrix+16]
-        fmul st(0), st(5)
-        fxch st(1)
-        faddp st(2), st(0)
-        faddp st(1), st(0)
-        call _ftol
-        mov dword ptr [esp + 0x50], eax
-        fld dword ptr [esp + 0x24]
-        fmul dword ptr [g_lisaSceneCameraMatrix+28]
-        fld dword ptr [esp + 0x30]
-        fmul dword ptr [g_lisaSceneCameraMatrix+32]
-        fld dword ptr [esp + 0x18]
-        fmul dword ptr [g_lisaSceneCameraMatrix+24]
-        fxch st(1)
-        faddp st(2), st(0)
-        faddp st(1), st(0)
-        call _ftol
-        mov dword ptr [esp + 0x54], eax
-        fld dword ptr [esp + 0x1c]
-        fmul dword ptr [g_lisaSceneCameraMatrix+24]
-        fld dword ptr [esp + 0x28]
-        fmul dword ptr [g_lisaSceneCameraMatrix+28]
-        fld dword ptr [esp + 0x34]
-        fmul dword ptr [g_lisaSceneCameraMatrix+32]
-        fxch st(1)
-        faddp st(2), st(0)
-        faddp st(1), st(0)
-        call _ftol
-        mov dword ptr [esp + 0x58], eax
-        fld dword ptr [esp + 0x20]
-        fmul dword ptr [g_lisaSceneCameraMatrix+24]
-        fld dword ptr [esp + 0x38]
-        fmul dword ptr [g_lisaSceneCameraMatrix+32]
-        fld dword ptr [g_lisaSceneCameraMatrix+28]
-        fmul st(0), st(5)
-        fxch st(1)
-        faddp st(2), st(0)
-        faddp st(1), st(0)
-        call _ftol
-        fstp st(0)
-        fstp st(0)
-        fstp st(0)
-        mov ecx, 2
-        mov edx, dword ptr [esp + 0x80]
-        mov dword ptr [esp + 0x5c], eax
-        mov eax, dword ptr [edx]
-        mov dword ptr [esp + 0x14], eax
-        test eax, eax
-        jle object_return_result
-        mov ebx, dword ptr [g_lisaCamera]
-        mov eax, dword ptr [g_lisaVertexStorage]
-        mov ebp, dword ptr [esp + 0x14]
-        mov edi, dword ptr [ebx + 0x5c]
-        lea edx, [edi + edi*2]
-        add edi, ebp
-        mov dword ptr [ebx + 0x5c], edi
-        nop
-        lea esi, [eax + edx*4]
-object_transform_vertex:
-        mov eax, dword ptr [esp + 0x80]
-        inc ecx
-        inc ecx
-        mov edx, dword ptr [eax + ecx*4 - 8]
-        mov edi, dword ptr [eax + ecx*4 - 4]
-        mov ebx, dword ptr [eax + ecx*4]
-        inc ecx
-        mov eax, edi
-        mov dword ptr [esp + 0x10], ebx
-        imul eax, dword ptr [esp + 0x40]
-        imul ebx, dword ptr [esp + 0x44]
-        add ebx, eax
-        mov ebp, dword ptr [esp + 0x10]
-        mov eax, edx
-        imul ebp, dword ptr [esp + 0x50]
-        imul eax, dword ptr [esp + 0x3c]
-        add ebx, eax
-        mov eax, dword ptr [esp + 0x60]
-        add eax, ebx
-        mov ebx, edi
-        imul ebx, dword ptr [esp + 0x4c]
-        add ebp, ebx
-        mov ebx, edx
-        imul edi, dword ptr [esp + 0x58]
-        imul ebx, dword ptr [esp + 0x48]
-        add ebp, ebx
-        mov ebx, dword ptr [esp + 0x64]
-        add ebx, ebp
-        mov ebp, dword ptr [esp + 0x10]
-        imul edx, dword ptr [esp + 0x54]
-        imul ebp, dword ptr [esp + 0x5c]
-        add ebp, edi
-        mov edi, dword ptr [g_lisaSceneProjectionDepth]
-        add ebp, edx
-        mov edx, dword ptr [esp + 0x68]
-        add ebp, edx
-        mov edx, dword ptr [g_lisaSceneProjectionDepth]
-        sar ebp, 0x10
-        add edi, ebp
-        cmp edx, edi
-        jle short object_project_vertex
-        mov edi, edx
-object_project_vertex:
-        cdq
-        idiv edi
-        mov edx, dword ptr [g_lisaSceneScreenX]
-        add esi, 0xc
-        add edx, eax
-        mov eax, ebx
-        mov dword ptr [esi - 0xc], edx
-        cdq
-        idiv edi
-        mov edx, dword ptr [g_lisaSceneScreenY]
-        mov dword ptr [esi - 4], edi
-        add edx, eax
-        mov eax, dword ptr [esp + 0x14]
-        dec eax
-        mov dword ptr [esi - 8], edx
-        mov dword ptr [esp + 0x14], eax
-        jne object_transform_vertex
-object_return_result:
-        xor eax, eax
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, 0x5c
-        ret
-    }
+    return Lisa_TransformObjectVerticesCore(x, y, z, object, mesh, 0);
 }
 
 /* @original Lisa_TransformVertices (IGN_WIN.EXE @ 0x00449E70, original source unknown)
- * @fidelity EXACT
- * Native x87 and integer schedule. See windows_lisa_scene_pipeline.md.
+ * Pure C behavioral port; delegates to panorama path when scale_x > 300.
  */
-__declspec(naked)
 void Lisa_TransformVertices(void)
 {
-    __asm {
-        sub esp, 0x34
-        mov ecx, dword ptr [g_lisaCamera]
-        fldz
-        fcomp qword ptr [ecx + 0x30]
-        push ebx
-        add ecx, 0x30
-        mov dword ptr [g_lisaSceneOrientationMask], 0
-        push esi
-        push edi
-        fnstsw ax
-        push ebp
-        test ah, 1
-        jne short camera_check_camera_depth
-        mov dword ptr [g_lisaSceneOrientationMask], 0xffffffff
-camera_check_camera_depth:
-        mov edi, dword ptr [g_lisaCamera]
-        mov edx, dword ptr [edi + 0x80]
-        cmp edx, 0x12c
-        jle short camera_prepare_camera
-        call Lisa_TransformVerticesPanorama
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, 0x34
-        ret
-camera_prepare_camera:
-        xor esi, esi
-        mov edi, dword ptr [g_lisaCamera]
-        mov eax, dword ptr [edi + 0x88]
-        mov dword ptr [edi + 0x5c], esi
-        shl eax, 2
-        mov dword ptr [g_lisaSceneProjectionDepth], eax
-        mov eax, dword ptr [edi + 0x9c]
-        fld qword ptr [edi + 0x18]
-        fmul qword ptr [g_lisaSceneAngleScale]
-        shl eax, 8
-        mov dword ptr [g_lisaSceneScreenX], eax
-        mov eax, dword ptr [edi + 0xa0]
-        fld st(0)
-        fcos
-        shl eax, 8
-        mov dword ptr [g_lisaSceneScreenY], eax
-        fld qword ptr [edi + 0x20]
-        fmul qword ptr [g_lisaSceneAngleScale]
-        fld st(0)
-        fcos
-        fxch st(3)
-        fsin
-        fld qword ptr [edi + 0x28]
-        fmul qword ptr [g_lisaSceneAngleScale]
-        fxch st(2)
-        fsin
-        fld st(2)
-        fcos
-        neg edx
-        mov dword ptr [esp + 0x10], edx
-        fild dword ptr [esp + 0x10]
-        fxch st(4)
-        fsin
-        fxch st(4)
-        fmul qword ptr [ecx]
-        fxch st(1)
-        fstp dword ptr [esp + 0x14]
-        fmul qword ptr [g_lisaSceneScale1024]
-        mov eax, dword ptr [edi + 0x84]
-        neg eax
-        mov dword ptr [esp + 0x10], eax
-        fstp dword ptr [esp + 0x18]
-        fild dword ptr [esp + 0x10]
-        fld st(2)
-        fmul st(0), st(2)
-        fxch st(1)
-        fmul qword ptr [g_lisaSceneScale1024]
-        fxch st(1)
-        fstp dword ptr [esp + 0x24]
-        fstp dword ptr [esp + 0x1c]
-        fld dword ptr [esp + 0x14]
-        fmul st(0), st(5)
-        fld dword ptr [esp + 0x24]
-        fmul st(0), st(4)
-        fsubp st(1), st(0)
-        fld dword ptr [esp + 0x18]
-        fmul st(0), st(5)
-        fxch st(1)
-        fmul dword ptr [esp + 0x18]
-        fxch st(1)
-        fmul st(0), st(4)
-        fchs
-        fxch st(1)
-        fstp dword ptr [g_lisaSceneCameraMatrix]
-        fstp dword ptr [g_lisaSceneCameraMatrix+4]
-        fld st(1)
-        fmul st(0), st(5)
-        fld dword ptr [esp + 0x14]
-        fmul st(0), st(2)
-        fxch st(1)
-        fst dword ptr [esp + 0x10]
-        fmul st(0), st(4)
-        faddp st(1), st(0)
-        fld st(5)
-        fmul st(0), st(4)
-        fxch st(1)
-        fmul dword ptr [esp + 0x18]
-        fstp dword ptr [g_lisaSceneCameraMatrix+8]
-        fld dword ptr [esp + 0x24]
-        fmul dword ptr [esp + 0x14]
-        faddp st(1), st(0)
-        fld dword ptr [esp + 0x1c]
-        fmul st(0), st(5)
-        fxch st(1)
-        fmul dword ptr [esp + 0x1c]
-        fxch st(1)
-        fmul dword ptr [esp + 0x14]
-        fxch st(1)
-        fstp dword ptr [g_lisaSceneCameraMatrix+12]
-        fstp dword ptr [g_lisaSceneCameraMatrix+16]
-        fld st(0)
-        fmulp st(3), st(0)
-        fmul st(0), st(3)
-        fld dword ptr [esp + 0x10]
-        fmul dword ptr [esp + 0x14]
-        fxch st(1)
-        fchs
-        fmul qword ptr [g_lisaSceneScale262144]
-        fxch st(1)
-        fsubp st(3), st(0)
-        fxch st(1)
-        fmul qword ptr [g_lisaSceneScale262144]
-        fxch st(1)
-        fstp dword ptr [g_lisaSceneCameraMatrix+24]
-        fstp dword ptr [g_lisaSceneCameraMatrix+28]
-        fmul dword ptr [esp + 0x1c]
-        fld dword ptr [g_lisaSceneCameraMatrix]
-        fxch st(1)
-        fstp dword ptr [g_lisaSceneCameraMatrix+20]
-        fxch st(1)
-        fmulp st(2), st(0)
-        fxch st(1)
-        fmul qword ptr [g_lisaSceneScale262144]
-        fstp dword ptr [g_lisaSceneCameraMatrix+32]
-        call _ftol
-        mov dword ptr [g_lisaSceneTranslationMatrix], eax
-        fld dword ptr [g_lisaSceneCameraMatrix+4]
-        call _ftol
-        fld dword ptr [g_lisaSceneCameraMatrix+8]
-        mov dword ptr [g_lisaSceneTranslationMatrix+4], eax
-        call _ftol
-        fld dword ptr [g_lisaSceneCameraMatrix+12]
-        mov dword ptr [g_lisaSceneTranslationMatrix+8], eax
-        call _ftol
-        fld dword ptr [g_lisaSceneCameraMatrix+16]
-        mov dword ptr [g_lisaSceneTranslationMatrix+12], eax
-        call _ftol
-        mov dword ptr [g_lisaSceneTranslationMatrix+16], eax
-        fld dword ptr [g_lisaSceneCameraMatrix+20]
-        call _ftol
-        mov dword ptr [g_lisaSceneTranslationMatrix+20], eax
-        fld dword ptr [g_lisaSceneCameraMatrix+24]
-        call _ftol
-        mov dword ptr [g_lisaSceneTranslationMatrix+24], eax
-        fld dword ptr [g_lisaSceneCameraMatrix+28]
-        call _ftol
-        mov dword ptr [g_lisaSceneTranslationMatrix+28], eax
-        fld dword ptr [g_lisaSceneCameraMatrix+32]
-        call _ftol
-        mov edi, dword ptr [g_lisaCamera]
-        mov dword ptr [g_lisaSceneTranslationMatrix+32], eax
-        fld qword ptr [edi]
-        call _ftol
-        mov edi, dword ptr [g_lisaCamera]
-        mov dword ptr [esp + 0x24], eax
-        fild dword ptr [esp + 0x24]
-        fsubr qword ptr [edi]
-        fmul qword ptr [g_lisaSceneScale4096]
-        call _ftol
-        mov ebx, eax
-        mov edi, dword ptr [g_lisaCamera]
-        fld qword ptr [edi + 8]
-        call _ftol
-        mov edi, dword ptr [g_lisaCamera]
-        mov dword ptr [esp + 0x18], eax
-        fild dword ptr [esp + 0x18]
-        fsubr qword ptr [edi + 8]
-        fmul qword ptr [g_lisaSceneScale4096]
-        call _ftol
-        mov ebp, eax
-        mov edi, dword ptr [g_lisaCamera]
-        fld qword ptr [edi + 0x10]
-        call _ftol
-        mov edi, dword ptr [g_lisaCamera]
-        mov dword ptr [esp + 0x1c], eax
-        fild dword ptr [esp + 0x1c]
-        fsubr qword ptr [edi + 0x10]
-        fmul qword ptr [g_lisaSceneScale4096]
-        call _ftol
-        mov ecx, eax
-        mov edx, ebx
-        mov eax, dword ptr [g_lisaSceneTranslationMatrix+8]
-        imul edx, dword ptr [g_lisaSceneTranslationMatrix]
-        imul eax, ecx
-        add edx, eax
-        mov eax, dword ptr [g_lisaSceneTranslationMatrix+4]
-        imul eax, ebp
-        add eax, edx
-        cdq
-        and edx, 0xfff
-        add eax, edx
-        mov edx, ebx
-        sar eax, 0xc
-        mov dword ptr [g_lisaSceneOriginX], eax
-        mov eax, dword ptr [g_lisaSceneTranslationMatrix+20]
-        imul edx, dword ptr [g_lisaSceneTranslationMatrix+12]
-        imul eax, ecx
-        add edx, eax
-        mov eax, dword ptr [g_lisaSceneTranslationMatrix+16]
-        imul eax, ebp
-        add eax, edx
-        cdq
-        and edx, 0xfff
-        add eax, edx
-        sar eax, 0xc
-        mov dword ptr [g_lisaSceneOriginY], eax
-        mov eax, dword ptr [g_lisaSceneTranslationMatrix+32]
-        imul ebx, dword ptr [g_lisaSceneTranslationMatrix+24]
-        imul eax, ecx
-        add ebx, eax
-        mov eax, dword ptr [g_lisaSceneTranslationMatrix+28]
-        imul eax, ebp
-        add eax, ebx
-        mov dword ptr [esp + 0x38], esi
-        cdq
-        and edx, 0xfff
-        mov edi, dword ptr [g_lisaCamera]
-        add eax, edx
-        sar eax, 0xc
-        mov ecx, dword ptr [edi + 0x60]
-        mov dword ptr [g_lisaSceneOriginZ], eax
-        cmp ecx, esi
-        jle camera_return_result
-        mov dword ptr [esp + 0x2c], esi
-        mov dword ptr [esp + 0x34], esi
-camera_visit_object:
-        mov ecx, dword ptr [g_lisaVisibleObjects]
-        mov eax, dword ptr [esp + 0x34]
-        mov esi, dword ptr [ecx + eax]
-        mov eax, dword ptr [g_lisaCamera]
-        mov ebx, dword ptr [g_lisaVisibleSubmeshes]
-        mov edi, dword ptr [esp + 0x2c]
-        mov ecx, dword ptr [esi + 4]
-        mov edx, dword ptr [eax + 0x5c]
-        mov eax, dword ptr [g_lisaVertexStorage]
-        mov dword ptr [esp + 0x20], ecx
-        mov ebp, dword ptr [esp + 0x24]
-        mov dword ptr [ebx + edi], ecx
-        lea ecx, [edx + edx*2]
-        lea ecx, [eax + ecx*4]
-        mov eax, dword ptr [esi + 0xc]
-        sub eax, ebp
-        mov dword ptr [ebx + edi + 4], ecx
-        mov ebx, dword ptr [esp + 0x18]
-        mov dword ptr [esp + 0x14], eax
-        mov eax, dword ptr [esi + 0x10]
-        sub eax, ebx
-        mov ebx, dword ptr [esp + 0x1c]
-        mov dword ptr [esp + 0x3c], eax
-        mov eax, dword ptr [esi + 0x14]
-        sub eax, ebx
-        mov dword ptr [esp + 0x40], eax
-        mov ax, word ptr [esi + 0x18]
-        or ax, word ptr [esi + 0x1a]
-        or ax, word ptr [esi + 0x1c]
-        je short camera_project_object
-        mov eax, dword ptr [esp + 0x20]
-        mov ecx, dword ptr [esp + 0x40]
-        mov edx, dword ptr [esp + 0x3c]
-        push eax
-        mov eax, dword ptr [esp + 0x18]
-        push esi
-        push ecx
-        push edx
-        push eax
-        call Lisa_TransformObjectVertices
-        add esp, 0x14
-        jmp camera_next_object
-camera_project_object:
-        mov esi, 2
-        mov eax, dword ptr [esp + 0x20]
-        mov ebx, dword ptr [eax]
-        mov dword ptr [esp + 0x28], ebx
-        test ebx, ebx
-        jle camera_next_object
-        add edx, ebx
-        mov edi, dword ptr [g_lisaCamera]
-        mov dword ptr [edi + 0x5c], edx
-camera_transform_vertex:
-        mov eax, dword ptr [esp + 0x20]
-        inc esi
-        mov edi, dword ptr [esp + 0x3c]
-        mov ebx, dword ptr [g_lisaSceneTranslationMatrix+8]
-        mov edx, dword ptr [eax + esi*4 - 4]
-        mov ebp, dword ptr [eax + esi*4]
-        add edx, dword ptr [esp + 0x14]
-        sub edi, ebp
-        mov ebp, dword ptr [eax + esi*4 + 4]
-        inc esi
-        mov eax, dword ptr [esp + 0x40]
-        inc esi
-        add eax, ebp
-        mov ebp, dword ptr [g_lisaSceneTranslationMatrix+20]
-        mov dword ptr [esp + 0x30], eax
-        mov eax, edx
-        imul eax, dword ptr [g_lisaSceneTranslationMatrix]
-        imul ebx, dword ptr [esp + 0x30]
-        add eax, ebx
-        mov ebx, dword ptr [g_lisaSceneTranslationMatrix+4]
-        imul ebp, dword ptr [esp + 0x30]
-        imul ebx, edi
-        add eax, ebx
-        mov ebx, dword ptr [g_lisaSceneOriginX]
-        sub eax, ebx
-        mov ebx, edx
-        imul ebx, dword ptr [g_lisaSceneTranslationMatrix+12]
-        add ebx, ebp
-        mov ebp, dword ptr [g_lisaSceneTranslationMatrix+16]
-        imul edx, dword ptr [g_lisaSceneTranslationMatrix+24]
-        imul ebp, edi
-        add ebx, ebp
-        mov ebp, dword ptr [g_lisaSceneOriginY]
-        sub ebx, ebp
-        mov dword ptr [esp + 0x10], ebx
-        mov ebx, dword ptr [g_lisaSceneTranslationMatrix+32]
-        imul ebx, dword ptr [esp + 0x30]
-        add edx, ebx
-        mov ebx, dword ptr [g_lisaSceneTranslationMatrix+28]
-        imul ebx, edi
-        add edx, ebx
-        mov edi, dword ptr [g_lisaSceneProjectionDepth]
-        sub edx, dword ptr [g_lisaSceneOriginZ]
-        sar edx, 0x10
-        add edi, edx
-        mov edx, dword ptr [g_lisaSceneProjectionDepth]
-        cmp edx, edi
-        jle short camera_project_vertex
-        mov edi, edx
-camera_project_vertex:
-        cdq
-        idiv edi
-        mov edx, dword ptr [g_lisaSceneScreenX]
-        add ecx, 0xc
-        add edx, eax
-        mov eax, dword ptr [esp + 0x10]
-        mov dword ptr [ecx - 0xc], edx
-        cdq
-        idiv edi
-        mov edx, dword ptr [g_lisaSceneScreenY]
-        mov dword ptr [ecx - 4], edi
-        add edx, eax
-        mov eax, dword ptr [esp + 0x28]
-        dec eax
-        mov dword ptr [ecx - 8], edx
-        mov dword ptr [esp + 0x28], eax
-        jne camera_transform_vertex
-camera_next_object:
-        mov eax, dword ptr [esp + 0x2c]
-        mov ecx, dword ptr [esp + 0x34]
-        add eax, 8
-        add ecx, 4
-        mov edx, dword ptr [esp + 0x38]
-        mov edi, dword ptr [g_lisaCamera]
-        inc edx
-        mov dword ptr [esp + 0x2c], eax
-        mov ebx, dword ptr [edi + 0x60]
-        mov dword ptr [esp + 0x34], ecx
-        mov dword ptr [esp + 0x38], edx
-        cmp ebx, edx
-        jg camera_visit_object
-camera_return_result:
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, 0x34
-        ret
+    uint8_t *cam = (uint8_t *)(uintptr_t)g_lisaCamera;
+    g_lisaSceneOrientationMask = (*(double *)(cam + 0x30) <= 0.0) ? -1 : 0;
+    if (*(int32_t *)(cam + 0x80) > 300) {
+        Lisa_TransformVerticesPanorama();
+        return;
     }
+    Lisa_TransformVerticesCore(0);
 }
 
 
@@ -10297,778 +9757,21 @@ int32_t Lisa_CullObjects(void)
 }
 
 /* @original Lisa_TransformObjectVerticesPanorama (IGN_WIN.EXE @ 0x0044AE20, original source unknown)
- * @fidelity EXACT
- * Native x87 and integer schedule. See windows_lisa_scene_pipeline.md.
+ * Pure C behavioral port; panorama 4x projected X/Y scaling.
  */
-__declspec(naked)
 int32_t Lisa_TransformObjectVerticesPanorama(int32_t x, int32_t y, int32_t z,
-                                     volatile LisaSpatialObject *object,
-                                     const volatile LisaObjectMesh *mesh)
+                                             volatile LisaSpatialObject *object,
+                                             const volatile LisaObjectMesh *mesh)
 {
-    __asm {
-        sub esp, 0x5c
-        push ebx
-        push esi
-        mov esi, dword ptr [esp + 0x70]
-        push edi
-        push ebp
-        mov edi, dword ptr [g_lisaSceneTranslationMatrix+8]
-        mov eax, dword ptr [g_lisaSceneTranslationMatrix+4]
-        mov edx, dword ptr [esp + 0x74]
-        imul edi, esi
-        imul eax, edx
-        add edi, eax
-        mov ecx, dword ptr [esp + 0x70]
-        mov eax, dword ptr [g_lisaSceneTranslationMatrix]
-        mov ebx, dword ptr [g_lisaSceneOriginX]
-        imul eax, ecx
-        add edi, eax
-        mov eax, dword ptr [g_lisaSceneTranslationMatrix+16]
-        sub edi, ebx
-        mov dword ptr [esp + 0x60], edi
-        mov edi, dword ptr [g_lisaSceneTranslationMatrix+20]
-        imul eax, edx
-        imul edi, esi
-        add edi, eax
-        mov ebx, dword ptr [g_lisaSceneOriginY]
-        mov eax, dword ptr [g_lisaSceneTranslationMatrix+12]
-        imul eax, ecx
-        add edi, eax
-        mov eax, dword ptr [g_lisaSceneTranslationMatrix+28]
-        sub edi, ebx
-        mov dword ptr [esp + 0x64], edi
-        mov edi, dword ptr [g_lisaSceneTranslationMatrix+32]
-        imul eax, edx
-        imul edi, esi
-        add edi, eax
-        mov eax, dword ptr [g_lisaSceneTranslationMatrix+24]
-        imul eax, ecx
-        add edi, eax
-        mov ecx, dword ptr [g_lisaSceneOriginZ]
-        sub edi, ecx
-        mov ecx, dword ptr [esp + 0x7c]
-        mov si, word ptr [ecx + 0x1a]
-        mov dword ptr [esp + 0x68], edi
-        mov di, word ptr [ecx + 0x18]
-        mov bx, word ptr [ecx + 0x1c]
-        mov ax, di
-        or ax, si
-        or ax, bx
-        movsx edx, ax
-        cmp edx, 0xe10
-        jbe object_panorama_load_angles
-        test di, di
-        jge short object_panorama_wrap_negative_yaw
-        mov ax, 0xe0f
-        sub ax, di
-        mov bp, 0xe10
-        sub dx, dx
-        div bp
-        imul ax, bp
-        add ax, di
-        mov word ptr [ecx + 0x18], ax
-object_panorama_wrap_negative_yaw:
-        test si, si
-        jge short object_panorama_wrap_negative_roll
-        mov ax, 0xe0f
-        sub ax, si
-        mov di, 0xe10
-        sub dx, dx
-        div di
-        imul ax, di
-        add ax, si
-        mov word ptr [ecx + 0x1a], ax
-object_panorama_wrap_negative_roll:
-        test bx, bx
-        jge short object_panorama_wrap_pitch_upper
-        mov ax, 0xe0f
-        sub ax, bx
-        mov si, 0xe10
-        sub dx, dx
-        div si
-        imul ax, si
-        add ax, bx
-        mov word ptr [ecx + 0x1c], ax
-object_panorama_wrap_pitch_upper:
-        mov si, word ptr [ecx + 0x18]
-        cmp si, 0xe10
-        jle short object_panorama_wrap_yaw_upper
-        mov di, 0xe10
-        lea eax, [esi - 1]
-        sub dx, dx
-        div di
-        imul ax, ax, 0xf1f0
-        add ax, si
-        mov word ptr [ecx + 0x18], ax
-object_panorama_wrap_yaw_upper:
-        mov si, word ptr [ecx + 0x1a]
-        cmp si, 0xe10
-        jle short object_panorama_wrap_roll_upper
-        mov di, 0xe10
-        lea eax, [esi - 1]
-        sub dx, dx
-        div di
-        imul ax, ax, 0xf1f0
-        add ax, si
-        mov word ptr [ecx + 0x1a], ax
-object_panorama_wrap_roll_upper:
-        mov si, word ptr [ecx + 0x1c]
-        cmp si, 0xe10
-        jle short object_panorama_load_angles
-        mov di, 0xe10
-        lea eax, [esi - 1]
-        sub dx, dx
-        div di
-        imul ax, ax, 0xf1f0
-        add ax, si
-        mov word ptr [ecx + 0x1c], ax
-object_panorama_load_angles:
-        movsx eax, word ptr [ecx + 0x18]
-        movsx ebx, word ptr [ecx + 0x1a]
-        lea edx, [eax*4]
-        mov edi, dword ptr [g_lisaCosineBacking]
-        mov eax, edi
-        lea esi, [ebx*4]
-        movsx ecx, word ptr [ecx + 0x1c]
-        sub eax, edx
-        nop
-        lea ebx, [ecx*4]
-        mov ecx, dword ptr [g_lisaSineBacking]
-        fld dword ptr [eax + 0x5460]
-        mov eax, edi
-        sub eax, esi
-        fld dword ptr [eax + 0x5460]
-        fld dword ptr [ebx + edi + 0x1c20]
-        mov eax, ecx
-        sub eax, edx
-        fld dword ptr [eax + 0x5460]
-        mov eax, ecx
-        mov ecx, dword ptr [ebx + ecx + 0x1c20]
-        sub eax, esi
-        mov dword ptr [esp + 0x10], ecx
-        fld dword ptr [eax + 0x5460]
-        fld st(1)
-        fmul st(0), st(1)
-        fld st(4)
-        fmul st(0), st(4)
-        fxch st(1)
-        fstp dword ptr [esp + 0x3c]
-        fld dword ptr [esp + 0x10]
-        fmul dword ptr [esp + 0x3c]
-        faddp st(1), st(0)
-        fld dword ptr [esp + 0x3c]
-        fmul st(0), st(4)
-        fxch st(1)
-        fstp dword ptr [esp + 0x18]
-        fld dword ptr [esp + 0x10]
-        fmul st(0), st(5)
-        fsubp st(1), st(0)
-        fld st(5)
-        fmul st(0), st(2)
-        fxch st(1)
-        fstp dword ptr [esp + 0x1c]
-        fstp dword ptr [esp + 0x20]
-        fld dword ptr [esp + 0x10]
-        fmul st(0), st(5)
-        fld st(5)
-        fmul st(0), st(4)
-        fxch st(1)
-        fchs
-        fxch st(1)
-        fchs
-        fxch st(1)
-        fstp dword ptr [esp + 0x24]
-        fstp dword ptr [esp + 0x28]
-        fld st(1)
-        fmul st(0), st(4)
-        fld st(1)
-        fmul st(0), st(4)
-        fxch st(1)
-        fst dword ptr [esp + 0x3c]
-        fmul dword ptr [esp + 0x10]
-        fxch st(2)
-        fmul dword ptr [esp + 0x10]
-        fxch st(1)
-        fsubp st(2), st(0)
-        fxch st(5)
-        fmul st(0), st(4)
-        fld dword ptr [esp + 0x3c]
-        fmul st(0), st(4)
-        fxch st(2)
-        fstp dword ptr [esp + 0x30]
-        fxch st(1)
-        faddp st(5), st(0)
-        fxch st(4)
-        fstp dword ptr [esp + 0x34]
-        fxch st(3)
-        fstp dword ptr [esp + 0x38]
-        fld dword ptr [esp + 0x30]
-        fmul dword ptr [g_lisaSceneCameraMatrix+8]
-        fld dword ptr [esp + 0x24]
-        fmul dword ptr [g_lisaSceneCameraMatrix+4]
-        fld dword ptr [esp + 0x18]
-        fmul dword ptr [g_lisaSceneCameraMatrix]
-        fxch st(1)
-        faddp st(2), st(0)
-        faddp st(1), st(0)
-        call _ftol
-        mov dword ptr [esp + 0x3c], eax
-        fld dword ptr [esp + 0x34]
-        fmul dword ptr [g_lisaSceneCameraMatrix+8]
-        fld dword ptr [esp + 0x28]
-        fmul dword ptr [g_lisaSceneCameraMatrix+4]
-        fld dword ptr [esp + 0x1c]
-        fmul dword ptr [g_lisaSceneCameraMatrix]
-        fxch st(1)
-        faddp st(2), st(0)
-        faddp st(1), st(0)
-        call _ftol
-        mov dword ptr [esp + 0x40], eax
-        fld dword ptr [esp + 0x38]
-        fmul dword ptr [g_lisaSceneCameraMatrix+8]
-        fld dword ptr [esp + 0x20]
-        fmul dword ptr [g_lisaSceneCameraMatrix]
-        fld dword ptr [g_lisaSceneCameraMatrix+4]
-        fmul st(0), st(5)
-        fxch st(1)
-        faddp st(2), st(0)
-        faddp st(1), st(0)
-        call _ftol
-        mov dword ptr [esp + 0x44], eax
-        fld dword ptr [esp + 0x30]
-        fmul dword ptr [g_lisaSceneCameraMatrix+20]
-        fld dword ptr [esp + 0x24]
-        fmul dword ptr [g_lisaSceneCameraMatrix+16]
-        fld dword ptr [esp + 0x18]
-        fmul dword ptr [g_lisaSceneCameraMatrix+12]
-        fxch st(1)
-        faddp st(2), st(0)
-        faddp st(1), st(0)
-        call _ftol
-        mov dword ptr [esp + 0x48], eax
-        fld dword ptr [esp + 0x34]
-        fmul dword ptr [g_lisaSceneCameraMatrix+20]
-        fld dword ptr [esp + 0x1c]
-        fmul dword ptr [g_lisaSceneCameraMatrix+12]
-        fld dword ptr [esp + 0x28]
-        fmul dword ptr [g_lisaSceneCameraMatrix+16]
-        fxch st(1)
-        faddp st(2), st(0)
-        faddp st(1), st(0)
-        call _ftol
-        mov dword ptr [esp + 0x4c], eax
-        fld dword ptr [esp + 0x38]
-        fmul dword ptr [g_lisaSceneCameraMatrix+20]
-        fld dword ptr [esp + 0x20]
-        fmul dword ptr [g_lisaSceneCameraMatrix+12]
-        fld dword ptr [g_lisaSceneCameraMatrix+16]
-        fmul st(0), st(5)
-        fxch st(1)
-        faddp st(2), st(0)
-        faddp st(1), st(0)
-        call _ftol
-        mov dword ptr [esp + 0x50], eax
-        fld dword ptr [esp + 0x24]
-        fmul dword ptr [g_lisaSceneCameraMatrix+28]
-        fld dword ptr [esp + 0x30]
-        fmul dword ptr [g_lisaSceneCameraMatrix+32]
-        fld dword ptr [esp + 0x18]
-        fmul dword ptr [g_lisaSceneCameraMatrix+24]
-        fxch st(1)
-        faddp st(2), st(0)
-        faddp st(1), st(0)
-        call _ftol
-        mov dword ptr [esp + 0x54], eax
-        fld dword ptr [esp + 0x1c]
-        fmul dword ptr [g_lisaSceneCameraMatrix+24]
-        fld dword ptr [esp + 0x34]
-        fmul dword ptr [g_lisaSceneCameraMatrix+32]
-        fld dword ptr [esp + 0x28]
-        fmul dword ptr [g_lisaSceneCameraMatrix+28]
-        fxch st(1)
-        faddp st(2), st(0)
-        faddp st(1), st(0)
-        call _ftol
-        mov dword ptr [esp + 0x58], eax
-        fld dword ptr [esp + 0x20]
-        fmul dword ptr [g_lisaSceneCameraMatrix+24]
-        fld dword ptr [esp + 0x38]
-        fmul dword ptr [g_lisaSceneCameraMatrix+32]
-        fld dword ptr [g_lisaSceneCameraMatrix+28]
-        fmul st(0), st(5)
-        fxch st(1)
-        faddp st(2), st(0)
-        faddp st(1), st(0)
-        call _ftol
-        fstp st(0)
-        fstp st(0)
-        fstp st(0)
-        mov ecx, 2
-        mov edx, dword ptr [esp + 0x80]
-        mov dword ptr [esp + 0x5c], eax
-        mov eax, dword ptr [edx]
-        mov dword ptr [esp + 0x14], eax
-        test eax, eax
-        jle object_panorama_return_result
-        mov ebx, dword ptr [g_lisaCamera]
-        mov eax, dword ptr [g_lisaVertexStorage]
-        mov ebp, dword ptr [esp + 0x14]
-        mov edi, dword ptr [ebx + 0x5c]
-        lea edx, [edi + edi*2]
-        add edi, ebp
-        mov dword ptr [ebx + 0x5c], edi
-        nop
-        lea esi, [eax + edx*4]
-object_panorama_transform_vertex:
-        mov eax, dword ptr [esp + 0x80]
-        inc ecx
-        inc ecx
-        mov edx, dword ptr [eax + ecx*4 - 8]
-        mov ebx, dword ptr [eax + ecx*4 - 4]
-        inc ecx
-        mov edi, ebx
-        mov ebp, dword ptr [eax + ecx*4 - 4]
-        mov eax, ebp
-        mov dword ptr [esp + 0x10], ebp
-        imul edi, dword ptr [esp + 0x40]
-        imul eax, dword ptr [esp + 0x44]
-        add edi, eax
-        mov eax, edx
-        imul ebp, dword ptr [esp + 0x50]
-        imul eax, dword ptr [esp + 0x3c]
-        add edi, eax
-        mov eax, dword ptr [esp + 0x60]
-        add eax, edi
-        mov edi, ebx
-        imul edi, dword ptr [esp + 0x4c]
-        add ebp, edi
-        mov edi, edx
-        imul ebx, dword ptr [esp + 0x58]
-        imul edi, dword ptr [esp + 0x48]
-        add ebp, edi
-        mov edi, dword ptr [esp + 0x64]
-        add edi, ebp
-        mov ebp, dword ptr [esp + 0x10]
-        imul edx, dword ptr [esp + 0x54]
-        imul ebp, dword ptr [esp + 0x5c]
-        add ebx, ebp
-        mov ebp, dword ptr [g_lisaSceneProjectionDepth]
-        add ebx, edx
-        mov edx, dword ptr [esp + 0x68]
-        add ebx, edx
-        sar ebx, 0x10
-        add ebx, ebp
-        cmp ebp, ebx
-        jle short object_panorama_project_vertex
-        mov ebx, ebp
-object_panorama_project_vertex:
-        cdq
-        idiv ebx
-        mov edx, dword ptr [g_lisaSceneScreenX]
-        add esi, 0xc
-        mov ebp, dword ptr [esp + 0x14]
-        lea eax, [edx + eax*4]
-        mov dword ptr [esi - 0xc], eax
-        mov eax, edi
-        cdq
-        idiv ebx
-        dec ebp
-        mov dword ptr [esi - 4], ebx
-        mov ebx, dword ptr [g_lisaSceneScreenY]
-        mov dword ptr [esp + 0x14], ebp
-        lea edx, [ebx + eax*4]
-        mov dword ptr [esi - 8], edx
-        jne object_panorama_transform_vertex
-object_panorama_return_result:
-        xor eax, eax
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, 0x5c
-        ret
-    }
+    return Lisa_TransformObjectVerticesCore(x, y, z, object, mesh, 1);
 }
 
 /* @original Lisa_TransformVerticesPanorama (IGN_WIN.EXE @ 0x0044A3D0, original source unknown)
- * @fidelity EXACT
- * Native x87 and integer schedule. See windows_lisa_scene_pipeline.md.
+ * Pure C behavioral port; panorama 256.0 camera scale and 4x projection.
  */
-__declspec(naked)
 int32_t Lisa_TransformVerticesPanorama(void)
 {
-    __asm {
-        sub esp, 0x34
-        mov edx, dword ptr [g_lisaCamera]
-        push ebx
-        mov eax, dword ptr [edx + 0x88]
-        shl eax, 2
-        push esi
-        push edi
-        xor esi, esi
-        push ebp
-        mov dword ptr [edx + 0x5c], esi
-        mov dword ptr [g_lisaSceneProjectionDepth], eax
-        mov eax, dword ptr [edx + 0x9c]
-        fld qword ptr [edx + 0x18]
-        fmul qword ptr [g_lisaSceneAngleScale]
-        shl eax, 8
-        mov dword ptr [g_lisaSceneScreenX], eax
-        mov eax, dword ptr [edx + 0xa0]
-        fld st(0)
-        fcos
-        shl eax, 8
-        mov dword ptr [g_lisaSceneScreenY], eax
-        fld qword ptr [edx + 0x20]
-        fmul qword ptr [g_lisaSceneAngleScale]
-        fld st(0)
-        fcos
-        fxch st(3)
-        fsin
-        fld qword ptr [edx + 0x28]
-        fmul qword ptr [g_lisaSceneAngleScale]
-        fxch st(2)
-        fsin
-        fld st(2)
-        fcos
-        mov eax, dword ptr [edx + 0x80]
-        neg eax
-        mov dword ptr [esp + 0x10], eax
-        fild dword ptr [esp + 0x10]
-        fxch st(4)
-        fsin
-        fxch st(4)
-        fmul qword ptr [edx + 0x30]
-        fxch st(1)
-        fstp dword ptr [esp + 0x14]
-        fmul qword ptr [g_lisaSceneScale256]
-        mov eax, dword ptr [edx + 0x84]
-        neg eax
-        mov dword ptr [esp + 0x10], eax
-        fstp dword ptr [esp + 0x18]
-        fild dword ptr [esp + 0x10]
-        fld st(2)
-        fmul st(0), st(2)
-        fxch st(1)
-        fmul qword ptr [g_lisaSceneScale256]
-        fxch st(1)
-        fstp dword ptr [esp + 0x10]
-        fstp dword ptr [esp + 0x1c]
-        fld dword ptr [esp + 0x14]
-        fmul st(0), st(5)
-        fld dword ptr [esp + 0x10]
-        fmul st(0), st(4)
-        fsubp st(1), st(0)
-        fld dword ptr [esp + 0x18]
-        fmul st(0), st(5)
-        fxch st(1)
-        fmul dword ptr [esp + 0x18]
-        fxch st(1)
-        fmul st(0), st(4)
-        fchs
-        fxch st(1)
-        fstp dword ptr [g_lisaSceneCameraMatrix]
-        fstp dword ptr [g_lisaSceneCameraMatrix+4]
-        fld st(1)
-        fmul st(0), st(5)
-        fld dword ptr [esp + 0x14]
-        fmul st(0), st(2)
-        fxch st(1)
-        fstp dword ptr [esp + 0x20]
-        fld dword ptr [esp + 0x20]
-        fmul st(0), st(4)
-        faddp st(1), st(0)
-        fld st(5)
-        fmul st(0), st(4)
-        fxch st(1)
-        fmul dword ptr [esp + 0x18]
-        fstp dword ptr [g_lisaSceneCameraMatrix+8]
-        fld dword ptr [esp + 0x14]
-        fmul dword ptr [esp + 0x10]
-        faddp st(1), st(0)
-        fld dword ptr [esp + 0x1c]
-        fmul st(0), st(5)
-        fxch st(1)
-        fmul dword ptr [esp + 0x1c]
-        fxch st(1)
-        fmul dword ptr [esp + 0x14]
-        fxch st(1)
-        fstp dword ptr [g_lisaSceneCameraMatrix+12]
-        fstp dword ptr [g_lisaSceneCameraMatrix+16]
-        fld st(0)
-        fmulp st(3), st(0)
-        fld dword ptr [esp + 0x14]
-        fmul dword ptr [esp + 0x20]
-        fld st(4)
-        fmul st(0), st(2)
-        fxch st(1)
-        fsubp st(4), st(0)
-        fxch st(2)
-        fmul qword ptr [g_lisaSceneScale262144]
-        fxch st(2)
-        fchs
-        fmul qword ptr [g_lisaSceneScale262144]
-        fxch st(2)
-        fstp dword ptr [g_lisaSceneCameraMatrix+28]
-        fxch st(1)
-        fstp dword ptr [g_lisaSceneCameraMatrix+24]
-        fxch st(1)
-        fmul dword ptr [esp + 0x1c]
-        fld dword ptr [g_lisaSceneCameraMatrix]
-        fxch st(1)
-        fstp dword ptr [g_lisaSceneCameraMatrix+20]
-        fxch st(3)
-        fmulp st(2), st(0)
-        fxch st(1)
-        fmul qword ptr [g_lisaSceneScale262144]
-        fstp dword ptr [g_lisaSceneCameraMatrix+32]
-        fxch st(1)
-        call _ftol
-        fld dword ptr [g_lisaSceneCameraMatrix+4]
-        mov dword ptr [g_lisaSceneTranslationMatrix], eax
-        call _ftol
-        fld dword ptr [g_lisaSceneCameraMatrix+8]
-        mov dword ptr [g_lisaSceneTranslationMatrix+4], eax
-        call _ftol
-        mov dword ptr [g_lisaSceneTranslationMatrix+8], eax
-        fld dword ptr [g_lisaSceneCameraMatrix+12]
-        call _ftol
-        mov dword ptr [g_lisaSceneTranslationMatrix+12], eax
-        fld dword ptr [g_lisaSceneCameraMatrix+16]
-        call _ftol
-        mov dword ptr [g_lisaSceneTranslationMatrix+16], eax
-        fld dword ptr [g_lisaSceneCameraMatrix+20]
-        call _ftol
-        mov dword ptr [g_lisaSceneTranslationMatrix+20], eax
-        fld dword ptr [g_lisaSceneCameraMatrix+24]
-        call _ftol
-        mov dword ptr [g_lisaSceneTranslationMatrix+24], eax
-        fld dword ptr [g_lisaSceneCameraMatrix+28]
-        call _ftol
-        mov dword ptr [g_lisaSceneTranslationMatrix+28], eax
-        fld dword ptr [g_lisaSceneCameraMatrix+32]
-        call _ftol
-        mov edx, dword ptr [g_lisaCamera]
-        mov dword ptr [g_lisaSceneTranslationMatrix+32], eax
-        fld qword ptr [edx]
-        call _ftol
-        mov edx, dword ptr [g_lisaCamera]
-        mov dword ptr [esp + 0x20], eax
-        fild dword ptr [esp + 0x20]
-        fsubr qword ptr [edx]
-        fmul qword ptr [g_lisaSceneScale4096]
-        call _ftol
-        mov edi, eax
-        mov edx, dword ptr [g_lisaCamera]
-        fld qword ptr [edx + 8]
-        call _ftol
-        mov edx, dword ptr [g_lisaCamera]
-        mov dword ptr [esp + 0x18], eax
-        fild dword ptr [esp + 0x18]
-        fsubr qword ptr [edx + 8]
-        fmul qword ptr [g_lisaSceneScale4096]
-        call _ftol
-        mov ebx, eax
-        mov edx, dword ptr [g_lisaCamera]
-        fld qword ptr [edx + 0x10]
-        call _ftol
-        mov edx, dword ptr [g_lisaCamera]
-        mov dword ptr [esp + 0x1c], eax
-        fild dword ptr [esp + 0x1c]
-        fsubr qword ptr [edx + 0x10]
-        fmul qword ptr [g_lisaSceneScale4096]
-        call _ftol
-        mov ecx, eax
-        mov edx, dword ptr [g_lisaSceneTranslationMatrix+8]
-        mov eax, dword ptr [g_lisaSceneTranslationMatrix+4]
-        imul edx, ecx
-        imul eax, ebx
-        add edx, eax
-        mov eax, dword ptr [g_lisaSceneTranslationMatrix]
-        imul eax, edi
-        add eax, edx
-        cdq
-        and edx, 0xfff
-        add eax, edx
-        mov edx, dword ptr [g_lisaSceneTranslationMatrix+20]
-        sar eax, 0xc
-        mov dword ptr [g_lisaSceneOriginX], eax
-        mov eax, dword ptr [g_lisaSceneTranslationMatrix+16]
-        imul edx, ecx
-        imul eax, ebx
-        add edx, eax
-        mov eax, dword ptr [g_lisaSceneTranslationMatrix+12]
-        imul eax, edi
-        add eax, edx
-        cdq
-        and edx, 0xfff
-        add eax, edx
-        mov edx, dword ptr [g_lisaSceneTranslationMatrix+32]
-        sar eax, 0xc
-        mov dword ptr [g_lisaSceneOriginY], eax
-        mov eax, dword ptr [g_lisaSceneTranslationMatrix+28]
-        imul edx, ecx
-        imul eax, ebx
-        add edx, eax
-        mov eax, dword ptr [g_lisaSceneTranslationMatrix+24]
-        imul eax, edi
-        add eax, edx
-        mov dword ptr [esp + 0x38], esi
-        cdq
-        and edx, 0xfff
-        fstp st(0)
-        add eax, edx
-        mov edx, dword ptr [g_lisaCamera]
-        sar eax, 0xc
-        mov dword ptr [g_lisaSceneOriginZ], eax
-        mov ecx, dword ptr [edx + 0x60]
-        cmp ecx, esi
-        jle camera_panorama_return_result
-        mov dword ptr [esp + 0x28], esi
-        mov dword ptr [esp + 0x34], esi
-camera_panorama_visit_object:
-        mov ecx, dword ptr [g_lisaVisibleObjects]
-        mov eax, dword ptr [esp + 0x34]
-        mov edx, dword ptr [g_lisaVisibleSubmeshes]
-        nop
-        mov edi, dword ptr [ecx + eax]
-        mov eax, dword ptr [esp + 0x28]
-        mov ecx, dword ptr [g_lisaCamera]
-        mov esi, dword ptr [edi + 4]
-        mov dword ptr [edx + eax], esi
-        mov ebx, dword ptr [ecx + 0x5c]
-        lea edx, [ebx + ebx*2]
-        mov eax, dword ptr [g_lisaVertexStorage]
-        mov ebp, dword ptr [esp + 0x20]
-        lea ecx, [eax + edx*4]
-        mov edx, dword ptr [g_lisaVisibleSubmeshes]
-        mov eax, dword ptr [esp + 0x28]
-        mov dword ptr [edx + eax + 4], ecx
-        mov eax, dword ptr [edi + 0xc]
-        sub eax, ebp
-        mov edx, dword ptr [esp + 0x18]
-        mov dword ptr [esp + 0x14], eax
-        mov eax, dword ptr [edi + 0x10]
-        sub eax, edx
-        mov edx, dword ptr [esp + 0x1c]
-        mov dword ptr [esp + 0x3c], eax
-        mov eax, dword ptr [edi + 0x14]
-        sub eax, edx
-        mov dword ptr [esp + 0x40], eax
-        mov ax, word ptr [edi + 0x18]
-        or ax, word ptr [edi + 0x1a]
-        or ax, word ptr [edi + 0x1c]
-        je short camera_panorama_project_object
-        mov eax, dword ptr [esp + 0x40]
-        push esi
-        mov ecx, dword ptr [esp + 0x40]
-        push edi
-        mov edx, dword ptr [esp + 0x1c]
-        push eax
-        push ecx
-        push edx
-        call Lisa_TransformObjectVerticesPanorama
-        add esp, 0x14
-        jmp camera_panorama_next_object
-camera_panorama_project_object:
-        mov edi, 2
-        mov eax, dword ptr [esi]
-        mov dword ptr [esp + 0x24], eax
-        test eax, eax
-        jle camera_panorama_next_object
-        add ebx, eax
-        mov edx, dword ptr [g_lisaCamera]
-        mov dword ptr [edx + 0x5c], ebx
-camera_panorama_transform_vertex:
-        mov ebx, dword ptr [esi + edi*4 + 4]
-        mov eax, dword ptr [esp + 0x14]
-        add eax, dword ptr [esi + edi*4]
-        inc edi
-        mov edx, dword ptr [esp + 0x3c]
-        inc edi
-        sub edx, ebx
-        inc edi
-        mov ebx, dword ptr [g_lisaSceneTranslationMatrix+4]
-        mov ebp, dword ptr [g_lisaSceneOriginX]
-        mov dword ptr [esp + 0x30], eax
-        mov eax, dword ptr [esp + 0x40]
-        add eax, dword ptr [esi + edi*4 - 4]
-        mov dword ptr [esp + 0x2c], eax
-        mov eax, dword ptr [g_lisaSceneTranslationMatrix+8]
-        imul ebx, edx
-        imul eax, dword ptr [esp + 0x2c]
-        add eax, ebx
-        mov ebx, dword ptr [g_lisaSceneTranslationMatrix]
-        imul ebx, dword ptr [esp + 0x30]
-        add eax, ebx
-        mov ebx, dword ptr [g_lisaSceneTranslationMatrix+20]
-        sub eax, ebp
-        mov ebp, dword ptr [g_lisaSceneTranslationMatrix+16]
-        imul ebx, dword ptr [esp + 0x2c]
-        imul ebp, edx
-        add ebx, ebp
-        mov ebp, dword ptr [g_lisaSceneTranslationMatrix+12]
-        imul ebp, dword ptr [esp + 0x30]
-        add ebx, ebp
-        mov ebp, dword ptr [g_lisaSceneOriginY]
-        sub ebx, ebp
-        mov ebp, dword ptr [g_lisaSceneTranslationMatrix+28]
-        imul ebp, edx
-        mov edx, dword ptr [g_lisaSceneTranslationMatrix+24]
-        mov dword ptr [esp + 0x10], ebx
-        mov ebx, dword ptr [g_lisaSceneTranslationMatrix+32]
-        imul edx, dword ptr [esp + 0x30]
-        imul ebx, dword ptr [esp + 0x2c]
-        add ebx, ebp
-        mov ebp, dword ptr [g_lisaSceneProjectionDepth]
-        add ebx, edx
-        mov edx, dword ptr [g_lisaSceneOriginZ]
-        sub ebx, edx
-        sar ebx, 0x10
-        add ebx, ebp
-        cmp ebx, ebp
-        jge short camera_panorama_project_vertex
-        mov ebx, ebp
-camera_panorama_project_vertex:
-        cdq
-        idiv ebx
-        mov edx, dword ptr [g_lisaSceneScreenX]
-        add ecx, 0xc
-        mov ebp, dword ptr [esp + 0x24]
-        lea eax, [edx + eax*4]
-        mov dword ptr [ecx - 0xc], eax
-        mov eax, dword ptr [esp + 0x10]
-        cdq
-        idiv ebx
-        dec ebp
-        mov dword ptr [ecx - 4], ebx
-        mov ebx, dword ptr [g_lisaSceneScreenY]
-        mov dword ptr [esp + 0x24], ebp
-        lea edx, [ebx + eax*4]
-        mov dword ptr [ecx - 8], edx
-        jne camera_panorama_transform_vertex
-camera_panorama_next_object:
-        mov eax, dword ptr [esp + 0x28]
-        mov ecx, dword ptr [esp + 0x34]
-        add eax, 8
-        add ecx, 4
-        mov edx, dword ptr [esp + 0x38]
-        mov dword ptr [esp + 0x28], eax
-        inc edx
-        mov dword ptr [esp + 0x34], ecx
-        mov ecx, dword ptr [g_lisaCamera]
-        mov dword ptr [esp + 0x38], edx
-        cmp dword ptr [ecx + 0x60], edx
-        jg camera_panorama_visit_object
-camera_panorama_return_result:
-        xor eax, eax
-        pop ebp
-        pop edi
-        pop esi
-        pop ebx
-        add esp, 0x34
-        ret
-    }
+    return Lisa_TransformVerticesCore(1);
 }
 
 /* The opcode-0x14 input emits the original nine-word opcode-0x13 packet. */

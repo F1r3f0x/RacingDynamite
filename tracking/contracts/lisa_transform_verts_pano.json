@@ -1,0 +1,23 @@
+{
+  "lisa-transform-verts-pano-v1": {
+    "rva": "0x4a3d0",
+    "coff_symbol": "_Lisa_TransformVerticesPanorama",
+    "runner": "tests/lisa_transforms/run_verts_pano.py",
+    "fixtures": [
+      "tests/lisa_transforms/oracle.py",
+      "tests/lisa_transforms/caller_verts_pano.c",
+      "tests/integer_edges/run.py",
+      "tests/table_init/contract.py",
+      "tools/port_harness_v2.py",
+      "tools/port_leaf_contract.py",
+      "tools/lisa_port_contract.py",
+      "tools/lisa_command_tables.py",
+      "tools/matching_core.py",
+      "tools/vendor_runtime.py",
+      "tools/windows_tracking.py",
+      "tools/build_directplay_imports.py"
+    ],
+    "evidence_dir": "build/lisa-transform-verts-pano",
+    "negative_exit": 86
+  }
+}
