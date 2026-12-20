@@ -1,13 +1,187 @@
 """Verify the actual staged tree with authenticated inputs and rebuild the production image."""
+import ast
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
 import tempfile
 
 from port_records import ROOT, bootstrap, read_rows
+
+_DOC_FILES = {'README.md', 'CHANGELOG.md', 'AUTHORS', 'LICENSE'}
+_GATE_TOOL_SEEDS = (
+    'workflow.py',
+    'port_private.py',
+    'port_check.py',
+    'port_behavior.py',
+    'port_compile.py',
+    'port_link.py',
+    'port_evidence.py',
+    'port_dedup.py',
+    'port_status.py',
+    'port_batch.py',
+    'port_records.py',
+    'run_pinned_renderer.py',
+)
+_TOOL_PY_REF = re.compile(r'([A-Za-z0-9_]+)\.py\b')
+
+
+def _imported_stems(source_bytes):
+    """Return top-level imported module names from Python source, or None on syntax error."""
+    try:
+        tree = ast.parse(source_bytes)
+    except SyntaxError:
+        return None
+    stems = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                stems.add(alias.name.split('.', 1)[0])
+        elif isinstance(node, ast.ImportFrom) and node.module:
+            stems.add(node.module.split('.', 1)[0])
+    return stems
+
+
+def _referenced_tools(path, raw, all_tool_stems):
+    """Return tool stems referenced by import or '<name>.py' literal in raw bytes."""
+    text = raw.decode('utf-8', errors='ignore')
+    refs = {m.group(1) for m in _TOOL_PY_REF.finditer(text) if m.group(1) in all_tool_stems}
+    if path.endswith('.py'):
+        imported = _imported_stems(raw)
+        if imported is None:
+            return None  # Fail closed on unparseable Python in gate/tests.
+        refs |= imported & all_tool_stems
+    return refs
+
+
+def tool_dependency_closure(root, revision=None):
+    """Compute tools/*.py paths reachable from the build/verification gate and tests."""
+    def list_files():
+        if revision is None:
+            return [p.relative_to(root).as_posix() for p in root.rglob('*')
+                    if p.is_file() and '.git' not in p.parts]
+        return subprocess.check_output(
+            ['git', '-C', str(root), 'ls-tree', '-r', '--name-only', '-z', revision]
+        ).decode().split('\0')[:-1]
+
+    def read_file(rel):
+        if revision is None:
+            return (root / rel).read_bytes()
+        return subprocess.check_output(['git', '-C', str(root), 'show', f'{revision}:{rel}'])
+
+    files = list_files()
+    tool_files = {f for f in files if f.startswith('tools/') and f.endswith('.py') and f.count('/') == 1}
+    stem_to_path = {Path(f).stem: f for f in tool_files}
+    all_stems = set(stem_to_path)
+
+    # Seed from every gate tool, hook, CI workflow, test, tracking, and decomp file.
+    seed_files = [
+        f for f in files
+        if f in {f'tools/{name}' for name in _GATE_TOOL_SEEDS}
+        or f == '.githooks/pre-commit'
+        or f.startswith(('.github/', 'tests/', 'tracking/', 'decomp/'))
+    ]
+    closure = {f for f in seed_files if f in tool_files}
+    queue = list(seed_files)
+    seen = set(queue)
+    while queue:
+        rel = queue.pop()
+        if rel not in tool_files and not rel.endswith(('.py', '.sh', '.yml', '.yaml', '.json')):
+            continue
+        refs = _referenced_tools(rel, read_file(rel), all_stems)
+        if refs is None:
+            return set(tool_files)  # Fail closed.
+        for stem in refs:
+            target = stem_to_path[stem]
+            closure.add(target)
+            if target not in seen:
+                seen.add(target)
+                queue.append(target)
+    return closure
+
+
+def non_decomp_paths(root, parent_rev, tree, copy):
+    """Return changed paths if every change is provably outside decomp/build/gate, else None."""
+    if os.environ.get('RACING_FORCE_FULL_GATE') == '1':
+        return None
+    raw = subprocess.check_output(
+        ['git', '-C', str(root), 'diff', '--no-renames', '--name-only', '-z', parent_rev, tree]
+    )
+    changed = [p for p in raw.decode().split('\0') if p]
+    if not changed:
+        return []
+    # Quick check before scanning closures: only docs and top-level tools/*.py can ever skip.
+    candidate_tools = []
+    for rel in changed:
+        if rel.startswith('docs/') or rel in _DOC_FILES:
+            continue
+        if rel.startswith('tools/') and rel.endswith('.py') and rel.count('/') == 1:
+            candidate_tools.append(rel)
+            continue
+        return None
+    if candidate_tools:
+        # Union HEAD and staged-tree closures so removing an import cannot bypass verification.
+        closure = tool_dependency_closure(root, parent_rev) | tool_dependency_closure(copy, None)
+        if any(rel in closure for rel in candidate_tools):
+            return None
+    return changed
+
+
+def _fast_qualify(root, tree, parent_rev, parent_tree, changed, copy, staged_paths, git):
+    """Publish a receipt reusing HEAD's verified proof when only non-decomp files changed."""
+    from port_behavior import records, verify_behavioral_proofs
+    from port_check import check
+    from port_evidence import find_receipt, read_receipt
+
+    receipt_path = find_receipt(root, parent_tree)
+    if receipt_path is None:
+        return False
+    raw_parent = json.loads(receipt_path.read_bytes())
+    parent_receipt = read_receipt(receipt_path)
+    if (parent_receipt.get('port_policy') != 'behavior-v1'
+            or parent_receipt.get('tree') != parent_tree
+            or parent_receipt.get('pending_behavioral_rvas')):
+        return False
+    dashboard = receipt_path.with_suffix('.html')
+    if not dashboard.is_file():
+        return False
+
+    print(f'Non-decomp change only ({len(changed)} file(s)); reusing verified proof from {parent_tree[:12]}',
+          flush=True)
+    for rel in changed:
+        print(f'  {rel}', flush=True)
+
+    prev_handoff = os.environ.get('IGNITION_HANDOFF_REPO')
+    os.environ['IGNITION_HANDOFF_REPO'] = str(root)
+    try:
+        check(copy, staged_paths)
+        subprocess.run([sys.executable, '-m', 'unittest', 'discover', '-s', 'tests', '-p', 'test_port_*.py'],
+                       cwd=copy, env=os.environ, check=True)
+    finally:
+        if prev_handoff is None:
+            os.environ.pop('IGNITION_HANDOFF_REPO', None)
+        else:
+            os.environ['IGNITION_HANDOFF_REPO'] = prev_handoff
+    accepted = records(copy)
+    verify_behavioral_proofs(parent_receipt, accepted, verify_proof_tree=False)
+
+    current = subprocess.run([*git, 'rev-parse', '--verify', '-q', 'HEAD'], capture_output=True)
+    if current.returncode != 0 or current.stdout.decode().strip() != parent_rev:
+        raise ValueError('HEAD changed during fast qualification')
+    if subprocess.check_output([*git, 'write-tree']).decode().strip() != tree:
+        raise ValueError('Index changed during fast qualification')
+
+    receipt = dict(raw_parent)
+    receipt['tree'] = tree
+    receipt['proof_tree'] = raw_parent.get('proof_tree', parent_tree)
+    receipt['reused_from_tree'] = parent_tree
+    receipt['fast_non_decomp_paths'] = changed
+    path = publish(root / 'build/port-receipts', tree, receipt, dashboard)
+    print(f'Fast receipt (reused proof {receipt["proof_tree"][:12]}): {path}')
+    return True
 
 
 def publish(destination, tree, receipt, dashboard):
@@ -51,6 +225,14 @@ def staged(root):
         subprocess.run([*git,'checkout-index','--all','--prefix='+tmp+'/'], check=True)
         names = subprocess.check_output([*git,'ls-tree','-r','--name-only','-z',tree])
         (copy/'staged-paths').write_bytes(names)
+        if parent.returncode == 0:
+            parent_rev = parent.stdout.decode().strip()
+            parent_tree = subprocess.check_output([*git, 'rev-parse', f'{parent_rev}^{{tree}}']).decode().strip()
+            changed = non_decomp_paths(root, parent_rev, tree, copy)
+            if changed is not None:
+                staged_paths = names.decode().split('\0')[:-1]
+                if _fast_qualify(root, tree, parent_rev, parent_tree, changed, copy, staged_paths, git):
+                    return
         name = json.loads((copy/'decomp/target.json').read_bytes())['binary']
         source = Path(os.environ.get('IGNITION_ORIGINAL', root/name))
         (copy/name).parent.mkdir(parents=True,exist_ok=True)

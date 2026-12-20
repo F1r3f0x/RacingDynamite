@@ -47,11 +47,18 @@ def read_receipt(path):
         raise ValueError('Qualification receipt belongs to another tree')
     if receipt.get('port_policy') != 'behavior-v1':
         return receipt
-    # Resolve both moved worktrees and pre-existing non-namespace receipts.
+    # Resolve both moved worktrees, reused non-decomp receipts, and pre-existing non-namespace receipts.
     receipts = path.parent
     if receipts.parent.name == 'history' and receipts.parents[1].name == 'port-receipts':
         receipts = receipts.parents[1]
-    directory = proof_parent(receipts.parents[1], path.stem, receipt.get('proof_layout', 'standard'))
+    if 'proof_tree' in receipt:
+        proof_tree = receipt['proof_tree']
+        if (not isinstance(proof_tree, str) or len(proof_tree) != 40
+                or any(ch not in '0123456789abcdef' for ch in proof_tree)):
+            raise ValueError('Invalid proof tree digest in qualification receipt')
+    else:
+        proof_tree = path.stem
+    directory = proof_parent(receipts.parents[1], proof_tree, receipt.get('proof_layout', 'standard'))
     recorded = Path(receipt['proof'])
     if recorded.name.startswith('run-'):
         actual = directory/recorded.name
