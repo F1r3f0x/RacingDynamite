@@ -1,4 +1,4 @@
-/* Native caller for sub_00444FA0 (surface voice updater). */
+/* Native caller for Race_UpdateSurfaceVoice (surface voice updater). */
 #include <stdint.h>
 #include <string.h>
 #include "platform.h"
@@ -40,7 +40,7 @@ int main(void)
     *(int32_t *)(s_racers + 0x354) = 1;
     g_soundVoices[1].frequency = 555;
     g_soundVoices[1].volume = 777;
-    sub_00444FA0();
+    Race_UpdateSurfaceVoice();
     if (g_soundVoices[1].frequency != 1000 || g_soundVoices[1].volume != 0 ||
         g_soundVoices[2].frequency != 1000 || g_soundVoices[2].volume != 0)
         return 86;
@@ -50,7 +50,7 @@ int main(void)
     *(double *)(s_racers + 0x118) = 2.0;
     *(int32_t *)(s_racers + 0x158) = 0;
     g_raceSurfaceVoiceRates[0] = 2000;
-    sub_00444FA0();
+    Race_UpdateSurfaceVoice();
     if (g_soundVoices[1].frequency != 2200 || g_soundVoices[1].volume != 40 ||
         g_soundVoices[2].frequency != 2200 || g_soundVoices[2].volume != 0)
         return 87;

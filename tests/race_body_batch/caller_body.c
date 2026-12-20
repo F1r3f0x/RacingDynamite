@@ -1,9 +1,9 @@
-/* Native caller for sub_00423F70 (body acceleration projection). */
+/* Native caller for Race_ClampBodyAcceleration (body acceleration projection). */
 #include <stdint.h>
 #include <string.h>
 #include "platform.h"
 
-extern void sub_00423F70(int32_t index);
+extern void Race_ClampBodyAcceleration(int32_t index);
 extern int32_t g_raceBodyProjection[];
 
 static uint8_t s_racers[18508];
@@ -30,7 +30,7 @@ int main(void)
     *(double *)(s_racers + 0xe0) = 10.0;
     *(double *)(s_racers + 0xf8) = 0.0;
 
-    sub_00423F70(0);
+    Race_ClampBodyAcceleration(0);
     if (g_raceBodyProjection[28] != 300 || g_raceBodyProjection[29] != 200)
         return 86;
     if (*(double *)(s_racers + 0xb8) <= 0.0 || *(double *)(s_racers + 0xc0) >= 0.0)

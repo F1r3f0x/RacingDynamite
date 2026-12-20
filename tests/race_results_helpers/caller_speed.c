@@ -1,4 +1,4 @@
-/* Native caller for sub_00440840 (speedometer dial & readout). */
+/* Native caller for Race_DrawSpeedometer (speedometer dial & readout). */
 #include <stdint.h>
 #include <string.h>
 #include "race_results_helpers.h"
@@ -61,7 +61,7 @@ int main(void)
     s_hud[11] = 0;
     s_hud[12] = 0;
 
-    sub_00440840(0);
+    Race_DrawSpeedometer(0);
     if (*(double *)(s_racers + 0x290) != 270.0)
         return 86;
     if (((int32_t *)s_pkt)[0] != 0xf || ((int32_t *)s_pkt)[10] != 0xc4)

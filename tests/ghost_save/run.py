@@ -19,7 +19,7 @@ ENTRY, PLAYER, RACERS = 0x4222b0, 0x700100, 0x701000
 TRACK, IMAGE, SIZE = 0x780020, 0x800020, 302412
 CALLS = dict(_Mem_CreatePool=0x45ad80, _Mem_Calloc=0x45afb0, __ftol=0x46950c,
              _sprintf=0x4695c0, _File_Write=0x457590, _Log_Printf=0x45b5c0,
-             _exit=0x4697e0, _Mem_DestroyPool=0x45b080, _sub_004225D0=0x4225d0)
+             _exit=0x4697e0, _Mem_DestroyPool=0x45b080, _Race_SaveSettings=0x4225d0)
 DATA = dict(_g_gameMode527F6C=0x527f6c, _g_variable5530B8=0x5530b8,
             _g_ghostBestTime525E44=0x525e44, _g_pGameRacerStates=0x5daffc,
             _g_ghostSaveSecondsPerCentisecond=0x479a40, _g_ghostSaveCentisecondsPerSecond=0x479a48,
@@ -111,7 +111,7 @@ class Save(OriginalImage):
         e.emu_start(entry, STOP, count=8000000)
         assert e.reg_read(UC_X86_REG_FPTAG) == 0xffff and e.reg_read(UC_X86_REG_FPCW) == cw
         if status:
-            assert self.calls[-1][0] == '_sub_004225D0'
+            assert self.calls[-1][0] == '_Race_SaveSettings'
             assert e.reg_read(UC_X86_REG_EIP) == STOP and e.reg_read(UC_X86_REG_ESP) == STACK+4
             assert read_word(e, STACK) == STOP and not e.reg_read(UC_X86_REG_EFLAGS) & 0x400
             assert tuple(e.reg_read(r) for r in PRESERVED) == VALUES
@@ -142,7 +142,7 @@ class Save(OriginalImage):
 if __name__ == '__main__':
     oracle = Save()
     run_contract_v2('ghost-save-v1', 'decomp/src/race_ghost_save.c', 'decomp/src/race_viewport.c',
-                    '_sub_00436990', Path(__file__).with_name('caller.c'), oracle,
+                    '_Race_RenderViewportFrame', Path(__file__).with_name('caller.c'), oracle,
                     {'negative': ('g_gameSavedSettings.unknown_4bf6b3[i] = (int32_t)(6u - (uint32_t)rank);',
                                   '6u', '5u')}, emulated_entry=CANDIDATE, targets=CALLS, data_targets=DATA,
                     runtime=locked_conversion(ROOT, oracle.image))

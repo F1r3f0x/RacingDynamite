@@ -1,6 +1,6 @@
 {
   "rva": 103008,
-  "symbol": "sub_00419260",
+  "symbol": "Race_LoadSavedSettings",
   "owner": "decomp/src/race.c",
   "form": "c",
   "verdict": "accepted",
@@ -14,7 +14,7 @@
     "Oversized files, more than eight racers, invalid table indices and pointers, unbounded names, arbitrary callbacks, volatile registers, x87 status flags, private stack layout, CD playback and gameplay."
   ],
   "fixtures": {
-    "tests/stage_settings/run.py": "661152f019e1d7c6f9a071e29246331ed1ff44e5473ff3559b010b45df34fd8f",
+    "tests/stage_settings/run.py": "0e9918a94a58af7b738ca1a8ea612d84630980de02c07faef590ba236363dbaf",
     "tests/stage_settings/caller.c": "d5395350393bd9ef4474806d50d6ee125d5d17a56a148ce1ecd3fb752518ab5d",
     "tools/matching_build.py": "d6ad9db64c388a16a6c8c011e40fe208d1dec37080c99e68694155ddb17172e9",
     "tests/font_scan/contract.py": "cbf095437b152f8ff33f0a735545b43c35afc7266c56aa34692858ef423128f4",
@@ -28,13 +28,13 @@
     "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
   },
   "review": {
-    "commit": "5272c2ce2ca979b05a0a1ced73972ee05cf69945",
+    "commit": "45150c92bc81d1815958a1ca1e936721819859d9",
     "source_snapshot_kind": "tree",
-    "source_ref": "refs/candidates/stage-settings-v1/5272c2ce2ca979b05a0a1ced73972ee05cf69945",
-    "result": "build/stage-settings/934bac01b9684e32b46cef662efde59f/result.json",
-    "result_sha256": "d4a5380cf2f3afef154ee0d5bcd84d4b4a59bce67a73d3be60fcd7500be856f6",
-    "owner_sha256": "baff2ca1896c83c4fe067c23c6d1fc325c4261e59b399f1047cfb69c66f7e311",
-    "link_report_sha256": "e104c61df2e68079c85872d0582b9ca838802c1b91283a0abb92ab2f8ef59f49",
+    "source_ref": "refs/candidates/rename-small-and-race-v1",
+    "result": "build/stage-settings/9b554c845e3f4b46a6fa420ea0e4352b/result.json",
+    "result_sha256": "192dd457814997dae79fec34115491b5fb81c318f2b6351fb6ba5ccd4e4f7413",
+    "owner_sha256": "1f7159051933f308cd75acd230c9308dc6456dfa28527de6e5e85925ebc73526",
+    "link_report_sha256": "b6f8dce9c04496db2136995069892bde2775574d5d96984d89de5909a102a6ff",
     "cases_sha256": "201f3aa7dea6ec5e26026521414070d4d535a6efde1ee08857e405882eb46d8f",
     "cases": 197,
     "mutation_detections": 97,
@@ -42,5 +42,6 @@
       "candidate": 0,
       "negative": 47
     }
-  }
+  },
+  "baseline_symbol": "sub_00419260"
 }

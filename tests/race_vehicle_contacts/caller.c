@@ -16,7 +16,7 @@ static uint8_t s_racers[0x484c];
 static uint8_t s_players[0x4c];
 static uint8_t s_cams[0x1d0];
 static uint8_t s_grid_cell[64];
-static void (*volatile s_keep_contacts)(int32_t, int32_t) = sub_00426B40;
+static void (*volatile s_keep_contacts)(int32_t, int32_t) = Race_ResolveVehicleContacts;
 
 static int fail(int code) { (void)code; return 86; }
 
@@ -61,7 +61,7 @@ int main(void)
     /* Call with contact_event == 0 and cooldown == 10: must decrement cooldown to 9,
      * shift old materials 5 into 0x160..0x16c, set new materials to -1, and bump 0x608. */
     g_physicsTransformSoundCooldown = 10;
-    sub_00426B40(0, 0);
+    Race_ResolveVehicleContacts(0, 0);
     if (g_physicsTransformSoundCooldown != 9) return fail(2);
     for (i = 0; i < 4; ++i) {
         if (*(int32_t *)(s_racers + 0x160 + i * 4) != 5) return fail(3);
@@ -75,7 +75,7 @@ int main(void)
     r_d = (double *)(s_racers + 0x08);
     *r_d = 10.0;
     g_physicsTransformSoundCooldown = 0;
-    sub_00426B40(0, 2);
+    Race_ResolveVehicleContacts(0, 2);
     if (g_physicsTransformSoundCooldown != 14) return fail(7);
 
     return 0;

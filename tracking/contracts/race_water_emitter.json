@@ -1,7 +1,7 @@
 {
   "race-water-emitter-v1": {
     "rva": "0x32f20",
-    "coff_symbol": "_sub_00432F20",
+    "coff_symbol": "_Race_SpawnWaterSplashParticles",
     "runner": "tests/race_water_emitter/run.py",
     "fixtures": [
       "tests/race_water_emitter/caller.c",

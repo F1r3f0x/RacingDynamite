@@ -1,4 +1,4 @@
-"""Compare sub_0041CEA0 and exercise the stage-three scene."""
+"""Compare Race_InitWeather and exercise the stage-three scene."""
 from pathlib import Path
 import sys
 

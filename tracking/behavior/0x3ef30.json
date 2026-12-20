@@ -1,6 +1,6 @@
 {
   "rva": 257840,
-  "symbol": "sub_0043EF30",
+  "symbol": "Race_DrawPlayerHud",
   "owner": "decomp/src/race_player_hud.c",
   "form": "c",
   "verdict": "accepted",
@@ -13,8 +13,8 @@
     "End-to-end gameplay rendering/audio, unmasked x87 exception traps, and intentional stack-overflowing progress arrays (>= 9 racers)."
   ],
   "fixtures": {
-    "tests/race_player_hud/run.py": "0ed1b1cd4906d63c330a415623247d19396afc3b372f1e414f4fb1cc88e27c22",
-    "tests/race_player_hud/caller.c": "6ef293bcc562cf44a06980c1f4d80cf4ce5e6053085574eda719cbd672124810",
+    "tests/race_player_hud/run.py": "20ee59f0127393d8ce16195ae0cf0385f57c23ddec35caaa9387de38fcd38d1e",
+    "tests/race_player_hud/caller.c": "96caba1fd46a950b32a342ec157cb13ff1d6b5d6fbe627b3ec838e60b22fe583",
     "tests/integer_edges/run.py": "358d6a88b96fca49e4da817f5f6766bd7e94ef09abccff1404cb66cbf3b25dfb",
     "tests/font_scan/contract.py": "cbf095437b152f8ff33f0a735545b43c35afc7266c56aa34692858ef423128f4",
     "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
@@ -27,13 +27,13 @@
     "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
   },
   "review": {
-    "commit": "e8931bfd920fc9df366194bb4ca00839162f0449",
+    "commit": "45150c92bc81d1815958a1ca1e936721819859d9",
     "source_snapshot_kind": "tree",
-    "source_ref": "refs/candidates/player-hud-3ef30-v1",
-    "result": "build/race-player-hud/a22a719839f2444b87b0d7a1714e9540/result.json",
-    "result_sha256": "8f7d402c134ce3f914065d87a6a5d8c79c684fb9ba1a8a03848bb63985fc641e",
-    "owner_sha256": "e52afbdbb4367c9805ea04809173f553e96cca183ebccd70f9302df81168fa30",
-    "link_report_sha256": "4d87ca73693ade19305c7136a32859208c002e85b0559c8dfa84f4eee91af0bf",
+    "source_ref": "refs/candidates/rename-small-and-race-v1",
+    "result": "build/race-player-hud/00d0e860eace4cb9ad334e9b02f846a8/result.json",
+    "result_sha256": "876c2182a4d2465d76f8fcf9a52411411e85e92b9b273fb9bc3794ea5bf40d99",
+    "owner_sha256": "aebf41568bd8f79e509c61d09061d8765e3b67e1884ac033358b6daefb94aaed",
+    "link_report_sha256": "b6f8dce9c04496db2136995069892bde2775574d5d96984d89de5909a102a6ff",
     "cases_sha256": "94eb1454b1fd6bbd0f525e0a5789d95ebfb6ebdcd452f950c98e4bd9e6abe29e",
     "cases": 13,
     "mutation_detections": 11,
@@ -41,5 +41,6 @@
       "candidate": 0,
       "negative": 86
     }
-  }
+  },
+  "baseline_symbol": "sub_0043EF30"
 }

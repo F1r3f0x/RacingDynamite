@@ -1,7 +1,7 @@
 {
   "ghost-save-v1": {
     "rva": "0x222b0",
-    "coff_symbol": "_sub_004222B0",
+    "coff_symbol": "_Race_SaveGhostAndStandings",
     "runner": "tests/ghost_save/run.py",
     "fixtures": [
       "tests/ghost_save/caller.c",

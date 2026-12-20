@@ -1,7 +1,7 @@
 {
   "race-collision-impulse-v1": {
     "rva": "0x292c0",
-    "coff_symbol": "_sub_004292C0",
+    "coff_symbol": "_Race_SolveCollisionImpulse",
     "runner": "tests/race_collision_impulse/run.py",
     "fixtures": [
       "tests/race_collision_impulse/caller.c",

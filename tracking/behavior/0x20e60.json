@@ -1,6 +1,6 @@
 {
   "rva": 134752,
-  "symbol": "sub_00420E60",
+  "symbol": "Input_DispatchActiveControl",
   "owner": "decomp/src/input.c",
   "form": "c",
   "verdict": "accepted",
@@ -14,21 +14,21 @@
     "Subsequent vehicle motion, joystick hardware and calibration, private exception frames and malformed pointer recovery."
   ],
   "fixtures": {
-    "tests/keyboard/run_tick.py": "9f6511b1cf484fe58eefb0997c7eaf733096fdddf5cc83b3033501780362b100",
-    "tests/keyboard/keyboard.py": "70921406c218937e614e5c460eabfd6c2851d29b5e17ad6905be785a686ae537",
-    "tests/keyboard/caller.c": "cfd2e1aa24549e1ae86f5f890927bd945f8056c21ff3917dfa5551d3fac06360",
+    "tests/keyboard/run_tick.py": "87d7ab1566e6a3599300750d3b9d8f077060306e7b8a6ac653978c7a404e8e02",
+    "tests/keyboard/keyboard.py": "c2d8755c362193a609f2782466bac5511b2715d47bcd59aabbe3d9fe8ba0f06d",
+    "tests/keyboard/caller.c": "bc6601cad391f212206de423fcee453ebcce580ccc3fcb1e0ff13f537022736e",
     "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
     "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
     "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
   },
   "review": {
-    "commit": "af8cb5192ebe0b862546df81f66139d2fc932052",
+    "commit": "45150c92bc81d1815958a1ca1e936721819859d9",
     "source_snapshot_kind": "tree",
-    "source_ref": "refs/candidates/input-race-dispatch-v1/af8cb5192ebe0b862546df81f66139d2fc932052",
-    "result": "build/input-race-dispatch-contract/a9bef6b0415c40108d11e9384be9e3ef/result.json",
-    "result_sha256": "ec6fddf7e5d700e2eb9873880c6288e34562516aba6559a663708b3540901fdc",
-    "owner_sha256": "5ce05a1a2470fbc4f5094a0cb722449b44d20829eadc0d8d913897045a7958da",
-    "link_report_sha256": "f753e3749e86d93b28a0414b522bba4013ad32f30fd0aecd71c772d035e535f3",
+    "source_ref": "refs/candidates/rename-small-and-race-v1",
+    "result": "build/input-race-dispatch-contract/3cd2898e01bd4cea86188721a579c870/result.json",
+    "result_sha256": "83bbd47b1515e0784e5f12d20da28721c5dd853bbffbfec2a1ca6eb1311a6b77",
+    "owner_sha256": "6028db84df3f200e68f951afd87cf07b6f459f7785f4f61ff4630c0a5a2a3958",
+    "link_report_sha256": "b6f8dce9c04496db2136995069892bde2775574d5d96984d89de5909a102a6ff",
     "cases_sha256": "a4dbb503d939ba9820a77bfd30169e8e6a130975889a9c7b5bb8a606bda299f0",
     "cases": 39,
     "mutation_detections": 3,
@@ -36,5 +36,6 @@
       "candidate": 0,
       "negative": 43
     }
-  }
+  },
+  "baseline_symbol": "sub_00420E60"
 }

@@ -1,6 +1,6 @@
 {
   "rva": 101840,
-  "symbol": "sub_00418DD0",
+  "symbol": "Race_LoadTrackAssets",
   "owner": "decomp/src/race.c",
   "form": "c",
   "verdict": "accepted",
@@ -14,7 +14,7 @@
     "Path overflow, returning fatal handlers, volatile registers including incidental EAX, private stack layout, emulated payload contents, child internals, graphics and full gameplay."
   ],
   "fixtures": {
-    "tests/track_assets/run.py": "5c7b9cbf790b3fa96056833654c1f6c2c2729b3488e736061e967c7a1f8c98b4",
+    "tests/track_assets/run.py": "73db970478efdabc7cb4d0ebc13817299d7c28ee57a2fb6e57e3cd47f0731e88",
     "tests/track_assets/caller.c": "0b082f69ae358bf19b962deff95e3e2f51045463a6a20c6fcc2290ebeadcde66",
     "tools/matching_build.py": "d6ad9db64c388a16a6c8c011e40fe208d1dec37080c99e68694155ddb17172e9",
     "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
@@ -27,19 +27,20 @@
     "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
   },
   "review": {
-    "commit": "e1a21a2d585d5457ca73d0c7e4750e613c332b41",
+    "commit": "45150c92bc81d1815958a1ca1e936721819859d9",
     "source_snapshot_kind": "tree",
-    "source_ref": "refs/candidates/track-assets-v1/e1a21a2d585d5457ca73d0c7e4750e613c332b41",
-    "result": "build/track-assets/dea7e478bfa84252b82d51434f9e3af2/result.json",
-    "result_sha256": "a7e3a824ad0d73db5382d182d60257f498bf01fea749343592b99954f1cabed2",
-    "owner_sha256": "8873c6c1c6b12c753e743cdc9fefe93928c64ee2b0d86fab2e3d30d2569a29c8",
-    "link_report_sha256": "59b1b3085865665b6dce2d19ef46259a98d185473de7dcab49951cf3adaf74e5",
-    "cases_sha256": "ac706f7b93429bca33a7c08342c9cd2843ea6ad9bcf52f03ccb74020b84e227c",
+    "source_ref": "refs/candidates/rename-small-and-race-v1",
+    "result": "build/track-assets/c1e08b82ce734422a520126a335c59cf/result.json",
+    "result_sha256": "798e5d74badff785e3f3c2d100858a091fc6806749fdc281f410637e98d21b83",
+    "owner_sha256": "1f7159051933f308cd75acd230c9308dc6456dfa28527de6e5e85925ebc73526",
+    "link_report_sha256": "b6f8dce9c04496db2136995069892bde2775574d5d96984d89de5909a102a6ff",
+    "cases_sha256": "da14115d9f79b7de6019cb9eefb6435c1b238e3205f744077f03c69fd706839c",
     "cases": 105,
     "mutation_detections": 84,
     "native_exit_codes": {
       "candidate": 0,
       "negative": 47
     }
-  }
+  },
+  "baseline_symbol": "sub_00418DD0"
 }

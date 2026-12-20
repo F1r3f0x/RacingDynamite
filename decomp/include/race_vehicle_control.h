@@ -2,6 +2,6 @@
 #define IGNITION_RACE_VEHICLE_CONTROL_H
 
 /* Original zero-argument control-transition particle/audio leaf. */
-void sub_00443320(void);
+void Race_PlayAttachedBurstVoice(void);
 
 #endif

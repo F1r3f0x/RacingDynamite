@@ -89,7 +89,7 @@ DISPLAY_READERS = {
     '_Menu_InitDisplayMode': ('menu', 0x3b10, 4),
     '_Game_InitResources': ('platform', 0x17ea0, 8),
     '_Game_SetDisplayResolution': ('platform', 0x18500, 12),
-    '_sub_00418DD0': ('race', 0x18dd0, 4),
+    '_Race_LoadTrackAssets': ('race', 0x18dd0, 4),
     '_Race_ConfigureScreenResolution': ('race', 0x3dea0, 12),
     '_Gfx_SurfaceOpenNative': ('surface', 0x5b740, 22),
     '_Gfx_SurfaceRebuildNative': ('surface', 0x5bd70, 13),

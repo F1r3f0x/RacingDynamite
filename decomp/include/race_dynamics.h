@@ -19,6 +19,6 @@ extern volatile RaceClearanceEdge g_raceClearanceEdges[]; /* VA004C5B08 */
 extern const double g_raceChangedMeshScaleX;
 extern const double g_raceChangedMeshScaleY;
 extern const double g_raceChangedMeshScaleZ;
-void sub_004269A0(int32_t racer_index);
-int32_t sub_00428B90(volatile double *output,int32_t x,int32_t y,int32_t z,int32_t mode);
+void Race_ResetVehicleMesh(int32_t racer_index);
+int32_t Race_CollectClearanceEdges(volatile double *output,int32_t x,int32_t y,int32_t z,int32_t mode);
 #endif

@@ -7,7 +7,7 @@
 #include "game_saved_settings.h"
 
 extern int g_CurrentTrackIndex;
-extern void sub_00418650(void);
+extern void Race_DrawLoadingScreen(void);
 
 static uint8_t workspace[480001], picture[64000 + 0x34e], shades[65536];
 static uint8_t tiles[37720], palette[776];
@@ -78,7 +78,7 @@ int main(void)
     g_SystemFonts[1] = g_SystemFonts[3] = 0;
     g_fonts[0].in_use = 1;
     g_fonts[0].field_08 = 1;
-    sub_00418650();
+    Race_DrawLoadingScreen();
     if (copies != 2 || workspace[479999] || workspace[480000] != 99)
         return 45;
     return cursor_x == 44 * 256 ? 0 : 47;

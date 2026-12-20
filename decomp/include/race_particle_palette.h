@@ -20,5 +20,5 @@ typedef char RaceLightningFaces212[(offsetof(RaceLightningMesh, faces) == 212) ?
 typedef char RaceLightningPayload228[(offsetof(RaceLightningMesh, faces) + offsetof(RaceLightningFace, payload) == 228) ? 1 : -1];
 typedef char RaceLightningAge20[(offsetof(SceneryParticle, vel_y) == 20) ? 1 : -1];
 typedef char RaceLightningLifetime24[(offsetof(SceneryParticle, vel_z) == 24) ? 1 : -1];
-void sub_00430300(SceneryParticle *particle, int32_t slot);
+void Race_UpdatePaletteParticleType6(SceneryParticle *particle, int32_t slot);
 #endif

@@ -43,8 +43,8 @@ typedef char SoundSurface978[(offsetof(RaceSoundRacerView, surface_voices) == 0x
     } \
 } while (0)
 
-/* @original sub_0041F9B0 (IGN_WIN.EXE @ 0x0041F9B0, original source unknown) */
-void sub_0041F9B0(void)
+/* @original Race_InitSoundSystem (IGN_WIN.EXE @ 0x0041F9B0, original source unknown) */
+void Race_InitSoundSystem(void)
 {
     char path[100];
     volatile int32_t channels, voices;

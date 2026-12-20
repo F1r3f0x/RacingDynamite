@@ -1,7 +1,7 @@
 {
   "race-polygon-contacts-v1": {
     "rva": "0x295e0",
-    "coff_symbol": "_sub_004295E0",
+    "coff_symbol": "_Race_FindPolygonEdgeContacts",
     "runner": "tests/race_polygon_contacts/run.py",
     "fixtures": [
       "tests/race_polygon_contacts/caller.c",

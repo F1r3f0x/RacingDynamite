@@ -18,7 +18,7 @@ typedef char HudProgress36[(offsetof(RacePlayerHudFrame,progress)==36)?1:-1];
 typedef char HudText100[(offsetof(RacePlayerHudFrame,text)==100)?1:-1];
 typedef char HudBinary32Transform8[(sizeof(GfxSpriteTransform)==8 && offsetof(GfxSpriteTransform,angle_radians)==4)?1:-1];
 typedef char HudNoExtendedC[(sizeof(long double)==8)?1:-1];
-void sub_0043EF30(int32_t player_index, uint32_t forwarded_word);
+void Race_DrawPlayerHud(int32_t player_index, uint32_t forwarded_word);
 extern volatile int32_t g_hudFinishX[];
 extern volatile int32_t g_hudFinishY[];
 extern volatile GfxSpriteTransform g_hudFinishTransform;

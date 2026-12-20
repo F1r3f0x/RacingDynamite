@@ -30,7 +30,7 @@ static const Example frames[] = {
 static uint8_t gradient[328000], lookup[65536], initial[480000];
 static uint32_t crc_table[256];
 
-static void (*volatile s_keep_viewport)(double) = sub_00436990;
+static void (*volatile s_keep_viewport)(double) = Race_RenderViewportFrame;
 
 static void __cdecl race_wave_timer(int32_t a, int32_t b, int32_t c, double d)
 {

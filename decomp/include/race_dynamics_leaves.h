@@ -22,9 +22,9 @@ typedef struct RaceDynamicsFrame { double x, z, sine, cosine; } RaceDynamicsFram
 typedef struct RaceDynamicsEntry { void *return_address; RaceDynamicsCameraView *camera; double scale; } RaceDynamicsEntry;
 #pragma pack(pop)
 extern const double g_raceDynamicsLandingMargin, g_raceDynamicsTrackingStep;
-void sub_00423EA0(int32_t index);
-void sub_00423F00(int32_t index);
-void sub_0040FEE0(RaceDynamicsCameraView *camera, double scale);
+void Race_HandleVehicleLanding(int32_t index);
+void Race_UpdateCameraTracking(int32_t index);
+void Race_TransformFourPoints(RaceDynamicsCameraView *camera, double scale);
 typedef char RaceDynamicsRacerLayout[(sizeof(RaceDynamicsRacerView)==0x484c && offsetof(RaceDynamicsRacerView,y)==8 && offsetof(RaceDynamicsRacerView,ground_y)==0x120 && offsetof(RaceDynamicsRacerView,airborne)==0x270 && offsetof(RaceDynamicsRacerView,landing_impact)==0x278 && offsetof(RaceDynamicsRacerView,tracking_gate)==0x4848)?1:-1];
 typedef char RaceDynamicsCameraLayout[(sizeof(RaceDynamicsCameraView)==0x1d0 && offsetof(RaceDynamicsCameraView,angle)==0x28 && offsetof(RaceDynamicsCameraView,x)==0x68 && offsetof(RaceDynamicsCameraView,z)==0x70 && offsetof(RaceDynamicsCameraView,velocity_x)==0x78 && offsetof(RaceDynamicsCameraView,velocity_z)==0x80 && offsetof(RaceDynamicsCameraView,local_x)==0xf0 && offsetof(RaceDynamicsCameraView,local_z)==0x110 && offsetof(RaceDynamicsCameraView,unscaled)==0x138 && offsetof(RaceDynamicsCameraView,scaled)==0x178)?1:-1];
 typedef char RaceDynamicsFrameLayout[(sizeof(RaceDynamicsFrame)==32 && offsetof(RaceDynamicsFrame,z)==8 && offsetof(RaceDynamicsFrame,sine)==16 && offsetof(RaceDynamicsFrame,cosine)==24 && sizeof(RaceDynamicsEntry)==16 && offsetof(RaceDynamicsEntry,scale)==8 && sizeof(long double)==8)?1:-1];

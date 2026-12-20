@@ -22,6 +22,6 @@ if __name__ == '__main__':
     assert digest(data) == report['artifact_hashes'][str(menu)]
     oracle = RayOracle(ROOT, Coff(data))
     run('menu-raycast-query-v1', 'decomp/src/menu.c', 'decomp/src/race.c',
-        '_sub_00429A40', ROOT / 'tests/menu_raycast/caller.c', oracle,
+        '_Race_UpdateCheckpointCollisions', ROOT / 'tests/menu_raycast/caller.c', oracle,
         {'negative': ('result->kind = kind;', 'kind;', '0;')},
         emulated_entry=CANDIDATE, targets=oracle.targets, data_targets=oracle.bindings)

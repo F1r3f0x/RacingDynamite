@@ -11,6 +11,6 @@ from port_leaf_contract import run
 
 if __name__ == '__main__':
     run('menu-clear-items-alt-v1', 'decomp/src/menu.c', 'decomp/src/race_teardown.c',
-        '_sub_00420870', Path(__file__).with_name('caller.c'), CleanupOracle(ROOT),
+        '_Race_Teardown', Path(__file__).with_name('caller.c'), CleanupOracle(ROOT),
         {'negative': ('g_menuGroupCount = 0;', '0', 'g_menuGroupCount & 1')},
         emulated_entry=CANDIDATE, targets=CALLS, data_targets=DATA)

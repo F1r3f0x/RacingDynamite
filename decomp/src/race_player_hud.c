@@ -77,10 +77,10 @@ int32_t g_hudRoadIcons[80] = {
     ((cmp_a.d = (a)), (cmp_b.d = (b)), \
      (HUD_IS_NAN_BITS(cmp_a.u[0], cmp_a.u[1]) || HUD_IS_NAN_BITS(cmp_b.u[0], cmp_b.u[1]) || (cmp_a.d < cmp_b.d)))
 
-/* @original sub_0043EF30 (IGN_WIN.EXE @ 0x0043EF30, original source unknown)
+/* @original Race_DrawPlayerHud (IGN_WIN.EXE @ 0x0043EF30, original source unknown)
  * Pure C behavioral port; preserves live pointer reads, x87 unordered branches,
  * split DWORD clamps, shared transform state and road-icon base-1 lookup. */
-void sub_0043EF30(int32_t player_index, uint32_t forwarded_word)
+void Race_DrawPlayerHud(int32_t player_index, uint32_t forwarded_word)
 {
     int32_t player_offset = player_index * HUD_PLAYER_STRIDE;
     int32_t racer_offset = player_index * HUD_RACER_STRIDE;
@@ -237,7 +237,7 @@ void sub_0043EF30(int32_t player_index, uint32_t forwarded_word)
         Font_DrawText(text, draw_font, draw_x, draw_y);
     }
 
-    sub_00440840(player_index);
+    Race_DrawSpeedometer(player_index);
 
     /* Power-level smoothing, sequential increase/decrease checks and split DWORD clamps. */
     {

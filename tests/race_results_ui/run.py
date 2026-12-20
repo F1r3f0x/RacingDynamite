@@ -1,4 +1,4 @@
-"""Differential contract for sub_00438A60 (race_results_ui.c)."""
+"""Differential contract for Race_UpdateResultsUi (race_results_ui.c)."""
 import hashlib
 import json
 from pathlib import Path
@@ -160,7 +160,7 @@ CALLS = {
     '_Race_ShadeBlit': 0x446240,
     '_Random_GetUnitFloat': 0x446180,
     '_sprintf': 0x4695c0,
-    '_sub_0043C3C0': 0x43c3c0,
+    '_Race_DrawResultsPrompt': 0x43c3c0,
     '__ftol': FTOL,
 }
 
@@ -540,7 +540,7 @@ if __name__ == '__main__':
     oracle = ResultsUiOracle()
     owner = 'decomp/src/race_results_ui.c'
     run_contract_v2(
-        'race-results-ui-v1', owner, owner, '_sub_00438A60',
+        'race-results-ui-v1', owner, owner, '_Race_UpdateResultsUi',
         Path(__file__).with_name('caller.c'), oracle,
         {'negative': (
             '    return g_gameHeight563C10 - 1;',

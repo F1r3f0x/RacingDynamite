@@ -8,7 +8,7 @@ def check(c,observation):
  if o['final']['outcome']!='returned':checked[o['final']['outcome']]+=1;return checked
  checked['returned']+=1
  omit=int(c.get('option_a',1)==0 or c.get('option_b',1)==0);writes=[s[3] for s in t if s[0]=='w' and s[1]==OMIT];assert writes==([0,1] if omit else [0]);checked['omit_option_logic']+=1
- calls=[s for s in t if s[0]=='call'];fixed=[('_Gfx_CopyPrimitiveDescriptor',[PRIMITIVE,7]),('_Gfx_CopyPrimitiveDescriptor',[POINT,2]),('_sub_00468300',[]),('_Gfx_FreePrimitiveOwnedFields',[POINT]),('_Gfx_FreePrimitiveOwnedFields',[PRIMITIVE]),('_Gfx_AppendResourceId',[LISTS+4,COUNTS+4,0]),('_Gfx_AppendResourceId',[LISTS+16,COUNTS+16,0]),('_Gfx_AppendResourceId',[LISTS+12,COUNTS+12,0]),('_Gfx_AppendResourceId',[LISTS+8,COUNTS+8,0])]
+ calls=[s for s in t if s[0]=='call'];fixed=[('_Gfx_CopyPrimitiveDescriptor',[PRIMITIVE,7]),('_Gfx_CopyPrimitiveDescriptor',[POINT,2]),('_ChunkInput_ParseResourceEntries',[]),('_Gfx_FreePrimitiveOwnedFields',[POINT]),('_Gfx_FreePrimitiveOwnedFields',[PRIMITIVE]),('_Gfx_AppendResourceId',[LISTS+4,COUNTS+4,0]),('_Gfx_AppendResourceId',[LISTS+16,COUNTS+16,0]),('_Gfx_AppendResourceId',[LISTS+12,COUNTS+12,0]),('_Gfx_AppendResourceId',[LISTS+8,COUNTS+8,0])]
  assert [(s[1],s[2]) for s in calls[:9]]==fixed,(c,calls);checked['child_order_arguments']+=1
  n=c.get('links',3);base=LINKS
  if c.get('resource_head')==0:n=0

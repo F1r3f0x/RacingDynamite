@@ -1,6 +1,6 @@
 {
   "rva": 175280,
-  "symbol": "sub_0042ACB0",
+  "symbol": "Race_SpawnEnvironmentalParticles",
   "owner": "decomp/src/race.c",
   "form": "c",
   "verdict": "accepted",
@@ -17,8 +17,8 @@
     "Stop at the first inaccessible field. No recovery, arbitrary aliasing, true concurrency, native retail run of the fixtures, loader capacity, rendered output or gameplay verdict."
   ],
   "fixtures": {
-    "tests/race_environment/run.py": "70c2204631a278ce5377201dd548114126d668b0ce259f5e4564a76c2d551d24",
-    "tests/race_environment/caller.c": "cafe781549b1d473e41abe0cf27ce455f1302f28419c272d11c2fb354b1f83ac",
+    "tests/race_environment/run.py": "06f3188ce634cb57fc2d978769e0e1147b43330c06c534dd46d487ca43234dc8",
+    "tests/race_environment/caller.c": "3782309c1a176a7e6009dd93b8ac0385281d6f6aa785246742695005edf9b364",
     "tests/font_scan/contract.py": "cbf095437b152f8ff33f0a735545b43c35afc7266c56aa34692858ef423128f4",
     "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
     "tools/port_harness_v2.py": "6d1d0b94e244847d7cf02e4edf0c2e385d6382aacfc1a9dddf38cfc4b44f2715",
@@ -30,13 +30,13 @@
     "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
   },
   "review": {
-    "commit": "78f9bf91b6613c30027efa305cf7b0672a55abab",
+    "commit": "45150c92bc81d1815958a1ca1e936721819859d9",
     "source_snapshot_kind": "tree",
-    "source_ref": "refs/candidates/race-environment-v1/78f9bf91b6613c30027efa305cf7b0672a55abab",
-    "result": "build/race-environment/4d14bb18edbe4303822654becd3412d0/result.json",
-    "result_sha256": "dfd61269a350d90f6a2a562a9023802447871ca78d5088937230a2587e3550a3",
-    "owner_sha256": "07543b90f3fc561afae976407e7fb4519aacfaf2c16ec32d212c53af6c2ab43f",
-    "link_report_sha256": "134a3379f7caba0e8d16d137885819c3608da54da1f3bb9421249e7d21c8685d",
+    "source_ref": "refs/candidates/rename-small-and-race-v1",
+    "result": "build/race-environment/c9bbf321cd714fa1a9f717bc6c19fa78/result.json",
+    "result_sha256": "fc82f9aeaa38fc3c35fb405611137ebec74aaf8462f512f4e8aced80a68f01e2",
+    "owner_sha256": "1f7159051933f308cd75acd230c9308dc6456dfa28527de6e5e85925ebc73526",
+    "link_report_sha256": "b6f8dce9c04496db2136995069892bde2775574d5d96984d89de5909a102a6ff",
     "cases_sha256": "f9a9d4cff01aed4688f1e53a7e2354cb98dcb8909ee90d2b80359c3e2b830233",
     "cases": 1002,
     "mutation_detections": 87,
@@ -44,5 +44,6 @@
       "candidate": 0,
       "negative": 86
     }
-  }
+  },
+  "baseline_symbol": "sub_0042ACB0"
 }

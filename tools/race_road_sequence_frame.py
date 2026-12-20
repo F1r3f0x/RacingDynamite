@@ -7,7 +7,7 @@ from matching_core import compare_function
 from windows_debug import FPO, bind_compiler_frame, debug_overlay
 
 SOURCE = 'decomp/src/race_road_sequence.c'
-SYMBOL = '_sub_00416250'
+SYMBOL = '_Race_BuildRoadSequence'
 RVA = 0x16250
 SIZE = 4113
 

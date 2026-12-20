@@ -1,7 +1,7 @@
 {
   "results-prompt-v1": {
     "rva": "0x3c3c0",
-    "coff_symbol": "_sub_0043C3C0",
+    "coff_symbol": "_Race_DrawResultsPrompt",
     "runner": "tests/race_results_helpers/run_prompt.py",
     "fixtures": [
       "tests/race_results_helpers/caller_prompt.c",
@@ -20,7 +20,7 @@
   },
   "results-speedo-v1": {
     "rva": "0x40840",
-    "coff_symbol": "_sub_00440840",
+    "coff_symbol": "_Race_DrawSpeedometer",
     "runner": "tests/race_results_helpers/run_speed.py",
     "fixtures": [
       "tests/race_results_helpers/caller_speed.c",

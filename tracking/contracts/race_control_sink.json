@@ -1,7 +1,7 @@
 {
   "race-control-sink-v1": {
     "rva": "0x42030",
-    "coff_symbol": "_sub_00442030",
+    "coff_symbol": "_Race_ApplyVehicleControlSink",
     "runner": "tests/race_control_sink/run.py",
     "fixtures": [
       "tests/race_control_sink/caller.c",

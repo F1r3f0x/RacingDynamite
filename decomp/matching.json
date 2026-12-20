@@ -971,19 +971,19 @@
       "va": 5303232,
       "evidence": "docs/ghidra/windows_graphics_dispatch_matching.md"
     },
-    "_g_spriteUninstalled56D60": {
+    "_g_spriteUninstalledCallback1": {
       "va": 5303236,
       "evidence": "docs/ghidra/windows_graphics_dispatch_matching.md"
     },
-    "_g_spriteUninstalled56D80": {
+    "_g_spriteUninstalledCallback2": {
       "va": 5303240,
       "evidence": "docs/ghidra/windows_graphics_dispatch_matching.md"
     },
-    "_g_spriteUninstalled56D90": {
+    "_g_spriteUninstalledCallback3": {
       "va": 5303244,
       "evidence": "docs/ghidra/windows_graphics_dispatch_matching.md"
     },
-    "_g_spriteUninstalled56DB0": {
+    "_g_spriteUninstalledCallback4": {
       "va": 5303248,
       "evidence": "docs/ghidra/windows_graphics_dispatch_matching.md"
     },
@@ -10619,7 +10619,7 @@
       "va": 4818080,
       "evidence": "docs/ghidra/windows_race_remaining_correspondences.md"
     },
-    "?kRandomTrackOne@?1??sub_00419260@@9@9": {
+    "?kRandomTrackOne@?1??Race_LoadSavedSettings@@9@9": {
       "va": 4692008,
       "evidence": "docs/ghidra/windows_race_remaining_correspondences.md"
     },

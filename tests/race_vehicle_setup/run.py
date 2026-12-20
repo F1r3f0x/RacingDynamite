@@ -1,4 +1,4 @@
-"""Differential contract for sub_0041D190 (race_vehicle_setup.c)."""
+"""Differential contract for Race_SetupVehicles (race_vehicle_setup.c)."""
 import hashlib
 from pathlib import Path
 import struct
@@ -80,8 +80,8 @@ CALLS = {
     '_Mem_FatalOutOfMemory': 0x446560,
     '__ftol': FTOL,
     '_exit': 0x4697e0,
-    '_sub_00411DC0': 0x411dc0,
-    '_sub_004196A0': 0x4196a0,
+    '_Race_BuildTorqueCurve': 0x411dc0,
+    '_Race_SetupAiOpponents': 0x4196a0,
 }
 
 CASES = [
@@ -137,10 +137,10 @@ class VehicleSetupOracle:
                 ang = struct.unpack('<d', uc.mem_read(esp + 4, 8))[0]
                 # Push ang back in ST(0) via tiny return? Better: don't hook real Math_NormalizeAngleRadians!
                 return
-            elif name == '_sub_00411DC0':
+            elif name == '_Race_BuildTorqueCurve':
                 self.events.append('torque')
                 uc.reg_write(UC_X86_REG_EAX, 0)
-            elif name == '_sub_004196A0':
+            elif name == '_Race_SetupAiOpponents':
                 self.events.append('ai_setup')
                 uc.reg_write(UC_X86_REG_EAX, 0)
             uc.reg_write(UC_X86_REG_EIP, ret)
@@ -237,7 +237,7 @@ if __name__ == '__main__':
     oracle = VehicleSetupOracle()
     owner = 'decomp/src/race_vehicle_setup.c'
     run_contract_v2(
-        'race-vehicle-setup-v1', owner, owner, '_sub_0041D190',
+        'race-vehicle-setup-v1', owner, owner, '_Race_SetupVehicles',
         Path(__file__).with_name('caller.c'), oracle,
         {'negative': ('    g_variable494980=(int32_t)((uint32_t)g_variable494980+(uint32_t)g_NumRacers*0x30u);',
                       '*0x30u);', '*0x31u);')},

@@ -143,12 +143,12 @@ CHASE_OFFSET(ChaseRoad, reverse_angle, 16);
 #define CHASE_ROAD(index) ((volatile ChaseRoad *)(uintptr_t)( \
     (uint32_t)(uintptr_t)*(void * volatile *)&g_pTrackRoadSequence + (index) * 24u))
 
-/* @original sub_0043C910 (IGN_WIN.EXE @ 0x0043C910, original source unknown)
+/* @original Race_UpdateChaseCamera (IGN_WIN.EXE @ 0x0043C910, original source unknown)
  * C intrinsics retain FSIN/FCOS. The final private ftol expression retains
  * native operand order; VC4.2 otherwise reassociates it (see evidence).
  * See windows_race_chase_camera_matching.md for evidence and remaining differences.
  */
-void sub_0043C910(void)
+void Race_UpdateChaseCamera(void)
 {
     volatile ChaseConfig *cfg;
     volatile ChaseRacer *racer;

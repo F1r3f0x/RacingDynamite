@@ -9,14 +9,14 @@ from windows_debug import FPO, debug_overlay
 START = 0x498a0c
 END = 0x498b78
 READERS = {
-    '_sub_00418DD0': ('race.obj', 0x18dd0, 12),
-    '_sub_00419260': ('race.obj', 0x19260, 2),
+    '_Race_LoadTrackAssets': ('race.obj', 0x18dd0, 12),
+    '_Race_LoadSavedSettings': ('race.obj', 0x19260, 2),
     '_Race_ResolveTrackNames': ('race.obj', 0x198d0, 21),
-    '_sub_00419A90': ('track_placements.obj', 0x19a90, 2),
+    '_Race_LoadTrackPlacements': ('track_placements.obj', 0x19a90, 2),
     '_Race_LoadMeshFiles': ('track_placements.obj', 0x19bd0, 2),
-    '_sub_00419D10': ('race.obj', 0x19d10, 16),
-    '_sub_0041AC40': ('race_hud_load.obj', 0x1ac40, 1),
-    '_sub_0041F9B0': ('race_sound_init.obj', 0x1f9b0, 1),
+    '_Race_LoadTexturePages': ('race.obj', 0x19d10, 16),
+    '_Race_LoadHudFonts': ('race_hud_load.obj', 0x1ac40, 1),
+    '_Race_InitSoundSystem': ('race_sound_init.obj', 0x1f9b0, 1),
 }
 
 
@@ -103,7 +103,7 @@ def verify_linked(original, linked, symbols, definitions):
 def verify_model_formats(original, linked, symbols):
     native_first = 0x498b78
     offsets = (0, 16, 32, 44)
-    names = ('_sub_00419A90', '_Race_LoadMeshFiles')
+    names = ('_Race_LoadTrackPlacements', '_Race_LoadMeshFiles')
     counts = {name: 2 for name in names}
     before = pefile.PE(data=original)
     after = pefile.PE(data=linked)
@@ -129,7 +129,7 @@ def verify_model_formats(original, linked, symbols):
             raise ValueError('Incorrect track and car format arguments')
     # Check the three frame records emitted by the complete placement owner.
     # The model traversal saves EBX, ESI and EDI and has no stack locals.
-    frames = {'_sub_00419A90': (0x19a90, 315, 13, 0, 0x209),
+    frames = {'_Race_LoadTrackPlacements': (0x19a90, 315, 13, 0, 0x209),
               '_Race_LoadMeshFiles': (0x19bd0, 320, 13, 0, 0x209),
               '_Race_InitTrackModelGroups': (0x20090, 78, 0, 0, 0x303)}
     for payload, original_image in ((original, True), (linked, False)):

@@ -11,7 +11,7 @@ typedef struct RaceLineArguments {
 typedef struct RaceLineFrame { double scratch, first_slope; } RaceLineFrame;
 #pragma pack(pop)
 extern const double g_raceLineEpsilon;
-void sub_004290A0(double x0, double y0, double x1, double y1,
+void Race_TestSegmentIntersection(double x0, double y0, double x1, double y1,
                  double x2, double y2, double x3, double y3, RaceLineAccumulator *result);
 typedef char RaceLineAccumulator12[(sizeof(RaceLineAccumulator)==12 && offsetof(RaceLineAccumulator,sum_x)==4 && offsetof(RaceLineAccumulator,sum_y)==8)?1:-1];
 typedef char RaceLineArguments68[(sizeof(RaceLineArguments)==68 && offsetof(RaceLineArguments,result)==64)?1:-1];

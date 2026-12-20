@@ -7,7 +7,7 @@ BASE,RVA,SIZE=0x400000,0x2aa00,681
 SHA='b57b73486d04d9c344e89e3e3ec94fd73fc08cef43a780cc179c1a6978a4bf6d'
 CALLS={'__ftol':0x46950c,'_Audio_ResolveVoiceHandle':0x457aa0}
 def boundary(raw):
- code,refs=Coff(raw).function('_sub_00434190');off,=[o for o,n,k in refs if (n,k)==('_sub_0042AA00',20)]
+ code,refs=Coff(raw).function('_Race_UpdateSceneryParticles');off,=[o for o,n,k in refs if (n,k)==('_Race_UpdateDynamicSourceVolumes',20)]
  assert off>0 and code[off-1]==0xe8
  return dict(entry=off-1,operand=off,continuation=off+4,caller_bytes=len(code),executed_bytes=code[off-1:off+4].hex(),scope='Actual gateway no-argument CALL with guarded return frame. Earlier particle dispatch/timer/gates and later optional systems excluded from executed span.')
 def render(root):

@@ -1,4 +1,4 @@
 #ifndef IGNITION_RACE_VEHICLE_TRANSITION_PARENT_H
 #define IGNITION_RACE_VEHICLE_TRANSITION_PARENT_H
-void sub_00442EC0(void);
+void Race_UpdateVehicleTransitionParent(void);
 #endif

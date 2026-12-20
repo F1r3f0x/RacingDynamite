@@ -1,6 +1,6 @@
 {
   "rva": 65248,
-  "symbol": "sub_0040FEE0",
+  "symbol": "Race_TransformFourPoints",
   "owner": "decomp/src/race.c",
   "form": "c",
   "verdict": "accepted",
@@ -23,14 +23,14 @@
     "No full physics, timing, multiplayer, rendering, audio or gameplay fidelity acceptance. Older presentation/interrupt causes remain open. Revisit broader paths with complete native caller traces and paired whole-game controls"
   ],
   "fixtures": {
-    "tests/race_point/run.py": "600c9d864d587019c4ebd69ba3bcbaa263d226a2ce54c84e8a3f17e7aa20b254",
+    "tests/race_point/run.py": "8289b5a8144fbcbf8f4de4b864f5b581b1cb7ac08f60b7620f3f8a53dfd38db5",
     "tests/memory_digest.py": "158eca48eb8feaa4dbb1d05f56eccdcce3d25e61347682f4d997a22282f9a2b2",
-    "tests/race_point/oracle.py": "b1cdf4ce9821a6f2d2c3fa93f5acd0b4ac9a01f36031c82f5a21f85926fb9132",
-    "tests/race_point/mutations.py": "59121935cc024cf0facb8de725d8b087d81a435e80981daa2c2b8ac8ffe75f0c",
+    "tests/race_point/oracle.py": "24be325657217d08fa472edf34d52a86f04b2afce209225d529c4a2dcc516507",
+    "tests/race_point/mutations.py": "61275157cc9b98be469c3d866ec154263529e745e724c70c124e6142d98f27e2",
     "tests/race_point/original_controls.py": "7ffc58f8777e0ca057dc515bf3ccc67f3f1e0338d48e218316d434d384a13829",
-    "tests/race_point/native_calls.py": "db916b75d8d1b81f477ab18f46b3e288ca0571910ce04d55b7bb02c442823b76",
+    "tests/race_point/native_calls.py": "9ebd5ae642705f06516edd28813a3d0b684f5876e5c1531a5f1d5d00368b0e7f",
     "tests/race_point/native_controls.py": "5eb5bae6adc1e9b53c8147c51809da5a85c81893ac3b23ba96b130771709ab2c",
-    "tests/race_point/caller.c": "a8ff3520bc49855cc1aeac16bcd443da3bf40a9d360c2bca36592ead87b570a3",
+    "tests/race_point/caller.c": "0b78bce09370b02f2674a43ad71b7f8e269461ca5d33226c94fd51a5c809c798",
     "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
     "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
     "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82",
@@ -38,13 +38,13 @@
     "tools/vendor_runtime.py": "746ce6e23d58a049150d14a811f75c2ea5fd51916817ee276c593271e7aca17b"
   },
   "review": {
-    "commit": "a4d6db9da34720f5eaf821aa488c2246f05571f1",
+    "commit": "45150c92bc81d1815958a1ca1e936721819859d9",
     "source_snapshot_kind": "tree",
-    "source_ref": "refs/candidates/race-batch-f050-29a40-v1",
-    "result": "build/race-point-transform/97a01d647f4749d3ad1b2c6ad62f50d6/result.json",
-    "result_sha256": "f3d82268d712dbba062e7c9413871fa267fc435cc9f35d27975a474241c2b644",
-    "owner_sha256": "4eee75f16fa07a2336f8a3e3519d526bbbdeb7ac0d35eecc5b84ea83eb9dcb34",
-    "link_report_sha256": "bc0ef20994421be383056157dee665128e9526c5516ba2ebaf19c1fd19e7507b",
+    "source_ref": "refs/candidates/rename-small-and-race-v1",
+    "result": "build/race-point-transform/d108d6adb1714afe8cf7b8ebd43f68d6/result.json",
+    "result_sha256": "13fa19d62652a312506cc7556e11f1f4857105ff3b4e0c4a99f523e21e4af6ea",
+    "owner_sha256": "1f7159051933f308cd75acd230c9308dc6456dfa28527de6e5e85925ebc73526",
+    "link_report_sha256": "b6f8dce9c04496db2136995069892bde2775574d5d96984d89de5909a102a6ff",
     "cases_sha256": "18d6301306d1309283c8914104904b14586593f3e0f94514f940c04f63da042f",
     "cases": 4272,
     "mutation_detections": 2602,
@@ -52,5 +52,6 @@
       "candidate": 0,
       "negative": 181
     }
-  }
+  },
+  "baseline_symbol": "sub_0040FEE0"
 }

@@ -1,4 +1,4 @@
-"""Differential contract for sub_004134E0 (race_ai_control.c)."""
+"""Differential contract for Race_UpdateAiController (race_ai_control.c)."""
 import hashlib
 from pathlib import Path
 import struct
@@ -126,7 +126,7 @@ DATA = {
 
 CALLS = {
     '_Menu_FindTrackSplineNode': 0x4160b0,
-    '_sub_00442030': 0x442030,
+    '_Race_ApplyVehicleControlSink': 0x442030,
     '_rand': 0x4694e0,
     '__ftol': FTOL,
 }
@@ -317,7 +317,7 @@ if __name__ == '__main__':
     oracle = AiControlOracle()
     owner = 'decomp/src/race_ai_control.c'
     run_contract_v2(
-        'race-ai-control-v1', owner, owner, '_sub_004134E0',
+        'race-ai-control-v1', owner, owner, '_Race_UpdateAiController',
         Path(__file__).with_name('caller.c'), oracle,
         {'negative': (
             '    g_menuDebugY = 0;',

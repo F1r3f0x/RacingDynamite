@@ -39,7 +39,7 @@ def native(out,variants,report,fixture,owner,compiler,env):
  from oracle import CALLS,REAL,PUBLIC
  header,reference,runtime=render(leaf.ROOT);(out/'reference.h').write_text(header);(out/'reference-inputs.json').write_text(json.dumps(reference,indent=2)+'\n');driver=out/'native-fixture.c';driver.write_bytes(fixture.read_bytes());old=leaf.check_linked_call
  def checked(image,map_path,function,caller_obj,caller_symbol,symbol,targets,data_targets,providers):
-  assert symbol=='_sub_00468300' and caller_symbol=='_ChunkInput_LoadResources';names=game_map(map_path.read_text());pe=pefile.PE(str(image),fast_load=True);base=pe.OPTIONAL_HEADER.ImageBase;coff=Coff(caller_obj);assert coff.function(symbol)==function
+  assert symbol=='_ChunkInput_ParseResourceEntries' and caller_symbol=='_ChunkInput_LoadResources';names=game_map(map_path.read_text());pe=pefile.PE(str(image),fast_load=True);base=pe.OPTIONAL_HEADER.ImageBase;coff=Coff(caller_obj);assert coff.function(symbol)==function
   def bind(obj,n):
    code,refs=obj.function(n);definitions={s['name']:s for s in obj.symbols.values() if s['section']>0};d=definitions[n];entry=names[n]['address'];bound=bytearray(code)
    for off,t,k in refs:
@@ -57,7 +57,7 @@ def native(out,variants,report,fixture,owner,compiler,env):
    a=names[n]['address'];assert names[n]['owner'].lower()==('libc:'+member).lower() and pe.get_data(a-base,len(code))==code;locked[n]=dict(owner=names[n]['owner'],rva=a-base,body_sha256=digest(code))
   return dict(leaf_rva=names[symbol]['address']-base,caller_rva=entry-base,call_rva=site-base,call_rvas=[site-base],call_targets={n:names[n]['address']-base for n in targets},data_targets={n:names[n]['address']-base for n in data_targets},runtime_providers=locked,root_body_bytes=len(root_body),root_body_sha256=digest(root_body),caller_body_bytes=len(parent_body),caller_body_sha256=digest(parent_body),grandparent_body_bytes=len(grand_body),grandparent_body_sha256=digest(grand_body),grandparent_call_rvas=[names['_Gfx_LoadMeshByFormat']['address']-base+at-1 for at in grand_offsets],original_reference=reference,scope=reference['scope'])
  leaf.check_linked_call=checked
- try:results=leaf.native(out,variants,report,driver,owner,owner,'_ChunkInput_LoadResources','_sub_00468300',compiler,env,{**CALLS,**REAL},PUBLIC,runtime)
+ try:results=leaf.native(out,variants,report,driver,owner,owner,'_ChunkInput_LoadResources','_ChunkInput_ParseResourceEntries',compiler,env,{**CALLS,**REAL},PUBLIC,runtime)
  finally:leaf.check_linked_call=old
  for name,r in results.items():
   lines=(out/name/'run.log').read_text().splitlines();counts=[s for s in lines if s.startswith('chunk-controls ')];failures=[s for s in lines if s.startswith('chunk-failure ')]

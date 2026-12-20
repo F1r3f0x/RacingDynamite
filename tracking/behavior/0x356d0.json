@@ -1,6 +1,6 @@
 {
   "rva": 218832,
-  "symbol": "sub_004356D0",
+  "symbol": "PosAnim_PrepareKeyframes",
   "owner": "decomp/src/pos_animation.c",
   "form": "c",
   "verdict": "accepted",
@@ -14,21 +14,21 @@
     "Nonterminating malformed cycles, asynchronous file changes, exception recovery and undocumented asset variants."
   ],
   "fixtures": {
-    "tests/pos_cycle/run_prepare.py": "872b2247eec303cb9e96d8be21961d81142d9e34468418d91eaf64db6dcabd18",
+    "tests/pos_cycle/run_prepare.py": "3c628d0c3b61f2c1f420813d6bdc7c28ffe4c238b29ff1b5c10521db99a4418d",
     "tests/pos_cycle/animation.py": "3ceafa35b5cfbf37dbbb8bf24aa7fd9efb907a6df4d2ad17721465429de2a978",
-    "tests/pos_cycle/caller.c": "6e4812f997478bb5b7d2334fb8506599a939feeb9e22674e642bcf8627155840",
+    "tests/pos_cycle/caller.c": "7b831ce90d922d1a3d96549b2675c874f6d882bab6a0a4f2eef7aacfe6deef91",
     "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
     "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
     "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
   },
   "review": {
-    "commit": "5c012a7f74999cd71d0704d39d99ae0f031b9bf7",
+    "commit": "45150c92bc81d1815958a1ca1e936721819859d9",
     "source_snapshot_kind": "tree",
-    "source_ref": "refs/candidates/port-pos-and-srf/reviewed",
-    "result": "build/pos-keyframes-prepare-contract/b60bd00d58484485a0a2cdb8def4482a/result.json",
-    "result_sha256": "2544231bda0102777e6eb0178d0c55a1bf0bd8d67763b5cdcbb50d1d19f41b09",
-    "owner_sha256": "55eb671ee93e86e0ebb6a462380aaee7c64a6135a3e22d43e14cd2c5260e73ba",
-    "link_report_sha256": "eff1c68cd79f527f072166ccf4e9270ad13a5373bf9767c1ca19370a43e39cae",
+    "source_ref": "refs/candidates/rename-small-and-race-v1",
+    "result": "build/pos-keyframes-prepare-contract/79e42740b9434af5946058664b8b7898/result.json",
+    "result_sha256": "8c6626848fceab586e7c3f9a52bd49de3f4e598827bd3e9f47877e0d8fd12f3f",
+    "owner_sha256": "70fe653f2b95f1e8320859983db00f70b636c54b345b5069e66540953f985d88",
+    "link_report_sha256": "b6f8dce9c04496db2136995069892bde2775574d5d96984d89de5909a102a6ff",
     "cases_sha256": "7bcce2dff8b751c54580514bd62ececeae34d2009c0dd810fec0c2e57dc34807",
     "cases": 32,
     "mutation_detections": 19,
@@ -36,5 +36,6 @@
       "candidate": 0,
       "negative": 42
     }
-  }
+  },
+  "baseline_symbol": "sub_004356D0"
 }

@@ -26,7 +26,7 @@ int main(void)
         placements[2 + 5 * i] = (i / 5) * 10 + i % 5;
 
     /* Zero racers still builds all eleven models, including alternate curves. */
-    sub_0041D190();
+    Race_SetupVehicles();
     for (model = 0; model < 11; ++model) {
         for (row = 0; row < 3; ++row) {
             parameters = g_racePowertrainParameters[model == 10 ? 11 : model][row];
@@ -38,7 +38,7 @@ int main(void)
     }
     /* A full-width last ordinate changes the interior before narrowing. */
     g_racePowertrainParameters[0][0][7] = 65539;
-    sub_0041D190();
+    Race_SetupVehicles();
     if (g_raceTorqueCurves[0][0][100] != 21023 || g_raceTorqueCurves[0][0][199] != 3)
         return 48;
     Mem_ShutdownPools();

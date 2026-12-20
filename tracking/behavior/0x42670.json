@@ -1,6 +1,6 @@
 {
   "rva": 271984,
-  "symbol": "sub_00442670",
+  "symbol": "Race_UpdateVehiclePowertrain",
   "owner": "decomp/src/race.c",
   "form": "c",
   "verdict": "accepted",
@@ -13,8 +13,8 @@
     "End-to-end gameplay and unmasked x87 exception traps."
   ],
   "fixtures": {
-    "tests/race_powertrain/run.py": "e3917d387c3870e89279e1b39b4e1089db930164df54176cf698d6c5611504d3",
-    "tests/race_powertrain/caller.c": "db631f84d141b12e05faf0e227648354929ea51a4d2780fbf2fed27fc82ad4f5",
+    "tests/race_powertrain/run.py": "26cc78870887eca5100e51fbb2633f7ab7ae36a238312a26b2ab53bed6dc1857",
+    "tests/race_powertrain/caller.c": "61805bea5c574235beec14c68458aaef9f7a0bde679bfd3abcaab2e8439301c7",
     "tests/integer_edges/run.py": "358d6a88b96fca49e4da817f5f6766bd7e94ef09abccff1404cb66cbf3b25dfb",
     "tests/font_scan/contract.py": "cbf095437b152f8ff33f0a735545b43c35afc7266c56aa34692858ef423128f4",
     "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
@@ -27,13 +27,13 @@
     "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
   },
   "review": {
-    "commit": "d34e21014e8cbafe4751761ad837989c4308e086",
+    "commit": "45150c92bc81d1815958a1ca1e936721819859d9",
     "source_snapshot_kind": "tree",
-    "source_ref": "refs/candidates/race-batch-4-v1",
-    "result": "build/race-powertrain/6995ca0b17904b2eb73bb7e3a4b54e74/result.json",
-    "result_sha256": "df6f84e169bc972620df96e0aa4d06908fee571616a840838e7e20f47dc24e39",
-    "owner_sha256": "ef3b40e668913ab3ea0c16cc3b54101c4146702453ab5b0646a377e2377eb78d",
-    "link_report_sha256": "361562e74432bde2292f54a226ab273266c26a240bfac5b4e696bcddd1c19453",
+    "source_ref": "refs/candidates/rename-small-and-race-v1",
+    "result": "build/race-powertrain/a7fc346c31104af3b97ef2afb9b218b4/result.json",
+    "result_sha256": "527848b243adc00a33be68fdcbbd17857138afc42aaa4db036c2df37e2e2e580",
+    "owner_sha256": "1f7159051933f308cd75acd230c9308dc6456dfa28527de6e5e85925ebc73526",
+    "link_report_sha256": "b6f8dce9c04496db2136995069892bde2775574d5d96984d89de5909a102a6ff",
     "cases_sha256": "6ae793773296061dc2a1226a1397426a33a932f922ec4f3ec17b762efa48945c",
     "cases": 8,
     "mutation_detections": 5,
@@ -41,5 +41,6 @@
       "candidate": 0,
       "negative": 86
     }
-  }
+  },
+  "baseline_symbol": "sub_00442670"
 }

@@ -10,7 +10,7 @@ def error_bytes():
   data=text.encode()+b'\0';assert len(data)<=n;out+=data+bytes(n-len(data))
  assert len(out)==248;return bytes(out)
 def boundary(raw):
- code,refs=Coff(raw).function('_sub_00434190');off,=[o for o,n,k in refs if (n,k)==('_sub_00431D00',20)]
+ code,refs=Coff(raw).function('_Race_UpdateSceneryParticles');off,=[o for o,n,k in refs if (n,k)==('_Race_UpdateSnapshotQuadParticleType9',20)]
  assert off>0 and code[off-1]==0xe8
  return dict(entry=0,operand=off,continuation=off+4,caller_bytes=len(code),executed_call=off-1,scope='Execute full gateway entry. Case9 supplies both arguments and performs actual cleanup; only reference-phase E8 operand changes.')
 def render(root):

@@ -32,7 +32,7 @@ int main(void)
     g_pRaceShadowDescriptors552F20 = (LisaObjectDescriptor *)s_descs;
     g_pRaceModel7Descriptors552F70 = (LisaObjectDescriptor *)s_descs;
 
-    sub_004307B0(&p, 0);
+    Race_UpdateWreckParticleType7(&p, 0);
     if (p.vel_y != 51) return 86;
     return 0;
 }

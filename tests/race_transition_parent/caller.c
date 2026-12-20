@@ -21,7 +21,7 @@ int main(void)
     g_pGamePlayers = s_players;
     *(double *)(s_racers + 0x534) = 50.0;
 
-    sub_00442EC0();
+    Race_UpdateVehicleTransitionParent();
     if (*(double *)(s_racers + 0x534) != 50.55) {
         return 86;
     }

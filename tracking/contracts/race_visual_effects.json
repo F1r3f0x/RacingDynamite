@@ -1,7 +1,7 @@
 {
   "race-visual-effects-v1": {
     "rva": "0x35350",
-    "coff_symbol": "_sub_00435350",
+    "coff_symbol": "_Race_UpdateVehicleVisualEffects",
     "runner": "tests/race_visual_effects/run.py",
     "fixtures": [
       "tests/race_visual_effects/caller.c",

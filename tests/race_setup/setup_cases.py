@@ -36,7 +36,7 @@ class Setup(OriginalImage):
                                  _g_nativeLastFrameTime=FRAME, _g_racePauseElapsedMilliseconds=PAUSE)
         elif entry == SCENERY:
             super().__init__(root, SCENERY, 167, SCENE, 0x418c40, 0x418c74, 386, PARENT)
-            self.targets.update(_Race_InitSkidObjects=SKIDS, _sub_0041CEA0=WEATHER)
+            self.targets.update(_Race_InitSkidObjects=SKIDS, _Race_InitWeather=WEATHER)
             self.bindings.update(_g_sceneryGeometryRecords=GEOMETRY, _g_SceneryParticles=PARTICLES,
                                  _g_pSceneryObjectDescriptors=SLOTS, _g_sceneWorldError=MESSAGE)
             assert self.image[MESSAGE-BASE:MESSAGE-BASE+31] == b'Error while creating the world\0'

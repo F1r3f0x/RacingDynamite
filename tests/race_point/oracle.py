@@ -17,7 +17,7 @@ class Oracle:
  def __init__(self,root):
   self.root=root;self.target,raw=load_target(root);p=pefile.PE(data=raw);assert p.OPTIONAL_HEADER.ImageBase==BASE and digest(raw)==self.target['sha256'].lower() and digest(p.get_data(ENTRY-BASE,SIZE))==SHA
   self.image=p.get_memory_mapped_image();self.image_size=p.OPTIONAL_HEADER.SizeOfImage;self.targets={};self.bindings={}
- def linked_body(self,raw):return bind_body(Coff(raw).function('_sub_0040FEE0'),CANDIDATE,{}, {})
+ def linked_body(self,raw):return bind_body(Coff(raw).function('_Race_TransformFourPoints'),CANDIDATE,{}, {})
  def capture(self,body,case):
   e=Uc(UC_ARCH_X86,UC_MODE_32);e.mem_map(BASE,self.image_size);e.mem_write(BASE,self.image);e.mem_map(RAM,END-RAM);e.mem_write(RAM,b'\xa5'*(END-RAM));e.mem_map(STACK&~4095,4096)
   mode=case.get('mode','ordinary');camera=case.get('camera',CAMERA)

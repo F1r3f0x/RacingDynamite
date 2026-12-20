@@ -60,7 +60,7 @@ class RaceLocalizedTextTests(unittest.TestCase):
             ('_g_menuSplineDumpText', 0x493c90, 'menu.obj'),
             ('_g_menuSettingsText', 0x47e940, 'menu.obj'))}
         f, = (row for row in inventory() if row['rva'] == 0x19260)
-        functions = [dict(symbol='_sub_00419260', linked_va=0x419260, complete_bytes=f['byte_size'])]
+        functions = [dict(symbol='_Race_LoadSavedSettings', linked_va=0x419260, complete_bytes=f['byte_size'])]
         self.assertEqual(verify_spline_path_pointers(self.original, self.original, symbols, functions),
                          dict(pointer_cells=2, settings_code_references=4, bytes_before_track_names=240))
         for rva in (0x93cdc, 0x94ad3, 0x94ad4, 0x94ad8, 0x94adc, 0x192b7):

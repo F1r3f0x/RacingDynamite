@@ -1,4 +1,4 @@
-"""Differential contract for sub_00435910 (race.c road reset, body/wheel rebuild, camera publish)."""
+"""Differential contract for Race_ResetVehicleToRoad (race.c road reset, body/wheel rebuild, camera publish)."""
 import hashlib
 from pathlib import Path
 import struct
@@ -83,11 +83,11 @@ DATA = {
 }
 
 CALLS = {
-    '_sub_00427DC0': 0x427dc0,
+    '_Race_QueryGroundSurface': 0x427dc0,
     '_sub_00448C30': 0x448c30,
     '_Lisa_SetDynamicObjectMesh': 0x447070,
     '_Log_Printf': 0x45b5c0,
-    '_sub_0043D540': 0x43d540,
+    '_Race_UpdateVehicleObjects': 0x43d540,
     '__ftol': FTOL,
 }
 
@@ -334,7 +334,7 @@ if __name__ == '__main__':
     oracle = RoadResetOracle()
     owner = 'decomp/src/race.c'
     run_contract_v2(
-        'race-road-reset-v1', owner, owner, '_sub_00435910',
+        'race-road-reset-v1', owner, owner, '_Race_ResetVehicleToRoad',
         Path(__file__).with_name('caller.c'), oracle,
         {'negative': (
             'sum_y = sum_y / sample_count + 0xfa;',

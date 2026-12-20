@@ -12,7 +12,7 @@ RVA,SIZE,SHA=0x68170,337,'d035acd0f62a98d5642e578d13c560bc2209b27ee7ff4de551c4ec
 RAM,END=0x770000,0x7c0000
 OUTPUT,TEXTURES,OTHER_TEXTURES,LINKS,OTHER_LINKS,ARRAYS=0x772000,0x774000,0x775000,0x776000,0x777000,0x778000
 LISTS,COUNTS,OMIT,CURSOR,PREFIX,HEAD,APPEND,PRIMITIVE,POINT,TEXTURE_HEAD=0x5204e0,0x5255a0,0x525bf0,0x52560c,0x525694,0x52556c,0x5255c8,0x5256b8,0x525640,0x4baf14
-CALLS={'_Gfx_CopyPrimitiveDescriptor':0x45fe30,'_sub_00468300':0x468300,'_Gfx_FreePrimitiveOwnedFields':0x460000,'_Gfx_AppendResourceId':0x4636b0,'_free':0x4693b0}
+CALLS={'_Gfx_CopyPrimitiveDescriptor':0x45fe30,'_ChunkInput_ParseResourceEntries':0x468300,'_Gfx_FreePrimitiveOwnedFields':0x460000,'_Gfx_AppendResourceId':0x4636b0,'_free':0x4693b0}
 PUBLIC={'_g_chunkOmitSecondary':OMIT,'_g_chunkResourceLists':LISTS,'_g_chunkResourceCounts':COUNTS,'_g_chunkInputCursor':CURSOR,'_g_chunkResourcePrefix':PREFIX,'_g_chunkTextureHead':TEXTURE_HEAD,'_g_chunkResourceLinks':HEAD,'_g_chunkResourceAppendLink':APPEND,'_g_chunkPrimitiveScratch':PRIMITIVE,'_g_chunkPointScratch':POINT}
 class Oracle:
  def __init__(self,root):
@@ -66,12 +66,12 @@ class Oracle:
     name,address,data=pending.pop(0);uc.mem_write(address,data);trace.append(('inject',name,address,data.hex()))
    names=[n for n,v in CALLS.items() if v==a]
    if not names:return
-   name,=names;sp=uc.reg_read(UC_X86_REG_ESP);argc={'_Gfx_CopyPrimitiveDescriptor':2,'_sub_00468300':0,'_Gfx_FreePrimitiveOwnedFields':1,'_Gfx_AppendResourceId':3,'_free':1}[name];args=struct.unpack('<'+'I'*argc,uc.mem_read(sp+4,argc*4)) if argc else ()
+   name,=names;sp=uc.reg_read(UC_X86_REG_ESP);argc={'_Gfx_CopyPrimitiveDescriptor':2,'_ChunkInput_ParseResourceEntries':0,'_Gfx_FreePrimitiveOwnedFields':1,'_Gfx_AppendResourceId':3,'_free':1}[name];args=struct.unpack('<'+'I'*argc,uc.mem_read(sp+4,argc*4)) if argc else ()
    trace.append(('call',name,args,self.fp(uc,c)))
    if name=='_Gfx_CopyPrimitiveDescriptor':
     copies+=1;write(uc,'copy',args[0],words(*(args[1]*100+i for i in range(15))))
     if copies==1 and mode=='lists-at-first-copy':write(uc,'lists',LISTS,words(7,8,9,10,11))
-   elif name=='_sub_00468300':
+   elif name=='_ChunkInput_ParseResourceEntries':
     write(uc,'parsed-lists',LISTS,words(0x13579bdf,0x11223344,0x22334455,0x33445566,0x44556677));write(uc,'parsed-counts',COUNTS,words(9,10,11,12,13));write(uc,'parsed-links',HEAD,words(c.get('resource_head',LINKS if links else 0)))
    elif name=='_Gfx_FreePrimitiveOwnedFields':
     releases+=1;write(uc,'release',args[0]+12,bytes(48))

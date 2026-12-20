@@ -6,7 +6,7 @@ from oracle import Oracle,BASE
 from table_init.contract import digest
 
 def boundary(raw,rva):
-    symbol='_sub_00414E40' if rva==0x15ee0 else '_sub_004134E0'
+    symbol='_Race_LoadTrackSplines' if rva==0x15ee0 else '_Race_UpdateAiController'
     coff=Coff(raw);code,refs=coff.function(symbol)
     name='_Menu_ComputeTrackCentroid' if rva==0x15ee0 else '_Menu_FindTrackSplineNode'
     off=min(o for o,n,k in refs if (n,k)==(name,20))

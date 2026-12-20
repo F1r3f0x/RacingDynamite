@@ -14,7 +14,7 @@
     "Caller-saved registers, condition flags and x87 residue."
   ],
   "fixtures": {
-    "tests/game_state_dispatcher/run.py": "d1669f831e4b3288b71c0875e820e2ba62cb77ece4ca62c17c7358f3ac631856",
+    "tests/game_state_dispatcher/run.py": "a406bdc9f1150bdd6b78cf2b031f2bb69a28e4e30a3d6549f4972d3b9cde51f6",
     "tests/game_state_dispatcher/caller.c": "780cb5619fc213e31f33c9bbba187e5aa5a0bd9f652d9028a76e74ac2e38436f",
     "tests/integer_edges/run.py": "358d6a88b96fca49e4da817f5f6766bd7e94ef09abccff1404cb66cbf3b25dfb",
     "tests/font_scan/contract.py": "cbf095437b152f8ff33f0a735545b43c35afc7266c56aa34692858ef423128f4",
@@ -28,14 +28,14 @@
     "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
   },
   "review": {
-    "commit": "3e8d4eae8efe7a5e6df9e42739e5575dcff74399",
+    "commit": "45150c92bc81d1815958a1ca1e936721819859d9",
     "source_snapshot_kind": "tree",
-    "source_ref": "refs/candidates/game-state-dispatcher-v1",
-    "result": "build/game-state-dispatcher/e7a3eb639eb74cbe9f4e2c092ac7bfed/result.json",
-    "result_sha256": "526bb7e920e32fc14172007786178802b1abd7ffeb73c0bcc1832e08193e9e13",
-    "owner_sha256": "7f0355d9ee759b674a4f8b864dfd5f62e024d1d6b15c06588b55a2d90391e339",
-    "link_report_sha256": "d1ca2ae97d92c3a2daa995c4a04eea83fa70d395a7e9cfc4cd5c2771064f7924",
-    "cases_sha256": "210e9055e32070f596f3db742611ac91ba90d614a6ca0a5412a0203b546ba65c",
+    "source_ref": "refs/candidates/rename-small-and-race-v1",
+    "result": "build/game-state-dispatcher/322eaeeeed734f8482ffcd4303791192/result.json",
+    "result_sha256": "ecf3a482c30303b76b75a5643049b8f2d850059a02e625b7129a783a981ef505",
+    "owner_sha256": "6e15fd926f14c28aab2739579918f05e10b1b3461e7020e9ce84bb04de12d4c7",
+    "link_report_sha256": "b6f8dce9c04496db2136995069892bde2775574d5d96984d89de5909a102a6ff",
+    "cases_sha256": "11f34a61aa516629f60fbe6b6e6aac0adbbf135cae1a1ebc4b85a82b3c17da1a",
     "cases": 9,
     "mutation_detections": 7,
     "native_exit_codes": {

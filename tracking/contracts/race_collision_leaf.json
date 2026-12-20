@@ -1,7 +1,7 @@
 {
   "race-collision-leaf-v1": {
     "rva": "0x28730",
-    "coff_symbol": "_sub_00428730",
+    "coff_symbol": "_Race_FindGroundTriangle",
     "runner": "tests/race_collision_leaf/run.py",
     "fixtures": [
       "tests/race_collision_leaf/caller.c",

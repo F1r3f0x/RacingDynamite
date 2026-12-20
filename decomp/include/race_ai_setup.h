@@ -9,5 +9,5 @@ extern int32_t g_raceAiModelRankIndex[11];
 extern char g_raceAiModelCodes[11][4];
 extern const double g_raceAiTuningStyleStep;
 extern const double g_raceAiTuningBase;
-void sub_004196A0(void);
+void Race_SetupAiOpponents(void);
 #endif

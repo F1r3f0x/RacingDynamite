@@ -1,7 +1,7 @@
 {
   "race-vertical-body-v1": {
     "rva": "0x23aa0",
-    "coff_symbol": "_sub_00423AA0",
+    "coff_symbol": "_Race_IntegrateVerticalBody",
     "runner": "tests/race_body_batch/run_vertical.py",
     "fixtures": [
       "tests/race_body_batch/caller_vertical.c",
@@ -21,7 +21,7 @@
   },
   "race-body-projection-v1": {
     "rva": "0x23f70",
-    "coff_symbol": "_sub_00423F70",
+    "coff_symbol": "_Race_ClampBodyAcceleration",
     "runner": "tests/race_body_batch/run_body.py",
     "fixtures": [
       "tests/race_body_batch/caller_body.c",
@@ -41,7 +41,7 @@
   },
   "race-elimination-check-v1": {
     "rva": "0x23620",
-    "coff_symbol": "_sub_00423620",
+    "coff_symbol": "_Race_UpdateElimination",
     "runner": "tests/race_body_batch/run_elim.py",
     "fixtures": [
       "tests/race_body_batch/caller_elim.c",

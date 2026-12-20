@@ -21,8 +21,8 @@ SET, MOVE, UPDATE, LOG, HIDE = 0x447070, 0x446eb0, 0x446f30, 0x45b5c0, 0x447150
 PUBLISH, FADE, APPLY = 0x434380, 0x445f20, 0x456c40
 ARGC = {SET: 7, MOVE: 1, UPDATE: 1, LOG: 1, HIDE: 1, PUBLISH: 1, FADE: 7, APPLY: 1}
 CALLS = dict(_Lisa_SetDynamicObjectMesh=SET, _Lisa_MoveDynamicObject=MOVE,
-             _Lisa_UpdateObjectSpatialGrid=UPDATE, _Log_Printf=LOG, _sub_00447150=HIDE,
-             _sub_00434380=PUBLISH, _Race_FadePalette=FADE, _Gfx_SetPaletteNative=APPLY,
+             _Lisa_UpdateObjectSpatialGrid=UPDATE, _Log_Printf=LOG, _Lisa_RemoveObjectFromCell=HIDE,
+             _Race_PublishSceneryParticle=PUBLISH, _Race_FadePalette=FADE, _Gfx_SetPaletteNative=APPLY,
              _Random_GetUnitFloat=0x446180, __ftol=FTOL)
 PACKET, DESC, OTHER, FACTORS = 0x710000, 0x710100, 0x710200, 0x710300
 SCRATCH, SEED, RESET, VIEWS, ROOT_PTR, TRACK = 0x639330, 0x4bb08c, 0x5285d0, 0x54f98c, 0x54f994, 0x54f900
@@ -152,7 +152,7 @@ class Lightning(OriginalImage):
 
 if __name__ == '__main__':
     oracle = Lightning()
-    run_contract_v2('lightning-v1', 'decomp/src/race.c', 'decomp/src/race.c', '_sub_00434190',
+    run_contract_v2('lightning-v1', 'decomp/src/race.c', 'decomp/src/race.c', '_Race_UpdateSceneryParticles',
                     Path(__file__).with_name('caller.c'), oracle,
                     {'negative': ('if (age >= lifetime)', '>=', '>')},
                     emulated_entry=CANDIDATE, targets=CALLS, data_targets=DATA,

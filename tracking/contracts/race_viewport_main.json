@@ -1,7 +1,7 @@
 {
   "race-viewport-main-v1": {
     "rva": "0x36990",
-    "coff_symbol": "_sub_00436990",
+    "coff_symbol": "_Race_RenderViewportFrame",
     "runner": "tests/race_viewport_main/run.py",
     "fixtures": [
       "tests/race_viewport_main/caller.c",

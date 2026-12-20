@@ -1,6 +1,6 @@
 {
   "rva": 163264,
-  "symbol": "sub_00427DC0",
+  "symbol": "Race_QueryGroundSurface",
   "owner": "decomp/src/race_ground_query.c",
   "form": "c",
   "verdict": "accepted",
@@ -16,7 +16,7 @@
   ],
   "fixtures": {
     "tests/ground_query/run.py": "f2a4983f74a66c599bd47cb04f52f4e6015dbee152b2dc421a229a3d92380016",
-    "tests/ground_query/caller.c": "5b7f38188242b4027d1d6372d4fe6aec39c0ab0f8e49dce0f52ed00f2479712e",
+    "tests/ground_query/caller.c": "2ef7d3654a9605905bd60a80ba548573f434bb486e0f527be69b26ca37eee2b2",
     "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
     "tools/port_harness_v2.py": "6d1d0b94e244847d7cf02e4edf0c2e385d6382aacfc1a9dddf38cfc4b44f2715",
     "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
@@ -27,13 +27,13 @@
     "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
   },
   "review": {
-    "commit": "eb890ec4d602795baa79716b87e6bc5bd6f0406c",
+    "commit": "45150c92bc81d1815958a1ca1e936721819859d9",
     "source_snapshot_kind": "tree",
-    "source_ref": "refs/candidates/ground-query-v1/eb890ec4d602795baa79716b87e6bc5bd6f0406c",
-    "result": "build/ground-query/a73c2910c36b425d924f2f0788c86c75/result.json",
-    "result_sha256": "962693e3b8f5297b207f6243a95466aa4e636c705ce60b44a4df4c2824a7fe29",
-    "owner_sha256": "b35285ec74701168cdbb5dc168d22cdf468c0a6beb917d9726e0233ec070e576",
-    "link_report_sha256": "bd1a6e39473f203af259c143c5bebdbc9c3d1e124926b51baa9d7bfc34721259",
+    "source_ref": "refs/candidates/rename-small-and-race-v1",
+    "result": "build/ground-query/f5606cf01f674280bd6fd835f52130ff/result.json",
+    "result_sha256": "4098fb9dbd5f3b1b58faa7daae7165fbf031cf17dc0f36fd6eb0a91e34aaaae7",
+    "owner_sha256": "126ba381350eb61b28e76d6a5f323059dca2206ba389e9900e19c411a643686a",
+    "link_report_sha256": "b6f8dce9c04496db2136995069892bde2775574d5d96984d89de5909a102a6ff",
     "cases_sha256": "d97dd604f8c005107439bbb5f82297798b8e4b4973df87d10e4b237cd9e6635f",
     "cases": 116,
     "mutation_detections": 52,
@@ -41,5 +41,6 @@
       "candidate": 0,
       "negative": 43
     }
-  }
+  },
+  "baseline_symbol": "sub_00427DC0"
 }

@@ -1,7 +1,7 @@
 {
   "stage-settings-v1": {
     "rva": "0x19260",
-    "coff_symbol": "_sub_00419260",
+    "coff_symbol": "_Race_LoadSavedSettings",
     "runner": "tests/stage_settings/run.py",
     "fixtures": [
       "tests/stage_settings/caller.c",

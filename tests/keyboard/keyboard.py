@@ -39,7 +39,7 @@ class Keyboard(OriginalImage):
             assert entry == TICK
             super().__init__(root, TICK, 65, '11117019f4090d79980c6c485abc0fcb7ba801ce45f2d798000f35b063151424',
                              0x4172b0, 0x41789d, 2664, 'cede02b6a866b89a80c5459fdda69148eaa8ee5a1fcfc73e5493cd5a614987f2')
-            self.targets = dict(_sub_00441390=JOY, _sub_00421BC0=KEYS, _sub_00442030=CONTROL)
+            self.targets = dict(_Input_PollJoystickControls=JOY, _Input_ApplyKeyboardVehicleControls=KEYS, _Race_ApplyVehicleControlSink=CONTROL)
             self.bindings = dict(_g_racePaused=PAUSE, _g_ActiveVehicleIndex=INDEX, _g_pGamePlayers=PLAYERS)
 
     def observe(self, code, change, flag, value, index):

@@ -3,7 +3,7 @@
 #include "race.h"
 #include "race_object_state.h"
 
-extern void sub_00432040(SceneryParticle *particle, int32_t slot);
+extern void Race_UpdateWreckParticle(SceneryParticle *particle, int32_t slot);
 
 static uint8_t s_racers[0x484c];
 static SceneryParticle s_particle;
@@ -24,7 +24,7 @@ int main(void)
     s_particle.vel_y = 5;
     s_particle.vel_z = 100;
 
-    sub_00432040(&s_particle, 0);
+    Race_UpdateWreckParticle(&s_particle, 0);
     if (s_particle.vel_y != 6 || *(int32_t *)(s_racers + 0x538) != 0x40590000) {
         return 86;
     }

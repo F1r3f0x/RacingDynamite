@@ -22,5 +22,5 @@ typedef char RaceSkidUntouched184[(offsetof(RaceSkidGeneratedMesh,untouched)==18
 typedef char RaceSkidDescriptor32[(sizeof(LisaObjectDescriptor)==32)?1:-1];
 typedef char RaceSkidLongDouble8[(sizeof(long double)==8)?1:-1];
 extern volatile int32_t g_raceSetting552E58;
-void __cdecl sub_0042BC80(void);
+void __cdecl Race_UpdateVehicleEffects(void);
 #endif

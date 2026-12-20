@@ -60,7 +60,7 @@ int main(void)
     p->field_40 = 2;
 #endif
 #endif
-    sub_00434190();
+    Race_UpdateSceneryParticles();
     if (descriptors[1].runtime_state != 1 || cells[1] != &object ||
         object.spatial_link != (uint32_t)&other || object.position_x != 300 ||
         object.position_y != -7 || object.position_z != 1 || object.option_a != 200 ||
@@ -76,7 +76,7 @@ int main(void)
         descriptors[1].parameter_x != (KIND == 1 ? 12 : 0) || object.auxiliary != (void *)19)
         ExitProcess(42);
 #endif
-    sub_00434190();
+    Race_UpdateSceneryParticles();
     if (p->type || descriptors[1].runtime_state || cells[1] != &other)
         ExitProcess(43);
     if (object.position_x != 301 || p->vel_y != -10 || p->pos_z != 1020)
@@ -88,6 +88,6 @@ int main(void)
     if (mesh->u0 != -1280 || mesh->v1 != 2048 || mesh->width != 30 || p->field_28 != 2048)
         ExitProcess(45);
 #endif
-    sub_00434190();
+    Race_UpdateSceneryParticles();
     return p->vel_y == -10 && cells[1] == &other ? 0 : 46;
 }

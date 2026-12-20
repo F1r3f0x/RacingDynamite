@@ -1,7 +1,7 @@
 {
   "race-chase-camera-v1": {
     "rva": "0x3c910",
-    "coff_symbol": "_sub_0043C910",
+    "coff_symbol": "_Race_UpdateChaseCamera",
     "runner": "tests/race_chase_camera/run.py",
     "fixtures": [
       "tests/race_chase_camera/caller.c",

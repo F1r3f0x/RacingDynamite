@@ -1,4 +1,4 @@
-"""Differential contract for sub_004290A0 (line segment intersection accumulator)."""
+"""Differential contract for Race_TestSegmentIntersection (line segment intersection accumulator)."""
 from pathlib import Path
 import struct
 import sys
@@ -90,7 +90,7 @@ if __name__ == '__main__':
     oracle = LineIntersectOracle()
     owner = 'decomp/src/race.c'
     run_contract_v2(
-        'line-intersect-v1', owner, owner, '_sub_004290A0',
+        'line-intersect-v1', owner, owner, '_Race_TestSegmentIntersection',
         Path(__file__).with_name('caller_line.c'), oracle,
         {'negative': ('result->count += 1;', '+= 1', '+= 2')},
         emulated_entry=CANDIDATE, data_targets=DATA, runtime=oracle.runtime,

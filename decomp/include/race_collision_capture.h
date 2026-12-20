@@ -29,8 +29,8 @@ extern const double g_raceCaptureOrigin;
 extern const double g_raceCaptureHeightOffset;
 extern const double g_raceCaptureAngleScale;
 
-void sub_004242B0(int32_t first_index, int32_t second_index);
-void sub_00445C10(void);
+void Race_CaptureImpactParticles(int32_t first_index, int32_t second_index);
+void Race_CaptureGhostFrame(void);
 typedef char RaceCollisionVehicleLayout[(sizeof(RaceCollisionVehicleView)==0x650 && offsetof(RaceCollisionVehicleView,heading)==0xf8 && offsetof(RaceCollisionVehicleView,pitch)==0x108 && offsetof(RaceCollisionVehicleView,roll)==0x110 && offsetof(RaceCollisionVehicleView,alternate_height)==0x354 && offsetof(RaceCollisionVehicleView,section)==0x364 && offsetof(RaceCollisionVehicleView,lap)==0x374 && offsetof(RaceCollisionVehicleView,section_exception)==0x378 && offsetof(RaceCollisionVehicleView,velocity_x)==0x640 && offsetof(RaceCollisionVehicleView,velocity_z)==0x648)?1:-1];
 typedef char RaceCollisionCameraLayout[(sizeof(RaceCollisionCameraView)==sizeof(RaceDynamicsCameraView) && offsetof(RaceCollisionCameraView,impact)==0x1b8 && offsetof(RaceCollisionCameraView,contact_x)==0x1c0 && offsetof(RaceCollisionCameraView,contact_z)==0x1c8)?1:-1];
 typedef char RaceCollisionFrameLayout[(sizeof(RaceCollisionFrame)==12 && offsetof(RaceCollisionFrame,remaining)==8 && sizeof(RaceCollisionEntry)==12 && offsetof(RaceCollisionEntry,first_index)==4 && offsetof(RaceCollisionEntry,second_index)==8)?1:-1];

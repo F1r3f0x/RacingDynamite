@@ -1,6 +1,6 @@
 {
   "rva": 85568,
-  "symbol": "sub_00414E40",
+  "symbol": "Race_LoadTrackSplines",
   "owner": "decomp/src/track_spline_load.c",
   "form": "c",
   "verdict": "accepted",
@@ -13,8 +13,8 @@
     "Full mesh/split geometry traversal beyond 1-section fixture, allocation failure paths, and full gameplay."
   ],
   "fixtures": {
-    "tests/track_spline_load/run.py": "99376ceb438ba3ed0e75403dea6a081a932885e8d6bfa3f638a5f488c4534bef",
-    "tests/track_spline_load/caller.c": "f6e9d9e8d85ced534d6291142ca378d84e5a5f582f2bbf33388bcbc4d121c5f9",
+    "tests/track_spline_load/run.py": "ad0e0a99a34aa85468d73683f01dbdad3eb796f33284e08baeabffac9da23ecb",
+    "tests/track_spline_load/caller.c": "57a01d30e9fe8c8b9920377ae0e6433854b6085973dd00b993ae856359f5f972",
     "tests/integer_edges/run.py": "358d6a88b96fca49e4da817f5f6766bd7e94ef09abccff1404cb66cbf3b25dfb",
     "tests/font_scan/contract.py": "cbf095437b152f8ff33f0a735545b43c35afc7266c56aa34692858ef423128f4",
     "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
@@ -27,13 +27,13 @@
     "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
   },
   "review": {
-    "commit": "0979ec7e1f757298b7274073dc5594fa30866709",
+    "commit": "45150c92bc81d1815958a1ca1e936721819859d9",
     "source_snapshot_kind": "tree",
-    "source_ref": "refs/candidates/track-spline-load-v1",
-    "result": "build/track-spline-load/60fda3f030a94565b52bfcd24d2f9e32/result.json",
-    "result_sha256": "90aeb712ce5eddb58dd4dc1b175c1ec951d904eafe0b84b41164a23dc42db909",
-    "owner_sha256": "5bb2724921f3e0313c8a382d010efdc32c2d11337e1660cdddb0bcb9de353e17",
-    "link_report_sha256": "cb1bf73e7ad3370e4146a8be55f2962392dad0800eefb058e3f79e49a48048ac",
+    "source_ref": "refs/candidates/rename-small-and-race-v1",
+    "result": "build/track-spline-load/3130ba5ab9424288a0996b9a8d642806/result.json",
+    "result_sha256": "c560c08fa761f3bc8c08399ddcabf11eee0dbe0404ce6e9d0411506751316f4a",
+    "owner_sha256": "f8f96a7eb27fb251906a493d274bafb4eb4fa5f4dec69df47f418bdb581c4194",
+    "link_report_sha256": "b6f8dce9c04496db2136995069892bde2775574d5d96984d89de5909a102a6ff",
     "cases_sha256": "fc8ca34c6adcb8b1dce3f7ca48c9ea308531629869d8cc7d16c4cc5a99dae040",
     "cases": 6,
     "mutation_detections": 6,
@@ -41,5 +41,6 @@
       "candidate": 0,
       "negative": 86
     }
-  }
+  },
+  "baseline_symbol": "sub_00414E40"
 }

@@ -61,7 +61,7 @@ class Oracle:
    if len(self._vms)<4:self._vms[body]=vm
   return vm
  def linked_body(self,raw):
-  coff=Coff(raw);code,refs=coff.function('_sub_0042AA00');bound=bytearray(code)
+  coff=Coff(raw);code,refs=coff.function('_Race_UpdateDynamicSourceVolumes');bound=bytearray(code)
   assert {(n,k) for _,n,k in refs}=={(n,20) for n in CALLS}|{(n,6) for n in PUBLIC}
   defs=[s for s in coff.symbols.values() if s['name']=='_g_raceDopplerNumbers' and s['section']>0];assert len(defs)==1
   d=defs[0];sec=coff.sections[d['section']-1];assert d['storage']==2 and sec['flags']&0xe00000e0==0x40000040 and not sec['relocations']

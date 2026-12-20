@@ -55,10 +55,10 @@ const double g_contactsHalf=0.5;
 const double g_contactsOne=1.0;
 const double g_contactsSmokeRotation=150.0;
 
-/* @original sub_00426B40 (IGN_WIN.EXE @ 0x00426B40, original source unknown)
+/* @original Race_ResolveVehicleContacts (IGN_WIN.EXE @ 0x00426B40, original source unknown)
  * Pure C four-wheel contact sampling, lap tracking, grip averaging, and vehicle event handler.
  */
-void sub_00426B40(int32_t racer_index, int32_t contact_event)
+void Race_ResolveVehicleContacts(int32_t racer_index, int32_t contact_event)
 {
     uint32_t racer_off = (uint32_t)racer_index * 0x484cu;
     uint8_t *racer = g_pGameRacerStates + racer_off;
@@ -97,7 +97,7 @@ void sub_00426B40(int32_t racer_index, int32_t contact_event)
         if (w == 0 && g_resetWord5285D0 == 1) {
             const volatile RaceRoadResetGroundView *special;
             racer = g_pGameRacerStates + racer_off;
-            special = sub_00427DC0(
+            special = Race_QueryGroundSurface(
                 (int32_t)*(double *)(racer + 0x00),
                 (int32_t)*(double *)(racer + 0x08),
                 (int32_t)*(double *)(racer + 0x10),
@@ -252,7 +252,7 @@ void sub_00426B40(int32_t racer_index, int32_t contact_event)
         ps[5] = 0;
         ps[6] = 0x50;
         ps[7] = 1;
-        sub_00434380((const SceneryParticle *)&g_raceParticleScratch);
+        Race_PublishSceneryParticle((const SceneryParticle *)&g_raceParticleScratch);
     } else if (contact_event == -2 || contact_event == -3) {
         if (contact_event == -2) {
             *(int32_t *)(racer + 0x358) = 1;
@@ -267,7 +267,7 @@ void sub_00426B40(int32_t racer_index, int32_t contact_event)
         ps[4] = racer_index;
         ps[5] = 0;
         ps[6] = 0x50;
-        sub_00434380((const SceneryParticle *)&g_raceParticleScratch);
+        Race_PublishSceneryParticle((const SceneryParticle *)&g_raceParticleScratch);
     }
 
     racer = g_pGameRacerStates + racer_off;
@@ -296,7 +296,7 @@ void sub_00426B40(int32_t racer_index, int32_t contact_event)
         ps[17] = 0;
         ps[18] = 0;
         ps[19] = 0x1e;
-        sub_00434380((const SceneryParticle *)&g_raceParticleScratch);
+        Race_PublishSceneryParticle((const SceneryParticle *)&g_raceParticleScratch);
     }
 
     racer = g_pGameRacerStates + racer_off;
@@ -438,7 +438,7 @@ void sub_00426B40(int32_t racer_index, int32_t contact_event)
             ps[20] = 0;
             ps[21] = 0;
             ps[22] = 0x32;
-            sub_00434380((const SceneryParticle *)&g_raceParticleScratch);
+            Race_PublishSceneryParticle((const SceneryParticle *)&g_raceParticleScratch);
         }
     }
 }

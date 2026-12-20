@@ -12,7 +12,7 @@ static uint8_t s_racers[2 * 0x484c];
 static uint8_t s_players[2 * 0x4c];
 static RaceWheelModelGeometry s_wheels[8];
 static uint8_t s_descs[8 * 32];
-static void (__cdecl *volatile s_keep_effects)(void) = sub_0042BC80;
+static void (__cdecl *volatile s_keep_effects)(void) = Race_UpdateVehicleEffects;
 
 static int fail(int code) { (void)code; return 86; }
 
@@ -49,7 +49,7 @@ int main(void)
     /* Pair 2 inactive (slip=0) -> clears active2 = 0. */
     *(int32_t *)(s_racers + 0x29c) = 1;
 
-    sub_0042BC80();
+    Race_UpdateVehicleEffects();
     if (*(int32_t *)(s_racers + 0x298) != 1) return fail(2);
     if (*(int32_t *)(s_racers + 0x29c) != 0) return fail(3);
     if (*(int32_t *)(s_racers + 0x2c4) != 100 || *(int32_t *)(s_racers + 0x2c8) != 200)

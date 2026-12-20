@@ -1,6 +1,6 @@
 {
   "rva": 139952,
-  "symbol": "sub_004222B0",
+  "symbol": "Race_SaveGhostAndStandings",
   "owner": "decomp/src/race_ghost_save.c",
   "form": "c",
   "verdict": "accepted",
@@ -13,8 +13,8 @@
     "No fault context equivalence, allocation failures, filename overflow, concurrent changes, complete viewport or gameplay. Fatal path stops at exit entry."
   ],
   "fixtures": {
-    "tests/ghost_save/run.py": "c0b5326956a6b8ced02cc386dc6c7b0d5b901a1bfd7a4ffef27a6073099f2231",
-    "tests/ghost_save/caller.c": "3cfabefd58fe47474936983ecc04a8711e8802a16df48f8d05664ca778469b8e",
+    "tests/ghost_save/run.py": "f468a9c66f055936146f094d76bbc41f1f8576e2babbaf0aabf8661c69132d10",
+    "tests/ghost_save/caller.c": "17e61cb9ce9fd3062d11845b68195a8dc61f5c35a1b9424a1018e1bfcfb2f3ca",
     "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
     "tests/font_scan/contract.py": "cbf095437b152f8ff33f0a735545b43c35afc7266c56aa34692858ef423128f4",
     "tools/port_harness_v2.py": "6d1d0b94e244847d7cf02e4edf0c2e385d6382aacfc1a9dddf38cfc4b44f2715",
@@ -26,19 +26,20 @@
     "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
   },
   "review": {
-    "commit": "eadfc531a17a41c9b8d2d1dc6eef264b9c94a587",
+    "commit": "45150c92bc81d1815958a1ca1e936721819859d9",
     "source_snapshot_kind": "tree",
-    "source_ref": "refs/candidates/viewport-36990-v1",
-    "result": "build/ghost-save/419a3f3670274f6a9c995d40b4b92ef3/result.json",
-    "result_sha256": "85286366e47f54938b915ada725a6e7f7077b00b67db5a395836b6d03f630be3",
-    "owner_sha256": "de390693795b5a5db1f35dca4c497a1660d27aa8a281b3768462151a12d021b0",
-    "link_report_sha256": "d85d7fb1994225c01f917f4b22ac050526e27b41cc89fcec4956f8d7bfa35389",
-    "cases_sha256": "b271ca898b68f19a42be0474cf522dac2d1dcd85260efd1065891f170c036c57",
+    "source_ref": "refs/candidates/rename-small-and-race-v1",
+    "result": "build/ghost-save/0fd361e65d054e748da93d48e4d322f9/result.json",
+    "result_sha256": "87f6a4852c18ac32e195317449108a65f795935c32da40d8f11ade692a2028cf",
+    "owner_sha256": "428df39b5b367eb64768e6b6b95e3fd2c56b015f55dab42aa33345c412143845",
+    "link_report_sha256": "b6f8dce9c04496db2136995069892bde2775574d5d96984d89de5909a102a6ff",
+    "cases_sha256": "d67c9f046b86791921d7ab2bf62b2723d81098ebfde87d30bb10ea3431747977",
     "cases": 19,
     "mutation_detections": 3,
     "native_exit_codes": {
       "candidate": 0,
       "negative": 47
     }
-  }
+  },
+  "baseline_symbol": "sub_004222B0"
 }

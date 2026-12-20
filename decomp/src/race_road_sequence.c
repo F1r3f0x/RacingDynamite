@@ -91,11 +91,11 @@ typedef char RoadPointer4[(sizeof(void *) == 4) ? 1 : -1];
         (out_dist) = sqrt(d_x * d_x + d_y * d_y + d_z * d_z); \
     } while (0)
 
-/* @original sub_00416250 (IGN_WIN.EXE @ 0x00416250, original source unknown)
+/* @original Race_BuildRoadSequence (IGN_WIN.EXE @ 0x00416250, original source unknown)
  * Pure C behavioral port; preserves vertex shift/unshift ordering, face
  * centroid fallback rules, doubled Y distance metric, split-rail reverse
  * sequencing, jump/bridge pairs, and original angle normalization. */
-int32_t sub_00416250(void)
+int32_t Race_BuildRoadSequence(void)
 {
     RoadVisited visited;
     volatile union {

@@ -94,7 +94,7 @@
     },
     {
       "rva": 219360,
-      "symbol": "sub_004358E0",
+      "symbol": "Race_LookupEasingSample",
       "source": "decomp/src/race_easing.c",
       "family": "table-ftol",
       "byte_size": 43,

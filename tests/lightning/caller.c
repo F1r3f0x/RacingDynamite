@@ -29,12 +29,12 @@ int main(void)
     p->pos_z = 1024;
     p->vel_y = 1;
     p->vel_z = 3;
-    sub_00434190();
+    Race_UpdateSceneryParticles();
     if (descriptors[1].runtime_state != 1 || cells[1] != &object ||
         object.position_x != 300 || object.position_y != -7 || object.position_z != 1 ||
         p->type != 6 || p->vel_y != 2 || g_resetWord5285D0 != 1)
         ExitProcess(46);
-    sub_00434190();
+    Race_UpdateSceneryParticles();
     if (p->type || descriptors[1].runtime_state || cells[1] || g_resetWord5285D0)
         ExitProcess(47);
     return p->vel_y == 3 ? 0 : 48;

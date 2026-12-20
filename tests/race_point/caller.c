@@ -106,7 +106,7 @@ int main(void)
   ordinal=0;
   for(i=0;i<POINT_BASE_CASES;i++)for(p=0;p<3;p++)for(r=0;r<4;r++)for(d=0;d<2;d++)for(route=0;route<2;route++) {
    active_case=ordinal;cw=0x7f|pcs[p]|(r<<10);incoming_depth=d;
-   invoke_entry=phase==1?reference_point:(void *)sub_0040FEE0;
+   invoke_entry=phase==1?reference_point:(void *)Race_TransformFourPoints;
    setup(&point_inputs[i]);fp_start();invoke();observe(&current);
    if(i==POINT_BOUNDARY_CASE&&p==2&&r==0&&d==0) {
     Bits64 *value=(Bits64 *)current.points;
@@ -124,7 +124,7 @@ int main(void)
   if(ordinal!=POINT_TOTAL_CASES)fail(11);
  }
  if(reference_cases!=POINT_TOTAL_CASES)fail(12);
- /* Exercise the real pure-C caller sub_0040F050 -> sub_0040FEE0(a/b, 1.0). */
+ /* Exercise the real pure-C caller Race_FindVehiclePairContacts -> Race_TransformFourPoints(a/b, 1.0). */
  memset(&pair_a,0,sizeof(pair_a));memset(&pair_b,0,sizeof(pair_b));
  pair_a.mass=100.0;pair_a.inertia=50.0;pair_a.restitution=0.5;pair_a.radius=5.0;pair_a.vx=10.0;
  pair_a.unscaled[0].x=-2.0;pair_a.unscaled[0].z=-1.5;pair_a.unscaled[1].x=2.0;pair_a.unscaled[1].z=-1.5;
@@ -132,7 +132,7 @@ int main(void)
  pair_b.mass=100.0;pair_b.inertia=50.0;pair_b.restitution=0.5;pair_b.radius=5.0;pair_b.x=3.0;pair_b.z=0.5;pair_b.vx=-10.0;
  pair_b.unscaled[0].x=1.0;pair_b.unscaled[0].z=-1.0;pair_b.unscaled[1].x=5.0;pair_b.unscaled[1].z=-1.0;
  pair_b.unscaled[2].x=5.0;pair_b.unscaled[2].z=2.0;pair_b.unscaled[3].x=1.0;pair_b.unscaled[3].z=2.0;
- if(sub_0040F050(&pair_a,&pair_b)!=1)fail(13);
+ if(Race_FindVehiclePairContacts(&pair_a,&pair_b)!=1)fail(13);
  VirtualFree(reference_point,0,MEM_RELEASE);free(expected);
  if(boundary_checks!=4)fail(15);printf("point-boundary %lu\n",(unsigned long)boundary_checks);
  printf("point-controls %lu original %lu\n",(unsigned long)ordinal,(unsigned long)reference_cases);return 0;

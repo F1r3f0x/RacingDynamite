@@ -1,7 +1,7 @@
 {
   "race-moving-v1": {
     "rva": "0x2ed60",
-    "coff_symbol": "_sub_0042ED60",
+    "coff_symbol": "_Race_UpdateMovingParticleType3",
     "runner": "tests/race_moving/run.py",
     "fixtures": [
       "tests/race_moving/caller.c",

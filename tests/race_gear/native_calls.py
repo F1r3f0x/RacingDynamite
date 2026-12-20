@@ -9,7 +9,7 @@ def install(boundary,env):
  check=leaf.check_linked_call
  def checked(image,map_path,function,caller_obj,caller_symbol,symbol,targets,data_targets,crt):
   result=check(image,map_path,function,caller_obj,caller_symbol,symbol,targets,data_targets,crt)
-  assert caller_symbol=='_sub_00421BC0' and symbol=='_sub_00444E20'
+  assert caller_symbol=='_Input_ApplyKeyboardVehicleControls' and symbol=='_Race_SelectAutomaticGear'
   names=game_map(map_path.read_text());pe=pefile.PE(str(image),fast_load=True);base=pe.OPTIONAL_HEADER.ImageBase
   caller=Coff(caller_obj);fn=caller.function(caller_symbol);entry=names[caller_symbol]['address']
   assert all(k in (6,20) and n in names for _,n,k in fn[1])

@@ -1,4 +1,4 @@
-"""Exercise sub_004357A0 on a cyclic track and a two-cell spatial grid."""
+"""Exercise PosAnim_UpdatePlayback on a cyclic track and a two-cell spatial grid."""
 from pathlib import Path
 import sys
 

@@ -24,7 +24,7 @@ assert sha(pe.get_data(0x1ac40,802))=='a59011dd676d333f6ce11e167ee404d11b14ab782
 assert 0x41923a+5+struct.unpack('<i',pe.get_data(0x1923b,4))[0]==base+0x1ac40
 mapped=address_correspondences(ROOT,target,inventory(ROOT),json.loads((ROOT/'decomp/matching.json').read_bytes())['global_symbols'])
 entry,candidate_entry=base+0x1ac40,0x740000
-symbol='_sub_0041AC40'
+symbol='_Race_LoadHudFonts'
 arena,arena_size,allocated,rescued=0x800000,0x10000,0x802000,0x804000
 stack,stop=0x8fe000,0x8ffff0
 services={mapped[n]:n for n in ('_sprintf','__open','__filelength','_Mem_Alloc',

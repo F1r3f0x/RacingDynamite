@@ -1,6 +1,6 @@
 {
   "rva": 147104,
-  "symbol": "sub_00423EA0",
+  "symbol": "Race_HandleVehicleLanding",
   "owner": "decomp/src/race.c",
   "form": "c",
   "verdict": "accepted",
@@ -26,14 +26,14 @@
   ],
   "fixtures": {
     "tests/race_dynamics/run_landing.py": "f4fcc879f2eef1cf6d40065b757f77036e327058d1cf6c10bf0de099fb4d5f3c",
-    "tests/race_dynamics/run_common.py": "ebe3a1ece5e1940d34accc7c0905677d5bd5ca956aea7c2346a3f4dde3d7a1fa",
+    "tests/race_dynamics/run_common.py": "b240331ae6545cebbd7250d1ebab118c47e62aecf9db523a473ebb6dd256fe5f",
     "tests/memory_digest.py": "158eca48eb8feaa4dbb1d05f56eccdcce3d25e61347682f4d997a22282f9a2b2",
-    "tests/race_dynamics/oracle.py": "1d35cdf60c271beac700a77ce0979bba975b36370e028f1a739a5f42f851aa85",
-    "tests/race_dynamics/mutations.py": "c1addec4c2ccb1741465a7ff849b0379eb424287bb3a80beb8278d4e3f22f3e4",
+    "tests/race_dynamics/oracle.py": "3ee21f2499aa5062dbb1ea94ca7dcb1d36ae12c49ad232010e119c022ecad6c4",
+    "tests/race_dynamics/mutations.py": "0c1b94a3b34d65c6ae4174713993dfb27598dd1e3be84157830776afe0060794",
     "tests/race_dynamics/original_controls.py": "ce55c8f92c9da52983c7f815a3ab68d8ca504ea17534059cbe07810a9aa9d9e8",
-    "tests/race_dynamics/native_calls.py": "169c0c9db7224885891b194106e1cf7df5f70f2d93528f9903befd04f75dc1c9",
+    "tests/race_dynamics/native_calls.py": "f511e14d6ffd5078a5583104f190291779113d538c8d17bf8f0f8c241faebf3c",
     "tests/race_dynamics/native_controls.py": "727f894fcfcc86e0718eb550c6f99013bf76b66bcf601da73564edab3dc0183a",
-    "tests/race_dynamics/caller.c": "a282fd4b323cacb97f566ae99ffa0446256044f6f35f8fbb115cda24308378c3",
+    "tests/race_dynamics/caller.c": "7c61d979a607ecb23c6c1ea693058ded6d121916e1cf220e84baaddc1c53aa81",
     "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
     "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
     "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82",
@@ -41,13 +41,13 @@
     "tools/vendor_runtime.py": "746ce6e23d58a049150d14a811f75c2ea5fd51916817ee276c593271e7aca17b"
   },
   "review": {
-    "commit": "3688c6aec12dcbc030cd7250926feb1475eb429f",
+    "commit": "45150c92bc81d1815958a1ca1e936721819859d9",
     "source_snapshot_kind": "tree",
-    "source_ref": "refs/candidates/coord-22680-v1",
-    "result": "build/race-landing/d696e55290a740cdb7cc7c3096fdd6c2/result.json",
-    "result_sha256": "bf65f894239f725d161634f284b84d315d37a6da19735c8c096e84d8e8a2cca0",
-    "owner_sha256": "4eee75f16fa07a2336f8a3e3519d526bbbdeb7ac0d35eecc5b84ea83eb9dcb34",
-    "link_report_sha256": "338b5427c6f11133b6de003f2598a259c9fb7693a6ef2cf0cf93f75ad993ab5a",
+    "source_ref": "refs/candidates/rename-small-and-race-v1",
+    "result": "build/race-landing/3f868646670d4f89843e4e2c278133cd/result.json",
+    "result_sha256": "efe32a5a1c897f8a3724367f2b31f7ab493c0d35aa3d14eb081d111a201c052a",
+    "owner_sha256": "1f7159051933f308cd75acd230c9308dc6456dfa28527de6e5e85925ebc73526",
+    "link_report_sha256": "b6f8dce9c04496db2136995069892bde2775574d5d96984d89de5909a102a6ff",
     "cases_sha256": "b89a07b4634b1c44bbe21ee9e996b2627aa2bd79892ec4ddce1fa832c4232287",
     "cases": 2980,
     "mutation_detections": 472,
@@ -55,5 +55,6 @@
       "candidate": 0,
       "negative": 181
     }
-  }
+  },
+  "baseline_symbol": "sub_00423EA0"
 }

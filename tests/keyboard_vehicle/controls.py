@@ -18,8 +18,8 @@ class Vehicle(OriginalImage):
     def __init__(self, root):
         super().__init__(root, ENTRY, 1766, 'e158b645d90ac33ff6126f7f64e450be0dc4f171b9f2a69778d7ccf235a2e762',
                          DISPATCH, 0x420e88, 65, '11117019f4090d79980c6c485abc0fcb7ba801ce45f2d798000f35b063151424')
-        self.targets = dict(_Input_ReadHeldNative=HELD, _Math_SignDouble=SIGN, _sub_00442030=SINK,
-                            _sub_00444E20=SELECT, __ftol=FTOL)
+        self.targets = dict(_Input_ReadHeldNative=HELD, _Math_SignDouble=SIGN, _Race_ApplyVehicleControlSink=SINK,
+                            _Race_SelectAutomaticGear=SELECT, __ftol=FTOL)
         self.bindings = dict(_g_ActiveVehicleIndex=INDEX, _g_pGamePlayers=PLAYERS, _g_pGameRacerStates=RACERS,
                              _g_pTrackRoadSequence=ROAD, _g_inputVehicleHeadingBias=BIAS, _g_inputVehicleEarlyTime=EARLY)
         self.runtime = locked_conversion(root, self.image)

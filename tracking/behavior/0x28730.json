@@ -1,6 +1,6 @@
 {
   "rva": 165680,
-  "symbol": "sub_00428730",
+  "symbol": "Race_FindGroundTriangle",
   "owner": "decomp/src/race_collision_leaf.c",
   "form": "c",
   "verdict": "accepted",
@@ -13,8 +13,8 @@
     "Downstream sub_00448C30 culling body (stubbed in Unicorn oracle; linked and exercised natively in caller.c) and end-to-end gameplay."
   ],
   "fixtures": {
-    "tests/race_collision_leaf/run.py": "87984f9ad433c4978faccb73d5805f10adf04d31e35756d12ffadb1c4f57e41c",
-    "tests/race_collision_leaf/caller.c": "f1c1153cd6be5902d7925120624942d4f49100d94ef796ac3283816247339416",
+    "tests/race_collision_leaf/run.py": "4fc7225c17c7dc3a2d463953c601da0c6e49c2049c1b669cac45883578d6e26d",
+    "tests/race_collision_leaf/caller.c": "fea38eaf3661fb3e76fc713563379654b3bc430a0fca8455e1f3b9a8be1f2a12",
     "tests/integer_edges/run.py": "358d6a88b96fca49e4da817f5f6766bd7e94ef09abccff1404cb66cbf3b25dfb",
     "tests/font_scan/contract.py": "cbf095437b152f8ff33f0a735545b43c35afc7266c56aa34692858ef423128f4",
     "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
@@ -27,13 +27,13 @@
     "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
   },
   "review": {
-    "commit": "2d354c3a37c51e1e47253feefd686c6d16952161",
+    "commit": "45150c92bc81d1815958a1ca1e936721819859d9",
     "source_snapshot_kind": "tree",
-    "source_ref": "refs/candidates/race-collision-leaf-v1",
-    "result": "build/race-collision-leaf/7078e346a60e4ccbb3e20134abe7a8b0/result.json",
-    "result_sha256": "b8c606cf0df590b169a2a351b8d11342e3a106e71be9d0fbbdabdd1e17af29eb",
-    "owner_sha256": "66d33a2e5588b0e2771f98e60ecd6330c3848b087ab72fe19358ba38e8f16fdd",
-    "link_report_sha256": "bc472a6d086d15386ef5c6d528f574b695180bd994e9c7536c1740161d444c79",
+    "source_ref": "refs/candidates/rename-small-and-race-v1",
+    "result": "build/race-collision-leaf/3d6065b1e66845778161e016e3424fa0/result.json",
+    "result_sha256": "c316c644c7f5f6446cc1a2b369f410ad3032667905b48f0b6cf4bf4c7088e78f",
+    "owner_sha256": "8606c0259bce0762bb90d4d225c5cf36327ab5f2cf4339991326fcde68025195",
+    "link_report_sha256": "b6f8dce9c04496db2136995069892bde2775574d5d96984d89de5909a102a6ff",
     "cases_sha256": "cbd8ea4ba8229f15735f153f8733209b3aee2fe8985bed87a5426e18d73176a8",
     "cases": 6,
     "mutation_detections": 1,
@@ -41,5 +41,6 @@
       "candidate": 0,
       "negative": 86
     }
-  }
+  },
+  "baseline_symbol": "sub_00428730"
 }

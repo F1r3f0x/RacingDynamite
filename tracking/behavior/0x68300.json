@@ -1,6 +1,6 @@
 {
   "rva": 426752,
-  "symbol": "sub_00468300",
+  "symbol": "ChunkInput_ParseResourceEntries",
   "owner": "decomp/src/chunk_input.c",
   "form": "c",
   "verdict": "accepted",
@@ -28,11 +28,11 @@
     "Instruction coverage is546/548 original starts,without exhaustive branches orinput states. Whole-game integration,audio/visual/timing/physics fidelity,multiplayer andexhaustive progression/tracks remain separate. Prior presentation/input/interruption questions remain open."
   ],
   "fixtures": {
-    "tests/chunk_parser/run.py": "ce24f2cbed1886b6b5ba4029737fc3281540a79d90adafc706b70e3dd970c67c",
+    "tests/chunk_parser/run.py": "310c6687aa2b00625e37fa81e6d2d307fed29acf0c32ec5ceee174e54feab369",
     "tests/memory_digest.py": "158eca48eb8feaa4dbb1d05f56eccdcce3d25e61347682f4d997a22282f9a2b2",
-    "tests/chunk_parser/oracle.py": "7c6e4bd59ba2305b817907aa0ab251e13bfdb26ab2f3358735ffcc92decbfea0",
+    "tests/chunk_parser/oracle.py": "d293ad646f0c3da111d08380be09ca234439b3feaa5808e96e6fc042e516c4cb",
     "tests/chunk_parser/original_controls.py": "a0b24c0637fe89ba2959fc9bae273a2ff7fdf83c868e3dbe7cd3a7592e654967",
-    "tests/chunk_parser/native_controls.py": "7248930fa413da7cb76abe7f7c4629d61cda9b8cb0b41086eed1316c7e742a2f",
+    "tests/chunk_parser/native_controls.py": "eb68c05d5af54debb8551bc0c1dc1dfdfad653086b5b8dd55bc9e4d079a8f01d",
     "tests/chunk_parser/caller.c": "c6024c05656e169853cc9919b3c57ac9ab2864d31f31b47258a6439e95bed4c7",
     "tests/font_scan/contract.py": "cbf095437b152f8ff33f0a735545b43c35afc7266c56aa34692858ef423128f4",
     "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
@@ -43,13 +43,13 @@
     "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
   },
   "review": {
-    "commit": "e7c8ccb3ace50848763d48cb6e067235c0a29208",
+    "commit": "45150c92bc81d1815958a1ca1e936721819859d9",
     "source_snapshot_kind": "tree",
-    "source_ref": "refs/candidates/port-chunk-parser/formal-v1",
-    "result": "build/chunk-parser/17bae525e7bc4f968d70218ff91220b5/result.json",
-    "result_sha256": "ce3d4ef40b8d5ec0467867e1feb47c0ce2dad1e1a831be056b59e709d3cf0e5c",
-    "owner_sha256": "58cbc60eeb8745cc2382c4ad2cfd86ddbab7a85a4ab66d75ba862f284ed514cf",
-    "link_report_sha256": "e743ef09d5778cbcbdb7697ced3b5a988505c6463c9d678ea1cad01de692236b",
+    "source_ref": "refs/candidates/rename-small-and-race-v1",
+    "result": "build/chunk-parser/d955ca680b90457f859f55408db192ba/result.json",
+    "result_sha256": "f61724245edf0b833b50757965920c13a9d0c2523c9a7f04ec239170dad0e353",
+    "owner_sha256": "598ea9a94aff854641102d0a71f5e96864a0beccf0b5dbabe361c463dbd958d6",
+    "link_report_sha256": "b6f8dce9c04496db2136995069892bde2775574d5d96984d89de5909a102a6ff",
     "cases_sha256": "d465c9b178ae49e98d15b7d721a3413746dc1a653940c9b0887df87f1827cd1c",
     "cases": 1824,
     "mutation_detections": 168,
@@ -57,5 +57,6 @@
       "candidate": 0,
       "negative": 181
     }
-  }
+  },
+  "baseline_symbol": "sub_00468300"
 }

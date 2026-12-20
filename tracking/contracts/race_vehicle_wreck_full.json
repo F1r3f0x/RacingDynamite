@@ -1,7 +1,7 @@
 {
   "race-vehicle-wreck-full-v1": {
     "rva": "0x32040",
-    "coff_symbol": "_sub_00432040",
+    "coff_symbol": "_Race_UpdateWreckParticle",
     "runner": "tests/race_vehicle_wreck_full/run.py",
     "fixtures": [
       "tests/race_vehicle_wreck_full/caller.c",

@@ -1,7 +1,7 @@
 {
   "race-road-sequence-v1": {
     "rva": "0x16250",
-    "coff_symbol": "_sub_00416250",
+    "coff_symbol": "_Race_BuildRoadSequence",
     "runner": "tests/race_road_sequence/run.py",
     "fixtures": [
       "tests/race_road_sequence/caller.c",

@@ -49,7 +49,7 @@ class Oracle:
      assert digest(pe.get_data(f['rva'],f['byte_size']))==f['routine_sha256'];self.helper_hashes[BASE+f['rva']]=dict(bytes=f['byte_size'],sha256=f['routine_sha256'])
   assert set(authenticated_helpers.values())<=self.helper_hashes.keys()
  def linked_body(self,raw):
-  obj=Coff(raw);code,refs=obj.function('_sub_00468300');bound=bytearray(code);mapped={**CALLS,**REAL,**PUBLIC,**obj.code_labels('_sub_00468300',CANDIDATE)}
+  obj=Coff(raw);code,refs=obj.function('_ChunkInput_ParseResourceEntries');bound=bytearray(code);mapped={**CALLS,**REAL,**PUBLIC,**obj.code_labels('_ChunkInput_ParseResourceEntries',CANDIDATE)}
   assert {n for _,n,k in refs if k==20}==set(CALLS)|set(REAL)
   for off,n,k in refs:
    assert n in mapped and k in (6,20);add,=struct.unpack_from('<i',code,off);value=mapped[n]+add

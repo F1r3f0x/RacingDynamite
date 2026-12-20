@@ -1,6 +1,6 @@
 {
   "rva": 232032,
-  "symbol": "sub_00438A60",
+  "symbol": "Race_UpdateResultsUi",
   "owner": "decomp/src/race_results_ui.c",
   "form": "c",
   "verdict": "accepted",
@@ -13,8 +13,8 @@
     "Non-terminating multi-racer ghost-ordering loop (>1 racer when ghost*0.01 <= r0_time), uninitialized stack slot when player rank is absent from ranked_players[0..5], unmasked FP exceptions, and end-to-end gameplay."
   ],
   "fixtures": {
-    "tests/race_results_ui/run.py": "6384991803b08f6de01c6735b1838b9d0e87c79fdc696a28dc349f629a356f08",
-    "tests/race_results_ui/caller.c": "deec4946ad325fd6b460b4da466047dab5549e54e1f2078129efbcca3ed8ff75",
+    "tests/race_results_ui/run.py": "fd79217dbb214509798e7235ff21644157c1b8687f4f95c8e9278b52f00c2db4",
+    "tests/race_results_ui/caller.c": "dc5e850267ba01ccaca258d26b646679463ce68367a6cd6bb27e3c6a1f1d3c70",
     "tests/integer_edges/run.py": "358d6a88b96fca49e4da817f5f6766bd7e94ef09abccff1404cb66cbf3b25dfb",
     "tests/font_scan/contract.py": "cbf095437b152f8ff33f0a735545b43c35afc7266c56aa34692858ef423128f4",
     "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
@@ -27,13 +27,13 @@
     "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
   },
   "review": {
-    "commit": "f82469b1eb05f41139905abf1a0a3b40ad913a3c",
+    "commit": "45150c92bc81d1815958a1ca1e936721819859d9",
     "source_snapshot_kind": "tree",
-    "source_ref": "refs/candidates/race-results-ui-v1",
-    "result": "build/race-results-ui/0caf65b24fff492c80e0d05929dffbd6/result.json",
-    "result_sha256": "f7091b0cc6c272ba8b908127ed00e092fd1f38d9bd1d1c61312bcac5f1bdc709",
-    "owner_sha256": "dca74494a3178fbfa879c89bc017e5a1603e70d27a11e11b41c0ef0ec61cde1c",
-    "link_report_sha256": "ece74f9562b852c125104bf65d39fc4626b62e473b0a67b6a0d8a8c1c9cb7b7c",
+    "source_ref": "refs/candidates/rename-small-and-race-v1",
+    "result": "build/race-results-ui/02f44bcacb5a45e0834abb3de1495d71/result.json",
+    "result_sha256": "e62c9b3bf41222386cffa852c9934e6537ae14373da569bb442903d3563898e5",
+    "owner_sha256": "61b813975588c533470961e24bd65dab6c7cbed43ee99630c1ae89a9bc31d5eb",
+    "link_report_sha256": "b6f8dce9c04496db2136995069892bde2775574d5d96984d89de5909a102a6ff",
     "cases_sha256": "9f766f8759c5f9ba083e0a30ae87b9ef5e8721689eb34dceb45eab36fd29f672",
     "cases": 20,
     "mutation_detections": 19,
@@ -41,5 +41,6 @@
       "candidate": 0,
       "negative": 86
     }
-  }
+  },
+  "baseline_symbol": "sub_00438A60"
 }

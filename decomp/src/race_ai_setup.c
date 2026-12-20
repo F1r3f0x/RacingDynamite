@@ -26,10 +26,10 @@ const double g_raceAiTuningStyleStep=0.19; /* VA00479830 */
 const double g_raceAiTuningBase=0.4; /* VA00479838 */
 typedef char RaceAiCode4[(sizeof(g_raceAiModelCodes[0])==4)?1:-1];
 
-/* @original sub_004196A0 (IGN_WIN.EXE @ 0x004196A0, original source unknown)
+/* @original Race_SetupAiOpponents (IGN_WIN.EXE @ 0x004196A0, original source unknown)
  * Behavioral review in tracking/behavior/0x196a0.json.
  */
-void sub_004196A0(void)
+void Race_SetupAiOpponents(void)
 {
     int32_t occupied[8], count = 0;
     int32_t primary = 0, alternate = 5;

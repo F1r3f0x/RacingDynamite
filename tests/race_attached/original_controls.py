@@ -11,7 +11,7 @@ def error_bytes():
   data=text.encode()+b'\0';assert len(data)<=n;out+=data+bytes(n-len(data))
  assert len(out)==248;return bytes(out)
 def boundary(raw):
- code,refs=Coff(raw).function('_sub_00434190');off,=[o for o,n,k in refs if (n,k)==('_sub_00432BB0',20)]
+ code,refs=Coff(raw).function('_Race_UpdateSceneryParticles');off,=[o for o,n,k in refs if (n,k)==('_Race_UpdateAttachedSpriteParticleType11',20)]
  assert off>0 and code[off-1]==0xe8
  return dict(entry=0,operand=off,continuation=off+4,caller_bytes=len(code),executed_call=off-1,scope='Execute full gateway entry. Case11 supplies both arguments and performs actual cleanup; only reference-phase E8 operand changes.')
 def render(root):
@@ -68,9 +68,9 @@ def check_original(c,observation):
  assert render[0][1]==('_Lisa_MoveDynamicObject' if c.get('state',0)==0 else '_Lisa_UpdateObjectSpatialGrid');checked['renderer_choice']+=1
  logs=[t for t in calls if t[1]=='_Log_Printf'];assert len(logs)==int(c.get('state',0)!=0 and c.get('update_result',0)!=0)
  if logs:assert logs[0][2]==[0x4993b4];checked['original_sprite_log']+=1
- hide=[t for t in calls if t[1]=='_sub_00447150'];assert len(hide)==int(age>=life)
+ hide=[t for t in calls if t[1]=='_Lisa_RemoveObjectFromCell'];assert len(hide)==int(age>=life)
  if hide:
-  h=next(i for i,t in enumerate(trace) if t[0:2]==['call','_sub_00447150']);z=[i for i,t in enumerate(trace) if t[0]=='w' and t[1:4]==[particle,4,0]];assert z and h<z[-1];checked['hide_before_type_clear']+=1
+  h=next(i for i,t in enumerate(trace) if t[0:2]==['call','_Lisa_RemoveObjectFromCell']);z=[i for i,t in enumerate(trace) if t[0]=='w' and t[1:4]==[particle,4,0]];assert z and h<z[-1];checked['hide_before_type_clear']+=1
  expected=(250-((c.get('age',0)&MASK)<<3))&MASK;first_conversion=next(i for i,t in enumerate(trace) if t[0]=='convert');clamps=[t[3] for t in trace[:first_conversion] if t[0]=='w' and t[1:3]==[geo+8,4]]
  # Age0 initialization also writes this word;inspect the final1/2-update sequence.
  if signed(expected)<50:assert clamps[-2:]==[expected,50];checked['separate_clamp_write']+=1

@@ -1,4 +1,4 @@
-"""Differential contract for sub_00436990 (race_viewport.c)."""
+"""Differential contract for Race_RenderViewportFrame (race_viewport.c)."""
 import hashlib
 from pathlib import Path
 import struct
@@ -106,16 +106,16 @@ DATA = {
 }
 
 CALLS = {
-    '_sub_004222B0': 0x4222b0,
+    '_Race_SaveGhostAndStandings': 0x4222b0,
     '_Race_ExecuteRasterCommands': 0x438030,
     '_Race_UpdateLeader': 0x438050,
     '_Race_DrawTransitionWave': 0x438210,
-    '_sub_00438A60': 0x438a60,
+    '_Race_UpdateResultsUi': 0x438a60,
     '_Race_DrawDebugCoords': 0x43ec70,
-    '_sub_0043EF30': 0x43ef30,
+    '_Race_DrawPlayerHud': 0x43ef30,
     '_Lisa_RenderScene': 0x4466d0,
     '_Lisa_MoveDynamicObject': 0x446eb0,
-    '_sub_00447150': 0x447150,
+    '_Lisa_RemoveObjectFromCell': 0x447150,
     '_Gfx_DrawDispatch': 0x456d20,
     '__ftol': FTOL,
 }
@@ -327,7 +327,7 @@ if __name__ == '__main__':
     oracle = ViewportOracle()
     owner = 'decomp/src/race_viewport.c'
     run_contract_v2(
-        'race-viewport-main-v1', owner, owner, '_sub_00436990',
+        'race-viewport-main-v1', owner, owner, '_Race_RenderViewportFrame',
         Path(__file__).with_name('caller.c'), oracle,
         {'negative': (
             '            g_raceExitFlag563D88 = 2;',

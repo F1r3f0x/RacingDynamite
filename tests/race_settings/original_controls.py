@@ -5,7 +5,7 @@ from matching_core import Coff
 from table_init.contract import digest
 BASE,RVA,SIZE=0x400000,0x225d0,172
 def boundary(raw):
- code,refs=Coff(raw).function('_sub_004222B0');off,=[o for o,n,k in refs if (n,k)==('_sub_004225D0',20)]
+ code,refs=Coff(raw).function('_Race_SaveGhostAndStandings');off,=[o for o,n,k in refs if (n,k)==('_Race_SaveSettings',20)]
  assert off>0 and code[off-1]==0xe8
  return dict(entry=0,operand=off,continuation=off+4,caller_bytes=len(code),executed_call=off-1,scope='Execute complete ghost/championship completion root on bounded normal fixture branches. Target CALL reference displacement only;normal cleanup/return unchanged.')
 def render(root):

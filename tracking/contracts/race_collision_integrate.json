@@ -1,7 +1,7 @@
 {
   "race-collision-integrate-v1": {
     "rva": "0xe6b0",
-    "coff_symbol": "_sub_0040E6B0",
+    "coff_symbol": "_Race_IntegrateVehicleDynamics",
     "runner": "tests/race_collision_integrate/run.py",
     "fixtures": [
       "tests/race_collision_integrate/caller.c",

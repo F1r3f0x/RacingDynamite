@@ -12,7 +12,7 @@ RVA,SIZE,SHA=0x31d00,831,'fe17242695d4b2aae45d30eac6b74485d569978ae70137379f851b
 RAM,END=0x770000,0x7c0000
 PARTICLE,FRAMES,DESC,OTHER=0x772000,0x774000,0x776000,0x777000
 GEOMETRY,ROOT,ERRORS=0x528800,0x54f994,0x4993b4
-CALLS={'_Lisa_SetDynamicObjectMesh':0x447070,'_Lisa_MoveDynamicObject':0x446eb0,'_Lisa_UpdateObjectSpatialGrid':0x446f30,'_sub_00447150':0x447150,'_Log_Printf':0x45b5c0}
+CALLS={'_Lisa_SetDynamicObjectMesh':0x447070,'_Lisa_MoveDynamicObject':0x446eb0,'_Lisa_UpdateObjectSpatialGrid':0x446f30,'_Lisa_RemoveObjectFromCell':0x447150,'_Log_Printf':0x45b5c0}
 PUBLIC={'_g_sceneryGeometryRecords':GEOMETRY,'_g_pSceneryObjectDescriptors':ROOT,'_g_raceParticleErrors':ERRORS}
 class Oracle:
  def __init__(self,root):
@@ -22,7 +22,7 @@ class Oracle:
   assert digest(pe.get_data(0x34190,496))=='8aeab0935d55d348fbc49352f34a6b9586a6438478cb57de95eae8f35dc29f0e'
   assert self.image[ERRORS-BASE+180:ERRORS-BASE+216]==b'FEL VID LI_MOVEOBJECT WATER SPLASH\n\0'
  def linked_body(self,raw):
-  code,refs=Coff(raw).function('_sub_00431D00');bound=bytearray(code)
+  code,refs=Coff(raw).function('_Race_UpdateSnapshotQuadParticleType9');bound=bytearray(code)
   assert {(n,k) for _,n,k in refs}=={(n,20) for n in CALLS}|{(n,6) for n in PUBLIC}
   for off,n,k in refs:
    addend,=struct.unpack_from('<i',code,off)
@@ -84,7 +84,7 @@ class Oracle:
    if mode=='redirect-at-set' and name=='_Lisa_SetDynamicObjectMesh':uc.mem_write(ROOT,words((OTHER-slot*32)&0xffffffff));trace.append(('child-write','root',OTHER))
    if mode=='frames-at-render' and name in ('_Lisa_MoveDynamicObject','_Lisa_UpdateObjectSpatialGrid'):
     uc.mem_write(frames+16,words(0x12345678,0x80000000,0x7fffffff,0xffffffff));trace.append(('child-write','frames',frames+16))
-   if mode=='type-at-hide' and name=='_sub_00447150':uc.mem_write(particle,words(12345));trace.append(('child-write','type',12345))
+   if mode=='type-at-hide' and name=='_Lisa_RemoveObjectFromCell':uc.mem_write(particle,words(12345));trace.append(('child-write','type',12345))
    result=c.get('update_result',0) if name=='_Lisa_UpdateObjectSpatialGrid' else (0x89abcdef^call_count)
    uc.reg_write(UC_X86_REG_EFLAGS,0x202|(c.get('child_flags',0)&0x8d5));uc.reg_write(UC_X86_REG_EAX,result&0xffffffff);uc.reg_write(UC_X86_REG_ECX,0xdead0123);uc.reg_write(UC_X86_REG_EDX,0xbeef4567)
    uc.reg_write(UC_X86_REG_ESP,sp+4);uc.reg_write(UC_X86_REG_EIP,int.from_bytes(uc.mem_read(sp,4),'little'))

@@ -1,6 +1,6 @@
 {
   "rva": 248080,
-  "symbol": "sub_0043C910",
+  "symbol": "Race_UpdateChaseCamera",
   "owner": "decomp/src/race_chase_camera.c",
   "form": "c",
   "verdict": "accepted",
@@ -13,8 +13,8 @@
     "Full race loop caller and gameplay."
   ],
   "fixtures": {
-    "tests/race_chase_camera/run.py": "4f7ee93f7b7dd85f510b73318ce9fffe52d9eeedfb7dac5035139814898375ca",
-    "tests/race_chase_camera/caller.c": "955b2e073920a364fefcfedfb27722cc22ecc32fb96671a75e9fc19f84859479",
+    "tests/race_chase_camera/run.py": "f30d8c3f99d07c86aabddbe5ea7aaf06d41ff441882b962b4abf7b969785842e",
+    "tests/race_chase_camera/caller.c": "66be853abf39aafeca3e70caa8f09404633321cf598b95fc35bceba26a7fb54e",
     "tests/integer_edges/run.py": "358d6a88b96fca49e4da817f5f6766bd7e94ef09abccff1404cb66cbf3b25dfb",
     "tests/font_scan/contract.py": "cbf095437b152f8ff33f0a735545b43c35afc7266c56aa34692858ef423128f4",
     "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
@@ -27,13 +27,13 @@
     "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
   },
   "review": {
-    "commit": "75ccdef0cbda35729a7d0574c30686fa2a1ae97a",
+    "commit": "45150c92bc81d1815958a1ca1e936721819859d9",
     "source_snapshot_kind": "tree",
-    "source_ref": "refs/candidates/race-chase-camera-v1",
-    "result": "build/race-chase-camera/5b94044ad58843bcacc9614d8c4df46d/result.json",
-    "result_sha256": "84db2fede00bda33e656ce3e0e2f3672f685965a375e595b0f04ddba495f860e",
-    "owner_sha256": "bf9858026549582d67960cda43e63848fb780bfc108887cbcae9983adbe66217",
-    "link_report_sha256": "08dfd5390427206c59aeee2e18025123a81ff8b35503b4a36dd3a30392d2fd87",
+    "source_ref": "refs/candidates/rename-small-and-race-v1",
+    "result": "build/race-chase-camera/79407d54099d49a78f89f865c8b9f743/result.json",
+    "result_sha256": "3a758e36af97609269d9437e90348ee028d3318391be8635ab90edd6c2cf085d",
+    "owner_sha256": "b3bff1defa7214511cd54704b182ed3736e19dd65e28107569b989e6120a04b3",
+    "link_report_sha256": "b6f8dce9c04496db2136995069892bde2775574d5d96984d89de5909a102a6ff",
     "cases_sha256": "b2abf3980b4b07c2ec65c3acc51bcc655ab2c097dd49026cc37d4b6bbc56c50a",
     "cases": 6,
     "mutation_detections": 6,
@@ -41,5 +41,6 @@
       "candidate": 0,
       "negative": 86
     }
-  }
+  },
+  "baseline_symbol": "sub_0043C910"
 }

@@ -170,11 +170,11 @@ def fixtures():
 if __name__ == '__main__':
     oracle = Burst()
     owner = 'decomp/src/race.c'
-    run_contract_v2('control-burst-v1', owner, owner, '_sub_00442EC0',
+    run_contract_v2('control-burst-v1', owner, owner, '_Race_UpdateVehicleTransitionParent',
                     Path(__file__).with_name('caller.c'), oracle,
                     {'negative': ('particle->field_58 = 50;', '50', '51')},
                     emulated_entry=CANDIDATE, data_targets=DATA, runtime=oracle.runtime,
                     check_linked_hook=oracle.linked,
                     targets={'__ftol': FTOL, '_Random_GetUnitFloat': RNG,
-                             '_sub_00434380': PUBLISH, '_Race_PlaySpatialSound': SOUND,
+                             '_Race_PublishSceneryParticle': PUBLISH, '_Race_PlaySpatialSound': SOUND,
                              '_Audio_ResolveVoiceHandle': RESOLVE})

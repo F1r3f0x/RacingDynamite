@@ -185,7 +185,7 @@ typedef char MenuNetworkOffset[(offsetof(MenuCarNetworkFields, network_state) ==
 #define g_menuUnknown4be718 (*(volatile int32_t *)&g_menuUnknown4be710[2])
 #define g_menuUnknown4be71c (*(volatile int32_t *)&g_menuUnknown4be710[3])
 
-void sub_00459E10(void);
+int32_t Network_CloseSession(void);
 int32_t sub_00459D40(void);
 void Menu_ResetCarPreviewState(void *arg);
 #define sub_0040CE90 Menu_ResetCarPreviewState

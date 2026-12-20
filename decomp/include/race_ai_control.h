@@ -28,7 +28,7 @@ typedef struct RaceAiSpeedLimit { int16_t section, speed; } RaceAiSpeedLimit;
 extern int16_t g_aiLookaheadOffsets[6];
 extern RaceAiDecisionPoint g_aiDecisionPoints[7][4];
 extern RaceAiSpeedLimit g_aiSpeedLimits[7][8];
-void sub_004134E0(int8_t racer_index);
+void Race_UpdateAiController(int8_t racer_index);
 typedef char AiControlFrame132[(sizeof(RaceAiControlFrame)==132)?1:-1];
 typedef char AiControlIndex16[(offsetof(RaceAiControlFrame,racer_index)==16)?1:-1];
 typedef char AiControlLookahead32[(offsetof(RaceAiControlFrame,lookahead)==32)?1:-1];

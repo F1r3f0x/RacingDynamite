@@ -1,6 +1,6 @@
 {
   "rva": 284992,
-  "symbol": "sub_00445940",
+  "symbol": "Race_UpdateGhostMotion",
   "owner": "decomp/src/race_ghost_motion.c",
   "form": "c",
   "verdict": "accepted",
@@ -16,7 +16,7 @@
   ],
   "fixtures": {
     "tests/ghost_motion/run.py": "f1855d833767fdea57a49e35f969846d31430ba004ff7d9d9fd27eea614df011",
-    "tests/ghost_motion/caller.c": "93f307102ff08fc4a0e825de30201fa2996e8c9ec49612c75ec0fc7ac46474a9",
+    "tests/ghost_motion/caller.c": "25209c201e781cff5302635360777f776cd28b89dc58b662f6bb726efdf21dc6",
     "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
     "tools/port_harness_v2.py": "6d1d0b94e244847d7cf02e4edf0c2e385d6382aacfc1a9dddf38cfc4b44f2715",
     "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
@@ -27,13 +27,13 @@
     "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
   },
   "review": {
-    "commit": "2ccbb0a7166e650922ff7a45e889214200b34dbe",
+    "commit": "45150c92bc81d1815958a1ca1e936721819859d9",
     "source_snapshot_kind": "tree",
-    "source_ref": "refs/candidates/ghost-motion-v1/2ccbb0a7166e650922ff7a45e889214200b34dbe",
-    "result": "build/ghost-motion/3485c3136bfd45d2a8a55b4975e3dc5e/result.json",
-    "result_sha256": "92a9f5eeea84849c2eda0942dc6c5f49ad3145c69e3c33a2a70a3635c15a857a",
-    "owner_sha256": "eb57b70800d6a62a552419bba0048c47e756fc448984b0ac00557c3694e58c66",
-    "link_report_sha256": "0eb55ffcb865501247db3ba87a64fc14345647b6e06e4bbca9e447b4b8303826",
+    "source_ref": "refs/candidates/rename-small-and-race-v1",
+    "result": "build/ghost-motion/cad048b9f92e41bca76b32b5ff484356/result.json",
+    "result_sha256": "7160ba31e6b63b84b3fcf30d610e267a7ae144fe4695205fe17e1834406a54d7",
+    "owner_sha256": "a3b03e24dacf60841ed538bfa8a619fd3a520c270838dc3d335a79e9462ab8b9",
+    "link_report_sha256": "b6f8dce9c04496db2136995069892bde2775574d5d96984d89de5909a102a6ff",
     "cases_sha256": "6539393c589defac77064f691f2e5d907d3f18dc18f31a1e51536dbd53a81905",
     "cases": 47,
     "mutation_detections": 44,
@@ -41,5 +41,6 @@
       "candidate": 0,
       "negative": 86
     }
-  }
+  },
+  "baseline_symbol": "sub_00445940"
 }

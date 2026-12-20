@@ -46,8 +46,8 @@ typedef char RaceSetupLongDouble8[(sizeof(long double)==8)?1:-1];
 #define CPAIR(o,l,h) do {words=(volatile uint32_t *)(g_pVehicleCameraStates+camera_offset+(o));words[0]=(l);words[1]=(h);}while(0)
 #define ABS32(v) ((int32_t)(((uint32_t)(v)^(uint32_t)((int32_t)(v)>>31))-(uint32_t)((int32_t)(v)>>31)))
 
-/* @original sub_0041D190 (IGN_WIN.EXE @ 0x0041D190, original source unknown) */
-void sub_0041D190(void)
+/* @original Race_SetupVehicles (IGN_WIN.EXE @ 0x0041D190, original source unknown) */
+void Race_SetupVehicles(void)
 {
     int32_t rear_extent[11],front_extent[11];
     int32_t model,tag,body_index,body_offset,wheel,scan,scan_offset,found_body,found_wheel;
@@ -76,7 +76,7 @@ void sub_0041D190(void)
     g_pVehicleCameraStates=(uint8_t *)Mem_Calloc(g_variable55307C,(uint32_t)g_NumRacers*0x1d0u);
     g_variable494980=(int32_t)((uint32_t)g_variable494980+(uint32_t)g_NumRacers*0x1d0u);
     if(g_pVehicleCameraStates==0)Mem_FatalOutOfMemory();
-    sub_004196A0();
+    Race_SetupAiOpponents();
     model=0;tag=0;
     do {
         found_body=0;body_index=0;body_offset=0;
@@ -127,7 +127,7 @@ void sub_0041D190(void)
                 row=0;
                 do {
                     parameters=g_racePowertrainParameters[parameter_model][row];
-                    sub_00411DC0(parameters[0],parameters[1],parameters[2],parameters[3],parameters[4],parameters[5],parameters[6],parameters[7],g_raceTorqueCurves[model][row]);
+                    Race_BuildTorqueCurve(parameters[0],parameters[1],parameters[2],parameters[3],parameters[4],parameters[5],parameters[6],parameters[7],g_raceTorqueCurves[model][row]);
                 }while(++row<3);
             }
             body_offset+=20;++body_index;

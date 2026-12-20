@@ -1,8 +1,8 @@
-/* Native caller for sub_0040EC20 (collision pair response). */
+/* Native caller for Race_ResolveVehiclePairResponse (collision pair response). */
 #include <stdint.h>
 #include <string.h>
 
-extern int32_t sub_0040EC20(void *a, void *b, double x, double z, double angle);
+extern int32_t Race_ResolveVehiclePairResponse(void *a, void *b, double x, double z, double angle);
 
 static uint8_t s_a[512];
 static uint8_t s_b[512];
@@ -29,7 +29,7 @@ int main(void)
     *(double *)(s_b + 0x78) = -5.0;
     *(double *)(s_b + 0x80) = 3.0;
 
-    rc = sub_0040EC20(s_a, s_b, 0.0, 0.0, 0.0);
+    rc = Race_ResolveVehiclePairResponse(s_a, s_b, 0.0, 0.0, 0.0);
     if (rc != 1) {
         return 86;
     }

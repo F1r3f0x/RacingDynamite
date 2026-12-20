@@ -35,16 +35,16 @@
     "tools/menu_configuration_layout.py": "cb6c21213e8fb94348322300261edb4cf749b3cf2dae032e9409942bc0ee48d5",
     "tools/import_thunks.py": "3d645629a11024df8713d67221e1ce540c53a6891b10b18fd5962613ed636512",
     "tools/import_library_order.py": "f32d55a676c960eed4cf7b6f530673b2c5110b9156f4a28aed8b19e0925f2de9",
-    "tools/race_localized_text.py": "d01a2852b2ab69e810e21fe80cf07d65dff3e24f20656df2165e0ed0a76616c1"
+    "tools/race_localized_text.py": "7007fb762b919f6b27e5e581a4802e704346a49e189dbee8360279361fcc3678"
   },
   "review": {
-    "commit": "6f6f5bd0358a6efd6c2eb95b0656f45100fc7d68",
+    "commit": "45150c92bc81d1815958a1ca1e936721819859d9",
     "source_snapshot_kind": "tree",
-    "source_ref": "refs/candidates/raster-dispatcher-lines-v1",
-    "result": "build/menu-configuration/88dc13b66c1b49488e0f9287d2605584/result.json",
-    "result_sha256": "c1b61f7ff0f6b89546d612246b30232ead05d0216750c4609add8f883100dc88",
+    "source_ref": "refs/candidates/rename-small-and-race-v1",
+    "result": "build/menu-configuration/bdbd2276bcfd46a2a67f72e6b2d7fe75/result.json",
+    "result_sha256": "fe80fca612f2f6f294cbb30090b3cb6c0f99006be1e555d6691a899a7871e534",
     "owner_sha256": "376acb205670a5853cb82356d6feadc6c6da2a07c391da51bd115b3f183dfdf2",
-    "link_report_sha256": "19cb2de1786cb336ecbdb77964973286be7b26f549d7fa11f8dc70f5afbdb200",
+    "link_report_sha256": "b6f8dce9c04496db2136995069892bde2775574d5d96984d89de5909a102a6ff",
     "cases_sha256": "5187f54b0721394e1754c843255bd7418aecac2b5f6acc507c161481a5247c38",
     "cases": 221,
     "mutation_detections": 206,

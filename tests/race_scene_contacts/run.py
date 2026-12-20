@@ -1,4 +1,4 @@
-"""Differential contract for sub_0040F960 (race.c scene segment contacts)."""
+"""Differential contract for Race_FindSegmentQuadContacts (race.c scene segment contacts)."""
 import hashlib
 from pathlib import Path
 import struct
@@ -36,8 +36,8 @@ DATA = {
 CALLS = {
     '_Menu_SignDouble': 0x40ffa0,
     '__ftol': FTOL,
-    '_sub_0040F6F0': 0x40f6f0,
-    '_sub_0040FEE0': 0x40fee0,
+    '_Race_ApplySceneCollisionResponse': 0x40f6f0,
+    '_Race_TransformFourPoints': 0x40fee0,
 }
 
 S = 0.04596
@@ -138,7 +138,7 @@ if __name__ == '__main__':
     oracle = SceneContactsOracle()
     owner = 'decomp/src/race.c'
     run_contract_v2(
-        'race-scene-contacts-v1', owner, owner, '_sub_0040F960',
+        'race-scene-contacts-v1', owner, owner, '_Race_FindSegmentQuadContacts',
         Path(__file__).with_name('caller.c'), oracle,
         {'negative': (
             '    return 1;',

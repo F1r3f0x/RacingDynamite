@@ -180,7 +180,7 @@ def fixtures():
 if __name__ == '__main__':
     oracle = Publisher()
     owner = 'decomp/src/race.c'
-    run_contract_v2('race-publisher-v1', owner, owner, '_sub_00444890',
+    run_contract_v2('race-publisher-v1', owner, owner, '_Race_SpawnEliminationParticles',
                     Path(__file__).with_name('caller.c'), oracle,
                     {'negative': ('if (priority < least)', '<', '<=')},
                     emulated_entry=CANDIDATE, targets={'__ftol': FTOL},

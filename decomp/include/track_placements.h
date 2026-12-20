@@ -3,5 +3,5 @@
 #include <stdint.h>
 extern char g_racePlacementFormats[2][16]; /* Cars and track, VA 0x00498B78. */
 extern uint32_t * volatile g_trackCarsPlacements; /* VA 0x00552FC8. */
-void sub_00419A90(void);
+void Race_LoadTrackPlacements(void);
 #endif

@@ -5,8 +5,8 @@ const double g_raceCollisionLeafCameraHeight = 500.0;
 
 #define CL_ABS32(v) ((int32_t)(((uint32_t)(v) ^ (uint32_t)((int32_t)(v) >> 31)) - (uint32_t)((int32_t)(v) >> 31)))
 
-/* @original sub_00428730 (IGN_WIN.EXE @ 0x00428730, original source unknown) */
-const volatile RaceGroundCandidate *__cdecl sub_00428730(int32_t x, int32_t y, int32_t z, int32_t racer_index)
+/* @original Race_FindGroundTriangle (IGN_WIN.EXE @ 0x00428730, original source unknown) */
+const volatile RaceGroundCandidate *__cdecl Race_FindGroundTriangle(int32_t x, int32_t y, int32_t z, int32_t racer_index)
 {
     volatile uint8_t *racer = (volatile uint8_t *)g_pGameRacerStates + (uint32_t)racer_index * 0x484cu;
     volatile uint8_t *config = (volatile uint8_t *)g_pVehicleConfigs + (uint32_t)racer_index * 200u;

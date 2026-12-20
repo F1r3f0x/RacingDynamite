@@ -23,10 +23,10 @@ const char g_raceGroundQueryOverflowMessage[25] = "N\344, nu g\345r det f\366rl\
     ((const volatile LisaObjectVertex *)(uintptr_t)((uint32_t)(uintptr_t)(mesh) + 8u +                  \
                                                     (uint32_t)RG_MUL((index), 12)))
 
-/* @original sub_00427DC0 (IGN_WIN.EXE @ 0x00427DC0, original source unknown)
+/* @original Race_QueryGroundSurface (IGN_WIN.EXE @ 0x00427DC0, original source unknown)
  * @fidelity EXACT
  */
-const volatile RaceRoadResetGroundView *__cdecl sub_00427DC0(int32_t x, int32_t y, int32_t z,
+const volatile RaceRoadResetGroundView *__cdecl Race_QueryGroundSurface(int32_t x, int32_t y, int32_t z,
                                                              int32_t mask, int32_t margin)
 {
     int32_t object_index = 0, triangle_index, count = 0, special_hit = 0;

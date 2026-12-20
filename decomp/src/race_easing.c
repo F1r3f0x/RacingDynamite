@@ -5,10 +5,10 @@ extern const volatile double g_raceEasingInputScale;
 extern const volatile double g_raceEasingOutputScale;
 extern int32_t g_raceEasingSamples[201];
 
-/* @original sub_004358E0 (IGN_WIN.EXE @ 0x004358E0, original source unknown)
+/* @original Race_LookupEasingSample (IGN_WIN.EXE @ 0x004358E0, original source unknown)
  * @fidelity EXACT
  */
-double sub_004358E0(double fraction)
+double Race_LookupEasingSample(double fraction)
 {
     int32_t value;
     value = g_raceEasingSamples[(int32_t)(fraction * g_raceEasingInputScale)];

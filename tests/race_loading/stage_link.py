@@ -15,7 +15,7 @@ def bind_stage(function, start, calls, data):
         if kind == 6:
             value = data[name] + addend
         else:
-            assert code[offset-1] == 0xe8 or (name == '_sub_00418DD0' and
+            assert code[offset-1] == 0xe8 or (name == '_Race_LoadTrackAssets' and
                                                code[offset-1] == 0xe9 and offset+4 == len(code))
             value = calls[name] - start - offset - 4 + addend
         struct.pack_into('<I', body, offset, value & 0xffffffff)

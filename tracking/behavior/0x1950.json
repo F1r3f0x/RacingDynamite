@@ -16,9 +16,9 @@
     "Complete race lifecycle, actual graphics hardware and audio fidelity"
   ],
   "fixtures": {
-    "tests/menu_groups_alt/run.py": "656e92828432949a47faf91c085257d5f708ed8ab414bc5273a5ff6bd8eaba8a",
+    "tests/menu_groups_alt/run.py": "8ef12c51be22356f0194800554d2ee5bc7fd7df21c87be9ee4c8f616f66a8cdd",
     "tests/menu_groups_alt/contract.py": "ed69eb14b87d4f20efc92e19e3dfd9ece58261f1198977c5dff2ef32ad6218fd",
-    "tests/menu_groups_alt/caller.c": "86f7c9611f40cc8aaf563b4cb49eeea31144dc3622912a0531da741198598c69",
+    "tests/menu_groups_alt/caller.c": "9aa3f7c6d76bdeee3677ebc7b9af359d183c5ec3c98f639cf3f36b367bed7e72",
     "tests/menu_groups/contract.py": "f226237de7e2936c927d2847fc0620326bd488f17d24ac6e6c9fdef6ec80ecb9",
     "tests/menu_triangles/contract.py": "77ad16c7cb91447d7d17979e6ee13cb79537d4f4a3d02dc27014ecbd3c6d5ae8",
     "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
@@ -26,13 +26,13 @@
     "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
   },
   "review": {
-    "commit": "d7be32950d76d2d27d263dfd36935729c8d4664c",
+    "commit": "f02219727c36d4b9a895f154fa62f3011ea1f2f0",
     "source_snapshot_kind": "tree",
-    "source_ref": "refs/candidates/port-menu-clear-alt/reviewed",
-    "result": "build/menu-clear-items-alt-contract/01a2d89db6b24ad5958f4f6fd7b675cb/result.json",
-    "result_sha256": "d92d285e40b36b7cadf3c3eda9369b29a758c29989830cde5d93e2134e7092ca",
-    "owner_sha256": "b57eae3f95f69f86503c09974dfd6a3fd38328e9431e30a5f140c29d7cf08bb1",
-    "link_report_sha256": "09253bc4bd121236e87cb9c5b079429898d66d225bf5e7aaf52333ff2ae8853a",
+    "source_ref": "refs/candidates/rename-small-owners-v1",
+    "result": "build/menu-clear-items-alt-contract/d3535d1855b24e57a71f0e53ef649361/result.json",
+    "result_sha256": "ed7be000ce17459398f92c4c7f710c2b6cc9e2cf2869a3265e50fb307800df47",
+    "owner_sha256": "376acb205670a5853cb82356d6feadc6c6da2a07c391da51bd115b3f183dfdf2",
+    "link_report_sha256": "e72a1eb26e7d2607e87f60f554768d30025dbba805cdd9ac2737e4ac319ddb67",
     "cases_sha256": "ad18af3baaca589687affdce486109bd8dbe95400690e4602d42aa8acef5d42f",
     "cases": 12,
     "mutation_detections": 8,

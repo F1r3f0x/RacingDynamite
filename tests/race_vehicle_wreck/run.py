@@ -1,4 +1,4 @@
-"""Differential contract for sub_004307B0 (race_vehicle_wreck.c)."""
+"""Differential contract for Race_UpdateWreckParticleType7 (race_vehicle_wreck.c)."""
 import hashlib
 from pathlib import Path
 import struct
@@ -62,10 +62,10 @@ CALLS = {
     '_Race_PlaySpatialSound': 0x43e710,
     '_Random_GetUnitFloat': 0x446180,
     '__ftol': FTOL,
-    '_sub_00434380': 0x434380,
-    '_sub_004358E0': 0x4358e0,
-    '_sub_0043D540': 0x43d540,
-    '_sub_00447150': 0x447150,
+    '_Race_PublishSceneryParticle': 0x434380,
+    '_Race_LookupEasingSample': 0x4358e0,
+    '_Race_UpdateVehicleObjects': 0x43d540,
+    '_Lisa_RemoveObjectFromCell': 0x447150,
 }
 
 CASES = [
@@ -105,7 +105,7 @@ class VehicleWreckOracle:
         if code:
             vm.uc.mem_write(CANDIDATE, code)
         hooks = {va: self._hook(name) for name, va in self.calls.items()
-                 if name not in ('__ftol', '_sub_004358E0', '_Random_GetUnitFloat')}
+                 if name not in ('__ftol', '_Race_LookupEasingSample', '_Random_GetUnitFloat')}
         add_scoped_code_hooks(vm.uc, hooks)
         return vm
 
@@ -183,7 +183,7 @@ if __name__ == '__main__':
     oracle = VehicleWreckOracle()
     owner = 'decomp/src/race_vehicle_wreck.c'
     run_contract_v2(
-        'race-vehicle-wreck-v1', owner, owner, '_sub_004307B0',
+        'race-vehicle-wreck-v1', owner, owner, '_Race_UpdateWreckParticleType7',
         Path(__file__).with_name('caller.c'), oracle,
         {'negative': ('    age = WRECK7_ADD(age,1);', 'WRECK7_ADD(age,1)', 'WRECK7_ADD(age,2)')},
         emulated_entry=CANDIDATE, data_targets=oracle.data, runtime=oracle.runtime,

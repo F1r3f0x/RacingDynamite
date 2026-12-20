@@ -1,6 +1,6 @@
 {
   "rva": 212880,
-  "symbol": "sub_00433F90",
+  "symbol": "Race_SpawnTireSmokeParticles",
   "owner": "decomp/src/race.c",
   "form": "c",
   "verdict": "accepted",
@@ -16,8 +16,8 @@
     "No exhaustive sibling effects, malformed priority tables, subsequent particle processing, visual, audio or whole-race coverage."
   ],
   "fixtures": {
-    "tests/race_tire_smoke/run.py": "43d777b5fc2d25c4e77c6a2f8c8e3469701fbf4c9cac9e036a397af4d382cffa",
-    "tests/race_tire_smoke/caller.c": "e26add3ddedfc07eaef934000cc202aea88882f8b1efcf6215ef8a0f39d487bb",
+    "tests/race_tire_smoke/run.py": "bbfcfa54f3302f0589e9e2c462ad71e29c88f7617cec6cf84953bea38ecc60b2",
+    "tests/race_tire_smoke/caller.c": "900ed6cee29dd40d4e595cfaf604294bfaa2d48ae0bb6e8598574652c7c36c3b",
     "tests/font_scan/contract.py": "cbf095437b152f8ff33f0a735545b43c35afc7266c56aa34692858ef423128f4",
     "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
     "tools/port_harness_v2.py": "6d1d0b94e244847d7cf02e4edf0c2e385d6382aacfc1a9dddf38cfc4b44f2715",
@@ -29,13 +29,13 @@
     "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
   },
   "review": {
-    "commit": "9b38bdd6a770c9bbb444c4b8548c32e0d10ddf48",
+    "commit": "45150c92bc81d1815958a1ca1e936721819859d9",
     "source_snapshot_kind": "tree",
-    "source_ref": "refs/candidates/race-tire-smoke-v1/9b38bdd6a770c9bbb444c4b8548c32e0d10ddf48",
-    "result": "build/race-tire-smoke/03d187b54e0849b8b67194dba83d61c4/result.json",
-    "result_sha256": "ef2937c5fc3c86ecdec4a26b54fbdf480373c4b5104ffedc68399b6c0e5ac4de",
-    "owner_sha256": "8e671d05f54fe30bdde42cb8b65717bdd1e6a1ca95e88cfabc80bd576f3345f1",
-    "link_report_sha256": "d097f71ffa18f012b32c38afa856a17a14e8664ae4347f0d823160a79fa1ba5e",
+    "source_ref": "refs/candidates/rename-small-and-race-v1",
+    "result": "build/race-tire-smoke/43607c800f7241cf98578de5f24db8db/result.json",
+    "result_sha256": "3ae7eee6e18374bf5662fde30169aeaef035c78fc336069091428c3d3373996e",
+    "owner_sha256": "1f7159051933f308cd75acd230c9308dc6456dfa28527de6e5e85925ebc73526",
+    "link_report_sha256": "b6f8dce9c04496db2136995069892bde2775574d5d96984d89de5909a102a6ff",
     "cases_sha256": "7dd1901a9933154228784d9b04f217d5f05fd0ab0d4ba75057de9c8cbec9fce2",
     "cases": 152,
     "mutation_detections": 41,
@@ -43,5 +43,6 @@
       "candidate": 0,
       "negative": 73
     }
-  }
+  },
+  "baseline_symbol": "sub_00433F90"
 }

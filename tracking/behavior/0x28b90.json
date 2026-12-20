@@ -1,6 +1,6 @@
 {
   "rva": 166800,
-  "symbol": "sub_00428B90",
+  "symbol": "Race_CollectClearanceEdges",
   "owner": "decomp/src/race_dynamics.c",
   "form": "c",
   "verdict": "accepted",
@@ -13,8 +13,8 @@
     "Uninitialized vertical_limit for unknown track IDs in mode 0; full physics caller and gameplay."
   ],
   "fixtures": {
-    "tests/race_dynamics_clearance/run.py": "d6a1cb6a2a2c4834b2b9eee8f70092b9749132ff5f1a1a32628428767fd2c3a1",
-    "tests/race_dynamics_clearance/caller.c": "b485fa2f53c89616c8616ccd40b13ad19a7325749053656d81643a83577a0de3",
+    "tests/race_dynamics_clearance/run.py": "332350d118763189a80af4dcaee8f2f6d70b6bd9da0d2f0e2268a76749d1167f",
+    "tests/race_dynamics_clearance/caller.c": "456e72851af80c8264fd46f6e2dc36bf878a509a59b5fbad5236e2bf0fd026c5",
     "tests/integer_edges/run.py": "358d6a88b96fca49e4da817f5f6766bd7e94ef09abccff1404cb66cbf3b25dfb",
     "tests/font_scan/contract.py": "cbf095437b152f8ff33f0a735545b43c35afc7266c56aa34692858ef423128f4",
     "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
@@ -27,13 +27,13 @@
     "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
   },
   "review": {
-    "commit": "75ccdef0cbda35729a7d0574c30686fa2a1ae97a",
+    "commit": "45150c92bc81d1815958a1ca1e936721819859d9",
     "source_snapshot_kind": "tree",
-    "source_ref": "refs/candidates/race-dynamics-clearance-v1",
-    "result": "build/race-dynamics-clearance/b72eab05ab344c078039832c189da10b/result.json",
-    "result_sha256": "58f5ade076c123bd424bbc37e85ee2d960ab7946e92343ada0ea4b15f2ec71c4",
-    "owner_sha256": "379d9de07faa8d1e070085132dc26a302362a941359f11bcb46fb13f8e7fb7d2",
-    "link_report_sha256": "08dfd5390427206c59aeee2e18025123a81ff8b35503b4a36dd3a30392d2fd87",
+    "source_ref": "refs/candidates/rename-small-and-race-v1",
+    "result": "build/race-dynamics-clearance/8c3ed49404ff45d2a13504220700f3ff/result.json",
+    "result_sha256": "1253475d8c7050b9d1ec28e5d26f28de0e8877de0fc1734d02b737d993d36a02",
+    "owner_sha256": "4ffe5846b10304048857aed3c55bd7d1d37f7d6875dd014dbd65caa79277c57b",
+    "link_report_sha256": "b6f8dce9c04496db2136995069892bde2775574d5d96984d89de5909a102a6ff",
     "cases_sha256": "7a003fd7010e9a6d3387d4f82edc1f1c699bf99d5dc7c2898e5df73fe73aac41",
     "cases": 9,
     "mutation_detections": 1,
@@ -41,5 +41,6 @@
       "candidate": 0,
       "negative": 86
     }
-  }
+  },
+  "baseline_symbol": "sub_00428B90"
 }

@@ -11,7 +11,7 @@ from matching_core import compare_function, sha
 from race_setup_frames import Routine
 from windows_debug import FPO, bind_compiler_frame, debug_overlay
 
-POINT, GHOST, HUD = '_sub_0042E860', '_sub_00445940', '_sub_0041AF70'
+POINT, GHOST, HUD = '_Race_UpdatePointParticleType2', '_Race_UpdateGhostMotion', '_Race_LoadHudOverlays'
 REGIONS = {
     POINT: Routine('decomp/src/race.c', 0x2e860, 497, 2, 2, ('ebx','esi','edi','ebp'), 7),
     GHOST: Routine('decomp/src/race_ghost_motion.c', 0x45940, 713, 12, 0, ('ebx','esi','edi','ebp'), 16),
@@ -100,7 +100,7 @@ CONFIG_NUMERIC_RVA, CONFIG_NUMERIC_SIZE, CONFIG_NUMERIC_OFFSET = 0x79950, 64, 13
 CONFIG_SITES = ((182, 16, 'fadd'), (327, 40, 'fmul'), (400, 40, 'fmul'))
 CONFIG_OLD_LOCALS = frozenset({'?kVehicleHeight@?1??Race_InitVehicleConfigs@@9@9',
                               '?kVehicleOffsetScale@?1??Race_InitVehicleConfigs@@9@9'})
-DOPPLER_NUMERIC, DOPPLER_FUNCTION = '_g_raceDopplerNumbers', '_sub_0042AA00'
+DOPPLER_NUMERIC, DOPPLER_FUNCTION = '_g_raceDopplerNumbers', '_Race_UpdateDynamicSourceVolumes'
 DOPPLER_RVA, DOPPLER_SIZE = 0x2aa00, 681
 DOPPLER_NUMERIC_RVA, DOPPLER_NUMERIC_SIZE, DOPPLER_NUMERIC_OFFSET = 0x79f30, 56, 2016
 DOPPLER_SITES = ((94, 0, 'fcomp'), (350, 8, 'fsubr'), (356, 16, 'fmul'),
@@ -455,15 +455,15 @@ PARTICLE_ERRORS_VA = 0x4993b4
 PARTICLE_ERROR_BYTES = 248
 # Reader RVA, original relocated PUSH operand RVA, byte offset in diagnostic storage.
 PARTICLE_ERROR_READERS = {
-    '_sub_0042E2E0': (0x2e2e0, 0x2e4fa, 0),
-    '_sub_0042E5A0': (0x2e5a0, 0x2e7ae, 0),
-    '_sub_0042E860': (0x2e860, 0x2e9b2, 36),
-    '_sub_0042EA60': (0x2ea60, 0x2ec9e, 72),
-    '_sub_0042FC80': (0x2fc80, 0x30218, 108),
-    '_sub_00430300': (0x30300, 0x305eb, 144),
-    '_sub_00431D00': (0x31d00, 0x31f46, 180),
-    '_sub_00432BB0': (0x32bb0, 0x32eb1, 0),
-    '_sub_00434840': (0x34840, 0x3507d, 216),
+    '_Race_UpdateSpriteParticleType1': (0x2e2e0, 0x2e4fa, 0),
+    '_Race_UpdateSpriteParticleType4': (0x2e5a0, 0x2e7ae, 0),
+    '_Race_UpdatePointParticleType2': (0x2e860, 0x2e9b2, 36),
+    '_Race_UpdateMeshParticleType8': (0x2ea60, 0x2ec9e, 72),
+    '_Race_UpdateFlyingPartParticleType5': (0x2fc80, 0x30218, 108),
+    '_Race_UpdatePaletteParticleType6': (0x30300, 0x305eb, 144),
+    '_Race_UpdateSnapshotQuadParticleType9': (0x31d00, 0x31f46, 180),
+    '_Race_UpdateAttachedSpriteParticleType11': (0x32bb0, 0x32eb1, 0),
+    '_Race_UpdateWeatherGeometry': (0x34840, 0x3507d, 216),
 }
 
 

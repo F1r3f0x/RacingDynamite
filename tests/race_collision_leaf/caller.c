@@ -84,7 +84,7 @@ int main(void)
     g_lisaCamera = (LisaCamera *)s_camera;
     g_lisaVisibleObjects = s_visible;
 
-    res = sub_00428730(100, 10, 100, 0);
+    res = Race_FindGroundTriangle(100, 10, 100, 0);
     {
         const volatile uint32_t *w = (const volatile uint32_t *)res;
         if (w[13] != (uint32_t)s_obj || w[0] != 300 || w[14] != 11) {

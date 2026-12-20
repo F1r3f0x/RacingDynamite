@@ -16,7 +16,7 @@ int main(void)
     g_PlayerCarChoice = 1;
     g_resetTurbo5DB038 = 0;
 
-    sub_00435350();
+    Race_UpdateVehicleVisualEffects();
     if (g_resetHudTimers6192A0[0] != 1 || g_resetHudTimers6192A0[19] != 1) {
         return 86;
     }

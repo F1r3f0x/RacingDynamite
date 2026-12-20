@@ -8,8 +8,8 @@ SHA='2dee373a5a28032be942c56e496d14b09f5cd7ee5d4cf30b17f927fd665af414'
 PARENTS=[(0x21bc0,1766,'e158b645d90ac33ff6126f7f64e450be0dc4f171b9f2a69778d7ccf235a2e762',0x42226d),(0x22680,3989,'8f6a120bb1889e5b124359e01c423522cd7223983c721a90e55a946355b7418d',0x423513),(0x41390,3229,'22786e2e5a1de0e55f1309ee29de95039e276833364f04fd2959281c6227eb44',0x441a64)]
 CALLS={'__ftol':0x46950c,'_Race_PlaySpatialSound':0x43e710}
 def boundary(raw):
- code,refs=Coff(raw).function('_sub_00421BC0')
- off,=[o for o,n,k in refs if (n,k)==('_sub_00444E20',20)]
+ code,refs=Coff(raw).function('_Input_ApplyKeyboardVehicleControls')
+ off,=[o for o,n,k in refs if (n,k)==('_Race_SelectAutomaticGear',20)]
  assert code[off-1]==0xe8 and code[off+4:off+7]==bytes.fromhex('83c404')
  return dict(entry=off-1,operand=off,continuation=off+7,caller_bytes=len(code),executed_bytes=code[off-1:off+7].hex(),scope='Actual keyboard caller CALL and four-byte cleanup with guarded raw argument and return frame. Earlier keyboard routing/argument construction and later continuation excluded; parent stays open.')
 def render(root):

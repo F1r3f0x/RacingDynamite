@@ -13,6 +13,6 @@ from port_leaf_contract import run
 if __name__ == '__main__':
     comparison = 'return end > g_chunkInputCursor;'
     run('chunk-remaining-v1', 'decomp/src/chunk_input.c', 'decomp/src/chunk_input.c',
-        '_sub_00468300', Path(__file__).with_name('caller.c'), ChunkOracle(ROOT),
+        '_ChunkInput_ParseResourceEntries', Path(__file__).with_name('caller.c'), ChunkOracle(ROOT),
         {'negative': (comparison, '>', '<'), 'inclusive': (comparison, '>', '>=')},
         emulated_entry=CANDIDATE, data_targets=DATA)

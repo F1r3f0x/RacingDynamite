@@ -1,7 +1,7 @@
 {
   "torque-v1": {
     "rva": "0x11dc0",
-    "coff_symbol": "_sub_00411DC0",
+    "coff_symbol": "_Race_BuildTorqueCurve",
     "runner": "tests/torque/run.py",
     "fixtures": [
       "tests/torque/caller.c",

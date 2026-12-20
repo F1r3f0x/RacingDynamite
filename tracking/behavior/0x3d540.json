@@ -1,6 +1,6 @@
 {
   "rva": 251200,
-  "symbol": "sub_0043D540",
+  "symbol": "Race_UpdateVehicleObjects",
   "owner": "decomp/src/race.c",
   "form": "c",
   "verdict": "accepted",
@@ -13,8 +13,8 @@
     "Downstream Lisa_UpdateObjectSpatialGrid, Lisa_MoveDynamicObject, and Log_Printf bodies (stubbed in Unicorn oracle; Lisa_UpdateObjectSpatialGrid linked and exercised natively in caller.c) and end-to-end gameplay."
   ],
   "fixtures": {
-    "tests/race_vehicle_objects/run.py": "0dc016de01dba47ab7151617b0fe60e549a25d2dd9d158d35791ed150683e27c",
-    "tests/race_vehicle_objects/caller.c": "3e322a4311ec81e00f8d68a559798198a4ea3f9326d7e32375278efce7db9109",
+    "tests/race_vehicle_objects/run.py": "ae0e9182de1dffd6ff1800c48711b296415c286b003fffe911df3ed5ec04921d",
+    "tests/race_vehicle_objects/caller.c": "088d021189be923d12a3d2fdf2c355f7a477ef74a44b9d81bb602ff93f67cd8c",
     "tests/integer_edges/run.py": "358d6a88b96fca49e4da817f5f6766bd7e94ef09abccff1404cb66cbf3b25dfb",
     "tests/font_scan/contract.py": "cbf095437b152f8ff33f0a735545b43c35afc7266c56aa34692858ef423128f4",
     "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
@@ -27,13 +27,13 @@
     "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
   },
   "review": {
-    "commit": "0143561a970891a386de56541b3186f4e647f757",
+    "commit": "45150c92bc81d1815958a1ca1e936721819859d9",
     "source_snapshot_kind": "tree",
-    "source_ref": "refs/candidates/race-batch-3-v1",
-    "result": "build/race-vehicle-objects/9bd62436655f4353a025706e1503d7b4/result.json",
-    "result_sha256": "e66ec20ef6141554faeaa2755887123ae3804d87ee612cdcb750cc3ddf242f97",
-    "owner_sha256": "f512241208ab8aa409187e03ee5139eca328de4bc96ea95490177129dabff4c2",
-    "link_report_sha256": "42aff7bef67fa7e31a36d75500749589f57697f94ef0fdf7e4820fb9e24f11fc",
+    "source_ref": "refs/candidates/rename-small-and-race-v1",
+    "result": "build/race-vehicle-objects/5513efdb3d1c4d28a0e0c17b7e3668c4/result.json",
+    "result_sha256": "95d4b3e67f729eb6d8b43a159e6237fbf6d9c11f23f36a6638729766dd4a23ef",
+    "owner_sha256": "1f7159051933f308cd75acd230c9308dc6456dfa28527de6e5e85925ebc73526",
+    "link_report_sha256": "b6f8dce9c04496db2136995069892bde2775574d5d96984d89de5909a102a6ff",
     "cases_sha256": "bab09b37c20dc0350f818660498d099bb68f788edb25ac6d2215032ff35f3727",
     "cases": 5,
     "mutation_detections": 1,
@@ -41,5 +41,6 @@
       "candidate": 0,
       "negative": 86
     }
-  }
+  },
+  "baseline_symbol": "sub_0043D540"
 }

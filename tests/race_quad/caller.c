@@ -146,9 +146,9 @@ int main(void)
 {
  static const uint16_t pcs[]={0,0x200,0x300};
  uint32_t i,p,r,d,tick,ordinal=0,reference_cases=0,value,caller_bytes;
- caller=(unsigned char *)sub_00434190;call_operand=environment_word("RACING_QUAD_CALL_OPERAND");caller_bytes=environment_word("RACING_QUAD_CALLER_BYTES");
+ caller=(unsigned char *)Race_UpdateSceneryParticles;call_operand=environment_word("RACING_QUAD_CALL_OPERAND");caller_bytes=environment_word("RACING_QUAD_CALLER_BYTES");
  if(!call_operand||call_operand+4>=caller_bytes||caller[call_operand-1]!=0xe8)fail(18);
- if((uint32_t)(caller+call_operand+4)+*(uint32_t *)(caller+call_operand)!=(uint32_t)sub_00431D00)fail(19);
+ if((uint32_t)(caller+call_operand+4)+*(uint32_t *)(caller+call_operand)!=(uint32_t)Race_UpdateSnapshotQuadParticleType9)fail(19);
  reference_function=reference();memcpy(saved_call,caller+call_operand,4);
  for(i=0;i<QUAD_BASE_CASES;i++)for(p=0;p<3;p++)for(r=0;r<4;r++)for(d=0;d<2;d++){
   active_case=ordinal;cw=0x7f|pcs[p]|(r<<10);incoming_depth=d;

@@ -15,7 +15,7 @@ typedef struct RaceCollisionCoordinatorFrame {
     uint32_t first_camera_offset;
 } RaceCollisionCoordinatorFrame;
 #pragma pack(pop)
-void sub_00422680(double elapsed_units);
+void Race_StepPhysicsFrame(double elapsed_units);
 typedef char CoordinatorFrame36[(sizeof(RaceCollisionCoordinatorFrame)==36)?1:-1];
 typedef char CoordinatorTemporary4[(offsetof(RaceCollisionCoordinatorFrame,temporary)==4)?1:-1];
 typedef char CoordinatorFirstRacer20[(offsetof(RaceCollisionCoordinatorFrame,first_racer)==20)?1:-1];

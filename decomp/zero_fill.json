@@ -4724,36 +4724,36 @@
         "text": "extern volatile int g_spriteStride;"
       }
     },
-    "_g_spriteUninstalled56D60": {
+    "_g_spriteUninstalledCallback1": {
       "rva": 1108932,
       "evidence": "docs/ghidra/windows_graphics_dispatch_matching.md",
       "declaration": {
         "source": "decomp/src/graphics_dispatch.c",
-        "text": "extern GfxSpriteUninstalled2Proc volatile g_spriteUninstalled56D60;"
+        "text": "extern GfxSpriteUninstalled2Proc volatile g_spriteUninstalledCallback1;"
       }
     },
-    "_g_spriteUninstalled56D80": {
+    "_g_spriteUninstalledCallback2": {
       "rva": 1108936,
       "evidence": "docs/ghidra/windows_graphics_dispatch_matching.md",
       "declaration": {
         "source": "decomp/src/graphics_dispatch.c",
-        "text": "extern GfxSpriteUninstalled1Proc volatile g_spriteUninstalled56D80;"
+        "text": "extern GfxSpriteUninstalled1Proc volatile g_spriteUninstalledCallback2;"
       }
     },
-    "_g_spriteUninstalled56D90": {
+    "_g_spriteUninstalledCallback3": {
       "rva": 1108940,
       "evidence": "docs/ghidra/windows_graphics_dispatch_matching.md",
       "declaration": {
         "source": "decomp/src/graphics_dispatch.c",
-        "text": "extern GfxSpriteUninstalled2Proc volatile g_spriteUninstalled56D90;"
+        "text": "extern GfxSpriteUninstalled2Proc volatile g_spriteUninstalledCallback3;"
       }
     },
-    "_g_spriteUninstalled56DB0": {
+    "_g_spriteUninstalledCallback4": {
       "rva": 1108944,
       "evidence": "docs/ghidra/windows_graphics_dispatch_matching.md",
       "declaration": {
         "source": "decomp/src/graphics_dispatch.c",
-        "text": "extern GfxSpriteUninstalled1Proc volatile g_spriteUninstalled56DB0;"
+        "text": "extern GfxSpriteUninstalled1Proc volatile g_spriteUninstalledCallback4;"
       }
     },
     "_g_spriteWidth": {

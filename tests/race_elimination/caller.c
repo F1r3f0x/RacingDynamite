@@ -217,15 +217,15 @@ int main(void)
 {
  static const uint16_t pcs[]={0,0x200,0x300};uint32_t i,p,r,d,ordinal=0,reference_cases=0,value,caller_bytes;
  crt_seed=(volatile uint32_t *)(uintptr_t)environment_word("RACING_ELIMINATION_RNG_SEED_HOME");
- caller=(unsigned char *)sub_00434190;call_operand=environment_word("RACING_ELIMINATION_CALL_OPERAND");caller_bytes=environment_word("RACING_ELIMINATION_CALLER_BYTES");
+ caller=(unsigned char *)Race_UpdateSceneryParticles;call_operand=environment_word("RACING_ELIMINATION_CALL_OPERAND");caller_bytes=environment_word("RACING_ELIMINATION_CALLER_BYTES");
  if(!call_operand||call_operand+4>=caller_bytes||caller[call_operand-1]!=0xe8)fail(18);
- if((uint32_t)(caller+call_operand+4)+*(uint32_t *)(caller+call_operand)!=(uint32_t)sub_00444890)fail(19);
+ if((uint32_t)(caller+call_operand+4)+*(uint32_t *)(caller+call_operand)!=(uint32_t)Race_SpawnEliminationParticles)fail(19);
  reference_function=reference();memcpy(saved_call,caller+call_operand,4);
  for(pool_mode=0;pool_mode<3;pool_mode++)for(i=0;i<ELIMINATION_BASE_CASES;i++)for(p=0;p<3;p++)for(r=0;r<4;r++)for(d=0;d<2;d++){
   active_case=ordinal;cw=0x7f|pcs[p]|(r<<10);incoming_depth=d;
   for(phase=1;phase<=2;phase++){
    if(phase==1){value=(uint32_t)reference_function-(uint32_t)(caller+call_operand+4);protect_write(caller+call_operand,&value,4);}else protect_write(caller+call_operand,saved_call,4);
-   root_entry=phase==1?reference_function:(void *)sub_00444890;setup(&inputs[i]);fp_start();if(pool_mode)invoke_root();else invoke();observe(&current,&inputs[i]);if(phase==1){expected=current;reference_cases++;}else if(memcmp(&expected,&current,sizeof(current)))fail(12);
+   root_entry=phase==1?reference_function:(void *)Race_SpawnEliminationParticles;setup(&inputs[i]);fp_start();if(pool_mode)invoke_root();else invoke();observe(&current,&inputs[i]);if(phase==1){expected=current;reference_cases++;}else if(memcmp(&expected,&current,sizeof(current)))fail(12);
   }
   ordinal++;
  }

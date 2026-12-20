@@ -32,7 +32,7 @@ int main(void)
             rand();
         next = rand();
         srand(1);
-        sub_0042BC20();
+        Race_DispatchVehicleEffects();
         if (mode < 2) {
             if (p->type != 1 || p->pos_x != -2560 || p->pos_y != 1280 || p->pos_z != 3200)
                 return 73;

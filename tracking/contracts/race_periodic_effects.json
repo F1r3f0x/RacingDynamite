@@ -1,7 +1,7 @@
 {
   "race-periodic-effects-v1": {
     "rva": "0x44450",
-    "coff_symbol": "_sub_00444450",
+    "coff_symbol": "_Race_SpawnPeriodicExhaustParticles",
     "runner": "tests/race_periodic_effects/run.py",
     "fixtures": [
       "tests/race_periodic_effects/caller.c",

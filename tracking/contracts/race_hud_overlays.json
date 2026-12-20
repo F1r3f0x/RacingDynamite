@@ -1,7 +1,7 @@
 {
   "race-hud-overlays-v1": {
     "rva": "0x1af70",
-    "coff_symbol": "_sub_0041AF70",
+    "coff_symbol": "_Race_LoadHudOverlays",
     "runner": "tests/race_hud_overlays/run.py",
     "fixtures": [
       "tests/race_hud_overlays/caller.c",

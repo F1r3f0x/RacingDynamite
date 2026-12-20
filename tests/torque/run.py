@@ -69,7 +69,7 @@ class Torque(OriginalImage):
 if __name__ == '__main__':
     oracle = Torque()
     run_contract_v2('torque-v1', 'decomp/src/race_torque_builder.c', 'decomp/src/race_vehicle_setup.c',
-                    '_sub_0041D190', Path(__file__).with_name('caller.c'), oracle,
+                    '_Race_SetupVehicles', Path(__file__).with_name('caller.c'), oracle,
                     {'negative': ('*output = (int16_t)y3;', 'y3', 'y2')},
                     emulated_entry=CANDIDATE, targets={'__ftol': 0x46950c}, data_targets=DATA,
                     runtime=locked_conversion(ROOT, oracle.image))

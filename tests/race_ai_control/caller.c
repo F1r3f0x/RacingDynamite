@@ -23,7 +23,7 @@ static void *s_ptrs_b[16][2];
 static void *s_top[16];
 static void *s_top_b[16];
 static uint8_t s_nodes[16][0x60];
-static void (*volatile s_keep_ai)(int8_t) = sub_004134E0;
+static void (*volatile s_keep_ai)(int8_t) = Race_UpdateAiController;
 
 static int fail(int code) { (void)code; return 86; }
 
@@ -75,7 +75,7 @@ int main(void)
     *(double *)(s_stats + 0x40) = 0.5;
 
     g_menuDebugY = 7;
-    sub_004134E0(0);
+    Race_UpdateAiController(0);
     if (g_menuDebugY != 0) return fail(2);
     if (*(int32_t *)(s_stats + 0x68) != 2) return fail(3);
     return 0;

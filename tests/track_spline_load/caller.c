@@ -58,7 +58,7 @@ int main(void)
     g_pActiveMSH = (uint32_t *)s_msh;
     g_pTrackRoadSequence = s_roads;
 
-    sub_00414E40();
+    Race_LoadTrackSplines();
     if (g_trackSplineOrder[3] != 6) return 86;
     return 0;
 }

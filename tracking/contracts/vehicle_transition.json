@@ -1,7 +1,7 @@
 {
   "vehicle-transition-v1": {
     "rva": "0x43640",
-    "coff_symbol": "_sub_00443640",
+    "coff_symbol": "_Race_UpdateVehicleTransition",
     "runner": "tests/vehicle_transition/run.py",
     "fixtures": [
       "tests/vehicle_transition/caller.c",

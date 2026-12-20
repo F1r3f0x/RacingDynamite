@@ -37,7 +37,7 @@ int main(void)
     g_TrackSegmentTable = seg;
     g_CameraShakeActive = 1;
 
-    sub_0043C910();
+    Race_UpdateChaseCamera();
     if (*(int32_t *)(cfg + 0x54) != 291) return 86;
     return 0;
 }

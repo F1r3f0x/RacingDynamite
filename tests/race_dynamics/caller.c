@@ -144,8 +144,8 @@ static void publish_calls(int original)
   call_tracking=(void (*)(int32_t))reference_tracking;
   call_landing=(void (*)(int32_t))reference_landing;
  }else{
-  call_tracking=sub_00423F00;
-  call_landing=sub_00423EA0;
+  call_tracking=Race_UpdateCameraTracking;
+  call_landing=Race_HandleVehicleLanding;
  }
 }
 __declspec(naked) static void two_call_boundary(void)
@@ -160,7 +160,7 @@ __declspec(naked) static void two_call_boundary(void)
   ret
  }
 }
-static void (*volatile s_keep_coord)(double) = sub_00422680;
+static void (*volatile s_keep_coord)(double) = Race_StepPhysicsFrame;
 int main(void)
 {
  static const uint16_t pcs[]={0,0x200,0x300};

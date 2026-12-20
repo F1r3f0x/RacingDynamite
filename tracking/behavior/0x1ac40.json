@@ -1,6 +1,6 @@
 {
   "rva": 109632,
-  "symbol": "sub_0041AC40",
+  "symbol": "Race_LoadHudFonts",
   "owner": "decomp/src/race_hud_load.c",
   "form": "c",
   "verdict": "accepted",
@@ -18,17 +18,17 @@
     "Ten explicit deterministic API boundaries for differential execution; native smoke uses real production callees"
   ],
   "fixtures": {
-    "tests/hud_fonts/run.py": "676885d2b7d50f448a35b9355b44976672be28f01be347c75a2ca2dddb023af8",
-    "tests/hud_fonts/contract.py": "f14f6295b2b4caf260461feb795fc6f673a31064b5401d2f18dd147cc589296c",
-    "tests/hud_fonts/caller.c": "47683a3cfa9ca1c8bfe4dd72575a2590ed3eda0cfac831b2b246949abf25778e",
+    "tests/hud_fonts/run.py": "561d686381461cee32834960dad9748da287a3ccb77870d3665449e414bdd8e9",
+    "tests/hud_fonts/contract.py": "66d17bb1a54a7bc26b3f38f38075234201ae7ecc4461bc6d387fd79837b778f1",
+    "tests/hud_fonts/caller.c": "cc3fb2b58a002bf4ece96704773492396a702f5f74ab6f4c488829efc09373e4",
     "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
   },
   "review": {
-    "commit": "75ccdef0cbda35729a7d0574c30686fa2a1ae97a",
-    "result": "build/hud-font-contract/91bbc131e2084970a4202da4949952bf/result.json",
-    "result_sha256": "d6b5f89d10208f90d2520a4cb743f170bcb3614ee60ba892ebd830c00528ee87",
-    "owner_sha256": "c24189c3763c0edf8a2ef7d2a0fffd04bed734a95c13d5f3e126b8913f0287ea",
-    "link_report_sha256": "08dfd5390427206c59aeee2e18025123a81ff8b35503b4a36dd3a30392d2fd87",
+    "commit": "45150c92bc81d1815958a1ca1e936721819859d9",
+    "result": "build/hud-font-contract/1121ac4148994892a602fcd264a9ed41/result.json",
+    "result_sha256": "7e188b29ebae8fdb2c43743dc4575349484db415f9e7cb85f5d2c56728efa781",
+    "owner_sha256": "bcae2e109e83a2da5e2bb1f1e58592f54fd58f3b7013d40a11c457aef3a25fe9",
+    "link_report_sha256": "b6f8dce9c04496db2136995069892bde2775574d5d96984d89de5909a102a6ff",
     "cases_sha256": "ac2ddaf0de805719740ea8290226f2903dc14d299a18ed49652bab9c3cb86edb",
     "cases": 48,
     "mutation_detections": 43,
@@ -42,6 +42,7 @@
       "rebuilt_bytes": 801
     },
     "source_snapshot_kind": "tree",
-    "source_ref": "refs/candidates/hud-font-loader-v1/75ccdef0cbda35729a7d0574c30686fa2a1ae97a"
-  }
+    "source_ref": "refs/candidates/rename-small-and-race-v1"
+  },
+  "baseline_symbol": "sub_0041AC40"
 }

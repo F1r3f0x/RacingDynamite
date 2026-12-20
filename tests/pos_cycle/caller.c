@@ -33,20 +33,20 @@ int main(void)
     d->position_z = 10;
     if (Lisa_MoveDynamicObject(d) || cells[0] != &object)
         return 41;
-    sub_004356D0();
+    PosAnim_PrepareKeyframes();
     if (animation[4] != (uint32_t)-230 || animation[5] != 13 || animation[6] != (uint32_t)-89 ||
         animation[10] != 230 || animation[11] != (uint32_t)-13 || animation[12] != 89)
         return 42;
-    sub_004357A0();
+    PosAnim_UpdatePlayback();
     if (cells[0] || cells[1] != &object || object.position_x != 310 || object.position_y != 27 ||
         object.position_z != 99 || d->parameter_x != 0 || d->parameter_y != 3601 ||
         d->parameter_z != -1 || animation[3] != 1)
         return 43;
-    sub_004357A0();
+    PosAnim_UpdatePlayback();
     if (cells[0] != &object || cells[1] || d->position_x != 80 || d->position_y != 40 ||
         d->position_z != 10 || object.parameter_z != 3599 || animation[3] != 2)
         return 44;
-    sub_004357A0();
+    PosAnim_UpdatePlayback();
     if (animation[3] != 1 || object.position_x != 310 || cells[1] != &object)
         return 45;
     return 0;

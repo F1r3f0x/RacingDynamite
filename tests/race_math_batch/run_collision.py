@@ -1,4 +1,4 @@
-"""Differential contract for sub_0040F6F0 (collision scene response math)."""
+"""Differential contract for Race_ApplySceneCollisionResponse (collision scene response math)."""
 from pathlib import Path
 import struct
 import sys
@@ -111,7 +111,7 @@ if __name__ == '__main__':
     oracle = CollisionMathOracle()
     owner = 'decomp/src/race.c'
     run_contract_v2(
-        'collision-scene-math-v1', owner, owner, '_sub_0040F6F0',
+        'collision-scene-math-v1', owner, owner, '_Race_ApplySceneCollisionResponse',
         Path(__file__).with_name('caller_collision.c'), oracle,
         {'negative': ('return 1;', '1', '0')},
         emulated_entry=CANDIDATE, data_targets=DATA, targets=CALLS,

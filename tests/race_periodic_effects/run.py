@@ -1,4 +1,4 @@
-"""Differential contract for sub_00444450 (race.c periodic exhaust/smoke spawner)."""
+"""Differential contract for Race_SpawnPeriodicExhaustParticles (race.c periodic exhaust/smoke spawner)."""
 import hashlib
 from pathlib import Path
 import struct
@@ -45,7 +45,7 @@ CALLS = {
     '_Random_GetUnitFloat': 0x446180,
     '__CIfmod': 0x46991a,
     '__ftol': FTOL,
-    '_sub_00434380': 0x434380,
+    '_Race_PublishSceneryParticle': 0x434380,
 }
 
 CASES = [
@@ -135,7 +135,7 @@ if __name__ == '__main__':
     oracle = PeriodicEffectsOracle()
     owner = 'decomp/src/race.c'
     run_contract_v2(
-        'race-periodic-effects-v1', owner, owner, '_sub_00444450',
+        'race-periodic-effects-v1', owner, owner, '_Race_SpawnPeriodicExhaustParticles',
         Path(__file__).with_name('caller.c'), oracle,
         {'negative': (
             '        g_raceParticleScratch.field_58 = 50;',

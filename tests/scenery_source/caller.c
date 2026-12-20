@@ -41,7 +41,7 @@ int main(void)
     next = rand();
     srand(219);
     g_raceWeatherParticleCount552F78 = 2;
-    sub_00434190();
+    Race_UpdateSceneryParticles();
     if (p[2].field_2c != 399)
         return 86;
     if (p->type != 1 || p->field_2c != 271 || p->pos_x != -63*1024 ||

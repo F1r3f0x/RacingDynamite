@@ -1,6 +1,6 @@
 {
   "rva": 174592,
-  "symbol": "sub_0042AA00",
+  "symbol": "Race_UpdateDynamicSourceVolumes",
   "owner": "decomp/src/race.c",
   "form": "c",
   "verdict": "accepted",
@@ -26,14 +26,14 @@
     "No bank/device/mixing/audibility,pixel/timing/audio or full-game fidelity. Separate original/qualified Championship pair on bdc1d53 predates this C volume body; first failed original pilot is retained/excluded. No multiplayer,progression or exhaustive tracks/assets/physics claim."
   ],
   "fixtures": {
-    "tests/race_doppler/run.py": "4d747c3948ef75e0b5f795a0268eebc2d43865b03223858af9f8f60b20ee12f1",
+    "tests/race_doppler/run.py": "9ef740bd2d8121ab08372e5d127ac8d0fb2ae97127ced0228ee15cbeaa31b1eb",
     "tests/memory_digest.py": "158eca48eb8feaa4dbb1d05f56eccdcce3d25e61347682f4d997a22282f9a2b2",
     "tools/port_oracle_vm.py": "1d05ee56b66add61935a40827a91c984321dbafdb756cb490efb1c46c7fbb40b",
-    "tests/race_doppler/oracle.py": "3f54b453a9c30bc5ba5b944300952565e372b8295b77b4719d7ac43c98c98bfa",
-    "tests/race_doppler/original_controls.py": "70b4caec41288776498469a135df71e6b324d0efd914b999115588f24d83a0d1",
+    "tests/race_doppler/oracle.py": "42ac8fcb8125b61ce0b7e76321db8b0c671d1f725fc5da4409a2e62c6ccd4518",
+    "tests/race_doppler/original_controls.py": "e81cca20243ec907e1df0a7aa7dc971f2baaf49c3392af23e5b1ab02a063f289",
     "tests/race_doppler/native_controls.py": "f93e46bc8590b63b84532892d37b385b4cd4e82e08da92917066e44fbf15cd86",
-    "tests/race_doppler/native_calls.py": "e3bedc31b656525d51eed50e6a2bc369026159a5bb0c74be1574d15028b01815",
-    "tests/race_doppler/caller.c": "175ca67d14fbe444ccd4e66fc5e0ee52526bd0118cdde34b4ba0283f06060895",
+    "tests/race_doppler/native_calls.py": "9aba28242aa648bdeb25e94c6b4ddcfdccd8352fd60586380884af1870862ff1",
+    "tests/race_doppler/caller.c": "a82cc2507e1f0cfb9902344345efad4118ae38943d764ce8ed528304cd032a7d",
     "tests/font_scan/contract.py": "cbf095437b152f8ff33f0a735545b43c35afc7266c56aa34692858ef423128f4",
     "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
     "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
@@ -43,13 +43,13 @@
     "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
   },
   "review": {
-    "commit": "9f1254fa9a143a57de06db71db652d75ac45ef7a",
+    "commit": "45150c92bc81d1815958a1ca1e936721819859d9",
     "source_snapshot_kind": "tree",
-    "source_ref": "refs/candidates/refresh-race-doppler-v1/9f1254fa9a143a57de06db71db652d75ac45ef7a",
-    "result": "build/race-doppler/57c4d955467f43d8974d8bf43c947aab/result.json",
-    "result_sha256": "bd3390fe3f853674b830fbbce5a4bd6ea81bed7ec18f75e7c04afb2f3fb19750",
-    "owner_sha256": "14947482a02d484c09d2b252d9d989c1f7694c4bb50268fedb18f2813f4bd324",
-    "link_report_sha256": "f5ee0b63f498b48c7ab40cab9f6470f6a6b8d2330c77ba87e0a42189f9d88005",
+    "source_ref": "refs/candidates/rename-small-and-race-v1",
+    "result": "build/race-doppler/0aa6aefafacf49fb919e9c89ec255ece/result.json",
+    "result_sha256": "cd2da020bf3365b70065141949e26c8fed464f76757bd990f10b3acd1199f087",
+    "owner_sha256": "1f7159051933f308cd75acd230c9308dc6456dfa28527de6e5e85925ebc73526",
+    "link_report_sha256": "b6f8dce9c04496db2136995069892bde2775574d5d96984d89de5909a102a6ff",
     "cases_sha256": "04255c1eb789c783d7e0fc7d835e5b55c5043219470d072ffc2ff0a80fc22f9e",
     "cases": 6096,
     "mutation_detections": 4248,
@@ -57,5 +57,6 @@
       "candidate": 0,
       "negative": 181
     }
-  }
+  },
+  "baseline_symbol": "sub_0042AA00"
 }

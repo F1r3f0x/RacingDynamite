@@ -33,7 +33,7 @@ int main(void)
     particle->field_24 = 4096;
     particle->field_28 = 512;
 
-    sub_00434190();
+    Race_UpdateSceneryParticles();
     if (descriptors[1].runtime_state != 1 || cells[1] != &point ||
         point.spatial_link != (uint32_t)&other || point.position_x != 300 ||
         point.position_y != -7 || point.position_z != 1)
@@ -41,7 +41,7 @@ int main(void)
     if (point.option_a != 200 || !point.mesh || point.mesh->vertex_count != 1)
         ExitProcess(43);
 
-    sub_00434190();
+    Race_UpdateSceneryParticles();
     if (descriptors[1].runtime_state || cells[1] != &other || particle->type ||
         descriptors[1].object != &point || point.spatial_link != (uint32_t)&other ||
         point.position_x != 301 || particle->vel_y != -10 || particle->pos_z != 1018 ||

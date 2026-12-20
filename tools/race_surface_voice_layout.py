@@ -21,9 +21,9 @@ FIELDS = {
 
 # Original instruction operand RVAs that address the common 228-byte backing.
 MATERIAL_READS = {
-    '_sub_0042BC80': (0x2bc80, 9816, ((0x2bcb5, 0), (0x2caf5, 152), (0x2cb7e, 152),
+    '_Race_UpdateVehicleEffects': (0x2bc80, 9816, ((0x2bcb5, 0), (0x2caf5, 152), (0x2cb7e, 152),
                                        (0x2cb9e, 192), (0x2d042, 152), (0x2d062, 192), (0x2d0f4, 0))),
-    '_sub_004338D0': (0x338d0, 1727, ((0x33929, 120),)),
+    '_Race_SpawnLandingPuffParticles': (0x338d0, 1727, ((0x33929, 120),)),
 }
 
 

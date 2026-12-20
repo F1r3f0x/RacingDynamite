@@ -1,4 +1,4 @@
-"""Differential contract for sub_00441390 (input.c)."""
+"""Differential contract for Input_PollJoystickControls (input.c)."""
 import hashlib
 from pathlib import Path
 import struct
@@ -78,8 +78,8 @@ CALLS = {
     '_Race_PlaySpatialSound': 0x43e710,
     '_Random_GetUnitFloat': 0x446180,
     '__ftol': FTOL,
-    '_sub_00442030': 0x442030,
-    '_sub_00444E20': 0x444e20,
+    '_Race_ApplyVehicleControlSink': 0x442030,
+    '_Race_SelectAutomaticGear': 0x444e20,
 }
 
 CASES = [
@@ -192,7 +192,7 @@ if __name__ == '__main__':
     oracle = JoystickPollOracle()
     owner = 'decomp/src/input.c'
     run_contract_v2(
-        'input-joystick-poll-v1', owner, owner, '_sub_00441390',
+        'input-joystick-poll-v1', owner, owner, '_Input_PollJoystickControls',
         Path(__file__).with_name('caller.c'), oracle,
         {'negative': ('    g_inputJoystickPreviousY = value;\n    if (steering != 1) goto joystick_results;',
                       'g_inputJoystickPreviousY = value;',

@@ -5,8 +5,8 @@
 #include "race_ghost_motion.h"
 #include "crt_fmod.h"
 /* Authenticated void cdecl callees; bodies remain unsourced, not stubbed. */
-void sub_00432F20(void);
-void sub_00434840(void);
-void sub_00435350(void);
+void Race_SpawnWaterSplashParticles(void);
+void Race_UpdateWeatherGeometry(void);
+void Race_UpdateVehicleVisualEffects(void);
 extern volatile int32_t g_variable553280;
 #endif

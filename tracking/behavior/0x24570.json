@@ -1,6 +1,6 @@
 {
   "rva": 148848,
-  "symbol": "sub_00424570",
+  "symbol": "Race_UpdateVehiclePhysics",
   "owner": "decomp/src/race_physics_tick.c",
   "form": "c",
   "verdict": "accepted",
@@ -13,8 +13,8 @@
     "End-to-end gameplay and unmasked x87 exception traps."
   ],
   "fixtures": {
-    "tests/race_physics_tick/run.py": "cec8853d1f123e1fc8de757859045f7d735ae8216ba02abf5098f8269e6b391e",
-    "tests/race_physics_tick/caller.c": "a204ea3b65245fc34e80506bbfa62deb893b05cd3c54a615320e3a49d8de2ba6",
+    "tests/race_physics_tick/run.py": "9c9fe4315eaa4ed53262b36185155face07fe03cb629eb9da65ee68faadf8095",
+    "tests/race_physics_tick/caller.c": "103348466f93dc7bce497c0d9297f745e779b8adcd028aa0cd5d5e440f2701e5",
     "tests/integer_edges/run.py": "358d6a88b96fca49e4da817f5f6766bd7e94ef09abccff1404cb66cbf3b25dfb",
     "tests/font_scan/contract.py": "cbf095437b152f8ff33f0a735545b43c35afc7266c56aa34692858ef423128f4",
     "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
@@ -27,13 +27,13 @@
     "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
   },
   "review": {
-    "commit": "b0f9f996a79b61400ffc40f0c3a572819d3a0169",
+    "commit": "45150c92bc81d1815958a1ca1e936721819859d9",
     "source_snapshot_kind": "tree",
-    "source_ref": "refs/candidates/physics-24570-v1",
-    "result": "build/race-physics-tick/947caf132fc445e29e19816dd641d0b3/result.json",
-    "result_sha256": "a242313d14b0d97bbe6e6a18b2c6228dfb0cbd55025d006d2bf3e944b0342efa",
-    "owner_sha256": "dff7b4d1cd594f18441ac29dc19902585aa51f92b5fe70b1f7fce1b7e07357d2",
-    "link_report_sha256": "1bb7cd9822216c915c9cc4a5fd948d6f4647d6e887f0ae11323797b6debbf575",
+    "source_ref": "refs/candidates/rename-small-and-race-v1",
+    "result": "build/race-physics-tick/ffafe1a2d7cc44d895dad4152d100d49/result.json",
+    "result_sha256": "7895694530af427e28e2e524e52ff0de9e977abe8ad081c22edc564fbc280906",
+    "owner_sha256": "f8adc9291d6f63946ebb789563164b796916e2a157dd86bd4ce8d0178a0c1500",
+    "link_report_sha256": "b6f8dce9c04496db2136995069892bde2775574d5d96984d89de5909a102a6ff",
     "cases_sha256": "3af8ddc49a69d31d4e5f748ce375bcd03ddd267438b7e2872b6809467a29879f",
     "cases": 15,
     "mutation_detections": 15,
@@ -41,5 +41,6 @@
       "candidate": 0,
       "negative": 86
     }
-  }
+  },
+  "baseline_symbol": "sub_00424570"
 }

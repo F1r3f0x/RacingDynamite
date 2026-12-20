@@ -20,6 +20,6 @@ typedef char ResultsSpeed44[(sizeof(ResultsSpeedFrame)==44)?1:-1];
 typedef char ResultsSpeedText32[(offsetof(ResultsSpeedFrame,text)==32)?1:-1];
 typedef char ResultsFont1600[(sizeof(FontSlot)==1600 && offsetof(FontSlot,alignment)==4)?1:-1];
 typedef char ResultsNoExtendedC[(sizeof(long double)==8)?1:-1];
-void sub_0043C3C0(void);
-void sub_00440840(int32_t player_index);
+void Race_DrawResultsPrompt(void);
+void Race_DrawSpeedometer(int32_t player_index);
 #endif

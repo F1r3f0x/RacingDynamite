@@ -96,11 +96,11 @@ def verify_asset_directories(original, linked, symbols, functions):
     consumers = {
         '_Race_InitGraphicsScene': ((0x3e2cc, 0), (0x3e2e9, 0), (0x3e2ff, 8)),
         '_Race_LoadMeshFiles': ((0x19c77, cars),),
-        '_sub_00419D10': ((0x19d97, cars), (0x1a5c3, cars)),
-        '_sub_0041AC40': tuple((site, fonts) for site in (
+        '_Race_LoadTexturePages': ((0x19d97, cars), (0x1a5c3, cars)),
+        '_Race_LoadHudFonts': tuple((site, fonts) for site in (
             0x1ac4a, 0x1ace2, 0x1ad29, 0x1ad70, 0x1adb7,
             0x1adfe, 0x1ae45, 0x1ae8c, 0x1aed3, 0x1af1a)),
-        '_sub_0041F9B0': ((0x1fbb5, names_offset), (0x1fbbb, cars), (0x1fc08, names_offset), (0x1fc0e, cars)),
+        '_Race_InitSoundSystem': ((0x1fbb5, names_offset), (0x1fbbb, cars), (0x1fc08, names_offset), (0x1fc0e, cars)),
     }
     size = 64 + 2 * 32 + 11 * 9
     original_start = 0x4949f0
@@ -158,7 +158,7 @@ def verify_spline_path_pointers(original, linked, symbols, functions):
         if not symbol or symbol['owner'] != owner or symbol['function']:
             raise ValueError('Incorrect writable filename owner: ' + name)
         positions.append(symbol['address'])
-    consumer, = (f for f in functions if f['symbol'] == '_sub_00419260')
+    consumer, = (f for f in functions if f['symbol'] == '_Race_LoadSavedSettings')
     for pe, addresses in ((orig, [va for _, _, va in declarations]), (candidate, positions)):
         scales, test, settings, tracks, dump, filename = addresses
         if (test - scales, settings - test, tracks - settings) != (228, 4, 8):
@@ -209,9 +209,9 @@ def verify_ai_tuning(original, linked, symbols, functions):
     actual = operands(candidate, start)
     records = {f['symbol']: f for f in functions}
     for name, rva, extent, count in (
-            ('_sub_004134E0', 0x134e0, 5749, 22),
-            ('_sub_00414E40', 0x14e40, 4164, 19),
-            ('_sub_004196A0', 0x196a0, 547, 1)):
+            ('_Race_UpdateAiController', 0x134e0, 5749, 22),
+            ('_Race_LoadTrackSplines', 0x14e40, 4164, 19),
+            ('_Race_SetupAiOpponents', 0x196a0, 547, 1)):
         entry = records[name]
         rebuilt = entry['linked_va'] - candidate.OPTIONAL_HEADER.ImageBase
         sites = [r for r in expected if rva <= r <= rva + extent - 4]

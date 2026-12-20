@@ -4,7 +4,7 @@
 #include "race_vehicle_object_update.h"
 /* Existing race-owned storage. This owner adds no racer/mesh/scratch arena. */
 extern volatile SceneryParticle g_raceParticleScratch;
-uint32_t sub_00434380(const SceneryParticle *particle);
+uint32_t Race_PublishSceneryParticle(const SceneryParticle *particle);
 /* Type9 uses texture3, initial frame0, step358 and lifetime31. Its last
  * update reads rectangle floor(31*358/1024)=10, before retiring the particle. */
 extern int32_t g_raceCheckpointTextureRects[16][4];
@@ -21,5 +21,5 @@ typedef char RaceWreck7QuadFrame72[(offsetof(SceneryParticle, field_48) == 72) ?
 typedef char RaceWreck7QuadStep76[(offsetof(SceneryParticle, field_4c) == 76) ? 1 : -1];
 typedef char RaceWreck7QuadAge80[(offsetof(SceneryParticle, life) == 80) ? 1 : -1];
 typedef char RaceWreck7QuadLifetime84[(offsetof(SceneryParticle, field_54) == 84) ? 1 : -1];
-void sub_004307B0(SceneryParticle *particle, int32_t slot);
+void Race_UpdateWreckParticleType7(SceneryParticle *particle, int32_t slot);
 #endif

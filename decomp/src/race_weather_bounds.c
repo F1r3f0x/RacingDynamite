@@ -25,10 +25,10 @@ typedef char WeatherPosition364[(offsetof(RaceWeatherRacerView, track_position) 
     else if (g_ActiveVehicleIndex == 1 && g_IsSplitScreen == 1) g_WeatherActive[1] = (value); \
 } while (0)
 
-/* @original sub_00434580 (IGN_WIN.EXE @ 0x00434580, original source unknown)
+/* @original Race_UpdateWeatherBounds (IGN_WIN.EXE @ 0x00434580, original source unknown)
  * Test clearing separately even after enabling. A flag can alias the position.
  */
-void sub_00434580(void)
+void Race_UpdateWeatherBounds(void)
 {
     uint32_t offset;
     int32_t position;

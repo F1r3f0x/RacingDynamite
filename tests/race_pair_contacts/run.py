@@ -1,4 +1,4 @@
-"""Differential contract for sub_0040F050 (race.c vehicle-vs-vehicle quad contacts)."""
+"""Differential contract for Race_FindVehiclePairContacts (race.c vehicle-vs-vehicle quad contacts)."""
 import hashlib
 from pathlib import Path
 import struct
@@ -34,8 +34,8 @@ DATA = {
 }
 CALLS = {
     '_Menu_SignDouble': 0x40ffa0,
-    '_sub_0040EC20': 0x40ec20,
-    '_sub_0040FEE0': 0x40fee0,
+    '_Race_ResolveVehiclePairResponse': 0x40ec20,
+    '_Race_TransformFourPoints': 0x40fee0,
 }
 
 CASES = [
@@ -125,10 +125,10 @@ if __name__ == '__main__':
     oracle = PairContactsOracle()
     owner = 'decomp/src/race.c'
     run_contract_v2(
-        'race-pair-contacts-v1', owner, owner, '_sub_0040F050',
+        'race-pair-contacts-v1', owner, owner, '_Race_FindVehiclePairContacts',
         Path(__file__).with_name('caller.c'), oracle,
         {'negative': (
-            '    sub_0040FEE0((RaceDynamicsCameraView *)b, 1.0);\n    return 1;',
+            '    Race_TransformFourPoints((RaceDynamicsCameraView *)b, 1.0);\n    return 1;',
             '    return 1;',
             '    return 0;',
         )},

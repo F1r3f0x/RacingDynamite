@@ -1,6 +1,6 @@
 {
   "rva": 110448,
-  "symbol": "sub_0041AF70",
+  "symbol": "Race_LoadHudOverlays",
   "owner": "decomp/src/race_hud_load.c",
   "form": "c",
   "verdict": "accepted",
@@ -13,8 +13,8 @@
     "Full game startup, rendering, and gameplay."
   ],
   "fixtures": {
-    "tests/race_hud_overlays/run.py": "c299cf6a596ff522ba98772587890a4a5dd7571a0853d95b3ecd45d833daf390",
-    "tests/race_hud_overlays/caller.c": "5f7fb6bb650841d8430ccf85a1f559b7a5340cb8d7d894e476431f68420d91b2",
+    "tests/race_hud_overlays/run.py": "3bb11132b8f71c664bfe383846bd8616def5f7c4416cbabe4e101a4c0225089f",
+    "tests/race_hud_overlays/caller.c": "84f3a3c559bb2fe28f463a1730e11f232b67665a839e8fbd0d720473bb189e3e",
     "tests/integer_edges/run.py": "358d6a88b96fca49e4da817f5f6766bd7e94ef09abccff1404cb66cbf3b25dfb",
     "tests/font_scan/contract.py": "cbf095437b152f8ff33f0a735545b43c35afc7266c56aa34692858ef423128f4",
     "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
@@ -27,13 +27,13 @@
     "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
   },
   "review": {
-    "commit": "75ccdef0cbda35729a7d0574c30686fa2a1ae97a",
+    "commit": "45150c92bc81d1815958a1ca1e936721819859d9",
     "source_snapshot_kind": "tree",
-    "source_ref": "refs/candidates/race-hud-overlays-v1",
-    "result": "build/race-hud-overlays/5a674bcab2614367b201f91666352c3e/result.json",
-    "result_sha256": "922719e5dcc4e543d81461e5cf7fb7fb1ad98da3607bd7b9bea9e0d309c438c1",
-    "owner_sha256": "c24189c3763c0edf8a2ef7d2a0fffd04bed734a95c13d5f3e126b8913f0287ea",
-    "link_report_sha256": "08dfd5390427206c59aeee2e18025123a81ff8b35503b4a36dd3a30392d2fd87",
+    "source_ref": "refs/candidates/rename-small-and-race-v1",
+    "result": "build/race-hud-overlays/42f42068de6b4fcaa420b15e5da18445/result.json",
+    "result_sha256": "ac4259ea542a575852e07b139a49735e43fd19445226cb1c5e6267f4c3e0a666",
+    "owner_sha256": "bcae2e109e83a2da5e2bb1f1e58592f54fd58f3b7013d40a11c457aef3a25fe9",
+    "link_report_sha256": "b6f8dce9c04496db2136995069892bde2775574d5d96984d89de5909a102a6ff",
     "cases_sha256": "937f579401bc1faa634acfaafc2902fdc1838995b881ddd572d0d946ff6b1970",
     "cases": 7,
     "mutation_detections": 1,
@@ -41,5 +41,6 @@
       "candidate": 0,
       "negative": 86
     }
-  }
+  },
+  "baseline_symbol": "sub_0041AF70"
 }

@@ -18,7 +18,7 @@ def native_inputs(root):
  return out
 
 def caller_boundaries(raw):
- fn=Coff(raw).function('_sub_00442030');code,refs=fn;md=Cs(CS_ARCH_X86,CS_MODE_32);ins=list(md.disasm(code,0));assert sum(i.size for i in ins)==len(code);out=[]
+ fn=Coff(raw).function('_Race_ApplyVehicleControlSink');code,refs=fn;md=Cs(CS_ARCH_X86,CS_MODE_32);ins=list(md.disasm(code,0));assert sum(i.size for i in ins)==len(code);out=[]
  for symbol in ['_Race_UpdateVehicleCamera','_Race_UpdateCameraSmoothing']:
   off=next(off for off,name,kind in refs if name==symbol and kind==20);at=off-1
   assert code[at:at+1]==b'\xe8' and code[off+4:off+7]==b'\x83\xc4\x04'

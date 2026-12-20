@@ -29,7 +29,7 @@ int main(void)
     g_raceSetting527F20 = 3;
     g_raceSetting54F958 = 0x21fffe;
     g_raceSoundInit5530D0.reserved_0a = 0x4729;
-    sub_0041F9B0();
+    Race_InitSoundSystem();
     ExitProcess(44);
     return 44;
 }

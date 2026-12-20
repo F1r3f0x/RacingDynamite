@@ -6,9 +6,9 @@
       "header": "decomp/include/input.h",
       "symbol_prefixes": [
         "Input_",
-        "sub_00420E60",
-        "sub_00421BC0",
-        "sub_00441390"
+        "Input_DispatchActiveControl",
+        "Input_ApplyKeyboardVehicleControls",
+        "Input_PollJoystickControls"
       ],
       "responsibility": "Verified Windows keyboard setup, polling, timers and keyboard/joystick game consumers",
       "state": [
@@ -706,63 +706,63 @@
       "header": "decomp/include/race.h",
       "symbol_prefixes": [
         "Race_",
-        "sub_00419260",
-        "sub_00418DD0",
-        "sub_00418650",
-        "sub_00419D10",
-        "sub_0042BC20",
-        "sub_00433F90",
-        "sub_00434380",
-        "sub_004333E0",
-        "sub_004338D0",
-        "sub_00444450",
-        "sub_00443320",
-        "sub_00443640",
-        "sub_00442EC0",
-        "sub_00444E20",
-        "sub_00444FA0",
-        "sub_004452C0",
-        "sub_00442670",
-        "sub_00442030",
-        "sub_0042E860",
-        "sub_0042E2E0",
-        "sub_0042E5A0",
-        "sub_0042EA60",
-        "sub_00431D00",
-        "sub_00432BB0",
-        "sub_0042FC80",
-        "sub_00430300",
-        "sub_0042ED60",
-        "sub_0043D540",
-        "sub_00435350",
-        "sub_00432F20",
-        "sub_00434840",
-        "sub_00434190",
-        "sub_0042AA00",
-        "sub_00444890",
-        "sub_0042B5D0",
-        "sub_0042ACB0",
-        "sub_0042A8D0",
-        "sub_004295E0",
-        "sub_004292C0",
-        "sub_00432040",
-        "sub_00429A40",
-        "sub_004290A0",
-        "sub_00429280",
-        "sub_00435910",
-        "sub_00423EA0",
-        "sub_00423F00",
-        "sub_0040FEE0",
-        "sub_004242B0",
-        "sub_00445C10",
-        "sub_00423AA0",
-        "sub_00423F70",
-        "sub_00423620",
-        "sub_0040E6B0",
-        "sub_0040EC20",
-        "sub_0040F050",
-        "sub_0040F6F0",
-        "sub_0040F960"
+        "Race_LoadSavedSettings",
+        "Race_LoadTrackAssets",
+        "Race_DrawLoadingScreen",
+        "Race_LoadTexturePages",
+        "Race_DispatchVehicleEffects",
+        "Race_SpawnTireSmokeParticles",
+        "Race_PublishSceneryParticle",
+        "Race_SpawnDirtParticles",
+        "Race_SpawnLandingPuffParticles",
+        "Race_SpawnPeriodicExhaustParticles",
+        "Race_PlayAttachedBurstVoice",
+        "Race_UpdateVehicleTransition",
+        "Race_UpdateVehicleTransitionParent",
+        "Race_SelectAutomaticGear",
+        "Race_UpdateSurfaceVoice",
+        "Race_UpdateEngineVoice",
+        "Race_UpdateVehiclePowertrain",
+        "Race_ApplyVehicleControlSink",
+        "Race_UpdatePointParticleType2",
+        "Race_UpdateSpriteParticleType1",
+        "Race_UpdateSpriteParticleType4",
+        "Race_UpdateMeshParticleType8",
+        "Race_UpdateSnapshotQuadParticleType9",
+        "Race_UpdateAttachedSpriteParticleType11",
+        "Race_UpdateFlyingPartParticleType5",
+        "Race_UpdatePaletteParticleType6",
+        "Race_UpdateMovingParticleType3",
+        "Race_UpdateVehicleObjects",
+        "Race_UpdateVehicleVisualEffects",
+        "Race_SpawnWaterSplashParticles",
+        "Race_UpdateWeatherGeometry",
+        "Race_UpdateSceneryParticles",
+        "Race_UpdateDynamicSourceVolumes",
+        "Race_SpawnEliminationParticles",
+        "Race_SpawnScenerySourceParticles",
+        "Race_SpawnEnvironmentalParticles",
+        "Race_ReflectVelocityOnNormal",
+        "Race_FindPolygonEdgeContacts",
+        "Race_SolveCollisionImpulse",
+        "Race_UpdateWreckParticle",
+        "Race_UpdateCheckpointCollisions",
+        "Race_TestSegmentIntersection",
+        "Race_ComputeHeadingAngle",
+        "Race_ResetVehicleToRoad",
+        "Race_HandleVehicleLanding",
+        "Race_UpdateCameraTracking",
+        "Race_TransformFourPoints",
+        "Race_CaptureImpactParticles",
+        "Race_CaptureGhostFrame",
+        "Race_IntegrateVerticalBody",
+        "Race_ClampBodyAcceleration",
+        "Race_UpdateElimination",
+        "Race_IntegrateVehicleDynamics",
+        "Race_ResolveVehiclePairResponse",
+        "Race_FindVehiclePairContacts",
+        "Race_ApplySceneCollisionResponse",
+        "Race_FindSegmentQuadContacts"
       ],
       "responsibility": "Verified Windows in-race state, HUD layout selection and notifications, lap timing, and gameplay orchestration",
       "state": [
@@ -981,10 +981,10 @@
         "Gfx_DrawListDispatch",
         "Gfx_DrawDispatch",
         "Gfx_HandleOpDispatch",
-        "Gfx_UninstalledDispatch_56D60",
-        "Gfx_UninstalledDispatch_56D80",
-        "Gfx_UninstalledDispatch_56D90",
-        "Gfx_UninstalledDispatch_56DB0",
+        "Gfx_UninstalledSpriteCallback1",
+        "Gfx_UninstalledSpriteCallback2",
+        "Gfx_UninstalledSpriteCallback3",
+        "Gfx_UninstalledSpriteCallback4",
         "Gfx_ImageOpDispatch",
         "Gfx_CreateDescriptorDispatch",
         "Gfx_FreeDescriptorDispatch",
@@ -1270,7 +1270,7 @@
       "source": "decomp/src/race_midpoint.c",
       "header": "decomp/include/race_midpoint.h",
       "symbol_prefixes": [
-        "sub_00427D70"
+        "Race_UpdateRacerMidpoint"
       ],
       "responsibility": "Original paired binary64 racer-state averages",
       "state": [
@@ -1287,7 +1287,7 @@
       "source": "decomp/src/lisa_object_visibility.c",
       "header": "decomp/include/lisa_object_visibility.h",
       "symbol_prefixes": [
-        "sub_00447150"
+        "Lisa_RemoveObjectFromCell"
       ],
       "responsibility": "Original visible-object removal from its spatial bucket without deallocation",
       "state": [
@@ -1305,8 +1305,8 @@
       "source": "decomp/src/pos_animation.c",
       "header": "decomp/include/pos_animation.h",
       "symbol_prefixes": [
-        "sub_004356D0",
-        "sub_004357A0"
+        "PosAnim_PrepareKeyframes",
+        "PosAnim_UpdatePlayback"
       ],
       "responsibility": "Original cyclic POS keyframe delta preparation and animated-object playback",
       "state": [
@@ -1324,7 +1324,7 @@
       "source": "decomp/src/track_placements.c",
       "header": "decomp/include/track_placements.h",
       "symbol_prefixes": [
-        "sub_00419A90",
+        "Race_LoadTrackPlacements",
         "Race_LoadMeshFiles",
         "Race_InitTrackModelGroups"
       ],
@@ -1345,7 +1345,7 @@
       "source": "decomp/src/race_countdown.c",
       "header": "decomp/include/race_countdown.h",
       "symbol_prefixes": [
-        "sub_00420D10"
+        "Race_UpdateCountdown"
       ],
       "responsibility": "Original start countdown, split-screen finish and trial-limit update",
       "state": [
@@ -1363,7 +1363,7 @@
       "source": "decomp/src/race_state_reset.c",
       "header": "decomp/include/race_state_reset.h",
       "symbol_prefixes": [
-        "sub_0041FE60"
+        "Race_ResetState"
       ],
       "responsibility": "Original race-state initialization, ordering allocation and joystick enable publication",
       "state": [
@@ -1381,7 +1381,7 @@
       "source": "decomp/src/weather_init.c",
       "header": "decomp/include/weather_init.h",
       "symbol_prefixes": [
-        "sub_0041CEA0"
+        "Race_InitWeather"
       ],
       "responsibility": "Windows weather mesh, descriptor and looping sound initialization",
       "state": [
@@ -1403,8 +1403,8 @@
       "source": "decomp/src/race_teardown.c",
       "header": "decomp/include/race_teardown.h",
       "symbol_prefixes": [
-        "sub_00420870",
-        "sub_004225D0"
+        "Race_Teardown",
+        "Race_SaveSettings"
       ],
       "responsibility": "Windows race resource teardown and packed settings persistence",
       "state": [
@@ -1424,8 +1424,8 @@
       "source": "decomp/src/race_hud_load.c",
       "header": "decomp/include/race_hud_load.h",
       "symbol_prefixes": [
-        "sub_0041AC40",
-        "sub_0041AF70"
+        "Race_LoadHudFonts",
+        "Race_LoadHudOverlays"
       ],
       "responsibility": "Windows HUD glyph/font and overlay bitmap loading",
       "state": [
@@ -1445,7 +1445,7 @@
       "source": "decomp/src/race_sound_init.c",
       "header": "decomp/include/race_sound_init.h",
       "symbol_prefixes": [
-        "sub_0041F9B0"
+        "Race_InitSoundSystem"
       ],
       "responsibility": "Windows race sound initialization, engine curves and persistent voices",
       "state": [
@@ -1466,7 +1466,7 @@
       "source": "decomp/src/race_weather_bounds.c",
       "header": "decomp/include/race_weather_bounds.h",
       "symbol_prefixes": [
-        "sub_00434580"
+        "Race_UpdateWeatherBounds"
       ],
       "responsibility": "Windows per-view weather bounds derived from the active racer track position",
       "state": [
@@ -1483,8 +1483,8 @@
       "source": "decomp/src/race_ghost_motion.c",
       "header": "decomp/include/race_ghost_motion.h",
       "symbol_prefixes": [
-        "sub_00445940",
-        "sub_00420240"
+        "Race_UpdateGhostMotion",
+        "Race_LoadGhostData"
       ],
       "responsibility": "Windows ghost file/mesh loading, recorded descriptor motion and car/wheel polygon animation",
       "state": [
@@ -1507,7 +1507,7 @@
       "source": "decomp/src/race_chase_camera.c",
       "header": "decomp/include/race_chase_camera.h",
       "symbol_prefixes": [
-        "sub_0043C910"
+        "Race_UpdateChaseCamera"
       ],
       "responsibility": "Complete Windows active-racer chase-camera update",
       "state": [
@@ -1525,7 +1525,7 @@
       "source": "decomp/src/race_road_sequence.c",
       "header": "decomp/include/race_road_sequence.h",
       "symbol_prefixes": [
-        "sub_00416250"
+        "Race_BuildRoadSequence"
       ],
       "responsibility": "Windows PLC mesh recentering, placement-to-road lookup and forward/reverse road sequence construction",
       "state": [
@@ -1564,7 +1564,7 @@
       "header": "decomp/include/chunk_input.h",
       "symbol_prefixes": [
         "ChunkInput_",
-        "sub_00468300"
+        "ChunkInput_ParseResourceEntries"
       ],
       "responsibility": "Whole native memory chunk-stack enter/leave/remaining operations and three scalar cursor reads; adjacent texture-list cleanup; complete graphics-resource chunk loader and fixed state; complete resource parser",
       "state": [
@@ -1586,7 +1586,7 @@
       "source": "decomp/src/race_ground_query.c",
       "header": "decomp/include/race_ground_query.h",
       "symbol_prefixes": [
-        "sub_00427DC0",
+        "Race_QueryGroundSurface",
         "RaceGround_"
       ],
       "responsibility": "Complete native visible-track triangle ground query, candidate selection, special-surface packet and racer contact publication",
@@ -1604,7 +1604,7 @@
       "source": "decomp/src/race_vehicle_wreck.c",
       "header": "decomp/include/race_vehicle_wreck.h",
       "symbol_prefixes": [
-        "sub_004307B0",
+        "Race_UpdateWreckParticleType7",
         "RaceWreck7_"
       ],
       "responsibility": "Complete type7 vehicle-wreck lifecycle: descriptor hiding, twelve debris quads, late flying debris, road-centroid return and restored object publication",
@@ -1642,7 +1642,7 @@
       "source": "decomp/src/track_spline_load.c",
       "header": "decomp/include/track_spline_load.h",
       "symbol_prefixes": [
-        "sub_00414E40"
+        "Race_LoadTrackSplines"
       ],
       "responsibility": "Complete native track spline, racer tuning and AI waypoint loader at RVA14E40",
       "state": [
@@ -1660,7 +1660,7 @@
       "source": "decomp/src/race_torque_builder.c",
       "header": "decomp/include/race_torque_builder.h",
       "symbol_prefixes": [
-        "sub_00411DC0"
+        "Race_BuildTorqueCurve"
       ],
       "responsibility": "Complete three-segment native torque-curve polynomial builder734 bytes",
       "state": [
@@ -1678,7 +1678,7 @@
       "source": "decomp/src/race_ai_setup.c",
       "header": "decomp/include/race_ai_setup.h",
       "symbol_prefixes": [
-        "sub_004196A0"
+        "Race_SetupAiOpponents"
       ],
       "responsibility": "Complete547-byte AI vehicle selection, naming and tuning initializer",
       "state": [
@@ -1696,7 +1696,7 @@
       "source": "decomp/src/race_vehicle_setup.c",
       "header": "decomp/include/race_vehicle_setup.h",
       "symbol_prefixes": [
-        "sub_0041D190"
+        "Race_SetupVehicles"
       ],
       "responsibility": "Complete5552-byte model/wheel/torque and live-racer/camera/projection/shadow setup producer",
       "state": [
@@ -1714,8 +1714,8 @@
       "source": "decomp/src/race_dynamics.c",
       "header": "decomp/include/race_dynamics.h",
       "symbol_prefixes": [
-        "sub_004269A0",
-        "sub_00428B90"
+        "Race_ResetVehicleMesh",
+        "Race_CollectClearanceEdges"
       ],
       "responsibility": "Vehicle collision coordinator dependencies and complete mesh-state/track-clearance transitions",
       "state": [
@@ -1751,7 +1751,7 @@
       "source": "decomp/src/race_vehicle_effects.c",
       "header": "decomp/include/race_vehicle_effects.h",
       "symbol_prefixes": [
-        "sub_0042BC80"
+        "Race_UpdateVehicleEffects"
       ],
       "responsibility": "Complete vehicle-effects, skid-ring and linked audio/particle update root",
       "state": [
@@ -1769,7 +1769,7 @@
       "source": "decomp/src/race_ghost_save.c",
       "header": "decomp/include/race_ghost_save.h",
       "symbol_prefixes": [
-        "sub_004222B0"
+        "Race_SaveGhostAndStandings"
       ],
       "responsibility": "Complete ghost-file save, championship accumulation and terminal settings-persistence child of viewport36990",
       "state": [
@@ -1787,8 +1787,8 @@
       "source": "decomp/src/race_results_helpers.c",
       "header": "decomp/include/race_results_helpers.h",
       "symbol_prefixes": [
-        "sub_0043C3C0",
-        "sub_00440840"
+        "Race_DrawResultsPrompt",
+        "Race_DrawSpeedometer"
       ],
       "responsibility": "Complete post-race play-again prompt and live speedometer children beneath remaining viewport UI roots",
       "state": [
@@ -1805,7 +1805,7 @@
       "source": "decomp/src/race_player_hud.c",
       "header": "decomp/include/race_player_hud.h",
       "symbol_prefixes": [
-        "sub_0043EF30"
+        "Race_DrawPlayerHud"
       ],
       "responsibility": "Complete player HUD/render-state root beneath viewport36990",
       "state": [
@@ -1823,7 +1823,7 @@
       "source": "decomp/src/race_results_ui.c",
       "header": "decomp/include/race_results_ui.h",
       "symbol_prefixes": [
-        "sub_00438A60"
+        "Race_UpdateResultsUi"
       ],
       "responsibility": "Complete results and standings UI root beneath viewport36990",
       "state": [
@@ -1841,7 +1841,7 @@
       "source": "decomp/src/race_viewport.c",
       "header": "decomp/include/race_viewport.h",
       "symbol_prefixes": [
-        "sub_00436990"
+        "Race_RenderViewportFrame"
       ],
       "responsibility": "Complete main viewport/render coordinator",
       "state": [
@@ -1859,7 +1859,7 @@
       "source": "decomp/src/race_collision_leaf.c",
       "header": "decomp/include/race_collision_leaf.h",
       "symbol_prefixes": [
-        "sub_00428730"
+        "Race_FindGroundTriangle"
       ],
       "responsibility": "Complete vehicle collision triangle query",
       "state": [
@@ -1877,7 +1877,7 @@
       "source": "decomp/src/race_physics_tick.c",
       "header": "decomp/include/race_physics_tick.h",
       "symbol_prefixes": [
-        "sub_00424570"
+        "Race_UpdateVehiclePhysics"
       ],
       "responsibility": "Complete per-racer physics tick",
       "state": [
@@ -1895,7 +1895,7 @@
       "source": "decomp/src/race_vehicle_contacts.c",
       "header": "decomp/include/race_vehicle_contacts.h",
       "symbol_prefixes": [
-        "sub_00426B40"
+        "Race_ResolveVehicleContacts"
       ],
       "responsibility": "Complete per-racer four-wheel contact, lap/grip, particle and transformed-mesh transitions",
       "state": [
@@ -1915,7 +1915,7 @@
       "source": "decomp/src/race_ai_control.c",
       "header": "decomp/include/race_ai_control.h",
       "symbol_prefixes": [
-        "sub_004134E0"
+        "Race_UpdateAiController"
       ],
       "responsibility": "Complete per-racer track-following and vehicle control decisions",
       "state": [
@@ -1935,7 +1935,7 @@
       "source": "decomp/src/race_collision_coordinator.c",
       "header": "decomp/include/race_collision_coordinator.h",
       "symbol_prefixes": [
-        "sub_00422680"
+        "Race_StepPhysicsFrame"
       ],
       "responsibility": "Complete accumulator-driven vehicle integration/contact/control coordinator",
       "state": [
@@ -2008,7 +2008,7 @@
       "source": "decomp/src/race_easing.c",
       "header": "decomp/include/race_easing_lookup.h",
       "symbol_prefixes": [
-        "sub_004358E0"
+        "Race_LookupEasingSample"
       ],
       "responsibility": "Original unchecked race easing sample lookup and live x87 result",
       "state": [

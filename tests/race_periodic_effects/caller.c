@@ -21,7 +21,7 @@ int main(void)
     *(double *)(s_cams + 0x98) = 0.0;
     *(int32_t *)(s_racers + 0x5a8) = 1;
 
-    sub_00444450();
+    Race_SpawnPeriodicExhaustParticles();
     if (g_raceParticleScratch.field_58 != 50) {
         return 86;
     }

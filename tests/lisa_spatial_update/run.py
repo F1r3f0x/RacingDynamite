@@ -23,7 +23,7 @@ if __name__ == '__main__':
         symbol = '_Lisa_UpdateObjectSpatialGrid'
         function = Coff((directory / 'lisa3d.obj').read_bytes()).function(symbol)
         control = check_linked_call(directory / 'smoke.exe', directory / 'smoke.map', function,
-                                    (directory / 'race.obj').read_bytes(), '_sub_00429A40',
+                                    (directory / 'race.obj').read_bytes(), '_Race_UpdateCheckpointCollisions',
                                     symbol, {}, oracle.bindings, {})
         assert len(control['call_rvas']) == 1
         print(name, control)

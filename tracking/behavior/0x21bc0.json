@@ -1,6 +1,6 @@
 {
   "rva": 138176,
-  "symbol": "sub_00421BC0",
+  "symbol": "Input_ApplyKeyboardVehicleControls",
   "owner": "decomp/src/input.c",
   "form": "c",
   "verdict": "accepted",
@@ -14,22 +14,22 @@
     "Arbitrary stack aliases, unmasked exceptions and fault recovery, full engine sound mixing, hardware joystick input and subsequent physics."
   ],
   "fixtures": {
-    "tests/keyboard_vehicle/run_vehicle.py": "fad1231d2484a0dc1a9654977409296d82da8911120777585cc408ace9f8d3a4",
-    "tests/keyboard_vehicle/controls.py": "af58bfd473a98a293cd2e4770338836d3af88ae5ad70f012c730d121547ca404",
-    "tests/keyboard_vehicle/caller.c": "393046c2a89f62f092f124077322961996359e8fb26678c7a38f82ffbd86f48c",
+    "tests/keyboard_vehicle/run_vehicle.py": "45af31555538a593d903e090dbb88e5180aa81d5db2ae3e9e84afb3fb6194056",
+    "tests/keyboard_vehicle/controls.py": "2e2abc250fc0a5af4174ab1b8f0be5ff3356344a535b2d9bfbf8db7426f065f3",
+    "tests/keyboard_vehicle/caller.c": "b99c50539f37d11412e27b931460ce5245bfc54ec10a57c231eb29b3ff2241b4",
     "tests/font_scan/contract.py": "cbf095437b152f8ff33f0a735545b43c35afc7266c56aa34692858ef423128f4",
     "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
     "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
     "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
   },
   "review": {
-    "commit": "af8cb5192ebe0b862546df81f66139d2fc932052",
+    "commit": "45150c92bc81d1815958a1ca1e936721819859d9",
     "source_snapshot_kind": "tree",
-    "source_ref": "refs/candidates/input-keyboard-vehicle-v1/af8cb5192ebe0b862546df81f66139d2fc932052",
-    "result": "build/input-keyboard-vehicle-contract/30cf23b5e9d24a03a442e87bc180e71e/result.json",
-    "result_sha256": "3d1990a71541af91ab3689c38485cbe2fc6e152eb1f6c4bc178fee7c90a882de",
-    "owner_sha256": "5ce05a1a2470fbc4f5094a0cb722449b44d20829eadc0d8d913897045a7958da",
-    "link_report_sha256": "f753e3749e86d93b28a0414b522bba4013ad32f30fd0aecd71c772d035e535f3",
+    "source_ref": "refs/candidates/rename-small-and-race-v1",
+    "result": "build/input-keyboard-vehicle-contract/75a7c885a0d7469da01fdb3aefde2f10/result.json",
+    "result_sha256": "1cbde6977bd85f0d8981422aaea24409fe5328836121164a0990f900affbfec2",
+    "owner_sha256": "6028db84df3f200e68f951afd87cf07b6f459f7785f4f61ff4630c0a5a2a3958",
+    "link_report_sha256": "b6f8dce9c04496db2136995069892bde2775574d5d96984d89de5909a102a6ff",
     "cases_sha256": "72f0bed2c662b10ee90e816fa7817fe2c6799bd1722c37f5a857925e2739ec80",
     "cases": 412,
     "mutation_detections": 161,
@@ -37,5 +37,6 @@
       "candidate": 0,
       "negative": 41
     }
-  }
+  },
+  "baseline_symbol": "sub_00421BC0"
 }

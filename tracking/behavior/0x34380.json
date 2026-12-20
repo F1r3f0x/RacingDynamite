@@ -1,6 +1,6 @@
 {
   "rva": 213888,
-  "symbol": "sub_00434380",
+  "symbol": "Race_PublishSceneryParticle",
   "owner": "decomp/src/race.c",
   "form": "c",
   "verdict": "accepted",
@@ -16,8 +16,8 @@
     "No subsequent particle updates, rendering, sound, gameplay call counts or race progression."
   ],
   "fixtures": {
-    "tests/race_publisher/run.py": "55daf85a6a5e4ef58df01efbb3087d7531412bac5483cee80313c3531f223054",
-    "tests/race_publisher/caller.c": "2931ab5e086899914f8923d0c9ed6ce6eea98d6b8a2b981091658f0eabb7a674",
+    "tests/race_publisher/run.py": "5eca747a6f43aa1f4a96eafcdb1022b680bbf7a0511d7d260703999151e53891",
+    "tests/race_publisher/caller.c": "0dc897c51c74bc0b3cb9cb6c5a4d181ab409d4de3d68e947d26189440295ecf6",
     "tests/font_scan/contract.py": "cbf095437b152f8ff33f0a735545b43c35afc7266c56aa34692858ef423128f4",
     "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
     "tools/port_harness_v2.py": "6d1d0b94e244847d7cf02e4edf0c2e385d6382aacfc1a9dddf38cfc4b44f2715",
@@ -29,13 +29,13 @@
     "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
   },
   "review": {
-    "commit": "7eb081430b14c991a6917fae9ec0d75d0ef7a039",
+    "commit": "45150c92bc81d1815958a1ca1e936721819859d9",
     "source_snapshot_kind": "tree",
-    "source_ref": "refs/candidates/race-publisher-v1/7eb081430b14c991a6917fae9ec0d75d0ef7a039",
-    "result": "build/race-publisher/8340f4190a854df5945a0f68101face9/result.json",
-    "result_sha256": "c536ec96d30a01f4f9f6ca4996c8bb5390acdc7411428004c6bb2ffec7603880",
-    "owner_sha256": "f1d9e70b278564928430266f795b5d702162a8f8407a85518100abf7149fd25c",
-    "link_report_sha256": "8f1ca4173dfc13c1e3e5642cd584ecb9071bc30b9d4f49fd9e18db09bc743b18",
+    "source_ref": "refs/candidates/rename-small-and-race-v1",
+    "result": "build/race-publisher/9d12b081a546497683f48107af531554/result.json",
+    "result_sha256": "c5481ba313db68a6dd2591184ca2ce4c386e86fd44153c4ab3ef7455c4fa20c4",
+    "owner_sha256": "1f7159051933f308cd75acd230c9308dc6456dfa28527de6e5e85925ebc73526",
+    "link_report_sha256": "b6f8dce9c04496db2136995069892bde2775574d5d96984d89de5909a102a6ff",
     "cases_sha256": "e592d67cd344bfd0b25a7c1025ef3fdf4fe7fd8e0fc907bca69ee2b26ca340e7",
     "cases": 175,
     "mutation_detections": 10,
@@ -43,5 +43,6 @@
       "candidate": 0,
       "negative": 73
     }
-  }
+  },
+  "baseline_symbol": "sub_00434380"
 }

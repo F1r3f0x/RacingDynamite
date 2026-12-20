@@ -1,7 +1,7 @@
 #ifndef IGNITION_RACE_STATE_RESET_H
 #define IGNITION_RACE_STATE_RESET_H
 #include <stdint.h>
-void sub_0041FE60(void);
+void Race_ResetState(void);
 extern volatile uint32_t g_resetShake527F40[2]; /* VA 0x00527F40; observed 8-byte view. */
 extern volatile uint32_t g_resetTrack619310; /* VA 0x00619310; observed 4-byte view. */
 extern volatile uint32_t g_resetBeep563C38; /* VA 0x00563C38; observed 4-byte view. */

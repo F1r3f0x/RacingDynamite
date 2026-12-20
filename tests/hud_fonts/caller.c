@@ -15,7 +15,7 @@ int main(void)
     if(g_variable55307C!=1)ExitProcess(11);
     RACE_LIVE_ALLOCATION_BYTES=(int32_t)0xfffffff0u;
     for(i=0;i<49;++i)g_raceHudAssetHandles[i]=(GfxSpriteHandle *)(uintptr_t)(0xa5000000u+i);
-    sub_0041AC40();
+    Race_LoadHudFonts();
     if((uint32_t)RACE_LIVE_ALLOCATION_BYTES!=16u || !g_pHudFontData525E58)ExitProcess(12);
     for(i=0;i<32;++i)if(g_pHudFontData525E58[i]!=(uint8_t)i)ExitProcess(13);
     for(i=0;i<9;++i){

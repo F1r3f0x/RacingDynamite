@@ -4,7 +4,7 @@
 #include "input_joystick_controls.h"
 
 extern volatile int32_t g_racePowertrainBoostEnabled;
-extern void sub_00442670(int32_t throttle, int32_t mode);
+extern void Race_UpdateVehiclePowertrain(int32_t throttle, int32_t mode);
 
 static uint8_t s_racers[0x484c];
 static uint8_t s_cams[0x1d0];
@@ -27,7 +27,7 @@ int main(void)
     *(int32_t *)(s_racers + 0x27c) = 1;
     *(int32_t *)(s_racers + 0x5a8) = 0;
 
-    sub_00442670(80, 0);
+    Race_UpdateVehiclePowertrain(80, 0);
     if (*(int32_t *)(s_racers + 0x5a8) != 1) {
         return 86;
     }

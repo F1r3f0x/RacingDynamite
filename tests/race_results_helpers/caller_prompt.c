@@ -1,4 +1,4 @@
-/* Native caller for sub_0043C3C0 (results screen prompt & row dispatch). */
+/* Native caller for Race_DrawResultsPrompt (results screen prompt & row dispatch). */
 #include <stdint.h>
 #include <string.h>
 #include "race_results_helpers.h"
@@ -40,7 +40,7 @@ int main(void)
     g_gameWidth553000 = 320;
     g_gameHeight563C10 = 200;
 
-    sub_0043C3C0();
+    Race_DrawResultsPrompt();
     if (g_variable5285C8 != 1)
         return 86;
     if (g_spriteRenderLookup != s_shade)

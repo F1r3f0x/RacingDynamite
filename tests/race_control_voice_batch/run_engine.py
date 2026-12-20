@@ -1,4 +1,4 @@
-"""Differential contract for sub_004452C0 (engine and optional ghost voice update)."""
+"""Differential contract for Race_UpdateEngineVoice (engine and optional ghost voice update)."""
 from pathlib import Path
 import struct
 import sys
@@ -166,7 +166,7 @@ if __name__ == '__main__':
     oracle = EngineVoiceOracle()
     owner = 'decomp/src/race.c'
     run_contract_v2(
-        'race-engine-voice-v1', owner, owner, '_sub_004452C0',
+        'race-engine-voice-v1', owner, owner, '_Race_UpdateEngineVoice',
         Path(__file__).with_name('caller_engine.c'), oracle,
         {'negative': ('if (index > 199) index = 199;', '199) index = 199', '199) index = 198')},
         emulated_entry=CANDIDATE, data_targets=DATA, runtime=oracle.runtime,

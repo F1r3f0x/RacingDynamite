@@ -15,8 +15,8 @@ const volatile double g_countdownFinish479A18 = 120.0;
 typedef char Countdown_DwordSize[(sizeof(uint32_t) == 4) ? 1 : -1];
 typedef char Countdown_DoubleSize[(sizeof(double) == 8) ? 1 : -1];
 
-/* @original sub_00420D10 (IGN_WIN.EXE @ 0x00420D10, original source unknown) */
-void sub_00420D10(void)
+/* @original Race_UpdateCountdown (IGN_WIN.EXE @ 0x00420D10, original source unknown) */
+void Race_UpdateCountdown(void)
 {
     double scaled, finish_timer, now;
     int32_t count;

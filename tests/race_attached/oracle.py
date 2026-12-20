@@ -14,7 +14,7 @@ RVA,SIZE,SHA=0x32bb0,880,'47a9a33ed94c5cf2ee797dccb820cd167819f383923c8d9ef35af3
 RAM,END=0x770000,0x7c0000
 PARTICLE,DESC,OTHER,RACERS,ALTERNATE=0x772000,0x776000,0x777000,0x782000,0x792000
 GEOMETRY,ROOT,ERRORS,RACER_ROOT,WIDTH,HEIGHT=0x528800,0x54f994,0x4993b4,0x5daffc,0x552d80,0x552f5c
-CALLS={'_Lisa_SetDynamicObjectMesh':0x447070,'_Lisa_MoveDynamicObject':0x446eb0,'_Lisa_UpdateObjectSpatialGrid':0x446f30,'_sub_00447150':0x447150,'_Log_Printf':0x45b5c0,'__ftol':0x46950c}
+CALLS={'_Lisa_SetDynamicObjectMesh':0x447070,'_Lisa_MoveDynamicObject':0x446eb0,'_Lisa_UpdateObjectSpatialGrid':0x446f30,'_Lisa_RemoveObjectFromCell':0x447150,'_Log_Printf':0x45b5c0,'__ftol':0x46950c}
 PUBLIC={'_g_sceneryGeometryRecords':GEOMETRY,'_g_pSceneryObjectDescriptors':ROOT,'_g_raceParticleErrors':ERRORS,'_g_pGameRacerStates':RACER_ROOT,'_g_raceProjectionWidth552D80':WIDTH,'_g_raceProjectionHeight552F5C':HEIGHT}
 def db(v):return struct.unpack('<Q',struct.pack('<d',v))[0]
 class Oracle:
@@ -52,7 +52,7 @@ class Oracle:
    if len(self._vms)<4:self._vms[body]=vm
   return vm
  def linked_body(self,raw):
-  code,refs=Coff(raw).function('_sub_00432BB0');bound=bytearray(code)
+  code,refs=Coff(raw).function('_Race_UpdateAttachedSpriteParticleType11');bound=bytearray(code)
   assert {(n,k) for _,n,k in refs}=={(n,20) for n in CALLS}|{(n,6) for n in PUBLIC}
   for off,n,k in refs:
    addend,=struct.unpack_from('<i',code,off)
@@ -169,7 +169,7 @@ class Oracle:
    if (mode=='snapshot-at-render' and name in ('_Lisa_MoveDynamicObject','_Lisa_UpdateObjectSpatialGrid')) or (mode=='snapshot-at-set' and name=='_Lisa_SetDynamicObjectMesh'):
     uc.mem_write(particle+4,words(2,123,456,789,111,222,333,0x7fffffff,-1));trace.append(('child-write','snapshot',particle+4));uc.mem_write(RACER_ROOT,words(ALTERNATE));uc.mem_write(ROOT,words((OTHER-slot*32)&0xffffffff));trace.append(('child-write','roots',OTHER))
    if mode=='redirect-at-set' and name=='_Lisa_SetDynamicObjectMesh':uc.mem_write(ROOT,words((OTHER-slot*32)&0xffffffff));trace.append(('child-write','root',OTHER))
-   if mode=='type-at-hide' and name=='_sub_00447150':uc.mem_write(particle,words(12345));trace.append(('child-write','type',12345))
+   if mode=='type-at-hide' and name=='_Lisa_RemoveObjectFromCell':uc.mem_write(particle,words(12345));trace.append(('child-write','type',12345))
    result=c.get('update_result',0) if name=='_Lisa_UpdateObjectSpatialGrid' else (0x89abcdef^call_count)
    uc.reg_write(UC_X86_REG_EFLAGS,0x202|(c.get('child_flags',0)&0x8d5));uc.reg_write(UC_X86_REG_EAX,result&0xffffffff);uc.reg_write(UC_X86_REG_ECX,0xdead0123);uc.reg_write(UC_X86_REG_EDX,0xbeef4567)
    uc.reg_write(UC_X86_REG_ESP,sp+4);uc.reg_write(UC_X86_REG_EIP,int.from_bytes(uc.mem_read(sp,4),'little'))

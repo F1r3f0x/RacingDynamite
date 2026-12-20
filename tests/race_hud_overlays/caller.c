@@ -31,7 +31,7 @@ int main(void)
     g_raceHudAssetSourceA = 0;
     g_raceHudAlternateSource = 0;
 
-    sub_0041AF70();
+    Race_LoadHudOverlays();
     if (!g_raceHudAlternateSource) return 86;
     if (g_raceHudAlternateSource == g_raceHudAssetSourceA) return 86;
     if (RACE_LIVE_ALLOCATION_BYTES != 32) return 87;

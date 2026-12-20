@@ -1,4 +1,4 @@
-"""Differential contract for sub_00426B40 (race_vehicle_contacts.c)."""
+"""Differential contract for Race_ResolveVehicleContacts (race_vehicle_contacts.c)."""
 import hashlib
 from pathlib import Path
 import struct
@@ -94,8 +94,8 @@ DATA = {
 
 CALLS = {
     '_Menu_RaycastSpatialGrid': 0x412fc0,
-    '_sub_00427DC0': 0x427dc0,
-    '_sub_00434380': 0x434380,
+    '_Race_QueryGroundSurface': 0x427dc0,
+    '_Race_PublishSceneryParticle': 0x434380,
     '_Random_GetUnitFloat': 0x446180,
     '_Race_PlaySpatialSound': 0x43e710,
     '_Lisa_SetDynamicObjectMesh': 0x447070,
@@ -335,7 +335,7 @@ if __name__ == '__main__':
     oracle = ContactsOracle()
     owner = 'decomp/src/race_vehicle_contacts.c'
     run_contract_v2(
-        'race-vehicle-contacts-v1', owner, owner, '_sub_00426B40',
+        'race-vehicle-contacts-v1', owner, owner, '_Race_ResolveVehicleContacts',
         Path(__file__).with_name('caller.c'), oracle,
         {'negative': (
             '            g_physicsTransformSoundCooldown = 0x0f;',

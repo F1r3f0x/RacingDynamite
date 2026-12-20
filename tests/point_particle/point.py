@@ -23,7 +23,7 @@ class PointOracle(OriginalImage):
         assert self.image[SCALE - BASE:SCALE - BASE + 8] == struct.pack('<d', 1 / 1024)
         assert self.image[ERRORS - BASE + 36:ERRORS - BASE + 71] == b'FEL VID LI_MOVEOBJECT HANDLE PLOT\n\0'
         self.targets = dict(_Lisa_SetDynamicObjectMesh=SET, _Lisa_MoveDynamicObject=PLACE,
-                            _Lisa_UpdateObjectSpatialGrid=UPDATE, _sub_00447150=HIDE,
+                            _Lisa_UpdateObjectSpatialGrid=UPDATE, _Lisa_RemoveObjectFromCell=HIDE,
                             _Log_Printf=LOG, __ftol=FTOL)
         self.bindings = dict(_g_sceneryGeometryRecords=GEOMETRY, _g_pSceneryObjectDescriptors=DESCRIPTORS,
                              _g_raceParticleErrors=ERRORS, _g_racePointParticleScale=SCALE)

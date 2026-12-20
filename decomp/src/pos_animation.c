@@ -9,8 +9,8 @@ extern uint8_t * volatile g_raceTrackPositions553064; /* VA 0x00553064; race own
 typedef char Pos_WordSize[(sizeof(uint32_t) == 4) ? 1 : -1];
 typedef char Pos_PointerSize[(sizeof(void *) == 4) ? 1 : -1];
 
-/* @original sub_004356D0 (IGN_WIN.EXE @ 0x004356D0) */
-void sub_004356D0(void)
+/* @original PosAnim_PrepareKeyframes (IGN_WIN.EXE @ 0x004356D0) */
+void PosAnim_PrepareKeyframes(void)
 {
     int32_t i;
 
@@ -54,8 +54,8 @@ typedef char Pos_DescriptorAngle[(offsetof(LisaObjectDescriptor, parameter_x) ==
 enum { PosDescriptorStride = sizeof(LisaObjectDescriptor) };
 char g_posAnimateMoveError[] = "FEL VID LI_MOVEOBJECT ANIM OBJ\n"; /* VA 0x004994AC */
 
-/* @original sub_004357A0 (IGN_WIN.EXE @ 0x004357A0) */
-void sub_004357A0(void)
+/* @original PosAnim_UpdatePlayback (IGN_WIN.EXE @ 0x004357A0) */
+void PosAnim_UpdatePlayback(void)
 {
     int32_t i;
 

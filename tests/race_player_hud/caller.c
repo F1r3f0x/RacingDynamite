@@ -20,7 +20,7 @@ static int32_t s_coords[32];
 static int32_t s_assets[160];
 static int s_clip_calls;
 static int s_draw_calls;
-static void (*volatile s_keep_hud)(int32_t, uint32_t) = sub_0043EF30;
+static void (*volatile s_keep_hud)(int32_t, uint32_t) = Race_DrawPlayerHud;
 
 static int fail(int code) { (void)code; return 86; }
 
@@ -88,7 +88,7 @@ int main(void)
 
     s_clip_calls = 0;
     s_draw_calls = 0;
-    sub_0043EF30(0, 0);
+    Race_DrawPlayerHud(0, 0);
     if (s_clip_calls != 1) return fail(3);
     if (s_draw_calls < 4) return fail(4);
     if (s_pkt[0] != 0xf || s_pkt[10] != 0xd7) return fail(5);

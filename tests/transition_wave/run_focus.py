@@ -21,7 +21,7 @@ CONTROLS = {
                                     '0xfc', '0xf8'), 56, '2 2'),
 }
 CHECK = leaf.check_linked_call
-CALLERS = {LEADER: ('decomp/src/race_viewport.c', '_sub_00436990'),
+CALLERS = {LEADER: ('decomp/src/race_viewport.c', '_Race_RenderViewportFrame'),
            INTRO: ('decomp/src/race.c', '_Focus_TestCamera')}
 
 

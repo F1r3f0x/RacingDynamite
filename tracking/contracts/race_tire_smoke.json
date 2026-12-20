@@ -1,7 +1,7 @@
 {
   "race-tire-smoke-v1": {
     "rva": "0x33f90",
-    "coff_symbol": "_sub_00433F90",
+    "coff_symbol": "_Race_SpawnTireSmokeParticles",
     "runner": "tests/race_tire_smoke/run.py",
     "fixtures": [
       "tests/race_tire_smoke/caller.c",

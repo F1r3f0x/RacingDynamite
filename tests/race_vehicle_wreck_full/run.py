@@ -1,4 +1,4 @@
-"""Differential contract for sub_00432040 (race.c vehicle wreck/crash timeline)."""
+"""Differential contract for Race_UpdateWreckParticle (race.c vehicle wreck/crash timeline)."""
 import hashlib
 from pathlib import Path
 import struct
@@ -68,10 +68,10 @@ CALLS = {
     '_Race_PlaySpatialSound': 0x43e710,
     '_Random_GetUnitFloat': 0x446180,
     '__ftol': FTOL,
-    '_sub_00434380': 0x434380,
-    '_sub_004358E0': 0x4358e0,
-    '_sub_0043D540': 0x43d540,
-    '_sub_00447150': 0x447150,
+    '_Race_PublishSceneryParticle': 0x434380,
+    '_Race_LookupEasingSample': 0x4358e0,
+    '_Race_UpdateVehicleObjects': 0x43d540,
+    '_Lisa_RemoveObjectFromCell': 0x447150,
 }
 
 CASES = [
@@ -195,7 +195,7 @@ if __name__ == '__main__':
     oracle = VehicleWreckOracle()
     owner = 'decomp/src/race.c'
     run_contract_v2(
-        'race-vehicle-wreck-full-v1', owner, owner, '_sub_00432040',
+        'race-vehicle-wreck-full-v1', owner, owner, '_Race_UpdateWreckParticle',
         Path(__file__).with_name('caller.c'), oracle,
         {'negative': (
             '    racer = WRECK_RACER(); WRECK_WORD(racer,0x534) = 0; WRECK_WORD(racer,0x538) = 0x40590000;\n    racer = WRECK_RACER(); WRECK_WORD(racer,0x53c) = 0;',

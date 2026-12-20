@@ -1,7 +1,7 @@
 {
   "ghost-load-v1": {
     "rva": "0x20240",
-    "coff_symbol": "_sub_00420240",
+    "coff_symbol": "_Race_LoadGhostData",
     "runner": "tests/ghost_load/run.py",
     "fixtures": [
       "tests/ghost_load/caller.c",

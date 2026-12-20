@@ -39,7 +39,7 @@ class ParticleOracle(OriginalImage):
         label = b'SUPER PLOT' if kind == 8 else b'TRAN SPRITE'
         assert self.image[self.message - BASE:].startswith(b'FEL VID LI_MOVEOBJECT ' + label + b'\n\0')
         self.targets = dict(_Lisa_SetDynamicObjectMesh=SET, _Lisa_MoveDynamicObject=MOVE,
-                            _Lisa_UpdateObjectSpatialGrid=UPDATE, _Log_Printf=LOG, _sub_00447150=HIDE)
+                            _Lisa_UpdateObjectSpatialGrid=UPDATE, _Log_Printf=LOG, _Lisa_RemoveObjectFromCell=HIDE)
         self.bindings = dict(_g_sceneryGeometryRecords=GEOMETRY, _g_pSceneryObjectDescriptors=ROOT_PTR,
                              _g_raceParticleErrors=ERRORS)
         self.runtime = {}
@@ -186,7 +186,7 @@ class ParticleOracle(OriginalImage):
 def run(kind):
     oracle = ParticleOracle(kind)
     owner = 'decomp/src/race.c'
-    run_contract_v2(f'race-particle-{kind}-v1', owner, owner, '_sub_00434190',
+    run_contract_v2(f'race-particle-{kind}-v1', owner, owner, '_Race_UpdateSceneryParticles',
                     Path(__file__).with_name(f'caller{kind}.c'), oracle,
                     {'negative': ('if (age >= lifetime)', '>=', '>')},
                     emulated_entry=CANDIDATE, targets=oracle.targets,

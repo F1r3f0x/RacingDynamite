@@ -1,6 +1,6 @@
 {
   "rva": 119184,
-  "symbol": "sub_0041D190",
+  "symbol": "Race_SetupVehicles",
   "owner": "decomp/src/race_vehicle_setup.c",
   "form": "c",
   "verdict": "accepted",
@@ -13,8 +13,8 @@
     "Full mesh/projection diversity and end-to-end race gameplay."
   ],
   "fixtures": {
-    "tests/race_vehicle_setup/run.py": "eacd09b5ac3e452d2fbe3cd3619a336128ce0d80ab7a7e34bf9cd69b13599f0f",
-    "tests/race_vehicle_setup/caller.c": "78fec96aba690d5dab3b8fa04598a29508a43210824c8586bead4b9c056b60e8",
+    "tests/race_vehicle_setup/run.py": "2033259faed27b8d0e00eb50fa8b4c9dc1f6669297b429c101a8ccdfe38290ba",
+    "tests/race_vehicle_setup/caller.c": "5b5fc06c23c4a2fb8befd8465a9ac5d416cc3e2fecb6adce53a92e290c39b463",
     "tests/integer_edges/run.py": "358d6a88b96fca49e4da817f5f6766bd7e94ef09abccff1404cb66cbf3b25dfb",
     "tests/font_scan/contract.py": "cbf095437b152f8ff33f0a735545b43c35afc7266c56aa34692858ef423128f4",
     "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
@@ -27,13 +27,13 @@
     "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
   },
   "review": {
-    "commit": "51c73223cadde55240f6efde21bb95c0ae2f7956",
+    "commit": "45150c92bc81d1815958a1ca1e936721819859d9",
     "source_snapshot_kind": "tree",
-    "source_ref": "refs/candidates/race-vehicle-setup-v1",
-    "result": "build/race-vehicle-setup/6f40b218ca174470bcae8b9ccbc161c6/result.json",
-    "result_sha256": "0f5a954f8e006172f2ac4400d5c0153babb3597ddeaacbe3d4e6291dfc8dee96",
-    "owner_sha256": "49754e994772a81861c4c483a99685a0cb1ac210e652a9ee27336cb51b1d88d5",
-    "link_report_sha256": "dd9189319a9a87e0f45bba6f0468c82cf0e08e0e921400d92f55a64e3079968a",
+    "source_ref": "refs/candidates/rename-small-and-race-v1",
+    "result": "build/race-vehicle-setup/0c331b3d6bb24b9db1bce7ea05b65964/result.json",
+    "result_sha256": "c475e3369dcbbd7a03225e0d1b1772645e25fa75ca90187e997f0722c7b88048",
+    "owner_sha256": "46f3c05e33d9fd16a3a5c9581ab380e49dda232c182e07bae0430b021c83480b",
+    "link_report_sha256": "b6f8dce9c04496db2136995069892bde2775574d5d96984d89de5909a102a6ff",
     "cases_sha256": "e6cfe76044f147838dcdddad544c7fe33bf7d11bfe2e1bb5fa006faabeebd8d9",
     "cases": 5,
     "mutation_detections": 5,
@@ -41,5 +41,6 @@
       "candidate": 0,
       "negative": 86
     }
-  }
+  },
+  "baseline_symbol": "sub_0041D190"
 }

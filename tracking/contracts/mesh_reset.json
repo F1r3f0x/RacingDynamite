@@ -1,7 +1,7 @@
 {
   "mesh-reset-v1": {
     "rva": "0x269a0",
-    "coff_symbol": "_sub_004269A0",
+    "coff_symbol": "_Race_ResetVehicleMesh",
     "runner": "tests/mesh_reset/run.py",
     "fixtures": [
       "tests/mesh_reset/caller.c",

@@ -1,7 +1,7 @@
 {
   "control-burst-v1": {
     "rva": "0x43320",
-    "coff_symbol": "_sub_00443320",
+    "coff_symbol": "_Race_PlayAttachedBurstVoice",
     "runner": "tests/control_burst/run.py",
     "fixtures": [
       "tests/control_burst/caller.c",

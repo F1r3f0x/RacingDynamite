@@ -176,11 +176,11 @@ static void results_capture_rank_order(volatile int32_t *ranked_players)
     }
 }
 
-/* @original sub_00438A60 (IGN_WIN.EXE @ 0x00438A60, original source unknown)
+/* @original Race_UpdateResultsUi (IGN_WIN.EXE @ 0x00438A60, original source unknown)
  * Pure C port preserving live state reads, original record layout/unaligned
  * split-word swaps, overlapping rank/score frame views, x87 unordered branches,
  * ghost-row handling, and raster context restoration. */
-int32_t sub_00438A60(void)
+int32_t Race_UpdateResultsUi(void)
 {
     RaceResultsUiFrame frame;
     uint8_t *settings = (uint8_t *)&g_gameSavedSettings;
@@ -1181,7 +1181,7 @@ int32_t sub_00438A60(void)
     }
 
     if (g_raceNetworkState[0] != 2)
-        sub_0043C3C0();
+        Race_DrawResultsPrompt();
 
     g_menuRasterContext.command_list = (int32_t)(uint32_t)g_lisaDrawCommands;
     g_menuRasterContext.framebuffer = g_gameSurfaceBuffer563DB0;

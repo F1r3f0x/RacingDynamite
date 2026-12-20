@@ -7,11 +7,11 @@ const float g_torqueBuilderLeadSlope=1.2f; /* VA004793C8 */
 const float g_torqueBuilderLeadTwice=2.4f; /* VA004793CC */
 const float g_torqueBuilderTwice=2.0f; /* VA004793D0 */
 
-/* @original sub_00411DC0 (IGN_WIN.EXE @ 0x00411DC0, original source unknown)
+/* @original Race_BuildTorqueCurve (IGN_WIN.EXE @ 0x00411DC0, original source unknown)
  * Interior tangents span two intervals. The original rounds the tangents
  * and polynomial coefficients to float before evaluating the samples.
  */
-void sub_00411DC0(int32_t x0, int32_t y0, int32_t x1, int32_t y1,
+void Race_BuildTorqueCurve(int32_t x0, int32_t y0, int32_t x1, int32_t y1,
                  int32_t x2, int32_t y2, int32_t x3, int32_t y3,
                  volatile int16_t *output)
 {

@@ -32,7 +32,7 @@ TEXT_BYTES = b'Cannot use this graphics mode.\n\0'
 TEXT_VA = 0x4989dc
 RETIRED_TEXT = '??_C@_0CA@LCJM@Cannot?5use?5this?5graphics?5mode?4?6?$AA@'
 TEXT_CONSUMERS = {
-    'decomp/src/race.c': {BODY: 3, '_sub_00418DD0': 1},
+    'decomp/src/race.c': {BODY: 3, '_Race_LoadTrackAssets': 1},
     'decomp/src/platform.c': {'_Game_SetDisplayResolution': 3},
 }
 TEXT_SITES = (0x18541, 0x18594, 0x185e8, 0x18fb7, 0x3dee8, 0x3e01b, 0x3e150)

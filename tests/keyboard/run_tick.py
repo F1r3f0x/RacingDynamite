@@ -1,4 +1,4 @@
-"""Compare sub_00420E60 and verify the call from Game_StateDispatcher."""
+"""Compare Input_DispatchActiveControl and verify the call from Game_StateDispatcher."""
 from pathlib import Path
 import sys
 
@@ -13,6 +13,6 @@ if __name__ == '__main__':
     oracle = Keyboard(ROOT, TICK)
     run('input-race-dispatch-v1', 'decomp/src/input.c', 'decomp/src/game_state.c',
         '_Game_StateDispatcher', Path(__file__).with_name('caller.c'), oracle,
-        {'negative': ('sub_00442030(0, 0, 0, 0);',
+        {'negative': ('Race_ApplyVehicleControlSink(0, 0, 0, 0);',
                       '(0, 0, 0, 0)', '(1, 0, 0, 0)')},
         emulated_entry=CANDIDATE, targets=oracle.targets, data_targets=oracle.bindings)

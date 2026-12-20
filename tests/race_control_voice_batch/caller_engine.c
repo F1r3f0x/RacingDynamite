@@ -1,10 +1,10 @@
-/* Native caller for sub_004452C0 (engine and optional ghost voice update). */
+/* Native caller for Race_UpdateEngineVoice (engine and optional ghost voice update). */
 #include <stdint.h>
 #include <string.h>
 #include "platform.h"
 #include "audio.h"
 
-extern void sub_004452C0(void);
+extern void Race_UpdateEngineVoice(void);
 extern int32_t g_leaderVehicle4949A4;
 extern int32_t g_CurrentTrackIndex;
 extern int32_t g_CinematicCameraAngleState;
@@ -50,7 +50,7 @@ int main(void)
     *(int8_t *)(s_racers + 0x7e8 + 199) = 2;
     *(int8_t *)(s_racers + 0x8af + 199) = 30;
 
-    sub_004452C0();
+    Race_UpdateEngineVoice();
     if (g_soundVoices[1].frequency != 23000) {
         return 86;
     }

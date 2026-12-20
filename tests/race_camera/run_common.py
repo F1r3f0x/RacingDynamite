@@ -25,7 +25,7 @@ def run(contract_id):
  bodies={n:o.linked_body(raw) for n,raw in objects.items()};assert all(bodies[n]!=bodies['candidate'] for n in controls)
  cases=o.compare(bodies);failures=[c['case'] for c in cases if not all(c['comparisons']['candidate'][k] for k in ['final_equal','ordered_writes_equal'])];detections={n:sum(not c['comparisons'][n]['final_equal'] for c in cases) for n in controls};assert not failures and all(detections.values()),(failures,detections)
  (out/'model-cases.json').write_text(json.dumps(cases,separators=(',',':'))+'\n')
- link=args.production_link.read_bytes();native=native_controls.native(out,objects,json.loads(link),Path(__file__).with_name('caller.c'),owner,owner,'_sub_00442030',spec.coff_symbol,toolchain(ROOT),env,{},o.bindings,{})
+ link=args.production_link.read_bytes();native=native_controls.native(out,objects,json.loads(link),Path(__file__).with_name('caller.c'),owner,owner,'_Race_ApplyVehicleControlSink',spec.coff_symbol,toolchain(ROOT),env,{},o.bindings,{})
  auxiliary={n:native.pop(n) for n in controls if n!='negative'};assert all(n['exit_code']==181 for n in auxiliary.values())
  for n in native.values():n.update(auxiliary_native=auxiliary,auxiliary_compilations={k:compiled[k] for k in auxiliary})
  result=dict(target=o.target['sha256'].lower(),sources=dict(candidate=digest(source),**{n:digest(s) for n,s in controls.items()}),cases=cases,native=native,candidate_comparison=receipt,control_compilations=compiled,production_link_sha256=digest(link));(out/'result.json').write_text(json.dumps(result,indent=2)+'\n');assert {n:r['exit_code'] for n,r in native.items()}=={'candidate':0,'negative':181}

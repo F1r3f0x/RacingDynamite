@@ -23,8 +23,8 @@ typedef char RaceMeshFormatsLayout[(offsetof(RaceMeshFormats, track) == 12 &&
 char g_racePlacementFormats[2][16] = { "CARS\\CARS.PLC", "LEVELS\\%s%s.PLC" };
 RaceMeshFormats g_raceMeshFormats = { "%sCARS.MSH", "LEVELS\\%s%s.MSH" };
 
-/* @original sub_00419A90 (IGN_WIN.EXE @ 0x00419A90, original source unknown) */
-void sub_00419A90(void)
+/* @original Race_LoadTrackPlacements (IGN_WIN.EXE @ 0x00419A90, original source unknown) */
+void Race_LoadTrackPlacements(void)
 {
     char path[52];
     int file;

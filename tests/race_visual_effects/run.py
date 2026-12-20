@@ -1,4 +1,4 @@
-"""Differential contract for sub_00435350 (race.c visual angle smoothing & HUD timers)."""
+"""Differential contract for Race_UpdateVehicleVisualEffects (race.c visual angle smoothing & HUD timers)."""
 import hashlib
 from pathlib import Path
 import struct
@@ -54,8 +54,8 @@ DATA = {
 }
 CALLS = {
     '__CIfmod': 0x46991a,
-    '_sub_00432F20': 0x432f20,
-    '_sub_00434840': 0x434840,
+    '_Race_SpawnWaterSplashParticles': 0x432f20,
+    '_Race_UpdateWeatherGeometry': 0x434840,
 }
 
 CASES = [
@@ -166,7 +166,7 @@ if __name__ == '__main__':
     oracle = VisualEffectsOracle()
     owner = 'decomp/src/race.c'
     run_contract_v2(
-        'race-visual-effects-v1', owner, owner, '_sub_00435350',
+        'race-visual-effects-v1', owner, owner, '_Race_UpdateVehicleVisualEffects',
         Path(__file__).with_name('caller.c'), oracle,
         {'negative': (
             '        g_resetHudTimers6192A0[i] += 1;\n        g_resetHudTimers6192A0[i + 10] += 1;',

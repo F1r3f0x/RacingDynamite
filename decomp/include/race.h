@@ -196,14 +196,14 @@ extern volatile int32_t g_variable5532B0; /* VA 0x005532B0 */
 extern const uint8_t * volatile g_pHudFontData525E58; /* VA 0x00525E58 */
 void Race_DrawDebugCoords(void); /* VA 0x0043EC70 */
 void Race_LoadStage1(void); /* VA 0x00418B70 */
-void sub_00419260(void); /* VA 0x00419260 */
+void Race_LoadSavedSettings(void); /* VA 0x00419260 */
 void Race_ResolveTrackNames(void); /* VA 0x004198D0 */
 extern volatile int32_t g_raceFallbackOrder[8]; /* VA 0x004972B0 */
-void sub_00418DD0(void); /* VA 0x00418DD0 */
+void Race_LoadTrackAssets(void); /* VA 0x00418DD0 */
 void Race_LoadStage2(void); /* VA 0x00418BE0 */
 void Race_InitTrackSegments(void); /* VA 0x0041B360 */
 #define sub_0041B360 Race_InitTrackSegments
-int32_t sub_00416250(void); /* VA 0x00416250 */
+int32_t Race_BuildRoadSequence(void); /* VA 0x00416250 */
 void Race_DrawLoadingProgress(int32_t progress); /* VA 0x00418A60 */
 #define sub_00418A60 Race_DrawLoadingProgress
 void Race_InitTransparencyTable(void); /* VA 0x0041B400 */
@@ -211,13 +211,13 @@ void Race_InitTransparencyTable(void); /* VA 0x0041B400 */
 extern uint8_t * volatile g_variable563CF8; /* VA 0x00563CF8 */
 extern uint8_t * volatile g_pLisaTransparencyLUT; /* VA 0x0063C5B4 */
 extern uint8_t * volatile g_pLisaShadeTable63C5F4; /* VA 0x0063C5F4 */
-void sub_0041D190(void); /* VA 0x0041D190 */
+void Race_SetupVehicles(void); /* VA 0x0041D190 */
 void Race_InitVehicleConfigs(void); /* VA 0x0041E740 */
 #define sub_0041E740 Race_InitVehicleConfigs
-void sub_0041F9B0(void); /* VA 0x0041F9B0 */
+void Race_InitSoundSystem(void); /* VA 0x0041F9B0 */
 void Race_InitSceneAndCars(void); /* VA 0x0041B470 */
-void sub_004356D0(void); /* VA 0x004356D0 */
-int32_t sub_00414E40(void); /* VA 0x00414E40 */
+void PosAnim_PrepareKeyframes(void); /* VA 0x004356D0 */
+int32_t Race_LoadTrackSplines(void); /* VA 0x00414E40 */
 typedef struct RaceSkidGeometryRecord {
     LisaObjectMesh mesh;
     uint8_t opaque_tail[176]; /* remainder of the verified 0xc4-byte stride */
@@ -241,11 +241,11 @@ int32_t Race_PlaySpatialSound(int32_t bank, int32_t group, int32_t sample,
     float source_x, float source_z); /* VA 0x0043E710 */
 void Race_InitSceneryObjects(void); /* VA 0x0041CD70 */
 #define sub_0041CD70 Race_InitSceneryObjects
-void sub_0041CEA0(void); /* VA 0x0041CEA0; weather_init.c */
-void sub_0041FE60(void); /* VA 0x0041FE60 */
+void Race_InitWeather(void); /* VA 0x0041CEA0; weather_init.c */
+void Race_ResetState(void); /* VA 0x0041FE60 */
 void Race_InitTrackModelGroups(void); /* VA 0x00420090 */
 #define sub_00420090 Race_InitTrackModelGroups
-void sub_00420240(void); /* VA 0x00420240 */
+void Race_LoadGhostData(void); /* VA 0x00420240 */
 void Race_ResetRacerTiming(void); /* VA 0x0041F8F0 */
 #define sub_0041F8F0 Race_ResetRacerTiming
 extern volatile uint32_t g_raceTrackBestTimeWords[2]; /* VA 0x0054F9B0 */

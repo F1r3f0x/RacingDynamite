@@ -18,7 +18,7 @@ static uint8_t s_lut[256];
 static uint8_t s_tab[256];
 static uint32_t s_cmds[8];
 static int32_t s_clip_calls;
-static int32_t (*volatile s_keep_results)(void) = sub_00438A60;
+static int32_t (*volatile s_keep_results)(void) = Race_UpdateResultsUi;
 
 static int fail(int code) { (void)code; return 86; }
 
@@ -67,7 +67,7 @@ int main(void)
     g_spriteSetClip = test_clip;
 
     s_clip_calls = 0;
-    rc = sub_00438A60();
+    rc = Race_UpdateResultsUi();
     if (rc != 0 || s_clip_calls != 0) return fail(2);
 
     /* Finished racer restores all 8 raster context fields and returns height - 1. */
@@ -83,7 +83,7 @@ int main(void)
     g_menuRasterContext.bottom = -1;
 
     s_clip_calls = 0;
-    rc = sub_00438A60();
+    rc = Race_UpdateResultsUi();
     if (rc != 199) return fail(3);
     if (s_clip_calls != 1) return fail(4);
     if (g_menuRasterContext.command_list != (int32_t)(uint32_t)s_cmds) return fail(5);

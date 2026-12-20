@@ -25,11 +25,11 @@ typedef char Teardown_ScreenSizeOffset[(offsetof(MenuPersistentSettings, unknown
 typedef char Teardown_ResolutionOffset[(offsetof(MenuPersistentSettings, unknown_4bf68b) == 0x10b) ? 1 : -1];
 typedef char Teardown_OrderOffset[(offsetof(MenuPersistentSettings, unknown_4bf6b3) == 0x133) ? 1 : -1];
 
-/* @original sub_004225D0 (IGN_WIN.EXE @ 0x004225D0, original source unknown)
+/* @original Race_SaveSettings (IGN_WIN.EXE @ 0x004225D0, original source unknown)
  * Behavioral review: tracking/behavior/0x225d0.json
  * Preserve cached/fresh shuffle counts and capture both settings before stores.
  */
-void sub_004225D0(void)
+void Race_SaveSettings(void)
 {
     int32_t count, turn, first, second;
     volatile int32_t screen, resolution;
@@ -69,8 +69,8 @@ void sub_004225D0(void)
         sizeof(g_gameSavedSettings));
 }
 
-/* @original sub_00420870 (IGN_WIN.EXE @ 0x00420870, original source unknown) */
-void sub_00420870(void)
+/* @original Race_Teardown (IGN_WIN.EXE @ 0x00420870, original source unknown) */
+void Race_Teardown(void)
 {
     Gfx_SetPaletteNative(g_gamePaletteBuffer553470);
     memset(g_gameSurfaceBuffer563DB0, 0, sizeof(g_gameSurfaceBuffer563DB0));
@@ -81,7 +81,7 @@ void sub_00420870(void)
     Menu_FreeTrackSplineData();
     Lisa_FreeEngineMemory();
     Audio_ShutdownSoundSystem();
-    sub_004225D0();
+    Race_SaveSettings();
     Mem_Free(0, g_variable525E94);
     Font_Unload((int)(uintptr_t)g_raceHudAssetHandles[17]);
     Font_Unload((int)(uintptr_t)g_raceHudAssetHandles[23]);

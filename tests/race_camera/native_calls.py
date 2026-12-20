@@ -14,7 +14,7 @@ _check=leaf.check_linked_call
 PARENT_RVA,PARENT_SIZE,PARENT_SHA=0x42030,1595,'d9e55e7e9610150e8c1cd6ea40e620d78562c5ace90fc9cef4a1dcb5af92b0bc'
 def checked(image,map_path,function,caller_obj,caller_symbol,symbol,targets,data_targets,runtime):
  result=_check(image,map_path,function,caller_obj,caller_symbol,symbol,targets,data_targets,runtime)
- assert caller_symbol=='_sub_00442030' and symbol in ['_'+s[0] for s in SPECS.values()]
+ assert caller_symbol=='_Race_ApplyVehicleControlSink' and symbol in ['_'+s[0] for s in SPECS.values()]
  names=game_map(map_path.read_text());p=pefile.PE(str(image),fast_load=True);base=p.OPTIONAL_HEADER.ImageBase;_,raw=load_target(ROOT);old=pefile.PE(data=raw);original=old.get_data(PARENT_RVA,PARENT_SIZE);assert digest(original)==PARENT_SHA
  parent=Coff(caller_obj).function(caller_symbol);calls={n:names[n]['address'] for off,n,k in parent[1] if k==20};data={n:names[n]['address'] for off,n,k in parent[1] if k==6};assert all(k in [6,20] for off,n,k in parent[1]);body=bind_body(parent,names[caller_symbol]['address'],calls,data);assert p.get_data(names[caller_symbol]['address']-base,len(body))==body
  boundaries=caller_boundaries(caller_obj);assert len(boundaries)==2

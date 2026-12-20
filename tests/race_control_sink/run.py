@@ -1,4 +1,4 @@
-"""Differential contract for sub_00442030 (race.c vehicle control sink)."""
+"""Differential contract for Race_ApplyVehicleControlSink (race.c vehicle control sink)."""
 import hashlib
 from pathlib import Path
 import struct
@@ -50,12 +50,12 @@ CALLS = {
     '_Race_UpdateCameraSmoothing': 0x444c20,
     '_Race_UpdateVehicleCamera': 0x442d70,
     '__ftol': FTOL,
-    '_sub_00442670': 0x442670,
-    '_sub_00442EC0': 0x442ec0,
-    '_sub_00443320': 0x443320,
-    '_sub_00444450': 0x444450,
-    '_sub_00444FA0': 0x444fa0,
-    '_sub_004452C0': 0x4452c0,
+    '_Race_UpdateVehiclePowertrain': 0x442670,
+    '_Race_UpdateVehicleTransitionParent': 0x442ec0,
+    '_Race_PlayAttachedBurstVoice': 0x443320,
+    '_Race_SpawnPeriodicExhaustParticles': 0x444450,
+    '_Race_UpdateSurfaceVoice': 0x444fa0,
+    '_Race_UpdateEngineVoice': 0x4452c0,
 }
 
 CASES = [
@@ -197,7 +197,7 @@ if __name__ == '__main__':
     oracle = ControlSinkOracle()
     owner = 'decomp/src/race.c'
     run_contract_v2(
-        'race-control-sink-v1', owner, owner, '_sub_00442030',
+        'race-control-sink-v1', owner, owner, '_Race_ApplyVehicleControlSink',
         Path(__file__).with_name('caller.c'), oracle,
         {'negative': (
             'cache[0] = first;',

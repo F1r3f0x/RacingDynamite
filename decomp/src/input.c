@@ -943,28 +943,28 @@ finish_hotkeys:
 
 /* Authenticated game descendants use their native ABIs. Both vehicle-input
  * parents and the complete control sink now have production source. */
-extern void __cdecl sub_00421BC0(void);
-extern void __cdecl sub_00441390(void);
-extern void __cdecl sub_00442030(uint32_t first, uint32_t second,
+extern void __cdecl Input_ApplyKeyboardVehicleControls(void);
+extern void __cdecl Input_PollJoystickControls(void);
+extern void __cdecl Race_ApplyVehicleControlSink(uint32_t first, uint32_t second,
     int32_t third, int32_t fourth);
 extern uint8_t * volatile g_pGamePlayers;
 
-/* @original sub_00420E60 (IGN_WIN.EXE @ 0x00420E60) */
-void sub_00420E60(void)
+/* @original Input_DispatchActiveControl (IGN_WIN.EXE @ 0x00420E60) */
+void Input_DispatchActiveControl(void)
 {
     volatile uint32_t offset;
     volatile int32_t *device;
 
     if (g_racePaused) {
-        sub_00442030(0, 0, 0, 0);
+        Race_ApplyVehicleControlSink(0, 0, 0, 0);
         return;
     }
 
     offset = (uint32_t)g_ActiveVehicleIndex * 76u;
     device = (volatile int32_t *)((uintptr_t)g_pGamePlayers + offset + 8u);
     if (*device > 0)
-        sub_00441390();
-    sub_00421BC0();
+        Input_PollJoystickControls();
+    Input_ApplyKeyboardVehicleControls();
 }
 
 #include "input_vehicle_controls.h"
@@ -995,8 +995,8 @@ const volatile double g_inputVehicleEarlyTime = 0.25; /* VA00479A38 */
     *(volatile double *)(racer + 0x9a8) = *(const volatile double *)scratch.pointers.heading - g_inputVehicleHeadingBias; \
 } while (0)
 
-/* @original sub_00421BC0 (IGN_WIN.EXE @ 0x00421BC0) */
-void sub_00421BC0(void)
+/* @original Input_ApplyKeyboardVehicleControls (IGN_WIN.EXE @ 0x00421BC0) */
+void Input_ApplyKeyboardVehicleControls(void)
 {
     volatile uint8_t *player, *racer;
     uint32_t players_word, offset, absolute_node;
@@ -1092,7 +1092,7 @@ keyboard_controls_ready:
     KEYBOARD_RACER();
     value = KEYBOARD_WORD(racer, 0x52c);
     binding = KEYBOARD_WORD(racer, 0x344);
-    sub_00442030((uint32_t)throttle, (uint32_t)brake, binding, value);
+    Race_ApplyVehicleControlSink((uint32_t)throttle, (uint32_t)brake, binding, value);
 keyboard_gears:
     KEYBOARD_KEY(0x20);
     if (key == 1) {
@@ -1129,7 +1129,7 @@ keyboard_gears:
     KEYBOARD_PLAYER();
     if (KEYBOARD_WORD(player, 12) == 1) {
         KEYBOARD_RACER();
-        if (KEYBOARD_WORD(racer, 0x27c) != 0) sub_00444E20(g_ActiveVehicleIndex);
+        if (KEYBOARD_WORD(racer, 0x27c) != 0) Race_SelectAutomaticGear(g_ActiveVehicleIndex);
     }
     KEYBOARD_RACER();
     value = KEYBOARD_WORD(racer, 0x52c);
@@ -1184,10 +1184,10 @@ LABEL##_done: ; \
     scratch.coordinates.x = (float)scratch.integer; \
     (void)Race_PlaySpatialSound(0, 4, 2, 0, 0xd000, 22000, 0, scratch.coordinates.x, scratch.coordinates.z)
 
-/* @original sub_00441390 (IGN_WIN.EXE @ 0x00441390, original source unknown)
+/* @original Input_PollJoystickControls (IGN_WIN.EXE @ 0x00441390, original source unknown)
  * @fidelity EXACT
  */
-void sub_00441390(void)
+void Input_PollJoystickControls(void)
 {
     volatile uint8_t *player;
     uint32_t joy_offset, frame_bytes, whole_words;
@@ -1336,7 +1336,7 @@ joystick_automatic:
     JOY_PLAYER();
     if (JOY_WORD(player, 12) == 1) {
         JOY_RACER();
-        if (JOY_WORD(JOY_RACER_PTR, 0x27c) != 0) sub_00444E20(g_ActiveVehicleIndex);
+        if (JOY_WORD(JOY_RACER_PTR, 0x27c) != 0) Race_SelectAutomaticGear(g_ActiveVehicleIndex);
     }
     JOY_PLAYER();
     if (JOY_WORD(player, 0x18) == 1 && second == 0) first = 100;
@@ -1344,7 +1344,7 @@ joystick_automatic:
     if (JOY_WORD(JOY_RACER_PTR, 0x558) > 0) steering = (int32_t)(0u - (uint32_t)steering);
     if (g_raceTrackStyle563CE8 == 3) steering = (int32_t)(0u - (uint32_t)steering);
     value = JOY_WORD(JOY_RACER_PTR, 0x52c);
-    sub_00442030((uint32_t)first, (uint32_t)second, steering, value);
+    Race_ApplyVehicleControlSink((uint32_t)first, (uint32_t)second, steering, value);
     goto joystick_results;
 joystick_pause:
     if (g_racePaused != 1) goto joystick_results;

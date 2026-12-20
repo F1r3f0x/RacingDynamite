@@ -27,7 +27,7 @@ static int32_t s_seg[6];
 static uint32_t s_cmds[16];
 static uint8_t s_grad[1024];
 static uint8_t s_lut[65536];
-static void (*volatile s_keep_vp)(double) = sub_00436990;
+static void (*volatile s_keep_vp)(double) = Race_RenderViewportFrame;
 
 static int fail(int code) { (void)code; return 86; }
 
@@ -85,7 +85,7 @@ int main(void)
     *(int32_t *)(s_descs + 32 + 0x1c) = 2;
     memset(g_gameSurfaceBuffer563DB0, 0xaa, 32);
 
-    sub_00436990(2.0);
+    Race_RenderViewportFrame(2.0);
     if (g_raceExitFlag563D88 != 2) return fail(2);
     if (g_resetShake527F40[0] != 12) return fail(3);
     if (g_gameSurfaceBuffer563DB0[0] != 0) return fail(4);

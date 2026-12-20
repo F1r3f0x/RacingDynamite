@@ -1,4 +1,4 @@
-"""Differential contract for sub_0041AF70 (race_hud_load.c)."""
+"""Differential contract for Race_LoadHudOverlays (race_hud_load.c)."""
 import hashlib
 from pathlib import Path
 import struct
@@ -199,7 +199,7 @@ if __name__ == '__main__':
     oracle = HudOverlaysOracle()
     owner = 'decomp/src/race_hud_load.c'
     run_contract_v2(
-        'race-hud-overlays-v1', owner, owner, '_sub_0041AF70',
+        'race-hud-overlays-v1', owner, owner, '_Race_LoadHudOverlays',
         Path(__file__).with_name('caller.c'), oracle,
         {'negative': ('    LOAD_BYTES(g_raceHudAlternateSource);',
                       'LOAD_BYTES(g_raceHudAlternateSource);',

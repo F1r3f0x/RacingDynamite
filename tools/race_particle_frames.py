@@ -9,10 +9,10 @@ from race_setup_frames import Routine
 from windows_debug import FPO, bind_compiler_frame, debug_overlay
 
 SOURCE = 'decomp/src/race.c'
-INTEGER, FLOATING, BILLBOARD = ('_sub_0042E2E0', '_sub_0042E5A0', '_sub_0042EA60')
-DOPPLER, QUAD, ELIMINATION = ('_sub_0042AA00', '_sub_00431D00', '_sub_00444890')
-ATTACHED, BURST, SURFACE = ('_sub_00432BB0', '_sub_00443320', '_sub_00444FA0')
-CONFIG, VISUAL, PERIODIC = ('_Race_InitVehicleConfigs', '_sub_00435350', '_sub_00444450')
+INTEGER, FLOATING, BILLBOARD = ('_Race_UpdateSpriteParticleType1', '_Race_UpdateSpriteParticleType4', '_Race_UpdateMeshParticleType8')
+DOPPLER, QUAD, ELIMINATION = ('_Race_UpdateDynamicSourceVolumes', '_Race_UpdateSnapshotQuadParticleType9', '_Race_SpawnEliminationParticles')
+ATTACHED, BURST, SURFACE = ('_Race_UpdateAttachedSpriteParticleType11', '_Race_PlayAttachedBurstVoice', '_Race_UpdateSurfaceVoice')
+CONFIG, VISUAL, PERIODIC = ('_Race_InitVehicleConfigs', '_Race_UpdateVehicleVisualEffects', '_Race_SpawnPeriodicExhaustParticles')
 RESOLUTION = '_Race_ConfigureScreenResolution'
 COUNT_VA = 0x563cf0  # Authenticated g_raceDopplerCount563CF0 operand.
 ACTIVE_VEHICLE_VA = 0x5285c0  # Authenticated g_ActiveVehicleIndex operand.

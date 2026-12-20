@@ -1,4 +1,4 @@
-"""Differential contract for sub_0040E6B0 (race.c vehicle dynamics integration)."""
+"""Differential contract for Race_IntegrateVehicleDynamics (race.c vehicle dynamics integration)."""
 import hashlib
 from pathlib import Path
 import struct
@@ -121,7 +121,7 @@ if __name__ == '__main__':
     oracle = CollisionIntegrateOracle()
     owner = 'decomp/src/race.c'
     run_contract_v2(
-        'race-collision-integrate-v1', owner, owner, '_sub_0040E6B0',
+        'race-collision-integrate-v1', owner, owner, '_Race_IntegrateVehicleDynamics',
         Path(__file__).with_name('caller.c'), oracle,
         {'negative': (
             'state->x += cos(atan(cos_h * tan_pitch + sin_h * tan_roll)) * state->vx * g_raceCollisionStep;',

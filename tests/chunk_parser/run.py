@@ -17,7 +17,7 @@ p=argparse.ArgumentParser(description=__doc__);p.add_argument('--production-link
 assert os.environ.get('RACING_BUILD_SCRATCH') and __debug__
 owner='decomp/src/chunk_input.c';spec=CONTRACTS['chunk-parser-v1'];o=Oracle(ROOT)
 out=ROOT/spec.evidence_dir/uuid4().hex;out.mkdir(parents=True);print('Contract evidence:',out,flush=True)
-source=(ROOT/owner).read_bytes();negative=mutate_statement(source,'sub_00468300','((volatile uint32_t *)point)[5] = 0x7f7fffffu;','0x7f7fffffu','0u')
+source=(ROOT/owner).read_bytes();negative=mutate_statement(source,'ChunkInput_ParseResourceEntries','((volatile uint32_t *)point)[5] = 0x7f7fffffu;','0x7f7fffffu','0u')
 mp=args.owner_manifest.resolve() if args.owner_manifest else build_contract_owner(ROOT,owner);manifest=json.loads(mp.read_bytes());candidate=manifest['objects'][owner];receipt=owner_evidence(ROOT,mp,owner,spec.rva);assert manifest['inputs'][owner]==digest(source)
 compiler=toolchain(ROOT);env=compiler_environment(compiler);control=compile_control(out,'negative',owner,candidate,negative,env)
 variants={name:(ROOT/item['object']).read_bytes() for name,item in [('candidate',candidate),('negative',control)]}

@@ -35,11 +35,11 @@ int main(void)
         rand();
     next = rand();
     srand(1);
-    sub_0042BC20();
+    Race_DispatchVehicleEffects();
     if (p->type || g_raceParticleScratch.type != 0x5a5a5a5a)
         return 85;
     racer[0x278] = 1;
-    sub_0042BC20();
+    Race_DispatchVehicleEffects();
     if (p[0].pos_x != 13568 || p[1].pos_x != 7424 ||
         p[2].pos_x != -9728 || p[3].pos_x != -15872)
         return 86;
@@ -64,7 +64,7 @@ int main(void)
         unsigned int control = mode ? _PC_53 : _PC_64;
         memset(g_SceneryParticles, 0, sizeof(g_SceneryParticles));
         _controlfp(control, _MCW_PC | _MCW_RC);
-        sub_0042BC20();
+        Race_DispatchVehicleEffects();
         if (p->pos_x != (mode ? 1024 : 1023) ||
             (_controlfp(0, 0) & (_MCW_PC | _MCW_RC)) != control)
             return 89 + mode;

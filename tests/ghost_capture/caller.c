@@ -25,7 +25,7 @@ int main(void)
     car.roll = 2.0;
     car.lap = 3;
     car.section = -24;
-    sub_00445C10();
+    Race_CaptureGhostFrame();
     if (last->x != -1 || last->y != 4996 || last->z != 2) return 1;
     if (last->pitch != 512 || last->heading != 1024 || last->roll != 2048) return 2;
     if (g_raceOrderingTrackIndex552F54 || g_variable5530B8 != 1) return 3;

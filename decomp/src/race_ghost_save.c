@@ -22,8 +22,8 @@ char g_ghostSaveError[]="Error while saving ghostcar!\n"; /* VA004991B0 */
 RaceGhostStyleScores g_raceGhostStyleScores={{1.0,1.15,1.3,1.3},{10,7,5,3,2,1,3,7}};
 char g_ghostSaveFilenameFormat[]="GHOSTS\\%s.GST"; /* VA00499164, shared loader/saver owner. */
 
-/* @original sub_004222B0 (IGN_WIN.EXE @ 0x004222B0, original source unknown) */
-void sub_004222B0(void)
+/* @original Race_SaveGhostAndStandings (IGN_WIN.EXE @ 0x004222B0, original source unknown) */
+void Race_SaveGhostAndStandings(void)
 {
     char filename[52];
     RaceGhostSaveImage *image;
@@ -95,5 +95,5 @@ void sub_004222B0(void)
             }
         }
     }
-    sub_004225D0();
+    Race_SaveSettings();
 }

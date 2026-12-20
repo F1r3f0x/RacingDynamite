@@ -30,12 +30,12 @@ typedef char RaceWreck7Frames176[(sizeof(g_raceWreck7Frames) == 176) ? 1 : -1];
 } while (0)
 #define WRECK7_SAVE_ROAD_ANGLE() ((void)0)
 #define WRECK7_ADD_TURN() (angle.value += g_raceWreck7FullTurn)
-#define WRECK7_EASE() sub_004358E0(fraction.value)
-/* @original sub_004307B0 (IGN_WIN.EXE @ 0x004307B0, original source unknown)
+#define WRECK7_EASE() Race_LookupEasingSample(fraction.value)
+/* @original Race_UpdateWreckParticleType7 (IGN_WIN.EXE @ 0x004307B0, original source unknown)
  * @fidelity EXACT
  * Complete vehicle-wreck effect. Private x87 conversion/easing uses live ST0.
  */
-void sub_004307B0(SceneryParticle *particle, int32_t slot)
+void Race_UpdateWreckParticleType7(SceneryParticle *particle, int32_t slot)
 {
     volatile SceneryParticle *p = particle;
     volatile uint8_t *racer, *other, *vertices, *polygon, *road, *angle_address, *reverse_address;
@@ -60,20 +60,20 @@ void sub_004307B0(SceneryParticle *particle, int32_t slot)
     descriptor_offset = (uint32_t)index * 32u; wheel_offset = (uint32_t)index * 128u;
     if (age == 0) {
         descriptor = WRECK7_DESCRIPTOR(g_pRaceCarDescriptors5DB02C,descriptor_offset);
-        if (descriptor->runtime_state != 0 && g_raceObjectUpdateSuppression54F930 == 0) sub_00447150((uint8_t *)descriptor);
+        if (descriptor->runtime_state != 0 && g_raceObjectUpdateSuppression54F930 == 0) Lisa_RemoveObjectFromCell((uint8_t *)descriptor);
         descriptor = WRECK7_DESCRIPTOR(g_pRaceWheelDescriptors552FBC,wheel_offset);
-        if (descriptor->runtime_state != 0) sub_00447150((uint8_t *)descriptor);
+        if (descriptor->runtime_state != 0) Lisa_RemoveObjectFromCell((uint8_t *)descriptor);
         descriptor = WRECK7_DESCRIPTOR(g_pRaceWheelDescriptors552FBC,wheel_offset + 32u);
-        if (descriptor->runtime_state != 0) sub_00447150((uint8_t *)descriptor);
+        if (descriptor->runtime_state != 0) Lisa_RemoveObjectFromCell((uint8_t *)descriptor);
         descriptor = WRECK7_DESCRIPTOR(g_pRaceWheelDescriptors552FBC,wheel_offset + 64u);
-        if (descriptor->runtime_state != 0) sub_00447150((uint8_t *)descriptor);
+        if (descriptor->runtime_state != 0) Lisa_RemoveObjectFromCell((uint8_t *)descriptor);
         descriptor = WRECK7_DESCRIPTOR(g_pRaceWheelDescriptors552FBC,wheel_offset + 96u);
-        if (descriptor->runtime_state != 0) sub_00447150((uint8_t *)descriptor);
+        if (descriptor->runtime_state != 0) Lisa_RemoveObjectFromCell((uint8_t *)descriptor);
         descriptor = WRECK7_DESCRIPTOR(g_pRaceShadowDescriptors552F20,descriptor_offset);
-        if (descriptor->runtime_state != 0 && g_raceObjectUpdateSuppression54F930 == 0) sub_00447150((uint8_t *)descriptor);
+        if (descriptor->runtime_state != 0 && g_raceObjectUpdateSuppression54F930 == 0) Lisa_RemoveObjectFromCell((uint8_t *)descriptor);
         if (*(volatile int32_t *)((uint32_t)g_pGamePlayers + (uint32_t)index * 76u) == 7 && g_raceObjectUpdateSuppression54F930 == 0) {
             descriptor = WRECK7_DESCRIPTOR(g_pRaceModel7Descriptors552F70,descriptor_offset);
-            if (descriptor->runtime_state != 0) sub_00447150((uint8_t *)descriptor);
+            if (descriptor->runtime_state != 0) Lisa_RemoveObjectFromCell((uint8_t *)descriptor);
         }
         racer = WRECK7_RACER(); temporary = WRECK7_WORD(racer,4); WRECK7_WORD(racer,0x388) = temporary; temporary = WRECK7_WORD(racer,0); WRECK7_WORD(racer,0x384) = temporary;
         racer = WRECK7_RACER(); temporary = WRECK7_WORD(racer,12); WRECK7_WORD(racer,0x390) = temporary; temporary = WRECK7_WORD(racer,8); WRECK7_WORD(racer,0x38c) = temporary;
@@ -117,7 +117,7 @@ void sub_004307B0(SceneryParticle *particle, int32_t slot)
         WRECK7_WORD(&g_raceParticleScratch,80) = 0;
         WRECK7_WORD(&g_raceParticleScratch,76) = 358;
         WRECK7_WORD(&g_raceParticleScratch,84) = 31;
-        sub_00434380((const SceneryParticle *)&g_raceParticleScratch);
+        Race_PublishSceneryParticle((const SceneryParticle *)&g_raceParticleScratch);
         WRECK7_WORD(&g_raceParticleScratch,4) = 60;
         WRECK7_WORD(&g_raceParticleScratch,8) = 0;
         WRECK7_WORD(&g_raceParticleScratch,16) = 60;
@@ -141,7 +141,7 @@ void sub_004307B0(SceneryParticle *particle, int32_t slot)
         WRECK7_WORD(&g_raceParticleScratch,80) = 0;
         WRECK7_WORD(&g_raceParticleScratch,76) = 358;
         WRECK7_WORD(&g_raceParticleScratch,84) = 31;
-        sub_00434380((const SceneryParticle *)&g_raceParticleScratch);
+        Race_PublishSceneryParticle((const SceneryParticle *)&g_raceParticleScratch);
         WRECK7_WORD(&g_raceParticleScratch,8) = 0;
         WRECK7_WORD(&g_raceParticleScratch,12) = 60;
         WRECK7_WORD(&g_raceParticleScratch,16) = 0;
@@ -165,7 +165,7 @@ void sub_004307B0(SceneryParticle *particle, int32_t slot)
         WRECK7_WORD(&g_raceParticleScratch,80) = 0;
         WRECK7_WORD(&g_raceParticleScratch,76) = 358;
         WRECK7_WORD(&g_raceParticleScratch,84) = 31;
-        sub_00434380((const SceneryParticle *)&g_raceParticleScratch);
+        Race_PublishSceneryParticle((const SceneryParticle *)&g_raceParticleScratch);
         WRECK7_WORD(&g_raceParticleScratch,8) = 0;
         WRECK7_WORD(&g_raceParticleScratch,12) = -60;
         WRECK7_WORD(&g_raceParticleScratch,16) = 0;
@@ -189,7 +189,7 @@ void sub_004307B0(SceneryParticle *particle, int32_t slot)
         WRECK7_WORD(&g_raceParticleScratch,80) = 0;
         WRECK7_WORD(&g_raceParticleScratch,76) = 358;
         WRECK7_WORD(&g_raceParticleScratch,84) = 31;
-        sub_00434380((const SceneryParticle *)&g_raceParticleScratch);
+        Race_PublishSceneryParticle((const SceneryParticle *)&g_raceParticleScratch);
         WRECK7_WORD(&g_raceParticleScratch,4) = -60;
         WRECK7_WORD(&g_raceParticleScratch,8) = 0;
         WRECK7_WORD(&g_raceParticleScratch,16) = -60;
@@ -213,7 +213,7 @@ void sub_004307B0(SceneryParticle *particle, int32_t slot)
         WRECK7_WORD(&g_raceParticleScratch,80) = 0;
         WRECK7_WORD(&g_raceParticleScratch,76) = 358;
         WRECK7_WORD(&g_raceParticleScratch,84) = 31;
-        sub_00434380((const SceneryParticle *)&g_raceParticleScratch);
+        Race_PublishSceneryParticle((const SceneryParticle *)&g_raceParticleScratch);
         WRECK7_WORD(&g_raceParticleScratch,4) = 60;
         WRECK7_WORD(&g_raceParticleScratch,0) = 9;
         WRECK7_WORD(&g_raceParticleScratch,8) = 0;
@@ -237,7 +237,7 @@ void sub_004307B0(SceneryParticle *particle, int32_t slot)
         WRECK7_WORD(&g_raceParticleScratch,80) = 0;
         WRECK7_WORD(&g_raceParticleScratch,76) = 358;
         WRECK7_WORD(&g_raceParticleScratch,84) = 31;
-        sub_00434380((const SceneryParticle *)&g_raceParticleScratch);
+        Race_PublishSceneryParticle((const SceneryParticle *)&g_raceParticleScratch);
         WRECK7_WORD(&g_raceParticleScratch,8) = 0;
         WRECK7_WORD(&g_raceParticleScratch,12) = 60;
         WRECK7_WORD(&g_raceParticleScratch,16) = 0;
@@ -261,7 +261,7 @@ void sub_004307B0(SceneryParticle *particle, int32_t slot)
         WRECK7_WORD(&g_raceParticleScratch,76) = 358;
         WRECK7_WORD(&g_raceParticleScratch,84) = 31;
         WRECK7_WORD(&g_raceParticleScratch,80) = 0;
-        sub_00434380((const SceneryParticle *)&g_raceParticleScratch);
+        Race_PublishSceneryParticle((const SceneryParticle *)&g_raceParticleScratch);
         WRECK7_WORD(&g_raceParticleScratch,8) = 0;
         WRECK7_WORD(&g_raceParticleScratch,12) = -60;
         WRECK7_WORD(&g_raceParticleScratch,16) = 0;
@@ -285,7 +285,7 @@ void sub_004307B0(SceneryParticle *particle, int32_t slot)
         WRECK7_WORD(&g_raceParticleScratch,80) = 0;
         WRECK7_WORD(&g_raceParticleScratch,76) = 358;
         WRECK7_WORD(&g_raceParticleScratch,84) = 31;
-        sub_00434380((const SceneryParticle *)&g_raceParticleScratch);
+        Race_PublishSceneryParticle((const SceneryParticle *)&g_raceParticleScratch);
         WRECK7_WORD(&g_raceParticleScratch,4) = -60;
         WRECK7_WORD(&g_raceParticleScratch,12) = 0;
         WRECK7_WORD(&g_raceParticleScratch,16) = -60;
@@ -309,7 +309,7 @@ void sub_004307B0(SceneryParticle *particle, int32_t slot)
         WRECK7_WORD(&g_raceParticleScratch,80) = 0;
         WRECK7_WORD(&g_raceParticleScratch,76) = 358;
         WRECK7_WORD(&g_raceParticleScratch,84) = 31;
-        sub_00434380((const SceneryParticle *)&g_raceParticleScratch);
+        Race_PublishSceneryParticle((const SceneryParticle *)&g_raceParticleScratch);
         WRECK7_WORD(&g_raceParticleScratch,4) = 60;
         WRECK7_WORD(&g_raceParticleScratch,12) = 0;
         WRECK7_WORD(&g_raceParticleScratch,16) = 60;
@@ -333,7 +333,7 @@ void sub_004307B0(SceneryParticle *particle, int32_t slot)
         WRECK7_WORD(&g_raceParticleScratch,80) = 0;
         WRECK7_WORD(&g_raceParticleScratch,76) = 358;
         WRECK7_WORD(&g_raceParticleScratch,84) = 31;
-        sub_00434380((const SceneryParticle *)&g_raceParticleScratch);
+        Race_PublishSceneryParticle((const SceneryParticle *)&g_raceParticleScratch);
         WRECK7_WORD(&g_raceParticleScratch,4) = -60;
         WRECK7_WORD(&g_raceParticleScratch,12) = -60;
         WRECK7_WORD(&g_raceParticleScratch,16) = -60;
@@ -357,7 +357,7 @@ void sub_004307B0(SceneryParticle *particle, int32_t slot)
         WRECK7_WORD(&g_raceParticleScratch,80) = 0;
         WRECK7_WORD(&g_raceParticleScratch,76) = 358;
         WRECK7_WORD(&g_raceParticleScratch,84) = 31;
-        sub_00434380((const SceneryParticle *)&g_raceParticleScratch);
+        Race_PublishSceneryParticle((const SceneryParticle *)&g_raceParticleScratch);
         WRECK7_WORD(&g_raceParticleScratch,4) = 60;
         WRECK7_WORD(&g_raceParticleScratch,12) = -60;
         WRECK7_WORD(&g_raceParticleScratch,16) = 60;
@@ -381,7 +381,7 @@ void sub_004307B0(SceneryParticle *particle, int32_t slot)
         WRECK7_WORD(&g_raceParticleScratch,80) = 0;
         WRECK7_WORD(&g_raceParticleScratch,76) = 358;
         WRECK7_WORD(&g_raceParticleScratch,84) = 31;
-        sub_00434380((const SceneryParticle *)&g_raceParticleScratch);
+        Race_PublishSceneryParticle((const SceneryParticle *)&g_raceParticleScratch);
         sound_z = z / 1024; sound_x = x / 1024;
         Race_PlaySpatialSound(0,2,5,0,0x10000,22000,0,(float)sound_x,(float)sound_z);
     }
@@ -393,7 +393,7 @@ void sub_004307B0(SceneryParticle *particle, int32_t slot)
             g_raceParticleScratch.vel_x = (int32_t)(Random_GetUnitFloat() * g_raceWreck7AngleRange * g_raceWreck7FixedScale);
             g_raceParticleScratch.vel_y = 0; g_raceParticleScratch.vel_z = 0;
             g_raceParticleScratch.drag = 0x2800; g_raceParticleScratch.gravity = 0; g_raceParticleScratch.field_24 = 60;
-            sub_00434380((const SceneryParticle *)&g_raceParticleScratch);
+            Race_PublishSceneryParticle((const SceneryParticle *)&g_raceParticleScratch);
         } while (--i != 0);
         racer = WRECK7_RACER();
         {
@@ -493,7 +493,7 @@ void sub_004307B0(SceneryParticle *particle, int32_t slot)
         step.value = (double)temporary;
         fraction.value = step.value * g_raceWreck7PhaseScale;
         {
-            double ease = sub_004358E0(fraction.value);
+            double ease = Race_LookupEasingSample(fraction.value);
             double start_x = *(const volatile double *)(racer + 0x384);
             *(volatile double *)racer = ((double)mean_x - start_x) * ease + start_x;
             racer = WRECK7_RACER();
@@ -502,7 +502,7 @@ void sub_004307B0(SceneryParticle *particle, int32_t slot)
                 *(volatile double *)(racer + 8) = ((double)mean_y - start_y) * step.value * g_raceWreck7PhaseScale + start_y;
             }
             racer = WRECK7_RACER();
-            ease = sub_004358E0(fraction.value);
+            ease = Race_LookupEasingSample(fraction.value);
             alternate_angle.value = target_angle.value - g_raceWreck7FullTurn;
             {
                 double start_z = *(const volatile double *)(racer + 0x394);
@@ -570,7 +570,7 @@ void sub_004307B0(SceneryParticle *particle, int32_t slot)
                 descriptor = WRECK7_DESCRIPTOR(g_pRaceModel7Descriptors552F70,descriptor_offset);
                 if (descriptor->runtime_state == 0) Lisa_MoveDynamicObject(descriptor);
             }
-            sub_0043D540(index);
+            Race_UpdateVehicleObjects(index);
         }
     }
     p->pos_y = y; p->pos_x = x; p->pos_z = z; p->vel_y = age;

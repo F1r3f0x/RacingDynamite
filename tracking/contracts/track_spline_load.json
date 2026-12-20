@@ -1,7 +1,7 @@
 {
   "track-spline-load-v1": {
     "rva": "0x14e40",
-    "coff_symbol": "_sub_00414E40",
+    "coff_symbol": "_Race_LoadTrackSplines",
     "runner": "tests/track_spline_load/run.py",
     "fixtures": [
       "tests/track_spline_load/caller.c",

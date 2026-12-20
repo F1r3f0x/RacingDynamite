@@ -36,7 +36,7 @@ for address in (0x527f78, 0x525e68, 0x552e58, 0x563be0, 0x553084, 0x54f958,
 DATA = dict(STATE, _g_gameSavedSettings=SETTINGS, _g_raceSettingsFilename494AD8=0x494ad8,
             _g_raceTrackSequence4984A0=0x4984a0, _g_raceCdTrackTable497EB8=0x497eb8,
             _g_raceFallbackOrder=0x4972b0, _g_logStringFormat=0x4920e8)
-ONE = '?kRandomTrackOne@?1??sub_00419260@@9@9'
+ONE = '?kRandomTrackOne@?1??Race_LoadSavedSettings@@9@9'
 DATA[ONE] = 0x479828
 DATA['??_C@_0BP@GFKK@Error?5while?5trying?5to?5read?5?$CFs?6?$AA@'] = 0x498a74
 DATA['??_C@_0M@DJEF@LOAD?5ERROR?6?$AA@'] = 0x498aa4

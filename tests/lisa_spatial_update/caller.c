@@ -36,7 +36,7 @@ int main(void)
     g_raceCheckpointRecords = &checkpoint;
     g_raceCheckpointCount54F954 = 1;
 
-    sub_00429A40();
+    Race_UpdateCheckpointCollisions();
     if (g_menuSpatialRayResult.kind != -1 || descriptor.position_x != 300 ||
         object.position_x != 300 || object.position_y != descriptor.position_y ||
         object.position_z != 7 || object.parameter_y != 23)

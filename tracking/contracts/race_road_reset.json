@@ -1,7 +1,7 @@
 {
   "race-road-reset-v1": {
     "rva": "0x35910",
-    "coff_symbol": "_sub_00435910",
+    "coff_symbol": "_Race_ResetVehicleToRoad",
     "runner": "tests/race_road_reset/run.py",
     "fixtures": [
       "tests/race_road_reset/caller.c",

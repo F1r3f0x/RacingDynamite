@@ -16,5 +16,5 @@ typedef union InputVehicleScratch {
     volatile int32_t integer;
 } InputVehicleScratch;
 typedef char InputVehicleScratch8[(sizeof(InputVehicleScratch) == 8) ? 1 : -1];
-void sub_00421BC0(void);
+void Input_ApplyKeyboardVehicleControls(void);
 #endif

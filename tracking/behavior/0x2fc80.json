@@ -1,6 +1,6 @@
 {
   "rva": 195712,
-  "symbol": "sub_0042FC80",
+  "symbol": "Race_UpdateFlyingPartParticleType5",
   "owner": "decomp/src/race.c",
   "form": "c",
   "verdict": "accepted",
@@ -16,8 +16,8 @@
     "Faults stop at a missing camera or truncated descriptor. No recovery, arbitrary aliasing, races, unmasked traps, volatile register or private stack equivalence. No rendering, playback or whole-race verdict."
   ],
   "fixtures": {
-    "tests/race_flying_parts/run.py": "f0a2351803dff067dc2e08d71d3db92a58323df43412c29eb2fa1970fbf3aebc",
-    "tests/race_flying_parts/caller.c": "18cb9547624d5217fac094763327e7e776206728056fe20cddc9efa75556c292",
+    "tests/race_flying_parts/run.py": "22b7782540085724457c7bd6fee3e216402ee31e0afd30070fe2986eca043fd4",
+    "tests/race_flying_parts/caller.c": "532ce6aec51e4eadd99d548b4a93ab3c5baa87d54a10838c1155823a6c80bcb3",
     "tests/font_scan/contract.py": "cbf095437b152f8ff33f0a735545b43c35afc7266c56aa34692858ef423128f4",
     "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
     "tools/port_harness_v2.py": "6d1d0b94e244847d7cf02e4edf0c2e385d6382aacfc1a9dddf38cfc4b44f2715",
@@ -29,13 +29,13 @@
     "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
   },
   "review": {
-    "commit": "22e36e191512506453a5facae0d0c6259f1edd49",
+    "commit": "45150c92bc81d1815958a1ca1e936721819859d9",
     "source_snapshot_kind": "tree",
-    "source_ref": "refs/candidates/race-flying-parts-v1/22e36e191512506453a5facae0d0c6259f1edd49",
-    "result": "build/race-flying-parts/5c829fb12c31498bac6796af32e9eb1e/result.json",
-    "result_sha256": "a251265bdca79408a8dca7a472ff8a8ca80912e471c9ab34cfddc83707d80fce",
-    "owner_sha256": "46c67759f3dc11ecc6240c48182032f78983c01d1432974032551ff2c2cf94ff",
-    "link_report_sha256": "11ce1579303fb7c08b7f14a0af998c8d2c4c4425acb169c28c3714aca491f217",
+    "source_ref": "refs/candidates/rename-small-and-race-v1",
+    "result": "build/race-flying-parts/b780b53a37f248a596b71a26312c9d13/result.json",
+    "result_sha256": "4b589ce6e61db728a58ec336d71de38e757fd1f86e00d3896723bcbff9258618",
+    "owner_sha256": "1f7159051933f308cd75acd230c9308dc6456dfa28527de6e5e85925ebc73526",
+    "link_report_sha256": "b6f8dce9c04496db2136995069892bde2775574d5d96984d89de5909a102a6ff",
     "cases_sha256": "5974548d17d8f33d1c508dd62a1fd1c27ee2435459b580a3ce218ba152ff1d4f",
     "cases": 122,
     "mutation_detections": 77,
@@ -43,5 +43,6 @@
       "candidate": 0,
       "negative": 83
     }
-  }
+  },
+  "baseline_symbol": "sub_0042FC80"
 }

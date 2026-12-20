@@ -1,4 +1,4 @@
-"""Differential contract for sub_00440840 (speedometer dial & readout)."""
+"""Differential contract for Race_DrawSpeedometer (speedometer dial & readout)."""
 from pathlib import Path
 import struct
 import sys
@@ -179,7 +179,7 @@ if __name__ == '__main__':
     oracle = SpeedoOracle()
     owner = 'decomp/src/race_results_helpers.c'
     run_contract_v2(
-        'results-speedo-v1', owner, owner, '_sub_00440840',
+        'results-speedo-v1', owner, owner, '_Race_DrawSpeedometer',
         Path(__file__).with_name('caller_speed.c'), oracle,
         {'negative': ('*(double *)(racer + 0x290) = angle;', '= angle;', '= angle + 1.0;')},
         emulated_entry=CANDIDATE, data_targets=DATA, runtime=oracle.runtime,

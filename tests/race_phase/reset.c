@@ -20,7 +20,7 @@ int main(void)
     g_NumRacers = 2;
     players[2] = 3;
     players[21] = 1;
-    sub_0041FE60();
+    Race_ResetState();
     if (g_joystickDevices[0].enabled != 1 || g_joystickDevices[1].enabled != 1)
         return 41;
     if (g_RaceTimer != -1.0 || g_variable494980 != 0x49d40 - 17 ||
@@ -31,14 +31,14 @@ int main(void)
             return 43;
     g_gameMode527F6C = 3;
     players[2] = 2;
-    sub_0041FE60();
+    Race_ResetState();
     if (g_resetRacePosition54F9D0 != 1 || g_joystickDevices[1].enabled)
         return 44;
     g_gameMode527F6C = 0;
     g_gameSavedSettings.unknown_4bf673 = 0;
     for (i = 0; i < 8; ++i)
         g_resetSavedPositions563D00[i] = 8;
-    sub_0041FE60();
+    Race_ResetState();
     for (i = 0; i < 8; ++i)
         if (g_resetSavedPositions563D00[i] != (i < 2 ? 0 : 8))
             return 45;

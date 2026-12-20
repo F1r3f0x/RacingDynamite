@@ -1,7 +1,7 @@
 {
   "impact-particles-v1": {
     "rva": "0x242b0",
-    "coff_symbol": "_sub_004242B0",
+    "coff_symbol": "_Race_CaptureImpactParticles",
     "runner": "tests/impact_particles/run.py",
     "fixtures": [
       "tests/impact_particles/caller.c",

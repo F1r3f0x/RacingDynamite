@@ -144,7 +144,7 @@ int main(void)
 {
  static const uint16_t pcs[]={0,0x200,0x300};static const char *number_names[]={"RACING_SPATIAL_NUMBER_0","RACING_SPATIAL_NUMBER_1","RACING_SPATIAL_NUMBER_2","RACING_SPATIAL_NUMBER_3","RACING_SPATIAL_NUMBER_4"};
  uint32_t i,p,r,d,ordinal=0,reference_cases=0,value;unsigned char ret=0xc3;
- caller=(unsigned char *)sub_00444E20;
+ caller=(unsigned char *)Race_SelectAutomaticGear;
  boundary.entry=environment_word("RACING_SPATIAL_SPAN_ENTRY");boundary.operand=environment_word("RACING_SPATIAL_CALL_OPERAND");boundary.continuation=environment_word("RACING_SPATIAL_CONTINUATION");boundary.caller_bytes=environment_word("RACING_SPATIAL_CALLER_BYTES");
  if(boundary.entry+1!=boundary.operand||boundary.continuation!=boundary.operand+7||boundary.continuation>=boundary.caller_bytes||caller[boundary.entry]!=0xe8||caller[boundary.operand+4]!=0x83||caller[boundary.operand+5]!=0xc4||caller[boundary.operand+6]!=36)fail(18);
  if((uint32_t)(caller+boundary.operand+4)+*(uint32_t *)(caller+boundary.operand)!=(uint32_t)Race_PlaySpatialSound)fail(19);

@@ -41,6 +41,6 @@ typedef char RaceBillboardQuadFrames52[(offsetof(SceneryParticle, rot_y) == 52) 
 typedef char RaceBillboardQuadTexture56[(offsetof(SceneryParticle, rot_z) == 56) ? 1 : -1];
 typedef char RaceBillboardQuadAge80[(offsetof(SceneryParticle, life) == 80) ? 1 : -1];
 typedef char RaceBillboardQuadLifetime84[(offsetof(SceneryParticle, field_54) == 84) ? 1 : -1];
-void sub_0042EA60(SceneryParticle *particle, int32_t slot);
-void sub_00431D00(SceneryParticle *particle, int32_t slot);
+void Race_UpdateMeshParticleType8(SceneryParticle *particle, int32_t slot);
+void Race_UpdateSnapshotQuadParticleType9(SceneryParticle *particle, int32_t slot);
 #endif

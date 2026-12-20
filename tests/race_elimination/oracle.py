@@ -17,7 +17,7 @@ RAM,END=0x770000,0x7c0000
 RACERS,ALTERNATE,SEED=0x782000,0x792000,0x7b0000
 SCRATCH,ROOT,NUMBERS=0x639330,0x5daffc,0x47abe8
 RAND=0x4694e0
-CALLS={'_Random_GetUnitFloat':0x446180,'__ftol':0x46950c,'_sub_00434380':0x434380}
+CALLS={'_Random_GetUnitFloat':0x446180,'__ftol':0x46950c,'_Race_PublishSceneryParticle':0x434380}
 PUBLIC={'_g_pGameRacerStates':ROOT,'_g_raceParticleScratch':SCRATCH,'_g_raceRandomParticleFrames':0x4982a8,'_g_raceEffectFrames498118':0x498118}
 for i,name in enumerate(['Fixed','Velocity','FrameJitter','SpinRange','SpinBias','AngleScale','Chance','ExtraSpinRange','ExtraSpinBias']):PUBLIC['_g_raceElimination'+name]=NUMBERS+8*i
 def db(v):return struct.unpack('<Q',struct.pack('<d',v))[0]
@@ -84,7 +84,7 @@ class Oracle:
    if len(self._vms)<4:self._vms[body]=vm
   return vm
  def linked_body(self,raw):
-  coff=Coff(raw);code,refs=coff.function('_sub_00444890');bound=bytearray(code)
+  coff=Coff(raw);code,refs=coff.function('_Race_SpawnEliminationParticles');bound=bytearray(code)
   assert {(n,k) for _,n,k in refs}=={(n,20) for n in CALLS}|{(n,6) for n in PUBLIC}
   for n,a in PUBLIC.items():
    if not n.startswith('_g_raceElimination'):continue
@@ -135,7 +135,7 @@ class Oracle:
     values=c.get('rng',[])
     if random_calls<len(values):value=values[random_calls]
     random_calls+=1;trace.append(('crt-random',random_calls,old,new,value&0xffffffff));ret(uc,value);return
-   if a!=CALLS['_sub_00434380']:return
+   if a!=CALLS['_Race_PublishSceneryParticle']:return
    sp=uc.reg_read(UC_X86_REG_ESP);argument=int.from_bytes(uc.mem_read(sp+4,4),'little');assert argument==SCRATCH
    published+=1;trace.append(('publish',published,argument,bytes(uc.mem_read(argument,100)).hex(),uc.reg_read(UC_X86_REG_FPCW),uc.reg_read(UC_X86_REG_FPSW)&0x3f))
    ret(uc,c.get('publish_result',published-1))
@@ -202,7 +202,7 @@ class Oracle:
     values=c.get('rng',[])
     if random_calls<len(values):value=values[random_calls]
     random_calls+=1;trace.append(('crt-random',random_calls,old,new,value&0xffffffff));ret(uc,value);return
-   if a!=CALLS['_sub_00434380']:return
+   if a!=CALLS['_Race_PublishSceneryParticle']:return
    sp=uc.reg_read(UC_X86_REG_ESP);argument=int.from_bytes(uc.mem_read(sp+4,4),'little');assert argument==SCRATCH
    published+=1;trace.append(('publish',published,argument,bytes(uc.mem_read(argument,100)).hex(),uc.reg_read(UC_X86_REG_FPCW),uc.reg_read(UC_X86_REG_FPSW)&0x3f))
    if published==1 and mode=='root-after-publish':uc.mem_write(ROOT,words(ALTERNATE));trace.append(('child-write','root',ALTERNATE))

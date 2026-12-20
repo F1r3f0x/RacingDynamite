@@ -7,7 +7,7 @@ BASE,RVA,SIZE=0x400000,0x3e710,673
 SHA='bd0ebb9ee30780cc545b831f80df4a96fb526a4482c8266e07fd9a29cfe4ae23'
 CALLS={'__ftol':0x46950c,'_Audio_PlaySoundRequest':0x4579b0}
 def boundary(raw):
- code,refs=Coff(raw).function('_sub_00444E20');off,=[o for o,n,k in refs if (n,k)==('_Race_PlaySpatialSound',20)]
+ code,refs=Coff(raw).function('_Race_SelectAutomaticGear');off,=[o for o,n,k in refs if (n,k)==('_Race_PlaySpatialSound',20)]
  assert code[off-1]==0xe8 and code[off+4:off+7]==bytes.fromhex('83c424')
  return dict(entry=off-1,operand=off,continuation=off+7,caller_bytes=len(code),executed_bytes=code[off-1:off+7].hex(),scope='Actual accepted gear caller CALL and36byte cleanup with guarded nine-word argument/return frame. Earlier gear routing/coordinate conversions and later publication are separate accepted behavior, not executed in this span.')
 def render(root):

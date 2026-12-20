@@ -1,6 +1,6 @@
 """Function-scoped translation and binary64 rounding controls."""
 from lisa_port_contract import mutate_statement
-NAME='sub_0040FEE0'
+NAME='Race_TransformFourPoints'
 def wrong(source):
  return mutate_statement(source,NAME,'view->scaled[i].x = rotated_x * scale + old_x.value;','old_x.value','old_z.value')
 def spill(source):

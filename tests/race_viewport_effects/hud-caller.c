@@ -82,7 +82,7 @@ int main(void)
     g_fonts[0].glyph_handles[33] = (GfxSpriteHandle *)101;
     g_fonts[1].alignment = 2;
     __try {
-        sub_0043EF30(0, 0);
+        Race_DrawPlayerHud(0, 0);
     } __except (show_fault(GetExceptionInformation())) {
         return 71;
     }

@@ -1,6 +1,6 @@
 {
   "rva": 174288,
-  "symbol": "sub_0042A8D0",
+  "symbol": "Race_ReflectVelocityOnNormal",
   "owner": "decomp/src/race.c",
   "form": "c",
   "verdict": "accepted",
@@ -14,8 +14,8 @@
     "Unmasked FP traps, arbitrary concurrent modifications and full gameplay."
   ],
   "fixtures": {
-    "tests/race_collision_math_batch/run_reflection.py": "3524638dfb3d8f54ff5c5d5ef4f72ec485ce2c8f0bc03279c19eaf5fc12aed64",
-    "tests/race_collision_math_batch/caller_reflection.c": "a8001c57147f321ff7f366c2f4e031d0ea1fbbf574c4c5de03403f71e7010523",
+    "tests/race_collision_math_batch/run_reflection.py": "1f8e26731541cefe537ac376f81aa6a3d98889b013f76f3289f09aeadcd87f18",
+    "tests/race_collision_math_batch/caller_reflection.c": "36d27855c52edf20626bb8b1033839a7396f54fa9e0345d5fa1d1a0ca0d4641e",
     "tests/integer_edges/run.py": "358d6a88b96fca49e4da817f5f6766bd7e94ef09abccff1404cb66cbf3b25dfb",
     "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
     "tools/port_harness_v2.py": "6d1d0b94e244847d7cf02e4edf0c2e385d6382aacfc1a9dddf38cfc4b44f2715",
@@ -27,13 +27,13 @@
     "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
   },
   "review": {
-    "commit": "a4e46ddb639ac26341c93d20fd5dcbc864a14b82",
+    "commit": "45150c92bc81d1815958a1ca1e936721819859d9",
     "source_snapshot_kind": "tree",
-    "source_ref": "refs/candidates/race-collision-math-batch-v1",
-    "result": "build/race-reflection/7e6c523c27674c17ad8a4d46dc05577d/result.json",
-    "result_sha256": "274eadb27b356579524842f322bf4e13d39b03123ae856c290c881d6f53be307",
-    "owner_sha256": "a26c517b0bb256798759867a04dca8cc507696dc10da1367acf2d429e76aa495",
-    "link_report_sha256": "62a78622deccfa17c584910fb6b312cb869bcce003c8086b32d6cb3cc8043fe1",
+    "source_ref": "refs/candidates/rename-small-and-race-v1",
+    "result": "build/race-reflection/0ae49cc5bda14aec9690dc1d1dc0a2c0/result.json",
+    "result_sha256": "3079877ae3affb4c2c42d70ca28ff2741a2401aa66b099c5760a21acff127f3f",
+    "owner_sha256": "1f7159051933f308cd75acd230c9308dc6456dfa28527de6e5e85925ebc73526",
+    "link_report_sha256": "b6f8dce9c04496db2136995069892bde2775574d5d96984d89de5909a102a6ff",
     "cases_sha256": "732b320d1f27842b884e4c08143d2a9ff6c221dfce6e2cd34cd4e56f94eab36a",
     "cases": 8,
     "mutation_detections": 4,
@@ -41,5 +41,6 @@
       "candidate": 0,
       "negative": 86
     }
-  }
+  },
+  "baseline_symbol": "sub_0042A8D0"
 }

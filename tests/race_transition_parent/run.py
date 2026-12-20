@@ -1,4 +1,4 @@
-"""Differential contract for sub_00442EC0 (race.c vehicle transition parent)."""
+"""Differential contract for Race_UpdateVehicleTransitionParent (race.c vehicle transition parent)."""
 import hashlib
 from pathlib import Path
 import struct
@@ -48,8 +48,8 @@ CALLS = {
     '_Audio_ResolveVoiceHandle': 0x457aa0,
     '_Race_PlaySpatialSound': 0x43e710,
     '__ftol': FTOL,
-    '_sub_00443320': 0x443320,
-    '_sub_00443640': 0x443640,
+    '_Race_PlayAttachedBurstVoice': 0x443320,
+    '_Race_UpdateVehicleTransition': 0x443640,
 }
 
 CASES = [
@@ -179,7 +179,7 @@ if __name__ == '__main__':
     oracle = TransitionParentOracle()
     owner = 'decomp/src/race.c'
     run_contract_v2(
-        'race-transition-parent-v1', owner, owner, '_sub_00442EC0',
+        'race-transition-parent-v1', owner, owner, '_Race_UpdateVehicleTransitionParent',
         Path(__file__).with_name('caller.c'), oracle,
         {'negative': (
             '*(volatile double *)(racer + 0x534u) = value + *(const volatile double *)(racer + 0x534u);',

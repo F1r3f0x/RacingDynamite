@@ -38,7 +38,7 @@ STRINGS = {
     '??_C@_0BI@DONO@VbNTAR?5Pa?5ANDRA?5SPELARE?$AA@': 0x49876c,
     '??_C@_0BL@BGNP@ATTENTE?5DES?5AUTRES?5JOUEURS?$AA@': 0x498750,
     '??_C@_0CH@NNOB@FEL?5VID?5LI_HIDEOBJECT?5HANDLE?5CAR@': 0x4987f8,
-    '$T2803': CONST_ONE,
+    '$T2800': CONST_ONE,
 }
 
 STATE_GLOBALS = [
@@ -58,7 +58,7 @@ STATE_GLOBALS = [
 
 
 DATA = {
-    '$T2803': 0x71c000,
+    '$T2800': 0x71c000,
     '??_C@_0BI@DONO@VbNTAR?5Pa?5ANDRA?5SPELARE?$AA@': 0x49876c,
     '??_C@_0BK@FPBN@WARTE?5AUF?5WEITERE?5SPIELER?$AA@': 0x4987c0,
     '??_C@_0BK@JDEI@WAITING?5FOR?5OTHER?5PLAYERS?$AA@': 0x4987dc,
@@ -156,25 +156,25 @@ CALLS = {
     '_Timer_GetDeltaTime': 0x420c00,
     '__ftol': 0x46950c,
     '_sprintf': 0x469580,
-    '_sub_00420870': 0x420870,
-    '_sub_00420D10': 0x420d10,
-    '_sub_00420E60': 0x420e60,
-    '_sub_00422680': 0x422680,
-    '_sub_00427D70': 0x427d70,
-    '_sub_0042BC20': 0x42bc20,
-    '_sub_00434190': 0x434190,
-    '_sub_00434580': 0x434580,
-    '_sub_00435350': 0x435350,
-    '_sub_004357A0': 0x4357a0,
-    '_sub_00435910': 0x435910,
-    '_sub_00436990': 0x436990,
-    '_sub_0043C910': 0x43c910,
-    '_sub_0043D540': 0x43d540,
-    '_sub_00441390': 0x441390,
-    '_sub_00442EC0': 0x442ec0,
-    '_sub_00444450': 0x444450,
-    '_sub_00445940': 0x445940,
-    '_sub_00447150': 0x447150,
+    '_Race_Teardown': 0x420870,
+    '_Race_UpdateCountdown': 0x420d10,
+    '_Input_DispatchActiveControl': 0x420e60,
+    '_Race_StepPhysicsFrame': 0x422680,
+    '_Race_UpdateRacerMidpoint': 0x427d70,
+    '_Race_DispatchVehicleEffects': 0x42bc20,
+    '_Race_UpdateSceneryParticles': 0x434190,
+    '_Race_UpdateWeatherBounds': 0x434580,
+    '_Race_UpdateVehicleVisualEffects': 0x435350,
+    '_PosAnim_UpdatePlayback': 0x4357a0,
+    '_Race_ResetVehicleToRoad': 0x435910,
+    '_Race_RenderViewportFrame': 0x436990,
+    '_Race_UpdateChaseCamera': 0x43c910,
+    '_Race_UpdateVehicleObjects': 0x43d540,
+    '_Input_PollJoystickControls': 0x441390,
+    '_Race_UpdateVehicleTransitionParent': 0x442ec0,
+    '_Race_SpawnPeriodicExhaustParticles': 0x444450,
+    '_Race_UpdateGhostMotion': 0x445940,
+    '_Lisa_RemoveObjectFromCell': 0x447150,
 }
 
 

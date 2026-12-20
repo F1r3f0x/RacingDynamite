@@ -1,7 +1,7 @@
 {
   "race-pair-contacts-v1": {
     "rva": "0xf050",
-    "coff_symbol": "_sub_0040F050",
+    "coff_symbol": "_Race_FindVehiclePairContacts",
     "runner": "tests/race_pair_contacts/run.py",
     "fixtures": [
       "tests/race_pair_contacts/caller.c",

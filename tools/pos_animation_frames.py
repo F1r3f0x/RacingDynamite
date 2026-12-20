@@ -8,10 +8,10 @@ from race_localized_text import stored
 from windows_debug import FPO, bind_compiler_frame, debug_overlay
 
 SOURCE = 'decomp/src/pos_animation.c'
-PREPARE = '_sub_004356D0'
-UPDATE = '_sub_004357A0'
+PREPARE = '_PosAnim_PrepareKeyframes'
+UPDATE = '_PosAnim_UpdatePlayback'
 REGIONS = {PREPARE: (0x356d0, 193, 16), UPDATE: (0x357a0, 317, 0)}
-FOLLOWING = '_sub_004358E0'
+FOLLOWING = '_Race_LookupEasingSample'
 MESSAGE = '_g_posAnimateMoveError'
 MESSAGE_VA = 0x4994ac
 MESSAGE_BYTES = 32

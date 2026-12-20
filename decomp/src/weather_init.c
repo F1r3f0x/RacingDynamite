@@ -42,8 +42,8 @@ typedef char WeatherTextOpaque[(offsetof(WeatherErrorText,opaque_zero)==81 && si
 typedef char WeatherPositions[(WEATHER_X==4 && WEATHER_Y==8 && WEATHER_Z==12) ? 1 : -1];
 typedef char WeatherParameters[(WEATHER_PX==16 && WEATHER_PY==20 && WEATHER_PZ==24) ? 1 : -1];
 
-/* @original sub_0041CEA0 (IGN_WIN.EXE @ 0x0041CEA0) */
-void sub_0041CEA0(void)
+/* @original Race_InitWeather (IGN_WIN.EXE @ 0x0041CEA0) */
+void Race_InitWeather(void)
 {
     enum { OBJECTS_PER_VIEW = 9, VIEW_BYTES = OBJECTS_PER_VIEW * sizeof(LisaObjectDescriptor) };
     volatile int32_t first_track = *(volatile int32_t *)&g_CurrentTrackIndex;

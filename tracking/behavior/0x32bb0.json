@@ -1,6 +1,6 @@
 {
   "rva": 207792,
-  "symbol": "sub_00432BB0",
+  "symbol": "Race_UpdateAttachedSpriteParticleType11",
   "owner": "decomp/src/race.c",
   "form": "c",
   "verdict": "accepted",
@@ -26,14 +26,14 @@
     "No raster/device/audio,audibility,pixel/timing/physics/full-game fidelity,progression,multiplayer or exhaustive assets/tracks. Separate9544a83 Championship controls predate this C body. Earlier display/input/interruption causes remain open; retained SIGTERM sender evidence does not establish upstream cause or fix."
   ],
   "fixtures": {
-    "tests/race_attached/run.py": "aca9f51f80d3574d37e209c100b2fe91776b637d4955325307394b581292c9e9",
+    "tests/race_attached/run.py": "1c980ab4fceaceeab2bcb229661803b4e092cee341353c04972b2be18a119555",
     "tests/memory_digest.py": "158eca48eb8feaa4dbb1d05f56eccdcce3d25e61347682f4d997a22282f9a2b2",
     "tools/port_oracle_vm.py": "1d05ee56b66add61935a40827a91c984321dbafdb756cb490efb1c46c7fbb40b",
-    "tests/race_attached/oracle.py": "7aef38381f37af13773810452ecf9181fef9c954d0415f0689585985ba620e43",
-    "tests/race_attached/original_controls.py": "e8a5c6d544c817731abb42533f3447932b14be9f758a5204999ccdee4dcdcfcb",
+    "tests/race_attached/oracle.py": "5ef171354904c217eace977cdf38981d173558f2812846683c0a1532c93596ae",
+    "tests/race_attached/original_controls.py": "0551b2cd1f5981444e9f410b16825eb016c4bcd939c5160c28f4fcfdd54e0750",
     "tests/race_attached/native_controls.py": "07209ee86181da6c2588f2fa0b821a5b26ca7081e4fae145bc81130a15e44f49",
-    "tests/race_attached/native_calls.py": "7a6d917bbe24e46bc0449275021a729e9f834eb260f72a796475fa69277bf702",
-    "tests/race_attached/caller.c": "e3931a72f7021007c1b1a29216822b8ce22803b5d1785571605cf6b383a1420b",
+    "tests/race_attached/native_calls.py": "443a6ef42b1173362b5893867acadbc916432f5fcaf5be222d9f9f2651c4ac38",
+    "tests/race_attached/caller.c": "bf70372829db13f00f33c4630463a8bdd310d1c3083117d8e23680fdeb8c1b22",
     "tests/font_scan/contract.py": "cbf095437b152f8ff33f0a735545b43c35afc7266c56aa34692858ef423128f4",
     "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
     "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
@@ -43,19 +43,20 @@
     "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
   },
   "review": {
-    "commit": "9f1254fa9a143a57de06db71db652d75ac45ef7a",
+    "commit": "45150c92bc81d1815958a1ca1e936721819859d9",
     "source_snapshot_kind": "tree",
-    "source_ref": "refs/candidates/refresh-race-attached-v1/9f1254fa9a143a57de06db71db652d75ac45ef7a",
-    "result": "build/race-attached/72957ed6bacb4c1cbfca55a1fd9d6a75/result.json",
-    "result_sha256": "7878c851c83829a24dc5554dacc83e0b7d6a1bde5ee0f63ca6a6d80269917941",
-    "owner_sha256": "14947482a02d484c09d2b252d9d989c1f7694c4bb50268fedb18f2813f4bd324",
-    "link_report_sha256": "f5ee0b63f498b48c7ab40cab9f6470f6a6b8d2330c77ba87e0a42189f9d88005",
-    "cases_sha256": "fccafbab27c957be567516d616cdf6bab94759f65b5b6a3aa8b6892d3074ab35",
+    "source_ref": "refs/candidates/rename-small-and-race-v1",
+    "result": "build/race-attached/db3e1620da154af6b41860c9004e0f11/result.json",
+    "result_sha256": "5fb3ae8001006bd297734f20c6d478e82554d6cd440465550df9f819a49441af",
+    "owner_sha256": "1f7159051933f308cd75acd230c9308dc6456dfa28527de6e5e85925ebc73526",
+    "link_report_sha256": "b6f8dce9c04496db2136995069892bde2775574d5d96984d89de5909a102a6ff",
+    "cases_sha256": "a3021356178f68ef52b3a140b8d763386fdf762786e2971438509242cf132998",
     "cases": 6360,
     "mutation_detections": 4560,
     "native_exit_codes": {
       "candidate": 0,
       "negative": 181
     }
-  }
+  },
+  "baseline_symbol": "sub_00432BB0"
 }

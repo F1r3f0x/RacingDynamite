@@ -27,5 +27,5 @@ typedef char RacePointGrowth40[(offsetof(SceneryParticle, field_28) == 40) ? 1 :
 typedef char RacePointVariant44[(offsetof(SceneryParticle, field_2c) == 44) ? 1 : -1];
 typedef char RacePointAge48[(offsetof(SceneryParticle, rot_x) == 48) ? 1 : -1];
 typedef char RacePointLifetime52[(offsetof(SceneryParticle, rot_y) == 52) ? 1 : -1];
-void sub_0042E860(SceneryParticle *particle, int32_t slot);
+void Race_UpdatePointParticleType2(SceneryParticle *particle, int32_t slot);
 #endif

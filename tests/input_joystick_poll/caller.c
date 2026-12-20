@@ -29,7 +29,7 @@ int main(void)
     g_inputJoystickPreviousY = 0;
     g_joystickDevices[0].axes[1] = 80;
 
-    sub_00441390();
+    Input_PollJoystickControls();
     if (g_inputJoystickPreviousY != -1) return 86;
     return 0;
 }

@@ -12,6 +12,6 @@ from visibility import VisibilityOracle, CANDIDATE
 if __name__ == '__main__':
     oracle = VisibilityOracle(ROOT, hide=True)
     run('lisa-particle-hide-v1', 'decomp/src/lisa_object_visibility.c', 'decomp/src/race.c',
-        '_sub_0042E860', Path(__file__).with_name('caller.c'), oracle,
+        '_Race_UpdatePointParticleType2', Path(__file__).with_name('caller.c'), oracle,
         {'negative': ('descriptor->runtime_state = 0;', '0;', '1;')},
         emulated_entry=CANDIDATE, data_targets=oracle.bindings)

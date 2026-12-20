@@ -13,8 +13,8 @@ typedef char Lisa_HideLinkOffset[(offsetof(LisaSpatialObject, spatial_link) == 3
 typedef char Lisa_HideCellWidth[(sizeof(LisaSpatialObject *) == 4 &&
     offsetof(LisaObjectDescriptor, object) == 0) ? 1 : -1];
 
-/* @original sub_00447150 (IGN_WIN.EXE @ 0x00447150) */
-int32_t sub_00447150(uint8_t *handle)
+/* @original Lisa_RemoveObjectFromCell (IGN_WIN.EXE @ 0x00447150) */
+int32_t Lisa_RemoveObjectFromCell(uint8_t *handle)
 {
     volatile LisaObjectDescriptor *descriptor = (LisaObjectDescriptor *)handle;
     volatile LisaSpatialObject *object, *previous;

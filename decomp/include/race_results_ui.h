@@ -21,7 +21,7 @@ typedef char ResultsUiScores104[(offsetof(RaceResultsUiFrame,score_work)==104)?1
 typedef char ResultsUiRetry140[(offsetof(RaceResultsUiFrame,retry)==140)?1:-1];
 typedef char ResultsUiQuit180[(offsetof(RaceResultsUiFrame,quit)==180)?1:-1];
 typedef char ResultsUiNoExtendedC[(sizeof(long double)==8)?1:-1];
-int32_t sub_00438A60(void);
+int32_t Race_UpdateResultsUi(void);
 extern volatile int32_t g_resultsRankedPlayers[];
 extern volatile int32_t g_resultsTotalPoints[];
 extern volatile uint32_t g_resultsState601664;

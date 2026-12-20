@@ -35,7 +35,7 @@ int main(void)
     *(double *)(s_racers + 0x10) = 200.0;
     *(double *)(s_racers + 0x120) = 20.0;
 
-    sub_0043D540(0);
+    Race_UpdateVehicleObjects(0);
     if (((LisaObjectDescriptor *)s_shadow)->position_x != 28000) {
         return 86;
     }

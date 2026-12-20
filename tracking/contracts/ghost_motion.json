@@ -1,7 +1,7 @@
 {
   "ghost-motion-v1": {
     "rva": "0x45940",
-    "coff_symbol": "_sub_00445940",
+    "coff_symbol": "_Race_UpdateGhostMotion",
     "runner": "tests/ghost_motion/run.py",
     "fixtures": [
       "tests/ghost_motion/caller.c",

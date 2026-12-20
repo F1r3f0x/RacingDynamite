@@ -11,8 +11,8 @@ def compare_tracks(root, disc, owner):
         raise ValueError('Expected the reviewed Windows data track')
     prepare = Animation(root, PREPARE)
     play = Animation(root, PLAY)
-    initial = bind_body(owner.function('_sub_004356D0'), CANDIDATE, {}, prepare.bindings)
-    tick = bind_body(owner.function('_sub_004357A0'), CANDIDATE, play.targets, play.bindings)
+    initial = bind_body(owner.function('_PosAnim_PrepareKeyframes'), CANDIDATE, {}, prepare.bindings)
+    tick = bind_body(owner.function('_PosAnim_UpdatePlayback'), CANDIDATE, play.targets, play.bindings)
 
     def read(entry):
         return disc.read(entry['lba']*2048, entry['size'])

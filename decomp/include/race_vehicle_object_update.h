@@ -14,5 +14,5 @@ typedef struct RaceVehicleShadowScratchSpan { uint8_t bytes[0x78]; } RaceVehicle
 typedef char RaceVehicleWheelSpan2080[(sizeof(RaceVehicleWheelScratchSpan) == 2080) ? 1 : -1];
 typedef char RaceVehicleRacerWheelStride8320[(sizeof(RaceVehicleWheelScratchSpan) * 4 == 8320) ? 1 : -1];
 typedef char RaceVehicleShadowSpan120[(sizeof(RaceVehicleShadowScratchSpan) == 120) ? 1 : -1];
-void sub_0043D540(int32_t index);
+void Race_UpdateVehicleObjects(int32_t index);
 #endif

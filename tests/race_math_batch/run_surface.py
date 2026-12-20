@@ -1,4 +1,4 @@
-"""Differential contract for sub_00444FA0 (surface voice updater)."""
+"""Differential contract for Race_UpdateSurfaceVoice (surface voice updater)."""
 from pathlib import Path
 import struct
 import sys
@@ -164,7 +164,7 @@ if __name__ == '__main__':
     oracle = SurfaceVoiceOracle()
     owner = 'decomp/src/race.c'
     run_contract_v2(
-        'surface-voice-v1', owner, owner, '_sub_00444FA0',
+        'surface-voice-v1', owner, owner, '_Race_UpdateSurfaceVoice',
         Path(__file__).with_name('caller_surface.c'), oracle,
         {'negative': ('voice->frequency = 1000;', '1000', '999')},
         emulated_entry=CANDIDATE, data_targets=DATA, runtime=oracle.runtime,

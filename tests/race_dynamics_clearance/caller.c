@@ -41,7 +41,7 @@ int main(void)
     g_lisaCamera = &cam;
     g_lisaVisibleObjects = visible;
 
-    count = sub_00428B90(out, 0, 0, 0, 0);
+    count = Race_CollectClearanceEdges(out, 0, 0, 0, 0);
     if (count != 4) return 86;
     return 0;
 }

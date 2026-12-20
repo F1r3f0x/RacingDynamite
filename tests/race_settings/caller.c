@@ -161,9 +161,9 @@ int main(void)
  static const uint16_t pcs[]={0,0x200,0x300};
  uint32_t i,p,r,d,ordinal=0,reference_cases=0,value,caller_bytes;
  crt_seed=(volatile uint32_t *)(uintptr_t)environment_word("RACING_SETTINGS_RNG_SEED_HOME");
- caller=(unsigned char *)sub_004222B0;call_operand=environment_word("RACING_SETTINGS_CALL_OPERAND");caller_bytes=environment_word("RACING_SETTINGS_CALLER_BYTES");
+ caller=(unsigned char *)Race_SaveGhostAndStandings;call_operand=environment_word("RACING_SETTINGS_CALL_OPERAND");caller_bytes=environment_word("RACING_SETTINGS_CALLER_BYTES");
  if(!call_operand||call_operand+4>=caller_bytes||caller[call_operand-1]!=0xe8)fail(18);
- if((uint32_t)(caller+call_operand+4)+*(uint32_t *)(caller+call_operand)!=(uint32_t)sub_004225D0)fail(19);
+ if((uint32_t)(caller+call_operand+4)+*(uint32_t *)(caller+call_operand)!=(uint32_t)Race_SaveSettings)fail(19);
  reference_function=reference();memcpy(saved_call,caller+call_operand,4);
  for(i=0;i<SETTINGS_BASE_CASES;i++)for(p=0;p<3;p++)for(r=0;r<4;r++)for(d=0;d<2;d++){
   active_case=ordinal;cw=0x7f|pcs[p]|(r<<10);incoming_depth=d;

@@ -4,7 +4,7 @@
 #include "race.h"
 #include "input.h"
 
-extern void sub_00420E60(void);
+extern void Input_DispatchActiveControl(void);
 extern volatile unsigned char g_nativeKeyboardHeld[256];
 static int32_t player[19];
 static uint8_t racer[0x484c];
@@ -41,19 +41,19 @@ int main(void)
     player[2] = -1;
     *gear = 1;
     g_nativeKeyboardHeld[24] = 1;
-    sub_00420E60();
+    Input_DispatchActiveControl();
     if (*gear != 2 || player[10] != 24)
         return 41;
     *gear = 1;
-    sub_00420E60();
+    Input_DispatchActiveControl();
     if (*gear != 1)
         return 42;
     g_nativeKeyboardHeld[24] = 0;
-    sub_00420E60();
+    Input_DispatchActiveControl();
     if (player[10])
         return 43;
     g_nativeKeyboardHeld[25] = 1;
-    sub_00420E60();
+    Input_DispatchActiveControl();
     if (*gear != 0 || player[10] != 25)
         return 44;
 
@@ -70,7 +70,7 @@ int main(void)
     road[5] = 2.0;
     g_nativeKeyboardHeld[20] = g_nativeKeyboardHeld[22] = g_nativeKeyboardHeld[26] = 1;
     __try {
-        sub_00420E60();
+        Input_DispatchActiveControl();
         return 46;
     } __except (missing_gear(GetExceptionInformation())) {
         if (controls[0] != 100 || controls[1] || controls[2] != -100 || controls[3] != 2)

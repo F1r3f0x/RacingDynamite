@@ -134,7 +134,7 @@ int main(void)
 {
  static const uint16_t pcs[]={0,0x200,0x300};static const uint32_t indices[]={0xffffffffu,0,1,0x40000000u,0x80000000u};
  CameraResult *expected,current;uint32_t i,p,r,d,k,ordinal,reference_cases=0;unsigned char ret=0xc3;
- caller=(unsigned char *)sub_00442030;expected=malloc(CAMERA_TOTAL_CASES*sizeof(CameraResult));if(!expected)fail(13);
+ caller=(unsigned char *)Race_ApplyVehicleControlSink;expected=malloc(CAMERA_TOTAL_CASES*sizeof(CameraResult));if(!expected)fail(13);
  reference_vehicle=reference(original_vehicle,sizeof(original_vehicle),operands_vehicle,sizeof(operands_vehicle)/sizeof(operands_vehicle[0]));reference_smoothing=reference(original_smoothing,sizeof(original_smoothing),operands_smoothing,sizeof(operands_smoothing)/sizeof(operands_smoothing[0]));
  for(i=0;i<2;i++){memcpy(saved_calls[i],caller+boundaries[i].operand,4);saved_continuations[i]=caller[boundaries[i].continuation];protect_write(caller+boundaries[i].continuation,&ret,1);}
  for(phase=1;phase<=2;phase++) {

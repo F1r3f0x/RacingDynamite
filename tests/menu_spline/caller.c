@@ -120,7 +120,7 @@ static void fp_start(void)
  __asm {fnsave before_fp}
  __asm {frstor before_fp}
 }
-static void (*volatile s_keep_ai_caller)(int8_t) = sub_004134E0;
+static void (*volatile s_keep_ai_caller)(int8_t) = Race_UpdateAiController;
 static void (*volatile s_lookup_target)(int16_t, int16_t, int16_t);
 static void __cdecl call_lookup_wrapper(void)
 {

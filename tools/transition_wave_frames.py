@@ -35,7 +35,7 @@ INTRO_CAMERA = '_Race_UpdateIntroCamera'
 PALETTE_FADE = '_Race_FadePalette'
 VEHICLE_CAMERA = '_Race_UpdateVehicleCamera'
 SMOOTHING = '_Race_UpdateCameraSmoothing'
-GEAR = '_sub_00444E20'
+GEAR = '_Race_SelectAutomaticGear'
 CONFIRM = '_Race_DrawConfirmDialog'
 RACE_REGIONS = {
     RACE_SYMBOL: (RACE_RVA, RACE_SIZE, 1),
@@ -333,16 +333,16 @@ def verify_linked_hud(original, linked, symbols):
     base = candidate.OPTIONAL_HEADER.ImageBase
     placements = {}
     for name, following, rva, size, next_rva in (
-            (CONFIRM, '_sub_00438A60', 0x38880, 466, 0x38a60),
+            (CONFIRM, '_Race_UpdateResultsUi', 0x38880, 466, 0x38a60),
             ('_Race_ExecuteRasterCommands', LEADER, 0x38030, 32, 0x38050),
             (LEADER, MIRROR, 0x38050, 303, 0x38180),
-            (INTRO_CAMERA, '_sub_0043D540', 0x3d410, 297, 0x3d540),
-            (VEHICLE_CAMERA, '_sub_00442EC0', 0x42d70, 322, 0x42ec0),
-            (SMOOTHING, '_sub_00444E20', 0x44c20, 499, 0x44e20),
-            (GEAR, '_sub_00444FA0', 0x44e20, 378, 0x44fa0),
+            (INTRO_CAMERA, '_Race_UpdateVehicleObjects', 0x3d410, 297, 0x3d540),
+            (VEHICLE_CAMERA, '_Race_UpdateVehicleTransitionParent', 0x42d70, 322, 0x42ec0),
+            (SMOOTHING, '_Race_SelectAutomaticGear', 0x44c20, 499, 0x44e20),
+            (GEAR, '_Race_UpdateSurfaceVoice', 0x44e20, 378, 0x44fa0),
             ('_Race_DrawImmediatePoint', PALETTE_FADE, 0x45eb0, 112, 0x45f20),
             (PALETTE_FADE, '_Screenshot_SaveTGA', 0x45f20, 278, 0x46040),
-            (WARNING, '_sub_0043EF30', 0x3edf0, 311, 0x3ef30),
+            (WARNING, '_Race_DrawPlayerHud', 0x3edf0, 311, 0x3ef30),
             (NOTIFY_ADD, '_Race_UpdateNotifications', 0x41170, 152, 0x41210),
             ('_Race_UpdateNotifications', NOTIFY_DRAW, 0x41210, 54, 0x41250)):
         entry, next_entry = symbols[name], symbols[following]

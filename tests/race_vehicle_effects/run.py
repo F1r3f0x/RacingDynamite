@@ -1,4 +1,4 @@
-"""Differential contract for sub_0042BC80 (race_vehicle_effects.c)."""
+"""Differential contract for Race_UpdateVehicleEffects (race_vehicle_effects.c)."""
 import hashlib
 from pathlib import Path
 import struct
@@ -78,7 +78,7 @@ CALLS = {
     '_Log_Printf': 0x45b5c0,
     '_Race_PlaySpatialSound': 0x43e710,
     '_Random_GetUnitFloat': 0x446180,
-    '_sub_00434380': 0x434380,
+    '_Race_PublishSceneryParticle': 0x434380,
     '__CIfmod': 0x46991a,
     '__ftol': FTOL,
 }
@@ -272,7 +272,7 @@ if __name__ == '__main__':
     oracle = VehicleEffectsOracle()
     owner = 'decomp/src/race_vehicle_effects.c'
     run_contract_v2(
-        'race-vehicle-effects-v1', owner, owner, '_sub_0042BC80',
+        'race-vehicle-effects-v1', owner, owner, '_Race_UpdateVehicleEffects',
         Path(__file__).with_name('caller.c'), oracle,
         {'negative': (
             '        *(int32_t *)(racer + 0x29c) = 0;',

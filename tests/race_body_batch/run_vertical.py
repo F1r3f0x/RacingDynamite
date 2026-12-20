@@ -1,4 +1,4 @@
-"""Differential contract for sub_00423AA0 (vertical body update & landing)."""
+"""Differential contract for Race_IntegrateVerticalBody (vertical body update & landing)."""
 from pathlib import Path
 import struct
 import sys
@@ -42,7 +42,7 @@ DATA = {
     '_g_raceVerticalVolumeScale': 0x479b90,
     '_g_raceVerticalVolumeBias': 0x479b98,
 }
-CALLS = {'__ftol': FTOL, '_sub_00434380': PUBLISH, '_Race_PlaySpatialSound': SOUND}
+CALLS = {'__ftol': FTOL, '_Race_PublishSceneryParticle': PUBLISH, '_Race_PlaySpatialSound': SOUND}
 
 
 class VerticalBodyOracle:
@@ -154,7 +154,7 @@ if __name__ == '__main__':
     oracle = VerticalBodyOracle()
     owner = 'decomp/src/race.c'
     run_contract_v2(
-        'race-vertical-body-v1', owner, owner, '_sub_00423AA0',
+        'race-vertical-body-v1', owner, owner, '_Race_IntegrateVerticalBody',
         Path(__file__).with_name('caller_vertical.c'), oracle,
         {'negative': ('*(double *)(racer + 0x08) = ride;', 'ride', 'ride + 1.0')},
         emulated_entry=CANDIDATE, data_targets=DATA, runtime=oracle.runtime,

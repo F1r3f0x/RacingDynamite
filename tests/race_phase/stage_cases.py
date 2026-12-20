@@ -21,9 +21,9 @@ class Stage(OriginalImage):
         super().__init__(root, STAGE, 386, '62bda8d486aa464ff4e2fe36eaf1f21036acfe9c9fd3298d56d5aea6ed7e9320',
                          0x4172b0, 0x41738b, 2664, 'cede02b6a866b89a80c5459fdda69148eaa8ee5a1fcfc73e5493cd5a614987f2')
         self.targets = dict(
-            _sub_004356D0=PREPARE, _sub_00414E40=SPLINE, _Race_DrawLoadingProgress=PROGRESS,
-            _Race_InitSceneryObjects=SCENERY, _Race_InitHudAssets=HUD, _sub_0041FE60=RESET,
-            _Race_InitTrackModelGroups=MODELS, _sub_00420240=GHOST, _sprintf=FORMAT,
+            _PosAnim_PrepareKeyframes=PREPARE, _Race_LoadTrackSplines=SPLINE, _Race_DrawLoadingProgress=PROGRESS,
+            _Race_InitSceneryObjects=SCENERY, _Race_InitHudAssets=HUD, _Race_ResetState=RESET,
+            _Race_InitTrackModelGroups=MODELS, _Race_LoadGhostData=GHOST, _sprintf=FORMAT,
             _Menu_LoadSpatialGrid=GRID, _Race_ConfigureScreenResolution=SCREEN,
             _Mem_Calloc=CALLOC, _Mem_FatalOutOfMemory=FATAL, _Audio_CheckCDMediaPresent=MEDIA,
             _Audio_InitCDTracks=INIT, _Audio_PlayCDTrack=PLAY, _Timer_GetDeltaTime=TICK,

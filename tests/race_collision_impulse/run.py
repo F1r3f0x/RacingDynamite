@@ -1,4 +1,4 @@
-"""Differential contract for sub_004292C0 (race.c 2D rigid-body impulse solver)."""
+"""Differential contract for Race_SolveCollisionImpulse (race.c 2D rigid-body impulse solver)."""
 import hashlib
 from pathlib import Path
 import struct
@@ -110,7 +110,7 @@ if __name__ == '__main__':
     oracle = CollisionImpulseOracle()
     owner = 'decomp/src/race.c'
     run_contract_v2(
-        'race-collision-impulse-v1', owner, owner, '_sub_004292C0',
+        'race-collision-impulse-v1', owner, owner, '_Race_SolveCollisionImpulse',
         Path(__file__).with_name('caller.c'), oracle,
         {'negative': (
             '    return 1;',

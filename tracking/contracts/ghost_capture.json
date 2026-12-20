@@ -1,7 +1,7 @@
 {
   "ghost-capture-v1": {
     "rva": "0x45c10",
-    "coff_symbol": "_sub_00445C10",
+    "coff_symbol": "_Race_CaptureGhostFrame",
     "runner": "tests/ghost_capture/run.py",
     "fixtures": [
       "tests/ghost_capture/caller.c",

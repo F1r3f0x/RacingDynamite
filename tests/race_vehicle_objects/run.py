@@ -1,4 +1,4 @@
-"""Differential contract for sub_0043D540 (race.c vehicle body/wheel/shadow/name descriptor update)."""
+"""Differential contract for Race_UpdateVehicleObjects (race.c vehicle body/wheel/shadow/name descriptor update)."""
 import hashlib
 from pathlib import Path
 import struct
@@ -190,7 +190,7 @@ if __name__ == '__main__':
     oracle = VehicleObjectsOracle()
     owner = 'decomp/src/race.c'
     run_contract_v2(
-        'race-vehicle-objects-v1', owner, owner, '_sub_0043D540',
+        'race-vehicle-objects-v1', owner, owner, '_Race_UpdateVehicleObjects',
         Path(__file__).with_name('caller.c'), oracle,
         {'negative': (
             '    if (shadow_x < 0.0 || shadow_x > g_raceObjectWorldLimit) shadow_x = 28000.0;',

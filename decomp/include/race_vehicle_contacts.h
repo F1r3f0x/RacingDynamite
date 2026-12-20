@@ -13,7 +13,7 @@ typedef struct RaceVehicleContactsFrame {
     RaceGroundCandidate packets[4];
 } RaceVehicleContactsFrame;
 #pragma pack(pop)
-void sub_00426B40(int32_t racer_index,int32_t contact_event);
+void Race_ResolveVehicleContacts(int32_t racer_index,int32_t contact_event);
 typedef char VehicleContactsFrame364[(sizeof(RaceVehicleContactsFrame)==364)?1:-1];
 typedef char VehicleContactsTemporary4[(offsetof(RaceVehicleContactsFrame,temporary)==4)?1:-1];
 typedef char VehicleContactsSum28[(offsetof(RaceVehicleContactsFrame,negative_height_sum)==28)?1:-1];

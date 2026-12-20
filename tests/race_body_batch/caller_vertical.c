@@ -1,10 +1,10 @@
-/* Native caller for sub_00423AA0 (vertical body update & landing). */
+/* Native caller for Race_IntegrateVerticalBody (vertical body update & landing). */
 #include <stdint.h>
 #include <string.h>
 #include "platform.h"
 #include "race_particle_gateway.h"
 
-extern void sub_00423AA0(int32_t index);
+extern void Race_IntegrateVerticalBody(int32_t index);
 extern int32_t g_NumRacers;
 extern int32_t g_soundDisabled;
 
@@ -23,7 +23,7 @@ int main(void)
     *(double *)(s_racers + 0x120) = 10.0;
     *(double *)(s_racers + 0x128) = 10.0;
     *(int32_t *)(s_racers + 0x270) = 0;
-    sub_00423AA0(0);
+    Race_IntegrateVerticalBody(0);
     if (*(double *)(s_racers + 0x08) != 15.0)
         return 86;
 
@@ -34,7 +34,7 @@ int main(void)
     *(double *)(s_racers + 0x128) = 10.0;
     *(int32_t *)(s_racers + 0x270) = 1;
     *(int32_t *)(s_racers + 0x170) = 0x64;
-    sub_00423AA0(0);
+    Race_IntegrateVerticalBody(0);
     if (*(int32_t *)(s_racers + 0x354) != 1 || *(int32_t *)(s_racers + 0x4844) != -1)
         return 87;
     if (*(int32_t *)(s_racers + 0x270) != 0 || *(int32_t *)(s_racers + 0x278) != 1)

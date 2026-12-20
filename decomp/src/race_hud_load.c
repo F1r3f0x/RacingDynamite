@@ -26,8 +26,8 @@
     _close(file); \
 } while (0)
 
-/* @original sub_0041AC40 (IGN_WIN.EXE @ 0x0041AC40, original source unknown) */
-void sub_0041AC40(void)
+/* @original Race_LoadHudFonts (IGN_WIN.EXE @ 0x0041AC40, original source unknown) */
+void Race_LoadHudFonts(void)
 {
     char path[52];
     int file, handle;
@@ -183,8 +183,8 @@ typedef char HudOverlayTextFields[(
     sizeof(((HudOverlayText *)0)->small_panel_path)==13
 )?1:-1];
 
-/* @original sub_0041AF70 (IGN_WIN.EXE @ 0x0041AF70, original source unknown) */
-void sub_0041AF70(void)
+/* @original Race_LoadHudOverlays (IGN_WIN.EXE @ 0x0041AF70, original source unknown) */
+void Race_LoadHudOverlays(void)
 {
     int file;
     uint32_t size;

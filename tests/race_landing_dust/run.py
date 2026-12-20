@@ -184,8 +184,8 @@ def fixtures():
 if __name__ == '__main__':
     oracle = LandingDust()
     owner = 'decomp/src/race.c'
-    run_contract_v2('race-landing-dust-v1', owner, owner, '_sub_0042BC20',
+    run_contract_v2('race-landing-dust-v1', owner, owner, '_Race_DispatchVehicleEffects',
                     Path(__file__).with_name('caller.c'), oracle,
                     {'negative': ('center = (const volatile double *)(racer + (puff < 2', '2', '3')},
                     emulated_entry=CANDIDATE, data_targets=DATA, runtime=oracle.runtime,
-                    targets={'__ftol': FTOL, '_Random_GetUnitFloat': RNG, '_sub_00434380': PUBLISH})
+                    targets={'__ftol': FTOL, '_Random_GetUnitFloat': RNG, '_Race_PublishSceneryParticle': PUBLISH})

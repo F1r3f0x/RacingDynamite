@@ -1,4 +1,4 @@
-"""Differential contract for sub_0043EF30 (race_player_hud.c)."""
+"""Differential contract for Race_DrawPlayerHud (race_player_hud.c)."""
 import hashlib
 from pathlib import Path
 import struct
@@ -123,7 +123,7 @@ CALLS = {
     '_Race_PlaySpatialSound': 0x43e710,
     '_Random_GetUnitFloat': 0x446180,
     '_sprintf': 0x4695c0,
-    '_sub_00440840': 0x440840,
+    '_Race_DrawSpeedometer': 0x440840,
     '__ftol': FTOL,
 }
 
@@ -412,7 +412,7 @@ if __name__ == '__main__':
     oracle = HudOracle()
     owner = 'decomp/src/race_player_hud.c'
     run_contract_v2(
-        'race-player-hud-v1', owner, owner, '_sub_0043EF30',
+        'race-player-hud-v1', owner, owner, '_Race_DrawPlayerHud',
         Path(__file__).with_name('caller.c'), oracle,
         {'negative': (
             '        g_spriteRenderLookup = g_pShadeTable5DFE64;',

@@ -1,6 +1,6 @@
 {
   "rva": 73152,
-  "symbol": "sub_00411DC0",
+  "symbol": "Race_BuildTorqueCurve",
   "owner": "decomp/src/race_torque_builder.c",
   "form": "c",
   "verdict": "accepted",
@@ -13,8 +13,8 @@
     "No unmasked exceptions, sticky flag comparison, invalid buffers, arbitrary overflow cases, live racer setup or gameplay. Vehicle setup remains hybrid."
   ],
   "fixtures": {
-    "tests/torque/run.py": "c534e44613ffac4135753ad371b5632ebd8b8aaffe771d3da39b218831d9a049",
-    "tests/torque/caller.c": "a1e20f84dfe9d6d91250726f6d153690f39b620c665cab91234d23f1cb8ec573",
+    "tests/torque/run.py": "34e938edb29f93a17625d9494141836bbba0ace535b28b0bd9f2e426e408bb0a",
+    "tests/torque/caller.c": "08cb2e0c0585b4612ec5a586cfcbda70580fb7c738e21cb0e5a9fe5a436de4a7",
     "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
     "tests/font_scan/contract.py": "cbf095437b152f8ff33f0a735545b43c35afc7266c56aa34692858ef423128f4",
     "tools/port_harness_v2.py": "6d1d0b94e244847d7cf02e4edf0c2e385d6382aacfc1a9dddf38cfc4b44f2715",
@@ -26,13 +26,13 @@
     "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
   },
   "review": {
-    "commit": "c25cd34e3bdbc53d3d45503bec20f1ab94c60273",
+    "commit": "45150c92bc81d1815958a1ca1e936721819859d9",
     "source_snapshot_kind": "tree",
-    "source_ref": "refs/candidates/torque-v1/c25cd34e3bdbc53d3d45503bec20f1ab94c60273",
-    "result": "build/torque/36effcab6aa04b75acd2a0680c0f9aca/result.json",
-    "result_sha256": "7562db9d22ac35029e0ec3a7ef85fbc4f86d7704e05efde4618b020c7365ee2e",
-    "owner_sha256": "823b236063061c5044cff3ee9c80d7fa18988ee170fe1323088edd0147c223ea",
-    "link_report_sha256": "e63f5574e5306beccff08db83e1382e8f57e145400781e130c82e7df813147aa",
+    "source_ref": "refs/candidates/rename-small-and-race-v1",
+    "result": "build/torque/6cee6a83fafb41faa7f38fec5043bbf6/result.json",
+    "result_sha256": "a4556d0ac3d7da96f593630c3fdddbfe0766d0ece65921fb1a1913f151edf6c5",
+    "owner_sha256": "6c9bc01e6e0193aba4914ebd0b1fac41fa712a03be627a876254ae40dc06e507",
+    "link_report_sha256": "b6f8dce9c04496db2136995069892bde2775574d5d96984d89de5909a102a6ff",
     "cases_sha256": "386f3edf03ad4d4b30c308fc3a6021757d0a7932a32bef0713d49a110e78d881",
     "cases": 84,
     "mutation_detections": 84,
@@ -40,5 +40,6 @@
       "candidate": 0,
       "negative": 47
     }
-  }
+  },
+  "baseline_symbol": "sub_00411DC0"
 }

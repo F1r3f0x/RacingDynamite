@@ -107,10 +107,10 @@ RaceAiSpeedLimit g_aiSpeedLimits[7][8]={
 };
 #pragma data_seg()
 
-/* @original sub_004134E0 (IGN_WIN.EXE @ 0x004134E0, original source unknown)
+/* @original Race_UpdateAiController (IGN_WIN.EXE @ 0x004134E0, original source unknown)
  * Pure C AI track-following, lookahead curvature, overtaking, recovery, and control output.
  */
-void sub_004134E0(int8_t racer_index_arg)
+void Race_UpdateAiController(int8_t racer_index_arg)
 {
     int32_t racer_index = (int32_t)racer_index_arg;
     uint32_t racer_off = (uint32_t)racer_index * 0x484cu;
@@ -582,7 +582,7 @@ void sub_004134E0(int8_t racer_index_arg)
                         *(double *)(stats + 0x74) = -100.0;
                     }
                 }
-                sub_00442030(0, (uint32_t)(int32_t)throttle, (int32_t)(-*(double *)(stats + 0x74)), 0);
+                Race_ApplyVehicleControlSink(0, (uint32_t)(int32_t)throttle, (int32_t)(-*(double *)(stats + 0x74)), 0);
             } else {
                 if (recov_d >= g_aiControlRecoveryReverse && recov_d < g_aiControlRecoveryEnd) {
                     *(double *)(stats + 0x74) = 0.0;
@@ -610,14 +610,14 @@ void sub_004134E0(int8_t racer_index_arg)
                         }
                     }
                     if (do_act) {
-                        sub_00442030((uint32_t)(int32_t)long_scaled, 0, (int32_t)*(double *)(stats + 0x74), 1);
+                        Race_ApplyVehicleControlSink((uint32_t)(int32_t)long_scaled, 0, (int32_t)*(double *)(stats + 0x74), 1);
                     } else {
-                        sub_00442030((uint32_t)(int32_t)long_scaled, 0, (int32_t)*(double *)(stats + 0x74), 0);
+                        Race_ApplyVehicleControlSink((uint32_t)(int32_t)long_scaled, 0, (int32_t)*(double *)(stats + 0x74), 0);
                     }
                 } else if (brake != 0) {
-                    sub_00442030(0, (uint32_t)brake, (int32_t)*(double *)(stats + 0x74), 0);
+                    Race_ApplyVehicleControlSink(0, (uint32_t)brake, (int32_t)*(double *)(stats + 0x74), 0);
                 } else {
-                    sub_00442030((uint32_t)(int32_t)long_scaled, 0, (int32_t)*(double *)(stats + 0x74), 0);
+                    Race_ApplyVehicleControlSink((uint32_t)(int32_t)long_scaled, 0, (int32_t)*(double *)(stats + 0x74), 0);
                 }
             }
         }

@@ -1,4 +1,4 @@
-"""Differential contract for sub_00423620 (race elimination check)."""
+"""Differential contract for Race_UpdateElimination (race elimination check)."""
 from pathlib import Path
 import struct
 import sys
@@ -59,7 +59,7 @@ CALLS = {
     '_Race_PlaySpatialSound': SOUND,
     '__ftol': FTOL,
     '_sprintf': SPRINTF,
-    '_sub_00434380': PUBLISH,
+    '_Race_PublishSceneryParticle': PUBLISH,
 }
 
 
@@ -195,7 +195,7 @@ if __name__ == '__main__':
     oracle = EliminationOracle()
     owner = 'decomp/src/race.c'
     run_contract_v2(
-        'race-elimination-check-v1', owner, owner, '_sub_00423620',
+        'race-elimination-check-v1', owner, owner, '_Race_UpdateElimination',
         Path(__file__).with_name('caller_elim.c'), oracle,
         {'negative': ('*(int32_t *)(racer + 0x354) = 1;', '0x354) = 1;', '0x354) = 2;')},
         emulated_entry=CANDIDATE, data_targets=DATA, runtime=oracle.runtime,

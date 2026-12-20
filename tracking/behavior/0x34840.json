@@ -1,6 +1,6 @@
 {
   "rva": 215104,
-  "symbol": "sub_00434840",
+  "symbol": "Race_UpdateWeatherGeometry",
   "owner": "decomp/src/race.c",
   "form": "c",
   "verdict": "accepted",
@@ -13,8 +13,8 @@
     "Downstream Audio_ResolveVoiceHandle, Gfx_SetPaletteNative, Lisa_UpdateObjectSpatialGrid, Log_Printf, Race_FadePalette, Race_PlaySpatialSound, and sub_00434380 bodies (stubbed in Unicorn oracle; Gfx_SetPaletteNative wired via no-op palette hook in caller.c) and end-to-end gameplay."
   ],
   "fixtures": {
-    "tests/race_weather_update/run.py": "3c5734195df827dedc3ce2dcb74e7cdfa31759c477aa6a57c994db9f1462461b",
-    "tests/race_weather_update/caller.c": "0fa361fcb8ee3cafaf1a1c4038f248ad5ca404cfd06b84ab2d18134c47965854",
+    "tests/race_weather_update/run.py": "00b96eb0d5eb1a75b5c92d5b2aa27558caaa7cf116a4fbcc12fd458a892a9a85",
+    "tests/race_weather_update/caller.c": "4e27d7db7731e087d2b03f0340f08945b8a5cce3d8449e2a0b03e51dcf95dadb",
     "tests/integer_edges/run.py": "358d6a88b96fca49e4da817f5f6766bd7e94ef09abccff1404cb66cbf3b25dfb",
     "tests/font_scan/contract.py": "cbf095437b152f8ff33f0a735545b43c35afc7266c56aa34692858ef423128f4",
     "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
@@ -27,13 +27,13 @@
     "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
   },
   "review": {
-    "commit": "228b2146dda4da9568ed3a19eb9069ecb7cd9ab3",
+    "commit": "45150c92bc81d1815958a1ca1e936721819859d9",
     "source_snapshot_kind": "tree",
-    "source_ref": "refs/candidates/race-batch-2h-v1",
-    "result": "build/race-weather-update/12c3500123224e189abb8fda6d5a6768/result.json",
-    "result_sha256": "cdc218f19518fa8bb03989170762d789fcddf6fb33815fb0a99ffd5194e1ff9d",
-    "owner_sha256": "30d6676f5425e0e42d218924390b8b5d29798140b199b9ba1bc6f8cbde46b802",
-    "link_report_sha256": "19980a7347c330462d5bdc060377a33980c1b4d7214b6c29a6a782b8d773e2da",
+    "source_ref": "refs/candidates/rename-small-and-race-v1",
+    "result": "build/race-weather-update/ea23e113bcde4822a1d76d20cba979be/result.json",
+    "result_sha256": "7eab50741dd2a06c559dfdffac931e3eb405c93beac1a181c0d91879e4b2cc53",
+    "owner_sha256": "1f7159051933f308cd75acd230c9308dc6456dfa28527de6e5e85925ebc73526",
+    "link_report_sha256": "b6f8dce9c04496db2136995069892bde2775574d5d96984d89de5909a102a6ff",
     "cases_sha256": "af48fe6fd6e4f23639675e8fa63aebd021bd8546e148cb4b9de92a4615277c90",
     "cases": 8,
     "mutation_detections": 1,
@@ -41,5 +41,6 @@
       "candidate": 0,
       "negative": 86
     }
-  }
+  },
+  "baseline_symbol": "sub_00434840"
 }

@@ -27,7 +27,7 @@ for i,c in enumerate(o.cases()):
  cases.append(row(str(i)+':'+json.dumps(c,sort_keys=True),o.capture(None,c),{n:o.capture(body,c) for n,body in bodies.items()}))
  if i%500==0:print('Compared',i,flush=True)
 (out/'model-cases.json').write_text(json.dumps(cases,separators=(',',':'))+'\n')
-link=args.production_link.read_bytes();results=native(out,variants,json.loads(link),Path(__file__).with_name('caller.c'),owner,owner,'_sub_00444E20','_Race_PlaySpatialSound',compiler,env,CALLS,o.runtime)
+link=args.production_link.read_bytes();results=native(out,variants,json.loads(link),Path(__file__).with_name('caller.c'),owner,owner,'_Race_SelectAutomaticGear','_Race_PlaySpatialSound',compiler,env,CALLS,o.runtime)
 result=dict(target=o.target['sha256'].lower(),sources=dict(candidate=digest(source),negative=digest(negative)),cases=cases,native=results,candidate_comparison=receipt,control_compilations={'negative':control},production_link_sha256=digest(link))
 (out/'result.json').write_text(json.dumps(result,indent=2)+'\n')
 failures=[c['case'] for c in cases if not all(c['comparisons']['candidate'][k] for k in ['final_equal','ordered_writes_equal'])];detections=sum(not c['comparisons']['negative']['final_equal'] for c in cases)

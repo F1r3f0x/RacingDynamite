@@ -30,7 +30,7 @@ typedef struct RaceCollisionLeafEntry {
 #pragma pack(pop)
 extern volatile RaceCollisionLeafState g_raceCollisionLeafState;
 extern const double g_raceCollisionLeafCameraHeight;
-const volatile RaceGroundCandidate *__cdecl sub_00428730(int32_t x,int32_t y,int32_t z,int32_t racer_index);
+const volatile RaceGroundCandidate *__cdecl Race_FindGroundTriangle(int32_t x,int32_t y,int32_t z,int32_t racer_index);
 typedef char CollisionLeafState796[(sizeof(RaceCollisionLeafState)==796)?1:-1];
 typedef char CollisionLeafStateHomes[(offsetof(RaceCollisionLeafState,x)==64 && offsetof(RaceCollisionLeafState,y)==104 && offsetof(RaceCollisionLeafState,z)==784)?1:-1];
 typedef char CollisionLeafPacket64[(sizeof(RaceGroundCandidate)==64 && offsetof(RaceGroundCandidate,object_self)==52 && offsetof(RaceGroundCandidate,option_b)==56 && offsetof(RaceGroundCandidate,kind)==60)?1:-1];

@@ -23,10 +23,10 @@ RACERS, LEADER, SEED = 0x5daffc, 0x4949a4, 0x4bb08c
 SCRATCH, POOL, COEFF = 0x639330, 0x5db040, 0x47a1c0
 DESC, OTHER, CAMERA, END = 0x710000, 0x710100, 0x710200, 0x711000
 MIN, MAX, TURN = -2**31, 2**31-1, 0x384000
-CALLS = dict(_Random_GetUnitFloat=RNG, __ftol=FTOL, _sub_00434380=PUBLISH,
+CALLS = dict(_Random_GetUnitFloat=RNG, __ftol=FTOL, _Race_PublishSceneryParticle=PUBLISH,
              _Race_PlaySpatialSound=SOUND, _Lisa_SetDynamicObjectMesh=SET,
              _Lisa_MoveDynamicObject=MOVE, _Lisa_UpdateObjectSpatialGrid=UPDATE,
-             _Log_Printf=LOG, _sub_00447150=HIDE)
+             _Log_Printf=LOG, _Lisa_RemoveObjectFromCell=HIDE)
 DATA = dict(_g_sceneryGeometryRecords=GEOMETRY, _g_pSceneryObjectDescriptors=POINTER,
             _g_raceParticleErrors=ERRORS, _g_raceParticleScratch=SCRATCH,
             _g_raceEffectFrames498118=0x498118, _g_raceRandomParticleFrames=0x4982a8)
@@ -207,7 +207,7 @@ def fixtures():
 if __name__ == '__main__':
     oracle = FlyingParts()
     owner = 'decomp/src/race.c'
-    run_contract_v2('race-flying-parts-v1', owner, owner, '_sub_00434190',
+    run_contract_v2('race-flying-parts-v1', owner, owner, '_Race_UpdateSceneryParticles',
                     Path(__file__).with_name('caller.c'), oracle,
                     {'negative': ('if (age >= lifetime)', '>=', '>')},
                     emulated_entry=CANDIDATE, targets=CALLS, data_targets=DATA, runtime=oracle.runtime)

@@ -37,12 +37,12 @@ int main(void)
     *(float *)(s_cps + 0x90) = 0.0f;
     *(int32_t *)(s_cps + 0x94) = 20;
 
-    sub_00429A40();
+    Race_UpdateCheckpointCollisions();
     if (*(float *)(s_cps + 0x90) != 1.0f) return fail(1);
 
     /* Wrap check: anim_frame=19.0f -> 20.0f >= 20 -> wraps to 0.0f */
     *(float *)(s_cps + 0x90) = 19.0f;
-    sub_00429A40();
+    Race_UpdateCheckpointCollisions();
     if (*(float *)(s_cps + 0x90) != 0.0f) return fail(2);
 
     return 0;

@@ -1,7 +1,7 @@
 {
   "surface-voice-v1": {
     "rva": "0x44fa0",
-    "coff_symbol": "_sub_00444FA0",
+    "coff_symbol": "_Race_UpdateSurfaceVoice",
     "runner": "tests/race_math_batch/run_surface.py",
     "fixtures": [
       "tests/race_math_batch/caller_surface.c",
@@ -21,7 +21,7 @@
   },
   "line-intersect-v1": {
     "rva": "0x290a0",
-    "coff_symbol": "_sub_004290A0",
+    "coff_symbol": "_Race_TestSegmentIntersection",
     "runner": "tests/race_math_batch/run_line.py",
     "fixtures": [
       "tests/race_math_batch/caller_line.c",
@@ -41,7 +41,7 @@
   },
   "collision-scene-math-v1": {
     "rva": "0xf6f0",
-    "coff_symbol": "_sub_0040F6F0",
+    "coff_symbol": "_Race_ApplySceneCollisionResponse",
     "runner": "tests/race_math_batch/run_collision.py",
     "fixtures": [
       "tests/race_math_batch/caller_collision.c",

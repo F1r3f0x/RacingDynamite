@@ -18,7 +18,7 @@ int main(void)
     /* Scaled by 0.04596: segment crosses from (-100,2) to (+200,2) */
     segs[0].x1 = -100.0; segs[0].z1 = 2.0 / 0.04596;
     segs[0].x2 =  200.0; segs[0].z2 = 2.0 / 0.04596;
-    if (sub_0040F960(&s_state, segs, 1) != 1) {
+    if (Race_FindSegmentQuadContacts(&s_state, segs, 1) != 1) {
         return 86;
     }
     return 0;

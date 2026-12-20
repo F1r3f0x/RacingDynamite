@@ -2,7 +2,7 @@
 #include "mem.h"
 #include <string.h>
 
-extern void sub_00419D10(void);
+extern void Race_LoadTexturePages(void);
 extern volatile uint32_t g_raceTrackTextureBytes54F974;
 extern uint8_t * volatile g_raceTrackTexture5530F0;
 extern uint8_t * volatile g_raceCarsTexture5530F4;
@@ -25,7 +25,7 @@ int main(void)
     strcpy(g_variable553790, "TEST");
     strcpy(g_variable552F40, "01");
     RACE_LIVE_ALLOCATION_BYTES = 0;
-    sub_00419D10();
+    Race_LoadTexturePages();
     if (RACE_LIVE_ALLOCATION_BYTES != 0x9ffff) return 86;
     pages[0] = g_raceTrackTexture5530F0;
     pages[1] = g_raceCarsTexture5530F4;

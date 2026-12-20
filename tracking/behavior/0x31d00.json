@@ -1,6 +1,6 @@
 {
   "rva": 204032,
-  "symbol": "sub_00431D00",
+  "symbol": "Race_UpdateSnapshotQuadParticleType9",
   "owner": "decomp/src/race.c",
   "form": "c",
   "verdict": "accepted",
@@ -26,13 +26,13 @@
     "No raster/device/audio,audibility,pixel/timing/physics/full-game fidelity,progression,multiplayer or exhaustive assets/tracks. Separate original/qualified Championship pair on c23cf26 predates this quad body. Earlier interrupted qualified game control remains retained/excluded; upstream SIGTERM cause remains open."
   ],
   "fixtures": {
-    "tests/race_quad/run.py": "92d0d6be6ffdd3f4809657a72d37304cf0d3317aed407357499e20d50575b31e",
+    "tests/race_quad/run.py": "af7d614341147393fe98387b034b2285a90997fcca539772a525ae618010b2cb",
     "tests/memory_digest.py": "158eca48eb8feaa4dbb1d05f56eccdcce3d25e61347682f4d997a22282f9a2b2",
-    "tests/race_quad/oracle.py": "62541714a2288e46b08b320e063daacaca801f5baa74e0e5068ae8e0f80f49d8",
-    "tests/race_quad/original_controls.py": "7d6cda47fb5b5838f61786b1935b3286c760672e8ab6a6f67063631db80eb32d",
+    "tests/race_quad/oracle.py": "f439d89e28c1a9023fe65cc5f38c1c693d1f14688337ecebd36245b5e5bd59fd",
+    "tests/race_quad/original_controls.py": "b1bf5b491e2654785e7172438bbeccdd29a85c7af9d1a3f492d895c6c46d1bf3",
     "tests/race_quad/native_controls.py": "76fd1912d02f7c3d8c050a07842e470a4613061b028d9ae7afd0491e6095f78d",
-    "tests/race_quad/native_calls.py": "ec4e1d1089df3b003395dfcf76b69cfce3a5e490aef08316ddf973ad761ae765",
-    "tests/race_quad/caller.c": "d630a2e9a94f7dc8ad31ebe9c6a93471e1d9ab71fb702888622d928a801c1da5",
+    "tests/race_quad/native_calls.py": "0a8bcd412194d1f4e0c053717b8341beccc25651bac75e50c5b78c00192e32dd",
+    "tests/race_quad/caller.c": "9f2c292cdc70979339d2f35a63b68348d4f455287a01087d4097d78b2d0d35ed",
     "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
     "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
     "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82",
@@ -41,19 +41,20 @@
     "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
   },
   "review": {
-    "commit": "b42c22cfab8121e7cf82fd9a342d393bab8c71af",
+    "commit": "45150c92bc81d1815958a1ca1e936721819859d9",
     "source_snapshot_kind": "tree",
-    "source_ref": "refs/candidates/port-race-quad/reviewed-v1",
-    "result": "build/race-quad/9a1693fdd87044beb1140344600d5f75/result.json",
-    "result_sha256": "10beb2edff4d5b3b76995778a74795bae47a936c129346be3b5bb4524ff411ea",
-    "owner_sha256": "155f676b5286a221080862a3b5e3f3cdd83655a4ecde926915213f8059db0120",
-    "link_report_sha256": "8d6b2318c87da46fac4e90fe221d748adbaff06bf4429969703e79a420547644",
-    "cases_sha256": "8189b45292dde92b7a8f4ce6d60765db799beb203bc58ed75f8ecef5122e7815",
+    "source_ref": "refs/candidates/rename-small-and-race-v1",
+    "result": "build/race-quad/594ba1ad40b146edbbc0502170a238de/result.json",
+    "result_sha256": "66c5de8f7c9eb47af06671226630bb0192c96c70a9af23e9f0f023a75c717f04",
+    "owner_sha256": "1f7159051933f308cd75acd230c9308dc6456dfa28527de6e5e85925ebc73526",
+    "link_report_sha256": "b6f8dce9c04496db2136995069892bde2775574d5d96984d89de5909a102a6ff",
+    "cases_sha256": "7f5a6994b1bfe10905bc0108648ad6be1bf668928f0e05af828edee30e65e08e",
     "cases": 5328,
     "mutation_detections": 3552,
     "native_exit_codes": {
       "candidate": 0,
       "negative": 181
     }
-  }
+  },
+  "baseline_symbol": "sub_00431D00"
 }

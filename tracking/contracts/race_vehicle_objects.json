@@ -1,7 +1,7 @@
 {
   "race-vehicle-objects-v1": {
     "rva": "0x3d540",
-    "coff_symbol": "_sub_0043D540",
+    "coff_symbol": "_Race_UpdateVehicleObjects",
     "runner": "tests/race_vehicle_objects/run.py",
     "fixtures": [
       "tests/race_vehicle_objects/caller.c",

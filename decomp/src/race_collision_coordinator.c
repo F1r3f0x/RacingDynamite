@@ -56,10 +56,10 @@ const double g_coordinatorSpeedDisplayScale=3.6;
 const double g_coordinatorAiTimerLimit=170.0;
 const double g_coordinatorGhostTimerSentinel=-1.0;
 
-/* @original sub_00422680 (IGN_WIN.EXE @ 0x00422680, original source unknown)
+/* @original Race_StepPhysicsFrame (IGN_WIN.EXE @ 0x00422680, original source unknown)
  * Pure C accumulator-driven contact, integration, standings, AI, and ghost coordinator.
  */
-void sub_00422680(double elapsed_units)
+void Race_StepPhysicsFrame(double elapsed_units)
 {
     double accum = *(volatile double *)g_resetWords54F948 + elapsed_units;
     *(volatile double *)g_resetWords54F948 = accum;
@@ -91,9 +91,9 @@ void sub_00422680(double elapsed_units)
             is_remote = ((player_kind == 2 && i != 0) ||
                          (player_kind == 1 && g_raceNetworkState[0] == 4));
             if (is_remote) {
-                sub_00426B40(i, *(int32_t *)(racer + 0x4844));
+                Race_ResolveVehicleContacts(i, *(int32_t *)(racer + 0x4844));
             } else {
-                sub_00424570(i);
+                Race_UpdateVehiclePhysics(i);
             }
 
             racer = g_pGameRacerStates + (uint32_t)i * 0x484cu;
@@ -128,14 +128,14 @@ void sub_00422680(double elapsed_units)
                          (player_kind == 1 && g_raceNetworkState[0] == 4));
             if (is_remote) {
                 if (*(int32_t *)(racer + 0x528) == 0) {
-                    sub_00423F00(i);
-                    sub_00423EA0(i);
+                    Race_UpdateCameraTracking(i);
+                    Race_HandleVehicleLanding(i);
                 }
             } else {
-                sub_0040E6B0((RaceCollisionMathState *)cam, *(int32_t *)(racer + 0x270), gravity_scale);
-                sub_00423AA0(i);
+                Race_IntegrateVehicleDynamics((RaceCollisionMathState *)cam, *(int32_t *)(racer + 0x270), gravity_scale);
+                Race_IntegrateVerticalBody(i);
                 if (g_raceNetworkState[0] != 2) {
-                    sub_00423F70(i);
+                    Race_ClampBodyAcceleration(i);
                 }
             }
 
@@ -145,12 +145,12 @@ void sub_00422680(double elapsed_units)
             }
 
             cam = g_pVehicleCameraStates + (uint32_t)i * 0x1d0u;
-            sub_0040FEE0((RaceDynamicsCameraView *)cam, *(double *)(racer + 0x5cc));
+            Race_TransformFourPoints((RaceDynamicsCameraView *)cam, *(double *)(racer + 0x5cc));
         }
 
         Race_RecalculateStandings();
         if (g_gameMode527F6C == 3) {
-            sub_00423620();
+            Race_UpdateElimination();
         }
         for (i = 0; i < g_NumRacers; ++i) {
             uint8_t *racer = g_pGameRacerStates + (uint32_t)i * 0x484cu;
@@ -203,12 +203,12 @@ void sub_00422680(double elapsed_units)
                     if (!(*(int32_t *)(vp + 4) == 2 && victim != 0)) {
                         *(int32_t *)(vr + 0x560) = 1;
                     }
-                    sub_004269A0(victim);
+                    Race_ResetVehicleMesh(victim);
                 }
 
                 c1 = g_pVehicleCameraStates + (uint32_t)i * 0x1d0u;
                 c2 = g_pVehicleCameraStates + (uint32_t)j * 0x1d0u;
-                if (sub_0040F050((RaceCollisionMathState *)c1, (RaceCollisionMathState *)c2) == 1) {
+                if (Race_FindVehiclePairContacts((RaceCollisionMathState *)c1, (RaceCollisionMathState *)c2) == 1) {
                     double avg_impact;
                     int32_t vol;
                     float sz, sx;
@@ -217,7 +217,7 @@ void sub_00422680(double elapsed_units)
                     c2 = g_pVehicleCameraStates + (uint32_t)j * 0x1d0u;
                     avg_impact = (*(double *)(c1 + 0x1b8) + *(double *)(c2 + 0x1b8)) * g_coordinatorStep;
                     if (avg_impact >= g_coordinatorImpactThreshold) {
-                        sub_004242B0(i, j);
+                        Race_CaptureImpactParticles(i, j);
                     }
                     c1 = g_pVehicleCameraStates + (uint32_t)i * 0x1d0u;
                     c2 = g_pVehicleCameraStates + (uint32_t)j * 0x1d0u;
@@ -286,7 +286,7 @@ void sub_00422680(double elapsed_units)
                 racer = g_pGameRacerStates + (uint32_t)i * 0x484cu;
                 if (!(fabs(*(double *)(racer + 0x00) - *(double *)(racer + 0x4834)) < g_coordinatorClearanceCacheDistance &&
                       fabs(*(double *)(racer + 0x10) - *(double *)(racer + 0x483c)) < g_coordinatorClearanceCacheDistance)) {
-                    seg_count = sub_00428B90(
+                    seg_count = Race_CollectClearanceEdges(
                         (volatile double *)(racer + 0x9b0),
                         (int32_t)*(double *)(racer + 0x00),
                         (int32_t)*(double *)(racer + 0x08),
@@ -304,7 +304,7 @@ void sub_00422680(double elapsed_units)
             racer = g_pGameRacerStates + (uint32_t)i * 0x484cu;
             if (*(int32_t *)(racer + 0x35c) == 0) {
                 cam = g_pVehicleCameraStates + (uint32_t)i * 0x1d0u;
-                sub_0040F960((RaceCollisionMathState *)cam,
+                Race_FindSegmentQuadContacts((RaceCollisionMathState *)cam,
                              (const RaceCollisionMathSegment *)(racer + 0x9b0),
                              seg_count);
             }
@@ -423,13 +423,13 @@ void sub_00422680(double elapsed_units)
                     if (g_raceNetworkState[0] == 2 || g_raceNetworkState[0] == 3) {
                         if ((*(int32_t *)(player + 0x0c) == 1 && *(int32_t *)(racer + 0x27c) != 0) ||
                             *(int32_t *)(racer + 0x604) == 1) {
-                            sub_00444E20(i);
+                            Race_SelectAutomaticGear(i);
                         }
                         if (g_resetWord563D44 == (uint32_t)i &&
                             (g_RaceTimer_P2 < 0.0 || g_RaceTimer_P2 > g_coordinatorAiTimerLimit)) {
-                            sub_004134E0((int8_t)i);
+                            Race_UpdateAiController((int8_t)i);
                         } else {
-                            sub_00442030(0x1f02, 0, 0, 0);
+                            Race_ApplyVehicleControlSink(0x1f02, 0, 0, 0);
                         }
                     }
                 }
@@ -446,7 +446,7 @@ void sub_00422680(double elapsed_units)
         if (g_gameMode527F6C == 2 &&
             !(g_RaceTimer_P2 != g_coordinatorGhostTimerSentinel) &&
             g_variable5530B8 == 0) {
-            sub_00445C10();
+            Race_CaptureGhostFrame();
         }
 
         accum = *(volatile double *)g_resetWords54F948 - g_coordinatorStep;

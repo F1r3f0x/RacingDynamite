@@ -49,7 +49,7 @@ int main(void)
         rand();
     next = rand();
     srand(1);
-    sub_00434190();
+    Race_UpdateSceneryParticles();
     if (cells[1] != &object || object.mesh != (const LisaObjectMesh *)mesh ||
         object.position_x != 300 || object.position_y != -1 || object.position_z != 1 ||
         descriptors[1].parameter_x != 3600 || descriptors[1].parameter_y != 3599)
@@ -65,11 +65,11 @@ int main(void)
 
     child->type = 0;
     part->field_44 = 2;
-    sub_00434190();
+    Race_UpdateSceneryParticles();
     if (part->type || descriptors[1].runtime_state || cells[1] != &other)
         return 83;
     if (object.position_x != 301 || part->vel_y != -10 || part->pos_z != 1020)
         return 84;
-    sub_00434190();
+    Race_UpdateSceneryParticles();
     return part->field_48 == 2 && !child->type && rand() == next ? 0 : 85;
 }

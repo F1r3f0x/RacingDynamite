@@ -17,7 +17,7 @@ p=argparse.ArgumentParser(description=__doc__);p.add_argument('--production-link
 assert os.environ.get('RACING_BUILD_SCRATCH') and __debug__
 owner='decomp/src/race.c';cid='race-elimination-v1';spec=CONTRACTS[cid];o=Oracle(ROOT)
 out=ROOT/spec.evidence_dir/uuid4().hex;out.mkdir(parents=True);print('Contract evidence:',out,flush=True)
-source=(ROOT/owner).read_bytes();negative=mutate_statement(source,'sub_00444890','out->field_58 = emission < 2 ? 14 : 25;','14','13')
+source=(ROOT/owner).read_bytes();negative=mutate_statement(source,'Race_SpawnEliminationParticles','out->field_58 = emission < 2 ? 14 : 25;','14','13')
 mp=args.owner_manifest.resolve() if args.owner_manifest else build_contract_owner(ROOT,owner);manifest=json.loads(mp.read_bytes());candidate=manifest['objects'][owner]
 receipt=owner_evidence(ROOT,mp,owner,spec.rva);assert manifest['inputs'][owner]==digest(source)
 compiler=toolchain(ROOT);env=compiler_environment(compiler);control=compile_control(out,'negative',owner,candidate,negative,env)
@@ -31,7 +31,7 @@ for i,c in enumerate(o.cases()):
  if i%500==0:print('Compared',i,flush=True)
 assert original_controls and all(original_controls.values()),original_controls
 (out/'model-cases.json').write_text(json.dumps(cases,separators=(',',':'))+'\n')
-link=args.production_link.read_bytes();results=native(out,variants,json.loads(link),Path(__file__).with_name('caller.c'),owner,owner,'_sub_00434190','_sub_00444890',compiler,env,CALLS,o.runtime)
+link=args.production_link.read_bytes();results=native(out,variants,json.loads(link),Path(__file__).with_name('caller.c'),owner,owner,'_Race_UpdateSceneryParticles','_Race_SpawnEliminationParticles',compiler,env,CALLS,o.runtime)
 result=dict(original_controls=dict(original_controls),original_crt_rng=o.rng_provider,target=o.target['sha256'].lower(),sources=dict(candidate=digest(source),negative=digest(negative)),cases=cases,native=results,candidate_comparison=receipt,control_compilations={'negative':control},production_link_sha256=digest(link))
 (out/'result.json').write_text(json.dumps(result,indent=2)+'\n')
 failures=[c['case'] for c in cases if not all(c['comparisons']['candidate'][k] for k in ['final_equal','ordered_writes_equal'])];detections=sum(not c['comparisons']['negative']['final_equal'] for c in cases)

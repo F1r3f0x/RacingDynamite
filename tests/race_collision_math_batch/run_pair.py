@@ -1,4 +1,4 @@
-"""Differential contract for sub_0040EC20 (collision pair response)."""
+"""Differential contract for Race_ResolveVehiclePairResponse (collision pair response)."""
 from pathlib import Path
 import struct
 import sys
@@ -106,7 +106,7 @@ if __name__ == '__main__':
     oracle = PairOracle()
     owner = 'decomp/src/race.c'
     run_contract_v2(
-        'race-collision-pair-v1', owner, owner, '_sub_0040EC20',
+        'race-collision-pair-v1', owner, owner, '_Race_ResolveVehiclePairResponse',
         Path(__file__).with_name('caller_pair.c'), oracle,
         {'negative': ('return 1;', 'return 1;', 'return 0;')},
         emulated_entry=CANDIDATE, data_targets=DATA,

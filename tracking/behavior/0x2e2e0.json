@@ -1,6 +1,6 @@
 {
   "rva": 189152,
-  "symbol": "sub_0042E2E0",
+  "symbol": "Race_UpdateSpriteParticleType1",
   "owner": "decomp/src/race.c",
   "form": "c",
   "verdict": "accepted",
@@ -16,9 +16,9 @@
   ],
   "fixtures": {
     "tests/race_particles/run1.py": "10a7a121f5928933c660a3232667d11ac730359e7e25e376f36d8f22230c51a5",
-    "tests/race_particles/contract.py": "dd566e175f3fcc68a5fd190834ccad8ef0748504d21ea21d2d4f2cfa9ad616cf",
+    "tests/race_particles/contract.py": "746f5d8082a9fae80e326d06df4115afe366b8cf1fedc5e50a10f5419c34d6af",
     "tests/race_particles/caller1.c": "3515be94d5c10afa7e96e48277d13e4de494fe3474f5cdd475e3033fdd00f6fd",
-    "tests/race_particles/caller.h": "818489d716ddc45262766e5d6d0f69b18be67594558ec1912e2dd09df656679c",
+    "tests/race_particles/caller.h": "0ae9320ea83085f08cf9a5827baf2132f3dfb527817bb54c49a00686d328bc00",
     "tests/font_scan/contract.py": "cbf095437b152f8ff33f0a735545b43c35afc7266c56aa34692858ef423128f4",
     "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
     "tools/port_harness_v2.py": "6d1d0b94e244847d7cf02e4edf0c2e385d6382aacfc1a9dddf38cfc4b44f2715",
@@ -29,13 +29,13 @@
     "tools/windows_tracking.py": "9c9c4fcf86246173048f5aab5f50ab1eba1218f6567c207fe91b8a574a701a38"
   },
   "review": {
-    "commit": "4fd5f32caefb5a1a2b87b9aee9af96d2e3a4c5a2",
+    "commit": "45150c92bc81d1815958a1ca1e936721819859d9",
     "source_snapshot_kind": "tree",
-    "source_ref": "refs/candidates/race-particle-1/4fd5f32caefb5a1a2b87b9aee9af96d2e3a4c5a2",
-    "result": "build/race-particle-1/1cb006f4e32e4bb1b57a564ffebeb041/result.json",
-    "result_sha256": "b16d442cd681b4b7925977e368c24f10ea6db7012de84a71cd2332c58e51b157",
-    "owner_sha256": "14947482a02d484c09d2b252d9d989c1f7694c4bb50268fedb18f2813f4bd324",
-    "link_report_sha256": "600c95226fe456e3a9b0968a741e962e4ab12e591828518439f62777cbacf4b7",
+    "source_ref": "refs/candidates/rename-small-and-race-v1",
+    "result": "build/race-particle-1/7720167c72434e8c81f4e39590a14afb/result.json",
+    "result_sha256": "9149b4c9af855ecd61343d396ef7da21990c5f3d6b1669c3d8c951a7916ba0d5",
+    "owner_sha256": "1f7159051933f308cd75acd230c9308dc6456dfa28527de6e5e85925ebc73526",
+    "link_report_sha256": "b6f8dce9c04496db2136995069892bde2775574d5d96984d89de5909a102a6ff",
     "cases_sha256": "184bf9c858f5b17d56334d75d4e8579a176f91ed77689b0be2601f6da0a631fe",
     "cases": 115,
     "mutation_detections": 34,
@@ -43,5 +43,6 @@
       "candidate": 0,
       "negative": 43
     }
-  }
+  },
+  "baseline_symbol": "sub_0042E2E0"
 }

@@ -27,8 +27,8 @@
   "fixtures": {
     "tests/chunk_resource/run.py": "ea95fb170caab73ed5cb4ce092afb43ea791fafae6a038f227f2c26372aa9d73",
     "tests/memory_digest.py": "158eca48eb8feaa4dbb1d05f56eccdcce3d25e61347682f4d997a22282f9a2b2",
-    "tests/chunk_resource/oracle.py": "2ac4b40da3bcb10c9e4e5a3eba35d4e65de8db9558854c77c3c3fc9081827ab6",
-    "tests/chunk_resource/original_controls.py": "d59dd93b9321724c7bd81881b39f2ed1373097f513e76594f07210d454766607",
+    "tests/chunk_resource/oracle.py": "35d50a598ea7b6d37c77800e71143f63e9136ff32d68416072d37faf8534e0aa",
+    "tests/chunk_resource/original_controls.py": "f85c05f61a6da962f384b4bc0e9e10ac1139e6eaaac0864708748fcc0bec02e0",
     "tests/chunk_resource/native_controls.py": "9c444c8848acd731dd4b384cca2c847cead493060d1f659b2e616a90f0df9ec1",
     "tests/chunk_resource/caller.c": "6060cf4b6e988aa8535a4f02ae871463ad417a31adc431cee620dff5616197d5",
     "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
@@ -38,14 +38,14 @@
     "tools/vendor_runtime.py": "746ce6e23d58a049150d14a811f75c2ea5fd51916817ee276c593271e7aca17b"
   },
   "review": {
-    "commit": "17d62120800c0c5a265185de1964cd044fbf8955",
+    "commit": "45150c92bc81d1815958a1ca1e936721819859d9",
     "source_snapshot_kind": "tree",
-    "source_ref": "refs/candidates/port-chunk-resource/formal-v1",
-    "result": "build/chunk-resource/1de2301c5f6b4e97a5c1461d38147e71/result.json",
-    "result_sha256": "2737059c87f4079eea25a6a18e543af1536b950dfbda87938cfb305880948d11",
-    "owner_sha256": "ca989902d6f4cd2734279459b18c6609e55c127b131981b8e542dfe41843366f",
-    "link_report_sha256": "502529d6bf970efad0ea50b4315d51d27fb1e7b6ade15f87647246cf6235a4e7",
-    "cases_sha256": "0a8a107925babf3163cb4d50686d5484ba4dce02ba7252007248225e0417db41",
+    "source_ref": "refs/candidates/rename-small-and-race-v1",
+    "result": "build/chunk-resource/7115f92edba445009ccfc313c0f2e941/result.json",
+    "result_sha256": "982171578d30ee95c842867bc80b733bc46b418916a31086238c338d43fb17f7",
+    "owner_sha256": "598ea9a94aff854641102d0a71f5e96864a0beccf0b5dbabe361c463dbd958d6",
+    "link_report_sha256": "b6f8dce9c04496db2136995069892bde2775574d5d96984d89de5909a102a6ff",
+    "cases_sha256": "f39bab8af168c623b5d30f87c1cf8efeac1c2c845322406663397e22ef0eced2",
     "cases": 1920,
     "mutation_detections": 216,
     "native_exit_codes": {

@@ -1,4 +1,4 @@
-"""Differential contract for sub_00424570 (race_physics_tick.c)."""
+"""Differential contract for Race_UpdateVehiclePhysics (race_physics_tick.c)."""
 import hashlib
 from pathlib import Path
 import struct
@@ -122,10 +122,10 @@ DATA = {
 
 CALLS = {
     '_Menu_RaycastSpatialGrid': 0x412fc0,
-    '_sub_004269A0': 0x4269a0,
-    '_sub_00427DC0': 0x427dc0,
-    '_sub_00428730': 0x428730,
-    '_sub_00434380': 0x434380,
+    '_Race_ResetVehicleMesh': 0x4269a0,
+    '_Race_QueryGroundSurface': 0x427dc0,
+    '_Race_FindGroundTriangle': 0x428730,
+    '_Race_PublishSceneryParticle': 0x434380,
     '_Race_PlaySpatialSound': 0x43e710,
     '_Race_AddNotification': 0x441170,
     '_Random_GetUnitFloat': 0x446180,
@@ -418,7 +418,7 @@ if __name__ == '__main__':
     oracle = PhysicsTickOracle()
     owner = 'decomp/src/race_physics_tick.c'
     run_contract_v2(
-        'race-physics-tick-v1', owner, owner, '_sub_00424570',
+        'race-physics-tick-v1', owner, owner, '_Race_UpdateVehiclePhysics',
         Path(__file__).with_name('caller.c'), oracle,
         {'negative': (
             '    if (g_physicsTransformSoundCooldown > 0) {\n        g_physicsTransformSoundCooldown -= 1;\n    }',

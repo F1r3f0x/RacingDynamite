@@ -1,4 +1,4 @@
-"""Differential contract for sub_00429A40 (race.c checkpoint/obstacle collision & flight)."""
+"""Differential contract for Race_UpdateCheckpointCollisions (race.c checkpoint/obstacle collision & flight)."""
 import hashlib
 from pathlib import Path
 import struct
@@ -66,15 +66,15 @@ DATA = {
 }
 
 CALLS = {
-    '_sub_004295E0': 0x4295e0,
-    '_sub_004292C0': 0x4292c0,
+    '_Race_FindPolygonEdgeContacts': 0x4295e0,
+    '_Race_SolveCollisionImpulse': 0x4292c0,
     '_Random_GetUnitFloat': 0x446180,
     '_Race_PlaySpatialSound': 0x43e710,
     '_Menu_RaycastSpatialGrid': 0x412fc0,
-    '_sub_0042A8D0': 0x42a8d0,
+    '_Race_ReflectVelocityOnNormal': 0x42a8d0,
     '_Lisa_UpdateObjectSpatialGrid': 0x446f30,
     '_Log_Printf': 0x45b5c0,
-    '_sub_00434380': 0x434380,
+    '_Race_PublishSceneryParticle': 0x434380,
     '__ftol': FTOL,
 }
 
@@ -270,7 +270,7 @@ if __name__ == '__main__':
     oracle = CheckpointParentOracle()
     owner = 'decomp/src/race.c'
     run_contract_v2(
-        'race-checkpoint-parent-v1', owner, owner, '_sub_00429A40',
+        'race-checkpoint-parent-v1', owner, owner, '_Race_UpdateCheckpointCollisions',
         Path(__file__).with_name('caller.c'), oracle,
         {'negative': (
             '*(float *)(cp + 0x90) += g_raceCheckpointAnimationIncrement;',

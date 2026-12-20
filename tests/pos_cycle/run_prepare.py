@@ -1,4 +1,4 @@
-"""Exercise sub_004356D0 on a cyclic track and a two-cell spatial grid."""
+"""Exercise PosAnim_PrepareKeyframes on a cyclic track and a two-cell spatial grid."""
 from pathlib import Path
 import sys
 

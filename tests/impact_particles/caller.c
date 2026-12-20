@@ -25,7 +25,7 @@ int main(void)
     for (i = 0; i < 36; ++i) rand();
     next = rand();
     srand(13);
-    sub_004242B0(1, 0);
+    Race_CaptureImpactParticles(1, 0);
     if (rand() != next || g_SceneryParticles[6].type) return 71;
     for (i = 0; i < 6; ++i) {
         p = &g_SceneryParticles[i];

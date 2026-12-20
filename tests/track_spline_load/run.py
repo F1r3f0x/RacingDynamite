@@ -1,4 +1,4 @@
-"""Differential contract for sub_00414E40 (track_spline_load.c)."""
+"""Differential contract for Race_LoadTrackSplines (track_spline_load.c)."""
 import hashlib
 from pathlib import Path
 import struct
@@ -231,7 +231,7 @@ if __name__ == '__main__':
     oracle = TrackSplineOracle()
     owner = 'decomp/src/track_spline_load.c'
     run_contract_v2(
-        'track-spline-load-v1', owner, owner, '_sub_00414E40',
+        'track-spline-load-v1', owner, owner, '_Race_LoadTrackSplines',
         Path(__file__).with_name('caller.c'), oracle,
         {'negative': ('    g_trackSplineOrder[3]=6;', '=6;', '=7;')},
         emulated_entry=CANDIDATE, data_targets=oracle.data, runtime=oracle.runtime,

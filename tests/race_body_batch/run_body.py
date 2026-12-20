@@ -1,4 +1,4 @@
-"""Differential contract for sub_00423F70 (body acceleration projection)."""
+"""Differential contract for Race_ClampBodyAcceleration (body acceleration projection)."""
 from pathlib import Path
 import struct
 import sys
@@ -122,7 +122,7 @@ if __name__ == '__main__':
     oracle = BodyProjectionOracle()
     owner = 'decomp/src/race.c'
     run_contract_v2(
-        'race-body-projection-v1', owner, owner, '_sub_00423F70',
+        'race-body-projection-v1', owner, owner, '_Race_ClampBodyAcceleration',
         Path(__file__).with_name('caller_body.c'), oracle,
         {'negative': ('proj[28] = g_raceProjectionWidth552D80 * 50;', '* 50', '* 49')},
         emulated_entry=CANDIDATE, data_targets=DATA, runtime=oracle.runtime,

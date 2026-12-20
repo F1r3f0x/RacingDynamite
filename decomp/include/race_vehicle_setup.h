@@ -13,6 +13,6 @@ extern volatile int32_t g_raceFirstPositionX5530BC;
 extern volatile int32_t g_raceFirstPositionY5530C0;
 extern volatile int32_t g_raceFirstPositionZ5530C4;
 
-void sub_0041D190(void);
+void Race_SetupVehicles(void);
 
 #endif

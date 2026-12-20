@@ -147,7 +147,7 @@ void Gfx_CopyPrimitiveDescriptor(GfxPrimitiveDescriptorView *descriptor, int32_t
 void Gfx_FreePrimitiveOwnedFields(GfxPrimitiveDescriptorView *descriptor);
 void Gfx_AppendResourceId(uint32_t **records, int32_t *count, uint32_t id);
 /* Complete parser68300 is defined below and uses the real shared state. */
-void __cdecl sub_00468300(void);
+void __cdecl ChunkInput_ParseResourceEntries(void);
 
 /* Physical VC4.2 cdecl structure-return entry: hidden output precedes arguments. */
 typedef struct ChunkResourceLoadEntry {
@@ -206,7 +206,7 @@ GfxImageResourceListsView __cdecl ChunkInput_LoadResources(uint32_t cursor,
     }
     Gfx_CopyPrimitiveDescriptor((GfxPrimitiveDescriptorView *)&g_chunkPrimitiveScratch, 7);
     Gfx_CopyPrimitiveDescriptor((GfxPrimitiveDescriptorView *)&g_chunkPointScratch, 2);
-    sub_00468300();
+    ChunkInput_ParseResourceEntries();
     Gfx_FreePrimitiveOwnedFields((GfxPrimitiveDescriptorView *)&g_chunkPointScratch);
     Gfx_FreePrimitiveOwnedFields((GfxPrimitiveDescriptorView *)&g_chunkPrimitiveScratch);
     Gfx_AppendResourceId((uint32_t **)&g_chunkResourceLists.named_ids,
@@ -237,11 +237,11 @@ void Gfx_CopyNamedPrimitiveDescriptor(GfxNamedPrimitiveDescriptor *descriptor, i
 int32_t Gfx_NamedPrimitiveOpNative(const GfxNamedPrimitiveDescriptor *descriptor, int32_t id);
 int32_t Gfx_LoadTgaImageResource(const char *filename, const char *prefix, void *lists, void *counts);
 
-/* @original sub_00468300 (IGN_WIN.EXE @ 0x00468300, original source unknown)
+/* @original ChunkInput_ParseResourceEntries (IGN_WIN.EXE @ 0x00468300, original source unknown)
  * Behavioral review: tracking/behavior/0x68300.json
  * Preserve live string reads, unchecked tags/counts and carried resource values.
  */
-void __cdecl sub_00468300(void)
+void __cdecl ChunkInput_ParseResourceEntries(void)
 {
     uint32_t group, item, tag, i, offset, word_offset, texture_id;
     volatile uint32_t carried_resource;

@@ -15,10 +15,10 @@ SYMBOL = '_g_raceGhostStyleScores'
 LEGACY_VIEW = '_g_ghostSavePointWords'
 SCORE_OFFSET = 28
 CONSUMERS = {
-    SOURCE: ('_sub_004222B0', 1, SCORE_OFFSET),
-    'decomp/src/race_results_ui.c': ('_sub_00438A60', 12, SCORE_OFFSET),
-    'decomp/src/race_physics_tick.c': ('_sub_00424570', 1, 0),
-    'decomp/src/race_vehicle_contacts.c': ('_sub_00426B40', 1, 0),
+    SOURCE: ('_Race_SaveGhostAndStandings', 1, SCORE_OFFSET),
+    'decomp/src/race_results_ui.c': ('_Race_UpdateResultsUi', 12, SCORE_OFFSET),
+    'decomp/src/race_physics_tick.c': ('_Race_UpdateVehiclePhysics', 1, 0),
+    'decomp/src/race_vehicle_contacts.c': ('_Race_ResolveVehicleContacts', 1, 0),
 }
 
 

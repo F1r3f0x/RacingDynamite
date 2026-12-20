@@ -1,7 +1,7 @@
 {
   "race-flying-parts-v1": {
     "rva": "0x2fc80",
-    "coff_symbol": "_sub_0042FC80",
+    "coff_symbol": "_Race_UpdateFlyingPartParticleType5",
     "runner": "tests/race_flying_parts/run.py",
     "fixtures": [
       "tests/race_flying_parts/caller.c",

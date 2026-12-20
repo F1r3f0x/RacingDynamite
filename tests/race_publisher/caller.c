@@ -27,7 +27,7 @@ int main(void)
             g_SceneryParticles[i].type = initial;
 
         srand(mode == 4 ? 47 : 1);
-        sub_00444890(1);
+        Race_SpawnEliminationParticles(1);
 
         count = mode == 4 ? 3 : mode >= 2 ? 0 : 2;
         for (i = 0; i < 200; ++i) {

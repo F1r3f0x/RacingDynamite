@@ -146,7 +146,7 @@ int32_t Game_StateDispatcher(void) {
 
     if (g_gameRaceLoadStage == 3) {
         g_variable527F70 = 0;
-        sub_00418C40();
+        Race_LoadStage3();
         g_variable5285C8 = 0;
         g_variable4949B8 = 1;
         g_gameRaceLoadStage = 0;
@@ -154,13 +154,13 @@ int32_t Game_StateDispatcher(void) {
         g_gameFlag563BF4 = 0;
     }
     if (g_gameRaceLoadStage == 2) {
-        sub_00418BE0();
+        Race_LoadStage2();
         g_gameRaceLoadStage = 3;
         g_gameInRace = 0;
         g_gameFlag563BF4 = 0;
     }
     if (g_gameRaceLoadStage == 1) {
-        sub_00418B70();
+        Race_LoadStage1();
         g_gameRaceLoadStage = 2;
         g_gameInRace = 0;
         g_gameFlag563BF4 = 0;
@@ -178,7 +178,7 @@ int32_t Game_StateDispatcher(void) {
             double elapsed = g_raceOrderingElapsedTime5285D8;
             g_raceDeltaTime563D80 = delta_time;
             g_raceOrderingElapsedTime5285D8 = elapsed + delta_time;
-            sub_00420D10();
+            Race_UpdateCountdown();
 
             {
                 int32_t quit_time = g_gameHostQuitFlag;
@@ -214,8 +214,8 @@ int32_t Game_StateDispatcher(void) {
                         }
                     }
                 }
-                sub_0040E0A0((int32_t *)&g_MultiplayerMode, g_pGameRacerStates, g_pVehicleCameraStates);
-                sub_0040D7A0((int32_t *)&g_MultiplayerMode, g_pGameRacerStates, g_pVehicleCameraStates,
+                Menu_SendRaceState((int32_t *)&g_MultiplayerMode, g_pGameRacerStates, g_pVehicleCameraStates);
+                Menu_ReceiveRaceState((int32_t *)&g_MultiplayerMode, g_pGameRacerStates, g_pVehicleCameraStates,
                              g_raceOrderingElapsedTime5285D8);
                 if (g_gameNetworkEventCode != 0) {
                     Game_ProcessNetworkHostEvents();
@@ -243,22 +243,22 @@ int32_t Game_StateDispatcher(void) {
             {
                 int32_t i;
                 for (i = 0; i < g_NumRacers; i++) {
-                    sub_00427D70(i);
+                    Race_UpdateRacerMidpoint(i);
                 }
             }
 
-            sub_00422680(g_raceDeltaTime563D80);
+            Race_StepPhysicsFrame(g_raceDeltaTime563D80);
 
             if ((g_ActiveVehicleIndex = 0) < g_NumRacers) {
                 do {
                     uint8_t *racer;
                     if (*(double *)(g_pGameRacerStates + g_ActiveVehicleIndex * 0x484C + 8) >
                         g_stateDispatcherNumeric.racer_limit) {
-                        sub_00435910();
+                        Race_ResetVehicleToRoad();
                     }
                     racer = g_pGameRacerStates + g_ActiveVehicleIndex * 0x484C;
                     if (*(int32_t *)(racer + 0x354) == 0 && *(int32_t *)(racer + 0x358) == 0) {
-                        sub_0043D540(g_ActiveVehicleIndex);
+                        Race_UpdateVehicleObjects(g_ActiveVehicleIndex);
                     } else {
                         *(int32_t *)(racer + 0x118) = 0;
                         *(int32_t *)(racer + 0x11C) = 0;
@@ -267,22 +267,22 @@ int32_t Game_StateDispatcher(void) {
                             if (name_index != 0) {
                                 uint8_t *car_name_handle = g_pCarNameHandles553788 + name_index * 32;
                                 if (*(int32_t *)(car_name_handle + 0x1C) == 1) {
-                                    if (sub_00447150(car_name_handle)) {
+                                    if (Lisa_RemoveObjectFromCell(car_name_handle)) {
                                         Log_Printf("FEL VID LI_HIDEOBJECT HANDLE CAR NAME\n");
                                     }
                                 }
                             }
                         }
                     }
-                    sub_0043C910();
-                    sub_0042BC20();
+                    Race_UpdateChaseCamera();
+                    Race_DispatchVehicleEffects();
                     if (g_variable5DAFF8 == 1) {
                         Audio_MixCallback();
                     }
                     {
                         int32_t screen_index = g_ActiveVehicleIndex;
                         if (screen_index == 0 || (screen_index == 1 && g_IsSplitScreen == 1)) {
-                            sub_00434580();
+                            Race_UpdateWeatherBounds();
                             Race_UpdateWrongWayWarning(g_ActiveVehicleIndex, delta_time);
                         }
                     }
@@ -291,14 +291,14 @@ int32_t Game_StateDispatcher(void) {
 
             if (g_gameMode527F6C == 2 && g_RaceTimer_P2 == g_stateDispatcherNumeric.timer_sentinel &&
                 g_raceOrderingModeFlag553068 == 1 && g_variable5530B8 == 0) {
-                sub_00445940();
+                Race_UpdateGhostMotion();
             }
             Race_PresentScreenThunk();
 
             /* The two accumulators compare their extended sums before the binary64 stores. */
             if ((g_subTickAccumulator54F9A0 += delta_time) > 1.0) {
                 do {
-                    sub_00435350();
+                    Race_UpdateVehicleVisualEffects();
                     if (!g_TimeTrialActive && !g_IsAttractDemoMode) {
                         Input_ProcessRaceHotkeys();
                     }
@@ -307,22 +307,22 @@ int32_t Game_StateDispatcher(void) {
                             if (*(int32_t *)(g_pGameRacerStates + g_ActiveVehicleIndex * 0x484C + 0x604) == 0) {
                                 int32_t p_field4 = *(int32_t *)(g_pGamePlayers + g_ActiveVehicleIndex * 0x4C + 4);
                                 if (p_field4 == 0 || (p_field4 == 2 && g_ActiveVehicleIndex == 0)) {
-                                    sub_00420E60();
+                                    Input_DispatchActiveControl();
                                 }
                             }
                             if (*(int32_t *)(g_pGamePlayers + g_ActiveVehicleIndex * 0x4C + 4) == 2 &&
                                 g_ActiveVehicleIndex != 0) {
-                                sub_00442EC0();
+                                Race_UpdateVehicleTransitionParent();
                                 if (*(int32_t *)(g_pGamePlayers + g_ActiveVehicleIndex * 0x4C) == 8) {
-                                    sub_00444450();
+                                    Race_SpawnPeriodicExhaustParticles();
                                 }
                             }
                             if (*(int32_t *)(g_pGameRacerStates + g_ActiveVehicleIndex * 0x484C + 0x350) == 1) {
-                                sub_00435910();
+                                Race_ResetVehicleToRoad();
                             }
                         } while (++g_ActiveVehicleIndex < g_NumRacers);
                     }
-                    sub_00434190();
+                    Race_UpdateSceneryParticles();
                 } while ((g_subTickAccumulator54F9A0 -= 1.0) > 1.0);
             }
 
@@ -332,18 +332,18 @@ int32_t Game_StateDispatcher(void) {
                      ((double)elapsed_ticks * g_stateDispatcherNumeric.tick_scale) -
                      g_cameraTickTimeElapsed563D48) >= 1.0) {
                     do {
-                        sub_004357A0();
+                        PosAnim_UpdatePlayback();
                     } while ((g_cameraTickAccumulator563BD0 -= 1.0) >= 1.0);
                 }
                 elapsed_ticks = (int32_t)(g_nativeLastFrameTime - (uint32_t)g_racePauseElapsedMilliseconds);
                 g_cameraTickTimeElapsed563D48 = (double)elapsed_ticks * g_stateDispatcherNumeric.tick_scale;
             }
-            sub_00436990(delta_time);
+            Race_RenderViewportFrame(delta_time);
         } else {
             if (!g_TimeTrialActive && !g_IsAttractDemoMode) {
                 Input_ProcessRaceHotkeys();
                 if (g_racePaused == 1 && *(int32_t *)(g_pGamePlayers + 8) > 0) {
-                    sub_00441390();
+                    Input_PollJoystickControls();
                 }
             }
         }
@@ -396,7 +396,7 @@ int32_t Game_StateDispatcher(void) {
             if (g_racePaused == 0) {
                 Race_PresentScreenThunk();
             }
-            sub_0040D3D0((int32_t *)&g_MultiplayerMode);
+            Menu_WaitForLoadReady((int32_t *)&g_MultiplayerMode);
             if (g_raceActivePhase552F18 == 3) {
                 Audio_CheckCDMediaPresent();
                 if (g_cdAudioMediaPresent == 1) {
@@ -407,7 +407,7 @@ int32_t Game_StateDispatcher(void) {
         }
 
         if (g_raceActivePhase552F18 == 3) {
-            sub_0040D5C0((int32_t *)&g_MultiplayerMode);
+            Menu_WaitForStartReady((int32_t *)&g_MultiplayerMode);
             if (g_raceActivePhase552F18 == 4) {
                 Timer_GetDeltaTime();
                 Race_ResetRacerTiming();
@@ -417,7 +417,7 @@ int32_t Game_StateDispatcher(void) {
 
         if (g_racePaused == 1) {
             if (g_MultiplayerMode == 2) {
-                sub_00436990(0.0);
+                Race_RenderViewportFrame(0.0);
                 if (g_variable5532B0 != 1) {
                     if (g_ConfirmationPromptType == 0) {
                         Race_DrawPauseMenu();
@@ -456,7 +456,7 @@ int32_t Game_StateDispatcher(void) {
     }
 
     if (g_gameFlag563BF4 == 1) {
-        sub_00420870();
+        Race_Teardown();
         if (g_variable527F70 == 1) {
             g_variable54F9C8 = 0;
             g_gameInRace = 0;

@@ -1,6 +1,6 @@
 {
   "rva": 130656,
-  "symbol": "sub_0041FE60",
+  "symbol": "Race_ResetState",
   "owner": "decomp/src/race_state_reset.c",
   "form": "c",
   "verdict": "accepted",
@@ -14,21 +14,21 @@
     "Arbitrary out-of-bounds counts, hardware polling, concurrent writes, exception recovery and true allocator exhaustion."
   ],
   "fixtures": {
-    "tests/race_phase/run_reset.py": "60da578e153debf1fd4f7caa3744e7b2ddf1e1fb69eb71de9c8e770b4ced0220",
+    "tests/race_phase/run_reset.py": "f66aba1872dc682f15e9df7d91bc596c5b664b518be86b0a1ea56dd30ad57766",
     "tests/race_phase/reset_cases.py": "30cfeb4cea4f56b40a024cade86bc65aad1ae0efe9e1f6a41f03639aa31da6ab",
-    "tests/race_phase/reset.c": "b2db536f951ffbc8cfa48b0044eb8339be00bcbbfe14f140341dd0eb25ef50c1",
+    "tests/race_phase/reset.c": "4ea5fac7fe0169ced5b8a74a201bab008edef8d6a87118bfb6480bb1c378881a",
     "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
     "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
     "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
   },
   "review": {
-    "commit": "e467e52bc4fa174d3657a58d66b4209e8afa4054",
+    "commit": "45150c92bc81d1815958a1ca1e936721819859d9",
     "source_snapshot_kind": "tree",
-    "source_ref": "refs/candidates/port-race-final-phase/reviewed",
-    "result": "build/race-state-reset-contract/d5d34db6a3e94a24910b471ef822d917/result.json",
-    "result_sha256": "c2abe664130c46c5aed97e4d15b3d8b5f1dcf2a1f332ebc013d270536db0be9c",
-    "owner_sha256": "419606cee7fe2bab44449988a83327ca6d49586488afa0f85fd8496a8d1bc739",
-    "link_report_sha256": "ff894e856bedad0287cf4e767f33103534dd7fc7d16300659b0c99e14c59f1bf",
+    "source_ref": "refs/candidates/rename-small-and-race-v1",
+    "result": "build/race-state-reset-contract/8f67e80206d24214ab6b618081ccfabb/result.json",
+    "result_sha256": "68d586d720e4e4e4dec87e9664a9fc3b73a9ee1e3e34f543c99c996708b17075",
+    "owner_sha256": "5d22b9f0e3d1f766f6599de1a6e8e6a56704950d2f6042e7adad50dab97e4b62",
+    "link_report_sha256": "b6f8dce9c04496db2136995069892bde2775574d5d96984d89de5909a102a6ff",
     "cases_sha256": "0c296beaaf547268ae7e11b5c2efde452bb6a6fa357cdde4386e9b9925e035d1",
     "cases": 68,
     "mutation_detections": 41,
@@ -36,5 +36,6 @@
       "candidate": 0,
       "negative": 41
     }
-  }
+  },
+  "baseline_symbol": "sub_0041FE60"
 }

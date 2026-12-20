@@ -1,7 +1,7 @@
 {
   "race-transition-parent-v1": {
     "rva": "0x42ec0",
-    "coff_symbol": "_sub_00442EC0",
+    "coff_symbol": "_Race_UpdateVehicleTransitionParent",
     "runner": "tests/race_transition_parent/run.py",
     "fixtures": [
       "tests/race_transition_parent/caller.c",

@@ -1,4 +1,4 @@
-"""Differential contract for sub_00432F20 (race.c water splash emitter)."""
+"""Differential contract for Race_SpawnWaterSplashParticles (race.c water splash emitter)."""
 import hashlib
 from pathlib import Path
 import struct
@@ -43,7 +43,7 @@ DATA = {
 CALLS = {
     '_Random_GetUnitFloat': 0x446180,
     '__ftol': FTOL,
-    '_sub_00434380': 0x434380,
+    '_Race_PublishSceneryParticle': 0x434380,
 }
 
 CASES = [
@@ -137,7 +137,7 @@ if __name__ == '__main__':
     oracle = WaterEmitterOracle()
     owner = 'decomp/src/race.c'
     run_contract_v2(
-        'race-water-emitter-v1', owner, owner, '_sub_00432F20',
+        'race-water-emitter-v1', owner, owner, '_Race_SpawnWaterSplashParticles',
         Path(__file__).with_name('caller.c'), oracle,
         {'negative': (
             'WATER_WORD(0x33c) = 6;',

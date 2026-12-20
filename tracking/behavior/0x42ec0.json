@@ -1,6 +1,6 @@
 {
   "rva": 274112,
-  "symbol": "sub_00442EC0",
+  "symbol": "Race_UpdateVehicleTransitionParent",
   "owner": "decomp/src/race.c",
   "form": "c",
   "verdict": "accepted",
@@ -13,8 +13,8 @@
     "Downstream Audio_ResolveVoiceHandle, Race_PlaySpatialSound, sub_00443320, and sub_00443640 bodies (stubbed in Unicorn oracle; recovery path exercised natively in caller.c) and end-to-end gameplay."
   ],
   "fixtures": {
-    "tests/race_transition_parent/run.py": "ac9ef795a55a731bf1655a531fc2e31e708708a30baf5737fb3a6d176f4507a2",
-    "tests/race_transition_parent/caller.c": "eb58dd3abfb8b38fbc441b7486387d400b5808f2c22ba2ed0cc97545fe5874b6",
+    "tests/race_transition_parent/run.py": "1372951bc366db70757cbad600f951be06c8a7eb23bb00c07ddf6442ac23ee43",
+    "tests/race_transition_parent/caller.c": "732b8721e8a73dcb29bf7f70799e1b03226cc869780f10fbf986210551186a8b",
     "tests/integer_edges/run.py": "358d6a88b96fca49e4da817f5f6766bd7e94ef09abccff1404cb66cbf3b25dfb",
     "tests/font_scan/contract.py": "cbf095437b152f8ff33f0a735545b43c35afc7266c56aa34692858ef423128f4",
     "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
@@ -27,13 +27,13 @@
     "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
   },
   "review": {
-    "commit": "d34e21014e8cbafe4751761ad837989c4308e086",
+    "commit": "45150c92bc81d1815958a1ca1e936721819859d9",
     "source_snapshot_kind": "tree",
-    "source_ref": "refs/candidates/race-batch-4-v1",
-    "result": "build/race-transition-parent/a6e59ed25f7b48a09ab2d711742c1ba7/result.json",
-    "result_sha256": "b1b67a0cbcc362c7fcd94de41031c3d9e40d108d151ca6f9a659500119d7a1bc",
-    "owner_sha256": "ef3b40e668913ab3ea0c16cc3b54101c4146702453ab5b0646a377e2377eb78d",
-    "link_report_sha256": "361562e74432bde2292f54a226ab273266c26a240bfac5b4e696bcddd1c19453",
+    "source_ref": "refs/candidates/rename-small-and-race-v1",
+    "result": "build/race-transition-parent/c19000074eed421e81dd5d034a271be4/result.json",
+    "result_sha256": "0055ea6a451c5b9a83b011d5cf40b8ef941d95d5de6f2cd988668b8f10d94456",
+    "owner_sha256": "1f7159051933f308cd75acd230c9308dc6456dfa28527de6e5e85925ebc73526",
+    "link_report_sha256": "b6f8dce9c04496db2136995069892bde2775574d5d96984d89de5909a102a6ff",
     "cases_sha256": "c246179667a17448230bccc0307be5db9277afae025cc7797eb35e3ab2e9411c",
     "cases": 7,
     "mutation_detections": 1,
@@ -41,5 +41,6 @@
       "candidate": 0,
       "negative": 86
     }
-  }
+  },
+  "baseline_symbol": "sub_00442EC0"
 }

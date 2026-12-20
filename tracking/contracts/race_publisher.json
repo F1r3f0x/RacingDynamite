@@ -1,7 +1,7 @@
 {
   "race-publisher-v1": {
     "rva": "0x34380",
-    "coff_symbol": "_sub_00434380",
+    "coff_symbol": "_Race_PublishSceneryParticle",
     "runner": "tests/race_publisher/run.py",
     "fixtures": [
       "tests/race_publisher/caller.c",

@@ -1,7 +1,7 @@
 {
   "race-vehicle-setup-v1": {
     "rva": "0x1d190",
-    "coff_symbol": "_sub_0041D190",
+    "coff_symbol": "_Race_SetupVehicles",
     "runner": "tests/race_vehicle_setup/run.py",
     "fixtures": [
       "tests/race_vehicle_setup/caller.c",

@@ -1,7 +1,7 @@
 {
   "scenery-source-v1": {
     "rva": "0x2b5d0",
-    "coff_symbol": "_sub_0042B5D0",
+    "coff_symbol": "_Race_SpawnScenerySourceParticles",
     "runner": "tests/scenery_source/run.py",
     "fixtures": [
       "tests/scenery_source/caller.c",

@@ -6,7 +6,7 @@ from matching_core import compare_function
 from windows_debug import FPO, bind_compiler_frame, debug_overlay
 
 SOURCE = 'decomp/src/race_dynamics.c'
-SYMBOL = '_sub_004269A0'
+SYMBOL = '_Race_ResetVehicleMesh'
 RVA, SIZE = 0x269a0, 403
 FRAME = (0, SIZE, 1, 1, 24 | (4 << 8) | (1 << 12))
 

@@ -27,7 +27,7 @@ int main(void)
     for (i = 0; i < 5; ++i)
         descriptors[i].object = &objects[i];
 
-    sub_00445940();
+    Race_UpdateGhostMotion();
     if (cell != &objects[4] || g_ghostCarMesh6016A0[11] != 49) return 1;
     for (i = 0; i < 5; ++i) {
         if (objects[i].position_x != 0) return 86;

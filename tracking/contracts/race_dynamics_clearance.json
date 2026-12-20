@@ -1,7 +1,7 @@
 {
   "race-dynamics-clearance-v1": {
     "rva": "0x28b90",
-    "coff_symbol": "_sub_00428B90",
+    "coff_symbol": "_Race_CollectClearanceEdges",
     "runner": "tests/race_dynamics_clearance/run.py",
     "fixtures": [
       "tests/race_dynamics_clearance/caller.c",

@@ -23,7 +23,7 @@ class LoadOracle(OriginalImage):
             super().__init__(root, STAGE, 108, '6e7390ff719c639af1262618e6f99f534817bc676c3793128ac1b4a2645ba64a',
                              0x4172b0, 0x4173e0, 2664, 'cede02b6a866b89a80c5459fdda69148eaa8ee5a1fcfc73e5493cd5a614987f2')
             self.targets.update(_Mem_CreatePool=CREATE, _Mem_FatalOutOfMemory=FATAL,
-                                _sub_00419260=SETTINGS, _sub_00418DD0=ASSETS)
+                                _Race_LoadSavedSettings=SETTINGS, _Race_LoadTrackAssets=ASSETS)
             self.bindings.update(_g_pGameColorLookup=LOOKUP, _g_spriteRenderLookup=RENDER,
                                  _g_pGameSurfaceBuffer563D40=SCREEN, _g_pGamePlayers=PLAYERS,
                                  _g_variable494980=BYTES, _g_IsSplitScreen=SPLIT)

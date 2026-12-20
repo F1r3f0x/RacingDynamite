@@ -56,7 +56,7 @@ class Oracle:
    vm.add_hasher(RAM,self._ram_init);vm.add_hasher(BASE,self._img_init)
    if len(self._vms)<4:self._vms[body]=vm
   return vm
- def linked_body(self,raw):return bind_body(Coff(raw).function('_sub_00444E20'),CANDIDATE,CALLS,self.bindings)
+ def linked_body(self,raw):return bind_body(Coff(raw).function('_Race_SelectAutomaticGear'),CANDIDATE,CALLS,self.bindings)
  def fp(self,e,c):return [e.reg_read(UC_X86_REG_FPCW),e.reg_read(UC_X86_REG_FPSW)&0x383f,e.reg_read(UC_X86_REG_FPTAG),[e.reg_read(UC_X86_REG_FP7-i) for i in range(c.get('depth',0))]]
  def capture(self,body,c):
   if 'mode' in c:return self._capture_fresh(body,c)

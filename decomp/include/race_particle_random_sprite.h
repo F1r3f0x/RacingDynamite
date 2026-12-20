@@ -24,5 +24,5 @@ typedef char RaceRandomMaterial60[(offsetof(SceneryParticle, field_3c) == 60) ? 
 typedef char RaceRandomMode68[(offsetof(SceneryParticle, field_44) == 68) ? 1 : -1];
 typedef char RaceRandomAge72[(offsetof(SceneryParticle, field_48) == 72) ? 1 : -1];
 typedef char RaceRandomLifetime76[(offsetof(SceneryParticle, field_4c) == 76) ? 1 : -1];
-void sub_0042FC80(SceneryParticle *particle, int32_t slot);
+void Race_UpdateFlyingPartParticleType5(SceneryParticle *particle, int32_t slot);
 #endif

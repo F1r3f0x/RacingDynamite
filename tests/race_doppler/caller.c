@@ -144,10 +144,10 @@ int main(void)
 {
  static const uint16_t pcs[]={0,0x200,0x300};
  uint32_t i,p,r,d,ordinal=0,reference_cases=0,value;unsigned char ret=0xc3;
- caller=(unsigned char *)sub_00434190;
+ caller=(unsigned char *)Race_UpdateSceneryParticles;
  boundary.entry=environment_word("RACING_DOPPLER_SPAN_ENTRY");boundary.operand=environment_word("RACING_DOPPLER_CALL_OPERAND");boundary.continuation=environment_word("RACING_DOPPLER_CONTINUATION");boundary.caller_bytes=environment_word("RACING_DOPPLER_CALLER_BYTES");
  if(boundary.entry+1!=boundary.operand||boundary.continuation!=boundary.operand+4||boundary.continuation>=boundary.caller_bytes||caller[boundary.entry]!=0xe8)fail(18);
- if((uint32_t)(caller+boundary.operand+4)+*(uint32_t *)(caller+boundary.operand)!=(uint32_t)sub_0042AA00)fail(19);
+ if((uint32_t)(caller+boundary.operand+4)+*(uint32_t *)(caller+boundary.operand)!=(uint32_t)Race_UpdateDynamicSourceVolumes)fail(19);
  reference_function=reference();memcpy(saved_call,caller+boundary.operand,4);saved_continuation=caller[boundary.continuation];protect_write(caller+boundary.continuation,&ret,1);
  for(i=0;i<DOPPLER_BASE_CASES;i++)for(p=0;p<3;p++)for(r=0;r<4;r++)for(d=0;d<2;d++){
   active_case=ordinal;cw=0x7f|pcs[p]|(r<<10);incoming_depth=d;

@@ -27,9 +27,9 @@ extern volatile int32_t g_lisaVisibilityRegion; /* Lisa-owned VA0063C5D8 */
 extern const double g_raceRoadResetQuarterTurn, g_raceRoadResetZero, g_raceRoadResetTurn;
 extern const double g_raceRoadResetAngleDegrees, g_raceRoadResetAngleUnits, g_raceRoadResetCameraScale;
 extern char g_raceRoadResetMeshError[31], g_raceRoadResetGroundError[54];
-const volatile RaceRoadResetGroundView *__cdecl sub_00427DC0(int32_t x, int32_t y, int32_t z, int32_t mask, int32_t margin);
+const volatile RaceRoadResetGroundView *__cdecl Race_QueryGroundSurface(int32_t x, int32_t y, int32_t z, int32_t mask, int32_t margin);
 int32_t __cdecl sub_00448C30(void);
-void sub_00435910(void);
+void Race_ResetVehicleToRoad(void);
 typedef char RaceRoadResetFrame52[(sizeof(RaceRoadResetFrame)==52)?1:-1];
 typedef char RaceRoadResetEarlyHomes[(offsetof(RaceRoadResetFrame,sum_x)==8 && offsetof(RaceRoadResetFrame,wheel)==12 && offsetof(RaceRoadResetFrame,section)==16)?1:-1];
 typedef char RaceRoadResetFloatHomes[(offsetof(RaceRoadResetFrame,position)==20 && offsetof(RaceRoadResetFrame,heading)==28)?1:-1];

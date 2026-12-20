@@ -1,4 +1,4 @@
-"""Differential contract for sub_0043C910 (race_chase_camera.c)."""
+"""Differential contract for Race_UpdateChaseCamera (race_chase_camera.c)."""
 import hashlib
 from pathlib import Path
 import struct
@@ -173,7 +173,7 @@ if __name__ == '__main__':
     oracle = ChaseCameraOracle()
     owner = 'decomp/src/race_chase_camera.c'
     run_contract_v2(
-        'race-chase-camera-v1', owner, owner, '_sub_0043C910',
+        'race-chase-camera-v1', owner, owner, '_Race_UpdateChaseCamera',
         Path(__file__).with_name('caller.c'), oracle,
         {'negative': ('cfg->distance = (int32_t)(((lookahead * g_chaseNegativeTwo + g_chaseDistanceTarget) -\n            old_distance) * g_chaseDistanceRate + old_distance);',
                       '+ old_distance', '+ old_distance + g_chaseDistanceTarget')},

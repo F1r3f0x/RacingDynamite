@@ -8,7 +8,7 @@ from vendor_runtime import game_map
 import port_leaf_contract as leaf
 def install(boundary,env):
  def checked(image,map_path,function,caller_obj,caller_symbol,symbol,targets,data_targets,runtime):
-  assert symbol=='_sub_00444890' and caller_symbol=='_sub_00434190'
+  assert symbol=='_Race_SpawnEliminationParticles' and caller_symbol=='_Race_UpdateSceneryParticles'
   names=game_map(map_path.read_text());pe=pefile.PE(str(image),fast_load=True);base=pe.OPTIONAL_HEADER.ImageBase
   race=Coff((image.parent/'race.obj').read_bytes());assert race.function(symbol)==function
   def definition(coff,n):
@@ -31,7 +31,7 @@ def install(boundary,env):
   for n,(member,code) in runtime.items():
    assert names[n]['owner'].lower()==('LIBC:'+member).lower() and pe.get_data(calls[n]-base,len(code))==code
    providers[n]=dict(owner=names[n]['owner'],rva=calls[n]-base,body_sha256=digest(code))
-  helper_owners={'_Random_GetUnitFloat':'random.obj','_sub_00434380':'race.obj'}
+  helper_owners={'_Random_GetUnitFloat':'random.obj','_Race_PublishSceneryParticle':'race.obj'}
   helpers={}
   for n,expected_owner in helper_owners.items():
    assert names[n]['owner'].lower()==expected_owner

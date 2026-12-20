@@ -8,8 +8,8 @@ import pefile
 from matching_core import compare_function, sha
 from windows_debug import FPO, bind_compiler_frame, debug_overlay
 
-RESET, AI, BOUNDS, WEATHER, TORQUE = ('_sub_0041FE60', '_sub_004196A0', '_sub_00434580',
-                                      '_sub_0041CEA0', '_sub_00411DC0')
+RESET, AI, BOUNDS, WEATHER, TORQUE = ('_Race_ResetState', '_Race_SetupAiOpponents', '_Race_UpdateWeatherBounds',
+                                      '_Race_InitWeather', '_Race_BuildTorqueCurve')
 
 
 @dataclass(frozen=True)

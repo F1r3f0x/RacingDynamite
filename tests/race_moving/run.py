@@ -27,9 +27,9 @@ HEAP, STRIDE, END = 0x700000, 0x484c, 0x720000
 CAR, PART, PAIRS, PLACES, MESH = HEAP+STRIDE, 0x711000, 0x712100, 0x713000, 0x714000
 DESCS, OBJECTS, CELLS, SETTINGS, PLAYER = 0x715000, 0x716000, 0x717000, 0x718000, 0x719000
 FREQ = 0x63caa4+36+16
-CALLS = dict(_Random_GetUnitFloat=RNG, __ftol=FTOL, _sub_00434380=PUBLISH,
+CALLS = dict(_Random_GetUnitFloat=RNG, __ftol=FTOL, _Race_PublishSceneryParticle=PUBLISH,
              _Race_PlaySpatialSound=SOUND, _Lisa_MoveDynamicObject=MOVE,
-             _sub_00447150=HIDE, _Audio_ResolveVoiceHandle=VOICE, _sub_004358E0=EASE)
+             _Lisa_RemoveObjectFromCell=HIDE, _Audio_ResolveVoiceHandle=VOICE, _Race_LookupEasingSample=EASE)
 DATA = dict(_g_pRaceCarDescriptors5DB02C=CARS, _g_pRaceWheelDescriptors552FBC=WHEELS,
             _g_pRaceModel7Descriptors552F70=SPECIAL, _g_pRaceShadowDescriptors552F20=SHADOWS,
             _g_pGameRacerStates=RACERS, _g_ActiveVehicleIndex=ACTIVE, _g_NumRacers=COUNT,
@@ -289,7 +289,7 @@ def fixtures():
 if __name__ == '__main__':
     oracle = Moving()
     owner = 'decomp/src/race.c'
-    run_contract_v2('race-moving-v1', owner, owner, '_sub_00434190',
+    run_contract_v2('race-moving-v1', owner, owner, '_Race_UpdateSceneryParticles',
                     Path(__file__).with_name('caller.c'), oracle,
                     {'negative': ('mean_y = MOVING_ADD(sum_y / count,250);', '250', '249')},
                     emulated_entry=CANDIDATE, data_targets=DATA, runtime=oracle.runtime, targets=CALLS)

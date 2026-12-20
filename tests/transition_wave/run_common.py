@@ -20,7 +20,7 @@ CONTROLS = {
 }
 CHECK = leaf.check_linked_call
 CALLERS = {MENU: ('decomp/src/menu.c', '_Menu_Tick'),
-           RACE: ('decomp/src/race_viewport.c', '_sub_00436990')}
+           RACE: ('decomp/src/race_viewport.c', '_Race_RenderViewportFrame')}
 
 
 def windows(entry, env):

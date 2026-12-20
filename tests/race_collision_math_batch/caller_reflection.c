@@ -1,4 +1,4 @@
-/* Native caller for sub_0042A8D0 (yaw/pitch velocity reflection). */
+/* Native caller for Race_ReflectVelocityOnNormal (yaw/pitch velocity reflection). */
 #include <stdint.h>
 #include <string.h>
 
@@ -7,7 +7,7 @@ typedef struct {
     double velocity[3];
 } LocalReflection;
 
-extern void __cdecl sub_0042A8D0(LocalReflection *packet);
+extern void __cdecl Race_ReflectVelocityOnNormal(LocalReflection *packet);
 
 int main(void)
 {
@@ -20,7 +20,7 @@ int main(void)
     pkt.velocity[1] = 1.0;
     pkt.velocity[2] = 2.0;
 
-    sub_0042A8D0(&pkt);
+    Race_ReflectVelocityOnNormal(&pkt);
     /* Reflection across +X flips vx from -3 to +3 */
     if (pkt.velocity[0] < 2.999999 || pkt.velocity[0] > 3.000001) {
         return 86;

@@ -50,7 +50,7 @@ class Oracle:
    if len(self._vms)<4:self._vms[body]=vm
   return vm
  def linked_body(self,raw):
-  code,refs=Coff(raw).function('_sub_004225D0');bound=bytearray(code)
+  code,refs=Coff(raw).function('_Race_SaveSettings');bound=bytearray(code)
   assert {(n,k) for _,n,k in refs}=={(n,20) for n in CALLS}|{(n,6) for n in PUBLIC}
   for off,n,k in refs:
    addend,=struct.unpack_from('<i',code,off)

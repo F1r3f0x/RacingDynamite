@@ -24,10 +24,10 @@ extern GfxSpriteSetClipProc volatile g_spriteSetClip; /* VA 0x0050EBB4 */
 extern GfxSpriteDrawListProc volatile g_spriteDrawList; /* VA 0x0050EBB8 */
 extern GfxSpriteDrawProc volatile g_spriteDraw; /* VA 0x0050EBBC */
 extern GfxSpriteHandleOpProc volatile g_spriteHandleOp; /* VA 0x0050EBC0 */
-extern GfxSpriteUninstalled2Proc volatile g_spriteUninstalled56D60; /* VA 0x0050EBC4 */
-extern GfxSpriteUninstalled1Proc volatile g_spriteUninstalled56D80; /* VA 0x0050EBC8 */
-extern GfxSpriteUninstalled2Proc volatile g_spriteUninstalled56D90; /* VA 0x0050EBCC */
-extern GfxSpriteUninstalled1Proc volatile g_spriteUninstalled56DB0; /* VA 0x0050EBD0 */
+extern GfxSpriteUninstalled2Proc volatile g_spriteUninstalledCallback1; /* VA 0x0050EBC4 */
+extern GfxSpriteUninstalled1Proc volatile g_spriteUninstalledCallback2; /* VA 0x0050EBC8 */
+extern GfxSpriteUninstalled2Proc volatile g_spriteUninstalledCallback3; /* VA 0x0050EBCC */
+extern GfxSpriteUninstalled1Proc volatile g_spriteUninstalledCallback4; /* VA 0x0050EBD0 */
 extern GfxSpriteCreateDescriptorProc volatile g_spriteCreateDescriptor; /* VA 0x0050EBD4 */
 extern GfxSpriteImageOpProc volatile g_spriteImageOp; /* VA 0x0050EBD8 */
 extern GfxSpriteFreeDescriptorProc volatile g_spriteFreeDescriptor; /* VA 0x0050EBDC */
@@ -93,35 +93,35 @@ GfxSpriteHandle *Gfx_HandleOpDispatch(const GfxSpriteDescriptor *descriptor, Gfx
 }
 
 /*
- * @original Gfx_UninstalledDispatch_56D60 (IGN_WIN.EXE @ 0x00456D60, geputget.c)
+ * @original Gfx_UninstalledSpriteCallback1 (IGN_WIN.EXE @ 0x00456D60, geputget.c)
  * @fidelity EXACT
  */
-int Gfx_UninstalledDispatch_56D60(unsigned int arg0, unsigned int arg1) {
-    return g_spriteUninstalled56D60(arg0, arg1);
+int Gfx_UninstalledSpriteCallback1(unsigned int arg0, unsigned int arg1) {
+    return g_spriteUninstalledCallback1(arg0, arg1);
 }
 
 /*
- * @original Gfx_UninstalledDispatch_56D80 (IGN_WIN.EXE @ 0x00456D80, geputget.c)
+ * @original Gfx_UninstalledSpriteCallback2 (IGN_WIN.EXE @ 0x00456D80, geputget.c)
  * @fidelity EXACT
  */
-int Gfx_UninstalledDispatch_56D80(unsigned int arg0) {
-    return g_spriteUninstalled56D80(arg0);
+int Gfx_UninstalledSpriteCallback2(unsigned int arg0) {
+    return g_spriteUninstalledCallback2(arg0);
 }
 
 /*
- * @original Gfx_UninstalledDispatch_56D90 (IGN_WIN.EXE @ 0x00456D90, geputget.c)
+ * @original Gfx_UninstalledSpriteCallback3 (IGN_WIN.EXE @ 0x00456D90, geputget.c)
  * @fidelity EXACT
  */
-int Gfx_UninstalledDispatch_56D90(unsigned int arg0, unsigned int arg1) {
-    return g_spriteUninstalled56D90(arg0, arg1);
+int Gfx_UninstalledSpriteCallback3(unsigned int arg0, unsigned int arg1) {
+    return g_spriteUninstalledCallback3(arg0, arg1);
 }
 
 /*
- * @original Gfx_UninstalledDispatch_56DB0 (IGN_WIN.EXE @ 0x00456DB0, geputget.c)
+ * @original Gfx_UninstalledSpriteCallback4 (IGN_WIN.EXE @ 0x00456DB0, geputget.c)
  * @fidelity EXACT
  */
-int Gfx_UninstalledDispatch_56DB0(unsigned int arg0) {
-    return g_spriteUninstalled56DB0(arg0);
+int Gfx_UninstalledSpriteCallback4(unsigned int arg0) {
+    return g_spriteUninstalledCallback4(arg0);
 }
 
 /*

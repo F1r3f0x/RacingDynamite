@@ -1,7 +1,7 @@
 {
   "track-assets-v1": {
     "rva": "0x18dd0",
-    "coff_symbol": "_sub_00418DD0",
+    "coff_symbol": "_Race_LoadTrackAssets",
     "runner": "tests/track_assets/run.py",
     "fixtures": [
       "tests/track_assets/caller.c",

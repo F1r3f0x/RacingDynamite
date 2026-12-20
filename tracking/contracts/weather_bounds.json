@@ -1,7 +1,7 @@
 {
   "weather-bounds-v1": {
     "rva": "0x34580",
-    "coff_symbol": "_sub_00434580",
+    "coff_symbol": "_Race_UpdateWeatherBounds",
     "runner": "tests/weather_bounds/run.py",
     "fixtures": [
       "tests/weather_bounds/caller.c",

@@ -15,8 +15,8 @@ const double g_raceChangedMeshScaleZ=1.6; /* VA00479D70 */
 #define ABS32(v) ((int32_t)(((uint32_t)(v)^(uint32_t)((int32_t)(v)>>31))-(uint32_t)((int32_t)(v)>>31)))
 #define TRACK_INDEX (*(volatile int32_t *)&g_CurrentTrackIndex)
 
-/* @original sub_004269A0 (IGN_WIN.EXE @ 0x004269A0, original source unknown) */
-void sub_004269A0(int32_t racer_index)
+/* @original Race_ResetVehicleMesh (IGN_WIN.EXE @ 0x004269A0, original source unknown) */
+void Race_ResetVehicleMesh(int32_t racer_index)
 {
     uint32_t index = (uint32_t)racer_index;
     uint32_t model = *(const volatile uint32_t *)((uintptr_t)g_pGamePlayers + index * 76u);
@@ -54,8 +54,8 @@ void sub_004269A0(int32_t racer_index)
     Race_PlaySpatialSound(0, 2, 6, 0, 65536, 22000, 0, (float)x, (float)z);
 }
 
-/* @original sub_00428B90 (IGN_WIN.EXE @ 0x00428B90, original source unknown) */
-int32_t sub_00428B90(volatile double *output,int32_t x,int32_t y,int32_t z,int32_t mode)
+/* @original Race_CollectClearanceEdges (IGN_WIN.EXE @ 0x00428B90, original source unknown) */
+int32_t Race_CollectClearanceEdges(volatile double *output,int32_t x,int32_t y,int32_t z,int32_t mode)
 {
     volatile int32_t vertical_limit;
     int32_t horizontal_limit,visible_index,polygon_index,edge_count,i,j,output_count;

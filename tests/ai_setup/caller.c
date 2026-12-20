@@ -40,7 +40,7 @@ int main(void)
     g_trackCarsPlacements = &empty_placements;
     if (atexit(check_setup))
         return 41;
-    sub_0041D190();
+    Race_SetupVehicles();
     ExitProcess(44);
     return 44;
 }

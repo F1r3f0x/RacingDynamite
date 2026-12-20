@@ -1,6 +1,6 @@
 {
   "rva": 198576,
-  "symbol": "sub_004307B0",
+  "symbol": "Race_UpdateWreckParticleType7",
   "owner": "decomp/src/race_vehicle_wreck.c",
   "form": "c",
   "verdict": "accepted",
@@ -13,8 +13,8 @@
     "Downstream particle/sound/object callee bodies and end-to-end gameplay."
   ],
   "fixtures": {
-    "tests/race_vehicle_wreck/run.py": "0f65c6ed45277525ecea2318022413a7945577c4bc3b431d72c8c1ebe53e53d5",
-    "tests/race_vehicle_wreck/caller.c": "94b6cb6ce660a5207d7c08f0cd382170159334c606e29ead3f1d68b4c121b77b",
+    "tests/race_vehicle_wreck/run.py": "792306762d895da998227d5a8722e5ebe772629be4fa0a4db07321aa5c2100a4",
+    "tests/race_vehicle_wreck/caller.c": "c01cf43556a976871d3f85c038039f9c5c40c994693c0cec8d9d3d9411dbe077",
     "tests/integer_edges/run.py": "358d6a88b96fca49e4da817f5f6766bd7e94ef09abccff1404cb66cbf3b25dfb",
     "tests/font_scan/contract.py": "cbf095437b152f8ff33f0a735545b43c35afc7266c56aa34692858ef423128f4",
     "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
@@ -27,19 +27,20 @@
     "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
   },
   "review": {
-    "commit": "6bca2e3f46bf240540d2f8576b53048003501ba5",
+    "commit": "45150c92bc81d1815958a1ca1e936721819859d9",
     "source_snapshot_kind": "tree",
-    "source_ref": "refs/candidates/race-vehicle-wreck-v1",
-    "result": "build/race-vehicle-wreck/a524bd89ae9e41c2a95152b1d0aecd37/result.json",
-    "result_sha256": "67b77abdc2fd8b20764cc8fc881bfe8f0febbe1c3e7a766e8c5d6011293a1188",
-    "owner_sha256": "f418b69ca69514d6685d0864d91a9311d6a25a80044c70f46a9dc39ef29735dd",
-    "link_report_sha256": "015b3739b84a482c421a2adad961bd6c34b850d45489bc88c46667351641d88b",
-    "cases_sha256": "2b00c07d6be6b4cc1cced037322d0330e28a837101d0793fb35ed47b9130c2e6",
+    "source_ref": "refs/candidates/rename-small-and-race-v1",
+    "result": "build/race-vehicle-wreck/061dac409c764a08a116a01de68ab867/result.json",
+    "result_sha256": "d999b67332c70c7cdd1b7af23d547fc813807513a09ec0c3bdf8d975b7f93b55",
+    "owner_sha256": "e0c3b5a989e4ed124c6ef18874e0267b188d05850491d9c554210a840258b17f",
+    "link_report_sha256": "b6f8dce9c04496db2136995069892bde2775574d5d96984d89de5909a102a6ff",
+    "cases_sha256": "a0e808b426a7c1a427eb77f2a01e69593c3538ade24bf73833369a0b9ec922ca",
     "cases": 6,
     "mutation_detections": 6,
     "native_exit_codes": {
       "candidate": 0,
       "negative": 86
     }
-  }
+  },
+  "baseline_symbol": "sub_004307B0"
 }

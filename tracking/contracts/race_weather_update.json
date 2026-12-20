@@ -1,7 +1,7 @@
 {
   "race-weather-update-v1": {
     "rva": "0x34840",
-    "coff_symbol": "_sub_00434840",
+    "coff_symbol": "_Race_UpdateWeatherGeometry",
     "runner": "tests/race_weather_update/run.py",
     "fixtures": [
       "tests/race_weather_update/caller.c",

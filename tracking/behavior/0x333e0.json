@@ -1,6 +1,6 @@
 {
   "rva": 209888,
-  "symbol": "sub_004333E0",
+  "symbol": "Race_SpawnDirtParticles",
   "owner": "decomp/src/race.c",
   "form": "c",
   "verdict": "accepted",
@@ -14,8 +14,8 @@
     "Invalid storage, unmasked traps, exhaustive transcendental inputs, private stack layout, volatile registers, arbitrary concurrent updates, rendering and gameplay."
   ],
   "fixtures": {
-    "tests/tire_dirt/run.py": "fed8a6dbfcfd9e174cdb837df5bf4733f6ed453e2eef3211d914e62fca36dc4c",
-    "tests/tire_dirt/caller.c": "aba788e22db252d72d2d0e981b2f38f988eba1a5a2b55087825cd0d5969d1db5",
+    "tests/tire_dirt/run.py": "70506f73e33759aec584f6e80a2877b6b20e5164d8e499743d24057ff38f03d5",
+    "tests/tire_dirt/caller.c": "08158801e421b6a5a3ce3934648c6d04cd6ed330270a346b20671cf903e3a310",
     "tests/font_scan/contract.py": "cbf095437b152f8ff33f0a735545b43c35afc7266c56aa34692858ef423128f4",
     "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
     "tools/port_harness_v2.py": "6d1d0b94e244847d7cf02e4edf0c2e385d6382aacfc1a9dddf38cfc4b44f2715",
@@ -27,13 +27,13 @@
     "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
   },
   "review": {
-    "commit": "f9ccb39381eb21b9045554a933ded9d1ed19a5d7",
+    "commit": "45150c92bc81d1815958a1ca1e936721819859d9",
     "source_snapshot_kind": "tree",
-    "source_ref": "refs/candidates/tire-dirt-v1/f9ccb39381eb21b9045554a933ded9d1ed19a5d7",
-    "result": "build/tire-dirt/ea3e547972534591847aa0963edb0834/result.json",
-    "result_sha256": "889c8d6386cc48fd054d107ec7cf73f286b9a9772b52e92b6baa72fafe9045b3",
-    "owner_sha256": "76612f1b22da8c43caffa77af661b3bc5fd93b9463882d4956cc1f9a87ae566a",
-    "link_report_sha256": "a6117c88a1a312096a029fcb20ef8dc7c0b245cf9a3f4eb493bde3fdc7e619e0",
+    "source_ref": "refs/candidates/rename-small-and-race-v1",
+    "result": "build/tire-dirt/caada86b98d6410aa8089a52c9cf77a4/result.json",
+    "result_sha256": "b0ee38d9df5fd426a6dfaae51cca1beecab32ad9c3c5aa7922b46dcaa8b71d28",
+    "owner_sha256": "1f7159051933f308cd75acd230c9308dc6456dfa28527de6e5e85925ebc73526",
+    "link_report_sha256": "b6f8dce9c04496db2136995069892bde2775574d5d96984d89de5909a102a6ff",
     "cases_sha256": "b74a2cb1ac6d99cec0454dddc81e7d4b2d03aca53a215f1351b9faab5252c057",
     "cases": 121,
     "mutation_detections": 95,
@@ -41,5 +41,6 @@
       "candidate": 0,
       "negative": 86
     }
-  }
+  },
+  "baseline_symbol": "sub_004333E0"
 }

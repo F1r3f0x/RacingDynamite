@@ -372,38 +372,38 @@ void Race_LoadStage2(void);
 #define sub_00418BE0 Race_LoadStage2
 void Race_LoadStage1(void);
 #define sub_00418B70 Race_LoadStage1
-void sub_00420D10(void);
+void Race_UpdateCountdown(void);
 void Menu_SendRaceState(int32_t *p_multiplayer_mode, uint8_t *p_racer_states, uint8_t *session);
 #define sub_0040E0A0 Menu_SendRaceState
 void Menu_ReceiveRaceState(int32_t *p_multiplayer_mode, uint8_t *p_racer_states, uint8_t *session, double elapsed_time);
 #define sub_0040D7A0 Menu_ReceiveRaceState
-void sub_00427D70(int32_t racer_index);
-void sub_00422680(double delta_time);
-void sub_00435910(void);
-void sub_0043D540(int32_t racer_index);
-int32_t sub_00447150(uint8_t *car_name_handle);
-void sub_0045B5C0(const char *msg);
-void sub_0043C910(void);
-void sub_0042BC20(void);
+void Race_UpdateRacerMidpoint(int32_t racer_index);
+void Race_StepPhysicsFrame(double delta_time);
+void Race_ResetVehicleToRoad(void);
+void Race_UpdateVehicleObjects(int32_t racer_index);
+int32_t Lisa_RemoveObjectFromCell(uint8_t *car_name_handle);
+int32_t Log_Printf(const char *format, ...);
+void Race_UpdateChaseCamera(void);
+void Race_DispatchVehicleEffects(void);
 void Audio_MixCallback(void);
-void sub_00434580(void);
-void sub_0043EDF0(int32_t racer_index, double delta_time);
-void sub_00445940(void);
-void sub_0043E6C0(void);
-void sub_00435350(void);
-void sub_00420E60(void);
-void sub_00442EC0(void);
-void sub_00444450(void);
-void sub_00434190(void);
-void sub_004357A0(void);
-void sub_00436990(double delta_time);
-void sub_00441390(void);
+void Race_UpdateWeatherBounds(void);
+void Race_UpdateWrongWayWarning(int32_t racer_index, double delta_time);
+void Race_UpdateGhostMotion(void);
+void Race_PresentScreenThunk(void);
+void Race_UpdateVehicleVisualEffects(void);
+void Input_DispatchActiveControl(void);
+void Race_UpdateVehicleTransitionParent(void);
+void Race_SpawnPeriodicExhaustParticles(void);
+void Race_UpdateSceneryParticles(void);
+void PosAnim_UpdatePlayback(void);
+void Race_RenderViewportFrame(double delta_time);
+void Input_PollJoystickControls(void);
 void Menu_WaitForLoadReady(int32_t *p_multiplayer_mode);
 #define sub_0040D3D0 Menu_WaitForLoadReady
 void Menu_WaitForStartReady(int32_t *p_multiplayer_mode);
 #define sub_0040D5C0 Menu_WaitForStartReady
 void Race_ResetRacerTiming(void); /* Windows VA 0x0041F8F0 */
-void sub_00420870(void);
+void Race_Teardown(void);
 int sprintf(char *buffer, const char *format, ...);
 
 #endif /* MAIN_H */

@@ -173,8 +173,8 @@ def fixtures():
 if __name__ == '__main__':
     oracle = TireSmoke()
     owner = 'decomp/src/race.c'
-    run_contract_v2('race-tire-smoke-v1', owner, owner, '_sub_0042BC20',
+    run_contract_v2('race-tire-smoke-v1', owner, owner, '_Race_DispatchVehicleEffects',
                     Path(__file__).with_name('caller.c'), oracle,
                     {'negative': ('if (surface != 4 && surface != 14 && surface != 24)', '24', '25')},
                     emulated_entry=CANDIDATE, data_targets=DATA, runtime=oracle.runtime,
-                    targets={'__ftol': FTOL, '_Random_GetUnitFloat': RNG, '_sub_00434380': PUBLISH})
+                    targets={'__ftol': FTOL, '_Random_GetUnitFloat': RNG, '_Race_PublishSceneryParticle': PUBLISH})

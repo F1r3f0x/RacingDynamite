@@ -1,7 +1,7 @@
 {
   "texture-pages-v1": {
     "rva": "0x19d10",
-    "coff_symbol": "_sub_00419D10",
+    "coff_symbol": "_Race_LoadTexturePages",
     "runner": "tests/texture_pages/pages.py",
     "fixtures": [
       "tests/texture_pages/caller.c",

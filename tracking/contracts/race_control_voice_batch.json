@@ -1,7 +1,7 @@
 {
   "race-engine-voice-v1": {
     "rva": "0x452c0",
-    "coff_symbol": "_sub_004452C0",
+    "coff_symbol": "_Race_UpdateEngineVoice",
     "runner": "tests/race_control_voice_batch/run_engine.py",
     "fixtures": [
       "tests/race_control_voice_batch/caller_engine.c",

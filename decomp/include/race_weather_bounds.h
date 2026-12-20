@@ -1,4 +1,4 @@
 #ifndef IGNITION_RACE_WEATHER_BOUNDS_H
 #define IGNITION_RACE_WEATHER_BOUNDS_H
-void sub_00434580(void);
+void Race_UpdateWeatherBounds(void);
 #endif

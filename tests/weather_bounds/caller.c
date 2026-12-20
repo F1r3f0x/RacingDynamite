@@ -13,7 +13,7 @@ int main(void)
     g_WeatherActive[0] = 9;
     g_WeatherActive[1] = 7;
     *(int32_t *)(cars[0] + 0x364) = 46;
-    sub_00434580();
+    Race_UpdateWeatherBounds();
     if (g_WeatherActive[0] != 1 || g_WeatherActive[1] != 7) return 73;
 
     g_ActiveVehicleIndex = 1;
@@ -21,9 +21,9 @@ int main(void)
     g_CurrentTrackIndex = 4;
     g_IsSplitScreen = 1;
     *(int32_t *)(cars[1] + 0x364) = -99;
-    sub_00434580();
+    Race_UpdateWeatherBounds();
     if (g_WeatherActive[1] != 1) return 74;
     *(int32_t *)(cars[1] + 0x364) = -100;
-    sub_00434580();
+    Race_UpdateWeatherBounds();
     return g_WeatherActive[0] == 1 && g_WeatherActive[1] == 0 ? 0 : 75;
 }

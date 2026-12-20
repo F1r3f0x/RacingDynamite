@@ -9,7 +9,7 @@ import spatial_sound_storage as storage
 import port_leaf_contract as leaf
 def install(boundary,env):
  def checked(image,map_path,function,caller_obj,caller_symbol,symbol,targets,data_targets,runtime):
-  assert symbol=='_Race_PlaySpatialSound' and caller_symbol=='_sub_00444E20'
+  assert symbol=='_Race_PlaySpatialSound' and caller_symbol=='_Race_SelectAutomaticGear'
   names=game_map(map_path.read_text());pe=pefile.PE(str(image),fast_load=True);base=pe.OPTIONAL_HEADER.ImageBase
   race=Coff((image.parent/'race.obj').read_bytes());root_entry=names[symbol]['address'];root_fn=race.function(symbol);assert root_fn==function
   first=storage.definition(race,storage.FIELDS[0][0]);sec=race.sections[first['section']-1]

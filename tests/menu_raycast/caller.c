@@ -50,7 +50,7 @@ int main(void)
     g_raceCheckpointRecords = &checkpoint;
     g_raceCheckpointCount54F954 = 1;
 
-    sub_00429A40();
+    Race_UpdateCheckpointCollisions();
     if (g_menuSpatialRayResult.kind != 7 || g_menuSpatialRayResult.owner != &ground ||
         g_menuSpatialRayResult.normal_y != 262144)
         ExitProcess(41);

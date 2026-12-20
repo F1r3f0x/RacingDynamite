@@ -20,7 +20,7 @@ static void fail(int phase, int step)
     ExitProcess(181);
 }
 
-static void (*volatile s_keep_viewport)(double) = sub_00436990;
+static void (*volatile s_keep_viewport)(double) = Race_RenderViewportFrame;
 
 static void __cdecl run_leader_update(void)
 {

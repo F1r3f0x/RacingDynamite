@@ -1,7 +1,7 @@
 {
   "loading-screen-v1": {
     "rva": "0x18650",
-    "coff_symbol": "_sub_00418650",
+    "coff_symbol": "_Race_DrawLoadingScreen",
     "runner": "tests/loading_screen/run.py",
     "fixtures": [
       "tests/loading_screen/caller.c",

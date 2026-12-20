@@ -12,7 +12,7 @@ from port_leaf_contract import run
 if __name__ == '__main__':
     oracle = Vehicle(ROOT)
     run('input-keyboard-vehicle-v1', 'decomp/src/input.c', 'decomp/src/input.c',
-        '_sub_00420E60', Path(__file__).with_name('caller.c'), oracle,
+        '_Input_DispatchActiveControl', Path(__file__).with_name('caller.c'), oracle,
         {'negative': ('if (value < 2) KEYBOARD_WORD(racer, 0x27c) = (int32_t)((uint32_t)value + 1u);',
                       '< 2', '< 1')},
         emulated_entry=CANDIDATE, targets=oracle.targets, data_targets=oracle.bindings, runtime=oracle.runtime)

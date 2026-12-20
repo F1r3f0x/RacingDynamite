@@ -1,4 +1,4 @@
-"""Differential contract for sub_00428730 (race_collision_leaf.c)."""
+"""Differential contract for Race_FindGroundTriangle (race_collision_leaf.c)."""
 import hashlib
 from pathlib import Path
 import struct
@@ -195,7 +195,7 @@ if __name__ == '__main__':
     oracle = CollisionLeafOracle()
     owner = 'decomp/src/race_collision_leaf.c'
     run_contract_v2(
-        'race-collision-leaf-v1', owner, owner, '_sub_00428730',
+        'race-collision-leaf-v1', owner, owner, '_Race_FindGroundTriangle',
         Path(__file__).with_name('caller.c'), oracle,
         {'negative': (
             '        if (CL_ABS32(x) < radius && CL_ABS32(z) < radius && near_height == 1) {',

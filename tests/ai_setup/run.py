@@ -92,6 +92,6 @@ class Setup(OriginalImage):
 
 if __name__ == '__main__':
     run_contract_v2('ai-setup-v1', 'decomp/src/race_ai_setup.c', 'decomp/src/race_vehicle_setup.c',
-                    '_sub_0041D190', Path(__file__).with_name('caller.c'), Setup(),
+                    '_Race_SetupVehicles', Path(__file__).with_name('caller.c'), Setup(),
                     {'negative': ('int32_t primary = 0, alternate = 5;', '5', '4')},
                     emulated_entry=CANDIDATE, targets={'_sprintf': SPRINTF}, data_targets=DATA)

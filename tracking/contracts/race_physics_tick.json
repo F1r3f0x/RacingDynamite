@@ -1,7 +1,7 @@
 {
   "race-physics-tick-v1": {
     "rva": "0x24570",
-    "coff_symbol": "_sub_00424570",
+    "coff_symbol": "_Race_UpdateVehiclePhysics",
     "runner": "tests/race_physics_tick/run.py",
     "fixtures": [
       "tests/race_physics_tick/caller.c",

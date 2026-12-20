@@ -25,6 +25,6 @@ typedef char RaceSpriteSize48[(offsetof(SceneryParticle, rot_x) == 48) ? 1 : -1]
 typedef char RaceSpriteSizeStep52[(offsetof(SceneryParticle, rot_y) == 52) ? 1 : -1];
 typedef char RaceSpriteFloatingAge60[(offsetof(SceneryParticle, field_3c) == 60) ? 1 : -1];
 typedef char RaceSpriteFloatingLifetime64[(offsetof(SceneryParticle, field_40) == 64) ? 1 : -1];
-void sub_0042E2E0(SceneryParticle *particle, int32_t slot);
-void sub_0042E5A0(SceneryParticle *particle, int32_t slot);
+void Race_UpdateSpriteParticleType1(SceneryParticle *particle, int32_t slot);
+void Race_UpdateSpriteParticleType4(SceneryParticle *particle, int32_t slot);
 #endif

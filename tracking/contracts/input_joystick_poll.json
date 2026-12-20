@@ -1,7 +1,7 @@
 {
   "input-joystick-poll-v1": {
     "rva": "0x41390",
-    "coff_symbol": "_sub_00441390",
+    "coff_symbol": "_Input_PollJoystickControls",
     "runner": "tests/input_joystick_poll/run.py",
     "fixtures": [
       "tests/input_joystick_poll/caller.c",

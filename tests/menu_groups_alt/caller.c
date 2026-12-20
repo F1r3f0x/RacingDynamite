@@ -66,7 +66,7 @@ int main(void)
     g_menuGroupCount = 1;
 
     /* The real production caller writes settings only in this private test cwd. */
-    sub_00420870();
+    Race_Teardown();
     if (g_menuGroups || g_menuGroupCount != 0)
         return 42;
     if (palette_calls != 1 || copy_calls != 2 || handle_calls == 0 || g_memPools[pool] != 0)

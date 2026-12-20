@@ -17,7 +17,7 @@ extern volatile uint32_t g_gameStateArray54F920[10];
 extern uint8_t * volatile g_pCarNameHandles553788;
 extern volatile int32_t g_raceTrialLimitFlag563C60;
 extern int32_t g_CurrentTrackIndex;
-int32_t sub_00447150(uint8_t *car_name_handle);
+int32_t Lisa_RemoveObjectFromCell(uint8_t *car_name_handle);
 extern volatile int32_t g_viewportFrozenPosition[3];
 extern volatile int32_t g_viewportFrozenAngles[3];
 extern volatile uint32_t g_viewportDebugFlags;
@@ -45,12 +45,12 @@ const double g_viewportBlinkScale = 0.125;
 int32_t g_viewportTrackBackground[7] = {189,41,121,103,114,190,229};
 #pragma data_seg()
 
-/* @original sub_00436990 (IGN_WIN.EXE @ 0x00436990, original source unknown)
+/* @original Race_RenderViewportFrame (IGN_WIN.EXE @ 0x00436990, original source unknown)
  * Pure C viewport/render coordinator: paused clear, track projection/sky strip/fill,
  * primary/split cameras with orbit override, finish flyby/leader focus, debug
  * tracking/frozen fallback, blink toggles, scene/HUD/results/border/fade dispatch.
  */
-void sub_00436990(double delta_time)
+void Race_RenderViewportFrame(double delta_time)
 {
     double prim_x, prim_y, prim_z, prim_pitch, prim_yaw;
     double sec_x = 0.0, sec_y = 0.0, sec_z = 0.0, sec_pitch = 0.0, sec_yaw = 0.0;
@@ -412,13 +412,13 @@ void sub_00436990(double delta_time)
     {
         uint8_t *desc = g_pCarNameHandles553788 + (uint32_t)g_NumRacers * 32u;
         if (*(int32_t *)(desc + 0x1c) == 1) {
-            sub_00447150(desc);
+            Lisa_RemoveObjectFromCell(desc);
         }
     }
 
     if ((*(int32_t *)(g_pGameRacerStates + 0x528) == 0 || g_RaceTimer <= g_viewportFinishThreshold) &&
         g_variable5532B0 == 0) {
-        sub_0043EF30(g_leaderVehicle4949A4, 0);
+        Race_DrawPlayerHud(g_leaderVehicle4949A4, 0);
     }
 
     if (split_active) {
@@ -470,11 +470,11 @@ void sub_00436990(double delta_time)
 
         desc1 = g_pCarNameHandles553788 + (uint32_t)g_NumRacers * 32u + 32u;
         if (*(int32_t *)(desc1 + 0x1c) == 1) {
-            sub_00447150(desc1);
+            Lisa_RemoveObjectFromCell(desc1);
         }
 
         if (*(int32_t *)(g_pGameRacerStates + 0x4d74) == 0 || g_RaceTimer <= g_viewportFinishThreshold) {
-            sub_0043EF30(1, 1);
+            Race_DrawPlayerHud(1, 1);
         }
     }
 
@@ -494,7 +494,7 @@ void sub_00436990(double delta_time)
         }
         if (all_done && g_RaceTimer >= g_viewportFinishThreshold &&
             g_raceTrialLimitFlag563C60 == 0 && g_variable5532B0 == 0) {
-            sub_00438A60();
+            Race_UpdateResultsUi();
         }
     }
 
@@ -519,7 +519,7 @@ void sub_00436990(double delta_time)
     if (g_raceTrialLimitFlag563C60 == 1) {
         g_resetMusicVolume552F4C = (uint32_t)(int32_t)((double)(int32_t)g_resetMusicVolume552F4C - delta_time);
         if ((int32_t)g_resetMusicVolume552F4C <= 0) {
-            sub_004222B0();
+            Race_SaveGhostAndStandings();
             g_raceExitFlag563D88 = 2;
         }
         Race_DrawTransitionWave((int32_t)g_resetMusicVolume552F4C);

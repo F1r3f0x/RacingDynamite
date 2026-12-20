@@ -27,7 +27,7 @@ int main(void)
     for (i = 0; i < 8 + 50 + 12; ++i) rand();
     next = rand();
     srand(1);
-    sub_00442EC0();
+    Race_UpdateVehicleTransitionParent();
     if (car[0x54c] != 10 || rand() != next || particles[16].type) return 71;
     for (i = 0; i < 16; ++i) {
         if (particles[i].type != 1 || particles[i].field_60 != 0x5a5a5a5a ||
@@ -37,7 +37,7 @@ int main(void)
     }
     player[0] = 3;
     car[0x53c] = 1;
-    sub_00442EC0();
+    Race_UpdateVehicleTransitionParent();
     if (car[0x54c] != 11 || particles[18].rot_z != (int32_t)g_raceTransitionFramesB[1] ||
         particles[18].field_44 != 12 || particles[19].type) return 75;
     return 0;

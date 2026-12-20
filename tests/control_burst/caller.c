@@ -27,7 +27,7 @@ int main(void)
     for (i = 0; i < 50; ++i) rand();
     next = rand();
     srand(13);
-    sub_00442EC0();
+    Race_UpdateVehicleTransitionParent();
     if (car[0x550] || car[0x5c4] || rand() != next || g_SceneryParticles[10].type) return 71;
     for (i = 0; i < 10; ++i) {
         p = &g_SceneryParticles[i];

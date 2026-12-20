@@ -1,4 +1,4 @@
-"""Differential contract for sub_00442670 (race.c vehicle powertrain)."""
+"""Differential contract for Race_UpdateVehiclePowertrain (race.c vehicle powertrain)."""
 import hashlib
 from pathlib import Path
 import struct
@@ -166,7 +166,7 @@ if __name__ == '__main__':
     oracle = PowertrainOracle()
     owner = 'decomp/src/race.c'
     run_contract_v2(
-        'race-powertrain-v1', owner, owner, '_sub_00442670',
+        'race-powertrain-v1', owner, owner, '_Race_UpdateVehiclePowertrain',
         Path(__file__).with_name('caller.c'), oracle,
         {'negative': (
             'POWERTRAIN_WORD(racer, 0x5a8) = (throttle > 50) ? 1 : 0;',

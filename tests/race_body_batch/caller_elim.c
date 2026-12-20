@@ -1,10 +1,10 @@
-/* Native caller for sub_00423620 (race elimination check). */
+/* Native caller for Race_UpdateElimination (race elimination check). */
 #include <stdint.h>
 #include <string.h>
 #include "platform.h"
 #include "race_particle_gateway.h"
 
-extern void sub_00423620(void);
+extern void Race_UpdateElimination(void);
 extern int32_t g_NumRacers;
 extern int32_t g_resetEliminationCount527F24;
 extern int32_t g_variable553280;
@@ -40,7 +40,7 @@ int main(void)
     *(int32_t *)(s_racers + 18508 + 0x39c) = 1234;
     strcpy((char *)(s_players + 76 + 0x3c), "COOP");
 
-    sub_00423620();
+    Race_UpdateElimination();
     if (*(int32_t *)(s_racers + 18508 + 0x528) != 1 ||
         *(int32_t *)(s_racers + 18508 + 0x354) != 1 ||
         *(int32_t *)(s_racers + 18508 + 0x3a0) != 1234)

@@ -27,7 +27,7 @@ def run(contract_id):
  cases=oracle.compare(bodies)
  failures=[c['case'] for c in cases if not c['comparisons']['candidate']['final_equal'] or not c['comparisons']['candidate']['ordered_writes_equal']]
  detections={n:sum(not c['comparisons'][n]['final_equal'] for c in cases) for n in controls};assert not failures and all(detections.values()),(failures,detections)
- link=args.production_link.read_bytes();native=native_controls.native(out,objects,json.loads(link),Path(__file__).with_name('caller.c'),owner,'decomp/src/race_collision_coordinator.c','_sub_00422680',spec.coff_symbol,toolchain(ROOT),env,{},oracle.bindings,{})
+ link=args.production_link.read_bytes();native=native_controls.native(out,objects,json.loads(link),Path(__file__).with_name('caller.c'),owner,'decomp/src/race_collision_coordinator.c','_Race_StepPhysicsFrame',spec.coff_symbol,toolchain(ROOT),env,{},oracle.bindings,{})
  spill_native=native.pop('spill');assert spill_native['exit_code']==181
  for result in native.values():result.update(spill_native=spill_native,spill_compilation=compiled['spill'])
  result=dict(target=oracle.target['sha256'].lower(),sources=dict(candidate=digest(source),**{n:digest(s) for n,s in controls.items()}),cases=cases,native=native,candidate_comparison=receipt,control_compilations=compiled,production_link_sha256=digest(link))

@@ -1,4 +1,4 @@
-"""Differential contract for sub_0042A8D0 (yaw/pitch velocity reflection)."""
+"""Differential contract for Race_ReflectVelocityOnNormal (yaw/pitch velocity reflection)."""
 from pathlib import Path
 import struct
 import sys
@@ -79,7 +79,7 @@ if __name__ == '__main__':
     oracle = ReflectionOracle()
     owner = 'decomp/src/race.c'
     run_contract_v2(
-        'race-reflection-v1', owner, owner, '_sub_0042A8D0',
+        'race-reflection-v1', owner, owner, '_Race_ReflectVelocityOnNormal',
         Path(__file__).with_name('caller_reflection.c'), oracle,
         {'negative': ('rperp = -perp;', '-perp', 'perp')},
         emulated_entry=CANDIDATE, data_targets={},

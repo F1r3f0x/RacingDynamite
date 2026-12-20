@@ -28,12 +28,12 @@ int main(void)
     /* Too far apart: returns 0 */
     init_car(&a, 0.0, 0.0, 5.0, 0.0, 2.0, 1.0, 1.0);
     init_car(&b, 10.0, 0.0, -5.0, 0.0, 2.0, 1.0, 1.0);
-    if (sub_0040F050(&a, &b) != 0) return fail(1);
+    if (Race_FindVehiclePairContacts(&a, &b) != 0) return fail(1);
 
     /* Overlapping quads: returns 1 and writes contact point */
     init_car(&a, 0.0, 0.0, 10.0, 0.0, 5.0, 2.0, 1.5);
     init_car(&b, 3.0, 0.5, -10.0, 0.0, 5.0, 2.0, 1.5);
-    if (sub_0040F050(&a, &b) != 1) return fail(2);
+    if (Race_FindVehiclePairContacts(&a, &b) != 1) return fail(2);
     if (a.contact_x == 0.0 && a.contact_z == 0.0) return fail(3);
     if (a.contact_x != b.contact_x || a.contact_z != b.contact_z) return fail(4);
 

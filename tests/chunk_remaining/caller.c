@@ -20,7 +20,7 @@ int main(void)
     g_chunkTextureAppendLink = &seeded.next;
     g_chunkInputHead = 0;
     g_chunkInputCursor = (uint32_t)nested_texture;
-    sub_00468300();
+    ChunkInput_ParseResourceEntries();
 
     if (seeded.identifier != 0x12345678u || seeded.resource_id != 403
             || g_chunkTextureHead != &seeded || seeded.next != 0 || g_chunkInputHead != 0

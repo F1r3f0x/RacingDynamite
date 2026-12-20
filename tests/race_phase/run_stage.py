@@ -13,6 +13,6 @@ if __name__ == '__main__':
     oracle = Stage(ROOT)
     run('race-load-stage3-v1', 'decomp/src/race.c', 'decomp/src/game_state.c',
         '_Game_StateDispatcher', Path(__file__).with_name('stage.c'), oracle,
-        {'negative': ('sub_004356D0(); sub_00414E40();',
-                      'sub_004356D0(); sub_00414E40();', 'sub_00414E40(); sub_004356D0();')},
+        {'negative': ('PosAnim_PrepareKeyframes(); Race_LoadTrackSplines();',
+                      'PosAnim_PrepareKeyframes(); Race_LoadTrackSplines();', 'Race_LoadTrackSplines(); PosAnim_PrepareKeyframes();')},
         emulated_entry=CANDIDATE, targets=oracle.targets, data_targets=oracle.bindings)

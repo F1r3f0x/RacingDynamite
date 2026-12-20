@@ -1,7 +1,7 @@
 {
   "race-collision-coordinator-v1": {
     "rva": "0x22680",
-    "coff_symbol": "_sub_00422680",
+    "coff_symbol": "_Race_StepPhysicsFrame",
     "runner": "tests/race_collision_coordinator/run.py",
     "fixtures": [
       "tests/race_collision_coordinator/caller.c",

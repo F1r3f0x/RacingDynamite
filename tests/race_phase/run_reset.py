@@ -1,4 +1,4 @@
-"""Compare sub_0041FE60 and check the linked call from Race_LoadStage3."""
+"""Compare Race_ResetState and check the linked call from Race_LoadStage3."""
 from pathlib import Path
 import sys
 

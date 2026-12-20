@@ -30,7 +30,7 @@ for i, name in enumerate(('GateRange', 'GateBase', 'JitterRange', 'JitterBias', 
                           'Half', 'Fixed', 'One', 'SpurRange', 'SpurBias', 'DropRange',
                           'WideRange', 'SlowRange', 'DropBias')):
     DATA['_g_raceEnv' + name] = COEFF + 8*i
-CALLS = {'__ftol': FTOL, '_Random_GetUnitFloat': RNG, '_sub_00434380': PUBLISH}
+CALLS = {'__ftol': FTOL, '_Random_GetUnitFloat': RNG, '_Race_PublishSceneryParticle': PUBLISH}
 
 
 class Environment(OriginalImage):
@@ -233,7 +233,7 @@ def fixtures():
 if __name__ == '__main__':
     oracle = Environment()
     owner = 'decomp/src/race.c'
-    run_contract_v2('race-environment-v1', owner, owner, '_sub_00434190',
+    run_contract_v2('race-environment-v1', owner, owner, '_Race_UpdateSceneryParticles',
                     Path(__file__).with_name('caller.c'), oracle,
                     {'negative': ('particle->field_2c = kind == 8 ? 53 : 40;', '53', '52')},
                     emulated_entry=CANDIDATE, data_targets=DATA, runtime=oracle.runtime, targets=CALLS)

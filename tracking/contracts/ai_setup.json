@@ -1,7 +1,7 @@
 {
   "ai-setup-v1": {
     "rva": "0x196a0",
-    "coff_symbol": "_sub_004196A0",
+    "coff_symbol": "_Race_SetupAiOpponents",
     "runner": "tests/ai_setup/run.py",
     "fixtures": [
       "tests/ai_setup/caller.c",

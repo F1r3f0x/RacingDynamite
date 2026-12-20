@@ -22,5 +22,5 @@ typedef char ViewportBorder80[(offsetof(RaceViewportFrame,border_position)==80)?
 typedef char ViewportSecondaryY92[(offsetof(RaceViewportFrame,secondary_y)==92)?1:-1];
 typedef char ViewportWork100[(offsetof(RaceViewportFrame,flyby_work)==100)?1:-1];
 typedef char ViewportNoExtendedC[(sizeof(long double)==8)?1:-1];
-void sub_00436990(double delta_time);
+void Race_RenderViewportFrame(double delta_time);
 #endif

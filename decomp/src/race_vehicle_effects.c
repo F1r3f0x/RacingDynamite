@@ -103,7 +103,7 @@ char g_skidFirstMoveError[]="FEL VID LI_MOVEOBJECT SLADD OBJ 1\n"; /* VA 0049939
         p_s[20] = 0; \
         p_s[21] = 0; \
         p_s[22] = (int32_t)(g_skidSpeedThreshold / p_scale); \
-        sub_00434380((const SceneryParticle *)&g_raceParticleScratch); \
+        Race_PublishSceneryParticle((const SceneryParticle *)&g_raceParticleScratch); \
     } while (0)
 
 #define SAVE_SKID_CORNERS(px_off, pz_off, c0x_off, c1x_off, c2x_off, c3x_off, y_off, c0z_off, c1z_off, c2z_off, c3z_off, lx_off, lz_off) \
@@ -237,11 +237,11 @@ char g_skidFirstMoveError[]="FEL VID LI_MOVEOBJECT SLADD OBJ 1\n"; /* VA 0049939
         } \
     } while (0)
 
-/* @original sub_0042BC80 (IGN_WIN.EXE @ 0x0042BC80, original source unknown)
+/* @original Race_UpdateVehicleEffects (IGN_WIN.EXE @ 0x0042BC80, original source unknown)
  * Pure C behavioral port; preserves the 7 ordered g_skidMaterialAudioData
  * operand reads required by race_surface_voice_layout.py, both independent
  * wheel-pair paths, fmod(9.0) vs fmod(10.0) (9->4) voice logic and corner history. */
-void __cdecl sub_0042BC80(void)
+void __cdecl Race_UpdateVehicleEffects(void)
 {
     volatile union {
         double d;

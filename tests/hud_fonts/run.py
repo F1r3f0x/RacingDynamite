@@ -22,7 +22,7 @@ from lisa_port_contract import mutate_statement
 from vendor_runtime import rename_imports
 
 OWNER = "decomp/src/race_hud_load.c"
-SYMBOL = "_sub_0041AC40"
+SYMBOL = "_Race_LoadHudFonts"
 RVA = 0x1AC40
 
 

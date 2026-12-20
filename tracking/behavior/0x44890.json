@@ -1,6 +1,6 @@
 {
   "rva": 280720,
-  "symbol": "sub_00444890",
+  "symbol": "Race_SpawnEliminationParticles",
   "owner": "decomp/src/race.c",
   "form": "c",
   "verdict": "accepted",
@@ -26,14 +26,14 @@
     "No subsequent type1 particle updates,renderer/device/audio,audibility,pixel/timing/physics/full-game fidelity,Elimination progression,multiplayer or exhaustive assets/tracks. The reviewed Championship pair on c23cf predates quad/emitter changes. Run an applicable original/qualified whole-game pair after this particle milestone before further affected work;record game coverage separately. Earlier external SIGTERM cause remains open."
   ],
   "fixtures": {
-    "tests/race_elimination/run.py": "5546baac3b6ac8ed5f315edc7a09f5d5434b76bb378d8234c7def0ad1d45347b",
+    "tests/race_elimination/run.py": "640d69f45376c10430aa965097cda83df4523df9bffd083a54aa1387591e985f",
     "tests/memory_digest.py": "158eca48eb8feaa4dbb1d05f56eccdcce3d25e61347682f4d997a22282f9a2b2",
     "tools/port_oracle_vm.py": "1d05ee56b66add61935a40827a91c984321dbafdb756cb490efb1c46c7fbb40b",
-    "tests/race_elimination/oracle.py": "c7a48194213f38d3410a0d80b532dcba294d94b68a7ed8848429314d1881bef2",
-    "tests/race_elimination/original_controls.py": "f48463d434e4228faefbdb04897001e5f042f58a835ecfcfcfb6785ba5750ca2",
+    "tests/race_elimination/oracle.py": "92ea6604f05f39f7fea9b8f6a414985388df45a0b689a1bf2136dc1a43423ffc",
+    "tests/race_elimination/original_controls.py": "f5c825e2bcaa74ff5b38d31495e3aa8cefb7fb9148f83eadf8314f4c176f541a",
     "tests/race_elimination/native_controls.py": "4229b53df8965c8321e7d03152190755fc14789e5b5fbeec284eeb0cf259fcbe",
-    "tests/race_elimination/native_calls.py": "8fb1f08e31feeff58f90a6a046babdd76b73658ec10089937506970dc22aeab4",
-    "tests/race_elimination/caller.c": "04e7e514d48b1ed20fc6864124f6691f1e5fb6223ab7f303f7640bd27bb7b8e4",
+    "tests/race_elimination/native_calls.py": "3ae3252553aa0dcf8d06572b5f5c3e4745faaff3f5f33577ed14a85df850cd17",
+    "tests/race_elimination/caller.c": "c5dbac84d1d7940fe7b17e2796e84a1421fc32a0c509b9b03a88bd2d656203e7",
     "tests/font_scan/contract.py": "cbf095437b152f8ff33f0a735545b43c35afc7266c56aa34692858ef423128f4",
     "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
     "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
@@ -43,13 +43,13 @@
     "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
   },
   "review": {
-    "commit": "9f1254fa9a143a57de06db71db652d75ac45ef7a",
+    "commit": "45150c92bc81d1815958a1ca1e936721819859d9",
     "source_snapshot_kind": "tree",
-    "source_ref": "refs/candidates/refresh-race-elimination-v1/9f1254fa9a143a57de06db71db652d75ac45ef7a",
-    "result": "build/race-elimination/8277b236416c47429033aefc0ea748b6/result.json",
-    "result_sha256": "f84491c53610b1d5b673817be52d2340b007f3be8b37938a64618c89be183bfa",
-    "owner_sha256": "14947482a02d484c09d2b252d9d989c1f7694c4bb50268fedb18f2813f4bd324",
-    "link_report_sha256": "f5ee0b63f498b48c7ab40cab9f6470f6a6b8d2330c77ba87e0a42189f9d88005",
+    "source_ref": "refs/candidates/rename-small-and-race-v1",
+    "result": "build/race-elimination/b2b21eb4f63d4eefb0e8a626d4d46176/result.json",
+    "result_sha256": "99f66ea648bad414805c005578f05a98b121fa14f84cff840b31ade5fdd1e39e",
+    "owner_sha256": "1f7159051933f308cd75acd230c9308dc6456dfa28527de6e5e85925ebc73526",
+    "link_report_sha256": "b6f8dce9c04496db2136995069892bde2775574d5d96984d89de5909a102a6ff",
     "cases_sha256": "3c038c4784508d12c45861717a54e22c9a45da68020b70a0034501bf580f9fc9",
     "cases": 8184,
     "mutation_detections": 4152,
@@ -57,5 +57,6 @@
       "candidate": 0,
       "negative": 181
     }
-  }
+  },
+  "baseline_symbol": "sub_00444890"
 }

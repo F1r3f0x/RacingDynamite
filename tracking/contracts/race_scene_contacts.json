@@ -1,7 +1,7 @@
 {
   "race-scene-contacts-v1": {
     "rva": "0xf960",
-    "coff_symbol": "_sub_0040F960",
+    "coff_symbol": "_Race_FindSegmentQuadContacts",
     "runner": "tests/race_scene_contacts/run.py",
     "fixtures": [
       "tests/race_scene_contacts/caller.c",

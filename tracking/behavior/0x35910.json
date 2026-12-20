@@ -1,6 +1,6 @@
 {
   "rva": 219408,
-  "symbol": "sub_00435910",
+  "symbol": "Race_ResetVehicleToRoad",
   "owner": "decomp/src/race.c",
   "form": "c",
   "verdict": "accepted",
@@ -13,8 +13,8 @@
     "End-to-end gameplay and unmasked x87 exception traps."
   ],
   "fixtures": {
-    "tests/race_road_reset/run.py": "bb51f9a20526e7711ba8f9265bd9b629c0d1bfb59bae5cd5e2d6e1a0fabee7a1",
-    "tests/race_road_reset/caller.c": "23e115e3e3b184a75cf3c74f301ba60963958900230f5931ad12b45cfa129c94",
+    "tests/race_road_reset/run.py": "cab64dcf100b51a3f3cbb265bb2a6057b238e886daa5b99e19068304b733a35e",
+    "tests/race_road_reset/caller.c": "a87f53711059ba766a9b0360e827705a10bdb8ed2365d809f514604604a03c69",
     "tests/integer_edges/run.py": "358d6a88b96fca49e4da817f5f6766bd7e94ef09abccff1404cb66cbf3b25dfb",
     "tests/font_scan/contract.py": "cbf095437b152f8ff33f0a735545b43c35afc7266c56aa34692858ef423128f4",
     "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
@@ -27,13 +27,13 @@
     "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
   },
   "review": {
-    "commit": "7001db1ce783e6165679ddb76b9a2a51bd66b503",
+    "commit": "45150c92bc81d1815958a1ca1e936721819859d9",
     "source_snapshot_kind": "tree",
-    "source_ref": "refs/candidates/race-batch-e6b0-35910-v1",
-    "result": "build/race-road-reset/75b0f4db8e6c4ee9a843b329df874f65/result.json",
-    "result_sha256": "424705916b7fc73c7f17524c721cb541f8e5fa7d98e9dd55a7a70f74a8623fde",
-    "owner_sha256": "f5f79f7bae56da2c13125e5d6c278361f0f25fa4b148a6f8f1ca5b0b1bb0eadb",
-    "link_report_sha256": "201f3caaee0dfc8a98eeef1d21aa9421620d97b88e741afadcf854494b173504",
+    "source_ref": "refs/candidates/rename-small-and-race-v1",
+    "result": "build/race-road-reset/c1e1a5fbae514d7286a58d17cc7f4dc5/result.json",
+    "result_sha256": "80ec841814281ee06c6a0b0967afc33c5e80700544633a575169cf882c0b29c7",
+    "owner_sha256": "1f7159051933f308cd75acd230c9308dc6456dfa28527de6e5e85925ebc73526",
+    "link_report_sha256": "b6f8dce9c04496db2136995069892bde2775574d5d96984d89de5909a102a6ff",
     "cases_sha256": "ad9fb0959cf6482ba374354df73b5da87e3f902e659d48050bf039bb30103f7f",
     "cases": 10,
     "mutation_detections": 10,
@@ -41,5 +41,6 @@
       "candidate": 0,
       "negative": 86
     }
-  }
+  },
+  "baseline_symbol": "sub_00435910"
 }

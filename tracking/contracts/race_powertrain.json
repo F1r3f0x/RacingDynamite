@@ -1,7 +1,7 @@
 {
   "race-powertrain-v1": {
     "rva": "0x42670",
-    "coff_symbol": "_sub_00442670",
+    "coff_symbol": "_Race_UpdateVehiclePowertrain",
     "runner": "tests/race_powertrain/run.py",
     "fixtures": [
       "tests/race_powertrain/caller.c",

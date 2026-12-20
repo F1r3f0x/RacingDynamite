@@ -11,7 +11,7 @@ from contract import CANDIDATE, DATA, MoveOracle
 
 if __name__ == '__main__':
     run('menu-update-items-v1', 'decomp/src/menu.c', 'decomp/src/race.c',
-        '_sub_00434190', Path(__file__).with_name('caller.c'), MoveOracle(ROOT),
+        '_Race_UpdateSceneryParticles', Path(__file__).with_name('caller.c'), MoveOracle(ROOT),
         {'negative': ('dx = new_x - old_x;', 'new_x - old_x', 'old_x - new_x'),
          'phase': ('group->current_index = (int32_t)((uint32_t)group->current_index + 1u);',
                    '1u', '2u')},

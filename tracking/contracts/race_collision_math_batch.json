@@ -1,7 +1,7 @@
 {
   "race-reflection-v1": {
     "rva": "0x2a8d0",
-    "coff_symbol": "_sub_0042A8D0",
+    "coff_symbol": "_Race_ReflectVelocityOnNormal",
     "runner": "tests/race_collision_math_batch/run_reflection.py",
     "fixtures": [
       "tests/race_collision_math_batch/caller_reflection.c",
@@ -20,7 +20,7 @@
   },
   "race-collision-pair-v1": {
     "rva": "0xec20",
-    "coff_symbol": "_sub_0040EC20",
+    "coff_symbol": "_Race_ResolveVehiclePairResponse",
     "runner": "tests/race_collision_math_batch/run_pair.py",
     "fixtures": [
       "tests/race_collision_math_batch/caller_pair.c",

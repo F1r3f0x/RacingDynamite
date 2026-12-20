@@ -13,13 +13,13 @@ _check = leaf.check_linked_call
 
 def checked(image, map_path, function, caller_obj, caller_symbol, symbol, targets, data_targets, runtime):
     result = _check(image, map_path, function, caller_obj, caller_symbol, symbol, targets, data_targets, runtime)
-    assert caller_symbol == '_sub_00422680' and symbol in ['_' + s[0] for s in SPECS.values()]
+    assert caller_symbol == '_Race_StepPhysicsFrame' and symbol in ['_' + s[0] for s in SPECS.values()]
     names = game_map(map_path.read_text())
     p = pefile.PE(str(image), fast_load=True)
     base = p.OPTIONAL_HEADER.ImageBase
     caller = Coff(caller_obj).function(caller_symbol)
     callee_names = {n for _, n, k in caller[1] if k == 20}
-    assert '_sub_00423F00' in callee_names and '_sub_00423EA0' in callee_names
+    assert '_Race_UpdateCameraTracking' in callee_names and '_Race_HandleVehicleLanding' in callee_names
     owner = Coff((image.parent / 'race.obj').read_bytes())
     bodies = {}
     for rva, (name, size, sha) in SPECS.items():
@@ -37,7 +37,7 @@ def checked(image, map_path, function, caller_obj, caller_symbol, symbol, target
         caller_body_sha256=digest(full),
         compiled_leaf_bodies=bodies,
         native_caller_boundary=dict(
-            mode='Pure C sub_00422680 retains direct call relocations to sub_00423F00 and sub_00423EA0; '
+            mode='Pure C Race_StepPhysicsFrame retains direct call relocations to Race_UpdateCameraTracking and Race_HandleVehicleLanding; '
                  'direct two-call harness compares reference vs C leaves across all precision/rounding/depth/index cases.',
         ),
     )

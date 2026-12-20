@@ -170,10 +170,10 @@ def fixtures():
 if __name__ == '__main__':
     oracle = Transition()
     owner = 'decomp/src/race.c'
-    run_contract_v2('vehicle-transition-v1', owner, owner, '_sub_00442EC0',
+    run_contract_v2('vehicle-transition-v1', owner, owner, '_Race_UpdateVehicleTransitionParent',
                     Path(__file__).with_name('caller.c'), oracle,
                     {'negative': ('output[22] = 26;', '26', '27')},
                     emulated_entry=CANDIDATE, data_targets=DATA, runtime=oracle.runtime,
                     check_linked_hook=oracle.linked,
                     targets={'__ftol': FTOL, '_Random_GetUnitFloat': RNG,
-                             '_sub_00434380': PUBLISH, '__CIfmod': FMOD})
+                             '_Race_PublishSceneryParticle': PUBLISH, '__CIfmod': FMOD})

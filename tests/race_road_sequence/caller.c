@@ -9,7 +9,7 @@ extern volatile int32_t g_roadCandidateCount553074;
 
 static int32_t s_plc[1 + 4 * 5];
 static int32_t s_msh[4 * 24];
-static int32_t (*volatile s_keep_road)(void) = sub_00416250;
+static int32_t (*volatile s_keep_road)(void) = Race_BuildRoadSequence;
 
 static int fail(int code) { (void)code; return 86; }
 
@@ -51,7 +51,7 @@ int main(void)
     g_roadCandidateCount553074 = 0;
     g_TrackSplineCount = 0;
 
-    if (sub_00416250() != 0) return fail(3);
+    if (Race_BuildRoadSequence() != 0) return fail(3);
     if (g_roadCandidateCount553074 != 4) return fail(4);
     if (g_TrackSplineCount != 3) return fail(5);
     return 0;

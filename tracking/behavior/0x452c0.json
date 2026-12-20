@@ -1,6 +1,6 @@
 {
   "rva": 283328,
-  "symbol": "sub_004452C0",
+  "symbol": "Race_UpdateEngineVoice",
   "owner": "decomp/src/race.c",
   "form": "c",
   "verdict": "accepted",
@@ -14,8 +14,8 @@
     "Stubbed Audio_ResolveVoiceHandle hook and full gameplay."
   ],
   "fixtures": {
-    "tests/race_control_voice_batch/run_engine.py": "2ad4f5525567c2d0e3e35680c8c71c5b148369ff2933765cd7379c8268a69b39",
-    "tests/race_control_voice_batch/caller_engine.c": "df6bcabe2dc5c61cf90936cb74b0fe8f263cfdb2aa318eddc31ca012ab6e37b1",
+    "tests/race_control_voice_batch/run_engine.py": "921e930d191e0af102b9b84d6fdd7fe2746fafd383230791ec7a1c76bbf47f82",
+    "tests/race_control_voice_batch/caller_engine.c": "ed4f77f51c43dc97be16b2db2ca216a6450d5e9d3482342eef92260bd6b64b3b",
     "tests/integer_edges/run.py": "358d6a88b96fca49e4da817f5f6766bd7e94ef09abccff1404cb66cbf3b25dfb",
     "tests/font_scan/contract.py": "cbf095437b152f8ff33f0a735545b43c35afc7266c56aa34692858ef423128f4",
     "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
@@ -28,13 +28,13 @@
     "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
   },
   "review": {
-    "commit": "95d53f7e67bb52193dffe85f5caed9f7fd015b60",
+    "commit": "45150c92bc81d1815958a1ca1e936721819859d9",
     "source_snapshot_kind": "tree",
-    "source_ref": "refs/candidates/race-engine-voice-v1",
-    "result": "build/race-engine-voice/e506925bce5f473c86f8cb1432870891/result.json",
-    "result_sha256": "80dc1227ccc14f68afc5d681c73535ace88050422080893030bbd4d875dcbecd",
-    "owner_sha256": "0fdef31be30811a87e6c4e34d412ca7a78e0be1794fc6d761633173c6101d841",
-    "link_report_sha256": "f0688aa54a728d8ed0452a8ff74fb998c7dd0d13c9b521cbd5b3666efacdfd5a",
+    "source_ref": "refs/candidates/rename-small-and-race-v1",
+    "result": "build/race-engine-voice/ecc97b60301949cfb54fad29f7719cc2/result.json",
+    "result_sha256": "c6ce2f58e6de6e411cc1da3e75832c24fa96a36d0a252dc0b4c1756b5a25c9a0",
+    "owner_sha256": "1f7159051933f308cd75acd230c9308dc6456dfa28527de6e5e85925ebc73526",
+    "link_report_sha256": "b6f8dce9c04496db2136995069892bde2775574d5d96984d89de5909a102a6ff",
     "cases_sha256": "7cbf0d498917e3bd8e104de21798725a00224ee907d433bd1d27231fac8ef0a8",
     "cases": 15,
     "mutation_detections": 1,
@@ -42,5 +42,6 @@
       "candidate": 0,
       "negative": 86
     }
-  }
+  },
+  "baseline_symbol": "sub_004452C0"
 }

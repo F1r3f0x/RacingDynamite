@@ -74,7 +74,7 @@ class RaceConfirmDialogFrameTests(unittest.TestCase):
     def test_linked_relative_placement_keeps_the_fourteen_byte_original_gap(self):
         result = frames.verify_linked_hud(self.original, self.original, self.symbols)
         self.assertEqual(result[frames.CONFIRM], dict(original_rva=RVA, linked_rva=RVA, padding_bytes=14))
-        for name in [frames.CONFIRM, '_sub_00438A60']:
+        for name in [frames.CONFIRM, '_Race_UpdateResultsUi']:
             changed = {k: dict(v) for k, v in self.symbols.items()}; changed[name]['address'] += 1
             with self.subTest(symbol=name), self.assertRaisesRegex(ValueError, 'relative placement'):
                 frames.verify_linked_hud(self.original, self.original, changed)

@@ -5,7 +5,7 @@ from matching_core import Coff
 from table_init.contract import digest
 BASE,RVA,SIZE=0x400000,0x44890,898
 def boundary(raw):
- code,refs=Coff(raw).function('_sub_00434190');off,=[o for o,n,k in refs if (n,k)==('_sub_00444890',20)]
+ code,refs=Coff(raw).function('_Race_UpdateSceneryParticles');off,=[o for o,n,k in refs if (n,k)==('_Race_SpawnEliminationParticles',20)]
  assert off>0 and code[off-1]==0xe8
  return dict(entry=0,operand=off,continuation=off+4,caller_bytes=len(code),executed_call=off-1,scope='One complete native gateway frame. Actual elimination gate,PUSH index,CALL and cleanup. Only reference-phase E8 displacement changes; no continuation patch.')
 def render(root):

@@ -20,10 +20,10 @@ ENTRY, JUMP = 0x418dd0, 0x418bd7
 CALLS = dict(_sprintf=0x4695c0, __open=0x470e90, _Log_Printf=0x45b5c0, _exit=0x4697e0,
              __filelength=0x4787c0, _Mem_Alloc=0x45ae10, _Mem_FatalOutOfMemory=0x446560,
              __read=0x46abd0, __close=0x46a9d0, _File_LoadToMemory=0x4574a0,
-             _Game_SetDisplayLowRes=0x418610, _Gfx_Rebuild=0x456be0, _sub_00418650=0x418650,
-             _Race_DrawLoadingProgress=0x418a60, _sub_00419A90=0x419a90,
-             _Race_LoadMeshFiles=0x419bd0, _sub_00419D10=0x419d10,
-             _sub_0041AC40=0x41ac40, _sub_0041AF70=0x41af70)
+             _Game_SetDisplayLowRes=0x418610, _Gfx_Rebuild=0x456be0, _Race_DrawLoadingScreen=0x418650,
+             _Race_DrawLoadingProgress=0x418a60, _Race_LoadTrackPlacements=0x419a90,
+             _Race_LoadMeshFiles=0x419bd0, _Race_LoadTexturePages=0x419d10,
+             _Race_LoadHudFonts=0x41ac40, _Race_LoadHudOverlays=0x41af70)
 ARITY = dict(__open=2, _Log_Printf=2, _exit=1, __filelength=1, _Mem_Alloc=2,
              __read=3, __close=1, _File_LoadToMemory=1, _Race_DrawLoadingProgress=1)
 GLOBALS = dict(_g_pTrackCOL=0x54f900, _g_pShadeTable5DFE64=0x5dfe64,
@@ -126,7 +126,7 @@ class Loader:
             result = -1 if self.failure == 'io' else self.length // 2 if self.failure == 'short' else self.length
         elif name == '__close' and self.failure == 'io':
             result = -1
-        elif name == '_sub_00418650':
+        elif name == '_Race_DrawLoadingScreen':
             self.vm.write(0x55307c, words(23))
             self.vm.write(0x552f40, b'NEXT\0')
         self.trace.append((name, args, result))

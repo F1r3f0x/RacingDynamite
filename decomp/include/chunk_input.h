@@ -53,5 +53,5 @@ typedef char ChunkResourceLink12[(sizeof(ChunkResourceLink)==12 && offsetof(Chun
 typedef char ChunkResourceDescriptor60[(sizeof(GfxPrimitiveDescriptorView)==60 && offsetof(GfxPrimitiveDescriptorView,kind)==52 && offsetof(GfxPrimitiveDescriptorView,parameters)==56)?1:-1];
 extern volatile GfxSecondaryDescriptor g_chunkSecondaryScratch;
 extern const volatile float g_chunkPointChannelScale;
-void __cdecl sub_00468300(void);
+void __cdecl ChunkInput_ParseResourceEntries(void);
 #endif

@@ -100,12 +100,12 @@ int main(void)
     g_pRaceWheelModelGeometry563DA4 = s_wheel_geom;
     g_raceObjectUpdateSuppression54F930 = 1;
 
-    /* Valid sentinel result so sub_00427DC0 skips undefined memory without crashing */
+    /* Valid sentinel result so Race_QueryGroundSurface skips undefined memory without crashing */
     memset(&g_raceGroundQueryState, 0, sizeof(g_raceGroundQueryState));
     g_raceGroundQueryState.candidate_address_window[0] = -1;
     g_raceGroundQueryState.candidate_address_window[2] = 100;
 
-    sub_00435910();
+    Race_ResetVehicleToRoad();
 
     if (g_lisaVisibilityRegion != 7) return fail(5);
     if (*(int32_t *)(s_racers + 0x364) != 3) return fail(6);

@@ -27,7 +27,7 @@ int main(void)
         rand();
     next = rand();
     srand(1);
-    sub_0042BC20();
+    Race_DispatchVehicleEffects();
     for (i = 0; i < 2; ++i) {
         if (p[i].type != 8 || p[i].pos_x != 7168 || p[i].pos_z != -3072 ||
             p[i].vel_y != 2048 || p[i].field_60 != 0x5a5a5a5a)

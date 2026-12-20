@@ -49,14 +49,14 @@ int main(void)
     rand();
     next = rand();
     srand(1);
-    sub_00434190();
+    Race_UpdateSceneryParticles();
     if (*(double *)(racer + 8) != 243.75)
         return 86;
     if (p->type != 3 || p->vel_y != 59 || *(double *)(racer + 0x534) != 100 ||
         *(double *)racer != 104 || *(double *)(racer + 16) != 306)
         return 87;
     *(int32_t *)(racer + 0x604) = 1;
-    sub_00434190();
+    Race_UpdateSceneryParticles();
     if (p->type || p->vel_y != 60 || p->pos_z != -33 || rand() != next ||
         *(int32_t *)(racer + 0x350) != 1 || *(int32_t *)(racer + 0x354) != 0)
         return 88;

@@ -9,5 +9,5 @@ typedef struct RaceWaterSurfaceHistory {
 } RaceWaterSurfaceHistory;
 typedef char RaceWaterHistorySize32[(sizeof(RaceWaterSurfaceHistory) == 32) ? 1 : -1];
 typedef char RaceWaterHistoryRecent16[(offsetof(RaceWaterSurfaceHistory, recent) == 16) ? 1 : -1];
-void sub_00432F20(void);
+void Race_SpawnWaterSplashParticles(void);
 #endif

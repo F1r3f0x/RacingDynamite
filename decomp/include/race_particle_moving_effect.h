@@ -35,5 +35,5 @@ typedef char RaceMovingVehicle16[(offsetof(SceneryParticle, vel_x) == 16) ? 1 : 
 typedef char RaceMovingAge20[(offsetof(SceneryParticle, vel_y) == 20) ? 1 : -1];
 typedef char RaceMovingLifetime24[(offsetof(SceneryParticle, vel_z) == 24) ? 1 : -1];
 typedef char RaceMovingBranch28[(offsetof(SceneryParticle, drag) == 28) ? 1 : -1];
-void sub_0042ED60(SceneryParticle *particle, int32_t slot);
+void Race_UpdateMovingParticleType3(SceneryParticle *particle, int32_t slot);
 #endif

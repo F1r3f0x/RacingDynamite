@@ -28,10 +28,10 @@ int main(void)
     if (g_racePathIntervals498480[0] != 6)
         ExitProcess(41);
     g_racePathTimer563D64 = 4.0f;
-    sub_00434190();
+    Race_UpdateSceneryParticles();
     if (group.current_index != 1 || g_racePathTimer563D64 != 5.0f)
         ExitProcess(41);
-    sub_00434190();
+    Race_UpdateSceneryParticles();
     if (triangle[10] != 11)
         ExitProcess(42);
     if (group.current_index != 2 || group.prev_index != 1 || g_racePathTimer563D64 != 0.0f)
@@ -41,7 +41,7 @@ int main(void)
             ExitProcess(44);
     /* Crossing several periods in one update still moves the group once. */
     g_racePathTimer563D64 = 17.0f;
-    sub_00434190();
+    Race_UpdateSceneryParticles();
     if (group.current_index != 3 || group.prev_index != 2 || g_racePathTimer563D64 != 0.0f)
         ExitProcess(45);
     for (i = 4; i <= 10; ++i)

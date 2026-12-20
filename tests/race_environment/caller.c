@@ -42,11 +42,11 @@ int main(void)
     next = rand();
     srand(1);
     g_raceEnvironmentalCount563D78 = 0;
-    sub_00434190();
+    Race_UpdateSceneryParticles();
     if (rows[0].timer != 31 || p->type || g_raceParticleScratch.type != 0x5a5a5a5a)
         return 85;
     g_raceEnvironmentalCount563D78 = 7;
-    sub_00434190();
+    Race_UpdateSceneryParticles();
     if (p->field_2c != 53)
         return 86;
     if (p->pos_x != -5032 || p->pos_y != 11126 || p->pos_z != 45770 ||

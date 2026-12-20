@@ -1,7 +1,7 @@
 {
   "race-environment-v1": {
     "rva": "0x2acb0",
-    "coff_symbol": "_sub_0042ACB0",
+    "coff_symbol": "_Race_SpawnEnvironmentalParticles",
     "runner": "tests/race_environment/run.py",
     "fixtures": [
       "tests/race_environment/caller.c",

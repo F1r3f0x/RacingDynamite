@@ -61,11 +61,11 @@ const double g_speedSecondAngle=90.0;
 const double g_speedDisplayScale=3.6;
 char g_speedDisplayFormat[]="%.3d";
 
-/* @original sub_0043C3C0 (IGN_WIN.EXE @ 0x0043C3C0, original source unknown)
+/* @original Race_DrawResultsPrompt (IGN_WIN.EXE @ 0x0043C3C0, original source unknown)
  * Pure C port of results screen prompt selection, font flag toggling,
  * result row dispatch, and surface/shade restoration.
  * See windows_race_results_helpers.md. */
-void sub_0043C3C0(void)
+void Race_DrawResultsPrompt(void)
 {
     int32_t ranks[8];
     int32_t pos[2];
@@ -178,11 +178,11 @@ void sub_0043C3C0(void)
     g_spriteRenderLookup = g_pShadeTable5DFE64;
 }
 
-/* @original sub_00440840 (IGN_WIN.EXE @ 0x00440840, original source unknown)
+/* @original Race_DrawSpeedometer (IGN_WIN.EXE @ 0x00440840, original source unknown)
  * Pure C port of speedometer dial jitter, smoothed needle triangle dispatch,
  * foreground sprite draw, and %.3d speed readout.
  * See windows_race_results_helpers.md. */
-void sub_00440840(int32_t player_index)
+void Race_DrawSpeedometer(int32_t player_index)
 {
     uint8_t *cfg = (uint8_t *)g_pVehicleConfigs + (uint32_t)player_index * 200u;
     uint8_t *player = (uint8_t *)g_pGamePlayers + (uint32_t)player_index * 76u;

@@ -1,4 +1,4 @@
-"""Differential contract for sub_00422680 (race_collision_coordinator.c)."""
+"""Differential contract for Race_StepPhysicsFrame (race_collision_coordinator.c)."""
 import hashlib
 from pathlib import Path
 import struct
@@ -79,26 +79,26 @@ DATA = {
 }
 
 CALLS = {
-    '_sub_0040E6B0': 0x40e6b0,
-    '_sub_0040F050': 0x40f050,
-    '_sub_0040F960': 0x40f960,
-    '_sub_0040FEE0': 0x40fee0,
-    '_sub_004134E0': 0x4134e0,
-    '_sub_00423620': 0x423620,
-    '_sub_00423AA0': 0x423aa0,
-    '_sub_00423EA0': 0x423ea0,
-    '_sub_00423F00': 0x423f00,
-    '_sub_00423F70': 0x423f70,
-    '_sub_004242B0': 0x4242b0,
-    '_sub_00424570': 0x424570,
-    '_sub_004269A0': 0x4269a0,
-    '_sub_00426B40': 0x426b40,
-    '_sub_00428B90': 0x428b90,
+    '_Race_IntegrateVehicleDynamics': 0x40e6b0,
+    '_Race_FindVehiclePairContacts': 0x40f050,
+    '_Race_FindSegmentQuadContacts': 0x40f960,
+    '_Race_TransformFourPoints': 0x40fee0,
+    '_Race_UpdateAiController': 0x4134e0,
+    '_Race_UpdateElimination': 0x423620,
+    '_Race_IntegrateVerticalBody': 0x423aa0,
+    '_Race_HandleVehicleLanding': 0x423ea0,
+    '_Race_UpdateCameraTracking': 0x423f00,
+    '_Race_ClampBodyAcceleration': 0x423f70,
+    '_Race_CaptureImpactParticles': 0x4242b0,
+    '_Race_UpdateVehiclePhysics': 0x424570,
+    '_Race_ResetVehicleMesh': 0x4269a0,
+    '_Race_ResolveVehicleContacts': 0x426b40,
+    '_Race_CollectClearanceEdges': 0x428b90,
     '_Race_PlaySpatialSound': 0x43e710,
     '_Race_RecalculateStandings': 0x440c90,
-    '_sub_00442030': 0x442030,
-    '_sub_00444E20': 0x444e20,
-    '_sub_00445C10': 0x445c10,
+    '_Race_ApplyVehicleControlSink': 0x442030,
+    '_Race_SelectAutomaticGear': 0x444e20,
+    '_Race_CaptureGhostFrame': 0x445c10,
     '_Math_NormalizeAngleRadians': 0x446330,
     '_Math_WrapRange': 0x446390,
     '_sub_00448C30': 0x448c30,
@@ -296,7 +296,7 @@ if __name__ == '__main__':
     oracle = CoordinatorOracle()
     owner = 'decomp/src/race_collision_coordinator.c'
     run_contract_v2(
-        'race-collision-coordinator-v1', owner, owner, '_sub_00422680',
+        'race-collision-coordinator-v1', owner, owner, '_Race_StepPhysicsFrame',
         Path(__file__).with_name('caller.c'), oracle,
         {'negative': (
             '        g_resetWord5531B8 ^= 1;',

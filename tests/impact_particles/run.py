@@ -169,4 +169,4 @@ if __name__ == '__main__':
                     emulated_entry=CANDIDATE, data_targets=DATA, runtime=oracle.runtime,
                     check_linked_hook=oracle.linked,
                     targets={'__ftol': FTOL, '_Random_GetUnitFloat': RNG,
-                             '_sub_00434380': PUBLISH, '_Race_PlaySpatialSound': SOUND})
+                             '_Race_PublishSceneryParticle': PUBLISH, '_Race_PlaySpatialSound': SOUND})

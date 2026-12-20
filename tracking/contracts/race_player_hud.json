@@ -1,7 +1,7 @@
 {
   "race-player-hud-v1": {
     "rva": "0x3ef30",
-    "coff_symbol": "_sub_0043EF30",
+    "coff_symbol": "_Race_DrawPlayerHud",
     "runner": "tests/race_player_hud/run.py",
     "fixtures": [
       "tests/race_player_hud/caller.c",

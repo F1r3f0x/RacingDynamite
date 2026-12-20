@@ -37,5 +37,5 @@ extern uint8_t **g_trackSplineTriLookup;
 extern uint8_t *g_trackSplineTriData;
 extern int32_t g_trackSplinePreviousX;
 extern int32_t g_trackSplinePreviousZ;
-int32_t sub_00414E40(void);
+int32_t Race_LoadTrackSplines(void);
 #endif

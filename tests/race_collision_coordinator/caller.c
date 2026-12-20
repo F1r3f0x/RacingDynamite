@@ -34,21 +34,21 @@ int main(void)
     g_NumRacers = 0;
     g_resetWord5531B8 = 0;
     g_resetWord563D44 = 0;
-    sub_00422680(0.25);
+    Race_StepPhysicsFrame(0.25);
     accum = *(volatile double *)g_resetWords54F948;
     if (accum != 0.25) return fail(1);
     if (g_resetWord5531B8 != 0) return fail(2);
 
     /* One full step with 0 racers: toggles parity and subtracts 0.5 */
     *(volatile double *)g_resetWords54F948 = 0.25;
-    sub_00422680(0.5);
+    Race_StepPhysicsFrame(0.5);
     accum = *(volatile double *)g_resetWords54F948;
     if (accum != 0.25) return fail(3);
     if (g_resetWord5531B8 != 1) return fail(4);
 
     /* Two full steps: toggles twice (1 -> 0 -> 1) and leaves 0.4 */
     *(volatile double *)g_resetWords54F948 = 0.4;
-    sub_00422680(1.0);
+    Race_StepPhysicsFrame(1.0);
     accum = *(volatile double *)g_resetWords54F948;
     if (accum < 0.399 || accum > 0.401) return fail(5);
     if (g_resetWord5531B8 != 1) return fail(6);

@@ -22,11 +22,11 @@ typedef struct RaceCollisionContactFrame { RaceCollisionMathSlot slots[20]; } Ra
 #pragma pack(pop)
 extern volatile int32_t g_raceCollisionPairEdges[4][2],g_raceCollisionSceneEdges[4][2];
 extern volatile double g_raceCollisionPairZ[8],g_raceCollisionPairX[8],g_raceCollisionSceneZ[8],g_raceCollisionSceneX[8];
-void sub_0040E6B0(RaceCollisionMathState *state,int32_t airborne,double gravity_scale);
-int32_t sub_0040EC20(RaceCollisionMathState *a,RaceCollisionMathState *b,double x,double z,double angle);
-int32_t sub_0040F050(RaceCollisionMathState *a,RaceCollisionMathState *b);
-int32_t sub_0040F6F0(RaceCollisionMathState *state,double x,double z,double angle);
-int32_t sub_0040F960(RaceCollisionMathState *state,const RaceCollisionMathSegment *segments,int32_t count);
+void Race_IntegrateVehicleDynamics(RaceCollisionMathState *state,int32_t airborne,double gravity_scale);
+int32_t Race_ResolveVehiclePairResponse(RaceCollisionMathState *a,RaceCollisionMathState *b,double x,double z,double angle);
+int32_t Race_FindVehiclePairContacts(RaceCollisionMathState *a,RaceCollisionMathState *b);
+int32_t Race_ApplySceneCollisionResponse(RaceCollisionMathState *state,double x,double z,double angle);
+int32_t Race_FindSegmentQuadContacts(RaceCollisionMathState *state,const RaceCollisionMathSegment *segments,int32_t count);
 typedef char RaceCollisionMathStateLayout[(sizeof(RaceCollisionMathState)==sizeof(RaceDynamicsCameraView) && offsetof(RaceCollisionMathState,x)==0x68 && offsetof(RaceCollisionMathState,vx)==0x78 && offsetof(RaceCollisionMathState,forward_velocity)==0x98 && offsetof(RaceCollisionMathState,lateral_velocity)==0xa0 && offsetof(RaceCollisionMathState,traction_limited)==0xa8 && offsetof(RaceCollisionMathState,steering)==0xac && offsetof(RaceCollisionMathState,pitch)==0xb4 && offsetof(RaceCollisionMathState,roll)==0xbc && offsetof(RaceCollisionMathState,traction_coefficient)==0xc4 && offsetof(RaceCollisionMathState,resistance_coefficient)==0xcc && offsetof(RaceCollisionMathState,drift_mode)==0xd4 && offsetof(RaceCollisionMathState,engine_force)==0xd8 && offsetof(RaceCollisionMathState,traction_force)==0xe0 && offsetof(RaceCollisionMathState,resistance_force)==0xe8 && offsetof(RaceCollisionMathState,radius)==0x130 && offsetof(RaceCollisionMathState,unscaled)==0x138 && offsetof(RaceCollisionMathState,scaled)==0x178 && offsetof(RaceCollisionMathState,impact)==0x1b8 && offsetof(RaceCollisionMathState,contact_x)==0x1c0 && offsetof(RaceCollisionMathState,contact_z)==0x1c8)?1:-1];
 typedef char RaceCollisionMathFrameLayout[(sizeof(RaceCollisionMathSlot)==8 && sizeof(RaceCollisionIntegrateFrame)==64 && sizeof(RaceCollisionPairResponseFrame)==120 && sizeof(RaceCollisionSceneResponseFrame)==72 && sizeof(RaceCollisionContactFrame)==160 && sizeof(RaceCollisionMathSegment)==32)?1:-1];
 typedef char RaceCollisionMathStorageLayout[(sizeof(g_raceCollisionPairEdges)==32 && sizeof(g_raceCollisionSceneEdges)==32 && sizeof(g_raceCollisionPairZ)==64 && sizeof(g_raceCollisionPairX)==64 && sizeof(g_raceCollisionSceneZ)==64 && sizeof(g_raceCollisionSceneX)==64)?1:-1];

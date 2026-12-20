@@ -58,8 +58,8 @@ typedef char GhostDiagnosticTextFields[(
     sizeof(((GhostDiagnosticText *)0)->car_error)==36
 )?1:-1];
 
-/* @original sub_00445940 (IGN_WIN.EXE @ 0x00445940, original source unknown) */
-void sub_00445940(void)
+/* @original Race_UpdateGhostMotion (IGN_WIN.EXE @ 0x00445940, original source unknown) */
+void Race_UpdateGhostMotion(void)
 {
     const volatile GhostTrackRecord *record;
     const volatile LisaObjectMesh *model;
@@ -194,11 +194,11 @@ typedef char GhostPolygonFields[(offsetof(GhostSourcePolygon, values) == 4 &&
 #define GHOST_LOAD_WHEEL_WORD(index) (*(volatile int32_t *)(uintptr_t)( \
     (uint32_t)(uintptr_t)g_ghostWheelMeshes525EA0 + (uint32_t)wheel_bytes + (uint32_t)(index) * 4u))
 
-/* @original sub_00420240 (IGN_WIN.EXE @ 0x00420240, original source unknown)
+/* @original Race_LoadGhostData (IGN_WIN.EXE @ 0x00420240, original source unknown)
  * Loads a fixed-size ghost image, preserving native failures and in-place mesh
  * compaction. See windows_race_ghost_loader_matching.md; not a byte-match claim.
  */
-void sub_00420240(void)
+void Race_LoadGhostData(void)
 {
     int pool;
     volatile GhostFileImage *image;

@@ -92,10 +92,10 @@ extern int16_t g_SplineResultRail;
     WRITE_INSET(26,2,66,cos); WRITE_INSET(30,10,66,sin); \
     WRITE_INSET(34,14,70,cos); WRITE_INSET(38,22,70,sin)
 
-/* @original sub_00414E40 (IGN_WIN.EXE @ 0x00414E40, original source unknown)
+/* @original Race_LoadTrackSplines (IGN_WIN.EXE @ 0x00414E40, original source unknown)
  * Complete4164-byte producer including its original switch-table region.
  */
-int32_t sub_00414E40(void)
+int32_t Race_LoadTrackSplines(void)
 {
     int32_t racer, model, stats_offset, player_offset, section, road_offset;
     int32_t pointer_offset, road_index, first_vertex, second_vertex, split;

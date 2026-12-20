@@ -41,7 +41,7 @@ typedef struct RacePhysicsRecordMessages {
     char lap_en[12];
 } RacePhysicsRecordMessages;
 #pragma pack(pop)
-void sub_00424570(int32_t racer_index);
+void Race_UpdateVehiclePhysics(int32_t racer_index);
 extern volatile int32_t g_physicsTransformSoundCooldown;
 typedef char PhysicsTickFrame536[(sizeof(RacePhysicsTickFrame)==536)?1:-1];
 typedef char PhysicsTickGround16[(offsetof(RacePhysicsTickFrame,ground)==16)?1:-1];

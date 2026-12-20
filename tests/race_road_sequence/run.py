@@ -1,4 +1,4 @@
-"""Differential contract for sub_00416250 (race_road_sequence.c)."""
+"""Differential contract for Race_BuildRoadSequence (race_road_sequence.c)."""
 import hashlib
 from pathlib import Path
 import struct
@@ -194,7 +194,7 @@ if __name__ == '__main__':
     oracle = RoadSequenceOracle()
     owner = 'decomp/src/race_road_sequence.c'
     run_contract_v2(
-        'race-road-sequence-v1', owner, owner, '_sub_00416250',
+        'race-road-sequence-v1', owner, owner, '_Race_BuildRoadSequence',
         Path(__file__).with_name('caller.c'), oracle,
         {'negative': (
             '    g_TrackSplineCount = out_idx + 1;',

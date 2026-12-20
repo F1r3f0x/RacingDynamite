@@ -1,6 +1,6 @@
 {
   "rva": 140752,
-  "symbol": "sub_004225D0",
+  "symbol": "Race_SaveSettings",
   "owner": "decomp/src/race_teardown.c",
   "form": "c",
   "verdict": "accepted",
@@ -28,15 +28,15 @@
     "No multiplayer,full network teardown,exhaustive tracks/assets,pixel/timing/physics/audio or full-game fidelity. Separate9544a83 whole-game evidence predates this port;earlier interruption/presentation causes remain open."
   ],
   "fixtures": {
-    "tests/race_settings/run.py": "8fdb024f422efa7aa3d86e83e4ec0b8dde6a84032332d76da44b50e6110820a6",
+    "tests/race_settings/run.py": "575350301794030117025b9af4314cd402484f53a4c0b633108c54b566d954d6",
     "tests/memory_digest.py": "158eca48eb8feaa4dbb1d05f56eccdcce3d25e61347682f4d997a22282f9a2b2",
     "tools/port_oracle_vm.py": "1d05ee56b66add61935a40827a91c984321dbafdb756cb490efb1c46c7fbb40b",
-    "tests/race_settings/oracle.py": "4adcaccd7ece75229d435c48936f8977fe635e4ac75d7134692748677f91de47",
-    "tests/race_settings/original_controls.py": "8bc11d0186ccc25049b3e302486d24bfbfab816411bb3d8b8d4cafed4d3dbb9d",
+    "tests/race_settings/oracle.py": "7f71574dd0b19510a856bc1abb588de6495be828e7dff730cfc6970c2a4b980b",
+    "tests/race_settings/original_controls.py": "df49d320213970aaabdcf0ab7acad3d7db17df362b206a54745bbfd4b2e4bc78",
     "tests/race_settings/native_controls.py": "3d3214cabe758e6fddbcb72ebc170469e7fdc35459d7ecd205becef39fd84ff7",
-    "tests/race_settings/native_calls.py": "7b59aa8566b12ee5ec6b64b0726bbb514a016456c934b4920d43a97c1cec463c",
-    "tests/race_settings/caller.c": "4f93954fa85b5c244984040f9ae23a253b67d5e572fb5d1c22966ed71b034904",
-    "tests/race_elimination/oracle.py": "c7a48194213f38d3410a0d80b532dcba294d94b68a7ed8848429314d1881bef2",
+    "tests/race_settings/native_calls.py": "c2727de80046afcbdf0b0ec897b6dc872d62fed507a70d5323aaf23ece7b809a",
+    "tests/race_settings/caller.c": "cbca0c0cf20f1fc31053a3729030ee70b74037e8190e965e3527233545c1a88e",
+    "tests/race_elimination/oracle.py": "92ea6604f05f39f7fea9b8f6a414985388df45a0b689a1bf2136dc1a43423ffc",
     "tests/font_scan/contract.py": "cbf095437b152f8ff33f0a735545b43c35afc7266c56aa34692858ef423128f4",
     "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
     "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
@@ -46,13 +46,13 @@
     "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
   },
   "review": {
-    "commit": "9f1254fa9a143a57de06db71db652d75ac45ef7a",
+    "commit": "45150c92bc81d1815958a1ca1e936721819859d9",
     "source_snapshot_kind": "tree",
-    "source_ref": "refs/candidates/refresh-race-settings-v1/9f1254fa9a143a57de06db71db652d75ac45ef7a",
-    "result": "build/race-settings/3536f665dcf844aa9666cae7abdf40cf/result.json",
-    "result_sha256": "5a5f8a1381290e98ba855aeb6ae73ecc5c475ee918f21fd29e2720d52e89cd7c",
-    "owner_sha256": "adfb5b02aa803f5ee74a2249644467ab229f74a161c087da60e4a71a4555cc41",
-    "link_report_sha256": "f5ee0b63f498b48c7ab40cab9f6470f6a6b8d2330c77ba87e0a42189f9d88005",
+    "source_ref": "refs/candidates/rename-small-and-race-v1",
+    "result": "build/race-settings/4267653dced94ce9a0646138b62fc05c/result.json",
+    "result_sha256": "cd0b23d10e3dc5422fa7d7ef82d8d7e361039b0b2d83077702370f2f1bcb290f",
+    "owner_sha256": "d9438036d0c75a82d3e5a5275ffbbce1ce8211958f56bb8aa0fb1d6494ee82cc",
+    "link_report_sha256": "b6f8dce9c04496db2136995069892bde2775574d5d96984d89de5909a102a6ff",
     "cases_sha256": "0c0eba6acfa56b8c17158c0b27108d857b9fa1f5daa2945fa374fb37f1954aac",
     "cases": 4560,
     "mutation_detections": 4464,
@@ -60,5 +60,6 @@
       "candidate": 0,
       "negative": 181
     }
-  }
+  },
+  "baseline_symbol": "sub_004225D0"
 }

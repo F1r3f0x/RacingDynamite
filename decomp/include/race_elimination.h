@@ -19,7 +19,7 @@ typedef union RaceEliminationFrame { char text[100]; int32_t selected; } RaceEli
 extern volatile int32_t g_variable553280;
 extern const double g_raceEliminationSpawnScale;
 extern char g_raceEliminationFrench[],g_raceEliminationSwedish[],g_raceEliminationSpanish[],g_raceEliminationItalian[],g_raceEliminationGerman[],g_raceEliminationEnglish[],g_raceEliminationLogFormat[];
-void sub_00423620(void);
+void Race_UpdateElimination(void);
 typedef char RaceEliminationRacerLayout[(sizeof(RaceEliminationRacerView)==0x614 && offsetof(RaceEliminationRacerView,lap)==0x374 && offsetof(RaceEliminationRacerView,race_position)==0x39c && offsetof(RaceEliminationRacerView,finished_position)==0x3a0 && offsetof(RaceEliminationRacerView,finished)==0x528 && offsetof(RaceEliminationRacerView,elimination_delay)==0x60c && sizeof(RaceDynamicsRacerView)==0x484c)?1:-1];
 typedef char RaceEliminationFrameLayout[(sizeof(RaceEliminationFrame)==100 && offsetof(RaceEliminationFrame,text)==0 && offsetof(RaceEliminationFrame,selected)==0)?1:-1];
 

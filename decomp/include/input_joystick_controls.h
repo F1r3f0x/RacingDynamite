@@ -22,5 +22,5 @@ typedef union InputJoystickScratch {
     InputJoystickCoordinates coordinates;
 } InputJoystickScratch;
 typedef char InputJoystickScratch8[(sizeof(InputJoystickScratch) == 8) ? 1 : -1];
-void sub_00441390(void);
+void Input_PollJoystickControls(void);
 #endif

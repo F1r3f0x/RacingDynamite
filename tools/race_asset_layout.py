@@ -33,9 +33,9 @@ POINTERS = (
     (0x494ad8, 0x47e940, 'g_menuSettingsText', 0, b'ign_win.btz\0'),
 )
 CONSUMERS = (
-    ('_sub_00419D10', 0x19d10, 3875, tuple(v for _ in range(2) for i in range(6)
+    ('_Race_LoadTexturePages', 0x19d10, 3875, tuple(v for _ in range(2) for i in range(6)
                                            for v in (0x497290, 0x497230 + 16 * i))),
-    ('_sub_0041F9B0', 0x1f9b0, 1193, (0x497290,) * 5),
+    ('_Race_InitSoundSystem', 0x1f9b0, 1193, (0x497290,) * 5),
 )
 
 
@@ -79,8 +79,8 @@ def verify_linked(original, rebuilt, symbols, functions):
         # The original assigns the interior pointer at each of twelve spawns.
         # VC4.2 keeps the one relocated address live across those assignments.
         for name, rva, size, offset, count in (
-            ('_sub_00429A40', 0x29a40, 3718, 0, 1),
-            ('_sub_004307B0', 0x307b0, 5446, 80, 1 if candidate else 12),
+            ('_Race_UpdateCheckpointCollisions', 0x29a40, 3718, 0, 1),
+            ('_Race_UpdateWreckParticleType7', 0x307b0, 5446, 80, 1 if candidate else 12),
         ):
             if candidate:
                 rva, size = rows[name]['linked_va'] - base, rows[name]['complete_bytes']

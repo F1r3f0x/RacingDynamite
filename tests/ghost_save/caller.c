@@ -13,16 +13,16 @@ static uint8_t racers[2 * 0x484c], player[76];
 static RaceCaptureRecord records[21600];
 static RaceGhostSaveImage saved;
 
-static void (*volatile s_keep_viewport)(double) = sub_00436990;
+static void (*volatile s_keep_viewport)(double) = Race_RenderViewportFrame;
 
 /* Exercise the real ghost-save callee and exit-state publication without
- * patching raw bytes inside pure-C sub_00436990. */
+ * patching raw bytes inside pure-C Race_RenderViewportFrame. */
 static void finish(void)
 {
     if (!s_keep_viewport)
         ExitProcess(41);
     g_raceExitFlag563D88 = 0;
-    sub_004222B0();
+    Race_SaveGhostAndStandings();
     g_raceExitFlag563D88 = 2;
     if (g_raceExitFlag563D88 != 2)
         ExitProcess(44);

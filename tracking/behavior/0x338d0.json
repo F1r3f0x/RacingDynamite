@@ -1,6 +1,6 @@
 {
   "rva": 211152,
-  "symbol": "sub_004338D0",
+  "symbol": "Race_SpawnLandingPuffParticles",
   "owner": "decomp/src/race.c",
   "form": "c",
   "verdict": "accepted",
@@ -16,8 +16,8 @@
     "Fault cases stop at the first inaccessible field. No recovery, private stack, intermediate x87 state, volatile registers, unmasked traps, arbitrary aliasing, concurrent writes, rendered appearance or whole-game verdict."
   ],
   "fixtures": {
-    "tests/race_landing_dust/run.py": "5eef37aab88da2c5bdea3ae12d3d12adb31dd5d6d09ff37665cc092654891cec",
-    "tests/race_landing_dust/caller.c": "eaa3067b600f767d62153cd8f8350c3e0ef1a0d0a8dbd29036cb6d46c4acd776",
+    "tests/race_landing_dust/run.py": "b53291ed623a44578f65f9361febff3387f0237691eaf19c6b26916b17c2e9e0",
+    "tests/race_landing_dust/caller.c": "edb2d75437eed9fb9d1d5c7c6b60842090d8e3e52a2744016ef2908984cc3159",
     "tests/font_scan/contract.py": "cbf095437b152f8ff33f0a735545b43c35afc7266c56aa34692858ef423128f4",
     "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
     "tools/port_harness_v2.py": "6d1d0b94e244847d7cf02e4edf0c2e385d6382aacfc1a9dddf38cfc4b44f2715",
@@ -29,13 +29,13 @@
     "tools/build_directplay_imports.py": "ee6800dd29ca3b6467d09c5938dd23677325c927f8c502daaaf35aeca34566f9"
   },
   "review": {
-    "commit": "1e5d435eacc5f7910decc94c6a58d515051dc5bb",
+    "commit": "45150c92bc81d1815958a1ca1e936721819859d9",
     "source_snapshot_kind": "tree",
-    "source_ref": "refs/candidates/race-landing-dust-v1/1e5d435eacc5f7910decc94c6a58d515051dc5bb",
-    "result": "build/race-landing-dust/4ccf0117c58a435088165fdd5b28f5ae/result.json",
-    "result_sha256": "31f38f3b80674e1607531ec25707b6f18758136b24c60b218aab27fb5f71d72b",
-    "owner_sha256": "23ad40dd175532b5dccc746a11ff8372ff85af61e9bfbba5fd14bc7cbada8a4e",
-    "link_report_sha256": "fce2c797ff373a48bb9362603f2d346a179414e3137178ee09f1dbf9b32ef63e",
+    "source_ref": "refs/candidates/rename-small-and-race-v1",
+    "result": "build/race-landing-dust/0e9b0ce792e141a88a7c52392bb0335c/result.json",
+    "result_sha256": "cd9e1353d9368a6db5360ccf3e2a2aa1f1dda1ed19149fb244434fe973b1a4c6",
+    "owner_sha256": "1f7159051933f308cd75acd230c9308dc6456dfa28527de6e5e85925ebc73526",
+    "link_report_sha256": "b6f8dce9c04496db2136995069892bde2775574d5d96984d89de5909a102a6ff",
     "cases_sha256": "2a8a560b1b08ca7d2d1b027ce8399c5dcd80a9f28213f5af97ed75f6ba47b8f3",
     "cases": 179,
     "mutation_detections": 70,
@@ -43,5 +43,6 @@
       "candidate": 0,
       "negative": 86
     }
-  }
+  },
+  "baseline_symbol": "sub_004338D0"
 }

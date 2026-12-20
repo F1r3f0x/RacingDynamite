@@ -8,7 +8,7 @@ from vendor_runtime import game_map
 import port_leaf_contract as leaf
 def install(boundary,env):
  def checked(image,map_path,function,caller_obj,caller_symbol,symbol,targets,data_targets,runtime):
-  assert symbol=='_sub_004225D0' and caller_symbol=='_sub_004222B0'
+  assert symbol=='_Race_SaveSettings' and caller_symbol=='_Race_SaveGhostAndStandings'
   names=game_map(map_path.read_text());pe=pefile.PE(str(image),fast_load=True);base=pe.OPTIONAL_HEADER.ImageBase
   race=Coff((image.parent/'race_teardown.obj').read_bytes());assert race.function(symbol)==function
   def definition(coff,n):

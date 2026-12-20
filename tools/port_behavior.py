@@ -279,7 +279,7 @@ CONTRACTS = {
          'tools/matching_core.py', 'tools/vendor_runtime.py'),
         Path('build/model-load'), 181),
     'chunk-parser-v1': Contract(
-        0x68300, '_sub_00468300', 'tests/chunk_parser/run.py',
+        0x68300, '_ChunkInput_ParseResourceEntries', 'tests/chunk_parser/run.py',
         ('tests/memory_digest.py', 'tests/chunk_parser/oracle.py', 'tests/chunk_parser/original_controls.py',
          'tests/chunk_parser/native_controls.py', 'tests/chunk_parser/caller.c',
          'tests/font_scan/contract.py', 'tests/table_init/contract.py',
@@ -294,23 +294,23 @@ CONTRACTS = {
          'tools/lisa_port_contract.py', 'tools/matching_core.py', 'tools/vendor_runtime.py'),
         Path('build/chunk-resource'), 181),
     'race-settings-v1': Contract(
-        0x225d0, '_sub_004225D0', 'tests/race_settings/run.py',
+        0x225d0, '_Race_SaveSettings', 'tests/race_settings/run.py',
         ('tests/memory_digest.py', 'tools/port_oracle_vm.py', 'tests/race_settings/oracle.py', 'tests/race_settings/original_controls.py', 'tests/race_settings/native_controls.py', 'tests/race_settings/native_calls.py', 'tests/race_settings/caller.c', 'tests/race_elimination/oracle.py', 'tests/font_scan/contract.py', 'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py', 'tools/matching_core.py', 'tools/vendor_runtime.py', 'tools/build_directplay_imports.py'),
         Path('build/race-settings'), 181),
     'race-attached-v1': Contract(
-        0x32bb0, '_sub_00432BB0', 'tests/race_attached/run.py',
+        0x32bb0, '_Race_UpdateAttachedSpriteParticleType11', 'tests/race_attached/run.py',
         ('tests/memory_digest.py', 'tools/port_oracle_vm.py', 'tests/race_attached/oracle.py', 'tests/race_attached/original_controls.py', 'tests/race_attached/native_controls.py', 'tests/race_attached/native_calls.py', 'tests/race_attached/caller.c', 'tests/font_scan/contract.py', 'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py', 'tools/matching_core.py', 'tools/vendor_runtime.py', 'tools/build_directplay_imports.py'),
         Path('build/race-attached'), 181),
     'race-elimination-v1': Contract(
-        0x44890, '_sub_00444890', 'tests/race_elimination/run.py',
+        0x44890, '_Race_SpawnEliminationParticles', 'tests/race_elimination/run.py',
         ('tests/memory_digest.py', 'tools/port_oracle_vm.py', 'tests/race_elimination/oracle.py', 'tests/race_elimination/original_controls.py', 'tests/race_elimination/native_controls.py', 'tests/race_elimination/native_calls.py', 'tests/race_elimination/caller.c', 'tests/font_scan/contract.py', 'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py', 'tools/matching_core.py', 'tools/vendor_runtime.py', 'tools/build_directplay_imports.py'),
         Path('build/race-elimination'), 181),
     'race-quad-v1': Contract(
-        0x31d00, '_sub_00431D00', 'tests/race_quad/run.py',
+        0x31d00, '_Race_UpdateSnapshotQuadParticleType9', 'tests/race_quad/run.py',
         ('tests/memory_digest.py', 'tests/race_quad/oracle.py', 'tests/race_quad/original_controls.py', 'tests/race_quad/native_controls.py', 'tests/race_quad/native_calls.py', 'tests/race_quad/caller.c', 'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py', 'tools/matching_core.py', 'tools/vendor_runtime.py', 'tools/build_directplay_imports.py'),
         Path('build/race-quad'), 181),
     'race-doppler-v1': Contract(
-        0x2aa00, '_sub_0042AA00', 'tests/race_doppler/run.py',
+        0x2aa00, '_Race_UpdateDynamicSourceVolumes', 'tests/race_doppler/run.py',
         ('tests/memory_digest.py', 'tools/port_oracle_vm.py', 'tests/race_doppler/oracle.py', 'tests/race_doppler/original_controls.py', 'tests/race_doppler/native_controls.py', 'tests/race_doppler/native_calls.py', 'tests/race_doppler/caller.c', 'tests/font_scan/contract.py', 'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py', 'tools/matching_core.py', 'tools/vendor_runtime.py', 'tools/build_directplay_imports.py'),
         Path('build/race-doppler'), 181),
     'race-spatial-sound-v1': Contract(
@@ -318,7 +318,7 @@ CONTRACTS = {
         ('tests/memory_digest.py', 'tools/port_oracle_vm.py', 'tests/race_spatial_sound/oracle.py', 'tests/race_spatial_sound/original_controls.py', 'tests/race_spatial_sound/native_controls.py', 'tests/race_spatial_sound/native_calls.py', 'tests/race_spatial_sound/caller.c', 'tests/font_scan/contract.py', 'tests/table_init/contract.py', 'tools/spatial_sound_storage.py', 'tools/race_native_assets.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py', 'tools/matching_core.py', 'tools/vendor_runtime.py'),
         Path('build/race-spatial-sound'), 181),
     'race-gear-v1': Contract(
-        0x44e20, '_sub_00444E20', 'tests/race_gear/run.py',
+        0x44e20, '_Race_SelectAutomaticGear', 'tests/race_gear/run.py',
         ('tests/memory_digest.py', 'tools/port_oracle_vm.py', 'tests/race_gear/oracle.py', 'tests/race_gear/original_controls.py', 'tests/race_gear/native_calls.py', 'tests/race_gear/native_controls.py', 'tests/race_gear/caller.c', 'tests/font_scan/contract.py', 'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py', 'tools/matching_core.py', 'tools/vendor_runtime.py', 'tools/build_directplay_imports.py'),
         Path('build/race-gear'), 181),
     'menu-script-frame-v1': Contract(
@@ -360,7 +360,7 @@ CONTRACTS = {
          'tools/matching_core.py', 'tools/vendor_runtime.py'),
         Path('build/race-camera-smoothing'), 181),
     'race-point-transform-v1': Contract(
-        0xfee0, '_sub_0040FEE0', 'tests/race_point/run.py',
+        0xfee0, '_Race_TransformFourPoints', 'tests/race_point/run.py',
         ('tests/memory_digest.py', 'tests/race_point/oracle.py', 'tests/race_point/mutations.py',
          'tests/race_point/original_controls.py', 'tests/race_point/native_calls.py',
          'tests/race_point/native_controls.py', 'tests/race_point/caller.c',
@@ -369,7 +369,7 @@ CONTRACTS = {
          'tools/vendor_runtime.py'),
         Path('build/race-point-transform'), 181),
     'race-landing-v1': Contract(
-        0x23ea0, '_sub_00423EA0', 'tests/race_dynamics/run_landing.py',
+        0x23ea0, '_Race_HandleVehicleLanding', 'tests/race_dynamics/run_landing.py',
         ('tests/race_dynamics/run_common.py', 'tests/memory_digest.py', 'tests/race_dynamics/oracle.py',
          'tests/race_dynamics/mutations.py', 'tests/race_dynamics/original_controls.py',
          'tests/race_dynamics/native_calls.py', 'tests/race_dynamics/native_controls.py',
@@ -378,7 +378,7 @@ CONTRACTS = {
          'tools/matching_core.py', 'tools/vendor_runtime.py'),
         Path('build/race-landing'), 181),
     'race-camera-tracking-v1': Contract(
-        0x23f00, '_sub_00423F00', 'tests/race_dynamics/run_tracking.py',
+        0x23f00, '_Race_UpdateCameraTracking', 'tests/race_dynamics/run_tracking.py',
         ('tests/race_dynamics/run_common.py', 'tests/memory_digest.py', 'tests/race_dynamics/oracle.py',
          'tests/race_dynamics/mutations.py', 'tests/race_dynamics/original_controls.py',
          'tests/race_dynamics/native_calls.py', 'tests/race_dynamics/native_controls.py',
@@ -1181,7 +1181,7 @@ CONTRACTS = {
          'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
         Path('build/surface-restore-contract'), 42),
     'race-engine-sound-init-v1': Contract(
-        0x1F9B0, '_sub_0041F9B0', 'tests/race_engine_audio/run_sound.py',
+        0x1F9B0, '_Race_InitSoundSystem', 'tests/race_engine_audio/run_sound.py',
         ('tests/race_engine_audio/engine.py', 'tests/race_engine_audio/caller.c',
          'tests/font_scan/contract.py', 'tests/table_init/contract.py',
          'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
@@ -1193,7 +1193,7 @@ CONTRACTS = {
          'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
         Path('build/race-vehicle-config-contract'), 44),
     'input-keyboard-vehicle-v1': Contract(
-        0x21BC0, '_sub_00421BC0', 'tests/keyboard_vehicle/run_vehicle.py',
+        0x21BC0, '_Input_ApplyKeyboardVehicleControls', 'tests/keyboard_vehicle/run_vehicle.py',
         ('tests/keyboard_vehicle/controls.py', 'tests/keyboard_vehicle/caller.c',
          'tests/font_scan/contract.py', 'tests/table_init/contract.py',
          'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
@@ -1211,7 +1211,7 @@ CONTRACTS = {
          'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
         Path('build/input-reinitialize-contract'), 42),
     'input-race-dispatch-v1': Contract(
-        0x20E60, '_sub_00420E60', 'tests/keyboard/run_tick.py',
+        0x20E60, '_Input_DispatchActiveControl', 'tests/keyboard/run_tick.py',
         ('tests/keyboard/keyboard.py', 'tests/keyboard/caller.c',
          'tests/table_init/contract.py',
          'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
@@ -1235,7 +1235,7 @@ CONTRACTS = {
          'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
         Path('build/race-load-stage3-contract'), 41),
     'race-state-reset-v1': Contract(
-        0x1FE60, '_sub_0041FE60', 'tests/race_phase/run_reset.py',
+        0x1FE60, '_Race_ResetState', 'tests/race_phase/run_reset.py',
         ('tests/race_phase/reset_cases.py', 'tests/race_phase/reset.c',
          'tests/table_init/contract.py',
          'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
@@ -1246,13 +1246,13 @@ CONTRACTS = {
          'tests/table_init/contract.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
         Path('build/race-surface-grid-contract'), 44),
     'pos-keyframes-prepare-v1': Contract(
-        0x356D0, '_sub_004356D0', 'tests/pos_cycle/run_prepare.py',
+        0x356D0, '_PosAnim_PrepareKeyframes', 'tests/pos_cycle/run_prepare.py',
         ('tests/pos_cycle/animation.py', 'tests/pos_cycle/caller.c',
          'tests/table_init/contract.py',
          'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
         Path('build/pos-keyframes-prepare-contract'), 42),
     'pos-keyframes-play-v1': Contract(
-        0x357A0, '_sub_004357A0', 'tests/pos_cycle/run_play.py',
+        0x357A0, '_PosAnim_UpdatePlayback', 'tests/pos_cycle/run_play.py',
         ('tests/pos_cycle/animation.py', 'tests/pos_cycle/caller.c',
          'tests/table_init/contract.py',
          'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
@@ -1270,7 +1270,7 @@ CONTRACTS = {
          'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
         Path('build/race-timing-reset-contract'), 44),
     'race-weather-init-v1': Contract(
-        0x1CEA0, '_sub_0041CEA0', 'tests/race_setup/run_weather.py',
+        0x1CEA0, '_Race_InitWeather', 'tests/race_setup/run_weather.py',
         ('tests/race_setup/setup_cases.py', 'tests/race_setup/caller.c',
          'tests/font_scan/contract.py', 'tests/table_init/contract.py',
          'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py'),
@@ -1481,34 +1481,34 @@ CONTRACTS = {
          'tools/lisa_port_contract.py'),
         Path('build/lisa-particle-place-contract'), 41),
     'lisa-particle-hide-v1': Contract(
-        0x47150, '_sub_00447150', 'tests/point_particle/run_hide.py',
+        0x47150, '_Lisa_RemoveObjectFromCell', 'tests/point_particle/run_hide.py',
         ('tests/point_particle/visibility.py', 'tests/point_particle/caller.c',
          'tests/table_init/contract.py', 'tools/port_leaf_contract.py',
          'tools/lisa_port_contract.py'),
         Path('build/lisa-particle-hide-contract'), 42),
     'race-particle-1-v1': Contract(
-        0x2E2E0, '_sub_0042E2E0', 'tests/race_particles/run1.py',
+        0x2E2E0, '_Race_UpdateSpriteParticleType1', 'tests/race_particles/run1.py',
         ('tests/race_particles/contract.py', 'tests/race_particles/caller1.c',
          'tests/race_particles/caller.h', 'tests/font_scan/contract.py', 'tests/table_init/contract.py',
          'tools/port_harness_v2.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py',
          'tools/matching_core.py', 'tools/vendor_runtime.py', 'tools/windows_tracking.py'),
         Path('build/race-particle-1'), 43),
     'race-particle-4-v1': Contract(
-        0x2E5A0, '_sub_0042E5A0', 'tests/race_particles/run4.py',
+        0x2E5A0, '_Race_UpdateSpriteParticleType4', 'tests/race_particles/run4.py',
         ('tests/race_particles/contract.py', 'tests/race_particles/caller4.c',
          'tests/race_particles/caller.h', 'tests/font_scan/contract.py', 'tests/table_init/contract.py',
          'tools/port_harness_v2.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py',
          'tools/matching_core.py', 'tools/vendor_runtime.py', 'tools/windows_tracking.py'),
         Path('build/race-particle-4'), 43),
     'race-particle-8-v1': Contract(
-        0x2EA60, '_sub_0042EA60', 'tests/race_particles/run8.py',
+        0x2EA60, '_Race_UpdateMeshParticleType8', 'tests/race_particles/run8.py',
         ('tests/race_particles/contract.py', 'tests/race_particles/caller8.c',
          'tests/race_particles/caller.h', 'tests/font_scan/contract.py', 'tests/table_init/contract.py',
          'tools/port_harness_v2.py', 'tools/port_leaf_contract.py', 'tools/lisa_port_contract.py',
          'tools/matching_core.py', 'tools/vendor_runtime.py', 'tools/windows_tracking.py'),
         Path('build/race-particle-8'), 43),
     'race-point-particle-v1': Contract(
-        0x2E860, '_sub_0042E860', 'tests/point_particle/run_point.py',
+        0x2E860, '_Race_UpdatePointParticleType2', 'tests/point_particle/run_point.py',
         ('tests/point_particle/point.py', 'tests/point_particle/caller.c',
          'tests/font_scan/contract.py', 'tests/table_init/contract.py', 'tools/port_leaf_contract.py',
          'tools/lisa_port_contract.py'),
@@ -2045,7 +2045,7 @@ CONTRACTS = {
         ('tests/gfx_id_list/contract.py', 'tests/gfx_id_list/caller.c', 'tools/lisa_port_contract.py'),
         Path('build/gfx-id-list-contract'), 42),
     'hud-font-loader-v1': Contract(
-        0x1AC40, '_sub_0041AC40', 'tests/hud_fonts/run.py',
+        0x1AC40, '_Race_LoadHudFonts', 'tests/hud_fonts/run.py',
         ('tests/hud_fonts/contract.py', 'tests/hud_fonts/caller.c', 'tools/lisa_port_contract.py'),
         Path('build/hud-font-contract'), 42),
     'lisa-depth-buckets-v1': Contract(

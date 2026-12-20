@@ -27,7 +27,7 @@ for i, name in enumerate(('One', 'SmokeSpread', 'SmokeBias', 'Half', 'Fixed', 'G
                           'Chance', 'SparkSpread', 'SparkBias', 'VelocitySpread', 'Five',
                           'RotationSpread', 'RotationBias', 'BurstBias', 'Two', 'Zero')):
     DATA['_g_raceScenery' + name] = COEFF + 8*i
-CALLS = {'__ftol': FTOL, '_Random_GetUnitFloat': RNG, '_sub_00434380': PUBLISH}
+CALLS = {'__ftol': FTOL, '_Random_GetUnitFloat': RNG, '_Race_PublishSceneryParticle': PUBLISH}
 
 
 class Scenery(OriginalImage):
@@ -190,7 +190,7 @@ def fixtures():
 if __name__ == '__main__':
     oracle = Scenery()
     owner = 'decomp/src/race.c'
-    run_contract_v2('scenery-source-v1', owner, owner, '_sub_00434190',
+    run_contract_v2('scenery-source-v1', owner, owner, '_Race_UpdateSceneryParticles',
                     Path(__file__).with_name('caller.c'), oracle,
                     {'negative': ('g_raceParticleScratch.field_2c = 399;', '399', '398')},
                     emulated_entry=CANDIDATE, data_targets=DATA, runtime=oracle.runtime, targets=CALLS)

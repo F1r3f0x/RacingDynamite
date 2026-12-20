@@ -1,6 +1,6 @@
 {
   "rva": 291152,
-  "symbol": "sub_00447150",
+  "symbol": "Lisa_RemoveObjectFromCell",
   "owner": "decomp/src/lisa_object_visibility.c",
   "form": "c",
   "verdict": "accepted",
@@ -14,21 +14,21 @@
     "Cyclic or unbounded walks, arbitrary corrupt pointers, concurrent list changes and exception recovery."
   ],
   "fixtures": {
-    "tests/point_particle/run_hide.py": "f7c6fba9be44a0e0bdda332de0c6d134d952a8cd083cc31ad4d0ff3491b0d871",
+    "tests/point_particle/run_hide.py": "1570ad99d3a0784bddee79b91a1a107e042910d86e85d98aea69bccdb76a7440",
     "tests/point_particle/visibility.py": "85217f7d5dea48205ae01331320b9bed027114e57946f51a60c7e0584342584b",
-    "tests/point_particle/caller.c": "f39f2351680c697425ff206720003420c39b9c0da7173462fbd255a8fa7ff886",
+    "tests/point_particle/caller.c": "d08efd63f4ee7e4593407148e3c7ec50cd6d582e499e9d28e8d667cc1a0d8746",
     "tests/table_init/contract.py": "d9e5591ba57e48c49805d5afa77d5ddb3511f794fd4f631b3bea8a538000c4f3",
     "tools/port_leaf_contract.py": "d5557603cd72b6ebbf657f944021ca7abab3660e0a0e024dd99572ec48e6f1db",
     "tools/lisa_port_contract.py": "616d1cbbec197726a4441e4c611f6eb4f58babf8a8be234c28af5495c93cdc82"
   },
   "review": {
-    "commit": "6f2179bf00d4c49dca6a522b918f328660797b9e",
+    "commit": "45150c92bc81d1815958a1ca1e936721819859d9",
     "source_snapshot_kind": "tree",
-    "source_ref": "refs/candidates/port-point-particle/reviewed",
-    "result": "build/lisa-particle-hide-contract/6ae48be8154b4395b0ac89fdba8f5167/result.json",
-    "result_sha256": "0fcdc7f728234ec481bd0ca0657557d837db5552452f8e4ac706f3e6dc14a10c",
-    "owner_sha256": "27551a4e3bb48812e42ce70c435f4bd64f698ff86cecbe971268f829faa6c698",
-    "link_report_sha256": "05d0a202eb0d72d4cef48ca544c74187886210ae5a3cf4b306c88c9d12621347",
+    "source_ref": "refs/candidates/rename-small-and-race-v1",
+    "result": "build/lisa-particle-hide-contract/88816930ca09463c81204018575936c6/result.json",
+    "result_sha256": "8a32de4ec3ede037a3a4f10e8b8726ef16c5c20c2a760813af153e66d4a42658",
+    "owner_sha256": "209b4d5eb854c1477e1012e7146b5cd66efd0f9ceaa0df92b9ff011fc0d64b27",
+    "link_report_sha256": "b6f8dce9c04496db2136995069892bde2775574d5d96984d89de5909a102a6ff",
     "cases_sha256": "5318a5e61df3684284f1d6d091e86137f77e36f9867be97265a2fe1ed1b5e16a",
     "cases": 106,
     "mutation_detections": 27,
@@ -36,5 +36,6 @@
       "candidate": 0,
       "negative": 42
     }
-  }
+  },
+  "baseline_symbol": "sub_00447150"
 }

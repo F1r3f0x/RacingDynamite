@@ -5,7 +5,7 @@
 #include "surface.h"
 
 extern volatile int32_t g_weatherVoices525E50[2];
-extern void sub_00434840(void);
+extern void Race_UpdateWeatherGeometry(void);
 
 static int noop_set_palette(const unsigned char *rgb) { (void)rgb; return 0; }
 
@@ -34,7 +34,7 @@ int main(void)
     s_rain[1] = 4;
     s_snow[1] = 2;
 
-    sub_00434840();
+    Race_UpdateWeatherGeometry();
     if (s_rain[1] != 0 || s_snow[1] != 0) {
         return 86;
     }

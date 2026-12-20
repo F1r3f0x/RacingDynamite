@@ -1,7 +1,7 @@
 {
   "ground-query-v1": {
     "rva": "0x27dc0",
-    "coff_symbol": "_sub_00427DC0",
+    "coff_symbol": "_Race_QueryGroundSurface",
     "runner": "tests/ground_query/run.py",
     "fixtures": [
       "tests/ground_query/caller.c",

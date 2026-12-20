@@ -983,7 +983,7 @@ void Race_UpdateCameraSmoothing(int32_t delta_time)
     filter_step = racer->control_a8 * g_raceSmoothingTimeScale;
     response = g_raceSmoothingResponse;
     racer->filtered_b0 =
-        (filter_step * delta.value * response - racer->filtered_b0)
+        ((filter_step * response) * delta.value - racer->filtered_b0)
         * g_raceSmoothingBlend + racer->filtered_b0;
     /* Original immediate binary64 default, 0.3; no extra shared-table read. */
     factor.words[0] = 0x33333333u;
@@ -2198,21 +2198,21 @@ extern volatile int32_t g_raceSetting54F98C;
 extern volatile int32_t g_raceScreenSizeShadow563C6C;
 extern char g_raceTrackDisplayName5532A0[12];
 
-void sub_00418650(void);
+void Race_DrawLoadingScreen(void);
 
 extern uint8_t * volatile g_raceTrackShading527F74; /* VA 0x00527F74 */
 extern uint8_t * volatile g_raceTrackPositions553064; /* VA 0x00553064 */
 
 /* Windows asset-loading children require complete owned reconstructions. */
-extern void sub_00419A90(void);
-extern void sub_00419D10(void);
-extern void sub_0041AC40(void);
-extern void sub_0041AF70(void);
+extern void Race_LoadTrackPlacements(void);
+extern void Race_LoadTexturePages(void);
+extern void Race_LoadHudFonts(void);
+extern void Race_LoadHudOverlays(void);
 
-/* @original sub_00418DD0 (IGN_WIN.EXE @ 0x00418DD0, original source unknown)
+/* @original Race_LoadTrackAssets (IGN_WIN.EXE @ 0x00418DD0, original source unknown)
  * See tracking/behavior/0x18dd0.json for the scoped Windows comparison.
  */
-void sub_00418DD0(void)
+void Race_LoadTrackAssets(void)
 {
     char path[60];
     char picture_path[52];
@@ -2259,20 +2259,20 @@ void sub_00418DD0(void)
         g_gameGraphicsInitErrorFlag = 1;
         return;
     }
-    sub_00418650();
+    Race_DrawLoadingScreen();
     LOAD_TRACK_FILE("SHD", g_raceTrackShading527F74, 0x10000u);
     g_lisaActiveShadeTable = g_raceTrackShading527F74;
     LOAD_TRACK_FILE("TAB", g_pActiveTAB, 0x100u);
     Race_DrawLoadingProgress(5);
-    sub_00419A90();
+    Race_LoadTrackPlacements();
     Race_DrawLoadingProgress(12);
     Race_LoadMeshFiles();
     Race_DrawLoadingProgress(18);
-    sub_00419D10();
+    Race_LoadTexturePages();
     Race_DrawLoadingProgress(25);
     LOAD_TRACK_FILE("POS", g_raceTrackPositions553064, 0u);
-    sub_0041AC40();
-    sub_0041AF70();
+    Race_LoadHudFonts();
+    Race_LoadHudOverlays();
     Race_DrawLoadingProgress(30);
 #undef LOAD_TRACK_FILE
 }
@@ -2281,11 +2281,11 @@ void sub_00418DD0(void)
 #define RACE_PLAYER_WORD(offset) (*(volatile int32_t *)(uintptr_t)((uint32_t)(uintptr_t)g_pGamePlayers + (uint32_t)(offset)))
 #define RACE_PLAYER_BYTE(offset) (*(volatile uint8_t *)(uintptr_t)((uint32_t)(uintptr_t)g_pGamePlayers + (uint32_t)(offset)))
 
-/* @original sub_00419260 (IGN_WIN.EXE @ 0x00419260, original source unknown)
+/* @original Race_LoadSavedSettings (IGN_WIN.EXE @ 0x00419260, original source unknown)
  * Race_LoadStage1 supplies zeroed player records. The file length and
  * player count are trusted, including the original unchecked writes.
  */
-void sub_00419260(void)
+void Race_LoadSavedSettings(void)
 {
     int file, size;
     int32_t mode, index, count, track, converted;
@@ -2449,8 +2449,8 @@ void Race_LoadStage1(void)
     if (!players)
         Mem_FatalOutOfMemory();
     g_IsSplitScreen = 0;
-    sub_00419260();
-    sub_00418DD0();
+    Race_LoadSavedSettings();
+    Race_LoadTrackAssets();
 }
 
 /*
@@ -2458,19 +2458,19 @@ void Race_LoadStage1(void)
  * @fidelity EXACT
  */
 void Race_LoadStage2(void) {
-    sub_0041B360();
-    sub_00416250();
-    sub_00418A60(34);
-    sub_0041B400();
-    sub_00418A60(40);
-    sub_0041D190();
-    sub_00418A60(46);
-    sub_0041E740();
-    sub_00418A60(52);
-    sub_0041F9B0();
-    sub_00418A60(60);
+    Race_InitTrackSegments();
+    Race_BuildRoadSequence();
+    Race_DrawLoadingProgress(34);
+    Race_InitTransparencyTable();
+    Race_DrawLoadingProgress(40);
+    Race_SetupVehicles();
+    Race_DrawLoadingProgress(46);
+    Race_InitVehicleConfigs();
+    Race_DrawLoadingProgress(52);
+    Race_InitSoundSystem();
+    Race_DrawLoadingProgress(60);
     Race_InitSceneAndCars();
-    sub_00418A60(70);
+    Race_DrawLoadingProgress(70);
 }
 
 extern volatile uint8_t g_variable5531D0[176];
@@ -2488,10 +2488,10 @@ char g_raceLocalizedTrackNames494AE0[6][7][15] = {
 }; /* VA 0x00494AE0 */
 #pragma data_seg()
 
-/* @original sub_00418650 (IGN_WIN.EXE @ 0x00418650, original source unknown)
+/* @original Race_DrawLoadingScreen (IGN_WIN.EXE @ 0x00418650, original source unknown)
  * Compose the track title on the picture, then prepare both progress strips.
  */
-void sub_00418650(void)
+void Race_DrawLoadingScreen(void)
 {
     int32_t index, pixels, track_width, loading_width;
     Point2D position;
@@ -2587,8 +2587,8 @@ void Race_LoadStage3(void)
     volatile int32_t mode, phase;
     unsigned int i;
 
-    sub_004356D0();
-    sub_00414E40();
+    PosAnim_PrepareKeyframes();
+    Race_LoadTrackSplines();
     Race_DrawLoadingProgress(75);
     for (i = 0; i < sizeof(g_variable5531D0) / sizeof(*controls); ++i)
         controls[i] = 0;
@@ -2597,11 +2597,11 @@ void Race_LoadStage3(void)
     Race_DrawLoadingProgress(78);
     Race_InitHudAssets();
     Race_DrawLoadingProgress(81);
-    sub_0041FE60();
+    Race_ResetState();
     Race_DrawLoadingProgress(84);
     Race_InitTrackModelGroups();
     Race_DrawLoadingProgress(90);
-    sub_00420240();
+    Race_LoadGhostData();
     Race_DrawLoadingProgress(95);
 
     sprintf(path, g_sceneSurfaceFormat, g_variable553790, g_variable552F40);
@@ -2906,7 +2906,7 @@ void Race_InitSceneryObjects(void)
         if (!g_pSceneryObjectDescriptors)
             Mem_FatalOutOfMemory();
     }
-    sub_0041CEA0();
+    Race_InitWeather();
 }
 
 /* Windows spatial sound state, shared with the eventual migrated FX owner. */
@@ -3130,11 +3130,11 @@ extern uint8_t * volatile g_raceBoomTexture553108; /* VA00553108 */
 extern uint8_t * volatile g_raceExSmokeTexture55310C; /* VA0055310C */
 extern uint8_t * volatile g_raceTextureEnd553110; /* VA00553110 */
 
-/* @original sub_00419D10 (IGN_WIN.EXE @ 0x00419D10, original source unknown)
+/* @original Race_LoadTexturePages (IGN_WIN.EXE @ 0x00419D10, original source unknown)
  * Behavioral review: tracking/behavior/0x19d10.json
  * Semantic identity: Texture_LoadAllPages. Two-pass, 64KB-aligned texture load.
  */
-void sub_00419D10(void)
+void Race_LoadTexturePages(void)
 {
     char path[52];
     char name[52];
@@ -3253,17 +3253,17 @@ void sub_00419D10(void)
 }
 
 /* Complete effects closure; original source boundaries are unknown. */
-extern void __cdecl sub_0042BC80(void);
-extern void __cdecl sub_004333E0(void);
-extern void __cdecl sub_004338D0(void);
-extern void __cdecl sub_00433F90(void);
+extern void __cdecl Race_UpdateVehicleEffects(void);
+extern void __cdecl Race_SpawnDirtParticles(void);
+extern void __cdecl Race_SpawnLandingPuffParticles(void);
+extern void __cdecl Race_SpawnTireSmokeParticles(void);
 
-/* @original sub_0042BC20 (IGN_WIN.EXE @ 0x0042BC20, original source unknown)
+/* @original Race_DispatchVehicleEffects (IGN_WIN.EXE @ 0x0042BC20, original source unknown)
  * Capture the selector before scaling to recover the native one-save schedule.
  * Keep wrapped32-bit address arithmetic and conditional field-read/call order.
  * See windows_race_effects_dispatch.md.
  */
-void sub_0042BC20(void)
+void Race_DispatchVehicleEffects(void)
 {
     uint32_t offset = (uint32_t)g_ActiveVehicleIndex;
     uint32_t records = (uint32_t)g_pGameRacerStates;
@@ -3272,10 +3272,10 @@ void sub_0042BC20(void)
     if (disabled == 0 &&
         *(const volatile int32_t *)(racer + 0x358u) == 0 &&
         *(const volatile int32_t *)(racer + 0x35cu) == 0) {
-        sub_0042BC80();
-        sub_004333E0();
-        sub_004338D0();
-        sub_00433F90();
+        Race_UpdateVehicleEffects();
+        Race_SpawnDirtParticles();
+        Race_SpawnLandingPuffParticles();
+        Race_SpawnTireSmokeParticles();
     }
 }
 
@@ -3303,11 +3303,11 @@ extern const volatile double g_raceSmokeGrowthRange;
 extern const volatile double g_raceSmokeGrowthScale;
 extern const volatile double g_raceParticleFarTime;
 
-/* @original sub_00434380 (IGN_WIN.EXE @ 0x00434380, original source unknown)
+/* @original Race_PublishSceneryParticle (IGN_WIN.EXE @ 0x00434380, original source unknown)
  * Publish into the first free slot, or displace a lower-priority particle.
  * Preserve wrapped distances, including the negative magnitude of INT_MIN.
  */
-uint32_t sub_00434380(const SceneryParticle *particle)
+uint32_t Race_PublishSceneryParticle(const SceneryParticle *particle)
 {
     const volatile SceneryParticle *input = particle;
     const volatile SceneryParticle *pool = g_SceneryParticles;
@@ -3399,9 +3399,9 @@ uint32_t sub_00434380(const SceneryParticle *particle)
     return slot;
 }
 
-/* @original sub_00433F90 (IGN_WIN.EXE @ 0x00433F90, original source unknown)
+/* @original Race_SpawnTireSmokeParticles (IGN_WIN.EXE @ 0x00433F90, original source unknown)
  * Emit tire smoke from the first valid rear surface. */
-void sub_00433F90(void)
+void Race_SpawnTireSmokeParticles(void)
 {
     uint32_t offset = (uint32_t)g_ActiveVehicleIndex * 0x484cu;
     const volatile uint8_t *racer = g_pGameRacerStates + offset;
@@ -3454,7 +3454,7 @@ void sub_00433F90(void)
     smoke->field_58 = 100;
     smoke->field_54 = 0;
     /* The publisher copies the last two words from the previous scratch contents. */
-    sub_00434380((const SceneryParticle *)smoke);
+    Race_PublishSceneryParticle((const SceneryParticle *)smoke);
 }
 
 const volatile double g_raceSmokeMinimumSpeed = 20.0; /* VA0047A3E8 */
@@ -3517,10 +3517,10 @@ extern const volatile double g_raceEffectAngleScale;
 extern int32_t g_raceEffectFrames498118[9][4];
 typedef char RaceEffectFrameView144[(sizeof(g_raceEffectFrames498118) == 144) ? 1 : -1];
 
-/* @original sub_00444450 (IGN_WIN.EXE @ 0x00444450, original source unknown)
+/* @original Race_SpawnPeriodicExhaustParticles (IGN_WIN.EXE @ 0x00444450, original source unknown)
  * Pure C behavioral port of periodic exhaust/smoke particle spawner.
  */
-void sub_00444450(void)
+void Race_SpawnPeriodicExhaustParticles(void)
 {
     int32_t pass;
 
@@ -3569,7 +3569,7 @@ void sub_00444450(void)
         g_raceParticleScratch.life = (int32_t)(*(const volatile double *)(racer + 0x110) * g_raceEffectAngleScale);
         g_raceParticleScratch.field_54 = 0;
         g_raceParticleScratch.field_58 = 50;
-        sub_00434380((SceneryParticle *)&g_raceParticleScratch);
+        Race_PublishSceneryParticle((SceneryParticle *)&g_raceParticleScratch);
     }
 }
 
@@ -3701,13 +3701,13 @@ typedef char RaceTransitionFrameRow16[(sizeof(g_raceTransitionBaseFrame) == 16) 
         TRANSITION_ROTATION(); \
         output[22] = 50; \
         output[21] = 0; \
-        sub_00434380((const SceneryParticle *)&g_raceParticleScratch); \
+        Race_PublishSceneryParticle((const SceneryParticle *)&g_raceParticleScratch); \
     }
 
-/* @original sub_00443640 (IGN_WIN.EXE @ 0x00443640, original source unknown)
+/* @original Race_UpdateVehicleTransition (IGN_WIN.EXE @ 0x00443640, original source unknown)
  * @fidelity EXACT
  */
-void sub_00443640(void)
+void Race_UpdateVehicleTransition(void)
 {
     const volatile uint8_t *racer;
     volatile uint32_t *output = (volatile uint32_t *)&g_raceParticleScratch;
@@ -3744,7 +3744,7 @@ void sub_00443640(void)
         TRANSITION_ROTATION();
         output[22] = 26;
         output[21] = 0;
-        sub_00434380((const SceneryParticle *)&g_raceParticleScratch);
+        Race_PublishSceneryParticle((const SceneryParticle *)&g_raceParticleScratch);
     } while (--count);
 
     TRANSITION_SELECT_RACER();
@@ -3777,7 +3777,7 @@ void sub_00443640(void)
             TRANSITION_ROTATION();
             output[22] = 50;
             output[21] = 0;
-            sub_00434380((const SceneryParticle *)&g_raceParticleScratch);
+            Race_PublishSceneryParticle((const SceneryParticle *)&g_raceParticleScratch);
         } while (--count);
     }
     player_offset = (uint32_t)g_ActiveVehicleIndex * 76u;
@@ -3809,7 +3809,7 @@ void sub_00443640(void)
         TRANSITION_ROTATION();
         output[21] = 0;
         output[22] = 2;
-        sub_00434380((const SceneryParticle *)&g_raceParticleScratch);
+        Race_PublishSceneryParticle((const SceneryParticle *)&g_raceParticleScratch);
     }
     player_offset = (uint32_t)g_ActiveVehicleIndex * 76u;
     if (*(const volatile int32_t *)((uint32_t)g_pGamePlayers + player_offset) == 8) {
@@ -3858,10 +3858,10 @@ typedef char RaceTransitionRecoveryView96[(sizeof(g_raceTransitionRecovery) == 9
         *(volatile int32_t *)(racer + 0x544u) = handle; \
     } while (0)
 
-/* @original sub_00442EC0 (IGN_WIN.EXE @ 0x00442EC0, original source unknown)
+/* @original Race_UpdateVehicleTransitionParent (IGN_WIN.EXE @ 0x00442EC0, original source unknown)
  * @fidelity EXACT
  */
-void sub_00442EC0(void)
+void Race_UpdateVehicleTransitionParent(void)
 {
     volatile uint8_t *racer, *camera;
     const volatile uint8_t *player;
@@ -3874,7 +3874,7 @@ void sub_00442EC0(void)
 
     TRANSITION_PARENT_RACER();
     if (*(const volatile int32_t *)(racer + 0x550u) == 1) {
-        sub_00443320();
+        Race_PlayAttachedBurstVoice();
         TRANSITION_PARENT_RACER();
         handle = *(const volatile int32_t *)(racer + 0x544u);
         if (handle != 0) {
@@ -3951,7 +3951,7 @@ void sub_00442EC0(void)
         }
     }
     TRANSITION_PARENT_RACER();
-    if (*(const volatile int32_t *)(racer + 0x53cu) > 0) sub_00443640();
+    if (*(const volatile int32_t *)(racer + 0x53cu) > 0) Race_UpdateVehicleTransition();
 }
 #undef TRANSITION_PARENT_RACER
 #undef TRANSITION_PARENT_SOUND
@@ -3967,11 +3967,11 @@ typedef char RaceGearCurveView400[(sizeof(g_raceGearCurveOne) == 400) ? 1 : -1];
 typedef char RaceTorqueModel1200[(sizeof(g_raceTorqueCurves[0]) == 1200) ? 1 : -1];
 typedef char RaceTorqueView13200[(sizeof(g_raceTorqueCurves) == 13200) ? 1 : -1];
 
-/* @original sub_00444E20 (IGN_WIN.EXE @ 0x00444E20, original source unknown)
+/* @original Race_SelectAutomaticGear (IGN_WIN.EXE @ 0x00444E20, original source unknown)
  * Behavioral review: tracking/behavior/0x44e20.json
  */
 /* Model-zero torque rows select the gear; live counter/root phases gate publication. */
-void sub_00444E20(int32_t player_index)
+void Race_SelectAutomaticGear(int32_t player_index)
 {
     enum { camera_stride = 464, racer_stride = 18508, player_stride = 76,
         speed_offset = 0x98, angle_offset = 0x90, gear_offset = 0x27c,
@@ -4056,12 +4056,12 @@ const volatile double g_raceSurfaceVoiceVolumeScale = 0.01; /* VA0047ACB8 */
 extern int32_t g_raceSurfaceVoiceRates[9];
 typedef char RaceSurfaceVoiceRateView36[(sizeof(g_raceSurfaceVoiceRates) == 36) ? 1 : -1];
 
-/* @original sub_00444FA0 (IGN_WIN.EXE @ 0x00444FA0, original source unknown)
+/* @original Race_UpdateSurfaceVoice (IGN_WIN.EXE @ 0x00444FA0, original source unknown)
  * Pure C port preserving the mute path, cinematic/split-screen gates,
  * second-listener X-twice read, selector 9->4 wrap, high-only volume clamp,
  * and ordered voice updates. See windows_attached_burst_voice_native.md.
  */
-void sub_00444FA0(void)
+void Race_UpdateSurfaceVoice(void)
 {
     int32_t active, i, dx, dz, dist_sq, factor, factor2, selector, freq, vol;
     uint8_t *racer, *leader;
@@ -4221,10 +4221,10 @@ const volatile double g_raceEngineVoiceGhostVolumeScale = 35000.0; /* VA0047ACF8
     } \
 } while (0)
 
-/* @original sub_004452C0 (IGN_WIN.EXE @ 0x004452C0, original source unknown)
+/* @original Race_UpdateEngineVoice (IGN_WIN.EXE @ 0x004452C0, original source unknown)
  * Pure C engine and optional ghost voice update.
  */
-void sub_004452C0(void)
+void Race_UpdateEngineVoice(void)
 {
     const volatile uint8_t *racer, *base;
     volatile SoundVoice *voice;
@@ -4481,10 +4481,10 @@ typedef char RacePowertrainDivisors32[(sizeof(g_racePowertrainStyleDivisors) == 
 } while (0)
 #define POWERTRAIN_WORD(p, n) (*(volatile int32_t *)((p) + (n)))
 
-/* @original sub_00442670 (IGN_WIN.EXE @ 0x00442670, original source unknown)
+/* @original Race_UpdateVehiclePowertrain (IGN_WIN.EXE @ 0x00442670, original source unknown)
  * Pure C behavioral port of vehicle powertrain torque/force/RPM update.
  */
-void sub_00442670(int32_t throttle, int32_t mode)
+void Race_UpdateVehiclePowertrain(int32_t throttle, int32_t mode)
 {
     volatile uint8_t *racer, *player, *camera;
     const volatile int16_t *curve;
@@ -4698,10 +4698,10 @@ typedef char RaceControlCache176[(sizeof(g_variable5531D0) == 176) ? 1 : -1];
         converted = Race_PlaySpatialSound(0, (GROUP), (SAMPLE), 0, (VOLUME), 22000, 0, _sx, _sz); \
     } while (0)
 
-/* @original sub_00442030 (IGN_WIN.EXE @ 0x00442030, original source unknown)
+/* @original Race_ApplyVehicleControlSink (IGN_WIN.EXE @ 0x00442030, original source unknown)
  * Pure C behavioral port of vehicle control sink.
  */
-void sub_00442030(uint32_t first, uint32_t second, int32_t steering, int32_t action)
+void Race_ApplyVehicleControlSink(uint32_t first, uint32_t second, int32_t steering, int32_t action)
 {
     volatile uint8_t *racer, *player, *camera;
     volatile uint32_t *cache;
@@ -4726,18 +4726,18 @@ void sub_00442030(uint32_t first, uint32_t second, int32_t steering, int32_t act
     }
     CONTROL_RACER();
     if (CONTROL_WORD(racer, 0x27c) > 0) {
-        sub_00442670((int32_t)first, 1);
+        Race_UpdateVehiclePowertrain((int32_t)first, 1);
     } else {
         CONTROL_PLAYER();
         if (CONTROL_WORD(player, 12) == 0) converted = (int32_t)(0u - first);
         else converted = (int32_t)(0u - second);
-        sub_00442670(converted, 0);
+        Race_UpdateVehiclePowertrain(converted, 0);
     }
-    sub_00442EC0();
+    Race_UpdateVehicleTransitionParent();
     CONTROL_PLAYER();
-    if (CONTROL_WORD(player, 0) == 8) sub_00444450();
-    sub_00444FA0();
-    sub_004452C0();
+    if (CONTROL_WORD(player, 0) == 8) Race_SpawnPeriodicExhaustParticles();
+    Race_UpdateSurfaceVoice();
+    Race_UpdateEngineVoice();
     CONTROL_PLAYER();
     if (CONTROL_WORD(player, 12) == 0) {
         Race_UpdateVehicleCamera((int32_t)second);
@@ -4800,7 +4800,7 @@ control_acceleration:
             CONTROL_WORD(racer, 0x53c) = 1;
             CONTROL_RACER();
             CONTROL_WORD(racer, 0x548) = 0;
-            sub_00443320();
+            Race_PlayAttachedBurstVoice();
             CONTROL_RACER();
             converted = CONTROL_WORD(racer, 0x544);
             if (converted != 0) {
@@ -4820,7 +4820,7 @@ control_cooldown:
         CONTROL_WORD(racer, 0x53c) = 2;
         CONTROL_RACER();
         CONTROL_WORD(racer, 0x548) = 0;
-        sub_00443320();
+        Race_PlayAttachedBurstVoice();
         CONTROL_RACER();
         converted = CONTROL_WORD(racer, 0x544);
         if (converted != 0) {
@@ -4887,8 +4887,8 @@ typedef char RaceParticleErrorLayout[(sizeof(RaceParticleErrorText) == 248 &&
     offsetof(RaceParticleErrorText, water_splash) == 0xb4 &&
     offsetof(RaceParticleErrorText, weather) == 0xd8) ? 1 : -1];
 
-/* @original sub_0042E860 (IGN_WIN.EXE @ 0x0042E860) */
-void sub_0042E860(SceneryParticle *particle, int32_t slot)
+/* @original Race_UpdatePointParticleType2 (IGN_WIN.EXE @ 0x0042E860) */
+void Race_UpdatePointParticleType2(SceneryParticle *particle, int32_t slot)
 {
     volatile SceneryParticle *p = particle;
     uint32_t offset = (uint32_t)slot * sizeof(LisaObjectDescriptor);
@@ -4962,7 +4962,7 @@ void sub_0042E860(SceneryParticle *particle, int32_t slot)
     age = (int32_t)((uint32_t)p->rot_x + 1);
     p->rot_x = age;
     if (lifetime <= age) {
-        sub_00447150((uint8_t *)POINT_DESCRIPTOR());
+        Lisa_RemoveObjectFromCell((uint8_t *)POINT_DESCRIPTOR());
         p->type = 0;
     }
     p->field_24 = (int32_t)((uint32_t)size + growth);
@@ -4978,10 +4978,10 @@ const volatile double g_raceSpriteParticleScale = 0.0009765625; /* VA0047A0E8 */
 #define SPRITE_UV(index) ((int32_t)(*(const volatile uint32_t *)( \
     (uintptr_t)p->rot_z + (uint32_t)frame * 16u + (index) * 4u) << 8))
 
-/* @original sub_0042E2E0 (IGN_WIN.EXE @ 0x0042E2E0)
+/* @original Race_UpdateSpriteParticleType1 (IGN_WIN.EXE @ 0x0042E2E0)
  * @fidelity ADAPTED
  */
-void sub_0042E2E0(SceneryParticle *particle, int32_t slot)
+void Race_UpdateSpriteParticleType1(SceneryParticle *particle, int32_t slot)
 {
     volatile SceneryParticle *p = particle;
     uint32_t offset = (uint32_t)slot * sizeof(LisaObjectDescriptor);
@@ -5069,15 +5069,15 @@ void sub_0042E2E0(SceneryParticle *particle, int32_t slot)
     age = (int32_t)((uint32_t)p->field_54 + 1);
     p->field_54 = age;
     if (age >= lifetime) {
-        sub_00447150((uint8_t *)PARTICLE_DESCRIPTOR());
+        Lisa_RemoveObjectFromCell((uint8_t *)PARTICLE_DESCRIPTOR());
         p->type = 0;
     }
 }
 
-/* @original sub_0042E5A0 (IGN_WIN.EXE @ 0x0042E5A0)
+/* @original Race_UpdateSpriteParticleType4 (IGN_WIN.EXE @ 0x0042E5A0)
  * @fidelity ADAPTED
  */
-void sub_0042E5A0(SceneryParticle *particle, int32_t slot)
+void Race_UpdateSpriteParticleType4(SceneryParticle *particle, int32_t slot)
 {
     volatile SceneryParticle *p = particle;
     uint32_t offset = (uint32_t)slot * sizeof(LisaObjectDescriptor);
@@ -5167,7 +5167,7 @@ void sub_0042E5A0(SceneryParticle *particle, int32_t slot)
     lifetime = p->field_40;
     p->field_3c = age;
     if (age >= lifetime) {
-        sub_00447150((uint8_t *)PARTICLE_DESCRIPTOR());
+        Lisa_RemoveObjectFromCell((uint8_t *)PARTICLE_DESCRIPTOR());
         p->type = 0;
     }
 }
@@ -5177,10 +5177,10 @@ void sub_0042E5A0(SceneryParticle *particle, int32_t slot)
 #include "race_particle_billboards.h"
 const volatile double g_raceBillboardPointScale = 0.0009765625; /* VA0047A0F8 */
 
-/* @original sub_0042EA60 (IGN_WIN.EXE @ 0x0042EA60)
+/* @original Race_UpdateMeshParticleType8 (IGN_WIN.EXE @ 0x0042EA60)
  * @fidelity ADAPTED
  */
-void sub_0042EA60(SceneryParticle *particle, int32_t slot)
+void Race_UpdateMeshParticleType8(SceneryParticle *particle, int32_t slot)
 {
     volatile SceneryParticle *p = particle;
     uint32_t offset = (uint32_t)slot * sizeof(LisaObjectDescriptor);
@@ -5271,7 +5271,7 @@ void sub_0042EA60(SceneryParticle *particle, int32_t slot)
     age = (int32_t)((uint32_t)p->field_48 + 1);
     p->field_48 = age;
     if (age >= lifetime) {
-        sub_00447150((uint8_t *)PARTICLE_DESCRIPTOR());
+        Lisa_RemoveObjectFromCell((uint8_t *)PARTICLE_DESCRIPTOR());
         p->type = 0;
     }
     p->field_24 = (int32_t)((uint32_t)size + growth);
@@ -5279,12 +5279,12 @@ void sub_0042EA60(SceneryParticle *particle, int32_t slot)
 
 #undef PARTICLE_DESCRIPTOR
 
-/* @original sub_00431D00 (IGN_WIN.EXE @ 0x00431D00, original source unknown)
+/* @original Race_UpdateSnapshotQuadParticleType9 (IGN_WIN.EXE @ 0x00431D00, original source unknown)
  * Behavioral review: tracking/behavior/0x31d00.json
  * Snapshot type9 geometry/anchor/animation before callbacks; retain live UV reads.
  */
 /* Complete type9 snapshot-quad update. */
-void sub_00431D00(SceneryParticle *particle, int32_t slot)
+void Race_UpdateSnapshotQuadParticleType9(SceneryParticle *particle, int32_t slot)
 {
     /* Type9 view of the existing packet; no new backing is allocated. */
     typedef struct SnapshotQuadParticle {
@@ -5418,7 +5418,7 @@ void sub_00431D00(SceneryParticle *particle, int32_t slot)
     if (age >= lifetime) {
         descriptor = (volatile LisaObjectDescriptor *)
             ((uintptr_t)g_pSceneryObjectDescriptors + descriptor_offset);
-        sub_00447150((uint8_t *)descriptor);
+        Lisa_RemoveObjectFromCell((uint8_t *)descriptor);
         p->type = 0;
     }
     p->age = age;
@@ -5426,11 +5426,11 @@ void sub_00431D00(SceneryParticle *particle, int32_t slot)
 }
 
 #include "race_particle_fading_quad.h"
-/* @original sub_00432BB0 (IGN_WIN.EXE @ 0x00432BB0, original source unknown)
+/* @original Race_UpdateAttachedSpriteParticleType11 (IGN_WIN.EXE @ 0x00432BB0, original source unknown)
  * Behavioral review: tracking/behavior/0x32bb0.json
  * Type11 racer-attached sprite; preserve cached angles and live descriptor roots.
  */
-void sub_00432BB0(SceneryParticle *particle, int32_t slot)
+void Race_UpdateAttachedSpriteParticleType11(SceneryParticle *particle, int32_t slot)
 {
     typedef struct AttachedParticle {
         int32_t type, racer_index;
@@ -5524,7 +5524,7 @@ void sub_00432BB0(SceneryParticle *particle, int32_t slot)
     age = (int32_t)((uint32_t)age + 1u);
     if (age >= lifetime) {
         descriptor = (volatile LisaObjectDescriptor *)((uint8_t *)g_pSceneryObjectDescriptors + descriptor_offset);
-        sub_00447150((uint8_t *)descriptor);
+        Lisa_RemoveObjectFromCell((uint8_t *)descriptor);
         p->type = 0;
     }
     p->angle_x = angles[0];
@@ -5578,10 +5578,10 @@ typedef char RaceLightningError34[(sizeof(g_raceParticleErrors.lightning) == 34)
 #define LIGHTNING_DESCRIPTOR() ((volatile LisaObjectDescriptor *)((uint32_t)g_pSceneryObjectDescriptors + (uint32_t)slot * 32u))
 const double g_raceLightningFade[6] = {0.4, 0.8, 0.4, 0.0, 0.5, 0.5};
 
-/* @original sub_00430300 (IGN_WIN.EXE @ 0x00430300, original source unknown)
+/* @original Race_UpdatePaletteParticleType6 (IGN_WIN.EXE @ 0x00430300, original source unknown)
  * Type 6 stores age and lifetime in the Y and Z velocity fields.
  */
-void sub_00430300(SceneryParticle *particle, int32_t slot)
+void Race_UpdatePaletteParticleType6(SceneryParticle *particle, int32_t slot)
 {
     volatile SceneryParticle *p = particle;
     volatile LisaObjectDescriptor *descriptor;
@@ -5612,7 +5612,7 @@ void sub_00430300(SceneryParticle *particle, int32_t slot)
             g_raceParticleScratch.field_2c = 1;
             g_raceParticleScratch.rot_x = 0;
             g_raceParticleScratch.rot_y = 15;
-            sub_00434380((const SceneryParticle *)&g_raceParticleScratch);
+            Race_PublishSceneryParticle((const SceneryParticle *)&g_raceParticleScratch);
         } while (--i != 0);
         i = 4;
         do {
@@ -5640,7 +5640,7 @@ void sub_00430300(SceneryParticle *particle, int32_t slot)
             g_raceParticleScratch.rot_y = 0x1000;
             g_raceParticleScratch.rot_z = (int32_t)g_raceEffectFrames498118;
             g_raceParticleScratch.field_58 = 50;
-            sub_00434380((const SceneryParticle *)&g_raceParticleScratch);
+            Race_PublishSceneryParticle((const SceneryParticle *)&g_raceParticleScratch);
         } while (--i != 0);
         g_resetWord5285D0 = 1;
     }
@@ -5674,7 +5674,7 @@ void sub_00430300(SceneryParticle *particle, int32_t slot)
     }
     age = (int32_t)((uint32_t)age + 1u);
     if (age >= lifetime) {
-        sub_00447150((uint8_t *)LIGHTNING_DESCRIPTOR());
+        Lisa_RemoveObjectFromCell((uint8_t *)LIGHTNING_DESCRIPTOR());
         p->type = 0;
         g_resetWord5285D0 = 0;
     }
@@ -5750,10 +5750,10 @@ typedef char RaceMovingFrames240[(sizeof(g_raceMovingFrames) == 240) ? 1 : -1];
     if (!(angle >= g_raceMovingZero)) angle += g_raceMovingFullTurn; \
 } while (0)
 
-/* @original sub_0042ED60 (IGN_WIN.EXE @ 0x0042ED60, original source unknown)
+/* @original Race_UpdateMovingParticleType3 (IGN_WIN.EXE @ 0x0042ED60, original source unknown)
  * Behavioral review: tracking/behavior/0x2ed60.json
  */
-void sub_0042ED60(SceneryParticle *particle, int32_t slot)
+void Race_UpdateMovingParticleType3(SceneryParticle *particle, int32_t slot)
 {
     volatile SceneryParticle *p = particle;
     volatile SceneryParticle *effect = &g_raceParticleScratch;
@@ -5788,20 +5788,20 @@ void sub_0042ED60(SceneryParticle *particle, int32_t slot)
     if (age == 0) {
         descriptor = MOVING_DESCRIPTOR(g_pRaceCarDescriptors5DB02C, descriptor_offset);
         if (descriptor->runtime_state != 0)
-            sub_00447150((uint8_t *)descriptor);
+            Lisa_RemoveObjectFromCell((uint8_t *)descriptor);
         for (i = 0; i < 4; ++i) {
             descriptor = MOVING_DESCRIPTOR(g_pRaceWheelDescriptors552FBC, wheel_offset + i * 32u);
             if (descriptor->runtime_state != 0)
-                sub_00447150((uint8_t *)descriptor);
+                Lisa_RemoveObjectFromCell((uint8_t *)descriptor);
         }
         descriptor = MOVING_DESCRIPTOR(g_pRaceShadowDescriptors552F20, descriptor_offset);
         if (descriptor->runtime_state != 0 && g_raceObjectUpdateSuppression54F930 == 0)
-            sub_00447150((uint8_t *)descriptor);
+            Lisa_RemoveObjectFromCell((uint8_t *)descriptor);
         if (*(volatile int32_t *)((uint32_t)g_pGamePlayers + (uint32_t)index * 76u) == 7 &&
             g_raceObjectUpdateSuppression54F930 == 0) {
             descriptor = MOVING_DESCRIPTOR(g_pRaceModel7Descriptors552F70, descriptor_offset);
             if (descriptor->runtime_state != 0)
-                sub_00447150((uint8_t *)descriptor);
+                Lisa_RemoveObjectFromCell((uint8_t *)descriptor);
         }
         /* Copy the three position pairs, then yaw, high word first. */
         for (i = 0; i < 24; i += 8) {
@@ -5835,7 +5835,7 @@ void sub_0042ED60(SceneryParticle *particle, int32_t slot)
         effect->rot_y = 0; effect->field_3c = 0;
         effect->field_2c = 614; effect->rot_x = 0x89800;
         effect->rot_z = (int32_t)g_raceMovingFrames; effect->field_40 = 26;
-        sub_00434380((const SceneryParticle *)effect);
+        Race_PublishSceneryParticle((const SceneryParticle *)effect);
         i = 15;
         do {
             effect->pos_x = x; effect->pos_y = y; effect->pos_z = z; effect->type = 5;
@@ -5861,7 +5861,7 @@ void sub_0042ED60(SceneryParticle *particle, int32_t slot)
                  g_raceMovingHalfRange) * g_raceMovingFixedScale);
             effect->field_3c = 0; effect->field_48 = 0;
             effect->field_40 = 1; effect->field_44 = 1; effect->field_4c = 60;
-            sub_00434380((const SceneryParticle *)effect);
+            Race_PublishSceneryParticle((const SceneryParticle *)effect);
         } while (--i != 0);
         Race_PlaySpatialSound(0, 2, 4, 0, 0xe000, 22000, 0,
                               (float)(x / 1024), (float)(z / 1024));
@@ -5885,7 +5885,7 @@ void sub_0042ED60(SceneryParticle *particle, int32_t slot)
              g_raceMovingFlareBias) * g_raceMovingFixedScale);
         effect->rot_y = 0; effect->field_3c = 0;
         effect->rot_z = (int32_t)g_raceMovingFrames; effect->field_40 = 26;
-        sub_00434380((const SceneryParticle *)effect);
+        Race_PublishSceneryParticle((const SceneryParticle *)effect);
     }
 
     draw = Random_GetUnitFloat();
@@ -5913,7 +5913,7 @@ void sub_0042ED60(SceneryParticle *particle, int32_t slot)
         effect->field_44 = 0; effect->field_48 = 0;
         effect->field_4c = 0; effect->life = 0;
         effect->field_54 = 0; effect->field_58 = 79;
-        sub_00434380((const SceneryParticle *)effect);
+        Race_PublishSceneryParticle((const SceneryParticle *)effect);
     }
     if (age <= 20) {
         draw = Random_GetUnitFloat();
@@ -5931,7 +5931,7 @@ void sub_0042ED60(SceneryParticle *particle, int32_t slot)
                 Random_GetUnitFloat() * g_raceMovingAngleRange * g_raceMovingFixedScale);
             effect->vel_y = 0; effect->vel_z = 0;
             effect->drag = 0x2800; effect->field_24 = 60; effect->gravity = 0;
-            sub_00434380((const SceneryParticle *)effect);
+            Race_PublishSceneryParticle((const SceneryParticle *)effect);
         } while (--i != 0);
         racer = MOVING_RACER();
         sound_z = (int32_t)MOVING_DOUBLE(racer, 16);
@@ -6007,7 +6007,7 @@ void sub_0042ED60(SceneryParticle *particle, int32_t slot)
         /* Only X and Z use the easing curve. Keep each lookup product live. */
         step = MOVING_ADD(MOVING_SUB(age, lifetime), 40);
         fraction = step * g_raceMovingPhaseScale;
-        ease = sub_004358E0(fraction);
+        ease = Race_LookupEasingSample(fraction);
         MOVING_DOUBLE(racer, 0) = ease * (mean_x - MOVING_DOUBLE(racer, 0x384)) +
                                  MOVING_DOUBLE(racer, 0x384);
         racer = MOVING_RACER();
@@ -6016,7 +6016,7 @@ void sub_0042ED60(SceneryParticle *particle, int32_t slot)
             MOVING_DOUBLE(racer, 8) = (d * step) * g_raceMovingPhaseScale + MOVING_DOUBLE(racer, 0x38c);
         }
         racer = MOVING_RACER();
-        ease = sub_004358E0(fraction);
+        ease = Race_LookupEasingSample(fraction);
         alternate_angle = target_angle - g_raceMovingFullTurn;
         MOVING_DOUBLE(racer, 16) = ease * (mean_z - MOVING_DOUBLE(racer, 0x394)) +
                                   MOVING_DOUBLE(racer, 0x394);
@@ -6125,10 +6125,10 @@ const char g_raceObjectBodyError[] = "FEL VID LI_MOVEOBJECT HANDLE CAR\n"; /* VA
 #define VEHICLE_LOAD_RACER(off) \
     __asm { mov ecx, racer } \
     __asm { fld qword ptr [ecx + off] }
-/* @original sub_0043D540 (IGN_WIN.EXE @ 0x0043D540, original source unknown)
+/* @original Race_UpdateVehicleObjects (IGN_WIN.EXE @ 0x0043D540, original source unknown)
  * Pure C behavioral port of vehicle body/wheel/shadow/name descriptor update.
  */
-void sub_0043D540(int32_t index)
+void Race_UpdateVehicleObjects(int32_t index)
 {
     volatile uint8_t *racer, *player, *model;
     volatile LisaObjectDescriptor *descriptor;
@@ -6310,10 +6310,10 @@ const volatile double g_raceVisualSplashStep = 0.3; /* VA0047A510 */
 const volatile double g_raceVisualFinishDelay = 120.0; /* VA0047A518 */
 const volatile double g_raceVisualPhaseLimit = 1.57; /* VA0047A520 */
 const volatile double g_raceVisualPhaseStep = 0.1; /* VA0047A528 */
-/* @original sub_00435350 (IGN_WIN.EXE @ 0x00435350, original source unknown)
+/* @original Race_UpdateVehicleVisualEffects (IGN_WIN.EXE @ 0x00435350, original source unknown)
  * Pure C behavioral port of per-racer visual angle smoothing, splash, finish delay, and HUD timers.
  */
-void sub_00435350(void)
+void Race_UpdateVehicleVisualEffects(void)
 {
     int32_t i;
 
@@ -6345,7 +6345,7 @@ void sub_00435350(void)
                 *(const volatile double *)(racer + 0x110) * g_raceVisualDegrees * g_raceVisualTenths;
         }
 
-        sub_00432F20();
+        Race_SpawnWaterSplashParticles();
 
         racer = g_pGameRacerStates + (uint32_t)g_ActiveVehicleIndex * 0x484cu;
         if (*(const volatile double *)(racer + 0x60c) > 0.0 &&
@@ -6354,7 +6354,7 @@ void sub_00435350(void)
         }
     }
 
-    sub_00434840();
+    Race_UpdateWeatherGeometry();
 
     {
         int32_t finished = 0;
@@ -6429,10 +6429,10 @@ const volatile double g_raceWaterSizeBias = 15.0; /* VA0047A378 */
         position_z.value = (wx * s + wz * c) + *(const volatile double *)(racer + 0x10); \
     }
 #define WATER_WHEEL_ODD(surface, xoff, zoff, add_jitter) WATER_WHEEL_EVEN(surface, xoff, zoff, add_jitter)
-/* @original sub_00432F20 (IGN_WIN.EXE @ 0x00432F20, original source unknown)
+/* @original Race_SpawnWaterSplashParticles (IGN_WIN.EXE @ 0x00432F20, original source unknown)
  * Pure C behavioral port of vehicle water splash particle emitter.
  */
-void sub_00432F20(void)
+void Race_SpawnWaterSplashParticles(void)
 {
     volatile uint8_t *racer;
     volatile uint32_t *output = (volatile uint32_t *)&g_raceParticleScratch;
@@ -6483,7 +6483,7 @@ void sub_00432F20(void)
             output[11] = 1;
             output[12] = 0;
             output[13] = 15;
-            sub_00434380((const SceneryParticle *)&g_raceParticleScratch);
+            Race_PublishSceneryParticle((const SceneryParticle *)&g_raceParticleScratch);
             --emissions;
         } while (emissions != 0);
     }
@@ -6542,11 +6542,11 @@ const volatile double g_raceWeatherFixedScale = 1024.0; /* VA0047A4D0 */
     factor = (double)(int32_t)(pairs) * g_raceWeatherFadeScale * g_raceWeatherFadeHalf; \
     Gfx_SetPaletteNative(Race_FadePalette(g_pTrackCOL + 8,34,34,49,factor,NULL)); \
 }
-/* @original sub_00434840 (IGN_WIN.EXE @ 0x00434840, original source unknown)
+/* @original Race_UpdateWeatherGeometry (IGN_WIN.EXE @ 0x00434840, original source unknown)
  * Pure C behavioral port of weather mesh/particle/voice update.
  * Preserves the native lightning path's overwrite of the viewport loop index.
  */
-void sub_00434840(void)
+void Race_UpdateWeatherGeometry(void)
 {
     volatile uint32_t *mesh, *vertices, *vertical;
     volatile uint8_t *racer;
@@ -6704,7 +6704,7 @@ void sub_00434840(void)
                     g_raceParticleScratch.pos_y = (int32_t)(y << 10);
                     g_raceParticleScratch.pos_z = (int32_t)(((double)(int32_t)pz + Random_GetUnitFloat() * g_raceWeatherCellHeight - g_raceWeatherLimit) * g_raceWeatherFixedScale);
                     g_raceParticleScratch.vel_z = 6; g_raceParticleScratch.vel_y = 0; g_raceParticleScratch.vel_x = vehicle;
-                    sub_00434380((const SceneryParticle *)&g_raceParticleScratch);
+                    Race_PublishSceneryParticle((const SceneryParticle *)&g_raceParticleScratch);
                     racer = WEATHER_RACER(vehicle_offset);
                     sound_z = (float)(int32_t)*(const volatile double *)(racer + 0x50);
                     sound_x = (float)(int32_t)*(const volatile double *)(racer + 0x48);
@@ -6757,10 +6757,10 @@ extern volatile int32_t g_raceWeatherParticleCount552F78; /* VA00552F78. */
 /* Consumed seven-track interval view, no unchecked-index guard added. */
 /* The canonical seven-element view is defined beside its original mesh prefix. */
 const volatile float g_racePathTimerStep = 1.0f; /* VA0047A430. */
-/* @original sub_00434190 (IGN_WIN.EXE @ 0x00434190, original source unknown)
+/* @original Race_UpdateSceneryParticles (IGN_WIN.EXE @ 0x00434190, original source unknown)
  * @fidelity EXACT
  */
-void sub_00434190(void)
+void Race_UpdateSceneryParticles(void)
 {
     SceneryParticle *particle;
     volatile uint8_t *racer;
@@ -6775,17 +6775,17 @@ void sub_00434190(void)
         type = ((volatile SceneryParticle *)particle)->type;
         if (type != 0) {
             switch (type) {
-            case 1: sub_0042E2E0(particle,(int32_t)slot); break;
-            case 2: sub_0042E860(particle,(int32_t)slot); break;
-            case 3: sub_0042ED60(particle,(int32_t)slot); break;
-            case 4: sub_0042E5A0(particle,(int32_t)slot); break;
-            case 5: sub_0042FC80(particle,(int32_t)slot); break;
-            case 6: sub_00430300(particle,(int32_t)slot); break;
-            case 7: sub_004307B0(particle,(int32_t)slot); break;
-            case 8: sub_0042EA60(particle,(int32_t)slot); break;
-            case 9: sub_00431D00(particle,(int32_t)slot); break;
-            case 10: sub_00432040(particle,(int32_t)slot); break;
-            case 11: sub_00432BB0(particle,(int32_t)slot); break;
+            case 1: Race_UpdateSpriteParticleType1(particle,(int32_t)slot); break;
+            case 2: Race_UpdatePointParticleType2(particle,(int32_t)slot); break;
+            case 3: Race_UpdateMovingParticleType3(particle,(int32_t)slot); break;
+            case 4: Race_UpdateSpriteParticleType4(particle,(int32_t)slot); break;
+            case 5: Race_UpdateFlyingPartParticleType5(particle,(int32_t)slot); break;
+            case 6: Race_UpdatePaletteParticleType6(particle,(int32_t)slot); break;
+            case 7: Race_UpdateWreckParticleType7(particle,(int32_t)slot); break;
+            case 8: Race_UpdateMeshParticleType8(particle,(int32_t)slot); break;
+            case 9: Race_UpdateSnapshotQuadParticleType9(particle,(int32_t)slot); break;
+            case 10: Race_UpdateWreckParticle(particle,(int32_t)slot); break;
+            case 11: Race_UpdateAttachedSpriteParticleType11(particle,(int32_t)slot); break;
             }
         }
         ++particle; ++slot;
@@ -6803,10 +6803,10 @@ void sub_00434190(void)
             g_racePathTimer563D64 = (float)next_timer;
         } while (next_timer >= interval);
     }
-    if (g_raceCheckpointCount54F954 > 0) sub_00429A40();
-    if (g_raceDopplerCount563CF0 > 0) sub_0042AA00();
-    if (g_raceEnvironmentalCount563D78 > 0) sub_0042ACB0();
-    if (g_raceWeatherParticleCount552F78 > 0) sub_0042B5D0();
+    if (g_raceCheckpointCount54F954 > 0) Race_UpdateCheckpointCollisions();
+    if (g_raceDopplerCount563CF0 > 0) Race_UpdateDynamicSourceVolumes();
+    if (g_raceEnvironmentalCount563D78 > 0) Race_SpawnEnvironmentalParticles();
+    if (g_raceWeatherParticleCount552F78 > 0) Race_SpawnScenerySourceParticles();
     if (g_gameMode527F6C == 3) {
         slot = 0;
         if (g_NumRacers > 0) {
@@ -6818,7 +6818,7 @@ void sub_00434190(void)
                         *(volatile int32_t *)(racer + 0x354) == 0 &&
                         *(volatile int32_t *)(racer + 0x358) == 0 &&
                         *(volatile int32_t *)(racer + 0x35c) == 0 &&
-                        *(volatile int32_t *)(racer + 0x528) == 0) sub_00444890((int32_t)slot);
+                        *(volatile int32_t *)(racer + 0x528) == 0) Race_SpawnEliminationParticles((int32_t)slot);
                 }
                 offset += 0x484cu; ++slot;
             } while (g_NumRacers > (int32_t)slot);
@@ -6845,13 +6845,13 @@ const volatile RaceDopplerNumericView g_raceDopplerNumbers = {
 #define g_raceDopplerScale g_raceDopplerNumbers.scale
 #define g_raceDopplerGain g_raceDopplerNumbers.gain
 #define g_raceDopplerFixed g_raceDopplerNumbers.fixed
-/* @original sub_0042AA00 (IGN_WIN.EXE @ 0x0042AA00, original source unknown)
+/* @original Race_UpdateDynamicSourceVolumes (IGN_WIN.EXE @ 0x0042AA00, original source unknown)
  * Behavioral review: tracking/behavior/0x2aa00.json
  * Updates volume only, with wrapping distance squares and an unclamped
  * second-listener factor, including unordered replacement.
  */
 /* Complete dynamic-source volume update; historical Doppler name retained. */
-void sub_0042AA00(void)
+void Race_UpdateDynamicSourceVolumes(void)
 {
     volatile RaceSpatialDouble factor, second;
     double timer;
@@ -6985,9 +6985,9 @@ advance_source:
 
 
 /* Keep landing dust after the volume update. Earlier placement makes
- * VC4.2 read the live timer three times in sub_0042AA00. */
-/* @original sub_004333E0 (IGN_WIN.EXE @ 0x004333E0, original source unknown) */
-void sub_004333E0(void)
+ * VC4.2 read the live timer three times in Race_UpdateDynamicSourceVolumes. */
+/* @original Race_SpawnDirtParticles (IGN_WIN.EXE @ 0x004333E0, original source unknown) */
+void Race_SpawnDirtParticles(void)
 {
     uint32_t offset = (uint32_t)g_ActiveVehicleIndex * 0x484cu;
     uint8_t *racer = g_pGameRacerStates + offset;
@@ -7065,16 +7065,16 @@ void sub_004333E0(void)
                 output[17] = (uint32_t)(int32_t)((double)Random_GetUnitFloat() * g_raceDirtRotationRange);
                 output[18] = 0;
                 output[19] = 60;
-                sub_00434380((const SceneryParticle *)&g_raceParticleScratch);
+                Race_PublishSceneryParticle((const SceneryParticle *)&g_raceParticleScratch);
             }
         }
     }
 }
 
-/* @original sub_004338D0 (IGN_WIN.EXE @ 0x004338D0, original source unknown)
+/* @original Race_SpawnLandingPuffParticles (IGN_WIN.EXE @ 0x004338D0, original source unknown)
  * Landing dust. Test the surface once, but reload the car and wheel model
  * between publications. The publisher copies both stale trailing words. */
-void sub_004338D0(void)
+void Race_SpawnLandingPuffParticles(void)
 {
     uint32_t offset = (uint32_t)g_ActiveVehicleIndex * 0x484cu;
     const volatile uint8_t *racer = g_pGameRacerStates + offset;
@@ -7154,22 +7154,22 @@ void sub_004338D0(void)
         dust->field_58 = 40;
         if (puff != 0)
             dust->field_54 = 0;
-        sub_00434380((const SceneryParticle *)dust);
+        Race_PublishSceneryParticle((const SceneryParticle *)dust);
     }
 }
 
 /* Keep the type 5 body after the dynamic volume update. With this body
- * earlier, VC4.2 rereads the live race timer in sub_0042AA00. */
+ * earlier, VC4.2 rereads the live race timer in Race_UpdateDynamicSourceVolumes. */
 #define RANDOM_MESH() ((volatile RaceRandomParticleMesh *)((uint32_t)g_sceneryGeometryRecords + (uint32_t)slot * 800u))
 #define RANDOM_DESCRIPTOR() ((volatile LisaObjectDescriptor *)((uint32_t)g_pSceneryObjectDescriptors + (uint32_t)slot * 32u))
 #define RANDOM_WRAP(v) do { \
     if ((v) > 0x384000) (v) = (int32_t)((uint32_t)(v) - 0x384000u); \
     if ((v) < 0) (v) = (int32_t)((uint32_t)(v) + 0x384000u); \
 } while (0)
-/* @original sub_0042FC80 (IGN_WIN.EXE @ 0x0042FC80, original source unknown)
+/* @original Race_UpdateFlyingPartParticleType5 (IGN_WIN.EXE @ 0x0042FC80, original source unknown)
  * Type 5 flying part. Snapshot the motion before any mesh or child calls.
  */
-void sub_0042FC80(SceneryParticle *particle, int32_t slot)
+void Race_UpdateFlyingPartParticleType5(SceneryParticle *particle, int32_t slot)
 {
     volatile SceneryParticle *p = particle;
     volatile RaceRandomParticleMesh *mesh;
@@ -7259,7 +7259,7 @@ void sub_0042FC80(SceneryParticle *particle, int32_t slot)
         child->rot_y = 0x800;
         child->rot_z = (int32_t)(mode == 0 ? g_raceEffectFrames498118 : g_raceRandomParticleFrames);
         child->field_58 = mode == 0 ? 19 : 28;
-        published = sub_00434380((const SceneryParticle *)child);
+        published = Race_PublishSceneryParticle((const SceneryParticle *)child);
         if (mode == 1 && published != (uint32_t)-1 &&
             Random_GetUnitFloat() * g_raceRandomParticleSoundRange < g_raceRandomParticleSoundLimit) {
             Race_PlaySpatialSound(0, 2, 8, 0, 0x4000, 0, 0, (float)(x / 1024), (float)(z / 1024));
@@ -7294,7 +7294,7 @@ void sub_0042FC80(SceneryParticle *particle, int32_t slot)
     vz = (int32_t)(g_raceRandomParticleDragScale * product);
     age = (int32_t)((uint32_t)age + 1u);
     if (age >= lifetime) {
-        sub_00447150((uint8_t *)RANDOM_DESCRIPTOR());
+        Lisa_RemoveObjectFromCell((uint8_t *)RANDOM_DESCRIPTOR());
         p->type = 0;
     }
     p->pos_x = x; p->pos_y = y; p->pos_z = z;
@@ -7316,12 +7316,12 @@ const volatile double g_raceEliminationAngleScale = 572.957795130822; /* VA0047A
 const volatile double g_raceEliminationChance = 2.0; /* VA0047AC18 */
 const volatile double g_raceEliminationExtraSpinRange = 50.0; /* VA0047AC20 */
 const volatile double g_raceEliminationExtraSpinBias = 25.0; /* VA0047AC28 */
-/* @original sub_00444890 (IGN_WIN.EXE @ 0x00444890, original source unknown) */
+/* @original Race_SpawnEliminationParticles (IGN_WIN.EXE @ 0x00444890, original source unknown) */
 /* Publish two elimination particles, then an optional third from the same RNG stream.
  * Original coordinates and angles use signed64 truncation followed by the low32 bits.
  * The primary and optional packets retain their different public store schedules.
  */
-void sub_00444890(int32_t racer_index)
+void Race_SpawnEliminationParticles(int32_t racer_index)
 {
     typedef char EliminationPacketLayout[(sizeof(SceneryParticle)==100 &&
         offsetof(SceneryParticle,pos_x)==4 && offsetof(SceneryParticle,vel_y)==20 &&
@@ -7415,7 +7415,7 @@ void sub_00444890(int32_t racer_index)
         out->field_58 = emission < 2 ? 14 : 25;
         out->field_54 = 0;
         /* The final eight scratch bytes retain their incoming contents. */
-        sub_00434380((const SceneryParticle *)out);
+        Race_PublishSceneryParticle((const SceneryParticle *)out);
     }
 }
 
@@ -7454,11 +7454,11 @@ const volatile double g_raceSceneryZero = 0.0; /* VA0047A050. */
 
 #define SCENERY_SOURCE() ((volatile RaceSceneryParticleSource *)((uint32_t)g_raceSceneryParticleSources + offset))
 #define SCENERY_DESCRIPTOR() ((volatile LisaObjectDescriptor *)((uint32_t)g_posAnimatedDescriptors + descriptor_offset))
-/* @original sub_0042B5D0 (IGN_WIN.EXE @ 0x0042B5D0, original source unknown)
+/* @original Race_SpawnScenerySourceParticles (IGN_WIN.EXE @ 0x0042B5D0, original source unknown)
  * Two independent live-kind tests, unchecked index/record arithmetic, the
  * discarded RNG result and mode-dependent stale scratch tail are intentional.
  */
-void sub_0042B5D0(void)
+void Race_SpawnScenerySourceParticles(void)
 {
     volatile RaceSceneryParticleSource *row;
     volatile LisaObjectDescriptor *descriptor;
@@ -7500,7 +7500,7 @@ void sub_0042B5D0(void)
                 g_raceParticleScratch.field_54 = 0;
                 g_raceParticleScratch.rot_y = converted;
                 g_raceParticleScratch.field_58 = 30;
-                sub_00434380((const SceneryParticle *)&g_raceParticleScratch);
+                Race_PublishSceneryParticle((const SceneryParticle *)&g_raceParticleScratch);
                 SCENERY_SOURCE()->timer = 0;
             }
             converted = (int32_t)((double)Random_GetUnitFloat() * g_raceSceneryChance);
@@ -7528,7 +7528,7 @@ void sub_0042B5D0(void)
                 g_raceParticleScratch.field_3c = converted;
                 g_raceParticleScratch.field_40 = 0; g_raceParticleScratch.field_44 = 0;
                 g_raceParticleScratch.field_48 = 0; g_raceParticleScratch.field_4c = 60;
-                sub_00434380((const SceneryParticle *)&g_raceParticleScratch);
+                Race_PublishSceneryParticle((const SceneryParticle *)&g_raceParticleScratch);
             }
         }
         row = SCENERY_SOURCE();
@@ -7571,7 +7571,7 @@ void sub_0042B5D0(void)
                     g_raceParticleScratch.field_44 = 0; g_raceParticleScratch.field_48 = 0;
                     g_raceParticleScratch.field_4c = 0; g_raceParticleScratch.life = 0;
                     g_raceParticleScratch.field_54 = 0; g_raceParticleScratch.field_58 = 20;
-                    sub_00434380((const SceneryParticle *)&g_raceParticleScratch);
+                    Race_PublishSceneryParticle((const SceneryParticle *)&g_raceParticleScratch);
                 }
                 row = SCENERY_SOURCE();
                 row->phase = (int32_t)((uint32_t)row->phase + 1u);
@@ -7611,13 +7611,13 @@ const volatile double g_raceEnvDropBias = 75.0; /* VA00479FD0. */
 
 #define ENV_SOURCE() ((volatile RaceEnvironmentalSource *)((uint32_t)g_raceEnvironmentalSources + offset))
 #define ENV_DESCRIPTOR() ((volatile LisaObjectDescriptor *)((uint32_t)g_posAnimatedDescriptors + descriptor_offset))
-/* @original sub_0042ACB0 (IGN_WIN.EXE @ 0x0042ACB0, original source unknown)
+/* @original Race_SpawnEnvironmentalParticles (IGN_WIN.EXE @ 0x0042ACB0, original source unknown)
  * Behavioral review: tracking/behavior/0x2acb0.json
  * The first kind selects the emitter. A subsequent kind read chooses the
  * smoke variant, which can retain the previous row's value or even an
  * uninitialized stack word if the source changes during the first draw.
  */
-void sub_0042ACB0(void)
+void Race_SpawnEnvironmentalParticles(void)
 {
     volatile RaceEnvironmentalSource *row;
     volatile LisaObjectDescriptor *descriptor;
@@ -7783,7 +7783,7 @@ void sub_0042ACB0(void)
             particle->field_58 = kind == 3 ? 100 : 50;
             particle->field_54 = 0;
         }
-        sub_00434380((const SceneryParticle *)particle);
+        Race_PublishSceneryParticle((const SceneryParticle *)particle);
         ENV_SOURCE()->timer = 0;
     }
 }
@@ -7811,10 +7811,10 @@ typedef char RaceReflectionFrame40[(sizeof(RaceReflectionFrame) == 40) ? 1 : -1]
 typedef char RaceReflectionPointer4[(sizeof(RaceCollisionReflection *) == 4) ? 1 : -1];
 typedef char RaceReflectionYaw24[(offsetof(RaceReflectionFrame, yaw) == 24) ? 1 : -1];
 typedef char RaceReflectionLateral32[(offsetof(RaceReflectionFrame, lateral) == 32) ? 1 : -1];
-/* @original sub_0042A8D0 (IGN_WIN.EXE @ 0x0042A8D0, original source unknown)
+/* @original Race_ReflectVelocityOnNormal (IGN_WIN.EXE @ 0x0042A8D0, original source unknown)
  * Pure C yaw/pitch reflection of velocity across a surface normal.
  */
-void __cdecl sub_0042A8D0(RaceCollisionReflection *packet)
+void __cdecl Race_ReflectVelocityOnNormal(RaceCollisionReflection *packet)
 {
     double vx = packet->velocity[0];
     double vy = packet->velocity[1];
@@ -7908,7 +7908,7 @@ typedef char RacePolygonFar76[(offsetof(RacePolygonFrame, far_a) == 76 &&
     offsetof(RacePolygonFrame, far_b) == 80) ? 1 : -1];
 typedef char RacePolygonLast92[(offsetof(RacePolygonFrame, difference_ab_x) == 92) ? 1 : -1];
 
-/* @original sub_004295E0 (IGN_WIN.EXE @ 0x004295E0, original source unknown)
+/* @original Race_FindPolygonEdgeContacts (IGN_WIN.EXE @ 0x004295E0, original source unknown)
  * @fidelity EXACT
  * Documented x87/ABI exception: C trials change rounding, extended accumulation,
  * physical FP and fault-register state. Keep the native spill lifetimes, two
@@ -7916,10 +7916,10 @@ typedef char RacePolygonLast92[(offsetof(RacePolygonFrame, difference_ab_x) == 9
  * Edge crossings only; containment and ninth-contact failure are unchanged.
  * See docs/ghidra/windows_race_polygon_state_matching.md.
  */
-/* @original sub_004295E0 (IGN_WIN.EXE @ 0x004295E0, original source unknown)
+/* @original Race_FindPolygonEdgeContacts (IGN_WIN.EXE @ 0x004295E0, original source unknown)
  * Pure C behavioral port of 2D polygon-edge collision contact finder.
  */
-int __cdecl sub_004295E0(const volatile RaceCollisionPoint *a, int countA,
+int __cdecl Race_FindPolygonEdgeContacts(const volatile RaceCollisionPoint *a, int countA,
     const volatile RaceCollisionPoint *b, int countB)
 {
     int i, j, next_i, next_j, contacts = 0, far_a = 0, far_b = 0;
@@ -8081,17 +8081,17 @@ typedef char RaceImpulseVelocities32[(offsetof(RaceImpulseFrame, contact_vx_b) =
     offsetof(RaceImpulseFrame, contact_vx_a) == 40) ? 1 : -1];
 typedef char RaceImpulseCosB80[(offsetof(RaceImpulseFrame, cos_b) == 80) ? 1 : -1];
 
-/* @original sub_004292C0 (IGN_WIN.EXE @ 0x004292C0, original source unknown)
+/* @original Race_SolveCollisionImpulse (IGN_WIN.EXE @ 0x004292C0, original source unknown)
  * @fidelity EXACT
  * Hardware x87/ABI exception after the C formulation changes packet results,
  * access order and physical FP state. Keep selected spills, extended live
  * values across real calls, ordinary cdecl frame and partial publication faults.
  * See docs/ghidra/windows_race_collision_impulse_body.md.
  */
-/* @original sub_004292C0 (IGN_WIN.EXE @ 0x004292C0, original source unknown)
+/* @original Race_SolveCollisionImpulse (IGN_WIN.EXE @ 0x004292C0, original source unknown)
  * Pure C behavioral port of 2D rigid-body collision impulse solver.
  */
-int sub_004292C0(volatile RaceCollisionImpulseBody *a, volatile RaceCollisionImpulseBody *b)
+int Race_SolveCollisionImpulse(volatile RaceCollisionImpulseBody *a, volatile RaceCollisionImpulseBody *b)
 {
     double dx_a, dz_a, dx_b, dz_b, sin_a, cos_a, sin_b, cos_b, sin_col, cos_col;
     double dist_a, dist_b, rel, mass_sum, da, db, denom_a, denom_b, imp_b;
@@ -8185,11 +8185,11 @@ const volatile double g_raceWreckSeparation = 120.0; /* VA0047A330 */
 #define WRECK_SAVE_ROAD_ANGLE() do { } while (0)
 #define WRECK_ADD_TURN() \
     do { if (!(angle.value >= g_raceWreckZero)) angle.value += g_raceWreckFullTurn; } while (0)
-#define WRECK_EASE() sub_004358E0(fraction.value)
-/* @original sub_00432040 (IGN_WIN.EXE @ 0x00432040, original source unknown)
+#define WRECK_EASE() Race_LookupEasingSample(fraction.value)
+/* @original Race_UpdateWreckParticle (IGN_WIN.EXE @ 0x00432040, original source unknown)
  * Pure C behavioral port of vehicle wreck/crash timeline.
  */
-void sub_00432040(SceneryParticle *particle, int32_t slot)
+void Race_UpdateWreckParticle(SceneryParticle *particle, int32_t slot)
 {
     volatile SceneryParticle *p = particle;
     volatile uint8_t *racer, *other, *vertices, *polygon, *road, *angle_address, *reverse_address;
@@ -8254,20 +8254,20 @@ void sub_00432040(SceneryParticle *particle, int32_t slot)
         }
         if (age == 30) {
             descriptor = WRECK_DESCRIPTOR(g_pRaceCarDescriptors5DB02C,descriptor_offset);
-            if (descriptor->runtime_state != 0 && g_raceObjectUpdateSuppression54F930 == 0) sub_00447150((uint8_t *)descriptor);
+            if (descriptor->runtime_state != 0 && g_raceObjectUpdateSuppression54F930 == 0) Lisa_RemoveObjectFromCell((uint8_t *)descriptor);
             descriptor = WRECK_DESCRIPTOR(g_pRaceWheelDescriptors552FBC,wheel_offset);
-            if (descriptor->runtime_state != 0) sub_00447150((uint8_t *)descriptor);
+            if (descriptor->runtime_state != 0) Lisa_RemoveObjectFromCell((uint8_t *)descriptor);
             descriptor = WRECK_DESCRIPTOR(g_pRaceWheelDescriptors552FBC,wheel_offset + 32u);
-            if (descriptor->runtime_state != 0) sub_00447150((uint8_t *)descriptor);
+            if (descriptor->runtime_state != 0) Lisa_RemoveObjectFromCell((uint8_t *)descriptor);
             descriptor = WRECK_DESCRIPTOR(g_pRaceWheelDescriptors552FBC,wheel_offset + 64u);
-            if (descriptor->runtime_state != 0) sub_00447150((uint8_t *)descriptor);
+            if (descriptor->runtime_state != 0) Lisa_RemoveObjectFromCell((uint8_t *)descriptor);
             descriptor = WRECK_DESCRIPTOR(g_pRaceWheelDescriptors552FBC,wheel_offset + 96u);
-            if (descriptor->runtime_state != 0) sub_00447150((uint8_t *)descriptor);
+            if (descriptor->runtime_state != 0) Lisa_RemoveObjectFromCell((uint8_t *)descriptor);
             descriptor = WRECK_DESCRIPTOR(g_pRaceShadowDescriptors552F20,descriptor_offset);
-            if (descriptor->runtime_state != 0 && g_raceObjectUpdateSuppression54F930 == 0) sub_00447150((uint8_t *)descriptor);
+            if (descriptor->runtime_state != 0 && g_raceObjectUpdateSuppression54F930 == 0) Lisa_RemoveObjectFromCell((uint8_t *)descriptor);
             if (*(volatile int32_t *)((uint32_t)g_pGamePlayers + (uint32_t)index * 76u) == 7 && g_raceObjectUpdateSuppression54F930 == 0) {
                 descriptor = WRECK_DESCRIPTOR(g_pRaceModel7Descriptors552F70,descriptor_offset);
-                if (descriptor->runtime_state != 0) sub_00447150((uint8_t *)descriptor);
+                if (descriptor->runtime_state != 0) Lisa_RemoveObjectFromCell((uint8_t *)descriptor);
             }
         }
     }
@@ -8279,7 +8279,7 @@ void sub_00432040(SceneryParticle *particle, int32_t slot)
             g_raceParticleScratch.vel_x = (int32_t)(Random_GetUnitFloat() * g_raceWreckAngleRange * g_raceWreckFixedScale);
             g_raceParticleScratch.vel_y = 0; g_raceParticleScratch.vel_z = 0;
             g_raceParticleScratch.drag = 0x2800; g_raceParticleScratch.field_24 = 60; g_raceParticleScratch.gravity = 0;
-            sub_00434380((const SceneryParticle *)&g_raceParticleScratch);
+            Race_PublishSceneryParticle((const SceneryParticle *)&g_raceParticleScratch);
         } while (--i != 0);
         racer = WRECK_RACER();
         sound_z = (float)(int32_t)*(const volatile double *)(racer + 16);
@@ -8444,7 +8444,7 @@ void sub_00432040(SceneryParticle *particle, int32_t slot)
                 descriptor = WRECK_DESCRIPTOR(g_pRaceModel7Descriptors552F70,descriptor_offset);
                 if (descriptor->runtime_state == 0) Lisa_MoveDynamicObject(descriptor);
             }
-            sub_0043D540(index);
+            Race_UpdateVehicleObjects(index);
         }
     }
     p->pos_y = y; p->pos_x = x; p->pos_z = z; p->vel_y = age;
@@ -8524,10 +8524,10 @@ typedef char RaceCheckpointFrameReflection132[(offsetof(RaceCheckpointFrame, ref
 extern int32_t g_raceCheckpointTextureRects[16][4];
 typedef char RaceCheckpointRects256[(sizeof(g_raceCheckpointTextureRects)==256)?1:-1];
 
-/* @original sub_00429A40 (IGN_WIN.EXE @ 0x00429A40, original source unknown)
+/* @original Race_UpdateCheckpointCollisions (IGN_WIN.EXE @ 0x00429A40, original source unknown)
  * Pure C checkpoint/obstacle collision, flight physics, descriptor publish, and animation.
  */
-void sub_00429A40(void)
+void Race_UpdateCheckpointCollisions(void)
 {
     int32_t cp_idx;
     for (cp_idx = 0; cp_idx < g_raceCheckpointCount54F954; ++cp_idx) {
@@ -8572,7 +8572,7 @@ void sub_00429A40(void)
                 g_raceCheckpointObjectPolygon[3][0] = (float)(*(double *)(cp + 0x0c) - g_raceCheckpointPolygonHalfWidth);
                 g_raceCheckpointObjectPolygon[3][1] = (float)(*(double *)(cp + 0x1c) + g_raceCheckpointPolygonHalfWidth);
 
-                if (!sub_004295E0((const volatile RaceCollisionPoint *)g_raceCheckpointCarPolygon, 4,
+                if (!Race_FindPolygonEdgeContacts((const volatile RaceCollisionPoint *)g_raceCheckpointCarPolygon, 4,
                                   (const volatile RaceCollisionPoint *)g_raceCheckpointObjectPolygon, 4)) {
                     continue;
                 }
@@ -8595,7 +8595,7 @@ void sub_00429A40(void)
                 obs_body.inertia = *(float *)(cp + 0x88);
                 obs_body.impact = *(float *)(cp + 0x8c);
 
-                if (!sub_004292C0(&racer_body, &obs_body)) {
+                if (!Race_SolveCollisionImpulse(&racer_body, &obs_body)) {
                     continue;
                 }
 
@@ -8706,7 +8706,7 @@ void sub_00429A40(void)
                         refl.velocity[0] = *(double *)(cp + 0x24);
                         refl.velocity[1] = *(double *)(cp + 0x2c);
                         refl.velocity[2] = *(double *)(cp + 0x34);
-                        sub_0042A8D0(&refl);
+                        Race_ReflectVelocityOnNormal(&refl);
                         cp = (uint8_t *)g_raceCheckpointRecords + cp_idx * 0x98;
                         *(double *)(cp + 0x24) = refl.velocity[0] * g_raceCheckpointHorizontalBounce;
                         *(double *)(cp + 0x2c) = refl.velocity[1] * g_raceCheckpointVerticalBounce;
@@ -8779,7 +8779,7 @@ void sub_00429A40(void)
                     g_raceParticleScratch.life = 0;
                     g_raceParticleScratch.field_54 = 0;
                     g_raceParticleScratch.field_58 = 2;
-                    sub_00434380((const SceneryParticle *)&g_raceParticleScratch);
+                    Race_PublishSceneryParticle((const SceneryParticle *)&g_raceParticleScratch);
                 }
                 cp = (uint8_t *)g_raceCheckpointRecords + cp_idx * 0x98;
                 *(float *)(cp + 0x90) += g_raceCheckpointAnimationIncrement;
@@ -8793,12 +8793,12 @@ void sub_00429A40(void)
 
 #include "race_line_math.h"
 
-/* @original sub_004290A0 (IGN_WIN.EXE @ 0x004290A0, original source unknown)
+/* @original Race_TestSegmentIntersection (IGN_WIN.EXE @ 0x004290A0, original source unknown)
  * Pure C port preserving epsilon perturbation on equal/unordered coordinates,
  * endpoint sorting, slope comparison, strict interior intersection checks,
  * and integer accumulation. See windows_race_line_math.md.
  */
-void sub_004290A0(double x0, double y0, double x1, double y1,
+void Race_TestSegmentIntersection(double x0, double y0, double x1, double y1,
                   double x2, double y2, double x3, double y3, RaceLineAccumulator *result)
 {
     double tmp, m1, m2, b1, b2, ix, iy;
@@ -8855,10 +8855,10 @@ const double g_raceRoadResetCameraScale = 0.04596; /* VA0047A570 */
 char g_raceRoadResetMeshError[31] = "Error while changing car mesh\n"; /* VA00499248 */
 char g_raceRoadResetGroundError[54] = "N\344 nu ger jag upp! Ingen yta under bilen vid restart!"; /* VA004994CC */
 
-/* @original sub_00435910 (IGN_WIN.EXE @ 0x00435910, original source unknown)
+/* @original Race_ResetVehicleToRoad (IGN_WIN.EXE @ 0x00435910, original source unknown)
  * Pure C road-reset, body/wheel rebuild, and camera/state publication root.
  */
-void sub_00435910(void)
+void Race_ResetVehicleToRoad(void)
 {
     int32_t active = g_ActiveVehicleIndex;
     volatile uint8_t *racer = g_pGameRacerStates + (uint32_t)active * 0x484cu;
@@ -8976,10 +8976,10 @@ void sub_00435910(void)
 
     sub_00448C30();
 
-    ground = sub_00427DC0(sum_x, sum_y, sum_z, -1, 0x32);
+    ground = Race_QueryGroundSurface(sum_x, sum_y, sum_z, -1, 0x32);
     if (ground->words[0] == -1) {
         sum_x -= 0x14;
-        ground = sub_00427DC0(sum_x, sum_y, sum_z, -1, 0x32);
+        ground = Race_QueryGroundSurface(sum_x, sum_y, sum_z, -1, 0x32);
         if (ground->words[0] == -1) {
             Log_Printf(g_raceRoadResetGroundError);
         }
@@ -9132,15 +9132,15 @@ void sub_00435910(void)
     *(volatile double *)(cam_state + 0xac) = 0.0;
     *(volatile int32_t *)(cam_state + 0xd4) = 0;
 
-    sub_0043D540(g_ActiveVehicleIndex);
+    Race_UpdateVehicleObjects(g_ActiveVehicleIndex);
 }
 
 #include "race_dynamics_leaves.h"
 const double g_raceDynamicsLandingMargin = 5.0; /* VA00479BA8 */
 const double g_raceDynamicsTrackingStep = 0.013888888888888888; /* VA00479BB0 */
 
-/* @original sub_00423EA0 (IGN_WIN.EXE @ 0x00423EA0, original source unknown) */
-void sub_00423EA0(int32_t index)
+/* @original Race_HandleVehicleLanding (IGN_WIN.EXE @ 0x00423EA0, original source unknown) */
+void Race_HandleVehicleLanding(int32_t index)
 {
     uint32_t offset = (uint32_t)index * sizeof(RaceDynamicsRacerView);
     volatile RaceDynamicsRacerView *racer =
@@ -9152,8 +9152,8 @@ void sub_00423EA0(int32_t index)
     }
 }
 
-/* @original sub_00423F00 (IGN_WIN.EXE @ 0x00423F00, original source unknown) */
-void sub_00423F00(int32_t index)
+/* @original Race_UpdateCameraTracking (IGN_WIN.EXE @ 0x00423F00, original source unknown) */
+void Race_UpdateCameraTracking(int32_t index)
 {
     uint32_t racer_offset = (uint32_t)index * sizeof(RaceDynamicsRacerView);
     uint32_t camera_offset = (uint32_t)index * sizeof(RaceDynamicsCameraView);
@@ -9172,8 +9172,8 @@ void sub_00423F00(int32_t index)
     camera->z = increment + camera->z;
 }
 
-/* @original sub_0040FEE0 (IGN_WIN.EXE @ 0x0040FEE0, original source unknown) */
-void sub_0040FEE0(RaceDynamicsCameraView *camera, double scale)
+/* @original Race_TransformFourPoints (IGN_WIN.EXE @ 0x0040FEE0, original source unknown) */
+void Race_TransformFourPoints(RaceDynamicsCameraView *camera, double scale)
 {
     union PointBits { double value; uint32_t words[2]; } old_x, old_z;
     volatile RaceDynamicsCameraView *view = camera;
@@ -9218,11 +9218,11 @@ const double g_raceCaptureOrigin = 25600.0; /* VA0047AD38 */
 const double g_raceCaptureHeightOffset = 5000.0; /* VA0047AD40 */
 const double g_raceCaptureAngleScale = 1024.0; /* VA0047AD48 */
 
-/* @original sub_00445C10 (IGN_WIN.EXE @ 0x00445C10, original source unknown)
+/* @original Race_CaptureGhostFrame (IGN_WIN.EXE @ 0x00445C10, original source unknown)
  * Live ghost capture. A word store can change the next record address.
  * See tracking/behavior/0x45c10.json.
  */
-void sub_00445C10(void)
+void Race_CaptureGhostFrame(void)
 {
     const volatile RaceCollisionVehicleView *car;
     int32_t value, section, next;
@@ -9298,12 +9298,12 @@ const double g_raceBodyProjectionX = 15.0; /* VA00479BE8 */
 const double g_raceBodyProjectionY = 10.0; /* VA00479BF0 */
 const double g_raceBodyOuterProjection = 0.4; /* VA00479BF8 */
 
-/* @original sub_00423AA0 (IGN_WIN.EXE @ 0x00423AA0, original source unknown)
+/* @original Race_IntegrateVerticalBody (IGN_WIN.EXE @ 0x00423AA0, original source unknown)
  * Pure C port of vertical body integration, ground bounce, fatal landing/blowup
  * particle emission, impact audio, and finished-racer Y reset.
  * See windows_race_vertical_body.md.
  */
-void sub_00423AA0(int32_t index)
+void Race_IntegrateVerticalBody(int32_t index)
 {
     uint32_t offset = (uint32_t)index * 18508u;
     uint8_t *racer = (uint8_t *)g_pGameRacerStates + offset;
@@ -9358,7 +9358,7 @@ void sub_00423AA0(int32_t index)
                 g_raceParticleScratch.vel_y = 0;
                 g_raceParticleScratch.vel_z = 0x50;
                 g_raceParticleScratch.drag = 1;
-                sub_00434380((const SceneryParticle *)&g_raceParticleScratch);
+                Race_PublishSceneryParticle((const SceneryParticle *)&g_raceParticleScratch);
                 racer = (uint8_t *)g_pGameRacerStates + offset;
                 *(int32_t *)(racer + 0x4844) = -1;
             }
@@ -9376,7 +9376,7 @@ void sub_00423AA0(int32_t index)
                 g_raceParticleScratch.vel_x = index;
                 g_raceParticleScratch.vel_y = 0;
                 g_raceParticleScratch.vel_z = 0x50;
-                sub_00434380((const SceneryParticle *)&g_raceParticleScratch);
+                Race_PublishSceneryParticle((const SceneryParticle *)&g_raceParticleScratch);
                 racer = (uint8_t *)g_pGameRacerStates + offset;
                 *(int32_t *)(racer + 0x4844) = -2;
             }
@@ -9399,11 +9399,11 @@ void sub_00423AA0(int32_t index)
     }
 }
 
-/* @original sub_00423F70 (IGN_WIN.EXE @ 0x00423F70, original source unknown)
+/* @original Race_ClampBodyAcceleration (IGN_WIN.EXE @ 0x00423F70, original source unknown)
  * Pure C port of body acceleration projection, damping, clamping, and
  * player-7 projection table writes. See windows_race_vertical_body.md.
  */
-void sub_00423F70(int32_t index)
+void Race_ClampBodyAcceleration(int32_t index)
 {
     union { double d; uint32_t w[2]; } bits;
     uint32_t offset = (uint32_t)index * 18508u;
@@ -9481,12 +9481,12 @@ char g_raceEliminationGerman[]="%s IST AUSGESCHIEDEN"; /* VA00499208 */
 char g_raceEliminationEnglish[]="%s IS OUT"; /* VA00499220 */
 char g_raceEliminationLogFormat[]="BIL %d RACEEND %d BLOW %.3f"; /* VA0049922C */
 
-/* @original sub_00423620 (IGN_WIN.EXE @ 0x00423620, original source unknown)
+/* @original Race_UpdateElimination (IGN_WIN.EXE @ 0x00423620, original source unknown)
  * Pure C port of race elimination check, blowup particle emission, localized
  * notification, last-survivor finish, and network quit handling.
  * See windows_race_elimination.md.
  */
-void sub_00423620(void)
+void Race_UpdateElimination(void)
 {
     int32_t i, best_score = 0, candidate_count = 0, victim = 0;
     uint32_t offset;
@@ -9533,7 +9533,7 @@ void sub_00423620(void)
     g_raceParticleScratch.vel_y = 0;
     g_raceParticleScratch.vel_z = 0x50;
     g_raceParticleScratch.drag = 1;
-    sub_00434380((const SceneryParticle *)&g_raceParticleScratch);
+    Race_PublishSceneryParticle((const SceneryParticle *)&g_raceParticleScratch);
 
     racer = (uint8_t *)g_pGameRacerStates + offset;
     *(double *)(racer + 0x60c) = 1.0;
@@ -9638,10 +9638,10 @@ extern volatile double g_raceCollisionPairX[8]; /* loader-zero, eight-contact gu
 extern volatile double g_raceCollisionSceneZ[8]; /* loader-zero, eight-contact guard */
 extern volatile double g_raceCollisionSceneX[8]; /* loader-zero, eight-contact guard */
 
-/* @original sub_0040E6B0 (IGN_WIN.EXE @ 0x0040E6B0, original source unknown)
+/* @original Race_IntegrateVehicleDynamics (IGN_WIN.EXE @ 0x0040E6B0, original source unknown)
  * Pure C vehicle dynamics integration step (ground grip/drift and airborne).
  */
-void sub_0040E6B0(RaceCollisionMathState *state, int32_t airborne, double gravity_scale)
+void Race_IntegrateVehicleDynamics(RaceCollisionMathState *state, int32_t airborne, double gravity_scale)
 {
     double old_heading = state->heading;
     double old_engine_force = state->engine_force;
@@ -9743,10 +9743,10 @@ void sub_0040E6B0(RaceCollisionMathState *state, int32_t airborne, double gravit
     state->z += cos(atan(sin_h * tan_pitch + cos_h * tan_roll)) * state->vz * g_raceCollisionStep;
 }
 
-/* @original sub_0040EC20 (IGN_WIN.EXE @ 0x0040EC20, original source unknown)
+/* @original Race_ResolveVehiclePairResponse (IGN_WIN.EXE @ 0x0040EC20, original source unknown)
  * Pure C collision pair response math.
  */
-int32_t sub_0040EC20(RaceCollisionMathState *a, RaceCollisionMathState *b, double x, double z, double angle)
+int32_t Race_ResolveVehiclePairResponse(RaceCollisionMathState *a, RaceCollisionMathState *b, double x, double z, double angle)
 {
     uint8_t *pa = (uint8_t *)a;
     uint8_t *pb = (uint8_t *)b;
@@ -9831,10 +9831,10 @@ int32_t sub_0040EC20(RaceCollisionMathState *a, RaceCollisionMathState *b, doubl
     return 1;
 }
 
-/* @original sub_0040F050 (IGN_WIN.EXE @ 0x0040F050, original source unknown)
+/* @original Race_FindVehiclePairContacts (IGN_WIN.EXE @ 0x0040F050, original source unknown)
  * Pure C vehicle-vs-vehicle quad collision contact finder and response dispatch.
  */
-int32_t sub_0040F050(RaceCollisionMathState *a, RaceCollisionMathState *b)
+int32_t Race_FindVehiclePairContacts(RaceCollisionMathState *a, RaceCollisionMathState *b)
 {
     int32_t ea, eb, i, j, contacts = 0, far_a = 0, far_b = 0;
     double dx, dz, d2, rsum, sum_x = 0.0, sum_z = 0.0, cx, cz, max_d2 = 0.0, angle;
@@ -9946,17 +9946,17 @@ int32_t sub_0040F050(RaceCollisionMathState *a, RaceCollisionMathState *b)
     b->contact_x = cx;
     b->contact_z = cz;
 
-    sub_0040EC20(a, b, cx, cz, angle);
-    sub_0040FEE0((RaceDynamicsCameraView *)a, 1.0);
-    sub_0040FEE0((RaceDynamicsCameraView *)b, 1.0);
+    Race_ResolveVehiclePairResponse(a, b, cx, cz, angle);
+    Race_TransformFourPoints((RaceDynamicsCameraView *)a, 1.0);
+    Race_TransformFourPoints((RaceDynamicsCameraView *)b, 1.0);
     return 1;
 }
 
-/* @original sub_0040F6F0 (IGN_WIN.EXE @ 0x0040F6F0, original source unknown)
+/* @original Race_ApplySceneCollisionResponse (IGN_WIN.EXE @ 0x0040F6F0, original source unknown)
  * Pure C port preserving the collision impulse math, torque clamp, sign
  * gating, and state update ordering. See windows_race_collision_math.md.
  */
-int32_t sub_0040F6F0(RaceCollisionMathState *state, double x, double z, double angle)
+int32_t Race_ApplySceneCollisionResponse(RaceCollisionMathState *state, double x, double z, double angle)
 {
     double rest, dx, dz, theta, radius, ca, sa, st, ct;
     double p1, p2, v_n, v_t, rel, torque, imp;
@@ -10003,10 +10003,10 @@ int32_t sub_0040F6F0(RaceCollisionMathState *state, double x, double z, double a
     return 1;
 }
 
-/* @original sub_0040F960 (IGN_WIN.EXE @ 0x0040F960, original source unknown)
+/* @original Race_FindSegmentQuadContacts (IGN_WIN.EXE @ 0x0040F960, original source unknown)
  * Pure C behavioral port of 2D segment-vs-vehicle-quad collision contact finder.
  */
-int32_t sub_0040F960(RaceCollisionMathState *state,const RaceCollisionMathSegment *segments,int32_t count)
+int32_t Race_FindSegmentQuadContacts(RaceCollisionMathState *state,const RaceCollisionMathSegment *segments,int32_t count)
 {
     int32_t i, e, j, contacts = 0, far_a = 0, far_b = 0;
     double sum_x = 0.0, sum_z = 0.0, cx, cz, max_d2 = 0.0, angle;
@@ -10090,8 +10090,8 @@ int32_t sub_0040F960(RaceCollisionMathState *state,const RaceCollisionMathSegmen
             angle = atan2(dz, dx);
         }
     }
-    sub_0040F6F0(state, cx, cz, angle);
-    sub_0040FEE0(state, 1.0);
+    Race_ApplySceneCollisionResponse(state, cx, cz, angle);
+    Race_TransformFourPoints(state, 1.0);
     return 1;
 }
 
@@ -10217,7 +10217,7 @@ eligible:
 }
 
 /* Original writable words at VA 0x004974A8. The signed remainder in
- * sub_00444FA0 can reach the last nine through negative displacements. */
+ * Race_UpdateSurfaceVoice can reach the last nine through negative displacements. */
 #pragma data_seg(".RTEXT$V1")
 int32_t g_raceSurfaceVoicePrecedingRates[10] =
     {15000, 1000, 0, 0, 1000, 0, 0, 15000, 0, 0};
@@ -10462,11 +10462,11 @@ void Race_DrawConfirmDialog(void)
 }
 
 
-/* @original sub_00429280 (IGN_WIN.EXE @ 0x00429280, original source unknown)
+/* @original Race_ComputeHeadingAngle (IGN_WIN.EXE @ 0x00429280, original source unknown)
  * FPATAN returns in ST(0). Compare the extended phase before its binary64
  * spill, including the unordered case. See windows_race_line_math.md.
  */
-double sub_00429280(double first, double second)
+double Race_ComputeHeadingAngle(double first, double second)
 {
     double phase = atan2(first, second) - g_raceHeadingQuarterTurn;
     if (phase < g_raceHeadingZero) {
@@ -10486,8 +10486,8 @@ const volatile double g_raceControlBurstSizeRange = 20.0; /* VA0047AB28 */
 const volatile double g_raceControlBurstAngleRange = 60.0; /* VA0047AB30 */
 const volatile double g_raceControlBurstAngleBias = 30.0; /* VA0047AB38 */
 
-/* @original sub_00443320 (IGN_WIN.EXE @ 0x00443320, original source unknown) */
-void sub_00443320(void)
+/* @original Race_PlayAttachedBurstVoice (IGN_WIN.EXE @ 0x00443320, original source unknown) */
+void Race_PlayAttachedBurstVoice(void)
 {
     volatile SceneryParticle *particle = &g_raceParticleScratch;
     volatile uint8_t *racer;
@@ -10554,12 +10554,12 @@ void sub_00443320(void)
         particle->life = (int32_t)(*(volatile double *)(racer + 0x110) * g_raceControlBurstFixedScale);
         particle->field_58 = 50;
         particle->field_54 = 0;
-        sub_00434380((const SceneryParticle *)particle);
+        Race_PublishSceneryParticle((const SceneryParticle *)particle);
     }
 }
 
-/* @original sub_004242B0 (IGN_WIN.EXE @ 0x004242B0, original source unknown) */
-void sub_004242B0(int32_t first_index, int32_t second_index)
+/* @original Race_CaptureImpactParticles (IGN_WIN.EXE @ 0x004242B0, original source unknown) */
+void Race_CaptureImpactParticles(int32_t first_index, int32_t second_index)
 {
     const volatile RaceCollisionCameraView *cameras, *contact;
     const volatile RaceCollisionVehicleView *first, *second;
@@ -10590,7 +10590,8 @@ void sub_004242B0(int32_t first_index, int32_t second_index)
         first = (const volatile RaceCollisionVehicleView *)(g_pGameRacerStates + first_offset);
         particle->pos_x = x;
         {
-            double mid_y = (second->y + first->y) * g_raceCollisionAverage;
+            double second_y = second->y;
+            double mid_y = (second_y + first->y) * g_raceCollisionAverage;
             particle->pos_y = (int32_t)(mid_y * g_raceCollisionFixed);
         }
         particle->pos_z = (int32_t)(contact->contact_z * g_raceCollisionContactFixed);
@@ -10629,6 +10630,6 @@ void sub_004242B0(int32_t first_index, int32_t second_index)
         particle->field_48 = 0;
         particle->field_4c = 15;
         /* The publisher also copies the previous contents at +0x50..+0x63. */
-        sub_00434380((const SceneryParticle *)particle);
+        Race_PublishSceneryParticle((const SceneryParticle *)particle);
     }
 }

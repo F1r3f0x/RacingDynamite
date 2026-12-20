@@ -1,7 +1,7 @@
 {
   "tire-dirt-v1": {
     "rva": "0x333e0",
-    "coff_symbol": "_sub_004333E0",
+    "coff_symbol": "_Race_SpawnDirtParticles",
     "runner": "tests/tire_dirt/run.py",
     "fixtures": [
       "tests/tire_dirt/caller.c",

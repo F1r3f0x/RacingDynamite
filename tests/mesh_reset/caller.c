@@ -22,7 +22,7 @@ int main(void)
     *(double *)racers[1] = 10000.5;
     g_pRaceCarDescriptors5DB02C = descriptors;
     descriptors[1].object = &object;
-    sub_004269A0(1);
+    Race_ResetVehicleMesh(1);
     if (object.option_a != 101) return 83;
     if (object.mesh != (const LisaObjectMesh *)mesh || object.auxiliary != (void *)1) return 84;
     if (mesh[0] != 2 || mesh[1] || mesh[2] != 14 || mesh[3] != -2 || mesh[4] != 9 ||

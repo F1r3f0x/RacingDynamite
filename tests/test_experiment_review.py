@@ -345,7 +345,7 @@ class ExperimentEvidenceTests(unittest.TestCase):
         states = ('different', 'relocation_match', 'relocation_match')
         before.update(target_sha256='original', inventory_sha256=sha(review.canonical(self.functions).encode()),
                       functions=[dict(rva=n, symbol=name, state=state, implementation={'form': 'c'})
-                                 for n, name, state in zip(numbers, ('Race_LoadMeshFiles', 'sub_00434190',
+                                 for n, name, state in zip(numbers, ('Race_LoadMeshFiles', 'Race_UpdateSceneryParticles',
                                                                     'Race_FormatLapTime'), states)])
         self.write('build/production/comparison.json', json.dumps(before))
         view = snapshot(function(root, 320, form='hybrid'), function(dispatcher, 496))

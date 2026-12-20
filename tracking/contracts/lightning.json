@@ -1,7 +1,7 @@
 {
   "lightning-v1": {
     "rva": "0x30300",
-    "coff_symbol": "_sub_00430300",
+    "coff_symbol": "_Race_UpdatePaletteParticleType6",
     "runner": "tests/lightning/run.py",
     "fixtures": [
       "tests/lightning/caller.c",

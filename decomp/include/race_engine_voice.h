@@ -4,7 +4,7 @@
 #include "race_sound_init.h"
 #include "lisa3d.h"
 #include <stdint.h>
-void sub_004452C0(void);
+void Race_UpdateEngineVoice(void);
 typedef union RaceEngineDouble { double value; uint32_t words[2]; int32_t integer; } RaceEngineDouble;
 typedef char RaceEngineInteger0[(offsetof(RaceEngineDouble, integer) == 0 && sizeof(((RaceEngineDouble *)0)->integer) == 4) ? 1 : -1];
 typedef char RaceEngineDouble8[(sizeof(RaceEngineDouble) == 8) ? 1 : -1];

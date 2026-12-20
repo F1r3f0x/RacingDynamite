@@ -1,5 +1,5 @@
 #ifndef IGNITION_RACE_TEARDOWN_H
 #define IGNITION_RACE_TEARDOWN_H
-void sub_00420870(void);
-void sub_004225D0(void);
+void Race_Teardown(void);
+void Race_SaveSettings(void);
 #endif

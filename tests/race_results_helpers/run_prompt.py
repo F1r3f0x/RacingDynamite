@@ -1,4 +1,4 @@
-"""Differential contract for sub_0043C3C0 (results screen prompt & rows)."""
+"""Differential contract for Race_DrawResultsPrompt (results screen prompt & rows)."""
 from pathlib import Path
 import struct
 import sys
@@ -176,7 +176,7 @@ if __name__ == '__main__':
     oracle = ResultsPromptOracle()
     owner = 'decomp/src/race_results_helpers.c'
     run_contract_v2(
-        'results-prompt-v1', owner, owner, '_sub_0043C3C0',
+        'results-prompt-v1', owner, owner, '_Race_DrawResultsPrompt',
         Path(__file__).with_name('caller_prompt.c'), oracle,
         {'negative': ('g_variable5285C8 = 1;', '= 1;', '= 2;')},
         emulated_entry=CANDIDATE, data_targets=DATA, targets=CALLS,

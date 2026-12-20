@@ -49,8 +49,8 @@ extern volatile uint32_t g_resetHudTimers6192A0[20]; /* VA 0x006192A0. */
 #define RESET_HALF(field, index) (((volatile uint32_t *)&(field))[index])
 #define RESET_RACER_COUNT (*(volatile int32_t *)&g_NumRacers)
 
-/* @original sub_0041FE60 (IGN_WIN.EXE @ 0x0041FE60) */
-void sub_0041FE60(void)
+/* @original Race_ResetState (IGN_WIN.EXE @ 0x0041FE60) */
+void Race_ResetState(void)
 {
     enum { RECORD_BYTES = 0x49d40 };
     volatile int32_t track, racers, mode, pool;

@@ -641,7 +641,7 @@ def verify_linked(original, linked, symbols):
                       (DRAW_PAGE, '_Menu_DestroyVehicleSprites', 0x10d20),
                       (TRANSITION, WIDGET_ELEMENT, 0x11960),
                       (WIDGET_ELEMENT, '_Menu_DrawSpriteAlt', 0x11b10),
-                      (WIDGET_SPRITE, '_sub_00411DC0', 0x11dc0),
+                      (WIDGET_SPRITE, '_Race_BuildTorqueCurve', 0x11dc0),
                       (CAR_MODEL, '_Menu_ExecuteRasterCommands', 0xc720),
                       (LOBBY, SYNC, 0xd200),
                       (SYNC, LOAD_READY, 0xd3d0),
@@ -673,7 +673,7 @@ def verify_linked(original, linked, symbols):
         (GRID_POPULATE, 0x12b50, 477), ('_Menu_RegisterSpatialTreeNodes', 0x12d30, 55),
         (GRID_EMIT, 0x12d70, 585), ('_Menu_RaycastSpatialGrid', 0x12fc0, 958),
         ('_Menu_ComputeSpatialTriangleHeight', 0x13380, 71), (HUD_TEXT, 0x133d0, 259),
-        ('_sub_004134E0', 0x134e0, 5749),
+        ('_Race_UpdateAiController', 0x134e0, 5749),
     ]
     relative_pairs.extend((name, next_name, rva, size, next_rva)
                           for (name, rva, size), (next_name, next_rva, _) in zip(grid, grid[1:]))

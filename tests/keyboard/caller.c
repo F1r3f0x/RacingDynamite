@@ -5,7 +5,7 @@
 #include "platform.h"
 #include "race.h"
 
-extern void sub_00420E60(void);
+extern void Input_DispatchActiveControl(void);
 extern volatile uint32_t g_raceControlRawFirst, g_raceControlRawSecond;
 extern LPDIRECTINPUTDEVICEA volatile g_nativeKeyboardDevice;
 extern volatile unsigned char *volatile g_nativeCharacterQueueCursor;
@@ -132,7 +132,7 @@ int main(void)
     for (i = 0; i < 16; ++i)
         g_variable5531D0[i] = 0xff;
     __try {
-        sub_00420E60();
+        Input_DispatchActiveControl();
         return 46;
     } __except (missing_racer(GetExceptionInformation())) {
         if (g_raceControlRawFirst || g_raceControlRawSecond)

@@ -11,7 +11,7 @@ int main(void)
     g_gameMode527F6C = 2;
     g_raceOrderingModeFlag553068 = 0;
     g_ghostBestTime525E44 = -1;
-    sub_00420240();
+    Race_LoadGhostData();
     if (g_memPools[1] || g_ghostBestTime525E44 != -1)
         return 42;
 
@@ -19,7 +19,7 @@ int main(void)
     g_raceTrackDisplayName5532A0[0] = 'X';
     g_raceTrackDisplayName5532A0[1] = 0;
     g_raceOrderingModeFlag553068 = 1;
-    sub_00420240();
+    Race_LoadGhostData();
     if (g_memPools[1] || g_raceOrderingModeFlag553068)
         return 43;
     Mem_ShutdownPools();

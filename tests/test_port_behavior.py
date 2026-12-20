@@ -197,3 +197,32 @@ class BehavioralGateTests(unittest.TestCase):
                 beh_path.write_text(json.dumps(missing))
                 with self.assertRaisesRegex(ValueError, 'Invalid behavioral verdict'):
                     records(root)
+
+    def test_inherited_credit_allows_bijective_renames_only(self):
+        from port_inventory import definition_digests, inherited_credit
+
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root/'decomp/src').mkdir(parents=True)
+            (root/'tracking').mkdir(parents=True)
+            orig_src = 'int sub_00401000(int x) { return x + 1; }\n'
+            orig_sha = definition_digests(orig_src)['sub_00401000']
+            (root/'tracking/inherited_c.jsonl').write_text(
+                json.dumps(dict(rva=0x1000, definition_sha256=orig_sha)) + '\n'
+            )
+            (root/'decomp/src/unit.c').write_text('int Unit_AddOne(int x) { return x + 1; }\n')
+            rows = [dict(rva=0x1000, symbol='Unit_AddOne', owner='decomp/src/unit.c', form='c')]
+            self.assertEqual(inherited_credit(root, rows), set())
+            (root/'tracking/renames.json').write_text(json.dumps(dict(
+                schema_version=1, symbols={'sub_00401000': 'Unit_AddOne'}, call_aliases={}
+            )))
+            self.assertEqual(inherited_credit(root, rows), {0x1000})
+            # Any single-token logic edit must still lose inherited credit.
+            (root/'decomp/src/unit.c').write_text('int Unit_AddOne(int x) { return x + 2; }\n')
+            self.assertEqual(inherited_credit(root, rows), set())
+            # Non-bijective rename targets must fail closed.
+            (root/'tracking/renames.json').write_text(json.dumps(dict(
+                schema_version=1, symbols={'sub_00401000': 'Same', 'sub_00402000': 'Same'}, call_aliases={}
+            )))
+            with self.assertRaisesRegex(ValueError, 'Non-bijective'):
+                inherited_credit(root, rows)

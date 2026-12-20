@@ -1,4 +1,4 @@
-"""Differential contract for sub_00428B90 (race_dynamics.c)."""
+"""Differential contract for Race_CollectClearanceEdges (race_dynamics.c)."""
 import hashlib
 from pathlib import Path
 import struct
@@ -151,7 +151,7 @@ if __name__ == '__main__':
     oracle = ClearanceOracle()
     owner = 'decomp/src/race_dynamics.c'
     run_contract_v2(
-        'race-dynamics-clearance-v1', owner, owner, '_sub_00428B90',
+        'race-dynamics-clearance-v1', owner, owner, '_Race_CollectClearanceEdges',
         Path(__file__).with_name('caller.c'), oracle,
         {'negative': ('difference=(int32_t)(first->x1-second->x2);\n                if(ABS32(difference)<16) {', '<16', '<32')},
         emulated_entry=CANDIDATE, data_targets=oracle.data, runtime=oracle.runtime,

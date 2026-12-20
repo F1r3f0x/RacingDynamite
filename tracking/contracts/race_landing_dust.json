@@ -1,7 +1,7 @@
 {
   "race-landing-dust-v1": {
     "rva": "0x338d0",
-    "coff_symbol": "_sub_004338D0",
+    "coff_symbol": "_Race_SpawnLandingPuffParticles",
     "runner": "tests/race_landing_dust/run.py",
     "fixtures": [
       "tests/race_landing_dust/caller.c",

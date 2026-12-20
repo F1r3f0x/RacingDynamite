@@ -103,12 +103,12 @@ RacePhysicsRecordMessages g_physicsRecordMessages={
     "LAP RECORD",
 };
 
-/* @original sub_00424570 (IGN_WIN.EXE @ 0x00424570, original source unknown)
+/* @original Race_UpdateVehiclePhysics (IGN_WIN.EXE @ 0x00424570, original source unknown)
  * Pure C per-racer physics tick: four-wheel raycast sampling, surface/scenery event
  * handling, lap/record notifications, half-scale fallback raycast, pitch/roll solve,
  * grip averaging, particle spawning, transformation audio, and mesh restoration.
  */
-void sub_00424570(int32_t racer_index)
+void Race_UpdateVehiclePhysics(int32_t racer_index)
 {
     uint32_t racer_off = (uint32_t)racer_index * 0x484cu;
     uint8_t *racer = g_pGameRacerStates + racer_off;
@@ -158,7 +158,7 @@ void sub_00424570(int32_t racer_index)
             int32_t has_ground = 0;
             if (g_resetWord5285D0 == 1) {
                 racer = g_pGameRacerStates + racer_off;
-                special_pkt = (const volatile int32_t *)sub_00427DC0(
+                special_pkt = (const volatile int32_t *)Race_QueryGroundSurface(
                     (int32_t)*(double *)(racer + 0x00),
                     (int32_t)*(double *)(racer + 0x08),
                     (int32_t)*(double *)(racer + 0x10),
@@ -188,7 +188,7 @@ void sub_00424570(int32_t racer_index)
                                     }
                                 }
                             } else {
-                                ground_pkt = (const volatile int32_t *)sub_00428730(
+                                ground_pkt = (const volatile int32_t *)Race_FindGroundTriangle(
                                     (int32_t)*(double *)(racer + 0x00),
                                     (int32_t)*(double *)(racer + 0x08),
                                     (int32_t)*(double *)(racer + 0x10),
@@ -681,7 +681,7 @@ void sub_00424570(int32_t racer_index)
             ps[5] = 0;
             ps[6] = 0x50;
             ps[7] = 1;
-            sub_00434380((const SceneryParticle *)&g_raceParticleScratch);
+            Race_PublishSceneryParticle((const SceneryParticle *)&g_raceParticleScratch);
         } else if (impact == 2 || impact == 3) {
             if (impact == 2) {
                 *(int32_t *)(racer + 0x358) = 1;
@@ -696,7 +696,7 @@ void sub_00424570(int32_t racer_index)
             ps[4] = racer_index;
             ps[5] = 0;
             ps[6] = 0x50;
-            sub_00434380((const SceneryParticle *)&g_raceParticleScratch);
+            Race_PublishSceneryParticle((const SceneryParticle *)&g_raceParticleScratch);
         }
     }
 
@@ -730,7 +730,7 @@ void sub_00424570(int32_t racer_index)
             ps[17] = 0;
             ps[18] = 0;
             ps[19] = 0x1e;
-            sub_00434380((const SceneryParticle *)&g_raceParticleScratch);
+            Race_PublishSceneryParticle((const SceneryParticle *)&g_raceParticleScratch);
         }
 
         racer = g_pGameRacerStates + racer_off;
@@ -761,7 +761,7 @@ void sub_00424570(int32_t racer_index)
                 *(int32_t *)(racer + 0x560) = 1;
             }
             *(int32_t *)(racer + 0x558) = 1;
-            sub_004269A0(racer_index);
+            Race_ResetVehicleMesh(racer_index);
         }
     }
 
@@ -865,7 +865,7 @@ void sub_00424570(int32_t racer_index)
             ps[20] = 0;
             ps[21] = 0;
             ps[22] = 0x32;
-            sub_00434380((const SceneryParticle *)&g_raceParticleScratch);
+            Race_PublishSceneryParticle((const SceneryParticle *)&g_raceParticleScratch);
         }
     }
 

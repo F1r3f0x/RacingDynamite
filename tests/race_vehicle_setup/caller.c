@@ -61,7 +61,7 @@ int main(void)
     g_raceProjectionWidth552D80 = 64;
     g_raceProjectionHeight552F5C = 48;
 
-    sub_0041D190();
+    Race_SetupVehicles();
     if (g_variable494980 != (0x484c + 0x30 + 0x1d0)) return 86;
     return 0;
 }

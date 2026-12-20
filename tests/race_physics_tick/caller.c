@@ -18,7 +18,7 @@ static uint8_t s_racers[0x484c];
 static uint8_t s_players[0x4c];
 static uint8_t s_cams[0x1d0];
 static uint8_t s_grid_cell[64];
-static void (*volatile s_keep_tick)(int32_t) = sub_00424570;
+static void (*volatile s_keep_tick)(int32_t) = Race_UpdateVehiclePhysics;
 
 static int fail(int code) { (void)code; return 86; }
 
@@ -62,7 +62,7 @@ int main(void)
     *(double *)(s_racers + 0x5cc) = 1.0;
 
     g_physicsTransformSoundCooldown = 10;
-    sub_00424570(0);
+    Race_UpdateVehiclePhysics(0);
     if (g_physicsTransformSoundCooldown != 9) return fail(2);
     for (i = 0; i < 4; ++i) {
         if (*(int32_t *)(s_racers + 0x160 + i * 4) != 5) return fail(3);

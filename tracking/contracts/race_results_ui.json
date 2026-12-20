@@ -1,7 +1,7 @@
 {
   "race-results-ui-v1": {
     "rva": "0x38a60",
-    "coff_symbol": "_sub_00438A60",
+    "coff_symbol": "_Race_UpdateResultsUi",
     "runner": "tests/race_results_ui/run.py",
     "fixtures": [
       "tests/race_results_ui/caller.c",

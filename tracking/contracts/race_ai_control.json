@@ -1,7 +1,7 @@
 {
   "race-ai-control-v1": {
     "rva": "0x134e0",
-    "coff_symbol": "_sub_004134E0",
+    "coff_symbol": "_Race_UpdateAiController",
     "runner": "tests/race_ai_control/run.py",
     "fixtures": [
       "tests/race_ai_control/caller.c",
