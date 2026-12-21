@@ -32,6 +32,7 @@ add_library(rd_core STATIC
     core/src/input/input.cpp
     core/src/menu/controls.cpp
     core/src/menu/settings.cpp
+    core/src/race/startup.cpp
     core/src/audio/mixer.cpp
     core/src/engine.cpp
     core/src/foundation/chunk_reader.cpp

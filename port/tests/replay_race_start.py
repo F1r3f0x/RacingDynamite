@@ -1,0 +1,109 @@
+"""Drive menu confirmations, compare Menu_ApplySettings and check the loaded retail track."""
+import argparse
+import json
+import os
+from pathlib import Path
+import struct
+import subprocess
+import tempfile
+
+from replay_settings import ROOT, SETTINGS, STACK, STOP, load_target, pefile, reference, compare
+from unicorn import Uc, UC_ARCH_X86, UC_MODE_32
+from unicorn.x86_const import UC_X86_REG_EIP, UC_X86_REG_ESP
+
+ENTER, DOWN, RIGHT, UP = 28, 208, 205, 200
+TRACKS = ('CANADA', 'USA', 'CARIB', 'BRAZIL', 'AUSTRIA', 'ICELAND', 'JAPAN')
+PLACEMENTS = (282, 223, 343, 315, 321, 247, 451)
+
+
+def windows_apply(pe, settings, choices, cars):
+    cpu = Uc(UC_ARCH_X86, UC_MODE_32)
+    cpu.mem_map(pe.OPTIONAL_HEADER.ImageBase, pe.OPTIONAL_HEADER.SizeOfImage)
+    cpu.mem_write(pe.OPTIONAL_HEADER.ImageBase, pe.get_memory_mapped_image())
+    cpu.mem_map(0x900000, 0x11000)
+    cpu.mem_write(SETTINGS, bytes(settings))
+    cpu.mem_write(0x4be6e0, struct.pack('<12i', *cars, *([0] * (12 - len(cars)))))
+    cpu.mem_write(0x4be710, struct.pack('<i', 2))
+    for i, selection in enumerate(choices):
+        page = 0x900000 + 32 * i
+        cpu.mem_write(0x4be768 + 4 * i, struct.pack('<I', page))
+        cpu.mem_write(page + 20, struct.pack('<i', selection))
+    cpu.mem_write(STACK, struct.pack('<I', STOP))
+    cpu.reg_write(UC_X86_REG_ESP, STACK)
+    cpu.emu_start(0x404800, STOP, count=50000)
+    if cpu.reg_read(UC_X86_REG_EIP) != STOP:
+        raise ValueError('Menu_ApplySettings did not return')
+    return cpu.mem_read(SETTINGS, 1431)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--binary', type=Path, default=ROOT / 'port/build-san/rd_headless')
+    args = parser.parse_args()
+    pe = pefile.PE(data=load_target(ROOT)[1])
+    defaults = reference(pe)
+    with tempfile.TemporaryDirectory(dir=os.environ['RACING_BUILD_SCRATCH']) as temp:
+        folder = Path(temp)
+        source, trace = folder / 'input.btz', folder / 'ticks.jsonl'
+        for index in range(12):
+            split = index in (2, 4, 6, 8)
+            mode = (1, 2, 2, 3, 1, 3, 3, 0, 0, 0, 0, 0)[index]
+            tier = max(0, index - 7) if index < 11 else 0
+            track = index if mode else 0
+            start = defaults.copy()
+            start[0x587] = start[12] = tier
+            source.write_bytes(start)
+            taps = [ENTER] + ([DOWN, ENTER] if split else []) + [ENTER]
+            taps += [DOWN] * mode + [ENTER, RIGHT, ENTER]
+            if split:
+                taps += [RIGHT, RIGHT, ENTER]
+            if mode:
+                taps += [DOWN] * track + [ENTER]
+            if index == 11:
+                taps = [ENTER, UP, ENTER, ENTER]
+            output = folder / f'{index}.btz'
+            command = [args.binary, '--settings-in', source, '--settings-out', output, '--trace-out', trace,
+                       '--ticks', str(len(taps) * 2 + 51)]
+            for scan in taps:
+                command.extend(['--tap', str(scan)])
+            subprocess.run(command, check=True, stdout=subprocess.DEVNULL)
+            rows = [json.loads(line) for line in trace.read_text().splitlines()]
+            choices = list(struct.unpack_from('<25i', start, 0x507))
+            choices[0], choices[3], choices[6] = int(split), mode, track
+            start[64], start[68] = 1, 2 if split else 0
+            if index == 11:
+                choices[0] = 4
+                start[64] = 0
+            cars = [car for car in range(11) if car not in (10, 9, 6, 1)[:4-tier]]
+            expected = windows_apply(pe, start, choices, cars)
+            compare(expected, output.read_bytes())
+            transition = len(taps) * 2 - 2 + 50
+            if index == 11:
+                if len(rows) != transition:
+                    raise ValueError('unexpected quit tick')
+                continue
+            selected = track if mode else (0, 3, 4, 5)[tier]
+            if 'race_setup' in rows[transition - 1] or 'race_setup' not in rows[transition]:
+                raise ValueError('unexpected race load tick')
+            race = rows[-1]['race_setup']
+            players = race['players']
+            if (race['track'], race['name'], race['placements'], race['surface_cells']) != (
+                    selected, TRACKS[selected], PLACEMENTS[selected], 10201):
+                raise ValueError(race)
+            if len(players) != expected[0x153] or not race['road_chunks']:
+                raise ValueError(race)
+            for i, player in enumerate(players):
+                if player['car'] != expected[28 + 4*i] or player['controller'] != expected[0x15f + 4*i]:
+                    raise ValueError(player)
+                keys = expected[0x17f + 8*i:0x181 + 8*i] if i <= int(split) else bytes(2)
+                if [player['left'], player['right']] != list(keys[::-1] if tier == 3 else keys):
+                    raise ValueError(player)
+        missing = subprocess.run([args.binary, '--assets', folder, '--ticks', '60'] + ['--tap', '28'] * 4,
+                                 capture_output=True)
+        if missing.returncode != 1 or b'CANADA.PLC' not in missing.stderr:
+            raise ValueError('missing track not reported')
+    print('Matched 12 Windows settings images and checked seven tracks, four modes and quit')
+
+
+if __name__ == '__main__':
+    main()

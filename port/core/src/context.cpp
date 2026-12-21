@@ -79,6 +79,23 @@ std::string EngineContext::to_trace_json(u64 tick, std::string_view site, u64 el
        << ",\"kind\":" << primary_surface.storage_kind
        << "}";
 
+    if (world.track.index >= 0) {
+        os << ",\"race_setup\":{\"track\":" << world.track.index
+           << ",\"name\":\"" << world.track.name << "\",\"placements\":" << world.track.placements.object_count
+           << ",\"road_chunks\":" << world.track.road.chunks.size()
+           << ",\"surface_cells\":" << world.track.surface.cells.size()
+           << ",\"animations\":" << world.track.animations.tracks.size()
+           << ",\"players\":[";
+        for (std::size_t i = 0; i < world.players.size(); ++i) {
+            if (i) os << ',';
+            const auto& p = world.players[i];
+            os << "{\"car\":" << p.car_model_id << ",\"controller\":" << p.controller_kind
+               << ",\"device\":" << p.input_device << ",\"left\":" << unsigned(p.key_bindings[0])
+               << ",\"right\":" << unsigned(p.key_bindings[1]) << '}';
+        }
+        os << "]}";
+    }
+
     if (game.num_racers > 0 && !world.racers.empty()) {
         const std::size_t count = std::min(static_cast<std::size_t>(game.num_racers), world.racers.size());
         os << ",\"racers\":[";

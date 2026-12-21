@@ -37,6 +37,9 @@ def reference(pe, taps):
 
     # Skip the root intro callback, cheat checks, sounds, fades and widget drawing.
     cpu.mem_write(ROOT_PAGE + 4, words(0))
+    # The bypassed language callback excludes four cars in a fresh profile.
+    for index in (16, 17):
+        cpu.mem_write(read(ROOT_PAGE - (24 - index) * 24 + 16) + 8, words(6))
     order = (23, 22, 20, 18, 17, 16, 15, 19, 14, 10, 11, 12, 13, 7, 8, 9, 21, 3, 4, 5, 6, 24, 0, 1, 2)
     cpu.mem_write(0x4be768, words(*(ROOT_PAGE - (24 - index) * 24 for index in order)))
     for address in (0x409ef0, 0x403d40, 0x410d70, 0x411b40):

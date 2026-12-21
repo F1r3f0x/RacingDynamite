@@ -160,10 +160,18 @@ void test_menu_navigation() {
     tap(200);
     tap(28);
     tap(28);
-    tap(28);
     assert(ctx.menu.active_page == 17 && ctx.menu.callback == 0);
     key(28, true);
     assert(ctx.menu.callback == 2 && ctx.game.in_race == 0);
+    // A long frame contributes at most 300 ms. Without a VFS, no partial track is published.
+    for (auto ms : {2000, 2300, 2499}) {
+        clock.set_ms(ms);
+        if (!engine.tick()) throw std::runtime_error("premature menu transition");
+    }
+    clock.set_ms(2500);
+    if (engine.tick()) throw std::runtime_error("missing track accepted");
+    assert(ctx.world.load_error == "LEVELS/CANADA/CANADA.PLC");
+    assert(ctx.world.track.index == -1 && ctx.world.players.empty() && ctx.game.num_racers == 0);
     engine.shutdown();
 }
 

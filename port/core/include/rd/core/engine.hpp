@@ -29,6 +29,7 @@ public:
     bool resume_cd();
 
 private:
+    bool start_race(const formats::BtzSettings& settings);
     void update_cd_position();
     EngineContext& ctx_;
     bool initialized_ = false;

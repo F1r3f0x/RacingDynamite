@@ -1,0 +1,66 @@
+#include <algorithm>
+#include <rd/core/engine.hpp>
+
+namespace rd {
+bool Engine::start_race(const formats::BtzSettings& s) {
+    constexpr i32 sequence[] = {0, 1, 2, 3, 4, 0, 0, 3, 2, 0, 4, 1, 5, 0,
+                                4, 3, 5, 1, 0, 2, 6, 5, 0, 4, 6, 2, 1, 3};
+    constexpr std::string_view names[] = {"CANADA",  "USA",     "CARIB", "BRAZIL",
+                                          "AUSTRIA", "ICELAND", "JAPAN"};
+    auto fail = [&](std::string reason) {
+        ctx_.world.load_error = std::move(reason);
+        return false;
+    };
+    if (s.difficulty_tier < 0 || s.difficulty_tier > 3 || s.track_index < 0 || s.track_index >= 7)
+        return fail("Invalid track selection");
+    RaceWorldState world;
+    world.settings = s;
+    auto& track = world.track;
+    track.index = s.game_mode == 0 ? sequence[s.difficulty_tier * 7 + s.track_index] : s.track_index;
+    track.name = names[track.index];
+    // Race_LoadSavedSettings copies controls only for local players.
+    world.players.resize(s.num_racers);
+    for (i32 i = 0; i < s.num_racers; ++i) {
+        auto& p = world.players[i];
+        p.car_model_id = s.player_car_ids[i];
+        p.controller_kind = s.driver_types[i];
+        p.gearbox_or_status = s.player_active[i];
+        const auto& name = i ? s.driver_names[i - 1] : s.player1_custom_name;
+        std::copy(name.begin(), std::find(name.begin(), name.end(), '\0'), p.driver_name.begin());
+        if (!i || (i == 1 && s.game_splitscreen)) {
+            p.input_device = s.player_control_device[i];
+            p.auto_accelerate = s.player_auto_accelerate[i];
+            p.key_bindings = s.key_bindings[i];
+            if (s.difficulty_tier == 3) std::swap(p.key_bindings[0], p.key_bindings[1]);
+        }
+    }
+    // Publish the roster and track together, after validating all five files.
+    auto* fs = ctx_.services.vfs;
+    const std::string name(track.name);
+    const auto base = "LEVELS/" + name + "/" + name;
+    std::vector<u8> bytes;
+    if (!fs || !fs->read_file(base + ".PLC", bytes) || !formats::load_plc_file(bytes, track.placements) ||
+        !track.placements.object_count)
+        return fail(base + ".PLC");
+    track.attributes = formats::unpack_plc_segments(track.placements);
+    if (!fs->read_file(base + ".MSH", track.meshes)) return fail(base + ".MSH");
+    formats::MshSubmesh mesh;
+    for (const auto& obj : track.placements.objects)
+        if (obj.submesh_offset < 0 || !formats::parse_msh_submesh(track.meshes, obj.submesh_offset, mesh))
+            return fail(base + ".MSH");
+    if (!fs->read_file(base + ".TRI", bytes) || !formats::load_tri_file(bytes, track.road) ||
+        track.road.chunks.empty())
+        return fail(base + ".TRI");
+    if (!fs->read_file(base + ".SRF", bytes) || !formats::load_srf_file(bytes, track.surface))
+        return fail(base + ".SRF");
+    if (!fs->read_file(base + ".POS", bytes) ||
+        !formats::load_pos_file(bytes, track.placements.object_count, track.animations))
+        return fail(base + ".POS");
+    ctx_.world = std::move(world);
+    ctx_.game.num_racers = s.num_racers;
+    ctx_.game.championship_credits = 3;
+    ctx_.game.menu_state = 0;
+    ctx_.game.race_load_stage = 1;
+    return true;
+}
+} // namespace rd

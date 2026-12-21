@@ -186,6 +186,10 @@ int main(int argc, char** argv) {
         clock.advance();
     }
 
+    if (!ctx.world.load_error.empty()) {
+        std::cerr << "Race load failed for " << ctx.world.load_error << '\n';
+        return 1;
+    }
     if (!audio.close()) {
         std::cerr << "Failed to write WAV output\n";
         return 1;

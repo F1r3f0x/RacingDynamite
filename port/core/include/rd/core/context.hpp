@@ -4,6 +4,7 @@
 #include <array>
 #include <rd/core/audio/mixer.hpp>
 #include <rd/core/formats/persistence_formats.hpp>
+#include <rd/core/formats/track_formats.hpp>
 #include <rd/core/gfx/color.hpp>
 #include <rd/core/gfx/font_system.hpp>
 #include <rd/core/gfx/lisa/lisa_grid.hpp>
@@ -125,6 +126,7 @@ struct GameCoreState {
     i32 menu_state = 0;
     i32 menu_selected = 0;
     i32 race_load_stage = 0;
+    i32 championship_credits = 0;
     i32 in_race = 0;
     i32 is_attract_demo_mode = 0;
     i32 num_racers = 0;
@@ -139,6 +141,10 @@ struct MenuState {
     i32 selected_item = 0;
     i32 depth = 0;
     i32 callback = 0;
+    i32 pending_callback = 0;
+    f64 transition_time = 0;
+    std::array<i32, 11> car_map{};
+    i32 available_cars = 0;
     bool exit_requested = false;
     bool championship_enabled = true;
     std::array<i32, 16> page_history{24};
@@ -149,11 +155,14 @@ struct MenuState {
     MenuState();
     bool load_settings(std::span<const u8> bytes);
     SettingsImage export_settings() const;
+    formats::BtzSettings apply_settings();
     void process_controls(input::InputState& input);
 
 private:
     formats::BtzSettings settings_{};
     i32 difficulty_limit_ = 0;
+    void configure_cars();
+    formats::BtzSettings snapshot() const;
     void transition(bool forward);
     void apply_action(i32 action);
 };
@@ -193,7 +202,21 @@ struct CdState {
     std::array<i32, kMaxSlots> track_lengths{};
 };
 
+struct TrackData {
+    i32 index = -1;
+    std::string_view name;
+    formats::PlcFile placements;
+    std::vector<formats::PlcSegmentAttrs> attributes;
+    std::vector<u8> meshes;
+    formats::TriFile road;
+    formats::SrfFile surface;
+    formats::PosFile animations;
+};
+
 struct RaceWorldState {
+    formats::BtzSettings settings{};
+    TrackData track{};
+    std::string load_error;
     std::vector<RacerState> racers;
     std::vector<RacerPhysics> physics;
     std::vector<ChaseCameraConfig> cameras;

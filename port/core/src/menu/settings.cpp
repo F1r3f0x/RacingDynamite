@@ -50,7 +50,9 @@ bool MenuState::load_settings(std::span<const u8> bytes) {
     if (!formats::load_btz_settings(bytes, loaded) || loaded.format_version != formats::kBtzFormatVersion)
         return false;
     next.difficulty_limit_ = static_cast<i32>(loaded.menu_setting_player_count);
-    if (next.difficulty_limit_ < 0 || loaded.screen_size < 0 || loaded.screen_size > 3) return false;
+    if (next.difficulty_limit_ < 0 || next.difficulty_limit_ > 4 || loaded.screen_size < 0 ||
+        loaded.screen_size > 3)
+        return false;
     loaded.menu_lap_count = 3 - loaded.screen_size;
     loaded.difficulty_tier = std::min(loaded.difficulty_tier, next.difficulty_limit_);
     for (std::size_t i = 0; i < std::size(pages); ++i) {
@@ -70,7 +72,7 @@ bool MenuState::load_settings(std::span<const u8> bytes) {
     return true;
 }
 
-MenuState::SettingsImage MenuState::export_settings() const {
+formats::BtzSettings MenuState::snapshot() const {
     auto snapshot = settings_;
     for (auto s : settings) {
         if (s.field)
@@ -82,9 +84,62 @@ MenuState::SettingsImage MenuState::export_settings() const {
     // Startup resets the live main cursor only. Keep its saved slot until entering the page.
     for (std::size_t i = depth == 0 ? 1 : 0; i < std::size(pages); ++i)
         snapshot.menu_setting_choice[i] = selections[pages[i]];
-    const auto bytes = formats::save_btz_settings(snapshot);
+    return snapshot;
+}
+
+MenuState::SettingsImage MenuState::export_settings() const {
+    const auto bytes = formats::save_btz_settings(snapshot());
     SettingsImage image{};
     std::copy(bytes.begin(), bytes.end(), image.begin());
     return image;
+}
+// Menu_ProcessPageKey builds the unlocked car list when leaving the language page.
+void MenuState::configure_cars() {
+    constexpr i32 excluded[] = {10, 9, 6, 1};
+    i32 locked = 4 - std::min(difficulty_limit_, 4) - (settings_.menu_setting_player_mode != 0);
+    available_cars = 0;
+    for (i32 car = 0; car < 11; ++car) {
+        bool skip = false;
+        for (i32 i = 0; i < locked; ++i)
+            if (car == excluded[i]) skip = true;
+        if (!skip) car_map[available_cars++] = car;
+    }
+    for (auto page : {16, 17})
+        values[page][0] = std::clamp(values[page][0], 0, available_cars - 1);
+}
+
+// Menu_ApplySettings. Only the offline lobby state (2) is supported.
+formats::BtzSettings MenuState::apply_settings() {
+    configure_cars();
+    auto s = snapshot();
+    const auto& choices = s.menu_setting_choice;
+    const bool split = choices[0] == 1 && choices[2] == 0;
+    s.game_splitscreen = split;
+    s.game_mode = choices[3];
+    s.player_car_ids[0] = car_map[s.player_selected_car[0]];
+    s.player_car_ids[1] = split ? car_map[s.player_selected_car[1]] : 1;
+    constexpr const char* tags[] = {"COO", "BAN", "VAC", "ENF", "RED", "BUS",
+                                    "MON", "BUG", "SMO", "VEG", "IGN"};
+    for (i32 i = 1; i < 8; ++i) {
+        if (i >= 2) s.player_car_ids[i] = i;
+        std::copy_n(tags[s.player_car_ids[i]], 4, s.driver_names[i - 1].begin());
+        s.player_active[i] = 1;
+        s.driver_types[i] = 1;
+    }
+    if (split) {
+        const auto& name = s.player2_custom_name;
+        auto n = std::find(name.begin(), name.end(), '\0') - name.begin();
+        std::copy_n(name.begin(), std::min<std::size_t>(n + 1, name.size()), s.driver_names[0].begin());
+        s.player_active[1] = s.player2_option;
+        s.driver_types[1] = 0;
+    }
+    s.driver_types[0] = 0;
+    s.track_index = s.game_mode == 0 ? 0 : choices[6];
+    s.num_racers = s.game_mode == 2 ? (split ? 2 : 1) : 6;
+    s.driver_order = {0, 1, 2, 3, 4, 5, 6, 7};
+    s.multiplayer_mode = 2;
+    s.unknown_4bfb0f = 0;
+    settings_ = s;
+    return s;
 }
 } // namespace rd

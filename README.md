@@ -25,6 +25,8 @@ checks navigation against the Windows page and route tables. Use repeated
 `--tap` options with `rd_headless` to script key presses.
 Use `--settings-in` and `--settings-out` to [load and export menu settings](docs/portable_cpp_plan.md#menu-settings)
 in the original version 30 format. Export requires a new file.
+The [offline race startup replay](docs/portable_cpp_plan.md#offline-race-startup)
+checks menu confirmation, racer selection and initial track loading on all seven tracks.
 The headless build uses `pkg-config` with the `sndfile` and `nlohmann_json`
 development packages. See [CD playback and verification](docs/portable_cpp_plan.md#cd-playback-and-verification)
 for FLAC playback, WAV output and comparison with the original disc.

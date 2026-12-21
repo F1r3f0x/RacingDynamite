@@ -372,8 +372,8 @@ page, selection, depth, selected numeric value and forward route callback
 over 686 ticks. The offline lobby blocks progression. The comparison uses
 the original control loop, page transitions and non-root page key handler
 with fresh settings. It bypasses the intro, drawing, cheat detection, audio,
-fades and callback effects. Rendering, editors, network
-sessions and executing race-start or quit callbacks remain open.
+fades and callback effects. Rendering, editors and network
+sessions remain open. The separate startup replay covers race and quit confirmations.
 
 #### Menu settings
 
@@ -389,8 +389,8 @@ a new file after the ticks. The headless app never saves automatically.
 As in [Menu_InitConfiguration](../decomp/src/menu.c#L13069), loading derives
 laps from the inverse count, limits the difficulty tier and resets the live
 main cursor. Export keeps the saved main choice until entering the main menu.
-The export captures menu state only. Race setup and teardown still need to
-publish the race-specific fields.
+After a completed race or quit confirmation, export includes the applied
+settings. Race teardown and automatic saving remain open.
 
 ```sh
 python ../run-build-scratch.py -- sh -ec 'python port/configure_ninja.py --cxx clang++ && ninja -C port/build-san rd_headless && uv run --frozen python -B port/tests/replay_settings.py'
@@ -400,6 +400,32 @@ The [settings replay](../port/tests/replay_settings.py) compares all bytes
 against Windows initialization with simulated file reads and preview startup
 disabled. It also tests a scripted volume change, record and unknown byte
 preservation, invalid files and refusal to overwrite an existing file.
+
+#### Offline race startup
+
+The [engine](../port/core/src/engine.cpp) processes the race and quit callbacks
+using a 28.8-unit delay at 36 units per second. With the fixed 16 ms clock
+the transition completes 50 ticks after confirmation. Use an explicit tick
+count to include that interval. Four Enter taps select a fresh championship.
+
+```sh
+python ../run-build-scratch.py -- sh -ec 'python port/configure_ninja.py --cxx clang++ && ninja -C port/build-san rd_headless && uv run --frozen python -B port/tests/replay_race_start.py'
+python ../run-build-scratch.py -- sh -ec 'port/build-san/rd_headless --tap 28 --tap 28 --tap 28 --tap 28 --ticks 60 --trace-out "$RACING_BUILD_SCRATCH/run.jsonl" && tail -1 "$RACING_BUILD_SCRATCH/run.jsonl"'
+```
+
+The [startup replay](../port/tests/replay_race_start.py) compares all 1,431
+bytes after [Menu_ApplySettings](../decomp/src/menu.c#L1526) in 12 cases.
+It supplies page selections, offline lobby state and unlocked car indices to
+the Windows routine. Separate portable checks cover the delay, split-screen
+and solo rosters, reversed steering bindings, championship track selection,
+all seven retail tracks and missing assets. The timing check uses the fixed
+clock and does not compare complete Windows frames.
+
+[Race startup](../port/core/src/race/startup.cpp) reads the applied settings
+in memory, builds the player list, and loads PLC, MSH, TRI, SRF and POS files
+before publishing `race_setup` in the trace. It leaves `g_gameRaceLoadStage`
+at 1 and `g_gameInRace` at 0. Remaining work includes loading graphics and
+sound resources, building roads, setting up vehicles and starting simulation.
 
 ### Phase 8 — Native Linux SDL3 Backend (Milestone 1B: Playable 1:1 Linux Port)
 - Implement `port/backends/sdl3` and `port/apps/racing_dynamite` targeting host SDL3 (`3.4.22`):

@@ -1,4 +1,5 @@
 #include <rd/core/engine.hpp>
+#include <algorithm>
 
 namespace rd {
 
@@ -98,6 +99,7 @@ bool Engine::init() {
     if (!ctx_.mixer.configure(rate, 2)) return false;
     ctx_.platform = PlatformState{};
     ctx_.game = GameCoreState{};
+    ctx_.world = RaceWorldState{};
     ctx_.menu = MenuState{};
     ctx_.cd = CdState{};
     ctx_.primary_surface.resize(640, 480);
@@ -128,7 +130,8 @@ bool Engine::tick() {
     if (!initialized_ && !init()) {
         return false;
     }
-    if (ctx_.platform.shutdown_guard != 0) {
+    const auto previous = ctx_.platform.last_frame_time_ms;
+    if (ctx_.platform.shutdown_guard != 0 || ctx_.menu.exit_requested || !ctx_.world.load_error.empty()) {
         return false;
     }
     if (ctx_.services.clock) {
@@ -146,7 +149,30 @@ bool Engine::tick() {
         ctx_.game.menu_state = 1;
     }
     if (ctx_.game.menu_state == 1 && !ctx_.game.in_race) {
-        ctx_.menu.process_controls(ctx_.input);
+        auto& menu = ctx_.menu;
+        if (!menu.pending_callback) {
+            menu.process_controls(ctx_.input);
+            if (menu.callback == 1 || menu.callback == 2) {
+                menu.pending_callback = menu.callback;
+                menu.transition_time = 0.01;
+            }
+        } else {
+            menu.callback = 0;
+            // Menu_GetDeltaTime uses 36 units per second and limits long frames.
+            const auto elapsed = ctx_.platform.last_frame_time_ms - previous;
+            menu.transition_time += elapsed ? std::min(10.8, elapsed * 0.036) : 0.01;
+            if (menu.transition_time >= 28.8) {
+                const auto settings = menu.apply_settings();
+                if (menu.pending_callback == 1) menu.exit_requested = true;
+                else if (!start_race(settings)) return false;
+                menu.pending_callback = 0;
+            }
+        }
+        if (menu.exit_requested) {
+            ctx_.platform.native_stage = 2;
+            ctx_.game.menu_state = 0;
+            return false;
+        }
     }
     if (ctx_.services.video) {
         hal::FrameView view{};
@@ -171,6 +197,7 @@ void Engine::mix_audio(std::span<i16> interleaved_stereo) {
 
 void Engine::shutdown() {
     ctx_.input = input::InputState{};
+    ctx_.world = RaceWorldState{};
     ctx_.mixer = audio::AudioEngine{};
     stop_cd();
     ctx_.platform.native_stage = 2;

@@ -43,7 +43,7 @@ using menu_data::settings;
 void MenuState::transition(bool forward) {
     if (!forward) {
         if (depth == 0) {
-            exit_requested = true;
+            callback = 1;
             return;
         }
         active_page = page_history[--depth];
@@ -86,6 +86,7 @@ void MenuState::apply_action(i32 action) {
     for (auto s : settings) {
         if (s.page != active_page || s.item != selected_item) continue;
         numeric_cache = value;
+        if (active_page == 16 || active_page == 17) s.maximum = available_cars - 1;
         if (active_page == 9 && selected_item == 0) s.maximum = difficulty_limit_;
         if (action == 3) value = value == s.maximum ? s.minimum : value + 1;
         if (action == -3) value = value == s.minimum ? s.maximum : value - 1;
@@ -98,6 +99,7 @@ void MenuState::apply_action(i32 action) {
         } while (active_page == race_mode && selected_item == 0 && !championship_enabled);
         selections[active_page] = selected_item;
     } else if (action == 6) {
+        if (active_page == language) configure_cars();
         if (active_page == main_menu) championship_enabled = true;
         if (active_page == multiplayer) {
             championship_enabled = selected_item == 0;
