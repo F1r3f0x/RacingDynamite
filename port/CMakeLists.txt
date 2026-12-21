@@ -51,6 +51,10 @@ foreach(unit menu_preview menu_reset menu_panels menu_audio menu_session menu_sc
             "${CMAKE_CURRENT_SOURCE_DIR}/../decomp/src/menu.c" "${CMAKE_CURRENT_BINARY_DIR}/${unit}.c"
         DEPENDS ${unit}.py ../decomp/src/menu.c VERBATIM)
 endforeach()
+add_custom_command(OUTPUT lightmap_c.c
+    COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/lightmap_c.py"
+        "${CMAKE_CURRENT_SOURCE_DIR}/../decomp/src/math3d.c" "${CMAKE_CURRENT_BINARY_DIR}/lightmap_c.c"
+    DEPENDS lightmap_c.py ../decomp/src/math3d.c VERBATIM)
 add_custom_command(OUTPUT results_c.c
     COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/results_c.py"
         "${CMAKE_CURRENT_SOURCE_DIR}/../decomp/src/race.c" "${CMAKE_CURRENT_SOURCE_DIR}/../decomp/src/race_results_ui.c"
@@ -166,6 +170,7 @@ add_library(rd_core STATIC
     core/src/foundation/random.cpp
     core/src/foundation/vfs_file.cpp
     core/src/math/lightmap.cpp
+    lightmap_c.c
     core/src/math/scalar_math.cpp
     core/src/math/vec3.cpp
     core/src/formats/audio_formats.cpp

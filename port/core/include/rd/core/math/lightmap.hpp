@@ -32,16 +32,10 @@ struct LightingParams {
     f32 intensity_scale = 1.0f;
 };
 
-struct LightmapVertex {
-    f32 x = 0.0f;
-    f32 y = 0.0f;
-    f32 z = 0.0f;
-    f32 u = 0.0f;
-    f32 v = 0.0f;
-};
+using LightmapVertex = ::LightmapVertex;
 
 struct LightmapMeshView {
-    std::span<const i32> vertices; // x,y,z triples
+    std::span<const f32> vertices; // x,y,z triples
     std::span<const i32> indices;  // 4 ints per triangle; verts at +1,+2,+3
     std::span<const f32> uvs;      // 6 floats per triangle
 };

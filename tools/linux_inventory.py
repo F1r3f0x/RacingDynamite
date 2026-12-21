@@ -575,12 +575,12 @@ REVIEWS = {
     'Log_Init': ('partial', 'foundation/log.cpp', 'test_phase4_formats.cpp'),
     'Log_Shutdown': ('partial', 'foundation/log.cpp', 'test_phase4_formats.cpp'),
     'Log_Printf': ('partial', 'foundation/log.cpp', 'test_phase4_formats.cpp'),
-    'Math3d_ClearRGB': ('partial', 'math/lightmap.cpp', 'test_phase4_formats.cpp'),
-    'Math3d_ModulateTextureLightmap': ('partial', 'math/lightmap.cpp', 'test_phase4_formats.cpp'),
-    'Math3d_ExpandPaletteToRGB': ('unverified', 'math/lightmap.cpp', ''),
-    'Math3d_QuantizeRGBToPalette': ('unverified', 'math/lightmap.cpp', ''),
-    'Math3d_SetupTriangleLightmapQuad': ('unverified', 'math/lightmap.cpp', ''),
-    'Math3d_ApplyLight': ('unverified', 'math/lightmap.cpp', ''),
+    'Math3d_ClearRGB': ('verified', 'port/lightmap_c.py', 'lightmap test_phase4_formats.cpp'),
+    'Math3d_ModulateTextureLightmap': ('verified', 'port/lightmap_c.py', 'lightmap test_phase4_formats.cpp'),
+    'Math3d_ExpandPaletteToRGB': ('verified', 'port/lightmap_c.py', 'lightmap test_phase4_formats.cpp'),
+    'Math3d_QuantizeRGBToPalette': ('verified', 'port/lightmap_c.py', 'lightmap test_phase4_formats.cpp'),
+    'Math3d_SetupTriangleLightmapQuad': ('verified', 'port/lightmap_c.py', 'lightmap test_phase4_formats.cpp'),
+    'Math3d_ApplyLight': ('verified', 'port/lightmap_c.py', 'lightmap test_phase4_formats.cpp'),
     'Screenshot_SaveTGA': ('partial', 'formats/images.cpp', 'screenshot display_keys sdl pages video_modes'),
     'Gfx_MeshRead3ds': ('partial', 'formats/menu_3d_formats.cpp', 'test_phase4_formats.cpp'),
     'Gfx_MeshReadChunk': ('partial', 'formats/menu_3d_formats.cpp', 'test_phase4_formats.cpp'),
@@ -813,6 +813,7 @@ def inventory():
     from port.obstacle_math import FUNCTIONS as obstacle_math
     from port.ghost_capture import FUNCTIONS as ghost_capture
     from port.menu_session import FUNCTIONS as session
+    from port.lightmap_c import FUNCTIONS as lightmap
     from port.menu_script import FUNCTIONS as script
     from port.menu_panels import FUNCTIONS as menu_panels
     from port.menu_transition import FUNCTIONS as transitions
@@ -824,7 +825,7 @@ def inventory():
     extracted = preview.union({'Menu_PlaySound', 'Race_DrawPlayerHud', 'Race_InitHudAssets',
                                'Race_UpdateVehicleVisualEffects', 'Race_UpdateResultsUi', 'Race_DrawSpeedometer',
                                'Race_RenderViewportFrame', 'Race_ResetState'},
-                              session, script, keyboard, banks, clocks, transitions,
+                              session, script, lightmap, keyboard, banks, clocks, transitions,
                               menu_panels, ghost_capture, obstacle_math, weather_c, pause_c)
     cmake = (ROOT / 'port/CMakeLists.txt').read_text()
     cmake_owners = re.findall(r'^\s*\.\./decomp/src/(\w+)\.c$', cmake, re.M)

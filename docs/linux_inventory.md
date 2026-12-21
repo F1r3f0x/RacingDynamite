@@ -36,9 +36,17 @@ rename and delete services have no corresponding file-service methods.
 
 [3DS and text mesh parsing](../port/core/src/formats/menu_3d_formats.cpp)
 has synthetic coverage. Resource-list parsing, allocation and texture teardown
-in the Windows chunk loader still need a consumer audit. The vector tests
-exercise the math behind lighting. Image-level lightmap output remains
-unverified.
+in the Windows chunk loader still need a consumer audit. The [lighting replay](../port/tests/replay_lightmap.py)
+compares the six [C lighting routines](../port/lightmap_c.py) with the Windows
+image across 307 cases. It checks complete buffers for RGB expansion,
+clearing, quantization, modulation and light accumulation, including negative
+strides, overlapping inputs and outputs, saturation and untouched padding.
+Triangle setup compares every vertex and UV byte, including a near tie in
+edge selection. The mesh stores floating-point positions. Linux keeps the
+outputs in caller-owned arrays and rejects invalid mesh indices. The native
+modulator guards invalid dimensions. The replay covers valid surfaces only.
+The Windows resource manager defaults to baking disabled. End-to-end
+resource baking remains open.
 
 ## What the native build uses
 

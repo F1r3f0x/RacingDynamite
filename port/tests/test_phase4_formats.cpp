@@ -528,6 +528,57 @@ void dump_cdp_oracle(const char* path) {
 } // namespace
 
 int main(int argc, char** argv) {
+    if (argc == 2 && std::string_view(argv[1]) == "--lightmap") {
+        std::string op;
+        while (std::cin >> op) {
+            std::array<rd::u8, 65536> data;
+            for (size_t i = 0; i < data.size(); ++i)
+                data[i] = rd::u8(i * 73 + i / 251);
+            auto* src = data.data() + 4096;
+            auto* dst = data.data() + 16384;
+            auto* table = data.data() + 32768;
+            if (op == "quad") {
+                rd::Vec3d base{1.25, -2.5, 10};
+                std::array<float, 9> xyz;
+                for (auto& x : xyz) std::cin >> x;
+                const rd::i32 indices[] = {0, 0, 0, 0, 0, 2, 0, 1};
+                const float uv[] = {0, 0, 0, 0, 0, 0, 0.25f, 0, 1, -0.5f, 0, 1};
+                rd::LightmapQuadState result;
+                rd::setup_triangle_lightmap_quad(base, {xyz, indices, uv}, 1, result);
+                std::cout.write(reinterpret_cast<const char*>(result.triangle.data()), 60);
+                std::cout.write(reinterpret_cast<const char*>(result.quad.data()), 80);
+                continue;
+            }
+            if (op == "apply") {
+                rd::LightSource light;
+                rd::LightingParams params;
+                rd::Vec3d pos;
+                std::cin >> pos.x >> pos.y >> pos.z >> light.intensity >> light.color_r
+                         >> light.color_g >> light.color_b >> params.intensity_scale;
+                rd::apply_light(19, 9, dst, {}, {19, 0, 0}, {0, 9, 0}, {19, 9, 0},
+                                {0, 0, 1}, pos, light, params);
+            } else if (op == "modulate") {
+                rd::TextureUvTri uv;
+                int stride;
+                std::cin >> uv.u0 >> uv.v0 >> uv.u1 >> uv.v1 >> uv.u2 >> uv.v2 >> stride;
+                if (!std::cin || (stride != 40 && stride != -40)) return 1;
+                rd::modulate_texture_lightmap(src, 32768, 65536, 9, 6, stride, dst, 13, 7, 47,
+                                              uv, {8, 5, 11, table});
+            } else {
+                int w, h, from, to, offset;
+                std::cin >> w >> h >> from >> to >> offset;
+                if (!std::cin || w > 256 || h > 4 || from < -781 || from > 781 ||
+                    to < -781 || to > 781 || offset < -12287 || offset > 16385) return 1;
+                dst += offset;
+                if (op == "clear") rd::clear_rgb(dst, w, h, to);
+                else if (op == "expand") rd::expand_palette_to_rgb(src, w, h, from, dst, to, table);
+                else if (op == "quantize") rd::quantize_rgb_to_palette(src, w, h, from, dst, to, table);
+                else return 1;
+            }
+            std::cout.write(reinterpret_cast<const char*>(data.data()), data.size());
+        }
+        return 0;
+    }
     if (argc == 2 && std::string_view(argv[1]) == "--unit-random") {
         rd::RaceWorldState world;
         rd::u32 seed;
