@@ -677,8 +677,8 @@ comparison](../port/tests/replay_camera.py) covers six extended-precision
 fixtures, including negative road indices and frozen pitch. The final
 distance update uses an extended intermediate and a binary64 rate.
 
-[Grid rendering](../port/core/src/race/camera.cpp) uses the 320×200 Lisa
-rasterizer with player one on the right in split screen. The [startup
+[Grid rendering](../port/core/src/race/camera.cpp) uses the selected Lisa
+raster size with player one on the right in split screen. The [startup
 test](../port/tests/replay_race_start.py) checks 360 ticks after loading
 for each of 11 starts, including countdown completion and changing
 framebuffers. These checks do not establish complete Windows frame parity.
@@ -1326,8 +1326,8 @@ and transparent pixels. Full HUD pixel parity remains open.
 
 #### Race panels
 
-Each local viewport uses the compact `S_PANGFX.PIC` gear and turbo
-sprites. The four countdown and start panels come from `N_PANGFX.PIC`
+Compact, standard and wide gear and turbo sprites come from
+`S_PANGFX.PIC`, `N_PANGFX.PIC` and the two `H_PAN` sheets respectively. The four countdown and start panels come from `N_PANGFX.PIC`
 even at 320×200. The trace reports `gear_frame`, `turbo_icon` and
 `start_panel` (−1 when hidden). The gear animation moves half a frame
 per timing unit. The charge indicator flashes at different rates for
@@ -1346,6 +1346,29 @@ The [panel replay](../port/tests/replay_panels.py) compares 480 gear,
 indicator and countdown updates with Windows and checks live starts
 in solo and split screen. The camera tests check selected pixels on
 both sides. Full pixel comparison and shake offsets remain open.
+
+#### Race display modes
+
+The [Windows mode setup](../decomp/src/race.c#L1863) rebuilds a 320×200,
+640×480 or 800×600 race image. [Viewport scaling](../decomp/src/race.c#L1730)
+sets horizontal coverage to 100%, 80%, 60% or 50%. The smallest size also
+reduces height to 83%. Loading and menus remain at 320×200. The
+[portable camera](../port/core/src/race/camera.cpp) changes raster dimensions
+at countdown entry. Pause and results use centered artwork.
+
+The [Windows scene setup](../decomp/src/race_scene_init.c#L149) and
+[HUD selector](../decomp/src/race.c#L149) choose instruments based on
+resolution, size and split screen. At full size a solo 320×200 race uses
+standard instruments while higher resolutions use wide ones.
+The [video mode replay](../port/tests/replay_video_modes.py) selects all
+24 combinations from the menu, compares layout selection with Windows,
+reads screenshot dimensions and checks that reducing size decreases the
+occupied area. This leaves individual HUD pixels, shake, viewport edges,
+merged views and high-resolution results to compare.
+
+```sh
+python ../run-build-scratch.py -- uv run --frozen python -B port/tests/replay_video_modes.py
+```
 
 #### Race instruments
 
@@ -1495,7 +1518,7 @@ trace comparison. Truncated frame data now stops decoding with an error.
 
 #### Indexed menu pages
 
-The menu draws into the same 320×200 indexed surface as the race. It uses
+The menu returns to a 320×200 indexed surface after races. It uses
 the menu palette, proportional LFT fonts, language flags, car banners and
 track previews. The [label tables](../port/core/src/menu/labels.hpp) preserve
 the font encoding and centered coordinates from `MenuConfigurationData`.
@@ -1585,7 +1608,7 @@ The [comparison](../port/tests/replay_wave.py) runs the Windows gradient
 initializer and both wave routines against seeded pixels and the original
 lookup tables. It checks all pixels on 75 frames at 320×200, 640×480 and
 800×600, then samples four live 320×200 menu and Canada grid frames.
-The larger resolutions are renderer tests only.
+Live race dimensions are covered by the video mode replay.
 
 #### Car selection models
 

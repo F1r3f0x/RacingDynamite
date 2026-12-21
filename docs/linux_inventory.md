@@ -22,7 +22,7 @@ below separate from whole-function credit.
 | 7 | Key editor and device selection | Partial | menu/controls.cpp | Compare accepted keys, conflicts, labels and physical calibration |
 | 7 | Course locks and car availability | Partial | menu/settings.cpp, menu/controls.cpp | pages, models, race_start. Earn tiers in live championships and reload |
 | 7 | Restore defaults and clear ghost | Partial | engine.cpp | Exercise both choices and inspect subsequent saves |
-| 7 | Resolution and viewport size | Missing | race/camera.cpp | Compare 320×200, 640×480 and 800×600 at each size including split screen |
+| 7 | Resolution and viewport size | Partial | race/camera.cpp | video_modes checks all 24 HUD choices, dimensions and decreasing area. Compare exact viewport edges |
 | 7 | Perspective and mipmapping | Unverified | race/scene.cpp | Compare rendered detail at matching camera poses |
 | 7 | Skid and tire smoke switches | Missing | race/particles.cpp | Check switches during skids |
 | 7 | Localized pause, HUD and results | Partial | race/pause.cpp, hud.cpp, results.cpp | pause, panels, dial, boards. Compare full frames and palettes |

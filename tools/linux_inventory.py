@@ -24,7 +24,14 @@ REVIEWS = {
     'Menu_ApplySettings': ('partial', 'menu/settings.cpp', 'race_start'),
     'Menu_UpdateCheatCodes': ('missing', 'menu/controls.cpp', ''),
     'Race_DrawPauseMenu': ('partial', 'race/pause.cpp', 'pause'),
-    'Race_ConfigureScreenResolution': ('missing', 'race/camera.cpp', ''),
+    'Race_ConfigureScreenResolution': ('partial', 'race/camera.cpp', 'video_modes'),
+    'Race_SelectHudLayout': ('partial', 'race/camera.cpp', 'video_modes'),
+    'Race_InitHudAssets': ('partial', 'race/camera.cpp', 'video_modes'),
+    'Race_RebuildHudAssets': ('partial', 'race/camera.cpp', 'video_modes'),
+    'Race_DrawPlayerHud': ('partial', 'race/hud.cpp', 'panels signs video_modes'),
+    'Race_DrawSpeedometer': ('partial', 'race/hud.cpp', 'dial'),
+    'Menu_RestoreSettingsCallback': ('partial', 'menu/controls.cpp', 'menu'),
+    'Menu_ResetGhostsCallback': ('partial', 'engine.cpp', 'menu'),
 }
 
 

@@ -101,6 +101,7 @@ std::string EngineContext::to_trace_json(u64 tick, std::string_view site, u64 el
     }
     if (world.track.index >= 0) {
         os << ",\"race_setup\":{\"track\":" << world.track.index
+           << ",\"hud_layout\":" << world.raster.layout
            << ",\"mode\":" << world.settings.game_mode
            << ",\"name\":\"" << world.track.name << "\",\"placements\":" << world.track.placements.object_count
            << ",\"scene_objects\":" << world.scene.object_count

@@ -233,6 +233,9 @@ bool Engine::tick() {
         draw_loading(ctx_.world, 95);
         draw_loading(ctx_.world, 100);
         ctx_.world.loading = {};
+        const auto& raster = ctx_.world.raster;
+        if (ctx_.primary_surface.width != raster.width || ctx_.primary_surface.height != raster.height)
+            ctx_.primary_surface.resize(raster.width, raster.height);
         ctx_.game.race_load_stage = 0;
         ctx_.game.in_race = 1;
         ctx_.game.state_flag = 0;
@@ -279,7 +282,8 @@ bool Engine::tick() {
         ctx_.world.update_results();
         if (ctx_.world.publish_records()) ctx_.menu.sync_records(ctx_.world.settings);
         auto wave = [&](double progress) {
-            return gfx::draw_wave(ctx_.primary_surface.pixels, 320, 200, w.raster.panel_lookup,
+            return gfx::draw_wave(ctx_.primary_surface.pixels, ctx_.primary_surface.width,
+                                  ctx_.primary_surface.height, w.raster.panel_lookup,
                                   gfx::Wave::race, progress);
         };
         const double countdown = w.timing.countdown;

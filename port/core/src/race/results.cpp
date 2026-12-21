@@ -160,6 +160,23 @@ void RaceWorldState::accept_results(int credits) {
 }
 
 bool Engine::draw_results() {
+    auto& surface = ctx_.primary_surface;
+    if (surface.width == 320) return draw_results_layer();
+    // The results artwork is authored in a centered 320 by 200 rectangle.
+    std::vector<u8> background(320 * 200);
+    const int origin = (surface.height / 2 - 100) * surface.width + surface.width / 2 - 160;
+    for (int y = 0; y < 200; ++y)
+        std::copy_n(surface.pixels.data() + origin + y * surface.width, 320, background.data() + y * 320);
+    surface.pixels.swap(background);
+    const bool ok = draw_results_layer();
+    surface.pixels.swap(background);
+    for (int y = 0; y < 200; ++y)
+        std::copy_n(background.data() + y * 320, 320, surface.pixels.data() + origin + y * surface.width);
+    return ok && ctx_.renderer_2d.configure(surface.pixels.data(), surface.width, surface.width,
+                                            surface.height, 8);
+}
+
+bool Engine::draw_results_layer() {
     auto& w = ctx_.world;
     auto& result = w.results;
     auto& pixels = ctx_.primary_surface.pixels;

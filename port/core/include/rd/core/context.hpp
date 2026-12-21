@@ -83,7 +83,7 @@ struct RacerState {
     i32 turbo_active = 0, previous_action = 0;
     bool rear_view = false;
     f64 needle_angle = 0;
-    std::array<gfx::LisaVertex,3> update_needle(i32 right);
+    std::array<gfx::LisaVertex,3> update_needle(i32 right, int bottom = 200, int layout = 0);
     static std::string clock_text(f64 seconds);
     static std::string speed_text(f64 speed);
     f64 gear_frame = 0;
@@ -423,6 +423,8 @@ struct RaceReplay {
 };
 
 struct RaceRasterTables {
+    i32 width = 320, height = 200, layout = 0;
+    std::vector<u8> wide_panel, wide_gears;
     std::vector<u8> table, shade, panel_lookup, transparency, signs, small_panel, normal_panel;
     std::unique_ptr<gfx::SpriteAtlas> result_sprites;
     std::array<gfx::SpriteHandleId, 6> badges{};
@@ -430,8 +432,8 @@ struct RaceRasterTables {
     std::vector<u8> result_layer;
     gfx::SpriteHandleId credit{}, game_over{};
     std::array<gfx::SpriteHandleId, 3> trophies{};
-    void draw_panels(std::span<u8> pixels, i32 left, i32 right, const RacerState& racer) const;
-    void draw_sign(std::span<u8> pixels, i32 center, i32 tile) const;
+    void draw_panels(std::span<u8> pixels, i32 left, i32 right, const RacerState& racer, int top = 0, int bottom = 200) const;
+    void draw_sign(std::span<u8> pixels, i32 center, i32 tile, int top = 0) const;
 };
 
 struct GroundResult {

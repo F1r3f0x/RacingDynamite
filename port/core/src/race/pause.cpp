@@ -35,7 +35,7 @@ bool Engine::leave_race(bool restart, bool advance) {
     ctx_.game.in_race = 0;
     ctx_.game.num_racers = 0;
     ctx_.menu.values[11][2] = settings.cd_track_mode;
-    std::ranges::fill(ctx_.primary_surface.pixels, 0);
+    ctx_.primary_surface.resize(320, 200);
     if (!ctx_.mixer.configure(ctx_.mixer.sample_rate(), 2)) return false;
     if (restart) {
         if (!start_race(settings)) return false;
@@ -150,8 +150,7 @@ bool Engine::draw_pause() {
     auto& pixels = ctx_.primary_surface.pixels;
     std::ranges::copy(p.backdrop, pixels.begin());
     auto& renderer = ctx_.renderer_2d;
-    if (!renderer.configure(pixels.data(), 320, 320, 200, 8) || !renderer.set_clip(0, 0, 320, 200))
-        return false;
+    const int width_px = ctx_.primary_surface.width, height_px = ctx_.primary_surface.height;
     renderer.set_render_lookup(w.raster.panel_lookup.data());
     const auto lang = std::min(5u, w.settings.language_id);
     const auto& text = labels[lang];
@@ -193,14 +192,15 @@ bool Engine::draw_pause() {
         if (!draw(x, 69, 6, value)) return false;
         if (!w.settings.game_mode)
             for (int i = 0; i < ctx_.game.championship_credits; ++i)
-                renderer.draw_sprite(ctx_.sprites, w.raster.credit,
+                renderer.draw_sprite(*w.raster.result_sprites, w.raster.credit,
                                      {(rows[1].width + 103 + 26 * i) * 256, 27 * 256});
     }
     for (int i = 0; i < 320 * 100; ++i) {
-        auto& dst = pixels[320 * 50 + i];
+        auto& dst = pixels[(height_px / 2 - 50 + i / 320) * width_px + width_px / 2 - 160 + i % 320];
         dst = w.raster.panel_lookup[layer[i] * 256 + dst];
     }
     renderer.set_render_lookup(w.raster.panel_lookup.data());
-    return renderer.configure(pixels.data(), 320, 320, 200, 8) && renderer.set_clip(0, 0, 320, 200);
+    return renderer.configure(pixels.data(), width_px, width_px, height_px, 8) &&
+           renderer.set_clip(0, 0, width_px, height_px);
 }
 } // namespace rd

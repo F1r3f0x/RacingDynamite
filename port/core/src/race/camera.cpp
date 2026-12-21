@@ -81,18 +81,28 @@ bool RaceWorldState::update_camera(std::size_t index) {
 bool Engine::prepare_raster() {
     auto& w = ctx_.world;
     auto& tables = w.raster;
+    constexpr int widths[] = {320, 640, 800}, heights[] = {200, 480, 600};
+    const int mode = w.settings.resolution_mode;
+    if (mode < 0 || mode > 2 || w.settings.screen_size < 0 || w.settings.screen_size > 3)
+        return false;
     const auto name = std::string(w.track.name);
     const auto base = "LEVELS/" + name + "/" + name;
     if (!ctx_.services.vfs->read_file(base + ".TAB", tables.table) ||
         !ctx_.services.vfs->read_file(base + ".SHD", tables.shade) ||
-        !ctx_.lisa.init_rasterizer_tables(320, 200)) {
+        !ctx_.lisa.init_rasterizer_tables(widths[mode], heights[mode])) {
         w.load_error = base + " raster tables";
         return false;
     }
     if (w.replay.ghost.records.empty()) {
-        constexpr const char* fonts[] = {"FONTS/YELLOW_S.LFT",
-                                         "FONTS/POS_S.LFT",
-                                         "FONTS/SPEED_S.LFT",
+        // Race_InitScene publishes a layout for each mode, size and split flag.
+        constexpr int layouts[] = {1,0,0,0,0,0,0,0, 2,1,1,1,1,1,1,0, 2,1,1,1,1,1,1,0};
+        const auto layout = tables.layout = layouts[(mode * 4 + w.settings.screen_size) * 2 +
+                                                     bool(w.settings.game_splitscreen)];
+        constexpr const char* instruments[][3] = {
+            {"FONTS/YELLOW_S.LFT", "FONTS/POS_S.LFT", "FONTS/SPEED_S.LFT"},
+            {"FONTS/YELLOW.LFT", "FONTS/POS.LFT", "FONTS/SPEED.LFT"},
+            {"FONTS/YELLOW_H.LFT", "FONTS/POS_H.LFT", "FONTS/SPEED_H.LFT"}};
+        const char* fonts[] = {instruments[layout][0], instruments[layout][1], instruments[layout][2],
                                          "BALTAZAR/DATA/RED_DARK.LFT",
                                          "BALTAZAR/DATA/RED_LITE.LFT",
                                          "BALTAZAR/DATA/RED_GREY.LFT",
@@ -119,7 +129,11 @@ bool Engine::prepare_raster() {
             return true;
         };
         std::vector<u8> trophies;
-        if (!load("S_SIGNS.PIC", 56, 56, tables.signs) ||
+        constexpr int sign_pitch[] = {56, 112, 256};
+        constexpr const char* signs[] = {"S_SIGNS.PIC", "N_SIGNS.PIC", "H_SIGNS.PIC"};
+        if (!load(signs[layout], sign_pitch[layout], sign_pitch[layout], tables.signs) ||
+            (layout == 2 && (!load("H_PAN1.PIC", 256, 256, tables.wide_panel) ||
+                             !load("H_PAN2.PIC", 256, 320, tables.wide_gears))) ||
             !load("S_PANGFX.PIC", 123, 139, tables.small_panel) ||
             !load("N_PANGFX.PIC", 227, 271, tables.normal_panel) || !load("POKAL.PIC", 207, 426, trophies))
             return false;
@@ -137,6 +151,8 @@ bool Engine::prepare_raster() {
             if (!tables.trophies[i]) return false;
         }
     }
+    tables.width = widths[mode];
+    tables.height = heights[mode];
     tables.transparency.resize(65536);
     gfx::generate_transparency_table(tables.transparency.data());
     return true;
@@ -230,17 +246,28 @@ bool Engine::render_grid() {
     for (std::size_t i = 0; i < w.racers.size(); ++i)
         if (!w.update_camera(i)) return false;
     for (std::size_t i = 0; i <= std::size_t(split); ++i) {
-        const int left = split && !i ? 160 : 0, right = split && i ? 159 : 319;
+        const int width = ctx_.primary_surface.width, height = ctx_.primary_surface.height;
+        const int left = split && !i ? width / 2 : 0, right = split && i ? width / 2 - 1 : width - 1;
+        const int center = (left + right + 1) / 2;
+        constexpr double scales[] = {1., .8, .6, .5};
+        const auto size = w.settings.screen_size;
+        const int half = int((right - left + 1) * scales[size]) / 2;
+        const int vertical = size == 3 ? int(height * .83) / 2 : height / 2;
+        const auto mode = w.settings.resolution_mode;
+        constexpr int distance[] = {164, 425, 550};
         auto& camera = lisa.camera;
         camera.render_pass_options[0] = 0;
         w.set_race_view(camera, i);
-        camera.projection_scale_x = 200;
-        camera.projection_scale_y = 164;
-        camera.depth_bias = 25;
-        camera.screen_center_x = (left + right + 1) / 2;
+        camera.projection_scale_x = mode ? distance[mode] : 200;
+        camera.projection_scale_y = distance[mode];
+        camera.depth_bias = mode ? 10 : 25;
+        camera.screen_center_x = center;
+        camera.screen_center_y = height / 2;
         lisa.visibility_region = w.timing.finish >= 120 ? 0 : w.cameras[i].region;
-        gfx::LisaRasterContext frame{pixels,       {left, 0, right, 199}, tables.table,
-                                     tables.shade, tables.shade,          tables.transparency};
+        const gfx::LisaViewport clip{center - half, height / 2 - vertical, center + half - 1,
+                                     height / 2 + vertical - 1};
+        gfx::LisaRasterContext frame{pixels, clip, tables.table,
+                                     tables.shade, tables.shade, tables.transparency};
         if (!lisa.render_scene(frame.clip) || !lisa.execute_raster_commands(frame)) return false;
         if ((!w.racers[i].has_quit_or_finished || w.timing.finish <= 120) && !draw_hud(i, frame))
             return false;
