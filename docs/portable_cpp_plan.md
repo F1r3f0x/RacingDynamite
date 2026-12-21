@@ -612,6 +612,24 @@ it from successive horizontal positions using 72 captures per simulated
 second. This does not establish exact wheel heights, suspension forces or
 full physics parity. It leaves recorded poses and exported bytes unchanged.
 
+#### Vehicle dynamics
+
+`RacerPhysics::integrate` advances horizontal position, velocity and yaw
+by one 72 Hz step. The caller supplies engine force, steering, slope, grip
+and airborne state. Windows samples forward speed before updating yaw.
+The rounded quarter turn in the lateral projection is intentional.
+
+```sh
+python ../run-build-scratch.py -- sh -ec 'python port/configure_ninja.py --cxx clang++ && ninja -C port/build-san rd_dynamics_tests && port/build-san/rd_dynamics_tests && uv run --frozen python -B port/tests/replay_dynamics.py'
+```
+
+The [replay](../port/tests/replay_dynamics.py) runs each of the nine Windows
+integration fixtures for 72 consecutive steps. It compares ten doubles and
+the traction flag at every step against `IGN_WIN.EXE` at `0x40e6b0`.
+This covers airborne motion, grip, traction saturation, both yaw limits,
+lateral resistance and drift. It exercises the integrator independently
+of live controls, suspension and collision handling.
+
 ### Phase 8 — Native Linux SDL3 Backend (Milestone 1B: Playable 1:1 Linux Port)
 - Implement `port/backends/sdl3` and `port/apps/racing_dynamite` targeting host SDL3 (`3.4.22`):
   - Streaming texture converting 8-bit indexed framebuffer + 256-entry RGB palette to `RGBA32` with aspect-correct `4:3` scaling (`320x200` and `640x480`).

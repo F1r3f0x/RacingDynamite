@@ -61,6 +61,12 @@ struct RacerState {
 };
 
 struct RacerPhysics {
+    void integrate(bool airborne, f64 gravity_scale);
+    f64 inertia = 8000, restitution = 0.6;
+    f64 traction_coefficient = 4.2, resistance_coefficient = 4.2;
+    f64 yaw_rate = 0, lateral_velocity = 0, pitch = 0, roll = 0;
+    f64 engine_force = 0, traction_force = 0, resistance_force = 0;
+    bool drift_mode = false, traction_limited = false;
     f64 mass = 0, front_length = 0, rear_length = 0;
     std::array<f64, 2> rear_point{}, front_point{};
     std::array<f64, 4> bounds{};

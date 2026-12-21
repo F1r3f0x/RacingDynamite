@@ -37,6 +37,7 @@ add_library(rd_core STATIC
     core/src/race/vehicles.cpp
     core/src/race/scene.cpp
     core/src/race/camera.cpp
+    core/src/race/dynamics.cpp
     core/src/race/timing.cpp
     core/src/race/ground.cpp
     core/src/race/replay.cpp
@@ -163,5 +164,10 @@ target_link_libraries(rd_camera_tests PRIVATE rd_backend_headless)
 target_link_options(rd_camera_tests PRIVATE ${RD_LINK_FLAGS})
 add_test(NAME rd_camera_tests COMMAND rd_camera_tests)
 
-set_tests_properties(rd_core_tests rd_phase4_tests rd_phase5_tests rd_phase5b_tests rd_audio_tests rd_input_tests rd_road_tests rd_vehicle_tests rd_scene_tests rd_ground_tests rd_timing_tests rd_camera_tests
+add_executable(rd_dynamics_tests tests/test_phase7_dynamics.cpp)
+target_link_libraries(rd_dynamics_tests PRIVATE rd_backend_headless)
+target_link_options(rd_dynamics_tests PRIVATE ${RD_LINK_FLAGS})
+add_test(NAME rd_dynamics_tests COMMAND rd_dynamics_tests)
+
+set_tests_properties(rd_core_tests rd_phase4_tests rd_phase5_tests rd_phase5b_tests rd_audio_tests rd_input_tests rd_road_tests rd_vehicle_tests rd_scene_tests rd_ground_tests rd_timing_tests rd_camera_tests rd_dynamics_tests
     PROPERTIES WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/..")

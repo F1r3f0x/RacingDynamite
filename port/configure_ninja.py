@@ -17,6 +17,7 @@ CORE_SRCS = [
     'core/src/race/vehicles.cpp',
     'core/src/race/scene.cpp',
     'core/src/race/camera.cpp',
+    'core/src/race/dynamics.cpp',
     'core/src/race/timing.cpp',
     'core/src/race/ground.cpp',
     'core/src/race/replay.cpp',
@@ -73,6 +74,7 @@ TEST_SRCS = [
     'tests/test_phase7_ground.cpp',
     'tests/test_phase7_timing.cpp',
     'tests/test_phase7_camera.cpp',
+    'tests/test_phase7_dynamics.cpp',
 ]
 
 COMMON_FLAGS = [
@@ -160,8 +162,9 @@ def write_ninja(build_dir, *, cxx, sanitizers=True, out_arch_flags=None):
     lines.append(f'build rd_ground_tests: link {obj_name(TEST_SRCS[10])} librd_backend_headless.a librd_core.a')
     lines.append(f'build rd_timing_tests: link {obj_name(TEST_SRCS[11])} librd_backend_headless.a librd_core.a')
     lines.append(f'build rd_camera_tests: link {obj_name(TEST_SRCS[12])} librd_backend_headless.a librd_core.a')
+    lines.append(f'build rd_dynamics_tests: link {obj_name(TEST_SRCS[13])} librd_backend_headless.a librd_core.a')
     lines.append(f'build rd_audio_tests: link {obj_name(TEST_SRCS[5])} librd_backend_headless.a librd_core.a')
-    lines.append('default rd_headless rd_core_tests rd_phase4_tests rd_phase5_tests rd_phase5b_tests rd_raster_tests rd_audio_tests rd_input_tests rd_road_tests rd_vehicle_tests rd_scene_tests rd_ground_tests rd_timing_tests rd_camera_tests')
+    lines.append('default rd_headless rd_core_tests rd_phase4_tests rd_phase5_tests rd_phase5b_tests rd_raster_tests rd_audio_tests rd_input_tests rd_road_tests rd_vehicle_tests rd_scene_tests rd_ground_tests rd_timing_tests rd_camera_tests rd_dynamics_tests')
     lines.append('')
 
     ninja_file = build_dir / 'build.ninja'
