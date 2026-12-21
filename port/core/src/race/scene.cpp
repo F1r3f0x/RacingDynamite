@@ -73,6 +73,7 @@ struct Builder {
                 const auto index = i32(i);
                 if (checkpoint) {
                     Checkpoint c{index, tag - 150};
+                    std::ranges::copy(d.position, c.position.begin());
                     if (tag == 150 || tag == 154) {
                         c.mass = 0.3f;
                         c.inertia = 100;

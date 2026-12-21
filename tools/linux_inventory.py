@@ -772,7 +772,7 @@ REVIEWS = {
     'Race_CaptureImpactParticles': ('missing', 'race/particles.cpp', ''),
     'Race_UpdatePointParticleType2': ('missing', 'race/particles.cpp', ''),
     'Race_UpdatePaletteParticleType6': ('missing', 'race/particles.cpp', ''),
-    'Race_UpdateCheckpointCollisions': ('missing', 'race/scene.cpp', ''),
+    'Race_UpdateCheckpointCollisions': ('partial', 'race/particles.cpp', 'checkpoints'),
     'Race_ReflectVelocityOnNormal': ('missing', 'race/scene.cpp', ''),
     'Race_UpdateDynamicSourceVolumes': ('partial', 'race/sound.cpp', 'scenery_sound sound'),
     'Race_DrawTelemetryOverlay': ('missing', 'race/hud.cpp', ''),

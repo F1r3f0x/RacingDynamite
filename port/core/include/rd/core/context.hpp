@@ -367,6 +367,7 @@ struct Checkpoint {
     i32 placement = 0, kind = 0;
     f32 mass = 0, inertia = 0;
     i32 timer = 0, ticks = 0;
+    std::array<f64, 3> position{};
 };
 
 struct VehicleObjects {
@@ -598,6 +599,7 @@ struct RaceWorldState {
     void update_crush(std::size_t index);
     double random_unit();
     bool update_emitters(gfx::LisaSystem& lisa, audio::AudioEngine* mixer = nullptr);
+    void update_checkpoints();
     bool advance_particles(gfx::LisaSystem& lisa);
     bool begin_wreck(std::size_t index, RaceParticle::Kind kind = RaceParticle::Kind::wreck);
     void step_vertical(std::size_t index, double previous_ground);

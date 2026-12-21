@@ -11,7 +11,7 @@ namespace {
 void check(bool ok, std::source_location here = std::source_location::current()) {
     if (!ok) throw std::runtime_error("scene check failed at line " + std::to_string(here.line()));
 }
-enum class Output { none, sources, textures, skids, scene, rays, wheels, attachment, crush, hazards, footprints, smoke, landing, dirt, exhaust, contact, recovery, fragments, pursuit, tumble, water };
+enum class Output { none, checkpoints, sources, textures, skids, scene, rays, wheels, attachment, crush, hazards, footprints, smoke, landing, dirt, exhaust, contact, recovery, fragments, pursuit, tumble, water };
 void run(hal::IFileSystem& fs, int index, int detail, Output output = Output::none) {
     const bool dump = output == Output::scene;
     constexpr std::string_view names[] = {"CANADA",  "USA",     "CARIB", "BRAZIL",
@@ -51,6 +51,21 @@ void run(hal::IFileSystem& fs, int index, int detail, Output output = Output::no
     hal::Palette256 palette{};
     check(w.setup_scene(fs, lisa, palette));
     check(fs.read_file(base + ".SRF", bytes) && formats::load_srf_file(bytes, t.surface));
+    if (output == Output::checkpoints) {
+        w.timing.finish = 120;
+        std::cout << w.scene.checkpoints.size() << '\n';
+        for (int tick = 0; tick < 60; ++tick) {
+            w.update_checkpoints();
+            for (const auto& p : w.scene.particle_pool) {
+                if (!p.lifetime || p.age) continue;
+                check(p.texture == 3 && p.size == 0x64000 && p.lifetime == 2);
+                std::cout << tick << ' ' << p.position[0] << ' ' << p.position[1] << ' '
+                          << p.position[2] << ' ' << p.frame / 1024 << '\n';
+            }
+            check(w.advance_particles(lisa));
+        }
+        return;
+    }
     if (output == Output::sources) {
         audio::AudioEngine mixer;
         check(mixer.configure(44100, 6));
@@ -960,6 +975,7 @@ int main(int argc, char** argv) {
         check(index >= 0 && index < 7);
         const std::string_view mode(argv[2]);
         if (mode == "--sources" || mode == "--sources-low") run(fs, index, mode == "--sources", Output::sources);
+        else if (mode == "--checkpoints" || mode == "--checkpoints-low") run(fs, index, mode == "--checkpoints", Output::checkpoints);
         else if (mode == "--textures" || mode == "--textures-low") run(fs, index, mode == "--textures", Output::textures);
         else if (mode == "--skids") run(fs, index, 1, Output::skids);
         else if (mode == "--water") run(fs, index, 1, Output::water);

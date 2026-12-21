@@ -130,7 +130,7 @@ below separate from whole-function credit.
 | 7 | Localized pause, HUD and results | Partial | race/pause.cpp, hud.cpp, results.cpp | pause, panels, dial, boards. Compare full frames and palettes |
 | 7 | Human driving, AI, collision and recovery | Partial | race/driving.cpp, ai.cpp, collisions.cpp | driving, ai, walls, pairs, recovery. Compare complete race trajectories |
 | 7 | Championship, Single Race, Pursue and Time Trial | Partial | race/results.cpp, replay.cpp | full_races, elimination, awards, rival. Compare local solo and split sessions through results and retries |
-| 7 | Animated obstacles and reflected motion | Missing | race/scene.cpp | Checkpoint records load. Compare moving obstacles, rebounds and impact effects. |
+| 7 | Animated obstacles and reflected motion | Partial | race/particles.cpp | checkpoints compares 1,188 marker emissions over two cycles across seven courses, including disabled obstacles. Contact, flight, rebounds and sound remain open. |
 | 7 | Moving sound sources | Partial | race/sound.cpp | scenery_sound compares 2,240 volume results against Windows and checks 208 live loops across 14 course setups. The original updates volume only. Compare final mixed audio through an entire race. |
 | 7 | Crash damage and impact effects | Partial | race/collisions.cpp, race/recovery.cpp | pairs, fragments, recovery and water cover contact and recovery. Impact sparks and palette particles need separate producers and updates. |
 | 7 | Race messages | Partial | race/hud.cpp | notifications compares 453 insertion results and text draws over 246 Windows frames. Compare actual glyph pixels, overlapping messages and network events in live races. |

@@ -455,6 +455,26 @@ static void emit_environment(RaceWorldState& w) {
 }
 
 // The emitter clock advances independently of half-tick vehicle physics.
+// Race_UpdateCheckpointCollisions publishes a stationary type-1 sprite.
+// The timer runs even when neither viewport admits the sprite.
+void RaceWorldState::update_checkpoints() {
+    for (auto& c : scene.checkpoints) {
+        if (c.kind != 4) continue;
+        const int limit = c.ticks / 5;
+        if (c.timer < limit) {
+            RaceParticle light;
+            light.texture = 3;
+            light.size = 0x64000;
+            light.lifetime = 2;
+            light.frame = (c.timer == limit - 1 ? 4 : c.timer ? 2 : 0) * 1024;
+            const auto& [x, y, z] = c.position;
+            light.position = {i32(x * 1024), i32((y + 20) * 1024), i32(z * 1024)};
+            publish_particle(light);
+        }
+        if (++c.timer >= c.ticks) c.timer = 0;
+    }
+}
+
 bool RaceWorldState::update_emitters(gfx::LisaSystem& lisa, audio::AudioEngine* mixer) {
     emitter_accumulator += timing.delta;
     while (emitter_accumulator > 1) {
@@ -463,6 +483,7 @@ bool RaceWorldState::update_emitters(gfx::LisaSystem& lisa, audio::AudioEngine* 
             if (racers[i].reset_to_road && !reset_vehicle(lisa, i)) return false;
         if (!advance_particles(lisa)) return false;
         scene.tick_textures(track);
+        update_checkpoints();
         if (mixer) update_scenery_volumes(*mixer);
         tick_notifications();
         emit_environment(*this);
