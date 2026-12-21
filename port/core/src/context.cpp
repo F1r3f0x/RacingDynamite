@@ -63,6 +63,12 @@ std::string EngineContext::to_trace_json(u64 tick, std::string_view site, u64 el
        << ",\"g_pVehicleConfigs\":\"0x00000000\""
        << ",\"g_pRacerStats\":\"0x00000000\""
        << ",\"g_pGamePlayers\":\"0x00000000\""
+       << "},\"menu\":{\"page\":" << menu.active_page
+       << ",\"selection\":" << menu.selected_item
+       << ",\"depth\":" << menu.depth
+       << ",\"value\":" << menu.values.at(menu.active_page).at(menu.selected_item)
+       << ",\"callback\":" << menu.callback
+       << ",\"exit_requested\":" << menu.exit_requested
        << "},\"surface\":{"
        << "\"active\":" << primary_surface.active
        << ",\"locked\":" << primary_surface.locked

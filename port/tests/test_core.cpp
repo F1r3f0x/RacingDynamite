@@ -5,6 +5,7 @@
 #include <cmath>
 #include <filesystem>
 #include <iostream>
+#include <stdexcept>
 #include <rd/core/engine.hpp>
 #include <rd/core/types.hpp>
 
@@ -109,12 +110,52 @@ void test_real_toc_if_present() {
     }
 }
 
+void test_menu_navigation() {
+    rd::EngineContext ctx;
+    rd::headless::FixedStepClock clock;
+    rd::headless::HeadlessInputSource input;
+    ctx.services.clock = &clock;
+    ctx.services.input = &input;
+    rd::Engine engine(ctx);
+    auto key = [&](rd::u8 scan, bool down) {
+        input.push_key({scan, down});
+        if (!engine.tick()) throw std::runtime_error("menu tick failed");
+    };
+    auto tap = [&](rd::u8 scan) {
+        key(scan, true);
+        key(scan, false);
+    };
+    tap(205);
+    assert(ctx.menu.values[24][0] == 2 && ctx.menu.numeric_cache == 1);
+    tap(203);
+    assert(ctx.menu.values[24][0] == 0);
+    // Enter is processed before Down regardless of queue order.
+    input.push_key({208, true});
+    key(28, true);
+    assert(ctx.menu.active_page == 23 && ctx.menu.selected_item == 1);
+    clock.set_ms(1000);
+    key(28, false);
+    assert(ctx.input.key(208).repeat && ctx.menu.selected_item == 1);
+    key(208, false);
+    tap(1);
+    assert(ctx.menu.active_page == 23 && ctx.menu.depth == 1);
+    tap(200);
+    tap(28);
+    tap(28);
+    tap(28);
+    assert(ctx.menu.active_page == 17 && ctx.menu.callback == 0);
+    key(28, true);
+    assert(ctx.menu.callback == 2 && ctx.game.in_race == 0);
+    engine.shutdown();
+}
+
 } // namespace
 
 int main() {
     test_types_and_pool_handle();
     test_misaligned_binary_reader_writer();
     test_engine_and_cd_toc();
+    test_menu_navigation();
     test_real_toc_if_present();
     std::cout << "All rd_core_tests passed.\n";
     return 0;

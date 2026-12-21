@@ -133,8 +133,23 @@ struct GameCoreState {
 struct MenuState {
     // Replaces Menu_ProcessControls VC4.2 stack-frame alias at EBP - 0x100 (menu.c:5497-5504).
     i32 numeric_cache = 0;
-    i32 active_page = 0;
+    // Indices into the first language's page array, including the shared root.
+    i32 active_page = 24;
     i32 selected_item = 0;
+    i32 depth = 0;
+    i32 callback = 0;
+    bool exit_requested = false;
+    bool championship_enabled = true;
+    std::array<i32, 16> page_history{24};
+    std::array<i32, 25> selections{};
+    std::array<std::array<i32, 8>, 25> values{};
+
+    MenuState();
+    void process_controls(input::InputState& input);
+
+private:
+    void transition(bool forward);
+    void apply_action(i32 action);
 };
 
 struct SurfaceState {

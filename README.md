@@ -20,6 +20,9 @@ retail tracks using local assets and the authenticated executable. The
 checks stereo PCM and voice state against the original Windows mixer.
 The [keyboard replay](docs/portable_cpp_plan.md#keyboard-replay-and-joystick-controls)
 compares buffered input, repeat timing and character history with Windows.
+The [menu replay](docs/portable_cpp_plan.md#headless-menu-navigation)
+checks navigation against the Windows page and route tables. Use repeated
+`--tap` options with `rd_headless` to script key presses.
 The headless build uses `pkg-config` with the `sndfile` and `nlohmann_json`
 development packages. See [CD playback and verification](docs/portable_cpp_plan.md#cd-playback-and-verification)
 for FLAC playback, WAV output and comparison with the original disc.

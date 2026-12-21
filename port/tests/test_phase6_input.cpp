@@ -46,6 +46,8 @@ void keyboard() {
     Engine engine(ctx);
     clock.set_ms(0xfffffff0);
     CHECK(engine.init());
+    // Exercise raw edges without the menu consuming them.
+    ctx.game.in_race = 1;
     auto& state = ctx.input;
     state.set_repeat(10, 7);
     for (int i = 0; i < 31; ++i)

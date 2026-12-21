@@ -9,6 +9,7 @@
 #include <rd/core/engine.hpp>
 #include <sndfile.h>
 #include <string>
+#include <vector>
 
 namespace {
 class AudioOutput final : public rd::hal::IAudioOutput {
@@ -48,13 +49,26 @@ int main(int argc, char** argv) {
     std::filesystem::path debug_socket;
     rd::u64 max_ticks = 6;
     bool serve_once = false;
+    bool explicit_ticks = false;
+    std::vector<rd::u8> taps;
 
     for (int i = 1; i < argc; ++i) {
         const std::string arg = argv[i];
         if (arg == "--assets" && i + 1 < argc) {
             assets_dir = argv[++i];
         } else if (arg == "--ticks" && i + 1 < argc) {
+            explicit_ticks = true;
             max_ticks = std::strtoull(argv[++i], nullptr, 10);
+        } else if (arg == "--tap" && i + 1 < argc) {
+            const std::string_view value = argv[++i];
+            const auto end = value.data() + value.size();
+            rd::u8 scan = 0;
+            const auto result = std::from_chars(value.data(), end, scan);
+            if (result.ec != std::errc{} || result.ptr != end) {
+                std::cerr << "Invalid decimal scan code\n";
+                return 2;
+            }
+            taps.push_back(scan);
         } else if (arg == "--cd-track" && i + 1 < argc) {
             const std::string_view value = argv[++i];
             const auto end = value.data() + value.size();
@@ -72,12 +86,13 @@ int main(int argc, char** argv) {
         } else if (arg == "--serve-once") {
             serve_once = true;
         } else {
-            std::cerr << "Usage: rd_headless [--assets DIR] [--ticks N] [--trace-out FILE] "
+            std::cerr << "Usage: rd_headless [--assets DIR] [--ticks N] [--tap SCAN]... [--trace-out FILE] "
                          "[--cd-track N] [--wav-out FILE] [--debug-socket SOCK] [--serve-once]\n";
             return 2;
         }
     }
 
+    if (!explicit_ticks && !taps.empty()) max_ticks = 2 * taps.size();
     rd::headless::DebugSocketServer::allow_ptrace_attach();
 
     constexpr rd::u32 step_ms = 16;
@@ -133,6 +148,7 @@ int main(int argc, char** argv) {
     rd::u32 remainder = 0;
     std::array<rd::i16, 2 * ((44100 * step_ms + 999) / 1000)> samples{};
     for (rd::u64 t = 0; t < max_ticks; ++t) {
+        if (t / 2 < taps.size()) input.push_key({taps[t / 2], t % 2 == 0});
         if (!engine.tick()) break;
         if (trace_file.is_open()) {
             trace_file << ctx.to_trace_json(t, "Engine_Tick", clock.monotonic_ms()) << '\n';

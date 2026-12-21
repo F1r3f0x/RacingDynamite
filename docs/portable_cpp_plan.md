@@ -345,6 +345,36 @@ remain open for Phase 7. Physical device acquisition belongs to the SDL backend.
 - Port `game_state`, `menu` (including `.CDP` video decoder and explicit `MenuState::numeric_cache`), `track_placements`, `track_spline_load`, `pos_animation`, `weather_init`, all 30 `race_*` modules, `.GST` ghost load/save, and the inverted main loop (`NullNetworkTransport` for offline play).
 - **Exit Gate**: `rd_headless` boots `build/port-assets/`, navigates menus, runs full races, replays original `.GST` ghosts, and passes `port_trace.py diff` + [`tools/port_ghost_diff.py`](../tools/port_ghost_diff.py) with zero ASan/UBSan findings.
 
+#### Headless menu navigation
+
+[MenuState](../port/core/src/menu/controls.cpp) starts on the language page
+and consumes press edges in scan-code order. The Windows configuration
+[binds the menu controls to these edges](../decomp/src/menu.c#L13109).
+Selections persist when returning from submenus. The trace uses zero-based
+indices from [the first page array](../decomp/src/menu.c#L7118), with 24
+for language, 23 for the main menu and 18 for race mode. The callback field
+reports a forward route callback number for one tick.
+
+Each `--tap` takes a decimal PC scan code and supplies one pressed tick and
+one released tick. With taps, the default run ends after the final release.
+An explicit `--ticks` overrides this duration. The example enters the main
+menu, chooses single player and moves down one race mode.
+
+```sh
+python ../run-build-scratch.py -- sh -ec 'python port/configure_ninja.py --cxx clang++ && ninja -C port/build-san rd_headless rd_core_tests && port/build-san/rd_core_tests'
+python ../run-build-scratch.py -- sh -ec 'port/build-san/rd_headless --tap 28 --tap 28 --tap 208 --trace-out "$RACING_BUILD_SCRATCH/menu.jsonl" && cat "$RACING_BUILD_SCRATCH/menu.jsonl"'
+python ../run-build-scratch.py -- uv run --frozen python -B port/tests/replay_menu.py
+```
+
+The [Windows replay](../port/tests/replay_menu.py) builds paths from the
+25 retail route rows and exercises seven additional sequences. It compares
+page, selection, depth, selected numeric value and forward route callback
+over 686 ticks. The offline lobby blocks progression. The comparison uses
+the original control loop, page transitions and non-root page key handler
+with fresh settings. It bypasses the intro, drawing, cheat detection, audio,
+fades and callback effects. Rendering, editors, saved settings, network
+sessions and executing race-start or quit callbacks remain open.
+
 ### Phase 8 — Native Linux SDL3 Backend (Milestone 1B: Playable 1:1 Linux Port)
 - Implement `port/backends/sdl3` and `port/apps/racing_dynamite` targeting host SDL3 (`3.4.22`):
   - Streaming texture converting 8-bit indexed framebuffer + 256-entry RGB palette to `RGBA32` with aspect-correct `4:3` scaling (`320x200` and `640x480`).

@@ -145,6 +145,9 @@ bool Engine::tick() {
         ctx_.game.main_state = 0;
         ctx_.game.menu_state = 1;
     }
+    if (ctx_.game.menu_state == 1 && !ctx_.game.in_race) {
+        ctx_.menu.process_controls(ctx_.input);
+    }
     if (ctx_.services.video) {
         hal::FrameView view{};
         view.width = static_cast<u32>(ctx_.primary_surface.width);

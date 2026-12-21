@@ -1,0 +1,134 @@
+"""Compare headless navigation with Windows Menu_ProcessControls and Menu_TransitionPage."""
+import argparse
+import json
+import os
+from pathlib import Path
+import struct
+import subprocess
+import sys
+import tempfile
+
+import pefile
+from unicorn import Uc, UC_ARCH_X86, UC_MODE_32, UC_HOOK_CODE
+from unicorn.x86_const import UC_X86_REG_EIP, UC_X86_REG_ESP
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / 'tools'))
+from windows_tracking import load_target
+
+STATE, EDGES, KEYS = 0x4c4fc8, 0x50e068, 0x47dd70
+ROOT_PAGE, TABLE, ROUTES = 0x481868, 0x481880, 0x4909e0
+STACK, STOP = 0x90f000, 0x910000
+ENTER, DOWN, UP, LEFT, RIGHT, BACK = 28, 208, 200, 203, 205, 1
+
+
+def words(*values):
+    return struct.pack(f'<{len(values)}I', *values)
+
+
+def reference(pe, taps):
+    cpu = Uc(UC_ARCH_X86, UC_MODE_32)
+    cpu.mem_map(pe.OPTIONAL_HEADER.ImageBase, pe.OPTIONAL_HEADER.SizeOfImage)
+    cpu.mem_write(pe.OPTIONAL_HEADER.ImageBase, pe.get_memory_mapped_image())
+    cpu.mem_map(0x900000, 0x11000)
+
+    def read(addr):
+        return struct.unpack('<I', cpu.mem_read(addr, 4))[0]
+
+    # Skip the root intro callback, cheat checks, sounds, fades and widget drawing.
+    cpu.mem_write(ROOT_PAGE + 4, words(0))
+    order = (23, 22, 20, 18, 17, 16, 15, 19, 14, 10, 11, 12, 13, 7, 8, 9, 21, 3, 4, 5, 6, 24, 0, 1, 2)
+    cpu.mem_write(0x4be768, words(*(ROOT_PAGE - (24 - index) * 24 for index in order)))
+    for address in (0x409ef0, 0x403d40, 0x410d70, 0x411b40):
+        cpu.mem_write(address, b'\x31\xc0\xc3')
+    cpu.mem_write(STATE + 0x114, words(0x900000, EDGES))
+    cpu.mem_write(STATE + 0x120, words(TABLE, ROUTES, 25))
+    cpu.mem_write(STATE + 0x13c, words(1))
+    cpu.mem_write(STATE + 0x178, words(ROOT_PAGE))
+    cpu.mem_write(STATE + 0x2d0, words(ROOT_PAGE, 0))
+    cpu.mem_write(0x4c4e54, words(KEYS))
+    # Observe forward route callbacks. Item callback 3 handles display mode separately.
+    callback = 0
+
+    def record(machine, address, size, data):
+        nonlocal callback
+        sp = machine.reg_read(UC_X86_REG_ESP)
+        if read(sp + 8) == 6 and address != 0x900103:
+            callback = address - 0x900100
+
+    for i in range(1, 6):
+        cpu.mem_write(0x900000 + 4 * (i - 1), words(0x900100 + i))
+        cpu.mem_write(0x900100 + i, b'\xc3')
+    cpu.hook_add(UC_HOOK_CODE, record, begin=0x900101, end=0x900105)
+    # Fresh settings for the numeric items encountered during the paths.
+    cpu.mem_write(0x4bf5c8, words(1))
+    cpu.mem_write(0x4bf683, words(3))
+    cpu.mem_write(0x4bf693, words(1, 1))
+    for index, defaults in [(11, [1, 10, 0]), (9, [0, 1, 1])]:
+        items = read(ROOT_PAGE - (24 - index) * 24 + 16)
+        for i, value in enumerate(defaults):
+            cpu.mem_write(read(items + 28 * i), words(value))
+
+    for scan in taps:
+        for pressed in (1, 0):
+            callback = 0
+            cpu.mem_write(EDGES + scan, bytes([pressed]))
+            cpu.mem_write(STACK, words(STOP))
+            cpu.reg_write(UC_X86_REG_ESP, STACK)
+            cpu.emu_start(0x410d80, STOP, count=100000)
+            if cpu.reg_read(UC_X86_REG_EIP) != STOP:
+                raise ValueError('Windows menu poll did not return')
+            page = read(STATE + 0x2d0)
+            selection = read(STATE + 0x104)
+            value = read(read(page + 16) + selection * 28)
+            yield (24 - (ROOT_PAGE - page) // 24, selection, read(STATE + 0x2d4),
+                   struct.unpack('<i', cpu.mem_read(value, 4))[0] if value else 0, callback)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--binary', type=Path, default=ROOT / 'port/build-san/rd_headless')
+    args = parser.parse_args()
+    pe = pefile.PE(data=load_target(ROOT)[1])
+    settings = [ENTER, DOWN, DOWN, ENTER]
+    paths = [
+        [ENTER, ENTER, DOWN, ENTER, RIGHT, LEFT, ENTER, UP, DOWN, BACK, BACK, BACK, ENTER],
+        [156, UP, ENTER, DOWN, ENTER, UP, ENTER, RIGHT, DOWN, LEFT, 14],
+        settings + [DOWN, ENTER, DOWN, RIGHT, DOWN, DOWN, DOWN, LEFT, DOWN, RIGHT, BACK],
+        settings + [DOWN, DOWN, DOWN, ENTER, DOWN, DOWN, RIGHT, BACK, DOWN, ENTER,
+                    DOWN, DOWN, RIGHT, LEFT, BACK],
+        settings + [ENTER, DOWN, RIGHT, DOWN, LEFT, BACK, UP, ENTER, DOWN, ENTER],
+        settings + [DOWN, DOWN, ENTER, RIGHT, LEFT, DOWN, LEFT, LEFT, RIGHT, BACK, ENTER],
+        [ENTER, DOWN, ENTER, ENTER, DOWN, ENTER, ENTER, ENTER, DOWN, BACK, BACK, BACK, BACK],
+    ]
+    # Build a key sequence from each retail route independently of the port's table.
+    for row in range(25):
+        taps = []
+        for criterion, destination in struct.iter_unpack('<hh', pe.get_data(ROUTES - 0x400000 + 64 * row, 64)):
+            if criterion < 0:
+                break
+            # Network mode disables Championship and starts on the second item.
+            first = 2 if row in (8, 9, 10) and destination == 48 else 1
+            taps.extend([DOWN] * max(0, criterion - first))
+            taps.append(ENTER)
+        paths.append(taps)
+    total = 0
+    with tempfile.TemporaryDirectory(dir=os.environ['RACING_BUILD_SCRATCH']) as folder:
+        trace = Path(folder) / 'frames.jsonl'
+        for index, taps in enumerate(paths):
+            cmd = [args.binary, '--trace-out', trace]
+            for scan in taps:
+                cmd.extend(['--tap', str(scan)])
+            subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL)
+            for tick, (expected, line) in enumerate(zip(reference(pe, taps), trace.read_text().splitlines(),
+                                                        strict=True)):
+                menu = json.loads(line)['menu']
+                actual = tuple(menu[k] for k in ('page', 'selection', 'depth', 'value', 'callback'))
+                if expected != actual:
+                    raise ValueError(f'path {index} tick {tick}, Windows {expected}, C++ {actual}')
+                total += 1
+    print(f'Matched {total} menu ticks across {len(paths)} paths')
+
+
+if __name__ == '__main__':
+    main()

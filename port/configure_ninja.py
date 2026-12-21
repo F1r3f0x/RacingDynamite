@@ -10,6 +10,7 @@ PORT_ROOT = Path(__file__).resolve().parent
 CORE_SRCS = [
     'core/src/context.cpp',
     'core/src/input/input.cpp',
+    'core/src/menu/controls.cpp',
     'core/src/audio/mixer.cpp',
     'core/src/engine.cpp',
     'core/src/foundation/chunk_reader.cpp',

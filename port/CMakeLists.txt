@@ -30,6 +30,7 @@ endif()
 add_library(rd_core STATIC
     core/src/context.cpp
     core/src/input/input.cpp
+    core/src/menu/controls.cpp
     core/src/audio/mixer.cpp
     core/src/engine.cpp
     core/src/foundation/chunk_reader.cpp
