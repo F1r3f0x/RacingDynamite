@@ -1,28 +1,25 @@
 #include <algorithm>
 #include <cmath>
 #include <rd/core/input/input.hpp>
-#include <utility>
 
 namespace rd::input {
 namespace {
-// Input_QueueCharacterNative uses scan codes, independent of the host layout.
-constexpr u8 characters[] = {
-
-    255, 255, 49,  50,  51,  52,  53,  54,  55,  56, 57, 48, 45,  61, 255, 255, 81,  87,  69,  82,  84,
-    89,  85,  73,  79,  80,  123, 125, 255, 255, 65, 83, 68, 70,  71, 72,  74,  75,  76,  59,  39,  255,
-    255, 92,  90,  88,  67,  86,  66,  78,  77,  44, 46, 47, 255, 42, 255, 32,  255, 255, 255, 255, 255,
-    255, 255, 255, 255, 255, 255, 255, 255, 55,  56, 57, 45, 52,  53, 54,  43,  49,  50,  51,  48,  46};
 f32 bounded(f32 value, f32 minimum = 0) {
     return std::isfinite(value) ? std::clamp(value, minimum, 1.f) : 0.f;
 }
 } // namespace
-InputState::InputState(u32 now) : epoch_(now) { history_.fill(255); }
-void InputState::set_repeat(u32 delay_ms, u32 interval_ms) {
-    delay_ = delay_ms;
-    interval_ = interval_ms;
+InputState::InputState(u32 now) {
+    rd_keyboard_reset_callbacks(&keyboard_);
+    keyboard_.epoch = now;
+    set_repeat(400, 50);
+    std::fill_n(keyboard_.characters, 64, u8(255));
 }
-bool InputState::consume_press(u8 scan) { return std::exchange(keys_[scan].pressed, false); }
-bool InputState::consume_repeat(u8 scan) { return std::exchange(keys_[scan].repeat, false); }
+void InputState::set_repeat(u32 delay_ms, u32 interval_ms) {
+    keyboard_.delay = delay_ms;
+    keyboard_.interval = interval_ms;
+}
+bool InputState::consume_press(u8 scan) { return rd_keyboard_press(&keyboard_, scan); }
+bool InputState::consume_repeat(u8 scan) { return rd_keyboard_repeat(&keyboard_, scan); }
 
 void InputState::poll(hal::IInputSource& source, u32 now, MenuDevices menu) {
     source.poll();
@@ -38,49 +35,22 @@ void InputState::poll(hal::IInputSource& source, u32 now, MenuDevices menu) {
     if (menu.enabled[0] || menu.enabled[1]) {
         // Menu_Tick publishes synthetic edges before Input_PollNative. They
         // do not type characters or change the physical keyboard's held bits.
-        u8 presses[256]{};
-        rd_menu_joysticks(sticks, &menu_latches_, menu.page, presses);
-        for (unsigned scan : {1, 28, 200, 203, 205, 208})
-            if (presses[scan]) keys_[scan].pressed = true;
+        rd_menu_joysticks(sticks, &menu_latches_, menu.page, keyboard_.pressed);
     }
-    // Input_PollNative tests signed time after unsigned wrap and emits at most one repeat.
-    for (auto& key : keys_) {
-        if (!key.held) continue;
-        key.elapsed += now - epoch_;
-        if (static_cast<i32>(key.elapsed) >= static_cast<i32>(delay_ + interval_)) {
-            key.repeat = true;
-            key.elapsed -= interval_;
-        }
-    }
-    epoch_ = now;
+    RdKeyRecord records[32];
     hal::KeyEvent event;
-    for (int i = 0; i < 32 && source.pop_key_event(event); ++i) {
-        const u8 scan = event.pc_scancode;
-        auto& key = keys_[scan];
-        if (!event.pressed) {
-            key = {};
-            continue;
-        }
-        if (!key.held) key.pressed = true;
-        key.held = true;
-        if (!key.elapsed) key.repeat = true;
-        if (scan < std::size(characters)) {
-            history_[cursor_] = history_[cursor_ + 32] = characters[scan];
-            cursor_ = (cursor_ + 1) % 32;
-        }
-    }
+    int count = 0;
+    while (count < 32 && source.pop_key_event(event))
+        records[count++] = {event.pc_scancode, event.pressed ? 0x80u : 0u};
+    rd_keyboard_poll(&keyboard_, now, records, count);
 }
 
 bool InputState::match_code(std::string_view code) {
     code = code.substr(0, code.find('\0'));
-    const auto matches = [](u8 ch, u8 wanted) {
-        if (wanted >= 'a' && wanted <= 'z') wanted -= 32;
-        return ch == wanted;
-    };
-    if (std::search(history_.begin(), history_.end(), code.begin(), code.end(), matches) == history_.end())
-        return false;
-    history_.fill(255);
-    return true;
+    if (code.size() > 64) return false;
+    char text[65]{};
+    std::copy(code.begin(), code.end(), text);
+    return rd_keyboard_match(&keyboard_, text) >= 0;
 }
 
 Controls InputState::controls(std::array<i32, 2> modes, u32 player, bool auto_accelerate, bool reversed,

@@ -9,6 +9,8 @@ def generate(source):
         start = text.index(f'double {name}(void) {{')
         return text[text.index('\n', start):text.index('\n}', start)]
 
+    flag = text.index('uint8_t Menu_ConsumeControlFlag(')
+    consume = text[text.index('{', flag):text.index('\n}', flag)+2]
     table = text.index('volatile uint8_t g_menuScanText[84] =')
     characters = text[table:text.index('};', table) + 2].replace('volatile', 'static const')
     edit = text.index('                character = g_menuScanText[scan];')
@@ -54,6 +56,9 @@ double rd_menu_delta(int32_t g_nativeLastFrameTime, double *clock)
 {{{clock('Menu_GetDeltaTime')}
 }}
 #undef g_menuLastTime
+
+uint8_t rd_menu_consume_flag(uint8_t *g_menuSettingsControl, int16_t offset)
+{consume}
 
 {characters}
 #define BYTE(address) (*(uint8_t *)(address))

@@ -72,7 +72,7 @@ REVIEWS = {
     'Menu_FormatLapTime': ('partial', 'menu/draw.cpp', 'pages menu'),
     'Menu_DrawSpriteAlt': ('partial', 'menu/draw.cpp', 'pages menu'),
     'Menu_RefreshWidgetSprite': ('partial', 'menu/draw.cpp', 'pages menu'),
-    'Menu_ConsumeControlFlag': ('partial', 'menu/controls.cpp', 'input menu'),
+    'Menu_ConsumeControlFlag': ('verified', 'port/menu_preview.py', 'keyboard input menu'),
     'Menu_InitDisplayMode': ('partial', 'engine.cpp', 'intro menu'),
     'Menu_FlipScreen': ('partial', 'engine.cpp', 'intro menu'),
     'Menu_GetDeltaTime': ('verified', 'port/menu_preview.py', 'preview_clock intro backdrop models music test_phase7_camera.cpp'),
@@ -128,8 +128,8 @@ REVIEWS = {
     'Joystick_InitDevices': ('partial', 'port/backends/sdl3/sdl_backend.cpp', 'joystick menu_joystick test_sdl.cpp'),
     'Joystick_PollDevices': ('partial', 'port/backends/sdl3/sdl_backend.cpp', 'joystick menu_joystick test_sdl.cpp'),
     'Joystick_ShutdownDevices': ('partial', 'port/backends/sdl3/sdl_backend.cpp', 'joystick menu_joystick test_sdl.cpp'),
-    'Input_ResetCallbacks': ('missing', 'input/input.cpp', ''),
-    'Input_TimerCallbackNative': ('missing', 'input/input.cpp', ''),
+    'Input_ResetCallbacks': ('verified', 'port/keyboard.py', 'keyboard input codes test_phase6_input.cpp'),
+    'Input_TimerCallbackNative': ('partial', 'port/keyboard.py', 'keyboard input codes test_phase6_input.cpp'),
     'Input_ReinitializeNative': ('missing', 'input/input.cpp', ''),
     'Input_ShutdownNative': ('missing', 'input/input.cpp', ''),
     'Input_ShutdownNativeEntry': ('missing', 'input/input.cpp', ''),
@@ -139,13 +139,13 @@ REVIEWS = {
     'Input_PollJoystickControls': ('partial', 'input/input.cpp', 'input joystick race_joystick test_phase6_input.cpp test_phase7_camera.cpp'),
     'Input_InitNative': ('partial', 'input/input.cpp', 'input joystick test_phase6_input.cpp'),
     'Input_InitTimedNative': ('partial', 'input/input.cpp', 'input joystick test_phase6_input.cpp'),
-    'Input_PollNative': ('partial', 'input/input.cpp', 'input joystick test_phase6_input.cpp'),
-    'Input_ReadHeldNative': ('partial', 'input/input.cpp', 'input joystick test_phase6_input.cpp'),
-    'Input_ConsumePressNative': ('partial', 'input/input.cpp', 'input joystick test_phase6_input.cpp'),
-    'Input_ConsumeRepeatNative': ('partial', 'input/input.cpp', 'input joystick test_phase6_input.cpp'),
-    'Input_DispatchKeyNative': ('partial', 'input/input.cpp', 'input joystick test_phase6_input.cpp'),
-    'Input_QueueCharacterNative': ('partial', 'input/input.cpp', 'input joystick test_phase6_input.cpp'),
-    'Input_MatchCheatCode': ('partial', 'input/input.cpp', 'input joystick test_phase6_input.cpp'),
+    'Input_PollNative': ('partial', 'port/keyboard.py', 'keyboard input codes test_phase6_input.cpp'),
+    'Input_ReadHeldNative': ('verified', 'port/keyboard.py', 'keyboard input codes test_phase6_input.cpp'),
+    'Input_ConsumePressNative': ('verified', 'port/keyboard.py', 'keyboard input codes test_phase6_input.cpp'),
+    'Input_ConsumeRepeatNative': ('verified', 'port/keyboard.py', 'keyboard input codes test_phase6_input.cpp'),
+    'Input_DispatchKeyNative': ('verified', 'port/keyboard.py', 'keyboard input codes test_phase6_input.cpp'),
+    'Input_QueueCharacterNative': ('verified', 'port/keyboard.py', 'keyboard input codes test_phase6_input.cpp'),
+    'Input_MatchCheatCode': ('verified', 'port/keyboard.py', 'keyboard input codes test_phase6_input.cpp'),
     'Audio_SilenceOutputThunk': ('partial', 'engine.cpp', 'test_phase6_audio.cpp intro'),
     'Audio_SuspendSound': ('missing', 'port/backends/sdl3/sdl_backend.cpp', ''),
     'Audio_ResumeSound': ('missing', 'port/backends/sdl3/sdl_backend.cpp', ''),
@@ -816,9 +816,11 @@ def inventory():
     from port.menu_transition import FUNCTIONS as transitions
     from port.game_time import FUNCTIONS as clocks
     from port.sample_banks import FUNCTIONS as banks
+    from port.keyboard import FUNCTIONS as keyboard
     preview = {'Menu_SaveVehiclePreviewState', 'Menu_ProcessControls', 'Menu_UpdateVehiclePreview',
-               'Menu_GetVehiclePreviewDeltaTime', 'Menu_GetDeltaTime'}
-    extracted = preview | {'Menu_PlaySound'} | set(banks) | set(clocks) | set(transitions) | set(menu_panels) | set(ghost_capture) | set(obstacle_math) | set(weather_c) | set(pause_c)
+               'Menu_GetVehiclePreviewDeltaTime', 'Menu_GetDeltaTime', 'Menu_ConsumeControlFlag'}
+    extracted = preview.union({'Menu_PlaySound'}, keyboard, banks, clocks, transitions,
+                              menu_panels, ghost_capture, obstacle_math, weather_c, pause_c)
     cmake = (ROOT / 'port/CMakeLists.txt').read_text()
     cmake_owners = re.findall(r'^\s*\.\./decomp/src/(\w+)\.c$', cmake, re.M)
     if sorted(C_OWNERS) != sorted(cmake_owners):

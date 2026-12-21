@@ -204,7 +204,7 @@ void MenuState::poll_controls(input::InputState& input) {
     for (i32 scan = 0; scan < 256; ++scan) {
         // Both reset callbacks write scan 1 after that slot has been
         // consumed. Merge it with any physical Escape on the next poll.
-        bool pressed = input.consume_press(static_cast<u8>(scan));
+        bool pressed = input.consume_menu_flag(static_cast<u8>(scan));
         if (scan == 1 && reset_back_) {
             reset_back_ = false;
             pressed = true;

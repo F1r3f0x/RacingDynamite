@@ -373,6 +373,29 @@ history. Test the actual menu actions separately from code matching. Focus
 loss clears held keys. Compare audio suspension and device recovery on
 focus changes. SDL queues samples without DirectSound buffer locks.
 
+### Keyboard and menu input
+
+The [keyboard adapter](../port/keyboard.py) compiles nine functions or
+function bodies from input.c. SDL supplies up to 32 records per poll.
+Each engine owns the flags, repeat counters, callback pointers and mirrored
+character buffer. The cursor is an offset to keep copies independent.
+Menu_ConsumeControlFlag uses the same press bytes as the keyboard and
+joystick handlers.
+
+The [keyboard comparison](../port/tests/replay_keyboard.py) checks 1,175
+Windows cases. It covers all 256 key indices with four flag values, repeated
+reads, key and poll callback order before and after reset, cursor wrap,
+mixed-case ASCII matches, returned match positions and clearing the ring.
+The [buffered replay](../port/tests/replay_input.py) compares 92 frames of
+held, press and repeat flags, elapsed counts and all 64 history bytes.
+[Menu codes](../port/tests/replay_codes.py) checks 133 presses and 14 toggles.
+
+Verification applies to masked scan codes, valid menu indices and the game's
+ASCII codes. Linux copies the search string to writable storage. Its caller
+receives a boolean. The SDL loop polls per frame. The timed callback is
+exercised directly in tests. Multimedia timer scheduling and DirectInput
+device loss and reacquisition remain outside these checks.
+
 ### Race sample banks
 
 The [bank adapter](../port/sample_banks.py) compiles eleven functions from

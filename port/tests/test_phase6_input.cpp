@@ -125,6 +125,44 @@ void driving() {
     }
 }
 
+void keyboard_calls() {
+    RdKeyboard keys{};
+    std::fill_n(keys.characters, 64, 255);
+    keys.delay = 400;
+    keys.interval = 50;
+    keys.on_key = [](int down, int scan) { std::cout << down << ' ' << scan << ' '; };
+    keys.on_poll = [] { std::cout << -2 << ' '; };
+    int op, scan, value;
+    while (std::cin >> op >> scan >> value) {
+        auto index = u8(scan);
+        if (op == 0) {
+            keys.held[index] = keys.pressed[index] = keys.repeat[index] = u8(value);
+            std::cout << rd_keyboard_held(&keys, scan) << ' ';
+            for (int i = 0; i < 2; ++i) {
+                std::cout << rd_keyboard_press(&keys, scan) << ' ';
+                std::cout << rd_keyboard_repeat(&keys, scan) << ' ';
+            }
+            keys.pressed[index] = u8(value);
+            for (int i = 0; i < 2; ++i)
+                std::cout << int(rd_menu_consume_flag(keys.pressed, index)) << ' ';
+            keys.held[index] = 0;
+        } else if (op == 1) {
+            RdKeyRecord record{u32(scan), u32(value)};
+            rd_keyboard_tick(&keys, keys.epoch + 16, &record, 1);
+            std::cout << int(keys.cursor) << ' ';
+        } else if (op == 2) {
+            rd_keyboard_reset_callbacks(&keys);
+            std::cout << bool(keys.on_key) << ' ' << bool(keys.on_poll) << ' ';
+        } else {
+            std::string code;
+            std::cin >> code;
+            std::cout << rd_keyboard_match(&keys, code.data()) << ' ' << code << ' ';
+            for (auto ch : keys.characters) std::cout << int(ch) << ' ';
+        }
+        std::cout << -1 << '\n';
+    }
+}
+
 void replay() {
     HeadlessInputSource source;
     input::InputState state;
@@ -412,6 +450,10 @@ int main(int argc, char** argv) {
     }
     if (argc == 2 && std::string_view(argv[1]) == "--driving") {
         driving();
+        return 0;
+    }
+    if (argc == 2 && std::string_view(argv[1]) == "--keyboard-calls") {
+        keyboard_calls();
         return 0;
     }
     if (argc == 2 && std::string_view(argv[1]) == "--ticks") {

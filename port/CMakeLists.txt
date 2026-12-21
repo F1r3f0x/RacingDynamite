@@ -28,7 +28,7 @@ else()
 endif()
 
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
-foreach(unit obstacle_math weather_c pause_c shade_c viewport_c race_joystick race_display ghost_capture skid_audio game_time)
+foreach(unit obstacle_math weather_c pause_c shade_c viewport_c race_joystick race_display ghost_capture skid_audio game_time keyboard)
     set(owner race)
     if(unit STREQUAL "game_time")
         set(owner platform)
@@ -36,7 +36,7 @@ foreach(unit obstacle_math weather_c pause_c shade_c viewport_c race_joystick ra
         set(owner race_vehicle_effects)
     elseif(unit STREQUAL "viewport_c")
         set(owner race_viewport)
-    elseif(unit STREQUAL "race_joystick" OR unit STREQUAL "race_display")
+    elseif(unit STREQUAL "race_joystick" OR unit STREQUAL "race_display" OR unit STREQUAL "keyboard")
         set(owner input)
     endif()
     add_custom_command(OUTPUT ${unit}.c
@@ -82,6 +82,7 @@ add_library(rd_core STATIC
     menu_reset.c
     menu_panels.c
     menu_audio.c
+    keyboard.c
     obstacle_math.c
     weather_c.c
     pause_c.c
