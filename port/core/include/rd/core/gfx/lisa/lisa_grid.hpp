@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include <rd/core/gfx/lisa/lisa_scene.hpp>
 #include <rd/core/gfx/lisa/lisa_textures.hpp>
 #include <rd/core/types.hpp>
 #include <vector>
@@ -20,8 +21,6 @@ struct LisaCamera {
     i32 screen_center_x = 160, screen_center_y = 100, projection_mode = 0;
 };
 
-using LisaHandle = PoolHandle<struct LisaObjectTag>;
-
 struct LisaObjectDescriptor {
     LisaHandle object{};
     std::array<i32, 3> position{}, parameter{};
@@ -31,7 +30,8 @@ struct LisaObjectDescriptor {
 // Borrowed streams must outlive their scene. Keep polygon payloads in their
 // original variable-stride layout, including procedural meshes.
 struct LisaMeshBinding {
-    std::span<const u8> mesh{}, auxiliary{};
+    std::span<const u8> mesh{};
+    u32 texture_sheet = 0;
     u16 option_a = 0, option_b = 0, radius = 0, option_c = 0;
 };
 
@@ -55,6 +55,16 @@ struct LisaSystem {
     i32 raster_clip_top_bound = 0, raster_clip_bottom_bound = 0;
     std::array<f32, 9> camera_matrix{};
 
+    std::vector<LisaVertex> vertices;
+    std::vector<LisaSubmesh> visible_submeshes;
+    std::vector<LisaRasterCommand> raster_packet_storage;
+    std::vector<u32> draw_commands; // indices into raster_packet_storage
+
+    bool transform_vertices();
+    bool render_visible_submeshes();
+    void flatten_depth_buckets();
+    bool render_scene(LisaViewport viewport);
+    std::span<const u8> texture_page(const LisaRasterCommand&) const;
     void init_engine_memory();
     void free_engine_memory();
     void set_camera_viewport(i32 width, i32 height);
@@ -71,6 +81,11 @@ struct LisaSystem {
     void cull_objects();
 
   private:
+    bool mirrored_ = false;
+    bool buckets_pending_ = false;
+    bool emit_primitive(LisaRasterCommand, u32 header, i16 material, BinaryReader&);
+    bool triangle_visible(const LisaRasterCommand&, int shift) const;
+    bool emit_textured_triangle(LisaRasterCommand, u32 header, i16 material);
     i32 width_ = 0, height_ = 0, columns_ = 0;
     std::vector<LisaHandle> cells_;
     std::size_t next_slot_ = 0;

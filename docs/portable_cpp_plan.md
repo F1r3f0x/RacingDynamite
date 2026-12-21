@@ -176,7 +176,17 @@ orthographic candidates for all seven tracks. The fixture enables every placemen
 at once and uses a fixed camera. The same suite checks the RGB666 table, four
 filtered levels and four expanded strips for the first Austria texture page.
 The expected values come from a nearest-color search and the C filters with
-host allocations. Scene rendering and framebuffer parity remain open.
+host allocations.
+
+[Vertex projection](../port/core/src/gfx/lisa/lisa_transform.cpp) and
+[scene command generation](../port/core/src/gfx/lisa/lisa_scene.cpp) now feed a
+depth-ordered list of packet indices. The tests compare four projection cases
+against the C transform routines and exercise mixed procedural records, including
+the adaptive opcode 21 handler that keeps its depth bias for following opcode 17
+records. The retail command check bypasses automatic orientation and culling,
+submits all placements in file order and checks projected vertices and selected
+packet fields against an independent integer calculation. Raster execution and
+pixel comparisons with Windows frames remain open.
 
 ### Phase 6 — Software Audio Mixer, `ICdAudio` & Input
 - Port `audio_voice_mixer` and portable `audio` core (`mix_frames()`), wire CD state (`Audio_InitCDTracks`, `Audio_CheckCDMediaPresent`, `Audio_SeekCDTrack`) to `ICdAudio` backed by `toc.json` + lossless Tracks `02`–`08`, and port `input` + `joystick` onto `IInputSource` + `IClock`.

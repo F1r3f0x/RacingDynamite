@@ -1,17 +1,13 @@
+#include "lisa_numeric.hpp"
 #include <rd/core/gfx/lisa/lisa_grid.hpp>
 
 #include <algorithm>
 #include <cmath>
-#include <limits>
 
 namespace rd::gfx {
 namespace {
-constexpr f64 radians = 0.0017453292519943333;
-
-i32 trunc_word(f64 v) {
-    if (v >= -2147483648.0 && v < 2147483648.0) return static_cast<i32>(v);
-    return std::numeric_limits<i32>::min();
-}
+using lisa::radians;
+using lisa::trunc_word;
 
 // First quadrant of g_lisaVisibilityOffsets. Pitch reflects at 180 degrees,
 // and the Z component is the X component at the complementary yaw.

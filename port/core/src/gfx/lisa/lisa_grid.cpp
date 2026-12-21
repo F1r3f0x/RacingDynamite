@@ -61,6 +61,12 @@ bool LisaSystem::init_spatial_grid(i32 width, i32 height, u32 count) {
         free_object_slots[i] = LisaHandle{i};
     next_slot_ = 0;
     visible_objects.clear();
+    visible_submeshes.clear();
+    vertices.clear();
+    raster_packet_storage.clear();
+    draw_commands.clear();
+    buckets_pending_=false;
+    camera.transformed_vertex_count=camera.depth_command_count=camera.secondary_command_count=0;
     camera.visible_object_count = camera.candidate_count = 0;
     return true;
 }

@@ -101,6 +101,115 @@ void camera_and_culling() {
     CHECK(s.visible_objects.empty());
 }
 
+void transform_cases() {
+    // IDs 0/1 use the unrotated loop, 2/3 use the Euler matrix. Expected
+    // coordinates from the two TransformVerticesCore paths in lisa3d.c.
+    constexpr i32 expected[][9] = {{63006, 21612, 1682, 35382, 13158, 1601, 44473, 104465, 1953},
+                                   {85052, 16024, 1682, 29804, -4272, 1601, 47988, 214952, 1953},
+                                   {62983, -34, 1214, 34312, 12948, 1583, 143380, 37106, 2343},
+                                   {85004, -35944, 1214, 27664, -4776, 1583, 245800, 53224, 2343}};
+    LisaSystem s;
+    s.init_engine_memory();
+    CHECK(s.init_spatial_grid(1024, 1024, 1));
+    auto& c = s.camera;
+    c.position = {80.625, -3.8125, 218.125};
+    c.rotation = {114, 217, -53};
+    c.zoom = 1.25;
+    std::array<u8, 44> mesh{};
+    BinaryWriter writer(mesh);
+    for (i32 v : {3, 0, -83, 27, 98, 50, -25, 34, -93, 789, 11})
+        CHECK(writer.write_i32_le(v));
+    LisaObjectDescriptor d;
+    d.position = {200, -10, 512};
+    CHECK(s.create_dynamic_object(d, {.mesh = mesh}));
+    s.visible_objects = {d.object};
+    for (int i = 0; i < 4; ++i) {
+        c.projection_scale_x = i % 2 ? 506 : 253;
+        c.projection_scale_y = i % 2 ? 497 : 207;
+        if (i >= 2) d.parameter = {-4300, 7200, 7650};
+        CHECK(s.update_object_spatial_grid(d));
+        CHECK(s.transform_vertices() && c.transformed_vertex_count == 3);
+        int j = 0;
+        for (auto v : s.vertices) {
+            CHECK(v.x == expected[i][j++]);
+            CHECK(v.y == expected[i][j++]);
+            CHECK(v.depth == expected[i][j++]);
+        }
+    }
+    CHECK((s.spatial_objects[0].parameter == std::array<u16, 3>{2900, 3600, 450}));
+    CHECK(s.set_dynamic_object_mesh(d, {.mesh = std::span(mesh).first(43)}));
+    CHECK(!s.transform_vertices() && s.vertices.empty() && s.visible_submeshes.empty());
+}
+
+void procedural_packets() {
+    LisaSystem s;
+    CHECK(s.init_spatial_grid(512, 512, 1));
+    std::array<u8, 512> bytes{};
+    BinaryWriter writer(bytes);
+    auto append = [&](std::initializer_list<i32> words) {
+        for (auto n : words)
+            CHECK(writer.write_i32_le(n));
+    };
+    append({3, 14, 0, 0, 0, 1, 0, 0, 0, 1, 0});
+    append({1, 0, 42, 2, 0, 19});
+    append({7, 0, 0, 0, 64, 32, 0, 1000, 2000});
+    append({8, 0, 0, 0, 64, 32, 0, 1000, 2000});
+    append({11, 0, 1, 33, 12, 0, 1, 34, 13, 0, 1, 61, 62, 35});
+    append({15, 0, 1, 2, 55, 16, 0, 1, 2, 56, 20, 0, 1, 2, 57});
+    for (i32 op : {17, 0x4d0012, 21, 22})
+        append({op, 0, 1, 2, 0, 0, 0, 256, 256, 0, 0});
+    auto mesh = std::span(bytes).first(writer.tell());
+    LisaObjectDescriptor d;
+    CHECK(s.create_dynamic_object(d, {.mesh = mesh}));
+    s.visible_objects = {d.object};
+    CHECK(s.transform_vertices());
+    s.vertices = {{257, 257, 3000}, {257, 3000, 3200}, {3000, 257, 3400}};
+    s.camera.render_pass_options[0] = s.camera.render_pass_options[1] = s.camera.render_pass_options[2] = 0;
+    std::vector<u8> pixels(65536, 21);
+    CHECK(s.textures.generate_mipmaps(0, pixels, 0));
+    constexpr LisaViewport viewport{0, 0, 319, 199};
+    CHECK(s.render_scene(viewport));
+    const auto& p = s.raster_packet_storage;
+    CHECK(p.size() == 14 && s.draw_commands.size() == 14);
+    CHECK(p[0].payload == 42 && p[1].lookup == LisaLookup::active_shade);
+    CHECK(p[2].half_u == 32 && p[2].half_v == 16 && p[2].height == 2);
+    CHECK(p[3].vertices[0].x == 256 && p[3].width == 818 && p[3].lookup == LisaLookup::shade);
+    CHECK(p[4].bucket == 587 && p[5].payload == 34);
+    CHECK(p[6].line_attributes[0] == 61 && p[6].line_attributes[1] == 62 && p[6].payload == 35);
+    CHECK(p[7].opcode == 15 && p[8].opcode == 16 && p[9].opcode == 19 && p[9].payload == 57);
+    CHECK(p[10].opcode == 20 && p[10].vertices[0].depth == 3100 && p[10].vertices[2].depth == 3300);
+    CHECK(p[11].opcode == 18 && p[12].bucket == 520 && p[13].opcode == 21);
+    CHECK(s.draw_commands.front() == 11); // last entry at depth 600
+    s.spatial_objects[0].binding.option_a = 210;
+    CHECK(s.render_scene(viewport));
+    CHECK(p[9].bucket == 524 && p[10].bucket == 516 && p[10].opcode == 17 && p[13].bucket == 428);
+    s.spatial_objects[0].binding.option_a = 0;
+    s.camera.render_pass_options[8] = 0;
+    CHECK(s.render_scene(viewport) && p[10].opcode == 17 && p[13].opcode == 18);
+    // Replace the two final records with an adaptive 21 -> 17 run.
+    auto tail = mesh.last(88);
+    BinaryWriter pair(tail);
+    for (i32 op : {21, 17})
+        for (i32 word : {op, 0, 1, 2, 16384, 16384, 16384, 16640, 16640, 16384, 0})
+            CHECK(pair.write_i32_le(word));
+    std::array<u8, 768> palette{};
+    s.textures.load_or_create_shading_table(palette);
+    CHECK(s.textures.generate_mipmaps(0, pixels, 4, 64, 64, true));
+    CHECK(s.render_scene(viewport));
+    CHECK(p[10].opcode == 22 && p[10].expanded_slot == 0);
+    CHECK(p[12].opcode == 20 && p[13].bucket == 520 && p[13].opcode == 20);
+    CHECK(p[13].uv[3] == 1024 && p[13].expanded_slot == 4 && p[13].page_offset == 65536);
+    CHECK(s.texture_page(p[13]).size() == 65536);
+    s.camera.render_pass_options[8] = 1;
+    s.vertices[0].depth = 200;
+    CHECK(s.render_scene(viewport) && p.size() == 10 && p.front().opcode == 11);
+    CHECK(s.set_dynamic_object_mesh(d, {.mesh = mesh.first(mesh.size() - 1)}));
+    CHECK(!s.render_scene(viewport) && p.empty() && s.draw_commands.empty());
+    CHECK(s.set_dynamic_object_mesh(d, {.mesh = mesh}));
+    mesh[48] = 3; // index one past the end
+    CHECK(!s.render_scene(viewport) && p.empty());
+}
+
 struct TableCache final : hal::IFileSystem {
     std::string name;
     std::vector<u8> bytes;
@@ -184,12 +293,15 @@ void retail_tracks() {
     // g_lisaVisibilityRowTemplate at pitch/yaw zero, all placements enabled.
     struct Track {
         const char* name;
-        u32 radii, count, order;
+        u32 radii, count, order, projected, packets, sorted;
     };
-    constexpr Track tracks[] = {{"AUSTRIA", 284059, 60, 1729195684u}, {"BRAZIL", 316812, 13, 1410915427u},
-                                {"CANADA", 219754, 63, 464455692u},   {"CARIB", 346780, 60, 29796845u},
-                                {"ICELAND", 256447, 39, 2606231391u}, {"JAPAN", 216061, 113, 1939709273u},
-                                {"USA", 174437, 59, 4016812854u}};
+    constexpr Track tracks[] = {{"AUSTRIA", 284059, 60, 1729195684u, 225217701u, 995, 4247966512u},
+                                {"BRAZIL", 316812, 13, 1410915427u, 3686587649u, 557, 3308596273u},
+                                {"CANADA", 219754, 63, 464455692u, 3069573183u, 434, 4161441447u},
+                                {"CARIB", 346780, 60, 29796845u, 2047952187u, 1949, 2143235609u},
+                                {"ICELAND", 256447, 39, 2606231391u, 2860479597u, 123, 4122830591u},
+                                {"JAPAN", 216061, 113, 1939709273u, 3626466094u, 653, 1794642435u},
+                                {"USA", 174437, 59, 4016812854u, 3448319374u, 92, 2158610440u}};
     for (auto track : tracks) {
         const auto base = std::string("LEVELS/") + track.name + "/" + track.name;
         std::vector<u8> bytes;
@@ -215,14 +327,46 @@ void retail_tracks() {
         for (auto h : s.visible_objects)
             order = order * 31 + h.value + 1;
         CHECK(s.visible_objects.size() == track.count && order == track.order);
+
+        // Exercise every placement in PLC order, independently of the grid.
+        // The fixed camera sits behind and above the first placement. Expected
+        // checksums use integer projection and a descending (depth,index) sort.
+        std::vector<u8> texture;
+        CHECK(fs.load_to_memory(base + ".TEX", texture));
+        CHECK(s.textures.generate_mipmaps(0, texture, 0));
+        s.visible_objects.clear();
+        for (u32 i = 0; i < plc.object_count; ++i)
+            s.visible_objects.push_back(LisaHandle{i});
+        s.camera.render_pass_options[0] = s.camera.render_pass_options[1] = 0;
+        const auto& first = plc.objects.front();
+        s.camera.position = {25600. + first.pos_x, first.pos_y + 64., 25600. + first.pos_z - 512};
+        CHECK(s.render_scene({0, 0, 319, 199}));
+        u32 projected = 0, sorted = 0;
+        for (auto v : s.vertices)
+            for (auto n : {v.x, v.y, v.depth})
+                projected = projected * 31 + n;
+        CHECK(projected == track.projected);
+        CHECK(s.draw_commands.size() == track.packets);
+        for (auto index : s.draw_commands) {
+            const auto& packet = s.raster_packet_storage.at(index);
+            CHECK(!s.texture_page(packet).empty());
+            for (u32 n : {u32(packet.bucket), index, packet.opcode, packet.page_offset,
+                          u32(packet.vertices[0].x), u32(packet.vertices[1].y), u32(packet.uv[4])})
+                sorted = sorted * 31 + n;
+        }
+        CHECK(sorted == track.sorted);
+        s.flatten_depth_buckets();
+        CHECK(s.draw_commands.empty());
     }
-    std::cout << "Checked all seven retail track grids\n";
+    std::cout << "Checked all seven retail track grids and command lists\n";
 }
 } // namespace
 
 int main() {
     lifecycle();
     camera_and_culling();
+    transform_cases();
+    procedural_packets();
     texture_cache();
     retail_tracks();
 }

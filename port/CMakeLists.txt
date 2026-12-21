@@ -48,6 +48,8 @@ add_library(rd_core STATIC
     core/src/formats/track_formats.cpp
     core/src/gfx/color.cpp
     core/src/gfx/lisa/lisa_grid.cpp
+    core/src/gfx/lisa/lisa_transform.cpp
+    core/src/gfx/lisa/lisa_scene.cpp
     core/src/gfx/lisa/lisa_textures.cpp
     core/src/gfx/lisa/lisa_camera.cpp
     core/src/gfx/font_system.cpp

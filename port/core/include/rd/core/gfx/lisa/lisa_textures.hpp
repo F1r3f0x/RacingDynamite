@@ -11,6 +11,8 @@ using LisaPalette = std::span<const u8, 768>;
 // Each four adjacent U slots select the same expanded strip.
 class LisaTextureSheet {
   public:
+    bool has_mipmaps() const { return !levels_[1].empty(); }
+    bool expanded() const { return !strips_[0].empty(); }
     std::span<const u8> mip_level(u32 level) const;
     std::span<const u8> expanded_plane(u32 slot) const;
 
