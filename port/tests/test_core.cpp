@@ -102,7 +102,11 @@ void test_real_toc_if_present() {
     assert(cd.query_track(1, t1) && t1.is_data && t1.start_frame == 150);
     rd::hal::CdTrackInfo t2{};
     assert(cd.query_track(2, t2) && !t2.is_data && t2.start_frame == 25690);
-    assert(cd.play_from_frame(t2.start_frame) && cd.is_playing() && cd.current_track() == 2);
+    if (std::filesystem::exists(toc_path.parent_path() / "music/track02.flac")) {
+        assert(cd.play_from_frame(t2.start_frame) && cd.is_playing() && cd.current_track() == 2);
+    } else {
+        assert(!cd.play_from_frame(t2.start_frame) && !cd.is_playing());
+    }
 }
 
 } // namespace

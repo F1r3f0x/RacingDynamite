@@ -64,17 +64,20 @@ add_library(rd_core STATIC
 target_include_directories(rd_core PUBLIC core/include)
 target_compile_options(rd_core PUBLIC ${RD_COMMON_FLAGS})
 
+find_package(PkgConfig REQUIRED)
+pkg_check_modules(CD_DEPS REQUIRED IMPORTED_TARGET sndfile nlohmann_json)
 add_library(rd_backend_headless STATIC
+    backends/headless/cd_audio.cpp
     backends/headless/headless_backend.cpp
 )
 target_include_directories(rd_backend_headless PUBLIC backends/headless)
-target_link_libraries(rd_backend_headless PUBLIC rd_core)
+target_link_libraries(rd_backend_headless PUBLIC rd_core PRIVATE PkgConfig::CD_DEPS)
 target_compile_options(rd_backend_headless PRIVATE ${RD_COMMON_FLAGS})
 
 add_executable(rd_headless
     apps/rd_headless/main.cpp
 )
-target_link_libraries(rd_headless PRIVATE rd_backend_headless)
+target_link_libraries(rd_headless PRIVATE rd_backend_headless PkgConfig::CD_DEPS)
 target_link_options(rd_headless PRIVATE ${RD_LINK_FLAGS})
 
 enable_testing()
@@ -103,7 +106,6 @@ add_executable(rd_phase5b_tests tests/test_phase5b_lisa3d.cpp)
 target_link_libraries(rd_phase5b_tests PRIVATE rd_backend_headless)
 target_link_options(rd_phase5b_tests PRIVATE ${RD_LINK_FLAGS})
 add_test(NAME rd_phase5b_tests COMMAND rd_phase5b_tests)
-set_tests_properties(rd_phase5b_tests PROPERTIES WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/..")
 
 add_executable(rd_raster_tests tests/test_phase5b_raster.cpp)
 target_link_libraries(rd_raster_tests PRIVATE rd_backend_headless)
@@ -114,4 +116,5 @@ add_executable(rd_audio_tests tests/test_phase6_audio.cpp)
 target_link_libraries(rd_audio_tests PRIVATE rd_backend_headless)
 target_link_options(rd_audio_tests PRIVATE ${RD_LINK_FLAGS})
 add_test(NAME rd_audio_tests COMMAND rd_audio_tests)
-set_tests_properties(rd_audio_tests PROPERTIES WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/..")
+set_tests_properties(rd_core_tests rd_phase4_tests rd_phase5_tests rd_phase5b_tests rd_audio_tests
+    PROPERTIES WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/..")

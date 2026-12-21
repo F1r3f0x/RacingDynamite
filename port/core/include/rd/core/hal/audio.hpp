@@ -11,6 +11,10 @@ struct CdMsf {
     u8 seconds = 0;
     u8 frames = 0;
 
+    static constexpr CdMsf from_frames(i32 n) noexcept {
+        return {u8(n / 4500), u8(n / 75 % 60), u8(n % 75)};
+    }
+
     constexpr i32 to_frames() const noexcept {
         return (static_cast<i32>(minutes) * 60 + static_cast<i32>(seconds)) * 75 +
                static_cast<i32>(frames);
@@ -44,7 +48,12 @@ public:
     virtual i32 current_frame() const noexcept = 0;
     virtual i32 current_track() const noexcept = 0;
     virtual bool is_playing() const noexcept = 0;
-    virtual bool play_from_frame(i32 start_frame) = 0;
+    virtual bool seek_frame(i32 frame) = 0;
+    virtual bool play_range(i32 first, i32 last_inclusive) = 0;
+    bool play_from_frame(i32 frame) { return play_range(frame, total_length_frames() - 1); }
+    virtual bool resume() = 0;
+    // Add CD audio to signed stereo output and advance only by the requested frames.
+    virtual void mix_into(std::span<i16> stereo, u32 rate) = 0;
     virtual void stop() = 0;
 };
 

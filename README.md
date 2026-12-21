@@ -18,6 +18,9 @@ can compare indexed frames and palettes against the Windows rasterizer on all se
 retail tracks using local assets and the authenticated executable. The
 [software mixer replay](docs/portable_cpp_plan.md#software-mixer-replay)
 checks stereo PCM and voice state against the original Windows mixer.
+The headless build uses `pkg-config` with the `sndfile` and `nlohmann_json`
+development packages. See [CD playback and verification](docs/portable_cpp_plan.md#cd-playback-and-verification)
+for FLAC playback, WAV output and comparison with the original disc.
 
 ## Roadmap
 

@@ -3,6 +3,7 @@
 
 #include <array>
 #include <filesystem>
+#include <memory>
 #include <rd/core/context.hpp>
 #include <string>
 #include <vector>
@@ -82,6 +83,8 @@ private:
 
 class TocCdAudio final : public hal::ICdAudio {
 public:
+    TocCdAudio();
+    ~TocCdAudio() override;
     bool load_toc_json(const std::filesystem::path& toc_json_path);
     void set_tracks(std::vector<hal::CdTrackInfo> tracks, i32 leadout_frame);
 
@@ -92,10 +95,19 @@ public:
     i32 current_frame() const noexcept override { return current_frame_; }
     i32 current_track() const noexcept override { return current_track_; }
     bool is_playing() const noexcept override { return playing_; }
-    bool play_from_frame(i32 start_frame) override;
+    bool seek_frame(i32 frame) override;
+    bool play_range(i32 first, i32 last_inclusive) override;
+    bool resume() override;
+    void mix_into(std::span<i16> stereo, u32 rate) override;
     void stop() override { playing_ = false; }
 
 private:
+    struct Stream;
+    std::unique_ptr<Stream> stream_;
+    std::filesystem::path music_;
+    i64 sample_ = 0, end_sample_ = 0;
+    u32 phase_ = 0, rate_ = 0;
+    bool select_track(i32 track);
     bool media_present_ = false;
     bool playing_ = false;
     i32 leadout_frame_ = 0;

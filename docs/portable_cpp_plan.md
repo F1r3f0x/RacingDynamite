@@ -273,8 +273,46 @@ at unity pitch and checks gain and channel duplication. The portable mixer
 rejects invalid loops and steps of 16 or more source bytes per frame. It
 keeps generation bits separate from the slot and bounds priority lookups
 to the sample descriptor. The Windows comparison covers ordinary handles
-and five simultaneous voices. Device playback, game sound requests, CD
-streaming and input still need integration.
+and five simultaneous voices. Hardware playback, game sound requests
+and input still need integration.
+
+#### CD playback and verification
+
+The [headless CD backend](../port/backends/headless/cd_audio.cpp) uses
+libsndfile and nlohmann/json. Both build paths use `pkg-config` to locate
+`sndfile` and `nlohmann_json`. The core uses only the
+[CD audio interface](../port/core/include/rd/core/hal/audio.hpp).
+
+The backend reads `build/port-assets/toc.json` and streams stereo 44,100 Hz
+16-bit FLAC from `music/track02.flac` through `music/track08.flac` alongside
+that manifest. Without a kernel TOC, it derives positions from the recorded
+CUE entries, the 150-sector lead-in and the explicit data-to-audio pregap.
+Each CD sector holds 588 stereo sample frames. The extractor skips six silent
+150-sector gaps before tracks 03–08. Playback restores them to maintain the
+absolute disc clock. Track 01 is seekable data and cannot be played as audio.
+
+From the active checkout, build and compare the decoded output with the local
+disc image. The optional disc check reads the retail image starting at file
+sector 25390 and compares all 85,903,272 stereo frames through track 08.
+
+```sh
+python ../run-build-scratch.py -- sh -ec 'python port/configure_ninja.py --cxx clang++ && ninja -C port/build-san rd_headless rd_audio_tests && port/build-san/rd_audio_tests'
+python ../run-build-scratch.py -- port/build-san/rd_audio_tests --disc-image ../instaladores/IGNITION.BIN
+```
+
+For a ten-second playback trace, choose a new WAV path. Each tick records
+the position before pulling the next 16 ms of audio.
+
+```sh
+python ../run-build-scratch.py -- port/build-san/rd_headless --cd-track 2 --ticks 625 --wav-out build/track02-preview.wav --trace-out build/traces/track02.ndjson
+```
+
+The [engine](../port/core/src/engine.cpp) supports track seeks, inclusive
+ranges, stop and resume. It reports transport failures and bounds both
+range endpoints. A stop preserves the fractional cursor. Playback at other
+device rates uses linear interpolation and mixes with effects using signed
+saturation. The disc comparison covers native-rate output. Live Windows MCI
+timing and physical device playback remain unverified.
 
 ### Phase 7 — Menus, Track Loading & Full Race Simulation (Milestone 1A: Headless Core)
 - Port `game_state`, `menu` (including `.CDP` video decoder and explicit `MenuState::numeric_cache`), `track_placements`, `track_spline_load`, `pos_animation`, `weather_init`, all 30 `race_*` modules, `.GST` ghost load/save, and the inverted main loop (`NullNetworkTransport` for offline play).

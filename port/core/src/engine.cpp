@@ -16,9 +16,51 @@ bool Engine::check_cd_media_present() {
         ctx_.cd.disc_changed = 1;
         ctx_.cd.last_length_raw = total_len;
     }
+    update_cd_position();
+    return true;
+}
+
+void Engine::update_cd_position() {
+    auto* cd = ctx_.services.cd_audio;
     ctx_.cd.current_frame = cd->current_frame();
     ctx_.cd.current_track = cd->current_track();
     ctx_.cd.is_playing = cd->is_playing() ? 1 : 0;
+    hal::CdTrackInfo info{};
+    ctx_.cd.elapsed_frames =
+        cd->query_track(ctx_.cd.current_track, info) ? ctx_.cd.current_frame - info.start_frame : 0;
+    ctx_.cd.position = hal::CdMsf::from_frames(ctx_.cd.current_frame);
+    ctx_.cd.elapsed = hal::CdMsf::from_frames(ctx_.cd.elapsed_frames);
+}
+
+bool Engine::seek_cd_track(i32 track) {
+    auto* cd = ctx_.services.cd_audio;
+    if (!cd || track < 1 || track > ctx_.cd.track_count ||
+        !cd->seek_frame(ctx_.cd.track_start_frames[track]))
+        return false;
+    update_cd_position();
+    return true;
+}
+
+bool Engine::play_cd_range(i32 first, i32 last) {
+    auto* cd = ctx_.services.cd_audio;
+    if (!cd || first < 1 || first > last || last > ctx_.cd.track_count) return false;
+    const auto end = ctx_.cd.track_start_frames[last + 1] - 1;
+    if (!cd->play_range(ctx_.cd.track_start_frames[first], end)) return false;
+    update_cd_position();
+    return true;
+}
+
+void Engine::stop_cd() {
+    if (auto* cd = ctx_.services.cd_audio) {
+        cd->stop();
+        update_cd_position();
+    }
+}
+
+bool Engine::resume_cd() {
+    auto* cd = ctx_.services.cd_audio;
+    if (!cd || !cd->resume()) return false;
+    update_cd_position();
     return true;
 }
 
@@ -28,30 +70,23 @@ bool Engine::init_cd_tracks() {
         return false;
     }
     const i32 count = cd->track_count();
-    if (count < 0 || static_cast<std::size_t>(count + 2) >= CdState::kMaxSlots) {
-        return false;
-    }
-    ctx_.cd.track_count = count;
-    const i32 total_len = cd->total_length_frames();
-    ctx_.cd.track_lengths[0] = total_len;
-
+    if (count < 1 || std::size_t(count) + 1 >= CdState::kMaxSlots) return false;
+    auto next = ctx_.cd;
+    next.track_count = count;
+    next.track_lengths.fill(0);
+    next.track_start_frames.fill(0);
+    next.track_lengths[0] = cd->total_length_frames();
     for (i32 track = 1; track <= count; ++track) {
         hal::CdTrackInfo info{};
-        if (!cd->query_track(track, info)) {
+        if (!cd->query_track(track, info) || info.start_frame < 0 || info.length_frames <= 0 ||
+            i64(info.start_frame) + info.length_frames > next.track_lengths[0])
             return false;
-        }
-        ctx_.cd.track_start_frames[static_cast<std::size_t>(track)] = info.start_frame;
+        next.track_start_frames[track] = info.start_frame;
+        next.track_lengths[track] = info.length_frames;
     }
-    const i32 first_start = ctx_.cd.track_start_frames[0];
-    ctx_.cd.track_start_frames[static_cast<std::size_t>(count + 1)] = first_start + total_len;
-    for (i32 track = 1; track <= count; ++track) {
-        const std::size_t idx = static_cast<std::size_t>(track);
-        ctx_.cd.track_lengths[idx] =
-            ctx_.cd.track_start_frames[idx + 1] - ctx_.cd.track_start_frames[idx];
-    }
-    if (count >= 1) {
-        ctx_.cd.track_start_frames[0] = ctx_.cd.track_start_frames[1];
-    }
+    next.track_start_frames[0] = next.track_start_frames[1];
+    next.track_start_frames[count + 1] = next.track_lengths[0];
+    ctx_.cd = next;
     return true;
 }
 
@@ -123,13 +158,16 @@ bool Engine::tick() {
 
 void Engine::mix_audio(std::span<i16> interleaved_stereo) {
     ctx_.mixer.mix_frames(interleaved_stereo);
+    auto* cd = ctx_.services.cd_audio;
+    if (initialized_ && cd && cd->is_playing()) {
+        cd->mix_into(interleaved_stereo, ctx_.mixer.sample_rate());
+        update_cd_position();
+    }
 }
 
 void Engine::shutdown() {
     ctx_.mixer = audio::AudioEngine{};
-    if (ctx_.services.cd_audio) {
-        ctx_.services.cd_audio->stop();
-    }
+    stop_cd();
     ctx_.platform.native_stage = 2;
     ctx_.platform.shutdown_guard = 1;
     initialized_ = false;

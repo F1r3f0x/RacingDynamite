@@ -3,6 +3,7 @@
 import argparse
 from pathlib import Path
 import shutil
+import subprocess
 
 PORT_ROOT = Path(__file__).resolve().parent
 
@@ -41,6 +42,7 @@ CORE_SRCS = [
     'core/src/gfx/surface_system.cpp',
 ]
 HEADLESS_SRCS = [
+    'backends/headless/cd_audio.cpp',
     'backends/headless/headless_backend.cpp',
 ]
 APP_SRCS = [
@@ -82,7 +84,9 @@ def write_ninja(build_dir, *, cxx, sanitizers=True, out_arch_flags=None):
     build_dir = Path(build_dir).resolve()
     build_dir.mkdir(parents=True, exist_ok=True)
     flags = list(COMMON_FLAGS)
-    ldflags = []
+    deps = ['sndfile', 'nlohmann_json']
+    flags += subprocess.check_output(['pkg-config', '--cflags', *deps], text=True).split()
+    ldflags = subprocess.check_output(['pkg-config', '--libs', *deps], text=True).split()
     if sanitizers:
         flags += ['-fsanitize=address,undefined', '-fno-omit-frame-pointer', '-g', '-O1']
         ldflags += ['-fsanitize=address,undefined']

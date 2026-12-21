@@ -163,6 +163,8 @@ struct CdState {
     i32 last_length_raw = 0;
     i32 current_frame = 0;
     i32 current_track = 0;
+    i32 elapsed_frames = 0;
+    hal::CdMsf position{}, elapsed{};
     i32 is_playing = 0;
     i32 track_count = 0;
     std::array<i32, kMaxSlots> track_start_frames{};

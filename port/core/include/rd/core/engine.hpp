@@ -22,8 +22,14 @@ public:
     // Sub-steps exposed for deterministic trace alignment against IGN_WIN.EXE breakpoints.
     bool check_cd_media_present();
     bool init_cd_tracks();
+    bool seek_cd_track(i32 track);
+    bool play_cd_track(i32 track) { return play_cd_range(track, track); }
+    bool play_cd_range(i32 first, i32 last);
+    void stop_cd();
+    bool resume_cd();
 
 private:
+    void update_cd_position();
     EngineContext& ctx_;
     bool initialized_ = false;
 };

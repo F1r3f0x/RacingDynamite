@@ -29,6 +29,7 @@ class AudioEngine {
     // Pull complete stereo frames. Voice changes take effect at the next mixer tick.
     void mix_frames(std::span<i16> stereo);
     std::span<const u8> active_slots() const { return {active_.data(), count_}; }
+    u32 sample_rate() const { return rate_; }
     u32 tick_frames() const { return u32(buffer_.size() / 2); }
 
   private:

@@ -1,6 +1,7 @@
 #include "headless_backend.hpp"
 #include <algorithm>
 #include <filesystem>
+#include <fstream>
 #include <iostream>
 #include <rd/core/engine.hpp>
 #include <stdexcept>
@@ -164,6 +165,116 @@ void retail_samples() {
     std::cout << "Mixed " << count << " retail samples\n";
     CHECK(count == 131);
 }
+
+struct CdOutput final : hal::IAudioOutput {
+    u32 sample_rate() const noexcept override { return 44100; }
+    void submit_pcm_s16(std::span<const i16>) override {}
+};
+
+constexpr auto toc = "build/port-assets/toc.json";
+
+void compare_disc(const std::filesystem::path& path) {
+    std::ifstream image(path, std::ios::binary);
+    // The retail CUE's track 02 INDEX 01 is at file sector 25390. The
+    // kernel TOC adds the lead-in and the synthetic data-to-audio pregap.
+    CHECK(image.seekg(25390LL * 2352));
+    headless::TocCdAudio cd;
+    CHECK(cd.load_toc_json(toc));
+    EngineContext ctx;
+    CdOutput output;
+    ctx.services.cd_audio = &cd;
+    ctx.services.audio = &output;
+    Engine engine(ctx);
+    CHECK(engine.init() && engine.play_cd_range(2, 8));
+    const i64 length = i64(cd.total_length_frames() - cd.current_frame()) * 588;
+    std::array<i16, 8192> block{};
+    std::array<char, 16384> bytes{};
+    for (i64 pos = 0; pos < length;) {
+        const auto frames = std::min<i64>(block.size() / 2, length - pos);
+        auto pcm = std::span(block).first(2 * frames);
+        CHECK(cd.is_playing());
+        engine.mix_audio(pcm);
+        CHECK(image.read(bytes.data(), frames * 4));
+        for (std::size_t i = 0; i < pcm.size(); ++i) {
+            const u16 expected = u8(bytes[2 * i]) | (u16(u8(bytes[2 * i + 1])) << 8);
+            if (u16(pcm[i]) != expected)
+                throw std::runtime_error("CD mismatch at stereo frame " + std::to_string(pos + i / 2));
+        }
+        pos += frames;
+    }
+    CHECK(!cd.is_playing() && !engine.resume_cd() && cd.current_track() == 8);
+    CHECK(cd.current_frame() == cd.total_length_frames() - 1);
+    CHECK(image.peek() == std::char_traits<char>::eof());
+    std::cout << "Matched " << length << " stereo frames against the disc image\n";
+}
+
+void cd_playback() {
+    if (!std::filesystem::exists(toc)) return;
+    headless::TocCdAudio cd;
+    CHECK(cd.load_toc_json(toc));
+    CdOutput output;
+    EngineContext ctx;
+    ctx.services.cd_audio = &cd;
+    ctx.services.audio = &output;
+    Engine engine(ctx);
+    CHECK(engine.init() && ctx.cd.track_count == 8);
+    CHECK(engine.init_cd_tracks() && ctx.cd.track_lengths[8] == 1052);
+    constexpr i32 starts[] = {150, 150, 25690, 48649, 80187, 102946, 123697, 145526, 170732, 171784};
+    CHECK(std::equal(std::begin(starts), std::end(starts), ctx.cd.track_start_frames.begin()));
+    if (!std::filesystem::exists("build/port-assets/music/track02.flac")) {
+        CHECK(!engine.play_cd_track(2));
+        std::cout << "Skipping CD playback (music absent)\n";
+        return;
+    }
+    CHECK(!engine.seek_cd_track(0) && !engine.play_cd_track(1) && !engine.play_cd_range(2, 9));
+    CHECK(!cd.seek_frame(-1) && !cd.seek_frame(cd.total_length_frames()));
+    for (int t = 2; t <= 8; ++t) {
+        CHECK(engine.seek_cd_track(t) && !ctx.cd.is_playing);
+        const auto start = ctx.cd.track_start_frames[t];
+        CHECK(ctx.cd.current_track == t && ctx.cd.position.to_frames() == start && !ctx.cd.elapsed_frames);
+        CHECK(engine.play_cd_track(t));
+        std::array<i16, 1176> pcm{};
+        engine.mix_audio(std::span(pcm).first(214));
+        engine.stop_cd();
+        CHECK(!cd.is_playing() && ctx.cd.current_frame == start);
+        std::array<i16, 256> silent{};
+        silent.fill(1);
+        engine.mix_audio(silent);
+        CHECK(std::ranges::all_of(silent, [](auto x) { return !x; }));
+        CHECK(engine.resume_cd());
+        engine.mix_audio(std::span(pcm).subspan(214));
+        CHECK(ctx.cd.current_frame == start + 1 && ctx.cd.elapsed.to_frames() == 1);
+        CHECK(cd.play_range(start, start));
+        std::array<i16, 1176> again{};
+        engine.mix_audio(again);
+        CHECK(pcm == again && !ctx.cd.is_playing && !cd.resume());
+        if (t == 8) continue;
+        const auto next = ctx.cd.track_start_frames[t + 1];
+        CHECK(cd.play_range(next - 150, next));
+        std::vector<i16> gap(150 * 1176);
+        engine.mix_audio(gap);
+        CHECK(std::ranges::all_of(gap, [](auto x) { return !x; }));
+        CHECK(ctx.cd.current_track == t + 1 && ctx.cd.current_frame == next && ctx.cd.elapsed_frames == 0);
+    }
+    const auto start = ctx.cd.track_start_frames[2] + 750;
+    CHECK(cd.play_range(start, start + 74));
+    std::vector<i16> whole(96000), split(96000);
+    cd.mix_into(whole, 48000);
+    CHECK(!cd.is_playing() && std::ranges::any_of(whole, [](auto n) { return n != 0; }));
+    CHECK(cd.play_range(start, start + 74));
+    for (std::size_t i = 0; i < split.size(); i += 514)
+        cd.mix_into(std::span(split).subspan(i, std::min<std::size_t>(514, split.size() - i)), 48000);
+    CHECK(!cd.is_playing() && whole == split);
+    // Music adds to the effects bus without wrapping at either signed limit.
+    CHECK(cd.play_range(start, start + 74));
+    auto mixed = whole;
+    for (auto& n : mixed)
+        n = n > 0 ? 32767 : -32768;
+    cd.mix_into(mixed, 48000);
+    for (std::size_t i = 0; i < mixed.size(); ++i)
+        CHECK(mixed[i] == (whole[i] > 0 ? 32767 : -32768));
+    engine.shutdown();
+}
 } // namespace
 
 int main(int argc, char** argv) {
@@ -171,7 +282,12 @@ int main(int argc, char** argv) {
         ticks(std::stoul(argv[2]), std::stoul(argv[3]), true);
         return 0;
     }
+    if (argc == 3 && std::string_view(argv[1]) == "--disc-image") {
+        compare_disc(argv[2]);
+        return 0;
+    }
     CHECK(argc == 1);
+    cd_playback();
     CHECK(ticks(22050, 2, false) == 2148116275u);
     CHECK(ticks(44100, 3, false) == 3504599854u);
     CHECK(ticks(48000, 8, false) == 2281770309u);
