@@ -4,6 +4,7 @@
 #include <array>
 #include <rd/core/gfx/color.hpp>
 #include <rd/core/gfx/font_system.hpp>
+#include <rd/core/gfx/lisa/lisa_grid.hpp>
 #include <rd/core/gfx/renderer_2d.hpp>
 #include <rd/core/gfx/sprite_atlas.hpp>
 #include <rd/core/gfx/surface_system.hpp>
@@ -196,6 +197,7 @@ struct EngineContext {
     gfx::SpriteAtlas sprites{};
     gfx::Renderer2D renderer_2d{};
     gfx::FontSystem fonts{};
+    gfx::LisaSystem lisa{};
     CdState cd{};
     RaceWorldState world{};
 

@@ -1,0 +1,81 @@
+#pragma once
+
+#include <array>
+#include <rd/core/types.hpp>
+#include <vector>
+
+namespace rd::gfx {
+
+struct LisaCamera {
+    std::array<f64, 3> position{}, rotation{};
+    f64 zoom = 1;
+    std::array<i32, 9> render_pass_options{1, 1, 1, 1, 1, 1, 1, 1, 1};
+    i32 transformed_vertex_count = 0, visible_object_count = 0, candidate_count = 0;
+    i32 depth_command_count = 0, secondary_command_count = 0;
+    std::array<i32, 3> target_position{};
+    i32 target_roll = 0;
+    i32 projection_scale_x = 253, projection_scale_y = 207, depth_bias = 44;
+    std::array<i32, 4> settings{1, 1, 1, 10};
+    i32 screen_center_x = 160, screen_center_y = 100, projection_mode = 0;
+};
+
+using LisaHandle = PoolHandle<struct LisaObjectTag>;
+
+struct LisaObjectDescriptor {
+    LisaHandle object{};
+    std::array<i32, 3> position{}, parameter{};
+    i32 runtime_state = 0;
+};
+
+// Borrowed streams must outlive their scene. Keep polygon payloads in their
+// original variable-stride layout, including procedural meshes.
+struct LisaMeshBinding {
+    std::span<const u8> mesh{}, auxiliary{};
+    u16 option_a = 0, option_b = 0, radius = 0, option_c = 0;
+};
+
+struct LisaSpatialObject {
+    LisaHandle self{}, spatial_link{};
+    LisaMeshBinding binding{};
+    std::array<i32, 3> position{};
+    std::array<u16, 3> parameter{};
+    bool linked = false; // Detached objects retain their old spatial_link.
+};
+
+struct LisaSystem {
+    LisaCamera camera{};
+    std::vector<f32> sine;
+    std::vector<LisaSpatialObject> spatial_objects;
+    std::vector<LisaHandle> free_object_slots, visible_objects;
+    i32 visibility_region = 0;
+    // Raster bounds in 24.8 fixed point.
+    i32 raster_clip_left_fixed = 0, raster_clip_right_bound = 0;
+    i32 raster_clip_top_bound = 0, raster_clip_bottom_bound = 0;
+    std::array<f32, 9> camera_matrix{};
+
+    void init_engine_memory();
+    void free_engine_memory();
+    void set_camera_viewport(i32 width, i32 height);
+    void update_camera_orientation();
+    bool init_spatial_grid(i32 width, i32 height, u32 count);
+    bool create_dynamic_object(LisaObjectDescriptor&, LisaMeshBinding);
+    bool set_dynamic_object_mesh(const LisaObjectDescriptor&, LisaMeshBinding);
+    bool move_dynamic_object(LisaObjectDescriptor&);
+    bool update_object_spatial_grid(const LisaObjectDescriptor&);
+    bool remove_object_from_cell(LisaObjectDescriptor&);
+    bool return_dynamic_object_slot(LisaObjectDescriptor&);
+    void collect_orthographic_visible_objects();
+    void collect_visible_objects();
+    void cull_objects();
+
+  private:
+    i32 width_ = 0, height_ = 0, columns_ = 0;
+    std::vector<LisaHandle> cells_;
+    std::size_t next_slot_ = 0;
+    LisaSpatialObject* lookup(LisaHandle);
+    LisaHandle* cell(const std::array<i32, 3>&);
+    bool unlink(LisaSpatialObject&);
+    void collect_candidates(i32 side);
+};
+
+} // namespace rd::gfx

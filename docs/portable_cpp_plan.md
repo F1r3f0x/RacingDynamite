@@ -168,6 +168,13 @@ Every module ported into `port/core/` follows these six rules so the engine runs
 - Port `color`, `font` (`.LFT`), `graphics_dispatch`, `graphics_resources`, sprite packing/tables, `renderer`, and `lisa3d` (converting all ~1,206 32-bit pointer casts to typed pointers / 32-bit arena handles).
 - **Exit Gate**: Headless 2D/3D rendered indexed framebuffers and palettes match Phase 1 traces pixel-for-pixel.
 
+The [Lisa3D grid and camera tests](../port/tests/test_phase5b_lisa3d.cpp) cover object
+reuse, region filtering and the two projection tests in
+[the Windows reference](../decomp/src/lisa3d.c). With local retail assets,
+`port/build-san/rd_phase5b_tests` also checks radius totals and the order of
+orthographic candidates for all seven tracks. The fixture enables every placement
+at once and uses a fixed camera. Scene rendering and framebuffer parity remain open.
+
 ### Phase 6 — Software Audio Mixer, `ICdAudio` & Input
 - Port `audio_voice_mixer` and portable `audio` core (`mix_frames()`), wire CD state (`Audio_InitCDTracks`, `Audio_CheckCDMediaPresent`, `Audio_SeekCDTrack`) to `ICdAudio` backed by `toc.json` + lossless Tracks `02`–`08`, and port `input` + `joystick` onto `IInputSource` + `IClock`.
 - **Exit Gate**: Mixer PCM output, active voice tables, and CD track/MSF transitions match Phase 1 traces.

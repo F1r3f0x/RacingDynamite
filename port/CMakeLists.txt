@@ -47,6 +47,8 @@ add_library(rd_core STATIC
     core/src/formats/persistence_formats.cpp
     core/src/formats/track_formats.cpp
     core/src/gfx/color.cpp
+    core/src/gfx/lisa/lisa_grid.cpp
+    core/src/gfx/lisa/lisa_camera.cpp
     core/src/gfx/font_system.cpp
     core/src/gfx/renderer_2d.cpp
     core/src/gfx/sprite_atlas.cpp
@@ -89,3 +91,9 @@ add_executable(rd_phase5_tests
 target_link_libraries(rd_phase5_tests PRIVATE rd_backend_headless)
 target_link_options(rd_phase5_tests PRIVATE ${RD_LINK_FLAGS})
 add_test(NAME rd_phase5_tests COMMAND rd_phase5_tests)
+
+add_executable(rd_phase5b_tests tests/test_phase5b_lisa3d.cpp)
+target_link_libraries(rd_phase5b_tests PRIVATE rd_backend_headless)
+target_link_options(rd_phase5b_tests PRIVATE ${RD_LINK_FLAGS})
+add_test(NAME rd_phase5b_tests COMMAND rd_phase5b_tests)
+set_tests_properties(rd_phase5b_tests PROPERTIES WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/..")

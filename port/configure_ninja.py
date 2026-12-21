@@ -26,6 +26,8 @@ CORE_SRCS = [
     'core/src/formats/persistence_formats.cpp',
     'core/src/formats/track_formats.cpp',
     'core/src/gfx/color.cpp',
+    'core/src/gfx/lisa/lisa_camera.cpp',
+    'core/src/gfx/lisa/lisa_grid.cpp',
     'core/src/gfx/font_system.cpp',
     'core/src/gfx/renderer_2d.cpp',
     'core/src/gfx/sprite_atlas.cpp',
@@ -41,6 +43,7 @@ TEST_SRCS = [
     'tests/test_core.cpp',
     'tests/test_phase4_formats.cpp',
     'tests/test_phase5_gfx.cpp',
+    'tests/test_phase5b_lisa3d.cpp',
 ]
 
 COMMON_FLAGS = [
@@ -117,7 +120,8 @@ def write_ninja(build_dir, *, cxx, sanitizers=True, out_arch_flags=None):
     lines.append(f'build rd_core_tests: link {obj_name(TEST_SRCS[0])} librd_backend_headless.a librd_core.a')
     lines.append(f'build rd_phase4_tests: link {obj_name(TEST_SRCS[1])} librd_backend_headless.a librd_core.a')
     lines.append(f'build rd_phase5_tests: link {obj_name(TEST_SRCS[2])} librd_backend_headless.a librd_core.a')
-    lines.append('default rd_headless rd_core_tests rd_phase4_tests rd_phase5_tests')
+    lines.append(f'build rd_phase5b_tests: link {obj_name(TEST_SRCS[3])} librd_backend_headless.a librd_core.a')
+    lines.append('default rd_headless rd_core_tests rd_phase4_tests rd_phase5_tests rd_phase5b_tests')
     lines.append('')
 
     ninja_file = build_dir / 'build.ninja'
