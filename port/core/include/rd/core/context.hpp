@@ -94,7 +94,7 @@ struct WallSegment {
 struct RacerPhysics {
     bool collect_edges(const gfx::LisaSystem& lisa, i32 track, i32 x, i32 y, i32 z);
     bool collide_walls();
-    bool raised_terrain = false, check_wall = false;
+    bool raised_terrain = false, check_wall = false, half_footprint = false;
     f64 footprint_scale = 1;
     std::vector<WallSegment> edges;
     f64 edge_x = -1000, edge_z = -1000;
@@ -373,7 +373,8 @@ struct RaceWeather {
 struct RaceParticle {
     enum class Kind { smoke, dirt };
     Kind kind = Kind::smoke;
-    std::array<i32, 3> rotation{}, spin{};
+    std::array<i32, 3> rotation{}, spin{}; // Fixed point for dirt, descriptor angles for smoke.
+    std::array<i32, 3> vertex{};
     std::array<i32, 3> position{}, velocity{}; // 10 fractional bits
     i32 drag = 1024, gravity = 0, texture = 4;
     i32 frame = 0, frame_step = 0, size = 0, growth = 0;
@@ -451,6 +452,7 @@ struct RaceTiming {
 struct WheelSurface {
     GroundResult hit;
     f64 height = 0;
+    i32 outer_material = -1;
 };
 
 struct RaceSounds {
@@ -528,6 +530,8 @@ struct RaceWorldState {
     double random_unit();
     bool update_emitters(gfx::LisaSystem& lisa);
     bool advance_particles(gfx::LisaSystem& lisa);
+    void exhaust_particles(std::size_t index);
+    void turbo_particles(std::size_t index);
     void wheel_particles(std::size_t index);
     bool publish_particle(const RaceParticle& particle);
     int terrain_event(const gfx::LisaSystem& lisa, std::size_t index) const;
@@ -545,7 +549,8 @@ struct RaceWorldState {
     GroundResult ray_result;
     std::vector<std::array<WheelSurface, 4>> wheel_surfaces;
     bool raycast(const gfx::LisaSystem& lisa, i32 x, i32 y, i32 z);
-    bool sample_wheels(const gfx::LisaSystem& lisa, std::size_t racer);
+    bool update_contact(const gfx::LisaSystem& lisa, std::size_t index);
+    bool sample_wheels(const gfx::LisaSystem& lisa, std::size_t racer, bool half = false);
     RaceRasterTables raster;
     std::array<i32, 9> hud_fonts{-1, -1, -1, -1, -1, -1, -1, -1, -1};
     bool camera_shake = false;

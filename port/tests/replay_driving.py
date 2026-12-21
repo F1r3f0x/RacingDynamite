@@ -109,6 +109,7 @@ def main():
     impact = walls[collision]['racers'][0]
     assert impact['wall_contacts'] == 1 and impact['wall_impact'] > 10
     assert 80 in impact['wheel_materials']
+    assert impact['suspension_materials'] == [1]*4
     assert walls[collision+2]['racers'][0]['speed'] < impact['speed']
     assert walls[-1]['racers'][0]['wheel_materials'] == [1]*4
     bad = subprocess.run([BINARY, '--hold', '200', '5', '5'], capture_output=True)

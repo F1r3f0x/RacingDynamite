@@ -11,7 +11,7 @@ namespace {
 void check(bool ok, std::source_location here = std::source_location::current()) {
     if (!ok) throw std::runtime_error("scene check failed at line " + std::to_string(here.line()));
 }
-enum class Output { none, scene, rays, wheels, attachment, crush, hazards, footprints, smoke, landing, dirt };
+enum class Output { none, scene, rays, wheels, attachment, crush, hazards, footprints, smoke, landing, dirt, exhaust, contact };
 void run(hal::IFileSystem& fs, int index, int detail, Output output = Output::none) {
     const bool dump = output == Output::scene;
     constexpr std::string_view names[] = {"CANADA",  "USA",     "CARIB", "BRAZIL",
@@ -84,6 +84,70 @@ void run(hal::IFileSystem& fs, int index, int detail, Output output = Output::no
         check(s.weather.active[0] == ((index == 0 && section >= 46 && section <= 119) ||
                                       (index == 4 && std::abs(section) >= 29 && std::abs(section) <= 99) ||
                                       (index == 1 && std::abs(section) >= 1 && std::abs(section) <= 29)));
+    }
+    if (output == Output::contact) {
+        auto& r = w.racers[0];
+        auto& p = w.physics[0];
+        std::cout.precision(17);
+        for (int n : w.models[7].bounds) std::cout << n << ' ';
+        std::cout << '\n';
+        while (std::cin >> r.pos_x >> r.pos_y >> r.pos_z >> r.yaw >> r.speed_metric) {
+            p.raised_terrain = false;
+            r.ground_y = r.pos_y - 5;
+            r.vel_y = r.pitch = r.roll = 0;
+            check(w.sample_wheels(lisa, 0));
+            for (const auto& wheel : w.wheel_surfaces[0]) std::cout << wheel.hit.material << ' ';
+            check(w.update_contact(lisa, 0));
+            for (const auto& wheel : w.wheel_surfaces[0]) std::cout << wheel.hit.material << ' ';
+            std::cout << p.half_footprint << ' ' << p.check_wall << ' ' << p.raised_terrain << ' '
+                      << r.ground_y << ' ' << r.pitch << ' ' << r.roll << '\n';
+        }
+        check(std::cin.eof());
+        return;
+    }
+    if (output == Output::exhaust) {
+        auto& r = w.racers[0];
+        r.pos_x = 25010;
+        r.pos_y = 20;
+        r.pos_z = 25530;
+        r.vel_x = 1;
+        r.vel_z = 2;
+        r.yaw = .1;
+        r.pitch = .2;
+        r.roll = .3;
+        w.timing.countdown = -1;
+        int model, action;
+        while (std::cin >> model >> w.timing.elapsed >> w.physics[0].speed >> r.high_throttle >> action) {
+            w.players[0].car_model_id = model;
+            w.models.at(model).bounds[0] = -6;
+            r.turbo_active = 0;
+            r.turbo_charge = 100;
+            w.ai_random = 12345;
+            w.update_turbo(0, action);
+            const auto count = std::count_if(s.particle_pool.begin(), s.particle_pool.end(),
+                                             [](const auto& p) { return p.lifetime != 0; });
+            std::cout << count << ' ' << w.ai_random << '\n';
+            for (int age = 0; age < 50; ++age) {
+                check(w.advance_particles(lisa));
+                for (int i = 0; i < count; ++i) {
+                    const auto& d = s.scenery_particles[i];
+                    const auto& obj = lisa.spatial_objects.at(d.object.value);
+                    check(obj.linked == (age < 49));
+                    std::cout << obj.binding.texture_sheet;
+                    for (int x : d.position) std::cout << ' ' << x;
+                    for (int x : d.parameter) std::cout << ' ' << x;
+                    BinaryReader mesh(obj.binding.mesh);
+                    for (int j = 0; j < 14; ++j) {
+                        i32 word;
+                        check(mesh.read_i32_le(word));
+                        std::cout << ' ' << word;
+                    }
+                    std::cout << '\n';
+                }
+            }
+        }
+        check(std::cin.eof());
+        return;
     }
     if (output == Output::dirt) {
         auto& r = w.racers[0];
@@ -493,7 +557,9 @@ int main(int argc, char** argv) {
         int index = std::stoi(argv[1]);
         check(index >= 0 && index < 7);
         const std::string_view mode(argv[2]);
-        if (mode == "--dirt") run(fs, index, 1, Output::dirt);
+        if (mode == "--contact") run(fs, index, 1, Output::contact);
+        else if (mode == "--exhaust") run(fs, index, 1, Output::exhaust);
+        else if (mode == "--dirt") run(fs, index, 1, Output::dirt);
         else if (mode == "--landing") run(fs, index, 1, Output::landing);
         else if (mode == "--smoke") run(fs, index, 1, Output::smoke);
         else if (mode == "--footprints") run(fs, index, 1, Output::footprints);

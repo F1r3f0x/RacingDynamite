@@ -106,7 +106,54 @@ void RaceWorldState::wheel_particles(std::size_t index) {
     publish_particle(p);
 }
 
-// Race_UpdateSpriteParticleType1 publishes the current pose before integration.
+namespace {
+RaceParticle attached_smoke(const RacerState& r, double scale) {
+    RaceParticle p;
+    p.position = {i32(r.pos_x * 1024), i32(r.pos_y * 1024), i32(r.pos_z * 1024)};
+    p.rotation = {i32(r.pitch * scale), i32(r.yaw * scale), i32(r.roll * scale)};
+    p.lifetime = 50;
+    return p;
+}
+} // namespace
+
+// Race_SpawnPeriodicExhaustParticles tests each pipe separately, consuming
+// its probability draw even when the driver has released the throttle.
+void RaceWorldState::exhaust_particles(std::size_t index) {
+    if (i32(std::fmod(timing.elapsed, 3.)) != 0) return;
+    const auto& r = racers[index];
+    for (int side : {22, -22}) {
+        if (physics[index].speed * 3.6 >= random_unit() * 160 || !r.high_throttle) continue;
+        auto p = attached_smoke(r, 572.957795130822);
+        p.vertex = {-25, -50, side};
+        p.velocity = {i32(random_unit() * 1024 - 512 + r.vel_x * 921.6), 1024,
+                      i32(random_unit() * 1024 - 512 + r.vel_z * 921.6)};
+        p.texture = 5;
+        p.frame = 4096;
+        p.frame_step = 61;
+        p.size = 102400;
+        p.growth = 4096;
+        publish_particle(p);
+    }
+}
+
+// Race_PlayAttachedBurstVoice uses a different angle scale from exhaust.
+void RaceWorldState::turbo_particles(std::size_t index) {
+    const auto& r = racers[index];
+    const auto rear = models.at(players[index].car_model_id).bounds[0];
+    for (int n = 0; n < 10; ++n) {
+        auto p = attached_smoke(r, 1024);
+        p.velocity = {i32((random_unit() * 4 - 2) * 1024), i32(random_unit() * 1024),
+                      i32((random_unit() * 4 - 2) * 1024)};
+        p.first_frame = 9;
+        p.frame_step = 153;
+        p.size = 204800;
+        p.growth = 2048;
+        p.vertex = {i32(random_unit() * 20 + rear), 0, i32(random_unit() * 60 - 30)};
+        publish_particle(p);
+    }
+}
+
+// Publish the current pose before integration.
 bool RaceWorldState::advance_particles(gfx::LisaSystem& lisa) {
     for (std::size_t i = 0; i < scene.particle_pool.size(); ++i) {
         auto& p = scene.particle_pool[i];
@@ -129,14 +176,15 @@ bool RaceWorldState::advance_particles(gfx::LisaSystem& lisa) {
                 p.rotation[j] += p.spin[j];
             }
         } else {
-            object.parameter = {};
+            object.parameter = p.rotation;
             auto mesh = std::span(scene.particle_geometry).subspan(i * 800, 56);
             // Each nine-frame strip repeats its last rectangle.
             const int tile = (p.first_frame == 9 ? 8 : 0) + std::min(7, p.frame / 1024);
             const int u = (tile % 4) << 14, v = (tile / 4) << 14;
             const int size = (p.size / 32) * (65535 / 32);
             BinaryWriter out(mesh);
-            for (int word : {1, 1, 0, 0, 0, 7, 0, u, v, u + 16384, v + 16384, 0, size, size})
+            for (int word : {1, 1, p.vertex[0], p.vertex[1], p.vertex[2], 7, 0, u, v, u + 16384, v + 16384,
+                             0, size, size})
                 out.write_i32_le(word);
             if (!p.age && !lisa.set_dynamic_object_mesh(object, {mesh, u32(p.texture), 200, 0, 20}))
                 return false;

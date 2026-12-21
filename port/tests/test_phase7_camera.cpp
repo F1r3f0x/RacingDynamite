@@ -596,22 +596,23 @@ int main(int argc, char** argv) {
         check(game.init());
         // Use the same AI as the opponents to drive the local car. Leave
         // the normal three-lap gates, timing, collisions and results active.
-        bool saw_dust = false, saw_dirt = false;
+        bool saw_dust = false, saw_dirt = false, saw_burst = false;
         for (int tick = 0; tick < 19000; ++tick) {
             if (tick < 8) input.push_key({28, tick % 2 == 0});
             check(game.tick());
             if (ctx.game.race_load_stage == 1) ctx.world.players.at(0).controller_kind = 1;
-            if (!saw_dust || !saw_dirt) {
+            if (!saw_dust || !saw_dirt || !saw_burst) {
                 const auto& scene = ctx.world.scene;
                 for (std::size_t i = 0; i < scene.particle_pool.size(); ++i) {
                     const auto& puff = scene.particle_pool[i];
                     if (!puff.age || !puff.lifetime || !scene.scenery_particles.at(i).runtime_state) continue;
                     if (puff.kind == RaceParticle::Kind::dirt) saw_dirt = true;
                     if (puff.lifetime == 40 && puff.frame_step == 204) saw_dust = true;
+                    if (puff.lifetime == 50 && puff.frame_step == 153) saw_burst = true;
                 }
             }
             if (ctx.world.results.page) {
-                check(saw_dust && saw_dirt);
+                check(saw_dust && saw_dirt && saw_burst);
                 auto& player = ctx.world.racers[0];
                 check(player.completed_laps == 3 && player.finish_position > 0);
                 check(ctx.world.timing.finish >= 120 && ctx.world.results.page == 1);

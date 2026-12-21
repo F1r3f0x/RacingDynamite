@@ -269,11 +269,12 @@ void RaceWorldState::update_turbo(std::size_t i, i32 action) {
         // Overshoot lasts one update before the full-charge clamp.
         energy = energy < 100 ? energy + recovery[model] : 100;
     }
-    if (action == 2)
-        r.turbo_active = 2;
-    else if (action == 1 && energy >= 100 && !r.turbo_active && timing.countdown < 0 &&
-             !r.has_quit_or_finished)
-        r.turbo_active = 1;
+    if (model == 8) exhaust_particles(i);
+    if (action == 2 || (action == 1 && energy >= 100 && !r.turbo_active &&
+                        timing.countdown < 0 && !r.has_quit_or_finished)) {
+        r.turbo_active = action;
+        turbo_particles(i);
+    }
 }
 
 // Race_UpdateVehiclePowertrain (0x442670). Torque uses the selected model,

@@ -4,15 +4,15 @@
 
 namespace rd {
 namespace {
-// Race_UpdateVehiclePhysics, four supported wheels on ordinary terrain.
+// The outer contacts select wall tests even when suspension uses the inner rays.
 void contact(RacerState& r, RacerPhysics& p, const VehicleModel& model, int id, int tier, bool ai,
-             const std::array<WheelSurface, 4>& wheels) {
+             const std::array<WheelSurface, 4>& outer, const std::array<WheelSurface, 4>& wheels) {
     constexpr double material[] = {4.5, 4, 4.5, 4.5, 3.5, 3.5, 3.5, 4.5, 4.5, 0.01};
     constexpr double grip[] = {1.3, 1., 1.3, 1.1, 1.1, 1.2, 1.01, 1.2, 1.5, 1., 1.45};
     constexpr double style[] = {1., 1.15, 1.3, 1.3};
     p.footprint_scale = 1 + r.speed_metric / 220.;
     p.check_wall = false;
-    for (const auto& wheel : wheels) {
+    for (const auto& wheel : outer) {
         const int m = wheel.hit.material;
         const bool supported = 20 - wheel.height > r.pos_y;
         if (m >= 10 && m < 20)
@@ -23,6 +23,16 @@ void contact(RacerState& r, RacerPhysics& p, const VehicleModel& model, int id, 
             (!p.raised_terrain && (m == 110 || m == 120 || m == 121 || m == 130 || m == 131 || m == 140 ||
                                    m == 141 || (m == 111 && supported))))
             p.check_wall = true;
+    }
+    if (p.half_footprint) {
+        const bool supported = 20 - outer.back().height > r.pos_y;
+        for (const auto& wheel : wheels) {
+            const int m = wheel.hit.material;
+            if (m >= 10 && m < 20)
+                p.raised_terrain = true;
+            else if (m >= 0 && m < 10 && supported)
+                p.raised_terrain = false;
+        }
     }
     double sum = 0;
     bool valid = true;
@@ -60,18 +70,22 @@ void contact(RacerState& r, RacerPhysics& p, const VehicleModel& model, int id, 
         } else
             heights[j] = wheel.height;
     }
-    if (misses == 4) return;
+    if (misses == 4) {
+        for (int j = 0; j < 4; ++j) heights[j] = wheels[j].height;
+    }
     const auto [a, b, c, d] = heights;
     r.ground_y = -(a + b + c + d) * .25;
     if (r.airborne || r.spin_ticks) return;
     const auto& bounds = model.bounds;
-    const auto scale = (1. + r.speed_metric / 220.) * 1.1;
+    // The Windows tick uses the speed-scaled wheelbase for longitudinal
+    // tilt, but the lateral denominator keeps the original track width.
+    const auto scale = 1.1 * (p.half_footprint ? .5 : 1.);
     auto tilt = [&](double old, double diff, double span, double factor) {
         if (!span) return old;
         const auto target = std::asin(std::clamp(diff * .5 / (std::abs(span) * scale), -.95, .95) * factor);
         return std::clamp(target, old - .1, old + .1);
     };
-    r.roll = tilt(r.roll, (c + d) - (a + b), bounds[0] - bounds[1], 1.);
+    r.roll = tilt(r.roll, (c + d) - (a + b), (bounds[0] - bounds[1]) * p.footprint_scale, 1.);
     r.pitch = tilt(r.pitch, (a + d) - (b + c), bounds[2] - bounds[3], -.6);
 }
 
@@ -246,6 +260,19 @@ void RaceWorldState::apply_terrain(std::size_t index, int event) {
     update_crush(index);
 }
 
+// The first pass has already supplied lap and section information.
+bool RaceWorldState::update_contact(const gfx::LisaSystem& lisa, std::size_t index) {
+    auto& p = physics[index];
+    const auto& driver = players[index];
+    const auto outer = wheel_surfaces[index];
+    p.half_footprint = std::ranges::any_of(outer, [](const auto& w) { return w.hit.material > 19; });
+    if (p.half_footprint && !sample_wheels(lisa, index, true)) return false;
+    const auto model = driver.car_model_id;
+    contact(racers[index], p, models.at(model), model, settings.difficulty_tier,
+            driver.controller_kind == 1, outer, wheel_surfaces[index]);
+    return true;
+}
+
 bool RaceWorldState::step_drivers(gfx::LisaSystem& lisa, const input::InputState& keys) {
     timing.physics_accumulator += timing.delta;
     while (timing.physics_accumulator > .5) {
@@ -259,25 +286,25 @@ bool RaceWorldState::step_drivers(gfx::LisaSystem& lisa, const input::InputState
             }
             update_lap(i, timing.seconds);
             auto& r = racers[i];
-            const auto& driver = players[i];
             if (r.has_quit_or_finished) continue;
             auto& p = physics[i];
-            const auto id = driver.car_model_id;
-            const auto& model = models.at(id);
+            const bool was_half = p.half_footprint;
             const auto previous_ground = r.ground_y;
+            if (!update_contact(lisa, i)) {
+                load_error = "inner wheel surface query";
+                return false;
+            }
             const int event = terrain_event(lisa, i);
             if (event < 0) {
                 load_error = "invalid terrain trigger";
                 return false;
             }
-            contact(r, p, model, id, settings.difficulty_tier, driver.controller_kind == 1,
-                    wheel_surfaces[i]);
             apply_terrain(i, event);
             if (r.landing_impact > 0 && ++r.landing_impact > 4) r.landing_impact = 0;
             p.pitch = r.roll;
             p.roll = r.pitch;
             if (timing.countdown < 0) p.integrate(r.airborne != 0, r.grip > .4 ? 1. : 4.);
-            r.integrate_vertical(previous_ground);
+            r.integrate_vertical(was_half == p.half_footprint ? previous_ground : r.ground_y);
             r.damp_body();
             if (r.pos_y > r.ground_y + 30) r.airborne = 1;
         }

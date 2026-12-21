@@ -58,7 +58,10 @@ def main():
             assert start['speed'] == 0
             assert 10 <= abs(car['section']) <= 35, (track, car)
             assert math.dist(start['pos'], car['pos']) > 1000
-            assert abs(car['yaw'] - start['yaw']) > .01
+            # A driver may turn and return to the starting heading by tick 899.
+            angles = [row['racers'][car['i']]['yaw'] for row in rows[400:]]
+            change = max(abs(math.remainder(yaw - start['yaw'], math.tau)) for yaw in angles)
+            assert change > .01, (track, car, change)
     # Keep just the final line in memory for the three-lap Canada run.
     with tempfile.TemporaryDirectory(dir=os.environ['RACING_BUILD_SCRATCH']) as folder:
         trace = Path(folder) / 'canada.jsonl'

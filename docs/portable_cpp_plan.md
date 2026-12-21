@@ -749,8 +749,39 @@ The [driving replay](../port/tests/replay_driving.py) checks both steering
 directions, acceleration, braking, reverse, split-screen player two and
 the rate of physics steps. It compares 110 steering updates with Windows
 at `0x444c20`, supplying the portable trace's speed and grip. The full
-trajectory has no Windows comparison yet. Four missing wheel contacts
-retain the previous road height. Joystick driving remains open.
+trajectory has no Windows comparison yet. Joystick driving remains open.
+
+#### Road-edge suspension
+
+The first four wheel rays determine lap progress and wall checks.
+If any material exceeds 19, the solver repeats all four queries halfway
+between the vehicle center and the original contacts. The inner rays then
+supply grip, suspension and wheel effects. The trace keeps the first
+materials in `wheel_materials` and the final ones in `suspension_materials`.
+During the Canada wall test the third outer contact reports material 80
+while the four inner contacts remain on material 1. Each change between the two
+footprints resets the previous ground height for vertical integration.
+When one to three wheels exceed suspension travel or meet wall materials,
+the solver substitutes the previous ground height adjusted by vertical
+velocity for those wheels. When all four fail that check, it uses the
+four measured heights.
+
+The [contact comparison](../port/tests/replay_contact.py) runs the Windows
+physics tick at `0x424570` with ray results from the original Canada grid.
+It checks both sets of materials, the wall and elevation flags, ground
+height and both tilt angles at 117 poses near sections 83 and 84. There
+are 89 inner passes, including 31 that change the material list. In these
+cases the Windows lateral tilt uses a fixed track width while longitudinal
+tilt uses the speed-scaled wheelbase. This differs from the C transcription
+that scales both spans. The test covers valid surface hits. Wreck and
+reset behavior after leaving the road remains open.
+
+```sh
+python ../run-build-scratch.py -- sh -ec '
+  ninja -C port/build-san rd_scene_tests
+  uv run --frozen python -B port/tests/replay_contact.py
+'
+```
 
 #### Vertical motion
 
@@ -1059,7 +1090,9 @@ the pedal request by slope and curvature while keeping the target speed
 fixed. The portable code follows the executable here.
 
 Live checks cover the five opponents through the opening turns on all
-seven tracks. A 14,400-tick Canada run with an idle local driver checks
+seven tracks. They measure the largest angular deviation from the grid
+heading across ticks 400 through 899, including cars that turn back
+toward their initial heading. A 14,400-tick Canada run with an idle local driver checks
 that all five opponents complete three laps with distinct finish positions.
 Full Windows trajectories, shared random draw order and recovery from
 every off-road situation remain unverified.
@@ -1076,8 +1109,9 @@ Modes 0, 1 and 2 indicate inactive, standard and launch respectively.
 ```sh
 python ../run-build-scratch.py -- sh -ec '
   python port/configure_ninja.py --cxx clang++
-  ninja -C port/build-san rd_headless rd_dynamics_tests
+  ninja -C port/build-san rd_headless rd_dynamics_tests rd_scene_tests
   uv run --frozen python -B port/tests/replay_turbo.py
+  uv run --frozen python -B port/tests/replay_exhaust.py
   port/build-san/rd_headless --tap 28 --tap 28 --tap 28 --tap 28 --ticks 540 \
     --hold 200 380 540 --hold 54 410 420 --trace-out "$RACING_BUILD_SCRATCH/burst.jsonl"
 '
@@ -1087,7 +1121,18 @@ The [turbo replay](../port/tests/replay_turbo.py) compares energy, mode,
 engine force and both velocity components in 220 cases at Windows
 `0x442ec0`. Live runs check launch and standard activation, exhaustion,
 an attempted restart during recharge, full recovery and opponent use.
-Burst sounds play through the mixer. Burst particles remain open.
+Burst sounds play through the mixer. Both activation modes emit ten
+sprites from the rear of the vehicle. Model 8 also checks each exhaust
+pipe separately when the elapsed race clock modulo three is below one.
+It samples both chances before turbo activation, even at low throttle.
+
+The [exhaust comparison](../port/tests/replay_exhaust.py) captures the
+original exhaust and burst packets at `0x444450` and `0x443320` with a
+common vehicle pose. It feeds those packets to the Windows sprite update
+and compares the texture, pose and complete mesh over 1,350 updates.
+Ten cases cover timing, throttle, speed, one or both pipes, standard
+turbo and launch. The combined case checks that the burst continues the
+random sequence after both pipes. The test stubs sound and scene calls.
 
 #### Road signs
 
@@ -1405,10 +1450,10 @@ python ../run-build-scratch.py -- sh -ec '
 The first test injects finishing positions after a real menu launch to
 exercise score pages, grid reversal, retry and exit. The second assigns
 the computer controller to the local car before grid setup. It completed
-three laps of Canada in second place and reached results at tick 10,756
+three laps of Canada in fourth place and reached results at tick 11,364
 with weather, wheel effects and the AI drawing from the same random
-sequence. The test also checks that landing dust and loose dirt enter the scene during
-the race.
+sequence. The test also checks that landing dust, loose dirt and turbo bursts enter
+the scene during the race.
 The 320×200 display combines alternating car portraits, rank badges and
 localized panels from a 320×480 layer over the race. Rows reveal ten
 pixels per simulation update, starting with sixth place in Pursue and

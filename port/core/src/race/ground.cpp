@@ -233,11 +233,11 @@ int RaceWorldState::terrain_event(const gfx::LisaSystem& lisa, std::size_t index
     return event;
 }
 
-bool RaceWorldState::sample_wheels(const gfx::LisaSystem& lisa, std::size_t index) {
+bool RaceWorldState::sample_wheels(const gfx::LisaSystem& lisa, std::size_t index, bool half) {
     const auto& r = racers.at(index);
     const auto& bounds = models.at(players.at(index).car_model_id).bounds;
     const auto c = std::cos(r.yaw), s = std::sin(r.yaw);
-    const double scale = r.speed_metric * 0.004545454545454545 + 1.;
+    const double scale = (r.speed_metric * 0.004545454545454545 + 1.) * (half ? .5 : 1.);
     wheel_surfaces.resize(racers.size());
     for (int i = 0; i < 4; ++i) {
         const double lx = bounds[i >= 2] * 1.1, lz = bounds[(i == 0 || i == 3) ? 2 : 3] * 1.1;
@@ -245,6 +245,7 @@ bool RaceWorldState::sample_wheels(const gfx::LisaSystem& lisa, std::size_t inde
         if (!raycast(lisa, i32(x), i32(r.pos_y + 50), i32(z))) return false;
         auto& wheel = wheel_surfaces[index][i];
         wheel.hit = ray_result;
+        if (!half) wheel.outer_material = ray_result.material;
         const auto& v = wheel.hit.vertices;
         const auto [nx, ny, nz] = wheel.hit.normal_or_offset;
         auto delta = [&](int axis) { return double(sub(v[1][axis], v[0][axis])); };

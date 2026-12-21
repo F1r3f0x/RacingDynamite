@@ -196,6 +196,11 @@ std::string EngineContext::to_trace_json(u64 tick, std::string_view site, u64 el
                 os << ",\"wheel_materials\":[";
                 for (int j = 0; j < 4; ++j) {
                     if (j) os << ',';
+                    os << world.wheel_surfaces[i][j].outer_material;
+                }
+                os << "],\"suspension_materials\":[";
+                for (int j = 0; j < 4; ++j) {
+                    if (j) os << ',';
                     os << world.wheel_surfaces[i][j].hit.material;
                 }
                 os << ']';
