@@ -2,6 +2,7 @@
 #include <SDL3/SDL.h>
 #include <deque>
 #include <rd/core/engine.hpp>
+#include <rd/core/hal/game_time.h>
 
 namespace rd::sdl {
 class Backend final : public hal::IClock,
@@ -14,7 +15,8 @@ class Backend final : public hal::IClock,
     Backend& operator=(const Backend&) = delete;
     ~Backend() override;
     bool open();
-    u64 monotonic_ms() const noexcept override { return SDL_GetTicks(); }
+    bool begin_frame();
+    u64 monotonic_ms() const noexcept override;
     u64 monotonic_ns() const noexcept override { return SDL_GetTicksNS(); }
     bool set_mode(u32 width, u32 height) override;
     void present(const hal::FrameView& frame) override;
@@ -33,7 +35,11 @@ class Backend final : public hal::IClock,
     SDL_Texture* texture_ = nullptr;
     SDL_AudioStream* stream_ = nullptr;
     u32 width_ = 0, height_ = 0;
-    bool quit_ = false;
+    void pump_events();
+    bool quit_ = false, active_ = true, input_ready_ = false;
+    long long start_counter_ = 0, frequency_ = 0;
+    mutable RdGameClock clock_{};
+    mutable u64 epoch_ = 0;
     std::array<bool, 2> fullscreen_chord_{};
     std::array<bool, 256> keys_{};
     std::deque<hal::KeyEvent> events_;

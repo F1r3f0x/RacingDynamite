@@ -497,3 +497,13 @@ all updated counters, pause origins, the delta cap and millisecond wrap.
 These checks assume the normal 53-bit game precision and a stable tick
 during a call. The timing replay checks another 88 samples through the
 countdown and lap dispatcher. Offline races use network state 2.
+
+The SDL app samples Game_GetTime from its performance counter and supplies
+the millisecond fallback. Like WinMain, it drains window events before
+sampling and dispatches no frames while inactive. No calls to Game_GetTime
+occur in that wait, so the next active sample includes the gap. The race
+timer caps the simulation delta separately. The focus replay switches
+between two SDL applications on a private display and checks frame time,
+timer state, pause retention and shutdown while inactive. The application
+stops filling the audio queue in the wait. The physical device's output
+during the gap has not been compared to DirectSound.

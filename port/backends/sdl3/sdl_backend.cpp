@@ -40,6 +40,8 @@ Backend::~Backend() {
 }
 
 bool Backend::open() {
+    frequency_ = SDL_GetPerformanceFrequency();
+    start_counter_ = SDL_GetPerformanceCounter();
     if (!SDL_CreateWindowAndRenderer("Racing Dynamite", 960, 720, SDL_WINDOW_RESIZABLE, &window_,
                                      &renderer_) ||
         !SDL_SetRenderLogicalPresentation(renderer_, 640, 480, SDL_LOGICAL_PRESENTATION_LETTERBOX))
@@ -83,7 +85,28 @@ void Backend::present(const hal::FrameView& frame) {
     require(SDL_RenderPresent(renderer_));
 }
 
+u64 Backend::monotonic_ms() const noexcept {
+    const auto previous = clock_.accumulated;
+    const auto now = rd_game_time(&clock_, active_, frequency_ > 0, start_counter_,
+                                  SDL_GetPerformanceCounter(), frequency_, u32(SDL_GetTicks()));
+    if (now < previous) epoch_ += u64{1} << 32;
+    return epoch_ + now;
+}
+
+// WinMain drains messages before deciding whether to dispatch a frame.
+// Keep the same event batch for the engine's subsequent InputState poll.
+bool Backend::begin_frame() {
+    pump_events();
+    input_ready_ = active_ && !quit_;
+    return input_ready_;
+}
+
 void Backend::poll() {
+    if (!input_ready_) pump_events();
+    input_ready_ = false;
+}
+
+void Backend::pump_events() {
     auto change = [&](u8 code, bool down) {
         if (!code || keys_[code] == down) return;
         keys_[code] = down;
@@ -96,6 +119,7 @@ void Backend::poll() {
         case SDL_EVENT_WINDOW_CLOSE_REQUESTED: quit_ = true; break;
         case SDL_EVENT_KEY_DOWN:
         case SDL_EVENT_KEY_UP:
+            if (!active_) break;
             // Game_WindowProc handles VK_RETURN on WM_SYSKEYUP. Remember
             // which Enter started the shortcut even if Alt comes up first.
             if (e.key.scancode == SDL_SCANCODE_RETURN || e.key.scancode == SDL_SCANCODE_KP_ENTER) {
@@ -115,7 +139,9 @@ void Backend::poll() {
             break;
         case SDL_EVENT_WINDOW_ENTER_FULLSCREEN: require(SDL_HideCursor()); break;
         case SDL_EVENT_WINDOW_LEAVE_FULLSCREEN: require(SDL_ShowCursor()); break;
+        case SDL_EVENT_WINDOW_FOCUS_GAINED: active_ = true; break;
         case SDL_EVENT_WINDOW_FOCUS_LOST:
+            active_ = false;
             fullscreen_chord_ = {};
             for (unsigned i = 1; i < keys_.size(); ++i)
                 change(u8(i), false);

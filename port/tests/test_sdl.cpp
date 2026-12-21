@@ -68,6 +68,22 @@ void test() {
     backend.poll();
     check(!backend.is_key_held(200) && backend.pop_key_event(key) && !key.pressed);
 
+    auto refocus = [&] {
+        check(!backend.begin_frame());
+        event = {};
+        event.type = SDL_EVENT_KEY_DOWN;
+        event.key.down = true;
+        event.key.scancode = SDL_SCANCODE_DOWN;
+        check(SDL_PushEvent(&event));
+        check(!backend.begin_frame() && !backend.is_key_held(208));
+        check(!backend.pop_key_event(key));
+        event = {};
+        event.type = SDL_EVENT_WINDOW_FOCUS_GAINED;
+        check(SDL_PushEvent(&event));
+        check(backend.begin_frame());
+        backend.poll();
+    };
+    refocus();
     auto enter = [&](SDL_Scancode scan, bool down, bool repeat = false) {
         event = {};
         event.type = down ? SDL_EVENT_KEY_DOWN : SDL_EVENT_KEY_UP;
@@ -104,6 +120,7 @@ void test() {
     check(SDL_PushEvent(&event));
     enter(SDL_SCANCODE_RETURN, false);
     check(!fullscreen());
+    refocus();
 
     for (auto [scan, pc] : {std::pair{SDL_SCANCODE_KP_PLUS, 78}, std::pair{SDL_SCANCODE_KP_MINUS, 74},
                             std::pair{SDL_SCANCODE_EQUALS, 13}, std::pair{SDL_SCANCODE_MINUS, 12}}) {

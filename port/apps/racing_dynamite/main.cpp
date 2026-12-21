@@ -109,6 +109,14 @@ int run(int argc, char** argv) {
     double peak_speed = 0;
     while (!limit || ticks < limit) {
         const auto start = SDL_GetTicksNS();
+        if (!backend.begin_frame()) {
+            if (backend.quit_requested()) break;
+            // Keep the debug socket responsive without sampling the game clock,
+            // advancing the mixer or using up a frame from --ticks.
+            if (debug) debug->poll(ctx);
+            SDL_WaitEventTimeout(nullptr, debug ? 16 : 250);
+            continue;
+        }
         const bool was_racing = ctx.game.in_race;
         if (!engine.tick()) {
             if (!backend.quit_requested() && !ctx.menu.exit_requested)
