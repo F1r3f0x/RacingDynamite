@@ -552,16 +552,16 @@ void test_font_system(const std::filesystem::path& data_root) {
 
     // High-bit signed-char safety check (0x99 -> negative signed index, no OOB).
     const std::string high_bit = "A\x99" "B";
-    (void)ctx.fonts.get_text_width(high_bit, menu_font);
+    assert(ctx.fonts.get_text_width(high_bit, menu_font) == ctx.fonts.get_text_width("AB", menu_font));
 
-    // Absent space proportional scaling check (height=20 => 6 pixels on x87/double check).
+    // Absent space proportional scaling check (height=20 => 6 pixels with extended precision).
     const i32 mini_font = loaded[6];
     auto& mini = ctx.fonts.fonts[static_cast<std::size_t>(mini_font)];
     mini.is_proportional = 1;
     mini.glyph_present[0] = 0; // force space absent
     mini.height = 20;
     const i32 sp_w = ctx.fonts.get_text_width(" ", mini_font);
-    assert(sp_w == 6 || sp_w == 7);
+    assert(sp_w == 6);
 
     // Render left, center, right alignment and verify nonzero pixels.
     for (i32 align = 0; align <= 2; ++align) {
@@ -748,7 +748,43 @@ static int dump_fonts() {
     return 0;
 }
 
+static int dump_text() {
+    FontSystem fonts{};
+    std::array<i32, 5> args{};
+    while (std::fread(args.data(), sizeof(args), 1, stdin)) {
+        auto [id, x, y, length, live] = args;
+        if (id < 0 || id > 1 || length < 0 || length > 1024) return 1;
+        if (std::fread(fonts.fonts.data(), sizeof(FontSlot), 2, stdin) != 2) return 1;
+        std::vector<char> text(length);
+        if (length && !std::fread(text.data(), length, 1, stdin)) return 1;
+        fonts.file_error_line = 123;
+        i32 width = rd_font_width(fonts.fonts.data(), id, text.data(), text.size(), &fonts.file_error_line);
+        struct Capture {
+            FontSlot& slot;
+            std::vector<char>& text;
+            bool live;
+            std::vector<u32> events;
+        } capture{fonts.fonts[id], text, live != 0, {}};
+        i32 result = rd_font_draw(fonts.fonts.data(), id, text.data(), text.size(), x, y, &capture,
+            [](void* data, u32 handle, i32 gx, i32 gy) {
+                auto& c = *static_cast<Capture*>(data);
+                if (c.live && c.events.empty() && c.text.size() >= 4) {
+                    c.slot.widths[65-32] = 12;
+                    c.slot.extra_spacing = 5;
+                    std::memcpy(c.text.data()+1, "AA", 3);
+                }
+                c.events.insert(c.events.end(), {handle, u32(gx), u32(gy)});
+            });
+        const auto& events = capture.events;
+        const i32 state[] = {width, fonts.file_error_line, result, i32(events.size()/3)};
+        std::fwrite(state, sizeof(state), 1, stdout);
+        if (!events.empty()) std::fwrite(events.data(), 4, events.size(), stdout);
+    }
+    return 0;
+}
+
 int main(int argc, char** argv) {
+    if (argc == 2 && std::string_view(argv[1]) == "--text") return dump_text();
     if (argc == 2 && std::string_view(argv[1]) == "--fonts") return dump_fonts();
     if (argc == 2 && std::string_view(argv[1]) == "--pairs") return dump_pairs();
     if (argc == 3 && std::string_view(argv[1]) == "--resources") return dump_resources(argv[2]);

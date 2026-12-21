@@ -79,25 +79,39 @@ _Static_assert(sizeof(FontSlot) == 1600 && offsetof(FontSlot, glyph_present) == 
     loop = dedent(menu[start:menu.index('}', start) + 1])
     yield 'void rd_font_menu(RdFontSlot *slots) {\n    int i;\n' + indent(loop, '    ') + '\n}'
 
+    # Windows uses signed bytes for character indices. Low indices can read
+    # the slot header or the preceding slot. Keep those reads inside the
+    # context's font array, even when the Windows index is negative.
+    yield '''
+static uint32_t slot_read(const FontSlot *slots, int id, int offset, size_t bytes) {
+    uint32_t value = 0;
+    if (offset < 0) {
+        if (!id) return 0;
+        --id;
+        offset += (int)sizeof(FontSlot);
+    }
+    memcpy(&value, (const uint8_t *)&slots[id] + offset, bytes);
+    return value;
+}
+'''
     for name, signature in [
         ('Font_GetTextWidth', 'rd_font_width(const RdFontSlot *g_fonts, int font_id, const char *text, size_t length, int *error)'),
         ('Font_DrawText', 'rd_font_draw(const RdFontSlot *g_fonts, int font_id, const char *text, size_t length, int x, int y, void *context, RdGlyphDraw draw)'),
     ]:
         start = font.index('{', font.index('int ' + name + '('))
         body = font[start:font.index('\n}', start) + 2]
-        # The original walks signed bytes. Never read before the glyph table
-        # for non-printable input, or beyond the end of a string_view.
         body = body.replace('strlen(text)', 'length').replace('strlen(*live_text)', 'length')
         body = body.replace('*(volatile int *)&g_fileErrorLine', '*error')
-        body = body.replace('/* Signed characters can address bytes before the first glyph. */',
-                            '/* Control bytes have no portable glyph. */')
+        # Preserve the binary64 factor but keep the product in x87 precision
+        # until truncation. At height 20, rounding to double changes 6 to 7.
+        body = body.replace('double space = height *', 'long double space = (long double)height *')
         body = body.replace('*(const volatile uint8_t *)(base + FONT_PRESENCE_BIAS + ch)',
-                            'ch < FONT_CHARACTER_BASE ? 0 : font->glyph_present[ch - FONT_CHARACTER_BASE]')
+                            'slot_read(g_fonts, font_id, (int)offsetof(FontSlot, glyph_present) + ch - FONT_CHARACTER_BASE, 1)')
         body = body.replace('*(const volatile int16_t *)(base + FONT_WIDTH_BIAS + ch * 2)',
-                            '(int16_t)font->widths[ch - FONT_CHARACTER_BASE]')
+                            '(int16_t)slot_read(g_fonts, font_id, (int)offsetof(FontSlot, widths) + (ch - FONT_CHARACTER_BASE) * 2, 2)')
         body = body.replace('GfxSpriteHandle *handle;', 'uint32_t handle;')
         body = body.replace('*(GfxSpriteHandle * volatile *)(base + FONT_HANDLE_BIAS + ch * 4)',
-                            'font->glyph_handles[ch - FONT_CHARACTER_BASE]')
+                            'slot_read(g_fonts, font_id, (int)offsetof(FontSlot, glyph_handles) + (ch - FONT_CHARACTER_BASE) * 4, 4)')
         body = body.replace('Gfx_DrawDispatch(handle, &position, NULL);',
                             'draw(context, handle, position.x, position.y);')
         body = body.replace(
