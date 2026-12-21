@@ -468,6 +468,17 @@ void results(int tier = -1, int language = 0, int place = 1, bool split = false,
 } // namespace
 
 int main(int argc, char** argv) {
+    if (argc == 2 && std::string_view(argv[1]) == "--hud-motion") {
+        int x, y, right, bottom, paused;
+        u32 seed;
+        double shake;
+        while (std::cin >> x >> y >> right >> bottom >> shake >> paused >> seed) {
+            auto b = rd_hud_bounds(x, y, right, bottom, shake, paused, &seed);
+            std::cout << b.left << ' ' << b.top << ' ' << b.right << ' ' << b.bottom << ' '
+                      << b.dial_right << ' ' << b.dial_bottom << ' ' << seed << '\n';
+        }
+        return 0;
+    }
     if (argc == 2 && std::string_view(argv[1]) == "--reveal") {
         int pos, width, mode, finished;
         while (std::cin >> pos >> width >> mode >> finished) {
@@ -1055,7 +1066,7 @@ int main(int argc, char** argv) {
     raster.signs.back() = 13;
     std::vector<u8> frame(320 * 200, 7);
     for (auto x : {80, 160, 240}) {
-        raster.draw_sign(frame, x, 15);
+        raster.draw_sign(frame, {x - 80, 0, x + 79, 199}, 15);
         check(frame[320 + x - 7] == 12 && frame[320 + x - 6] == 7 && frame[14 * 320 + x + 6] == 13);
     }
     if (argc == 2 && std::string_view(argv[1]) == "--dump") dump();
@@ -1069,11 +1080,31 @@ int main(int argc, char** argv) {
     car.turbo_charge = 100;
     car.update_panels(10, -1, 210);
     for (int left : {0, 160}) {
-        raster.draw_panels(frame, left, left + 160, car);
-        raster.draw_start(frame, left + 80, 0, car);
+        gfx::LisaViewport clip{left, 0, left + 159, 199};
+        RdHudBounds bounds{left, 0, left + 160, 200, left + 160, 200};
+        raster.draw_gear(frame, clip, bounds, car);
+        raster.draw_panels(frame, clip, bounds, car);
+        raster.draw_start(frame, clip, 0, car);
         check(frame[163 * 320 + left + 147] == 5 && frame[122 * 320 + left + 148] == 6);
         check(frame[30 * 320 + left + 32] == 8);
         check(frame[131 * 320 + left + 150] == 7 && frame[156 * 320 + left + 150] == 7);
+    }
+    // A displaced glyph must be cropped to each edge of the original
+    // viewport. Its visible pixels still come from the displaced source.
+    for (int i = 0; i < 13 * 22; ++i)
+        raster.small_panel[(57 + i / 13) * 123 + 52 + i % 13] = u8(1 + i % 251);
+    for (int x : {73, 153}) {
+        for (int y : {29, 130}) {
+            std::ranges::fill(frame, 0);
+            RdHudBounds bounds{80, 40, x + 13, y + 37, 0, 0};
+            raster.draw_gear(frame, {80, 40, 159, 139}, bounds, car);
+            for (int j = 0; j < 200; ++j)
+                for (int i = 0; i < 320; ++i) {
+                    bool inside = i >= 80 && i < 160 && j >= 40 && j < 140 &&
+                                  i >= x && i < x + 13 && j >= y && j < y + 22;
+                    check(frame[j * 320 + i] == (inside ? 1 + ((j - y) * 13 + i - x) % 251 : 0));
+                }
+        }
     }
     RaceWorldState w;
     auto& r = w.racers.emplace_back();

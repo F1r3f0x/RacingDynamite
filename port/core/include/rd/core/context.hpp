@@ -9,6 +9,7 @@
 #include <rd/core/formats/track_formats.hpp>
 #include <rd/core/gfx/color.hpp>
 #include <rd/core/gfx/pursue_hud.h>
+#include <rd/core/gfx/hud_motion.h>
 #include <rd/core/gfx/menu_preview.h>
 #include <rd/core/gfx/font_system.hpp>
 #include <rd/core/gfx/lisa/lisa_grid.hpp>
@@ -493,9 +494,10 @@ struct RaceRasterTables {
     std::vector<u8> result_layer;
     gfx::SpriteHandleId credit{}, game_over{};
     std::array<gfx::SpriteHandleId, 3> trophies{};
-    void draw_start(std::span<u8> pixels, i32 center, int top, const RacerState& racer) const;
-    void draw_panels(std::span<u8> pixels, i32 left, i32 right, const RacerState& racer, int top = 0, int bottom = 200) const;
-    void draw_sign(std::span<u8> pixels, i32 center, i32 tile, int top = 0) const;
+    void draw_start(std::span<u8> pixels, gfx::LisaViewport clip, int top, const RacerState& racer) const;
+    void draw_gear(std::span<u8> pixels, gfx::LisaViewport clip, const RdHudBounds& bounds, const RacerState& racer) const;
+    void draw_panels(std::span<u8> pixels, gfx::LisaViewport clip, const RdHudBounds& bounds, const RacerState& racer) const;
+    void draw_sign(std::span<u8> pixels, gfx::LisaViewport clip, i32 tile, int top = 0) const;
 };
 
 struct GroundResult {

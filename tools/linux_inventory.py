@@ -710,7 +710,7 @@ REVIEWS = {
     'Race_UpdateVehicleObjects': ('partial', 'race/replay.cpp', 'lean'),
     'Race_UpdateEngineVoice': ('partial', 'race/sound.cpp', 'sound'),
     'Race_InitSoundSystem': ('partial', 'race/sound.cpp', 'sound skid_audio sample_banks test_phase6_audio.cpp'),
-    'Race_FormatLapTime': ('partial', 'race/hud.cpp', 'dial'),
+    'Race_FormatLapTime': ('partial', 'race/hud.cpp', 'dial hud_motion'),
     'Race_QueryGroundSurface': ('partial', 'race/ground.cpp', 'ground strikes'),
     'Race_CollectClearanceEdges': ('partial', 'race/ground.cpp', 'walls'),
     'Race_UpdateLapTimes': ('partial', 'race/ground.cpp', 'timing'),
@@ -799,8 +799,8 @@ REVIEWS = {
     'Race_SelectHudLayout': ('partial', 'race/camera.cpp', 'video_modes display_keys sdl'),
     'Race_InitHudAssets': ('partial', 'race/camera.cpp', 'video_modes progress'),
     'Race_RebuildHudAssets': ('partial', 'race/camera.cpp', 'video_modes display_keys sdl'),
-    'Race_DrawPlayerHud': ('partial', 'race/hud.cpp', 'panels signs video_modes progress'),
-    'Race_DrawSpeedometer': ('partial', 'race/hud.cpp', 'dial'),
+    'Race_DrawPlayerHud': ('partial', 'race/hud.cpp', 'panels signs video_modes progress hud_motion'),
+    'Race_DrawSpeedometer': ('partial', 'race/hud.cpp', 'dial hud_motion'),
     'Menu_RestoreSettingsCallback': ('verified', 'port/menu_reset.py', 'menu reset profile_reset'),
     'Menu_ResetGhostsCallback': ('verified', 'port/menu_reset.py', 'menu reset profile_reset'),
 }
@@ -820,7 +820,8 @@ def inventory():
     preview = {'Menu_SaveVehiclePreviewState', 'Menu_ProcessControls', 'Menu_UpdateVehiclePreview',
                'Menu_GetVehiclePreviewDeltaTime', 'Menu_GetDeltaTime', 'Menu_ConsumeControlFlag'}
     extracted = preview.union({'Menu_PlaySound', 'Race_DrawPlayerHud', 'Race_InitHudAssets',
-                               'Race_UpdateVehicleVisualEffects', 'Race_UpdateResultsUi'}, keyboard, banks, clocks, transitions,
+                               'Race_UpdateVehicleVisualEffects', 'Race_UpdateResultsUi', 'Race_DrawSpeedometer'},
+                              keyboard, banks, clocks, transitions,
                               menu_panels, ghost_capture, obstacle_math, weather_c, pause_c)
     cmake = (ROOT / 'port/CMakeLists.txt').read_text()
     cmake_owners = re.findall(r'^\s*\.\./decomp/src/(\w+)\.c$', cmake, re.M)
