@@ -355,7 +355,19 @@ void results(int tier = -1, int language = 0, int place = 1, bool split = false,
         game.shutdown();
         return;
     }
+    if (!joystick) {
+        press(12);
+        check(w.settings.screen_size == 1 && w.raster.viewports[0].left == 32);
+    }
     finish(1);
+    if (!joystick) {
+        press(12);
+        check(w.settings.screen_size == 1 && !w.raster.viewports[0].left);
+        press(78);
+        check(w.raster.width == 640 && w.raster.layout == 2);
+        press(74);
+        check(w.raster.width == 320 && w.raster.layout == 1);
+    }
     check(w.results.cinematic && w.results.angle == 0);
     const auto first = ctx.lisa.camera.position;
     press(15);
@@ -380,6 +392,11 @@ void results(int tier = -1, int language = 0, int place = 1, bool split = false,
     ticks(120);
     check(w.track.index == 1 && w.results.scores[0] == 10 && w.results.scores[5] == 1);
     check(w.settings.driver_order[0] == 5 && w.settings.driver_order[5] == 0);
+    if (!joystick) {
+        check(w.settings.screen_size == 1 && w.raster.viewports[0].left == 32);
+        press(13);
+        check(!w.settings.screen_size && !w.raster.viewports[0].left);
+    }
     check(ctx.game.championship_credits == 3);
     finish(4);
     press(28);

@@ -29,6 +29,19 @@ void test() {
     backend.poll();
     check(!backend.is_key_held(200) && backend.pop_key_event(key) && !key.pressed);
 
+    for (auto [scan, pc] : {std::pair{SDL_SCANCODE_KP_PLUS, 78}, std::pair{SDL_SCANCODE_KP_MINUS, 74},
+                            std::pair{SDL_SCANCODE_EQUALS, 13}, std::pair{SDL_SCANCODE_MINUS, 12}}) {
+        for (bool down : {true, false}) {
+            event = {};
+            event.type = down ? SDL_EVENT_KEY_DOWN : SDL_EVENT_KEY_UP;
+            event.key.scancode = scan;
+            event.key.down = down;
+            check(SDL_PushEvent(&event));
+            backend.poll();
+            check(backend.pop_key_event(key) && key.pc_scancode == pc && key.pressed == down);
+        }
+    }
+
     SDL_VirtualJoystickDesc desc;
     SDL_INIT_INTERFACE(&desc);
     desc.naxes = 2;

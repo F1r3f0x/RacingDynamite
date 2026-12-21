@@ -196,6 +196,35 @@ bool Engine::init() {
     return true;
 }
 
+bool Engine::render_race_frame() {
+    auto& w = ctx_.world;
+    if (w.raster.display_dirty) {
+        if (!prepare_raster(true)) return false;
+        ctx_.primary_surface.resize(w.raster.width, w.raster.height);
+        w.pause.backdrop.clear();
+        w.raster.display_dirty = false;
+    }
+    auto wave = [&](double progress) {
+        return gfx::draw_wave(ctx_.primary_surface.pixels, ctx_.primary_surface.width,
+                              ctx_.primary_surface.height, w.raster.panel_lookup,
+                              gfx::Wave::race, progress);
+    };
+    const double countdown = w.timing.countdown;
+    const bool border = (!w.settings.screen_size || w.results.page) &&
+                        (!w.settings.game_splitscreen || w.timing.merged_view);
+    if (!render_grid() || (countdown >= 0 && countdown < 100 && !wave(countdown)) ||
+        (w.results.page && !draw_results()) ||
+        (border && !draw_screen_corners(w.raster.panel_lookup)) ||
+        (w.results.exit != RaceWorldState::Results::none && !wave(w.results.fade))) {
+        ctx_.world.load_error = "race frame rendering";
+        return false;
+    }
+    // Windows puts the divider over both views, including transitions.
+    if (w.raster.view_count == 2)
+        rd_viewport_divider(ctx_.primary_surface.pixels.data(), w.raster.width, w.raster.height);
+    return true;
+}
+
 bool Engine::tick() {
     if (!initialized_ && !init()) {
         return false;
@@ -289,24 +318,7 @@ bool Engine::tick() {
         }
         ctx_.world.update_results();
         if (ctx_.world.publish_records()) ctx_.menu.sync_records(ctx_.world.settings);
-        auto wave = [&](double progress) {
-            return gfx::draw_wave(ctx_.primary_surface.pixels, ctx_.primary_surface.width,
-                                  ctx_.primary_surface.height, w.raster.panel_lookup,
-                                  gfx::Wave::race, progress);
-        };
-        const double countdown = w.timing.countdown;
-        const bool border = (!w.settings.screen_size || w.results.page) &&
-                            (!w.settings.game_splitscreen || w.timing.merged_view);
-        if (!render_grid() || (countdown >= 0 && countdown < 100 && !wave(countdown)) ||
-            (w.results.page && !draw_results()) ||
-            (border && !draw_screen_corners(w.raster.panel_lookup)) ||
-            (w.results.exit != RaceWorldState::Results::none && !wave(w.results.fade))) {
-            ctx_.world.load_error = "race frame rendering";
-            return false;
-        }
-        // Windows puts the divider over both views, including transitions.
-        if (w.raster.view_count == 2)
-            rd_viewport_divider(ctx_.primary_surface.pixels.data(), w.raster.width, w.raster.height);
+        if (!render_race_frame()) return false;
     }
     if (ctx_.world.results.fade <= 0) {
         using Results = RaceWorldState::Results;

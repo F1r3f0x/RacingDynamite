@@ -466,6 +466,7 @@ struct RaceReplay {
 };
 
 struct RaceRasterTables {
+    bool display_dirty = false;
     std::array<gfx::LisaViewport, 2> viewports{};
     int view_count = 0;
     void set_viewports(int size, bool split);

@@ -1,3 +1,4 @@
+#include "race_display.h"
 #include "race_joystick.h"
 #include "shade_c.h"
 #include "pause_c.h"
@@ -31,6 +32,10 @@ bool Engine::leave_race(bool restart, bool advance) {
     ctx_.platform.race_paused = 0;
     ctx_.game.in_race = 0;
     ctx_.game.num_racers = 0;
+    // Race_SaveSettings persists the preferred size, even after results
+    // temporarily expanded the viewport to the full screen.
+    ctx_.menu.values[10][0] = settings.resolution_mode;
+    ctx_.menu.values[10][1] = 3 - settings.screen_size;
     ctx_.menu.values[11][2] = settings.cd_track_mode;
     ctx_.primary_surface.resize(320, 200);
     if (!ctx_.mixer.configure(ctx_.mixer.sample_rate(), 2)) return false;
@@ -80,6 +85,21 @@ bool Engine::process_pause() {
         p.selection = p.prompt = 0;
     };
     if (held(25) && edge(25)) toggle();
+    u8 keys[256]{};
+    for (int scan : {78, 74, 13, 12}) keys[scan] = held(scan);
+    auto& settings = w.settings;
+    const int size = result.page ? 0 : settings.screen_size;
+    RdDisplayKeys display{settings.resolution_mode, size, settings.screen_size,
+                          p.last, saw, 0, 0, 0, 0};
+    rd_display_keys(&display, keys, w.timing.finish);
+    p.last = display.last;
+    saw = display.saw;
+    if (display.rebuilds) {
+        settings.resolution_mode = display.resolution;
+        settings.screen_size = display.shadow;
+        settings.menu_lap_count = 3 - display.shadow;
+        w.raster.display_dirty = true;
+    }
     if (held(1)) {
         bool first = edge(1);
         if (p.prompt)
@@ -197,6 +217,7 @@ bool Engine::process_pause() {
         }
         return true;
     }
+    if (w.raster.display_dirty && !render_race_frame()) return false;
     if (p.backdrop.empty()) p.backdrop = ctx_.primary_surface.pixels;
     if (draw_pause()) return true;
     w.load_error = "pause overlay";

@@ -28,11 +28,11 @@ else()
 endif()
 
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
-foreach(unit obstacle_math weather_c pause_c shade_c viewport_c race_joystick)
+foreach(unit obstacle_math weather_c pause_c shade_c viewport_c race_joystick race_display)
     set(owner race)
     if(unit STREQUAL "viewport_c")
         set(owner race_viewport)
-    elseif(unit STREQUAL "race_joystick")
+    elseif(unit STREQUAL "race_joystick" OR unit STREQUAL "race_display")
         set(owner input)
     endif()
     add_custom_command(OUTPUT ${unit}.c
@@ -53,6 +53,7 @@ add_library(rd_core STATIC
     shade_c.c
     viewport_c.c
     race_joystick.c
+    race_display.c
     ../decomp/src/color.c
     ../decomp/src/random.c
     ../decomp/src/race_torque_builder.c

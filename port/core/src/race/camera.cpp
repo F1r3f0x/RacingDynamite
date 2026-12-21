@@ -79,7 +79,7 @@ bool RaceWorldState::update_camera(std::size_t index) {
     return true;
 }
 
-bool Engine::prepare_raster() {
+bool Engine::prepare_raster(bool refresh) {
     auto& w = ctx_.world;
     auto& tables = w.raster;
     constexpr int widths[] = {320, 640, 800}, heights[] = {200, 480, 600};
@@ -88,17 +88,21 @@ bool Engine::prepare_raster() {
         return false;
     const auto name = std::string(w.track.name);
     const auto base = "LEVELS/" + name + "/" + name;
-    if (!ctx_.services.vfs->read_file(base + ".TAB", tables.table) ||
-        !ctx_.services.vfs->read_file(base + ".SHD", tables.shade) ||
+    if ((!refresh && (!ctx_.services.vfs->read_file(base + ".TAB", tables.table) ||
+                      !ctx_.services.vfs->read_file(base + ".SHD", tables.shade))) ||
         !ctx_.lisa.init_rasterizer_tables(widths[mode], heights[mode])) {
         w.load_error = base + " raster tables";
         return false;
     }
+    tables.width = widths[mode];
+    tables.height = heights[mode];
     if (w.replay.ghost.records.empty()) {
         // Race_InitScene publishes a layout for each mode, size and split flag.
         constexpr int layouts[] = {1,0,0,0,0,0,0,0, 2,1,1,1,1,1,1,0, 2,1,1,1,1,1,1,0};
-        const auto layout = tables.layout = layouts[(mode * 4 + w.settings.screen_size) * 2 +
-                                                     bool(w.settings.game_splitscreen)];
+        const int size = w.results.page ? 0 : w.settings.screen_size;
+        const int layout = layouts[(mode * 4 + size) * 2 + bool(w.settings.game_splitscreen)];
+        if (refresh && tables.layout == layout) return true;
+        tables.layout = layout;
         constexpr const char* instruments[][3] = {
             {"FONTS/YELLOW_S.LFT", "FONTS/POS_S.LFT", "FONTS/SPEED_S.LFT"},
             {"FONTS/YELLOW.LFT", "FONTS/POS.LFT", "FONTS/SPEED.LFT"},
@@ -111,6 +115,8 @@ bool Engine::prepare_raster() {
                                          "FONTS/MINI.LFT",
                                          "FONTS/SMALL.LFT"};
         for (std::size_t i = 0; i < std::size(fonts); ++i) {
+            if (refresh && i >= 3) break;
+            if (refresh) ctx_.fonts.unload(ctx_.sprites, w.hud_fonts[i]);
             w.hud_fonts[i] = ctx_.fonts.load(*ctx_.services.vfs, ctx_.sprites, fonts[i]);
             if (w.hud_fonts[i] < 0) {
                 w.load_error = fonts[i];
@@ -134,8 +140,10 @@ bool Engine::prepare_raster() {
         constexpr const char* signs[] = {"S_SIGNS.PIC", "N_SIGNS.PIC", "H_SIGNS.PIC"};
         if (!load(signs[layout], sign_pitch[layout], sign_pitch[layout], tables.signs) ||
             (layout == 2 && (!load("H_PAN1.PIC", 256, 256, tables.wide_panel) ||
-                             !load("H_PAN2.PIC", 256, 320, tables.wide_gears))) ||
-            !load("S_PANGFX.PIC", 123, 139, tables.small_panel) ||
+                             !load("H_PAN2.PIC", 256, 320, tables.wide_gears))))
+            return false;
+        if (refresh) return true;
+        if (!load("S_PANGFX.PIC", 123, 139, tables.small_panel) ||
             !load("N_PANGFX.PIC", 227, 271, tables.normal_panel) || !load("POKAL.PIC", 207, 426, trophies))
             return false;
         // The four leagues use different rows and pivots in POKAL.PIC.
@@ -152,8 +160,6 @@ bool Engine::prepare_raster() {
             if (!tables.trophies[i]) return false;
         }
     }
-    tables.width = widths[mode];
-    tables.height = heights[mode];
     tables.transparency.resize(65536);
     gfx::generate_transparency_table(tables.transparency.data());
     return true;
@@ -297,8 +303,9 @@ bool Engine::render_grid() {
         pixels, w.track.index, w.racers.at(w.results.leader).road_section_index,
         w.orbit_view, lisa.camera.projection_mode);
     if (lisa.camera.projection_mode < 0) return false;
-    for (std::size_t i = 0; i < w.racers.size(); ++i)
-        if (!w.update_camera(i)) return false;
+    if (!ctx_.platform.race_paused)
+        for (std::size_t i = 0; i < w.racers.size(); ++i)
+            if (!w.update_camera(i)) return false;
     for (std::size_t i = 0; i <= std::size_t(split); ++i) {
         const int width = ctx_.primary_surface.width, height = ctx_.primary_surface.height;
         const auto clip = tables.viewports[i];

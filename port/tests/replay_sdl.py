@@ -19,7 +19,8 @@ def play(folder, screen, ghost=None):
     path = folder / 'live.sock'
     full = '--full-intro' in sys.argv and not ghost
     args = [ROOT / 'port/build-san/racing_dynamite', '--debug-socket', path, '--ticks', '3600' if full else '1500']
-    high = '--high-resolution' in sys.argv and not ghost
+    display_keys = '--display-keys' in sys.argv and not ghost
+    high = ('--high-resolution' in sys.argv or display_keys) and not ghost
     if high:
         args.extend(['--profile', folder / 'profile'])
     if ghost:
@@ -79,9 +80,20 @@ def play(folder, screen, ghost=None):
             time.sleep(8)
             x('keyup', 'Up')
             assert read(0x49373c) > start
+            if display_keys:
+                x('key', '--delay', '200', 'KP_Subtract')
+                assert dimensions() == (640, 480), dimensions()
             if not ghost:
                 x('key', '--delay', '160', 'Escape')
                 assert read(0x494990) == 1
+                if display_keys:
+                    x('key', '--delay', '200', 'KP_Subtract')
+                    assert dimensions() == (320, 200), dimensions()
+                    x('key', '--delay', '200', 'KP_Add')
+                    assert dimensions() == (640, 480), dimensions()
+                    for key in ('minus', 'minus', 'minus', 'equal'):
+                        x('key', '--delay', '160', key)
+                    assert read(0x494990) == 1
                 for key in ('Down', 'Down', 'Return', 'y'):
                     x('key', '--delay', '160', key)
                 assert read(0x525e5c) == 0 and read(0x563c3c) == 1
@@ -94,7 +106,8 @@ def play(folder, screen, ghost=None):
             assert float(stats['peak_speed']) > 5
             if high:
                 image = (folder / 'profile/IGN_WIN.BTZ').read_bytes()
-                assert struct.unpack_from('<i', image, 0x10b)[0] == 2
+                expected = (2, 1) if display_keys else (0, 2)
+                assert struct.unpack_from('<ii', image, 0x107) == expected
                 assert image[108:112] == b'PLC\0' and image[228:232] == b'PLD\0'
             if full:
                 # The original timer accepts steps strictly inside (28.8, 1278).

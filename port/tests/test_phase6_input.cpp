@@ -1,3 +1,4 @@
+#include "../core/src/race/race_display.h"
 #include "../core/src/race/race_joystick.h"
 #include "headless_backend.hpp"
 #include <bit>
@@ -195,6 +196,23 @@ void joystick() {
 }
 } // namespace
 int main(int argc, char** argv) {
+    if (argc == 2 && std::string_view(argv[1]) == "--display-keys") {
+        int mode, size, last, mask;
+        double finish;
+        while (std::cin >> mode >> size >> last >> mask >> finish) {
+            RdDisplayKeys state{mode, size, size, last, 0, 0, 0, 0, 0};
+            u8 held[256]{};
+            for (int key : {78, 74, 13, 12}) {
+                held[key] = mask & 1;
+                mask >>= 1;
+            }
+            rd_display_keys(&state, held, finish);
+            std::cout << state.resolution << ' ' << state.size << ' ' << state.shadow << ' '
+                      << (state.saw ? state.last : 0) << ' ' << state.resolution_changes << ' '
+                      << state.viewport_changes << ' ' << state.selections << ' ' << state.rebuilds << '\n';
+        }
+        return 0;
+    }
     if (argc == 2 && std::string_view(argv[1]) == "--race-joystick") {
         RdRaceJoystick state{};
         static_assert(sizeof(state) == 24 * sizeof(i32));

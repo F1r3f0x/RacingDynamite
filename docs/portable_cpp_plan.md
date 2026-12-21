@@ -1397,6 +1397,20 @@ reduces height to 83%. Loading and menus remain at 320×200. The
 [portable camera](../port/core/src/race/camera.cpp) changes raster dimensions
 at countdown entry. Pause and results use centered artwork.
 
+During a race, keypad plus and minus raise and lower resolution. On the main
+keyboard, the equals key widens the view and minus shrinks it. The controls
+also work while paused. Size changes stop when the finish timer starts.
+Results use a full viewport while keeping the preferred size for the next
+race. Leaving the race publishes both settings to the menu and profile.
+
+The [display shortcut replay](../port/tests/replay_display_keys.py) checks
+2,880 combinations of held keys, prior key, finish timer and initial mode
+against Windows. [The adapter](../port/race_display.py) runs the original
+C branches in order. Linux applies the final layout once before rendering.
+The replay checks four complete Linux frames against runs initialized at
+the target dimensions and drives all modes in solo and split races. Rain
+palette changes and frame timing during mode switches still need comparison.
+
 The [Windows scene setup](../decomp/src/race_scene_init.c#L149) and
 [HUD selector](../decomp/src/race.c#L149) choose instruments based on
 resolution, size and split screen. At full size a solo 320×200 race uses
@@ -1413,6 +1427,7 @@ composed scenes, including camera shake and merging, still need comparison.
 
 ```sh
 python ../run-build-scratch.py -- uv run --frozen python -B port/tests/replay_video_modes.py
+python ../run-build-scratch.py -- uv run --frozen python -B port/tests/replay_display_keys.py
 ```
 
 #### Race instruments
@@ -2008,6 +2023,7 @@ only to a separate X server. Run it from the checkout with
 
 ```sh
 python ../run-build-scratch.py -- uv run --frozen python -B port/tests/replay_sdl.py --full-intro
+python ../run-build-scratch.py -- uv run --frozen python -B port/tests/replay_sdl.py --display-keys
 ```
 
 Use `--high-resolution` on the native replay to edit both player names

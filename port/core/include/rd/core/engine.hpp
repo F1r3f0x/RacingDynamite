@@ -50,7 +50,8 @@ private:
     bool leave_race(bool restart, bool advance = false);
     bool draw_results();
     bool draw_hud(std::size_t index, const gfx::LisaRasterContext& frame);
-    bool prepare_raster();
+    bool prepare_raster(bool refresh = false);
+    bool render_race_frame();
     bool render_grid();
     bool advance_replay();
     bool prepare_menu();
