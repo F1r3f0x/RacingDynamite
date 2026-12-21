@@ -2,6 +2,85 @@
 #include <string_view>
 
 namespace rd::menu_data {
+// DirectInput names in Windows menu scan order.
+inline constexpr std::string_view key_names[] = {
+    "DIK 00", "ESCAPE", "1", "2", "3", "4", "5", "6",
+    "7", "8", "9", "0", "-", "=", "BS", "TAB",
+    "Q", "W", "E", "R", "T", "Y", "U", "I",
+    "O", "P", "{", "}", "ENTER", "L CTRL", "A", "S",
+    "D", "F", "G", "H", "J", "K", "L", ";",
+    "'", "`", "L SHIFT", "\\", "Z", "X", "C", "V",
+    "B", "N", "M", ",", ".", "/", "R SHIFT", "NUM *",
+    "L ALT", "SPACE", "CAPS", "F1", "F2", "F3", "F4", "F5",
+    "F6", "F7", "F8", "F9", "F10", "NUM LOCK", "SCR LOCK", "NUM 7",
+    "NUM 8", "NUM 9", "NUM -", "NUM 4", "NUM 5", "NUM 6", "NUM +", "NUM 1",
+    "NUM 2", "NUM 3", "NUM 0", "NUM .", "DIK 54", "DIK 55", "DIK 56", "F11",
+    "F12", "DIK 59", "DIK 5A", "DIK 5B", "DIK 5C", "DIK 5D", "DIK 5E", "DIK 5F",
+    "DIK 60", "DIK 61", "DIK 62", "DIK 63", "F13", "F14", "F15", "DIK 67",
+    "DIK 68", "DIK 69", "DIK 6A", "DIK 6B", "DIK 6C", "DIK 6D", "DIK 6E", "DIK 6F",
+    "DIK 70", "DIK 71", "DIK 72", "DIK 73", "DIK 74", "DIK 75", "DIK 76", "DIK 77",
+    "DIK 78", "DIK 79", "DIK 7A", "DIK 7B", "DIK 7C", "DIK 7D", "DIK 7E", "DIK 7F",
+    "DIK 80", "DIK 81", "DIK 82", "DIK 83", "DIK 84", "DIK 85", "DIK 86", "DIK 87",
+    "DIK 88", "DIK 89", "DIK 8A", "DIK 8B", "DIK 8C", "NUM =", "DIK 8E", "DIK 8F",
+    "^", "@", ":", "_", "DIK 94", ".", "DIK 96", "DIK 97",
+    "DIK 98", "DIK 99", "DIK 9A", "DIK 9B", "NUM ENTER", "R CTRL", "DIK 9E", "DIK 9F",
+    "DIK A0", "DIK A1", "DIK A2", "DIK A3", "DIK A4", "DIK A5", "DIK A6", "DIK A7",
+    "DIK A8", "DIK A9", "DIK AA", "DIK AB", "DIK AC", "DIK AD", "DIK AE", "DIK AF",
+    "DIK B0", "DIK B1", "DIK B2", "NUM ,", "DIK B4", "NUM /", "DIK B6", "SYSRQ",
+    "R ALT", "DIK B9", "DIK BA", "DIK BB", "DIK BC", "DIK BD", "DIK BE", "DIK BF",
+    "DIK C0", "DIK C1", "DIK C2", "DIK C3", "DIK C4", "DIK C5", "DIK C6", "HOME",
+    "UP", "PG UP", "DIK CA", "LEFT", "DIK CC", "RIGHT", "DIK CE", "END",
+    "DOWN", "PG DOWN", "INSERT", "DELETE", "DIK D4", "DIK D5", "DIK D6", "DIK D7",
+    "DIK D8", "DIK D9", "DIK DA", "L WIN", "R WIN", "APPMENU", "DIK DE", "DIK DF",
+    "DIK E0", "DIK E1", "DIK E2", "DIK E3", "DIK E4", "DIK E5", "DIK E6", "DIK E7",
+    "DIK E8", "DIK E9", "DIK EA", "DIK EB", "DIK EC", "DIK ED", "DIK EE", "DIK EF",
+    "DIK F0", "DIK F1", "DIK F2", "DIK F3", "DIK F4", "DIK F5", "DIK F6", "DIK F7",
+    "DIK F8", "DIK F9", "DIK FA", "DIK FB", "DIK FC", "DIK FD", "DIK FE", "DIK FF",
+};
+
+// Windows message indices 0, 5-6, 47-49, 30-33 and 40-44 in the original font encoding.
+struct Messages {
+    std::string_view conflict, cars[2], questions[3], joystick[4], pedals[5];
+};
+inline constexpr Messages messages[] = {
+    {"KEY ALREADY ASSIGNED",
+     {"PLAYER 1, SELECT YOUR CAR", "PLAYER 2, SELECT YOUR CAR"},
+     {"QUIT?", "RESTORE SETTINGS?", "RESET GHOST CAR?"},
+     {"PLEASE CALIBRATE", "THE JOYSTICK IN", "THE WINDOWS 95", "CONTROL PANEL."},
+     {"PLEASE CALIBRATE", "THE STEERING-WHEEL", "AND PEDALS IN", "THE WINDOWS 95", "CONTROL PANEL."},
+    },
+    {"BELEGTE TASTE",
+     {"SPIELER 1, WAGEN WbHLEN", "SPIELER 2, WAGEN WbHLEN"},
+     {"BEENDEN?", "EINSTELLUNGEN LcSCHEN?", "GEISTERWAGEN-RESET?"},
+     {"BITTE KALIBRIEREN SIE", "DEN JOYSTICK MIT", "HILFE DER WINDOWS-", "SYSTEMSTEUERUNG."},
+     {"BITTE KALIBRIEREN", "SIE DAS LENKRAD", "UND DIE PEDALE", "IN DER WINDOWS-", "SYSTEMSTEUERUNG."},
+    },
+    {"TASTO GIA ASSEGNATO",
+     {"GIOCATORE 1, SELEZIONA LA VETTURA", "GIOCATORE 2, SELEZIONA LA VETTURA"},
+     {"ESCI?", "RIPRISTINI LE IMPOSTAZIONI?", "RESETTA LA V. FANTASMA?"},
+     {"CALIBRA IL", "JOYSTICK SUL", "PANNELLO DI CONTROLLO ", "DI WINDOWS 95."},
+     {"CALIBRA IL", "VOLANTE E I", "PEDALI SUL", "PANNELLO DI CONTROLLO", "DI WINDOWS 95."},
+    },
+    {"TECLA YA DEFINIDA",
+     {"JUGADOR 1, SELECCIONA TU COCHE", "JUGADOR 2, SELECCIONA TU COCHE"},
+     {"iSALIR?", "iRECUPERAR VALORES?", "iRESET COCHE FANTASMA?"},
+     {"POR FAVOR CALIBRA", "EL JOYSTICK EN EL", "PANEL DE CONTROL", "DE WINDOWS 95."},
+     {"PULSA CALIBRAR", "EL VOLANTE", "Y LOS PEDALES EN", "EL PANEL DE CONTROL", "DE WINDOWS 95."},
+    },
+    {"TANGENTEN ANVbNDS REDAN",
+     {"SPELARE 1, VbLJ BIL", "SPELARE 2, VbLJ BIL"},
+     {"AVSLUTA?", "aTERSTbLL INST.?", "aTERSTbLL SPcKBIL?"},
+     {"V.G. KALIBRERA", "JOYSTICKEN I", "KONTROLLPANELEN", "I WINDOWS 95."},
+     {"V.G.", "KALIBRERA", "RATTEN I", "KONTROLLPANELEN", "I WINDOWS 95."},
+    },
+    {"TOUCHE DEJA DEFINIE",
+     {"JOUEUR 1, CHOISISSEZ VOTRE VOITURE", "JOUEUR 2, CHOISISSEZ VOTRE VOITURE"},
+     {"QUITTER?", "RESTAURER PARAMETRES?", "REINIT. VOITURE FANTOME?"},
+     {"CALIBREZ LE JOYSTICK", "A PARTIR DU PANNEAU", "DE CONFIGURATION", "DE WINDOWS 95."},
+     {"CALIBREZ LE VOLANT", "ET LES PEDALES A", "PARTIR DU PANNEAU", "DE CONFIGURATION", "DE WINDOWS 95."},
+    },
+};
+
 // MenuConfigurationData label and value coordinates relative to (160, 100).
 // Retain the game's font encoding for localized glyphs.
 struct Label {

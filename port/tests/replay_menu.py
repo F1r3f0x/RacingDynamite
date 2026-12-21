@@ -26,7 +26,7 @@ def words(*values):
     return struct.pack(f'<{len(values)}I', *values)
 
 
-def reference(pe, taps, tracks, names=None):
+def reference(pe, taps, tracks, names=None, bindings=None):
     cpu = Uc(UC_ARCH_X86, UC_MODE_32)
     cpu.mem_map(pe.OPTIONAL_HEADER.ImageBase, pe.OPTIONAL_HEADER.SizeOfImage)
     cpu.mem_write(pe.OPTIONAL_HEADER.ImageBase, pe.get_memory_mapped_image())
@@ -45,6 +45,7 @@ def reference(pe, taps, tracks, names=None):
     for address in (0x409ef0, 0x403d40, 0x410d70, 0x411b40):
         cpu.mem_write(address, b'\x31\xc0\xc3')
     cpu.mem_write(STATE + 0x114, words(0x900000, EDGES))
+    cpu.mem_write(STATE + 0x11c, words(0x47de70))
     cpu.mem_write(STATE + 0x120, words(TABLE, ROUTES, 25))
     cpu.mem_write(STATE + 0x13c, words(1))
     cpu.mem_write(STATE + 0x178, words(ROOT_PAGE))
@@ -65,9 +66,12 @@ def reference(pe, taps, tracks, names=None):
     cpu.hook_add(UC_HOOK_CODE, record, begin=0x900101, end=0x900105)
     # Drawing is bypassed here. Apply Menu_DrawPageFrame's fresh tier mask.
     courses = read(ROOT_PAGE - (24 - 15) * 24 + 16)
+    for index in (0, 1, 2):
+        cpu.mem_write(ROOT_PAGE - (24-index)*24 + 20, words(1))
     for index in (5, 6):
         cpu.mem_write(courses + index * 28 + 26, bytes(2))
     from replay_settings import SETTINGS
+    cpu.mem_write(SETTINGS + 383, bytes([203,205,200,208,53,52,54,40,46,48,33,47,43,42,44,31]))
     for offset, value in ((108, b'PL1'), (228, b'PL2')):
         cpu.mem_write(SETTINGS + offset, value + bytes(1))
     # Fresh settings for the numeric items encountered during the paths.
@@ -88,6 +92,9 @@ def reference(pe, taps, tracks, names=None):
     for scan in taps:
         for pressed in (1, 0):
             callback = 0
+            # Drawing changes Backspace from Back to a text edit while capturing.
+            editing = cpu.mem_read(0x4c4e58, 2) != bytes(2)
+            cpu.mem_write(KEYS + 14, bytes([0 if editing else 250]))
             cpu.mem_write(EDGES + scan, bytes([pressed]))
             cpu.mem_write(STACK, words(STOP))
             cpu.reg_write(UC_X86_REG_ESP, STACK)
@@ -101,6 +108,8 @@ def reference(pe, taps, tracks, names=None):
                    struct.unpack('<i', cpu.mem_read(value, 4))[0] if value else 0, callback)
 
 
+    if bindings is not None:
+        bindings.extend(cpu.mem_read(SETTINGS + 383, 16))
     if names is not None:
         names.extend(bytes(cpu.mem_read(SETTINGS + offset, 4)) for offset in (108, 228))
 
@@ -113,7 +122,7 @@ def main():
     settings = [ENTER, DOWN, DOWN, ENTER]
     paths = [
         [ENTER, ENTER, DOWN, ENTER, RIGHT, LEFT, ENTER, UP, DOWN, BACK, BACK, BACK, ENTER],
-        [156, UP, ENTER, DOWN, ENTER, UP, ENTER, RIGHT, DOWN, LEFT, 14],
+        [156, UP, ENTER, ENTER, UP, ENTER, RIGHT, DOWN, LEFT, 14],
         settings + [DOWN, ENTER, DOWN, RIGHT, DOWN, DOWN, DOWN, LEFT, DOWN, RIGHT, BACK],
         settings + [DOWN, DOWN, DOWN, ENTER, DOWN, DOWN, RIGHT, BACK, DOWN, ENTER,
                     DOWN, DOWN, RIGHT, LEFT, BACK],
@@ -129,6 +138,8 @@ def main():
                 break
             # Network mode disables Championship and starts on the second item.
             first = 2 if row in (8, 9, 10) and destination == 48 else 1
+            if destination in (-1, -4, -5):
+                taps.append(UP)
             taps.extend([DOWN] * max(0, criterion - first))
             taps.append(ENTER)
         paths.append(taps)
@@ -136,17 +147,27 @@ def main():
     with tempfile.TemporaryDirectory(dir=os.environ['RACING_BUILD_SCRATCH']) as folder:
         trace = Path(folder) / 'frames.jsonl'
         for player in range(2):
-            for end in (ENTER, BACK):
-                taps = settings + [DOWN]*(3+player) + [ENTER, ENTER, 46, end]
+            for scan in (25, 59, 205, 48, 30):
+                taps = settings + [DOWN]*(3+player) + [ENTER] + [DOWN]*4 + [ENTER, ENTER, scan, 32]
+                bindings = bytearray()
+                list(reference(pe, taps, 8, bindings=bindings))
+                path = Path(folder) / f'keys-{player}-{scan}.btz'
+                subprocess.run([args.binary, '--settings-out', path] +
+                               [arg for key in taps for arg in ('--tap', str(key))], check=True)
+                actual = path.read_bytes()[383:399]
+                assert bindings == actual, (player, scan, bindings, actual)
+                assert actual[8*player] == (30 if scan == 30 else 32)
+            for case, edit in enumerate(([46, ENTER], [46, BACK], [14, 14, 14, 30, 48, 46, ENTER])):
+                taps = settings + [DOWN]*(3+player) + [ENTER, ENTER] + edit
                 names = []
                 list(reference(pe, taps, 8, names))
-                path = Path(folder) / f'name-{player}-{end}.btz'
+                path = Path(folder) / f'name-{player}-{case}.btz'
                 subprocess.run([args.binary, '--settings-out', path] +
                                [arg for key in taps for arg in ('--tap', str(key))], check=True)
                 image = path.read_bytes()
                 assert names == [image[108:112], image[228:232]]
-                if end == ENTER:
-                    assert names[player] == b'PLC' + bytes(1)
+                expected = (b'PLC', (b'PL1', b'PL2')[player], b'ABC')
+                assert names[player] == expected[case] + bytes(1)
         for index, taps in enumerate(paths + [paths[5]]):
             no_disc = index == len(paths)
             cmd = [args.binary, '--trace-out', trace]

@@ -62,7 +62,7 @@ def main():
             if mode:
                 taps += [DOWN] * track + [ENTER]
             if index == 11:
-                taps = [ENTER, UP, ENTER, ENTER]
+                taps = [ENTER, UP, ENTER, UP, ENTER]
             output = folder / f'{index}.btz'
             command = [args.binary, '--settings-in', source, '--settings-out', output, '--trace-out', trace,
                        '--ticks', str(len(taps) * 2 + 410)]

@@ -120,6 +120,7 @@ bool Engine::draw_menu(u32 elapsed_ms) {
         return true;
     };
     const int lang = m.values[24][0];
+    const auto& messages = menu_data::messages[lang];
     if (page != 24 && page != 7 && page != 8 && page != 15 && page != 21 && page != 14)
         blit(g.logo, 173, 57, 0, 75, 2);
     const auto& settings = m.saved_settings();
@@ -136,7 +137,7 @@ bool Engine::draw_menu(u32 elapsed_ms) {
         blit(g.selection, 255, 74, 0, 32, 122);
         if (!draw_menu_models(elapsed_ms)) return false;
         if (m.selections[23] == 1 && !m.selections[20] &&
-            !draw(-1, 192, 4, page == 17 ? "PLAYER 1, SELECT YOUR CAR" : "PLAYER 2, SELECT YOUR CAR"))
+            !draw(-1, 192, 4, messages.cars[17 - page]))
             return false;
     } else if (page == 15) {
         for (int i = 0; i < m.course_count(); ++i)
@@ -148,15 +149,16 @@ bool Engine::draw_menu(u32 elapsed_ms) {
     } else if (page == 14) {
         if (!draw(-1, 90, 3, "NETWORK GAME")) return false;
     } else if (page >= 3 && page <= 6) {
-        if (!draw(-1, 90, 3, page < 5 ? "JOYSTICK CALIB" : "PEDALS CALIB")) return false;
+        auto lines = page < 5 ? messages.joystick : messages.pedals;
+        for (int i = 0; i < (page < 5 ? 4 : 5); ++i)
+            if (!draw(-1, 70 + i * 19, 3, lines[i])) return false;
     } else {
         int id = page <= 2 ? 0 : page == 8 || page == 13 ? page - 1 : page;
         auto& pages = menu_data::labels[lang];
         auto layout = std::ranges::find(pages, id, &menu_data::PageLabels::page);
         if (layout == std::end(pages)) return false;
         if (page <= 2) {
-            constexpr const char* questions[] = {"QUIT?", "RESTORE SETTINGS?", "RESET GHOST CAR?"};
-            if (!draw(-1, 78, 3, questions[page])) return false;
+            if (!draw(-1, 70, 3, messages.questions[page])) return false;
         }
         int i = 0;
         for (auto& row : layout->rows) {
@@ -167,20 +169,22 @@ bool Engine::draw_menu(u32 elapsed_ms) {
                 int offset = m.values[page][i] + (page == 11 && i == 2);
                 if (!draw(160 + row.value_x, y, 2 + font, choice(row.choices, offset))) return false;
             } else if (id == 7) {
-                if (!draw(218, y, 2 + font, m.binding_key && i == m.selected_item ? "?" :
-                          std::to_string(settings.key_bindings[page - 7][i])))
-                    return false;
+                const auto label = m.binding_key && i == m.selected_item
+                    ? "|" : menu_data::key_names[settings.key_bindings[page - 7][i]];
+                if (!draw(176, y, 2 + font, label)) return false;
             } else if (id == 12 && i == 0) {
-                const auto& name = m.editing_name ? m.draft_name : page == 12 ? settings.player1_custom_name : settings.player2_custom_name;
-                if (!draw(174, y, 2 + font,
-                          {name.data(), std::size_t(std::ranges::find(name, 0) - name.begin())}))
-                    return false;
+                const auto& saved = page == 12 ? settings.player1_custom_name : settings.player2_custom_name;
+                const auto& name = m.editing_name ? m.draft_name : saved;
+                std::string label(name.begin(), std::ranges::find(name, 0));
+                if (m.editing_name) label += '|';
+                if (!draw(174, y, 2 + font, label)) return false;
             } else if (id == 21 && i == 0) {
                 if (!draw(133, y, 2 + font, courses[m.values[page][0]])) return false;
             }
             ++i;
         }
     }
+    if (m.key_conflict && !draw(-1, 90, 1, messages.conflict)) return false;
     if (page == 21) {
         const auto& scores = settings.track_records[m.values[21][0]][m.values[21][1]];
         for (int i = 0; i < 5; ++i) {

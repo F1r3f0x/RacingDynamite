@@ -441,7 +441,7 @@ python ../run-build-scratch.py -- uv run --frozen python -B port/tests/replay_me
 The [Windows replay](../port/tests/replay_menu.py) builds paths from the
 25 retail route rows and exercises seven additional sequences. It compares
 page, selection, depth, selected numeric value and forward route callback
-over 716 ticks, including a repeat without a disc. The Windows test runs
+over 720 ticks, including a repeat without a disc. The Windows test runs
 the CD limit branch of `Menu_DrawPageFrame` before the controls. The
 selector wraps to eight with the disc and seven without it. The offline lobby blocks progression. The comparison uses
 the original control loop, page transitions and non-root page key handler
@@ -1536,8 +1536,16 @@ python ../run-build-scratch.py -- uv run --frozen python -B port/tests/replay_pa
 
 The [page test](../port/tests/replay_pages.py) checks palette bytes,
 nontransparent sprite pixels, selection changes and overwrite protection.
-Page slides, editor pages, confirmation captions and
-network screens are incomplete. The keyboard page displays scan codes.
+The [keyboard editor](../port/core/src/menu/controls.cpp) uses
+[reserved keys](../decomp/src/menu.c#L6421) and checks [both players](../decomp/src/menu.c#L6061)
+for conflicts. The menu replay compares ten assignments and six name edits
+including Backspace and Escape. Key labels, capture cursors, calibration
+messages and confirmation headings use [Windows strings](../port/core/src/menu/labels.hpp).
+The original calibration instructions refer to the Windows control panel.
+The [page defaults](../decomp/src/menu.c#L14470) put the cursor on No
+before entering a confirmation. The page replay checks a 160-tick wait
+at language selection and compares the subsequent animation with immediate
+confirmation. Page slides and network sessions remain incomplete.
 Page navigation comparisons do not establish Windows framebuffer parity.
 
 #### Animated menu backdrop

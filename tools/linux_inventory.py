@@ -19,6 +19,13 @@ GROUPS = {
     'network': 'network network_transport',
 }
 REVIEWS = {
+    'Menu_InitConfiguration': ('partial', 'menu/settings.cpp', 'settings'),
+    'Menu_Tick': ('partial', 'engine.cpp', 'menu intro'),
+    'Menu_DrawPageBackground': ('partial', 'menu/draw.cpp', 'menu_panels'),
+    'Menu_DrawPageWidgets': ('partial', 'menu/draw.cpp', 'pages'),
+    'Menu_DrawWidgetElement': ('partial', 'menu/draw.cpp', 'pages'),
+    'Menu_TransitionPage': ('partial', 'menu/controls.cpp', 'menu'),
+    'Menu_ProcessPageKey': ('partial', 'menu/controls.cpp', 'menu'),
     'Menu_DrawPageFrame': ('partial', 'menu/draw.cpp', 'pages backdrop'),
     'Menu_ProcessControls': ('partial', 'menu/controls.cpp', 'menu'),
     'Menu_ApplySettings': ('partial', 'menu/settings.cpp', 'race_start'),

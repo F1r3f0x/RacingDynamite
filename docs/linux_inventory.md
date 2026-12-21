@@ -16,10 +16,10 @@ below separate from whole-function credit.
 
 | Phase | Player behavior | State | Portable code | Evidence and remaining check |
 |---|---|---|---|---|
-| 7 | Flags stay black until confirmation | Partial | menu/draw.cpp | pages checks black pixels. Check a delayed confirmation and the first animation frame |
+| 7 | Flags stay black until confirmation | Partial | menu/draw.cpp | pages checks a 160-tick wait and compares playback after immediate and delayed confirmation |
 | 7 | Movie decoding and menu scene playback | Partial | menu/intro.cpp, menu/backdrop.cpp | intro, backdrop. Compare the composed fade and audio timing |
 | 7 | Enter, C, Enter changes either default name to PLC and Escape cancels | Verified | menu/controls.cpp | menu compares both names to the original input routine |
-| 7 | Key editor and device selection | Partial | menu/controls.cpp | Compare accepted keys, conflicts, labels and physical calibration |
+| 7 | Key editor and device selection | Partial | menu/controls.cpp | menu compares reserved keys and cross-player conflicts. Verify labels and physical calibration |
 | 7 | Course locks and car availability | Partial | menu/settings.cpp, menu/controls.cpp | pages, models, race_start. Earn tiers in live championships and reload |
 | 7 | Restore defaults and clear ghost | Partial | engine.cpp | Exercise both choices and inspect subsequent saves |
 | 7 | Resolution and viewport size | Partial | race/camera.cpp | video_modes checks all 24 HUD choices, dimensions and decreasing area. Compare exact viewport edges |

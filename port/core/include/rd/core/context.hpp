@@ -233,6 +233,7 @@ struct MenuState {
     bool editing_name = false;
     std::array<char, 15> draft_name{};
     bool binding_key = false;
+    int key_conflict = 0;
     const formats::BtzSettings& saved_settings() const { return settings_; }
     bool load_settings(std::span<const u8> bytes);
     void sync_unlocks(const formats::BtzSettings& source);

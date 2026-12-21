@@ -63,6 +63,8 @@ void MenuState::transition(bool forward) {
             }
             page_history[++depth] = dest;
             active_page = dest;
+            // Menu_DrawPageFrame resets each confirmation to No while off-page.
+            if (dest <= 2) selections[dest] = 1;
             break;
         }
     }
@@ -125,11 +127,27 @@ void MenuState::apply_action(i32 action) {
 
 void MenuState::process_controls(input::InputState& input) {
     callback = 0;
+    if (key_conflict && (key_conflict += 27) > 1100) key_conflict = 0;
     // g_menuResourceKeys maps scan codes to signed actions. Consume flags in scan order.
     for (i32 scan = 0; scan < 256; ++scan) {
         if (!input.consume_press(static_cast<u8>(scan))) continue;
         if (binding_key) {
-            if (scan != 1) settings_.key_bindings[active_page - 7][selected_item] = static_cast<u8>(scan);
+            // Menu_ProcessPageKey checks both drivers before the editor consumes
+            // a scan. The reserved keys stay in capture mode.
+            if (scan == 1 || scan == 12 || scan == 13 || scan == 25 || (scan >= 59 && scan <= 68) ||
+                scan == 74 || scan == 78 || scan == 87 || scan == 88)
+                continue;
+            auto& target = settings_.key_bindings[active_page - 7][selected_item];
+            bool conflict = false;
+            for (auto& driver : settings_.key_bindings)
+                for (auto& mapped : driver)
+                    if (&mapped != &target && mapped == scan) conflict = true;
+            if (conflict) {
+                key_conflict = 1;
+                continue;
+            }
+            key_conflict = 0;
+            target = static_cast<u8>(scan);
             binding_key = false;
             continue;
         }
@@ -171,6 +189,16 @@ void MenuState::process_controls(input::InputState& input) {
                 }
                 continue;
             }
+        }
+        if (active_page == 16 && scan != 1 && scan != 14 && scan != 28 && scan != 156 &&
+            scan != 200 && scan != 203 && scan != 205 && scan != 208) {
+            constexpr int directions[] = {-3, 3, -1, 1};
+            for (int i = 0; i < 4; ++i)
+                if (scan == settings_.key_bindings[1][i]) {
+                    apply_action(directions[i]);
+                    break;
+                }
+            continue;
         }
         switch (scan) {
         case 1:

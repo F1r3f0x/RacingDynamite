@@ -34,6 +34,16 @@ def main(folder):
             if b:
                 assert pixels[(y+i//width)*320+x+i%width] == b, (name, index, i)
 
+    # Waiting for the language selection must not consume any scene frames.
+    def delayed(ticks, confirm=None):
+        args = [] if confirm is None else ['--hold', str(ENTER), str(confirm), str(confirm + 1)]
+        subprocess.run([BINARY, '--ticks', str(ticks), '--frame-out', path, *args], check=True)
+        pixels = path.read_bytes()[786:]
+        path.unlink()
+        return pixels
+
+    assert delayed(160) == delayed(1)
+    assert delayed(180, 160) == delayed(20, 0)
     languages = set()
     for n, selected in enumerate([0, 2, 3, 4]):
         keys = [RIGHT]*n
