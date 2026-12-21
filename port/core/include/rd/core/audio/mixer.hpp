@@ -27,6 +27,7 @@ class AudioEngine {
     bool adjust(u32 handle, u32 frequency, i32 volume);
     bool stop(u32 handle);
     bool set_master_volume(i32 volume);
+    void discard_pending_frames() { cursor_ = buffer_.size(); }
     // Pull complete stereo frames. Voice changes take effect at the next mixer tick.
     void mix_frames(std::span<i16> stereo);
     std::span<const u8> active_slots() const { return {active_.data(), count_}; }

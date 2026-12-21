@@ -76,7 +76,7 @@ REVIEWS = {
     'Menu_InitDisplayMode': ('partial', 'engine.cpp', 'intro menu'),
     'Menu_FlipScreen': ('partial', 'engine.cpp', 'intro menu'),
     'Menu_GetDeltaTime': ('verified', 'port/menu_preview.py', 'preview_clock intro backdrop models music test_phase7_camera.cpp'),
-    'Menu_Shutdown': ('partial', 'engine.cpp', 'intro menu'),
+    'Menu_Shutdown': ('partial', 'engine.cpp', 'intro menu test_phase6_audio.cpp test_sdl.cpp'),
     'Menu_InitRasterizer': ('partial', 'menu/backdrop.cpp', 'backdrop'),
     'Menu_ExecuteRasterCommands': ('partial', 'menu/backdrop.cpp', 'backdrop'),
     'Menu_InitSceneResources': ('partial', 'menu/backdrop.cpp', 'backdrop'),
@@ -146,10 +146,10 @@ REVIEWS = {
     'Input_DispatchKeyNative': ('partial', 'input/input.cpp', 'input joystick test_phase6_input.cpp'),
     'Input_QueueCharacterNative': ('partial', 'input/input.cpp', 'input joystick test_phase6_input.cpp'),
     'Input_MatchCheatCode': ('partial', 'input/input.cpp', 'input joystick test_phase6_input.cpp'),
-    'Audio_SilenceOutputThunk': ('missing', 'port/backends/sdl3/sdl_backend.cpp', ''),
+    'Audio_SilenceOutputThunk': ('partial', 'engine.cpp', 'test_phase6_audio.cpp intro'),
     'Audio_SuspendSound': ('missing', 'port/backends/sdl3/sdl_backend.cpp', ''),
     'Audio_ResumeSound': ('missing', 'port/backends/sdl3/sdl_backend.cpp', ''),
-    'Audio_SilenceDirectSoundBuffer': ('missing', 'port/backends/sdl3/sdl_backend.cpp', ''),
+    'Audio_SilenceDirectSoundBuffer': ('partial', 'port/backends/sdl3/sdl_backend.cpp', 'test_sdl.cpp sdl'),
     'Audio_LockDirectSoundBuffer': ('missing', 'port/backends/sdl3/sdl_backend.cpp', ''),
     'Audio_UnlockDirectSoundBuffer': ('missing', 'port/backends/sdl3/sdl_backend.cpp', ''),
     'Audio_InitDirectSound': ('partial', 'port/backends/sdl3/sdl_backend.cpp', 'sdl test_sdl.cpp'),
@@ -180,7 +180,7 @@ REVIEWS = {
     'Audio_LoadRawSample': ('partial', 'formats/audio_formats.cpp', 'test_phase4_formats.cpp'),
     'Audio_LoadWavSample': ('partial', 'formats/audio_formats.cpp', 'test_phase4_formats.cpp'),
     'Audio_LoadSampleGroup': ('partial', 'formats/audio_formats.cpp', 'test_phase4_formats.cpp test_phase6_audio.cpp sound'),
-    'Audio_LoadSampleBank': ('partial', 'formats/audio_formats.cpp', 'test_phase4_formats.cpp'),
+    'Audio_LoadSampleBank': ('partial', 'audio/sample_banks.cpp', 'test_phase4_formats.cpp test_phase6_audio.cpp'),
     'Audio_ConvertSampleSign': ('partial', 'formats/audio_formats.cpp', 'test_phase4_formats.cpp'),
     'Audio_BuildSampleEnvelope': ('partial', 'formats/audio_formats.cpp', 'test_phase4_formats.cpp'),
     'Audio_InitSampleBanks': ('verified', 'audio/sample_banks.cpp', 'sample_banks test_phase6_audio.cpp'),
@@ -631,8 +631,8 @@ REVIEWS = {
     'Vec3d_ScaleMul': ('partial', 'math/vec3.cpp', 'math'),
     'Vec3d_Subtract': ('partial', 'math/vec3.cpp', 'math'),
     'Vec3d_Add': ('partial', 'math/vec3.cpp', 'math'),
-    'Menu_PlaySound': ('partial', 'engine.cpp', 'sound intro'),
-    'Menu_InitAudio': ('partial', 'engine.cpp', 'sound'),
+    'Menu_PlaySound': ('verified', 'port/menu_audio.py', 'menu_audio sound intro test_phase6_audio.cpp'),
+    'Menu_InitAudio': ('partial', 'engine.cpp', 'sound test_phase6_audio.cpp sdl'),
     'Menu_UpdateAudio': ('partial', 'engine.cpp', 'music'),
     'Menu_PollAudio': ('partial', 'engine.cpp', 'music'),
     'Menu_CdpOpenFile': ('partial', 'formats/cdp_video.cpp', 'intro'),
@@ -816,7 +816,7 @@ def inventory():
     from port.menu_transition import FUNCTIONS as transitions
     from port.game_time import FUNCTIONS as clocks
     from port.sample_banks import FUNCTIONS as banks
-    extracted = set(banks) | set(clocks) | set(transitions) | set(menu_panels) | set(ghost_capture) | set(obstacle_math) | set(weather_c) | set(pause_c)
+    extracted = {'Menu_PlaySound'} | set(banks) | set(clocks) | set(transitions) | set(menu_panels) | set(ghost_capture) | set(obstacle_math) | set(weather_c) | set(pause_c)
     cmake = (ROOT / 'port/CMakeLists.txt').read_text()
     cmake_owners = re.findall(r'^\s*\.\./decomp/src/(\w+)\.c$', cmake, re.M)
     if sorted(C_OWNERS) != sorted(cmake_owners):

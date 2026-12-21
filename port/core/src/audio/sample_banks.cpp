@@ -59,6 +59,24 @@ void SampleBanks::clear() {
     if (storage_) storage_->Audio_FreeAllSampleBanks();
 }
 
+bool SampleBanks::load_bank(const hal::IFileSystem& fs, std::string_view path, int bank) {
+    if (!valid(bank)) return false;
+    erase_bank(bank);
+    std::vector<formats::SoundBankGroup> groups;
+    if (!formats::load_sample_bank(fs, path, groups)) return false;
+    for (auto& group : groups) {
+        // Audio_LoadSampleBank continues after a child error. A second
+        // directory with the same numeric prefix replaces the entire group.
+        if (!valid(bank, group.group_index)) continue;
+        erase_group(bank, group.group_index);
+        for (auto& entry : group.samples) {
+            auto sample = std::make_shared<formats::SoundSampleData>(std::move(entry.sample));
+            if (!store(bank, group.group_index, entry.slot_index, std::move(sample))) break;
+        }
+    }
+    return true;
+}
+
 bool SampleBanks::load_group(const hal::IFileSystem& fs, std::string_view path, int bank, int group) {
     if (!valid(bank, group)) return false;
     erase_group(bank, group);

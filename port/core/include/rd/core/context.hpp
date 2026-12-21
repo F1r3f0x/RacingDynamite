@@ -738,7 +738,7 @@ struct EngineContext {
     GameCoreState game{};
     MenuState menu{};
     MenuIntro intro{};
-    std::array<RaceSounds::Sample, 3> menu_samples{};
+    audio::SampleBanks menu_samples;
     MenuGraphics menu_graphics{};
     SurfaceState primary_surface{};
     gfx::ColorState color{};

@@ -47,6 +47,8 @@ private:
     bool draw_menu(double delta);
     bool draw_screen_corners(std::span<const u8> lookup);
     bool draw_menu_models(double delta);
+    void silence_output();
+    u32 play_menu_sound(int slot, int volume, int frequency);
     bool update_intro(double delta);
     bool process_pause();
     bool draw_pause();

@@ -13,6 +13,7 @@ class SampleBanks {
     SampleBanks(SampleBanks&&) noexcept;
     SampleBanks& operator=(SampleBanks&&) noexcept;
 
+    bool load_bank(const hal::IFileSystem&, std::string_view path, int bank);
     bool load_group(const hal::IFileSystem&, std::string_view path, int bank, int group);
     bool store(int bank, int group, int slot, Sample sample);
     Sample get(int bank, int group, int slot) const;

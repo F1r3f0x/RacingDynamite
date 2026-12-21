@@ -1,5 +1,6 @@
 #include "race/viewport.h"
 #include <rd/core/engine.hpp>
+#include <rd/core/audio/menu_audio.h>
 #include <rd/core/gfx/transition.hpp>
 #include <algorithm>
 #include <rd/core/foundation/random.hpp>
@@ -114,6 +115,7 @@ void Engine::update_menu_music(double delta) {
     const int mode = menu.values[11][2];
     if (cd.menu_mode == mode && (!poll || ctx_.services.cd_audio->is_playing())) return;
     cd.menu_mode = mode;
+    silence_output();
     if (!check_cd_media_present() || !init_cd_tracks()) return;
     int track = mode ? mode : 7;
     if (mode == -1) {
@@ -225,6 +227,23 @@ bool Engine::render_race_frame() {
     return true;
 }
 
+void Engine::silence_output() {
+    ctx_.mixer.discard_pending_frames();
+    if (ctx_.services.audio) ctx_.services.audio->discard_queued_audio();
+}
+
+u32 Engine::play_menu_sound(int slot, int volume, int frequency) {
+    auto submit = [](void* data, const RdMenuRequest* r) -> i32 {
+        auto& ctx = *static_cast<EngineContext*>(data);
+        auto sample = ctx.menu_samples.get(r->bank_index, r->group_index, r->sample_index);
+        return i32(ctx.mixer.play(sample, {r->volume, u32(r->frequency), r->loop_remaining,
+                                          r->priority_bias, r->retention_mode}));
+    };
+    const bool enabled = ctx_.services.audio && ctx_.menu.values[11][1];
+    const auto handle = rd_menu_play_sound(enabled, 0, slot, volume, frequency, submit, &ctx_);
+    return handle < 0 ? 0 : u32(handle);
+}
+
 bool Engine::tick() {
     if (!initialized_ && !init()) {
         return false;
@@ -253,6 +272,10 @@ bool Engine::tick() {
         !ctx_.game.race_load_stage) {
         ctx_.game.main_state = 0;
         ctx_.game.menu_state = 1;
+        if (ctx_.services.audio && ctx_.services.vfs) {
+            ctx_.menu_samples.load_bank(*ctx_.services.vfs, "BALTAZAR/DATA/SOUND", 0);
+            ctx_.mixer.set_master_volume(0xffff);
+        }
         // Prime both timestamps on entry so a race never counts as menu time.
         rd_menu_delta(i32(previous), &menu_time_);
         rd_preview_delta(i32(previous), &control_time_);
@@ -341,27 +364,15 @@ bool Engine::tick() {
             const auto page = menu.active_page;
             if (ctx_.cd.track_count > 0) menu.cd_track_limit = std::min(25, ctx_.cd.track_count);
             menu.process_controls(ctx_.input, 1 + int(std::max(-1., control_delta)));
-            if (ctx_.services.audio && ctx_.services.vfs && menu.values[11][1]) {
-                constexpr const char* files[] = {"0_SEL.WAV", "1_FLIP.WAV", "2_NO.WAV"};
-                for (auto [slot, volume] : menu.sound_events) {
-                    auto& sample = ctx_.menu_samples[slot];
-                    if (!sample) {
-                        const auto path = std::string("BALTAZAR/DATA/SOUND/0_GRP0/") + files[slot];
-                        std::vector<u8> bytes;
-                        auto sound = std::make_shared<formats::SoundSampleData>();
-                        if (!ctx_.services.vfs->read_file(path, bytes) ||
-                            !formats::decode_wav_sample(bytes, *sound)) {
-                            ctx_.world.load_error = path;
-                            return false;
-                        }
-                        sample = std::move(sound);
-                    }
-                    ctx_.mixer.set_master_volume(menu.values[11][1] * 6550);
-                    ctx_.mixer.play(sample, {volume, 22000});
+            for (auto [slot, volume] : menu.sound_events)
+                play_menu_sound(slot, volume, 22000);
+            if (page == 24 && menu.active_page == 23) {
+                if (ctx_.intro.requested) {
+                    if (!update_intro(0)) return false;
+                } else {
+                    ctx_.menu_samples.erase(0, 0, 3);
                 }
             }
-            if (ctx_.intro.requested && page == 24 && menu.active_page == 23 && !update_intro(0))
-                return false;
             if (menu.callback == 5) {
                 best_trials_ = {};
                 last_saved_track_ = -1;
@@ -383,6 +394,8 @@ bool Engine::tick() {
                 menu.pending_callback = 0;
             }
         }
+        if (ctx_.services.audio && !ctx_.game.race_load_stage)
+            ctx_.mixer.set_master_volume(menu.values[11][1] * 6553);
         if (!menu.exit_requested && !ctx_.game.race_load_stage)
             update_menu_music(frame_delta);
         if (ctx_.services.vfs && !ctx_.intro.elapsed && !menu.exit_requested && !ctx_.game.race_load_stage &&
@@ -420,7 +433,9 @@ void Engine::shutdown() {
     ctx_.input = input::InputState{};
     ctx_.lisa.free_engine_memory();
     ctx_.world = RaceWorldState{};
+    silence_output();
     ctx_.mixer = audio::AudioEngine{};
+    ctx_.menu_samples.clear();
     stop_cd();
     ctx_.platform.native_stage = 2;
     ctx_.platform.shutdown_guard = 1;

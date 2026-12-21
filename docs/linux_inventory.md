@@ -375,6 +375,25 @@ releases a reference so a playing voice can finish after slot replacement.
 The [native tests](../port/tests/test_phase6_audio.cpp) exercise that lifetime
 and the retail samples. Allocation failures and final device output remain
 outside this comparison.
+
+### Menu and intro audio
+
+The [menu adapter](../port/menu_audio.py) compiles Menu_PlaySound from menu.c.
+The [Windows comparison](../port/tests/replay_menu_audio.py) checks all eight
+request fields, the returned handle and disabled playback across 324 calls.
+It stops at Audio_PlaySoundRequest. Linux loads the menu bank at entry.
+The intro plays slot 3 twice. Both voices stop on skip or completion and
+the slot is released. Menu_Tick scales the effects slider by 6553. Race
+settings multiply the same slider by ten before Race_InitSoundSystem
+multiplies by 655.
+
+The [engine test](../port/tests/test_phase6_audio.cpp) mutes and restores
+the intro, skips with a partially consumed mixer tick, and checks bank
+teardown and reinitialization. The [SDL test](../port/tests/test_sdl.cpp)
+checks that pending PCM leaves the queue. SDL shares one stream for music
+and effects. DirectSound buffer selection, physical device latency and the
+missing sound card prompt remain unverified.
+
 The file-backed CD player supports track ranges and seeking. Physical disc
 eject and MCI text commands are outside that implementation.
 

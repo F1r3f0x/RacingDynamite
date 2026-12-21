@@ -4,6 +4,7 @@
 #include <fstream>
 #include <iostream>
 #include <rd/core/engine.hpp>
+#include <rd/core/audio/menu_audio.h>
 #include <stdexcept>
 
 namespace {
@@ -167,9 +168,65 @@ void retail_samples() {
 }
 
 struct CdOutput final : hal::IAudioOutput {
+    int discarded = 0;
+    void discard_queued_audio() override { ++discarded; }
     u32 sample_rate() const noexcept override { return 44100; }
     void submit_pcm_s16(std::span<const i16>) override {}
 };
+
+void menu_lifetime() {
+    if (!std::filesystem::is_directory("build/port-assets/data")) return;
+    headless::PosixCaseInsensitiveVfs files("build/port-assets/data");
+    headless::FixedStepClock clock(16);
+    headless::HeadlessInputSource keys;
+    CdOutput output;
+    EngineContext ctx;
+    ctx.services.clock = &clock;
+    ctx.services.audio = &output;
+    ctx.services.input = &keys;
+    ctx.services.vfs = &files;
+    Engine engine(ctx);
+    CHECK(engine.init());
+    ctx.intro.requested = true;
+    CHECK(engine.tick());
+    auto& banks = ctx.menu_samples;
+    for (int slot = 0; slot < 4; ++slot) CHECK(banks.get(0, 0, slot));
+    CHECK(!banks.load_bank(files, "BALTAZAR/DATA/SOUND", 8));
+    std::weak_ptr<const Sample> intro = banks.get(0, 0, 3);
+    auto tick = [&] { clock.advance(); CHECK(engine.tick()); };
+    keys.push_key({28, true});
+    tick();
+    keys.push_key({28, false});
+    for (int i = 0; i < 90 && !ctx.intro.started; ++i) tick();
+    CHECK(ctx.intro.started && ctx.mixer.active_slots().size() == 2);
+    for (auto handle : ctx.intro.voices) {
+        auto v = ctx.mixer.resolve(handle);
+        CHECK(v && v->sample == intro.lock() && v->volume == 65000 && v->frequency == 22050);
+    }
+    std::vector<i16> pcm(2 * ctx.mixer.tick_frames());
+    ctx.menu.values[11][1] = 0;
+    tick();
+    engine.mix_audio(pcm);
+    CHECK(std::ranges::all_of(pcm, [](auto sample) { return !sample; }));
+    ctx.menu.values[11][1] = 10;
+    tick();
+    for (int i = 0; i < 200; ++i) {
+        engine.mix_audio(pcm);
+        if (std::ranges::any_of(pcm, [](auto sample) { return sample != 0; })) break;
+    }
+    CHECK(std::ranges::any_of(pcm, [](auto sample) { return sample != 0; }));
+    engine.mix_audio(std::span(pcm).first(2));
+    keys.push_key({1, true});
+    tick();
+    CHECK(output.discarded == 1 && !banks.get(0, 0, 3));
+    engine.mix_audio(pcm);
+    CHECK(std::ranges::all_of(pcm, [](auto sample) { return !sample; }));
+    CHECK(intro.expired() && banks.get(0, 0, 0));
+    engine.shutdown();
+    CHECK(!banks.get(0, 0, 0));
+    CHECK(engine.init() && engine.tick() && banks.get(0, 0, 3));
+    engine.shutdown();
+}
 
 constexpr auto toc = "build/port-assets/toc.json";
 
@@ -407,6 +464,18 @@ void bank_lifetime() {
 } // namespace
 
 int main(int argc, char** argv) {
+    if (argc == 2 && std::string_view(argv[1]) == "--menu-audio") {
+        auto submit = [](void*, const RdMenuRequest* r) -> i32 {
+            std::cout << r->bank_index << ' ' << r->group_index << ' ' << r->sample_index << ' '
+                      << r->loop_remaining << ' ' << r->volume << ' ' << r->frequency << ' '
+                      << r->priority_bias << ' ' << r->retention_mode << ' ';
+            return 0x123456;
+        };
+        int enabled, group, slot, volume, frequency;
+        while (std::cin >> enabled >> group >> slot >> volume >> frequency)
+            std::cout << rd_menu_play_sound(enabled, group, slot, volume, frequency, submit, nullptr) << '\n';
+        return 0;
+    }
     if (argc == 2 && std::string_view(argv[1]) == "--banks") {
         bank_sequence();
         return 0;
@@ -429,6 +498,7 @@ int main(int argc, char** argv) {
     }
     CHECK(argc == 1);
     bank_lifetime();
+    menu_lifetime();
     adjust_loop();
     cd_playback();
     CHECK(ticks(22050, 2, false) == 2148116275u);

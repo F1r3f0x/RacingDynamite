@@ -84,6 +84,8 @@ bool Engine::start_race(const formats::BtzSettings& s, bool viewer) {
     if (!viewer) select_race_music();
     ctx_.game.num_racers = s.num_racers;
     ctx_.game.championship_credits = 3;
+    if (ctx_.game.menu_state) silence_output();
+    ctx_.menu_samples.clear();
     ctx_.game.menu_state = 0;
     ctx_.game.race_load_stage = 1;
     return true;

@@ -50,6 +50,11 @@ void trial(const char* path, double seconds, bool finished) {
 void test() {
     rd::sdl::Backend backend;
     check(backend.open());
+    std::vector<rd::i16> sound(88200, 2000);
+    backend.submit_pcm_s16(sound);
+    check(backend.queued_audio_bytes() > 0);
+    backend.discard_queued_audio();
+    check(backend.queued_audio_bytes() == 0);
     // Ignore any physical controllers already present on this machine.
     SDL_FlushEvent(SDL_EVENT_JOYSTICK_ADDED);
     SDL_Event event{};

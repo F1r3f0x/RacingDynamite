@@ -34,6 +34,8 @@ public:
     virtual ~IAudioOutput() = default;
 
     virtual u32 sample_rate() const noexcept = 0;
+    // File sinks have no pending device queue.
+    virtual void discard_queued_audio() {}
     virtual void submit_pcm_s16(std::span<const i16> interleaved_stereo) = 0;
 };
 

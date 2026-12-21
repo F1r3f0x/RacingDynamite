@@ -190,9 +190,17 @@ void Backend::submit_pcm_s16(std::span<const i16> pcm) {
     require(SDL_PutAudioStreamData(stream_, pcm.data(), int(pcm.size_bytes())));
 }
 
+void Backend::discard_queued_audio() {
+    if (stream_) require(SDL_ClearAudioStream(stream_));
+}
+
+int Backend::queued_audio_bytes() const {
+    return SDL_GetAudioStreamQueued(stream_);
+}
+
 void Backend::fill_audio(Engine& engine) {
     // Keep the mutable mixer and CD decoder on the simulation thread.
-    const auto queued = SDL_GetAudioStreamQueued(stream_);
+    const auto queued = queued_audio_bytes();
     require(queued >= 0);
     std::array<i16, 4096> samples;
     const int missing = int(samples.size()) - queued / int(sizeof(i16));

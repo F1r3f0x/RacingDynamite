@@ -48,19 +48,8 @@ bool Engine::update_intro(double delta) {
     }
     if (t + delta >= 28.8 && t < 1278. && !v.started) {
         v.started = true;
-        if (ctx_.services.audio && ctx_.menu.values[11][1]) {
-            constexpr auto bank = "BALTAZAR/DATA/SOUND/0_GRP0";
-            std::vector<formats::SoundGroupEntry> entries;
-            if (!formats::load_sample_group(*fs, bank, entries)) return fail(bank);
-            auto it = std::ranges::find(entries, 3, &formats::SoundGroupEntry::slot_index);
-            if (it == entries.end()) return fail(bank);
-            auto sample = std::make_shared<formats::SoundSampleData>(std::move(it->sample));
-            ctx_.mixer.set_master_volume(ctx_.menu.values[11][1] * 6550);
-            for (auto& handle : v.voices) {
-                handle = ctx_.mixer.play(sample, {65000, 22050});
-                if (!handle) return fail(bank);
-            }
-        }
+        for (auto& handle : v.voices)
+            handle = play_menu_sound(3, 65000, 22050);
     }
     for (int i = 0; !skipped && i <= int(delta); ++i) {
         const double step = i == int(delta) ? delta - i : 1.;
@@ -91,6 +80,8 @@ bool Engine::update_intro(double delta) {
             if (handle) ctx_.mixer.stop(handle);
             handle = 0;
         }
+        silence_output();
+        ctx_.menu_samples.erase(0, 0, 3);
     }
     if (t >= 1306.8) {
         if (t < 1335.6)
