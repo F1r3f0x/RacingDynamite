@@ -172,7 +172,10 @@ def main():
                 actual = path.read_bytes()[383:399]
                 assert bindings == actual, (player, scan, bindings, actual)
                 assert actual[8*player] == (30 if scan == 30 else 32)
-            for case, edit in enumerate(([46, ENTER], [46, BACK], [14, 14, 14, 30, 48, 46, ENTER])):
+            for case, edit in enumerate((
+                    [46, ENTER], [46, BACK], [14, 14, 14, 30, 48, 46, ENTER],
+                    [14, 14, ENTER], [14, 14, 14, 14, ENTER],
+                    [14, 14, 14, 57, 26, 83, ENTER], [14, 14, 14, 71, 79, 78, ENTER])):
                 taps = settings + [DOWN]*(3+player) + [ENTER, ENTER] + edit
                 names = []
                 list(reference(pe, taps, 8, names))
@@ -180,8 +183,9 @@ def main():
                 subprocess.run([args.binary, '--settings-out', path, '--ticks', str(2*len(taps)),
                                 *key_args(taps)], check=True)
                 image = path.read_bytes()
-                assert names == [image[108:112], image[228:232]]
-                expected = (b'PLC', (b'PL1', b'PL2')[player], b'ABC')
+                assert names == [image[108:112], image[228:232]], (player, edit, names, image[108:112], image[228:232])
+                expected = (b'PLC', (b'PL1', b'PL2')[player], b'ABC', b'P\0' + bytes([49 + player]),
+                            b'\0L' + bytes([49 + player]), b' {.', b'71+')
                 assert names[player] == expected[case] + bytes(1)
         for index, taps in enumerate(paths + [paths[5]]):
             no_disc = index == len(paths)

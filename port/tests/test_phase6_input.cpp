@@ -182,6 +182,43 @@ void menu_codes() {
     CHECK(fresh.available_cars == 7);
 }
 
+void preview_history() {
+    MenuState menu;
+    input::InputState state;
+    HeadlessInputSource source;
+    u32 now = 0;
+    auto tap = [&](u8 scan) {
+        for (bool pressed : {true, false}) {
+            source.push_key({scan, pressed});
+            state.poll(source, ++now);
+            menu.process_controls(state, 2.25);
+        }
+        CHECK(menu.preview_state.saved_current_page == u32(menu.active_page));
+        CHECK(menu.preview_state.saved_selection == u32(menu.selected_item));
+        CHECK(menu.preview_state.saved_depth == u32(menu.depth));
+    };
+    tap(28);
+    tap(208);
+    tap(208);
+    tap(28);
+    CHECK(menu.active_page == 22 && menu.preview_state.saved_previous_page == 23);
+    for (int i = 0; i < 3; ++i) tap(208);
+    tap(28);
+    CHECK(menu.active_page == 12 && menu.preview_state.saved_selection_history[2] == 3);
+    tap(28);
+    CHECK(menu.preview_state.saved_editor_mode == 1);
+    tap(1);
+    CHECK(menu.preview_state.saved_editor_mode == 0);
+    // Mutate the per-page default while the player is in the child page.
+    menu.selections[22] = 0;
+    tap(1);
+    CHECK(menu.active_page == 22 && menu.selected_item == 3);
+    CHECK(menu.preview_state.saved_previous_page == 12);
+    CHECK(menu.preview_state.saved_page_history[3] == 12);
+    tap(1);
+    CHECK(menu.active_page == 23 && menu.selected_item == 2);
+}
+
 void keyboard() {
     EngineContext ctx;
     FixedStepClock clock;
@@ -336,6 +373,22 @@ int main(int argc, char** argv) {
         }
         return 0;
     }
+    if (argc == 2 && std::string_view(argv[1]) == "--preview-save") {
+        u32 page, prev, depth, selected, prior, mode;
+        while (std::cin >> page >> prev >> depth >> selected >> prior >> mode) {
+            i32 pages[16], selections[16];
+            for (auto& v : pages) CHECK(std::cin >> v);
+            for (auto& v : selections) CHECK(std::cin >> v);
+            RdPreviewSnapshot result{};
+            rd_preview_save(&result, pages, selections, page, prev, depth, selected, prior, u16(mode));
+            for (auto v : result.saved_page_history) std::cout << v << ' ';
+            for (auto v : result.saved_selection_history) std::cout << v << ' ';
+            std::cout << result.saved_current_page << ' ' << result.saved_previous_page << ' '
+                      << result.saved_depth << ' ' << result.saved_selection << ' '
+                      << result.saved_previous_selection << ' ' << result.saved_editor_mode << '\n';
+        }
+        return 0;
+    }
     if (argc == 2 && std::string_view(argv[1]) == "--preview-clock") {
         i32 now, delay;
         u64 bits;
@@ -343,8 +396,7 @@ int main(int argc, char** argv) {
             double prior = std::bit_cast<double>(bits);
             const auto delta = rd_preview_delta(now, &prior);
             int polls = 0;
-            for (int step = 0; step <= int(std::max(-1., delta)); ++step)
-                polls += rd_preview_step(&delay);
+            rd_preview_controls(delta, &delay, [](void* n) { ++*static_cast<int*>(n); }, &polls);
             std::cout << std::bit_cast<u64>(delta) << ' ' << std::bit_cast<u64>(prior) << ' '
                       << delay << ' ' << polls << '\n';
         }
@@ -366,6 +418,7 @@ int main(int argc, char** argv) {
         replay();
         return 0;
     }
+    preview_history();
     keyboard();
     joystick();
     std::cout << "Input tests passed\n";

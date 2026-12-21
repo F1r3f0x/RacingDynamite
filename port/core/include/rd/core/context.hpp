@@ -237,7 +237,9 @@ struct MenuState {
     i32 cd_track_limit = 7;
     bool exit_requested = false;
     bool championship_enabled = true;
-    std::array<i32, 16> page_history{24};
+    std::array<i32, 16> page_history{24}, selection_history{};
+    RdPreviewSnapshot preview_state{};
+    i32 previous_page = 24, previous_selection = 0;
     std::array<i32, 25> selections{};
     std::array<std::array<i32, 8>, 25> values{};
 
@@ -262,12 +264,14 @@ struct MenuState {
     void sync_records(const formats::BtzSettings& source) { settings_.track_records = source.track_records; }
     SettingsImage export_settings() const;
     formats::BtzSettings apply_settings();
-    void process_controls(input::InputState& input, i32 steps = 1);
+    void process_controls(input::InputState& input, double delta = 0);
 
 private:
     formats::BtzSettings settings_{};
     i32 difficulty_limit_ = 0;
     bool reset_back_ = false;
+    void save_preview();
+    void poll_controls(input::InputState& input);
     void read_defaults(const SettingsImage& image);
     void configure_cars();
     void poll_codes(input::InputState& input);

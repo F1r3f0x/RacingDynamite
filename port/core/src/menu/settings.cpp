@@ -32,6 +32,7 @@ MenuState::MenuState() {
     rd_menu_defaults(image.data());
     read_defaults(image);
     default_records(settings_);
+    save_preview();
 }
 
 void MenuState::read_defaults(const SettingsImage& image) {

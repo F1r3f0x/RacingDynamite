@@ -259,7 +259,7 @@ bool Engine::tick() {
     if (ctx_.services.input) {
         input::MenuDevices pads;
         if (!ctx_.game.in_race && !ctx_.game.race_load_stage) {
-            pads.page = u32(ctx_.menu.active_page);
+            pads.page = ctx_.menu.preview_state.saved_current_page;
             for (int i = 0; i < 2; ++i) pads.enabled[i] = ctx_.menu.values[12 + i][2] > 0;
         }
         ctx_.input.poll(*ctx_.services.input, ctx_.platform.last_frame_time_ms, pads);
@@ -363,7 +363,7 @@ bool Engine::tick() {
         } else if (!menu.pending_callback) {
             const auto page = menu.active_page;
             if (ctx_.cd.track_count > 0) menu.cd_track_limit = std::min(25, ctx_.cd.track_count);
-            menu.process_controls(ctx_.input, 1 + int(std::max(-1., control_delta)));
+            menu.process_controls(ctx_.input, control_delta);
             for (auto [slot, volume] : menu.sound_events)
                 play_menu_sound(slot, volume, 22000);
             if (page == 24 && menu.active_page == 23) {
@@ -379,8 +379,7 @@ bool Engine::tick() {
             }
         } else {
             menu.callback = 0;
-            for (int steps = 1 + int(std::max(-1., control_delta)); steps > 0 && menu.control_delay; --steps)
-                rd_preview_step(&menu.control_delay);
+            rd_preview_controls(control_delta, &menu.control_delay, nullptr, nullptr);
             auto& timer = menu.transition_timers[menu.pending_callback - 1];
             timer += frame_delta;
             if (timer >= 28.8) {

@@ -1,5 +1,6 @@
 """Compare both menu clocks, the input delay and poll counts with Windows."""
 from itertools import product
+import random
 import struct
 import subprocess
 import sys
@@ -11,6 +12,33 @@ from unicorn.x86_const import UC_X86_REG_ESP, UC_X86_REG_EIP, UC_X86_REG_FPCW, U
 sys.path[:0] = [str(ROOT / 'tools'), str(ROOT / 'tests')]
 from menu_vehicle_update.oracle import (Oracle, ENTRY, CLOCK, STATE, DELTA, DISTANCE,
                                         PAGE, DATA, CALLS, STACK, STOP, words)
+
+
+def history():
+    from menu_routes.contract import SaveOracle, SAVE, HISTORY, PREVIOUS, MODE
+    cpu = SaveOracle(ROOT).mapped((), None)
+    rng = random.Random(0x411520)
+    lines, expected = [], []
+    for depth, mode in product(range(16), (0, 1, 2, 3, 65535)):
+        pages = [rng.randrange(-2**31, 2**31) for _ in range(16)]
+        selections = [rng.randrange(-2**31, 2**31) for _ in range(16)]
+        page, prev, selected, prior = (rng.getrandbits(32) for _ in range(4))
+        cpu.mem_write(STATE+0x178, words(*pages))
+        cpu.mem_write(HISTORY+4, words(*selections))
+        cpu.mem_write(STATE+0x2d0, words(page, depth))
+        cpu.mem_write(STATE+0x104, words(selected))
+        cpu.mem_write(PREVIOUS, words(prev, prior))
+        cpu.mem_write(MODE, struct.pack('<H', mode))
+        cpu.reg_write(UC_X86_REG_ESP, STACK)
+        cpu.emu_start(SAVE, STOP, count=500)
+        assert cpu.reg_read(UC_X86_REG_EIP) == STOP
+        expected.append(struct.unpack('<37IH', cpu.mem_read(STATE+0x2d8, 150)))
+        lines.append(' '.join(map(str, (page, prev, depth, selected, prior, mode, *pages, *selections))))
+    out = subprocess.check_output([BINARY.with_name('rd_input_tests'), '--preview-save'],
+                                  input='\n'.join(lines), text=True)
+    for case, want, row in zip(lines, expected, out.splitlines(), strict=True):
+        assert tuple(map(int, row.split())) == want, (case, want, row)
+    print(f'Matched {len(lines)} Windows menu history snapshots, all 38 fields.')
 
 
 def animation_clock():
@@ -99,6 +127,7 @@ def held_keys():
 
 
 if __name__ == '__main__':
+    history()
     animation_clock()
     clock_cases()
     held_keys()

@@ -122,12 +122,27 @@ The raw C result is preserved for comparison. The camera test checks both
 clocks on return from a time trial.
 
 The [input clock](../port/menu_preview.py) uses Menu_GetVehiclePreviewDeltaTime
-and the countdown branch of Menu_UpdateVehiclePreview. The clock replay
+and the polling loop of Menu_UpdateVehiclePreview. The clock replay
 compares the binary64 result and next timestamp, remaining delay and number
 of polls with Windows for 819 cases. It also exercises released and held
 presses. The key conflict replaces both binding columns until the message
 expires. Full model pixels, credits, network pages and complete translated
 frames remain open.
+
+The [C adapter](../port/menu_preview.py) also uses Menu_SaveVehiclePreviewState.
+The clock replay compares all 38 saved fields in 80 Windows snapshots across
+16 route depths. The [input test](../port/tests/test_phase6_input.cpp)
+changes a parent page default while its child is open and checks that Back
+restores the selection captured on entry. Linux represents pages by index.
+The full Windows callback sequence and the fractional-step global remain
+outside this comparison.
+
+The name editor uses the Menu_ProcessControls scan table and edit branch.
+On confirmation, only bytes up to and including the first zero are copied.
+The [menu replay](../port/tests/replay_menu.py) compares both players' first
+four stored bytes after cancellation, replacement, deletion, space, punctuation
+and keypad input. Deleting the whole default name leaves the second and third
+bytes intact in the saved profile.
 
 ### Screen corners
 

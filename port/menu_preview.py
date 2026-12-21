@@ -9,8 +9,23 @@ def generate(source):
         start = text.index(f'double {name}(void) {{')
         return text[text.index('\n', start):text.index('\n}', start)]
 
-    step = text.index('            distance = g_viewDistance;', text.index('int32_t Menu_UpdateVehiclePreview(void)'))
-    gate = text[step:text.index('            /* Capture time', step)]
+    table = text.index('volatile uint8_t g_menuScanText[84] =')
+    characters = text[table:text.index('};', table) + 2].replace('volatile', 'static const')
+    edit = text.index('                character = g_menuScanText[scan];')
+    editor = text[edit:text.index('            } else if (MODE == 3)', edit)]
+    editor = editor.replace('EDITOR(editor)->maximum_length', '4')
+    editor = editor.replace('STATE.editor_length', 'length')
+    save = text.index('void Menu_SaveVehiclePreviewState(void)')
+    save = text[text.index('    volatile uint32_t page,', save):text.index('\n}', save)]
+    save = save.replace('state->page_history', 'pages').replace('g_menuSelectionHistory.items', 'selections')
+    for field in ('current_page', 'depth', 'selected_item'):
+        save = save.replace('state->' + field, 'live_' + field)
+    update = text.index('int32_t Menu_UpdateVehiclePreview(void)')
+    step = text.index('    next_delta = Menu_ReadVehiclePreviewDeltaTime();', update)
+    loop = text[step:text.index('    if (g_menuPageRuntime.exit_flag)', step)]
+    # The step fraction is never read by the Linux input poll. Keep the
+    # full and fractional poll schedule, without the x86 word stores.
+    loop = loop[:loop.index('            integral =')] + loop[loop.index('            distance ='):]
     sticks = text.index('            for (j = 0; j < 2; ++j) {', text.index('int32_t Menu_Tick(void)'))
     buttons = text[sticks:text.index('            Input_PollNative();', sticks)]
     factors = text.index('typedef struct MenuFrameRotationFactors {')
@@ -40,16 +55,40 @@ double rd_menu_delta(int32_t g_nativeLastFrameTime, double *clock)
 }}
 #undef g_menuLastTime
 
-int rd_preview_step(int32_t *remaining)
+{characters}
+#define BYTE(address) (*(uint8_t *)(address))
+void rd_edit_player_name(char name[15], uint32_t scan)
 {{
-    int32_t distance, ready = 0;
+    if (scan >= 84) return;
+    int32_t length = 0, limit, maximum_length;
+    uint8_t character;
+    char *text = name, *destination;
+    while (length < 14 && name[length]) ++length;
+{editor}
+}}
+#undef BYTE
+
+void rd_preview_save(RdPreviewSnapshot *state, const int32_t pages[16], const int32_t selections[16],
+                     uint32_t live_current_page, uint32_t g_menuVehiclePrevIndex, uint32_t live_depth,
+                     uint32_t live_selected_item, uint32_t g_menuVehiclePrevSelection,
+                     uint16_t g_menuVehiclePreviewMode)
+{{
+{save}
+}}
+
+#define Menu_ReadVehiclePreviewDeltaTime() delta
 #define g_viewDistance (*remaining)
-#define Menu_ProcessControls() (ready = 1)
-{gate}
+#define Menu_ProcessControls() do {{ if (poll) poll(context); }} while (0)
+void rd_preview_controls(double delta, int32_t *remaining, RdPreviewPoll poll, void *context)
+{{
+    struct {{ int32_t step_index; }} g_menuPageRuntime;
+    int32_t integral, step, distance;
+    double next_delta;
+{loop}
+}}
+#undef Menu_ReadVehiclePreviewDeltaTime
 #undef Menu_ProcessControls
 #undef g_viewDistance
-    return ready;
-}}
 // Menu_InitConfiguration maps pointer slots 4 and 5 to pages 17 and 16.
 typedef RdMenuJoystick JoystickDeviceState;
 void rd_menu_joysticks(RdMenuJoystick g_joystickDevices[2], RdMenuJoystickLatches *previous,

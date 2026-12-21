@@ -64,7 +64,7 @@ REVIEWS = {
     'Menu_DestroyVehicleSprites': ('partial', 'menu/models.cpp', 'models'),
     'Menu_GetVehiclePreviewDeltaTime': ('verified', 'port/menu_preview.py', 'preview_clock menu'),
     'Menu_FilterCarIndex': ('missing', 'menu/models.cpp', ''),
-    'Menu_SaveVehiclePreviewState': ('missing', 'menu/models.cpp', ''),
+    'Menu_SaveVehiclePreviewState': ('verified', 'port/menu_preview.py', 'preview_clock test_phase6_input.cpp menu'),
     'Menu_InitMenuData': ('partial', 'menu/draw.cpp', 'pages menu pause_pixels'),
     'Menu_InitAssets': ('partial', 'menu/draw.cpp', 'pages menu'),
     'Menu_DrawSprite': ('partial', 'menu/draw.cpp', 'pages menu backdrop'),
@@ -652,10 +652,10 @@ REVIEWS = {
     'Menu_DrawPageBackground': ('partial', 'menu/draw.cpp', 'menu_panels'),
     'Menu_DrawPageWidgets': ('partial', 'menu/draw.cpp', 'pages'),
     'Menu_DrawWidgetElement': ('partial', 'menu/draw.cpp', 'pages'),
-    'Menu_TransitionPage': ('partial', 'menu/controls.cpp', 'menu'),
+    'Menu_TransitionPage': ('partial', 'menu/controls.cpp', 'menu test_phase6_input.cpp'),
     'Menu_ProcessPageKey': ('partial', 'menu/controls.cpp', 'menu pages preview_clock'),
     'Menu_DrawPageFrame': ('partial', 'menu/draw.cpp', 'pages backdrop models'),
-    'Menu_ProcessControls': ('partial', 'menu/controls.cpp', 'menu'),
+    'Menu_ProcessControls': ('partial', 'menu/controls.cpp', 'menu test_phase6_input.cpp preview_clock profile'),
     'Menu_ApplySettings': ('partial', 'menu/settings.cpp', 'race_start sdl_courses sdl'),
     'Menu_UpdateCheatCodes': ('partial', 'menu/controls.cpp', 'codes'),
     'Race_IntegrateVehicleDynamics': ('partial', 'race/dynamics.cpp', 'dynamics'),
@@ -816,7 +816,9 @@ def inventory():
     from port.menu_transition import FUNCTIONS as transitions
     from port.game_time import FUNCTIONS as clocks
     from port.sample_banks import FUNCTIONS as banks
-    extracted = {'Menu_PlaySound'} | set(banks) | set(clocks) | set(transitions) | set(menu_panels) | set(ghost_capture) | set(obstacle_math) | set(weather_c) | set(pause_c)
+    preview = {'Menu_SaveVehiclePreviewState', 'Menu_ProcessControls', 'Menu_UpdateVehiclePreview',
+               'Menu_GetVehiclePreviewDeltaTime', 'Menu_GetDeltaTime'}
+    extracted = preview | {'Menu_PlaySound'} | set(banks) | set(clocks) | set(transitions) | set(menu_panels) | set(ghost_capture) | set(obstacle_math) | set(weather_c) | set(pause_c)
     cmake = (ROOT / 'port/CMakeLists.txt').read_text()
     cmake_owners = re.findall(r'^\s*\.\./decomp/src/(\w+)\.c$', cmake, re.M)
     if sorted(C_OWNERS) != sorted(cmake_owners):

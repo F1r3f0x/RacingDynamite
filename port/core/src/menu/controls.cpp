@@ -42,27 +42,39 @@ using menu_data::counts;
 using menu_data::settings;
 } // namespace
 
+void MenuState::save_preview() {
+    rd_preview_save(&preview_state, page_history.data(), selection_history.data(), active_page,
+                    previous_page, depth, selected_item, previous_selection,
+                    binding_key ? 3 : editing_name ? 1 : 0);
+}
+
 void MenuState::transition(bool forward) {
+    selection_history[depth] = selected_item;
+    selections[active_page] = selected_item;
     if (!forward) {
         if (depth == 0) {
             callback = 1;
             return;
         }
+        previous_page = active_page;
         active_page = page_history[--depth];
+        selections[active_page] = selection_history[depth];
     } else {
         if (depth + 1 >= static_cast<i32>(page_history.size())) return;
         for (const auto& route : routes) {
             i32 i = 0;
             for (; i <= depth; ++i) {
                 auto criterion = route[i].criterion;
-                if (criterion && criterion != selections[page_history[i]] + 1) break;
+                if (criterion && criterion != selection_history[i] + 1) break;
             }
             if (i <= depth) continue;
             auto dest = route[depth].destination;
             if (dest < 0) {
+                save_preview();
                 callback = -dest;
                 return;
             }
+            previous_page = active_page;
             page_history[++depth] = dest;
             active_page = dest;
             // Menu_DrawPageFrame resets each confirmation to No while off-page.
@@ -70,7 +82,7 @@ void MenuState::transition(bool forward) {
             break;
         }
     }
-    selected_item = selections[active_page];
+    previous_selection = selected_item = selections[active_page];
     preview_timer = preview_direction = 0;
 }
 
@@ -173,12 +185,21 @@ void MenuState::poll_codes(input::InputState& input) {
     }
 }
 
-void MenuState::process_controls(input::InputState& input, i32 steps) {
+void MenuState::process_controls(input::InputState& input, double delta) {
     callback = 0;
     sound_events.clear();
-    // Only the first unlocked substep can consume this frame's press flags.
-    while (steps > 0 && !rd_preview_step(&control_delay)) --steps;
-    if (steps <= 0) return;
+    struct Poll {
+        MenuState& menu;
+        input::InputState& keys;
+    } state{*this, input};
+    rd_preview_controls(delta, &control_delay, [](void* ptr) {
+        auto& s = *static_cast<Poll*>(ptr);
+        s.menu.poll_controls(s.keys);
+    }, &state);
+    save_preview();
+}
+
+void MenuState::poll_controls(input::InputState& input) {
     // g_menuResourceKeys maps scan codes to signed actions. Consume flags in scan order.
     for (i32 scan = 0; scan < 256; ++scan) {
         // Both reset callbacks write scan 1 after that slot has been
@@ -189,14 +210,17 @@ void MenuState::process_controls(input::InputState& input, i32 steps) {
             pressed = true;
         }
         if (!pressed) continue;
+        save_preview();
         poll_codes(input);
         const bool enter = scan == 28 || scan == 156;
         const bool back = scan == 1 || (scan == 14 && !editing_name && !binding_key);
         const bool horizontal = scan == 203 || scan == 205;
-        if (active_page == 9 && !selected_item && !difficulty_limit_ && horizontal) {
+        if (preview_state.saved_current_page == 9 && !preview_state.saved_selection &&
+            !difficulty_limit_ && horizontal) {
             sound_events.emplace_back(2, 65000);
             continue;
         }
+        previous_selection = selected_item;
         if (active_page != language) {
             if (enter || back) sound_events.push_back(0);
             else if (horizontal || scan == 200 || scan == 208) sound_events.push_back(1);
@@ -230,34 +254,23 @@ void MenuState::process_controls(input::InputState& input, i32 steps) {
         if ((active_page == 12 || active_page == 13) && selected_item == 0) {
             auto& name = active_page == 12 ? settings_.player1_custom_name : settings_.player2_custom_name;
             if (enter) {
-                if (editing_name)
-                    name = draft_name;
-                else
+                if (editing_name) {
+                    // Menu_ProcessControls copies only through the terminator.
+                    auto end = std::find(draft_name.begin(), draft_name.end(), '\0');
+                    if (end != draft_name.end()) ++end;
+                    std::copy(draft_name.begin(), end, name.begin());
+                } else {
                     draft_name = name;
+                    draft_name.back() = 0;
+                }
                 editing_name = !editing_name;
                 continue;
             }
             if (editing_name) {
-                // Menu_ProcessControls uses the physical scan table and replaces
-                // the final character when all three positions are occupied.
-                constexpr char chars[] = "  1234567890-=  "
-                                         "QWERTYUIOP{}  AS"
-                                         "DFGHJKL;'  \\ZXCV"
-                                         "BNM,./ *        "
-                                         "       789-456+1"
-                                         "230.";
-                static_assert(sizeof(chars) == 85);
-                int length = 0;
-                while (length < 3 && draft_name[length]) ++length;
                 if (scan == 1)
                     editing_name = false;
-                else if (scan == 14 && length)
-                    draft_name[length - 1] = 0;
-                else if (scan < 84 && (chars[scan] != ' ' || scan == 57)) {
-                    if (length == 3) --length;
-                    draft_name[length] = chars[scan];
-                    draft_name[length + 1] = 0;
-                }
+                else
+                    rd_edit_player_name(draft_name.data(), scan);
                 continue;
             }
         }
@@ -283,11 +296,9 @@ void MenuState::process_controls(input::InputState& input, i32 steps) {
         case 208: apply_action(1); break;
         }
     }
-    if (callback == 1 || callback == 2) {
+    if (!pending_callback && (callback == 1 || callback == 2)) {
         rd_menu_transition(&control_delay, transition_timers.data(), callback, 6);
         pending_callback = callback;
     }
-    // A press can start a new delay before the remaining substeps run.
-    while (--steps > 0 && control_delay > 0) rd_preview_step(&control_delay);
 }
 } // namespace rd

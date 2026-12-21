@@ -14,7 +14,19 @@ double rd_menu_delta(int32_t now, double *clock);
 double rd_preview_delta(int32_t now, double *clock);
 int rd_set_view_distance(int32_t *delay, int dist);
 void rd_menu_transition(int32_t *delay, double timers[2], int callback, uint8_t event);
-int rd_preview_step(int32_t *remaining);
+typedef struct {
+    uint32_t saved_page_history[16], saved_selection_history[16];
+    uint32_t saved_current_page, saved_previous_page, saved_depth;
+    uint32_t saved_selection, saved_previous_selection;
+    uint16_t saved_editor_mode;
+} RdPreviewSnapshot;
+
+void rd_edit_player_name(char name[15], uint32_t scan);
+void rd_preview_save(RdPreviewSnapshot *out, const int32_t pages[16], const int32_t selections[16],
+                     uint32_t page, uint32_t previous, uint32_t depth, uint32_t selection,
+                     uint32_t previous_selection, uint16_t mode);
+typedef void (*RdPreviewPoll)(void *context);
+void rd_preview_controls(double delta, int32_t *remaining, RdPreviewPoll poll, void *context);
 int rd_preview_cars(RdPreviewCar out[4], const int32_t *map, int32_t available, int32_t selected,
                     int32_t timer, int32_t direction, double delta);
 #ifdef __cplusplus
