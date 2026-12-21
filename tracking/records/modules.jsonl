@@ -2,7 +2,6 @@
 {"id":2,"name":"input.c","source_path":"decomp/src/input.c"}
 {"id":3,"name":"surface.c","source_path":"decomp/src/surface.c"}
 {"id":4,"name":"renderer.c","source_path":"decomp/src/renderer.c"}
-{"id":5,"name":"geputget.c","source_path":"decomp/src/geputget.c"}
 {"id":6,"name":"platform.c","source_path":"decomp/src/platform.c"}
 {"id":7,"name":"audio.c","source_path":"decomp/src/audio.c"}
 {"id":8,"name":"menu.c","source_path":"decomp/src/menu.c"}
@@ -14,7 +13,6 @@
 {"id":14,"name":"math3d.c","source_path":"decomp/src/math3d.c"}
 {"id":15,"name":"lisa3d.c","source_path":"decomp/src/lisa3d.c"}
 {"id":16,"name":"race.c","source_path":"decomp/src/race.c"}
-{"id":17,"name":"main.c","source_path":"decomp/src/main.c"}
 {"id":18,"name":"random.c","source_path":"decomp/src/random.c"}
 {"id":19,"name":"screenshot.c","source_path":"decomp/src/screenshot.c"}
 {"id":22,"name":"network.c","source_path":"decomp/src/network.c"}

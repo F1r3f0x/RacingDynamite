@@ -28,7 +28,7 @@ slopeinflu      .75
   ```text
   appsEnv[%d]:	0x%.8x points to:  0x%.8x(type%3d)...  NULL
   ```
-* **`Default.fil` ([`decomp/src/log.c`](../../decomp/src/log.c)):** Default log filename stored in `g_logFileName[32]` (VA `0x004BAB88`), enabled when `g_logWriteToFile` (VA `0x004BAC8A`) equals `1`. (`boot.log` appears only in legacy `decomp/src/main.c`.)
+* **`Default.fil` ([`decomp/src/log.c`](../../decomp/src/log.c)):** Default log filename stored in `g_logFileName[32]` (VA `0x004BAB88`), enabled when `g_logWriteToFile` (VA `0x004BAC8A`) equals `1`.
 
 ---
 

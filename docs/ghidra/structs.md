@@ -2,7 +2,7 @@
 
 This catalogue documents the verified C data structures, record strides, and member byte offsets used across the **69 active Windows pure C modules** listed in [`decomp/modules.json`](../../decomp/modules.json) (target `IGN_WIN.EXE`, image base `0x00400000`). Many layouts carry compile-time `sizeof`/`offsetof` assertions in [`decomp/include/`](../../decomp/include).
 
-> **Note:** Five unlinked legacy DOS reference files (`fx.c`, `geputget.c`, `getsurf.c`, `globals.c`, `main.c`) remain outside `decomp/modules.json`. Invented clean-room SDL2 prototype structs (`Camera3D`, `Mat4`, `WheelPhysics`, duplicate prototype `VehicleState`) have been removed.
+> **Note:** Legacy unlinked DOS (`MAINDOS.EXE`) reference files and declarations (`fx.c`, `fx.h`, `geputget.c`, `getsurf.c`, `getsurf.h`, `globals.c`, `main.c`, and leftover DOS declarations in `main.h` and `geputget.h`) as well as invented clean-room SDL2 prototype structs (`Camera3D`, `Mat4`, `WheelPhysics`, duplicate prototype `VehicleState`) have been removed so `decomp/` retains only Windows (`IGN_WIN.EXE`) structures and declarations.
 
 ---
 

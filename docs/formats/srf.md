@@ -2,7 +2,7 @@
 
 ## Overview
 
-`.SRF` files (`LEVELS/<TRACK>/<TRACK>.SRF`) store the precomputed 2D spatial collision grid and projected half-triangle records used for track surface raycasting and elevation queries. In `IGN_WIN.EXE` (`decomp/modules.json`), `.SRF` loading, serialization, and raycasting live in [`decomp/src/menu.c`](../../decomp/src/menu.c) and [`decomp/include/menu_spatial_raycast.h`](../../decomp/include/menu_spatial_raycast.h) (`decomp/src/surface.c` is the DirectDraw surface module, while `decomp/include/getsurf.h` and `decomp/src/getsurf.c` are unlinked DOS reference files):
+`.SRF` files (`LEVELS/<TRACK>/<TRACK>.SRF`) store the precomputed 2D spatial collision grid and projected half-triangle records used for track surface raycasting and elevation queries. In `IGN_WIN.EXE` (`decomp/modules.json`), `.SRF` loading, serialization, and raycasting live in [`decomp/src/menu.c`](../../decomp/src/menu.c) and [`decomp/include/menu_spatial_raycast.h`](../../decomp/include/menu_spatial_raycast.h) (`decomp/src/surface.c` is the DirectDraw surface module):
 
 * **`Menu_LoadSpatialGrid` (VA `0x00412670`):** Called during race load stage 3 in [`decomp/src/race.c`](../../decomp/src/race.c#L2608) with `g_lisaSpatialObjects`.
 * **`Menu_SaveSpatialGrid` (VA `0x004127C0`) & `Menu_BuildSpatialGrid` (VA `0x004129D0`):** Precomputation routines retained in `IGN_WIN.EXE`. (`Race_InitSceneAndCars` at VA `0x0041B470` still formats `"LEVELS\\%s%s.SRF"` into an unused local buffer left over from pre-baked `.SRF` generation.)
@@ -67,7 +67,7 @@ Contains `101 × 101 = 10,201` packed 12-byte `SrfCell` entries:
 
 ### Surface Half-Triangle Table (`triangle_count × 24` bytes)
 
-Each `SrfTriangle` record (`#pragma pack(push, 1)` in [`getsurf.h`](../../decomp/include/getsurf.h#L31-L39)) describes a **2D XZ-projected half-triangle** rather than raw vertex elevations:
+Each `SrfTriangle` record (`MenuSpatialTrapezoid` in [`menu.c`](../../decomp/src/menu.c#L3734-L3742)) describes a **2D XZ-projected half-triangle** rather than raw vertex elevations:
 
 | Offset | Type | Field | Description |
 | :--- | :--- | :--- | :--- |

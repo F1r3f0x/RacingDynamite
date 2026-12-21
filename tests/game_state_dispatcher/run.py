@@ -15,7 +15,9 @@ from unicorn.x86_const import (UC_X86_REG_EAX, UC_X86_REG_EFLAGS, UC_X86_REG_EIP
                                UC_X86_REG_ESP, UC_X86_REG_FPTAG)
 from font_scan.contract import FTOL, locked_conversion
 from integer_edges.run import linked_body
+from matching_core import Coff
 from port_harness_v2 import ReusableEmulator, add_scoped_code_hooks, execute_reusable, run_contract_v2
+from port_leaf_contract import build_contract_owner
 from table_init.contract import BASE, CANDIDATE, PRESERVED, STACK, STOP, VALUES, row, words
 from windows_tracking import load_target
 
@@ -38,7 +40,6 @@ STRINGS = {
     '??_C@_0BI@DONO@VbNTAR?5Pa?5ANDRA?5SPELARE?$AA@': 0x49876c,
     '??_C@_0BL@BGNP@ATTENTE?5DES?5AUTRES?5JOUEURS?$AA@': 0x498750,
     '??_C@_0CH@NNOB@FEL?5VID?5LI_HIDEOBJECT?5HANDLE?5CAR@': 0x4987f8,
-    '$T2800': CONST_ONE,
 }
 
 STATE_GLOBALS = [
@@ -58,7 +59,6 @@ STATE_GLOBALS = [
 
 
 DATA = {
-    '$T2800': 0x71c000,
     '??_C@_0BI@DONO@VbNTAR?5Pa?5ANDRA?5SPELARE?$AA@': 0x49876c,
     '??_C@_0BK@FPBN@WARTE?5AUF?5WEITERE?5SPIELER?$AA@': 0x4987c0,
     '??_C@_0BK@JDEI@WAITING?5FOR?5OTHER?5PLAYERS?$AA@': 0x4987dc,
@@ -277,9 +277,34 @@ def fixtures():
     yield 'load-stage-3', dict(load_stage=3, in_race=0)
 
 
+def resolve_const_one_symbol(owner):
+    if '--owner-manifest' in sys.argv:
+        idx = sys.argv.index('--owner-manifest')
+        manifest_path = Path(sys.argv[idx + 1]).resolve()
+    else:
+        manifest_path = build_contract_owner(ROOT, owner)
+        sys.argv.extend(['--owner-manifest', str(manifest_path)])
+    manifest = json.loads(manifest_path.read_bytes())
+    coff = Coff((ROOT / manifest['objects'][owner]['object']).read_bytes())
+    _, refs = coff.function('_Game_StateDispatcher')
+    temps = {name for _, name, kind in refs if kind == 6 and re.fullmatch(r'\$T\d+', name)}
+    if len(temps) != 1:
+        raise ValueError(f'Expected exactly one $T literal relocation, got {sorted(temps)}')
+    tname, = temps
+    entries = [s for s in coff.symbols.values() if s['name'] == tname and s['section'] > 0]
+    if len(entries) != 1:
+        raise ValueError(f'Missing or ambiguous COFF definition for {tname}')
+    sec = coff.sections[entries[0]['section'] - 1]
+    off = entries[0]['value']
+    if sec['data'][off:off + 8] != struct.pack('<d', 1.0):
+        raise ValueError(f'{tname} does not contain binary64 1.0')
+    return tname
+
+
 if __name__ == '__main__':
     oracle = DispatcherOracle()
     owner = 'decomp/src/game_state.c'
+    oracle.data[resolve_const_one_symbol(owner)] = CONST_ONE
     run_contract_v2(
         'game-state-dispatcher-v1', owner, owner, '_Game_StateDispatcher',
         Path(__file__).with_name('caller.c'), oracle,

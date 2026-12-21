@@ -2,7 +2,7 @@
 
 ## 1. Subsystem Architecture Overview
 
-**Racing Dynamite** is a **pure C port of the Windows executable `IGN_WIN.EXE`** (image base `0x00400000`, compiled with pinned VC4.2 `/TC /O2`). The active build comprises **69 C modules** declared in [`decomp/modules.json`](../../decomp/modules.json), preserving original Windows DirectX 3/5 and Win32/MCI interfaces. (Five unlinked DOS reference files — `fx.c`, `geputget.c`, `getsurf.c`, `globals.c`, and `main.c` — remain outside `decomp/modules.json`.)
+**Racing Dynamite** is a **pure C port of the Windows executable `IGN_WIN.EXE`** (image base `0x00400000`, compiled with pinned VC4.2 `/TC /O2`). The active build comprises **69 C modules** declared in [`decomp/modules.json`](../../decomp/modules.json), preserving original Windows DirectX 3/5 and Win32/MCI interfaces.
 
 ```text
 +-----------------------------------------------------------------------------------+

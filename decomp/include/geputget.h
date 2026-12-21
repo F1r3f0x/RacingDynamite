@@ -353,26 +353,6 @@ extern uint8_t *g_pSysG2Pic;
 extern uint8_t *g_pSysCol;
 extern volatile int g_SystemFonts[8];
 
-extern uint8_t *g_pHUDFonts;
-extern int g_hudFontYellowSmall;
-extern int g_hudFontPosSmall;
-extern int g_hudFontSpeedSmall;
-extern int g_hudFontYellow;
-extern int g_hudFontPos;
-extern int g_hudFontSpeed;
-extern int g_hudFontYellowHuge;
-extern int g_hudFontPosHuge;
-extern int g_hudFontSpeedHuge;
-
-extern uint8_t *g_pSPangfxPic;
-extern uint8_t *g_pNPangfxPic;
-extern uint8_t *g_pHPan1Pic;
-extern uint8_t *g_pHPan2Pic;
-extern uint8_t *g_pSSignsPic;
-extern uint8_t *g_pNSignsPic;
-extern uint8_t *g_pHSignsPic;
-extern uint8_t *g_pPokalPic;
-
 /* Function prototypes */
 int Font_InitSystem(void);
 int Font_Shutdown(void);
@@ -389,36 +369,5 @@ void Menu_DrawHUDText(int x, int y, const char *text, uint8_t *framebuffer, int 
 #ifndef Font_DrawHUDText
 #define Font_DrawHUDText Menu_DrawHUDText
 #endif
-void Load_SystemGraphicsAndFonts(void);
-void Font_LoadHUDFonts(void);
-void Track_LoadOverlayGfx(void);
-
-/* Authentic keyboard subsystem globals & functions (MAINDOS.EXE @ 0x559e4 - 0x55dfc) */
-extern int32_t  g_KeyRepeatActiveTimer[256];
-extern uint8_t  g_KeyToggleState[256];
-extern uint8_t  g_KeyRepeatTriggered[256];
-extern uint8_t  g_KeyToggleMask[256];
-extern uint8_t  g_KeyReleasedFlag[256];
-extern uint8_t  g_KeyJustPressed[256];
-extern uint8_t  g_KeyPreviousDown[256];
-extern uint8_t  g_KeyboardState[256];
-extern uint8_t  g_KeyScancodeRingBuf[16];
-extern uint8_t  g_KeyRawState[256];
-extern char    *g_KeyAsciiRingWritePtr;
-extern int32_t  g_KeyLastPollTick;
-extern int32_t  g_KeyRepeatInterval;
-extern int32_t  g_KeyRepeatInitialDelay;
-extern int32_t  g_KeyDriverInstalled;
-extern void   (*g_KeyCallback)(int, int);
-extern char     g_KeyAsciiRingBuf[64];
-extern uint8_t  g_KeyIsrScancodeHead;
-extern uint8_t  g_KeyIsrInstalled;
-extern const uint8_t g_ScancodeToAsciiTable[84];
-
-int  Input_InitKeyboard(int initial_delay, int repeat_interval);
-int  Input_ShutdownKeyboard(void);
-void Input_SetKeyCallback(void (*cb)(int, int));
-char *Input_GetQueuedKey(char *query_str);
-int  Input_InitKeyTables(void);
 
 #endif /* GEPUTGET_H */

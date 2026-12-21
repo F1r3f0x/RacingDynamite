@@ -1111,6 +1111,12 @@ volatile int32_t g_raceFallbackOrder[8] = {0, 1, 2, 3, 4, 5, 6, 7}; /* VA 0x0049
 
 const volatile double g_raceStandingsThreshold = 250.0; /* VA0047A9B8 */
 
+static __inline int race_standings_before_threshold(void)
+{
+    double elapsed = g_raceOrderingElapsedTime;
+    return !(elapsed >= g_raceStandingsThreshold);
+}
+
 /* @original Race_RecalculateStandings (IGN_WIN.EXE @ 0x00440C90) */
 void Race_RecalculateStandings(void)
 {
@@ -1156,7 +1162,7 @@ void Race_RecalculateStandings(void)
                 lap *= racer->completed_laps;
                 key = (lap - (uint32_t)group * 10) * 30 + adjustment;
             } else {
-                early = !(g_raceOrderingElapsedTime >= g_raceStandingsThreshold);
+                early = race_standings_before_threshold();
                 count = STANDING_COUNT;
                 group = racer->finish_order_group;
                 adjustment = racer->race_progress_adjustment;
@@ -1230,7 +1236,7 @@ void Race_RecalculateStandings(void)
         }
     }
 
-    if (!(g_raceOrderingElapsedTime >= g_raceStandingsThreshold) &&
+    if (race_standings_before_threshold() &&
         !STANDING_AT(g_pGameRacerStates, 0)->has_quit_or_finished) {
         for (i = 0; i < STANDING_COUNT; ++i) {
             int32_t fallback = g_raceFallbackOrder[i];
@@ -3340,8 +3346,8 @@ uint32_t Race_PublishSceneryParticle(const SceneryParticle *particle)
         }
         visible = distance < 3500;
         if (!visible) {
-            now = g_RaceTimer;
-            visible = now >= g_raceParticleFarTime || g_raceConfirmDialogActive == 1;
+            (void)now;
+            visible = -(-g_RaceTimer) >= g_raceParticleFarTime || g_raceConfirmDialogActive == 1;
         }
 
         /* The second view can admit a particle even when the leader cannot.
@@ -3359,8 +3365,7 @@ uint32_t Race_PublishSceneryParticle(const SceneryParticle *particle)
             if (distance < 2500) {
                 visible = 1;
             } else {
-                now = g_RaceTimer;
-                if (now >= g_raceParticleFarTime)
+                if (-(-g_RaceTimer) >= g_raceParticleFarTime)
                     visible = 1;
             }
         }
@@ -3421,7 +3426,8 @@ void Race_SpawnTireSmokeParticles(void)
 
     /* Both factors are live. Round the product to binary64 before the draw. */
     speed = *(const volatile double *)(racer + 0x118);
-    probability = speed * *(const volatile double *)(racer + 0x118) * g_raceSmokeProbabilityScale;
+    speed *= *(const volatile double *)(racer + 0x118);
+    probability = speed * g_raceSmokeProbabilityScale;
     if (Random_GetUnitFloat() * g_raceSmokeRandomRange >= probability)
         return;
 

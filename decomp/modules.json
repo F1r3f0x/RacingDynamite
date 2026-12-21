@@ -205,7 +205,7 @@
         "Presentation5C4B0/98 now uses ordinary C and the actual SDK Flip macro with the primary record consistently declared ordinary in source/header/zero-fill metadata. Two complete canonical66-owner builds retain733 matches, all data/publics and all other frames; natural presentation FPO(98,1,1,0x104) agrees with the original. The only other code effect is95 reordered raw bytes within the unchanged-source, still-different1610-byte constructor, including its primary-state publications and SetClipper push/load order. All38 surface assertions remain; two unused assembly call-offset enums are removed. Bounded25-case calibration remains unchanged. C/C++ controls do not establish original language or qualifiers. Constructor1595/1575 research remains unadopted. See windows_surface_present_c_recovery.md."
       ],
       "dependencies": [
-        "Win32 platform instance/window backing in main.c",
+        "Win32 platform instance/window backing in platform.c",
         "DirectDraw SDK",
         "USER32/GDI32 SDK"
       ],

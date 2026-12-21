@@ -24,11 +24,14 @@ All 803 reconstructed pure C functions (`355` inherited, `448` behaviorally acce
 
 ## VC4.2 `/O2` Ordering Pins
 
-Renaming identifiers changed VC4.2 hash-table tie-breaking in two functions inside `decomp/src/race.c`. Both were pinned explicitly to preserve exact observable behavior:
+Renaming identifiers and removing unused header declarations can change VC4.2 hash-table tie-breaking. The following pins preserve exact observable behavior:
 
 - `Race_UpdateCameraSmoothing` (`decomp/src/race.c:986`): explicit parenthesization `((filter_step * response) * delta.value - racer->filtered_b0)` to prevent floating-point reassociation.
-- `Race_CaptureImpactParticles` (`decomp/src/race.c:10593`): explicit `double second_y = second->y;` temporary to preserve operand evaluation order.
+- `Race_CaptureImpactParticles` (`decomp/src/race.c:10599`): explicit `double second_y = second->y;` temporary to preserve operand evaluation order.
 - `Menu_DrawTransitionWave` (`decomp/src/menu.c:885`): sequence `arc = (cos(arc) * modes[selected].width / height) * progress;` before `arc * factors[5]` so VC4.2 `/O2` emits `fmul [progress]` before `fmul [factors[5]]` in 64-bit (`0x27f`) precision mode.
+- `Race_RecalculateStandings` (`decomp/src/race.c:1114`): `race_standings_before_threshold()` sequences `double elapsed = g_raceOrderingElapsedTime;` before `!(elapsed >= g_raceStandingsThreshold)` so VC4.2 `/O2` always loads `_g_raceOrderingElapsedTime` before `_g_raceStandingsThreshold` regardless of header declaration counts.
+- `Race_PublishSceneryParticle` (`decomp/src/race.c:3349-3350`): `-(-g_RaceTimer) >= g_raceParticleFarTime` preserves the `g_RaceTimer` then `g_raceParticleFarTime` read order without spilling a `double` (keeping `sub esp, 4` and uninitialized `work` at `ESP - 4`), while keeping the unreferenced `double now;` declaration with `(void)now;` preserves VC4.2's local symbol ID counter so sibling `race.c` COFF bodies do not shift.
+- `Race_SpawnTireSmokeParticles` (`decomp/src/race.c:3428-3430`): sequencing `speed *= *(const volatile double *)(racer + 0x118);` before `probability = speed * g_raceSmokeProbabilityScale;` prevents VC4.2 `/O2` from reassociating the three-factor product under `0x27f` (53-bit) precision.
 
 ## Notes on Remaining Indexed & Reference Names
 
