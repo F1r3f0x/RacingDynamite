@@ -1,88 +1,88 @@
-# Ignition (1997) ENGINE.INF Audio Pitch & Volume Format
+# Ignition (1997) `ENGINE.INF` Acoustic Curve Format
 
 ## Overview
 
-Each playable and AI vehicle in Ignition possesses an `ENGINE.INF` curve definition file located at `assets/CARS/<CAR>/SOUND/ENGINE.INF`. 
+Each of the 11 vehicles in *Ignition* has an `ENGINE.INF` curve file at `CARS/<CAR>/SOUND/ENGINE.INF`. It controls pitch and volume crossfading between the vehicle's two looping engine samples (`00_A` for low RPM, `01_A` for high RPM).
 
-This file defines the real-time acoustic signature of the vehicle's engine as it accelerates, shifts gears, and reaches terminal velocity. It enables smooth acoustic crossfading between two audio loop samples:
-* `00_A.WAV`: Low-RPM engine rumble / idle loop.
-* `01_A.WAV`: High-RPM engine whine / throttle loop.
+* **`.WAV` engine loops (6 cars):** `COOPER`, `DODGE`, `MUSTANG`, `NASCAR`, `PORSCHE`, `VW`.
+* **`.PAT` engine loops (5 cars):** `COP`, `JEEP`, `SCHOOL`, `TRUCK`, `VAN`.
+
+All 11 `ENGINE.INF` files on the retail disc are exactly **800 bytes**.
 
 ---
 
 ## 1. Binary Layout & Structure
 
-The file is exactly **800 bytes** in length with no header or magic number. It consists of four contiguous 200-byte lookup tables:
+The file has no header or magic number. It consists of four contiguous 200-byte tables copied into each racer's `0x484C`-byte runtime state block by [`Race_InitSoundSystem`](../../decomp/src/race_sound_init.c) (VA `0x0041F9B0`):
 
-| Byte Range | Size | Field Name | Type | Value Range | Description |
+| File Offset | Size | Field | Racer Offset | Value Range | Description |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| `0x000` .. `0x0C7` | 200 bytes | `sample0_volume` | `uint8_t[200]` | $0 \dots 100$ | Volume curve for low-RPM sample (`00_A.WAV`). |
-| `0x0C8` .. `0x18F` | 200 bytes | `sample0_pitch`  | `uint8_t[200]` | $0 \dots 100$ | Frequency / pitch modulation for `00_A.WAV`. |
-| `0x190` .. `0x257` | 200 bytes | `sample1_volume` | `uint8_t[200]` | $0 \dots 100$ | Volume curve for high-RPM sample (`01_A.WAV`). |
-| `0x258` .. `0x31F` | 200 bytes | `sample1_pitch`  | `uint8_t[200]` | $0 \dots 100$ | Frequency / pitch modulation for `01_A.WAV`. |
-
-### C Structure Definition:
+| `0x000..0x0C7` | 200 B | `sample0_pitch` | `+0x658` | `0..100` | Pitch curve for low-RPM sample (`00_A`). |
+| `0x0C8..0x18F` | 200 B | `sample0_volume` | `+0x720` | `0..100` | Volume curve for low-RPM sample (`00_A`). |
+| `0x190..0x257` | 200 B | `sample1_pitch` | `+0x7E8` | `0..100` | Pitch curve for high-RPM sample (`01_A`). |
+| `0x258..0x31F` | 200 B | `sample1_volume` | `+0x8B0` | `0..100` | Volume curve for high-RPM sample (`01_A`). |
 
 ```c
 typedef struct {
-    uint8_t sample0_volume[200]; // 0x000: Low-RPM volume (0 = silence, 100 = 100% volume)
-    uint8_t sample0_pitch[200];  // 0x0C8: Low-RPM pitch multiplier curve
-    uint8_t sample1_volume[200]; // 0x190: High-RPM volume (0 = silence, 100 = 100% volume)
-    uint8_t sample1_pitch[200];  // 0x258: High-RPM pitch multiplier curve
+    uint8_t sample0_pitch[200];  /* 0x000 -> racer + 0x658 */
+    uint8_t sample0_volume[200]; /* 0x0C8 -> racer + 0x720 */
+    uint8_t sample1_pitch[200];  /* 0x190 -> racer + 0x7E8 */
+    uint8_t sample1_volume[200]; /* 0x258 -> racer + 0x8B0 */
 } EngineInf;
 ```
 
 ---
 
-## 2. Ghidra Decompilation & Binary Verification
+## 2. Windows Loading (`Race_InitSoundSystem`, VA `0x0041F9B0`)
 
-In `MAINDOS.EXE`, `ENGINE.INF` is loaded during race sound initialization in `FUN_0041f9b0` (`Sound_Init`):
+For each racer in [`decomp/src/race_sound_init.c`](../../decomp/src/race_sound_init.c#L78-L102):
+
+1. `Audio_LoadSampleGroup` loads `CARS\<CAR>\SOUND` into **Bank 2, Group `racer_index`**.
+2. `File_LoadToMemory` reads `CARS\<CAR>\SOUND\ENGINE.INF`. Missing files log `"Error while loading %s\n"` and exit with code `1`.
+3. A 200-iteration loop copies bytes `[i]`, `[i + 200]`, `[i + 400]`, and `[i + 600]` into `racer->curves[0..3][i]` (`+0x658`, `+0x720`, `+0x7E8`, `+0x8B0`), then frees the file buffer.
+4. Looping voices for sample `0` and sample `1` are started and their handles stored at `racer + 0x650` and `racer + 0x654`.
+
+---
+
+## 3. Sample Data (`CARS/COOPER/SOUND/ENGINE.INF`)
+
+| Index | `0x000`: Low-RPM Pitch (`P0`) | `0x0C8`: Low-RPM Vol (`V0`) | `0x190`: High-RPM Pitch (`P1`) | `0x258`: High-RPM Vol (`V1`) | Acoustic State |
+| ---: | ---: | ---: | ---: | ---: | :--- |
+| **0** | `32` | `100` | `0` | `0` | Idle rumble on sample 0 only. |
+| **20** | `45` | `100` | `3` | `0` | Low-RPM pull; sample 1 silent. |
+| **50** | `65` | `100` | `20` | `0` | Mid-low acceleration on sample 0. |
+| **80** | `85` | `100` | `36` | `41` | Sample 1 enters crossfade. |
+| **100** | `98` | `67` | `47` | `70` | Active crossfade between both loops. |
+| **120** | `100` | `35` | `59` | `100` | Sample 0 fading out; sample 1 dominant. |
+| **150** | `100` | `0` | `75` | `100` | Sample 1 only; rising pitch. |
+| **199** | `100` | `0` | `98` | `100` | Top-speed high-RPM whine. |
+
+---
+
+## 4. Windows Playback Formula (`Race_UpdateEngineVoice`, VA `0x004452C0`)
+
+In [`decomp/src/race.c`](../../decomp/src/race.c#L4227-L4320), each tick computes:
 
 ```c
-// Decompiled snippet from FUN_0041f9b0 (0x0041f9b0)
-_sprintf(path, "%s%s\\SOUND\\ENGINE.INF", "CARS\\", s_CarNames[car_idx]);
-pvVar4 = File_LoadToMemory(path);
-if (pvVar4 != NULL) {
-    for (int i = 0; i < 200; ++i) {
-        car[idx].engine_s0_vol[i]   = ((uint8_t*)pvVar4)[i];       // +0x658
-        car[idx].engine_s0_pitch[i] = ((uint8_t*)pvVar4)[i + 200]; // +0x720
-        car[idx].engine_s1_vol[i]   = ((uint8_t*)pvVar4)[i + 400]; // +0x7e8
-        car[idx].engine_s1_pitch[i] = ((uint8_t*)pvVar4)[i + 600]; // +0x8b0
-    }
-    Mem_Free(pvVar4);
-}
+int32_t index = (int32_t)((uint32_t)(int32_t)(*(const volatile double *)(racer + 0x288)) * 2u);
+if (index > 199) index = 199;
+if (index < 1)   index = 1;
+
+/* Sample 0 (voice handle at racer + 0x650) */
+int32_t pitch0 = *(const volatile int8_t *)(racer + 0x658 + index);
+voice0->frequency = pitch0 * 600 + 20000; /* 20,000 Hz .. 80,000 Hz */
+int32_t amp0 = *(const volatile int8_t *)(racer + 0x71F + index); /* curves[1][index - 1] */
+voice0->volume = (int32_t)((double)amp0 * factor_val * g_raceEngineVoiceVolumeScale);
+
+/* Sample 1 (voice handle at racer + 0x654) */
+int32_t pitch1 = *(const volatile int8_t *)(racer + 0x7E8 + index);
+voice1->frequency = pitch1 * 600 + 20000;
+int32_t amp1 = *(const volatile int8_t *)(racer + 0x8AF + index); /* curves[3][index - 1] */
+voice1->volume = (int32_t)((double)amp1 * factor_val * g_raceEngineVoiceVolumeScale);
 ```
 
-Notice that the four tables are copied directly into the vehicle runtime state struct (`CarEntity`) at member offsets `+0x658`, `+0x720`, `+0x7e8`, and `+0x8b0` respectively.
+Notes:
 
----
-
-## 3. Real-World Vehicle Acoustic Curves
-
-Below is an empirical sampling of curves extracted from `CARS/COOPER/SOUND/ENGINE.INF` across the 200 speed tiers:
-
-| Speed Tier Index | Low-RPM Vol (`V0`) | Low-RPM Pitch (`P0`) | High-RPM Vol (`V1`) | High-RPM Pitch (`P1`) | Acoustic State |
-| :--- | :--- | :--- | :--- | :--- | :--- |
-| **0** (Idle) | `32` | `100` | `0` | `0` | Idle throb on sample 0 only. |
-| **20** | `45` | `100` | `3` | `0` | Low gear pull; sample 1 barely audible. |
-| **50** | `65` | `100` | `20` | `0` | Mid-range acceleration. |
-| **80** | `85` | `100` | `36` | `41` | Sample 1 begins pitching up. |
-| **100** (Mid-Speed) | `98` | `67` | `47` | `70` | Active crossfade between both samples. |
-| **120** | `100` | `35` | `59` | `100` | Sample 0 fading; sample 1 takes over. |
-| **150** | `100` | `0` | `75` | `100` | High-speed screaming engine. |
-| **199** (Top Speed) | `100` | `0` | `98` | `100` | Maximum velocity engine output. |
-
-### Verification Across All 11 Vehicles:
-All 11 vehicles in the game (`COOPER`, `COP`, `DODGE`, `JEEP`, `MUSTANG`, `NASCAR`, `PORSCHE`, `SCHOOL`, `TRUCK`, `VAN`, `VW`) have identical file sizes of exactly **800 bytes**.
-
----
-
-## 4. Source Port Implementation Formula
-
-During the audio update tick:
-1. Calculate the vehicle's normalized RPM / speed index $I \in [0, 199]$:
-   $$I = \text{clamp}\left(\left\lfloor \frac{|v|}{\text{top\_speed}} \times 199.0 \right\rfloor, 0, 199\right)$$
-2. Look up the volume and pitch factors:
-   $$\text{vol}_0 = \frac{\text{sample0\_volume}[I]}{100.0f}, \quad \text{pitch}_0 = 0.5f + \frac{\text{sample0\_pitch}[I]}{100.0f} \times 1.0f$$
-   $$\text{vol}_1 = \frac{\text{sample1\_volume}[I]}{100.0f}, \quad \text{pitch}_1 = 0.5f + \frac{\text{sample1\_pitch}[I]}{100.0f} \times 1.0f$$
-3. Update the audio mixer's voice playback parameters in real-time.
+* The engine indexes **signed bytes** (`int8_t`), matching the `0..100` range stored in all retail files.
+* Both amplitude lookups use a `-1` offset relative to the copied table base (`0x71F + index` = `curves[1][index - 1]`, `0x8AF + index` = `curves[3][index - 1]`), which remains in bounds `[0..198]` because `index` is clamped to `[1..199]`.
+* `factor_val` is the distance attenuation factor relative to the camera/leader (or nearest viewport racer in split-screen).

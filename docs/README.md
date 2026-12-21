@@ -160,18 +160,26 @@ Earlier milestones and tooling decisions are documented in the [historical roadm
 ### 📂 File Formats ([`docs/formats/`](formats))
 Detailed binary structure tables, byte offsets, and parser specifications for all game assets:
 
-* **[`.COL` (Color Palettes)](formats/col.md)**: 776-byte 256-color RGB palette tables.
-* **[`.PIC` (Images & Textures)](formats/pic.md)**: 846-byte header + embedded 256-color palette + uncompressed 8bpp pixel data.
-* **[`.SRF` (Surface & Physics)](formats/srf.md)**: Track road elevation, heightfields, and collision physics (`getsurf.c`).
-* **[`.MSH` & `.TRI` (3D Models & Meshes)](formats/msh_tri.md)**: Track & car vertex positions and triangle index lists.
-* **[`.TRI` (Track Splines & Road Ribbons)](formats/tri.md)**: Road boundary vertex indices, road width, and circuit branch directives.
+* **[`.COL` (Color Palettes)](formats/col.md)**: 776-byte 256-color RGB palette tables (`SYS.COL`, `MENU.COL`, and 7 track palettes).
+* **[`.PIC` (Images & Sprite Sheets)](formats/pic.md)**: Autodesk Animator Pro `0x9500` 846-byte header + embedded 256-color palette + uncompressed 8bpp pixels.
+* **[`.SRF` (Surface & Collision Grid)](formats/srf.md)**: 2D projected half-triangle spatial collision grid (`101×101` cells + `.MSH`-backed elevation resolution).
+* **[`.PLC` (Placed Objects & Archetypes)](formats/plc.md)**: 20-byte submesh placement records, 12-bit archetype IDs, and packed high-bit segment flags.
+* **[`.MSH` & `.TRI` (3D Meshes & Road Chunks)](formats/msh_tri.md)**: Track/car submeshes, 44-byte polygon opcodes, and road chunk summary.
+* **[`.TRI` (Track Splines & Road Ribbons)](formats/tri.md)**: 500-byte road-chunk records, boundary vertex indices, and fork split directives.
 * **[`.POS` (Scenery Object Keyframe Animations)](formats/pos.md)**: Cyclic position differences, angle wrapping and the seven track inventories.
-* **[`.TEX` & `.TAB` (Textures & Shading Tables)](formats/tex_tab.md)**: 1024x1024 texture sheets, distance fog, lighting, and shadow tables.
-* **[`.LFT` (Font Glyphs)](formats/lft.md)**: 2D bitmap lettering fonts used across menus and HUD.
-* **[`.PAN` (Sky Panoramas)](formats/pan.md)**: 64KB raw 256x256 cylindrical horizon background textures.
-* **[`ENGINE.INF` (Engine Acoustic Curves)](formats/inf.md)**: 800-byte speed/RPM volume and pitch modulation tables.
+* **[`.TEX`, `.TAB` & `.SHD` (Textures & Lookup Tables)](formats/tex_tab.md)**: Sequential 64 KB `256×256` texture pages plus 64 KB shading and shadow/blend tables.
+* **[`.LFT` & `IGNITION.FNT` (Bitmap Fonts)](formats/lft.md)**: Windows v100 sprite fonts (`.LFT`) and the 5,400-byte direct HUD font (`IGNITION.FNT`).
+* **[`.PAN` (Sky Panoramas)](formats/pan.md)**: 64 KB raw `256×256` cylindrical horizon background textures.
+* **[`ENGINE.INF` (Engine Acoustic Curves)](formats/inf.md)**: 800-byte low/high-RPM pitch and volume lookup tables (`0x000`/`0x190` pitch, `0x0C8`/`0x258` volume).
 * **[`.CDP` (Cinematics & FMVs)](formats/cdp.md)**: RLE delta-frame animation format for intro sequences.
 * **[`.GST` (Ghost Car Recordings)](formats/gst.md)**: 302,412-byte Time Attack pose trajectory recordings (`GHOSTS\*.GST`).
+* **[`.BTZ` (`ign_win.btz` Persistent Settings & Records)](formats/btz.md)**: 1,431-byte version-30 settings, key bindings, championship state, and track records.
+* **[`.PFM` & `.PSQ` (Menu 3D Animations & Sequences)](formats/pfm_psq.md)**: Tagged `li00`–`li03`/`lixx` chunk streams and 12-byte sequence tables for the 3D menu preview.
+* **[`MENUBKG.DAT` (Menu Frame & Border Tile Atlas)](formats/menubkg_dat.md)**: 37,720-byte 19-row rounded border glyphs and 24 interior span colors.
+* **[`.WAV`, `.PAT`, `.XI` & `.RW8` (Audio Samples & Sound Banks)](formats/audio_samples.md)**: Numbered bank/group directory layout, four sample decoders, and 64-point volume envelopes.
+* **[`.TGA` (Screenshots, Logos & Material Textures)](formats/tga.md)**: `IGN%d.TGA` screenshots, indexed `.3DS` material textures, and `VIELOGO.TGA`.
+* **[Legacy 3D Meshes (Text, Binary Format 3 & `.3DS`)](formats/legacy_meshes.md)**: Built-in graphics-library mesh importers separate from runtime `.MSH` files.
+* **[`.AIS`, Logs & Multiplayer Packets](formats/misc_formats.md)**: `CARS/TEST.AIS` tuning table, diagnostic logs (`ailists.txt`, `Default.fil`), and DirectPlay wire packets.
 
 ### ⚙️ Engine Subsystems ([`docs/engine/`](engine))
 Architectural breakdowns of the core engine modules:
