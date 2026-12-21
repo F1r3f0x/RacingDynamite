@@ -41,6 +41,44 @@ def projections():
     print(f'Matched {len(cases)} Windows section visibility checks')
 
 
+def detail_controls(folder):
+    # Reopen each save with identical inputs to keep race clocks and poses
+    # independent of the number of taps spent on the settings page.
+    for mode, size in enumerate(((320, 200), (640, 480), (800, 600))):
+        images = {}
+        for mip in range(2):
+            for perspective in range(2):
+                path = folder / f'detail-{mode}-{mip}-{perspective}.btz'
+                keys = [ENTER, DOWN, DOWN, ENTER, DOWN, ENTER] + [RIGHT] * mode
+                keys += [DOWN, DOWN] + [LEFT] * mip + [DOWN] + [LEFT] * perspective
+                keys += [1, 1, UP, UP] + [ENTER] * 3
+                subprocess.run([BINARY, '--settings-out', path, '--ticks', str(232 + 2 * len(keys))]
+                               + [s for k in keys for s in ('--tap', str(k))], check=True)
+                saved = path.read_bytes()
+                if not mip and not perspective:
+                    baseline = saved
+                expected = bytearray(baseline)
+                struct.pack_into('<i', expected, 0x10f, perspective)
+                struct.pack_into('<i', expected, 0x15b, mip)
+                assert saved == expected, (mode, mip, perspective)
+                shot = path.with_suffix('.tga')
+                trace = path.with_suffix('.ndjson')
+                subprocess.run([BINARY, '--settings-in', path, '--trace-out', trace,
+                                '--frame-out', shot, '--ticks', '400'] + ['--tap', str(ENTER)] * 4,
+                               check=True)
+                state = json.loads(trace.read_text().splitlines()[-1])
+                assert state['scalars']['g_gameInRace'] and len(state['view_hashes']) == 1
+                image = shot.read_bytes()
+                assert struct.unpack_from('<HH', image, 12) == size
+                assert len(image) == 786 + size[0] * size[1]
+                images[mip, perspective] = image[786:]
+                trace.unlink()
+        assert len(set(images.values())) == 4, size
+        print(size, 'changed pixels for mipmapping, perspective and both:',
+              [sum(a != b for a, b in zip(images[0, 0], images[key], strict=True))
+               for key in ((1, 0), (0, 1), (1, 1))])
+
+
 def check(folder):
     oracle = LayoutOracle(ROOT)
     scene = SceneOracle(ROOT)
@@ -77,4 +115,5 @@ def check(folder):
 if __name__ == '__main__':
     projections()
     with tempfile.TemporaryDirectory(dir=os.environ['RACING_BUILD_SCRATCH']) as folder:
+        detail_controls(Path(folder))
         check(Path(folder))
