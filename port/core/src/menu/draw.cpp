@@ -51,6 +51,17 @@ bool load_menu(EngineContext& ctx) {
         ctx.fonts.fonts[g.fonts[i]].is_proportional = 1;
         ctx.fonts.fonts[g.fonts[i]].extra_spacing = 0;
     }
+    // Game_InitResources takes four vertical tiles from the system picture.
+    formats::PicImage system;
+    ctx.world.load_error = "N_SYSGFX.PIC";
+    if (!fs.read_file(ctx.world.load_error, data) || !formats::load_pic_image(data, system) ||
+        system.width != 256 || system.height < 80)
+        return false;
+    for (std::size_t i = 0; i < g.corners.size(); ++i) {
+        gfx::SpriteDesc tile{nullptr, 20, 20, 0, system.pixels.data() + i * 20 * 256 + 236, 256};
+        g.corners[i] = ctx.sprites.handle_op(&tile, 0);
+        if (!g.corners[i]) return false;
+    }
     ctx.world.load_error.clear();
     g.ready = true;
     return true;
@@ -68,6 +79,22 @@ std::string_view choice(std::string_view values, int index) {
 
 bool Engine::prepare_menu() {
     return ctx_.menu_graphics.ready || (ctx_.services.vfs && load_menu(ctx_));
+}
+
+bool Engine::draw_screen_corners(std::span<const u8> lookup) {
+    auto& surface = ctx_.primary_surface;
+    auto& renderer = ctx_.renderer_2d;
+    const auto width = surface.width, height = surface.height;
+    if (lookup.size() != 65536 || !renderer.configure(surface.pixels.data(), width, width, height, 8) ||
+        !renderer.set_clip(0, 0, width, height))
+        return false;
+    renderer.set_render_lookup(lookup.data());
+    for (int i = 0; i < 4; ++i) {
+        const int x = i & 1 ? width - 20 : 0;
+        const int y = i & 2 ? height - 20 : 0;
+        renderer.draw_sprite(ctx_.sprites, ctx_.menu_graphics.corners[i], {x * 256, y * 256});
+    }
+    return true;
 }
 
 bool Engine::draw_menu(u32 elapsed_ms) {
@@ -221,6 +248,7 @@ bool Engine::draw_menu(u32 elapsed_ms) {
         constexpr int order[] = {1, 2, 3, 6, 4, 0, 5};
         blit(g.tracks, 115, 99, order[m.selected_item], 194, 87);
     }
+    if (page != 24 && !draw_screen_corners(g.shade)) return false;
     if (m.pending_callback) {
         const double progress = std::max(0., (28.8 - m.transition_time) * 1.7361111111111112 - 10.);
         if (!gfx::draw_wave(pixels, 320, 200, g.shade, gfx::Wave::menu, progress)) return false;

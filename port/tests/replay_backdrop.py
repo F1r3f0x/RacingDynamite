@@ -66,6 +66,9 @@ def main():
         if actual != expected:
             differences = [i for i in range(64000) if expected[i] != actual[i]]
             raise AssertionError((n, frame, len(differences), differences[:8]))
+    # The system picture contributes four 20x20 tiles over the backdrop.
+    system = (ASSETS.parent / 'N_SYSGFX.PIC').read_bytes()[846:]
+    shade = (DATA / 'MENU.TAB').read_bytes()
     # Check actual menu cadence and composition outside the foreground art.
     with tempfile.TemporaryDirectory(dir=os.environ['RACING_BUILD_SCRATCH']) as tmp:
         for tick in (4, 5, 8, 9, 63, 101, 160):
@@ -74,7 +77,16 @@ def main():
                             '--tap', '28', '--frame-out', image], check=True)
             pixels = image.read_bytes()[786:]
             start = (tick-1)*16*17//1000 * 64000
-            assert pixels[-6400:] == output[start+57600:start+64000], tick
+            expected = bytearray(output[start:start+64000])
+            for tile in range(4):
+                x, y = (tile % 2) * 300, (tile // 2) * 180
+                for row in range(20):
+                    for col in range(20):
+                        texel = system[(tile*20+row)*256 + 236+col]
+                        offset = (y+row)*320 + x+col
+                        expected[offset] = shade[texel*256 + expected[offset]]
+                        assert pixels[offset] == expected[offset], (tick, tile, row, col)
+            assert pixels[-6400:] == expected[-6400:], tick
     print('Matched 1,124 Windows backdrop frames and loop restart.')
 
 

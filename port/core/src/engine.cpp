@@ -286,8 +286,11 @@ bool Engine::tick() {
                                   gfx::Wave::race, progress);
         };
         const double countdown = w.timing.countdown;
+        const bool border = (!w.settings.screen_size || w.results.page) &&
+                            (!w.settings.game_splitscreen || w.timing.merged_view);
         if (!render_grid() || (countdown >= 0 && countdown < 100 && !wave(countdown)) ||
             (w.results.page && !draw_results()) ||
+            (border && !draw_screen_corners(w.raster.panel_lookup)) ||
             (w.results.exit != RaceWorldState::Results::none && !wave(w.results.fade))) {
             ctx_.world.load_error = "race frame rendering";
             return false;

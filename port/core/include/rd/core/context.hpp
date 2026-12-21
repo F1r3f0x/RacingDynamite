@@ -708,6 +708,7 @@ struct MenuGraphics {
     hal::Palette256 palette{};
     std::vector<u8> flags, logo, cars, tracks, selection, lookup, shade, panel_tiles, panel_layer;
     std::array<i32, 5> fonts{};
+    std::array<gfx::SpriteHandleId, 4> corners{};
 };
 
 struct EngineContext {

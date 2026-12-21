@@ -41,6 +41,7 @@ private:
     int last_saved_track_ = -1;
     void finish_trial();
     bool draw_menu(u32 elapsed_ms);
+    bool draw_screen_corners(std::span<const u8> lookup);
     bool draw_menu_models(u32 elapsed_ms);
     bool update_intro(u32 elapsed_ms);
     bool process_pause();

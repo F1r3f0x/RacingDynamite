@@ -13,7 +13,8 @@ from replay_driving import ROOT, BINARY, ENTER, UP, DOWN, LEFT, RIGHT
 sys.path.insert(0, str(ROOT / 'tests'))
 from hud_layout.contract import LayoutOracle
 from race_viewport.scene import SceneOracle, PLAYER
-from race_viewport_main.run import ViewportOracle
+from race_viewport_main.run import ViewportOracle, ENTRY, PLAYERS, SPRITES
+from unicorn import UC_HOOK_CODE
 
 
 def rectangles(scene, width, height, split, size):
@@ -79,7 +80,42 @@ def detail_controls(folder):
                for key in ((1, 0), (0, 1), (1, 1))])
 
 
+def border(oracle, vm, pixels, width, height, split, size):
+    result = oracle.observe(vm, True, split=int(split), screen_size=size)
+    draws = [e for e in result['accesses'] if e[0] == 'gfx' and 101 <= e[1] <= 104]
+    assert len(draws) == (4 if not (split or size) else 0)
+    system = (ROOT / 'build/port-assets/data/N_SYSGFX.PIC').read_bytes()[846:]
+    pan = (ROOT / 'build/port-assets/data/LEVELS/CANADA/CANADA.PAN').read_bytes()
+    # For a suppressed border, ensure the opaque pattern is absent in the
+    # actual frame, even if incidental sky pixels use the same palette entry.
+    if not draws:
+        for tile in range(4):
+            x, y = (tile % 2) * (width - 20), (tile // 2) * (height - 20)
+            assert any(pixels[(y+r)*width+x+c] != pan[229*256]
+                       for r in range(20) for c in range(20)
+                       if system[(tile*20+r)*256+236+c] == 229)
+    for _, handle, px, py, _ in draws:
+        x, y = px // 256, py // 256
+        checked = 0
+        for row in range(20):
+            for col in range(20):
+                texel = system[((handle-101)*20+row)*256 + 236+col]
+                colors = pan[texel*256:(texel+1)*256]
+                if len(set(colors)) == 1:
+                    assert pixels[(y+row)*width + x+col] == colors[0], (width, height, handle, row, col)
+                    checked += 1
+        assert checked >= 67
+
+
 def check(folder):
+    viewport = ViewportOracle()
+    vm = viewport.engine(None)
+
+    def dimensions(cpu, address, size, data):
+        cpu.mem_write(PLAYERS + 0x34, struct.pack('<ii', width, height))
+        cpu.mem_write(SPRITES, struct.pack('<4i', 236, 0, 20, 20))
+
+    vm.uc.hook_add(UC_HOOK_CODE, dimensions, begin=ENTRY, end=ENTRY)
     oracle = LayoutOracle(ROOT)
     scene = SceneOracle(ROOT)
     trace = folder / 'video.ndjson'
@@ -105,6 +141,7 @@ def check(folder):
                 assert struct.unpack_from('<HH', image, 12) == (width, height)
                 pixels = image[786:]
                 assert len(pixels) == width * height
+                border(viewport, vm, pixels, width, height, split, size)
                 occupied = len(pixels) - pixels.count(0)
                 assert 0 < occupied < previous, (mode, split, size, occupied, previous)
                 previous = occupied

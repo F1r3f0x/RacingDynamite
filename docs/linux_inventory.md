@@ -91,6 +91,21 @@ also use bounded lookup, and zero scanline divisors retain the Linux guard.
 The Windows comparison covers valid table inputs. The native graphics tests
 exercise all-white bands, separate contexts and the zero divisor.
 
+### Screen corners
+
+[Game_InitResources](../decomp/src/platform.c) reads four 20×20 tiles from
+column 236 of N_SYSGFX.PIC. [Linux](../port/core/src/menu/draw.cpp) draws
+these through the menu or track lookup after the foreground. The language
+selector remains black outside the selection artwork. Full-size single
+views and the merged view use the border. Separate views and smaller
+viewports omit it. [Backdrop replay](../port/tests/replay_backdrop.py)
+compares all four corners at seven menu ticks and checks all 1,124 backdrop
+frames independently. [Video modes](../port/tests/replay_video_modes.py)
+checks the opaque pattern and Windows draw calls in 24 race layouts.
+The [board test](../port/tests/replay_boards.py) includes the border over
+the long localized bottom prompt. Attract-mode timing and the transition
+into a merged viewport still require separate comparison.
+
 ### Race results at native resolution
 
 The [scoreboard](../port/core/src/race/results.cpp) places the heading at

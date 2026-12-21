@@ -76,6 +76,16 @@ def main():
                 for col, pixel in enumerate(source[base+256*row:base+256*row+width]):
                     if pixel:
                         assert layer[start+col] == pixel, (board, handle, x, y, row, col)
+        # Race_RenderViewportFrame composites the system border after the board.
+        # At 320x200 the longer localized continuation prompts overlap it.
+        for tile in range(4):
+            left, top = (tile % 2) * (screen_w-20), (tile // 2) * (screen_h-20)
+            for y in range(20):
+                for x in range(20):
+                    i = (top+y)*screen_w + left+x
+                    if expected.get(i) is not None:
+                        texel = source[846 + (tile*20+y)*256 + 236+x]
+                        expected[i] = pan[texel*256 + expected[i]]
         checked = 0
         for index, pixel in expected.items():
             if pixel is not None:
