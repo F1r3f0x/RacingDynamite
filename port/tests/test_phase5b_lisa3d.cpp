@@ -606,6 +606,19 @@ void retail_tracks(std::ofstream& replay) {
 } // namespace
 
 int main(int argc, char** argv) {
+    if (argc == 2 && std::string_view(argv[1]) == "--rgb-cubes") {
+        std::array<u8, 768> palette{};
+        while (std::cin.read(reinterpret_cast<char*>(palette.data()), palette.size())) {
+            LisaTextures textures;
+            TableCache cache;
+            textures.load_or_create_shading_table(palette, &cache);
+            CHECK(cache.writes == 1 && cache.bytes.size() == 262144);
+            std::cout << cache.name << '\n';
+            std::cout.write(reinterpret_cast<const char*>(cache.bytes.data()), cache.bytes.size());
+        }
+        CHECK(std::cin.eof() && !std::cin.gcount());
+        return 0;
+    }
     std::ofstream replay;
     if (argc != 1) {
         CHECK(argc == 3 && std::string_view(argv[1]) == "--export-replay");

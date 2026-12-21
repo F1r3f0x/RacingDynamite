@@ -114,6 +114,24 @@ Compare the visible list and query order over a full live race next.
 
 ### Verified function scope
 
+[Lisa_FindNearestRGB24](../decomp/src/lisa3d.c) is verified for the RGB cube
+built by its only game caller, Lisa_LoadOrCreateShadingTable. The
+[RGB lookup replay](../port/tests/replay_rgb_cube.py) runs the original
+Windows loop with a cache miss and compares the Linux output from
+[LisaTextures](../port/core/src/gfx/lisa/lisa_textures.cpp). It checks all
+262,144 colors on each of seven retail tracks and a synthetic palette with
+ties, totaling 2,097,152 indices. Cache names agree after removing the
+Windows current-directory prefix. Cache I/O remains a separate review.
+
+Linux reuses [Color_FindNearestColor](../decomp/src/color.c) with the C
+squares table initialized. The caller supplies multiples of four from 0
+through 252 and the palette contains byte channels. Every difference fits
+the table, and the squared distance is at most 195,075, below the initial
+threshold 0x7f000000. Both searches visit all 256 entries in order, reject
+equal or greater partial distances and keep the first minimum. The Windows
+fallback to a prior stack value cannot occur with these inputs. Invalid
+pointers and arbitrary signed channel values are outside this scope.
+
 [Random_GetUnitFloat](../decomp/src/random.c) is verified for the game’s
 Windows CRT input domain on x86-64 Linux with Clang. The
 [unit random replay](../port/tests/replay_unit_random.py) calls the
