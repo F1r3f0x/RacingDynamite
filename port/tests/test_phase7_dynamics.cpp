@@ -8,12 +8,14 @@ using namespace rd;
 int main(int argc, char** argv) {
     if (argc == 2 && std::string_view(argv[1]) == "--emitters") {
         RaceWorldState w;
+        gfx::LisaSystem lisa;
+        w.scene.placements.resize(1);
         w.scene.particles.resize(1);
         auto& source = w.scene.particles[0];
         while (std::cin >> source.kind >> source.timer >> source.phase >> w.ai_random) {
             w.timing.delta = 1.1;
             w.emitter_accumulator = 0;
-            w.update_emitters();
+            if (!w.update_emitters(lisa)) return 1;
             std::cout << source.timer << ' ' << source.phase << ' ' << w.ai_random << '\n';
         }
         return 0;

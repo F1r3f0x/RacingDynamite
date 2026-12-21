@@ -573,7 +573,7 @@ skid slots, 200 detached particle slots and nine weather objects per view
 on Canada and Austria. It compares the POS cursors, angles and positions
 after 36 Windows playback calls against one second of portable playback.
 The [weather update](#race-weather) animates the meshes and controls ambient
-sound. Scenery particle emission remains open.
+sound. The [smoke update](#smoke-particles) uses the detached particle slots.
 
 [Ghost playback](../port/core/src/race/replay.cpp) uses one record per
 headless tick. With `--ghost-in FILE`, the default is all 21,600 records,
@@ -831,8 +831,7 @@ still exchanges momentum. The flattened car skips subsequent pair
 contacts until recovery. At physics step 200 it checks for other racers
 within 30 units on both horizontal axes and waits if blocked. Restoring
 a grounded car gives it an upward impulse. The two transitions play
-collision samples 6 and 7. The simulation advances the smoke random
-sequence. The smoke itself remains open.
+collision samples 6 and 7. Flattened cars can emit dark smoke through the recovery step.
 
 The [mesh comparison](../port/tests/replay_lean.py) runs the original
 `Race_ResetVehicleMesh` and `Race_UpdateVehicleObjects` with mesh publication,
@@ -856,9 +855,9 @@ axes and inside the footprint.
 During a spin, the chase camera holds its pitch target. The car follows
 the spin angle directly. After step 80 the roll resets and normal body
 smoothing resumes. The emitter clock runs separately from the physics
-steps. The port consumes the random samples for smoke, sparks and debris
-to keep the later weather and driver decisions in sequence. Rendering
-these particles, lightning strikes and the other wreck types remains open.
+steps. The port renders smoke and consumes the random samples for sparks
+and debris to keep weather and driver decisions in sequence. Sparks,
+debris, lightning strikes and the other wreck types remain open.
 
 The [hazard comparison](../port/tests/replay_hazards.py) checks 180
 emitter timers, phases and random states against Windows and compares
@@ -876,6 +875,31 @@ timing, visibility, audio or frame parity.
 python ../run-build-scratch.py -- sh -ec '
   ninja -C port/build-san rd_scene_tests rd_dynamics_tests
   uv run --frozen python -B port/tests/replay_hazards.py
+'
+```
+
+#### Smoke particles
+
+The [particle update](../port/core/src/race/particles.cpp) draws smoke from
+USA and Iceland emitters, rear tires on materials 4, 14 and 24, and
+flattened cars. Each puff uses one of 200 reusable scene objects. The
+renderer selects a rectangle from `SMOKE.TEX` or `DARKSMOK.TEX` and
+publishes the current position before applying velocity and growth.
+
+The [smoke comparison](../port/tests/replay_smoke.py) runs one example
+from each source through the Windows sprite routine at `0x42e2e0`.
+It compares 200 updates across the four lifetimes, including the particle
+state, object position and all 56 mesh bytes. The physics fixture restores
+the original random generator for the flattened car. Separate checks
+cover split-screen distance filtering, pool exhaustion, expiry and reuse.
+Two portable runs on the Canada grid check that adding one puff changes
+pixels near the car. This does not compare a full frame with Windows.
+
+```sh
+python ../run-build-scratch.py -- sh -ec '
+  python port/configure_ninja.py --cxx clang++
+  ninja -C port/build-san rd_camera_tests rd_scene_tests
+  uv run --frozen python -B port/tests/replay_smoke.py
 '
 ```
 

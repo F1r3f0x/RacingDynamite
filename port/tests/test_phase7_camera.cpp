@@ -425,6 +425,44 @@ int main(int argc, char** argv) {
         }
         return 0;
     }
+    if (argc == 3 && std::string_view(argv[1]) == "--smoke-live") {
+        headless::FixedStepClock clock(16);
+        headless::PosixCaseInsensitiveVfs files("build/port-assets/data");
+        EngineContext ctx;
+        ctx.services.clock = &clock;
+        ctx.services.vfs = &files;
+        Engine game(ctx);
+        check(game.init());
+        formats::GstGhost ghost;
+        ghost.records.resize(formats::kGstRecordCount);
+        check(game.start_trial(formats::save_gst_ghost(ghost)));
+        auto& w = ctx.world;
+        for (int tick = 0; tick < 500; ++tick) {
+            check(game.tick());
+            clock.advance();
+        }
+        check(w.timing.active && w.timing.countdown < 0);
+        if (std::stoi(argv[2])) {
+            const auto& r = w.racers[0];
+            SmokeParticle puff;
+            puff.position = {i32(r.pos_x * 1024), i32((r.pos_y + 40) * 1024), i32(r.pos_z * 1024)};
+            puff.size = 200 * 1024;
+            puff.lifetime = 30;
+            puff.frame_step = 271;
+            check(w.publish_smoke(puff));
+        }
+        for (int tick = 0; tick < 16; ++tick) {
+            check(game.tick());
+            clock.advance();
+        }
+        std::cout << "P6\n320 200\n255\n";
+        for (auto index : ctx.primary_surface.pixels) {
+            auto color = ctx.primary_surface.palette[index];
+            std::cout.put(char(color.r)).put(char(color.g)).put(char(color.b));
+        }
+        game.shutdown();
+        return 0;
+    }
     if (argc == 3 && std::string_view(argv[1]) == "--weather-live") {
         struct Output : hal::IAudioOutput {
             u32 sample_rate() const noexcept override { return 22050; }

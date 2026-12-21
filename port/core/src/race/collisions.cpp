@@ -187,9 +187,20 @@ void RaceWorldState::update_crush(std::size_t index) {
         if (!blocked && !r.airborne) r.vel_y -= 6;
     }
     // Race_UpdateVehiclePhysics samples smoke even on the recovery step.
-    // Keep later AI and weather draws in sequence pending particle rendering.
-    if (int(random_unit() * 6) == 0)
-        for (int i = 0; i < 7; ++i)
-            random_unit();
+    if (int(random_unit() * 6) == 0) {
+        SmokeParticle p;
+        p.position = {i32((random_unit() * 50 + r.pos_x - 25) * 1024),
+                      i32((r.pos_y + 10) * 1024),
+                      i32((random_unit() * 50 + r.pos_z - 25) * 1024)};
+        p.velocity = {i32((random_unit() - .5) * 1024), i32((random_unit() + 1) * 1024),
+                      i32((random_unit() - .5) * 1024)};
+        p.texture = 5;
+        p.frame = 3072;
+        p.frame_step = 102;
+        p.size = i32((random_unit() + 1) * 1024 * 150);
+        p.growth = i32((random_unit() + 1) * 1024 * 3);
+        p.lifetime = 50;
+        publish_smoke(p);
+    }
 }
 } // namespace rd

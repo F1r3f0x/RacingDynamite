@@ -246,31 +246,6 @@ void RaceWorldState::apply_terrain(std::size_t index, int event) {
     update_crush(index);
 }
 
-// Keep the emitter clock separate from the half-tick physics steps.
-// Random samples also feed subsequent weather and computer drivers.
-void RaceWorldState::update_emitters() {
-    emitter_accumulator += timing.delta;
-    while (emitter_accumulator > 1) {
-        --emitter_accumulator;
-        for (auto& source : scene.particles) {
-            if (source.kind == 302) {
-                if (++source.timer > random_unit() + 1) {
-                    for (int i = 0; i < 5; ++i) random_unit();
-                    source.timer = 0;
-                }
-                if (int(random_unit() * 10) == 1)
-                    for (int i = 0; i < 10; ++i) random_unit();
-            }
-            if (source.kind != 305) continue;
-            if (++source.timer > 40 && !source.phase) source.phase = 1;
-            if (!source.phase) continue;
-            const int draws = source.phase % 2 ? 2 : 7;
-            for (int i = 0; i < draws; ++i) random_unit();
-            if (++source.phase > 15) source.timer = source.phase = 0;
-        }
-    }
-}
-
 bool RaceWorldState::step_drivers(gfx::LisaSystem& lisa, const input::InputState& keys) {
     timing.physics_accumulator += timing.delta;
     while (timing.physics_accumulator > .5) {
@@ -386,6 +361,7 @@ bool RaceWorldState::step_drivers(gfx::LisaSystem& lisa, const input::InputState
     for (std::size_t i = 0; i < racers.size(); ++i) {
         if (racers[i].has_quit_or_finished) continue;
         if (!move_vehicle(lisa, i)) return false;
+        tire_smoke(i);
         racers[i].ease_body_angles();
         if (!players[i].controller_kind && !players[i].input_device)
             apply_controls(i, {}, keys);

@@ -1,14 +1,17 @@
 #include "headless_backend.hpp"
+#include <algorithm>
 #include <filesystem>
+#include <rd/core/gfx/color.hpp>
 #include <iostream>
 #include <stdexcept>
+#include <source_location>
 
 using namespace rd;
 namespace {
-void check(bool ok) {
-    if (!ok) throw std::runtime_error("scene setup check failed");
+void check(bool ok, std::source_location here = std::source_location::current()) {
+    if (!ok) throw std::runtime_error("scene check failed at line " + std::to_string(here.line()));
 }
-enum class Output { none, scene, rays, wheels, attachment, crush, hazards, footprints };
+enum class Output { none, scene, rays, wheels, attachment, crush, hazards, footprints, smoke };
 void run(hal::IFileSystem& fs, int index, int detail, Output output = Output::none) {
     const bool dump = output == Output::scene;
     constexpr std::string_view names[] = {"CANADA",  "USA",     "CARIB", "BRAZIL",
@@ -81,6 +84,77 @@ void run(hal::IFileSystem& fs, int index, int detail, Output output = Output::no
         check(s.weather.active[0] == ((index == 0 && section >= 46 && section <= 119) ||
                                       (index == 4 && std::abs(section) >= 29 && std::abs(section) <= 99) ||
                                       (index == 1 && std::abs(section) >= 1 && std::abs(section) <= 29)));
+    }
+    if (output == Output::smoke) {
+        auto& r = w.racers[0];
+        r.pos_x = 25000;
+        r.pos_y = 125;
+        r.pos_z = 25500;
+        w.settings.game_splitscreen = 0;
+        w.ai_random = 1;
+        if (index == 0) {
+            w.physics[0].rear_point = {24980, 25510};
+            w.wheel_surfaces[0][2].hit.material = -1;
+            w.wheel_surfaces[0][3].hit.material = 14;
+            r.speed_metric = 300;
+            w.tire_smoke(0);
+        } else if (index == 2) {
+            r.crushed_ticks = 1;
+            w.update_crush(0);
+        } else {
+            s.particles = {{0, index == 1 ? 302 : 305, 2, index == 1 ? 0 : 2}};
+            s.placements[0].position = {25000, 125, 25500};
+            w.timing.delta = 1.1;
+            check(w.update_emitters(lisa));
+        }
+        const auto& p = s.smoke[0];
+        const int lifetime = p.lifetime;
+        check(lifetime == (index == 0 ? 100 : index == 1 ? 30 : index == 2 ? 50 : 20));
+        std::vector<u8> table, shade, alpha(65536), frame(64000, 133);
+        check(fs.read_file(base + ".TAB", table) && fs.read_file(base + ".SHD", shade));
+        gfx::generate_transparency_table(alpha.data());
+        check(lisa.init_rasterizer_tables(320, 200));
+        for (int step = 0; step < lifetime; ++step) {
+            for (int x : p.position) std::cout << x << ' ';
+            for (int v : p.velocity) std::cout << v << ' ';
+            for (int n : {p.drag, p.gravity, p.texture, p.frame, p.frame_step, p.size, p.growth,
+                          p.first_frame, p.age, p.lifetime}) std::cout << n << ' ';
+            check(w.advance_smoke(lisa));
+            const auto& d = s.scenery_particles[0];
+            const auto& obj = lisa.spatial_objects.at(d.object.value);
+            check(obj.linked == (step + 1 < lifetime) && obj.binding.texture_sheet == u32(p.texture));
+            for (auto x : d.position) std::cout << x << ' ';
+            BinaryReader mesh(obj.binding.mesh);
+            for (int i = 0; i < 14; ++i) {
+                i32 word;
+                check(mesh.read_i32_le(word));
+                std::cout << word << ' ';
+            }
+            std::cout << '\n';
+            if (!step) {
+                auto& pass = lisa.camera.render_pass_options;
+                pass[0] = pass[1] = pass[2] = 0;
+                lisa.visible_submeshes = {{d.object, 0, 1, 1}};
+                lisa.vertices = {{160 * 256, 100 * 256, 4096}};
+                gfx::LisaRasterContext ctx{frame, {0, 0, 319, 199}, table, shade, shade, alpha};
+                check(lisa.render_scene(ctx.clip) && lisa.execute_raster_commands(ctx));
+                check(std::count(frame.begin(), frame.end(), 133) < 64000);
+            }
+        }
+        check(!p.lifetime);
+        SmokeParticle puff;
+        puff.lifetime = 2;
+        puff.size = 153600;
+        puff.position = {28500*1024, 0, 25500*1024};
+        check(!w.publish_smoke(puff));
+        w.settings.game_splitscreen = 1;
+        w.racers[1].pos_x = 28500;
+        w.racers[1].pos_z = 25500;
+        for (int i = 0; i < 200; ++i) check(w.publish_smoke(puff));
+        check(!w.publish_smoke(puff));
+        check(w.advance_smoke(lisa) && w.advance_smoke(lisa));
+        for (auto& obj : s.scenery_particles) check(!obj.runtime_state);
+        return;
     }
     if (output == Output::footprints) {
         for (auto& source : s.particles)
@@ -320,7 +394,8 @@ int main(int argc, char** argv) {
         int index = std::stoi(argv[1]);
         check(index >= 0 && index < 7);
         const std::string_view mode(argv[2]);
-        if (mode == "--footprints") run(fs, index, 1, Output::footprints);
+        if (mode == "--smoke") run(fs, index, 1, Output::smoke);
+        else if (mode == "--footprints") run(fs, index, 1, Output::footprints);
         else if (mode == "--hazards") run(fs, index, 1, Output::hazards);
         else if (mode == "--crush") run(fs, index, 1, Output::crush);
         else if (mode == "--attachment") run(fs, index, 1, Output::attachment);
