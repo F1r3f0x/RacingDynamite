@@ -7,6 +7,34 @@ Windows records to portable review locations. A directory indicates a subsystem
 to inspect. An address mention is a search hint only. Neither counts as a pass.
 Test names resolve to `port/tests/replay_NAME.py`.
 
+## What the native build uses
+
+The [port plan](portable_cpp_plan.md) chose a separate C++20 core.
+[The native build](../port/CMakeLists.txt) compiles that core and its backends.
+The Windows reconstruction provides reference behavior. Completing a C routine
+does not automatically connect it to the native game.
+
+Run the read-only source probe from the checkout with
+`python ../run-build-scratch.py -- python -B tools/linux_c_reuse.py`.
+It compiles each unchanged C translation unit owning a reconstructed function
+into a temporary object and lists either the first error or undefined symbols.
+It does not link or execute those objects.
+
+On x86-64 Linux with Clang, 5 of 68 compiled unchanged. These were
+`color`, `random`, `race_torque_builder`, `scalar_math` and `vector_math`.
+Of the others, 53 first failed layout assertions, 9 lacked headers and
+`game_state` had an incompatible declaration for `memset`. One shared
+header can block many files. These counts say nothing about how many
+individual routines require changes.
+
+For example, [menu layout checks](../decomp/include/menu_runtime.h) assume
+32-bit offsets. [Surface code](../decomp/src/surface.c) uses DirectDraw.
+[The torque builder](../decomp/src/race_torque_builder.c) compiles independently.
+For any direct reuse, compare the Linux object with the original before
+switching the call site. Keep the Windows build and its evidence intact.
+
+## Behavior review
+
 Record individual reviews in [REVIEWS](../tools/linux_inventory.py). Use
 **unreviewed** while correspondence is unknown, **missing** for absent behavior,
 **partial** for known gaps, **unverified** for implemented behavior awaiting
