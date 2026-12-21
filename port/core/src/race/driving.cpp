@@ -232,6 +232,10 @@ double RaceWorldState::random_unit() {
 
 void RaceWorldState::apply_terrain(std::size_t index, int event) {
     auto& r = racers[index];
+    if (event == 300) {
+        begin_wreck(index);
+        return;
+    }
     if (r.spin_ticks) {
         r.roll = std::fmod(++r.spin_ticks * .078, 6.2831853071796);
         if (r.spin_ticks > 80) {
@@ -308,7 +312,12 @@ bool RaceWorldState::step_drivers(gfx::LisaSystem& lisa, const input::InputState
                 load_error = "invalid terrain trigger";
                 return false;
             }
-            apply_terrain(i, event);
+            // Windows repeats the all-miss check after sampling the inner
+            // footprint, without advancing the outer off-road counter twice.
+            const bool missed = p.half_footprint && std::ranges::all_of(
+                wheel_surfaces[i], [](const auto& wheel) { return wheel.hit.material < 0; });
+            apply_terrain(i, missed ? 300 : event);
+            if (r.wrecked) continue;
             if (r.landing_impact > 0 && ++r.landing_impact > 4) r.landing_impact = 0;
             p.pitch = r.roll;
             p.roll = r.pitch;

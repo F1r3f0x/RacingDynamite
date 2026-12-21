@@ -20,6 +20,24 @@ int main(int argc, char** argv) {
         }
         return 0;
     }
+    if (argc == 2 && std::string_view(argv[1]) == "--impact") {
+        RaceWorldState w;
+        w.racers.resize(1);
+        w.physics.resize(1);
+        w.physics[0].rear_point = {12, 22};
+        auto& r = w.racers[0];
+        while (std::cin >> r.pos_y) {
+            r.wrecked = false;
+            w.scene.particle_pool.fill({});
+            w.apply_terrain(0, 300);
+            const auto& job = w.scene.particle_pool[0];
+            if (job.kind != RaceParticle::Kind::wreck) return 1;
+            std::cout << r.wrecked;
+            for (auto v : job.position) std::cout << ' ' << v;
+            std::cout << ' ' << job.racer << ' ' << job.age << ' ' << job.lifetime << '\n';
+        }
+        return 0;
+    }
     if (argc == 2 && std::string_view(argv[1]) == "--terrain") {
         RaceWorldState w;
         w.racers.resize(1);

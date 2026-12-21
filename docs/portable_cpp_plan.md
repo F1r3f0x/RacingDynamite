@@ -926,6 +926,12 @@ the car. Iceland has five staggered emitters. An active one can launch
 a grounded car into a spin when it is within 80 units on both horizontal
 axes and inside the footprint.
 
+Fourteen type 300 placements can wreck a car across Canada, USA, CARIB,
+Iceland and Japan. The placement type occupies the low twelve bits. Two
+USA objects and one Japan object also carry visibility attributes. Iceland
+checks for a car within 30 units of the object on all three axes before
+the triangle test. A wreck starts at the car's rear point and current height.
+
 During a spin, the chase camera holds its pitch target. The car follows
 the spin angle directly. After step 80 the roll resets and normal body
 smoothing resumes. The emitter clock runs separately from the physics
@@ -944,13 +950,14 @@ including both triangle faces, position, rotation, random state and
 The [hazard comparison](../port/tests/replay_hazards.py) checks 180
 emitter timers, phases and random states against Windows and compares
 134 spin, bounce, flattening and recovery updates. The Windows physics
-fixture supplies the ground code and a fixed random value. Separate
-scene tests place a car at each of the ten original hazard positions
-on the three courses and check the vertical cutoff. Another 400 probes
+fixture supplies the ground code and a fixed random value. Six additional
+cases check wreck requests at integer and fractional heights. Separate
+scene tests place a car at each of 24 hazard positions across six courses
+and check the vertical cutoff. Another 1,520 probes
 compare the loaded tracks with the Windows triangle routine at
 `0x428730`, supplying one visible object to Windows per query. The tests
-force the active phase for Iceland's triggers and apply the 80-unit
-cutoff to the Windows triangle hits. They do not establish full race
+force the active phase for Iceland's spin triggers and apply the 80-unit
+spin and 30-unit contact checks separately from the Windows triangles. They do not establish full race
 timing, visibility, audio or frame parity.
 
 ```sh
@@ -964,8 +971,9 @@ python ../run-build-scratch.py -- sh -ec '
 #### Wreck recovery
 
 The [recovery routine](../port/core/src/race/recovery.cpp) starts a wreck
-when all four outer wheels miss the ground or when all four report materials
-above 40 for six consecutive grounded physics steps. The return takes 80
+when all four wheels miss the ground on either the outer or inner pass,
+or when all four outer wheels report materials above 40 for six consecutive
+grounded physics steps. The return takes 80
 particle updates and waits at the last step if another car occupies the
 landing area. A separate height check above 1800 resets the car directly.
 The target uses the mean of road triangle corners two nodes ahead. Missing
@@ -979,10 +987,9 @@ flag, random state, particle count, car pose and camera offset. A separate
 USA scene test runs the entire particle pool, checks 15 fragments, a flare
 and ten orbiting sprites, then verifies vehicle restoration and expiry.
 The full races below use AI for the local driver. All seven single races
-reached results after three laps, with two resets in CARIB. With flying
-parts consuming random samples, USA finished third at tick 8604 without
-a reset. The forced USA test above exercises recovery independently.
-The Canada championship opener finished fourth at tick 11364. These runs
+reached results after three laps, with two resets each in USA and CARIB.
+The forced USA test above exercises recovery independently.
+The Canada championship opener finished sixth at tick 11668. These runs
 check completion independently of Windows race timing.
 
 ```sh
@@ -1551,7 +1558,7 @@ python ../run-build-scratch.py -- sh -ec '
 The first test injects finishing positions after a real menu launch to
 exercise score pages, grid reversal, retry and exit. The second assigns
 the computer controller to the local car before grid setup. It completed
-three laps of Canada in fourth place and reached results at tick 11,364
+three laps of Canada in sixth place and reached results at tick 11,668
 with weather, wheel effects and the AI drawing from the same random
 sequence. The test also checks that landing dust, loose dirt and turbo bursts enter
 the scene during the race.

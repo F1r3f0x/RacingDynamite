@@ -199,10 +199,14 @@ int RaceWorldState::terrain_event(const gfx::LisaSystem& lisa, std::size_t index
     const int radius = physics[index].raised_terrain ? 900 : 600;
     int event = 0;
     for (const auto& source : scene.particles) {
-        if (source.kind < 301 || source.kind > 305 || source.kind == 304) continue;
+        if (source.kind < 300 || source.kind > 305 || source.kind == 304) continue;
         const auto& obj = scene.placements.at(source.placement);
         if (!obj.runtime_state) continue;
         const auto& pos = obj.position;
+        // Iceland tests the moving object's centre before the triangle query.
+        if (track.index == 5 && source.kind == 300 && std::abs(r.pos_x - pos[0]) < 30 &&
+            std::abs(r.pos_y - pos[1]) < 30 && std::abs(r.pos_z - pos[2]) < 30)
+            return 300;
         const int x = i32(r.pos_x) - pos[0], z = i32(r.pos_z) - pos[2];
         if (magnitude(x) >= radius || magnitude(z) >= radius ||
             magnitude(i32(r.pos_y) - pos[1]) >= 190) continue;
@@ -223,6 +227,8 @@ int RaceWorldState::terrain_event(const gfx::LisaSystem& lisa, std::size_t index
             }
             reader.skip(28);
             if (!contains(tri, x, z)) continue;
+            // Keep a destructive impact distinct from the no-event value.
+            if (source.kind == 300) return 300;
             event = source.kind - 300;
             if (source.kind == 305)
                 event = source.phase && std::abs(r.pos_x - pos[0]) < 80 &&

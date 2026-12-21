@@ -30,27 +30,33 @@ def footprints():
     vm.write(leaf.CAMERA + 0x60, leaf.words(1))
     vm.write(leaf.VISIBLE, leaf.words(leaf.OBJ0))
     count = 0
-    for track, name in [(1, 'USA'), (3, 'BRAZIL'), (5, 'ICELAND')]:
+    for track, name in [(0, 'CANADA'), (1, 'USA'), (2, 'CARIB'), (3, 'BRAZIL'), (5, 'ICELAND'), (6, 'JAPAN')]:
         base = ROOT/'build/port-assets/data/LEVELS'/name/name
         data = base.with_suffix('.MSH').read_bytes()
         placements = base.with_suffix('.PLC').read_bytes()
         rows, expected = [], []
         for off, kind, x, y, z in struct.iter_unpack('<5i', placements[4:]):
-            if kind not in (302, 303, 305):
+            kind &= 0xfff  # The upper PLC bits hold placement attributes.
+            if kind not in (300, 302, 303, 305):
                 continue
             x += 25600
             z += 25600
             n, faces = struct.unpack_from('<II', data, 4*off)
             vm.write(mesh, data[4*off:4*off+8+n*12+faces*44])
             oracle._write_obj(vm, leaf.OBJ0, 1, mesh, x, y, z, kind, 0)
-            for dx, dz in product([-80, -79, -46, -1, 0, 37, 79, 80], [-72, -35, 0, 26, 70]):
-                point = (x+dx, y, z+dz)
+            probes = list(product([-80, -79, -46, -1, 0, 37, 79, 80], [0], [-72, -35, 0, 26, 70]))
+            if kind == 300:
+                probes.extend(product([-30, -29, 0, 29, 30], [-190, -189, -30, -29, 29, 30, 189, 190], [0]))
+            for dx, dy, dz in probes:
+                point = (x+dx, y+dy, z+dz)
                 vm.write(leaf.STACK, leaf.words(leaf.STOP, *point, 0))
                 vm.uc.reg_write(leaf.UC_X86_REG_ESP, leaf.STACK)
                 leaf.execute_reusable(vm.uc, leaf.ENTRY, leaf.STOP)
                 code, = struct.unpack('<i', vm.uc.mem_read(leaf.STATE_VA, 4))
                 assert code in (-1, kind)
                 event = code-300 if code != -1 else 0
+                if code == 300 or (kind == 300 and track == 5 and max(abs(dx), abs(dy), abs(dz)) < 30):
+                    event = 300
                 if code == 305:
                     event = int(abs(dx) < 80 and abs(dz) < 80)
                 rows.append(' '.join(map(str, point)))
@@ -78,6 +84,13 @@ def main():
 
     oracle = PhysicsTickOracle()
     vm = oracle.engine(None)
+    heights = [(-1850,), (-153.125,), (-.0009,), (0,), (51,), (322.875,)]
+    for (height,), line in zip(heights, run('--impact', heights), strict=True):
+        result = oracle.observe(vm, True, src_cnt=1, ground_code=300, y=height)
+        packet, = [e for e in result['accesses'] if e[0] == 'particle']
+        assert packet[1] == 3 and packet[8] == 1
+        assert tuple(map(int, line.split())) == (result['final']['flags'][0], *packet[2:8])
+    print('Matched six Windows scenery wreck requests including fractional heights.')
     # The Windows physics fixture returns a constant for every random draw.
     # Select seeds whose two successive samples match for the bounce case.
     def repeated():
@@ -102,9 +115,9 @@ def main():
         for a, b in zip(expected, map(float, line.split()), strict=True):
             assert math.isclose(a, b, abs_tol=5.1e-7), (case, expected, line)
     print(f'Matched {len(cases)} Windows spin, bounce, flattening and recovery updates.')
-    for track, count in [(1, 3), (3, 2), (5, 5)]:
+    for track, count in [(0, 4), (1, 6), (2, 4), (3, 2), (5, 7), (6, 1)]:
         assert int(subprocess.check_output([BIN/'rd_scene_tests', str(track), '--hazards'])) == count
-    print('Checked ten placed hazards across USA, Brazil and Iceland.')
+    print('Checked 24 placed hazards on six tracks.')
 
 
 if __name__ == '__main__':

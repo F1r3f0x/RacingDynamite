@@ -52,7 +52,7 @@ now works in the headless race loop for one or two local players.
 gravity, ride height and landing rebound. [Front wheels and body lean](docs/portable_cpp_plan.md#front-wheels-and-body-lean)
 respond to steering and acceleration. The attachment on model 7 bends with the body. [Vehicle collisions](docs/portable_cpp_plan.md#vehicle-collisions)
 can push other cars on the grid or temporarily flatten one car on close contact.
-[Scenery hazards](docs/portable_cpp_plan.md#scenery-hazards) can launch a car, flatten it or send it into a spin.
+[Scenery hazards](docs/portable_cpp_plan.md#scenery-hazards) can wreck a car, launch it, flatten it or send it into a spin.
 USA emitters and Iceland spins throw rotating fragments with smoke trails.
 [Wreck recovery](docs/portable_cpp_plan.md#wreck-recovery) returns cars to the road once the landing area is clear.
 [Smoke](docs/portable_cpp_plan.md#smoke-particles) rises from track emitters,

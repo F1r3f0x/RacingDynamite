@@ -520,11 +520,31 @@ void run(hal::IFileSystem& fs, int index, int detail, Output output = Output::no
         auto& r = w.racers[0];
         int count = 0;
         for (auto& source : s.particles) {
-            if (source.kind != 302 && source.kind != 303 && source.kind != 305) continue;
+            if (source.kind != 300 && source.kind != 302 && source.kind != 303 && source.kind != 305) continue;
             const auto pos = s.placements.at(source.placement).position;
             r.pos_x = pos[0];
             r.pos_y = pos[1];
             r.pos_z = pos[2];
+            if (source.kind == 300) {
+                // Some meshes have an opening at the descriptor origin.
+                bool hit = false;
+                for (int dx = -80; dx <= 80 && !hit; dx += 5) {
+                    r.pos_x = pos[0] + dx;
+                    hit = w.terrain_event(lisa, 0) == 300;
+                }
+                check(hit);
+                w.physics[0].rear_point = {12, 22};
+                s.particle_pool.fill({});
+                w.apply_terrain(0, 300);
+                const auto& part = s.particle_pool[0];
+                check(r.wrecked && part.kind == RaceParticle::Kind::wreck && part.lifetime == 80);
+                check(part.position == std::array<i32, 3>{12 * 1024, pos[1] * 1024, 22 * 1024});
+                r.wrecked = false;
+                r.pos_y += 190;
+                check(w.terrain_event(lisa, 0) == 0);
+                ++count;
+                continue;
+            }
             if (source.kind == 305) {
                 check(w.terrain_event(lisa, 0) == 0);
                 source.phase = 2;
