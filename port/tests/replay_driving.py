@@ -85,6 +85,16 @@ def main():
     a, b = split[-1]['racers'][:2]
     assert abs(a['speed']) < 1 and b['speed'] > 10, (a, b)
     assert len(split[-1]['view_hashes']) == 2
+    # Reverse through the starting grid. Cars 0, 2 and 4 share a lane.
+    pileup = run([ENTER]*4, [(DOWN, 420, 500)], 502)
+    assert not any(c['pair_contacts'] for c in pileup[440]['racers'])
+    front, _, middle, _, rear, _ = pileup[460]['racers']
+    assert front['pair_contacts'] == middle['pair_contacts'] == 1
+    assert front['last_impact'] == middle['last_impact'] > 15
+    assert middle['speed'] < -5 and rear['pair_contacts'] == 0
+    final = pileup[-1]['racers']
+    assert final[4]['last_impact'] > 0 and final[4]['speed'] < -5
+    assert not any(c['pair_contacts'] for c in final[1::2])
     bad = subprocess.run([BINARY, '--hold', '200', '5', '5'], capture_output=True)
     assert bad.returncode == 2
     print(f'Checked launch, turns, braking, reverse and split controls. Matched {count} Windows steering updates.')

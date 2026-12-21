@@ -680,8 +680,8 @@ directions, acceleration, braking, reverse, split-screen player two and
 the rate of physics steps. It compares 110 steering updates with Windows
 at `0x444c20`, supplying the portable trace's speed and grip. The full
 trajectory has no Windows comparison yet. Four missing wheel contacts
-retain the previous road height. Collisions, turbo,
-joystick driving and AI motion remain open.
+retain the previous road height. Track boundaries, turbo, joystick
+driving and autonomous AI control remain open.
 
 #### Vertical motion
 
@@ -725,6 +725,28 @@ the splash call. It checks 144 transformed vertex positions for both
 front wheels of model 7 at `0x43d540` with spatial updates stubbed.
 Wheel geometry records have a 12-byte stride. Articulated wheels,
 model 7 attachment deformation and crash spins remain open.
+
+#### Vehicle collisions
+
+The [collision code](../port/core/src/race/collisions.cpp) tests pairs
+after integration and before publishing horizontal positions. It rotates
+each car's unscaled footprint, intersects edges, and uses the longest
+contact span for the impact direction. Separating cars can register a
+contact without a new impulse. The trace reports cumulative
+`pair_contacts` and the most recent nonzero `last_impact` per racer.
+Opponents coast with zero throttle until AI control is implemented.
+
+```sh
+python ../run-build-scratch.py -- sh -ec 'python port/configure_ninja.py --cxx clang++ && ninja -C port/build-san rd_headless rd_dynamics_tests && port/build-san/rd_dynamics_tests && uv run --frozen python -B port/tests/replay_pairs.py && uv run --frozen python -B port/tests/replay_driving.py'
+```
+
+The [pair comparison](../port/tests/replay_pairs.py) runs the Windows
+corner transform and contact routines at `0x40fee0` and `0x40f050`.
+It checks both cars' positions, velocities, yaw rates, contact coordinates
+and impact magnitudes in 540 cases. The [driving replay](../port/tests/replay_driving.py)
+reverses through the Canada grid and checks that the second car pushes
+the third without disturbing the opposite lane. The live check covers
+ordinary impacts. Wreck triggers, impact particles and sounds remain open.
 
 ### Phase 8 — Native Linux SDL3 Backend (Milestone 1B: Playable 1:1 Linux Port)
 - Implement `port/backends/sdl3` and `port/apps/racing_dynamite` targeting host SDL3 (`3.4.22`):

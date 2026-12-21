@@ -73,6 +73,9 @@ struct RacerState {
 };
 
 struct RacerPhysics {
+    bool collide_with(RacerPhysics& other);
+    u32 pair_contacts = 0;
+    f64 last_impact = 0;
     void integrate(bool airborne, f64 gravity_scale);
     f64 inertia = 8000, restitution = 0.6;
     f64 traction_coefficient = 4.2, resistance_coefficient = 4.2;

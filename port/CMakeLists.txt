@@ -39,6 +39,7 @@ add_library(rd_core STATIC
     core/src/race/camera.cpp
     core/src/race/dynamics.cpp
     core/src/race/driving.cpp
+    core/src/race/collisions.cpp
     core/src/race/timing.cpp
     core/src/race/ground.cpp
     core/src/race/replay.cpp

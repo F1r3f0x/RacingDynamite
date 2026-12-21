@@ -6,6 +6,24 @@
 
 using namespace rd;
 int main(int argc, char** argv) {
+    if (argc == 2 && std::string_view(argv[1]) == "--pairs") {
+        auto read = [](RacerPhysics& p) -> bool {
+            return bool(std::cin >> p.mass >> p.inertia >> p.restitution >> p.angle >> p.yaw_rate >>
+                        p.pos_x >> p.pos_z >> p.velocity_x >> p.velocity_z >> p.bounds[0] >> p.bounds[1] >>
+                        p.bounds[2] >> p.bounds[3]);
+        };
+        RacerPhysics a, b;
+        std::cout << std::setprecision(17);
+        while (read(a) && read(b)) {
+            std::cout << a.collide_with(b);
+            for (const auto& p : {a, b})
+                for (auto x : {p.pos_x, p.pos_z, p.velocity_x, p.velocity_z, p.yaw_rate, p.impact,
+                               p.contact_x, p.contact_z})
+                    std::cout << ' ' << x;
+            std::cout << '\n';
+        }
+        return std::cin.eof() ? 0 : 1;
+    }
     if (argc == 2 && std::string_view(argv[1]) == "--lean") {
         RacerState r;
         std::cout << std::setprecision(17);
@@ -79,6 +97,18 @@ int main(int argc, char** argv) {
     car.traction_limited = true;
     w.update_powertrain(0, 100, false);
     if (r.torque_bonus || r.skid_ticks != 30) throw std::runtime_error("traction loss");
+    RacerPhysics first;
+    first.mass = 1000;
+    first.bounds = {-2, 2, -1, 1};
+    auto second = first;
+    second.pos_x = 3.8;
+    second.pos_z = .1;
+    first.velocity_x = 20;
+    if (!first.collide_with(second) || second.velocity_x <= 0 || first.impact != second.impact)
+        throw std::runtime_error("pair impulse");
+    second.pos_x = 20;
+    if (first.collide_with(second) || first.impact || second.contact_x || first.last_impact <= 0)
+        throw std::runtime_error("pair separation");
     RacerState falling;
     falling.pos_y = 200;
     falling.airborne = 1;

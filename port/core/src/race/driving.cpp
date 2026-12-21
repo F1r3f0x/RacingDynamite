@@ -5,7 +5,7 @@
 namespace rd {
 namespace {
 // Race_UpdateVehiclePhysics, four supported wheels on ordinary terrain.
-void contact(RacerState& r, RacerPhysics& p, const VehicleModel& model, int id, int tier,
+void contact(RacerState& r, RacerPhysics& p, const VehicleModel& model, int id, int tier, bool ai,
              const std::array<WheelSurface, 4>& wheels) {
     constexpr double material[] = {4.5, 4, 4.5, 4.5, 3.5, 3.5, 3.5, 4.5, 4.5, 0.01};
     constexpr double grip[] = {1.3, 1., 1.3, 1.1, 1.1, 1.2, 1.01, 1.2, 1.5, 1., 1.45};
@@ -22,8 +22,18 @@ void contact(RacerState& r, RacerPhysics& p, const VehicleModel& model, int id, 
     }
     if (valid) {
         r.grip = sum * .25;
-        p.traction_coefficient = r.grip * grip[id];
-        p.resistance_coefficient = p.traction_coefficient * style[tier];
+        if (ai) {
+            constexpr int rank[] = {8, 3, 10, 5, 4, 6, 2, 7, 9, 1, 0};
+            constexpr double resistance[][11] = {
+                {1.4, 1.37, 1.4, 1.4, 1.33, 1.37, 1.33, 1.29, 1.29, 1.24, 1.24},
+                {1.55, 1.5, 1.55, 1.55, 1.45, 1.5, 1.45, 1.4, 1.4, 1.3, 1.3},
+                {1.7, 1.65, 1.7, 1.7, 1.6, 1.65, 1.6, 1.55, 1.55, 1.45, 1.45}};
+            p.traction_coefficient = r.grip * 1.3;
+            p.resistance_coefficient = resistance[std::min(tier, 2)][rank[id]] * r.grip * 1.3;
+        } else {
+            p.traction_coefficient = r.grip * grip[id];
+            p.resistance_coefficient = p.traction_coefficient * style[tier];
+        }
     }
     std::array<double, 4> heights{};
     int misses = 0;
@@ -175,12 +185,13 @@ bool RaceWorldState::step_drivers(gfx::LisaSystem& lisa, const input::InputState
             update_lap(i, timing.seconds);
             auto& r = racers[i];
             const auto& driver = players[i];
-            if (driver.controller_kind || driver.input_device || r.has_quit_or_finished) continue;
+            if (r.has_quit_or_finished) continue;
             auto& p = physics[i];
             const auto id = driver.car_model_id;
             const auto& model = models.at(id);
             const auto previous_ground = r.ground_y;
-            contact(r, p, model, id, settings.difficulty_tier, wheel_surfaces[i]);
+            contact(r, p, model, id, settings.difficulty_tier, driver.controller_kind == 1,
+                    wheel_surfaces[i]);
             if (r.landing_impact > 0 && ++r.landing_impact > 4) r.landing_impact = 0;
             p.pitch = r.roll;
             p.roll = r.pitch;
@@ -188,18 +199,37 @@ bool RaceWorldState::step_drivers(gfx::LisaSystem& lisa, const input::InputState
             r.integrate_vertical(previous_ground);
             r.damp_body();
             if (r.pos_y > r.ground_y + 30) r.airborne = 1;
-            if (timing.countdown < 0)
-                advance(r, p, std::abs(double(model.wheels[0].offset_x)),
-                        std::abs(double(model.wheels[2].offset_x)));
+        }
+        if (timing.countdown >= 0) continue;
+        // Windows tests pairs after integration but before publishing the new
+        // horizontal positions. The coarse distance gates use the previous pose.
+        for (std::size_t i = 0; i < racers.size(); ++i) {
+            const auto& a = racers[i];
+            if (a.has_quit_or_finished || a.wrecked) continue;
+            for (std::size_t j = i + 1; j < racers.size(); ++j) {
+                const auto& b = racers[j];
+                if (b.has_quit_or_finished || b.wrecked || std::abs(a.pos_x - b.pos_x) >= 200 ||
+                    std::abs(a.pos_z - b.pos_z) >= 200 || std::abs(a.pos_y - b.pos_y) >= 70)
+                    continue;
+                physics[i].collide_with(physics[j]);
+            }
+        }
+        for (std::size_t i = 0; i < racers.size(); ++i) {
+            if (racers[i].has_quit_or_finished) continue;
+            const auto& model = models.at(players[i].car_model_id);
+            advance(racers[i], physics[i], std::abs(double(model.wheels[0].offset_x)),
+                    std::abs(double(model.wheels[2].offset_x)));
         }
     }
     // Game_Update dispatches local controls once after all physics substeps.
     for (std::size_t i = 0; i < racers.size(); ++i) {
-        if (players[i].controller_kind || players[i].input_device || racers[i].has_quit_or_finished)
-            continue;
+        if (racers[i].has_quit_or_finished) continue;
         if (!move_vehicle(lisa, i)) return false;
         racers[i].ease_body_angles();
-        drive_keyboard(i, keys);
+        if (!players[i].controller_kind && !players[i].input_device)
+            drive_keyboard(i, keys);
+        else
+            update_powertrain(i, 0, false); // Passive until the driver supplies input.
     }
     return true;
 }
