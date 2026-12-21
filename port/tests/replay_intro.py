@@ -87,7 +87,11 @@ def main(folder):
     assert short[150]['intro']['pixels'] == 0
     assert 'intro' not in short[260] and short[260]['menu']['page'] == 23
     assert short[-1]['menu']['page'] == 18
-    assert any(interrupted) and not any(interrupted[155*16*44100//1000*4:])
+    # The second Enter selects Single Player and has its own confirmation sound.
+    _, only_skip = playback(folder, 'only_skip', '--ticks', '350', '--hold', '28', '150', '154')
+    quiet, selection = (tick * 16 * 44100 // 1000 * 4 for tick in (155, 300))
+    assert any(only_skip[:quiet]) and not any(only_skip[quiet:])
+    assert interrupted[:selection] == only_skip[:selection] and any(interrupted[selection:])
     print('Matched 522 Windows intro frame hashes and checked palettes, audio, skip and menu return.')
 
 

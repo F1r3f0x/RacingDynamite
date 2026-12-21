@@ -40,6 +40,23 @@ def voices():
     print(f'Matched {len(inputs)} Windows engine voice pairs.')
 
 
+def menu(folder):
+    def cue(name, *taps):
+        path = folder / (name + '.wav')
+        keys = [item for key in taps for item in ('--tap', str(key))]
+        subprocess.run([BINARY, '--no-music', '--ticks', '120', '--wav-out', path, *keys], check=True)
+        with wave.open(str(path)) as wav:
+            return wav.readframes(wav.getnframes())
+
+    assert not any(cue('language', RIGHT, ENTER))
+    move = cue('move', ENTER, DOWN)
+    select = cue('select', ENTER, ENTER)
+    assert any(move) and any(select) and move != select
+    route = (ENTER, DOWN, DOWN, ENTER, ENTER)
+    assert cue('locked', *route, RIGHT) != cue('options', *route)
+    print('Checked silent language selection, movement, selection and locked difficulty feedback.')
+
+
 def races(folder):
     def record(name, *args, taps=(ENTER,)*4):
         path = folder / (name + '.wav')
@@ -50,7 +67,7 @@ def races(folder):
             assert (wav.getframerate(), wav.getnchannels(), wav.getsampwidth()) == (44100, 2, 2)
             assert wav.getnframes() == 700 * 16 * 44100 // 1000
             pcm = wav.readframes(wav.getnframes())
-            start = (58 if taps else 1) * 16 * 44100 // 1000
+            start = (2 if taps else 1) * 16 * 44100 // 1000
             assert not any(pcm[:start*4])
             assert pcm[0::4] == pcm[2::4] and pcm[1::4] == pcm[3::4]
             return pcm
@@ -72,4 +89,5 @@ def races(folder):
 if __name__ == '__main__':
     voices()
     with tempfile.TemporaryDirectory(dir=os.environ['RACING_BUILD_SCRATCH']) as tmp:
+        menu(Path(tmp))
         races(Path(tmp))

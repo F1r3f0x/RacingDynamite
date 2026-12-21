@@ -127,10 +127,22 @@ void MenuState::apply_action(i32 action) {
 
 void MenuState::process_controls(input::InputState& input) {
     callback = 0;
+    sound_events.clear();
     if (key_conflict && (key_conflict += 27) > 1100) key_conflict = 0;
     // g_menuResourceKeys maps scan codes to signed actions. Consume flags in scan order.
     for (i32 scan = 0; scan < 256; ++scan) {
         if (!input.consume_press(static_cast<u8>(scan))) continue;
+        const bool enter = scan == 28 || scan == 156;
+        const bool back = scan == 1 || (scan == 14 && !editing_name && !binding_key);
+        const bool horizontal = scan == 203 || scan == 205;
+        if (active_page == 9 && !selected_item && !difficulty_limit_ && horizontal) {
+            sound_events.push_back(2);
+            continue;
+        }
+        if (active_page != language) {
+            if (enter || back) sound_events.push_back(0);
+            else if (horizontal || scan == 200 || scan == 208) sound_events.push_back(1);
+        }
         if (binding_key) {
             // Menu_ProcessPageKey checks both drivers before the editor consumes
             // a scan. The reserved keys stay in capture mode.
@@ -143,6 +155,7 @@ void MenuState::process_controls(input::InputState& input) {
                 for (auto& mapped : driver)
                     if (&mapped != &target && mapped == scan) conflict = true;
             if (conflict) {
+                sound_events.push_back(2);
                 key_conflict = 1;
                 continue;
             }
@@ -151,7 +164,6 @@ void MenuState::process_controls(input::InputState& input) {
             binding_key = false;
             continue;
         }
-        const bool enter = scan == 28 || scan == 156;
         if (enter && (active_page == 7 || active_page == 8)) {
             binding_key = true;
             continue;
@@ -195,6 +207,7 @@ void MenuState::process_controls(input::InputState& input) {
             constexpr int directions[] = {-3, 3, -1, 1};
             for (int i = 0; i < 4; ++i)
                 if (scan == settings_.key_bindings[1][i]) {
+                    sound_events.push_back(1);
                     apply_action(directions[i]);
                     break;
                 }

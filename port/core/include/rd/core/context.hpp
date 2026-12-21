@@ -234,6 +234,7 @@ struct MenuState {
     std::array<char, 15> draft_name{};
     bool binding_key = false;
     int key_conflict = 0;
+    std::vector<u8> sound_events;
     const formats::BtzSettings& saved_settings() const { return settings_; }
     bool load_settings(std::span<const u8> bytes);
     void sync_unlocks(const formats::BtzSettings& source);
@@ -646,6 +647,7 @@ struct EngineContext {
     GameCoreState game{};
     MenuState menu{};
     MenuIntro intro{};
+    std::array<RaceSounds::Sample, 3> menu_samples{};
     MenuGraphics menu_graphics{};
     SurfaceState primary_surface{};
     gfx::ColorState color{};

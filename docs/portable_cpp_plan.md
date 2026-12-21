@@ -1428,6 +1428,17 @@ changes the rendered frames while leaving the player's GST byte-identical.
 A separate 19,300-tick run checked the capacity boundary. See
 [time-trial recording](#time-trial-recording) for rematches and result saves.
 
+#### Menu sound effects
+
+The [original key handler](../decomp/src/menu.c#L5870) selects samples
+0, 1 and 2 for confirmation, movement and rejection. The
+[portable controls](../port/core/src/menu/controls.cpp) enqueue those events
+in scan order. The [engine](../port/core/src/engine.cpp) plays the disc's
+selection, flip and rejection WAV files at 22,000 Hz through the effects mixer.
+Language selection remains silent. The sound replay checks distinct output
+and mute. The intro replay compares skipping alone with skipping followed
+by a later menu confirmation. Full Windows PCM comparison remains open.
+
 #### Live race sounds
 
 With an audio sink, the engine loads two engine samples and the RPM curves

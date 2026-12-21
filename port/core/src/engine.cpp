@@ -170,6 +170,7 @@ bool Engine::init() {
     last_saved_track_ = -1;
     ctx_.menu = MenuState{};
     ctx_.intro = {};
+    ctx_.menu_samples = {};
     ctx_.cd = CdState{};
     ctx_.primary_surface.resize(640, 480);
     if (ctx_.services.video) {
@@ -309,6 +310,25 @@ bool Engine::tick() {
             const auto page = menu.active_page;
             if (ctx_.cd.track_count > 0) menu.cd_track_limit = std::min(25, ctx_.cd.track_count);
             menu.process_controls(ctx_.input);
+            if (ctx_.services.audio && ctx_.services.vfs && menu.values[11][1]) {
+                constexpr const char* files[] = {"0_SEL.WAV", "1_FLIP.WAV", "2_NO.WAV"};
+                for (auto slot : menu.sound_events) {
+                    auto& sample = ctx_.menu_samples[slot];
+                    if (!sample) {
+                        const auto path = std::string("BALTAZAR/DATA/SOUND/0_GRP0/") + files[slot];
+                        std::vector<u8> bytes;
+                        auto sound = std::make_shared<formats::SoundSampleData>();
+                        if (!ctx_.services.vfs->read_file(path, bytes) ||
+                            !formats::decode_wav_sample(bytes, *sound)) {
+                            ctx_.world.load_error = path;
+                            return false;
+                        }
+                        sample = std::move(sound);
+                    }
+                    ctx_.mixer.set_master_volume(menu.values[11][1] * 6550);
+                    ctx_.mixer.play(sample, {slot == 2 ? 65000 : 50000, 22000});
+                }
+            }
             if (ctx_.intro.requested && page == 24 && menu.active_page == 23 && !update_intro(0))
                 return false;
             if (menu.callback == 5) {
