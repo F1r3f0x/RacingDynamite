@@ -349,9 +349,68 @@ void race_voices() {
         std::cout << '\n';
     }
 }
+void bank_sequence() {
+    std::vector<int> released;
+    SampleBanks banks;
+    int op, bank, group, slot, token;
+    while (std::cin >> op >> bank >> group >> slot >> token) {
+        released.clear();
+        int result = 0;
+        switch (op) {
+        case 0: banks.clear(); result = 1; break;
+        case 1: result = banks.reset_bank(bank); break;
+        case 2: result = banks.reset_group(bank, group); break;
+        case 3: {
+            std::shared_ptr<Sample> sample(new Sample, [&](Sample* p) {
+                released.push_back(p->length);
+                delete p;
+            });
+            sample->length = token;
+            result = banks.store(bank, group, slot, std::move(sample));
+            break;
+        }
+        case 4: result = banks.erase(bank, group, slot); break;
+        case 5: result = banks.erase_group(bank, group); break;
+        case 6: result = banks.erase_bank(bank); break;
+        case 7: result = bool(banks.get(bank, group, slot)); break;
+        default: throw std::runtime_error("bank operation");
+        }
+        auto sample = banks.get(bank, group, slot);
+        std::cout << result << ' ' << (sample ? sample->length : 0);
+        for (int id : released) std::cout << ' ' << id;
+        std::cout << '\n';
+    }
+}
+
+void bank_lifetime() {
+    SampleBanks banks;
+    AudioEngine mixer;
+    CHECK(mixer.configure(44100, 6));
+    auto sample = std::make_shared<Sample>();
+    sample->length = 128;
+    sample->pcm.assign(128, 90);
+    std::weak_ptr<Sample> previous = sample;
+    CHECK(!banks.store(8, 0, 0, sample) && !banks.store(0, 128, 0, sample));
+    CHECK(!banks.store(0, 0, 16, sample) && !banks.get(-1, 0, 0));
+    CHECK(!banks.reset_bank(8) && !banks.reset_group(7, -1));
+    CHECK(banks.store(7, 127, 15, std::move(sample)));
+    auto handle = mixer.play(banks.get(7, 127, 15));
+    CHECK(handle);
+    CHECK(banks.store(7, 127, 15, std::make_shared<Sample>()));
+    banks.clear();
+    CHECK(!previous.expired() && mixer.resolve(handle));
+    std::array<i16, 1764> pcm{};
+    mixer.mix_frames(pcm);
+    CHECK(std::ranges::any_of(pcm, [](auto v) { return v != 0; }));
+    CHECK(previous.expired());
+}
 } // namespace
 
 int main(int argc, char** argv) {
+    if (argc == 2 && std::string_view(argv[1]) == "--banks") {
+        bank_sequence();
+        return 0;
+    }
     if (argc == 4 && std::string_view(argv[1]) == "--ticks") {
         ticks(std::stoul(argv[2]), std::stoul(argv[3]), true);
         return 0;
@@ -369,6 +428,7 @@ int main(int argc, char** argv) {
         return 0;
     }
     CHECK(argc == 1);
+    bank_lifetime();
     adjust_loop();
     cd_playback();
     CHECK(ticks(22050, 2, false) == 2148116275u);

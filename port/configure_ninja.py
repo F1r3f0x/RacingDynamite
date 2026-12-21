@@ -42,6 +42,7 @@ CORE_SRCS = [
     'core/src/race/ground.cpp',
     'core/src/race/replay.cpp',
     'core/src/audio/mixer.cpp',
+    'core/src/audio/sample_banks.cpp',
     'core/src/engine.cpp',
     'core/src/foundation/chunk_reader.cpp',
     'core/src/foundation/log.cpp',
@@ -175,7 +176,11 @@ def write_ninja(build_dir, *, cxx, cc=None, sanitizers=True, out_arch_flags=None
         return 'obj/' + src.replace('/', '__').replace('.cpp', '.o')
 
     for src in CORE_SRCS + HEADLESS_SRCS + APP_SRCS + TEST_SRCS:
-        lines.append(f'build {obj_name(src)}: cxx {PORT_ROOT}/{src}')
+        if src == 'core/src/audio/sample_banks.cpp':
+            lines.append(f'build {obj_name(src)}: cxx {PORT_ROOT}/{src} | sample_banks.inc')
+            lines.append('  cxxflags = $cxxflags -I.')
+        else:
+            lines.append(f'build {obj_name(src)}: cxx {PORT_ROOT}/{src}')
 
     if not out_arch_flags and subprocess.call(['pkg-config', '--exists', 'sdl3 >= 3.2']) == 0:
         sdl = ['backends/sdl3/sdl_backend.cpp', 'apps/racing_dynamite/main.cpp']
@@ -192,6 +197,7 @@ def write_ninja(build_dir, *, cxx, cc=None, sanitizers=True, out_arch_flags=None
         lines.append(f'  ldflags = $ldflags {libs}')
 
     lines += ['rule race_c', '  command = python3 $in $out']
+    lines.append(f'build sample_banks.inc: race_c {PORT_ROOT}/sample_banks.py {PORT_ROOT.parent}/decomp/src/audio.c')
     for unit in ('obstacle_math', 'weather_c', 'pause_c', 'shade_c', 'viewport_c', 'race_joystick', 'race_display', 'ghost_capture', 'skid_audio', 'game_time'):
         source = {'game_time': 'platform', 'skid_audio': 'race_vehicle_effects', 'viewport_c': 'race_viewport', 'race_joystick': 'input', 'race_display': 'input'}.get(unit, 'race')
         lines += [

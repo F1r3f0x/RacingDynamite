@@ -7,15 +7,6 @@ namespace {
 constexpr const char* directories[] = {"COOPER", "PORSCHE", "JEEP",  "COP",   "MUSTANG", "SCHOOL",
                                        "VAN",    "VW",      "TRUCK", "DODGE", "NASCAR"};
 
-bool load_group(hal::IFileSystem& fs, const std::string& path, std::span<RaceSounds::Sample> slots) {
-    std::vector<formats::SoundGroupEntry> entries;
-    if (!formats::load_sample_group(fs, path, entries)) return false;
-    for (auto& e : entries) {
-        if (std::size_t(e.slot_index) >= slots.size()) continue;
-        slots[e.slot_index] = std::make_shared<formats::SoundSampleData>(std::move(e.sample));
-    }
-    return std::all_of(slots.begin(), slots.end(), [](auto& sample) { return bool(sample); });
-}
 } // namespace
 
 // Race_InitSound starts four looping voices per racer. The mixer selects
@@ -30,28 +21,24 @@ bool RaceWorldState::load_sounds(hal::IFileSystem& files, audio::AudioEngine& mi
         load_error.clear();
         return true;
     }
-    std::array<RaceSounds::Sample, 2> roll{};
-    auto group = [&](std::string path, auto& slots) {
+    auto group = [&](const std::string& path, int bank, int id, int required) {
         load_error = path;
-        return load_group(files, path, slots);
+        if (!sounds.banks.load_group(files, path, bank, id)) return false;
+        for (int i = 0; i < required; ++i)
+            if (!sounds.banks.get(bank, id, i)) return false;
+        return true;
     };
-    if (!group("GENERAL/SOUND/DIV", sounds.misc) || !group("GENERAL/SOUND/BOOST", sounds.boost) ||
-        !group("GENERAL/SOUND/ROLL", roll) || !group("GENERAL/SOUND/SKID", sounds.skids))
+    // Race_InitSoundSystem loads shared effects first, then the sparse
+    // course group, then one group per driver in bank two.
+    if (!group("GENERAL/SOUND/ROLL", 0, 0, 2) || !group("GENERAL/SOUND/SKID", 0, 1, 5) ||
+        !group("GENERAL/SOUND/COLL", 0, 2, 10) || !group("GENERAL/SOUND/BOOST", 0, 3, 16) ||
+        !group("GENERAL/SOUND/DIV", 0, 4, 6) ||
+        !group("LEVELS/" + std::string(track.name) + "/SOUND", 1, 0, 0))
         return false;
-    if (!group("GENERAL/SOUND/COLL", sounds.collisions)) return false;
-    // The course bank has sparse numbering. A missing individual sample
-    // leaves its source silent (Brazil slot 8 and Japan slot 7).
-    std::vector<formats::SoundGroupEntry> entries;
-    load_error = "LEVELS/" + std::string(track.name) + "/SOUND";
-    if (!formats::load_sample_group(files, load_error, entries)) return false;
-    for (auto& entry : entries)
-        if (std::size_t(entry.slot_index) < sounds.environment.size())
-            sounds.environment[entry.slot_index] =
-                std::make_shared<formats::SoundSampleData>(std::move(entry.sample));
     for (const auto& source : scene.doppler) {
         u32 handle = 0;
         if (source.placement >= 0) {
-            const auto& sample = sounds.environment.at(source.kind);
+            const auto& sample = sounds.environment(source.kind);
             if (sample) handle = mixer.play(sample, {0, 11000, -1});
         }
         sounds.scenery_voices.push_back(handle);
@@ -60,8 +47,7 @@ bool RaceWorldState::load_sounds(hal::IFileSystem& files, audio::AudioEngine& mi
     for (std::size_t i = 0; i < racers.size(); ++i) {
         auto& car = sounds.cars[i];
         auto path = std::string("CARS/") + directories[players[i].car_model_id] + "/SOUND";
-        std::array<RaceSounds::Sample, 2> samples{};
-        if (!group(path, samples)) return false;
+        if (!group(path, 2, int(i), 2)) return false;
         load_error = path + "/ENGINE.INF";
         std::vector<u8> bytes;
         if (!files.read_file(load_error, bytes) || !formats::load_engine_inf(bytes, car.curves))
@@ -69,23 +55,23 @@ bool RaceWorldState::load_sounds(hal::IFileSystem& files, audio::AudioEngine& mi
         auto source = physics[i].rear_point;
         const int volume = int(65536 * attenuation(int(source[0]), int(source[1]), .8, .8));
         for (int k = 0; k < 2; ++k) {
-            car.engine[k] = mixer.play(samples[k], {volume, 5000, -1});
+            car.engine[k] = mixer.play(sounds.banks.get(2, int(i), k), {volume, 5000, -1});
             if (!car.engine[k]) return false;
         }
         for (int k = 0; k < 2; ++k) {
-            car.road[k] = mixer.play(roll[k], {0, 5000, -1});
+            car.road[k] = mixer.play(sounds.banks.get(0, 0, k), {0, 5000, -1});
             if (!car.road[k]) return false;
         }
     }
     if (scene.weather.type == 1 || scene.weather.type == 3) {
         for (int i = 0; i <= settings.game_splitscreen; ++i) {
-            auto& sample = sounds.environment[scene.weather.sound_samples[i]];
+            auto sample = sounds.environment(scene.weather.sound_samples[i]);
             sounds.weather[i] = mixer.play(sample, {0, 22000, -1});
             if (!sounds.weather[i]) return false;
         }
     }
     if (replay.opponent_pose()) {
-        sounds.ghost_voice = mixer.play(sounds.misc[4], {0, 22000, -1});
+        sounds.ghost_voice = mixer.play(sounds.misc(4), {0, 22000, -1});
         if (!sounds.ghost_voice) return false;
     }
     load_error.clear();
@@ -122,7 +108,7 @@ void RaceWorldState::play_collision(audio::AudioEngine* mixer, std::size_t index
     if (!mixer) return;
     const auto& r = racers[index];
     const int level = spatial_volume(int(r.pos_x), int(r.pos_z), volume);
-    mixer->play(sounds.collisions[sample], {level, 22000});
+    mixer->play(sounds.collision(sample), {level, 22000});
 }
 
 // Race_UpdateDynamicSourceVolumes truncates per-axis distances before
@@ -175,7 +161,7 @@ double RaceWorldState::attenuation(double x, double z, double primary_scale, dou
 void RaceWorldState::update_sounds(audio::AudioEngine& mixer) {
     if (sounds.cars.empty()) return;
     for (auto [x,z] : sounds.debris_sounds)
-        mixer.play(sounds.collisions[8], {int(16384 * attenuation(x,z,.8,.8)), 22000});
+        mixer.play(sounds.collision(8), {int(16384 * attenuation(x,z,.8,.8)), 22000});
     sounds.debris_sounds.clear();
     auto effect = [&](std::size_t i, const RaceSounds::Sample& sample, int volume) {
         auto source = physics[i].rear_point;
@@ -191,28 +177,28 @@ void RaceWorldState::update_sounds(audio::AudioEngine& mixer) {
             car.skid = 0;
         }
         if (r.splash_sound) {
-            effect(i, sounds.collisions[5], 65536);
+            effect(i, sounds.collision(5), 65536);
             racers[i].splash_sound = false;
         }
         if (r.wreck_sound) {
-            effect(i, sounds.collisions[4], 0xe000);
+            effect(i, sounds.collision(4), 0xe000);
             racers[i].wreck_sound = false;
         }
         if (r.return_sound) {
-            effect(i, sounds.misc[3], 0xe000);
+            effect(i, sounds.misc(3), 0xe000);
             racers[i].return_sound = false;
         }
         if (r.bounce_sound) {
-            if (track.index == 1 && sounds.environment[8]) {
+            if (track.index == 1 && sounds.environment(8)) {
                 const auto gain = attenuation(int(r.pos_x), int(r.pos_z), .8, .8);
-                mixer.play(sounds.environment[8], {int(65536 * gain), 22000});
+                mixer.play(sounds.environment(8), {int(65536 * gain), 22000});
             }
             racers[i].bounce_sound = false;
         }
         if (car.crushed != bool(r.crushed_ticks)) {
             car.crushed = bool(r.crushed_ticks);
             double gain = attenuation(int(r.pos_x), int(r.pos_z), .8, .8);
-            mixer.play(sounds.collisions[car.crushed ? 6 : 7], {int(65536 * gain), 22000});
+            mixer.play(sounds.collision(car.crushed ? 6 : 7), {int(65536 * gain), 22000});
         }
         bool mute = r.in_wreck();
         double gain = mute ? 0 : attenuation(r.pos_x, r.pos_z, .8, 1., true);
@@ -244,7 +230,7 @@ void RaceWorldState::update_sounds(audio::AudioEngine& mixer) {
             mixer.adjust(car.road[k], frequency, k == material ? volume : 0);
         if (r.turbo_active && !car.last_turbo) {
             bool launch = r.turbo_active == 2;
-            effect(i, sounds.boost[launch ? 15 : 0], launch ? 65536 : 40960);
+            effect(i, sounds.boost(launch ? 15 : 0), launch ? 65536 : 40960);
         }
         car.last_turbo = r.turbo_active;
     }
@@ -254,12 +240,12 @@ void RaceWorldState::update_sounds(audio::AudioEngine& mixer) {
         if (view.thunder || view.lightning) {
             const auto& rear = physics[i ? 1 : results.leader].rear_point;
             const int level = spatial_volume(int(rear[0]), int(rear[1]), 65536);
-            if (view.thunder) mixer.play(sounds.environment[1], {level});
-            if (view.lightning) mixer.play(sounds.environment[2], {level});
+            if (view.thunder) mixer.play(sounds.environment(1), {level});
+            if (view.lightning) mixer.play(sounds.environment(2), {level});
         }
     }
     if (pursuit.play_sound) {
-        mixer.play(sounds.collisions[4], {49152, 22000});
+        mixer.play(sounds.collision(4), {49152, 22000});
         pursuit.play_sound = false;
     }
     if (sounds.ghost_voice) {
@@ -274,7 +260,7 @@ void RaceWorldState::update_sounds(audio::AudioEngine& mixer) {
                 : timing.countdown == -1 && timing.elapsed < 250 ? 3
                                                                  : 0;
     if (phase == sounds.beep + 1) {
-        effect(0, sounds.misc[phase == 3], 65536);
+        effect(0, sounds.misc(phase == 3), 65536);
         sounds.beep = phase;
     }
 }

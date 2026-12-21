@@ -3,10 +3,20 @@
 #include <algorithm>
 #include <cctype>
 #include <cstring>
+#include <limits>
 
 namespace rd::formats {
 
 namespace {
+
+// Audio_AllocSample's data area is owned by the decoded sample in Linux.
+// Allocate only after checking the source extent, before copying any PCM.
+bool allocate_sample(SoundSampleData& sample, std::size_t bytes) {
+    if (bytes > std::size_t(std::numeric_limits<i32>::max())) return false;
+    sample.pcm.resize(bytes);
+    sample.loop_start = 0;
+    return true;
+}
 
 void convert_sample_sign(SoundSampleData& sample) noexcept {
     if (sample.bits_per_sample == 8) {
@@ -154,7 +164,7 @@ bool decode_wav_sample(std::span<const u8> data, SoundSampleData& out) {
             br.read_i16_le(raw_bits);
         } else if (cid == kData) {
             have_data = true;
-            out.pcm.resize(csz);
+            if (!allocate_sample(out, csz)) return false;
             if (!br.read_bytes(out.pcm)) return false;
         } else if (cid == kSmpl && csz >= 52) {
             have_smpl = true;
@@ -218,7 +228,8 @@ bool decode_pat_sample(std::span<const u8> data, SoundSampleData& out) {
         return false;
     }
 
-    out.pcm.assign(data.begin() + 335, data.begin() + 335 + wave_bytes);
+    if (!allocate_sample(out, wave_bytes)) return false;
+    std::copy_n(data.data() + 335, wave_bytes, out.pcm.begin());
     out.length = wave_bytes;
     out.loop_start = loop_start;
     out.loop_length = static_cast<i32>(static_cast<u32>(loop_end) - static_cast<u32>(loop_start));
@@ -258,9 +269,8 @@ bool decode_xi_sample(std::span<const u8> data, SoundSampleData& out) {
         return false;
     }
 
-    out.pcm.assign(
-        data.begin() + static_cast<std::ptrdiff_t>(payload_off),
-        data.begin() + static_cast<std::ptrdiff_t>(payload_off + static_cast<std::size_t>(wave_bytes)));
+    if (!allocate_sample(out, wave_bytes)) return false;
+    std::copy_n(data.data() + payload_off, wave_bytes, out.pcm.begin());
     out.length = wave_bytes;
     out.loop_start = loop_start;
     out.loop_length = loop_bytes;
@@ -298,7 +308,8 @@ bool decode_xi_sample(std::span<const u8> data, SoundSampleData& out) {
 bool decode_rw8_sample(std::span<const u8> data, SoundSampleData& out) {
     out = SoundSampleData{};
     if (data.empty()) return false;
-    out.pcm.assign(data.begin(), data.end());
+    if (!allocate_sample(out, data.size())) return false;
+    std::copy(data.begin(), data.end(), out.pcm.begin());
     out.length = static_cast<i32>(data.size());
     out.loop_start = 0;
     out.loop_length = out.length;

@@ -12,7 +12,7 @@ void setup_collision_mixer(RaceWorldState& w, audio::AudioEngine& mixer) {
         auto sample = std::make_shared<formats::SoundSampleData>();
         sample->length = 4;
         sample->pcm.resize(4);
-        w.sounds.collisions[i] = sample;
+        if (!w.sounds.banks.store(0, 2, i, sample)) throw std::runtime_error("collision bank");
     }
 }
 
@@ -21,7 +21,7 @@ void dump_collision_voices(const RaceWorldState& w, const audio::AudioEngine& mi
         const auto* voice = mixer.resolve((u32(slot) << 16) | 1);
         if (!voice) throw std::runtime_error("collision voice");
         for (int i : {0, 3, 9})
-            if (voice->sample == w.sounds.collisions[i])
+            if (voice->sample == w.sounds.collision(i))
                 std::cout << ' ' << i << ' ' << voice->volume << ' ' << voice->frequency;
     }
 }

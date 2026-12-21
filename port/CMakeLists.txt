@@ -66,7 +66,15 @@ add_custom_command(OUTPUT font_scan.c
         "${CMAKE_CURRENT_SOURCE_DIR}/../decomp/src/font.c" "${CMAKE_CURRENT_SOURCE_DIR}/../decomp/src/menu.c"
         "${CMAKE_CURRENT_BINARY_DIR}/font_scan.c"
     DEPENDS font_scan.py ../decomp/src/font.c ../decomp/src/menu.c VERBATIM)
+add_custom_command(OUTPUT sample_banks.inc
+    COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/sample_banks.py"
+        "${CMAKE_CURRENT_SOURCE_DIR}/../decomp/src/audio.c" "${CMAKE_CURRENT_BINARY_DIR}/sample_banks.inc"
+    DEPENDS sample_banks.py ../decomp/src/audio.c VERBATIM)
+set_source_files_properties(core/src/audio/sample_banks.cpp PROPERTIES
+    INCLUDE_DIRECTORIES "${CMAKE_CURRENT_BINARY_DIR}")
 add_library(rd_core STATIC
+    sample_banks.inc
+    core/src/audio/sample_banks.cpp
     menu_transition.c
     championship.c
     font_scan.c

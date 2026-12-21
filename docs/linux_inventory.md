@@ -356,8 +356,25 @@ Paths starting with `port/` are relative to the repository. Other paths
 are relative to `port/core/src/`. Linux polls SDL events and maintains key
 history. Test the actual menu actions separately from code matching. Focus
 loss clears held keys. Compare audio suspension and device recovery on
-focus changes. SDL queues samples without DirectSound buffer locks. Sample
-groups use owned data, so legacy bank slot operations need a caller audit.
+focus changes. SDL queues samples without DirectSound buffer locks.
+
+### Race sample banks
+
+The [bank adapter](../port/sample_banks.py) compiles eleven functions from
+audio.c. Race effects use bank 0, scenery uses bank 1 and engine groups use
+bank 2. The [Windows comparison](../port/tests/replay_sample_banks.py)
+checks return status, the addressed slot and sample release order across
+939 operations. Verification covers successful allocation, valid store and
+lookup indices, replacement, reset and removal, including invalid removal
+indices. The Windows allocator stub gives each block a zero-filled page.
+
+Three functions retain partial status. Audio_InitOrResetSampleGroup scans
+only the sixteen allocated entries on Linux, avoiding the Windows read
+past the group. Audio_AllocSample uses native PCM storage. Audio_FreeSample
+releases a reference so a playing voice can finish after slot replacement.
+The [native tests](../port/tests/test_phase6_audio.cpp) exercise that lifetime
+and the retail samples. Allocation failures and final device output remain
+outside this comparison.
 The file-backed CD player supports track ranges and seeking. Physical disc
 eject and MCI text commands are outside that implementation.
 

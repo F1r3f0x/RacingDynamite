@@ -104,7 +104,7 @@ void run(hal::IFileSystem& fs, int index, int detail, Output output = Output::no
         audio::AudioEngine mixer;
         check(mixer.configure(44100, 6));
         check(w.load_sounds(fs, mixer));
-        check(w.sounds.environment[1] && w.sounds.environment[2]);
+        check(w.sounds.environment(1) && w.sounds.environment(2));
         auto& weather = w.scene.weather;
         const int views = 1 + w.settings.game_splitscreen;
         auto dump = [](std::span<const u8> bytes) {
@@ -226,10 +226,10 @@ void run(hal::IFileSystem& fs, int index, int detail, Output output = Output::no
             const auto& source = w.scene.doppler[i];
             const auto* voice = mixer.resolve(w.sounds.scenery_voices[i]);
             if ((index == 3 && source.kind == 8) || (index == 6 && source.kind == 7)) {
-                check(!voice && !w.sounds.environment[source.kind]);
+                check(!voice && !w.sounds.environment(source.kind));
                 continue;
             }
-            check(voice && voice->sample == w.sounds.environment[source.kind]);
+            check(voice && voice->sample == w.sounds.environment(source.kind));
             check(voice->frequency == 11000 && voice->loop_remaining == -1);
             const auto& p = w.scene.placements[source.placement].position;
             w.racers[0].pos_x = p[0];
@@ -282,7 +282,7 @@ void run(hal::IFileSystem& fs, int index, int detail, Output output = Output::no
         };
         auto handle = step(0);
         const auto* voice = mixer.resolve(handle);
-        check(voice && voice->sample == w.sounds.skids[0] && voice->frequency == 12000 &&
+        check(voice && voice->sample == w.sounds.skid(0) && voice->frequency == 12000 &&
               voice->volume == 65536 && voice->loop_remaining == -1);
         std::array<i16, 8820> pcm{};
         mixer.mix_frames(pcm);
@@ -290,13 +290,13 @@ void run(hal::IFileSystem& fs, int index, int detail, Output output = Output::no
         check(step(0) == handle && mixer.resolve(handle)->frequency == 10500);
         auto next = step(1);
         check(next && next != handle && !mixer.resolve(handle)->frequency);
-        check(mixer.resolve(next)->sample == w.sounds.skids[1] && mixer.resolve(next)->frequency == 14000);
+        check(mixer.resolve(next)->sample == w.sounds.skid(1) && mixer.resolve(next)->frequency == 14000);
         car.airborne = 1;
         check(!step(1) && !mixer.resolve(next)->frequency);
         mixer.mix_frames(pcm);
         check(mixer.active_slots().empty());
         car.airborne = 0;
-        check(step(9) && mixer.resolve(w.sounds.cars[0].skid)->sample == w.sounds.skids[4]);
+        check(step(9) && mixer.resolve(w.sounds.cars[0].skid)->sample == w.sounds.skid(4));
         int mat, prev, was, valid, force;
         double slip, speed;
         while (std::cin >> mat >> prev >> was >> valid >> force >> slip >> speed) {

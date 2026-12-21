@@ -179,22 +179,22 @@ REVIEWS = {
     'Audio_LoadXiSample': ('partial', 'formats/audio_formats.cpp', 'test_phase4_formats.cpp'),
     'Audio_LoadRawSample': ('partial', 'formats/audio_formats.cpp', 'test_phase4_formats.cpp'),
     'Audio_LoadWavSample': ('partial', 'formats/audio_formats.cpp', 'test_phase4_formats.cpp'),
-    'Audio_LoadSampleGroup': ('partial', 'formats/audio_formats.cpp', 'test_phase4_formats.cpp'),
+    'Audio_LoadSampleGroup': ('partial', 'formats/audio_formats.cpp', 'test_phase4_formats.cpp test_phase6_audio.cpp sound'),
     'Audio_LoadSampleBank': ('partial', 'formats/audio_formats.cpp', 'test_phase4_formats.cpp'),
     'Audio_ConvertSampleSign': ('partial', 'formats/audio_formats.cpp', 'test_phase4_formats.cpp'),
     'Audio_BuildSampleEnvelope': ('partial', 'formats/audio_formats.cpp', 'test_phase4_formats.cpp'),
-    'Audio_InitSampleBanks': ('missing', 'formats/audio_formats.cpp', ''),
-    'Audio_FreeAllSampleBanks': ('missing', 'formats/audio_formats.cpp', ''),
-    'Audio_FreeSampleBank': ('missing', 'formats/audio_formats.cpp', ''),
-    'Audio_FreeSampleBankGroup': ('missing', 'formats/audio_formats.cpp', ''),
-    'Audio_FreeSampleEntry': ('missing', 'formats/audio_formats.cpp', ''),
-    'Audio_GetSample': ('missing', 'formats/audio_formats.cpp', ''),
-    'Audio_AllocSample': ('missing', 'formats/audio_formats.cpp', ''),
-    'Audio_StoreSample': ('missing', 'formats/audio_formats.cpp', ''),
-    'Audio_InitOrResetSampleBank': ('missing', 'formats/audio_formats.cpp', ''),
-    'Audio_InitOrResetSampleGroup': ('missing', 'formats/audio_formats.cpp', ''),
-    'Audio_FreeSampleGroup': ('missing', 'formats/audio_formats.cpp', ''),
-    'Audio_FreeSample': ('missing', 'formats/audio_formats.cpp', ''),
+    'Audio_InitSampleBanks': ('verified', 'audio/sample_banks.cpp', 'sample_banks test_phase6_audio.cpp'),
+    'Audio_FreeAllSampleBanks': ('verified', 'audio/sample_banks.cpp', 'sample_banks test_phase6_audio.cpp'),
+    'Audio_FreeSampleBank': ('verified', 'audio/sample_banks.cpp', 'sample_banks test_phase6_audio.cpp'),
+    'Audio_FreeSampleBankGroup': ('verified', 'audio/sample_banks.cpp', 'sample_banks test_phase6_audio.cpp'),
+    'Audio_FreeSampleEntry': ('verified', 'audio/sample_banks.cpp', 'sample_banks test_phase6_audio.cpp'),
+    'Audio_GetSample': ('verified', 'audio/sample_banks.cpp', 'sample_banks test_phase6_audio.cpp'),
+    'Audio_AllocSample': ('partial', 'formats/audio_formats.cpp', 'sample_banks test_phase6_audio.cpp'),
+    'Audio_StoreSample': ('verified', 'audio/sample_banks.cpp', 'sample_banks test_phase6_audio.cpp'),
+    'Audio_InitOrResetSampleBank': ('verified', 'audio/sample_banks.cpp', 'sample_banks test_phase6_audio.cpp'),
+    'Audio_InitOrResetSampleGroup': ('partial', 'audio/sample_banks.cpp', 'sample_banks test_phase6_audio.cpp'),
+    'Audio_FreeSampleGroup': ('verified', 'audio/sample_banks.cpp', 'sample_banks test_phase6_audio.cpp'),
+    'Audio_FreeSample': ('partial', 'audio/sample_banks.cpp', 'sample_banks test_phase6_audio.cpp'),
     'Audio_InitSoundSystem': ('partial', 'audio/mixer.cpp', 'audio test_phase6_audio.cpp'),
     'Audio_ShutdownSoundSystem': ('partial', 'audio/mixer.cpp', 'audio test_phase6_audio.cpp'),
     'Audio_InitSoundRequest': ('partial', 'audio/mixer.cpp', 'audio test_phase6_audio.cpp'),
@@ -709,7 +709,7 @@ REVIEWS = {
     'Race_SaveGhostAndStandings': ('partial', 'port/championship.py', 'championship awards split_awards sdl_courses save_trial profile test_sdl.cpp'),
     'Race_UpdateVehicleObjects': ('partial', 'race/replay.cpp', 'lean'),
     'Race_UpdateEngineVoice': ('partial', 'race/sound.cpp', 'sound'),
-    'Race_InitSoundSystem': ('partial', 'race/sound.cpp', 'sound skid_audio'),
+    'Race_InitSoundSystem': ('partial', 'race/sound.cpp', 'sound skid_audio sample_banks test_phase6_audio.cpp'),
     'Race_FormatLapTime': ('partial', 'race/hud.cpp', 'dial'),
     'Race_QueryGroundSurface': ('partial', 'race/ground.cpp', 'ground strikes'),
     'Race_CollectClearanceEdges': ('partial', 'race/ground.cpp', 'walls'),
@@ -815,7 +815,8 @@ def inventory():
     from port.menu_panels import FUNCTIONS as menu_panels
     from port.menu_transition import FUNCTIONS as transitions
     from port.game_time import FUNCTIONS as clocks
-    extracted = set(clocks) | set(transitions) | set(menu_panels) | set(ghost_capture) | set(obstacle_math) | set(weather_c) | set(pause_c)
+    from port.sample_banks import FUNCTIONS as banks
+    extracted = set(banks) | set(clocks) | set(transitions) | set(menu_panels) | set(ghost_capture) | set(obstacle_math) | set(weather_c) | set(pause_c)
     cmake = (ROOT / 'port/CMakeLists.txt').read_text()
     cmake_owners = re.findall(r'^\s*\.\./decomp/src/(\w+)\.c$', cmake, re.M)
     if sorted(C_OWNERS) != sorted(cmake_owners):

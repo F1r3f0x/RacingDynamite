@@ -3,6 +3,7 @@
 
 #include <array>
 #include <rd/core/audio/mixer.hpp>
+#include <rd/core/audio/sample_banks.hpp>
 #include <rd/core/formats/cdp_video.hpp>
 #include <rd/core/formats/persistence_formats.hpp>
 #include <rd/core/formats/track_formats.hpp>
@@ -531,16 +532,17 @@ struct RaceSounds {
         bool crushed = false;
     };
     std::vector<Car> cars;
-    using Sample = std::shared_ptr<const formats::SoundSampleData>;
-    std::array<Sample, 5> skids{};
-    std::array<Sample, 6> misc{};
-    std::array<Sample, 16> boost{};
-    std::array<Sample, 10> collisions{};
+    using Sample = audio::SampleBanks::Sample;
+    audio::SampleBanks banks;
+    Sample skid(int slot) const { return banks.get(0, 1, slot); }
+    Sample collision(int slot) const { return banks.get(0, 2, slot); }
+    Sample boost(int slot) const { return banks.get(0, 3, slot); }
+    Sample misc(int slot) const { return banks.get(0, 4, slot); }
+    Sample environment(int slot) const { return banks.get(1, 0, slot); }
     std::vector<std::array<i32, 2>> debris_sounds;
     int beep = 0;
     u32 ghost_voice = 0;
     std::array<u32, 2> weather{};
-    std::array<Sample, 100> environment{};
     std::vector<u32> scenery_voices;
 };
 
