@@ -72,6 +72,7 @@ struct RacerState {
     i32 current_standing_rank = 0;
     i32 has_quit_or_finished = 0;
     i32 turbo_active = 0, previous_action = 0;
+    bool rear_view = false;
     f64 needle_angle = 0;
     std::array<gfx::LisaVertex,3> update_needle(i32 right);
     static std::string clock_text(f64 seconds);
@@ -121,6 +122,8 @@ struct RacerPhysics {
 };
 
 struct ChaseCameraConfig {
+    f64 pitch_base = 420, height_offset = 0;
+    void set_view(gfx::LisaCamera& camera, bool rear) const;
     f64 cam_height = 0.0;
     f64 camera_yaw = 0.0;
     f64 camera_pitch = 0.0;

@@ -172,6 +172,26 @@ void results() {
 } // namespace
 
 int main(int argc, char** argv) {
+    if (argc == 2 && std::string_view(argv[1]) == "--views") {
+        ChaseCameraConfig c;
+        c.cam_height = 1;
+        c.height_offset = 3;
+        c.pitch_base = 4;
+        c.elevation_smooth_offset = 5;
+        c.roll_offset = 2;
+        c.cam_pos[0] = 30;
+        c.cam_pos[2] = 50;
+        c.reverse_pos = {60, 70, 80};
+        c.converted_yaw = 10;
+        c.converted_reverse = 20;
+        gfx::LisaCamera camera;
+        for (bool rear : {false, true}) {
+            c.set_view(camera, rear);
+            for (double v : camera.position) std::cout << v << ' ';
+            std::cout << camera.rotation[0] << ' ' << camera.rotation[1] << '\n';
+        }
+        return 0;
+    }
     if (argc == 3 && std::string_view(argv[1]) == "--weather-live") {
         struct Output : hal::IAudioOutput {
             u32 sample_rate() const noexcept override { return 22050; }

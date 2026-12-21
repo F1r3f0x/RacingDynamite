@@ -639,6 +639,23 @@ Local keyboard drivers and computer opponents can leave the grid.
 The remaining HUD elements and results screen are in progress. Standalone ghost playback retains
 its independent one-record-per-tick timing.
 
+#### Rear view
+
+Hold the eighth saved keyboard binding to look back. The defaults are
+apostrophe (scan 40) and S (scan 31). Each driver switches to the reverse
+position and yaw while keeping the current camera height and pitch.
+Release the key to restore the forward view on the next simulation update.
+
+The [viewport test](../port/tests/replay_views.py) checks both camera
+poses against Windows in single and split screen. It then accelerates
+one or two local cars, presses the keys separately and together and
+compares each view’s pixel hash with a forward-only run. The test checks
+that racer state stays identical and each view returns to its baseline.
+
+```sh
+python ../run-build-scratch.py -- uv run --frozen python -B port/tests/replay_views.py
+```
+
 #### Wheel surfaces and lap crossings
 
 [Wheel sampling](../port/core/src/race/ground.cpp) reads the SRF cells in

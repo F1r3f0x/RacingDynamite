@@ -146,6 +146,7 @@ void RaceWorldState::apply_controls(std::size_t i, DriverControls controls, cons
     auto held = [&](int k) { return keys.key(player.key_bindings[k]).held; };
     const bool ai = player.controller_kind == 1;
     if (!ai) {
+        r.rear_view = held(7);
         controls.action = held(6) && !r.wrecked && !r.rolling;
         if (controls.action && !r.previous_action && !r.turbo_active && r.race_time_snapshot < .25)
             controls.action = 2;

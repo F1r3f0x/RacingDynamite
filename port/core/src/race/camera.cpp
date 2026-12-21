@@ -123,6 +123,13 @@ bool Engine::prepare_raster() {
     return true;
 }
 
+void ChaseCameraConfig::set_view(gfx::LisaCamera& camera, bool rear) const {
+    const auto* point = rear ? reverse_pos.data() : cam_pos;
+    camera.position = {point[0], cam_height + height_offset, point[2]};
+    camera.rotation = {elevation_smooth_offset + pitch_base + roll_offset,
+                       rear ? converted_reverse : converted_yaw, 0};
+}
+
 bool Engine::render_grid() {
     auto& w = ctx_.world;
     auto& lisa = ctx_.lisa;
@@ -137,8 +144,7 @@ bool Engine::render_grid() {
         const int left = split && !i ? 160 : 0, right = split && i ? 159 : 319;
         auto& camera = lisa.camera;
         camera.render_pass_options[0] = 0;
-        camera.position = {c.cam_pos[0], c.cam_height, c.cam_pos[2]};
-        camera.rotation = {c.elevation_smooth_offset + 420 + c.roll_offset, c.converted_yaw, 0};
+        c.set_view(camera, w.racers[i].rear_view);
         camera.projection_scale_x = 200;
         camera.projection_scale_y = 164;
         camera.depth_bias = 25;
