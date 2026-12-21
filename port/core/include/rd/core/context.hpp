@@ -120,7 +120,7 @@ struct RacerPhysics {
     void integrate(bool airborne, f64 gravity_scale);
     f64 inertia = 8000, restitution = 0.6;
     f64 traction_coefficient = 4.2, resistance_coefficient = 4.2;
-    std::array<f64, 2> axle_delta{}, obstacle_velocity{};
+    std::array<f64, 2> axle_delta{}, midpoint_velocity{};
     f32 obstacle_impact = 0;
     f64 yaw_rate = 0, lateral_velocity = 0, pitch = 0, roll = 0;
     f64 engine_force = 0, traction_force = 0, resistance_force = 0;
@@ -603,7 +603,10 @@ struct RaceWorldState {
     int notify(std::string_view text, i32 duration, i32 interval, i32 target);
     void tick_notifications();
     void check_records(std::size_t index);
-    void collide_cars();
+    void collide_cars(audio::AudioEngine* mixer = nullptr);
+    void pair_effects(std::size_t i, std::size_t j, audio::AudioEngine* mixer);
+    int spatial_volume(float x, float z, int volume) const;
+    std::array<double, 2> primary_listener() const;
     void update_crush(std::size_t index);
     double random_unit();
     bool update_emitters(gfx::LisaSystem& lisa, audio::AudioEngine* mixer = nullptr);
@@ -624,7 +627,7 @@ struct RaceWorldState {
     void apply_terrain(std::size_t index, int event);
     int bounce_cooldown = 0;
     double emitter_accumulator = 0;
-    bool step_drivers(gfx::LisaSystem& lisa, input::InputState& keys);
+    bool step_drivers(gfx::LisaSystem& lisa, input::InputState& keys, audio::AudioEngine* mixer = nullptr);
     bool move_vehicle(gfx::LisaSystem& lisa, std::size_t index);
     u32 ai_random = 1;
     bool decide_ai(std::size_t index);

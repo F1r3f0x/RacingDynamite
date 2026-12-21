@@ -1,9 +1,10 @@
-"""Build the four portable C functions embedded in the Win32 race.c owner."""
+"""Build portable collision functions embedded in the Win32 race.c owner."""
 from pathlib import Path
 import sys
 
 FUNCTIONS = ('Race_ReflectVelocityOnNormal', 'Race_FindPolygonEdgeContacts',
-             'Race_CollisionFloatSignBits', 'Race_SolveCollisionImpulse')
+             'Race_CollisionFloatSignBits', 'Race_SolveCollisionImpulse',
+             'Race_CaptureImpactParticles')
 
 PREAMBLE = """#include "obstacle_math.h"
 #include <stdint.h>
@@ -22,7 +23,9 @@ static _Thread_local volatile float g_raceCollisionCenterX, g_raceCollisionCente
 def generate(source):
     lines = source.read_text().splitlines()
     yield PREAMBLE
-    for name in ('g_raceImpulseOne', 'g_raceImpulseRestitution', 'g_raceCollisionParallelZero'):
+    impact = ('Average', 'VolumeScale', 'ContactFixed', 'Fixed', 'Spread', 'Bias', 'SpinRange', 'SpinBias')
+    for name in ('g_raceImpulseOne', 'g_raceImpulseRestitution', 'g_raceCollisionParallelZero',
+                 *('g_raceCollision' + key for key in impact)):
         line, = (s for s in lines if s.startswith('const volatile ') and f' {name} = ' in s)
         yield line
     for name in FUNCTIONS:
@@ -38,6 +41,8 @@ def generate(source):
             yield "#ifdef __clang__\n#pragma clang fp eval_method(double)\n#endif"
         if name == "Race_CollisionFloatSignBits":
             yield "#ifdef __clang__\n#pragma clang fp eval_method(source)\n#endif"
+        if name == 'Race_CaptureImpactParticles':
+            yield '#include "impact_adapter.h"'
         yield f'#line {start + 1} "decomp/src/race.c"'
         yield body
 

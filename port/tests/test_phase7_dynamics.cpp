@@ -6,6 +6,75 @@
 
 using namespace rd;
 int main(int argc, char** argv) {
+    if (argc == 2 && std::string_view(argv[1]) == "--pair-effects") {
+        double impact, contact, speed;
+        int leader, split, merged, finished, track, camera, seed, fill;
+        while (std::cin >> impact >> contact >> speed >> seed >> leader >> split >> merged >> finished
+                        >> track >> camera >> fill) {
+            RaceWorldState w;
+            w.physics.resize(3);
+            w.racers.resize(3);
+            w.ai_random = seed;
+            w.results.leader = leader;
+            w.settings.game_splitscreen = split;
+            w.timing.merged_view = merged;
+            w.timing.finish = finished ? 120 : 0;
+            w.track.index = track;
+            w.results.angle = camera;
+            for (int i = 0; i < 3; ++i) {
+                auto& r = w.racers[i];
+                r.pos_x = -2.751 * i;
+                r.pos_y = 8.125 * i;
+                r.pos_z = 3.501 * i;
+                r.has_quit_or_finished = finished;
+                auto& p = w.physics[i];
+                p.midpoint_velocity = {speed * i, -speed * (i + 1)};
+                p.impact = i == 1 ? impact : 0;
+                p.contact_x = contact * i;
+                p.contact_z = 2.123 * i;
+            }
+            audio::AudioEngine mixer;
+            if (!mixer.configure(44100, 6)) return 1;
+            for (int i : {0, 3}) {
+                auto sample = std::make_shared<formats::SoundSampleData>();
+                sample->length = 4;
+                sample->pcm.resize(4);
+                w.sounds.collisions[i] = sample;
+            }
+            if (fill) {
+                RaceParticle occupied;
+                occupied.lifetime = 60;
+                occupied.kind = fill == 1 ? RaceParticle::Kind::smoke : RaceParticle::Kind::wreck;
+                w.scene.particle_pool.fill(occupied);
+            }
+            w.pair_effects(1, 2, &mixer);
+            std::cout << w.ai_random;
+            for (auto slot : mixer.active_slots()) {
+                const auto* voice = mixer.resolve((u32(slot) << 16) | 1);
+                if (!voice) return 1;
+                const int id = voice->sample == w.sounds.collisions[0] ? 0 : 3;
+                std::cout << ' ' << id << ' ' << voice->volume << ' ' << voice->frequency;
+            }
+            for (const auto& p : w.scene.particle_pool) {
+                if (!p.lifetime) continue;
+                if (p.kind != RaceParticle::Kind::debris) {
+                    if (!fill || p.lifetime != 60) return 1;
+                    continue;
+                }
+                if (&p - w.scene.particle_pool.data() >= 6) return 1;
+                std::cout << " 5";
+                for (int v : p.position) std::cout << ' ' << v;
+                for (int v : p.velocity) std::cout << ' ' << v;
+                std::cout << ' ' << p.drag << ' ' << p.gravity;
+                for (int v : p.rotation) std::cout << ' ' << v;
+                for (int v : p.spin) std::cout << ' ' << v;
+                std::cout << ' ' << p.material << ' ' << p.texture - 4 << ' ' << p.fiery_trail
+                          << ' ' << p.age << ' ' << p.lifetime;
+            }
+            std::cout << '\n';
+        }
+        return 0;
+    }
     if (argc == 2 && std::string_view(argv[1]) == "--environment") {
         RaceWorldState w;
         gfx::LisaSystem lisa;
@@ -244,6 +313,18 @@ int main(int argc, char** argv) {
     RacerPhysics first;
     first.mass = 1000;
     first.bounds = {-2, 2, -1, 1};
+    for (int speed : {10, 20}) {
+        RaceWorldState pair;
+        pair.racers.resize(2);
+        pair.racers[1].pos_x = 80;
+        pair.physics.assign(2, first);
+        pair.physics[1].pos_x = 3.8;
+        pair.physics[1].pos_z = .1;
+        pair.physics[0].velocity_x = speed;
+        pair.collide_cars();
+        if (!pair.physics[0].pair_contacts || pair.scene.particle_pool[5].lifetime != (speed == 20 ? 15 : 0))
+            throw std::runtime_error("collision particle threshold");
+    }
     auto second = first;
     second.pos_x = 3.8;
     second.pos_z = .1;

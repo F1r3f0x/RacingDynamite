@@ -21,7 +21,7 @@ void contact(RaceWorldState& w, Checkpoint& c, audio::AudioEngine* mixer) {
         }
         if (!Race_FindPolygonEdgeContacts(car, 4, object, 4)) continue;
         auto& p = w.physics[i];
-        RaceCollisionImpulseBody a{{r.pos_x, r.pos_z}, {p.obstacle_velocity[0], p.obstacle_velocity[1]},
+        RaceCollisionImpulseBody a{{r.pos_x, r.pos_z}, {p.midpoint_velocity[0], p.midpoint_velocity[1]},
                                    p.yaw_rate, 10, 4000, p.obstacle_impact};
         RaceCollisionImpulseBody b{{x, z}, {c.impulse_velocity[0], c.impulse_velocity[1]},
                                    c.angular_velocity, c.mass, c.inertia, c.impact};
@@ -38,8 +38,8 @@ void contact(RaceWorldState& w, Checkpoint& c, audio::AudioEngine* mixer) {
         c.active = true;
         if (mixer && a.impact > 10) {
             const int volume = int(std::min(65536., (double(a.impact) - 10) * 3000));
-            const auto gain = w.attenuation(int(r.pos_x), int(r.pos_z), .8, .8);
-            mixer->play(w.sounds.collisions[1], {int(volume * gain), 22000});
+            const int level = w.spatial_volume(int(r.pos_x), int(r.pos_z), volume);
+            mixer->play(w.sounds.collisions[1], {level, 22000});
         }
     }
 }

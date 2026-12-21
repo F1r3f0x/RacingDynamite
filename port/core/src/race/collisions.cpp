@@ -1,3 +1,5 @@
+#include "impact.h"
+#include <rd/core/foundation/random.hpp>
 #include <algorithm>
 #include <cmath>
 #include <rd/core/context.hpp>
@@ -154,9 +156,53 @@ bool RacerPhysics::collide_walls() {
     return true;
 }
 
+extern "C" float rd_impact_random(uint32_t* seed) { return random_unit_float(*seed); }
+
+// Race_StepPhysicsFrame plays the pair sound even below the fragment threshold.
+// Capture before the next pair can replace the contact point and impact.
+void RaceWorldState::pair_effects(std::size_t i, std::size_t j, audio::AudioEngine* mixer) {
+    const double sum = physics[i].impact + physics[j].impact;
+    if (sum * .5 >= 15) {
+        auto input = [&](std::size_t index) {
+            const auto& r = racers[index];
+            const auto& p = physics[index];
+            return ImpactInput{r.pos_x, r.pos_y, r.pos_z, p.midpoint_velocity[0], p.midpoint_velocity[1],
+                               p.impact, p.contact_x, p.contact_z};
+        };
+        const ImpactInput pair[] = {input(i), input(j)};
+        ImpactOutput output{};
+        rd_capture_impact(pair, &ai_random, &output);
+        if (mixer)
+            mixer->play(sounds.collisions[output.sample],
+                        {spatial_volume(output.x, output.z, output.volume), u32(output.frequency)});
+        for (int k = 0; k < output.count; ++k) {
+            const auto& part = output.parts[k];
+            RaceParticle p;
+            p.kind = RaceParticle::Kind::debris;
+            p.position = {part.pos_x, part.pos_y, part.pos_z};
+            p.velocity = {part.vel_x, part.vel_y, part.vel_z};
+            p.drag = part.drag;
+            p.gravity = part.gravity;
+            p.rotation = {part.field_24, part.field_28, part.field_2c};
+            p.spin = {part.rot_x, part.rot_y, part.rot_z};
+            p.material = part.field_3c;
+            p.texture = 4 + part.field_40;
+            p.fiery_trail = part.field_44 == 1;
+            p.age = part.field_48;
+            p.lifetime = part.field_4c;
+            publish_particle(p);
+        }
+    }
+    if (mixer) {
+        const auto& r = racers[i];
+        const int volume = int(std::min(65536., std::abs(sum * 400)));
+        mixer->play(sounds.collisions[3], {spatial_volume(int(r.pos_x), int(r.pos_z), volume), 22000});
+    }
+}
+
 // The coarse gates use the previous pose. The triggering pair still
 // exchanges momentum, then the flattened car skips further pair contacts.
-void RaceWorldState::collide_cars() {
+void RaceWorldState::collide_cars(audio::AudioEngine* mixer) {
     auto excluded = [](const RacerState& r) {
         return r.has_quit_or_finished || r.reset_to_road || r.in_wreck() || r.crushed_ticks;
     };
@@ -171,7 +217,7 @@ void RaceWorldState::collide_cars() {
                 auto& victim = a.vel_y < b.vel_y ? a : b;
                 victim.crushed_ticks = 1;
             }
-            physics[i].collide_with(physics[j]);
+            if (physics[i].collide_with(physics[j])) pair_effects(i, j, mixer);
         }
     }
 }

@@ -257,7 +257,7 @@ bool Engine::tick() {
     if (ctx_.world.timing.active && !process_pause()) return false;
     if (ctx_.world.timing.active) poll_race_music(ctx_.platform.last_frame_time_ms - previous);
     if (ctx_.world.timing.active && ctx_.world.advance_clock(ctx_.platform)) {
-        if (!ctx_.world.step_drivers(ctx_.lisa, ctx_.input)) return false;
+        if (!ctx_.world.step_drivers(ctx_.lisa, ctx_.input, &ctx_.mixer)) return false;
         ctx_.world.animation_start = ctx_.world.timing.origin_ms;
         if (!ctx_.world.advance_scenery(ctx_.lisa, ctx_.platform.last_frame_time_ms)) {
             ctx_.world.load_error = "animated scenery";

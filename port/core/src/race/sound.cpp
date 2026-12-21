@@ -92,19 +92,37 @@ bool RaceWorldState::load_sounds(hal::IFileSystem& files, audio::AudioEngine& mi
     return true;
 }
 
+std::array<double, 2> RaceWorldState::primary_listener() const {
+    if (timing.finish >= 120 && racers[0].has_quit_or_finished == 1 &&
+        (settings.game_splitscreen != 1 || racers[1].has_quit_or_finished == 1) &&
+        results.angle >= 0 && results.angle < 3) {
+        const auto& pose = flyby_pose(results.angle);
+        return {pose.x, pose.z};
+    }
+    const auto& leader = racers[results.leader];
+    return {leader.pos_x, leader.pos_z};
+}
+
+// Race_PlaySpatialSound takes single-precision source coordinates and
+// suppresses the second listener while the split view is merged.
+int RaceWorldState::spatial_volume(float x, float z, int volume) const {
+    auto gain = [&](double lx, double lz) {
+        const double dx = (x - lx) * .8, dz = (z - lz) * .8;
+        return (1500. - std::sqrt(dx * dx + dz * dz)) * (1. / 1500.);
+    };
+    const auto [lx, lz] = primary_listener();
+    auto factor = std::max(0., gain(lx, lz));
+    if (settings.game_splitscreen == 1 && !timing.merged_view && racers.size() > 1)
+        factor = std::max(factor, gain(racers[1].pos_x, racers[1].pos_z));
+    return int(volume * factor);
+}
+
 // Race_UpdateDynamicSourceVolumes truncates per-axis distances before
 // squaring. The original 32-bit products wrap, even on distant sources.
 void RaceWorldState::update_scenery_volumes(audio::AudioEngine& mixer) const {
     if (sounds.scenery_voices.empty()) return;
     const bool split = settings.game_splitscreen == 1;
-    const bool cinematic = timing.finish >= 120 && racers[0].has_quit_or_finished == 1 &&
-        (!split || racers[1].has_quit_or_finished == 1) && results.angle >= 0 && results.angle < 3;
-    double x = racers[results.leader].pos_x, z = racers[results.leader].pos_z;
-    if (cinematic) {
-        const auto& pose = flyby_pose(results.angle);
-        x = pose.x;
-        z = pose.z;
-    }
+    const auto [x, z] = primary_listener();
     for (std::size_t i = 0; i < sounds.scenery_voices.size(); ++i) {
         const auto handle = sounds.scenery_voices[i];
         const auto* voice = mixer.resolve(handle);

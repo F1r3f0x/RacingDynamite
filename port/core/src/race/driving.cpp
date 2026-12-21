@@ -334,9 +334,10 @@ bool RaceWorldState::update_contact(const gfx::LisaSystem& lisa, std::size_t ind
     return true;
 }
 
-bool RaceWorldState::step_drivers(gfx::LisaSystem& lisa, input::InputState& keys) {
+bool RaceWorldState::step_drivers(gfx::LisaSystem& lisa, input::InputState& keys,
+                                  audio::AudioEngine* mixer) {
     // Race_UpdateRacerMidpoint snapshots the preceding axle displacements once per frame.
-    for (auto& p : physics) p.obstacle_velocity = p.axle_delta;
+    for (auto& p : physics) p.midpoint_velocity = p.axle_delta;
     timing.physics_accumulator += timing.delta;
     while (timing.physics_accumulator > .5) {
         timing.physics_accumulator -= .5;
@@ -413,7 +414,7 @@ bool RaceWorldState::step_drivers(gfx::LisaSystem& lisa, input::InputState& keys
                 if (!dispatch_ai(i)) return false;
             continue;
         }
-        collide_cars();
+        collide_cars(mixer);
         for (std::size_t i = 0; i < racers.size(); ++i) {
             auto& r = racers[i];
             auto& p = physics[i];

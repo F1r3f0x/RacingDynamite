@@ -71,7 +71,7 @@ void run(hal::IFileSystem& fs, int index, int detail, Output output = Output::no
                 w.ai_random = 12345;
                 p.yaw_rate = 0;
                 p.obstacle_impact = 0;
-                p.obstacle_velocity = {variant == 3 ? -23. : 23., 0.};
+                p.midpoint_velocity = {variant == 3 ? -23. : 23., 0.};
                 r.yaw = variant == 1 ? .1 : variant == 2 ? .7 : 0;
                 r.wrecked = variant == 5;
                 r.pos_x = c.position[0] - w.models.at(model).bounds[1] * 1.1 - 12;
@@ -80,7 +80,7 @@ void run(hal::IFileSystem& fs, int index, int detail, Output output = Output::no
                 std::cout << "start " << r.pos_x << ' ' << r.pos_y << ' ' << r.pos_z << ' '
                           << c.position[0] << ' ' << c.position[2] << ' ' << c.mass << ' ' << c.inertia
                           << ' ' << c.position[1] << ' ' << r.yaw << ' ' << r.wrecked << ' '
-                          << p.obstacle_velocity[0] << '\n';
+                          << p.midpoint_velocity[0] << '\n';
                 for (int tick = 0; tick < (variant ? 1 : 100); ++tick) {
                     check(w.update_checkpoints(lisa, nullptr));
                     const auto& g = w.ray_result;
