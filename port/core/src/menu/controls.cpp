@@ -1,4 +1,5 @@
 #include "settings.hpp"
+#include <rd/core/input/menu_reset.h>
 #include <algorithm>
 #include <rd/core/context.hpp>
 
@@ -141,15 +142,14 @@ void MenuState::apply_action(i32 action) {
         }
         transition(!(active_page <= 2 && selected_item == 1));
         if (callback == 4) {
-            const auto old = snapshot();
-            MenuState defaults;
-            defaults.sync_records(old);
-            defaults.settings_.menu_setting_player_count = old.menu_setting_player_count;
-            defaults.settings_.menu_setting_player_mode = old.menu_setting_player_mode;
-            defaults.values[24][0] = static_cast<int>(old.language_id);
-            settings_ = defaults.snapshot();
-            values = defaults.values;
+            // Restore in place. The original leaves records, name tails and
+            // other bytes outside the default writes intact.
+            auto image = export_settings();
+            reset_back_ = rd_menu_restore(image.data(), 6);
+            read_defaults(image);
             configure_cars();
+        } else if (callback == 5) {
+            reset_back_ = rd_menu_reset_ghosts(ghost_reset_order.data(), 6);
         }
     } else if (action == -6)
         transition(false);
@@ -181,7 +181,14 @@ void MenuState::process_controls(input::InputState& input, i32 steps) {
     if (steps <= 0) return;
     // g_menuResourceKeys maps scan codes to signed actions. Consume flags in scan order.
     for (i32 scan = 0; scan < 256; ++scan) {
-        if (!input.consume_press(static_cast<u8>(scan))) continue;
+        // Both reset callbacks write scan 1 after that slot has been
+        // consumed. Merge it with any physical Escape on the next poll.
+        bool pressed = input.consume_press(static_cast<u8>(scan));
+        if (scan == 1 && reset_back_) {
+            reset_back_ = false;
+            pressed = true;
+        }
+        if (!pressed) continue;
         poll_codes(input);
         const bool enter = scan == 28 || scan == 156;
         const bool back = scan == 1 || (scan == 14 && !editing_name && !binding_key);

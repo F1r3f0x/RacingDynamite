@@ -641,7 +641,7 @@ REVIEWS = {
     'Menu_DrawTransitionWave': ('partial', 'gfx/transition.cpp', 'wave'),
     'Menu_DrawBackground': ('partial', 'gfx/menu_panel.cpp', 'menu_panels'),
     'Menu_DrawTrackRecords': ('partial', 'menu/draw.cpp', 'pages records'),
-    'Menu_InitDefaultSettings': ('partial', 'menu/settings.cpp', 'settings'),
+    'Menu_InitDefaultSettings': ('verified', 'port/menu_reset.py', 'settings reset'),
     'Menu_RenderScriptPlayerFrame': ('partial', 'menu/backdrop.cpp', 'backdrop'),
     'Menu_BuildScriptFrameCommands': ('partial', 'menu/backdrop.cpp', 'backdrop'),
     'Menu_LoadTexturePages': ('partial', 'menu/backdrop.cpp', 'backdrop'),
@@ -801,8 +801,8 @@ REVIEWS = {
     'Race_RebuildHudAssets': ('partial', 'race/camera.cpp', 'video_modes display_keys sdl'),
     'Race_DrawPlayerHud': ('partial', 'race/hud.cpp', 'panels signs video_modes'),
     'Race_DrawSpeedometer': ('partial', 'race/hud.cpp', 'dial'),
-    'Menu_RestoreSettingsCallback': ('partial', 'menu/controls.cpp', 'menu'),
-    'Menu_ResetGhostsCallback': ('partial', 'engine.cpp', 'menu'),
+    'Menu_RestoreSettingsCallback': ('verified', 'port/menu_reset.py', 'menu reset'),
+    'Menu_ResetGhostsCallback': ('verified', 'port/menu_reset.py', 'menu reset'),
 }
 
 

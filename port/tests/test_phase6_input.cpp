@@ -6,6 +6,7 @@
 #include <iostream>
 #include <limits>
 #include <rd/core/engine.hpp>
+#include <rd/core/input/menu_reset.h>
 #include <stdexcept>
 
 namespace {
@@ -244,6 +245,24 @@ void joystick() {
 }
 } // namespace
 int main(int argc, char** argv) {
+    if (argc == 2 && std::string_view(argv[1]) == "--menu-reset") {
+        std::array<uint8_t, 1431> image{};
+        char event;
+        while (std::cin.get(event)) {
+            if (!std::cin.read(reinterpret_cast<char*>(image.data()), image.size())) return 1;
+            auto defaults = image;
+            rd_menu_defaults(defaults.data());
+            std::array<uint8_t, 7> order{};
+            auto restore = rd_menu_restore(image.data(), static_cast<uint8_t>(event));
+            auto reset = rd_menu_reset_ghosts(order.data(), static_cast<uint8_t>(event));
+            std::cout.write(reinterpret_cast<const char*>(defaults.data()), defaults.size());
+            std::cout.write(reinterpret_cast<const char*>(image.data()), image.size());
+            std::cout.put(restore).put(reset);
+            if (reset)
+                for (auto slot : order) std::cout << "GHOSTS\\" << rd_ghost_filename(slot) << '\n';
+        }
+        return 0;
+    }
     if (argc == 2 && std::string_view(argv[1]) == "--captures") {
         captures();
         return 0;

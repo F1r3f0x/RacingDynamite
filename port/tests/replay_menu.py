@@ -54,14 +54,20 @@ def reference(pe, taps, tracks, names=None, bindings=None):
     cpu.mem_write(0x4c4e54, words(KEYS))
     # Observe forward route callbacks. Item callback 3 handles display mode separately.
     callback = 0
+    # Keep both real reset callbacks. They queue Escape for the next poll.
+    resets = {0x404740: 4, 0x404790: 5}
+    cpu.mem_write(0x457660, b'\xc3')  # File_Delete
 
     def record(machine, address, size, data):
         nonlocal callback
         sp = machine.reg_read(UC_X86_REG_ESP)
         if read(sp + 8) == 6 and address != 0x900103:
-            callback = address - 0x900100
+            callback = resets.get(address, address - 0x900100)
 
-    for i in range(1, 6):
+    for address, slot in resets.items():
+        cpu.mem_write(0x900000 + 4 * (slot - 1), words(address))
+        cpu.hook_add(UC_HOOK_CODE, record, begin=address, end=address)
+    for i in range(1, 4):
         cpu.mem_write(0x900000 + 4 * (i - 1), words(0x900100 + i))
         cpu.mem_write(0x900100 + i, b'\xc3')
     cpu.hook_add(UC_HOOK_CODE, record, begin=0x900101, end=0x900105)

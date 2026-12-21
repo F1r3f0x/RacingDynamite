@@ -227,6 +227,7 @@ struct MenuState {
     i32 depth = 0;
     i32 callback = 0;
     i32 pending_callback = 0;
+    std::array<u8, 7> ghost_reset_order{};
     f64 transition_time = 0;
     std::array<i32, 11> car_map{};
     i32 available_cars = 0;
@@ -265,6 +266,8 @@ struct MenuState {
 private:
     formats::BtzSettings settings_{};
     i32 difficulty_limit_ = 0;
+    bool reset_back_ = false;
+    void read_defaults(const SettingsImage& image);
     void configure_cars();
     void poll_codes(input::InputState& input);
     formats::BtzSettings snapshot() const;

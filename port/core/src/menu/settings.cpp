@@ -1,4 +1,5 @@
 #include "settings.hpp"
+#include <rd/core/input/menu_reset.h>
 #include <algorithm>
 #include <rd/core/context.hpp>
 
@@ -27,21 +28,16 @@ void default_records(formats::BtzSettings& settings) {
 
 MenuState::MenuState() {
     selections[11] = 1;
-    for (auto s : settings)
-        values[s.page][s.item] = s.initial;
-    settings_.player_car_ids = {0, 2, 3, 4, 5, 7, 8, 8};
-    settings_.driver_order = {0, 1, 2, 3, 4, 5, 6, 7};
-    settings_.player_active.fill(1);
-    settings_.driver_types = {0, 1, 1, 1, 1, 1, 1, 1};
-    std::copy_n("PL1", 3, settings_.player1_custom_name.begin());
-    std::copy_n("PL2", 3, settings_.player2_custom_name.begin());
-    std::copy_n("G1", 2, settings_.unknown_4bf71b_72a[0].begin());
-    std::copy_n("12", 2, settings_.unknown_4bf71b_72a[1].begin());
-    settings_.num_racers = 1;
-    settings_.menu_setting_player_count = 0;
-    settings_.key_bindings[0] = {203, 205, 200, 208, 53, 52, 54, 40};
-    settings_.key_bindings[1] = {46, 48, 33, 47, 43, 42, 44, 31};
+    SettingsImage image{};
+    rd_menu_defaults(image.data());
+    read_defaults(image);
     default_records(settings_);
+}
+
+void MenuState::read_defaults(const SettingsImage& image) {
+    formats::load_btz_settings(image, settings_);
+    for (auto s : settings)
+        values[s.page][s.item] = s.field ? s.field(settings_) : i32(settings_.language_id);
 }
 
 bool MenuState::load_settings(std::span<const u8> bytes) {
