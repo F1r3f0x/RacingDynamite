@@ -395,6 +395,8 @@ struct RaceRasterTables {
     std::vector<u8> table, shade, panel_lookup, transparency, signs, small_panel, normal_panel;
     std::unique_ptr<gfx::SpriteAtlas> result_sprites;
     std::array<gfx::SpriteHandleId, 6> badges{};
+    std::array<gfx::SpriteHandleId, 12> result_cars{};
+    std::vector<u8> result_layer;
     std::array<gfx::SpriteHandleId, 3> trophies{};
     void draw_panels(std::span<u8> pixels, i32 left, i32 right, const RacerState& racer) const;
     void draw_sign(std::span<u8> pixels, i32 center, i32 tile) const;
@@ -464,6 +466,8 @@ struct RaceWorldState {
         int angle = 0, leader = 0, debounce = 0;
         bool cinematic = false;
         int award_tier = -1;
+        int revealed = 0, reveal_width = 0;
+        bool visible = true;
         void cycle_camera() { angle = (angle + 1) % 4; }
         std::array<int, 8> scores{};
         enum Exit { none, quit, retry, advance } exit = none;

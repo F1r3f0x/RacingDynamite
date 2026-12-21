@@ -103,6 +103,7 @@ bool Engine::process_pause() {
             result.selection ^= 1;
     }
     if (held(15) && edge(15) && !w.timing.trial_limit) result.cycle_camera();
+    if (held(41) && edge(41)) result.visible = !result.visible;
     if (enter && paused) {
         if (!p.selection) paused = 0;
         if (p.selection == 1 && ctx_.game.championship_credits > 0) p.prompt = 2;

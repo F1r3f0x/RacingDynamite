@@ -1,3 +1,4 @@
+#include <algorithm>
 #include "headless_backend.hpp"
 #include <iomanip>
 #include <iostream>
@@ -77,9 +78,18 @@ void trial_results() {
         car.has_quit_or_finished = car.finish_position = 1;
         car.completed_laps = 3;
         car.race_time_snapshot = seconds;
+        w.timing.origin_ms = ctx.platform.last_frame_time_ms - u32(seconds * 1000);
         w.timing.finish = 119;
         ticks(4);
         check(w.results.page == 1);
+        if (seconds == 125.375 || seconds == 129) {
+            ticks(135);
+            const bool rival_finished = seconds == 129;
+            check(w.results.revealed == int(rival_finished));
+            const auto& layer = w.raster.result_layer;
+            check(std::any_of(layer.begin() + 100 * 320, layer.begin() + 140 * 320,
+                              [](u8 pixel) { return pixel != 0; }) == rival_finished);
+        }
         input.push_key({key, true});
         ticks(1);
         input.push_key({key, false});
@@ -96,7 +106,8 @@ void trial_results() {
     game.shutdown();
 }
 
-void results(int tier = -1, int language = 0, int place = 1, bool split = false, bool layer = false) {
+void results(int tier = -1, int language = 0, int place = 1, bool split = false, bool layer = false,
+             int board = 0) {
     headless::FixedStepClock clock(16);
     headless::HeadlessInputSource input;
     headless::PosixCaseInsensitiveVfs files("build/port-assets/data");
@@ -133,9 +144,11 @@ void results(int tier = -1, int language = 0, int place = 1, bool split = false,
         ticks(3);
     };
     if (split) {
-        for (int key : {28, 208, 28, 28, 28, 205, 28, 205, 205, 28}) press(key);
+        for (int key : {28, 208, 28, 28, 28, 205, 28, 205, 205, 28})
+            press(key);
     } else {
-        for (int i = 0; i < 4; ++i) press(28);
+        for (int i = 0; i < 4; ++i)
+            press(28);
     }
     ticks(430);
     auto& w = ctx.world;
@@ -153,6 +166,47 @@ void results(int tier = -1, int language = 0, int place = 1, bool split = false,
         ticks(4);
         check(w.results.page == 1);
     };
+    auto output = [&] {
+        if (layer) {
+            const auto& pixels = board ? w.raster.result_layer : ctx.menu_graphics.panel_layer;
+            std::cout.write(reinterpret_cast<const char*>(pixels.data()), pixels.size());
+            if (board) {
+                const auto& frame = ctx.primary_surface.pixels;
+                std::cout.write(reinterpret_cast<const char*>(frame.data()), frame.size());
+            }
+        } else {
+            std::cout << "P6\n320 200\n255\n";
+            for (auto index : ctx.primary_surface.pixels) {
+                auto color = ctx.primary_surface.palette[index];
+                std::cout.put(char(color.r)).put(char(color.g)).put(char(color.b));
+            }
+        }
+    };
+    if (board) {
+        w.settings.language_id = language;
+        if (board == 6) w.settings.game_mode = 3;
+        finish(2);
+        check(w.results.revealed == 0 && w.results.reveal_width > 0 && w.results.reveal_width <= 40);
+        press(41);
+        check(!w.results.visible);
+        press(41);
+        check(w.results.visible);
+        if (board != 5) ticks(390);
+        if (board == 3 || board == 5) press(28);
+        if (board == 5) {
+            w.results.scores[0] = 10;
+            press(28);
+            check(w.championship_place(0) == 1);
+        }
+        check(w.results.revealed == 5 && w.results.reveal_width == 319);
+        check(w.results.page == (board == 6 ? 1 : board));
+        if (layer)
+            for (auto& player : w.players)
+                std::cout.put(char(player.car_model_id));
+        output();
+        game.shutdown();
+        return;
+    }
     if (tier >= 0) {
         const int last = std::min(6, 4 + tier);
         for (int round = 0; round <= last; ++round) {
@@ -178,16 +232,7 @@ void results(int tier = -1, int language = 0, int place = 1, bool split = false,
             check(cd.is_playing() && cd.current_track() == 8);
             check(w.results.page == 7 && w.results.award_tier == tier);
         }
-        if (layer) {
-            const auto& pixels = ctx.menu_graphics.panel_layer;
-            std::cout.write(reinterpret_cast<const char*>(pixels.data()), pixels.size());
-        } else {
-            std::cout << "P6\n320 200\n255\n";
-            for (auto index : ctx.primary_surface.pixels) {
-                auto color = ctx.primary_surface.palette[index];
-                std::cout.put(char(color.r)).put(char(color.g)).put(char(color.b));
-            }
-        }
+        output();
         press(28);
         ticks(120);
         check(ctx.game.menu_state && !ctx.game.in_race);
@@ -248,6 +293,12 @@ void results(int tier = -1, int language = 0, int place = 1, bool split = false,
 } // namespace
 
 int main(int argc, char** argv) {
+    if (argc == 4 &&
+        (std::string_view(argv[1]) == "--board" || std::string_view(argv[1]) == "--board-layer")) {
+        results(-1, std::stoi(argv[3]), 1, false, std::string_view(argv[1]) == "--board-layer",
+                std::stoi(argv[2]));
+        return 0;
+    }
     if (argc == 5 && std::string_view(argv[1]) == "--split-layer") {
         results(std::stoi(argv[2]), std::stoi(argv[3]), std::stoi(argv[4]), true, true);
         return 0;

@@ -1285,8 +1285,26 @@ exercise score pages, grid reversal, retry and exit. The second assigns
 the computer controller to the local car before grid setup. It completed
 three laps of Canada in third place and reached results at tick 11,290
 with weather and the AI drawing from the same random sequence.
-These tests cover the local flow. Standard results artwork, animated
-transitions and complete localization still need work.
+The 320×200 display combines alternating car portraits, rank badges and
+localized panels from a 320×480 layer over the race. Rows reveal ten
+pixels per simulation update, starting with sixth place in Pursue and
+first place otherwise. Advancing to total points shows all rows at once.
+Press the grave accent key to hide or show the standings. In a time
+trial the ghost appears in the results when its time is reached.
+
+The [results artwork test](../port/tests/replay_boards.py) injects
+six finish positions after loading Canada. It checks the visibility
+toggle, row reveal and immediate switch to totals. Across six runs it
+compares the exposed parts of 36 badges and 36 portraits against the
+source artwork at Windows draw positions. It also applies Windows
+rectangle coordinates to the portable layer and checks the resulting
+opaque pixels against the display. These checks exclude background-
+dependent shading and do not establish full Windows frame parity.
+The retry screen still needs the original artwork and translations.
+
+```sh
+python ../run-build-scratch.py -- uv run --frozen python -B port/tests/replay_boards.py
+```
 
 #### Solo championship awards
 

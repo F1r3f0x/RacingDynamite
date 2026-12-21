@@ -39,6 +39,12 @@ bool Engine::prepare_loading(RaceWorldState& world, const std::string& base) {
         world.raster.badges[i] = world.raster.result_sprites->handle_op(&badge, 0);
         if (!world.raster.badges[i]) return false;
     }
+    for (int i = 0; i < 12; ++i) {
+        const auto* image = system.pixels.data() + (i / 4) * 44 * 256 + (i % 4) * 51;
+        gfx::SpriteDesc car{nullptr, 51, 44, 0, image, 256};
+        world.raster.result_cars[i] = world.raster.result_sprites->handle_op(&car, 0);
+        if (!world.raster.result_cars[i]) return false;
+    }
     auto& frame = s.pixels;
     if (frame.size() != 64000) return false;
     std::ranges::copy(picture.pixels, frame.begin());
