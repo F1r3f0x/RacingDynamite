@@ -39,6 +39,23 @@ bool RaceWorldState::load_sounds(hal::IFileSystem& files, audio::AudioEngine& mi
         !group("GENERAL/SOUND/ROLL", roll))
         return false;
     if (!group("GENERAL/SOUND/COLL", sounds.collisions)) return false;
+    // The course bank has sparse numbering. A missing individual sample
+    // leaves its source silent (Brazil slot 8 and Japan slot 7).
+    std::vector<formats::SoundGroupEntry> entries;
+    load_error = "LEVELS/" + std::string(track.name) + "/SOUND";
+    if (!formats::load_sample_group(files, load_error, entries)) return false;
+    for (auto& entry : entries)
+        if (std::size_t(entry.slot_index) < sounds.environment.size())
+            sounds.environment[entry.slot_index] =
+                std::make_shared<formats::SoundSampleData>(std::move(entry.sample));
+    for (const auto& source : scene.doppler) {
+        u32 handle = 0;
+        if (source.placement >= 0) {
+            const auto& sample = sounds.environment.at(source.kind);
+            if (sample) handle = mixer.play(sample, {0, 11000, -1});
+        }
+        sounds.scenery_voices.push_back(handle);
+    }
     sounds.cars.resize(racers.size());
     for (std::size_t i = 0; i < racers.size(); ++i) {
         auto& car = sounds.cars[i];
@@ -61,9 +78,6 @@ bool RaceWorldState::load_sounds(hal::IFileSystem& files, audio::AudioEngine& mi
         }
     }
     if (scene.weather.type == 1 || scene.weather.type == 3) {
-        // The USA bounce is sample 8 in the course bank.
-        sounds.environment.resize(scene.weather.type == 3 ? 9 : 3);
-        if (!group("LEVELS/" + std::string(track.name) + "/SOUND", sounds.environment)) return false;
         for (int i = 0; i <= settings.game_splitscreen; ++i) {
             auto& sample = sounds.environment[scene.weather.sound_samples[i]];
             sounds.weather[i] = mixer.play(sample, {0, 22000, -1});
@@ -76,6 +90,47 @@ bool RaceWorldState::load_sounds(hal::IFileSystem& files, audio::AudioEngine& mi
     }
     load_error.clear();
     return true;
+}
+
+// Race_UpdateDynamicSourceVolumes truncates per-axis distances before
+// squaring. The original 32-bit products wrap, even on distant sources.
+void RaceWorldState::update_scenery_volumes(audio::AudioEngine& mixer) const {
+    if (sounds.scenery_voices.empty()) return;
+    const bool split = settings.game_splitscreen == 1;
+    const bool cinematic = timing.finish >= 120 && racers[0].has_quit_or_finished == 1 &&
+        (!split || racers[1].has_quit_or_finished == 1) && results.angle >= 0 && results.angle < 3;
+    double x = racers[results.leader].pos_x, z = racers[results.leader].pos_z;
+    if (cinematic) {
+        const auto& pose = flyby_pose(results.angle);
+        x = pose.x;
+        z = pose.z;
+    }
+    for (std::size_t i = 0; i < sounds.scenery_voices.size(); ++i) {
+        const auto handle = sounds.scenery_voices[i];
+        const auto* voice = mixer.resolve(handle);
+        if (!voice) continue;
+        const auto index = scene.doppler[i].placement;
+        if (settings.game_mode != 0 && !settings.obstacles_enabled && track.animations.offsets[index] != -1)
+            continue;
+        const auto& pos = scene.placements[index].position;
+        auto factor = [&](double listener_x, double listener_z) {
+            auto distance = [](double d) {
+                // Out-of-range x87 integer conversions have a zero low word.
+                return std::abs(d) < 0x1p63 ? u32(i64(std::abs(d))) : 0u;
+            };
+            const u32 dx = distance(pos[0] - listener_x), dz = distance(pos[2] - listener_z);
+            const auto squared = i32(dx * dx + dz * dz);
+            return (1500. - std::sqrt(double(squared))) * (1. / 1500.);
+        };
+        double gain = factor(x, z);
+        if (gain < 0) gain = 0;
+        if (split) {
+            const auto second = factor(racers[1].pos_x, racers[1].pos_z);
+            if (!(gain >= second)) gain = second;
+        }
+        const double level = track.index == 4 && i < 2 ? gain : gain * .75;
+        mixer.adjust(handle, voice->frequency, std::isfinite(level) ? i32(level * 65536) : 0);
+    }
 }
 
 double RaceWorldState::attenuation(double x, double z, double primary_scale, double secondary_scale,
@@ -122,7 +177,7 @@ void RaceWorldState::update_sounds(audio::AudioEngine& mixer) {
             racers[i].return_sound = false;
         }
         if (r.bounce_sound) {
-            if (sounds.environment.size() > 8) {
+            if (track.index == 1 && sounds.environment[8]) {
                 const auto gain = attenuation(int(r.pos_x), int(r.pos_z), .8, .8);
                 mixer.play(sounds.environment[8], {int(65536 * gain), 22000});
             }

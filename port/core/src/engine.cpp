@@ -274,7 +274,7 @@ bool Engine::tick() {
                 return false;
             }
         if (ctx_.services.audio) ctx_.world.update_sounds(ctx_.mixer);
-        if (!w.update_emitters(ctx_.lisa)) {
+        if (!w.update_emitters(ctx_.lisa, &ctx_.mixer)) {
             w.load_error = "particle update";
             return false;
         }

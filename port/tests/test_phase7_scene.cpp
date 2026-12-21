@@ -11,7 +11,7 @@ namespace {
 void check(bool ok, std::source_location here = std::source_location::current()) {
     if (!ok) throw std::runtime_error("scene check failed at line " + std::to_string(here.line()));
 }
-enum class Output { none, textures, skids, scene, rays, wheels, attachment, crush, hazards, footprints, smoke, landing, dirt, exhaust, contact, recovery, fragments, pursuit, tumble, water };
+enum class Output { none, sources, textures, skids, scene, rays, wheels, attachment, crush, hazards, footprints, smoke, landing, dirt, exhaust, contact, recovery, fragments, pursuit, tumble, water };
 void run(hal::IFileSystem& fs, int index, int detail, Output output = Output::none) {
     const bool dump = output == Output::scene;
     constexpr std::string_view names[] = {"CANADA",  "USA",     "CARIB", "BRAZIL",
@@ -51,6 +51,34 @@ void run(hal::IFileSystem& fs, int index, int detail, Output output = Output::no
     hal::Palette256 palette{};
     check(w.setup_scene(fs, lisa, palette));
     check(fs.read_file(base + ".SRF", bytes) && formats::load_srf_file(bytes, t.surface));
+    if (output == Output::sources) {
+        audio::AudioEngine mixer;
+        check(mixer.configure(44100, 6));
+        w.settings.sfx_volume = 10;
+        check(w.load_sounds(fs, mixer));
+        check(w.sounds.scenery_voices.size() == w.scene.doppler.size());
+        int live = 0;
+        for (std::size_t i = 0; i < w.scene.doppler.size(); ++i) {
+            const auto& source = w.scene.doppler[i];
+            const auto* voice = mixer.resolve(w.sounds.scenery_voices[i]);
+            if ((index == 3 && source.kind == 8) || (index == 6 && source.kind == 7)) {
+                check(!voice && !w.sounds.environment[source.kind]);
+                continue;
+            }
+            check(voice && voice->sample == w.sounds.environment[source.kind]);
+            check(voice->frequency == 11000 && voice->loop_remaining == -1);
+            const auto& p = w.scene.placements[source.placement].position;
+            w.racers[0].pos_x = p[0];
+            w.racers[0].pos_z = p[2];
+            w.update_scenery_volumes(mixer);
+            if (detail || t.animations.offsets[source.placement] == -1)
+                check(voice->volume == (index == 4 && i < 2 ? 65536 : 49152));
+            else check(!voice->volume);
+            ++live;
+        }
+        std::cout << live << '\n';
+        return;
+    }
     if (output == Output::textures) {
         // Compare against the initial mesh through a full cycle of
         // the longest marker in the shipped data. Emit only changed words.
@@ -931,7 +959,8 @@ int main(int argc, char** argv) {
         int index = std::stoi(argv[1]);
         check(index >= 0 && index < 7);
         const std::string_view mode(argv[2]);
-        if (mode == "--textures" || mode == "--textures-low") run(fs, index, mode == "--textures", Output::textures);
+        if (mode == "--sources" || mode == "--sources-low") run(fs, index, mode == "--sources", Output::sources);
+        else if (mode == "--textures" || mode == "--textures-low") run(fs, index, mode == "--textures", Output::textures);
         else if (mode == "--skids") run(fs, index, 1, Output::skids);
         else if (mode == "--water") run(fs, index, 1, Output::water);
         else if (mode == "--tumble") run(fs, index, 1, Output::tumble);

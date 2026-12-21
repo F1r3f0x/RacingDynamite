@@ -194,29 +194,9 @@ void RaceWorldState::update_finish_leader() {
     }
 }
 
-void RaceWorldState::set_race_view(gfx::LisaCamera& camera, std::size_t view) const {
-    if (!results.cinematic || (view && results.angle == 3)) {
-        const auto& r = racers[view];
-        if (orbit_view) {
-            camera.position = {r.pos_x - 150 * std::cos(r.yaw), r.pos_y + 100, r.pos_z - 150 * std::sin(r.yaw)};
-            double yaw = 900 - r.yaw * 572.957795130822;
-            while (yaw < 0) yaw += 3600;
-            while (yaw >= 3599) yaw -= 3600;
-            camera.rotation = {150, yaw, 0};
-        } else {
-            cameras[view].set_view(camera, r.rear_view);
-        }
-        return;
-    }
-    if (results.angle == 3) {
-        cameras[results.leader].set_view(camera, true);
-        return;
-    }
-    // Three fixed positions per course, in the order used by Race_RenderViewportFrame.
-    struct Pose {
-        float x, y, z, pitch, yaw;
-    };
-    static constexpr Pose flyby[] = {
+// The viewport and scenery sound listener use the same three cameras per track.
+const RaceWorldState::FlybyPose& RaceWorldState::flyby_pose(int angle) const {
+    static constexpr FlybyPose flyby[] = {
         {27271.0f, 1380.0f, 24168.0f, 1.0f, 1.71000004f},
         {25496.0f, 685.0f, 29226.0f, 0.74000001f, 4.67000008f},
         {20893.0f, 930.0f, 21161.0f, 0.860000014f, 0.460000008f},
@@ -239,7 +219,28 @@ void RaceWorldState::set_race_view(gfx::LisaCamera& camera, std::size_t view) co
         {29128.0f, 160.0f, 25507.0f, 0.649999976f, 0.74000001f},
         {21943.0f, 475.0f, 24885.0f, 0.839999974f, 6.11999989f},
     };
-    const auto& pose = flyby[track.index * 3 + (view ? 0 : results.angle)];
+    return flyby[track.index * 3 + angle];
+}
+
+void RaceWorldState::set_race_view(gfx::LisaCamera& camera, std::size_t view) const {
+    if (!results.cinematic || (view && results.angle == 3)) {
+        const auto& r = racers[view];
+        if (orbit_view) {
+            camera.position = {r.pos_x - 150 * std::cos(r.yaw), r.pos_y + 100, r.pos_z - 150 * std::sin(r.yaw)};
+            double yaw = 900 - r.yaw * 572.957795130822;
+            while (yaw < 0) yaw += 3600;
+            while (yaw >= 3599) yaw -= 3600;
+            camera.rotation = {150, yaw, 0};
+        } else {
+            cameras[view].set_view(camera, r.rear_view);
+        }
+        return;
+    }
+    if (results.angle == 3) {
+        cameras[results.leader].set_view(camera, true);
+        return;
+    }
+    const auto& pose = flyby_pose(view ? 0 : results.angle);
     camera.position = {pose.x, pose.y + std::sin(timing.elapsed * .05) * 8, pose.z};
     constexpr double scale = 180. * 3.1830988618379;
     camera.rotation = {pose.pitch * scale, pose.yaw * scale, 0};

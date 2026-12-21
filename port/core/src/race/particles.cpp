@@ -455,7 +455,7 @@ static void emit_environment(RaceWorldState& w) {
 }
 
 // The emitter clock advances independently of half-tick vehicle physics.
-bool RaceWorldState::update_emitters(gfx::LisaSystem& lisa) {
+bool RaceWorldState::update_emitters(gfx::LisaSystem& lisa, audio::AudioEngine* mixer) {
     emitter_accumulator += timing.delta;
     while (emitter_accumulator > 1) {
         --emitter_accumulator;
@@ -463,6 +463,7 @@ bool RaceWorldState::update_emitters(gfx::LisaSystem& lisa) {
             if (racers[i].reset_to_road && !reset_vehicle(lisa, i)) return false;
         if (!advance_particles(lisa)) return false;
         scene.tick_textures(track);
+        if (mixer) update_scenery_volumes(*mixer);
         tick_notifications();
         emit_environment(*this);
         for (auto& source : scene.particles) {

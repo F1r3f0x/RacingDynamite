@@ -520,7 +520,8 @@ struct RaceSounds {
     int beep = 0;
     u32 ghost_voice = 0;
     std::array<u32, 2> weather{};
-    std::vector<Sample> environment;
+    std::array<Sample, 100> environment{};
+    std::vector<u32> scenery_voices;
 };
 
 struct RaceLoading {
@@ -549,6 +550,10 @@ struct RaceWorldState {
     } results;
     void begin_finish();
     void update_finish_leader();
+    struct FlybyPose {
+        float x, y, z, pitch, yaw;
+    };
+    const FlybyPose& flyby_pose(int angle) const;
     void set_race_view(gfx::LisaCamera& camera, std::size_t view) const;
     void update_results();
     bool publish_records();
@@ -565,6 +570,7 @@ struct RaceWorldState {
     RaceSounds sounds;
     bool load_sounds(hal::IFileSystem& files, audio::AudioEngine& mixer);
     void update_sounds(audio::AudioEngine& mixer);
+    void update_scenery_volumes(audio::AudioEngine& mixer) const;
     double attenuation(double x, double z, double primary_scale, double secondary_scale,
                        bool engine_voice = false) const;
     formats::GstGhost record_trial() const;
@@ -591,7 +597,7 @@ struct RaceWorldState {
     void collide_cars();
     void update_crush(std::size_t index);
     double random_unit();
-    bool update_emitters(gfx::LisaSystem& lisa);
+    bool update_emitters(gfx::LisaSystem& lisa, audio::AudioEngine* mixer = nullptr);
     bool advance_particles(gfx::LisaSystem& lisa);
     bool begin_wreck(std::size_t index, RaceParticle::Kind kind = RaceParticle::Kind::wreck);
     void step_vertical(std::size_t index, double previous_ground);

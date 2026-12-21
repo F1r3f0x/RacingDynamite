@@ -295,6 +295,34 @@ void adjust_loop() {
     CHECK(mixer.stop(handle) && !mixer.adjust(handle, 22000, 1));
 }
 
+void scenery_voices() {
+    RaceWorldState w;
+    auto mixer = fixture(44100, 6);
+    w.settings.game_mode = 1;
+    w.racers.resize(2);
+    w.scene.placements.resize(4);
+    w.track.animations.offsets = {-1, 0, -1, 2};
+    for (int i = 0; i < 4; ++i) {
+        w.scene.doppler.push_back({i, 0});
+        w.sounds.scenery_voices.push_back((u32(255 - i) << 16) | 1);
+    }
+    auto& a = w.racers[0];
+    auto& b = w.racers[1];
+    while (std::cin >> w.track.index >> w.settings.game_splitscreen >> w.settings.obstacles_enabled >>
+           w.timing.finish >> w.results.angle >> w.results.leader >> a.has_quit_or_finished >>
+           b.has_quit_or_finished >> a.pos_x >> a.pos_z >> b.pos_x >> b.pos_z) {
+        for (auto& d : w.scene.placements) std::cin >> d.position[0] >> d.position[2];
+        for (auto handle : w.sounds.scenery_voices) CHECK(mixer.adjust(handle, 11000, 12345));
+        w.update_scenery_volumes(mixer);
+        for (auto handle : w.sounds.scenery_voices) {
+            const auto* voice = mixer.resolve(handle);
+            CHECK(voice && voice->frequency == 11000);
+            std::cout << voice->volume << ' ';
+        }
+        std::cout << '\n';
+    }
+}
+
 void race_voices() {
     RaceWorldState w;
     w.racers.resize(2);
@@ -330,6 +358,10 @@ int main(int argc, char** argv) {
     }
     if (argc == 3 && std::string_view(argv[1]) == "--disc-image") {
         compare_disc(argv[2]);
+        return 0;
+    }
+    if (argc == 2 && std::string_view(argv[1]) == "--scenery-voices") {
+        scenery_voices();
         return 0;
     }
     if (argc == 2 && std::string_view(argv[1]) == "--race-voices") {

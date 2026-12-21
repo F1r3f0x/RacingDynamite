@@ -774,7 +774,7 @@ REVIEWS = {
     'Race_UpdatePaletteParticleType6': ('missing', 'race/particles.cpp', ''),
     'Race_UpdateCheckpointCollisions': ('missing', 'race/scene.cpp', ''),
     'Race_ReflectVelocityOnNormal': ('missing', 'race/scene.cpp', ''),
-    'Race_UpdateDynamicSourceVolumes': ('missing', 'race/sound.cpp', ''),
+    'Race_UpdateDynamicSourceVolumes': ('partial', 'race/sound.cpp', 'scenery_sound sound'),
     'Race_DrawTelemetryOverlay': ('missing', 'race/hud.cpp', ''),
     'Race_DrawDebugCoords': ('missing', 'race/hud.cpp', ''),
     'Race_AddNotification': ('partial', 'race/hud.cpp', 'notifications test_phase7_timing.cpp'),
