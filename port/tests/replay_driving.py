@@ -82,18 +82,20 @@ def main():
         count += compare_steering(rows, key)
     split = run([ENTER, DOWN, ENTER, ENTER, ENTER, RIGHT, ENTER, RIGHT, RIGHT, ENTER],
                 [(33, 410, 465)], 470)
-    a, b = split[-1]['racers'][:2]
+    a, b = split[448]['racers'][:2]
     assert abs(a['speed']) < 1 and b['speed'] > 10, (a, b)
+    assert split[-1]['racers'][0]['pair_contacts'] > 0
     assert len(split[-1]['view_hashes']) == 2
     # Reverse through the starting grid. Cars 0, 2 and 4 share a lane.
     pileup = run([ENTER]*4, [(DOWN, 420, 500)], 502)
-    assert not any(c['pair_contacts'] for c in pileup[440]['racers'])
-    front, _, middle, _, rear, _ = pileup[460]['racers']
+    assert not any(c['pair_contacts'] for c in pileup[430]['racers'])
+    assert pileup[430]['racers'][0]['speed'] < -2
+    front, _, middle, _, rear, _ = pileup[440]['racers']
     assert front['pair_contacts'] == middle['pair_contacts'] == 1
-    assert front['last_impact'] == middle['last_impact'] > 15
-    assert middle['speed'] < -5 and rear['pair_contacts'] == 0
-    final = pileup[-1]['racers']
-    assert final[4]['last_impact'] > 0 and final[4]['speed'] < -5
+    assert front['last_impact'] == middle['last_impact'] > 20
+    assert front['speed'] > 5 and rear['pair_contacts'] == 0
+    final = pileup[450]['racers']
+    assert final[4]['last_impact'] > 10 and final[4]['speed'] < rear['speed']
     assert not any(c['pair_contacts'] for c in final[1::2])
     walls = run([ENTER]*4, [(UP, 380, 580), (RIGHT, 447, 464)], 620)
     assert [c['rank'] for c in walls[400]['racers']] == list(range(1, 7))

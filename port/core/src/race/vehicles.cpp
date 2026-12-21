@@ -195,6 +195,18 @@ bool RaceWorldState::setup_vehicles(hal::IFileSystem& fs) {
         const auto slot = settings.driver_order[i];
         const auto along = -200.0 - 180.0 * (slot / 2);
         const auto across = players.size() == 1 ? 0.0 : (slot % 2 ? -60.0 : 60.0);
+        if (i) {
+            constexpr double scale[] = {1., .7, .4, .4};
+            auto& stats = ai_stats[i];
+            stats.tuning_params[0] = .9 * scale[settings.difficulty_tier];
+            stats.tuning_params[1] = .8;
+            stats.tuning_params[2] = .4;
+            stats.tuning_params[3] = .6;
+            stats.tuning_params[4] = .75;
+            if (players[i].controller_kind != 1) stats.tuning_params[5] = .5;
+            stats.curve_influence = 5;
+            stats.slope_influence = .6;
+        }
         r.pos_x = (c * along - s * across) + (25600.0 + origin.pos_x);
         r.pos_z = (s * along + c * across) + (25600.0 + origin.pos_z);
         r.pos_y = (players.size() == 1 ? 40. : 30.) - origin.pos_y;
@@ -227,6 +239,7 @@ bool RaceWorldState::setup_vehicles(hal::IFileSystem& fs) {
         camera.cam_pos[1] = r.pos_y;
         camera.cam_pos[2] = r.pos_z - 200 * sh;
     }
+    ai_random = u32(i16(i32(racers.front().pos_x)));
     return true;
 }
 

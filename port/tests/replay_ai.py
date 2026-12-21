@@ -1,0 +1,64 @@
+"""Compare AI decisions and control sink arguments with IGN_WIN.EXE."""
+import inspect
+import math
+from pathlib import Path
+import struct
+import subprocess
+import sys
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / 'tests'))
+from replay_driving import run, ENTER, DOWN, RIGHT
+from race_ai_control.run import AiControlOracle, CASES
+
+
+def main():
+    oracle = AiControlOracle()
+    vm = oracle.engine(None)
+    reset = vm.reset
+
+    def load_track_order():
+        reset()
+        # The normal race loader initializes this before the controller runs.
+        vm.write(oracle.data['_g_trackSplineOrder'], struct.pack('<7h', 1, 2, 3, 6, 4, 0, 5))
+
+    vm.reset = load_track_order
+    cases = CASES + [(f'track-{track}-{sec}', dict(track=track, sec=sec, spd=155,
+                     cam_spd=50, boost=100, has_r1=1, rng=24000))
+                     for track in range(7) for sec in (2, 5, 10, 15, 33, 50, -52, 78, 90, 104, 142, 154)]
+    cases += [(f'recovery-{t}', dict(recov=t, cam_spd=0)) for t in (42, 43, 52, 53, 96, 97, 106, 107, 151)]
+    lines, expected = [], []
+    for label, args in cases:
+        ref = oracle.observe(vm, True, **args)
+        state = ref['final']
+        keys = ('long_stat', 'prog', 'recov', 'rail_flag', 'mode_flag', 'prev_sec', 'rnd', 'steer')
+        sink, = [e[1:] for e in ref['accesses'] if e[0] == 'sink']
+        expected.append((label, [state[k] for k in keys] + list(sink)))
+        bound = inspect.signature(oracle.observe).bind(vm, True, **args)
+        bound.apply_defaults()
+        # Choose an MSVCRT seed producing the oracle's first rand() result.
+        seed = ((bound.arguments['rng'] << 16) - 2531011) * pow(214013, -1, 2**32)
+        bound.arguments['rng'] = seed % 2**32
+        lines.append(' '.join(map(str, bound.args[2:])))
+    result = subprocess.run([ROOT / 'port/build-san/rd_ai_tests', '--stream'],
+                            input='\n'.join(lines), check=True, text=True, capture_output=True)
+    for (label, values), line in zip(expected, result.stdout.splitlines(), strict=True):
+        got = list(map(float, line.split()))
+        assert all(math.isclose(a, b, abs_tol=5.01e-7) for a, b in zip(values, got, strict=True)), (label, values, got)
+    for track in range(7):
+        taps = [ENTER, ENTER, DOWN, ENTER, RIGHT, ENTER] + [DOWN] * track + [ENTER]
+        rows = run(taps, [], 900)
+        grid = rows[400]['racers'][1:]
+        field = rows[-1]['racers'][1:]
+        assert len(field) == len(grid) == 5
+        for start, car in zip(grid, field):
+            assert start['speed'] == 0
+            assert 10 <= abs(car['section']) <= 35, (track, car)
+            assert math.dist(start['pos'], car['pos']) > 1000
+            assert abs(car['yaw'] - start['yaw']) > .01
+    print('Checked computer drivers through the opening turns on all seven tracks.')
+    print(f'Matched {len(expected)} Windows AI decisions and control outputs.')
+
+
+if __name__ == '__main__':
+    main()

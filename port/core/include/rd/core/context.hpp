@@ -58,6 +58,8 @@ struct RacerState {
     i32 start_signal = 0, road_mode = 0;
     bool pitch_frozen = false, follow_finished = false, wrecked = false, rolling = false;
     f64 turbo_charge = 0.0;
+    f64 motion_heading = 0;
+    i32 transform_timer = 0;
     i32 airborne = 0;
     i32 landing_impact = 0;
     bool reset_to_road = false;
@@ -131,7 +133,12 @@ struct ChaseCameraConfig {
     i32 camera_fov_preset = 0;
 };
 
+struct DriverControls {
+    i32 throttle = 0, brake = 0, steering = 0, action = 0;
+};
+
 struct RacerAiStats {
+    DriverControls controls;
     i32 rank_adjustment = 0;
     f64 tuning_params[6] = {0.0, 0.0, 0.0, 0.0, 0.0, 0.0};
     f64 curve_influence = 0.0;
@@ -390,7 +397,9 @@ struct RaceWorldState {
     i32 ghost_result = 0;
     bool step_drivers(gfx::LisaSystem& lisa, const input::InputState& keys);
     bool move_vehicle(gfx::LisaSystem& lisa, std::size_t index);
-    void drive_keyboard(std::size_t index, const input::InputState& keys);
+    u32 ai_random = 1;
+    bool decide_ai(std::size_t index);
+    void apply_controls(std::size_t index, DriverControls controls, const input::InputState& keys);
     void update_powertrain(std::size_t index, i32 throttle, bool remap, bool boost_enabled = true);
     void update_lap(std::size_t index, f64 seconds);
     GroundResult ray_result;

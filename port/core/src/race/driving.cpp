@@ -83,6 +83,7 @@ void advance(RacerState& r, RacerPhysics& p, double front_length, double rear_le
     r.vel_z = p.pos_z * 21.76 - r.pos_z;
     r.pos_x = p.pos_x * 21.76;
     r.pos_z = p.pos_z * 21.76;
+    r.motion_heading = r.vel_x || r.vel_z ? std::atan2(r.vel_z, r.vel_x) : 0.;
     r.speed_metric = std::abs(p.speed * 3.6);
     const auto rear = p.rear_point;
     const double dx = std::cos(r.yaw), dz = std::sin(r.yaw);
@@ -138,23 +139,21 @@ void RacerState::integrate_vertical(f64 previous_ground) {
     }
 }
 
-void RaceWorldState::drive_keyboard(std::size_t i, const input::InputState& keys) {
+void RaceWorldState::apply_controls(std::size_t i, DriverControls controls, const input::InputState& keys) {
     auto& r = racers.at(i);
     auto& p = physics.at(i);
     const auto& player = players.at(i);
     auto held = [&](int k) { return keys.key(player.key_bindings[k]).held; };
-    const int steering = held(1) ? 100 : held(0) ? -100 : 0;
-    const int brake = held(3) ? 100 : 0;
-    const int throttle = held(2) || (player.auto_accelerate == 1 && !brake) ? 100 : 0;
+    const bool ai = player.controller_kind == 1;
+    if (!ai) {
+        controls.steering = held(1) ? 100 : held(0) ? -100 : 0;
+        controls.brake = held(3) ? 100 : 0;
+        controls.throttle = held(2) || (player.auto_accelerate == 1 && !controls.brake) ? 100 : 0;
+    }
+    const auto [throttle, brake, steering, action] = controls;
     const bool automatic = player.gearbox_or_status != 0;
-    update_powertrain(i, r.gear > 0 ? throttle : -(automatic ? brake : throttle), r.gear > 0);
     const bool forward = r.rear_slip_angle < 1.5707963267949 || r.rear_slip_angle > 4.7123889803847;
-    const bool braking = brake && (!automatic || (forward && p.speed > 2));
-    p.drift_mode = braking || timing.countdown > -1;
-    if (braking && p.speed > 2) r.skid_ticks = 10;
-    if (automatic) {
-        if (brake && !braking) r.gear = 0;
-        if (throttle && !r.gear) r.gear = 1;
+    auto select_gear = [&] {
         if (r.gear && player.gearbox_or_status == 1) {
             // Race_SelectAutomaticGear always reads model zero's curves.
             const auto bin = std::min(199, i32(std::abs(p.speed * 3.6)));
@@ -165,6 +164,16 @@ void RaceWorldState::drive_keyboard(std::size_t i, const input::InputState& keys
             else if (++r.shift_counter > 30)
                 r.gear = selected;
         }
+    };
+    if (ai) select_gear();
+    update_powertrain(i, r.gear > 0 ? throttle : -(automatic ? brake : throttle), r.gear > 0);
+    const bool braking = brake && (!automatic || (forward && p.speed > 2));
+    p.drift_mode = braking || timing.countdown > -1;
+    if (braking && p.speed > 2) r.skid_ticks = 10;
+    if (automatic) {
+        if (brake && !braking) r.gear = 0;
+        if (throttle && !r.gear) r.gear = 1;
+        if (!ai) select_gear();
     } else {
         for (int k : {4, 5}) {
             if (held(k) && r.shift_latch != player.key_bindings[k]) {
@@ -181,9 +190,13 @@ void RaceWorldState::drive_keyboard(std::size_t i, const input::InputState& keys
     constexpr double divisor[] = {14, 6, 16, 11, 9, 7, 10, 8, 9, 5, 5};
     const auto id = player.car_model_id;
     r.wheel_angle += (.4 * steering - r.wheel_angle) * .1;
-    const auto factor = .3 + std::max(0., threshold[id] - r.speed_metric) / scale[id];
+    const auto factor =
+        .3 + std::max(0., (ai ? 40. : threshold[id]) - r.speed_metric) / (ai ? 90. : scale[id]);
     const auto target = steering * .01 * (5. / r.grip) * factor;
-    p.smoothed_steering += (target - p.smoothed_steering) / (divisor[id] * (target == 0 ? .5 : 1.));
+    if (ai)
+        p.smoothed_steering = target;
+    else
+        p.smoothed_steering += (target - p.smoothed_steering) / (divisor[id] * (target == 0 ? .5 : 1.));
 }
 
 bool RaceWorldState::step_drivers(gfx::LisaSystem& lisa, const input::InputState& keys) {
@@ -215,7 +228,25 @@ bool RaceWorldState::step_drivers(gfx::LisaSystem& lisa, const input::InputState
             if (r.pos_y > r.ground_y + 30) r.airborne = 1;
         }
         update_standings();
-        if (timing.countdown >= 0) continue;
+        // Each second substep applies cached controls to all computer drivers.
+        // Only the driver at the rotating cursor samples a new racing line.
+        auto dispatch_ai = [&](std::size_t i) {
+            if (players[i].controller_kind != 1 || timing.physics_steps % 2 ||
+                racers[i].has_quit_or_finished)
+                return true;
+            if ((timing.countdown < 0 || timing.countdown > 170) &&
+                (timing.physics_steps / 2) % racers.size() == i && !decide_ai(i)) {
+                load_error = "AI spline lookup";
+                return false;
+            }
+            apply_controls(i, ai_stats[i].controls, keys);
+            return true;
+        };
+        if (timing.countdown >= 0) {
+            for (std::size_t i = 0; i < racers.size(); ++i)
+                if (!dispatch_ai(i)) return false;
+            continue;
+        }
         // Windows tests pairs after integration but before publishing the new
         // horizontal positions. The coarse distance gates use the previous pose.
         for (std::size_t i = 0; i < racers.size(); ++i) {
@@ -259,6 +290,7 @@ bool RaceWorldState::step_drivers(gfx::LisaSystem& lisa, const input::InputState
             const auto& model = models.at(players[i].car_model_id);
             advance(racers[i], physics[i], std::abs(double(model.wheels[0].offset_x)),
                     std::abs(double(model.wheels[2].offset_x)));
+            if (!dispatch_ai(i)) return false;
         }
         if (settings.game_mode == 2 && timing.countdown == -1 && !timing.trial_limit &&
             timing.elapsed >= 0 && replay.captured.size() < formats::kGstRecordCount && !racers.empty())
@@ -270,8 +302,8 @@ bool RaceWorldState::step_drivers(gfx::LisaSystem& lisa, const input::InputState
         if (!move_vehicle(lisa, i)) return false;
         racers[i].ease_body_angles();
         if (!players[i].controller_kind && !players[i].input_device)
-            drive_keyboard(i, keys);
-        else
+            apply_controls(i, {}, keys);
+        else if (players[i].controller_kind != 1)
             update_powertrain(i, 0, false); // Passive until the driver supplies input.
     }
     return true;

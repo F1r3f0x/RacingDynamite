@@ -584,8 +584,8 @@ rasterizer with player one on the right in split screen. The [startup
 test](../port/tests/replay_race_start.py) checks 360 ticks after loading
 for each of 11 starts, including countdown completion and changing
 framebuffers. These checks do not establish complete Windows frame parity.
-Local keyboard drivers can leave the grid. AI driving, the HUD and
-finish processing remain open. Standalone ghost playback retains
+Local keyboard drivers and computer opponents can leave the grid.
+The HUD and results screen remain open. Standalone ghost playback retains
 its independent one-record-per-tick timing.
 
 #### Wheel surfaces and lap crossings
@@ -680,8 +680,7 @@ directions, acceleration, braking, reverse, split-screen player two and
 the rate of physics steps. It compares 110 steering updates with Windows
 at `0x444c20`, supplying the portable trace's speed and grip. The full
 trajectory has no Windows comparison yet. Four missing wheel contacts
-retain the previous road height. Turbo, joystick
-driving and autonomous AI control remain open.
+retain the previous road height. Turbo and joystick driving remain open.
 
 #### Vertical motion
 
@@ -734,7 +733,7 @@ each car's unscaled footprint, intersects edges, and uses the longest
 contact span for the impact direction. Separating cars can register a
 contact without a new impulse. The trace reports cumulative
 `pair_contacts` and the most recent nonzero `last_impact` per racer.
-Opponents coast with zero throttle until AI control is implemented.
+Computer opponents continue driving after contact.
 
 ```sh
 python ../run-build-scratch.py -- sh -ec 'python port/configure_ninja.py --cxx clang++ && ninja -C port/build-san rd_headless rd_dynamics_tests && port/build-san/rd_dynamics_tests && uv run --frozen python -B port/tests/replay_pairs.py && uv run --frozen python -B port/tests/replay_driving.py'
@@ -744,8 +743,8 @@ The [pair comparison](../port/tests/replay_pairs.py) runs the Windows
 corner transform and contact routines at `0x40fee0` and `0x40f050`.
 It checks both cars' positions, velocities, yaw rates, contact coordinates
 and impact magnitudes in 540 cases. The [driving replay](../port/tests/replay_driving.py)
-reverses through the Canada grid and checks that the second car pushes
-the third without disturbing the opposite lane. The live check covers
+reverses into the approaching Canada field and checks the first two
+impacts in the same lane while the opposite lane remains clear. The live check covers
 ordinary impacts. Wreck triggers, impact particles and sounds remain open.
 
 #### Track boundaries
@@ -825,6 +824,37 @@ race time in centiseconds, repeats the final pose with zero progress
 through record 21,600 and retains the two zero padding bytes. Capture
 stops at capacity. Empty runs produce an error. Automatic best-time
 selection and saving from the results screen remain open.
+
+#### Computer drivers
+
+The [controller](../port/core/src/race/ai.cpp) looks through up to six
+spline gates, selects fork rails and adjusts steering for nearby cars.
+It uses the signed road section for speed limits. Every second physics
+step, the race loop applies cached inputs and gives one roster slot a
+turn to recompute them. The fork generator uses the Windows CRT sequence
+seeded from the first car's starting X coordinate.
+
+```sh
+python ../run-build-scratch.py -- sh -ec '
+  python port/configure_ninja.py --cxx clang++
+  ninja -C port/build-san rd_headless rd_ai_tests
+  port/build-san/rd_ai_tests
+  uv run --frozen python -B port/tests/replay_ai.py
+'
+```
+
+The [AI replay](../port/tests/replay_ai.py) compares 105 decisions with
+Windows at `0x4134e0` using synthetic gates, the loader's track order
+and controlled random draws. It checks eight state fields and four
+control outputs. At high speed, the original x87 calculation scales
+the pedal request by slope and curvature while keeping the target speed
+fixed. The portable code follows the executable here.
+
+Live checks cover the five opponents through the opening turns on all
+seven tracks. Full race trajectories and shared random draw order remain
+unverified. The controller requests turbo, but the vehicle still needs
+to apply it. A longer Canada run showed one driver repeatedly reversing
+near section 30 while four completed two laps. Road recovery remains open.
 
 ### Phase 8 — Native Linux SDL3 Backend (Milestone 1B: Playable 1:1 Linux Port)
 - Implement `port/backends/sdl3` and `port/apps/racing_dynamite` targeting host SDL3 (`3.4.22`):
