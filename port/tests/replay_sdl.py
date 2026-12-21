@@ -19,6 +19,9 @@ def play(folder, screen, ghost=None):
     path = folder / 'live.sock'
     full = '--full-intro' in sys.argv and not ghost
     args = [ROOT / 'port/build-san/racing_dynamite', '--debug-socket', path, '--ticks', '3600' if full else '1500']
+    high = '--high-resolution' in sys.argv and not ghost
+    if high:
+        args.extend(['--profile', folder / 'profile'])
     if ghost:
         args.extend(['--race-ghost', ghost])
     with subprocess.Popen(args, env=env, text=True, stdout=subprocess.PIPE) as process:
@@ -49,6 +52,14 @@ def play(folder, screen, ghost=None):
                 else:
                     x('key', '--delay', '100', 'Return')
                     time.sleep(2)
+                if high:
+                    # Edit both names with real SDL key events before choosing 800x600.
+                    for key in ('Down', 'Down', 'Return', 'Down', 'Down', 'Down',
+                                'Return', 'Return', 'c', 'Return', 'Escape', 'Down',
+                                'Return', 'Return', 'd', 'Return', 'Escape',
+                                'Up', 'Up', 'Up', 'Return', 'Right', 'Right',
+                                'Escape', 'Escape', 'Up', 'Up'):
+                        x('key', '--delay', '150', key)
                 for _ in range(3):
                     x('key', '--delay', '100', 'Return')
                     time.sleep(.25)
@@ -57,6 +68,10 @@ def play(folder, screen, ghost=None):
                     break
                 time.sleep(.04)
             assert read(0x525e5c) == 1
+            def dimensions():
+                return read(0x50e778 + 28), read(0x50e778 + 32)
+
+            assert dimensions() == ((800, 600) if high else (320, 200)), dimensions()
             assert read(0x6192f0) == (1 if ghost else 6)
             assert read(0x50ef60) and 2 <= read(0x50ef5c) <= 8
             start = read(0x49373c)
@@ -70,12 +85,17 @@ def play(folder, screen, ghost=None):
                 for key in ('Down', 'Down', 'Return', 'y'):
                     x('key', '--delay', '160', key)
                 assert read(0x525e5c) == 0 and read(0x563c3c) == 1
+                assert dimensions() == (320, 200)
             socket.close()
             x('key', 'alt+F4')
             output, _ = process.communicate(timeout=5)
             print(output.strip())
             stats = dict(pair.split('=') for pair in output.split())
             assert float(stats['peak_speed']) > 5
+            if high:
+                image = (folder / 'profile/IGN_WIN.BTZ').read_bytes()
+                assert struct.unpack_from('<i', image, 0x10b)[0] == 2
+                assert image[108:112] == b'PLC\0' and image[228:232] == b'PLD\0'
             if full:
                 # The original timer accepts steps strictly inside (28.8, 1278).
                 # With variable presentation intervals the last step can fall

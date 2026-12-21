@@ -1917,6 +1917,13 @@ only to a separate X server. Run it from the checkout with
 python ../run-build-scratch.py -- uv run --frozen python -B port/tests/replay_sdl.py --full-intro
 ```
 
+Use `--high-resolution` on the native replay to edit both player names
+through SDL, select 800×600 via the video menu, check that the race uses
+that surface and return to the 320×200 menu. The test checks both edited
+names and resolution in an isolated profile after exit. The original ghost
+runs separately at default resolution. These checks cover routing and
+dimensions. Final window pixels still require comparison.
+
 The native run played through the intro, accelerated in the six-car
 Championship, paused and returned to the menu, then drove against the
 original ghost in a second session. Both sessions closed with Alt+F4.
