@@ -57,6 +57,7 @@ struct RacerState {
     f64 lap_start = 0, lap_elapsed = 0, lap_best = 0;
     std::array<f64, 3> splits{};
     i32 start_signal = 0, road_mode = 0;
+    int crushed_ticks = 0;
     bool pitch_frozen = false, follow_finished = false, wrecked = false, rolling = false;
     f64 turbo_charge = 0.0;
     f64 motion_heading = 0;
@@ -340,7 +341,9 @@ struct Checkpoint {
 };
 
 struct VehicleObjects {
-    std::array<std::size_t, 2> front_streams{};
+    std::array<std::size_t, 4> wheel_streams{};
+    std::size_t body_stream = 0;
+    bool crushed = false;
     std::size_t projection_stream = 0;
     gfx::LisaObjectDescriptor body, shadow, projection;
     std::array<gfx::LisaObjectDescriptor, 4> wheels{};
@@ -442,12 +445,13 @@ struct RaceSounds {
         formats::EngineInfCurves curves;
         std::array<u32, 2> engine{}, road{};
         int last_turbo = 0;
+        bool crushed = false;
     };
     std::vector<Car> cars;
     using Sample = std::shared_ptr<const formats::SoundSampleData>;
     std::array<Sample, 6> misc{};
     std::array<Sample, 16> boost{};
-    std::array<Sample, 5> collisions{};
+    std::array<Sample, 10> collisions{};
     int beep = 0;
     u32 ghost_voice = 0;
     std::array<u32, 2> weather{};
@@ -506,6 +510,8 @@ struct RaceWorldState {
         bool play_sound = false;
     } pursuit;
     int update_elimination();
+    void collide_cars();
+    void update_crush(std::size_t index);
     bool step_drivers(gfx::LisaSystem& lisa, const input::InputState& keys);
     bool move_vehicle(gfx::LisaSystem& lisa, std::size_t index);
     u32 ai_random = 1;

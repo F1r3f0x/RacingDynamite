@@ -152,4 +152,45 @@ bool RacerPhysics::collide_walls() {
     pos_z += sign(impulse) * c * .25;
     return true;
 }
+
+// The coarse gates use the previous pose. The triggering pair still
+// exchanges momentum, then the flattened car skips further pair contacts.
+void RaceWorldState::collide_cars() {
+    auto excluded = [](const RacerState& r) {
+        return r.has_quit_or_finished || r.wrecked || r.rolling || r.crushed_ticks;
+    };
+    for (std::size_t i = 0; i < racers.size(); ++i) {
+        auto& a = racers[i];
+        for (std::size_t j = i + 1; j < racers.size(); ++j) {
+            if (excluded(a)) break;
+            auto& b = racers[j];
+            const double dx = std::abs(a.pos_x - b.pos_x), dz = std::abs(a.pos_z - b.pos_z);
+            if (excluded(b) || dx >= 200 || dz >= 200 || std::abs(a.pos_y - b.pos_y) >= 70) continue;
+            if (dx < 25 && dz < 25) {
+                auto& victim = a.vel_y < b.vel_y ? a : b;
+                victim.crushed_ticks = 1;
+            }
+            physics[i].collide_with(physics[j]);
+        }
+    }
+}
+
+void RaceWorldState::update_crush(std::size_t index) {
+    auto& r = racers[index];
+    if (!r.crushed_ticks) return;
+    if (++r.crushed_ticks >= 200) {
+        const bool blocked = std::ranges::any_of(racers, [&](const auto& other) {
+            return &other != &r && std::abs(r.pos_x - other.pos_x) < 30 &&
+                   std::abs(r.pos_z - other.pos_z) < 30;
+        });
+        r.crushed_ticks = blocked ? 200 : 0;
+        if (!blocked && !r.airborne) r.vel_y -= 6;
+    }
+    // Race_UpdateVehiclePhysics samples smoke even on the recovery step.
+    // Keep later AI and weather draws in sequence pending particle rendering.
+    ai_random = ai_random * 214013u + 2531011u;
+    if (((ai_random >> 16) & 32767) * 6 < 32768)
+        for (int i = 0; i < 7; ++i)
+            ai_random = ai_random * 214013u + 2531011u;
+}
 } // namespace rd

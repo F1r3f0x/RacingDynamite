@@ -226,6 +226,7 @@ bool RaceWorldState::step_drivers(gfx::LisaSystem& lisa, const input::InputState
             const auto previous_ground = r.ground_y;
             contact(r, p, model, id, settings.difficulty_tier, driver.controller_kind == 1,
                     wheel_surfaces[i]);
+            update_crush(i);
             if (r.landing_impact > 0 && ++r.landing_impact > 4) r.landing_impact = 0;
             p.pitch = r.roll;
             p.roll = r.pitch;
@@ -268,19 +269,7 @@ bool RaceWorldState::step_drivers(gfx::LisaSystem& lisa, const input::InputState
                 if (!dispatch_ai(i)) return false;
             continue;
         }
-        // Windows tests pairs after integration but before publishing the new
-        // horizontal positions. The coarse distance gates use the previous pose.
-        for (std::size_t i = 0; i < racers.size(); ++i) {
-            const auto& a = racers[i];
-            if (a.has_quit_or_finished || a.wrecked) continue;
-            for (std::size_t j = i + 1; j < racers.size(); ++j) {
-                const auto& b = racers[j];
-                if (b.has_quit_or_finished || b.wrecked || std::abs(a.pos_x - b.pos_x) >= 200 ||
-                    std::abs(a.pos_z - b.pos_z) >= 200 || std::abs(a.pos_y - b.pos_y) >= 70)
-                    continue;
-                physics[i].collide_with(physics[j]);
-            }
-        }
+        collide_cars();
         for (std::size_t i = 0; i < racers.size(); ++i) {
             auto& r = racers[i];
             auto& p = physics[i];

@@ -8,7 +8,9 @@ namespace {
 void check(bool ok) {
     if (!ok) throw std::runtime_error("scene setup check failed");
 }
-void run(hal::IFileSystem& fs, int index, int detail, bool dump, bool rays = false, bool wheels = false, bool attachment = false) {
+enum class Output { none, scene, rays, wheels, attachment, crush };
+void run(hal::IFileSystem& fs, int index, int detail, Output output = Output::none) {
+    const bool dump = output == Output::scene;
     constexpr std::string_view names[] = {"CANADA",  "USA",     "CARIB", "BRAZIL",
                                           "AUSTRIA", "ICELAND", "JAPAN"};
     RaceWorldState w;
@@ -46,7 +48,7 @@ void run(hal::IFileSystem& fs, int index, int detail, bool dump, bool rays = fal
     hal::Palette256 palette{};
     check(w.setup_scene(fs, lisa, palette));
     check(fs.read_file(base + ".SRF", bytes) && formats::load_srf_file(bytes, t.surface));
-    if (rays) {
+    if (output == Output::rays) {
         i32 x{}, y{}, z{};
         while (std::cin >> x >> y >> z) {
             check(w.raycast(lisa, x, y, z));
@@ -120,11 +122,59 @@ void run(hal::IFileSystem& fs, int index, int detail, bool dump, bool rays = fal
     }
     if (!dump) {
         auto& car = s.vehicles[0];
-        const auto original = s.streams.at(car.front_streams[0]);
+        const auto original = s.streams.at(car.wheel_streams[0]);
         const auto& bound = lisa.spatial_objects.at(car.wheels[0].object.value).binding.mesh;
         w.timing.active = true;
         auto& r = w.racers[0];
-        if (attachment) {
+        if (output == Output::crush) {
+            auto& other = w.racers[1];
+            auto snapshot = [&] {
+                std::vector<u8> result;
+                auto append = [&](const auto& part) {
+                    auto bytes = lisa.spatial_objects.at(part.object.value).binding.mesh;
+                    result.insert(result.end(), bytes.begin(), bytes.end());
+                };
+                append(car.body);
+                for (auto& wheel : car.wheels) append(wheel);
+                return result;
+            };
+            auto intact = snapshot();
+            other.pos_x = r.pos_x + 25;
+            w.collide_cars();
+            check(!r.crushed_ticks && !other.crushed_ticks);
+            other.pos_x -= .125;
+            other.pos_y = r.pos_y + 70;
+            w.collide_cars();
+            check(!r.crushed_ticks && !other.crushed_ticks);
+            other.pos_y -= .125;
+            w.collide_cars();
+            check(!r.crushed_ticks && other.crushed_ticks == 1);
+            other.crushed_ticks = 0;
+            r.vel_y = -1;
+            r.wheel_angle = 35;
+            w.collide_cars();
+            check(r.crushed_ticks == 1 && !other.crushed_ticks);
+            check(w.move_vehicle(lisa, 0));
+            auto changed = snapshot();
+            check(intact != changed && intact.size() == changed.size());
+            for (int i = 2; i <= 201; ++i) {
+                w.update_crush(0);
+                check(r.crushed_ticks == std::min(i, 200));
+            }
+            check(w.move_vehicle(lisa, 0) && snapshot() == changed);
+            other.pos_x = r.pos_x + 30;
+            r.wheel_angle = 0;
+            w.update_crush(0);
+            check(!r.crushed_ticks && r.vel_y == -7);
+            check(w.move_vehicle(lisa, 0) && snapshot() == intact);
+            for (const auto& wheel : w.models[7].wheels)
+                std::cout << wheel.offset_x << ' ' << wheel.offset_z << ' ';
+            std::cout << '\n';
+            for (const auto* bytes : {&intact, &changed})
+                std::cout.write(reinterpret_cast<const char*>(bytes->data()), bytes->size());
+            return;
+        }
+        if (output == Output::attachment) {
             auto mesh = lisa.spatial_objects.at(car.projection.object.value).binding.mesh;
             auto emit = [&] {
                 check(mesh.size() == 140 && mesh.data() == s.streams.at(car.projection_stream).data());
@@ -145,7 +195,7 @@ void run(hal::IFileSystem& fs, int index, int detail, bool dump, bool rays = fal
         for (int angle : {-35, -10, 0, 15, 40, 0}) {
             r.wheel_angle = angle;
             check(w.move_vehicle(lisa, 0));
-            if (wheels) {
+            if (output == Output::wheels) {
                 for (int j = 0; j < 2; ++j) {
                     const auto& wheel = w.models[7].wheels[j];
                     BinaryReader in(
@@ -213,19 +263,17 @@ int main(int argc, char** argv) {
     }
     if (argc == 1 && !std::filesystem::exists(root)) return 0;
     if (argc == 1) {
-        run(fs, 0, 0, false);
-        run(fs, 1, 1, false);
+        run(fs, 0, 0);
+        run(fs, 1, 1);
     } else {
         check(argc == 3);
         int index = std::stoi(argv[1]);
         check(index >= 0 && index < 7);
-        if (std::string_view(argv[2]) == "--attachment")
-            run(fs, index, 1, false, false, false, true);
-        else if (std::string_view(argv[2]) == "--wheels")
-            run(fs, index, 1, false, false, true);
-        else if (std::string_view(argv[2]) == "--rays")
-            run(fs, index, 1, false, true);
-        else
-            run(fs, index, std::stoi(argv[2]), true);
+        const std::string_view mode(argv[2]);
+        if (mode == "--crush") run(fs, index, 1, Output::crush);
+        else if (mode == "--attachment") run(fs, index, 1, Output::attachment);
+        else if (mode == "--wheels") run(fs, index, 1, Output::wheels);
+        else if (mode == "--rays") run(fs, index, 1, Output::rays);
+        else run(fs, index, std::stoi(argv[2]), Output::scene);
     }
 }

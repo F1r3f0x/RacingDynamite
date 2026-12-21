@@ -167,10 +167,11 @@ struct Builder {
             constexpr auto angle = 572.957795130822;
             pose.parameter = {i32(r.pitch * angle), i32(r.yaw * angle), i32(r.roll * angle)};
             car.body = pose;
+            car.body_stream = scene.streams.size();
             if (!create(car.body, {own(pack(model.body)), 1, u16(100 + i), 0, 0xffff})) return false;
             for (int j = 0; j < 4; ++j) {
                 car.wheels[j] = pose;
-                if (j < 2) car.front_streams[j] = scene.streams.size();
+                car.wheel_streams[j] = scene.streams.size();
                 if (!create(car.wheels[j], {own(pack(model.wheels[j].mesh)), 1, 210, 0, 0xffff}))
                     return false;
             }

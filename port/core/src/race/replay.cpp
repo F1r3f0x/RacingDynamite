@@ -186,19 +186,47 @@ bool RaceWorldState::move_vehicle(gfx::LisaSystem& lisa, std::size_t index) {
                 y -= 15;
             }
         }
+        const auto& model = models.at(players[index].car_model_id);
+        const bool crushed = r.crushed_ticks != 0;
+        const bool changed = car.crushed != crushed;
+        if (changed) {
+            auto& body = scene.streams.at(car.body_stream);
+            BinaryWriter vertices(std::span<u8>(body).subspan(8));
+            for (auto v : model.body.vertices) {
+                if (!vertices.write_i32_le(crushed ? i32(v.x * 1.2) : v.x) ||
+                    !vertices.write_i32_le(crushed ? i32(v.y * .2) : v.y) ||
+                    !vertices.write_i32_le(crushed ? i32(v.z * 1.6) : v.z)) {
+                    load_error = "truncated car body";
+                    return false;
+                }
+            }
+            if (!lisa.set_dynamic_object_mesh(car.body, {body, 1, u16(100 + index), 0, 0xffff})) {
+                load_error = "car body replacement";
+                return false;
+            }
+            car.crushed = crushed;
+        }
         // Rotate each front wheel about its hub using the immutable model.
         // The Lisa binding borrows this car's packed stream, so keep it in place.
         const auto rad = r.wheel_angle * 0.017453292519943334;
         const auto c = std::cos(rad), s = std::sin(rad);
-        for (int j = 0; j < 2; ++j) {
-            const auto& wheel = models.at(players[index].car_model_id).wheels[j];
-            auto& stream = scene.streams.at(car.front_streams[j]);
+        for (int j = 0; j < (changed || crushed ? 4 : 2); ++j) {
+            const auto& wheel = model.wheels[j];
+            auto& stream = scene.streams.at(car.wheel_streams[j]);
             BinaryWriter vertices(std::span<u8>(stream).subspan(8));
             for (auto v : wheel.mesh.vertices) {
                 const auto x = double(v.x) - wheel.offset_x, z = double(v.z) - wheel.offset_z;
-                if (!vertices.write_i32_le(i32(x * c - z * s + wheel.offset_x)) ||
-                    !vertices.write_i32_le(v.y) ||
-                    !vertices.write_i32_le(i32(z * c + x * s + wheel.offset_z))) {
+                if (crushed) {
+                    // The Windows flattened pose lays the wheels on their
+                    // sides, swapping local Y and Z before spreading the hubs.
+                    v.z = i32(v.y + wheel.offset_z * 1.5);
+                    v.y = i32(z);
+                } else if (j < 2) {
+                    v.x = i32(x * c - z * s + wheel.offset_x);
+                    v.z = i32(z * c + x * s + wheel.offset_z);
+                }
+                if (!vertices.write_i32_le(v.x) || !vertices.write_i32_le(v.y) ||
+                    !vertices.write_i32_le(v.z)) {
                     load_error = "truncated wheel mesh";
                     return false;
                 }

@@ -800,7 +800,7 @@ lean. The tip sprite uses the full display dimensions even in split screen.
 The same comparison checks all 140 bytes of the bound mesh after each
 of the 432 updates. It seeds the Windows mesh with the original setup
 values and compares the result of the Windows acceleration routine.
-Articulated wheels and crash spins remain open.
+Crash spins remain open.
 
 #### Vehicle collisions
 
@@ -822,7 +822,27 @@ It checks both cars' positions, velocities, yaw rates, contact coordinates
 and impact magnitudes in 540 cases. The [driving replay](../port/tests/replay_driving.py)
 reverses into the approaching Canada field and checks the first two
 impacts in the same lane while the opposite lane remains clear. The live check covers
-ordinary impacts. Wreck triggers, impact particles and sounds remain open.
+ordinary impacts. Other wreck triggers, impact particles and general
+impact sounds remain open.
+
+When two eligible racers are less than 25 units apart on each horizontal
+axis and less than 70 vertically, the car with the smaller vertical
+velocity flattens. A tie selects the second car. The triggering pair
+still exchanges momentum. The flattened car skips subsequent pair
+contacts until recovery. At physics step 200 it checks for other racers
+within 30 units on both horizontal axes and waits if blocked. Restoring
+a grounded car gives it an upward impulse. The two transitions play
+collision samples 6 and 7. The simulation advances the smoke random
+sequence, but the smoke itself and scenery-triggered flattening remain open.
+
+The [mesh comparison](../port/tests/replay_lean.py) runs the original
+`Race_ResetVehicleMesh` and `Race_UpdateVehicleObjects` with mesh publication,
+audio and spatial relinking stubbed. It checks the flattened model 7 body
+and four wheels. The executable swaps local Y and Z for the wheel vertices
+before adding the wider hub offset. The test also checks the portable
+trigger thresholds, tie handling, blocked recovery and restoration of all
+five packed meshes. It does not compare the entire collision coordinator
+or the two audio events with Windows.
 
 #### Track boundaries
 

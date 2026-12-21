@@ -99,6 +99,37 @@ def main():
             x, _, z = struct.unpack('<iii', cpu.mem_read(0x5537d0+j*0x820+8+i*12, 12))
             assert [x,z] == data[4*i+2:4*i+4], (angle, j, i, x, z, data[4*i:4*i+4])
             count += 1
+    # Compare the actual bound streams, including unchanged polygon records.
+    header, raw = subprocess.check_output([BIN/'rd_scene_tests', '0', '--crush']).split(b'\n', 1)
+    offsets = list(map(int, header.split()))
+    length = len(raw)//2
+    original, changed = raw[:length], raw[length:]
+    cpu.mem_write(0x447070, bytes.fromhex('31 c0 c3'))  # mesh publication
+    cpu.mem_write(0x43e710, bytes.fromhex('31 c0 c3'))  # audio
+    word(0x5db000 + 7*4, 0x930000)
+    vertices, faces = struct.unpack_from('<II', original)
+    pos = 8 + vertices*12 + faces*44
+    cpu.mem_write(0x930000, original[:pos])
+    call(0x4269a0)
+    assert changed[:pos] == cpu.mem_read(0x603ae0, pos)
+    word(RACER + 0x558, 1)
+    for j in range(4):
+        slot = 7*4+j
+        ox, oz = offsets[2*j:2*j+2]
+        n, faces = struct.unpack_from('<II', original, pos)
+        word(0x929000 + slot*12, n)
+        base = 0x930000 + j*0x1000
+        word(0x552e60 + slot*4, base)
+        word(0x5533b0 + slot*4, ox)
+        word(0x553300 + slot*4, oz)
+        for i in range(n):
+            x, y, z = struct.unpack_from('<iii', original, pos+8+i*12)
+            cpu.mem_write(base+8+i*12, struct.pack('<iii', x-ox, y, z-oz))
+        call(0x43d540)
+        assert changed[pos+8:pos+8+n*12] == cpu.mem_read(0x5537d0+j*0x820+8, n*12)
+        pos += 8 + n*12 + faces*44
+    assert pos == length
+    print(f'Matched flattened body ({vertices} vertices), all four wheels and recovery.')
     print(f'Matched {len(rows)} Windows body angle cases and {count} front-wheel vertices')
 
 

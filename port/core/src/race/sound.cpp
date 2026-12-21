@@ -38,7 +38,7 @@ bool RaceWorldState::load_sounds(hal::IFileSystem& files, audio::AudioEngine& mi
     if (!group("GENERAL/SOUND/DIV", sounds.misc) || !group("GENERAL/SOUND/BOOST", sounds.boost) ||
         !group("GENERAL/SOUND/ROLL", roll))
         return false;
-    if (settings.game_mode == 3 && !group("GENERAL/SOUND/COLL", sounds.collisions)) return false;
+    if (!group("GENERAL/SOUND/COLL", sounds.collisions)) return false;
     sounds.cars.resize(racers.size());
     for (std::size_t i = 0; i < racers.size(); ++i) {
         auto& car = sounds.cars[i];
@@ -99,6 +99,11 @@ void RaceWorldState::update_sounds(audio::AudioEngine& mixer) {
     for (std::size_t i = 0; i < racers.size(); ++i) {
         const auto& r = racers[i];
         auto& car = sounds.cars[i];
+        if (car.crushed != bool(r.crushed_ticks)) {
+            car.crushed = bool(r.crushed_ticks);
+            double gain = attenuation(int(r.pos_x), int(r.pos_z), .8, .8);
+            mixer.play(sounds.collisions[car.crushed ? 6 : 7], {int(65536 * gain), 22000});
+        }
         bool mute = r.wrecked || r.rolling;
         double gain = mute ? 0 : attenuation(r.pos_x, r.pos_z, .8, 1., true);
         auto v = formats::evaluate_engine_voice(car.curves, r.rpm);
