@@ -31,10 +31,17 @@ def finish():
     print('Matched 64 Windows finish gates and checked both split-screen finish flags.')
 
 
-def live(folder, key):
+INPUT_DELAY = 86
+
+
+def live(folder, key=None, press=None):
     trace = folder / 'race.jsonl'
     taps = [ENTER, ENTER, DOWN, DOWN, DOWN, ENTER, ENTER, ENTER]
-    subprocess.run([BINARY, '--ticks', '6100', '--trace-out', trace, '--hold', str(key), '5900', '5904',
+    # Weather and particle draws change AI lap times. Locate the results
+    # page in an idle run before scheduling input in the two replay runs.
+    ticks = 9000 if press is None else press + 200
+    hold = [] if press is None else ['--hold', str(key), str(press), str(press+4)]
+    subprocess.run([BINARY, '--ticks', str(ticks), '--trace-out', trace, *hold,
                     *(arg for scan in taps for arg in ('--tap', str(scan)))], check=True)
     with trace.open() as rows:
         first = None
@@ -42,8 +49,12 @@ def live(folder, key):
             row = json.loads(line)
             if 'results' in row and first is None:
                 first = row
-            if row['tick'] == 5908:
+                if press is None:
+                    return first['tick']
+                assert first['tick'] == press - INPUT_DELAY
+            if press is not None and row['tick'] == press + 8:
                 assert 0 < row['results']['fade'] < 100
+    assert first is not None, 'Pursue results missing from trace'
     assert first['results']['page'] == 1 and first['pursuit']['last'] == 0
     assert 'results' not in row
     if key == 21:
@@ -55,6 +66,8 @@ def live(folder, key):
 if __name__ == '__main__':
     finish()
     with tempfile.TemporaryDirectory(dir=os.environ['RACING_BUILD_SCRATCH']) as tmp:
+        start = live(Path(tmp))
+        print(f'Pursue results opened at tick {start}.')
         for key in (21, 49):
-            live(Path(tmp), key)
+            live(Path(tmp), key, start + INPUT_DELAY)
     print('Verified replay and quit after two live Pursue finishes.')

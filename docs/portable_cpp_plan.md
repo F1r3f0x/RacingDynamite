@@ -912,6 +912,31 @@ python ../run-build-scratch.py -- sh -ec '
 '
 ```
 
+#### Loose dirt
+
+On surfaces 6, 16 and 26, each grounded wheel above speed 5 throws two
+particles. Each has four points that rotate together for 60 updates.
+Wheel contacts select offsets in reverse model order. A full pool rejects
+new dirt, but a smoke puff can replace the first dirt particle. The new
+binding resets the rotation while the scene object remains linked.
+
+The [dirt comparison](../port/tests/replay_dirt.py) passes the Windows
+wheel routine’s output at `0x4333e0` to the original type 8 update at
+`0x42ea60`. It compares 960 updates of 16 particles, including each
+104-byte mesh, position, rotation, velocity and expiry. It uses the same
+wheel offsets on both sides and checks the random state after each
+emission attempt. The speed-15 case needs an extended intermediate for
+the product with the binary64 vertical scale. Separate scene checks fill
+all 200 slots, replace a rotating object with smoke, verify unlinking and
+check four projected pixels against the Canada shade table.
+
+```sh
+python ../run-build-scratch.py -- sh -ec '
+  ninja -C port/build-san rd_scene_tests
+  uv run --frozen python -B port/tests/replay_dirt.py
+'
+```
+
 #### Track boundaries
 
 When a wheel reports a wall material, the race loop gathers nearby
@@ -1359,7 +1384,9 @@ and the viewport timer reaches 120. The Windows executable advances that
 timer from exactly zero, even though the recovered viewport source uses
 a strict positive test. The [finish test](../port/tests/replay_results.py)
 checks the Windows timer and results call at 64 boundaries, plus four
-split-screen combinations. Two live Pursue runs verify replay and quit.
+split-screen combinations. An idle Pursue run locates the first results frame.
+Two more runs verify the same opening tick and exercise replay and quit
+86 ticks after that frame.
 
 In a championship, Return advances from times to track points. Finishing
 in the top three qualifies a local player for the next track. The next
@@ -1378,9 +1405,9 @@ python ../run-build-scratch.py -- sh -ec '
 The first test injects finishing positions after a real menu launch to
 exercise score pages, grid reversal, retry and exit. The second assigns
 the computer controller to the local car before grid setup. It completed
-three laps of Canada in third place and reached results at tick 11,186
+three laps of Canada in second place and reached results at tick 10,756
 with weather, wheel effects and the AI drawing from the same random
-sequence. The test also checks that landing dust enters the scene during
+sequence. The test also checks that landing dust and loose dirt enter the scene during
 the race.
 The 320×200 display combines alternating car portraits, rank badges and
 localized panels from a 320×480 layer over the race. Rows reveal ten

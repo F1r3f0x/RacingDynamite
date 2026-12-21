@@ -4,8 +4,8 @@
 
 namespace rd {
 // Race_PublishSceneryParticle admits nearby sprites from either viewport.
-// All smoke slots have priority 5, so a full pool rejects another puff.
-bool RaceWorldState::publish_smoke(const SmokeParticle& p) {
+// At capacity, smoke (priority 5) replaces the first dirt particle (priority 2).
+bool RaceWorldState::publish_particle(const RaceParticle& p) {
     if (racers.empty()) return false;
     auto near = [&](const RacerState& r, int radius) {
         return std::abs(p.position[0] / 1024 - i32(r.pos_x)) < radius &&
@@ -14,11 +14,18 @@ bool RaceWorldState::publish_smoke(const SmokeParticle& p) {
     if (timing.finish < 120 && !pause.prompt && !near(racers.at(results.leader), 3500) &&
         !(settings.game_splitscreen && racers.size() > 1 && near(racers[1], 2500)))
         return false;
-    for (auto& slot : scene.smoke)
+    for (auto& slot : scene.particle_pool)
         if (!slot.lifetime) {
             slot = p;
             return true;
         }
+    if (p.kind == RaceParticle::Kind::smoke) {
+        for (auto& slot : scene.particle_pool)
+            if (slot.kind == RaceParticle::Kind::dirt) {
+                slot = p;
+                return true;
+            }
+    }
     return false;
 }
 
@@ -26,6 +33,37 @@ void RaceWorldState::wheel_particles(std::size_t index) {
     const auto& r = racers[index];
     if (r.wrecked || r.rolling || index >= wheel_surfaces.size()) return;
     const auto& wheels = wheel_surfaces[index];
+    if (!r.airborne && r.speed_metric > 5) {
+        const auto& model = models.at(players[index].car_model_id);
+        const auto c = std::cos(r.yaw), s = std::sin(r.yaw);
+        for (int wheel = 0; wheel < 4; ++wheel) {
+            const int tag = wheels[wheel].hit.material;
+            if (tag != 6 && tag != 16 && tag != 26) continue;
+            // Race_SpawnDirtParticles reads model offsets in reverse contact order.
+            const auto& part = model.wheels[3 - wheel];
+            const double dx = c * part.offset_x - s * part.offset_z;
+            const double dz = c * part.offset_z + s * part.offset_x;
+            // Keep the x87 product with the binary64 scale through truncation.
+            const auto rise = static_cast<long double>(r.speed_metric) * (1. / 15);
+            for (int n = 0; n < 2; ++n) {
+                RaceParticle dirt;
+                dirt.kind = RaceParticle::Kind::dirt;
+                dirt.position = {i32((r.pos_x + dx) * 1024), i32(r.pos_y * 1024),
+                                 i32((r.pos_z + dz) * 1024)};
+                dirt.velocity = {i32((random_unit() * 4 - 2 + r.vel_x * (1. / 3.5)) * 1024),
+                                 i32((rise + 1) * 1024),
+                                 i32((random_unit() * 4 - 2 + r.vel_z * (1. / 3.5)) * 1024)};
+                dirt.drag = 983;
+                dirt.gravity = -153;
+                dirt.size = 125952;
+                dirt.growth = -32;
+                dirt.lifetime = 60;
+                for (auto& step : dirt.spin)
+                    step = i32(random_unit() * 100);
+                publish_particle(dirt);
+            }
+        }
+    }
     int material = wheels[2].hit.material;
     if (material < 0 || material > 39) material = wheels[3].hit.material;
     // Race_SpawnLandingPuffParticles runs before tire smoke. The surface
@@ -39,7 +77,7 @@ void RaceWorldState::wheel_particles(std::size_t index) {
         const auto& body = physics[index];
         for (const auto& center : {body.front_point, body.rear_point}) {
             for (int side : {1, -1}) {
-                SmokeParticle dust;
+                RaceParticle dust;
                 dust.position = {i32((center[0] + side * dx) * 1024), i32(r.pos_y * 1024),
                                  i32((center[1] + side * dz) * 1024)};
                 dust.velocity = {i32((random_unit() * 2 - 1) * 1024), -1024,
@@ -48,7 +86,7 @@ void RaceWorldState::wheel_particles(std::size_t index) {
                 dust.size = i32((random_unit() * 50 + 50) * 1024);
                 dust.growth = i32((random_unit() * 2 + 2) * 1024);
                 dust.lifetime = 40;
-                publish_smoke(dust);
+                publish_particle(dust);
             }
         }
     }
@@ -56,7 +94,7 @@ void RaceWorldState::wheel_particles(std::size_t index) {
     const auto chance = r.speed_metric * r.speed_metric * .001;
     if (random_unit() * 70 >= chance) return;
     const auto& rear = physics[index].rear_point;
-    SmokeParticle p;
+    RaceParticle p;
     p.position = {i32(rear[0] * 1024), i32(r.pos_y * 1024), i32(rear[1] * 1024)};
     p.velocity[1] = i32((random_unit() * .5 - 1) * 1024);
     p.drag = 1013;
@@ -65,25 +103,44 @@ void RaceWorldState::wheel_particles(std::size_t index) {
     p.size = i32((random_unit() * 150 + 150) * 1024);
     p.growth = i32((random_unit() * 2 + chance * .125) * 1024);
     p.lifetime = 100;
-    publish_smoke(p);
+    publish_particle(p);
 }
 
 // Race_UpdateSpriteParticleType1 publishes the current pose before integration.
-bool RaceWorldState::advance_smoke(gfx::LisaSystem& lisa) {
-    for (std::size_t i = 0; i < scene.smoke.size(); ++i) {
-        auto& p = scene.smoke[i];
+bool RaceWorldState::advance_particles(gfx::LisaSystem& lisa) {
+    for (std::size_t i = 0; i < scene.particle_pool.size(); ++i) {
+        auto& p = scene.particle_pool[i];
         if (!p.lifetime) continue;
         auto& object = scene.scenery_particles.at(i);
-        auto mesh = std::span(scene.particle_geometry).subspan(i * 800, 56);
-        // Each nine-frame strip repeats its last rectangle.
-        const int tile = (p.first_frame == 9 ? 8 : 0) + std::min(7, p.frame / 1024);
-        const int u = (tile % 4) << 14, v = (tile / 4) << 14;
-        const int size = (p.size / 32) * (65535 / 32);
-        BinaryWriter out(mesh);
-        for (int word : {1, 1, 0, 0, 0, 7, 0, u, v, u + 16384, v + 16384, 0, size, size})
-            out.write_i32_le(word);
-        if (!p.age && !lisa.set_dynamic_object_mesh(object, {mesh, u32(p.texture), 200, 0, 20}))
-            return false;
+        const bool dirt = p.kind == RaceParticle::Kind::dirt;
+        if (dirt) {
+            // Race_UpdateMeshParticleType8 uses four point primitives, each
+            // with a vertex index and a size in whole units.
+            auto mesh = std::span(scene.particle_geometry).subspan(i * 800, 104);
+            BinaryWriter out(mesh);
+            for (int word : {4, 4, 10, 0, 10, -10, 0, 10, 10, 0, -10, -10, 0, -10})
+                out.write_i32_le(word);
+            for (int j = 0; j < 4; ++j)
+                for (int word : {2, j, p.size / 1024})
+                    out.write_i32_le(word);
+            if (!p.age && !lisa.set_dynamic_object_mesh(object, {mesh, 0, 200, 0, 0})) return false;
+            for (int j = 0; j < 3; ++j) {
+                object.parameter[j] = p.rotation[j] / 1024;
+                p.rotation[j] += p.spin[j];
+            }
+        } else {
+            object.parameter = {};
+            auto mesh = std::span(scene.particle_geometry).subspan(i * 800, 56);
+            // Each nine-frame strip repeats its last rectangle.
+            const int tile = (p.first_frame == 9 ? 8 : 0) + std::min(7, p.frame / 1024);
+            const int u = (tile % 4) << 14, v = (tile / 4) << 14;
+            const int size = (p.size / 32) * (65535 / 32);
+            BinaryWriter out(mesh);
+            for (int word : {1, 1, 0, 0, 0, 7, 0, u, v, u + 16384, v + 16384, 0, size, size})
+                out.write_i32_le(word);
+            if (!p.age && !lisa.set_dynamic_object_mesh(object, {mesh, u32(p.texture), 200, 0, 20}))
+                return false;
+        }
         for (int j = 0; j < 3; ++j) {
             object.position[j] = p.position[j] / 1024;
             p.position[j] = i32(u32(p.position[j]) + u32(p.velocity[j]));
@@ -92,7 +149,8 @@ bool RaceWorldState::advance_smoke(gfx::LisaSystem& lisa) {
                                    : lisa.move_dynamic_object(object)))
             return false;
         for (int j : {0, 2})
-            p.velocity[j] = i32(u32(p.drag) * u32(p.velocity[j])) / 1024;
+            p.velocity[j] = dirt ? i32(double(p.drag) * p.velocity[j] / 1024)
+                                 : i32(u32(p.drag) * u32(p.velocity[j])) / 1024;
         p.velocity[1] += p.gravity;
         p.frame += p.frame_step;
         p.size += p.growth;
@@ -109,7 +167,7 @@ bool RaceWorldState::update_emitters(gfx::LisaSystem& lisa) {
     emitter_accumulator += timing.delta;
     while (emitter_accumulator > 1) {
         --emitter_accumulator;
-        if (!advance_smoke(lisa)) return false;
+        if (!advance_particles(lisa)) return false;
         for (auto& source : scene.particles) {
             const auto& pos = scene.placements.at(source.placement).position;
             auto scatter = [&](int center, int spread) {
@@ -117,14 +175,14 @@ bool RaceWorldState::update_emitters(gfx::LisaSystem& lisa) {
             };
             if (source.kind == 302) {
                 if (++source.timer > random_unit() + 1) {
-                    SmokeParticle p;
+                    RaceParticle p;
                     p.position = {scatter(pos[0], 150), pos[1] * 1024, scatter(pos[2], 150)};
                     p.velocity[1] = i32((random_unit() * .5 + .5) * 1024);
                     p.frame_step = 271;
                     p.size = i32((random_unit() * 150 + 150) * 1024);
                     p.growth = i32((random_unit() * 3 + 3) * 1024);
                     p.lifetime = 30;
-                    publish_smoke(p);
+                    publish_particle(p);
                     source.timer = 0;
                 }
                 // Reserve the flying part's draws until type 5 is rendered.
@@ -135,7 +193,7 @@ bool RaceWorldState::update_emitters(gfx::LisaSystem& lisa) {
             if (source.kind != 305) continue;
             if (++source.timer > 40 && !source.phase) source.phase = 1;
             if (!source.phase) continue;
-            SmokeParticle p;
+            RaceParticle p;
             p.position = {scatter(pos[0], 50), pos[1] * 1024, scatter(pos[2], 50)};
             if (!(source.phase % 2)) {
                 p.velocity[0] = i32((random_unit() * 2 - 1) * 1024);
@@ -147,7 +205,7 @@ bool RaceWorldState::update_emitters(gfx::LisaSystem& lisa) {
                 p.growth = i32((random_unit() * 3 + 3) * 1024);
                 p.first_frame = 9;
                 p.lifetime = 20;
-                publish_smoke(p);
+                publish_particle(p);
             }
             if (++source.phase > 15) source.timer = source.phase = 0;
         }

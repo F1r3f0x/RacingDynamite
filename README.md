@@ -52,7 +52,8 @@ can push other cars on the grid or temporarily flatten one car on close contact.
 [Scenery hazards](docs/portable_cpp_plan.md#scenery-hazards) can launch a car, flatten it or send it into a spin.
 [Smoke](docs/portable_cpp_plan.md#smoke-particles) rises from track emitters,
 rear tires and flattened cars. Cars kick up dust at all four wheels when
-they land on dusty surfaces. [Track boundaries](docs/portable_cpp_plan.md#track-boundaries)
+they land on dusty surfaces. Rolling wheels throw [loose dirt](docs/portable_cpp_plan.md#loose-dirt)
+on three materials. [Track boundaries](docs/portable_cpp_plan.md#track-boundaries)
 use exposed mesh edges for wall response. [Race standings](docs/portable_cpp_plan.md#race-standings)
 track progress and finish order. [Time-trial recording](docs/portable_cpp_plan.md#time-trial-recording)
 exports a new GST with `--ghost-out FILE`. [Computer drivers](docs/portable_cpp_plan.md#computer-drivers)

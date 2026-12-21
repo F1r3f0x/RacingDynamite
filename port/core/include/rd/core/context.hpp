@@ -370,7 +370,10 @@ struct RaceWeather {
     void update_bounds(u32 view, i32 section);
 };
 
-struct SmokeParticle {
+struct RaceParticle {
+    enum class Kind { smoke, dirt };
+    Kind kind = Kind::smoke;
+    std::array<i32, 3> rotation{}, spin{};
     std::array<i32, 3> position{}, velocity{}; // 10 fractional bits
     i32 drag = 1024, gravity = 0, texture = 4;
     i32 frame = 0, frame_step = 0, size = 0, growth = 0;
@@ -378,7 +381,7 @@ struct SmokeParticle {
 };
 
 struct RaceScene {
-    std::array<SmokeParticle, 200> smoke{};
+    std::array<RaceParticle, 200> particle_pool{};
     RaceWeather weather;
     std::vector<gfx::LisaObjectDescriptor> skids, scenery_particles;
     std::vector<u8> skid_geometry, particle_geometry;
@@ -524,9 +527,9 @@ struct RaceWorldState {
     void update_crush(std::size_t index);
     double random_unit();
     bool update_emitters(gfx::LisaSystem& lisa);
-    bool advance_smoke(gfx::LisaSystem& lisa);
+    bool advance_particles(gfx::LisaSystem& lisa);
     void wheel_particles(std::size_t index);
-    bool publish_smoke(const SmokeParticle& particle);
+    bool publish_particle(const RaceParticle& particle);
     int terrain_event(const gfx::LisaSystem& lisa, std::size_t index) const;
     void apply_terrain(std::size_t index, int event);
     int bounce_cooldown = 0;

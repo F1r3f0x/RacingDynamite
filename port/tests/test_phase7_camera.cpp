@@ -444,12 +444,12 @@ int main(int argc, char** argv) {
         check(w.timing.active && w.timing.countdown < 0);
         if (std::stoi(argv[2])) {
             const auto& r = w.racers[0];
-            SmokeParticle puff;
+            RaceParticle puff;
             puff.position = {i32(r.pos_x * 1024), i32((r.pos_y + 40) * 1024), i32(r.pos_z * 1024)};
             puff.size = 200 * 1024;
             puff.lifetime = 30;
             puff.frame_step = 271;
-            check(w.publish_smoke(puff));
+            check(w.publish_particle(puff));
         }
         for (int tick = 0; tick < 16; ++tick) {
             check(game.tick());
@@ -596,24 +596,22 @@ int main(int argc, char** argv) {
         check(game.init());
         // Use the same AI as the opponents to drive the local car. Leave
         // the normal three-lap gates, timing, collisions and results active.
-        bool saw_dust = false;
+        bool saw_dust = false, saw_dirt = false;
         for (int tick = 0; tick < 19000; ++tick) {
             if (tick < 8) input.push_key({28, tick % 2 == 0});
             check(game.tick());
             if (ctx.game.race_load_stage == 1) ctx.world.players.at(0).controller_kind = 1;
-            if (!saw_dust) {
+            if (!saw_dust || !saw_dirt) {
                 const auto& scene = ctx.world.scene;
-                for (std::size_t i = 0; i < scene.smoke.size(); ++i) {
-                    const auto& puff = scene.smoke[i];
-                    if (puff.lifetime == 40 && puff.frame_step == 204 &&
-                        scene.scenery_particles.at(i).runtime_state) {
-                        saw_dust = true;
-                        break;
-                    }
+                for (std::size_t i = 0; i < scene.particle_pool.size(); ++i) {
+                    const auto& puff = scene.particle_pool[i];
+                    if (!puff.age || !puff.lifetime || !scene.scenery_particles.at(i).runtime_state) continue;
+                    if (puff.kind == RaceParticle::Kind::dirt) saw_dirt = true;
+                    if (puff.lifetime == 40 && puff.frame_step == 204) saw_dust = true;
                 }
             }
             if (ctx.world.results.page) {
-                check(saw_dust);
+                check(saw_dust && saw_dirt);
                 auto& player = ctx.world.racers[0];
                 check(player.completed_laps == 3 && player.finish_position > 0);
                 check(ctx.world.timing.finish >= 120 && ctx.world.results.page == 1);

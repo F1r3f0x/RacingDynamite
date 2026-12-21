@@ -273,7 +273,7 @@ bool Engine::tick() {
             }
         if (ctx_.services.audio) ctx_.world.update_sounds(ctx_.mixer);
         if (!w.update_emitters(ctx_.lisa)) {
-            w.load_error = "smoke particle update";
+            w.load_error = "particle update";
             return false;
         }
         ctx_.world.update_results();

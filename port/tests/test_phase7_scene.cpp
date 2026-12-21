@@ -11,7 +11,7 @@ namespace {
 void check(bool ok, std::source_location here = std::source_location::current()) {
     if (!ok) throw std::runtime_error("scene check failed at line " + std::to_string(here.line()));
 }
-enum class Output { none, scene, rays, wheels, attachment, crush, hazards, footprints, smoke, landing };
+enum class Output { none, scene, rays, wheels, attachment, crush, hazards, footprints, smoke, landing, dirt };
 void run(hal::IFileSystem& fs, int index, int detail, Output output = Output::none) {
     const bool dump = output == Output::scene;
     constexpr std::string_view names[] = {"CANADA",  "USA",     "CARIB", "BRAZIL",
@@ -85,6 +85,80 @@ void run(hal::IFileSystem& fs, int index, int detail, Output output = Output::no
                                       (index == 4 && std::abs(section) >= 29 && std::abs(section) <= 99) ||
                                       (index == 1 && std::abs(section) >= 1 && std::abs(section) <= 29)));
     }
+    if (output == Output::dirt) {
+        auto& r = w.racers[0];
+        r.pos_x = 25010.25;
+        r.pos_y = -2.125;
+        r.pos_z = 25496.5;
+        r.vel_x = 1.75;
+        r.vel_z = -7.125;
+        auto& wheels = w.models[7].wheels;
+        for (int i = 0; i < 4; ++i) {
+            wheels[i].offset_x = std::array{-2, 5, -11, 7}[i];
+            wheels[i].offset_z = std::array{9, -13, 4, -3}[i];
+        }
+        auto& hits = w.wheel_surfaces[0];
+        while (std::cin >> r.speed_metric >> r.airborne >> r.yaw >> w.ai_random >>
+               hits[0].hit.material >> hits[1].hit.material >> hits[2].hit.material >> hits[3].hit.material) {
+            w.wheel_particles(0);
+            std::cout << w.ai_random << '\n';
+            for (int age = 0; age < 60; ++age) {
+                check(w.advance_particles(lisa));
+                for (std::size_t i = 0; i < s.particle_pool.size(); ++i) {
+                    const auto& p = s.particle_pool[i];
+                    if (p.age != age + 1) break;
+                    const auto& d = s.scenery_particles[i];
+                    check(d.runtime_state == int(age < 59));
+                    for (int x : d.position) std::cout << x << ' ';
+                    for (int v : d.parameter) std::cout << v << ' ';
+                    BinaryReader mesh(lisa.spatial_objects.at(d.object.value).binding.mesh);
+                    for (int j = 0; j < 26; ++j) {
+                        i32 word;
+                        check(mesh.read_i32_le(word));
+                        std::cout << word << ' ';
+                    }
+                    for (int x : p.position) std::cout << x << ' ';
+                    for (int x : p.velocity) std::cout << x << ' ';
+                    for (int x : p.rotation) std::cout << x << ' ';
+                    std::cout << p.size << ' ' << p.lifetime << '\n';
+                }
+            }
+            s.particle_pool.fill({});
+        }
+        check(std::cin.eof());
+        RaceParticle dirt;
+        dirt.kind = RaceParticle::Kind::dirt;
+        dirt.position = {25000 * 1024, 0, 25500 * 1024};
+        dirt.spin = {2048, 4096, 3072};
+        dirt.size = 125952;
+        dirt.lifetime = 5;
+        for (int i = 0; i < 200; ++i) check(w.publish_particle(dirt));
+        check(!w.publish_particle(dirt));
+        check(w.advance_particles(lisa) && w.advance_particles(lisa));
+        check(s.scenery_particles[0].parameter[0] == 2);
+        std::vector<u8> table, shade, alpha(65536), frame(64000, 133);
+        check(fs.read_file(base + ".TAB", table) && fs.read_file(base + ".SHD", shade));
+        check(lisa.init_rasterizer_tables(320, 200));
+        auto& pass = lisa.camera.render_pass_options;
+        pass[0] = pass[1] = pass[2] = 0;
+        lisa.visible_submeshes = {{s.scenery_particles[0].object, 0, 4, 4}};
+        lisa.vertices.clear();
+        for (int x = 160; x < 164; ++x)
+            lisa.vertices.push_back({x * 256, 100 * 256, 4096});
+        gfx::LisaRasterContext ctx{frame, {0, 0, 319, 199}, table, shade, shade, alpha};
+        check(lisa.render_scene(ctx.clip) && lisa.execute_raster_commands(ctx));
+        check(std::count(frame.begin(), frame.end(), 133) == 63996);
+        for (int x = 160; x < 164; ++x) check(frame[32000+x] == shade.at(123 * 256 + 133));
+        RaceParticle smoke;
+        smoke.position = dirt.position;
+        smoke.lifetime = 3;
+        smoke.size = 153600;
+        check(w.publish_particle(smoke) && w.advance_particles(lisa));
+        check(s.scenery_particles[0].parameter[0] == 0 && s.scenery_particles[1].parameter[0] == 4);
+        check(w.advance_particles(lisa) && w.advance_particles(lisa));
+        for (auto& obj : s.scenery_particles) check(!obj.runtime_state);
+        return;
+    }
     if (output == Output::landing) {
         auto& r = w.racers[0];
         r.pos_y = -2.125;
@@ -95,10 +169,10 @@ void run(hal::IFileSystem& fs, int index, int detail, Output output = Output::no
             w.players[0].car_model_id = model;
             w.wheel_surfaces[0][2].hit.material = primary;
             w.wheel_surfaces[0][3].hit.material = fallback;
-            s.smoke.fill({});
+            s.particle_pool.fill({});
             w.wheel_particles(0);
             std::cout << std::abs(w.models.at(model).wheels[0].offset_z) << ' ' << w.ai_random;
-            for (const auto& p : s.smoke) {
+            for (const auto& p : s.particle_pool) {
                 if (!p.lifetime) break;
                 for (int x : p.position) std::cout << ' ' << x;
                 for (int v : p.velocity) std::cout << ' ' << v;
@@ -132,7 +206,7 @@ void run(hal::IFileSystem& fs, int index, int detail, Output output = Output::no
             w.timing.delta = 1.1;
             check(w.update_emitters(lisa));
         }
-        const auto& p = s.smoke[0];
+        const auto& p = s.particle_pool[0];
         const int lifetime = p.lifetime;
         check(lifetime == (index == 0 ? 100 : index == 1 ? 30 : index == 2 ? 50 : 20));
         std::vector<u8> table, shade, alpha(65536), frame(64000, 133);
@@ -144,7 +218,7 @@ void run(hal::IFileSystem& fs, int index, int detail, Output output = Output::no
             for (int v : p.velocity) std::cout << v << ' ';
             for (int n : {p.drag, p.gravity, p.texture, p.frame, p.frame_step, p.size, p.growth,
                           p.first_frame, p.age, p.lifetime}) std::cout << n << ' ';
-            check(w.advance_smoke(lisa));
+            check(w.advance_particles(lisa));
             const auto& d = s.scenery_particles[0];
             const auto& obj = lisa.spatial_objects.at(d.object.value);
             check(obj.linked == (step + 1 < lifetime) && obj.binding.texture_sheet == u32(p.texture));
@@ -167,17 +241,17 @@ void run(hal::IFileSystem& fs, int index, int detail, Output output = Output::no
             }
         }
         check(!p.lifetime);
-        SmokeParticle puff;
+        RaceParticle puff;
         puff.lifetime = 2;
         puff.size = 153600;
         puff.position = {28500*1024, 0, 25500*1024};
-        check(!w.publish_smoke(puff));
+        check(!w.publish_particle(puff));
         w.settings.game_splitscreen = 1;
         w.racers[1].pos_x = 28500;
         w.racers[1].pos_z = 25500;
-        for (int i = 0; i < 200; ++i) check(w.publish_smoke(puff));
-        check(!w.publish_smoke(puff));
-        check(w.advance_smoke(lisa) && w.advance_smoke(lisa));
+        for (int i = 0; i < 200; ++i) check(w.publish_particle(puff));
+        check(!w.publish_particle(puff));
+        check(w.advance_particles(lisa) && w.advance_particles(lisa));
         for (auto& obj : s.scenery_particles) check(!obj.runtime_state);
         return;
     }
@@ -419,7 +493,8 @@ int main(int argc, char** argv) {
         int index = std::stoi(argv[1]);
         check(index >= 0 && index < 7);
         const std::string_view mode(argv[2]);
-        if (mode == "--landing") run(fs, index, 1, Output::landing);
+        if (mode == "--dirt") run(fs, index, 1, Output::dirt);
+        else if (mode == "--landing") run(fs, index, 1, Output::landing);
         else if (mode == "--smoke") run(fs, index, 1, Output::smoke);
         else if (mode == "--footprints") run(fs, index, 1, Output::footprints);
         else if (mode == "--hazards") run(fs, index, 1, Output::hazards);
