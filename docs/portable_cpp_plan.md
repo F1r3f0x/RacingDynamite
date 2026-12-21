@@ -679,10 +679,31 @@ The [driving replay](../port/tests/replay_driving.py) checks both steering
 directions, acceleration, braking, reverse, split-screen player two and
 the rate of physics steps. It compares 110 steering updates with Windows
 at `0x444c20`, supplying the portable trace's speed and grip. The full
-trajectory has no Windows comparison yet. Vertical position follows the
-average road height directly. Four missing wheel contacts retain the
-previous height. Suspension, jumps, collisions, front wheel animation,
-turbo, joystick driving and AI motion remain open.
+trajectory has no Windows comparison yet. Four missing wheel contacts
+retain the previous road height. Collisions, front wheel animation, turbo,
+joystick driving and AI motion remain open.
+
+#### Vertical motion
+
+The [vertical solver](../port/core/src/race/driving.cpp) runs during
+countdown and driving. Positive vertical velocity points down. Each step
+adds gravity, checks the ride height five units above ground, and applies
+slope limits or landing rebound. The coordinator marks a car airborne
+when it exceeds the ground height by more than 30 units. The trace reports
+`ground_y`, `airborne` and the landing counter. On the default Canada grid,
+the [driving test](../port/tests/replay_driving.py) follows the initial
+drop through landing, counter expiry and settling. It checks the rendered
+body and shadow descriptors against car and ground height respectively.
+
+```sh
+python ../run-build-scratch.py -- sh -ec 'python port/configure_ninja.py --cxx clang++ && ninja -C port/build-san rd_headless rd_dynamics_tests && port/build-san/rd_dynamics_tests && uv run --frozen python -B port/tests/replay_vertical.py && uv run --frozen python -B port/tests/replay_driving.py'
+```
+
+The [vertical replay](../port/tests/replay_vertical.py) compares 1,152
+ordinary surface cases with Windows at `0x423aa0` using 53-bit precision.
+It checks height, signed velocity, airborne state and the landing counter.
+It stubs impact audio. Hazard damage, crash particles, impact sounds and
+the special post-finish reset remain outside this comparison.
 
 ### Phase 8 — Native Linux SDL3 Backend (Milestone 1B: Playable 1:1 Linux Port)
 - Implement `port/backends/sdl3` and `port/apps/racing_dynamite` targeting host SDL3 (`3.4.22`):

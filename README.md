@@ -44,7 +44,9 @@ The [countdown and starting grid](docs/portable_cpp_plan.md#countdown-and-starti
 run in solo and split screen. The [dynamics](docs/portable_cpp_plan.md#vehicle-dynamics) and
 [powertrain](docs/portable_cpp_plan.md#vehicle-powertrain) replays check
 motion and engine force separately. [Keyboard driving](docs/portable_cpp_plan.md#keyboard-driving)
-now works in the headless race loop for one or two local players. Use
+now works in the headless race loop for one or two local players.
+[Vertical motion](docs/portable_cpp_plan.md#vertical-motion) includes
+gravity, ride height and landing rebound. Use
 `--hold SCAN BEGIN END` to schedule a held key by tick.
 The headless build uses `pkg-config` with the `sndfile` and `nlohmann_json`
 development packages. See [CD playback and verification](docs/portable_cpp_plan.md#cd-playback-and-verification)

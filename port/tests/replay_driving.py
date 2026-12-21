@@ -64,6 +64,12 @@ def main():
     count = 0
     for key in [LEFT, RIGHT]:
         rows = run([ENTER]*4, [(UP, 380, 450), (UP, 430, 470), (key, 447, 457), (DOWN, 470, 540)], 550)
+        drop = [rows[t]['racers'][0] for t in range(60, 81, 2)]
+        assert all(c['body_y'] == int(c['pos'][1]) and c['shadow_y'] == int(c['ground_y']) for c in drop)
+        assert drop[0]['airborne'] and drop[0]['vel'][1] > 0
+        assert [c['landing'] for c in drop if c['landing']] == [1, 3]
+        assert not drop[-1]['airborne'] and drop[-1]['vel'][1] == 0
+        assert math.isclose(drop[-1]['pos'][1], drop[-1]['ground_y'] + 5, abs_tol=1e-6)
         cars = [row['racers'][0] for row in rows[380:]]
         assert all(car['pos'] == cars[0]['pos'] for car in cars[:26])
         assert cars[66]['speed'] > 10 and math.dist(cars[66]['pos'], cars[0]['pos']) > 100

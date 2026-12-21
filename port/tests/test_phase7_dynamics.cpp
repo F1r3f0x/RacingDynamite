@@ -6,6 +6,18 @@
 
 using namespace rd;
 int main(int argc, char** argv) {
+    if (argc == 2 && std::string_view(argv[1]) == "--vertical") {
+        RacerState car;
+        double previous;
+        std::cout << std::setprecision(17);
+        while (std::cin >> car.pos_y >> car.vel_y >> previous >> car.ground_y >> car.speed_metric >>
+               car.airborne >> car.landing_impact) {
+            car.integrate_vertical(previous);
+            std::cout << car.pos_y << ' ' << car.vel_y << ' ' << car.airborne << ' ' << car.landing_impact
+                      << '\n';
+        }
+        return std::cin.eof() ? 0 : 1;
+    }
     if (argc == 2 && std::string_view(argv[1]) == "--powertrain") {
         int throttle, mode, boost;
         std::cout << std::setprecision(17);
@@ -47,13 +59,24 @@ int main(int argc, char** argv) {
     if (car.engine_force != 4000) throw std::runtime_error("tier speed bin");
     r.rear_slip_angle = 3;
     r.speed_metric = 36;
-    for (int i = 0; i < 15; ++i) w.update_powertrain(0, 100, false);
+    for (int i = 0; i < 15; ++i)
+        w.update_powertrain(0, 100, false);
     if (r.torque_bonus != 1 || r.low_torque_ticks || r.skid_ticks != 10)
         throw std::runtime_error("low torque recovery");
     r.rear_slip_angle = 0;
     car.traction_limited = true;
     w.update_powertrain(0, 100, false);
     if (r.torque_bonus || r.skid_ticks != 30) throw std::runtime_error("traction loss");
+    RacerState falling;
+    falling.pos_y = 200;
+    falling.airborne = 1;
+    int steps = 0;
+    while (falling.airborne && steps++ < 100)
+        falling.integrate_vertical(0);
+    if (falling.pos_y != 5 || falling.vel_y >= 0 || !falling.landing_impact)
+        throw std::runtime_error("hard landing");
+    falling.integrate_vertical(0);
+    if (falling.pos_y <= 5) throw std::runtime_error("rebound");
     RacerPhysics p;
     if (argc == 2 && std::string_view(argv[1]) == "--dump") {
         bool air;

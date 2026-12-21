@@ -6,7 +6,7 @@ namespace rd {
 namespace {
 // Race_UpdateVehiclePhysics, four supported wheels on ordinary terrain.
 void contact(RacerState& r, RacerPhysics& p, const VehicleModel& model, int id, int tier,
-             const std::array<WheelSurface, 4>& wheels, bool started) {
+             const std::array<WheelSurface, 4>& wheels) {
     constexpr double material[] = {4.5, 4, 4.5, 4.5, 3.5, 3.5, 3.5, 4.5, 4.5, 0.01};
     constexpr double grip[] = {1.3, 1., 1.3, 1.1, 1.1, 1.2, 1.01, 1.2, 1.5, 1., 1.45};
     constexpr double style[] = {1., 1.15, 1.3, 1.3};
@@ -25,7 +25,6 @@ void contact(RacerState& r, RacerPhysics& p, const VehicleModel& model, int id, 
         p.traction_coefficient = r.grip * grip[id];
         p.resistance_coefficient = p.traction_coefficient * style[tier];
     }
-    if (!started) return;
     std::array<double, 4> heights{};
     int misses = 0;
     for (int j = 0; j < 4; ++j) {
@@ -37,10 +36,7 @@ void contact(RacerState& r, RacerPhysics& p, const VehicleModel& model, int id, 
         } else
             heights[j] = wheel.height;
     }
-    if (misses == 4) {
-        r.vel_y = 0;
-        return;
-    }
+    if (misses == 4) return;
     const auto [a, b, c, d] = heights;
     r.ground_y = -(a + b + c + d) * .25;
     if (r.airborne) return;
@@ -53,15 +49,9 @@ void contact(RacerState& r, RacerPhysics& p, const VehicleModel& model, int id, 
     };
     r.roll = tilt(r.roll, (c + d) - (a + b), bounds[0] - bounds[1], 1.);
     r.pitch = tilt(r.pitch, (a + d) - (b + c), bounds[2] - bounds[3], -.6);
-    // Follow the road directly until the vertical body solver is available.
-    r.vel_y = r.ground_y - r.pos_y;
-    r.pos_y = r.ground_y;
 }
 
 void advance(RacerState& r, RacerPhysics& p, double front_length, double rear_length) {
-    p.pitch = r.roll;
-    p.roll = r.pitch;
-    p.integrate(r.airborne != 0, r.grip > .4 ? 1. : 4.);
     constexpr double turn = 6.2831853071796;
     r.yaw = std::fmod(p.angle, turn);
     if (r.yaw < 0) r.yaw += turn;
@@ -80,6 +70,26 @@ void advance(RacerState& r, RacerPhysics& p, double front_length, double rear_le
     if (r.skid_ticks > 0) --r.skid_ticks;
 }
 } // namespace
+
+// Race_IntegrateVerticalBody (0x423aa0). Positive vertical velocity points
+// down. A body exactly at ride height only lands once it crosses the floor.
+void RacerState::integrate_vertical(f64 previous_ground) {
+    double delta = previous_ground - ground_y;
+    if (std::abs(speed_metric) < 50 && std::abs(delta) > 4) delta = 0;
+    if (std::abs(speed_metric * .05) < delta) delta = 0;
+    vel_y += .2;
+    pos_y -= vel_y;
+    const auto floor = ground_y + 5;
+    if (pos_y >= floor) return;
+    pos_y = floor;
+    if (!airborne) {
+        vel_y = delta;
+    } else if (airborne == 1) {
+        vel_y = std::max(-15., vel_y * (vel_y > 8 ? -.2 : .5));
+        airborne = 0;
+        landing_impact = 1;
+    }
+}
 
 void RaceWorldState::drive_keyboard(std::size_t i, const input::InputState& keys) {
     auto& r = racers.at(i);
@@ -146,7 +156,14 @@ bool RaceWorldState::step_drivers(gfx::LisaSystem& lisa, const input::InputState
             auto& p = physics[i];
             const auto id = driver.car_model_id;
             const auto& model = models.at(id);
-            contact(r, p, model, id, settings.difficulty_tier, wheel_surfaces[i], timing.countdown < 0);
+            const auto previous_ground = r.ground_y;
+            contact(r, p, model, id, settings.difficulty_tier, wheel_surfaces[i]);
+            if (r.landing_impact > 0 && ++r.landing_impact > 4) r.landing_impact = 0;
+            p.pitch = r.roll;
+            p.roll = r.pitch;
+            if (timing.countdown < 0) p.integrate(r.airborne != 0, r.grip > .4 ? 1. : 4.);
+            r.integrate_vertical(previous_ground);
+            if (r.pos_y > r.ground_y + 30) r.airborne = 1;
             if (timing.countdown < 0)
                 advance(r, p, std::abs(double(model.wheels[0].offset_x)),
                         std::abs(double(model.wheels[2].offset_x)));
@@ -156,7 +173,7 @@ bool RaceWorldState::step_drivers(gfx::LisaSystem& lisa, const input::InputState
     for (std::size_t i = 0; i < racers.size(); ++i) {
         if (players[i].controller_kind || players[i].input_device || racers[i].has_quit_or_finished)
             continue;
-        if (timing.countdown < 0 && !move_vehicle(lisa, i)) return false;
+        if (!move_vehicle(lisa, i)) return false;
         drive_keyboard(i, keys);
     }
     return true;

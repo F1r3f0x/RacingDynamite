@@ -27,6 +27,15 @@ bool RaceWorldState::move_vehicle(gfx::LisaSystem& lisa, std::size_t index) {
     auto angle = [](double a) { return i32(a * 57.295779513082195 * 10); };
     auto move = [&](gfx::LisaObjectDescriptor& d) {
         d.position = {i32(r.pos_x), i32(r.pos_y), i32(r.pos_z)};
+        if (timing.active && &d == &car.shadow) {
+            const auto height = r.pos_y - r.ground_y;
+            auto project = [height](double v) {
+                const auto projected = v + height;
+                return projected < 0 || projected > 50000 ? 28000 : i32(projected);
+            };
+            d.position = {std::abs(r.ground_y) > 2500 ? 0 : project(r.pos_x), i32(r.ground_y),
+                          project(r.pos_z)};
+        }
         d.parameter = {angle(r.pitch), angle(r.yaw), angle(r.roll)};
         if (lisa.update_object_spatial_grid(d)) return true;
         load_error = "vehicle outside track grid";

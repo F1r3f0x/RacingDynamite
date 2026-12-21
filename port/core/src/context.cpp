@@ -171,6 +171,12 @@ std::string EngineContext::to_trace_json(u64 tick, std::string_view site, u64 el
                 write_f64(os, r.grip);
                 os << ",\"speed\":";
                 write_f64(os, world.physics[i].speed);
+                const auto& vehicle = world.scene.vehicles.at(i);
+                os << ",\"body_y\":" << vehicle.body.position[1]
+                   << ",\"shadow_y\":" << vehicle.shadow.position[1];
+                os << ",\"ground_y\":";
+                write_f64(os, r.ground_y);
+                os << ",\"airborne\":" << r.airborne << ",\"landing\":" << r.landing_impact;
             }
             if (i < world.wheel_surfaces.size())
                 os << ",\"section\":" << r.road_section_index << ",\"lap_gate\":" << r.lap_gate;

@@ -27,6 +27,7 @@ namespace rd {
 
 // Naturally aligned runtime structs (NO #pragma pack(1) — avoids UBSan & ARM alignment traps).
 struct RacerState {
+    void integrate_vertical(f64 previous_ground);
     u8 shift_latch = 0;
     i32 shift_counter = 0;
     f64 grip = 0.4, wheel_angle = 0;
