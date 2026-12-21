@@ -2,6 +2,7 @@
 #define RD_CORE_FORMATS_PERSISTENCE_FORMATS_HPP
 
 #include <array>
+#include <rd/core/formats/ghost_capture.h>
 #include <rd/core/types.hpp>
 #include <span>
 #include <string>
@@ -74,11 +75,7 @@ struct BtzSettings {
 bool load_btz_settings(std::span<const u8> data, BtzSettings& out);
 std::vector<u8> save_btz_settings(const BtzSettings& settings);
 
-struct GstCaptureRecord {
-    i16 x = 0, y = 0, z = 0;
-    i16 pitch = 0, heading = 0, roll = 0;
-    i16 progress = 0;
-};
+using GstCaptureRecord = RdCaptureRecord;
 
 struct GstGhost {
     i16 car = 0;

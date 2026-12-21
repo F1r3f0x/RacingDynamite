@@ -30,7 +30,7 @@ namespace rd {
 
 // Naturally aligned runtime structs (NO #pragma pack(1) — avoids UBSan & ARM alignment traps).
 struct RacerState {
-    formats::GstCaptureRecord capture_pose(u32 sections) const;
+    RdCaptureCar capture_car() const;
     void damp_body();
     void ease_body_angles();
     f64 previous_dx = 0, previous_dz = 0;
@@ -464,6 +464,7 @@ struct RaceReplay {
     bool advance_opponent(gfx::LisaSystem& lisa, double elapsed, bool limit);
     const formats::GstCaptureRecord* opponent_pose() const;
     std::vector<formats::GstCaptureRecord> captured;
+    void capture(const RacerState& racer, i32 sections, double elapsed, bool limit);
     std::size_t next = 0;
     bool draw = false;
 };

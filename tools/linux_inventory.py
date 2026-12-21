@@ -704,7 +704,7 @@ REVIEWS = {
     'Race_UpdateWeatherGeometry': ('partial', 'race/weather.cpp', 'weather lightning'),
     'Race_UpdateWeatherBounds': ('partial', 'race/scene.cpp', 'weather scene'),
     'Race_ResetVehicleToRoad': ('partial', 'race/recovery.cpp', 'recovery'),
-    'Race_CaptureGhostFrame': ('partial', 'race/replay.cpp', 'capture'),
+    'Race_CaptureGhostFrame': ('verified', 'port/ghost_capture.py', 'capture save_trial rival test_phase7_timing.cpp'),
     'Race_UpdateGhostMotion': ('partial', 'race/replay.cpp', 'ghost rival'),
     'Race_SaveGhostAndStandings': ('partial', 'race/replay.cpp', 'save_trial'),
     'Race_UpdateVehicleObjects': ('partial', 'race/replay.cpp', 'lean'),
@@ -811,7 +811,8 @@ def inventory():
     from port.weather_c import FUNCTIONS as weather_c
     from port.pause_c import FUNCTIONS as pause_c
     from port.obstacle_math import FUNCTIONS as obstacle_math
-    extracted = set(obstacle_math) | set(weather_c) | set(pause_c)
+    from port.ghost_capture import FUNCTIONS as ghost_capture
+    extracted = set(ghost_capture) | set(obstacle_math) | set(weather_c) | set(pause_c)
     cmake = (ROOT / 'port/CMakeLists.txt').read_text()
     cmake_owners = re.findall(r'^\s*\.\./decomp/src/(\w+)\.c$', cmake, re.M)
     if sorted(C_OWNERS) != sorted(cmake_owners):

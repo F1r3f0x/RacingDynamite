@@ -28,7 +28,7 @@ else()
 endif()
 
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
-foreach(unit obstacle_math weather_c pause_c shade_c viewport_c race_joystick race_display)
+foreach(unit obstacle_math weather_c pause_c shade_c viewport_c race_joystick race_display ghost_capture)
     set(owner race)
     if(unit STREQUAL "viewport_c")
         set(owner race_viewport)
@@ -57,6 +57,7 @@ add_library(rd_core STATIC
     viewport_c.c
     race_joystick.c
     race_display.c
+    ghost_capture.c
     ../decomp/src/color.c
     ../decomp/src/random.c
     ../decomp/src/race_torque_builder.c

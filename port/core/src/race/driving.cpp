@@ -460,9 +460,8 @@ bool RaceWorldState::step_drivers(gfx::LisaSystem& lisa, input::InputState& keys
                     std::abs(double(model.wheels[2].offset_x)));
             if (!dispatch_ai(i)) return false;
         }
-        if (settings.game_mode == 2 && timing.countdown == -1 && !timing.trial_limit &&
-            timing.elapsed >= 0 && replay.captured.size() < formats::kGstRecordCount && !racers.empty())
-            replay.captured.push_back(racers.front().capture_pose(u32(track.sequence.size())));
+        if (settings.game_mode == 2 && timing.countdown == -1 && !racers.empty())
+            replay.capture(racers.front(), i32(track.sequence.size()), timing.elapsed, timing.trial_limit);
     }
     if (timing.countdown == -1 && !replay.opponent.records.empty() &&
         !replay.advance_opponent(lisa, timing.elapsed, timing.trial_limit)) {

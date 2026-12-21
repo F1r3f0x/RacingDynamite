@@ -2,24 +2,20 @@
 #include <cmath>
 #include <rd/core/engine.hpp>
 #include <rd/core/gfx/color.hpp>
-#include <rd/core/math/scalar_math.hpp>
 
 namespace rd {
-// Race_CaptureGhostFrame stores the low sixteen bits after truncation.
-formats::GstCaptureRecord RacerState::capture_pose(u32 sections) const {
-    auto angle = [](double v) {
-        return i16(i32(normalize_angle_radians(v) * 1024));
-    };
-    const auto node = road_section_index < 0 ? 0u - u32(road_section_index) : u32(road_section_index);
-    auto progress = u32(completed_laps) * (sections + 10);
-    if (i32(node) < i32(sections / 4) || lap_gate) progress += node;
-    return {i16(i32(pos_x - 25600)),
-            i16(i32(pos_y + (wrecked ? 5000 : 0))),
-            i16(i32(pos_z - 25600)),
-            angle(pitch),
-            angle(yaw),
-            angle(roll),
-            i16(progress)};
+RdCaptureCar RacerState::capture_car() const {
+    return {pos_x, pos_y, pos_z, pitch, yaw, roll, wrecked, road_section_index, completed_laps, lap_gate};
+}
+
+void RaceReplay::capture(const RacerState& racer, i32 sections, double elapsed, bool limit) {
+    // A full vector represents the disabled cursor after its first wrap.
+    if (captured.size() >= formats::kGstRecordCount) return;
+    RdCaptureCursor cursor{static_cast<i32>(captured.size()), 0};
+    const auto car = racer.capture_car();
+    captured.emplace_back();
+    rd_capture_frame(&car, sections, elapsed, limit, captured.data(), &cursor);
+    if (!cursor.disabled) captured.resize(cursor.index);
 }
 
 formats::GstGhost RaceWorldState::record_trial() const {

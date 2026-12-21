@@ -1,5 +1,6 @@
 #include <iomanip>
 #include <iostream>
+#include <limits>
 #include <rd/core/context.hpp>
 #include <stdexcept>
 
@@ -203,12 +204,30 @@ int main(int argc, char** argv) {
         }
         return std::cin.eof() ? 0 : 1;
     }
+    if (argc == 2 && std::string_view(argv[1]) == "--capture-gates") {
+        std::vector<RdCaptureRecord> records(formats::kGstRecordCount);
+        const RdCaptureCar car{25601, 2, 25603, 0, 0, 0, 0, -7, 2, 1};
+        int limit, index, elapsed;
+        while (std::cin >> index >> limit >> elapsed) {
+            if (index < 0 || index >= int(records.size())) return 1;
+            RdCaptureCursor cursor{index, 0};
+            records[index] = {11, 12, 13, 14, 15, 16, 17};
+            rd_capture_frame(&car, 179, elapsed == 2 ? std::numeric_limits<double>::quiet_NaN() : elapsed,
+                             limit, records.data(), &cursor);
+            const auto& a = records[index];
+            std::cout << cursor.index << ' ' << cursor.disabled << ' ' << a.x << ' ' << a.y << ' ' << a.z
+                      << ' ' << a.pitch << ' ' << a.heading << ' ' << a.roll << ' ' << a.progress << '\n';
+        }
+        return std::cin.eof() ? 0 : 1;
+    }
     if (argc == 2 && std::string_view(argv[1]) == "--capture") {
         RacerState r;
-        u32 sections;
+        RaceReplay replay;
+        i32 sections;
         while (std::cin >> sections >> r.pos_x >> r.pos_y >> r.pos_z >> r.pitch >> r.yaw >> r.roll >>
                r.wrecked >> r.road_section_index >> r.completed_laps >> r.lap_gate) {
-            const auto a = r.capture_pose(sections);
+            replay.capture(r, sections, 0, false);
+            const auto& a = replay.captured.back();
             std::cout << a.x << ' ' << a.y << ' ' << a.z << ' ' << a.pitch << ' ' << a.heading << ' '
                       << a.roll << ' ' << a.progress << '\n';
         }
@@ -217,7 +236,7 @@ int main(int argc, char** argv) {
     if (argc == 2 && std::string_view(argv[1]) == "--standings") {
         int n, nodes, game, ghost;
         double elapsed;
-        formats::GstCaptureRecord record;
+        formats::GstCaptureRecord record{};
         while (std::cin >> n >> nodes >> game >> elapsed >> ghost >> record.progress) {
             if (n < 1 || n > 8 || nodes < 1 || nodes > 4096) return 1;
             RaceWorldState w;
@@ -250,16 +269,28 @@ int main(int argc, char** argv) {
     car.pos_z = 25598.125;
     car.completed_laps = 1;
     car.road_section_index = -16;
-    auto pose = car.capture_pose(40);
+    w.replay.capture(car, 40, 0, false);
+    auto pose = w.replay.captured.back();
     check(pose.x == 1 && pose.y == 15 && pose.z == -1 && pose.progress == 50);
     car.lap_gate = 1;
-    pose = car.capture_pose(40);
+    w.replay.captured.clear();
+    w.replay.capture(car, 40, 0, false);
+    pose = w.replay.captured.back();
     check(pose.progress == 66);
-    w.replay.captured.push_back(pose);
+
     formats::GstGhost exported;
     check(formats::load_gst_ghost(w.export_trial(), exported));
     check(exported.records.front().progress == 66 && exported.records.back().progress == 0 &&
           exported.records.back().x == pose.x && w.replay.captured.size() == 1);
+    w.replay.captured.resize(formats::kGstRecordCount - 1);
+    w.replay.capture(car, 40, -1, false);
+    w.replay.capture(car, 40, 1, true);
+    check(w.replay.captured.size() == formats::kGstRecordCount - 1);
+    w.replay.capture(car, 40, 1, false);
+    car.pos_x = 25700;
+    w.replay.capture(car, 40, 2, false);
+    check(w.replay.captured.size() == formats::kGstRecordCount &&
+          w.replay.captured.front().x == 1 && w.replay.captured.back().x == 1);
     w.racers.clear();
     w.racers.resize(2);
     w.track.sequence.resize(40);

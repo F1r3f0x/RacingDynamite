@@ -1,4 +1,5 @@
 """Compare Windows ghost capture words and round-trip a live Canada trial."""
+from itertools import product
 import json
 import os
 from pathlib import Path
@@ -21,11 +22,20 @@ def compare_words():
     cpu = Uc(UC_ARCH_X86, UC_MODE_32)
     cpu.mem_map(pe.OPTIONAL_HEADER.ImageBase, pe.OPTIONAL_HEADER.SizeOfImage)
     cpu.mem_write(pe.OPTIONAL_HEADER.ImageBase, pe.get_memory_mapped_image())
-    cpu.mem_map(0x900000, 0x40000)
+    cpu.mem_map(0x900000, 0x80000)
     car, buffer = 0x920000, 0x930000
     for addr, value in [(0x5daffc, car), (0x563d7c, buffer), (0x552f54, 0), (0x563c60, 0)]:
         cpu.mem_write(addr, struct.pack('<I', value))
     cpu.mem_write(0x5285d8, struct.pack('<d', 100))
+
+    def step():
+        cpu.mem_write(STACK, struct.pack('<I', STOP))
+        cpu.reg_write(UC_X86_REG_ESP, STACK)
+        cpu.reg_write(UC_X86_REG_FPTAG, 0xffff)
+        cpu.reg_write(UC_X86_REG_FPCW, 0x27f)
+        cpu.emu_start(0x445c10, STOP, count=50000)
+        assert cpu.reg_read(UC_X86_REG_EIP) == STOP
+
     rng = random.Random(72)
     rows = []
     for i in range(512):
@@ -41,18 +51,36 @@ def compare_words():
             cpu.mem_write(car+off, struct.pack('<d', angle))
         for off, value in zip((0x354, 0x364, 0x374, 0x378), flags, strict=True):
             cpu.mem_write(car+off, struct.pack('<i', value))
-        cpu.mem_write(STACK, struct.pack('<I', STOP))
-        cpu.reg_write(UC_X86_REG_ESP, STACK)
-        cpu.reg_write(UC_X86_REG_FPTAG, 0xffff)
-        cpu.reg_write(UC_X86_REG_FPCW, 0x27f)
-        cpu.emu_start(0x445c10, STOP, count=50000)
-        assert cpu.reg_read(UC_X86_REG_EIP) == STOP
+        step()
     lines = subprocess.check_output([BIN/'rd_timing_tests', '--capture'],
                                     input='\n'.join(rows), text=True).splitlines()
     expected = struct.iter_unpack('<7h', cpu.mem_read(buffer, len(rows)*14))
     for i, (ref, line) in enumerate(zip(expected, lines, strict=True)):
         assert ref == tuple(map(int, line.split())), (i, ref, line)
     print(f'Matched all seven words for {len(rows)} Windows capture records')
+
+    # Retain a nonzero sentinel so a skipped write is distinguishable from zeros.
+    cpu.mem_write(car, bytes(0x380))
+    cpu.mem_write(car, struct.pack('<3d', 25601, 2, 25603))
+    cpu.mem_write(car + 0x364, struct.pack('<i', -7))
+    cpu.mem_write(car + 0x374, struct.pack('<ii', 2, 1))
+    cpu.mem_write(0x5287f8, struct.pack('<i', 179))
+    rows, expected = [], []
+    for index, limit, elapsed in product((0, 1, 21598, 21599), (0, 1, 2), (-1, 0, 1, 2)):
+        rows.append(f'{index} {limit} {elapsed}')
+        for addr, value in [(0x552f54, index), (0x5530b8, 0), (0x563c60, limit)]:
+            cpu.mem_write(addr, struct.pack('<i', value))
+        cpu.mem_write(0x5285d8, struct.pack('<d', float('nan') if elapsed == 2 else elapsed))
+        slot = buffer + index * 14
+        cpu.mem_write(slot, struct.pack('<7h', *range(11, 18)))
+        step()
+        expected.append(struct.unpack('<ii7h', cpu.mem_read(0x552f54, 4) +
+                                      cpu.mem_read(0x5530b8, 4) + cpu.mem_read(slot, 14)))
+    lines = subprocess.check_output([BIN/'rd_timing_tests', '--capture-gates'],
+                                    input='\n'.join(rows), text=True).splitlines()
+    for row, ref, line in zip(rows, expected, lines, strict=True):
+        assert ref == tuple(map(int, line.split())), (row, ref, line)
+    print(f'Matched Windows capture gates, cursor and disabled flag in {len(rows)} cases')
 
 
 def trial(folder):
