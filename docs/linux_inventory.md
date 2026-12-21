@@ -86,7 +86,7 @@ stay out of the C++ system include path.
 | [menu.c](../decomp/src/menu.c) | [Settings](../port/core/src/menu/settings.cpp) and [controls](../port/core/src/menu/controls.cpp) | [The adapter](../port/menu_reset.py) supplies per-engine storage, unaligned writes via memcpy and a file deletion recorder. [Reset replay](../port/tests/replay_reset.py) compares all 1,431 bytes, the Escape flag and ordered filenames with Windows across 320 cases. The callback comparison stops at File_Delete. |
 | [race.c](../decomp/src/race.c) | [Live ghost recording](../port/core/src/race/replay.cpp) | [The adapter](../port/ghost_capture.py) supplies the racer, capture array and cursor to Race_CaptureGhostFrame. [Capture replay](../port/tests/replay_capture.py) checks 512 Windows poses and 48 cases covering skipped writes, unordered time and cursor wrap. A full buffer disables further recording. |
 | [menu.c](../decomp/src/menu.c) | [Panel drawing](../port/core/src/gfx/menu_panel.cpp) | [The adapter](../port/menu_panels.py) compiles the original node traversal, joins, fills and color remapping. The glyph loop uses native-width addresses. [Panel replay](../port/tests/replay_menu_panels.py) compares 202 complete indexed layers against Windows, including nonzero backgrounds, reversed node order and borders crossing scanlines. |
-| [font.c](../decomp/src/font.c) and [menu.c](../decomp/src/menu.c) | [Font system](../port/core/src/gfx/font_system.cpp) | [The adapter](../port/font_scan.py) extracts the slot initialization, menu spacing, width and aligned glyph loops. It uses bounded strings, skips bytes below the glyph range and passes 32-bit atlas IDs to the renderer. General text routines remain partial for inputs outside ordinary game labels. |
+| [font.c](../decomp/src/font.c) and [menu.c](../decomp/src/menu.c) | [Font system](../port/core/src/gfx/font_system.cpp) | [The adapter](../port/font_scan.py) extracts the slot lifecycle, LFT parser, menu spacing, width and aligned glyph loops. It uses bounded strings, skips bytes below the glyph range and passes 32-bit atlas IDs to the renderer. General text routines remain partial for inputs outside ordinary game labels. |
 | [input.c](../decomp/src/input.c) | [pause.cpp](../port/core/src/race/pause.cpp) | [The joystick adapter](../port/race_joystick.py) extracts the pause and retry branches. [Controller replay](../port/tests/replay_race_joystick.py) checks selection, latches, prompts, music mode, screen clearing and credit decisions. Linux handles CD playback and framebuffer storage. |
 | [race_viewport.c](../decomp/src/race_viewport.c) | [camera.cpp](../port/core/src/race/camera.cpp) and [engine.cpp](../port/core/src/engine.cpp) | [The adapter](../port/viewport_c.py) extracts parts of the viewport routine, replacing Windows memory offsets with named fields. [Video modes](../port/tests/replay_video_modes.py) compares the resulting projection, fills and divider with Windows. The full routine remains partial. |
 | [race.c](../decomp/src/race.c) | [checkpoints.cpp](../port/core/src/race/checkpoints.cpp) | [obstacles](../port/tests/replay_obstacles.py) compares 444 impacts, 444 misses and subsequent flight against the original. [The build step](../port/obstacle_math.py) selects the polygon, sign, impulse and reflection bodies, using thread-local contact storage. Clang evaluates polygon expressions in double precision. The comparison uses Clang on x86-64. |
@@ -226,6 +226,21 @@ compare the complete 320×100 temporary layer and the whole indexed screen,
 including pixels outside the shaded region. The test covers all six
 languages, three resolutions, both prompts and four pause selections. The
 test does not compare the underlying 3D scene or weather palette timing.
+
+The [font replay](../port/tests/replay_fonts.py) compares all 30 slot records,
+diagnostics, ordered sprite descriptors and releases after 42 Windows calls.
+It covers the 19 retail LFT files, slot exhaustion, reuse, shutdown, restart,
+a missing file and invalid signatures and versions. MINI.LFT and SMALL.LFT
+store signed widths of −6 and −14 for lowercase j. The descriptor retains
+the source offset for these glyphs. Unload clears the active flag but leaves
+metrics and handle IDs intact. Initialization resets six fields per slot.
+
+Parser and unload verification covers independent, complete file buffers and
+active slots. Linux bounds pixel reads and skips duplicate releases of inactive
+slots. The replay substitutes file services, atlas IDs and the Windows process
+cleanup registry. The native graphics tests exercise the real Linux atlas
+and short buffers. Initialization, shutdown and file loading remain partial
+at the platform boundary.
 
 Windows keeps eight system fonts across race transitions. Menu_InitMenuData
 sets proportional advances and zero extra spacing for slots 0 through 9.

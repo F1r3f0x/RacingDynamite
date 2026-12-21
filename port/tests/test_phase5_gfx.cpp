@@ -588,6 +588,23 @@ void test_font_system(const std::filesystem::path& data_root) {
     assert(ctx.sprites.page_count() == 0);
     assert(ctx.sprites.non_empty_bucket_count() == 0);
     assert(ctx.sprites.free_handle_count() == kSpriteHandleCount);
+    assert(ctx.fonts.parse(ctx.sprites, {}) == -1);
+    assert(ctx.fonts.file_error_line == 1050);
+    std::array<u8, 2124> short_file{'L', 'F', 'T', 0, 100, 0};
+    short_file[10] = 8;
+    std::memset(short_file.data()+12, 255, 224*4);
+    std::memset(short_file.data()+12, 0, 4);
+    short_file[1676] = 8;
+    assert(ctx.fonts.parse(ctx.sprites, short_file) == 0);
+    assert(ctx.fonts.unload(ctx.sprites, 0) == 1);
+    assert(ctx.fonts.load(vfs, ctx.sprites, lft_files[0]) == 0);
+    assert(ctx.fonts.load(vfs, ctx.sprites, lft_files[1]) == 1);
+    assert(ctx.fonts.unload(ctx.sprites, 0) == 1);
+    const auto free_before = ctx.sprites.free_handle_count();
+    assert(ctx.fonts.unload(ctx.sprites, 0) == 1);
+    assert(ctx.sprites.free_handle_count() == free_before);
+    assert(ctx.fonts.shutdown(ctx.sprites) == 1);
+    assert(ctx.sprites.free_handle_count() == kSpriteHandleCount);
     ctx.sprites.shutdown();
     ctx.surfaces.shutdown();
     std::puts("[PASS] FontSystem (all 19 retail .LFT files, width, alignment & rendering)");
@@ -689,7 +706,50 @@ static int dump_resources(const char* root) {
     return 0;
 }
 
+static int dump_fonts() {
+    struct Capture {
+        const u8* data = nullptr;
+        u32 serial = 0;
+    } capture;
+    FontSystem fonts{};
+    RdFontRuntime rt{fonts.fonts.data(), &fonts.initialized, &fonts.file_error_line, &capture,
+        [](void* context, i32 w, i32 h, i32 stride, const u8* pixels) {
+            auto& c = *static_cast<Capture*>(context);
+            if (!pixels) std::abort();
+            const u32 event[] = {++c.serial, u32(w), u32(h), u32(stride), u32(pixels-c.data)};
+            std::fwrite(event, sizeof(event), 1, stdout);
+            return c.serial;
+        },
+        [](void*, u32 id) { std::fwrite(&id, 4, 1, stdout); }};
+    u32 op, arg;
+    while (std::fread(&op, 4, 1, stdin)) {
+        if (!std::fread(&arg, 4, 1, stdin)) return 1;
+        int result;
+        switch (op) {
+        case 0x456180: result = rd_font_init(&rt); break;
+        case 0x456210: result = rd_font_shutdown(&rt); break;
+        case 0x456470:
+            if (arg >= kMaxFonts) return 1;
+            result = rd_font_unload(&rt, arg);
+            break;
+        case 0x456420: {
+            std::vector<u8> data(arg);
+            if (arg && !std::fread(data.data(), arg, 1, stdin)) return 1;
+            capture.data = arg ? data.data() : nullptr;
+            result = rd_font_load(&rt, capture.data, arg);
+            break;
+        }
+        default: return 1;
+        }
+        const i32 state[] = {result, fonts.initialized, fonts.file_error_line};
+        std::fwrite(state, sizeof(state), 1, stdout);
+        std::fwrite(fonts.fonts.data(), sizeof(FontSlot), kMaxFonts, stdout);
+    }
+    return 0;
+}
+
 int main(int argc, char** argv) {
+    if (argc == 2 && std::string_view(argv[1]) == "--fonts") return dump_fonts();
     if (argc == 2 && std::string_view(argv[1]) == "--pairs") return dump_pairs();
     if (argc == 3 && std::string_view(argv[1]) == "--resources") return dump_resources(argv[2]);
     if (argc == 2 && std::string_view(argv[1]) == "--color") return dump_color();

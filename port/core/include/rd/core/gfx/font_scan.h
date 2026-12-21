@@ -15,7 +15,18 @@ typedef struct {
 } RdFontSlot;
 
 typedef void (*RdGlyphDraw)(void *, uint32_t, int32_t, int32_t);
-void rd_font_init(RdFontSlot *slots);
+typedef struct {
+    RdFontSlot *slots;
+    int32_t *initialized, *error;
+    void *context;
+    uint32_t (*create)(void *, int32_t width, int32_t height, int32_t stride, const uint8_t *pixels);
+    void (*release)(void *, uint32_t);
+} RdFontRuntime;
+int rd_font_init(RdFontRuntime *);
+int rd_font_unload(RdFontRuntime *, int id);
+int rd_font_shutdown(RdFontRuntime *);
+int rd_font_parse(RdFontRuntime *, const uint8_t *data, size_t size);
+int rd_font_load(RdFontRuntime *, const uint8_t *data, size_t size);
 void rd_font_menu(RdFontSlot *slots);
 int rd_font_width(const RdFontSlot *slots, int id, const char *text, size_t length, int *error);
 int rd_font_draw(const RdFontSlot *slots, int id, const char *text, size_t length,

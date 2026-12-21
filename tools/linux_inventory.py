@@ -247,11 +247,11 @@ REVIEWS = {
     'Gfx_Shutdown': ('partial', 'gfx/surface_system.cpp', 'test_phase5_gfx.cpp'),
     'Gfx_SetPaletteNative': ('partial', 'gfx/surface_system.cpp', 'test_phase5_gfx.cpp'),
     'Gfx_PresentSurfaceNative': ('partial', 'gfx/surface_system.cpp', 'test_phase5_gfx.cpp'),
-    'Font_InitSystem': ('partial', 'port/font_scan.py', 'test_phase5_gfx.cpp pause_pixels'),
-    'Font_Shutdown': ('partial', 'gfx/font_system.cpp', 'test_phase5_gfx.cpp'),
-    'Font_Parse': ('partial', 'gfx/font_system.cpp', 'test_phase5_gfx.cpp'),
-    'Font_Load': ('partial', 'gfx/font_system.cpp', 'test_phase5_gfx.cpp'),
-    'Font_Unload': ('partial', 'gfx/font_system.cpp', 'test_phase5_gfx.cpp'),
+    'Font_InitSystem': ('partial', 'port/font_scan.py', 'fonts test_phase5_gfx.cpp pause_pixels'),
+    'Font_Shutdown': ('partial', 'port/font_scan.py', 'fonts test_phase5_gfx.cpp'),
+    'Font_Parse': ('verified', 'port/font_scan.py', 'fonts test_phase5_gfx.cpp'),
+    'Font_Load': ('partial', 'port/font_scan.py', 'fonts test_phase5_gfx.cpp'),
+    'Font_Unload': ('verified', 'port/font_scan.py', 'fonts test_phase5_gfx.cpp'),
     'Font_GetTextWidth': ('partial', 'port/font_scan.py', 'test_phase5_gfx.cpp pause_pixels'),
     'Font_DrawText': ('partial', 'port/font_scan.py', 'test_phase5_gfx.cpp pause_pixels'),
     'Game_InitFonts': ('partial', 'menu/draw.cpp', 'test_phase5_gfx.cpp pause_pixels'),
@@ -817,6 +817,7 @@ def inventory():
     from port.cd_transport import FUNCTIONS as cd_transport
     from port.lightmap_c import FUNCTIONS as lightmap
     from port.menu_script import FUNCTIONS as script
+    from port.font_scan import FUNCTIONS as fonts
     from port.menu_widgets import FUNCTIONS as widgets
     from port.menu_panels import FUNCTIONS as menu_panels
     from port.menu_transition import FUNCTIONS as transitions
@@ -828,7 +829,7 @@ def inventory():
     extracted = preview.union({'Menu_PlaySound', 'Race_DrawPlayerHud', 'Race_InitHudAssets',
                                'Race_UpdateVehicleVisualEffects', 'Race_UpdateResultsUi', 'Race_DrawSpeedometer',
                                'Race_RenderViewportFrame', 'Race_ResetState'},
-                              session, script, widgets, resources, cd_transport, lightmap, keyboard, banks, clocks, transitions,
+                              session, script, widgets, fonts, resources, cd_transport, lightmap, keyboard, banks, clocks, transitions,
                               menu_panels, ghost_capture, obstacle_math, weather_c, pause_c)
     cmake = (ROOT / 'port/CMakeLists.txt').read_text()
     cmake_owners = re.findall(r'^\s*\.\./decomp/src/(\w+)\.c$', cmake, re.M)

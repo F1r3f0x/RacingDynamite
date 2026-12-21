@@ -18,7 +18,7 @@ inline constexpr std::size_t kFontGlyphCount = 224;
 using FontSlot = RdFontSlot;
 
 struct FontSystem {
-    bool initialized = false;
+    i32 initialized = 0;
     i32 file_error_line = 0;
     std::array<FontSlot, kMaxFonts> fonts{};
     std::array<i32, 8> system_fonts{};
