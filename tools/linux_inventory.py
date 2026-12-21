@@ -20,6 +20,26 @@ GROUPS = {
     'network': 'network network_transport',
 }
 REVIEWS = {
+    'WinMain': ('partial', 'port/apps/racing_dynamite/main.cpp', 'sdl'),
+    'Game_PostClose': ('partial', 'port/apps/racing_dynamite/main.cpp', 'sdl'),
+    'Game_WindowProc': ('partial', 'port/backends/sdl3/sdl_backend.cpp', 'test_sdl.cpp sdl'),
+    'Game_GetTime': ('partial', 'port/backends/sdl3/sdl_backend.cpp', 'test_sdl.cpp sdl'),
+    'Game_SetPalette': ('partial', 'port/backends/sdl3/sdl_backend.cpp', 'test_sdl.cpp sdl'),
+    'Game_InitSubsystems': ('partial', 'engine.cpp', 'startup sdl'),
+    'Game_ShutdownSubsystems': ('partial', 'engine.cpp', 'startup sdl'),
+    'Game_InitGame': ('partial', 'engine.cpp', 'startup sdl'),
+    'Game_ShutdownGame': ('partial', 'engine.cpp', 'startup sdl'),
+    'Game_InitResources': ('partial', 'engine.cpp', 'startup sdl'),
+    'Game_InitState': ('partial', 'engine.cpp', 'startup sdl'),
+    'Game_CleanupResources': ('partial', 'engine.cpp', 'startup sdl'),
+    'Game_ProcessFrame': ('partial', 'engine.cpp', 'startup full_races'),
+    'Game_StateDispatcher': ('partial', 'engine.cpp', 'startup full_races'),
+    'Timer_GetDeltaTime': ('partial', 'engine.cpp', 'startup full_races'),
+    'Game_SetDisplayResolution': ('partial', 'engine.cpp', 'video_modes sdl'),
+    'Game_SetDisplayLowRes': ('partial', 'engine.cpp', 'video_modes sdl'),
+    'Game_InitViewGradientTable': ('partial', 'gfx/transition.cpp', 'wave'),
+    'Game_ProcessNetworkHostEvents': ('missing', 'NullNetworkTransport', ''),
+    'Game_ProcessCDPrompt': ('missing', 'engine.cpp', ''),
     'Menu_InitBackground': ('partial', 'gfx/menu_panel.cpp', 'menu_panels'),
     'Menu_ClearBackgroundNodes': ('partial', 'gfx/menu_panel.cpp', 'menu_panels'),
     'Menu_FreeBackgroundNodes': ('partial', 'gfx/menu_panel.cpp', 'menu_panels'),
@@ -810,12 +830,15 @@ def inventory():
                 raise ValueError(row)
             seen.add(row['rva'])
             name = row['symbol_name']
-            status, target, tests = 'unreviewed', group, ''
             if name in REVIEWS:
                 status, target, tests = REVIEWS[name]
                 reviewed.add(name)
             elif group == 'network':
-                status, target = 'missing', 'NullNetworkTransport'
+                status, target, tests = 'missing', 'NullNetworkTransport', ''
+            else:
+                raise ValueError(f'Missing Linux review for {name}')
+            if status not in {'partial', 'missing', 'unverified', 'verified'}:
+                raise ValueError((name, status))
             base = ROOT if target.startswith('port/') else ROOT / 'port/core/src'
             if target != 'NullNetworkTransport' and not (base / target).exists():
                 raise ValueError(target)

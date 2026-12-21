@@ -12,6 +12,19 @@ Test names resolve to `port/tests/replay_NAME.py`. Names ending in `.cpp`
 are native test files in `port/tests/`. A related test exercises the
 subsystem and may cover only a subset of each routine.
 
+## First review of all 803 functions
+
+The initial review found 583 partial correspondences, 211 missing equivalents
+and nine unverified mappings. These counts include stubs and platform-specific
+helpers. They cannot estimate playability or the percentage of work left.
+The inventory now fails on a missing review. Network routines share a single
+missing transport entry until they have individual implementations.
+
+At startup the Linux engine probes the disc and initializes the menu directly.
+Windows also has a CD prompt state. Compare missing media, replacement media,
+close events and relaunch. The transition code computes the visible gradient
+per row in place of the Windows startup table.
+
 ## Foundation and asset handling
 
 [Memory pools](../port/core/src/foundation/memory_pool.cpp) implement a
