@@ -172,6 +172,42 @@ void results() {
 } // namespace
 
 int main(int argc, char** argv) {
+    if (argc == 2 && std::string_view(argv[1]) == "--loading") {
+        struct Frames : hal::IVideoOutput {
+            bool set_mode(u32, u32) override { return true; }
+            void present(const hal::FrameView& view) override {
+                check(view.width == 320 && view.height == 200 && view.pixels.size() == 64000);
+                std::cout.write(reinterpret_cast<const char*>(view.pixels.data()), view.pixels.size());
+            }
+        } video;
+        int track, language;
+        if (!(std::cin >> track >> language)) return 1;
+        headless::FixedStepClock clock(16);
+        headless::PosixCaseInsensitiveVfs files("build/port-assets/data");
+        EngineContext ctx;
+        ctx.services.video = &video;
+        ctx.services.clock = &clock;
+        ctx.services.vfs = &files;
+        Engine game(ctx);
+        check(game.init());
+        ctx.menu.values[24][0] = language;
+        formats::GstGhost ghost;
+        ghost.track = track;
+        ghost.records.resize(formats::kGstRecordCount);
+        check(game.start_trial(formats::save_gst_ghost(ghost)));
+        check(ctx.world.settings.language_id == unsigned(language));
+        auto width = ctx.world.loading.label_width;
+        for (int i = 0; i < 2; ++i) {
+            clock.advance();
+            check(game.tick());
+        }
+        check(ctx.game.in_race && ctx.world.loading.top.empty() && ctx.world.timing.updates == 0);
+        auto& layer = ctx.menu_graphics.panel_layer;
+        std::cout.write(reinterpret_cast<const char*>(layer.data()), layer.size());
+        std::cout << width;
+        game.shutdown();
+        return 0;
+    }
     if (argc == 2 && std::string_view(argv[1]) == "--menu-panels") {
         headless::PosixCaseInsensitiveVfs files("build/port-assets/data");
         std::vector<u8> tiles;

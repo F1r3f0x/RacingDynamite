@@ -49,6 +49,7 @@ bool load_menu(EngineContext& ctx) {
         g.fonts[i] = ctx.fonts.load(fs, ctx.sprites, paths[i]);
         if (g.fonts[i] < 0) return false;
         ctx.fonts.fonts[g.fonts[i]].is_proportional = 1;
+        ctx.fonts.fonts[g.fonts[i]].extra_spacing = 0;
     }
     ctx.world.load_error.clear();
     g.ready = true;
@@ -65,9 +66,13 @@ std::string_view choice(std::string_view values, int index) {
 }
 } // namespace
 
+bool Engine::prepare_menu() {
+    return ctx_.menu_graphics.ready || (ctx_.services.vfs && load_menu(ctx_));
+}
+
 bool Engine::draw_menu(u32 elapsed_ms) {
     auto& g = ctx_.menu_graphics;
-    if (!g.ready && !load_menu(ctx_)) return false;
+    if (!prepare_menu()) return false;
     auto& m = ctx_.menu;
     auto page = m.active_page;
     auto& surface = ctx_.primary_surface;
@@ -200,7 +205,7 @@ bool Engine::draw_menu(u32 elapsed_ms) {
         constexpr int order[] = {1, 2, 3, 6, 4, 0, 5};
         blit(g.tracks, 115, 99, order[m.selected_item], 194, 87);
     }
-    if (m.pending_callback || ctx_.game.race_load_stage) {
+    if (m.pending_callback) {
         const double progress = std::max(0., (28.8 - m.transition_time) * 1.7361111111111112 - 10.);
         if (!gfx::draw_wave(pixels, 320, 200, g.shade, gfx::Wave::menu, progress)) return false;
     }

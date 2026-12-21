@@ -49,7 +49,10 @@ private:
     bool prepare_raster();
     bool render_grid();
     bool advance_replay();
-    bool start_race(const formats::BtzSettings& settings);
+    bool prepare_menu();
+    bool prepare_loading(RaceWorldState& world, const std::string& base);
+    void draw_loading(RaceWorldState& world, int progress);
+    bool start_race(const formats::BtzSettings& settings, bool viewer = false);
     void update_cd_position();
     EngineContext& ctx_;
     bool initialized_ = false;

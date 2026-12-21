@@ -2,7 +2,7 @@
 #include <rd/core/engine.hpp>
 
 namespace rd {
-bool Engine::start_race(const formats::BtzSettings& s) {
+bool Engine::start_race(const formats::BtzSettings& s, bool viewer) {
     constexpr i32 sequence[] = {0, 1, 2, 3, 4, 0, 0, 3, 2, 0, 4, 1, 5, 0,
                                 4, 3, 5, 1, 0, 2, 6, 5, 0, 4, 6, 2, 1, 3};
     constexpr std::string_view names[] = {"CANADA",  "USA",     "CARIB", "BRAZIL",
@@ -45,7 +45,10 @@ bool Engine::start_race(const formats::BtzSettings& s) {
     if (!fs || !fs->read_file(base + ".PLC", bytes) || !formats::load_plc_file(bytes, track.placements) ||
         !track.placements.object_count)
         return fail(base + ".PLC");
+    if (!viewer && !prepare_loading(world, base)) return false;
+    draw_loading(world, 5);
     track.attributes = formats::unpack_plc_segments(track.placements);
+    draw_loading(world, 12);
     if (!fs->read_file(base + ".MSH", track.meshes)) return fail(base + ".MSH");
     formats::MshSubmesh mesh;
     for (const auto& obj : track.placements.objects) {
@@ -54,11 +57,13 @@ bool Engine::start_race(const formats::BtzSettings& s) {
         if (obj.submesh_offset < 0 || !formats::parse_msh_submesh(track.meshes, obj.submesh_offset, mesh))
             return fail(base + ".MSH");
     }
+    draw_loading(world, 18);
     if (!fs->read_file(base + ".TRI", bytes) || !formats::load_tri_file(bytes, track.road) ||
         track.road.chunks.empty())
         return fail(base + ".TRI");
     if (!fs->read_file(base + ".SRF", bytes) || !formats::load_srf_file(bytes, track.surface))
         return fail(base + ".SRF");
+    draw_loading(world, 25);
     if (!fs->read_file(base + ".POS", bytes) ||
         !formats::load_pos_file(bytes, track.placements.object_count, track.animations))
         return fail(base + ".POS");
@@ -69,6 +74,7 @@ bool Engine::start_race(const formats::BtzSettings& s) {
             return fail(base + ".POS");
         formats::prepare_pos_cyclic_deltas(stream);
     }
+    draw_loading(world, 30);
     world.animation_start = ctx_.platform.last_frame_time_ms;
     ctx_.world = std::move(world);
     ctx_.game.num_racers = s.num_racers;

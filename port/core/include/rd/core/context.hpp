@@ -426,7 +426,14 @@ struct RaceSounds {
     u32 ghost_voice = 0;
 };
 
+struct RaceLoading {
+    std::vector<u8> top;
+    int label_width = 0;
+    int split(int progress) const;
+};
+
 struct RaceWorldState {
+    RaceLoading loading;
     struct Results {
         std::array<bool, 2> published{};
         int page = 0, selection = 0, fade = 100;

@@ -158,7 +158,7 @@ bool Engine::start_replay(std::span<const u8> bytes, bool draw) {
     s.num_racers = 1;
     s.track_index = recording.track;
     s.player_car_ids[0] = recording.car;
-    if (!start_race(s)) return false;
+    if (!start_race(s, true)) return false;
     auto& w = ctx_.world;
     w.replay.ghost = std::move(recording);
     w.replay.draw = draw;

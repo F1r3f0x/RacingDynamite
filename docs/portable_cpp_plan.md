@@ -454,6 +454,28 @@ before publishing `race_setup` in the trace. That frame shows the menu
 roster at loading stage 1. The next tick assigns opponents and initializes
 vehicles and scene objects at stage 2. Neither stage marks the race as running.
 
+#### Track loading screen
+
+The [loading compositor](../port/core/src/race/loading.cpp) uses the track
+PIC, COL and PAN files with the corner sprites and emblem from N_SYSGFX.PIC.
+It builds two versions of the loading label with MENUBKG.DAT and the system
+fonts. Each update restores the picture behind the label and shifts the
+boundary between its blue and red versions. The renderer presents the
+initial frame twice and then the original 18 progress values through 100.
+The portable loader groups these presentations around its own stages.
+They consume no extra simulation ticks. Standalone GST playback skips
+the loading screen.
+
+```sh
+python ../run-build-scratch.py -- uv run --frozen python -B port/tests/replay_loading.py
+```
+
+The test supplies the live initial screen, measured label width and label
+layer to the original Windows progress routine and its two shade blits.
+It compares 126 full indexed frames across seven tracks and six languages.
+This covers progress updates. The initial screen composition and display
+durations still need an independent Windows comparison.
+
 #### Road construction
 
 The [portable road builder](../port/core/src/race/road.cpp) runs on a fresh

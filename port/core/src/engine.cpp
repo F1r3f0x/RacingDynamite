@@ -159,19 +159,33 @@ bool Engine::tick() {
         ctx_.game.menu_state = 1;
     }
     if (ctx_.game.race_load_stage == 2 && ctx_.world.replay.ghost.records.empty()) {
+        draw_loading(ctx_.world, 75);
         if (!prepare_raster()) return false;
+        draw_loading(ctx_.world, 78);
+        draw_loading(ctx_.world, 81);
         if (ctx_.services.audio && !ctx_.world.load_sounds(*ctx_.services.vfs, ctx_.mixer)) return false;
         ctx_.world.begin_countdown(ctx_.platform);
+        draw_loading(ctx_.world, 84);
+        draw_loading(ctx_.world, 90);
+        draw_loading(ctx_.world, 95);
+        draw_loading(ctx_.world, 100);
+        ctx_.world.loading = {};
         ctx_.game.race_load_stage = 0;
         ctx_.game.in_race = 1;
         ctx_.game.state_flag = 0;
     }
     if (ctx_.game.race_load_stage == 1) {
+        draw_loading(ctx_.world, 34);
+        draw_loading(ctx_.world, 40);
         if (!ctx_.services.vfs || !ctx_.world.setup_vehicles(*ctx_.services.vfs)) {
             ctx_.world.load_error = "CARS/CARS.PLC or CARS/CARS.MSH";
             return false;
         }
+        draw_loading(ctx_.world, 46);
+        draw_loading(ctx_.world, 52);
+        draw_loading(ctx_.world, 60);
         if (!ctx_.world.setup_scene(*ctx_.services.vfs, ctx_.lisa, ctx_.primary_surface.palette)) return false;
+        draw_loading(ctx_.world, 70);
         ctx_.game.race_load_stage = 2;
     }
     if (!ctx_.world.replay.ghost.records.empty() && !advance_replay()) return false;
@@ -231,14 +245,16 @@ bool Engine::tick() {
                 menu.pending_callback = 0;
             }
         }
-        if (ctx_.services.vfs && !ctx_.intro.elapsed && !menu.exit_requested && !draw_menu(ctx_.platform.last_frame_time_ms - previous)) return false;
+        if (ctx_.services.vfs && !ctx_.intro.elapsed && !menu.exit_requested && !ctx_.game.race_load_stage &&
+            !draw_menu(ctx_.platform.last_frame_time_ms - previous))
+            return false;
         if (menu.exit_requested) {
             ctx_.platform.native_stage = 2;
             ctx_.game.menu_state = 0;
             return false;
         }
     }
-    if (ctx_.services.video) {
+    if (ctx_.services.video && ctx_.world.loading.top.empty()) {
         hal::FrameView view{};
         view.width = static_cast<u32>(ctx_.primary_surface.width);
         view.height = static_cast<u32>(ctx_.primary_surface.height);
