@@ -2028,13 +2028,22 @@ python ../run-build-scratch.py -- sh -ec '
 ```
 
 The [backend](../port/backends/sdl3/sdl_backend.cpp) expands palette entries
-into a streaming RGBA texture. Both modes fill the same 4:3 rectangle with
+into a streaming RGBA texture. All three race modes fill the same 4:3 rectangle with
 letterboxing on wider displays. The main thread keeps up to 2,048 stereo
 frames queued at 44.1 kHz so the audio device can consume music and effects
 without concurrent access to the engine. Keyboard input uses physical scan
 codes. The first two controllers supply X/Y and two buttons. Choose the
 control device in the player settings. The left stick uses a 4,096-unit
 dead zone. Menu navigation uses the keyboard.
+
+[Presentation replay](../port/tests/replay_presentation.py) runs the native
+game on a private Xwayland display with the SDL software renderer. Run
+`python ../run-build-scratch.py -- uv run --frozen python -B port/tests/replay_presentation.py`
+with xdotool and ImageMagick's import installed. The test pauses a trial,
+takes F12 captures at all three resolutions and checks the RGB window
+contents at 960×720, 960×600, 800×720 and 640×480, including black bars.
+It checks the path from the indexed game frame to the window. Independent
+Windows comparisons are still needed for the original frame composition.
 
 Use `--no-intro` to omit the six CDP clips, `--race-ghost FILE` to start a
 live GST trial or `--ticks N` to stop after a bounded run. For live inspection
