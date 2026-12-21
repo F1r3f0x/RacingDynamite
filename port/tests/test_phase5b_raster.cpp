@@ -77,8 +77,9 @@ void texture_comparison() {
     struct Case {
         u32 opcode, expected;
     };
+    // The opcode 21 checksum uses the Windows handler with its x87 precision change.
     constexpr Case cases[] = {{17, 2751680649u}, {18, 3151222167u}, {22, 2428978692u},
-                              {7, 2627754773u},  {20, 2939597192u}, {21, 397630047u}};
+                              {7, 2627754773u},  {20, 2939597192u}, {21, 2373826724u}};
     for (auto [op, expected] : cases) {
         // Seed 351235 includes a flat top exactly on a scanline at frame 595.
         const bool perspective = op == 20 || op == 21;

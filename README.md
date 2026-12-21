@@ -13,6 +13,10 @@ Racing Dynamite is a pure C port of the Windows version of *Ignition* (1997). Th
 | Gameplay smoke testing | **In progress** | Earlier paired runs completed a Championship race (`fafe6a2`, `3144784`) and loaded an original `.GST` ghost (`82515167`); full parity at current `HEAD` remains open. See [Windows gameplay smoke tests](docs/game_smoke.md). |
 | Build & contract verification | **Verified** | Full staged pre-commit hook qualifies all 803 functions via VC4.2 `/TC` compilation, full link, and 448 differential/native replays (`project_bytes` ~79.4%, `fixture_bytes` ~27.5%). |
 
+The [portable C++ graphics tests](docs/portable_cpp_plan.md#fixed-camera-windows-replay)
+can compare indexed frames and palettes against the Windows rasterizer on all seven
+retail tracks using local assets and the authenticated executable.
+
 ## Roadmap
 
 1. **Gameplay & parity verification at current `HEAD`** ([`docs/game_smoke.md`](docs/game_smoke.md))

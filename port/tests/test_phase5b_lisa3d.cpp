@@ -2,6 +2,7 @@
 #include <algorithm>
 #include <cmath>
 #include <filesystem>
+#include <fstream>
 #include <iostream>
 #include <rd/core/context.hpp>
 #include <rd/core/formats/palette_lut.hpp>
@@ -9,6 +10,7 @@
 #include <rd/core/foundation/vfs_file.hpp>
 #include <rd/core/gfx/color.hpp>
 #include <stdexcept>
+#include <string_view>
 
 namespace {
 using namespace rd;
@@ -405,9 +407,32 @@ struct TrackVideo final : hal::IVideoOutput {
     }
 };
 
-void retail_tracks() {
+// Optional input for the original Windows rasterizer replay. Emit logical
+// packet fields in draw order, never host pointers or padded structs.
+void export_frame(std::ostream& out, const LisaSystem& s, const SurfaceState& surface, const char* track,
+                  u32 pass) {
+    out << track << ' ' << pass << ' ' << s.draw_commands.size() << '\n';
+    for (auto index : s.draw_commands) {
+        const auto& p = s.raster_packet_storage.at(index);
+        CHECK(p.sheet == 0 && p.mip == 0 && p.expanded_slot == -1);
+        out << p.opcode << ' ' << p.page_offset << ' ' << int(p.lookup);
+        for (auto v : p.vertices)
+            out << ' ' << v.x << ' ' << v.y << ' ' << v.depth;
+        for (auto coord : p.uv)
+            out << ' ' << coord;
+        out << '\n';
+    }
+    for (auto c : surface.palette)
+        out << c.r << c.g << c.b;
+    for (auto pixel : surface.pixels)
+        out << pixel;
+    CHECK(out.good());
+}
+
+void retail_tracks(std::ofstream& replay) {
     const std::filesystem::path root = "build/port-assets/data";
     if (!std::filesystem::is_directory(root)) {
+        CHECK(!replay.is_open());
         std::cout << "Skipping retail tracks (assets absent)\n";
         return;
     }
@@ -473,8 +498,8 @@ void retail_tracks() {
                                  3626466094u,
                                  653,
                                  1794642435u,
-                                 {2127097276u, 1014512438u},
-                                 {3128542613u, 4033036280u}},
+                                 {3868290447u, 1014512438u},
+                                 {966671108u, 4033036280u}},
                                 {"USA",
                                  174437,
                                  59,
@@ -482,8 +507,8 @@ void retail_tracks() {
                                  3448319374u,
                                  92,
                                  2158610440u,
-                                 {2912413658u, 3139010094u},
-                                 {3742258022u, 893234723u}}};
+                                 {301896669u, 3139010094u},
+                                 {2407117360u, 893234723u}}};
     for (auto track : tracks) {
         const auto base = std::string("LEVELS/") + track.name + "/" + track.name;
         std::vector<u8> bytes;
@@ -539,7 +564,7 @@ void retail_tracks() {
         }
         CHECK(sorted == track.sorted);
         // Replay the same placements with perspective enabled and disabled.
-        // Expected frames come from the C handlers given each ordered packet stream.
+        // replay_lisa.py checks these frames against the original Windows handlers.
         CHECK(s.init_rasterizer_tables(320, 200));
         TrackVideo video;
         std::vector<u8> col;
@@ -571,6 +596,7 @@ void retail_tracks() {
             CHECK(surfaces.present(engine.primary_surface, &video, back) == 1);
             CHECK(video.frames == pass + 1 && video.indexed == track.frames[pass]);
             CHECK(video.rgb == track.rgb[pass]);
+            if (replay.is_open()) export_frame(replay, s, engine.primary_surface, track.name, pass);
         }
         s.flatten_depth_buckets();
         CHECK(s.draw_commands.empty());
@@ -579,7 +605,13 @@ void retail_tracks() {
 }
 } // namespace
 
-int main() {
+int main(int argc, char** argv) {
+    std::ofstream replay;
+    if (argc != 1) {
+        CHECK(argc == 3 && std::string_view(argv[1]) == "--export-replay");
+        replay.open(argv[2], std::ios::binary);
+        CHECK(replay.is_open());
+    }
     lifecycle();
     camera_and_culling();
     transform_cases();
@@ -587,5 +619,9 @@ int main() {
     mixed_sheet_batches();
     billboard_and_shadow_pixels();
     texture_cache();
-    retail_tracks();
+    retail_tracks(replay);
+    if (replay.is_open()) {
+        replay.close();
+        CHECK(replay.good());
+    }
 }

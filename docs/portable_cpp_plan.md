@@ -198,7 +198,8 @@ packet fields against an independent integer calculation. The [primitive rasteri
 accepts either that list or a sequence of manual packets. It supports clears,
 points, lines and untextured triangles (0–2, 11–13, 15–16 and 19). The
 [framebuffer tests](../port/tests/test_phase5b_raster.cpp) use 1,024 deterministic
-48×32 frames per opcode with expected checksums from the C handlers. These
+48×32 frames per opcode with expected checksums from the C handlers except
+for opcode 21, which uses the original Windows rasterizer. These
 include the shaded triangle's single rightmost pixel on an inverted final span.
 A narrow clear fills just the clipped width to avoid the original block counter
 underflow. Invalid dimensions fail initialization.
@@ -211,15 +212,34 @@ The renderer rejects missing pages and zero perspective depths, skips samples
 outside short texture pages and clamps flat tops to the viewport. Equal-Y
 perspective triangles draw nothing.
 
-The retail fixture also checks 320×200 indexed and RGB checksums for each
-track with perspective enabled and disabled. The expected values come from
-replaying the C++ packet streams through the host-compiled C handlers and
-applying the raw RGB triples from each track's COL file. These fixed-camera
-tests start with a cleared backbuffer and check the indexed pixels, RGB
-checksums and all 256 palette entries at the video output after
-[SurfaceSystem::present](../port/core/src/gfx/surface_system.cpp#L265).
-Full gameplay comparison still needs Windows captures containing indexed
-pixels and palette bytes for the same scenes.
+#### Fixed-camera Windows replay
+
+With the authenticated Windows executable and extracted retail data under
+`build/port-assets/data`, run these commands from the active checkout.
+
+```sh
+python ../run-build-scratch.py -- sh -ec 'python port/configure_ninja.py --cxx clang++ && ninja -C port/build-san rd_phase5b_tests rd_raster_tests && port/build-san/rd_raster_tests'
+python ../run-build-scratch.py -- uv run --frozen python -B port/tests/replay_lisa.py
+```
+
+The [replay](../port/tests/replay_lisa.py) runs the C++ retail fixture and
+passes each ordered packet list to the original `Lisa_ExecuteRasterCommands`
+under Unicorn. It initializes the Windows tables and binds the track textures
+and lookup tables in emulated memory. For each 320×200 scene it compares every
+pixel after [presentation](../port/core/src/gfx/surface_system.cpp#L265)
+and all 256 RGB triples against the palette prepared by
+`Gfx_SurfaceSetPaletteNative` just before the DirectDraw call. The seven tracks
+run with perspective enabled and disabled. The packet export lives in launcher
+scratch for the duration of the test.
+
+The Windows blended row loop restores the saved x87 control word at
+`0x454467`. The opaque loop reloads the 24-bit setting at `0x4540F8`.
+The portable renderer uses binary64 intermediates after the first sampled
+blended row of each phase, preserving the binary32 spills. This resolves two
+pixel differences on Japan and one on USA. Binary64 approximates x87 extended
+precision. The replay verifies these fixtures only. It shares the C++ scene
+packets and does not cover Windows scene generation, live gameplay or the
+DirectDraw display.
 
 ### Phase 6 — Software Audio Mixer, `ICdAudio` & Input
 - Port `audio_voice_mixer` and portable `audio` core (`mix_frames()`), wire CD state (`Audio_InitCDTracks`, `Audio_CheckCDMediaPresent`, `Audio_SeekCDTrack`) to `ICdAudio` backed by `toc.json` + lossless Tracks `02`–`08`, and port `input` + `joystick` onto `IInputSource` + `IClock`.
