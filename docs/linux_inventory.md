@@ -5,6 +5,9 @@ does not measure Linux completeness. Run `python -B tools/linux_inventory.py`
 for the function inventory. It joins all reconstructed RVAs from the tracked
 Windows records to portable review locations. A directory indicates a subsystem
 to inspect. An address mention is a search hint only. Neither counts as a pass.
+A missing helper means no equivalent was found in its subsystem. It may be
+unused in ordinary play. Confirm reachability before treating it as a player
+defect. For absent functions the review location is where integration belongs.
 Test names resolve to `port/tests/replay_NAME.py`.
 
 ## What the native build uses
@@ -88,6 +91,10 @@ below separate from whole-function credit.
 | 7 | Localized pause, HUD and results | Partial | race/pause.cpp, hud.cpp, results.cpp | pause, panels, dial, boards. Compare full frames and palettes |
 | 7 | Human driving, AI, collision and recovery | Partial | race/driving.cpp, ai.cpp, collisions.cpp | driving, ai, walls, pairs, recovery. Compare complete race trajectories |
 | 7 | Championship, Single Race, Pursue and Time Trial | Partial | race/results.cpp, replay.cpp | full_races, elimination, awards, rival. Compare local solo and split sessions through results and retries |
+| 7 | Animated obstacles, reflected motion and moving sound sources | Missing | race/scene.cpp | The loader registers checkpoints and Doppler sources. Linux does not run the Windows contact and volume updates for these lists. Compare moving obstacles, rebounds, panning and attenuation. |
+| 7 | Crash damage and impact effects | Partial | race/collisions.cpp, race/recovery.cpp | pairs, fragments, recovery and water cover contact and recovery. Impact sparks and palette particles need separate producers and updates. |
+| 7 | Race messages | Missing | race/hud.cpp | Compare notification insertion, expiration, blink, full queue, localized records and split targets. |
+| 7 | Alternate views and telemetry | Partial | race/camera.cpp | views and flyby cover view selection and leaders. Establish when Windows calls the separate mirror and intro-camera routines. Debug coordinate and telemetry overlays are absent. |
 | 7 | Network play | Missing | NullNetworkTransport | Implement host, join, race, disconnect and compare two clients |
 | 8 | Native profile and ghost restart | Partial | apps/racing_dynamite/main.cpp | profile checks edited name, seeded tier, and original ghost. Earn records and ghosts through live driving |
 | 8 | Native window, input and audio | Partial | backends/sdl3 | sdl, joystick, music, sound. Compare presentation, controller handling and mixed output |
