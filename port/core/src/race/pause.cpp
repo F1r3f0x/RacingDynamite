@@ -14,11 +14,19 @@ constexpr const char* labels[6][6] = {
 constexpr const char* answers[] = {"Y/N", "J/N", "S/N", "S/N", "J/N", "O/N"};
 } // namespace
 
-bool Engine::leave_race(bool restart) {
+bool Engine::leave_race(bool restart, bool advance) {
     auto& w = ctx_.world;
-    const auto settings = w.settings;
+    auto settings = w.settings;
+    auto scores = w.results.scores;
+    if (advance) {
+        ++settings.track_index;
+        for (std::size_t i = 0; i < w.racers.size(); ++i) {
+            scores[i] += w.points(i);
+            settings.driver_order[i] = 6 - w.racers[i].finish_position;
+        }
+    }
     auto opponent = std::move(w.replay.opponent);
-    const int credits = ctx_.game.championship_credits - (restart && settings.game_mode == 0);
+    const int credits = ctx_.game.championship_credits - (restart && !advance && settings.game_mode == 0);
     for (auto font : w.hud_fonts)
         if (font >= 0) ctx_.fonts.unload(ctx_.sprites, font);
     ctx_.lisa.free_engine_memory();
@@ -31,6 +39,7 @@ bool Engine::leave_race(bool restart) {
     if (restart) {
         if (!start_race(settings)) return false;
         ctx_.game.championship_credits = credits;
+        ctx_.world.results.scores = scores;
         ctx_.world.replay.opponent = std::move(opponent);
     } else {
         w = {};
@@ -46,6 +55,17 @@ bool Engine::process_pause() {
     auto& w = ctx_.world;
     auto& p = w.pause;
     auto& paused = ctx_.platform.race_paused;
+    auto& result = w.results;
+    using Results = RaceWorldState::Results;
+    if (result.exit != Results::none) return true;
+    const auto language = std::min(5u, w.settings.language_id);
+    if (result.page && !paused && w.settings.game_mode != 0) {
+        if (ctx_.input.key(yes[language]).held)
+            result.exit = Results::retry;
+        else if (ctx_.input.key(49).held || ctx_.input.key(1).held)
+            result.exit = Results::quit;
+        if (result.exit != Results::none) return true;
+    }
     auto held = [&](int key) { return ctx_.input.key(key).held; };
     bool saw = false;
     auto edge = [&](int key) {
@@ -66,7 +86,13 @@ bool Engine::process_pause() {
         else if (first)
             toggle();
     }
-    if ((held(28) || held(156)) && edge(28) && paused) {
+    bool enter = (held(28) || held(156)) && edge(28);
+    if (!paused && result.page && !w.settings.game_mode) {
+        if (enter) w.accept_results(ctx_.game.championship_credits);
+        if (result.page == 7 && (held(200) || held(208)) && edge(held(200) ? 200 : 208))
+            result.selection ^= 1;
+    }
+    if (enter && paused) {
         if (!p.selection) paused = 0;
         if (p.selection == 1 && ctx_.game.championship_credits > 0) p.prompt = 2;
         if (p.selection == 2) p.prompt = 1;
@@ -99,7 +125,6 @@ bool Engine::process_pause() {
             }
         }
     }
-    const auto language = std::min(5u, w.settings.language_id);
     if (p.prompt && held(yes[language])) return leave_race(p.prompt == 2);
     if (p.prompt && held(49)) p.prompt = 0;
     if (!saw) p.last = 0;

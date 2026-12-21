@@ -58,6 +58,22 @@ void run(int scenario, bool dump) {
 }
 } // namespace
 int main(int argc, char** argv) {
+    if (argc == 2 && std::string_view(argv[1]) == "--finish") {
+        int done, split, other;
+        double timer, delta;
+        while (std::cin >> timer >> delta >> done >> split >> other) {
+            RaceWorldState w;
+            w.racers.resize(2);
+            w.racers[0].has_quit_or_finished = done;
+            w.racers[1].has_quit_or_finished = other;
+            w.timing.delta = delta;
+            w.timing.finish = timer;
+            w.settings.game_splitscreen = split;
+            w.update_results();
+            std::cout << std::setprecision(14) << w.timing.finish << ' ' << w.results.page << '\n';
+        }
+        return std::cin.eof() ? 0 : 1;
+    }
     if (argc == 2 && std::string_view(argv[1]) == "--eliminate") {
         int split, n;
         double timer;

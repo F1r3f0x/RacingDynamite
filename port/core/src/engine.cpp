@@ -177,10 +177,16 @@ bool Engine::tick() {
             return false;
         }
         if (ctx_.services.audio) ctx_.world.update_sounds(ctx_.mixer);
-        if (!render_grid()) {
-            ctx_.world.load_error = "starting grid rendering";
+        ctx_.world.update_results();
+        if (!render_grid() || (ctx_.world.results.page && !draw_results())) {
+            ctx_.world.load_error = "race frame rendering";
             return false;
         }
+    }
+    if (ctx_.world.results.fade <= 0) {
+        using Results = RaceWorldState::Results;
+        auto exit = ctx_.world.results.exit;
+        if (!leave_race(exit != Results::quit, exit == Results::advance)) return false;
     }
     if (ctx_.game.menu_state == 1 && !ctx_.game.in_race) {
         auto& menu = ctx_.menu;

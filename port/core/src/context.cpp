@@ -121,6 +121,11 @@ std::string EngineContext::to_trace_json(u64 tick, std::string_view site, u64 el
         os << "]}";
     }
 
+    if (world.results.page) {
+        os << ",\"results\":{\"page\":" << world.results.page
+           << ",\"selection\":" << world.results.selection
+           << ",\"fade\":" << world.results.fade << '}';
+    }
     if (world.timing.active && world.settings.game_mode == 3) {
         os << ",\"pursuit\":{\"remaining\":" << world.pursuit.remaining
            << ",\"last\":" << world.pursuit.last << '}';

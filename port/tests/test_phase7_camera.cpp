@@ -44,9 +44,104 @@ void dump() {
         std::cout << '\n';
     }
 }
+// Inject finishing places after the actual menu and track load. Exercise
+// the same hotkeys, score pages, countdown and scene teardown as live races.
+void results() {
+    headless::FixedStepClock clock(16);
+    headless::HeadlessInputSource input;
+    headless::PosixCaseInsensitiveVfs files("build/port-assets/data");
+    EngineContext ctx;
+    ctx.services.clock = &clock;
+    ctx.services.vfs = &files;
+    ctx.services.input = &input;
+    Engine game(ctx);
+    check(game.init());
+    auto ticks = [&](int count) {
+        for (int i = 0; i < count; ++i) {
+            check(game.tick());
+            clock.advance();
+        }
+    };
+    auto press = [&](u8 key) {
+        input.push_key({key, true});
+        ticks(1);
+        input.push_key({key, false});
+        ticks(3);
+    };
+    for (int i = 0; i < 4; ++i)
+        press(28);
+    ticks(430);
+    auto& w = ctx.world;
+    auto finish = [&](int rank) {
+        check(w.timing.active);
+        for (int i = 0; i < 6; ++i) {
+            auto& car = w.racers[i];
+            car.has_quit_or_finished = 1;
+            car.finish_position = (i + rank - 1) % 6 + 1;
+            car.race_time_snapshot = 120 + car.finish_position;
+        }
+        w.timing.finish = 119;
+        ticks(4);
+        check(w.results.page == 1);
+    };
+    finish(1);
+    press(28);
+    check(w.results.page == 3);
+    press(28);
+    check(w.results.page == 5);
+    press(28);
+    ticks(120);
+    check(w.track.index == 1 && w.results.scores[0] == 10 && w.results.scores[5] == 1);
+    check(w.settings.driver_order[0] == 5 && w.settings.driver_order[5] == 0);
+    check(ctx.game.championship_credits == 3);
+    finish(4);
+    press(28);
+    press(28);
+    check(w.results.page == 7);
+    press(28);
+    ticks(120);
+    check(w.track.index == 1 && w.results.scores[0] == 10 && ctx.game.championship_credits == 2);
+    finish(6);
+    press(28);
+    press(28);
+    press(208);
+    press(28);
+    ticks(120);
+    check(ctx.game.menu_state && !ctx.game.in_race);
+    game.shutdown();
+}
 } // namespace
 
 int main(int argc, char** argv) {
+    if (argc == 1) results();
+    if (argc == 2 && std::string_view(argv[1]) == "--finish-race") {
+        headless::FixedStepClock clock(16);
+        headless::HeadlessInputSource input;
+        headless::PosixCaseInsensitiveVfs files("build/port-assets/data");
+        EngineContext ctx;
+        ctx.services.clock = &clock;
+        ctx.services.vfs = &files;
+        ctx.services.input = &input;
+        Engine game(ctx);
+        check(game.init());
+        // Use the same AI as the opponents to drive the local car. Leave
+        // the normal three-lap gates, timing, collisions and results active.
+        for (int tick = 0; tick < 19000; ++tick) {
+            if (tick < 8) input.push_key({28, tick % 2 == 0});
+            check(game.tick());
+            if (ctx.game.race_load_stage == 1) ctx.world.players.at(0).controller_kind = 1;
+            if (ctx.world.results.page) {
+                auto& player = ctx.world.racers[0];
+                check(player.completed_laps == 3 && player.finish_position > 0);
+                check(ctx.world.timing.finish >= 120 && ctx.world.results.page == 1);
+                std::cout << "Local AI completed three laps at rank " << player.finish_position
+                          << " and reached results at tick " << tick << '\n';
+                return 0;
+            }
+            clock.advance();
+        }
+        return 1;
+    }
     if (argc == 2 && std::string_view(argv[1]) == "--frame") {
         headless::FixedStepClock clock(16);
         headless::HeadlessInputSource input;

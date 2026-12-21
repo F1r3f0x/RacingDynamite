@@ -426,6 +426,16 @@ struct RaceSounds {
 };
 
 struct RaceWorldState {
+    struct Results {
+        int page = 0, selection = 0, fade = 100;
+        std::array<int, 8> scores{};
+        enum Exit { none, quit, retry, advance } exit = none;
+    } results;
+    void update_results();
+    bool qualified() const;
+    bool last_track() const;
+    int points(std::size_t index) const;
+    void accept_results(int credits);
     struct Pause {
         i32 selection = 0, prompt = 0, last = 0;
         std::vector<u8> backdrop;
@@ -457,7 +467,7 @@ struct RaceWorldState {
     bool raycast(const gfx::LisaSystem& lisa, i32 x, i32 y, i32 z);
     bool sample_wheels(const gfx::LisaSystem& lisa, std::size_t racer);
     RaceRasterTables raster;
-    std::array<i32, 7> hud_fonts{-1, -1, -1, -1, -1, -1, -1};
+    std::array<i32, 8> hud_fonts{-1, -1, -1, -1, -1, -1, -1, -1};
     bool camera_shake = false;
     void update_sign(std::size_t index);
     bool update_camera(std::size_t index);

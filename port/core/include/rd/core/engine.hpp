@@ -36,7 +36,8 @@ private:
     bool update_intro(u32 elapsed_ms);
     bool process_pause();
     bool draw_pause();
-    bool leave_race(bool restart);
+    bool leave_race(bool restart, bool advance = false);
+    bool draw_results();
     bool draw_hud(std::size_t index, const gfx::LisaRasterContext& frame);
     bool prepare_raster();
     bool render_grid();

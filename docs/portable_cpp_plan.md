@@ -390,7 +390,7 @@ As in [Menu_InitConfiguration](../decomp/src/menu.c#L13069), loading derives
 laps from the inverse count, limits the difficulty tier and resets the live
 main cursor. Export keeps the saved main choice until entering the main menu.
 After a completed race or quit confirmation, export includes the applied
-settings. Race teardown and automatic saving remain open.
+settings. Local race teardown is implemented. Automatic saving remains open.
 
 ```sh
 python ../run-build-scratch.py -- sh -ec 'python port/configure_ninja.py --cxx clang++ && ninja -C port/build-san rd_headless && uv run --frozen python -B port/tests/replay_settings.py'
@@ -879,7 +879,7 @@ The [turbo replay](../port/tests/replay_turbo.py) compares energy, mode,
 engine force and both velocity components in 220 cases at Windows
 `0x442ec0`. Live runs check launch and standard activation, exhaustion,
 an attempted restart during recharge, full recovery and opponent use.
-Burst sounds and particles remain open.
+Burst sounds play through the mixer. Burst particles remain open.
 
 #### Road signs
 
@@ -926,7 +926,7 @@ python ../run-build-scratch.py -- sh -ec '
 The [panel replay](../port/tests/replay_panels.py) compares 480 gear,
 indicator and countdown updates with Windows and checks live starts
 in solo and split screen. The camera tests check selected pixels on
-both sides. Full pixel comparison, shake offsets and start sounds remain open.
+both sides. Full pixel comparison and shake offsets remain open.
 
 #### Race instruments
 
@@ -1108,6 +1108,36 @@ The longer 24,000-tick run retained the final order after tick 15,952.
 ```sh
 python ../run-build-scratch.py -- uv run --frozen python -B port/tests/replay_elimination.py
 ```
+
+#### Local race results
+
+The results page opens when both local racers (one in solo play) finish
+and the viewport timer reaches 120. The Windows executable advances that
+timer from exactly zero, even though the recovered viewport source uses
+a strict positive test. The [finish test](../port/tests/replay_results.py)
+checks the Windows timer and results call at 64 boundaries, plus four
+split-screen combinations. Two live Pursue runs verify replay and quit.
+
+In a championship, Return advances from times to track points. Finishing
+in the top three qualifies a local player for the next track. The next
+grid reverses the previous finish order, keeps unused retry credits and
+adds 10, 7, 5, 3, 2 or 1 point per driver. On failure, choose Retry
+or Quit. Retrying spends a credit and keeps the previous total.
+
+```sh
+python ../run-build-scratch.py -- sh -ec '
+  port/build-san/rd_camera_tests
+  port/build-san/rd_camera_tests --finish-race
+  uv run --frozen python -B port/tests/replay_results.py
+'
+```
+
+The first test injects finishing positions after a real menu launch to
+exercise score pages, grid reversal, retry and exit. The second assigns
+the computer controller to the local car before grid setup. It completed
+three laps of Canada in third place and reached results at tick 11,656.
+These tests cover the local flow. Results artwork, animated transitions,
+awards, unlocks, complete localization and flyby cameras still need work.
 
 ### Phase 8 — Native Linux SDL3 Backend (Milestone 1B: Playable 1:1 Linux Port)
 - Implement `port/backends/sdl3` and `port/apps/racing_dynamite` targeting host SDL3 (`3.4.22`):

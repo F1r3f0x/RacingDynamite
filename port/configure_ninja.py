@@ -23,6 +23,7 @@ CORE_SRCS = [
     'core/src/race/hud.cpp',
     'core/src/race/sound.cpp',
     'core/src/race/pause.cpp',
+    'core/src/race/results.cpp',
     'core/src/race/dynamics.cpp',
     'core/src/race/ai.cpp',
     'core/src/race/driving.cpp',
