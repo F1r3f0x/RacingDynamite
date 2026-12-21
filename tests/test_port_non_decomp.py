@@ -69,6 +69,33 @@ class NonDecompGateTests(unittest.TestCase):
                 ['README.md', 'docs/note.md', 'tools/new_helper.py', 'tools/standalone.py', 'tools/standalone_sub.py'],
             )
 
+    def test_port_cpp_files_skip_full_rebuild(self):
+        with tempfile.TemporaryDirectory() as td:
+            repo = Path(td) / 'repo'
+            repo.mkdir()
+            _init_repo(repo)
+            for rel, content in {
+                'port/CMakeLists.txt': 'cmake_minimum_required(VERSION 3.22)\n',
+                'port/core/include/rd/core/engine.hpp': 'namespace rd {}\n',
+                'port/core/src/engine.cpp': '// engine\n',
+            }.items():
+                p = repo / rel
+                p.parent.mkdir(parents=True, exist_ok=True)
+                p.write_text(content)
+            _git(repo, 'add', 'port/')
+            tree, copy = _stage_and_copy(repo, td)
+            changed = port_private.non_decomp_paths(repo, 'HEAD', tree, copy)
+            self.assertEqual(
+                sorted(changed),
+                ['port/CMakeLists.txt', 'port/core/include/rd/core/engine.hpp', 'port/core/src/engine.cpp'],
+            )
+            (repo / 'decomp/src/main.c').write_text('int main(void) { return 1; }\n')
+            _git(repo, 'add', 'decomp/src/main.c')
+            second = Path(td) / 'second'
+            second.mkdir()
+            tree2, copy2 = _stage_and_copy(repo, second)
+            self.assertIsNone(port_private.non_decomp_paths(repo, 'HEAD', tree2, copy2))
+
     def test_decomp_tracking_tests_and_gate_tools_require_full_gate(self):
         for rel in (
             'decomp/src/main.c',

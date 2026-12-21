@@ -197,6 +197,24 @@ class StorageFormatTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'Binary'):
                 check_files(self.root, [fixture], fixtures={fixture})
 
+    def test_port_directory_has_dedicated_budget(self):
+        cmake = 'port/CMakeLists.txt'
+        hdr = 'port/core/include/engine.hpp'
+        (self.root/hdr).parent.mkdir(parents=True, exist_ok=True)
+        (self.root/cmake).write_bytes(b'a'*5)
+        (self.root/hdr).write_bytes(b'b'*4)
+        (self.root/'README.md').write_bytes(b'c'*9)
+        with patch('port_check.MAX_TOTAL', 10), patch('port_check.MAX_PORT', 10), \
+                patch('sys.stderr', new_callable=io.StringIO) as err:
+            self.assertEqual(check_files(self.root, [cmake, hdr, 'README.md'], fixtures=set()), 18)
+            self.assertIn('::warning::port uses 9 of 10 bytes', err.getvalue())
+            (self.root/hdr).write_bytes(b'b'*6)
+            with self.assertRaisesRegex(ValueError, 'port'):
+                check_files(self.root, [cmake, hdr, 'README.md'], fixtures=set())
+            (self.root/hdr).write_bytes(b'\x7fELFbad')
+            with self.assertRaisesRegex(ValueError, 'Binary'):
+                check_files(self.root, [cmake, hdr], fixtures=set())
+
 
 class RetentionTests(unittest.TestCase):
     def setUp(self):

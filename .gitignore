@@ -62,8 +62,12 @@ docs/extracted_bitmaps/
 /database/dump.sql
 /database/.dump-*.tmp
 /build/
+/port/build*/
+/port/out/
 /bin/
 /obj/
+compile_commands.json
+*.o
 CMakeCache.txt
 CMakeFiles/
 cmake_install.cmake

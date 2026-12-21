@@ -116,7 +116,7 @@ def non_decomp_paths(root, parent_rev, tree, copy):
     # Quick check before scanning closures: only docs and top-level tools/*.py can ever skip.
     candidate_tools = []
     for rel in changed:
-        if rel.startswith('docs/') or rel in _DOC_FILES:
+        if rel.startswith(('docs/', 'port/')) or rel in _DOC_FILES:
             continue
         if rel.startswith('tools/') and rel.endswith('.py') and rel.count('/') == 1:
             candidate_tools.append(rel)

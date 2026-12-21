@@ -15,12 +15,13 @@ from port_behavior import load_modular_contracts, records
 MAX_FILE = 2_000_000
 MAX_TOTAL = 25_000_000
 MAX_FIXTURES = 20_000_000
+MAX_PORT = 15_000_000
 BASELINE = {'relocation_match': 733, 'different': 70}
 ROOT_FILES = {'.gitattributes','.gitignore','.python-version','AGENTS.md','AUTHORS','README.md',
               'CHANGELOG.md','LICENSE','pyproject.toml','uv.lock'}
-SUFFIXES = {'.py','.md','.c','.cpp','.h','.asm','.json','.jsonl','.sql','.html','.patch',
+SUFFIXES = {'.py','.md','.c','.cpp','.h','.hpp','.inl','.cmake','.asm','.json','.jsonl','.sql','.html','.patch',
             '.wibo','.txt','.sh','.fish','.yml'}
-ROOT_DIRS = {'tools','tests','docs','tracking','decomp','database','.githooks','.github'}
+ROOT_DIRS = {'tools','tests','docs','tracking','decomp','database','port','.githooks','.github'}
 GENERATED = {'docs/dashboard.html','docs/ghidra/functions.md','docs/tracking/windows_inventory.json'}
 
 
@@ -70,6 +71,7 @@ def _fixture_paths(root):
 
 def check_files(root, names, *, fixtures=None):
     total = 0
+    port_bytes = 0
     tests = {}
     for name in names:
         path = Path(name)
@@ -87,19 +89,24 @@ def check_files(root, names, *, fixtures=None):
         total += len(raw)
         if name.startswith('tests/'):
             tests[name] = len(raw)
+        elif name.startswith('port/'):
+            port_bytes += len(raw)
     # Validate tracked paths and payloads before parsing contracts. Only
     # reviewed contract test fixtures get a separate budget in the real gate.
     if fixtures is None:
         fixtures = _fixture_paths(root)
     fixture_bytes = sum(size for name, size in tests.items() if name in fixtures)
-    for label, size, limit in [('project', total - fixture_bytes, MAX_TOTAL),
-                               ('reviewed tests', fixture_bytes, MAX_FIXTURES)]:
+    project_bytes = total - fixture_bytes - port_bytes
+    for label, size, limit in [('project', project_bytes, MAX_TOTAL),
+                               ('reviewed tests', fixture_bytes, MAX_FIXTURES),
+                               ('port', port_bytes, MAX_PORT)]:
         if size > limit:
             raise ValueError(f'Review {label} size budget: {size} bytes exceeds {limit}')
         if size * 100 >= limit * 85:
             print(f'::warning::{label} uses {size:,} of {limit:,} bytes', file=sys.stderr)
-    if total * 100 >= MAX_TOTAL * 85:
-        print(f'Tracked bytes: {total - fixture_bytes:,} project, {fixture_bytes:,} reviewed tests.')
+    if (project_bytes + fixture_bytes) * 100 >= MAX_TOTAL * 85:
+        extra = f', {port_bytes:,} port' if port_bytes else ''
+        print(f'Tracked bytes: {project_bytes:,} project, {fixture_bytes:,} reviewed tests{extra}.')
     return total
 
 
@@ -128,7 +135,7 @@ def budget_report(root, names):
     fixtures = _fixture_paths(root)
     by_bucket = defaultdict(lambda: [0, 0])
     unreferenced_tests = []
-    total = fixture_bytes = 0
+    total = fixture_bytes = port_bytes = 0
     for name in names:
         size = (root / name).stat().st_size
         total += size
@@ -138,11 +145,13 @@ def budget_report(root, names):
         else:
             if name.startswith('tests/'):
                 unreferenced_tests.append((size, name))
+            elif name.startswith('port/'):
+                port_bytes += size
             parts = Path(name).parts
-            bucket = '/'.join(parts[:2]) if parts[0] in ('docs', 'decomp', 'tracking') and len(parts) > 1 else parts[0]
+            bucket = '/'.join(parts[:2]) if parts[0] in ('docs', 'decomp', 'tracking', 'port') and len(parts) > 1 else parts[0]
         by_bucket[bucket][0] += 1
         by_bucket[bucket][1] += size
-    project_bytes = total - fixture_bytes
+    project_bytes = total - fixture_bytes - port_bytes
     unreferenced_tests.sort(reverse=True)
     return dict(
         tracked_files=len(names),
@@ -152,6 +161,9 @@ def budget_report(root, names):
         fixture_bytes=fixture_bytes,
         fixture_limit=MAX_FIXTURES,
         fixture_pct=round(fixture_bytes * 100 / MAX_FIXTURES, 2),
+        port_bytes=port_bytes,
+        port_limit=MAX_PORT,
+        port_pct=round(port_bytes * 100 / MAX_PORT, 2),
         top_directories=[dict(directory=k, files=cnt, bytes=b)
                          for k, (cnt, b) in sorted(by_bucket.items(), key=lambda x: -x[1][1])[:15]],
         unreferenced_test_files=dict(
