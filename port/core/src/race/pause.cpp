@@ -4,6 +4,7 @@
 #include "pause_c.h"
 #include <rd/core/gfx/menu_panel.hpp>
 #include <algorithm>
+#include <rd/core/championship.h>
 #include <rd/core/engine.hpp>
 #include <rd/core/formats/images.hpp>
 
@@ -17,11 +18,12 @@ bool Engine::leave_race(bool restart, bool advance) {
     auto settings = w.settings;
     auto scores = w.results.scores;
     if (advance) {
-        ++settings.track_index;
-        for (std::size_t i = 0; i < w.racers.size(); ++i) {
-            scores[i] += w.points(i);
-            settings.driver_order[i] = 6 - w.racers[i].finish_position;
-        }
+        std::array<i32, 8> places{};
+        if (w.racers.size() > places.size()) return false;
+        for (std::size_t i = 0; i < w.racers.size(); ++i)
+            places[i] = w.racers[i].finish_position;
+        settings.track_index = rd_advance_round(settings.track_index, int(w.racers.size()), places.data(),
+                                                scores.data(), settings.driver_order.data());
     }
     auto opponent = std::move(w.replay.opponent);
     const int credits = ctx_.game.championship_credits;

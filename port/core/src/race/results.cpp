@@ -1,6 +1,7 @@
 #include "shade_c.h"
 #include <algorithm>
 #include <cmath>
+#include <rd/core/championship.h>
 #include <rd/core/engine.hpp>
 #include <rd/core/gfx/menu_panel.hpp>
 
@@ -13,9 +14,7 @@ bool RaceWorldState::last_track() const {
     return settings.track_index >= std::min(6, 4 + settings.difficulty_tier);
 }
 int RaceWorldState::points(std::size_t index) const {
-    constexpr int award[] = {0, 10, 7, 5, 3, 2, 1};
-    int place = racers[index].finish_position;
-    return place > 0 && place <= 6 ? award[place] : 0;
+    return rd_finish_points(racers[index].finish_position);
 }
 
 // The retail viewport advances from exactly zero, including the frame that

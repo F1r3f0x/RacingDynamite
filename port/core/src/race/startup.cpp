@@ -1,10 +1,9 @@
 #include <algorithm>
+#include <rd/core/championship.h>
 #include <rd/core/engine.hpp>
 
 namespace rd {
 bool Engine::start_race(const formats::BtzSettings& s, bool viewer) {
-    constexpr i32 sequence[] = {0, 1, 2, 3, 4, 0, 0, 3, 2, 0, 4, 1, 5, 0,
-                                4, 3, 5, 1, 0, 2, 6, 5, 0, 4, 6, 2, 1, 3};
     constexpr std::string_view names[] = {"CANADA",  "USA",     "CARIB", "BRAZIL",
                                           "AUSTRIA", "ICELAND", "JAPAN"};
     auto fail = [&](std::string reason) {
@@ -20,7 +19,7 @@ bool Engine::start_race(const formats::BtzSettings& s, bool viewer) {
     world.orbit_view = ctx_.menu.codes[5];
     world.pursuit.remaining = s.num_racers;
     auto& track = world.track;
-    track.index = s.game_mode == 0 ? sequence[s.difficulty_tier * 7 + s.track_index] : s.track_index;
+    track.index = s.game_mode == 0 ? rd_course_sequence[s.difficulty_tier * 7 + s.track_index] : s.track_index;
     track.name = names[track.index];
     if (s.game_mode == 2 && s.num_racers == 1 && s.ghost_car_enabled)
         world.replay.opponent = best_trials_[track.index];

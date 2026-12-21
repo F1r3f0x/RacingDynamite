@@ -706,7 +706,7 @@ REVIEWS = {
     'Race_ResetVehicleToRoad': ('partial', 'race/recovery.cpp', 'recovery'),
     'Race_CaptureGhostFrame': ('verified', 'port/ghost_capture.py', 'capture save_trial rival test_phase7_timing.cpp'),
     'Race_UpdateGhostMotion': ('partial', 'race/replay.cpp', 'ghost rival'),
-    'Race_SaveGhostAndStandings': ('partial', 'race/replay.cpp', 'save_trial profile test_sdl.cpp'),
+    'Race_SaveGhostAndStandings': ('partial', 'port/championship.py', 'championship awards split_awards save_trial profile test_sdl.cpp'),
     'Race_UpdateVehicleObjects': ('partial', 'race/replay.cpp', 'lean'),
     'Race_UpdateEngineVoice': ('partial', 'race/sound.cpp', 'sound'),
     'Race_InitSoundSystem': ('partial', 'race/sound.cpp', 'sound'),

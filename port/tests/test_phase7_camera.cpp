@@ -3,6 +3,7 @@
 #include "headless_backend.hpp"
 #include <iomanip>
 #include <iostream>
+#include <rd/core/championship.h>
 #include <rd/core/context.hpp>
 #include <rd/core/engine.hpp>
 #include <rd/core/gfx/transition.hpp>
@@ -316,12 +317,22 @@ void results(int tier = -1, int language = 0, int place = 1, bool split = false,
         return;
     }
     if (tier >= 0) {
+        constexpr int courses[4][7] = {{0, 1, 2, 3, 4}, {3, 2, 0, 4, 1, 5},
+                                      {4, 3, 5, 1, 0, 2, 6}, {5, 0, 4, 6, 2, 1, 3}};
+        constexpr int points[] = {0, 10, 7, 5, 3, 2, 1};
         const int last = std::min(6, 4 + tier);
+        check(ctx.menu.course_count() == last + 1);
         for (int round = 0; round <= last; ++round) {
             check(w.settings.track_index == round && w.settings.difficulty_tier == tier);
             check(w.settings.game_splitscreen == int(split));
             finish(place);
-            check(w.results.scores[0] == round * w.points(0));
+            check(w.track.index == courses[tier][round]);
+            for (int driver = 0; driver < 6; ++driver) {
+                const int rank = w.racers[driver].finish_position;
+                check(rank >= 1 && rank <= 6);
+                check(w.results.scores[driver] == round * points[rank]);
+                if (round) check(w.settings.driver_order[driver] == 6 - rank);
+            }
             press(28);
             press(28);
             press(28);
@@ -352,6 +363,8 @@ void results(int tier = -1, int language = 0, int place = 1, bool split = false,
         check(saved.difficulty_tier == level && int(saved.menu_setting_player_count) == level);
         check(saved.menu_setting_player_mode == (tier == 3 && won));
         check(loaded.available_cars == 7 + tier + won);
+        check(loaded.course_count() == std::min(7, 5 + level));
+        check(ctx.menu.course_count() == loaded.course_count());
         game.shutdown();
         return;
     }
@@ -537,6 +550,19 @@ int main(int argc, char** argv) {
     if ((argc == 5 || argc == 6) && std::string_view(argv[1]) == "--award") {
         results(std::stoi(argv[2]), std::stoi(argv[3]), std::stoi(argv[4]), false, false, 0,
                 argc == 6 ? std::stoi(argv[5]) : 0);
+        return 0;
+    }
+    if (argc == 2 && std::string_view(argv[1]) == "--advance") {
+        int stage;
+        while (std::cin >> stage) {
+            i32 ranks[6], scores[6], order[6]{};
+            for (auto& rank : ranks) check(bool(std::cin >> rank));
+            for (auto& score : scores) check(bool(std::cin >> score));
+            std::cout << rd_advance_round(stage, 6, ranks, scores, order);
+            for (auto score : scores) std::cout << ' ' << score;
+            for (auto slot : order) std::cout << ' ' << slot;
+            std::cout << '\n';
+        }
         return 0;
     }
     if (argc == 2 && std::string_view(argv[1]) == "--unlock") {
