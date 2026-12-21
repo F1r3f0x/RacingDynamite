@@ -588,6 +588,30 @@ Cars stay on the grid after the start signal. Live physics, driver input,
 HUD and finish processing remain open. Standalone ghost playback retains
 its independent one-record-per-tick timing.
 
+#### Wheel surfaces and lap crossings
+
+[Wheel sampling](../port/core/src/race/ground.cpp) reads the SRF cells in
+positive then negative Z order. It scores competing triangles by height,
+gives materials 40 through 79 lower priority and retains the last packet
+on a miss except for the material tag. The [ray comparison](../port/tests/replay_surface.py)
+runs the Windows loader at 0x412670 and the query at 0x412FC0 using the
+retail SRF files and recentered road meshes. All 24,259 sampled packets
+matched on seven tracks, including 14,663 queries with multiple candidates.
+
+```sh
+python ../run-build-scratch.py -- sh -ec 'python port/configure_ninja.py --cxx clang++ && ninja -C port/build-san rd_headless rd_ground_tests rd_scene_tests && port/build-san/rd_ground_tests && uv run --frozen python -B port/tests/replay_surface.py && uv run --frozen python -B port/tests/replay_ghost.py'
+```
+
+Each racer trace includes four wheel materials, the current road section
+and the quarter-track gate. The [ghost test](../port/tests/replay_ghost.py)
+checks the three transitions independently against the recording's progress
+word. For MOOSEJAW.GST they occur at zero-based records 3775, 7828 and
+11448. Wheel rays use the previous pose because Windows samples surfaces
+before integration and capture. GST omits speed, so the replay estimates
+it from successive horizontal positions using 72 captures per simulated
+second. This does not establish exact wheel heights, suspension forces or
+full physics parity. It leaves recorded poses and exported bytes unchanged.
+
 ### Phase 8 — Native Linux SDL3 Backend (Milestone 1B: Playable 1:1 Linux Port)
 - Implement `port/backends/sdl3` and `port/apps/racing_dynamite` targeting host SDL3 (`3.4.22`):
   - Streaming texture converting 8-bit indexed framebuffer + 256-entry RGB palette to `RGBA32` with aspect-correct `4:3` scaling (`320x200` and `640x480`).

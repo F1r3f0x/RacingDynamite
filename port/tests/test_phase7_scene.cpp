@@ -8,7 +8,7 @@ namespace {
 void check(bool ok) {
     if (!ok) throw std::runtime_error("scene setup check failed");
 }
-void run(hal::IFileSystem& fs, int index, int detail, bool dump) {
+void run(hal::IFileSystem& fs, int index, int detail, bool dump, bool rays = false) {
     constexpr std::string_view names[] = {"CANADA",  "USA",     "CARIB", "BRAZIL",
                                           "AUSTRIA", "ICELAND", "JAPAN"};
     RaceWorldState w;
@@ -45,6 +45,25 @@ void run(hal::IFileSystem& fs, int index, int detail, bool dump) {
     gfx::LisaSystem lisa;
     hal::Palette256 palette{};
     check(w.setup_scene(fs, lisa, palette));
+    check(fs.read_file(base + ".SRF", bytes) && formats::load_srf_file(bytes, t.surface));
+    if (rays) {
+        i32 x, y, z;
+        while (std::cin >> x >> y >> z) {
+            check(w.raycast(lisa, x, y, z));
+            const auto& hit = w.ray_result;
+            std::cout << hit.material;
+            for (auto v : hit.normal_or_offset)
+                std::cout << ' ' << v;
+            for (auto& point : hit.vertices)
+                for (auto v : point)
+                    std::cout << ' ' << v;
+            std::cout << ' ' << i32(hit.object.value) << ' ' << hit.section << ' ' << hit.kind << '\n';
+        }
+        return;
+    }
+    check(!w.raycast(lisa, -1024, 0, 0));
+    check(!w.raycast(lisa, 0, 0, 52000));
+    check(w.sample_wheels(lisa, 0));
     check(lisa.textures.sheets.size() >= 9);
     for (int slot = 0; slot < 9; ++slot) {
         auto& sheet = lisa.textures.sheets[slot];
@@ -115,6 +134,9 @@ int main(int argc, char** argv) {
         check(argc == 3);
         int index = std::stoi(argv[1]);
         check(index >= 0 && index < 7);
-        run(fs, index, std::stoi(argv[2]), true);
+        if (std::string_view(argv[2]) == "--rays")
+            run(fs, index, 1, false, true);
+        else
+            run(fs, index, std::stoi(argv[2]), true);
     }
 }

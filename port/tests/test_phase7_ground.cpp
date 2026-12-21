@@ -53,6 +53,49 @@ void dump() {
     }
 }
 
+void laps() {
+    RaceWorldState w;
+    w.track.sequence.resize(40);
+    w.racers.resize(1);
+    w.wheel_surfaces.resize(1);
+    auto& r = w.racers[0];
+    w.settings.game_mode = 2;
+    auto sample = [&](int section) {
+        for (auto& wheel : w.wheel_surfaces[0])
+            wheel.hit.section = section;
+        w.update_lap(0, 100.);
+    };
+    sample(39);
+    sample(0);
+    check(!r.completed_laps);
+    for (int lap = 1; lap <= 3; ++lap) {
+        sample(-10);
+        sample(-30);
+        check(r.lap_gate == 1);
+        sample(20);
+        sample(-30);
+        check(r.lap_gate == 3);
+        sample(-39);
+        r.lap_elapsed = 20. + lap;
+        sample(0);
+        check(r.completed_laps == lap && r.splits[lap - 1] == 20. + lap && r.lap_gate == 0);
+        check(r.has_quit_or_finished == int(lap == 3));
+    }
+    check(w.timing.finish == 0);
+    gfx::LisaSystem lisa;
+    auto& grid = w.track.surface;
+    grid.cell_size_x = grid.cell_size_z = grid.grid_stride_x = grid.grid_stride_z = 1;
+    grid.cells.resize(1);
+    grid.cells[0].table1_count = 1;
+    check(!w.raycast(lisa, 0, 0, 0));
+    grid.table1_indices.push_back(0);
+    check(!w.raycast(lisa, 0, 0, 0));
+    grid.triangles.resize(1);
+    check(!w.raycast(lisa, 0, 0, 0));
+    grid.cells[0].table1_count = 0;
+    check(w.raycast(lisa, 0, 0, 0) && w.ray_result.material == -1);
+}
+
 void sequence() {
     gfx::LisaSystem lisa;
     GroundQuery q;
@@ -83,5 +126,6 @@ void sequence() {
 } // namespace
 int main(int argc, char** argv) {
     sequence();
+    laps();
     if (argc == 2 && std::string_view(argv[1]) == "--dump") dump();
 }

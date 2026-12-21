@@ -27,6 +27,9 @@ def main():
             command.append('--render-ghost')
         subprocess.run(command, check=True)
         frames = set()
+        crossings, recorded = [], []
+        laps = 0
+        stride = None
         with trace.open() as rows:
             records = struct.iter_unpack('<7h', data[10:-2])
             for i, (line, record) in enumerate(zip(rows, records, strict=True)):
@@ -36,8 +39,24 @@ def main():
                 if (row['ghost_record'] != i or row['ghost_position'] != [25600+x, y, 25600+z]
                         or row['ghost_angles'] != rotation):
                     raise ValueError(f'Lisa grid disagrees with GST at record {i}')
+                racer = row['racers'][0]
+                if len(racer['wheel_materials']) != 4:
+                    raise ValueError('incomplete wheel samples')
+                if stride is None:
+                    stride = row['race_setup']['road_steps'] + 10
+                if progress // stride > len(recorded):
+                    recorded.append(i)
+                if racer['laps'] != laps:
+                    if racer['laps'] != laps+1 or racer['lap_gate']:
+                        raise ValueError(f'invalid lap transition at record {i}')
+                    crossings.append(i)
+                    laps = racer['laps']
                 if args.render:
                     frames.add(row['ghost_frame_hash'])
+        if args.ghost == ROOT / 'build/ghosts/original/MOOSEJAW.GST':
+            if len(recorded) != 3 or crossings != recorded:
+                raise ValueError(f'GST lap crossings {recorded} vs wheel crossings {crossings}')
+            print(f'Matched all three lap crossings at records {crossings}')
         if args.render and len(frames) < 2:
             raise ValueError('no frame variation')
         subprocess.run([sys.executable, '-B', ROOT / 'tools/port_ghost_diff.py', args.ghost, out], check=True)

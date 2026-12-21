@@ -1,3 +1,4 @@
+#include <cmath>
 #include <rd/core/context.hpp>
 
 namespace rd {
@@ -106,5 +107,155 @@ bool GroundQuery::run(const gfx::LisaSystem& lisa, Point point, bool wide, i32 m
             result.material = -1; // Other fields survive a miss.
     }
     return true;
+}
+
+// Menu_RaycastSpatialGrid uses SRF byte offsets into the two direction tables.
+// The mesh owner is a Lisa slot, independent of the original PLC placement number.
+bool RaceWorldState::raycast(const gfx::LisaSystem& lisa, i32 x, i32 y, i32 z) {
+    const auto& grid = track.surface;
+    if (grid.cell_size_x <= 0 || grid.cell_size_z <= 0) return false;
+    auto col = x / grid.cell_size_x, row = z / grid.cell_size_z;
+    if (col < 0 || row < 0 || col >= grid.grid_stride_x || row >= grid.grid_stride_z) return false;
+    const auto index = std::size_t(row) * grid.grid_stride_x + col;
+    if (index >= grid.cells.size()) return false;
+    const auto& cell = grid.cells[index];
+    i32 best = 1000000000, best_kind = 79;
+    bool found = false;
+    GroundResult selected;
+    auto scan = [&](const std::vector<i32>& indices, i32 offset, i32 count, bool positive) {
+        if (!count) return true;
+        if (offset < 0 || offset % 4 || count < 0 || std::size_t(offset / 4) + count > indices.size())
+            return false;
+        for (int i = 0; i < count; ++i) {
+            const auto id = std::size_t(indices[offset / 4 + i]);
+            if (id >= grid.triangles.size()) return false;
+            const auto& t = grid.triangles[id];
+            const auto end = add(t.z_base, t.flags_dz);
+            if (positive ? (z < t.z_base || z > end) : (z > t.z_base || z < end)) continue;
+            const auto dz = sub(z, t.z_base);
+            if (x < add(t.x_base, mul(dz, t.slope1) >> 16) || x > add(t.x_base, mul(dz, t.slope2) >> 16))
+                continue;
+            const auto owner = std::size_t(t.object_index());
+            if (t.v_ptr < 0 || t.v_ptr % 42 || owner >= lisa.spatial_objects.size()) return false;
+            const auto& obj = lisa.spatial_objects[owner];
+            auto bytes = obj.binding.mesh;
+            BinaryReader head(bytes);
+            u32 vertices, faces;
+            if (!head.read_u32_le(vertices) || !head.read_u32_le(faces) || vertices > head.remaining() / 12)
+                return false;
+            const u32 face = u16(t.poly_offset) * 4u, start = 8 + vertices * 12;
+            if (face < start || (face - start) % 44 || (face - start) / 44 >= faces ||
+                face + 44 > bytes.size())
+                return false;
+            BinaryReader reader(bytes.subspan(face));
+            i32 header;
+            reader.read_i32_le(header);
+            const auto kind = header >> 16;
+            Triangle v{};
+            for (auto& point : v) {
+                u32 vertex;
+                if (!reader.read_u32_le(vertex) || vertex >= vertices) return false;
+                BinaryReader coords(bytes.subspan(8 + 12 * vertex, 12));
+                for (auto& value : point)
+                    coords.read_i32_le(value);
+            }
+            const auto& pos = obj.position;
+            const auto height = add(pos[1], add(add(v[0][1], v[1][1]), v[2][1]) / -3);
+            const auto delta = sub(height, y);
+            const auto score = delta < 0 ? sub(0, delta) : mul(delta, delta);
+            auto low = [](i32 material) { return material >= 40 && material <= 79; };
+            const bool choose =
+                low(kind) ? (score < best && low(best_kind)) : (score < best || low(best_kind));
+            if (choose) {
+                best = score;
+                best_kind = kind;
+            } else if (found)
+                continue;
+            found = true;
+            const auto normal = plane_normal(v);
+            for (auto& point : v) {
+                point[0] = add(point[0], pos[0]);
+                point[1] = sub(point[1], pos[1]);
+                point[2] = add(point[2], pos[2]);
+            }
+            selected = {kind, normal, v, obj.self, i16(obj.binding.option_b), i16(obj.binding.option_a)};
+        }
+        return true;
+    };
+    if (!scan(grid.table2_indices, cell.table2_offset, cell.table2_count, true) ||
+        !scan(grid.table1_indices, cell.table1_offset, cell.table1_count, false))
+        return false;
+    if (found)
+        ray_result = selected;
+    else
+        ray_result.material = -1;
+    return true;
+}
+
+bool RaceWorldState::sample_wheels(const gfx::LisaSystem& lisa, std::size_t index) {
+    const auto& r = racers.at(index);
+    const auto& bounds = models.at(players.at(index).car_model_id).bounds;
+    const auto c = std::cos(r.yaw), s = std::sin(r.yaw);
+    const double scale = r.speed_metric * 0.004545454545454545 + 1.;
+    wheel_surfaces.resize(racers.size());
+    for (int i = 0; i < 4; ++i) {
+        const double lx = bounds[i >= 2] * 1.1, lz = bounds[(i == 0 || i == 3) ? 2 : 3] * 1.1;
+        const double x = (lx * c - lz * s) * scale + r.pos_x, z = (lz * c + lx * s) * scale + r.pos_z;
+        if (!raycast(lisa, i32(x), i32(r.pos_y + 50), i32(z))) return false;
+        auto& wheel = wheel_surfaces[index][i];
+        wheel.hit = ray_result;
+        const auto& v = wheel.hit.vertices;
+        const auto [nx, ny, nz] = wheel.hit.normal_or_offset;
+        auto delta = [&](int axis) { return double(sub(v[1][axis], v[0][axis])); };
+        double n = nz * (delta(2) - (z - v[0][2])) + nx * (delta(0) - (x - v[0][0])) + delta(1) * ny;
+        if (ny) n /= ny;
+        wheel.height = n + v[0][1];
+        if (track.index == 6 && r.road_section_index > 193 && r.road_section_index < 201 &&
+            std::abs(wheel.height + r.ground_y) >= 5)
+            wheel.height = -r.ground_y;
+    }
+    return true;
+}
+
+// Race_UpdateVehiclePhysics checks each wheel for the finish crossing before
+// it promotes a shared section and advances the three quarter-track gates.
+void RaceWorldState::update_lap(std::size_t index, f64 seconds) {
+    auto& r = racers.at(index);
+    const auto& wheels = wheel_surfaces.at(index);
+    const auto count = i32(track.sequence.size());
+    if (count < 4) return;
+    for (auto& wheel : wheels) {
+        const auto section = wheel.hit.section;
+        if (r.lap_gate == 3 && !section && magnitude(r.last_wheel_section) == count - 1 &&
+            !r.follow_finished) {
+            ++r.completed_laps;
+            r.lap_gate = 0;
+            if (r.completed_laps >= 3 && settings.game_mode != 3) {
+                r.has_quit_or_finished = 1;
+                if (index == 0 || (index == 1 && settings.game_splitscreen)) timing.finish = 0;
+            }
+            r.lap_best = r.lap_elapsed;
+            if (r.completed_laps <= 3) r.splits[r.completed_laps - 1] = r.lap_elapsed;
+            r.lap_start = seconds;
+            if (r.lap_elapsed < timing.track_best) timing.track_best = r.lap_elapsed;
+        }
+        if (section != 10000) r.last_wheel_section = section;
+    }
+    const auto& first = wheels[0].hit;
+    const auto old = r.road_section_index;
+    if (r.airborne != 1 && !r.landing_impact && !r.reset_to_road && wheels[3].hit.material != -1 &&
+        first.section == wheels[1].hit.section && first.material < 100 && first.section != 10000) {
+        r.road_section_index = first.section;
+        r.road_mode = first.kind;
+    }
+    if (old != r.road_section_index) {
+        r.previous_section = old;
+        r.section_ticks = 0;
+    } else if (r.section_ticks < 29)
+        ++r.section_ticks;
+    const auto q = count / 4, position = magnitude(r.road_section_index);
+    if (r.lap_gate < 3 && position >= (r.lap_gate + 1) * q && position < (r.lap_gate + 2) * q) ++r.lap_gate;
+    if (index <= std::size_t(settings.game_splitscreen))
+        scene.weather.update_bounds(index, r.road_section_index);
 }
 } // namespace rd

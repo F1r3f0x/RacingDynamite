@@ -33,6 +33,22 @@ bool Engine::advance_replay() {
     auto& r = w.racers[0];
     auto& car = w.scene.vehicles[0];
     const auto& p = replay.ghost.records[replay.next];
+    // Wheel rays precede integration and capture. Use the previous pose and
+    // estimate its speed from the recorded displacement (GST omits velocity).
+    if (replay.next == 0) {
+        r.pos_x = p.x + 25600;
+        r.pos_y = p.y;
+        r.pos_z = p.z + 25600;
+        r.yaw = p.heading / 1024.;
+    }
+    if (!w.sample_wheels(lisa, 0)) {
+        w.load_error = "ghost wheel surface query";
+        return false;
+    }
+    r.vel_x = p.x + 25600 - r.pos_x;
+    r.vel_y = p.y - r.pos_y;
+    r.vel_z = p.z + 25600 - r.pos_z;
+    r.speed_metric = std::hypot(r.vel_x, r.vel_z) * 72. / 21.76 * 3.6;
     r.pos_x = p.x + 25600;
     r.pos_y = p.y;
     r.pos_z = p.z + 25600;
@@ -58,6 +74,13 @@ bool Engine::advance_replay() {
         w.load_error = "invalid ground mesh";
         return false;
     }
+    // Capture advances once per half-unit of the 36 Hz simulation clock.
+    const double seconds = replay.next / 72.;
+    if (!r.has_quit_or_finished) {
+        r.race_time_snapshot = seconds;
+        r.lap_elapsed = seconds - r.lap_start;
+    }
+    w.update_lap(0, seconds);
     if (replay.draw) {
         // Viewer camera, independent of the Windows live driver camera.
         lisa.camera.position = {r.pos_x - 320 * std::sin(r.yaw), r.pos_y + 124,

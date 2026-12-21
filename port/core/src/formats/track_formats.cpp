@@ -102,12 +102,13 @@ bool load_srf_file(std::span<const u8> data, SrfFile& out) {
         !br.read_i32_le(out.table2_count)) {
         return false;
     }
-    if (out.grid_stride_x <= 0 || out.grid_stride_z <= 0 ||
+    if (out.cell_size_x <= 0 || out.cell_size_z <= 0 || out.grid_stride_x <= 0 || out.grid_stride_z <= 0 ||
         out.triangle_count < 0 || out.table1_count < 0 || out.table2_count < 0) {
         return false;
     }
     const std::size_t cell_count =
         static_cast<std::size_t>(out.grid_stride_x) * static_cast<std::size_t>(out.grid_stride_z);
+    if (cell_count > br.remaining() / 12) return false;
     const std::size_t expected =
         36u + cell_count * 12u +
         static_cast<std::size_t>(out.triangle_count) * 24u +
@@ -138,12 +139,14 @@ bool load_srf_file(std::span<const u8> data, SrfFile& out) {
     for (auto& idx : out.table1_indices) {
         i32 off = 0;
         br.read_i32_le(off);
+        if (off < 0 || off % 24 || off / 24 >= out.triangle_count) return false;
         idx = off / 24;
     }
     out.table2_indices.resize(static_cast<std::size_t>(out.table2_count));
     for (auto& idx : out.table2_indices) {
         i32 off = 0;
         br.read_i32_le(off);
+        if (off < 0 || off % 24 || off / 24 >= out.triangle_count) return false;
         idx = off / 24;
     }
     return true;

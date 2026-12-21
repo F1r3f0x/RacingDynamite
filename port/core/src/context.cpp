@@ -142,7 +142,16 @@ std::string EngineContext::to_trace_json(u64 tick, std::string_view site, u64 el
         for (std::size_t i = 0; i < count; ++i) {
             const RacerState& r = world.racers[i];
             if (i > 0) os << ',';
-            os << "{\"i\":" << i << ",\"pos\":[";
+            os << "{\"i\":" << i;
+            if (i < world.wheel_surfaces.size()) {
+                os << ",\"wheel_materials\":[";
+                for (int j = 0; j < 4; ++j) {
+                    if (j) os << ',';
+                    os << world.wheel_surfaces[i][j].hit.material;
+                }
+                os << ']';
+            }
+            os << ",\"pos\":[";
             write_f64(os, r.pos_x); os << ',';
             write_f64(os, r.pos_y); os << ',';
             write_f64(os, r.pos_z); os << "],\"vel\":[";
@@ -153,6 +162,8 @@ std::string EngineContext::to_trace_json(u64 tick, std::string_view site, u64 el
             os << ",\"gear\":" << r.gear
                << ",\"rpm\":";
             write_f64(os, r.rpm);
+            if (i < world.wheel_surfaces.size())
+                os << ",\"section\":" << r.road_section_index << ",\"lap_gate\":" << r.lap_gate;
             os << ",\"laps\":" << r.completed_laps
                << ",\"rank\":" << r.current_standing_rank
                << '}';

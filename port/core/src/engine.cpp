@@ -166,6 +166,13 @@ bool Engine::tick() {
     }
     if (!ctx_.world.replay.ghost.records.empty() && !advance_replay()) return false;
     if (ctx_.world.timing.active && ctx_.world.advance_clock(ctx_.platform)) {
+        for (std::size_t i = 0; i < ctx_.world.racers.size(); ++i) {
+            if (!ctx_.world.sample_wheels(ctx_.lisa, i)) {
+                ctx_.world.load_error = "wheel surface query";
+                return false;
+            }
+            ctx_.world.update_lap(i, ctx_.world.timing.seconds);
+        }
         ctx_.world.animation_start = ctx_.world.timing.origin_ms;
         if (!ctx_.world.advance_scenery(ctx_.lisa, ctx_.platform.last_frame_time_ms)) {
             ctx_.world.load_error = "animated scenery";

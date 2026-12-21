@@ -47,6 +47,7 @@ struct RacerState {
     f64 turbo_charge = 0.0;
     i32 airborne = 0;
     i32 landing_impact = 0;
+    bool reset_to_road = false;
     i32 gear = 0;
     i32 chassis_material = 0;
     i32 road_section_index = 0;
@@ -55,7 +56,8 @@ struct RacerState {
     i32 has_quit_or_finished = 0;
     i32 turbo_active = 0;
     i32 wrong_way_timer = 0;
-    i32 tracking_gate = 0;
+    i32 tracking_gate = 0, lap_gate = 0;
+    i32 last_wheel_section = 0, previous_section = 0, section_ticks = 0;
 };
 
 struct RacerPhysics {
@@ -340,7 +342,17 @@ struct RaceTiming {
     f64 sample(PlatformState& platform);
 };
 
+struct WheelSurface {
+    GroundResult hit;
+    f64 height = 0;
+};
+
 struct RaceWorldState {
+    void update_lap(std::size_t index, f64 seconds);
+    GroundResult ray_result;
+    std::vector<std::array<WheelSurface, 4>> wheel_surfaces;
+    bool raycast(const gfx::LisaSystem& lisa, i32 x, i32 y, i32 z);
+    bool sample_wheels(const gfx::LisaSystem& lisa, std::size_t racer);
     RaceRasterTables raster;
     bool camera_shake = false;
     bool update_camera(std::size_t index);
