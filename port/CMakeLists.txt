@@ -57,6 +57,13 @@ add_custom_command(OUTPUT results_c.c
         "${CMAKE_CURRENT_BINARY_DIR}/results_c.c"
     DEPENDS results_c.py ../decomp/src/race.c ../decomp/src/race_results_ui.c VERBATIM)
 set_source_files_properties(results_c.c PROPERTIES INCLUDE_DIRECTORIES "${CMAKE_CURRENT_SOURCE_DIR}/core/src/race")
+add_custom_command(OUTPUT finish_hud.c
+    COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/finish_hud.py"
+        "${CMAKE_CURRENT_SOURCE_DIR}/../decomp/src/race_player_hud.c" "${CMAKE_CURRENT_SOURCE_DIR}/../decomp/src/race_viewport.c"
+        "${CMAKE_CURRENT_SOURCE_DIR}/../decomp/src/race.c" "${CMAKE_CURRENT_SOURCE_DIR}/../decomp/src/race_state_reset.c"
+        "${CMAKE_CURRENT_BINARY_DIR}/finish_hud.c"
+    DEPENDS finish_hud.py ../decomp/src/race_player_hud.c ../decomp/src/race_viewport.c
+        ../decomp/src/race.c ../decomp/src/race_state_reset.c VERBATIM)
 add_custom_command(OUTPUT hud_motion.c
     COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/hud_motion.py"
         "${CMAKE_CURRENT_SOURCE_DIR}/../decomp/src/race_player_hud.c" "${CMAKE_CURRENT_SOURCE_DIR}/../decomp/src/race_results_helpers.c"
@@ -93,6 +100,7 @@ add_library(rd_core STATIC
     core/src/audio/sample_banks.cpp
     menu_transition.c
     hud_motion.c
+    finish_hud.c
     pursue_hud.c
     results_c.c
     championship.c

@@ -1,6 +1,7 @@
 #include "../apps/racing_dynamite/profile.hpp"
 #include "../core/src/race/viewport.h"
 #include <algorithm>
+#include <cmath>
 #include "headless_backend.hpp"
 #include <iomanip>
 #include <iostream>
@@ -260,6 +261,33 @@ void results(int tier = -1, int language = 0, int place = 1, bool split = false,
             }
         }
     };
+    if (board == 9) {
+        w.racers[0].finish_position = place;
+        w.racers[0].has_quit_or_finished = 1;
+        w.finish_hud.age[0] = 0;
+        w.begin_finish();
+        ticks(4);
+        check(w.finish_hud.sounded[0] == 1 && w.finish_hud.frames[0] > 0 && w.finish_hud.frames[0] < 25);
+        ticks(60);
+        check(w.finish_hud.frames[0] >= 25 && w.timing.finish < 120 && !w.results.page);
+        const auto& frame = ctx.primary_surface.pixels;
+        std::cout.write(reinterpret_cast<const char*>(frame.data()), frame.size());
+        // Isolate the same atlas entry over a known background for the
+        // transformed Windows renderer comparison.
+        gfx::Renderer2D renderer;
+        std::vector<u8> canvas(320 * 200);
+        check(renderer.configure(canvas.data(), 320, 320, 200, 8));
+        renderer.set_render_lookup(w.raster.panel_lookup.data());
+        for (int step = 1; step <= 25; ++step) {
+            std::ranges::fill(canvas, 37);
+            gfx::SpriteTransform transform{float(step * .04), 0};
+            renderer.draw_sprite(*w.raster.result_sprites, w.raster.finish_panels[place - 1],
+                                 {160 * 256, 100 * 256}, step < 25 ? &transform : nullptr);
+            std::cout.write(reinterpret_cast<const char*>(canvas.data()), canvas.size());
+        }
+        game.shutdown();
+        return;
+    }
     if (board == 7) {
         check(language >= 0 && language < 6 && place >= 0 && place <= 3);
         ctx.game.championship_credits = place;
@@ -468,6 +496,47 @@ void results(int tier = -1, int language = 0, int place = 1, bool split = false,
 } // namespace
 
 int main(int argc, char** argv) {
+    if (argc == 3 && std::string_view(argv[1]) == "--finish-frame") {
+        results(-1, 0, std::stoi(argv[2]), false, false, 9);
+        return 0;
+    }
+    if (argc == 2 && std::string_view(argv[1]) == "--finish-motion") {
+        double timer, delta;
+        int done;
+        while (std::cin >> timer >> delta >> done) {
+            RdFinishHud state{};
+            rd_finish_reset(&state);
+            rd_finish_tick(&state);
+            check(state.age[0] == 0xffffffffu && state.age[1] == 0xffffffffu);
+            for (auto t : state.timers) check(t == 101);
+            state.age[0] = 5;
+            state.age[1] = 120;
+            state.frames[0] = state.frames[1] = 3;
+            rd_finish_advance(&state, timer, delta, done, done);
+            std::cout << state.age[0] << ' ' << state.age[1] << ' ' << state.frames[0] << ' '
+                      << state.frames[1] << '\n';
+        }
+        return 0;
+    }
+    if (argc == 2 && std::string_view(argv[1]) == "--finish-hud") {
+        int player, mode, count, place, done, timer, age, frame, t, sounded;
+        u32 seed;
+        while (std::cin >> player >> mode >> count >> place >> done >> timer >> age >> frame >> t >> sounded >> seed) {
+            RdFinishHud state{};
+            state.age[player] = age;
+            state.frames[player] = frame;
+            state.sounded[player] = sounded;
+            std::ranges::fill(state.timers, t);
+            auto draw = rd_finish_draw(&state, player, mode, count, place, done, timer,
+                                       player * 160, player * 160 + 160, 0, 120, &seed);
+            std::cout << draw.place << ' ' << draw.x << ' ' << draw.y << ' ' << std::lround(draw.scale * 10000)
+                      << ' ' << draw.sound << ' ' << state.sounded[player] << ' ' << seed;
+            for (int i = player * 10; i < player * 10 + 6; ++i)
+                std::cout << ' ' << state.timers[i] << ' ' << state.x[i] << ' ' << state.y[i];
+            std::cout << '\n';
+        }
+        return 0;
+    }
     if (argc == 2 && std::string_view(argv[1]) == "--hud-motion") {
         int x, y, right, bottom, paused;
         u32 seed;

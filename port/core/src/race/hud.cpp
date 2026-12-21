@@ -315,6 +315,18 @@ bool Engine::draw_hud(std::size_t index, const gfx::LisaRasterContext& frame) {
             renderer.draw_sprite(*w.raster.result_sprites, draws[i].sprite, {draws[i].x, draws[i].y});
     }
     w.raster.draw_start(pixels, clip, y0, r);
+    const auto finish = rd_finish_draw(&w.finish_hud, int(index), w.settings.game_mode, int(w.racers.size()),
+                                       r.finish_position, r.has_quit_or_finished, w.timing.finish,
+                                       clip.left, clip.right + 1, y0, bottom, &w.ai_random);
+    if (finish.place) {
+        const gfx::SpriteTransform transform{finish.scale, 0};
+        renderer.draw_sprite(*w.raster.result_sprites, w.raster.finish_panels[finish.place - 1],
+                             {finish.x, finish.y}, finish.scale ? &transform : nullptr);
+        if (finish.sound && ctx_.services.audio) {
+            const int volume = w.spatial_volume(int(r.pos_x), int(r.pos_z), 65536);
+            ctx_.mixer.play(w.sounds.misc(finish.sound), {volume, 22000});
+        }
+    }
     // Race_DrawNotifications draws inside the current player's clip. The original
     // system fonts 6 and 7 occupy slots 7 and 8 after the three instrument fonts.
     const int layout = w.settings.resolution_mode ? 7 : 6;

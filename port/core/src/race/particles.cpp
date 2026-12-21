@@ -478,6 +478,7 @@ bool RaceWorldState::update_emitters(gfx::LisaSystem& lisa, audio::AudioEngine* 
     emitter_accumulator += timing.delta;
     while (emitter_accumulator > 1) {
         --emitter_accumulator;
+        rd_finish_tick(&finish_hud);
         for (auto& racer : racers)
             if (racer.eliminated) racer.elimination_frame = rd_progress_step(racer.elimination_frame);
         for (std::size_t i = 0; i < racers.size(); ++i)

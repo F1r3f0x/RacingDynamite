@@ -35,6 +35,7 @@ void RaceWorldState::reset_racer_timing(u32 now) {
 void RaceWorldState::begin_countdown(PlatformState& p) {
     notifications = {};
     timing = {};
+    rd_finish_reset(&finish_hud);
     timing.sample(p);
     reset_racer_timing(p.last_frame_time_ms);
     timing.active = true;
@@ -179,16 +180,27 @@ int RaceWorldState::update_elimination() {
     pursuit.play_sound = true;
     bool local_done = racers[0].has_quit_or_finished &&
                       (!settings.game_splitscreen || (racers.size() > 1 && racers[1].has_quit_or_finished));
-    if (local_done && timing.finish < 0) timing.finish = 0;
+    if (local_done && timing.finish < 0) {
+        timing.finish = 0;
+        finish_hud.age[0] = finish_hud.age[1] = 0;
+    }
     if (--pursuit.remaining == 1) {
-        for (auto& r : racers)
+        for (std::size_t i = 0; i < racers.size(); ++i) {
+            auto& r = racers[i];
             if (!r.has_quit_or_finished) {
                 r.has_quit_or_finished = 1;
                 r.finish_position = r.current_standing_rank;
-                if (timing.finish < 0) timing.finish = 0;
+                if (timing.finish < 0) {
+                    timing.finish = 0;
+                    if (i < 2) finish_hud.age[i] = 0;
+                }
             }
+        }
     }
-    if (victim == 0 || (victim == 1 && settings.game_splitscreen)) begin_finish();
+    if (victim == 0 || (victim == 1 && settings.game_splitscreen)) {
+        begin_finish();
+        finish_hud.age[victim] = 0;
+    }
     return victim;
 }
 } // namespace rd

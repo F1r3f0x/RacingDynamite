@@ -10,6 +10,7 @@
 #include <rd/core/gfx/color.hpp>
 #include <rd/core/gfx/pursue_hud.h>
 #include <rd/core/gfx/hud_motion.h>
+#include <rd/core/gfx/finish_hud.h>
 #include <rd/core/gfx/menu_preview.h>
 #include <rd/core/gfx/font_system.hpp>
 #include <rd/core/gfx/lisa/lisa_grid.hpp>
@@ -493,7 +494,7 @@ struct RaceRasterTables {
     std::array<gfx::SpriteHandleId, 12> result_cars{};
     std::vector<u8> result_layer;
     gfx::SpriteHandleId credit{}, game_over{};
-    std::array<gfx::SpriteHandleId, 3> trophies{};
+    std::array<gfx::SpriteHandleId, 3> trophies{}, finish_panels{};
     void draw_start(std::span<u8> pixels, gfx::LisaViewport clip, int top, const RacerState& racer) const;
     void draw_gear(std::span<u8> pixels, gfx::LisaViewport clip, const RdHudBounds& bounds, const RacerState& racer) const;
     void draw_panels(std::span<u8> pixels, gfx::LisaViewport clip, const RdHudBounds& bounds, const RacerState& racer) const;
@@ -567,6 +568,7 @@ struct RaceWorldState {
     f32 wave_phase = 0;
     void update_view_zoom(gfx::LisaCamera& camera);
     RaceLoading loading;
+    RdFinishHud finish_hud{};
     struct Results {
         std::array<bool, 2> published{};
         int page = 0, selection = 0, fade = 100;

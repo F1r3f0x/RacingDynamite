@@ -26,6 +26,9 @@ void RaceWorldState::update_results() {
         racers.front().has_quit_or_finished == 1 &&
         (!settings.game_splitscreen || (racers.size() > 1 && racers[1].has_quit_or_finished == 1));
     if (results.cinematic && results.angle == 3) update_finish_leader();
+    rd_finish_advance(&finish_hud, timing.finish, timing.delta,
+                      !racers.empty() && racers[0].has_quit_or_finished == 1,
+                      racers.size() > 1 && racers[1].has_quit_or_finished == 1);
     if (timing.finish >= 0 && timing.finish < 120) timing.finish += timing.delta;
     if (results.exit != Results::none) {
         results.fade = int(results.fade - timing.delta);

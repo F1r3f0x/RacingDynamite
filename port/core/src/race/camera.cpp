@@ -153,7 +153,7 @@ bool Engine::prepare_raster(bool refresh) {
             pixels = std::move(sheet.pixels);
             return true;
         };
-        std::vector<u8> trophies;
+        std::vector<u8> trophies, podium;
         constexpr int sign_pitch[] = {56, 112, 256};
         constexpr const char* signs[] = {"S_SIGNS.PIC", "N_SIGNS.PIC", "H_SIGNS.PIC"};
         if (!load(signs[layout], sign_pitch[layout], sign_pitch[layout], tables.signs) ||
@@ -172,6 +172,16 @@ bool Engine::prepare_raster(bool refresh) {
                 w.load_error = "Pursue overlay sprites";
                 return false;
             }
+        }
+        // Race_InitHudAssets places the three finish panels immediately
+        // after the game-over sprite. The pivot is in 8.8 coordinates.
+        if (!load("N_SYSG_2.PIC", 242, 172, podium)) return false;
+        constexpr int offsets[] = {999, 0x567e, 0x56d7};
+        for (int i = 0; i < 3; ++i) {
+            gfx::SpriteDesc desc{nullptr, 89, 84, 0, podium.data() + (offsets[i] - 0x34e),
+                                 242, 0x2c00, 0x2a00};
+            tables.finish_panels[i] = tables.result_sprites->handle_op(&desc, 0);
+            if (!tables.finish_panels[i]) return false;
         }
         // The four leagues use different rows and pivots in POKAL.PIC.
         constexpr int top[] = {0, 103, 197, 333};

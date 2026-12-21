@@ -161,6 +161,18 @@ into a merged viewport still require separate comparison.
 
 ### Race results at native resolution
 
+The [finish HUD replay](../port/tests/replay_finish_hud.py) compares 70
+viewport timer transitions and 320 draw, sound and effect states. The
+Windows executable increments the finished drivers’ panel scales when the
+finish timer equals zero. The [Linux adapter](../port/finish_hud.py) includes
+zero in that condition because the reconstructed viewport C excludes it.
+The original HUD updates six effect positions per player without dispatching
+additional sprites. The test checks the resulting random seed and compares
+opaque pixels on three Canada frames with forced first, second and third
+places. It also runs the Windows sprite renderer on the retail images and
+compares every pixel over a fixed background at all 25 steps for each
+place. Mixed audio and full moving race frames still need comparison.
+
 The [scoreboard](../port/core/src/race/results.cpp) places the heading at
 the top, spaces the six rows by 25 or 40 pixels and selects the bottom
 prompt from a 320- or 640-pixel-wide layer. The results viewport expands
