@@ -318,8 +318,137 @@ void joystick() {
     CHECK(state.shift_manual(2) == 1 && state.shift_manual(1) == 1);
     CHECK(state.joystick(2).buttons == 0 && state.controls({1, 1}, 2).steer == 0);
 }
+void session_routes() {
+    struct SetupTransport final : hal::INetworkTransport {
+        Setup result = Setup::cancelled;
+        int calls = 0;
+        void close_session() override { calls = calls * 10 + 1; }
+        Setup setup_session() override { calls = calls * 10 + 2; return result; }
+        void poll_players() override { calls = calls * 10 + 3; }
+        bool active() const noexcept override { return result != Setup::cancelled; }
+        bool send(u32, std::span<const u8>) override { return false; }
+        std::size_t receive(u32&, std::span<u8>) override { return 0; }
+    };
+    using Setup = hal::INetworkTransport::Setup;
+    for (auto mode : {Setup::cancelled, Setup::host, Setup::join}) {
+        SetupTransport service;
+        service.result = mode;
+        HeadlessInputSource source;
+        input::InputState state;
+        MenuState menu;
+        u32 now = 0;
+        for (u8 scan : {28, 208, 28, 208, 28}) {
+            for (bool pressed : {true, false}) {
+                source.push_key({scan, pressed});
+                state.poll(source, ++now);
+                menu.process_controls(state, 0, &service);
+            }
+        }
+        CHECK(menu.session.host == -1 && menu.session.pending == 0);
+        if (mode == Setup::cancelled) {
+            CHECK(menu.active_page == 20 && menu.selected_item == 1 && service.calls == 12);
+        } else {
+            CHECK(menu.active_page == (mode == Setup::host ? 18 : 17));
+            CHECK(menu.selections[19] == (mode == Setup::host ? 0 : 1));
+            CHECK(service.calls == 123);
+        }
+    }
+}
+
+void menu_session() {
+    int event, mode, selected, peer;
+    struct Service {
+        int mode;
+        int calls;
+    };
+    const RdSessionOps ops{
+        [](void* p) { static_cast<Service*>(p)->calls = 1; },
+        [](void* p) {
+            auto& s = *static_cast<Service*>(p);
+            s.calls = 10 * s.calls + 2;
+            return s.mode;
+        },
+        [](void* p) {
+            auto& s = *static_cast<Service*>(p);
+            s.calls = 10 * s.calls + 3;
+        },
+    };
+    while (std::cin >> event >> mode >> selected >> peer) {
+        RdMenuSession state{};
+        for (int i = 0; i < 23; ++i) state.active[i] = 100 + i;
+        state.ticks = 87;
+        state.retry = 45;
+        state.host = 3;
+        state.selected = selected;
+        state.stage = 8;
+        state.mode = 4;
+        Service service{mode, 0};
+        std::cout << rd_preview_peer(&state, peer) << ' ';
+        int back = rd_menu_session(&state, u8(event), &ops, &service);
+        std::cout << back << ' ' << service.calls << ' ' << state.mode << ' ' << state.stage << ' '
+                  << state.pending << ' ' << state.ticks << ' ' << state.retry << ' ' << state.host
+                  << ' ' << state.selected;
+        for (auto slot : state.active) std::cout << ' ' << slot;
+        std::cout << '\n';
+    }
+}
+
+void notices() {
+    RdMenuNotices queue{};
+    CHECK(!rd_menu_notify(&queue, std::string(256, 'a').c_str(), 1));
+    int length;
+    double time;
+    while (std::cin >> length >> time) {
+        if (length >= 0) {
+            std::string text;
+            if (length) std::cin >> text;
+            CHECK(text.size() == std::size_t(length));
+            CHECK(rd_menu_notify(&queue, text.c_str(), time));
+        } else {
+            rd_menu_notices(&queue, time, 17, [](void*, const char* text, int font, int x, int y) {
+                std::cout << font << ',' << x << ',' << y << ',' << text << ';';
+            }, nullptr);
+        }
+        std::cout.put('\n');
+        std::cout.write(reinterpret_cast<const char*>(queue.timeout), sizeof(queue.timeout));
+        std::cout.write(reinterpret_cast<const char*>(queue.text), sizeof(queue.text));
+    }
+}
+
+void notice_frame() {
+    FixedStepClock clock(16);
+    PosixCaseInsensitiveVfs files("build/port-assets/data");
+    EngineContext ctx;
+    ctx.services.clock = &clock;
+    ctx.services.vfs = &files;
+    Engine engine(ctx);
+    CHECK(engine.init());
+    CHECK(engine.tick());
+    auto before = ctx.primary_surface.pixels;
+    CHECK(rd_menu_notify(&ctx.menu.notices, "READY", .01));
+    clock.advance();
+    CHECK(engine.tick());
+    CHECK(ctx.menu.notices.timeout[0] == 0);
+    const auto& after = ctx.primary_surface.pixels;
+    CHECK(!std::equal(after.begin(), after.begin() + 16 * 320, before.begin()));
+    CHECK(std::equal(after.begin() + 16 * 320, after.end(), before.begin() + 16 * 320));
+    clock.advance();
+    CHECK(engine.tick());
+    CHECK(ctx.primary_surface.pixels == before);
+    engine.shutdown();
+}
 } // namespace
 int main(int argc, char** argv) {
+    if (argc == 2 && std::string_view(argv[1]) == "--session") {
+        session_routes();
+        menu_session();
+        return 0;
+    }
+    if (argc == 2 && std::string_view(argv[1]) == "--notices") {
+        notice_frame();
+        notices();
+        return 0;
+    }
     if (argc == 2 && std::string_view(argv[1]) == "--menu-reset") {
         std::array<uint8_t, 1431> image{};
         char event;

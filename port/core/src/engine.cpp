@@ -363,7 +363,7 @@ bool Engine::tick() {
         } else if (!menu.pending_callback) {
             const auto page = menu.active_page;
             if (ctx_.cd.track_count > 0) menu.cd_track_limit = std::min(25, ctx_.cd.track_count);
-            menu.process_controls(ctx_.input, control_delta);
+            menu.process_controls(ctx_.input, control_delta, ctx_.services.network);
             for (auto [slot, volume] : menu.sound_events)
                 play_menu_sound(slot, volume, 22000);
             if (page == 24 && menu.active_page == 23) {

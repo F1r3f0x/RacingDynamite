@@ -10,6 +10,11 @@ class INetworkTransport {
 public:
     virtual ~INetworkTransport() = default;
 
+    // Native setup returns the mode consumed by Menu_ToggleScreenModeCallback.
+    enum class Setup { cancelled = 0, host = 3, join = 4 };
+    virtual void close_session() = 0;
+    virtual Setup setup_session() = 0;
+    virtual void poll_players() = 0;
     virtual bool active() const noexcept = 0;
     virtual bool send(u32 peer_id, std::span<const u8> payload) = 0;
     virtual std::size_t receive(u32& out_peer_id, std::span<u8> dst) = 0;
@@ -17,6 +22,9 @@ public:
 
 class NullNetworkTransport final : public INetworkTransport {
 public:
+    void close_session() override {}
+    Setup setup_session() override { return Setup::cancelled; }
+    void poll_players() override {}
     bool active() const noexcept override { return false; }
     bool send(u32, std::span<const u8>) override { return false; }
     std::size_t receive(u32&, std::span<u8>) override { return 0; }

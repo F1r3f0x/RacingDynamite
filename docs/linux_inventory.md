@@ -465,9 +465,24 @@ The comparison covers the visible result. It does not compare allocation
 failures, individual free operations or independently invoked glyph routines.
 The moving backdrop comes from the separate PSQ and PFM player. Keep the
 language page black while testing the first frame after language selection.
-The Windows screen-mode callback is assigned to a multiplayer item in
-`menu.c`. The six graphics settings use value fields. Test each setting at
-race start independently of multiplayer.
+
+The [session replay](../port/tests/replay_session.py) compares all ten
+notification slots after each insertion and draw, including replacement
+of the last slot, text tails, expiry and reuse. Messages are limited to
+255 bytes plus the terminator. The native frame test injects a message
+and checks that it disappears after its final draw. No retail caller of
+the insertion routine was identified in the reconstructed source.
+
+The Network Game item invokes the Windows screen-mode callback. Windows
+toggles fullscreen twice around setup. Linux retains its window and passes
+setup to the transport. The six graphics settings use separate value fields.
+The [menu replay](../port/tests/replay_menu.py) runs the Windows callback
+with a canceled setup dialog and compares the return to the preceding menu.
+The session replay checks the reset of all 23 preview slots, the host slot,
+selection and retry counters. Host and join routes use a test transport.
+The peer index swap has direct comparisons but still needs live packet
+callers. Both applications use NullNetworkTransport and cancel setup.
+Live multiplayer sessions and the native setup dialog remain open.
 
 Some Windows routines prefixed with Menu run during races. In particular,
 track placements register triangle groups and the race updates texture layers

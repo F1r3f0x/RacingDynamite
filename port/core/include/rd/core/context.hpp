@@ -23,6 +23,7 @@
 #include <rd/core/hal/input.hpp>
 #include <rd/core/input/input.hpp>
 #include <rd/core/hal/network.hpp>
+#include <rd/core/input/menu_session.h>
 #include <rd/core/hal/vfs.hpp>
 #include <rd/core/hal/video.hpp>
 #include <rd/core/types.hpp>
@@ -243,6 +244,8 @@ struct MenuState {
     bool championship_enabled = true;
     std::array<i32, 16> page_history{24}, selection_history{};
     RdPreviewSnapshot preview_state{};
+    RdMenuNotices notices{};
+    RdMenuSession session{};
     i32 previous_page = 24, previous_selection = 0;
     std::array<i32, 25> selections{};
     std::array<std::array<i32, 8>, 25> values{};
@@ -268,20 +271,20 @@ struct MenuState {
     void sync_records(const formats::BtzSettings& source) { settings_.track_records = source.track_records; }
     SettingsImage export_settings() const;
     formats::BtzSettings apply_settings();
-    void process_controls(input::InputState& input, double delta = 0);
+    void process_controls(input::InputState& input, double delta = 0, hal::INetworkTransport* network = nullptr);
 
 private:
     formats::BtzSettings settings_{};
     i32 difficulty_limit_ = 0;
     bool reset_back_ = false;
     void save_preview();
-    void poll_controls(input::InputState& input);
+    void poll_controls(input::InputState& input, hal::INetworkTransport* network);
     void read_defaults(const SettingsImage& image);
     void configure_cars();
     void poll_codes(input::InputState& input);
     formats::BtzSettings snapshot() const;
     void transition(bool forward);
-    void apply_action(i32 action);
+    void apply_action(i32 action, hal::INetworkTransport* network);
 };
 
 struct SurfaceState {

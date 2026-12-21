@@ -63,7 +63,7 @@ REVIEWS = {
     'Menu_UpdateVehiclePreview': ('partial', 'port/menu_preview.py', 'preview_clock menu models'),
     'Menu_DestroyVehicleSprites': ('partial', 'menu/models.cpp', 'models'),
     'Menu_GetVehiclePreviewDeltaTime': ('verified', 'port/menu_preview.py', 'preview_clock menu'),
-    'Menu_FilterCarIndex': ('missing', 'menu/models.cpp', ''),
+    'Menu_FilterCarIndex': ('partial', 'port/menu_session.py', 'session'),
     'Menu_SaveVehiclePreviewState': ('verified', 'port/menu_preview.py', 'preview_clock test_phase6_input.cpp menu'),
     'Menu_InitMenuData': ('partial', 'menu/draw.cpp', 'pages menu pause_pixels'),
     'Menu_InitAssets': ('partial', 'menu/draw.cpp', 'pages menu'),
@@ -117,12 +117,12 @@ REVIEWS = {
     'Cdp_DecompressRLE': ('partial', 'formats/cdp_video.cpp', 'intro'),
     'Menu_Noop': ('missing', 'menu/draw.cpp', ''),
     'Menu_TickStub': ('missing', 'menu/draw.cpp', ''),
-    'Menu_AddNotification': ('missing', 'menu/draw.cpp', ''),
-    'Menu_DrawNotifications': ('missing', 'menu/draw.cpp', ''),
+    'Menu_AddNotification': ('verified', 'port/menu_session.py', 'session'),
+    'Menu_DrawNotifications': ('verified', 'menu/draw.cpp', 'session menu'),
     'Menu_SetViewDistanceA': ('verified', 'port/menu_transition.py', 'transition menu preview_clock'),
     'Menu_SetViewDistanceB': ('verified', 'port/menu_transition.py', 'transition menu preview_clock'),
-    'Menu_ToggleScreenModeCallback': ('missing', 'menu/draw.cpp', ''),
-    'Menu_ResetCarPreviewState': ('missing', 'menu/draw.cpp', ''),
+    'Menu_ToggleScreenModeCallback': ('partial', 'menu/controls.cpp', 'session menu'),
+    'Menu_ResetCarPreviewState': ('verified', 'port/menu_session.py', 'session menu'),
     'Menu_SignDouble': ('missing', 'menu/draw.cpp', ''),
     'Menu_DestroyPool': ('missing', 'menu/draw.cpp', ''),
     'Joystick_InitDevices': ('partial', 'port/backends/sdl3/sdl_backend.cpp', 'joystick menu_joystick test_sdl.cpp'),
@@ -812,6 +812,7 @@ def inventory():
     from port.pause_c import FUNCTIONS as pause_c
     from port.obstacle_math import FUNCTIONS as obstacle_math
     from port.ghost_capture import FUNCTIONS as ghost_capture
+    from port.menu_session import FUNCTIONS as session
     from port.menu_panels import FUNCTIONS as menu_panels
     from port.menu_transition import FUNCTIONS as transitions
     from port.game_time import FUNCTIONS as clocks
@@ -822,7 +823,7 @@ def inventory():
     extracted = preview.union({'Menu_PlaySound', 'Race_DrawPlayerHud', 'Race_InitHudAssets',
                                'Race_UpdateVehicleVisualEffects', 'Race_UpdateResultsUi', 'Race_DrawSpeedometer',
                                'Race_RenderViewportFrame', 'Race_ResetState'},
-                              keyboard, banks, clocks, transitions,
+                              session, keyboard, banks, clocks, transitions,
                               menu_panels, ghost_capture, obstacle_math, weather_c, pause_c)
     cmake = (ROOT / 'port/CMakeLists.txt').read_text()
     cmake_owners = re.findall(r'^\s*\.\./decomp/src/(\w+)\.c$', cmake, re.M)

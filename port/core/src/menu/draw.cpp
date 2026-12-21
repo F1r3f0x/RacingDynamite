@@ -304,6 +304,19 @@ bool Engine::draw_menu(double delta) {
         const double progress = std::max(0., (28.8 - m.transition_timers[m.pending_callback - 1]) * 1.7361111111111112 - 10.);
         if (!gfx::draw_wave(pixels, 320, 200, g.shade, gfx::Wave::menu, progress)) return false;
     }
+    // Menu_Tick draws notifications over the completed transition wave.
+    struct NoticeTarget {
+        EngineContext& ctx;
+        bool ok = true;
+    } target{ctx_};
+    rd_menu_notices(&m.notices, delta, ctx_.fonts.system_fonts[0],
+                    [](void* data, const char* text, int font, int x, int y) {
+                        auto& out = *static_cast<NoticeTarget*>(data);
+                        auto& ctx = out.ctx;
+                        if (ctx.fonts.draw_text(ctx.sprites, ctx.renderer_2d, text, font, x, y) != 1)
+                            out.ok = false;
+                    }, &target);
+    if (!target.ok) return false;
     ctx_.world.load_error.clear();
     return true;
 }

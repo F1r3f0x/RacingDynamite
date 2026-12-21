@@ -27,6 +27,19 @@ def words(*values):
     return struct.pack(f'<{len(values)}I', *values)
 
 
+def setup_callback(cpu, mode=0):
+    # Run the real item callback, including both fullscreen flips, queuing
+    # Escape on cancel and clearing the preview slots. Only external services
+    # are replaced. DestroyWindow is stdcall, the others are cdecl.
+    for address in (0x457920, 0x455ea0, 0x456bf0, 0x456bc0, 0x455eb0, 0x457950,
+                    0x459e80, 0x403b10, 0x456c40):
+        cpu.mem_write(address, b'\xc3')
+    cpu.mem_write(0x64c434, words(0x900103))
+    cpu.mem_write(0x900103, b'\xc2\x04\x00')
+    for address, value in ((0x459e10, 0), (0x459d40, mode)):
+        cpu.mem_write(address, b'\xc7\x05' + words(0x50f9e4, value) + b'\xc3')
+
+
 def reference(pe, taps, tracks, names=None, bindings=None):
     cpu = Uc(UC_ARCH_X86, UC_MODE_32)
     cpu.mem_map(pe.OPTIONAL_HEADER.ImageBase, pe.OPTIONAL_HEADER.SizeOfImage)
@@ -67,8 +80,8 @@ def reference(pe, taps, tracks, names=None, bindings=None):
     for address, slot in callbacks.items():
         cpu.mem_write(0x900000 + 4 * (slot - 1), words(address))
         cpu.hook_add(UC_HOOK_CODE, record, begin=address, end=address)
-    cpu.mem_write(0x900008, words(0x900103))
-    cpu.mem_write(0x900103, b'\xc3')
+    cpu.mem_write(0x900008, words(0x404610))
+    setup_callback(cpu)
     # Drawing is bypassed here. Apply Menu_DrawPageFrame's fresh tier mask.
     courses = read(ROOT_PAGE - (24 - 15) * 24 + 16)
     for index in (0, 1, 2):

@@ -103,7 +103,17 @@ void MenuState::advance_preview(double delta) {
     }
 }
 
-void MenuState::apply_action(i32 action) {
+void MenuState::apply_action(i32 action, hal::INetworkTransport* network) {
+    // Resource item callbacks precede navigation, even for Back or arrows.
+    if (active_page == multiplayer && selected_item == 1) {
+        using Transport = hal::INetworkTransport;
+        static constexpr RdSessionOps ops{
+            [](void* ctx) { if (ctx) static_cast<Transport*>(ctx)->close_session(); },
+            [](void* ctx) { return ctx ? int(static_cast<Transport*>(ctx)->setup_session()) : 0; },
+            [](void* ctx) { if (ctx) static_cast<Transport*>(ctx)->poll_players(); },
+        };
+        if (rd_menu_session(&session, u8(action), &ops, network)) reset_back_ = true;
+    }
     // Menu_ProcessPageKey suppresses Back on the main page and skips language 1.
     if (active_page == main_menu && action == -6) return;
     // The offline lobby cannot accept a start request.
@@ -185,24 +195,30 @@ void MenuState::poll_codes(input::InputState& input) {
     }
 }
 
-void MenuState::process_controls(input::InputState& input, double delta) {
+void MenuState::process_controls(input::InputState& input, double delta, hal::INetworkTransport* network) {
     callback = 0;
     sound_events.clear();
     struct Poll {
         MenuState& menu;
         input::InputState& keys;
-    } state{*this, input};
+        hal::INetworkTransport* network;
+    } state{*this, input, network};
     rd_preview_controls(delta, &control_delay, [](void* ptr) {
         auto& s = *static_cast<Poll*>(ptr);
-        s.menu.poll_controls(s.keys);
+        s.menu.poll_controls(s.keys, s.network);
     }, &state);
+    if (active_page == 19 && session.pending) {
+        selected_item = session.pending - 1;
+        session.pending = 0;
+        transition(true);
+    }
     save_preview();
 }
 
-void MenuState::poll_controls(input::InputState& input) {
+void MenuState::poll_controls(input::InputState& input, hal::INetworkTransport* network) {
     // g_menuResourceKeys maps scan codes to signed actions. Consume flags in scan order.
     for (i32 scan = 0; scan < 256; ++scan) {
-        // Both reset callbacks write scan 1 after that slot has been
+        // Reset and setup callbacks write scan 1 after that slot has been
         // consumed. Merge it with any physical Escape on the next poll.
         bool pressed = input.consume_menu_flag(static_cast<u8>(scan));
         if (scan == 1 && reset_back_) {
@@ -280,20 +296,20 @@ void MenuState::poll_controls(input::InputState& input) {
             for (int i = 0; i < 4; ++i)
                 if (scan == settings_.key_bindings[1][i]) {
                     sound_events.push_back(1);
-                    apply_action(directions[i]);
+                    apply_action(directions[i], network);
                     break;
                 }
             continue;
         }
         switch (scan) {
         case 1:
-        case 14: apply_action(-6); break;
+        case 14: apply_action(-6, network); break;
         case 28:
-        case 156: apply_action(6); break;
-        case 200: apply_action(-1); break;
-        case 203: apply_action(-3); break;
-        case 205: apply_action(3); break;
-        case 208: apply_action(1); break;
+        case 156: apply_action(6, network); break;
+        case 200: apply_action(-1, network); break;
+        case 203: apply_action(-3, network); break;
+        case 205: apply_action(3, network); break;
+        case 208: apply_action(1, network); break;
         }
     }
     if (!pending_callback && (callback == 1 || callback == 2)) {
