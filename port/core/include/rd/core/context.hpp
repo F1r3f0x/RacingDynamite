@@ -34,7 +34,7 @@ struct RacerState {
     f64 previous_dx = 0, previous_dz = 0;
     f64 lateral_lean = 0, longitudinal_lean = 0;
     f64 body_pitch = 0, body_roll = 0; // tenths of a degree
-    void integrate_vertical(f64 previous_ground);
+    f64 integrate_vertical(f64 previous_ground);
     u8 shift_latch = 0;
     i32 shift_counter = 0;
     f64 grip = 0.4, wheel_angle = 0;
@@ -62,7 +62,10 @@ struct RacerState {
     bool bounce_sound = false, wreck_sound = false, return_sound = false;
     int offroad_ticks = 0, recoveries = 0;
     std::array<double, 4> wreck_origin{};
-    bool follow_finished = false, wrecked = false, rolling = false;
+    bool follow_finished = false, wrecked = false, rolling = false, submerged = false;
+    bool in_wreck() const { return wrecked || rolling || submerged; }
+    bool splash_sound = false;
+    int landing_volume = 0;
     f64 turbo_charge = 0.0;
     f64 motion_heading = 0;
     i32 transform_timer = 0;
@@ -373,14 +376,14 @@ struct RaceWeather {
 };
 
 struct RaceParticle {
-    enum class Kind { smoke, dirt, wreck, tumble, flare, debris, orbit };
+    enum class Kind { smoke, dirt, wreck, tumble, water, splash, flare, debris, orbit };
     std::size_t racer = 0;
     Kind kind = Kind::smoke;
     std::array<i32, 3> rotation{}, spin{}; // Fixed point for dirt, descriptor angles for smoke.
     std::array<i32, 3> vertex{};
     std::array<i32, 3> position{}, velocity{}; // 10 fractional bits
     i32 drag = 1024, gravity = 0, texture = 4;
-    i32 material = 0;
+    i32 material = 0, splash_face = 0;
     bool fiery_trail = false;
     i32 frame = 0, frame_step = 0, size = 0, growth = 0;
     int first_frame = 0, age = 0, lifetime = 0;
@@ -536,7 +539,8 @@ struct RaceWorldState {
     double random_unit();
     bool update_emitters(gfx::LisaSystem& lisa);
     bool advance_particles(gfx::LisaSystem& lisa);
-    bool begin_wreck(std::size_t index, bool tumble = false);
+    bool begin_wreck(std::size_t index, RaceParticle::Kind kind = RaceParticle::Kind::wreck);
+    void step_vertical(std::size_t index, double previous_ground);
     bool check_wreck(std::size_t index);
     bool advance_wreck(gfx::LisaSystem& lisa, RaceParticle& wreck);
     bool reset_vehicle(gfx::LisaSystem& lisa, std::size_t index);

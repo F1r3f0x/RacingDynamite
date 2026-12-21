@@ -28,6 +28,8 @@ bool RaceWorldState::publish_particle(const RaceParticle& p) {
         case Kind::orbit:
         case Kind::debris: return 10;
         case Kind::flare: return 20;
+        case Kind::splash: return 50;
+        case Kind::water:
         case Kind::tumble:
         case Kind::wreck: return 90;
         }
@@ -41,7 +43,7 @@ bool RaceWorldState::publish_particle(const RaceParticle& p) {
 
 void RaceWorldState::wheel_particles(std::size_t index) {
     const auto& r = racers[index];
-    if (r.wrecked || r.rolling || index >= wheel_surfaces.size()) return;
+    if (r.in_wreck() || index >= wheel_surfaces.size()) return;
     const auto& wheels = wheel_surfaces[index];
     if (!r.airborne && r.speed_metric > 5) {
         const auto& model = models.at(players[index].car_model_id);
@@ -169,7 +171,8 @@ bool RaceWorldState::advance_particles(gfx::LisaSystem& lisa) {
         auto& p = scene.particle_pool[i];
         if (!p.lifetime) continue;
         auto& object = scene.scenery_particles.at(i);
-        if (p.kind == RaceParticle::Kind::wreck || p.kind == RaceParticle::Kind::tumble) {
+        if (p.kind == RaceParticle::Kind::wreck || p.kind == RaceParticle::Kind::tumble ||
+            p.kind == RaceParticle::Kind::water) {
             if (object.runtime_state && !lisa.remove_object_from_cell(object)) return false;
             if (!advance_wreck(lisa, p)) return false;
             continue;
@@ -177,6 +180,36 @@ bool RaceWorldState::advance_particles(gfx::LisaSystem& lisa) {
         const bool dirt = p.kind == RaceParticle::Kind::dirt;
         if (p.kind == RaceParticle::Kind::debris) {
             if (!advance_debris(lisa, i)) return false;
+        } else if (p.kind == RaceParticle::Kind::splash) {
+            // Six panels, each published twice with opposite winding.
+            static constexpr std::array<std::array<i32, 12>, 6> panels{{
+                {-60, 0, -40, -60, -300, 0, 60, -300, 0, 60, 0, -40},
+                {-40, 0, 60, 0, -300, 60, 0, -300, -60, -40, 0, -60},
+                {-60, 0, 40, -60, -300, 0, 60, -300, 0, 60, 0, 40},
+                {40, 0, 60, 0, -300, 60, 0, -300, -60, 40, 0, -60},
+                {-60, 10, 0, -60, 10, 60, 60, 10, 60, 60, 10, 0},
+                {-60, 10, -60, -60, 10, 0, 60, 10, 0, 60, 10, -60},
+            }};
+            const auto& panel = panels.at(p.splash_face / 2);
+            auto mesh = std::span(scene.particle_geometry).subspan(i * 800, 144);
+            BinaryWriter out(mesh);
+            out.write_i32_le(4);
+            out.write_i32_le(2);
+            for (int n = 0; n < 4; ++n) {
+                int vertex = p.splash_face % 2 ? 3 - n : n;
+                for (int axis = 0; axis < 3; ++axis)
+                    out.write_i32_le(panel[vertex * 3 + axis]);
+            }
+            // Type 9 advances the frame before fetching the UV rectangle.
+            constexpr int side = 64 << 8;
+            const int tile = 5 + (p.frame + p.frame_step) / 1024;
+            const int u = tile % 4 * side, v = tile / 4 * side;
+            for (int word : {19, 0, 1, 2, u, v + side, u,        v, u + side, v,        p.texture,
+                             19, 0, 2, 3, u, v + side, u + side, v, u + side, v + side, p.texture})
+                out.write_i32_le(word);
+            object.parameter = {};
+            if (!p.age && !lisa.set_dynamic_object_mesh(object, {mesh, u32(p.texture), 200, 0, 20}))
+                return false;
         } else if (p.kind == RaceParticle::Kind::orbit) {
             const auto& r = racers.at(p.racer);
             auto mesh = std::span(scene.particle_geometry).subspan(i * 800, 56);
@@ -327,7 +360,7 @@ bool RaceWorldState::update_emitters(gfx::LisaSystem& lisa) {
         if (settings.game_mode == 3 && timing.countdown < 0) {
             for (std::size_t i = 0; i < racers.size(); ++i) {
                 const auto& r = racers[i];
-                if (r.current_standing_rank == pursuit.remaining && !r.wrecked && !r.rolling &&
+                if (r.current_standing_rank == pursuit.remaining && !r.in_wreck() &&
                     !r.has_quit_or_finished)
                     pursuit_trail(*this, i);
             }

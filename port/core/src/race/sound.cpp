@@ -104,6 +104,15 @@ void RaceWorldState::update_sounds(audio::AudioEngine& mixer) {
     for (std::size_t i = 0; i < racers.size(); ++i) {
         const auto& r = racers[i];
         auto& car = sounds.cars[i];
+        if (r.landing_volume) {
+            const auto gain = attenuation(int(r.pos_x), int(r.pos_z), .8, .8);
+            mixer.play(sounds.collisions[3], {int(r.landing_volume * gain), 22000});
+            racers[i].landing_volume = 0;
+        }
+        if (r.splash_sound) {
+            effect(i, sounds.collisions[5], 65536);
+            racers[i].splash_sound = false;
+        }
         if (r.wreck_sound) {
             effect(i, sounds.collisions[4], 0xe000);
             racers[i].wreck_sound = false;
@@ -124,7 +133,7 @@ void RaceWorldState::update_sounds(audio::AudioEngine& mixer) {
             double gain = attenuation(int(r.pos_x), int(r.pos_z), .8, .8);
             mixer.play(sounds.collisions[car.crushed ? 6 : 7], {int(65536 * gain), 22000});
         }
-        bool mute = r.wrecked || r.rolling;
+        bool mute = r.in_wreck();
         double gain = mute ? 0 : attenuation(r.pos_x, r.pos_z, .8, 1., true);
         auto v = formats::evaluate_engine_voice(car.curves, r.rpm);
         auto engine = [&](int slot, int frequency, int amplitude) {

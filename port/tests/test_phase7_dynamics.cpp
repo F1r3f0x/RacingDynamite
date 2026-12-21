@@ -127,6 +127,31 @@ int main(int argc, char** argv) {
         }
         return std::cin.eof() ? 0 : 1;
     }
+    if (argc == 2 && std::string_view(argv[1]) == "--damage") {
+        RaceWorldState w;
+        w.racers.resize(1);
+        w.physics.resize(1);
+        w.wheel_surfaces.resize(1);
+        w.physics[0].rear_point = {12.75, -22.5};
+        auto& r = w.racers[0];
+        double previous;
+        while (std::cin >> r.pos_y >> r.vel_y >> previous >> r.ground_y >> r.speed_metric >>
+               r.airborne >> w.wheel_surfaces[0][0].hit.material >> w.physics[0].raised_terrain) {
+            w.scene.particle_pool.fill({});
+            r.wrecked = r.submerged = false;
+            r.landing_volume = 0;
+            w.step_vertical(0, previous);
+            std::cout << r.wrecked << ' ' << r.submerged << ' ' << r.landing_volume;
+            for (const auto& job : w.scene.particle_pool) {
+                if (!job.lifetime) continue;
+                std::cout << ' ' << (job.kind == RaceParticle::Kind::wreck ? 3 : 7);
+                for (auto v : job.position) std::cout << ' ' << v;
+                std::cout << ' ' << job.racer << ' ' << job.age << ' ' << job.lifetime;
+            }
+            std::cout << '\n';
+        }
+        return std::cin.eof() ? 0 : 1;
+    }
     if (argc == 2 && std::string_view(argv[1]) == "--vertical") {
         RacerState car;
         double previous;

@@ -11,7 +11,7 @@ namespace {
 void check(bool ok, std::source_location here = std::source_location::current()) {
     if (!ok) throw std::runtime_error("scene check failed at line " + std::to_string(here.line()));
 }
-enum class Output { none, scene, rays, wheels, attachment, crush, hazards, footprints, smoke, landing, dirt, exhaust, contact, recovery, fragments, pursuit, tumble };
+enum class Output { none, scene, rays, wheels, attachment, crush, hazards, footprints, smoke, landing, dirt, exhaust, contact, recovery, fragments, pursuit, tumble, water };
 void run(hal::IFileSystem& fs, int index, int detail, Output output = Output::none) {
     const bool dump = output == Output::scene;
     constexpr std::string_view names[] = {"CANADA",  "USA",     "CARIB", "BRAZIL",
@@ -186,6 +186,56 @@ void run(hal::IFileSystem& fs, int index, int detail, Output output = Output::no
             }
             std::cout << '\n';
         }
+        return;
+    }
+    if (output == Output::water) {
+        auto& r = w.racers[0];
+        auto& car = s.vehicles[0];
+        t.sequence[2].forward = {0, 1.0};
+        t.placements.objects[0] = {0, 0, 0, 0, 0};
+        std::vector<u8> mesh(88);
+        BinaryWriter out(mesh);
+        for (int n : {3, 1, 0, 0, 0, 100, 0, 0, 0, 0, 100, 0, 0, 1, 2})
+            check(out.write_i32_le(n));
+        t.meshes = std::move(mesh);
+        r.road_section_index = 0;
+        r.pos_x = 10;
+        r.pos_y = 20;
+        r.pos_z = 30;
+        r.ground_y = 15;
+        r.airborne = 1;
+        r.yaw = .5;
+        w.ai_random = 12345;
+        w.wheel_surfaces[0][0].hit.material = 101;
+        w.step_vertical(0, 15);
+        check(r.submerged && !r.wrecked && r.landing_volume);
+        auto& job = s.particle_pool[0];
+        check(job.kind == RaceParticle::Kind::water);
+        std::cout.precision(17);
+        for (int tick = 0; tick < 80; ++tick) {
+            check(w.advance_particles(lisa));
+            check(car.body.runtime_state == int(tick == 79) && r.splash_sound && !r.wreck_sound);
+            std::cout << job.age << ' ' << r.reset_to_road << ' ' << w.ai_random << ' '
+                      << r.pos_x << ' ' << r.pos_y << ' ' << r.pos_z << ' ' << r.yaw << '\n';
+            if (tick >= 31) continue;
+            for (int i = 1; i <= 12; ++i) {
+                const auto& panel = s.particle_pool[i];
+                const auto& obj = s.scenery_particles[i];
+                check(panel.kind == RaceParticle::Kind::splash && obj.runtime_state == int(tick < 30));
+                check(bool(panel.lifetime) == (tick < 30));
+                const auto& binding = lisa.spatial_objects.at(obj.object.value).binding;
+                check(binding.texture_sheet == 3);
+                BinaryReader reader(binding.mesh);
+                for (auto v : obj.position) std::cout << v << ' ';
+                for (int j = 0; j < 36; ++j) {
+                    i32 v;
+                    check(reader.read_i32_le(v));
+                    std::cout << v << ' ';
+                }
+                std::cout << panel.frame << ' ' << panel.age << '\n';
+            }
+        }
+        check(!job.lifetime && !r.in_wreck() && r.reset_to_road && r.return_sound);
         return;
     }
     if (output == Output::tumble) {
@@ -805,7 +855,8 @@ int main(int argc, char** argv) {
         int index = std::stoi(argv[1]);
         check(index >= 0 && index < 7);
         const std::string_view mode(argv[2]);
-        if (mode == "--tumble") run(fs, index, 1, Output::tumble);
+        if (mode == "--water") run(fs, index, 1, Output::water);
+        else if (mode == "--tumble") run(fs, index, 1, Output::tumble);
         else if (mode == "--pursuit") run(fs, index, 1, Output::pursuit);
         else if (mode == "--fragments") run(fs, index, 1, Output::fragments);
         else if (mode == "--recovery") run(fs, index, 1, Output::recovery);

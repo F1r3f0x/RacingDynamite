@@ -87,19 +87,22 @@ bool RaceWorldState::check_wreck(std::size_t index) {
     return begin_wreck(index);
 }
 
-bool RaceWorldState::begin_wreck(std::size_t index, bool tumble) {
+bool RaceWorldState::begin_wreck(std::size_t index, Kind kind) {
     auto& r = racers[index];
     RaceParticle wreck;
-    wreck.kind = tumble ? Kind::tumble : Kind::wreck;
+    wreck.kind = kind;
     wreck.racer = index;
     wreck.lifetime = 80;
     const auto& rear = physics[index].rear_point;
     wreck.position = {i32(rear[0] * 1024), i32(r.pos_y * 1024), i32(rear[1] * 1024)};
     if (!publish_particle(wreck)) return false;
-    if (tumble)
+    if (kind == Kind::tumble)
         r.rolling = true;
     else {
-        r.wrecked = true;
+        if (kind == Kind::water)
+            r.submerged = true;
+        else
+            r.wrecked = true;
         r.speed_metric = 0;
     }
     return true;
@@ -132,6 +135,21 @@ bool RaceWorldState::advance_wreck(gfx::LisaSystem& lisa, RaceParticle& wreck) {
             // Windows compares the normalized draw to exactly 1, outside [0,1).
             random_unit();
             if (age == 30 && !link_car(lisa, car, special, false)) return false;
+        }
+    } else if (wreck.kind == Kind::water) {
+        if (!age) {
+            if (!link_car(lisa, car, special, false)) return false;
+            r.splash_sound = true;
+            RaceParticle panel;
+            panel.kind = Kind::splash;
+            panel.position = {i32(r.pos_x * 1024), i32(r.pos_y * 1024), i32(r.pos_z * 1024)};
+            panel.texture = 3;
+            panel.frame_step = 358;
+            panel.lifetime = 31;
+            for (int i = 0; i < 12; ++i) {
+                panel.splash_face = i;
+                publish_particle(panel);
+            }
         }
     } else {
         auto flare = [&](bool scatter) {
@@ -219,7 +237,7 @@ bool RaceWorldState::advance_wreck(gfx::LisaSystem& lisa, RaceParticle& wreck) {
             return true;
         }
         for (const auto& peer : racers)
-            if (!peer.wrecked && !peer.rolling && std::abs(r.pos_x - peer.pos_x) < 120 &&
+            if (&peer != &r && !peer.in_wreck() && std::abs(r.pos_x - peer.pos_x) < 120 &&
                 std::abs(r.pos_y - peer.pos_y) < 120 && std::abs(r.pos_z - peer.pos_z) < 120) {
                 --wreck.age;
                 return true;
@@ -227,11 +245,13 @@ bool RaceWorldState::advance_wreck(gfx::LisaSystem& lisa, RaceParticle& wreck) {
         wreck.lifetime = 0;
         if (wreck.kind == Kind::tumble)
             r.rolling = false;
+        else if (wreck.kind == Kind::water)
+            r.submerged = false;
         else
             r.wrecked = false;
         r.reset_to_road = true;
         if (!link_car(lisa, car, special, true)) return false;
-        return wreck.kind != Kind::tumble || move_vehicle(lisa, index);
+        return wreck.kind == Kind::wreck || move_vehicle(lisa, index);
     }
     return true;
 }

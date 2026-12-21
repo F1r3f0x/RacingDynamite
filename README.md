@@ -49,7 +49,8 @@ run in solo and split screen. The [dynamics](docs/portable_cpp_plan.md#vehicle-d
 motion and engine force separately. [Keyboard driving](docs/portable_cpp_plan.md#keyboard-driving)
 now works in the headless race loop for one or two local players.
 [Vertical motion](docs/portable_cpp_plan.md#vertical-motion) includes
-gravity, ride height and landing rebound. [Front wheels and body lean](docs/portable_cpp_plan.md#front-wheels-and-body-lean)
+gravity, ride height, rebound and landing sounds.
+[Water landings](docs/portable_cpp_plan.md#water-landings) produce a splash before the car returns to the road. [Front wheels and body lean](docs/portable_cpp_plan.md#front-wheels-and-body-lean)
 respond to steering and acceleration. The attachment on model 7 bends with the body. [Vehicle collisions](docs/portable_cpp_plan.md#vehicle-collisions)
 can push other cars on the grid or temporarily flatten one car on close contact.
 [Scenery hazards](docs/portable_cpp_plan.md#scenery-hazards) can wreck a car, launch it, flatten it or send it into a spin.

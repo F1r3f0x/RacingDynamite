@@ -845,8 +845,36 @@ python ../run-build-scratch.py -- sh -ec 'python port/configure_ninja.py --cxx c
 The [vertical replay](../port/tests/replay_vertical.py) compares 1,152
 ordinary surface cases with Windows at `0x423aa0` using 53-bit precision.
 It checks height, signed velocity, airborne state and the landing counter.
-It stubs impact audio. Hazard damage, crash particles, impact sounds and
-the special post-finish reset remain outside this comparison.
+Another 1,728 cases compare the damage flags, wreck packets and requested
+landing volume at surface, speed and slope boundaries. The Windows fixture
+intercepts sound and particle requests. It does not compare mixed audio
+or the special post-finish reset.
+
+#### Water landings
+
+On landing, the first wheel's material selects an explosion (100) or
+water splash (101). On raised terrain, materials 20–29 and 110–130 also
+trigger an explosion, while 30–39 and 130–150 trigger water. Both tests
+run at 130. A filtered slope below −35 can trigger an explosion even on
+water. Landing sound volume uses the vertical velocity after rebound.
+
+A water wreck removes the car from the grid and emits six double-sided
+panels. Each side is a separate animated mesh with two triangles. The
+[water replay](../port/tests/replay_water.py) passes the twelve packets
+from the Windows wreck routine at `0x4307b0` to the original quad updater
+at `0x431d00`. It checks all 372 meshes over 31 updates, including texture
+coordinates, anchor positions and expiry. The 80-step recovery comparison
+uses a synthetic road triangle and checks car pose, reset flag and random
+state. Windows rendering is stubbed, so these checks do not establish
+pixel parity.
+
+```sh
+python ../run-build-scratch.py -- sh -ec '
+  ninja -C port/build-san rd_scene_tests rd_dynamics_tests
+  uv run --frozen python -B port/tests/replay_vertical.py
+  uv run --frozen python -B port/tests/replay_water.py
+'
+```
 
 #### Front wheels and body lean
 
@@ -987,7 +1015,7 @@ pose, saved horizontal position, timer, random state, orbit emissions,
 reset flag and removal and return of model 7 and its attachments. Windows
 renderer and sound calls are intercepted. The portable grid is live.
 The [full race replay](../port/tests/replay_full_races.py) also checks that
-each rolling driver returns. Four opponents rolled and recovered on Austria.
+each rolling driver returns. Three opponents rolled and recovered on Austria.
 
 #### Wreck recovery
 
@@ -1008,7 +1036,7 @@ flag, random state, particle count, car pose and camera offset. A separate
 USA scene test runs the entire particle pool, checks 15 fragments, a flare
 and ten orbiting sprites, then verifies vehicle restoration and expiry.
 The full races below use AI for the local driver. All seven single races
-reached results after three laps, with two resets each in USA and CARIB.
+reached results after three laps, with two resets in USA and one each in CARIB and Austria.
 The forced USA test above exercises recovery independently.
 The Canada championship opener finished sixth at tick 11668. These runs
 check completion independently of Windows race timing.

@@ -140,14 +140,14 @@ void RacerState::ease_body_angles() {
 
 // Race_IntegrateVerticalBody (0x423aa0). Positive vertical velocity points
 // down. A body exactly at ride height only lands once it crosses the floor.
-void RacerState::integrate_vertical(f64 previous_ground) {
+f64 RacerState::integrate_vertical(f64 previous_ground) {
     double delta = previous_ground - ground_y;
     if (std::abs(speed_metric) < 50 && std::abs(delta) > 4) delta = 0;
     if (std::abs(speed_metric * .05) < delta) delta = 0;
     vel_y += .2;
     pos_y -= vel_y;
     const auto floor = ground_y + 5;
-    if (pos_y >= floor) return;
+    if (pos_y >= floor) return delta;
     pos_y = floor;
     if (!airborne) {
         vel_y = delta;
@@ -156,6 +156,22 @@ void RacerState::integrate_vertical(f64 previous_ground) {
         airborne = 0;
         landing_impact = 1;
     }
+    return delta;
+}
+
+void RaceWorldState::step_vertical(std::size_t index, double previous_ground) {
+    auto& r = racers[index];
+    const bool falling = r.airborne == 1;
+    const double slope = r.integrate_vertical(previous_ground);
+    if (!falling || r.airborne) return;
+    const int m = wheel_surfaces[index][0].hit.material;
+    const bool raised = physics[index].raised_terrain;
+    // Both tests run on the same landing. Material 130 belongs to both ranges.
+    if (m == 100 || (raised && ((m >= 110 && m <= 130) || (m >= 20 && m < 30))) || slope < -35)
+        begin_wreck(index);
+    if (m == 101 || (raised && ((m >= 130 && m <= 150) || (m >= 30 && m < 40))))
+        begin_wreck(index, RaceParticle::Kind::water);
+    r.landing_volume = int(std::min(65536., std::abs(r.vel_y * 64) + 4096));
 }
 
 void RaceWorldState::apply_controls(std::size_t i, DriverControls controls, const input::InputState& keys) {
@@ -166,7 +182,7 @@ void RaceWorldState::apply_controls(std::size_t i, DriverControls controls, cons
     const bool ai = player.controller_kind == 1;
     if (!ai) {
         r.rear_view = held(7);
-        controls.action = held(6) && !r.wrecked && !r.rolling;
+        controls.action = held(6) && !r.in_wreck();
         if (controls.action && !r.previous_action && !r.turbo_active && r.race_time_snapshot < .25)
             controls.action = 2;
         r.previous_action = controls.action;
@@ -233,7 +249,7 @@ double RaceWorldState::random_unit() {
 void RaceWorldState::apply_terrain(std::size_t index, int event) {
     auto& r = racers[index];
     if (event == 300 || event == 304) {
-        begin_wreck(index, event == 304);
+        begin_wreck(index, event == 304 ? RaceParticle::Kind::tumble : RaceParticle::Kind::wreck);
         return;
     }
     if (r.spin_ticks) {
@@ -291,7 +307,7 @@ bool RaceWorldState::step_drivers(gfx::LisaSystem& lisa, const input::InputState
         timing.physics_accumulator -= .5;
         ++timing.physics_steps;
         for (std::size_t i = 0; i < racers.size(); ++i) {
-            if (racers[i].wrecked || racers[i].rolling || racers[i].reset_to_road) continue;
+            if (racers[i].in_wreck() || racers[i].reset_to_road) continue;
             if (!sample_wheels(lisa, i)) {
                 load_error = "wheel surface query";
                 return false;
@@ -317,12 +333,12 @@ bool RaceWorldState::step_drivers(gfx::LisaSystem& lisa, const input::InputState
             const bool missed = p.half_footprint && std::ranges::all_of(
                 wheel_surfaces[i], [](const auto& wheel) { return wheel.hit.material < 0; });
             apply_terrain(i, missed ? 300 : event);
-            if (r.wrecked || r.rolling) continue;
+            if (r.in_wreck()) continue;
             if (r.landing_impact > 0 && ++r.landing_impact > 4) r.landing_impact = 0;
             p.pitch = r.roll;
             p.roll = r.pitch;
             if (timing.countdown < 0) p.integrate(r.airborne != 0, r.grip > .4 ? 1. : 4.);
-            r.integrate_vertical(was_half == p.half_footprint ? previous_ground : r.ground_y);
+            step_vertical(i, was_half == p.half_footprint ? previous_ground : r.ground_y);
             r.damp_body();
             if (r.pos_y > r.ground_y + 30) r.airborne = 1;
         }
@@ -345,7 +361,7 @@ bool RaceWorldState::step_drivers(gfx::LisaSystem& lisa, const input::InputState
         // Each second substep applies cached controls to all computer drivers.
         // Only the driver at the rotating cursor samples a new racing line.
         auto dispatch_ai = [&](std::size_t i) {
-            if (racers[i].wrecked || racers[i].rolling || racers[i].reset_to_road ||
+            if (racers[i].in_wreck() || racers[i].reset_to_road ||
                 players[i].controller_kind != 1 || timing.physics_steps % 2 ||
                 racers[i].has_quit_or_finished)
                 return true;
@@ -366,7 +382,7 @@ bool RaceWorldState::step_drivers(gfx::LisaSystem& lisa, const input::InputState
         for (std::size_t i = 0; i < racers.size(); ++i) {
             auto& r = racers[i];
             auto& p = physics[i];
-            if (p.check_wall && !r.has_quit_or_finished && !r.wrecked && !r.rolling && !r.reset_to_road) {
+            if (p.check_wall && !r.has_quit_or_finished && !r.in_wreck() && !r.reset_to_road) {
                 if (std::abs(r.pos_x - p.edge_x) >= 150 || std::abs(r.pos_z - p.edge_z) >= 150) {
                     const auto section = r.road_section_index;
                     const auto step = section < 0 ? 0u - u32(section) : u32(section);
@@ -389,7 +405,7 @@ bool RaceWorldState::step_drivers(gfx::LisaSystem& lisa, const input::InputState
                 }
                 p.collide_walls();
             }
-            if (racers[i].has_quit_or_finished || racers[i].wrecked || racers[i].rolling ||
+            if (racers[i].has_quit_or_finished || racers[i].in_wreck() ||
                 racers[i].reset_to_road)
                 continue;
             const auto& model = models.at(players[i].car_model_id);
@@ -408,7 +424,7 @@ bool RaceWorldState::step_drivers(gfx::LisaSystem& lisa, const input::InputState
     }
     // Game_Update dispatches local controls once after all physics substeps.
     for (std::size_t i = 0; i < racers.size(); ++i) {
-        if (racers[i].has_quit_or_finished || racers[i].wrecked || racers[i].reset_to_road) continue;
+        if (racers[i].has_quit_or_finished || racers[i].wrecked || racers[i].submerged || racers[i].reset_to_road) continue;
         if (racers[i].rolling) {
             if (scene.vehicles[i].body.runtime_state && !move_vehicle(lisa, i)) return false;
             racers[i].ease_body_angles();

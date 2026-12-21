@@ -44,7 +44,7 @@ bool RaceWorldState::update_camera(std::size_t index) {
         // Windows config +0xb0 takes racer +0x110, the third Lisa rotation.
         if (!r.spin_ticks) c.target_pitch = r.roll;
     }
-    if (r.wrecked || r.rolling)
+    if (r.in_wreck())
         c.roll_offset += (150 - c.roll_offset) * (1. / 30);
     else
         c.roll_offset *= 0.98;
