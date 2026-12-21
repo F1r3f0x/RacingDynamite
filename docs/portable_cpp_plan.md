@@ -538,6 +538,26 @@ Run from the repository root with the original recording and retail assets.
 python ../run-build-scratch.py -- sh -ec 'python port/configure_ninja.py --cxx clang++ && ninja -C port/build-san rd_headless rd_road_tests rd_scene_tests && uv run --frozen python -B port/tests/replay_splines.py && uv run --frozen python -B port/tests/replay_scene.py && uv run --frozen python -B port/tests/replay_ghost.py --render'
 ```
 
+#### Ground contacts
+
+The [ground query](../port/core/src/race/ground.cpp) reads Lisa's current
+visible objects. It tests projected triangles with wrapped integer arithmetic,
+keeps the closest eligible plane and preserves the previous material gate
+for special surfaces. Ghost playback probes the ground at the car origin
+with a 50-unit margin and reports `ground_material` without correcting the
+recorded pose. The wheel lists use handles and face indices.
+
+```sh
+python ../run-build-scratch.py -- sh -ec 'python port/configure_ninja.py --cxx clang++ && ninja -C port/build-san rd_ground_tests && port/build-san/rd_ground_tests && uv run --frozen python -B port/tests/replay_ground.py'
+```
+
+The [comparison](../port/tests/replay_ground.py) uses the original executable
+and the [Windows fixtures](../tests/ground_query/run.py). It covers 110
+queries, including overlapping surfaces, margins, tilt and wheel lists.
+The portable code rejects invalid mesh references and uses bounded reads.
+The comparison excludes the null-object fault and writes beyond the native
+candidate buffer. The C++ test checks consecutive hits and misses.
+
 ### Phase 8 — Native Linux SDL3 Backend (Milestone 1B: Playable 1:1 Linux Port)
 - Implement `port/backends/sdl3` and `port/apps/racing_dynamite` targeting host SDL3 (`3.4.22`):
   - Streaming texture converting 8-bit indexed framebuffer + 256-entry RGB palette to `RGBA32` with aspect-correct `4:3` scaling (`320x200` and `640x480`).

@@ -303,7 +303,26 @@ struct RaceReplay {
     std::vector<u8> table, shade, transparency;
 };
 
+struct GroundResult {
+    i32 material = 0;
+    std::array<i32, 3> normal_or_offset{};
+    std::array<std::array<i32, 3>, 3> vertices{};
+    gfx::LisaHandle object{};
+    i32 section = 0, kind = 0;
+};
+
+struct GroundQuery {
+    struct Contact {
+        gfx::LisaHandle object;
+        u32 face;
+    };
+    GroundResult result;
+    std::array<std::vector<Contact>, 4> contacts;
+    bool run(const gfx::LisaSystem& lisa, std::array<i32, 3> point, bool wide, i32 margin, int wheel = 0);
+};
+
 struct RaceWorldState {
+    GroundQuery ground;
     RaceReplay replay;
     u32 animation_start = 0;
     f64 animation_elapsed = 0, animation_fraction = 0;

@@ -63,6 +63,12 @@ bool Engine::advance_replay() {
         return false;
     for (auto& wheel : car.wheels)
         if (!move(wheel)) return false;
+    lisa.camera.position = {r.pos_x, r.pos_y, r.pos_z};
+    lisa.collect_orthographic_visible_objects();
+    if (!w.ground.run(lisa, car.body.position, false, 50)) {
+        w.load_error = "invalid ground mesh";
+        return false;
+    }
     if (replay.draw) {
         // Viewer camera, independent of the Windows live driver camera.
         lisa.camera.position = {r.pos_x - 320 * std::sin(r.yaw), r.pos_y + 124,

@@ -104,6 +104,7 @@ std::string EngineContext::to_trace_json(u64 tick, std::string_view site, u64 el
     if (world.replay.next) {
         const auto& d = lisa.spatial_objects.at(world.scene.vehicles[0].body.object.value);
         os << ",\"ghost_record\":" << world.replay.next - 1
+           << ",\"ground_material\":" << world.ground.result.material
            << ",\"ghost_position\":[" << d.position[0] << ',' << d.position[1] << ',' << d.position[2] << ']'
            << ",\"ghost_angles\":[" << d.parameter[0] << ',' << d.parameter[1] << ',' << d.parameter[2] << ']';
         if (world.replay.draw) {
