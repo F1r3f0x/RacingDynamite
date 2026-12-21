@@ -116,16 +116,60 @@ void RaceWorldState::update_sign(std::size_t index) {
     r.sign_tile = settings.difficulty_tier == 3 ? mirrored[tile] : tile;
 }
 
-void RaceRasterTables::draw_sign(std::span<u8> pixels, i32 center, i32 tile) const {
-    if (tile < 0 || tile >= 16 || center < 7 || center > 313 || signs.size() != 56 * 56 ||
-        pixels.size() < 320 * 200)
-        return;
-    for (int y = 0; y < 14; ++y) {
-        auto src = (tile / 4 * 14 + y) * 56 + tile % 4 * 14;
-        auto dest = (1 + y) * 320 + center - 7;
-        for (int x = 0; x < 14; ++x)
-            if (signs[src + x]) pixels[dest + x] = signs[src + x];
+void RacerState::update_panels(f64 delta, f64 countdown, f64 elapsed) {
+    const double target = gear * 4;
+    gear_frame = std::clamp(target, gear_frame - delta * .5, gear_frame + delta * .5);
+    if (turbo_active || turbo_charge < 20) {
+        if (++turbo_flash > 1) turbo_flash = 0;
+        turbo_icon = turbo_flash;
+    } else if (turbo_charge >= 100) {
+        if (++turbo_flash > 14) turbo_flash = 0;
+        turbo_icon = turbo_flash < 7;
+    } else {
+        turbo_icon = 0;
     }
+    start_panel = -1;
+    if (countdown >= 50 && countdown < 200)
+        start_panel = int(countdown / 50) - 1;
+    else if (countdown == -1 && elapsed < 250)
+        start_panel = 3;
+}
+
+namespace {
+// Compact HUD sprites use palette index zero as a transparent pixel.
+void blit(std::span<u8> dst, std::span<const u8> sheet, int pitch, int sx, int sy, int width, int height,
+          int x, int y) {
+    if (x < 0 || y < 0 || x + width > 320 || y + height > 200 || dst.size() < 320 * 200 || sx < 0 ||
+        sy < 0 || sx + width > pitch || std::size_t((sy + height) * pitch) > sheet.size())
+        return;
+    for (int j = 0; j < height; ++j) {
+        auto src = (sy + j) * pitch + sx;
+        auto dest = (y + j) * 320 + x;
+        for (int k = 0; k < width; ++k)
+            if (sheet[src + k]) dst[dest + k] = sheet[src + k];
+    }
+}
+} // namespace
+
+void RaceRasterTables::draw_sign(std::span<u8> pixels, i32 center, i32 tile) const {
+    if (tile >= 0 && tile < 16)
+        blit(pixels, signs, 56, tile % 4 * 14, tile / 4 * 14, 14, 14, center - 7, 1);
+}
+
+void RaceRasterTables::draw_panels(std::span<u8> pixels, i32 left, i32 right, const RacerState& r) const {
+    if (pixels.size() < 320 * 200 || left < 0 || right > 320 || right - left < 160) return;
+    int center = (left + right) / 2;
+    blit(pixels, small_panel, 123, int(r.gear_frame) * 13, 57, 13, 22, right - 13, 163);
+    // The compact power triangles form a four-pixel-wide vertical bar.
+    const int top = int(156 - std::clamp(r.turbo_charge, 0., 101.) / 4.2);
+    for (int y = top; y < 156; ++y)
+        std::fill_n(pixels.begin() + y * 320 + right - 10, 4, 215);
+    blit(pixels, small_panel, 123, 21, 89, 10, 29, right - 12, 130);
+    blit(pixels, small_panel, 123, 21 + r.turbo_icon * 10, 79, 10, 10, right - 12, 122);
+    draw_sign(pixels, center, r.sign_tile);
+    // Even the compact layout takes its four launch panels from the standard sheet.
+    if (r.start_panel >= 0)
+        blit(pixels, normal_panel, 227, 123, 139 + r.start_panel * 33, 104, 33, center - 48, 30);
 }
 
 bool Engine::prepare_raster() {
@@ -140,14 +184,21 @@ bool Engine::prepare_raster() {
         return false;
     }
     if (w.replay.ghost.records.empty()) {
-        std::vector<u8> bytes;
-        formats::PicImage sheet;
-        if (!ctx_.services.vfs->read_file("S_SIGNS.PIC", bytes) || !formats::load_pic_image(bytes, sheet) ||
-            sheet.width != 56 || sheet.height != 56) {
-            w.load_error = "S_SIGNS.PIC";
+        auto load = [&](const char* name, int width, int height, std::vector<u8>& pixels) {
+            std::vector<u8> bytes;
+            formats::PicImage sheet;
+            if (!ctx_.services.vfs->read_file(name, bytes) || !formats::load_pic_image(bytes, sheet) ||
+                sheet.width != width || sheet.height != height) {
+                w.load_error = name;
+                return false;
+            }
+            pixels = std::move(sheet.pixels);
+            return true;
+        };
+        if (!load("S_SIGNS.PIC", 56, 56, tables.signs) ||
+            !load("S_PANGFX.PIC", 123, 139, tables.small_panel) ||
+            !load("N_PANGFX.PIC", 227, 271, tables.normal_panel))
             return false;
-        }
-        tables.signs = std::move(sheet.pixels);
     }
     tables.transparency.resize(65536);
     gfx::generate_transparency_table(tables.transparency.data());
@@ -179,7 +230,8 @@ bool Engine::render_grid() {
                                      tables.shade, tables.shade,          tables.transparency};
         if (!lisa.render_scene(frame.clip) || !lisa.execute_raster_commands(frame)) return false;
         w.update_sign(i);
-        tables.draw_sign(pixels, camera.screen_center_x, w.racers[i].sign_tile);
+        w.racers[i].update_panels(w.timing.delta, w.timing.countdown, w.timing.elapsed);
+        tables.draw_panels(pixels, left, right + 1, w.racers[i]);
     }
     return true;
 }

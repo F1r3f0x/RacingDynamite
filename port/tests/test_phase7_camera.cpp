@@ -45,6 +45,17 @@ void dump() {
 } // namespace
 
 int main(int argc, char** argv) {
+    if (argc == 2 && std::string_view(argv[1]) == "--panels") {
+        RacerState car;
+        double delta, countdown, elapsed;
+        while (std::cin >> car.gear >> car.gear_frame >> car.turbo_active >> car.turbo_charge >>
+               car.turbo_flash >> delta >> countdown >> elapsed) {
+            car.update_panels(delta, countdown, elapsed);
+            std::cout << std::setprecision(17) << car.gear_frame << ' ' << car.turbo_flash << ' '
+                      << car.turbo_icon << ' ' << car.start_panel << '\n';
+        }
+        return 0;
+    }
     if (argc == 2 && std::string_view(argv[1]) == "--signs") {
         RaceWorldState world;
         auto& car = world.racers.emplace_back();
@@ -70,6 +81,21 @@ int main(int argc, char** argv) {
         check(frame[320 + x - 7] == 12 && frame[320 + x - 6] == 7 && frame[14 * 320 + x + 6] == 13);
     }
     if (argc == 2 && std::string_view(argv[1]) == "--dump") dump();
+    raster.small_panel.assign(123 * 139, 0);
+    raster.normal_panel.assign(227 * 271, 0);
+    raster.small_panel[57 * 123 + 52] = 5;
+    raster.small_panel[79 * 123 + 31] = 6;
+    raster.normal_panel[238 * 227 + 123] = 8;
+    RacerState car;
+    car.gear = 1;
+    car.turbo_charge = 100;
+    car.update_panels(10, -1, 210);
+    for (int left : {0, 160}) {
+        raster.draw_panels(frame, left, left + 160, car);
+        check(frame[163 * 320 + left + 147] == 5 && frame[122 * 320 + left + 148] == 6);
+        check(frame[30 * 320 + left + 32] == 8 && frame[132 * 320 + left + 150] == 215);
+        check(frame[131 * 320 + left + 150] == 7 && frame[156 * 320 + left + 150] == 7);
+    }
     RaceWorldState w;
     auto& r = w.racers.emplace_back();
     auto& c = w.cameras.emplace_back();

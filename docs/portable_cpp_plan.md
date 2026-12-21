@@ -905,6 +905,30 @@ flashing and suppression while counting down or after finishing. Live
 checks cover one and two players. The camera tests check tile offsets
 and transparent pixels. Full HUD pixel parity remains open.
 
+#### Race panels
+
+Each local viewport uses the compact `S_PANGFX.PIC` gear and turbo
+sprites. The four countdown and start panels come from `N_PANGFX.PIC`
+even at 320×200. The trace reports `gear_frame`, `turbo_icon` and
+`start_panel` (−1 when hidden). The gear animation moves half a frame
+per timing unit. The charge indicator flashes at different rates for
+full charge and active or low turbo.
+
+```sh
+python ../run-build-scratch.py -- sh -ec '
+  python port/configure_ninja.py --cxx clang++
+  ninja -C port/build-san rd_headless rd_camera_tests
+  port/build-san/rd_camera_tests
+  uv run --frozen python -B port/tests/replay_panels.py
+'
+```
+
+The [panel replay](../port/tests/replay_panels.py) compares 480 gear,
+indicator and countdown updates with Windows and checks live starts
+in solo and split screen. The camera tests check selected pixels on
+both sides. The charge bar currently uses a solid rectangle. Full
+pixel comparison, shake offsets and start sounds remain open.
+
 ### Phase 8 — Native Linux SDL3 Backend (Milestone 1B: Playable 1:1 Linux Port)
 - Implement `port/backends/sdl3` and `port/apps/racing_dynamite` targeting host SDL3 (`3.4.22`):
   - Streaming texture converting 8-bit indexed framebuffer + 256-entry RGB palette to `RGBA32` with aspect-correct `4:3` scaling (`320x200` and `640x480`).

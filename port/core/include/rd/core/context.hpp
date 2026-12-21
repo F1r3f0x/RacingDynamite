@@ -70,6 +70,9 @@ struct RacerState {
     i32 current_standing_rank = 0;
     i32 has_quit_or_finished = 0;
     i32 turbo_active = 0, previous_action = 0;
+    f64 gear_frame = 0;
+    i32 turbo_flash = 0, turbo_icon = 0, start_panel = -1;
+    void update_panels(f64 delta, f64 countdown, f64 elapsed);
     i32 wrong_way_timer = 0, sign_flash = 0, sign_tile = -1;
     i32 tracking_gate = 0, lap_gate = 0;
     i32 last_wheel_section = 0, previous_section = 0, section_ticks = 0;
@@ -355,7 +358,8 @@ struct RaceReplay {
 };
 
 struct RaceRasterTables {
-    std::vector<u8> table, shade, transparency, signs;
+    std::vector<u8> table, shade, transparency, signs, small_panel, normal_panel;
+    void draw_panels(std::span<u8> pixels, i32 left, i32 right, const RacerState& racer) const;
     void draw_sign(std::span<u8> pixels, i32 center, i32 tile) const;
 };
 
