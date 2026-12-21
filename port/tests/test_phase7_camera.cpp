@@ -45,6 +45,30 @@ void dump() {
 } // namespace
 
 int main(int argc, char** argv) {
+    if (argc == 2 && std::string_view(argv[1]) == "--signs") {
+        RaceWorldState world;
+        auto& car = world.racers.emplace_back();
+        world.track.sequence.assign(2, {{0, 1.5707963267949}, {1, 3.5707963267949}});
+        world.track.attributes.resize(2);
+        int icon;
+        while (std::cin >> car.road_section_index >> car.previous_section >> car.yaw >>
+               car.wrong_way_timer >> world.timing.delta >> world.timing.countdown >>
+               car.has_quit_or_finished >> icon >> car.sign_flash >> world.settings.difficulty_tier) {
+            world.track.attributes[car.road_section_index < 0].byte_24_31 = icon;
+            world.update_sign(0);
+            std::cout << car.wrong_way_timer << ' ' << car.sign_flash << ' ' << car.sign_tile << '\n';
+        }
+        return 0;
+    }
+    RaceRasterTables raster;
+    raster.signs.resize(56 * 56);
+    raster.signs[42 * 56 + 42] = 12;
+    raster.signs.back() = 13;
+    std::vector<u8> frame(320 * 200, 7);
+    for (auto x : {80, 160, 240}) {
+        raster.draw_sign(frame, x, 15);
+        check(frame[320 + x - 7] == 12 && frame[320 + x - 6] == 7 && frame[14 * 320 + x + 6] == 13);
+    }
     if (argc == 2 && std::string_view(argv[1]) == "--dump") dump();
     RaceWorldState w;
     auto& r = w.racers.emplace_back();

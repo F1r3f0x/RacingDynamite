@@ -585,7 +585,7 @@ test](../port/tests/replay_race_start.py) checks 360 ticks after loading
 for each of 11 starts, including countdown completion and changing
 framebuffers. These checks do not establish complete Windows frame parity.
 Local keyboard drivers and computer opponents can leave the grid.
-The HUD and results screen remain open. Standalone ghost playback retains
+The remaining HUD elements and results screen are in progress. Standalone ghost playback retains
 its independent one-record-per-tick timing.
 
 #### Wheel surfaces and lap crossings
@@ -880,6 +880,30 @@ engine force and both velocity components in 220 cases at Windows
 `0x442ec0`. Live runs check launch and standard activation, exhaustion,
 an attempted restart during recharge, full recovery and opponent use.
 Burst sounds and particles remain open.
+
+#### Road signs
+
+The live 320×200 [race renderer](../port/core/src/race/camera.cpp)
+loads `S_SIGNS.PIC` and draws a 14×14 tile at the top of each local
+viewport. The signed road section selects the heading and placement.
+The warning overrides a turn sign when the direction timer exceeds 25
+and the previous signed section exceeds the current one. The trace
+reports `wrong_way_timer` and `sign_tile` (−1 when hidden).
+
+```sh
+python ../run-build-scratch.py -- sh -ec '
+  python port/configure_ninja.py --cxx clang++
+  ninja -C port/build-san rd_headless rd_camera_tests
+  port/build-san/rd_camera_tests
+  uv run --frozen python -B port/tests/replay_signs.py
+'
+```
+
+The [sign replay](../port/tests/replay_signs.py) compares 360 Windows
+timer updates and HUD draw choices, including both rails, mirrored turns,
+flashing and suppression while counting down or after finishing. Live
+checks cover one and two players. The camera tests check tile offsets
+and transparent pixels. Full HUD pixel parity remains open.
 
 ### Phase 8 — Native Linux SDL3 Backend (Milestone 1B: Playable 1:1 Linux Port)
 - Implement `port/backends/sdl3` and `port/apps/racing_dynamite` targeting host SDL3 (`3.4.22`):

@@ -53,7 +53,8 @@ use exposed mesh edges for wall response. [Race standings](docs/portable_cpp_pla
 track progress and finish order. [Time-trial recording](docs/portable_cpp_plan.md#time-trial-recording)
 exports a new GST with `--ghost-out FILE`. [Computer drivers](docs/portable_cpp_plan.md#computer-drivers)
 now follow the track and race against local players. [Turbo](docs/portable_cpp_plan.md#turbo)
-uses right Shift for player one by default. Use
+uses right Shift for player one by default. The [road signs](docs/portable_cpp_plan.md#road-signs)
+include a wrong-way warning in each local view. Use
 `--hold SCAN BEGIN END` to schedule a held key by tick.
 The headless build uses `pkg-config` with the `sndfile` and `nlohmann_json`
 development packages. See [CD playback and verification](docs/portable_cpp_plan.md#cd-playback-and-verification)

@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <cmath>
 #include <rd/core/engine.hpp>
+#include <rd/core/formats/images.hpp>
 
 namespace rd {
 namespace {
@@ -77,6 +78,56 @@ bool RaceWorldState::update_camera(std::size_t index) {
     return true;
 }
 
+// Race_UpdateWrongWayWarning and the road sign branch of Race_DrawPlayerHud.
+void RaceWorldState::update_sign(std::size_t index) {
+    auto& r = racers.at(index);
+    r.sign_tile = -1;
+    const auto sec = r.road_section_index;
+    auto step = sec < 0 ? 0u - u32(sec) : u32(sec);
+    if (step >= track.sequence.size()) return;
+    const auto& road = track.sequence[step];
+    const auto& link = sec < 0 ? road.alternate : road.forward;
+    auto wrap = [](double angle) {
+        angle = std::fmod(angle, turn);
+        return angle < 0 ? angle + turn : angle;
+    };
+    const auto difference = std::abs(wrap(link.angle - pi / 2) - wrap(r.yaw));
+    auto& timer = r.wrong_way_timer;
+    if (difference > 2.0943951023932 && difference < 4.1887902047864)
+        timer = std::min(120, i32(timer + timing.delta));
+    else if (timer > 0)
+        timer = i32(timer - timing.delta);
+
+    if (r.has_quit_or_finished || timing.countdown != -1) return;
+    if (timer > 25 && r.previous_section > sec) {
+        r.sign_tile = 15;
+        return;
+    }
+    if (std::size_t(link.placement) >= track.attributes.size()) return;
+    int icon = track.attributes[link.placement].byte_24_31;
+    if (icon <= 0) {
+        r.sign_flash = 0;
+        return;
+    }
+    ++r.sign_flash;
+    if (r.sign_flash < 24 && (r.sign_flash / 4) % 2) return;
+    constexpr int mirrored[] = {1, 0, 3, 2, 5, 4, 7, 6, 8, 9, 11, 10, 12, 13, 14, 15};
+    int tile = std::min(icon, 16) - 1;
+    r.sign_tile = settings.difficulty_tier == 3 ? mirrored[tile] : tile;
+}
+
+void RaceRasterTables::draw_sign(std::span<u8> pixels, i32 center, i32 tile) const {
+    if (tile < 0 || tile >= 16 || center < 7 || center > 313 || signs.size() != 56 * 56 ||
+        pixels.size() < 320 * 200)
+        return;
+    for (int y = 0; y < 14; ++y) {
+        auto src = (tile / 4 * 14 + y) * 56 + tile % 4 * 14;
+        auto dest = (1 + y) * 320 + center - 7;
+        for (int x = 0; x < 14; ++x)
+            if (signs[src + x]) pixels[dest + x] = signs[src + x];
+    }
+}
+
 bool Engine::prepare_raster() {
     auto& w = ctx_.world;
     auto& tables = w.raster;
@@ -87,6 +138,16 @@ bool Engine::prepare_raster() {
         !ctx_.lisa.init_rasterizer_tables(320, 200)) {
         w.load_error = base + " raster tables";
         return false;
+    }
+    if (w.replay.ghost.records.empty()) {
+        std::vector<u8> bytes;
+        formats::PicImage sheet;
+        if (!ctx_.services.vfs->read_file("S_SIGNS.PIC", bytes) || !formats::load_pic_image(bytes, sheet) ||
+            sheet.width != 56 || sheet.height != 56) {
+            w.load_error = "S_SIGNS.PIC";
+            return false;
+        }
+        tables.signs = std::move(sheet.pixels);
     }
     tables.transparency.resize(65536);
     gfx::generate_transparency_table(tables.transparency.data());
@@ -117,6 +178,8 @@ bool Engine::render_grid() {
         gfx::LisaRasterContext frame{pixels,       {left, 0, right, 199}, tables.table,
                                      tables.shade, tables.shade,          tables.transparency};
         if (!lisa.render_scene(frame.clip) || !lisa.execute_raster_commands(frame)) return false;
+        w.update_sign(i);
+        tables.draw_sign(pixels, camera.screen_center_x, w.racers[i].sign_tile);
     }
     return true;
 }
