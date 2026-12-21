@@ -314,7 +314,7 @@ below separate from whole-function credit.
 | 7 | Perspective and mipmapping | Partial | race/scene.cpp | video_modes changes both switches through the menu, checks the saved fields and reloads all four combinations at each resolution. Frame 400 differs in all four cases. lisa checks 896,000 Windows raster pixels from Linux commands. Compare original command selection at matching poses. |
 | 7 | Track smoke, spurs and drops | Partial | race/particles.cpp | environment compares 1,296 source cases with Windows, including 336 emitted packets. Compare on-track visibility and animation |
 | 7 | Menu sound | Partial | engine.cpp | sound and intro check selection, movement, rejection and silent language input. Compare timing against original output |
-| 7 | Skid and tire smoke switches | Partial | race/particles.cpp | skids checks 164 paired-axle cases. Compare live trajectories, rendered marks and surface voices |
+| 7 | Skid and tire smoke switches | Partial | race/particles.cpp | skids checks 164 paired-axle cases. skid_audio checks 336 voice decisions. Compare live trajectories and rendered marks |
 | 7 | Pause and retry controls | Partial | race/pause.cpp | race_joystick compares Windows polls and checks a live retry, including the debit during the fade. Compare physical controllers and split-screen results timing. |
 | 7 | Localized pause, HUD and results | Partial | race/pause.cpp, hud.cpp, results.cpp | pause_pixels verifies pause and both prompts on a seeded background. Compare full HUD and results text, palettes and live timing. |
 | 7 | Human driving, AI, collision and recovery | Partial | race/driving.cpp, ai.cpp, collisions.cpp | driving, ai, walls, pairs, recovery. Compare complete race trajectories |
@@ -457,3 +457,16 @@ of IGN_WIN.BTZ with Windows Menu_ApplySettings using the previous profile
 and expected selections. Run replay_sdl.py with --display-keys to check
 both player names and 800x600 in that file before the first resize.
 Network lobby settings and save errors remain separate coverage gaps.
+
+### Tire sounds
+
+The Linux race loads GENERAL/SOUND/SKID and uses the rear contact
+material from the preceding physics step. The skid_audio adapter compiles
+the original axle activation conditions, material table, initial request,
+pitch update, replacement and stop branches from race_vehicle_effects.c.
+The simulator checks match requests at the Race_PlaySpatialSound boundary,
+including the different divisors for start and update. A separate mixer
+test checks PCM output, surface changes and stopping with both visual
+effects disabled. Sample indices outside the five supplied files are
+silent. Complete mixed races and all wreck or reset transitions still
+need independent comparison.

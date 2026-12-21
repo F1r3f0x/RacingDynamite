@@ -36,7 +36,7 @@ bool RaceWorldState::load_sounds(hal::IFileSystem& files, audio::AudioEngine& mi
         return load_group(files, path, slots);
     };
     if (!group("GENERAL/SOUND/DIV", sounds.misc) || !group("GENERAL/SOUND/BOOST", sounds.boost) ||
-        !group("GENERAL/SOUND/ROLL", roll))
+        !group("GENERAL/SOUND/ROLL", roll) || !group("GENERAL/SOUND/SKID", sounds.skids))
         return false;
     if (!group("GENERAL/SOUND/COLL", sounds.collisions)) return false;
     // The course bank has sparse numbering. A missing individual sample
@@ -185,6 +185,11 @@ void RaceWorldState::update_sounds(audio::AudioEngine& mixer) {
     for (std::size_t i = 0; i < racers.size(); ++i) {
         const auto& r = racers[i];
         auto& car = sounds.cars[i];
+        if (car.skid && (r.in_wreck() || r.has_quit_or_finished || r.reset_to_road || r.rolling ||
+                         !physics[i].trails[0].active)) {
+            mixer.stop(car.skid);
+            car.skid = 0;
+        }
         if (r.splash_sound) {
             effect(i, sounds.collisions[5], 65536);
             racers[i].splash_sound = false;

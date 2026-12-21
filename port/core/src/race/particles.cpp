@@ -1,3 +1,4 @@
+#include "skid_audio.h"
 #include <algorithm>
 #include <cmath>
 #include <rd/core/context.hpp>
@@ -45,12 +46,7 @@ bool RaceWorldState::publish_particle(const RaceParticle& p) {
 
 // Race_UpdateVehicleEffects processes the rear axle before the front.
 // Keep the saved corners in world coordinates between 30-unit segments.
-bool RaceWorldState::update_skids(gfx::LisaSystem& lisa, std::size_t index) {
-    static constexpr i32 materials[] = {
-        38, 92, 92, 38, 42, 38, -1, 42, -1, 0,
-        38, 92, 92, 38, 42, 38, -1, 42, -1, 0,
-        38, 92, 92, 38, 42, 38, -1, 42, -1, 0,
-        16777472, 1, 16777216, 65792, 0, 16777472, 1, 0, 10000, 12000};
+bool RaceWorldState::update_skids(gfx::LisaSystem& lisa, std::size_t index, audio::AudioEngine* mixer) {
     constexpr double half_pi = 1.5707963267949;
     if (index >= wheel_surfaces.size()) return true;
     auto& r = racers[index];
@@ -63,10 +59,25 @@ bool RaceWorldState::update_skids(gfx::LisaSystem& lisa, std::size_t index) {
         const int first = axle ? 0 : 2;
         const int surface = hits[first].hit.material;
         const auto slip = axle ? body.front_slip_angle : r.rear_slip_angle;
-        const bool sliding = (slip > .392699081698725 && slip < 2.748893571891075) ||
-                             (slip > 3.5342917352885252 && slip < 5.890486225480876);
-        const bool active = (sliding && r.speed_metric > (axle ? 10 : 8)) || (!axle && r.skid_ticks);
-        if (!active || r.airborne || surface < 0 || surface >= 40 || materials[surface] == -1) {
+        const bool active = rd_skid_active(axle, surface, slip, r.speed_metric, r.skid_ticks, r.airborne);
+        if (!axle && mixer && index < sounds.cars.size()) {
+            auto& handle = sounds.cars[index].skid;
+            auto* voice = mixer->resolve(handle);
+            const auto cmd = rd_skid_sound(active, trail.active, voice != nullptr, surface,
+                                           hits[first].previous_material, r.speed_metric,
+                                           body.rear_point[0], body.rear_point[1]);
+            if (cmd.old_frequency == 0) {
+                mixer->stop(handle);
+                handle = 0;
+            } else if (cmd.old_frequency > 0 && voice) {
+                mixer->adjust(handle, cmd.old_frequency, voice->volume);
+            }
+            if (cmd.sample >= 0 && std::size_t(cmd.sample) < sounds.skids.size()) {
+                int volume = spatial_volume(cmd.x, cmd.z, cmd.volume);
+                handle = mixer->play(sounds.skids[cmd.sample], {volume, u32(cmd.frequency), cmd.loops});
+            }
+        }
+        if (!active) {
             trail.active = false;
             continue;
         }
@@ -120,8 +131,9 @@ bool RaceWorldState::update_skids(gfx::LisaSystem& lisa, std::size_t index) {
                     out.write_i32_le(trail.edge_z[j] - i32(z));
                 }
             }
+            const int color = rd_skid_material(surface);
             for (int i : {0, 4})
-                for (int v : {20, i, i + 1, i + 2, materials[surface], 20, i + 2, i + 1, i + 3, materials[surface]})
+                for (int v : {20, i, i + 1, i + 2, color, 20, i + 2, i + 1, i + 3, color})
                     out.write_i32_le(v);
             if (!lisa.set_dynamic_object_mesh(object, {mesh, 0, 200, 0, 20})) return false;
             object.position = {i32(x), i32(i32(r.pos_y) + lift), i32(z)};

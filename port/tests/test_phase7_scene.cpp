@@ -1,3 +1,4 @@
+#include "../core/src/race/skid_audio.h"
 #include "../core/src/race/shade_c.h"
 #include "../core/src/race/pause_c.h"
 #include "headless_backend.hpp"
@@ -14,7 +15,7 @@ namespace {
 void check(bool ok, std::source_location here = std::source_location::current()) {
     if (!ok) throw std::runtime_error("scene check failed at line " + std::to_string(here.line()));
 }
-enum class Output { none, strikes, lightning, obstacles, checkpoints, sources, textures, skids, scene, rays, wheels, attachment, crush, hazards, footprints, smoke, landing, dirt, exhaust, contact, recovery, fragments, pursuit, tumble, water };
+enum class Output { none, strikes, lightning, obstacles, checkpoints, sources, textures, skids, skid_audio, scene, rays, wheels, attachment, crush, hazards, footprints, smoke, landing, dirt, exhaust, contact, recovery, fragments, pursuit, tumble, water };
 void run(hal::IFileSystem& fs, int index, int detail, Output output = Output::none) {
     const bool dump = output == Output::scene;
     constexpr std::string_view names[] = {"CANADA",  "USA",     "CARIB", "BRAZIL",
@@ -255,6 +256,55 @@ void run(hal::IFileSystem& fs, int index, int detail, Output output = Output::no
                     std::cout << tick << ' ' << at << ' ' << value << '\n';
             }
             previous = t.meshes;
+        }
+        return;
+    }
+    if (output == Output::skid_audio) {
+        audio::AudioEngine mixer;
+        check(mixer.configure(44100, 6));
+        w.settings.sfx_volume = 10;
+        check(w.load_sounds(fs, mixer));
+        // Isolate the skid loop from engine, rolling and environment voices.
+        check(mixer.configure(44100, 6));
+        w.settings.tire_smoke_enabled = w.settings.skid_marks_enabled = 0;
+        w.wheel_surfaces.resize(2);
+        auto& hit = w.wheel_surfaces[0][2];
+        auto& car = w.racers[0];
+        car.speed_metric = 20;
+        car.airborne = 0;
+        car.rear_slip_angle = 1;
+        w.physics[0].rear_point = {25600, 25600};
+        auto step = [&](int mat) {
+            hit.previous_material = hit.hit.material;
+            hit.hit.material = mat;
+            check(w.update_skids(lisa, 0, &mixer));
+            return w.sounds.cars[0].skid;
+        };
+        auto handle = step(0);
+        const auto* voice = mixer.resolve(handle);
+        check(voice && voice->sample == w.sounds.skids[0] && voice->frequency == 12000 &&
+              voice->volume == 65536 && voice->loop_remaining == -1);
+        std::array<i16, 8820> pcm{};
+        mixer.mix_frames(pcm);
+        check(std::ranges::any_of(pcm, [](auto sample) { return sample != 0; }));
+        check(step(0) == handle && mixer.resolve(handle)->frequency == 10500);
+        auto next = step(1);
+        check(next && next != handle && !mixer.resolve(handle)->frequency);
+        check(mixer.resolve(next)->sample == w.sounds.skids[1] && mixer.resolve(next)->frequency == 14000);
+        car.airborne = 1;
+        check(!step(1) && !mixer.resolve(next)->frequency);
+        mixer.mix_frames(pcm);
+        check(mixer.active_slots().empty());
+        car.airborne = 0;
+        check(step(9) && mixer.resolve(w.sounds.cars[0].skid)->sample == w.sounds.skids[4]);
+        int mat, prev, was, valid, force;
+        double slip, speed;
+        while (std::cin >> mat >> prev >> was >> valid >> force >> slip >> speed) {
+            int active = rd_skid_active(0, mat, slip, speed, force, 0);
+            auto cmd = rd_skid_sound(active, was, valid, mat, prev, speed, -91.75, 128.5);
+            std::cout << active << ' ' << (cmd.old_frequency < 0 ? 1234 : cmd.old_frequency)
+                      << ' ' << cmd.sample << ' ' << cmd.loops << ' ' << cmd.volume << ' '
+                      << cmd.frequency << ' ' << cmd.x << ' ' << cmd.z << '\n';
         }
         return;
     }
@@ -1187,6 +1237,7 @@ int main(int argc, char** argv) {
         else if (mode == "--obstacles") run(fs, index, 1, Output::obstacles);
         else if (mode == "--checkpoints" || mode == "--checkpoints-low") run(fs, index, mode == "--checkpoints", Output::checkpoints);
         else if (mode == "--textures" || mode == "--textures-low") run(fs, index, mode == "--textures", Output::textures);
+        else if (mode == "--skid-audio") run(fs, index, 1, Output::skid_audio);
         else if (mode == "--skids") run(fs, index, 1, Output::skids);
         else if (mode == "--water") run(fs, index, 1, Output::water);
         else if (mode == "--tumble") run(fs, index, 1, Output::tumble);

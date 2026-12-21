@@ -481,7 +481,7 @@ bool RaceWorldState::step_drivers(gfx::LisaSystem& lisa, input::InputState& keys
             return false;
         }
         if (!move_vehicle(lisa, i)) return false;
-        if (!update_skids(lisa, i)) return false;
+        if (!update_skids(lisa, i, mixer)) return false;
         wheel_particles(i);
         racers[i].ease_body_angles();
         if (!players[i].controller_kind && players[i].input_device >= 0 && players[i].input_device <= 3)

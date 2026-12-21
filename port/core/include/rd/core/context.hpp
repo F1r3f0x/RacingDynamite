@@ -519,18 +519,20 @@ struct RaceTiming {
 struct WheelSurface {
     GroundResult hit;
     f64 height = 0;
-    i32 outer_material = -1;
+    i32 outer_material = -1, previous_material = -1;
 };
 
 struct RaceSounds {
     struct Car {
         formats::EngineInfCurves curves;
         std::array<u32, 2> engine{}, road{};
+        u32 skid = 0;
         int last_turbo = 0;
         bool crushed = false;
     };
     std::vector<Car> cars;
     using Sample = std::shared_ptr<const formats::SoundSampleData>;
+    std::array<Sample, 5> skids{};
     std::array<Sample, 6> misc{};
     std::array<Sample, 16> boost{};
     std::array<Sample, 10> collisions{};
@@ -634,7 +636,7 @@ struct RaceWorldState {
     bool advance_debris(gfx::LisaSystem& lisa, std::size_t slot);
     void exhaust_particles(std::size_t index);
     void turbo_particles(std::size_t index);
-    bool update_skids(gfx::LisaSystem& lisa, std::size_t index);
+    bool update_skids(gfx::LisaSystem& lisa, std::size_t index, audio::AudioEngine* mixer = nullptr);
     void wheel_particles(std::size_t index);
     bool publish_particle(const RaceParticle& particle);
     int terrain_event(const gfx::LisaSystem& lisa, std::size_t index);

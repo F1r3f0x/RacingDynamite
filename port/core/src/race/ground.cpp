@@ -311,6 +311,7 @@ bool RaceWorldState::sample_wheels(const gfx::LisaSystem& lisa, std::size_t inde
         const double x = (lx * c - lz * s) * scale + r.pos_x, z = (lz * c + lx * s) * scale + r.pos_z;
         if (!raycast(lisa, i32(x), i32(r.pos_y + 50), i32(z))) return false;
         auto& wheel = wheel_surfaces[index][i];
+        if (!half) wheel.previous_material = wheel.hit.material;
         wheel.hit = ray_result;
         if (!half) wheel.outer_material = ray_result.material;
         const auto& v = wheel.hit.vertices;
