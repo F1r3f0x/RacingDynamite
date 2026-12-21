@@ -1112,9 +1112,29 @@ python ../run-build-scratch.py -- uv run --frozen python -B port/tests/replay_pa
 
 The [page test](../port/tests/replay_pages.py) checks palette bytes,
 nontransparent sprite pixels, selection changes and overwrite protection.
-The background, page slides, editor pages, confirmation captions and
+The animated backdrop, page slides, editor pages, confirmation captions and
 network screens are incomplete. The keyboard page displays scan codes.
 Page navigation comparisons do not establish Windows framebuffer parity.
+
+#### Menu panel backgrounds
+
+The [panel renderer](../port/core/src/gfx/menu_panel.cpp) reads MENUBKG.DAT
+and joins neighboring rows according to their left and right edges. Each
+border tile has 19 bottom-up rows. When adjacent labels use different
+colors, the upper ten rows inherit the preceding color and the lower
+nine use the current one. The menu draws labels into this layer and
+combines it with the screen through MENU.TAB. The course selector uses
+the full Moosejaw Falls name and overlays the preview after the labels.
+
+```sh
+python ../run-build-scratch.py -- uv run --frozen python -B port/tests/replay_menu_panels.py
+python ../run-build-scratch.py -- uv run --frozen python -B port/tests/replay_pages.py
+```
+
+The first comparison checks 163 full panel layers against the Windows
+renderer, including both draw orders at the join thresholds and the
+15 panels behind Best Times. The second checks a live main menu border
+against the tile and lookup files alongside the sprite checks.
 
 #### Menu and race transitions
 

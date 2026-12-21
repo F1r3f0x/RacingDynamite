@@ -12,6 +12,7 @@ CORE_SRCS = [
     'core/src/input/input.cpp',
     'core/src/menu/controls.cpp',
     'core/src/menu/intro.cpp',
+    'core/src/gfx/menu_panel.cpp',
     'core/src/gfx/transition.cpp',
     'core/src/menu/draw.cpp',
     'core/src/menu/models.cpp',

@@ -1,9 +1,10 @@
 #include "labels.hpp"
 #include <algorithm>
 #include <rd/core/engine.hpp>
-#include <rd/core/gfx/transition.hpp>
 #include <rd/core/formats/images.hpp>
 #include <rd/core/formats/palette_lut.hpp>
+#include <rd/core/gfx/menu_panel.hpp>
+#include <rd/core/gfx/transition.hpp>
 
 namespace rd {
 namespace {
@@ -33,6 +34,9 @@ bool load_menu(EngineContext& ctx) {
         return false;
     if (!read("MENU.TAB") || data.size() != 65536) return false;
     g.shade = std::move(data);
+    ctx.world.load_error = "MENUBKG.DAT";
+    if (!fs.read_file(ctx.world.load_error, g.panel_tiles) || g.panel_tiles.size() != 37720) return false;
+    g.panel_layer.resize(320 * 200);
     // The system font lookup maps each row to its foreground index.
     g.lookup.resize(65536);
     for (int row = 0; row < 256; ++row)
@@ -83,11 +87,21 @@ bool Engine::draw_menu(u32 elapsed_ms) {
                 if (pixel) pixels[(y + row) * 320 + x + col] = pixel;
             }
     };
+    struct Caption {
+        int x, y, id;
+        std::string text;
+    };
+    std::vector<Caption> captions;
+    std::vector<gfx::MenuPanel> panels;
     auto draw = [&](int x, int y, int font, std::string_view text) {
         if (text.empty()) return true;
         int id = g.fonts[font];
-        if (x < 0) x = 160 - ctx_.fonts.get_text_width(text, id) / 2;
-        return ctx_.fonts.draw_text(ctx_.sprites, renderer, text, id, x, y) == 1;
+        int width = ctx_.fonts.get_text_width(text, id);
+        if (x < 0) x = 160 - width / 2;
+        if (font == 4) return ctx_.fonts.draw_text(ctx_.sprites, renderer, text, id, x, y) == 1;
+        if (page != 21 || y < 77) panels.push_back({x - 13, y / 19, width, y % 19 - 12, font >= 2});
+        captions.push_back({x, y, id, std::string(text)});
+        return true;
     };
     const int lang = m.values[24][0];
     if (page != 24 && page != 7 && page != 8 && page != 15 && page != 21 && page != 14)
@@ -109,10 +123,9 @@ bool Engine::draw_menu(u32 elapsed_ms) {
             !draw(-1, 192, 4, page == 17 ? "PLAYER 1, SELECT YOUR CAR" : "PLAYER 2, SELECT YOUR CAR"))
             return false;
     } else if (page == 15) {
-        constexpr int order[] = {1, 2, 3, 6, 4, 0, 5};
-        blit(g.tracks, 115, 99, order[m.selected_item], 194, 87);
         for (int i = 0; i < 7; ++i)
-            if (!draw(12, 53 + i * 19, i == m.selected_item, courses[i])) return false;
+            if (!draw(34, 63 + i * 19, i == m.selected_item, i ? courses[i] : "MOOSEJAW FALLS"))
+                return false;
     } else if (page == 19) {
         if (!draw(65, 72, m.selected_item == 0, "HOST") || !draw(65, 91, m.selected_item == 1, "JOIN"))
             return false;
@@ -157,13 +170,35 @@ bool Engine::draw_menu(u32 elapsed_ms) {
             const auto& name = scores.names[i];
             const double seconds = scores.times[i];
             auto time = seconds >= 0 && seconds < 6000 ? RacerState::clock_text(seconds) : "--:--:--";
-            if (!draw(50, 84 + i * 19, 0, std::to_string(i + 1)) ||
-                !draw(80, 84 + i * 19, 1,
-                      {name.data(),
-                       std::size_t(std::find(name.begin(), name.begin() + 3, 0) - name.begin())}) ||
-                !draw(155, 84 + i * 19, 3, time))
+            const int y = 77 + i * 19;
+            for (auto [x, width] : {std::pair{39, 15}, {81, 45}, {153, 102}})
+                panels.push_back({x, y / 19, width, y % 19 - 12, true});
+            auto centered = [&](int x, std::string_view text) {
+                return draw(x - ctx_.fonts.get_text_width(text, g.fonts[2]) / 2, y, 2, text);
+            };
+            if (!centered(59, std::to_string(i + 1)) ||
+                !centered(116, {name.data(), std::size_t(std::find(name.begin(), name.begin() + 3, 0) -
+                                                         name.begin())}) ||
+                !centered(217, time))
                 return false;
         }
+    }
+    if (!captions.empty()) {
+        auto& layer = g.panel_layer;
+        std::ranges::fill(layer, 0);
+        if (!gfx::draw_menu_panels(layer, 320, g.panel_tiles, panels) ||
+            !renderer.configure(layer.data(), 320, 320, 200, 8) || !renderer.set_clip(0, 0, 320, 200))
+            return false;
+        renderer.set_render_lookup(g.lookup.data());
+        for (const auto& line : captions)
+            if (ctx_.fonts.draw_text(ctx_.sprites, renderer, line.text, line.id, line.x, line.y) != 1)
+                return false;
+        for (std::size_t i = 0; i < layer.size(); ++i)
+            if (layer[i]) pixels[i] = g.shade[256 * layer[i] + pixels[i]];
+    }
+    if (page == 15) {
+        constexpr int order[] = {1, 2, 3, 6, 4, 0, 5};
+        blit(g.tracks, 115, 99, order[m.selected_item], 194, 87);
     }
     if (m.pending_callback || ctx_.game.race_load_stage) {
         const double progress = std::max(0., (28.8 - m.transition_time) * 1.7361111111111112 - 10.);

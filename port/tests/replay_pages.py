@@ -40,6 +40,13 @@ def main(folder):
             sprite(flags, 'FLAGGOR', 26+69*i, 74, 53, slot+6*(slot == selected))
         page = frame(*keys, ENTER)
         sprite(page, 'IGN_LOGO', 75, 2, 57, 0)
+        if n == 0:
+            # Left cap of the first main menu row, before the first glyph.
+            tiles = (DATA.parent.parent / 'MENUBKG.DAT').read_bytes()
+            shade = (DATA / 'MENU.TAB').read_bytes()
+            colors = tiles[:16]
+            assert any(colors)
+            assert page[78*320+67:78*320+83] == bytes(shade[c*256] for c in colors)
         languages.add(page)
     assert len(languages) == 4
     for i, car in enumerate([0, 2, 3, 4, 5, 7, 8]):

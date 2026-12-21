@@ -529,7 +529,7 @@ struct MenuGraphics {
     std::unique_ptr<MenuModels> models;
     bool ready = false;
     hal::Palette256 palette{};
-    std::vector<u8> flags, logo, cars, tracks, selection, lookup, shade;
+    std::vector<u8> flags, logo, cars, tracks, selection, lookup, shade, panel_tiles, panel_layer;
     std::array<i32, 5> fonts{};
 };
 

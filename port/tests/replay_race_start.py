@@ -132,6 +132,10 @@ def main():
         for name in ('BALTAZAR', 'FONTS'):
             (folder / 'data' / name).symlink_to(ROOT / 'build/port-assets/data' / name, target_is_directory=True)
         missing = subprocess.run(missing.args, capture_output=True)
+        if missing.returncode != 1 or b'MENUBKG.DAT' not in missing.stderr:
+            raise ValueError('missing menu tiles not reported')
+        (folder / 'data/MENUBKG.DAT').symlink_to(ROOT / 'build/port-assets/data/MENUBKG.DAT')
+        missing = subprocess.run(missing.args, capture_output=True)
         if missing.returncode != 1 or b'CANADA.PLC' not in missing.stderr:
             raise ValueError('missing track not reported')
     print('Matched 12 Windows settings images and checked seven tracks, four modes and quit')

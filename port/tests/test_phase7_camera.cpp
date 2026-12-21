@@ -4,6 +4,7 @@
 #include <rd/core/context.hpp>
 #include <rd/core/engine.hpp>
 #include <rd/core/gfx/transition.hpp>
+#include <rd/core/gfx/menu_panel.hpp>
 #include <stdexcept>
 
 using namespace rd;
@@ -171,6 +172,22 @@ void results() {
 } // namespace
 
 int main(int argc, char** argv) {
+    if (argc == 2 && std::string_view(argv[1]) == "--menu-panels") {
+        headless::PosixCaseInsensitiveVfs files("build/port-assets/data");
+        std::vector<u8> tiles;
+        check(files.read_file("MENUBKG.DAT", tiles));
+        int count;
+        while (std::cin >> count) {
+            if (count < 0 || count > 100) return 1;
+            std::vector<gfx::MenuPanel> panels(count);
+            for (auto& p : panels)
+                if (!(std::cin >> p.x >> p.cell >> p.width >> p.offset >> p.alternate)) return 1;
+            std::vector<u8> frame(64000);
+            check(gfx::draw_menu_panels(frame, 320, tiles, panels));
+            std::cout.write(reinterpret_cast<const char*>(frame.data()), frame.size());
+        }
+        return std::cin.eof() ? 0 : 1;
+    }
     if (argc == 2 && std::string_view(argv[1]) == "--wave") {
         int width, height, menu;
         double progress;
