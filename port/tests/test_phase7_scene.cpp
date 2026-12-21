@@ -8,7 +8,7 @@ namespace {
 void check(bool ok) {
     if (!ok) throw std::runtime_error("scene setup check failed");
 }
-enum class Output { none, scene, rays, wheels, attachment, crush };
+enum class Output { none, scene, rays, wheels, attachment, crush, hazards, footprints };
 void run(hal::IFileSystem& fs, int index, int detail, Output output = Output::none) {
     const bool dump = output == Output::scene;
     constexpr std::string_view names[] = {"CANADA",  "USA",     "CARIB", "BRAZIL",
@@ -81,6 +81,56 @@ void run(hal::IFileSystem& fs, int index, int detail, Output output = Output::no
         check(s.weather.active[0] == ((index == 0 && section >= 46 && section <= 119) ||
                                       (index == 4 && std::abs(section) >= 29 && std::abs(section) <= 99) ||
                                       (index == 1 && std::abs(section) >= 1 && std::abs(section) <= 29)));
+    }
+    if (output == Output::footprints) {
+        for (auto& source : s.particles)
+            if (source.kind == 305) source.phase = 2;
+        auto& r = w.racers[0];
+        while (std::cin >> r.pos_x >> r.pos_y >> r.pos_z)
+            std::cout << w.terrain_event(lisa, 0) << '\n';
+        check(std::cin.eof());
+        return;
+    }
+    if (output == Output::hazards) {
+        auto& r = w.racers[0];
+        int count = 0;
+        for (auto& source : s.particles) {
+            if (source.kind != 302 && source.kind != 303 && source.kind != 305) continue;
+            const auto pos = s.placements.at(source.placement).position;
+            r.pos_x = pos[0];
+            r.pos_y = pos[1];
+            r.pos_z = pos[2];
+            if (source.kind == 305) {
+                check(w.terrain_event(lisa, 0) == 0);
+                source.phase = 2;
+            }
+            const int event = w.terrain_event(lisa, 0);
+            check(event == (source.kind == 305 ? 1 : source.kind - 300));
+            r.pos_y += 190;
+            check(w.terrain_event(lisa, 0) == 0);
+            r.pos_y = pos[1];
+            r.ground_y = r.pos_y;
+            r.airborne = r.spin_ticks = r.crushed_ticks = 0;
+            r.vel_y = 0;
+            w.apply_terrain(0, event);
+            if (event == 1) {
+                check(r.spin_ticks == 1 && r.vel_y == -8);
+                for (int step = 2; step <= 80; ++step) {
+                    w.apply_terrain(0, 0);
+                    r.ease_body_angles();
+                    check(r.spin_ticks == step && int(r.body_roll) == int(step * .078 * 572.957795130822));
+                }
+                w.apply_terrain(0, 0);
+                check(!r.spin_ticks && r.body_roll == 0 && r.roll == 0);
+            } else if (event == 2) {
+                check(r.airborne && r.bounce_sound && r.vel_y <= -4.5 && r.vel_y > -7.5);
+            } else {
+                check(r.crushed_ticks == 2);
+            }
+            ++count;
+        }
+        std::cout << count << '\n';
+        return;
     }
     if (dump)
         std::cout << s.checkpoints.size() << ' ' << s.doppler.size() << ' ' << s.environment.size() << ' '
@@ -270,7 +320,9 @@ int main(int argc, char** argv) {
         int index = std::stoi(argv[1]);
         check(index >= 0 && index < 7);
         const std::string_view mode(argv[2]);
-        if (mode == "--crush") run(fs, index, 1, Output::crush);
+        if (mode == "--footprints") run(fs, index, 1, Output::footprints);
+        else if (mode == "--hazards") run(fs, index, 1, Output::hazards);
+        else if (mode == "--crush") run(fs, index, 1, Output::crush);
         else if (mode == "--attachment") run(fs, index, 1, Output::attachment);
         else if (mode == "--wheels") run(fs, index, 1, Output::wheels);
         else if (mode == "--rays") run(fs, index, 1, Output::rays);

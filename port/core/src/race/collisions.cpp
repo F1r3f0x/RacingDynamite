@@ -188,9 +188,8 @@ void RaceWorldState::update_crush(std::size_t index) {
     }
     // Race_UpdateVehiclePhysics samples smoke even on the recovery step.
     // Keep later AI and weather draws in sequence pending particle rendering.
-    ai_random = ai_random * 214013u + 2531011u;
-    if (((ai_random >> 16) & 32767) * 6 < 32768)
+    if (int(random_unit() * 6) == 0)
         for (int i = 0; i < 7; ++i)
-            ai_random = ai_random * 214013u + 2531011u;
+            random_unit();
 }
 } // namespace rd

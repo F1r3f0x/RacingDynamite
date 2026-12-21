@@ -800,7 +800,6 @@ lean. The tip sprite uses the full display dimensions even in split screen.
 The same comparison checks all 140 bytes of the bound mesh after each
 of the 432 updates. It seeds the Windows mesh with the original setup
 values and compares the result of the Windows acceleration routine.
-Crash spins remain open.
 
 #### Vehicle collisions
 
@@ -833,7 +832,7 @@ contacts until recovery. At physics step 200 it checks for other racers
 within 30 units on both horizontal axes and waits if blocked. Restoring
 a grounded car gives it an upward impulse. The two transitions play
 collision samples 6 and 7. The simulation advances the smoke random
-sequence, but the smoke itself and scenery-triggered flattening remain open.
+sequence. The smoke itself remains open.
 
 The [mesh comparison](../port/tests/replay_lean.py) runs the original
 `Race_ResetVehicleMesh` and `Race_UpdateVehicleObjects` with mesh publication,
@@ -843,6 +842,42 @@ before adding the wider hub offset. The test also checks the portable
 trigger thresholds, tie handling, blocked recovery and restoration of all
 five packed meshes. It does not compare the entire collision coordinator
 or the two audio events with Windows.
+
+#### Scenery hazards
+
+When obstacle detail is enabled, the race checks the car center against
+the horizontal triangles of the moving scenery. The USA has a launch
+hazard that changes vertical velocity and yaw rate and plays sample 8
+from its course bank. Two objects each in the USA and Brazil flatten
+the car. Iceland has five staggered emitters. An active one can launch
+a grounded car into a spin when it is within 80 units on both horizontal
+axes and inside the footprint.
+
+During a spin, the chase camera holds its pitch target. The car follows
+the spin angle directly. After step 80 the roll resets and normal body
+smoothing resumes. The emitter clock runs separately from the physics
+steps. The port consumes the random samples for smoke, sparks and debris
+to keep the later weather and driver decisions in sequence. Rendering
+these particles, lightning strikes and the other wreck types remains open.
+
+The [hazard comparison](../port/tests/replay_hazards.py) checks 180
+emitter timers, phases and random states against Windows and compares
+134 spin, bounce, flattening and recovery updates. The Windows physics
+fixture supplies the ground code and a fixed random value. Separate
+scene tests place a car at each of the ten original hazard positions
+on the three courses and check the vertical cutoff. Another 400 probes
+compare the loaded tracks with the Windows triangle routine at
+`0x428730`, supplying one visible object to Windows per query. The tests
+force the active phase for Iceland's triggers and apply the 80-unit
+cutoff to the Windows triangle hits. They do not establish full race
+timing, visibility, audio or frame parity.
+
+```sh
+python ../run-build-scratch.py -- sh -ec '
+  ninja -C port/build-san rd_scene_tests rd_dynamics_tests
+  uv run --frozen python -B port/tests/replay_hazards.py
+'
+```
 
 #### Track boundaries
 

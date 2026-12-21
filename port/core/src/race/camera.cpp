@@ -42,7 +42,7 @@ bool RaceWorldState::update_camera(std::size_t index) {
         c.camera_yaw_desired = r.yaw;
         c.reverse_desired = r.yaw + pi;
         // Windows config +0xb0 takes racer +0x110, the third Lisa rotation.
-        if (!r.pitch_frozen) c.target_pitch = r.roll;
+        if (!r.spin_ticks) c.target_pitch = r.roll;
     }
     if (r.wrecked || r.rolling)
         c.roll_offset += (150 - c.roll_offset) * (1. / 30);

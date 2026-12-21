@@ -63,7 +63,7 @@ void contact(RacerState& r, RacerPhysics& p, const VehicleModel& model, int id, 
     if (misses == 4) return;
     const auto [a, b, c, d] = heights;
     r.ground_y = -(a + b + c + d) * .25;
-    if (r.airborne) return;
+    if (r.airborne || r.spin_ticks) return;
     const auto& bounds = model.bounds;
     const auto scale = (1. + r.speed_metric / 220.) * 1.1;
     auto tilt = [&](double old, double diff, double span, double factor) {
@@ -112,6 +112,11 @@ void RacerState::damp_body() {
 // Race_UpdateVehicleVisualEffects runs after object placement.
 void RacerState::ease_body_angles() {
     constexpr auto degrees = 57.295779513082195;
+    if (spin_ticks) {
+        body_pitch = pitch * degrees * 10;
+        body_roll = roll * degrees * 10;
+        return;
+    }
     body_pitch += ((pitch * degrees + lateral_lean) * 10 - body_pitch) * .25;
     auto delta = std::fmod((roll * degrees + longitudinal_lean) * 10 - body_roll, 3600.);
     if (delta > 1800) delta -= 3600;
@@ -205,6 +210,67 @@ void RaceWorldState::apply_controls(std::size_t i, DriverControls controls, cons
         p.smoothed_steering += (target - p.smoothed_steering) / (divisor[id] * (target == 0 ? .5 : 1.));
 }
 
+// Random_GetUnitFloat uses the low 14 bits of the CRT result.
+double RaceWorldState::random_unit() {
+    ai_random = ai_random * 214013u + 2531011u;
+    return ((ai_random >> 16) & 0x3fff) / 16384.;
+}
+
+void RaceWorldState::apply_terrain(std::size_t index, int event) {
+    auto& r = racers[index];
+    if (r.spin_ticks) {
+        r.roll = std::fmod(++r.spin_ticks * .078, 6.2831853071796);
+        if (r.spin_ticks > 80) {
+            r.body_pitch = r.pitch * 57.295779513082195 * 10;
+            r.roll = r.body_roll = 0;
+            r.spin_ticks = 0;
+        }
+    }
+    if (event == 1 && !r.airborne && !r.spin_ticks) {
+        r.spin_ticks = 1;
+        r.vel_y = std::max(-10., r.vel_y - 8);
+        // Debris uses three velocity and three rotation draws.
+        for (int i = 0; i < 6; ++i) random_unit();
+    }
+    if (event == 2 && !r.airborne && std::abs(r.pos_y - r.ground_y) < 50) {
+        r.vel_y = std::max(-10., r.vel_y + random_unit() * -3 - 4.5);
+        physics[index].yaw_rate += random_unit() * -1.5 - 2.5;
+        r.airborne = 1;
+        if (!bounce_cooldown) {
+            r.bounce_sound = true;
+            bounce_cooldown = 15;
+        }
+    }
+    if (bounce_cooldown) --bounce_cooldown;
+    if (event == 3 && !r.crushed_ticks) r.crushed_ticks = 1;
+    update_crush(index);
+}
+
+// Keep the emitter clock separate from the half-tick physics steps.
+// Random samples also feed subsequent weather and computer drivers.
+void RaceWorldState::update_emitters() {
+    emitter_accumulator += timing.delta;
+    while (emitter_accumulator > 1) {
+        --emitter_accumulator;
+        for (auto& source : scene.particles) {
+            if (source.kind == 302) {
+                if (++source.timer > random_unit() + 1) {
+                    for (int i = 0; i < 5; ++i) random_unit();
+                    source.timer = 0;
+                }
+                if (int(random_unit() * 10) == 1)
+                    for (int i = 0; i < 10; ++i) random_unit();
+            }
+            if (source.kind != 305) continue;
+            if (++source.timer > 40 && !source.phase) source.phase = 1;
+            if (!source.phase) continue;
+            const int draws = source.phase % 2 ? 2 : 7;
+            for (int i = 0; i < draws; ++i) random_unit();
+            if (++source.phase > 15) source.timer = source.phase = 0;
+        }
+    }
+}
+
 bool RaceWorldState::step_drivers(gfx::LisaSystem& lisa, const input::InputState& keys) {
     timing.physics_accumulator += timing.delta;
     while (timing.physics_accumulator > .5) {
@@ -224,9 +290,14 @@ bool RaceWorldState::step_drivers(gfx::LisaSystem& lisa, const input::InputState
             const auto id = driver.car_model_id;
             const auto& model = models.at(id);
             const auto previous_ground = r.ground_y;
+            const int event = terrain_event(lisa, i);
+            if (event < 0) {
+                load_error = "invalid terrain trigger";
+                return false;
+            }
             contact(r, p, model, id, settings.difficulty_tier, driver.controller_kind == 1,
                     wheel_surfaces[i]);
-            update_crush(i);
+            apply_terrain(i, event);
             if (r.landing_impact > 0 && ++r.landing_impact > 4) r.landing_impact = 0;
             p.pitch = r.roll;
             p.roll = r.pitch;

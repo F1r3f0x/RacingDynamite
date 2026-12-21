@@ -6,6 +6,35 @@
 
 using namespace rd;
 int main(int argc, char** argv) {
+    if (argc == 2 && std::string_view(argv[1]) == "--emitters") {
+        RaceWorldState w;
+        w.scene.particles.resize(1);
+        auto& source = w.scene.particles[0];
+        while (std::cin >> source.kind >> source.timer >> source.phase >> w.ai_random) {
+            w.timing.delta = 1.1;
+            w.emitter_accumulator = 0;
+            w.update_emitters();
+            std::cout << source.timer << ' ' << source.phase << ' ' << w.ai_random << '\n';
+        }
+        return 0;
+    }
+    if (argc == 2 && std::string_view(argv[1]) == "--terrain") {
+        RaceWorldState w;
+        w.racers.resize(1);
+        w.physics.resize(1);
+        auto& r = w.racers[0];
+        int event;
+        std::cout << std::setprecision(17);
+        while (std::cin >> event >> r.spin_ticks >> r.crushed_ticks >> r.vel_y >> w.ai_random) {
+            r.airborne = 0;
+            r.roll = .1;
+            w.physics[0].yaw_rate = 10;
+            w.apply_terrain(0, event);
+            std::cout << r.spin_ticks << ' ' << r.roll << ' ' << r.crushed_ticks << ' ' << r.vel_y
+                      << ' ' << r.airborne << ' ' << w.physics[0].yaw_rate << '\n';
+        }
+        return 0;
+    }
     if (argc == 2 && std::string_view(argv[1]) == "--turbo") {
         RaceWorldState w;
         w.racers.resize(1);

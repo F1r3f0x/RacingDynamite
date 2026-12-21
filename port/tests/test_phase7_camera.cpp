@@ -23,7 +23,7 @@ void dump() {
     while (std::cin >> w.timing.countdown >> r.yaw >> r.roll >> c.chase_camera_distance >>
            c.chase_target_height >> c.cam_height >> r.has_quit_or_finished >> r.road_section_index >>
            r.road_mode >> w.track.attributes[1].byte_16_23 >> r.wrecked >> r.follow_finished >>
-           r.pitch_frozen >> c.elevation_smooth_offset) {
+           r.spin_ticks >> c.elevation_smooth_offset) {
         w.camera_shake = true;
         c.cam_pos[0] = c.cam_pos[1] = c.cam_pos[2] = 0;
         c.reverse_pos = {};

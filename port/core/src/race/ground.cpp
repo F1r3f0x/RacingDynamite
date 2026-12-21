@@ -192,6 +192,47 @@ bool RaceWorldState::raycast(const gfx::LisaSystem& lisa, i32 x, i32 y, i32 z) {
     return true;
 }
 
+// Race_FindGroundTriangle tests the horizontal footprint of special
+// scenery at its current animated position, ignoring the object's angles.
+int RaceWorldState::terrain_event(const gfx::LisaSystem& lisa, std::size_t index) const {
+    const auto& r = racers[index];
+    const int radius = physics[index].raised_terrain ? 900 : 600;
+    int event = 0;
+    for (const auto& source : scene.particles) {
+        if (source.kind < 301 || source.kind > 305 || source.kind == 304) continue;
+        const auto& obj = scene.placements.at(source.placement);
+        if (!obj.runtime_state) continue;
+        const auto& pos = obj.position;
+        const int x = i32(r.pos_x) - pos[0], z = i32(r.pos_z) - pos[2];
+        if (magnitude(x) >= radius || magnitude(z) >= radius ||
+            magnitude(i32(r.pos_y) - pos[1]) >= 190) continue;
+        const auto mesh = lisa.spatial_objects.at(obj.object.value).binding.mesh;
+        BinaryReader reader(mesh);
+        u32 vertices, faces;
+        if (!reader.read_u32_le(vertices) || !reader.read_u32_le(faces) ||
+            vertices > reader.remaining() / 12 || !reader.skip(vertices * 12) ||
+            faces > reader.remaining() / 44) return -1;
+        for (u32 face = 0; face < faces; ++face) {
+            reader.skip(4);
+            Triangle tri{};
+            for (auto& vertex : tri) {
+                u32 id;
+                if (!reader.read_u32_le(id) || id >= vertices) return -1;
+                BinaryReader coords(mesh.subspan(8 + 12 * id, 12));
+                for (auto& v : vertex) coords.read_i32_le(v);
+            }
+            reader.skip(28);
+            if (!contains(tri, x, z)) continue;
+            event = source.kind - 300;
+            if (source.kind == 305)
+                event = source.phase && std::abs(r.pos_x - pos[0]) < 80 &&
+                        std::abs(r.pos_z - pos[2]) < 80 ? 1 : 0;
+            break;
+        }
+    }
+    return event;
+}
+
 bool RaceWorldState::sample_wheels(const gfx::LisaSystem& lisa, std::size_t index) {
     const auto& r = racers.at(index);
     const auto& bounds = models.at(players.at(index).car_model_id).bounds;

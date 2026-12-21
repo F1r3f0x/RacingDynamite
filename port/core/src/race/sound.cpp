@@ -61,6 +61,8 @@ bool RaceWorldState::load_sounds(hal::IFileSystem& files, audio::AudioEngine& mi
         }
     }
     if (scene.weather.type == 1 || scene.weather.type == 3) {
+        // The USA bounce is sample 8 in the course bank.
+        sounds.environment.resize(scene.weather.type == 3 ? 9 : 3);
         if (!group("LEVELS/" + std::string(track.name) + "/SOUND", sounds.environment)) return false;
         for (int i = 0; i <= settings.game_splitscreen; ++i) {
             auto& sample = sounds.environment[scene.weather.sound_samples[i]];
@@ -99,6 +101,13 @@ void RaceWorldState::update_sounds(audio::AudioEngine& mixer) {
     for (std::size_t i = 0; i < racers.size(); ++i) {
         const auto& r = racers[i];
         auto& car = sounds.cars[i];
+        if (r.bounce_sound) {
+            if (sounds.environment.size() > 8) {
+                const auto gain = attenuation(int(r.pos_x), int(r.pos_z), .8, .8);
+                mixer.play(sounds.environment[8], {int(65536 * gain), 22000});
+            }
+            racers[i].bounce_sound = false;
+        }
         if (car.crushed != bool(r.crushed_ticks)) {
             car.crushed = bool(r.crushed_ticks);
             double gain = attenuation(int(r.pos_x), int(r.pos_z), .8, .8);
