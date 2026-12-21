@@ -85,6 +85,9 @@ void run(hal::IFileSystem& fs, int index, int detail, Output output = Output::no
                                       (index == 4 && std::abs(section) >= 29 && std::abs(section) <= 99) ||
                                       (index == 1 && std::abs(section) >= 1 && std::abs(section) <= 29)));
     }
+    // Isolate the requested particle producer and its random stream.
+    if (output == Output::pursuit || output == Output::fragments || output == Output::smoke)
+        s.environment.clear();
     if (output == Output::pursuit) {
         s.particles.clear();
         w.settings.game_mode = 3;

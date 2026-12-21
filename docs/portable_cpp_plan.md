@@ -347,6 +347,16 @@ Joystick menu navigation remains open. Physical device acquisition belongs to th
 - Port `game_state`, `menu` (including `.CDP` video decoder and explicit `MenuState::numeric_cache`), `track_placements`, `track_spline_load`, `pos_animation`, `weather_init`, all 30 `race_*` modules, `.GST` ghost load/save, and the inverted main loop (`NullNetworkTransport` for offline play).
 - **Exit Gate**: `rd_headless` boots `build/port-assets/`, navigates menus, runs full races, replays original `.GST` ghosts, and passes `port_trace.py diff` + [`tools/port_ghost_diff.py`](../tools/port_ghost_diff.py) with zero ASan/UBSan findings.
 
+#### Environmental particles
+
+The race clock advances environmental sources before the volcano sources.
+[The comparison](../port/tests/replay_environment.py) checks timer gates,
+random state, fixed-point position and velocity, drag, gravity, sprite,
+frame rate, size, growth and lifetime against Windows at `0x42acb0`.
+It covers smoke and scenery switches, including the championship override,
+and the time trial animation filter. It uses one stationary source at a time.
+Final visibility and overlapping effects need a live frame comparison.
+
 #### Full headless races
 
 The [full race replay](../port/tests/replay_full_races.py) starts

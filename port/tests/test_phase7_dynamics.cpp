@@ -6,6 +6,34 @@
 
 using namespace rd;
 int main(int argc, char** argv) {
+    if (argc == 2 && std::string_view(argv[1]) == "--environment") {
+        RaceWorldState w;
+        gfx::LisaSystem lisa;
+        w.racers.resize(1);
+        w.scene.placements.resize(1);
+        w.scene.placements[0].position = {-10, 7, 20};
+        w.track.animations.offsets.resize(1);
+        w.scene.environment.resize(1);
+        auto& source = w.scene.environment[0];
+        while (std::cin >> source.kind >> source.timer >> w.ai_random >> w.settings.tire_smoke_enabled >>
+               w.settings.obstacles_enabled >> w.settings.game_mode >> w.track.animations.offsets[0]) {
+            w.scene.particle_pool.fill({});
+            w.timing.delta = 1.1;
+            w.emitter_accumulator = 0;
+            if (!w.update_emitters(lisa)) return 1;
+            const auto& p = w.scene.particle_pool[0];
+            std::cout << source.timer << ' ' << w.ai_random;
+            if (p.lifetime) {
+                for (auto v : p.position) std::cout << ' ' << v;
+                for (auto v : p.velocity) std::cout << ' ' << v;
+                std::cout << ' ' << p.drag << ' ' << p.gravity << ' ' << p.texture << ' ' << p.frame << ' '
+                          << p.frame_step << ' ' << p.size << ' ' << p.growth << ' ' << p.first_frame
+                          << ' ' << p.lifetime;
+            }
+            std::cout << '\n';
+        }
+        return 0;
+    }
     if (argc == 2 && std::string_view(argv[1]) == "--emitters") {
         RaceWorldState w;
         gfx::LisaSystem lisa;

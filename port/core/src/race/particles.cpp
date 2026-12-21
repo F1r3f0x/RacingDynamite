@@ -298,6 +298,66 @@ static void pursuit_trail(RaceWorldState& world, std::size_t index) {
     }
 }
 
+// Race_SpawnEnvironmentalParticles runs before the separate volcano sources.
+// Disabled rows consume neither time nor random draws.
+static void emit_environment(RaceWorldState& w) {
+    auto random = [&] { return w.random_unit(); };
+    for (auto& source : w.scene.environment) {
+        const int kind = source.kind;
+        const bool smoke = kind == 0 || kind == 1;
+        const bool drop = kind == 8 || kind == 9;
+        if (smoke || kind == 6 || kind == -46) {
+            if (w.settings.tire_smoke_enabled != 1) continue;
+            if (!smoke && w.settings.game_mode != 0 && w.settings.obstacles_enabled != 1) continue;
+        } else if (kind == 3) {
+            if (w.settings.game_mode == 2 && w.track.animations.offsets.at(source.placement) != -1)
+                continue;
+        } else if (!drop) {
+            continue;
+        }
+
+        const int range = kind == 8 ? 10 : kind == 9 ? 15 : kind == 3 ? 4 : 3;
+        const int base = drop ? range : kind == 3 ? 3 : 2;
+        source.timer = i32(u32(source.timer) + 1);
+        if (source.timer <= random() * range + base) continue;
+        const auto& [x, y, z] = w.scene.placements.at(source.placement).position;
+        RaceParticle p;
+        if (drop) {
+            auto offset = [&] { return kind == 8 ? random() * 40 : random() * 150 - 75; };
+            p.position = {i32((x + offset()) * 1024), i32((y + random() * 10) * 1024),
+                          i32((z + offset()) * 1024)};
+            p.velocity[1] = i32((random() + (kind == 8 ? 2 : 1)) * 1024);
+            p.texture = kind == 8 ? 4 : 5;
+            p.frame_step = kind == 8 ? 53 : 40;
+            p.size = i32((random() * 150 + 150) * 1024);
+            p.growth = i32((random() + 2) * 1024);
+            p.first_frame = kind == 8 ? 9 : 0;
+            p.lifetime = 150;
+        } else {
+            p.position = {i32(u32(x) << 10), i32(u32(y) << 10), i32(u32(z) << 10)};
+            if (kind == 3) {
+                p.velocity = {i32(random() * 2048), i32((random() + 3) * 1024),
+                              i32((random() * 2 - 9) * 1024)};
+                p.drag = 1013;
+                p.gravity = -102;
+                p.frame = 3072;
+                p.frame_step = 51;
+            } else {
+                p.velocity = {i32((random() - .5) * 1024), i32((random() * 2 + (smoke ? 2 : 1)) * 1024),
+                              i32((random() - .5) * 1024)};
+                p.texture = kind == 1 ? 5 : 4;
+                p.frame_step = 163;
+            }
+            p.size = i32((random() * 100 + 100) * 1024);
+            p.growth = i32((random() * 2 + 2) * 1024);
+            p.first_frame = smoke ? 0 : 9;
+            p.lifetime = kind == 3 ? 100 : 50;
+        }
+        w.publish_particle(p);
+        source.timer = 0;
+    }
+}
+
 // The emitter clock advances independently of half-tick vehicle physics.
 bool RaceWorldState::update_emitters(gfx::LisaSystem& lisa) {
     emitter_accumulator += timing.delta;
@@ -306,6 +366,7 @@ bool RaceWorldState::update_emitters(gfx::LisaSystem& lisa) {
         for (std::size_t i = 0; i < racers.size(); ++i)
             if (racers[i].reset_to_road && !reset_vehicle(lisa, i)) return false;
         if (!advance_particles(lisa)) return false;
+        emit_environment(*this);
         for (auto& source : scene.particles) {
             const auto& pos = scene.placements.at(source.placement).position;
             auto scatter = [&](int center, int spread) {
