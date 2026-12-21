@@ -137,6 +137,7 @@ bool RaceWorldState::advance_wreck(gfx::LisaSystem& lisa, RaceParticle& wreck) {
             part.velocity = {i32((random_unit() * 12 - 6) * 1024), i32((random_unit() * 5 + 5) * 1024),
                              i32((random_unit() * 12 - 6) * 1024)};
             part.gravity = -358;
+            part.fiery_trail = true;
             for (auto& spin : part.spin)
                 spin = i32((random_unit() * 100 - 50) * 1024);
             part.lifetime = 60;
@@ -268,25 +269,26 @@ bool RaceWorldState::advance_debris(gfx::LisaSystem& lisa, std::size_t slot) {
                          0,
                          1,
                          2,
-                         0,
+                         p.material,
                          15,
                          0,
                          2,
                          1,
-                         0})
+                         p.material})
             out.write_i32_le(word);
         if (!lisa.set_dynamic_object_mesh(obj, {mesh, 0, 200, 0, 0})) return false;
     }
     if (random_unit() > .85) {
         RaceParticle trail;
         trail.position = p.position;
-        trail.velocity[1] = i32((random_unit() + 1) * 1024);
-        trail.texture = 7;
-        trail.frame_step = 256;
+        // Only the wreck variant scales the rise to fixed point.
+        trail.velocity[1] = i32((random_unit() + 1) * (p.fiery_trail ? 1024 : 1));
+        trail.texture = p.fiery_trail ? 7 : p.texture;
+        trail.frame_step = p.fiery_trail ? 256 : 409;
         trail.size = 51200;
         trail.growth = 2048;
-        trail.lifetime = 28;
-        if (publish_particle(trail) && random_unit() * 24 < 2 && !sounds.cars.empty())
+        trail.lifetime = p.fiery_trail ? 28 : 19;
+        if (publish_particle(trail) && p.fiery_trail && random_unit() * 24 < 2 && !sounds.cars.empty())
             sounds.debris_sounds.push_back({p.position[0] / 1024, p.position[2] / 1024});
     }
     for (int j = 0; j < 3; ++j) {

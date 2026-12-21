@@ -243,8 +243,16 @@ void RaceWorldState::apply_terrain(std::size_t index, int event) {
     if (event == 1 && !r.airborne && !r.spin_ticks) {
         r.spin_ticks = 1;
         r.vel_y = std::max(-10., r.vel_y - 8);
-        // Debris uses three velocity and three rotation draws.
-        for (int i = 0; i < 6; ++i) random_unit();
+        RaceParticle part;
+        part.kind = RaceParticle::Kind::debris;
+        part.position = {i32(r.pos_x * 1024), i32(r.pos_y * 1024), i32(r.pos_z * 1024)};
+        part.velocity = {i32((random_unit() * 4 - 2) * 1024), i32((random_unit() * 3 + 3) * 1024),
+                         i32((random_unit() * 4 - 2) * 1024)};
+        part.gravity = -460;
+        for (auto& spin : part.spin) spin = i32((random_unit() * 100 - 50) * 1024);
+        part.texture = 5;
+        part.lifetime = 30;
+        publish_particle(part);
     }
     if (event == 2 && !r.airborne && std::abs(r.pos_y - r.ground_y) < 50) {
         r.vel_y = std::max(-10., r.vel_y + random_unit() * -3 - 4.5);

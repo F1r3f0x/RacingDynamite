@@ -380,6 +380,8 @@ struct RaceParticle {
     std::array<i32, 3> vertex{};
     std::array<i32, 3> position{}, velocity{}; // 10 fractional bits
     i32 drag = 1024, gravity = 0, texture = 4;
+    i32 material = 0;
+    bool fiery_trail = false;
     i32 frame = 0, frame_step = 0, size = 0, growth = 0;
     int first_frame = 0, age = 0, lifetime = 0;
 };

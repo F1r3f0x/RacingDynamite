@@ -268,10 +268,20 @@ bool RaceWorldState::update_emitters(gfx::LisaSystem& lisa) {
                     publish_particle(p);
                     source.timer = 0;
                 }
-                // Reserve the flying part's draws until type 5 is rendered.
-                if (int(random_unit() * 10) == 1)
-                    for (int i = 0; i < 10; ++i)
-                        random_unit();
+                if (int(random_unit() * 10) == 1) {
+                    RaceParticle part;
+                    part.kind = RaceParticle::Kind::debris;
+                    part.position = {scatter(pos[0], 100), i32(random_unit() * 100 + pos[1] + 200) * 1024,
+                                     scatter(pos[2], 100)};
+                    part.velocity = {i32((random_unit() * 20 - 10) * 1024),
+                                     i32((random_unit() * 5 + 5) * 1024),
+                                     i32((random_unit() * 20 - 10) * 1024)};
+                    part.gravity = -460;
+                    for (auto& spin : part.spin) spin = i32((random_unit() * 100 - 50) * 1024);
+                    part.material = i32(random_unit() * 7 + 4);
+                    part.lifetime = 60;
+                    publish_particle(part);
+                }
             }
             if (source.kind != 305) continue;
             if (++source.timer > 40 && !source.phase) source.phase = 1;

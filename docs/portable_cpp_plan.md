@@ -886,9 +886,17 @@ axes and inside the footprint.
 During a spin, the chase camera holds its pitch target. The car follows
 the spin angle directly. After step 80 the roll resets and normal body
 smoothing resumes. The emitter clock runs separately from the physics
-steps. The port renders smoke and consumes the random samples for sparks
-and debris to keep weather and driver decisions in sequence. Scenery sparks,
-spin debris, lightning strikes and other wreck triggers remain open.
+steps. USA emitters throw fragments with a random material from 4 to 10.
+Iceland spins throw a fragment from the car with a shorter lifetime and
+a different smoke texture. Both use a double-sided triangle. The smoke
+rises by one fixed-point unit per step, while wreck trails scale their
+rise by 1024. Lightning strikes and other wreck triggers remain open.
+
+The [fragment replay](../port/tests/replay_fragments.py) feeds packets
+from the original scenery and physics routines into the Windows flying
+part updater at `0x42fc80`. It compares 60 USA and 30 Iceland updates,
+including both triangle faces, position, rotation, random state and
+25 smoke emissions. The renderer calls are stubbed in Windows.
 
 The [hazard comparison](../port/tests/replay_hazards.py) checks 180
 emitter timers, phases and random states against Windows and compares
@@ -906,6 +914,7 @@ timing, visibility, audio or frame parity.
 python ../run-build-scratch.py -- sh -ec '
   ninja -C port/build-san rd_scene_tests rd_dynamics_tests
   uv run --frozen python -B port/tests/replay_hazards.py
+  uv run --frozen python -B port/tests/replay_fragments.py
 '
 ```
 
@@ -926,7 +935,9 @@ flag, random state, particle count, car pose and camera offset. A separate
 USA scene test runs the entire particle pool, checks 15 fragments, a flare
 and ten orbiting sprites, then verifies vehicle restoration and expiry.
 The full races below use AI for the local driver. All seven single races
-reached results after three laps, with one reset in USA and two in CARIB.
+reached results after three laps, with two resets in CARIB. With flying
+parts consuming random samples, USA finished third at tick 8604 without
+a reset. The forced USA test above exercises recovery independently.
 The Canada championship opener finished fourth at tick 11364. These runs
 check completion independently of Windows race timing.
 

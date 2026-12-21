@@ -11,7 +11,7 @@ namespace {
 void check(bool ok, std::source_location here = std::source_location::current()) {
     if (!ok) throw std::runtime_error("scene check failed at line " + std::to_string(here.line()));
 }
-enum class Output { none, scene, rays, wheels, attachment, crush, hazards, footprints, smoke, landing, dirt, exhaust, contact, recovery };
+enum class Output { none, scene, rays, wheels, attachment, crush, hazards, footprints, smoke, landing, dirt, exhaust, contact, recovery, fragments };
 void run(hal::IFileSystem& fs, int index, int detail, Output output = Output::none) {
     const bool dump = output == Output::scene;
     constexpr std::string_view names[] = {"CANADA",  "USA",     "CARIB", "BRAZIL",
@@ -84,6 +84,54 @@ void run(hal::IFileSystem& fs, int index, int detail, Output output = Output::no
         check(s.weather.active[0] == ((index == 0 && section >= 46 && section <= 119) ||
                                       (index == 4 && std::abs(section) >= 29 && std::abs(section) <= 99) ||
                                       (index == 1 && std::abs(section) >= 1 && std::abs(section) <= 29)));
+    }
+    if (output == Output::fragments) {
+        auto& r = w.racers[0];
+        r.pos_x = 25000;
+        r.pos_y = index == 1 ? 125 : 10;
+        r.pos_z = 25500;
+        r.airborne = 0;
+        w.ai_random = 219;
+        if (index == 1) {
+            s.particles = {{0, 302, 0, 0}};
+            s.placements[0].position = {25000, 125, 25500};
+            w.timing.delta = 1.1;
+            check(w.update_emitters(lisa));
+        } else {
+            w.apply_terrain(0, 1);
+        }
+        const auto& part = s.particle_pool[0];
+        check(part.kind == RaceParticle::Kind::debris);
+        const int life = part.lifetime;
+        check(life == (index == 1 ? 60 : 30));
+        for (int step = 0; step < life; ++step) {
+            for (auto v : part.position) std::cout << v << ' ';
+            for (auto v : part.velocity) std::cout << v << ' ';
+            for (auto v : {part.drag, part.gravity}) std::cout << v << ' ';
+            for (auto v : part.rotation) std::cout << v << ' ';
+            for (auto v : part.spin) std::cout << v << ' ';
+            std::cout << part.material << ' ' << part.texture - 4 << ' ' << part.fiery_trail
+                      << ' ' << part.age << ' ' << part.lifetime << ' ';
+            check(w.advance_particles(lisa));
+            const auto& d = s.scenery_particles[0];
+            check(bool(d.runtime_state) == (step + 1 < life));
+            for (auto v : d.position) std::cout << v << ' ';
+            for (auto v : d.parameter) std::cout << v << ' ';
+            BinaryReader mesh(lisa.spatial_objects.at(d.object.value).binding.mesh);
+            for (int i = 0; i < 21; ++i) {
+                i32 word;
+                check(mesh.read_i32_le(word));
+                std::cout << word << ' ';
+            }
+            std::cout << w.ai_random;
+            for (const auto& child : s.particle_pool) {
+                if (!child.lifetime || child.kind != RaceParticle::Kind::smoke || child.age != 1) continue;
+                std::cout << ' ' << child.velocity[1] << ' ' << child.texture << ' ' << child.frame_step
+                          << ' ' << child.lifetime;
+            }
+            std::cout << '\n';
+        }
+        return;
     }
     if (output == Output::recovery) {
         auto& r = w.racers[0];
@@ -640,7 +688,8 @@ int main(int argc, char** argv) {
         int index = std::stoi(argv[1]);
         check(index >= 0 && index < 7);
         const std::string_view mode(argv[2]);
-        if (mode == "--recovery") run(fs, index, 1, Output::recovery);
+        if (mode == "--fragments") run(fs, index, 1, Output::fragments);
+        else if (mode == "--recovery") run(fs, index, 1, Output::recovery);
         else if (mode == "--contact") run(fs, index, 1, Output::contact);
         else if (mode == "--exhaust") run(fs, index, 1, Output::exhaust);
         else if (mode == "--dirt") run(fs, index, 1, Output::dirt);
