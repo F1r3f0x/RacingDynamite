@@ -90,6 +90,8 @@ struct LisaSystem {
     LisaRasterTables raster_;
     bool begin_raster(const LisaRasterContext&);
     bool draw_packet(const LisaRasterContext&, const LisaRasterCommand&) const;
+    bool draw_perspective(const LisaRasterContext&, const LisaRasterCommand&, std::span<const u8> lookup) const;
+    bool draw_affine(const LisaRasterContext&, const LisaRasterCommand&, std::span<const u8> lookup) const;
     bool mirrored_ = false;
     bool buckets_pending_ = false;
     bool emit_primitive(LisaRasterCommand, u32 header, i16 material, BinaryReader&);

@@ -31,6 +31,8 @@ CORE_SRCS = [
     'core/src/gfx/lisa/lisa_transform.cpp',
     'core/src/gfx/lisa/lisa_scene.cpp',
     'core/src/gfx/lisa/lisa_raster_prim.cpp',
+    'core/src/gfx/lisa/lisa_raster_perspective.cpp',
+    'core/src/gfx/lisa/lisa_raster_tex.cpp',
     'core/src/gfx/lisa/lisa_textures.cpp',
     'core/src/gfx/font_system.cpp',
     'core/src/gfx/renderer_2d.cpp',

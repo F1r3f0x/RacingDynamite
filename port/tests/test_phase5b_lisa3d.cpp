@@ -1,10 +1,13 @@
 #include "headless_backend.hpp"
+#include <algorithm>
 #include <cmath>
 #include <filesystem>
 #include <iostream>
 #include <rd/core/context.hpp>
+#include <rd/core/formats/palette_lut.hpp>
 #include <rd/core/formats/track_formats.hpp>
 #include <rd/core/foundation/vfs_file.hpp>
+#include <rd/core/gfx/color.hpp>
 #include <stdexcept>
 
 namespace {
@@ -294,14 +297,71 @@ void retail_tracks() {
     struct Track {
         const char* name;
         u32 radii, count, order, projected, packets, sorted;
+        std::array<u32, 2> frames, rgb;
     };
-    constexpr Track tracks[] = {{"AUSTRIA", 284059, 60, 1729195684u, 225217701u, 995, 4247966512u},
-                                {"BRAZIL", 316812, 13, 1410915427u, 3686587649u, 557, 3308596273u},
-                                {"CANADA", 219754, 63, 464455692u, 3069573183u, 434, 4161441447u},
-                                {"CARIB", 346780, 60, 29796845u, 2047952187u, 1949, 2143235609u},
-                                {"ICELAND", 256447, 39, 2606231391u, 2860479597u, 123, 4122830591u},
-                                {"JAPAN", 216061, 113, 1939709273u, 3626466094u, 653, 1794642435u},
-                                {"USA", 174437, 59, 4016812854u, 3448319374u, 92, 2158610440u}};
+    constexpr Track tracks[] = {{"AUSTRIA",
+                                 284059,
+                                 60,
+                                 1729195684u,
+                                 225217701u,
+                                 995,
+                                 4247966512u,
+                                 {2735120388u, 4282623873u},
+                                 {1942663014u, 4143396063u}},
+                                {"BRAZIL",
+                                 316812,
+                                 13,
+                                 1410915427u,
+                                 3686587649u,
+                                 557,
+                                 3308596273u,
+                                 {1166205444u, 3840834649u},
+                                 {2847361052u, 3915415798u}},
+                                {"CANADA",
+                                 219754,
+                                 63,
+                                 464455692u,
+                                 3069573183u,
+                                 434,
+                                 4161441447u,
+                                 {4050636520u, 2578578997u},
+                                 {82538279u, 3548501613u}},
+                                {"CARIB",
+                                 346780,
+                                 60,
+                                 29796845u,
+                                 2047952187u,
+                                 1949,
+                                 2143235609u,
+                                 {1528262020u, 2418767428u},
+                                 {314205770u, 3670115219u}},
+                                {"ICELAND",
+                                 256447,
+                                 39,
+                                 2606231391u,
+                                 2860479597u,
+                                 123,
+                                 4122830591u,
+                                 {1767012948u, 3681565997u},
+                                 {3400493350u, 899957432u}},
+                                {"JAPAN",
+                                 216061,
+                                 113,
+                                 1939709273u,
+                                 3626466094u,
+                                 653,
+                                 1794642435u,
+                                 {2127097276u, 1014512438u},
+                                 {3128542613u, 4033036280u}},
+                                {"USA",
+                                 174437,
+                                 59,
+                                 4016812854u,
+                                 3448319374u,
+                                 92,
+                                 2158610440u,
+                                 {2912413658u, 3139010094u},
+                                 {3742258022u, 893234723u}}};
     for (auto track : tracks) {
         const auto base = std::string("LEVELS/") + track.name + "/" + track.name;
         std::vector<u8> bytes;
@@ -355,10 +415,38 @@ void retail_tracks() {
                 sorted = sorted * 31 + n;
         }
         CHECK(sorted == track.sorted);
+        // Replay the same placements with perspective enabled and disabled.
+        // Expected frames come from the C handlers given each ordered packet stream.
+        CHECK(s.init_rasterizer_tables(320, 200));
+        hal::Palette256 palette;
+        std::vector<u8> col;
+        CHECK(fs.load_to_memory(base + ".COL", col) && formats::load_col_palette(col, palette));
+        std::vector<u8> shade, table, transparent(65536), frame(320 * 200);
+        CHECK(fs.load_to_memory(base + ".SHD", shade));
+        CHECK(fs.load_to_memory(base + ".TAB", table));
+        generate_transparency_table(transparent.data());
+        LisaRasterContext ctx{frame, {0, 0, 319, 199}, table, shade, shade, transparent};
+        for (int pass = 0; pass < 2; ++pass) {
+            if (pass) {
+                s.camera.render_pass_options[8] = 0;
+                CHECK(s.render_scene(ctx.clip));
+            }
+            std::fill(frame.begin(), frame.end(), 0);
+            CHECK(s.execute_raster_commands(ctx));
+            u32 hash = 0, rgb = 0;
+            for (auto pixel : frame) {
+                hash = hash * 31 + pixel;
+                const auto color = palette[pixel];
+                for (auto component : {color.r, color.g, color.b})
+                    rgb = rgb * 31 + component;
+            }
+            CHECK(hash == track.frames[pass]);
+            CHECK(rgb == track.rgb[pass]);
+        }
         s.flatten_depth_buckets();
         CHECK(s.draw_commands.empty());
     }
-    std::cout << "Checked all seven retail track grids and command lists\n";
+    std::cout << "Checked all seven retail track grids, command lists and 14 framebuffers\n";
 }
 } // namespace
 

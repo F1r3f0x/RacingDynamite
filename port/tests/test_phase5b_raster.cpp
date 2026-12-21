@@ -64,6 +64,64 @@ void raster_comparison() {
     }
 }
 
+void texture_comparison() {
+    LisaSystem s;
+    CHECK(s.init_rasterizer_bridge(48, 32));
+    std::vector<u8> table(65536), texture(65536), frame(48 * 32);
+    for (u32 i = 0; i < table.size(); ++i) {
+        table[i] = u8((i >> 8) * 37 + i * 13);
+        texture[i] = u8((i >> 8) * 31 + i * 11);
+    }
+    CHECK(s.textures.generate_mipmaps(0, texture, 0));
+    LisaRasterContext ctx{frame, {3, 2, 42, 28}, {}, table};
+    struct Case {
+        u32 opcode, expected;
+    };
+    constexpr Case cases[] = {{17, 2751680649u}, {18, 3151222167u}, {22, 2428978692u},
+                              {7, 2627754773u},  {20, 2939597192u}, {21, 397630047u}};
+    for (auto [op, expected] : cases) {
+        // Seed 351235 includes a flat top exactly on a scanline at frame 595.
+        const bool perspective = op == 20 || op == 21;
+        u32 hash = 0, seed = perspective ? 351235 : 12345;
+        auto next = [&] {
+            seed = seed * 1664525 + 1013904223;
+            return seed >> 8;
+        };
+        for (int k = 0; k < 1024; ++k) {
+            for (u32 i = 0; i < frame.size(); ++i)
+                frame[i] = u8(i * 7 + k);
+            LisaRasterCommand packet;
+            packet.opcode = op;
+            auto& p = packet.vertices;
+            for (int i = 0; i < 3; ++i) {
+                p[i].x = i32(next() % (80 * 256)) - 16 * 256;
+                p[i].y = i32(next() % (64 * 256)) - 16 * 256;
+                packet.uv[2 * i] = next() & 65535;
+                packet.uv[2 * i + 1] = next() & 65535;
+                if (perspective) p[i].depth = 100 + next() % 4000;
+            }
+            if (k % 7 == 0) p[0].y = p[1].y;
+            if (k % 11 == 0) p[1].y = p[2].y;
+            if (k % 13 == 0) p[0].x = p[1].x;
+            if (op == 7 || op == 18 || op == 21) packet.lookup = LisaLookup::active_shade;
+            if (op == 7) {
+                packet.half_u = 2048;
+                packet.half_v = 1024;
+                packet.width = packet.uv[0] * 2;
+                packet.u_axis_y = packet.uv[1] - 32768;
+                packet.v_axis_x = packet.uv[2] - 32768;
+                packet.height = packet.uv[3] * 2;
+                packet.uv = {256, 512, 4352, 2560};
+            }
+            CHECK(s.execute_raster_commands(ctx, {&packet, 1}));
+            for (auto pixel : frame)
+                hash = hash * 31 + pixel;
+        }
+        if (hash != expected)
+            throw std::runtime_error("Framebuffer mismatch for opcode " + std::to_string(op));
+    }
+}
+
 void raster_bounds() {
     LisaSystem s;
     std::vector<u8> pixels(40, 55), palette(65536), active(65536);
@@ -110,6 +168,18 @@ void raster_bounds() {
     CHECK(!s.execute_raster_commands(invalid, {&clear, 1}));
     invalid.clip = {3, 1, 2, 1};
     CHECK(!s.execute_raster_commands(invalid, {&clear, 1}));
+    LisaRasterCommand textured{.opcode = 17};
+    CHECK(!s.execute_raster_commands(ctx, {&textured, 1}));
+    CHECK(s.textures.generate_mipmaps(0, pixels, 0));
+    textured.opcode = 20;
+    CHECK(!s.execute_raster_commands(ctx, {&textured, 1}));
+    for (auto& vertex : textured.vertices)
+        vertex.depth = 512;
+    CHECK(s.execute_raster_commands(ctx, {&textured, 1}));
+    invalid = ctx;
+    invalid.lookup = {};
+    textured.opcode = 21;
+    CHECK(!s.execute_raster_commands(invalid, {&textured, 1}));
     LisaRasterCommand unknown{.opcode = 99};
     CHECK(!s.execute_raster_commands(ctx, {&unknown, 1}));
     CHECK(pixels == before);
@@ -119,5 +189,6 @@ void raster_bounds() {
 int main() {
     raster_bounds();
     raster_comparison();
-    std::cout << "Checked 9,216 Lisa3D primitive framebuffers\n";
+    texture_comparison();
+    std::cout << "Checked 15,360 Lisa3D primitive framebuffers\n";
 }

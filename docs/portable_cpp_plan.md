@@ -192,8 +192,22 @@ points, lines and untextured triangles (0–2, 11–13, 15–16 and 19). The
 48×32 frames per opcode with expected checksums from the C handlers. These
 include the shaded triangle's single rightmost pixel on an inverted final span.
 A narrow clear fills just the clipped width to avoid the original block counter
-underflow. Invalid dimensions fail initialization. Textured triangles, transformed
-quads and whole-frame comparison with Windows remain open.
+underflow. Invalid dimensions fail initialization.
+
+[Affine sampling](../port/core/src/gfx/lisa/lisa_raster_tex.cpp) handles transformed
+quads, opaque, composited and wrapped triangles (7, 17, 18 and 22).
+[Perspective sampling](../port/core/src/gfx/lisa/lisa_raster_perspective.cpp)
+handles 20 and 21 in 16-pixel blocks with separate opaque and blended tails.
+The renderer rejects missing pages and zero perspective depths, skips samples
+outside short texture pages and clamps flat tops to the viewport. Equal-Y
+perspective triangles draw nothing.
+
+The retail fixture also checks 320×200 indexed and RGB checksums for each
+track with perspective enabled and disabled. The expected values come from
+replaying the C++ packet streams through the host-compiled C handlers and
+applying the raw RGB triples from each track's COL file. These fixed-camera
+tests start with a blank framebuffer. Full gameplay frames and palette
+comparison against the Windows traces remain open.
 
 ### Phase 6 — Software Audio Mixer, `ICdAudio` & Input
 - Port `audio_voice_mixer` and portable `audio` core (`mix_frames()`), wire CD state (`Audio_InitCDTracks`, `Audio_CheckCDMediaPresent`, `Audio_SeekCDTrack`) to `ICdAudio` backed by `toc.json` + lossless Tracks `02`–`08`, and port `input` + `joystick` onto `IInputSource` + `IClock`.

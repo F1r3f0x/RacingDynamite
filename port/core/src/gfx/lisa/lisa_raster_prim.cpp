@@ -284,7 +284,11 @@ bool LisaSystem::begin_raster(const LisaRasterContext& ctx) {
 
 bool LisaSystem::draw_packet(const LisaRasterContext& ctx, const LisaRasterCommand& cmd) const {
     const auto page = lookup_page(ctx, cmd.lookup);
+    if (cmd.opcode == 20) return draw_perspective(ctx, cmd, {});
+    if (cmd.opcode == 17 || cmd.opcode == 22) return draw_affine(ctx, cmd, {});
     if (page.size() < page_size) return false;
+    if (cmd.opcode == 21) return draw_perspective(ctx, cmd, page);
+    if (cmd.opcode == 7 || cmd.opcode == 18) return draw_affine(ctx, cmd, page);
     const auto color = (cmd.payload & 255) << 8;
     const auto& v = cmd.vertices[0];
     switch (cmd.opcode) {
