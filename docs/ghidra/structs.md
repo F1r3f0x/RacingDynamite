@@ -1,575 +1,230 @@
-# Reconstructed Data Structures
+# Reconstructed Windows Data Structures (`IGN_WIN.EXE`)
 
-> LEGACY DOS evidence/unmigrated cross-references. These records do not certify
-> Windows addresses or completion. Active bounded Windows evidence is in
-> [windows_startup.md](windows_startup.md) and
-> [windows_inventory.json](../tracking/windows_inventory.json).
+This catalogue documents the verified C data structures, record strides, and member byte offsets used across the **69 active Windows pure C modules** listed in [`decomp/modules.json`](../../decomp/modules.json) (target `IGN_WIN.EXE`, image base `0x00400000`). Many layouts carry compile-time `sizeof`/`offsetof` assertions in [`decomp/include/`](../../decomp/include).
 
-This document catalogues the reconstructed C structures, member byte offsets, and original memory alignments recovered from authentic `MAINDOS.EXE`.
+> **Note:** Five unlinked legacy DOS reference files (`fx.c`, `geputget.c`, `getsurf.c`, `globals.c`, `main.c`) remain outside `decomp/modules.json`. Invented clean-room SDL2 prototype structs (`Camera3D`, `Mat4`, `WheelPhysics`, duplicate prototype `VehicleState`) have been removed.
 
 ---
 
-## 1. Surface & Collision Grid (`getsurf.c`)
+## 1. Per-Racer & Per-Player Runtime Arrays
 
-### `SrfHeader` (36 bytes / 9 x `int32_t`)
-```c
-typedef struct {
-    int32_t grid_cells_x;     // 0x00: Grid cells along X (200)
-    int32_t grid_cells_z;     // 0x04: Grid cells along Z (200)
-    int32_t cell_size_z;      // 0x08: World dimension of cell Z (512)
-    int32_t cell_size_x;      // 0x0C: World dimension of cell X (512)
-    int32_t grid_stride_x;    // 0x10: Spatial index stride X (101)
-    int32_t grid_stride_z;    // 0x14: Spatial index stride Z (101)
-    int32_t triangle_count;   // 0x18: Total surface collision triangles
-    int32_t table1_count;     // 0x1C: Primary index buffer integer count
-    int32_t table2_count;     // 0x20: Secondary index buffer integer count
-} SrfHeader;
-```
+### 1.1 Racer State Block (`g_pGameRacerStates`, VA `0x005DAFFC`, stride `0x484C` = 18,508 bytes)
 
-### `SrfCell` (12 bytes)
-```c
-typedef struct {
-    int32_t  table2_offset;   // 0x00: Byte offset into table2 (divide by 4)
-    int32_t  table1_offset;   // 0x04: Byte offset into table1 (divide by 4)
-    uint16_t table1_count;    // 0x08: Number of triangles intersecting cell
-    uint16_t table2_count;    // 0x0A: Number of secondary entities
-} SrfCell;
-```
+No single C header declares all 18,508 bytes; verified partial views live in [`RaceStandingFields`](../../decomp/include/race.h#L107-L122), [`RaceDynamicsRacerView`](../../decomp/include/race_dynamics_leaves.h#L7-L12), [`RaceCollisionVehicleView`](../../decomp/include/race_collision_capture.h#L6-L13), [`RaceEliminationRacerView`](../../decomp/include/race_elimination.h), [`MenuSyncRacerView`](../../decomp/include/menu.h#L546-L593), and `RaceSoundRacerView` ([`race_sound_init.c`](../../decomp/src/race_sound_init.c#L21-L29)).
 
-### `SrfTriangle` (24 bytes / 6 x `int32_t`)
-```c
-typedef struct {
-    int32_t x_base;           // 0x00: Base apex X coordinate
-    int32_t z_base;           // 0x04: Base apex Z coordinate
-    int32_t slope1;           // 0x08: 16.16 fixed-point slope dx1/dz
-    int32_t slope2;           // 0x0C: 16.16 fixed-point slope dx2/dz
-    int32_t flags_and_dz;     // 0x10: Low 16 bits = dz (int16_t), High 16 bits = submesh polygon dword offset
-    int32_t v_ptr;            // 0x14: Byte offset into .PLC placed object array (obj_idx = v_ptr / 42)
-} SrfTriangle;
-```
-
----
-
-## 2. Object Placement (`main.c`)
-
-### `PlcObject` (20 bytes)
-```c
-typedef struct {
-    int32_t submesh_offset;   // 0x00: Offset in 4-byte dwords into .MSH geometry
-    int32_t model_type;       // 0x04: Scenery / collision model archetype (e.g. 300, 2, 3)
-    int32_t pos_x;            // 0x08: World X position
-    int32_t pos_y;            // 0x0C: World Y elevation
-    int32_t pos_z;            // 0x10: World Z position
-} PlcObject;
-```
-
----
-
-## 3. 3D Meshes & Geometry (`lisa3d.c`, `main.c`)
-
-### `MshPolygon` (44 bytes / 11 x `uint32_t`)
-```c
-typedef struct {
-    uint32_t header;          // 0x00: Opcode in low byte (0x11, 0x12, 0x13, 0x15, 0x16, 0x17), flags in high 24 bits
-    uint32_t vi0;             // 0x04: Index of vertex 0 in submesh vertex buffer
-    uint32_t vi1;             // 0x08: Index of vertex 1 in submesh vertex buffer
-    uint32_t vi2;             // 0x0C: Index of vertex 2 in submesh vertex buffer
-    int32_t  tu0;             // 0x10: Vertex 0 U texture coordinate (8.8 fixed-point, divide by 65536.0f to normalize, or 256.0f for texels)
-    int32_t  tv0;             // 0x14: Vertex 0 V texture coordinate (8.8 fixed-point, divide by 65536.0f to normalize, or 256.0f for texels)
-    int32_t  tu1;             // 0x18: Vertex 1 U texture coordinate (8.8 fixed-point, divide by 65536.0f to normalize, or 256.0f for texels)
-    int32_t  tv1;             // 0x1C: Vertex 1 V texture coordinate (8.8 fixed-point, divide by 65536.0f to normalize, or 256.0f for texels)
-    int32_t  tu2;             // 0x20: Vertex 2 U texture coordinate (8.8 fixed-point, divide by 65536.0f to normalize, or 256.0f for texels)
-    int32_t  tv2;             // 0x24: Vertex 2 V texture coordinate (8.8 fixed-point, divide by 65536.0f to normalize, or 256.0f for texels)
-    uint32_t extra;           // 0x28: Texture page byte offset within .TEX file (page_index * 65536)
-} MshPolygon;
-```
-
-
-### `MshSubmesh` (Variable length)
-```c
-typedef struct {
-    int32_t     vertex_count;  // 0x00: Number of 3D vertices
-    int32_t     polygon_count; // 0x04: Number of polygon records
-    // Followed by vertex_count * 3 x int32_t (X, Y, Z for each vertex)
-    // Followed by polygon_count * MshPolygon (44 bytes each)
-} MshSubmesh;
-```
-
-### `LisaCamera` (168 bytes / `0xA8` allocated in `Lisa_InitEngineMemory`)
-```c
-#pragma pack(push, 1)
-typedef struct LisaCamera {
-    int32_t pad00[6];              // 0x00: 24 bytes internal transformation state
-    double  rot_x;                 // 0x18: Camera rotation pitch
-    double  rot_y;                 // 0x20: Camera rotation yaw
-    double  rot_z;                 // 0x28: Camera rotation roll
-    double  zoom;                  // 0x30: Focal length / zoom factor
-    int32_t enable_sky;            // 0x38: Sky backdrop enable flag
-    int32_t enable_frustum_cull;   // 0x3C: Spatial grid frustum cull flag
-    int32_t enable_transform;      // 0x40: Vertex transformation flag
-    int32_t pad44[3];              // 0x44: 12 bytes
-    int32_t enable_submeshes;      // 0x50: Submesh processing flag
-    int32_t enable_depth_sort;     // 0x54: Depth bucket sorting flag
-    int32_t shading_mode;          // 0x58: 0 = unshaded, 1 = shaded/alpha
-    int32_t vertex_counter;        // 0x5C: Transformed vertex counter
-    int32_t visible_obj_count;     // 0x60: Count of visible objects passed culling
-    int32_t submesh_count;         // 0x64: Count of visible submeshes
-    int32_t active_draw_cmd;       // 0x68: Active draw command index
-    int32_t pad6c[5];              // 0x6C: 20 bytes
-    int32_t viewport_x;            // 0x80: Viewport center X
-    int32_t viewport_y;            // 0x84: Viewport center Y
-    int32_t viewport_width;        // 0x88: Viewport screen width
-    int32_t pad8c[4];              // 0x8C: 16 bytes
-    int32_t fov_x;                 // 0x9C: Horizontal FOV scale (8.8 fixed-point)
-    int32_t fov_y;                 // 0xA0: Vertical FOV scale (8.8 fixed-point)
-    int32_t projection_type;       // 0xA4: 0 = perspective 3D, 1 = panorama/ortho
-} LisaCamera;
-#pragma pack(pop)
-```
+| Offset | Size | Type | Verified Role / Consumers |
+| :--- | ---: | :--- | :--- |
+| `0x0000` | 8 | `double` | World position X (`racer_0008`..`000c` hold Y words in sync packet) |
+| `0x0008` | 8 | `double` | World position Y (elevation; `RaceDynamicsRacerView.y`) |
+| `0x0010` | 8 | `double` | World position Z |
+| `0x0018..0x002F` | 24 | `double[3]` | Linear velocity / delta (X, Y, Z) |
+| `0x0030..0x0047` | 24 | `double[3]` | Traction / acceleration vector (X, Y, Z) |
+| `0x0048..0x0087` | 64 | `double[8]` | Rear (`0x48`/`0x50`) and front (`0x68`/`0x70`) axle positions & velocities (`0x48`/`0x50` also feed spatial engine sound coordinates) |
+| `0x0088..0x00A7` | 32 | `double[4]` | Angular drag & wheel orientation terms (`0x90`, `0xA0` synced in Type 5 packet) |
+| `0x00B0..0x00C7` | 24 | `double[3]` | Filtered steering/wheel state (`0xB0` filtered by `Race_UpdateCameraSmoothing`; `0xB8`/`0xC0` synced) |
+| `0x00F8` | 8 | `double` | Heading yaw angle (radians) |
+| `0x0100` | 8 | `double` | Longitudinal pitch angle (radians) |
+| `0x0108` | 8 | `double` | Pitch/roll angular rate or tilt (synced in `MenuRaceStatePacket`) |
+| `0x0110` | 8 | `double` | Chassis roll angle (radians; synced in `MenuRaceStatePacket`) |
+| `0x0118` | 8 | `double` | Longitudinal speed / steering metric (`race_ai_control.c`) |
+| `0x0120` | 8 | `double` | Ground contact elevation Y (`RaceDynamicsRacerView.ground_y`) |
+| `0x0128` | 8 | `double` | Rear ground elevation Y |
+| `0x0150..0x015F` | 16 | `int32_t[4]` | Per-wheel surface hit material/ID |
+| `0x0170..0x026F` | 256 | `int32_t[64]` | 4 wheels × 16 ints surface query cache |
+| `0x0270` | 4 | `int32_t` | `airborne` flag (`1` = off ground; cleared by `Race_HandleVehicleLanding`) |
+| `0x0274` | 4 | `int32_t` | Landing impact word (`opaque274`) |
+| `0x0278` | 4 | `int32_t` | `landing_impact` event flag |
+| `0x027C` | 4 | `int32_t` | Current transmission gear |
+| `0x0280` | 8 | `double` | Gear/speed display value |
+| `0x0288` | 8 | `double` | RPM/curve lookup input (`* 2`, clamped `1..199`, in `Race_UpdateEngineVoice`) |
+| `0x0290` | 8 | `double` | Smoothed engine RPM |
+| `0x0298..0x029F` | 8 | `int32_t[2]` | Throttle / brake input words |
+| `0x02F8` | 4 | `int32_t` | Handbrake / brake state word (written `10` by vehicle-camera updater) |
+| `0x033C` | 4 | `int32_t` | Active chassis surface material |
+| `0x0344..0x0350` | 16 | `int32_t[4]` | Sector checkpoint pass flags & next checkpoint index |
+| `0x0354..0x035C` | 12 | `int32_t[3]` | Wreck / crash / elimination state flags (`0x354` = `alternate_height` in collision capture) |
+| `0x0364` | 4 | `int32_t` | Current track road-sequence section index |
+| `0x0368..0x036C` | 8 | `int32_t[2]` | Target road section & surface node indices |
+| `0x0374` | 4 | `int32_t` | Completed laps (`completed_laps`; cleared on player departure event `102`) |
+| `0x0378` | 4 | `int32_t` | Quarter-node progress gate (`quarter_node_progress_gate`) |
+| `0x039C` | 4 | `int32_t` | Current race standing rank (`current_standing_rank`) |
+| `0x03A0` | 4 | `int32_t` | Finish order group (byte `+0xC2` in Type 5 sync packet) |
+| `0x03A4` | 8 | `double` | Race/finish time snapshot (unaligned `race_time_snapshot_low`/`high`; synced in Type 5) |
+| `0x03BC..0x03D3` | 24 | `double[3]` | Lap split times |
+| `0x0528` | 4 | `int32_t` | `has_quit_or_finished` (`1` = finished/quit; byte `+0xC3` in Type 5) |
+| `0x0534` | 8 | `double` | Turbo charge (`100.0` = full in `race_ai_control.c`) |
+| `0x053C` | 4 | `int32_t` | Turbo active flag (byte `+0xC1` in Type 5) |
+| `0x0540` | 4 | `int32_t` | Turbo flash timer |
+| `0x0554..0x0560` | 16 | `int32_t[4]` | Suspension override, damage flag, detached wheel mask, wreck debris flag (`0x560` byte `+0xC4` in Type 5) |
+| `0x0580` | 4 | `int32_t` | Wrong-way warning timer (clamped `<= 120` on increase; see [race-wrong-way.md](../ports/race-wrong-way.md)) |
+| `0x0584..0x0593` | 16 | `double[2]` | Chassis roll/pitch visual spring states |
+| `0x05A8` | 4 | `uint32_t` | Synced word in `MenuRaceStatePacket` (`+0xAC`) |
+| `0x05AC..0x05B3` | 8 | `int32_t[2]` | Front/rear axle longitudinal offsets |
+| `0x05D4..0x0604` | — | `int32_t` | Finish (`0x5D4`), turn-warning (`0x5F8`), and podium (`0x604`) banner flags |
+| `0x0608` | 4 | `int32_t` | `race_progress_adjustment` (standings tie/progress contribution) |
+| `0x060C` | 8 | `double` | Elimination / water-splash accumulator |
+| `0x0640..0x064F` | 16 | `double[2]` | Collision velocity X/Z (`RaceCollisionVehicleView`) |
+| `0x0650..0x0657` | 8 | `int32_t[2]` | Engine audio voice handles (`00_A`, `01_A`) |
+| `0x0658..0x0977` | 800 | `uint8_t[4][200]` | Copied `ENGINE.INF` tables (`+0x658` pitch0, `+0x720` vol0, `+0x7E8` pitch1, `+0x8B0` vol1) |
+| `0x0978..0x097F` | 8 | `int32_t[2]` | Surface audio voice handles (skid/roll) |
+| `0x099C..0x4843` | ~16 KB | opaque | Internal collision/mesh/geometry scratch & tail buffers (active code accesses `0x99C`, `0x9A8`, `0x9B0`, `0x4830`, `0x4834`, `0x483C`) |
+| `0x4844` | 4 | `int32_t` | Synced network command word (`MenuSyncRacerView.field_4844`) |
+| `0x4848` | 4 | `int32_t` | `tracking_gate` (nonzero skips `Race_UpdateCameraTracking`) |
 
 ---
 
-## 3. Vehicle Physics & Simulation (`main.c`)
+### 1.2 Per-Racer Physics & Dynamics Block (`g_pVehicleCameraStates`, VA `0x00563D54`, stride `0x1D0` = 464 bytes)
 
-> [!NOTE]
-> **Vehicle Runtime State Block Stride**: In `MAINDOS.EXE`, vehicle runtime state is stored in a flat array indexed as `base + car_idx * 0x484c` (18,508 bytes per vehicle), confirmed by camera chase decompilation: `car_idx * 0x484c`. This total block size encompasses the full vehicle simulation state (physics parameters, wheel contact, audio curves, mesh geometry) and is larger than any individual struct below due to embedded engine audio data and runtime matrices.
+Despite its historical global name, this 464-byte array holds **per-racer physics, steering, transform points, and collision contact scratch** (verified in [`RaceDynamicsCameraView`](../../decomp/include/race_dynamics_leaves.h#L14-L20), [`RaceCollisionCameraView`](../../decomp/include/race_collision_capture.h#L14), and [`MenuSyncCameraView`](../../decomp/include/menu.h#L594-L641)).
 
-### `VehicleState` (18,508 bytes / `0x484C` allocated in `main.c`)
-```c
-typedef struct VehicleState {
-    double pos_x;                  // 0x0000: World X coordinate
-    double pos_y;                  // 0x0008: World Y elevation
-    double pos_z;                  // 0x0010: World Z coordinate
-    double vel_x;                  // 0x0018: Linear velocity X
-    double vel_y;                  // 0x0020: Linear velocity Y
-    double vel_z;                  // 0x0028: Linear velocity Z
-    double accel_x;                // 0x0030: Forward traction acceleration X
-    double accel_y;                // 0x0038: Forward traction acceleration Y
-    double accel_z;                // 0x0040: Forward traction acceleration Z
-    double rear_axle_pos_x;        // 0x0048: Rear axle center X
-    double rear_axle_pos_z;        // 0x0050: Rear axle center Z
-    double rear_axle_vel_x;        // 0x0058: Rear axle velocity X
-    double rear_axle_vel_z;        // 0x0060: Rear axle velocity Z
-    double front_axle_pos_x;       // 0x0068: Front axle center X
-    double front_axle_pos_z;       // 0x0070: Front axle center Z
-    double front_axle_vel_x;       // 0x0078: Front axle velocity X
-    double front_axle_vel_z;       // 0x0080: Front axle velocity Z
-    double angular_drag_x;         // 0x0088: Angular drag damping X
-    double angular_drag_y;         // 0x0090: Angular drag damping Y
-    double angular_drag_z;         // 0x0098: Angular drag damping Z
-    double wheel_angle_fl;         // 0x00A0: Front-left wheel steering angle
-    uint8_t gap_a8[8];             // 0x00A8: Padding
-    double wheel_angle_fr;         // 0x00B0: Front-right wheel steering angle
-    double wheel_rot_vel_fl;       // 0x00B8: Front-left wheel rotational velocity
-    double wheel_rot_vel_fr;       // 0x00C0: Front-right wheel rotational velocity
-    uint8_t gap_c8[48];            // 0x00C8: Internal physics state
-    double angle_yaw;              // 0x00F8: Heading orientation angle (radians)
-    double angle_pitch;            // 0x0100: Longitudinal pitch inclination angle
-    double angular_vel_roll;       // 0x0108: Roll angular velocity
-    double angle_roll;             // 0x0110: Lateral roll tilt angle
-    double steering_angle;         // 0x0118: Current front wheel steering angle
-    double ground_y;               // 0x0120: Ground contact surface plane elevation
-    double ground_y_rear;          // 0x0128: Rear contact surface plane elevation
-    uint8_t gap_130[32];           // 0x0130: Internal collision state
-    int32_t wheel_surface_id[4];   // 0x0150: Ground triangle ID under each of 4 wheels
-    uint8_t gap_160[16];           // 0x0160: Padding
-    int32_t wheel_surface_info[64];// 0x0170: 4 wheels x 16 ints surface probe cache
-    int32_t is_airborne;           // 0x0270: Airborne status flag (1 = wheels off ground)
-    int32_t landing_impact;        // 0x0274: Hard landing impact trigger flag
-    int32_t landing_flag;          // 0x0278: Touchdown trigger flag
-    int32_t current_gear;          // 0x027C: Active transmission gear (1 to 5, -1 reverse)
-    uint8_t gap_280[8];            // 0x0280: Padding
-    double target_rpm;             // 0x0288: Target engine RPM
-    double engine_rpm;             // 0x0290: Smoothed engine RPM
-    int32_t throttle_input;        // 0x0298: Throttle command state
-    int32_t brake_input;           // 0x029C: Brake command state
-    uint8_t gap_2a0[88];           // 0x02A0: Internal input buffer
-    int32_t handbrake;             // 0x02F8: Emergency handbrake toggle
-    uint8_t gap_2fc[64];           // 0x02FC: Padding
-    int32_t surface_type;          // 0x033C: Road material type under chassis
-    uint8_t gap_340[4];            // 0x0340: Padding
-    int32_t checkpoint_pass1;      // 0x0344: Sector 1 checkpoint trigger
-    int32_t checkpoint_pass2;      // 0x0348: Sector 2 checkpoint trigger
-    int32_t checkpoint_pass3;      // 0x034C: Sector 3 checkpoint trigger
-    int32_t checkpoint_counter;    // 0x0350: Next required checkpoint sequence index
-    int32_t crash_flag1;           // 0x0354: Elimination / blown vehicle flag
-    int32_t crash_flag2;           // 0x0358: Severe crash impact state
-    int32_t crash_flag3;           // 0x035C: Roll-over / upside-down crash state
-    uint8_t gap_360[4];            // 0x0360: Padding
-    int32_t current_node_idx;      // 0x0364: Current track road sequence node index
-    int32_t target_node_idx;       // 0x0368: Target track road sequence node index
-    int32_t road_surface_node;     // 0x036C: Nearest track road spline node index
-    uint8_t gap_370[44];           // 0x0370: Waypoint tracking state
-    int32_t car_model_id;          // 0x039C: Vehicle archetype model ID
-    int32_t race_rank;             // 0x03A0: Current race standing rank (1 to 6)
-    double lap_time;               // 0x03A4: Active lap time in seconds
-    uint8_t gap_3ac[380];          // 0x03AC: Split times and AI telemetry
-    int32_t turbo_active;          // 0x0528: Turbo boost activation flag
-    uint8_t gap_52c[40];           // 0x052C: Turbo recharge timers
-    int32_t suspension_override;   // 0x0554: Fixes collision resolution elevation
-    int32_t mesh_damage_flag;      // 0x0558: Mesh damage / deformation status flag
-    int32_t detached_wheel_mask;   // 0x055C: Bitmask of detached / flying wheels
-    int32_t wreck_debris_flag;     // 0x0560: Wreck debris emission trigger flag
-    uint8_t gap_564[32];           // 0x0564: Damage kinematics state
-    union {
-        double chassis_roll_spring;// 0x0584: Body roll spring equilibrium angle
-        double smooth_pitch;       // 0x0584: Visual frame smoothing interpolation
-    };
-    union {
-        double chassis_pitch_spring;// 0x058C: Body pitch spring equilibrium angle
-        double smooth_roll;        // 0x058C: Visual frame smoothing interpolation
-    };
-    uint8_t gap_594[24];           // 0x0594: Padding
-    int32_t front_axle_offset;     // 0x05AC: Front axle longitudinal offset distance from center
-    int32_t rear_axle_offset;      // 0x05B0: Rear axle longitudinal offset distance from center
-    uint8_t gap_5b4[88];           // 0x05B4: Padding
-    union {
-        int32_t water_splash_accum;// 0x060C: Water particle spawn threshold accumulator
-        int32_t elimination_timer; // 0x060C: Ticks until car is blown up in Knock-Out mode
-    };
-    uint8_t gap_610[908];          // 0x0610: Engine audio frequency & volume curves (ENGINE.INF)
-    int32_t voice_engine;          // 0x099C: DirectSound audio channel voice handle for engine
-    int32_t voice_skid;            // 0x09A0: DirectSound audio channel voice handle for tire skid
-    uint8_t gap_9a4[16040];        // 0x09A4: Collision mesh bounding tree and geometry cache
-} VehicleState;
-```
-
-### `CarPhysicsState` (124 bytes / `0x7C` allocated in `Track_LoadSplines`)
-```c
-typedef struct {
-    double  engine_power;     // 0x00: Mass / power scaled by difficulty mode
-    double  acceleration;     // 0x08: Forward traction acceleration
-    double  top_speed;        // 0x10: Terminal velocity clamp
-    double  steering_rate;    // 0x18: Turning responsiveness
-    double  brake_force;      // 0x20: Deceleration coefficient
-    double  turbo_boost;      // 0x28: Turbo propulsion multiplier
-    double  suspension_k;     // 0x30: Spring rate
-    double  damping_c;        // 0x38: Shock absorber damping
-    double  collision_radius; // 0x40: Spherical bounding volume
-    int32_t mass_integer;     // 0x48: Fixed-point mass value
-    int32_t wheel_fl_y;       // 0x60: Front-left wheel elevation
-    int32_t wheel_fr_y;       // 0x68: Front-right wheel elevation
-    int32_t wheel_rl_y;       // 0x70: Rear-left wheel elevation
-    int32_t wheel_rr_y;       // 0x78: Rear-right wheel elevation
-} CarPhysicsState;
-```
-
+| Offset | Size | Type | Verified Field |
+| :--- | ---: | :--- | :--- |
+| `0x000..0x027` | 40 | opaque | Prefix (`opaque0`) |
+| `0x028` | 8 | `double` | Heading/tracking `angle` (synced in Type 5) |
+| `0x030` | 8 | `double` | Synced `field_0030` |
+| `0x038..0x067` | 48 | `uint32_t[]` | Previous/current synced pairs (`0x38`/`0x40`, `0x50`/`0x58`) |
+| `0x068`, `0x070` | 16 | `double[2]` | Position `x`, `z` (`RaceDynamicsCameraView`) |
+| `0x078`, `0x080` | 16 | `double[2]` | `velocity_x`, `velocity_z` |
+| `0x098` | 8 | `double` | Scalar speed checked by AI braking & recovery (`race_ai_control.c`) |
+| `0x0A8` | 1–4 | `MenuSyncFlag` | State flag byte (`+0xC5` in Type 5 sync packet) |
+| `0x0AC` | 8 | `double` | Smoothed steering output (`Race_UpdateCameraSmoothing`) |
+| `0x0C4..0x0CB` | 8 | `uint32_t[2]` | Synced word pair |
+| `0x0D4` | 1–4 | `MenuSyncFlag` | Camera/control mode flag (byte `+0xC0` in Type 5; written by vehicle-camera updater) |
+| `0x0F0..0x12F` | 64 | `double[8]` | `local_x[4]` (`0x0F0`), `local_z[4]` (`0x110`) wheel/corner offsets |
+| `0x138..0x177` | 64 | `RaceDynamicsPoint[4]` | `unscaled[4]` rotated X/Z pairs (`Race_TransformFourPoints`, RVA `0x0FEE0`) |
+| `0x178..0x1B7` | 64 | `RaceDynamicsPoint[4]` | `scaled[4]` rotated & scaled X/Z pairs |
+| `0x1B8..0x1CF` | 24 | `double[3]` | Collision `impact`, `contact_x`, `contact_z` (synced in Type 5) |
 
 ---
 
-## 4. Track Splines & Waypoints (`main.c`)
+### 1.3 Chase Camera Config (`g_pVehicleConfigs`, VA `0x005DAFF4`, stride `0xC8` = 200 bytes)
 
-### `TrackSplineNode` (75 bytes / `0x4B` allocated in `Track_LoadSplines`)
-```c
-typedef struct {
-    uint8_t  type;            // 0x00: Node type identifier
-    uint8_t  code;            // 0x01: Road code passed from .TRI
-    int32_t  left_x;          // 0x02: Left rail coordinate X (+ 0x6400)
-    int32_t  left_y;          // 0x06: Left rail coordinate Y
-    int32_t  left_z;          // 0x0A: Left rail coordinate Z (+ 0x6400)
-    int32_t  right_x;         // 0x0E: Right rail coordinate X (+ 0x6400)
-    int32_t  right_y;         // 0x12: Right rail coordinate Y
-    int32_t  right_z;         // 0x16: Right rail coordinate Z (+ 0x6400)
-    uint8_t  reserved[16];    // 0x1A..0x29: Physics & boundary padding
-    float    heading;         // 0x2A: Tangent heading angle in radians
-    uint8_t  padding[28];     // 0x2E..0x49: Secondary attributes
-    uint8_t  fork_flag;       // 0x4A: Branching directive (0 = mainline, 1 = left, 2 = right)
-} TrackSplineNode;
-```
+Per-viewport/vehicle chase camera parameters and damped eye/target state (see [`decomp/src/race_chase_camera.c`](../../decomp/src/race_chase_camera.c) and `VehicleConfig` in [`fx.h`](../../decomp/include/fx.h#L182-L210)):
+`cam_height` (`0x00`), `camera_yaw` (`0x08`), `camera_pitch` (`0x28`), `chase_cam_dist_factor` (`0x30`), `cam_param1`/`2` (`0x38`/`0x3C`), `pitch_offset` (`0x48`), `chase_target_height` (`0x50`), `chase_camera_distance` (`0x54`), `viewport_h`/`w` (`0x58`/`0x5C`), `camera_fov_preset` (`0x64`), `yaw_lag_angle`/`pitch_lag_angle` (`0x68`/`0x70`), `target_pos` (`0x78..0x8F`), `cam_pos` (`0x90..0xA7`), `vehicle_yaw`/`pitch` (`0xA8`/`0xB0`), `camera_yaw_desired` (`0xB8`), `elevation_smooth_offset` (`0xC0`).
 
----
+### 1.4 AI Tuning & Spline Tracking (`g_pRacerStats`, VA `0x0063A018`, stride `0x7C` = 124 bytes)
 
-## 5. Road Spline Chunks (`.TRI`)
+Allocated by [`Race_LoadTrackSplines`](../../decomp/src/track_spline_load.c#L113-L140) (VA `0x00414E40`) and consumed by [`decomp/src/race_ai_control.c`](../../decomp/src/race_ai_control.c):
 
-### `TriChunk` (500 bytes per PLC object)
-```c
-typedef struct {
-    uint8_t  road_code;       // 0x00: Surface material code
-    int16_t  left_vertex;     // 0x01: Submesh vertex index for left boundary
-    uint8_t  padding1[20];    // 0x03..0x16: Secondary surface attributes
-    int16_t  right_vertex;    // 0x17: Submesh vertex index for right boundary
-    uint8_t  padding2[84];    // 0x19..0x6C: Internal friction parameters
-    uint8_t  fork_flag;       // 0x6D: Branching directive (0 = normal, 1 = left, 2 = right)
-    uint8_t  reserved[390];   // 0x6E..0x1F3: Reserved padding
-} TriChunk;
-```
+| Offset | Size | Type | Meaning |
+| :--- | ---: | :--- | :--- |
+| `0x00..0x2F` | 48 | `double[6]` | Copied from `g_trackSplineModelTuning[model].values[0..5]` (`values[0]` scaled by `0.7` tier 1, `0.4` tiers 2/3) |
+| `0x38..0x47` | 16 | `double[2]` | Copied from `values[6..7]` (`curveinflu`/`slopeinflu` weights) |
+| `0x48` | 4 | `int32_t` | Truncated `values[8]` (`sight` lookahead) |
+| `0x54` | 4 | `int32_t` | Last requested throttle output |
+| `0x58` | 8 | `double` | Lateral track progress across active road segment |
+| `0x60` | 4 | `int32_t` | Recovery/stuck counter |
+| `0x64` | 2 | `int16_t` | Selected fork rail (`0` or `1`) |
+| `0x66` | 2 | `int16_t` | Active AI decision-point mode |
+| `0x68` | 4 | `int32_t` | Previous absolute section index |
+| `0x6C` | 8 | `double` | Random roll sample (`[0, 1)`) for fork choice |
+| `0x74` | 8 | `double` | Smoothed AI steering command |
 
----
+### 1.5 Player & Viewport Slot (`g_pGamePlayers`, VA `0x00552FFC`, stride `0x4C` = 76 bytes)
 
-## 6. Dynamic Scenery Keyframe Animation (`.POS`)
-
-### `PosKeyframe` (24 bytes)
-```c
-typedef struct {
-    int32_t pos_x;            // 0x00: X position delta
-    int32_t pos_y;            // 0x04: Y elevation delta
-    int32_t pos_z;            // 0x08: Z position delta
-    int32_t rot_x;            // 0x0C: Pitch angle (tenths of degree)
-    int32_t rot_y;            // 0x10: Yaw angle (tenths of degree)
-    int32_t rot_z;            // 0x14: Roll angle (tenths of degree)
-} PosKeyframe;
-```
+Populated by `Race_LoadSavedSettings` ([`decomp/src/race.c`](../../decomp/src/race.c#L2348-L2380)):
+- `+0x00` `int32_t`: `car_model_id` (from `ign_win.btz` `+0x1C`)
+- `+0x04` `int32_t`: `controller_kind` (`1` = AI, else human/network; from `+0x15F`)
+- `+0x08` `int32_t`: `input_device` (from `+0x123`)
+- `+0x0C` `int32_t`: `status_or_points` (from `+0x48`)
+- `+0x10..0x17`: `racer_icon_idx` / state words
+- `+0x18` `int32_t`: `control_mode` (transmission/mode; from `+0x12B`)
+- `+0x1C..0x23` `uint8_t[8]`: Active keyboard scan-code bindings (Mirror mode swaps bytes `0x1C`/`0x1D`)
+- `+0x2C..0x3B` `int32_t[4]`: Viewport clip bounds (`vp_x1`, `vp_y1`, `vp_x2`, `vp_y2`)
+- `+0x3C..0x4B` `char[16]`: NUL-terminated driver name (from `ign_win.btz` `+0x6C`)
 
 ---
 
-## 7. Vehicle Dynamics & Raycast Suspension (`getsurf.c` / `vehicle.c`)
+## 2. Track, Surface & Spatial Raycasting
 
-### `SurfaceRaycastResult`
-```c
-typedef struct {
-    bool     hit;             // True if raycast intersected terrain triangle
-    int32_t  triangle_idx;    // .SRF triangle index
-    int32_t  material_id;     // Surface material identifier (0..7)
-    double   elevation;       // Evaluated 3D surface elevation Y
-    double   normal_x;        // Triangle surface normal X
-    double   normal_y;        // Triangle surface normal Y
-    double   normal_z;        // Triangle surface normal Z
-    double   v0[3];           // Triangle world vertex 0 (X, Y, Z)
-    double   v1[3];           // Triangle world vertex 1 (X, Y, Z)
-    double   v2[3];           // Triangle world vertex 2 (X, Y, Z)
-    double   friction;        // Surface friction coefficient (1.0 = tarmac)
-    bool     is_boost_pad;    // Yellow accelerator boost pad flag
-    bool     is_kill_plane;   // Water hazard or off-track kill plane
-} SurfaceRaycastResult;
-```
-
-### `WheelPhysics`
-```c
-typedef struct {
-    double   offset_x;        // Local chassis offset X relative to CG
-    double   offset_z;        // Local chassis offset Z relative to CG
-    double   world_x;         // Calculated wheel world X (rotated by yaw)
-    double   world_y;         // Calculated wheel world Y (suspension contact)
-    double   world_z;         // Calculated wheel world Z (rotated by yaw)
-    double   contact_y;       // Surface elevation directly beneath wheel
-    double   suspension_len;  // Suspension compression displacement
-    double   friction;        // Surface friction at wheel contact
-    int32_t  active_triangle; // Triangle index in contact (-1 if in air)
-    bool     grounded;        // Ground contact flag
-} WheelPhysics;
-```
-
-### `VehicleState`
-```c
-typedef struct VehicleState {
-    // 3D Spatial Position and Velocities (World coordinates)
-    double   x, y, z;
-    double   vx, vy, vz;      // vy: negative is downward gravity
-    
-    // Chassis Orientation (Radians)
-    double   yaw;             // Heading angle around Y axis
-    double   pitch;           // Elevation tilt around X axis (arcsin clamped to +/-0.95)
-    double   roll;            // Bank tilt around Z axis (arcsin clamped to +/-0.95)
-    double   yaw_rate;        // Angular yaw velocity (rad/s)
-    double   steering_angle;  // Active front wheel turn angle (rad)
-    
-    // Body-frame Velocity Components
-    double   speed_long;      // Longitudinal forward velocity
-    double   speed_lat;       // Lateral slip velocity
-    
-    // Normalized Driver Controls
-    double   throttle_input;  // 0.0 to 1.0
-    double   brake_input;     // 0.0 to 1.0
-    double   steer_input;     // -1.0 (left) to +1.0 (right)
-    bool     boost_input;     // Turbo boost activation request
-    
-    // Powertrain & Transmission
-    int      car_index;       // Vehicle archetype index (0..7)
-    int      gear;            // 0 = Reverse, 1 = 1st, 2 = 2nd
-    double   engine_rpm;      // Engine RPM (1000..8000)
-    
-    // 4-Wheel Independent Raycast Suspension
-    WheelPhysics wheels[4];   // 0 = FL, 1 = FR, 2 = RL, 3 = RR
-    double   avg_ground_y;    // Average ground elevation beneath 4 wheels
-    double   avg_friction;    // Average friction coefficient
-    bool     airborne;        // True when wheels lose contact
-    int      landing_timer;   // Ticks since landing impact
-    
-    // Turbo Boost Subsystem
-    int      turbo_timer;     // Remaining turbo ticks (200 = ~2.8s)
-    bool     turbo_active;    // Turbo boost active flag (1.75x thrust)
-    
-    VehicleParams params;
-} VehicleState;
-```
+| Struct | Size | Header | Key Fields / Notes |
+| :--- | ---: | :--- | :--- |
+| `MenuSpatialRaycastCell` | 12 B | [`menu_spatial_raycast.h`](../../decomp/include/menu_spatial_raycast.h#L15-L19) | `positive`, `negative` pointers (disk: `table2_offset`, `table1_offset`), `uint16_t negative_count` (`+8`), `positive_count` (`+10`). |
+| `MenuSpatialRaycastResult` | 64 B | [`menu_spatial_raycast.h`](../../decomp/include/menu_spatial_raycast.h#L7-L13) | `kind` (`+0`, `-1` on miss), `normal_x/y/z` (`+4..+15`), `LisaObjectVertex vertices[3]` (`+16..+51`), `owner` (`+52`), `option_b` (`+56`), `option_a` (`+60`). |
+| `MenuSpatialRaycastScratch` | 88 B | [`menu_spatial_raycast.h`](../../decomp/include/menu_spatial_raycast.h#L20-L30) | `selected`, `kind`, `translation`, `vertices[3]`, `owner`, `option_b/a`, `score`, `query_z/x`, `cursor`, `cell`. |
+| `SrfHeader` / `SrfTriangle` | 36 B / 24 B | [srf.md](../formats/srf.md) | 9-word header; 2D half-triangle (`x_base`, `z_base`, `slope1`, `slope2`, `flags_dz`, `poly_offset`, `v_ptr`). |
+| `PlcObject` | 20 B | [plc.md](../formats/plc.md) | `submesh_offset`, `model_type` (12-bit archetype + 20-bit flags), `pos_x/y/z`. |
+| `TrackSplineNode` | 75 B | [`track_spline_load.h`](../../decomp/include/track_spline_load.h#L7-L13) | `kind` (`+0`), `tag` (`+1`), `x/y/z` (`+2..13`), `end_x/y/z` (`+14..25`), `inset_x/z`, `end_inset_x/z` (`+26..41`), `float heading[8]` (`+42..73`), `split` (`+74`). |
+| `TrackSplineModelTuning` | 72 B | [`track_spline_load.h`](../../decomp/include/track_spline_load.h#L20) | 9 `double` AI tuning values (`g_trackSplineModelTuning[11]`). |
+| `RaceRoadPlacementIndex` | 12 B | [`race_road_sequence.h`](../../decomp/include/race_road_sequence.h) | Maps `.PLC` placements to ordered road sections. |
+| `RaceCheckpointRecord` | 152 B | [`race_checkpoint_collision.h`](../../decomp/include/race_checkpoint_collision.h) | Split/timing gate geometry, position `double[3]`, mass/inertia, animation timer/ticks. |
+| `PosKeyframe` | 24 B | [pos.md](../formats/pos.md) | 3 position deltas (`pos_x/y/z`) + 3 rotation parameters in tenths of a degree (`rot_x/y/z`). |
 
 ---
 
-## 4. Audio Subsystem (`audio.h`, `main.c`)
+## 3. Lisa3D Scene, Rasterizer & DirectDraw Surfaces
 
-### `SoundSample` (Loaded 16-bit PCM Audio Record)
-```c
-typedef struct {
-    char        name[64];        // Filename identifier (e.g. "00_BOOST.WAV")
-    int16_t    *data;            // Interleaved 16-bit signed PCM audio samples
-    uint32_t    sample_count;    // Total sample frames
-    uint32_t    sample_rate;     // Native sample rate in Hz (e.g. 22050, 11025)
-    int         channels;        // 1 = Mono, 2 = Stereo
-} SoundSample;
-```
-
-### `AudioVoice` (Software Mixer Channel Voice Record)
-```c
-typedef struct {
-    bool         active;         // Voice is actively producing audio
-    bool         looping;        // Loop continuously upon reaching end
-    bool         paused;         // Playback temporarily halted
-    SoundSample *sample;         // Pointer to source PCM sample
-    uint32_t     playhead_fp;    // 16.16 fixed-point playback sample cursor
-    uint32_t     step_fp;        // 16.16 fixed-point playback rate increment
-    float        volume;         // Attenuation gain [0.0, 1.0]
-    float        pan;            // Stereo balance [-1.0 left .. +1.0 right]
-    float        pitch;          // Frequency multiplier (1.0 = native pitch)
-} AudioVoice;
-```
-
-### `EngineAudio` (Synthesizer Profile & Curve Record)
-```c
-typedef struct {
-    int32_t     curve[200];      // 800-byte ENGINE.INF frequency curve
-    SoundSample sample_low;      // Looping low-RPM rumble (00_A.WAV)
-    SoundSample sample_high;     // Looping high-RPM whine (01_A.WAV)
-    int         voice_low;       // Active mixer channel for low-RPM sound
-    int         voice_high;      // Active mixer channel for high-RPM sound
-    bool        initialized;     // Initialization success flag
-} EngineAudio;
-```
+| Struct | Size | Header | Key Fields / Notes |
+| :--- | ---: | :--- | :--- |
+| `LisaCamera` | 168 B | [`lisa3d.h`](../../decomp/include/lisa3d.h#L15-L34) | `double position[3]`, `LisaCameraAngle rotation[3]`, `double zoom` (`+0x30`), `render_pass_options[9]` (`+0x58` detail mode), `transformed_vertex_count` (`+0x5C`), `visible_object_count` (`+0x60`), `depth_command_count` (`+0x68`), `projection_scale_x/y` (`+0x80`/`0x84`), `depth_bias` (`+0x88`), `screen_center_x/y` (`+0x9C`/`0xA0`), `projection_mode` (`+0xA4`). |
+| `LisaSpatialObject` | 42 B | [`lisa3d.h`](../../decomp/include/lisa3d.h) | Live scene object entry in `g_lisaSpatialObjects`; `position_x/y/z` (`+12/+16/+20`), `int16_t option_a` (`+30`), `option_b` (`+32`). |
+| `LisaObjectDescriptor` | 32 B | [`lisa3d.h`](../../decomp/include/lisa3d.h) | Animated/dynamic object pose descriptor (`object` pointer, `position_x/y/z`, `parameter_x/y/z` in tenths of a degree). |
+| `MshPolygon` | 44 B | [msh_tri.md](../formats/msh_tri.md) | `header` (low byte opcode), `vi0..vi2`, fixed-point `tu0..tv2`, texture page byte offset `extra`. |
+| `MenuRasterContext` | 32 B | [`raster_context.h`](../../decomp/include/raster_context.h) | Framebuffer, pitch, clip bounds, and command list pointers passed to rasterizer execution. |
+| `LisaRasterClearCommand` / `Textured` / `Composited` | 12 / 36 / 40 B | [`lisa3d.h`](../../decomp/include/lisa3d.h#L49-L98) | Depth-bucket linked command packets (`LisaRasterQuadCommand`, point/line/billboard packets also declared in `lisa3d.h`). |
+| `GfxTriangle*` / `GfxSprite*` | 8–116 B | [`renderer.h`](../../decomp/include/renderer.h) | Span edge records (12 B), edge step state (32 B), textured packet (60 B), transformed sprite scratch (116 B). |
+| `GfxSurfaceRecord` | 48 B | [`surface.h`](../../decomp/include/surface.h) | DirectDraw wrapper: `active`, `restore_marker`, `locked` (`+8`), `lock_mode` (`+12`), `read_pixels` (`+16`), `write_pixels` (`+20`), `pitch_bytes` (`+24`), `width` (`+28`), `height` (`+32`), `bit_depth` (`+36`), `storage_kind`, `LPDIRECTDRAWSURFACE surface` (`+44`). |
 
 ---
 
-## 5. Dynamic Chase Camera (`renderer.h`, `camera.c`)
+## 4. Memory Pools & Graphics Resource Library
 
-### `CameraMode`
-```c
-typedef enum {
-    CAMERA_MODE_CLASSIC = 0,     // 1997 authentic default isometric chase
-    CAMERA_MODE_CLOSE   = 1,     // Close-in dynamic chase
-    CAMERA_MODE_FAR     = 2,     // Distant high-angle tactical view
-    CAMERA_MODE_BUMPER  = 3,     // Low bumper / hood perspective
-    CAMERA_MODE_ORBIT   = 4      // Free orbiting debug / spectator camera
-} CameraMode;
-```
-
-### `Camera3D`
-```c
-typedef struct {
-    Vec3        position;        // Eye position in world space
-    Vec3        target;          // Focus target in world space
-    float       yaw;             // Azimuth angle in degrees
-    float       pitch;           // Elevation angle in degrees
-    float       distance;        // Distance to target
-    float       fov;             // Field of view in degrees
-    float       aspect;          // Viewport aspect ratio
-    float       near_plane;      // Near clipping plane distance
-    float       far_plane;       // Far clipping plane distance
-    Mat4        view_matrix;     // World-to-view transform
-    Mat4        proj_matrix;     // View-to-clip transform
-    CameraMode  mode;            // Active camera mode
-    float       smooth_yaw;      // Filtered yaw for lag damping
-    float       smooth_pitch;    // Filtered pitch for terrain slope damping
-    Vec3        smooth_target;   // Filtered lookahead target position
-} Camera3D;
-```
+| Struct | Size | Header | Key Fields / Notes |
+| :--- | ---: | :--- | :--- |
+| `MemAllocationRecord` | 8 B | [`mem.h`](../../decomp/include/mem.h#L13-L16) | `void *pointer`, `unsigned int size`. |
+| `MemAllocationPage` | 256 B | [`mem.h`](../../decomp/include/mem.h#L18-L20) | `MemAllocationRecord *blocks[64]` (`16` records per block). |
+| `MemPool` | 320 B | [`mem.h`](../../decomp/include/mem.h#L22-L25) | `char name[64]`, `MemAllocationPage *pages[64]` (256 pools in `g_memPools`). |
+| `GfxSpriteHandle` / `Descriptor` | 12 B / 64 B | [`geputget.h`](../../decomp/include/geputget.h) | Sprite handle indirection and pixel/ownership descriptor. |
+| `GfxSpritePackingNode` / `Bucket` | 24 B / 8 B | [`geputget.h`](../../decomp/include/geputget.h) | 257-bucket sprite page packer nodes. |
+| `FontSlot` | 1,600 B | [`geputget.h`](../../decomp/include/geputget.h) | `.LFT` v100 runtime slot (30 slots in `g_fonts`; metadata, 224 glyph handles/widths, alignment). |
+| `GfxPrimitiveDescriptorView` | 60 B | [`graphics_primitive_descriptor.h`](../../decomp/include/graphics_primitive_descriptor.h) | Graphics library primitive template/instance layout. |
+| `GfxNamedPrimitiveDescriptor` | 77 B | [`graphics_chunk_parser_views.h`](../../decomp/include/graphics_chunk_parser_views.h#L26-L31) | 37-byte default prefix + `owned_name` (`+37`) + `owned_parameters` (`+41`) + 32-byte tail. |
+| `GfxSecondaryDescriptor` | 44 B | [`graphics_chunk_parser_views.h`](../../decomp/include/graphics_chunk_parser_views.h#L8-L13) | Secondary resource record (`opaque_prefix[6]`, `opaque24`, `opaque36`, `opaque40`). |
+| `GfxPrimitiveKind1Parameters` | 36 B | [`graphics_chunk_parser_views.h`](../../decomp/include/graphics_chunk_parser_views.h#L14-L24) | Kind-1 vertex/parameter array container. |
+| `ChunkInputNode` / `TextureNode` | 12 B / 36 B | [`chunk_input.h`](../../decomp/include/chunk_input.h) | Resource chunk parser linked list nodes. |
 
 ---
 
-## 10. Dynamic Objects & Chase Camera (`fx.c`)
+## 5. Menu UI, Script Player & Persistent Settings
 
-### `DynamicObjectTransform` (32 bytes / 8 x `int32_t`)
-```c
-typedef struct DynamicObjectTransform {
-    int32_t handle;                    // 0x00: Engine entity / object handle
-    int32_t pos_x;                     // 0x04: World position X
-    int32_t pos_y;                     // 0x08: World position Y (elevation)
-    int32_t pos_z;                     // 0x0C: World position Z
-    int32_t rot_x;                     // 0x10: Pitch rotation (tenths of a degree)
-    int32_t rot_y;                     // 0x14: Yaw rotation (tenths of a degree)
-    int32_t rot_z;                     // 0x18: Roll rotation (tenths of a degree)
-    int32_t is_placed;                 // 0x1C: Active / placed status flag
-} DynamicObjectTransform;
-```
+| Struct | Size | Header / Source | Key Fields / Notes |
+| :--- | ---: | :--- | :--- |
+| `MenuPersistentSettings` | `0x597` (1,431 B) | [`menu_settings.h`](../../decomp/include/menu_settings.h) | Packed `ign_win.btz` layout (see [btz.md](../formats/btz.md)). |
+| `MenuTrackRecord` | 60 B | [`menu_settings.h`](../../decomp/include/menu_settings.h#L14-L17) | `char names[5][4]` (`+0`), `MenuRecordTime times[5]` (`+20`, 5 doubles). |
+| `MenuPageRuntime` | `0x372` (882 B) | [`menu_runtime.h`](../../decomp/include/menu_runtime.h) | Active menu page runtime state. |
+| `MenuWidgetSpriteRequest` | 32 B | [`menu_runtime.h`](../../decomp/include/menu_runtime.h) | Widget sprite draw/refresh request. |
+| `MenuBackgroundNode` | 24 B | [`menu.h`](../../decomp/include/menu.h) | `x`, `x_end` (`+4`), `y` (`+8`), `field_c`, `flags` (`+0x10`), `next` (`+0x14`). |
+| `MenuCdpStream` | 34 B | [`menu.h`](../../decomp/include/menu.h) | Runtime `.CDP` playback state (see [cdp.md](../formats/cdp.md)). |
+| `MenuScriptFrame` / `TextureRecord` / `QuadPacket` | 12 / 28 / 36 B | [`menu.h`](../../decomp/include/menu.h) | Expanded `.PFM` `li00`/`li02`/`li03` script records (see [pfm_psq.md](../formats/pfm_psq.md)). |
+| `MenuConfig` pools | 24 / 28 / 22 / 24 B | [`windows_menu_configuration.md`](windows_menu_configuration.md) | 145 pages (24 B), 505 items (28 B), 108 editors (22 B), 2,052 visuals (24 B) across 6 languages. |
 
-### `RoadSequenceNode` (24 bytes)
-```c
-typedef struct RoadSequenceNode {
-    int32_t road_index;                // 0x00: Forward road chunk index
-    double  pitch1;                    // 0x04: Forward road pitch angle (radians)
-    int32_t road_index_rev;            // 0x0C: Reverse road chunk index
-    double  pitch2;                    // 0x10: Reverse road pitch angle (radians)
-} RoadSequenceNode;
-```
+---
 
-### `VehicleConfig` (200 bytes / 0xC8 bytes)
-```c
-typedef struct VehicleConfig {
-    double  cam_height;                // 0x00: Camera height/elevation
-    double  camera_yaw;                // 0x08: Chase camera yaw angle (radians)
-    uint8_t pad_10[0x28 - 0x10];       // 0x10
-    double  camera_pitch;              // 0x28: Chase camera pitch angle (radians)
-    double  chase_cam_dist_factor;     // 0x30: Camera zoom/distance factor
-    int32_t cam_param1;                // 0x38: Secondary camera parameter 1
-    int32_t cam_param2;                // 0x3C: Secondary camera parameter 2
-    uint8_t pad_40[0x48 - 0x40];       // 0x40
-    double  pitch_offset;              // 0x48: Dynamic pitch/shake offset
-    int32_t chase_target_height;       // 0x50: Target camera height
-    int32_t chase_camera_distance;     // 0x54: Base camera distance
-    int32_t viewport_h;                // 0x58: Viewport height
-    int32_t viewport_w;                // 0x5C: Viewport width
-    int32_t unused_60;                 // 0x60
-    float   camera_fov_preset;         // 0x64: FOV preset
-    double  yaw_lag_angle;             // 0x68: Yaw in tenths of degrees (0-3599)
-    double  pitch_lag_angle;           // 0x70: Pitch in tenths of degrees (0-3599)
-    double  target_pos_x;              // 0x78: Interpolated lookat target X
-    double  target_pos_y;              // 0x80: Interpolated lookat target Y
-    double  target_pos_z;              // 0x88: Interpolated lookat target Z
-    double  cam_pos_x;                 // 0x90: Camera eye position X
-    double  cam_pos_y;                 // 0x98: Camera eye position Y
-    double  cam_pos_z;                 // 0xA0: Camera eye position Z
-    double  vehicle_yaw;               // 0xA8: Copied vehicle yaw (radians)
-    double  vehicle_pitch;             // 0xB0: Copied vehicle pitch (radians)
-    double  camera_yaw_desired;        // 0xB8: Desired camera yaw (vehicle_yaw + PI)
-    double  elevation_smooth_offset;   // 0xC0: Smoothed road elevation/incline offset
-} VehicleConfig;
-```
+## 6. Race VFX, Particles, HUD & Ghost Recording
 
-### `CinematicCameraWaypoint` (20 bytes / 0x14 bytes)
-```c
-typedef struct CinematicCameraWaypoint {
-    float pos_x;                       // 0x00: World X viewpoint position
-    float pos_y;                       // 0x04: World Y viewpoint elevation
-    float pos_z;                       // 0x08: World Z viewpoint position
-    float pitch;                       // 0x0C: Camera pitch angle (degrees)
-    float yaw;                         // 0x10: Camera yaw heading angle (degrees)
-} CinematicCameraWaypoint;
-```
+| Struct | Size | Header | Key Fields / Notes |
+| :--- | ---: | :--- | :--- |
+| `SceneryParticle` | 100 B | [`scenery_particle.h`](../../decomp/include/scenery_particle.h) | `type`, fixed-point `pos_x/y/z` (`× 1024`), `vel_x/y/z`, `drag`, `gravity`, `rot_x/y/z`, `life` (`+0x50`). 200 slots in `g_SceneryParticles`. |
+| `RaceNotification` | 120 B | [`race.h`](../../decomp/include/race.h#L17-L24) | `active`, `char text[100]`, `duration_ticks`, `y_offset`, `elapsed_ticks`, `target_player` (`-1` = all). 5 slots max. |
+| `RaceGhostSaveImage` | `0x49D4C` (302,412 B) | [`race_ghost_save.h`](../../decomp/include/race_ghost_save.h) | Packed `.GST` file image (see [gst.md](../formats/gst.md)). |
+| `RaceCaptureRecord` | 14 B | [`race_collision_capture.h`](../../decomp/include/race_collision_capture.h#L17) | Seven `int16_t`: `x`, `y`, `z`, `pitch`, `heading`, `roll`, `progress`. |
+| `RaceEnvironmentalSource` / `SceneryParticleSource` / `DopplerSource` | 12 / 16 / 8 B | [`race_scene_init.c`](../../decomp/src/race_scene_init.c#L28-L33), [`race_doppler_update.h`](../../decomp/include/race_doppler_update.h) | Per-object environmental, weather-particle, and doppler emitters. |
+| `RaceSkidGeneratedMesh` / `RaceLightningMesh` | 196 / 652 B | [`race_vehicle_effects.h`](../../decomp/include/race_vehicle_effects.h), [`race_particle_palette.h`](../../decomp/include/race_particle_palette.h) | Dynamic skidmark and lightning geometry buffers. |
 
-### `PlayerHUDState` (76 bytes / 0x4C bytes)
-```c
-typedef struct PlayerHUDState {
-    int32_t racer_icon_idx;            // 0x00: Racer radar/blip icon sprite index
-    int32_t field_04;                  // 0x04: Secondary player state / splash count
-    int32_t field_08;                  // 0x08: Reserved / padding
-    int32_t field_0c;                  // 0x0C: Reserved / padding
-    int32_t field_10;                  // 0x10: Per-player animation flag
-    uint8_t gap_14[0x2c - 0x14];       // 0x14
-    int32_t vp_x1;                     // 0x2C: Viewport clip boundary left (X min)
-    int32_t vp_y1;                     // 0x30: Viewport clip boundary top (Y min)
-    int32_t vp_x2;                     // 0x34: Viewport clip boundary right (X max)
-    int32_t vp_y2;                     // 0x38: Viewport clip boundary bottom (Y max)
-    uint8_t gap_3c[0x4c - 0x3c];       // 0x3C
-} PlayerHUDState;
-```
+---
 
-### `TrackSegmentAttribute` (12 bytes / 0x0C bytes)
-```c
-typedef struct TrackSegmentAttribute {
-    int32_t flags;                     // 0x00: Segment track flags
-    int32_t surface_type;              // 0x04: Surface physics material index
-    int32_t curve_severity;            // 0x08: Road turn curve severity (direction indicator)
-} TrackSegmentAttribute;
-```
+## 7. Audio, DirectInput & DirectPlay Networking
 
-
-## Timer reconstruction scope
-
-The timer at DOS 0x10198/0x10238/0x1034c uses scalar globals and the Watcom BIOS REGS wrapper; it introduces no game structure changes. The database still tracks 10 structures. See [timer.md](timer.md) and the implementation inventory for unresolved placeholder types and sizes.
+| Struct | Size | Header / Source | Key Fields / Notes |
+| :--- | ---: | :--- | :--- |
+| `SoundRequest` | 32 B | [`audio.h`](../../decomp/include/audio.h#L14-L23) | `bank_index`, `group_index`, `sample_index`, `loop_remaining`, `volume`, `frequency`, `priority_bias`, `retention_mode`. |
+| `SoundSample` | 96 B | [`audio.h`](../../decomp/include/audio.h#L25-L35) | `data`, `length`, `loop_start` (`+8`), `loop_length` (`+12`), `uint8_t envelope[64]`, `bits_per_sample`, `sample_rate`, `chunk_reciprocal`, `envelope_shift`. |
+| `SoundVoice` | 36 B | [`audio.h`](../../decomp/include/audio.h#L37-L47) | `sample`, `position_int`, `position_frac`, `volume`, `frequency`, `loop_remaining`, `priority_bias`, `retention_mode`, `next_active`. |
+| `SoundVoicePool` | 10,252 B | [`audio.h`](../../decomp/include/audio.h#L49-L55) | `active_head`, `SoundVoice voices[256]`, `free_stack[256]`, `free_count`, `master_volume`. |
+| `AudioMixerBinding` / `Scratch` / `RowCursor` | 12 / 32 / 20 B | [`audio.h`](../../decomp/include/audio.h#L57-L80) | Fixed-point software mixer state (`volume_table`, `sample_rate`, `master_volume`, per-chunk step/cursor). |
+| `SoundInitConfig` | 12 B | [`audio.h`](../../decomp/include/audio.h) | `channels` (100), `latency_ticks` (5 menu / 10 race), `max_voices` (2 menu / 6 race). |
+| `JoystickDeviceState` | 68 B | [`joystick.h`](../../decomp/include/joystick.h) | Calibrated DirectInput/WinMM joystick state. |
+| `NetworkCaps` / `PlayerRecord` / `SessionDesc` / `LocalState` | 40 / 100 / 80 / 200 B | [`network.h`](../../decomp/include/network.h) | DirectPlay 2a wrappers and session/player arrays (`23` remote slots). |
+| `MenuLobbySettingsPacket` | 244 B | [`menu.c`](../../decomp/src/menu.c#L15172-L15182) | Type `6` wire broadcast (see [misc_formats.md](../formats/misc_formats.md)). |
+| `MenuLobbyPlayerPacket` | 28 B (27 B wire) | [`menu.c`](../../decomp/src/menu.c#L15177-L15180) | Type `7` client reply (first 27 bytes transmitted). |
+| `MenuRaceStatePacket` | 198 B | [`menu.h`](../../decomp/include/menu.h#L642-L700) | Type `5` in-race sync packet (`player_index`, `command`, `event`, racer/camera fields, 6 flag bytes). |

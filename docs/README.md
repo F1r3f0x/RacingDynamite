@@ -17,7 +17,7 @@ This guide covers the engine and asset formats of *Ignition* (1997). The port ta
 | **Original Target** | MS-DOS (DOS/4GW) & Windows 95 (DirectX 3/5) |
 | **Rendering Engine** | UDS "Lisa3D" (Software polygon rasterizer + 2D sprite blitter) |
 | **Resolution** | 640x480 (Menus / Hi-Res) & 320x200 (Gameplay / Lo-Res options) @ 8-bit paletted color |
-| **Audio** | DirectSound 8-bit/16-bit PCM SFX (.WAV, .PAT) + Red Book CD-DA audio tracks |
+| **Audio** | DirectSound 8-bit/16-bit PCM SFX (`.WAV`, `.PAT`, `.XI`, `.RW8`) + MCI Red Book CD-DA audio tracks |
 
 ---
 
@@ -184,14 +184,14 @@ Detailed binary structure tables, byte offsets, and parser specifications for al
 ### ⚙️ Engine Subsystems ([`docs/engine/`](engine))
 Architectural breakdowns of the core engine modules:
 
-* **[Engine Architecture](engine/architecture.md)**: Overall memory model, coordinates, fixed-point math, and subsystem overview.
-* **[Game Loop & State Machine](engine/game_loop.md)**: State transitions (`Logos` $\rightarrow$ `Menus` $\rightarrow$ `Loading` $\rightarrow$ `Race`), frame tick dispatch.
-* **[Surface & Physics Engine](engine/surface_physics.md)**: Vehicle suspension, ray-casting surface collision, friction, turbo mechanics.
-* **[Track Splines & AI Waypoints](engine/ai_waypoints.md)**: Road chunk sequencing, spline extraction, and AI steering simulation.
-* **[Lisa3D Rendering Pipeline](engine/renderer.md)**: 3D perspective projection, polygon clipping, and 8-bit span rasterization.
-* **[Dynamic Chase Camera](engine/camera.md)**: Multi-mode follow chase camera, velocity lookahead, 0.125 lag damping, and hill pitch adaptation.
-* **[Audio Subsystem](engine/audio.md)**: Sound effect pooling, 32-channel software voice mixer, and CD-DA / OGG music track playback.
-* **[Logging & Telemetry Subsystem](engine/logging.md)**: Dual console/disk file logging, in-race telemetry capture, and runtime diagnostics.
+* **[Engine Architecture](engine/architecture.md)**: 69-module Windows pure C architecture, 256-pool `MemPool` arena model, coordinate grid, and timing.
+* **[Game Loop & State Machine](engine/game_loop.md)**: `WinMain` → `App_FrameTick` → `Game_StateDispatcher`, race loading stages, and data-driven menu config.
+* **[Surface & Physics Engine](engine/surface_physics.md)**: `.SRF` spatial raycasting (`Menu_RaycastSpatialGrid`), 4-wheel suspension, collisions, and verified Windows helper rules.
+* **[Track Splines & AI Waypoints](engine/ai_waypoints.md)**: Segment flag unpacking, road sequencing, `.TRI` spline loading, and AI steering/recovery.
+* **[Lisa3D Rendering Pipeline](engine/renderer.md)**: 6,000-bucket painter's depth-sorting rasterizer, DirectDraw presentation, and verified Windows packet/span contracts.
+* **[Dynamic Chase Camera](engine/camera.md)**: Windows camera updaters, `LisaCamera`/`VehicleConfig`, flyby viewpoints, Mirror mode, and `.rdata` lag constants.
+* **[Audio Subsystem](engine/audio.md)**: 256-slot `SoundVoicePool` software mixer, DirectSound buffers, `ENGINE.INF` voice updates, and MCI Red Book CD-DA.
+* **[Logging & Telemetry Subsystem](engine/logging.md)**: `Default.fil` / `stdout` logger (`log.c`), debug coordinate HUD overlay, and `ailists.txt` spline dump.
 
 ### 🔍 Ghidra Reverse Engineering Maps ([`docs/ghidra/`](ghidra))
 Tracking reverse engineered symbols and memory addresses:

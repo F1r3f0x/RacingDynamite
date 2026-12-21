@@ -1,6 +1,6 @@
-# Authentic Vehicle Physics & Surface Raycasting Subsystem (`getsurf.c`)
+# Vehicle Physics & Surface Raycasting Subsystem (`IGN_WIN.EXE`)
 
-This document details the reverse-engineered vehicle dynamics, 4-wheel independent raycast suspension, terrain collision, and surface query subsystems from **Ignition** (1997, Unique Development Studios / Virgin Interactive), reconstructed from `MAINDOS.EXE` (`0x00412fc0`, `0x00424570`, `0x0040e6b0`, `0x00423aa0`) and `MAINDOS.EXE` (`getsurf.c`, `lisa3d.c`).
+This document details the vehicle dynamics, 4-wheel raycast suspension, terrain collision, and spatial surface query subsystem of *Ignition* (1997). In the active Windows pure C port (`IGN_WIN.EXE`), `.SRF` loading and raycasting live in [`decomp/src/menu.c`](../../decomp/src/menu.c) (`Menu_LoadSpatialGrid` VA `0x00412670`, `Menu_RaycastSpatialGrid` VA `0x00412FC0`, [`menu_spatial_raycast.h`](../../decomp/include/menu_spatial_raycast.h)), while vehicle physics and collisions span `race_physics_tick.c`, `race_dynamics.c`, `race_ground_query.c`, `race_vehicle_contacts.c`, `race_collision_coordinator.c`, `race_collision_leaf.c`, `race_torque_builder.c`, and `race_vehicle_wreck.c`.
 
 ---
 
@@ -42,9 +42,9 @@ $$\vec{P}_{t+1} = \vec{P}_t + \vec{V} \cdot \Delta t \cdot 21.76$$
 
 ---
 
-## 2. Authentic `.SRF` Spatial Raycasting (`Surface_Raycast`, `getsurf.c`)
+## 2. Authentic `.SRF` Spatial Raycasting (`Menu_RaycastSpatialGrid`, VA `0x00412FC0`)
 
-Surface elevation and normal querying is performed on the track's binary `.SRF` (Surface) data. The algorithm matches `FUN_00412fc0` in `MAINDOS.EXE` (`getsurf.c`).
+Surface elevation and normal querying run against the track's precomputed `.SRF` spatial grid (see [srf.md](../formats/srf.md) and [windows_menu_spatial_raycast_state.md](../ghidra/windows_menu_spatial_raycast_state.md)), returning the 64-byte `MenuSpatialRaycastResult` (`g_menuSpatialRayResult`, VA `0x004C53E0`) from 12-byte `MenuSpatialRaycastCell` entries and 42-byte `LisaSpatialObject` records (`g_lisaSpatialObjects`, VA `0x0063C5DC`).
 
 ### 2.1 World Coordinate Offset & Grid Hashing
 
@@ -277,7 +277,7 @@ In-race third-person view tracks smoothly behind the car:
 $$\text{Pitch}_{\text{cam}} = 24^\circ + 0.35 \cdot \theta_{\text{car}}$$
 
 - **Chase Distance**: Fixed at $220.0$ units behind the center of mass (proportional to the authentic $66\text{-unit}$ chassis length).
-- **Controls**: Pressing `C` resets the camera to track origin for free inspection (WASD/Orbit); touching any driving control (Gas, Brake, Steer, Turbo) automatically snaps back to chase camera.
+- **Chase Camera:** Configured per vehicle/viewport in `g_pVehicleConfigs` (`0xC8` B) and updated by `Race_UpdateVehicleCamera` / `Race_UpdateCameraSmoothing` (see [camera.md](camera.md)).
 
 ---
 
