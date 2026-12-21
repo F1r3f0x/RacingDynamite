@@ -144,3 +144,14 @@ queue and a draw-list callback. No equivalent pipeline was found. Menu cars
 use Lisa with MENUCAR assets. Check indirect callers before implementing
 the older registry or treating its missing helpers as separate visible bugs.
 Mesh parsing and lightmap math alone do not cover resource baking.
+
+## Input and sound
+
+Paths starting with `port/` are relative to the repository. Other paths
+are relative to `port/core/src/`. Linux polls SDL events and maintains key
+history. Test the actual menu actions separately from code matching. Focus
+loss clears held keys. Compare audio suspension and device recovery on
+focus changes. SDL queues samples without DirectSound buffer locks. Sample
+groups use owned data, so legacy bank slot operations need a caller audit.
+The file-backed CD player supports track ranges and seeking. Physical disc
+eject and MCI text commands are outside that implementation.
