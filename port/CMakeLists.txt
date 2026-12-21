@@ -28,6 +28,7 @@ else()
 endif()
 
 add_library(rd_core STATIC
+    ../decomp/src/color.c
     ../decomp/src/race_torque_builder.c
     ../decomp/src/scalar_math.c
     ../decomp/src/vector_math.c

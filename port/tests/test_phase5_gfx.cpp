@@ -133,6 +133,16 @@ void test_color_state(const std::filesystem::path& data_root) {
     std::array<u8, 768> all_white{};
     all_white.fill(255);
     classify_palette_bands(color, all_white.data());
+    std::array<u8, 4> white_table{1, 1, 1, 1};
+    build_shading_table_banded(color, all_white.data(), 2, all_white.data(), 2, white_table.data(),
+                               all_white.data());
+    for (auto index : white_table) assert(index == 0);
+    const auto original_tail = color.palette_bands_flat[255];
+    ColorState second{};
+    second.palette_bands_flat[255] = 99;
+    classify_palette_bands(second, rgb.data());
+    assert(second.palette_bands_flat[255] == 99);
+    assert(color.palette_bands_flat[255] == original_tail);
     const i32 white_target[3] = {255, 255, 255};
     assert(find_nearest_color_banded(color, white_target, all_white.data()) == 0);
 
@@ -576,9 +586,38 @@ void test_font_system(const std::filesystem::path& data_root) {
     std::puts("[PASS] FontSystem (all 19 retail .LFT files, width, alignment & rendering)");
 }
 
+// Emit the actual adapter outputs in the order consumed by replay_color.py.
+int dump_color() {
+    ColorState state{};
+    std::array<u8, 768> palette{}, target{}, buffer{};
+    if (std::fread(palette.data(), 1, 768, stdin) != 768 ||
+        std::fread(target.data(), 1, 768, stdin) != 768) return 1;
+    auto send = [](const auto& a) { std::fwrite(a.data(), 1, sizeof(a), stdout); };
+    std::array<u8, 65536> table{};
+    generate_transparency_table(table.data());
+    send(table);
+    build_blend_table(state, palette.data(), table.data(), 128);
+    send(table);
+    std::array<u8, 16 * 19> shade{};
+    build_shading_table_exact(state, palette.data(), 16, target.data(), 19, shade.data(), palette.data());
+    send(shade);
+    build_shading_table_banded(state, palette.data(), 16, target.data(), 19, shade.data(), palette.data());
+    send(shade);
+    for (int factor : {-1, 0, 1, 12, 127, 128, 255, 256, 301}) {
+        step_palette(palette.data(), target.data(), buffer.data(), factor);
+        send(buffer);
+        blend_palette(palette.data(), target.data(), buffer.data(), factor);
+        send(buffer);
+    }
+    for (int divisor : {256, 8192, 32768, 65536, 65537})
+        send(std::array<i32, 1>{compute_scanline_steps(320, divisor)});
+    return std::ferror(stdout) ? 1 : 0;
+}
+
 } // namespace
 
-int main() {
+int main(int argc, char** argv) {
+    if (argc == 2 && std::string_view(argv[1]) == "--color") return dump_color();
     const auto data_root = find_assets_root();
     assert(!data_root.empty() && "build/port-assets/data not found");
     test_color_state(data_root);

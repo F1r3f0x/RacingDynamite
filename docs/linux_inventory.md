@@ -45,6 +45,15 @@ stay out of the C++ system include path.
 | [race_torque_builder.c](../decomp/src/race_torque_builder.c) | [vehicles.cpp](../port/core/src/race/vehicles.cpp) | [vehicles](../port/tests/replay_vehicles.py) compares 72,600 integer torque samples over 11 starting grids at each of two x87 precisions. This covers the shipped curves used by those grids. |
 | [scalar_math.c](../decomp/src/scalar_math.c) | [scalar_math.cpp](../port/core/src/math/scalar_math.cpp) | [math](../port/tests/replay_math.py) compares all five routines for 259 finite inputs. The native wrapper retains a guard against nonpositive ranges. The game uses the C routines in race setup, driving, collisions, HUD and ghost capture. |
 | [vector_math.c](../decomp/src/vector_math.c) | [vec3.cpp](../port/core/src/math/vec3.cpp) | The same comparison covers all 12 vector routines, including zero length and the return pointer from addition. These are library and lightmap paths. Live rendering coverage remains open. |
+| [color.c](../decomp/src/color.c) | [color.cpp](../port/core/src/gfx/color.cpp) | [color](../port/tests/replay_color.py) compares 145,524 output bytes using the menu palette, including all 65,536 entries of a blend table. [intro](../port/tests/replay_intro.py) exercises the native movie fades. |
+
+The color adapters initialize the shared square table once. They serialize
+palette classification and retain the unwritten band entries in each game
+context. A fully populated 256-entry band can lack a terminator. The Linux
+fallback walks bounded storage for this case. Out-of-range blend weights
+also use bounded lookup, and zero scanline divisors retain the Linux guard.
+The Windows comparison covers valid table inputs. The native graphics tests
+exercise all-white bands, separate contexts and the zero divisor.
 
 ## Behavior review
 

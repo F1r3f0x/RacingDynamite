@@ -1,4 +1,5 @@
 #include <rd/core/formats/cdp_video.hpp>
+#include <rd/core/gfx/color.hpp>
 
 #include <cstring>
 
@@ -113,20 +114,10 @@ i32 CdpDecoder::decode_next_frame(std::span<u8> pixels) noexcept {
 hal::Palette256 blend_palette(const hal::Palette256& src,
                               const hal::Palette256& dst,
                               i32 factor) noexcept {
-    if (factor >= 256) {
-        return dst;
-    }
+    static_assert(sizeof(hal::Palette256) == 768);
     hal::Palette256 out{};
-    auto blend_ch = [factor](u8 s, u8 d) -> u8 {
-        const i32 diff = static_cast<i32>(d) - static_cast<i32>(s);
-        const i32 prod = static_cast<i32>(static_cast<u32>(diff) * static_cast<u32>(factor));
-        return static_cast<u8>((static_cast<i32>(s) + (prod / 256)) & 0xFF);
-    };
-    for (std::size_t i = 0; i < 256; ++i) {
-        out[i].r = blend_ch(src[i].r, dst[i].r);
-        out[i].g = blend_ch(src[i].g, dst[i].g);
-        out[i].b = blend_ch(src[i].b, dst[i].b);
-    }
+    gfx::blend_palette(reinterpret_cast<const u8*>(&src), reinterpret_cast<const u8*>(&dst),
+                       reinterpret_cast<u8*>(&out), factor);
     return out;
 }
 

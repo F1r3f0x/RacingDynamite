@@ -7,7 +7,7 @@ import subprocess
 
 PORT_ROOT = Path(__file__).resolve().parent
 
-C_OWNERS = ['race_torque_builder', 'scalar_math', 'vector_math']
+C_OWNERS = ['color', 'race_torque_builder', 'scalar_math', 'vector_math']
 
 CORE_SRCS = [
     'core/src/context.cpp',
