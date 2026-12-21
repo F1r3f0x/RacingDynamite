@@ -108,6 +108,17 @@ void MenuState::apply_action(i32 action) {
             if (!championship_enabled && !selections[race_mode]) selections[race_mode] = 1;
         }
         transition(!(active_page <= 2 && selected_item == 1));
+        if (callback == 4) {
+            const auto old = snapshot();
+            MenuState defaults;
+            defaults.sync_records(old);
+            defaults.settings_.menu_setting_player_count = old.menu_setting_player_count;
+            defaults.settings_.menu_setting_player_mode = old.menu_setting_player_mode;
+            defaults.values[24][0] = static_cast<int>(old.language_id);
+            settings_ = defaults.snapshot();
+            values = defaults.values;
+            configure_cars();
+        }
     } else if (action == -6)
         transition(false);
 }

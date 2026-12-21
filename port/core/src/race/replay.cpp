@@ -70,6 +70,15 @@ std::vector<u8> Engine::export_trial() const {
     return formats::save_gst_ghost(best_trials_[last_saved_track_]);
 }
 
+bool Engine::import_best(std::size_t track, std::span<const u8> bytes) {
+    formats::GstGhost ghost;
+    if (track >= best_trials_.size() || !formats::load_gst_ghost(bytes, ghost) ||
+        ghost.car < 0 || ghost.car >= 11 || ghost.track != int(track))
+        return false;
+    best_trials_[track] = std::move(ghost);
+    return true;
+}
+
 bool Engine::start_trial(std::span<const u8> bytes) {
     formats::GstGhost recording;
     if (!initialized_ || ctx_.game.race_load_stage || ctx_.game.in_race ||

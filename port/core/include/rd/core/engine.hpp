@@ -17,6 +17,8 @@ public:
     bool init();
     bool tick();
     std::vector<u8> export_trial() const;
+    bool import_best(std::size_t track, std::span<const u8> bytes);
+    const auto& best_trials() const { return best_trials_; }
     bool start_trial(std::span<const u8> bytes);
     bool start_replay(std::span<const u8> bytes, bool draw);
     void mix_audio(std::span<i16> interleaved_stereo);

@@ -21,7 +21,7 @@ below separate from whole-function credit.
 | 7 | Enter, C, Enter changes either default name to PLC and Escape cancels | Verified | menu/controls.cpp | menu compares both names to the original input routine |
 | 7 | Key editor and device selection | Partial | menu/controls.cpp | Compare accepted keys, conflicts, labels and physical calibration |
 | 7 | Course locks and car availability | Partial | menu/settings.cpp, menu/controls.cpp | pages, models, race_start. Earn tiers in live championships and reload |
-| 7 | Restore defaults and clear ghost | Missing | engine.cpp | Exercise both choices and inspect subsequent saves |
+| 7 | Restore defaults and clear ghost | Partial | engine.cpp | Exercise both choices and inspect subsequent saves |
 | 7 | Resolution and viewport size | Missing | race/camera.cpp | Compare 320×200, 640×480 and 800×600 at each size including split screen |
 | 7 | Perspective and mipmapping | Unverified | race/scene.cpp | Compare rendered detail at matching camera poses |
 | 7 | Skid and tire smoke switches | Missing | race/particles.cpp | Check switches during skids |
@@ -29,7 +29,7 @@ below separate from whole-function credit.
 | 7 | Human driving, AI, collision and recovery | Partial | race/driving.cpp, ai.cpp, collisions.cpp | driving, ai, walls, pairs, recovery. Compare complete race trajectories |
 | 7 | Championship, Single Race, Pursue and Time Trial | Partial | race/results.cpp, replay.cpp | full_races, elimination, awards, rival. Compare local solo and split sessions through results and retries |
 | 7 | Network play | Missing | NullNetworkTransport | Implement host, join, race, disconnect and compare two clients |
-| 8 | Native profile and ghost restart | Missing | apps/racing_dynamite/main.cpp | Verify edits, records, progress and ghost after process restart |
+| 8 | Native profile and ghost restart | Partial | apps/racing_dynamite/main.cpp | profile checks edited name, seeded tier, and original ghost. Earn records and ghosts through live driving |
 | 8 | Native window, input and audio | Partial | backends/sdl3 | sdl, joystick, music, sound. Compare presentation, controller handling and mixed output |
 
 ## Completion evidence

@@ -7,6 +7,9 @@ Racing Dynamite is a pure C port of the Windows version of *Ignition* (1997). Th
 Phases 7 and 8 are open. See the [Linux behavior inventory](docs/linux_inventory.md)
 and run `python -B tools/linux_inventory.py` for all Windows review targets.
 
+The native game [saves settings and ghosts](docs/portable_cpp_plan.md#native-profile)
+in SDL's per-user preference directory. Pass `--profile DIR` for an isolated profile.
+
 With [the extracted assets and music](docs/portable_cpp_plan.md#running-the-sdl3-game)
 in `build/port-assets`, install SDL3, libsndfile, nlohmann_json, pkg-config,
 Clang and Ninja. From this checkout run

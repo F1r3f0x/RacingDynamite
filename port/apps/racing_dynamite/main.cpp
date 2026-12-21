@@ -1,3 +1,4 @@
+#include "profile.hpp"
 #include "headless_backend.hpp"
 #include "sdl_backend.hpp"
 #include <algorithm>
@@ -8,7 +9,7 @@
 
 namespace {
 int run(int argc, char** argv) {
-    std::filesystem::path assets = "build/port-assets", ghost, socket;
+    std::filesystem::path assets = "build/port-assets", ghost, socket, profile_path;
     bool intro = true;
     unsigned limit = 0;
     for (int i = 1; i < argc; ++i) {
@@ -17,6 +18,8 @@ int run(int argc, char** argv) {
             intro = false;
         else if (arg == "--debug-socket" && i + 1 < argc)
             socket = argv[++i];
+        else if (arg == "--profile" && i + 1 < argc)
+            profile_path = argv[++i];
         else if (arg == "--assets" && i + 1 < argc)
             assets = argv[++i];
         else if (arg == "--race-ghost" && i + 1 < argc)
@@ -27,7 +30,7 @@ int run(int argc, char** argv) {
             auto result = std::from_chars(value.data(), end, limit);
             if (result.ec != std::errc{} || result.ptr != end || !limit) return 2;
         } else {
-            std::cerr << "Usage: racing_dynamite [--debug-socket PATH] [--assets DIR] [--no-intro] "
+            std::cerr << "Usage: racing_dynamite [--debug-socket PATH] [--assets DIR] [--profile DIR] [--no-intro] "
                          "[--race-ghost FILE] [--ticks N]\n";
             return 2;
         }
@@ -49,6 +52,14 @@ int run(int argc, char** argv) {
     ctx.services.network = &net;
     rd::Engine engine(ctx);
     if (!engine.init()) throw std::runtime_error("Engine initialization failed");
+    if (profile_path.empty() && !limit && ghost.empty()) {
+        auto path = SDL_GetPrefPath("RacingDynamite", "RacingDynamite");
+        if (!path) throw std::runtime_error(SDL_GetError());
+        profile_path = path;
+        SDL_free(path);
+    }
+    rd::sdl::Profile profile(profile_path);
+    profile.load(engine);
     ctx.intro.requested = intro && ghost.empty();
     if (!ghost.empty()) {
         std::ifstream file(ghost, std::ios::binary);
@@ -67,11 +78,14 @@ int run(int argc, char** argv) {
     double peak_speed = 0;
     while (!limit || ticks < limit) {
         const auto start = SDL_GetTicksNS();
+        const bool was_racing = ctx.game.in_race;
         if (!engine.tick()) {
             if (!backend.quit_requested() && !ctx.menu.exit_requested)
                 throw std::runtime_error("Frame failed " + ctx.world.load_error);
             break;
         }
+        if ((was_racing && !ctx.game.in_race) || ctx.menu.callback == 4 || ctx.menu.callback == 5)
+            profile.store(engine, ctx.menu.callback == 5);
         backend.fill_audio(engine);
         if (debug) debug->poll(ctx);
         if (limit) {
@@ -87,6 +101,7 @@ int run(int argc, char** argv) {
         std::cout << "ticks=" << ticks << " menu=" << ctx.menu.active_page
                   << " intro_frames=" << intro_frames << " peak_speed=" << peak_speed
                   << " race=" << ctx.game.in_race << " track=" << ctx.cd.current_track << '\n';
+    profile.store(engine);
     engine.shutdown();
     return 0;
 }

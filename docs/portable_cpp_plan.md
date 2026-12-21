@@ -466,7 +466,7 @@ As in [Menu_InitConfiguration](../decomp/src/menu.c#L13069), loading derives
 laps from the inverse count, limits the difficulty tier and resets the live
 main cursor. Export keeps the saved main choice until entering the main menu.
 After a completed race or quit confirmation, export includes the applied
-settings. Local race teardown is implemented. Automatic saving remains open.
+settings. Local race teardown is implemented. The native application saves profiles automatically as described under Phase 8.
 
 ```sh
 python ../run-build-scratch.py -- sh -ec 'python port/configure_ninja.py --cxx clang++ && ninja -C port/build-san rd_headless && uv run --frozen python -B port/tests/replay_settings.py'
@@ -1835,6 +1835,24 @@ python ../run-build-scratch.py -- sh -ec '
   - Physical `SDL_Scancode` mapping + `SDL_Gamepad` / `SDL_Joystick` input.
   - Debug Unix-domain socket for live side-by-side `port_memscan.py` comparison.
 - **Exit Gate**: End-to-end playable Linux game (intro `.CDP`, menus, SFX + Red Book CD music, Championship race, `.GST` ghosts, clean exit) compared side-by-side with `IGN_WIN.EXE` running via `cdemu`.
+
+#### Native profile
+
+The [native application](../port/apps/racing_dynamite/main.cpp) uses SDL's
+per-user preference directory for RacingDynamite. Use `--profile DIR` to
+choose a separate save directory. Bounded runs and explicit ghost playback
+only use a profile when given that option. The [profile](../port/apps/racing_dynamite/profile.hpp)
+loads IGN_WIN.BTZ and seven optional GHOSTS files at startup, then replaces
+each file atomically on return from a race or clean exit. Invalid inputs
+stop startup before writing. Keep separate profiles for simultaneous sessions.
+
+[Windows reset callbacks](../decomp/src/menu.c#L1180) clear the seven ghost
+files or restore settings while preserving the unlock words and language.
+The native implementation confines deletion to the selected profile.
+Run `python ../run-build-scratch.py -- uv run --frozen python -B port/tests/replay_profile.py`
+to check two native launches with an edited name, seeded progress, a retail ghost
+and damaged files. Earning and resetting ghosts across real races still needs
+a Windows session comparison.
 
 #### Running the SDL3 game
 

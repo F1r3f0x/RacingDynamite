@@ -307,6 +307,10 @@ bool Engine::tick() {
             menu.process_controls(ctx_.input);
             if (ctx_.intro.requested && page == 24 && menu.active_page == 23 && !update_intro(0))
                 return false;
+            if (menu.callback == 5) {
+                best_trials_ = {};
+                last_saved_track_ = -1;
+            }
             if (menu.callback == 1 || menu.callback == 2) {
                 menu.pending_callback = menu.callback;
                 menu.transition_time = 0.01;
