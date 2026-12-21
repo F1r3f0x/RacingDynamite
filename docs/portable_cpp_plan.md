@@ -530,7 +530,7 @@ to a new file. This checks serialization independently of live driving.
 and adds an indexed pixel hash to each trace row. The camera, timing and
 car shading are viewer choices. The test checks the actual Lisa grid pose
 against the recording and checks frame variation. Windows frame parity
-and recording a new lap from the physics simulation remain open.
+remains open. See [time-trial recording](#time-trial-recording) for live capture.
 
 Run from the repository root with the original recording and retail assets.
 
@@ -792,6 +792,39 @@ boundary, signed road sections, elimination scoring and a supplied ghost
 progress threshold. The live loop currently runs without a ghost opponent.
 The trace reports `rank` and `finish_position`. Results screens and
 elimination events are separate work.
+
+#### Time-trial recording
+
+Without `--ghost-in`, the headless option `--ghost-out FILE` exports the
+first driver's live time trial to a new path. Mode 2 records a pose and
+progress word after each physics step following the start signal. The trace
+reports the number of samples as `race_clock.captured`. The following
+command records a short Canada drive, replays the recorded portion and
+checks the original capture routine.
+
+```sh
+python ../run-build-scratch.py -- sh -ec '
+  python port/configure_ninja.py --cxx clang++
+  ninja -C port/build-san rd_headless rd_timing_tests
+  file="$RACING_BUILD_SCRATCH/trial.GST"
+  port/build-san/rd_headless --tap 28 --tap 28 --tap 208 --tap 208 \
+    --tap 28 --tap 205 --tap 28 --tap 28 --ticks 530 --hold 200 380 470 \
+    --hold 205 447 457 --hold 208 470 525 --ghost-out "$file"
+  port/build-san/rd_headless --ghost-in "$file" --ticks 134 --render-ghost
+  uv run --frozen python -B port/tests/replay_capture.py
+'
+```
+
+The [capture replay](../port/tests/replay_capture.py) checks all seven
+16-bit words against Windows at `0x445c10` for 512 poses. It also checks
+134 live poses, the header, padding, playback, byte-for-byte re-export
+and refusal to overwrite an existing recording.
+
+Explicit export accepts partial trials for debugging. It uses elapsed
+race time in centiseconds, repeats the final pose with zero progress
+through record 21,600 and retains the two zero padding bytes. Capture
+stops at capacity. Empty runs produce an error. Automatic best-time
+selection and saving from the results screen remain open.
 
 ### Phase 8 — Native Linux SDL3 Backend (Milestone 1B: Playable 1:1 Linux Port)
 - Implement `port/backends/sdl3` and `port/apps/racing_dynamite` targeting host SDL3 (`3.4.22`):

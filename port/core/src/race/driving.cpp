@@ -260,6 +260,9 @@ bool RaceWorldState::step_drivers(gfx::LisaSystem& lisa, const input::InputState
             advance(racers[i], physics[i], std::abs(double(model.wheels[0].offset_x)),
                     std::abs(double(model.wheels[2].offset_x)));
         }
+        if (settings.game_mode == 2 && timing.countdown == -1 && !timing.trial_limit &&
+            timing.elapsed >= 0 && replay.captured.size() < formats::kGstRecordCount && !racers.empty())
+            replay.captured.push_back(racers.front().capture_pose(u32(track.sequence.size())));
     }
     // Game_Update dispatches local controls once after all physics substeps.
     for (std::size_t i = 0; i < racers.size(); ++i) {

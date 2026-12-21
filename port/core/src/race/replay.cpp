@@ -1,8 +1,44 @@
+#include <algorithm>
 #include <cmath>
 #include <rd/core/engine.hpp>
 #include <rd/core/gfx/color.hpp>
 
 namespace rd {
+// Race_CaptureGhostFrame stores the low sixteen bits after truncation.
+formats::GstCaptureRecord RacerState::capture_pose(u32 sections) const {
+    auto angle = [](double v) {
+        constexpr double turn = 6.2831853071796;
+        v = std::fmod(v, turn);
+        if (v < 0) v += turn;
+        return i16(i32(v * 1024));
+    };
+    const auto node = road_section_index < 0 ? 0u - u32(road_section_index) : u32(road_section_index);
+    auto progress = u32(completed_laps) * (sections + 10);
+    if (i32(node) < i32(sections / 4) || lap_gate) progress += node;
+    return {i16(i32(pos_x - 25600)),
+            i16(i32(pos_y + (wrecked ? 5000 : 0))),
+            i16(i32(pos_z - 25600)),
+            angle(pitch),
+            angle(yaw),
+            angle(roll),
+            i16(progress)};
+}
+
+std::vector<u8> RaceWorldState::export_trial() const {
+    if (replay.captured.empty() || players.empty() || racers.empty()) return {};
+    formats::GstGhost recording;
+    recording.car = i16(players.front().car_model_id);
+    recording.track = i16(track.index);
+    recording.centiseconds = i16(i64(racers.front().race_time_snapshot * 100));
+    std::copy_n(players.front().driver_name.begin(), 3, recording.name.begin());
+    recording.records = replay.captured;
+    // The save routine fills only the six pose words. Unused progress stays zero.
+    auto tail = recording.records.back();
+    tail.progress = 0;
+    recording.records.resize(formats::kGstRecordCount, tail);
+    return formats::save_gst_ghost(recording);
+}
+
 bool Engine::start_replay(std::span<const u8> bytes, bool draw) {
     formats::GstGhost recording;
     if (!initialized_ || ctx_.game.race_load_stage || !formats::load_gst_ghost(bytes, recording) ||

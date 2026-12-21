@@ -109,6 +109,7 @@ std::string EngineContext::to_trace_json(u64 tick, std::string_view site, u64 el
         write_f64(os, t.seconds);
         os << ",\"updates\":" << t.updates
            << ",\"physics_steps\":" << t.physics_steps
+           << ",\"captured\":" << world.replay.captured.size()
            << ",\"start_signal\":" << world.racers.front().start_signal << '}';
     }
     if (world.timing.active && world.timing.updates) {

@@ -58,6 +58,17 @@ void run(int scenario, bool dump) {
 }
 } // namespace
 int main(int argc, char** argv) {
+    if (argc == 2 && std::string_view(argv[1]) == "--capture") {
+        RacerState r;
+        u32 sections;
+        while (std::cin >> sections >> r.pos_x >> r.pos_y >> r.pos_z >> r.pitch >> r.yaw >> r.roll >>
+               r.wrecked >> r.road_section_index >> r.completed_laps >> r.lap_gate) {
+            const auto a = r.capture_pose(sections);
+            std::cout << a.x << ' ' << a.y << ' ' << a.z << ' ' << a.pitch << ' ' << a.heading << ' '
+                      << a.roll << ' ' << a.progress << '\n';
+        }
+        return std::cin.eof() ? 0 : 1;
+    }
     if (argc == 2 && std::string_view(argv[1]) == "--standings") {
         int n, nodes, game, ghost;
         double elapsed;
@@ -85,6 +96,26 @@ int main(int argc, char** argv) {
         return std::cin.eof() ? 0 : 1;
     }
     RaceWorldState w;
+    check(w.export_trial().empty());
+    w.players.emplace_back();
+    w.racers.emplace_back();
+    auto& car = w.racers.front();
+    car.pos_x = 25601.875;
+    car.pos_y = 15.5;
+    car.pos_z = 25598.125;
+    car.completed_laps = 1;
+    car.road_section_index = -16;
+    auto pose = car.capture_pose(40);
+    check(pose.x == 1 && pose.y == 15 && pose.z == -1 && pose.progress == 50);
+    car.lap_gate = 1;
+    pose = car.capture_pose(40);
+    check(pose.progress == 66);
+    w.replay.captured.push_back(pose);
+    formats::GstGhost exported;
+    check(formats::load_gst_ghost(w.export_trial(), exported));
+    check(exported.records.front().progress == 66 && exported.records.back().progress == 0 &&
+          exported.records.back().x == pose.x && w.replay.captured.size() == 1);
+    w.racers.clear();
     w.racers.resize(2);
     w.track.sequence.resize(40);
     w.settings.driver_order[0] = 1;

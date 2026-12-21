@@ -27,6 +27,7 @@ namespace rd {
 
 // Naturally aligned runtime structs (NO #pragma pack(1) — avoids UBSan & ARM alignment traps).
 struct RacerState {
+    formats::GstCaptureRecord capture_pose(u32 sections) const;
     void damp_body();
     void ease_body_angles();
     f64 previous_dx = 0, previous_dz = 0;
@@ -341,6 +342,7 @@ struct RaceScene {
 
 struct RaceReplay {
     formats::GstGhost ghost;
+    std::vector<formats::GstCaptureRecord> captured;
     std::size_t next = 0;
     bool draw = false;
 };
@@ -383,6 +385,7 @@ struct WheelSurface {
 };
 
 struct RaceWorldState {
+    std::vector<u8> export_trial() const;
     void update_standings(const formats::GstCaptureRecord* ghost = nullptr);
     i32 ghost_result = 0;
     bool step_drivers(gfx::LisaSystem& lisa, const input::InputState& keys);

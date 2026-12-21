@@ -50,7 +50,8 @@ gravity, ride height and landing rebound. [Front wheels and body lean](docs/port
 respond to steering and acceleration. [Vehicle collisions](docs/portable_cpp_plan.md#vehicle-collisions)
 can push other cars on the grid. [Track boundaries](docs/portable_cpp_plan.md#track-boundaries)
 use exposed mesh edges for wall response. [Race standings](docs/portable_cpp_plan.md#race-standings)
-track progress and finish order. Use
+track progress and finish order. [Time-trial recording](docs/portable_cpp_plan.md#time-trial-recording)
+exports a new GST with `--ghost-out FILE`. Use
 `--hold SCAN BEGIN END` to schedule a held key by tick.
 The headless build uses `pkg-config` with the `sndfile` and `nlohmann_json`
 development packages. See [CD playback and verification](docs/portable_cpp_plan.md#cd-playback-and-verification)

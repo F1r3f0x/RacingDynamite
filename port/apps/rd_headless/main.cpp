@@ -180,8 +180,12 @@ int main(int argc, char** argv) {
             return 1;
         }
         if (!explicit_ticks) max_ticks = rd::formats::kGstRecordCount;
-    } else if (render || !ghost_out.empty()) {
-        std::cerr << "Ghost rendering and export require --ghost-in\n";
+    } else if (render) {
+        std::cerr << "Ghost rendering requires --ghost-in\n";
+        return 2;
+    }
+    if (!ghost_out.empty() && (ghost_out == trace_out || ghost_out == settings_out || ghost_out == wav_out)) {
+        std::cerr << "Ghost and other outputs must be distinct\n";
         return 2;
     }
     std::ofstream trace_file;
@@ -249,7 +253,12 @@ int main(int argc, char** argv) {
         return 1;
     }
     if (!ghost_out.empty()) {
-        const auto bytes = rd::formats::save_gst_ghost(ctx.world.replay.ghost);
+        const auto bytes = ghost_in.empty() ? ctx.world.export_trial()
+                                            : rd::formats::save_gst_ghost(ctx.world.replay.ghost);
+        if (bytes.empty()) {
+            std::cerr << "No time-trial samples captured for ghost export\n";
+            return 1;
+        }
         auto* file = std::fopen(ghost_out.c_str(), "wbx");
         if (!file) {
             std::cerr << "Cannot create ghost file (choose a new path)\n";
