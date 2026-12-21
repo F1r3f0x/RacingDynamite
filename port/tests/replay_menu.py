@@ -55,22 +55,20 @@ def reference(pe, taps, tracks, names=None, bindings=None):
     # Observe forward route callbacks. Item callback 3 handles display mode separately.
     callback = 0
     # Keep both real reset callbacks. They queue Escape for the next poll.
-    resets = {0x404740: 4, 0x404790: 5}
+    callbacks = {0x4045b0: 1, 0x4045e0: 2, 0x404740: 4, 0x404790: 5}
     cpu.mem_write(0x457660, b'\xc3')  # File_Delete
 
     def record(machine, address, size, data):
         nonlocal callback
         sp = machine.reg_read(UC_X86_REG_ESP)
-        if read(sp + 8) == 6 and address != 0x900103:
-            callback = resets.get(address, address - 0x900100)
+        if read(sp + 8) == 6:
+            callback = callbacks[address]
 
-    for address, slot in resets.items():
+    for address, slot in callbacks.items():
         cpu.mem_write(0x900000 + 4 * (slot - 1), words(address))
         cpu.hook_add(UC_HOOK_CODE, record, begin=address, end=address)
-    for i in range(1, 4):
-        cpu.mem_write(0x900000 + 4 * (i - 1), words(0x900100 + i))
-        cpu.mem_write(0x900100 + i, b'\xc3')
-    cpu.hook_add(UC_HOOK_CODE, record, begin=0x900101, end=0x900105)
+    cpu.mem_write(0x900008, words(0x900103))
+    cpu.mem_write(0x900103, b'\xc3')
     # Drawing is bypassed here. Apply Menu_DrawPageFrame's fresh tier mask.
     courses = read(ROOT_PAGE - (24 - 15) * 24 + 16)
     for index in (0, 1, 2):

@@ -100,7 +100,7 @@ void MenuState::apply_action(i32 action) {
     if ((active_page == 16 || active_page == 17) && (action == 3 || action == -3)) {
         if (!preview_timer) preview_slot = value;
         preview_timer = 1;
-        control_delay = 400;
+        rd_set_view_distance(&control_delay, 400);
         preview_direction = action < 0 ? -1 : 1;
     }
     if ((active_page == 12 || active_page == 13) && selected_item == 2) {
@@ -215,7 +215,7 @@ void MenuState::process_controls(input::InputState& input, i32 steps) {
             if (conflict) {
                 sound_events.emplace_back(2, 65000);
                 key_conflict = 1;
-                control_delay = 1100;
+                rd_set_view_distance(&control_delay, 1100);
                 continue;
             }
             key_conflict = 0;
@@ -282,6 +282,10 @@ void MenuState::process_controls(input::InputState& input, i32 steps) {
         case 205: apply_action(3); break;
         case 208: apply_action(1); break;
         }
+    }
+    if (callback == 1 || callback == 2) {
+        rd_menu_transition(&control_delay, transition_timers.data(), callback, 6);
+        pending_callback = callback;
     }
     // A press can start a new delay before the remaining substeps run.
     while (--steps > 0 && control_delay > 0) rd_preview_step(&control_delay);

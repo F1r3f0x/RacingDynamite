@@ -436,3 +436,13 @@ and starts that race. The F12 palette identifies Austria on a fresh profile
 and after second place, Iceland after the first cup win and Japan after
 each later win. This covers the single-race selector. Completing a cup by
 driving under SDL and verifying other modes remain separate checks.
+
+### Menu transition callbacks
+
+The port compiles Menu_SetViewDistanceA and B with Gfx_SetViewDistance
+from the C owners. The shared distance slot gates input during menu
+transitions, car changes and binding conflicts. The transition replay
+checks both timers and the delay against Windows for all 256 event bytes,
+high-byte aliases and signed setter inputs. The menu replay executes
+both original transition callbacks in its Windows navigation paths.
+This verifies the three small routines. Menu_Tick remains partial.

@@ -366,14 +366,15 @@ bool Engine::tick() {
                 best_trials_ = {};
                 last_saved_track_ = -1;
             }
-            if (menu.callback == 1 || menu.callback == 2) {
-                menu.pending_callback = menu.callback;
-                menu.transition_time = 0.01;
-            }
         } else {
             menu.callback = 0;
-            menu.transition_time += frame_delta;
-            if (menu.transition_time >= 28.8) {
+            for (int steps = 1 + int(std::max(-1., control_delta)); steps > 0 && menu.control_delay; --steps)
+                rd_preview_step(&menu.control_delay);
+            auto& timer = menu.transition_timers[menu.pending_callback - 1];
+            timer += frame_delta;
+            if (timer >= 28.8) {
+                timer = 0;
+                menu.control_delay = 0;
                 const auto settings = menu.apply_settings();
                 if (menu.pending_callback == 1) menu.exit_requested = true;
                 else if (!start_race(settings)) return false;

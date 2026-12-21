@@ -47,6 +47,11 @@ foreach(unit menu_preview menu_reset menu_panels)
             "${CMAKE_CURRENT_SOURCE_DIR}/../decomp/src/menu.c" "${CMAKE_CURRENT_BINARY_DIR}/${unit}.c"
         DEPENDS ${unit}.py ../decomp/src/menu.c VERBATIM)
 endforeach()
+add_custom_command(OUTPUT menu_transition.c
+    COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/menu_transition.py"
+        "${CMAKE_CURRENT_SOURCE_DIR}/../decomp/src/menu.c" "${CMAKE_CURRENT_SOURCE_DIR}/../decomp/src/renderer.c"
+        "${CMAKE_CURRENT_BINARY_DIR}/menu_transition.c"
+    DEPENDS menu_transition.py ../decomp/src/menu.c ../decomp/src/renderer.c VERBATIM)
 add_custom_command(OUTPUT championship.c
     COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/championship.py"
         "${CMAKE_CURRENT_SOURCE_DIR}/../decomp/src/race.c" "${CMAKE_CURRENT_SOURCE_DIR}/../decomp/src/race_ghost_save.c"
@@ -58,6 +63,7 @@ add_custom_command(OUTPUT font_scan.c
         "${CMAKE_CURRENT_BINARY_DIR}/font_scan.c"
     DEPENDS font_scan.py ../decomp/src/font.c ../decomp/src/menu.c VERBATIM)
 add_library(rd_core STATIC
+    menu_transition.c
     championship.c
     font_scan.c
     menu_preview.c

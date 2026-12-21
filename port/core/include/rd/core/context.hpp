@@ -228,7 +228,7 @@ struct MenuState {
     i32 callback = 0;
     i32 pending_callback = 0;
     std::array<u8, 7> ghost_reset_order{};
-    f64 transition_time = 0;
+    std::array<f64, 2> transition_timers{};
     std::array<i32, 11> car_map{};
     i32 available_cars = 0;
     i32 preview_timer = 0, preview_direction = 0, preview_slot = 0;

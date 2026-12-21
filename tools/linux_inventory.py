@@ -119,8 +119,8 @@ REVIEWS = {
     'Menu_TickStub': ('missing', 'menu/draw.cpp', ''),
     'Menu_AddNotification': ('missing', 'menu/draw.cpp', ''),
     'Menu_DrawNotifications': ('missing', 'menu/draw.cpp', ''),
-    'Menu_SetViewDistanceA': ('missing', 'menu/draw.cpp', ''),
-    'Menu_SetViewDistanceB': ('missing', 'menu/draw.cpp', ''),
+    'Menu_SetViewDistanceA': ('verified', 'port/menu_transition.py', 'transition menu preview_clock'),
+    'Menu_SetViewDistanceB': ('verified', 'port/menu_transition.py', 'transition menu preview_clock'),
     'Menu_ToggleScreenModeCallback': ('missing', 'menu/draw.cpp', ''),
     'Menu_ResetCarPreviewState': ('missing', 'menu/draw.cpp', ''),
     'Menu_SignDouble': ('missing', 'menu/draw.cpp', ''),
@@ -274,7 +274,7 @@ REVIEWS = {
     'Gfx_ReservedDispatch': ('missing', 'gfx/renderer_2d.cpp', ''),
     'Gfx_SpriteReservedForwardNative': ('missing', 'gfx/renderer_2d.cpp', ''),
     'Gfx_SpriteReservedNative': ('missing', 'gfx/renderer_2d.cpp', ''),
-    'Gfx_SetViewDistance': ('partial', 'menu/controls.cpp', 'preview_clock menu'),
+    'Gfx_SetViewDistance': ('verified', 'port/menu_transition.py', 'transition menu preview_clock'),
     'Gfx_SpriteConfigureNative': ('partial', 'gfx/renderer_2d.cpp', 'test_phase5_gfx.cpp'),
     'Gfx_SpriteSetClipNative': ('partial', 'gfx/renderer_2d.cpp', 'test_phase5_gfx.cpp'),
     'Gfx_SpriteGetStateNative': ('partial', 'gfx/renderer_2d.cpp', 'test_phase5_gfx.cpp'),
@@ -813,7 +813,8 @@ def inventory():
     from port.obstacle_math import FUNCTIONS as obstacle_math
     from port.ghost_capture import FUNCTIONS as ghost_capture
     from port.menu_panels import FUNCTIONS as menu_panels
-    extracted = set(menu_panels) | set(ghost_capture) | set(obstacle_math) | set(weather_c) | set(pause_c)
+    from port.menu_transition import FUNCTIONS as transitions
+    extracted = set(transitions) | set(menu_panels) | set(ghost_capture) | set(obstacle_math) | set(weather_c) | set(pause_c)
     cmake = (ROOT / 'port/CMakeLists.txt').read_text()
     cmake_owners = re.findall(r'^\s*\.\./decomp/src/(\w+)\.c$', cmake, re.M)
     if sorted(C_OWNERS) != sorted(cmake_owners):

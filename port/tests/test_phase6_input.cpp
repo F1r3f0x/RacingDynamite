@@ -313,6 +313,19 @@ int main(int argc, char** argv) {
         }
         return 0;
     }
+    if (argc == 2 && std::string_view(argv[1]) == "--transition") {
+        i32 callback, arg, delay;
+        u64 a, b;
+        while (std::cin >> callback >> arg >> delay >> a >> b) {
+            double timers[] = {std::bit_cast<double>(a), std::bit_cast<double>(b)};
+            int result = 0;
+            if (callback) rd_menu_transition(&delay, timers, callback, static_cast<u8>(arg));
+            else result = rd_set_view_distance(&delay, arg);
+            std::cout << result << ' ' << delay << ' ' << std::bit_cast<u64>(timers[0]) << ' '
+                      << std::bit_cast<u64>(timers[1]) << '\n';
+        }
+        return 0;
+    }
     if (argc == 2 && std::string_view(argv[1]) == "--menu-clock") {
         i32 now;
         u64 bits;
