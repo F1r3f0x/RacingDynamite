@@ -574,7 +574,7 @@ struct RaceWorldState {
     void accept_results(int credits);
     struct Pause {
         i32 selection = 0, prompt = 0, last = 0;
-        std::vector<u8> backdrop;
+        std::vector<u8> backdrop, scratch;
     } pause;
     RaceSounds sounds;
     bool load_sounds(hal::IFileSystem& files, audio::AudioEngine& mixer);

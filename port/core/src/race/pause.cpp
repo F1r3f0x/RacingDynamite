@@ -1,3 +1,4 @@
+#include "pause_c.h"
 #include <rd/core/gfx/menu_panel.hpp>
 #include <algorithm>
 #include <rd/core/engine.hpp>
@@ -5,14 +6,8 @@
 namespace rd {
 namespace {
 constexpr int yes[] = {21, 36, 31, 31, 36, 24};
-constexpr const char* labels[6][6] = {
-    {"CONTINUE", "RESTART", "QUIT", "CD TRACK", "DEFAULT", "RANDOM"},
-    {"WEITER", "NEUSTART", "BEENDEN", "CD-TITEL", "NORMAL", "ZUFbLLIG"},
-    {"CONTINUA", "RIAVVIA", "ESCI", "BRANO CD", "PREDEF.", "A CASO"},
-    {"CONTINUAR", "REINICIAR", "SALIR", "PISTA CD", "POR DEF.", "ALEATORIO"},
-    {"FORTSbTT", "STARTA OM", "AVSLUTA", "CD-SPaR", "STANDARD", "SLUMP"},
-    {"CONTINUER", "REDEMARRER", "QUITTER", "PISTE CD", "DEFAUT", "ALEATOIRE"}};
-constexpr const char* answers[] = {"Y/N", "J/N", "S/N", "S/N", "J/N", "O/N"};
+// System font slots used by the Windows pause and confirmation routines.
+constexpr int hud_slot[] = {3, 4, -1, 6, 5};
 } // namespace
 
 bool Engine::leave_race(bool restart, bool advance) {
@@ -107,7 +102,9 @@ bool Engine::process_pause() {
     if (held(41) && edge(41)) result.visible = !result.visible;
     if (enter && paused) {
         if (!p.selection) paused = 0;
-        if (p.selection == 1 && ctx_.game.championship_credits > 0) p.prompt = 2;
+        if (p.selection == 1 && (w.settings.game_mode || ctx_.game.championship_credits > 0 ||
+                                 w.timing.trial_ticks || ctx_.game.is_attract_demo_mode))
+            p.prompt = 2;
         if (p.selection == 2) p.prompt = 1;
     }
     if (paused && !p.prompt) {
@@ -115,7 +112,10 @@ bool Engine::process_pause() {
             int direction = held(200) ? -1 : 1;
             if (edge(direction < 0 ? 200 : 208)) {
                 p.selection = (p.selection + direction + 4) % 4;
-                if (p.selection == 1 && ctx_.game.championship_credits < 1) p.selection += direction;
+                if (p.selection == 1 && (w.settings.multiplayer_mode == 4 || w.timing.trial_ticks == 1 ||
+                                         ctx_.game.is_attract_demo_mode == 1 ||
+                                         ctx_.game.championship_credits < 1 || result.page > 5))
+                    p.selection += direction;
             }
         } else if (held(203) || held(205)) {
             int direction = held(203) ? -1 : 1;
@@ -146,61 +146,57 @@ bool Engine::process_pause() {
 
 bool Engine::draw_pause() {
     auto& w = ctx_.world;
-    const auto& p = w.pause;
-    auto& pixels = ctx_.primary_surface.pixels;
+    auto& p = w.pause;
+    auto& surface = ctx_.primary_surface;
+    auto& pixels = surface.pixels;
     std::ranges::copy(p.backdrop, pixels.begin());
-    auto& renderer = ctx_.renderer_2d;
-    const int width_px = ctx_.primary_surface.width, height_px = ctx_.primary_surface.height;
-    renderer.set_render_lookup(w.raster.panel_lookup.data());
-    const auto lang = std::min(5u, w.settings.language_id);
-    const auto& text = labels[lang];
-    auto draw = [&](int x, int y, int font, std::string_view s) {
-        return ctx_.fonts.draw_text(ctx_.sprites, renderer, s, w.hud_fonts[font], x, y) == 1;
-    };
+    const int width = surface.width, height = surface.height;
+    PauseInput input{width, height, int(std::min(5u, w.settings.language_id)), w.settings.game_mode,
+                     w.settings.multiplayer_mode, w.timing.trial_ticks, ctx_.game.is_attract_demo_mode,
+                     w.results.page, ctx_.game.championship_credits, p.selection, p.prompt,
+                     w.settings.cd_track_mode, ctx_.cd.race_track, &ctx_,
+                     [](void* opaque, const char* text, int slot) {
+                         auto& ctx = *static_cast<EngineContext*>(opaque);
+                         return ctx.fonts.get_text_width(text, ctx.world.hud_fonts[hud_slot[slot]]);
+                     }};
+    PauseLayout layout{};
+    p.scratch.resize(PAUSE_BYTES);
+    if (!rd_pause_layout(&input, &layout, p.scratch.data())) return false;
+    auto layer = std::span(p.scratch).subspan(PAUSE_OFFSET);
     auto& g = ctx_.menu_graphics;
-    auto& layer = g.panel_layer;
-    std::ranges::fill(layer, 0);
-    if (!renderer.configure(layer.data(), 320, 320, 200, 8) || !renderer.set_clip(0, 0, 320, 200))
+    gfx::MenuPanel rows[5];
+    for (int i = 0; i < layout.panels_used; ++i) {
+        const auto& node = layout.panels[i];
+        rows[i] = {node.x, node.cell, node.width, node.offset, bool(node.alternate)};
+    }
+    auto panels = std::span(rows).first(layout.panels_used);
+    if (!gfx::draw_menu_panels(layer, 320, g.panel_tiles, panels.first(layout.first_batch)) ||
+        !gfx::draw_menu_panels(layer, 320, g.panel_tiles, panels.subspan(layout.first_batch)))
+        return false;
+    auto& renderer = ctx_.renderer_2d;
+    if (!renderer.configure(layer.data(), 320, 320, 100, 8) || !renderer.set_clip(0, 0, 320, 100))
         return false;
     renderer.set_render_lookup(g.lookup.data());
-    gfx::MenuPanel rows[4];
-    const int mode = w.settings.cd_track_mode;
-    const std::string value = mode > 0 ? std::to_string(mode) : text[mode < 0 ? 5 : 4];
-    if (p.prompt) {
-        const auto width = ctx_.fonts.get_text_width(text[p.selection], w.hud_fonts[4]);
-        const auto answer = ctx_.fonts.get_text_width(answers[lang], w.hud_fonts[6]);
-        int x = (320 - width - answer - 30) / 2;
-        rows[0] = {x - 13, 0, width, 28, false};
-        rows[1] = {x + width + 17, 0, answer, 28, true};
-        if (!gfx::draw_menu_panels(layer, 320, g.panel_tiles, {rows, 2}) ||
-            !draw(x, 40, 4, text[p.selection]) || !draw(x + width + 30, 40, 6, answers[lang]))
-            return false;
-    } else {
-        for (int i = 0; i < 4; ++i)
-            rows[i] = {57, i, ctx_.fonts.get_text_width(text[i], w.hud_fonts[4]), 0, false};
-        const int width = ctx_.fonts.get_text_width(mode > 0 ? "00" : value, w.hud_fonts[6]);
-        const gfx::MenuPanel cd{rows[3].width + 87, 3, width, 0, true};
-        if (!gfx::draw_menu_panels(layer, 320, g.panel_tiles, rows) ||
-            !gfx::draw_menu_panels(layer, 320, g.panel_tiles, {&cd, 1}))
-            return false;
-        for (int i = 0; i < 4; ++i) {
-            int font = p.selection == i ? 4 : 3;
-            if (i == 1 && !ctx_.game.championship_credits) font = 5;
-            if (!draw(70, 12 + 19 * i, font, text[i])) return false;
+    bool ok = true;
+    for (int i = 0; i < layout.labels_used; ++i) {
+        const auto& label = layout.labels[i];
+        const int id = w.hud_fonts[hud_slot[label.font]];
+        auto& alignment = ctx_.fonts.fonts[id].alignment;
+        alignment = label.alignment;
+        if (ctx_.fonts.draw_text(ctx_.sprites, renderer, label.text, id, label.x, label.y) != 1) ok = false;
+        alignment = 0;
+    }
+    for (int i = 0; i < layout.icons_used; ++i) {
+        const auto& icon = layout.icons[i];
+        renderer.draw_sprite(*w.raster.result_sprites, w.raster.credit, {icon.x, icon.y});
+    }
+    for (int y = 0; y < layout.rows; ++y)
+        for (int x = 0; x < 320; ++x) {
+            auto& dst = pixels[(layout.top + y) * width + layout.left + x];
+            dst = w.raster.panel_lookup[layer[y * 320 + x] * 256 + dst];
         }
-        int x = cd.x + 13 + width / 2 - ctx_.fonts.get_text_width(value, w.hud_fonts[6]) / 2;
-        if (!draw(x, 69, 6, value)) return false;
-        if (!w.settings.game_mode)
-            for (int i = 0; i < ctx_.game.championship_credits; ++i)
-                renderer.draw_sprite(*w.raster.result_sprites, w.raster.credit,
-                                     {(rows[1].width + 103 + 26 * i) * 256, 27 * 256});
-    }
-    for (int i = 0; i < 320 * 100; ++i) {
-        auto& dst = pixels[(height_px / 2 - 50 + i / 320) * width_px + width_px / 2 - 160 + i % 320];
-        dst = w.raster.panel_lookup[layer[i] * 256 + dst];
-    }
     renderer.set_render_lookup(w.raster.panel_lookup.data());
-    return renderer.configure(pixels.data(), width_px, width_px, height_px, 8) &&
-           renderer.set_clip(0, 0, width_px, height_px);
+    return renderer.configure(pixels.data(), width, width, height, 8) &&
+           renderer.set_clip(0, 0, width, height) && ok;
 }
 } // namespace rd

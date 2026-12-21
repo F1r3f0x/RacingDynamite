@@ -748,7 +748,7 @@ REVIEWS = {
     'Race_UpdateVehicleVisualEffects': ('partial', 'race/driving.cpp', 'lean'),
     'Race_SelectAutomaticGear': ('partial', 'race/driving.cpp', 'driving powertrain'),
     'Race_UpdateVehicleCamera': ('partial', 'race/driving.cpp', 'driving powertrain'),
-    'Race_DrawConfirmDialog': ('partial', 'race/pause.cpp', 'pause'),
+    'Race_DrawConfirmDialog': ('partial', 'race/pause.cpp', 'pause pause_layout'),
     'Race_InitGraphicsScene': ('partial', 'race/camera.cpp', 'scene video_modes'),
     'Race_InitWeather': ('partial', 'race/scene.cpp', 'scene'),
     'Race_UpdateSurfaceVoice': ('partial', 'race/sound.cpp', 'sound'),
@@ -794,7 +794,7 @@ REVIEWS = {
     'Race_FadePalette': ('partial', 'race/weather.cpp', 'weather lightning'),
     'Race_InitTrackModelGroups': ('partial', 'race/scene.cpp', 'textures'),
     'Race_ResetVehicleMesh': ('partial', 'race/replay.cpp', 'lean pairs'),
-    'Race_DrawPauseMenu': ('partial', 'race/pause.cpp', 'pause'),
+    'Race_DrawPauseMenu': ('partial', 'race/pause.cpp', 'pause pause_layout'),
     'Race_ConfigureScreenResolution': ('partial', 'race/camera.cpp', 'video_modes'),
     'Race_SelectHudLayout': ('partial', 'race/camera.cpp', 'video_modes'),
     'Race_InitHudAssets': ('partial', 'race/camera.cpp', 'video_modes'),
@@ -809,7 +809,9 @@ REVIEWS = {
 def inventory():
     from port.configure_ninja import C_OWNERS
     from port.weather_c import FUNCTIONS as weather_c
+    from port.pause_c import FUNCTIONS as pause_c
     from port.obstacle_math import FUNCTIONS as obstacle_math
+    extracted = set(obstacle_math) | set(weather_c) | set(pause_c)
     cmake = (ROOT / 'port/CMakeLists.txt').read_text()
     cmake_owners = re.findall(r'^\s*\.\./decomp/src/(\w+)\.c$', cmake, re.M)
     if sorted(C_OWNERS) != sorted(cmake_owners):
@@ -852,7 +854,7 @@ def inventory():
                     raise ValueError(test)
             yield (f"0x{row['rva']:06x}", owner, name, status, target, tests,
                    ' '.join(sorted(refs.get(row['rva'], ()))),
-                   row['source_path'] if owner in C_OWNERS or name in obstacle_math or name in weather_c else '')
+                   row['source_path'] if owner in C_OWNERS or name in extracted else '')
     if reviewed != REVIEWS.keys() or len(seen) != 803:
         raise ValueError((REVIEWS.keys() - reviewed, len(seen)))
 

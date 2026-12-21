@@ -91,6 +91,22 @@ also use bounded lookup, and zero scanline divisors retain the Linux guard.
 The Windows comparison covers valid table inputs. The native graphics tests
 exercise all-white bands, separate contexts and the zero divisor.
 
+### Pause and confirmation screens
+
+[The pause build step](../port/pause_c.py) compiles Race_DrawPauseMenu,
+Race_DrawConfirmDialog and their original strings from race.c. The Linux
+renderer consumes the panel batches, font slots, alignment, credits and
+shading rectangle in order. The confirmation uses one centered line in a
+320×34 region starting 15 rows above screen center. The French CD label
+retains its trailing space. Restart availability depends on credits,
+network mode, trial state, attract mode and results page.
+
+[Layout replay](../port/tests/replay_pause_layout.py) compares 1,332 layouts
+against the executable with deterministic font widths across six languages
+and three resolutions. [Pause replay](../port/tests/replay_pause.py) checks
+navigation, credit use and the bounds of both rendered prompts against the
+pre-pause frame. Full Windows glyph and palette comparisons remain open.
+
 ### Lightning in Canada
 
 [The weather build step](../port/weather_c.py) compiles the original C palette

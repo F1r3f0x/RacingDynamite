@@ -1,3 +1,4 @@
+#include "../core/src/race/pause_c.h"
 #include "headless_backend.hpp"
 #include <algorithm>
 #include <filesystem>
@@ -1072,6 +1073,36 @@ void run(hal::IFileSystem& fs, int index, int detail, Output output = Output::no
 int main(int argc, char** argv) {
     const std::filesystem::path root = "build/port-assets/data";
     headless::PosixCaseInsensitiveVfs fs(root);
+    if (argc == 2 && std::string_view(argv[1]) == "--pause-layout") {
+        PauseInput v{};
+        v.measure = [](void*, const char* text, int slot) {
+            return int(std::string_view(text).size()) * 9 + slot;
+        };
+        std::vector<u8> scratch(PAUSE_BYTES);
+        while (std::cin >> v.width >> v.height >> v.language >> v.mode >> v.network >> v.trial
+                        >> v.demo >> v.page >> v.credits >> v.selection >> v.prompt >> v.music >> v.track) {
+            PauseLayout layout{};
+            std::ranges::fill(scratch, 0xa5);
+            check(rd_pause_layout(&v, &layout, scratch.data()));
+            check(scratch[PAUSE_OFFSET - 1] == 0xa5);
+            check(std::ranges::all_of(std::span(scratch).subspan(PAUSE_OFFSET), [](u8 b) { return !b; }));
+            std::cout << layout.first_batch;
+            for (int i = 0; i < layout.panels_used; ++i) {
+                const auto& p = layout.panels[i];
+                std::cout << ' ' << p.x << ' ' << p.cell << ' ' << p.width << ' ' << p.offset << ' ' << p.alternate;
+            }
+            for (int i = 0; i < layout.labels_used; ++i) {
+                const auto& t = layout.labels[i];
+                std::cout << ' ' << t.x << ' ' << t.y << ' ' << t.font << ' ' << t.alignment;
+                for (unsigned char c : std::string_view(t.text)) std::cout << ' ' << int(c);
+                std::cout << " 0";
+            }
+            for (int i = 0; i < layout.icons_used; ++i)
+                std::cout << ' ' << layout.icons[i].x << ' ' << layout.icons[i].y;
+            std::cout << ' ' << layout.left << ' ' << layout.top << ' ' << layout.rows << '\n';
+        }
+        return std::cin.eof() ? 0 : 1;
+    }
     if (argc == 2 && std::string_view(argv[1]) == "--weather") {
         int type, active, done, pairs, tick;
         double finish, elapsed, phase, speed;
