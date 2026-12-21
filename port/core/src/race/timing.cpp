@@ -172,7 +172,7 @@ int RaceWorldState::update_elimination() {
                 if (timing.finish < 0) timing.finish = 0;
             }
     }
-    if (victim == 0 || (victim == 1 && settings.game_splitscreen)) timing.finish = 0;
+    if (victim == 0 || (victim == 1 && settings.game_splitscreen)) begin_finish();
     return victim;
 }
 } // namespace rd

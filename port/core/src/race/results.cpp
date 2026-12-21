@@ -18,6 +18,11 @@ int RaceWorldState::points(std::size_t index) const {
 // The retail viewport advances from exactly zero, including the frame that
 // starts the timer. Both split-screen drivers must finish before results.
 void RaceWorldState::update_results() {
+    results.cinematic = timing.finish >= 120 && results.page != 7 && !racers.empty() &&
+                        racers.front().has_quit_or_finished == 1 &&
+                        (!settings.game_splitscreen ||
+                         (racers.size() > 1 && racers[1].has_quit_or_finished == 1));
+    if (results.cinematic && results.angle == 3) update_finish_leader();
     if (timing.finish >= 0 && timing.finish < 120) timing.finish += timing.delta;
     if (results.exit != Results::none) {
         results.fade = int(results.fade - timing.delta);
@@ -76,12 +81,16 @@ bool RaceWorldState::publish_records() {
 
 void RaceWorldState::accept_results(int credits) {
     switch (results.page) {
-    case 1: results.page = 3; break;
+    case 1:
+        results.cycle_camera();
+        results.page = 3;
+        break;
     case 3:
         if (!qualified()) {
             results.page = 7;
             break;
         }
+        results.cycle_camera();
         update_standings();
         for (auto& r : racers)
             if (!r.has_quit_or_finished) {

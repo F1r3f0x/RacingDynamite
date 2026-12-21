@@ -95,6 +95,7 @@ bool Engine::process_pause() {
         if (result.page == 7 && (held(200) || held(208)) && edge(held(200) ? 200 : 208))
             result.selection ^= 1;
     }
+    if (held(15) && edge(15) && !w.timing.trial_limit) result.cycle_camera();
     if (enter && paused) {
         if (!p.selection) paused = 0;
         if (p.selection == 1 && ctx_.game.championship_credits > 0) p.prompt = 2;

@@ -457,9 +457,15 @@ struct RaceWorldState {
     struct Results {
         std::array<bool, 2> published{};
         int page = 0, selection = 0, fade = 100;
+        int angle = 0, leader = 0, debounce = 0;
+        bool cinematic = false;
+        void cycle_camera() { angle = (angle + 1) % 4; }
         std::array<int, 8> scores{};
         enum Exit { none, quit, retry, advance } exit = none;
     } results;
+    void begin_finish();
+    void update_finish_leader();
+    void set_race_view(gfx::LisaCamera& camera, std::size_t view) const;
     void update_results();
     bool publish_records();
     bool qualified() const;

@@ -70,6 +70,7 @@ A [wave transition](docs/portable_cpp_plan.md#menu-and-race-transitions) closes 
 [Race weather](docs/portable_cpp_plan.md#race-weather) adds rain in Canada, ambient sound in the USA and snow in Austria.
 The [car selector](docs/portable_cpp_plan.md#car-selection-models) renders three rotating models.
 [Pursue mode](docs/portable_cpp_plan.md#pursue-eliminations) eliminates the last driver on each lap.
+Press Tab to cycle [finish cameras](docs/portable_cpp_plan.md#finish-cameras) during results.
 [Race results](docs/portable_cpp_plan.md#local-race-results) include track times and championship points.
 Solo time trials retain faster ghosts for rematches. Use `--ghost-out FILE` to export a run.
 Use `--settings-out FILE` to save updated [Best Times](docs/portable_cpp_plan.md#best-times-after-a-race).

@@ -1243,7 +1243,7 @@ leading lap. If exactly one remains behind, that driver keeps their
 current rank as a finish position and leaves the collision and rendering
 grids. The last remaining driver wins. The HUD reports the reduced field,
 displays the elimination notice and plays the explosion sample with audio
-enabled. Explosion particles and the cinematic camera remain open.
+enabled. Explosion particles remain open.
 
 The [Pursue test](../port/tests/replay_elimination.py) compares 432
 decisions, finish positions and timer changes against Windows
@@ -1284,7 +1284,31 @@ the computer controller to the local car before grid setup. It completed
 three laps of Canada in third place and reached results at tick 11,290
 with weather and the AI drawing from the same random sequence.
 These tests cover the local flow. Results artwork, animated transitions,
-awards, unlocks, complete localization and flyby cameras still need work.
+awards, unlocks and complete localization still need work.
+
+#### Finish cameras
+
+After local drivers finish, press Tab to cycle through three track views
+and a rear-facing camera on an active driver. Normal races follow the
+highest-ranked remaining car. Pursue follows the lowest-ranked car still
+in contention. The first selection is immediate. Later changes take 21
+updates when starting from a settled view. When no eligible driver remains,
+the viewport returns to the first track view. Advancing to track points
+and total points also cycles the camera.
+
+The [camera replay](../port/tests/replay_flyby.py) compares 42 poses
+with Windows at elapsed time 12, covering all courses and both viewport
+layouts. It checks 1,504 leader decisions, including fallback and timing.
+The live test injects finishes, cycles the cameras, then advances the
+championship. These tests cover positions and angles independently of
+results artwork and listener placement.
+
+```sh
+python ../run-build-scratch.py -- sh -ec '
+  uv run --frozen python -B port/tests/replay_flyby.py
+  port/build-san/rd_camera_tests
+'
+```
 
 #### Best Times after a race
 

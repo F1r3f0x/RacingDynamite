@@ -233,7 +233,7 @@ void RaceWorldState::update_lap(std::size_t index, f64 seconds) {
             if (r.completed_laps >= 3 && settings.game_mode != 3) {
                 r.has_quit_or_finished = 1;
                 r.finish_position = r.current_standing_rank;
-                if (index == 0 || (index == 1 && settings.game_splitscreen)) timing.finish = 0;
+                if (index == 0 || (index == 1 && settings.game_splitscreen)) begin_finish();
             }
             r.lap_best = r.lap_elapsed;
             if (r.completed_laps <= 3) r.splits[r.completed_laps - 1] = r.lap_elapsed;

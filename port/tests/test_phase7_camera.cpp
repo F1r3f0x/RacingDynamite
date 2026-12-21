@@ -135,6 +135,14 @@ void results() {
         check(w.results.page == 1);
     };
     finish(1);
+    check(w.results.cinematic && w.results.angle == 0);
+    const auto first = ctx.lisa.camera.position;
+    press(15);
+    check(w.results.angle == 1 && first != ctx.lisa.camera.position);
+    press(15);
+    check(w.results.angle == 2);
+    press(15);
+    check(w.results.angle == 0 && w.results.leader == 0);
     auto verify_records = [&]() {
         formats::BtzSettings saved;
         check(formats::load_btz_settings(ctx.menu.export_settings(), saved));
@@ -144,9 +152,9 @@ void results() {
     };
     verify_records();
     press(28);
-    check(w.results.page == 3);
+    check(w.results.page == 3 && w.results.angle == 1);
     press(28);
-    check(w.results.page == 5);
+    check(w.results.page == 5 && w.results.angle == 2);
     press(28);
     ticks(120);
     check(w.track.index == 1 && w.results.scores[0] == 10 && w.results.scores[5] == 1);
@@ -172,6 +180,41 @@ void results() {
 } // namespace
 
 int main(int argc, char** argv) {
+    if (argc == 2 && std::string_view(argv[1]) == "--leaders") {
+        int mode, leader, timer, steps;
+        while (std::cin >> mode >> leader >> timer >> steps) {
+            RaceWorldState w;
+            w.settings.game_mode = mode;
+            w.results.angle = 3;
+            w.results.leader = leader;
+            w.results.debounce = timer;
+            w.racers.resize(4);
+            for (auto& car : w.racers)
+                std::cin >> car.current_standing_rank >> car.has_quit_or_finished;
+            while (steps--) {
+                if (w.results.angle == 3) w.update_finish_leader();
+                std::cout << w.results.angle << ' ' << w.results.leader << ' ' << w.results.debounce << '\n';
+            }
+        }
+        return 0;
+    }
+    if (argc == 2 && std::string_view(argv[1]) == "--flyby") {
+        RaceWorldState w;
+        w.racers.resize(2);
+        w.cameras.resize(2);
+        w.results.cinematic = true;
+        w.timing.elapsed = 12;
+        gfx::LisaCamera camera;
+        std::cout << std::setprecision(16);
+        for (w.track.index = 0; w.track.index < 7; ++w.track.index)
+            for (w.results.angle = 0; w.results.angle < 3; ++w.results.angle)
+                for (int view : {0, 1}) {
+                    w.set_race_view(camera, view);
+                    for (double v : camera.position) std::cout << v << ' ';
+                    std::cout << camera.rotation[0] << ' ' << camera.rotation[1] << '\n';
+                }
+        return 0;
+    }
     if (argc == 2 && std::string_view(argv[1]) == "--views") {
         ChaseCameraConfig c;
         c.cam_height = 1;
