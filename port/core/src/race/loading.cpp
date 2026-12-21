@@ -33,18 +33,22 @@ bool Engine::prepare_loading(RaceWorldState& world, const std::string& base) {
         return false;
     ctx_.world.load_error = "loading screen";
     world.raster.result_sprites = std::make_unique<gfx::SpriteAtlas>();
+    auto result_sprite = [&](int x, int y, int width, int height) {
+        const auto* image = system.pixels.data() + y * 256 + x;
+        gfx::SpriteDesc desc{nullptr, width, height, 0, image, 256};
+        return world.raster.result_sprites->handle_op(&desc, 0);
+    };
     for (int i = 0; i < 6; ++i) {
-        const auto* image = system.pixels.data() + (80 + 24 * i) * 256 + 227;
-        gfx::SpriteDesc badge{nullptr, 29, 24, 0, image, 256};
-        world.raster.badges[i] = world.raster.result_sprites->handle_op(&badge, 0);
+        world.raster.badges[i] = result_sprite(227, 80 + 24 * i, 29, 24);
         if (!world.raster.badges[i]) return false;
     }
     for (int i = 0; i < 12; ++i) {
-        const auto* image = system.pixels.data() + (i / 4) * 44 * 256 + (i % 4) * 51;
-        gfx::SpriteDesc car{nullptr, 51, 44, 0, image, 256};
-        world.raster.result_cars[i] = world.raster.result_sprites->handle_op(&car, 0);
+        world.raster.result_cars[i] = result_sprite((i % 4) * 51, (i / 4) * 44, 51, 44);
         if (!world.raster.result_cars[i]) return false;
     }
+    world.raster.credit = result_sprite(204, 0, 28, 25);
+    world.raster.game_over = result_sprite(0, 190, 153, 50);
+    if (!world.raster.credit || !world.raster.game_over) return false;
     auto& frame = s.pixels;
     if (frame.size() != 64000) return false;
     std::ranges::copy(picture.pixels, frame.begin());

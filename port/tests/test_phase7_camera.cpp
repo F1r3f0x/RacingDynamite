@@ -168,7 +168,7 @@ void results(int tier = -1, int language = 0, int place = 1, bool split = false,
     };
     auto output = [&] {
         if (layer) {
-            const auto& pixels = board ? w.raster.result_layer : ctx.menu_graphics.panel_layer;
+            const auto& pixels = board && board != 7 ? w.raster.result_layer : ctx.menu_graphics.panel_layer;
             std::cout.write(reinterpret_cast<const char*>(pixels.data()), pixels.size());
             if (board) {
                 const auto& frame = ctx.primary_surface.pixels;
@@ -182,6 +182,39 @@ void results(int tier = -1, int language = 0, int place = 1, bool split = false,
             }
         }
     };
+    if (board == 7) {
+        check(language >= 0 && language < 6 && place >= 0 && place <= 3);
+        ctx.game.championship_credits = place;
+        w.settings.language_id = language;
+        finish(4);
+        press(28);
+        press(28);
+        check(w.results.page == 7 && !w.qualified());
+        if (place) {
+            const auto first = ctx.menu_graphics.panel_layer;
+            press(208);
+            check(w.results.selection == 1 && first != ctx.menu_graphics.panel_layer);
+            press(200);
+            check(w.results.selection == 0 && first == ctx.menu_graphics.panel_layer);
+        } else {
+            for (int step = 2; step <= 16; ++step) {
+                check(std::abs(w.results.reject_phase - .1 * step) < 1e-9);
+                if (layer) {
+                    const auto& frame = ctx.primary_surface.pixels;
+                    std::cout.write(reinterpret_cast<const char*>(frame.data()), frame.size());
+                }
+                ticks(2);
+            }
+            check(w.results.reject_phase > 1.57 && w.results.reject_phase < 1.61);
+        }
+        if (place || !layer) output();
+        press(28);
+        ticks(120);
+        if (place) check(ctx.game.in_race && ctx.game.championship_credits == place - 1);
+        else check(!ctx.game.in_race && ctx.game.menu_state);
+        game.shutdown();
+        return;
+    }
     if (board) {
         w.settings.language_id = language;
         if (board == 6) w.settings.game_mode = 3;
@@ -293,6 +326,12 @@ void results(int tier = -1, int language = 0, int place = 1, bool split = false,
 } // namespace
 
 int main(int argc, char** argv) {
+    if (argc == 4 && (std::string_view(argv[1]) == "--retry" ||
+                      std::string_view(argv[1]) == "--retry-layer")) {
+        results(-1, std::stoi(argv[3]), std::stoi(argv[2]), false,
+                std::string_view(argv[1]) == "--retry-layer", 7);
+        return 0;
+    }
     if (argc == 4 &&
         (std::string_view(argv[1]) == "--board" || std::string_view(argv[1]) == "--board-layer")) {
         results(-1, std::stoi(argv[3]), 1, false, std::string_view(argv[1]) == "--board-layer",

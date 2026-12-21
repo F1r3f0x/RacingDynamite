@@ -72,6 +72,7 @@ The [car selector](docs/portable_cpp_plan.md#car-selection-models) renders three
 [Pursue mode](docs/portable_cpp_plan.md#pursue-eliminations) eliminates the last driver on each lap.
 Press Tab to cycle [finish cameras](docs/portable_cpp_plan.md#finish-cameras) during results.
 [Race results](docs/portable_cpp_plan.md#local-race-results) show track times, championship points and Pursue ranks. Press the grave accent key to hide or show the standings.
+[Championship retries](docs/portable_cpp_plan.md#championship-retries) cost one credit per attempt. Each tire on the retry screen represents one remaining credit.
 [Winning a solo championship](docs/portable_cpp_plan.md#solo-championship-awards) unlocks another car. Use `--settings-out FILE` to keep progress.
 [Split-screen championships](docs/portable_cpp_plan.md#split-screen-championship-awards) show both drivers’ final ranks and points without changing unlocks.
 Solo time trials retain faster ghosts for rematches. Use `--ghost-out FILE` to export a run.

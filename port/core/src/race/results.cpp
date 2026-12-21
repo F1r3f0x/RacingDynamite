@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <cmath>
 #include <rd/core/engine.hpp>
 #include <rd/core/gfx/menu_panel.hpp>
 
@@ -33,6 +34,7 @@ void RaceWorldState::update_results() {
         (settings.game_splitscreen && (racers.size() < 2 || !racers[1].has_quit_or_finished)))
         return;
     if (!results.page) results.page = 1;
+    if (results.page == 7 && results.reject_phase < 1.57) results.reject_phase += .1;
     if (results.page >= 6 || timing.trial_limit) return;
     results.reveal_width += 10;
     if (results.reveal_width > 319) {
@@ -285,12 +287,48 @@ bool Engine::draw_results() {
         return draw(-1, 190, 7, prompt[lang]);
     }
     if (result.page == 7 && !w.qualified()) {
-        for (int y = 8; y < 193; ++y)
-            std::fill_n(pixels.begin() + y * 320 + 8, 304, 0);
-        if (!draw(-1, 35, 4, "NOT QUALIFIED")) return false;
-        if (ctx_.game.championship_credits && !draw(-1, 91, result.selection ? 3 : 4, "RETRY"))
+        const int credits = ctx_.game.championship_credits;
+        auto& atlas = *w.raster.result_sprites;
+        if (credits <= 0) {
+            const int y = int((std::sin(result.reject_phase) * 120 - 51) * 256);
+            renderer.draw_sprite(atlas, w.raster.game_over, {84 * 256, y});
+            return true;
+        }
+        static constexpr std::string_view reason[6][2] = {
+            {"SORRY, YOU MUST REACH THIRD", "PLACE OR BETTER TO PROCEED."},
+            {"SIE MhSSEN MINDESTENS DEN DRITTEN", "PLATZ ERREICHEN UM WEITERZUKOMMEN."},
+            {"CI DISPIACE, DEVI ARRIVARE ALMENO", "TERZO PER POTER CONTINUARE."},
+            {"LO SIENTO, DEBES OBTENER LA TERCERA", "PLAZA O UNA MEJOR PARA CONTINUAR"},
+            {"TYVbRR, DU MaSTE Na TREDJE PLATS", "ELLER BbTTRE FcR ATT Fa FORTSbTTA"},
+            {"DESOLE, VOUS DEVEZ ARRIVER AU", "MOINS TROISIEME POUR CONTINUER"}};
+        static constexpr std::string_view choices[6][2] = {
+            {"RETRY", "QUIT"},       {"NOCHMAL", "BEENDEN"},     {"RIPROVA", "ESCI"},
+            {"REINTENTAR", "SALIR"}, {"NYTT FcRScK", "AVSLUTA"}, {"REESSAYER", "QUITTER"}};
+        auto& g = ctx_.menu_graphics;
+        auto& layer = g.panel_layer;
+        std::ranges::fill(layer, 0);
+        if (!renderer.configure(layer.data(), 320, 320, 200, 8) || !renderer.set_clip(0, 0, 320, 200))
             return false;
-        return draw(-1, 116, result.selection || !ctx_.game.championship_credits ? 4 : 3, "QUIT");
+        renderer.set_render_lookup(g.lookup.data());
+        gfx::MenuPanel panels[2];
+        for (int i : {0, 1}) {
+            if (!draw(-1, 40 + 15 * i, 8, reason[lang][i])) return false;
+            panels[i] = {50, i, ctx_.fonts.get_text_width(choices[lang][i], g.fonts[1]), 80, false};
+        }
+        if (!gfx::draw_menu_panels(layer, 320, g.panel_tiles, panels)) return false;
+        for (int i : {0, 1})
+            if (!draw(64, 92 + i * 19, i == result.selection ? 4 : 3, choices[lang][i])) return false;
+        for (int i = 0; i < credits; ++i)
+            renderer.draw_sprite(atlas, w.raster.credit, {(panels[0].width + 90 + 25 * i) * 256, 88 * 256});
+        for (int y = 30; y < 140; ++y)
+            for (int x = 0; x < 319; ++x) {
+                const auto i = 320 * y + x;
+                pixels[i] = w.raster.panel_lookup[256 * layer[i] + pixels[i]];
+            }
+        if (!renderer.configure(pixels.data(), 320, 320, 200, 8) || !renderer.set_clip(0, 0, 320, 200))
+            return false;
+        renderer.set_render_lookup(w.raster.panel_lookup.data());
+        return true;
     }
     if (!result.visible) return true;
     static constexpr std::string_view trackscore[] = {

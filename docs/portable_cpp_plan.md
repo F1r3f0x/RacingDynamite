@@ -1300,10 +1300,28 @@ source artwork at Windows draw positions. It also applies Windows
 rectangle coordinates to the portable layer and checks the resulting
 opaque pixels against the display. These checks exclude background-
 dependent shading and do not establish full Windows frame parity.
-The retry screen still needs the original artwork and translations.
 
 ```sh
 python ../run-build-scratch.py -- uv run --frozen python -B port/tests/replay_boards.py
+```
+
+#### Championship retries
+
+When neither local driver qualifies, the results show the top-three
+requirement and one tire per remaining credit. Use Up or Down to
+select Retry or Quit, then Return to confirm. With no credits left,
+the Game Over panel slides into view. Return takes you to the menu.
+
+The [retry test](../port/tests/replay_retry.py) injects fourth place
+after a menu launch and exercises both selections in six languages.
+It verifies the change in credit count after restarting, checks the
+exposed pixels and relative spacing of 12 tire icons, and compares
+opaque Game Over pixels at 15 Windows positions. The Windows test
+harness uses a fixed-width font, so this comparison leaves the first
+icon's absolute horizontal position unchecked.
+
+```sh
+python ../run-build-scratch.py -- uv run --frozen python -B port/tests/replay_retry.py
 ```
 
 #### Solo championship awards
