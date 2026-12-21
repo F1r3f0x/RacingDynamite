@@ -459,8 +459,23 @@ checks that pending PCM leaves the queue. SDL shares one stream for music
 and effects. DirectSound buffer selection, physical device latency and the
 missing sound card prompt remain unverified.
 
-The file-backed CD player supports track ranges and seeking. Physical disc
-eject and MCI text commands are outside that implementation.
+The [CD transport replay](../port/tests/replay_cd_transport.py) compares 191
+results with the Windows executable at the WinMM boundary. It covers packed
+and linear minute/second/frame conversions, formatting, the eight-track
+table, disc changes, mute requests, seeks, single tracks, ranges and the
+whole-disc command. The [C adapter](../port/cd_transport.py) builds the
+original command text and exposes frame numbers to the file backend. Linux
+receives numeric track positions directly. Device reply parsing is tested
+separately. The disc-change test compares only the minutes field.
+
+The [native audio tests](../port/tests/test_phase6_audio.cpp) check that menu
+mute preserves playback position and that unmuting matches uninterrupted
+FLAC playback. Track commands remain partial. The Linux engine rejects
+out-of-table endpoints and reports backend failures even when a Windows
+wrapper ignores the command result. Each table rebuild starts from the
+file's absolute lead-out. Whole-disc playback stops there and rejects a
+data track as its starting point. Physical disc eject, open and close
+semantics and partial WinMM status failures remain outside this comparison.
 
 ## Menu and track helpers
 

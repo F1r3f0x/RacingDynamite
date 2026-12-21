@@ -36,6 +36,7 @@ public:
     bool seek_cd_track(i32 track);
     bool play_cd_track(i32 track) { return play_cd_range(track, track); }
     bool play_cd_range(i32 first, i32 last);
+    bool play_whole_cd();
     void stop_cd();
     bool resume_cd();
 

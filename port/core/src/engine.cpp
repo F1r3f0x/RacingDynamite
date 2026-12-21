@@ -1,11 +1,17 @@
 #include "race/viewport.h"
 #include <rd/core/engine.hpp>
 #include <rd/core/audio/menu_audio.h>
+#include <rd/core/audio/cd_transport.h>
 #include <rd/core/gfx/transition.hpp>
 #include <algorithm>
 #include <rd/core/foundation/random.hpp>
 
 namespace rd {
+namespace {
+RdCdTable cd_table(CdState& cd) {
+    return {cd.track_count, cd.track_start_frames.data(), cd.track_lengths.data()};
+}
+} // namespace
 
 bool Engine::check_cd_media_present() {
     if (on_entry) on_entry("Audio_CheckCDMediaPresent", 0x00457b50);
@@ -15,13 +21,8 @@ bool Engine::check_cd_media_present() {
         return false;
     }
     ctx_.cd.media_present = 1;
-    const i32 total_len = cd->total_length_frames();
-    if (ctx_.cd.last_length_raw == total_len) {
-        ctx_.cd.disc_changed = 0;
-    } else {
-        ctx_.cd.disc_changed = 1;
-        ctx_.cd.last_length_raw = total_len;
-    }
+    // The original atoi stops at the first colon of the MSF length reply.
+    rd_cd_check_length(cd->total_length_frames() / 4500, &ctx_.cd.last_length_raw, &ctx_.cd.disc_changed);
     update_cd_position();
     return true;
 }
@@ -40,8 +41,8 @@ void Engine::update_cd_position() {
 
 bool Engine::seek_cd_track(i32 track) {
     auto* cd = ctx_.services.cd_audio;
-    if (!cd || track < 1 || track > ctx_.cd.track_count ||
-        !cd->seek_frame(ctx_.cd.track_start_frames[track]))
+    RdCdRequest request{};
+    if (!cd || !rd_cd_seek(cd_table(ctx_.cd), &request, track) || !cd->seek_frame(request.first))
         return false;
     update_cd_position();
     return true;
@@ -49,9 +50,22 @@ bool Engine::seek_cd_track(i32 track) {
 
 bool Engine::play_cd_range(i32 first, i32 last) {
     auto* cd = ctx_.services.cd_audio;
-    if (!cd || first < 1 || first > last || last > ctx_.cd.track_count) return false;
-    const auto end = ctx_.cd.track_start_frames[last + 1] - 1;
-    if (!cd->play_range(ctx_.cd.track_start_frames[first], end)) return false;
+    RdCdRequest request{};
+    auto table = cd_table(ctx_.cd);
+    const bool valid = first == last ? rd_cd_track(table, &request, first)
+                                     : rd_cd_range(table, &request, first, last);
+    if (!cd || !valid || !cd->play_range(request.first, request.last)) return false;
+    update_cd_position();
+    return true;
+}
+
+bool Engine::play_whole_cd() {
+    auto* cd = ctx_.services.cd_audio;
+    RdCdRequest request{};
+    if (!cd || !ctx_.cd.track_count || !rd_cd_whole(cd_table(ctx_.cd), &request)) return false;
+    // The file backend reports an absolute lead-out, including any lead-in.
+    if (!cd->play_range(request.first, std::min(request.last, cd->total_length_frames() - 1)))
+        return false;
     update_cd_position();
     return true;
 }
@@ -89,10 +103,11 @@ bool Engine::init_cd_tracks() {
             i64(info.start_frame) + info.length_frames > next.track_lengths[0])
             return false;
         next.track_start_frames[track] = info.start_frame;
-        next.track_lengths[track] = info.length_frames;
+        if (track > 1 && info.start_frame <= next.track_start_frames[track - 1]) return false;
     }
-    next.track_start_frames[0] = next.track_start_frames[1];
-    next.track_start_frames[count + 1] = next.track_lengths[0];
+    // Each file TOC supplies an absolute lead-out. Start slot zero at zero
+    // on every rebuild so reinitialization cannot add another lead-in.
+    rd_cd_finish_table(cd_table(next));
     ctx_.cd = next;
     return true;
 }
@@ -102,11 +117,15 @@ void Engine::update_menu_music(double delta) {
     const auto& menu = ctx_.menu;
     if (!ctx_.services.automatic_music || !ctx_.services.cd_audio ||
         menu.active_page == 24 || menu.active_page == 21 || ctx_.intro.elapsed) return;
-    if (!menu.values[11][0]) {
-        if (cd.is_playing) stop_cd();
-        cd.menu_mode = -99;
-        return;
+    // Menu_Tick mutes the drive without stopping the disc or resetting its poll timer.
+    const auto level = menu.values[11][0];
+    if (level != cd.applied_cd_level) {
+        cd.applied_cd_level = level;
+        rd_cd_set_audio(i32(level * 25.5), ctx_.services.cd_audio, [](void* device, i32 enabled) -> i32 {
+            return static_cast<hal::ICdAudio*>(device)->set_audio_enabled(enabled != 0);
+        });
     }
+    if (!level) return;
     // Menu_Tick includes a final fractional step, even for an integral delta.
     const int steps = 1 + int(delta);
     cd.menu_poll_ms += 27 * steps;
@@ -436,6 +455,8 @@ void Engine::shutdown() {
     ctx_.mixer = audio::AudioEngine{};
     ctx_.menu_samples.clear();
     stop_cd();
+    if (auto* cd = ctx_.services.cd_audio) cd->set_audio_enabled(true);
+    ctx_.cd.applied_cd_level = -99;
     ctx_.platform.native_stage = 2;
     ctx_.platform.shutdown_guard = 1;
     initialized_ = false;

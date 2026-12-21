@@ -320,7 +320,7 @@ struct CdState {
     i32 track_count = 0;
     i32 race_track = 0, last_check = 0;
     u32 paused_ms = 0;
-    i32 menu_mode = -99;
+    i32 menu_mode = -99, applied_cd_level = -99;
     u32 menu_poll_ms = 0;
     std::array<i32, kMaxSlots> track_start_frames{};
     std::array<i32, kMaxSlots> track_lengths{};

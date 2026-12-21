@@ -112,6 +112,10 @@ public:
     i32 current_frame() const noexcept override { return current_frame_; }
     i32 current_track() const noexcept override { return current_track_; }
     bool is_playing() const noexcept override { return playing_; }
+    bool set_audio_enabled(bool enabled) override {
+        audio_enabled_ = enabled;
+        return true;
+    }
     bool seek_frame(i32 frame) override;
     bool play_range(i32 first, i32 last_inclusive) override;
     bool resume() override;
@@ -125,6 +129,7 @@ private:
     i64 sample_ = 0, end_sample_ = 0;
     u32 phase_ = 0, rate_ = 0;
     bool select_track(i32 track);
+    bool audio_enabled_ = true;
     bool media_present_ = false;
     bool playing_ = false;
     i32 leadout_frame_ = 0;

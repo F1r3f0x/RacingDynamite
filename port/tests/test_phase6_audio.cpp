@@ -5,6 +5,7 @@
 #include <iostream>
 #include <rd/core/engine.hpp>
 #include <rd/core/audio/menu_audio.h>
+#include <rd/core/audio/cd_transport.h>
 #include <stdexcept>
 
 namespace {
@@ -266,6 +267,18 @@ void compare_disc(const std::filesystem::path& path) {
 }
 
 void cd_playback() {
+    {
+        headless::TocCdAudio audio;
+        audio.set_tracks({{1, false, {0, 2, 0}, 150, 2}, {2, false, {0, 2, 2}, 152, 2}}, 154);
+        EngineContext context;
+        context.services.cd_audio = &audio;
+        Engine player(context);
+        CHECK(player.init() && player.play_whole_cd());
+        std::array<i16, 4 * 1176> pcm{};
+        audio.mix_into(pcm, 44100);
+        CHECK(!audio.is_playing() && audio.current_frame() == 153 && audio.current_track() == 2);
+        player.shutdown();
+    }
     if (!std::filesystem::exists(toc)) return;
     headless::TocCdAudio cd;
     CHECK(cd.load_toc_json(toc));
@@ -325,6 +338,16 @@ void cd_playback() {
     for (std::size_t i = 0; i < split.size(); i += 514)
         cd.mix_into(std::span(split).subspan(i, std::min<std::size_t>(514, split.size() - i)), 48000);
     CHECK(!cd.is_playing() && whole == split);
+    // The drive keeps advancing across mute, including the fractional sample phase.
+    CHECK(cd.play_range(start, start + 74) && cd.set_audio_enabled(false));
+    std::ranges::fill(split, 123);
+    cd.mix_into(std::span(split).first(31022), 48000);
+    CHECK(cd.is_playing() && cd.current_frame() > start);
+    CHECK(std::ranges::all_of(std::span(split).first(31022), [](auto n) { return n == 123; }));
+    CHECK(cd.set_audio_enabled(true));
+    std::fill(split.begin() + 31022, split.end(), 0);
+    cd.mix_into(std::span(split).subspan(31022), 48000);
+    CHECK(std::equal(split.begin() + 31022, split.end(), whole.begin() + 31022));
     // Music adds to the effects bus without wrapping at either signed limit.
     CHECK(cd.play_range(start, start + 74));
     auto mixed = whole;
@@ -333,6 +356,24 @@ void cd_playback() {
     cd.mix_into(mixed, 48000);
     for (std::size_t i = 0; i < mixed.size(); ++i)
         CHECK(mixed[i] == (whole[i] > 0 ? 32767 : -32768));
+    headless::HeadlessInputSource input;
+    ctx.services.input = &input;
+    input.push_key({28, true});
+    CHECK(engine.tick() && ctx.menu.active_page == 23);
+    input.push_key({28, false});
+    ctx.menu.values[11][2] = 2;
+    CHECK(engine.tick() && ctx.cd.current_track == 2);
+    CHECK(cd.play_range(start, start + 74));
+    ctx.menu.values[11][0] = 0;
+    CHECK(engine.tick() && cd.is_playing());
+    std::ranges::fill(split, 0);
+    cd.mix_into(std::span(split).first(48000), 48000);
+    CHECK(std::ranges::all_of(split, [](auto n) { return !n; }));
+    const auto muted_frame = cd.current_frame();
+    ctx.menu.values[11][0] = 1;
+    CHECK(engine.tick() && cd.current_frame() == muted_frame);
+    cd.mix_into(std::span(split).subspan(48000), 48000);
+    CHECK(std::equal(split.begin() + 48000, split.end(), whole.begin() + 48000));
     engine.shutdown();
 }
 void adjust_loop() {
@@ -464,6 +505,52 @@ void bank_lifetime() {
 } // namespace
 
 int main(int argc, char** argv) {
+    if (argc == 2 && std::string_view(argv[1]) == "--cd-commands") {
+        i32 starts[10] = {0, 150, 25690, 48649, 80187, 102946, 123697, 145526, 170732};
+        i32 lengths[10] = {171784};
+        RdCdTable table{8, starts, lengths};
+        rd_cd_finish_table(table);
+        for (auto n : starts) std::cout << n << ' ';
+        for (auto n : lengths) std::cout << n << ' ';
+        std::cout << '\n';
+        // A shorter track distinguishes stored lengths from adjacent starts.
+        lengths[4] -= 150;
+        std::string op;
+        i32 a, b;
+        while (std::cin >> op >> a >> b) {
+            if (op == "length") {
+                i32 changed = -1;
+                rd_cd_check_length(a, &b, &changed);
+                std::cout << b << ' ' << changed << '\n';
+            } else if (op == "parse") {
+                std::string text;
+                std::cin >> text;
+                std::cout << rd_cd_parse_frames(text.c_str()) << ' ' << rd_cd_parse_packed(text.c_str()) << '\n';
+            } else if (op == "format") {
+                char text[] = "00/00/00!";
+                std::cout << rd_cd_format(a, text) << ' ';
+                std::cout.write(text, 9) << '\n';
+            } else if (op == "enable") {
+                struct Device { i32 value, success; } device{-1, !b};
+                auto apply = [](void* result, i32 on) -> i32 {
+                    auto& cd = *static_cast<Device*>(result);
+                    cd.value = on;
+                    return cd.success;
+                };
+                std::cout << rd_cd_set_audio(a, &device, apply) << ' ' << device.value << '\n';
+            } else {
+                RdCdRequest r{};
+                i32 ok;
+                if (op == "seek") ok = rd_cd_seek(table, &r, a);
+                else if (op == "play") ok = rd_cd_track(table, &r, a);
+                else if (op == "range") ok = rd_cd_range(table, &r, a, b);
+                else if (op == "whole") ok = rd_cd_whole(table, &r);
+                else return 1;
+                std::cout << ok << ' ' << r.first << ' ' << r.last << ' ' << r.command << '\n';
+            }
+        }
+        return 0;
+    }
     if (argc == 2 && std::string_view(argv[1]) == "--menu-audio") {
         auto submit = [](void*, const RdMenuRequest* r) -> i32 {
             std::cout << r->bank_index << ' ' << r->group_index << ' ' << r->sample_index << ' '

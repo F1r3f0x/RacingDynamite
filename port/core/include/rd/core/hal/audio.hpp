@@ -50,6 +50,7 @@ public:
     virtual i32 current_frame() const noexcept = 0;
     virtual i32 current_track() const noexcept = 0;
     virtual bool is_playing() const noexcept = 0;
+    virtual bool set_audio_enabled(bool enabled) = 0;
     virtual bool seek_frame(i32 frame) = 0;
     virtual bool play_range(i32 first, i32 last_inclusive) = 0;
     bool play_from_frame(i32 frame) { return play_range(frame, total_length_frames() - 1); }

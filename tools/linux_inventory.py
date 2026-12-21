@@ -156,24 +156,24 @@ REVIEWS = {
     'Audio_ShutdownDirectSound': ('partial', 'port/backends/sdl3/sdl_backend.cpp', 'sdl test_sdl.cpp'),
     'Audio_MixCallback': ('partial', 'port/backends/sdl3/sdl_backend.cpp', 'sdl test_sdl.cpp'),
     'Audio_IsCDPlaying': ('partial', 'engine.cpp', 'music'),
-    'Audio_CheckCDMediaPresent': ('partial', 'engine.cpp', 'music'),
-    'Audio_SeekCDTrack': ('partial', 'engine.cpp', 'music'),
-    'Audio_InitCDTracks': ('partial', 'engine.cpp', 'music'),
-    'Audio_PlayCDTrack': ('partial', 'engine.cpp', 'music'),
-    'Audio_PlayCDTrackRange': ('partial', 'engine.cpp', 'music'),
+    'Audio_CheckCDMediaPresent': ('partial', 'port/cd_transport.py', 'cd_transport music test_phase6_audio.cpp'),
+    'Audio_SeekCDTrack': ('partial', 'port/cd_transport.py', 'cd_transport music test_phase6_audio.cpp'),
+    'Audio_InitCDTracks': ('partial', 'port/cd_transport.py', 'cd_transport music test_phase6_audio.cpp'),
+    'Audio_PlayCDTrack': ('partial', 'port/cd_transport.py', 'cd_transport music test_phase6_audio.cpp'),
+    'Audio_PlayCDTrackRange': ('partial', 'port/cd_transport.py', 'cd_transport music test_phase6_audio.cpp'),
     'Audio_StopCD': ('partial', 'engine.cpp', 'music'),
     'Audio_ResumeCD': ('partial', 'engine.cpp', 'music'),
     'Audio_OpenCD': ('partial', 'port/backends/headless/cd_audio.cpp', 'music'),
-    'Audio_SeekCDFrame': ('partial', 'port/backends/headless/cd_audio.cpp', 'music'),
-    'Audio_PlayCDFrames': ('partial', 'port/backends/headless/cd_audio.cpp', 'music'),
-    'Audio_SetCDAudioEnabled': ('missing', 'port/backends/headless/cd_audio.cpp', ''),
-    'Audio_PlayWholeCD': ('missing', 'port/backends/headless/cd_audio.cpp', ''),
+    'Audio_SeekCDFrame': ('partial', 'port/cd_transport.py', 'cd_transport music test_phase6_audio.cpp'),
+    'Audio_PlayCDFrames': ('partial', 'port/cd_transport.py', 'cd_transport music test_phase6_audio.cpp'),
+    'Audio_SetCDAudioEnabled': ('verified', 'port/cd_transport.py', 'cd_transport music test_phase6_audio.cpp'),
+    'Audio_PlayWholeCD': ('partial', 'port/cd_transport.py', 'cd_transport music test_phase6_audio.cpp'),
     'Audio_NoopCD': ('missing', 'port/backends/headless/cd_audio.cpp', ''),
     'Audio_EjectCD': ('missing', 'port/backends/headless/cd_audio.cpp', ''),
     'Audio_CloseCD': ('missing', 'port/backends/headless/cd_audio.cpp', ''),
-    'Audio_ParseMSFFrames': ('unverified', 'port/core/include/rd/core/hal/audio.hpp', ''),
-    'Audio_ParseMSFPacked': ('missing', 'port/core/include/rd/core/hal/audio.hpp', ''),
-    'Audio_FormatMSF': ('missing', 'port/core/include/rd/core/hal/audio.hpp', ''),
+    'Audio_ParseMSFFrames': ('verified', 'port/cd_transport.py', 'cd_transport'),
+    'Audio_ParseMSFPacked': ('verified', 'port/cd_transport.py', 'cd_transport'),
+    'Audio_FormatMSF': ('verified', 'port/cd_transport.py', 'cd_transport'),
     'Audio_ComputeReciprocal32': ('partial', 'formats/audio_formats.cpp', 'test_phase4_formats.cpp'),
     'Audio_LoadPatSample': ('partial', 'formats/audio_formats.cpp', 'test_phase4_formats.cpp'),
     'Audio_LoadXiSample': ('partial', 'formats/audio_formats.cpp', 'test_phase4_formats.cpp'),
@@ -813,6 +813,7 @@ def inventory():
     from port.obstacle_math import FUNCTIONS as obstacle_math
     from port.ghost_capture import FUNCTIONS as ghost_capture
     from port.menu_session import FUNCTIONS as session
+    from port.cd_transport import FUNCTIONS as cd_transport
     from port.lightmap_c import FUNCTIONS as lightmap
     from port.menu_script import FUNCTIONS as script
     from port.menu_panels import FUNCTIONS as menu_panels
@@ -825,7 +826,7 @@ def inventory():
     extracted = preview.union({'Menu_PlaySound', 'Race_DrawPlayerHud', 'Race_InitHudAssets',
                                'Race_UpdateVehicleVisualEffects', 'Race_UpdateResultsUi', 'Race_DrawSpeedometer',
                                'Race_RenderViewportFrame', 'Race_ResetState'},
-                              session, script, lightmap, keyboard, banks, clocks, transitions,
+                              session, script, cd_transport, lightmap, keyboard, banks, clocks, transitions,
                               menu_panels, ghost_capture, obstacle_math, weather_c, pause_c)
     cmake = (ROOT / 'port/CMakeLists.txt').read_text()
     cmake_owners = re.findall(r'^\s*\.\./decomp/src/(\w+)\.c$', cmake, re.M)

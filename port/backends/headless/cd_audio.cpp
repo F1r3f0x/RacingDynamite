@@ -187,7 +187,7 @@ void TocCdAudio::mix_into(std::span<i16> stereo, u32 rate) {
     for (std::size_t i = 0; i < stereo.size(); i += 2) {
         const auto& track = tracks_[current_track_ - 1];
         const i64 offset = sample_ - track.start_frame * sector;
-        if (stream_) {
+        if (stream_ && audio_enabled_) {
             std::array<i16, 2> a{}, b{};
             if (!stream_->read(offset, a) || (phase_ && !stream_->read(offset + 1, b))) {
                 playing_ = false;
