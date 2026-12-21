@@ -1982,8 +1982,12 @@ files or restore settings while preserving the unlock words and language.
 The native implementation confines deletion to the selected profile.
 Run `python ../run-build-scratch.py -- uv run --frozen python -B port/tests/replay_profile.py`
 to check two native launches with an edited name, seeded progress, a retail ghost
-and damaged files. Earning and resetting ghosts across real races still needs
-a Windows session comparison.
+and damaged files. Run the same command with [replay_profile_reset.py](../port/tests/replay_profile_reset.py)
+to exercise both choices on each prompt through SDL under private Xwayland.
+The test compares restored settings with Windows and checks seven seeded
+ghost files, an unrelated file, repeated clearing and restart. Linux uses the
+original callback order with unlinkat in the selected ghost directory.
+Earning a new ghost through live driving still needs a Windows comparison.
 
 #### F12 race screenshots
 

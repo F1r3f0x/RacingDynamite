@@ -1,17 +1,18 @@
 #pragma once
 #include <rd/core/engine.hpp>
+#include <rd/core/input/menu_reset.h>
+#include <cerrno>
+#include <fcntl.h>
 #include <filesystem>
 #include <fstream>
+#include <system_error>
 #include <unistd.h>
 
 namespace rd::sdl {
 class Profile {
     using Path = std::filesystem::path;
     Path root_;
-    static constexpr const char* files[] = {"MOOSEJAW.GST", "GOLDRUSH.GST", "SNAKEISL.GST",
-                                             "LOSTRUIN.GST", "YODELPEA.GST", "CAPETHOR.GST",
-                                             "TOKYOBUL.GST"};
-    Path ghost(std::size_t i) const { return root_ / "GHOSTS" / files[i]; }
+    Path ghost(std::size_t i) const { return root_ / "GHOSTS" / rd_ghost_filename(i); }
 
     static std::vector<u8> read(const Path& path, std::size_t size) {
         std::ifstream input(path, std::ios::binary);
@@ -47,7 +48,7 @@ public:
         if (std::filesystem::exists(settings) &&
             !engine.context().menu.load_settings(read(settings, formats::kBtzFileSize)))
             throw std::runtime_error("Invalid settings " + settings.string());
-        for (std::size_t i = 0; i < std::size(files); ++i)
+        for (std::size_t i = 0; i < engine.best_trials().size(); ++i)
             if (std::filesystem::exists(ghost(i)) &&
                 !engine.import_best(i, read(ghost(i), formats::kGstFileSize)))
                 throw std::runtime_error("Invalid ghost " + ghost(i).string());
@@ -56,10 +57,25 @@ public:
     void store(Engine& engine, bool reset = false) const {
         if (root_.empty()) return;
         save(root_ / "IGN_WIN.BTZ", engine.context().menu.export_settings());
-        for (std::size_t i = 0; i < std::size(files); ++i) {
+        if (reset) {
+            // Pin the selected directory for all seven calls. Never follow a
+            // redirected GHOSTS directory or remove a directory as a save.
+            int dir = open((root_ / "GHOSTS").c_str(), O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC | O_PATH);
+            if (dir < 0) {
+                if (errno == ENOENT) return;
+                throw std::runtime_error("Cannot open profile ghost directory");
+            }
+            int failure = 0;
+            for (auto i : engine.context().menu.ghost_reset_order)
+                if (unlinkat(dir, rd_ghost_filename(i), 0) && errno != ENOENT && !failure)
+                    failure = errno;
+            close(dir);
+            if (failure) throw std::system_error(failure, std::generic_category(), "Cannot reset ghosts");
+            return;
+        }
+        for (std::size_t i = 0; i < engine.best_trials().size(); ++i) {
             const auto& best = engine.best_trials()[i];
-            if (reset) std::filesystem::remove(ghost(i));
-            else if (!best.records.empty()) save(ghost(i), formats::save_gst_ghost(best));
+            if (!best.records.empty()) save(ghost(i), formats::save_gst_ghost(best));
         }
     }
 };

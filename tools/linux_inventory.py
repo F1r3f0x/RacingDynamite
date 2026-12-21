@@ -801,8 +801,8 @@ REVIEWS = {
     'Race_RebuildHudAssets': ('partial', 'race/camera.cpp', 'video_modes display_keys sdl'),
     'Race_DrawPlayerHud': ('partial', 'race/hud.cpp', 'panels signs video_modes'),
     'Race_DrawSpeedometer': ('partial', 'race/hud.cpp', 'dial'),
-    'Menu_RestoreSettingsCallback': ('verified', 'port/menu_reset.py', 'menu reset'),
-    'Menu_ResetGhostsCallback': ('verified', 'port/menu_reset.py', 'menu reset'),
+    'Menu_RestoreSettingsCallback': ('verified', 'port/menu_reset.py', 'menu reset profile_reset'),
+    'Menu_ResetGhostsCallback': ('verified', 'port/menu_reset.py', 'menu reset profile_reset'),
 }
 
 
