@@ -65,6 +65,7 @@ Use `--intro` for the [six intro clips](docs/portable_cpp_plan.md#menu-intro-pla
 The [car selector](docs/portable_cpp_plan.md#car-selection-models) renders three rotating models.
 [Pursue mode](docs/portable_cpp_plan.md#pursue-eliminations) eliminates the last driver on each lap.
 [Race results](docs/portable_cpp_plan.md#local-race-results) include track times and championship points.
+Solo time trials retain faster ghosts for rematches. Use `--ghost-out FILE` to export a run.
 Use `--settings-out FILE` to save updated [Best Times](docs/portable_cpp_plan.md#best-times-after-a-race).
 Save the final [indexed frame](docs/portable_cpp_plan.md#indexed-menu-pages) with `--frame-out FILE.tga`.
 The headless build uses `pkg-config` with the `sndfile` and `nlohmann_json`

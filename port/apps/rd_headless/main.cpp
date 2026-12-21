@@ -296,7 +296,7 @@ int main(int argc, char** argv) {
         return 1;
     }
     if (!ghost_out.empty()) {
-        const auto bytes = ghost_in.empty() ? ctx.world.export_trial()
+        const auto bytes = ghost_in.empty() ? engine.export_trial()
                                             : rd::formats::save_gst_ghost(ctx.world.replay.ghost);
         if (bytes.empty()) {
             std::cerr << "No time-trial samples captured for ghost export\n";

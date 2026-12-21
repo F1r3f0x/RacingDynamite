@@ -13,6 +13,7 @@ public:
 
     bool init();
     bool tick();
+    std::vector<u8> export_trial() const;
     bool start_trial(std::span<const u8> bytes);
     bool start_replay(std::span<const u8> bytes, bool draw);
     void mix_audio(std::span<i16> interleaved_stereo);
@@ -31,6 +32,9 @@ public:
     bool resume_cd();
 
 private:
+    std::array<formats::GstGhost, 7> best_trials_{};
+    int last_saved_track_ = -1;
+    void finish_trial();
     bool draw_menu(u32 elapsed_ms);
     bool draw_menu_models(u32 elapsed_ms);
     bool update_intro(u32 elapsed_ms);

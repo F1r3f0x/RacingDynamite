@@ -448,6 +448,8 @@ struct RaceWorldState {
     void update_sounds(audio::AudioEngine& mixer);
     double attenuation(double x, double z, double primary_scale, double secondary_scale,
                        bool engine_voice = false) const;
+    formats::GstGhost record_trial() const;
+    bool beats_ghost(i32 best_centiseconds) const;
     std::vector<u8> export_trial() const;
     void update_standings(const formats::GstCaptureRecord* ghost = nullptr);
     i32 ghost_result = 0;

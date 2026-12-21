@@ -24,7 +24,7 @@ formats::GstCaptureRecord RacerState::capture_pose(u32 sections) const {
             i16(progress)};
 }
 
-std::vector<u8> RaceWorldState::export_trial() const {
+formats::GstGhost RaceWorldState::record_trial() const {
     if (replay.captured.empty() || players.empty() || racers.empty()) return {};
     formats::GstGhost recording;
     recording.car = i16(players.front().car_model_id);
@@ -36,7 +36,38 @@ std::vector<u8> RaceWorldState::export_trial() const {
     auto tail = recording.records.back();
     tail.progress = 0;
     recording.records.resize(formats::kGstRecordCount, tail);
+    return recording;
+}
+
+std::vector<u8> RaceWorldState::export_trial() const {
+    auto recording = record_trial();
+    if (recording.records.empty()) return {};
     return formats::save_gst_ghost(recording);
+}
+
+bool RaceWorldState::beats_ghost(i32 best_centiseconds) const {
+    // Race_CaptureGhostFrame disables saving when the write cursor wraps.
+    return settings.game_mode == 2 && settings.ghost_car_enabled && !replay.captured.empty() &&
+           replay.captured.size() < formats::kGstRecordCount && racers.size() == 1 &&
+           racers.front().has_quit_or_finished && best_centiseconds * 0.01 > racers.front().race_time_snapshot;
+}
+
+void Engine::finish_trial() {
+    const auto& w = ctx_.world;
+    if (w.settings.game_mode != 2) return;
+    auto& saved = best_trials_.at(w.track.index);
+    const auto& opponent = w.replay.opponent;
+    const int best = opponent.records.empty() ? 3000000 : opponent.centiseconds;
+    const int threshold = saved.records.empty() ? best : std::min(best, int(saved.centiseconds));
+    if (w.beats_ghost(threshold)) saved = w.record_trial();
+    last_saved_track_ = saved.records.empty() ? -1 : w.track.index;
+}
+
+std::vector<u8> Engine::export_trial() const {
+    // Keep diagnostic capture available during a live run, including at capacity.
+    if (!ctx_.world.replay.captured.empty()) return ctx_.world.export_trial();
+    if (last_saved_track_ < 0) return {};
+    return formats::save_gst_ghost(best_trials_[last_saved_track_]);
 }
 
 bool Engine::start_trial(std::span<const u8> bytes) {

@@ -19,6 +19,8 @@ bool Engine::start_race(const formats::BtzSettings& s) {
     auto& track = world.track;
     track.index = s.game_mode == 0 ? sequence[s.difficulty_tier * 7 + s.track_index] : s.track_index;
     track.name = names[track.index];
+    if (s.game_mode == 2 && s.num_racers == 1 && s.ghost_car_enabled)
+        world.replay.opponent = best_trials_[track.index];
     // Race_LoadSavedSettings copies controls only for local players.
     world.players.resize(s.num_racers);
     for (i32 i = 0; i < s.num_racers; ++i) {

@@ -101,6 +101,8 @@ bool Engine::init() {
     ctx_.game = GameCoreState{};
     ctx_.lisa.free_engine_memory();
     ctx_.world = RaceWorldState{};
+    best_trials_ = {};
+    last_saved_track_ = -1;
     ctx_.menu = MenuState{};
     ctx_.intro = {};
     ctx_.cd = CdState{};
@@ -187,6 +189,7 @@ bool Engine::tick() {
     if (ctx_.world.results.fade <= 0) {
         using Results = RaceWorldState::Results;
         auto exit = ctx_.world.results.exit;
+        finish_trial();
         if (!leave_race(exit != Results::quit, exit == Results::advance)) return false;
     }
     if (ctx_.game.menu_state == 1 && !ctx_.game.in_race) {

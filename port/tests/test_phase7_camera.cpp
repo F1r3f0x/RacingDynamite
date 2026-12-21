@@ -46,6 +46,53 @@ void dump() {
 }
 // Inject finishing places after the actual menu and track load. Exercise
 // the same hotkeys, score pages, countdown and scene teardown as live races.
+void trial_results() {
+    headless::FixedStepClock clock(16);
+    headless::HeadlessInputSource input;
+    headless::PosixCaseInsensitiveVfs files("build/port-assets/data");
+    EngineContext ctx;
+    ctx.services.clock = &clock;
+    ctx.services.vfs = &files;
+    ctx.services.input = &input;
+    Engine game(ctx);
+    check(game.init());
+    formats::GstGhost original;
+    original.centiseconds = 15000;
+    original.records.resize(formats::kGstRecordCount);
+    check(game.start_trial(formats::save_gst_ghost(original)));
+    auto ticks = [&](int count) {
+        for (int i = 0; i < count; ++i) {
+            check(game.tick());
+            clock.advance();
+        }
+    };
+    auto& w = ctx.world;
+    auto finish = [&](double seconds, u8 key) {
+        ticks(410);
+        check(!w.replay.captured.empty());
+        auto& car = w.racers.at(0);
+        car.has_quit_or_finished = car.finish_position = 1;
+        car.completed_laps = 3;
+        car.race_time_snapshot = seconds;
+        w.timing.finish = 119;
+        ticks(4);
+        check(w.results.page == 1);
+        input.push_key({key, true});
+        ticks(1);
+        input.push_key({key, false});
+        ticks(120);
+    };
+    finish(125.375, 21);
+    check(w.replay.opponent.centiseconds == 12537);
+    auto first = formats::save_gst_ghost(w.replay.opponent);
+    check(game.export_trial() == first);
+    finish(129, 21);
+    check(formats::save_gst_ghost(w.replay.opponent) == first);
+    finish(125.37, 49);
+    check(!ctx.game.in_race && ctx.game.menu_state && game.export_trial() == first);
+    game.shutdown();
+}
+
 void results() {
     headless::FixedStepClock clock(16);
     headless::HeadlessInputSource input;
@@ -123,7 +170,10 @@ void results() {
 } // namespace
 
 int main(int argc, char** argv) {
-    if (argc == 1) results();
+    if (argc == 1) {
+        results();
+        trial_results();
+    }
     if (argc == 2 && std::string_view(argv[1]) == "--finish-race") {
         headless::FixedStepClock clock(16);
         headless::HeadlessInputSource input;

@@ -58,6 +58,23 @@ void run(int scenario, bool dump) {
 }
 } // namespace
 int main(int argc, char** argv) {
+    if (argc == 2 && std::string_view(argv[1]) == "--save-trial") {
+        RaceWorldState w;
+        w.players.emplace_back();
+        w.players.front().car_model_id = 9;
+        w.players.front().driver_name = {'A', 'B', 'C'};
+        auto& car = w.racers.emplace_back();
+        car.has_quit_or_finished = 1;
+        int best, count;
+        if (!(std::cin >> w.settings.game_mode >> w.settings.ghost_car_enabled >> w.track.index >>
+              best >> car.race_time_snapshot >> count)) return 1;
+        w.replay.captured.assign(count, {123, -4, 17, 91, -31, 35, 65});
+        if (w.beats_ghost(best)) {
+            auto data = w.export_trial();
+            std::cout.write(reinterpret_cast<const char*>(data.data()), data.size());
+        }
+        return 0;
+    }
     if (argc == 2 && std::string_view(argv[1]) == "--records") {
         int track, split, cpu;
         while (std::cin >> track >> split >> cpu) {

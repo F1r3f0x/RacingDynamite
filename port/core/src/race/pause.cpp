@@ -40,7 +40,10 @@ bool Engine::leave_race(bool restart, bool advance) {
         if (!start_race(settings)) return false;
         ctx_.game.championship_credits = credits;
         ctx_.world.results.scores = scores;
-        ctx_.world.replay.opponent = std::move(opponent);
+        const auto& saved = ctx_.world.replay.opponent;
+        if (saved.records.empty() ||
+            (!opponent.records.empty() && opponent.centiseconds < saved.centiseconds))
+            ctx_.world.replay.opponent = std::move(opponent);
     } else {
         w = {};
         ctx_.game.main_state = 1;

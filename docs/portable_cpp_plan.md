@@ -822,8 +822,26 @@ and refusal to overwrite an existing recording.
 Explicit export accepts partial trials for debugging. It uses elapsed
 race time in centiseconds, repeats the final pose with zero progress
 through record 21,600 and retains the two zero padding bytes. Capture
-stops at capacity. Empty runs produce an error. Automatic best-time
-selection and saving from the results screen remain open.
+stops at capacity. Empty runs produce an error.
+
+At the end of the results fade, a solo trial with ghosts enabled retains
+a run that beats the rival and any earlier session best for that track.
+Reaching 21,600 samples disables automatic saving. A rematch loads the
+winning ghost. After quitting to the menu, `--ghost-out FILE` exports the
+retained run for the last completed trial. While a new run has samples,
+the same option exports the live capture. Session records stay in memory
+unless explicitly exported. No input file is overwritten.
+
+The [save comparison](../port/tests/replay_save_trial.py) runs the Windows
+save routine with a fresh capture buffer and the 53-bit precision setting.
+It checks eight decisions including equality, a signed time and capacity,
+and compares every byte of each file written. The camera test injects
+three finishes to check a faster rematch, slower run, tie and menu exit.
+
+```sh
+python ../run-build-scratch.py -- uv run --frozen python -B port/tests/replay_save_trial.py
+python ../run-build-scratch.py -- port/build-san/rd_camera_tests
+```
 
 #### Computer drivers
 
