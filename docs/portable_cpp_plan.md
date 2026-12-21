@@ -345,6 +345,49 @@ remain open for Phase 7. Physical device acquisition belongs to the SDL backend.
 - Port `game_state`, `menu` (including `.CDP` video decoder and explicit `MenuState::numeric_cache`), `track_placements`, `track_spline_load`, `pos_animation`, `weather_init`, all 30 `race_*` modules, `.GST` ghost load/save, and the inverted main loop (`NullNetworkTransport` for offline play).
 - **Exit Gate**: `rd_headless` boots `build/port-assets/`, navigates menus, runs full races, replays original `.GST` ghosts, and passes `port_trace.py diff` + [`tools/port_ghost_diff.py`](../tools/port_ghost_diff.py) with zero ASan/UBSan findings.
 
+#### Full headless races
+
+The [full race replay](../port/tests/replay_full_races.py) starts
+`rd_headless` at the menu for the Canada championship opener and each
+of the seven single races. `--auto-drive` assigns player one the normal
+AI controller after the roster loads. It leaves lap gates, collisions,
+physics, standings and finish timing active. `--until-results` includes
+the first results frame in the trace, then stops. It returns an error if
+the run ends earlier. Its default limit is 25,000 ticks. Use `--ticks`
+to choose another limit. Neither option accepts a ghost playback input.
+
+The replay checks the selected mode, track, countdown, three lap changes,
+finish delay, rank, changing viewport hashes and a results screenshot.
+It also checks the championship WAV duration and audio activity mid-race.
+The trace reports mode under `race_setup`, the finish timer under
+`race_clock` and recoveries per car. These are portable integration
+checks. Only the startup trace and individual Windows replays below
+compare with the original executable.
+
+Run the three headless checks together from the repository root.
+
+```sh
+python ../run-build-scratch.py -- sh -ec '
+  python port/configure_ninja.py --cxx clang++
+  ninja -C port/build-san -j6 rd_headless
+  export UBSAN_OPTIONS=halt_on_error=1
+  uv run --frozen python -B port/tests/replay_startup.py
+  uv run --frozen python -B port/tests/replay_full_races.py
+  uv run --frozen python -B port/tests/replay_ghost.py --render
+'
+```
+
+For just the championship opener, run
+
+```sh
+python ../run-build-scratch.py -- sh -ec '
+  port/build-san/rd_headless --auto-drive --until-results \
+    --tap 28 --tap 28 --tap 28 --tap 28 \
+    --trace-out "$RACING_BUILD_SCRATCH/race.ndjson"
+  tail -1 "$RACING_BUILD_SCRATCH/race.ndjson"
+'
+```
+
 #### Startup trace comparison
 
 The [startup comparison](../port/tests/replay_startup.py) reads the frame

@@ -1,0 +1,77 @@
+"""Drive rd_headless from the menus through the first results frame on each course."""
+import json
+import os
+from pathlib import Path
+import subprocess
+import tempfile
+import wave
+
+from replay_driving import BINARY, ROOT, ENTER, DOWN, RIGHT
+from replay_race_start import TRACKS
+
+
+def race(folder, track, championship=False):
+    trace = folder / 'race.ndjson'
+    frame = folder / 'results.tga'
+    audio = folder / 'race.wav'
+    keys = ([ENTER]*4 if championship else
+            [ENTER, ENTER, DOWN, ENTER, RIGHT, ENTER] + [DOWN]*track + [ENTER])
+    args = [BINARY, '--assets', ROOT/'build/port-assets', '--auto-drive', '--until-results',
+            '--trace-out', trace, '--frame-out', frame]
+    if championship:
+        args.extend(['--wav-out', audio])
+    for key in keys:
+        args.extend(['--tap', str(key)])
+    subprocess.run(args, check=True)
+    gates = []
+    seen_menu = countdown = racing = False
+    hashes = set()
+    result = None
+    with trace.open() as rows:
+        for tick, line in enumerate(rows):
+            row = json.loads(line)
+            assert row['tick'] == tick and result is None
+            seen_menu |= bool(row['scalars']['g_gameMenuState'])
+            if 'race_clock' not in row:
+                continue
+            setup = row['race_setup']
+            assert (setup['track'], setup['name'], setup['mode']) == (track, TRACKS[track], int(not championship))
+            assert setup['players'][0]['controller'] == 1
+            clock = row['race_clock']
+            countdown |= clock['countdown'] > 0
+            racing |= clock['countdown'] < 0 and clock['physics_steps'] > 0
+            car = row['racers'][0]
+            if car['laps'] != len(gates):
+                assert racing and car['laps'] == len(gates)+1 and not car['lap_gate'], (tick, car)
+                gates.append(tick)
+            hashes.update(row.get('view_hashes', []))
+            if 'results' in row:
+                assert row['results']['page'] == 1 and clock['finish'] >= 120
+                assert 1 <= car['finish_position'] <= len(row['racers'])
+                result = tick
+    assert seen_menu and countdown and racing and result and len(gates) == 3
+    assert result > gates[-1] and len(hashes) > 100 and frame.stat().st_size > 18
+    if championship:
+        with wave.open(str(audio), 'rb') as wav:
+            assert wav.getnchannels() == 2 and wav.getframerate() == 44100
+            assert wav.getnframes() == (result+1)*16*44100//1000
+            wav.setpos(wav.getnframes()//2)
+            assert any(wav.readframes(44100))
+    print('Championship' if championship else 'Single', TRACKS[track], 'laps', gates,
+          'results', result, 'rank', car['finish_position'], 'resets', car['recoveries'])
+
+
+def main():
+    short = subprocess.run([BINARY, '--until-results', '--ticks', '2'], capture_output=True)
+    assert short.returncode == 1 and b'Race results not reached' in short.stderr
+    for flag in ('--ghost-in', '--race-ghost'):
+        for option in ('--auto-drive', '--until-results'):
+            conflict = subprocess.run([BINARY, option, flag, 'unused'], capture_output=True)
+            assert conflict.returncode == 2 and b'menu' in conflict.stderr
+    for index in range(len(TRACKS)+1):
+        with tempfile.TemporaryDirectory(dir=os.environ['RACING_BUILD_SCRATCH']) as folder:
+            race(Path(folder), max(0, index-1), championship=index == 0)
+
+
+if __name__ == '__main__':
+    main()

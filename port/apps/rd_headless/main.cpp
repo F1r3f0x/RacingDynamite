@@ -58,6 +58,7 @@ int main(int argc, char** argv) {
     rd::u64 max_ticks = 6;
     bool serve_once = false;
     bool explicit_ticks = false;
+    bool auto_drive = false, until_results = false;
     std::vector<rd::u8> taps;
     struct Hold {
         rd::u8 scan;
@@ -77,6 +78,10 @@ int main(int argc, char** argv) {
             frame_out = argv[++i];
         } else if (arg == "--no-music") {
             automatic_music = false;
+        } else if (arg == "--auto-drive") {
+            auto_drive = true;
+        } else if (arg == "--until-results") {
+            until_results = true;
         } else if (arg == "--intro") {
             intro = true;
         } else if (arg == "--render-ghost") {
@@ -130,19 +135,24 @@ int main(int argc, char** argv) {
         } else if (arg == "--serve-once") {
             serve_once = true;
         } else {
-            std::cerr << "Usage: rd_headless --startup-trace DIR < inputs.json\n       rd_headless [--assets DIR] [--ticks N] [--tap SCAN]... [--hold SCAN BEGIN END]... [--trace-out FILE] [--frame-out TGA] "
+            std::cerr << "Usage: rd_headless --startup-trace DIR < inputs.json\n       rd_headless [--assets DIR] [--ticks N] [--auto-drive] [--until-results] [--tap SCAN]... [--hold SCAN BEGIN END]... [--trace-out FILE] [--frame-out TGA] "
                          "[--ghost-in FILE | --race-ghost FILE] [--ghost-out FILE] [--render-ghost] [--intro] [--settings-in FILE] [--settings-out FILE] "
                          "[--cd-track N] [--no-music] [--wav-out FILE] [--debug-socket SOCK] [--serve-once]\n";
             return 2;
         }
     }
 
+    if ((auto_drive || until_results) && (!ghost_in.empty() || !race_ghost.empty())) {
+        std::cerr << "Auto driving and results stops require a race launched from the menu\n";
+        return 2;
+    }
     if (intro && (!ghost_in.empty() || !race_ghost.empty())) {
         std::cerr << "Intro playback requires the menu path\n";
         return 1;
     }
     if (intro && taps.empty()) taps.push_back(28);
-    if (intro && !explicit_ticks) max_ticks = 2350;
+    if (until_results && !explicit_ticks) max_ticks = 25000;
+    else if (intro && !explicit_ticks) max_ticks = 2350;
     else if (!explicit_ticks && !taps.empty()) max_ticks = 2 * taps.size();
     for (const auto& h : holds) {
         if (!explicit_ticks && h.end > max_ticks) max_ticks = h.end;
@@ -280,6 +290,9 @@ int main(int argc, char** argv) {
         for (const auto& h : holds)
             if (h.end == t) change(h.scan, false);
         if (!engine.tick()) break;
+        // Use the normal computer driver from roster publication through grid setup.
+        if (auto_drive && ctx.game.race_load_stage == 1)
+            ctx.world.players.at(0).controller_kind = 1;
         if (trace_file.is_open()) {
             trace_file << ctx.to_trace_json(t, "Engine_Tick", clock.monotonic_ms()) << '\n';
         }
@@ -291,6 +304,7 @@ int main(int argc, char** argv) {
             if (ctx.services.audio) audio.submit_pcm_s16(pcm);
             if (audio.failed()) break;
         }
+        if (until_results && ctx.world.results.page) break;
         clock.advance();
     }
 
@@ -300,6 +314,10 @@ int main(int argc, char** argv) {
     }
     if (!audio.close()) {
         std::cerr << "Failed to write WAV output\n";
+        return 1;
+    }
+    if (until_results && !ctx.world.results.page) {
+        std::cerr << "Race results not reached before the run ended\n";
         return 1;
     }
     if (!ghost_out.empty()) {

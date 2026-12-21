@@ -101,6 +101,7 @@ std::string EngineContext::to_trace_json(u64 tick, std::string_view site, u64 el
     }
     if (world.track.index >= 0) {
         os << ",\"race_setup\":{\"track\":" << world.track.index
+           << ",\"mode\":" << world.settings.game_mode
            << ",\"name\":\"" << world.track.name << "\",\"placements\":" << world.track.placements.object_count
            << ",\"scene_objects\":" << world.scene.object_count
            << ",\"checkpoints\":" << world.scene.checkpoints.size()
@@ -143,6 +144,8 @@ std::string EngineContext::to_trace_json(u64 tick, std::string_view site, u64 el
         write_f64(os, t.seconds);
         os << ",\"elapsed\":";
         write_f64(os, t.elapsed);
+        os << ",\"finish\":";
+        write_f64(os, t.finish);
         os << ",\"updates\":" << t.updates
            << ",\"physics_steps\":" << t.physics_steps
            << ",\"captured\":" << world.replay.captured.size()
@@ -234,7 +237,8 @@ std::string EngineContext::to_trace_json(u64 tick, std::string_view site, u64 el
                 os << ",\"wall_contacts\":" << world.physics[i].wall_contacts
                    << ",\"wall_impact\":";
                 write_f64(os, world.physics[i].last_wall_impact);
-                os << ",\"finish_position\":" << r.finish_position;
+                os << ",\"finish_position\":" << r.finish_position
+                   << ",\"recoveries\":" << r.recoveries;
                 if (world.settings.game_mode == 3)
                     os << ",\"eliminated\":" << r.eliminated;
                 const auto& vehicle = world.scene.vehicles.at(i);
