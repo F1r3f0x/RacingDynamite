@@ -53,7 +53,10 @@ void Engine::finish_trial() {
     const auto& opponent = w.replay.opponent;
     const int best = opponent.records.empty() ? 3000000 : opponent.centiseconds;
     const int threshold = saved.records.empty() ? best : std::min(best, int(saved.centiseconds));
-    if (w.beats_ghost(threshold)) saved = w.record_trial();
+    if (w.beats_ghost(threshold)) {
+        saved = w.record_trial();
+        if (on_best_trial) on_best_trial(saved);
+    }
     last_saved_track_ = saved.records.empty() ? -1 : w.track.index;
 }
 

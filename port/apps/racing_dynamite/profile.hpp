@@ -71,12 +71,14 @@ public:
                     failure = errno;
             close(dir);
             if (failure) throw std::system_error(failure, std::generic_category(), "Cannot reset ghosts");
-            return;
         }
-        for (std::size_t i = 0; i < engine.best_trials().size(); ++i) {
-            const auto& best = engine.best_trials()[i];
-            if (!best.records.empty()) save(ghost(i), formats::save_gst_ghost(best));
-        }
+    }
+
+    void save_trial(const formats::GstGhost& best) const {
+        if (root_.empty()) return;
+        if (best.track < 0 || best.track >= 7 || best.records.size() != formats::kGstRecordCount)
+            throw std::runtime_error("Invalid time trial recording");
+        save(ghost(best.track), formats::save_gst_ghost(best));
     }
 };
 } // namespace rd::sdl

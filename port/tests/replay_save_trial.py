@@ -12,7 +12,8 @@ from ghost_save.run import Save, ENTRY, TRACK, IMAGE, SIZE
 class CaptureBuffer:
     """Seed the original routine with a fresh zero-filled live capture buffer."""
 
-    def __init__(self, vm):
+    def __init__(self, vm, records=None):
+        self.records = records
         self.vm = vm
         self.uc = vm.uc
         self.write = vm.write
@@ -20,7 +21,9 @@ class CaptureBuffer:
     def reset(self):
         self.vm.reset()
         record = struct.pack('<7h', 123, -4, 17, 91, -31, 35, 65)
-        self.write(TRACK, record * self.count + bytes(14 * (21600 - self.count)))
+        capture = self.records if self.records is not None else record * self.count
+        assert len(capture) == 14 * self.count
+        self.write(TRACK, capture + bytes(14 * (21600 - self.count)))
 
 
 def main():

@@ -89,6 +89,7 @@ int run(int argc, char** argv) {
     };
     rd::sdl::Profile profile(profile_path);
     profile.load(engine);
+    engine.on_best_trial = [&](const auto& best) { profile.save_trial(best); };
     ctx.intro.requested = intro && ghost.empty();
     if (!ghost.empty()) {
         std::ifstream file(ghost, std::ios::binary);

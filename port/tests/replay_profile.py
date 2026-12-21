@@ -1,10 +1,12 @@
 """Exercise native SDL save and restart with an isolated profile."""
 import os
 from pathlib import Path
+import struct
 import subprocess
 import tempfile
 
 from replay_driving import ROOT, BINARY, ENTER, DOWN
+from replay_save_trial import CaptureBuffer, Save, ENTRY, IMAGE, SIZE
 
 
 def check(folder):
@@ -33,9 +35,11 @@ def check(folder):
     ghost.parent.mkdir()
     original = (ROOT / 'build/ghosts/original/MOOSEJAW.GST').read_bytes()
     ghost.write_bytes(original)
+    os.utime(ghost, (100, 100))
     for _ in range(2):
         run()
         assert settings.read_bytes() == image and ghost.read_bytes() == original
+        assert ghost.stat().st_mtime == 100
     invalid = bytearray(original)
     invalid[2] = 1
     ghost.write_bytes(invalid)
@@ -47,6 +51,44 @@ def check(folder):
     print('Native profile restart, edited name, unlock tier, original ghost and invalid files passed.')
 
 
+def completion(folder):
+    binary = ROOT / 'port/build-san/rd_sdl_tests'
+    env = dict(os.environ, SDL_VIDEO_DRIVER='dummy', SDL_AUDIO_DRIVER='dummy')
+    target = folder / 'GHOSTS/MOOSEJAW.GST'
+    other = folder / 'GHOSTS/GOLDRUSH.GST'
+    other.parent.mkdir(parents=True)
+    original = bytearray((ROOT / 'build/ghosts/original/MOOSEJAW.GST').read_bytes())
+    original[2] = 1
+    other.write_bytes(original)
+    os.utime(other, (100, 100))
+    oracle = Save()
+    records = b''.join(struct.pack('<7h', i * 3, -4, 17, 91, 31, 35, i) for i in range(97))
+    vm = CaptureBuffer(oracle.engine(None), records)
+    vm.count = 97
+
+    def run(seconds, finished=True):
+        subprocess.run([binary, '--trial-profile', folder, str(seconds), str(int(finished))],
+                       env=env, check=True)
+        assert other.stat().st_mtime == 100 and other.read_bytes() == original
+
+    run(100, False)
+    assert not target.exists()
+    best = 3000000
+    for seconds, improves in [(125.375, True), (125.37, False), (130, False), (105.25, True)]:
+        oracle.observe(vm, ENTRY, mode=2, best=best, time=seconds, track=0, index=vm.count, cw=0x27f)
+        run(seconds)
+        assert any(call[0] == '_File_Write' for call in oracle.calls) == improves
+        if improves:
+            expected = bytes(vm.uc.mem_read(IMAGE, SIZE))
+            best = int.from_bytes(expected[4:6], 'little', signed=True)
+            os.utime(target, (100, 100))
+        else:
+            assert target.stat().st_mtime == 100
+        assert target.read_bytes() == expected
+    print('Native trial exit, restart, tie, slower time and replacement matched Windows writes')
+
+
 if __name__ == '__main__':
     with tempfile.TemporaryDirectory(dir=os.environ['RACING_BUILD_SCRATCH']) as folder:
         check(Path(folder))
+        completion(Path(folder) / "trial")

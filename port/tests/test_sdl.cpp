@@ -1,4 +1,5 @@
 #include "sdl_backend.hpp"
+#include "../apps/racing_dynamite/profile.hpp"
 #include <rd/core/engine.hpp>
 #include <source_location>
 #include <stdexcept>
@@ -6,6 +7,44 @@
 namespace {
 void check(bool ok, std::source_location where = std::source_location::current()) {
     if (!ok) throw std::runtime_error(std::to_string(where.line()) + " " + SDL_GetError());
+}
+
+// Seed just the last frame of a trial. Exercise the production fade exit,
+// file writer and subsequent reload without simulating the drive here.
+void trial(const char* path, double seconds, bool finished) {
+    rd::sdl::Profile profile(path);
+    rd::EngineContext ctx;
+    rd::Engine engine(ctx);
+    check(engine.init());
+    profile.load(engine);
+    engine.on_best_trial = [&](const auto& best) { profile.save_trial(best); };
+    auto& w = ctx.world;
+    w.settings.game_mode = 2;
+    w.settings.ghost_car_enabled = 1;
+    w.track.index = 0;
+    w.replay.opponent = engine.best_trials()[0];
+    auto& player = w.players.emplace_back();
+    player.car_model_id = 9;
+    player.driver_name = {'A', 'B', 'C'};
+    auto& car = w.racers.emplace_back();
+    car.pos_y = -4;
+    car.pos_z = 25617;
+    car.pitch = 91. / 1024;
+    car.yaw = 31. / 1024;
+    car.roll = 35. / 1024;
+    car.lap_gate = 1;
+    for (int i = 0; i < 97; ++i) {
+        car.pos_x = 25600 + i * 3;
+        car.road_section_index = i;
+        w.replay.capture(car, 179, i / 72., false);
+    }
+    car.has_quit_or_finished = finished;
+    car.race_time_snapshot = seconds;
+    w.results.exit = rd::RaceWorldState::Results::quit;
+    w.results.fade = 0;
+    check(engine.tick());
+    check(ctx.world.racers.empty());
+    profile.store(engine);
 }
 
 void test() {
@@ -98,9 +137,12 @@ void test() {
 }
 } // namespace
 
-int main() {
+int main(int argc, char** argv) {
     SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1");
     check(SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_GAMEPAD));
-    test();
+    if (argc == 5 && std::string_view(argv[1]) == "--trial-profile")
+        trial(argv[2], std::stod(argv[3]), std::stoi(argv[4]) != 0);
+    else
+        test();
     SDL_Quit();
 }

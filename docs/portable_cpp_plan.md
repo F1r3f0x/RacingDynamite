@@ -1973,8 +1973,10 @@ The [native application](../port/apps/racing_dynamite/main.cpp) uses SDL's
 per-user preference directory for RacingDynamite. Use `--profile DIR` to
 choose a separate save directory. Bounded runs and explicit ghost playback
 only use a profile when given that option. The [profile](../port/apps/racing_dynamite/profile.hpp)
-loads IGN_WIN.BTZ and seven optional GHOSTS files at startup, then replaces
-each file atomically on return from a race or clean exit. Invalid inputs
+loads IGN_WIN.BTZ and seven optional GHOSTS files at startup. It saves settings
+atomically on return from a race or clean exit. A new best time triggers a
+separate atomic write at the end of the fade, including on immediate retry.
+Ordinary settings saves leave all existing ghost files untouched. Invalid inputs
 stop startup before writing. Keep separate profiles for simultaneous sessions.
 
 [Windows reset callbacks](../decomp/src/menu.c#L1180) clear the seven ghost
@@ -1982,7 +1984,9 @@ files or restore settings while preserving the unlock words and language.
 The native implementation confines deletion to the selected profile.
 Run `python ../run-build-scratch.py -- uv run --frozen python -B port/tests/replay_profile.py`
 to check two native launches with an edited name, seeded progress, a retail ghost
-and damaged files. Run the same command with [replay_profile_reset.py](../port/tests/replay_profile_reset.py)
+and damaged files. This also checks a seeded trial finish with 97 poses,
+compares the complete file with Windows, and checks timestamps across a tie,
+a slower time and an improvement. Run the same command with [replay_profile_reset.py](../port/tests/replay_profile_reset.py)
 to exercise both choices on each prompt through SDL under private Xwayland.
 The test compares restored settings with Windows and checks seven seeded
 ghost files, an unrelated file, repeated clearing and restart. Linux uses the

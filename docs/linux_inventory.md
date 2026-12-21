@@ -305,7 +305,7 @@ below separate from whole-function credit.
 | 7 | Time trial recording | Partial | race/replay.cpp | Capture verified. A 134-sample live run survives a complete GST round trip. Compare a finished run, automatic save and next opponent with Windows. |
 | 7 | Network play | Missing | NullNetworkTransport | Implement host, join, race, disconnect and compare two clients |
 | 8 | F12 screenshots | Partial | port/apps/racing_dynamite/main.cpp | screenshot and sdl --display-keys compare all bytes at three resolutions with the Windows writer. Linux saves in the profile directory and skips occupied names. |
-| 8 | Native profile and ghost restart | Partial | apps/racing_dynamite/main.cpp | profile checks edited name, seeded tier and original ghost. profile_reset checks seven deletions, repeat reset, an unrelated file and restart. Earn records and ghosts through live driving |
+| 8 | Native profile and ghost restart | Partial | apps/racing_dynamite/main.cpp | profile checks edited name, seeded tier, original ghost and Windows file bytes after seeded finishes. It checks that tied and slower runs leave timestamps unchanged. profile_reset checks seven deletions, repeat reset, an unrelated file and restart. Earn records and ghosts through live driving |
 | 8 | Native window, input and audio | Partial | backends/sdl3 | sdl, joystick, menu_joystick, music, sound. Compare presentation, controller handling and mixed output |
 
 ## Completion evidence
