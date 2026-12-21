@@ -62,6 +62,7 @@ def reference(pe, taps):
     cpu.hook_add(UC_HOOK_CODE, record, begin=0x900101, end=0x900105)
     # Fresh settings for the numeric items encountered during the paths.
     cpu.mem_write(0x4bf5c8, words(1))
+    cpu.mem_write(0x4bf5e8, words(1))
     cpu.mem_write(0x4bf683, words(3))
     cpu.mem_write(0x4bf693, words(1, 1))
     for index, defaults in [(11, [1, 10, 0]), (9, [0, 1, 1])]:

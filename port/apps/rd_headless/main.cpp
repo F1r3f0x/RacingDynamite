@@ -2,6 +2,7 @@
 
 #include <array>
 #include <charconv>
+#include <cstdio>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
@@ -44,7 +45,7 @@ class AudioOutput final : public rd::hal::IAudioOutput {
 
 int main(int argc, char** argv) {
     std::filesystem::path assets_dir = "build/port-assets";
-    std::filesystem::path trace_out, wav_out;
+    std::filesystem::path trace_out, wav_out, settings_in, settings_out;
     int cd_track = 0;
     std::filesystem::path debug_socket;
     rd::u64 max_ticks = 6;
@@ -77,6 +78,10 @@ int main(int argc, char** argv) {
                 std::cerr << "Invalid CD track number\n";
                 return 2;
             }
+        } else if (arg == "--settings-in" && i + 1 < argc) {
+            settings_in = argv[++i];
+        } else if (arg == "--settings-out" && i + 1 < argc) {
+            settings_out = argv[++i];
         } else if (arg == "--wav-out" && i + 1 < argc) {
             wav_out = argv[++i];
         } else if (arg == "--trace-out" && i + 1 < argc) {
@@ -87,6 +92,7 @@ int main(int argc, char** argv) {
             serve_once = true;
         } else {
             std::cerr << "Usage: rd_headless [--assets DIR] [--ticks N] [--tap SCAN]... [--trace-out FILE] "
+                         "[--settings-in FILE] [--settings-out FILE] "
                          "[--cd-track N] [--wav-out FILE] [--debug-socket SOCK] [--serve-once]\n";
             return 2;
         }
@@ -119,8 +125,29 @@ int main(int argc, char** argv) {
     ctx.services.network = &net;
 
     rd::Engine engine(ctx);
+    if (!engine.init()) {
+        std::cerr << "Engine init failed\n";
+        return 1;
+    }
+
+    if (!settings_in.empty()) {
+        rd::MenuState::SettingsImage bytes{};
+        std::ifstream file(settings_in, std::ios::binary);
+        if (!file.read(reinterpret_cast<char*>(bytes.data()), bytes.size()) ||
+            file.peek() != std::char_traits<char>::eof() || !ctx.menu.load_settings(bytes)) {
+            std::cerr << "Invalid or unreadable version 30 settings file\n";
+            return 1;
+        }
+    }
     std::ofstream trace_file;
     if (!trace_out.empty()) {
+        std::error_code ec;
+        if ((!settings_in.empty() && std::filesystem::equivalent(settings_in, trace_out, ec)) ||
+            (!settings_out.empty() && (trace_out == settings_out ||
+                                       std::filesystem::equivalent(settings_out, trace_out, ec)))) {
+            std::cerr << "Trace and settings files must be distinct\n";
+            return 2;
+        }
         if (!trace_out.parent_path().empty()) {
             std::filesystem::create_directories(trace_out.parent_path());
         }
@@ -129,11 +156,6 @@ int main(int argc, char** argv) {
             std::cerr << "Failed to open trace output: " << trace_out << "\n";
             return 1;
         }
-    }
-
-    if (!engine.init()) {
-        std::cerr << "Engine init failed\n";
-        return 1;
     }
 
     if (cd_track && !engine.play_cd_track(cd_track)) {
@@ -167,6 +189,19 @@ int main(int argc, char** argv) {
     if (!audio.close()) {
         std::cerr << "Failed to write WAV output\n";
         return 1;
+    }
+    if (!settings_out.empty()) {
+        const auto bytes = ctx.menu.export_settings();
+        auto* file = std::fopen(settings_out.c_str(), "wbx");
+        if (!file) {
+            std::cerr << "Cannot create settings file (choose a new path)\n";
+            return 1;
+        }
+        const auto written = std::fwrite(bytes.data(), 1, bytes.size(), file);
+        if (std::fclose(file) != 0 || written != bytes.size()) {
+            std::cerr << "Failed to write settings file\n";
+            return 1;
+        }
     }
     if (!debug_socket.empty()) {
         rd::headless::DebugSocketServer server(debug_socket);

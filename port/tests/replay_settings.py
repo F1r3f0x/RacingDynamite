@@ -1,0 +1,97 @@
+"""Compare packed menu settings with Windows Menu_InitConfiguration."""
+import argparse
+import os
+from pathlib import Path
+import struct
+import subprocess
+import sys
+import tempfile
+
+import pefile
+from unicorn import Uc, UC_ARCH_X86, UC_MODE_32, UC_HOOK_CODE
+from unicorn.x86_const import UC_X86_REG_EIP, UC_X86_REG_ESP
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / 'tools'))
+from windows_tracking import load_target
+
+SETTINGS, CHECK, READ, PREVIEW = 0x4bf580, 0x4576b0, 0x457420, 0x410930
+STACK, STOP = 0x90f000, 0x910000
+
+
+def reference(pe, data=None):
+    cpu = Uc(UC_ARCH_X86, UC_MODE_32)
+    cpu.mem_map(pe.OPTIONAL_HEADER.ImageBase, pe.OPTIONAL_HEADER.SizeOfImage)
+    cpu.mem_write(pe.OPTIONAL_HEADER.ImageBase, pe.get_memory_mapped_image())
+    cpu.mem_map(0x900000, 0x11000)
+    cpu.mem_write(CHECK, b'\xb8' + struct.pack('<I', int(data is not None)) + b'\xc3')
+    cpu.mem_write(PREVIEW, b'\xc3')
+    cpu.mem_write(READ, b'\xc3')
+
+    def read(machine, address, size, user):
+        sp = machine.reg_read(UC_X86_REG_ESP)
+        dest, count, offset = struct.unpack('<III', machine.mem_read(sp + 8, 12))
+        machine.mem_write(dest, bytes(data[offset:offset + count]))
+
+    cpu.hook_add(UC_HOOK_CODE, read, begin=READ, end=READ)
+    cpu.mem_write(STACK, struct.pack('<I', STOP))
+    cpu.reg_write(UC_X86_REG_ESP, STACK)
+    cpu.emu_start(0x404a60, STOP, count=200000)
+    if cpu.reg_read(UC_X86_REG_EIP) != STOP:
+        raise ValueError('configuration did not return')
+    return cpu.mem_read(SETTINGS, 1431)
+
+
+def compare(expected, actual):
+    if expected != actual:
+        diffs = [(hex(i), a, b) for i, (a, b) in enumerate(zip(expected, actual, strict=True)) if a != b]
+        raise ValueError(f'Windows vs portable settings {diffs[:12]}')
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--binary', type=Path, default=ROOT / 'port/build-san/rd_headless')
+    args = parser.parse_args()
+    pe = pefile.PE(data=load_target(ROOT)[1])
+    with tempfile.TemporaryDirectory(dir=os.environ['RACING_BUILD_SCRATCH']) as temp:
+        folder = Path(temp)
+        source, output = folder / 'ign_win.btz', folder / 'export.btz'
+
+        def run(*options, success=True):
+            result = subprocess.run([args.binary, *options], capture_output=True)
+            if result.returncode != (0 if success else 1):
+                raise ValueError(result.stderr.decode())
+
+        run('--settings-out', source)
+        defaults = reference(pe)
+        compare(defaults, source.read_bytes())
+        data = defaults.copy()
+        data[0x1bf:0x1c2] = b'XYZ'
+        data[0x56b:0x57f] = bytes(range(20))
+        data[0x107] = 2
+        data[0x587] = 2
+        data[0xc] = 3
+        data[0x507] = 4
+        data[0x507 + 4] = 2
+        source.write_bytes(data)
+        run('--settings-in', source, '--settings-out', output)
+        expected = reference(pe, data)
+        compare(expected, output.read_bytes())
+        run('--settings-out', source, success=False)
+        compare(data, source.read_bytes())
+        # Settings remembers Sound. Left decrements the highlighted SFX volume.
+        edited = folder / 'edited.btz'
+        taps = [28, 208, 208, 28, 28, 203]
+        run('--settings-in', output, '--settings-out', edited,
+            *(token for scan in taps for token in ('--tap', str(scan))))
+        expected[0x507] = 2
+        expected[0xff] = 9
+        compare(expected, edited.read_bytes())
+        for bad in (data[:-1], data + b'x', bytes(1431), data[:0x507] + b'\xff' + data[0x508:]):
+            source.write_bytes(bad)
+            run('--settings-in', source, success=False)
+    print('Matched Windows defaults and loaded settings, checked edits and invalid files')
+
+
+if __name__ == '__main__':
+    main()

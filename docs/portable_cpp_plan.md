@@ -372,8 +372,34 @@ page, selection, depth, selected numeric value and forward route callback
 over 686 ticks. The offline lobby blocks progression. The comparison uses
 the original control loop, page transitions and non-root page key handler
 with fresh settings. It bypasses the intro, drawing, cheat detection, audio,
-fades and callback effects. Rendering, editors, saved settings, network
+fades and callback effects. Rendering, editors, network
 sessions and executing race-start or quit callbacks remain open.
+
+#### Menu settings
+
+The [headless menu](../port/core/src/menu/settings.cpp) uses the existing
+[BTZ codec](../port/core/src/formats/persistence_formats.cpp) to import
+and export 1,431-byte version 30 `ign_win.btz` files. Without input it starts
+with Windows defaults, including both record tables for each track.
+`--settings-in FILE` loads before the first tick. Invalid sizes, versions,
+page selections or out-of-range menu values fail the import. This is
+stricter than the original partial file reads. `--settings-out FILE` writes
+a new file after the ticks. The headless app never saves automatically.
+
+As in [Menu_InitConfiguration](../decomp/src/menu.c#L13069), loading derives
+laps from the inverse count, limits the difficulty tier and resets the live
+main cursor. Export keeps the saved main choice until entering the main menu.
+The export captures menu state only. Race setup and teardown still need to
+publish the race-specific fields.
+
+```sh
+python ../run-build-scratch.py -- sh -ec 'python port/configure_ninja.py --cxx clang++ && ninja -C port/build-san rd_headless && uv run --frozen python -B port/tests/replay_settings.py'
+```
+
+The [settings replay](../port/tests/replay_settings.py) compares all bytes
+against Windows initialization with simulated file reads and preview startup
+disabled. It also tests a scripted volume change, record and unknown byte
+preservation, invalid files and refusal to overwrite an existing file.
 
 ### Phase 8 — Native Linux SDL3 Backend (Milestone 1B: Playable 1:1 Linux Port)
 - Implement `port/backends/sdl3` and `port/apps/racing_dynamite` targeting host SDL3 (`3.4.22`):

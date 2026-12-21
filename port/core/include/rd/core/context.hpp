@@ -3,6 +3,7 @@
 
 #include <array>
 #include <rd/core/audio/mixer.hpp>
+#include <rd/core/formats/persistence_formats.hpp>
 #include <rd/core/gfx/color.hpp>
 #include <rd/core/gfx/font_system.hpp>
 #include <rd/core/gfx/lisa/lisa_grid.hpp>
@@ -144,10 +145,15 @@ struct MenuState {
     std::array<i32, 25> selections{};
     std::array<std::array<i32, 8>, 25> values{};
 
+    using SettingsImage = std::array<u8, formats::kBtzFileSize>;
     MenuState();
+    bool load_settings(std::span<const u8> bytes);
+    SettingsImage export_settings() const;
     void process_controls(input::InputState& input);
 
 private:
+    formats::BtzSettings settings_{};
+    i32 difficulty_limit_ = 0;
     void transition(bool forward);
     void apply_action(i32 action);
 };

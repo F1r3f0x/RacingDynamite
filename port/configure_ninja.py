@@ -11,6 +11,7 @@ CORE_SRCS = [
     'core/src/context.cpp',
     'core/src/input/input.cpp',
     'core/src/menu/controls.cpp',
+    'core/src/menu/settings.cpp',
     'core/src/audio/mixer.cpp',
     'core/src/engine.cpp',
     'core/src/foundation/chunk_reader.cpp',

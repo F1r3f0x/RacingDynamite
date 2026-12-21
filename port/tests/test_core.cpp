@@ -110,6 +110,24 @@ void test_real_toc_if_present() {
     }
 }
 
+void test_menu_settings() {
+    rd::MenuState menu;
+    auto bytes = menu.export_settings();
+    bytes[0x507] = 4;
+    bytes[0x1bf] = 'Q';
+    bytes[0x587] = 2;
+    bytes[0x0c] = 2;
+    if (!menu.load_settings(bytes)) throw std::runtime_error("settings import failed");
+    assert(menu.selections[23] == 0 && menu.export_settings() == bytes);
+    auto bad = bytes;
+    bad[0x107] = 4;
+    assert(!menu.load_settings(bad));
+    bad = bytes;
+    bad[0xff] = 11;
+    assert(!menu.load_settings(bad));
+    assert(menu.export_settings() == bytes);
+}
+
 void test_menu_navigation() {
     rd::EngineContext ctx;
     rd::headless::FixedStepClock clock;
@@ -155,6 +173,7 @@ int main() {
     test_types_and_pool_handle();
     test_misaligned_binary_reader_writer();
     test_engine_and_cd_toc();
+    test_menu_settings();
     test_menu_navigation();
     test_real_toc_if_present();
     std::cout << "All rd_core_tests passed.\n";
