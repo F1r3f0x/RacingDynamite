@@ -18,6 +18,7 @@ from windows_assets import IgnitionDisc
 from windows_target import SHA256 as ORIGINAL_SHA256
 
 DEFAULT_DISC = ROOT.parent / 'instaladores/extraido-linux/data/game.gog'
+DEFAULT_CD_CUE = ROOT.parent / 'instaladores/IGNITION.CUE'
 GHOST_SIZE = 0x49d4c  # sizeof(RaceGhostSaveImage) == 302412 bytes
 GHOST_HEADER = struct.Struct('<hhh4s')
 
@@ -149,6 +150,10 @@ def main():
                      help='Run the authenticated original IGN_WIN.EXE (default) or the current qualified build')
     cli.add_argument('--disc', type=Path, default=DEFAULT_DISC,
                      help=f'Path to authenticated game.gog (default: {DEFAULT_DISC})')
+    cli.add_argument('--cd-cue', type=Path, default=DEFAULT_CD_CUE if DEFAULT_CD_CUE.is_file() else None,
+                     help='Mixed-mode CUE image to mount via CDEmu as Wine D: for CD-DA music')
+    cli.add_argument('--no-cd', action='store_true',
+                     help='Skip mounting the CDEmu audio CD image into the Wine prefix')
     cli.add_argument('--game-dir', type=Path, default=None,
                      help='Persistent game directory (default: build/play-original or build/play)')
     cli.add_argument('--prefix', type=Path, default=ROOT / 'build/play-wine',
@@ -203,6 +208,10 @@ def main():
         return 0
 
     prefix.mkdir(parents=True, exist_ok=True)
+    if not args.no_cd and args.cd_cue is not None:
+        from port_cd import setup_wine_cd
+        cd_info = setup_wine_cd(args.cd_cue, prefix, fallback_dir=game_dir)
+        print(f"CD-ROM:   {cd_info['drive']} -> {cd_info['device']} (mount: {cd_info['mount_point']})")
     print('Launching with no time limit. Finish a Time Attack / Ghost race with a best time to save a .GST ghost.')
     print('Quit normally from the game menu (or press Ctrl+C here) to collect newly recorded ghosts.')
 

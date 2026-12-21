@@ -1,0 +1,196 @@
+# Portable C++20 Core & Multi-Platform Porting Plan
+
+This document is the master blueprint for building a clean, portable **C++20** core engine for *Ignition* (1997) from scratch inside `port/core/`, while keeping the verified pure C89 Windows reconstruction in [`decomp/`](../decomp/) untouched as the behavioral oracle.
+
+---
+
+## 1. Host Prerequisites & CDEmu Setup Reference
+
+Original-game CD audio verification on Linux uses **CDEmu** (`vhba` virtual SCSI adapter + `cdemu-daemon` + `cdemu-client`) so Wine's native `winmm.dll` / `mcicda.dll` can read the authentic 8-track TOC and stream Red Book CD-DA audio tracks `02`–`08` directly without any custom `winmm.dll` proxy.
+
+On CachyOS / Arch Linux (`linux-cachyos` kernel with matching `-headers`):
+
+```sh
+# 1. Install DKMS kernel module (not vhba-module, which pulls in stock Arch linux), daemon, CLI, KDE GUI, and build tools
+yay -S vhba-module-dkms cdemu-daemon cdemu-client kde-cdemu-manager cmake ninja
+
+# 2. Persist vhba module auto-load across reboots
+echo vhba | sudo tee /etc/modules-load.d/vhba.conf
+
+# 3. Optional: add sg so `cdemu device-mapping` also displays /dev/sgX alongside /dev/srX
+#    (tools/port_cd.py resolves /dev/srX directly via sysfs even without sg loaded)
+```
+
+Verify as a normal user (no `sudo`):
+
+```sh
+lsmod | grep vhba
+cdemu status
+cdemu load 0 /path/to/instaladores/IGNITION.CUE
+```
+
+- When `sg` is not loaded, `cdemu device-mapping` prints empty columns, but `/dev/sr0` is still created with full user ACLs (`user:<user>:rw-`) and exposes all 8 tracks (`1` data + `7` audio). [`tools/port_cd.py`](../tools/port_cd.py) resolves `/dev/srX` from `/sys/devices/platform/vhba/host*/target*/*/block/sr*` automatically.
+- KDE Plasma users can also mount/unmount images visually through **KDE CDEmu Manager** or Dolphin's right-click menu.
+
+---
+
+## 2. Baseline Invariants & Repository Constraints
+
+- **Verified C89 oracle (`decomp/`)**: At `HEAD` `6b9503c`, all **803 / 803** reconstructed functions (`355` inherited pure C, `448` behaviorally accepted, `0` remaining; `802` game, `1` thunk, `0` unknown + `349` CRT = `1,152` tracked functions) compile cleanly via pinned VC4.2 `/TC` under the incremental `behavior-v2` gate ([workflow.md](workflow.md)).
+- **Scope of code to port**: Only the **68 active `.c` owners** in [`decomp/modules.json`](../decomp/modules.json) plus the initialized lookup/state tables under [`decomp/metadata/`](../decomp/metadata/).
+- **Explicitly excluded legacy DOS files**: Do **not** port the 5 unlinked DOS reference files in `decomp/src/` (`fx.c`, `geputget.c`, `getsurf.c`, `globals.c`, `main.c`).
+- **Frozen / immutable tracking records**: Never alter `tracking/import.json`, `tracking/baseline.jsonl`, `tracking/inherited_c.jsonl`, `decomp/target.json`, or existing `tracking/behavior/*.json` entries.
+- **Storage ceiling**: Local workspace budget is 300 GB decimal (`../run-build-scratch.py` stops builds at 295 GB). All build trees, Wine prefixes, extracted game assets, and FLAC/WAV music files remain untracked outside Git (`build/`, `port/build*/`).
+- **Tracked-file budgets** ([`tools/port_check.py`](../tools/port_check.py)): `project_bytes` is at `19,872,499` / `25,000,000` (`79.49%`, CI warns at `85%`); `fixture_bytes` is at `5,509,550` / `20,000,000` (`27.55%`). Phase 2 adds a dedicated `MAX_PORT = 15_000_000` budget for `port/` so C++ engine sources never squeeze the C89 oracle budget.
+- **Target platforms**: **Linux `x86_64`** first (host has `clang++`, `g++`, `ninja`, `gdb`, `winedbg`, `ffmpeg`, `flac`, and **SDL3 `3.4.22`**), engineered from Day 1 for **ARM (`aarch64` / ARM32)** and future backends.
+
+### Critical Disc Image Provenance Rule
+
+Verified by sector-by-sector inspection of the local installer archives:
+
+| Source File | SHA-256 | Role | Notes |
+| :--- | :--- | :--- | :--- |
+| `../instaladores/extraido-linux/data/game.gog` | `c807b05a06b8e0ec2b4efc72e07d98e31db62b79d60c51e186b968bb8d3fc179` | **Track 01 ISO9660 game data** | Clean MODE1/2352 data track; matches `port_smoke.DISC_SHA256`. Always extract game data files from here. |
+| `../instaladores/IGNITION.BIN` + `IGNITION.CUE` | `a97c7dba325824a8f6db27100dd745dad6b598af71d8068f4b0d0718dd3b44a1` | **CD-DA mount & Tracks `02`–`08` audio** | `0` corrupt sectors across all 7 Red Book audio tracks (`05:38:40` to end, 44.1 kHz 16-bit signed LE stereo). |
+
+> **Warning:** `../instaladores/IGNITION.BIN` contains **9 bad `0xDB`-filled dump sectors in Track 01** (`9860..9863` inside `LEVELS/JAPAN/JAPAN.TEX` and `10472..10476` inside `LEVELS/USA/USA.MSH`). **Never** extract Track 01 data files from `IGNITION.BIN`; always extract data from verified `game.gog` and extract Red Book music Tracks `02`–`08` from `IGNITION.BIN`.
+
+---
+
+## 3. Target Architecture (`port/`)
+
+`port/` starts empty inside this repository (`RacingDynamite-port/port/`) with the pure platform-independent engine in `port/core/`:
+
+```text
+port/
+├── CMakeLists.txt                  # C++20, strict warnings, ASan/UBSan & ARM64 cross presets
+├── core/                           # Pure C++20 static library (ZERO OS, SDL, or Win32 headers)
+│   ├── include/rd/core/
+│   │   ├── context.hpp             # EngineContext owning all subsystem state structs
+│   │   ├── engine.hpp              # Step-driven API: init(), tick(), render_frame(), mix_audio(), shutdown()
+│   │   ├── types.hpp               # <cstdint> types, alignment/endian-safe BinaryReader, 32-bit pool handles
+│   │   └── hal/                    # Pure C++20 Hardware/OS Abstraction Layer injected into EngineContext
+│   │       ├── vfs.hpp             #   IFileSystem (case-insensitive lookup, '\' -> '/', user save dir)
+│   │       ├── video.hpp           #   IVideoOutput (8-bit indexed frame + 256-entry RGB palette)
+│   │       ├── audio.hpp           #   IAudioOutput (PCM pull/push) + ICdAudio (MSF TOC + track playback)
+│   │       ├── input.hpp           #   IInputSource (PC scancode events, held bitset, gamepad/joystick axes)
+│   │       ├── clock.hpp           #   IClock (monotonic ticks; deterministic fixed-step clock in headless mode)
+│   │       └── network.hpp         #   INetworkTransport (offline stub initially; UDP/ENet later)
+│   └── src/
+│       ├── foundation/             # mem pools, random, log, VFS path helpers, file wrappers, chunk_input
+│       ├── math/                   # scalar_math, vector_math, math3d
+│       ├── gfx/                    # color, font (LFT), RAM SurfaceBuffer (replaces DirectDraw),
+│       │                           # graphics_resources, 3DS/mesh/TGA readers, sprite storage, renderer, lisa3d
+│       ├── audio/                  # WAV/PAT/XI decoders, virtual voice cursor, software audio_voice_mixer
+│       ├── input/                  # Keyboard repeat, cheat/hotkey polling, joystick/gamepad axis curves
+│       ├── track/                  # track_placements, track_spline_load, pos_animation, weather_init
+│       ├── race/                   # All 30 race_* modules: physics, AI, collisions, HUD, .GST ghosts, results
+│       └── game/                   # game_state, menu (CDP video decoder, UI pages, 3D previews), inverted loop
+├── backends/
+│   ├── headless/                   # Deterministic clock, scripted input/.GST feeder, trace/frame/PCM dumper
+│   └── sdl3/                       # Native Linux SDL3 (3.4.22) backend + debug Unix-domain inspector socket
+├── apps/
+│   ├── rd_headless/                # CLI deterministic oracle runner & regression harness
+│   └── racing_dynamite/            # Playable native Linux executable
+└── tests/                          # Unit + differential parity tests against Phase 1 traces & .GST ghosts
+```
+
+---
+
+## 4. Six Mandatory Portability Rules (64-bit `LP64` Linux + ARM)
+
+Every module ported into `port/core/` follows these six rules so the engine runs cleanly on 64-bit Linux (`x86_64`) now and `aarch64` / ARM32 later without a second rewrite:
+
+1. **64-bit (`LP64`) Type & Pointer Safety**
+   - Remove all `sizeof(void*) == 4` and `sizeof(long) == 4` static assertions ([`file.c`](../decomp/src/file.c), [`surface.c`](../decomp/src/surface.c)). On 64-bit Linux (`LP64`), `long` is **8 bytes** — use explicit `<cstdint>` types (`int32_t`, `uint32_t`) everywhere.
+   - Eliminate the ~1,206 `uint32_t` <-> pointer casts across [`lisa3d.c`](../decomp/src/lisa3d.c), [`renderer.c`](../decomp/src/renderer.c), [`menu.c`](../decomp/src/menu.c), [`race.c`](../decomp/src/race.c), and [`graphics_resources.c`](../decomp/src/graphics_resources.c): use typed pointers (`uint8_t*`, `const int32_t*`), `nullptr`, or **32-bit arena pool indices/handles** inside command buffers and spatial grid links.
+2. **Alignment-Safe Binary I/O & Natural Struct Alignment (ARM & UBSan)**
+   - As catalogued in [`docs/ghidra/structs.md`](ghidra/structs.md) and [`decomp/include/race_structures.h`](../decomp/include/race_structures.h), `IGN_WIN.EXE` packs many `double` fields onto **4-byte boundaries** (e.g., `RacerState` stride `0x484C` where `0x484C % 8 == 4`, plus `+0x03A4`, `+0x0534`, `+0x060C`; `RacerAiStats` `+0x6C`, `+0x74`; physics block `+0x0AC`).
+   - Dereferencing `#pragma pack(1)` pointers triggers UBSan `misaligned-pointer-use` and can fault strict-alignment ARM instructions. Keep runtime C++ structs **naturally aligned in RAM**, and use `std::memcpy`-backed `BinaryReader` / `BinaryWriter` helpers (`read_u16_le`, `read_i32_le`, `read_f32_le`, `read_f64_le`) at every binary file, `.GST` ghost, network packet, and trace boundary.
+3. **`char` Signedness Normalization (x86 vs. ARM ABI)**
+   - Plain `char` is signed on x86 Linux but **unsigned by default on ARM Linux**. Ignition depends on signed byte lookups (font glyphs, delta-PCM audio). Use explicit `int8_t`/`uint8_t` for numeric byte data and compile `port/core` with `-fsigned-char`.
+4. **Floating-Point & Integer Wrap Determinism**
+   - Compile `port/core` with `-std=c++20 -ffp-contract=off -fno-fast-math -fno-strict-aliasing -fwrapv` so ARM64 does not fuse `a * b + c` into FMA and 32-bit signed overflow wraps identically to x86.
+   - Preserve explicit `double` intermediates and parenthesization matching the three documented VC4.2 `/O2` ordering pins in [`symbol_renames.md`](symbol_renames.md): `Race_UpdateCameraSmoothing`, `Race_CaptureImpactParticles`, and `Menu_DrawTransitionWave`.
+5. **Sanitize Win32 CRT, Hardware & Stack-Alias Quirks**
+   - Guard null `FILE*` handles (e.g., original `File_GetSize` passing `NULL` to `ftell`/`fclose`, which crashes Linux `glibc`).
+   - Guard integer divide-by-zero edge cases (`SIGFPE` on `x86_64` vs. silent `0` on `ARM64`).
+   - Replace `Menu_ProcessControls`'s VC4.2 stack-frame alias (`scratch[numeric_cache]` at `EBP - 0x100` in [`menu.c`](../decomp/src/menu.c)) with an explicit persistent `int32_t numeric_cache = 0;` member inside `EngineContext::MenuState`.
+6. **Inverted Main Loop & Pure-RAM Media Pipelines**
+   - Invert `WinMain` ([`platform.c`](../decomp/src/platform.c)) and nested modal waits (CD prompt, loading loops) into an explicit frame-stepped `Engine::tick()`.
+   - Replace `IDirectDrawSurface` ([`surface.c`](../decomp/src/surface.c)) with core-owned 8-bit RAM `SurfaceBuffer` + 256-entry RGB palette handed to `IVideoOutput::present()`.
+   - Replace `IDirectSoundBuffer` ring locks ([`audio.c`](../decomp/src/audio.c)) with pull-based `AudioEngine::mix_frames(std::span<int16_t>)`, Win32 MCI calls with `ICdAudio`, and `timeSetEvent` callbacks ([`input.c`](../decomp/src/input.c)) with deterministic `IClock`-driven input ticks.
+
+---
+
+## 5. Phased Execution Roadmap
+
+### Phase 1 — Preliminary: CDEmu Mount, Asset/Music Extraction, Symbolic GDB, Memory Scanner & Flight Recorder *(active)*
+- **`tools/port_cd.py` + `tools/port_play.py`**:
+  - Parse `IGNITION.CUE`, verify live Linux CD-ROM TOC ioctls (`CDROMREADTOCHDR` / `CDROMREADTOCENTRY`) on `/dev/srX`, resolve `/dev/srX` via sysfs when `sg` is unloaded, configure isolated gameplay Wine prefixes (`build/play-wine`, never `runtime/wine-msvc420`) with `dosdevices/d:` + `d::` and `HKLM\Software\Wine\Drives` `"d:"="cdrom"`.
+  - Provide `probe-mci` (VC4.2 Win32 probe confirming Wine 11.23 `mcicda.dll` reports media present, 8 tracks, MSF positions, and optional playback test).
+  - Provide `extract` writing untracked `build/port-assets/`: Track 01 assets from clean `game.gog`, lossless `.flac` Red Book audio Tracks `02`–`08` from `IGNITION.BIN`, and exact 75-fps MSF `toc.json`.
+  - Wire `--cd-cue` (defaulting to `../instaladores/IGNITION.CUE` when present) and `--no-cd` into `tools/port_play.py`.
+- **`tools/port_state_schema.py`**:
+  - Load all 1,152 functions from `tracking/records/functions/*.jsonl` and 2,865 globals from `decomp/matching.json` (plus `link.map` resolution for `--target build`).
+  - Define typed struct field views matching [`structs.md`](ghidra/structs.md) and [`race_structures.h`](../decomp/include/race_structures.h) (`RacerState` stride `0x484C`, `RacerPhysics` stride `0x1D0`, `ChaseCameraConfig` stride `0xC8`, `RacerAiStats` stride `0x7C`, `GfxSurfaceRecord` size `48`), plus `resolve_address(va)` mapping raw addresses back to `symbol + offset` / field names.
+- **`tools/port_gdb.py`**:
+  - Assemble a genuine 32-bit `elf32-i386` symbol-only overlay (`build/gdb/ign_win_symbols.elf`) using `clang --target=i386-pc-linux-gnu` + `ld.lld`, plus `build/gdb/ign_win.gdb` with Python commands (`rd-state`, `rd-racer`, `rd-cd`, `rd-surface`) for attaching `/usr/bin/gdb` to `winedbg --gdb --no-start IGN_WIN.EXE`.
+- **`tools/port_memscan.py`**:
+  - Unified live memory scanner & symbol watcher supporting `IGN_WIN.EXE` / C89 `Ign_win.exe` (via `build/diag-bin/memhelper.exe` using `ReadProcessMemory`/`VirtualQueryEx`) and future `port/core` debug builds (Unix-domain socket protocol + `prctl(PR_SET_PTRACER, PR_SET_PTRACER_ANY)`).
+  - Modes: `lookup`, `snapshot`, `watch`, and interactive/scripted `scan` (`exact`, `changed`, `unchanged`, `increased`, `decreased`) with automatic symbol/field annotation.
+- **`tools/port_trace.py`**:
+  - Breakpoint-synchronized flight recorder (`build/diag-bin/tracer.exe`) spawning `IGN_WIN.EXE` under `DEBUG_ONLY_THIS_PROCESS` using x86 hardware execution breakpoints (`DR0..DR3` + Resume Flag `RF = 0x10000` so code bytes are never patched) to dump per-tick NDJSON snapshots (scalars, racer/physics/AI/camera/surface structs, CD state).
+  - `diff` subcommand reporting the exact first diverging tick index, breakpoint site, field path, expected value, and actual value (with optional `--float-eps`).
+- **Exit Gate**: Verified `build/port-assets/` (`toc.json`, 7 valid FLAC tracks, clean `JAPAN.TEX`), `probe-mci` confirming 8 tracks via Wine `mcicda.dll`, symbolic GDB resolving canonical symbols, live `port_memscan.py` lookups/scans, and recorded + diff-verified `.ndjson` baseline trace from `IGN_WIN.EXE`.
+
+### Phase 2 — Repository Guardrails for `port/`
+- [`tools/port_check.py`](../tools/port_check.py): add `'port'` to `ROOT_DIRS`, `'.hpp'`/`'.cmake'` to `SUFFIXES`, and a separate `MAX_PORT = 15_000_000` tracked-source budget.
+- [`tools/port_private.py`](../tools/port_private.py): add `port/` to `fast_non_decomp_paths` so `port/`-only commits reuse `HEAD`'s verified C89 proof.
+- [`.gitignore`](../.gitignore): ignore `port/build*/` and `build/port-assets/` (and `build/diag-bin/`, `build/gdb/` if not already covered by `build/`).
+
+### Phase 3 — C++20 `port/core` Scaffolding & Debug Socket
+- Create `port/CMakeLists.txt` (CMake + Ninja, `clang++`/`g++`, ASan+UBSan and ARM64 cross-compile presets).
+- Implement `rd::EngineContext`, `rd::Engine`, `rd::BinaryReader`, all six `rd::hal::*` interfaces, `port/backends/headless`, `port/apps/rd_headless`, and `port/tests`.
+- Wire the headless/debug Unix-domain socket directly into `tools/port_memscan.py` and `tools/port_trace.py` from Day 1.
+- **Exit Gate**: Clean C++20 build and unit tests passing under ASan+UBSan.
+
+### Phase 4 — Foundation, Case-Insensitive VFS, Math & 20 Documented Format Loaders
+- Port `mem`, `random`, `log`, `chunk_input`, `file`, case-insensitive POSIX VFS (`\` -> `/`), `scalar_math`, `vector_math`, `math3d`, and all asset loaders verified against all 20 specs in [`docs/formats/`](formats/), specifically preserving documented Windows behaviors:
+  - `.PIC` `0x9500` header & signed dimension sign-extension ([pic.md](formats/pic.md))
+  - `ENGINE.INF` swapped pitch/volume order + `pitch * 600 + 20000` Hz & `-1` amplitude offset ([inf.md](formats/inf.md))
+  - `.TRI` 4-byte header skipped by `Race_LoadTrackSplines` ([tri.md](formats/tri.md))
+  - `ign_win.btz` preserving the 9 provably write-only default slots ([btz.md](formats/btz.md))
+- **Exit Gate**: Decoded assets from `build/port-assets/data/` match `IGN_WIN.EXE` memory dumps and C89 reference digests under ASan+UBSan.
+
+### Phase 5 — Software Graphics Pipeline (`SurfaceBuffer`, `renderer`, `lisa3d`)
+- Implement pure-RAM 8-bit `SurfaceBuffer` (`320x200` / `640x480`) + 256-entry RGB palette.
+- Port `color`, `font` (`.LFT`), `graphics_dispatch`, `graphics_resources`, sprite packing/tables, `renderer`, and `lisa3d` (converting all ~1,206 32-bit pointer casts to typed pointers / 32-bit arena handles).
+- **Exit Gate**: Headless 2D/3D rendered indexed framebuffers and palettes match Phase 1 traces pixel-for-pixel.
+
+### Phase 6 — Software Audio Mixer, `ICdAudio` & Input
+- Port `audio_voice_mixer` and portable `audio` core (`mix_frames()`), wire CD state (`Audio_InitCDTracks`, `Audio_CheckCDMediaPresent`, `Audio_SeekCDTrack`) to `ICdAudio` backed by `toc.json` + lossless Tracks `02`–`08`, and port `input` + `joystick` onto `IInputSource` + `IClock`.
+- **Exit Gate**: Mixer PCM output, active voice tables, and CD track/MSF transitions match Phase 1 traces.
+
+### Phase 7 — Menus, Track Loading & Full Race Simulation (Milestone 1A: Headless Core)
+- Port `game_state`, `menu` (including `.CDP` video decoder and explicit `MenuState::numeric_cache`), `track_placements`, `track_spline_load`, `pos_animation`, `weather_init`, all 30 `race_*` modules, `.GST` ghost load/save, and the inverted main loop (`NullNetworkTransport` for offline play).
+- **Exit Gate**: `rd_headless` boots `build/port-assets/`, navigates menus, runs full races, replays original `.GST` ghosts, and passes `port_trace.py diff` + [`tools/port_ghost_diff.py`](../tools/port_ghost_diff.py) with zero ASan/UBSan findings.
+
+### Phase 8 — Native Linux SDL3 Backend (Milestone 1B: Playable 1:1 Linux Port)
+- Implement `port/backends/sdl3` and `port/apps/racing_dynamite` targeting host SDL3 (`3.4.22`):
+  - Streaming texture converting 8-bit indexed framebuffer + 256-entry RGB palette to `RGBA32` with aspect-correct `4:3` scaling (`320x200` and `640x480`).
+  - `SDL_AudioStream` pulling mixed SFX PCM + lossless CD music Tracks `02`–`08`.
+  - Physical `SDL_Scancode` mapping + `SDL_Gamepad` / `SDL_Joystick` input.
+  - Debug Unix-domain socket for live side-by-side `port_memscan.py` comparison.
+- **Exit Gate**: End-to-end playable Linux game (intro `.CDP`, menus, SFX + Red Book CD music, Championship race, `.GST` ghosts, clean exit) compared side-by-side with `IGN_WIN.EXE` running via `cdemu`.
+
+### Phase 9 — ARM64 (`aarch64-linux-gnu`) Cross-Build & Parity Certification
+- Cross-compile `port/` for `aarch64-linux-gnu` and replay the full Phase 1 flight-recorder trace and `.GST` ghost regression suite under `qemu-aarch64` (or ARM64 hardware).
+- **Exit Gate**: 100% `x86_64` <-> `ARM64` parity across all headless asset, rasterizer, mixer, CD TOC, race trace, and `.GST` ghost tests.
+
+---
+
+## 6. Open Diagnostics Leveraged by Phase 1
+
+- **Display-mode mismatch (`320x200` vs. `1024x768`)** documented in [`docs/game_smoke.md`](game_smoke.md): `port_memscan.py` / `port_gdb.py`'s `rd-surface` command reads `g_nativePrimarySurface` (`GfxSurfaceRecord`, VA `0x0050E778`) directly during gameplay.
+- **CD audio verification**: `port_cd.py probe-mci` and `port_trace.py` verify real `cdaudio` MSF behavior on `IGN_WIN.EXE` using `cdemu` before `port/core`'s `ICdAudio` is written.
