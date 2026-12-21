@@ -38,6 +38,20 @@ This document records the reverse engineering and verified C89 reconstruction of
   - If `g_gameStateArray[1] != 0` (`"SURMULE"`): sets `g_menuItemPointers[15]->sub_data[2] = 3`, `g_menuPageRedrawRequired = 1`, and `g_menuTrackPreviewDirty = 1`.
   - If `g_gameStateArray[2] != 0` (`"SLASKTRATT"`): populates `g_carIndexMap[0..10] = 0..10`, sets `g_menuAvailableCarCount = 11` (`0x004BE858`), `g_menuItemPointers[4]->sub_data[2] = 10`, `g_menuItemPointers[5]->sub_data[2] = g_menuAvailableCarCount - 1`, and `g_menuPageRedrawRequired = 1`.
 
+### Cheat Codes, Effects, and Origins
+
+Codes are typed on the menu/title screen (case-insensitive; `Input_MatchCheatCode` uppercases the input buffer). Entering a code plays the confirmation sound and toggles its flag in `g_gameStateArray[0..6]`. Most codes are Swedish words, slang, or pop-culture references from developer Unique Development Studios:
+
+| Index | Code | In-game Effect | Meaning / Origin |
+| :--- | :--- | :--- | :--- |
+| `[0]` | `BANARNE` | Stretches car height vertically (tall cars) | Play on *banan* (banana), from *Trazan & Banarne*, a classic Swedish children's TV duo |
+| `[1]` | `SURMULE` | Unlocks all tracks | From Swedish *surmulen* ("grumpy", "sullen", "sour-faced") |
+| `[2]` | `SLASKTRATT` | Unlocks all 11 cars | Swedish literally "slop funnel" / kitchen sink drain or strainer (also slang for a dumping ground) |
+| `[3]` | `FILMJOLK` | Constantly flips/glitches the screen | Swedish *filmjölk* (without `ö`), a fermented/cultured milk drink |
+| `[4]` | `SKUNK` | Hides car bodies (wheels only) | Same word in Swedish and English (the animal) |
+| `[5]` | `SVINPOLE` | Lowers the camera perspective | Playful Swedish compound: *svin* ("pig", also used as an intensifier) + *pole*/*påle* ("pole"/"stake") |
+| `[6]` | `STRINGS` | Flattens opponent cars | English word "strings" |
+
 ### Reviewed menu polling
 
 The [page-key test](../../tests/menu_cheats/caller.c) puts both SLASKTRATT
