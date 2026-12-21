@@ -213,6 +213,106 @@ void procedural_packets() {
     CHECK(!s.render_scene(viewport) && p.empty());
 }
 
+void mixed_sheet_batches() {
+    LisaSystem s;
+    CHECK(s.init_spatial_grid(512, 512, 2));
+    std::array<u8, 176> mesh{};
+    BinaryWriter writer(mesh);
+    for (i32 n : {3, 3, 0, 0, 0, 0, 1, 0, 1, 0, 0})
+        CHECK(writer.write_i32_le(n));
+    // At 10x10 pixels the weighted screen area is 150. The first triangle's
+    // UV area is 3600, so it selects level 2 or 3 depending on the handler.
+    for (i32 op : {17, 21, 17}) {
+        const i32 extent = writer.tell() == 44 ? 60 * 256 : 256;
+        for (i32 n : {op, 0, 1, 2, 0, 0, 0, extent, extent, 0, 0})
+            CHECK(writer.write_i32_le(n));
+    }
+    std::vector<u8> pixels(65536, 42);
+    std::array<u8, 768> palette{};
+    s.textures.load_or_create_shading_table(palette);
+    CHECK(s.textures.generate_mipmaps(0, pixels, 4, 64, 64, true));
+    CHECK(s.textures.generate_mipmaps(1, pixels, 0));
+    for (u32 sheet : {0u, 1u}) {
+        LisaObjectDescriptor d;
+        CHECK(s.create_dynamic_object(d, {.mesh = mesh, .texture_sheet = sheet}));
+        s.visible_submeshes.push_back({d.object, 3 * sheet, 3, 3});
+        const i32 x = 256 + 4096 * sheet;
+        s.vertices.insert(s.vertices.end(), {{x, 256, 3200}, {x, 2816, 3200}, {x + 2560, 256, 3200}});
+    }
+    auto& pass = s.camera.render_pass_options;
+    pass[0] = pass[1] = pass[2] = 0;
+    const auto& packets = s.raster_packet_storage;
+    std::vector<u8> frame(32 * 16);
+    LisaRasterContext ctx{frame, {0, 0, 31, 15}};
+    CHECK(s.init_rasterizer_tables(32, 16));
+    for (bool adaptive : {false, true}) {
+        s.textures.expansion_enabled = adaptive;
+        for (int perspective : {0, 1}) {
+            pass[8] = perspective;
+            CHECK(s.render_scene(ctx.clip) && packets.size() == 6);
+            for (int i : {0, 3}) {
+                CHECK(packets[i].mip == (adaptive ? 3u : 2u));
+                CHECK(packets[i].opcode == (perspective ? 20u : 17u));
+                CHECK(packets[i + 1].bucket == 520);
+                CHECK(packets[i + 2].bucket == (adaptive ? 520 : 600));
+                for (int j : {i + 1, i + 2}) {
+                    CHECK(packets[j].opcode == ((adaptive || perspective) ? 20u : 17u));
+                    CHECK(packets[j].expanded_slot == ((adaptive && i == 0) ? 0 : -1));
+                }
+            }
+            CHECK(s.texture_page(packets[3]).data() == s.textures.sheets[1].mip_level(0).data());
+            std::fill(frame.begin(), frame.end(), 0);
+            CHECK(s.execute_raster_commands(ctx));
+            CHECK(frame[2 * 32 + 18] == 42);
+        }
+    }
+    // A culled slot 21 still consumes the next slot 17 under the adaptive handler.
+    mesh[44 + 44 + 8] = 2;
+    CHECK(s.render_scene(ctx.clip) && packets.size() == 4);
+    CHECK(packets[1].bucket == 520 && packets[3].bucket == 520);
+    s.free_engine_memory();
+    CHECK(!s.textures.mip_batches() && !s.textures.adaptive_batches());
+}
+
+void billboard_and_shadow_pixels() {
+    LisaSystem s;
+    CHECK(s.init_spatial_grid(512, 512, 1));
+    std::array<u8, 160> mesh{};
+    BinaryWriter writer(mesh);
+    auto append = [&](std::initializer_list<i32> words) {
+        for (auto n : words)
+            CHECK(writer.write_i32_le(n));
+    };
+    append({5, 3});
+    for (int i = 0; i < 5; ++i)
+        append({0, 0, 0});
+    append({7, 0, 0, 0, 2048, 2048, 0, 16777216, 16777216});
+    append({8, 1, 0, 0, 2048, 2048, 0, 80100, 65700});
+    append({20, 2, 3, 4, 57});
+    LisaObjectDescriptor d;
+    CHECK(s.create_dynamic_object(d, {.mesh = mesh}));
+    s.visible_submeshes = {{d.object, 0, 5, 3}};
+    s.vertices = {{6 * 256, 6 * 256, 1024},
+                  {18 * 256 + 240, 6 * 256 + 240, 1024},
+                  {24 * 256, 256, 1024},
+                  {24 * 256, 11 * 256, 1024},
+                  {34 * 256, 256, 1024}};
+    auto& pass = s.camera.render_pass_options;
+    pass[0] = pass[1] = pass[2] = 0;
+    std::vector<u8> frame(36 * 12, 5), active(65536), shade(65536), texture(65536, 42);
+    active[42 * 256 + 5] = 61;
+    shade[42 * 256 + 5] = 62;
+    active[57 * 256 + 5] = 63;
+    CHECK(s.textures.generate_mipmaps(0, texture, 0));
+    LisaRasterContext ctx{frame, {0, 0, 35, 11}, {}, active, shade};
+    CHECK(s.init_rasterizer_tables(36, 12));
+    CHECK(s.render_scene(ctx.clip));
+    CHECK((s.draw_commands == std::vector<u32>{2, 1, 0}));
+    CHECK(s.execute_raster_commands(ctx));
+    CHECK(frame[6 * 36 + 6] == 61 && frame[6 * 36 + 18] == 62 && frame[2 * 36 + 25] == 63);
+    CHECK(frame[0] == 5 && frame.back() == 5);
+}
+
 struct TableCache final : hal::IFileSystem {
     std::string name;
     std::vector<u8> bytes;
@@ -282,6 +382,28 @@ void retail_textures(FileService& fs) {
         CHECK(checksum(t.sheets[0].expanded_plane(i * 4)) == strips[i]);
     }
 }
+
+struct TrackVideo final : hal::IVideoOutput {
+    hal::Palette256 expected{};
+    u32 frames = 0, indexed = 0, rgb = 0;
+    bool set_mode(u32 width, u32 height) override { return width == 320 && height == 200; }
+    void present(const hal::FrameView& frame) override {
+        CHECK(frame.width == 320 && frame.height == 200 && frame.pitch_bytes == 320);
+        CHECK(frame.pixels.size() == 64000 && frame.palette);
+        for (std::size_t i = 0; i < expected.size(); ++i) {
+            const auto actual = (*frame.palette)[i];
+            CHECK(actual.r == expected[i].r && actual.g == expected[i].g && actual.b == expected[i].b);
+        }
+        indexed = rgb = 0;
+        for (auto pixel : frame.pixels) {
+            indexed = indexed * 31 + pixel;
+            const auto color = (*frame.palette)[pixel];
+            for (auto component : {color.r, color.g, color.b})
+                rgb = rgb * 31 + component;
+        }
+        ++frames;
+    }
+};
 
 void retail_tracks() {
     const std::filesystem::path root = "build/port-assets/data";
@@ -368,7 +490,8 @@ void retail_tracks() {
         formats::PlcFile plc;
         CHECK(fs.load_to_memory(base + ".PLC", bytes) && formats::load_plc_file(bytes, plc));
         CHECK(fs.load_to_memory(base + ".MSH", bytes));
-        LisaSystem s;
+        EngineContext engine;
+        auto& s = engine.lisa;
         CHECK(s.init_spatial_grid(51200, 51200, 1500));
         s.camera.position = {25600, 0, 25600};
         u32 total = 0;
@@ -418,30 +541,36 @@ void retail_tracks() {
         // Replay the same placements with perspective enabled and disabled.
         // Expected frames come from the C handlers given each ordered packet stream.
         CHECK(s.init_rasterizer_tables(320, 200));
-        hal::Palette256 palette;
+        TrackVideo video;
         std::vector<u8> col;
-        CHECK(fs.load_to_memory(base + ".COL", col) && formats::load_col_palette(col, palette));
-        std::vector<u8> shade, table, transparent(65536), frame(320 * 200);
+        CHECK(fs.load_to_memory(base + ".COL", col) && formats::load_col_palette(col, video.expected));
+        auto& surfaces = engine.surfaces;
+        surfaces.surface_width = 320;
+        surfaces.surface_height = 200;
+        CHECK(surfaces.open(engine.primary_surface, &video) == 1);
+        CHECK(surfaces.set_palette(engine.primary_surface, col.data() + 8) == 1);
+        auto& back = surfaces.type1[0];
+        std::vector<u8> shade, table, transparent(65536);
         CHECK(fs.load_to_memory(base + ".SHD", shade));
         CHECK(fs.load_to_memory(base + ".TAB", table));
         generate_transparency_table(transparent.data());
-        LisaRasterContext ctx{frame, {0, 0, 319, 199}, table, shade, shade, transparent};
-        for (int pass = 0; pass < 2; ++pass) {
+        for (u32 pass = 0; pass < 2; ++pass) {
+            CHECK(surfaces.clear(back) == 1 && surfaces.lock(back, 2) == 1);
+            LisaRasterContext ctx{{back.write_pixels, back.storage.size()},
+                                  {0, 0, 319, 199},
+                                  table,
+                                  shade,
+                                  shade,
+                                  transparent};
             if (pass) {
                 s.camera.render_pass_options[8] = 0;
                 CHECK(s.render_scene(ctx.clip));
             }
-            std::fill(frame.begin(), frame.end(), 0);
             CHECK(s.execute_raster_commands(ctx));
-            u32 hash = 0, rgb = 0;
-            for (auto pixel : frame) {
-                hash = hash * 31 + pixel;
-                const auto color = palette[pixel];
-                for (auto component : {color.r, color.g, color.b})
-                    rgb = rgb * 31 + component;
-            }
-            CHECK(hash == track.frames[pass]);
-            CHECK(rgb == track.rgb[pass]);
+            CHECK(surfaces.unlock(back) == 1);
+            CHECK(surfaces.present(engine.primary_surface, &video, back) == 1);
+            CHECK(video.frames == pass + 1 && video.indexed == track.frames[pass]);
+            CHECK(video.rgb == track.rgb[pass]);
         }
         s.flatten_depth_buckets();
         CHECK(s.draw_commands.empty());
@@ -455,6 +584,8 @@ int main() {
     camera_and_culling();
     transform_cases();
     procedural_packets();
+    mixed_sheet_batches();
+    billboard_and_shadow_pixels();
     texture_cache();
     retail_tracks();
 }

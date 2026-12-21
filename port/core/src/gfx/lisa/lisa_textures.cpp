@@ -145,6 +145,11 @@ bool LisaTextures::generate_mipmaps(u32 slot, std::span<const u8> pixels, i32 le
     if (expand && levels > 1) generate_texture_span_table(sheet, i32(rows));
     if (slot >= sheets.size()) sheets.resize(slot + 1);
     sheets[slot] = std::move(sheet);
+    // Lisa_GenerateMipmaps latches the scene reset flag until engine reset.
+    if (levels > 1) {
+        mip_batches_ = true;
+        if (expand) expansion_enabled = true;
+    }
     return true;
 }
 

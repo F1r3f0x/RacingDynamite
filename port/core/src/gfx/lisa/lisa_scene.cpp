@@ -127,7 +127,7 @@ bool LisaSystem::emit_primitive(LisaRasterCommand t, u32 header, i16 material, B
     return true;
 }
 
-bool LisaSystem::emit_textured_triangle(LisaRasterCommand t, u32 header, i16 material) {
+bool LisaSystem::emit_textured_triangle(LisaRasterCommand t, u32 header, i16 material, bool adaptive) {
     const auto& [a, b, c] = t.vertices;
     const i32 sum = i32(u32(a.depth) + b.depth + c.depth);
     if (sum <= 600 || !triangle_visible(t, 4)) return true;
@@ -135,8 +135,7 @@ bool LisaSystem::emit_textured_triangle(LisaRasterCommand t, u32 header, i16 mat
     const u8 opcode = u8(header);
     const bool composite = opcode != 17 && opcode != 21;
     const bool eligible = material < 100 || material == 200 || (material >= 300 && material <= 302);
-    const bool adaptive_extended =
-        opcode == 21 && t.sheet < textures.sheets.size() && textures.sheets[t.sheet].expanded();
+    const bool adaptive_extended = opcode == 21 && adaptive;
     const bool perspective = (camera.render_pass_options[8] || adaptive_extended) && eligible &&
                              depth <= 720 && !(composite && (header >> 16) == 0x4d);
     if (composite) {
@@ -145,10 +144,9 @@ bool LisaSystem::emit_textured_triangle(LisaRasterCommand t, u32 header, i16 mat
     } else {
         if (t.sheet >= textures.sheets.size()) return false;
         const auto& sheet = textures.sheets[t.sheet];
-        const bool expanded = sheet.expanded();
         t.opcode = perspective ? 20 : 17;
-        if (sheet.has_mipmaps()) t.mip = select_mip(t, expanded);
-        if (expanded && !t.mip) {
+        if (textures.mip_batches()) t.mip = select_mip(t, adaptive);
+        if (adaptive && sheet.expanded() && !t.mip) {
             const i32 column = t.uv[0] >> 14, row = t.uv[1] >> 14;
             if (column < 0 || column >= 4 || row < 0 || row >= 4) return false;
             t.expanded_slot = column * 4;
@@ -186,6 +184,8 @@ bool LisaSystem::render_visible_submeshes() {
         raster_packet_storage.clear();
         return false;
     };
+    // Lisa_SelectScenePolygonHandlers runs before the first mesh binding.
+    const bool adaptive = textures.adaptive_batches();
     for (const auto& sub : visible_submeshes) {
         const auto* obj = lookup(sub.object);
         if (!obj || sub.first_vertex > vertices.size() ||
@@ -234,10 +234,7 @@ bool LisaSystem::render_visible_submeshes() {
             }
             // The adaptive handler at slot 21 consumes consecutive 17s itself.
             // They keep its 80-bucket bias even if the first triangle was culled.
-            if (opcode != 17) {
-                extended_run = opcode == 21 && packet.sheet < textures.sheets.size() &&
-                               textures.sheets[packet.sheet].expanded();
-            }
+            if (opcode != 17) extended_run = opcode == 21 && adaptive;
             if (extended_run) header = 21;
             const auto material = i16(obj->binding.option_a);
             if (opcode < 17 || opcode == 20) {
@@ -246,7 +243,7 @@ bool LisaSystem::render_visible_submeshes() {
                 for (auto& coord : packet.uv)
                     if (!reader.read_i32_le(coord)) return fail();
                 if (!reader.read_u32_le(packet.page_offset) ||
-                    !emit_textured_triangle(packet, header, material))
+                    !emit_textured_triangle(packet, header, material, adaptive))
                     return fail();
             }
         }

@@ -28,9 +28,15 @@ class LisaTextures {
     bool generate_mipmaps(u32 slot, std::span<const u8> pixels, i32 levels, i32 tile_width = 64,
                           i32 tile_height = 64, bool expand = false);
     std::span<const u8> rgb_lookup() const { return lookup_; }
+    // Scene dispatch is shared by all sheets. A plain sheet still participates
+    // in adaptive batches once a different sheet has enabled them.
+    bool mip_batches() const { return mip_batches_; }
+    bool adaptive_batches() const { return mip_batches_ && expansion_enabled; }
+    bool expansion_enabled = false;
     std::vector<LisaTextureSheet> sheets;
 
   private:
+    bool mip_batches_ = false;
     using Color = std::array<i32, 3>;
     std::array<Color, 256> colors_{};
     std::vector<u8> lookup_;

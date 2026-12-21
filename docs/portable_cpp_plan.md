@@ -183,7 +183,16 @@ host allocations.
 depth-ordered list of packet indices. The tests compare four projection cases
 against the C transform routines and exercise mixed procedural records, including
 the adaptive opcode 21 handler that keeps its depth bias for following opcode 17
-records. The retail command check bypasses automatic orientation and culling,
+records. As in [Lisa_SelectScenePolygonHandlers](../decomp/src/lisa3d.c#L8094),
+the scene selects adaptive batches across all sheets after generating expanded
+mipmaps. The C++ flag `textures.expansion_enabled` corresponds to zero in
+the original expansion mode. A plain sheet in that scene still uses its own
+base pixels. Tests exercise both modes with perspective on and off and check
+the resulting depth order, including a culled opcode 21. Separate procedural
+records check the lookup tables used by both billboards and the shadow triangle
+at the pixel level.
+
+The retail command check bypasses automatic orientation and culling,
 submits all placements in file order and checks projected vertices and selected
 packet fields against an independent integer calculation. The [primitive rasterizer](../port/core/src/gfx/lisa/lisa_raster_prim.cpp)
 accepts either that list or a sequence of manual packets. It supports clears,
@@ -206,8 +215,11 @@ The retail fixture also checks 320×200 indexed and RGB checksums for each
 track with perspective enabled and disabled. The expected values come from
 replaying the C++ packet streams through the host-compiled C handlers and
 applying the raw RGB triples from each track's COL file. These fixed-camera
-tests start with a blank framebuffer. Full gameplay frames and palette
-comparison against the Windows traces remain open.
+tests start with a cleared backbuffer and check the indexed pixels, RGB
+checksums and all 256 palette entries at the video output after
+[SurfaceSystem::present](../port/core/src/gfx/surface_system.cpp#L265).
+Full gameplay comparison still needs Windows captures containing indexed
+pixels and palette bytes for the same scenes.
 
 ### Phase 6 — Software Audio Mixer, `ICdAudio` & Input
 - Port `audio_voice_mixer` and portable `audio` core (`mix_frames()`), wire CD state (`Audio_InitCDTracks`, `Audio_CheckCDMediaPresent`, `Audio_SeekCDTrack`) to `ICdAudio` backed by `toc.json` + lossless Tracks `02`–`08`, and port `input` + `joystick` onto `IInputSource` + `IClock`.
