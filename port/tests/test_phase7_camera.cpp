@@ -326,6 +326,20 @@ void results(int tier = -1, int language = 0, int place = 1, bool split = false,
 } // namespace
 
 int main(int argc, char** argv) {
+    if (argc == 2 && std::string_view(argv[1]) == "--backdrop") {
+        headless::PosixCaseInsensitiveVfs files("build/port-assets/data");
+        gfx::MenuBackdrop backdrop;
+        std::vector<u8> table;
+        check(files.read_file("BALTAZAR/DATA/MENU.TAB", table));
+        check(backdrop.load(files));
+        u32 elapsed;
+        while (std::cin >> elapsed) {
+            check(backdrop.advance(elapsed, table));
+            auto pixels = backdrop.pixels();
+            std::cout.write(reinterpret_cast<const char*>(pixels.data()), pixels.size());
+        }
+        return 0;
+    }
     if (argc == 4 && (std::string_view(argv[1]) == "--retry" ||
                       std::string_view(argv[1]) == "--retry-layer")) {
         results(-1, std::stoi(argv[3]), std::stoi(argv[2]), false,

@@ -9,6 +9,7 @@
 #include <rd/core/gfx/color.hpp>
 #include <rd/core/gfx/font_system.hpp>
 #include <rd/core/gfx/lisa/lisa_grid.hpp>
+#include <rd/core/gfx/menu_backdrop.hpp>
 #include <rd/core/gfx/renderer_2d.hpp>
 #include <rd/core/gfx/sprite_atlas.hpp>
 #include <rd/core/gfx/surface_system.hpp>
@@ -623,6 +624,7 @@ struct MenuModels {
 };
 
 struct MenuGraphics {
+    std::unique_ptr<gfx::MenuBackdrop> backdrop;
     std::unique_ptr<MenuModels> models;
     bool ready = false;
     hal::Palette256 palette{};

@@ -78,7 +78,18 @@ bool Engine::draw_menu(u32 elapsed_ms) {
     auto& surface = ctx_.primary_surface;
     surface.palette = g.palette;
     auto& pixels = surface.pixels;
-    std::ranges::fill(pixels, 0);
+    if (page == 21) {
+        std::ranges::fill(pixels, 0);
+    } else {
+        ctx_.world.load_error = "menu backdrop";
+        if (!g.backdrop) {
+            auto backdrop = std::make_unique<gfx::MenuBackdrop>();
+            if (!backdrop->load(*ctx_.services.vfs)) return false;
+            g.backdrop = std::move(backdrop);
+        }
+        if (!g.backdrop->advance(elapsed_ms, g.shade)) return false;
+        std::ranges::copy(g.backdrop->pixels(), pixels.begin());
+    }
     auto& renderer = ctx_.renderer_2d;
     ctx_.world.load_error = "menu drawing";
     if (!renderer.configure(pixels.data(), 320, 320, 200, 8) || !renderer.set_clip(0, 0, 320, 200))

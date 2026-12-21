@@ -1504,9 +1504,34 @@ python ../run-build-scratch.py -- uv run --frozen python -B port/tests/replay_pa
 
 The [page test](../port/tests/replay_pages.py) checks palette bytes,
 nontransparent sprite pixels, selection changes and overwrite protection.
-The animated backdrop, page slides, editor pages, confirmation captions and
+Page slides, editor pages, confirmation captions and
 network screens are incomplete. The keyboard page displays scan codes.
 Page navigation comparisons do not establish Windows framebuffer parity.
+
+#### Animated menu backdrop
+
+The [menu player](../port/core/src/menu/backdrop.cpp) follows the 24
+sequences in DEFAULT.PSQ. TEST.PFM supplies projected coordinates and
+drawing commands. The player loads the eight texture banks in Windows
+order and uses CANADA.SHD and a transparent lookup page for compositing.
+It keeps the indexed background separate from the logo, labels and car
+models. At 17 frames per second it retains the fractional time and advances
+at most one frame per update. Best Times still clears to black.
+
+The [backdrop replay](../port/tests/replay_backdrop.py) reconstructs the
+source descriptors and feeds them to the original Windows packet builder
+and rasterizer. It compares all 64,000 indices on every frame of the
+1,124-frame loop and on the first frame after restart. It also checks
+the exposed bottom strip of the main menu against the playback clock.
+
+```sh
+python ../run-build-scratch.py -- sh -ec '
+  python port/configure_ninja.py --cxx clang++
+  ninja -C port/build-san -j6 rd_camera_tests rd_headless racing_dynamite
+  uv run --frozen python -B port/tests/replay_backdrop.py
+  uv run --frozen python -B port/tests/replay_models.py
+'
+```
 
 #### Menu panel backgrounds
 

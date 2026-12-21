@@ -98,6 +98,7 @@ Use P or Escape to [pause a race](docs/portable_cpp_plan.md#local-pause-menu).
 Hold [rear view](docs/portable_cpp_plan.md#rear-view) with the apostrophe key for player one or S for player two.
 The [soundtrack](docs/portable_cpp_plan.md#automatic-cd-music) follows the menu and course. Use `--no-music` to isolate effects.
 Use `--intro` for the [six intro clips](docs/portable_cpp_plan.md#menu-intro-playback) with optional WAV recording.
+The [animated menu backdrop](docs/portable_cpp_plan.md#animated-menu-backdrop) plays all 24 sequences from DEFAULT.PSQ.
 The menu draws [joined panels](docs/portable_cpp_plan.md#menu-panel-backgrounds) behind labels and values.
 Each [course loading screen](docs/portable_cpp_plan.md#track-loading-screen) shows the original artwork and localized progress indicator.
 A [wave transition](docs/portable_cpp_plan.md#menu-and-race-transitions) closes the menu and reveals the race grid.
