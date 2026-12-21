@@ -1,3 +1,4 @@
+#include <rd/core/gfx/menu_script.h>
 #include "../apps/racing_dynamite/profile.hpp"
 #include "../core/src/race/viewport.h"
 #include <algorithm>
@@ -627,6 +628,26 @@ int main(int argc, char** argv) {
             clock.advance();
             check(game.tick());
             std::cout << ctx.intro.frame << '\n';
+        }
+        return 0;
+    }
+    if (argc == 2 && std::string_view(argv[1]) == "--script-tables") {
+        u8 record[17];
+        while (std::cin.read(reinterpret_cast<char*>(record), sizeof(record))) {
+            u32 words[8];
+            if (record[0] == 2) rd_script_triangles(record + 1, 1, words);
+            else rd_script_quads(record + 1, 1, words);
+            std::cout.write(reinterpret_cast<const char*>(words), record[0] == 2 ? 28 : 32);
+        }
+        return 0;
+    }
+    if (argc == 2 && std::string_view(argv[1]) == "--script-sizes") {
+        i32 a = 0, b = 0;
+        u32 tag, length;
+        while (std::cin >> tag >> length) {
+            if (tag == 0) rd_script_size_a(&a, length);
+            else rd_script_size_b(&b, length);
+            std::cout << a << ' ' << b << '\n';
         }
         return 0;
     }

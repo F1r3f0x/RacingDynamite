@@ -466,6 +466,15 @@ failures, individual free operations or independently invoked glyph routines.
 The moving backdrop comes from the separate PSQ and PFM player. Keep the
 language page black while testing the first frame after language selection.
 
+The [backdrop replay](../port/tests/replay_backdrop.py) compares both
+buffer maxima after each of 2,248 point and command chunks and on synthetic
+32-bit length boundaries. It compares all 1,597 triangle and 59 quad records
+with the Windows parsers using identity lookups, then uses real texture and
+blend addresses in the Windows renderer for 1,124 frames and the loop restart.
+Linux reuses the C expansion loops and sequence cursor. Pool allocation,
+failure handling and native raster commands still differ. A synthetic stream covers opcodes 11 and 13
+which are absent from the retail sequence.
+
 The [session replay](../port/tests/replay_session.py) compares all ten
 notification slots after each insertion and draw, including replacement
 of the last slot, text tails, expiry and reuse. Messages are limited to

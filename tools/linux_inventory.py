@@ -83,10 +83,10 @@ REVIEWS = {
     'Menu_LoadShadeTables': ('partial', 'menu/backdrop.cpp', 'backdrop'),
     'Menu_LoadModelChunks': ('partial', 'menu/backdrop.cpp', 'backdrop'),
     'Menu_ParseModelChunks': ('partial', 'menu/backdrop.cpp', 'backdrop'),
-    'Menu_ParseModelChunkSingleTable': ('partial', 'menu/backdrop.cpp', 'backdrop'),
-    'Menu_ParseModelChunkDualTable': ('partial', 'menu/backdrop.cpp', 'backdrop'),
-    'Menu_UpdateModelBufferSizeA': ('unverified', 'menu/backdrop.cpp', ''),
-    'Menu_UpdateModelBufferSizeB': ('unverified', 'menu/backdrop.cpp', ''),
+    'Menu_ParseModelChunkSingleTable': ('partial', 'port/menu_script.py', 'backdrop'),
+    'Menu_ParseModelChunkDualTable': ('partial', 'port/menu_script.py', 'backdrop'),
+    'Menu_UpdateModelBufferSizeA': ('verified', 'port/menu_script.py', 'backdrop'),
+    'Menu_UpdateModelBufferSizeB': ('verified', 'port/menu_script.py', 'backdrop'),
     'Menu_WaitForLoadReady': ('missing', 'NullNetworkTransport', ''),
     'Menu_WaitForStartReady': ('missing', 'NullNetworkTransport', ''),
     'Menu_ReceiveRaceState': ('missing', 'NullNetworkTransport', ''),
@@ -813,6 +813,7 @@ def inventory():
     from port.obstacle_math import FUNCTIONS as obstacle_math
     from port.ghost_capture import FUNCTIONS as ghost_capture
     from port.menu_session import FUNCTIONS as session
+    from port.menu_script import FUNCTIONS as script
     from port.menu_panels import FUNCTIONS as menu_panels
     from port.menu_transition import FUNCTIONS as transitions
     from port.game_time import FUNCTIONS as clocks
@@ -823,7 +824,7 @@ def inventory():
     extracted = preview.union({'Menu_PlaySound', 'Race_DrawPlayerHud', 'Race_InitHudAssets',
                                'Race_UpdateVehicleVisualEffects', 'Race_UpdateResultsUi', 'Race_DrawSpeedometer',
                                'Race_RenderViewportFrame', 'Race_ResetState'},
-                              session, keyboard, banks, clocks, transitions,
+                              session, script, keyboard, banks, clocks, transitions,
                               menu_panels, ghost_capture, obstacle_math, weather_c, pause_c)
     cmake = (ROOT / 'port/CMakeLists.txt').read_text()
     cmake_owners = re.findall(r'^\s*\.\./decomp/src/(\w+)\.c$', cmake, re.M)

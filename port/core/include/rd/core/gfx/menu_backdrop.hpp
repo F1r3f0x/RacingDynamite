@@ -20,10 +20,11 @@ class MenuBackdrop {
     std::vector<u8> data_, shade_, transparent_, pixels_;
     std::vector<formats::PsqSequence> sequences_;
     std::vector<Frame> frames_;
-    std::span<const u8> triangles_, quads_;
+    std::vector<u32> triangles_, quads_, coordinates_;
+    i32 command_bytes_ = 0, point_bytes_ = 0;
     std::vector<LisaRasterCommand> packets_;
     LisaSystem raster_;
-    size_t sequence_ = 0;
+    i32 sequence_ = 0;
     i32 offset_ = 0;
     double phase_ = 0;
     bool decode(Frame frame);

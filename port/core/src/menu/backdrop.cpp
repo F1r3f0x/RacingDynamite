@@ -1,3 +1,4 @@
+#include <rd/core/gfx/menu_script.h>
 #include <algorithm>
 #include <cmath>
 #include <rd/core/gfx/menu_backdrop.hpp>
@@ -14,7 +15,8 @@ bool MenuBackdrop::load(hal::IFileSystem& files) {
     BinaryReader input(data_);
     std::span<const u8> points;
     frames_.clear();
-    triangles_ = quads_ = {};
+    triangles_.clear();
+    quads_.clear();
     for (;;) {
         u32 tag, length;
         if (!input.read_u32_le(tag) || !input.read_u32_le(length) || input.remaining() < length)
@@ -25,14 +27,29 @@ bool MenuBackdrop::load(hal::IFileSystem& files) {
         switch (tag) {
         case 0x3130696c: // li01
             if (length % 4) return false;
+            rd_script_size_b(&point_bytes_, length);
             points = body;
             break;
-        case 0x3030696c: frames_.push_back({points, body}); break; // li00
-        case 0x3230696c: triangles_ = body; break;                 // li02
-        case 0x3330696c: quads_ = body; break;                     // li03
+        case 0x3030696c: // li00
+            rd_script_size_a(&command_bytes_, length);
+            frames_.push_back({points, body});
+            break;
+        case 0x3230696c: // li02
+            if (length % 16) return false;
+            triangles_.resize(length / 16 * 7);
+            rd_script_triangles(body.data(), length / 16, triangles_.data());
+            break;
+        case 0x3330696c: // li03
+            if (length % 16) return false;
+            quads_.resize(length / 16 * 8);
+            rd_script_quads(body.data(), length / 16, quads_.data());
+            break;
         default: return false;
         }
     }
+    // Windows reserves a quarter of the command bytes for 32-bit packet pointers.
+    packets_.reserve(command_bytes_ / 4 / sizeof(u32));
+    coordinates_.reserve(point_bytes_ / sizeof(u32));
     for (auto s : sequences_)
         if (s.start_frame < 0 || s.frame_count <= 0 ||
             size_t(s.start_frame) + s.frame_count > frames_.size())
@@ -58,16 +75,17 @@ bool MenuBackdrop::load(hal::IFileSystem& files) {
 
 bool MenuBackdrop::decode(Frame frame) {
     packets_.clear();
+    coordinates_.resize(frame.points.size() / 2);
+    rd_script_points(frame.points.data(), u32(coordinates_.size()), coordinates_.data());
     BinaryReader src(frame.commands);
     auto vertex = [&](LisaVertex& v) {
         u16 id;
         if (!src.read_u16_le(id) || id >= frame.points.size() / 4) return false;
-        const auto* p = frame.points.data() + id * 4;
-        v.x = detail::read_le_raw<i16>(p) * 16;
-        v.y = detail::read_le_raw<i16>(p + 2) * 16;
+        v.x = i32(coordinates_[id * 2]);
+        v.y = i32(coordinates_[id * 2 + 1]);
         return true;
     };
-    auto lookup = [](LisaRasterCommand& cmd, u16 index) {
+    auto lookup = [](LisaRasterCommand& cmd, u32 index) {
         cmd.lookup = index ? LisaLookup::transparency : LisaLookup::shade;
         return index < 2;
     };
@@ -76,8 +94,10 @@ bool MenuBackdrop::decode(Frame frame) {
         if (!src.read_u8(op)) return false;
         if (op == 255) return true;
         if (!src.read_u8(count)) return false;
+        const auto stride = rd_script_stride(op);
+        if (!stride || src.remaining() < count * stride) return false;
         if (op == 13) {
-            if (!src.skip(count * 7)) return false;
+            if (!src.skip(count * stride)) return false;
             continue;
         }
         for (int j = 0; j < count; ++j) {
@@ -86,16 +106,15 @@ bool MenuBackdrop::decode(Frame frame) {
             u16 index;
             if (op == 7) {
                 u16 x, y;
-                if (!src.read_u16_le(index) || index >= quads_.size() / 16 || !src.read_u16_le(x) ||
+                if (!src.read_u16_le(index) || index >= quads_.size() / 8 || !src.read_u16_le(x) ||
                     !src.read_u16_le(y) || !vertex(cmd.vertices[0]))
                     return false;
-                const auto* q = quads_.data() + index * 16;
-                cmd.half_u = detail::read_le_raw<i16>(q) * 256;
-                cmd.half_v = detail::read_le_raw<i16>(q + 2) * 256;
-                for (int k = 0; k < 4; ++k)
-                    cmd.uv[k] = detail::read_le_raw<u16>(q + 4 + 2 * k) * 256;
-                cmd.sheet = detail::read_le_raw<u16>(q + 12);
-                if (!lookup(cmd, detail::read_le_raw<u16>(q + 14))) return false;
+                const auto* q = quads_.data() + index * 8;
+                cmd.half_u = i32(q[0]);
+                cmd.half_v = i32(q[1]);
+                std::copy_n(q + 2, 4, cmd.uv.begin());
+                cmd.sheet = q[6];
+                if (!lookup(cmd, q[7])) return false;
                 cmd.width = x * 256;
                 cmd.height = y * 256;
                 continue;
@@ -104,12 +123,10 @@ bool MenuBackdrop::decode(Frame frame) {
                 (op != 11 && !vertex(cmd.vertices[2])))
                 return false;
             if (op == 17 || op == 18) {
-                if (!src.read_u16_le(index) || index >= triangles_.size() / 16) return false;
-                const auto* t = triangles_.data() + index * 16;
-                for (int k = 0; k < 6; ++k)
-                    cmd.uv[k] = detail::read_le_raw<u16>(t + 2 * k);
-                cmd.sheet = detail::read_le_raw<u32>(t + 12);
-                if (cmd.sheet > 30) cmd.sheet = 0;
+                if (!src.read_u16_le(index) || index >= triangles_.size() / 7) return false;
+                const auto* t = triangles_.data() + index * 7;
+                std::copy_n(t, 6, cmd.uv.begin());
+                cmd.sheet = t[6];
             } else {
                 u8 color;
                 if ((op != 11 && op != 15 && op != 19) || !src.read_u8(color)) return false;
@@ -131,11 +148,9 @@ bool MenuBackdrop::advance(double delta, std::span<const u8> lookup) {
     // Windows advances at most once per display update, retaining the fraction.
     phase_ = std::fmod(phase_, interval);
     const auto& s = sequences_[sequence_];
-    if (!decode(frames_[s.start_frame + offset_])) return false;
-    if (++offset_ == s.frame_count) {
-        offset_ = 0;
-        sequence_ = (sequence_ + 1) % sequences_.size();
-    }
+    const auto frame = rd_script_next(s.start_frame, s.frame_count, i32(sequences_.size()),
+                                      &sequence_, &offset_);
+    if (!decode(frames_[frame])) return false;
     return raster_.execute_raster_commands({pixels_, {0, 0, 319, 199}, lookup, {}, shade_, transparent_},
                                            packets_);
 }
