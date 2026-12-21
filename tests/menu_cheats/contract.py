@@ -17,7 +17,7 @@ class CheatOracle(OriginalImage):
     def __init__(self, root):
         super().__init__(root, POLL, 185, POLL_SHA, KEY, 0x40962f, 2272, KEY_SHA)
         self.bindings = dict(_g_menuCheatStrings=CODES, _g_gameStateArray=FLAGS,
-                             _g_menuStateSlot08=REDRAW, _g_menuStateSlot37=EXTRA,
+                             _g_menuPageRedrawRequired=REDRAW, _g_menuTrackPreviewDirty=EXTRA,
                              _g_menuCarNetworkState=CARS, _g_menuAvailableCarCount=COUNT,
                              _g_menuItemPointers=ITEMS)
         self.targets = dict(_Input_MatchCheatCode=MATCH, _Menu_PlaySound=SOUND)

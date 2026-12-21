@@ -17,9 +17,9 @@ PAGE, ITEMS, VISUAL, EDITOR, VALUE, TEXT = range(0x710000, 0x710c00, 512)
 BUFFER, LOOKUP = 0x720010, 0x63f2d8
 DATA = dict(_g_menuPageRuntime=0x4c4fc8, _g_menuStartupTables=0x47dc30, _g_menuKeyNames=0x493320,
             _g_menuResolutionMode=0x4be730, _g_menuFrameTimers=0x479270, _g_menuTimer598=0x4be598,
-            _g_menuTimer850=0x4be850, _g_menuFrameBuffer=0x4be840, _g_menuStateSlot51=0x4be8b8,
+            _g_menuTimer850=0x4be850, _g_menuFrameBuffer=0x4be840, _g_menuPageBackgroundBuffer=0x4be8b8,
             _g_menuLanguageIndex=0x4be60c, _g_menuItemPointers=0x4be768, _g_menuTextResources=0x47dfe8,
-            _g_menuCaptionEditorText=0x4920ec, _g_menuStateSlot56=0x4bf564, _g_SystemFonts=0x552fd0,
+            _g_menuCaptionEditorText=0x4920ec, _g_menuKeyConflictTimer=0x4bf564, _g_SystemFonts=0x552fd0,
             _g_menuShadeTablePtr=0x4be610, _g_spriteRenderLookup=LOOKUP, _g_pGameColorLookup=0x525e64)
 CALLS = dict(_Menu_UpdateAudio=0x403e70, _Gfx_ConfigureDispatch=0x456cc0, _Menu_ClearBackgroundNodes=0x4010f0,
              _Menu_AddBackgroundNode=0x401140, _Menu_DrawBackground=0x401190, _Menu_DrawPageWidgets=0x410af0,

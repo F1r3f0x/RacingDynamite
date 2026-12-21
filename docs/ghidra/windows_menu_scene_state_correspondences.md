@@ -63,15 +63,15 @@ Sizes describe the existing typed source view, not an inferred allocation.
 | _g_menuScriptSeqIndex | 0x4be5dc | 4 | 0x40cad1 |
 | _g_menuScriptFrameOffset | 0x4be75c | 4 | 0x40cad7 |
 | _g_menuScriptModelByteSize | 0x4be734 | 4 | 0x40caeb |
-| _g_menuStateSlot20 | 0x4be5f8 | 4 | 0x40cb0f |
+| _g_menuScriptModelsBuffer | 0x4be5f8 | 4 | 0x40cb0f |
 | _g_menuShadeLookupPages | 0x4be860 | 12 | 0x40cb2f |
 | _g_menuPreviewPhase | 0x4bf570 | 8 | 0x40cb48 |
 | _g_menuCarPlacementByteSize | 0x4be758 | 4 | 0x40cb62 |
-| _g_menuStateSlot22 | 0x4be604 | 4 | 0x40cb86 |
+| _g_menuCarPlacementsBuffer | 0x4be604 | 4 | 0x40cb86 |
 | _g_menuCarMeshByteSize | 0x4bf578 | 4 | 0x40cba9 |
-| _g_menuStateSlot19 | 0x4be5f4 | 4 | 0x40cbcd |
+| _g_menuCarMeshBuffer | 0x4be5f4 | 4 | 0x40cbcd |
 | _g_menuCarTextureByteSize | 0x4be814 | 4 | 0x40cbf0 |
-| _g_menuStateSlot31 | 0x4be658 | 4 | 0x40cc09 |
+| _g_menuCarTextureRawBuffer | 0x4be658 | 4 | 0x40cc09 |
 | _g_menuShadeTablePtr | 0x4be610 | 4 | 0x40cc3e |
 
 ## Storage preservation and validation

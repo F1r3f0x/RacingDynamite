@@ -20,7 +20,7 @@ def check(case,observation):
     credit=1080. if case.get('effect')=='cheat-credit' else case.get('credit',0.)
     if credit>=1080.:
         assert final['result']==0x441 and calls==[['call','_Menu_UpdateCheatCodes',[]]]
-        assert writes[:3]==[['write',CREDIT,4,0],['write',CREDIT+4,4,0],['write',PUBLIC['_g_menuStateSlot08'],4,1]]
+        assert writes[:3]==[['write',CREDIT,4,0],['write',CREDIT+4,4,0],['write',PUBLIC['_g_menuPageRedrawRequired'],4,1]]
         controls['credit_suppression']=1
         return controls
     preview=case.get('preview',0.)

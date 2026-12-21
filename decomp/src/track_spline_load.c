@@ -114,12 +114,12 @@ int32_t Race_LoadTrackSplines(void)
     player_offset=76; stats_offset=124;
     for(racer=1;racer<g_NumRacers;++racer) {
         /* The selector is saved-settings+12, not its named difficulty+8. */
-        if (g_gameSavedSettings.unknown_4bf58c == 0) {
+        if (g_gameSavedSettings.difficulty_tier == 0) {
             COPY_TUNING(0,0);
-        } else if (g_gameSavedSettings.unknown_4bf58c == 1) {
+        } else if (g_gameSavedSettings.difficulty_tier == 1) {
             model=PLAYER_MODEL;
             *(volatile double *)(STATS+stats_offset)=g_trackSplineModelTuning[model].values[0].value*g_trackSplineDifficultyScaleA;
-        } else if (g_gameSavedSettings.unknown_4bf58c == 2 || g_gameSavedSettings.unknown_4bf58c == 3) {
+        } else if (g_gameSavedSettings.difficulty_tier == 2 || g_gameSavedSettings.difficulty_tier == 3) {
             model=PLAYER_MODEL;
             *(volatile double *)(STATS+stats_offset)=g_trackSplineModelTuning[model].values[0].value*g_trackSplineDifficultyScaleB;
         }

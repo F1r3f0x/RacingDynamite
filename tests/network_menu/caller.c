@@ -73,7 +73,7 @@ static int32_t __stdcall receive(NetworkSession *self, uint32_t *from, uint32_t 
     int i, lobby = data == (void *)g_menuLobbyPacket;
     check(self == &session && *to == 0x1234 && *size == 1024, 6);
     check(lobby || data == (void *)g_menuNetworkPacketBuffer, 7);
-    check(flags == (lobby || g_menuStateSlot33[0] == 3 ? 1u : 2u), 8);
+    check(flags == (lobby || g_menuLobbyState[0] == 3 ? 1u : 2u), 8);
     if (flags == 2)
         check(*from == 101, 9);
     *from = 101;
@@ -82,7 +82,7 @@ static int32_t __stdcall receive(NetworkSession *self, uint32_t *from, uint32_t 
         return (int32_t)0x88770096u;
     memset(w, 0, 244);
     if (lobby) {
-        w[0] = g_menuStateSlot33[0] == 3 ? 7 : 1;
+        w[0] = g_menuLobbyState[0] == 3 ? 7 : 1;
         w[1] = 5;
         w[2] = 7;
         strcpy((char *)(w + 3), "Guest");
@@ -149,7 +149,7 @@ static Span caller(int lobby)
     start = (lobby ? (const uint8_t *)Menu_DrawPageFrame : (const uint8_t *)Menu_Tick) + atoi(offset);
     dest = lobby ? (const void *)Menu_NetworkLobbyTick : (const void *)Menu_SyncMultiplayerTransition;
     if (start[0] != 0x68 || *(uint32_t *)(start+1) != (uint32_t)&g_menuPersistentSettings ||
-        start[5] != 0x68 || *(uint32_t *)(start+6) != (uint32_t)g_menuStateSlot33 ||
+        start[5] != 0x68 || *(uint32_t *)(start+6) != (uint32_t)g_menuLobbyState ||
         start[10] != 0xe8 || start+15+*(int32_t *)(start+11) != dest ||
         start[15] != 0x83 || start[16] != 0xc4 || start[17] != 8)
         ExitProcess(192);
@@ -177,21 +177,21 @@ static void prepare(int mode, int n)
     memset((void *)s, 0, sizeof(*s));
     g_networkPlayerCount = 0;
     g_networkLocalPlayer = 0x1234;
-    g_menuStateSlot33[0] = mode;
-    g_menuStateSlot33[2] = 0;
-    g_menuStateSlot33[3] = n == 9 ? players : 0;
-    g_menuStateSlot59 = n == 10 ? 4 : 5;
-    g_menuStateSlot58 = 0;
+    g_menuLobbyState[0] = mode;
+    g_menuLobbyState[2] = 0;
+    g_menuLobbyState[3] = n == 9 ? players : 0;
+    g_menuNetworkLobbyTickCounter = n == 10 ? 4 : 5;
+    g_menuNetworkHostPeerSlot = 0;
     g_menuSelectedCarPreviewIndex = 1;
-    s->unknown_4bf673 = 16;
-    s->unknown_4bf58c = 17;
-    s->unknown_4bf594 = 18;
+    s->track_index = 16;
+    s->difficulty_tier = 17;
+    s->obstacles_enabled = 18;
     s->game_difficulty = 19;
-    s->unknown_4bf6d3 = 3;
+    s->num_racers = 3;
     for (i = 0; i < 8; ++i) {
-        (&s->unknown_4bf6df)[i] = 30 + i;
+        (&s->player1_driver_type)[i] = 30 + i;
         s->player_car_ids[i] = 40 + i;
-        s->unknown_4bf6b3[i] = 50 + i;
+        s->driver_order[i] = 50 + i;
         sprintf((char *)s->player1_custom_name + 15*i, "Home%d", i);
     }
 }
@@ -204,7 +204,7 @@ static void exercise(Span run, int lobby, int mode, int n)
     volatile MenuPersistentSettings *s = &g_menuPersistentSettings;
     prepare(mode, n);
     if (lobby && mode == 4)
-        g_menuStateSlot58 = -1;
+        g_menuNetworkHostPeerSlot = -1;
     if (!poll && !lobby) {
         g_networkPlayerCount = players;
         for (i = 0; i < players; ++i) {
@@ -232,31 +232,31 @@ static void exercise(Span run, int lobby, int mode, int n)
     check(polls == poll && caps == (poll && n != 1), 26);
     check(details == (!poll || n == 1 || n == 2 ? 0 : n == 3 ? 1 : players), 27);
     if (early) {
-        check(result == 0 && !sends && !receives && g_menuStateSlot59 == 5, 28);
+        check(result == 0 && !sends && !receives && g_menuNetworkLobbyTickCounter == 5, 28);
     } else if (lobby && mode == 3) {
         check(result == (n != 9) && receives == 1 && sends == players*2, 29);
-        check(g_menuStateSlot33[3] == (uint32_t)players && s->unknown_4bf6df == 2, 30);
+        check(g_menuLobbyState[3] == (uint32_t)players && s->player1_driver_type == 2, 30);
         if (n != 4) {
-            check(s->player_car_ids[1] == 5 && s->unknown_4bf6e3 == 7, 31);
+            check(s->player_car_ids[1] == 5 && s->player2_driver_type == 7, 31);
             check(!strcmp((char *)s->driver_names[0], "Guest"), 32);
         }
     } else if (lobby) {
         check(!result && receives == players && sends == (n == 4 ? 0 : players), 33);
         check(g_menuSelectedCarPreviewIndex == (n == 4 ? 0 : 5), 34);
-        check(g_menuStateSlot33[2] == (n == 4 ? 0u : 1u), 35);
+        check(g_menuLobbyState[2] == (n == 4 ? 0u : 1u), 35);
     } else if (mode == 3) {
-        check(receives == 1 && sends == players && g_menuStateSlot33[2] == 2, 36);
+        check(receives == 1 && sends == players && g_menuLobbyState[2] == 2, 36);
     } else if (n == 1 || n == 2) {
         check(!receives && !sends && !g_networkPlayerCount, 37);
     } else {
         check(!sends && receives == 1, 38);
-        check(g_menuStateSlot33[2] == (n == 5 ? 2u : 0u), 39);
+        check(g_menuLobbyState[2] == (n == 5 ? 2u : 0u), 39);
         if (n != 4 && n != 5) {
-            check(s->unknown_4bf6e3 == 100 && s->player_car_ids[1] == 200, 40);
-            check(s->player_car_ids[0] == 40 && s->unknown_4bf6b3[0] == 301, 41);
+            check(s->player2_driver_type == 100 && s->player_car_ids[1] == 200, 40);
+            check(s->player_car_ids[0] == 40 && s->driver_order[0] == 301, 41);
             check(!strcmp((char *)s->driver_names[0], "Wire0"), 42);
-            check(g_menuStateSlot33[3] == 41 && s->game_difficulty == 29, 43);
-            check(s->unknown_4bf673 == 17 && s->unknown_4bf58c == 19 && s->unknown_4bf594 == 23, 44);
+            check(g_menuLobbyState[3] == 41 && s->game_difficulty == 29, 43);
+            check(s->track_index == 17 && s->difficulty_tier == 19 && s->obstacles_enabled == 23, 44);
         }
     }
     if (wrong || failure) {

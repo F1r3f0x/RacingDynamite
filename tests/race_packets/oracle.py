@@ -30,7 +30,7 @@ RACERS, CAMERAS, OTHER, SIZE = 0x700000, 0x730000, 0x738000, 0x39000
 STRIDE, VIEW = 0x484c, 0x1d0
 COMMON = {
     '_g_networkPlayerCount': COUNT, '_g_networkLocalState': LOCAL,
-    '_g_menuStateSlot57': PLAYERS, '_g_menuStateSlot58': HOST,
+    '_g_menuNetworkSessionPlayerCount': PLAYERS, '_g_menuNetworkHostPeerSlot': HOST,
     '_g_gameNetworkEventCode': EVENT, '_g_gameQuittingPlayerIndex': QUIT,
 }
 DATA = {

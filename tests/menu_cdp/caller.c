@@ -33,9 +33,9 @@ int main(void)
     g_menuAudioEnabled = 0;
     g_menuTimer850.value = 100.0;
     g_menuTimer560.value = 3.0;
-    g_menuStateSlot39 = 1;  /* Leave after the first tick, before rendering. */
-    g_menuStateSlot12 = 76;
-    g_menuStateSlot04 = 0;
+    g_menuExitRequested = 1;  /* Leave after the first tick, before rendering. */
+    g_menuTickResult = 76;
+    g_menuCdpClipIndex = 0;
     g_menuCdpFileBuffers[1] = next_file;
     g_menuCdpStream.is_open = 1;
     g_menuCdpStream.frame_count = 1;
@@ -44,7 +44,7 @@ int main(void)
     g_menuCdpStream.cur_frame_ptr = frame;
     if (Menu_Tick() != 76 || polls != 1)
         ExitProcess(40);
-    if (g_menuStateSlot04 != 1 || g_menuCdpStream.file_data != next_file)
+    if (g_menuCdpClipIndex != 1 || g_menuCdpStream.file_data != next_file)
         ExitProcess(41);
     if (pixels[0] != 1 || pixels[1] || pixels[2] || pixels[3] != 63 ||
         pixels[4] != 63 || pixels[5] != 63 || pixels[6] != 255 || pixels[7])

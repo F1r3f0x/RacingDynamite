@@ -7,8 +7,8 @@ Racing Dynamite is a pure C port of the Windows version of *Ignition* (1997). Th
 | Area | Status | Notes |
 | --- | --- | --- |
 | Pure C port | **803 / 803 complete** | `355` inherited pure C, `448` behaviorally accepted, `0` remaining (`0` assembly, hybrid, C++, or unreviewed C). |
-| Tracked binary inventory | **1,152 functions** | `803` reconstructed (`783` game, `19` unknown, `1` thunk) + `349` analyzed CRT functions. |
-| Symbol readability | **Complete** | `0` raw `sub_*`, hex-suffixed partial names, or placeholder globals in `decomp/` or tracked `symbol_name` entries; `456` symbols mapped in [`tracking/renames.json`](tracking/renames.json). See [symbol rename remediation](docs/symbol_renames.md). |
+| Tracked binary inventory | **1,152 functions** | `803` reconstructed (`802` game, `0` unknown, `1` thunk) + `349` analyzed CRT functions. |
+| Symbol readability | **Complete** | `0` raw `sub_*`, hex-suffixed partial names, or `g_menuStateSlot*` globals in `decomp/` or tracked `symbol_name` entries; `456` symbols mapped in [`tracking/renames.json`](tracking/renames.json). See [symbol rename remediation](docs/symbol_renames.md). |
 | Documentation sync | **Complete** | `docs/ghidra/`, `docs/ports/`, and `docs/formats/` updated to canonical names; `docs/symbol_renames.md` summarizes the 4-commit series and VC4.2 `/O2` pins. |
 | Gameplay smoke testing | **In progress** | Earlier paired runs completed a Championship race (`fafe6a2`, `3144784`) and loaded an original `.GST` ghost (`82515167`); full parity at current `HEAD` remains open. See [Windows gameplay smoke tests](docs/game_smoke.md). |
 | Build & contract verification | **Verified** | Full staged pre-commit hook qualifies all 803 functions via VC4.2 `/TC` compilation, full link, and 448 differential/native replays (`project_bytes` ~79.4%, `fixture_bytes` ~27.5%). |
@@ -20,8 +20,8 @@ Racing Dynamite is a pure C port of the Windows version of *Ignition* (1997). Th
    - Investigate the capture/display-mode difference (`320×200` original vs. `1024×768` with `320×200` upper-left game region) with display mode/window/surface tracing.
    - Perform human listening checks for audio fidelity, verify `.GST` ghost save/load parity with `tools/port_ghost_diff.py`, and expand coverage across tracks, vehicles, weather, and multiplayer.
 2. **Final naming & codebase hygiene**
-   - Assign domain names to the remaining indexed menu globals (`60` `g_menuStateSlot*`, `34` `g_menuSettingSlot*`) and `19` `unknown`-classified functions as their semantics are confirmed (original VAs/offsets are preserved in `menu.h` and `menu_settings.h`).
-   - Remove the unused header `decomp/src/lisa_attribute_line_body.h`.
+   - All 60 `g_menuStateSlot*` globals, 25 confirmed `g_menuSettingSlot*` macros, 28 `MenuPersistentSettings` struct fields, and all 19 previously `unknown`-classified functions now have domain names/classifications; unused `decomp/src/lisa_attribute_line_body.h` has been removed, and `ChaseCameraConfig`, `RacerAiStats`, and `GamePlayerDescriptor` are typed in `decomp/include/race_structures.h`.
+   - Only 9 write-only unread `ign_win.btz` default slots (`g_menuSettingSlot05, 15, 16, 22, 27, 28, 30, 31, 34`) and `unknown_4bf5bc` remain indexed in `menu_settings.h` (no runtime readers in `IGN_WIN.EXE`).
    - Keep `decomp/src/` clean and readable without altering verified VC4.2 `/O2` behavior (mindful of the two ordering pins documented in [`docs/symbol_renames.md`](docs/symbol_renames.md#vc42-o2-ordering-pins)).
 3. **Cross-platform portability & future enhancements**
    - Build an optional modern platform backend (e.g., native Linux / SDL2 audio, input, and display) while preserving the VC4.2 Windows pure C port as the verified behavioral reference.

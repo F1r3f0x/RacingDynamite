@@ -28,9 +28,11 @@ Renaming identifiers changed VC4.2 hash-table tie-breaking in two functions insi
 
 - `Race_UpdateCameraSmoothing` (`decomp/src/race.c:986`): explicit parenthesization `((filter_step * response) * delta.value - racer->filtered_b0)` to prevent floating-point reassociation.
 - `Race_CaptureImpactParticles` (`decomp/src/race.c:10593`): explicit `double second_y = second->y;` temporary to preserve operand evaluation order.
+- `Menu_DrawTransitionWave` (`decomp/src/menu.c:885`): sequence `arc = (cos(arc) * modes[selected].width / height) * progress;` before `arc * factors[5]` so VC4.2 `/O2` emits `fmul [progress]` before `fmul [factors[5]]` in 64-bit (`0x27f`) precision mode.
 
 ## Notes on Remaining Indexed & Reference Names
 
-- `g_menuStateSlot01..60` and `g_menuSettingSlot01..34` replace `g_menuUnknown*` and `g_field*` placeholders whose exact gameplay semantics are not yet proven. Original VAs and byte offsets remain preserved in `decomp/include/menu.h` comments and `decomp/include/menu_settings.h` static assertions so individual slots can be given domain names as they are analyzed.
+- All 60 `g_menuStateSlot01..60` globals and 25 confirmed `g_menuSettingSlot*` macros (plus 28 `MenuPersistentSettings` struct members in `decomp/include/menu_settings.h`) have been promoted to domain names; the bijective `456`-entry baseline mapping in `tracking/renames.json` was updated in place so `inherited_credit()` continues to hash against frozen `tracking/inherited_c.jsonl`.
+- The 9 remaining `g_menuSettingSlot*` aliases (`05, 15, 16, 22, 27, 28, 30, 31, 34`) and `unknown_4bf5bc` are write-only serialized defaults in `ign_win.btz` with zero runtime readers in `IGN_WIN.EXE`. Original VAs and byte offsets remain preserved in `decomp/include/menu_settings.h` static assertions.
 - `_g_nativeInputGuidA36D02E5` in `decomp/matching.json` embeds a DirectInput GUID suffix, not a virtual address.
-- Documentation under `docs/ghidra/`, `docs/ports/`, and `docs/formats/` was bulk-updated to use the canonical names (179 files, 1,137 replacements), leaving markdown link targets, generated files, and `docs/legacy_byte_workflow.md` intact. One historical interior label (`sub_0040D2B0` in `docs/ghidra/windows_menu_filter_car_index.md`) is not a tracked function entry and was left unchanged.
+- Documentation under `docs/ghidra/`, `docs/ports/`, and `docs/formats/` was bulk-updated to use the canonical names, leaving markdown link targets, generated files, and `docs/legacy_byte_workflow.md` intact. One historical interior label (`sub_0040D2B0` in `docs/ghidra/windows_menu_filter_car_index.md`) is not a tracked function entry and was left unchanged.

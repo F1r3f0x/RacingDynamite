@@ -35,14 +35,14 @@
    - Repeats the complete teardown and reinitialization cycle a second time (toggling `g_nativeFullscreen` again), fully recycling the DirectDraw exclusive-mode cooperative level and restoring pristine display state.
    - If `g_multiplayerMode` (`0x0050F9E4`) is 3 or 4:
      - Reinitializes communication buffers via `Network_PollPlayers()`.
-     - Sets `g_menuStateSlot30 = 1` (or `2` if mode 4).
-     - Clears `g_menuStateSlot34 = 0`.
+     - Sets `g_menuPendingMultiplayerSelection = 1` (or `2` if mode 4).
+     - Clears `g_menuLobbyStage = 0`.
    - Else:
      - Sets `g_menuSettingsControl[1] = 1`.
    - Sets `g_menuSkipInitPresentation = 1` (`0x004BE65C`).
    - Reinitializes display mode and camera (`Menu_InitDisplayMode` at `0x00403B10`).
    - Applies active menu palette (`Gfx_SetPaletteNative(g_menuActivePalette)` at `0x00456C40`).
-   - Resets state structures via `Menu_ResetCarPreviewState(&g_menuStateSlot33)` (`0x0040CE90`).
+   - Resets state structures via `Menu_ResetCarPreviewState(&g_menuLobbyState)` (`0x0040CE90`).
 
 ### Annotated Disassembly
 
@@ -95,20 +95,20 @@
 004046D3  mov    byte ptr [eax+1], bl       ; g_menuSettingsControl[1] = 1
 004046D6  jmp    0x00404705
 004046D8  call   0x00459E80                 ; Network_PollPlayers()
-004046DD  mov    dword ptr [0x004BE634], 1   ; g_menuStateSlot30 = 1
+004046DD  mov    dword ptr [0x004BE634], 1   ; g_menuPendingMultiplayerSelection = 1
 004046E7  mov    eax, dword ptr [0x0050F9E4]
 004046EC  cmp    eax, 3
 004046EF  je     0x004046FB
-004046F1  mov    dword ptr [0x004BE634], 2   ; g_menuStateSlot30 = 2
-004046FB  mov    dword ptr [0x004BE718], 0   ; g_menuStateSlot34 = 0
+004046F1  mov    dword ptr [0x004BE634], 2   ; g_menuPendingMultiplayerSelection = 2
+004046FB  mov    dword ptr [0x004BE718], 0   ; g_menuLobbyStage = 0
 00404705  mov    dword ptr [0x004BE65C], 1   ; g_menuSkipInitPresentation = 1
 0040470F  call   0x00403B10                 ; Menu_InitDisplayMode()
 00404714  mov    eax, dword ptr [0x004BE5B0] ; g_menuActivePalette
 00404719  push   eax
 0040471A  call   0x00456C40                 ; Gfx_SetPaletteNative(g_menuActivePalette)
 0040471F  add    esp, 4
-00404722  push   0x004BE710                 ; &g_menuStateSlot33
-00404727  call   0x0040CE90                 ; Menu_ResetCarPreviewState(&g_menuStateSlot33)
+00404722  push   0x004BE710                 ; &g_menuLobbyState
+00404727  call   0x0040CE90                 ; Menu_ResetCarPreviewState(&g_menuLobbyState)
 0040472C  add    esp, 4
 0040472F  pop    esi
 00404730  pop    ebx

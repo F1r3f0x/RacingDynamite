@@ -29,7 +29,7 @@ CALLS = {ENGINE: engine.CALLS, CONFIG: config.CALLS, **oracle.CALLS}
 DATA = {ENGINE: engine.DATA, CONFIG: config.DATA, **oracle.DATA}
 CONTROLS = {
     ENGINE: ('lisa-engine-setup-v1', ('view->depth_bias = 44;', '44', '45'), '2 0 0'),
-    ASSETS: ('menu-asset-setup-v1', ('g_menuStateSlot08 = 1;', '1', '2'), '27 0 7'),
+    ASSETS: ('menu-asset-setup-v1', ('g_menuPageRedrawRequired = 1;', '1', '2'), '27 0 7'),
     CONFIG: ('menu-configuration-v1', ('g_menuPageRuntime.route_count = 25;', '25', '24'), '20 0 7'),
     SCENE: ('menu-scene-setup-v1', ('camera->position[1].words.high = 0x40913000;',
                                    '0x40913000', '0x40913001'), '37 4 7'),

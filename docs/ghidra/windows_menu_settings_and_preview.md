@@ -21,28 +21,28 @@
 - **Call sites**: `0x00409434` (menu initialization), `0x0040475D` ([Restore Settings callback](windows_menu_restore_settings.md#behavioral-acceptance-in-c))
 - **Behavior**:
   - Writes factory defaults to these fields of the `ign_win.btz` settings block (`0x004BF580..0x004BFB16`); unaddressed bytes are retained:
-    - `g_menuSettingSlot01` (`0x004BF580`) = `0x1E` (settings format version 30)
-    - `g_gameSplitscreen` (`0x004BF584`) = `0`, `g_gameDifficulty` (`0x004BF588`) = `0`, `g_menuSettingSlot02` (`0x004BF58C`) = `0`
-    - `g_menuSettingSlot03`..`g_menuSettingSlot05` (`0x004BF590..0x004BF598`) = `1`
+    - `g_menuSettingsFormatVersion` (`0x004BF580`) = `0x1E` (settings format version 30)
+    - `g_gameSplitscreen` (`0x004BF584`) = `0`, `g_gameDifficulty` (`0x004BF588`) = `0`, `g_menuDifficultyTier` (`0x004BF58C`) = `0`
+    - `g_menuGhostCarEnabled`..`g_menuSettingSlot05` (`0x004BF590..0x004BF598`) = `1`
     - `g_playerCarIds[0..7]` (`0x004BF59C..0x004BF5BB`) = `{0, 2, 3, 4, 5, 7, 8, 8}`
     - `g_playerSelectedCar[0..1]` (`0x004BF5C0..0x004BF5C7`) = `{0, 0}`
-    - `g_menuSettingSlot06` (`0x004BF5C8`) = `1`, `g_player2Active` (`0x004BF5CC`) = `1`, `g_playerActive[0..5]` (`0x004BF5D0..0x004BF5E7`) = `1`, `g_player2Option` (`0x004BF5E8`) = `1`
+    - `g_player1Gearbox` (`0x004BF5C8`) = `1`, `g_player2Active` (`0x004BF5CC`) = `1`, `g_playerActive[0..5]` (`0x004BF5D0..0x004BF5E7`) = `1`, `g_player2Option` (`0x004BF5E8`) = `1`
     - `g_player1CustomName[0..3]` (`0x004BF5EC..0x004BF5EF`) = `"PL1"`, `g_player2CustomName[0..3]` (`0x004BF664..0x004BF667`) = `"PL2"`
-    - `g_menuSettingSlot07` = `0`, `g_menuSettingSlot08` = `0`, `g_menuSettingSlot09` = `1`, `g_menuSettingSlot10` = `10`, `g_menuLapCount` (`0x004BF683`) = `3`
-    - `g_menuInverseLapCount`..`g_menuSettingSlot20` (`0x004BF687..0x004BF6AF`) = `{0, 0, 0, 1, 1, 2, 2, 0, 0, 0, 0}`
+    - `g_menuTrackIndex` = `0`, `g_menuCdTrackMode` = `0`, `g_menuCdMusicEnabled` = `1`, `g_menuSfxVolume` = `10`, `g_menuLapCount` (`0x004BF683`) = `3`
+    - `g_menuInverseLapCount`..`g_player2AutoAccelerate` (`0x004BF687..0x004BF6AF`) = `{0, 0, 0, 1, 1, 2, 2, 0, 0, 0, 0}`
     - `g_menuDriverOrderTable[0..7]` (`0x004BF6B3..0x004BF6D2`) = `{0, 1, 2, 3, 4, 5, 6, 7}`
-    - `g_menuSettingSlot21` = `1`, `g_menuSettingSlot22` = `0`, `g_menuSettingSlot23` = `0`, `g_menuSettingSlot24` = `0`, `g_menuSettingSlot25` = `1`, `g_menuSettingSlot26[0..5]` (`0x004BF6E7..0x004BF6FE`) = `1`
+    - `g_menuNumRacers` = `1`, `g_menuSettingSlot22` = `0`, `g_menuMipmappingEnabled` = `0`, `g_player1DriverType` = `0`, `g_player2DriverType` = `1`, `g_opponentDriverTypes[0..5]` (`0x004BF6E7..0x004BF6FE`) = `1`
     - `g_menuDefaultKeyBindings[0..15]` (`0x004BF6FF..0x004BF70E`, default keybindings) = `{0xCB, 0xCD, 0xC8, 0xD0, 0x35, 0x34, 0x36, 0x28, 0x2E, 0x30, 0x21, 0x2F, 0x2B, 0x2A, 0x2C, 0x1F}`
     - `g_menuSettingSlot27` = `0`, `g_menuSettingSlot28` = `0`
     - `g_menuSettingSlot30[0..2]` (`0x004BF71B..0x004BF71D`) = `"G1"`, `g_menuSettingSlot31[0..2]` (`0x004BF72A..0x004BF72C`) = `"12"`
-    - `g_menuSettingSlot32` = `0`, `g_menuSettingSlot33` = `0`, `g_menuSettingPlayerCount` (`0x004BFB07`) = `0`, `g_menuSettingPlayerMode` (`0x004BFB0B`) = `0`, `g_menuSettingSlot34` (`0x004BFB0F`) = `0`, `g_menuSettingDifficulty` (`0x004BFB13`) = `0`
+    - `g_menuBestTimesTrack` = `0`, `g_menuBestTimesMode` = `0`, `g_menuSettingPlayerCount` (`0x004BFB07`) = `0`, `g_menuSettingPlayerMode` (`0x004BFB0B`) = `0`, `g_menuSettingSlot34` (`0x004BFB0F`) = `0`, `g_menuSettingDifficulty` (`0x004BFB13`) = `0`
 
 ---
 
 ## 2. `Menu_LoadTexturePages` (`0x0040CD60`)
 - **ABI**: `cdecl` (`int32_t Menu_LoadTexturePages(void)`)
 - **Behavior**:
-  - Aligns `g_menuStateSlot48` (`0x004BE898`) upward to a 64 KB boundary (`(ptr + 0xFFFF) & ~0xFFFF`).
+  - Aligns `g_menuTexturePagesRawBuffer` (`0x004BE898`) upward to a 64 KB boundary (`(ptr + 0xFFFF) & ~0xFFFF`).
   - Loops over 8 texture file paths in `g_menuTextureFilePaths` (`0x004921A8`, stride 50 bytes, `0x004921A8..0x00492338`):
     1. `"baltazar\\data\\TEXTURES\\CANADA.TEX"`
     2. `"baltazar\\data\\TEXTURES\\CARS.TEX"`

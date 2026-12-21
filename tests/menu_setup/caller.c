@@ -68,10 +68,10 @@ static void create_data(void)
     write_file("levels\\canada\\canada.SHD", data, 65536);
     if (profile) {
         memset(&settings, 0, sizeof(settings));
-        settings.unknown_4bf580 = profile==2 ? 29 : 30;
-        settings.unknown_4bf58c = 7;
+        settings.format_version = profile==2 ? 29 : 30;
+        settings.difficulty_tier = 7;
         settings.menu_setting_player_count = 3;
-        settings.unknown_4bf687 = 2;
+        settings.screen_size = 2;
         write_file("ign_win.btz", &settings, profile==1 ? 1 : 1431);
     }
 }
@@ -210,13 +210,13 @@ static void startup(void)
     methods.GetDeviceData=poll;
     g_nativeKeyboardDevice=&keyboard;
     handles=event=0;
-    g_menuStateSlot08=0;
+    g_menuPageRedrawRequired=0;
     for (i=0; i<6; ++i) {
         g_menuResourceGuards[i].flags=(uint8_t)(profile*85);
         memset(g_menuResourceGuards[i].untouched,0xc5,3);
     }
     CHECK(Menu_InitMenuData()==1, 26);
-    CHECK(event==7 && handles==16 && g_menuStateSlot08==1, 27);
+    CHECK(event==7 && handles==16 && g_menuPageRedrawRequired==1, 27);
     CHECK(g_lisaOwnedAllocationCount==12 && g_lisaNextFreeObjectSlot==g_lisaFreeObjectSlots &&
           !g_menuCameraObject->render_pass_options[1], 28);
     CHECK(g_menuSpriteHandleLogo==0x12340000 && g_menuSpriteHandleSecondary==0x12340001 &&
@@ -233,10 +233,10 @@ static void startup(void)
         CHECK(g_menuLocalizedPages.tables[i] && g_menuLocalizedPages.items[i][0], 33);
     }
     if (profile==3)
-        CHECK(g_menuSettingSlot02==3 && g_menuSettingPlayerCount==3 && g_menuLapCount==1, 34);
+        CHECK(g_menuDifficultyTier==3 && g_menuSettingPlayerCount==3 && g_menuLapCount==1, 34);
     else
-        CHECK(g_menuSettingSlot02!=7 && g_menuLapCount==(int)(3u-(uint32_t)g_menuInverseLapCount), 35);
-    if (profile==1) CHECK((uint8_t)g_menuSettingSlot01==30,36);
+        CHECK(g_menuDifficultyTier!=7 && g_menuLapCount==(int)(3u-(uint32_t)g_menuInverseLapCount), 35);
+    if (profile==1) CHECK((uint8_t)g_menuSettingsFormatVersion==30,36);
 }
 
 static void scene(void)
@@ -274,14 +274,14 @@ static void scene(void)
         LisaObjectDescriptor *d=&checked.objects[i];
         LisaSpatialObject *o=g_lisaFreeObjectSlots[i];
         CHECK(d->object==o && o->self==o && o->radius==13 && !o->auxiliary &&
-              o->mesh==(LisaObjectMesh *)g_menuStateSlot19, 42);
+              o->mesh==(LisaObjectMesh *)g_menuCarMeshBuffer, 42);
         CHECK(d->position_x==1000 && d->position_y==1000 && d->position_z==1000 &&
               !d->parameter_x && !d->parameter_y && !d->parameter_z && !d->runtime_state, 43);
     }
     CHECK(g_lisaOwnedAllocationCount==13, 44);
     binding=(LisaTextureBinding *)g_lisaOwnedAllocations[12];
     CHECK(binding && g_lisaTextureSheets[0]==(uint8_t *)binding->expanded_planes &&
-          binding->expanded_planes[0]==(uint8_t *)(((uint32_t)g_menuStateSlot31+65535u)&~65535u) &&
+          binding->expanded_planes[0]==(uint8_t *)(((uint32_t)g_menuCarTextureRawBuffer+65535u)&~65535u) &&
           *binding->expanded_planes[0]==0x5a, 45);
     for (i=0; i<5; ++i) CHECK(binding->mip_levels[i]==binding->expanded_planes[0], 46);
     for (i=0; i<8; ++i) CHECK(g_menuTexturePages[i] && g_menuTexturePages[i][0]==0x10+i, 47);

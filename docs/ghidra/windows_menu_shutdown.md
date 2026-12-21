@@ -29,8 +29,8 @@
 
 2. **Single Sprite Handle Destruction**:
    Destroys active non-zero sprite handles via `Gfx_HandleOpDispatch(NULL, handle)` (`0x00456D40`):
-   - `g_menuStateSlot44` (`0x004BE848`)
-   - `g_menuStateSlot55` (`0x004BF55C`)
+   - `g_menuCarBannerSpriteHandle` (`0x004BE848`)
+   - `g_menuTrackPreviewSpriteHandle` (`0x004BF55C`)
    - `g_menuSpriteHandleLogo` (`0x004BF558`)
    - `g_menuSpriteHandleSecondary` (`0x004BE824`)
    - `g_menuSpriteHandleTertiary` (`0x004BE844`)
@@ -38,7 +38,7 @@
 
 3. **Array Sprite Handle Destruction**:
    - Iterates through 5-element handle array (`0x004BE618`..`0x004BE62C`):
-     `g_menuStateSlot24`, `g_menuStateSlot25`, `g_menuStateSlot26`, `g_menuStateSlot27`, `g_menuStateSlot28`.
+     `g_menuLanguageFlagHandle0`, `g_menuLanguageFlagHandle1`, `g_menuLanguageFlagHandle2`, `g_menuLanguageFlagHandle3`, `g_menuLanguageFlagHandle4`.
      If non-zero, calls `Gfx_HandleOpDispatch(NULL, handle)`.
    - Iterates through 12-element handle array `g_menuSpriteArray[0..11]` (`0x004BE7D0`..`0x004BE800`).
      If non-zero, calls `Gfx_HandleOpDispatch(NULL, handle)`.
@@ -50,15 +50,15 @@
    - `g_menuPaletteBufferSecondary` (`0x004BE720`)
    - `g_menuFrameBuffer` (`0x004BE840`)
    - `g_menuBackdropPixelBuffer` (`0x004BE81C`)
-   - `g_menuStateSlot51` (`0x004BE8B8`)
+   - `g_menuPageBackgroundBuffer` (`0x004BE8B8`)
    - `g_menuPalette` (`0x004BE614`)
-   - `g_menuStateSlot20` (`0x004BE5F8`)
+   - `g_menuScriptModelsBuffer` (`0x004BE5F8`)
    - `g_menuLoadedFileBuffer` (`0x004BE630`)
-   - `g_menuStateSlot48` (`0x004BE898`)
+   - `g_menuTexturePagesRawBuffer` (`0x004BE898`)
    - `g_menuSceneScratchBuffer` (`0x004BE804`)
-   - `g_menuStateSlot22` (`0x004BE604`)
-   - `g_menuStateSlot19` (`0x004BE5F4`)
-   - `g_menuStateSlot31` (`0x004BE658`)
+   - `g_menuCarPlacementsBuffer` (`0x004BE604`)
+   - `g_menuCarMeshBuffer` (`0x004BE5F4`)
+   - `g_menuCarTextureRawBuffer` (`0x004BE658`)
    - `g_menuCarsPic` (`0x004BE84C`)
    - `g_menuTrackSprPic` (`0x004BE820`)
    - `g_menuLogoPic` (`0x004BEB48`)
@@ -82,8 +82,8 @@ contain no base-relocation writes.
 
 | Declaration | Original VA | Original instruction VA | Span |
 | --- | --- | --- | --- |
-| `g_menuStateSlot44` | `0x4be848` | `0x403926` | 4 |
-| `g_menuStateSlot55` | `0x4bf55c` | `0x40393a` | 4 |
+| `g_menuCarBannerSpriteHandle` | `0x4be848` | `0x403926` | 4 |
+| `g_menuTrackPreviewSpriteHandle` | `0x4bf55c` | `0x40393a` | 4 |
 | `g_menuSpriteHandleLogo` | `0x4bf558` | `0x40394e` | 4 |
 | `g_menuSpriteHandleSecondary` | `0x4be824` | `0x403962` | 4 |
 | `g_menuSpriteHandleTertiary` | `0x4be844` | `0x403976` | 4 |

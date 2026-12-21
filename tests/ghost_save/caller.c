@@ -38,12 +38,12 @@ int main(void)
     g_NumRacers = 2;
     *(int32_t *)(racers + 0x3a0) = 1;
     *(int32_t *)(racers + 0x484c + 0x3a0) = 8;
-    g_gameSavedSettings.unknown_4bf673 = 6;
+    g_gameSavedSettings.track_index = 6;
     finish();
-    if (g_gameSavedSettings.unknown_4bf673 != 6 || g_resetSavedPositions[0] != 10 ||
+    if (g_gameSavedSettings.track_index != 6 || g_resetSavedPositions[0] != 10 ||
         g_resetSavedPositions[1] != 7)
         return 45;
-    if (g_gameSavedSettings.unknown_4bf6b3[1] != -2)
+    if (g_gameSavedSettings.driver_order[1] != -2)
         return 47;
 
     if (!Mem_InitPools() || !CreateDirectoryA("GHOSTS", NULL))

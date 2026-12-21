@@ -35,7 +35,7 @@ int main(void)
     if (g_resetRacePosition != 1 || g_joystickDevices[1].enabled)
         return 44;
     g_gameMode = 0;
-    g_gameSavedSettings.unknown_4bf673 = 0;
+    g_gameSavedSettings.track_index = 0;
     for (i = 0; i < 8; ++i)
         g_resetSavedPositions[i] = 8;
     Race_ResetState();

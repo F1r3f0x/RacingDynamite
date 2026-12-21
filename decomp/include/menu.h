@@ -179,20 +179,20 @@ typedef union MenuCarNetworkState {
 } MenuCarNetworkState;
 extern MenuCarNetworkState g_menuCarNetworkState; /* VA 0x004BE6E0 */
 #define g_carIndexMap (g_menuCarNetworkState.car_indices)
-#define g_menuStateSlot33 (g_menuCarNetworkState.fields.network_state)
+#define g_menuLobbyState (g_menuCarNetworkState.fields.network_state)
 typedef char MenuCarNetworkSize[(sizeof(MenuCarNetworkState) == 64) ? 1 : -1];
 typedef char MenuNetworkOffset[(offsetof(MenuCarNetworkFields, network_state) == 48) ? 1 : -1];
-#define g_menuStateSlot34 (*(volatile int32_t *)&g_menuStateSlot33[2])
-#define g_menuStateSlot35 (*(volatile int32_t *)&g_menuStateSlot33[3])
+#define g_menuLobbyStage (*(volatile int32_t *)&g_menuLobbyState[2])
+#define g_menuLobbyActivePeerCount (*(volatile int32_t *)&g_menuLobbyState[3])
 
 int32_t Network_CloseSession(void);
 int32_t Network_ResetSetupDialogState(void);
 void Menu_ResetCarPreviewState(void *arg);
 
 extern volatile uint32_t g_menuCarModelActiveSlots[23];    /* VA 0x0063A470 */
-extern volatile int32_t g_menuStateSlot59;               /* VA 0x0063A458 */
-extern volatile int32_t g_menuStateSlot60;               /* VA 0x0063A464 */
-extern volatile int32_t g_menuStateSlot58;               /* VA 0x0063A3DC */
+extern volatile int32_t g_menuNetworkLobbyTickCounter;               /* VA 0x0063A458 */
+extern volatile int32_t g_menuNetworkReadyRetryTicks;               /* VA 0x0063A464 */
+extern volatile int32_t g_menuNetworkHostPeerSlot;               /* VA 0x0063A3DC */
 extern volatile int32_t g_menuSelectedCarPreviewIndex;     /* VA 0x0063A45C */
 
 
@@ -217,8 +217,8 @@ void Menu_DrawPageBackground(void);
 int32_t Menu_NetworkLobbyTick(volatile uint32_t *state, volatile MenuPersistentSettings *settings);
 struct MenuSettingsText;
 
-extern volatile int32_t g_menuStateSlot39;                 /* VA 0x004BE828 */
-extern volatile int32_t g_menuStateSlot38;                 /* VA 0x004BE72C */
+extern volatile int32_t g_menuExitRequested;                 /* VA 0x004BE828 */
+extern volatile int32_t g_menuPresentedFrameCount;                 /* VA 0x004BE72C */
 typedef union MenuStoredDouble {
     double value;
     struct { uint32_t low, high; } words;
@@ -229,68 +229,68 @@ extern volatile MenuStoredDouble g_menuTimer560; /* VA 0x004BE560 */
 extern volatile MenuStoredDouble g_menuTimer598; /* VA 0x004BE598 */
 extern volatile MenuStoredDouble g_menuTimer5a8; /* VA 0x004BE5A8 */
 extern volatile MenuStoredDouble g_menuTimer850; /* VA 0x004BE850 */
-#define g_menuStateSlot02 (g_menuTimer560.words.low)
-#define g_menuStateSlot03 (g_menuTimer560.words.high)
-#define g_menuStateSlot10 (g_menuTimer598.words.low)
-#define g_menuStateSlot11 (g_menuTimer598.words.high)
-#define g_menuStateSlot13 (g_menuTimer5a8.words.low)
-#define g_menuStateSlot14 (g_menuTimer5a8.words.high)
-#define g_menuStateSlot45 (g_menuTimer850.words.low)
-#define g_menuStateSlot46 (g_menuTimer850.words.high)
+#define g_menuCdpFrameTimerLow (g_menuTimer560.words.low)
+#define g_menuCdpFrameTimerHigh (g_menuTimer560.words.high)
+#define g_menuCreditsTimerLow (g_menuTimer598.words.low)
+#define g_menuCreditsTimerHigh (g_menuTimer598.words.high)
+#define g_menuWaveTimerLow (g_menuTimer5a8.words.low)
+#define g_menuWaveTimerHigh (g_menuTimer5a8.words.high)
+#define g_menuIntroTimerLow (g_menuTimer850.words.low)
+#define g_menuIntroTimerHigh (g_menuTimer850.words.high)
 extern volatile MenuStoredDouble g_menuStepDeltaTime; /* VA 0x004BE578 */
-#define g_menuStateSlot05 (g_menuStepDeltaTime.words.low)
-#define g_menuStateSlot06 (g_menuStepDeltaTime.words.high)
+#define g_menuStepDeltaTimeLow (g_menuStepDeltaTime.words.low)
+#define g_menuStepDeltaTimeHigh (g_menuStepDeltaTime.words.high)
 extern void * volatile g_menuAudioVoiceHandle;                   /* VA 0x004BE584 */
 extern volatile int32_t g_menuTickStepIndex;                 /* VA 0x004BE878 */
-#define g_menuStateSlot01 (g_menuStartupTables.resources.flag_47dc48)
-extern volatile int32_t g_menuStateSlot57;                 /* VA 0x0063A3D8 */
+#define g_menuIntroCompletionPending (g_menuStartupTables.resources.flag_47dc48)
+extern volatile int32_t g_menuNetworkSessionPlayerCount;                 /* VA 0x0063A3D8 */
 extern volatile uint32_t g_menuNetworkPacketBuffer[256];     /* VA 0x004C0B50 */
-extern volatile int32_t g_menuStateSlot30;                 /* VA 0x004BE634 */
-extern volatile int32_t g_menuStateSlot12;                 /* VA 0x004BE5A0 */
+extern volatile int32_t g_menuPendingMultiplayerSelection;                 /* VA 0x004BE634 */
+extern volatile int32_t g_menuTickResult;                 /* VA 0x004BE5A0 */
 extern uint8_t * volatile g_menuPaletteBufferPrimary;               /* VA 0x004BE580 */
 extern uint8_t * volatile g_menuPaletteBufferSecondary;               /* VA 0x004BE720 */
 extern uint8_t * volatile g_menuBackdropPixelBuffer;               /* VA 0x004BE81C */
-extern uint8_t * volatile g_menuStateSlot51;               /* VA 0x004BE8B8 */
+extern uint8_t * volatile g_menuPageBackgroundBuffer;               /* VA 0x004BE8B8 */
 extern uint8_t * volatile g_menuCarsPic;                     /* VA 0x004BE84C */
 extern uint8_t * volatile g_menuTrackSprPic;                 /* VA 0x004BE820 */
 extern uint8_t * volatile g_menuLogoPic;                     /* VA 0x004BEB48 */
 extern uint8_t * volatile g_menuCarSelPic;                   /* VA 0x004BF560 */
 extern uint8_t * volatile g_menuFlagsPic;                    /* VA 0x004BE8A8 */
-extern volatile int32_t g_menuStateSlot04;                 /* VA 0x004BE56C */
-extern volatile int32_t g_menuStateSlot23;                 /* VA 0x004BE608 */
-extern volatile int32_t g_menuStateSlot29;                 /* VA 0x004BE62C */
-extern volatile int32_t g_menuStateSlot52;                 /* VA 0x004BE8BC */
-extern volatile int32_t g_menuStateSlot49;                 /* VA 0x004BE8B0 */
-extern volatile int32_t g_menuStateSlot50;                 /* VA 0x004BE8B4 */
-extern volatile int32_t g_menuStateSlot56;                 /* VA 0x004BF564 */
-extern volatile int32_t g_menuStateSlot44;                 /* VA 0x004BE848 */
-extern volatile int32_t g_menuStateSlot54;                 /* VA 0x004BF554 */
-extern volatile int32_t g_menuStateSlot55;                 /* VA 0x004BF55C */
-extern volatile int32_t g_menuStateSlot37;                 /* VA 0x004BE728 */
-extern volatile int32_t g_menuStateSlot36;                 /* VA 0x004BE724 */
+extern volatile int32_t g_menuCdpClipIndex;                 /* VA 0x004BE56C */
+extern volatile int32_t g_menuCdPollTimer;                 /* VA 0x004BE608 */
+extern volatile int32_t g_menuAppliedCdTrackMode;                 /* VA 0x004BE62C */
+extern volatile int32_t g_menuAppliedCdMusicLevel;                 /* VA 0x004BE8BC */
+extern volatile int32_t g_menuIntroVoiceHandleA;                 /* VA 0x004BE8B0 */
+extern volatile int32_t g_menuIntroVoiceHandleB;                 /* VA 0x004BE8B4 */
+extern volatile int32_t g_menuKeyConflictTimer;                 /* VA 0x004BF564 */
+extern volatile int32_t g_menuCarBannerSpriteHandle;                 /* VA 0x004BE848 */
+extern volatile int32_t g_menuCarBannerDirty;                 /* VA 0x004BF554 */
+extern volatile int32_t g_menuTrackPreviewSpriteHandle;                 /* VA 0x004BF55C */
+extern volatile int32_t g_menuTrackPreviewDirty;                 /* VA 0x004BE728 */
+extern volatile int32_t g_menuTrackPreviewAnimTimer;                 /* VA 0x004BE724 */
 extern volatile SpriteDesc g_menuSpriteDesc;                 /* VA 0x004BE738 */
-extern volatile int32_t g_menuStateSlot53;                 /* VA 0x004BF550 */
+extern volatile int32_t g_menuPendingSceneInit;                 /* VA 0x004BF550 */
 extern volatile int32_t g_menuSpriteHandleLogo;              /* VA 0x004BF558 */
 extern volatile int32_t g_menuSpriteHandleSecondary;            /* VA 0x004BE824 */
 extern volatile int32_t g_menuSpriteHandleTertiary;            /* VA 0x004BE844 */
 extern volatile int32_t g_menuSpriteArray[12];         /* VA 0x004BE7D0 */
 extern volatile int32_t g_menuSpriteHandlePrimary;            /* VA 0x004BE800 */
-extern volatile int32_t g_menuStateSlot32;                 /* VA 0x004BE6D8 */
-extern volatile int32_t g_menuStateSlot47;                 /* VA 0x004BE87C */
-extern volatile int32_t g_menuStateSlot21;                 /* VA 0x004BE5FC */
-extern volatile int32_t g_menuStateSlot08;                 /* VA 0x004BE58C */
+extern volatile int32_t g_menuLanguageFlagsDirty;                 /* VA 0x004BE6D8 */
+extern volatile int32_t g_menuCarSelectAnimTimer;                 /* VA 0x004BE87C */
+extern volatile int32_t g_menuCarSlideDirection;                 /* VA 0x004BE5FC */
+extern volatile int32_t g_menuPageRedrawRequired;                 /* VA 0x004BE58C */
 /* Previous axis state indexed by joystick. The scalar labels name player two. */
-extern volatile int32_t g_menuStateSlot15[2];                 /* VA 0x004BE5E0 */
-extern volatile int32_t g_menuStateSlot16;                 /* VA 0x004BE5E4 */
-extern volatile int32_t g_menuStateSlot17[2];                 /* VA 0x004BE5E8 */
-extern volatile int32_t g_menuStateSlot18;                 /* VA 0x004BE5EC */
-extern volatile int32_t g_menuStateSlot09;                 /* VA 0x004BE594 */
-extern volatile int32_t g_menuStateSlot07;                 /* VA 0x004BE588 */
+extern volatile int32_t g_menuJoystickPrevAxisX[2];                 /* VA 0x004BE5E0 */
+extern volatile int32_t g_menuJoystick2PrevAxisX;                 /* VA 0x004BE5E4 */
+extern volatile int32_t g_menuJoystickPrevAxisY[2];                 /* VA 0x004BE5E8 */
+extern volatile int32_t g_menuJoystick2PrevAxisY;                 /* VA 0x004BE5EC */
+extern volatile int32_t g_menuSinglePlayerPageTimer;                 /* VA 0x004BE594 */
+extern volatile int32_t g_menuTwoPlayerPageTimer;                 /* VA 0x004BE588 */
 /* Previous button state, with the same two-player layout. */
-extern volatile int32_t g_menuStateSlot40[2];                 /* VA 0x004BE830 */
-extern volatile int32_t g_menuStateSlot41;                 /* VA 0x004BE834 */
-extern volatile int32_t g_menuStateSlot42[2];                 /* VA 0x004BE838 */
-extern volatile int32_t g_menuStateSlot43;                 /* VA 0x004BE83C */
+extern volatile int32_t g_menuJoystickPrevButtonA[2];                 /* VA 0x004BE830 */
+extern volatile int32_t g_menuJoystick2PrevButtonA;                 /* VA 0x004BE834 */
+extern volatile int32_t g_menuJoystickPrevButtonB[2];                 /* VA 0x004BE838 */
+extern volatile int32_t g_menuJoystick2PrevButtonB;                 /* VA 0x004BE83C */
 
 typedef struct MenuItem {
     uint8_t unk00[0x10];
@@ -303,9 +303,9 @@ extern const char *g_defaultDriverNames[11];        /* VA 0x0047E560 */
 
 void Menu_ApplySettings(void);
 
-extern uint8_t * volatile g_menuStateSlot20;                 /* VA 0x004BE5F8 */
+extern uint8_t * volatile g_menuScriptModelsBuffer;                 /* VA 0x004BE5F8 */
 extern uint8_t * volatile g_menuLoadedFileBuffer;                 /* VA 0x004BE630 */
-extern uint8_t * volatile g_menuStateSlot48;                 /* VA 0x004BE898 */
+extern uint8_t * volatile g_menuTexturePagesRawBuffer;                 /* VA 0x004BE898 */
 extern uint8_t * volatile g_menuSceneScratchBuffer;                 /* VA 0x004BE804 */
 extern volatile MenuStoredDouble g_menuPreviewPhase; /* VA 0x004BF570; units unclassified */
 extern volatile int32_t g_menuScriptModelByteSize; /* VA 0x004BE734 */
@@ -313,9 +313,9 @@ extern volatile int32_t g_menuCarPlacementByteSize; /* VA 0x004BE758 */
 extern volatile int32_t g_menuCarMeshByteSize; /* VA 0x004BF578 */
 extern volatile int32_t g_menuCarTextureByteSize; /* VA 0x004BE814 */
 void Menu_InitSceneResources(void);
-extern uint8_t * volatile g_menuStateSlot22;                 /* VA 0x004BE604 */
-extern uint8_t * volatile g_menuStateSlot19;                 /* VA 0x004BE5F4 */
-extern uint8_t * volatile g_menuStateSlot31;                 /* VA 0x004BE658 */
+extern uint8_t * volatile g_menuCarPlacementsBuffer;                 /* VA 0x004BE604 */
+extern uint8_t * volatile g_menuCarMeshBuffer;                 /* VA 0x004BE5F4 */
+extern uint8_t * volatile g_menuCarTextureRawBuffer;                 /* VA 0x004BE658 */
 
 extern volatile int32_t g_menuMemoryPool;                      /* VA 0x0063A300 */
 extern volatile uint32_t g_menuVehicleSpriteTable[50][2];       /* VA 0x004C4CB0 */
@@ -738,10 +738,10 @@ extern volatile MenuTextBacking g_menuTextResources;
 extern volatile MenuStoredDouble g_menuTransitionTimerStorageB;
 #define g_menuTransitionTimerB (g_menuTransitionTimerStorageB.value)
 extern volatile int32_t g_menuFlagHandles[5];
-#define g_menuStateSlot24 (g_menuFlagHandles[0])
-#define g_menuStateSlot25 (g_menuFlagHandles[1])
-#define g_menuStateSlot26 (g_menuFlagHandles[2])
-#define g_menuStateSlot27 (g_menuFlagHandles[3])
-#define g_menuStateSlot28 (g_menuFlagHandles[4])
+#define g_menuLanguageFlagHandle0 (g_menuFlagHandles[0])
+#define g_menuLanguageFlagHandle1 (g_menuFlagHandles[1])
+#define g_menuLanguageFlagHandle2 (g_menuFlagHandles[2])
+#define g_menuLanguageFlagHandle3 (g_menuFlagHandles[3])
+#define g_menuLanguageFlagHandle4 (g_menuFlagHandles[4])
 
 #endif /* IGNITION_MENU_H */

@@ -17,7 +17,7 @@ p=argparse.ArgumentParser(description=__doc__);p.add_argument('--production-link
 assert os.environ.get('RACING_BUILD_SCRATCH') and __debug__
 owner='decomp/src/race_teardown.c';cid='race-settings-v1';spec=CONTRACTS[cid];o=Oracle(ROOT)
 out=ROOT/spec.evidence_dir/uuid4().hex;out.mkdir(parents=True);print('Contract evidence:',out,flush=True)
-source=(ROOT/owner).read_bytes();negative=mutate_statement(source,'Race_SaveSettings','*(volatile int32_t *)((uint8_t *)&g_gameSavedSettings + offsetof(MenuPersistentSettings, unknown_4bf68b)) = resolution;','resolution','(int32_t)((uint32_t)resolution + 1u)')
+source=(ROOT/owner).read_bytes();negative=mutate_statement(source,'Race_SaveSettings','*(volatile int32_t *)((uint8_t *)&g_gameSavedSettings + offsetof(MenuPersistentSettings, resolution_mode)) = resolution;','resolution','(int32_t)((uint32_t)resolution + 1u)')
 mp=args.owner_manifest.resolve() if args.owner_manifest else build_contract_owner(ROOT,owner);manifest=json.loads(mp.read_bytes());candidate=manifest['objects'][owner]
 receipt=owner_evidence(ROOT,mp,owner,spec.rva);assert manifest['inputs'][owner]==digest(source)
 compiler=toolchain(ROOT);env=compiler_environment(compiler);control=compile_control(out,'negative',owner,candidate,negative,env)

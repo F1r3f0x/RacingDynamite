@@ -2348,20 +2348,20 @@
         "text": "extern uint8_t * volatile g_menuTexturePages[32];"
       }
     },
-    "_g_menuStateSlot30": {
+    "_g_menuPendingMultiplayerSelection": {
       "rva": 779828,
       "evidence": "docs/ghidra/windows_menu_display_matching.md",
       "declaration": {
         "source": "decomp/src/menu.c",
-        "text": "extern volatile int32_t g_menuStateSlot30;"
+        "text": "extern volatile int32_t g_menuPendingMultiplayerSelection;"
       }
     },
-    "_g_menuStateSlot48": {
+    "_g_menuTexturePagesRawBuffer": {
       "rva": 780440,
       "evidence": "docs/ghidra/windows_menu_state_matching.md",
       "declaration": {
         "source": "decomp/src/menu.c",
-        "text": "extern uint8_t * volatile g_menuStateSlot48;"
+        "text": "extern uint8_t * volatile g_menuTexturePagesRawBuffer;"
       }
     },
     "_g_menuVehiclePrevSelection": {
@@ -5468,28 +5468,28 @@
         "text": "extern volatile uint32_t g_menuCarModelActiveSlots[23];"
       }
     },
-    "_g_menuStateSlot59": {
+    "_g_menuNetworkLobbyTickCounter": {
       "rva": 2335832,
       "evidence": "docs/ghidra/windows_menu_preview_reset_matching.md",
       "declaration": {
         "source": "decomp/src/menu.c",
-        "text": "extern volatile int32_t g_menuStateSlot59;"
+        "text": "extern volatile int32_t g_menuNetworkLobbyTickCounter;"
       }
     },
-    "_g_menuStateSlot60": {
+    "_g_menuNetworkReadyRetryTicks": {
       "rva": 2335844,
       "evidence": "docs/ghidra/windows_menu_preview_reset_matching.md",
       "declaration": {
         "source": "decomp/src/menu.c",
-        "text": "extern volatile int32_t g_menuStateSlot60;"
+        "text": "extern volatile int32_t g_menuNetworkReadyRetryTicks;"
       }
     },
-    "_g_menuStateSlot58": {
+    "_g_menuNetworkHostPeerSlot": {
       "rva": 2335708,
       "evidence": "docs/ghidra/windows_menu_preview_reset_matching.md",
       "declaration": {
         "source": "decomp/src/menu.c",
-        "text": "extern volatile int32_t g_menuStateSlot58;"
+        "text": "extern volatile int32_t g_menuNetworkHostPeerSlot;"
       }
     },
     "_g_nativeInitialized": {
@@ -5564,20 +5564,20 @@
         "text": "extern MenuItem * volatile g_menuItemPointers[25];"
       }
     },
-    "_g_menuStateSlot08": {
+    "_g_menuPageRedrawRequired": {
       "rva": 779660,
       "evidence": "docs/ghidra/windows_menu_sprite_wrappers_matching.md",
       "declaration": {
         "source": "decomp/src/menu.c",
-        "text": "extern volatile int32_t g_menuStateSlot08;"
+        "text": "extern volatile int32_t g_menuPageRedrawRequired;"
       }
     },
-    "_g_menuStateSlot37": {
+    "_g_menuTrackPreviewDirty": {
       "rva": 780072,
       "evidence": "docs/ghidra/windows_menu_sprite_wrappers_matching.md",
       "declaration": {
         "source": "decomp/src/menu.c",
-        "text": "extern volatile int32_t g_menuStateSlot37;"
+        "text": "extern volatile int32_t g_menuTrackPreviewDirty;"
       }
     },
     "_g_menuVehiclePrevIndex": {
@@ -5844,12 +5844,12 @@
         "text": "extern volatile int32_t g_menuScriptModelByteSize;"
       }
     },
-    "_g_menuStateSlot20": {
+    "_g_menuScriptModelsBuffer": {
       "rva": 779768,
       "evidence": "docs/ghidra/windows_menu_scene_state_correspondences.md",
       "declaration": {
         "source": "decomp/src/menu.c",
-        "text": "extern uint8_t * volatile g_menuStateSlot20;"
+        "text": "extern uint8_t * volatile g_menuScriptModelsBuffer;"
       }
     },
     "_g_menuShadeLookupPages": {
@@ -5876,12 +5876,12 @@
         "text": "extern volatile int32_t g_menuCarPlacementByteSize;"
       }
     },
-    "_g_menuStateSlot22": {
+    "_g_menuCarPlacementsBuffer": {
       "rva": 779780,
       "evidence": "docs/ghidra/windows_menu_scene_state_correspondences.md",
       "declaration": {
         "source": "decomp/src/menu.c",
-        "text": "extern uint8_t * volatile g_menuStateSlot22;"
+        "text": "extern uint8_t * volatile g_menuCarPlacementsBuffer;"
       }
     },
     "_g_menuCarMeshByteSize": {
@@ -5892,12 +5892,12 @@
         "text": "extern volatile int32_t g_menuCarMeshByteSize;"
       }
     },
-    "_g_menuStateSlot19": {
+    "_g_menuCarMeshBuffer": {
       "rva": 779764,
       "evidence": "docs/ghidra/windows_menu_scene_state_correspondences.md",
       "declaration": {
         "source": "decomp/src/menu.c",
-        "text": "extern uint8_t * volatile g_menuStateSlot19;"
+        "text": "extern uint8_t * volatile g_menuCarMeshBuffer;"
       }
     },
     "_g_menuCarTextureByteSize": {
@@ -5908,12 +5908,12 @@
         "text": "extern volatile int32_t g_menuCarTextureByteSize;"
       }
     },
-    "_g_menuStateSlot31": {
+    "_g_menuCarTextureRawBuffer": {
       "rva": 779864,
       "evidence": "docs/ghidra/windows_menu_scene_state_correspondences.md",
       "declaration": {
         "source": "decomp/src/menu.c",
-        "text": "extern uint8_t * volatile g_menuStateSlot31;"
+        "text": "extern uint8_t * volatile g_menuCarTextureRawBuffer;"
       }
     },
     "_g_menuShadeTablePtr": {
@@ -6668,76 +6668,76 @@
         "text": "extern int32_t g_dsBufferByteSize;"
       }
     },
-    "_g_menuStateSlot15": {
+    "_g_menuJoystickPrevAxisX": {
       "rva": 779744,
       "evidence": "docs/ghidra/windows_menu_state_matching.md",
       "declaration": {
         "source": "decomp/src/menu.c",
-        "text": "extern volatile int32_t g_menuStateSlot15[2];"
+        "text": "extern volatile int32_t g_menuJoystickPrevAxisX[2];"
       }
     },
-    "_g_menuStateSlot16": {
+    "_g_menuJoystick2PrevAxisX": {
       "rva": 779748,
       "evidence": "docs/ghidra/windows_menu_state_matching.md",
       "declaration": {
         "source": "decomp/src/menu.c",
-        "text": "extern volatile int32_t g_menuStateSlot16;"
+        "text": "extern volatile int32_t g_menuJoystick2PrevAxisX;"
       }
     },
-    "_g_menuStateSlot17": {
+    "_g_menuJoystickPrevAxisY": {
       "rva": 779752,
       "evidence": "docs/ghidra/windows_menu_state_matching.md",
       "declaration": {
         "source": "decomp/src/menu.c",
-        "text": "extern volatile int32_t g_menuStateSlot17[2];"
+        "text": "extern volatile int32_t g_menuJoystickPrevAxisY[2];"
       }
     },
-    "_g_menuStateSlot18": {
+    "_g_menuJoystick2PrevAxisY": {
       "rva": 779756,
       "evidence": "docs/ghidra/windows_menu_state_matching.md",
       "declaration": {
         "source": "decomp/src/menu.c",
-        "text": "extern volatile int32_t g_menuStateSlot18;"
+        "text": "extern volatile int32_t g_menuJoystick2PrevAxisY;"
       }
     },
-    "_g_menuStateSlot40": {
+    "_g_menuJoystickPrevButtonA": {
       "rva": 780336,
       "evidence": "docs/ghidra/windows_menu_state_matching.md",
       "declaration": {
         "source": "decomp/src/menu.c",
-        "text": "extern volatile int32_t g_menuStateSlot40[2];"
+        "text": "extern volatile int32_t g_menuJoystickPrevButtonA[2];"
       }
     },
-    "_g_menuStateSlot41": {
+    "_g_menuJoystick2PrevButtonA": {
       "rva": 780340,
       "evidence": "docs/ghidra/windows_menu_state_matching.md",
       "declaration": {
         "source": "decomp/src/menu.c",
-        "text": "extern volatile int32_t g_menuStateSlot41;"
+        "text": "extern volatile int32_t g_menuJoystick2PrevButtonA;"
       }
     },
-    "_g_menuStateSlot42": {
+    "_g_menuJoystickPrevButtonB": {
       "rva": 780344,
       "evidence": "docs/ghidra/windows_menu_state_matching.md",
       "declaration": {
         "source": "decomp/src/menu.c",
-        "text": "extern volatile int32_t g_menuStateSlot42[2];"
+        "text": "extern volatile int32_t g_menuJoystickPrevButtonB[2];"
       }
     },
-    "_g_menuStateSlot43": {
+    "_g_menuJoystick2PrevButtonB": {
       "rva": 780348,
       "evidence": "docs/ghidra/windows_menu_state_matching.md",
       "declaration": {
         "source": "decomp/src/menu.c",
-        "text": "extern volatile int32_t g_menuStateSlot43;"
+        "text": "extern volatile int32_t g_menuJoystick2PrevButtonB;"
       }
     },
-    "_g_menuStateSlot57": {
+    "_g_menuNetworkSessionPlayerCount": {
       "rva": 2335704,
       "evidence": "docs/ghidra/windows_menu_network_state.md",
       "declaration": {
         "source": "decomp/src/menu.c",
-        "text": "extern volatile int32_t g_menuStateSlot57;"
+        "text": "extern volatile int32_t g_menuNetworkSessionPlayerCount;"
       }
     },
     "_g_menuIncomingRacePacket": {
@@ -6788,12 +6788,12 @@
         "text": "extern volatile MenuStoredDouble g_menuTimer560;"
       }
     },
-    "_g_menuStateSlot04": {
+    "_g_menuCdpClipIndex": {
       "rva": 779628,
       "evidence": "docs/ghidra/windows_menu_tick.md",
       "declaration": {
         "source": "decomp/src/menu.c",
-        "text": "extern volatile int32_t g_menuStateSlot04;"
+        "text": "extern volatile int32_t g_menuCdpClipIndex;"
       }
     },
     "_g_menuStepDeltaTime": {
@@ -6820,20 +6820,20 @@
         "text": "extern void * volatile g_menuAudioVoiceHandle;"
       }
     },
-    "_g_menuStateSlot07": {
+    "_g_menuTwoPlayerPageTimer": {
       "rva": 779656,
       "evidence": "docs/ghidra/windows_menu_tick.md",
       "declaration": {
         "source": "decomp/src/menu.c",
-        "text": "extern volatile int32_t g_menuStateSlot07;"
+        "text": "extern volatile int32_t g_menuTwoPlayerPageTimer;"
       }
     },
-    "_g_menuStateSlot09": {
+    "_g_menuSinglePlayerPageTimer": {
       "rva": 779668,
       "evidence": "docs/ghidra/windows_menu_tick.md",
       "declaration": {
         "source": "decomp/src/menu.c",
-        "text": "extern volatile int32_t g_menuStateSlot09;"
+        "text": "extern volatile int32_t g_menuSinglePlayerPageTimer;"
       }
     },
     "_g_menuTimer598": {
@@ -6844,12 +6844,12 @@
         "text": "extern volatile MenuStoredDouble g_menuTimer598;"
       }
     },
-    "_g_menuStateSlot12": {
+    "_g_menuTickResult": {
       "rva": 779680,
       "evidence": "docs/ghidra/windows_menu_tick.md",
       "declaration": {
         "source": "decomp/src/menu.c",
-        "text": "extern volatile int32_t g_menuStateSlot12;"
+        "text": "extern volatile int32_t g_menuTickResult;"
       }
     },
     "_g_menuTimer5a8": {
@@ -6868,12 +6868,12 @@
         "text": "extern volatile MenuCdpStream g_menuCdpStream;"
       }
     },
-    "_g_menuStateSlot21": {
+    "_g_menuCarSlideDirection": {
       "rva": 779772,
       "evidence": "docs/ghidra/windows_menu_tick.md",
       "declaration": {
         "source": "decomp/src/menu.c",
-        "text": "extern volatile int32_t g_menuStateSlot21;"
+        "text": "extern volatile int32_t g_menuCarSlideDirection;"
       }
     },
     "_g_menuSubState": {
@@ -6884,20 +6884,20 @@
         "text": "extern volatile int32_t g_menuSubState;"
       }
     },
-    "_g_menuStateSlot23": {
+    "_g_menuCdPollTimer": {
       "rva": 779784,
       "evidence": "docs/ghidra/windows_menu_tick.md",
       "declaration": {
         "source": "decomp/src/menu.c",
-        "text": "extern volatile int32_t g_menuStateSlot23;"
+        "text": "extern volatile int32_t g_menuCdPollTimer;"
       }
     },
-    "_g_menuStateSlot29": {
+    "_g_menuAppliedCdTrackMode": {
       "rva": 779820,
       "evidence": "docs/ghidra/windows_menu_tick.md",
       "declaration": {
         "source": "decomp/src/menu.c",
-        "text": "extern volatile int32_t g_menuStateSlot29;"
+        "text": "extern volatile int32_t g_menuAppliedCdTrackMode;"
       }
     },
     "_g_menuPaletteBufferSecondary": {
@@ -6908,28 +6908,28 @@
         "text": "extern uint8_t * volatile g_menuPaletteBufferSecondary;"
       }
     },
-    "_g_menuStateSlot36": {
+    "_g_menuTrackPreviewAnimTimer": {
       "rva": 780068,
       "evidence": "docs/ghidra/windows_menu_tick.md",
       "declaration": {
         "source": "decomp/src/menu.c",
-        "text": "extern volatile int32_t g_menuStateSlot36;"
+        "text": "extern volatile int32_t g_menuTrackPreviewAnimTimer;"
       }
     },
-    "_g_menuStateSlot38": {
+    "_g_menuPresentedFrameCount": {
       "rva": 780076,
       "evidence": "docs/ghidra/windows_menu_tick.md",
       "declaration": {
         "source": "decomp/src/menu.c",
-        "text": "extern volatile int32_t g_menuStateSlot38;"
+        "text": "extern volatile int32_t g_menuPresentedFrameCount;"
       }
     },
-    "_g_menuStateSlot39": {
+    "_g_menuExitRequested": {
       "rva": 780328,
       "evidence": "docs/ghidra/windows_menu_tick.md",
       "declaration": {
         "source": "decomp/src/menu.c",
-        "text": "extern volatile int32_t g_menuStateSlot39;"
+        "text": "extern volatile int32_t g_menuExitRequested;"
       }
     },
     "_g_menuTimer850": {
@@ -6948,12 +6948,12 @@
         "text": "extern volatile int32_t g_menuTickStepIndex;"
       }
     },
-    "_g_menuStateSlot47": {
+    "_g_menuCarSelectAnimTimer": {
       "rva": 780412,
       "evidence": "docs/ghidra/windows_menu_tick.md",
       "declaration": {
         "source": "decomp/src/menu.c",
-        "text": "extern volatile int32_t g_menuStateSlot47;"
+        "text": "extern volatile int32_t g_menuCarSelectAnimTimer;"
       }
     },
     "_g_menuCdpFileBuffers": {
@@ -6964,68 +6964,68 @@
         "text": "extern uint8_t * volatile g_menuCdpFileBuffers[6];"
       }
     },
-    "_g_menuStateSlot49": {
+    "_g_menuIntroVoiceHandleA": {
       "rva": 780464,
       "evidence": "docs/ghidra/windows_menu_tick.md",
       "declaration": {
         "source": "decomp/src/menu.c",
-        "text": "extern volatile int32_t g_menuStateSlot49;"
+        "text": "extern volatile int32_t g_menuIntroVoiceHandleA;"
       }
     },
-    "_g_menuStateSlot50": {
+    "_g_menuIntroVoiceHandleB": {
       "rva": 780468,
       "evidence": "docs/ghidra/windows_menu_tick.md",
       "declaration": {
         "source": "decomp/src/menu.c",
-        "text": "extern volatile int32_t g_menuStateSlot50;"
+        "text": "extern volatile int32_t g_menuIntroVoiceHandleB;"
       }
     },
-    "_g_menuStateSlot51": {
+    "_g_menuPageBackgroundBuffer": {
       "rva": 780472,
       "evidence": "docs/ghidra/windows_menu_tick.md",
       "declaration": {
         "source": "decomp/src/menu.c",
-        "text": "extern uint8_t * volatile g_menuStateSlot51;"
+        "text": "extern uint8_t * volatile g_menuPageBackgroundBuffer;"
       }
     },
-    "_g_menuStateSlot52": {
+    "_g_menuAppliedCdMusicLevel": {
       "rva": 780476,
       "evidence": "docs/ghidra/windows_menu_tick.md",
       "declaration": {
         "source": "decomp/src/menu.c",
-        "text": "extern volatile int32_t g_menuStateSlot52;"
+        "text": "extern volatile int32_t g_menuAppliedCdMusicLevel;"
       }
     },
-    "_g_menuStateSlot53": {
+    "_g_menuPendingSceneInit": {
       "rva": 783696,
       "evidence": "docs/ghidra/windows_menu_tick.md",
       "declaration": {
         "source": "decomp/src/menu.c",
-        "text": "extern volatile int32_t g_menuStateSlot53;"
+        "text": "extern volatile int32_t g_menuPendingSceneInit;"
       }
     },
-    "_g_menuStateSlot54": {
+    "_g_menuCarBannerDirty": {
       "rva": 783700,
       "evidence": "docs/ghidra/windows_menu_tick.md",
       "declaration": {
         "source": "decomp/src/menu.c",
-        "text": "extern volatile int32_t g_menuStateSlot54;"
+        "text": "extern volatile int32_t g_menuCarBannerDirty;"
       }
     },
-    "_g_menuStateSlot56": {
+    "_g_menuKeyConflictTimer": {
       "rva": 783716,
       "evidence": "docs/ghidra/windows_menu_tick.md",
       "declaration": {
         "source": "decomp/src/menu.c",
-        "text": "extern volatile int32_t g_menuStateSlot56;"
+        "text": "extern volatile int32_t g_menuKeyConflictTimer;"
       }
     },
-    "_g_menuStateSlot32": {
+    "_g_menuLanguageFlagsDirty": {
       "rva": 779992,
       "evidence": "docs/ghidra/windows_menu_page_key.md",
       "declaration": {
         "source": "decomp/include/menu.h",
-        "text": "extern volatile int32_t g_menuStateSlot32;"
+        "text": "extern volatile int32_t g_menuLanguageFlagsDirty;"
       }
     },
     "_g_menuCarSelPic": {
@@ -7116,20 +7116,20 @@
         "text": "extern uint8_t * volatile g_menuTrackSprPic;"
       }
     },
-    "_g_menuStateSlot44": {
+    "_g_menuCarBannerSpriteHandle": {
       "rva": 780360,
       "evidence": "docs/ghidra/windows_menu_shutdown.md",
       "declaration": {
         "source": "decomp/src/menu.c",
-        "text": "extern volatile int32_t g_menuStateSlot44;"
+        "text": "extern volatile int32_t g_menuCarBannerSpriteHandle;"
       }
     },
-    "_g_menuStateSlot55": {
+    "_g_menuTrackPreviewSpriteHandle": {
       "rva": 783708,
       "evidence": "docs/ghidra/windows_menu_shutdown.md",
       "declaration": {
         "source": "decomp/src/menu.c",
-        "text": "extern volatile int32_t g_menuStateSlot55;"
+        "text": "extern volatile int32_t g_menuTrackPreviewSpriteHandle;"
       }
     },
     "_g_menuVehiclePreviewStepFraction": {

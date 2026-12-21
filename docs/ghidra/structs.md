@@ -97,14 +97,14 @@ Despite its historical global name, this 464-byte array holds **per-racer physic
 
 ---
 
-### 1.3 Chase Camera Config (`g_pVehicleConfigs`, VA `0x005DAFF4`, stride `0xC8` = 200 bytes)
+### 1.3 Chase Camera Config (`ChaseCameraConfig`, `g_pVehicleConfigs`, VA `0x005DAFF4`, stride `0xC8` = 200 bytes)
 
-Per-viewport/vehicle chase camera parameters and damped eye/target state (see [`decomp/src/race_chase_camera.c`](../../decomp/src/race_chase_camera.c) and `VehicleConfig` in [`fx.h`](../../decomp/include/fx.h#L182-L210)):
+Packed layout declared as [`ChaseCameraConfig`](../../decomp/include/race_structures.h) with compile-time `sizeof`/`offsetof` assertions. Per-viewport/vehicle chase camera parameters and damped eye/target state (see [`decomp/src/race_chase_camera.c`](../../decomp/src/race_chase_camera.c)):
 `cam_height` (`0x00`), `camera_yaw` (`0x08`), `camera_pitch` (`0x28`), `chase_cam_dist_factor` (`0x30`), `cam_param1`/`2` (`0x38`/`0x3C`), `pitch_offset` (`0x48`), `chase_target_height` (`0x50`), `chase_camera_distance` (`0x54`), `viewport_h`/`w` (`0x58`/`0x5C`), `camera_fov_preset` (`0x64`), `yaw_lag_angle`/`pitch_lag_angle` (`0x68`/`0x70`), `target_pos` (`0x78..0x8F`), `cam_pos` (`0x90..0xA7`), `vehicle_yaw`/`pitch` (`0xA8`/`0xB0`), `camera_yaw_desired` (`0xB8`), `elevation_smooth_offset` (`0xC0`).
 
-### 1.4 AI Tuning & Spline Tracking (`g_pRacerStats`, VA `0x0063A018`, stride `0x7C` = 124 bytes)
+### 1.4 AI Tuning & Spline Tracking (`RacerAiStats`, `g_pRacerStats`, VA `0x0063A018`, stride `0x7C` = 124 bytes)
 
-Allocated by [`Race_LoadTrackSplines`](../../decomp/src/track_spline_load.c#L113-L140) (VA `0x00414E40`) and consumed by [`decomp/src/race_ai_control.c`](../../decomp/src/race_ai_control.c):
+Packed layout declared as [`RacerAiStats`](../../decomp/include/race_structures.h) with compile-time `sizeof`/`offsetof` assertions. Allocated by [`Race_LoadTrackSplines`](../../decomp/src/track_spline_load.c#L113-L140) (VA `0x00414E40`) and consumed by [`decomp/src/race_ai_control.c`](../../decomp/src/race_ai_control.c):
 
 | Offset | Size | Type | Meaning |
 | :--- | ---: | :--- | :--- |
@@ -120,9 +120,9 @@ Allocated by [`Race_LoadTrackSplines`](../../decomp/src/track_spline_load.c#L113
 | `0x6C` | 8 | `double` | Random roll sample (`[0, 1)`) for fork choice |
 | `0x74` | 8 | `double` | Smoothed AI steering command |
 
-### 1.5 Player & Viewport Slot (`g_pGamePlayers`, VA `0x00552FFC`, stride `0x4C` = 76 bytes)
+### 1.5 Player & Viewport Slot (`GamePlayerDescriptor`, `g_pGamePlayers`, VA `0x00552FFC`, stride `0x4C` = 76 bytes)
 
-Populated by `Race_LoadSavedSettings` ([`decomp/src/race.c`](../../decomp/src/race.c#L2348-L2380)):
+Packed layout declared as [`GamePlayerDescriptor`](../../decomp/include/race_structures.h) with compile-time `sizeof`/`offsetof` assertions. Populated by `Race_LoadSavedSettings` ([`decomp/src/race.c`](../../decomp/src/race.c#L2348-L2380)):
 - `+0x00` `int32_t`: `car_model_id` (from `ign_win.btz` `+0x1C`)
 - `+0x04` `int32_t`: `controller_kind` (`1` = AI, else human/network; from `+0x15F`)
 - `+0x08` `int32_t`: `input_device` (from `+0x123`)

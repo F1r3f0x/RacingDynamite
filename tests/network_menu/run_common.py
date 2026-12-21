@@ -20,9 +20,9 @@ MENU, NET = 'decomp/src/menu.c', 'decomp/src/network.c'
 CHECK = leaf.check_linked_call
 POLL_DATA = {k: v for k, v in DATA_ADDR.items() if k.startswith(('_g_network', '_Network_'))}
 MENU_DATA = {k: v for k, v in DATA_ADDR.items() if k in (
-    '_g_menuStateSlot57', '_g_menuStateSlot58', '_g_menuStateSlot59',
+    '_g_menuNetworkSessionPlayerCount', '_g_menuNetworkHostPeerSlot', '_g_menuNetworkLobbyTickCounter',
     '_g_networkPlayerCount', '_g_logStringFormat')}
-SYNC_DATA = {k: v for k, v in MENU_DATA.items() if k != '_g_menuStateSlot59'}
+SYNC_DATA = {k: v for k, v in MENU_DATA.items() if k != '_g_menuNetworkLobbyTickCounter'}
 SYNC_DATA['_g_menuNetworkPacketBuffer'] = DATA_ADDR['_g_menuNetworkPacketBuffer']
 LOBBY_DATA = dict(MENU_DATA, **{k: DATA_ADDR[k] for k in
                               ('_g_networkLocalState', '_g_menuLobbyPacket', '_g_menuSelectedCarPreviewIndex')})

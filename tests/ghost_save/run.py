@@ -143,6 +143,6 @@ if __name__ == '__main__':
     oracle = Save()
     run_contract_v2('ghost-save-v1', 'decomp/src/race_ghost_save.c', 'decomp/src/race_viewport.c',
                     '_Race_RenderViewportFrame', Path(__file__).with_name('caller.c'), oracle,
-                    {'negative': ('g_gameSavedSettings.unknown_4bf6b3[i] = (int32_t)(6u - (uint32_t)rank);',
+                    {'negative': ('g_gameSavedSettings.driver_order[i] = (int32_t)(6u - (uint32_t)rank);',
                                   '6u', '5u')}, emulated_entry=CANDIDATE, targets=CALLS, data_targets=DATA,
                     runtime=locked_conversion(ROOT, oracle.image))

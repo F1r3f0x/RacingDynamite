@@ -28,7 +28,7 @@ RACE = {
         '_g_pGamePlayers': PLAYERS, '_g_gameWidth': WIDTH, '_g_gameSurfaceBuffer': BUFFER}),
     'Menu_ResetCarPreviewState': (0xCE90, {}, {
         '_g_menuCarModelActiveSlots': WIDGETS, '_g_menuSelectedCarPreviewIndex': SELECTED,
-        '_g_menuStateSlot59': CAR_OTHER, '_g_menuStateSlot60': TRANSLATION, '_g_menuStateSlot58': OLD_RECORD})
+        '_g_menuNetworkLobbyTickCounter': CAR_OTHER, '_g_menuNetworkReadyRetryTicks': TRANSLATION, '_g_menuNetworkHostPeerSlot': OLD_RECORD})
 }
 SIGN_MASK = 0x80000000
 

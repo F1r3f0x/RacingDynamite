@@ -5,4 +5,4 @@ from replay import run
 if __name__ == "__main__":
     run('viewport-preview-v1', 'Menu_ResetCarPreviewState', 'preview-caller.c',
         'decomp/src/menu.c', None, '_PreviewFixture',
-        ('g_menuStateSlot58 = -1;', '-1', '0'))
+        ('g_menuNetworkHostPeerSlot = -1;', '-1', '0'))

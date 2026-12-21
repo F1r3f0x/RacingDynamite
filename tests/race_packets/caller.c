@@ -123,8 +123,8 @@ static void prepare(void)
     g_networkSession = &session;
     g_networkPlayerCount = 2;
     g_networkLocalPlayer = 300;
-    g_menuStateSlot57 = 3;
-    g_menuStateSlot58 = 1;
+    g_menuNetworkSessionPlayerCount = 3;
+    g_menuNetworkHostPeerSlot = 1;
     g_menuSelectedCarPreviewIndex = 1;
     g_gameNetworkEventCode = test == PK_NO_EVENT ? 0 : test == PK_HIGH_EVENT ? 0x10000 : 7;
     g_gameQuittingPlayerIndex = 1;

@@ -48,17 +48,17 @@
 
 6. **Race Grid & Parameter Tables**:
    - Sets 6 dwords at `g_playerActive[0..5]` (`0x004BF5D0`) to 1.
-   - Sets camera mode flag `g_menuSettingSlot24` (`0x004BF6DF`):
-     `g_menuSettingSlot24 = (g_menuStateSlot33[0] == 2) ? 0 : 2`.
-   - Sets splitscreen flag `g_menuSettingSlot25 = (g_gameSplitscreen != 1)`.
-   - Sets 6 dwords at `g_menuSettingSlot26[0..5]` (`0x004BF6E7`) to 1.
-   - Sets `g_menuSettingSlot07 = (g_gameDifficulty == 0) ? 0 : g_menuSettingChoice[6]` (`0x004BF673`).
+   - Sets camera mode flag `g_player1DriverType` (`0x004BF6DF`):
+     `g_player1DriverType = (g_menuLobbyState[0] == 2) ? 0 : 2`.
+   - Sets splitscreen flag `g_player2DriverType = (g_gameSplitscreen != 1)`.
+   - Sets 6 dwords at `g_opponentDriverTypes[0..5]` (`0x004BF6E7`) to 1.
+   - Sets `g_menuTrackIndex = (g_gameDifficulty == 0) ? 0 : g_menuSettingChoice[6]` (`0x004BF673`).
    - Sets remaining lap count `g_menuInverseLapCount = 3 - g_menuLapCount` (`0x004BF687`).
-   - Sets competitor count / game mode flag `g_menuSettingSlot21` (`0x004BF6D3`):
-     - If `g_gameDifficulty != 2`: `g_menuSettingSlot21 = 6`.
-     - Else: `g_menuSettingSlot21 = (g_gameSplitscreen == 0) ? 1 : 2`.
+   - Sets competitor count / game mode flag `g_menuNumRacers` (`0x004BF6D3`):
+     - If `g_gameDifficulty != 2`: `g_menuNumRacers = 6`.
+     - Else: `g_menuNumRacers = (g_gameSplitscreen == 0) ? 1 : 2`.
    - Fills race grid positions `g_menuDriverOrderTable[i] = i` for `i = 0..7` (`0x004BF6B3`).
-   - Sets `g_menuSettingSlot29 = g_menuStateSlot33[0]`.
+   - Sets `g_menuSavedMultiplayerMode = g_menuLobbyState[0]`.
    - Clears settings dirty flag `g_menuSettingSlot34 = 0`.
 
 ## Behavioral C follow-up

@@ -35,7 +35,7 @@ int main(void)
     g_menuPageRuntime.saved_current_page = (uint32_t)saved;
     g_menuVehicleSpriteTable[0][0] = (uint32_t)&handles[0];
     g_menuVehicleSpriteTable[0][1] = (uint32_t)&handles[1];
-    g_menuStateSlot51 = buffer;
+    g_menuPageBackgroundBuffer = buffer;
     g_menuFrameBuffer = buffer;
     g_menuAudioEnabled = 0;
     g_spriteDraw = draw;

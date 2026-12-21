@@ -35,7 +35,7 @@ Their original addresses are actual instruction operands, not neighbor guesses.
 Telemetry calloc uses the original live racer count and124-byte operand. Racer0
 is left at allocator-zero state; subsequent racers receive the observed source
 DWORD pairs high half first. The selector is saved-settings+12 (the existing
-unknown_4bf58c view), deliberately not its separately named difficulty at+8.
+difficulty_tier view), deliberately not its separately named difficulty at+8.
 Unsupported selectors leave the first binary64 field untouched. The integer
 coefficient and first-racer-X seed use the real CRT _ftol and signed low-WORD
 seed conversion. Existing settings backing is reused without a duplicate field.

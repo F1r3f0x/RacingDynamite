@@ -6,9 +6,9 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-extern uint8_t * volatile g_menuStateSlot48;
+extern uint8_t * volatile g_menuTexturePagesRawBuffer;
 extern uint8_t * volatile g_menuSceneScratchBuffer;
-extern uint8_t * volatile g_menuStateSlot20;
+extern uint8_t * volatile g_menuScriptModelsBuffer;
 extern void * volatile g_menuModelBufferPrimary;
 extern void * volatile g_menuModelBufferAuxiliary;
 extern void * volatile g_menuModelBufferSecondary;
@@ -237,13 +237,13 @@ static void observe(void)
   LisaObjectDescriptor *d=descriptors.item+i;LisaSpatialObject *o=objects+i;
   CHECK(d->object==o&&d->position_x==1000&&d->position_y==1000&&d->position_z==1000,21);
   CHECK(!d->parameter_x&&!d->parameter_y&&!d->parameter_z&&!d->runtime_state,22);
-  CHECK(o->self==o&&o->mesh==(LisaObjectMesh *)g_menuStateSlot19&&!o->auxiliary,23);
+  CHECK(o->self==o&&o->mesh==(LisaObjectMesh *)g_menuCarMeshBuffer&&!o->auxiliary,23);
   CHECK(o->position_x==1000&&o->position_y==1000&&o->position_z==1000&&o->radius==13,24);
  }
  CHECK(g_lisaOwnedAllocationCount==1&&owned[0],25);binding=(LisaTextureBinding *)owned[0];
  CHECK(texture_cell==(uint8_t *)binding->expanded_planes,26);
  for(i=0;i<5;i++)CHECK(binding->mip_levels[i]==binding->expanded_planes[0],27);
- CHECK(*binding->expanded_planes[0]==0x5a&&(uint32_t)binding->expanded_planes[0]==(((uint32_t)g_menuStateSlot31+65535u)&~65535u),28);
+ CHECK(*binding->expanded_planes[0]==0x5a&&(uint32_t)binding->expanded_planes[0]==(((uint32_t)g_menuCarTextureRawBuffer+65535u)&~65535u),28);
  for(i=1;i<16;i++)CHECK(!binding->expanded_planes[i],29);
  for(i=0;i<8;i++){CHECK(g_menuTexturePages[i]&&g_menuTexturePages[i][0]==0x10+i,30);CHECK(!((uint32_t)g_menuTexturePages[i]&65535),31);}
  CHECK(!g_menuTexturePages[8]&&!g_menuShadeLookupPages[2],32);
@@ -264,10 +264,10 @@ static void observe(void)
  if(!profile)return;
  CHECK(g_menuModelChunkLi02Table==record[0].pointer&&g_menuModelChunkLi03Table==record[1].pointer,50);
  descriptor=(uint32_t *)g_menuModelChunkTable;
- CHECK(descriptor[0]==(uint32_t)g_menuStateSlot20+8&&descriptor[3]==(uint32_t)g_menuStateSlot20+60,51);
+ CHECK(descriptor[0]==(uint32_t)g_menuScriptModelsBuffer+8&&descriptor[3]==(uint32_t)g_menuScriptModelsBuffer+60,51);
  CHECK(descriptor[1]==descriptor[2]&&descriptor[1],52);site=(const unsigned char *)descriptor[1];
  CHECK(site[-5]==0xe8&&descriptor[1]+*(const int32_t *)(site-4)==(uint32_t)Mem_Alloc,53);
- CHECK(descriptor[4]==(uint32_t)g_menuStateSlot20+44&&descriptor[5]==2,54);
+ CHECK(descriptor[4]==(uint32_t)g_menuScriptModelsBuffer+44&&descriptor[5]==2,54);
  words=(uint32_t *)g_menuModelChunkLi02Table;
  CHECK(words[0]==0x8000&&words[1]==0xffff&&words[2]==0x8001&&words[3]==4&&words[4]==0xabcd&&words[5]==6&&words[6]==(uint32_t)g_menuTexturePages[1],55);
  words=(uint32_t *)g_menuModelChunkLi03Table;
@@ -279,8 +279,8 @@ static void cleanup(void)
  unsigned i;void *zero=profile==0?(void *)g_menuModelChunkTable:0;
  if(profile!=2)Mem_DestroyPool(g_menuMemoryPool);if(zero)free(zero);
  for(i=0;i<256;i++)g_memPools[i]=0;
- free(g_menuStateSlot48);free(g_menuSceneScratchBuffer);free(g_menuLoadedFileBuffer);
- free(g_menuStateSlot20);free(g_menuStateSlot22);free(g_menuStateSlot19);free(g_menuStateSlot31);
+ free(g_menuTexturePagesRawBuffer);free(g_menuSceneScratchBuffer);free(g_menuLoadedFileBuffer);
+ free(g_menuScriptModelsBuffer);free(g_menuCarPlacementsBuffer);free(g_menuCarMeshBuffer);free(g_menuCarTextureRawBuffer);
  for(i=0;i<(unsigned)g_lisaOwnedAllocationCount;i++)free(owned[i]);
 }
 /* Capture actual scalar values and pointer relationships, without allocation
@@ -308,10 +308,10 @@ static void capture(Observation *out)
   for(i=0;i<(profile?6u:4u);i++)out->words[k++]=records[i].size;
   if(profile){
    words=(const uint32_t *)g_menuModelChunkTable;
-   out->words[k++]=words[0]-(uint32_t)g_menuStateSlot20;
+   out->words[k++]=words[0]-(uint32_t)g_menuScriptModelsBuffer;
    out->words[k++]=words[1]==words[2];
-   out->words[k++]=words[3]-(uint32_t)g_menuStateSlot20;
-   out->words[k++]=words[4]-(uint32_t)g_menuStateSlot20;out->words[k++]=words[5];
+   out->words[k++]=words[3]-(uint32_t)g_menuScriptModelsBuffer;
+   out->words[k++]=words[4]-(uint32_t)g_menuScriptModelsBuffer;out->words[k++]=words[5];
    words=(const uint32_t *)g_menuModelChunkLi02Table;
    for(i=0;i<6;i++)out->words[k++]=words[i];
    out->words[k++]=words[6]==(uint32_t)g_menuTexturePages[1];
@@ -324,7 +324,7 @@ static void capture(Observation *out)
   const LisaObjectDescriptor *d=descriptors.item+i;const LisaSpatialObject *o=objects+i;
   out->words[k++]=d->object==o;words=(const uint32_t *)&d->position_x;
   for(j=0;j<7;j++)out->words[k++]=words[j];
-  out->words[k++]=o->self==o;out->words[k++]=o->mesh==(LisaObjectMesh *)g_menuStateSlot19;out->words[k++]=o->auxiliary==0;
+  out->words[k++]=o->self==o;out->words[k++]=o->mesh==(LisaObjectMesh *)g_menuCarMeshBuffer;out->words[k++]=o->auxiliary==0;
   out->words[k++]=o->position_x;out->words[k++]=o->position_y;out->words[k++]=o->position_z;
   out->words[k++]=o->parameter_x;out->words[k++]=o->parameter_y;out->words[k++]=o->parameter_z;
   out->words[k++]=o->option_a;out->words[k++]=o->option_b;out->words[k++]=o->radius;

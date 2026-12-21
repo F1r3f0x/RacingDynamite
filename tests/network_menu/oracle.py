@@ -26,8 +26,8 @@ DATA_ADDR = {
     '_g_networkLocalState': LOCAL, '_g_networkSession': SESSION, '_g_networkEnumPlayerIds': ENUM_IDS,
     '_g_networkEnumActive': ENUM_FLAGS, '_g_networkEnumRecords': ENUM_DATA,
     '_g_networkPlayerRecords': DATA, '_g_networkEnumCount': ENUM_N,
-    '_Network_EnumPlayersCallback@20': 0x45acd0, '_g_menuStateSlot57': PLAYERS,
-    '_g_menuStateSlot58': SLOT, '_g_menuStateSlot59': TICKS,
+    '_Network_EnumPlayersCallback@20': 0x45acd0, '_g_menuNetworkSessionPlayerCount': PLAYERS,
+    '_g_menuNetworkHostPeerSlot': SLOT, '_g_menuNetworkLobbyTickCounter': TICKS,
     '_g_menuSelectedCarPreviewIndex': CAR, '_g_menuNetworkPacketBuffer': BUFFER,
     '_g_menuLobbyPacket': LOBBY_BUFFER, '_g_logStringFormat': 0x4920e8,
 }

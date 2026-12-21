@@ -15,7 +15,7 @@ typedef char RaceGhostSaveImageBytes[(sizeof(RaceGhostSaveImage)==0x49d4c)?1:-1]
 typedef char RaceGhostSaveRecords10[(offsetof(RaceGhostSaveImage,records)==10)?1:-1];
 typedef char RaceGhostSaveTail[(offsetof(RaceGhostSaveImage,unused_tail)==0x49d4a)?1:-1];
 typedef char RaceGhostSaveRecord14[(sizeof(RaceCaptureRecord)==14)?1:-1];
-typedef char RaceGhostSaveProgressOffset[(offsetof(MenuPersistentSettings,unknown_4bf673)==0xf3)?1:-1];
-typedef char RaceGhostSavePlacesOffset[(offsetof(MenuPersistentSettings,unknown_4bf6b3)==0x133)?1:-1];
+typedef char RaceGhostSaveProgressOffset[(offsetof(MenuPersistentSettings,track_index)==0xf3)?1:-1];
+typedef char RaceGhostSavePlacesOffset[(offsetof(MenuPersistentSettings,driver_order)==0x133)?1:-1];
 void Race_SaveGhostAndStandings(void);
 #endif

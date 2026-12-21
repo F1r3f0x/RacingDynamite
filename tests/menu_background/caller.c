@@ -15,12 +15,12 @@ int main(void)
         g_menuItemPointers[i] = &other;
     g_menuPageRuntime.saved_current_page = (uint32_t)&page;
     g_menuAudioEnabled = 0;
-    g_menuStateSlot51 = pixels + 4;
+    g_menuPageBackgroundBuffer = pixels + 4;
     g_menuTimer850.value = 1.0;
     g_menuTimer598.value = 1079.0;
-    g_menuStateSlot08 = 1;
+    g_menuPageRedrawRequired = 1;
     Menu_DrawPageFrame();
-    if (g_menuStateSlot08)
+    if (g_menuPageRedrawRequired)
         ExitProcess(42);
     for (i = 0; i < 64008; ++i) {
         if (i < 4 || i >= 64004) {

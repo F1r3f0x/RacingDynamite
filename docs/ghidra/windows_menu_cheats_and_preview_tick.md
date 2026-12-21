@@ -35,8 +35,8 @@ This document records the reverse engineering and verified C89 reconstruction of
     - Toggles `g_gameStateArray[i] ^= 1u` (`0x0054F920 + i * 4`).
     - Plays confirmation sound `Menu_PlaySound(0, 0, 0xFDE8, 0x55F0)`.
 - After polling all 7 strings:
-  - If `g_gameStateArray[1] != 0` (`"SURMULE"`): sets `g_menuItemPointers[15]->sub_data[2] = 3`, `g_menuStateSlot08 = 1`, and `g_menuStateSlot37 = 1`.
-  - If `g_gameStateArray[2] != 0` (`"SLASKTRATT"`): populates `g_carIndexMap[0..10] = 0..10`, sets `g_menuAvailableCarCount = 11` (`0x004BE858`), `g_menuItemPointers[4]->sub_data[2] = 10`, `g_menuItemPointers[5]->sub_data[2] = g_menuAvailableCarCount - 1`, and `g_menuStateSlot08 = 1`.
+  - If `g_gameStateArray[1] != 0` (`"SURMULE"`): sets `g_menuItemPointers[15]->sub_data[2] = 3`, `g_menuPageRedrawRequired = 1`, and `g_menuTrackPreviewDirty = 1`.
+  - If `g_gameStateArray[2] != 0` (`"SLASKTRATT"`): populates `g_carIndexMap[0..10] = 0..10`, sets `g_menuAvailableCarCount = 11` (`0x004BE858`), `g_menuItemPointers[4]->sub_data[2] = 10`, `g_menuItemPointers[5]->sub_data[2] = g_menuAvailableCarCount - 1`, and `g_menuPageRedrawRequired = 1`.
 
 ### Reviewed menu polling
 

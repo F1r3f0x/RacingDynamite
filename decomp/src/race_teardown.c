@@ -1,5 +1,6 @@
 /* Original Windows race teardown and settings persistence; filename unknown. */
 #include "race_teardown.h"
+#include "race_structures.h"
 #include "race.h"
 #include "platform.h"
 #include "menu.h"
@@ -21,9 +22,9 @@ extern volatile int32_t g_raceNetworkState[3];
 
 typedef char Teardown_SurfaceExtent[(sizeof(g_gameSurfaceBuffer) == 480000) ? 1 : -1];
 typedef char Teardown_SettingsExtent[(sizeof(g_gameSavedSettings) == 0x597) ? 1 : -1];
-typedef char Teardown_ScreenSizeOffset[(offsetof(MenuPersistentSettings, unknown_4bf687) == 0x107) ? 1 : -1];
-typedef char Teardown_ResolutionOffset[(offsetof(MenuPersistentSettings, unknown_4bf68b) == 0x10b) ? 1 : -1];
-typedef char Teardown_OrderOffset[(offsetof(MenuPersistentSettings, unknown_4bf6b3) == 0x133) ? 1 : -1];
+typedef char Teardown_ScreenSizeOffset[(offsetof(MenuPersistentSettings, screen_size) == 0x107) ? 1 : -1];
+typedef char Teardown_ResolutionOffset[(offsetof(MenuPersistentSettings, resolution_mode) == 0x10b) ? 1 : -1];
+typedef char Teardown_OrderOffset[(offsetof(MenuPersistentSettings, driver_order) == 0x133) ? 1 : -1];
 
 /* @original Race_SaveSettings (IGN_WIN.EXE @ 0x004225D0, original source unknown)
  * Behavioral review: tracking/behavior/0x225d0.json
@@ -37,7 +38,7 @@ void Race_SaveSettings(void)
     uint32_t a, b;
     float random_value;
     volatile uint32_t *order = (volatile uint32_t *)((uint8_t *)&g_gameSavedSettings +
-        offsetof(MenuPersistentSettings, unknown_4bf6b3));
+        offsetof(MenuPersistentSettings, driver_order));
 
     if (g_gameMode != 0) {
         count = *racer_count;
@@ -62,9 +63,9 @@ void Race_SaveSettings(void)
     screen = g_raceScreenSizeShadow;
     resolution = g_gameResolutionMode;
     *(volatile int32_t *)((uint8_t *)&g_gameSavedSettings +
-        offsetof(MenuPersistentSettings, unknown_4bf687)) = screen;
+        offsetof(MenuPersistentSettings, screen_size)) = screen;
     *(volatile int32_t *)((uint8_t *)&g_gameSavedSettings +
-        offsetof(MenuPersistentSettings, unknown_4bf68b)) = resolution;
+        offsetof(MenuPersistentSettings, resolution_mode)) = resolution;
     (void)File_Write(g_menuSettingsText.filename, (const void *)&g_gameSavedSettings,
         sizeof(g_gameSavedSettings));
 }

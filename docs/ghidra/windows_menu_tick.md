@@ -66,35 +66,35 @@ operand widths, access direction and field addend.
 | Original VA | Menu symbol | Bytes | Original access (RVA) |
 |---|---|---:|---|
 | 0x004BE560 | `g_menuTimer560` | 8 | `fld` at 0x2e20 |
-| 0x004BE56C | `g_menuStateSlot04` | 4 | `mov` at 0x2e8f |
+| 0x004BE56C | `g_menuCdpClipIndex` | 4 | `mov` at 0x2e8f |
 | 0x004BE578 | `g_menuStepDeltaTime` | 8 | `fstp` at 0x2c67 |
 | 0x004BE580 | `g_menuPaletteBufferPrimary` | 4 | `mov` at 0x3432 |
 | 0x004BE584 | `g_menuAudioVoiceHandle` | 4 | `mov` at 0x2f3e |
-| 0x004BE588 | `g_menuStateSlot07` | 4 | `mov` at 0x321a |
-| 0x004BE594 | `g_menuStateSlot09` | 4 | `mov` at 0x31f7 |
+| 0x004BE588 | `g_menuTwoPlayerPageTimer` | 4 | `mov` at 0x321a |
+| 0x004BE594 | `g_menuSinglePlayerPageTimer` | 4 | `mov` at 0x31f7 |
 | 0x004BE598 | `g_menuTimer598` | 8 | `mov` at 0x2f72 |
-| 0x004BE5A0 | `g_menuStateSlot12` | 4 | `mov` at 0x30c4 |
+| 0x004BE5A0 | `g_menuTickResult` | 4 | `mov` at 0x30c4 |
 | 0x004BE5A8 | `g_menuTimer5a8` | 8 | `mov` at 0x302f |
 | 0x004BE5B8 | `g_menuCdpStream` | 34 | `push` at 0x2e7e |
-| 0x004BE5FC | `g_menuStateSlot21` | 4 | `mov` at 0x31f1 |
+| 0x004BE5FC | `g_menuCarSlideDirection` | 4 | `mov` at 0x31f1 |
 | 0x004BE600 | `g_menuSubState` | 4 | `mov` at 0x29b0 |
-| 0x004BE608 | `g_menuStateSlot23` | 4 | `mov` at 0x32ea |
-| 0x004BE62C | `g_menuStateSlot29` | 4 | `mov` at 0x3626 |
+| 0x004BE608 | `g_menuCdPollTimer` | 4 | `mov` at 0x32ea |
+| 0x004BE62C | `g_menuAppliedCdTrackMode` | 4 | `mov` at 0x3626 |
 | 0x004BE720 | `g_menuPaletteBufferSecondary` | 4 | `mov` at 0x342d |
-| 0x004BE724 | `g_menuStateSlot36` | 4 | `mov` at 0x323d |
-| 0x004BE72C | `g_menuStateSlot38` | 4 | `mov` at 0x38d3 |
-| 0x004BE828 | `g_menuStateSlot39` | 4 | `mov` at 0x30ba |
+| 0x004BE724 | `g_menuTrackPreviewAnimTimer` | 4 | `mov` at 0x323d |
+| 0x004BE72C | `g_menuPresentedFrameCount` | 4 | `mov` at 0x38d3 |
+| 0x004BE828 | `g_menuExitRequested` | 4 | `mov` at 0x30ba |
 | 0x004BE850 | `g_menuTimer850` | 8 | `mov` at 0x2dce |
 | 0x004BE878 | `g_menuTickStepIndex` | 4 | `mov` at 0x2c31 |
-| 0x004BE87C | `g_menuStateSlot47` | 4 | `mov` at 0x3181 |
+| 0x004BE87C | `g_menuCarSelectAnimTimer` | 4 | `mov` at 0x3181 |
 | 0x004BE880 | `g_menuCdpFileBuffers` | 24 | `mov` at 0x2ebb |
-| 0x004BE8B0 | `g_menuStateSlot49` | 4 | `mov` at 0x2f30 |
-| 0x004BE8B4 | `g_menuStateSlot50` | 4 | `mov` at 0x2f4a |
-| 0x004BE8B8 | `g_menuStateSlot51` | 4 | `mov` at 0x3555 |
-| 0x004BE8BC | `g_menuStateSlot52` | 4 | `mov` at 0x35b5 |
-| 0x004BF550 | `g_menuStateSlot53` | 4 | `mov` at 0x3728 |
-| 0x004BF554 | `g_menuStateSlot54` | 4 | `mov` at 0x31d3 |
-| 0x004BF564 | `g_menuStateSlot56` | 4 | `mov` at 0x3366 |
+| 0x004BE8B0 | `g_menuIntroVoiceHandleA` | 4 | `mov` at 0x2f30 |
+| 0x004BE8B4 | `g_menuIntroVoiceHandleB` | 4 | `mov` at 0x2f4a |
+| 0x004BE8B8 | `g_menuPageBackgroundBuffer` | 4 | `mov` at 0x3555 |
+| 0x004BE8BC | `g_menuAppliedCdMusicLevel` | 4 | `mov` at 0x35b5 |
+| 0x004BF550 | `g_menuPendingSceneInit` | 4 | `mov` at 0x3728 |
+| 0x004BF554 | `g_menuCarBannerDirty` | 4 | `mov` at 0x31d3 |
+| 0x004BF564 | `g_menuKeyConflictTimer` | 4 | `mov` at 0x3366 |
 
 Menu_InitAssets clears the individual DWORDs of the timer cells. Menu_Tick
 also accesses the same cells as x87 qwords. The packed animation stream

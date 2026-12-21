@@ -106,7 +106,7 @@ static void setup(const FrameInput *in)
   record->names[i][0]='N';record->names[i][1]=(char)('0'+t);record->names[i][2]=(char)('0'+i);record->names[i][3]=0;
   record->times[i].seconds=(double)(t*60+k*10+i)+0.25;
  }
- g_menuSettingSlot32=(int32_t)in->track;g_menuSettingSlot33=(int32_t)in->mode;
+ g_menuBestTimesTrack=(int32_t)in->track;g_menuBestTimesMode=(int32_t)in->mode;
  memcpy(settings_case,(const void *)&g_menuPersistentSettings,sizeof(settings_case));
  memset(g_fonts,0,sizeof(g_fonts));
  for(i=0;i<30;i++){
@@ -114,7 +114,7 @@ static void setup(const FrameInput *in)
   for(j=0;j<FONT_GLYPH_COUNT;j++){g_fonts[i].glyph_present[j]=1;g_fonts[i].glyph_handles[j]=&glyph;g_fonts[i].widths[j]=(uint16_t)(4+j%4);}
  }
  g_SystemFonts[2]=(int32_t)in->font;
- g_menuResolutionMode=0;g_menuStateSlot51=scratch;g_menuFrameBuffer=main_pixels;
+ g_menuResolutionMode=0;g_menuPageBackgroundBuffer=scratch;g_menuFrameBuffer=main_pixels;
  g_pGameColorLookup=lookup;g_menuShadeTablePtr=menu_lookup;
  memset(scratch,0x5a,sizeof(scratch));memset(main_pixels,0x3b,sizeof(main_pixels));
  for(i=0;i<65536;i++){lookup[i]=(unsigned char)((i>>8)+(i&255));menu_lookup[i]=(unsigned char)(i^0x5a);}

@@ -25,7 +25,7 @@ other stores. Assigning binary64 zeros instead would change those publications.
 No FP instructions, assembly exception or copied instruction data is introduced.
 
 The packed game settings DWORD at639493 is the EXISTING platform-owned
-GameSavedSettings6393a0 field unknown_4bf673 at offsetF3. Its verified packed
+GameSavedSettings6393a0 field track_index at offsetF3. Its verified packed
 type/offset assertion is reused. Do not replace this four-byte test with a byte
 flag or duplicate that settings word. Original settings/joystick data queries
 are retained in build/race-state-reset-data-next-ghidra.json.

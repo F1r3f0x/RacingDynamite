@@ -51,7 +51,7 @@ int main(void)
 
     g_NumRacers = 2;
     g_TrackSplineCount = 1;
-    g_gameSavedSettings.unknown_4bf58c = 0;
+    g_gameSavedSettings.difficulty_tier = 0;
     g_pGamePlayers = s_players;
     g_pGameRacerStates = s_racers;
     g_pActivePLC = s_plc;

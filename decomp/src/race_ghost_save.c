@@ -73,10 +73,10 @@ void Race_SaveGhostAndStandings(void)
     }
 
     if (!g_gameMode && (int32_t)g_resetTrack > g_CurrentTrackIndex) {
-        progress = (int32_t)((uint32_t)g_gameSavedSettings.unknown_4bf673 + 1u);
-        g_gameSavedSettings.unknown_4bf673 = progress;
+        progress = (int32_t)((uint32_t)g_gameSavedSettings.track_index + 1u);
+        g_gameSavedSettings.track_index = progress;
         if (progress > 6)
-            g_gameSavedSettings.unknown_4bf673 = 6;
+            g_gameSavedSettings.track_index = 6;
 
         count = *racer_count;
         if (count > 0) {
@@ -90,7 +90,7 @@ void Race_SaveGhostAndStandings(void)
                 count = *racer_count;
                 for (i = 0; i < count; ++i, racer += 0x484c) {
                     rank = *(int32_t *)(racer + 0x3a0);
-                    g_gameSavedSettings.unknown_4bf6b3[i] = (int32_t)(6u - (uint32_t)rank);
+                    g_gameSavedSettings.driver_order[i] = (int32_t)(6u - (uint32_t)rank);
                 }
             }
         }

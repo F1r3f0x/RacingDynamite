@@ -105,7 +105,7 @@ void Race_ResetState(void)
     RESET_HALF(g_RaceTimer, 1) = 0xbff00000u;
     g_resultsCarPreviewToggle = 1;
 
-    if (g_gameMode == 0 && g_gameSavedSettings.unknown_4bf673 == 0) {
+    if (g_gameMode == 0 && g_gameSavedSettings.track_index == 0) {
         /* The game uses the full count even beyond the eight known slots. */
         volatile uint32_t *position = g_resetSavedPositions;
         int32_t count = RESET_RACER_COUNT;

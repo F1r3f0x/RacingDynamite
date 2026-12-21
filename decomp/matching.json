@@ -79,11 +79,11 @@
       "va": 4974624,
       "evidence": "docs/ghidra/windows_menu_shutdown.md"
     },
-    "_g_menuStateSlot44": {
+    "_g_menuCarBannerSpriteHandle": {
       "va": 4974664,
       "evidence": "docs/ghidra/windows_menu_shutdown.md"
     },
-    "_g_menuStateSlot55": {
+    "_g_menuTrackPreviewSpriteHandle": {
       "va": 4978012,
       "evidence": "docs/ghidra/windows_menu_shutdown.md"
     },
@@ -111,35 +111,35 @@
       "va": 4835860,
       "evidence": "docs/ghidra/windows_lisa_lookup_triangle.md"
     },
-    "_g_menuStateSlot15": {
+    "_g_menuJoystickPrevAxisX": {
       "va": 4974048,
       "evidence": "docs/ghidra/windows_menu_state_matching.md"
     },
-    "_g_menuStateSlot16": {
+    "_g_menuJoystick2PrevAxisX": {
       "va": 4974052,
       "evidence": "docs/ghidra/windows_menu_state_matching.md"
     },
-    "_g_menuStateSlot17": {
+    "_g_menuJoystickPrevAxisY": {
       "va": 4974056,
       "evidence": "docs/ghidra/windows_menu_state_matching.md"
     },
-    "_g_menuStateSlot18": {
+    "_g_menuJoystick2PrevAxisY": {
       "va": 4974060,
       "evidence": "docs/ghidra/windows_menu_state_matching.md"
     },
-    "_g_menuStateSlot40": {
+    "_g_menuJoystickPrevButtonA": {
       "va": 4974640,
       "evidence": "docs/ghidra/windows_menu_state_matching.md"
     },
-    "_g_menuStateSlot41": {
+    "_g_menuJoystick2PrevButtonA": {
       "va": 4974644,
       "evidence": "docs/ghidra/windows_menu_state_matching.md"
     },
-    "_g_menuStateSlot42": {
+    "_g_menuJoystickPrevButtonB": {
       "va": 4974648,
       "evidence": "docs/ghidra/windows_menu_state_matching.md"
     },
-    "_g_menuStateSlot43": {
+    "_g_menuJoystick2PrevButtonB": {
       "va": 4974652,
       "evidence": "docs/ghidra/windows_menu_state_matching.md"
     },
@@ -1679,7 +1679,7 @@
       "va": 5582800,
       "evidence": "docs/ghidra/windows_menu_state_matching.md"
     },
-    "_g_menuStateSlot48": {
+    "_g_menuTexturePagesRawBuffer": {
       "va": 4974744,
       "evidence": "docs/ghidra/windows_menu_state_matching.md"
     },
@@ -1955,7 +1955,7 @@
       "va": 5002140,
       "evidence": "docs/ghidra/windows_menu_display_matching.md"
     },
-    "_g_menuStateSlot30": {
+    "_g_menuPendingMultiplayerSelection": {
       "va": 4974132,
       "evidence": "docs/ghidra/windows_menu_display_matching.md"
     },
@@ -8495,15 +8495,15 @@
       "va": 6530160,
       "evidence": "docs/ghidra/windows_menu_preview_reset_matching.md"
     },
-    "_g_menuStateSlot59": {
+    "_g_menuNetworkLobbyTickCounter": {
       "va": 6530136,
       "evidence": "docs/ghidra/windows_menu_preview_reset_matching.md"
     },
-    "_g_menuStateSlot60": {
+    "_g_menuNetworkReadyRetryTicks": {
       "va": 6530148,
       "evidence": "docs/ghidra/windows_menu_preview_reset_matching.md"
     },
-    "_g_menuStateSlot58": {
+    "_g_menuNetworkHostPeerSlot": {
       "va": 6530012,
       "evidence": "docs/ghidra/windows_menu_preview_reset_matching.md"
     },
@@ -8611,11 +8611,11 @@
       "va": 4974440,
       "evidence": "docs/ghidra/windows_menu_sprite_wrappers_matching.md"
     },
-    "_g_menuStateSlot08": {
+    "_g_menuPageRedrawRequired": {
       "va": 4973964,
       "evidence": "docs/ghidra/windows_menu_sprite_wrappers_matching.md"
     },
-    "_g_menuStateSlot37": {
+    "_g_menuTrackPreviewDirty": {
       "va": 4974376,
       "evidence": "docs/ghidra/windows_menu_sprite_wrappers_matching.md"
     },
@@ -9003,7 +9003,7 @@
       "va": 4974388,
       "evidence": "docs/ghidra/windows_menu_scene_state_correspondences.md"
     },
-    "_g_menuStateSlot20": {
+    "_g_menuScriptModelsBuffer": {
       "va": 4974072,
       "evidence": "docs/ghidra/windows_menu_scene_state_correspondences.md"
     },
@@ -9019,7 +9019,7 @@
       "va": 4974424,
       "evidence": "docs/ghidra/windows_menu_scene_state_correspondences.md"
     },
-    "_g_menuStateSlot22": {
+    "_g_menuCarPlacementsBuffer": {
       "va": 4974084,
       "evidence": "docs/ghidra/windows_menu_scene_state_correspondences.md"
     },
@@ -9027,7 +9027,7 @@
       "va": 4978040,
       "evidence": "docs/ghidra/windows_menu_scene_state_correspondences.md"
     },
-    "_g_menuStateSlot19": {
+    "_g_menuCarMeshBuffer": {
       "va": 4974068,
       "evidence": "docs/ghidra/windows_menu_scene_state_correspondences.md"
     },
@@ -9035,7 +9035,7 @@
       "va": 4974612,
       "evidence": "docs/ghidra/windows_menu_scene_state_correspondences.md"
     },
-    "_g_menuStateSlot31": {
+    "_g_menuCarTextureRawBuffer": {
       "va": 4974168,
       "evidence": "docs/ghidra/windows_menu_scene_state_correspondences.md"
     },
@@ -10211,7 +10211,7 @@
       "va": 4963616,
       "evidence": "docs/ghidra/windows_crt_intrinsic_dispatch_matching.md"
     },
-    "_g_menuStateSlot57": {
+    "_g_menuNetworkSessionPlayerCount": {
       "va": 6530008,
       "evidence": "docs/ghidra/windows_menu_network_state.md"
     },
@@ -10283,7 +10283,7 @@
       "va": 4973920,
       "evidence": "docs/ghidra/windows_menu_tick.md"
     },
-    "_g_menuStateSlot04": {
+    "_g_menuCdpClipIndex": {
       "va": 4973932,
       "evidence": "docs/ghidra/windows_menu_tick.md"
     },
@@ -10299,11 +10299,11 @@
       "va": 4973956,
       "evidence": "docs/ghidra/windows_menu_tick.md"
     },
-    "_g_menuStateSlot07": {
+    "_g_menuTwoPlayerPageTimer": {
       "va": 4973960,
       "evidence": "docs/ghidra/windows_menu_tick.md"
     },
-    "_g_menuStateSlot09": {
+    "_g_menuSinglePlayerPageTimer": {
       "va": 4973972,
       "evidence": "docs/ghidra/windows_menu_tick.md"
     },
@@ -10311,7 +10311,7 @@
       "va": 4973976,
       "evidence": "docs/ghidra/windows_menu_tick.md"
     },
-    "_g_menuStateSlot12": {
+    "_g_menuTickResult": {
       "va": 4973984,
       "evidence": "docs/ghidra/windows_menu_tick.md"
     },
@@ -10323,7 +10323,7 @@
       "va": 4974008,
       "evidence": "docs/ghidra/windows_menu_tick.md"
     },
-    "_g_menuStateSlot21": {
+    "_g_menuCarSlideDirection": {
       "va": 4974076,
       "evidence": "docs/ghidra/windows_menu_tick.md"
     },
@@ -10331,11 +10331,11 @@
       "va": 4974080,
       "evidence": "docs/ghidra/windows_menu_tick.md"
     },
-    "_g_menuStateSlot23": {
+    "_g_menuCdPollTimer": {
       "va": 4974088,
       "evidence": "docs/ghidra/windows_menu_tick.md"
     },
-    "_g_menuStateSlot29": {
+    "_g_menuAppliedCdTrackMode": {
       "va": 4974124,
       "evidence": "docs/ghidra/windows_menu_tick.md"
     },
@@ -10343,15 +10343,15 @@
       "va": 4974368,
       "evidence": "docs/ghidra/windows_menu_tick.md"
     },
-    "_g_menuStateSlot36": {
+    "_g_menuTrackPreviewAnimTimer": {
       "va": 4974372,
       "evidence": "docs/ghidra/windows_menu_tick.md"
     },
-    "_g_menuStateSlot38": {
+    "_g_menuPresentedFrameCount": {
       "va": 4974380,
       "evidence": "docs/ghidra/windows_menu_tick.md"
     },
-    "_g_menuStateSlot39": {
+    "_g_menuExitRequested": {
       "va": 4974632,
       "evidence": "docs/ghidra/windows_menu_tick.md"
     },
@@ -10363,7 +10363,7 @@
       "va": 4974712,
       "evidence": "docs/ghidra/windows_menu_tick.md"
     },
-    "_g_menuStateSlot47": {
+    "_g_menuCarSelectAnimTimer": {
       "va": 4974716,
       "evidence": "docs/ghidra/windows_menu_tick.md"
     },
@@ -10371,35 +10371,35 @@
       "va": 4974720,
       "evidence": "docs/ghidra/windows_menu_tick.md"
     },
-    "_g_menuStateSlot49": {
+    "_g_menuIntroVoiceHandleA": {
       "va": 4974768,
       "evidence": "docs/ghidra/windows_menu_tick.md"
     },
-    "_g_menuStateSlot50": {
+    "_g_menuIntroVoiceHandleB": {
       "va": 4974772,
       "evidence": "docs/ghidra/windows_menu_tick.md"
     },
-    "_g_menuStateSlot51": {
+    "_g_menuPageBackgroundBuffer": {
       "va": 4974776,
       "evidence": "docs/ghidra/windows_menu_tick.md"
     },
-    "_g_menuStateSlot52": {
+    "_g_menuAppliedCdMusicLevel": {
       "va": 4974780,
       "evidence": "docs/ghidra/windows_menu_tick.md"
     },
-    "_g_menuStateSlot53": {
+    "_g_menuPendingSceneInit": {
       "va": 4978000,
       "evidence": "docs/ghidra/windows_menu_tick.md"
     },
-    "_g_menuStateSlot54": {
+    "_g_menuCarBannerDirty": {
       "va": 4978004,
       "evidence": "docs/ghidra/windows_menu_tick.md"
     },
-    "_g_menuStateSlot56": {
+    "_g_menuKeyConflictTimer": {
       "va": 4978020,
       "evidence": "docs/ghidra/windows_menu_tick.md"
     },
-    "_g_menuStateSlot32": {
+    "_g_menuLanguageFlagsDirty": {
       "va": 4974296,
       "evidence": "docs/ghidra/windows_menu_page_key.md"
     },

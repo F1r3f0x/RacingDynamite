@@ -119,7 +119,7 @@ int main(void)
     g_menuResolutionMode = 0;
     g_menuStartupTables.resolution_slots[0].width = 64;
     g_menuStartupTables.resolution_slots[0].height = 64;
-    g_menuStateSlot22 = (uint8_t *)placements;
+    g_menuCarPlacementsBuffer = (uint8_t *)placements;
     placements[0][2] = 42;
     descriptor[0].object = &object;
     object.self = &object;

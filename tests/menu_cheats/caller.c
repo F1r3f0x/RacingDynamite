@@ -50,7 +50,7 @@ int main(void)
     }
     if (g_menuAvailableCarCount != 11 || limits[0][2] != 10 || limits[1][2] != 10)
         ExitProcess(41);
-    if (limits[2][2] != 3 || !g_menuStateSlot37)
+    if (limits[2][2] != 3 || !g_menuTrackPreviewDirty)
         ExitProcess(46);
     for (i = 0; i < 11; ++i)
         if (g_carIndexMap[i] != i)

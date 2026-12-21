@@ -229,7 +229,7 @@ def original_frame(symbol, code, va, upper, addresses):
         returns = 1
     elif symbol == CAR_MODEL:
         registers = ('ebx', 'esi', 'edi')
-        placements = addresses['_g_menuStateSlot22']
+        placements = addresses['_g_menuCarPlacementsBuffer']
         prologue = [
             ('sub', 'esp, 4'), ('xor', 'edx, edx'), ('mov', f'eax, dword ptr [{placements:#x}]'),
             ('add', 'eax, 8'), ('push', 'ebx'), ('mov', 'ecx, dword ptr [esp + 0xc]'),
@@ -289,7 +289,7 @@ def original_frame(symbol, code, va, upper, addresses):
         prologue = [
             ('push', 'ebx'), ('push', 'esi'), ('push', 'edi'), ('xor', 'esi, esi'),
             ('push', 'ebp'),
-            ('mov', f"dword ptr [{addresses['_g_menuStateSlot39']:#x}], esi"),
+            ('mov', f"dword ptr [{addresses['_g_menuExitRequested']:#x}], esi"),
         ]
         returns = 1
     else:
@@ -307,8 +307,8 @@ def original_frame(symbol, code, va, upper, addresses):
     exits = [i + 1 for i, operation in enumerate(operations) if operation == ('ret', '')]
     epilogues = [epilogue] * returns
     if symbol == TICK:
-        counter = addresses['_g_menuStateSlot38']
-        result = addresses['_g_menuStateSlot12']
+        counter = addresses['_g_menuPresentedFrameCount']
+        result = addresses['_g_menuTickResult']
         epilogues[-1] = [
             ('mov', f'eax, dword ptr [{counter:#x}]'), ('pop', 'ebp'), ('inc', 'eax'),
             ('pop', 'edi'), ('pop', 'esi'), ('mov', f'dword ptr [{counter:#x}], eax'),

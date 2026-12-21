@@ -43,7 +43,7 @@ C definitions are made tentative, preserving initial behavior and link storage.
 | `g_nativeIsChangingDisplayMode` | `0x0049372c` | 4 | platform |
 | `g_nativeFullscreen` | `0x00493728` | 4 | surface |
 | `g_nativeWindow` | `0x004c539c` | 4 | platform |
-| `g_menuStateSlot30` | `0x004be634` | 4 | menu |
+| `g_menuPendingMultiplayerSelection` | `0x004be634` | 4 | menu |
 | `g_menuSkipInitPresentation` | `0x004be65c` | 4 | menu |
 | `g_menuActivePalette` | `0x004be5b0` | 4 | menu |
 | `g_menuCarNetworkState` | `0x004be6e0` | 64 | menu |

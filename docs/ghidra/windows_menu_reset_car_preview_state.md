@@ -13,9 +13,9 @@
 
 ## Relocations
 - `0x0040CE94`: `0x0063A470` (`g_menuCarModelActiveSlots`)
-- `0x0040CEA4`: `0x0063A458` (`g_menuStateSlot59`)
-- `0x0040CEAA`: `0x0063A464` (`g_menuStateSlot60`)
-- `0x0040CEB0`: `0x0063A3DC` (`g_menuStateSlot58`)
+- `0x0040CEA4`: `0x0063A458` (`g_menuNetworkLobbyTickCounter`)
+- `0x0040CEAA`: `0x0063A464` (`g_menuNetworkReadyRetryTicks`)
+- `0x0040CEB0`: `0x0063A3DC` (`g_menuNetworkHostPeerSlot`)
 - `0x0040CEBA`: `0x0063A45C` (`g_menuSelectedCarPreviewIndex`)
 
 ## Assembly Implementation
@@ -38,14 +38,14 @@
 1. Preserves `edi` on stack.
 2. Clears 23 dwords (92 bytes) of `g_menuCarModelActiveSlots` at `0x0063A470` to zero using `rep stosd`.
 3. Restores `edi`.
-4. Resets `g_menuStateSlot59` (`0x0063A458`) to `0`.
-5. Resets `g_menuStateSlot60` (`0x0063A464`) to `0`.
-6. Sets `g_menuStateSlot58` (`0x0063A3DC`) to `-1` (`0xFFFFFFFF`).
+4. Resets `g_menuNetworkLobbyTickCounter` (`0x0063A458`) to `0`.
+5. Resets `g_menuNetworkReadyRetryTicks` (`0x0063A464`) to `0`.
+6. Sets `g_menuNetworkHostPeerSlot` (`0x0063A3DC`) to `-1` (`0xFFFFFFFF`).
 7. Resets `g_menuSelectedCarPreviewIndex` (`0x0063A45C`) to `0`.
 8. Returns.
 
 ## Callers and Integration
-- `Menu_ToggleScreenModeCallback` (`0x00404610`, RVA `0x4610`) invokes `Menu_ResetCarPreviewState(g_menuStateSlot33)` when toggling fullscreen/windowed modes to reset the car preview model state.
+- `Menu_ToggleScreenModeCallback` (`0x00404610`, RVA `0x4610`) invokes `Menu_ResetCarPreviewState(g_menuLobbyState)` when toggling fullscreen/windowed modes to reset the car preview model state.
 - Referenced across menu car selection workflows to re-initialize 3D car model slot reservations.
 
 ## Validation
