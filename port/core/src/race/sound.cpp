@@ -38,6 +38,7 @@ bool RaceWorldState::load_sounds(hal::IFileSystem& files, audio::AudioEngine& mi
     if (!group("GENERAL/SOUND/DIV", sounds.misc) || !group("GENERAL/SOUND/BOOST", sounds.boost) ||
         !group("GENERAL/SOUND/ROLL", roll))
         return false;
+    if (settings.game_mode == 3 && !group("GENERAL/SOUND/COLL", sounds.collisions)) return false;
     sounds.cars.resize(racers.size());
     for (std::size_t i = 0; i < racers.size(); ++i) {
         auto& car = sounds.cars[i];
@@ -123,6 +124,10 @@ void RaceWorldState::update_sounds(audio::AudioEngine& mixer) {
             effect(i, sounds.boost[launch ? 15 : 0], launch ? 65536 : 40960);
         }
         car.last_turbo = r.turbo_active;
+    }
+    if (pursuit.play_sound) {
+        mixer.play(sounds.collisions[4], {49152, 22000});
+        pursuit.play_sound = false;
     }
     if (sounds.ghost_voice) {
         const auto& ghost = replay.parts[0];

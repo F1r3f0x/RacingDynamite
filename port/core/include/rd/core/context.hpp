@@ -67,6 +67,7 @@ struct RacerState {
     i32 gear = 0;
     i32 chassis_material = 0;
     i32 road_section_index = 0;
+    bool eliminated = false;
     i32 completed_laps = 0;
     i32 current_standing_rank = 0;
     i32 has_quit_or_finished = 0;
@@ -419,6 +420,7 @@ struct RaceSounds {
     using Sample = std::shared_ptr<const formats::SoundSampleData>;
     std::array<Sample, 6> misc{};
     std::array<Sample, 16> boost{};
+    std::array<Sample, 5> collisions{};
     int beep = 0;
     u32 ghost_voice = 0;
 };
@@ -436,6 +438,12 @@ struct RaceWorldState {
     std::vector<u8> export_trial() const;
     void update_standings(const formats::GstCaptureRecord* ghost = nullptr);
     i32 ghost_result = 0;
+    struct Pursuit {
+        int remaining = 0, last = -1;
+        double message_until = 0;
+        bool play_sound = false;
+    } pursuit;
+    int update_elimination();
     bool step_drivers(gfx::LisaSystem& lisa, const input::InputState& keys);
     bool move_vehicle(gfx::LisaSystem& lisa, std::size_t index);
     u32 ai_random = 1;

@@ -151,8 +151,17 @@ bool Engine::draw_hud(std::size_t index, const gfx::LisaRasterContext& frame) {
         if (w.settings.game_mode != 3)
             blit(pixels, sheet, 123, 0, 16, 23, 8, left + 4, 173);
         else if (!r.has_quit_or_finished)
-            rank += "/" + std::to_string(w.racers.size());
+            rank += "/" + std::to_string(w.pursuit.remaining);
         if (!text(1, left + 4, 180, rank)) return false;
+    }
+    if (w.pursuit.last >= 0 && w.timing.elapsed < w.pursuit.message_until) {
+        constexpr const char* suffix[] = {" IS OUT", " IST AUSGESCHIEDEN", " \310 FUORI", " ESTA FUERA",
+                                          " bR UTE", " EST ELIMINE"};
+        auto& name = w.players[w.pursuit.last].driver_name;
+        std::string message(name.begin(), std::ranges::find(name, 0));
+        message += suffix[std::min(5u, w.settings.language_id)];
+        int width = ctx_.fonts.get_text_width(message, w.hud_fonts[4]);
+        if (!text(4, std::max(left, (left + right - width) / 2), 80, message)) return false;
     }
     blit(pixels, sheet, 123, 0, 24, 41, 33, right - 41, 168);
     gfx::LisaRasterCommand dial;

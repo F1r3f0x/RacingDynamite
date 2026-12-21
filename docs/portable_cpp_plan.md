@@ -1090,6 +1090,25 @@ The [comparison](../port/tests/replay_models.py) checks 612 rotations and
 stationary banner. The selection changes immediately. Slide transitions
 and per-pixel equivalence of the menu rasterizer remain open.
 
+#### Pursue eliminations
+
+After each standings update the game counts active racers behind the
+leading lap. If exactly one remains behind, that driver keeps their
+current rank as a finish position and leaves the collision and rendering
+grids. The last remaining driver wins. The HUD reports the reduced field,
+displays the elimination notice and plays the explosion sample with audio
+enabled. Explosion particles and the cinematic camera remain open.
+
+The [Pursue test](../port/tests/replay_elimination.py) compares 432
+decisions, finish positions and timer changes against Windows
+`Race_UpdateElimination` at `0x423620`. A 16,200-tick race on Canada
+with the local player idle checks all five eliminations and six places.
+The longer 24,000-tick run retained the final order after tick 15,952.
+
+```sh
+python ../run-build-scratch.py -- uv run --frozen python -B port/tests/replay_elimination.py
+```
+
 ### Phase 8 — Native Linux SDL3 Backend (Milestone 1B: Playable 1:1 Linux Port)
 - Implement `port/backends/sdl3` and `port/apps/racing_dynamite` targeting host SDL3 (`3.4.22`):
   - Streaming texture converting 8-bit indexed framebuffer + 256-entry RGB palette to `RGBA32` with aspect-correct `4:3` scaling (`320x200` and `640x480`).

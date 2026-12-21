@@ -1,0 +1,71 @@
+"""Compare local Pursue eliminations to Race_UpdateElimination."""
+import itertools
+import json
+import os
+from pathlib import Path
+import struct
+import subprocess
+import sys
+import tempfile
+
+from replay_driving import ROOT, BINARY, ENTER, DOWN
+
+sys.path.insert(0, str(ROOT / 'tests'))
+from race_body_batch.run_elim import EliminationOracle, RACERS
+
+
+def compare():
+    oracle = EliminationOracle()
+    vm = oracle.engine(None)
+    inputs, expected = [], []
+    for laps in itertools.product(range(3), repeat=3):
+        for split, retired, timer in itertools.product(range(2), (-1, 0, 1, 2), (-1, 5)):
+            done = [int(i == retired) for i in range(3)]
+            blocked = [int((len(inputs) + i) % 11 == 0) for i in range(3)]
+            args = list(itertools.chain.from_iterable(zip(laps, done, blocked)))
+            inputs.append(' '.join(map(str, [3, split, timer, *args])))
+            result = oracle.observe(vm, True, scores=laps, done=done, blow=blocked, split=split,
+                                    rem_count=3-sum(done), timer=timer)
+            final = result['final']
+            victim = next((event[1] for event in result['accesses'] if event[0] == 'log'), -1)
+            ref = [victim, final['rem'], struct.unpack('<d', bytes.fromhex(final['timer']))[0]]
+            for i in range(3):
+                for offset in (0x528, 0x3a0, 0x354):
+                    ref.append(struct.unpack('<i', vm.uc.mem_read(RACERS + i*18508 + offset, 4))[0])
+            expected.append(ref)
+    proc = subprocess.run([BINARY.with_name('rd_timing_tests'), '--eliminate'],
+                          input='\n'.join(inputs), check=True, capture_output=True, text=True)
+    for case, ref, line in zip(inputs, expected, proc.stdout.splitlines(), strict=True):
+        assert list(map(float, line.split())) == ref, (case, ref, line)
+    print(f'Matched {len(inputs)} Windows elimination decisions and finish states.')
+
+
+def live(folder):
+    trace = folder / 'pursue.jsonl'
+    taps = [ENTER, ENTER, DOWN, DOWN, DOWN, ENTER, ENTER, ENTER]
+    subprocess.run([BINARY, '--ticks', '16200', '--trace-out', trace,
+                    *(s for key in taps for s in ('--tap', str(key)))], check=True)
+    remaining = []
+    with trace.open() as rows:
+        for line in rows:
+            row = json.loads(line)
+            if 'pursuit' not in row:
+                continue
+            count = row['pursuit']['remaining']
+            if remaining and count == remaining[-1]:
+                continue
+            remaining.append(count)
+            cars = row['racers']
+            assert sum(car['eliminated'] for car in cars) == 6-count
+            if count < 6:
+                victim = cars[row['pursuit']['last']]
+                assert victim['eliminated'] and victim['finish_position'] == count+1
+    assert remaining == [6, 5, 4, 3, 2, 1]
+    assert sorted(car['finish_position'] for car in row['racers']) == [1, 2, 3, 4, 5, 6]
+    print('All five eliminations and six finish positions verified on Canada.')
+
+
+if __name__ == '__main__':
+    compare()
+    with tempfile.TemporaryDirectory(dir=os.environ['RACING_BUILD_SCRATCH']) as tmp:
+        live(Path(tmp))

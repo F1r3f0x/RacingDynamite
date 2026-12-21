@@ -137,3 +137,42 @@ void RaceWorldState::update_standings(const formats::GstCaptureRecord* ghost) {
     }
 }
 } // namespace rd
+
+namespace rd {
+// Race_UpdateElimination (0x423620). The sole active car behind the
+// leading lap count loses its current place. Equal lap counts are safe.
+int RaceWorldState::update_elimination() {
+    int best = 0;
+    for (auto& r : racers)
+        if (!r.has_quit_or_finished) best = std::max(best, r.completed_laps);
+    int victim = -1;
+    for (std::size_t i = 0; i < racers.size(); ++i) {
+        auto& r = racers[i];
+        if (r.has_quit_or_finished || r.completed_laps >= best) continue;
+        if (victim >= 0) return -1;
+        victim = int(i);
+    }
+    if (victim < 0 || racers[victim].eliminated) return -1;
+    auto& out = racers[victim];
+    out.eliminated = true;
+    out.wrecked = true;
+    out.has_quit_or_finished = 1;
+    out.finish_position = out.current_standing_rank;
+    pursuit.last = victim;
+    pursuit.message_until = timing.elapsed + 80;
+    pursuit.play_sound = true;
+    bool local_done = racers[0].has_quit_or_finished &&
+                      (!settings.game_splitscreen || (racers.size() > 1 && racers[1].has_quit_or_finished));
+    if (local_done && timing.finish < 0) timing.finish = 0;
+    if (--pursuit.remaining == 1) {
+        for (auto& r : racers)
+            if (!r.has_quit_or_finished) {
+                r.has_quit_or_finished = 1;
+                r.finish_position = r.current_standing_rank;
+                if (timing.finish < 0) timing.finish = 0;
+            }
+    }
+    if (victim == 0 || (victim == 1 && settings.game_splitscreen)) timing.finish = 0;
+    return victim;
+}
+} // namespace rd

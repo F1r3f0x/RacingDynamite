@@ -58,6 +58,29 @@ void run(int scenario, bool dump) {
 }
 } // namespace
 int main(int argc, char** argv) {
+    if (argc == 2 && std::string_view(argv[1]) == "--eliminate") {
+        int split, n;
+        double timer;
+        while (std::cin >> n >> split >> timer) {
+            if (n < 2 || n > 8) return 1;
+            RaceWorldState w;
+            w.timing.finish = timer;
+            w.settings.game_splitscreen = split;
+            w.racers.resize(n);
+            for (int i = 0; i < n; ++i) {
+                auto& r = w.racers[i];
+                std::cin >> r.completed_laps >> r.has_quit_or_finished >> r.eliminated;
+                r.current_standing_rank = 1000 + i;
+                if (!r.has_quit_or_finished) ++w.pursuit.remaining;
+            }
+            const int victim = w.update_elimination();
+            std::cout << victim << ' ' << w.pursuit.remaining << ' ' << w.timing.finish;
+            for (const auto& r : w.racers)
+                std::cout << ' ' << r.has_quit_or_finished << ' ' << r.finish_position << ' ' << r.wrecked;
+            std::cout << '\n';
+        }
+        return std::cin.eof() ? 0 : 1;
+    }
     if (argc == 2 && std::string_view(argv[1]) == "--capture") {
         RacerState r;
         u32 sections;

@@ -210,6 +210,7 @@ bool RaceWorldState::step_drivers(gfx::LisaSystem& lisa, const input::InputState
         timing.physics_accumulator -= .5;
         ++timing.physics_steps;
         for (std::size_t i = 0; i < racers.size(); ++i) {
+            if (racers[i].eliminated) continue;
             if (!sample_wheels(lisa, i)) {
                 load_error = "wheel surface query";
                 return false;
@@ -233,6 +234,20 @@ bool RaceWorldState::step_drivers(gfx::LisaSystem& lisa, const input::InputState
             if (r.pos_y > r.ground_y + 30) r.airborne = 1;
         }
         update_standings(replay.opponent_pose());
+        if (settings.game_mode == 3) {
+            int victim = update_elimination();
+            if (victim >= 0) {
+                auto& car = scene.vehicles[victim];
+                auto remove = [&](auto& part) {
+                    if (lisa.remove_object_from_cell(part)) return true;
+                    load_error = "eliminated car removal";
+                    return false;
+                };
+                if (!remove(car.body) || !remove(car.shadow) || !remove(car.projection)) return false;
+                for (auto& wheel : car.wheels)
+                    if (!remove(wheel)) return false;
+            }
+        }
         // Each second substep applies cached controls to all computer drivers.
         // Only the driver at the rotating cursor samples a new racing line.
         auto dispatch_ai = [&](std::size_t i) {
