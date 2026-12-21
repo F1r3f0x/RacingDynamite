@@ -599,7 +599,7 @@ REVIEWS = {
     'ChunkInput_LoadResources': ('missing', 'foundation/chunk_reader.cpp', ''),
     'ChunkInput_FreeTextures': ('missing', 'foundation/chunk_reader.cpp', ''),
     'ChunkInput_ParseResourceEntries': ('missing', 'foundation/chunk_reader.cpp', ''),
-    'Random_GetUnitFloat': ('partial', 'foundation/random.cpp', 'skids environment weather music'),
+    'Random_GetUnitFloat': ('verified', 'foundation/random.cpp', 'unit_random test_phase4_formats.cpp skids environment weather music pair_effects'),
     'Color_AverageRGB': ('partial', 'gfx/color.cpp', 'color'),
     'Color_AverageRGBPair': ('partial', 'gfx/color.cpp', 'color'),
     'Color_InterpolateRGB': ('partial', 'gfx/color.cpp', 'color'),
@@ -843,6 +843,8 @@ def inventory():
             base = ROOT if target.startswith('port/') else ROOT / 'port/core/src'
             if target != 'NullNetworkTransport' and not (base / target).exists():
                 raise ValueError(target)
+            if status == 'verified' and not tests.strip():
+                raise ValueError(f'No verification evidence for {name}')
             for test in tests.split():
                 filename = test if test.endswith('.cpp') else f'replay_{test}.py'
                 if not (ROOT / 'port/tests' / filename).is_file():

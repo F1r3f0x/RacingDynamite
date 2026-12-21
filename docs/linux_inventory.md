@@ -91,6 +91,24 @@ also use bounded lookup, and zero scanline divisors retain the Linux guard.
 The Windows comparison covers valid table inputs. The native graphics tests
 exercise all-white bands, separate contexts and the zero divisor.
 
+### Verified function scope
+
+[Random_GetUnitFloat](../decomp/src/random.c) is verified for the game’s
+Windows CRT input domain on x86-64 Linux with Clang. The
+[unit random replay](../port/tests/replay_unit_random.py) calls the
+authenticated Windows function and real CRT. It compares 131,132 draws
+with the Linux wrapper and race-world caller, including both halves of
+the seed word and 12 x87 precision and rounding combinations at the edges.
+The comparison checks the CRT return before masking, the next seed,
+the exact single-precision result, one CRT call and no range warnings.
+
+All 32,768 possible CRT returns occur. The mask yields 16,384 distinct
+results, all exactly representable after multiplication by 2⁻¹⁴. The
+[seed recurrence](ghidra/windows_crt_random.md) uses the same unsigned
+32-bit arithmetic on Linux. The replay samples the seed space and covers
+the full return domain. Draw order throughout an entire race remains a
+separate integration check.
+
 Race effects, weather and random race music consume `Random_GetUnitFloat`.
 Menu music and AI fork selection use the full 15-bit CRT result. The seed
 belongs to the world. The [weather](../port/tests/replay_weather.py),

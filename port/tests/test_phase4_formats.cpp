@@ -1,6 +1,7 @@
 #include "headless_backend.hpp"
 
 #include <array>
+#include <bit>
 #include <cassert>
 #include <cmath>
 #include <filesystem>
@@ -8,6 +9,7 @@
 #include <iomanip>
 #include <iostream>
 #include <limits>
+#include <rd/core/context.hpp>
 #include <rd/core/formats/audio_formats.hpp>
 #include <rd/core/formats/cdp_video.hpp>
 #include <rd/core/formats/fonts.hpp>
@@ -526,6 +528,20 @@ void dump_cdp_oracle(const char* path) {
 } // namespace
 
 int main(int argc, char** argv) {
+    if (argc == 2 && std::string_view(argv[1]) == "--unit-random") {
+        rd::RaceWorldState world;
+        rd::u32 seed;
+        while (std::cin >> seed) {
+            world.ai_random = seed;
+            auto crt_seed = seed;
+            const auto value = rd::crt_random(crt_seed);
+            bool warned = true;
+            const auto unit = rd::random_unit_float(seed, &warned);
+            if (warned || crt_seed != seed || world.random_unit() != unit || world.ai_random != seed) return 1;
+            std::cout << value << ' ' << seed << ' ' << std::bit_cast<rd::u32>(unit) << '\n';
+        }
+        return std::cin.eof() ? 0 : 1;
+    }
     if (argc == 2 && std::string_view(argv[1]) == "--math") {
         dump_math();
         return std::cin.eof() ? 0 : 1;
