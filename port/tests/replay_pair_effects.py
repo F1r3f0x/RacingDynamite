@@ -8,10 +8,13 @@ from replay_driving import ROOT, BINARY
 
 sys.path[:0] = [str(ROOT / 'tools'), str(ROOT / 'tests')]
 from impact_particles.run import Impact, POOL
+from race_collision_coordinator.run import CoordinatorOracle
 from race_spatial_sound.oracle import Oracle, db, fb
 
 
 def compare():
+    coordinator = CoordinatorOracle()
+    pair_vm = coordinator.engine(None)
     capture = Impact()
     vm = capture.engine(None)
     spatial = Oracle(ROOT)
@@ -40,9 +43,14 @@ def compare():
             return [request[2], request[4], request[5]]
 
         # The mixer keeps newest first. Pair sound uses truncated positions.
-        want = sound(3, min(65536, int(impact * 400)), fb(-2), fb(3))
+        frame = coordinator.observe(pair_vm, True, n=2, pair_hit=1, pair_imp=impact / 2,
+                                    r1_x=-2.751, r1_z=3.501, r2_x=75, r2_z=30)
+        events = frame['accesses']
+        assert ('pair', 0, 1) in events
+        voice, = (e for e in events if e[0] == 'sound')
+        want = sound(voice[3], voice[5], fb(voice[8]), fb(voice[9]))
         voices += 1
-        if impact >= 30:
+        if ('impact_fx', 0, 1) in events:
             result = capture.observe(vm, True, impact=impact, contact=contact,
                                      seed=seed, speed=speed, cw=0x27f, fill=fill)
             seed = result['final']['seed']

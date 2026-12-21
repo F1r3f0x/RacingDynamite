@@ -76,7 +76,7 @@ stay out of the C++ system include path.
 | Source | Native caller | Evidence |
 |---|---|---|
 | [race.c](../decomp/src/race.c) | [checkpoints.cpp](../port/core/src/race/checkpoints.cpp) | [obstacles](../port/tests/replay_obstacles.py) compares 444 impacts, 444 misses and subsequent flight against the original. [The build step](../port/obstacle_math.py) selects the polygon, sign, impulse and reflection bodies, using thread-local contact storage. Clang evaluates polygon expressions in double precision. The comparison uses Clang on x86-64. |
-| [race.c](../decomp/src/race.c) | [collisions.cpp](../port/core/src/race/collisions.cpp) | [pair_effects](../port/tests/replay_pair_effects.py) checks 1,080 admitted fragments, random state and 648 sound requests in 378 cases across empty pools and pools filled with smoke or wrecks. The [adapter](../port/core/src/race/impact_adapter.h) presents two vehicles to the original emitter. Linux publishes the six packets in order. The emitter leaves the last five unused words of each packet untouched, so the comparison covers the first 20 words consumed by the flying part updater. |
+| [race.c](../decomp/src/race.c) | [collisions.cpp](../port/core/src/race/collisions.cpp) | [pair_effects](../port/tests/replay_pair_effects.py) checks 864 admitted fragments, random state and 594 sound requests in 378 cases across empty pools and pools filled with smoke or wrecks. The [adapter](../port/core/src/race/impact_adapter.h) presents two vehicles to the original emitter. Linux publishes the six packets in order. The emitter leaves the last five unused words of each packet untouched, so the comparison covers the first 20 words consumed by the flying part updater. |
 | [race_torque_builder.c](../decomp/src/race_torque_builder.c) | [vehicles.cpp](../port/core/src/race/vehicles.cpp) | [vehicles](../port/tests/replay_vehicles.py) compares 72,600 integer torque samples over 11 starting grids at each of two x87 precisions. This covers the shipped curves used by those grids. |
 | [scalar_math.c](../decomp/src/scalar_math.c) | [scalar_math.cpp](../port/core/src/math/scalar_math.cpp) | [math](../port/tests/replay_math.py) compares all five routines for 259 finite inputs. The native wrapper retains a guard against nonpositive ranges. The game uses the C routines in race setup, driving, collisions, HUD and ghost capture. |
 | [vector_math.c](../decomp/src/vector_math.c) | [vec3.cpp](../port/core/src/math/vec3.cpp) | The same comparison covers all 12 vector routines, including zero length and the return pointer from addition. These are library and lightmap paths. Live rendering coverage remains open. |
@@ -134,7 +134,7 @@ below separate from whole-function credit.
 | 7 | Championship, Single Race, Pursue and Time Trial | Partial | race/results.cpp, replay.cpp | full_races, elimination, awards, rival. Compare local solo and split sessions through results and retries |
 | 7 | Animated obstacles and reflected motion | Partial | race/checkpoints.cpp | checkpoints checks 1,188 marker emissions over two cycles and the disabled setting. obstacles compares 12,550 ticks at Windows startup precision with Linux terrain samples and controlled axle motion. It checks yaw rate, impact, flight, bounce and settling. It includes three headings, separation, the height cutoff and wrecked cars. Compare live axle history, sound and terrain queries independently. |
 | 7 | Moving sound sources | Partial | race/sound.cpp | scenery_sound compares 2,240 volume results against Windows and checks 208 live loops across 14 course setups. The original updates volume only. Compare final mixed audio through an entire race. |
-| 7 | Crash damage and impact effects | Partial | race/collisions.cpp, race/recovery.cpp | pairs, fragments, recovery and water cover contact and recovery. pair_effects compares heavy impact debris and collision voice volumes, including the 15-unit threshold. Check live contact timing, lightning points and palette particles. |
+| 7 | Crash damage and impact effects | Partial | race/collisions.cpp, race/recovery.cpp | pairs, fragments, recovery and water cover contact and recovery. pair_effects compares heavy impact debris and collision voice volumes, including the strict 15-unit threshold. contact_effects checks 960 landing and wall cases and 792 sound requests. Check live contact timing, lightning points and palette particles. |
 | 7 | Race messages | Partial | race/hud.cpp | notifications compares 453 insertion results and text draws over 246 Windows frames. Compare actual glyph pixels, overlapping messages and network events in live races. |
 | 7 | Alternate views and telemetry | Partial | race/camera.cpp | views and flyby cover view selection and leaders. Establish when Windows calls the separate mirror and intro-camera routines. Debug coordinate and telemetry overlays are absent. |
 | 7 | Network play | Missing | NullNetworkTransport | Implement host, join, race, disconnect and compare two clients |
@@ -203,3 +203,21 @@ with orbit and wave enabled. The vehicle replay accepts `--tall` to compare
 the modified body vertices against Windows. Check the combined effects in
 live split-screen races and after returning to the menu. No consumer for
 flags four and six (zero-based) was identified in the reconstructed C.
+
+## Contact thresholds and sound timing
+
+The [physics coordinator replay](../tests/race_collision_coordinator/run.py)
+executes the original Windows routine at `0x00422680` with controlled contact
+results. The [reconstructed coordinator](../decomp/src/race_collision_coordinator.c)
+uses inclusive comparisons for the fragment and wall thresholds. At exactly
+15 average impact Windows skips the fragment call. At exactly 5 wall impact
+it skips the wall sound. The Linux [pair replay](../port/tests/replay_pair_effects.py)
+and [contact replay](../port/tests/replay_contact_effects.py) use the original
+caller to decide whether those calls happen. This distinction affects the
+random stream even if the particle pool is full.
+
+The vertical integrator plays collision sample 3 on landing. When the next
+physics step sees landing counter 1, it plays sample 9 before incrementing
+the counter. The wall pass can then play sample 3 and clears the shared
+impact field. These checks compare voice requests before mixing. Live timing
+and final speaker output still require comparison.

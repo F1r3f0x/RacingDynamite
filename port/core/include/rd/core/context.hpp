@@ -66,7 +66,6 @@ struct RacerState {
     bool follow_finished = false, wrecked = false, rolling = false, submerged = false;
     bool in_wreck() const { return wrecked || rolling || submerged; }
     bool splash_sound = false;
-    int landing_volume = 0;
     f64 turbo_charge = 0.0;
     f64 motion_heading = 0;
     i32 transform_timer = 0;
@@ -613,7 +612,10 @@ struct RaceWorldState {
     bool update_checkpoints(gfx::LisaSystem& lisa, audio::AudioEngine* mixer);
     bool advance_particles(gfx::LisaSystem& lisa);
     bool begin_wreck(std::size_t index, RaceParticle::Kind kind = RaceParticle::Kind::wreck);
-    void step_vertical(std::size_t index, double previous_ground);
+    int step_vertical(std::size_t index, double previous_ground);
+    void step_landing_contact(std::size_t index, audio::AudioEngine* mixer);
+    void finish_wall_contact(std::size_t index, audio::AudioEngine* mixer);
+    void play_collision(audio::AudioEngine* mixer, std::size_t index, int sample, int volume) const;
     bool check_wreck(std::size_t index);
     bool advance_wreck(gfx::LisaSystem& lisa, RaceParticle& wreck);
     bool reset_vehicle(gfx::LisaSystem& lisa, std::size_t index);

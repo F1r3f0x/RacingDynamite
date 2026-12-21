@@ -38,8 +38,7 @@ void contact(RaceWorldState& w, Checkpoint& c, audio::AudioEngine* mixer) {
         c.active = true;
         if (mixer && a.impact > 10) {
             const int volume = int(std::min(65536., (double(a.impact) - 10) * 3000));
-            const int level = w.spatial_volume(int(r.pos_x), int(r.pos_z), volume);
-            mixer->play(w.sounds.collisions[1], {level, 22000});
+            w.play_collision(mixer, i, 1, volume);
         }
     }
 }

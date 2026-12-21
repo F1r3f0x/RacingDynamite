@@ -5,7 +5,55 @@
 #include <string_view>
 
 using namespace rd;
+namespace {
+void setup_collision_mixer(RaceWorldState& w, audio::AudioEngine& mixer) {
+    if (!mixer.configure(44100, 6)) throw std::runtime_error("mixer");
+    for (int i : {0, 3, 9}) {
+        auto sample = std::make_shared<formats::SoundSampleData>();
+        sample->length = 4;
+        sample->pcm.resize(4);
+        w.sounds.collisions[i] = sample;
+    }
+}
+
+void dump_collision_voices(const RaceWorldState& w, const audio::AudioEngine& mixer) {
+    for (auto slot : mixer.active_slots()) {
+        const auto* voice = mixer.resolve((u32(slot) << 16) | 1);
+        if (!voice) throw std::runtime_error("collision voice");
+        for (int i : {0, 3, 9})
+            if (voice->sample == w.sounds.collisions[i])
+                std::cout << ' ' << i << ' ' << voice->volume << ' ' << voice->frequency;
+    }
+}
+} // namespace
+
 int main(int argc, char** argv) {
+    if (argc == 2 && std::string_view(argv[1]) == "--contact-effects") {
+        int timer;
+        double vy, impact, x, z;
+        while (std::cin >> timer >> vy >> impact >> x >> z) {
+            RaceWorldState w;
+            w.racers.resize(1);
+            w.physics.resize(1);
+            auto& r = w.racers[0];
+            r.landing_impact = timer;
+            r.vel_y = vy;
+            r.pos_x = x;
+            r.pos_z = z;
+            auto& p = w.physics[0];
+            p.impact = impact;
+            p.check_wall = true;
+            audio::AudioEngine mixer;
+            setup_collision_mixer(w, mixer);
+            w.step_landing_contact(0, &mixer);
+            w.finish_wall_contact(0, &mixer);
+            if (p.impact || p.check_wall) return 1;
+            std::cout << r.landing_impact;
+            dump_collision_voices(w, mixer);
+            std::cout << '\n';
+        }
+        return 0;
+    }
     if (argc == 2 && std::string_view(argv[1]) == "--pair-effects") {
         double impact, contact, speed;
         int leader, split, merged, finished, track, camera, seed, fill;
@@ -34,13 +82,7 @@ int main(int argc, char** argv) {
                 p.contact_z = 2.123 * i;
             }
             audio::AudioEngine mixer;
-            if (!mixer.configure(44100, 6)) return 1;
-            for (int i : {0, 3}) {
-                auto sample = std::make_shared<formats::SoundSampleData>();
-                sample->length = 4;
-                sample->pcm.resize(4);
-                w.sounds.collisions[i] = sample;
-            }
+            setup_collision_mixer(w, mixer);
             if (fill) {
                 RaceParticle occupied;
                 occupied.lifetime = 60;
@@ -49,12 +91,7 @@ int main(int argc, char** argv) {
             }
             w.pair_effects(1, 2, &mixer);
             std::cout << w.ai_random;
-            for (auto slot : mixer.active_slots()) {
-                const auto* voice = mixer.resolve((u32(slot) << 16) | 1);
-                if (!voice) return 1;
-                const int id = voice->sample == w.sounds.collisions[0] ? 0 : 3;
-                std::cout << ' ' << id << ' ' << voice->volume << ' ' << voice->frequency;
-            }
+            dump_collision_voices(w, mixer);
             for (const auto& p : w.scene.particle_pool) {
                 if (!p.lifetime) continue;
                 if (p.kind != RaceParticle::Kind::debris) {
@@ -183,11 +220,12 @@ int main(int argc, char** argv) {
         while (std::cin >> p.angle >> p.yaw_rate >> p.velocity_x >> p.velocity_z >> p.footprint_scale >>
                n) {
             if (n < 0 || n > 500) return 1;
-            p.pos_x = p.pos_z = p.last_wall_impact = 0;
+            p.pos_x = p.pos_z = p.impact = p.last_wall_impact = 0;
             p.edges.resize(n);
             for (auto& e : p.edges)
                 if (!(std::cin >> e.x1 >> e.z1 >> e.x2 >> e.z2)) return 1;
             std::cout << p.collide_walls();
+            if (p.impact != p.last_wall_impact) return 1;
             for (auto v : {p.pos_x, p.pos_z, p.velocity_x, p.velocity_z, p.yaw_rate, p.last_wall_impact})
                 std::cout << ' ' << v;
             std::cout << '\n';
@@ -236,9 +274,8 @@ int main(int argc, char** argv) {
                r.airborne >> w.wheel_surfaces[0][0].hit.material >> w.physics[0].raised_terrain) {
             w.scene.particle_pool.fill({});
             r.wrecked = r.submerged = false;
-            r.landing_volume = 0;
-            w.step_vertical(0, previous);
-            std::cout << r.wrecked << ' ' << r.submerged << ' ' << r.landing_volume;
+            const int volume = w.step_vertical(0, previous);
+            std::cout << r.wrecked << ' ' << r.submerged << ' ' << volume;
             for (const auto& job : w.scene.particle_pool) {
                 if (!job.lifetime) continue;
                 std::cout << ' ' << (job.kind == RaceParticle::Kind::wreck ? 3 : 7);

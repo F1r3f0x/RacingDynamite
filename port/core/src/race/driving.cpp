@@ -166,11 +166,20 @@ f64 RacerState::integrate_vertical(f64 previous_ground) {
     return delta;
 }
 
-void RaceWorldState::step_vertical(std::size_t index, double previous_ground) {
+// Race_StepPhysicsFrame checks the previous landing before integrating
+// the new height. The first tick of the counter has its own contact sample.
+void RaceWorldState::step_landing_contact(std::size_t index, audio::AudioEngine* mixer) {
+    auto& r = racers[index];
+    if (r.landing_impact == 1)
+        play_collision(mixer, index, 9, int(std::min(65536., std::abs(r.vel_y * 8192) + 4096)));
+    if (r.landing_impact > 0 && ++r.landing_impact > 4) r.landing_impact = 0;
+}
+
+int RaceWorldState::step_vertical(std::size_t index, double previous_ground) {
     auto& r = racers[index];
     const bool falling = r.airborne == 1;
     const double slope = r.integrate_vertical(previous_ground);
-    if (!falling || r.airborne) return;
+    if (!falling || r.airborne) return 0;
     const int m = wheel_surfaces[index][0].hit.material;
     const bool raised = physics[index].raised_terrain;
     // Both tests run on the same landing. Material 130 belongs to both ranges.
@@ -178,7 +187,7 @@ void RaceWorldState::step_vertical(std::size_t index, double previous_ground) {
         begin_wreck(index);
     if (m == 101 || (raised && ((m >= 130 && m <= 150) || (m >= 30 && m < 40))))
         begin_wreck(index, RaceParticle::Kind::water);
-    r.landing_volume = int(std::min(65536., std::abs(r.vel_y * 64) + 4096));
+    return int(std::min(65536., std::abs(r.vel_y * 64) + 4096));
 }
 
 DriverControls RaceWorldState::joystick_controls(std::size_t i, input::InputState& keys) {
@@ -370,11 +379,12 @@ bool RaceWorldState::step_drivers(gfx::LisaSystem& lisa, input::InputState& keys
                 wheel_surfaces[i], [](const auto& wheel) { return wheel.hit.material < 0; });
             apply_terrain(i, missed ? 300 : event);
             if (r.in_wreck()) continue;
-            if (r.landing_impact > 0 && ++r.landing_impact > 4) r.landing_impact = 0;
+            step_landing_contact(i, mixer);
             p.pitch = r.roll;
             p.roll = r.pitch;
             if (timing.countdown < 0) p.integrate(r.airborne != 0, r.grip > .4 ? 1. : 4.);
-            step_vertical(i, was_half == p.half_footprint ? previous_ground : r.ground_y);
+            const int volume = step_vertical(i, was_half == p.half_footprint ? previous_ground : r.ground_y);
+            if (volume) play_collision(mixer, i, 3, volume);
             r.damp_body();
             if (r.pos_y > r.ground_y + 30) r.airborne = 1;
         }
@@ -441,6 +451,7 @@ bool RaceWorldState::step_drivers(gfx::LisaSystem& lisa, input::InputState& keys
                 }
                 p.collide_walls();
             }
+            if (p.check_wall) finish_wall_contact(i, mixer);
             if (racers[i].has_quit_or_finished || racers[i].in_wreck() ||
                 racers[i].reset_to_road)
                 continue;

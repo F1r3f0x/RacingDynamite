@@ -117,6 +117,14 @@ int RaceWorldState::spatial_volume(float x, float z, int volume) const {
     return int(volume * factor);
 }
 
+void RaceWorldState::play_collision(audio::AudioEngine* mixer, std::size_t index,
+                                    int sample, int volume) const {
+    if (!mixer) return;
+    const auto& r = racers[index];
+    const int level = spatial_volume(int(r.pos_x), int(r.pos_z), volume);
+    mixer->play(sounds.collisions[sample], {level, 22000});
+}
+
 // Race_UpdateDynamicSourceVolumes truncates per-axis distances before
 // squaring. The original 32-bit products wrap, even on distant sources.
 void RaceWorldState::update_scenery_volumes(audio::AudioEngine& mixer) const {
@@ -177,11 +185,6 @@ void RaceWorldState::update_sounds(audio::AudioEngine& mixer) {
     for (std::size_t i = 0; i < racers.size(); ++i) {
         const auto& r = racers[i];
         auto& car = sounds.cars[i];
-        if (r.landing_volume) {
-            const auto gain = attenuation(int(r.pos_x), int(r.pos_z), .8, .8);
-            mixer.play(sounds.collisions[3], {int(r.landing_volume * gain), 22000});
-            racers[i].landing_volume = 0;
-        }
         if (r.splash_sound) {
             effect(i, sounds.collisions[5], 65536);
             racers[i].splash_sound = false;

@@ -145,7 +145,7 @@ bool RacerPhysics::collide_walls() {
     const auto vx = velocity_x - yaw_rate * radius * st, vz = velocity_z + yaw_rate * radius * ct;
     const double relative = vz * c - vx * s;
     if (sign(offset.z * c - offset.x * s) != sign(relative)) return true;
-    last_wall_impact = std::abs(relative);
+    impact = last_wall_impact = std::abs(relative);
     const auto torque = std::clamp(std::cos(direction - theta) / inertia * mass * radius, -.1, .1);
     const auto impulse = -(1 + restitution * .3) * relative / ((s * st + ct * c) * torque * radius + 1);
     yaw_rate += impulse * torque;
@@ -162,7 +162,7 @@ extern "C" float rd_impact_random(uint32_t* seed) { return random_unit_float(*se
 // Capture before the next pair can replace the contact point and impact.
 void RaceWorldState::pair_effects(std::size_t i, std::size_t j, audio::AudioEngine* mixer) {
     const double sum = physics[i].impact + physics[j].impact;
-    if (sum * .5 >= 15) {
+    if (sum * .5 > 15) {
         auto input = [&](std::size_t index) {
             const auto& r = racers[index];
             const auto& p = physics[index];
@@ -193,11 +193,17 @@ void RaceWorldState::pair_effects(std::size_t i, std::size_t j, audio::AudioEngi
             publish_particle(p);
         }
     }
-    if (mixer) {
-        const auto& r = racers[i];
-        const int volume = int(std::min(65536., std::abs(sum * 400)));
-        mixer->play(sounds.collisions[3], {spatial_volume(int(r.pos_x), int(r.pos_z), volume), 22000});
-    }
+    play_collision(mixer, i, 3, int(std::min(65536., std::abs(sum * 400))));
+}
+
+// The pair and wall solvers share the same impact field. A separating
+// wall contact leaves the preceding pair result in place until this pass.
+void RaceWorldState::finish_wall_contact(std::size_t index, audio::AudioEngine* mixer) {
+    auto& p = physics[index];
+    if (p.impact > 5)
+        play_collision(mixer, index, 3, int(std::min(65536., (p.impact - 5.) * 2500)));
+    p.impact = 0;
+    p.check_wall = false;
 }
 
 // The coarse gates use the previous pose. The triggering pair still

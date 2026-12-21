@@ -373,8 +373,8 @@ void run(hal::IFileSystem& fs, int index, int detail, Output output = Output::no
         r.yaw = .5;
         w.ai_random = 12345;
         w.wheel_surfaces[0][0].hit.material = 101;
-        w.step_vertical(0, 15);
-        check(r.submerged && !r.wrecked && r.landing_volume);
+        const int landing_volume = w.step_vertical(0, 15);
+        check(r.submerged && !r.wrecked && landing_volume);
         auto& job = s.particle_pool[0];
         check(job.kind == RaceParticle::Kind::water);
         std::cout.precision(17);
