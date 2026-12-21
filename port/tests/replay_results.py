@@ -11,6 +11,22 @@ from replay_driving import BINARY, ROOT, DOWN, ENTER
 
 sys.path.insert(0, str(ROOT / 'tests'))
 from race_viewport_main.run import ViewportOracle
+from race_visual_effects.run import VisualEffectsOracle
+
+
+def reveal():
+    oracle = VisualEffectsOracle()
+    vm = oracle.engine(None)
+    cases, expected = [], []
+    for mode, pos, width, count in product((0, 3), range(6), (0, 309, 310, 319), (1, 2, 6)):
+        state = oracle.observe(vm, True, finish=1, turbo=width, mode=mode, pos=pos, var=count)['final']
+        cases.append(f'{pos} {width} {mode} {count}')
+        expected.append(f"{state['pos']} {state['turbo']}")
+    actual = subprocess.check_output([BINARY.with_name('rd_camera_tests'), '--reveal'],
+                                     input='\n'.join(cases), text=True).splitlines()
+    for case, ref, got in zip(cases, expected, actual, strict=True):
+        assert got == ref, (case, ref, got)
+    print(f'Matched {len(cases)} Windows reveal timer and position updates.')
 
 
 def finish():
@@ -64,6 +80,7 @@ def live(folder, key=None, press=None):
 
 
 if __name__ == '__main__':
+    reveal()
     finish()
     with tempfile.TemporaryDirectory(dir=os.environ['RACING_BUILD_SCRATCH']) as tmp:
         start = live(Path(tmp))

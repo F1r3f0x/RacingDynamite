@@ -1,4 +1,5 @@
 #include "shade_c.h"
+#include <rd/core/results_c.h>
 #include <algorithm>
 #include <cmath>
 #include <rd/core/championship.h>
@@ -36,18 +37,15 @@ void RaceWorldState::update_results() {
     if (!results.page) results.page = 1;
     if (results.page == 7 && results.reject_phase < 1.57) results.reject_phase += .1;
     if (results.page >= 6 || timing.trial_limit) return;
-    results.reveal_width += 10;
-    if (results.reveal_width > 319) {
-        results.reveal_width = 319;
-        int count =
-            std::ranges::count_if(racers, [](const auto& r) { return r.has_quit_or_finished == 1; });
-        if (!replay.opponent.records.empty() && timing.seconds > replay.opponent.centiseconds / 100)
-            ++count;
-        if (results.revealed + 1 < count) {
-            ++results.revealed;
-            results.reveal_width = 0;
-        }
-    }
+    const int finished = std::ranges::count_if(racers, [](const auto& r) {
+        return r.has_quit_or_finished == 1;
+    });
+    const bool pursue = settings.game_mode == 3;
+    int position = pursue ? 5 - results.revealed : results.revealed;
+    const auto& ghost = replay.opponent;
+    rd_results_step(&position, &results.reveal_width, settings.game_mode, finished,
+                    ghost.records.empty() ? 3000000 : ghost.centiseconds, timing.seconds);
+    results.revealed = pursue ? 5 - position : position;
 }
 
 namespace {
@@ -385,19 +383,13 @@ bool Engine::draw_results() {
         !renderer.configure(layer.data(), 320, 320, 480, 8) || !renderer.set_clip(0, 0, 320, 480))
         return false;
 
-    auto blit = [&](int x, int end, int y, int height, int dest, int stride = 320) {
-        Race_ShadeBlit(layer.data(), x, y, end, y + height, pixels.data(), (pitch - stride) / 2 + x,
-                       dest, w.raster.panel_lookup.data(), stride, pitch);
-    };
-    blit(0, 320, 8, 29, 0);
-    if (high) blit(0, 640, 211, 16, screen_height - 16, 640);
-    else blit(0, 320, 412, 8, screen_height - 8);
+    unsigned row_mask = 0;
     const auto& ghost = w.replay.opponent;
     const bool rival = w.racers.size() == 1 && !ghost.records.empty();
     const double best = ghost.centiseconds * .01;
     auto row = [&](int rank, int car, const auto& name, std::string value) {
         if (rank < 0 || rank >= 6 || car < 0 || car >= 12) return false;
-        const int y = 40 + rank * 60, dest = high ? 54 + rank * 40 : 19 + rank * 25;
+        const int y = 40 + rank * 60;
         const int badge = pursue ? 112 : points ? 86 : 52;
         const int left = pursue ? 59 : points ? 34 : 1;
         const int right = pursue ? 211 : points ? 235 : 269;
@@ -419,15 +411,7 @@ bool Engine::draw_results() {
                     y + 12) ||
             (!pursue && !center(value, points ? 207 : 206, y + 12)))
             return false;
-        const int step = pursue ? 5 - rank : rank;
-        if (step == result.revealed) blit(0, result.reveal_width, y - 7, 54, dest);
-        if (step < result.revealed) {
-            if (rank % 2)
-                blit(pursue ? 205 : points ? 237 : 270, pursue ? 265 : points ? 290 : 320, y - 7, 54, dest);
-            else
-                blit(pursue ? 55 : points ? 30 : 0, pursue ? 115 : points ? 80 : 50, y - 7, 54, dest);
-            blit(pursue ? 105 : points ? 80 : 50, pursue ? 215 : points ? 237 : 270, y + 8, 24, dest + 15);
-        }
+        row_mask |= 1u << rank;
         return true;
     };
     for (std::size_t i = 0; i < w.racers.size(); ++i) {
@@ -444,6 +428,9 @@ bool Engine::draw_results() {
                             : RacerState::clock_text(r.race_time_snapshot);
         if (!row(rank, w.players[i].car_model_id, w.players[i].driver_name, value)) return false;
     }
+    rd_results_blit(layer.data(), pixels.data(), w.raster.panel_lookup.data(), pitch, screen_height,
+                    result.page, w.settings.game_mode, row_mask,
+                    pursue ? 5 - result.revealed : result.revealed, result.reveal_width);
     if (!restore()) return false;
     renderer.set_render_lookup(w.raster.panel_lookup.data());
     return true;

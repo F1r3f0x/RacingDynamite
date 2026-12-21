@@ -745,7 +745,7 @@ REVIEWS = {
     'Race_UpdateFlyingPartParticleType5': ('partial', 'race/recovery.cpp', 'fragments'),
     'Race_UpdateWreckParticle': ('partial', 'race/recovery.cpp', 'hazards'),
     'Race_UpdateAttachedSpriteParticleType11': ('partial', 'race/particles.cpp', 'recovery'),
-    'Race_UpdateVehicleVisualEffects': ('partial', 'race/driving.cpp', 'lean progress'),
+    'Race_UpdateVehicleVisualEffects': ('partial', 'race/driving.cpp', 'lean progress results'),
     'Race_SelectAutomaticGear': ('partial', 'race/driving.cpp', 'driving powertrain'),
     'Race_UpdateVehicleCamera': ('partial', 'race/driving.cpp', 'driving powertrain'),
     'Race_DrawConfirmDialog': ('verified', 'race/pause.cpp', 'pause pause_layout pause_pixels sdl_pause'),
@@ -820,7 +820,7 @@ def inventory():
     preview = {'Menu_SaveVehiclePreviewState', 'Menu_ProcessControls', 'Menu_UpdateVehiclePreview',
                'Menu_GetVehiclePreviewDeltaTime', 'Menu_GetDeltaTime', 'Menu_ConsumeControlFlag'}
     extracted = preview.union({'Menu_PlaySound', 'Race_DrawPlayerHud', 'Race_InitHudAssets',
-                               'Race_UpdateVehicleVisualEffects'}, keyboard, banks, clocks, transitions,
+                               'Race_UpdateVehicleVisualEffects', 'Race_UpdateResultsUi'}, keyboard, banks, clocks, transitions,
                               menu_panels, ghost_capture, obstacle_math, weather_c, pause_c)
     cmake = (ROOT / 'port/CMakeLists.txt').read_text()
     cmake_owners = re.findall(r'^\s*\.\./decomp/src/(\w+)\.c$', cmake, re.M)

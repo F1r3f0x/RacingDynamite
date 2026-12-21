@@ -170,6 +170,11 @@ trophies use half scale at 320×200 and full scale at higher resolutions.
 
 [Board replay](../port/tests/replay_boards.py) compares 108 rank badges,
 108 portraits and opaque output pixels at Windows destinations over 18 boards.
+It also checks every pixel of 72 intermediate frames using synthetic layers and
+ordered Windows shade calls, so overlapping writes are visible. The Linux
+renderer uses the C banner and row passes after composing the complete layer.
+[Results replay](../port/tests/replay_results.py) compares 144 reveal updates
+from the C visual effects routine and exercises both local Pursue exits.
 [Split awards](../port/tests/replay_split_awards.py) checks 16 badges and
 12 trophy positions. [Retry](../port/tests/replay_retry.py) compares the
 game-over sprite across 45 poses. [Awards](../port/tests/replay_awards.py)

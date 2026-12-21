@@ -8,6 +8,7 @@
 #include <rd/core/context.hpp>
 #include <rd/core/formats/images.hpp>
 #include <rd/core/engine.hpp>
+#include <rd/core/results_c.h>
 #include <rd/core/gfx/transition.hpp>
 #include <rd/core/gfx/menu_panel.hpp>
 #include <stdexcept>
@@ -87,9 +88,13 @@ void trial_results() {
         ticks(4);
         check(w.results.page == 1);
         if (seconds == 125.375 || seconds == 129) {
-            ticks(135);
             const bool rival_finished = seconds == 129;
+            ticks(76);
             check(w.results.revealed == int(rival_finished));
+            // The Windows cursor advances past the ghost, leaving both rows
+            // in the completed pass. It stops on row zero without a rival.
+            ticks(99);
+            check(w.results.revealed == (rival_finished ? 2 : 0));
             const auto& layer = w.raster.result_layer;
             check(std::any_of(layer.begin() + 100 * 320, layer.begin() + 140 * 320,
                               [](u8 pixel) { return pixel != 0; }) == rival_finished);
@@ -463,6 +468,26 @@ void results(int tier = -1, int language = 0, int place = 1, bool split = false,
 } // namespace
 
 int main(int argc, char** argv) {
+    if (argc == 2 && std::string_view(argv[1]) == "--reveal") {
+        int pos, width, mode, finished;
+        while (std::cin >> pos >> width >> mode >> finished) {
+            rd_results_step(&pos, &width, mode, finished, 500, 10.);
+            std::cout << pos << ' ' << width << '\n';
+        }
+        return 0;
+    }
+    if (argc == 2 && std::string_view(argv[1]) == "--board-shade") {
+        std::vector<u8> layer(320 * 480), shades(65536);
+        for (int i = 0; i < 320 * 480; ++i) layer[i] = u8(i * 13 + i / 320);
+        for (int i = 0; i < 65536; ++i) shades[i] = u8((i >> 8) + i * 3);
+        int width, height, page, mode, pos, reveal;
+        while (std::cin >> width >> height >> page >> mode >> pos >> reveal) {
+            std::vector<u8> frame(width * height, 37);
+            rd_results_blit(layer.data(), frame.data(), shades.data(), width, height, page, mode, 63, pos, reveal);
+            std::cout.write(reinterpret_cast<const char*>(frame.data()), frame.size());
+        }
+        return 0;
+    }
     if (argc == 2 && std::string_view(argv[1]) == "--pause-pixels") {
         headless::FixedStepClock clock(16);
         headless::PosixCaseInsensitiveVfs files("build/port-assets/data");

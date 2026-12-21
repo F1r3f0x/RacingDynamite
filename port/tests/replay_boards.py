@@ -19,7 +19,7 @@ def main():
     def roster(cpu, address, size, data):
         cpu.mem_write(0x553000, struct.pack('<i', screen_w))
         cpu.mem_write(0x563c10, struct.pack('<i', screen_h))
-        cpu.mem_write(0x5db038, struct.pack('<I', 319))
+        cpu.mem_write(0x5db038, struct.pack('<I', reveal))
         cpu.mem_write(0x5daffc, struct.pack('<I', racers))
         cpu.mem_write(0x552ffc, struct.pack('<I', players))
         for i, model in enumerate(models):
@@ -31,6 +31,36 @@ def main():
 
     vm.uc.hook_add(UC_HOOK_CODE, roster, begin=ui.ENTRY, end=ui.ENTRY)
     screens = [(320, 200), (640, 480), (800, 600)]
+    # Noncommutative shades expose row ordering even on transparent texels.
+    models = range(6)
+    layer = bytes((i*13 + i//320) % 256 for i in range(320*480))
+    cases = []
+    expected_frames = bytearray()
+    for (mode, (screen_w, screen_h)), (page, game), pos in product(
+            enumerate(screens), ((1, 0), (3, 0), (5, 0), (1, 3)), range(6)):
+        reveal = (0, 10, 87, 160, 278, 319)[pos]
+        cases.append(f'{screen_w} {screen_h} {page} {game} {pos} {reveal}')
+        result = oracle.observe(vm, True, page=page-1, mode=game, res=mode, n_racers=6,
+                                finished_cnt=6, saved0=10 if page == 5 else 0,
+                                word_978=1, pos_9d0=pos)
+        frame = bytearray([37]) * (screen_w*screen_h)
+        for event in result['accesses']:
+            if event[0] != 'shade':
+                continue
+            _, _, x, y, right, bottom, _, dx, dy, _, pitch, stride = event
+            for row in range(bottom-y):
+                source_offset = (row+y)*pitch+x
+                dest = (row+dy)*stride+dx
+                for col in range(right-x):
+                    frame[dest+col] = (layer[source_offset+col] + 3*frame[dest+col]) % 256
+        expected_frames.extend(frame)
+    actual = subprocess.check_output([CAMERA, '--board-shade'], input='\n'.join(cases).encode())
+    assert len(actual) == len(expected_frames)
+    if actual != expected_frames:
+        k = next(i for i, (a, b) in enumerate(zip(actual, expected_frames)) if a != b)
+        raise AssertionError((k, actual[k], expected_frames[k]))
+    print(f'Matched {len(cases)} intermediate board frames against ordered Windows shade calls.')
+    reveal = 319
     boards = [(1, 0), (1, 1), (3, 2), (3, 3), (5, 5), (6, 4)]
     for (mode, (screen_w, screen_h)), (board, lang) in product(enumerate(screens), boards):
         raw = subprocess.check_output([CAMERA, '--board-layer', str(board), str(lang), str(mode)])

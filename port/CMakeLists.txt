@@ -51,6 +51,12 @@ foreach(unit menu_preview menu_reset menu_panels menu_audio)
             "${CMAKE_CURRENT_SOURCE_DIR}/../decomp/src/menu.c" "${CMAKE_CURRENT_BINARY_DIR}/${unit}.c"
         DEPENDS ${unit}.py ../decomp/src/menu.c VERBATIM)
 endforeach()
+add_custom_command(OUTPUT results_c.c
+    COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/results_c.py"
+        "${CMAKE_CURRENT_SOURCE_DIR}/../decomp/src/race.c" "${CMAKE_CURRENT_SOURCE_DIR}/../decomp/src/race_results_ui.c"
+        "${CMAKE_CURRENT_BINARY_DIR}/results_c.c"
+    DEPENDS results_c.py ../decomp/src/race.c ../decomp/src/race_results_ui.c VERBATIM)
+set_source_files_properties(results_c.c PROPERTIES INCLUDE_DIRECTORIES "${CMAKE_CURRENT_SOURCE_DIR}/core/src/race")
 add_custom_command(OUTPUT pursue_hud.c
     COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/pursue_hud.py"
         "${CMAKE_CURRENT_SOURCE_DIR}/../decomp/src/race_player_hud.c" "${CMAKE_CURRENT_SOURCE_DIR}/../decomp/src/race.c"
@@ -82,6 +88,7 @@ add_library(rd_core STATIC
     core/src/audio/sample_banks.cpp
     menu_transition.c
     pursue_hud.c
+    results_c.c
     championship.c
     font_scan.c
     menu_preview.c
