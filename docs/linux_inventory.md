@@ -183,3 +183,14 @@ track placements register triangle groups and the race updates texture layers
 and coordinates. Linux advances object positions and rotations. Check the
 group texture changes independently. The ground query consumes saved grids.
 Rebuilding grids and exporting spline data are separate missing utilities.
+
+## Menu codes
+
+The [code replay](../port/tests/replay_codes.py) feeds 133 physical keys
+through the Windows and native character queues. It checks both toggles of
+each code, the resulting car map, the course count derived from the difficulty
+limit, and the requested sample and volume. It also compares 127 camera poses
+with orbit and wave enabled. The vehicle replay accepts `--tall` to compare
+the modified body vertices against Windows. Check the combined effects in
+live split-screen races and after returning to the menu. No consumer for
+flags four and six (zero-based) was identified in the reconstructed C.

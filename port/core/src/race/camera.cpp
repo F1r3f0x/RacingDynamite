@@ -196,7 +196,16 @@ void RaceWorldState::update_finish_leader() {
 
 void RaceWorldState::set_race_view(gfx::LisaCamera& camera, std::size_t view) const {
     if (!results.cinematic || (view && results.angle == 3)) {
-        cameras[view].set_view(camera, racers[view].rear_view);
+        const auto& r = racers[view];
+        if (orbit_view) {
+            camera.position = {r.pos_x - 150 * std::cos(r.yaw), r.pos_y + 100, r.pos_z - 150 * std::sin(r.yaw)};
+            double yaw = 900 - r.yaw * 572.957795130822;
+            while (yaw < 0) yaw += 3600;
+            while (yaw >= 3599) yaw -= 3600;
+            camera.rotation = {150, yaw, 0};
+        } else {
+            cameras[view].set_view(camera, r.rear_view);
+        }
         return;
     }
     if (results.angle == 3) {
@@ -236,12 +245,19 @@ void RaceWorldState::set_race_view(gfx::LisaCamera& camera, std::size_t view) co
     camera.rotation = {pose.pitch * scale, pose.yaw * scale, 0};
 }
 
+void RaceWorldState::update_view_zoom(gfx::LisaCamera& camera) {
+    if (!wave_view) return;
+    wave_phase += 0.1f;
+    camera.zoom = std::sin(double(wave_phase));
+}
+
 bool Engine::render_grid() {
     auto& w = ctx_.world;
     auto& lisa = ctx_.lisa;
     auto& pixels = ctx_.primary_surface.pixels;
     const auto& tables = w.raster;
     const bool split = w.settings.game_splitscreen && !w.timing.merged_view;
+    w.update_view_zoom(lisa.camera);
     std::fill(pixels.begin(), pixels.end(), 0);
     for (std::size_t i = 0; i < w.racers.size(); ++i)
         if (!w.update_camera(i)) return false;
@@ -266,6 +282,11 @@ bool Engine::render_grid() {
         lisa.visibility_region = w.timing.finish >= 120 ? 0 : w.cameras[i].region;
         const gfx::LisaViewport clip{center - half, height / 2 - vertical, center + half - 1,
                                      height / 2 + vertical - 1};
+        if (w.orbit_view) {
+            constexpr u8 backgrounds[] = {189, 41, 121, 103, 114, 190, 229};
+            for (int y = clip.top; y <= clip.bottom; ++y)
+                std::fill_n(pixels.begin() + y * width + clip.left, 2 * half, backgrounds[w.track.index]);
+        }
         gfx::LisaRasterContext frame{pixels, clip, tables.table,
                                      tables.shade, tables.shade, tables.transparency};
         if (!lisa.render_scene(frame.clip) || !lisa.execute_raster_commands(frame)) return false;

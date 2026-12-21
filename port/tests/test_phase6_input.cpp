@@ -98,6 +98,38 @@ void replay() {
     }
 }
 
+void menu_codes() {
+    HeadlessInputSource source;
+    input::InputState state;
+    MenuState menu;
+    u32 now = 0;
+    auto press = [&](u8 scan) {
+        for (bool pressed : {true, false}) {
+            source.push_key({scan, pressed});
+            state.poll(source, ++now);
+            menu.process_controls(state);
+            if (pressed && scan != 28) {
+                int flags = 0;
+                for (int i = 0; i < 7; ++i) flags |= int(menu.codes[i]) << i;
+                std::cout << flags << ' ' << menu.course_count() << ' ' << menu.available_cars;
+                for (int i = 0; i < menu.available_cars; ++i) std::cout << ' ' << menu.car_map[i];
+                for (auto sound : menu.sound_events) std::cout << ' ' << int(sound.slot) << ' ' << sound.volume;
+                std::cout << '\n';
+            }
+        }
+    };
+    press(28);
+    int scan;
+    while (std::cin >> scan) press(u8(scan));
+    CHECK(menu.available_cars == 11 && menu.course_count() == 7);
+    menu.values[17][0] = 10;
+    CHECK(menu.apply_settings().player_car_ids[0] == 10);
+    MenuState fresh;
+    CHECK(fresh.load_settings(menu.export_settings()));
+    CHECK(fresh.course_count() == 5 && fresh.apply_settings().menu_setting_player_count == 0);
+    CHECK(fresh.available_cars == 7);
+}
+
 void keyboard() {
     EngineContext ctx;
     FixedStepClock clock;
@@ -161,6 +193,10 @@ void joystick() {
 }
 } // namespace
 int main(int argc, char** argv) {
+    if (argc == 2 && std::string_view(argv[1]) == "--codes") {
+        menu_codes();
+        return 0;
+    }
     if (argc == 2 && std::string_view(argv[1]) == "--race") {
         live_driving();
         return 0;

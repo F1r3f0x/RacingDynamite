@@ -440,6 +440,24 @@ int main(int argc, char** argv) {
                 }
         return 0;
     }
+    if (argc == 2 && std::string_view(argv[1]) == "--orbit") {
+        RaceWorldState w;
+        w.orbit_view = w.wave_view = true;
+        gfx::LisaCamera camera;
+        auto& r = w.racers.emplace_back();
+        r.pos_x = 10;
+        r.pos_y = 20;
+        r.pos_z = 30;
+        while (std::cin >> r.yaw) {
+            w.wave_phase = .5f;
+            w.update_view_zoom(camera);
+            w.set_race_view(camera, 0);
+            std::cout << std::setprecision(17);
+            for (double v : camera.position) std::cout << v << ' ';
+            std::cout << camera.rotation[0] << ' ' << camera.rotation[1] << ' ' << camera.zoom << '\n';
+        }
+        return 0;
+    }
     if (argc == 2 && std::string_view(argv[1]) == "--views") {
         ChaseCameraConfig c;
         c.cam_height = 1;

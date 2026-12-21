@@ -242,7 +242,13 @@ struct MenuState {
     std::array<char, 15> draft_name{};
     bool binding_key = false;
     int key_conflict = 0;
-    std::vector<u8> sound_events;
+    struct MenuSound {
+        u8 slot;
+        i32 volume;
+        MenuSound(u8 sample, i32 gain = 50000) : slot(sample), volume(gain) {}
+    };
+    std::vector<MenuSound> sound_events;
+    std::array<bool, 7> codes{};
     const formats::BtzSettings& saved_settings() const { return settings_; }
     bool load_settings(std::span<const u8> bytes);
     void sync_unlocks(const formats::BtzSettings& source);
@@ -255,6 +261,7 @@ private:
     formats::BtzSettings settings_{};
     i32 difficulty_limit_ = 0;
     void configure_cars();
+    void poll_codes(input::InputState& input);
     formats::BtzSettings snapshot() const;
     void transition(bool forward);
     void apply_action(i32 action);
@@ -507,6 +514,9 @@ struct RaceLoading {
 };
 
 struct RaceWorldState {
+    bool tall_cars = false, orbit_view = false, wave_view = false;
+    f32 wave_phase = 0;
+    void update_view_zoom(gfx::LisaCamera& camera);
     RaceLoading loading;
     struct Results {
         std::array<bool, 2> published{};

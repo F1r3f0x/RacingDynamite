@@ -15,6 +15,9 @@ bool Engine::start_race(const formats::BtzSettings& s, bool viewer) {
         return fail("Invalid track selection");
     RaceWorldState world;
     world.settings = s;
+    world.tall_cars = ctx_.menu.codes[0];
+    world.wave_view = ctx_.menu.codes[3];
+    world.orbit_view = ctx_.menu.codes[5];
     world.pursuit.remaining = s.num_racers;
     auto& track = world.track;
     track.index = s.game_mode == 0 ? sequence[s.difficulty_tier * 7 + s.track_index] : s.track_index;

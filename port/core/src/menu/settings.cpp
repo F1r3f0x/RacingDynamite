@@ -109,7 +109,7 @@ void MenuState::sync_unlocks(const formats::BtzSettings& source) {
 // Menu_ProcessPageKey builds the unlocked car list when leaving the language page.
 void MenuState::configure_cars() {
     constexpr i32 excluded[] = {10, 9, 6, 1};
-    i32 locked = 4 - std::min(difficulty_limit_, 4) - (settings_.menu_setting_player_mode != 0);
+    i32 locked = 4 - std::min(int(settings_.menu_setting_player_count), 4) - (settings_.menu_setting_player_mode != 0);
     available_cars = 0;
     for (i32 car = 0; car < 11; ++car) {
         bool skip = false;
@@ -123,7 +123,7 @@ void MenuState::configure_cars() {
 
 // Menu_ApplySettings. Only the offline lobby state (2) is supported.
 formats::BtzSettings MenuState::apply_settings() {
-    configure_cars();
+    if (!available_cars) configure_cars();
     auto s = snapshot();
     const auto& choices = s.menu_setting_choice;
     const bool split = choices[0] == 1 && choices[2] == 0;

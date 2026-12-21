@@ -62,12 +62,13 @@ void dump(const RaceWorldState& w) {
 int main(int argc, char** argv) {
     const std::filesystem::path root = "build/port-assets/data";
     headless::PosixCaseInsensitiveVfs fs(root);
-    if (argc == 2 && std::string_view(argv[1]) == "--dump") {
+    if (argc == 2 && (std::string_view(argv[1]) == "--dump" || std::string_view(argv[1]) == "--tall")) {
         int count, style, locals, model, x, y, z;
         double angle;
         while (std::cin >> count >> style >> locals >> model >> x >> y >> z >> angle) {
             check(count >= 1 && count <= 8);
             auto w = fixture(count, style, locals, model, x, y, z, angle);
+            w.tall_cars = std::string_view(argv[1]) == "--tall";
             check(w.setup_vehicles(fs));
             dump(w);
         }

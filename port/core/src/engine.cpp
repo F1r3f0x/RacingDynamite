@@ -310,7 +310,7 @@ bool Engine::tick() {
             menu.process_controls(ctx_.input);
             if (ctx_.services.audio && ctx_.services.vfs && menu.values[11][1]) {
                 constexpr const char* files[] = {"0_SEL.WAV", "1_FLIP.WAV", "2_NO.WAV"};
-                for (auto slot : menu.sound_events) {
+                for (auto [slot, volume] : menu.sound_events) {
                     auto& sample = ctx_.menu_samples[slot];
                     if (!sample) {
                         const auto path = std::string("BALTAZAR/DATA/SOUND/0_GRP0/") + files[slot];
@@ -324,7 +324,7 @@ bool Engine::tick() {
                         sample = std::move(sound);
                     }
                     ctx_.mixer.set_master_volume(menu.values[11][1] * 6550);
-                    ctx_.mixer.play(sample, {slot == 2 ? 65000 : 50000, 22000});
+                    ctx_.mixer.play(sample, {volume, 22000});
                 }
             }
             if (ctx_.intro.requested && page == 24 && menu.active_page == 23 && !update_intro(0))

@@ -125,6 +125,24 @@ void MenuState::apply_action(i32 action) {
         transition(false);
 }
 
+// Menu_UpdateCheatCodes runs once for each consumed key. The first match
+// clears the character history. Turning off a code leaves the widget limits.
+void MenuState::poll_codes(input::InputState& input) {
+    constexpr std::string_view names[] = {
+        "BANARNE", "SURMULE", "SLASKTRATT", "FILMJOLK", "SKUNK", "SVINPOLE", "STRINGS"};
+    for (std::size_t i = 0; i < codes.size(); ++i) {
+        if (!input.match_code(names[i])) continue;
+        codes[i] = !codes[i];
+        sound_events.emplace_back(0, 65000);
+        break;
+    }
+    if (codes[1]) difficulty_limit_ = 3;
+    if (codes[2]) {
+        available_cars = int(car_map.size());
+        for (int i = 0; i < available_cars; ++i) car_map[i] = i;
+    }
+}
+
 void MenuState::process_controls(input::InputState& input) {
     callback = 0;
     sound_events.clear();
@@ -132,11 +150,12 @@ void MenuState::process_controls(input::InputState& input) {
     // g_menuResourceKeys maps scan codes to signed actions. Consume flags in scan order.
     for (i32 scan = 0; scan < 256; ++scan) {
         if (!input.consume_press(static_cast<u8>(scan))) continue;
+        poll_codes(input);
         const bool enter = scan == 28 || scan == 156;
         const bool back = scan == 1 || (scan == 14 && !editing_name && !binding_key);
         const bool horizontal = scan == 203 || scan == 205;
         if (active_page == 9 && !selected_item && !difficulty_limit_ && horizontal) {
-            sound_events.push_back(2);
+            sound_events.emplace_back(2, 65000);
             continue;
         }
         if (active_page != language) {
@@ -155,7 +174,7 @@ void MenuState::process_controls(input::InputState& input) {
                 for (auto& mapped : driver)
                     if (&mapped != &target && mapped == scan) conflict = true;
             if (conflict) {
-                sound_events.push_back(2);
+                sound_events.emplace_back(2, 65000);
                 key_conflict = 1;
                 continue;
             }

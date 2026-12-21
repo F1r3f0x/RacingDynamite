@@ -14,7 +14,7 @@ RACERS, GEOMETRY, PHYSICS, CONFIG = 0x980000, 0x9b0000, 0x9c0000, 0x9d0000
 DATA = ROOT / 'build/port-assets/data'
 
 
-def windows(pe, case, precision):
+def windows(pe, case, precision, tall=False):
     count, style, locals_count, model, x, y, z, angle = case
     cpu = Uc(UC_ARCH_X86, UC_MODE_32)
     cpu.mem_map(pe.OPTIONAL_HEADER.ImageBase, pe.OPTIONAL_HEADER.SizeOfImage)
@@ -27,6 +27,7 @@ def windows(pe, case, precision):
     def put(addr, *values):
         cpu.mem_write(addr, struct.pack(f'<{len(values)}i', *values))
 
+    put(0x54f920, int(tall))
     for addr, value in [(0x6192f0, count), (0x563ce8, style), (0x552ffc, PLAYERS),
                         (0x552fc8, CARS), (0x527f34, MESH), (0x54f9cc, PLACEMENTS), (0x552f60, ROAD)]:
         put(addr, value)
@@ -84,6 +85,7 @@ def windows(pe, case, precision):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--binary', type=Path, default=ROOT / 'port/build-san/rd_vehicle_tests')
+    parser.add_argument('--tall', action='store_true')
     args = parser.parse_args()
     pe = pefile.PE(data=load_target(ROOT)[1])
     cases = []
@@ -97,9 +99,9 @@ def main():
     cases.extend([(1, 0, 1, 7, 0, 0, 0, 0.0), (2, 1, 2, 8, 30, 12, -20, 1.0),
                   (6, 2, 1, 9, 0, -50, 20, 3.2), (6, 3, 2, 10, -1, 2, 3, 6.1)])
     script = ''.join(' '.join(map(str, case)) + '\n' for case in cases)
-    result = subprocess.check_output([args.binary, '--dump'], text=True, input=script)
+    result = subprocess.check_output([args.binary, '--tall' if args.tall else '--dump'], text=True, input=script)
     for precision in (0x027f, 0x037f):
-        expected = (row for case in cases for row in windows(pe, case, precision))
+        expected = (row for case in cases for row in windows(pe, case, precision, args.tall))
         worst = 0
         for i, (row, line) in enumerate(zip(expected, result.splitlines(), strict=True)):
             for j, (a, b) in enumerate(zip(row, map(float, line.split()), strict=True)):

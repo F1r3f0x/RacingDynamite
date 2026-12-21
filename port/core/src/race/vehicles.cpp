@@ -136,7 +136,7 @@ bool load_models(RaceWorldState& w, hal::IFileSystem& fs) {
             b = {std::min(b[0], v.x), std::max(b[1], v.x), std::min(b[2], v.z), std::max(b[3], v.z)};
         }
         for (auto& v : model.body.vertices)
-            v.y = static_cast<i32>(u32(v.y) - u32(top));
+            v.y = i32((u32(v.y) - u32(top)) * (w.tall_cars ? 3u : 1u));
         for (i32 j = 0; j < 4; ++j) {
             const auto* part = find(i * 10 + j + 1);
             auto& wheel = model.wheels[j];
@@ -169,6 +169,7 @@ bool RaceWorldState::setup_vehicles(hal::IFileSystem& fs) {
     // Validate the assets and assignments before replacing the menu roster.
     RaceWorldState setup;
     setup.settings = settings;
+    setup.tall_cars = tall_cars;
     setup.players = players;
     setup.ai_stats.resize(players.size());
     if (!assign_opponents(setup) || !load_models(setup, fs)) return false;
