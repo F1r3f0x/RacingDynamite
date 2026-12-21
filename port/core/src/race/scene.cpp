@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <rd/core/context.hpp>
 #include <rd/core/formats/palette_lut.hpp>
 
@@ -204,6 +205,91 @@ struct Builder {
 };
 } // namespace
 
+// Race_InitTrackModelGroups and Menu_AddItemGroup. Lisa borrows the MSH
+// bytes, so keep byte offsets into that same stream across scene moves.
+bool RaceScene::bind_texture_groups(const TrackData& track) {
+    texture_groups.clear();
+    texture_ticks = 0;
+    const auto& objects = track.placements.objects;
+    if (objects.size() != placements.size() || std::size_t(track.index) >= 7) return false;
+    const std::span<const u8> bytes(track.meshes);
+    auto scan = [&](const formats::PlcObject& object, auto visit) {
+        BinaryReader reader(bytes);
+        u32 vertices, polygons;
+        if (!reader.seek(std::size_t(object.submesh_offset) * 4) ||
+            !reader.read_u32_le(vertices) || !reader.read_u32_le(polygons) ||
+            vertices > reader.remaining() / 12 || !reader.skip(vertices * 12)) return false;
+        for (u32 i = 0; i < polygons; ++i) {
+            const auto pos = reader.tell();
+            if (!reader.remaining()) return false;
+            if (bytes[pos] < 17 || bytes[pos] == 20) break;
+            if (!reader.skip(44)) return false;
+            visit(pos);
+        }
+        return true;
+    };
+    auto word = [&](std::size_t at) { return detail::read_le_raw<u32>(bytes.data() + at); };
+    for (const auto& marker : objects) {
+        if (marker.model_type != 250) continue;
+        TextureGroup group;
+        if (!scan(marker, [&](std::size_t at) {
+            group.frames.push_back({word(at + 16) & 0xffffc000u, word(at + 20) & 0xffffc000u,
+                                    word(at + 40) & 0xffff0000u, {}});
+        })) return false;
+        if (group.frames.empty()) continue;
+        for (auto it = group.frames.begin(); it != group.frames.end(); ++it) {
+            auto& frame = *it;
+            // Duplicate cells still take a turn in the cycle. Only the first
+            // occurrence owns a list of triangles.
+            const auto same = [&](const TextureFrame& other) {
+                return frame.layer == other.layer && frame.x == other.x && frame.y == other.y;
+            };
+            if (std::any_of(group.frames.begin(), it, same)) continue;
+            auto inside = [](u32 value, u32 origin) {
+                return i32(value) >= i32(origin) && i32(value) <= i32(origin + 0x4000u);
+            };
+            auto collect = [&](std::size_t at) {
+                if (word(at + 40) != frame.layer) return;
+                for (int v = 0; v < 3; ++v)
+                    if (!inside(word(at + 16 + 8 * v), frame.x) ||
+                        !inside(word(at + 20 + 8 * v), frame.y)) return;
+                frame.triangles.push_back(at);
+            };
+            for (std::size_t i = 0; i < objects.size(); ++i)
+                if (placements[i].object && !scan(objects[i], collect)) return false;
+        }
+        texture_groups.push_back(std::move(group));
+    }
+    return true;
+}
+
+// Menu_UpdateItemGroups applies a relative delta to each live triangle.
+// Preserve unsigned wrap and any earlier changes to overlapping groups.
+void RaceScene::tick_textures(TrackData& track) {
+    constexpr int periods[] = {6, 20, 2, 4, 12, 9, 12};
+    if (texture_groups.empty() || ++texture_ticks < periods[track.index]) return;
+    texture_ticks = 0;
+    auto add = [&](std::size_t at, u32 delta) {
+        auto* p = track.meshes.data() + at;
+        detail::write_le_raw(p, detail::read_le_raw<u32>(p) + delta);
+    };
+    for (auto& group : texture_groups) {
+        const auto n = group.frames.size();
+        for (std::size_t j = 0; j < n; ++j) {
+            const auto& from = group.frames[(group.current + j) % n];
+            const auto& to = group.frames[(group.current + j + 1) % n];
+            for (const auto at : group.frames[j].triangles) {
+                add(at + 40, to.layer - from.layer);
+                for (int v = 0; v < 3; ++v) {
+                    add(at + 16 + v * 8, to.x - from.x);
+                    add(at + 20 + v * 8, to.y - from.y);
+                }
+            }
+        }
+        group.current = (group.current + 1) % n;
+    }
+}
+
 bool RaceWorldState::setup_scene(hal::IFileSystem& fs, gfx::LisaSystem& lisa, hal::Palette256& palette) {
     Builder b;
     b.grid.init_engine_memory();
@@ -233,6 +319,8 @@ bool RaceWorldState::setup_scene(hal::IFileSystem& fs, gfx::LisaSystem& lisa, ha
         !b.world_objects(track, settings.game_mode == 0 || settings.obstacles_enabled) || !b.cars(*this) ||
         !b.effects(*this))
         return false;
+    load_error = "track texture groups";
+    if (!b.scene.bind_texture_groups(track)) return false;
     if (!replay.opponent.records.empty()) {
         load_error = "ghost scene objects";
         if (!replay.setup_opponent(b.grid, models.at(replay.opponent.car))) return false;

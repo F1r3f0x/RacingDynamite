@@ -412,6 +412,18 @@ struct RaceParticle {
 };
 
 struct RaceScene {
+    struct TextureFrame {
+        u32 x, y, layer;
+        std::vector<std::size_t> triangles;
+    };
+    struct TextureGroup {
+        std::vector<TextureFrame> frames;
+        std::size_t current = 0;
+    };
+    std::vector<TextureGroup> texture_groups;
+    int texture_ticks = 0;
+    bool bind_texture_groups(const TrackData& track);
+    void tick_textures(TrackData& track);
     std::array<RaceParticle, 200> particle_pool{};
     RaceWeather weather;
     std::vector<gfx::LisaObjectDescriptor> skids, scenery_particles;

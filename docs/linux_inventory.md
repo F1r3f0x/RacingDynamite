@@ -180,8 +180,14 @@ race start independently of multiplayer.
 
 Some Windows routines prefixed with Menu run during races. In particular,
 track placements register triangle groups and the race updates texture layers
-and coordinates. Linux advances object positions and rotations. Check the
-group texture changes independently. The ground query consumes saved grids.
+and coordinates. Linux now updates the same mesh buffers Lisa reads. The
+[texture replay](../port/tests/replay_textures.py) compares the entire track
+mesh after each of 180 scenery ticks per course at both detail settings.
+Across all 14 runs, 735,570 changed words matched. The replay uses the
+Windows scene catalog filtered to track meshes. Compare the resulting pixels
+in a moving race and check timing across restarts.
+
+The ground query consumes saved grids.
 Rebuilding grids and exporting spline data are separate missing utilities.
 
 ## Menu codes

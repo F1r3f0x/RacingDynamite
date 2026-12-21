@@ -11,7 +11,7 @@ namespace {
 void check(bool ok, std::source_location here = std::source_location::current()) {
     if (!ok) throw std::runtime_error("scene check failed at line " + std::to_string(here.line()));
 }
-enum class Output { none, skids, scene, rays, wheels, attachment, crush, hazards, footprints, smoke, landing, dirt, exhaust, contact, recovery, fragments, pursuit, tumble, water };
+enum class Output { none, textures, skids, scene, rays, wheels, attachment, crush, hazards, footprints, smoke, landing, dirt, exhaust, contact, recovery, fragments, pursuit, tumble, water };
 void run(hal::IFileSystem& fs, int index, int detail, Output output = Output::none) {
     const bool dump = output == Output::scene;
     constexpr std::string_view names[] = {"CANADA",  "USA",     "CARIB", "BRAZIL",
@@ -51,6 +51,22 @@ void run(hal::IFileSystem& fs, int index, int detail, Output output = Output::no
     hal::Palette256 palette{};
     check(w.setup_scene(fs, lisa, palette));
     check(fs.read_file(base + ".SRF", bytes) && formats::load_srf_file(bytes, t.surface));
+    if (output == Output::textures) {
+        // Compare against the initial mesh through a full cycle of
+        // the longest marker in the shipped data. Emit only changed words.
+        auto previous = t.meshes;
+        for (int tick = 1; tick <= 180; ++tick) {
+            w.scene.tick_textures(t);
+            if (previous == t.meshes) continue;
+            for (std::size_t at = 0; at < t.meshes.size(); at += 4) {
+                const auto value = detail::read_le_raw<u32>(t.meshes.data() + at);
+                if (value != detail::read_le_raw<u32>(previous.data() + at))
+                    std::cout << tick << ' ' << at << ' ' << value << '\n';
+            }
+            previous = t.meshes;
+        }
+        return;
+    }
     if (output == Output::skids) {
         auto& s = w.scene;
         auto& wheel = w.models.at(7).wheels[0];
@@ -915,7 +931,8 @@ int main(int argc, char** argv) {
         int index = std::stoi(argv[1]);
         check(index >= 0 && index < 7);
         const std::string_view mode(argv[2]);
-        if (mode == "--skids") run(fs, index, 1, Output::skids);
+        if (mode == "--textures" || mode == "--textures-low") run(fs, index, mode == "--textures", Output::textures);
+        else if (mode == "--skids") run(fs, index, 1, Output::skids);
         else if (mode == "--water") run(fs, index, 1, Output::water);
         else if (mode == "--tumble") run(fs, index, 1, Output::tumble);
         else if (mode == "--pursuit") run(fs, index, 1, Output::pursuit);

@@ -9,7 +9,7 @@ from unicorn.x86_const import UC_X86_REG_EAX, UC_X86_REG_EIP, UC_X86_REG_ESP, UC
 from replay_road import ROOT, STACK, STOP, load_target, reference
 
 
-def scene(pe, index, detail, count, data, links, pos):
+def scene(pe, index, detail, count, data, links, pos, catalog=None):
     cpu = Uc(UC_ARCH_X86, UC_MODE_32)
     cpu.mem_map(pe.OPTIONAL_HEADER.ImageBase, pe.OPTIONAL_HEADER.SizeOfImage)
     cpu.mem_write(pe.OPTIONAL_HEADER.ImageBase, pe.get_memory_mapped_image())
@@ -46,7 +46,9 @@ def scene(pe, index, detail, count, data, links, pos):
         elif addr == 0x45afb0:
             result = next(heap)
         elif addr == 0x446d90:
-            desc, _, sheet, tag, section, _, attr = struct.unpack('<7I', machine.mem_read(args, 28))
+            desc, mesh, sheet, tag, section, _, attr = struct.unpack('<7I', machine.mem_read(args, 28))
+            if catalog is not None and sheet == 0 and 0x990000 <= mesh < 0x990000 + len(data) - 8 - 32 * count:
+                catalog.append(mesh)
             objects.append((desc, sheet, tag & 65535, section & 65535, attr & 65535))
             write(desc, 0x990000 + len(objects)*128)
         elif addr == 0x446eb0:
