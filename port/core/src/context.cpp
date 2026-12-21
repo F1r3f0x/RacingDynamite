@@ -101,6 +101,29 @@ std::string EngineContext::to_trace_json(u64 tick, std::string_view site, u64 el
         os << "]}";
     }
 
+    if (world.timing.active) {
+        const auto& t = world.timing;
+        os << ",\"race_clock\":{\"countdown\":";
+        write_f64(os, t.countdown);
+        os << ",\"seconds\":";
+        write_f64(os, t.seconds);
+        os << ",\"updates\":" << t.updates << ",\"start_signal\":" << world.racers.front().start_signal << '}';
+    }
+    if (world.timing.active && world.timing.updates) {
+        const int views = world.settings.game_splitscreen && !world.timing.merged_view ? 2 : 1;
+        os << ",\"view_hashes\":[";
+        for (int i = 0; i < views; ++i) {
+            const auto width = primary_surface.width / views;
+            const auto start = (views - i - 1) * width;
+            u32 hash = 0;
+            for (int y = 0; y < primary_surface.height; ++y)
+                for (int x = start; x < start + width; ++x)
+                    hash = hash * 31 + primary_surface.pixels[y * primary_surface.width + x];
+            if (i) os << ',';
+            os << hash;
+        }
+        os << ']';
+    }
     if (world.replay.next) {
         const auto& d = lisa.spatial_objects.at(world.scene.vehicles[0].body.object.value);
         os << ",\"ghost_record\":" << world.replay.next - 1

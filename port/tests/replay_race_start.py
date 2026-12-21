@@ -64,7 +64,7 @@ def main():
                 taps = [ENTER, UP, ENTER, ENTER]
             output = folder / f'{index}.btz'
             command = [args.binary, '--settings-in', source, '--settings-out', output, '--trace-out', trace,
-                       '--ticks', str(len(taps) * 2 + 51)]
+                       '--ticks', str(len(taps) * 2 + 410)]
             for scan in taps:
                 command.extend(['--tap', str(scan)])
             subprocess.run(command, check=True, stdout=subprocess.DEVNULL)
@@ -88,12 +88,29 @@ def main():
                 raise ValueError('unexpected race load tick')
             # Check loaded settings before AI setup changes the opponent models.
             race = rows[transition]['race_setup']
-            if rows[-1]['scalars']['g_gameRaceLoadStage'] != 2 or len(rows[-1]['racers']) != expected[0x153]:
+            if rows[transition+1]['scalars']['g_gameRaceLoadStage'] != 2 or len(rows[transition+1]['racers']) != expected[0x153]:
                 raise ValueError('vehicle setup did not finish')
             if race['spline_sections'] != ROAD_STEPS[selected]:
                 raise ValueError('missing spline sections')
-            if race['scene_objects'] or rows[-1]['race_setup']['scene_objects'] <= 900 + 6 * expected[0x153]:
+            if race['scene_objects'] or rows[transition+1]['race_setup']['scene_objects'] <= 900 + 6 * expected[0x153]:
                 raise ValueError('unexpected scene construction stage or missing world objects')
+            countdown = rows[transition+2:]
+            if len(countdown) != 360 or any(r['scalars']['g_gameInRace'] != 1 for r in countdown):
+                raise ValueError('unexpected entry into countdown')
+            for tick, row in enumerate(countdown):
+                clock = row['race_clock']
+                if clock['updates'] != tick//2 or clock['start_signal'] != (10 if tick >= 348 else 0):
+                    raise ValueError((selected, tick, clock))
+                if (clock['countdown'] == -1) != (tick >= 348):
+                    raise ValueError(f'unexpected countdown transition at {tick}')
+            hashes = [r['view_hashes'] for r in countdown[2:]]
+            if any(len(h) != 1+int(split) for h in hashes):
+                raise ValueError('wrong number of race views')
+            for view in zip(*hashes):
+                if len(set(view)) < 5 or not view[-1]:
+                    raise ValueError(f'blank or static grid on track {selected}')
+            if split and all(a == b for a, b in hashes):
+                raise ValueError('duplicate split-screen view')
             players = race['players']
             if (race['track'], race['name'], race['placements'], race['surface_cells']) != (
                     selected, TRACKS[selected], PLACEMENTS[selected], 10201):

@@ -30,6 +30,8 @@ public:
     bool resume_cd();
 
 private:
+    bool prepare_raster();
+    bool render_grid();
     bool advance_replay();
     bool start_race(const formats::BtzSettings& settings);
     void update_cd_position();

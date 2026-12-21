@@ -39,7 +39,8 @@ cover both rails, moving scenery and recorded car poses. Use
 `port/build-san/rd_headless --ghost-in build/ghosts/original/MOOSEJAW.GST --render-ghost --trace-out replay.jsonl`
 to trace the recording with indexed frame hashes. The trace includes the
 [ground material](docs/portable_cpp_plan.md#ground-contacts) at the car origin.
-Live racing is still in progress.
+The [countdown and starting grid](docs/portable_cpp_plan.md#countdown-and-starting-grid)
+run in solo and split screen. Cars remain stationary after the start signal.
 The headless build uses `pkg-config` with the `sndfile` and `nlohmann_json`
 development packages. See [CD playback and verification](docs/portable_cpp_plan.md#cd-playback-and-verification)
 for FLAC playback, WAV output and comparison with the original disc.

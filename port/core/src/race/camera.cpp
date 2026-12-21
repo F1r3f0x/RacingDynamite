@@ -1,0 +1,123 @@
+#include <algorithm>
+#include <cmath>
+#include <rd/core/engine.hpp>
+
+namespace rd {
+namespace {
+constexpr double pi = 3.1415926535898, turn = 2 * pi;
+double follow(double& angle, double target) {
+    auto difference = angle - target;
+    if (difference > pi) difference -= turn;
+    if (difference < -pi) difference += turn;
+    angle -= difference * 0.125;
+    if (angle >= turn) angle -= turn;
+    if (angle <= 0) angle += turn;
+    auto converted = 900 - angle * 572.957795130822;
+    if (converted < 0) converted += 3600;
+    if (converted > 3599) converted -= 3600;
+    return converted;
+}
+} // namespace
+
+bool RaceWorldState::update_camera(std::size_t index) {
+    const auto& r = racers.at(index);
+    auto& c = cameras.at(index);
+    const auto section = r.road_section_index;
+    auto step = section < 0 ? 0u - u32(section) : u32(section);
+    if (step >= track.sequence.size()) return false;
+    const auto& road = track.sequence[step];
+    const auto& link = section < 0 ? road.alternate : road.forward;
+    if (std::size_t(link.placement) >= track.attributes.size()) return false;
+    const auto& attr = track.attributes[link.placement];
+    c.region = attr.nibble_12_15;
+    const auto divisor = timing.countdown < 0 ? 10. : 25.;
+    if (!r.has_quit_or_finished || r.follow_finished) {
+        const auto dx = std::cos(c.camera_yaw) * c.chase_camera_distance * 0.5;
+        const auto dz = std::sin(c.camera_yaw) * c.chase_camera_distance * 0.5;
+        c.cam_pos[0] = r.pos_x - dx;
+        c.cam_pos[1] = r.pos_y;
+        c.cam_pos[2] = r.pos_z - dz;
+        c.reverse_pos = {r.pos_x + dx, r.pos_y, r.pos_z + dz};
+        c.camera_yaw_desired = r.yaw;
+        c.reverse_desired = r.yaw + pi;
+        // Windows config +0xb0 takes racer +0x110, the third Lisa rotation.
+        if (!r.pitch_frozen) c.target_pitch = r.roll;
+    }
+    if (r.wrecked || r.rolling)
+        c.roll_offset += (150 - c.roll_offset) * (1. / 30);
+    else
+        c.roll_offset *= 0.98;
+    c.converted_yaw = follow(c.camera_yaw, c.camera_yaw_desired);
+    c.converted_reverse = follow(c.reverse_yaw, c.reverse_desired);
+    const double angle = r.road_mode == 3 ? (road.forward.angle + road.alternate.angle) * 0.5 : link.angle;
+    const double look =
+        r.has_quit_or_finished ? 0. : (std::cos(((c.camera_yaw - angle) - pi * 0.5) * 2 + pi) + 1) * 50;
+    double work = r.rolling ? 0. : c.target_pitch * 114.59155902616439;
+    if (std::abs(c.elevation_smooth_offset) > 3600) camera_shake = false;
+    c.elevation_smooth_offset += ((c.cam_height - c.chase_target_height - c.cam_pos[1]) * 0.5 + look * 3 +
+                                  work - c.elevation_smooth_offset) /
+                                 divisor;
+    const int terrain = attr.byte_16_23;
+    if (terrain < 1)
+        work = 0;
+    else if (terrain <= 10)
+        work = -50 * terrain;
+    else if (terrain <= 20)
+        work = (terrain - 10) * 50;
+    // Both comparisons run, including when the first adjustment overshoots.
+    if (c.terrain_offset < work) c.terrain_offset += r.speed_metric * (1. / 3);
+    if (c.terrain_offset > work) c.terrain_offset -= r.speed_metric * (1. / 3);
+    c.cam_height +=
+        (c.chase_target_height - ((-2 * look - c.cam_pos[1]) + c.terrain_offset + c.cam_height)) / divisor;
+    c.cam_height = std::max(c.cam_height, c.cam_pos[1] + 200);
+    // The x87 path keeps the binary64 rate in extended precision until
+    // truncation. With zero lookahead a distance of 500 becomes 489.
+    const long double distance = c.chase_camera_distance;
+    c.chase_camera_distance = i32((400.L - 2 * look - distance) * 0.1 + distance);
+    return true;
+}
+
+bool Engine::prepare_raster() {
+    auto& w = ctx_.world;
+    auto& tables = w.raster;
+    const auto name = std::string(w.track.name);
+    const auto base = "LEVELS/" + name + "/" + name;
+    if (!ctx_.services.vfs->read_file(base + ".TAB", tables.table) ||
+        !ctx_.services.vfs->read_file(base + ".SHD", tables.shade) ||
+        !ctx_.lisa.init_rasterizer_tables(320, 200)) {
+        w.load_error = base + " raster tables";
+        return false;
+    }
+    tables.transparency.resize(65536);
+    gfx::generate_transparency_table(tables.transparency.data());
+    return true;
+}
+
+bool Engine::render_grid() {
+    auto& w = ctx_.world;
+    auto& lisa = ctx_.lisa;
+    auto& pixels = ctx_.primary_surface.pixels;
+    const auto& tables = w.raster;
+    const bool split = w.settings.game_splitscreen && !w.timing.merged_view;
+    std::fill(pixels.begin(), pixels.end(), 0);
+    for (std::size_t i = 0; i < w.racers.size(); ++i) {
+        if (!w.update_camera(i)) return false;
+        if (i > std::size_t(split)) continue;
+        auto& c = w.cameras[i];
+        const int left = split && !i ? 160 : 0, right = split && i ? 159 : 319;
+        auto& camera = lisa.camera;
+        camera.render_pass_options[0] = 0;
+        camera.position = {c.cam_pos[0], c.cam_height, c.cam_pos[2]};
+        camera.rotation = {c.elevation_smooth_offset + 420 + c.roll_offset, c.converted_yaw, 0};
+        camera.projection_scale_x = 200;
+        camera.projection_scale_y = 164;
+        camera.depth_bias = 25;
+        camera.screen_center_x = (left + right + 1) / 2;
+        lisa.visibility_region = c.region;
+        gfx::LisaRasterContext frame{pixels,       {left, 0, right, 199}, tables.table,
+                                     tables.shade, tables.shade,          tables.transparency};
+        if (!lisa.render_scene(frame.clip) || !lisa.execute_raster_commands(frame)) return false;
+    }
+    return true;
+}
+} // namespace rd

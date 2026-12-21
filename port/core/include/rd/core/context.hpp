@@ -40,6 +40,10 @@ struct RacerState {
     f64 ground_y = 0.0;
     f64 rpm = 0.0;
     f64 race_time_snapshot = 0.0;
+    f64 lap_start = 0, lap_elapsed = 0, lap_best = 0;
+    std::array<f64, 3> splits{};
+    i32 start_signal = 0, road_mode = 0;
+    bool pitch_frozen = false, follow_finished = false, wrecked = false, rolling = false;
     f64 turbo_charge = 0.0;
     i32 airborne = 0;
     i32 landing_impact = 0;
@@ -80,8 +84,12 @@ struct ChaseCameraConfig {
     f64 target_pos[3] = {0.0, 0.0, 0.0};
     f64 cam_pos[3] = {0.0, 0.0, 0.0};
     f64 camera_yaw_desired = 0.0;
-    f64 elevation_smooth_offset = 0.0;
-    i32 chase_target_height = 0;
+    f64 elevation_smooth_offset = 450.0;
+    f64 reverse_yaw = 0, reverse_desired = 0, target_pitch = 0, terrain_offset = 0;
+    f64 converted_yaw = 0, converted_reverse = 0, roll_offset = 0;
+    std::array<f64, 3> reverse_pos{};
+    i32 region = 0;
+    i32 chase_target_height = 400;
     i32 chase_camera_distance = 0;
     i32 viewport_w = 0;
     i32 viewport_h = 0;
@@ -300,6 +308,9 @@ struct RaceReplay {
     formats::GstGhost ghost;
     std::size_t next = 0;
     bool draw = false;
+};
+
+struct RaceRasterTables {
     std::vector<u8> table, shade, transparency;
 };
 
@@ -321,7 +332,22 @@ struct GroundQuery {
     bool run(const gfx::LisaSystem& lisa, std::array<i32, 3> point, bool wide, i32 margin, int wheel = 0);
 };
 
+struct RaceTiming {
+    u32 origin_ms = 0, rate_sum = 0, samples = 0, updates = 0;
+    f64 seconds = 0, elapsed = 0, delta = 0, countdown = 0, finish = -1, track_best = 0;
+    i32 skip = 0, trial_ticks = 0;
+    bool active = false, merged_view = false, trial_limit = false;
+    f64 sample(PlatformState& platform);
+};
+
 struct RaceWorldState {
+    RaceRasterTables raster;
+    bool camera_shake = false;
+    bool update_camera(std::size_t index);
+    RaceTiming timing;
+    void reset_racer_timing(u32 now);
+    void begin_countdown(PlatformState& platform);
+    bool advance_clock(PlatformState& platform);
     GroundQuery ground;
     RaceReplay replay;
     u32 animation_start = 0;

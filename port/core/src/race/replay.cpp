@@ -25,18 +25,7 @@ bool Engine::advance_replay() {
     auto& replay = w.replay;
     if (replay.next >= replay.ghost.records.size()) return false;
     auto& lisa = ctx_.lisa;
-    if (replay.draw && !replay.next) {
-        auto name = std::string(w.track.name);
-        auto base = "LEVELS/" + name + "/" + name;
-        if (!ctx_.services.vfs->read_file(base + ".TAB", replay.table) ||
-            !ctx_.services.vfs->read_file(base + ".SHD", replay.shade) ||
-            !lisa.init_rasterizer_tables(320, 200)) {
-            w.load_error = base + " replay tables";
-            return false;
-        }
-        replay.transparency.resize(65536);
-        gfx::generate_transparency_table(replay.transparency.data());
-    }
+    if (replay.draw && !replay.next && !prepare_raster()) return false;
     if (!w.advance_scenery(lisa, ctx_.platform.last_frame_time_ms)) {
         w.load_error = "animated scenery";
         return false;
@@ -76,8 +65,8 @@ bool Engine::advance_replay() {
         lisa.camera.target_position = car.body.position;
         auto& pixels = ctx_.primary_surface.pixels;
         std::fill(pixels.begin(), pixels.end(), 0);
-        gfx::LisaRasterContext raster{pixels,       {0, 0, 319, 199}, replay.table,
-                                      replay.shade, replay.shade,     replay.transparency};
+        gfx::LisaRasterContext raster{pixels,         {0, 0, 319, 199}, w.raster.table,
+                                      w.raster.shade, w.raster.shade,   w.raster.transparency};
         if (!lisa.render_scene(raster.clip) || !lisa.execute_raster_commands(raster)) {
             w.load_error = "ghost rendering at record " + std::to_string(replay.next);
             return false;

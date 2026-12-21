@@ -498,7 +498,7 @@ source counts. The split-screen fixture includes model 7 and two detached
 arrows. The C++ test also checks mipmap selection and preservation of the
 previous scene when palette loading fails.
 
-The engine remains at stage 2 with `g_gameInRace` clear. The replay stubs
+The scene comparison stops at stage 2 with `g_gameInRace` clear. It stubs
 Lisa and audio services. It does not verify rendered pixels, special mesh
 contents, the tall-car modifier, live camera motion, dynamics or sound.
 Weather and sound sources still need per-tick updates and voice playback.
@@ -557,6 +557,36 @@ queries, including overlapping surfaces, margins, tilt and wheel lists.
 The portable code rejects invalid mesh references and uses bounded reads.
 The comparison excludes the null-object fault and writes beyond the native
 candidate buffer. The C++ test checks consecutive hits and misses.
+
+#### Countdown and starting grid
+
+One tick after stage 2, offline menu starts enter the countdown with
+`g_gameInRace` set. The [clock](../port/core/src/race/timing.cpp) samples
+elapsed milliseconds at 36 units per second. Deltas below one unit carry
+forward. A long sample advances the wall clock but supplies at most 10.8
+units to the update. The normal start resets the race origin at 200 units.
+The trace exposes `race_clock` and separate indexed `view_hashes` in player
+order. Run the following from the repository root.
+
+```sh
+python ../run-build-scratch.py -- sh -ec 'python port/configure_ninja.py --cxx clang++ && ninja -C port/build-san rd_headless rd_timing_tests rd_camera_tests && uv run --frozen python -B port/tests/replay_timing.py && uv run --frozen python -B port/tests/replay_camera.py && uv run --frozen python -B port/tests/replay_race_start.py'
+```
+
+The [clock comparison](../port/tests/replay_timing.py) executes Windows
+timer, countdown, timing reset and lap updates at 53-bit precision for 88
+samples. It stubs the resolution change at split finish. The [camera
+comparison](../port/tests/replay_camera.py) covers six extended-precision
+fixtures, including negative road indices and frozen pitch. The final
+distance update uses an extended intermediate and a binary64 rate.
+
+[Grid rendering](../port/core/src/race/camera.cpp) uses the 320×200 Lisa
+rasterizer with player one on the right in split screen. The [startup
+test](../port/tests/replay_race_start.py) checks 360 ticks after loading
+for each of 11 starts, including countdown completion and changing
+framebuffers. These checks do not establish complete Windows frame parity.
+Cars stay on the grid after the start signal. Live physics, driver input,
+HUD and finish processing remain open. Standalone ghost playback retains
+its independent one-record-per-tick timing.
 
 ### Phase 8 — Native Linux SDL3 Backend (Milestone 1B: Playable 1:1 Linux Port)
 - Implement `port/backends/sdl3` and `port/apps/racing_dynamite` targeting host SDL3 (`3.4.22`):

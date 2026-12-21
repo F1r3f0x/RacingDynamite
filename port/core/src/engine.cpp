@@ -149,6 +149,13 @@ bool Engine::tick() {
         ctx_.game.main_state = 0;
         ctx_.game.menu_state = 1;
     }
+    if (ctx_.game.race_load_stage == 2 && ctx_.world.replay.ghost.records.empty()) {
+        if (!prepare_raster()) return false;
+        ctx_.world.begin_countdown(ctx_.platform);
+        ctx_.game.race_load_stage = 0;
+        ctx_.game.in_race = 1;
+        ctx_.game.state_flag = 0;
+    }
     if (ctx_.game.race_load_stage == 1) {
         if (!ctx_.services.vfs || !ctx_.world.setup_vehicles(*ctx_.services.vfs)) {
             ctx_.world.load_error = "CARS/CARS.PLC or CARS/CARS.MSH";
@@ -158,6 +165,17 @@ bool Engine::tick() {
         ctx_.game.race_load_stage = 2;
     }
     if (!ctx_.world.replay.ghost.records.empty() && !advance_replay()) return false;
+    if (ctx_.world.timing.active && ctx_.world.advance_clock(ctx_.platform)) {
+        ctx_.world.animation_start = ctx_.world.timing.origin_ms;
+        if (!ctx_.world.advance_scenery(ctx_.lisa, ctx_.platform.last_frame_time_ms)) {
+            ctx_.world.load_error = "animated scenery";
+            return false;
+        }
+        if (!render_grid()) {
+            ctx_.world.load_error = "starting grid rendering";
+            return false;
+        }
+    }
     if (ctx_.game.menu_state == 1 && !ctx_.game.in_race) {
         auto& menu = ctx_.menu;
         if (!menu.pending_callback) {
