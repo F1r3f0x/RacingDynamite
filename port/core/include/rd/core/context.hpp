@@ -356,6 +356,13 @@ struct RaceScene {
 
 struct RaceReplay {
     formats::GstGhost ghost;
+    // A live rival advances on capture steps, independently of the standalone viewer.
+    formats::GstGhost opponent;
+    std::array<gfx::LisaObjectDescriptor,5> parts{};
+    std::array<std::vector<u8>,5> meshes;
+    bool setup_opponent(gfx::LisaSystem& lisa, const VehicleModel& model);
+    bool advance_opponent(gfx::LisaSystem& lisa, double elapsed, bool limit);
+    const formats::GstCaptureRecord* opponent_pose() const;
     std::vector<formats::GstCaptureRecord> captured;
     std::size_t next = 0;
     bool draw = false;

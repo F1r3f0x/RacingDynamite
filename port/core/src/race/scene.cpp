@@ -228,6 +228,11 @@ bool RaceWorldState::setup_scene(hal::IFileSystem& fs, gfx::LisaSystem& lisa, ha
         !b.world_objects(track, settings.game_mode == 0 || settings.obstacles_enabled) || !b.cars(*this) ||
         !b.effects(*this))
         return false;
+    if (!replay.opponent.records.empty()) {
+        load_error = "ghost scene objects";
+        if (!replay.setup_opponent(b.grid, models.at(replay.opponent.car))) return false;
+        b.scene.object_count += replay.parts.size();
+    }
     lisa = std::move(b.grid);
     scene = std::move(b.scene);
     palette = colors;

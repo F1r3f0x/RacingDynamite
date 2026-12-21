@@ -46,7 +46,7 @@ class AudioOutput final : public rd::hal::IAudioOutput {
 int main(int argc, char** argv) {
     std::filesystem::path assets_dir = "build/port-assets";
     std::filesystem::path trace_out, wav_out, settings_in, settings_out;
-    std::filesystem::path ghost_in, ghost_out;
+    std::filesystem::path ghost_in, ghost_out, race_ghost;
     bool render = false;
     int cd_track = 0;
     std::filesystem::path debug_socket;
@@ -64,6 +64,8 @@ int main(int argc, char** argv) {
         const std::string arg = argv[i];
         if (arg == "--ghost-in" && i+1 < argc) {
             ghost_in = argv[++i];
+        } else if (arg == "--race-ghost" && i+1 < argc) {
+            race_ghost = argv[++i];
         } else if (arg == "--ghost-out" && i+1 < argc) {
             ghost_out = argv[++i];
         } else if (arg == "--render-ghost") {
@@ -118,7 +120,7 @@ int main(int argc, char** argv) {
             serve_once = true;
         } else {
             std::cerr << "Usage: rd_headless [--assets DIR] [--ticks N] [--tap SCAN]... [--hold SCAN BEGIN END]... [--trace-out FILE] "
-                         "[--ghost-in FILE] [--ghost-out FILE] [--render-ghost] [--settings-in FILE] [--settings-out FILE] "
+                         "[--ghost-in FILE | --race-ghost FILE] [--ghost-out FILE] [--render-ghost] [--settings-in FILE] [--settings-out FILE] "
                          "[--cd-track N] [--wav-out FILE] [--debug-socket SOCK] [--serve-once]\n";
             return 2;
         }
@@ -167,6 +169,27 @@ int main(int argc, char** argv) {
             std::cerr << "Invalid or unreadable version 30 settings file\n";
             return 1;
         }
+    }
+    if (!race_ghost.empty()) {
+        if (!ghost_in.empty() || render || !taps.empty()) {
+            std::cerr << "A live trial cannot use playback options or menu taps\n";
+            return 2;
+        }
+        for (const auto& output : {trace_out, settings_out, ghost_out, wav_out}) {
+            std::error_code ec;
+            if (!output.empty() && std::filesystem::equivalent(race_ghost, output, ec)) {
+                std::cerr << "Trial ghost and outputs must be distinct\n";
+                return 2;
+            }
+        }
+        std::ifstream file(race_ghost, std::ios::binary);
+        std::vector<rd::u8> bytes(rd::formats::kGstFileSize);
+        if (!file.read(reinterpret_cast<char*>(bytes.data()), bytes.size()) ||
+            file.peek() != std::char_traits<char>::eof() || !engine.start_trial(bytes)) {
+            std::cerr << "Invalid trial ghost or missing track " << ctx.world.load_error << "\n";
+            return 1;
+        }
+        if (!explicit_ticks && holds.empty()) max_ticks = 1000;
     }
     if (!ghost_in.empty()) {
         std::error_code ec;

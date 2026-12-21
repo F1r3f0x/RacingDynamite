@@ -107,6 +107,8 @@ std::string EngineContext::to_trace_json(u64 tick, std::string_view site, u64 el
         write_f64(os, t.countdown);
         os << ",\"seconds\":";
         write_f64(os, t.seconds);
+        os << ",\"elapsed\":";
+        write_f64(os, t.elapsed);
         os << ",\"updates\":" << t.updates
            << ",\"physics_steps\":" << t.physics_steps
            << ",\"captured\":" << world.replay.captured.size()
@@ -126,6 +128,16 @@ std::string EngineContext::to_trace_json(u64 tick, std::string_view site, u64 el
             os << hash;
         }
         os << ']';
+    }
+    if (world.replay.parts[0].runtime_state) {
+        const auto& d = world.replay.parts[0];
+        os << ",\"trial_ghost\":{\"record\":" << world.replay.captured.size()
+           << ",\"car\":" << world.replay.opponent.car << ",\"position\":["
+           << d.position[0] << ',' << d.position[1] << ',' << d.position[2]
+           << "],\"angles\":[" << d.parameter[0] << ',' << d.parameter[1] << ',' << d.parameter[2]
+           << "],\"shades\":[" << unsigned(world.replay.meshes[0].at(world.replay.meshes[0].size()-4))
+           << ',' << unsigned(world.replay.meshes[1].at(world.replay.meshes[1].size()-4))
+           << "],\"result\":" << world.ghost_result << '}';
     }
     if (world.replay.next) {
         const auto& d = lisa.spatial_objects.at(world.scene.vehicles[0].body.object.value);

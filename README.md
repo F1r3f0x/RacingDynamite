@@ -57,6 +57,7 @@ uses right Shift for player one by default. The [road signs](docs/portable_cpp_p
 include a wrong-way warning in each local view. [Race panels](docs/portable_cpp_plan.md#race-panels)
 show the start sequence, gear and turbo charge. The [instruments](docs/portable_cpp_plan.md#race-instruments)
 include lap times, position, RPM and speed. Use
+`--race-ghost FILE` to [drive against a GST](docs/portable_cpp_plan.md#live-ghost-opponent) and
 `--hold SCAN BEGIN END` to schedule a held key by tick.
 The headless build uses `pkg-config` with the `sndfile` and `nlohmann_json`
 development packages. See [CD playback and verification](docs/portable_cpp_plan.md#cd-playback-and-verification)

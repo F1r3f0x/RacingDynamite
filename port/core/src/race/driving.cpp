@@ -232,7 +232,7 @@ bool RaceWorldState::step_drivers(gfx::LisaSystem& lisa, const input::InputState
             r.damp_body();
             if (r.pos_y > r.ground_y + 30) r.airborne = 1;
         }
-        update_standings();
+        update_standings(replay.opponent_pose());
         // Each second substep applies cached controls to all computer drivers.
         // Only the driver at the rotating cursor samples a new racing line.
         auto dispatch_ai = [&](std::size_t i) {
@@ -300,6 +300,11 @@ bool RaceWorldState::step_drivers(gfx::LisaSystem& lisa, const input::InputState
         if (settings.game_mode == 2 && timing.countdown == -1 && !timing.trial_limit &&
             timing.elapsed >= 0 && replay.captured.size() < formats::kGstRecordCount && !racers.empty())
             replay.captured.push_back(racers.front().capture_pose(u32(track.sequence.size())));
+    }
+    if (timing.countdown == -1 && !replay.opponent.records.empty() &&
+        !replay.advance_opponent(lisa, timing.elapsed, timing.trial_limit)) {
+        load_error = "invalid live ghost pose";
+        return false;
     }
     // Game_Update dispatches local controls once after all physics substeps.
     for (std::size_t i = 0; i < racers.size(); ++i) {

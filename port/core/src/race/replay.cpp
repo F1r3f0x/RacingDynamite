@@ -39,6 +39,84 @@ std::vector<u8> RaceWorldState::export_trial() const {
     return formats::save_gst_ghost(recording);
 }
 
+bool Engine::start_trial(std::span<const u8> bytes) {
+    formats::GstGhost recording;
+    if (!initialized_ || ctx_.game.race_load_stage || ctx_.game.in_race ||
+        !formats::load_gst_ghost(bytes, recording) || recording.car < 0 || recording.car >= 11 ||
+        recording.track < 0 || recording.track >= 7)
+        return false;
+    auto settings = ctx_.menu.apply_settings();
+    settings.game_mode = 2;
+    settings.num_racers = 1;
+    settings.game_splitscreen = 0;
+    settings.ghost_car_enabled = 1;
+    settings.track_index = recording.track;
+    if (!start_race(settings)) return false;
+    ctx_.world.replay.opponent = std::move(recording);
+    return true;
+}
+
+const formats::GstCaptureRecord* RaceReplay::opponent_pose() const {
+    return captured.size() < opponent.records.size() ? &opponent.records[captured.size()] : nullptr;
+}
+
+// Race_LoadGhostData stores compact lookup triangles. The vehicle loader has
+// already moved each immutable wheel mesh to its hub.
+bool RaceReplay::setup_opponent(gfx::LisaSystem& lisa, const VehicleModel& model) {
+    for (std::size_t i = 0; i < parts.size(); ++i) {
+        const auto& source = i ? model.wheels[i - 1].mesh : model.body;
+        if (source.polygons.empty()) return false;
+        auto& stream = meshes[i];
+        stream.resize(8 + source.vertices.size() * 12 + source.polygons.size() * 20);
+        BinaryWriter writer(stream);
+        writer.write_u32_le(source.vertices.size());
+        writer.write_u32_le(source.polygons.size());
+        for (auto v : source.vertices) {
+            writer.write_i32_le(v.x);
+            writer.write_i32_le(v.y);
+            writer.write_i32_le(v.z);
+        }
+        for (const auto& f : source.polygons) {
+            writer.write_u32_le(20);
+            writer.write_u32_le(f.vi0);
+            writer.write_u32_le(f.vi1);
+            writer.write_u32_le(f.vi2);
+            writer.write_u32_le(1);
+        }
+        if (!lisa.create_dynamic_object(parts[i], {stream, u32(i != 0), u16(i ? 200 : 110), 0, 0xffff}))
+            return false;
+    }
+    return true;
+}
+
+bool RaceReplay::advance_opponent(gfx::LisaSystem& lisa, double elapsed, bool limit) {
+    const auto* pose = opponent_pose();
+    if (limit || !pose) {
+        for (auto& d : parts)
+            if (!lisa.remove_object_from_cell(d)) return false;
+        return true;
+    }
+    const auto angle = [](i16 n) { return i32(n / 1024. * 57.295779513082195 * 10); };
+    for (std::size_t i = 0; i < parts.size(); ++i) {
+        auto& stream = meshes[i];
+        BinaryReader reader(stream);
+        u32 vertices, faces;
+        if (!reader.read_u32_le(vertices) || !reader.read_u32_le(faces) ||
+            8 + std::size_t(vertices) * 12 + std::size_t(faces) * 20 != stream.size())
+            return false;
+        const auto shade = 49 + int(std::sin((elapsed + (i ? 9 : 0)) * (1. / 3)) * 3);
+        // The original payload is a little-endian word initially set to one.
+        for (std::size_t offset = 8 + vertices * 12 + 16; offset < stream.size(); offset += 20)
+            stream[offset] = u8(shade);
+        auto& d = parts[i];
+        d.position = {pose->x + 25600, pose->y, pose->z + 25600};
+        d.parameter = {angle(pose->pitch), angle(pose->heading), angle(pose->roll)};
+        if (!(d.runtime_state ? lisa.update_object_spatial_grid(d) : lisa.move_dynamic_object(d)))
+            return false;
+    }
+    return true;
+}
+
 bool Engine::start_replay(std::span<const u8> bytes, bool draw) {
     formats::GstGhost recording;
     if (!initialized_ || ctx_.game.race_load_stage || !formats::load_gst_ghost(bytes, recording) ||

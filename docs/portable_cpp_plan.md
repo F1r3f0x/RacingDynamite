@@ -788,7 +788,7 @@ python ../run-build-scratch.py -- sh -ec 'python port/configure_ninja.py --cxx c
 The [standings replay](../port/tests/replay_standings.py) checks 480 fields
 of one to eight cars against Windows at `0x440c90`. It includes the 250-unit
 boundary, signed road sections, elimination scoring and a supplied ghost
-progress threshold. The live loop currently runs without a ghost opponent.
+progress threshold. The live [ghost trial](#live-ghost-opponent) uses this same comparison.
 The trace reports `rank` and `finish_position`. Results screens and
 elimination events are separate work.
 
@@ -953,6 +953,38 @@ at `0x440840` and `0x4407c0`. The test binary can emit a 320×200 Canada
 frame after 466 ticks. This checks the live asset and rendering path.
 Elimination uses the initial field size until knockouts are implemented.
 The complete framebuffer still needs a Windows comparison.
+
+#### Live ghost opponent
+
+`--race-ghost FILE` starts a solo time trial on the recording's track.
+It uses the local car and controls from settings, with defaults if no
+settings file is supplied. Use `--hold` for input and `--ghost-out` for
+a separate recording of the new run. Menu taps and standalone playback
+are incompatible with this mode.
+
+```sh
+python ../run-build-scratch.py -- sh -ec '
+  python port/configure_ninja.py --cxx clang++
+  ninja -C port/build-san rd_headless
+  port/build-san/rd_headless --race-ghost build/ghosts/original/MOOSEJAW.GST \
+    --ticks 1050 --hold 200 326 440 --trace-out "$RACING_BUILD_SCRATCH/live.jsonl" \
+    --ghost-out "$RACING_BUILD_SCRATCH/player.GST"
+  uv run --frozen python -B port/tests/replay_rival.py
+'
+```
+
+The [live replay](../port/core/src/race/replay.cpp) creates five
+non-colliding Lisa objects. The body and wheels pulse at different phases.
+Standings read the current record before capture. Rendering reads the next
+record after the last physics step. The trace reports `trial_ghost`
+while the opponent is visible. At 21,600 captured records the opponent
+leaves the grid and the player capture stops growing.
+
+The [rival test](../port/tests/replay_rival.py) checks 350 poses and
+shade values against Windows at `0x445940`. Moving the opponent far away
+changes the rendered frames while leaving the player's GST byte-identical.
+A separate 19,300-tick run checked the capacity boundary. Automatic
+best-time selection and results-screen integration remain open.
 
 ### Phase 8 — Native Linux SDL3 Backend (Milestone 1B: Playable 1:1 Linux Port)
 - Implement `port/backends/sdl3` and `port/apps/racing_dynamite` targeting host SDL3 (`3.4.22`):

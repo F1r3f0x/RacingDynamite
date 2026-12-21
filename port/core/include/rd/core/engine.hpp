@@ -13,6 +13,7 @@ public:
 
     bool init();
     bool tick();
+    bool start_trial(std::span<const u8> bytes);
     bool start_replay(std::span<const u8> bytes, bool draw);
     void mix_audio(std::span<i16> interleaved_stereo);
     void shutdown();

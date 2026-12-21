@@ -146,7 +146,7 @@ bool Engine::draw_hud(std::size_t index, const gfx::LisaRasterContext& frame) {
             if (!text(0, left + 7, 32 + 10 * lap, running ? r.clock_text(time) : "--:--:--")) return false;
         }
     }
-    if (w.racers.size() > 1) {
+    if (w.racers.size() > 1 || w.replay.opponent_pose()) {
         auto rank = std::to_string(r.has_quit_or_finished ? r.finish_position : r.current_standing_rank);
         if (w.settings.game_mode != 3)
             blit(pixels, sheet, 123, 0, 16, 23, 8, left + 4, 173);
