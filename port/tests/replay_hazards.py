@@ -69,8 +69,51 @@ def footprints():
     print(f'Matched {count} hazard probes using original course triangles.')
 
 
+def rolling_footprints():
+    # The fourteen boulders overlap. Supply the entire group in placement
+    # order so each probe can also hit the neighbouring object's triangle.
+    oracle = leaf.CollisionLeafOracle()
+    vm = oracle.engine(None)
+    oracle.observe(vm, True)
+    mesh = 0x810000
+    vm.uc.mem_map(mesh, 0x10000)
+    base = ROOT/'build/port-assets/data/LEVELS/AUSTRIA/AUSTRIA'
+    data = base.with_suffix('.MSH').read_bytes()
+    objects, points = [], []
+    for off, kind, x, y, z in struct.iter_unpack('<5i', base.with_suffix('.PLC').read_bytes()[4:]):
+        if kind & 0xfff != 304:
+            continue
+        x += 25600
+        z += 25600
+        n, faces = struct.unpack_from('<II', data, 4*off)
+        size = 8 + n*12 + faces*44
+        vm.write(mesh, data[4*off:4*off+size])
+        obj = leaf.OBJ0 + 64*len(objects)
+        oracle._write_obj(vm, obj, len(objects)+1, mesh, x, y, z, 304, 0)
+        objects.append(obj)
+        mesh += size
+        for dx, dz in product([-120, -80, -40, 0, 40, 80, 120], repeat=2):
+            points.append((x+dx, y, z+dz))
+    assert len(objects) == 14
+    vm.write(leaf.CAMERA+0x60, leaf.words(len(objects)))
+    vm.write(leaf.VISIBLE, leaf.words(*objects))
+    rows = '\n'.join(' '.join(map(str, point)) for point in points)
+    output = subprocess.check_output([BIN/'rd_scene_tests', '4', '--footprints'], input=rows, text=True)
+    hits = 0
+    for point, actual in zip(points, map(int, output.split()), strict=True):
+        vm.write(leaf.STACK, leaf.words(leaf.STOP, *point, 0))
+        vm.uc.reg_write(leaf.UC_X86_REG_ESP, leaf.STACK)
+        assert not leaf.execute_reusable(vm.uc, leaf.ENTRY, leaf.STOP)
+        code, = struct.unpack('<i', vm.uc.mem_read(leaf.STATE_VA, 4))
+        assert code in (-1, 304) and actual == max(code, 0), (point, code, actual)
+        hits += actual == 304
+    assert 0 < hits < len(points)
+    print(f'Matched {len(points)} Austria hazard probes including {hits} hits.')
+
+
 def main():
     footprints()
+    rolling_footprints()
     scenery = Scenery()
     vm = scenery.engine(None)
     rows = list(product([302, 305], [0, 1, 2, 39, 40, 41], [0, 1, 2, 14, 15], [1, 14, 219]))
@@ -84,13 +127,15 @@ def main():
 
     oracle = PhysicsTickOracle()
     vm = oracle.engine(None)
-    heights = [(-1850,), (-153.125,), (-.0009,), (0,), (51,), (322.875,)]
-    for (height,), line in zip(heights, run('--impact', heights), strict=True):
-        result = oracle.observe(vm, True, src_cnt=1, ground_code=300, y=height)
+    impacts = list(product([300, 304], [-1850, -153.125, -.0009, 0, 51, 322.875]))
+    for (code, height), line in zip(impacts, run('--impact', impacts), strict=True):
+        result = oracle.observe(vm, True, src_cnt=1, ground_code=code, y=height)
         packet, = [e for e in result['accesses'] if e[0] == 'particle']
-        assert packet[1] == 3 and packet[8] == 1
-        assert tuple(map(int, line.split())) == (result['final']['flags'][0], *packet[2:8])
-    print('Matched six Windows scenery wreck requests including fractional heights.')
+        wreck, _, tumble = result['final']['flags']
+        assert tuple(map(int, line.split())) == (wreck, tumble, *packet[1:8])
+        if code == 300:
+            assert packet[8] == 1
+    print('Matched twelve Windows scenery wreck requests including fractional heights.')
     # The Windows physics fixture returns a constant for every random draw.
     # Select seeds whose two successive samples match for the bounce case.
     def repeated():

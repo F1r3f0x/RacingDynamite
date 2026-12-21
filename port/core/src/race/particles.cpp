@@ -28,6 +28,7 @@ bool RaceWorldState::publish_particle(const RaceParticle& p) {
         case Kind::orbit:
         case Kind::debris: return 10;
         case Kind::flare: return 20;
+        case Kind::tumble:
         case Kind::wreck: return 90;
         }
         return 0;
@@ -168,7 +169,7 @@ bool RaceWorldState::advance_particles(gfx::LisaSystem& lisa) {
         auto& p = scene.particle_pool[i];
         if (!p.lifetime) continue;
         auto& object = scene.scenery_particles.at(i);
-        if (p.kind == RaceParticle::Kind::wreck) {
+        if (p.kind == RaceParticle::Kind::wreck || p.kind == RaceParticle::Kind::tumble) {
             if (object.runtime_state && !lisa.remove_object_from_cell(object)) return false;
             if (!advance_wreck(lisa, p)) return false;
             continue;

@@ -26,13 +26,15 @@ int main(int argc, char** argv) {
         w.physics.resize(1);
         w.physics[0].rear_point = {12, 22};
         auto& r = w.racers[0];
-        while (std::cin >> r.pos_y) {
-            r.wrecked = false;
+        int event;
+        while (std::cin >> event >> r.pos_y) {
+            r.wrecked = r.rolling = false;
             w.scene.particle_pool.fill({});
-            w.apply_terrain(0, 300);
+            w.apply_terrain(0, event);
             const auto& job = w.scene.particle_pool[0];
-            if (job.kind != RaceParticle::Kind::wreck) return 1;
-            std::cout << r.wrecked;
+            if (job.kind != RaceParticle::Kind::wreck && job.kind != RaceParticle::Kind::tumble) return 1;
+            std::cout << r.wrecked << ' ' << r.rolling << ' '
+                      << (job.kind == RaceParticle::Kind::tumble ? 10 : 3);
             for (auto v : job.position) std::cout << ' ' << v;
             std::cout << ' ' << job.racer << ' ' << job.age << ' ' << job.lifetime << '\n';
         }

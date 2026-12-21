@@ -8,6 +8,38 @@ from replay_lean import ROOT, BIN
 
 sys.path.insert(0, str(ROOT/'tests'))
 from race_moving import run as moving
+from race_vehicle_wreck_full import run as tumble
+
+
+def rolling():
+    oracle = tumble.VehicleWreckOracle()
+    vm = oracle.engine(None)
+    rows = subprocess.check_output([BIN/'rd_scene_tests', '4', '--tumble'], text=True).splitlines()
+    assert len(rows) == 80
+    car = tumble.RACERS
+
+    def read(address, fmt):
+        return struct.unpack('<'+fmt, vm.uc.mem_read(address, struct.calcsize('<'+fmt)))
+
+    # Keep the original packet, racer, and RNG alive between updates.
+    oracle.observe(vm, True, age=0, life=80, model=7, rstate=1, yaw=-.5)
+    for step, row in enumerate(rows):
+        if step:
+            oracle.events.clear()
+            vm.uc.reg_write(tumble.UC_X86_REG_ESP, tumble.STACK)
+            assert not tumble.execute_reusable(vm.uc, tumble.ENTRY, tumble.STOP)
+        if step == 30:
+            assert oracle.events.count('hide') == 7
+            for i in range(4):
+                vm.write(tumble.DESCS + 32*i + 28, tumble.words(0))
+        expected = [*read(tumble.PART+20, 'i'), *read(car+0x350, 'i'), *read(0x4bb08c, 'I'),
+                    oracle.events.count('spawn'), *read(car, '3d'), *read(car+0xf8, 'd'),
+                    *read(car+0x108, '2d'), *read(car+0x384, 'd'), *read(car+0x394, 'd')]
+        actual = list(map(float, row.split()))
+        assert all(math.isclose(a, b, rel_tol=1e-12, abs_tol=1e-10)
+                   for a, b in zip(actual, expected, strict=True)), (step, actual, expected)
+    assert oracle.events.count('move') == 7 and 'objs' in oracle.events
+    print('Matched all 80 Windows rolling wreck updates and descriptor transitions.')
 
 
 def main():
@@ -34,3 +66,4 @@ def main():
 
 if __name__ == '__main__':
     main()
+    rolling()

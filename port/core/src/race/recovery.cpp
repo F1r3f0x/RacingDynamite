@@ -87,17 +87,21 @@ bool RaceWorldState::check_wreck(std::size_t index) {
     return begin_wreck(index);
 }
 
-bool RaceWorldState::begin_wreck(std::size_t index) {
+bool RaceWorldState::begin_wreck(std::size_t index, bool tumble) {
     auto& r = racers[index];
     RaceParticle wreck;
-    wreck.kind = Kind::wreck;
+    wreck.kind = tumble ? Kind::tumble : Kind::wreck;
     wreck.racer = index;
     wreck.lifetime = 80;
     const auto& rear = physics[index].rear_point;
     wreck.position = {i32(rear[0] * 1024), i32(r.pos_y * 1024), i32(rear[1] * 1024)};
     if (!publish_particle(wreck)) return false;
-    r.wrecked = true;
-    r.speed_metric = 0;
+    if (tumble)
+        r.rolling = true;
+    else {
+        r.wrecked = true;
+        r.speed_metric = 0;
+    }
     return true;
 }
 
@@ -109,58 +113,78 @@ bool RaceWorldState::advance_wreck(gfx::LisaSystem& lisa, RaceParticle& wreck) {
     const auto age = wreck.age;
     r.turbo_charge = 100;
     r.turbo_active = 0;
-    auto flare = [&](bool scatter) {
-        RaceParticle fire;
-        fire.kind = Kind::flare;
-        fire.position = wreck.position;
-        fire.size = 0x89800;
-        if (scatter) {
-            fire.position[0] = i32(fire.position[0] + (random_unit() * 100 - 50) * 1024);
-            fire.position[1] = i32(fire.position[1] + random_unit() * 20 * 1024);
-            fire.position[2] = i32(fire.position[2] + (random_unit() * 100 - 50) * 1024);
-            fire.size = i32((random_unit() * 300 + 250) * 1024);
-        }
-        fire.texture = 6;
-        fire.frame_step = 614;
-        fire.lifetime = 26;
-        publish_particle(fire);
-    };
     if (!age) {
-        if (!link_car(lisa, car, special, false)) return false;
         r.wreck_origin = {r.pos_x, r.pos_y, r.pos_z, r.yaw};
         r.airborne = 1;
-        r.wreck_sound = true;
-        flare(false);
-        for (int n = 0; n < 15; ++n) {
-            RaceParticle part;
-            part.kind = Kind::debris;
-            part.position = wreck.position;
-            part.velocity = {i32((random_unit() * 12 - 6) * 1024), i32((random_unit() * 5 + 5) * 1024),
-                             i32((random_unit() * 12 - 6) * 1024)};
-            part.gravity = -358;
-            part.fiery_trail = true;
-            for (auto& spin : part.spin)
-                spin = i32((random_unit() * 100 - 50) * 1024);
-            part.lifetime = 60;
-            publish_particle(part);
+    }
+    if (wreck.kind == Kind::tumble) {
+        // Type 10 moves both the car and its horizontal return origin.
+        // Vertical motion leaves the saved height unchanged.
+        if (age <= 30) {
+            const double step = std::min(10, 30 - age);
+            r.wreck_origin[0] += step;
+            r.wreck_origin[2] += step;
+            r.pos_x += step;
+            r.pos_y += age < 10 ? 4 : -10;
+            r.pos_z += step;
+            r.pitch += .2;
+            r.roll += .25;
+            // Windows compares the normalized draw to exactly 1, outside [0,1).
+            random_unit();
+            if (age == 30 && !link_car(lisa, car, special, false)) return false;
         }
+    } else {
+        auto flare = [&](bool scatter) {
+            RaceParticle fire;
+            fire.kind = Kind::flare;
+            fire.position = wreck.position;
+            fire.size = 0x89800;
+            if (scatter) {
+                fire.position[0] = i32(fire.position[0] + (random_unit() * 100 - 50) * 1024);
+                fire.position[1] = i32(fire.position[1] + random_unit() * 20 * 1024);
+                fire.position[2] = i32(fire.position[2] + (random_unit() * 100 - 50) * 1024);
+                fire.size = i32((random_unit() * 300 + 250) * 1024);
+            }
+            fire.texture = 6;
+            fire.frame_step = 614;
+            fire.lifetime = 26;
+            publish_particle(fire);
+        };
+        if (!age) {
+            if (!link_car(lisa, car, special, false)) return false;
+            r.wreck_sound = true;
+            flare(false);
+            for (int n = 0; n < 15; ++n) {
+                RaceParticle part;
+                part.kind = Kind::debris;
+                part.position = wreck.position;
+                part.velocity = {i32((random_unit() * 12 - 6) * 1024), i32((random_unit() * 5 + 5) * 1024),
+                                 i32((random_unit() * 12 - 6) * 1024)};
+                part.gravity = -358;
+                part.fiery_trail = true;
+                for (auto& spin : part.spin)
+                    spin = i32((random_unit() * 100 - 50) * 1024);
+                part.lifetime = 60;
+                publish_particle(part);
+            }
+        }
+        if (age % 2 && age <= 20) flare(true);
+        if (random_unit() > age * .0025 + .8) {
+            RaceParticle smoke;
+            smoke.position = wreck.position;
+            for (int j : {0, 2})
+                smoke.position[j] = i32(random_unit() * 40 + smoke.position[j] - 20);
+            smoke.velocity = {i32((random_unit() * 2 - 1) * 1024), i32((random_unit() * 4 + 2) * 1024),
+                              i32((random_unit() * 2 - 1) * 1024)};
+            smoke.texture = 5;
+            smoke.frame_step = 102;
+            smoke.size = 0x4b000;
+            smoke.growth = 2048;
+            smoke.lifetime = 79;
+            publish_particle(smoke);
+        }
+        if (age <= 20) cameras.at(index).height_offset = random_unit() * (20 - age) * 25;
     }
-    if (age % 2 && age <= 20) flare(true);
-    if (random_unit() > age * .0025 + .8) {
-        RaceParticle smoke;
-        smoke.position = wreck.position;
-        for (int j : {0, 2})
-            smoke.position[j] = i32(random_unit() * 40 + smoke.position[j] - 20);
-        smoke.velocity = {i32((random_unit() * 2 - 1) * 1024), i32((random_unit() * 4 + 2) * 1024),
-                          i32((random_unit() * 2 - 1) * 1024)};
-        smoke.texture = 5;
-        smoke.frame_step = 102;
-        smoke.size = 0x4b000;
-        smoke.growth = 2048;
-        smoke.lifetime = 79;
-        publish_particle(smoke);
-    }
-    if (age <= 20) cameras.at(index).height_offset = random_unit() * (20 - age) * 25;
     if (age == 60) {
         r.return_sound = true;
         for (int n = 0; n < 10; ++n) {
@@ -201,9 +225,13 @@ bool RaceWorldState::advance_wreck(gfx::LisaSystem& lisa, RaceParticle& wreck) {
                 return true;
             }
         wreck.lifetime = 0;
-        r.wrecked = false;
+        if (wreck.kind == Kind::tumble)
+            r.rolling = false;
+        else
+            r.wrecked = false;
         r.reset_to_road = true;
-        return link_car(lisa, car, special, true);
+        if (!link_car(lisa, car, special, true)) return false;
+        return wreck.kind != Kind::tumble || move_vehicle(lisa, index);
     }
     return true;
 }

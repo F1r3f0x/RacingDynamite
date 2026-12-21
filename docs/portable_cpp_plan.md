@@ -950,8 +950,8 @@ including both triangle faces, position, rotation, random state and
 The [hazard comparison](../port/tests/replay_hazards.py) checks 180
 emitter timers, phases and random states against Windows and compares
 134 spin, bounce, flattening and recovery updates. The Windows physics
-fixture supplies the ground code and a fixed random value. Six additional
-cases check wreck requests at integer and fractional heights. Separate
+fixture supplies the ground code and a fixed random value. Twelve additional
+cases check explosive and rolling wreck requests at integer and fractional heights. Separate
 scene tests place a car at each of 24 hazard positions across six courses
 and check the vertical cutoff. Another 1,520 probes
 compare the loaded tracks with the Windows triangle routine at
@@ -967,6 +967,27 @@ python ../run-build-scratch.py -- sh -ec '
   uv run --frozen python -B port/tests/replay_fragments.py
 '
 ```
+
+#### Rolling wrecks
+
+Austria has fourteen type 304 hazards. Contact starts a rolling wreck.
+For the first 31 updates the car moves diagonally, slowing over the last
+ten. It rises for ten updates and then falls, with pitch and roll increasing
+each step. The horizontal return origin follows this drift while the saved
+height stays fixed. At age 30 the car leaves the rendering grid. It uses
+the same road return and clearance check as an explosive wreck.
+
+The [hazard comparison](../port/tests/replay_hazards.py) supplies all
+fourteen meshes to the Windows triangle routine in placement order.
+It checks 686 positions including 378 hits. The test uses the initial
+placements and does not compare camera visibility lists.
+The [recovery comparison](../port/tests/replay_recovery.py) runs all
+80 updates against Windows `0x432040` on a one-triangle road. It checks
+pose, saved horizontal position, timer, random state, orbit emissions,
+reset flag and removal and return of model 7 and its attachments. Windows
+renderer and sound calls are intercepted. The portable grid is live.
+The [full race replay](../port/tests/replay_full_races.py) also checks that
+each rolling driver returns. Four opponents rolled and recovered on Austria.
 
 #### Wreck recovery
 

@@ -199,7 +199,7 @@ int RaceWorldState::terrain_event(const gfx::LisaSystem& lisa, std::size_t index
     const int radius = physics[index].raised_terrain ? 900 : 600;
     int event = 0;
     for (const auto& source : scene.particles) {
-        if (source.kind < 300 || source.kind > 305 || source.kind == 304) continue;
+        if (source.kind < 300 || source.kind > 305) continue;
         const auto& obj = scene.placements.at(source.placement);
         if (!obj.runtime_state) continue;
         const auto& pos = obj.position;
@@ -228,7 +228,7 @@ int RaceWorldState::terrain_event(const gfx::LisaSystem& lisa, std::size_t index
             reader.skip(28);
             if (!contains(tri, x, z)) continue;
             // Keep a destructive impact distinct from the no-event value.
-            if (source.kind == 300) return 300;
+            if (source.kind == 300 || source.kind == 304) return source.kind;
             event = source.kind - 300;
             if (source.kind == 305)
                 event = source.phase && std::abs(r.pos_x - pos[0]) < 80 &&

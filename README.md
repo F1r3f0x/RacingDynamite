@@ -54,6 +54,7 @@ respond to steering and acceleration. The attachment on model 7 bends with the b
 can push other cars on the grid or temporarily flatten one car on close contact.
 [Scenery hazards](docs/portable_cpp_plan.md#scenery-hazards) can wreck a car, launch it, flatten it or send it into a spin.
 USA emitters and Iceland spins throw rotating fragments with smoke trails.
+[Austria’s hazards](docs/portable_cpp_plan.md#rolling-wrecks) can send a car tumbling before it returns to the road.
 [Wreck recovery](docs/portable_cpp_plan.md#wreck-recovery) returns cars to the road once the landing area is clear.
 [Smoke](docs/portable_cpp_plan.md#smoke-particles) rises from track emitters,
 rear tires and flattened cars. Cars kick up dust at all four wheels when

@@ -238,7 +238,8 @@ std::string EngineContext::to_trace_json(u64 tick, std::string_view site, u64 el
                    << ",\"wall_impact\":";
                 write_f64(os, world.physics[i].last_wall_impact);
                 os << ",\"finish_position\":" << r.finish_position
-                   << ",\"recoveries\":" << r.recoveries;
+                   << ",\"recoveries\":" << r.recoveries
+                   << ",\"rolling\":" << r.rolling;
                 if (world.settings.game_mode == 3)
                     os << ",\"eliminated\":" << r.eliminated;
                 const auto& vehicle = world.scene.vehicles.at(i);

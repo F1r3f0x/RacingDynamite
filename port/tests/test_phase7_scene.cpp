@@ -11,7 +11,7 @@ namespace {
 void check(bool ok, std::source_location here = std::source_location::current()) {
     if (!ok) throw std::runtime_error("scene check failed at line " + std::to_string(here.line()));
 }
-enum class Output { none, scene, rays, wheels, attachment, crush, hazards, footprints, smoke, landing, dirt, exhaust, contact, recovery, fragments, pursuit };
+enum class Output { none, scene, rays, wheels, attachment, crush, hazards, footprints, smoke, landing, dirt, exhaust, contact, recovery, fragments, pursuit, tumble };
 void run(hal::IFileSystem& fs, int index, int detail, Output output = Output::none) {
     const bool dump = output == Output::scene;
     constexpr std::string_view names[] = {"CANADA",  "USA",     "CARIB", "BRAZIL",
@@ -186,6 +186,46 @@ void run(hal::IFileSystem& fs, int index, int detail, Output output = Output::no
             }
             std::cout << '\n';
         }
+        return;
+    }
+    if (output == Output::tumble) {
+        auto& r = w.racers[0];
+        const auto& car = s.vehicles[0];
+        t.sequence[2].forward = {0, 1.9};
+        t.placements.objects[0] = {0, 0, 100, 20, 300};
+        std::vector<u8> mesh(88);
+        BinaryWriter out(mesh);
+        for (int n : {3, 1, 0, 0, 0, 30, 0, 0, 0, 0, 30, 0x100000, 0, 1, 2})
+            check(out.write_i32_le(n));
+        t.meshes = std::move(mesh);
+        r.road_section_index = 0;
+        r.pos_x = 100;
+        r.pos_y = 50;
+        r.pos_z = 200;
+        r.pitch = r.roll = 0;
+        r.yaw = -.5;
+        w.ai_random = 12345;
+        w.apply_terrain(0, 304);
+        check(r.rolling && !r.wrecked);
+        auto& job = s.particle_pool[0];
+        check(job.kind == RaceParticle::Kind::tumble && job.lifetime == 80);
+        std::cout.precision(17);
+        for (int step = 0; step < 80; ++step) {
+            check(w.advance_particles(lisa));
+            check(r.turbo_charge == 100 && !r.turbo_active && !r.wreck_sound);
+            check(car.body.runtime_state == int(step < 30 || step == 79));
+            check(car.shadow.runtime_state == car.body.runtime_state);
+            check(car.projection.runtime_state == car.body.runtime_state);
+            for (const auto& wheel : car.wheels) check(wheel.runtime_state == car.body.runtime_state);
+            int spawned = 0;
+            for (auto& p : s.particle_pool)
+                if (p.kind == RaceParticle::Kind::orbit && p.age == 1) ++spawned;
+            std::cout << job.age << ' ' << r.reset_to_road << ' ' << w.ai_random << ' ' << spawned
+                      << ' ' << r.pos_x << ' ' << r.pos_y << ' ' << r.pos_z << ' ' << r.yaw << ' '
+                      << r.pitch << ' ' << r.roll << ' ' << r.wreck_origin[0] << ' ' << r.wreck_origin[2]
+                      << '\n';
+        }
+        check(!job.lifetime && r.reset_to_road && !r.rolling && r.return_sound);
         return;
     }
     if (output == Output::recovery) {
@@ -765,7 +805,8 @@ int main(int argc, char** argv) {
         int index = std::stoi(argv[1]);
         check(index >= 0 && index < 7);
         const std::string_view mode(argv[2]);
-        if (mode == "--pursuit") run(fs, index, 1, Output::pursuit);
+        if (mode == "--tumble") run(fs, index, 1, Output::tumble);
+        else if (mode == "--pursuit") run(fs, index, 1, Output::pursuit);
         else if (mode == "--fragments") run(fs, index, 1, Output::fragments);
         else if (mode == "--recovery") run(fs, index, 1, Output::recovery);
         else if (mode == "--contact") run(fs, index, 1, Output::contact);

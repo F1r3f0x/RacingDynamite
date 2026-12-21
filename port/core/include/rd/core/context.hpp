@@ -373,7 +373,7 @@ struct RaceWeather {
 };
 
 struct RaceParticle {
-    enum class Kind { smoke, dirt, wreck, flare, debris, orbit };
+    enum class Kind { smoke, dirt, wreck, tumble, flare, debris, orbit };
     std::size_t racer = 0;
     Kind kind = Kind::smoke;
     std::array<i32, 3> rotation{}, spin{}; // Fixed point for dirt, descriptor angles for smoke.
@@ -536,7 +536,7 @@ struct RaceWorldState {
     double random_unit();
     bool update_emitters(gfx::LisaSystem& lisa);
     bool advance_particles(gfx::LisaSystem& lisa);
-    bool begin_wreck(std::size_t index);
+    bool begin_wreck(std::size_t index, bool tumble = false);
     bool check_wreck(std::size_t index);
     bool advance_wreck(gfx::LisaSystem& lisa, RaceParticle& wreck);
     bool reset_vehicle(gfx::LisaSystem& lisa, std::size_t index);

@@ -24,6 +24,7 @@ def race(folder, track, championship=False):
         args.extend(['--tap', str(key)])
     subprocess.run(args, check=True)
     gates = []
+    rolling, returned = {}, set()
     seen_menu = countdown = racing = False
     hashes = set()
     result = None
@@ -40,6 +41,11 @@ def race(folder, track, championship=False):
             clock = row['race_clock']
             countdown |= clock['countdown'] > 0
             racing |= clock['countdown'] < 0 and clock['physics_steps'] > 0
+            for i, driver in enumerate(row['racers']):
+                if driver.get('rolling'):
+                    rolling[i] = driver['recoveries']
+                elif i in rolling and driver['recoveries'] > rolling[i]:
+                    returned.add(i)
             car = row['racers'][0]
             if car['laps'] != len(gates):
                 assert racing and car['laps'] == len(gates)+1 and not car['lap_gate'], (tick, car)
@@ -57,6 +63,9 @@ def race(folder, track, championship=False):
             assert wav.getnframes() == (result+1)*16*44100//1000
             wav.setpos(wav.getnframes()//2)
             assert any(wav.readframes(44100))
+    if track == 4:
+        print('Austria rolling drivers', sorted(rolling), 'returned', sorted(returned))
+        assert returned and returned == set(rolling)
     print('Championship' if championship else 'Single', TRACKS[track], 'laps', gates,
           'results', result, 'rank', car['finish_position'], 'resets', car['recoveries'])
 
