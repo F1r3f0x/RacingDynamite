@@ -3,6 +3,7 @@
 #include <iostream>
 #include <rd/core/context.hpp>
 #include <rd/core/engine.hpp>
+#include <rd/core/gfx/transition.hpp>
 #include <stdexcept>
 
 using namespace rd;
@@ -170,6 +171,20 @@ void results() {
 } // namespace
 
 int main(int argc, char** argv) {
+    if (argc == 2 && std::string_view(argv[1]) == "--wave") {
+        int width, height, menu;
+        double progress;
+        while (std::cin >> width >> height >> menu >> progress) {
+            if (width < 320 || width > 800 || height <= 0 || height > 600 || std::cin.get() != '\n') return 1;
+            std::vector<u8> image(width * height), shade(65536);
+            for (auto* bytes : {&image, &shade})
+                if (!std::cin.read(reinterpret_cast<char*>(bytes->data()), bytes->size())) return 1;
+            check(gfx::draw_wave(image, width, height, shade, menu ? gfx::Wave::menu : gfx::Wave::race,
+                                 progress));
+            std::cout.write(reinterpret_cast<const char*>(image.data()), image.size());
+        }
+        return std::cin.eof() ? 0 : 1;
+    }
     if (argc == 1) {
         results();
         trial_results();

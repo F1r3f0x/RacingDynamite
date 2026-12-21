@@ -1,6 +1,7 @@
 #include "labels.hpp"
 #include <algorithm>
 #include <rd/core/engine.hpp>
+#include <rd/core/gfx/transition.hpp>
 #include <rd/core/formats/images.hpp>
 #include <rd/core/formats/palette_lut.hpp>
 
@@ -30,6 +31,8 @@ bool load_menu(EngineContext& ctx) {
         !read("MENU.COL") || !formats::load_col_palette(data, g.palette) ||
         !pic("CAR_SEL.PIC", 255, 74, g.selection))
         return false;
+    if (!read("MENU.TAB") || data.size() != 65536) return false;
+    g.shade = std::move(data);
     // The system font lookup maps each row to its foreground index.
     g.lookup.resize(65536);
     for (int row = 0; row < 256; ++row)
@@ -161,6 +164,10 @@ bool Engine::draw_menu(u32 elapsed_ms) {
                 !draw(155, 84 + i * 19, 3, time))
                 return false;
         }
+    }
+    if (m.pending_callback || ctx_.game.race_load_stage) {
+        const double progress = std::max(0., (28.8 - m.transition_time) * 1.7361111111111112 - 10.);
+        if (!gfx::draw_wave(pixels, 320, 200, g.shade, gfx::Wave::menu, progress)) return false;
     }
     ctx_.world.load_error.clear();
     return true;

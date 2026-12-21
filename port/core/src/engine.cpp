@@ -1,4 +1,5 @@
 #include <rd/core/engine.hpp>
+#include <rd/core/gfx/transition.hpp>
 #include <algorithm>
 
 namespace rd {
@@ -185,7 +186,15 @@ bool Engine::tick() {
         if (ctx_.services.audio) ctx_.world.update_sounds(ctx_.mixer);
         ctx_.world.update_results();
         if (ctx_.world.publish_records()) ctx_.menu.sync_records(ctx_.world.settings);
-        if (!render_grid() || (ctx_.world.results.page && !draw_results())) {
+        auto& w = ctx_.world;
+        auto wave = [&](double progress) {
+            return gfx::draw_wave(ctx_.primary_surface.pixels, 320, 200, w.raster.panel_lookup,
+                                  gfx::Wave::race, progress);
+        };
+        const double countdown = w.timing.countdown;
+        if (!render_grid() || (countdown >= 0 && countdown < 100 && !wave(countdown)) ||
+            (w.results.page && !draw_results()) ||
+            (w.results.exit != RaceWorldState::Results::none && !wave(w.results.fade))) {
             ctx_.world.load_error = "race frame rendering";
             return false;
         }

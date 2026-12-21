@@ -1028,8 +1028,8 @@ leaves the grid and the player capture stops growing.
 The [rival test](../port/tests/replay_rival.py) checks 350 poses and
 shade values against Windows at `0x445940`. Moving the opponent far away
 changes the rendered frames while leaving the player's GST byte-identical.
-A separate 19,300-tick run checked the capacity boundary. Automatic
-best-time selection and results-screen integration remain open.
+A separate 19,300-tick run checked the capacity boundary. See
+[time-trial recording](#time-trial-recording) for rematches and result saves.
 
 #### Live race sounds
 
@@ -1112,9 +1112,28 @@ python ../run-build-scratch.py -- uv run --frozen python -B port/tests/replay_pa
 
 The [page test](../port/tests/replay_pages.py) checks palette bytes,
 nontransparent sprite pixels, selection changes and overwrite protection.
-The background, transitions, editor pages, confirmation captions and
+The background, page slides, editor pages, confirmation captions and
 network screens are incomplete. The keyboard page displays scan codes.
 Page navigation comparisons do not establish Windows framebuffer parity.
+
+#### Menu and race transitions
+
+The [wave renderer](../port/core/src/gfx/transition.cpp) closes the menu,
+reveals the starting grid and closes the results screen. It evaluates
+the six nested bands of the original gradient on each visible scanline.
+The menu uses fractional progress and MENU.TAB. Race frames use integer
+steps and the track PAN lookup. The 2D race fonts also use PAN, while
+the 3D scene keeps its separate SHD table.
+
+```sh
+python ../run-build-scratch.py -- uv run --frozen python -B port/tests/replay_wave.py
+```
+
+The [comparison](../port/tests/replay_wave.py) runs the Windows gradient
+initializer and both wave routines against seeded pixels and the original
+lookup tables. It checks all pixels on 75 frames at 320×200, 640×480 and
+800×600, then samples four live 320×200 menu and Canada grid frames.
+The larger resolutions are renderer tests only.
 
 #### Car selection models
 

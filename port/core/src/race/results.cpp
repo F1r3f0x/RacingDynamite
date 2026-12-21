@@ -112,7 +112,7 @@ bool Engine::draw_results() {
     auto& renderer = ctx_.renderer_2d;
     if (!renderer.configure(pixels.data(), 320, 320, 200, 8) || !renderer.set_clip(0, 0, 320, 200))
         return false;
-    renderer.set_render_lookup(w.raster.shade.data());
+    renderer.set_render_lookup(w.raster.panel_lookup.data());
     auto draw = [&](int x, int y, int slot, std::string_view label) {
         int font = w.hud_fonts[slot];
         if (label.empty()) return true;

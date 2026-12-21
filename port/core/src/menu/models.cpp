@@ -18,10 +18,9 @@ bool prepare_models(EngineContext& ctx) {
     };
     std::vector<u8> bytes;
     formats::PlcFile placements;
-    if (!read("MENU.TAB", g.shade) || g.shade.size() != 65536 || !read("MENUCAR.TEX", bytes) ||
-        !scene.textures.generate_mipmaps(0, bytes, 0) || !read("MENUCAR.PLC", bytes) ||
-        !formats::load_plc_file(bytes, placements) || placements.objects.size() != g.cars.size() ||
-        !read("MENUCAR.MSH", g.meshes))
+    if (!read("MENUCAR.TEX", bytes) || !scene.textures.generate_mipmaps(0, bytes, 0) ||
+        !read("MENUCAR.PLC", bytes) || !formats::load_plc_file(bytes, placements) ||
+        placements.objects.size() != g.cars.size() || !read("MENUCAR.MSH", g.meshes))
         return false;
     g.transparency.resize(65536);
     gfx::generate_transparency_table(g.transparency.data());
@@ -66,8 +65,9 @@ bool Engine::draw_menu_models(u32 elapsed_ms) {
         camera.screen_center_y = 158;
         scene.visible_objects.assign(1, car.object);
         camera.visible_object_count = 1;
+        auto& shade = ctx_.menu_graphics.shade;
         gfx::LisaRasterContext frame{
-            ctx_.primary_surface.pixels, {0, 0, 319, 199}, g.shade, g.shade, g.shade, g.transparency};
+            ctx_.primary_surface.pixels, {0, 0, 319, 199}, shade, shade, shade, g.transparency};
         return scene.render_scene(frame.clip) && scene.execute_raster_commands(frame);
     };
     return draw(-1, 78) && draw(1, 240) && draw(0, 159);

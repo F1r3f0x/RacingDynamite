@@ -152,7 +152,7 @@ bool Engine::draw_pause() {
     auto& renderer = ctx_.renderer_2d;
     if (!renderer.configure(pixels.data(), 320, 320, 200, 8) || !renderer.set_clip(0, 0, 320, 200))
         return false;
-    renderer.set_render_lookup(w.raster.shade.data());
+    renderer.set_render_lookup(w.raster.panel_lookup.data());
     const auto lang = std::min(5u, w.settings.language_id);
     const auto& text = labels[lang];
     auto draw = [&](int x, int y, int font, std::string_view s) {

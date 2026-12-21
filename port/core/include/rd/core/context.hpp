@@ -373,7 +373,7 @@ struct RaceReplay {
 };
 
 struct RaceRasterTables {
-    std::vector<u8> table, shade, transparency, signs, small_panel, normal_panel;
+    std::vector<u8> table, shade, panel_lookup, transparency, signs, small_panel, normal_panel;
     void draw_panels(std::span<u8> pixels, i32 left, i32 right, const RacerState& racer) const;
     void draw_sign(std::span<u8> pixels, i32 center, i32 tile) const;
 };
@@ -520,7 +520,7 @@ struct MenuIntro {
 };
 
 struct MenuModels {
-    std::vector<u8> meshes, shade, transparency;
+    std::vector<u8> meshes, transparency;
     std::array<gfx::LisaObjectDescriptor, 11> cars{};
     gfx::LisaSystem scene;
 };
@@ -529,7 +529,7 @@ struct MenuGraphics {
     std::unique_ptr<MenuModels> models;
     bool ready = false;
     hal::Palette256 palette{};
-    std::vector<u8> flags, logo, cars, tracks, selection, lookup;
+    std::vector<u8> flags, logo, cars, tracks, selection, lookup, shade;
     std::array<i32, 5> fonts{};
 };
 

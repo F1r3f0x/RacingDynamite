@@ -85,6 +85,7 @@ bool Engine::prepare_raster() {
     const auto base = "LEVELS/" + name + "/" + name;
     if (!ctx_.services.vfs->read_file(base + ".TAB", tables.table) ||
         !ctx_.services.vfs->read_file(base + ".SHD", tables.shade) ||
+        !ctx_.services.vfs->read_file(base + ".PAN", tables.panel_lookup) || tables.panel_lookup.size() != 65536 ||
         !ctx_.lisa.init_rasterizer_tables(320, 200)) {
         w.load_error = base + " raster tables";
         return false;

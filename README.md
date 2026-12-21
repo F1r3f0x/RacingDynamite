@@ -62,6 +62,7 @@ include lap times, position, RPM and speed. Use
 [live race sounds](docs/portable_cpp_plan.md#live-race-sounds).
 Use P or Escape to [pause a race](docs/portable_cpp_plan.md#local-pause-menu).
 Use `--intro` for the [six intro clips](docs/portable_cpp_plan.md#menu-intro-playback) with optional WAV recording.
+A [wave transition](docs/portable_cpp_plan.md#menu-and-race-transitions) closes the menu and reveals the race grid.
 The [car selector](docs/portable_cpp_plan.md#car-selection-models) renders three rotating models.
 [Pursue mode](docs/portable_cpp_plan.md#pursue-eliminations) eliminates the last driver on each lap.
 [Race results](docs/portable_cpp_plan.md#local-race-results) include track times and championship points.

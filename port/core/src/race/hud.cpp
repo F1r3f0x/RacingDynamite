@@ -132,7 +132,7 @@ bool Engine::draw_hud(std::size_t index, const gfx::LisaRasterContext& frame) {
     const int left = frame.clip.left, right = frame.clip.right + 1;
     if (!renderer.configure(pixels.data(), 320, 320, 200, 8) || !renderer.set_clip(left, 0, right, 200))
         return false;
-    renderer.set_render_lookup(w.raster.shade.data());
+    renderer.set_render_lookup(w.raster.panel_lookup.data());
     auto text = [&](int font, int x, int y, std::string_view label) {
         return ctx_.fonts.draw_text(ctx_.sprites, renderer, label, w.hud_fonts[font], x, y) == 1;
     };
