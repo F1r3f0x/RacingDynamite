@@ -1,3 +1,4 @@
+#include <rd/core/gfx/resource_c.h>
 #include <rd/core/formats/images.hpp>
 
 namespace rd::formats {
@@ -41,25 +42,11 @@ bool load_pic_image(std::span<const u8> data, PicImage& out) {
 }
 
 bool load_tga_indexed(std::span<const u8> data, TgaIndexedImage& out) {
-    if (data.size() < 18) {
-        return false;
-    }
-    BinaryReader br(data);
-    u8 id_len = 0, cmap_type = 0, cmap_bits = 0, bpp = 0;
-    u16 cmap_len = 0;
-    if (!br.read_u8(id_len) || !br.read_u8(cmap_type) || cmap_type != 1) {
-        return false;
-    }
-    if (!br.seek(5) || !br.read_u16_le(cmap_len) || !br.read_u8(cmap_bits)) {
-        return false;
-    }
-    if (!br.seek(12) || !br.read_u16_le(out.width) || !br.read_u16_le(out.height) ||
-        !br.read_u8(bpp) || bpp != 8) {
-        return false;
-    }
-    const std::size_t pixel_offset =
-        18u + static_cast<std::size_t>(id_len) +
-        static_cast<std::size_t>(cmap_len) * static_cast<std::size_t>(cmap_bits / 8u);
+    RdImageLayout layout{};
+    if (!rd_tga_layout(data.data(), data.size(), &layout)) return false;
+    out.width = u16(layout.width);
+    out.height = u16(layout.height);
+    const std::size_t pixel_offset = layout.offset;
     const std::size_t pixel_bytes = static_cast<std::size_t>(out.width) * out.height;
     if (pixel_offset > data.size() || pixel_bytes > data.size() - pixel_offset) {
         return false;

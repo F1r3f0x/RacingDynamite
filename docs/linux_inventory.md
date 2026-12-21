@@ -386,11 +386,27 @@ Require independent session comparisons before closing either phase.
 The surface and sprite methods replace much of the Windows dispatch table.
 The native tests cover individual operations. Compare clipping, transparent
 edges and font spacing again in complete pause and localized menu frames.
-Windows also contains a named primitive registry, a resource projection
-queue and a draw-list callback. No equivalent pipeline was found. Menu cars
-use Lisa with MENUCAR assets. Check indirect callers before implementing
-the older registry or treating its missing helpers as separate visible bugs.
-Mesh parsing and lightmap math alone do not cover resource baking.
+The [resource replay](../port/tests/replay_resources.py) compares 109 file
+requests through the Windows path builder and image loaders. It captures
+105 sprite payloads and their kind-1 parameter records at registration,
+then compares both ID lists across the 50- and 100-entry boundaries.
+The file service, allocator and registration callbacks are supplied by the
+test. Linux rejects truncated pixel data and paths exceeding the Windows
+buffer, and releases empty files. The live menu shares path construction
+but retains its PIC decoder. The legacy mesh loader sign-extends each byte
+of the dimensions independently. Indexed TGA pixel offsets use the total
+palette bit count divided by eight.
+
+The [name replay](../port/tests/replay_resource_names.py) compares 94 full
+table snapshots, including duplicate keys, signed name bytes, wrapped
+collisions and nested growth. Windows increments the count on reinsertion.
+After adding and removing 40 names the table has 256 slots, zero live IDs
+and a counter of 65. Linux now uses the same C routines.
+
+[ImageResources](../port/core/src/gfx/image_resources.cpp) supports image
+and named IDs within one import. The general named primitive registry,
+mesh integration, resource projection queue, draw-list callback and resource
+baking remain open. Menu cars use Lisa with MENUCAR assets.
 
 ## Input and sound
 

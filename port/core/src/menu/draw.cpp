@@ -1,3 +1,4 @@
+#include <rd/core/gfx/image_resources.hpp>
 #include "labels.hpp"
 #include "../race/shade_c.h"
 #include <algorithm>
@@ -19,7 +20,7 @@ bool load_menu(EngineContext& ctx) {
     std::vector<u8> data;
     auto read = [&](std::string name) {
         ctx.world.load_error = "BALTAZAR/DATA/" + name;
-        return fs.read_file(ctx.world.load_error, data);
+        return gfx::read_resource(fs, "BALTAZAR/DATA/", name.c_str(), data);
     };
     auto pic = [&](const char* name, int width, int height, std::vector<u8>& target) {
         formats::PicImage image;

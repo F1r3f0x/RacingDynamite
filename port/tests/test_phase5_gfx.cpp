@@ -1,8 +1,12 @@
 #include <array>
+#include <iostream>
+#include <rd/core/gfx/image_resources.hpp>
+#include <rd/core/gfx/resource_c.h>
 #include <cassert>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <filesystem>
 #include <headless_backend.hpp>
@@ -329,7 +333,8 @@ void test_sprite_atlas(const std::filesystem::path& data_root) {
         const std::string name = "TEX_" + std::to_string(i);
         table.insert(hash_resource_name(name), i);
     }
-    assert(table.capacity() > 16u && table.count() == 40u);
+    // Windows increments the count again on each rehash. See replay_resource_names.py.
+    assert(table.capacity() == 256u && table.count() == 105u);
     for (i32 i = 1; i <= 40; ++i) {
         const std::string name = "TEX_" + std::to_string(i);
         assert(table.find(hash_resource_name(name)) == i);
@@ -338,7 +343,9 @@ void test_sprite_atlas(const std::filesystem::path& data_root) {
         const std::string name = "TEX_" + std::to_string(i);
         table.remove(hash_resource_name(name), i);
     }
-    assert(table.count() == 0u && table.capacity() == 16u);
+    assert(table.count() == 65u && table.capacity() == 256u);
+    for (i32 i = 1; i <= 40; ++i)
+        assert(table.find_name("TEX_" + std::to_string(i)) == 0);
 
     // RGB24 -> RGB565.
     const u8 rgb24[6] = {255, 0, 0, 0, 255, 0};
@@ -616,7 +623,75 @@ int dump_color() {
 
 } // namespace
 
+static int dump_pairs() {
+    RdNamePairs table{};
+    std::string op, hex;
+    int id;
+    while (std::cin >> op >> hex >> id) {
+        std::string name;
+        if (hex != "-")
+            for (size_t i = 0; i < hex.size(); i += 2)
+                name.push_back(char(std::stoul(hex.substr(i, 2), nullptr, 16)));
+        const auto key = rd::gfx::hash_resource_name(name);
+        if (op == "init") {
+            std::free(table.storage);
+            if (!rd_pairs_init(&table)) return 1;
+        } else if (!table.storage) return 1;
+        else if (op == "add") rd_pairs_insert(key, id, &table);
+        else if (op == "remove") rd_pairs_remove(key, id, &table);
+        else if (op == "shrink" && table.limit > 15) rd_pairs_shrink(&table);
+        else if (op != "find") return 1;
+        uint32_t index = ~0u;
+        const auto result = rd_pairs_find(key, &table, &index);
+        if (rd_pairs_named(name.data(), name.size(), &table) != result) return 1;
+        const uint32_t fields[] = {key, uint32_t(result), table.opaque_prefix[0], table.opaque_prefix[1],
+                                   table.limit, index};
+        std::cout.write(reinterpret_cast<const char*>(fields), sizeof(fields));
+        std::cout.write(reinterpret_cast<const char*>(table.storage), table.opaque_prefix[0] * 8);
+    }
+    std::free(table.storage);
+    return 0;
+}
+
+static int dump_resources(const char* root) {
+    rd::headless::PosixCaseInsensitiveVfs files(root);
+    rd::gfx::ImageResources resources;
+    auto write = [](const void* p, size_t bytes) {
+        std::cout.write(static_cast<const char*>(p), bytes);
+    };
+    std::string type, name;
+    while (std::cin >> type >> name) {
+        const auto hash = rd::gfx::hash_resource_name(name);
+        write(&hash, 4);
+        const bool tga = type == "tga";
+        using Format = rd::gfx::ImageResources::Format;
+        const auto id = resources.load(files, "ART\\", name.c_str(), tga ? Format::tga : Format::legacy);
+        write(&id, 4);
+        if (!id) continue;
+        const auto* words = resources.packet(id);
+        if (!words || resources.find(name) != id) return 1;
+        const auto* image = resources.image((*words)[2]);
+        if (!image || image->name != name) return 1;
+        write(words->data(), 16);
+        write(&image->width, 4);
+        write(&image->height, 4);
+        auto* pixels = image->atlas_page
+            ? image->atlas_page + 256 * image->atlas_v + image->atlas_u
+            : image->standalone_pixels.data();
+        for (int y = 0; y < image->height; ++y)
+            write(pixels + y * image->stride, image->width);
+    }
+    for (auto ids : {resources.named_ids(), resources.image_ids()}) {
+        const auto count = rd::u32(ids.size());
+        write(&count, 4);
+        if (count) write(ids.data(), ids.size_bytes());
+    }
+    return 0;
+}
+
 int main(int argc, char** argv) {
+    if (argc == 2 && std::string_view(argv[1]) == "--pairs") return dump_pairs();
+    if (argc == 3 && std::string_view(argv[1]) == "--resources") return dump_resources(argv[2]);
     if (argc == 2 && std::string_view(argv[1]) == "--color") return dump_color();
     const auto data_root = find_assets_root();
     assert(!data_root.empty() && "build/port-assets/data not found");

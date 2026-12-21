@@ -350,13 +350,13 @@ REVIEWS = {
     'Gfx_AddSpritePackingPage': ('partial', 'gfx/sprite_atlas.cpp', 'test_phase5_gfx.cpp'),
     'Gfx_FindSpritePackingGap': ('partial', 'gfx/sprite_atlas.cpp', 'test_phase5_gfx.cpp'),
     'Gfx_ReleaseSpritePackingStorage': ('partial', 'gfx/sprite_atlas.cpp', 'test_phase5_gfx.cpp'),
-    'Gfx_HashResourceName': ('partial', 'gfx/sprite_atlas.cpp', 'test_phase5_gfx.cpp'),
-    'Gfx_FindNamePair': ('partial', 'gfx/sprite_atlas.cpp', 'test_phase5_gfx.cpp'),
-    'Gfx_RemoveNamePair': ('partial', 'gfx/sprite_atlas.cpp', 'test_phase5_gfx.cpp'),
-    'Gfx_InsertNamePair': ('partial', 'gfx/sprite_atlas.cpp', 'test_phase5_gfx.cpp'),
-    'Gfx_GrowNamePairs': ('partial', 'gfx/sprite_atlas.cpp', 'test_phase5_gfx.cpp'),
-    'Gfx_ShrinkNamePairs': ('partial', 'gfx/sprite_atlas.cpp', 'test_phase5_gfx.cpp'),
-    'Gfx_InitPairStorageControl': ('partial', 'gfx/sprite_atlas.cpp', 'test_phase5_gfx.cpp'),
+    'Gfx_HashResourceName': ('verified', 'port/resource_c.py', 'resource_names test_phase5_gfx.cpp'),
+    'Gfx_FindNamePair': ('verified', 'port/resource_c.py', 'resource_names test_phase5_gfx.cpp'),
+    'Gfx_RemoveNamePair': ('verified', 'port/resource_c.py', 'resource_names test_phase5_gfx.cpp'),
+    'Gfx_InsertNamePair': ('verified', 'port/resource_c.py', 'resource_names test_phase5_gfx.cpp'),
+    'Gfx_GrowNamePairs': ('verified', 'port/resource_c.py', 'resource_names test_phase5_gfx.cpp'),
+    'Gfx_ShrinkNamePairs': ('verified', 'port/resource_c.py', 'resource_names test_phase5_gfx.cpp'),
+    'Gfx_InitPairStorageControl': ('verified', 'port/resource_c.py', 'resource_names test_phase5_gfx.cpp'),
     'Gfx_BuildResourceColorCube': ('partial', 'gfx/sprite_atlas.cpp', 'test_phase5_gfx.cpp'),
     'Gfx_InitResourceSquares': ('partial', 'gfx/sprite_atlas.cpp', 'test_phase5_gfx.cpp'),
     'Gfx_FindNearestResourceColor': ('partial', 'gfx/sprite_atlas.cpp', 'test_phase5_gfx.cpp'),
@@ -364,8 +364,8 @@ REVIEWS = {
     'Gfx_LoadMeshFile': ('partial', 'formats/menu_3d_formats.cpp', 'test_phase4_formats.cpp'),
     'Gfx_LoadMeshByFormat': ('partial', 'formats/menu_3d_formats.cpp', 'test_phase4_formats.cpp'),
     'Gfx_LoadLegacyBinaryMesh': ('partial', 'formats/menu_3d_formats.cpp', 'test_phase4_formats.cpp'),
-    'Gfx_LoadTgaImageResource': ('partial', 'formats/images.cpp', 'test_phase4_formats.cpp'),
-    'Gfx_LoadFileBuffer': ('unverified', 'foundation/vfs_file.cpp', ''),
+    'Gfx_LoadTgaImageResource': ('partial', 'gfx/image_resources.cpp', 'resources pages test_phase4_formats.cpp'),
+    'Gfx_LoadFileBuffer': ('partial', 'gfx/image_resources.cpp', 'resources pages test_phase4_formats.cpp'),
     'Gfx_BakeResourceLightmaps': ('missing', 'math/lightmap.cpp', ''),
     'Gfx_DrawResourceScene': ('missing', 'gfx/renderer_2d.cpp', ''),
     'Gfx_DrawResourceInstance': ('missing', 'gfx/renderer_2d.cpp', ''),
@@ -414,7 +414,7 @@ REVIEWS = {
     'Gfx_TickNamedPrimitivePrefix': ('missing', 'gfx/sprite_atlas.cpp', ''),
     'Gfx_InitNamedPrimitiveDefault': ('missing', 'gfx/sprite_atlas.cpp', ''),
     'Gfx_CopyNamedPrimitiveByStem': ('missing', 'gfx/sprite_atlas.cpp', ''),
-    'Gfx_FindNamedResource': ('missing', 'gfx/sprite_atlas.cpp', ''),
+    'Gfx_FindNamedResource': ('verified', 'port/resource_c.py', 'resource_names test_phase5_gfx.cpp'),
     'Gfx_CopyNamedPrimitiveDefault': ('missing', 'gfx/sprite_atlas.cpp', ''),
     'Gfx_CopyNamedPrimitiveDescriptor': ('missing', 'gfx/sprite_atlas.cpp', ''),
     'Gfx_CopyPrimitiveParameters': ('missing', 'gfx/sprite_atlas.cpp', ''),
@@ -426,15 +426,15 @@ REVIEWS = {
     'Gfx_AllocAlignedBytes': ('missing', 'gfx/sprite_atlas.cpp', ''),
     'Gfx_FreeAlignedBytes': ('missing', 'gfx/sprite_atlas.cpp', ''),
     'Gfx_TransformMeshSecondaryResources': ('missing', 'gfx/sprite_atlas.cpp', ''),
-    'Gfx_LoadLegacyImageResource': ('missing', 'gfx/sprite_atlas.cpp', ''),
-    'Gfx_InitResourceLists': ('missing', 'gfx/sprite_atlas.cpp', ''),
-    'Gfx_FreeResourceLists': ('missing', 'gfx/sprite_atlas.cpp', ''),
+    'Gfx_LoadLegacyImageResource': ('partial', 'gfx/image_resources.cpp', 'resources pages test_phase4_formats.cpp'),
+    'Gfx_InitResourceLists': ('verified', 'port/resource_c.py', 'resources'),
+    'Gfx_FreeResourceLists': ('verified', 'port/resource_c.py', 'resources'),
     'Gfx_ResourceNoopTwoArg': ('missing', 'gfx/sprite_atlas.cpp', ''),
     'Gfx_FindOrAllocKeyedRecord': ('missing', 'gfx/sprite_atlas.cpp', ''),
     'Gfx_FindKeyedRecord': ('missing', 'gfx/sprite_atlas.cpp', ''),
     'Gfx_FreeTrackedBytes': ('missing', 'gfx/sprite_atlas.cpp', ''),
     'Gfx_NextOccupiedResourceId': ('missing', 'gfx/sprite_atlas.cpp', ''),
-    'Gfx_AppendResourceId': ('missing', 'gfx/sprite_atlas.cpp', ''),
+    'Gfx_AppendResourceId': ('verified', 'port/resource_c.py', 'resources'),
     'Lisa_InitEngineMemory': ('partial', 'gfx/lisa/lisa_grid.cpp', 'scene test_phase5b_lisa3d.cpp'),
     'Lisa_FreeEngineMemory': ('partial', 'gfx/lisa/lisa_grid.cpp', 'scene test_phase5b_lisa3d.cpp'),
     'Lisa_InitSpatialGrid': ('partial', 'gfx/lisa/lisa_grid.cpp', 'scene test_phase5b_lisa3d.cpp'),
@@ -813,6 +813,7 @@ def inventory():
     from port.obstacle_math import FUNCTIONS as obstacle_math
     from port.ghost_capture import FUNCTIONS as ghost_capture
     from port.menu_session import FUNCTIONS as session
+    from port.resource_c import FUNCTIONS as resources
     from port.cd_transport import FUNCTIONS as cd_transport
     from port.lightmap_c import FUNCTIONS as lightmap
     from port.menu_script import FUNCTIONS as script
@@ -826,7 +827,7 @@ def inventory():
     extracted = preview.union({'Menu_PlaySound', 'Race_DrawPlayerHud', 'Race_InitHudAssets',
                                'Race_UpdateVehicleVisualEffects', 'Race_UpdateResultsUi', 'Race_DrawSpeedometer',
                                'Race_RenderViewportFrame', 'Race_ResetState'},
-                              session, script, cd_transport, lightmap, keyboard, banks, clocks, transitions,
+                              session, script, resources, cd_transport, lightmap, keyboard, banks, clocks, transitions,
                               menu_panels, ghost_capture, obstacle_math, weather_c, pause_c)
     cmake = (ROOT / 'port/CMakeLists.txt').read_text()
     cmake_owners = re.findall(r'^\s*\.\./decomp/src/(\w+)\.c$', cmake, re.M)

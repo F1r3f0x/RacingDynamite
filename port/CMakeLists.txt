@@ -93,6 +93,11 @@ add_custom_command(OUTPUT font_scan.c
         "${CMAKE_CURRENT_SOURCE_DIR}/../decomp/src/font.c" "${CMAKE_CURRENT_SOURCE_DIR}/../decomp/src/menu.c"
         "${CMAKE_CURRENT_BINARY_DIR}/font_scan.c"
     DEPENDS font_scan.py ../decomp/src/font.c ../decomp/src/menu.c VERBATIM)
+add_custom_command(OUTPUT resource_c.c
+    COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/resource_c.py"
+        "${CMAKE_CURRENT_SOURCE_DIR}/../decomp/src/graphics_resources.c"
+        "${CMAKE_CURRENT_SOURCE_DIR}/../decomp/src/graphics_id_list.c" "${CMAKE_CURRENT_BINARY_DIR}/resource_c.c"
+    DEPENDS resource_c.py ../decomp/src/graphics_resources.c ../decomp/src/graphics_id_list.c VERBATIM)
 add_custom_command(OUTPUT cd_transport.c
     COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/cd_transport.py"
         "${CMAKE_CURRENT_SOURCE_DIR}/../decomp/src/audio.c" "${CMAKE_CURRENT_BINARY_DIR}/cd_transport.c"
@@ -106,6 +111,7 @@ set_source_files_properties(core/src/audio/sample_banks.cpp PROPERTIES
 add_library(rd_core STATIC
     sample_banks.inc
     cd_transport.c
+    resource_c.c
     core/src/audio/sample_banks.cpp
     menu_transition.c
     hud_motion.c
@@ -198,6 +204,7 @@ add_library(rd_core STATIC
     core/src/gfx/font_system.cpp
     core/src/gfx/renderer_2d.cpp
     core/src/gfx/sprite_atlas.cpp
+    core/src/gfx/image_resources.cpp
     core/src/gfx/surface_system.cpp
 )
 # Keep the VC4.2 compatibility headers out of the C++ standard library.

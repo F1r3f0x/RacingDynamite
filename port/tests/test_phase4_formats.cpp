@@ -286,6 +286,17 @@ void test_synthetic_formats() {
     rd::formats::TgaIndexedImage tga_in{};
     assert(rd::formats::load_tga_indexed(tga, tga_in) && tga_in.width == 2 && tga_in.pixels[1] == 1);
 
+    // Seven 15-bit entries occupy 13 bytes in the Windows image loader.
+    std::vector<rd::u8> packed(18 + 13 + 1);
+    packed[1] = packed[12] = packed[14] = 1;
+    packed[5] = 7;
+    packed[7] = 15;
+    packed[16] = 8;
+    packed.back() = 42;
+    assert(rd::formats::load_tga_indexed(packed, tga_in) && tga_in.pixels[0] == 42);
+    packed.pop_back();
+    assert(!rd::formats::load_tga_indexed(packed, tga_in));
+
     // Wire packet sizes.
     assert(rd::formats::packet_wire_size(5) == 198);
     assert(rd::formats::packet_wire_size(6) == 244);

@@ -1,3 +1,5 @@
+#include <cstdlib>
+#include <new>
 #include <algorithm>
 #include <cstring>
 #include <rd/core/gfx/sprite_atlas.hpp>
@@ -466,147 +468,37 @@ std::size_t SpriteAtlas::non_empty_bucket_count() const noexcept {
 }
 
 u32 hash_resource_name(std::string_view name) noexcept {
-    u32 hash = 0;
-    std::size_t i = 0;
-    while (i < name.size()) {
-        i8 sym = static_cast<i8>(name[i]);
-        if (sym == 0) return hash;
-        hash = ((hash << 8) + hash) + static_cast<u32>(static_cast<i32>(sym));
-        ++i;
-        if (i >= name.size()) return hash;
+    return rd_resource_hash(name.data(), name.size());
+}
 
-        sym = static_cast<i8>(name[i]);
-        if (sym == 0) return hash;
-        hash = ((hash << 8) + hash) + static_cast<u32>(static_cast<i32>(sym));
-        ++i;
-        if (i >= name.size()) return hash;
-
-        sym = static_cast<i8>(name[i]);
-        if (sym == 0) return hash;
-        hash = ((hash << 5) + hash) + static_cast<u32>(static_cast<i32>(sym)) + 1u;
-        ++i;
-    }
-    return hash;
+NamePairTable::~NamePairTable() {
+    std::free(control_.storage);
 }
 
 void NamePairTable::init() {
-    capacity_ = 16u;
-    count_ = 0u;
-    mask_ = 15u;
-    storage_.assign(capacity_, Pair{});
-}
-
-void NamePairTable::reinsert_raw(u32 key, i32 id) {
-    u32 index = key & mask_;
-    while (storage_[index].id != 0u) {
-        index = (index + 1u) & mask_;
-    }
-    storage_[index].key = key;
-    storage_[index].id = static_cast<u32>(id);
-}
-
-void NamePairTable::grow() {
-    std::vector<Pair> old = std::move(storage_);
-    const u32 new_cap = capacity_ * 2u;
-    storage_.assign(new_cap, Pair{});
-    capacity_ = new_cap;
-    mask_ = new_cap - 1u;
-    for (const Pair& p : old) {
-        if (p.id != 0u) {
-            reinsert_raw(p.key, static_cast<i32>(p.id));
-        }
-    }
-}
-
-void NamePairTable::shrink() {
-    std::vector<Pair> old = std::move(storage_);
-    const u32 new_cap = capacity_ / 2u;
-    storage_.assign(new_cap, Pair{});
-    capacity_ = new_cap;
-    mask_ = new_cap - 1u;
-    for (const Pair& p : old) {
-        if (p.id != 0u) {
-            reinsert_raw(p.key, static_cast<i32>(p.id));
-        }
-    }
+    RdNamePairs next{};
+    if (!rd_pairs_init(&next)) throw std::bad_alloc();
+    std::free(control_.storage);
+    control_ = next;
 }
 
 void NamePairTable::insert(u32 key, i32 id) {
-    if (capacity_ == 0u) {
-        init();
-    }
-    u32 index = key & mask_;
-    while (storage_[index].id != 0u) {
-        index = (index + 1u) & mask_;
-    }
-    storage_[index].key = key;
-    storage_[index].id = static_cast<u32>(id);
-    ++count_;
-    if (count_ * 2u > capacity_) {
-        grow();
-    }
+    if (!control_.storage) init();
+    rd_pairs_insert(key, id, &control_);
+    if (control_.failed) throw std::bad_alloc();
 }
 
 void NamePairTable::remove(u32 key, i32 id) {
-    if (capacity_ == 0u) {
-        return;
-    }
-    u32 index = key & mask_;
-    u32 gap = 0xFFFFFFFFu;
-    u32 probes = 0u;
-    while (probes < capacity_ && storage_[index].id != 0u) {
-        if (storage_[index].id == static_cast<u32>(id)) {
-            storage_[index].id = 0u;
-            storage_[index].key = 0u;
-            --count_;
-            gap = index;
-            break;
-        }
-        index = (index + 1u) & mask_;
-        ++probes;
-    }
-
-    if (gap != 0xFFFFFFFFu) {
-        // Linear-probe backward-shift deletion keeping all remaining entries reachable.
-        u32 slot = (gap + 1u) & mask_;
-        while (storage_[slot].id != 0u) {
-            const u32 home = storage_[slot].key & mask_;
-            const bool between = (gap <= slot)
-                ? (home > gap && home <= slot)
-                : (home > gap || home <= slot);
-            if (!between) {
-                storage_[gap] = storage_[slot];
-                storage_[slot] = Pair{};
-                gap = slot;
-            }
-            slot = (slot + 1u) & mask_;
-        }
-    }
-
-    if (capacity_ > 16u && count_ * 8u < capacity_) {
-        shrink();
-    }
+    if (control_.storage) rd_pairs_remove(key, id, &control_);
 }
 
 i32 NamePairTable::find(u32 key, u32* out_index) const noexcept {
-    if (capacity_ == 0u) {
-        return 0;
-    }
-    u32 index = key & mask_;
-    for (u32 probes = 0u; probes < capacity_; ++probes) {
-        const Pair& p = storage_[index];
-        if (p.id == 0u) {
-            return 0;
-        }
-        if (p.key == key) {
-            if (out_index != nullptr) {
-                *out_index = index;
-            }
-            return static_cast<i32>(p.id);
-        }
-        index = (index + 1u) & mask_;
-    }
-    return 0;
+    u32 ignored;
+    return control_.storage ? rd_pairs_find(key, &control_, out_index ? out_index : &ignored) : 0;
+}
+
+i32 NamePairTable::find_name(std::string_view name) const noexcept {
+    return control_.storage ? rd_pairs_named(name.data(), name.size(), &control_) : 0;
 }
 
 void convert_rgb24_to_565(const u8* src, i32 width, i32 height, i32 src_pitch,

@@ -4,6 +4,7 @@
 #include <array>
 #include <memory>
 #include <rd/core/types.hpp>
+#include <rd/core/gfx/resource_c.h>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -127,28 +128,23 @@ u32 hash_resource_name(std::string_view name) noexcept;
 // Open-addressed hash table mirroring GfxPairStorageControl operations.
 class NamePairTable {
 public:
+    NamePairTable() = default;
+    ~NamePairTable();
+    NamePairTable(const NamePairTable&) = delete;
+    NamePairTable& operator=(const NamePairTable&) = delete;
     void init();
     void insert(u32 key, i32 id);
     void remove(u32 key, i32 id);
     i32 find(u32 key, u32* out_index = nullptr) const noexcept;
+    i32 find_name(std::string_view name) const noexcept;
 
-    u32 capacity() const noexcept { return capacity_; }
-    u32 count() const noexcept { return count_; }
+    u32 capacity() const noexcept { return control_.opaque_prefix[0]; }
+    // The Windows counter includes reinsertions during table resizing.
+    u32 count() const noexcept { return control_.opaque_prefix[1]; }
 
 private:
-    struct Pair {
-        u32 key = 0;
-        u32 id = 0;
-    };
+    RdNamePairs control_{};
 
-    void grow();
-    void shrink();
-    void reinsert_raw(u32 key, i32 id);
-
-    u32 capacity_ = 0;
-    u32 count_ = 0;
-    u32 mask_ = 0;
-    std::vector<Pair> storage_;
 };
 
 // RGB24 -> RGB565 conversion (Gfx_ConvertRgb24To565 @ 0x00463C60).
