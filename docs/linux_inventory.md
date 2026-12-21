@@ -83,6 +83,15 @@ belongs to the world. The [weather](../port/tests/replay_weather.py),
 [environment](../port/tests/replay_environment.py) and
 [skid](../port/tests/replay_skids.py) comparisons exercise those call sites.
 
+## Lisa 3D rendering
+
+The Linux renderer combines packet variants and edge walkers. The scene and
+Lisa replays sample fixed cameras across seven courses. They leave other
+camera poses, clipping boundaries and packet combinations open. The native
+dispatcher has no explicit transformed quad path. Check whether live scenes
+emit this command. The version banner, memory touch and two zero stubs have
+no identified gameplay effect.
+
 ## Behavior review
 
 Record individual reviews in [REVIEWS](../tools/linux_inventory.py). Use
