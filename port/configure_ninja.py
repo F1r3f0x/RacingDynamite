@@ -9,6 +9,7 @@ PORT_ROOT = Path(__file__).resolve().parent
 
 CORE_SRCS = [
     'core/src/context.cpp',
+    'core/src/input/input.cpp',
     'core/src/audio/mixer.cpp',
     'core/src/engine.cpp',
     'core/src/foundation/chunk_reader.cpp',
@@ -55,6 +56,7 @@ TEST_SRCS = [
     'tests/test_phase5b_lisa3d.cpp',
     'tests/test_phase5b_raster.cpp',
     'tests/test_phase6_audio.cpp',
+    'tests/test_phase6_input.cpp',
 ]
 
 COMMON_FLAGS = [
@@ -135,8 +137,9 @@ def write_ninja(build_dir, *, cxx, sanitizers=True, out_arch_flags=None):
     lines.append(f'build rd_phase5_tests: link {obj_name(TEST_SRCS[2])} librd_backend_headless.a librd_core.a')
     lines.append(f'build rd_phase5b_tests: link {obj_name(TEST_SRCS[3])} librd_backend_headless.a librd_core.a')
     lines.append(f'build rd_raster_tests: link {obj_name(TEST_SRCS[4])} librd_backend_headless.a librd_core.a')
+    lines.append(f'build rd_input_tests: link {obj_name(TEST_SRCS[6])} librd_backend_headless.a librd_core.a')
     lines.append(f'build rd_audio_tests: link {obj_name(TEST_SRCS[5])} librd_backend_headless.a librd_core.a')
-    lines.append('default rd_headless rd_core_tests rd_phase4_tests rd_phase5_tests rd_phase5b_tests rd_raster_tests rd_audio_tests')
+    lines.append('default rd_headless rd_core_tests rd_phase4_tests rd_phase5_tests rd_phase5b_tests rd_raster_tests rd_audio_tests rd_input_tests')
     lines.append('')
 
     ninja_file = build_dir / 'build.ninja'

@@ -107,6 +107,7 @@ bool Engine::init() {
     if (ctx_.services.clock) {
         ctx_.platform.last_frame_time_ms = static_cast<u32>(ctx_.services.clock->monotonic_ms());
     }
+    ctx_.input = input::InputState{ctx_.platform.last_frame_time_ms};
     // Mirror IGN_WIN.EXE startup sequence: enter init state, switch to 320x200x8, probe CD TOC.
     ctx_.platform.init_guard = 1;
     ctx_.game.main_state = 2;
@@ -134,7 +135,7 @@ bool Engine::tick() {
         ctx_.platform.last_frame_time_ms = static_cast<u32>(ctx_.services.clock->monotonic_ms());
     }
     if (ctx_.services.input) {
-        ctx_.services.input->poll();
+        ctx_.input.poll(*ctx_.services.input, ctx_.platform.last_frame_time_ms);
         if (ctx_.services.input->quit_requested()) {
             ctx_.platform.native_stage = 2;
             return false;
@@ -166,6 +167,7 @@ void Engine::mix_audio(std::span<i16> interleaved_stereo) {
 }
 
 void Engine::shutdown() {
+    ctx_.input = input::InputState{};
     ctx_.mixer = audio::AudioEngine{};
     stop_cd();
     ctx_.platform.native_stage = 2;

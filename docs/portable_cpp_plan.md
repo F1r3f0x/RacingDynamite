@@ -314,6 +314,33 @@ device rates uses linear interpolation and mixes with effects using signed
 saturation. The disc comparison covers native-rate output. Live Windows MCI
 timing and physical device playback remain unverified.
 
+#### Keyboard replay and joystick controls
+
+Each engine tick supplies the low 32 bits of the frame clock to
+[InputState](../port/core/src/input/input.cpp). Held keys accumulate time
+before the next 32 buffered events. The Windows startup calls omit both
+timing arguments, so the portable defaults are a 400 ms delay and a 50 ms
+interval. The first repeat occurs at 450 ms. Use `set_repeat` to override
+both values after engine initialization.
+
+```sh
+python ../run-build-scratch.py -- sh -ec 'python port/configure_ninja.py --cxx clang++ && ninja -C port/build-san rd_input_tests && port/build-san/rd_input_tests && uv run --frozen python -B port/tests/replay_input.py'
+```
+
+The [replay](../port/tests/replay_input.py) supplies a simulated DirectInput
+device to the original Windows poll routine. Each of four timing profiles
+covers 23 frames. It compares all 256 held flags, press edges, repeat events
+and counters plus the 64 bytes of mirrored character history. Cases include
+clock wrap, same-frame release, duplicate presses and overflowing a batch.
+This exercises successful device reads only.
+
+The headless source accepts queued scan codes and two normalized devices.
+The portable adapter combines brake minus throttle into one signed Y axis
+and uses the HAL button mask. Unit tests cover split-screen routing,
+cosine steering, automatic acceleration and the manual gear latch. Windows
+joystick replay, menu navigation, race control effects and automatic shifting
+remain open for Phase 7. Physical device acquisition belongs to the SDL backend.
+
 ### Phase 7 — Menus, Track Loading & Full Race Simulation (Milestone 1A: Headless Core)
 - Port `game_state`, `menu` (including `.CDP` video decoder and explicit `MenuState::numeric_cache`), `track_placements`, `track_spline_load`, `pos_animation`, `weather_init`, all 30 `race_*` modules, `.GST` ghost load/save, and the inverted main loop (`NullNetworkTransport` for offline play).
 - **Exit Gate**: `rd_headless` boots `build/port-assets/`, navigates menus, runs full races, replays original `.GST` ghosts, and passes `port_trace.py diff` + [`tools/port_ghost_diff.py`](../tools/port_ghost_diff.py) with zero ASan/UBSan findings.

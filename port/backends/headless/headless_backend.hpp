@@ -2,6 +2,7 @@
 #define RD_BACKEND_HEADLESS_HPP
 
 #include <array>
+#include <deque>
 #include <filesystem>
 #include <memory>
 #include <rd/core/context.hpp>
@@ -52,14 +53,29 @@ private:
 class HeadlessInputSource final : public hal::IInputSource {
 public:
     void poll() override {}
-    bool pop_key_event(hal::KeyEvent&) override { return false; }
-    bool is_key_held(u8) const noexcept override { return false; }
-    hal::AnalogAxes axes(u32) const noexcept override { return {}; }
+    void push_key(hal::KeyEvent event) { events_.push_back(event); }
+    bool pop_key_event(hal::KeyEvent& event) override {
+        if (events_.empty()) return false;
+        event = events_.front();
+        events_.pop_front();
+        held_[event.pc_scancode] = event.pressed;
+        return true;
+    }
+    bool is_key_held(u8 scan) const noexcept override { return held_[scan]; }
+    void set_axes(u32 device, hal::AnalogAxes axes) {
+        if (device < axes_.size()) axes_[device] = axes;
+    }
+    hal::AnalogAxes axes(u32 device) const noexcept override {
+        return device < axes_.size() ? axes_[device] : hal::AnalogAxes{};
+    }
     bool quit_requested() const noexcept override { return quit_; }
 
     void request_quit() noexcept { quit_ = true; }
 
 private:
+    std::deque<hal::KeyEvent> events_;
+    std::array<bool, 256> held_{};
+    std::array<hal::AnalogAxes, 2> axes_{};
     bool quit_ = false;
 };
 

@@ -12,6 +12,7 @@
 #include <rd/core/hal/audio.hpp>
 #include <rd/core/hal/clock.hpp>
 #include <rd/core/hal/input.hpp>
+#include <rd/core/input/input.hpp>
 #include <rd/core/hal/network.hpp>
 #include <rd/core/hal/vfs.hpp>
 #include <rd/core/hal/video.hpp>
@@ -190,6 +191,7 @@ struct PlatformServices {
 };
 
 struct EngineContext {
+    input::InputState input{};
     PlatformServices services{};
     PlatformState platform{};
     GameCoreState game{};
