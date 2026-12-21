@@ -6,7 +6,7 @@ import subprocess
 import tempfile
 import wave
 
-from replay_driving import BINARY, ROOT, ENTER, DOWN, RIGHT
+from replay_driving import profile, BINARY, ROOT, ENTER, DOWN, RIGHT
 from replay_race_start import TRACKS
 
 
@@ -18,6 +18,8 @@ def race(folder, track, championship=False):
             [ENTER, ENTER, DOWN, ENTER, RIGHT, ENTER] + [DOWN]*track + [ENTER])
     args = [BINARY, '--assets', ROOT/'build/port-assets', '--auto-drive', '--until-results',
             '--trace-out', trace, '--frame-out', frame]
+    if track >= 5:
+        args.extend(profile(folder, track - 4))
     if championship:
         args.extend(['--wav-out', audio])
     for key in keys:

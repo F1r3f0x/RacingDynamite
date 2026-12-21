@@ -341,6 +341,9 @@ cosine steering, automatic acceleration and the manual gear latch. The [race rep
 Joystick menu navigation remains open. Physical device acquisition belongs to the SDL backend.
 
 ### Phase 7 — Menus, Track Loading & Full Race Simulation (Milestone 1A: Headless Core)
+
+**Reopened.** Track missing behavior and comparisons in the [Linux inventory](linux_inventory.md).
+
 - Port `game_state`, `menu` (including `.CDP` video decoder and explicit `MenuState::numeric_cache`), `track_placements`, `track_spline_load`, `pos_animation`, `weather_init`, all 30 `race_*` modules, `.GST` ghost load/save, and the inverted main loop (`NullNetworkTransport` for offline play).
 - **Exit Gate**: `rd_headless` boots `build/port-assets/`, navigates menus, runs full races, replays original `.GST` ghosts, and passes `port_trace.py diff` + [`tools/port_ghost_diff.py`](../tools/port_ghost_diff.py) with zero ASan/UBSan findings.
 
@@ -1460,8 +1463,9 @@ Windows dispatcher at `0x420eb0`. It checks held keys, navigation, music
 mode and prompts. Additional runs spend all three championship credits,
 quit, reenter the race, and restart a live time trial six times. Each
 restart preserves the opponent and discards the interrupted recording.
-The overlay uses the original font assets with a simplified background,
-credit count and confirmation text. Network pause and results-screen
+The [overlay](../port/core/src/race/pause.cpp) sizes shaded panels and credit
+icons using [Windows label widths and offsets](../decomp/src/race.c#L1451).
+Confirmation layout and full pixel comparisons remain open. Network pause and results-screen
 restrictions remain open.
 
 #### Menu intro playback
@@ -1521,7 +1525,13 @@ drawing commands. The player loads the eight texture banks in Windows
 order and uses CANADA.SHD and a transparent lookup page for compositing.
 It keeps the indexed background separate from the logo, labels and car
 models. At 17 frames per second it retains the fractional time and advances
-at most one frame per update. Best Times still clears to black.
+at most one frame per update. The [Windows table](../decomp/src/menu.c#L13034) maps slot 21 to the flags.
+Only that page [clears to black](../decomp/src/menu.c#L14598) without advancing
+the backdrop. Best Times uses the moving scene. The [course mask](../decomp/src/menu.c#L14528)
+allows five, six and seven courses at unlocked tiers zero, one and two or higher.
+The page replay checks both directions. Later races use seeded unlocks.
+The [name comparison](../port/tests/replay_menu.py) checks Enter and Escape
+against the original editor for both players.
 
 The [backdrop replay](../port/tests/replay_backdrop.py) reconstructs the
 source descriptors and feeds them to the original Windows packet builder
@@ -1816,6 +1826,9 @@ python ../run-build-scratch.py -- sh -ec '
 ```
 
 ### Phase 8 — Native Linux SDL3 Backend (Milestone 1B: Playable 1:1 Linux Port)
+
+**Reopened.** Track missing behavior and comparisons in the [Linux inventory](linux_inventory.md).
+
 - Implement `port/backends/sdl3` and `port/apps/racing_dynamite` targeting host SDL3 (`3.4.22`):
   - Streaming texture converting 8-bit indexed framebuffer + 256-entry RGB palette to `RGBA32` with aspect-correct `4:3` scaling (`320x200` and `640x480`).
   - `SDL_AudioStream` pulling mixed SFX PCM + lossless CD music Tracks `02`–`08`.

@@ -78,7 +78,7 @@ bool Engine::draw_menu(u32 elapsed_ms) {
     auto& surface = ctx_.primary_surface;
     surface.palette = g.palette;
     auto& pixels = surface.pixels;
-    if (page == 21) {
+    if (page == 24) {
         std::ranges::fill(pixels, 0);
     } else {
         ctx_.world.load_error = "menu backdrop";
@@ -139,7 +139,7 @@ bool Engine::draw_menu(u32 elapsed_ms) {
             !draw(-1, 192, 4, page == 17 ? "PLAYER 1, SELECT YOUR CAR" : "PLAYER 2, SELECT YOUR CAR"))
             return false;
     } else if (page == 15) {
-        for (int i = 0; i < 7; ++i)
+        for (int i = 0; i < m.course_count(); ++i)
             if (!draw(34, 63 + i * 19, i == m.selected_item, i ? courses[i] : "MOOSEJAW FALLS"))
                 return false;
     } else if (page == 19) {
@@ -167,10 +167,11 @@ bool Engine::draw_menu(u32 elapsed_ms) {
                 int offset = m.values[page][i] + (page == 11 && i == 2);
                 if (!draw(160 + row.value_x, y, 2 + font, choice(row.choices, offset))) return false;
             } else if (id == 7) {
-                if (!draw(218, y, 2 + font, std::to_string(settings.key_bindings[page - 7][i])))
+                if (!draw(218, y, 2 + font, m.binding_key && i == m.selected_item ? "?" :
+                          std::to_string(settings.key_bindings[page - 7][i])))
                     return false;
             } else if (id == 12 && i == 0) {
-                auto& name = page == 12 ? settings.player1_custom_name : settings.player2_custom_name;
+                const auto& name = m.editing_name ? m.draft_name : page == 12 ? settings.player1_custom_name : settings.player2_custom_name;
                 if (!draw(174, y, 2 + font,
                           {name.data(), std::size_t(std::ranges::find(name, 0) - name.begin())}))
                     return false;

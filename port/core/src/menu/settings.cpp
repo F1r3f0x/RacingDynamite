@@ -61,6 +61,7 @@ bool MenuState::load_settings(std::span<const u8> bytes) {
         if (selected < 0 || selected >= counts[page]) return false;
         next.selections[page] = selected;
     }
+    if (next.selections[15] >= next.course_count()) next.selections[15] = 0;
     next.selections[23] = 0;
     for (auto s : settings) {
         auto value = s.field ? s.field(loaded) : static_cast<i32>(loaded.language_id);
@@ -100,6 +101,7 @@ void MenuState::sync_unlocks(const formats::BtzSettings& source) {
     settings_.menu_setting_player_count = source.menu_setting_player_count;
     settings_.menu_setting_player_mode = source.menu_setting_player_mode;
     difficulty_limit_ = int(source.menu_setting_player_count);
+    if (selections[15] >= course_count()) selections[15] = 0;
     settings_.difficulty_tier = values[9][0] = source.difficulty_tier;
     configure_cars();
 }

@@ -1,3 +1,4 @@
+#include <rd/core/gfx/menu_panel.hpp>
 #include <algorithm>
 #include <rd/core/engine.hpp>
 
@@ -157,17 +158,49 @@ bool Engine::draw_pause() {
     auto draw = [&](int x, int y, int font, std::string_view s) {
         return ctx_.fonts.draw_text(ctx_.sprites, renderer, s, w.hud_fonts[font], x, y) == 1;
     };
-    for (int y = 54; y < 146; ++y)
-        std::fill_n(pixels.begin() + 320 * y + 48, 232, 0);
-    if (p.prompt) return draw(70, 90, 4, text[p.selection]) && draw(204, 90, 6, answers[lang]);
-    for (int i = 0; i < 4; ++i) {
-        int font = p.selection == i ? 4 : 3;
-        if (i == 1 && !ctx_.game.championship_credits) font = 5;
-        if (!draw(70, 62 + 19 * i, font, text[i])) return false;
-    }
-    if (!w.settings.game_mode && !draw(222, 81, 6, std::to_string(ctx_.game.championship_credits)))
+    auto& g = ctx_.menu_graphics;
+    auto& layer = g.panel_layer;
+    std::ranges::fill(layer, 0);
+    if (!renderer.configure(layer.data(), 320, 320, 200, 8) || !renderer.set_clip(0, 0, 320, 200))
         return false;
-    int mode = w.settings.cd_track_mode;
-    return draw(174, 119, 6, mode > 0 ? std::to_string(mode) : text[mode < 0 ? 5 : 4]);
+    renderer.set_render_lookup(g.lookup.data());
+    gfx::MenuPanel rows[4];
+    const int mode = w.settings.cd_track_mode;
+    const std::string value = mode > 0 ? std::to_string(mode) : text[mode < 0 ? 5 : 4];
+    if (p.prompt) {
+        const auto width = ctx_.fonts.get_text_width(text[p.selection], w.hud_fonts[4]);
+        const auto answer = ctx_.fonts.get_text_width(answers[lang], w.hud_fonts[6]);
+        int x = (320 - width - answer - 30) / 2;
+        rows[0] = {x - 13, 0, width, 28, false};
+        rows[1] = {x + width + 17, 0, answer, 28, true};
+        if (!gfx::draw_menu_panels(layer, 320, g.panel_tiles, {rows, 2}) ||
+            !draw(x, 40, 4, text[p.selection]) || !draw(x + width + 30, 40, 6, answers[lang]))
+            return false;
+    } else {
+        for (int i = 0; i < 4; ++i)
+            rows[i] = {57, i, ctx_.fonts.get_text_width(text[i], w.hud_fonts[4]), 0, false};
+        const int width = ctx_.fonts.get_text_width(mode > 0 ? "00" : value, w.hud_fonts[6]);
+        const gfx::MenuPanel cd{rows[3].width + 87, 3, width, 0, true};
+        if (!gfx::draw_menu_panels(layer, 320, g.panel_tiles, rows) ||
+            !gfx::draw_menu_panels(layer, 320, g.panel_tiles, {&cd, 1}))
+            return false;
+        for (int i = 0; i < 4; ++i) {
+            int font = p.selection == i ? 4 : 3;
+            if (i == 1 && !ctx_.game.championship_credits) font = 5;
+            if (!draw(70, 12 + 19 * i, font, text[i])) return false;
+        }
+        int x = cd.x + 13 + width / 2 - ctx_.fonts.get_text_width(value, w.hud_fonts[6]) / 2;
+        if (!draw(x, 69, 6, value)) return false;
+        if (!w.settings.game_mode)
+            for (int i = 0; i < ctx_.game.championship_credits; ++i)
+                renderer.draw_sprite(ctx_.sprites, w.raster.credit,
+                                     {(rows[1].width + 103 + 26 * i) * 256, 27 * 256});
+    }
+    for (int i = 0; i < 320 * 100; ++i) {
+        auto& dst = pixels[320 * 50 + i];
+        dst = w.raster.panel_lookup[layer[i] * 256 + dst];
+    }
+    renderer.set_render_lookup(w.raster.panel_lookup.data());
+    return renderer.configure(pixels.data(), 320, 320, 200, 8) && renderer.set_clip(0, 0, 320, 200);
 }
 } // namespace rd

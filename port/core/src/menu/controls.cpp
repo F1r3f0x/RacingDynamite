@@ -95,7 +95,7 @@ void MenuState::apply_action(i32 action) {
         break;
     }
     if (action == 1 || action == -1) {
-        const auto count = counts[active_page];
+        const auto count = active_page == 15 ? course_count() : counts[active_page];
         do {
             selected_item = (selected_item + count + action) % count;
         } while (active_page == race_mode && selected_item == 0 && !championship_enabled);
@@ -117,6 +117,50 @@ void MenuState::process_controls(input::InputState& input) {
     // g_menuResourceKeys maps scan codes to signed actions. Consume flags in scan order.
     for (i32 scan = 0; scan < 256; ++scan) {
         if (!input.consume_press(static_cast<u8>(scan))) continue;
+        if (binding_key) {
+            if (scan != 1) settings_.key_bindings[active_page - 7][selected_item] = static_cast<u8>(scan);
+            binding_key = false;
+            continue;
+        }
+        const bool enter = scan == 28 || scan == 156;
+        if (enter && (active_page == 7 || active_page == 8)) {
+            binding_key = true;
+            continue;
+        }
+        if ((active_page == 12 || active_page == 13) && selected_item == 0) {
+            auto& name = active_page == 12 ? settings_.player1_custom_name : settings_.player2_custom_name;
+            if (enter) {
+                if (editing_name)
+                    name = draft_name;
+                else
+                    draft_name = name;
+                editing_name = !editing_name;
+                continue;
+            }
+            if (editing_name) {
+                // Menu_ProcessControls uses the physical scan table and replaces
+                // the final character when all three positions are occupied.
+                constexpr char chars[] = "  1234567890-=  "
+                                         "QWERTYUIOP{}  AS"
+                                         "DFGHJKL;'  \\ZXCV"
+                                         "BNM,./ *        "
+                                         "       789-456+1"
+                                         "230.";
+                static_assert(sizeof(chars) == 85);
+                int length = 0;
+                while (length < 3 && draft_name[length]) ++length;
+                if (scan == 1)
+                    editing_name = false;
+                else if (scan == 14 && length)
+                    draft_name[length - 1] = 0;
+                else if (scan < 84 && (chars[scan] != ' ' || scan == 57)) {
+                    if (length == 3) --length;
+                    draft_name[length] = chars[scan];
+                    draft_name[length + 1] = 0;
+                }
+                continue;
+            }
+        }
         switch (scan) {
         case 1:
         case 14: apply_action(-6); break;

@@ -50,7 +50,7 @@ def main():
         assert all(math.isclose(a, b, abs_tol=5.01e-7) for a, b in zip(values, got, strict=True)), (label, values, got)
     for track in range(7):
         taps = [ENTER, ENTER, DOWN, ENTER, RIGHT, ENTER] + [DOWN] * track + [ENTER]
-        rows = run(taps, [], 900)
+        rows = run(taps, [], 900, tier=max(0, track - 4))
         grid = rows[400]['racers'][1:]
         field = rows[-1]['racers'][1:]
         assert len(field) == len(grid) == 5

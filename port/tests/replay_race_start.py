@@ -52,7 +52,8 @@ def main():
             tier = max(0, index - 7) if index < 11 else 0
             track = index if mode else 0
             start = defaults.copy()
-            start[0x587] = start[12] = tier
+            start[12] = tier
+            start[0x587] = max(tier, track - 4)
             source.write_bytes(start)
             taps = [ENTER] + ([DOWN, ENTER] if split else []) + [ENTER]
             taps += [DOWN] * mode + [ENTER, RIGHT, ENTER]
@@ -75,7 +76,7 @@ def main():
             if index == 11:
                 choices[0] = 4
                 start[64] = 0
-            cars = [car for car in range(11) if car not in (10, 9, 6, 1)[:4-tier]]
+            cars = [car for car in range(11) if car not in (10, 9, 6, 1)[:4-start[0x587]]]
             expected = windows_apply(pe, start, choices, cars)
             compare(expected, output.read_bytes())
             transition = len(taps) * 2 - 2 + 50
@@ -135,6 +136,11 @@ def main():
         if missing.returncode != 1 or b'MENUBKG.DAT' not in missing.stderr:
             raise ValueError('missing menu tiles not reported')
         (folder / 'data/MENUBKG.DAT').symlink_to(ROOT / 'build/port-assets/data/MENUBKG.DAT')
+        missing = subprocess.run(missing.args, capture_output=True)
+        assert missing.returncode == 1 and b'menu backdrop' in missing.stderr
+        shade = Path('LEVELS/CANADA/CANADA.SHD')
+        (folder / 'data' / shade.parent).mkdir(parents=True)
+        (folder / 'data' / shade).symlink_to(ROOT / 'build/port-assets/data' / shade)
         missing = subprocess.run(missing.args, capture_output=True)
         if missing.returncode != 1 or b'CANADA.PLC' not in missing.stderr:
             raise ValueError('missing track not reported')

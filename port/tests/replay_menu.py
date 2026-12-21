@@ -26,7 +26,7 @@ def words(*values):
     return struct.pack(f'<{len(values)}I', *values)
 
 
-def reference(pe, taps, tracks):
+def reference(pe, taps, tracks, names=None):
     cpu = Uc(UC_ARCH_X86, UC_MODE_32)
     cpu.mem_map(pe.OPTIONAL_HEADER.ImageBase, pe.OPTIONAL_HEADER.SizeOfImage)
     cpu.mem_write(pe.OPTIONAL_HEADER.ImageBase, pe.get_memory_mapped_image())
@@ -63,6 +63,13 @@ def reference(pe, taps, tracks):
         cpu.mem_write(0x900000 + 4 * (i - 1), words(0x900100 + i))
         cpu.mem_write(0x900100 + i, b'\xc3')
     cpu.hook_add(UC_HOOK_CODE, record, begin=0x900101, end=0x900105)
+    # Drawing is bypassed here. Apply Menu_DrawPageFrame's fresh tier mask.
+    courses = read(ROOT_PAGE - (24 - 15) * 24 + 16)
+    for index in (5, 6):
+        cpu.mem_write(courses + index * 28 + 26, bytes(2))
+    from replay_settings import SETTINGS
+    for offset, value in ((108, b'PL1'), (228, b'PL2')):
+        cpu.mem_write(SETTINGS + offset, value + bytes(1))
     # Fresh settings for the numeric items encountered during the paths.
     cpu.mem_write(0x4bf5c8, words(1))
     cpu.mem_write(0x4bf5e8, words(1))
@@ -92,6 +99,10 @@ def reference(pe, taps, tracks):
             value = read(read(page + 16) + selection * 28)
             yield (24 - (ROOT_PAGE - page) // 24, selection, read(STATE + 0x2d4),
                    struct.unpack('<i', cpu.mem_read(value, 4))[0] if value else 0, callback)
+
+
+    if names is not None:
+        names.extend(bytes(cpu.mem_read(SETTINGS + offset, 4)) for offset in (108, 228))
 
 
 def main():
@@ -124,6 +135,18 @@ def main():
     total = 0
     with tempfile.TemporaryDirectory(dir=os.environ['RACING_BUILD_SCRATCH']) as folder:
         trace = Path(folder) / 'frames.jsonl'
+        for player in range(2):
+            for end in (ENTER, BACK):
+                taps = settings + [DOWN]*(3+player) + [ENTER, ENTER, 46, end]
+                names = []
+                list(reference(pe, taps, 8, names))
+                path = Path(folder) / f'name-{player}-{end}.btz'
+                subprocess.run([args.binary, '--settings-out', path] +
+                               [arg for key in taps for arg in ('--tap', str(key))], check=True)
+                image = path.read_bytes()
+                assert names == [image[108:112], image[228:232]]
+                if end == ENTER:
+                    assert names[player] == b'PLC' + bytes(1)
         for index, taps in enumerate(paths + [paths[5]]):
             no_disc = index == len(paths)
             cmd = [args.binary, '--trace-out', trace]

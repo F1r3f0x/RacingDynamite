@@ -5,7 +5,7 @@ import struct
 import subprocess
 import tempfile
 
-from replay_driving import BINARY, ROOT, DOWN, RIGHT, ENTER
+from replay_driving import profile, BINARY, ROOT, DOWN, RIGHT, ENTER
 
 DATA = ROOT / 'build/port-assets/data/BALTAZAR/DATA'
 
@@ -14,8 +14,10 @@ def main(folder):
     path = folder / 'screen.tga'
     palette = (DATA / 'MENU.COL').read_bytes()[8:]
 
-    def frame(*keys):
+    def frame(*keys, tier=0):
         args = [token for scan in keys for token in ('--tap', str(scan))]
+        if tier:
+            args.extend(profile(folder, tier))
         subprocess.run([BINARY, '--frame-out', path, *args], check=True)
         data = path.read_bytes()
         path.unlink()
@@ -36,6 +38,7 @@ def main(folder):
     for n, selected in enumerate([0, 2, 3, 4]):
         keys = [RIGHT]*n
         flags = frame(*keys)
+        assert not any(flags[:74*320])
         for i, slot in enumerate([0, 2, 3, 4]):
             sprite(flags, 'FLAGGOR', 26+69*i, 74, 53, slot+6*(slot == selected))
         page = frame(*keys, ENTER)
@@ -53,8 +56,12 @@ def main(folder):
         pixels = frame(ENTER, ENTER, ENTER, *([RIGHT]*i))
         sprite(pixels, 'BILAR', 67, 60, 61, car)
     for i, track in enumerate([1, 2, 3, 6, 4, 0, 5]):
-        pixels = frame(ENTER, ENTER, DOWN, ENTER, ENTER, *([DOWN]*i))
+        pixels = frame(ENTER, ENTER, DOWN, ENTER, ENTER, *([DOWN]*i), tier=max(0, i-4))
         sprite(pixels, 'TRK_SPR', 194, 87, 99, track)
+    for tier, count in enumerate((5, 6, 7)):
+        route = [ENTER, ENTER, DOWN, ENTER, ENTER]
+        sprite(frame(*route, *([DOWN]*count), tier=tier), 'TRK_SPR', 194, 87, 99, 1)
+        sprite(frame(*route, 200, tier=tier), 'TRK_SPR', 194, 87, 99, [4, 0, 5][tier])
     records = [ENTER, DOWN, DOWN, DOWN, ENTER]
     assert frame(*records)[80*320:] != frame(*records, DOWN, RIGHT)[80*320:]
     path.write_bytes(b'existing')

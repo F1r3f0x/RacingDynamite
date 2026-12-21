@@ -1,0 +1,42 @@
+# Linux behavior inventory
+
+Phases 7 and 8 are open. ARM work is deferred. The Windows conversion count
+does not measure Linux completeness. Run `python -B tools/linux_inventory.py`
+for the function inventory. It joins all reconstructed RVAs from the tracked
+Windows records to portable review locations. A directory indicates a subsystem
+to inspect. An address mention is a search hint only. Neither counts as a pass.
+Test names resolve to `port/tests/replay_NAME.py`.
+
+Record individual reviews in [REVIEWS](../tools/linux_inventory.py). Use
+**unreviewed** while correspondence is unknown, **missing** for absent behavior,
+**partial** for known gaps, **unverified** for implemented behavior awaiting
+comparison, and **verified** only with a scoped comparison to the original.
+One routine may participate in multiple behaviors. Keep the narrower results
+below separate from whole-function credit.
+
+| Phase | Player behavior | State | Portable code | Evidence and remaining check |
+|---|---|---|---|---|
+| 7 | Flags stay black until confirmation | Partial | menu/draw.cpp | pages checks black pixels. Check a delayed confirmation and the first animation frame |
+| 7 | Movie decoding and menu scene playback | Partial | menu/intro.cpp, menu/backdrop.cpp | intro, backdrop. Compare the composed fade and audio timing |
+| 7 | Enter, C, Enter changes either default name to PLC and Escape cancels | Verified | menu/controls.cpp | menu compares both names to the original input routine |
+| 7 | Key editor and device selection | Partial | menu/controls.cpp | Compare accepted keys, conflicts, labels and physical calibration |
+| 7 | Course locks and car availability | Partial | menu/settings.cpp, menu/controls.cpp | pages, models, race_start. Earn tiers in live championships and reload |
+| 7 | Restore defaults and clear ghost | Missing | engine.cpp | Exercise both choices and inspect subsequent saves |
+| 7 | Resolution and viewport size | Missing | race/camera.cpp | Compare 320×200, 640×480 and 800×600 at each size including split screen |
+| 7 | Perspective and mipmapping | Unverified | race/scene.cpp | Compare rendered detail at matching camera poses |
+| 7 | Skid and tire smoke switches | Missing | race/particles.cpp | Check switches during skids |
+| 7 | Localized pause, HUD and results | Partial | race/pause.cpp, hud.cpp, results.cpp | pause, panels, dial, boards. Compare full frames and palettes |
+| 7 | Human driving, AI, collision and recovery | Partial | race/driving.cpp, ai.cpp, collisions.cpp | driving, ai, walls, pairs, recovery. Compare complete race trajectories |
+| 7 | Championship, Single Race, Pursue and Time Trial | Partial | race/results.cpp, replay.cpp | full_races, elimination, awards, rival. Compare local solo and split sessions through results and retries |
+| 7 | Network play | Missing | NullNetworkTransport | Implement host, join, race, disconnect and compare two clients |
+| 8 | Native profile and ghost restart | Missing | apps/racing_dynamite/main.cpp | Verify edits, records, progress and ghost after process restart |
+| 8 | Native window, input and audio | Partial | backends/sdl3 | sdl, joystick, music, sound. Compare presentation, controller handling and mixed output |
+
+## Completion evidence
+
+For each scenario use the same initial profile, disc, clock and inputs on
+Windows and Linux. Record the first divergent event, compare indexed pixels
+and palette before presentation, then compare the final window, audio and
+persisted files. Test exit and relaunch. Keep fresh, earned and fully unlocked
+profiles separate. AI completion and injected results are useful controls.
+Require independent session comparisons before closing either phase.

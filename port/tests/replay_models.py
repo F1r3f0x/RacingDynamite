@@ -46,7 +46,7 @@ def frames(folder):
     rendered = []
     backgrounds = []
     for ticks in (6, 27, 49, 70, 111):
-        for taps, target in ((3, rendered), (0, backgrounds)):
+        for taps, target in ((3, rendered), (1, backgrounds)):
             path = folder / f'{ticks}-{taps}.tga'
             subprocess.run([BINARY, '--ticks', str(ticks), '--frame-out', path] +
                            ['--tap', '28']*taps, check=True)

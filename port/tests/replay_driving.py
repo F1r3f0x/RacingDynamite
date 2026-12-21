@@ -15,10 +15,22 @@ BINARY = ROOT / 'port/build-san/rd_headless'
 ENTER, DOWN, RIGHT, LEFT, UP = 28, 208, 205, 203, 200
 
 
-def run(taps, holds, ticks):
+def profile(folder, tier, binary=BINARY):
+    path = Path(folder) / f'tier-{tier}.btz'
+    if not path.exists():
+        subprocess.run([binary, '--settings-out', path], check=True)
+        image = bytearray(path.read_bytes())
+        image[0x587] = tier
+        path.write_bytes(image)
+    return ['--settings-in', path]
+
+
+def run(taps, holds, ticks, *, tier=0):
     with tempfile.TemporaryDirectory(dir=os.environ['RACING_BUILD_SCRATCH']) as tmp:
         trace = Path(tmp) / 'race.jsonl'
         args = [BINARY, '--ticks', str(ticks), '--trace-out', trace]
+        if tier:
+            args.extend(profile(tmp, tier))
         for key in taps:
             args.extend(['--tap', str(key)])
         for hold in holds:

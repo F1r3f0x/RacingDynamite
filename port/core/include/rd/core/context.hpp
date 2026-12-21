@@ -229,6 +229,10 @@ struct MenuState {
 
     using SettingsImage = std::array<u8, formats::kBtzFileSize>;
     MenuState();
+    i32 course_count() const { return difficulty_limit_ < 2 ? 5 + difficulty_limit_ : 7; }
+    bool editing_name = false;
+    std::array<char, 15> draft_name{};
+    bool binding_key = false;
     const formats::BtzSettings& saved_settings() const { return settings_; }
     bool load_settings(std::span<const u8> bytes);
     void sync_unlocks(const formats::BtzSettings& source);
