@@ -21,7 +21,7 @@ and two [pause screen functions](port/pause_c.py) from the Windows source.
 They also adapt [Race_ShadeBlit](port/shade_c.py) for native pointer widths
 and use the C loading progress calculation and localized strings from race.c.
 The [menu preview adapter](port/menu_preview.py) uses the car drawing
-passes from Menu_DrawPageFrame in menu.c.
+passes from Menu_DrawPageFrame and the input clock and delay logic from menu.c.
 From this checkout run
 
 ```sh

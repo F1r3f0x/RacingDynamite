@@ -153,8 +153,10 @@ void results(int tier = -1, int language = 0, int place = 1, bool split = false,
         }
         for (int key : {1, 1, 200, 200, 28, 28, 28}) press(key);
     } else if (split) {
-        for (int key : {28, 208, 28, 28, 28, 205, 28, 205, 205, 28})
+        for (int key : {28, 208, 28, 28, 28, 205, 28, 205, 205, 28}) {
             press(key);
+            if (key == 205) ticks(16);
+        }
     } else {
         for (int i = 0; i < 4; ++i)
             press(28);
@@ -664,7 +666,9 @@ int main(int argc, char** argv) {
         check(track >= 0 && track < 7);
         std::vector<u8> taps{28, 28, 28, 28};
         if (single) {
-            taps = {28, 28, 208, 28, 205, 28};
+            taps = {28, 28, 208, 28, 205};
+            taps.insert(taps.end(), 8, 0); // Wait through the control delay.
+            taps.push_back(28);
             taps.insert(taps.end(), track, 208);
             taps.push_back(28);
         }
@@ -681,7 +685,7 @@ int main(int argc, char** argv) {
         // the normal three-lap gates, timing, collisions and results active.
         bool saw_dust = false, saw_dirt = false, saw_burst = false;
         for (int tick = 0; tick < (single ? 25000 : 19000); ++tick) {
-            if (tick < int(taps.size()) * 2) input.push_key({taps[tick / 2], tick % 2 == 0});
+            if (tick < int(taps.size()) * 2 && taps[tick / 2]) input.push_key({taps[tick / 2], tick % 2 == 0});
             check(game.tick());
             if (ctx.game.race_load_stage == 1) ctx.world.players.at(0).controller_kind = 1;
             if (!single && (!saw_dust || !saw_dirt || !saw_burst)) {

@@ -311,7 +311,9 @@ bool Engine::tick() {
         } else if (!menu.pending_callback) {
             const auto page = menu.active_page;
             if (ctx_.cd.track_count > 0) menu.cd_track_limit = std::min(25, ctx_.cd.track_count);
-            menu.process_controls(ctx_.input);
+            double prior = i32(previous) * .04;
+            const double delta = rd_preview_delta(i32(ctx_.platform.last_frame_time_ms), &prior);
+            menu.process_controls(ctx_.input, 1 + int(std::max(-1., delta)));
             if (ctx_.services.audio && ctx_.services.vfs && menu.values[11][1]) {
                 constexpr const char* files[] = {"0_SEL.WAV", "1_FLIP.WAV", "2_NO.WAV"};
                 for (auto [slot, volume] : menu.sound_events) {

@@ -7,6 +7,8 @@ import struct
 import subprocess
 import tempfile
 
+from menu_timing import car_route, key_args
+
 from replay_settings import ROOT, SETTINGS, STACK, STOP, load_target, pefile, reference, compare
 from unicorn import Uc, UC_ARCH_X86, UC_MODE_32
 from unicorn.x86_const import UC_X86_REG_EIP, UC_X86_REG_ESP
@@ -63,11 +65,11 @@ def main():
                 taps += [DOWN] * track + [ENTER]
             if index == 11:
                 taps = [ENTER, UP, ENTER, UP, ENTER]
+            taps = car_route(taps)
             output = folder / f'{index}.btz'
             command = [args.binary, '--settings-in', source, '--settings-out', output, '--trace-out', trace,
                        '--ticks', str(len(taps) * 2 + 410)]
-            for scan in taps:
-                command.extend(['--tap', str(scan)])
+            command.extend(key_args(taps))
             subprocess.run(command, check=True, stdout=subprocess.DEVNULL)
             rows = [json.loads(line) for line in trace.read_text().splitlines()]
             choices = list(struct.unpack_from('<25i', start, 0x507))

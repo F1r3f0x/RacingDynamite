@@ -6,6 +6,8 @@ import subprocess
 import tempfile
 import wave
 
+from menu_timing import car_route, key_args
+
 from replay_driving import profile, BINARY, ROOT, ENTER, DOWN, RIGHT
 from replay_race_start import TRACKS
 
@@ -22,8 +24,7 @@ def race(folder, track, championship=False):
         args.extend(profile(folder, track - 4))
     if championship:
         args.extend(['--wav-out', audio])
-    for key in keys:
-        args.extend(['--tap', str(key)])
+    args.extend(key_args(car_route(keys)))
     subprocess.run(args, check=True)
     gates = []
     rolling, returned = {}, set()

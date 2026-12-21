@@ -44,14 +44,14 @@ def compare():
     ids = [r[1] for r in struct.iter_unpack('<5i', (menu / 'MENUCAR.PLC').read_bytes()[4:])]
     angles = [0]*11
     available = [0, 2, 3, 4, 5, 7, 8]
-    presses = {136: RIGHT, 156: LEFT, 176: LEFT, 186: RIGHT}
+    presses = {136: RIGHT, 156: LEFT, 176: LEFT, 186: RIGHT, 194: RIGHT}
     events = [(key, tick, tick+1) for tick, key in presses.items()]
-    rows = run([ENTER]*3, events, 208)
+    rows = run([ENTER]*3, events, 212)
     count = 0
     timer = direction = banner = 0
     for tick, row in enumerate(rows[4:], 4):
         selected = row['menu']['value']
-        if tick in presses:
+        if tick in presses and tick != 186:  # Released during the input delay.
             timer = 1
             direction = 1 if presses[tick] == RIGHT else -1
         elif timer:
@@ -82,8 +82,8 @@ def compare():
                 assert row['preview_camera'] == list(struct.unpack('<2d', cpu.mem_read(CAMERA+8, 16)))
             angles[car] = angle
             count += 1
-    assert count == 612 + 55
-    print(f'Matched {count} Windows car rotations and 204 center camera positions.')
+    assert count == 624 + 60
+    print(f'Matched {count} Windows car rotations and 208 final camera positions.')
 
 
 def tracks():

@@ -2,7 +2,7 @@
 import subprocess
 import sys
 
-from replay_driving import BINARY, ROOT, ENTER, DOWN, RIGHT, run
+from replay_driving import BINARY, ROOT, ENTER, DOWN, RIGHT, run_car_route
 
 sys.path.insert(0, str(ROOT / 'tests'))
 from race_viewport_main.run import ViewportOracle
@@ -21,14 +21,14 @@ def compare():
 
 def live(taps, keys):
     accelerate = [(key, 400, 490) for key in (200, 33)[:len(keys)]]
-    baseline = run(taps, accelerate, 490)
+    baseline = run_car_route(taps, accelerate, 490)
     assert all(car['speed'] > 1 for car in baseline[450]['racers'][:len(keys)])
     groups = [[i] for i in range(len(keys))]
     if len(keys) == 2:
         groups.append([0, 1])
     for drivers in groups:
         rear_keys = [(keys[i], 430, 462) for i in drivers]
-        rows = run(taps, accelerate + rear_keys, len(baseline))
+        rows = run_car_route(taps, accelerate + rear_keys, len(baseline))
         rear = False
         for tick in range(420, 490):
             row, ref = rows[tick], baseline[tick]

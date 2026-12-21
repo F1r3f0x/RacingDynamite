@@ -104,8 +104,13 @@ five moving frames. The backdrop replay checks the main menu shading bounds.
 The [preview adapter](../port/menu_preview.py) extracts the C car draw order,
 zoom, rotation and centers from Menu_DrawPageFrame. The model replay checks
 the resulting passes and compares animated banner and exposed track pixels
-with the Windows sprite rasterizer. Control lockout during a slide, full
-model pixels, credits, network pages and complete translated frames remain open.
+with the Windows sprite rasterizer. The [input clock](../port/menu_preview.py) uses Menu_GetVehiclePreviewDeltaTime
+and the countdown branch of Menu_UpdateVehiclePreview. The clock replay
+compares the binary64 result and next timestamp, remaining delay and number
+of polls with Windows for 819 cases. It also exercises released and held
+presses. The key conflict replaces both binding columns until the message
+expires. Full model pixels, credits, network pages and complete translated
+frames remain open.
 
 ### Screen corners
 

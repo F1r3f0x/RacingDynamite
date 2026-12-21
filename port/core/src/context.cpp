@@ -67,6 +67,7 @@ std::string EngineContext::to_trace_json(u64 tick, std::string_view site, u64 el
        << ",\"selection\":" << menu.selected_item
        << ",\"depth\":" << menu.depth
        << ",\"value\":" << menu.values.at(menu.active_page).at(menu.selected_item)
+       << ",\"control_delay\":" << menu.control_delay
        << ",\"callback\":" << menu.callback
        << ",\"exit_requested\":" << menu.exit_requested
        << "},\"surface\":{"

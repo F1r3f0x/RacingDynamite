@@ -5,6 +5,8 @@ import struct
 import subprocess
 import tempfile
 
+from menu_timing import car_route, key_args
+
 from replay_driving import profile, BINARY, ROOT, DOWN, RIGHT, ENTER
 
 DATA = ROOT / 'build/port-assets/data/BALTAZAR/DATA'
@@ -17,7 +19,7 @@ def main(folder):
     shade = (DATA / 'MENU.TAB').read_bytes()
     # Use the backdrop stream independently compared to the Windows rasterizer.
     frames = subprocess.check_output([ROOT / 'port/build-san/rd_camera_tests', '--backdrop'],
-                                     input=b'16 ' * 40)
+                                     input=b'16 ' * 140)
     background = bytes(64000)
 
     def frame(*keys, tier=0, settle=0):
@@ -27,8 +29,8 @@ def main(folder):
             background = frames[(count-1)*64000:count*64000]
         else:
             background = bytes(64000)
-        args = [token for scan in keys for token in ('--tap', str(scan))]
-        if settle:
+        args = key_args(keys)
+        if keys:
             args.extend(['--ticks', str(len(keys)*2 + settle)])
         if tier:
             args.extend(profile(folder, tier))
@@ -84,7 +86,7 @@ def main(folder):
         languages.add(page)
     assert len(languages) == 4
     for i, car in enumerate([0, 2, 3, 4, 5, 7, 8]):
-        pixels = frame(ENTER, ENTER, ENTER, *([RIGHT]*i), settle=16)
+        pixels = frame(*car_route([ENTER]*3 + [RIGHT]*i))
         sprite(pixels, 'BILAR', 67, 59, 61, car)
     for i, track in enumerate([1, 2, 3, 6, 4, 0, 5]):
         pixels = frame(ENTER, ENTER, DOWN, ENTER, ENTER, *([DOWN]*i), tier=max(0, i-4), settle=16)
@@ -94,6 +96,16 @@ def main(folder):
         route = [ENTER, ENTER, DOWN, ENTER, ENTER]
         sprite(frame(*route, *([DOWN]*count), tier=tier, settle=16), 'TRK_SPR', 193, 78, 99, 1, tier)
         sprite(frame(*route, 200, tier=tier, settle=16), 'TRK_SPR', 193, 78, 99, [4, 0, 5][tier], tier)
+    # The conflict panel replaces both columns on either driver's binding page.
+    for player in range(2):
+        keys = [ENTER, DOWN, DOWN, ENTER] + [DOWN]*(3+player) + [ENTER] + [DOWN]*4 + [ENTER, ENTER, RIGHT]
+        for extra in (0, 39, 40):
+            pixels = frame(*keys, settle=extra)
+            # The key press starts the counter at 1. At 41 steps it exceeds 1100.
+            rows = range(22*320, 75*320)
+            hidden = all(pixels[i] == shade[background[i]] for i in rows if i % 320 != 319)
+            assert hidden == (extra < 40), (player, extra)
+            assert any(pixels[i] != shade[background[i]] for i in range(90*320, 105*320))
     records = [ENTER, DOWN, DOWN, DOWN, ENTER]
     assert frame(*records)[80*320:] != frame(*records, DOWN, RIGHT)[80*320:]
     path.write_bytes(b'existing')

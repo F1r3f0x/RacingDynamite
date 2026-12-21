@@ -233,7 +233,12 @@ bool Engine::draw_menu(u32 elapsed_ms) {
         }
         bottom = top + i * 19 + 5;
     }
-    if (m.key_conflict && !draw(-1, 90, 1, messages.conflict)) return false;
+    if (m.key_conflict) {
+        // The conflict replaces the whole bindings page until its timer clears.
+        captions.clear();
+        panels.clear();
+        if (!draw(-1, 90, 1, messages.conflict)) return false;
+    }
     if (page == 21) {
         const auto& scores = settings.track_records[m.values[21][0]][m.values[21][1]];
         for (int i = 0; i < 5; ++i) {

@@ -75,9 +75,11 @@ void MenuState::transition(bool forward) {
 
 // Menu_Tick runs the fractional step too, even on a short display frame.
 void MenuState::advance_preview(u32 elapsed_ms) {
+    const int steps = 1 + int(std::min(10.8, elapsed_ms * .036));
+    if (key_conflict && (key_conflict += 27 * steps) > 1100) key_conflict = 0;
     if (!preview_timer) return;
     const int swap = active_page == 15 ? 200 : 160;
-    for (int i = 0; i <= int(std::min(10.8, elapsed_ms * .036)); ++i) {
+    for (int i = 0; i < steps; ++i) {
         preview_timer += 27;
         if (preview_timer >= swap && preview_timer < swap + 27)
             preview_slot = active_page == 15 ? selected_item : values[active_page][0];
@@ -97,6 +99,7 @@ void MenuState::apply_action(i32 action) {
     if ((active_page == 16 || active_page == 17) && (action == 3 || action == -3)) {
         if (!preview_timer) preview_slot = value;
         preview_timer = 1;
+        control_delay = 400;
         preview_direction = action < 0 ? -1 : 1;
     }
     if ((active_page == 12 || active_page == 13) && selected_item == 2) {
@@ -170,10 +173,12 @@ void MenuState::poll_codes(input::InputState& input) {
     }
 }
 
-void MenuState::process_controls(input::InputState& input) {
+void MenuState::process_controls(input::InputState& input, i32 steps) {
     callback = 0;
     sound_events.clear();
-    if (key_conflict && (key_conflict += 27) > 1100) key_conflict = 0;
+    // Only the first unlocked substep can consume this frame's press flags.
+    while (steps > 0 && !rd_preview_step(&control_delay)) --steps;
+    if (steps <= 0) return;
     // g_menuResourceKeys maps scan codes to signed actions. Consume flags in scan order.
     for (i32 scan = 0; scan < 256; ++scan) {
         if (!input.consume_press(static_cast<u8>(scan))) continue;
@@ -203,6 +208,7 @@ void MenuState::process_controls(input::InputState& input) {
             if (conflict) {
                 sound_events.emplace_back(2, 65000);
                 key_conflict = 1;
+                control_delay = 1100;
                 continue;
             }
             key_conflict = 0;
@@ -270,5 +276,7 @@ void MenuState::process_controls(input::InputState& input) {
         case 208: apply_action(1); break;
         }
     }
+    // A press can start a new delay before the remaining substeps run.
+    while (--steps > 0 && control_delay > 0) rd_preview_step(&control_delay);
 }
 } // namespace rd

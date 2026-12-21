@@ -7,6 +7,8 @@ import struct
 import subprocess
 import tempfile
 
+from menu_timing import car_route, key_args
+
 from unicorn import Uc, UC_ARCH_X86, UC_MODE_32
 from unicorn.x86_const import UC_X86_REG_ESP, UC_X86_REG_FPTAG, UC_X86_REG_EIP
 from replay_road import ROOT, STACK, STOP, pefile, load_target
@@ -31,14 +33,22 @@ def run(taps, holds, ticks, *, tier=0):
         args = [BINARY, '--ticks', str(ticks), '--trace-out', trace]
         if tier:
             args.extend(profile(tmp, tier))
-        for key in taps:
-            args.extend(['--tap', str(key)])
+        args.extend(key_args(taps))
         for hold in holds:
             args.extend(['--hold', *map(str, hold)])
         subprocess.run(args, check=True, stdout=subprocess.DEVNULL)
         rows = [json.loads(line) for line in trace.read_text().splitlines()]
         assert len(rows) == ticks
         return rows
+
+
+def run_car_route(taps, holds, ticks, *, tier=0):
+    """Keep the same race-relative sample times while allowing each car slide to finish."""
+    route = car_route(taps)
+    delay = 2 * (len(route) - len(taps))
+    shifted = [(scan, start + delay, end + delay) for scan, start, end in holds]
+    rows = run(route, shifted, ticks + delay, tier=tier)
+    return rows[delay:]
 
 
 def compare_steering(rows, key):
@@ -96,7 +106,7 @@ def main():
         steps = rows[-1]['race_clock']['physics_steps'] - rows[409]['race_clock']['physics_steps']
         assert abs(steps - 140 * .016 * 72) <= 1
         count += compare_steering(rows, key)
-    split = run([ENTER, DOWN, ENTER, ENTER, ENTER, RIGHT, ENTER, RIGHT, RIGHT, ENTER],
+    split = run_car_route([ENTER, DOWN, ENTER, ENTER, ENTER, RIGHT, ENTER, RIGHT, RIGHT, ENTER],
                 [(33, 410, 465)], 470)
     a, b = split[436]['racers'][:2]
     assert abs(a['speed']) < 1 and b['speed'] > 10, (a, b)

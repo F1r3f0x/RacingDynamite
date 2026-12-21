@@ -5,6 +5,10 @@ import sys
 
 def generate(source):
     text = source.read_text()
+    clock = text.index('double Menu_GetVehiclePreviewDeltaTime(void) {')
+    delta = text[text.index('\n', clock):text.index('\n}', clock)]
+    step = text.index('            distance = g_viewDistance;', text.index('int32_t Menu_UpdateVehiclePreview(void)'))
+    gate = text[step:text.index('            /* Capture time', step)]
     factors = text.index('typedef struct MenuFrameRotationFactors {')
     end = text.index('/*', factors)
     macros = text.index('#define FRAME_FTOL', end)
@@ -13,6 +17,28 @@ def generate(source):
     return f"""#include <rd/core/gfx/menu_preview.h>
 #include <stddef.h>
 #include <math.h>
+typedef union {{
+    double value;
+    struct {{ uint32_t low, high; }} words;
+}} MenuStoredDouble;
+
+#define g_menuVehiclePreviewTime (*clock)
+double rd_preview_delta(int32_t g_nativeLastFrameTime, double *clock)
+{{{delta}
+}}
+
+#undef g_menuVehiclePreviewTime
+
+int rd_preview_step(int32_t *remaining)
+{{
+    int32_t distance, ready = 0;
+#define g_viewDistance (*remaining)
+#define Menu_ProcessControls() (ready = 1)
+{gate}
+#undef Menu_ProcessControls
+#undef g_viewDistance
+    return ready;
+}}
 {text[factors:end]}
 {text[macros:text.index('    editing =', macros)].replace('int64_t', 'long long')}
 #define Menu_DrawCarModel(...) out[used++] = (RdPreviewCar){{__VA_ARGS__}}

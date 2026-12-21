@@ -7,6 +7,8 @@ import struct
 import subprocess
 import tempfile
 
+from menu_timing import car_route, key_args
+
 from unicorn import Uc, UC_ARCH_X86, UC_MODE_32
 from unicorn.x86_const import UC_X86_REG_ESP, UC_X86_REG_FPTAG, UC_X86_REG_EIP, UC_X86_REG_FPCW
 from replay_road import ROOT, STACK, STOP, pefile, load_target
@@ -56,12 +58,11 @@ def compare_words():
 def trial(folder):
     target, trace, copy = folder/'run.GST', folder/'ticks.jsonl', folder/'copy.GST'
     args = [BIN/'rd_headless', '--ghost-out', target, '--trace-out', trace]
-    for key in (28, 28, 208, 208, 28, 205, 28, 28):
-        args.extend(['--tap', str(key)])
-    args += ['--hold', '200', '380', '470', '--hold', '205', '447', '457', '--hold', '208', '470', '525']
-    early = subprocess.run([*args, '--ticks', '400'], capture_output=True)
+    args.extend(key_args(car_route((28, 28, 208, 208, 28, 205, 28, 28))))
+    args += ['--hold', '200', '396', '486', '--hold', '205', '463', '473', '--hold', '208', '486', '541']
+    early = subprocess.run([*args, '--ticks', '416'], capture_output=True)
     assert early.returncode == 1 and not target.exists() and b'No time-trial' in early.stderr
-    subprocess.run([*args, '--ticks', '530'], check=True, stdout=subprocess.DEVNULL)
+    subprocess.run([*args, '--ticks', '546'], check=True, stdout=subprocess.DEVNULL)
     data = target.read_bytes()
     rows = [json.loads(line) for line in trace.read_text().splitlines()]
     assert len(data) == 302412 and data[-2:] == bytes(2)
@@ -83,7 +84,7 @@ def trial(folder):
     assert copy.read_bytes() == data
     for line, sample in zip(trace.read_text().splitlines(), samples[:count], strict=True):
         assert json.loads(line)['ghost_position'] == [sample[0]+25600, sample[1], sample[2]+25600]
-    retry = subprocess.run([*args, '--ticks', '530'], capture_output=True)
+    retry = subprocess.run([*args, '--ticks', '546'], capture_output=True)
     assert retry.returncode == 1 and b'Cannot create ghost' in retry.stderr and target.read_bytes() == data
     print(f'Replayed {count} live trial poses and preserved all {len(data)} GST bytes')
 

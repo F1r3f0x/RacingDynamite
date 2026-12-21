@@ -8,6 +8,8 @@ import sys
 import tempfile
 import wave
 
+from menu_timing import car_route, key_args
+
 from replay_driving import ROOT, BINARY, ENTER, DOWN, RIGHT
 
 sys.path.insert(0, str(ROOT / 'tests'))
@@ -60,7 +62,7 @@ def menu(folder):
 def races(folder):
     def record(name, *args, taps=(ENTER,)*4):
         path = folder / (name + '.wav')
-        keys = [token for scan in taps for token in ('--tap', str(scan))]
+        keys = key_args(car_route(taps))
         subprocess.run([BINARY, '--no-music', '--ticks', '700', '--wav-out', path, *keys,
                         '--hold', '200', '380', '550', *args], check=True)
         with wave.open(str(path)) as wav:

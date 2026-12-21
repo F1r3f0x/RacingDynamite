@@ -469,9 +469,9 @@ python ../run-build-scratch.py -- uv run --frozen python -B port/tests/replay_me
 ```
 
 The [Windows replay](../port/tests/replay_menu.py) builds paths from the
-25 retail route rows and exercises seven additional sequences. It compares
-page, selection, depth, selected numeric value and forward route callback
-over 720 ticks, including a repeat without a disc. The Windows test runs
+25 retail route rows and exercises ten additional sequences. It compares
+page, selection, depth, selected numeric value, input delay and forward route callback
+over 932 ticks, including a repeat without a disc. The Windows test runs
 the CD limit branch of `Menu_DrawPageFrame` before the controls. The
 selector wraps to eight with the disc and seven without it. The offline lobby blocks progression. The comparison uses
 the original control loop, page transitions and non-root page key handler
@@ -1229,8 +1229,8 @@ python ../run-build-scratch.py -- sh -ec '
   ninja -C port/build-san rd_headless rd_timing_tests
   file="$RACING_BUILD_SCRATCH/trial.GST"
   port/build-san/rd_headless --tap 28 --tap 28 --tap 208 --tap 208 \
-    --tap 28 --tap 205 --tap 28 --tap 28 --ticks 530 --hold 200 380 470 \
-    --hold 205 447 457 --hold 208 470 525 --ghost-out "$file"
+    --tap 28 --tap 205 --hold 28 28 29 --hold 28 30 31 --ticks 546 --hold 200 396 486 \
+    --hold 205 463 473 --hold 208 486 541 --ghost-out "$file"
   port/build-san/rd_headless --ghost-in "$file" --ticks 134 --render-ghost
   uv run --frozen python -B port/tests/replay_capture.py
 '
@@ -1678,13 +1678,26 @@ index (track images start at 11) and scale.
 python ../run-build-scratch.py -- uv run --frozen python -B port/tests/replay_models.py
 ```
 
-The [comparison](../port/tests/replay_models.py) checks 667 model calls and
-204 final camera positions against Windows Menu_DrawPageFrame and
+The [comparison](../port/tests/replay_models.py) checks 684 model calls and
+208 final camera positions against Windows Menu_DrawPageFrame and
 Menu_DrawCarModel. The sprite rasterizer comparison covers 16 complete
 car banners and the exposed right edge of 16 course previews during the
-transitions. Left and right slides, wrapping, a rapid reversal and both
-track directions are exercised. Exact timing of the control lockout and
-full composed model and label pixels remain open.
+transitions. Left and right slides, wrapping, a blocked reversal and both
+track directions are exercised. Full composed model and label pixels remain open.
+
+The input clock advances at 40 units per second and the slide clock at 36.
+Menu_UpdateVehiclePreview processes the fractional step as well. A horizontal
+car change blocks 16 input steps. A conflicting binding blocks 44. Each step
+subtracts 25 from the delay. Once the delay reaches zero the next step polls
+the remaining key edges. At 16 ms per frame leave 16 idle frames between
+a car-selection tap and the next tap. The [clock replay](../port/tests/replay_preview_clock.py)
+checks 819 combinations of elapsed time, prior clock and control delay with
+the Windows update routine. The [menu replay](../port/tests/replay_menu.py)
+uses that routine to exercise both blocked and spaced inputs.
+
+```sh
+python ../run-build-scratch.py -- uv run --frozen python -B port/tests/replay_preview_clock.py
+```
 
 #### Pursue eliminations
 

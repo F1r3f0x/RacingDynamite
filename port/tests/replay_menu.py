@@ -15,6 +15,7 @@ from unicorn.x86_const import UC_X86_REG_EIP, UC_X86_REG_ESP
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'tools'))
 from windows_tracking import load_target
+from menu_timing import key_args, car_route
 
 STATE, EDGES, KEYS = 0x4c4fc8, 0x50e068, 0x47dd70
 ROOT_PAGE, TABLE, ROUTES = 0x481868, 0x481880, 0x4909e0
@@ -42,7 +43,7 @@ def reference(pe, taps, tracks, names=None, bindings=None):
         cpu.mem_write(read(ROOT_PAGE - (24 - index) * 24 + 16) + 8, words(6))
     order = (23, 22, 20, 18, 17, 16, 15, 19, 14, 10, 11, 12, 13, 7, 8, 9, 21, 3, 4, 5, 6, 24, 0, 1, 2)
     cpu.mem_write(0x4be768, words(*(ROOT_PAGE - (24 - index) * 24 for index in order)))
-    for address in (0x409ef0, 0x403d40, 0x410d70, 0x411b40):
+    for address in (0x409ef0, 0x403d40, 0x411630, 0x409fb0, 0x411b40):
         cpu.mem_write(address, b'\x31\xc0\xc3')
     cpu.mem_write(STATE + 0x114, words(0x900000, EDGES))
     cpu.mem_write(STATE + 0x11c, words(0x47de70))
@@ -89,23 +90,27 @@ def reference(pe, taps, tracks, names=None, bindings=None):
     cpu.mem_write(0x50f070, words(tracks))
     cpu.emu_start(0x40a0c1, 0x40a10f, count=50)
     assert cpu.reg_read(UC_X86_REG_EIP) == 0x40a10f
+    tick = 0
     for scan in taps:
         for pressed in (1, 0):
             callback = 0
             # Drawing changes Backspace from Back to a text edit while capturing.
             editing = cpu.mem_read(0x4c4e58, 2) != bytes(2)
             cpu.mem_write(KEYS + 14, bytes([0 if editing else 250]))
-            cpu.mem_write(EDGES + scan, bytes([pressed]))
+            if scan is not None:
+                cpu.mem_write(EDGES + scan, bytes([pressed]))
             cpu.mem_write(STACK, words(STOP))
             cpu.reg_write(UC_X86_REG_ESP, STACK)
-            cpu.emu_start(0x410d80, STOP, count=100000)
+            cpu.mem_write(0x49373c, words(tick*16))
+            tick += 1
+            cpu.emu_start(0x4109d0, STOP, count=100000)
             if cpu.reg_read(UC_X86_REG_EIP) != STOP:
                 raise ValueError('Windows menu poll did not return')
             page = read(STATE + 0x2d0)
             selection = read(STATE + 0x104)
             value = read(read(page + 16) + selection * 28)
             yield (24 - (ROOT_PAGE - page) // 24, selection, read(STATE + 0x2d4),
-                   struct.unpack('<i', cpu.mem_read(value, 4))[0] if value else 0, callback)
+                   struct.unpack('<i', cpu.mem_read(value, 4))[0] if value else 0, callback, read(0x4c4e5c))
 
 
     if bindings is not None:
@@ -143,17 +148,23 @@ def main():
             taps.extend([DOWN] * max(0, criterion - first))
             taps.append(ENTER)
         paths.append(taps)
+    paths.append(car_route(paths[0]))
+    for player in range(2):
+        edit = settings + [DOWN]*(3+player) + [ENTER] + [DOWN]*4 + [ENTER, ENTER]
+        # A conflicting key starts the delay. A quick D tap is ignored,
+        # then the same key can be assigned after the full delay.
+        paths.append(edit + [RIGHT, 32] + [None]*21 + [32])
     total = 0
     with tempfile.TemporaryDirectory(dir=os.environ['RACING_BUILD_SCRATCH']) as folder:
         trace = Path(folder) / 'frames.jsonl'
         for player in range(2):
             for scan in (25, 59, 205, 48, 30):
-                taps = settings + [DOWN]*(3+player) + [ENTER] + [DOWN]*4 + [ENTER, ENTER, scan, 32]
+                taps = settings + [DOWN]*(3+player) + [ENTER] + [DOWN]*4 + [ENTER, ENTER, scan, 32] + [None]*22 + [32]
                 bindings = bytearray()
                 list(reference(pe, taps, 8, bindings=bindings))
                 path = Path(folder) / f'keys-{player}-{scan}.btz'
-                subprocess.run([args.binary, '--settings-out', path] +
-                               [arg for key in taps for arg in ('--tap', str(key))], check=True)
+                subprocess.run([args.binary, '--settings-out', path, '--ticks', str(2*len(taps)),
+                                *key_args(taps)], check=True)
                 actual = path.read_bytes()[383:399]
                 assert bindings == actual, (player, scan, bindings, actual)
                 assert actual[8*player] == (30 if scan == 30 else 32)
@@ -162,8 +173,8 @@ def main():
                 names = []
                 list(reference(pe, taps, 8, names))
                 path = Path(folder) / f'name-{player}-{case}.btz'
-                subprocess.run([args.binary, '--settings-out', path] +
-                               [arg for key in taps for arg in ('--tap', str(key))], check=True)
+                subprocess.run([args.binary, '--settings-out', path, '--ticks', str(2*len(taps)),
+                                *key_args(taps)], check=True)
                 image = path.read_bytes()
                 assert names == [image[108:112], image[228:232]]
                 expected = (b'PLC', (b'PL1', b'PL2')[player], b'ABC')
@@ -174,13 +185,12 @@ def main():
             if no_disc:
                 (Path(folder) / "data").symlink_to(ROOT / "build/port-assets/data", target_is_directory=True)
                 cmd.extend(['--assets', folder])
-            for scan in taps:
-                cmd.extend(['--tap', str(scan)])
+            cmd.extend(['--ticks', str(2*len(taps)), *key_args(taps)])
             subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL)
             for tick, (expected, line) in enumerate(zip(reference(pe, taps, 0 if no_disc else 8), trace.read_text().splitlines(),
                                                         strict=True)):
                 menu = json.loads(line)['menu']
-                actual = tuple(menu[k] for k in ('page', 'selection', 'depth', 'value', 'callback'))
+                actual = tuple(menu[k] for k in ('page', 'selection', 'depth', 'value', 'callback', 'control_delay'))
                 if expected != actual:
                     raise ValueError(f'path {index} tick {tick}, Windows {expected}, C++ {actual}')
                 total += 1

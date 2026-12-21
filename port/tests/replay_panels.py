@@ -4,7 +4,7 @@ import random
 import subprocess
 import sys
 
-from replay_driving import ROOT, ENTER, DOWN, RIGHT, UP, run
+from replay_driving import ROOT, ENTER, DOWN, RIGHT, UP, run_car_route
 
 sys.path.insert(0, str(ROOT / 'tests'))
 from race_player_hud.run import HudOracle
@@ -40,7 +40,7 @@ def main():
         assert (flash, icon, panel, int(level)) == ref[1:], (case, ref, line)
     print(f'Matched {len(expected)} Windows gear, charge indicator and start panel updates.')
     for taps, views in (([ENTER]*4, 1), ([ENTER, DOWN, ENTER, ENTER, ENTER, RIGHT, ENTER, RIGHT, RIGHT, ENTER], 2)):
-        rows = run(taps, [(UP, 380, 490), (54, 440, 450)], 560)
+        rows = run_car_route(taps, [(UP, 380, 490), (54, 440, 450)], 560)
         for view in range(views):
             cars = [row['racers'][view] for row in rows[100:]]
             phases = []

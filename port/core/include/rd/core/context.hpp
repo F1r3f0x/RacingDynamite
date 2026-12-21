@@ -246,6 +246,7 @@ struct MenuState {
     std::array<char, 15> draft_name{};
     bool binding_key = false;
     int key_conflict = 0;
+    i32 control_delay = 0;
     struct MenuSound {
         u8 slot;
         i32 volume;
@@ -259,7 +260,7 @@ struct MenuState {
     void sync_records(const formats::BtzSettings& source) { settings_.track_records = source.track_records; }
     SettingsImage export_settings() const;
     formats::BtzSettings apply_settings();
-    void process_controls(input::InputState& input);
+    void process_controls(input::InputState& input, i32 steps = 1);
 
 private:
     formats::BtzSettings settings_{};

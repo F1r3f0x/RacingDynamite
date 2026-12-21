@@ -2,7 +2,7 @@
 import subprocess
 import sys
 
-from replay_driving import ROOT, ENTER, DOWN, RIGHT, UP, run
+from replay_driving import ROOT, ENTER, DOWN, RIGHT, UP, run_car_route
 
 sys.path.insert(0, str(ROOT / 'tests'))
 from race_wrong_way.oracle import Oracle, RACER, bits
@@ -42,7 +42,7 @@ def main():
     print(f'Matched {len(expected)} Windows direction timers and sign choices.')
     for split in (False, True):
         taps = [ENTER, DOWN, ENTER, ENTER, ENTER, RIGHT, ENTER, RIGHT, RIGHT, ENTER] if split else [ENTER]*4
-        rows = run(taps, [(UP, 380, 990), (33, 380, 990)], 1000)
+        rows = run_car_route(taps, [(UP, 380, 990), (33, 380, 990)], 1000)
         for i, car in enumerate(rows[400]['racers']):
             assert car['sign_tile'] == -1
             seen = {row['racers'][i]['sign_tile'] for row in rows[410:]}

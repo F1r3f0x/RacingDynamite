@@ -1,4 +1,5 @@
 #include "headless_backend.hpp"
+#include <bit>
 #include <iostream>
 #include <limits>
 #include <rd/core/engine.hpp>
@@ -193,6 +194,20 @@ void joystick() {
 }
 } // namespace
 int main(int argc, char** argv) {
+    if (argc == 2 && std::string_view(argv[1]) == "--preview-clock") {
+        i32 now, delay;
+        u64 bits;
+        while (std::cin >> now >> bits >> delay) {
+            double prior = std::bit_cast<double>(bits);
+            const auto delta = rd_preview_delta(now, &prior);
+            int polls = 0;
+            for (int step = 0; step <= int(std::max(-1., delta)); ++step)
+                polls += rd_preview_step(&delay);
+            std::cout << std::bit_cast<u64>(delta) << ' ' << std::bit_cast<u64>(prior) << ' '
+                      << delay << ' ' << polls << '\n';
+        }
+        return 0;
+    }
     if (argc == 2 && std::string_view(argv[1]) == "--codes") {
         menu_codes();
         return 0;
