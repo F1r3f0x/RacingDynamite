@@ -46,6 +46,11 @@ add_library(rd_core STATIC
     core/src/formats/palette_lut.cpp
     core/src/formats/persistence_formats.cpp
     core/src/formats/track_formats.cpp
+    core/src/gfx/color.cpp
+    core/src/gfx/font_system.cpp
+    core/src/gfx/renderer_2d.cpp
+    core/src/gfx/sprite_atlas.cpp
+    core/src/gfx/surface_system.cpp
 )
 target_include_directories(rd_core PUBLIC core/include)
 target_compile_options(rd_core PUBLIC ${RD_COMMON_FLAGS})
@@ -77,3 +82,10 @@ add_executable(rd_phase4_tests
 target_link_libraries(rd_phase4_tests PRIVATE rd_backend_headless)
 target_link_options(rd_phase4_tests PRIVATE ${RD_LINK_FLAGS})
 add_test(NAME rd_phase4_tests COMMAND rd_phase4_tests)
+
+add_executable(rd_phase5_tests
+    tests/test_phase5_gfx.cpp
+)
+target_link_libraries(rd_phase5_tests PRIVATE rd_backend_headless)
+target_link_options(rd_phase5_tests PRIVATE ${RD_LINK_FLAGS})
+add_test(NAME rd_phase5_tests COMMAND rd_phase5_tests)
