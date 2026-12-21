@@ -628,7 +628,7 @@ struct RaceWorldState {
     bool update_skids(gfx::LisaSystem& lisa, std::size_t index);
     void wheel_particles(std::size_t index);
     bool publish_particle(const RaceParticle& particle);
-    int terrain_event(const gfx::LisaSystem& lisa, std::size_t index) const;
+    int terrain_event(const gfx::LisaSystem& lisa, std::size_t index);
     void apply_terrain(std::size_t index, int event);
     int bounce_cooldown = 0;
     double emitter_accumulator = 0;

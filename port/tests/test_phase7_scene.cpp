@@ -12,7 +12,7 @@ namespace {
 void check(bool ok, std::source_location here = std::source_location::current()) {
     if (!ok) throw std::runtime_error("scene check failed at line " + std::to_string(here.line()));
 }
-enum class Output { none, lightning, obstacles, checkpoints, sources, textures, skids, scene, rays, wheels, attachment, crush, hazards, footprints, smoke, landing, dirt, exhaust, contact, recovery, fragments, pursuit, tumble, water };
+enum class Output { none, strikes, lightning, obstacles, checkpoints, sources, textures, skids, scene, rays, wheels, attachment, crush, hazards, footprints, smoke, landing, dirt, exhaust, contact, recovery, fragments, pursuit, tumble, water };
 void run(hal::IFileSystem& fs, int index, int detail, Output output = Output::none) {
     const bool dump = output == Output::scene;
     constexpr std::string_view names[] = {"CANADA",  "USA",     "CARIB", "BRAZIL",
@@ -52,6 +52,51 @@ void run(hal::IFileSystem& fs, int index, int detail, Output output = Output::no
     hal::Palette256 palette{};
     check(w.setup_scene(fs, lisa, palette));
     check(fs.read_file(base + ".SRF", bytes) && formats::load_srf_file(bytes, t.surface));
+    if (output == Output::strikes) {
+        w.physics.resize(2);
+        auto& r = w.racers[0];
+        auto& bolt = w.scene.particle_pool[0];
+        bolt.kind = RaceParticle::Kind::lightning;
+        bolt.position = {25600 * 1024, 25 * 1024, 25600 * 1024};
+        bolt.lifetime = 6;
+        check(w.advance_particles(lisa, &palette));
+        const auto& obj = w.scene.scenery_particles[0];
+        check(obj.runtime_state && w.scene.weather.lightning_active);
+        lisa.visible_objects = {obj.object};
+        int x, y, z, prior;
+        while (std::cin >> x >> y >> z >> prior) {
+            GroundQuery query;
+            query.result.material = prior;
+            std::array<i32, 3> at{x + 25600, y + 25, z + 25600};
+            check(query.run(lisa, at, false, 50));
+            const auto& hit = query.result;
+            r.pos_x = at[0];
+            r.pos_y = at[1];
+            r.pos_z = at[2];
+            w.ground.result.material = prior;
+            check(w.terrain_event(lisa, 0) == int(hit.material == 301));
+            std::cout << hit.material;
+            if (hit.material == 301)
+                for (const auto& point : hit.vertices)
+                    for (auto v : point) std::cout << ' ' << v;
+            std::cout << '\n';
+        }
+        r.pos_x = r.pos_z = 25600;
+        r.pos_y = 25;
+        w.ground.result.material = 0;
+        lisa.visible_objects.clear();
+        check(!w.terrain_event(lisa, 0));
+        lisa.visible_objects = {obj.object};
+        check(!w.terrain_event(lisa, 0));
+        w.ground.result.material = 0;
+        check(w.terrain_event(lisa, 0) == 1);
+        r.airborne = 0;
+        w.apply_terrain(0, 1);
+        check(r.spin_ticks == 1);
+        for (int i = 1; i < 6; ++i) check(w.advance_particles(lisa, &palette));
+        check(!w.scene.weather.lightning_active && !w.terrain_event(lisa, 0));
+        return;
+    }
     if (output == Output::lightning) {
         audio::AudioEngine mixer;
         check(mixer.configure(44100, 6));
@@ -1076,6 +1121,7 @@ int main(int argc, char** argv) {
         check(index >= 0 && index < 7);
         const std::string_view mode(argv[2]);
         if (mode == "--sources" || mode == "--sources-low") run(fs, index, mode == "--sources", Output::sources);
+        else if (mode == "--strikes") run(fs, index, 1, Output::strikes);
         else if (mode == "--lightning") run(fs, index, 1, Output::lightning);
         else if (mode == "--obstacles") run(fs, index, 1, Output::obstacles);
         else if (mode == "--checkpoints" || mode == "--checkpoints-low") run(fs, index, mode == "--checkpoints", Output::checkpoints);

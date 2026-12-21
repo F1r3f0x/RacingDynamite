@@ -1,3 +1,4 @@
+#include "weather_c.h"
 #include <cmath>
 #include <rd/core/context.hpp>
 
@@ -23,6 +24,51 @@ bool contains(const Triangle& v, i32 x, i32 z) {
         if (x < crossing) inside = !inside;
     }
     return inside;
+}
+
+// The original ground query advances 44 bytes even on the 20-byte faces
+// of the bolt at 00493cf0. Decode the ten complete records in bounds.
+// The remaining indices and external points are fixed values from
+// the adjacent Windows tables. Never rely on native linker placement.
+const Triangle* lightning_hit(i32 x, i32 z) {
+    static const auto triangles = [] {
+        std::array<Triangle, 22> out{};
+        std::span<const u8> mesh(rd_lightning_mesh(), 652);
+        auto vertex = [mesh](u32 id) -> Point {
+            switch (id) {
+            case 54: case 66: return {0, 10, 0};
+            case 67: return {0, 0, 10};
+            case 69: return {10, 0, 0};
+            case 76: return {};
+            case 77: return {0, 0, 4};
+            case 83: return {48, 49, 52};
+            case 84: return {54, 56, 58};
+            case 251: return {87, 86, 86};
+            }
+            if (id >= 53) return {};
+            BinaryReader reader(mesh.subspan(8 + 12 * id, 12));
+            Point point{};
+            for (auto& v : point) reader.read_i32_le(v);
+            return point;
+        };
+        constexpr u32 tail[][3] = {
+            {0,10,0}, {0,0,10}, {0,0,0}, {10,0,0}, {0,10,0}, {0,0,10}, {0,0,0},
+            {23,26,28}, {49,52,54}, {66,67,69}, {76,77,77}, {83,83,84}};
+        for (int i = 0; i < 10; ++i) {
+            BinaryReader reader(mesh.subspan(216 + 44 * i, 12));
+            for (auto& point : out[i]) {
+                u32 id = 0;
+                reader.read_u32_le(id);
+                point = vertex(id);
+            }
+        }
+        for (std::size_t i = 0; i < std::size(tail); ++i)
+            for (int j = 0; j < 3; ++j) out[i + 10][j] = vertex(tail[i][j]);
+        return out;
+    }();
+    for (const auto& triangle : triangles)
+        if (contains(triangle, x, z)) return &triangle;
+    return nullptr;
 }
 
 Point plane_normal(const Triangle& v) {
@@ -56,6 +102,13 @@ bool GroundQuery::run(const gfx::LisaSystem& lisa, Point point, bool wide, i32 m
         if (magnitude(x) >= radius || magnitude(z) >= radius ||
             (trigger && magnitude(sub(point[1], offset[1])) >= 190))
             continue;
+        if (kind == 301 && binding.mesh.data() == rd_lightning_mesh()) {
+            if (auto hit = lightning_hit(x, z)) {
+                result = {kind, offset, *hit, obj.self, i16(binding.option_b), kind};
+                special = true;
+            }
+            continue;
+        }
         auto bytes = binding.mesh;
         BinaryReader reader(bytes);
         u32 vertices, faces;
@@ -194,10 +247,18 @@ bool RaceWorldState::raycast(const gfx::LisaSystem& lisa, i32 x, i32 y, i32 z) {
 
 // Race_FindGroundTriangle tests the horizontal footprint of special
 // scenery at its current animated position, ignoring the object's angles.
-int RaceWorldState::terrain_event(const gfx::LisaSystem& lisa, std::size_t index) const {
+int RaceWorldState::terrain_event(const gfx::LisaSystem& lisa, std::size_t index) {
     const auto& r = racers[index];
     const int radius = physics[index].raised_terrain ? 900 : 600;
     int event = 0;
+    if (scene.weather.lightning_active) {
+        // Use the shared result and current visible list, as in the first
+        // wheel pass. A previous miss disables special hits for this query.
+        if (!ground.run(lisa, {i32(r.pos_x), i32(r.pos_y), i32(r.pos_z)},
+                        physics[index].raised_terrain, 50))
+            return -1;
+        if (ground.result.material == 301) event = 1;
+    }
     for (const auto& source : scene.particles) {
         if (source.kind < 300 || source.kind > 305) continue;
         const auto& obj = scene.placements.at(source.placement);

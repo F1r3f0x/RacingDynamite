@@ -100,8 +100,17 @@ stream, scene slots, spatial grid, sound requests and palette storage.
 and 600 ticks against the original, including the bolt, eight sparks, four
 smoke sprites, poses, mesh bytes, random state and palette. It includes
 split-screen and disabled obstacles. The comparison intercepts rendering,
-audio and particle publication. Final pixels, mixed sound, simultaneous
-strikes and vehicle contact remain open.
+audio and particle publication. Final pixels, mixed sound and simultaneous
+strikes remain open.
+
+[Strike replay](../port/tests/replay_strikes.py) compares 4,557 ground probes
+including 1,412 hits with the original executable. Windows reads the bolt’s
+20-byte faces at 44-byte intervals, including values from adjacent static
+tables. Linux decodes the first ten records in bounds and supplies the
+remaining indices and external vertices explicitly. The test compares the
+first triangle returned, checks the previous material and vertical limits,
+and exercises visibility, spin onset and expiry in the native scene.
+Compare the visible list and query order over a full live race next.
 
 ### Verified function scope
 
@@ -164,7 +173,7 @@ below separate from whole-function credit.
 | 7 | Championship, Single Race, Pursue and Time Trial | Partial | race/results.cpp, replay.cpp | full_races, elimination, awards, rival. Compare local solo and split sessions through results and retries |
 | 7 | Animated obstacles and reflected motion | Partial | race/checkpoints.cpp | checkpoints checks 1,188 marker emissions over two cycles and the disabled setting. obstacles compares 12,550 ticks at Windows startup precision with Linux terrain samples and controlled axle motion. It checks yaw rate, impact, flight, bounce and settling. It includes three headings, separation, the height cutoff and wrecked cars. Compare live axle history, sound and terrain queries independently. |
 | 7 | Moving sound sources | Partial | race/sound.cpp | scenery_sound compares 2,240 volume results against Windows and checks 208 live loops across 14 course setups. The original updates volume only. Compare final mixed audio through an entire race. |
-| 7 | Crash damage and impact effects | Partial | race/collisions.cpp, race/recovery.cpp | pairs, fragments, recovery and water cover contact and recovery. pair_effects compares heavy impact debris and collision voice volumes, including the strict 15-unit threshold. contact_effects checks 960 landing and wall cases and 792 sound requests. Check live contact timing and lightning strikes on vehicles. |
+| 7 | Crash damage and impact effects | Partial | race/collisions.cpp, race/recovery.cpp | pairs, fragments, recovery and water cover contact and recovery. pair_effects compares heavy impact debris and collision voice volumes, including the strict 15-unit threshold. contact_effects checks 960 landing and wall cases and 792 sound requests. strikes checks bolt contacts. Compare live contact timing. |
 | 7 | Race messages | Partial | race/hud.cpp | notifications compares 453 insertion results and text draws over 246 Windows frames. Compare actual glyph pixels, overlapping messages and network events in live races. |
 | 7 | Alternate views and telemetry | Partial | race/camera.cpp | views and flyby cover view selection and leaders. Establish when Windows calls the separate mirror and intro-camera routines. Debug coordinate and telemetry overlays are absent. |
 | 7 | Network play | Missing | NullNetworkTransport | Implement host, join, race, disconnect and compare two clients |
