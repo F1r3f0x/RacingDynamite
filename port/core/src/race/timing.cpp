@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <rd/core/context.hpp>
+#include <rd/core/hal/game_time.h>
 
 namespace rd {
 namespace {
@@ -8,17 +9,17 @@ i32 truncate(f64 value) { return i32(u32(i64(value))); }
 } // namespace
 
 f64 RaceTiming::sample(PlatformState& p) {
-    const auto now = p.last_frame_time_ms;
-    const double scaled = i32(now) * 0.036;
-    const double elapsed = scaled - p.timer_frame_delta_accumulator;
-    if (elapsed < 1.) return elapsed;
-    p.timer_frame_delta_accumulator = scaled;
-    p.timer_frame_rate_estimate = i32(36. / elapsed);
-    rate_sum += u32(p.timer_frame_rate_estimate);
-    ++samples;
-    if (p.race_paused == 1) origin_ms = u32(truncate(i32(origin_ms) + elapsed * 27.77777777777778));
-    seconds = i32(now - origin_ms) * 0.001;
-    return std::min(elapsed, 10.799999999999999);
+    RdRaceClock clock{p.timer_frame_delta_accumulator, seconds, p.timer_frame_rate_estimate,
+                      rate_sum, samples, origin_ms};
+    // Local races use the offline network state, including split screen.
+    const auto delta = rd_timer_delta(&clock, p.last_frame_time_ms, p.race_paused, 2);
+    p.timer_frame_delta_accumulator = clock.accumulator;
+    p.timer_frame_rate_estimate = clock.rate;
+    rate_sum = clock.sum;
+    samples = clock.count;
+    origin_ms = clock.origin;
+    seconds = clock.seconds;
+    return delta;
 }
 
 void RaceWorldState::reset_racer_timing(u32 now) {

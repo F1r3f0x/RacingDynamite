@@ -28,9 +28,11 @@ else()
 endif()
 
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
-foreach(unit obstacle_math weather_c pause_c shade_c viewport_c race_joystick race_display ghost_capture skid_audio)
+foreach(unit obstacle_math weather_c pause_c shade_c viewport_c race_joystick race_display ghost_capture skid_audio game_time)
     set(owner race)
-    if(unit STREQUAL "skid_audio")
+    if(unit STREQUAL "game_time")
+        set(owner platform)
+    elseif(unit STREQUAL "skid_audio")
         set(owner race_vehicle_effects)
     elseif(unit STREQUAL "viewport_c")
         set(owner race_viewport)
@@ -80,6 +82,7 @@ add_library(rd_core STATIC
     race_display.c
     ghost_capture.c
     skid_audio.c
+    game_time.c
     ../decomp/src/color.c
     ../decomp/src/random.c
     ../decomp/src/race_torque_builder.c

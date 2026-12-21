@@ -485,3 +485,15 @@ the indexed race frame on entry and return at all three game resolutions.
 The Spanish route also compares the language page to the headless image
 before confirming. These checks do not cover accelerated drivers or physical
 monitor mode switching.
+
+### Game and race clocks
+
+The game_time adapter compiles Game_GetTime and Timer_GetDeltaTime from
+platform.c with explicit counter inputs and per-instance storage. Linux
+publishes the accumulator as a single double. The game_time replay runs
+the Windows image with supplied performance counters and fallback ticks.
+It compares 972 active-time results and 1,350 race timer results, including
+all updated counters, pause origins, the delta cap and millisecond wrap.
+These checks assume the normal 53-bit game precision and a stable tick
+during a call. The timing replay checks another 88 samples through the
+countdown and lap dispatcher. Offline races use network state 2.

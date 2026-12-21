@@ -1,3 +1,5 @@
+#include <bit>
+#include <rd/core/hal/game_time.h>
 #include <iomanip>
 #include <iostream>
 #include <limits>
@@ -93,6 +95,34 @@ void check_messages() {
 }
 } // namespace
 int main(int argc, char** argv) {
+    if (argc == 2 && std::string_view(argv[1]) == "--game-time") {
+        RdGameClock clock{};
+        int active, available;
+        long long start, counter, frequency;
+        u32 fallback;
+        while (std::cin >> clock.last >> clock.accumulated >> active >> available >> start >> counter >>
+               frequency >> fallback) {
+            const auto result = rd_game_time(&clock, active, available, start, counter, frequency, fallback);
+            std::cout << result << ' ' << clock.last << ' ' << clock.accumulated << '\n';
+        }
+        return 0;
+    }
+    if (argc == 2 && std::string_view(argv[1]) == "--timer-delta") {
+        RdRaceClock clock{};
+        u32 now;
+        i32 paused, mode;
+        u64 prior, seconds;
+        while (std::cin >> now >> paused >> mode >> prior >> seconds >> clock.rate >> clock.sum >>
+               clock.count >> clock.origin) {
+            clock.accumulator = std::bit_cast<double>(prior);
+            clock.seconds = std::bit_cast<double>(seconds);
+            const auto result = rd_timer_delta(&clock, now, paused, mode);
+            std::cout << std::bit_cast<u64>(result) << ' ' << std::bit_cast<u64>(clock.accumulator)
+                      << ' ' << std::bit_cast<u64>(clock.seconds) << ' ' << clock.rate << ' '
+                      << clock.sum << ' ' << clock.count << ' ' << clock.origin << '\n';
+        }
+        return 0;
+    }
     check_messages();
     if (argc == 2 && std::string_view(argv[1]) == "--notifications") {
         for (const int width : {320, 640, 800}) {

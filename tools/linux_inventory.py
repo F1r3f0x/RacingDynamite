@@ -23,7 +23,7 @@ REVIEWS = {
     'WinMain': ('partial', 'port/apps/racing_dynamite/main.cpp', 'sdl'),
     'Game_PostClose': ('partial', 'port/apps/racing_dynamite/main.cpp', 'sdl'),
     'Game_WindowProc': ('partial', 'port/backends/sdl3/sdl_backend.cpp', 'test_sdl.cpp sdl presentation sdl_pause'),
-    'Game_GetTime': ('partial', 'port/backends/sdl3/sdl_backend.cpp', 'test_sdl.cpp sdl'),
+    'Game_GetTime': ('partial', 'port/game_time.py', 'game_time test_sdl.cpp sdl'),
     'Game_SetPalette': ('partial', 'port/backends/sdl3/sdl_backend.cpp', 'test_sdl.cpp sdl'),
     'Game_InitSubsystems': ('partial', 'engine.cpp', 'startup sdl'),
     'Game_ShutdownSubsystems': ('partial', 'engine.cpp', 'startup sdl'),
@@ -34,7 +34,7 @@ REVIEWS = {
     'Game_CleanupResources': ('partial', 'engine.cpp', 'startup sdl'),
     'Game_ProcessFrame': ('partial', 'engine.cpp', 'startup full_races'),
     'Game_StateDispatcher': ('partial', 'engine.cpp', 'startup full_races'),
-    'Timer_GetDeltaTime': ('partial', 'engine.cpp', 'startup full_races'),
+    'Timer_GetDeltaTime': ('verified', 'port/game_time.py', 'game_time timing startup full_races'),
     'Game_SetDisplayResolution': ('partial', 'engine.cpp', 'video_modes sdl'),
     'Game_SetDisplayLowRes': ('partial', 'engine.cpp', 'video_modes sdl'),
     'Game_InitViewGradientTable': ('partial', 'gfx/transition.cpp', 'wave'),
@@ -814,7 +814,8 @@ def inventory():
     from port.ghost_capture import FUNCTIONS as ghost_capture
     from port.menu_panels import FUNCTIONS as menu_panels
     from port.menu_transition import FUNCTIONS as transitions
-    extracted = set(transitions) | set(menu_panels) | set(ghost_capture) | set(obstacle_math) | set(weather_c) | set(pause_c)
+    from port.game_time import FUNCTIONS as clocks
+    extracted = set(clocks) | set(transitions) | set(menu_panels) | set(ghost_capture) | set(obstacle_math) | set(weather_c) | set(pause_c)
     cmake = (ROOT / 'port/CMakeLists.txt').read_text()
     cmake_owners = re.findall(r'^\s*\.\./decomp/src/(\w+)\.c$', cmake, re.M)
     if sorted(C_OWNERS) != sorted(cmake_owners):
