@@ -63,6 +63,7 @@ public:
     }
     bool is_key_held(u8 scan) const noexcept override { return held_[scan]; }
     void set_axes(u32 device, hal::AnalogAxes axes) {
+        axes.present = true;
         if (device < axes_.size()) axes_[device] = axes;
     }
     hal::AnalogAxes axes(u32 device) const noexcept override {

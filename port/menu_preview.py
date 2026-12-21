@@ -1,4 +1,4 @@
-"""Reuse the menu clocks, input delay and car preview passes from menu.c."""
+"""Reuse the menu clocks, controller input, input delay and car preview passes from menu.c."""
 from pathlib import Path
 import sys
 
@@ -11,12 +11,15 @@ def generate(source):
 
     step = text.index('            distance = g_viewDistance;', text.index('int32_t Menu_UpdateVehiclePreview(void)'))
     gate = text[step:text.index('            /* Capture time', step)]
+    sticks = text.index('            for (j = 0; j < 2; ++j) {', text.index('int32_t Menu_Tick(void)'))
+    buttons = text[sticks:text.index('            Input_PollNative();', sticks)]
     factors = text.index('typedef struct MenuFrameRotationFactors {')
     end = text.index('/*', factors)
     macros = text.index('#define FRAME_FTOL', end)
     body = text.index('            count = moving > 0 ? 4 : 3;', macros)
     finish = text.rindex('        }', body, text.index('#undef FRAME_ROTATE', body))
     return f"""#include <rd/core/gfx/menu_preview.h>
+#include <rd/core/input/menu_joystick.h>
 #include <stddef.h>
 #include <math.h>
 typedef union {{
@@ -46,6 +49,20 @@ int rd_preview_step(int32_t *remaining)
 #undef Menu_ProcessControls
 #undef g_viewDistance
     return ready;
+}}
+// Menu_InitConfiguration maps pointer slots 4 and 5 to pages 17 and 16.
+typedef RdMenuJoystick JoystickDeviceState;
+void rd_menu_joysticks(RdMenuJoystick g_joystickDevices[2], RdMenuJoystickLatches *previous,
+                       uint32_t page, uint8_t presses[256])
+{{
+    const uint32_t g_menuItemPointers[6] = {{0, 0, 0, 0, 17, 16}};
+    struct {{ uint32_t saved_current_page; uint8_t *settings_control; }}
+        g_menuPageRuntime = {{page, presses}};
+    int32_t *g_menuJoystickPrevAxisX = previous->axis_x, *g_menuJoystickPrevAxisY = previous->axis_y;
+    int32_t *g_menuJoystickPrevButtonA = previous->button_a, *g_menuJoystickPrevButtonB = previous->button_b;
+    int j;
+#line {text.count(chr(10), 0, sticks) + 1} "decomp/src/menu.c"
+{buttons}
 }}
 {text[factors:end]}
 {text[macros:text.index('    editing =', macros)].replace('int64_t', 'long long')}

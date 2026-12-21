@@ -298,7 +298,7 @@ below separate from whole-function credit.
 | 7 | Alternate views and telemetry | Partial | race/camera.cpp | views and flyby cover view selection and leaders. Establish when Windows calls the separate mirror and intro-camera routines. Debug coordinate and telemetry overlays are absent. |
 | 7 | Network play | Missing | NullNetworkTransport | Implement host, join, race, disconnect and compare two clients |
 | 8 | Native profile and ghost restart | Partial | apps/racing_dynamite/main.cpp | profile checks edited name, seeded tier, and original ghost. Earn records and ghosts through live driving |
-| 8 | Native window, input and audio | Partial | backends/sdl3 | sdl, joystick, music, sound. Compare presentation, controller handling and mixed output |
+| 8 | Native window, input and audio | Partial | backends/sdl3 | sdl, joystick, menu_joystick, music, sound. Compare presentation, controller handling and mixed output |
 
 ## Completion evidence
 

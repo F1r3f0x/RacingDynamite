@@ -15,6 +15,7 @@ struct AnalogAxes {
     f32 throttle = 0.0f; // 0.0 .. 1.0
     f32 brake = 0.0f;    // 0.0 .. 1.0
     u32 buttons = 0;
+    bool present = false;
 };
 
 class IInputSource {

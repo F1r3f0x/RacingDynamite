@@ -140,7 +140,7 @@ hal::AnalogAxes Backend::axes(u32 index) const noexcept {
                      : SDL_GetJoystickButton(d.stick, i);
     };
     float y = axis(1);
-    return {axis(0), std::max(0.f, -y), std::max(0.f, y), u32(button(0)) | (u32(button(1)) << 1)};
+    return {axis(0), std::max(0.f, -y), std::max(0.f, y), u32(button(0)) | (u32(button(1)) << 1), true};
 }
 
 void Backend::submit_pcm_s16(std::span<const i16> pcm) {

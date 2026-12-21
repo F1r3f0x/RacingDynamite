@@ -1,4 +1,5 @@
 #include "sdl_backend.hpp"
+#include <rd/core/engine.hpp>
 #include <source_location>
 #include <stdexcept>
 
@@ -45,10 +46,35 @@ void test() {
     backend.poll();
     auto a = backend.axes(0);
     check(a.steer == -1 && a.throttle == 0 && a.brake == 1 && a.buttons == 2);
+    rd::EngineContext ctx;
+    ctx.services.input = &backend;
+    rd::Engine engine(ctx);
+    check(engine.init());
+    auto move = [&](int y, bool confirm) {
+        check(SDL_SetJoystickVirtualAxis(stick, 0, 0));
+        check(SDL_SetJoystickVirtualAxis(stick, 1, y));
+        check(SDL_SetJoystickVirtualButton(stick, 0, confirm));
+        check(SDL_SetJoystickVirtualButton(stick, 1, false));
+        SDL_UpdateJoysticks();
+        check(engine.tick());
+    };
+    move(0, true);
+    check(ctx.menu.active_page == 24);
+    ctx.menu.values[12][2] = 1;
+    move(0, true);
+    move(0, true);
+    check(ctx.menu.active_page == 23 && !ctx.input.key(28).held);
+    move(32767, false);
+    move(32767, false);
+    move(-32768, false);
+    check(ctx.menu.selected_item == 1);
+    move(0, false);
+    move(-32768, false);
+    check(ctx.menu.selected_item == 0);
     SDL_CloseJoystick(stick);
     check(SDL_DetachVirtualJoystick(id));
     backend.poll();
-    check(!backend.axes(0).buttons && !backend.axes(0).steer);
+    check(!backend.axes(0).present && !backend.axes(0).buttons && !backend.axes(0).steer);
 
     rd::hal::Palette256 palette{};
     palette[1] = {235, 73, 64};

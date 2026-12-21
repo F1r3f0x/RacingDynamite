@@ -338,7 +338,13 @@ The headless source accepts queued scan codes and two normalized devices.
 The portable adapter combines brake minus throttle into one signed Y axis
 and uses the HAL button mask. Unit tests cover split-screen routing,
 cosine steering, automatic acceleration and the manual gear latch. The [race replay](#joystick-driving) covers driving.
-Joystick menu navigation remains open. Physical device acquisition belongs to the SDL backend.
+Menu navigation now runs the joystick loop from `Menu_Tick` for enabled devices.
+Buttons 0 and 1 confirm and cancel. Each axis must return within 25 units of
+center before another movement. Each player controls their own car selection.
+The [menu joystick replay](../port/tests/replay_menu_joystick.py) compares all
+256 press bytes and eight retained latch values across 2,352 Windows polls.
+The SDL test exercises a virtual joystick through the engine. Physical device
+calibration and unplugging real controllers during play remain unverified.
 
 ### Phase 7 — Menus, Track Loading & Full Race Simulation (Milestone 1A: Headless Core)
 

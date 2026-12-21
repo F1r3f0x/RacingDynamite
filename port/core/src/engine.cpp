@@ -208,7 +208,12 @@ bool Engine::tick() {
         ctx_.platform.last_frame_time_ms = static_cast<u32>(ctx_.services.clock->monotonic_ms());
     }
     if (ctx_.services.input) {
-        ctx_.input.poll(*ctx_.services.input, ctx_.platform.last_frame_time_ms);
+        input::MenuDevices pads;
+        if (!ctx_.game.in_race && !ctx_.game.race_load_stage) {
+            pads.page = u32(ctx_.menu.active_page);
+            for (int i = 0; i < 2; ++i) pads.enabled[i] = ctx_.menu.values[12 + i][2] > 0;
+        }
+        ctx_.input.poll(*ctx_.services.input, ctx_.platform.last_frame_time_ms, pads);
         if (ctx_.services.input->quit_requested()) {
             ctx_.platform.native_stage = 2;
             return false;

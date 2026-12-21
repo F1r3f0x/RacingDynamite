@@ -24,8 +24,25 @@ void InputState::set_repeat(u32 delay_ms, u32 interval_ms) {
 bool InputState::consume_press(u8 scan) { return std::exchange(keys_[scan].pressed, false); }
 bool InputState::consume_repeat(u8 scan) { return std::exchange(keys_[scan].repeat, false); }
 
-void InputState::poll(hal::IInputSource& source, u32 now) {
+void InputState::poll(hal::IInputSource& source, u32 now, MenuDevices menu) {
     source.poll();
+    RdMenuJoystick sticks[2]{};
+    for (u32 i = 0; i < devices_.size(); ++i) {
+        const auto a = source.axes(i);
+        devices_[i] = {static_cast<i32>(100 * bounded(a.steer, -1)),
+                       static_cast<i32>(100 * (bounded(a.brake) - bounded(a.throttle))), a.buttons};
+        const auto& stick = devices_[i];
+        sticks[i] = {a.present, menu.enabled[i], {i16(stick.x), i16(stick.y)},
+                     {{u8(stick.buttons & 1), u8((stick.buttons >> 1) & 1)}}};
+    }
+    if (menu.enabled[0] || menu.enabled[1]) {
+        // Menu_Tick publishes synthetic edges before Input_PollNative. They
+        // do not type characters or change the physical keyboard's held bits.
+        u8 presses[256]{};
+        rd_menu_joysticks(sticks, &menu_latches_, menu.page, presses);
+        for (unsigned scan : {1, 28, 200, 203, 205, 208})
+            if (presses[scan]) keys_[scan].pressed = true;
+    }
     // Input_PollNative tests signed time after unsigned wrap and emits at most one repeat.
     for (auto& key : keys_) {
         if (!key.held) continue;
@@ -51,11 +68,6 @@ void InputState::poll(hal::IInputSource& source, u32 now) {
             history_[cursor_] = history_[cursor_ + 32] = characters[scan];
             cursor_ = (cursor_ + 1) % 32;
         }
-    }
-    for (u32 i = 0; i < devices_.size(); ++i) {
-        const auto a = source.axes(i);
-        devices_[i] = {static_cast<i32>(100 * bounded(a.steer, -1)),
-                       static_cast<i32>(100 * (bounded(a.brake) - bounded(a.throttle))), a.buttons};
     }
 }
 

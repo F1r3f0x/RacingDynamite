@@ -194,6 +194,24 @@ void joystick() {
 }
 } // namespace
 int main(int argc, char** argv) {
+    if (argc == 2 && std::string_view(argv[1]) == "--menu-joystick") {
+        RdMenuJoystickLatches previous{};
+        unsigned page;
+        while (std::cin >> page) {
+            RdMenuJoystick devices[2]{};
+            for (auto& d : devices) {
+                unsigned buttons;
+                if (!(std::cin >> d.present >> d.enabled >> d.axes[0] >> d.axes[1] >> buttons)) return 1;
+                d.buttons.bytes[0] = buttons & 1;
+                d.buttons.bytes[1] = (buttons >> 1) & 1;
+            }
+            uint8_t presses[256]{};
+            rd_menu_joysticks(devices, &previous, page, presses);
+            std::cout.write(reinterpret_cast<const char*>(presses), sizeof presses);
+            std::cout.write(reinterpret_cast<const char*>(&previous), sizeof previous);
+        }
+        return 0;
+    }
     if (argc == 2 && std::string_view(argv[1]) == "--menu-clock") {
         i32 now;
         u64 bits;
