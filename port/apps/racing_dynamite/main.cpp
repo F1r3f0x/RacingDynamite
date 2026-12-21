@@ -2,12 +2,39 @@
 #include "headless_backend.hpp"
 #include "sdl_backend.hpp"
 #include <algorithm>
+#include <cerrno>
 #include <charconv>
+#include <cstdio>
 #include <cmath>
 #include <fstream>
 #include <iostream>
 
 namespace {
+std::filesystem::path default_profile() {
+    auto* path = SDL_GetPrefPath("RacingDynamite", "RacingDynamite");
+    if (!path) throw std::runtime_error(SDL_GetError());
+    std::filesystem::path result(path);
+    SDL_free(path);
+    return result;
+}
+
+void capture(const std::filesystem::path& root, unsigned& sequence, std::span<const rd::u8> bytes) {
+    std::filesystem::create_directories(root);
+    // The original starts at IGN0.TGA each session. Preserve earlier captures.
+    for (;;) {
+        const auto path = root / ("IGN" + std::to_string(sequence++) + ".TGA");
+        auto* file = std::fopen(path.c_str(), "wbx");
+        if (!file && errno == EEXIST) continue;
+        if (!file) throw std::runtime_error("Cannot create " + path.string());
+        const auto written = std::fwrite(bytes.data(), 1, bytes.size(), file);
+        if (std::fclose(file) || written != bytes.size()) {
+            std::remove(path.c_str());
+            throw std::runtime_error("Cannot write " + path.string());
+        }
+        return;
+    }
+}
+
 int run(int argc, char** argv) {
     std::filesystem::path assets = "build/port-assets", ghost, socket, profile_path;
     bool intro = true;
@@ -52,12 +79,14 @@ int run(int argc, char** argv) {
     ctx.services.network = &net;
     rd::Engine engine(ctx);
     if (!engine.init()) throw std::runtime_error("Engine initialization failed");
-    if (profile_path.empty() && !limit && ghost.empty()) {
-        auto path = SDL_GetPrefPath("RacingDynamite", "RacingDynamite");
-        if (!path) throw std::runtime_error(SDL_GetError());
-        profile_path = path;
-        SDL_free(path);
-    }
+    if (profile_path.empty() && !limit && ghost.empty()) profile_path = default_profile();
+    engine.on_screenshot = [profile_path, sequence = 0u](std::span<const rd::u8> bytes) mutable {
+        try {
+            capture(profile_path.empty() ? default_profile() : profile_path, sequence, bytes);
+        } catch (const std::exception& error) {
+            std::cerr << "Screenshot failed: " << error.what() << '\n';
+        }
+    };
     rd::sdl::Profile profile(profile_path);
     profile.load(engine);
     ctx.intro.requested = intro && ghost.empty();

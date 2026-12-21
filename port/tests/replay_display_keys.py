@@ -12,14 +12,14 @@ from replay_video_modes import LayoutOracle, SceneOracle, rectangles
 from replay_pause import P, YES, holds
 from race_hotkeys.run import CALLS, DATA, FIELDS, SITES, Hotkeys, read_word
 
-KEYS = (78, 74, 13, 12)
+KEYS = (88, 78, 74, 13, 12)
 SIZES = ((320, 200), (640, 480), (800, 600))
 
 
 def compare(binary=BINARY):
     win = Hotkeys()
     vm = win.engine(None)
-    cases = list(product(range(3), range(4), (0, *KEYS), range(16), (-1, 0, 120)))
+    cases = list(product(range(3), range(4), (0, *KEYS), range(1 << len(KEYS)), (-1, 0, 120)))
     data = ''.join(' '.join(map(str, case)) + '\n' for case in cases)
     lines = subprocess.check_output([binary.with_name('rd_input_tests'), '--display-keys'],
                                     input=data, text=True).splitlines()
@@ -36,6 +36,7 @@ def compare(binary=BINARY):
                 shadow = event[3]
         expected = [read_word(vm.uc, FIELDS['resolution']), read_word(vm.uc, FIELDS['screen']),
                     shadow, read_word(vm.uc, FIELDS['last'])]
+        expected.append(calls.count(CALLS['_Screenshot_SaveTGA']))
         expected += [calls.count(CALLS['_Race_' + name]) for name in services]
         actual = list(map(int, line.split()))
         assert actual == expected, (case, actual, expected)

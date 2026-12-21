@@ -21,6 +21,9 @@ def play(folder, screen, ghost=None):
     args = [ROOT / 'port/build-san/racing_dynamite', '--debug-socket', path, '--ticks', '3600' if full else '1500']
     display_keys = '--display-keys' in sys.argv and not ghost
     high = ('--high-resolution' in sys.argv or display_keys) and not ghost
+    if display_keys:
+        (folder / 'profile').mkdir()
+        (folder / 'profile/IGN1.TGA').write_bytes(b'previous session')
     if high:
         args.extend(['--profile', folder / 'profile'])
     if ghost:
@@ -81,14 +84,17 @@ def play(folder, screen, ghost=None):
             x('keyup', 'Up')
             assert read(0x49373c) > start
             if display_keys:
+                x('key', '--delay', '300', 'F12')
                 x('key', '--delay', '200', 'KP_Subtract')
                 assert dimensions() == (640, 480), dimensions()
             if not ghost:
                 x('key', '--delay', '160', 'Escape')
                 assert read(0x494990) == 1
                 if display_keys:
+                    x('key', '--delay', '300', 'F12')
                     x('key', '--delay', '200', 'KP_Subtract')
                     assert dimensions() == (320, 200), dimensions()
+                    x('key', '--delay', '300', 'F12')
                     x('key', '--delay', '200', 'KP_Add')
                     assert dimensions() == (640, 480), dimensions()
                     for key in ('minus', 'minus', 'minus', 'equal'):
@@ -109,6 +115,13 @@ def play(folder, screen, ghost=None):
                 expected = (2, 1) if display_keys else (0, 2)
                 assert struct.unpack_from('<ii', image, 0x107) == expected
                 assert image[108:112] == b'PLC\0' and image[228:232] == b'PLD\0'
+            if display_keys:
+                from replay_screenshot import compare
+                profile = folder / 'profile'
+                assert (profile / 'IGN1.TGA').read_bytes() == b'previous session'
+                assert len(list(profile.glob('IGN*.TGA'))) == 4
+                compare([(width, height, (profile / f'IGN{i}.TGA').read_bytes())
+                         for i, width, height in ((0, 800, 600), (2, 640, 480), (3, 320, 200))])
             if full:
                 # The original timer accepts steps strictly inside (28.8, 1278).
                 # With variable presentation intervals the last step can fall

@@ -14,6 +14,7 @@ public:
 
     // Called on entry before each observed routine mutates the context.
     std::function<void(std::string_view, u32)> on_entry;
+    std::function<void(std::span<const u8>)> on_screenshot;
     bool init();
     bool tick();
     std::vector<u8> export_trial() const;

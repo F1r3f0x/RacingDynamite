@@ -5,6 +5,7 @@
 #include <rd/core/gfx/menu_panel.hpp>
 #include <algorithm>
 #include <rd/core/engine.hpp>
+#include <rd/core/formats/images.hpp>
 
 namespace rd {
 namespace {
@@ -86,14 +87,21 @@ bool Engine::process_pause() {
     };
     if (held(25) && edge(25)) toggle();
     u8 keys[256]{};
-    for (int scan : {78, 74, 13, 12}) keys[scan] = held(scan);
+    for (int scan : {88, 78, 74, 13, 12}) keys[scan] = held(scan);
     auto& settings = w.settings;
     const int size = result.page ? 0 : settings.screen_size;
     RdDisplayKeys display{settings.resolution_mode, size, settings.screen_size,
-                          p.last, saw, 0, 0, 0, 0};
+                          p.last, saw, 0, 0, 0, 0, 0};
     rd_display_keys(&display, keys, w.timing.finish);
     p.last = display.last;
     saw = display.saw;
+    if (display.capture && on_screenshot) {
+        // Screenshot_SaveTGA reads the track COL, even during weather fades.
+        // Capture before committing any simultaneous resolution request.
+        const auto& frame = ctx_.primary_surface;
+        on_screenshot(formats::encode_tga_screenshot(frame.width, frame.height,
+                                                     w.scene.weather.clear_palette, frame.pixels));
+    }
     if (display.rebuilds) {
         settings.resolution_mode = display.resolution;
         settings.screen_size = display.shadow;

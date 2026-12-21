@@ -1404,7 +1404,7 @@ Results use a full viewport while keeping the preferred size for the next
 race. Leaving the race publishes both settings to the menu and profile.
 
 The [display shortcut replay](../port/tests/replay_display_keys.py) checks
-2,880 combinations of held keys, prior key, finish timer and initial mode
+6,912 combinations of F12 and the four display keys, prior key, finish timer and initial mode
 against Windows. [The adapter](../port/race_display.py) runs the original
 C branches in order. Linux applies the final layout once before rendering.
 The replay checks four complete Linux frames against runs initialized at
@@ -1984,6 +1984,24 @@ Run `python ../run-build-scratch.py -- uv run --frozen python -B port/tests/repl
 to check two native launches with an edited name, seeded progress, a retail ghost
 and damaged files. Earning and resetting ghosts across real races still needs
 a Windows session comparison.
+
+#### F12 race screenshots
+
+F12 captures the indexed race or pause frame with the track's COL palette,
+including during weather fades. A simultaneous resolution change takes effect
+after capture. Screenshots use the chosen profile directory or the default
+SDL preference directory if no profile was specified, including bounded runs.
+The original sequence begins at IGN0.TGA. Linux skips existing names to keep
+earlier captures. Screenshot write errors go to stderr and play continues.
+
+[The screenshot test](../port/tests/replay_screenshot.py) supplies Linux pixel
+buffers and the original Canada COL to the Windows TGA writer. It compares
+all bytes at each resolution. The native replay with `--display-keys` also
+checks a held F12 key and an existing file between two available names.
+
+```sh
+python ../run-build-scratch.py -- uv run --frozen python -B port/tests/replay_screenshot.py
+```
 
 #### Running the SDL3 game
 

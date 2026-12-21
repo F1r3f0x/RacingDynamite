@@ -1,6 +1,7 @@
 #include "../core/src/race/race_display.h"
 #include "../core/src/race/race_joystick.h"
 #include "headless_backend.hpp"
+#include <algorithm>
 #include <bit>
 #include <iostream>
 #include <limits>
@@ -14,6 +15,53 @@ using namespace rd::headless;
     do {                                                                                                   \
         if (!(expr)) throw std::runtime_error(#expr);                                                      \
     } while (false)
+
+void captures() {
+    FixedStepClock clock(16);
+    HeadlessInputSource input;
+    PosixCaseInsensitiveVfs files("build/port-assets/data");
+    EngineContext ctx;
+    ctx.services.clock = &clock;
+    ctx.services.input = &input;
+    ctx.services.vfs = &files;
+    Engine engine(ctx);
+    CHECK(engine.init());
+    auto tick = [&] {
+        CHECK(engine.tick());
+        clock.advance();
+    };
+    for (int i = 0; i < 430; ++i) {
+        if (i < 8) input.push_key({28, i % 2 == 0});
+        tick();
+    }
+    CHECK(ctx.game.in_race);
+    int captures = 0;
+    engine.on_screenshot = [&](std::span<const u8> bytes) {
+        ++captures;
+        const auto& pixels = ctx.primary_surface.pixels;
+        CHECK(bytes.size() == 786 + pixels.size());
+        CHECK(std::equal(pixels.begin(), pixels.end(), bytes.begin() + 786));
+        std::cout.write(reinterpret_cast<const char*>(bytes.data()), bytes.size());
+    };
+    for (int i = 0; i < 3; ++i) {
+        if (i == 1) {
+            input.push_key({25, true});
+            tick();
+            input.push_key({25, false});
+            tick();
+            CHECK(ctx.platform.race_paused);
+        }
+        ctx.primary_surface.palette = {}; // Screenshots still use the COL.
+        input.push_key({88, true});
+        if (i < 2) input.push_key({78, true});
+        tick();
+        input.push_key({88, false});
+        input.push_key({78, false});
+        tick();
+        tick();
+        CHECK(captures == i + 1);
+    }
+}
 
 void live_driving() {
     FixedStepClock clock(16);
@@ -196,19 +244,23 @@ void joystick() {
 }
 } // namespace
 int main(int argc, char** argv) {
+    if (argc == 2 && std::string_view(argv[1]) == "--captures") {
+        captures();
+        return 0;
+    }
     if (argc == 2 && std::string_view(argv[1]) == "--display-keys") {
         int mode, size, last, mask;
         double finish;
         while (std::cin >> mode >> size >> last >> mask >> finish) {
-            RdDisplayKeys state{mode, size, size, last, 0, 0, 0, 0, 0};
+            RdDisplayKeys state{mode, size, size, last, 0, 0, 0, 0, 0, 0};
             u8 held[256]{};
-            for (int key : {78, 74, 13, 12}) {
+            for (int key : {88, 78, 74, 13, 12}) {
                 held[key] = mask & 1;
                 mask >>= 1;
             }
             rd_display_keys(&state, held, finish);
             std::cout << state.resolution << ' ' << state.size << ' ' << state.shadow << ' '
-                      << (state.saw ? state.last : 0) << ' ' << state.resolution_changes << ' '
+                      << (state.saw ? state.last : 0) << ' ' << state.capture << ' ' << state.resolution_changes << ' '
                       << state.viewport_changes << ' ' << state.selections << ' ' << state.rebuilds << '\n';
         }
         return 0;

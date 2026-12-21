@@ -581,7 +581,7 @@ REVIEWS = {
     'Math3d_QuantizeRGBToPalette': ('unverified', 'math/lightmap.cpp', ''),
     'Math3d_SetupTriangleLightmapQuad': ('unverified', 'math/lightmap.cpp', ''),
     'Math3d_ApplyLight': ('unverified', 'math/lightmap.cpp', ''),
-    'Screenshot_SaveTGA': ('partial', 'formats/images.cpp', 'pages video_modes'),
+    'Screenshot_SaveTGA': ('partial', 'formats/images.cpp', 'screenshot display_keys sdl pages video_modes'),
     'Gfx_MeshRead3ds': ('partial', 'formats/menu_3d_formats.cpp', 'test_phase4_formats.cpp'),
     'Gfx_MeshReadChunk': ('partial', 'formats/menu_3d_formats.cpp', 'test_phase4_formats.cpp'),
     'Gfx_TextMeshLoad': ('partial', 'formats/menu_3d_formats.cpp', 'test_phase4_formats.cpp'),
