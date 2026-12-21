@@ -178,6 +178,7 @@ bool Engine::tick() {
         }
         if (ctx_.services.audio) ctx_.world.update_sounds(ctx_.mixer);
         ctx_.world.update_results();
+        if (ctx_.world.publish_records()) ctx_.menu.sync_records(ctx_.world.settings);
         if (!render_grid() || (ctx_.world.results.page && !draw_results())) {
             ctx_.world.load_error = "race frame rendering";
             return false;

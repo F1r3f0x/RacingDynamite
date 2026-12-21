@@ -1139,6 +1139,25 @@ three laps of Canada in third place and reached results at tick 11,656.
 These tests cover the local flow. Results artwork, animated transitions,
 awards, unlocks, complete localization and flyby cameras still need work.
 
+#### Best Times after a race
+
+When results open, each eligible local driver contributes one race time
+and three lap times to the current track. Each table keeps five entries.
+Ties preserve the earlier entry. The original routine also considers zero
+splits and skips both tables when the first driver is computer-controlled.
+Records remain available on return to the menu. Use `--settings-out FILE`
+to write the updated settings and `--settings-in FILE` to reload them.
+
+The [record comparison](../port/tests/replay_records.py) checks all 120
+bytes of both tables against Windows in 192 cases across three tracks.
+It covers ties, mixed finishing states, split screen, controller type and
+repeat publication. The camera test also reads back settings at results
+and after a championship retry and exit.
+
+```sh
+python ../run-build-scratch.py -- uv run --frozen python -B port/tests/replay_records.py
+```
+
 ### Phase 8 — Native Linux SDL3 Backend (Milestone 1B: Playable 1:1 Linux Port)
 - Implement `port/backends/sdl3` and `port/apps/racing_dynamite` targeting host SDL3 (`3.4.22`):
   - Streaming texture converting 8-bit indexed framebuffer + 256-entry RGB palette to `RGBA32` with aspect-correct `4:3` scaling (`320x200` and `640x480`).

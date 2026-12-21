@@ -218,6 +218,7 @@ struct MenuState {
     MenuState();
     const formats::BtzSettings& saved_settings() const { return settings_; }
     bool load_settings(std::span<const u8> bytes);
+    void sync_records(const formats::BtzSettings& source) { settings_.track_records = source.track_records; }
     SettingsImage export_settings() const;
     formats::BtzSettings apply_settings();
     void process_controls(input::InputState& input);
@@ -427,11 +428,13 @@ struct RaceSounds {
 
 struct RaceWorldState {
     struct Results {
+        std::array<bool, 2> published{};
         int page = 0, selection = 0, fade = 100;
         std::array<int, 8> scores{};
         enum Exit { none, quit, retry, advance } exit = none;
     } results;
     void update_results();
+    bool publish_records();
     bool qualified() const;
     bool last_track() const;
     int points(std::size_t index) const;

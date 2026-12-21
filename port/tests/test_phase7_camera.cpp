@@ -78,6 +78,7 @@ void results() {
             auto& car = w.racers[i];
             car.has_quit_or_finished = 1;
             car.finish_position = (i + rank - 1) % 6 + 1;
+            car.splits = {40, 40, 41};
             car.race_time_snapshot = 120 + car.finish_position;
         }
         w.timing.finish = 119;
@@ -85,6 +86,14 @@ void results() {
         check(w.results.page == 1);
     };
     finish(1);
+    auto verify_records = [&]() {
+        formats::BtzSettings saved;
+        check(formats::load_btz_settings(ctx.menu.export_settings(), saved));
+        auto& records = saved.track_records[0];
+        check(records[0].times[0] == 121 && records[1].times[0] == 40);
+        check(records[0].names[0] == std::array<char, 4>{'P', 'L', '1', 0});
+    };
+    verify_records();
     press(28);
     check(w.results.page == 3);
     press(28);
@@ -108,6 +117,7 @@ void results() {
     press(28);
     ticks(120);
     check(ctx.game.menu_state && !ctx.game.in_race);
+    verify_records();
     game.shutdown();
 }
 } // namespace

@@ -29,6 +29,51 @@ void RaceWorldState::update_results() {
     if (!results.page) results.page = 1;
 }
 
+namespace {
+// A short name leaves the bytes beyond its terminator untouched in the packed file.
+void copy_name(std::array<char, 4>& dst, const auto& src) {
+    std::size_t i = 0;
+    while (i + 1 < dst.size() && src[i]) {
+        dst[i] = src[i];
+        ++i;
+    }
+    dst[i] = 0;
+}
+
+void insert_time(formats::TrackRecordEntry& table, f64 time, const auto& name) {
+    if (time >= table.times.back()) return;
+    table.times.back() = time;
+    copy_name(table.names.back(), name);
+    for (auto i = table.times.size() - 1; i > 0; --i) {
+        if (table.times[i] >= table.times[i - 1]) continue;
+        std::swap(table.times[i], table.times[i - 1]);
+        const auto previous = table.names[i - 1];
+        copy_name(table.names[i - 1], table.names[i]);
+        copy_name(table.names[i], previous);
+    }
+}
+} // namespace
+
+bool RaceWorldState::publish_records() {
+    if (!results.page || players.empty() || players.front().controller_kind != 0) return false;
+    for (std::size_t i = 0; i < std::min(players.size(), racers.size()); ++i)
+        if (!players[i].controller_kind && !racers[i].has_quit_or_finished) return false;
+    auto& records = settings.track_records.at(track.index);
+    bool changed = false;
+    for (std::size_t i = 0; i < racers.size() && i < results.published.size(); ++i) {
+        const auto& car = racers[i];
+        if (results.published[i] || car.has_quit_or_finished != 1 || (i && !settings.game_splitscreen))
+            continue;
+        results.published[i] = true;
+        const auto& name = i ? settings.driver_names[0] : settings.player1_custom_name;
+        insert_time(records[0], car.race_time_snapshot, name);
+        for (auto split : car.splits)
+            insert_time(records[1], split, name);
+        changed = true;
+    }
+    return changed;
+}
+
 void RaceWorldState::accept_results(int credits) {
     switch (results.page) {
     case 1: results.page = 3; break;

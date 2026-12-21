@@ -58,6 +58,40 @@ void run(int scenario, bool dump) {
 }
 } // namespace
 int main(int argc, char** argv) {
+    if (argc == 2 && std::string_view(argv[1]) == "--records") {
+        int track, split, cpu;
+        while (std::cin >> track >> split >> cpu) {
+            RaceWorldState w;
+            w.track.index = track;
+            w.settings.game_splitscreen = split;
+            w.results.page = 1;
+            w.players.resize(2);
+            w.players[0].controller_kind = cpu;
+            w.racers.resize(2);
+            w.settings.player1_custom_name = {'A', 'L'};
+            w.settings.driver_names[0] = {'B', 'O'};
+            for (auto& car : w.racers) {
+                std::cin >> car.has_quit_or_finished >> car.race_time_snapshot;
+                for (auto& t : car.splits)
+                    std::cin >> t;
+            }
+            auto& records = w.settings.track_records[track];
+            for (int i = 0; i < 5; ++i) {
+                records[0].names[i] = {'R', char('0' + i)};
+                records[1].names[i] = {'L', char('0' + i)};
+                records[0].times[i] = 100 + 10 * i;
+                records[1].times[i] = 30 + 5 * i;
+            }
+            w.publish_records();
+            check(!w.publish_records());
+            auto data = formats::save_btz_settings(w.settings);
+            for (int i = 0; i < 120; ++i)
+                std::cout << std::hex << std::setw(2) << std::setfill('0')
+                          << unsigned(data[0x1bf + 120 * track + i]);
+            std::cout << '\n';
+        }
+        return 0;
+    }
     if (argc == 2 && std::string_view(argv[1]) == "--finish") {
         int done, split, other;
         double timer, delta;
