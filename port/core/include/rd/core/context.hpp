@@ -208,6 +208,7 @@ struct MenuState {
     f64 transition_time = 0;
     std::array<i32, 11> car_map{};
     i32 available_cars = 0;
+    i32 cd_track_limit = 7;
     bool exit_requested = false;
     bool championship_enabled = true;
     std::array<i32, 16> page_history{24};
@@ -263,6 +264,10 @@ struct CdState {
     hal::CdMsf position{}, elapsed{};
     i32 is_playing = 0;
     i32 track_count = 0;
+    i32 race_track = 0, last_check = 0;
+    u32 paused_ms = 0;
+    i32 menu_mode = -99;
+    u32 menu_poll_ms = 0;
     std::array<i32, kMaxSlots> track_start_frames{};
     std::array<i32, kMaxSlots> track_lengths{};
 };
@@ -523,6 +528,7 @@ struct PlatformServices {
     hal::IVideoOutput* video = nullptr;
     hal::IAudioOutput* audio = nullptr;
     hal::ICdAudio* cd_audio = nullptr;
+    bool automatic_music = true;
     hal::IInputSource* input = nullptr;
     hal::IClock* clock = nullptr;
     hal::INetworkTransport* network = nullptr;

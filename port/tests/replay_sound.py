@@ -44,7 +44,7 @@ def races(folder):
     def record(name, *args, taps=(ENTER,)*4):
         path = folder / (name + '.wav')
         keys = [token for scan in taps for token in ('--tap', str(scan))]
-        subprocess.run([BINARY, '--ticks', '700', '--wav-out', path, *keys,
+        subprocess.run([BINARY, '--no-music', '--ticks', '700', '--wav-out', path, *keys,
                         '--hold', '200', '380', '550', *args], check=True)
         with wave.open(str(path)) as wav:
             assert (wav.getframerate(), wav.getnchannels(), wav.getsampwidth()) == (44100, 2, 2)

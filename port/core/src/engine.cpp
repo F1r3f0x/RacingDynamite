@@ -94,6 +94,68 @@ bool Engine::init_cd_tracks() {
     return true;
 }
 
+void Engine::update_menu_music(u32 delta_ms) {
+    auto& cd = ctx_.cd;
+    const auto& menu = ctx_.menu;
+    if (!ctx_.services.automatic_music || !ctx_.services.cd_audio ||
+        menu.active_page == 24 || menu.active_page == 21 || ctx_.intro.elapsed) return;
+    if (!menu.values[11][0]) {
+        if (cd.is_playing) stop_cd();
+        cd.menu_mode = -99;
+        return;
+    }
+    // Menu_Tick includes a final fractional step, even for an integral delta.
+    const int steps = 1 + int(std::min(10.8, delta_ms * .036));
+    cd.menu_poll_ms += 27 * steps;
+    const bool poll = cd.menu_poll_ms > 2000;
+    if (poll) cd.menu_poll_ms %= 2025;
+    const int mode = menu.values[11][2];
+    if (cd.menu_mode == mode && (!poll || ctx_.services.cd_audio->is_playing())) return;
+    cd.menu_mode = mode;
+    if (!check_cd_media_present() || !init_cd_tracks()) return;
+    int track = mode ? mode : 7;
+    if (mode == -1) {
+        auto& seed = ctx_.world.ai_random;
+        seed = seed * 214013u + 2531011u;
+        track = 1 + int((seed >> 16) & 0x7fff) * cd.track_count / 32768;
+    }
+    if (!play_cd_track(track)) stop_cd();
+}
+
+void Engine::select_race_music() {
+    auto& w = ctx_.world;
+    const auto count = ctx_.cd.track_count;
+    int track = w.settings.cd_track_mode;
+    if (track == 0) {
+        constexpr int tracks[] = {2, 3, 4, 5, 6, 6, 7};
+        track = std::min(count, tracks[w.track.index]);
+    } else if (track == -1) {
+        w.ai_random = w.ai_random * 214013u + 2531011u;
+        track = 1 + int((w.ai_random >> 16) & 0x3fff) * count / 16384;
+    }
+    ctx_.cd.race_track = track;
+}
+
+void Engine::start_race_music() {
+    ctx_.cd.menu_mode = -99;
+    if (!ctx_.services.automatic_music || !ctx_.services.cd_audio) return;
+    // Windows uses physical track numbers. Track 1 contains game data.
+    if (!ctx_.world.settings.cd_music_enabled || !play_cd_track(ctx_.cd.race_track)) stop_cd();
+}
+
+void Engine::poll_race_music(u32 delta_ms) {
+    auto& cd = ctx_.cd;
+    if (ctx_.platform.race_paused) cd.paused_ms += delta_ms;
+    if (!ctx_.services.automatic_music || !ctx_.services.cd_audio ||
+        !ctx_.world.settings.cd_music_enabled || cd.race_track <= 1) return;
+    // Game_ProcessFrame polls in whole seconds, excluding time spent paused.
+    int now = int((ctx_.platform.last_frame_time_ms - cd.paused_ms) / 1000);
+    if (cd.last_check + 5 < now) {
+        cd.last_check = now;
+        if (!ctx_.services.cd_audio->is_playing()) play_cd_track(cd.race_track);
+    }
+}
+
 bool Engine::init() {
     if (initialized_) {
         return true;
@@ -164,6 +226,7 @@ bool Engine::tick() {
         draw_loading(ctx_.world, 78);
         draw_loading(ctx_.world, 81);
         if (ctx_.services.audio && !ctx_.world.load_sounds(*ctx_.services.vfs, ctx_.mixer)) return false;
+        start_race_music();
         ctx_.world.begin_countdown(ctx_.platform);
         draw_loading(ctx_.world, 84);
         draw_loading(ctx_.world, 90);
@@ -190,6 +253,7 @@ bool Engine::tick() {
     }
     if (!ctx_.world.replay.ghost.records.empty() && !advance_replay()) return false;
     if (ctx_.world.timing.active && !process_pause()) return false;
+    if (ctx_.world.timing.active) poll_race_music(ctx_.platform.last_frame_time_ms - previous);
     if (ctx_.world.timing.active && ctx_.world.advance_clock(ctx_.platform)) {
         if (!ctx_.world.step_drivers(ctx_.lisa, ctx_.input)) return false;
         ctx_.world.animation_start = ctx_.world.timing.origin_ms;
@@ -235,6 +299,7 @@ bool Engine::tick() {
             if (!update_intro(ctx_.platform.last_frame_time_ms - previous)) return false;
         } else if (!menu.pending_callback) {
             const auto page = menu.active_page;
+            if (ctx_.cd.track_count > 0) menu.cd_track_limit = std::min(25, ctx_.cd.track_count);
             menu.process_controls(ctx_.input);
             if (ctx_.intro.requested && page == 24 && menu.active_page == 23 && !update_intro(0))
                 return false;
@@ -254,6 +319,8 @@ bool Engine::tick() {
                 menu.pending_callback = 0;
             }
         }
+        if (!menu.exit_requested && !ctx_.game.race_load_stage)
+            update_menu_music(ctx_.platform.last_frame_time_ms - previous);
         if (ctx_.services.vfs && !ctx_.intro.elapsed && !menu.exit_requested && !ctx_.game.race_load_stage &&
             !draw_menu(ctx_.platform.last_frame_time_ms - previous))
             return false;

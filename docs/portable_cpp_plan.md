@@ -396,7 +396,9 @@ python ../run-build-scratch.py -- uv run --frozen python -B port/tests/replay_me
 The [Windows replay](../port/tests/replay_menu.py) builds paths from the
 25 retail route rows and exercises seven additional sequences. It compares
 page, selection, depth, selected numeric value and forward route callback
-over 686 ticks. The offline lobby blocks progression. The comparison uses
+over 716 ticks, including a repeat without a disc. The Windows test runs
+the CD limit branch of `Menu_DrawPageFrame` before the controls. The
+selector wraps to eight with the disc and seven without it. The offline lobby blocks progression. The comparison uses
 the original control loop, page transitions and non-root page key handler
 with fresh settings. It bypasses the intro, drawing, cheat detection, audio,
 fades and callback effects. Complete rendering, editors and network
@@ -1072,14 +1074,35 @@ repeatable WAV output, boost, mute, split screen and a live GST opponent.
 The test compares PCM between portable runs. Full Windows waveform parity,
 cinematic listeners and the remaining one-shot effects are still open.
 
+#### Automatic CD music
+
+With the extracted TOC and FLAC files, the headless player starts track 07
+after the opening page and intro. Race defaults follow the Windows table
+at `0x497eb8`. Canada through Japan use tracks 02, 03, 04, 05, 06, 06 and 07.
+The saved music controls select default (0), random (-1) or a physical
+track (1–8). Random selection uses the 15-bit CRT result in menus and
+the 14-bit game value in races. The race polls for completion every six
+whole seconds outside pause and restarts the selected track.
+
+Use `--wav-out FILE` to capture the mix. Use `--no-music` to isolate effects
+or `--cd-track N` to play a specific track independently of the game.
+The [playback test](../port/tests/replay_music.py) compares all seven
+course choices to the executable, checks track 08 ending and restarting,
+and compares the paused mix byte for byte with disc-only playback.
+It does not compare the complete Windows mixer or random seed history.
+
+```sh
+python ../run-build-scratch.py -- uv run --frozen python -B port/tests/replay_music.py
+```
+
 #### Local pause menu
 
 P (25) or Escape (1) toggles pause. Up and Down select Continue, Restart,
 Quit or CD Track. Enter or keypad Enter activates the selection. Use the
 displayed language's confirmation key (Y in English) for Restart or Quit,
 or cancel with N or Escape. Left and Right change the music on the last row.
-The CD selection counts audio tracks from one, so the first choice plays
-physical track 02. Pausing silences race effects and leaves CD playback running.
+The selector uses physical disc numbers. Track 01 contains data and stays
+silent. Pausing silences race effects and leaves CD playback running.
 
 ```sh
 python ../run-build-scratch.py -- uv run --frozen python -B port/tests/replay_pause.py

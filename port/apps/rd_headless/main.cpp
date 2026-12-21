@@ -53,6 +53,7 @@ int main(int argc, char** argv) {
     std::filesystem::path ghost_in, ghost_out, race_ghost;
     bool render = false, intro = false;
     int cd_track = 0;
+    bool automatic_music = true;
     std::filesystem::path debug_socket;
     rd::u64 max_ticks = 6;
     bool serve_once = false;
@@ -74,6 +75,8 @@ int main(int argc, char** argv) {
             ghost_out = argv[++i];
         } else if (arg == "--frame-out" && i + 1 < argc) {
             frame_out = argv[++i];
+        } else if (arg == "--no-music") {
+            automatic_music = false;
         } else if (arg == "--intro") {
             intro = true;
         } else if (arg == "--render-ghost") {
@@ -129,7 +132,7 @@ int main(int argc, char** argv) {
         } else {
             std::cerr << "Usage: rd_headless --startup-trace DIR < inputs.json\n       rd_headless [--assets DIR] [--ticks N] [--tap SCAN]... [--hold SCAN BEGIN END]... [--trace-out FILE] [--frame-out TGA] "
                          "[--ghost-in FILE | --race-ghost FILE] [--ghost-out FILE] [--render-ghost] [--intro] [--settings-in FILE] [--settings-out FILE] "
-                         "[--cd-track N] [--wav-out FILE] [--debug-socket SOCK] [--serve-once]\n";
+                         "[--cd-track N] [--no-music] [--wav-out FILE] [--debug-socket SOCK] [--serve-once]\n";
             return 2;
         }
     }
@@ -165,6 +168,7 @@ int main(int argc, char** argv) {
     ctx.services.vfs = &vfs;
     ctx.services.video = &video;
     ctx.services.cd_audio = &cd;
+    ctx.services.automatic_music = automatic_music && !cd_track;
     ctx.services.input = &input;
     ctx.services.clock = &clock;
     ctx.services.network = &net;
@@ -279,12 +283,12 @@ int main(int argc, char** argv) {
         if (trace_file.is_open()) {
             trace_file << ctx.to_trace_json(t, "Engine_Tick", clock.monotonic_ms()) << '\n';
         }
-        if (ctx.services.audio) {
-            remainder += audio.sample_rate() * step_ms;
+        if (ctx.services.audio || cd.is_playing()) {
+            remainder += ctx.mixer.sample_rate() * step_ms;
             auto pcm = std::span(samples).first(2 * (remainder / 1000));
             remainder %= 1000;
             engine.mix_audio(pcm);
-            audio.submit_pcm_s16(pcm);
+            if (ctx.services.audio) audio.submit_pcm_s16(pcm);
             if (audio.failed()) break;
         }
         clock.advance();

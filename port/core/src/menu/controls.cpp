@@ -86,6 +86,7 @@ void MenuState::apply_action(i32 action) {
     for (auto s : settings) {
         if (s.page != active_page || s.item != selected_item) continue;
         numeric_cache = value;
+        if (active_page == 11 && selected_item == 2) s.maximum = cd_track_limit;
         if (active_page == 16 || active_page == 17) s.maximum = available_cars - 1;
         if (active_page == 9 && selected_item == 0) s.maximum = difficulty_limit_;
         if (action == 3) value = value == s.maximum ? s.minimum : value + 1;

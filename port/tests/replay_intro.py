@@ -44,7 +44,7 @@ def reference():
 
 def playback(folder, name, *args):
     trace, audio = folder / (name + '.jsonl'), folder / (name + '.wav')
-    subprocess.run([BINARY, '--intro', '--trace-out', trace, '--wav-out', audio, *args], check=True)
+    subprocess.run([BINARY, '--intro', '--no-music', '--trace-out', trace, '--wav-out', audio, *args], check=True)
     with wave.open(str(audio)) as stream:
         pcm = stream.readframes(stream.getnframes())
     return [json.loads(line) for line in trace.read_text().splitlines()], pcm

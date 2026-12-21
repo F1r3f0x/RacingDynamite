@@ -61,6 +61,7 @@ include lap times, position, RPM and speed. Use
 `--hold SCAN BEGIN END` to schedule a held key by tick. Add `--wav-out FILE` to record
 [live race sounds](docs/portable_cpp_plan.md#live-race-sounds).
 Use P or Escape to [pause a race](docs/portable_cpp_plan.md#local-pause-menu).
+The [soundtrack](docs/portable_cpp_plan.md#automatic-cd-music) follows the menu and course. Use `--no-music` to isolate effects.
 Use `--intro` for the [six intro clips](docs/portable_cpp_plan.md#menu-intro-playback) with optional WAV recording.
 The menu draws [joined panels](docs/portable_cpp_plan.md#menu-panel-backgrounds) behind labels and values.
 Each [course loading screen](docs/portable_cpp_plan.md#track-loading-screen) shows the original artwork and localized progress indicator.

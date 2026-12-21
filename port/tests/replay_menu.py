@@ -26,7 +26,7 @@ def words(*values):
     return struct.pack(f'<{len(values)}I', *values)
 
 
-def reference(pe, taps):
+def reference(pe, taps, tracks):
     cpu = Uc(UC_ARCH_X86, UC_MODE_32)
     cpu.mem_map(pe.OPTIONAL_HEADER.ImageBase, pe.OPTIONAL_HEADER.SizeOfImage)
     cpu.mem_write(pe.OPTIONAL_HEADER.ImageBase, pe.get_memory_mapped_image())
@@ -73,6 +73,11 @@ def reference(pe, taps):
         for i, value in enumerate(defaults):
             cpu.mem_write(read(items + 28 * i), words(value))
 
+    # Menu_DrawPageFrame sets the CD selector limit from the physical TOC.
+    # Run its complete track-count branch before polling the first key.
+    cpu.mem_write(0x50f070, words(tracks))
+    cpu.emu_start(0x40a0c1, 0x40a10f, count=50)
+    assert cpu.reg_read(UC_X86_REG_EIP) == 0x40a10f
     for scan in taps:
         for pressed in (1, 0):
             callback = 0
@@ -119,19 +124,23 @@ def main():
     total = 0
     with tempfile.TemporaryDirectory(dir=os.environ['RACING_BUILD_SCRATCH']) as folder:
         trace = Path(folder) / 'frames.jsonl'
-        for index, taps in enumerate(paths):
+        for index, taps in enumerate(paths + [paths[5]]):
+            no_disc = index == len(paths)
             cmd = [args.binary, '--trace-out', trace]
+            if no_disc:
+                (Path(folder) / "data").symlink_to(ROOT / "build/port-assets/data", target_is_directory=True)
+                cmd.extend(['--assets', folder])
             for scan in taps:
                 cmd.extend(['--tap', str(scan)])
             subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL)
-            for tick, (expected, line) in enumerate(zip(reference(pe, taps), trace.read_text().splitlines(),
+            for tick, (expected, line) in enumerate(zip(reference(pe, taps, 0 if no_disc else 8), trace.read_text().splitlines(),
                                                         strict=True)):
                 menu = json.loads(line)['menu']
                 actual = tuple(menu[k] for k in ('page', 'selection', 'depth', 'value', 'callback'))
                 if expected != actual:
                     raise ValueError(f'path {index} tick {tick}, Windows {expected}, C++ {actual}')
                 total += 1
-    print(f'Matched {total} menu ticks across {len(paths)} paths')
+    print(f'Matched {total} menu ticks across {len(paths)} paths plus a no-disc run')
 
 
 if __name__ == '__main__':

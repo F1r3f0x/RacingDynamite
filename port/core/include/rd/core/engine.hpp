@@ -54,6 +54,10 @@ private:
     void draw_loading(RaceWorldState& world, int progress);
     bool start_race(const formats::BtzSettings& settings, bool viewer = false);
     void update_cd_position();
+    void update_menu_music(u32 delta_ms);
+    void select_race_music();
+    void start_race_music();
+    void poll_race_music(u32 delta_ms);
     EngineContext& ctx_;
     bool initialized_ = false;
 };

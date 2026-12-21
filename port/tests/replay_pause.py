@@ -26,11 +26,12 @@ def compare():
             ESC, DOWN, DOWN, ENTER, ESC, ESC, P, P, ESC, ENTER]
     events = holds(keys)
     rows = run([ENTER]*4, events, events[-1][-1]+3)
-    state = dict(last=0, credits=3, tracks=7)
+    state = dict(last=0, credits=3, tracks=8, track=1)
     count = 0
     for tick in range(430, len(rows)):
         pressed = [key for key, a, b in events if a <= tick < b]
-        oracle.observe(vm, SITES[0], pressed, **state)
+        # Fixture table entry 1 matches Canada's physical track 2.
+        calls = oracle.observe(vm, SITES[0], pressed, **state)['accesses']
         for field in ('last', 'selection', 'paused', 'prompt', 'pending', 'music'):
             n = read_word(vm.uc, FIELDS[field])
             state[field] = n if n < 2**31 else n - 2**32
@@ -39,7 +40,11 @@ def compare():
         for field in ('selection', 'prompt', 'music'):
             assert row['pause'][field] == state[field], (tick, field, row['pause'], state)
         count += 1
-    assert rows[442]['scalars']['g_cdCurrentTrack'] == 2
+        for kind, addr, *args in calls:
+            if kind == 'call' and addr == 0x457ed0 and state['music'] != -1:
+                assert row['pause']['track'] == args[0], (tick, args, row['pause'])
+    assert rows[442]['pause']['track'] == 1 and not rows[442]['scalars']['g_cdIsPlaying']
+    assert rows[448]['scalars']['g_cdCurrentTrack'] == 2
     assert rows[430]['view_hashes'] != rows[429]['view_hashes']
     assert rows[430]['view_hashes'] == rows[435]['view_hashes']
     assert rows[430]['view_hashes'] != rows[436]['view_hashes']
@@ -71,7 +76,7 @@ def trial(folder):
     wav = folder / 'trial.wav'
     events = holds([P, DOWN, ENTER, YES]*6)
     args = [str(v) for event in events for v in ('--hold', *event)]
-    subprocess.run([BINARY, '--ticks', '990', '--trace-out', trace, '--wav-out', wav,
+    subprocess.run([BINARY, '--no-music', '--ticks', '990', '--trace-out', trace, '--wav-out', wav,
                     '--race-ghost', ROOT / 'build/ghosts/original/MOOSEJAW.GST', *args], check=True)
     rows = [json.loads(line) for line in trace.read_text().splitlines()]
     assert rows[429]['race_clock']['captured'] > 0

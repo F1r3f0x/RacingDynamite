@@ -111,20 +111,10 @@ bool Engine::process_pause() {
             int direction = held(203) ? -1 : 1;
             if (edge(direction < 0 ? 203 : 205) && p.selection == 3 && check_cd_media_present() &&
                 init_cd_tracks()) {
-                // The portable TOC includes the first data track.
                 auto& mode = w.settings.cd_track_mode;
-                int count = ctx_.cd.track_count - 1;
-                if (count > 0) {
-                    mode = std::clamp(mode + direction, -1, count);
-                    constexpr int tracks[] = {2, 3, 4, 5, 6, 6, 7};
-                    int track = mode;
-                    if (mode == 0) track = std::min(count, tracks[w.track.index]);
-                    if (mode == -1) {
-                        w.ai_random = w.ai_random * 214013u + 2531011u;
-                        track = 1 + int((w.ai_random >> 16) & 0x3fff) * count / 16384;
-                    }
-                    play_cd_track(track + 1);
-                }
+                mode = std::clamp(mode + direction, -1, ctx_.cd.track_count);
+                select_race_music();
+                start_race_music();
             }
         }
     }

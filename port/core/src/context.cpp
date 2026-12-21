@@ -134,7 +134,8 @@ std::string EngineContext::to_trace_json(u64 tick, std::string_view site, u64 el
         os << ",\"pause\":{\"selection\":" << world.pause.selection
            << ",\"prompt\":" << world.pause.prompt
            << ",\"credits\":" << game.championship_credits
-           << ",\"music\":" << world.settings.cd_track_mode << '}';
+           << ",\"music\":" << world.settings.cd_track_mode
+           << ",\"track\":" << cd.race_track << '}';
         const auto& t = world.timing;
         os << ",\"race_clock\":{\"countdown\":";
         write_f64(os, t.countdown);
