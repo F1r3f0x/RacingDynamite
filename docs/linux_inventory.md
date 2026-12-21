@@ -155,3 +155,18 @@ focus changes. SDL queues samples without DirectSound buffer locks. Sample
 groups use owned data, so legacy bank slot operations need a caller audit.
 The file-backed CD player supports track ranges and seeking. Physical disc
 eject and MCI text commands are outside that implementation.
+
+## Menu and track helpers
+
+The panel tile buffer and its character remap belong to the menu panels.
+The moving backdrop comes from the separate PSQ and PFM player. Keep the
+language page black while testing the first frame after language selection.
+The Windows screen-mode callback is assigned to a multiplayer item in
+`menu.c`. The six graphics settings use value fields. Test each setting at
+race start independently of multiplayer.
+
+Some Windows routines prefixed with Menu run during races. In particular,
+track placements register triangle groups and the race updates texture layers
+and coordinates. Linux advances object positions and rotations. Check the
+group texture changes independently. The ground query consumes saved grids.
+Rebuilding grids and exporting spline data are separate missing utilities.
