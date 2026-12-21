@@ -1,3 +1,4 @@
+#include <rd/core/gfx/menu_widgets.h>
 #include <rd/core/gfx/image_resources.hpp>
 #include "labels.hpp"
 #include "../race/shade_c.h"
@@ -11,9 +12,6 @@
 
 namespace rd {
 namespace {
-constexpr const char* courses[] = {"MOOSEJAW F.", "GOLD RUSH", "SNAKE ISLAND", "LOST RUINS",
-                                   "YODEL PEAKS", "CAPE THOR", "TOKYO BULLET"};
-
 bool load_menu(EngineContext& ctx) {
     auto& g = ctx.menu_graphics;
     auto& fs = *ctx.services.vfs;
@@ -73,14 +71,6 @@ bool load_menu(EngineContext& ctx) {
     return true;
 }
 
-std::string_view choice(std::string_view values, int index) {
-    while (index-- > 0) {
-        auto next = values.find('|');
-        if (next == values.npos) return {};
-        values.remove_prefix(next + 1);
-    }
-    return values.substr(0, values.find('|'));
-}
 } // namespace
 
 bool Engine::prepare_menu() {
@@ -190,10 +180,6 @@ bool Engine::draw_menu(double delta) {
         if (m.selections[23] == 1 && !m.selections[20] &&
             !draw(-1, 192, 6, messages.cars[17 - page]))
             return false;
-    } else if (page == 15) {
-        for (int i = 0; i < m.course_count(); ++i)
-            if (!draw(34, 63 + i * 19, i == m.selected_item, i ? courses[i] : "MOOSEJAW FALLS"))
-                return false;
     } else if (page == 19) {
         if (!draw(65, 72, m.selected_item == 0, "HOST") || !draw(65, 91, m.selected_item == 1, "JOIN"))
             return false;
@@ -204,38 +190,36 @@ bool Engine::draw_menu(double delta) {
         for (int i = 0; i < (page < 5 ? 4 : 5); ++i)
             if (!draw(-1, 70 + i * 19, 3, lines[i])) return false;
     } else {
-        int id = page <= 2 ? 0 : page == 8 || page == 13 ? page - 1 : page;
-        auto& pages = menu_data::labels[lang];
-        auto layout = std::ranges::find(pages, id, &menu_data::PageLabels::page);
-        if (layout == std::end(pages)) return false;
-        if (page <= 2) {
-            if (!draw(-1, 70, 3, messages.questions[page])) return false;
+        RdWidgetPage input{};
+        input.language = lang;
+        input.page = page;
+        input.selected = m.selected_item;
+        input.courses = m.course_count();
+        input.championship = m.championship_enabled;
+        input.width = surface.width;
+        input.height = surface.height;
+        input.center = 1;
+        input.time = i32(ctx_.platform.last_frame_time_ms);
+        input.editing = m.editing_name ? 1 : m.binding_key ? 3 : 0;
+        std::ranges::copy(m.values[page], input.values);
+        if (page == 7 || page == 8)
+            std::ranges::copy(settings.key_bindings[page - 7], input.keys);
+        if (page == 12 || page == 13) {
+            std::ranges::copy(page == 12 ? settings.player1_custom_name : settings.player2_custom_name,
+                              input.name);
+            std::ranges::copy(m.draft_name, input.draft);
         }
-        top = 100 + layout->rows[0].y - 4;
-        int i = 0;
-        for (auto& row : layout->rows) {
-            if (row.text.empty()) break;
-            int font = i == m.selected_item, y = 100 + row.y;
-            if (!draw(160 + row.x, y, font, row.text)) return false;
-            if (!row.choices.empty()) {
-                int offset = m.values[page][i] + (page == 11 && i == 2);
-                if (!draw(160 + row.value_x, y, 2 + font, choice(row.choices, offset))) return false;
-            } else if (id == 7) {
-                const auto label = m.binding_key && i == m.selected_item
-                    ? "|" : menu_data::key_names[settings.key_bindings[page - 7][i]];
-                if (!draw(176, y, 2 + font, label)) return false;
-            } else if (id == 12 && i == 0) {
-                const auto& saved = page == 12 ? settings.player1_custom_name : settings.player2_custom_name;
-                const auto& name = m.editing_name ? m.draft_name : saved;
-                std::string label(name.begin(), std::ranges::find(name, 0));
-                if (m.editing_name) label += '|';
-                if (!draw(174, y, 2 + font, label)) return false;
-            } else if (id == 21 && i == 0) {
-                if (!draw(133, y, 2 + font, courses[m.values[page][0]])) return false;
-            }
-            ++i;
+        RdWidgetLayer widgets{};
+        if (!rd_menu_widgets(&input, &widgets)) return false;
+        top = surface.height / 2 + widgets.first_y - 4;
+        bottom = top + widgets.rows * 19 + 5;
+        for (int i = 0; i < widgets.count; ++i) {
+            const auto& line = widgets.captions[i];
+            int width = ctx_.fonts.get_text_width(line.panel_text, ctx_.fonts.system_fonts[line.panel_font]);
+            panels.push_back({line.x - 13, line.y / 19, width, line.y % 19 - 12, line.secondary});
+            captions.push_back({line.x, line.y, ctx_.fonts.system_fonts[line.font], line.text});
         }
-        bottom = top + i * 19 + 5;
+        if (page <= 2 && !draw(-1, 70, 3, messages.questions[page])) return false;
     }
     if (m.key_conflict) {
         // The conflict replaces the whole bindings page until its timer clears.
@@ -286,7 +270,7 @@ bool Engine::draw_menu(double delta) {
             top = 65;
             right = 320;
             bottom = page <= 4 ? 168 : 188;
-        } else if (page == 15 || page == 19) {
+        } else if (page == 19) {
             top = captions.front().y - 4;
             bottom = top + int(captions.size()) * 19 + 5;
         }

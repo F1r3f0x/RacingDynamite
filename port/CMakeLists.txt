@@ -93,6 +93,11 @@ add_custom_command(OUTPUT font_scan.c
         "${CMAKE_CURRENT_SOURCE_DIR}/../decomp/src/font.c" "${CMAKE_CURRENT_SOURCE_DIR}/../decomp/src/menu.c"
         "${CMAKE_CURRENT_BINARY_DIR}/font_scan.c"
     DEPENDS font_scan.py ../decomp/src/font.c ../decomp/src/menu.c VERBATIM)
+add_custom_command(OUTPUT menu_widgets.c
+    COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/menu_widgets.py"
+        "${CMAKE_CURRENT_SOURCE_DIR}/../decomp/src/menu.c" "${CMAKE_CURRENT_SOURCE_DIR}/../decomp/src/mem.c"
+        "${CMAKE_CURRENT_BINARY_DIR}/menu_widgets.c"
+    DEPENDS menu_widgets.py ../decomp/src/menu.c ../decomp/src/mem.c VERBATIM)
 add_custom_command(OUTPUT resource_c.c
     COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/resource_c.py"
         "${CMAKE_CURRENT_SOURCE_DIR}/../decomp/src/graphics_resources.c"
@@ -112,6 +117,7 @@ add_library(rd_core STATIC
     sample_banks.inc
     cd_transport.c
     resource_c.c
+    menu_widgets.c
     core/src/audio/sample_banks.cpp
     menu_transition.c
     hud_motion.c

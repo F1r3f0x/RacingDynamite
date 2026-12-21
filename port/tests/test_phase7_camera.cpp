@@ -1,3 +1,4 @@
+#include <rd/core/gfx/menu_widgets.h>
 #include <rd/core/gfx/menu_script.h>
 #include "../apps/racing_dynamite/profile.hpp"
 #include "../core/src/race/viewport.h"
@@ -628,6 +629,30 @@ int main(int argc, char** argv) {
             clock.advance();
             check(game.tick());
             std::cout << ctx.intro.frame << '\n';
+        }
+        return 0;
+    }
+    if (argc == 2 && std::string_view(argv[1]) == "--widgets") {
+        RdWidgetPage input{};
+        while (std::cin >> input.language >> input.page >> input.selected >> input.courses
+                        >> input.championship >> input.editing >> input.width >> input.height
+                        >> input.scale >> input.center) {
+            for (auto& value : input.values) std::cin >> value;
+            for (auto& key : input.keys) {
+                int n;
+                std::cin >> n;
+                key = u8(n);
+            }
+            std::copy_n("ABZ", 4, input.name);
+            input.draft[0] = input.editing == 1 ? 'Q' : 0;
+            RdWidgetLayer layer;
+            check(rd_menu_widgets(&input, &layer));
+            std::cout << layer.rows << ' ' << layer.first_y << ' ' << layer.count << '\n';
+            for (int i = 0; i < layer.count; ++i) {
+                const auto& c = layer.captions[i];
+                std::cout << c.x << ' ' << c.y << ' ' << c.font << ' ' << c.panel_font << ' '
+                          << c.secondary << '\t' << c.text << '\t' << c.panel_text << '\n';
+            }
         }
         return 0;
     }

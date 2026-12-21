@@ -647,14 +647,14 @@ REVIEWS = {
     'Menu_LoadTexturePages': ('partial', 'menu/backdrop.cpp', 'backdrop'),
     'Menu_NetworkLobbyTick': ('missing', 'NullNetworkTransport', ''),
     'Menu_SyncMultiplayerTransition': ('missing', 'NullNetworkTransport', ''),
-    'Menu_InitConfiguration': ('partial', 'menu/settings.cpp', 'settings'),
+    'Menu_InitConfiguration': ('partial', 'menu/settings.cpp', 'widgets settings'),
     'Menu_Tick': ('partial', 'engine.cpp', 'menu intro models menu_joystick test_sdl.cpp test_core.cpp sdl_courses'),
-    'Menu_DrawPageBackground': ('partial', 'menu/draw.cpp', 'menu_panels'),
-    'Menu_DrawPageWidgets': ('partial', 'menu/draw.cpp', 'pages'),
-    'Menu_DrawWidgetElement': ('partial', 'menu/draw.cpp', 'pages'),
+    'Menu_DrawPageBackground': ('partial', 'menu/draw.cpp', 'widgets menu_panels pages'),
+    'Menu_DrawPageWidgets': ('partial', 'port/menu_widgets.py', 'widgets pages'),
+    'Menu_DrawWidgetElement': ('partial', 'port/menu_widgets.py', 'widgets pages'),
     'Menu_TransitionPage': ('partial', 'menu/controls.cpp', 'menu test_phase6_input.cpp'),
     'Menu_ProcessPageKey': ('partial', 'menu/controls.cpp', 'menu pages preview_clock'),
-    'Menu_DrawPageFrame': ('partial', 'menu/draw.cpp', 'pages backdrop models'),
+    'Menu_DrawPageFrame': ('partial', 'menu/draw.cpp', 'widgets pages backdrop models'),
     'Menu_ProcessControls': ('partial', 'menu/controls.cpp', 'menu test_phase6_input.cpp preview_clock profile'),
     'Menu_ApplySettings': ('partial', 'menu/settings.cpp', 'race_start sdl_courses sdl'),
     'Menu_UpdateCheatCodes': ('partial', 'menu/controls.cpp', 'codes'),
@@ -817,6 +817,7 @@ def inventory():
     from port.cd_transport import FUNCTIONS as cd_transport
     from port.lightmap_c import FUNCTIONS as lightmap
     from port.menu_script import FUNCTIONS as script
+    from port.menu_widgets import FUNCTIONS as widgets
     from port.menu_panels import FUNCTIONS as menu_panels
     from port.menu_transition import FUNCTIONS as transitions
     from port.game_time import FUNCTIONS as clocks
@@ -827,7 +828,7 @@ def inventory():
     extracted = preview.union({'Menu_PlaySound', 'Race_DrawPlayerHud', 'Race_InitHudAssets',
                                'Race_UpdateVehicleVisualEffects', 'Race_UpdateResultsUi', 'Race_DrawSpeedometer',
                                'Race_RenderViewportFrame', 'Race_ResetState'},
-                              session, script, resources, cd_transport, lightmap, keyboard, banks, clocks, transitions,
+                              session, script, widgets, resources, cd_transport, lightmap, keyboard, banks, clocks, transitions,
                               menu_panels, ghost_capture, obstacle_math, weather_c, pause_c)
     cmake = (ROOT / 'port/CMakeLists.txt').read_text()
     cmake_owners = re.findall(r'^\s*\.\./decomp/src/(\w+)\.c$', cmake, re.M)

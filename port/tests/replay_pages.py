@@ -42,7 +42,7 @@ def main(folder):
         assert len(data) == 786+64000 and any(data[786:])
         return data[786:]
 
-    def sprite(pixels, name, x, y, height, index, tier_count=0):
+    def sprite(pixels, name, x, y, height, index):
         pic = (DATA / (name + '.PIC')).read_bytes()
         width, = struct.unpack_from('<H', pic, 6)
         start = 846 + width*height*index
@@ -54,7 +54,7 @@ def main(folder):
                 assert pixels[offset] in table, (name, index, i)
             else:
                 base = background[offset]
-                if name == 'TRK_SPR' and y+i//width < 59+19*(5+tier_count)+5:
+                if name == 'TRK_SPR' and y+i//width < 59+19*7+5:
                     base = shade[base]
                 assert pixels[offset] == table[base], (name, index, i, pixels[offset], table[base])
 
@@ -91,11 +91,20 @@ def main(folder):
     for i, track in enumerate([1, 2, 3, 6, 4, 0, 5]):
         pixels = frame(ENTER, ENTER, DOWN, ENTER, ENTER, *([DOWN]*i), tier=max(0, i-4), settle=16)
         sprite(pixels, 'IGN_LOGO', 75, 2, 57, 0)
-        sprite(pixels, 'TRK_SPR', 193, 78, 99, track, max(0, i-4))
+        sprite(pixels, 'TRK_SPR', 193, 78, 99, track)
+    route = [ENTER, ENTER, DOWN, ENTER, ENTER]
+    courses = [frame(*route, tier=tier, settle=16) for tier in range(3)]
+    # Same selection and animation time. Only the newly enabled title changes.
+    for row in (5, 6):
+        start = 63 + 19*row
+        labels = [b''.join(p[y*320+34:y*320+150] for y in range(start+2, start+13))
+                  for p in courses]
+        assert all(len(set(label)) > 1 for label in labels)
+        assert (labels[0] == labels[1]) == (row == 6)
+        assert (labels[1] == labels[2]) == (row == 5)
     for tier, count in enumerate((5, 6, 7)):
-        route = [ENTER, ENTER, DOWN, ENTER, ENTER]
-        sprite(frame(*route, *([DOWN]*count), tier=tier, settle=16), 'TRK_SPR', 193, 78, 99, 1, tier)
-        sprite(frame(*route, 200, tier=tier, settle=16), 'TRK_SPR', 193, 78, 99, [4, 0, 5][tier], tier)
+        sprite(frame(*route, *([DOWN]*count), tier=tier, settle=16), 'TRK_SPR', 193, 78, 99, 1)
+        sprite(frame(*route, 200, tier=tier, settle=16), 'TRK_SPR', 193, 78, 99, [4, 0, 5][tier])
     # The conflict panel replaces both columns on either driver's binding page.
     for player in range(2):
         keys = [ENTER, DOWN, DOWN, ENTER] + [DOWN]*(3+player) + [ENTER] + [DOWN]*4 + [ENTER, ENTER, RIGHT]

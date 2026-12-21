@@ -347,7 +347,7 @@ below separate from whole-function credit.
 | 7 | Movie decoding and menu scene playback | Partial | menu/intro.cpp, menu/backdrop.cpp | intro, backdrop. Compare the composed fade and audio timing |
 | 7 | Enter, C, Enter changes either default name to PLC and Escape cancels | Verified | menu/controls.cpp | menu compares both names to the original input routine |
 | 7 | Key editor and device selection | Partial | menu/controls.cpp | menu compares reserved keys and cross-player conflicts. Verify labels and physical calibration |
-| 7 | Course locks and car availability | Partial | menu/settings.cpp, menu/controls.cpp | pages, models, race_start, awards, split_awards. Injected finishes cover tier changes and settings reload. sdl_courses checks the last accessible single race after six native launches |
+| 7 | Course locks and car availability | Partial | menu/settings.cpp, menu/controls.cpp | widgets, pages, models, race_start, awards, split_awards. All seven titles remain visible. Locked rows use font 4 and navigation skips them. Injected finishes cover tier changes and settings reload. sdl_courses checks the last accessible single race after six native launches |
 | 7 | Restore defaults and clear ghost | Callbacks verified | menu/controls.cpp | Yes and No return to Settings. profile_reset checks both prompts through SDL. |
 | 7 | Display hotkeys during race and pause | Partial | race/pause.cpp, race/camera.cpp | display_keys compares 6,912 Windows cases, including the finish timer and held keys. sdl --display-keys checks live dimensions and saved preferences. Compare rain palette restoration and timing. |
 | 7 | Resolution and viewport size | Partial | race/camera.cpp | video_modes checks all 24 HUD choices, dimensions and viewport edges at Windows startup precision (53 bits), plus 48 section visibility cases and 48 pixel comparisons of the sky strip, orbit fills and split divider. Compare full scenes with moving vehicles |
@@ -494,6 +494,16 @@ data track as its starting point. Physical disc eject, open and close
 semantics and partial WinMM status failures remain outside this comparison.
 
 ## Menu and track helpers
+
+The [widget adapter](../port/menu_widgets.py) uses the reconstructed C visual
+tables and widget walk for 16 text pages. The widgets replay compares 1,248
+cases across all six language tables with the Windows executable. It checks
+caption bytes, draw coordinates, fonts and panel measurement inputs, including
+key bindings, name editing and CD tracks. It checks panel positions only at
+native menu resolution. The Windows frame routine keeps the course shade
+rectangle at (0, 59) through (319, 197) for all three unlock counts. The pages
+replay checks which rendered rows change and where navigation wraps. Picture
+widgets, credits and the entire composed frame still need separate comparison.
 
 Menu panels use the original linked list for each drawing batch. The Windows
 comparison runs the add, draw and clear routines with only CRT allocation
