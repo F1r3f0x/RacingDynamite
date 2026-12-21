@@ -440,6 +440,12 @@ int main(int argc, char** argv) {
                 }
         return 0;
     }
+    if (argc == 2 && std::string_view(argv[1]) == "--projection") {
+        int track, section;
+        while (std::cin >> track >> section)
+            std::cout << RaceRasterTables::projection_mode(track, section) << '\n';
+        return 0;
+    }
     if (argc == 2 && std::string_view(argv[1]) == "--orbit") {
         RaceWorldState w;
         w.orbit_view = w.wave_view = true;

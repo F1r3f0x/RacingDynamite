@@ -251,24 +251,55 @@ void RaceWorldState::update_view_zoom(gfx::LisaCamera& camera) {
     camera.zoom = std::sin(double(wave_phase));
 }
 
+// Race_InitGraphicsScene stores exclusive right and bottom bounds. Lisa
+// takes inclusive endpoints. The projection centers ignore the split gutter.
+void RaceRasterTables::set_viewports(int size, bool split) {
+    constexpr double scales[] = {1., .8, .6, .5};
+    const int half = int(width * scales[size] * (split ? .5 : 1.)) / 2;
+    const int vertical = size == 3 ? int(height * .83) / 2 : height / 2;
+    view_count = split ? 2 : 1;
+    for (int i = 0; i < view_count; ++i) {
+        const int center = split ? (i ? 1 : 3) * (width / 4) : width / 2;
+        viewports[i] = {center - half + (split && !i), height / 2 - vertical,
+                        center + half - 1 - (split && i), height / 2 + vertical - 1};
+    }
+}
+
+// Race_RenderViewportFrame expands the object search on particular road
+// sections. The negative USA range refers to the alternate route.
+int RaceRasterTables::projection_mode(int track, int section) {
+    switch (track) {
+    case 0:
+        if (section > 36 && section < 46) return 30;
+        if (section > 124 && section < 140) return 35;
+        break;
+    case 1: if (section > -124 && section < -113) return 30; break;
+    case 3:
+        if (section > 0 && section < 30) return 25;
+        if (section > 187 && section < 197) return 30;
+        break;
+    case 4: if (section > 6 && section < 14) return 35; break;
+    case 5: if (section > 27 && section < 70) return 30; break;
+    }
+    return 0;
+}
+
 bool Engine::render_grid() {
     auto& w = ctx_.world;
     auto& lisa = ctx_.lisa;
     auto& pixels = ctx_.primary_surface.pixels;
-    const auto& tables = w.raster;
+    auto& tables = w.raster;
     const bool split = w.settings.game_splitscreen && !w.timing.merged_view;
+    tables.set_viewports(w.settings.screen_size, split);
+    lisa.camera.projection_mode = tables.projection_mode(w.track.index, w.racers.at(w.results.leader).road_section_index);
     w.update_view_zoom(lisa.camera);
     std::fill(pixels.begin(), pixels.end(), 0);
     for (std::size_t i = 0; i < w.racers.size(); ++i)
         if (!w.update_camera(i)) return false;
     for (std::size_t i = 0; i <= std::size_t(split); ++i) {
         const int width = ctx_.primary_surface.width, height = ctx_.primary_surface.height;
-        const int left = split && !i ? width / 2 : 0, right = split && i ? width / 2 - 1 : width - 1;
-        const int center = (left + right + 1) / 2;
-        constexpr double scales[] = {1., .8, .6, .5};
-        const auto size = w.settings.screen_size;
-        const int half = int((right - left + 1) * scales[size]) / 2;
-        const int vertical = size == 3 ? int(height * .83) / 2 : height / 2;
+        const auto clip = tables.viewports[i];
+        const int center = split ? (i ? 1 : 3) * (width / 4) : width / 2;
         const auto mode = w.settings.resolution_mode;
         constexpr int distance[] = {164, 425, 550};
         auto& camera = lisa.camera;
@@ -280,12 +311,12 @@ bool Engine::render_grid() {
         camera.screen_center_x = center;
         camera.screen_center_y = height / 2;
         lisa.visibility_region = w.timing.finish >= 120 ? 0 : w.cameras[i].region;
-        const gfx::LisaViewport clip{center - half, height / 2 - vertical, center + half - 1,
-                                     height / 2 + vertical - 1};
-        if (w.orbit_view) {
+        if (w.orbit_view || w.track.index == 2) {
             constexpr u8 backgrounds[] = {189, 41, 121, 103, 114, 190, 229};
-            for (int y = clip.top; y <= clip.bottom; ++y)
-                std::fill_n(pixels.begin() + y * width + clip.left, 2 * half, backgrounds[w.track.index]);
+            const int rows = w.orbit_view ? clip.bottom + 1 - clip.top : (height / 200) * 25;
+            const u8 color = w.orbit_view ? backgrounds[w.track.index] : 0x72;
+            for (int y = clip.top; y < clip.top + rows; ++y)
+                std::fill_n(pixels.begin() + y * width + clip.left, clip.right + 1 - clip.left, color);
         }
         gfx::LisaRasterContext frame{pixels, clip, tables.table,
                                      tables.shade, tables.shade, tables.transparency};

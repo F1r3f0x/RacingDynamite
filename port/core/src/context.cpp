@@ -112,7 +112,13 @@ std::string EngineContext::to_trace_json(u64 tick, std::string_view site, u64 el
            << ",\"road_chunks\":" << world.track.road.chunks.size()
            << ",\"surface_cells\":" << world.track.surface.cells.size()
            << ",\"animations\":" << world.track.animations.tracks.size()
-           << ",\"players\":[";
+           << ",\"viewports\":[";
+        for (int i = 0; i < world.raster.view_count; ++i) {
+            const auto& v = world.raster.viewports[i];
+            if (i) os << ',';
+            os << '[' << v.left << ',' << v.top << ',' << v.right + 1 << ',' << v.bottom + 1 << ']';
+        }
+        os << "],\"players\":[";
         for (std::size_t i = 0; i < world.players.size(); ++i) {
             if (i) os << ',';
             const auto& p = world.players[i];

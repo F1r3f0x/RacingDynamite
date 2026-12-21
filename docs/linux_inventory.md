@@ -122,7 +122,7 @@ below separate from whole-function credit.
 | 7 | Key editor and device selection | Partial | menu/controls.cpp | menu compares reserved keys and cross-player conflicts. Verify labels and physical calibration |
 | 7 | Course locks and car availability | Partial | menu/settings.cpp, menu/controls.cpp | pages, models, race_start. Earn tiers in live championships and reload |
 | 7 | Restore defaults and clear ghost | Partial | engine.cpp | Exercise both choices and inspect subsequent saves |
-| 7 | Resolution and viewport size | Partial | race/camera.cpp | video_modes checks all 24 HUD choices, dimensions and decreasing area. Compare exact viewport edges |
+| 7 | Resolution and viewport size | Partial | race/camera.cpp | video_modes checks all 24 HUD choices, dimensions and viewport edges at Windows startup precision (53 bits), plus 48 section visibility cases. Compare sky pixels and complete frames |
 | 7 | Perspective and mipmapping | Unverified | race/scene.cpp | Compare rendered detail at matching camera poses |
 | 7 | Track smoke, spurs and drops | Partial | race/particles.cpp | environment compares 1,296 source cases with Windows, including 336 emitted packets. Compare on-track visibility and animation |
 | 7 | Menu sound | Partial | engine.cpp | sound and intro check selection, movement, rejection and silent language input. Compare timing against original output |

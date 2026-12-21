@@ -749,7 +749,7 @@ REVIEWS = {
     'Race_SelectAutomaticGear': ('partial', 'race/driving.cpp', 'driving powertrain'),
     'Race_UpdateVehicleCamera': ('partial', 'race/driving.cpp', 'driving powertrain'),
     'Race_DrawConfirmDialog': ('partial', 'race/pause.cpp', 'pause'),
-    'Race_InitGraphicsScene': ('partial', 'race/scene.cpp', 'scene'),
+    'Race_InitGraphicsScene': ('partial', 'race/camera.cpp', 'scene video_modes'),
     'Race_InitWeather': ('partial', 'race/scene.cpp', 'scene'),
     'Race_UpdateSurfaceVoice': ('partial', 'race/sound.cpp', 'sound'),
     'Race_PlaySpatialSound': ('partial', 'race/sound.cpp', 'sound'),

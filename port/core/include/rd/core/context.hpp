@@ -441,6 +441,10 @@ struct RaceReplay {
 };
 
 struct RaceRasterTables {
+    std::array<gfx::LisaViewport, 2> viewports{};
+    int view_count = 0;
+    void set_viewports(int size, bool split);
+    static int projection_mode(int track, int section);
     i32 width = 320, height = 200, layout = 0;
     std::vector<u8> wide_panel, wide_gears;
     std::vector<u8> table, shade, panel_lookup, transparency, signs, small_panel, normal_panel;
