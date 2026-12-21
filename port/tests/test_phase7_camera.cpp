@@ -122,7 +122,7 @@ void trial_results() {
 }
 
 void results(int tier = -1, int language = 0, int place = 1, bool split = false, bool layer = false,
-             int board = 0, int resolution = 0) {
+             int board = 0, int resolution = 0, bool joystick = false) {
     headless::FixedStepClock clock(16);
     headless::HeadlessInputSource input;
     headless::PosixCaseInsensitiveVfs files("build/port-assets/data");
@@ -131,12 +131,13 @@ void results(int tier = -1, int language = 0, int place = 1, bool split = false,
     ctx.services.clock = &clock;
     ctx.services.vfs = &files;
     ctx.services.input = &input;
-    if (tier >= 0) {
+    if (tier >= 0 || joystick) {
         check(cd.load_toc_json("build/port-assets/toc.json"));
         ctx.services.cd_audio = &cd;
     }
     Engine game(ctx);
     check(game.init());
+    if (joystick) ctx.menu.values[12][2] = 1;
     if (tier >= 0) {
         check(tier <= 3 && language >= 0 && language < 6 && place >= 1 && place <= (split ? 6 : 3));
         formats::BtzSettings profile;
@@ -178,6 +179,38 @@ void results(int tier = -1, int language = 0, int place = 1, bool split = false,
     }
     ticks(430);
     auto& w = ctx.world;
+    auto stick = [&](float x, float y, bool confirm = false) {
+        input.set_axes(0, {x, std::max(0.f, -y), std::max(0.f, y), u32(confirm)});
+        ticks(2);
+    };
+    if (joystick) {
+        check(w.players[0].input_device == 1);
+        w.players[0].input_device = 0;
+        press(25);
+        stick(0, 1);
+        check(ctx.platform.race_paused && !w.pause.selection);
+        w.players[0].input_device = 1;
+        stick(0, 1);
+        check(w.pause.selection == 1);
+        stick(0, 0, true);
+        check(w.pause.prompt == 2);
+        stick(0, 0);
+        press(49);
+        check(!w.pause.prompt);
+        stick(0, -1);
+        check(!w.pause.selection);
+        stick(1, 0);
+        check(w.settings.cd_track_mode == 1);
+        stick(0, 0);
+        stick(-1, 0);
+        check(w.settings.cd_track_mode == 0 && ctx.cd.race_track == 2);
+        stick(0, 0);
+        stick(-1, 0);
+        check(w.settings.cd_track_mode == -1 && ctx.cd.race_track >= 1 && ctx.cd.race_track <= 8);
+        stick(0, 0, true);
+        check(!ctx.platform.race_paused);
+        stick(0, 0);
+    }
     auto finish = [&](int rank) {
         check(w.timing.active);
         for (int i = 0; i < 6; ++i) {
@@ -234,7 +267,18 @@ void results(int tier = -1, int language = 0, int place = 1, bool split = false,
             check(w.results.reject_phase > 1.57 && w.results.reject_phase < 1.61);
         }
         if (place || !layer) output();
+        const auto before = ctx.menu_graphics.panel_layer;
         press(28);
+        check(ctx.game.championship_credits == std::max(0, place - 1));
+        if (place == 1) {
+            // The last credit vanishes while the retry and quit labels stay.
+            const auto& after = ctx.menu_graphics.panel_layer;
+            check(before != after && w.results.fade > 0);
+            for (int y = 0; y < 200; ++y)
+                for (int x = 0; x < 320; ++x)
+                    if (before[y * 320 + x] != after[y * 320 + x])
+                        check(x >= 90 && y >= 88 && y < 113);
+        }
         ticks(120);
         if (place) check(ctx.game.in_race && ctx.game.championship_credits == place - 1);
         else check(!ctx.game.in_race && ctx.game.menu_state);
@@ -341,14 +385,32 @@ void results(int tier = -1, int language = 0, int place = 1, bool split = false,
     press(28);
     press(28);
     check(w.results.page == 7);
-    press(28);
+    if (joystick) {
+        check(w.players[0].input_device == 1);
+        stick(0, 0, true);
+        stick(0, 0);
+    } else press(28);
+    check(w.results.fade > 0 && ctx.game.championship_credits == 2);
     ticks(120);
     check(w.track.index == 1 && w.results.scores[0] == 10 && ctx.game.championship_credits == 2);
     finish(6);
     press(28);
     press(28);
-    press(208);
-    press(28);
+    if (joystick) {
+        check(w.players[0].input_device == 1);
+        stick(0, 1);
+        check(w.results.selection == 1);
+        stick(0, 0);
+        press(25);
+        stick(0, -1);
+        check(ctx.platform.race_paused && w.pause.selection == 3);
+        stick(0, 0, true);
+        check(!ctx.platform.race_paused && w.results.exit == RaceWorldState::Results::quit);
+        stick(0, 0);
+    } else {
+        press(208);
+        press(28);
+    }
     ticks(120);
     check(ctx.game.menu_state && !ctx.game.in_race);
     verify_records();
@@ -690,6 +752,10 @@ int main(int argc, char** argv) {
             std::cout.write(reinterpret_cast<const char*>(image.data()), image.size());
         }
         return std::cin.eof() ? 0 : 1;
+    }
+    if (argc == 2 && std::string_view(argv[1]) == "--race-joystick") {
+        results(-1, 0, 1, false, false, 0, 0, true);
+        return 0;
     }
     if (argc == 1) {
         results();

@@ -28,10 +28,12 @@ else()
 endif()
 
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
-foreach(unit obstacle_math weather_c pause_c shade_c viewport_c)
+foreach(unit obstacle_math weather_c pause_c shade_c viewport_c race_joystick)
     set(owner race)
     if(unit STREQUAL "viewport_c")
         set(owner race_viewport)
+    elseif(unit STREQUAL "race_joystick")
+        set(owner input)
     endif()
     add_custom_command(OUTPUT ${unit}.c
         COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/${unit}.py"
@@ -50,6 +52,7 @@ add_library(rd_core STATIC
     pause_c.c
     shade_c.c
     viewport_c.c
+    race_joystick.c
     ../decomp/src/color.c
     ../decomp/src/random.c
     ../decomp/src/race_torque_builder.c

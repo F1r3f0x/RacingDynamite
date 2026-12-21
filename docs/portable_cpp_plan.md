@@ -1529,12 +1529,18 @@ python ../run-build-scratch.py -- uv run --frozen python -B port/tests/replay_mu
 P (25) or Escape (1) toggles pause. Up and Down select Continue, Restart,
 Quit or CD Track. Enter or keypad Enter activates the selection. Use the
 displayed language's confirmation key (Y in English) for Restart or Quit,
-or cancel with N or Escape. Left and Right change the music on the last row.
+or cancel with N or Escape. The keyboard arrows change music on the last row.
+With player one set to a controller, the vertical axis navigates, button zero
+activates the highlighted row and horizontal movement changes music on any row.
+Restart and quit prompts still use the localized keyboard confirmation.
+On the championship retry page the vertical axis selects Retry or Quit and
+button zero confirms. A retry spends one credit before the fade begins.
 The selector uses physical disc numbers. Track 01 contains data and stays
 silent. Pausing silences race effects and leaves CD playback running.
 
 ```sh
 python ../run-build-scratch.py -- uv run --frozen python -B port/tests/replay_pause.py
+python ../run-build-scratch.py -- uv run --frozen python -B port/tests/replay_race_joystick.py
 ```
 
 The [test](../port/tests/replay_pause.py) compares 133 ticks with the
@@ -1542,6 +1548,10 @@ Windows dispatcher at `0x420eb0`. It checks held keys, navigation, music
 mode and prompts. Additional runs spend all three championship credits,
 quit, reenter the race, and restart a live time trial six times. Each
 restart preserves the opponent and discards the interrupted recording.
+The [controller replay](../port/tests/replay_race_joystick.py) compares individual
+polls to `Input_PollJoystickControls` and drives a headless championship with
+injected finishes. This checks navigation, CD mode, cancel, resume, retry,
+the credit balance before and after the fade, and return to the menu.
 The [overlay](../port/core/src/race/pause.cpp) sizes shaded panels and credit
 icons using [Windows label widths and offsets](../decomp/src/race.c#L1451).
 Confirmation layout and full pixel comparisons remain open. Network pause and results-screen

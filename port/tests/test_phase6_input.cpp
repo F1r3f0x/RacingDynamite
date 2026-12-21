@@ -1,3 +1,4 @@
+#include "../core/src/race/race_joystick.h"
 #include "headless_backend.hpp"
 #include <bit>
 #include <iostream>
@@ -194,6 +195,17 @@ void joystick() {
 }
 } // namespace
 int main(int argc, char** argv) {
+    if (argc == 2 && std::string_view(argv[1]) == "--race-joystick") {
+        RdRaceJoystick state{};
+        static_assert(sizeof(state) == 24 * sizeof(i32));
+        i32 count;
+        while (std::cin.read(reinterpret_cast<char*>(&count), sizeof count)) {
+            if (!std::cin.read(reinterpret_cast<char*>(&state), sizeof state)) return 1;
+            rd_race_joystick(&state, [](void* p) { return *static_cast<i32*>(p); }, &count);
+            std::cout.write(reinterpret_cast<const char*>(&state), sizeof state);
+        }
+        return 0;
+    }
     if (argc == 2 && std::string_view(argv[1]) == "--menu-joystick") {
         RdMenuJoystickLatches previous{};
         unsigned page;

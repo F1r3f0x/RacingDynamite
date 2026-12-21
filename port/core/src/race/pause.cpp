@@ -1,3 +1,4 @@
+#include "race_joystick.h"
 #include "shade_c.h"
 #include "pause_c.h"
 #include <rd/core/gfx/menu_panel.hpp>
@@ -23,7 +24,7 @@ bool Engine::leave_race(bool restart, bool advance) {
         }
     }
     auto opponent = std::move(w.replay.opponent);
-    const int credits = ctx_.game.championship_credits - (restart && !advance && settings.game_mode == 0);
+    const int credits = ctx_.game.championship_credits;
     for (auto font : w.hud_fonts)
         if (font >= 0) ctx_.fonts.unload(ctx_.sprites, font);
     ctx_.lisa.free_engine_memory();
@@ -91,6 +92,7 @@ bool Engine::process_pause() {
         if (enter) {
             const bool final = result.page == 5 && w.last_track() && !w.settings.game_splitscreen;
             w.accept_results(ctx_.game.championship_credits);
+            if (result.exit == Results::retry) --ctx_.game.championship_credits;
             if (final) {
                 ctx_.menu.sync_unlocks(w.settings);
                 if (ctx_.services.automatic_music && w.settings.cd_music_enabled) play_cd_track(8);
@@ -129,9 +131,65 @@ bool Engine::process_pause() {
             }
         }
     }
-    if (p.prompt && held(yes[language])) return leave_race(p.prompt == 2);
+    if (p.prompt && held(yes[language])) {
+        if (p.prompt == 2 && !w.settings.game_mode) --ctx_.game.championship_credits;
+        return leave_race(p.prompt == 2);
+    }
     if (p.prompt && held(49)) p.prompt = 0;
     if (!saw) p.last = 0;
+    // The paused dispatcher polls player one after the hotkeys. Active
+    // control dispatch can also reach the retry screen through player two,
+    // but both branches in Input_PollJoystickControls sample device zero.
+    const bool retry_page = result.page == 7 && !w.qualified();
+    const bool poll = paused ? !w.timing.trial_ticks && !ctx_.game.is_attract_demo_mode &&
+                                   !w.players.empty() && w.players[0].input_device > 0
+                             : retry_page && std::ranges::any_of(w.players, [](const auto& player) {
+                                   return player.controller_kind == 0 && player.input_device > 0;
+                               });
+    if (poll && result.exit == Results::none) {
+        const auto stick = ctx_.input.joystick(0);
+        RdRaceJoystick state{
+            .paused = paused, .selection = p.selection, .prompt = p.prompt, .last = p.last,
+            .page = result.page, .retry_available = retry_page, .choice = result.selection,
+            .credits = ctx_.game.championship_credits, .mode = w.settings.game_mode,
+            .network = w.settings.multiplayer_mode, .trial = w.timing.trial_ticks,
+            .demo = ctx_.game.is_attract_demo_mode, .limit = w.timing.trial_limit,
+            .x = stick.x, .y = stick.y, .button = int(stick.buttons & 1),
+            .previous_x = p.previous_x, .previous_y = p.previous_y,
+            .music = w.settings.cd_track_mode, .screen_size = w.settings.screen_size,
+            .restart = 0, .pending = 0, .change_music = 0, .clear = 0,
+        };
+        rd_race_joystick(&state, [](void* context) -> i32 {
+            auto& engine = *static_cast<Engine*>(context);
+            return engine.check_cd_media_present() && engine.init_cd_tracks()
+                       ? engine.context().cd.track_count : 0;
+        }, this);
+        p.previous_x = state.previous_x;
+        p.previous_y = state.previous_y;
+        p.selection = state.selection;
+        p.prompt = state.prompt;
+        p.last = state.last;
+        paused = state.paused;
+        if (state.clear) {
+            p.backdrop.clear();
+            std::ranges::fill(ctx_.primary_surface.pixels, 0);
+        }
+        if (state.change_music) {
+            w.settings.cd_track_mode = state.music;
+            select_race_music();
+            start_race_music();
+        }
+        result.selection = state.choice;
+        if (state.restart) {
+            ctx_.game.championship_credits = state.credits;
+            result.exit = Results::retry;
+        } else if (state.limit && !w.timing.trial_limit) {
+            result.exit = Results::quit;
+        }
+        // The C poll can request a results exit while a pause row is
+        // selected. Linux advances the exit fade only on running frames.
+        if (result.exit != Results::none) paused = 0;
+    }
     if (!paused) {
         if (!p.backdrop.empty()) {
             std::ranges::copy(p.backdrop, ctx_.primary_surface.pixels.begin());

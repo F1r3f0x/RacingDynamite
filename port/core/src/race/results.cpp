@@ -300,7 +300,9 @@ bool Engine::draw_results() {
     if (result.page == 7 && !w.qualified()) {
         const int credits = ctx_.game.championship_credits;
         auto& atlas = *w.raster.result_sprites;
-        if (credits <= 0) {
+        // A confirmed retry spends the credit immediately but keeps this
+        // panel through the fade, even when the final icon disappears.
+        if (credits <= 0 && result.exit == RaceWorldState::Results::none && !w.timing.trial_limit) {
             const int y = int((std::sin(result.reject_phase) * screen_height * .6 - 51) * 256);
             renderer.draw_sprite(atlas, w.raster.game_over, {(pitch / 2 - 76) * 256, y});
             return true;

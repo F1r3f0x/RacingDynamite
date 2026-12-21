@@ -37,6 +37,18 @@ def main():
             assert matches(pos, y//256)
         for _, _, _, x, y in [e for e in result['accesses'] if e[0] == 'font']:
             assert any(layer[j*320+x:j*320+x+25].strip(b'\0') for j in range(y, y+10))
+
+    # With the final credit spent, Windows keeps drawing the choice labels
+    # during the retry instead of switching to the game-over sprite.
+    def retrying(cpu, address, size, data):
+        cpu.mem_write(ui.DATA['_g_TimeTrialActive'], struct.pack('<i', 1))
+
+    hook = vm.uc.hook_add(UC_HOOK_CODE, retrying, begin=ui.ENTRY, end=ui.ENTRY)
+    result = oracle.observe(vm, True, page=7, mode=0, lang=0, r0_place=4, credits=0)
+    vm.uc.hook_del(hook)
+    assert not any(e[0] == 'draw' for e in result['accesses'])
+    assert {(64, 92), (64, 111)} <= {e[-2:] for e in result['accesses'] if e[0] == 'font'}
+
     def dimensions(cpu, address, size, data):
         cpu.mem_write(0x553000, struct.pack('<i', width))
         cpu.mem_write(0x563c10, struct.pack('<i', height))
