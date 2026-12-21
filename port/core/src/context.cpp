@@ -82,6 +82,8 @@ std::string EngineContext::to_trace_json(u64 tick, std::string_view site, u64 el
     if (world.track.index >= 0) {
         os << ",\"race_setup\":{\"track\":" << world.track.index
            << ",\"name\":\"" << world.track.name << "\",\"placements\":" << world.track.placements.object_count
+           << ",\"road_steps\":" << world.track.sequence.size()
+           << ",\"road_candidates\":" << world.track.road_candidates
            << ",\"road_chunks\":" << world.track.road.chunks.size()
            << ",\"surface_cells\":" << world.track.surface.cells.size()
            << ",\"animations\":" << world.track.animations.tracks.size()

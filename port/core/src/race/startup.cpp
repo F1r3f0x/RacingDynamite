@@ -45,9 +45,12 @@ bool Engine::start_race(const formats::BtzSettings& s) {
     track.attributes = formats::unpack_plc_segments(track.placements);
     if (!fs->read_file(base + ".MSH", track.meshes)) return fail(base + ".MSH");
     formats::MshSubmesh mesh;
-    for (const auto& obj : track.placements.objects)
+    for (const auto& obj : track.placements.objects) {
+        // Road meshes are decoded and checked during recentering.
+        if (obj.model_type <= 50) continue;
         if (obj.submesh_offset < 0 || !formats::parse_msh_submesh(track.meshes, obj.submesh_offset, mesh))
             return fail(base + ".MSH");
+    }
     if (!fs->read_file(base + ".TRI", bytes) || !formats::load_tri_file(bytes, track.road) ||
         track.road.chunks.empty())
         return fail(base + ".TRI");
@@ -56,6 +59,7 @@ bool Engine::start_race(const formats::BtzSettings& s) {
     if (!fs->read_file(base + ".POS", bytes) ||
         !formats::load_pos_file(bytes, track.placements.object_count, track.animations))
         return fail(base + ".POS");
+    if (!track.build_road_sequence()) return fail(base + " road sequence");
     ctx_.world = std::move(world);
     ctx_.game.num_racers = s.num_racers;
     ctx_.game.championship_credits = 3;

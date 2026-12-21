@@ -425,7 +425,31 @@ clock and does not compare complete Windows frames.
 in memory, builds the player list, and loads PLC, MSH, TRI, SRF and POS files
 before publishing `race_setup` in the trace. It leaves `g_gameRaceLoadStage`
 at 1 and `g_gameInRace` at 0. Remaining work includes loading graphics and
-sound resources, building roads, setting up vehicles and starting simulation.
+sound resources, setting up vehicles and starting simulation.
+
+#### Road construction
+
+The [portable road builder](../port/core/src/race/road.cpp) runs on a fresh
+track before the engine publishes the roster. It recenters each road mesh in
+placement order, weights vertical distance twice when choosing neighbors and
+stores both rails at each fork. Negative lookup indices select the alternate
+rail. The trace reports candidate and sequence counts as `road_candidates`
+and `road_steps`. The engine still reports loading stage 1 while other
+startup work remains.
+
+```sh
+python ../run-build-scratch.py -- sh -ec 'python port/configure_ninja.py --cxx clang++ && ninja -C port/build-san rd_road_tests && port/build-san/rd_road_tests && uv run --frozen python -B port/tests/replay_road.py'
+```
+
+The [retail replay](../port/tests/replay_road.py) executes the Windows
+[segment initializer](../decomp/src/race.c#L2661) and
+[road builder](../decomp/src/race_road_sequence.c#L98) on the seven original
+PLC/MSH pairs with a simulated allocator. It checks the segment attributes,
+placement records and full mesh streams byte for byte. It checks forward,
+alternate and lookup indices exactly and headings within 1e-12 radians.
+The [startup replay](../port/tests/replay_race_start.py) also checks each
+selected track's sequence length. These tests cover static road construction.
+Vehicle motion, fork selection during driving and lap timing remain open.
 
 ### Phase 8 — Native Linux SDL3 Backend (Milestone 1B: Playable 1:1 Linux Port)
 - Implement `port/backends/sdl3` and `port/apps/racing_dynamite` targeting host SDL3 (`3.4.22`):

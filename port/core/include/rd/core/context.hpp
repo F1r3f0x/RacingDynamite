@@ -202,7 +202,25 @@ struct CdState {
     std::array<i32, kMaxSlots> track_lengths{};
 };
 
+struct RoadLink {
+    i32 placement = -1;
+    f64 angle = -1;
+};
+
+struct RoadStep {
+    RoadLink forward, alternate;
+};
+
+struct RoadLookup {
+    i32 step = 10000; // Negative indices refer to the alternate rail.
+    f64 angle = 0;
+};
+
 struct TrackData {
+    i32 road_candidates = 0;
+    std::vector<RoadStep> sequence;
+    std::vector<RoadLookup> lookup;
+    bool build_road_sequence();
     i32 index = -1;
     std::string_view name;
     formats::PlcFile placements;

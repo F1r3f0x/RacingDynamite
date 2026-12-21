@@ -13,6 +13,7 @@ from unicorn.x86_const import UC_X86_REG_EIP, UC_X86_REG_ESP
 
 ENTER, DOWN, RIGHT, UP = 28, 208, 205, 200
 TRACKS = ('CANADA', 'USA', 'CARIB', 'BRAZIL', 'AUSTRIA', 'ICELAND', 'JAPAN')
+ROAD_STEPS = (179, 143, 209, 208, 206, 178, 242)
 PLACEMENTS = (282, 223, 343, 315, 321, 247, 451)
 
 
@@ -90,7 +91,7 @@ def main():
             if (race['track'], race['name'], race['placements'], race['surface_cells']) != (
                     selected, TRACKS[selected], PLACEMENTS[selected], 10201):
                 raise ValueError(race)
-            if len(players) != expected[0x153] or not race['road_chunks']:
+            if len(players) != expected[0x153] or race['road_steps'] != ROAD_STEPS[selected] or not race['road_chunks']:
                 raise ValueError(race)
             for i, player in enumerate(players):
                 if player['car'] != expected[28 + 4*i] or player['controller'] != expected[0x15f + 4*i]:

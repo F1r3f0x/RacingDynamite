@@ -33,6 +33,7 @@ add_library(rd_core STATIC
     core/src/menu/controls.cpp
     core/src/menu/settings.cpp
     core/src/race/startup.cpp
+    core/src/race/road.cpp
     core/src/audio/mixer.cpp
     core/src/engine.cpp
     core/src/foundation/chunk_reader.cpp
@@ -126,5 +127,10 @@ target_link_libraries(rd_input_tests PRIVATE rd_backend_headless)
 target_link_options(rd_input_tests PRIVATE ${RD_LINK_FLAGS})
 add_test(NAME rd_input_tests COMMAND rd_input_tests)
 
-set_tests_properties(rd_core_tests rd_phase4_tests rd_phase5_tests rd_phase5b_tests rd_audio_tests rd_input_tests
+add_executable(rd_road_tests tests/test_phase7_road.cpp)
+target_link_libraries(rd_road_tests PRIVATE rd_backend_headless)
+target_link_options(rd_road_tests PRIVATE ${RD_LINK_FLAGS})
+add_test(NAME rd_road_tests COMMAND rd_road_tests)
+
+set_tests_properties(rd_core_tests rd_phase4_tests rd_phase5_tests rd_phase5b_tests rd_audio_tests rd_input_tests rd_road_tests
     PROPERTIES WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/..")
