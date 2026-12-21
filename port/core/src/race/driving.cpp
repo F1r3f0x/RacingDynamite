@@ -214,6 +214,7 @@ bool RaceWorldState::step_drivers(gfx::LisaSystem& lisa, const input::InputState
             r.damp_body();
             if (r.pos_y > r.ground_y + 30) r.airborne = 1;
         }
+        update_standings();
         if (timing.countdown >= 0) continue;
         // Windows tests pairs after integration but before publishing the new
         // horizontal positions. The coarse distance gates use the previous pose.

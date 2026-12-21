@@ -58,6 +58,46 @@ void run(int scenario, bool dump) {
 }
 } // namespace
 int main(int argc, char** argv) {
+    if (argc == 2 && std::string_view(argv[1]) == "--standings") {
+        int n, nodes, game, ghost;
+        double elapsed;
+        formats::GstCaptureRecord record;
+        while (std::cin >> n >> nodes >> game >> elapsed >> ghost >> record.progress) {
+            if (n < 1 || n > 8 || nodes < 1 || nodes > 4096) return 1;
+            RaceWorldState w;
+            w.racers.resize(n);
+            w.track.sequence.resize(nodes);
+            w.settings.game_mode = game;
+            w.timing.elapsed = elapsed;
+            for (int i = 0; i < n; ++i) {
+                auto& r = w.racers[i];
+                if (!(std::cin >> w.settings.driver_order[i] >> r.road_section_index >> r.completed_laps >>
+                      r.lap_gate >> r.section_ticks >> r.has_quit_or_finished >> r.finish_position >>
+                      r.race_time_snapshot))
+                    return 1;
+            }
+            w.update_standings(ghost ? &record : nullptr);
+            std::cout << w.ghost_result;
+            for (auto& r : w.racers)
+                std::cout << ' ' << r.current_standing_rank << ' ' << r.finish_position;
+            std::cout << '\n';
+        }
+        return std::cin.eof() ? 0 : 1;
+    }
+    RaceWorldState w;
+    w.racers.resize(2);
+    w.track.sequence.resize(40);
+    w.settings.driver_order[0] = 1;
+    w.update_standings();
+    check(w.racers[0].current_standing_rank == 2);
+    w.timing.elapsed = 250;
+    w.racers[0].road_section_index = -11;
+    w.racers[1].road_section_index = 1;
+    w.update_standings();
+    check(w.racers[0].current_standing_rank == 2);
+    w.racers[0].lap_gate = 1;
+    w.update_standings();
+    check(w.racers[0].current_standing_rank == 1);
     for (int i = 0; i < 4; ++i)
         run(i, argc == 2 && std::string_view(argv[1]) == "--dump");
 }

@@ -769,6 +769,30 @@ These comparisons do not cover every track trajectory. The portable
 edge search stays within the current triangle list, while Windows also
 probes one extra scratch slot. Destructible scenery remains separate.
 
+#### Race standings
+
+The race loop [recalculates ranks](../port/core/src/race/timing.cpp) after
+wheel and lap updates on each physics step. The starting order holds for
+the first 250 elapsed units while the first driver remains active. After
+that, lap count, absolute road section, quarter gate and a section timer
+determine the score. Equal scores keep the original driver order. Ranks
+start at one. The powertrain uses these ranks for its position bonus.
+
+Crossing the finish line saves the current rank in `finish_position`.
+Two drivers finishing in the same position trigger a time sort of the
+entire field. New finish positions affect scoring on the following step.
+
+```sh
+python ../run-build-scratch.py -- sh -ec 'python port/configure_ninja.py --cxx clang++ && ninja -C port/build-san rd_timing_tests rd_ground_tests rd_headless && port/build-san/rd_timing_tests && port/build-san/rd_ground_tests && uv run --frozen python -B port/tests/replay_standings.py && uv run --frozen python -B port/tests/replay_driving.py'
+```
+
+The [standings replay](../port/tests/replay_standings.py) checks 480 fields
+of one to eight cars against Windows at `0x440c90`. It includes the 250-unit
+boundary, signed road sections, elimination scoring and a supplied ghost
+progress threshold. The live loop currently runs without a ghost opponent.
+The trace reports `rank` and `finish_position`. Results screens and
+elimination events are separate work.
+
 ### Phase 8 — Native Linux SDL3 Backend (Milestone 1B: Playable 1:1 Linux Port)
 - Implement `port/backends/sdl3` and `port/apps/racing_dynamite` targeting host SDL3 (`3.4.22`):
   - Streaming texture converting 8-bit indexed framebuffer + 256-entry RGB palette to `RGBA32` with aspect-correct `4:3` scaling (`320x200` and `640x480`).

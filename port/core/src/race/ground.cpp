@@ -232,6 +232,7 @@ void RaceWorldState::update_lap(std::size_t index, f64 seconds) {
             r.lap_gate = 0;
             if (r.completed_laps >= 3 && settings.game_mode != 3) {
                 r.has_quit_or_finished = 1;
+                r.finish_position = r.current_standing_rank;
                 if (index == 0 || (index == 1 && settings.game_splitscreen)) timing.finish = 0;
             }
             r.lap_best = r.lap_elapsed;

@@ -96,8 +96,13 @@ def main():
     assert final[4]['last_impact'] > 0 and final[4]['speed'] < -5
     assert not any(c['pair_contacts'] for c in final[1::2])
     walls = run([ENTER]*4, [(UP, 380, 580), (RIGHT, 447, 464)], 620)
-    assert walls[474]['racers'][0]['wall_contacts'] == 0
-    assert any(row['racers'][0]['wall_impact'] > 3 for row in walls[475:510])
+    assert [c['rank'] for c in walls[400]['racers']] == list(range(1, 7))
+    assert all(sorted(c['rank'] for c in row['racers']) == list(range(1, 7)) for row in walls[400:])
+    assert walls[472]['racers'][0]['wall_contacts'] == 0
+    impact = walls[474]['racers'][0]
+    assert impact['wall_contacts'] == 1 and impact['wall_impact'] > 10
+    assert 80 in impact['wheel_materials']
+    assert walls[476]['racers'][0]['speed'] < impact['speed']
     assert walls[-1]['racers'][0]['wheel_materials'] == [1]*4
     bad = subprocess.run([BINARY, '--hold', '200', '5', '5'], capture_output=True)
     assert bad.returncode == 2

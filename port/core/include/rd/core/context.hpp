@@ -383,6 +383,8 @@ struct WheelSurface {
 };
 
 struct RaceWorldState {
+    void update_standings(const formats::GstCaptureRecord* ghost = nullptr);
+    i32 ghost_result = 0;
     bool step_drivers(gfx::LisaSystem& lisa, const input::InputState& keys);
     bool move_vehicle(gfx::LisaSystem& lisa, std::size_t index);
     void drive_keyboard(std::size_t index, const input::InputState& keys);

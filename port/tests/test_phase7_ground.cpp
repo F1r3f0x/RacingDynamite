@@ -86,12 +86,13 @@ void laps() {
         sample(-30);
         check(r.lap_gate == 3);
         sample(-39);
+        r.current_standing_rank = 2;
         r.lap_elapsed = 20. + lap;
         sample(0);
         check(r.completed_laps == lap && r.splits[lap - 1] == 20. + lap && r.lap_gate == 0);
         check(r.has_quit_or_finished == int(lap == 3));
     }
-    check(w.timing.finish == 0);
+    check(w.timing.finish == 0 && r.finish_position == 2);
     gfx::LisaSystem lisa;
     auto& grid = w.track.surface;
     grid.cell_size_x = grid.cell_size_z = grid.grid_stride_x = grid.grid_stride_z = 1;
