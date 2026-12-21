@@ -22,7 +22,7 @@ GROUPS = {
 REVIEWS = {
     'WinMain': ('partial', 'port/apps/racing_dynamite/main.cpp', 'sdl'),
     'Game_PostClose': ('partial', 'port/apps/racing_dynamite/main.cpp', 'sdl'),
-    'Game_WindowProc': ('partial', 'port/backends/sdl3/sdl_backend.cpp', 'test_sdl.cpp sdl'),
+    'Game_WindowProc': ('partial', 'port/backends/sdl3/sdl_backend.cpp', 'test_sdl.cpp sdl presentation sdl_pause'),
     'Game_GetTime': ('partial', 'port/backends/sdl3/sdl_backend.cpp', 'test_sdl.cpp sdl'),
     'Game_SetPalette': ('partial', 'port/backends/sdl3/sdl_backend.cpp', 'test_sdl.cpp sdl'),
     'Game_InitSubsystems': ('partial', 'engine.cpp', 'startup sdl'),

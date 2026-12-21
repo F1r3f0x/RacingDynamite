@@ -68,6 +68,43 @@ void test() {
     backend.poll();
     check(!backend.is_key_held(200) && backend.pop_key_event(key) && !key.pressed);
 
+    auto enter = [&](SDL_Scancode scan, bool down, bool repeat = false) {
+        event = {};
+        event.type = down ? SDL_EVENT_KEY_DOWN : SDL_EVENT_KEY_UP;
+        event.key.scancode = scan;
+        event.key.down = down;
+        event.key.repeat = repeat;
+        event.key.mod = down ? SDL_KMOD_LALT : SDL_KMOD_NONE;
+        check(SDL_PushEvent(&event));
+        backend.poll();
+        check(!backend.pop_key_event(key));
+    };
+    int count = 0;
+    auto** windows = SDL_GetWindows(&count);
+    check(windows && count == 1);
+    auto* window = windows[0];
+    SDL_free(windows);
+    auto fullscreen = [&] {
+        check(SDL_SyncWindow(window));
+        backend.poll();
+        return (SDL_GetWindowFlags(window) & SDL_WINDOW_FULLSCREEN) != 0;
+    };
+    for (auto scan : {SDL_SCANCODE_RETURN, SDL_SCANCODE_KP_ENTER}) {
+        bool previous = fullscreen();
+        enter(scan, true);
+        enter(scan, true, true);
+        check(fullscreen() == previous);
+        enter(scan, false);
+        check(fullscreen() != previous);
+        check(SDL_CursorVisible() == previous);
+    }
+    enter(SDL_SCANCODE_RETURN, true);
+    event = {};
+    event.type = SDL_EVENT_WINDOW_FOCUS_LOST;
+    check(SDL_PushEvent(&event));
+    enter(SDL_SCANCODE_RETURN, false);
+    check(!fullscreen());
+
     for (auto [scan, pc] : {std::pair{SDL_SCANCODE_KP_PLUS, 78}, std::pair{SDL_SCANCODE_KP_MINUS, 74},
                             std::pair{SDL_SCANCODE_EQUALS, 13}, std::pair{SDL_SCANCODE_MINUS, 12}}) {
         for (bool down : {true, false}) {

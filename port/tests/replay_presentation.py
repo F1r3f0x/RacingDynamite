@@ -18,11 +18,12 @@ def expected(image, width, height):
     dw, dh = 4 * scale, 3 * scale
     left, top = (width - dw) // 2, (height - dh) // 2
     pixels = bytearray(width * height * 3)
-    # Nearest neighbor at pixel centers. For these ratios SDL software
-    # picks the lower source coordinate at exact halfway points.
-    columns = [((2*x+1)*w - 1) // (2*dw) for x in range(dw)]
+    # SDL software advances from the first pixel center with 16.16
+    # increments. The fractional truncation matters at 200 -> 768.
+    sx, sy = (w << 16) // dw, (h << 16) // dh
+    columns = [(sx//2 + sx*x) >> 16 for x in range(dw)]
     for y in range(dh):
-        row = 786 + ((2*y+1)*h - 1) // (2*dh) * w
+        row = 786 + ((sy//2 + sy*y) >> 16) * w
         start = 3*((top + y)*width + left)
         pixels[start:start + 3*dw] = b''.join(colors[image[row + x]] for x in columns)
     return pixels
@@ -40,6 +41,19 @@ def play(folder, screen, spanish=None, *, course=None):
         args.append('--no-intro')
     else:
         args.extend(['--race-ghost', ROOT / 'build/ghosts/original/MOOSEJAW.GST'])
+    if not course:
+        manager = folder / 'fullscreen_wm'
+        subprocess.run(['cc', Path(__file__).with_name('fullscreen_wm.c'), '-lX11', '-o', manager], check=True)
+        with subprocess.Popen([manager], env=env, stdout=subprocess.PIPE) as wm:
+            try:
+                assert wm.stdout.readline() == b'ready\n'
+                return session(args, env, profile, path, spanish, course)
+            finally:
+                wm.terminate()
+    return session(args, env, profile, path, spanish, course)
+
+
+def session(args, env, profile, path, spanish, course):
     with subprocess.Popen(args, env=env, stdout=subprocess.PIPE) as process:
         def x(*args):
             return subprocess.check_output(['xdotool', *args], env=env, text=True, timeout=6).strip()
@@ -71,6 +85,16 @@ def play(folder, screen, spanish=None, *, course=None):
             def read(addr):
                 return struct.unpack('<I', debug.read(addr, 4))[0]
 
+            def verify_window(image, width, height):
+                rgb = subprocess.check_output(['import', '-silent', '-window', window,
+                                               '-depth', '8', 'rgb:-'], env=env, timeout=6)
+                want = expected(image, width, height)
+                assert len(rgb) == len(want), (len(rgb), len(want))
+                if rgb != want:
+                    channel = next(j for j, (a, b) in enumerate(zip(rgb, want)) if a != b)
+                    raise AssertionError((width, height, 'first mismatch (y, x)',
+                                          divmod(channel // 3, width)))
+
             if course:
                 # Single race, default car, wrap from the first course to the last.
                 saved = profile / 'IGN_WIN.BTZ'
@@ -79,6 +103,16 @@ def play(folder, screen, spanish=None, *, course=None):
                 for key in ['Return', 'Return', 'Down', 'Return', 'Return'] + ['Up']*(cursor+1) + ['Return']:
                     tap(key)
             elif spanish:
+                # A display shortcut must leave the language page on black.
+                flags = profile.parent / 'language.tga'
+                subprocess.run([ROOT / 'port/build-san/rd_headless', '--ticks', '1',
+                                '--frame-out', flags], check=True)
+                language = flags.read_bytes()
+                assert not any(language[786:786+74*320])
+                for size in [(1024, 768), (960, 720)]:
+                    tap('alt+Return')
+                    verify_window(language, *size)
+                print('Language selection stayed on black across fullscreen and window restoration')
                 for key in ('Right', 'Right', 'Return', 'Return', 'Return', 'Return'):
                     tap(key)
             for _ in range(100):
@@ -99,15 +133,14 @@ def play(folder, screen, spanish=None, *, course=None):
                 for width, height in [(960, 720), (960, 600), (800, 720), (640, 480)]:
                     x('windowsize', '--sync', window, str(width), str(height))
                     time.sleep(.2)
-                    rgb = subprocess.check_output(['import', '-silent', '-window', window,
-                                                   '-depth', '8', 'rgb:-'], env=env, timeout=6)
-                    want = expected(image, width, height)
-                    assert len(rgb) == len(want), (len(rgb), len(want))
-                    if rgb != want:
-                        channel = next(j for j, (a, b) in enumerate(zip(rgb, want)) if a != b)
-                        raise AssertionError((w, h, width, height, 'first mismatch (y, x)',
-                                              divmod(channel // 3, width)))
-                print(f'Matched {w}x{h} paused frame at four window sizes')
+                    verify_window(image, width, height)
+                if not course:
+                    for size in [(1024, 768), (640, 480)]:
+                        tap('alt+Return')
+                        assert read(0x494990) == 1
+                        verify_window(image, *size)
+                    assert capture() == image
+                    print(f'Matched {w}x{h} paused frame at four window sizes and across fullscreen')
                 if course:
                     course(image)
                     break

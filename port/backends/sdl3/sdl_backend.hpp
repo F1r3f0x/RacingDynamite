@@ -34,6 +34,7 @@ class Backend final : public hal::IClock,
     SDL_AudioStream* stream_ = nullptr;
     u32 width_ = 0, height_ = 0;
     bool quit_ = false;
+    std::array<bool, 2> fullscreen_chord_{};
     std::array<bool, 256> keys_{};
     std::deque<hal::KeyEvent> events_;
     struct Device {

@@ -96,10 +96,27 @@ void Backend::poll() {
         case SDL_EVENT_WINDOW_CLOSE_REQUESTED: quit_ = true; break;
         case SDL_EVENT_KEY_DOWN:
         case SDL_EVENT_KEY_UP:
+            // Game_WindowProc handles VK_RETURN on WM_SYSKEYUP. Remember
+            // which Enter started the shortcut even if Alt comes up first.
+            if (e.key.scancode == SDL_SCANCODE_RETURN || e.key.scancode == SDL_SCANCODE_KP_ENTER) {
+                auto& armed = fullscreen_chord_[e.key.scancode == SDL_SCANCODE_KP_ENTER];
+                if (e.key.down && !e.key.repeat && (e.key.mod & SDL_KMOD_ALT)) armed = true;
+                if (armed) {
+                    if (!e.key.down) {
+                        armed = false;
+                        const bool fullscreen = (SDL_GetWindowFlags(window_) & SDL_WINDOW_FULLSCREEN) != 0;
+                        require(SDL_SetWindowFullscreen(window_, !fullscreen));
+                    }
+                    break;
+                }
+            }
             if (e.key.down && e.key.scancode == SDL_SCANCODE_F4 && (e.key.mod & SDL_KMOD_ALT)) quit_ = true;
             if (!e.key.repeat) change(scan(e.key.scancode), e.key.down);
             break;
+        case SDL_EVENT_WINDOW_ENTER_FULLSCREEN: require(SDL_HideCursor()); break;
+        case SDL_EVENT_WINDOW_LEAVE_FULLSCREEN: require(SDL_ShowCursor()); break;
         case SDL_EVENT_WINDOW_FOCUS_LOST:
+            fullscreen_chord_ = {};
             for (unsigned i = 1; i < keys_.size(); ++i)
                 change(u8(i), false);
             break;

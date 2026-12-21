@@ -470,3 +470,18 @@ test checks PCM output, surface changes and stopping with both visual
 effects disabled. Sample indices outside the five supplied files are
 silent. Complete mixed races and all wreck or reset transitions still
 need independent comparison.
+
+### SDL display shortcut
+
+Alt+Enter, including keypad Enter, switches desktop fullscreen on key
+release. SDL keeps the race resolution and logical 4:3 presentation.
+The backend suppresses the Enter press so the shortcut cannot confirm a
+menu or unpause a race. Losing keyboard focus cancels a pending shortcut.
+
+The presentation and sdl_pause replays compile a small X11 window manager
+fixture inside launcher scratch. It handles fullscreen requests on a
+private 1024×768 Xwayland server. They check the software renderer against
+the indexed race frame on entry and return at all three game resolutions.
+The Spanish route also compares the language page to the headless image
+before confirming. These checks do not cover accelerated drivers or physical
+monitor mode switching.
