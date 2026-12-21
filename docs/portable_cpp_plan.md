@@ -895,11 +895,20 @@ cover split-screen distance filtering, pool exhaustion, expiry and reuse.
 Two portable runs on the Canada grid check that adding one puff changes
 pixels near the car. This does not compare a full frame with Windows.
 
+A landing on surfaces 1, 3 or 4 in any of the first three material
+banks produces four puffs before the tire smoke check. Each starts at
+an axle center offset by the model’s wheel spacing and lasts 40 updates.
+The [landing comparison](../port/tests/replay_landing.py) checks 120
+puffs and 96 random generator states against Windows at `0x4338d0`.
+It covers all eleven models, all 40 primary and fallback surface codes,
+invalid contacts and the first landing update.
+
 ```sh
 python ../run-build-scratch.py -- sh -ec '
   python port/configure_ninja.py --cxx clang++
   ninja -C port/build-san rd_camera_tests rd_scene_tests
   uv run --frozen python -B port/tests/replay_smoke.py
+  uv run --frozen python -B port/tests/replay_landing.py
 '
 ```
 
@@ -1335,7 +1344,7 @@ enabled. Explosion particles remain open.
 
 The [Pursue test](../port/tests/replay_elimination.py) compares 432
 decisions, finish positions and timer changes against Windows
-`Race_UpdateElimination` at `0x423620`. A 16,200-tick race on Canada
+`Race_UpdateElimination` at `0x423620`. A 19,000-tick race on Canada
 with the local player idle checks all five eliminations and six places.
 The longer 24,000-tick run retained the final order after tick 15,952.
 
@@ -1369,8 +1378,10 @@ python ../run-build-scratch.py -- sh -ec '
 The first test injects finishing positions after a real menu launch to
 exercise score pages, grid reversal, retry and exit. The second assigns
 the computer controller to the local car before grid setup. It completed
-three laps of Canada in third place and reached results at tick 11,290
-with weather and the AI drawing from the same random sequence.
+three laps of Canada in third place and reached results at tick 11,186
+with weather, wheel effects and the AI drawing from the same random
+sequence. The test also checks that landing dust enters the scene during
+the race.
 The 320×200 display combines alternating car portraits, rank badges and
 localized panels from a 320×480 layer over the race. Rows reveal ten
 pixels per simulation update, starting with sixth place in Pursue and

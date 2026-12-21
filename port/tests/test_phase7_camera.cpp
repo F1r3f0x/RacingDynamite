@@ -596,11 +596,24 @@ int main(int argc, char** argv) {
         check(game.init());
         // Use the same AI as the opponents to drive the local car. Leave
         // the normal three-lap gates, timing, collisions and results active.
+        bool saw_dust = false;
         for (int tick = 0; tick < 19000; ++tick) {
             if (tick < 8) input.push_key({28, tick % 2 == 0});
             check(game.tick());
             if (ctx.game.race_load_stage == 1) ctx.world.players.at(0).controller_kind = 1;
+            if (!saw_dust) {
+                const auto& scene = ctx.world.scene;
+                for (std::size_t i = 0; i < scene.smoke.size(); ++i) {
+                    const auto& puff = scene.smoke[i];
+                    if (puff.lifetime == 40 && puff.frame_step == 204 &&
+                        scene.scenery_particles.at(i).runtime_state) {
+                        saw_dust = true;
+                        break;
+                    }
+                }
+            }
             if (ctx.world.results.page) {
+                check(saw_dust);
                 auto& player = ctx.world.racers[0];
                 check(player.completed_laps == 3 && player.finish_position > 0);
                 check(ctx.world.timing.finish >= 120 && ctx.world.results.page == 1);

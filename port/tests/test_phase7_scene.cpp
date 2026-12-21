@@ -11,7 +11,7 @@ namespace {
 void check(bool ok, std::source_location here = std::source_location::current()) {
     if (!ok) throw std::runtime_error("scene check failed at line " + std::to_string(here.line()));
 }
-enum class Output { none, scene, rays, wheels, attachment, crush, hazards, footprints, smoke };
+enum class Output { none, scene, rays, wheels, attachment, crush, hazards, footprints, smoke, landing };
 void run(hal::IFileSystem& fs, int index, int detail, Output output = Output::none) {
     const bool dump = output == Output::scene;
     constexpr std::string_view names[] = {"CANADA",  "USA",     "CARIB", "BRAZIL",
@@ -85,6 +85,31 @@ void run(hal::IFileSystem& fs, int index, int detail, Output output = Output::no
                                       (index == 4 && std::abs(section) >= 29 && std::abs(section) <= 99) ||
                                       (index == 1 && std::abs(section) >= 1 && std::abs(section) <= 29)));
     }
+    if (output == Output::landing) {
+        auto& r = w.racers[0];
+        r.pos_y = -2.125;
+        w.physics[0].front_point = {25610.25, 25596.5};
+        w.physics[0].rear_point = {25587.5, 25608.25};
+        int primary, fallback, model;
+        while (std::cin >> primary >> fallback >> r.landing_impact >> model >> r.yaw >> w.ai_random) {
+            w.players[0].car_model_id = model;
+            w.wheel_surfaces[0][2].hit.material = primary;
+            w.wheel_surfaces[0][3].hit.material = fallback;
+            s.smoke.fill({});
+            w.wheel_particles(0);
+            std::cout << std::abs(w.models.at(model).wheels[0].offset_z) << ' ' << w.ai_random;
+            for (const auto& p : s.smoke) {
+                if (!p.lifetime) break;
+                for (int x : p.position) std::cout << ' ' << x;
+                for (int v : p.velocity) std::cout << ' ' << v;
+                for (int n : {p.drag, p.gravity, p.texture, p.frame, p.frame_step, p.size, p.growth,
+                              p.first_frame, p.age, p.lifetime}) std::cout << ' ' << n;
+            }
+            std::cout << '\n';
+        }
+        check(std::cin.eof());
+        return;
+    }
     if (output == Output::smoke) {
         auto& r = w.racers[0];
         r.pos_x = 25000;
@@ -97,7 +122,7 @@ void run(hal::IFileSystem& fs, int index, int detail, Output output = Output::no
             w.wheel_surfaces[0][2].hit.material = -1;
             w.wheel_surfaces[0][3].hit.material = 14;
             r.speed_metric = 300;
-            w.tire_smoke(0);
+            w.wheel_particles(0);
         } else if (index == 2) {
             r.crushed_ticks = 1;
             w.update_crush(0);
@@ -394,7 +419,8 @@ int main(int argc, char** argv) {
         int index = std::stoi(argv[1]);
         check(index >= 0 && index < 7);
         const std::string_view mode(argv[2]);
-        if (mode == "--smoke") run(fs, index, 1, Output::smoke);
+        if (mode == "--landing") run(fs, index, 1, Output::landing);
+        else if (mode == "--smoke") run(fs, index, 1, Output::smoke);
         else if (mode == "--footprints") run(fs, index, 1, Output::footprints);
         else if (mode == "--hazards") run(fs, index, 1, Output::hazards);
         else if (mode == "--crush") run(fs, index, 1, Output::crush);

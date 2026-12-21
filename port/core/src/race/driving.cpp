@@ -361,7 +361,7 @@ bool RaceWorldState::step_drivers(gfx::LisaSystem& lisa, const input::InputState
     for (std::size_t i = 0; i < racers.size(); ++i) {
         if (racers[i].has_quit_or_finished) continue;
         if (!move_vehicle(lisa, i)) return false;
-        tire_smoke(i);
+        wheel_particles(i);
         racers[i].ease_body_angles();
         if (!players[i].controller_kind && !players[i].input_device)
             apply_controls(i, {}, keys);

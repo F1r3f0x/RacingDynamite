@@ -525,7 +525,7 @@ struct RaceWorldState {
     double random_unit();
     bool update_emitters(gfx::LisaSystem& lisa);
     bool advance_smoke(gfx::LisaSystem& lisa);
-    void tire_smoke(std::size_t index);
+    void wheel_particles(std::size_t index);
     bool publish_smoke(const SmokeParticle& particle);
     int terrain_event(const gfx::LisaSystem& lisa, std::size_t index) const;
     void apply_terrain(std::size_t index, int event);

@@ -22,14 +22,37 @@ bool RaceWorldState::publish_smoke(const SmokeParticle& p) {
     return false;
 }
 
-void RaceWorldState::tire_smoke(std::size_t index) {
+void RaceWorldState::wheel_particles(std::size_t index) {
     const auto& r = racers[index];
-    if (r.wrecked || r.rolling || r.airborne || r.speed_metric <= 20 || index >= wheel_surfaces.size())
-        return;
+    if (r.wrecked || r.rolling || index >= wheel_surfaces.size()) return;
     const auto& wheels = wheel_surfaces[index];
     int material = wheels[2].hit.material;
     if (material < 0 || material > 39) material = wheels[3].hit.material;
-    if (material != 4 && material != 14 && material != 24) return;
+    // Race_SpawnLandingPuffParticles runs before tire smoke. The surface
+    // table repeats the same three dusty materials in each of three banks.
+    if (r.landing_impact == 1 && material >= 0 && material < 30 &&
+        (material % 10 == 1 || material % 10 == 3 || material % 10 == 4)) {
+        const auto& model = models.at(players[index].car_model_id);
+        const double radius = std::abs(double(model.wheels[0].offset_z));
+        const auto angle = r.yaw + 1.5707963267949;
+        const auto dx = std::cos(angle) * radius, dz = std::sin(angle) * radius;
+        const auto& body = physics[index];
+        for (const auto& center : {body.front_point, body.rear_point}) {
+            for (int side : {1, -1}) {
+                SmokeParticle dust;
+                dust.position = {i32((center[0] + side * dx) * 1024), i32(r.pos_y * 1024),
+                                 i32((center[1] + side * dz) * 1024)};
+                dust.velocity = {i32((random_unit() * 2 - 1) * 1024), -1024,
+                                 i32((random_unit() * 2 - 1) * 1024)};
+                dust.frame_step = 204;
+                dust.size = i32((random_unit() * 50 + 50) * 1024);
+                dust.growth = i32((random_unit() * 2 + 2) * 1024);
+                dust.lifetime = 40;
+                publish_smoke(dust);
+            }
+        }
+    }
+    if (r.airborne || r.speed_metric <= 20 || (material != 4 && material != 14 && material != 24)) return;
     const auto chance = r.speed_metric * r.speed_metric * .001;
     if (random_unit() * 70 >= chance) return;
     const auto& rear = physics[index].rear_point;

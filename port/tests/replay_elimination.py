@@ -43,7 +43,7 @@ def compare():
 def live(folder):
     trace = folder / 'pursue.jsonl'
     taps = [ENTER, ENTER, DOWN, DOWN, DOWN, ENTER, ENTER, ENTER]
-    subprocess.run([BINARY, '--ticks', '16200', '--trace-out', trace,
+    subprocess.run([BINARY, '--ticks', '19000', '--trace-out', trace,
                     *(s for key in taps for s in ('--tap', str(key)))], check=True)
     remaining = []
     with trace.open() as rows:
@@ -60,7 +60,7 @@ def live(folder):
             if count < 6:
                 victim = cars[row['pursuit']['last']]
                 assert victim['eliminated'] and victim['finish_position'] == count+1
-    assert remaining == [6, 5, 4, 3, 2, 1]
+    assert remaining == [6, 5, 4, 3, 2, 1], remaining
     assert sorted(car['finish_position'] for car in row['racers']) == [1, 2, 3, 4, 5, 6]
     print('All five eliminations and six finish positions verified on Canada.')
 
