@@ -58,13 +58,13 @@ bool Engine::prepare_loading(RaceWorldState& world, const std::string& base) {
     const auto language = std::min(5u, world.settings.language_id);
     const auto title = g_raceLocalizedTrackNames[language][world.track.index];
     const auto label = g_raceLocalizedLoadingLabels[language];
-    int width = ctx_.fonts.get_text_width(title, g.fonts[1]);
-    loading.label_width = ctx_.fonts.get_text_width(label, g.fonts[1]);
+    int width = ctx_.fonts.get_text_width(title, ctx_.fonts.system_fonts[1]);
+    loading.label_width = ctx_.fonts.get_text_width(label, ctx_.fonts.system_fonts[1]);
     // The 100% split must fit inside the 320-pixel source.
     if (loading.label_width <= 0 || loading.label_width > 159) return false;
     const gfx::MenuPanel heading{106, 0, width, 18, false};
     if (!gfx::draw_menu_panels(layer, 320, g.panel_tiles, {&heading, 1}) ||
-        ctx_.fonts.draw_text(ctx_.sprites, renderer, title, g.fonts[1], 119, 30) != 1)
+        ctx_.fonts.draw_text(ctx_.sprites, renderer, title, ctx_.fonts.system_fonts[1], 119, 30) != 1)
         return false;
     Race_ShadeBlit(layer.data(), 0, 0, 320, 200, frame.data(), 0, 0, shade.data(), 320, 320);
     std::ranges::fill(layer, 0);
@@ -73,8 +73,8 @@ bool Engine::prepare_loading(RaceWorldState& world, const std::string& base) {
                                        {106, 1, width, offset, offset == 45}};
         if (!gfx::draw_menu_panels(layer, 320, g.panel_tiles, rows)) return false;
     }
-    if (ctx_.fonts.draw_text(ctx_.sprites, renderer, label, g.fonts[3], 119, 57) != 1 ||
-        ctx_.fonts.draw_text(ctx_.sprites, renderer, label, g.fonts[1], 119, 107) != 1)
+    if (ctx_.fonts.draw_text(ctx_.sprites, renderer, label, ctx_.fonts.system_fonts[3], 119, 57) != 1 ||
+        ctx_.fonts.draw_text(ctx_.sprites, renderer, label, ctx_.fonts.system_fonts[1], 119, 107) != 1)
         return false;
     Race_ShadeBlit(system.pixels.data() + 0xc1e7 - 0x34e, 0, 0, 61, 58, frame.data(), 44, 1,
                    shade.data(), 256, 320);

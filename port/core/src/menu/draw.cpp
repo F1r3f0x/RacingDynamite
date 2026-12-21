@@ -45,14 +45,17 @@ bool load_menu(EngineContext& ctx) {
         std::fill_n(g.lookup.begin() + 256 * row, 256, u8(row));
     constexpr const char* paths[] = {"BALTAZAR/DATA/RED_DARK.LFT", "BALTAZAR/DATA/RED_LITE.LFT",
                                      "BALTAZAR/DATA/BLUEDARK.LFT", "BALTAZAR/DATA/BLUELITE.LFT",
-                                     "FONTS/MINI.LFT"};
+                                     "BALTAZAR/DATA/RED_GREY.LFT", "BALTAZAR/DATA/BLUEGREY.LFT",
+                                     "FONTS/MINI.LFT", "FONTS/SMALL.LFT"};
+    static_assert(std::size(paths) == std::tuple_size_v<decltype(ctx.fonts.system_fonts)>);
     for (std::size_t i = 0; i < std::size(paths); ++i) {
         ctx.world.load_error = paths[i];
-        g.fonts[i] = ctx.fonts.load(fs, ctx.sprites, paths[i]);
-        if (g.fonts[i] < 0) return false;
-        ctx.fonts.fonts[g.fonts[i]].is_proportional = 1;
-        ctx.fonts.fonts[g.fonts[i]].extra_spacing = 0;
+        ctx.fonts.system_fonts[i] = ctx.fonts.load(fs, ctx.sprites, paths[i]);
+        if (ctx.fonts.system_fonts[i] < 0) return false;
     }
+    // Menu_InitMenuData also configures the two still-empty slots that
+    // Race_LoadHudFonts later fills with YELLOW_S and POS_S.
+    rd_font_menu(ctx.fonts.fonts.data());
     // Game_InitResources takes four vertical tiles from the system picture.
     formats::PicImage system;
     ctx.world.load_error = "N_SYSGFX.PIC";
@@ -157,10 +160,10 @@ bool Engine::draw_menu(double delta) {
     std::vector<gfx::MenuPanel> panels;
     auto draw = [&](int x, int y, int font, std::string_view text) {
         if (text.empty()) return true;
-        int id = g.fonts[font];
+        int id = ctx_.fonts.system_fonts[font];
         int width = ctx_.fonts.get_text_width(text, id);
         if (x < 0) x = 160 - width / 2;
-        if (font == 4) return ctx_.fonts.draw_text(ctx_.sprites, renderer, text, id, x, y) == 1;
+        if (font == 6) return ctx_.fonts.draw_text(ctx_.sprites, renderer, text, id, x, y) == 1;
         if (page != 21 || y < 77) panels.push_back({x - 13, y / 19, width, y % 19 - 12, font >= 2});
         captions.push_back({x, y, id, std::string(text)});
         return true;
@@ -178,13 +181,13 @@ bool Engine::draw_menu(double delta) {
             blit(g.flags, 61, 53, i + (i == lang ? 6 : 0), x, 74);
             x += 69;
         }
-        if (!draw(-1, 191, 4, "SELECT YOUR LANGUAGE")) return false;
+        if (!draw(-1, 191, 6, "SELECT YOUR LANGUAGE")) return false;
     } else if (page == 16 || page == 17) {
         if (!preview(m.car_map.at(m.preview_timer ? m.preview_slot : m.values[page][0]))) return false;
         blit(g.selection, 255, 74, 0, 32, 122);
         if (!draw_menu_models(delta)) return false;
         if (m.selections[23] == 1 && !m.selections[20] &&
-            !draw(-1, 192, 4, messages.cars[17 - page]))
+            !draw(-1, 192, 6, messages.cars[17 - page]))
             return false;
     } else if (page == 15) {
         for (int i = 0; i < m.course_count(); ++i)
@@ -249,7 +252,7 @@ bool Engine::draw_menu(double delta) {
             for (auto [x, width] : {std::pair{39, 15}, {81, 45}, {153, 102}})
                 panels.push_back({x, y / 19, width, y % 19 - 12, true});
             auto centered = [&](int x, std::string_view text) {
-                return draw(x - ctx_.fonts.get_text_width(text, g.fonts[2]) / 2, y, 2, text);
+                return draw(x - ctx_.fonts.get_text_width(text, ctx_.fonts.system_fonts[2]) / 2, y, 2, text);
             };
             if (!centered(59, std::to_string(i + 1)) ||
                 !centered(116, {name.data(), std::size_t(std::find(name.begin(), name.begin() + 3, 0) -

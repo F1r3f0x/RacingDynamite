@@ -199,6 +199,11 @@ def write_ninja(build_dir, *, cxx, cc=None, sanitizers=True, out_arch_flags=None
             f'build obj/c__{unit}.o: cc {unit}.c',
             f'  cflags = $cflags -I{PORT_ROOT}/core/src/race -I{PORT_ROOT}/core/include',
         ]
+    lines += [
+        f'build font_scan.c: race_c {PORT_ROOT}/font_scan.py {PORT_ROOT.parent}/decomp/src/font.c {PORT_ROOT.parent}/decomp/src/menu.c',
+        'build obj/c__font_scan.o: cc font_scan.c',
+        f'  cflags = $cflags -I{PORT_ROOT}/core/include',
+    ]
     for unit in ('menu_preview', 'menu_reset', 'menu_panels'):
         lines += [
             f'build {unit}.c: race_c {PORT_ROOT}/{unit}.py {PORT_ROOT.parent}/decomp/src/menu.c',
@@ -210,7 +215,7 @@ def write_ninja(build_dir, *, cxx, cc=None, sanitizers=True, out_arch_flags=None
         if owner == 'random':
             lines.append('  cflags = $cflags -DLog_Printf=rd_random_range_warning')
     core_objs = ' '.join(obj_name(s) for s in CORE_SRCS)
-    core_objs += ' obj/c__obstacle_math.o obj/c__weather_c.o obj/c__pause_c.o obj/c__shade_c.o obj/c__viewport_c.o obj/c__race_joystick.o obj/c__race_display.o obj/c__ghost_capture.o obj/c__menu_preview.o obj/c__menu_reset.o obj/c__menu_panels.o'
+    core_objs += ' obj/c__obstacle_math.o obj/c__weather_c.o obj/c__pause_c.o obj/c__shade_c.o obj/c__viewport_c.o obj/c__race_joystick.o obj/c__race_display.o obj/c__ghost_capture.o obj/c__menu_preview.o obj/c__menu_reset.o obj/c__menu_panels.o obj/c__font_scan.o'
     core_objs += ''.join(f' obj/c__{owner}.o' for owner in C_OWNERS)
     headless_objs = ' '.join(obj_name(s) for s in HEADLESS_SRCS)
     lines.append(f'build librd_core.a: ar {core_objs}')

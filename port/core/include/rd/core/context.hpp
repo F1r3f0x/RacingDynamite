@@ -656,6 +656,9 @@ struct RaceWorldState {
     bool update_contact(const gfx::LisaSystem& lisa, std::size_t index);
     bool sample_wheels(const gfx::LisaSystem& lisa, std::size_t racer, bool half = false);
     RaceRasterTables raster;
+    // Race_LoadHudFonts allocates all three groups once. Only these
+    // instrument handles belong to the race. The system fonts stay live.
+    std::array<std::array<i32, 3>, 3> instruments{{{-1, -1, -1}, {-1, -1, -1}, {-1, -1, -1}}};
     std::array<i32, 9> hud_fonts{-1, -1, -1, -1, -1, -1, -1, -1, -1};
     bool camera_shake = false;
     void update_sign(std::size_t index);
@@ -718,7 +721,6 @@ struct MenuGraphics {
     bool ready = false;
     hal::Palette256 palette{};
     std::vector<u8> flags, logo, cars, tracks, selection, lookup, shade, panel_tiles, panel_layer;
-    std::array<i32, 5> fonts{};
     std::array<gfx::SpriteHandleId, 4> corners{};
     gfx::SpriteHandleId preview = 0;
     int preview_image = -1;

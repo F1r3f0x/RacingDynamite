@@ -2,6 +2,7 @@
 #define RD_CORE_GFX_FONT_SYSTEM_HPP
 
 #include <array>
+#include <rd/core/gfx/font_scan.h>
 #include <rd/core/gfx/renderer_2d.hpp>
 #include <rd/core/gfx/sprite_atlas.hpp>
 #include <rd/core/hal/vfs.hpp>
@@ -14,22 +15,8 @@ namespace rd::gfx {
 inline constexpr std::size_t kMaxFonts = 30;
 inline constexpr std::size_t kFontGlyphCount = 224;
 
-struct FontSlot {
-    i32 in_use = 0;
-    i32 alignment = 0;       // 0 = left, 1 = center, 2 = right
-    i32 field_08 = 0;        // nonzero returns 2 without scanning
-    i32 is_proportional = 0; // 0 = fixed width, 1 = proportional
-    i32 extra_spacing = 1;
-    i32 field_14 = 1;
-    u16 field_18 = 0;        // .LFT header +6
-    u16 height = 0;          // .LFT header +8 (text advance / inset / space scale)
-    u16 spacing = 0;         // .LFT header +10 (glyph sprite height)
-    std::array<u8, kFontGlyphCount> glyph_present{};
-    std::array<SpriteHandleId, kFontGlyphCount> glyph_handles{};
-    std::array<u16, kFontGlyphCount> widths{};
-};
+using FontSlot = RdFontSlot;
 
-// Complete C++20 port of decomp/src/font.c (.LFT font slots, measurement, and rendering).
 struct FontSystem {
     bool initialized = false;
     i32 file_error_line = 0;

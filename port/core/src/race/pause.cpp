@@ -10,8 +10,6 @@
 namespace rd {
 namespace {
 constexpr int yes[] = {21, 36, 31, 31, 36, 24};
-// System font slots used by the Windows pause and confirmation routines.
-constexpr int hud_slot[] = {3, 4, -1, 6, 5};
 } // namespace
 
 bool Engine::leave_race(bool restart, bool advance) {
@@ -27,8 +25,9 @@ bool Engine::leave_race(bool restart, bool advance) {
     }
     auto opponent = std::move(w.replay.opponent);
     const int credits = ctx_.game.championship_credits;
-    for (auto font : w.hud_fonts)
-        if (font >= 0) ctx_.fonts.unload(ctx_.sprites, font);
+    for (const auto& group : w.instruments)
+        for (auto font : group)
+            if (font >= 0) ctx_.fonts.unload(ctx_.sprites, font);
     ctx_.lisa.free_engine_memory();
     ctx_.platform.race_paused = 0;
     ctx_.game.in_race = 0;
@@ -245,7 +244,7 @@ bool Engine::draw_pause() {
                      w.settings.cd_track_mode, ctx_.cd.race_track, &ctx_,
                      [](void* opaque, const char* text, int slot) {
                          auto& ctx = *static_cast<EngineContext*>(opaque);
-                         return ctx.fonts.get_text_width(text, ctx.world.hud_fonts[hud_slot[slot]]);
+                         return ctx.fonts.get_text_width(text, ctx.fonts.system_fonts[slot]);
                      }};
     PauseLayout layout{};
     p.scratch.resize(PAUSE_BYTES);
@@ -268,7 +267,7 @@ bool Engine::draw_pause() {
     bool ok = true;
     for (int i = 0; i < layout.labels_used; ++i) {
         const auto& label = layout.labels[i];
-        const int id = w.hud_fonts[hud_slot[label.font]];
+        const int id = ctx_.fonts.system_fonts[label.font];
         auto& alignment = ctx_.fonts.fonts[id].alignment;
         alignment = label.alignment;
         if (ctx_.fonts.draw_text(ctx_.sprites, renderer, label.text, id, label.x, label.y) != 1) ok = false;

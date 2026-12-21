@@ -107,23 +107,23 @@ bool Engine::prepare_raster(bool refresh) {
             {"FONTS/YELLOW_S.LFT", "FONTS/POS_S.LFT", "FONTS/SPEED_S.LFT"},
             {"FONTS/YELLOW.LFT", "FONTS/POS.LFT", "FONTS/SPEED.LFT"},
             {"FONTS/YELLOW_H.LFT", "FONTS/POS_H.LFT", "FONTS/SPEED_H.LFT"}};
-        const char* fonts[] = {instruments[layout][0], instruments[layout][1], instruments[layout][2],
-                                         "BALTAZAR/DATA/RED_DARK.LFT",
-                                         "BALTAZAR/DATA/RED_LITE.LFT",
-                                         "BALTAZAR/DATA/RED_GREY.LFT",
-                                         "BALTAZAR/DATA/BLUELITE.LFT",
-                                         "FONTS/MINI.LFT",
-                                         "FONTS/SMALL.LFT"};
-        for (std::size_t i = 0; i < std::size(fonts); ++i) {
-            if (refresh && i >= 3) break;
-            if (refresh) ctx_.fonts.unload(ctx_.sprites, w.hud_fonts[i]);
-            w.hud_fonts[i] = ctx_.fonts.load(*ctx_.services.vfs, ctx_.sprites, fonts[i]);
-            if (w.hud_fonts[i] < 0) {
-                w.load_error = fonts[i];
-                return false;
+        if (!refresh) {
+            for (int group = 0; group < 3; ++group) {
+                for (int i = 0; i < 3; ++i) {
+                    const char* path = instruments[group][i];
+                    auto& id = w.instruments[group][i];
+                    id = ctx_.fonts.load(*ctx_.services.vfs, ctx_.sprites, path);
+                    if (id < 0) {
+                        w.load_error = path;
+                        return false;
+                    }
+                }
             }
-            if (i >= 3) ctx_.fonts.fonts[w.hud_fonts[i]].is_proportional = 1;
         }
+        const auto& group = w.instruments[layout];
+        const auto& system = ctx_.fonts.system_fonts;
+        w.hud_fonts = {group[0], group[1], group[2], system[0], system[1], system[4],
+                       system[3], system[6], system[7]};
         auto load = [&](const char* name, int width, int height, std::vector<u8>& pixels) {
             std::vector<u8> bytes;
             formats::PicImage sheet;

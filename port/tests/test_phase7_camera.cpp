@@ -436,6 +436,47 @@ void results(int tier = -1, int language = 0, int place = 1, bool split = false,
 } // namespace
 
 int main(int argc, char** argv) {
+    if (argc == 2 && std::string_view(argv[1]) == "--pause-pixels") {
+        headless::FixedStepClock clock(16);
+        headless::PosixCaseInsensitiveVfs files("build/port-assets/data");
+        EngineContext ctx;
+        ctx.services.clock = &clock;
+        ctx.services.vfs = &files;
+        Engine game(ctx);
+        formats::GstGhost ghost;
+        ghost.records.resize(formats::kGstRecordCount);
+        check(game.init() && game.start_trial(formats::save_gst_ghost(ghost)));
+        auto& w = ctx.world;
+        int mode;
+        check(bool(std::cin >> mode) && mode >= 0 && mode < 3);
+        w.settings.resolution_mode = mode;
+        for (int i = 0; i < 2; ++i) {
+            clock.advance();
+            check(game.tick());
+        }
+        check(ctx.game.in_race);
+        for (int i = 0; i < 17; ++i) {
+            const auto& slot = ctx.fonts.fonts[i];
+            check(slot.in_use);
+            check((i < 8 ? ctx.fonts.system_fonts[i] : w.instruments[(i-8)/3][(i-8)%3]) == i);
+            std::cout.put(char(slot.is_proportional)).put(char(slot.extra_spacing));
+        }
+        auto& frame = ctx.primary_surface;
+        w.settings.game_mode = 0;
+        w.settings.multiplayer_mode = 2;
+        ctx.platform.race_paused = 1;
+        w.pause.backdrop.resize(frame.pixels.size());
+        for (std::size_t i = 0; i < w.pause.backdrop.size(); ++i) w.pause.backdrop[i] = u8(i);
+        while (std::cin >> w.settings.language_id >> w.pause.selection >> w.pause.prompt >>
+               w.settings.cd_track_mode >> ctx.game.championship_credits) {
+            ctx.cd.race_track = 7;
+            clock.advance();
+            check(game.tick() && ctx.platform.race_paused);
+            std::cout.write(reinterpret_cast<const char*>(w.pause.scratch.data() + 0x25800), 32000);
+            std::cout.write(reinterpret_cast<const char*>(frame.pixels.data()), frame.pixels.size());
+        }
+        return std::cin.eof() ? 0 : 1;
+    }
     if (argc == 3 && std::string_view(argv[1]) == "--intro-step") {
         headless::FixedStepClock clock(std::stoi(argv[2]));
         headless::HeadlessInputSource source;

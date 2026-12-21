@@ -6,11 +6,8 @@
 namespace rd::gfx {
 
 namespace {
-constexpr i32 kFontCharBase = 32;
 constexpr std::size_t kLftHeaderBytes = 2124;
 constexpr i16 kLftExpectedVersion = 100;
-constexpr f64 kFontSpaceFactor = 0.35;
-constexpr f64 kFontPixelReciprocal = 1.0 / 256.0;
 } // namespace
 
 i32 FontSystem::init() noexcept {
@@ -18,20 +15,8 @@ i32 FontSystem::init() noexcept {
         return 1010;
     }
     initialized = true;
-    for (auto& slot : fonts) {
-        slot.in_use = 0;
-        slot.alignment = 0;
-        slot.field_08 = 0;
-        slot.is_proportional = 0;
-        slot.extra_spacing = 1;
-        slot.field_14 = 1;
-        slot.field_18 = 0;
-        slot.height = 0;
-        slot.spacing = 0;
-        slot.glyph_present.fill(0);
-        slot.glyph_handles.fill(0);
-        slot.widths.fill(0);
-    }
+    fonts = {};
+    rd_font_init(fonts.data());
     return 1;
 }
 
@@ -184,118 +169,21 @@ i32 FontSystem::get_text_width(std::string_view text, i32 font_id) noexcept {
         file_error_line = 1040;
         return 0;
     }
-    const FontSlot& font = fonts[static_cast<std::size_t>(font_id)];
-    if (!font.in_use) {
-        file_error_line = 1040;
-    }
-    if (font.field_08 != 0) {
-        return 2;
-    }
-
-    const i32 proportional = font.is_proportional;
-    u32 width = 0u;
-    for (char raw_c : text) {
-        const i32 ch = static_cast<i8>(raw_c);
-        if (ch == 0) {
-            break;
-        }
-        const i32 idx = ch - kFontCharBase;
-        const u8 present = (idx >= 0 && idx < static_cast<i32>(kFontGlyphCount))
-            ? font.glyph_present[static_cast<std::size_t>(idx)]
-            : 0u;
-        if (present == 1u) {
-            const i32 advance = (proportional != 0)
-                ? static_cast<i16>(font.widths[static_cast<std::size_t>(idx)])
-                : static_cast<i16>(font.height);
-            width += static_cast<u32>(advance) + static_cast<u32>(font.extra_spacing);
-        } else if (ch == kFontCharBase) {
-            const i32 h = static_cast<i16>(font.height);
-            if (proportional != 0) {
-                const f64 space = static_cast<f64>(h * 256) * kFontSpaceFactor;
-                width += static_cast<u32>(static_cast<i32>(space * kFontPixelReciprocal));
-            } else {
-                width += static_cast<u32>(h) + static_cast<u32>(font.extra_spacing);
-            }
-        }
-    }
-    return static_cast<i32>(width);
+    return rd_font_width(fonts.data(), font_id, text.data(), text.size(), &file_error_line);
 }
 
 i32 FontSystem::draw_text(const SpriteAtlas& atlas, Renderer2D& renderer,
                           std::string_view text, i32 font_id, i32 x, i32 y) noexcept {
-    if (font_id < 0 || static_cast<std::size_t>(font_id) >= kMaxFonts) {
-        return 1040;
-    }
-    const FontSlot& font = fonts[static_cast<std::size_t>(font_id)];
-    if (!font.in_use) {
-        return 1040;
-    }
-    if (font.field_08 != 0) {
-        return 2;
-    }
-
-    const i32 proportional = font.is_proportional;
-    const u32 origin = static_cast<u32>(x);
-    u32 cursor = origin;
-    bool measure = (font.alignment != 0);
-
-    for (;;) {
-        for (char raw_c : text) {
-            const i32 ch = static_cast<i8>(raw_c);
-            if (ch == 0) {
-                break;
-            }
-            const i32 idx = ch - kFontCharBase;
-            const u8 present = (idx >= 0 && idx < static_cast<i32>(kFontGlyphCount))
-                ? font.glyph_present[static_cast<std::size_t>(idx)]
-                : 0u;
-            if (present == 1u) {
-                if (!measure) {
-                    i32 inset = 0;
-                    if (proportional == 0) {
-                        const i32 h = static_cast<i16>(font.height);
-                        const i32 w = static_cast<i16>(font.widths[static_cast<std::size_t>(idx)]);
-                        inset = (h - w) / 2;
-                    }
-                    const Point2i pos{
-                        static_cast<i32>((cursor + static_cast<u32>(inset)) << 8),
-                        static_cast<i32>(static_cast<u32>(y) << 8),
-                    };
-                    renderer.draw_sprite(atlas, font.glyph_handles[static_cast<std::size_t>(idx)], pos, nullptr);
-                }
-                if (proportional != 0) {
-                    const i32 w = static_cast<i16>(font.widths[static_cast<std::size_t>(idx)]);
-                    cursor += static_cast<u32>(w) + static_cast<u32>(font.extra_spacing);
-                } else {
-                    const i32 h = static_cast<i16>(font.height);
-                    cursor += static_cast<u32>(h) + static_cast<u32>(font.extra_spacing);
-                }
-            } else if (ch == kFontCharBase) {
-                const i32 h = static_cast<i16>(font.height);
-                if (proportional != 0) {
-                    const f64 space = static_cast<f64>(h * 256) * kFontSpaceFactor;
-                    cursor += static_cast<u32>(static_cast<i32>(space * kFontPixelReciprocal));
-                } else {
-                    cursor += static_cast<u32>(h) + static_cast<u32>(font.extra_spacing);
-                }
-            }
-        }
-        if (!measure) {
-            return 1;
-        }
-        measure = false;
-        switch (font.alignment) {
-        case 1:
-            cursor = origin + static_cast<u32>(static_cast<i32>(origin - cursor) / 2);
-            break;
-        case 2:
-            cursor = origin * 2u - cursor;
-            break;
-        default:
-            cursor = origin;
-            break;
-        }
-    }
+    if (font_id < 0 || static_cast<std::size_t>(font_id) >= kMaxFonts) return 1040;
+    struct Target {
+        const SpriteAtlas& atlas;
+        Renderer2D& renderer;
+    } target{atlas, renderer};
+    return rd_font_draw(fonts.data(), font_id, text.data(), text.size(), x, y, &target,
+                        [](void* ptr, u32 handle, i32 gx, i32 gy) {
+                            auto& t = *static_cast<Target*>(ptr);
+                            t.renderer.draw_sprite(t.atlas, handle, {gx, gy}, nullptr);
+                        });
 }
 
 } // namespace rd::gfx
