@@ -2,15 +2,15 @@
 #define RD_CORE_MATH_VEC3_HPP
 
 #include <rd/core/types.hpp>
+#include "../../../../../../decomp/include/math3d.h"
 
 namespace rd {
 
-// Naturally aligned port of Vec3d operations (decomp/src/vector_math.c).
-struct Vec3d {
-    f64 x = 0.0;
-    f64 y = 0.0;
-    f64 z = 0.0;
+// Use the C layout directly and retain zero initialization for default vectors.
+struct Vec3d : ::Vec3d {
+    constexpr Vec3d(f64 x = 0, f64 y = 0, f64 z = 0) noexcept : ::Vec3d{x, y, z} {}
 };
+static_assert(sizeof(Vec3d) == 3 * sizeof(f64) && std::is_standard_layout_v<Vec3d>);
 
 f64 vec3_dot(const Vec3d& a, const Vec3d& b) noexcept;
 void vec3_cross(const Vec3d& a, const Vec3d& b, Vec3d& out) noexcept;

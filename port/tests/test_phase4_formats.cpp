@@ -5,6 +5,7 @@
 #include <cmath>
 #include <filesystem>
 #include <fstream>
+#include <iomanip>
 #include <iostream>
 #include <limits>
 #include <rd/core/formats/audio_formats.hpp>
@@ -93,6 +94,36 @@ void test_foundation() {
     assert(log.printf("hello %d", 42));
     assert(captured == "hello 42");
     assert(log.shutdown());
+}
+
+void dump_math() {
+    rd::Vec3d a, b, c, out;
+    rd::i32 integer;
+    rd::f32 scale;
+    std::cout << std::setprecision(17);
+    while (std::cin >> integer >> scale >> a.x >> a.y >> a.z >> b.x >> b.y >> b.z >> c.x >> c.y >> c.z) {
+        std::cout << rd::sign_int(integer) << ' ' << rd::sign_double(a.x) << ' '
+                  << rd::normalize_angle_degrees(a.x) << ' ' << rd::normalize_angle_radians(a.x) << ' '
+                  << rd::wrap_range(a.x, std::abs(scale)) << ' ' << rd::vec3_dot(a, b) << ' '
+                  << rd::vec3_distance_sq(a, b) << ' ' << rd::vec3_distance(a, b) << ' '
+                  << rd::vec3_length(a) << ' ' << rd::vec3_normalized_diff_dot(a, b, c);
+        auto emit = [&] { std::cout << ' ' << out.x << ' ' << out.y << ' ' << out.z; };
+        rd::vec3_cross(a, b, out);
+        emit();
+        rd::vec3_compute_normal(a, b, c, out);
+        emit();
+        rd::vec3_normalize(out = a);
+        emit();
+        rd::vec3_scale_div(out = a, scale);
+        emit();
+        rd::vec3_scale_mul(out = a, scale);
+        emit();
+        rd::vec3_sub(out = a, b);
+        emit();
+        const auto& returned = rd::vec3_add(out = a, b);
+        emit();
+        std::cout << ' ' << (&returned == &b) << '\n';
+    }
 }
 
 void test_math() {
@@ -485,6 +516,10 @@ void dump_cdp_oracle(const char* path) {
 } // namespace
 
 int main(int argc, char** argv) {
+    if (argc == 2 && std::string_view(argv[1]) == "--math") {
+        dump_math();
+        return std::cin.eof() ? 0 : 1;
+    }
     if (argc == 3 && std::string_view(argv[1]) == "--dump-cdp") {
         dump_cdp_oracle(argv[2]);
         return 0;

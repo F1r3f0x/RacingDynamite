@@ -29,6 +29,8 @@ endif()
 
 add_library(rd_core STATIC
     ../decomp/src/race_torque_builder.c
+    ../decomp/src/scalar_math.c
+    ../decomp/src/vector_math.c
     core/src/context.cpp
     core/src/input/input.cpp
     core/src/menu/controls.cpp
