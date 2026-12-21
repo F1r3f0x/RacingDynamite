@@ -77,7 +77,10 @@ def play(folder, screen, ghost=None):
             stats = dict(pair.split('=') for pair in output.split())
             assert float(stats['peak_speed']) > 5
             if full:
-                assert int(stats['intro_frames']) == 522
+                # The original timer accepts steps strictly inside (28.8, 1278).
+                # With variable presentation intervals the last step can fall
+                # just outside the fade. replay_intro checks all 522 at 16 ms.
+                assert int(stats['intro_frames']) in (521, 522)
             assert process.returncode == 0 and not path.exists()
         finally:
             if process.poll() is None:

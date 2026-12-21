@@ -1480,7 +1480,12 @@ python ../run-build-scratch.py -- uv run --frozen python -B port/tests/replay_in
 The [intro replay](../port/tests/replay_intro.py) compares all 522 frame
 hashes with Windows `Menu_CdpOpenFile` and `Menu_CdpDecodeFrame`, checks
 palette changes outside fades and tests audio playback and interruption.
-The final frame arrives at tick 2,218. The transition uses the menu clock
+At 16 ms per update the final frame arrives at tick 2,218. The player
+splits longer updates into whole 36 Hz steps and a fractional remainder
+as in `Menu_Tick`. Only steps strictly between 28.8 and 1,278 contribute
+to decoding. At 17, 33, 100 and 300 ms the fade starts after frame 521.
+The test checks the frame counter at every update for all five intervals.
+The transition uses the menu clock
 and palette blends. Intro audio timing and fades still need a full Windows
 trace comparison. Truncated frame data now stops decoding with an error.
 
@@ -1858,11 +1863,12 @@ only to a separate X server. Run it from the checkout with
 python ../run-build-scratch.py -- uv run --frozen python -B port/tests/replay_sdl.py --full-intro
 ```
 
-The native run decoded all 522 intro frames, accelerated in the six-car
+The native run played through the intro, accelerated in the six-car
 Championship, paused and returned to the menu, then drove against the
 original ghost in a second session. Both sessions closed with Alt+F4.
 A concurrent original run with the CDEmu disc on Wine drive D reached the
-same six-car race state with advancing time after 9,035 ms. This checks
+same six-car race state with advancing time after 9,428 ms and returned
+to the menu after 18,977 ms. This checks
 milestones only. Per-frame and speaker output parity remain unverified.
 On this host the Wayland driver reported 503 leaked bytes at exit even
 with software rendering. The default prefers X11 with software rendering

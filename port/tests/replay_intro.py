@@ -51,6 +51,23 @@ def playback(folder, name, *args):
 
 
 def main(folder):
+    for ms in (16, 17, 33, 100, 300):
+        result = subprocess.check_output([BINARY.with_name('rd_camera_tests'), '--intro-step', str(ms)])
+        elapsed, phase, count = .01, 0., 0
+        dt = min(10.8, ms*.036)
+        for actual in map(int, result.split()):
+            for step in [1.]*int(dt) + [dt-int(dt)]:
+                elapsed += step
+                if 28.8 < elapsed < 1278:
+                    phase += step
+                    if phase >= 2.393103448275862:
+                        count += 1
+                        phase -= 2.393103448275862
+                        if count == 522:
+                            elapsed = 1278.
+            assert actual == (count if elapsed < 1335.6 else 0), (ms, elapsed, count, actual)
+        assert elapsed >= 1335.6 and count in (521, 522)
+        print(ms, 'ms intro step:', count, 'frames')
     rows, pcm = playback(folder, 'full')
     frames = {}
     for row in rows:

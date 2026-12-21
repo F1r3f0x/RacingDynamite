@@ -16,7 +16,7 @@ python ../run-build-scratch.py -- sh -ec '
 '
 ```
 
-Press Enter to confirm the language. Enter also skips the intro. Choose
+Press Enter to confirm the language. The six intro clips play automatically. Press Enter again to skip them. Choose
 the default Championship, steer with the arrow keys, and use Escape to
 pause. Alt+F4 exits. Add `--race-ghost build/ghosts/original/MOOSEJAW.GST`
 to drive against a local recording.

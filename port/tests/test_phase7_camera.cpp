@@ -326,6 +326,27 @@ void results(int tier = -1, int language = 0, int place = 1, bool split = false,
 } // namespace
 
 int main(int argc, char** argv) {
+    if (argc == 3 && std::string_view(argv[1]) == "--intro-step") {
+        headless::FixedStepClock clock(std::stoi(argv[2]));
+        headless::HeadlessInputSource source;
+        headless::PosixCaseInsensitiveVfs files("build/port-assets/data");
+        EngineContext ctx;
+        ctx.services.clock = &clock;
+        ctx.services.vfs = &files;
+        ctx.services.input = &source;
+        Engine game(ctx);
+        check(game.init());
+        ctx.intro.requested = true;
+        source.push_key({28, true});
+        check(game.tick() && ctx.intro.elapsed > 0);
+        source.push_key({28, false});
+        while (ctx.intro.elapsed) {
+            clock.advance();
+            check(game.tick());
+            std::cout << ctx.intro.frame << '\n';
+        }
+        return 0;
+    }
     if (argc == 2 && std::string_view(argv[1]) == "--backdrop") {
         headless::PosixCaseInsensitiveVfs files("build/port-assets/data");
         gfx::MenuBackdrop backdrop;

@@ -4,7 +4,7 @@
 #include <rd/core/formats/palette_lut.hpp>
 
 namespace rd {
-// Menu_Tick counts in 36 Hz units and decodes at most one frame per tick.
+// Menu_Tick takes whole 36 Hz steps followed by the fractional remainder.
 bool Engine::update_intro(u32 elapsed_ms) {
     constexpr const char* clips[] = {"IGN1", "IGN2", "IGN3_0", "IGN3_1", "IGN3_2", "IGN3_3"};
     constexpr double interval = 2.393103448275862;
@@ -35,7 +35,6 @@ bool Engine::update_intro(u32 elapsed_ms) {
         return true;
     }
     const double delta = elapsed_ms ? std::min(10.8, elapsed_ms * .036) : .01;
-    v.elapsed += delta;
     auto& t = v.elapsed;
     hal::Palette256 white;
     white.fill({255, 255, 255});
@@ -48,7 +47,7 @@ bool Engine::update_intro(u32 elapsed_ms) {
             std::ranges::fill(screen.pixels, 0);
         }
     }
-    if (t >= 28.8 && t < 1278. && !v.started) {
+    if (t + delta >= 28.8 && t < 1278. && !v.started) {
         v.started = true;
         if (ctx_.services.audio && ctx_.menu.values[11][1]) {
             constexpr auto bank = "BALTAZAR/DATA/SOUND/0_GRP0";
@@ -64,8 +63,11 @@ bool Engine::update_intro(u32 elapsed_ms) {
             }
         }
     }
-    if (t > 28.8 && t < 1278.) {
-        v.accumulator += delta;
+    for (int i = 0; !skipped && i <= int(delta); ++i) {
+        const double step = i == int(delta) ? delta - i : 1.;
+        t += step;
+        if (t <= 28.8 || t >= 1278.) continue;
+        v.accumulator += step;
         if (v.accumulator >= interval) {
             v.accumulator = std::fmod(v.accumulator, interval);
             int more = v.decoder.decode_next_frame(screen.pixels);
