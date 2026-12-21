@@ -188,6 +188,15 @@ zero strides. The loading replay covers both calls from the original
 progress routine. Faults and addresses wrapping outside the allocated
 surface are outside the native interface.
 
+[Race_DrawLoadingProgress](../port/shade_c.py) takes native buffers and
+the label width measured while preparing the two strips. The host presents
+the result. The [loading replay](../port/tests/replay_loading.py) verifies
+the initial restored rectangle and two presentations at zero progress,
+then compares all 18 subsequent full frames with Windows for every track
+and language. Verification covers the 320 by 200 game loading sequence.
+The initial title, full first frame and time spent at each step are still
+open under Race_DrawLoadingScreen and the stage loaders.
+
 [Lisa_FindNearestRGB24](../decomp/src/lisa3d.c) is verified for the RGB cube
 built by its only game caller, Lisa_LoadOrCreateShadingTable. The
 [RGB lookup replay](../port/tests/replay_rgb_cube.py) runs the original

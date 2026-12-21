@@ -551,7 +551,12 @@ python ../run-build-scratch.py -- uv run --frozen python -B port/tests/replay_lo
 
 The test supplies the live initial screen, measured label width and label
 layer to the original Windows progress routine and its two shade blits.
-It compares 126 full indexed frames across seven tracks and six languages.
+It compares 756 full indexed frames across all 42 track and language pairs.
+Linux builds the C restoration loop, split calculation, shade calls and
+localized strings from race.c. The host supplies the measured label width,
+native buffer addresses and presentation. The test derives each width
+from the font file and checks the initial restored region, corner tiles
+and the portion of the emblem outside the restored region.
 This covers progress updates. The initial screen composition and display
 durations still need an independent Windows comparison.
 

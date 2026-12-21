@@ -536,7 +536,6 @@ struct RaceSounds {
 struct RaceLoading {
     std::vector<u8> top;
     int label_width = 0;
-    int split(int progress) const;
 };
 
 struct RaceWorldState {

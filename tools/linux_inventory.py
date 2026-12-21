@@ -664,7 +664,7 @@ REVIEWS = {
     'Race_FindSegmentQuadContacts': ('partial', 'race/collisions.cpp', 'walls'),
     'Race_ApplySceneCollisionResponse': ('partial', 'race/collisions.cpp', 'walls'),
     'Race_DrawLoadingScreen': ('partial', 'race/loading.cpp', 'loading'),
-    'Race_DrawLoadingProgress': ('partial', 'race/loading.cpp', 'loading'),
+    'Race_DrawLoadingProgress': ('verified', 'port/shade_c.py', 'loading shade'),
     'Race_InitTrackSegments': ('partial', 'race/road.cpp', 'road'),
     'Race_BuildRoadSequence': ('partial', 'race/road.cpp', 'road'),
     'Race_LoadTrackSplines': ('partial', 'race/road.cpp', 'splines'),

@@ -137,7 +137,10 @@ def main():
             raise ValueError('missing menu tiles not reported')
         (folder / 'data/MENUBKG.DAT').symlink_to(ROOT / 'build/port-assets/data/MENUBKG.DAT')
         missing = subprocess.run(missing.args, capture_output=True)
-        assert missing.returncode == 1 and b'menu backdrop' in missing.stderr
+        assert missing.returncode == 1 and b'N_SYSGFX.PIC' in missing.stderr, missing.stderr
+        (folder / 'data/N_SYSGFX.PIC').symlink_to(ROOT / 'build/port-assets/data/N_SYSGFX.PIC')
+        missing = subprocess.run(missing.args, capture_output=True)
+        assert missing.returncode == 1 and b'menu backdrop' in missing.stderr, missing.stderr
         shade = Path('LEVELS/CANADA/CANADA.SHD')
         (folder / 'data' / shade.parent).mkdir(parents=True)
         (folder / 'data' / shade).symlink_to(ROOT / 'build/port-assets/data' / shade)
