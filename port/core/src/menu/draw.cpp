@@ -58,7 +58,7 @@ std::string_view choice(std::string_view values, int index) {
 }
 } // namespace
 
-bool Engine::draw_menu() {
+bool Engine::draw_menu(u32 elapsed_ms) {
     auto& g = ctx_.menu_graphics;
     if (!g.ready && !load_menu(ctx_)) return false;
     auto& m = ctx_.menu;
@@ -101,6 +101,7 @@ bool Engine::draw_menu() {
         int car = m.car_map.at(m.values[page][0]);
         blit(g.cars, 186, 61, car, 67, 60);
         blit(g.selection, 255, 74, 0, 32, 122);
+        if (!draw_menu_models(elapsed_ms)) return false;
         if (m.selections[23] == 1 && !m.selections[20] &&
             !draw(-1, 192, 4, page == 17 ? "PLAYER 1, SELECT YOUR CAR" : "PLAYER 2, SELECT YOUR CAR"))
             return false;

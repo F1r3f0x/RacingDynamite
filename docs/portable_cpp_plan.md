@@ -1071,6 +1071,25 @@ The background, transitions, editor pages, confirmation captions and
 network screens are incomplete. The keyboard page displays scan codes.
 Page navigation comparisons do not establish Windows framebuffer parity.
 
+#### Car selection models
+
+The [preview renderer](../port/core/src/menu/models.cpp) reads the eleven
+MENUCAR placements, meshes and textures once. Three Lisa passes draw the
+previous, next and selected car. Each model keeps its own angle as it moves
+between slots. Shifting the projection center keeps writes inside the
+320×200 framebuffer. The headless trace reports `menu_cars` in screen
+order and `preview_camera` for the center model.
+
+```sh
+python ../run-build-scratch.py -- uv run --frozen python -B port/tests/replay_models.py
+```
+
+The [comparison](../port/tests/replay_models.py) checks 612 rotations and
+204 center camera positions against Windows `Menu_DrawCarModel` at
+`0x40c5a0`. Five screenshots check all three moving previews against the
+stationary banner. The selection changes immediately. Slide transitions
+and per-pixel equivalence of the menu rasterizer remain open.
+
 ### Phase 8 — Native Linux SDL3 Backend (Milestone 1B: Playable 1:1 Linux Port)
 - Implement `port/backends/sdl3` and `port/apps/racing_dynamite` targeting host SDL3 (`3.4.22`):
   - Streaming texture converting 8-bit indexed framebuffer + 256-entry RGB palette to `RGBA32` with aspect-correct `4:3` scaling (`320x200` and `640x480`).

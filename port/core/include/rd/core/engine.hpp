@@ -31,7 +31,8 @@ public:
     bool resume_cd();
 
 private:
-    bool draw_menu();
+    bool draw_menu(u32 elapsed_ms);
+    bool draw_menu_models(u32 elapsed_ms);
     bool update_intro(u32 elapsed_ms);
     bool process_pause();
     bool draw_pause();

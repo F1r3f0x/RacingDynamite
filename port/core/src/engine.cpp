@@ -207,7 +207,7 @@ bool Engine::tick() {
                 menu.pending_callback = 0;
             }
         }
-        if (ctx_.services.vfs && !ctx_.intro.elapsed && !menu.exit_requested && !draw_menu()) return false;
+        if (ctx_.services.vfs && !ctx_.intro.elapsed && !menu.exit_requested && !draw_menu(ctx_.platform.last_frame_time_ms - previous)) return false;
         if (menu.exit_requested) {
             ctx_.platform.native_stage = 2;
             ctx_.game.menu_state = 0;

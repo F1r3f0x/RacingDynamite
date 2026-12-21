@@ -13,6 +13,7 @@ CORE_SRCS = [
     'core/src/menu/controls.cpp',
     'core/src/menu/intro.cpp',
     'core/src/menu/draw.cpp',
+    'core/src/menu/models.cpp',
     'core/src/menu/settings.cpp',
     'core/src/race/startup.cpp',
     'core/src/race/road.cpp',

@@ -79,6 +79,18 @@ std::string EngineContext::to_trace_json(u64 tick, std::string_view site, u64 el
        << ",\"kind\":" << primary_surface.storage_kind
        << "}";
 
+    if (game.menu_state && menu_graphics.models && (menu.active_page == 16 || menu.active_page == 17)) {
+        const auto& camera = menu_graphics.models->scene.camera;
+        os << ",\"preview_camera\":[" << i32(camera.position[1]) << ',' << i32(camera.position[2]) << ']';
+        os << ",\"menu_cars\":[";
+        for (int i = -1; i <= 1; ++i) {
+            if (i != -1) os << ',';
+            auto index = (menu.values[menu.active_page][0] + i + menu.available_cars) % menu.available_cars;
+            auto id = menu.car_map[index];
+            os << '[' << id << ',' << menu_graphics.models->cars[id].parameter[1] << ']';
+        }
+        os << ']';
+    }
     if (intro.elapsed > 0) {
         u32 pixels = 0, palette = 0;
         for (auto b : primary_surface.pixels) pixels = pixels * 31 + b;

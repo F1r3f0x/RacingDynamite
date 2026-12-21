@@ -496,7 +496,14 @@ struct MenuIntro {
     std::array<u32, 2> voices{};
 };
 
+struct MenuModels {
+    std::vector<u8> meshes, shade, transparency;
+    std::array<gfx::LisaObjectDescriptor, 11> cars{};
+    gfx::LisaSystem scene;
+};
+
 struct MenuGraphics {
+    std::unique_ptr<MenuModels> models;
     bool ready = false;
     hal::Palette256 palette{};
     std::vector<u8> flags, logo, cars, tracks, selection, lookup;

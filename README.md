@@ -62,6 +62,7 @@ include lap times, position, RPM and speed. Use
 [live race sounds](docs/portable_cpp_plan.md#live-race-sounds).
 Use P or Escape to [pause a race](docs/portable_cpp_plan.md#local-pause-menu).
 Use `--intro` for the [six intro clips](docs/portable_cpp_plan.md#menu-intro-playback) with optional WAV recording.
+The [car selector](docs/portable_cpp_plan.md#car-selection-models) renders three rotating models.
 Save the final [indexed frame](docs/portable_cpp_plan.md#indexed-menu-pages) with `--frame-out FILE.tga`.
 The headless build uses `pkg-config` with the `sndfile` and `nlohmann_json`
 development packages. See [CD playback and verification](docs/portable_cpp_plan.md#cd-playback-and-verification)
