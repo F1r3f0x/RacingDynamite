@@ -1,4 +1,5 @@
 #include "headless_backend.hpp"
+#include "startup_trace.hpp"
 
 #include <array>
 #include <charconv>
@@ -45,6 +46,8 @@ class AudioOutput final : public rd::hal::IAudioOutput {
 } // namespace
 
 int main(int argc, char** argv) {
+    if (argc == 3 && std::string_view(argv[1]) == "--startup-trace")
+        return rd::headless::trace_startup(argv[2], std::cin, std::cout);
     std::filesystem::path assets_dir = "build/port-assets";
     std::filesystem::path trace_out, frame_out, wav_out, settings_in, settings_out;
     std::filesystem::path ghost_in, ghost_out, race_ghost;
@@ -124,7 +127,7 @@ int main(int argc, char** argv) {
         } else if (arg == "--serve-once") {
             serve_once = true;
         } else {
-            std::cerr << "Usage: rd_headless [--assets DIR] [--ticks N] [--tap SCAN]... [--hold SCAN BEGIN END]... [--trace-out FILE] [--frame-out TGA] "
+            std::cerr << "Usage: rd_headless --startup-trace DIR < inputs.json\n       rd_headless [--assets DIR] [--ticks N] [--tap SCAN]... [--hold SCAN BEGIN END]... [--trace-out FILE] [--frame-out TGA] "
                          "[--ghost-in FILE | --race-ghost FILE] [--ghost-out FILE] [--render-ghost] [--intro] [--settings-in FILE] [--settings-out FILE] "
                          "[--cd-track N] [--wav-out FILE] [--debug-socket SOCK] [--serve-once]\n";
             return 2;

@@ -78,12 +78,15 @@ void TocCdAudio::set_tracks(std::vector<hal::CdTrackInfo> tracks, i32 leadout) {
     media_present_ = valid_tracks(tracks, leadout);
     tracks_ = media_present_ ? std::move(tracks) : std::vector<hal::CdTrackInfo>{};
     leadout_frame_ = media_present_ ? leadout : 0;
-    current_frame_ = media_present_ ? tracks_.front().start_frame : 0;
-    current_track_ = media_present_ ? 1 : 0;
+    // Wine mcicda on CDEmu reports 127:00:00 and track zero before the
+    // first seek. This is a drive status value, never a playback offset.
+    constexpr hal::CdMsf idle{127, 0, 0};
+    current_frame_ = media_present_ ? idle.to_frames() : 0;
+    current_track_ = 0;
     playing_ = false;
     music_.clear();
     stream_.reset();
-    sample_ = current_frame_ * sector;
+    sample_ = 0;
     end_sample_ = 0;
     phase_ = rate_ = 0;
 }

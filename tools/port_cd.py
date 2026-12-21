@@ -61,7 +61,7 @@ int main(int argc, char **argv) {
     int test_play = 0;
     int i, tracks = 0;
     char ret[256];
-    char errbuf[256];
+    char errbuf[256] = "";
     char cmd[128];
     char t2_start[64] = "";
     MCIERROR err;
@@ -76,7 +76,7 @@ int main(int argc, char **argv) {
     if (err != 0) {
         err = send_cmd("open cdaudio alias cd", ret, sizeof(ret));
     }
-    mciGetErrorStringA(err, errbuf, sizeof(errbuf));
+    if (err != 0) mciGetErrorStringA(err, errbuf, sizeof(errbuf));
     printf("  \"open_error\": %lu, \"open_msg\": ", (unsigned long)err);
     json_escape(errbuf);
     printf(",\n");
@@ -90,6 +90,16 @@ int main(int argc, char **argv) {
 
     err = send_cmd("status cd media present", ret, sizeof(ret));
     printf("  \"media_present_error\": %lu, \"media_present\": ", (unsigned long)err);
+    json_escape(ret);
+    printf(",\n");
+
+    err = send_cmd("status cd position", ret, sizeof(ret));
+    printf("  \"position_error\": %lu, \"position_msf\": ", (unsigned long)err);
+    json_escape(ret);
+    printf(",\n");
+
+    err = send_cmd("status cd current track", ret, sizeof(ret));
+    printf("  \"current_track_error\": %lu, \"current_track\": ", (unsigned long)err);
     json_escape(ret);
     printf(",\n");
 
@@ -466,7 +476,7 @@ def compile_win32_helper(name, c_source, libs):
     )
     subprocess.run(
         [sys.executable, str(launcher), '--private-wine', '--', sys.executable, '-c', inner_code],
-        cwd=ROOT, check=True,
+        cwd=ROOT, check=True, stdout=sys.stderr,
     )
     stamp_path.write_text(src_sha + '\n', encoding='utf-8')
     return exe_path
@@ -613,7 +623,7 @@ def extract_assets(out_dir, data_disc, cue_path, *, skip_data=False, skip_audio=
 
 def probe_mci(cue_path, prefix, *, dev_index=0, test_play=False):
     setup = setup_wine_cd(cue_path, prefix, dev_index=dev_index)
-    exe = compile_win32_helper('mci_probe', MCI_PROBE_C, ['WINMM.LIB', 'KERNEL32.LIB'])
+    exe = compile_win32_helper('mci_probe_position', MCI_PROBE_C, ['WINMM.LIB', 'KERNEL32.LIB'])
     env = dict(os.environ, WINEPREFIX=str(Path(prefix).resolve()), WINEDEBUG='-all')
     env.pop('WAYLAND_DISPLAY', None)
     cmd = ['wine', str(exe)]

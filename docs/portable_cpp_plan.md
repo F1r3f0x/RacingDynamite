@@ -345,6 +345,33 @@ remain open for Phase 7. Physical device acquisition belongs to the SDL backend.
 - Port `game_state`, `menu` (including `.CDP` video decoder and explicit `MenuState::numeric_cache`), `track_placements`, `track_spline_load`, `pos_animation`, `weather_init`, all 30 `race_*` modules, `.GST` ghost load/save, and the inverted main loop (`NullNetworkTransport` for offline play).
 - **Exit Gate**: `rd_headless` boots `build/port-assets/`, navigates menus, runs full races, replays original `.GST` ghosts, and passes `port_trace.py diff` + [`tools/port_ghost_diff.py`](../tools/port_ghost_diff.py) with zero ASan/UBSan findings.
 
+#### Startup trace comparison
+
+The [startup comparison](../port/tests/replay_startup.py) reads the frame
+clock from `build/traces/baseline_original.ndjson`. It feeds that clock
+and the event limit to `rd_headless --startup-trace build/port-assets`
+on standard input as JSON, for example
+`{"clock_ms":[78,238],"limit":7}`. The engine emits NDJSON at entry to
+Game_ProcessFrame, Audio_CheckCDMediaPresent, Audio_InitCDTracks and
+Menu_Tick. The normal `--trace-out` stream still includes detailed portable
+menu and race state at the end of each tick.
+
+```sh
+python ../run-build-scratch.py -- uv run --frozen python -B port/tests/replay_startup.py
+python ../run-build-scratch.py -- sh -ec '
+  uv run --frozen python -B tools/port_cd.py probe-mci --prefix "$RACING_BUILD_SCRATCH/cd-wine"
+'
+```
+
+With the original eight-track TOC, the independent Wine/CDEmu probe
+reports idle position `127:00:00` and track zero. The backend exposes this
+status until the first seek, separately from the playback cursor. Track
+one starts at frame 150. The comparison uses `tools/port_trace.py diff`
+on all 20 events, including CD state and surface dimensions. It verifies
+that changing the clock or substituting a two-track disc causes divergence.
+This capture ends in the menu. Race, input and framebuffer parity require
+separate evidence.
+
 #### Headless menu navigation
 
 [MenuState](../port/core/src/menu/controls.cpp) starts on the language page

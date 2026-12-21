@@ -218,6 +218,9 @@ void cd_playback() {
     ctx.services.audio = &output;
     Engine engine(ctx);
     CHECK(engine.init() && ctx.cd.track_count == 8);
+    CHECK(ctx.cd.current_track == 0 && ctx.cd.position.minutes == 127 && !ctx.cd.elapsed_frames);
+    CHECK(!engine.resume_cd() && !cd.seek_frame(ctx.cd.current_frame));
+    CHECK(engine.seek_cd_track(1) && ctx.cd.current_frame == 150 && ctx.cd.current_track == 1);
     CHECK(engine.init_cd_tracks() && ctx.cd.track_lengths[8] == 1052);
     constexpr i32 starts[] = {150, 150, 25690, 48649, 80187, 102946, 123697, 145526, 170732, 171784};
     CHECK(std::equal(std::begin(starts), std::end(starts), ctx.cd.track_start_frames.begin()));

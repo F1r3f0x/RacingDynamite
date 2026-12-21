@@ -4,6 +4,7 @@
 namespace rd {
 
 bool Engine::check_cd_media_present() {
+    if (on_entry) on_entry("Audio_CheckCDMediaPresent", 0x00457b50);
     auto* cd = ctx_.services.cd_audio;
     if (!cd || !cd->media_present()) {
         ctx_.cd.media_present = 0;
@@ -66,6 +67,7 @@ bool Engine::resume_cd() {
 }
 
 bool Engine::init_cd_tracks() {
+    if (on_entry) on_entry("Audio_InitCDTracks", 0x00457da0);
     auto* cd = ctx_.services.cd_audio;
     if (!cd || !cd->media_present()) {
         return false;
@@ -115,6 +117,7 @@ bool Engine::init() {
     }
     ctx_.input = input::InputState{ctx_.platform.last_frame_time_ms};
     // Mirror IGN_WIN.EXE startup sequence: enter init state, switch to 320x200x8, probe CD TOC.
+    if (on_entry) on_entry("Game_ProcessFrame", 0x00412230);
     ctx_.platform.init_guard = 1;
     ctx_.game.main_state = 2;
     ctx_.primary_surface.resize(320, 200);
@@ -138,6 +141,7 @@ bool Engine::tick() {
     if (ctx_.platform.shutdown_guard != 0 || ctx_.menu.exit_requested || !ctx_.world.load_error.empty()) {
         return false;
     }
+    if (on_entry) on_entry("Game_ProcessFrame", 0x00412230);
     if (ctx_.services.clock) {
         ctx_.platform.last_frame_time_ms = static_cast<u32>(ctx_.services.clock->monotonic_ms());
     }
@@ -193,6 +197,7 @@ bool Engine::tick() {
         if (!leave_race(exit != Results::quit, exit == Results::advance)) return false;
     }
     if (ctx_.game.menu_state == 1 && !ctx_.game.in_race) {
+        if (on_entry) on_entry("Menu_Tick", 0x00402c00);
         auto& menu = ctx_.menu;
         if (ctx_.intro.elapsed > 0) {
             if (!update_intro(ctx_.platform.last_frame_time_ms - previous)) return false;

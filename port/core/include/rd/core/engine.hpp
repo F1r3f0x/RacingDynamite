@@ -2,6 +2,7 @@
 #define RD_CORE_ENGINE_HPP
 
 #include <rd/core/context.hpp>
+#include <functional>
 #include <span>
 
 namespace rd {
@@ -11,6 +12,8 @@ class Engine {
 public:
     explicit Engine(EngineContext& ctx) noexcept : ctx_(ctx) {}
 
+    // Called on entry before each observed routine mutates the context.
+    std::function<void(std::string_view, u32)> on_entry;
     bool init();
     bool tick();
     std::vector<u8> export_trial() const;
