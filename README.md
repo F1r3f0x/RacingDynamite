@@ -7,7 +7,8 @@ Racing Dynamite is a pure C port of the Windows version of *Ignition* (1997). Th
 Phases 7 and 8 are open. See the [Linux behavior inventory](docs/linux_inventory.md)
 and run `python -B tools/linux_inventory.py` for all Windows review targets.
 The [native C compilation probe](docs/linux_inventory.md#what-the-native-build-uses)
-reports which Windows source files compile unchanged on Linux.
+reports which Windows source files compile unchanged on Linux. Both Linux build
+paths compile selected C sources directly from `decomp/src/` alongside the C++20 core.
 
 The native game [saves settings and ghosts](docs/portable_cpp_plan.md#native-profile)
 in SDL's per-user preference directory. Pass `--profile DIR` for an isolated profile.
@@ -18,7 +19,7 @@ Clang and Ninja. From this checkout run
 
 ```sh
 python ../run-build-scratch.py -- sh -ec '
-  python port/configure_ninja.py --cxx clang++
+  python port/configure_ninja.py --cc clang --cxx clang++
   ninja -C port/build-san -j6 racing_dynamite
   port/build-san/racing_dynamite
 '

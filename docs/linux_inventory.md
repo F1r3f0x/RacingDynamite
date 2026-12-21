@@ -33,6 +33,17 @@ For example, [menu layout checks](../decomp/include/menu_runtime.h) assume
 For any direct reuse, compare the Linux object with the original before
 switching the call site. Keep the Windows build and its evidence intact.
 
+## Direct C reuse
+
+The last column of the function inventory records unchanged C sources in
+the native build. Inclusion alone says nothing about runtime coverage.
+Both build paths compile C separately so the Windows compatibility headers
+stay out of the C++ system include path.
+
+| Source | Native caller | Evidence |
+|---|---|---|
+| [race_torque_builder.c](../decomp/src/race_torque_builder.c) | [vehicles.cpp](../port/core/src/race/vehicles.cpp) | [vehicles](../port/tests/replay_vehicles.py) compares 72,600 integer torque samples over 11 starting grids at each of two x87 precisions. This covers the shipped curves used by those grids. |
+
 ## Behavior review
 
 Record individual reviews in [REVIEWS](../tools/linux_inventory.py). Use

@@ -1,6 +1,6 @@
 # Portable C++20 Core & Multi-Platform Porting Plan
 
-This document is the master blueprint for building a clean, portable **C++20** core engine for *Ignition* (1997) from scratch inside `port/core/`, while keeping the verified pure C89 Windows reconstruction in [`decomp/`](../decomp/) untouched as the behavioral oracle.
+This document is the master blueprint for building a portable **C++20** core for *Ignition* (1997) in `port/core/`. Reuse unchanged [Windows C sources](../decomp/) where the Linux ABI, data layouts and behavioral checks allow it. Keep those sources intact for Windows comparisons. See the [Linux inventory](linux_inventory.md).
 
 ---
 
@@ -64,7 +64,7 @@ Verified by sector-by-sector inspection of the local installer archives:
 ```text
 port/
 ├── CMakeLists.txt                  # C++20, strict warnings, ASan/UBSan & ARM64 cross presets
-├── core/                           # Pure C++20 static library (ZERO OS, SDL, or Win32 headers)
+├── core/                           # C++20 core with selected C sources (no OS, SDL or Win32 headers)
 │   ├── include/rd/core/
 │   │   ├── context.hpp             # EngineContext owning all subsystem state structs
 │   │   ├── engine.hpp              # Step-driven API: init(), tick(), render_frame(), mix_audio(), shutdown()

@@ -2,6 +2,10 @@
 #include <cmath>
 #include <rd/core/context.hpp>
 
+extern "C" {
+#include "../../../../decomp/include/race_torque_builder.h"
+}
+
 namespace rd {
 namespace {
 // Eleven model curves followed by the alternate driver curves from race.c.
@@ -68,19 +72,7 @@ constexpr i32 parameters[12][3][8] = {
     },
 };
 void build_curve(const i32 (&p)[8], std::array<i16, 200>& output) {
-    // The Windows polynomial rounds tangents and coefficients to float before sampling.
-    const f32 tangent[] = {1.2f, f32(f64(p[5] - p[1]) / (p[4] - p[0])),
-                           f32(f64(p[7] - p[3]) / (p[6] - p[2])), 0};
-    for (int i = 0; i < 3; ++i) {
-        const auto j = i * 2;
-        const f64 width = p[j + 2] - p[j], delta = p[j + 3] - p[j + 1];
-        const f64 m = tangent[i], n = tangent[i + 1];
-        const f32 cubic = f32(((m + n) * width - 2 * delta) / (width * width * width));
-        const f32 quadratic = f32((3 * delta - (2 * m + n) * width) / (width * width));
-        for (int k = 0; k < width; ++k)
-            output[p[j] + k] = static_cast<i16>(((f64(cubic) * k + quadratic) * k + m) * k + p[j + 1]);
-    }
-    output.back() = static_cast<i16>(p[7]);
+    Race_BuildTorqueCurve(p[0], p[1], p[2], p[3], p[4], p[5], p[6], p[7], output.data());
 }
 
 bool assign_opponents(RaceWorldState& w) {

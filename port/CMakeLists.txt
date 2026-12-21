@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(racing_dynamite_port LANGUAGES CXX)
+project(racing_dynamite_port LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -28,6 +28,7 @@ else()
 endif()
 
 add_library(rd_core STATIC
+    ../decomp/src/race_torque_builder.c
     core/src/context.cpp
     core/src/input/input.cpp
     core/src/menu/controls.cpp
@@ -90,7 +91,10 @@ add_library(rd_core STATIC
     core/src/gfx/sprite_atlas.cpp
     core/src/gfx/surface_system.cpp
 )
-target_include_directories(rd_core PUBLIC core/include)
+# Keep the VC4.2 compatibility headers out of the C++ standard library.
+target_include_directories(rd_core PUBLIC core/include PRIVATE
+    "$<$<COMPILE_LANGUAGE:C>:${CMAKE_CURRENT_SOURCE_DIR}/../decomp/include>")
+set_target_properties(rd_core PROPERTIES C_STANDARD 11 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
 target_compile_options(rd_core PUBLIC ${RD_COMMON_FLAGS})
 
 find_package(PkgConfig REQUIRED)

@@ -6,6 +6,7 @@ import re
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
 # Each subsystem is a review destination. Individual evidence takes precedence.
 GROUPS = {
     'audio': 'audio audio_voice_mixer race_sound_init',
@@ -115,6 +116,11 @@ REVIEWS = {
 
 
 def inventory():
+    from port.configure_ninja import C_OWNERS
+    cmake = (ROOT / 'port/CMakeLists.txt').read_text()
+    cmake_owners = re.findall(r'^\s*\.\./decomp/src/(\w+)\.c$', cmake, re.M)
+    if sorted(C_OWNERS) != sorted(cmake_owners):
+        raise ValueError('C source lists disagree between Ninja and CMake')
     groups = {owner: group for group, owners in GROUPS.items() for owner in owners.split()}
     refs = {}
     for test in sorted((ROOT / 'port/tests').glob('replay_*.py')):
@@ -145,14 +151,15 @@ def inventory():
                 if not (ROOT / f'port/tests/replay_{test}.py').exists():
                     raise ValueError(test)
             yield (f"0x{row['rva']:06x}", owner, name, status, target, tests,
-                   ' '.join(sorted(refs.get(row['rva'], ()))))
+                   ' '.join(sorted(refs.get(row['rva'], ()))),
+                   row['source_path'] if owner in C_OWNERS else '')
     if reviewed != REVIEWS.keys() or len(seen) != 803:
         raise ValueError((REVIEWS.keys() - reviewed, len(seen)))
 
 
 if __name__ == '__main__':
     rows = list(inventory())
-    print('RVA', 'owner', 'symbol', 'status', 'review location', 'related tests', 'address mentions', sep='\t')
+    print('RVA', 'owner', 'symbol', 'status', 'review location', 'related tests', 'address mentions', 'direct C source', sep='\t')
     for item in rows:
         print(*item, sep='\t')
     print(len(rows), 'functions', dict(Counter(r[3] for r in rows)), file=sys.stderr)
