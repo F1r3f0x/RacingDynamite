@@ -1005,6 +1005,28 @@ repeatable WAV output, boost, mute, split screen and a live GST opponent.
 The test compares PCM between portable runs. Full Windows waveform parity,
 cinematic listeners and the remaining one-shot effects are still open.
 
+#### Local pause menu
+
+P (25) or Escape (1) toggles pause. Up and Down select Continue, Restart,
+Quit or CD Track. Enter or keypad Enter activates the selection. Use the
+displayed language's confirmation key (Y in English) for Restart or Quit,
+or cancel with N or Escape. Left and Right change the music on the last row.
+The CD selection counts audio tracks from one, so the first choice plays
+physical track 02. Pausing silences race effects and leaves CD playback running.
+
+```sh
+python ../run-build-scratch.py -- uv run --frozen python -B port/tests/replay_pause.py
+```
+
+The [test](../port/tests/replay_pause.py) compares 133 ticks with the
+Windows dispatcher at `0x420eb0`. It checks held keys, navigation, music
+mode and prompts. Additional runs spend all three championship credits,
+quit, reenter the race, and restart a live time trial six times. Each
+restart preserves the opponent and discards the interrupted recording.
+The overlay uses the original font assets with a simplified background,
+credit count and confirmation text. Network pause and results-screen
+restrictions remain open.
+
 ### Phase 8 — Native Linux SDL3 Backend (Milestone 1B: Playable 1:1 Linux Port)
 - Implement `port/backends/sdl3` and `port/apps/racing_dynamite` targeting host SDL3 (`3.4.22`):
   - Streaming texture converting 8-bit indexed framebuffer + 256-entry RGB palette to `RGBA32` with aspect-correct `4:3` scaling (`320x200` and `640x480`).

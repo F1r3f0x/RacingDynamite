@@ -422,6 +422,10 @@ struct RaceSounds {
 };
 
 struct RaceWorldState {
+    struct Pause {
+        i32 selection = 0, prompt = 0, last = 0;
+        std::vector<u8> backdrop;
+    } pause;
     RaceSounds sounds;
     bool load_sounds(hal::IFileSystem& files, audio::AudioEngine& mixer);
     void update_sounds(audio::AudioEngine& mixer);
@@ -443,7 +447,7 @@ struct RaceWorldState {
     bool raycast(const gfx::LisaSystem& lisa, i32 x, i32 y, i32 z);
     bool sample_wheels(const gfx::LisaSystem& lisa, std::size_t racer);
     RaceRasterTables raster;
-    std::array<i32,3> hud_fonts{-1,-1,-1};
+    std::array<i32, 7> hud_fonts{-1, -1, -1, -1, -1, -1, -1};
     bool camera_shake = false;
     void update_sign(std::size_t index);
     bool update_camera(std::size_t index);

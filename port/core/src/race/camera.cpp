@@ -90,8 +90,11 @@ bool Engine::prepare_raster() {
         return false;
     }
     if (w.replay.ghost.records.empty()) {
-        constexpr const char* fonts[] = {"FONTS/YELLOW_S.LFT", "FONTS/POS_S.LFT", "FONTS/SPEED_S.LFT"};
-        for (int i = 0; i < 3; ++i) {
+        constexpr const char* fonts[] = {"FONTS/YELLOW_S.LFT",         "FONTS/POS_S.LFT",
+                                         "FONTS/SPEED_S.LFT",          "BALTAZAR/DATA/RED_DARK.LFT",
+                                         "BALTAZAR/DATA/RED_LITE.LFT", "BALTAZAR/DATA/RED_GREY.LFT",
+                                         "BALTAZAR/DATA/BLUELITE.LFT"};
+        for (std::size_t i = 0; i < std::size(fonts); ++i) {
             w.hud_fonts[i] = ctx_.fonts.load(*ctx_.services.vfs, ctx_.sprites, fonts[i]);
             if (w.hud_fonts[i] < 0) {
                 w.load_error = fonts[i];

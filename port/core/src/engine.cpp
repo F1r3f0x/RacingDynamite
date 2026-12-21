@@ -166,6 +166,7 @@ bool Engine::tick() {
         ctx_.game.race_load_stage = 2;
     }
     if (!ctx_.world.replay.ghost.records.empty() && !advance_replay()) return false;
+    if (ctx_.world.timing.active && !process_pause()) return false;
     if (ctx_.world.timing.active && ctx_.world.advance_clock(ctx_.platform)) {
         if (!ctx_.world.step_drivers(ctx_.lisa, ctx_.input)) return false;
         ctx_.world.animation_start = ctx_.world.timing.origin_ms;
@@ -218,7 +219,8 @@ bool Engine::tick() {
 }
 
 void Engine::mix_audio(std::span<i16> interleaved_stereo) {
-    ctx_.mixer.mix_frames(interleaved_stereo);
+    if (ctx_.platform.race_paused) std::ranges::fill(interleaved_stereo, 0);
+    else ctx_.mixer.mix_frames(interleaved_stereo);
     auto* cd = ctx_.services.cd_audio;
     if (initialized_ && cd && cd->is_playing()) {
         cd->mix_into(interleaved_stereo, ctx_.mixer.sample_rate());

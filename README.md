@@ -60,6 +60,7 @@ include lap times, position, RPM and speed. Use
 `--race-ghost FILE` to [drive against a GST](docs/portable_cpp_plan.md#live-ghost-opponent) and
 `--hold SCAN BEGIN END` to schedule a held key by tick. Add `--wav-out FILE` to record
 [live race sounds](docs/portable_cpp_plan.md#live-race-sounds).
+Use P or Escape to [pause a race](docs/portable_cpp_plan.md#local-pause-menu).
 The headless build uses `pkg-config` with the `sndfile` and `nlohmann_json`
 development packages. See [CD playback and verification](docs/portable_cpp_plan.md#cd-playback-and-verification)
 for FLAC playback, WAV output and comparison with the original disc.
