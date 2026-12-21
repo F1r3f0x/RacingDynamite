@@ -27,6 +27,11 @@ namespace rd {
 
 // Naturally aligned runtime structs (NO #pragma pack(1) — avoids UBSan & ARM alignment traps).
 struct RacerState {
+    void damp_body();
+    void ease_body_angles();
+    f64 previous_dx = 0, previous_dz = 0;
+    f64 lateral_lean = 0, longitudinal_lean = 0;
+    f64 body_pitch = 0, body_roll = 0; // tenths of a degree
     void integrate_vertical(f64 previous_ground);
     u8 shift_latch = 0;
     i32 shift_counter = 0;
@@ -293,6 +298,7 @@ struct Checkpoint {
 };
 
 struct VehicleObjects {
+    std::array<std::size_t, 2> front_streams{};
     gfx::LisaObjectDescriptor body, shadow, projection;
     std::array<gfx::LisaObjectDescriptor, 4> wheels{};
 };

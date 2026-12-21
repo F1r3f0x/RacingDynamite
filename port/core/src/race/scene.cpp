@@ -170,6 +170,7 @@ struct Builder {
             if (!create(car.body, {own(pack(model.body)), 1, u16(100 + i), 0, 0xffff})) return false;
             for (int j = 0; j < 4; ++j) {
                 car.wheels[j] = pose;
+                if (j < 2) car.front_streams[j] = scene.streams.size();
                 if (!create(car.wheels[j], {own(pack(model.wheels[j].mesh)), 1, 210, 0, 0xffff}))
                     return false;
             }

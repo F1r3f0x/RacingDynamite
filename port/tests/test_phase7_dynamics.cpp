@@ -6,6 +6,18 @@
 
 using namespace rd;
 int main(int argc, char** argv) {
+    if (argc == 2 && std::string_view(argv[1]) == "--lean") {
+        RacerState r;
+        std::cout << std::setprecision(17);
+        while (std::cin >> r.vel_x >> r.vel_z >> r.previous_dx >> r.previous_dz >> r.yaw >>
+               r.lateral_lean >> r.longitudinal_lean >> r.pitch >> r.roll >> r.body_pitch >> r.body_roll) {
+            r.damp_body();
+            r.ease_body_angles();
+            std::cout << r.lateral_lean << ' ' << r.longitudinal_lean << ' ' << r.body_pitch << ' '
+                      << r.body_roll << '\n';
+        }
+        return std::cin.eof() ? 0 : 1;
+    }
     if (argc == 2 && std::string_view(argv[1]) == "--vertical") {
         RacerState car;
         double previous;

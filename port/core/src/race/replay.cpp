@@ -23,6 +23,26 @@ bool Engine::start_replay(std::span<const u8> bytes, bool draw) {
 bool RaceWorldState::move_vehicle(gfx::LisaSystem& lisa, std::size_t index) {
     auto& car = scene.vehicles.at(index);
     const auto& r = racers.at(index);
+    if (timing.active) {
+        // Rotate each front wheel about its hub using the immutable model.
+        // The Lisa binding borrows this car's packed stream, so keep it in place.
+        const auto rad = r.wheel_angle * 0.017453292519943334;
+        const auto c = std::cos(rad), s = std::sin(rad);
+        for (int j = 0; j < 2; ++j) {
+            const auto& wheel = models.at(players[index].car_model_id).wheels[j];
+            auto& stream = scene.streams.at(car.front_streams[j]);
+            BinaryWriter vertices(std::span<u8>(stream).subspan(8));
+            for (auto v : wheel.mesh.vertices) {
+                const auto x = double(v.x) - wheel.offset_x, z = double(v.z) - wheel.offset_z;
+                if (!vertices.write_i32_le(i32(x * c - z * s + wheel.offset_x)) ||
+                    !vertices.write_i32_le(v.y) ||
+                    !vertices.write_i32_le(i32(z * c + x * s + wheel.offset_z))) {
+                    load_error = "truncated wheel mesh";
+                    return false;
+                }
+            }
+        }
+    }
     // Race_UpdateGhostMotion converts radians to tenths of degrees.
     auto angle = [](double a) { return i32(a * 57.295779513082195 * 10); };
     auto move = [&](gfx::LisaObjectDescriptor& d) {
@@ -37,6 +57,10 @@ bool RaceWorldState::move_vehicle(gfx::LisaSystem& lisa, std::size_t index) {
                           project(r.pos_z)};
         }
         d.parameter = {angle(r.pitch), angle(r.yaw), angle(r.roll)};
+        if (timing.active && (&d == &car.body || &d == &car.projection)) {
+            d.parameter[0] = i32(r.body_pitch);
+            d.parameter[2] = i32(r.body_roll);
+        }
         if (lisa.update_object_spatial_grid(d)) return true;
         load_error = "vehicle outside track grid";
         return false;

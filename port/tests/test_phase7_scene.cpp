@@ -8,7 +8,7 @@ namespace {
 void check(bool ok) {
     if (!ok) throw std::runtime_error("scene setup check failed");
 }
-void run(hal::IFileSystem& fs, int index, int detail, bool dump, bool rays = false) {
+void run(hal::IFileSystem& fs, int index, int detail, bool dump, bool rays = false, bool wheels = false) {
     constexpr std::string_view names[] = {"CANADA",  "USA",     "CARIB", "BRAZIL",
                                           "AUSTRIA", "ICELAND", "JAPAN"};
     RaceWorldState w;
@@ -47,7 +47,7 @@ void run(hal::IFileSystem& fs, int index, int detail, bool dump, bool rays = fal
     check(w.setup_scene(fs, lisa, palette));
     check(fs.read_file(base + ".SRF", bytes) && formats::load_srf_file(bytes, t.surface));
     if (rays) {
-        i32 x, y, z;
+        i32 x{}, y{}, z{};
         while (std::cin >> x >> y >> z) {
             check(w.raycast(lisa, x, y, z));
             const auto& hit = w.ray_result;
@@ -118,6 +118,36 @@ void run(hal::IFileSystem& fs, int index, int detail, bool dump, bool rays = fal
             std::cout << ' ' << v;
         std::cout << '\n';
     }
+    if (!dump) {
+        auto& car = s.vehicles[0];
+        const auto original = s.streams.at(car.front_streams[0]);
+        const auto& bound = lisa.spatial_objects.at(car.wheels[0].object.value).binding.mesh;
+        w.timing.active = true;
+        auto& r = w.racers[0];
+        r.body_pitch = 37;
+        r.body_roll = -21;
+        for (int angle : {-35, -10, 0, 15, 40, 0}) {
+            r.wheel_angle = angle;
+            check(w.move_vehicle(lisa, 0));
+            if (wheels) {
+                for (int j = 0; j < 2; ++j) {
+                    const auto& wheel = w.models[7].wheels[j];
+                    BinaryReader in(
+                        lisa.spatial_objects.at(car.wheels[j].object.value).binding.mesh.subspan(8));
+                    std::cout << angle << ' ' << j << ' ' << wheel.offset_x << ' ' << wheel.offset_z;
+                    for (auto v : wheel.mesh.vertices) {
+                        i32 x{}, y{}, z{};
+                        check(in.read_i32_le(x) && in.read_i32_le(y) && in.read_i32_le(z) && y == v.y);
+                        std::cout << ' ' << v.x - wheel.offset_x << ' ' << v.z - wheel.offset_z << ' ' << x
+                                  << ' ' << z;
+                    }
+                    std::cout << '\n';
+                }
+            }
+            check(car.body.parameter[0] == 37 && car.projection.parameter[2] == -21);
+            check(std::equal(original.begin(), original.end(), bound.begin(), bound.end()) == (angle == 0));
+        }
+    }
     auto old = s.object_count;
     t.name = "MISSING";
     check(!w.setup_scene(fs, lisa, palette) && s.object_count == old && lisa.spatial_objects.at(0).linked);
@@ -134,7 +164,9 @@ int main(int argc, char** argv) {
         check(argc == 3);
         int index = std::stoi(argv[1]);
         check(index >= 0 && index < 7);
-        if (std::string_view(argv[2]) == "--rays")
+        if (std::string_view(argv[2]) == "--wheels")
+            run(fs, index, 1, false, false, true);
+        else if (std::string_view(argv[2]) == "--rays")
             run(fs, index, 1, false, true);
         else
             run(fs, index, std::stoi(argv[2]), true);

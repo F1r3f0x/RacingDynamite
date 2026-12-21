@@ -680,7 +680,7 @@ directions, acceleration, braking, reverse, split-screen player two and
 the rate of physics steps. It compares 110 steering updates with Windows
 at `0x444c20`, supplying the portable trace's speed and grip. The full
 trajectory has no Windows comparison yet. Four missing wheel contacts
-retain the previous road height. Collisions, front wheel animation, turbo,
+retain the previous road height. Collisions, turbo,
 joystick driving and AI motion remain open.
 
 #### Vertical motion
@@ -704,6 +704,27 @@ ordinary surface cases with Windows at `0x423aa0` using 53-bit precision.
 It checks height, signed velocity, airborne state and the landing counter.
 It stubs impact audio. Hazard damage, crash particles, impact sounds and
 the special post-finish reset remain outside this comparison.
+
+#### Front wheels and body lean
+
+Each live car rotates the front wheels around their hubs from the original
+model vertices. The renderer keeps its existing mesh bindings. Returning
+to center restores the original bytes, including after repeated turns.
+Each physics step also projects changes in velocity onto the car axes.
+The renderer uses the previous smoothed body angles for the body and the
+model 7 attachment. The wheels retain the road angles. The next body angles
+are computed after placement, with roll following the shorter arc.
+
+```sh
+python ../run-build-scratch.py -- sh -ec 'python port/configure_ninja.py --cxx clang++ && ninja -C port/build-san rd_scene_tests rd_dynamics_tests && port/build-san/rd_scene_tests && uv run --frozen python -B port/tests/replay_lean.py'
+```
+
+The [comparison](../port/tests/replay_lean.py) checks 432 damping and
+smoothing cases against Windows at `0x423f70` and `0x435350`, stopping at
+the splash call. It checks 144 transformed vertex positions for both
+front wheels of model 7 at `0x43d540` with spatial updates stubbed.
+Wheel geometry records have a 12-byte stride. Articulated wheels,
+model 7 attachment deformation and crash spins remain open.
 
 ### Phase 8 — Native Linux SDL3 Backend (Milestone 1B: Playable 1:1 Linux Port)
 - Implement `port/backends/sdl3` and `port/apps/racing_dynamite` targeting host SDL3 (`3.4.22`):

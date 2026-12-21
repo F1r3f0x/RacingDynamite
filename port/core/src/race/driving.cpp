@@ -71,6 +71,29 @@ void advance(RacerState& r, RacerPhysics& p, double front_length, double rear_le
 }
 } // namespace
 
+// Race_ClampBodyAcceleration projects the preceding two displacements onto
+// the car axes. Model-7 projection deformation is still pending.
+void RacerState::damp_body() {
+    const auto dx = std::clamp(vel_x - previous_dx, -.5, .5);
+    const auto dz = std::clamp(vel_z - previous_dz, -.5, .5);
+    previous_dx = vel_x;
+    previous_dz = vel_z;
+    const auto angle = 6.2831853071796 - yaw;
+    const auto c = std::cos(angle), s = std::sin(angle);
+    lateral_lean = std::clamp((lateral_lean + (c * dz + s * dx) * -3) * .97, -35., 35.);
+    longitudinal_lean = std::clamp((longitudinal_lean + (s * dz - c * dx) * 3) * .97, -20., 20.);
+}
+
+// Race_UpdateVehicleVisualEffects runs after object placement.
+void RacerState::ease_body_angles() {
+    constexpr auto degrees = 57.295779513082195;
+    body_pitch += ((pitch * degrees + lateral_lean) * 10 - body_pitch) * .25;
+    auto delta = std::fmod((roll * degrees + longitudinal_lean) * 10 - body_roll, 3600.);
+    if (delta > 1800) delta -= 3600;
+    if (delta < -1800) delta += 3600;
+    body_roll += delta * .25;
+}
+
 // Race_IntegrateVerticalBody (0x423aa0). Positive vertical velocity points
 // down. A body exactly at ride height only lands once it crosses the floor.
 void RacerState::integrate_vertical(f64 previous_ground) {
@@ -163,6 +186,7 @@ bool RaceWorldState::step_drivers(gfx::LisaSystem& lisa, const input::InputState
             p.roll = r.pitch;
             if (timing.countdown < 0) p.integrate(r.airborne != 0, r.grip > .4 ? 1. : 4.);
             r.integrate_vertical(previous_ground);
+            r.damp_body();
             if (r.pos_y > r.ground_y + 30) r.airborne = 1;
             if (timing.countdown < 0)
                 advance(r, p, std::abs(double(model.wheels[0].offset_x)),
@@ -174,6 +198,7 @@ bool RaceWorldState::step_drivers(gfx::LisaSystem& lisa, const input::InputState
         if (players[i].controller_kind || players[i].input_device || racers[i].has_quit_or_finished)
             continue;
         if (!move_vehicle(lisa, i)) return false;
+        racers[i].ease_body_angles();
         drive_keyboard(i, keys);
     }
     return true;
