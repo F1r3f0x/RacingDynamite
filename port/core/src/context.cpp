@@ -174,6 +174,9 @@ std::string EngineContext::to_trace_json(u64 tick, std::string_view site, u64 el
                 os << ",\"pair_contacts\":" << world.physics[i].pair_contacts
                    << ",\"last_impact\":";
                 write_f64(os, world.physics[i].last_impact);
+                os << ",\"wall_contacts\":" << world.physics[i].wall_contacts
+                   << ",\"wall_impact\":";
+                write_f64(os, world.physics[i].last_wall_impact);
                 const auto& vehicle = world.scene.vehicles.at(i);
                 os << ",\"body_y\":" << vehicle.body.position[1]
                    << ",\"shadow_y\":" << vehicle.shadow.position[1];

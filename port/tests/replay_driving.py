@@ -95,6 +95,10 @@ def main():
     final = pileup[-1]['racers']
     assert final[4]['last_impact'] > 0 and final[4]['speed'] < -5
     assert not any(c['pair_contacts'] for c in final[1::2])
+    walls = run([ENTER]*4, [(UP, 380, 580), (RIGHT, 447, 464)], 620)
+    assert walls[474]['racers'][0]['wall_contacts'] == 0
+    assert any(row['racers'][0]['wall_impact'] > 3 for row in walls[475:510])
+    assert walls[-1]['racers'][0]['wheel_materials'] == [1]*4
     bad = subprocess.run([BINARY, '--hold', '200', '5', '5'], capture_output=True)
     assert bad.returncode == 2
     print(f'Checked launch, turns, braking, reverse and split controls. Matched {count} Windows steering updates.')

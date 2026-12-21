@@ -10,6 +10,20 @@ void contact(RacerState& r, RacerPhysics& p, const VehicleModel& model, int id, 
     constexpr double material[] = {4.5, 4, 4.5, 4.5, 3.5, 3.5, 3.5, 4.5, 4.5, 0.01};
     constexpr double grip[] = {1.3, 1., 1.3, 1.1, 1.1, 1.2, 1.01, 1.2, 1.5, 1., 1.45};
     constexpr double style[] = {1., 1.15, 1.3, 1.3};
+    p.footprint_scale = 1 + r.speed_metric / 220.;
+    p.check_wall = false;
+    for (const auto& wheel : wheels) {
+        const int m = wheel.hit.material;
+        const bool supported = 20 - wheel.height > r.pos_y;
+        if (m >= 10 && m < 20)
+            p.raised_terrain = true;
+        else if (m >= 0 && m < 10 && supported)
+            p.raised_terrain = false;
+        if (m == 80 || m == 90 || m == 91 || (supported && (m == 81 || m == 92 || m == 93)) ||
+            (!p.raised_terrain && (m == 110 || m == 120 || m == 121 || m == 130 || m == 131 || m == 140 ||
+                                   m == 141 || (m == 111 && supported))))
+            p.check_wall = true;
+    }
     double sum = 0;
     bool valid = true;
     for (int i : {3, 2, 0, 1}) {
@@ -215,6 +229,31 @@ bool RaceWorldState::step_drivers(gfx::LisaSystem& lisa, const input::InputState
             }
         }
         for (std::size_t i = 0; i < racers.size(); ++i) {
+            auto& r = racers[i];
+            auto& p = physics[i];
+            if (p.check_wall && !r.has_quit_or_finished && !r.wrecked) {
+                if (std::abs(r.pos_x - p.edge_x) >= 150 || std::abs(r.pos_z - p.edge_z) >= 150) {
+                    const auto section = r.road_section_index;
+                    const auto step = section < 0 ? 0u - u32(section) : u32(section);
+                    lisa.visibility_region = 0;
+                    if (timing.finish < 120 && step < track.sequence.size()) {
+                        const auto& road = track.sequence[step];
+                        const auto id = (section < 0 ? road.alternate : road.forward).placement;
+                        if (std::size_t(id) < track.attributes.size())
+                            lisa.visibility_region = track.attributes[id].nibble_12_15;
+                    }
+                    lisa.camera.position = {r.pos_x, r.pos_y + 500, r.pos_z};
+                    lisa.camera.rotation = {850, 0, 0};
+                    lisa.collect_orthographic_visible_objects();
+                    if (!p.collect_edges(lisa, track.index, i32(r.pos_x), i32(r.pos_y), i32(r.pos_z))) {
+                        load_error = "invalid track collision geometry";
+                        return false;
+                    }
+                    p.edge_x = r.pos_x;
+                    p.edge_z = r.pos_z;
+                }
+                p.collide_walls();
+            }
             if (racers[i].has_quit_or_finished) continue;
             const auto& model = models.at(players[i].car_model_id);
             advance(racers[i], physics[i], std::abs(double(model.wheels[0].offset_x)),

@@ -259,3 +259,68 @@ void RaceWorldState::update_lap(std::size_t index, f64 seconds) {
         scene.weather.update_bounds(index, r.road_section_index);
 }
 } // namespace rd
+
+namespace rd {
+// Race_CollectClearanceEdges removes reversed edges shared by adjacent
+// triangles. Preserve visible-object and polygon order for near-coincident seams.
+bool RacerPhysics::collect_edges(const gfx::LisaSystem& lisa, i32 track, i32 x, i32 y, i32 z) {
+    constexpr i32 limits[] = {350, 350, 200, 450, 350, 350, 125};
+    if (track < 0 || track >= 7) return false;
+    const int horizontal = raised_terrain ? 700 : 600, vertical = raised_terrain ? 2500 : limits[track];
+    std::vector<WallSegment> all;
+    for (auto h : lisa.visible_objects) {
+        if (h.value >= lisa.spatial_objects.size()) return false;
+        const auto& obj = lisa.spatial_objects[h.value];
+        const auto [ox, oy, oz] = obj.position;
+        if (i16(obj.binding.option_a) >= 100 || magnitude(sub(x, ox)) >= horizontal ||
+            magnitude(add(y, oy)) >= vertical || magnitude(sub(z, oz)) >= horizontal)
+            continue;
+        const auto bytes = obj.binding.mesh;
+        BinaryReader mesh(bytes);
+        u32 vertices, faces;
+        if (!mesh.read_u32_le(vertices) || !mesh.read_u32_le(faces) || vertices > mesh.remaining() / 12 ||
+            !mesh.skip(vertices * 12) || faces > mesh.remaining() / 44)
+            return false;
+        for (u32 f = 0; f < faces; ++f) {
+            u32 header;
+            mesh.read_u32_le(header);
+            const auto m = header >> 16;
+            if (m >= 40 && m != 100 && m != 101 && !(raised_terrain && m >= 110 && m <= 131)) {
+                mesh.skip(40);
+                continue;
+            }
+            Triangle v{};
+            for (auto& point : v) {
+                u32 index;
+                if (!mesh.read_u32_le(index) || index >= vertices) return false;
+                BinaryReader reader(bytes.subspan(8 + 12 * index, 12));
+                for (auto& n : point)
+                    reader.read_i32_le(n);
+            }
+            mesh.skip(28);
+            for (int i = 0; i < 3; ++i) {
+                const auto& a = v[i];
+                const auto& b = v[(i + 1) % 3];
+                all.push_back({double(add(ox, a[0])), double(add(oz, a[2])), double(add(ox, b[0])),
+                               double(add(oz, b[2]))});
+            }
+        }
+    }
+    edges.clear();
+    std::vector<bool> paired(all.size());
+    for (std::size_t i = 0; i < all.size(); ++i) {
+        if (paired[i]) continue;
+        const auto& a = all[i];
+        for (std::size_t j = i + 1; j < all.size(); ++j) {
+            const auto& b = all[j];
+            if (std::abs(a.x1 - b.x2) < 16 && std::abs(a.z1 - b.z2) < 16 && std::abs(a.x2 - b.x1) < 16 &&
+                std::abs(a.z2 - b.z1) < 16) {
+                paired[i] = paired[j] = true;
+                break;
+            }
+        }
+        if (!paired[i]) edges.push_back(a);
+    }
+    return true;
+}
+} // namespace rd

@@ -8,7 +8,7 @@ void check(bool ok) {
     if (!ok) throw std::runtime_error("ground query test failed");
 }
 
-void dump() {
+void dump(bool edges = false) {
     i32 x, y, z, margin, wide, wheel, prior;
     u32 count;
     while (std::cin >> x >> y >> z >> margin >> wide >> wheel >> prior >> count) {
@@ -36,6 +36,16 @@ void dump() {
                 b = u8(v);
             }
             obj.binding = {meshes[i], 0, u16(tag), u16(section)};
+        }
+        if (edges) {
+            RacerPhysics p;
+            p.raised_terrain = wide;
+            check(p.collect_edges(lisa, margin, x, y, z));
+            std::cout << p.edges.size();
+            for (const auto& e : p.edges)
+                std::cout << ' ' << e.x1 << ' ' << e.z1 << ' ' << e.x2 << ' ' << e.z2;
+            std::cout << '\n';
+            continue;
         }
         check(q.run(lisa, {x, y, z}, wide, margin, wheel));
         auto& r = q.result;
@@ -127,5 +137,8 @@ void sequence() {
 int main(int argc, char** argv) {
     sequence();
     laps();
-    if (argc == 2 && std::string_view(argv[1]) == "--dump") dump();
+    if (argc == 2 && std::string_view(argv[1]) == "--dump")
+        dump();
+    else if (argc == 2 && std::string_view(argv[1]) == "--edges")
+        dump(true);
 }

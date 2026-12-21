@@ -72,7 +72,18 @@ struct RacerState {
     i32 last_wheel_section = 0, previous_section = 0, section_ticks = 0;
 };
 
+struct WallSegment {
+    f64 x1, z1, x2, z2;
+};
 struct RacerPhysics {
+    bool collect_edges(const gfx::LisaSystem& lisa, i32 track, i32 x, i32 y, i32 z);
+    bool collide_walls();
+    bool raised_terrain = false, check_wall = false;
+    f64 footprint_scale = 1;
+    std::vector<WallSegment> edges;
+    f64 edge_x = -1000, edge_z = -1000;
+    u32 wall_contacts = 0;
+    f64 last_wall_impact = 0;
     bool collide_with(RacerPhysics& other);
     u32 pair_contacts = 0;
     f64 last_impact = 0;

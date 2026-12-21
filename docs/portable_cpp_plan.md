@@ -680,7 +680,7 @@ directions, acceleration, braking, reverse, split-screen player two and
 the rate of physics steps. It compares 110 steering updates with Windows
 at `0x444c20`, supplying the portable trace's speed and grip. The full
 trajectory has no Windows comparison yet. Four missing wheel contacts
-retain the previous road height. Track boundaries, turbo, joystick
+retain the previous road height. Turbo, joystick
 driving and autonomous AI control remain open.
 
 #### Vertical motion
@@ -747,6 +747,27 @@ and impact magnitudes in 540 cases. The [driving replay](../port/tests/replay_dr
 reverses through the Canada grid and checks that the second car pushes
 the third without disturbing the opposite lane. The live check covers
 ordinary impacts. Wreck triggers, impact particles and sounds remain open.
+
+#### Track boundaries
+
+When a wheel reports a wall material, the race loop gathers nearby
+visible road triangles, cancels opposite edges within 16 units and tests
+the remaining segments against the speed-scaled vehicle footprint.
+The previous edge list is reused while both horizontal coordinates
+stay within 150 units of the query. A contact needs at least two crossings.
+The trace records `wall_contacts` and the last applied `wall_impact`.
+
+```sh
+python ../run-build-scratch.py -- sh -ec 'python port/configure_ninja.py --cxx clang++ && ninja -C port/build-san rd_headless rd_dynamics_tests rd_ground_tests && uv run --frozen python -B port/tests/replay_walls.py && uv run --frozen python -B port/tests/replay_pairs.py && uv run --frozen python -B port/tests/replay_driving.py'
+```
+
+The [wall replay](../port/tests/replay_walls.py) compares nine edge lists
+with Windows at `0x428b90` and 480 segment tests at `0x40f960`, including
+angular velocity, impulse and separation. The live Canada run steers
+into the boundary and checks all four wheels return to material 1.
+These comparisons do not cover every track trajectory. The portable
+edge search stays within the current triangle list, while Windows also
+probes one extra scratch slot. Destructible scenery remains separate.
 
 ### Phase 8 — Native Linux SDL3 Backend (Milestone 1B: Playable 1:1 Linux Port)
 - Implement `port/backends/sdl3` and `port/apps/racing_dynamite` targeting host SDL3 (`3.4.22`):

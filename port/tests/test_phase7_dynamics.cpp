@@ -6,6 +6,26 @@
 
 using namespace rd;
 int main(int argc, char** argv) {
+    if (argc == 2 && std::string_view(argv[1]) == "--walls") {
+        std::cout << std::setprecision(17);
+        RacerPhysics p;
+        p.mass = 1200;
+        p.bounds = {-2, 2, -1, 1};
+        int n;
+        while (std::cin >> p.angle >> p.yaw_rate >> p.velocity_x >> p.velocity_z >> p.footprint_scale >>
+               n) {
+            if (n < 0 || n > 500) return 1;
+            p.pos_x = p.pos_z = p.last_wall_impact = 0;
+            p.edges.resize(n);
+            for (auto& e : p.edges)
+                if (!(std::cin >> e.x1 >> e.z1 >> e.x2 >> e.z2)) return 1;
+            std::cout << p.collide_walls();
+            for (auto v : {p.pos_x, p.pos_z, p.velocity_x, p.velocity_z, p.yaw_rate, p.last_wall_impact})
+                std::cout << ' ' << v;
+            std::cout << '\n';
+        }
+        return std::cin.eof() ? 0 : 1;
+    }
     if (argc == 2 && std::string_view(argv[1]) == "--pairs") {
         auto read = [](RacerPhysics& p) -> bool {
             return bool(std::cin >> p.mass >> p.inertia >> p.restitution >> p.angle >> p.yaw_rate >>
