@@ -91,7 +91,14 @@ bool Engine::process_pause() {
     }
     bool enter = (held(28) || held(156)) && edge(28);
     if (!paused && result.page && !w.settings.game_mode) {
-        if (enter) w.accept_results(ctx_.game.championship_credits);
+        if (enter) {
+            const bool final = result.page == 5 && w.last_track() && !w.settings.game_splitscreen;
+            w.accept_results(ctx_.game.championship_credits);
+            if (final) {
+                ctx_.menu.sync_unlocks(w.settings);
+                if (ctx_.services.automatic_music && w.settings.cd_music_enabled) play_cd_track(8);
+            }
+        }
         if (result.page == 7 && (held(200) || held(208)) && edge(held(200) ? 200 : 208))
             result.selection ^= 1;
     }

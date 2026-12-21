@@ -64,6 +64,9 @@ bool MenuState::load_settings(std::span<const u8> bytes) {
     next.selections[23] = 0;
     for (auto s : settings) {
         auto value = s.field ? s.field(loaded) : static_cast<i32>(loaded.language_id);
+        // The four-flag selector omits German and French. Saved profiles
+        // can still reference all six localized resources.
+        if (s.page == 24) s.maximum = 5;
         if (s.page == 9 && s.item == 0) s.maximum = next.difficulty_limit_;
         if (value < s.minimum || value > s.maximum) return false;
         next.values[s.page][s.item] = value;
@@ -93,6 +96,14 @@ MenuState::SettingsImage MenuState::export_settings() const {
     std::copy(bytes.begin(), bytes.end(), image.begin());
     return image;
 }
+void MenuState::sync_unlocks(const formats::BtzSettings& source) {
+    settings_.menu_setting_player_count = source.menu_setting_player_count;
+    settings_.menu_setting_player_mode = source.menu_setting_player_mode;
+    difficulty_limit_ = int(source.menu_setting_player_count);
+    settings_.difficulty_tier = values[9][0] = source.difficulty_tier;
+    configure_cars();
+}
+
 // Menu_ProcessPageKey builds the unlocked car list when leaving the language page.
 void MenuState::configure_cars() {
     constexpr i32 excluded[] = {10, 9, 6, 1};

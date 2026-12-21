@@ -222,6 +222,7 @@ struct MenuState {
     MenuState();
     const formats::BtzSettings& saved_settings() const { return settings_; }
     bool load_settings(std::span<const u8> bytes);
+    void sync_unlocks(const formats::BtzSettings& source);
     void sync_records(const formats::BtzSettings& source) { settings_.track_records = source.track_records; }
     SettingsImage export_settings() const;
     formats::BtzSettings apply_settings();
@@ -392,6 +393,7 @@ struct RaceReplay {
 
 struct RaceRasterTables {
     std::vector<u8> table, shade, panel_lookup, transparency, signs, small_panel, normal_panel;
+    std::vector<u8> trophies;
     void draw_panels(std::span<u8> pixels, i32 left, i32 right, const RacerState& racer) const;
     void draw_sign(std::span<u8> pixels, i32 center, i32 tile) const;
 };
@@ -459,6 +461,7 @@ struct RaceWorldState {
         int page = 0, selection = 0, fade = 100;
         int angle = 0, leader = 0, debounce = 0;
         bool cinematic = false;
+        int award_tier = -1;
         void cycle_camera() { angle = (angle + 1) % 4; }
         std::array<int, 8> scores{};
         enum Exit { none, quit, retry, advance } exit = none;
@@ -471,6 +474,8 @@ struct RaceWorldState {
     bool qualified() const;
     bool last_track() const;
     int points(std::size_t index) const;
+    int championship_place(std::size_t driver) const;
+    void finalize_championship();
     void accept_results(int credits);
     struct Pause {
         i32 selection = 0, prompt = 0, last = 0;
@@ -505,7 +510,7 @@ struct RaceWorldState {
     bool raycast(const gfx::LisaSystem& lisa, i32 x, i32 y, i32 z);
     bool sample_wheels(const gfx::LisaSystem& lisa, std::size_t racer);
     RaceRasterTables raster;
-    std::array<i32, 8> hud_fonts{-1, -1, -1, -1, -1, -1, -1, -1};
+    std::array<i32, 9> hud_fonts{-1, -1, -1, -1, -1, -1, -1, -1, -1};
     bool camera_shake = false;
     void update_sign(std::size_t index);
     bool update_camera(std::size_t index);

@@ -18,10 +18,10 @@ int RaceWorldState::points(std::size_t index) const {
 // The retail viewport advances from exactly zero, including the frame that
 // starts the timer. Both split-screen drivers must finish before results.
 void RaceWorldState::update_results() {
-    results.cinematic = timing.finish >= 120 && results.page != 7 && !racers.empty() &&
-                        racers.front().has_quit_or_finished == 1 &&
-                        (!settings.game_splitscreen ||
-                         (racers.size() > 1 && racers[1].has_quit_or_finished == 1));
+    results.cinematic =
+        timing.finish >= 120 && results.page != 7 && !racers.empty() &&
+        racers.front().has_quit_or_finished == 1 &&
+        (!settings.game_splitscreen || (racers.size() > 1 && racers[1].has_quit_or_finished == 1));
     if (results.cinematic && results.angle == 3) update_finish_leader();
     if (timing.finish >= 0 && timing.finish < 120) timing.finish += timing.delta;
     if (results.exit != Results::none) {
@@ -79,6 +79,31 @@ bool RaceWorldState::publish_records() {
     return changed;
 }
 
+int RaceWorldState::championship_place(std::size_t driver) const {
+    const int total = results.scores[driver] + points(driver);
+    int place = 1;
+    for (std::size_t i = 0; i < racers.size(); ++i) {
+        const int other = results.scores[i] + points(i);
+        if (other > total || (other == total && i < driver)) ++place;
+    }
+    return place;
+}
+
+void RaceWorldState::finalize_championship() {
+    results.leader = 0;
+    results.award_tier = settings.difficulty_tier;
+    if (settings.game_mode || settings.game_splitscreen || !qualified() || !last_track() ||
+        championship_place(0) != 1)
+        return;
+    auto& tier = settings.difficulty_tier;
+    if (tier == 3) {
+        settings.menu_setting_player_mode = 1;
+    } else {
+        ++tier;
+        settings.menu_setting_player_count = std::max(settings.menu_setting_player_count, u32(tier));
+    }
+}
+
 void RaceWorldState::accept_results(int credits) {
     switch (results.page) {
     case 1:
@@ -104,8 +129,10 @@ void RaceWorldState::accept_results(int credits) {
             results.exit = Results::advance;
         else if (settings.game_splitscreen)
             results.page = 8;
-        else
+        else {
+            finalize_championship();
             results.page = 7;
+        }
         break;
     case 7:
         results.exit = (!qualified() && credits > 0 && !results.selection) ? Results::retry : Results::quit;
@@ -124,6 +151,9 @@ bool Engine::draw_results() {
     renderer.set_render_lookup(w.raster.panel_lookup.data());
     auto draw = [&](int x, int y, int slot, std::string_view label) {
         int font = w.hud_fonts[slot];
+        // Keep long localized award lines inside the 320-pixel viewport.
+        if (slot == 8 && ctx_.fonts.get_text_width(label, font) > 320 - std::max(0, x))
+            font = w.hud_fonts[7];
         if (label.empty()) return true;
         if (x < 0) x = 160 - ctx_.fonts.get_text_width(label, font) / 2;
         return ctx_.fonts.draw_text(ctx_.sprites, renderer, label, font, x, y) == 1;
@@ -134,6 +164,73 @@ bool Engine::draw_results() {
         "PLAY TRACK AGAIN? (Y/N)",   "NOCHMAL FAHREN? (J/N)",   "VUOI RIGIOCARE SULLA STESSA PISTA? (S/N)",
         "iCOMPETIR OTRA VEZ? (S/N)", "SPELA BANAN IGEN? (J/N)", "RECOMMENCER LE CIRCUIT? (O/N)"};
     auto lang = std::min(5u, w.settings.language_id);
+    if (result.page == 7 && result.award_tier >= 0) {
+        static constexpr std::string_view leagues[6][4] = {
+            {"NOVICE", "AMATEUR", "PRO", "MIRROR MODE"},
+            {"ANFbNGER", "FORTGESCHRITTENER", "PROFI", "SPIEGELMODUS"},
+            {"PRINCIPIANTI", "DILETTANTI", "PRO", "SPECCHIO"},
+            {"NOVATO", "AMATEUR", "PRO", "MODO ESPEJO"},
+            {"NYBcRJAR", "AMATcR", "PRO", "SPEGEL"},
+            {"DEBUTANT", "AMATEUR", "PRO", "MODE MIRROIR"}};
+        static constexpr std::string_view message[6][7] = {
+            {"CONGRATULATIONS!", "YOU HAVE COMPLETED THE", "%s CHAMPIONSHIP", "AT FIRST PLACE WITH",
+             "AT SECOND PLACE WITH", "AT THIRD PLACE WITH", "A SCORE OF %d PTS."},
+            {"SUPER!", "SIE HABEN DIE", "%s MEISTERSCHAFT", "AUF DEM ERSTEN PLATZ", "AUF DEM ZWEITEN PLATZ",
+             "AUF DEM DRITTEN PLATZ", "MIT %d PUNKTEN GESCHAFFT!"},
+            {"CONGRATULAZIONI!", "HAI COMPLETATO IL", "CAMPIONATO %s", "PRIMO CLASSIFICATO CON",
+             "SECONDO CLASSIFICATO CON", "TERZO CLASSIFICATO CON", "UN PUNTEGGIO DI %d PUNTI"},
+            {"jFELICIDADES!", "HAS COMPLETADO EL", "CAMPEONATO %s", "EN PRIMERA POSICION CON",
+             "EN SEGUNDA POSICION CON", "EN TERCERA POSICION CON", "UNA PUNTUACION DE %d PTS."},
+            {"GRATTIS!", "DU HAR KLARAT", "%s-NIVaN", "Pa FcRSTA PLATS", "Pa ANDRA PLATS",
+             "Pa TREDJE PLATS", "MED %d PObNG."},
+            {"FELICITATIONS !", "VOUS AVEZ TERMINE LE", "CHAMPIONNAT %s", "A LA PREMIERE PLACE AVEC",
+             "A LA SECONDE PLACE AVEC", "A LA TROISIEME PLACE AVEC", "UN SCORE DE %d POINTS."}};
+        static constexpr std::string_view next[6] = {
+            "NOW TRY THE %s LEAGUE!",   "VERSUCHEN SIE JETZT DIE %s STUFE!", "ORA PROVA IL CAMPIONATO %s!",
+            "AHORA PRUEBA LA LIGA %s!", "NU KAN DU PROVA %s-NIVaN!",         "ESSAYEZ LE CHAMPIONNAT %s!"};
+        static constexpr std::string_view gold[6][2] = {
+            {"YOU MUST ACHIEVE THE", "GOLD STATUE TO ADVANCE."},
+            {"SIE MhSSEN DEN GOLD-POKAL GEWINNEN", "UM ZUR NbCHSTEN STUFE ZU GELANGEN."},
+            {"PER POTER AVANZARE DEVI", "OTTENERE LA STATUA D'ORO."},
+            {"DEBES OBTENER LA ESTATUA", "DE ORO PARA AVANZAR."},
+            {"DU MaSTE Fa GULDSTATYETTEN", "FcR ATT FORTSbTTA."},
+            {"VOUS DEVEZ ATTEINDRE LA", "STATUE D'OR POUR AVANCER."}};
+        static constexpr std::string_view prompt[6] = {
+            "PRESS RETURN TO CONTINUE",       "ENTER DRhCKEN",
+            "PREMI INVIO PER CONTINUARE",     "PULSA INTRO PARA CONTINUAR",
+            "TRYCK RETURN FcR ATT FORTSbTTA", "APPUYEZ SUR ENTREE POUR CONTINUER"};
+        const int tier = result.award_tier;
+        const int place = w.championship_place(0);
+        if (place <= 3) {
+            // POKAL.PIC has four rows with different sprite dimensions.
+            constexpr int top[] = {0, 103, 197, 333};
+            constexpr int widths[] = {61, 61, 69, 61};
+            constexpr int heights[] = {103, 94, 136, 93};
+            const int width = widths[tier], height = heights[tier];
+            for (int y = 0; y < height; ++y)
+                for (int x = 0; x < width; ++x) {
+                    auto color = w.raster.trophies[(top[tier] + y) * 207 + (place - 1) * width + x];
+                    if (color) {
+                        auto& dst = pixels[(80 - height / 2 + y) * 320 + 52 - width / 2 + x];
+                        dst = w.raster.panel_lookup[256 * color + dst];
+                    }
+                }
+        }
+        auto format = [](std::string_view pattern, std::string_view value) {
+            return std::string(pattern).replace(pattern.find('%'), 2, value);
+        };
+        const auto& line = message[lang];
+        auto points = std::to_string(result.scores[0] + w.points(0));
+        if (!draw(92, 35, 8, line[0]) || !draw(92, 58, 8, line[1]) ||
+            !draw(92, 75, 8, format(line[2], leagues[lang][tier])) ||
+            (place <= 3 && !draw(92, 95, 8, line[2 + place])) || !draw(92, 115, 8, format(line[6], points)))
+            return false;
+        if (place == 1) {
+            if (tier < 3 && !draw(-1, 155, 8, format(next[lang], leagues[lang][tier + 1]))) return false;
+        } else if (!draw(-1, 145, 8, gold[lang][0]) || !draw(-1, 160, 8, gold[lang][1]))
+            return false;
+        return draw(-1, 190, 7, prompt[lang]);
+    }
     for (int y = 8; y < 193; ++y)
         std::fill_n(pixels.begin() + y * 320 + 8, 304, 0);
     if (result.page == 7 && !w.qualified()) {

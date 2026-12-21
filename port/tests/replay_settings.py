@@ -87,6 +87,13 @@ def main():
         expected[0x507] = 2
         expected[0xff] = 9
         compare(expected, edited.read_bytes())
+        for language in (1, 5):
+            localized = bytearray(data)
+            localized[0x593] = language
+            source.write_bytes(localized)
+            target = folder / f'language-{language}.btz'
+            run('--settings-in', source, '--settings-out', target)
+            compare(reference(pe, localized), target.read_bytes())
         for bad in (data[:-1], data + b'x', bytes(1431), data[:0x507] + b'\xff' + data[0x508:]):
             source.write_bytes(bad)
             run('--settings-in', source, success=False)

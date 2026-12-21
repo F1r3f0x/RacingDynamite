@@ -90,10 +90,15 @@ bool Engine::prepare_raster() {
         return false;
     }
     if (w.replay.ghost.records.empty()) {
-        constexpr const char* fonts[] = {"FONTS/YELLOW_S.LFT",         "FONTS/POS_S.LFT",
-                                         "FONTS/SPEED_S.LFT",          "BALTAZAR/DATA/RED_DARK.LFT",
-                                         "BALTAZAR/DATA/RED_LITE.LFT", "BALTAZAR/DATA/RED_GREY.LFT",
-                                         "BALTAZAR/DATA/BLUELITE.LFT", "FONTS/MINI.LFT"};
+        constexpr const char* fonts[] = {"FONTS/YELLOW_S.LFT",
+                                         "FONTS/POS_S.LFT",
+                                         "FONTS/SPEED_S.LFT",
+                                         "BALTAZAR/DATA/RED_DARK.LFT",
+                                         "BALTAZAR/DATA/RED_LITE.LFT",
+                                         "BALTAZAR/DATA/RED_GREY.LFT",
+                                         "BALTAZAR/DATA/BLUELITE.LFT",
+                                         "FONTS/MINI.LFT",
+                                         "FONTS/SMALL.LFT"};
         for (std::size_t i = 0; i < std::size(fonts); ++i) {
             w.hud_fonts[i] = ctx_.fonts.load(*ctx_.services.vfs, ctx_.sprites, fonts[i]);
             if (w.hud_fonts[i] < 0) {
@@ -115,7 +120,8 @@ bool Engine::prepare_raster() {
         };
         if (!load("S_SIGNS.PIC", 56, 56, tables.signs) ||
             !load("S_PANGFX.PIC", 123, 139, tables.small_panel) ||
-            !load("N_PANGFX.PIC", 227, 271, tables.normal_panel))
+            !load("N_PANGFX.PIC", 227, 271, tables.normal_panel) ||
+            !load("POKAL.PIC", 207, 426, tables.trophies))
             return false;
     }
     tables.transparency.resize(65536);

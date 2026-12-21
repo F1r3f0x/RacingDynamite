@@ -410,6 +410,8 @@ The [headless menu](../port/core/src/menu/settings.cpp) uses the existing
 [BTZ codec](../port/core/src/formats/persistence_formats.cpp) to import
 and export 1,431-byte version 30 `ign_win.btz` files. Without input it starts
 with Windows defaults, including both record tables for each track.
+The selector offers four languages. The loader also accepts saved German
+and French profiles, as verified against Windows startup.
 `--settings-in FILE` loads before the first tick. Invalid sizes, versions,
 page selections or out-of-range menu values fail the import. This is
 stricter than the original partial file reads. `--settings-out FILE` writes
@@ -1284,7 +1286,34 @@ the computer controller to the local car before grid setup. It completed
 three laps of Canada in third place and reached results at tick 11,290
 with weather and the AI drawing from the same random sequence.
 These tests cover the local flow. Results artwork, animated transitions,
-awards, unlocks and complete localization still need work.
+split-screen awards and complete localization still need work.
+
+#### Solo championship awards
+
+A top-three finish qualifies the driver for the next round. At the end
+of the championship, the total points determine the podium. Ties keep
+the original driver order. A solo championship win selects the next
+difficulty and increases the unlocked car count. Winning Mirror Mode
+sets the last car flag. A split-screen win leaves these unlocks unchanged.
+Use `--settings-out FILE` to retain progress and `--settings-in FILE` on
+a later run.
+
+The award screen draws the trophy for the completed league from
+`POKAL.PIC` and starts CD track 08 when music is enabled. It uses the
+six original translations and switches to the mini font when a translated
+line would otherwise clip at 320 pixels. The trophy is static. Particle
+effects and full Windows framebuffer comparison remain open.
+
+The [award test](../port/tests/replay_awards.py) compares 60 two-driver
+podium and promotion decisions with Windows. Twelve six-driver runs load
+a profile, inject finishing positions in every round and exercise the
+results controls through the final trophy, music change and menu return.
+They reload exported settings and check the tier and car count. These
+runs cover all four leagues, each podium position and all six languages.
+
+```sh
+python ../run-build-scratch.py -- uv run --frozen python -B port/tests/replay_awards.py
+```
 
 #### Finish cameras
 

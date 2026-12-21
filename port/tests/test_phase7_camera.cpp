@@ -6,11 +6,12 @@
 #include <rd/core/gfx/transition.hpp>
 #include <rd/core/gfx/menu_panel.hpp>
 #include <stdexcept>
+#include <source_location>
 
 using namespace rd;
 namespace {
-void check(bool ok) {
-    if (!ok) throw std::runtime_error("camera check failed");
+void check(bool ok, std::source_location location = std::source_location::current()) {
+    if (!ok) throw std::runtime_error("camera check failed at line " + std::to_string(location.line()));
 }
 void dump() {
     RaceWorldState w;
@@ -95,16 +96,30 @@ void trial_results() {
     game.shutdown();
 }
 
-void results() {
+void results(int tier = -1, int language = 0, int place = 1) {
     headless::FixedStepClock clock(16);
     headless::HeadlessInputSource input;
     headless::PosixCaseInsensitiveVfs files("build/port-assets/data");
+    headless::TocCdAudio cd;
     EngineContext ctx;
     ctx.services.clock = &clock;
     ctx.services.vfs = &files;
     ctx.services.input = &input;
+    if (tier >= 0) {
+        check(cd.load_toc_json("build/port-assets/toc.json"));
+        ctx.services.cd_audio = &cd;
+    }
     Engine game(ctx);
     check(game.init());
+    if (tier >= 0) {
+        check(tier <= 3 && language >= 0 && language < 6 && place >= 1 && place <= 3);
+        formats::BtzSettings profile;
+        check(formats::load_btz_settings(ctx.menu.export_settings(), profile));
+        profile.language_id = language;
+        profile.difficulty_tier = tier;
+        profile.menu_setting_player_count = tier;
+        check(ctx.menu.load_settings(formats::save_btz_settings(profile)));
+    }
     auto ticks = [&](int count) {
         for (int i = 0; i < count; ++i) {
             check(game.tick());
@@ -134,6 +149,42 @@ void results() {
         ticks(4);
         check(w.results.page == 1);
     };
+    if (tier >= 0) {
+        const int last = std::min(6, 4 + tier);
+        for (int round = 0; round <= last; ++round) {
+            check(w.settings.track_index == round && w.settings.difficulty_tier == tier);
+            finish(place);
+            check(w.results.scores[0] == round * w.points(0));
+            press(28);
+            press(28);
+            press(28);
+            if (round < last) {
+                ticks(120);
+                w.timing.skip = 1;
+                ticks(4);
+                check(w.timing.countdown == -1);
+            }
+        }
+        check(cd.is_playing() && cd.current_track() == 8);
+        check(w.results.page == 7 && w.results.award_tier == tier);
+        std::cout << "P6\n320 200\n255\n";
+        for (auto index : ctx.primary_surface.pixels) {
+            auto color = ctx.primary_surface.palette[index];
+            std::cout.put(char(color.r)).put(char(color.g)).put(char(color.b));
+        }
+        press(28);
+        ticks(120);
+        check(ctx.game.menu_state && !ctx.game.in_race);
+        MenuState loaded;
+        check(loaded.load_settings(ctx.menu.export_settings()));
+        auto saved = loaded.apply_settings();
+        int level = std::min(3, tier + (place == 1));
+        check(saved.difficulty_tier == level && int(saved.menu_setting_player_count) == level);
+        check(saved.menu_setting_player_mode == (tier == 3 && place == 1));
+        check(loaded.available_cars == 7 + tier + (place == 1));
+        game.shutdown();
+        return;
+    }
     finish(1);
     check(w.results.cinematic && w.results.angle == 0);
     const auto first = ctx.lisa.camera.position;
@@ -180,6 +231,30 @@ void results() {
 } // namespace
 
 int main(int argc, char** argv) {
+    if (argc == 5 && std::string_view(argv[1]) == "--award") {
+        results(std::stoi(argv[2]), std::stoi(argv[3]), std::stoi(argv[4]));
+        return 0;
+    }
+    if (argc == 2 && std::string_view(argv[1]) == "--unlock") {
+        int tier, split, a, b, first, second;
+        while (std::cin >> tier >> split >> a >> b >> first >> second) {
+            RaceWorldState w;
+            w.settings.game_mode = 0;
+            w.settings.game_splitscreen = split;
+            w.settings.difficulty_tier = tier;
+            w.settings.track_index = std::min(6, 4 + tier);
+            w.settings.menu_setting_player_count = 0;
+            w.results.page = 5;
+            w.results.scores = {first, second};
+            w.racers.resize(2);
+            w.racers[0].finish_position = a;
+            w.racers[1].finish_position = b;
+            w.accept_results(3);
+            std::cout << w.settings.difficulty_tier << ' ' << w.settings.menu_setting_player_count << ' '
+                      << w.settings.menu_setting_player_mode << ' ' << w.championship_place(0) << '\n';
+        }
+        return 0;
+    }
     if (argc == 2 && std::string_view(argv[1]) == "--leaders") {
         int mode, leader, timer, steps;
         while (std::cin >> mode >> leader >> timer >> steps) {

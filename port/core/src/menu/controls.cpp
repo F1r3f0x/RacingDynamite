@@ -82,6 +82,7 @@ void MenuState::apply_action(i32 action) {
             if (value == 3 && action == -3) value = 1;
         }
     }
+    if (active_page == language && value == 5 && action == 3) value = 4;
     if (active_page == language && ((value == 0 && action == 3) || (value == 2 && action == -3))) value = 1;
     for (auto s : settings) {
         if (s.page != active_page || s.item != selected_item) continue;

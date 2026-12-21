@@ -72,6 +72,7 @@ The [car selector](docs/portable_cpp_plan.md#car-selection-models) renders three
 [Pursue mode](docs/portable_cpp_plan.md#pursue-eliminations) eliminates the last driver on each lap.
 Press Tab to cycle [finish cameras](docs/portable_cpp_plan.md#finish-cameras) during results.
 [Race results](docs/portable_cpp_plan.md#local-race-results) include track times and championship points.
+[Winning a solo championship](docs/portable_cpp_plan.md#solo-championship-awards) unlocks another car. Use `--settings-out FILE` to keep progress.
 Solo time trials retain faster ghosts for rematches. Use `--ghost-out FILE` to export a run.
 Use `--settings-out FILE` to save updated [Best Times](docs/portable_cpp_plan.md#best-times-after-a-race).
 The [startup trace comparison](docs/portable_cpp_plan.md#startup-trace-comparison) covers CD detection and menu entry.
