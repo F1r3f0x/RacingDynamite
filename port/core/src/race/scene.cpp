@@ -117,6 +117,41 @@ struct Builder {
         return true;
     }
 
+    bool effects(const RaceWorldState& w) {
+        // Race_InitSkidObjects binds every slot to the first mesh until a mark is emitted.
+        scene.skids.resize(700);
+        scene.skid_geometry.resize(700 * 0xc4);
+        for (auto& d : scene.skids)
+            if (!create(d, {std::span(scene.skid_geometry).first(0xc4), 0, 0, 0, 0xffff}, false))
+                return false;
+        scene.scenery_particles.resize(200);
+        scene.particle_geometry.resize(200 * 0x320);
+        for (std::size_t i = 0; i < scene.scenery_particles.size(); ++i) {
+            auto mesh = std::span(scene.particle_geometry).subspan(i * 0x320, 0x320);
+            if (!create(scene.scenery_particles[i], {mesh, 1, 0, 0, 0xffff}, false)) return false;
+        }
+        auto& weather = scene.weather;
+        switch (w.track.index) {
+        case 0: weather.type = 1; break;
+        case 4: weather.type = 2; break;
+        case 1: weather.type = 3; break;
+        default: return true;
+        }
+        const int views = 1 + w.settings.game_splitscreen;
+        if (views < 1 || views > 2) return false;
+        if (weather.type != 2) std::fill_n(weather.sound_samples.begin(), views, weather.type == 1 ? 0 : 2);
+        if (weather.type == 3) return true;
+        for (auto& mesh : weather.meshes)
+            mesh.resize(40000);
+        weather.objects.resize(views * 9);
+        for (std::size_t i = 0; i < weather.objects.size(); ++i) {
+            auto& d = weather.objects[i];
+            d.position = scene.vehicles.front().body.position;
+            if (!create(d, {weather.meshes[i / 9], 2, 200, 0, 1000})) return false;
+        }
+        return true;
+    }
+
     bool cars(const RaceWorldState& w) {
         if (w.players.size() != w.racers.size() ||
             w.racers.size() < std::size_t(1 + w.settings.game_splitscreen))
@@ -189,12 +224,45 @@ bool RaceWorldState::setup_scene(hal::IFileSystem& fs, gfx::LisaSystem& lisa, ha
     bytes.assign(65536, 0);
     load_error = "race scene objects";
     if (!textures.generate_mipmaps(8, bytes, 0) || !b.grid.init_spatial_grid(51200, 51200, 1500) ||
-        !b.world_objects(track, settings.game_mode == 0 || settings.obstacles_enabled) || !b.cars(*this))
+        !b.world_objects(track, settings.game_mode == 0 || settings.obstacles_enabled) || !b.cars(*this) ||
+        !b.effects(*this))
         return false;
     lisa = std::move(b.grid);
     scene = std::move(b.scene);
     palette = colors;
     load_error.clear();
+    return true;
+}
+
+void RaceWeather::update_bounds(u32 view, i32 section) {
+    if (view >= active.size()) return;
+    const auto distance = section < 0 ? 0u - u32(section) : u32(section);
+    active[view] = (type == 1 && section > 45 && section < 120) ||
+                   (type == 2 && distance > 28 && distance < 100) ||
+                   (type == 3 && distance > 0 && distance < 30);
+}
+
+bool RaceWorldState::advance_scenery(gfx::LisaSystem& lisa, u32 now) {
+    // GameState_Dispatch uses a separate 36 Hz camera/animation accumulator.
+    const double elapsed = i32(now - animation_start) * 0.036;
+    animation_fraction += elapsed - animation_elapsed;
+    animation_elapsed = elapsed;
+    while (animation_fraction >= 1) {
+        for (auto& t : track.animations.tracks) {
+            if (t.object_index >= scene.placements.size()) return false;
+            auto& d = scene.placements[t.object_index];
+            if (d.runtime_state != 1) continue;
+            if (t.current_frame == t.frame_count) t.current_frame = 0;
+            if (std::size_t(t.current_frame) >= t.frames.size()) return false;
+            const auto& f = t.frames[t.current_frame++];
+            auto angle = [](i32 a) { return a >= 3600 ? a - 3600 : a; };
+            d.position = {i32(u32(d.position[0]) - u32(f.pos_x)), i32(u32(d.position[1]) - u32(f.pos_y)),
+                          i32(u32(d.position[2]) - u32(f.pos_z))};
+            d.parameter = {angle(f.rot_x), angle(f.rot_y), angle(f.rot_z)};
+            if (!lisa.update_object_spatial_grid(d)) return false;
+        }
+        animation_fraction -= 1;
+    }
     return true;
 }
 } // namespace rd

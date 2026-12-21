@@ -34,6 +34,10 @@ checks AI car choices, model geometry, torque tables, starting positions and cam
 The [scene replay](docs/portable_cpp_plan.md#offline-scene-construction)
 checks object creation and placement against Windows on all seven tracks
 with scenery detail enabled and disabled.
+[Track splines and ghost playback](docs/portable_cpp_plan.md#track-splines-and-ghost-playback)
+cover both rails, moving scenery and recorded car poses. Use
+`port/build-san/rd_headless --ghost-in build/ghosts/original/MOOSEJAW.GST --render-ghost --trace-out replay.jsonl`
+to trace the recording with indexed frame hashes. Live racing is still in progress.
 The headless build uses `pkg-config` with the `sndfile` and `nlohmann_json`
 development packages. See [CD playback and verification](docs/portable_cpp_plan.md#cd-playback-and-verification)
 for FLAC playback, WAV output and comparison with the original disc.

@@ -13,6 +13,7 @@ public:
 
     bool init();
     bool tick();
+    bool start_replay(std::span<const u8> bytes, bool draw);
     void mix_audio(std::span<i16> interleaved_stereo);
     void shutdown();
 
@@ -29,6 +30,7 @@ public:
     bool resume_cd();
 
 private:
+    bool advance_replay();
     bool start_race(const formats::BtzSettings& settings);
     void update_cd_position();
     EngineContext& ctx_;

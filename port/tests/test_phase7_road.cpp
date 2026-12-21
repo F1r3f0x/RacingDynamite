@@ -18,12 +18,31 @@ std::vector<u8> read_bytes(const char* path) {
     check(bool(file));
     return {std::istreambuf_iterator<char>(file), {}};
 }
-void dump(const char* plc, const char* msh) {
+void dump(const char* plc, const char* msh, const char* tri, int index) {
     TrackData track;
     check(formats::load_plc_file(read_bytes(plc), track.placements));
     track.attributes = formats::unpack_plc_segments(track.placements);
     track.meshes = read_bytes(msh);
     check(track.build_road_sequence());
+    if (tri) {
+        track.index = index;
+        check(formats::load_tri_file(read_bytes(tri), track.road) && track.build_splines());
+        for (const auto& row : track.splines)
+            for (const auto& n : row) {
+                output(u8(n.kind));
+                output(n.tag);
+                for (auto v : n.start)
+                    output(v);
+                for (auto v : n.end)
+                    output(v);
+                for (auto v : n.inset)
+                    output(v);
+                for (auto v : n.heading)
+                    output(v);
+                output(n.split);
+            }
+        return;
+    }
     output(track.road_candidates);
     output(u32(track.sequence.size()));
     for (auto a : track.attributes) {
@@ -83,8 +102,8 @@ void tests() {
 }
 } // namespace
 int main(int argc, char** argv) {
-    if (argc == 3)
-        dump(argv[1], argv[2]);
+    if (argc == 3 || argc == 5)
+        dump(argv[1], argv[2], argc == 5 ? argv[3] : nullptr, argc == 5 ? std::stoi(argv[4]) : -1);
     else
         tests();
 }

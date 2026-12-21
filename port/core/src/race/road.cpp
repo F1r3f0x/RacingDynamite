@@ -150,3 +150,101 @@ bool TrackData::build_road_sequence() {
     return true;
 }
 } // namespace rd
+
+namespace rd {
+const SplineNode* TrackData::find_spline(i32 section, int rail, int direction) const {
+    const auto count = i32(splines.size());
+    if (rail < 0 || rail > 1 || (direction != 1 && direction != -1)) return nullptr;
+    // A missing rail switches sides. A marker advances without switching.
+    for (int attempts = 0; attempts < count * 2; ++attempts, section += direction) {
+        section = ((section % count) + count) % count;
+        const auto& row = splines[section];
+        if (row[rail].kind == SplineNode::Kind::missing) rail ^= 1;
+        if (row[rail].kind != SplineNode::Kind::road) continue;
+        if (section && row[1].kind == SplineNode::Kind::missing &&
+            splines[section - 1][1].kind != SplineNode::Kind::missing)
+            continue;
+        if (index == 0 && section >= 171 && section <= 173) continue;
+        return &row[rail];
+    }
+    return nullptr;
+}
+
+bool TrackData::build_splines() {
+    if (sequence.empty() || sequence.size() > limit) return false;
+    splines.assign(sequence.size(), {});
+    for (std::size_t i = 0; i < sequence.size(); ++i) {
+        auto& row = splines[i];
+        for (int rail = 0; rail < 2; ++rail) {
+            const auto p = (rail ? sequence[i].alternate : sequence[i].forward).placement;
+            auto& node = row[rail];
+            if (p == -2) {
+                node.kind = SplineNode::Kind::marker;
+                continue;
+            }
+            if (p < 0 && rail) continue;
+            if (std::size_t(p) >= placements.objects.size() || std::size_t(p) >= road.chunks.size())
+                return false;
+            const auto& placement = placements.objects[p];
+            const auto& tri = road.chunks[p];
+            formats::MshSubmesh mesh;
+            if (!formats::parse_msh_submesh(meshes, placement.submesh_offset, mesh) ||
+                std::size_t(tri.rail0_vertex) >= mesh.vertices.size() ||
+                std::size_t(tri.rail1_vertex) >= mesh.vertices.size())
+                return false;
+            auto world = [&](int vertex) {
+                const auto& v = mesh.vertices[vertex];
+                return std::array<i32, 3>{add(add(v.x, placement.pos_x), 25600), add(v.y, placement.pos_y),
+                                          add(add(v.z, placement.pos_z), 25600)};
+            };
+            node.kind = SplineNode::Kind::road;
+            node.tag = tri.tag;
+            node.split = tri.split;
+            node.start = world(tri.rail0_vertex);
+            node.end = world(tri.rail1_vertex);
+            if (!rail && (node.split == 1 || node.split == 2)) {
+                row[1] = node;
+                for (int k = 0; k < 3; ++k) {
+                    auto mid = add(node.start[k], difference(node.end[k], node.start[k]) / 2);
+                    if (node.split == 1)
+                        node.start[k] = row[1].end[k] = mid;
+                    else
+                        node.end[k] = row[1].start[k] = mid;
+                }
+                break;
+            }
+        }
+    }
+    for (std::size_t i = 0; i < splines.size(); ++i)
+        for (int rail = 0; rail < 2; ++rail) {
+            auto& n = splines[i][rail];
+            if (n.kind != SplineNode::Kind::road) continue;
+            const auto* next = find_spline(i32(i) + 1, rail, 1);
+            if (!next) return false;
+            auto angle = [](i32 y, i32 x) { return f32(std::atan2(double(y), double(x))); };
+            auto& h = n.heading;
+            for (int axis : {2, 1}) {
+                const int j = axis == 2 ? 0 : 3;
+                auto middle = [&](int k) {
+                    return add(difference(next->start[k], n.start[k]),
+                               add(difference(n.start[k], n.end[k]) / 2,
+                                   difference(next->end[k], next->start[k]) / 2));
+                };
+                h[j] = angle(difference(next->start[axis], n.start[axis]),
+                             difference(next->start[0], n.start[0]));
+                h[j + 1] = angle(middle(axis), middle(0));
+                h[j + 2] =
+                    angle(difference(next->end[axis], n.end[axis]), difference(next->end[0], n.end[0]));
+            }
+            h[6] = angle(difference(n.end[2], n.start[2]), difference(n.end[0], n.start[0]));
+            h[7] = angle(difference(n.start[2], n.end[2]), difference(n.start[0], n.end[0]));
+            for (int j = 0; j < 2; ++j) {
+                const auto& point = j ? n.end : n.start;
+                const double a = h[6 + j];
+                n.inset[2 * j] = i32(point[0] + 18 * std::cos(a));
+                n.inset[2 * j + 1] = i32(point[2] + 18 * std::sin(a));
+            }
+        }
+    return true;
+}
+} // namespace rd

@@ -220,7 +220,19 @@ struct RoadLookup {
     f64 angle = 0;
 };
 
+struct SplineNode {
+    enum class Kind { missing, marker, road } kind = Kind::missing;
+    u8 tag = 0;
+    i8 split = 0;
+    std::array<i32, 3> start{}, end{};
+    std::array<i32, 4> inset{};
+    std::array<f32, 8> heading{};
+};
+
 struct TrackData {
+    std::vector<std::array<SplineNode, 2>> splines;
+    bool build_splines();
+    const SplineNode* find_spline(i32 section, int rail, int direction) const;
     i32 road_candidates = 0;
     std::vector<RoadStep> sequence;
     std::vector<RoadLookup> lookup;
@@ -262,7 +274,19 @@ struct VehicleObjects {
     std::array<gfx::LisaObjectDescriptor, 4> wheels{};
 };
 
+struct RaceWeather {
+    i32 type = 0;
+    std::array<i32, 2> sound_samples{-1, -1};
+    std::array<bool, 2> active{};
+    std::array<std::vector<u8>, 2> meshes;
+    std::vector<gfx::LisaObjectDescriptor> objects;
+    void update_bounds(u32 view, i32 section);
+};
+
 struct RaceScene {
+    RaceWeather weather;
+    std::vector<gfx::LisaObjectDescriptor> skids, scenery_particles;
+    std::vector<u8> skid_geometry, particle_geometry;
     std::vector<gfx::LisaObjectDescriptor> placements, flares, arrows;
     std::vector<VehicleObjects> vehicles;
     std::vector<Checkpoint> checkpoints;
@@ -272,7 +296,18 @@ struct RaceScene {
     u32 object_count = 0;
 };
 
+struct RaceReplay {
+    formats::GstGhost ghost;
+    std::size_t next = 0;
+    bool draw = false;
+    std::vector<u8> table, shade, transparency;
+};
+
 struct RaceWorldState {
+    RaceReplay replay;
+    u32 animation_start = 0;
+    f64 animation_elapsed = 0, animation_fraction = 0;
+    bool advance_scenery(gfx::LisaSystem& lisa, u32 now);
     RaceScene scene;
     bool setup_scene(hal::IFileSystem& fs, gfx::LisaSystem& lisa, hal::Palette256& palette);
     bool setup_vehicles(hal::IFileSystem& fs);

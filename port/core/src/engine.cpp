@@ -157,6 +157,7 @@ bool Engine::tick() {
         if (!ctx_.world.setup_scene(*ctx_.services.vfs, ctx_.lisa, ctx_.primary_surface.palette)) return false;
         ctx_.game.race_load_stage = 2;
     }
+    if (!ctx_.world.replay.ghost.records.empty() && !advance_replay()) return false;
     if (ctx_.game.menu_state == 1 && !ctx_.game.in_race) {
         auto& menu = ctx_.menu;
         if (!menu.pending_callback) {

@@ -46,6 +46,8 @@ class AudioOutput final : public rd::hal::IAudioOutput {
 int main(int argc, char** argv) {
     std::filesystem::path assets_dir = "build/port-assets";
     std::filesystem::path trace_out, wav_out, settings_in, settings_out;
+    std::filesystem::path ghost_in, ghost_out;
+    bool render = false;
     int cd_track = 0;
     std::filesystem::path debug_socket;
     rd::u64 max_ticks = 6;
@@ -55,7 +57,13 @@ int main(int argc, char** argv) {
 
     for (int i = 1; i < argc; ++i) {
         const std::string arg = argv[i];
-        if (arg == "--assets" && i + 1 < argc) {
+        if (arg == "--ghost-in" && i+1 < argc) {
+            ghost_in = argv[++i];
+        } else if (arg == "--ghost-out" && i+1 < argc) {
+            ghost_out = argv[++i];
+        } else if (arg == "--render-ghost") {
+            render = true;
+        } else if (arg == "--assets" && i + 1 < argc) {
             assets_dir = argv[++i];
         } else if (arg == "--ticks" && i + 1 < argc) {
             explicit_ticks = true;
@@ -92,7 +100,7 @@ int main(int argc, char** argv) {
             serve_once = true;
         } else {
             std::cerr << "Usage: rd_headless [--assets DIR] [--ticks N] [--tap SCAN]... [--trace-out FILE] "
-                         "[--settings-in FILE] [--settings-out FILE] "
+                         "[--ghost-in FILE] [--ghost-out FILE] [--render-ghost] [--settings-in FILE] [--settings-out FILE] "
                          "[--cd-track N] [--wav-out FILE] [--debug-socket SOCK] [--serve-once]\n";
             return 2;
         }
@@ -138,6 +146,22 @@ int main(int argc, char** argv) {
             std::cerr << "Invalid or unreadable version 30 settings file\n";
             return 1;
         }
+    }
+    if (!ghost_in.empty()) {
+        std::error_code ec;
+        std::ifstream file(ghost_in, std::ios::binary);
+        std::vector<rd::u8> bytes(rd::formats::kGstFileSize);
+        if (!settings_in.empty() || !taps.empty() ||
+            (!trace_out.empty() && std::filesystem::equivalent(ghost_in, trace_out, ec)) ||
+            !file.read(reinterpret_cast<char*>(bytes.data()), bytes.size()) ||
+            file.peek() != std::char_traits<char>::eof() || !engine.start_replay(bytes, render)) {
+            std::cerr << "Invalid ghost, conflicting inputs or unavailable track " << ctx.world.load_error << "\n";
+            return 1;
+        }
+        if (!explicit_ticks) max_ticks = rd::formats::kGstRecordCount;
+    } else if (render || !ghost_out.empty()) {
+        std::cerr << "Ghost rendering and export require --ghost-in\n";
+        return 2;
     }
     std::ofstream trace_file;
     if (!trace_out.empty()) {
@@ -193,6 +217,16 @@ int main(int argc, char** argv) {
     if (!audio.close()) {
         std::cerr << "Failed to write WAV output\n";
         return 1;
+    }
+    if (!ghost_out.empty()) {
+        const auto bytes = rd::formats::save_gst_ghost(ctx.world.replay.ghost);
+        auto* file = std::fopen(ghost_out.c_str(), "wbx");
+        if (!file) {
+            std::cerr << "Cannot create ghost file (choose a new path)\n";
+            return 1;
+        }
+        const auto written = std::fwrite(bytes.data(), 1, bytes.size(), file);
+        if (std::fclose(file) || written != bytes.size()) return 1;
     }
     if (!settings_out.empty()) {
         const auto bytes = ctx.menu.export_settings();

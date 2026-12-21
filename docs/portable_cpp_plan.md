@@ -491,7 +491,7 @@ python ../run-build-scratch.py -- sh -ec 'python port/configure_ninja.py --cxx c
 ```
 
 The [replay](../port/tests/replay_scene.py) runs the Windows initializer
-at 0x41B470 using the Windows road tables, two fixed car poses and both
+and scenery setup at 0x41B470 and 0x41CD70 using the Windows road tables, two fixed car poses and both
 scenery settings on every track. It compares creation order, texture slots,
 tags, road sections, attributes, grid insertion, positions, angles and five
 source counts. The split-screen fixture includes model 7 and two detached
@@ -502,6 +502,41 @@ The engine remains at stage 2 with `g_gameInRace` clear. The replay stubs
 Lisa and audio services. It does not verify rendered pixels, special mesh
 contents, the tall-car modifier, live camera motion, dynamics or sound.
 Weather and sound sources still need per-tick updates and voice playback.
+
+#### Track splines and ghost playback
+
+The [spline builder](../port/core/src/race/road.cpp) reads TRI edge indices
+from the recentered meshes. It preserves split order, skips markers and
+merge sections, and applies the Canada section exception. The [Windows
+replay](../port/tests/replay_splines.py) runs 0x414E40 with the original
+rail lookup, stubbing file access, allocation, seeding and centroid updates.
+Both rails of 1,365 sections match with a 53-bit x87 significand. With
+extended precision, 20 inset coordinates differ by one unit. All other
+node fields match at both precisions. The comparison covers geometry,
+excluding AI driver tuning and steering.
+
+The [scene replay](../port/tests/replay_scene.py) includes 700 detached
+skid slots, 200 detached particle slots and nine weather objects per view
+on Canada and Austria. It compares the POS cursors, angles and positions
+after 36 Windows playback calls against one second of portable playback.
+The weather code initializes meshes and records sound selections. Particle
+emission and audio playback remain open.
+
+[Ghost playback](../port/core/src/race/replay.cpp) uses one record per
+headless tick. With `--ghost-in FILE`, the default is all 21,600 records,
+including finish padding. `--ghost-out FILE` writes the decoded recording
+to a new file. This checks serialization independently of live driving.
+`--render-ghost` renders a single standard car with a fixed trailing camera
+and adds an indexed pixel hash to each trace row. The camera, timing and
+car shading are viewer choices. The test checks the actual Lisa grid pose
+against the recording and checks frame variation. Windows frame parity
+and recording a new lap from the physics simulation remain open.
+
+Run from the repository root with the original recording and retail assets.
+
+```sh
+python ../run-build-scratch.py -- sh -ec 'python port/configure_ninja.py --cxx clang++ && ninja -C port/build-san rd_headless rd_road_tests rd_scene_tests && uv run --frozen python -B port/tests/replay_splines.py && uv run --frozen python -B port/tests/replay_scene.py && uv run --frozen python -B port/tests/replay_ghost.py --render'
+```
 
 ### Phase 8 — Native Linux SDL3 Backend (Milestone 1B: Playable 1:1 Linux Port)
 - Implement `port/backends/sdl3` and `port/apps/racing_dynamite` targeting host SDL3 (`3.4.22`):

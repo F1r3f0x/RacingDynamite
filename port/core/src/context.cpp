@@ -85,6 +85,7 @@ std::string EngineContext::to_trace_json(u64 tick, std::string_view site, u64 el
            << ",\"scene_objects\":" << world.scene.object_count
            << ",\"checkpoints\":" << world.scene.checkpoints.size()
            << ",\"road_steps\":" << world.track.sequence.size()
+           << ",\"spline_sections\":" << world.track.splines.size()
            << ",\"road_candidates\":" << world.track.road_candidates
            << ",\"road_chunks\":" << world.track.road.chunks.size()
            << ",\"surface_cells\":" << world.track.surface.cells.size()
@@ -100,6 +101,17 @@ std::string EngineContext::to_trace_json(u64 tick, std::string_view site, u64 el
         os << "]}";
     }
 
+    if (world.replay.next) {
+        const auto& d = lisa.spatial_objects.at(world.scene.vehicles[0].body.object.value);
+        os << ",\"ghost_record\":" << world.replay.next - 1
+           << ",\"ghost_position\":[" << d.position[0] << ',' << d.position[1] << ',' << d.position[2] << ']'
+           << ",\"ghost_angles\":[" << d.parameter[0] << ',' << d.parameter[1] << ',' << d.parameter[2] << ']';
+        if (world.replay.draw) {
+            u32 hash = 0;
+            for (auto pixel : primary_surface.pixels) hash = hash * 31 + pixel;
+            os << ",\"ghost_frame_hash\":" << hash;
+        }
+    }
     if (game.num_racers > 0 && !world.racers.empty()) {
         const std::size_t count = std::min(static_cast<std::size_t>(game.num_racers), world.racers.size());
         os << ",\"racers\":[";

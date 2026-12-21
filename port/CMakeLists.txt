@@ -36,6 +36,7 @@ add_library(rd_core STATIC
     core/src/race/road.cpp
     core/src/race/vehicles.cpp
     core/src/race/scene.cpp
+    core/src/race/replay.cpp
     core/src/audio/mixer.cpp
     core/src/engine.cpp
     core/src/foundation/chunk_reader.cpp

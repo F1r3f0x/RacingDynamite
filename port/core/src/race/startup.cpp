@@ -60,6 +60,13 @@ bool Engine::start_race(const formats::BtzSettings& s) {
         !formats::load_pos_file(bytes, track.placements.object_count, track.animations))
         return fail(base + ".POS");
     if (!track.build_road_sequence()) return fail(base + " road sequence");
+    if (!track.build_splines()) return fail(base + " splines");
+    for (auto& stream : track.animations.tracks) {
+        if (stream.frame_count <= 0 || stream.current_frame < 0 || stream.current_frame > stream.frame_count)
+            return fail(base + ".POS");
+        formats::prepare_pos_cyclic_deltas(stream);
+    }
+    world.animation_start = ctx_.platform.last_frame_time_ms;
     ctx_.world = std::move(world);
     ctx_.game.num_racers = s.num_racers;
     ctx_.game.championship_credits = 3;

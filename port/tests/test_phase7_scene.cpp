@@ -52,19 +52,50 @@ void run(hal::IFileSystem& fs, int index, int detail, bool dump) {
     }
     auto& s = w.scene;
     check(s.vehicles.size() == 2 && s.arrows.size() == 2 && s.object_count > 15);
+    check(s.skids.size() == 700 && s.scenery_particles.size() == 200);
+    check(s.weather.objects.size() == (index == 0 || index == 4 ? 18u : 0u));
+    check(s.weather.sound_samples[1] == (index == 0 ? 0 : index == 1 ? 2 : -1));
+    for (int section = -125; section <= 125; ++section) {
+        s.weather.update_bounds(0, section);
+        check(s.weather.active[0] == ((index == 0 && section >= 46 && section <= 119) ||
+                                      (index == 4 && std::abs(section) >= 29 && std::abs(section) <= 99) ||
+                                      (index == 1 && std::abs(section) >= 1 && std::abs(section) <= 29)));
+    }
     if (dump)
         std::cout << s.checkpoints.size() << ' ' << s.doppler.size() << ' ' << s.environment.size() << ' '
                   << s.particles.size() << ' ' << s.flares.size() << '\n';
     for (u32 i = 0; i < s.object_count; ++i) {
         const auto& obj = lisa.spatial_objects.at(i);
         const auto& b = obj.binding;
-        check(!b.mesh.empty() && obj.linked == (i < s.object_count - 2));
+        check(!b.mesh.empty() && obj.linked == (i < s.arrows.front().object.value ||
+                                                i >= s.object_count - s.weather.objects.size()));
         if (!dump) continue;
         std::cout << b.texture_sheet << ' ' << b.option_a << ' ' << b.option_b << ' ' << b.option_c << ' '
                   << obj.linked;
         for (auto v : obj.position)
             std::cout << ' ' << v;
         for (auto v : obj.parameter)
+            std::cout << ' ' << v;
+        std::cout << '\n';
+    }
+    for (auto& stream : t.animations.tracks)
+        formats::prepare_pos_cyclic_deltas(stream);
+    check(w.advance_scenery(lisa, 27));
+    check(w.advance_scenery(lisa, 28));
+    check(w.advance_scenery(lisa, 1000));
+    for (const auto& stream : t.animations.tracks) {
+        const auto& d = s.placements.at(stream.object_index);
+        if (d.runtime_state == 1) {
+            auto& obj = lisa.spatial_objects.at(d.object.value);
+            check(obj.position == d.position);
+            for (int k = 0; k < 3; ++k)
+                check(obj.parameter[k] == u16(d.parameter[k]));
+        }
+        if (!dump) continue;
+        std::cout << stream.current_frame;
+        for (auto v : d.position)
+            std::cout << ' ' << v;
+        for (auto v : d.parameter)
             std::cout << ' ' << v;
         std::cout << '\n';
     }
