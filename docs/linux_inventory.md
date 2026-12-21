@@ -101,8 +101,11 @@ logo. The page replay checks all four selectable languages, car banners and
 course previews. For preview pixels over labels the test checks possible
 lookup outputs only. The model replay checks the full logo and banner over
 five moving frames. The backdrop replay checks the main menu shading bounds.
-Animated selection changes, credits, network pages and full translated frame
-comparisons remain open.
+The [preview adapter](../port/menu_preview.py) extracts the C car draw order,
+zoom, rotation and centers from Menu_DrawPageFrame. The model replay checks
+the resulting passes and compares animated banner and exposed track pixels
+with the Windows sprite rasterizer. Control lockout during a slide, full
+model pixels, credits, network pages and complete translated frames remain open.
 
 ### Screen corners
 

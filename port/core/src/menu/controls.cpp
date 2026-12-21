@@ -1,4 +1,5 @@
 #include "settings.hpp"
+#include <algorithm>
 #include <rd/core/context.hpp>
 
 namespace rd {
@@ -69,6 +70,22 @@ void MenuState::transition(bool forward) {
         }
     }
     selected_item = selections[active_page];
+    preview_timer = preview_direction = 0;
+}
+
+// Menu_Tick runs the fractional step too, even on a short display frame.
+void MenuState::advance_preview(u32 elapsed_ms) {
+    if (!preview_timer) return;
+    const int swap = active_page == 15 ? 200 : 160;
+    for (int i = 0; i <= int(std::min(10.8, elapsed_ms * .036)); ++i) {
+        preview_timer += 27;
+        if (preview_timer >= swap && preview_timer < swap + 27)
+            preview_slot = active_page == 15 ? selected_item : values[active_page][0];
+        if (preview_timer >= 400) {
+            preview_timer = preview_direction = 0;
+            break;
+        }
+    }
 }
 
 void MenuState::apply_action(i32 action) {
@@ -77,6 +94,11 @@ void MenuState::apply_action(i32 action) {
     // The offline lobby cannot accept a start request.
     if (active_page == lobby) return;
     auto& value = values[active_page][selected_item];
+    if ((active_page == 16 || active_page == 17) && (action == 3 || action == -3)) {
+        if (!preview_timer) preview_slot = value;
+        preview_timer = 1;
+        preview_direction = action < 0 ? -1 : 1;
+    }
     if ((active_page == 12 || active_page == 13) && selected_item == 2) {
         const auto other = values[25 - active_page][2];
         if (other == 1 || other == 2) {
@@ -97,11 +119,16 @@ void MenuState::apply_action(i32 action) {
         break;
     }
     if (action == 1 || action == -1) {
+        if (active_page == 15 && !preview_timer) {
+            preview_slot = selected_item;
+            preview_timer = 1;
+        }
         const auto count = active_page == 15 ? course_count() : counts[active_page];
         do {
             selected_item = (selected_item + count + action) % count;
         } while (active_page == race_mode && selected_item == 0 && !championship_enabled);
         selections[active_page] = selected_item;
+        if (active_page == 15 && preview_timer > 200) preview_slot = selected_item;
     } else if (action == 6) {
         if (active_page == language) configure_cars();
         if (active_page == main_menu) championship_enabled = true;

@@ -52,24 +52,25 @@ bool Engine::draw_menu_models(u32 elapsed_ms) {
     ctx_.world.load_error = "menu car preview";
     int count = m.available_cars;
     if (count < 1) return false;
-    double ms = std::min(10.8, elapsed_ms * .036) * 27.777777777777775;
-    auto draw = [&](int offset, int x) {
-        int index = (m.values[m.active_page][0] + offset + count) % count;
-        auto& car = g.cars[m.car_map[index]];
-        double distance = offset ? 1.01 : 1.61;
-        int rotation = int(ms * (offset ? 1.0588235294117647 : 1.894736842105263));
-        car.parameter[1] = (car.parameter[1] + rotation) % 3600;
+    const double delta = elapsed_ms ? std::min(10.8, elapsed_ms * .036) : .01;
+    g.pass_count = rd_preview_cars(g.passes.data(), m.car_map.data(), count, m.values[m.active_page][0],
+                                   m.preview_timer, m.preview_direction, delta);
+    for (int i = 0; i < g.pass_count; ++i) {
+        const auto& pass = g.passes[i];
+        auto& car = g.cars[pass.model];
+        const double distance = pass.distance;
+        car.parameter[1] = (car.parameter[1] + pass.rotation) % 3600;
         if (!scene.update_object_spatial_grid(car)) return false;
         camera.position = {1000., double(int(240 / distance + 1000)), double(int(-460 / distance + 1000))};
-        camera.screen_center_x = x;
-        camera.screen_center_y = 158;
+        camera.screen_center_x = pass.x;
+        camera.screen_center_y = pass.y;
         scene.visible_objects.assign(1, car.object);
         camera.visible_object_count = 1;
         auto& shade = ctx_.menu_graphics.shade;
         gfx::LisaRasterContext frame{
             ctx_.primary_surface.pixels, {0, 0, 319, 199}, shade, shade, shade, g.transparency};
-        return scene.render_scene(frame.clip) && scene.execute_raster_commands(frame);
-    };
-    return draw(-1, 78) && draw(1, 240) && draw(0, 159);
+        if (!scene.render_scene(frame.clip) || !scene.execute_raster_commands(frame)) return false;
+    }
+    return true;
 }
 } // namespace rd

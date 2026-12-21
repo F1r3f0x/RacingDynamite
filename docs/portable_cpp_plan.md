@@ -1667,21 +1667,24 @@ Live race dimensions are covered by the video mode replay.
 #### Car selection models
 
 The [preview renderer](../port/core/src/menu/models.cpp) reads the eleven
-MENUCAR placements, meshes and textures once. Three Lisa passes draw the
-previous, next and selected car. Each model keeps its own angle as it moves
-between slots. Shifting the projection center keeps writes inside the
-320×200 framebuffer. The headless trace reports `menu_cars` in screen
-order and `preview_camera` for the center model.
+MENUCAR placements, meshes and textures once. The [C drawing pass](../port/menu_preview.py)
+from Menu_DrawPageFrame produces three models at rest and four during a slide.
+Each model keeps its own angle. The trace reports `menu_cars` in draw order
+with model, angle, rotation increment, distance and screen coordinates.
+`preview_camera` follows the final pass. `preview` reports timer, image
+index (track images start at 11) and scale.
 
 ```sh
 python ../run-build-scratch.py -- uv run --frozen python -B port/tests/replay_models.py
 ```
 
-The [comparison](../port/tests/replay_models.py) checks 612 rotations and
-204 center camera positions against Windows `Menu_DrawCarModel` at
-`0x40c5a0`. Five screenshots check all three moving previews against the
-stationary banner. The selection changes immediately. Slide transitions
-and per-pixel equivalence of the menu rasterizer remain open.
+The [comparison](../port/tests/replay_models.py) checks 667 model calls and
+204 final camera positions against Windows Menu_DrawPageFrame and
+Menu_DrawCarModel. The sprite rasterizer comparison covers 16 complete
+car banners and the exposed right edge of 16 course previews during the
+transitions. Left and right slides, wrapping, a rapid reversal and both
+track directions are exercised. Exact timing of the control lockout and
+full composed model and label pixels remain open.
 
 #### Pursue eliminations
 

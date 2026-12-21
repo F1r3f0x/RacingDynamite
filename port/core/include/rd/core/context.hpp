@@ -7,6 +7,7 @@
 #include <rd/core/formats/persistence_formats.hpp>
 #include <rd/core/formats/track_formats.hpp>
 #include <rd/core/gfx/color.hpp>
+#include <rd/core/gfx/menu_preview.h>
 #include <rd/core/gfx/font_system.hpp>
 #include <rd/core/gfx/lisa/lisa_grid.hpp>
 #include <rd/core/gfx/menu_backdrop.hpp>
@@ -229,6 +230,8 @@ struct MenuState {
     f64 transition_time = 0;
     std::array<i32, 11> car_map{};
     i32 available_cars = 0;
+    i32 preview_timer = 0, preview_direction = 0, preview_slot = 0;
+    void advance_preview(u32 elapsed_ms);
     i32 cd_track_limit = 7;
     bool exit_requested = false;
     bool championship_enabled = true;
@@ -695,6 +698,8 @@ struct MenuIntro {
 };
 
 struct MenuModels {
+    std::array<RdPreviewCar, 4> passes{};
+    int pass_count = 0;
     std::vector<u8> meshes, transparency;
     std::array<gfx::LisaObjectDescriptor, 11> cars{};
     gfx::LisaSystem scene;
@@ -708,6 +713,9 @@ struct MenuGraphics {
     std::vector<u8> flags, logo, cars, tracks, selection, lookup, shade, panel_tiles, panel_layer;
     std::array<i32, 5> fonts{};
     std::array<gfx::SpriteHandleId, 4> corners{};
+    gfx::SpriteHandleId preview = 0;
+    int preview_image = -1;
+    float preview_scale = 1;
 };
 
 struct EngineContext {

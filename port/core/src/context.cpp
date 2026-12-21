@@ -79,15 +79,23 @@ std::string EngineContext::to_trace_json(u64 tick, std::string_view site, u64 el
        << ",\"kind\":" << primary_surface.storage_kind
        << "}";
 
+    if (game.menu_state && menu.active_page >= 15 && menu.active_page <= 17) {
+        os << ",\"preview\":[" << menu.preview_timer << ',' << menu_graphics.preview_image << ',';
+        write_f64(os, menu_graphics.preview_scale);
+        os << ']';
+    }
     if (game.menu_state && menu_graphics.models && (menu.active_page == 16 || menu.active_page == 17)) {
         const auto& camera = menu_graphics.models->scene.camera;
         os << ",\"preview_camera\":[" << i32(camera.position[1]) << ',' << i32(camera.position[2]) << ']';
         os << ",\"menu_cars\":[";
-        for (int i = -1; i <= 1; ++i) {
-            if (i != -1) os << ',';
-            auto index = (menu.values[menu.active_page][0] + i + menu.available_cars) % menu.available_cars;
-            auto id = menu.car_map[index];
-            os << '[' << id << ',' << menu_graphics.models->cars[id].parameter[1] << ']';
+        const auto& models = *menu_graphics.models;
+        for (int i = 0; i < models.pass_count; ++i) {
+            if (i) os << ',';
+            const auto& pass = models.passes[i];
+            os << '[' << pass.model << ',' << models.cars[pass.model].parameter[1] << ','
+               << pass.rotation << ',';
+            write_f64(os, pass.distance);
+            os << ',' << pass.x << ',' << pass.y << ']';
         }
         os << ']';
     }

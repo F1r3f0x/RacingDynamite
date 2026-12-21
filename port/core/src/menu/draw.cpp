@@ -1,6 +1,7 @@
 #include "labels.hpp"
 #include "../race/shade_c.h"
 #include <algorithm>
+#include <cmath>
 #include <rd/core/engine.hpp>
 #include <rd/core/formats/images.hpp>
 #include <rd/core/formats/palette_lut.hpp>
@@ -128,6 +129,26 @@ bool Engine::draw_menu(u32 elapsed_ms) {
         Race_ShadeBlit(sheet.data() + slot * width * height, 0, 0, width, height,
                        pixels.data(), x, y, g.shade.data(), width, 320);
     };
+    auto preview = [&](int slot) {
+        const bool track = page == 15;
+        const int width = track ? 115 : 186, height = track ? 99 : 61;
+        const int image = track ? slot + 11 : slot;
+        if (g.preview_image != image) {
+            const auto& sheet = track ? g.tracks : g.cars;
+            gfx::SpriteDesc desc{nullptr, width, height, 0, sheet.data() + slot * width * height,
+                                 width, track ? 0x3980 : 0x5d00, track ? 0x3980 : 0x1e80};
+            g.preview = ctx_.sprites.handle_op(&desc, g.preview);
+            if (!g.preview) return false;
+            g.preview_image = image;
+        }
+        const double factor = track ? .005 : .00625;
+        gfx::SpriteTransform transform{float(std::min(1., std::abs(1. - m.preview_timer * factor))), 0};
+        g.preview_scale = transform.scale;
+        renderer.set_render_lookup(g.shade.data());
+        renderer.draw_sprite(ctx_.sprites, g.preview, {(track ? 251 : 160) * 256, (track ? 136 : 90) * 256},
+                             m.preview_timer ? &transform : nullptr);
+        return true;
+    };
     struct Caption {
         int x, y, id;
         std::string text;
@@ -159,8 +180,7 @@ bool Engine::draw_menu(u32 elapsed_ms) {
         }
         if (!draw(-1, 191, 4, "SELECT YOUR LANGUAGE")) return false;
     } else if (page == 16 || page == 17) {
-        int car = m.car_map.at(m.values[page][0]);
-        blit(g.cars, 186, 61, car, 67, 60);
+        if (!preview(m.car_map.at(m.preview_timer ? m.preview_slot : m.values[page][0]))) return false;
         blit(g.selection, 255, 74, 0, 32, 122);
         if (!draw_menu_models(elapsed_ms)) return false;
         if (m.selections[23] == 1 && !m.selections[20] &&
@@ -267,7 +287,9 @@ bool Engine::draw_menu(u32 elapsed_ms) {
     }
     if (page == 15) {
         constexpr int order[] = {1, 2, 3, 6, 4, 0, 5};
-        blit(g.tracks, 115, 99, order[m.selected_item], 194, 87);
+        if (!renderer.configure(pixels.data(), 320, 320, 200, 8) || !renderer.set_clip(0, 0, 320, 200) ||
+            !preview(order[m.preview_timer ? m.preview_slot : m.selected_item]))
+            return false;
     }
     if (page != 24 && !draw_screen_corners(g.shade)) return false;
     if (m.pending_callback) {

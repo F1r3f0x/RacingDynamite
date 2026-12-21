@@ -20,14 +20,16 @@ def main(folder):
                                      input=b'16 ' * 40)
     background = bytes(64000)
 
-    def frame(*keys, tier=0):
+    def frame(*keys, tier=0, settle=0):
         nonlocal background
         if ENTER in keys:
-            count = 2 * (len(keys) - keys.index(ENTER)) - 1
+            count = 2 * (len(keys) - keys.index(ENTER)) - 1 + settle
             background = frames[(count-1)*64000:count*64000]
         else:
             background = bytes(64000)
         args = [token for scan in keys for token in ('--tap', str(scan))]
+        if settle:
+            args.extend(['--ticks', str(len(keys)*2 + settle)])
         if tier:
             args.extend(profile(folder, tier))
         subprocess.run([BINARY, '--frame-out', path, *args], check=True)
@@ -82,16 +84,16 @@ def main(folder):
         languages.add(page)
     assert len(languages) == 4
     for i, car in enumerate([0, 2, 3, 4, 5, 7, 8]):
-        pixels = frame(ENTER, ENTER, ENTER, *([RIGHT]*i))
-        sprite(pixels, 'BILAR', 67, 60, 61, car)
+        pixels = frame(ENTER, ENTER, ENTER, *([RIGHT]*i), settle=16)
+        sprite(pixels, 'BILAR', 67, 59, 61, car)
     for i, track in enumerate([1, 2, 3, 6, 4, 0, 5]):
-        pixels = frame(ENTER, ENTER, DOWN, ENTER, ENTER, *([DOWN]*i), tier=max(0, i-4))
+        pixels = frame(ENTER, ENTER, DOWN, ENTER, ENTER, *([DOWN]*i), tier=max(0, i-4), settle=16)
         sprite(pixels, 'IGN_LOGO', 75, 2, 57, 0)
-        sprite(pixels, 'TRK_SPR', 194, 87, 99, track, max(0, i-4))
+        sprite(pixels, 'TRK_SPR', 193, 78, 99, track, max(0, i-4))
     for tier, count in enumerate((5, 6, 7)):
         route = [ENTER, ENTER, DOWN, ENTER, ENTER]
-        sprite(frame(*route, *([DOWN]*count), tier=tier), 'TRK_SPR', 194, 87, 99, 1, tier)
-        sprite(frame(*route, 200, tier=tier), 'TRK_SPR', 194, 87, 99, [4, 0, 5][tier], tier)
+        sprite(frame(*route, *([DOWN]*count), tier=tier, settle=16), 'TRK_SPR', 193, 78, 99, 1, tier)
+        sprite(frame(*route, 200, tier=tier, settle=16), 'TRK_SPR', 193, 78, 99, [4, 0, 5][tier], tier)
     records = [ENTER, DOWN, DOWN, DOWN, ENTER]
     assert frame(*records)[80*320:] != frame(*records, DOWN, RIGHT)[80*320:]
     path.write_bytes(b'existing')

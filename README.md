@@ -20,6 +20,8 @@ Clang, Python 3 and Ninja. Both build paths use Python to select five portable
 and two [pause screen functions](port/pause_c.py) from the Windows source.
 They also adapt [Race_ShadeBlit](port/shade_c.py) for native pointer widths
 and use the C loading progress calculation and localized strings from race.c.
+The [menu preview adapter](port/menu_preview.py) uses the car drawing
+passes from Menu_DrawPageFrame in menu.c.
 From this checkout run
 
 ```sh

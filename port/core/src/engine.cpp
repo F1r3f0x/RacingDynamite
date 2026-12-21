@@ -305,6 +305,7 @@ bool Engine::tick() {
     if (ctx_.game.menu_state == 1 && !ctx_.game.in_race) {
         if (on_entry) on_entry("Menu_Tick", 0x00402c00);
         auto& menu = ctx_.menu;
+        menu.advance_preview(ctx_.platform.last_frame_time_ms - previous);
         if (ctx_.intro.elapsed > 0) {
             if (!update_intro(ctx_.platform.last_frame_time_ms - previous)) return false;
         } else if (!menu.pending_callback) {
