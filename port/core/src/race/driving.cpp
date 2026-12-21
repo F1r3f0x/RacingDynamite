@@ -2,6 +2,7 @@
 #include <cmath>
 #include <rd/core/context.hpp>
 #include <rd/core/math/scalar_math.hpp>
+#include <rd/core/foundation/random.hpp>
 
 namespace rd {
 namespace {
@@ -273,8 +274,7 @@ void RaceWorldState::apply_controls(std::size_t i, DriverControls controls, inpu
 
 // Random_GetUnitFloat uses the low 14 bits of the CRT result.
 double RaceWorldState::random_unit() {
-    ai_random = ai_random * 214013u + 2531011u;
-    return ((ai_random >> 16) & 0x3fff) / 16384.;
+    return random_unit_float(ai_random);
 }
 
 void RaceWorldState::apply_terrain(std::size_t index, int event) {

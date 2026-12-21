@@ -56,6 +56,13 @@ also use bounded lookup, and zero scanline divisors retain the Linux guard.
 The Windows comparison covers valid table inputs. The native graphics tests
 exercise all-white bands, separate contexts and the zero divisor.
 
+Race effects, weather and random race music consume `Random_GetUnitFloat`.
+Menu music and AI fork selection use the full 15-bit CRT result. The seed
+belongs to the world. The [weather](../port/tests/replay_weather.py),
+[AI](../port/tests/replay_ai.py), [music](../port/tests/replay_music.py),
+[environment](../port/tests/replay_environment.py) and
+[skid](../port/tests/replay_skids.py) comparisons exercise those call sites.
+
 ## Behavior review
 
 Record individual reviews in [REVIEWS](../tools/linux_inventory.py). Use

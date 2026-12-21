@@ -1,6 +1,7 @@
 #include <rd/core/engine.hpp>
 #include <rd/core/gfx/transition.hpp>
 #include <algorithm>
+#include <rd/core/foundation/random.hpp>
 
 namespace rd {
 
@@ -115,9 +116,7 @@ void Engine::update_menu_music(u32 delta_ms) {
     if (!check_cd_media_present() || !init_cd_tracks()) return;
     int track = mode ? mode : 7;
     if (mode == -1) {
-        auto& seed = ctx_.world.ai_random;
-        seed = seed * 214013u + 2531011u;
-        track = 1 + int((seed >> 16) & 0x7fff) * cd.track_count / 32768;
+        track = 1 + crt_random(ctx_.world.ai_random) * cd.track_count / 32768;
     }
     if (!play_cd_track(track)) stop_cd();
 }
@@ -130,8 +129,7 @@ void Engine::select_race_music() {
         constexpr int tracks[] = {2, 3, 4, 5, 6, 6, 7};
         track = std::min(count, tracks[w.track.index]);
     } else if (track == -1) {
-        w.ai_random = w.ai_random * 214013u + 2531011u;
-        track = 1 + int((w.ai_random >> 16) & 0x3fff) * count / 16384;
+        track = 1 + int(w.random_unit() * count);
     }
     ctx_.cd.race_track = track;
 }

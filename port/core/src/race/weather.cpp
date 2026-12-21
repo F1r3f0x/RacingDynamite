@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <cmath>
 #include <rd/core/context.hpp>
+#include <rd/core/foundation/random.hpp>
 
 namespace rd {
 namespace {
@@ -20,10 +21,7 @@ void fade(hal::Palette256& out, const hal::Palette256& original, int pairs) {
 void RaceWeather::advance(std::span<const RacerState> local, double elapsed, double finish, u32& seed,
                           hal::Palette256& palette, int projection_x, int projection_y) {
     if (!type || local.empty()) return;
-    auto random = [&](int limit) {
-        seed = seed * 214013u + 2531011u;
-        return int((seed >> 16 & 0x3fff) * limit / 16384u);
-    };
+    auto random = [&](int limit) { return int(double(random_unit_float(seed)) * limit); };
     bool ended = local.front().has_quit_or_finished && finish >= 120 && type != 3;
     bool update = tick + 2 < elapsed;
     const bool rain = type == 1;

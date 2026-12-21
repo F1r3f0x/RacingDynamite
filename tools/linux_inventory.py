@@ -20,7 +20,7 @@ GROUPS = {
     'network': 'network network_transport',
 }
 REVIEWS = {
-    'Random_GetUnitFloat': ('partial', 'foundation/random.cpp', ''),
+    'Random_GetUnitFloat': ('partial', 'foundation/random.cpp', 'skids environment weather music'),
     'Color_AverageRGB': ('partial', 'gfx/color.cpp', 'color'),
     'Color_AverageRGBPair': ('partial', 'gfx/color.cpp', 'color'),
     'Color_InterpolateRGB': ('partial', 'gfx/color.cpp', 'color'),

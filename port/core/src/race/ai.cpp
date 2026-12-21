@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <cmath>
 #include <rd/core/context.hpp>
+#include <rd/core/foundation/random.hpp>
 
 namespace rd {
 namespace {
@@ -111,8 +112,7 @@ bool RaceWorldState::decide_ai(std::size_t i) {
         if (d.section != sec) continue;
         // Only probability uses the remapped track number.
         a.decision_point_mode = decisions[id][j].mode;
-        ai_random = ai_random * 214013u + 2531011u;
-        a.fork_random_roll = ((ai_random >> 16) & 32767) / 32768.;
+        a.fork_random_roll = crt_random(ai_random) / 32768.;
         a.selected_fork_rail =
             d.probability == 100 || d.probability * (t[4] * .7 + .3) * a.fork_random_roll * .01 > .125;
         break;
