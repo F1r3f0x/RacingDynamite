@@ -28,15 +28,18 @@ def expected(image, width, height):
     return pixels
 
 
-def play(folder, screen):
+def play(folder, screen, spanish=None):
     assert screen and screen != os.environ.get('DISPLAY')
     env = dict(os.environ, DISPLAY=screen, SDL_VIDEO_DRIVER='x11',
                SDL_RENDER_DRIVER='software', SDL_AUDIO_DRIVER='dummy')
     profile = folder / 'profile'
     path = folder / 'live.sock'
-    args = [ROOT / 'port/build-san/racing_dynamite', '--profile', profile, '--ticks', '1800',
-            '--debug-socket', path,
-            '--race-ghost', ROOT / 'build/ghosts/original/MOOSEJAW.GST']
+    args = [ROOT / 'port/build-san/racing_dynamite', '--profile', profile, '--ticks', '4500' if spanish else '1800',
+            '--debug-socket', path]
+    if spanish:
+        args.append('--no-intro')
+    else:
+        args.extend(['--race-ghost', ROOT / 'build/ghosts/original/MOOSEJAW.GST'])
     with subprocess.Popen(args, env=env, stdout=subprocess.PIPE) as process:
         def x(*args):
             return subprocess.check_output(['xdotool', *args], env=env, text=True, timeout=6).strip()
@@ -44,6 +47,15 @@ def play(folder, screen):
         def tap(key):
             x('key', '--delay', '240', key)
             time.sleep(.2)
+
+        sequence = 0
+
+        def capture():
+            nonlocal sequence
+            tap('F12')
+            image = (profile / f'IGN{sequence}.TGA').read_bytes()
+            sequence += 1
+            return image
 
         debug = None
         try:
@@ -59,19 +71,22 @@ def play(folder, screen):
             def read(addr):
                 return struct.unpack('<I', debug.read(addr, 4))[0]
 
+            if spanish:
+                for key in ('Right', 'Right', 'Return', 'Return', 'Return', 'Return'):
+                    tap(key)
             for _ in range(100):
                 if read(0x525e5c):
                     break
                 time.sleep(.05)
             assert read(0x525e5c) == 1
+            assert read(0x6192f0) == (6 if spanish else 1)
             time.sleep(1)
             tap('Escape')
             assert read(0x494990) == 1
             for i, (w, h) in enumerate([(320, 200), (640, 480), (800, 600)]):
                 if i:
                     tap('KP_Add')
-                tap('F12')
-                image = (profile / f'IGN{i}.TGA').read_bytes()
+                image = capture()
                 assert struct.unpack_from('<HH', image, 12) == (w, h)
                 assert read(0x494990) == 1 and len(set(image[786:])) > 32
                 for width, height in [(960, 720), (960, 600), (800, 720), (640, 480)]:
@@ -86,6 +101,8 @@ def play(folder, screen):
                         raise AssertionError((w, h, width, height, 'first mismatch (y, x)',
                                               divmod(channel // 3, width)))
                 print(f'Matched {w}x{h} paused frame at four window sizes')
+                if spanish:
+                    spanish(tap, capture, w, h, image)
             debug.close()
             debug = None
             x('key', 'alt+F4')

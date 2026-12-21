@@ -192,6 +192,12 @@ sets proportional advances and zero extra spacing for slots 0 through 9.
 The first two small instruments inherit those settings. All nine instrument
 fonts load in order at race startup and remain available during mode changes.
 
+[Native Spanish pause replay](../port/tests/replay_sdl_pause.py) covers
+three highlighted rows and both prompts at each resolution. It checks
+opaque colors directly and verifies that the five overlays admit a common
+background value at each translucent pixel. It also checks the restored
+screen after cancelling. Live 3D rendering remains a separate comparison.
+
 ### Lightning in Canada
 
 [The weather build step](../port/weather_c.py) compiles the original C palette
@@ -322,7 +328,7 @@ below separate from whole-function credit.
 | 7 | Network play | Missing | NullNetworkTransport | Implement host, join, race, disconnect and compare two clients |
 | 8 | F12 screenshots | Partial | port/apps/racing_dynamite/main.cpp | screenshot and sdl --display-keys compare all bytes at three resolutions with the Windows writer. Linux saves in the profile directory and skips occupied names. |
 | 8 | Native profile and ghost restart | Partial | apps/racing_dynamite/main.cpp | profile checks edited name, seeded tier, original ghost and Windows file bytes after seeded finishes. It checks that tied and slower runs leave timestamps unchanged. profile_reset checks seven deletions, repeat reset, an unrelated file and restart. Earn records and ghosts through live driving |
-| 8 | Native window, input and audio | Partial | backends/sdl3 | presentation checks software SDL against F12 at 12 sizes. Compare Windows source frames, accelerated presentation, controller handling and mixed output. See sdl, joystick, menu_joystick, music and sound. |
+| 8 | Native window, input and audio | Partial | backends/sdl3 | presentation and sdl_pause check software SDL against F12 at 12 sizes for a ghost trial and a Spanish championship. Compare Windows source frames, accelerated presentation, controller handling and mixed output. See sdl, joystick, menu_joystick, music and sound. |
 
 ## Completion evidence
 

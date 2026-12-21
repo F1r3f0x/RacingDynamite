@@ -2045,6 +2045,18 @@ contents at 960×720, 960×600, 800×720 and 640×480, including black bars.
 It checks the path from the indexed game frame to the window. Independent
 Windows comparisons are still needed for the original frame composition.
 
+[Spanish pause replay](../port/tests/replay_sdl_pause.py) uses the same
+display setup and a fresh profile. Run
+`python ../run-build-scratch.py -- uv run --frozen python -B port/tests/replay_sdl_pause.py`.
+It selects Spanish, enters a six-car championship and compares the paused
+window with the F12 image at the same twelve size combinations. At each
+resolution it captures three selections and both confirmation prompts.
+For every pixel it checks whether one frozen background index can produce
+all five captures through the Windows overlay layers and Canada shade table.
+This fixes the expected value for opaque pixels. Translucent pixels can admit
+multiple source indices. The test also checks that cancelling both prompts
+and returning to Continue restores the original capture byte for byte.
+
 Use `--no-intro` to omit the six CDP clips, `--race-ghost FILE` to start a
 live GST trial or `--ticks N` to stop after a bounded run. For live inspection
 pass `--debug-socket PATH` with an unused path in a private directory, then
