@@ -1,0 +1,104 @@
+#include <rd/core/context.hpp>
+
+#include <cmath>
+#include <iomanip>
+#include <sstream>
+
+namespace rd {
+
+namespace {
+
+void write_f64(std::ostringstream& os, f64 v) {
+    if (!std::isfinite(v) || v > 1e300 || v < -1e300) {
+        os << "null";
+        return;
+    }
+    os << std::setprecision(9) << v;
+}
+
+void write_json_string(std::ostringstream& os, std::string_view s) {
+    os << '"';
+    for (char ch : s) {
+        const unsigned char c = static_cast<unsigned char>(ch);
+        if (c == '"' || c == '\\') {
+            os << '\\' << ch;
+        } else if (c >= 0x20) {
+            os << ch;
+        }
+    }
+    os << '"';
+}
+
+} // namespace
+
+std::string EngineContext::to_trace_json(u64 tick, std::string_view site, u64 elapsed_ms) const {
+    std::ostringstream os;
+    os << "{\"tick\":" << tick
+       << ",\"elapsed_ms\":" << elapsed_ms
+       << ",\"site\":";
+    write_json_string(os, site);
+    os << ",\"scalars\":{"
+       << "\"g_nativeStage\":" << platform.native_stage
+       << ",\"g_gameMainState\":" << game.main_state
+       << ",\"g_gameMenuState\":" << game.menu_state
+       << ",\"g_gameMenuSelected\":" << game.menu_selected
+       << ",\"g_gameRaceLoadStage\":" << game.race_load_stage
+       << ",\"g_gameInRace\":" << game.in_race
+       << ",\"g_IsAttractDemoMode\":" << game.is_attract_demo_mode
+       << ",\"g_NumRacers\":" << game.num_racers
+       << ",\"g_nativeLastFrameTime\":" << platform.last_frame_time_ms
+       << ",\"g_racePaused\":" << platform.race_paused
+       << ",\"g_timerFrameRateEstimate\":" << platform.timer_frame_rate_estimate
+       << ",\"g_timerFrameDeltaAccumulator\":";
+    write_f64(os, platform.timer_frame_delta_accumulator);
+    os << ",\"g_gameStateFlag\":" << game.state_flag
+       << ",\"g_cdAudioMediaPresent\":" << cd.media_present
+       << ",\"g_cdDiscChanged\":" << cd.disc_changed
+       << ",\"g_cdCurrentFrame\":" << cd.current_frame
+       << ",\"g_cdCurrentTrack\":" << cd.current_track
+       << ",\"g_cdIsPlaying\":" << cd.is_playing
+       << ",\"g_cdTrackCount\":" << cd.track_count
+       << ",\"g_pGameRacerStates\":\"0x00000000\""
+       << ",\"g_pVehicleCameraStates\":\"0x00000000\""
+       << ",\"g_pVehicleConfigs\":\"0x00000000\""
+       << ",\"g_pRacerStats\":\"0x00000000\""
+       << ",\"g_pGamePlayers\":\"0x00000000\""
+       << "},\"surface\":{"
+       << "\"active\":" << primary_surface.active
+       << ",\"locked\":" << primary_surface.locked
+       << ",\"pitch\":" << primary_surface.pitch_bytes
+       << ",\"width\":" << primary_surface.width
+       << ",\"height\":" << primary_surface.height
+       << ",\"bpp\":" << primary_surface.bit_depth
+       << ",\"kind\":" << primary_surface.storage_kind
+       << "}";
+
+    if (game.num_racers > 0 && !world.racers.empty()) {
+        const std::size_t count = std::min(static_cast<std::size_t>(game.num_racers), world.racers.size());
+        os << ",\"racers\":[";
+        for (std::size_t i = 0; i < count; ++i) {
+            const RacerState& r = world.racers[i];
+            if (i > 0) os << ',';
+            os << "{\"i\":" << i << ",\"pos\":[";
+            write_f64(os, r.pos_x); os << ',';
+            write_f64(os, r.pos_y); os << ',';
+            write_f64(os, r.pos_z); os << "],\"vel\":[";
+            write_f64(os, r.vel_x); os << ',';
+            write_f64(os, r.vel_y); os << ',';
+            write_f64(os, r.vel_z); os << "],\"yaw\":";
+            write_f64(os, r.yaw);
+            os << ",\"gear\":" << r.gear
+               << ",\"rpm\":";
+            write_f64(os, r.rpm);
+            os << ",\"laps\":" << r.completed_laps
+               << ",\"rank\":" << r.current_standing_rank
+               << '}';
+        }
+        os << ']';
+    }
+
+    os << '}';
+    return os.str();
+}
+
+} // namespace rd

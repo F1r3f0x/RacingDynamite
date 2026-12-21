@@ -1,0 +1,117 @@
+#include "headless_backend.hpp"
+
+#include <array>
+#include <cassert>
+#include <cmath>
+#include <filesystem>
+#include <iostream>
+#include <rd/core/engine.hpp>
+#include <rd/core/types.hpp>
+
+namespace {
+
+struct DummyTag {};
+
+void test_types_and_pool_handle() {
+    static_assert(std::is_signed_v<char>);
+    rd::PoolHandle<DummyTag> invalid{};
+    assert(!invalid.valid());
+    assert(!static_cast<bool>(invalid));
+    rd::PoolHandle<DummyTag> valid{42};
+    assert(valid.valid());
+    assert(valid.value == 42u);
+}
+
+void test_misaligned_binary_reader_writer() {
+    // Exercise odd (+1, +3) and 4-byte (+4) unaligned offsets under UBSan.
+    std::array<rd::u8, 32> buf{};
+    for (std::size_t off : {std::size_t{1}, std::size_t{3}, std::size_t{4}}) {
+        rd::BinaryWriter bw(std::span<rd::u8>(buf).subspan(off));
+        assert(bw.write_u16_le(0xBEEFu));
+        assert(bw.write_i32_le(-123456789));
+        assert(bw.write_f64_le(3.141592653589793));
+
+        rd::BinaryReader br(std::span<const rd::u8>(buf).subspan(off));
+        rd::u16 u16v = 0;
+        rd::i32 i32v = 0;
+        rd::f64 f64v = 0.0;
+        assert(br.read_u16_le(u16v) && u16v == 0xBEEFu);
+        assert(br.read_i32_le(i32v) && i32v == -123456789);
+        assert(br.read_f64_le(f64v) && std::abs(f64v - 3.141592653589793) < 1e-12);
+    }
+}
+
+void test_engine_and_cd_toc() {
+    rd::headless::TocCdAudio cd;
+    std::vector<rd::hal::CdTrackInfo> synthetic = {
+        {1, true, {0, 2, 0}, 150, 25540},
+        {2, false, {5, 42, 40}, 25690, 22959},
+    };
+    cd.set_tracks(synthetic, 48649);
+
+    rd::headless::FixedStepClock clock(16);
+    rd::headless::HeadlessVideoOutput video;
+    rd::headless::HeadlessInputSource input;
+    rd::hal::NullNetworkTransport net;
+    rd::EngineContext ctx{};
+    ctx.services.cd_audio = &cd;
+    ctx.services.clock = &clock;
+    ctx.services.video = &video;
+    ctx.services.input = &input;
+    ctx.services.network = &net;
+
+    rd::Engine engine(ctx);
+    assert(engine.init());
+    assert(ctx.platform.native_stage == 1);
+    assert(ctx.primary_surface.width == 320 && ctx.primary_surface.height == 200);
+    assert(ctx.cd.media_present == 1);
+    assert(ctx.cd.disc_changed == 1);
+    assert(ctx.cd.track_count == 2);
+    assert(ctx.cd.track_start_frames[0] == 150);
+    assert(ctx.cd.track_start_frames[2] == 25690);
+    assert(ctx.cd.track_lengths[1] == 25540);
+
+    assert(engine.tick());
+    assert(ctx.game.main_state == 0 && ctx.game.menu_state == 1);
+    assert(video.present_count() == 1);
+
+    std::array<rd::i16, 16> pcm{};
+    pcm.fill(99);
+    engine.mix_audio(pcm);
+    for (rd::i16 s : pcm) assert(s == 0);
+
+    const std::string line = ctx.to_trace_json(0, "Engine_Tick", clock.monotonic_ms());
+    assert(line.find("\"g_cdTrackCount\":2") != std::string::npos);
+    assert(line.find("\"width\":320") != std::string::npos);
+
+    engine.shutdown();
+    assert(ctx.platform.shutdown_guard == 1);
+}
+
+void test_real_toc_if_present() {
+    const std::filesystem::path toc_path = "build/port-assets/toc.json";
+    if (!std::filesystem::exists(toc_path)) {
+        std::cout << "Skipping real toc.json test (build/port-assets/toc.json absent)\n";
+        return;
+    }
+    rd::headless::TocCdAudio cd;
+    assert(cd.load_toc_json(toc_path));
+    assert(cd.media_present());
+    assert(cd.track_count() == 8);
+    rd::hal::CdTrackInfo t1{};
+    assert(cd.query_track(1, t1) && t1.is_data && t1.start_frame == 150);
+    rd::hal::CdTrackInfo t2{};
+    assert(cd.query_track(2, t2) && !t2.is_data && t2.start_frame == 25690);
+    assert(cd.play_from_frame(t2.start_frame) && cd.is_playing() && cd.current_track() == 2);
+}
+
+} // namespace
+
+int main() {
+    test_types_and_pool_handle();
+    test_misaligned_binary_reader_writer();
+    test_engine_and_cd_toc();
+    test_real_toc_if_present();
+    std::cout << "All rd_core_tests passed.\n";
+    return 0;
+}

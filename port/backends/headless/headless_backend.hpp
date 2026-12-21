@@ -1,0 +1,137 @@
+#ifndef RD_BACKEND_HEADLESS_HPP
+#define RD_BACKEND_HEADLESS_HPP
+
+#include <array>
+#include <filesystem>
+#include <rd/core/context.hpp>
+#include <string>
+#include <vector>
+
+namespace rd::headless {
+
+class FixedStepClock final : public hal::IClock {
+public:
+    explicit FixedStepClock(u64 step_ms = 16) noexcept : step_ms_(step_ms) {}
+
+    void advance() noexcept { now_ms_ += step_ms_; }
+    void set_ms(u64 ms) noexcept { now_ms_ = ms; }
+
+    u64 monotonic_ms() const noexcept override { return now_ms_; }
+    u64 monotonic_ns() const noexcept override { return now_ms_ * 1'000'000ull; }
+
+private:
+    u64 step_ms_;
+    u64 now_ms_ = 0;
+};
+
+class HeadlessVideoOutput final : public hal::IVideoOutput {
+public:
+    bool set_mode(u32 width, u32 height) override {
+        last_width_ = width;
+        last_height_ = height;
+        return true;
+    }
+
+    void present(const hal::FrameView& frame) override {
+        last_width_ = frame.width;
+        last_height_ = frame.height;
+        ++present_count_;
+    }
+
+    u32 last_width() const noexcept { return last_width_; }
+    u32 last_height() const noexcept { return last_height_; }
+    u64 present_count() const noexcept { return present_count_; }
+
+private:
+    u32 last_width_ = 0;
+    u32 last_height_ = 0;
+    u64 present_count_ = 0;
+};
+
+class HeadlessInputSource final : public hal::IInputSource {
+public:
+    void poll() override {}
+    bool pop_key_event(hal::KeyEvent&) override { return false; }
+    bool is_key_held(u8) const noexcept override { return false; }
+    hal::AnalogAxes axes(u32) const noexcept override { return {}; }
+    bool quit_requested() const noexcept override { return quit_; }
+
+    void request_quit() noexcept { quit_ = true; }
+
+private:
+    bool quit_ = false;
+};
+
+class PosixCaseInsensitiveVfs final : public hal::IFileSystem {
+public:
+    explicit PosixCaseInsensitiveVfs(std::filesystem::path data_root,
+                                     std::filesystem::path user_root = {});
+
+    bool exists(std::string_view rel_path) const override;
+    bool read_file(std::string_view rel_path, std::vector<u8>& out) const override;
+    bool write_user_file(std::string_view rel_path, std::span<const u8> data) override;
+    std::vector<std::string> list_dir(std::string_view rel_dir) const override;
+
+    std::filesystem::path resolve_case_insensitive(std::string_view rel_path) const;
+
+private:
+    std::filesystem::path data_root_;
+    std::filesystem::path user_root_;
+};
+
+class TocCdAudio final : public hal::ICdAudio {
+public:
+    bool load_toc_json(const std::filesystem::path& toc_json_path);
+    void set_tracks(std::vector<hal::CdTrackInfo> tracks, i32 leadout_frame);
+
+    bool media_present() const noexcept override { return media_present_; }
+    i32 track_count() const noexcept override { return static_cast<i32>(tracks_.size()); }
+    i32 total_length_frames() const noexcept override { return leadout_frame_; }
+    bool query_track(i32 track_index_1based, hal::CdTrackInfo& out) const noexcept override;
+    i32 current_frame() const noexcept override { return current_frame_; }
+    i32 current_track() const noexcept override { return current_track_; }
+    bool is_playing() const noexcept override { return playing_; }
+    bool play_from_frame(i32 start_frame) override;
+    void stop() override { playing_ = false; }
+
+private:
+    bool media_present_ = false;
+    bool playing_ = false;
+    i32 leadout_frame_ = 0;
+    i32 current_frame_ = 0;
+    i32 current_track_ = 0;
+    std::vector<hal::CdTrackInfo> tracks_;
+};
+
+// Linux AF_UNIX debug server compatible with tools/port_memscan.py --socket <path>.
+class DebugSocketServer {
+public:
+    static constexpr u32 kShadowBase = 0x00470000u;
+    static constexpr u32 kShadowSize = 0x001E0000u; // covers through 0x00650000
+
+    explicit DebugSocketServer(std::filesystem::path socket_path);
+    ~DebugSocketServer();
+
+    DebugSocketServer(const DebugSocketServer&) = delete;
+    DebugSocketServer& operator=(const DebugSocketServer&) = delete;
+
+    // Enable ptrace attachment from tools/gdb on Yama-restricted Linux hosts.
+    static void allow_ptrace_attach();
+
+    bool listen();
+    // Accept and serve exactly one client session until QUIT or disconnect.
+    bool serve_one(const EngineContext& ctx);
+    void close();
+
+private:
+    void sync_shadow(const EngineContext& ctx);
+    void write_shadow_val(u32 va, const void* src, std::size_t len);
+
+    std::filesystem::path socket_path_;
+    int listen_fd_ = -1;
+    std::vector<u8> shadow_;
+};
+
+} // namespace rd::headless
+
+#endif // RD_BACKEND_HEADLESS_HPP

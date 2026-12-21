@@ -1,0 +1,25 @@
+#ifndef RD_CORE_HAL_VFS_HPP
+#define RD_CORE_HAL_VFS_HPP
+
+#include <rd/core/types.hpp>
+#include <span>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace rd::hal {
+
+class IFileSystem {
+public:
+    virtual ~IFileSystem() = default;
+
+    // Resolve DOS-style relative paths ('\' -> '/', case-insensitive) and read complete file.
+    virtual bool exists(std::string_view rel_path) const = 0;
+    virtual bool read_file(std::string_view rel_path, std::vector<u8>& out) const = 0;
+    virtual bool write_user_file(std::string_view rel_path, std::span<const u8> data) = 0;
+    virtual std::vector<std::string> list_dir(std::string_view rel_dir) const = 0;
+};
+
+} // namespace rd::hal
+
+#endif // RD_CORE_HAL_VFS_HPP

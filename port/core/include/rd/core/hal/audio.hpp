@@ -1,0 +1,53 @@
+#ifndef RD_CORE_HAL_AUDIO_HPP
+#define RD_CORE_HAL_AUDIO_HPP
+
+#include <rd/core/types.hpp>
+#include <span>
+
+namespace rd::hal {
+
+struct CdMsf {
+    u8 minutes = 0;
+    u8 seconds = 0;
+    u8 frames = 0;
+
+    constexpr i32 to_frames() const noexcept {
+        return (static_cast<i32>(minutes) * 60 + static_cast<i32>(seconds)) * 75 +
+               static_cast<i32>(frames);
+    }
+};
+
+struct CdTrackInfo {
+    i32 track = 0;
+    bool is_data = false;
+    CdMsf start_msf{};
+    i32 start_frame = 0;
+    i32 length_frames = 0;
+};
+
+class IAudioOutput {
+public:
+    virtual ~IAudioOutput() = default;
+
+    virtual u32 sample_rate() const noexcept = 0;
+    virtual void submit_pcm_s16(std::span<const i16> interleaved_stereo) = 0;
+};
+
+class ICdAudio {
+public:
+    virtual ~ICdAudio() = default;
+
+    virtual bool media_present() const noexcept = 0;
+    virtual i32 track_count() const noexcept = 0;
+    virtual i32 total_length_frames() const noexcept = 0;
+    virtual bool query_track(i32 track_index_1based, CdTrackInfo& out) const noexcept = 0;
+    virtual i32 current_frame() const noexcept = 0;
+    virtual i32 current_track() const noexcept = 0;
+    virtual bool is_playing() const noexcept = 0;
+    virtual bool play_from_frame(i32 start_frame) = 0;
+    virtual void stop() = 0;
+};
+
+} // namespace rd::hal
+
+#endif // RD_CORE_HAL_AUDIO_HPP

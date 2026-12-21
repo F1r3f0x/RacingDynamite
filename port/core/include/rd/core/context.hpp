@@ -1,0 +1,198 @@
+#ifndef RD_CORE_CONTEXT_HPP
+#define RD_CORE_CONTEXT_HPP
+
+#include <array>
+#include <rd/core/hal/audio.hpp>
+#include <rd/core/hal/clock.hpp>
+#include <rd/core/hal/input.hpp>
+#include <rd/core/hal/network.hpp>
+#include <rd/core/hal/vfs.hpp>
+#include <rd/core/hal/video.hpp>
+#include <rd/core/types.hpp>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace rd {
+
+// Naturally aligned runtime structs (NO #pragma pack(1) — avoids UBSan & ARM alignment traps).
+struct RacerState {
+    f64 pos_x = 0.0;
+    f64 pos_y = 0.0;
+    f64 pos_z = 0.0;
+    f64 vel_x = 0.0;
+    f64 vel_y = 0.0;
+    f64 vel_z = 0.0;
+    f64 yaw = 0.0;
+    f64 pitch = 0.0;
+    f64 roll = 0.0;
+    f64 speed_metric = 0.0;
+    f64 ground_y = 0.0;
+    f64 rpm = 0.0;
+    f64 race_time_snapshot = 0.0;
+    f64 turbo_charge = 0.0;
+    i32 airborne = 0;
+    i32 landing_impact = 0;
+    i32 gear = 0;
+    i32 chassis_material = 0;
+    i32 road_section_index = 0;
+    i32 completed_laps = 0;
+    i32 current_standing_rank = 0;
+    i32 has_quit_or_finished = 0;
+    i32 turbo_active = 0;
+    i32 wrong_way_timer = 0;
+    i32 tracking_gate = 0;
+};
+
+struct RacerPhysics {
+    f64 angle = 0.0;
+    f64 pos_x = 0.0;
+    f64 pos_z = 0.0;
+    f64 velocity_x = 0.0;
+    f64 velocity_z = 0.0;
+    f64 speed = 0.0;
+    f64 smoothed_steering = 0.0;
+    f64 impact = 0.0;
+    f64 contact_x = 0.0;
+    f64 contact_z = 0.0;
+};
+
+struct ChaseCameraConfig {
+    f64 cam_height = 0.0;
+    f64 camera_yaw = 0.0;
+    f64 camera_pitch = 0.0;
+    f64 chase_cam_dist_factor = 0.0;
+    f64 yaw_lag_angle = 0.0;
+    f64 pitch_lag_angle = 0.0;
+    f64 target_pos[3] = {0.0, 0.0, 0.0};
+    f64 cam_pos[3] = {0.0, 0.0, 0.0};
+    f64 camera_yaw_desired = 0.0;
+    f64 elevation_smooth_offset = 0.0;
+    i32 chase_target_height = 0;
+    i32 chase_camera_distance = 0;
+    i32 viewport_w = 0;
+    i32 viewport_h = 0;
+    i32 camera_fov_preset = 0;
+};
+
+struct RacerAiStats {
+    f64 tuning_params[6] = {0.0, 0.0, 0.0, 0.0, 0.0, 0.0};
+    f64 curve_influence = 0.0;
+    f64 slope_influence = 0.0;
+    f64 segment_lateral_progress = 0.0;
+    f64 fork_random_roll = 0.0;
+    f64 smoothed_steering = 0.0;
+    i32 sight_lookahead = 0;
+    i32 last_throttle = 0;
+    i32 stuck_recovery_ticks = 0;
+    i32 prev_section_index = 0;
+    i16 selected_fork_rail = 0;
+    i16 decision_point_mode = 0;
+};
+
+struct GamePlayerDescriptor {
+    i32 car_model_id = 0;
+    i32 controller_kind = 0;
+    i32 input_device = 0;
+    i32 gearbox_or_status = 0;
+    i32 auto_accelerate = 0;
+    std::array<u8, 8> key_bindings{};
+    std::array<i32, 4> viewport_bounds{};
+    std::array<char, 16> driver_name{};
+};
+
+struct PlatformState {
+    i32 native_stage = 0;
+    i32 init_guard = 0;
+    i32 shutdown_guard = 0;
+    u32 last_frame_time_ms = 0;
+    i32 timer_frame_rate_estimate = 0;
+    f64 timer_frame_delta_accumulator = 0.0;
+    i32 race_paused = 0;
+};
+
+struct GameCoreState {
+    i32 main_state = 0;
+    i32 menu_state = 0;
+    i32 menu_selected = 0;
+    i32 race_load_stage = 0;
+    i32 in_race = 0;
+    i32 is_attract_demo_mode = 0;
+    i32 num_racers = 0;
+    i32 state_flag = 0;
+};
+
+struct MenuState {
+    // Replaces Menu_ProcessControls VC4.2 stack-frame alias at EBP - 0x100 (menu.c:5497-5504).
+    i32 numeric_cache = 0;
+    i32 active_page = 0;
+    i32 selected_item = 0;
+};
+
+struct SurfaceState {
+    i32 active = 0;
+    i32 locked = 0;
+    i32 pitch_bytes = 0;
+    i32 width = 640;
+    i32 height = 480;
+    i32 bit_depth = 8;
+    i32 storage_kind = 0;
+    std::vector<u8> pixels;
+    hal::Palette256 palette{};
+
+    void resize(u32 w, u32 h) {
+        width = static_cast<i32>(w);
+        height = static_cast<i32>(h);
+        pitch_bytes = 0;
+        pixels.assign(static_cast<std::size_t>(w) * static_cast<std::size_t>(h), 0);
+        active = 1;
+    }
+};
+
+struct CdState {
+    static constexpr std::size_t kMaxSlots = 150;
+    i32 media_present = 0;
+    i32 disc_changed = 0;
+    i32 last_length_raw = 0;
+    i32 current_frame = 0;
+    i32 current_track = 0;
+    i32 is_playing = 0;
+    i32 track_count = 0;
+    std::array<i32, kMaxSlots> track_start_frames{};
+    std::array<i32, kMaxSlots> track_lengths{};
+};
+
+struct RaceWorldState {
+    std::vector<RacerState> racers;
+    std::vector<RacerPhysics> physics;
+    std::vector<ChaseCameraConfig> cameras;
+    std::vector<RacerAiStats> ai_stats;
+    std::vector<GamePlayerDescriptor> players;
+};
+
+struct PlatformServices {
+    hal::IFileSystem* vfs = nullptr;
+    hal::IVideoOutput* video = nullptr;
+    hal::IAudioOutput* audio = nullptr;
+    hal::ICdAudio* cd_audio = nullptr;
+    hal::IInputSource* input = nullptr;
+    hal::IClock* clock = nullptr;
+    hal::INetworkTransport* network = nullptr;
+};
+
+struct EngineContext {
+    PlatformServices services{};
+    PlatformState platform{};
+    GameCoreState game{};
+    MenuState menu{};
+    SurfaceState primary_surface{};
+    CdState cd{};
+    RaceWorldState world{};
+
+    // Emit one NDJSON record matching tools/port_trace.py diff schema.
+    std::string to_trace_json(u64 tick, std::string_view site, u64 elapsed_ms) const;
+};
+
+} // namespace rd
+
+#endif // RD_CORE_CONTEXT_HPP
