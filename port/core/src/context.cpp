@@ -79,6 +79,14 @@ std::string EngineContext::to_trace_json(u64 tick, std::string_view site, u64 el
        << ",\"kind\":" << primary_surface.storage_kind
        << "}";
 
+    if (intro.elapsed > 0) {
+        u32 pixels = 0, palette = 0;
+        for (auto b : primary_surface.pixels) pixels = pixels * 31 + b;
+        for (auto c : primary_surface.palette)
+            palette = ((palette * 31 + c.r) * 31 + c.g) * 31 + c.b;
+        os << ",\"intro\":{\"clip\":" << intro.clip << ",\"frame\":" << intro.frame
+           << ",\"pixels\":" << pixels << ",\"palette\":" << palette << '}';
+    }
     if (world.track.index >= 0) {
         os << ",\"race_setup\":{\"track\":" << world.track.index
            << ",\"name\":\"" << world.track.name << "\",\"placements\":" << world.track.placements.object_count

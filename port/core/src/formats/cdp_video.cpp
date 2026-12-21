@@ -40,6 +40,7 @@ i32 CdpDecoder::decode_next_frame(std::span<u8> pixels) noexcept {
     if (!open_) {
         return -1;
     }
+    bool complete = false;
     std::size_t out_pos = 0;
     while (cursor_ < data_.size()) {
         const u8 op = data_[cursor_++];
@@ -91,10 +92,15 @@ i32 CdpDecoder::decode_next_frame(std::span<u8> pixels) noexcept {
             }
             out_pos += count;
         } else { // 0xFF end of frame
+            complete = true;
             break;
         }
     }
 
+    if (!complete) {
+        open_ = false;
+        return -1;
+    }
     current_frame_ = static_cast<u16>(current_frame_ + 1u);
     if (current_frame_ == frame_count_) {
         cursor_ = kCdpHeaderSize;

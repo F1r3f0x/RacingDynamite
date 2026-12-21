@@ -1027,6 +1027,26 @@ The overlay uses the original font assets with a simplified background,
 credit count and confirmation text. Network pause and results-screen
 restrictions remain open.
 
+#### Menu intro playback
+
+`--intro` plays the six CDP files when the language page closes. With no
+taps it supplies Enter and runs 2,350 ticks by default. Other headless
+commands retain their existing input timing. During playback, any menu
+action skips the clips and consumes the key. The engine loads one clip at
+a time and keeps the same 320×200 indexed buffer across clip boundaries.
+
+```sh
+python ../run-build-scratch.py -- sh -ec 'port/build-san/rd_headless --intro --trace-out "$RACING_BUILD_SCRATCH/intro.jsonl" --wav-out "$RACING_BUILD_SCRATCH/intro.wav"'
+python ../run-build-scratch.py -- uv run --frozen python -B port/tests/replay_intro.py
+```
+
+The [intro replay](../port/tests/replay_intro.py) compares all 522 frame
+hashes with Windows `Menu_CdpOpenFile` and `Menu_CdpDecodeFrame`, checks
+palette changes outside fades and tests audio playback and interruption.
+The final frame arrives at tick 2,218. The transition uses the menu clock
+and palette blends. Intro audio timing and fades still need a full Windows
+trace comparison. Truncated frame data now stops decoding with an error.
+
 ### Phase 8 — Native Linux SDL3 Backend (Milestone 1B: Playable 1:1 Linux Port)
 - Implement `port/backends/sdl3` and `port/apps/racing_dynamite` targeting host SDL3 (`3.4.22`):
   - Streaming texture converting 8-bit indexed framebuffer + 256-entry RGB palette to `RGBA32` with aspect-correct `4:3` scaling (`320x200` and `640x480`).

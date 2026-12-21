@@ -47,7 +47,7 @@ int main(int argc, char** argv) {
     std::filesystem::path assets_dir = "build/port-assets";
     std::filesystem::path trace_out, wav_out, settings_in, settings_out;
     std::filesystem::path ghost_in, ghost_out, race_ghost;
-    bool render = false;
+    bool render = false, intro = false;
     int cd_track = 0;
     std::filesystem::path debug_socket;
     rd::u64 max_ticks = 6;
@@ -68,6 +68,8 @@ int main(int argc, char** argv) {
             race_ghost = argv[++i];
         } else if (arg == "--ghost-out" && i+1 < argc) {
             ghost_out = argv[++i];
+        } else if (arg == "--intro") {
+            intro = true;
         } else if (arg == "--render-ghost") {
             render = true;
         } else if (arg == "--assets" && i + 1 < argc) {
@@ -120,13 +122,19 @@ int main(int argc, char** argv) {
             serve_once = true;
         } else {
             std::cerr << "Usage: rd_headless [--assets DIR] [--ticks N] [--tap SCAN]... [--hold SCAN BEGIN END]... [--trace-out FILE] "
-                         "[--ghost-in FILE | --race-ghost FILE] [--ghost-out FILE] [--render-ghost] [--settings-in FILE] [--settings-out FILE] "
+                         "[--ghost-in FILE | --race-ghost FILE] [--ghost-out FILE] [--render-ghost] [--intro] [--settings-in FILE] [--settings-out FILE] "
                          "[--cd-track N] [--wav-out FILE] [--debug-socket SOCK] [--serve-once]\n";
             return 2;
         }
     }
 
-    if (!explicit_ticks && !taps.empty()) max_ticks = 2 * taps.size();
+    if (intro && (!ghost_in.empty() || !race_ghost.empty())) {
+        std::cerr << "Intro playback requires the menu path\n";
+        return 1;
+    }
+    if (intro && taps.empty()) taps.push_back(28);
+    if (intro && !explicit_ticks) max_ticks = 2350;
+    else if (!explicit_ticks && !taps.empty()) max_ticks = 2 * taps.size();
     for (const auto& h : holds) {
         if (!explicit_ticks && h.end > max_ticks) max_ticks = h.end;
     }
@@ -161,6 +169,7 @@ int main(int argc, char** argv) {
         return 1;
     }
 
+    ctx.intro.requested = intro;
     if (!settings_in.empty()) {
         rd::MenuState::SettingsImage bytes{};
         std::ifstream file(settings_in, std::ios::binary);
@@ -268,7 +277,7 @@ int main(int argc, char** argv) {
     }
 
     if (!ctx.world.load_error.empty()) {
-        std::cerr << "Race load failed for " << ctx.world.load_error << '\n';
+        std::cerr << "Asset load failed for " << ctx.world.load_error << '\n';
         return 1;
     }
     if (!audio.close()) {

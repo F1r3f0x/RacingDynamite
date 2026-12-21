@@ -342,6 +342,8 @@ void test_retail_assets() {
             assert(r == (f + 1 == expected_frames ? 0 : 1));
         }
         assert(dec.current_frame() == 0 && dec.cursor() == rd::formats::kCdpHeaderSize);
+        assert(dec.open(std::span(buf).first(rd::formats::kCdpHeaderSize + 1)));
+        assert(dec.decode_next_frame(pix) == -1 && !dec.is_open());
         total_cdp_frames += expected_frames;
     }
     assert(total_cdp_frames == 522);

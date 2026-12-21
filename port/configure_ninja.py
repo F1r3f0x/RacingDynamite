@@ -11,6 +11,7 @@ CORE_SRCS = [
     'core/src/context.cpp',
     'core/src/input/input.cpp',
     'core/src/menu/controls.cpp',
+    'core/src/menu/intro.cpp',
     'core/src/menu/settings.cpp',
     'core/src/race/startup.cpp',
     'core/src/race/road.cpp',

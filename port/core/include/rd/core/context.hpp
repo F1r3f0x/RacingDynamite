@@ -3,6 +3,7 @@
 
 #include <array>
 #include <rd/core/audio/mixer.hpp>
+#include <rd/core/formats/cdp_video.hpp>
 #include <rd/core/formats/persistence_formats.hpp>
 #include <rd/core/formats/track_formats.hpp>
 #include <rd/core/gfx/color.hpp>
@@ -484,12 +485,23 @@ struct PlatformServices {
     hal::INetworkTransport* network = nullptr;
 };
 
+struct MenuIntro {
+    bool requested = false, started = false;
+    f64 elapsed = 0, accumulator = 0;
+    int clip = 0, frame = 0;
+    std::vector<u8> bytes;
+    formats::CdpDecoder decoder;
+    hal::Palette256 menu_palette{};
+    std::array<u32, 2> voices{};
+};
+
 struct EngineContext {
     input::InputState input{};
     PlatformServices services{};
     PlatformState platform{};
     GameCoreState game{};
     MenuState menu{};
+    MenuIntro intro{};
     SurfaceState primary_surface{};
     gfx::ColorState color{};
     gfx::SurfaceSystem surfaces{};

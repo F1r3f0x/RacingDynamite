@@ -102,6 +102,7 @@ bool Engine::init() {
     ctx_.lisa.free_engine_memory();
     ctx_.world = RaceWorldState{};
     ctx_.menu = MenuState{};
+    ctx_.intro = {};
     ctx_.cd = CdState{};
     ctx_.primary_surface.resize(640, 480);
     if (ctx_.services.video) {
@@ -182,8 +183,13 @@ bool Engine::tick() {
     }
     if (ctx_.game.menu_state == 1 && !ctx_.game.in_race) {
         auto& menu = ctx_.menu;
-        if (!menu.pending_callback) {
+        if (ctx_.intro.elapsed > 0) {
+            if (!update_intro(ctx_.platform.last_frame_time_ms - previous)) return false;
+        } else if (!menu.pending_callback) {
+            const auto page = menu.active_page;
             menu.process_controls(ctx_.input);
+            if (ctx_.intro.requested && page == 24 && menu.active_page == 23 && !update_intro(0))
+                return false;
             if (menu.callback == 1 || menu.callback == 2) {
                 menu.pending_callback = menu.callback;
                 menu.transition_time = 0.01;

@@ -31,6 +31,7 @@ public:
     bool resume_cd();
 
 private:
+    bool update_intro(u32 elapsed_ms);
     bool process_pause();
     bool draw_pause();
     bool leave_race(bool restart);
