@@ -108,7 +108,28 @@ add_executable(rd_headless
 target_link_libraries(rd_headless PRIVATE rd_backend_headless PkgConfig::CD_DEPS)
 target_link_options(rd_headless PRIVATE ${RD_LINK_FLAGS})
 
+option(RD_BUILD_SDL3 "Build the native Linux game" OFF)
+if(RD_BUILD_SDL3)
+    pkg_check_modules(SDL3 REQUIRED IMPORTED_TARGET sdl3>=3.2)
+    add_library(rd_backend_sdl3 STATIC backends/sdl3/sdl_backend.cpp)
+    target_include_directories(rd_backend_sdl3 PUBLIC backends/sdl3)
+    target_link_libraries(rd_backend_sdl3 PUBLIC rd_core PkgConfig::SDL3)
+    target_compile_options(rd_backend_sdl3 PRIVATE ${RD_COMMON_FLAGS})
+    add_executable(racing_dynamite apps/racing_dynamite/main.cpp)
+    target_link_libraries(racing_dynamite PRIVATE rd_backend_headless rd_backend_sdl3)
+    target_compile_options(racing_dynamite PRIVATE ${RD_COMMON_FLAGS})
+    target_link_options(racing_dynamite PRIVATE ${RD_LINK_FLAGS})
+endif()
+
 enable_testing()
+if(RD_BUILD_SDL3)
+    add_executable(rd_sdl_tests tests/test_sdl.cpp)
+    target_link_libraries(rd_sdl_tests PRIVATE rd_backend_sdl3)
+    target_link_options(rd_sdl_tests PRIVATE ${RD_LINK_FLAGS})
+    add_test(NAME rd_sdl_tests COMMAND rd_sdl_tests)
+    set_tests_properties(rd_sdl_tests PROPERTIES ENVIRONMENT "SDL_VIDEO_DRIVER=dummy;SDL_AUDIO_DRIVER=dummy")
+endif()
+
 add_executable(rd_core_tests
     tests/test_core.cpp
 )

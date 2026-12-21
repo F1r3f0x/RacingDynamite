@@ -1,0 +1,92 @@
+"""Drive only a dedicated nested X server, using the native SDL executable."""
+import os
+from pathlib import Path
+import struct
+import subprocess
+import sys
+import tempfile
+import time
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / 'tools'))
+from port_smoke import display
+from port_memscan import UnixSocketMemBackend
+
+
+def play(folder, screen, ghost=None):
+    assert screen != os.environ.get('DISPLAY')
+    env = dict(os.environ, DISPLAY=screen, SDL_VIDEO_DRIVER='x11', SDL_RENDER_DRIVER='software')
+    path = folder / 'live.sock'
+    full = '--full-intro' in sys.argv and not ghost
+    args = [ROOT / 'port/build-san/racing_dynamite', '--debug-socket', path, '--ticks', '3600' if full else '1500']
+    if ghost:
+        args.extend(['--race-ghost', ghost])
+    with subprocess.Popen(args, env=env, text=True, stdout=subprocess.PIPE) as process:
+        def x(*args):
+            return subprocess.check_output(['xdotool', *args], env=env, text=True, timeout=4).strip()
+
+        try:
+            for _ in range(120):
+                if path.exists():
+                    break
+                assert process.poll() is None
+                time.sleep(.05)
+            window = x('search', '--onlyvisible', '--name', '^Racing Dynamite$').splitlines()[0]
+            x('windowfocus', window)
+            socket = UnixSocketMemBackend(path)
+            socket.sock.settimeout(4)
+
+            def read(addr):
+                return struct.unpack('<I', socket.read(addr, 4))[0]
+
+            assert read(0x50f070) == 8
+            if not ghost:
+                x('key', '--delay', '100', 'Return')
+                time.sleep(2)
+                assert read(0x50e778 + 28) == 320
+                if full:
+                    time.sleep(36)
+                else:
+                    x('key', '--delay', '100', 'Return')
+                    time.sleep(2)
+                for _ in range(3):
+                    x('key', '--delay', '100', 'Return')
+                    time.sleep(.25)
+            for _ in range(130):
+                if read(0x525e5c):
+                    break
+                time.sleep(.04)
+            assert read(0x525e5c) == 1
+            assert read(0x6192f0) == (1 if ghost else 6)
+            assert read(0x50ef60) and 2 <= read(0x50ef5c) <= 8
+            start = read(0x49373c)
+            x('keydown', 'Up')
+            time.sleep(8)
+            x('keyup', 'Up')
+            assert read(0x49373c) > start
+            if not ghost:
+                x('key', '--delay', '160', 'Escape')
+                assert read(0x494990) == 1
+                for key in ('Down', 'Down', 'Return', 'y'):
+                    x('key', '--delay', '160', key)
+                assert read(0x525e5c) == 0 and read(0x563c3c) == 1
+            socket.close()
+            x('key', 'alt+F4')
+            output, _ = process.communicate(timeout=5)
+            print(output.strip())
+            stats = dict(pair.split('=') for pair in output.split())
+            assert float(stats['peak_speed']) > 5
+            if full:
+                assert int(stats['intro_frames']) == 522
+            assert process.returncode == 0 and not path.exists()
+        finally:
+            if process.poll() is None:
+                process.terminate()
+
+
+if __name__ == '__main__':
+    with tempfile.TemporaryDirectory(dir=os.environ['RACING_BUILD_SCRATCH']) as tmp:
+        folder = Path(tmp)
+        with display(folder, 'xwayland') as screen:
+            play(folder, screen)
+            play(folder, screen, ROOT / 'build/ghosts/original/MOOSEJAW.GST')

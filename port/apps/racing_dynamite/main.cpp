@@ -1,0 +1,109 @@
+#include "headless_backend.hpp"
+#include "sdl_backend.hpp"
+#include <algorithm>
+#include <charconv>
+#include <cmath>
+#include <fstream>
+#include <iostream>
+
+namespace {
+int run(int argc, char** argv) {
+    std::filesystem::path assets = "build/port-assets", ghost, socket;
+    bool intro = true;
+    unsigned limit = 0;
+    for (int i = 1; i < argc; ++i) {
+        const std::string_view arg = argv[i];
+        if (arg == "--no-intro")
+            intro = false;
+        else if (arg == "--debug-socket" && i + 1 < argc)
+            socket = argv[++i];
+        else if (arg == "--assets" && i + 1 < argc)
+            assets = argv[++i];
+        else if (arg == "--race-ghost" && i + 1 < argc)
+            ghost = argv[++i];
+        else if (arg == "--ticks" && i + 1 < argc) {
+            const std::string_view value = argv[++i];
+            auto end = value.data() + value.size();
+            auto result = std::from_chars(value.data(), end, limit);
+            if (result.ec != std::errc{} || result.ptr != end || !limit) return 2;
+        } else {
+            std::cerr << "Usage: racing_dynamite [--debug-socket PATH] [--assets DIR] [--no-intro] "
+                         "[--race-ghost FILE] [--ticks N]\n";
+            return 2;
+        }
+    }
+    rd::sdl::Backend backend;
+    if (!backend.open()) throw std::runtime_error(SDL_GetError());
+    rd::headless::PosixCaseInsensitiveVfs files(assets / "data");
+    rd::headless::TocCdAudio cd;
+    if (!cd.load_toc_json(assets / "toc.json")) throw std::runtime_error("Cannot open music TOC");
+    rd::hal::NullNetworkTransport net;
+    rd::EngineContext ctx;
+    ctx.services.clock = &backend;
+    ctx.services.video = &backend;
+    ctx.services.audio = &backend;
+    ctx.services.input = &backend;
+    ctx.services.vfs = &files;
+    ctx.services.cd_audio = &cd;
+    ctx.services.automatic_music = true;
+    ctx.services.network = &net;
+    rd::Engine engine(ctx);
+    if (!engine.init()) throw std::runtime_error("Engine initialization failed");
+    ctx.intro.requested = intro && ghost.empty();
+    if (!ghost.empty()) {
+        std::ifstream file(ghost, std::ios::binary);
+        std::vector<rd::u8> bytes(rd::formats::kGstFileSize);
+        if (!file.read(reinterpret_cast<char*>(bytes.data()), bytes.size()) ||
+            file.peek() != std::char_traits<char>::eof() || !engine.start_trial(bytes))
+            throw std::runtime_error("Cannot start ghost trial " + ctx.world.load_error);
+    }
+    std::unique_ptr<rd::headless::DebugSocketServer> debug;
+    if (!socket.empty()) {
+        debug = std::make_unique<rd::headless::DebugSocketServer>(socket);
+        if (!debug->listen()) throw std::runtime_error("Cannot open debug socket");
+    }
+    unsigned ticks = 0;
+    int intro_frames = 0;
+    double peak_speed = 0;
+    while (!limit || ticks < limit) {
+        const auto start = SDL_GetTicksNS();
+        if (!engine.tick()) {
+            if (!backend.quit_requested() && !ctx.menu.exit_requested)
+                throw std::runtime_error("Frame failed " + ctx.world.load_error);
+            break;
+        }
+        backend.fill_audio(engine);
+        if (debug) debug->poll(ctx);
+        if (limit) {
+            intro_frames = std::max(intro_frames, ctx.intro.frame);
+            if (ctx.game.in_race && !ctx.world.physics.empty())
+                peak_speed = std::max(peak_speed, std::abs(ctx.world.physics[0].speed));
+        }
+        ++ticks;
+        const auto elapsed = SDL_GetTicksNS() - start;
+        if (elapsed < 16000000) SDL_DelayNS(16000000 - elapsed);
+    }
+    if (limit)
+        std::cout << "ticks=" << ticks << " menu=" << ctx.menu.active_page
+                  << " intro_frames=" << intro_frames << " peak_speed=" << peak_speed
+                  << " race=" << ctx.game.in_race << " track=" << ctx.cd.current_track << '\n';
+    engine.shutdown();
+    return 0;
+}
+} // namespace
+
+int main(int argc, char** argv) {
+    int result = 1;
+    try {
+        // Prefer the tested software path. Respect explicit SDL driver choices.
+        SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "x11,wayland");
+        SDL_SetHint(SDL_HINT_RENDER_DRIVER, "software");
+        if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_GAMEPAD))
+            throw std::runtime_error(SDL_GetError());
+        result = run(argc, argv);
+    } catch (const std::exception& error) {
+        std::cerr << error.what() << '\n';
+    }
+    SDL_Quit();
+    return result;
+}

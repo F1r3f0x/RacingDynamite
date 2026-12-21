@@ -1793,6 +1793,56 @@ python ../run-build-scratch.py -- sh -ec '
   - Debug Unix-domain socket for live side-by-side `port_memscan.py` comparison.
 - **Exit Gate**: End-to-end playable Linux game (intro `.CDP`, menus, SFX + Red Book CD music, Championship race, `.GST` ghosts, clean exit) compared side-by-side with `IGN_WIN.EXE` running via `cdemu`.
 
+#### Running the SDL3 game
+
+The native executable reads `build/port-assets/data`, `toc.json` and
+`music/` from the Phase 1 extraction. Use `--assets DIR` to change the
+root. Build with SDL3 available through pkg-config (tested on 3.4.22).
+CMake exposes the same target with `-DRD_BUILD_SDL3=ON`.
+
+```sh
+python ../run-build-scratch.py -- sh -ec '
+  python port/configure_ninja.py --cxx clang++
+  ninja -C port/build-san -j6 racing_dynamite rd_sdl_tests
+  SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy port/build-san/rd_sdl_tests
+  port/build-san/racing_dynamite
+'
+```
+
+The [backend](../port/backends/sdl3/sdl_backend.cpp) expands palette entries
+into a streaming RGBA texture. Both modes fill the same 4:3 rectangle with
+letterboxing on wider displays. The main thread keeps up to 2,048 stereo
+frames queued at 44.1 kHz so the audio device can consume music and effects
+without concurrent access to the engine. Keyboard input uses physical scan
+codes. The first two controllers supply X/Y and two buttons. Choose the
+control device in the player settings. The left stick uses a 4,096-unit
+dead zone. Menu navigation uses the keyboard.
+
+Use `--no-intro` to omit the six CDP clips, `--race-ghost FILE` to start a
+live GST trial or `--ticks N` to stop after a bounded run. For live inspection
+pass `--debug-socket PATH` with an unused path in a private directory, then
+run `uv run --frozen python tools/port_memscan.py --socket PATH snapshot --racers 0`.
+The socket exposes the existing scalar and surface fields. Separate reads
+can span frames. The portable racer objects have no Windows memory layout.
+
+The [native replay](../port/tests/replay_sdl.py) needs Wayland, Xwayland,
+xrandr, xdotool, audio output and the original MOOSEJAW.GST. It sends keys
+only to a separate X server. Run it from the checkout with
+
+```sh
+python ../run-build-scratch.py -- uv run --frozen python -B port/tests/replay_sdl.py --full-intro
+```
+
+The native run decoded all 522 intro frames, accelerated in the six-car
+Championship, paused and returned to the menu, then drove against the
+original ghost in a second session. Both sessions closed with Alt+F4.
+A concurrent original run with the CDEmu disc on Wine drive D reached the
+same six-car race state with advancing time after 9,035 ms. This checks
+milestones only. Per-frame and speaker output parity remain unverified.
+On this host the Wayland driver reported 503 leaked bytes at exit even
+with software rendering. The default prefers X11 with software rendering
+and falls back to Wayland. SDL driver environment variables take priority.
+
 ### Phase 9 — ARM64 (`aarch64-linux-gnu`) Cross-Build & Parity Certification
 - Cross-compile `port/` for `aarch64-linux-gnu` and replay the full Phase 1 flight-recorder trace and `.GST` ghost regression suite under `qemu-aarch64` (or ARM64 hardware).
 - **Exit Gate**: 100% `x86_64` <-> `ARM64` parity across all headless asset, rasterizer, mixer, CD TOC, race trace, and `.GST` ghost tests.

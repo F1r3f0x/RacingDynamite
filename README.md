@@ -2,6 +2,25 @@
 
 Racing Dynamite is a pure C port of the Windows version of *Ignition* (1997). The target is the original `IGN_WIN.EXE`, built for 32-bit x86. All **803/803** reconstructed game functions are now pure C (compiled with pinned VC4.2 and verified against the original executable), and the repo-wide symbol rename remediation is complete. Compiler instruction choices and code sizes may differ. Full end-to-end gameplay, display, audio, and multiplayer parity verification remains open.
 
+## Native Linux game
+
+With [the extracted assets and music](docs/portable_cpp_plan.md#running-the-sdl3-game)
+in `build/port-assets`, install SDL3, libsndfile, nlohmann_json, pkg-config,
+Clang and Ninja. From this checkout run
+
+```sh
+python ../run-build-scratch.py -- sh -ec '
+  python port/configure_ninja.py --cxx clang++
+  ninja -C port/build-san -j6 racing_dynamite
+  port/build-san/racing_dynamite
+'
+```
+
+Press Enter to confirm the language. Enter also skips the intro. Choose
+the default Championship, steer with the arrow keys, and use Escape to
+pause. Alt+F4 exits. Add `--race-ghost build/ghosts/original/MOOSEJAW.GST`
+to drive against a local recording.
+
 ## Project status
 
 | Area | Status | Notes |
@@ -109,7 +128,7 @@ for FLAC playback, WAV output and comparison with the original disc.
    - Only 9 write-only unread `ign_win.btz` default slots (`g_menuSettingSlot05, 15, 16, 22, 27, 28, 30, 31, 34`) and `unknown_4bf5bc` remain indexed in `menu_settings.h` (no runtime readers in `IGN_WIN.EXE`).
    - Keep `decomp/src/` clean and readable without altering verified VC4.2 `/O2` behavior (mindful of the ordering pins documented in [`docs/symbol_renames.md`](docs/symbol_renames.md#vc42-o2-ordering-pins)).
 3. **Cross-platform portability & future enhancements**
-   - Build an optional modern platform backend (e.g., native Linux / SDL2 audio, input, and display) while preserving the VC4.2 Windows pure C port as the verified behavioral reference.
+   - Compare the native SDL3 game with the VC4.2 Windows build across the remaining gameplay and rendering cases.
    - Keep any enhancements (higher resolutions, widescreen, bug fixes, modding support) strictly separate from faithful original-behavior mode.
 
 Historical planning notes live in [`docs/roadmap.md`](docs/roadmap.md) and [`docs/windows_playable_roadmap.md`](docs/windows_playable_roadmap.md).

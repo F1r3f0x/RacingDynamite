@@ -162,6 +162,20 @@ def write_ninja(build_dir, *, cxx, sanitizers=True, out_arch_flags=None):
     for src in CORE_SRCS + HEADLESS_SRCS + APP_SRCS + TEST_SRCS:
         lines.append(f'build {obj_name(src)}: cxx {PORT_ROOT}/{src}')
 
+    if not out_arch_flags and subprocess.call(['pkg-config', '--exists', 'sdl3 >= 3.2']) == 0:
+        sdl = ['backends/sdl3/sdl_backend.cpp', 'apps/racing_dynamite/main.cpp']
+        cflags = subprocess.check_output(['pkg-config', '--cflags', 'sdl3'], text=True).strip()
+        libs = subprocess.check_output(['pkg-config', '--libs', 'sdl3'], text=True).strip()
+        for src in sdl + ['tests/test_sdl.cpp']:
+            lines.append(f'build {obj_name(src)}: cxx {PORT_ROOT}/{src}')
+            lines.append(f'  cxxflags = $cxxflags -I{PORT_ROOT}/backends/sdl3 {cflags}')
+        tests = obj_name('tests/test_sdl.cpp')
+        lines.append(f'build rd_sdl_tests: link {tests} {obj_name(sdl[0])} librd_core.a')
+        lines.append(f'  ldflags = $ldflags {libs}')
+        objects = ' '.join(map(obj_name, sdl))
+        lines.append(f'build racing_dynamite: link {objects} librd_backend_headless.a librd_core.a')
+        lines.append(f'  ldflags = $ldflags {libs}')
+
     core_objs = ' '.join(obj_name(s) for s in CORE_SRCS)
     headless_objs = ' '.join(obj_name(s) for s in HEADLESS_SRCS)
     lines.append(f'build librd_core.a: ar {core_objs}')

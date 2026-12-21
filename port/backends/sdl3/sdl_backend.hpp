@@ -1,0 +1,47 @@
+#pragma once
+#include <SDL3/SDL.h>
+#include <deque>
+#include <rd/core/engine.hpp>
+
+namespace rd::sdl {
+class Backend final : public hal::IClock,
+                      public hal::IInputSource,
+                      public hal::IVideoOutput,
+                      public hal::IAudioOutput {
+  public:
+    Backend() = default;
+    Backend(const Backend&) = delete;
+    Backend& operator=(const Backend&) = delete;
+    ~Backend() override;
+    bool open();
+    u64 monotonic_ms() const noexcept override { return SDL_GetTicks(); }
+    u64 monotonic_ns() const noexcept override { return SDL_GetTicksNS(); }
+    bool set_mode(u32 width, u32 height) override;
+    void present(const hal::FrameView& frame) override;
+    void poll() override;
+    bool pop_key_event(hal::KeyEvent& event) override;
+    bool is_key_held(u8 scan) const noexcept override { return keys_[scan]; }
+    hal::AnalogAxes axes(u32 index) const noexcept override;
+    bool quit_requested() const noexcept override { return quit_; }
+    u32 sample_rate() const noexcept override { return 44100; }
+    void submit_pcm_s16(std::span<const i16> pcm) override;
+    void fill_audio(Engine& engine);
+
+  private:
+    SDL_Window* window_ = nullptr;
+    SDL_Renderer* renderer_ = nullptr;
+    SDL_Texture* texture_ = nullptr;
+    SDL_AudioStream* stream_ = nullptr;
+    u32 width_ = 0, height_ = 0;
+    bool quit_ = false;
+    std::array<bool, 256> keys_{};
+    std::deque<hal::KeyEvent> events_;
+    struct Device {
+        SDL_JoystickID id = 0;
+        SDL_Gamepad* pad = nullptr;
+        SDL_Joystick* stick = nullptr;
+        void close();
+    };
+    std::array<Device, 2> devices_{};
+};
+} // namespace rd::sdl

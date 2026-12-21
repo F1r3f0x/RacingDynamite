@@ -2,6 +2,8 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cerrno>
+#include <poll.h>
 #include <cstring>
 #include <fstream>
 #include <sstream>
@@ -183,8 +185,6 @@ bool DebugSocketServer::listen() {
     if (!socket_path_.parent_path().empty()) {
         std::filesystem::create_directories(socket_path_.parent_path(), ec);
     }
-    ::unlink(socket_path_.c_str());
-
     const int fd = ::socket(AF_UNIX, SOCK_STREAM, 0);
     if (fd < 0) return false;
 
@@ -249,57 +249,100 @@ void DebugSocketServer::sync_shadow(const EngineContext& ctx) {
     put_i32(kSurfVa + 0x28u, ctx.primary_surface.storage_kind);
 }
 
+std::string DebugSocketServer::reply(const std::string& line) {
+    if (line == "QUIT") return "BYE\n";
+    if (line == "SCAN_REGIONS") {
+        std::ostringstream os;
+        os << "REG " << std::hex << kShadowBase << ' ' << kShadowSize << "\nEND\n";
+        return os.str();
+    }
+    if (line.rfind("READ ", 0) != 0) return "ERR unknown-cmd\n";
+    std::istringstream iss(line.substr(5));
+    u32 va = 0, len = 0;
+    if (!(iss >> std::hex >> va >> std::dec >> len) || !len || len > kShadowSize ||
+        va < kShadowBase || va - kShadowBase > kShadowSize - len)
+        return "ERR out-of-range\n";
+    return "OK " + to_hex(std::span<const u8>(shadow_.data() + (va - kShadowBase), len)) + "\n";
+}
+
 bool DebugSocketServer::serve_one(const EngineContext& ctx) {
     if (listen_fd_ < 0) return false;
     const int client = ::accept(listen_fd_, nullptr, nullptr);
     if (client < 0) return false;
-
     sync_shadow(ctx);
-    std::string pending;
-    char buf[1024];
-    bool running = true;
-    while (running) {
-        const ssize_t n = ::recv(client, buf, sizeof(buf), 0);
-        if (n <= 0) break;
-        pending.append(buf, static_cast<std::size_t>(n));
-        std::size_t nl = 0;
-        while ((nl = pending.find('\n')) != std::string::npos) {
-            std::string line = pending.substr(0, nl);
-            pending.erase(0, nl + 1);
-            if (!line.empty() && line.back() == '\r') line.pop_back();
-
-            if (line == "QUIT") {
-                send_all(client, "BYE\n");
-                running = false;
-                break;
-            }
-            if (line == "SCAN_REGIONS") {
-                std::ostringstream os;
-                os << "REG " << std::hex << kShadowBase << ' ' << kShadowSize << "\nEND\n";
-                send_all(client, os.str());
-                continue;
-            }
-            if (line.rfind("READ ", 0) == 0) {
-                std::istringstream iss(line.substr(5));
-                u32 va = 0;
-                u32 len = 0;
-                if (!(iss >> std::hex >> va >> std::dec >> len) || len == 0 ||
-                    va < kShadowBase || va - kShadowBase + len > kShadowSize) {
-                    send_all(client, "ERR out-of-range\n");
-                    continue;
-                }
-                const auto span = std::span<const u8>(shadow_.data() + (va - kShadowBase), len);
-                send_all(client, "OK " + to_hex(span) + "\n");
-                continue;
-            }
-            send_all(client, "ERR unknown-cmd\n");
+    std::string line;
+    char ch;
+    while (::recv(client, &ch, 1, 0) == 1 && line.size() < 1024) {
+        if (ch == '\r') continue;
+        if (ch != '\n') {
+            line += ch;
+            continue;
         }
+        if (!send_all(client, reply(line)) || line == "QUIT") break;
+        line.clear();
     }
     ::close(client);
     return true;
 }
 
+// One snapshot per group of commands. A stalled reader cannot stop gameplay.
+void DebugSocketServer::poll(const EngineContext& ctx) {
+    if (client_ < 0) {
+        pollfd listener{listen_fd_, POLLIN, 0};
+        if (::poll(&listener, 1, 0) <= 0 || !(listener.revents & POLLIN)) return;
+        client_ = ::accept(listen_fd_, nullptr, nullptr);
+        if (client_ < 0) return;
+        incoming_.clear();
+        outgoing_.clear();
+        sent_ = 0;
+        quitting_ = false;
+    }
+    auto disconnect = [&] {
+        ::close(client_);
+        client_ = -1;
+    };
+    if (outgoing_.empty()) {
+        char bytes[1024];
+        if (incoming_.find('\n') == std::string::npos) {
+            const auto n = ::recv(client_, bytes, sizeof(bytes), MSG_DONTWAIT);
+            if (n < 0 && (errno == EAGAIN || errno == EINTR)) return;
+            if (n <= 0) return disconnect();
+            incoming_.append(bytes, n);
+        }
+        auto end = incoming_.find('\n');
+        if (end == std::string::npos) {
+            if (incoming_.size() >= sizeof(bytes)) disconnect();
+            return;
+        }
+        sync_shadow(ctx);
+        while (end != std::string::npos && outgoing_.size() < 65536) {
+            auto line = incoming_.substr(0, end);
+            incoming_.erase(0, end + 1);
+            if (!line.empty() && line.back() == '\r') line.pop_back();
+            outgoing_ += reply(line);
+            if (line == "QUIT") {
+                quitting_ = true;
+                break;
+            }
+            end = incoming_.find('\n');
+        }
+    }
+    const auto n = ::send(client_, outgoing_.data()+sent_, outgoing_.size()-sent_, MSG_NOSIGNAL | MSG_DONTWAIT);
+    if (n < 0 && (errno == EAGAIN || errno == EINTR)) return;
+    if (n <= 0) return disconnect();
+    sent_ += n;
+    if (sent_ == outgoing_.size()) {
+        outgoing_.clear();
+        sent_ = 0;
+        if (quitting_) disconnect();
+    }
+}
+
 void DebugSocketServer::close() {
+    if (client_ >= 0) {
+        ::close(client_);
+        client_ = -1;
+    }
     if (listen_fd_ >= 0) {
         ::close(listen_fd_);
         listen_fd_ = -1;

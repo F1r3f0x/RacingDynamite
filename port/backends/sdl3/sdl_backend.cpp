@@ -1,0 +1,161 @@
+#include "sdl_backend.hpp"
+#include <algorithm>
+#include <cmath>
+#include <stdexcept>
+
+namespace rd::sdl {
+namespace {
+void require(bool ok) {
+    if (!ok) throw std::runtime_error(SDL_GetError());
+}
+// SDL uses USB key positions. The game saves DirectInput scan codes.
+u8 scan(SDL_Scancode key) {
+    static constexpr u8 codes[] = {
+        0,   0,  0,  0,  30,  48, 46, 32,  18, 33,  34,  35,  23,  36,  37,  38,  50,  49,  24,  25,  16,
+        19,  31, 20, 22, 47,  17, 45, 21,  44, 2,   3,   4,   5,   6,   7,   8,   9,   10,  11,  28,  1,
+        14,  15, 57, 12, 13,  26, 27, 43,  43, 39,  40,  41,  51,  52,  53,  58,  59,  60,  61,  62,  63,
+        64,  65, 66, 67, 68,  87, 88, 183, 70, 197, 210, 199, 201, 211, 207, 209, 205, 203, 208, 200, 69,
+        181, 55, 74, 78, 156, 79, 80, 81,  75, 76,  77,  71,  72,  73,  82,  83,  86,  221};
+    static constexpr u8 modifiers[] = {29, 42, 56, 219, 157, 54, 184, 220};
+    if (key >= SDL_SCANCODE_LCTRL && key <= SDL_SCANCODE_RGUI) return modifiers[key - SDL_SCANCODE_LCTRL];
+    return unsigned(key) < std::size(codes) ? codes[key] : 0;
+}
+} // namespace
+
+void Backend::Device::close() {
+    if (pad)
+        SDL_CloseGamepad(pad);
+    else if (stick)
+        SDL_CloseJoystick(stick);
+    *this = {};
+}
+
+Backend::~Backend() {
+    for (auto& d : devices_)
+        d.close();
+    if (stream_) SDL_DestroyAudioStream(stream_);
+    if (texture_) SDL_DestroyTexture(texture_);
+    if (renderer_) SDL_DestroyRenderer(renderer_);
+    if (window_) SDL_DestroyWindow(window_);
+}
+
+bool Backend::open() {
+    if (!SDL_CreateWindowAndRenderer("Racing Dynamite", 960, 720, SDL_WINDOW_RESIZABLE, &window_,
+                                     &renderer_) ||
+        !SDL_SetRenderLogicalPresentation(renderer_, 640, 480, SDL_LOGICAL_PRESENTATION_LETTERBOX))
+        return false;
+    const SDL_AudioSpec spec{SDL_AUDIO_S16, 2, int(sample_rate())};
+    stream_ = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, nullptr, nullptr);
+    return stream_ && SDL_ResumeAudioStreamDevice(stream_);
+}
+
+bool Backend::set_mode(u32 width, u32 height) {
+    if (texture_ && width == width_ && height == height_) return true;
+    if (texture_) SDL_DestroyTexture(texture_);
+    width_ = width;
+    height_ = height;
+    texture_ =
+        SDL_CreateTexture(renderer_, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STREAMING, width, height);
+    return texture_ && SDL_SetTextureScaleMode(texture_, SDL_SCALEMODE_NEAREST);
+}
+
+void Backend::present(const hal::FrameView& frame) {
+    if (!frame.palette || frame.pitch_bytes < frame.width ||
+        frame.pixels.size() < size_t(frame.pitch_bytes) * frame.height)
+        throw std::runtime_error("Invalid indexed frame");
+    require(set_mode(frame.width, frame.height));
+    std::array<SDL_Color, 256> colors;
+    for (size_t i = 0; i < colors.size(); ++i) {
+        auto c = (*frame.palette)[i];
+        colors[i] = {c.r, c.g, c.b, 255};
+    }
+    void* pixels;
+    int pitch;
+    require(SDL_LockTexture(texture_, nullptr, &pixels, &pitch));
+    for (u32 y = 0; y < height_; ++y) {
+        auto* row = reinterpret_cast<SDL_Color*>(static_cast<u8*>(pixels) + size_t(y) * pitch);
+        for (u32 x = 0; x < width_; ++x)
+            row[x] = colors[frame.pixels[size_t(y) * frame.pitch_bytes + x]];
+    }
+    SDL_UnlockTexture(texture_);
+    require(SDL_RenderClear(renderer_));
+    require(SDL_RenderTexture(renderer_, texture_, nullptr, nullptr));
+    require(SDL_RenderPresent(renderer_));
+}
+
+void Backend::poll() {
+    auto change = [&](u8 code, bool down) {
+        if (!code || keys_[code] == down) return;
+        keys_[code] = down;
+        events_.push_back({code, down});
+    };
+    SDL_Event e;
+    while (SDL_PollEvent(&e)) {
+        switch (e.type) {
+        case SDL_EVENT_QUIT:
+        case SDL_EVENT_WINDOW_CLOSE_REQUESTED: quit_ = true; break;
+        case SDL_EVENT_KEY_DOWN:
+        case SDL_EVENT_KEY_UP:
+            if (e.key.down && e.key.scancode == SDL_SCANCODE_F4 && (e.key.mod & SDL_KMOD_ALT)) quit_ = true;
+            if (!e.key.repeat) change(scan(e.key.scancode), e.key.down);
+            break;
+        case SDL_EVENT_WINDOW_FOCUS_LOST:
+            for (unsigned i = 1; i < keys_.size(); ++i)
+                change(u8(i), false);
+            break;
+        case SDL_EVENT_JOYSTICK_ADDED:
+            for (auto& d : devices_) {
+                if (d.id) continue;
+                auto id = e.jdevice.which;
+                if (SDL_IsGamepad(id)) d.pad = SDL_OpenGamepad(id);
+                if (!d.pad) d.stick = SDL_OpenJoystick(id);
+                if (d.pad || d.stick) d.id = id;
+                break;
+            }
+            break;
+        case SDL_EVENT_JOYSTICK_REMOVED:
+            for (auto& d : devices_)
+                if (d.id == e.jdevice.which) d.close();
+            break;
+        }
+    }
+}
+
+bool Backend::pop_key_event(hal::KeyEvent& event) {
+    if (events_.empty()) return false;
+    event = events_.front();
+    events_.pop_front();
+    return true;
+}
+
+hal::AnalogAxes Backend::axes(u32 index) const noexcept {
+    if (index >= devices_.size() || !devices_[index].id) return {};
+    const auto& d = devices_[index];
+    auto axis = [&](int i) {
+        int raw = d.pad ? SDL_GetGamepadAxis(d.pad, SDL_GamepadAxis(i)) : SDL_GetJoystickAxis(d.stick, i);
+        return std::abs(raw) < 4096 ? 0.f : raw / (raw < 0 ? 32768.f : 32767.f);
+    };
+    auto button = [&](int i) {
+        return d.pad ? SDL_GetGamepadButton(d.pad, SDL_GamepadButton(i))
+                     : SDL_GetJoystickButton(d.stick, i);
+    };
+    float y = axis(1);
+    return {axis(0), std::max(0.f, -y), std::max(0.f, y), u32(button(0)) | (u32(button(1)) << 1)};
+}
+
+void Backend::submit_pcm_s16(std::span<const i16> pcm) {
+    require(SDL_PutAudioStreamData(stream_, pcm.data(), int(pcm.size_bytes())));
+}
+
+void Backend::fill_audio(Engine& engine) {
+    // Keep the mutable mixer and CD decoder on the simulation thread.
+    const auto queued = SDL_GetAudioStreamQueued(stream_);
+    require(queued >= 0);
+    std::array<i16, 4096> samples;
+    const int missing = int(samples.size()) - queued / int(sizeof(i16));
+    if (missing < 2) return;
+    auto pcm = std::span(samples).first(missing & ~1);
+    engine.mix_audio(pcm);
+    submit_pcm_s16(pcm);
+}
+} // namespace rd::sdl

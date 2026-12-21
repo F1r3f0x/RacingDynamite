@@ -150,6 +150,7 @@ public:
     bool listen();
     // Accept and serve exactly one client session until QUIT or disconnect.
     bool serve_one(const EngineContext& ctx);
+    void poll(const EngineContext& ctx);
     void close();
 
 private:
@@ -157,7 +158,11 @@ private:
     void write_shadow_val(u32 va, const void* src, std::size_t len);
 
     std::filesystem::path socket_path_;
-    int listen_fd_ = -1;
+    std::string reply(const std::string& line);
+    int listen_fd_ = -1, client_ = -1;
+    std::string incoming_, outgoing_;
+    size_t sent_ = 0;
+    bool quitting_ = false;
     std::vector<u8> shadow_;
 };
 
