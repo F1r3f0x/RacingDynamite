@@ -8,7 +8,24 @@ to inspect. An address mention is a search hint only. Neither counts as a pass.
 A missing helper means no equivalent was found in its subsystem. It may be
 unused in ordinary play. Confirm reachability before treating it as a player
 defect. For absent functions the review location is where integration belongs.
-Test names resolve to `port/tests/replay_NAME.py`.
+Test names resolve to `port/tests/replay_NAME.py`. Names ending in `.cpp`
+are native test files in `port/tests/`. A related test exercises the
+subsystem and may cover only a subset of each routine.
+
+## Foundation and asset handling
+
+[Memory pools](../port/core/src/foundation/memory_pool.cpp) implement a
+single callback pass. Windows can register a second pass and has a dedicated
+fatal allocation path. The [file service](../port/core/src/foundation/vfs_file.cpp)
+reads complete files through the virtual filesystem. Native profile replacement
+and ghost removal use application-specific file operations. The general Windows
+rename and delete services have no corresponding file-service methods.
+
+[3DS and text mesh parsing](../port/core/src/formats/menu_3d_formats.cpp)
+has synthetic coverage. Resource-list parsing, allocation and texture teardown
+in the Windows chunk loader still need a consumer audit. The vector tests
+exercise the math behind lighting. Image-level lightmap output remains
+unverified.
 
 ## What the native build uses
 
