@@ -773,8 +773,8 @@ height and both tilt angles at 117 poses near sections 83 and 84. There
 are 89 inner passes, including 31 that change the material list. In these
 cases the Windows lateral tilt uses a fixed track width while longitudinal
 tilt uses the speed-scaled wheelbase. This differs from the C transcription
-that scales both spans. The test covers valid surface hits. Wreck and
-reset behavior after leaving the road remains open.
+that scales both spans. The test covers valid surface hits. See [wreck recovery](#wreck-recovery)
+for the outer wheel checks.
 
 ```sh
 python ../run-build-scratch.py -- sh -ec '
@@ -887,8 +887,8 @@ During a spin, the chase camera holds its pitch target. The car follows
 the spin angle directly. After step 80 the roll resets and normal body
 smoothing resumes. The emitter clock runs separately from the physics
 steps. The port renders smoke and consumes the random samples for sparks
-and debris to keep weather and driver decisions in sequence. Sparks,
-debris, lightning strikes and the other wreck types remain open.
+and debris to keep weather and driver decisions in sequence. Scenery sparks,
+spin debris, lightning strikes and other wreck triggers remain open.
 
 The [hazard comparison](../port/tests/replay_hazards.py) checks 180
 emitter timers, phases and random states against Windows and compares
@@ -906,6 +906,40 @@ timing, visibility, audio or frame parity.
 python ../run-build-scratch.py -- sh -ec '
   ninja -C port/build-san rd_scene_tests rd_dynamics_tests
   uv run --frozen python -B port/tests/replay_hazards.py
+'
+```
+
+#### Wreck recovery
+
+The [recovery routine](../port/core/src/race/recovery.cpp) starts a wreck
+when all four outer wheels miss the ground or when all four report materials
+above 40 for six consecutive grounded physics steps. The return takes 80
+particle updates and waits at the last step if another car occupies the
+landing area. A separate height check above 1800 resets the car directly.
+The target uses the mean of road triangle corners two nodes ahead. Missing
+alternate entries use the corresponding forward node to avoid a negative
+index. That fallback has not been compared with Windows.
+
+The [Windows comparison](../port/tests/replay_recovery.py) checks 81
+isolated updates including one blocked return. It compares age, reset
+flag, random state, particle count, car pose and camera offset. A separate
+USA scene test runs the entire particle pool, checks 15 fragments, a flare
+and ten orbiting sprites, then verifies vehicle restoration and expiry.
+The full races below use AI for the local driver. All seven single races
+reached results after three laps, with one reset in USA and two in CARIB.
+The Canada championship opener finished fourth at tick 11364. These runs
+check completion independently of Windows race timing.
+
+```sh
+python ../run-build-scratch.py -- sh -ec '
+  python port/configure_ninja.py --cxx clang++
+  ninja -C port/build-san -j6 rd_scene_tests rd_camera_tests
+  export UBSAN_OPTIONS=halt_on_error=1
+  uv run --frozen python -B port/tests/replay_recovery.py
+  for track in 0 1 2 3 4 5 6; do
+    port/build-san/rd_camera_tests --finish-race "$track"
+  done
+  port/build-san/rd_camera_tests --finish-race
 '
 ```
 

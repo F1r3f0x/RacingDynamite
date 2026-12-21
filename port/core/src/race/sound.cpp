@@ -93,6 +93,9 @@ double RaceWorldState::attenuation(double x, double z, double primary_scale, dou
 
 void RaceWorldState::update_sounds(audio::AudioEngine& mixer) {
     if (sounds.cars.empty()) return;
+    for (auto [x,z] : sounds.debris_sounds)
+        mixer.play(sounds.collisions[8], {int(16384 * attenuation(x,z,.8,.8)), 22000});
+    sounds.debris_sounds.clear();
     auto effect = [&](std::size_t i, const RaceSounds::Sample& sample, int volume) {
         auto source = physics[i].rear_point;
         double gain = attenuation(int(source[0]), int(source[1]), .8, .8);
@@ -101,6 +104,14 @@ void RaceWorldState::update_sounds(audio::AudioEngine& mixer) {
     for (std::size_t i = 0; i < racers.size(); ++i) {
         const auto& r = racers[i];
         auto& car = sounds.cars[i];
+        if (r.wreck_sound) {
+            effect(i, sounds.collisions[4], 0xe000);
+            racers[i].wreck_sound = false;
+        }
+        if (r.return_sound) {
+            effect(i, sounds.misc[3], 0xe000);
+            racers[i].return_sound = false;
+        }
         if (r.bounce_sound) {
             if (sounds.environment.size() > 8) {
                 const auto gain = attenuation(int(r.pos_x), int(r.pos_z), .8, .8);

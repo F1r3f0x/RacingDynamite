@@ -279,7 +279,7 @@ bool RaceWorldState::step_drivers(gfx::LisaSystem& lisa, const input::InputState
         timing.physics_accumulator -= .5;
         ++timing.physics_steps;
         for (std::size_t i = 0; i < racers.size(); ++i) {
-            if (racers[i].eliminated) continue;
+            if (racers[i].wrecked || racers[i].reset_to_road) continue;
             if (!sample_wheels(lisa, i)) {
                 load_error = "wheel surface query";
                 return false;
@@ -290,6 +290,7 @@ bool RaceWorldState::step_drivers(gfx::LisaSystem& lisa, const input::InputState
             auto& p = physics[i];
             const bool was_half = p.half_footprint;
             const auto previous_ground = r.ground_y;
+            if (check_wreck(i)) continue;
             if (!update_contact(lisa, i)) {
                 load_error = "inner wheel surface query";
                 return false;
@@ -326,7 +327,7 @@ bool RaceWorldState::step_drivers(gfx::LisaSystem& lisa, const input::InputState
         // Each second substep applies cached controls to all computer drivers.
         // Only the driver at the rotating cursor samples a new racing line.
         auto dispatch_ai = [&](std::size_t i) {
-            if (players[i].controller_kind != 1 || timing.physics_steps % 2 ||
+            if (racers[i].wrecked || racers[i].reset_to_road || players[i].controller_kind != 1 || timing.physics_steps % 2 ||
                 racers[i].has_quit_or_finished)
                 return true;
             if ((timing.countdown < 0 || timing.countdown > 170) &&
@@ -346,7 +347,7 @@ bool RaceWorldState::step_drivers(gfx::LisaSystem& lisa, const input::InputState
         for (std::size_t i = 0; i < racers.size(); ++i) {
             auto& r = racers[i];
             auto& p = physics[i];
-            if (p.check_wall && !r.has_quit_or_finished && !r.wrecked) {
+            if (p.check_wall && !r.has_quit_or_finished && !r.wrecked && !r.reset_to_road) {
                 if (std::abs(r.pos_x - p.edge_x) >= 150 || std::abs(r.pos_z - p.edge_z) >= 150) {
                     const auto section = r.road_section_index;
                     const auto step = section < 0 ? 0u - u32(section) : u32(section);
@@ -369,7 +370,7 @@ bool RaceWorldState::step_drivers(gfx::LisaSystem& lisa, const input::InputState
                 }
                 p.collide_walls();
             }
-            if (racers[i].has_quit_or_finished) continue;
+            if (racers[i].has_quit_or_finished || racers[i].wrecked || racers[i].reset_to_road) continue;
             const auto& model = models.at(players[i].car_model_id);
             advance(racers[i], physics[i], std::abs(double(model.wheels[0].offset_x)),
                     std::abs(double(model.wheels[2].offset_x)));
@@ -386,7 +387,11 @@ bool RaceWorldState::step_drivers(gfx::LisaSystem& lisa, const input::InputState
     }
     // Game_Update dispatches local controls once after all physics substeps.
     for (std::size_t i = 0; i < racers.size(); ++i) {
-        if (racers[i].has_quit_or_finished) continue;
+        if (racers[i].has_quit_or_finished || racers[i].wrecked || racers[i].reset_to_road) continue;
+        if (racers[i].pos_y > 1800 && !reset_vehicle(lisa, i)) {
+            load_error = "vehicle height reset";
+            return false;
+        }
         if (!move_vehicle(lisa, i)) return false;
         wheel_particles(i);
         racers[i].ease_body_angles();

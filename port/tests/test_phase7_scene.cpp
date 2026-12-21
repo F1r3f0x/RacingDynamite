@@ -11,7 +11,7 @@ namespace {
 void check(bool ok, std::source_location here = std::source_location::current()) {
     if (!ok) throw std::runtime_error("scene check failed at line " + std::to_string(here.line()));
 }
-enum class Output { none, scene, rays, wheels, attachment, crush, hazards, footprints, smoke, landing, dirt, exhaust, contact };
+enum class Output { none, scene, rays, wheels, attachment, crush, hazards, footprints, smoke, landing, dirt, exhaust, contact, recovery };
 void run(hal::IFileSystem& fs, int index, int detail, Output output = Output::none) {
     const bool dump = output == Output::scene;
     constexpr std::string_view names[] = {"CANADA",  "USA",     "CARIB", "BRAZIL",
@@ -84,6 +84,89 @@ void run(hal::IFileSystem& fs, int index, int detail, Output output = Output::no
         check(s.weather.active[0] == ((index == 0 && section >= 46 && section <= 119) ||
                                       (index == 4 && std::abs(section) >= 29 && std::abs(section) <= 99) ||
                                       (index == 1 && std::abs(section) >= 1 && std::abs(section) <= 29)));
+    }
+    if (output == Output::recovery) {
+        auto& r = w.racers[0];
+        auto& car = s.vehicles[0];
+        auto& wheels = w.wheel_surfaces[0];
+        for (auto& wheel : wheels)
+            wheel.hit.material = 90;
+        r.airborne = 1;
+        for (int n = 0; n < 7; ++n)
+            check(!w.check_wreck(0));
+        r.airborne = 0;
+        for (int n = 0; n < 5; ++n)
+            check(!w.check_wreck(0));
+        wheels[1].hit.material = 40;
+        check(!w.check_wreck(0) && r.offroad_ticks == 0);
+        wheels[1].hit.material = 90;
+        for (int n = 0; n < 5; ++n)
+            check(!w.check_wreck(0));
+        check(w.check_wreck(0) && r.wrecked);
+        auto wreck = s.particle_pool[0];
+        check(wreck.kind == RaceParticle::Kind::wreck && wreck.lifetime == 80);
+        // Exercise the whole pool on the real track before substituting the fixture mesh.
+        r.road_section_index = 87;
+        auto visible = [&](RaceParticle::Kind kind) {
+            int count = 0;
+            for (std::size_t i = 0; i < s.particle_pool.size(); ++i) {
+                const auto& part = s.particle_pool[i];
+                if (part.lifetime && part.kind == kind && s.scenery_particles[i].runtime_state) ++count;
+            }
+            return count;
+        };
+        for (int tick = 0; tick < 160; ++tick) {
+            check(w.advance_particles(lisa));
+            if (tick == 0) {
+                check(visible(RaceParticle::Kind::debris) == 15);
+                check(visible(RaceParticle::Kind::flare) == 1);
+            }
+            if (tick == 60) check(visible(RaceParticle::Kind::orbit) == 10);
+            if (tick == 79) {
+                check(!r.wrecked && r.reset_to_road && car.body.runtime_state);
+                check(w.reset_vehicle(lisa, 0) && !r.reset_to_road && r.recoveries == 1);
+            }
+        }
+        for (const auto& object : s.scenery_particles)
+            check(!object.runtime_state);
+        r.wrecked = true;
+        // Isolate the parent update using the same two-face placement as the Windows fixture.
+        t.sequence[3].forward = {1, 1.25};
+        t.placements.objects[1] = {0, 0, -25500, 20, -25300};
+        std::vector<u8> mesh(132);
+        BinaryWriter out(mesh);
+        for (int n : {3, 2, 1, 6, 3, 4, 9, 6, 7, 12, 9, 0x27ffff, 0, 1, 2, 0, 0, 0, 0, 0, 0, 0, 0x280000})
+            check(out.write_i32_le(n));
+        t.meshes = std::move(mesh);
+        r.road_section_index = 1;
+        r.pos_x = -99.75;
+        r.pos_y = 20.125;
+        r.pos_z = 718.875;
+        r.yaw = -.5;
+        wreck.position = {-3100, 101, 5010};
+        std::cout.precision(17);
+        for (int tick = 0; tick <= 80; ++tick) {
+            const bool blocked = tick == 79;
+            w.racers[1].pos_x = blocked ? 104 : 500;
+            w.racers[1].pos_y = 260;
+            w.racers[1].pos_z = 306;
+            w.ai_random = 5000;
+            s.particle_pool.fill({});
+            check(w.advance_wreck(lisa, wreck));
+            check(r.turbo_charge == 100 && r.turbo_active == 0);
+            check(car.body.runtime_state == int(tick == 80) &&
+                  car.shadow.runtime_state == car.body.runtime_state);
+            for (auto& wheel : car.wheels)
+                check(wheel.runtime_state == car.body.runtime_state);
+            check(car.projection.runtime_state == car.body.runtime_state);
+            const auto emitted = std::count_if(s.particle_pool.begin(), s.particle_pool.end(),
+                                               [](const auto& part) { return part.lifetime != 0; });
+            std::cout << wreck.age << ' ' << r.reset_to_road << ' ' << w.ai_random << ' ' << emitted << ' '
+                      << r.pos_x << ' ' << r.pos_y << ' ' << r.pos_z << ' ' << r.yaw << ' '
+                      << w.cameras[0].height_offset << '\n';
+        }
+        check(!r.wrecked && r.reset_to_road && !wreck.lifetime);
+        return;
     }
     if (output == Output::contact) {
         auto& r = w.racers[0];
@@ -557,7 +640,8 @@ int main(int argc, char** argv) {
         int index = std::stoi(argv[1]);
         check(index >= 0 && index < 7);
         const std::string_view mode(argv[2]);
-        if (mode == "--contact") run(fs, index, 1, Output::contact);
+        if (mode == "--recovery") run(fs, index, 1, Output::recovery);
+        else if (mode == "--contact") run(fs, index, 1, Output::contact);
         else if (mode == "--exhaust") run(fs, index, 1, Output::exhaust);
         else if (mode == "--dirt") run(fs, index, 1, Output::dirt);
         else if (mode == "--landing") run(fs, index, 1, Output::landing);

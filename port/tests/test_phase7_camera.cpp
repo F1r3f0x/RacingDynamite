@@ -584,7 +584,16 @@ int main(int argc, char** argv) {
         results();
         trial_results();
     }
-    if (argc == 2 && std::string_view(argv[1]) == "--finish-race") {
+    if ((argc == 2 || argc == 3) && std::string_view(argv[1]) == "--finish-race") {
+        const bool single = argc == 3;
+        const int track = single ? std::stoi(argv[2]) : 0;
+        check(track >= 0 && track < 7);
+        std::vector<u8> taps{28, 28, 28, 28};
+        if (single) {
+            taps = {28, 28, 208, 28, 205, 28};
+            taps.insert(taps.end(), track, 208);
+            taps.push_back(28);
+        }
         headless::FixedStepClock clock(16);
         headless::HeadlessInputSource input;
         headless::PosixCaseInsensitiveVfs files("build/port-assets/data");
@@ -597,11 +606,11 @@ int main(int argc, char** argv) {
         // Use the same AI as the opponents to drive the local car. Leave
         // the normal three-lap gates, timing, collisions and results active.
         bool saw_dust = false, saw_dirt = false, saw_burst = false;
-        for (int tick = 0; tick < 19000; ++tick) {
-            if (tick < 8) input.push_key({28, tick % 2 == 0});
+        for (int tick = 0; tick < (single ? 25000 : 19000); ++tick) {
+            if (tick < int(taps.size()) * 2) input.push_key({taps[tick / 2], tick % 2 == 0});
             check(game.tick());
             if (ctx.game.race_load_stage == 1) ctx.world.players.at(0).controller_kind = 1;
-            if (!saw_dust || !saw_dirt || !saw_burst) {
+            if (!single && (!saw_dust || !saw_dirt || !saw_burst)) {
                 const auto& scene = ctx.world.scene;
                 for (std::size_t i = 0; i < scene.particle_pool.size(); ++i) {
                     const auto& puff = scene.particle_pool[i];
@@ -612,11 +621,13 @@ int main(int argc, char** argv) {
                 }
             }
             if (ctx.world.results.page) {
-                check(saw_dust && saw_dirt && saw_burst);
+                if (!single) check(saw_dust && saw_dirt && saw_burst);
+                check(ctx.world.track.index == track && ctx.world.settings.game_mode == int(single));
                 auto& player = ctx.world.racers[0];
                 check(player.completed_laps == 3 && player.finish_position > 0);
                 check(ctx.world.timing.finish >= 120 && ctx.world.results.page == 1);
-                std::cout << "Local AI completed three laps at rank " << player.finish_position
+                std::cout << ctx.world.track.name << " after " << player.recoveries << " resets. "
+                          << "Local AI completed three laps at rank " << player.finish_position
                           << " and reached results at tick " << tick << '\n';
                 return 0;
             }

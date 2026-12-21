@@ -59,7 +59,9 @@ struct RacerState {
     i32 start_signal = 0, road_mode = 0;
     int crushed_ticks = 0;
     int spin_ticks = 0;
-    bool bounce_sound = false;
+    bool bounce_sound = false, wreck_sound = false, return_sound = false;
+    int offroad_ticks = 0, recoveries = 0;
+    std::array<double, 4> wreck_origin{};
     bool follow_finished = false, wrecked = false, rolling = false;
     f64 turbo_charge = 0.0;
     f64 motion_heading = 0;
@@ -371,7 +373,8 @@ struct RaceWeather {
 };
 
 struct RaceParticle {
-    enum class Kind { smoke, dirt };
+    enum class Kind { smoke, dirt, wreck, flare, debris, orbit };
+    std::size_t racer = 0;
     Kind kind = Kind::smoke;
     std::array<i32, 3> rotation{}, spin{}; // Fixed point for dirt, descriptor angles for smoke.
     std::array<i32, 3> vertex{};
@@ -467,6 +470,7 @@ struct RaceSounds {
     std::array<Sample, 6> misc{};
     std::array<Sample, 16> boost{};
     std::array<Sample, 10> collisions{};
+    std::vector<std::array<i32, 2>> debris_sounds;
     int beep = 0;
     u32 ghost_voice = 0;
     std::array<u32, 2> weather{};
@@ -530,6 +534,10 @@ struct RaceWorldState {
     double random_unit();
     bool update_emitters(gfx::LisaSystem& lisa);
     bool advance_particles(gfx::LisaSystem& lisa);
+    bool check_wreck(std::size_t index);
+    bool advance_wreck(gfx::LisaSystem& lisa, RaceParticle& wreck);
+    bool reset_vehicle(gfx::LisaSystem& lisa, std::size_t index);
+    bool advance_debris(gfx::LisaSystem& lisa, std::size_t slot);
     void exhaust_particles(std::size_t index);
     void turbo_particles(std::size_t index);
     void wheel_particles(std::size_t index);

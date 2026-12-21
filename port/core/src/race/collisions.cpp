@@ -157,7 +157,7 @@ bool RacerPhysics::collide_walls() {
 // exchanges momentum, then the flattened car skips further pair contacts.
 void RaceWorldState::collide_cars() {
     auto excluded = [](const RacerState& r) {
-        return r.has_quit_or_finished || r.wrecked || r.rolling || r.crushed_ticks;
+        return r.has_quit_or_finished || r.reset_to_road || r.wrecked || r.rolling || r.crushed_ticks;
     };
     for (std::size_t i = 0; i < racers.size(); ++i) {
         auto& a = racers[i];

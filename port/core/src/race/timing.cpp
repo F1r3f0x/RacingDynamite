@@ -155,6 +155,7 @@ int RaceWorldState::update_elimination() {
     if (victim < 0 || racers[victim].eliminated) return -1;
     auto& out = racers[victim];
     out.eliminated = true;
+    out.reset_to_road = false;
     out.wrecked = true;
     out.has_quit_or_finished = 1;
     out.finish_position = out.current_standing_rank;

@@ -4,14 +4,16 @@
 
 namespace rd {
 // Race_PublishSceneryParticle admits nearby sprites from either viewport.
-// At capacity, smoke (priority 5) replaces the first dirt particle (priority 2).
+// At capacity, replace the first particle with the lowest strictly lower priority.
 bool RaceWorldState::publish_particle(const RaceParticle& p) {
     if (racers.empty()) return false;
     auto near = [&](const RacerState& r, int radius) {
         return std::abs(p.position[0] / 1024 - i32(r.pos_x)) < radius &&
                std::abs(p.position[2] / 1024 - i32(r.pos_z)) < radius;
     };
-    if (timing.finish < 120 && !pause.prompt && !near(racers.at(results.leader), 3500) &&
+    using Kind = RaceParticle::Kind;
+    if ((p.kind == Kind::smoke || p.kind == Kind::dirt) && timing.finish < 120 && !pause.prompt &&
+        !near(racers.at(results.leader), 3500) &&
         !(settings.game_splitscreen && racers.size() > 1 && near(racers[1], 2500)))
         return false;
     for (auto& slot : scene.particle_pool)
@@ -19,14 +21,21 @@ bool RaceWorldState::publish_particle(const RaceParticle& p) {
             slot = p;
             return true;
         }
-    if (p.kind == RaceParticle::Kind::smoke) {
-        for (auto& slot : scene.particle_pool)
-            if (slot.kind == RaceParticle::Kind::dirt) {
-                slot = p;
-                return true;
-            }
-    }
-    return false;
+    auto priority = [](const RaceParticle& particle) {
+        switch (particle.kind) {
+        case Kind::dirt: return 2;
+        case Kind::smoke: return 5;
+        case Kind::orbit:
+        case Kind::debris: return 10;
+        case Kind::flare: return 20;
+        case Kind::wreck: return 90;
+        }
+        return 0;
+    };
+    auto& slot = *std::ranges::min_element(scene.particle_pool, {}, priority);
+    if (priority(slot) >= priority(p)) return false;
+    slot = p;
+    return true;
 }
 
 void RaceWorldState::wheel_particles(std::size_t index) {
@@ -159,8 +168,30 @@ bool RaceWorldState::advance_particles(gfx::LisaSystem& lisa) {
         auto& p = scene.particle_pool[i];
         if (!p.lifetime) continue;
         auto& object = scene.scenery_particles.at(i);
+        if (p.kind == RaceParticle::Kind::wreck) {
+            if (object.runtime_state && !lisa.remove_object_from_cell(object)) return false;
+            if (!advance_wreck(lisa, p)) return false;
+            continue;
+        }
         const bool dirt = p.kind == RaceParticle::Kind::dirt;
-        if (dirt) {
+        if (p.kind == RaceParticle::Kind::debris) {
+            if (!advance_debris(lisa, i)) return false;
+        } else if (p.kind == RaceParticle::Kind::orbit) {
+            const auto& r = racers.at(p.racer);
+            auto mesh = std::span(scene.particle_geometry).subspan(i * 800, 56);
+            BinaryWriter out(mesh);
+            const auto size = 65535 * 150;
+            for (int word : {1, 1, std::max(50, 250 - 8 * p.age), 0, 0, 7, 0, 0x2100, 0x5400, 0x4200,
+                             0x7500, 0, size, size})
+                out.write_i32_le(word);
+            if (!p.age && !lisa.set_dynamic_object_mesh(object, {mesh, 2, 200, 0, 20})) return false;
+            p.position = {i32(r.pos_x) * 1024, i32(r.pos_y) * 1024, i32(r.pos_z) * 1024};
+            for (int j = 0; j < 3; ++j) {
+                p.rotation[j] %= 360 * 1024;
+                object.parameter[j] = p.rotation[j] * 10 / 1024;
+                p.rotation[j] += p.spin[j];
+            }
+        } else if (dirt) {
             // Race_UpdateMeshParticleType8 uses four point primitives, each
             // with a vertex index and a size in whole units.
             auto mesh = std::span(scene.particle_geometry).subspan(i * 800, 104);
@@ -179,7 +210,9 @@ bool RaceWorldState::advance_particles(gfx::LisaSystem& lisa) {
             object.parameter = p.rotation;
             auto mesh = std::span(scene.particle_geometry).subspan(i * 800, 56);
             // Each nine-frame strip repeats its last rectangle.
-            const int tile = (p.first_frame == 9 ? 8 : 0) + std::min(7, p.frame / 1024);
+            const int tile = p.kind == RaceParticle::Kind::flare
+                                 ? p.frame / 1024
+                                 : (p.first_frame == 9 ? 8 : 0) + std::min(7, p.frame / 1024);
             const int u = (tile % 4) << 14, v = (tile / 4) << 14;
             const int size = (p.size / 32) * (65535 / 32);
             BinaryWriter out(mesh);
@@ -215,6 +248,8 @@ bool RaceWorldState::update_emitters(gfx::LisaSystem& lisa) {
     emitter_accumulator += timing.delta;
     while (emitter_accumulator > 1) {
         --emitter_accumulator;
+        for (std::size_t i = 0; i < racers.size(); ++i)
+            if (racers[i].reset_to_road && !reset_vehicle(lisa, i)) return false;
         if (!advance_particles(lisa)) return false;
         for (auto& source : scene.particles) {
             const auto& pos = scene.placements.at(source.placement).position;
