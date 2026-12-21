@@ -246,7 +246,12 @@ void RaceWorldState::update_sounds(audio::AudioEngine& mixer) {
     for (int i = 0; i <= settings.game_splitscreen; ++i) {
         const auto& view = scene.weather.views[i];
         if (sounds.weather[i]) mixer.adjust(sounds.weather[i], 22000, std::min(view.volume, 65536));
-        if (view.thunder) effect(i, sounds.environment[1], 65536);
+        if (view.thunder || view.lightning) {
+            const auto& rear = physics[i ? 1 : results.leader].rear_point;
+            const int level = spatial_volume(int(rear[0]), int(rear[1]), 65536);
+            if (view.thunder) mixer.play(sounds.environment[1], {level});
+            if (view.lightning) mixer.play(sounds.environment[2], {level});
+        }
     }
     if (pursuit.play_sound) {
         mixer.play(sounds.collisions[4], {49152, 22000});

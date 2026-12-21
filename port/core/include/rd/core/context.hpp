@@ -390,13 +390,14 @@ struct RaceWeather {
     struct View {
         int x = 0, y = 0, volume = 0;
         double phase = 0;
-        bool thunder = false;
+        bool thunder = false, lightning = false;
     };
     std::array<View, 2> views{};
+    bool lightning_active = false;
     hal::Palette256 clear_palette{};
     int tick = 0;
     void advance(std::span<const RacerState> local, double elapsed, double finish, u32& seed,
-                 hal::Palette256& palette, int projection_x, int projection_y);
+                 hal::Palette256& palette, int projection_x, int projection_y, struct RaceWorldState* world = nullptr);
     i32 type = 0;
     std::array<i32, 2> sound_samples{-1, -1};
     std::array<bool, 2> active{};
@@ -406,7 +407,7 @@ struct RaceWeather {
 };
 
 struct RaceParticle {
-    enum class Kind { smoke, dirt, wreck, tumble, water, splash, flare, debris, orbit };
+    enum class Kind { smoke, dirt, wreck, tumble, water, splash, flare, debris, orbit, lightning, point };
     std::size_t racer = 0;
     Kind kind = Kind::smoke;
     std::array<i32, 3> rotation{}, spin{}; // Fixed point for dirt, descriptor angles for smoke.
@@ -608,9 +609,11 @@ struct RaceWorldState {
     std::array<double, 2> primary_listener() const;
     void update_crush(std::size_t index);
     double random_unit();
-    bool update_emitters(gfx::LisaSystem& lisa, audio::AudioEngine* mixer = nullptr);
+    bool update_emitters(gfx::LisaSystem& lisa, audio::AudioEngine* mixer = nullptr,
+                         hal::Palette256* palette = nullptr);
     bool update_checkpoints(gfx::LisaSystem& lisa, audio::AudioEngine* mixer);
-    bool advance_particles(gfx::LisaSystem& lisa);
+    bool advance_particles(gfx::LisaSystem& lisa, hal::Palette256* palette = nullptr);
+    bool advance_lightning(gfx::LisaSystem& lisa, std::size_t slot, hal::Palette256* palette);
     bool begin_wreck(std::size_t index, RaceParticle::Kind kind = RaceParticle::Kind::wreck);
     int step_vertical(std::size_t index, double previous_ground);
     void step_landing_contact(std::size_t index, audio::AudioEngine* mixer);

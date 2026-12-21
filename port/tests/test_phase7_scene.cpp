@@ -12,7 +12,7 @@ namespace {
 void check(bool ok, std::source_location here = std::source_location::current()) {
     if (!ok) throw std::runtime_error("scene check failed at line " + std::to_string(here.line()));
 }
-enum class Output { none, obstacles, checkpoints, sources, textures, skids, scene, rays, wheels, attachment, crush, hazards, footprints, smoke, landing, dirt, exhaust, contact, recovery, fragments, pursuit, tumble, water };
+enum class Output { none, lightning, obstacles, checkpoints, sources, textures, skids, scene, rays, wheels, attachment, crush, hazards, footprints, smoke, landing, dirt, exhaust, contact, recovery, fragments, pursuit, tumble, water };
 void run(hal::IFileSystem& fs, int index, int detail, Output output = Output::none) {
     const bool dump = output == Output::scene;
     constexpr std::string_view names[] = {"CANADA",  "USA",     "CARIB", "BRAZIL",
@@ -52,6 +52,60 @@ void run(hal::IFileSystem& fs, int index, int detail, Output output = Output::no
     hal::Palette256 palette{};
     check(w.setup_scene(fs, lisa, palette));
     check(fs.read_file(base + ".SRF", bytes) && formats::load_srf_file(bytes, t.surface));
+    if (output == Output::lightning) {
+        audio::AudioEngine mixer;
+        check(mixer.configure(44100, 6));
+        check(w.load_sounds(fs, mixer));
+        check(w.sounds.environment[1] && w.sounds.environment[2]);
+        auto& weather = w.scene.weather;
+        const int views = 1 + w.settings.game_splitscreen;
+        auto dump = [](std::span<const u8> bytes) {
+            for (u8 byte : bytes) std::cout << ' ' << int(byte);
+        };
+        for (int section = 60; section < 64; ++section) {
+            const auto& pos = t.placements.objects.at(t.sequence[section].forward.placement);
+            std::cout << pos.pos_x << ' ' << pos.pos_y << ' ' << pos.pos_z << '\n';
+        }
+        u32 seed;
+        while (std::cin >> seed >> w.settings.game_splitscreen >> w.settings.obstacles_enabled) {
+            const int count = 1 + w.settings.game_splitscreen;
+            check(count <= views);
+            palette = weather.clear_palette;
+            w.ai_random = seed;
+            w.timing.finish = -1;
+            weather.active = {true, true};
+            for (auto& r : w.racers) r.road_section_index = 60;
+            weather.advance(std::span(w.racers).first(count), 0, -1, w.ai_random, palette, 65535, 65535, &w);
+            auto& slots = w.scene.particle_pool;
+            auto& bolt = slots[0];
+            std::cout << w.ai_random << ' ' << weather.views[0].lightning << ' ' << weather.views[1].lightning
+                      << ' ' << bolt.lifetime;
+            for (auto v : bolt.position) std::cout << ' ' << v;
+            std::cout << '\n';
+            if (!bolt.lifetime) continue;
+            check(bolt.kind == RaceParticle::Kind::lightning && !slots[1].lifetime);
+            w.racers[0].pos_x = bolt.position[0] / 1024;
+            w.racers[0].pos_z = bolt.position[2] / 1024;
+            for (int tick = 0; tick < 50; ++tick) {
+                check(w.advance_particles(lisa, &palette));
+                std::cout << w.ai_random << ' ' << weather.lightning_active;
+                for (int i = 0; i < 13; ++i) {
+                    const auto& d = w.scene.scenery_particles[i];
+                    const auto& binding = lisa.spatial_objects.at(d.object.value).binding;
+                    check(bool(slots[i].lifetime) == bool(d.runtime_state));
+                    if (tick >= (i == 0 ? 6 : i <= 8 ? 15 : 50)) continue;
+                    std::cout << ' ' << d.runtime_state;
+                    for (auto n : d.position) std::cout << ' ' << n;
+                    for (auto n : d.parameter) std::cout << ' ' << n;
+                    if (i || !tick) dump(binding.mesh);
+                }
+                if (tick < 6) dump({reinterpret_cast<const u8*>(palette.data()), sizeof(palette)});
+                std::cout << '\n';
+            }
+            slots.fill({});
+        }
+        return;
+    }
     if (output == Output::obstacles) {
         auto& records = w.scene.checkpoints;
         if (records.empty()) return;
@@ -1022,6 +1076,7 @@ int main(int argc, char** argv) {
         check(index >= 0 && index < 7);
         const std::string_view mode(argv[2]);
         if (mode == "--sources" || mode == "--sources-low") run(fs, index, mode == "--sources", Output::sources);
+        else if (mode == "--lightning") run(fs, index, 1, Output::lightning);
         else if (mode == "--obstacles") run(fs, index, 1, Output::obstacles);
         else if (mode == "--checkpoints" || mode == "--checkpoints-low") run(fs, index, mode == "--checkpoints", Output::checkpoints);
         else if (mode == "--textures" || mode == "--textures-low") run(fs, index, mode == "--textures", Output::textures);

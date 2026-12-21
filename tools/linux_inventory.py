@@ -701,7 +701,7 @@ REVIEWS = {
     'Race_SpawnPeriodicExhaustParticles': ('partial', 'race/particles.cpp', 'exhaust'),
     'Race_PublishSceneryParticle': ('partial', 'race/particles.cpp', 'smoke fragments environment'),
     'Race_UpdateSceneryParticles': ('partial', 'race/particles.cpp', 'smoke fragments environment'),
-    'Race_UpdateWeatherGeometry': ('partial', 'race/weather.cpp', 'weather'),
+    'Race_UpdateWeatherGeometry': ('partial', 'race/weather.cpp', 'weather lightning'),
     'Race_UpdateWeatherBounds': ('partial', 'race/scene.cpp', 'weather scene'),
     'Race_ResetVehicleToRoad': ('partial', 'race/recovery.cpp', 'recovery'),
     'Race_CaptureGhostFrame': ('partial', 'race/replay.cpp', 'capture'),
@@ -770,8 +770,8 @@ REVIEWS = {
     'PosAnim_UpdatePlayback': ('partial', 'race/scene.cpp', 'scene'),
     'PosAnim_PrepareKeyframes': ('partial', 'race/startup.cpp', 'scene'),
     'Race_CaptureImpactParticles': ('partial', 'race/collisions.cpp', 'pair_effects fragments'),
-    'Race_UpdatePointParticleType2': ('missing', 'race/particles.cpp', ''),
-    'Race_UpdatePaletteParticleType6': ('missing', 'race/particles.cpp', ''),
+    'Race_UpdatePointParticleType2': ('partial', 'race/weather.cpp', 'lightning'),
+    'Race_UpdatePaletteParticleType6': ('partial', 'race/weather.cpp', 'lightning'),
     'Race_UpdateCheckpointCollisions': ('partial', 'race/checkpoints.cpp', 'checkpoints obstacles'),
     'Race_ReflectVelocityOnNormal': ('partial', 'race/checkpoints.cpp', 'obstacles'),
     'Race_UpdateDynamicSourceVolumes': ('partial', 'race/sound.cpp', 'scenery_sound sound'),
@@ -791,7 +791,7 @@ REVIEWS = {
     'Race_UpdateIntroCamera': ('missing', 'race/camera.cpp', ''),
     'Race_SceneReset': ('partial', 'race/camera.cpp', 'scene views'),
     'Race_RestorePalette': ('partial', 'race/scene.cpp', 'scene weather'),
-    'Race_FadePalette': ('partial', 'race/weather.cpp', 'weather'),
+    'Race_FadePalette': ('partial', 'race/weather.cpp', 'weather lightning'),
     'Race_InitTrackModelGroups': ('partial', 'race/scene.cpp', 'textures'),
     'Race_ResetVehicleMesh': ('partial', 'race/replay.cpp', 'lean pairs'),
     'Race_DrawPauseMenu': ('partial', 'race/pause.cpp', 'pause'),
@@ -808,6 +808,7 @@ REVIEWS = {
 
 def inventory():
     from port.configure_ninja import C_OWNERS
+    from port.weather_c import FUNCTIONS as weather_c
     from port.obstacle_math import FUNCTIONS as obstacle_math
     cmake = (ROOT / 'port/CMakeLists.txt').read_text()
     cmake_owners = re.findall(r'^\s*\.\./decomp/src/(\w+)\.c$', cmake, re.M)
@@ -851,7 +852,7 @@ def inventory():
                     raise ValueError(test)
             yield (f"0x{row['rva']:06x}", owner, name, status, target, tests,
                    ' '.join(sorted(refs.get(row['rva'], ()))),
-                   row['source_path'] if owner in C_OWNERS or name in obstacle_math else '')
+                   row['source_path'] if owner in C_OWNERS or name in obstacle_math or name in weather_c else '')
     if reviewed != REVIEWS.keys() or len(seen) != 803:
         raise ValueError((REVIEWS.keys() - reviewed, len(seen)))
 

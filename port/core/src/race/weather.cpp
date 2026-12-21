@@ -1,4 +1,6 @@
+#include "weather_c.h"
 #include <algorithm>
+#include <cstring>
 #include <cmath>
 #include <rd/core/context.hpp>
 #include <rd/core/foundation/random.hpp>
@@ -6,29 +8,27 @@
 namespace rd {
 namespace {
 void fade(hal::Palette256& out, const hal::Palette256& original, int pairs) {
-    auto channel = [factor = pairs * .02 * .5](int from, int target) {
-        return u8(from + int((target - from) * factor));
-    };
-    for (std::size_t i = 0; i < out.size(); ++i) {
-        auto c = original[i];
-        out[i] = {channel(c.r, 34), channel(c.g, 34), channel(c.b, 49)};
-    }
+    static_assert(sizeof(original) == 768);
+    const auto* rgb = reinterpret_cast<const u8*>(original.data());
+    const auto* result = Race_FadePalette(rgb, 34, 34, 49, pairs * .02 * .5, nullptr);
+    std::memcpy(out.data(), result, sizeof(out));
 }
 } // namespace
 
 // Race_UpdateWeatherGeometry keeps a single mesh per view. Each of its nine
 // spatial objects borrows the same storage while the vertices change.
 void RaceWeather::advance(std::span<const RacerState> local, double elapsed, double finish, u32& seed,
-                          hal::Palette256& palette, int projection_x, int projection_y) {
+                          hal::Palette256& palette, int projection_x, int projection_y, RaceWorldState* world) {
     if (!type || local.empty()) return;
     auto random = [&](int limit) { return int(double(random_unit_float(seed)) * limit); };
     bool ended = local.front().has_quit_or_finished && finish >= 120 && type != 3;
     bool update = tick + 2 < elapsed;
     const bool rain = type == 1;
+    for (auto& view : views) view.thunder = view.lightning = false;
     for (std::size_t i = 0; i < local.size(); ++i) {
         auto& view = views[i];
-        view.thunder = false;
-        const auto& r = local[i];
+        const auto vehicle = world && !i ? std::size_t(world->results.leader) : i;
+        const auto& r = world ? world->racers.at(vehicle) : local[i];
         if (type == 3) continue;
         auto* mesh = meshes[i].data();
         auto get = [&](int word) { return detail::read_le_raw<i32>(mesh + 4 * word); };
@@ -107,6 +107,28 @@ void RaceWeather::advance(std::span<const RacerState> local, double elapsed, dou
             d.parameter = {};
         }
         view.volume = int(get(0) * .01 * 65536);
+        if (rain && active[i] && world &&
+            (world->settings.game_mode == 0 || world->settings.obstacles_enabled) && !random(200)) {
+            // Windows reuses the viewport index for the 0..3 road lookahead.
+            // A strike in the first view can skip the second view this tick.
+            i = random(4);
+            const auto& track = world->track;
+            auto road = std::size_t(std::abs(i64(r.road_section_index))) + i;
+            if (road >= track.sequence.size()) road = i;
+            if (road >= track.sequence.size()) continue;
+            const auto id = track.sequence[road].forward.placement;
+            const auto& pos = track.placements.objects.at(id);
+            RaceParticle bolt;
+            bolt.kind = RaceParticle::Kind::lightning;
+            bolt.racer = vehicle;
+            auto scatter = [&](i32 coord) {
+                return i32((coord + 25600. + double(random_unit_float(seed)) * 200 - 100) * 1024);
+            };
+            bolt.position = {scatter(pos.pos_x), i32(0u - u32(pos.pos_y) * 1024u), scatter(pos.pos_z)};
+            bolt.lifetime = 6;
+            world->publish_particle(bolt);
+            view.lightning = true;
+        }
     }
     if (!ended && type != 3 && update) tick = int(elapsed);
     if (type == 1 || type == 3)
@@ -115,5 +137,87 @@ void RaceWeather::advance(std::span<const RacerState> local, double elapsed, dou
             if (active[i] && volume < 30000) volume += 2500;
             if (!active[i] && volume > 0) volume = std::max(0, volume - 2500);
         }
+}
+
+extern "C" float rd_weather_random(uint32_t* seed) { return random_unit_float(*seed); }
+
+bool RaceWorldState::advance_lightning(gfx::LisaSystem& lisa, std::size_t slot, hal::Palette256* palette) {
+    auto& part = scene.particle_pool[slot];
+    auto& obj = scene.scenery_particles[slot];
+    SceneryParticle p{};
+    p.pos_x = part.position[0];
+    p.pos_y = part.position[1];
+    p.pos_z = part.position[2];
+    WeatherPose pose{};
+    pose.runtime_state = obj.runtime_state;
+    std::span<const u8> geometry;
+    if (part.kind == RaceParticle::Kind::lightning) {
+        geometry = {rd_lightning_mesh(), 652};
+        p.type = 6;
+        p.vel_y = part.age;
+        p.vel_z = part.lifetime;
+        LightningFrame frame{};
+        frame.pending = scene.weather.lightning_active;
+        frame.pose = pose;
+        rd_lightning(&p, &ai_random, settings.game_splitscreen + 1,
+                     reinterpret_cast<const u8*>(scene.weather.clear_palette.data()), &frame);
+        pose = frame.pose;
+        scene.weather.lightning_active = frame.pending;
+        if (palette && frame.changed) std::memcpy(palette->data(), frame.palette, sizeof(*palette));
+        part.age = p.vel_y;
+        for (int i = 0; i < frame.count; ++i) {
+            const auto& child = frame.children[i];
+            RaceParticle next;
+            next.position = {child.pos_x, child.pos_y, child.pos_z};
+            next.velocity = {child.vel_x, child.vel_y, child.vel_z};
+            next.drag = child.drag;
+            next.gravity = child.gravity;
+            if (child.type == 2) {
+                next.kind = RaceParticle::Kind::point;
+                next.size = child.field_24;
+                next.growth = child.field_28;
+                next.material = child.field_2c;
+                next.lifetime = child.rot_y;
+            } else {
+                next.texture = child.field_24;
+                next.frame_step = child.field_2c;
+                next.size = child.rot_x;
+                next.growth = child.rot_y;
+                next.lifetime = child.field_58;
+            }
+            publish_particle(next);
+        }
+    } else {
+        p.type = 2;
+        p.vel_x = part.velocity[0];
+        p.vel_y = part.velocity[1];
+        p.vel_z = part.velocity[2];
+        p.drag = part.drag;
+        p.gravity = part.gravity;
+        p.field_24 = part.size;
+        p.field_28 = part.growth;
+        p.field_2c = part.material;
+        p.rot_x = part.age;
+        p.rot_y = part.lifetime;
+        auto mesh = std::span(scene.particle_geometry).subspan(slot * 800, 32);
+        rd_point(&p, &pose, mesh.data());
+        geometry = mesh;
+        part.position = {p.pos_x, p.pos_y, p.pos_z};
+        part.velocity = {p.vel_x, p.vel_y, p.vel_z};
+        part.size = p.field_24;
+        part.age = p.rot_x;
+    }
+    if (pose.bind && !lisa.set_dynamic_object_mesh(
+                         obj, {geometry, 0, pose.kind, pose.option_b, pose.radius}))
+        return false;
+    obj.position = {pose.position_x, pose.position_y, pose.position_z};
+    obj.parameter = {pose.parameter_x, pose.parameter_y, pose.parameter_z};
+    if (!(pose.movement == 2 ? lisa.update_object_spatial_grid(obj) : lisa.move_dynamic_object(obj)))
+        return false;
+    if (pose.remove) {
+        part.lifetime = 0;
+        return lisa.remove_object_from_cell(obj);
+    }
+    return true;
 }
 } // namespace rd

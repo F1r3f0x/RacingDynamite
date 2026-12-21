@@ -28,13 +28,16 @@ else()
 endif()
 
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
-add_custom_command(OUTPUT obstacle_math.c
-    COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/obstacle_math.py"
-        "${CMAKE_CURRENT_SOURCE_DIR}/../decomp/src/race.c" "${CMAKE_CURRENT_BINARY_DIR}/obstacle_math.c"
-    DEPENDS obstacle_math.py ../decomp/src/race.c VERBATIM)
-set_source_files_properties(obstacle_math.c PROPERTIES INCLUDE_DIRECTORIES "${CMAKE_CURRENT_SOURCE_DIR}/core/src/race")
+foreach(unit obstacle_math weather_c)
+    add_custom_command(OUTPUT ${unit}.c
+        COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/${unit}.py"
+            "${CMAKE_CURRENT_SOURCE_DIR}/../decomp/src/race.c" "${CMAKE_CURRENT_BINARY_DIR}/${unit}.c"
+        DEPENDS ${unit}.py ../decomp/src/race.c VERBATIM)
+    set_source_files_properties(${unit}.c PROPERTIES INCLUDE_DIRECTORIES "${CMAKE_CURRENT_SOURCE_DIR}/core/src/race")
+endforeach()
 add_library(rd_core STATIC
     obstacle_math.c
+    weather_c.c
     ../decomp/src/color.c
     ../decomp/src/random.c
     ../decomp/src/race_torque_builder.c

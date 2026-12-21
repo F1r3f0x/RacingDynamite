@@ -12,7 +12,7 @@ bool RaceWorldState::publish_particle(const RaceParticle& p) {
                std::abs(p.position[2] / 1024 - i32(r.pos_z)) < radius;
     };
     using Kind = RaceParticle::Kind;
-    if ((p.kind == Kind::smoke || p.kind == Kind::dirt) && timing.finish < 120 && !pause.prompt &&
+    if ((p.kind == Kind::smoke || p.kind == Kind::dirt || p.kind == Kind::point) && timing.finish < 120 && !pause.prompt &&
         !near(racers.at(results.leader), 3500) &&
         !(settings.game_splitscreen && racers.size() > 1 && near(racers[1], 2500)))
         return false;
@@ -23,8 +23,10 @@ bool RaceWorldState::publish_particle(const RaceParticle& p) {
         }
     auto priority = [](const RaceParticle& particle) {
         switch (particle.kind) {
+        case Kind::point:
         case Kind::dirt: return 2;
         case Kind::smoke: return 5;
+        case Kind::lightning:
         case Kind::orbit:
         case Kind::debris: return 10;
         case Kind::flare: return 20;
@@ -262,10 +264,14 @@ void RaceWorldState::turbo_particles(std::size_t index) {
 }
 
 // Publish the current pose before integration.
-bool RaceWorldState::advance_particles(gfx::LisaSystem& lisa) {
+bool RaceWorldState::advance_particles(gfx::LisaSystem& lisa, hal::Palette256* palette) {
     for (std::size_t i = 0; i < scene.particle_pool.size(); ++i) {
         auto& p = scene.particle_pool[i];
         if (!p.lifetime) continue;
+        if (p.kind == RaceParticle::Kind::point || p.kind == RaceParticle::Kind::lightning) {
+            if (!advance_lightning(lisa, i, palette)) return false;
+            continue;
+        }
         auto& object = scene.scenery_particles.at(i);
         if (p.kind == RaceParticle::Kind::wreck || p.kind == RaceParticle::Kind::tumble ||
             p.kind == RaceParticle::Kind::water) {
@@ -455,13 +461,14 @@ static void emit_environment(RaceWorldState& w) {
 }
 
 // The emitter clock advances independently of half-tick vehicle physics.
-bool RaceWorldState::update_emitters(gfx::LisaSystem& lisa, audio::AudioEngine* mixer) {
+bool RaceWorldState::update_emitters(gfx::LisaSystem& lisa, audio::AudioEngine* mixer,
+                                     hal::Palette256* palette) {
     emitter_accumulator += timing.delta;
     while (emitter_accumulator > 1) {
         --emitter_accumulator;
         for (std::size_t i = 0; i < racers.size(); ++i)
             if (racers[i].reset_to_road && !reset_vehicle(lisa, i)) return false;
-        if (!advance_particles(lisa)) return false;
+        if (!advance_particles(lisa, palette)) return false;
         scene.tick_textures(track);
         if (!update_checkpoints(lisa, mixer)) return false;
         if (mixer) update_scenery_volumes(*mixer);

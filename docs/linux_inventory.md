@@ -91,6 +91,18 @@ also use bounded lookup, and zero scanline divisors retain the Linux guard.
 The Windows comparison covers valid table inputs. The native graphics tests
 exercise all-white bands, separate contexts and the zero divisor.
 
+### Lightning in Canada
+
+[The weather build step](../port/weather_c.py) compiles the original C palette
+fade, point and lightning routines from race.c. Linux supplies the random
+stream, scene slots, spatial grid, sound requests and palette storage.
+[Lightning replay](../port/tests/replay_lightning.py) compares 28 decisions
+and 600 ticks against the original, including the bolt, eight sparks, four
+smoke sprites, poses, mesh bytes, random state and palette. It includes
+split-screen and disabled obstacles. The comparison intercepts rendering,
+audio and particle publication. Final pixels, mixed sound, simultaneous
+strikes and vehicle contact remain open.
+
 ### Verified function scope
 
 [Random_GetUnitFloat](../decomp/src/random.c) is verified for the game’s
@@ -152,7 +164,7 @@ below separate from whole-function credit.
 | 7 | Championship, Single Race, Pursue and Time Trial | Partial | race/results.cpp, replay.cpp | full_races, elimination, awards, rival. Compare local solo and split sessions through results and retries |
 | 7 | Animated obstacles and reflected motion | Partial | race/checkpoints.cpp | checkpoints checks 1,188 marker emissions over two cycles and the disabled setting. obstacles compares 12,550 ticks at Windows startup precision with Linux terrain samples and controlled axle motion. It checks yaw rate, impact, flight, bounce and settling. It includes three headings, separation, the height cutoff and wrecked cars. Compare live axle history, sound and terrain queries independently. |
 | 7 | Moving sound sources | Partial | race/sound.cpp | scenery_sound compares 2,240 volume results against Windows and checks 208 live loops across 14 course setups. The original updates volume only. Compare final mixed audio through an entire race. |
-| 7 | Crash damage and impact effects | Partial | race/collisions.cpp, race/recovery.cpp | pairs, fragments, recovery and water cover contact and recovery. pair_effects compares heavy impact debris and collision voice volumes, including the strict 15-unit threshold. contact_effects checks 960 landing and wall cases and 792 sound requests. Check live contact timing, lightning points and palette particles. |
+| 7 | Crash damage and impact effects | Partial | race/collisions.cpp, race/recovery.cpp | pairs, fragments, recovery and water cover contact and recovery. pair_effects compares heavy impact debris and collision voice volumes, including the strict 15-unit threshold. contact_effects checks 960 landing and wall cases and 792 sound requests. Check live contact timing and lightning strikes on vehicles. |
 | 7 | Race messages | Partial | race/hud.cpp | notifications compares 453 insertion results and text draws over 246 Windows frames. Compare actual glyph pixels, overlapping messages and network events in live races. |
 | 7 | Alternate views and telemetry | Partial | race/camera.cpp | views and flyby cover view selection and leaders. Establish when Windows calls the separate mirror and intro-camera routines. Debug coordinate and telemetry overlays are absent. |
 | 7 | Network play | Missing | NullNetworkTransport | Implement host, join, race, disconnect and compare two clients |
