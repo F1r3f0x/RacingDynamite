@@ -1,3 +1,4 @@
+#include "../core/src/race/viewport.h"
 #include <algorithm>
 #include "headless_backend.hpp"
 #include <iomanip>
@@ -474,9 +475,27 @@ int main(int argc, char** argv) {
         return 0;
     }
     if (argc == 2 && std::string_view(argv[1]) == "--projection") {
+        RaceRasterTables tables;
+        tables.set_viewports(0, false);
+        std::vector<u8> pixels(tables.width * tables.height);
         int track, section;
         while (std::cin >> track >> section)
-            std::cout << RaceRasterTables::projection_mode(track, section) << '\n';
+            std::cout << tables.draw_background(pixels, track, section, false, 0) << '\n';
+        return 0;
+    }
+    if (argc == 2 && std::string_view(argv[1]) == "--background") {
+        RaceRasterTables tables;
+        int track, size, split, orbit;
+        while (std::cin >> tables.width >> tables.height >> size >> split >> track >> orbit) {
+            check(tables.width >= 320 && tables.width <= 800 && tables.height >= 200 && tables.height <= 600);
+            check(unsigned(size) < 4 && unsigned(track) < 7);
+            tables.set_viewports(size, split);
+            std::vector<u8> pixels(tables.width * tables.height, 0x55);
+            int mode = tables.draw_background(pixels, track, 10, orbit, 37);
+            if (split) rd_viewport_divider(pixels.data(), tables.width, tables.height);
+            std::cout.put(char(mode));
+            std::cout.write(reinterpret_cast<const char*>(pixels.data()), pixels.size());
+        }
         return 0;
     }
     if (argc == 2 && std::string_view(argv[1]) == "--orbit") {

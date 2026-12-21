@@ -1,3 +1,4 @@
+#include "race/viewport.h"
 #include <rd/core/engine.hpp>
 #include <rd/core/gfx/transition.hpp>
 #include <algorithm>
@@ -303,6 +304,9 @@ bool Engine::tick() {
             ctx_.world.load_error = "race frame rendering";
             return false;
         }
+        // Windows puts the divider over both views, including transitions.
+        if (w.raster.view_count == 2)
+            rd_viewport_divider(ctx_.primary_surface.pixels.data(), w.raster.width, w.raster.height);
     }
     if (ctx_.world.results.fade <= 0) {
         using Results = RaceWorldState::Results;

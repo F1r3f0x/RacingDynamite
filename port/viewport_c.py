@@ -1,0 +1,45 @@
+"""Use the track projection, fills and final split divider from Race_RenderViewportFrame."""
+from pathlib import Path
+import sys
+
+
+def generate(source):
+    text = source.read_text()
+    colors = next(line for line in text.splitlines() if line.startswith('int32_t g_viewportTrackBackground'))
+    start = text.index('    if (g_CurrentTrackIndex == 5)')
+    body = text[start:text.index('    racer0 =', start)]
+    # Replace only the Windows record accesses. The caller supplies the active
+    # camera's road section and the two displayed player rectangles.
+    body = body.replace('*(int32_t *)(g_pGameRacerStates + leader_off + 0x364)', 'section')
+    body = body.replace('*(int32_t *)(lisa_cam + 0xa4)', 'projection')
+    body = body.replace('g_gameStateArray[5]', 'orbit')
+    body = body.replace('g_IsSplitScreen == 1 && g_SplitScreenMode == 0', 'split')
+    for i, (name, expr) in enumerate((('p', 'g_pGamePlayers + (uint32_t)leader * 0x4cu'),
+                                      ('p1', 'g_pGamePlayers'))):
+        body = body.replace(f'uint8_t *{name} = {expr};', f'const RdPlayerView *{name} = &views[{i}];')
+        for j, field in enumerate(('left', 'top', 'right', 'bottom')):
+            offset = 0x2c + i * 0x4c + 4 * j
+            body = body.replace(f'*(int32_t *)({name} + {offset:#x})', f'{name}->{field}')
+    start = text.index('        int32_t mid = g_gameWidth / 2;')
+    divider = text[start:text.index('\n    }', start)]
+    # Do not form a pointer past one-past-the-end after the last store.
+    divider = divider.replace('dst += g_gameWidth;', 'if (y + 1 < h) dst += g_gameWidth;')
+    return f'''#include "viewport.h"
+static const {colors}
+
+int32_t rd_viewport_background(uint8_t *g_gameSurfaceBuffer, int32_t g_gameWidth, int32_t g_gameHeight,
+                               const RdPlayerView views[2], int32_t split, int32_t orbit,
+                               int32_t g_CurrentTrackIndex, int32_t section, int32_t projection)
+{{
+{body}    return projection;
+}}
+
+void rd_viewport_divider(uint8_t *g_gameSurfaceBuffer, int32_t g_gameWidth, int32_t g_gameHeight)
+{{
+{divider}
+}}
+'''
+
+
+if __name__ == '__main__':
+    Path(sys.argv[2]).write_text(generate(Path(sys.argv[1])))

@@ -28,11 +28,15 @@ else()
 endif()
 
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
-foreach(unit obstacle_math weather_c pause_c shade_c)
+foreach(unit obstacle_math weather_c pause_c shade_c viewport_c)
+    set(owner race)
+    if(unit STREQUAL "viewport_c")
+        set(owner race_viewport)
+    endif()
     add_custom_command(OUTPUT ${unit}.c
         COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/${unit}.py"
-            "${CMAKE_CURRENT_SOURCE_DIR}/../decomp/src/race.c" "${CMAKE_CURRENT_BINARY_DIR}/${unit}.c"
-        DEPENDS ${unit}.py ../decomp/src/race.c VERBATIM)
+            "${CMAKE_CURRENT_SOURCE_DIR}/../decomp/src/${owner}.c" "${CMAKE_CURRENT_BINARY_DIR}/${unit}.c"
+        DEPENDS ${unit}.py ../decomp/src/${owner}.c VERBATIM)
     set_source_files_properties(${unit}.c PROPERTIES INCLUDE_DIRECTORIES "${CMAKE_CURRENT_SOURCE_DIR}/core/src/race")
 endforeach()
 add_custom_command(OUTPUT menu_preview.c
@@ -45,6 +49,7 @@ add_library(rd_core STATIC
     weather_c.c
     pause_c.c
     shade_c.c
+    viewport_c.c
     ../decomp/src/color.c
     ../decomp/src/random.c
     ../decomp/src/race_torque_builder.c

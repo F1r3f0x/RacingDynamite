@@ -1404,8 +1404,12 @@ standard instruments while higher resolutions use wide ones.
 The [video mode replay](../port/tests/replay_video_modes.py) selects all
 24 combinations from the menu, compares layout selection with Windows,
 reads screenshot dimensions and checks that reducing size decreases the
-occupied area. This leaves individual HUD pixels, shake, viewport edges,
-merged views and high-resolution results to compare.
+occupied area. [The viewport adapter](../port/viewport_c.py) takes the
+projection branches, Snake Island sky strip, orbit fills and final split
+divider from `Race_RenderViewportFrame`. The replay compares 48 backgrounds
+against Windows with scene and HUD drawing stubbed. It also checks both
+center columns after live Linux rendering in all 12 split layouts. Full
+composed scenes, including camera shake and merging, still need comparison.
 
 ```sh
 python ../run-build-scratch.py -- uv run --frozen python -B port/tests/replay_video_modes.py

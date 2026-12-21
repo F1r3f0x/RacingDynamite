@@ -1,7 +1,9 @@
 """Choose each race mode via the menu and check actual raster and viewport changes."""
 import json
 import os
+from functools import partial
 from pathlib import Path
+from unittest.mock import patch
 import struct
 import subprocess
 import tempfile
@@ -13,7 +15,7 @@ from replay_driving import ROOT, BINARY, ENTER, UP, DOWN, LEFT, RIGHT
 sys.path.insert(0, str(ROOT / 'tests'))
 from hud_layout.contract import LayoutOracle
 from race_viewport.scene import SceneOracle, PLAYER
-from race_viewport_main.run import ViewportOracle, ENTRY, PLAYERS, SPRITES
+from race_viewport_main.run import execute_reusable, ViewportOracle, ENTRY, PLAYERS, SPRITES, CAM, DATA
 from unicorn import UC_HOOK_CODE
 
 
@@ -40,6 +42,48 @@ def projections():
         expected = result['final']['cam_i'][-1]
         assert int(value) == expected, (track, section, value, expected)
     print(f'Matched {len(cases)} Windows section visibility checks')
+
+
+# Allow the original per-pixel loops to finish even for an 800x600 orbit.
+@patch('race_viewport_main.run.execute_reusable', partial(execute_reusable, max_insns=8_000_000))
+def backgrounds():
+    # The Windows harness stubs scene, HUD and wave draws. Keep a nonzero
+    # sentinel so the untouched margins and final divider are distinguishable.
+    oracle = ViewportOracle()
+    vm = oracle.engine(None)
+    scene = SceneOracle(ROOT)
+    surface = DATA['_g_gameSurfaceBuffer']
+
+    def configure(cpu, address, length, data):
+        cpu.mem_write(DATA['_g_gameWidth'], struct.pack('<i', width))
+        cpu.mem_write(DATA['_g_gameHeight'], struct.pack('<i', height))
+        cpu.mem_write(CAM + 0xa4, struct.pack('<i', 37))
+        cpu.mem_write(surface, b'\x55' * (width * height))
+        for i, rect in enumerate(views):
+            cpu.mem_write(PLAYERS + i * 76 + 44, struct.pack('<4i', *rect))
+
+    vm.uc.hook_add(UC_HOOK_CODE, configure, begin=ENTRY, end=ENTRY)
+    cases = 0
+    for width, height in ((320, 200), (640, 480), (800, 600)):
+        for split in range(2):
+            for size in range(4):
+                views = rectangles(scene, width, height, split, size)
+                # Exercise all orbit colors and the Snake Island strip, both
+                # alone and overwritten by the orbit fill.
+                samples = [(2, 0), ((cases // 2) % 7, 1)]
+                batch = ''.join(f'{width} {height} {size} {split} {t} {o}\n' for t, o in samples)
+                result = subprocess.check_output([BINARY.with_name('rd_camera_tests'), '--background'],
+                                                 input=batch.encode())
+                stride = width * height + 1
+                assert len(result) == len(samples) * stride
+                for i, (track, orbit) in enumerate(samples):
+                    original = oracle.observe(vm, True, track=track, orbit=orbit, split=split, screen_size=size)
+                    actual = result[i * stride:(i + 1) * stride]
+                    assert actual[0] == original['final']['cam_i'][-1], (track, actual[0])
+                    expected = vm.uc.mem_read(surface, width * height)
+                    assert actual[1:] == expected, (width, height, split, size, track, orbit)
+                    cases += 1
+    print(f'Matched {cases} Windows viewport backgrounds and split dividers')
 
 
 def detail_controls(folder):
@@ -142,6 +186,9 @@ def check(folder):
                 pixels = image[786:]
                 assert len(pixels) == width * height
                 border(viewport, vm, pixels, width, height, split, size)
+                if split:
+                    for x in (width // 2 - 1, width // 2):
+                        assert pixels[x::width] == bytes(height), (width, height, size, x)
                 occupied = len(pixels) - pixels.count(0)
                 assert 0 < occupied < previous, (mode, split, size, occupied, previous)
                 previous = occupied
@@ -151,6 +198,7 @@ def check(folder):
 
 if __name__ == '__main__':
     projections()
+    backgrounds()
     with tempfile.TemporaryDirectory(dir=os.environ['RACING_BUILD_SCRATCH']) as folder:
         detail_controls(Path(folder))
         check(Path(folder))

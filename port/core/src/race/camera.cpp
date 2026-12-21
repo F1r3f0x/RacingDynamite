@@ -1,3 +1,4 @@
+#include "viewport.h"
 #include <algorithm>
 #include <cmath>
 #include <rd/core/engine.hpp>
@@ -266,23 +267,19 @@ void RaceRasterTables::set_viewports(int size, bool split) {
     }
 }
 
-// Race_RenderViewportFrame expands the object search on particular road
-// sections. The negative USA range refers to the alternate route.
-int RaceRasterTables::projection_mode(int track, int section) {
-    switch (track) {
-    case 0:
-        if (section > 36 && section < 46) return 30;
-        if (section > 124 && section < 140) return 35;
-        break;
-    case 1: if (section > -124 && section < -113) return 30; break;
-    case 3:
-        if (section > 0 && section < 30) return 25;
-        if (section > 187 && section < 197) return 30;
-        break;
-    case 4: if (section > 6 && section < 14) return 35; break;
-    case 5: if (section > 27 && section < 70) return 30; break;
+int RaceRasterTables::draw_background(std::span<u8> pixels, int track, int section,
+                                      bool orbit, int projection) const {
+    if (width <= 0 || height <= 0 || pixels.size() != std::size_t(width) * height ||
+        unsigned(track) >= 7 || view_count < 1 || view_count > 2) return -1;
+    RdPlayerView views[2]{};
+    for (int i = 0; i < view_count; ++i) {
+        const auto& v = viewports[i];
+        if (v.left < 0 || v.top < 0 || v.right >= width || v.bottom >= height ||
+            (track == 2 && v.top > height - (height / 200) * 25)) return -1;
+        views[i] = {v.left, v.top, v.right + 1, v.bottom + 1};
     }
-    return 0;
+    return rd_viewport_background(pixels.data(), width, height, views, view_count == 2,
+                                  orbit, track, section, projection);
 }
 
 bool Engine::render_grid() {
@@ -294,9 +291,12 @@ bool Engine::render_grid() {
     // Race_UpdateResultsUi expands a reduced race view to the full display.
     // Keep the menu preference for the next race.
     tables.set_viewports(w.results.page ? 0 : w.settings.screen_size, split);
-    lisa.camera.projection_mode = tables.projection_mode(w.track.index, w.racers.at(w.results.leader).road_section_index);
     w.update_view_zoom(lisa.camera);
     std::fill(pixels.begin(), pixels.end(), 0);
+    lisa.camera.projection_mode = tables.draw_background(
+        pixels, w.track.index, w.racers.at(w.results.leader).road_section_index,
+        w.orbit_view, lisa.camera.projection_mode);
+    if (lisa.camera.projection_mode < 0) return false;
     for (std::size_t i = 0; i < w.racers.size(); ++i)
         if (!w.update_camera(i)) return false;
     for (std::size_t i = 0; i <= std::size_t(split); ++i) {
@@ -314,13 +314,6 @@ bool Engine::render_grid() {
         camera.screen_center_x = center;
         camera.screen_center_y = height / 2;
         lisa.visibility_region = w.timing.finish >= 120 ? 0 : w.cameras[i].region;
-        if (w.orbit_view || w.track.index == 2) {
-            constexpr u8 backgrounds[] = {189, 41, 121, 103, 114, 190, 229};
-            const int rows = w.orbit_view ? clip.bottom + 1 - clip.top : (height / 200) * 25;
-            const u8 color = w.orbit_view ? backgrounds[w.track.index] : 0x72;
-            for (int y = clip.top; y < clip.top + rows; ++y)
-                std::fill_n(pixels.begin() + y * width + clip.left, clip.right + 1 - clip.left, color);
-        }
         gfx::LisaRasterContext frame{pixels, clip, tables.table,
                                      tables.shade, tables.shade, tables.transparency};
         if (!lisa.render_scene(frame.clip) || !lisa.execute_raster_commands(frame)) return false;
