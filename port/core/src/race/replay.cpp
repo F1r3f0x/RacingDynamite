@@ -20,6 +20,25 @@ bool Engine::start_replay(std::span<const u8> bytes, bool draw) {
     return true;
 }
 
+bool RaceWorldState::move_vehicle(gfx::LisaSystem& lisa, std::size_t index) {
+    auto& car = scene.vehicles.at(index);
+    const auto& r = racers.at(index);
+    // Race_UpdateGhostMotion converts radians to tenths of degrees.
+    auto angle = [](double a) { return i32(a * 57.295779513082195 * 10); };
+    auto move = [&](gfx::LisaObjectDescriptor& d) {
+        d.position = {i32(r.pos_x), i32(r.pos_y), i32(r.pos_z)};
+        d.parameter = {angle(r.pitch), angle(r.yaw), angle(r.roll)};
+        if (lisa.update_object_spatial_grid(d)) return true;
+        load_error = "vehicle outside track grid";
+        return false;
+    };
+    if (!move(car.body) || !move(car.shadow) || (players[index].car_model_id == 7 && !move(car.projection)))
+        return false;
+    for (auto& wheel : car.wheels)
+        if (!move(wheel)) return false;
+    return true;
+}
+
 bool Engine::advance_replay() {
     auto& w = ctx_.world;
     auto& replay = w.replay;
@@ -55,19 +74,7 @@ bool Engine::advance_replay() {
     r.yaw = p.heading / 1024.;
     r.pitch = p.pitch / 1024.;
     r.roll = p.roll / 1024.;
-    // Race_UpdateGhostMotion converts radians to tenths of degrees.
-    auto angle = [](double a) { return i32(a * 57.295779513082195 * 10); };
-    auto move = [&](gfx::LisaObjectDescriptor& d) {
-        d.position = {i32(r.pos_x), p.y, i32(r.pos_z)};
-        d.parameter = {angle(r.pitch), angle(r.yaw), angle(r.roll)};
-        if (lisa.update_object_spatial_grid(d)) return true;
-        w.load_error = "ghost outside track grid";
-        return false;
-    };
-    if (!move(car.body) || !move(car.shadow) || (replay.ghost.car == 7 && !move(car.projection)))
-        return false;
-    for (auto& wheel : car.wheels)
-        if (!move(wheel)) return false;
+    if (!w.move_vehicle(lisa, 0)) return false;
     lisa.camera.position = {r.pos_x, r.pos_y, r.pos_z};
     lisa.collect_orthographic_visible_objects();
     if (!w.ground.run(lisa, car.body.position, false, 50)) {

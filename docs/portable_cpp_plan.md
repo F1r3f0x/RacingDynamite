@@ -584,8 +584,8 @@ rasterizer with player one on the right in split screen. The [startup
 test](../port/tests/replay_race_start.py) checks 360 ticks after loading
 for each of 11 starts, including countdown completion and changing
 framebuffers. These checks do not establish complete Windows frame parity.
-Cars stay on the grid after the start signal. Live physics, driver input,
-HUD and finish processing remain open. Standalone ghost playback retains
+Local keyboard drivers can leave the grid. AI driving, the HUD and
+finish processing remain open. Standalone ghost playback retains
 its independent one-record-per-tick timing.
 
 #### Wheel surfaces and lap crossings
@@ -634,7 +634,7 @@ of live controls, suspension and collision handling.
 
 `RaceWorldState::update_powertrain` reads the current gear, speed and model
 torque curve. It updates engine force, RPM, traction and low torque timers,
-and the position bonus. The race loop still needs to supply live controls.
+and the position bonus. The race loop supplies keyboard controls.
 
 ```sh
 python ../run-build-scratch.py -- sh -ec 'python port/configure_ninja.py --cxx clang++ && ninja -C port/build-san rd_dynamics_tests && port/build-san/rd_dynamics_tests && uv run --frozen python -B port/tests/replay_powertrain.py'
@@ -648,6 +648,41 @@ test uses a nonconstant curve to check the difficulty divisor, skid reset
 and low torque recovery over repeated updates. The Windows fixture labels
 the skid flag at offset `0x298` as airborne. Airborne state lives at
 `0x270` and remains clear in these comparisons.
+
+#### Keyboard driving
+
+The [driving loop](../port/core/src/race/driving.cpp) accumulates half-unit
+steps at 72 Hz. It samples the wheels before each step, derives grip and
+tilt, advances local keyboard cars after the countdown, and updates their
+body, wheels and shadow in the spatial grid. Local controls are sampled
+once per accepted race update after the physics steps. Each local player
+uses their own bindings. The trace includes the physics step count, signed
+forward speed, grip and filtered steering angle.
+
+The following run starts Canada, holds the accelerator through the start,
+turns right and then brakes into reverse. Tick ranges start at zero and
+exclude the end tick. Overlapping holds on the same key keep it pressed
+until the last release. The temporary trace stays in launcher scratch.
+
+```sh
+python ../run-build-scratch.py -- sh -ec '
+  python port/configure_ninja.py --cxx clang++
+  ninja -C port/build-san rd_headless
+  port/build-san/rd_headless --tap 28 --tap 28 --tap 28 --tap 28 --ticks 550 \
+    --hold 200 380 470 --hold 205 447 457 --hold 208 470 540 \
+    --trace-out "$RACING_BUILD_SCRATCH/drive.jsonl"
+  uv run --frozen python -B port/tests/replay_driving.py
+'
+```
+
+The [driving replay](../port/tests/replay_driving.py) checks both steering
+directions, acceleration, braking, reverse, split-screen player two and
+the rate of physics steps. It compares 110 steering updates with Windows
+at `0x444c20`, supplying the portable trace's speed and grip. The full
+trajectory has no Windows comparison yet. Vertical position follows the
+average road height directly. Four missing wheel contacts retain the
+previous height. Suspension, jumps, collisions, front wheel animation,
+turbo, joystick driving and AI motion remain open.
 
 ### Phase 8 — Native Linux SDL3 Backend (Milestone 1B: Playable 1:1 Linux Port)
 - Implement `port/backends/sdl3` and `port/apps/racing_dynamite` targeting host SDL3 (`3.4.22`):

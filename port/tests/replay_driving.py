@@ -1,0 +1,88 @@
+"""Exercise live keyboard driving and compare the steering filter to Windows."""
+import json
+import math
+import os
+from pathlib import Path
+import struct
+import subprocess
+import tempfile
+
+from unicorn import Uc, UC_ARCH_X86, UC_MODE_32
+from unicorn.x86_const import UC_X86_REG_ESP, UC_X86_REG_FPTAG, UC_X86_REG_EIP
+from replay_road import ROOT, STACK, STOP, pefile, load_target
+
+BINARY = ROOT / 'port/build-san/rd_headless'
+ENTER, DOWN, RIGHT, LEFT, UP = 28, 208, 205, 203, 200
+
+
+def run(taps, holds, ticks):
+    with tempfile.TemporaryDirectory(dir=os.environ['RACING_BUILD_SCRATCH']) as tmp:
+        trace = Path(tmp) / 'race.jsonl'
+        args = [BINARY, '--ticks', str(ticks), '--trace-out', trace]
+        for key in taps:
+            args.extend(['--tap', str(key)])
+        for hold in holds:
+            args.extend(['--hold', *map(str, hold)])
+        subprocess.run(args, check=True, stdout=subprocess.DEVNULL)
+        rows = [json.loads(line) for line in trace.read_text().splitlines()]
+        assert len(rows) == ticks
+        return rows
+
+
+def compare_steering(rows, key):
+    pe = pefile.PE(data=load_target(ROOT)[1])
+    cpu = Uc(UC_ARCH_X86, UC_MODE_32)
+    cpu.mem_map(pe.OPTIONAL_HEADER.ImageBase, pe.OPTIONAL_HEADER.SizeOfImage)
+    cpu.mem_write(pe.OPTIONAL_HEADER.ImageBase, pe.get_memory_mapped_image())
+    cpu.mem_map(0x900000, 0x40000)
+    racer, physics, player = 0x920000, 0x925000, 0x926000
+    for address, value in [(0x5285c0, 0), (0x552ffc, player), (0x5daffc, racer),
+                           (0x563d54, physics), (player, rows[-1]['race_setup']['players'][0]['car'])]:
+        cpu.mem_write(address, struct.pack('<I', value))
+    cpu.mem_write(racer + 0xa8, struct.pack('<d', 10))
+    count = 0
+    for tick in range(440, len(rows)):
+        row = rows[tick]
+        if row['race_clock']['updates'] == rows[tick-1]['race_clock']['updates']:
+            continue
+        car = row['racers'][0]
+        command = (100 if key == RIGHT else -100) if 447 <= tick < 457 else 0
+        cpu.mem_write(racer + 0x118, struct.pack('<d', abs(car['speed'] * 3.6)))
+        cpu.mem_write(racer + 0x148, struct.pack('<d', car['grip']))
+        cpu.mem_write(STACK, struct.pack('<Ii', STOP, command))
+        cpu.reg_write(UC_X86_REG_ESP, STACK)
+        cpu.reg_write(UC_X86_REG_FPTAG, 0xffff)
+        cpu.emu_start(0x444c20, STOP, count=5000)
+        assert cpu.reg_read(UC_X86_REG_EIP) == STOP
+        expected, = struct.unpack('<d', cpu.mem_read(physics + 0xac, 8))
+        assert math.isclose(expected, car['steering'], abs_tol=1e-8), (tick, expected, car)
+        count += 1
+    return count
+
+
+def main():
+    count = 0
+    for key in [LEFT, RIGHT]:
+        rows = run([ENTER]*4, [(UP, 380, 450), (UP, 430, 470), (key, 447, 457), (DOWN, 470, 540)], 550)
+        cars = [row['racers'][0] for row in rows[380:]]
+        assert all(car['pos'] == cars[0]['pos'] for car in cars[:26])
+        assert cars[66]['speed'] > 10 and math.dist(cars[66]['pos'], cars[0]['pos']) > 100
+        assert (cars[90]['yaw'] - cars[66]['yaw']) * (1 if key == RIGHT else -1) > .04
+        assert cars[110]['speed'] < cars[90]['speed']
+        assert cars[158]['gear'] == 0 and cars[158]['speed'] < -1
+        assert len({row['view_hashes'][0] for row in rows[410:470]}) >= 20
+        steps = rows[-1]['race_clock']['physics_steps'] - rows[409]['race_clock']['physics_steps']
+        assert abs(steps - 140 * .016 * 72) <= 1
+        count += compare_steering(rows, key)
+    split = run([ENTER, DOWN, ENTER, ENTER, ENTER, RIGHT, ENTER, RIGHT, RIGHT, ENTER],
+                [(33, 410, 465)], 470)
+    a, b = split[-1]['racers'][:2]
+    assert abs(a['speed']) < 1 and b['speed'] > 10, (a, b)
+    assert len(split[-1]['view_hashes']) == 2
+    bad = subprocess.run([BINARY, '--hold', '200', '5', '5'], capture_output=True)
+    assert bad.returncode == 2
+    print(f'Checked launch, turns, braking, reverse and split controls. Matched {count} Windows steering updates.')
+
+
+if __name__ == '__main__':
+    main()

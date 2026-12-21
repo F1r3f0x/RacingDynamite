@@ -1,0 +1,164 @@
+#include <algorithm>
+#include <cmath>
+#include <rd/core/context.hpp>
+
+namespace rd {
+namespace {
+// Race_UpdateVehiclePhysics, four supported wheels on ordinary terrain.
+void contact(RacerState& r, RacerPhysics& p, const VehicleModel& model, int id, int tier,
+             const std::array<WheelSurface, 4>& wheels, bool started) {
+    constexpr double material[] = {4.5, 4, 4.5, 4.5, 3.5, 3.5, 3.5, 4.5, 4.5, 0.01};
+    constexpr double grip[] = {1.3, 1., 1.3, 1.1, 1.1, 1.2, 1.01, 1.2, 1.5, 1., 1.45};
+    constexpr double style[] = {1., 1.15, 1.3, 1.3};
+    double sum = 0;
+    bool valid = true;
+    for (int i : {3, 2, 0, 1}) {
+        const auto m = wheels[i].hit.material;
+        if (m < 0 || m >= 30) {
+            valid = false;
+            break;
+        }
+        sum += material[m % 10];
+    }
+    if (valid) {
+        r.grip = sum * .25;
+        p.traction_coefficient = r.grip * grip[id];
+        p.resistance_coefficient = p.traction_coefficient * style[tier];
+    }
+    if (!started) return;
+    std::array<double, 4> heights{};
+    int misses = 0;
+    for (int j = 0; j < 4; ++j) {
+        const auto& wheel = wheels[j];
+        if (wheel.hit.material < 0 || wheel.hit.material >= 80 ||
+            std::trunc(std::abs(r.ground_y + wheel.height)) >= r.speed_metric * .5 + 100) {
+            heights[j] = r.vel_y - r.ground_y;
+            ++misses;
+        } else
+            heights[j] = wheel.height;
+    }
+    if (misses == 4) {
+        r.vel_y = 0;
+        return;
+    }
+    const auto [a, b, c, d] = heights;
+    r.ground_y = -(a + b + c + d) * .25;
+    if (r.airborne) return;
+    const auto& bounds = model.bounds;
+    const auto scale = (1. + r.speed_metric / 220.) * 1.1;
+    auto tilt = [&](double old, double diff, double span, double factor) {
+        if (!span) return old;
+        const auto target = std::asin(std::clamp(diff * .5 / (std::abs(span) * scale), -.95, .95) * factor);
+        return std::clamp(target, old - .1, old + .1);
+    };
+    r.roll = tilt(r.roll, (c + d) - (a + b), bounds[0] - bounds[1], 1.);
+    r.pitch = tilt(r.pitch, (a + d) - (b + c), bounds[2] - bounds[3], -.6);
+    // Follow the road directly until the vertical body solver is available.
+    r.vel_y = r.ground_y - r.pos_y;
+    r.pos_y = r.ground_y;
+}
+
+void advance(RacerState& r, RacerPhysics& p, double front_length, double rear_length) {
+    p.pitch = r.roll;
+    p.roll = r.pitch;
+    p.integrate(r.airborne != 0, r.grip > .4 ? 1. : 4.);
+    constexpr double turn = 6.2831853071796;
+    r.yaw = std::fmod(p.angle, turn);
+    if (r.yaw < 0) r.yaw += turn;
+    r.vel_x = p.pos_x * 21.76 - r.pos_x;
+    r.vel_z = p.pos_z * 21.76 - r.pos_z;
+    r.pos_x = p.pos_x * 21.76;
+    r.pos_z = p.pos_z * 21.76;
+    r.speed_metric = std::abs(p.speed * 3.6);
+    const auto rear = p.rear_point;
+    const double dx = std::cos(r.yaw), dz = std::sin(r.yaw);
+    p.rear_point = {r.pos_x - rear_length * dx, r.pos_z - rear_length * dz};
+    p.front_point = {r.pos_x + front_length * dx, r.pos_z + front_length * dz};
+    const auto vx = p.rear_point[0] - rear[0], vz = p.rear_point[1] - rear[1];
+    const auto heading = vx || vz ? std::atan2(vz, vx) : 0.;
+    r.rear_slip_angle = std::fmod(heading - r.yaw + 2 * turn, turn);
+    if (r.skid_ticks > 0) --r.skid_ticks;
+}
+} // namespace
+
+void RaceWorldState::drive_keyboard(std::size_t i, const input::InputState& keys) {
+    auto& r = racers.at(i);
+    auto& p = physics.at(i);
+    const auto& player = players.at(i);
+    auto held = [&](int k) { return keys.key(player.key_bindings[k]).held; };
+    const int steering = held(1) ? 100 : held(0) ? -100 : 0;
+    const int brake = held(3) ? 100 : 0;
+    const int throttle = held(2) || (player.auto_accelerate == 1 && !brake) ? 100 : 0;
+    const bool automatic = player.gearbox_or_status != 0;
+    update_powertrain(i, r.gear > 0 ? throttle : -(automatic ? brake : throttle), r.gear > 0);
+    const bool forward = r.rear_slip_angle < 1.5707963267949 || r.rear_slip_angle > 4.7123889803847;
+    const bool braking = brake && (!automatic || (forward && p.speed > 2));
+    p.drift_mode = braking || timing.countdown > -1;
+    if (braking && p.speed > 2) r.skid_ticks = 10;
+    if (automatic) {
+        if (brake && !braking) r.gear = 0;
+        if (throttle && !r.gear) r.gear = 1;
+        if (r.gear && player.gearbox_or_status == 1) {
+            // Race_SelectAutomaticGear always reads model zero's curves.
+            const auto bin = std::min(199, i32(std::abs(p.speed * 3.6)));
+            const auto& curves = models[0].torque;
+            const auto selected = forward && curves[1][bin] <= curves[2][bin] ? 2 : 1;
+            if (selected == r.gear)
+                r.shift_counter = 0;
+            else if (++r.shift_counter > 30)
+                r.gear = selected;
+        }
+    } else {
+        for (int k : {4, 5}) {
+            if (held(k) && r.shift_latch != player.key_bindings[k]) {
+                r.shift_latch = player.key_bindings[k];
+                r.gear = std::clamp(r.gear + (k == 4 ? 1 : -1), 0, 2);
+            }
+        }
+        if (!held(4) && !held(5)) r.shift_latch = 0;
+    }
+
+    // Race_UpdateCameraSmoothing writes the steering angle used by the integrator.
+    constexpr double threshold[] = {20, 40, 40, 40, 40, 130, 40, 40, 130, 40, 40};
+    constexpr double scale[] = {90, 90, 90, 80, 80, 205, 90, 80, 205, 80, 80};
+    constexpr double divisor[] = {14, 6, 16, 11, 9, 7, 10, 8, 9, 5, 5};
+    const auto id = player.car_model_id;
+    r.wheel_angle += (.4 * steering - r.wheel_angle) * .1;
+    const auto factor = .3 + std::max(0., threshold[id] - r.speed_metric) / scale[id];
+    const auto target = steering * .01 * (5. / r.grip) * factor;
+    p.smoothed_steering += (target - p.smoothed_steering) / (divisor[id] * (target == 0 ? .5 : 1.));
+}
+
+bool RaceWorldState::step_drivers(gfx::LisaSystem& lisa, const input::InputState& keys) {
+    timing.physics_accumulator += timing.delta;
+    while (timing.physics_accumulator > .5) {
+        timing.physics_accumulator -= .5;
+        ++timing.physics_steps;
+        for (std::size_t i = 0; i < racers.size(); ++i) {
+            if (!sample_wheels(lisa, i)) {
+                load_error = "wheel surface query";
+                return false;
+            }
+            update_lap(i, timing.seconds);
+            auto& r = racers[i];
+            const auto& driver = players[i];
+            if (driver.controller_kind || driver.input_device || r.has_quit_or_finished) continue;
+            auto& p = physics[i];
+            const auto id = driver.car_model_id;
+            const auto& model = models.at(id);
+            contact(r, p, model, id, settings.difficulty_tier, wheel_surfaces[i], timing.countdown < 0);
+            if (timing.countdown < 0)
+                advance(r, p, std::abs(double(model.wheels[0].offset_x)),
+                        std::abs(double(model.wheels[2].offset_x)));
+        }
+    }
+    // Game_Update dispatches local controls once after all physics substeps.
+    for (std::size_t i = 0; i < racers.size(); ++i) {
+        if (players[i].controller_kind || players[i].input_device || racers[i].has_quit_or_finished)
+            continue;
+        if (timing.countdown < 0 && !move_vehicle(lisa, i)) return false;
+        drive_keyboard(i, keys);
+    }
+    return true;
+}
+} // namespace rd

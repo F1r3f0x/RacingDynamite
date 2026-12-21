@@ -54,6 +54,11 @@ int main(int argc, char** argv) {
     bool serve_once = false;
     bool explicit_ticks = false;
     std::vector<rd::u8> taps;
+    struct Hold {
+        rd::u8 scan;
+        rd::u64 begin, end;
+    };
+    std::vector<Hold> holds;
 
     for (int i = 1; i < argc; ++i) {
         const std::string arg = argv[i];
@@ -78,6 +83,19 @@ int main(int argc, char** argv) {
                 return 2;
             }
             taps.push_back(scan);
+        } else if (arg == "--hold" && i + 3 < argc) {
+            Hold h{};
+            auto parse = [&](auto& out) {
+                const std::string_view value = argv[++i];
+                const auto end = value.data() + value.size();
+                const auto result = std::from_chars(value.data(), end, out);
+                return result.ec == std::errc{} && result.ptr == end;
+            };
+            if (!parse(h.scan) || !parse(h.begin) || !parse(h.end) || h.end <= h.begin) {
+                std::cerr << "Expected --hold SCAN BEGIN END with BEGIN < END\n";
+                return 2;
+            }
+            holds.push_back(h);
         } else if (arg == "--cd-track" && i + 1 < argc) {
             const std::string_view value = argv[++i];
             const auto end = value.data() + value.size();
@@ -99,7 +117,7 @@ int main(int argc, char** argv) {
         } else if (arg == "--serve-once") {
             serve_once = true;
         } else {
-            std::cerr << "Usage: rd_headless [--assets DIR] [--ticks N] [--tap SCAN]... [--trace-out FILE] "
+            std::cerr << "Usage: rd_headless [--assets DIR] [--ticks N] [--tap SCAN]... [--hold SCAN BEGIN END]... [--trace-out FILE] "
                          "[--ghost-in FILE] [--ghost-out FILE] [--render-ghost] [--settings-in FILE] [--settings-out FILE] "
                          "[--cd-track N] [--wav-out FILE] [--debug-socket SOCK] [--serve-once]\n";
             return 2;
@@ -107,6 +125,9 @@ int main(int argc, char** argv) {
     }
 
     if (!explicit_ticks && !taps.empty()) max_ticks = 2 * taps.size();
+    for (const auto& h : holds) {
+        if (!explicit_ticks && h.end > max_ticks) max_ticks = h.end;
+    }
     rd::headless::DebugSocketServer::allow_ptrace_attach();
 
     constexpr rd::u32 step_ms = 16;
@@ -151,7 +172,7 @@ int main(int argc, char** argv) {
         std::error_code ec;
         std::ifstream file(ghost_in, std::ios::binary);
         std::vector<rd::u8> bytes(rd::formats::kGstFileSize);
-        if (!settings_in.empty() || !taps.empty() ||
+        if (!settings_in.empty() || !taps.empty() || !holds.empty() ||
             (!trace_out.empty() && std::filesystem::equivalent(ghost_in, trace_out, ec)) ||
             !file.read(reinterpret_cast<char*>(bytes.data()), bytes.size()) ||
             file.peek() != std::char_traits<char>::eof() || !engine.start_replay(bytes, render)) {
@@ -193,8 +214,17 @@ int main(int argc, char** argv) {
     // Carry fractional frames across the fixed 16 ms steps.
     rd::u32 remainder = 0;
     std::array<rd::i16, 2 * ((44100 * step_ms + 999) / 1000)> samples{};
+    std::array<unsigned, 256> pressed{};
+    auto change = [&](rd::u8 scan, bool down) {
+        auto& count = pressed[scan];
+        if (down ? ++count == 1 : --count == 0) input.push_key({scan, down});
+    };
     for (rd::u64 t = 0; t < max_ticks; ++t) {
-        if (t / 2 < taps.size()) input.push_key({taps[t / 2], t % 2 == 0});
+        for (const auto& h : holds)
+            if (h.begin == t) change(h.scan, true);
+        if (t / 2 < taps.size()) change(taps[t / 2], t % 2 == 0);
+        for (const auto& h : holds)
+            if (h.end == t) change(h.scan, false);
         if (!engine.tick()) break;
         if (trace_file.is_open()) {
             trace_file << ctx.to_trace_json(t, "Engine_Tick", clock.monotonic_ms()) << '\n';

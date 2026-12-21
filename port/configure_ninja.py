@@ -18,6 +18,7 @@ CORE_SRCS = [
     'core/src/race/scene.cpp',
     'core/src/race/camera.cpp',
     'core/src/race/dynamics.cpp',
+    'core/src/race/driving.cpp',
     'core/src/race/timing.cpp',
     'core/src/race/ground.cpp',
     'core/src/race/replay.cpp',

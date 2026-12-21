@@ -27,6 +27,9 @@ namespace rd {
 
 // Naturally aligned runtime structs (NO #pragma pack(1) — avoids UBSan & ARM alignment traps).
 struct RacerState {
+    u8 shift_latch = 0;
+    i32 shift_counter = 0;
+    f64 grip = 0.4, wheel_angle = 0;
     f64 rear_slip_angle = 0, rank_boost = 0, last_boost = 0;
     i32 finish_position = 0, skid_ticks = 0, torque_bonus = 0, low_torque_ticks = 0;
     bool high_throttle = false, skidding = false, keep_driving = false;
@@ -344,6 +347,8 @@ struct GroundQuery {
 };
 
 struct RaceTiming {
+    f64 physics_accumulator = 0;
+    u32 physics_steps = 0;
     u32 origin_ms = 0, rate_sum = 0, samples = 0, updates = 0;
     f64 seconds = 0, elapsed = 0, delta = 0, countdown = 0, finish = -1, track_best = 0;
     i32 skip = 0, trial_ticks = 0;
@@ -357,6 +362,9 @@ struct WheelSurface {
 };
 
 struct RaceWorldState {
+    bool step_drivers(gfx::LisaSystem& lisa, const input::InputState& keys);
+    bool move_vehicle(gfx::LisaSystem& lisa, std::size_t index);
+    void drive_keyboard(std::size_t index, const input::InputState& keys);
     void update_powertrain(std::size_t index, i32 throttle, bool remap, bool boost_enabled = true);
     void update_lap(std::size_t index, f64 seconds);
     GroundResult ray_result;

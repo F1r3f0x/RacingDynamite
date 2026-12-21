@@ -107,7 +107,9 @@ std::string EngineContext::to_trace_json(u64 tick, std::string_view site, u64 el
         write_f64(os, t.countdown);
         os << ",\"seconds\":";
         write_f64(os, t.seconds);
-        os << ",\"updates\":" << t.updates << ",\"start_signal\":" << world.racers.front().start_signal << '}';
+        os << ",\"updates\":" << t.updates
+           << ",\"physics_steps\":" << t.physics_steps
+           << ",\"start_signal\":" << world.racers.front().start_signal << '}';
     }
     if (world.timing.active && world.timing.updates) {
         const int views = world.settings.game_splitscreen && !world.timing.merged_view ? 2 : 1;
@@ -162,6 +164,14 @@ std::string EngineContext::to_trace_json(u64 tick, std::string_view site, u64 el
             os << ",\"gear\":" << r.gear
                << ",\"rpm\":";
             write_f64(os, r.rpm);
+            if (world.timing.active && i < world.physics.size()) {
+                os << ",\"steering\":";
+                write_f64(os, world.physics[i].smoothed_steering);
+                os << ",\"grip\":";
+                write_f64(os, r.grip);
+                os << ",\"speed\":";
+                write_f64(os, world.physics[i].speed);
+            }
             if (i < world.wheel_surfaces.size())
                 os << ",\"section\":" << r.road_section_index << ",\"lap_gate\":" << r.lap_gate;
             os << ",\"laps\":" << r.completed_laps
