@@ -78,100 +78,6 @@ bool RaceWorldState::update_camera(std::size_t index) {
     return true;
 }
 
-// Race_UpdateWrongWayWarning and the road sign branch of Race_DrawPlayerHud.
-void RaceWorldState::update_sign(std::size_t index) {
-    auto& r = racers.at(index);
-    r.sign_tile = -1;
-    const auto sec = r.road_section_index;
-    auto step = sec < 0 ? 0u - u32(sec) : u32(sec);
-    if (step >= track.sequence.size()) return;
-    const auto& road = track.sequence[step];
-    const auto& link = sec < 0 ? road.alternate : road.forward;
-    auto wrap = [](double angle) {
-        angle = std::fmod(angle, turn);
-        return angle < 0 ? angle + turn : angle;
-    };
-    const auto difference = std::abs(wrap(link.angle - pi / 2) - wrap(r.yaw));
-    auto& timer = r.wrong_way_timer;
-    if (difference > 2.0943951023932 && difference < 4.1887902047864)
-        timer = std::min(120, i32(timer + timing.delta));
-    else if (timer > 0)
-        timer = i32(timer - timing.delta);
-
-    if (r.has_quit_or_finished || timing.countdown != -1) return;
-    if (timer > 25 && r.previous_section > sec) {
-        r.sign_tile = 15;
-        return;
-    }
-    if (std::size_t(link.placement) >= track.attributes.size()) return;
-    int icon = track.attributes[link.placement].byte_24_31;
-    if (icon <= 0) {
-        r.sign_flash = 0;
-        return;
-    }
-    ++r.sign_flash;
-    if (r.sign_flash < 24 && (r.sign_flash / 4) % 2) return;
-    constexpr int mirrored[] = {1, 0, 3, 2, 5, 4, 7, 6, 8, 9, 11, 10, 12, 13, 14, 15};
-    int tile = std::min(icon, 16) - 1;
-    r.sign_tile = settings.difficulty_tier == 3 ? mirrored[tile] : tile;
-}
-
-void RacerState::update_panels(f64 delta, f64 countdown, f64 elapsed) {
-    const double target = gear * 4;
-    gear_frame = std::clamp(target, gear_frame - delta * .5, gear_frame + delta * .5);
-    if (turbo_active || turbo_charge < 20) {
-        if (++turbo_flash > 1) turbo_flash = 0;
-        turbo_icon = turbo_flash;
-    } else if (turbo_charge >= 100) {
-        if (++turbo_flash > 14) turbo_flash = 0;
-        turbo_icon = turbo_flash < 7;
-    } else {
-        turbo_icon = 0;
-    }
-    start_panel = -1;
-    if (countdown >= 50 && countdown < 200)
-        start_panel = int(countdown / 50) - 1;
-    else if (countdown == -1 && elapsed < 250)
-        start_panel = 3;
-}
-
-namespace {
-// Compact HUD sprites use palette index zero as a transparent pixel.
-void blit(std::span<u8> dst, std::span<const u8> sheet, int pitch, int sx, int sy, int width, int height,
-          int x, int y) {
-    if (x < 0 || y < 0 || x + width > 320 || y + height > 200 || dst.size() < 320 * 200 || sx < 0 ||
-        sy < 0 || sx + width > pitch || std::size_t((sy + height) * pitch) > sheet.size())
-        return;
-    for (int j = 0; j < height; ++j) {
-        auto src = (sy + j) * pitch + sx;
-        auto dest = (y + j) * 320 + x;
-        for (int k = 0; k < width; ++k)
-            if (sheet[src + k]) dst[dest + k] = sheet[src + k];
-    }
-}
-} // namespace
-
-void RaceRasterTables::draw_sign(std::span<u8> pixels, i32 center, i32 tile) const {
-    if (tile >= 0 && tile < 16)
-        blit(pixels, signs, 56, tile % 4 * 14, tile / 4 * 14, 14, 14, center - 7, 1);
-}
-
-void RaceRasterTables::draw_panels(std::span<u8> pixels, i32 left, i32 right, const RacerState& r) const {
-    if (pixels.size() < 320 * 200 || left < 0 || right > 320 || right - left < 160) return;
-    int center = (left + right) / 2;
-    blit(pixels, small_panel, 123, int(r.gear_frame) * 13, 57, 13, 22, right - 13, 163);
-    // The compact power triangles form a four-pixel-wide vertical bar.
-    const int top = int(156 - std::clamp(r.turbo_charge, 0., 101.) / 4.2);
-    for (int y = top; y < 156; ++y)
-        std::fill_n(pixels.begin() + y * 320 + right - 10, 4, 215);
-    blit(pixels, small_panel, 123, 21, 89, 10, 29, right - 12, 130);
-    blit(pixels, small_panel, 123, 21 + r.turbo_icon * 10, 79, 10, 10, right - 12, 122);
-    draw_sign(pixels, center, r.sign_tile);
-    // Even the compact layout takes its four launch panels from the standard sheet.
-    if (r.start_panel >= 0)
-        blit(pixels, normal_panel, 227, 123, 139 + r.start_panel * 33, 104, 33, center - 48, 30);
-}
-
 bool Engine::prepare_raster() {
     auto& w = ctx_.world;
     auto& tables = w.raster;
@@ -184,6 +90,14 @@ bool Engine::prepare_raster() {
         return false;
     }
     if (w.replay.ghost.records.empty()) {
+        constexpr const char* fonts[] = {"FONTS/YELLOW_S.LFT", "FONTS/POS_S.LFT", "FONTS/SPEED_S.LFT"};
+        for (int i = 0; i < 3; ++i) {
+            w.hud_fonts[i] = ctx_.fonts.load(*ctx_.services.vfs, ctx_.sprites, fonts[i]);
+            if (w.hud_fonts[i] < 0) {
+                w.load_error = fonts[i];
+                return false;
+            }
+        }
         auto load = [&](const char* name, int width, int height, std::vector<u8>& pixels) {
             std::vector<u8> bytes;
             formats::PicImage sheet;
@@ -229,9 +143,7 @@ bool Engine::render_grid() {
         gfx::LisaRasterContext frame{pixels,       {left, 0, right, 199}, tables.table,
                                      tables.shade, tables.shade,          tables.transparency};
         if (!lisa.render_scene(frame.clip) || !lisa.execute_raster_commands(frame)) return false;
-        w.update_sign(i);
-        w.racers[i].update_panels(w.timing.delta, w.timing.countdown, w.timing.elapsed);
-        tables.draw_panels(pixels, left, right + 1, w.racers[i]);
+        if (!draw_hud(i, frame)) return false;
     }
     return true;
 }

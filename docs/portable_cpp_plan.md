@@ -926,8 +926,33 @@ python ../run-build-scratch.py -- sh -ec '
 The [panel replay](../port/tests/replay_panels.py) compares 480 gear,
 indicator and countdown updates with Windows and checks live starts
 in solo and split screen. The camera tests check selected pixels on
-both sides. The charge bar currently uses a solid rectangle. Full
-pixel comparison, shake offsets and start sounds remain open.
+both sides. Full pixel comparison, shake offsets and start sounds remain open.
+
+#### Race instruments
+
+The [compact HUD](../port/core/src/race/hud.cpp) loads the original
+`YELLOW_S.LFT`, `POS_S.LFT` and `SPEED_S.LFT` fonts. The clock shows
+total time and up to three lap times outside elimination mode. Position
+uses the current rank until the driver finishes. The dial needle follows
+RPM while the digits show absolute longitudinal speed in km/h. The needle
+and charge bar use the Lisa triangle rasterizer.
+
+```sh
+python ../run-build-scratch.py -- sh -ec '
+  python port/configure_ninja.py --cxx clang++
+  ninja -C port/build-san rd_camera_tests
+  port/build-san/rd_camera_tests
+  uv run --frozen python -B port/tests/replay_dial.py
+  port/build-san/rd_camera_tests --frame > "$RACING_BUILD_SCRATCH/canada.ppm"
+'
+```
+
+The [dial replay](../port/tests/replay_dial.py) matches 300 compact dial
+angles, needle triangles, speed labels and clock conversions to Windows
+at `0x440840` and `0x4407c0`. The test binary can emit a 320×200 Canada
+frame after 466 ticks. This checks the live asset and rendering path.
+Elimination uses the initial field size until knockouts are implemented.
+The complete framebuffer still needs a Windows comparison.
 
 ### Phase 8 — Native Linux SDL3 Backend (Milestone 1B: Playable 1:1 Linux Port)
 - Implement `port/backends/sdl3` and `port/apps/racing_dynamite` targeting host SDL3 (`3.4.22`):

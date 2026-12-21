@@ -30,6 +30,7 @@ public:
     bool resume_cd();
 
 private:
+    bool draw_hud(std::size_t index, const gfx::LisaRasterContext& frame);
     bool prepare_raster();
     bool render_grid();
     bool advance_replay();

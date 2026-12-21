@@ -70,6 +70,10 @@ struct RacerState {
     i32 current_standing_rank = 0;
     i32 has_quit_or_finished = 0;
     i32 turbo_active = 0, previous_action = 0;
+    f64 needle_angle = 0;
+    std::array<gfx::LisaVertex,3> update_needle(i32 right);
+    static std::string clock_text(f64 seconds);
+    static std::string speed_text(f64 speed);
     f64 gear_frame = 0;
     i32 turbo_flash = 0, turbo_icon = 0, start_panel = -1;
     void update_panels(f64 delta, f64 countdown, f64 elapsed);
@@ -413,6 +417,7 @@ struct RaceWorldState {
     bool raycast(const gfx::LisaSystem& lisa, i32 x, i32 y, i32 z);
     bool sample_wheels(const gfx::LisaSystem& lisa, std::size_t racer);
     RaceRasterTables raster;
+    std::array<i32,3> hud_fonts{-1,-1,-1};
     bool camera_shake = false;
     void update_sign(std::size_t index);
     bool update_camera(std::size_t index);
