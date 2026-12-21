@@ -1,7 +1,7 @@
 #pragma once
 
 #include <array>
-#include <rd/core/gfx/lisa/lisa_scene.hpp>
+#include <rd/core/gfx/lisa/lisa_raster.hpp>
 #include <rd/core/gfx/lisa/lisa_textures.hpp>
 #include <rd/core/types.hpp>
 #include <vector>
@@ -60,6 +60,12 @@ struct LisaSystem {
     std::vector<LisaRasterCommand> raster_packet_storage;
     std::vector<u32> draw_commands; // indices into raster_packet_storage
 
+    bool init_rasterizer_tables(i32 width, i32 height, i32 mode = 0);
+    bool init_rasterizer_bridge(i32 width, i32 height, i32 mode = 0);
+    // Scene submission follows draw_commands. HUD packets use their supplied order.
+    bool execute_raster_commands(const LisaRasterContext&);
+    bool execute_raster_commands(const LisaRasterContext&, std::span<const LisaRasterCommand> packets);
+
     bool transform_vertices();
     bool render_visible_submeshes();
     void flatten_depth_buckets();
@@ -81,6 +87,9 @@ struct LisaSystem {
     void cull_objects();
 
   private:
+    LisaRasterTables raster_;
+    bool begin_raster(const LisaRasterContext&);
+    bool draw_packet(const LisaRasterContext&, const LisaRasterCommand&) const;
     bool mirrored_ = false;
     bool buckets_pending_ = false;
     bool emit_primitive(LisaRasterCommand, u32 header, i16 material, BinaryReader&);

@@ -28,6 +28,8 @@ struct LisaRasterCommand {
     std::array<LisaVertex, 3> vertices{};
     std::array<i32, 6> uv{};
     u32 payload = 0;
+    u32 shading_word = 0;
+    std::array<u32, 3> vertex_shades{};
     std::array<u32, 2> line_attributes{};
     i32 half_u = 0, half_v = 0, width = 0, height = 0;
     u32 sheet = 0, page_offset = 0, mip = 0;

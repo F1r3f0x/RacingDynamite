@@ -50,6 +50,7 @@ add_library(rd_core STATIC
     core/src/gfx/lisa/lisa_grid.cpp
     core/src/gfx/lisa/lisa_transform.cpp
     core/src/gfx/lisa/lisa_scene.cpp
+    core/src/gfx/lisa/lisa_raster_prim.cpp
     core/src/gfx/lisa/lisa_textures.cpp
     core/src/gfx/lisa/lisa_camera.cpp
     core/src/gfx/font_system.cpp
@@ -100,3 +101,8 @@ target_link_libraries(rd_phase5b_tests PRIVATE rd_backend_headless)
 target_link_options(rd_phase5b_tests PRIVATE ${RD_LINK_FLAGS})
 add_test(NAME rd_phase5b_tests COMMAND rd_phase5b_tests)
 set_tests_properties(rd_phase5b_tests PROPERTIES WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/..")
+
+add_executable(rd_raster_tests tests/test_phase5b_raster.cpp)
+target_link_libraries(rd_raster_tests PRIVATE rd_backend_headless)
+target_link_options(rd_raster_tests PRIVATE ${RD_LINK_FLAGS})
+add_test(NAME rd_raster_tests COMMAND rd_raster_tests)

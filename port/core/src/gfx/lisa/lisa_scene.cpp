@@ -98,6 +98,7 @@ bool LisaSystem::emit_primitive(LisaRasterCommand t, u32 header, i16 material, B
     case 12:
     case 13:
         if (opcode == 13) {
+            t.lookup = LisaLookup::active_shade;
             for (auto& attr : t.line_attributes)
                 if (!reader.read_u32_le(attr)) return false;
         }

@@ -1,0 +1,123 @@
+#include <algorithm>
+#include <array>
+#include <iostream>
+#include <rd/core/gfx/lisa/lisa_grid.hpp>
+#include <stdexcept>
+#include <string>
+#include <vector>
+
+namespace {
+using namespace rd;
+using namespace rd::gfx;
+
+#define CHECK(expr)                                                                                        \
+    do {                                                                                                   \
+        if (!(expr)) throw std::runtime_error(#expr);                                                      \
+    } while (false)
+
+void raster_comparison() {
+    LisaSystem s;
+    CHECK(s.init_rasterizer_bridge(48, 32));
+    std::vector<u8> table(65536), frame(48 * 32);
+    for (u32 i = 0; i < table.size(); ++i)
+        table[i] = u8((i >> 8) * 37 + i * 13);
+    LisaRasterContext ctx{frame, {3, 2, 42, 28}, table, table};
+    // Hash each full framebuffer including the untouched border. Expected
+    // values come from the C command handlers, 1024 packets per opcode.
+    struct Case {
+        u32 opcode, expected;
+    };
+    constexpr Case cases[] = {{0, 1871586816u},  {1, 3983950768u},  {2, 4234171070u},
+                              {11, 1827599530u}, {12, 2931756871u}, {13, 4167057500u},
+                              {15, 2770531641u}, {16, 2650089458u}, {19, 950933944u}};
+    for (auto [op, expected] : cases) {
+        u32 hash = 0, seed = 12345;
+        auto next = [&] {
+            seed = seed * 1664525 + 1013904223;
+            return seed >> 8;
+        };
+        for (int k = 0; k < 1024; ++k) {
+            for (u32 i = 0; i < frame.size(); ++i)
+                frame[i] = u8(i * 7 + k);
+            LisaRasterCommand packet;
+            packet.opcode = op;
+            auto& p = packet.vertices;
+            for (auto& v : p) {
+                v.x = i32(next() % (80 * 256)) - 16 * 256;
+                v.y = i32(next() % (64 * 256)) - 16 * 256;
+            }
+            if (k % 7 == 0) p[0].y = p[1].y;
+            if (k % 11 == 0) p[1].y = p[2].y;
+            if (k % 13 == 0) p[0].x = p[1].x;
+            packet.line_attributes = {next() & 65535, next() & 65535};
+            packet.shading_word = packet.line_attributes[0];
+            packet.payload = next() & 255;
+            packet.vertex_shades = {packet.line_attributes[0], packet.line_attributes[1],
+                                    packet.payload << 8};
+            if (op == 2 || op == 13 || op == 19) packet.lookup = LisaLookup::active_shade;
+            CHECK(s.execute_raster_commands(ctx, {&packet, 1}));
+            for (auto pixel : frame)
+                hash = hash * 31 + pixel;
+        }
+        if (hash != expected)
+            throw std::runtime_error("Framebuffer mismatch for opcode " + std::to_string(op));
+    }
+}
+
+void raster_bounds() {
+    LisaSystem s;
+    std::vector<u8> pixels(40, 55), palette(65536), active(65536);
+    palette[0x3412] = 93;
+    active[0x345d] = 74;
+    LisaRasterContext ctx{pixels, {2, 1, 5, 3}, palette, active};
+    LisaRasterCommand clear{.opcode = 0, .payload = 0x1234, .shading_word = 0x127f};
+    CHECK(!s.execute_raster_commands(ctx, {&clear, 1}));
+    CHECK(!s.init_rasterizer_tables(0, 5));
+    CHECK(!s.init_rasterizer_tables(-1, 5));
+    CHECK(!s.init_rasterizer_tables(1401, 1));
+    CHECK(!s.init_rasterizer_tables(1, 601));
+    CHECK(s.init_rasterizer_tables(8, 5));
+    // A clip narrower than one 16-byte block would underflow the C loop.
+    CHECK(s.execute_raster_commands(ctx, {&clear, 1}));
+    for (int y = 0; y < 5; ++y)
+        for (int x = 0; x < 8; ++x)
+            CHECK(pixels[y * 8 + x] == (x >= 2 && x <= 5 && y >= 1 && y <= 3 ? 93 : 55));
+
+    LisaRasterCommand point{.opcode = 2, .payload = 0x34, .lookup = LisaLookup::active_shade};
+    point.vertices[0] = {6 * 256 - 1, 4 * 256 - 1, 0};
+    s.raster_packet_storage = {point, clear};
+    s.draw_commands = {1, 0};
+    CHECK(s.execute_raster_commands(ctx));
+    CHECK(pixels[3 * 8 + 5] == 74);
+    point.vertices[0].x++;
+    CHECK(s.execute_raster_commands(ctx, {&point, 1}));
+    CHECK(pixels[3 * 8 + 6] == 55);
+    point.vertices[0] = {2 * 256 - 1, 256, 0};
+    CHECK(s.execute_raster_commands(ctx, {&point, 1}));
+    CHECK(pixels[9] == 55);
+
+    const auto before = pixels;
+    s.draw_commands = {2};
+    CHECK(!s.execute_raster_commands(ctx));
+    auto invalid = ctx;
+    invalid.framebuffer = ctx.framebuffer.first(39);
+    CHECK(!s.execute_raster_commands(invalid, {&clear, 1}));
+    invalid = ctx;
+    invalid.lookup = ctx.lookup.first(65535);
+    CHECK(!s.execute_raster_commands(invalid, {&clear, 1}));
+    invalid = ctx;
+    invalid.clip = {0, 0, 8, 4};
+    CHECK(!s.execute_raster_commands(invalid, {&clear, 1}));
+    invalid.clip = {3, 1, 2, 1};
+    CHECK(!s.execute_raster_commands(invalid, {&clear, 1}));
+    LisaRasterCommand unknown{.opcode = 99};
+    CHECK(!s.execute_raster_commands(ctx, {&unknown, 1}));
+    CHECK(pixels == before);
+}
+} // namespace
+
+int main() {
+    raster_bounds();
+    raster_comparison();
+    std::cout << "Checked 9,216 Lisa3D primitive framebuffers\n";
+}

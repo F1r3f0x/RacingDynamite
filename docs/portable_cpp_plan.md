@@ -185,8 +185,15 @@ against the C transform routines and exercise mixed procedural records, includin
 the adaptive opcode 21 handler that keeps its depth bias for following opcode 17
 records. The retail command check bypasses automatic orientation and culling,
 submits all placements in file order and checks projected vertices and selected
-packet fields against an independent integer calculation. Raster execution and
-pixel comparisons with Windows frames remain open.
+packet fields against an independent integer calculation. The [primitive rasterizer](../port/core/src/gfx/lisa/lisa_raster_prim.cpp)
+accepts either that list or a sequence of manual packets. It supports clears,
+points, lines and untextured triangles (0–2, 11–13, 15–16 and 19). The
+[framebuffer tests](../port/tests/test_phase5b_raster.cpp) use 1,024 deterministic
+48×32 frames per opcode with expected checksums from the C handlers. These
+include the shaded triangle's single rightmost pixel on an inverted final span.
+A narrow clear fills just the clipped width to avoid the original block counter
+underflow. Invalid dimensions fail initialization. Textured triangles, transformed
+quads and whole-frame comparison with Windows remain open.
 
 ### Phase 6 — Software Audio Mixer, `ICdAudio` & Input
 - Port `audio_voice_mixer` and portable `audio` core (`mix_frames()`), wire CD state (`Audio_InitCDTracks`, `Audio_CheckCDMediaPresent`, `Audio_SeekCDTrack`) to `ICdAudio` backed by `toc.json` + lossless Tracks `02`–`08`, and port `input` + `joystick` onto `IInputSource` + `IClock`.
