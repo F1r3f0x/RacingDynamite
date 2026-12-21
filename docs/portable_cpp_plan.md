@@ -568,8 +568,8 @@ The [scene replay](../port/tests/replay_scene.py) includes 700 detached
 skid slots, 200 detached particle slots and nine weather objects per view
 on Canada and Austria. It compares the POS cursors, angles and positions
 after 36 Windows playback calls against one second of portable playback.
-The weather code initializes meshes and records sound selections. Particle
-emission and audio playback remain open.
+The [weather update](#race-weather) animates the meshes and controls ambient
+sound. Scenery particle emission remains open.
 
 [Ghost playback](../port/core/src/race/replay.cpp) uses one record per
 headless tick. With `--ghost-in FILE`, the default is all 21,600 records,
@@ -1241,7 +1241,8 @@ python ../run-build-scratch.py -- sh -ec '
 The first test injects finishing positions after a real menu launch to
 exercise score pages, grid reversal, retry and exit. The second assigns
 the computer controller to the local car before grid setup. It completed
-three laps of Canada in third place and reached results at tick 11,656.
+three laps of Canada in third place and reached results at tick 11,290
+with weather and the AI drawing from the same random sequence.
 These tests cover the local flow. Results artwork, animated transitions,
 awards, unlocks, complete localization and flyby cameras still need work.
 
@@ -1262,6 +1263,34 @@ and after a championship retry and exit.
 
 ```sh
 python ../run-build-scratch.py -- uv run --frozen python -B port/tests/replay_records.py
+```
+
+#### Race weather
+
+[Weather](../port/core/src/race/weather.cpp) moves nine objects around
+each local driver. They share one mesh per view. Rain darkens the palette
+in single player and can trigger thunder. Snow drifts with the car’s speed
+and heading. The mixer caps ambient volume at 65,536 while the simulation
+keeps the original value.
+
+The [Windows comparison](../port/tests/replay_weather.py) checks 252
+single-view updates, including the first 74 mesh words, all nine positions,
+the random seed, timing, offsets and voice volume. It covers small meshes
+and finish conditions. It excludes lightning strikes on detailed scenery.
+
+After building the sanitized tests, run the following from the checkout.
+The live trials use a computer driver and a blank ghost. Each writes a
+frame at peak intensity and checks that the weather clears. Canada and
+the USA also check the mixer voice. These runs do not establish full
+framebuffer or audio parity with Windows.
+
+```sh
+python ../run-build-scratch.py -- sh -ec '
+  uv run --frozen python -B port/tests/replay_weather.py
+  for track in 0 1 4; do
+    port/build-san/rd_camera_tests --weather-live "$track" >"$RACING_BUILD_SCRATCH/$track.ppm"
+  done
+'
 ```
 
 ### Phase 8 — Native Linux SDL3 Backend (Milestone 1B: Playable 1:1 Linux Port)

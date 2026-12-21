@@ -172,6 +172,57 @@ void results() {
 } // namespace
 
 int main(int argc, char** argv) {
+    if (argc == 3 && std::string_view(argv[1]) == "--weather-live") {
+        struct Output : hal::IAudioOutput {
+            u32 sample_rate() const noexcept override { return 22050; }
+            void submit_pcm_s16(std::span<const i16>) override {}
+        } output;
+        headless::FixedStepClock clock(16);
+        headless::PosixCaseInsensitiveVfs files("build/port-assets/data");
+        EngineContext ctx;
+        ctx.services.clock = &clock;
+        ctx.services.vfs = &files;
+        ctx.services.audio = &output;
+        Engine game(ctx);
+        check(game.init());
+        formats::GstGhost ghost;
+        ghost.track = std::stoi(argv[2]);
+        ghost.records.resize(formats::kGstRecordCount);
+        check(game.start_trial(formats::save_gst_ghost(ghost)));
+        auto& w = ctx.world;
+        w.players.at(0).controller_kind = 1;
+        auto& weather = w.scene.weather;
+        bool reached = false;
+        std::array<i16, 706> pcm{};
+        for (int tick = 0; tick < 14000; ++tick) {
+            check(game.tick());
+            clock.advance();
+            game.mix_audio(pcm);
+            if (!w.timing.active) continue;
+            const auto& v = weather.views[0];
+            if (weather.type != 2) {
+                auto* voice = ctx.mixer.resolve(w.sounds.weather[0]);
+                check(voice && voice->volume == std::min(v.volume, 65536));
+            }
+            const int count = weather.type == 3 ? v.volume :
+                detail::read_le_raw<i32>(weather.meshes[0].data() + 4);
+            const int limit = weather.type == 3 ? 30000 : 100;
+            check(count >= 0 && count <= limit);
+            if (count == limit && !reached) {
+                reached = true;
+                std::cout << "P6\n320 200\n255\n";
+                for (auto index : ctx.primary_surface.pixels) {
+                    auto color = ctx.primary_surface.palette[index];
+                    std::cout.put(char(color.r)).put(char(color.g)).put(char(color.b));
+                }
+            }
+            if (count == 0 && reached) {
+                std::cerr << w.track.name << " reached peak weather and cleared at tick " << tick << '\n';
+                return 0;
+            }
+        }
+        return 1;
+    }
     if (argc == 2 && std::string_view(argv[1]) == "--loading") {
         struct Frames : hal::IVideoOutput {
             bool set_mode(u32, u32) override { return true; }

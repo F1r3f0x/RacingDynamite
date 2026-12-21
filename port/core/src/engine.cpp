@@ -197,10 +197,19 @@ bool Engine::tick() {
             ctx_.world.load_error = "animated scenery";
             return false;
         }
+        auto& w = ctx_.world;
+        auto& weather = w.scene.weather;
+        const auto locals = std::span(w.racers).first(1 + w.settings.game_splitscreen);
+        weather.advance(locals, w.timing.elapsed, w.timing.finish, w.ai_random,
+                        ctx_.primary_surface.palette, 65535, 65535);
+        for (const auto& object : weather.objects)
+            if (!ctx_.lisa.update_object_spatial_grid(object)) {
+                w.load_error = "weather grid";
+                return false;
+            }
         if (ctx_.services.audio) ctx_.world.update_sounds(ctx_.mixer);
         ctx_.world.update_results();
         if (ctx_.world.publish_records()) ctx_.menu.sync_records(ctx_.world.settings);
-        auto& w = ctx_.world;
         auto wave = [&](double progress) {
             return gfx::draw_wave(ctx_.primary_surface.pixels, 320, 200, w.raster.panel_lookup,
                                   gfx::Wave::race, progress);

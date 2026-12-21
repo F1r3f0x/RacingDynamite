@@ -42,6 +42,7 @@ add_library(rd_core STATIC
     core/src/race/road.cpp
     core/src/race/vehicles.cpp
     core/src/race/scene.cpp
+    core/src/race/weather.cpp
     core/src/race/camera.cpp
     core/src/race/hud.cpp
     core/src/race/sound.cpp

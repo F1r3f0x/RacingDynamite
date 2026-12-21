@@ -65,6 +65,7 @@ Use `--intro` for the [six intro clips](docs/portable_cpp_plan.md#menu-intro-pla
 The menu draws [joined panels](docs/portable_cpp_plan.md#menu-panel-backgrounds) behind labels and values.
 Each [course loading screen](docs/portable_cpp_plan.md#track-loading-screen) shows the original artwork and localized progress indicator.
 A [wave transition](docs/portable_cpp_plan.md#menu-and-race-transitions) closes the menu and reveals the race grid.
+[Race weather](docs/portable_cpp_plan.md#race-weather) adds rain in Canada, ambient sound in the USA and snow in Austria.
 The [car selector](docs/portable_cpp_plan.md#car-selection-models) renders three rotating models.
 [Pursue mode](docs/portable_cpp_plan.md#pursue-eliminations) eliminates the last driver on each lap.
 [Race results](docs/portable_cpp_plan.md#local-race-results) include track times and championship points.

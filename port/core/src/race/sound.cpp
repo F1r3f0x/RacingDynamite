@@ -60,6 +60,14 @@ bool RaceWorldState::load_sounds(hal::IFileSystem& files, audio::AudioEngine& mi
             if (!car.road[k]) return false;
         }
     }
+    if (scene.weather.type == 1 || scene.weather.type == 3) {
+        if (!group("LEVELS/" + std::string(track.name) + "/SOUND", sounds.environment)) return false;
+        for (int i = 0; i <= settings.game_splitscreen; ++i) {
+            auto& sample = sounds.environment[scene.weather.sound_samples[i]];
+            sounds.weather[i] = mixer.play(sample, {0, 22000, -1});
+            if (!sounds.weather[i]) return false;
+        }
+    }
     if (replay.opponent_pose()) {
         sounds.ghost_voice = mixer.play(sounds.misc[4], {0, 22000, -1});
         if (!sounds.ghost_voice) return false;
@@ -124,6 +132,11 @@ void RaceWorldState::update_sounds(audio::AudioEngine& mixer) {
             effect(i, sounds.boost[launch ? 15 : 0], launch ? 65536 : 40960);
         }
         car.last_turbo = r.turbo_active;
+    }
+    for (int i = 0; i <= settings.game_splitscreen; ++i) {
+        const auto& view = scene.weather.views[i];
+        if (sounds.weather[i]) mixer.adjust(sounds.weather[i], 22000, std::min(view.volume, 65536));
+        if (view.thunder) effect(i, sounds.environment[1], 65536);
     }
     if (pursuit.play_sound) {
         mixer.play(sounds.collisions[4], {49152, 22000});

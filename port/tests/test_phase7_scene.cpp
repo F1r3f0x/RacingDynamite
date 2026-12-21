@@ -156,6 +156,45 @@ void run(hal::IFileSystem& fs, int index, int detail, bool dump, bool rays = fal
 int main(int argc, char** argv) {
     const std::filesystem::path root = "build/port-assets/data";
     headless::PosixCaseInsensitiveVfs fs(root);
+    if (argc == 2 && std::string_view(argv[1]) == "--weather") {
+        int type, active, done, pairs, tick;
+        double finish, elapsed, phase, speed;
+        while (std::cin >> type >> active >> done >> pairs >> tick >> finish >> elapsed >> phase >> speed) {
+            RaceWeather weather;
+            weather.type = type;
+            weather.tick = tick;
+            weather.active[0] = active;
+            weather.views[0].phase = phase;
+            weather.objects.resize(9);
+            auto& mesh = weather.meshes[0];
+            mesh.resize(40000);
+            BinaryWriter data(mesh);
+            data.write_i32_le(pairs * (type == 1 ? 4 : 2));
+            data.write_i32_le(pairs * 2);
+            RacerState car;
+            car.has_quit_or_finished = done;
+            car.pos_x = 100;
+            car.pos_y = 200;
+            car.pos_z = 300;
+            car.speed_metric = speed;
+            car.motion_heading = .3;
+            hal::Palette256 palette{};
+            u32 seed = 12345;
+            weather.advance({&car, 1}, elapsed, finish, seed, palette, 320, 240);
+            auto& v = weather.views[0];
+            std::cout << weather.tick << ' ' << v.x << ' ' << v.y << ' ' << v.volume << ' ' << seed;
+            for (const auto& d : weather.objects)
+                for (auto x : d.position) std::cout << ' ' << x;
+            BinaryReader words(mesh);
+            for (int j = 0; j < 74; ++j) {
+                int value;
+                check(words.read_i32_le(value));
+                std::cout << ' ' << value;
+            }
+            std::cout << '\n';
+        }
+        return std::cin.eof() ? 0 : 1;
+    }
     if (argc == 1 && !std::filesystem::exists(root)) return 0;
     if (argc == 1) {
         run(fs, 0, 0, false);

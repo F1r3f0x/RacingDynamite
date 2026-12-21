@@ -337,6 +337,16 @@ struct VehicleObjects {
 };
 
 struct RaceWeather {
+    struct View {
+        int x = 0, y = 0, volume = 0;
+        double phase = 0;
+        bool thunder = false;
+    };
+    std::array<View, 2> views{};
+    hal::Palette256 clear_palette{};
+    int tick = 0;
+    void advance(std::span<const RacerState> local, double elapsed, double finish, u32& seed,
+                 hal::Palette256& palette, int projection_x, int projection_y);
     i32 type = 0;
     std::array<i32, 2> sound_samples{-1, -1};
     std::array<bool, 2> active{};
@@ -424,6 +434,8 @@ struct RaceSounds {
     std::array<Sample, 5> collisions{};
     int beep = 0;
     u32 ghost_voice = 0;
+    std::array<u32, 2> weather{};
+    std::array<Sample, 3> environment{};
 };
 
 struct RaceLoading {

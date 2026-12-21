@@ -235,6 +235,7 @@ bool RaceWorldState::setup_scene(hal::IFileSystem& fs, gfx::LisaSystem& lisa, ha
     }
     lisa = std::move(b.grid);
     scene = std::move(b.scene);
+    scene.weather.clear_palette = colors;
     palette = colors;
     load_error.clear();
     return true;
