@@ -16,6 +16,7 @@ public:
     std::function<void(std::string_view, u32)> on_entry;
     std::function<void(std::span<const u8>)> on_screenshot;
     std::function<void(const formats::GstGhost&)> on_best_trial;
+    std::function<void()> on_menu_settings_applied;
     bool init();
     bool tick();
     std::vector<u8> export_trial() const;

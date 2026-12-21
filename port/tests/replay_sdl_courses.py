@@ -6,6 +6,7 @@ import subprocess
 import tempfile
 
 from replay_presentation import ROOT, display, play
+from replay_race_start import compare, load_target, pefile, reference, windows_apply
 
 
 def palette(name):
@@ -15,6 +16,7 @@ def palette(name):
 
 
 def campaign(folder, screen):
+    pe = pefile.PE(data=load_target(ROOT)[1])
     profile = folder / 'profile'
     settings = profile / 'IGN_WIN.BTZ'
     camera = ROOT / 'port/build-san/rd_camera_tests'
@@ -23,6 +25,9 @@ def campaign(folder, screen):
     assert len(names) == len(tracks)
 
     def verify(image):
+        # Read while SDL is still in the race. A shutdown write would hide
+        # a missing Menu_Tick save at the transition to the loading screen.
+        compare(wanted, settings.read_bytes())
         actual = names[image[18:786]]
         assert actual == expected, (expected, actual)
         print(f'Native single race loaded {actual} after wrapping upward')
@@ -34,6 +39,12 @@ def campaign(folder, screen):
         if place:
             subprocess.run([camera, '--campaign', profile, str(tier), str(place)],
                            stdout=subprocess.DEVNULL, check=True)
+        before = settings.read_bytes() if settings.exists() else reference(pe)
+        choices = list(struct.unpack_from('<25i', before, 0x507))
+        choices[0], choices[3], choices[6] = 0, 1, tracks.index(expected)
+        unlocked, bonus = struct.unpack_from('<II', before, 0x587)
+        locked = (10, 9, 6, 1)[:4-unlocked-bonus]
+        wanted = windows_apply(pe, before, choices, [i for i in range(11) if i not in locked])
         play(folder, screen, course=verify)
         saved = settings.read_bytes()
         level = min(3, tier + (place == 1))

@@ -135,6 +135,15 @@ void test_menu_navigation() {
     ctx.services.clock = &clock;
     ctx.services.input = &input;
     rd::Engine engine(ctx);
+    int commits = 0;
+    engine.on_menu_settings_applied = [&] {
+        ++commits;
+        rd::formats::BtzSettings saved;
+        if (!ctx.world.load_error.empty() || ctx.game.race_load_stage ||
+            !rd::formats::load_btz_settings(ctx.menu.export_settings(), saved) ||
+            saved.game_mode != 0 || saved.num_racers != 6)
+            throw std::runtime_error("menu save must follow apply and precede loading");
+    };
     auto key = [&](rd::u8 scan, bool down) {
         input.push_key({scan, down});
         if (!engine.tick()) throw std::runtime_error("menu tick failed");
@@ -168,8 +177,10 @@ void test_menu_navigation() {
         clock.set_ms(ms);
         if (!engine.tick()) throw std::runtime_error("premature menu transition");
     }
+    if (commits) throw std::runtime_error("saved before transition finished");
     clock.set_ms(2500);
     if (engine.tick()) throw std::runtime_error("missing track accepted");
+    if (commits != 1) throw std::runtime_error("expected a single save even if loading fails");
     assert(ctx.world.load_error == "LEVELS/CANADA/CANADA.PLC");
     assert(ctx.world.track.index == -1 && ctx.world.players.empty() && ctx.game.num_racers == 0);
     engine.shutdown();

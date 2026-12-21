@@ -89,6 +89,7 @@ int run(int argc, char** argv) {
     };
     rd::sdl::Profile profile(profile_path);
     profile.load(engine);
+    engine.on_menu_settings_applied = [&] { profile.store(engine); };
     engine.on_best_trial = [&](const auto& best) { profile.save_trial(best); };
     ctx.intro.requested = intro && ghost.empty();
     if (!ghost.empty()) {
@@ -131,7 +132,7 @@ int run(int argc, char** argv) {
         std::cout << "ticks=" << ticks << " menu=" << ctx.menu.active_page
                   << " intro_frames=" << intro_frames << " peak_speed=" << peak_speed
                   << " race=" << ctx.game.in_race << " track=" << ctx.cd.current_track << '\n';
-    profile.store(engine);
+    if (!ctx.menu.exit_requested) profile.store(engine);
     engine.shutdown();
     return 0;
 }

@@ -76,6 +76,12 @@ def play(folder, screen, ghost=None):
                 return read(0x50e778 + 28), read(0x50e778 + 32)
 
             assert dimensions() == ((800, 600) if high else (320, 200)), dimensions()
+            if high:
+                # Menu_Tick saves the players and video mode before race loading.
+                applied = (folder / 'profile/IGN_WIN.BTZ').read_bytes()
+                assert len(applied) == 1431
+                assert struct.unpack_from('<ii', applied, 0x107) == (0, 2)
+                assert applied[108:112] == b'PLC\0' and applied[228:232] == b'PLD\0'
             assert read(0x6192f0) == (1 if ghost else 6)
             assert read(0x50ef60) and 2 <= read(0x50ef5c) <= 8
             start = read(0x49373c)

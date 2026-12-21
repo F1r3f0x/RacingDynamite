@@ -446,3 +446,14 @@ checks both timers and the delay against Windows for all 256 event bytes,
 high-byte aliases and signed setter inputs. The menu replay executes
 both original transition callbacks in its Windows navigation paths.
 This verifies the three small routines. Menu_Tick remains partial.
+
+### Native settings commit
+
+The application saves the applied menu settings at the end of the
+transition before attempting to load a race or quit. The core test
+checks the order and single write request even with a missing track.
+During each of six live single races, sdl_courses compares all 1,431 bytes
+of IGN_WIN.BTZ with Windows Menu_ApplySettings using the previous profile
+and expected selections. Run replay_sdl.py with --display-keys to check
+both player names and 800x600 in that file before the first resize.
+Network lobby settings and save errors remain separate coverage gaps.

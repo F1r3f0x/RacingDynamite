@@ -376,6 +376,8 @@ bool Engine::tick() {
                 timer = 0;
                 menu.control_delay = 0;
                 const auto settings = menu.apply_settings();
+                // Menu_Tick commits the applied choices before loading the track or quitting.
+                if (on_menu_settings_applied) on_menu_settings_applied();
                 if (menu.pending_callback == 1) menu.exit_requested = true;
                 else if (!start_race(settings)) return false;
                 menu.pending_callback = 0;
