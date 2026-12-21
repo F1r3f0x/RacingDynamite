@@ -5,6 +5,56 @@
 #include <rd/core/math/scalar_math.hpp>
 
 namespace rd {
+// Race_AddNotification and Race_UpdateNotifications keep holes in the queue.
+// The slot index controls the baseline, even when a lower slot has expired.
+int RaceWorldState::notify(std::string_view text, i32 duration, i32 interval, i32 target) {
+    for (std::size_t i = 0; i < notifications.size(); ++i) {
+        if (notifications[i].active) continue;
+        notifications[i] = {true, std::string(text), duration, interval, 0, target};
+        return int(i);
+    }
+    return -1;
+}
+
+void RaceWorldState::tick_notifications() {
+    for (auto& slot : notifications) {
+        if (!slot.active) continue;
+        slot.elapsed = i32(u32(slot.elapsed) + 1);
+        if (slot.elapsed > slot.duration) slot.active = false;
+    }
+}
+
+bool RaceWorldState::Notification::visible() const {
+    const auto period = i32(2u * u32(interval));
+    return active && period && std::fmod(double(elapsed), double(period)) <= interval;
+}
+
+std::array<i32, 2> RaceWorldState::Notification::position(int slot, int width, int bottom, int layout) const {
+    // Split viewport bounds are asymmetric. Player two ends one pixel before
+    // the center divider and player one starts one pixel after it.
+    const int x = target == -1 ? width / 2 : target == 0 ? 3 * (width / 4) : width / 4 - 1;
+    return {x, bottom + (5 - layout) * (slot + 1) * 8};
+}
+
+void RaceWorldState::check_records(std::size_t index) {
+    constexpr const char* lap[] = {"LAP RECORD", "RUNDENREKORD", "RECORD SUL GIRO",
+        "RECORD DE VUELTA", "VARV REKORD", "RECORD DU TOUR"};
+    constexpr const char* track_time[] = {"TRACK RECORD", "STRECHENREKORD", "RECORD DELLA PISTA",
+        "RECORD DE PISTA", "BAN REKORD", "RECORD DU CIRCUIT"};
+    const auto& r = racers[index];
+    const auto lang = std::min(5u, settings.language_id);
+    const bool local = index == 0 || (index == 1 && settings.game_splitscreen);
+    const int target = settings.game_splitscreen ? int(index) : -1;
+    if (r.lap_best < timing.track_best) {
+        timing.track_best = r.lap_best;
+        if (local) notify(lap[lang], 80, 8, target);
+    }
+    if (local && r.completed_laps == 3 && settings.game_mode != 3 &&
+        std::size_t(track.index) < settings.track_records.size() &&
+        r.race_time_snapshot < settings.track_records.at(track.index)[0].times[0])
+        notify(track_time[lang], 80, 8, target);
+}
+
 // Race_UpdateWrongWayWarning and the road sign branch of Race_DrawPlayerHud.
 void RaceWorldState::update_sign(std::size_t index) {
     auto& r = racers.at(index);
@@ -197,14 +247,13 @@ bool Engine::draw_hud(std::size_t index, const gfx::LisaRasterContext& frame) {
             rank += "/" + std::to_string(w.pursuit.remaining);
         if (!text(1, left + h.rank_text_x, bottom - h.rank_text_y, rank)) return false;
     }
-    if (w.pursuit.last >= 0 && w.timing.elapsed < w.pursuit.message_until) {
-        constexpr const char* suffix[] = {" IS OUT", " IST AUSGESCHIEDEN", " \310 FUORI", " ESTA FUERA",
-                                          " bR UTE", " EST ELIMINE"};
-        auto& name = w.players[w.pursuit.last].driver_name;
-        std::string message(name.begin(), std::ranges::find(name, 0));
-        message += suffix[std::min(5u, w.settings.language_id)];
-        int width = ctx_.fonts.get_text_width(message, w.hud_fonts[4]);
-        if (!text(4, std::max(left, (left + right - width) / 2), 80, message)) return false;
+    if (w.settings.game_mode == 3 && r.current_standing_rank == w.pursuit.remaining &&
+        !r.has_quit_or_finished && !ctx_.platform.race_paused) {
+        constexpr const char* warning[] = {"WARNING, YOU'RE LAST!", "SIE SIND LETZTER!",
+            "ATTENZIONE, SEI ULTIMO", "AVISO, ERES EL ULTIMO", "VARNING, DU LIGGER SIST!",
+            "ATTENTION, VOUS ETES DERNIER!"};
+        w.notify(warning[std::min(5u, w.settings.language_id)], 0, 1,
+                 w.settings.game_splitscreen ? int(index) : -1);
     }
     blit(pixels, stride, sheet, h.pitch, 0, 3 * h.label_height, h.dial_w, h.dial_h, right - h.dial_x, bottom - h.dial_y);
     gfx::LisaRasterCommand dial;
@@ -231,6 +280,20 @@ bool Engine::draw_hud(std::size_t index, const gfx::LisaRasterContext& frame) {
     w.update_sign(index);
     r.update_panels(w.timing.delta, w.timing.countdown, w.timing.elapsed);
     w.raster.draw_panels(pixels, left, right, r, y0, bottom);
+    // Race_DrawNotifications draws inside the current player's clip. The original
+    // system fonts 6 and 7 occupy slots 7 and 8 after the three instrument fonts.
+    const int layout = w.settings.resolution_mode ? 7 : 6;
+    const int font = layout + 1;
+    for (std::size_t i = 0; i < w.notifications.size(); ++i) {
+        const auto& slot = w.notifications[i];
+        if (!slot.visible() || (slot.target != -1 && slot.target != int(index))) continue;
+        const auto [x, y] = slot.position(int(i), stride, bottom, layout);
+        auto& alignment = ctx_.fonts.fonts[w.hud_fonts[font]].alignment;
+        alignment = 1;
+        const bool ok = text(font, x, y, slot.text);
+        alignment = 0;
+        if (!ok) return false;
+    }
     return true;
 }
 } // namespace rd

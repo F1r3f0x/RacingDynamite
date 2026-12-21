@@ -462,6 +462,7 @@ bool RaceWorldState::update_emitters(gfx::LisaSystem& lisa) {
         for (std::size_t i = 0; i < racers.size(); ++i)
             if (racers[i].reset_to_road && !reset_vehicle(lisa, i)) return false;
         if (!advance_particles(lisa)) return false;
+        tick_notifications();
         emit_environment(*this);
         for (auto& source : scene.particles) {
             const auto& pos = scene.placements.at(source.placement).position;

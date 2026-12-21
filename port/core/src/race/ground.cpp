@@ -286,7 +286,7 @@ void RaceWorldState::update_lap(std::size_t index, f64 seconds) {
             r.lap_best = r.lap_elapsed;
             if (r.completed_laps <= 3) r.splits[r.completed_laps - 1] = r.lap_elapsed;
             r.lap_start = seconds;
-            if (r.lap_elapsed < timing.track_best) timing.track_best = r.lap_elapsed;
+            check_records(index);
         }
         if (section != 10000) r.last_wheel_section = section;
     }

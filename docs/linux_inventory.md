@@ -132,7 +132,7 @@ below separate from whole-function credit.
 | 7 | Championship, Single Race, Pursue and Time Trial | Partial | race/results.cpp, replay.cpp | full_races, elimination, awards, rival. Compare local solo and split sessions through results and retries |
 | 7 | Animated obstacles, reflected motion and moving sound sources | Missing | race/scene.cpp | The loader registers checkpoints and Doppler sources. Linux does not run the Windows contact and volume updates for these lists. Compare moving obstacles, rebounds, panning and attenuation. |
 | 7 | Crash damage and impact effects | Partial | race/collisions.cpp, race/recovery.cpp | pairs, fragments, recovery and water cover contact and recovery. Impact sparks and palette particles need separate producers and updates. |
-| 7 | Race messages | Missing | race/hud.cpp | Compare notification insertion, expiration, blink, full queue, localized records and split targets. |
+| 7 | Race messages | Partial | race/hud.cpp | notifications compares 453 insertion results and text draws over 246 Windows frames. Compare actual glyph pixels, overlapping messages and network events in live races. |
 | 7 | Alternate views and telemetry | Partial | race/camera.cpp | views and flyby cover view selection and leaders. Establish when Windows calls the separate mirror and intro-camera routines. Debug coordinate and telemetry overlays are absent. |
 | 7 | Network play | Missing | NullNetworkTransport | Implement host, join, race, disconnect and compare two clients |
 | 8 | Native profile and ghost restart | Partial | apps/racing_dynamite/main.cpp | profile checks edited name, seeded tier, and original ghost. Earn records and ghosts through live driving |

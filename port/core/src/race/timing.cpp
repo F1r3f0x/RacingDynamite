@@ -32,6 +32,7 @@ void RaceWorldState::reset_racer_timing(u32 now) {
 }
 
 void RaceWorldState::begin_countdown(PlatformState& p) {
+    notifications = {};
     timing = {};
     timing.sample(p);
     reset_racer_timing(p.last_frame_time_ms);
@@ -160,7 +161,19 @@ int RaceWorldState::update_elimination() {
     out.has_quit_or_finished = 1;
     out.finish_position = out.current_standing_rank;
     pursuit.last = victim;
-    pursuit.message_until = timing.elapsed + 80;
+    if (std::size_t(victim) < players.size()) {
+        constexpr const char* suffix[] = {" IS OUT", " IST AUSGESCHIEDEN", " \310 FUORI", " ESTA FUERA",
+                                          " bR UTE", " EST ELIMINE"};
+        const auto& name = players[victim].driver_name;
+        std::string message(name.begin(), std::ranges::find(name, 0));
+        message += suffix[std::min(5u, settings.language_id)];
+        if (settings.game_splitscreen) {
+            notify(message, 80, 8, 0);
+            notify(message, 80, 8, 1);
+        } else {
+            notify(message, 80, 8, -1);
+        }
+    }
     pursuit.play_sound = true;
     bool local_done = racers[0].has_quit_or_finished &&
                       (!settings.game_splitscreen || (racers.size() > 1 && racers[1].has_quit_or_finished));

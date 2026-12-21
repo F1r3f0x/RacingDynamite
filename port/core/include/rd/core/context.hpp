@@ -548,10 +548,20 @@ struct RaceWorldState {
     i32 ghost_result = 0;
     struct Pursuit {
         int remaining = 0, last = -1;
-        double message_until = 0;
         bool play_sound = false;
     } pursuit;
     int update_elimination();
+    struct Notification {
+        bool active = false;
+        std::string text;
+        i32 duration = 0, interval = 0, elapsed = 0, target = -1;
+        bool visible() const;
+        std::array<i32, 2> position(int slot, int width, int bottom, int layout) const;
+    };
+    std::array<Notification, 5> notifications{};
+    int notify(std::string_view text, i32 duration, i32 interval, i32 target);
+    void tick_notifications();
+    void check_records(std::size_t index);
     void collide_cars();
     void update_crush(std::size_t index);
     double random_unit();
