@@ -176,9 +176,13 @@ struct Builder {
             }
             if (id == 7) {
                 car.projection = pose;
+                car.projection_stream = scene.streams.size();
+                // Race_InitGraphicsScene uses the full display size for both split views.
+                constexpr int tip_width = int(320 * 204.796875) * 50;
+                constexpr int tip_height = int(200 * 327.675) * 50;
                 auto mesh = words({4,   4,   15, -10, 10, 15,     -25,    10,     15, -40, 10, 15,
                                    -55, 10,  11, 0,   1,  244,    11,     1,      2,  244, 11, 2,
-                                   3,   244, 7,  3,   0,  0x7500, 0x1f00, 0x9400, 0,  0,   0});
+                                   3,   244, 7,  3,   0,  0x7500, 0x1f00, 0x9400, 0, tip_width, tip_height});
                 if (!create(car.projection, {own(std::move(mesh)), 2, 200, 0, 0xffff})) return false;
             }
             car.shadow = pose;

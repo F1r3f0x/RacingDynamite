@@ -97,7 +97,7 @@ void advance(RacerState& r, RacerPhysics& p, double front_length, double rear_le
 } // namespace
 
 // Race_ClampBodyAcceleration projects the preceding two displacements onto
-// the car axes. Model-7 projection deformation is still pending.
+// the car axes. Model 7 uses these angles to bend its attachment at placement.
 void RacerState::damp_body() {
     const auto dx = std::clamp(vel_x - previous_dx, -.5, .5);
     const auto dz = std::clamp(vel_z - previous_dz, -.5, .5);

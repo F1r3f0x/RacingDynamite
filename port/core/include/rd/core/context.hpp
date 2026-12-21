@@ -341,6 +341,7 @@ struct Checkpoint {
 
 struct VehicleObjects {
     std::array<std::size_t, 2> front_streams{};
+    std::size_t projection_stream = 0;
     gfx::LisaObjectDescriptor body, shadow, projection;
     std::array<gfx::LisaObjectDescriptor, 4> wheels{};
 };

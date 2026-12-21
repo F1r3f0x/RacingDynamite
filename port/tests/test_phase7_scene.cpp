@@ -8,7 +8,7 @@ namespace {
 void check(bool ok) {
     if (!ok) throw std::runtime_error("scene setup check failed");
 }
-void run(hal::IFileSystem& fs, int index, int detail, bool dump, bool rays = false, bool wheels = false) {
+void run(hal::IFileSystem& fs, int index, int detail, bool dump, bool rays = false, bool wheels = false, bool attachment = false) {
     constexpr std::string_view names[] = {"CANADA",  "USA",     "CARIB", "BRAZIL",
                                           "AUSTRIA", "ICELAND", "JAPAN"};
     RaceWorldState w;
@@ -124,6 +124,22 @@ void run(hal::IFileSystem& fs, int index, int detail, bool dump, bool rays = fal
         const auto& bound = lisa.spatial_objects.at(car.wheels[0].object.value).binding.mesh;
         w.timing.active = true;
         auto& r = w.racers[0];
+        if (attachment) {
+            auto mesh = lisa.spatial_objects.at(car.projection.object.value).binding.mesh;
+            auto emit = [&] {
+                check(mesh.size() == 140 && mesh.data() == s.streams.at(car.projection_stream).data());
+                std::cout.write(reinterpret_cast<const char*>(mesh.data()), mesh.size());
+            };
+            emit();
+            while (std::cin >> r.vel_x >> r.vel_z >> r.previous_dx >> r.previous_dz >> r.yaw >>
+                   r.lateral_lean >> r.longitudinal_lean >> r.pitch >> r.roll >> r.body_pitch >> r.body_roll) {
+                r.damp_body();
+                check(w.move_vehicle(lisa, 0));
+                emit();
+            }
+            check(std::cin.eof());
+            return;
+        }
         r.body_pitch = 37;
         r.body_roll = -21;
         for (int angle : {-35, -10, 0, 15, 40, 0}) {
@@ -203,7 +219,9 @@ int main(int argc, char** argv) {
         check(argc == 3);
         int index = std::stoi(argv[1]);
         check(index >= 0 && index < 7);
-        if (std::string_view(argv[2]) == "--wheels")
+        if (std::string_view(argv[2]) == "--attachment")
+            run(fs, index, 1, false, false, false, true);
+        else if (std::string_view(argv[2]) == "--wheels")
             run(fs, index, 1, false, false, true);
         else if (std::string_view(argv[2]) == "--rays")
             run(fs, index, 1, false, true);

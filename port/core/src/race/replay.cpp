@@ -169,6 +169,23 @@ bool RaceWorldState::move_vehicle(gfx::LisaSystem& lisa, std::size_t index) {
     auto& car = scene.vehicles.at(index);
     const auto& r = racers.at(index);
     if (timing.active) {
+        if (players[index].car_model_id == 7) {
+            // Leave the first vertex anchored. Rewrite the other three from
+            // the current lean, without accumulating last frame's rounding.
+            auto& mesh = scene.streams.at(car.projection_stream);
+            if (mesh.size() != 35 * sizeof(i32)) {
+                load_error = "invalid model 7 attachment";
+                return false;
+            }
+            BinaryWriter vertices(std::span<u8>(mesh).subspan(20, 36));
+            int y = -25;
+            for (double scale : {.15, .4, 1.}) {
+                vertices.write_i32_le(i32(15 + r.longitudinal_lean * scale));
+                vertices.write_i32_le(y);
+                vertices.write_i32_le(i32(10 + r.lateral_lean * scale));
+                y -= 15;
+            }
+        }
         // Rotate each front wheel about its hub using the immutable model.
         // The Lisa binding borrows this car's packed stream, so keep it in place.
         const auto rad = r.wheel_angle * 0.017453292519943334;

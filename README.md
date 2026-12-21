@@ -47,7 +47,7 @@ motion and engine force separately. [Keyboard driving](docs/portable_cpp_plan.md
 now works in the headless race loop for one or two local players.
 [Vertical motion](docs/portable_cpp_plan.md#vertical-motion) includes
 gravity, ride height and landing rebound. [Front wheels and body lean](docs/portable_cpp_plan.md#front-wheels-and-body-lean)
-respond to steering and acceleration. [Vehicle collisions](docs/portable_cpp_plan.md#vehicle-collisions)
+respond to steering and acceleration. The attachment on model 7 bends with the body. [Vehicle collisions](docs/portable_cpp_plan.md#vehicle-collisions)
 can push other cars on the grid. [Track boundaries](docs/portable_cpp_plan.md#track-boundaries)
 use exposed mesh edges for wall response. [Race standings](docs/portable_cpp_plan.md#race-standings)
 track progress and finish order. [Time-trial recording](docs/portable_cpp_plan.md#time-trial-recording)

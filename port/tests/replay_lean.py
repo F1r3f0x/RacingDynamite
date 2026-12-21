@@ -34,6 +34,15 @@ def main():
     word(0x5daffc, RACER)
     word(0x552ffc, 0x925000)
     cpu.mem_write(RACER + 0xc8, struct.pack('<4d', .97, .97, 35, 20))
+    # The second vertex starts 20 bytes into the 200-byte per-racer slot.
+    word(0x925000, 7)
+    word(0x552d80, 65535)
+    word(0x552f5c, 65535)
+    mesh = struct.pack('<35i', 4, 4, 15, -10, 10, 15, -25, 10, 15, -40, 10, 15, -55, 10,
+                       11, 0, 1, 244, 11, 1, 2, 244, 11, 2, 3, 244,
+                       7, 3, 0, 0x7500, 0x1f00, 0x9400, 0, 65535*50, 65535*50)
+    cpu.mem_write(0x527f80, mesh)
+    attachments = [mesh]
     rows, refs = [], []
     for dx, dz, yaw, lean, roll in itertools.product(
             [-1, -.3, 0, 1], [-1, .25, 1], [0, .75, 3, 5.8], [-36, 0, 36], [-3599, 0, 3599]):
@@ -43,6 +52,7 @@ def main():
         for off, val in zip(offsets, row, strict=True):
             cpu.mem_write(RACER + off, struct.pack('<d', val))
         call(0x423f70)
+        attachments.append(bytes(cpu.mem_read(0x527f80, 140)))
         call(0x435350, 0x432f20)  # Stop at the splash call after smoothing.
         refs.append([struct.unpack('<d', cpu.mem_read(RACER + off, 8))[0]
                      for off in (0xb8, 0xc0, 0x584, 0x58c)])
@@ -51,6 +61,14 @@ def main():
     for case, ref, line in zip(rows, refs, lines, strict=True):
         for a, b in zip(ref, map(float, line.split()), strict=True):
             assert math.isclose(a, b, abs_tol=1e-10, rel_tol=1e-13), (case, ref, line)
+
+    output = subprocess.check_output([BIN/'rd_scene_tests', '0', '--attachment'],
+                                     input='\n'.join(rows).encode())
+    assert len(output) == 140 * len(attachments)
+    for i, expected in enumerate(attachments):
+        actual = output[i*140:(i+1)*140]
+        assert actual == expected, (i, struct.unpack('<35i', actual), struct.unpack('<35i', expected))
+    print(f'Matched {len(rows)} Windows model 7 attachment updates')
 
     # Suppress spatial relinking while the original transforms its wheel buffers.
     word(0x54f930, 1)

@@ -792,8 +792,15 @@ The [comparison](../port/tests/replay_lean.py) checks 432 damping and
 smoothing cases against Windows at `0x423f70` and `0x435350`, stopping at
 the splash call. It checks 144 transformed vertex positions for both
 front wheels of model 7 at `0x43d540` with spatial updates stubbed.
-Wheel geometry records have a 12-byte stride. Articulated wheels,
-model 7 attachment deformation and crash spins remain open.
+Wheel geometry records have a 12-byte stride.
+
+Model 7 keeps the base of its attachment fixed. The three remaining
+vertices follow 15%, 40% and 100% of the current longitudinal and lateral
+lean. The tip sprite uses the full display dimensions even in split screen.
+The same comparison checks all 140 bytes of the bound mesh after each
+of the 432 updates. It seeds the Windows mesh with the original setup
+values and compares the result of the Windows acceleration routine.
+Articulated wheels and crash spins remain open.
 
 #### Vehicle collisions
 
