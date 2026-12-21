@@ -45,7 +45,8 @@ def compare():
 def frames(folder):
     rendered = []
     backgrounds = []
-    for ticks in (6, 27, 49, 70, 111):
+    ticks_to_check = (6, 27, 49, 70, 111)
+    for ticks in ticks_to_check:
         for taps, target in ((3, rendered), (1, backgrounds)):
             path = folder / f'{ticks}-{taps}.tga'
             subprocess.run([BINARY, '--ticks', str(ticks), '--frame-out', path] +
@@ -54,13 +55,18 @@ def frames(folder):
     # The upper left corner shows the same moving scene on both pages.
     assert len({p[:60] for p in rendered}) == len(rendered)
     assert all(p[:60] == b[:60] for p, b in zip(rendered, backgrounds))
-    # Compare only opaque logo and car banner pixels above the previews.
+    # Compare the entire sprite, including transparent and blended texels.
+    stream = subprocess.check_output([ROOT / 'port/build-san/rd_camera_tests', '--backdrop'],
+                                     input=b'16 ' * max(ticks_to_check))
+    scenes = [stream[(tick-2)*64000:(tick-1)*64000] for tick in ticks_to_check]
     assets = ROOT / 'build/port-assets/data/BALTAZAR/DATA'
+    shade = (assets / 'MENU.TAB').read_bytes()
     for name, x, y, w, h in [('IGN_LOGO', 75, 2, 173, 57), ('BILAR', 67, 60, 186, 61)]:
         pixels = (assets / (name + '.PIC')).read_bytes()[846:846+w*h]
         for i, color in enumerate(pixels):
-            if color:
-                assert all(p[(y + i//w)*320 + x + i%w] == color for p in rendered)
+            offset = (y + i//w)*320 + x + i%w
+            for frame, scene in zip(rendered, scenes):
+                assert frame[offset] == shade[color*256 + scene[offset]], (name, offset)
     for x in (78, 159, 240):
         # Mask the exposed background so scenery motion cannot pass as car rotation.
         samples = range(148, 168)

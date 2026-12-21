@@ -91,6 +91,19 @@ also use bounded lookup, and zero scanline divisors retain the Linux guard.
 The Windows comparison covers valid table inputs. The native graphics tests
 exercise all-white bands, separate contexts and the zero divisor.
 
+### Menu composition
+
+The Linux menu uses the C `Race_ShadeBlit` for rectangular picture regions
+and the panel layer. As in `Menu_DrawPageFrame`, the frame uses `MENU.TAB`
+while the intermediate panel text uses the foreground index lookup. Zero
+texels still participate in the frame lookup. Course selection includes the
+logo. The page replay checks all four selectable languages, car banners and
+course previews. For preview pixels over labels the test checks possible
+lookup outputs only. The model replay checks the full logo and banner over
+five moving frames. The backdrop replay checks the main menu shading bounds.
+Animated selection changes, credits, network pages and full translated frame
+comparisons remain open.
+
 ### Screen corners
 
 [Game_InitResources](../decomp/src/platform.c) reads four 20×20 tiles from

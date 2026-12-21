@@ -78,6 +78,14 @@ def main():
             pixels = image.read_bytes()[786:]
             start = (tick-1)*16*17//1000 * 64000
             expected = bytearray(output[start:start+64000])
+            # Five main-page rows at y=72. Check both edges of the half-open
+            # shading rectangle where there are no labels or panel tiles.
+            for y in range(60, 180):
+                for x in (0, 1, 318, 319):
+                    offset = y*320 + x
+                    if 68 <= y < 168 and x < 319:
+                        expected[offset] = shade[expected[offset]]
+                    assert pixels[offset] == expected[offset], (tick, x, y)
             for tile in range(4):
                 x, y = (tile % 2) * 300, (tile // 2) * 180
                 for row in range(20):

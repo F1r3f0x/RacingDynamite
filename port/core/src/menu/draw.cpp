@@ -1,4 +1,5 @@
 #include "labels.hpp"
+#include "../race/shade_c.h"
 #include <algorithm>
 #include <rd/core/engine.hpp>
 #include <rd/core/formats/images.hpp>
@@ -121,14 +122,11 @@ bool Engine::draw_menu(u32 elapsed_ms) {
     ctx_.world.load_error = "menu drawing";
     if (!renderer.configure(pixels.data(), 320, 320, 200, 8) || !renderer.set_clip(0, 0, 320, 200))
         return false;
-    renderer.set_render_lookup(g.lookup.data());
+    // Page sprites and captions drawn directly onto the frame use MENU.TAB.
+    renderer.set_render_lookup(g.shade.data());
     auto blit = [&](const std::vector<u8>& sheet, int width, int height, int slot, int x, int y) {
-        auto src = sheet.data() + slot * width * height;
-        for (int row = 0; row < height; ++row)
-            for (int col = 0; col < width; ++col) {
-                u8 pixel = *src++;
-                if (pixel) pixels[(y + row) * 320 + x + col] = pixel;
-            }
+        Race_ShadeBlit(sheet.data() + slot * width * height, 0, 0, width, height,
+                       pixels.data(), x, y, g.shade.data(), width, 320);
     };
     struct Caption {
         int x, y, id;
@@ -148,8 +146,10 @@ bool Engine::draw_menu(u32 elapsed_ms) {
     };
     const int lang = m.values[24][0];
     const auto& messages = menu_data::messages[lang];
-    if (page != 24 && page != 7 && page != 8 && page != 15 && page != 21 && page != 14)
+    if (page != 24 && page != 7 && page != 8 && page != 21 && page != 14)
         blit(g.logo, 173, 57, 0, 75, 2);
+    // Menu_DrawPageFrame uses half-open rectangles, including empty layer pixels.
+    int left = 0, top = 0, right = 319, bottom = 0;
     const auto& settings = m.saved_settings();
     if (page == 24) {
         int x = 26;
@@ -187,6 +187,7 @@ bool Engine::draw_menu(u32 elapsed_ms) {
         if (page <= 2) {
             if (!draw(-1, 70, 3, messages.questions[page])) return false;
         }
+        top = 100 + layout->rows[0].y - 4;
         int i = 0;
         for (auto& row : layout->rows) {
             if (row.text.empty()) break;
@@ -210,6 +211,7 @@ bool Engine::draw_menu(u32 elapsed_ms) {
             }
             ++i;
         }
+        bottom = top + i * 19 + 5;
     }
     if (m.key_conflict && !draw(-1, 90, 1, messages.conflict)) return false;
     if (page == 21) {
@@ -241,8 +243,27 @@ bool Engine::draw_menu(u32 elapsed_ms) {
         for (const auto& line : captions)
             if (ctx_.fonts.draw_text(ctx_.sprites, renderer, line.text, line.id, line.x, line.y) != 1)
                 return false;
-        for (std::size_t i = 0; i < layer.size(); ++i)
-            if (layer[i]) pixels[i] = g.shade[256 * layer[i] + pixels[i]];
+        if (page == 21) {
+            left = 8;
+            top = 0;
+            bottom = 180;
+        } else if (page == 14) {
+            left = 10;
+            bottom = 199;
+        } else if (page <= 2) {
+            top = 64;
+            bottom = 159;
+        } else if (page <= 6) {
+            top = 65;
+            right = 320;
+            bottom = page <= 4 ? 168 : 188;
+        } else if (page == 15 || page == 19) {
+            top = captions.front().y - 4;
+            bottom = top + int(captions.size()) * 19 + 5;
+        }
+        if (top < 0 || bottom > 200 || bottom <= top) return false;
+        Race_ShadeBlit(layer.data(), left, top, right, bottom, pixels.data(), left, top,
+                       g.shade.data(), 320, 320);
     }
     if (page == 15) {
         constexpr int order[] = {1, 2, 3, 6, 4, 0, 5};

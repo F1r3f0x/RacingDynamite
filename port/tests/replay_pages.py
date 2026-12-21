@@ -14,7 +14,19 @@ def main(folder):
     path = folder / 'screen.tga'
     palette = (DATA / 'MENU.COL').read_bytes()[8:]
 
+    shade = (DATA / 'MENU.TAB').read_bytes()
+    # Use the backdrop stream independently compared to the Windows rasterizer.
+    frames = subprocess.check_output([ROOT / 'port/build-san/rd_camera_tests', '--backdrop'],
+                                     input=b'16 ' * 40)
+    background = bytes(64000)
+
     def frame(*keys, tier=0):
+        nonlocal background
+        if ENTER in keys:
+            count = 2 * (len(keys) - keys.index(ENTER)) - 1
+            background = frames[(count-1)*64000:count*64000]
+        else:
+            background = bytes(64000)
         args = [token for scan in keys for token in ('--tap', str(scan))]
         if tier:
             args.extend(profile(folder, tier))
@@ -26,13 +38,21 @@ def main(folder):
         assert len(data) == 786+64000 and any(data[786:])
         return data[786:]
 
-    def sprite(pixels, name, x, y, height, index):
+    def sprite(pixels, name, x, y, height, index, tier_count=0):
         pic = (DATA / (name + '.PIC')).read_bytes()
         width, = struct.unpack_from('<H', pic, 6)
         start = 846 + width*height*index
         for i, b in enumerate(pic[start:start+width*height]):
-            if b:
-                assert pixels[(y+i//width)*320+x+i%width] == b, (name, index, i)
+            offset = (y+i//width)*320+x+i%width
+            table = shade[b*256:(b+1)*256]
+            if name == 'TRK_SPR' and x+i%width < 280:
+                # The left of the preview can cover course text and panel edges.
+                assert pixels[offset] in table, (name, index, i)
+            else:
+                base = background[offset]
+                if name == 'TRK_SPR' and y+i//width < 59+19*(5+tier_count)+5:
+                    base = shade[base]
+                assert pixels[offset] == table[base], (name, index, i, pixels[offset], table[base])
 
     # Waiting for the language selection must not consume any scene frames.
     def delayed(ticks, confirm=None):
@@ -56,7 +76,6 @@ def main(folder):
         if n == 0:
             # Left cap of the first main menu row, before the first glyph.
             tiles = (DATA.parent.parent / 'MENUBKG.DAT').read_bytes()
-            shade = (DATA / 'MENU.TAB').read_bytes()
             colors = tiles[:16]
             assert any(colors)
             assert page[78*320+67:78*320+83] == bytes(shade[c*256] for c in colors)
@@ -67,11 +86,12 @@ def main(folder):
         sprite(pixels, 'BILAR', 67, 60, 61, car)
     for i, track in enumerate([1, 2, 3, 6, 4, 0, 5]):
         pixels = frame(ENTER, ENTER, DOWN, ENTER, ENTER, *([DOWN]*i), tier=max(0, i-4))
-        sprite(pixels, 'TRK_SPR', 194, 87, 99, track)
+        sprite(pixels, 'IGN_LOGO', 75, 2, 57, 0)
+        sprite(pixels, 'TRK_SPR', 194, 87, 99, track, max(0, i-4))
     for tier, count in enumerate((5, 6, 7)):
         route = [ENTER, ENTER, DOWN, ENTER, ENTER]
-        sprite(frame(*route, *([DOWN]*count), tier=tier), 'TRK_SPR', 194, 87, 99, 1)
-        sprite(frame(*route, 200, tier=tier), 'TRK_SPR', 194, 87, 99, [4, 0, 5][tier])
+        sprite(frame(*route, *([DOWN]*count), tier=tier), 'TRK_SPR', 194, 87, 99, 1, tier)
+        sprite(frame(*route, 200, tier=tier), 'TRK_SPR', 194, 87, 99, [4, 0, 5][tier], tier)
     records = [ENTER, DOWN, DOWN, DOWN, ENTER]
     assert frame(*records)[80*320:] != frame(*records, DOWN, RIGHT)[80*320:]
     path.write_bytes(b'existing')
