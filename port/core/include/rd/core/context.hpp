@@ -8,6 +8,7 @@
 #include <rd/core/formats/persistence_formats.hpp>
 #include <rd/core/formats/track_formats.hpp>
 #include <rd/core/gfx/color.hpp>
+#include <rd/core/gfx/pursue_hud.h>
 #include <rd/core/gfx/menu_preview.h>
 #include <rd/core/gfx/font_system.hpp>
 #include <rd/core/gfx/lisa/lisa_grid.hpp>
@@ -78,6 +79,7 @@ struct RacerState {
     i32 chassis_material = 0;
     i32 road_section_index = 0;
     bool eliminated = false;
+    f64 elimination_frame = 0;
     i32 completed_laps = 0;
     i32 current_standing_rank = 0;
     i32 has_quit_or_finished = 0;
@@ -484,11 +486,14 @@ struct RaceRasterTables {
     std::vector<u8> wide_panel, wide_gears;
     std::vector<u8> table, shade, panel_lookup, transparency, signs, small_panel, normal_panel;
     std::unique_ptr<gfx::SpriteAtlas> result_sprites;
+    RdProgressSprites progress{};
+    bool load_progress_sprites();
     std::array<gfx::SpriteHandleId, 6> badges{};
     std::array<gfx::SpriteHandleId, 12> result_cars{};
     std::vector<u8> result_layer;
     gfx::SpriteHandleId credit{}, game_over{};
     std::array<gfx::SpriteHandleId, 3> trophies{};
+    void draw_start(std::span<u8> pixels, i32 center, int top, const RacerState& racer) const;
     void draw_panels(std::span<u8> pixels, i32 left, i32 right, const RacerState& racer, int top = 0, int bottom = 200) const;
     void draw_sign(std::span<u8> pixels, i32 center, i32 tile, int top = 0) const;
 };

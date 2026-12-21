@@ -79,6 +79,24 @@ bool RaceWorldState::update_camera(std::size_t index) {
     return true;
 }
 
+bool RaceRasterTables::load_progress_sprites() {
+    if (!result_sprites) return false;
+    auto load = [](void* data, int wide, int offset, int pitch, int width, int height) -> u32 {
+        auto& tables = *static_cast<RaceRasterTables*>(data);
+        const auto& sheet = wide ? tables.wide_gears : tables.normal_panel;
+        if (offset < int(formats::kPicHeaderSize)) return 0;
+        auto start = std::size_t(offset) - formats::kPicHeaderSize;
+        if (start % pitch + width > std::size_t(pitch) ||
+            start + (height - 1) * pitch + width > sheet.size()) return 0;
+        gfx::SpriteDesc desc{nullptr, width, height, 0, sheet.data() + start, pitch};
+        return tables.result_sprites->handle_op(&desc, 0);
+    };
+    rd_progress_assets(&progress, load, this);
+    auto valid = [](u32 handle) { return handle != 0; };
+    return progress.short_bar && progress.tall_bar && progress.leader &&
+           std::ranges::all_of(progress.cars, valid) && std::ranges::all_of(progress.flashes, valid);
+}
+
 bool Engine::prepare_raster(bool refresh) {
     auto& w = ctx_.world;
     auto& tables = w.raster;
@@ -146,6 +164,15 @@ bool Engine::prepare_raster(bool refresh) {
         if (!load("S_PANGFX.PIC", 123, 139, tables.small_panel) ||
             !load("N_PANGFX.PIC", 227, 271, tables.normal_panel) || !load("POKAL.PIC", 207, 426, trophies))
             return false;
+        if (w.settings.game_mode == 3) {
+            // A split or reduced viewport may use a smaller instrument layout
+            // while the progress bar still follows the screen resolution.
+            if (layout != 2 && !load("H_PAN2.PIC", 256, 320, tables.wide_gears)) return false;
+            if (!tables.load_progress_sprites()) {
+                w.load_error = "Pursue overlay sprites";
+                return false;
+            }
+        }
         // The four leagues use different rows and pivots in POKAL.PIC.
         constexpr int top[] = {0, 103, 197, 333};
         constexpr int widths[] = {61, 61, 69, 61};

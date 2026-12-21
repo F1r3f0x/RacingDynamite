@@ -680,7 +680,7 @@ REVIEWS = {
     'Race_ResetRacerTiming': ('partial', 'race/timing.cpp', 'timing'),
     'Race_UpdateCountdown': ('partial', 'race/timing.cpp', 'timing'),
     'Race_RecalculateStandings': ('partial', 'race/timing.cpp', 'standings'),
-    'Race_UpdateElimination': ('partial', 'race/timing.cpp', 'elimination'),
+    'Race_UpdateElimination': ('partial', 'race/timing.cpp', 'elimination progress'),
     'Race_IntegrateVerticalBody': ('partial', 'race/driving.cpp', 'vertical'),
     'Race_HandleVehicleLanding': ('partial', 'race/driving.cpp', 'vertical'),
     'Race_ClampBodyAcceleration': ('partial', 'race/driving.cpp', 'lean'),
@@ -727,7 +727,7 @@ REVIEWS = {
     'Race_LoadStage3': ('partial', 'engine.cpp', 'loading race_start'),
     'Race_LoadSavedSettings': ('partial', 'race/startup.cpp', 'race_start music'),
     'Race_LoadHudFonts': ('partial', 'race/camera.cpp', 'video_modes panels pause_pixels'),
-    'Race_LoadHudOverlays': ('partial', 'race/camera.cpp', 'video_modes panels'),
+    'Race_LoadHudOverlays': ('partial', 'race/camera.cpp', 'video_modes panels progress'),
     'Race_InitTransparencyTable': ('partial', 'race/camera.cpp', 'color scene'),
     'Race_UpdateChaseCamera': ('partial', 'race/camera.cpp', 'views flyby camera'),
     'Race_UpdateLeader': ('partial', 'race/camera.cpp', 'flyby'),
@@ -745,7 +745,7 @@ REVIEWS = {
     'Race_UpdateFlyingPartParticleType5': ('partial', 'race/recovery.cpp', 'fragments'),
     'Race_UpdateWreckParticle': ('partial', 'race/recovery.cpp', 'hazards'),
     'Race_UpdateAttachedSpriteParticleType11': ('partial', 'race/particles.cpp', 'recovery'),
-    'Race_UpdateVehicleVisualEffects': ('partial', 'race/driving.cpp', 'lean'),
+    'Race_UpdateVehicleVisualEffects': ('partial', 'race/driving.cpp', 'lean progress'),
     'Race_SelectAutomaticGear': ('partial', 'race/driving.cpp', 'driving powertrain'),
     'Race_UpdateVehicleCamera': ('partial', 'race/driving.cpp', 'driving powertrain'),
     'Race_DrawConfirmDialog': ('verified', 'race/pause.cpp', 'pause pause_layout pause_pixels sdl_pause'),
@@ -797,9 +797,9 @@ REVIEWS = {
     'Race_DrawPauseMenu': ('verified', 'race/pause.cpp', 'pause pause_layout pause_pixels sdl_pause'),
     'Race_ConfigureScreenResolution': ('partial', 'race/camera.cpp', 'video_modes display_keys sdl'),
     'Race_SelectHudLayout': ('partial', 'race/camera.cpp', 'video_modes display_keys sdl'),
-    'Race_InitHudAssets': ('partial', 'race/camera.cpp', 'video_modes'),
+    'Race_InitHudAssets': ('partial', 'race/camera.cpp', 'video_modes progress'),
     'Race_RebuildHudAssets': ('partial', 'race/camera.cpp', 'video_modes display_keys sdl'),
-    'Race_DrawPlayerHud': ('partial', 'race/hud.cpp', 'panels signs video_modes'),
+    'Race_DrawPlayerHud': ('partial', 'race/hud.cpp', 'panels signs video_modes progress'),
     'Race_DrawSpeedometer': ('partial', 'race/hud.cpp', 'dial'),
     'Menu_RestoreSettingsCallback': ('verified', 'port/menu_reset.py', 'menu reset profile_reset'),
     'Menu_ResetGhostsCallback': ('verified', 'port/menu_reset.py', 'menu reset profile_reset'),
@@ -819,7 +819,8 @@ def inventory():
     from port.keyboard import FUNCTIONS as keyboard
     preview = {'Menu_SaveVehiclePreviewState', 'Menu_ProcessControls', 'Menu_UpdateVehiclePreview',
                'Menu_GetVehiclePreviewDeltaTime', 'Menu_GetDeltaTime', 'Menu_ConsumeControlFlag'}
-    extracted = preview.union({'Menu_PlaySound'}, keyboard, banks, clocks, transitions,
+    extracted = preview.union({'Menu_PlaySound', 'Race_DrawPlayerHud', 'Race_InitHudAssets',
+                               'Race_UpdateVehicleVisualEffects'}, keyboard, banks, clocks, transitions,
                               menu_panels, ghost_capture, obstacle_math, weather_c, pause_c)
     cmake = (ROOT / 'port/CMakeLists.txt').read_text()
     cmake_owners = re.findall(r'^\s*\.\./decomp/src/(\w+)\.c$', cmake, re.M)

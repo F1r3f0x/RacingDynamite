@@ -179,6 +179,9 @@ void RaceRasterTables::draw_panels(std::span<u8> pixels, i32 left, i32 right, co
          h.icon_src_y + (layout == 2 ? r.turbo_icon * h.icon_h : 0), h.power_w, h.icon_h,
          right - h.power_x, bottom - h.icon_y);
     draw_sign(pixels, center, r.sign_tile, top);
+}
+
+void RaceRasterTables::draw_start(std::span<u8> pixels, i32 center, int top, const RacerState& r) const {
     if (r.start_panel >= 0)
         blit(pixels, width, normal_panel, 227, 123, 139 + r.start_panel * 33, 104, 33,
              center - 48, top + (layout == 2 ? 60 : 30));
@@ -223,7 +226,7 @@ bool Engine::draw_hud(std::size_t index, const gfx::LisaRasterContext& frame) {
     const int y0 = frame.clip.top, bottom = frame.clip.bottom + 1;
     const int left = frame.clip.left, right = frame.clip.right + 1;
     const int stride = ctx_.primary_surface.width, height = ctx_.primary_surface.height;
-    if (!renderer.configure(pixels.data(), stride, stride, height, 8) || !renderer.set_clip(left, 0, right, height))
+    if (!renderer.configure(pixels.data(), stride, stride, height, 8) || !renderer.set_clip(left, y0, right, bottom))
         return false;
     renderer.set_render_lookup(w.raster.panel_lookup.data());
     auto text = [&](int font, int x, int y, std::string_view label) {
@@ -240,7 +243,8 @@ bool Engine::draw_hud(std::size_t index, const gfx::LisaRasterContext& frame) {
         }
     }
     if (w.racers.size() > 1 || w.replay.opponent_pose()) {
-        auto rank = std::to_string(r.has_quit_or_finished ? r.finish_position : r.current_standing_rank);
+        auto rank = std::to_string(r.has_quit_or_finished && w.settings.game_mode != 3
+                                       ? r.finish_position : r.current_standing_rank);
         if (w.settings.game_mode != 3)
             blit(pixels, stride, sheet, h.pitch, 0, 2 * h.label_height, h.rank_width, h.label_height, left + h.rank_x, bottom - h.rank_y);
         else if (!r.has_quit_or_finished)
@@ -280,6 +284,23 @@ bool Engine::draw_hud(std::size_t index, const gfx::LisaRasterContext& frame) {
     w.update_sign(index);
     r.update_panels(w.timing.delta, w.timing.countdown, w.timing.elapsed);
     w.raster.draw_panels(pixels, left, right, r, y0, bottom);
+    if (w.settings.game_mode == 3) {
+        RdProgressCar cars[8]{};
+        if (w.racers.size() > std::size(cars) || w.players.size() < w.racers.size()) return false;
+        for (std::size_t i = 0; i < w.racers.size(); ++i) {
+            const auto& car = w.racers[i];
+            cars[i] = {int(w.players[i].car_model_id), car.road_section_index, car.current_standing_rank,
+                       car.has_quit_or_finished, car.finish_position, car.elimination_frame};
+        }
+        RdProgressDraw draws[18];
+        const int count = rd_progress_draw(&w.raster.progress, cars, int(w.racers.size()), int(index),
+                                           left, y0, w.settings.resolution_mode, int(w.track.splines.size()),
+                                           w.timing.elapsed, draws);
+        if (!count || !w.raster.result_sprites) return false;
+        for (int i = 0; i < count; ++i)
+            renderer.draw_sprite(*w.raster.result_sprites, draws[i].sprite, {draws[i].x, draws[i].y});
+    }
+    w.raster.draw_start(pixels, (left + right) / 2, y0, r);
     // Race_DrawNotifications draws inside the current player's clip. The original
     // system fonts 6 and 7 occupy slots 7 and 8 after the three instrument fonts.
     const int layout = w.settings.resolution_mode ? 7 : 6;

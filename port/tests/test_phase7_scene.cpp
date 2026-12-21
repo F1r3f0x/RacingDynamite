@@ -404,6 +404,7 @@ void run(hal::IFileSystem& fs, int index, int detail, Output output = Output::no
         s.environment.clear();
     if (output == Output::pursuit) {
         s.particles.clear();
+        s.checkpoints.clear(); // Countdown lights share the trail particle pool.
         w.settings.game_mode = 3;
         w.timing.delta = 1.1;
         w.timing.countdown = -1;

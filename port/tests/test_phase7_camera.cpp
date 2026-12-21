@@ -6,6 +6,7 @@
 #include <iostream>
 #include <rd/core/championship.h>
 #include <rd/core/context.hpp>
+#include <rd/core/formats/images.hpp>
 #include <rd/core/engine.hpp>
 #include <rd/core/gfx/transition.hpp>
 #include <rd/core/gfx/menu_panel.hpp>
@@ -944,6 +945,45 @@ int main(int argc, char** argv) {
         game.shutdown();
         return 0;
     }
+    if (argc == 2 && std::string_view(argv[1]) == "--progress") {
+        headless::PosixCaseInsensitiveVfs fs("build/port-assets/data");
+        RaceRasterTables raster;
+        raster.result_sprites = std::make_unique<gfx::SpriteAtlas>();
+        auto load = [&](const char* path, std::vector<u8>& sheet) {
+            formats::PicImage image;
+            std::vector<u8> bytes;
+            check(fs.read_file(path, bytes) && formats::load_pic_image(bytes, image));
+            sheet = std::move(image.pixels);
+        };
+        load("N_PANGFX.PIC", raster.normal_panel);
+        load("H_PAN2.PIC", raster.wide_gears);
+        check(raster.load_progress_sprites());
+        check(fs.read_file("LEVELS/CANADA/CANADA.PAN", raster.panel_lookup));
+        gfx::Renderer2D renderer;
+        std::vector<u8> canvas(320 * 360);
+        int player, mode, clip_height;
+        double elapsed;
+        while (std::cin >> player >> mode >> clip_height >> elapsed) {
+            RdProgressCar cars[2];
+            for (auto& car : cars)
+                check(bool(std::cin >> car.model >> car.section >> car.rank >> car.done >> car.place >> car.animation));
+            RdProgressDraw draws[18];
+            const int n = rd_progress_draw(&raster.progress, cars, 2, player, player * 160, 0,
+                                           mode, 16, elapsed, draws);
+            check(n > 0);
+            std::ranges::fill(canvas, 37);
+            check(renderer.configure(canvas.data(), 320, 320, 360, 8));
+            check(renderer.set_clip(player * 160, 0, player * 160 + 160, clip_height));
+            renderer.set_render_lookup(raster.panel_lookup.data());
+            for (int i = 0; i < n; ++i)
+                renderer.draw_sprite(*raster.result_sprites, draws[i].sprite, {draws[i].x, draws[i].y});
+            for (int y = 0; y < 360; ++y)
+                std::cout.write(reinterpret_cast<const char*>(canvas.data() + y * 320 + player * 160), 40);
+            auto next = rd_progress_step(cars[0].animation);
+            std::cout.write(reinterpret_cast<const char*>(&next), sizeof(next));
+        }
+        return 0;
+    }
     if (argc == 2 && std::string_view(argv[1]) == "--dial") {
         RacerState car;
         double speed, seconds;
@@ -1005,6 +1045,7 @@ int main(int argc, char** argv) {
     car.update_panels(10, -1, 210);
     for (int left : {0, 160}) {
         raster.draw_panels(frame, left, left + 160, car);
+        raster.draw_start(frame, left + 80, 0, car);
         check(frame[163 * 320 + left + 147] == 5 && frame[122 * 320 + left + 148] == 6);
         check(frame[30 * 320 + left + 32] == 8);
         check(frame[131 * 320 + left + 150] == 7 && frame[156 * 320 + left + 150] == 7);
