@@ -40,13 +40,13 @@ REVIEWS = {
     'Game_InitViewGradientTable': ('partial', 'gfx/transition.cpp', 'wave'),
     'Game_ProcessNetworkHostEvents': ('missing', 'NullNetworkTransport', ''),
     'Game_ProcessCDPrompt': ('missing', 'engine.cpp', ''),
-    'Menu_InitBackground': ('partial', 'gfx/menu_panel.cpp', 'menu_panels'),
-    'Menu_ClearBackgroundNodes': ('partial', 'gfx/menu_panel.cpp', 'menu_panels'),
-    'Menu_FreeBackgroundNodes': ('partial', 'gfx/menu_panel.cpp', 'menu_panels'),
-    'Menu_AddBackgroundNode': ('partial', 'gfx/menu_panel.cpp', 'menu_panels'),
-    'Menu_DrawBackgroundNode': ('partial', 'gfx/menu_panel.cpp', 'menu_panels'),
-    'Menu_FillSpan': ('partial', 'gfx/menu_panel.cpp', 'menu_panels'),
-    'Menu_DrawGlyph': ('partial', 'gfx/menu_panel.cpp', 'menu_panels'),
+    'Menu_InitBackground': ('partial', 'port/menu_panels.py', 'menu_panels'),
+    'Menu_ClearBackgroundNodes': ('partial', 'port/menu_panels.py', 'menu_panels'),
+    'Menu_FreeBackgroundNodes': ('partial', 'port/menu_panels.py', 'menu_panels'),
+    'Menu_AddBackgroundNode': ('partial', 'port/menu_panels.py', 'menu_panels'),
+    'Menu_DrawBackgroundNode': ('verified', 'port/menu_panels.py', 'menu_panels'),
+    'Menu_FillSpan': ('partial', 'port/menu_panels.py', 'menu_panels'),
+    'Menu_DrawGlyph': ('partial', 'port/menu_panels.py', 'menu_panels'),
     'Menu_FreeBackground': ('partial', 'gfx/menu_panel.cpp', 'menu_panels'),
     'Menu_ClearItemGroups': ('partial', 'race/scene.cpp', 'textures'),
     'Menu_ClearItemGroupsAlt': ('partial', 'race/scene.cpp', 'textures'),
@@ -639,7 +639,7 @@ REVIEWS = {
     'Menu_CdpDecodeFrame': ('partial', 'formats/cdp_video.cpp', 'intro'),
     'Menu_DrawCarModel': ('partial', 'menu/models.cpp', 'models'),
     'Menu_DrawTransitionWave': ('partial', 'gfx/transition.cpp', 'wave'),
-    'Menu_DrawBackground': ('partial', 'gfx/menu_panel.cpp', 'menu_panels'),
+    'Menu_DrawBackground': ('verified', 'port/menu_panels.py', 'menu_panels'),
     'Menu_DrawTrackRecords': ('partial', 'menu/draw.cpp', 'pages records'),
     'Menu_InitDefaultSettings': ('verified', 'port/menu_reset.py', 'settings reset'),
     'Menu_RenderScriptPlayerFrame': ('partial', 'menu/backdrop.cpp', 'backdrop'),
@@ -812,7 +812,8 @@ def inventory():
     from port.pause_c import FUNCTIONS as pause_c
     from port.obstacle_math import FUNCTIONS as obstacle_math
     from port.ghost_capture import FUNCTIONS as ghost_capture
-    extracted = set(ghost_capture) | set(obstacle_math) | set(weather_c) | set(pause_c)
+    from port.menu_panels import FUNCTIONS as menu_panels
+    extracted = set(menu_panels) | set(ghost_capture) | set(obstacle_math) | set(weather_c) | set(pause_c)
     cmake = (ROOT / 'port/CMakeLists.txt').read_text()
     cmake_owners = re.findall(r'^\s*\.\./decomp/src/(\w+)\.c$', cmake, re.M)
     if sorted(C_OWNERS) != sorted(cmake_owners):

@@ -744,14 +744,15 @@ int main(int argc, char** argv) {
         headless::PosixCaseInsensitiveVfs files("build/port-assets/data");
         std::vector<u8> tiles;
         check(files.read_file("MENUBKG.DAT", tiles));
-        int count;
-        while (std::cin >> count) {
-            if (count < 0 || count > 100) return 1;
+        int count, pitch, height, seed;
+        while (std::cin >> pitch >> height >> seed >> count) {
+            if (count < 0 || count > 100 || pitch < 1 || pitch > 800 || height < 1 || height > 600 ||
+                seed < 0 || seed > 255) return 1;
             std::vector<gfx::MenuPanel> panels(count);
             for (auto& p : panels)
                 if (!(std::cin >> p.x >> p.cell >> p.width >> p.offset >> p.alternate)) return 1;
-            std::vector<u8> frame(64000);
-            check(gfx::draw_menu_panels(frame, 320, tiles, panels));
+            std::vector<u8> frame(pitch * height, u8(seed));
+            check(gfx::draw_menu_panels(frame, pitch, tiles, panels));
             std::cout.write(reinterpret_cast<const char*>(frame.data()), frame.size());
         }
         return std::cin.eof() ? 0 : 1;

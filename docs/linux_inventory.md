@@ -77,6 +77,7 @@ stay out of the C++ system include path.
 |---|---|---|
 | [menu.c](../decomp/src/menu.c) | [Settings](../port/core/src/menu/settings.cpp) and [controls](../port/core/src/menu/controls.cpp) | [The adapter](../port/menu_reset.py) supplies per-engine storage, unaligned writes via memcpy and a file deletion recorder. [Reset replay](../port/tests/replay_reset.py) compares all 1,431 bytes, the Escape flag and ordered filenames with Windows across 320 cases. The callback comparison stops at File_Delete. |
 | [race.c](../decomp/src/race.c) | [Live ghost recording](../port/core/src/race/replay.cpp) | [The adapter](../port/ghost_capture.py) supplies the racer, capture array and cursor to Race_CaptureGhostFrame. [Capture replay](../port/tests/replay_capture.py) checks 512 Windows poses and 48 cases covering skipped writes, unordered time and cursor wrap. A full buffer disables further recording. |
+| [menu.c](../decomp/src/menu.c) | [Panel drawing](../port/core/src/gfx/menu_panel.cpp) | [The adapter](../port/menu_panels.py) compiles the original node traversal, joins, fills and color remapping. The glyph loop uses native-width addresses. [Panel replay](../port/tests/replay_menu_panels.py) compares 202 complete indexed layers against Windows, including nonzero backgrounds, reversed node order and borders crossing scanlines. |
 | [input.c](../decomp/src/input.c) | [pause.cpp](../port/core/src/race/pause.cpp) | [The joystick adapter](../port/race_joystick.py) extracts the pause and retry branches. [Controller replay](../port/tests/replay_race_joystick.py) checks selection, latches, prompts, music mode, screen clearing and credit decisions. Linux handles CD playback and framebuffer storage. |
 | [race_viewport.c](../decomp/src/race_viewport.c) | [camera.cpp](../port/core/src/race/camera.cpp) and [engine.cpp](../port/core/src/engine.cpp) | [The adapter](../port/viewport_c.py) extracts parts of the viewport routine, replacing Windows memory offsets with named fields. [Video modes](../port/tests/replay_video_modes.py) compares the resulting projection, fills and divider with Windows. The full routine remains partial. |
 | [race.c](../decomp/src/race.c) | [checkpoints.cpp](../port/core/src/race/checkpoints.cpp) | [obstacles](../port/tests/replay_obstacles.py) compares 444 impacts, 444 misses and subsequent flight against the original. [The build step](../port/obstacle_math.py) selects the polygon, sign, impulse and reflection bodies, using thread-local contact storage. Clang evaluates polygon expressions in double precision. The comparison uses Clang on x86-64. |
@@ -341,7 +342,13 @@ eject and MCI text commands are outside that implementation.
 
 ## Menu and track helpers
 
-The panel tile buffer and its character remap belong to the menu panels.
+Menu panels use the original linked list for each drawing batch. The Windows
+comparison runs the add, draw and clear routines with only CRT allocation
+replaced. Its surfaces cover 320×100, 320×200, 640×480 and 800×600. Windows
+uses flat addresses for borders crossing scanlines. Linux preserves these
+writes inside the supplied buffer and discards writes beyond either end.
+The comparison covers the visible result. It does not compare allocation
+failures, individual free operations or independently invoked glyph routines.
 The moving backdrop comes from the separate PSQ and PFM player. Keep the
 language page black while testing the first frame after language selection.
 The Windows screen-mode callback is assigned to a multiplayer item in

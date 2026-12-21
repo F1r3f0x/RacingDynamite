@@ -3,10 +3,56 @@ from itertools import product
 import subprocess
 import sys
 
+from unicorn import UC_HOOK_CODE
+from unicorn.x86_const import UC_X86_REG_EAX, UC_X86_REG_ESP
 from replay_driving import ROOT, BINARY
 
 sys.path.insert(0, str(ROOT / 'tests'))
 from menu_node.contract import BACKGROUND, BUFFER, HEAD, MAP, PAGE, SRC, DST, NodeOracle, execute, words
+
+from table_init.contract import STACK, STOP, read_word
+
+ADD, CLEAR, TAIL = 0x401140, 0x4010f0, 0x4bcd4c
+CALLOC, FREE = 0x4692c0, 0x4693b0
+
+
+def render(oracle, tiles, remap, pitch, height, seed, case):
+    vm = oracle.mapped((), None)
+    vm.mem_map(PAGE, 0x90000)
+    vm.mem_write(SRC, tiles)
+    vm.mem_write(MAP, bytes(remap))
+    vm.mem_write(BUFFER, words(SRC))
+    vm.mem_write(DST, bytes([seed]) * (pitch * height))
+    live = []
+
+    def allocation(cpu, address, size, data):
+        sp = cpu.reg_read(UC_X86_REG_ESP)
+        if address == CALLOC:
+            assert read_word(cpu, sp + 4) * read_word(cpu, sp + 8) == 24
+            live.append(PAGE + 32 * len(live))
+            cpu.reg_write(UC_X86_REG_EAX, live[-1])
+        else:
+            assert read_word(cpu, sp + 4) == live.pop()
+
+    # Only replace the CRT allocator. Windows builds and frees its own list.
+    for address in (CALLOC, FREE):
+        vm.mem_write(address, bytes([0xc3]))
+        vm.hook_add(UC_HOOK_CODE, allocation, begin=address, end=address)
+
+    def call(entry, *args):
+        vm.mem_write(STACK, words(STOP, *args))
+        vm.reg_write(UC_X86_REG_ESP, STACK)
+        faults = execute(vm, entry, args)
+        assert not faults, (faults, live, hex(read_word(vm, TAIL)), entry, args)
+
+    call(CLEAR)
+    for panel in case:
+        call(ADD, *panel)
+    assert len(live) == len(case)
+    call(BACKGROUND, DST, pitch)
+    call(CLEAR)
+    assert not live and read_word(vm, HEAD) == 0 and read_word(vm, TAIL) == HEAD
+    return vm.mem_read(DST, pitch * height)
 
 
 def main():
@@ -22,25 +68,29 @@ def main():
         cases.extend([neighbors, neighbors[::-1]])
     cases.append([(x, cell, width, -11, 1) for cell in range(4, 9)
                   for x, width in [(39, 15), (81, 45), (153, 102)]])
-    inputs = ''.join(f'{len(case)}\n' + ''.join(' '.join(map(str, p)) + '\n' for p in case)
-                     for case in cases)
+    # The Windows software surface is linear. A border extending past the
+    # right edge continues into the next scanline, and conversely on the left.
+    cases += [[], [(57, i, width, 0, 0) for i, width in enumerate((126, 116, 51, 88))],
+              [(175, 3, 106, 0, 1)], [(0, 2, 18, 0, 0)], [(265, 2, 48, 0, 1)],
+              [(5, 1, 250, 0, 1), (6, 2, 250, 0, 0)], [(85, 1, 0, 2, 1)],
+              [(12, 0, 64, -2, 1)], [(57, 9, 111, 0, 0)]]
+    runs = [(320, 200, 0, case) for case in cases]
+    for pitch, height in [(320, 100), (640, 480), (800, 600)]:
+        for case in cases[-9:]:
+            runs.append((pitch, height, 77, case))
+        runs.append((pitch, height, 127, [(pitch - 28, 2, 10, 0, 0), (pitch - 29, 3, 12, 0, 1)]))
+    inputs = ''.join(f'{pitch} {height} {seed} {len(case)}\n' +
+                     ''.join(' '.join(map(str, p)) + '\n' for p in case)
+                     for pitch, height, seed, case in runs)
     frames = subprocess.check_output([BINARY.with_name('rd_camera_tests'), '--menu-panels'],
                                      input=inputs.encode())
-    assert len(frames) == 64000 * len(cases)
-    for index, case in enumerate(cases):
-        vm = oracle.mapped((DST, 320), None)
-        vm.mem_map(PAGE, 0x20000)
-        vm.mem_write(SRC, tiles)
-        vm.mem_write(MAP, bytes(remap))
-        vm.mem_write(BUFFER, words(SRC))
-        vm.mem_write(HEAD, words(PAGE))
-        for i, (x, cell, width, offset, flags) in enumerate(case):
-            pos = PAGE + 32 * i
-            successor = pos + 32 if i + 1 < len(case) else 0
-            vm.mem_write(pos, words(x, x + width, cell, offset, flags, successor))
-        assert not execute(vm, BACKGROUND, (DST, 320))
-        assert frames[index*64000:(index+1)*64000] == vm.mem_read(DST, 64000), case
-    print(f'Matched {len(cases)} Windows menu panel layers including reversed draw order')
+    offset = 0
+    for run in runs:
+        expected = render(oracle, tiles, remap, *run)
+        assert frames[offset:offset+len(expected)] == expected, run
+        offset += len(expected)
+    assert offset == len(frames)
+    print(f'Matched {len(runs)} Windows menu panel layers including reversed draw order')
 
 
 if __name__ == '__main__':
