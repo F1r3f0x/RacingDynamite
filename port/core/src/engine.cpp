@@ -99,6 +99,7 @@ bool Engine::init() {
     if (!ctx_.mixer.configure(rate, 2)) return false;
     ctx_.platform = PlatformState{};
     ctx_.game = GameCoreState{};
+    ctx_.lisa.free_engine_memory();
     ctx_.world = RaceWorldState{};
     ctx_.menu = MenuState{};
     ctx_.cd = CdState{};
@@ -153,6 +154,7 @@ bool Engine::tick() {
             ctx_.world.load_error = "CARS/CARS.PLC or CARS/CARS.MSH";
             return false;
         }
+        if (!ctx_.world.setup_scene(*ctx_.services.vfs, ctx_.lisa, ctx_.primary_surface.palette)) return false;
         ctx_.game.race_load_stage = 2;
     }
     if (ctx_.game.menu_state == 1 && !ctx_.game.in_race) {
@@ -204,6 +206,7 @@ void Engine::mix_audio(std::span<i16> interleaved_stereo) {
 
 void Engine::shutdown() {
     ctx_.input = input::InputState{};
+    ctx_.lisa.free_engine_memory();
     ctx_.world = RaceWorldState{};
     ctx_.mixer = audio::AudioEngine{};
     stop_cd();

@@ -425,7 +425,7 @@ clock and does not compare complete Windows frames.
 in memory, builds the player list, and loads PLC, MSH, TRI, SRF and POS files
 before publishing `race_setup` in the trace. That frame shows the menu
 roster at loading stage 1. The next tick assigns opponents and initializes
-vehicles at stage 2. Neither stage marks the race as running.
+vehicles and scene objects at stage 2. Neither stage marks the race as running.
 
 #### Road construction
 
@@ -475,9 +475,33 @@ coordinates. Integer values must match exactly. The absolute floating-point
 tolerance is 1e-9. The fixtures use standard body heights and reversed grid
 order. The headless trace uses the order from the applied settings.
 
-The engine remains at loading stage 2 with `g_gameInRace` clear. The checks
-do not cover the tall-car modifier, shadow and special projection meshes,
-live camera motion, vehicle dynamics, sound or a rendered race.
+#### Offline scene construction
+
+The [scene loader](../port/core/src/race/scene.cpp) loads the track palette
+and texture sheets, builds the Lisa spatial grid and registers road objects
+before applying scenery filters. It keeps placement indices stable for
+checkpoints, animation and sound sources. The grid borrows mesh data from
+the track and scene, so the engine clears it before releasing the world.
+The trace reports `scene_objects` and `checkpoints` under `race_setup`.
+
+Run from the repository root with the retail assets available.
+
+```sh
+python ../run-build-scratch.py -- sh -ec 'python port/configure_ninja.py --cxx clang++ && ninja -C port/build-san rd_scene_tests && port/build-san/rd_scene_tests && uv run --frozen python -B port/tests/replay_scene.py'
+```
+
+The [replay](../port/tests/replay_scene.py) runs the Windows initializer
+at 0x41B470 using the Windows road tables, two fixed car poses and both
+scenery settings on every track. It compares creation order, texture slots,
+tags, road sections, attributes, grid insertion, positions, angles and five
+source counts. The split-screen fixture includes model 7 and two detached
+arrows. The C++ test also checks mipmap selection and preservation of the
+previous scene when palette loading fails.
+
+The engine remains at stage 2 with `g_gameInRace` clear. The replay stubs
+Lisa and audio services. It does not verify rendered pixels, special mesh
+contents, the tall-car modifier, live camera motion, dynamics or sound.
+Weather and sound sources still need per-tick updates and voice playback.
 
 ### Phase 8 — Native Linux SDL3 Backend (Milestone 1B: Playable 1:1 Linux Port)
 - Implement `port/backends/sdl3` and `port/apps/racing_dynamite` targeting host SDL3 (`3.4.22`):

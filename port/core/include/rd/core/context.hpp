@@ -247,7 +247,34 @@ struct VehicleModel {
     std::array<i32, 4> bounds{}; // min X, max X, min Z, max Z
 };
 
+struct SceneSource {
+    i32 placement = 0, kind = 0, timer = 0;
+};
+
+struct Checkpoint {
+    i32 placement = 0, kind = 0;
+    f32 mass = 0, inertia = 0;
+    i32 timer = 0, ticks = 0;
+};
+
+struct VehicleObjects {
+    gfx::LisaObjectDescriptor body, shadow, projection;
+    std::array<gfx::LisaObjectDescriptor, 4> wheels{};
+};
+
+struct RaceScene {
+    std::vector<gfx::LisaObjectDescriptor> placements, flares, arrows;
+    std::vector<VehicleObjects> vehicles;
+    std::vector<Checkpoint> checkpoints;
+    std::vector<SceneSource> doppler, environment, particles;
+    // Lisa bindings borrow these buffers and the recentered track meshes.
+    std::vector<std::vector<u8>> streams;
+    u32 object_count = 0;
+};
+
 struct RaceWorldState {
+    RaceScene scene;
+    bool setup_scene(hal::IFileSystem& fs, gfx::LisaSystem& lisa, hal::Palette256& palette);
     bool setup_vehicles(hal::IFileSystem& fs);
     std::array<VehicleModel, 11> models{};
     formats::BtzSettings settings{};

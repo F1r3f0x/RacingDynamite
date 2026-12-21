@@ -90,6 +90,8 @@ def main():
             race = rows[transition]['race_setup']
             if rows[-1]['scalars']['g_gameRaceLoadStage'] != 2 or len(rows[-1]['racers']) != expected[0x153]:
                 raise ValueError('vehicle setup did not finish')
+            if race['scene_objects'] or rows[-1]['race_setup']['scene_objects'] <= 6 * expected[0x153]:
+                raise ValueError('unexpected scene construction stage or missing world objects')
             players = race['players']
             if (race['track'], race['name'], race['placements'], race['surface_cells']) != (
                     selected, TRACKS[selected], PLACEMENTS[selected], 10201):

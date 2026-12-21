@@ -1,0 +1,89 @@
+#include "headless_backend.hpp"
+#include <filesystem>
+#include <iostream>
+#include <stdexcept>
+
+using namespace rd;
+namespace {
+void check(bool ok) {
+    if (!ok) throw std::runtime_error("scene setup check failed");
+}
+void run(hal::IFileSystem& fs, int index, int detail, bool dump) {
+    constexpr std::string_view names[] = {"CANADA",  "USA",     "CARIB", "BRAZIL",
+                                          "AUSTRIA", "ICELAND", "JAPAN"};
+    RaceWorldState w;
+    auto& t = w.track;
+    t.index = index;
+    t.name = names[index];
+    auto name = std::string(t.name);
+    auto base = "LEVELS/" + name + "/" + name;
+    std::vector<u8> bytes;
+    check(fs.read_file(base + ".PLC", bytes) && formats::load_plc_file(bytes, t.placements));
+    t.attributes = formats::unpack_plc_segments(t.placements);
+    check(fs.read_file(base + ".MSH", t.meshes));
+    check(fs.read_file(base + ".POS", bytes) &&
+          formats::load_pos_file(bytes, t.placements.object_count, t.animations));
+    check(t.build_road_sequence());
+    w.settings.game_mode = 1;
+    w.settings.game_splitscreen = 1;
+    w.settings.obstacles_enabled = detail;
+    w.settings.difficulty_tier = 3;
+    w.settings.mipmapping_enabled = detail;
+    w.players.resize(2);
+    w.players[0].car_model_id = 7;
+    w.players[1].car_model_id = 0;
+    check(w.setup_vehicles(fs));
+    for (int i = 0; i < 2; ++i) {
+        auto& r = w.racers[i];
+        r.pos_x = 25600 + i * 100;
+        r.pos_y = 25.5;
+        r.pos_z = 25600;
+        r.pitch = -0.25;
+        r.yaw = 1 + i;
+        r.roll = 0.125;
+    }
+    gfx::LisaSystem lisa;
+    hal::Palette256 palette{};
+    check(w.setup_scene(fs, lisa, palette));
+    check(lisa.textures.sheets.size() >= 9);
+    for (int slot = 0; slot < 9; ++slot) {
+        auto& sheet = lisa.textures.sheets[slot];
+        check(!sheet.mip_level(0).empty() && sheet.has_mipmaps() == (slot == 0 && detail));
+    }
+    auto& s = w.scene;
+    check(s.vehicles.size() == 2 && s.arrows.size() == 2 && s.object_count > 15);
+    if (dump)
+        std::cout << s.checkpoints.size() << ' ' << s.doppler.size() << ' ' << s.environment.size() << ' '
+                  << s.particles.size() << ' ' << s.flares.size() << '\n';
+    for (u32 i = 0; i < s.object_count; ++i) {
+        const auto& obj = lisa.spatial_objects.at(i);
+        const auto& b = obj.binding;
+        check(!b.mesh.empty() && obj.linked == (i < s.object_count - 2));
+        if (!dump) continue;
+        std::cout << b.texture_sheet << ' ' << b.option_a << ' ' << b.option_b << ' ' << b.option_c << ' '
+                  << obj.linked;
+        for (auto v : obj.position)
+            std::cout << ' ' << v;
+        for (auto v : obj.parameter)
+            std::cout << ' ' << v;
+        std::cout << '\n';
+    }
+    auto old = s.object_count;
+    t.name = "MISSING";
+    check(!w.setup_scene(fs, lisa, palette) && s.object_count == old && lisa.spatial_objects.at(0).linked);
+}
+} // namespace
+int main(int argc, char** argv) {
+    const std::filesystem::path root = "build/port-assets/data";
+    headless::PosixCaseInsensitiveVfs fs(root);
+    if (argc == 1 && !std::filesystem::exists(root)) return 0;
+    if (argc == 1) {
+        run(fs, 0, 0, false);
+        run(fs, 1, 1, false);
+    } else {
+        check(argc == 3);
+        int index = std::stoi(argv[1]);
+        check(index >= 0 && index < 7);
+        run(fs, index, std::stoi(argv[2]), true);
+    }
+}

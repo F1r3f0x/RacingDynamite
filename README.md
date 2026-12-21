@@ -31,6 +31,9 @@ The [road replay](docs/portable_cpp_plan.md#road-construction) compares
 recentered meshes, placements, route branches and headings with Windows.
 The [vehicle setup replay](docs/portable_cpp_plan.md#vehicle-setup-and-starting-grid)
 checks AI car choices, model geometry, torque tables, starting positions and camera offsets.
+The [scene replay](docs/portable_cpp_plan.md#offline-scene-construction)
+checks object creation and placement against Windows on all seven tracks
+with scenery detail enabled and disabled.
 The headless build uses `pkg-config` with the `sndfile` and `nlohmann_json`
 development packages. See [CD playback and verification](docs/portable_cpp_plan.md#cd-playback-and-verification)
 for FLAC playback, WAV output and comparison with the original disc.
